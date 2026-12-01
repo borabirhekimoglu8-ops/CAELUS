@@ -6,8 +6,10 @@
 
 use crate::bitemporal_xtdb::{BitemporalAtlasEvent, BitemporalEventLog};
 use crate::fleet_schema::{
-    ArchivedClassSociety, ArchivedClassStatus, ArchivedNoxTier, ArchivedPiClub,
-    ArchivedPortFullRecord, ArchivedPropulsionFuel, ArchivedVesselFullRecord, ArchivedVesselType,
+    ArchivedClassSociety, ArchivedClassStatus, ArchivedCompanyProfile,
+    ArchivedCountryMaritimeProfile, ArchivedNoxTier, ArchivedPiClub, ArchivedPortFullRecord,
+    ArchivedPropulsionFuel, ArchivedRegulationRuleRecord, ArchivedVesselFullRecord,
+    ArchivedVesselType,
 };
 use crate::mmap_store::{normalize_search_key, AtlasManifestStats, MmapAtlasStore};
 use crate::spo_graph::{vessel_iri, MmapSpoGraph, SpoTripleView};
@@ -65,6 +67,14 @@ pub fn resolve_atlas_data_path(rel_subpath: &str) -> PathBuf {
                 return cand;
             }
         }
+        for anc in cwd.ancestors().take(5) {
+            let cargo = anc.join("Cargo.toml");
+            if cargo.is_file()
+                && std::fs::read_to_string(&cargo).is_ok_and(|s| s.contains("[workspace]"))
+            {
+                return anc.join("data").join(rel_subpath);
+            }
+        }
     }
     if let Ok(exe) = std::env::current_exe() {
         for anc in exe.ancestors().take(5) {
@@ -86,6 +96,8 @@ impl LivingAtlas {
         } else {
             None
         };
+        // Pre-fault lightweight entities index/blocks pages so first lookup stays deterministic < 1 ms.
+        let _ = store.get_port_by_unlocode("GRSMI");
         Ok(Self {
             mmap_dir: mmap_dir.to_path_buf(),
             store,
@@ -169,190 +181,144 @@ impl LivingAtlas {
     /// Executes a zero-copy `LEAP` lookup across vessels, UN/LOCODE+SMDG ports,
     /// companies, countries, and regulations in `< 1 ms`.
     pub fn leap_search(&self, raw_query: &str) -> Result<Option<LeapLookupResult>, String> {
+        Ok(self.leap_search_top_k(raw_query, 1)?.into_iter().next())
+    }
+
+    /// Executes a zero-copy top-k `LEAP` lookup across vessels, UN/LOCODE+SMDG ports,
+    /// companies, countries, and regulations for interactive `/` candidate dropdowns.
+    pub fn leap_search_top_k(
+        &self,
+        raw_query: &str,
+        limit: usize,
+    ) -> Result<Vec<LeapLookupResult>, String> {
         let t0 = Instant::now();
         let trimmed = raw_query.trim();
+        let k = limit.clamp(1, 16);
         if trimmed.is_empty() {
-            return Ok(None);
+            return Ok(Vec::new());
         }
 
         let norm = normalize_search_key(trimmed);
+        let mut results: Vec<LeapLookupResult> = Vec::with_capacity(k);
+        let push_unique = |out: &mut Vec<LeapLookupResult>, item: LeapLookupResult| {
+            if out.len() < k && !out.iter().any(|x| x.entity_key == item.entity_key) {
+                out.push(item);
+            }
+        };
+
         // 1. Direct IMO number lookup (`IMO9552070`, `IMO 9552070`, or 6-7 digits)
         if let Some(imo) = parse_imo_query(&norm) {
             if let Some(v) = self.store.get_vessel_by_imo(imo)? {
-                return Ok(Some(vessel_to_leap_result(
-                    v,
-                    t0.elapsed().as_micros() as u64,
-                )));
+                push_unique(
+                    &mut results,
+                    vessel_to_leap_result(v, t0.elapsed().as_micros() as u64),
+                );
             }
         }
 
         // 2. Direct MMSI lookup (9 digits)
-        if let Some(mmsi) = parse_mmsi_query(&norm) {
-            if let Some(v) = self.store.get_vessel_by_mmsi(mmsi)? {
-                return Ok(Some(vessel_to_leap_result(
-                    v,
-                    t0.elapsed().as_micros() as u64,
-                )));
+        if results.len() < k {
+            if let Some(mmsi) = parse_mmsi_query(&norm) {
+                if let Some(v) = self.store.get_vessel_by_mmsi(mmsi)? {
+                    push_unique(
+                        &mut results,
+                        vessel_to_leap_result(v, t0.elapsed().as_micros() as u64),
+                    );
+                }
             }
         }
 
         // 3. Exact UN/LOCODE (5 chars, e.g. `TRSEF`, `GRSMI`, `NLRTM`)
-        if norm.len() == 5
+        if results.len() < k
+            && norm.len() == 5
             && !norm.contains(' ')
             && norm.as_bytes()[0].is_ascii_alphabetic()
             && norm.as_bytes()[1].is_ascii_alphabetic()
         {
             if let Some(p) = self.store.get_port_by_unlocode(&norm)? {
-                return Ok(Some(port_to_leap_result(
-                    p,
-                    t0.elapsed().as_micros() as u64,
-                )));
+                push_unique(
+                    &mut results,
+                    port_to_leap_result(p, t0.elapsed().as_micros() as u64),
+                );
             }
         }
 
         // 4. Exact 2-letter Country ISO2
-        if norm.len() == 2 && norm.bytes().all(|b| b.is_ascii_alphabetic()) {
-            if let Some(k) = self.store.get_country_by_iso2(&norm)? {
-                let iso_str = std::str::from_utf8(&k.iso2).unwrap_or("XX").to_string();
-                let lat = k.lat_microdeg.to_native();
-                let lon = k.lon_microdeg.to_native();
-                return Ok(Some(LeapLookupResult {
-                    kind: LeapEntityKind::Country,
-                    entity_key: format!("country:{iso_str}"),
-                    primary_label: format!("{} ({iso_str})", k.name.as_str()),
-                    secondary_label: format!(
-                        "Ports: {} | Flagged Fleet: {} | Paris MoU: {}",
-                        k.port_count.to_native(),
-                        k.flagged_vessel_count.to_native(),
-                        k.paris_mou_list.as_str()
-                    ),
-                    lat_microdeg: (lat != 0).then_some(lat),
-                    lon_microdeg: (lon != 0).then_some(lon),
-                    unlocode: (!k.capital_port_unlocode.is_empty())
-                        .then(|| k.capital_port_unlocode.as_str().to_string()),
-                    imo: None,
-                    mmsi: None,
-                    flag_iso2: Some(iso_str),
-                    iacs_member: None,
-                    elapsed_us: t0.elapsed().as_micros() as u64,
-                }));
+        if results.len() < k && norm.len() == 2 && norm.bytes().all(|b| b.is_ascii_alphabetic()) {
+            if let Some(country) = self.store.get_country_by_iso2(&norm)? {
+                push_unique(
+                    &mut results,
+                    country_to_leap_result(country, true, t0.elapsed().as_micros() as u64),
+                );
             }
         }
 
         // 5. Prefix binary search across Ship Name / Former Name / Callsign / ENI
-        if let Some(v) = self
-            .store
-            .search_vessels_by_token(&norm, 1)?
-            .first()
-            .copied()
-        {
-            return Ok(Some(vessel_to_leap_result(
-                v,
-                t0.elapsed().as_micros() as u64,
-            )));
+        if results.len() < k {
+            for v in self.store.search_vessels_by_token(&norm, k)? {
+                push_unique(
+                    &mut results,
+                    vessel_to_leap_result(v, t0.elapsed().as_micros() as u64),
+                );
+                if results.len() >= k {
+                    return Ok(results);
+                }
+            }
         }
 
         // 6. Prefix search across Ports / SMDG Terminals
-        if let Some(p) = self.store.search_ports_by_token(&norm, 1)?.first().copied() {
-            return Ok(Some(port_to_leap_result(
-                p,
-                t0.elapsed().as_micros() as u64,
-            )));
+        if results.len() < k {
+            for p in self.store.search_ports_by_token(&norm, k)? {
+                push_unique(
+                    &mut results,
+                    port_to_leap_result(p, t0.elapsed().as_micros() as u64),
+                );
+                if results.len() >= k {
+                    return Ok(results);
+                }
+            }
         }
 
         // 7. Prefix search across Maritime Companies / Terminal Operators
-        if let Some(c) = self
-            .store
-            .search_companies_by_token(&norm, 1)?
-            .first()
-            .copied()
-        {
-            let iso = std::str::from_utf8(&c.country_iso2)
-                .unwrap_or("XX")
-                .to_string();
-            return Ok(Some(LeapLookupResult {
-                kind: LeapEntityKind::Company,
-                entity_key: format!("company:{}", c.company_id.as_str()),
-                primary_label: c.name.as_str().to_string(),
-                secondary_label: format!(
-                    "Country: {iso} | Sanctions: {} | Datasets: {}",
-                    if c.opensanctions_flagged {
-                        "ALERT"
-                    } else {
-                        "CLEAR"
-                    },
-                    c.datasets.len()
-                ),
-                lat_microdeg: None,
-                lon_microdeg: None,
-                unlocode: (!c.primary_port_unlocode.is_empty())
-                    .then(|| c.primary_port_unlocode.as_str().to_string()),
-                imo: None,
-                mmsi: None,
-                flag_iso2: Some(iso),
-                iacs_member: None,
-                elapsed_us: t0.elapsed().as_micros() as u64,
-            }));
+        if results.len() < k {
+            for c in self.store.search_companies_by_token(&norm, k)? {
+                push_unique(
+                    &mut results,
+                    company_to_leap_result(c, t0.elapsed().as_micros() as u64),
+                );
+                if results.len() >= k {
+                    return Ok(results);
+                }
+            }
         }
 
         // 8. Prefix search across Countries by full name
-        if let Some(k) = self
-            .store
-            .search_countries_by_token(&norm, 1)?
-            .first()
-            .copied()
-        {
-            let iso_str = std::str::from_utf8(&k.iso2).unwrap_or("XX").to_string();
-            let lat = k.lat_microdeg.to_native();
-            let lon = k.lon_microdeg.to_native();
-            return Ok(Some(LeapLookupResult {
-                kind: LeapEntityKind::Country,
-                entity_key: format!("country:{iso_str}"),
-                primary_label: format!("{} ({iso_str})", k.name.as_str()),
-                secondary_label: format!(
-                    "Ports: {} | Fleet: {}",
-                    k.port_count.to_native(),
-                    k.flagged_vessel_count.to_native()
-                ),
-                lat_microdeg: (lat != 0).then_some(lat),
-                lon_microdeg: (lon != 0).then_some(lon),
-                unlocode: (!k.capital_port_unlocode.is_empty())
-                    .then(|| k.capital_port_unlocode.as_str().to_string()),
-                imo: None,
-                mmsi: None,
-                flag_iso2: Some(iso_str),
-                iacs_member: None,
-                elapsed_us: t0.elapsed().as_micros() as u64,
-            }));
+        if results.len() < k {
+            for country in self.store.search_countries_by_token(&norm, k)? {
+                push_unique(
+                    &mut results,
+                    country_to_leap_result(country, false, t0.elapsed().as_micros() as u64),
+                );
+                if results.len() >= k {
+                    return Ok(results);
+                }
+            }
         }
 
         // 9. Prefix search across Regulations
-        if let Some(r) = self
-            .store
-            .search_regulations_by_token(&norm, 1)?
-            .first()
-            .copied()
-        {
-            let jur = std::str::from_utf8(&r.jurisdiction_iso2)
-                .unwrap_or("EU")
-                .to_string();
-            return Ok(Some(LeapLookupResult {
-                kind: LeapEntityKind::Regulation,
-                entity_key: format!("regulation:{}", r.rule_id.as_str()),
-                primary_label: format!("{} ({})", r.title.as_str(), r.celex_or_ref.as_str()),
-                secondary_label: r.summary.as_str().to_string(),
-                lat_microdeg: None,
-                lon_microdeg: None,
-                unlocode: None,
-                imo: None,
-                mmsi: None,
-                flag_iso2: Some(jur),
-                iacs_member: None,
-                elapsed_us: t0.elapsed().as_micros() as u64,
-            }));
+        if results.len() < k {
+            for r in self.store.search_regulations_by_token(&norm, k)? {
+                push_unique(
+                    &mut results,
+                    regulation_to_leap_result(r, t0.elapsed().as_micros() as u64),
+                );
+                if results.len() >= k {
+                    return Ok(results);
+                }
+            }
         }
 
-        Ok(None)
+        Ok(results)
     }
 
     /// Evaluates 4-Gate Vessel-to-Route Suitability for `imo` between `origin_unlocode` and `dest_unlocode`.
@@ -548,6 +514,97 @@ fn port_to_leap_result(p: &ArchivedPortFullRecord, elapsed_us: u64) -> LeapLooku
         imo: None,
         mmsi: None,
         flag_iso2: Some(iso),
+        iacs_member: None,
+        elapsed_us,
+    }
+}
+
+fn country_to_leap_result(
+    k: &ArchivedCountryMaritimeProfile,
+    include_paris_mou: bool,
+    elapsed_us: u64,
+) -> LeapLookupResult {
+    let iso_str = std::str::from_utf8(&k.iso2).unwrap_or("XX").to_string();
+    let lat = k.lat_microdeg.to_native();
+    let lon = k.lon_microdeg.to_native();
+    let secondary_label = if include_paris_mou {
+        format!(
+            "Ports: {} | Flagged Fleet: {} | Paris MoU: {}",
+            k.port_count.to_native(),
+            k.flagged_vessel_count.to_native(),
+            k.paris_mou_list.as_str()
+        )
+    } else {
+        format!(
+            "Ports: {} | Fleet: {}",
+            k.port_count.to_native(),
+            k.flagged_vessel_count.to_native()
+        )
+    };
+    LeapLookupResult {
+        kind: LeapEntityKind::Country,
+        entity_key: format!("country:{iso_str}"),
+        primary_label: format!("{} ({iso_str})", k.name.as_str()),
+        secondary_label,
+        lat_microdeg: (lat != 0).then_some(lat),
+        lon_microdeg: (lon != 0).then_some(lon),
+        unlocode: (!k.capital_port_unlocode.is_empty())
+            .then(|| k.capital_port_unlocode.as_str().to_string()),
+        imo: None,
+        mmsi: None,
+        flag_iso2: Some(iso_str),
+        iacs_member: None,
+        elapsed_us,
+    }
+}
+
+fn company_to_leap_result(c: &ArchivedCompanyProfile, elapsed_us: u64) -> LeapLookupResult {
+    let iso = std::str::from_utf8(&c.country_iso2)
+        .unwrap_or("XX")
+        .to_string();
+    LeapLookupResult {
+        kind: LeapEntityKind::Company,
+        entity_key: format!("company:{}", c.company_id.as_str()),
+        primary_label: c.name.as_str().to_string(),
+        secondary_label: format!(
+            "Country: {iso} | Sanctions: {} | Datasets: {}",
+            if c.opensanctions_flagged {
+                "ALERT"
+            } else {
+                "CLEAR"
+            },
+            c.datasets.len()
+        ),
+        lat_microdeg: None,
+        lon_microdeg: None,
+        unlocode: (!c.primary_port_unlocode.is_empty())
+            .then(|| c.primary_port_unlocode.as_str().to_string()),
+        imo: None,
+        mmsi: None,
+        flag_iso2: Some(iso),
+        iacs_member: None,
+        elapsed_us,
+    }
+}
+
+fn regulation_to_leap_result(
+    r: &ArchivedRegulationRuleRecord,
+    elapsed_us: u64,
+) -> LeapLookupResult {
+    let jur = std::str::from_utf8(&r.jurisdiction_iso2)
+        .unwrap_or("EU")
+        .to_string();
+    LeapLookupResult {
+        kind: LeapEntityKind::Regulation,
+        entity_key: format!("regulation:{}", r.rule_id.as_str()),
+        primary_label: format!("{} ({})", r.title.as_str(), r.celex_or_ref.as_str()),
+        secondary_label: r.summary.as_str().to_string(),
+        lat_microdeg: None,
+        lon_microdeg: None,
+        unlocode: None,
+        imo: None,
+        mmsi: None,
+        flag_iso2: Some(jur),
         iacs_member: None,
         elapsed_us,
     }

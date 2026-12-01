@@ -1,0 +1,74 @@
+import type { BaseContext, BoardSection } from '../platform/types';
+import type { FontLoader } from './pdfKit';
+import { formatFreshnessTr } from '../platform/freshness';
+import { buildBoardPackModel, boardPackFileName } from './boardPackModel';
+import { renderBoardPackHtml } from './boardPackHtml';
+import { renderBoardPackPdf } from './boardPackPdf';
+import { renderBoardPackXlsx } from './boardPackXlsx';
+
+export { boardPackFileName };
+
+export interface BoardPackOptions {
+  /** Verilirse diğer grupların bölümleri yerine bunlar kullanılır (test / önizleme). */
+  sections?: BoardSection[];
+  fontLoader?: FontLoader;
+  now?: Date;
+}
+
+export interface BoardPackResult {
+  pdf: Uint8Array;
+  html: string;
+  xlsx: Uint8Array;
+  /** Pakette yer alan bölüm sayısı: kapak (Yönetici Özeti) + Satış + Bakım + diğer gruplar. */
+  sectionCount: number;
+  /** Üretilen bölümlerin başlığı ve tazelik rozeti metni (arayüz listesi için). */
+  sections: { id: string; titleTr: string; badgeTr: string }[];
+  warnings: string[];
+}
+
+/**
+ * Diğer ekran gruplarının kurul bölümleri. Kayıt defteri geç yüklenir (döngüsel bağımlılığı ve
+ * Node ortamında arayüz yüklemesini önlemek için) ve herhangi bir grup hata verirse paket yine üretilir.
+ */
+async function collectExternalSections(ctx: BaseContext, warnings: string[]): Promise<BoardSection[]> {
+  try {
+    const { collectBoardSections } = await import('../screens/registry');
+    const out = collectBoardSections(ctx);
+    return Array.isArray(out) ? out : [];
+  } catch (err) {
+    warnings.push('Diğer ekran gruplarının bölümleri alınamadı; paket temel bölümlerle üretildi.');
+    if (typeof console !== 'undefined') console.warn('[kurul paketi] bölümler toplanamadı', err);
+    return [];
+  }
+}
+
+export async function buildBoardPack(
+  ctx: BaseContext,
+  opts: BoardPackOptions = {}
+): Promise<BoardPackResult> {
+  const now = opts.now ?? ctx.now();
+  const warnings: string[] = [];
+  const external = opts.sections ?? (await collectExternalSections(ctx, warnings));
+  const model = buildBoardPackModel(ctx, now, external);
+  model.warnings.push(...warnings);
+
+  const [pdf, xlsx] = await Promise.all([
+    renderBoardPackPdf(model, { fontLoader: opts.fontLoader }),
+    renderBoardPackXlsx(model),
+  ]);
+  const html = renderBoardPackHtml(model);
+
+  const listed = [model.cover, ...model.sections];
+  return {
+    pdf,
+    html,
+    xlsx,
+    sectionCount: listed.length,
+    sections: listed.map((s) => ({
+      id: s.id,
+      titleTr: s.titleTr,
+      badgeTr: formatFreshnessTr(s.provenance, now),
+    })),
+    warnings: model.warnings,
+  };
+}

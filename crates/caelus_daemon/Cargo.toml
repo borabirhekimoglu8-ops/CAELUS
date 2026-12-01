@@ -1,10 +1,23 @@
 [package]
 name = "caelus_daemon"
-version = "0.9.1"
-edition = "2021"
-publish = false
-description = "CAELUS OS headless zero-GPU decision daemon (<5 MiB RAM) + Sentinel + Ingest Ring sync"
+version.workspace = true
+edition.workspace = true
+description = "CAELUS OS Local Source-of-Truth Daemon (127.0.0.1:8787) — SQLite WAL+STRICT+FTS5, RFC 8785 JCS, OpenAPI v1 Agencies & BIMCO SOF, MCP JSON-RPC 2.0, Wasmtime Sandbox"
 
 [dependencies]
-caelus_core = { path = "../caelus_core" }
-caelus_ingest = { path = "../caelus_ingest" }
+axum = { version = "0.8", features = ["ws", "json"] }
+tokio = { version = "1.42", features = ["rt-multi-thread", "macros", "sync", "time", "signal", "fs"] }
+tower-http = { version = "0.6", features = ["cors", "trace"] }
+serde.workspace = true
+serde_json.workspace = true
+rusqlite = { version = "0.32", features = ["bundled", "modern_sqlite"] }
+wasmtime = { version = "27.0", features = ["component-model", "async"] }
+notify = "7.0"
+sha2.workspace = true
+hex.workspace = true
+chrono.workspace = true
+thiserror.workspace = true
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "http2"] }
+ryu = "1.0"

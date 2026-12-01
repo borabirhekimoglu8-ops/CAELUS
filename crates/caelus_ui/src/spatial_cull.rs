@@ -2,7 +2,8 @@
 //! Allows 100,000+ satellites, vessels, aircraft, or cables to exist in memory
 //! while filtering strictly to front-hemisphere visible LOD representatives in < 2 ms.
 
-use crate::theme::{Pos2f, RectF};
+use crate::theme::RectF;
+use crate::world_4d::{lat_lon_alt_to_vec3, Camera4D};
 use rayon::prelude::*;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -60,7 +61,7 @@ pub fn h3_cell_key(lat_deg: f64, lon_deg: f64, res: u8) -> u64 {
 }
 
 /// Filters `entities` in parallel across CPU cores via `rayon`:
-/// 1. Orthographic front-hemisphere culling (`cos_c >= 0.02`)
+/// 1. Real 3D perspective `Camera4D` front-hemisphere ray-sphere occlusion + frustum projection
 /// 2. Viewport rect clipping (skip off-screen zoomed entities)
 /// 3. H3 LOD cell deduplication keeping the highest-priority representative per cell
 /// 4. Deterministic cap `max_visible`
@@ -71,8 +72,8 @@ pub fn cull_entities_parallel(
     yaw_deg: f64,
     pitch_deg: f64,
     zoom: f32,
-    center: Pos2f,
-    radius: f32,
+    tilt_deg: f32,
+    bearing_deg: f32,
     viewport: RectF,
     max_visible: usize,
 ) -> Vec<CulledEntity> {
@@ -80,41 +81,27 @@ pub fn cull_entities_parallel(
         return Vec::new();
     }
 
-    let lat0 = pitch_deg.to_radians();
-    let lon0 = yaw_deg.to_radians();
-    let sin_lat0 = lat0.sin();
-    let cos_lat0 = lat0.cos();
+    let cam = Camera4D::from_app_params(pitch_deg, yaw_deg, zoom, tilt_deg, bearing_deg);
     let res = lod_resolution_for_zoom(zoom);
     let pad = 24.0;
-    let min_x = viewport.x - pad;
-    let max_x = viewport.x + viewport.w + pad;
-    let min_y = viewport.y - pad;
-    let max_y = viewport.y + viewport.h + pad;
+    let padded_vp = RectF::from_xywh(
+        viewport.x - pad,
+        viewport.y - pad,
+        viewport.w + pad * 2.0,
+        viewport.h + pad * 2.0,
+    );
 
     let project_entity = |entity: SpatialEntity| -> Option<CulledEntity> {
-        let lat = entity.lat_deg.to_radians();
-        let lon = entity.lon_deg.to_radians();
-        let dlon = lon - lon0;
-
-        let sin_lat = lat.sin();
-        let cos_lat = lat.cos();
-        let cos_c = sin_lat0 * sin_lat + cos_lat0 * cos_lat * dlon.cos();
-        if cos_c < 0.02 {
-            return None;
-        }
-
-        let x = cos_lat * dlon.sin();
-        let y = cos_lat0 * sin_lat - sin_lat0 * cos_lat * dlon.cos();
-        let sx = center.x + (x as f32) * radius;
-        let sy = center.y - (y as f32) * radius;
-        if sx < min_x || sx > max_x || sy < min_y || sy > max_y {
+        let wp = lat_lon_alt_to_vec3(entity.lat_deg, entity.lon_deg, 1.0038);
+        let screen = cam.project_world_to_screen(wp, viewport)?;
+        if !padded_vp.contains(screen) {
             return None;
         }
 
         Some(CulledEntity {
             entity,
-            screen_x: sx,
-            screen_y: sy,
+            screen_x: screen.x,
+            screen_y: screen.y,
             h3_cell: h3_cell_key(entity.lat_deg, entity.lon_deg, res),
         })
     };
@@ -198,16 +185,13 @@ mod tests {
             })
             .collect();
 
-        let center = Pos2f::new(640.0, 400.0);
         let viewport = RectF::from_xywh(0.0, 0.0, 1280.0, 800.0);
-        let culled =
-            cull_entities_parallel(&entities, 26.8, 37.9, 2.2, center, 680.0, viewport, 320);
+        let culled = cull_entities_parallel(&entities, 26.8, 37.9, 2.2, 22.0, 0.0, viewport, 320);
 
         assert!(!culled.is_empty());
         assert!(culled.len() <= 320);
         // Repeat with identical inputs to prove deterministic output
-        let culled_b =
-            cull_entities_parallel(&entities, 26.8, 37.9, 2.2, center, 680.0, viewport, 320);
+        let culled_b = cull_entities_parallel(&entities, 26.8, 37.9, 2.2, 22.0, 0.0, viewport, 320);
         assert_eq!(culled, culled_b);
     }
 

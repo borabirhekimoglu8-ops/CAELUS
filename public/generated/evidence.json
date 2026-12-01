@@ -1,0 +1,14 @@
+{
+  "generatedAtIso": "2026-12-01T09:02:22.740Z",
+  "testFiles": 54,
+  "testCases": 311,
+  "lastRun": {
+    "passed": 219,
+    "failed": 0,
+    "total": 219,
+    "atIso": "2026-12-01T09:01:12.293Z"
+  },
+  "engineFiles": 51,
+  "sourceLines": 62181,
+  "componentFiles": 81
+}

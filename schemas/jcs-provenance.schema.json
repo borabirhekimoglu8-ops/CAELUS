@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://caelusmaritime.dev/schemas/jcs-provenance.schema.json",
+  "title": "RFC 8785 Cryptographic Provenance Envelope",
+  "type": "object",
+  "required": ["source_url", "verified_at_utc", "sha256_provenance", "payload"],
+  "additionalProperties": false,
+  "properties": {
+    "source_url": { "type": "string", "format": "uri" },
+    "verified_at_utc": { "type": "string", "format": "date-time" },
+    "sha256_provenance": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "payload": { "type": "object" }
+  }
+}

@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="CAELUS Resmi Amblemi">
+  <defs>
+    <radialGradient id="caelusCoreBg" cx="50%" cy="45%" r="58%">
+      <stop offset="0%" stop-color="#071622" />
+      <stop offset="100%" stop-color="#030A0E" />
+    </radialGradient>
+  </defs>
+  <circle cx="128" cy="128" r="122" fill="url(#caelusCoreBg)" />
+  <circle cx="128" cy="128" r="118" fill="none" stroke="#B4996F" stroke-opacity="0.72" stroke-width="6" />
+  <!-- Resmi CAELUS 3-Hilal Vektör Amblemi (CAELUS_OFFICIAL_3CRESCENT_V75) -->
+  <path
+    d="M 196 66 C 166 26, 106 18, 66 52 C 26 86, 24 148, 60 188 C 84 214, 122 226, 158 218 C 112 216, 74 186, 64 144 C 52 94, 86 48, 136 44 C 160 42, 180 52, 196 66 Z"
+    fill="#0C539B"
+  />
+  <path
+    d="M 174 184 C 198 158, 198 116, 172 90 C 146 64, 104 66, 80 94 C 64 114, 60 142, 70 166 C 68 138, 80 110, 104 98 C 132 84, 166 98, 176 128 C 182 148, 180 168, 174 184 Z"
+    fill="#B4996F"
+  />
+  <path
+    d="M 104 162 C 92 146, 94 122, 110 110 C 126 98, 150 102, 160 120 C 148 112, 130 112, 118 122 C 106 132, 104 148, 104 162 Z"
+    fill="#E5CE9F"
+  />
+</svg>

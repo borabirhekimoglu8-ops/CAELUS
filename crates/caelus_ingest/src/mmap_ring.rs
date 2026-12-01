@@ -10,7 +10,7 @@ use std::path::Path;
 use crate::feeds::FeedKind;
 
 pub const RING_HEADER_BYTES: usize = 64;
-const MAGIC: &[u8; 16] = b"CAELUS_INGEST_R1";
+const MAGIC: &[u8; 16] = b"CAELUS_INGEST_R2";
 
 #[derive(
     Archive, Serialize, Deserialize, serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq,
@@ -22,7 +22,11 @@ pub struct IngestPin {
     pub label: String,
     pub lat_deg: f64,
     pub lon_deg: f64,
+    pub alt_m: f64,
+    pub speed_knots: f64,
+    pub heading_deg: f64,
     pub value_metric: f64,
+    pub source_name: String,
     pub epistemic_tag: String,
     pub observed_unix_s: u64,
 }
@@ -30,13 +34,43 @@ pub struct IngestPin {
 #[derive(
     Archive, Serialize, Deserialize, serde::Serialize, serde::Deserialize, Debug, Clone, PartialEq,
 )]
+pub struct HistoricalTrackPoint {
+    pub code: String,
+    pub feed_kind: FeedKind,
+    pub observed_unix_s: u64,
+    pub lat_deg: f64,
+    pub lon_deg: f64,
+    pub alt_m: f64,
+    pub speed_knots: f64,
+    pub heading_deg: f64,
+}
+
+#[derive(
+    Archive,
+    Serialize,
+    Deserialize,
+    serde::Serialize,
+    serde::Deserialize,
+    Debug,
+    Clone,
+    PartialEq,
+    Default,
+)]
 pub struct ArchivedIngestSnapshot {
     pub epoch_unix_s: u64,
+    pub last_live_utc_s: u64,
     pub live_source_count: u32,
     pub cached_fallback_used: bool,
     pub dtn_queued_bundles: u32,
     pub reticulum_mesh_peers: u32,
+    pub ais_count: u32,
+    pub opensky_count: u32,
+    pub celestrak_count: u32,
+    pub usgs_count: u32,
+    pub eonet_count: u32,
+    pub nmea_count: u32,
     pub pins: Vec<IngestPin>,
+    pub history: Vec<HistoricalTrackPoint>,
 }
 
 fn fnv1a_64(bytes: &[u8]) -> u64 {
@@ -68,7 +102,7 @@ pub fn write_ring_snapshot(
     header[16..24].copy_from_slice(&payload_len.to_le_bytes());
     header[24..32].copy_from_slice(&checksum.to_le_bytes());
 
-    let tmp_path = path.with_extension("rkyv.tmp");
+    let tmp_path = path.with_extension(format!("rkyv.tmp.{}", std::process::id()));
     {
         let mut f = OpenOptions::new()
             .create(true)
@@ -82,7 +116,10 @@ pub fn write_ring_snapshot(
             .map_err(|e| format!("write payload: {e}"))?;
         f.sync_all().map_err(|e| format!("sync tmp ring: {e}"))?;
     }
-    fs::rename(&tmp_path, path).map_err(|e| format!("atomic rename failed: {e}"))?;
+    fs::rename(&tmp_path, path).map_err(|e| {
+        let _ = fs::remove_file(&tmp_path);
+        format!("atomic rename failed: {e}")
+    })?;
     Ok(RING_HEADER_BYTES + archived_bytes.len())
 }
 
@@ -97,6 +134,13 @@ impl MmapRingView {
         let slice = &self.mmap[RING_HEADER_BYTES..RING_HEADER_BYTES + self.payload_len];
         rkyv::access::<ArchivedArchivedIngestSnapshot, rkyv::rancor::Error>(slice)
             .map_err(|e| format!("rkyv zero-copy validation failed: {e}"))
+    }
+
+    /// Deserializes an owned snapshot after zero-copy validation (allowing immediate unmap on Windows).
+    pub fn to_owned_snapshot(&self) -> Result<ArchivedIngestSnapshot, String> {
+        let arch = self.archived()?;
+        rkyv::deserialize::<ArchivedIngestSnapshot, rkyv::rancor::Error>(arch)
+            .map_err(|e| format!("rkyv deserialize snapshot: {e}"))
     }
 
     #[must_use]

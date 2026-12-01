@@ -1,0 +1,273 @@
+/* CAELUS OS — Institutional Swiss Light Shell Styles */
+:root {
+  --caelus-bg: var(--bg-canvas, #f8fafc);
+  --caelus-sapphire: #1e3a8a;
+  --caelus-coral: #b91c1c;
+  --caelus-brass: #475569;
+  --caelus-champagne: #0f172a;
+  --caelus-text-primary: #0f172a;
+  --caelus-text-secondary: #475569;
+  --caelus-surface: var(--bg-panel, #ffffff);
+  --caelus-studio-floor: #f1f5f9;
+  --caelus-rail-w: var(--sidebar-width, 56px);
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* PASSAGE 56px Left Rail */
+.caelus-passage-layout {
+  position: relative;
+  width: 100vw;
+  height: calc(100vh - var(--topbar-height, 44px));
+  display: flex;
+  overflow: hidden;
+  background: var(--bg-canvas);
+}
+
+.caelus-left-rail {
+  width: var(--caelus-rail-w);
+  min-width: var(--caelus-rail-w);
+  max-width: var(--caelus-rail-w);
+  height: 100%;
+  background: var(--bg-panel);
+  border-right: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 0;
+  gap: 6px;
+  z-index: 30;
+}
+
+.caelus-rail-group {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+
+.caelus-rail-divider {
+  width: 28px;
+  height: 1px;
+  background: var(--border-subtle);
+  margin: 2px 0;
+}
+
+.caelus-rail-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+}
+.caelus-rail-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.caelus-rail-btn {
+  position: relative;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  border-radius: var(--radius-sharp);
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease-aerospace), color 150ms var(--ease-aerospace), border-color 150ms var(--ease-aerospace);
+}
+
+.caelus-rail-btn:hover {
+  color: #1e3a8a;
+  background: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+
+.caelus-rail-btn:focus-visible,
+.caelus-icon-btn:focus-visible,
+.caelus-mode-switch button:focus-visible {
+  outline: 2px solid #1e3a8a;
+  outline-offset: 2px;
+}
+
+.caelus-rail-btn.active {
+  color: #ffffff;
+  background: #1e3a8a;
+  border-color: #1e3a8a;
+}
+
+.caelus-rail-badge {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  font-size: 9px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  line-height: 1;
+  color: inherit;
+}
+
+/* Single Slide-Over Drawer */
+.caelus-single-drawer {
+  position: absolute;
+  top: 0;
+  left: var(--caelus-rail-w);
+  width: 440px;
+  max-width: calc(100vw - 72px);
+  height: 100%;
+  background: var(--bg-panel);
+  border-right: 1px solid var(--border-subtle);
+  z-index: 25;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 8px 0 24px rgba(15, 23, 42, 0.08);
+  transition: transform var(--dur-panel) var(--ease-aerospace), opacity var(--dur-panel) var(--ease-aerospace);
+}
+.caelus-single-drawer.wide {
+  width: 640px;
+}
+
+.caelus-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px 10px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: #f8fafc;
+}
+.caelus-drawer-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--text-primary);
+  overflow-wrap: anywhere;
+}
+.caelus-drawer-route {
+  font-size: 11px;
+  font-family: var(--font-mono);
+  color: var(--text-secondary);
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+.caelus-drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 14px 14px 28px 14px;
+  background: var(--bg-canvas);
+}
+
+.caelus-icon-btn {
+  background: #ffffff;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sharp);
+  color: var(--text-primary);
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 150ms var(--ease-aerospace), color 150ms var(--ease-aerospace);
+}
+.caelus-icon-btn:hover {
+  background: #1e3a8a;
+  color: #ffffff;
+  border-color: #1e3a8a;
+}
+
+.caelus-scene-stage {
+  flex: 1;
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-map-sea);
+}
+
+/* Top-Right Compact Vessel Selector + View Mode Switch */
+.caelus-topright-cluster {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 22;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.caelus-mode-switch {
+  display: flex;
+  align-items: center;
+  background: #ffffff;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sharp);
+  padding: 2px;
+  height: 36px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
+}
+.caelus-mode-switch button {
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+}
+.caelus-mode-switch button.active {
+  background: #1e3a8a;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    overflow: visible !important;
+  }
+  .no-print, .caelus-no-print {
+    display: none !important;
+  }
+}

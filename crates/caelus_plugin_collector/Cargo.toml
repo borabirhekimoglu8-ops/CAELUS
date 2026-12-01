@@ -1,0 +1,20 @@
+[package]
+name = "caelus_plugin_collector"
+version.workspace = true
+edition.workspace = true
+description = "Air-gap safe, zero-fake WASM Component Model collector plugin for CAELUS OS"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+wit-bindgen = "0.36"
+serde.workspace = true
+serde_json.workspace = true
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

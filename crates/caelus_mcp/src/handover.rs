@@ -3,6 +3,8 @@
 //! Strictly enforces Axiom A-2 (stringified `i64` in JSON) and zero em-dash prose.
 
 use crate::z3_gate::{evaluate_mutation_gate, Z3GateVerdict};
+#[cfg(test)]
+use caelus_core::i18n_seven::find_forbidden_jargon;
 use caelus_core::i18n_seven::{phrase, GlassWallStage, Locale7, UiPhrase};
 use caelus_core::maritime_security::sha512;
 use caelus_core::worker::CoreSnapshot;
@@ -66,40 +68,60 @@ pub fn generate_proof_to_prose_60s(
         snap.raim_spoofed,
     );
     let action_word = if snap.cbf_clamped {
-        "CLAMPED"
+        "Koruma Limiti"
     } else {
-        "NOMINAL"
+        "Normal Seyir"
     };
     let pier_label = if snap.params.backup_pier_b {
-        "Pier B Active"
+        "Pier B Acik"
     } else {
-        "Pier A Fault"
+        "Pier A Bekleme"
+    };
+    let status_word = if snap.first_out.dark_cockpit_calm {
+        "Sakin Kokpit"
+    } else {
+        "Dikkat"
     };
     let headline = format!(
-        "{} | {} | {} | Gen {} | 10/10 + HAL",
+        "{} | {} | {} | Vardiya #{} | {}",
         phrase(UiPhrase::AppHeader, locale),
         phrase(UiPhrase::HandoverSummary, locale),
         snap.feasibility.corridor_code,
-        snap.generation
+        snap.generation,
+        status_word
     );
+    let root_cause = snap.first_out.first_out_root.map_or_else(
+        || match locale {
+            Locale7::Tr => "Anormal durum yok",
+            Locale7::En => "No active incident",
+            _ => "OK",
+        },
+        |r| r.plain_title(locale),
+    );
+    let gate_label = if gate.allowed { "Onayli" } else { "Kilitli" };
     let prose_60s = format!(
-        "Corridor {} ({}): Delay {}m, UKC {}cm, Wave {}cm. \
-         Active-Inf {:?} [{} {}], V-JEPA {:.2}, RAIM {}, Sentinel {}. \
-         GlassWall {:?} / Dossiers {}. Read-only Z3 {}.",
+        "Koridor {} ({}): Gecikme {} dk, UKC {} cm, Dalga {} cm. \
+         Durum: {} [{}], {}. Klas {} / P&I {} (Kart {}/4, 20 Subat: {}g). \
+         Konum {}, Dosya {}, Islem Kapisi {}.",
         snap.feasibility.corridor_code,
         pier_label,
         snap.hub_eval.delay_minutes,
         snap.hub_eval.ukc_margin_cm,
         snap.hub_eval.wave_exposure_cm,
-        snap.ai_action,
+        status_word,
         action_word,
-        snap.cbf_reason,
-        snap.vjepa_surprise,
-        if snap.raim_spoofed { "SPOOF" } else { "OK" },
-        snap.sentinel_code,
-        stage,
+        root_cause,
+        snap.compliance.iacs.short_code(),
+        snap.compliance.ig_pi.label(),
+        snap.compliance.blue_cards.valid_count(),
+        snap.compliance.days_to_feb20,
+        if snap.raim_spoofed {
+            "Sapma Uyarisi"
+        } else {
+            "Temiz"
+        },
         pinned_count,
-        gate.reason_code
+        gate_label
     )
     .replace('\u{2014}', "-");
 
@@ -168,5 +190,26 @@ mod tests {
 
         let json = serde_json::to_string(&b1).expect("serialize");
         assert!(json.contains("\"pinned_dossiers\":\"2\""));
+    }
+
+    #[test]
+    fn handover_prose_and_headline_have_zero_jargon_across_all_7_locales() {
+        let snap = HeadlessCoreHandle::initial_snapshot(CoreParams::default());
+        for loc in Locale7::ALL {
+            let brief =
+                generate_proof_to_prose_60s(&snap, loc, 2, true, GlassWallStage::FieldMission);
+            assert!(
+                find_forbidden_jargon(&brief.headline).is_none(),
+                "Jargon in headline {:?}: {}",
+                loc,
+                brief.headline
+            );
+            assert!(
+                find_forbidden_jargon(&brief.prose_60s).is_none(),
+                "Jargon in prose {:?}: {}",
+                loc,
+                brief.prose_60s
+            );
+        }
     }
 }

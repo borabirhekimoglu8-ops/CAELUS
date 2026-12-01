@@ -1,0 +1,274 @@
+/**
+ * CAELUS OS — Görev 23: "Yolcu Gözüyle" Tarife Tepki Simülatörü (`BuyerPersonaSimulator.tsx`)
+ *
+ * Yeni bilet fiyatı ve sefer saatini yayına almadan önce 4 gerçek yolcu profilinin
+ * (fiyat hassas günübirlikçi, zaman hassas iş yolcusu, araçlı aile, tur operatörü)
+ * satın alma ve vazgeçme oranlarını deterministik olarak simüle eder.
+ */
+
+import React, { useMemo, useState } from 'react';
+import { Users } from 'lucide-react';
+
+export type BuyerPersonaId = 'day_tripper' | 'business_traveler' | 'car_family' | 'tour_operator';
+
+export interface TariffProposalInput {
+  proposedOneWayFareEur: number;
+  competitorFareEur: number;
+  departureHour24: number; // 0..23 (örn. 8 = 08:00)
+  crossingMinutes: number;
+  baseDemandPoolPax: number;
+}
+
+export interface PersonaReactionResult {
+  id: BuyerPersonaId;
+  nameTr: string;
+  segmentSharePct: number;
+  purchaseProbabilityPct: number;
+  abandonmentRatePct: number;
+  expectedPassengers: number;
+  expectedRevenueEur: number;
+  reactionSummaryTr: string;
+}
+
+export interface BuyerPersonaSimulationSummary {
+  personas: [
+    PersonaReactionResult,
+    PersonaReactionResult,
+    PersonaReactionResult,
+    PersonaReactionResult,
+  ];
+  totalExpectedPassengers: number;
+  weightedConversionPct: number;
+  totalExpectedRevenueEur: number;
+  verdictTr: string;
+}
+
+function clamp(v: number, lo: number, hi: number): number {
+  return Math.max(lo, Math.min(hi, v));
+}
+
+export function simulateBuyerPersonaReactions(
+  input: TariffProposalInput
+): BuyerPersonaSimulationSummary {
+  const priceGap = input.proposedOneWayFareEur - input.competitorFareEur;
+  const isMorningPrime = input.departureHour24 >= 7 && input.departureHour24 <= 9;
+  const isEveningPrime = input.departureHour24 >= 17 && input.departureHour24 <= 19;
+  const speedBonus = clamp((75 - input.crossingMinutes) * 0.45, -15, 18);
+
+  const specs: Array<{
+    id: BuyerPersonaId;
+    nameTr: string;
+    share: number;
+    baseBuy: number;
+    priceSlope: number;
+    timeBonus: number;
+    speedMult: number;
+    feedback: (buyPct: number) => string;
+  }> = [
+    {
+      id: 'day_tripper',
+      nameTr: 'Fiyat Hassas Günübirlikçi',
+      share: 0.38,
+      baseBuy: 72,
+      priceSlope: 3.4,
+      timeBonus: isMorningPrime ? 10 : -8,
+      speedMult: 0.6,
+      feedback: (p) =>
+        p >= 60
+          ? 'Fiyat ve sabah kalkış saati günübirlik geçiş için cazip.'
+          : 'Rakibe göre fiyat farkı günübirlik yolcuda vazgeçmeyi hızlandırıyor.',
+    },
+    {
+      id: 'business_traveler',
+      nameTr: 'Zaman Hassas İş Yolcusu',
+      share: 0.16,
+      baseBuy: 78,
+      priceSlope: 1.1,
+      timeBonus: isMorningPrime || isEveningPrime ? 12 : -14,
+      speedMult: 1.5,
+      feedback: (p) =>
+        p >= 68
+          ? 'Hızlı geçiş ve iş saatine uygun kalkış nedeniyle fiyat artışı tolere ediliyor.'
+          : 'Geçiş süresi veya kalkış saati aynı gün toplantı penceresini bozuyor.',
+    },
+    {
+      id: 'car_family',
+      nameTr: 'Araçlı Aile Yolcusu',
+      share: 0.24,
+      baseBuy: 68,
+      priceSlope: 2.3,
+      timeBonus: input.departureHour24 >= 8 && input.departureHour24 <= 12 ? 8 : -6,
+      speedMult: 0.8,
+      feedback: (p) =>
+        p >= 60
+          ? 'Sabah rahat biniş penceresi aile dönüşümünü destekliyor.'
+          : 'Toplam aile bileti eşiği aşıldığı için alternatif saat/gün aranıyor.',
+    },
+    {
+      id: 'tour_operator',
+      nameTr: 'Tur Operatörü & Grup Alıcısı',
+      share: 0.22,
+      baseBuy: 74,
+      priceSlope: 2.8,
+      timeBonus: isMorningPrime ? 9 : -5,
+      speedMult: 0.9,
+      feedback: (p) =>
+        p >= 62
+          ? 'Grup kontenjan marjı korunuyor, haftalık blok rezervasyon güçlü.'
+          : 'B2B komisyon sonrası net tarife rakip paket fiyatının üzerinde kalıyor.',
+    },
+  ];
+
+  const personas = specs.map((sp) => {
+    const rawBuy =
+      sp.baseBuy - priceGap * sp.priceSlope + sp.timeBonus + speedBonus * sp.speedMult;
+    const purchaseProbabilityPct = Number(clamp(rawBuy, 12, 95).toFixed(1));
+    const abandonmentRatePct = Number((100 - purchaseProbabilityPct).toFixed(1));
+    const pool = input.baseDemandPoolPax * sp.share;
+    const expectedPassengers = Math.round((pool * purchaseProbabilityPct) / 100);
+    const expectedRevenueEur = Math.round(expectedPassengers * input.proposedOneWayFareEur);
+
+    return {
+      id: sp.id,
+      nameTr: sp.nameTr,
+      segmentSharePct: Math.round(sp.share * 100),
+      purchaseProbabilityPct,
+      abandonmentRatePct,
+      expectedPassengers,
+      expectedRevenueEur,
+      reactionSummaryTr: sp.feedback(purchaseProbabilityPct),
+    };
+  }) as [
+    PersonaReactionResult,
+    PersonaReactionResult,
+    PersonaReactionResult,
+    PersonaReactionResult,
+  ];
+
+  const totalExpectedPassengers = personas.reduce((s, p) => s + p.expectedPassengers, 0);
+  const totalExpectedRevenueEur = personas.reduce((s, p) => s + p.expectedRevenueEur, 0);
+  const weightedConversionPct = Number(
+    ((totalExpectedPassengers / Math.max(1, input.baseDemandPoolPax)) * 100).toFixed(1)
+  );
+
+  const verdictTr =
+    weightedConversionPct >= 66
+      ? 'Yayına Hazır — Tüm ana yolcu segmentlerinde dengeli satın alma dönüşümü.'
+      : weightedConversionPct >= 50
+        ? 'Kısmi Direnç — Fiyat hassas segment için erken web/aile paketi ekleyin.'
+        : 'Yüksek Vazgeçme Riski — Tarifeyi rakip eşiğine yaklaştırın veya kalkışı sabah 08:00 bandına çekin.';
+
+  return {
+    personas,
+    totalExpectedPassengers,
+    weightedConversionPct,
+    totalExpectedRevenueEur,
+    verdictTr,
+  };
+}
+
+export const BuyerPersonaSimulator: React.FC = () => {
+  const [fare, setFare] = useState(38);
+  const [rivalFare, setRivalFare] = useState(35);
+  const [depHour, setDepHour] = useState(8);
+  const [crossingMin, setCrossingMin] = useState(60);
+
+  const sim = useMemo(
+    () =>
+      simulateBuyerPersonaReactions({
+        proposedOneWayFareEur: fare,
+        competitorFareEur: rivalFare,
+        departureHour24: depHour,
+        crossingMinutes: crossingMin,
+        baseDemandPoolPax: 449,
+      }),
+    [fare, rivalFare, depHour, crossingMin]
+  );
+
+  return (
+    <section
+      data-testid="buyer-persona-simulator"
+      style={{
+        background: '#07131C',
+        color: '#F0ECE2',
+        border: '1px solid #3B4A59',
+        borderRadius: '10px',
+        padding: '16px',
+        fontVariantNumeric: 'tabular-nums',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '12px',
+      }}
+    >
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <Users size={18} color="#E5CE9F" />
+          <div>
+            <h3 style={{ margin: 0, fontSize: '15px', color: '#F0ECE2' }}>
+              “Yolcu Gözüyle” Tarife Tepki Simülatörü
+            </h3>
+            <div style={{ fontSize: '11.5px', color: '#CFCFCF' }}>
+              Yayına almadan önce 4 gerçek yolcu profilinin satın alma ve vazgeçme tepkisi
+            </div>
+          </div>
+        </div>
+        <div style={{ textAlign: 'right', fontSize: '11.5px' }}>
+          <div data-testid="persona-revenue-total" style={{ color: '#E5CE9F', fontWeight: 700 }}>
+            Beklenen Gelir: {sim.totalExpectedRevenueEur.toLocaleString('tr-TR')} €
+          </div>
+          <div style={{ color: '#CFCFCF' }}>
+            Dönüşüm: %{sim.weightedConversionPct} ({sim.totalExpectedPassengers} yolcu)
+          </div>
+        </div>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', fontSize: '11px', color: '#CFCFCF' }}>
+        <label>
+          Yeni Bilet: <strong style={{ color: '#E5CE9F' }}>{fare} €</strong>
+          <input type="range" min={24} max={58} value={fare} onChange={(e) => setFare(Number(e.target.value))} style={{ width: '100%' }} />
+        </label>
+        <label>
+          Rakip Bilet: <strong style={{ color: '#E5CE9F' }}>{rivalFare} €</strong>
+          <input type="range" min={22} max={52} value={rivalFare} onChange={(e) => setRivalFare(Number(e.target.value))} style={{ width: '100%' }} />
+        </label>
+        <label>
+          Kalkış Saati: <strong style={{ color: '#E5CE9F' }}>{String(depHour).padStart(2, '0')}:00</strong>
+          <input type="range" min={6} max={21} value={depHour} onChange={(e) => setDepHour(Number(e.target.value))} style={{ width: '100%' }} />
+        </label>
+        <label>
+          Geçiş Süresi: <strong style={{ color: '#E5CE9F' }}>{crossingMin} dk</strong>
+          <input type="range" min={35} max={95} step={5} value={crossingMin} onChange={(e) => setCrossingMin(Number(e.target.value))} style={{ width: '100%' }} />
+        </label>
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
+        {sim.personas.map((p) => (
+          <div
+            key={p.id}
+            data-testid={`persona-card-${p.id}`}
+            style={{
+              background: '#030A0E',
+              border: '1px solid #3B4A59',
+              borderLeft: `3px solid ${p.purchaseProbabilityPct >= 62 ? '#0C539B' : '#B9331C'}`,
+              borderRadius: '8px',
+              padding: '10px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 700 }}>
+              <span style={{ color: '#F0ECE2' }}>{p.nameTr}</span>
+              <span style={{ color: '#E5CE9F' }}>Satın Alma: %{p.purchaseProbabilityPct}</span>
+            </div>
+            <div style={{ fontSize: '11px', color: '#CFCFCF', marginTop: '4px' }}>
+              Vazgeçme: %{p.abandonmentRatePct} • Tahmini {p.expectedPassengers} yolcu • {p.expectedRevenueEur.toLocaleString('tr-TR')} €
+            </div>
+            <div style={{ fontSize: '11px', color: '#E5CE9F', marginTop: '5px' }}>{p.reactionSummaryTr}</div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ background: '#030A0E', borderLeft: '3px solid #B4996F', padding: '9px 11px', borderRadius: '6px', fontSize: '12px', color: '#F0ECE2' }}>
+        {sim.verdictTr}
+      </div>
+    </section>
+  );
+};

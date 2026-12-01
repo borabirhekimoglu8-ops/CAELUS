@@ -1,0 +1,727 @@
+[
+  {
+    "iso2": "DK",
+    "iso3": "DNK",
+    "countryNameTr": "Danimarka (DIS)",
+    "countryNameEn": "Denmark",
+    "mmsiMidPrefixes": [
+      219,
+      220
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -1.88,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -1.72,
+    "uscgQualship21": true,
+    "registryCategory": "international_second",
+    "detentionRiskWeight": 0.06
+  },
+  {
+    "iso2": "SG",
+    "iso3": "SGP",
+    "countryNameTr": "Singapur",
+    "countryNameEn": "Singapore",
+    "mmsiMidPrefixes": [
+      563,
+      564,
+      565,
+      566
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -1.82,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -1.91,
+    "uscgQualship21": true,
+    "registryCategory": "open_quality",
+    "detentionRiskWeight": 0.06
+  },
+  {
+    "iso2": "NO",
+    "iso3": "NOR",
+    "countryNameTr": "Norveç (NIS / NOR)",
+    "countryNameEn": "Norway",
+    "mmsiMidPrefixes": [
+      257,
+      258,
+      259
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -1.79,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -1.68,
+    "uscgQualship21": true,
+    "registryCategory": "international_second",
+    "detentionRiskWeight": 0.07
+  },
+  {
+    "iso2": "NL",
+    "iso3": "NLD",
+    "countryNameTr": "Hollanda",
+    "countryNameEn": "Netherlands",
+    "mmsiMidPrefixes": [
+      244,
+      245,
+      246
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -1.74,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -1.55,
+    "uscgQualship21": true,
+    "registryCategory": "national",
+    "detentionRiskWeight": 0.08
+  },
+  {
+    "iso2": "IT",
+    "iso3": "ITA",
+    "countryNameTr": "İtalya",
+    "countryNameEn": "Italy",
+    "mmsiMidPrefixes": [
+      247
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -1.66,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -1.42,
+    "uscgQualship21": true,
+    "registryCategory": "national",
+    "detentionRiskWeight": 0.09
+  },
+  {
+    "iso2": "JP",
+    "iso3": "JPN",
+    "countryNameTr": "Japonya",
+    "countryNameEn": "Japan",
+    "mmsiMidPrefixes": [
+      431,
+      432
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -1.62,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -1.89,
+    "uscgQualship21": true,
+    "registryCategory": "national",
+    "detentionRiskWeight": 0.07
+  },
+  {
+    "iso2": "HK",
+    "iso3": "HKG",
+    "countryNameTr": "Hong Kong",
+    "countryNameEn": "Hong Kong",
+    "mmsiMidPrefixes": [
+      477
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -1.6,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -1.84,
+    "uscgQualship21": true,
+    "registryCategory": "open_quality",
+    "detentionRiskWeight": 0.08
+  },
+  {
+    "iso2": "GB",
+    "iso3": "GBR",
+    "countryNameTr": "Birleşik Krallık (Red Ensign)",
+    "countryNameEn": "United Kingdom",
+    "mmsiMidPrefixes": [
+      232,
+      233,
+      234,
+      235
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -1.58,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -1.52,
+    "uscgQualship21": true,
+    "registryCategory": "national",
+    "detentionRiskWeight": 0.09
+  },
+  {
+    "iso2": "FR",
+    "iso3": "FRA",
+    "countryNameTr": "Fransa (RIF)",
+    "countryNameEn": "France",
+    "mmsiMidPrefixes": [
+      226,
+      227,
+      228
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -1.56,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -1.4,
+    "uscgQualship21": true,
+    "registryCategory": "international_second",
+    "detentionRiskWeight": 0.09
+  },
+  {
+    "iso2": "DE",
+    "iso3": "DEU",
+    "countryNameTr": "Almanya",
+    "countryNameEn": "Germany",
+    "mmsiMidPrefixes": [
+      211,
+      218
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -1.5,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -1.38,
+    "uscgQualship21": true,
+    "registryCategory": "national",
+    "detentionRiskWeight": 0.1
+  },
+  {
+    "iso2": "GR",
+    "iso3": "GRC",
+    "countryNameTr": "Yunanistan",
+    "countryNameEn": "Greece",
+    "mmsiMidPrefixes": [
+      237,
+      239,
+      240,
+      241
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -1.46,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -1.44,
+    "uscgQualship21": true,
+    "registryCategory": "national",
+    "detentionRiskWeight": 0.1
+  },
+  {
+    "iso2": "MH",
+    "iso3": "MHL",
+    "countryNameTr": "Marshall Adaları",
+    "countryNameEn": "Marshall Islands",
+    "mmsiMidPrefixes": [
+      538
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -1.44,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -1.56,
+    "uscgQualship21": true,
+    "registryCategory": "open_quality",
+    "detentionRiskWeight": 0.11
+  },
+  {
+    "iso2": "BS",
+    "iso3": "BHS",
+    "countryNameTr": "Bahamalar",
+    "countryNameEn": "Bahamas",
+    "mmsiMidPrefixes": [
+      308,
+      309,
+      311
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -1.41,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -1.39,
+    "uscgQualship21": true,
+    "registryCategory": "open_quality",
+    "detentionRiskWeight": 0.11
+  },
+  {
+    "iso2": "MT",
+    "iso3": "MLT",
+    "countryNameTr": "Malta",
+    "countryNameEn": "Malta",
+    "mmsiMidPrefixes": [
+      215,
+      229,
+      248,
+      249,
+      256
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -1.36,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -1.28,
+    "uscgQualship21": true,
+    "registryCategory": "open_eu",
+    "detentionRiskWeight": 0.12
+  },
+  {
+    "iso2": "CY",
+    "iso3": "CYP",
+    "countryNameTr": "Kıbrıs Rum Kesimi / AB Sicili",
+    "countryNameEn": "Cyprus",
+    "mmsiMidPrefixes": [
+      209,
+      210,
+      212
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -1.31,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -1.25,
+    "uscgQualship21": true,
+    "registryCategory": "open_eu",
+    "detentionRiskWeight": 0.13
+  },
+  {
+    "iso2": "LR",
+    "iso3": "LBR",
+    "countryNameTr": "Liberya",
+    "countryNameEn": "Liberia",
+    "mmsiMidPrefixes": [
+      636,
+      637
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -1.29,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -1.48,
+    "uscgQualship21": true,
+    "registryCategory": "open_quality",
+    "detentionRiskWeight": 0.12
+  },
+  {
+    "iso2": "TR",
+    "iso3": "TUR",
+    "countryNameTr": "Türkiye (TUGS / Milli Sicil)",
+    "countryNameEn": "Türkiye",
+    "mmsiMidPrefixes": [
+      271
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -1.12,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -0.94,
+    "uscgQualship21": false,
+    "registryCategory": "national_and_tugs",
+    "detentionRiskWeight": 0.15
+  },
+  {
+    "iso2": "KR",
+    "iso3": "KOR",
+    "countryNameTr": "Güney Kore",
+    "countryNameEn": "Republic of Korea",
+    "mmsiMidPrefixes": [
+      440,
+      441
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -1.24,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -1.66,
+    "uscgQualship21": true,
+    "registryCategory": "national",
+    "detentionRiskWeight": 0.1
+  },
+  {
+    "iso2": "CN",
+    "iso3": "CHN",
+    "countryNameTr": "Çin Halk Cumhuriyeti",
+    "countryNameEn": "China",
+    "mmsiMidPrefixes": [
+      412,
+      413,
+      414
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -1.18,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -1.74,
+    "uscgQualship21": false,
+    "registryCategory": "national",
+    "detentionRiskWeight": 0.11
+  },
+  {
+    "iso2": "PT",
+    "iso3": "PRT",
+    "countryNameTr": "Portekiz (MAR Madeira)",
+    "countryNameEn": "Portugal",
+    "mmsiMidPrefixes": [
+      255,
+      263
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -1.22,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -1.12,
+    "uscgQualship21": false,
+    "registryCategory": "international_second",
+    "detentionRiskWeight": 0.13
+  },
+  {
+    "iso2": "BM",
+    "iso3": "BMU",
+    "countryNameTr": "Bermuda",
+    "countryNameEn": "Bermuda",
+    "mmsiMidPrefixes": [
+      310
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -1.49,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -1.45,
+    "uscgQualship21": true,
+    "registryCategory": "open_quality",
+    "detentionRiskWeight": 0.09
+  },
+  {
+    "iso2": "US",
+    "iso3": "USA",
+    "countryNameTr": "Amerika Birleşik Devletleri",
+    "countryNameEn": "United States",
+    "mmsiMidPrefixes": [
+      338,
+      366,
+      367,
+      368,
+      369
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -1.15,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -1.18,
+    "uscgQualship21": false,
+    "registryCategory": "national",
+    "detentionRiskWeight": 0.14
+  },
+  {
+    "iso2": "BE",
+    "iso3": "BEL",
+    "countryNameTr": "Belçika",
+    "countryNameEn": "Belgium",
+    "mmsiMidPrefixes": [
+      205
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -1.42,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -1.31,
+    "uscgQualship21": true,
+    "registryCategory": "national",
+    "detentionRiskWeight": 0.1
+  },
+  {
+    "iso2": "SE",
+    "iso3": "SWE",
+    "countryNameTr": "İsveç",
+    "countryNameEn": "Sweden",
+    "mmsiMidPrefixes": [
+      265,
+      266
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -1.38,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -1.2,
+    "uscgQualship21": false,
+    "registryCategory": "national",
+    "detentionRiskWeight": 0.11
+  },
+  {
+    "iso2": "FI",
+    "iso3": "FIN",
+    "countryNameTr": "Finlandiya",
+    "countryNameEn": "Finland",
+    "mmsiMidPrefixes": [
+      230
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -1.4,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -1.15,
+    "uscgQualship21": false,
+    "registryCategory": "national",
+    "detentionRiskWeight": 0.11
+  },
+  {
+    "iso2": "ES",
+    "iso3": "ESP",
+    "countryNameTr": "İspanya (CSR)",
+    "countryNameEn": "Spain",
+    "mmsiMidPrefixes": [
+      224,
+      225
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -1.08,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -0.92,
+    "uscgQualship21": false,
+    "registryCategory": "national",
+    "detentionRiskWeight": 0.16
+  },
+  {
+    "iso2": "PA",
+    "iso3": "PAN",
+    "countryNameTr": "Panama",
+    "countryNameEn": "Panama",
+    "mmsiMidPrefixes": [
+      351,
+      352,
+      353,
+      354,
+      355,
+      356,
+      357,
+      370,
+      371,
+      372,
+      373,
+      374
+    ],
+    "parisMouList": "grey",
+    "parisExcessFactor": 0.18,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -0.82,
+    "uscgQualship21": false,
+    "registryCategory": "open",
+    "detentionRiskWeight": 0.28
+  },
+  {
+    "iso2": "AG",
+    "iso3": "ATG",
+    "countryNameTr": "Antigua ve Barbuda",
+    "countryNameEn": "Antigua and Barbuda",
+    "mmsiMidPrefixes": [
+      304,
+      305
+    ],
+    "parisMouList": "grey",
+    "parisExcessFactor": 0.22,
+    "tokyoMouList": "grey",
+    "tokyoExcessFactor": 0.31,
+    "uscgQualship21": false,
+    "registryCategory": "open",
+    "detentionRiskWeight": 0.34
+  },
+  {
+    "iso2": "BB",
+    "iso3": "BRB",
+    "countryNameTr": "Barbados",
+    "countryNameEn": "Barbados",
+    "mmsiMidPrefixes": [
+      314
+    ],
+    "parisMouList": "white",
+    "parisExcessFactor": -0.64,
+    "tokyoMouList": "grey",
+    "tokyoExcessFactor": 0.25,
+    "uscgQualship21": false,
+    "registryCategory": "open",
+    "detentionRiskWeight": 0.26
+  },
+  {
+    "iso2": "SA",
+    "iso3": "SAU",
+    "countryNameTr": "Suudi Arabistan",
+    "countryNameEn": "Saudi Arabia",
+    "mmsiMidPrefixes": [
+      403
+    ],
+    "parisMouList": "grey",
+    "parisExcessFactor": 0.29,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -0.45,
+    "uscgQualship21": false,
+    "registryCategory": "national",
+    "detentionRiskWeight": 0.3
+  },
+  {
+    "iso2": "IN",
+    "iso3": "IND",
+    "countryNameTr": "Hindistan",
+    "countryNameEn": "India",
+    "mmsiMidPrefixes": [
+      419
+    ],
+    "parisMouList": "grey",
+    "parisExcessFactor": 0.36,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -0.52,
+    "uscgQualship21": false,
+    "registryCategory": "national",
+    "detentionRiskWeight": 0.31
+  },
+  {
+    "iso2": "EG",
+    "iso3": "EGY",
+    "countryNameTr": "Mısır",
+    "countryNameEn": "Egypt",
+    "mmsiMidPrefixes": [
+      622
+    ],
+    "parisMouList": "grey",
+    "parisExcessFactor": 0.68,
+    "tokyoMouList": "grey",
+    "tokyoExcessFactor": 0.62,
+    "uscgQualship21": false,
+    "registryCategory": "national",
+    "detentionRiskWeight": 0.44
+  },
+  {
+    "iso2": "VN",
+    "iso3": "VNM",
+    "countryNameTr": "Vietnam",
+    "countryNameEn": "Viet Nam",
+    "mmsiMidPrefixes": [
+      574
+    ],
+    "parisMouList": "grey",
+    "parisExcessFactor": 0.54,
+    "tokyoMouList": "white",
+    "tokyoExcessFactor": -0.38,
+    "uscgQualship21": false,
+    "registryCategory": "national",
+    "detentionRiskWeight": 0.36
+  },
+  {
+    "iso2": "BZ",
+    "iso3": "BLZ",
+    "countryNameTr": "Belize",
+    "countryNameEn": "Belize",
+    "mmsiMidPrefixes": [
+      312
+    ],
+    "parisMouList": "grey",
+    "parisExcessFactor": 0.74,
+    "tokyoMouList": "grey",
+    "tokyoExcessFactor": 0.58,
+    "uscgQualship21": false,
+    "registryCategory": "open",
+    "detentionRiskWeight": 0.48
+  },
+  {
+    "iso2": "PW",
+    "iso3": "PLW",
+    "countryNameTr": "Palau",
+    "countryNameEn": "Palau",
+    "mmsiMidPrefixes": [
+      511
+    ],
+    "parisMouList": "grey",
+    "parisExcessFactor": 0.88,
+    "tokyoMouList": "grey",
+    "tokyoExcessFactor": 0.79,
+    "uscgQualship21": false,
+    "registryCategory": "open",
+    "detentionRiskWeight": 0.55
+  },
+  {
+    "iso2": "VC",
+    "iso3": "VCT",
+    "countryNameTr": "Saint Vincent ve Grenadinler",
+    "countryNameEn": "Saint Vincent and the Grenadines",
+    "mmsiMidPrefixes": [
+      375,
+      376,
+      377
+    ],
+    "parisMouList": "grey",
+    "parisExcessFactor": 0.92,
+    "tokyoMouList": "grey",
+    "tokyoExcessFactor": 0.84,
+    "uscgQualship21": false,
+    "registryCategory": "open",
+    "detentionRiskWeight": 0.58
+  },
+  {
+    "iso2": "SL",
+    "iso3": "SLE",
+    "countryNameTr": "Sierra Leone",
+    "countryNameEn": "Sierra Leone",
+    "mmsiMidPrefixes": [
+      667
+    ],
+    "parisMouList": "black",
+    "parisExcessFactor": 1.62,
+    "tokyoMouList": "black",
+    "tokyoExcessFactor": 1.48,
+    "uscgQualship21": false,
+    "registryCategory": "open",
+    "detentionRiskWeight": 0.78
+  },
+  {
+    "iso2": "TG",
+    "iso3": "TGO",
+    "countryNameTr": "Togo",
+    "countryNameEn": "Togo",
+    "mmsiMidPrefixes": [
+      671
+    ],
+    "parisMouList": "black",
+    "parisExcessFactor": 1.85,
+    "tokyoMouList": "black",
+    "tokyoExcessFactor": 1.72,
+    "uscgQualship21": false,
+    "registryCategory": "open",
+    "detentionRiskWeight": 0.84
+  },
+  {
+    "iso2": "KM",
+    "iso3": "COM",
+    "countryNameTr": "Komorlar",
+    "countryNameEn": "Comoros",
+    "mmsiMidPrefixes": [
+      616,
+      620
+    ],
+    "parisMouList": "black",
+    "parisExcessFactor": 2.14,
+    "tokyoMouList": "black",
+    "tokyoExcessFactor": 1.95,
+    "uscgQualship21": false,
+    "registryCategory": "open",
+    "detentionRiskWeight": 0.89
+  },
+  {
+    "iso2": "TZ",
+    "iso3": "TZA",
+    "countryNameTr": "Tanzanya (Zanzibar Açık Sicili)",
+    "countryNameEn": "Tanzania",
+    "mmsiMidPrefixes": [
+      674,
+      677
+    ],
+    "parisMouList": "black",
+    "parisExcessFactor": 2.28,
+    "tokyoMouList": "black",
+    "tokyoExcessFactor": 2.04,
+    "uscgQualship21": false,
+    "registryCategory": "open",
+    "detentionRiskWeight": 0.91
+  },
+  {
+    "iso2": "MD",
+    "iso3": "MDA",
+    "countryNameTr": "Moldova",
+    "countryNameEn": "Moldova",
+    "mmsiMidPrefixes": [
+      214
+    ],
+    "parisMouList": "black",
+    "parisExcessFactor": 2.42,
+    "tokyoMouList": "grey",
+    "tokyoExcessFactor": 0.96,
+    "uscgQualship21": false,
+    "registryCategory": "open",
+    "detentionRiskWeight": 0.9
+  },
+  {
+    "iso2": "CM",
+    "iso3": "CMR",
+    "countryNameTr": "Kamerun",
+    "countryNameEn": "Cameroon",
+    "mmsiMidPrefixes": [
+      613
+    ],
+    "parisMouList": "black",
+    "parisExcessFactor": 2.86,
+    "tokyoMouList": "black",
+    "tokyoExcessFactor": 2.54,
+    "uscgQualship21": false,
+    "registryCategory": "open",
+    "detentionRiskWeight": 0.96
+  }
+]

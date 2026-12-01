@@ -1,0 +1,10 @@
+# CAELUS OS — Deterministic & 16 GB RAM Safe Rust Build Profile
+[build]
+jobs = 4
+
+[target.x86_64-pc-windows-msvc]
+rustflags = ["-C", "target-cpu=native"]
+
+[profile.dev]
+debug = 1
+incremental = true

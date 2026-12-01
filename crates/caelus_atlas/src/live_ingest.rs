@@ -2301,5 +2301,5 @@ pub fn ingest_all_sources(
 
 #[must_use]
 pub fn default_cache_dir() -> PathBuf {
-    PathBuf::from("data").join("offline_cache")
+    crate::leap_search::resolve_atlas_data_path("offline_cache")
 }

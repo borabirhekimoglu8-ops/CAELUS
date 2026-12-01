@@ -1,0 +1,329 @@
+/* CAELUS OS — Institutional Swiss Light Design System Tokens */
+:root {
+  --bg-canvas: #f8fafc;
+  --bg-panel: #ffffff;
+  --bg-hover: #f1f5f9;
+  --bg-map-sea: #dce8f5;
+  --bg-map-land: #f1f5f9;
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --border-active: #1e3a8a;
+  --accent-navy: #1e3a8a;
+  --map-coastline: #64748b;
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --status-fresh: #15803d;
+  --status-stale: #b45309;
+  --status-critical: #b91c1c;
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --radius-sharp: 6px;
+  --topbar-height: 44px;
+  --sidebar-width: 56px;
+  --ease-aerospace: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 150ms;
+  --dur-panel: 180ms;
+  --dur-reveal: 480ms;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+.caelus-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.caelus-label-xs {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+}
+
+.caelus-btn-primary {
+  background: #1e3a8a;
+  color: #ffffff;
+  border: 1px solid #1e3a8a;
+  border-radius: var(--radius-sharp);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: opacity var(--dur-fast) var(--ease-aerospace), background-color var(--dur-fast) var(--ease-aerospace);
+}
+
+.caelus-btn-primary:hover:not(:disabled) {
+  background: #172554;
+}
+
+.caelus-btn-primary:disabled {
+  background: #e2e8f0;
+  color: #64748b;
+  border-color: #cbd5e1;
+  cursor: not-allowed;
+}
+
+.caelus-btn-ghost {
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sharp);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-aerospace), border-color var(--dur-fast) var(--ease-aerospace);
+}
+
+.caelus-btn-ghost:hover:not(:disabled) {
+  background: #f1f5f9;
+  border-color: #1e3a8a;
+  color: #1e3a8a;
+}
+
+.caelus-panel {
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sharp);
+}
+
+.caelus-status-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex: none;
+}
+
+.caelus-status-dot.fresh { background: var(--status-fresh); }
+.caelus-status-dot.stale { background: var(--status-stale); }
+.caelus-status-dot.critical { background: var(--status-critical); }
+
+.caelus-topbar {
+  height: var(--topbar-height);
+  min-height: var(--topbar-height);
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  gap: 10px;
+  z-index: 40;
+}
+
+[data-redacted="true"] .caelus-commercial-secret {
+  filter: blur(8px);
+  user-select: none;
+  pointer-events: none;
+}
+
+.caelus-tech-grid {
+  background-color: var(--bg-canvas);
+  background-image:
+    linear-gradient(to right, rgba(15, 23, 42, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(15, 23, 42, 0.03) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  @page { size: A4 portrait; margin: 14mm; }
+  html, body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    font-size: 10pt;
+    overflow: visible !important;
+  }
+  .caelus-no-print, .no-print { display: none !important; }
+  .caelus-panel, .caelus-tech-grid {
+    background: #ffffff !important;
+    color: #000000 !important;
+    border-color: #111111 !important;
+    background-image: none !important;
+  }
+  table, th, td {
+    border: 1px solid #111111 !important;
+    border-collapse: collapse !important;
+    color: #000000 !important;
+    background: #ffffff !important;
+  }
+}
+
+/* CAELUS OS — High-Contrast Swiss Architectural Monochrome (White / Black) + Dark B&W Mode */
+:root[data-monochrome="true"],
+:root[data-theme-mode="mono-light"],
+:root[data-theme-mode="mono-dark"] {
+  --bg-canvas: #ffffff;
+  --bg-panel: #ffffff;
+  --bg-hover: #f5f5f5;
+  --bg-map-sea: #efefef;
+  --bg-map-land: #ffffff;
+  --border-subtle: #e5e5e5;
+  --border-strong: #111111;
+  --border-active: #000000;
+  --accent-navy: #000000;
+  --map-coastline: #111111;
+  --text-primary: #000000;
+  --text-secondary: #262626;
+  --text-muted: #525252;
+  --status-fresh: #000000;
+  --status-stale: #404040;
+  --status-critical: #000000;
+  --caelus-bg: #ffffff;
+  --caelus-sapphire: #000000;
+  --caelus-coral: #111111;
+  --caelus-brass: #333333;
+  --caelus-champagne: #000000;
+  --caelus-text-primary: #000000;
+  --caelus-text-secondary: #262626;
+  --caelus-surface: #ffffff;
+  --caelus-studio-floor: #f5f5f5;
+}
+
+html[data-monochrome="true"],
+html[data-theme-mode="mono-light"] {
+  filter: grayscale(100%) contrast(1.06);
+  background-color: #ffffff;
+  color-scheme: light;
+}
+
+/* Dark Black & White (Siyah Zemin / Beyaz Metin) Architectural Mode */
+html[data-theme-mode="mono-dark"] {
+  filter: grayscale(100%) invert(1) contrast(1.04);
+  background-color: #0a0a0a;
+  color-scheme: dark;
+}
+
+/* Preserve natural tonal polarity for authentic ship photos, videos & dark-lit 3D studio canvas */
+html[data-theme-mode="mono-dark"] img:not([data-caelus-invert-ok="true"]),
+html[data-theme-mode="mono-dark"] video,
+html[data-theme-mode="mono-dark"] canvas[data-caelus-preserve-tone="true"] {
+  filter: invert(1);
+}
+
+html[data-monochrome="true"] .caelus-btn-primary,
+html[data-theme-mode="mono-light"] .caelus-btn-primary,
+html[data-theme-mode="mono-dark"] .caelus-btn-primary {
+  background: #000000 !important;
+  color: #ffffff !important;
+  border-color: #000000 !important;
+}
+
+html[data-monochrome="true"] .caelus-btn-primary:hover:not(:disabled),
+html[data-theme-mode="mono-light"] .caelus-btn-primary:hover:not(:disabled),
+html[data-theme-mode="mono-dark"] .caelus-btn-primary:hover:not(:disabled) {
+  background: #222222 !important;
+}
+
+html[data-monochrome="true"] .caelus-btn-ghost,
+html[data-theme-mode="mono-light"] .caelus-btn-ghost,
+html[data-theme-mode="mono-dark"] .caelus-btn-ghost {
+  background: #ffffff !important;
+  color: #000000 !important;
+  border-color: #111111 !important;
+}
+
+html[data-monochrome="true"] .caelus-btn-ghost:hover:not(:disabled),
+html[data-theme-mode="mono-light"] .caelus-btn-ghost:hover:not(:disabled),
+html[data-theme-mode="mono-dark"] .caelus-btn-ghost:hover:not(:disabled) {
+  background: #f2f2f2 !important;
+  color: #000000 !important;
+  border-color: #000000 !important;
+}
+
+html[data-monochrome="true"] .caelus-panel,
+html[data-monochrome="true"] .caelus-topbar,
+html[data-monochrome="true"] .caelus-left-rail,
+html[data-theme-mode="mono-light"] .caelus-panel,
+html[data-theme-mode="mono-light"] .caelus-topbar,
+html[data-theme-mode="mono-light"] .caelus-left-rail,
+html[data-theme-mode="mono-dark"] .caelus-panel,
+html[data-theme-mode="mono-dark"] .caelus-topbar,
+html[data-theme-mode="mono-dark"] .caelus-left-rail {
+  background-color: #ffffff !important;
+  border-color: #d4d4d4 !important;
+}
+
+html[data-monochrome="true"] table th,
+html[data-theme-mode="mono-light"] table th,
+html[data-theme-mode="mono-dark"] table th {
+  background-color: #f5f5f5 !important;
+  color: #000000 !important;
+  border-color: #111111 !important;
+}
+
+html[data-monochrome="true"] table td,
+html[data-theme-mode="mono-light"] table td,
+html[data-theme-mode="mono-dark"] table td {
+  border-color: #e5e5e5 !important;
+}
+
+/* Segmented Theme Selector (Beyaz | Siyah | Renkli) */
+.caelus-theme-segmented {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 2px;
+  gap: 2px;
+  background: var(--bg-hover);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sharp);
+}
+
+.caelus-theme-seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 7px;
+  border: none;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease-aerospace), color var(--dur-fast) var(--ease-aerospace);
+}
+
+.caelus-theme-seg-btn[aria-pressed="true"] {
+  background: var(--accent-navy);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.caelus-theme-seg-btn:hover:not([aria-pressed="true"]) {
+  background: var(--border-subtle);
+}
+
+@keyframes caelusSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+.caelus-spin {
+  animation: caelusSpin 900ms linear infinite;
+}

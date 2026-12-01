@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 116" width="840" height="116" role="img" aria-label="CAELUS Resmi Rapor Anteti">
+  <rect width="840" height="116" rx="10" fill="#030A0E" />
+  <g transform="translate(14, 12) scale(0.328125)">
+    
+  <defs>
+    <radialGradient id="caelusLhDark" cx="50%" cy="45%" r="58%">
+      <stop offset="0%" stop-color="#071622" />
+      <stop offset="100%" stop-color="#030A0E" />
+    </radialGradient>
+  </defs>
+  <g>
+    <circle cx="128" cy="128" r="122" fill="url(#caelusLhDark)" />
+    <circle cx="128" cy="128" r="118" fill="none" stroke="#B4996F" stroke-opacity="0.76" stroke-width="6" />
+    <path d="caelusCoreBg" fill="#0C539B" />
+    <path d="M 196 66 C 166 26, 106 18, 66 52 C 26 86, 24 148, 60 188 C 84 214, 122 226, 158 218 C 112 216, 74 186, 64 144 C 52 94, 86 48, 136 44 C 160 42, 180 52, 196 66 Z" fill="#B4996F" />
+    <path d="M 174 184 C 198 158, 198 116, 172 90 C 146 64, 104 66, 80 94 C 64 114, 60 142, 70 166 C 68 138, 80 110, 104 98 C 132 84, 166 98, 176 128 C 182 148, 180 168, 174 184 Z" fill="#E5CE9F" />
+  </g>
+
+
+  </g>
+  <text x="114" y="54" font-family="'Cormorant Garamond', Georgia, 'Times New Roman', serif" font-size="38" font-weight="700" letter-spacing="6" fill="#E5CE9F">CAELUS</text>
+  <text x="116" y="77" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="600" letter-spacing="1.4" fill="#ACACAC">KÜRESEL DENİZCİLİK KARAR, ROTA VE FİLO FİZİBİLİTE SİSTEMİ</text>
+  <text x="824" y="52" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.1" fill="#B4996F">KURUMSAL DENİZCİLİK ANTETİ</text>
+  <text x="824" y="74" text-anchor="end" font-family="'JetBrains Mono', Consolas, monospace" font-size="10.5" fill="#ACACAC">IMO • IACS • UN/LOCODE • SOLAS DOĞRULAMALI</text>
+  <line x1="14" y1="104" x2="826" y2="104" stroke="#0C539B" stroke-width="2.2" />
+  <line x1="14" y1="109" x2="826" y2="109" stroke="#B4996F" stroke-width="1" stroke-opacity="0.85" />
+</svg>

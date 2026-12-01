@@ -1,0 +1,80 @@
+openapi: 3.1.0
+info:
+  title: CAELUS OS Global Maritime Agencies & BIMCO SOF API
+  version: 1.0.0
+paths:
+  /api/v1/agencies:
+    get:
+      summary: Query global verified maritime agencies
+      parameters:
+        - name: unlocode
+          in: query
+          schema: { type: string, minLength: 5, maxLength: 5 }
+        - name: country
+          in: query
+          schema: { type: string, minLength: 2, maxLength: 2 }
+        - name: service
+          in: query
+          schema: { type: string }
+        - name: accreditation
+          in: query
+          schema: { type: string }
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: cursor
+          in: query
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+      responses:
+        '200':
+          description: Paginated list of verified maritime agencies
+  /api/v1/agencies/{agency_id}/scorecard:
+    get:
+      summary: Retrieve transparent agency scorecard
+      parameters:
+        - name: agency_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: unlocode
+          in: query
+          schema: { type: string, minLength: 5, maxLength: 5 }
+      responses:
+        '200':
+          description: Scorecard payload with null for unverified metrics
+  /api/v1/sof:
+    get:
+      summary: List BIMCO Statement of Facts records
+      parameters:
+        - name: vessel_imo
+          in: query
+          schema: { type: string, pattern: '^[0-9]{7}$' }
+        - name: unlocode
+          in: query
+          schema: { type: string, minLength: 5, maxLength: 5 }
+      responses:
+        '200':
+          description: Array of sealed SOF records
+    post:
+      summary: Create and cryptographically seal a new SOF record
+      responses:
+        '201':
+          description: Created and SHA-256 sealed SOF record
+  /api/v1/sof/{sof_id}/export:
+    get:
+      summary: Export SOF in RFC 4180 CSV or RFC 8785 JCS JSON
+      parameters:
+        - name: sof_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: format
+          in: query
+          required: true
+          schema: { type: string, enum: [csv, json] }
+      responses:
+        '200':
+          description: Exported SOF payload

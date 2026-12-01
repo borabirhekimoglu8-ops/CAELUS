@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CAELUS OS — NATO DIANA Quad Chart (A4 Print-Ready)</title>
+  <style>
+    @page { size: A4 landscape; margin: 10mm; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 12mm;
+      background: #F4F6F9;
+      color: #0B1926;
+      font-family: 'Segoe UI', Inter, Arial, sans-serif;
+      font-variant-numeric: tabular-nums;
+    }
+    .sheet {
+      width: 277mm;
+      min-height: 190mm;
+      margin: 0 auto;
+      background: #FFFFFF;
+      border: 1.5px solid #0C539B;
+      border-radius: 6px;
+      padding: 8mm 10mm;
+      display: flex;
+      flex-direction: column;
+      gap: 6mm;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 2.5px solid #0C539B;
+      padding-bottom: 4mm;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand h1 {
+      margin: 0;
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 22pt;
+      letter-spacing: 2px;
+      color: #030A0E;
+    }
+    .brand p {
+      margin: 1px 0 0;
+      font-size: 9pt;
+      font-weight: 600;
+      color: #334155;
+    }
+    .meta {
+      text-align: right;
+      font-size: 8.5pt;
+      color: #1E293B;
+      line-height: 1.45;
+    }
+    .meta strong { color: #0C539B; }
+    .quad-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-template-rows: 1fr 1fr;
+      gap: 5mm;
+    }
+    .quad {
+      border: 1px solid #CBD5E1;
+      border-top: 3.5px solid #0C539B;
+      border-radius: 5px;
+      padding: 4.5mm 5.5mm;
+      background: #FAFCFF;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .quad.accent { border-top-color: #8A6B38; }
+    .quad h2 {
+      margin: 0 0 3mm;
+      font-size: 11pt;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: #030A0E;
+    }
+    .quad ul {
+      margin: 0;
+      padding-left: 16px;
+      font-size: 9pt;
+      line-height: 1.48;
+      color: #0F172A;
+    }
+    .quad li { margin-bottom: 2mm; }
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 3mm;
+      margin-top: 3mm;
+    }
+    .kpi {
+      background: #030A0E;
+      color: #F8FAFC;
+      padding: 2.5mm 3mm;
+      border-radius: 4px;
+      border-left: 3px solid #B4996F;
+    }
+    .kpi span { display: block; font-size: 7.2pt; color: #CFCFCF; }
+    .kpi strong { display: block; font-size: 11.5pt; color: #E5CE9F; margin-top: 1px; }
+    footer {
+      display: flex;
+      justify-content: space-between;
+      font-size: 7.8pt;
+      color: #334155;
+      border-top: 1px solid #CBD5E1;
+      padding-top: 2.5mm;
+    }
+    @media print {
+      body { background: #FFFFFF; padding: 0; }
+      .sheet { border: none; width: 100%; min-height: auto; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <main class="sheet">
+    <header>
+      <div class="brand">
+        <img src="../../public/brand/caelus-logo.svg" alt="CAELUS" width="46" height="46" />
+        <div>
+          <h1>CAELUS OS</h1>
+          <p>Air-Gapped Deterministic Maritime Command, Routing &amp; Resilience Platform</p>
+        </div>
+      </div>
+      <div class="meta">
+        <div><strong>NATO DIANA Challenge Track:</strong> Maritime Resilience &amp; Critical Undersea Infrastructure</div>
+        <div><strong>TRL:</strong> TRL 6–7 (Field-Ready Offline Prototype) &bull; <strong>Date:</strong> 2026</div>
+        <div><strong>Deployment:</strong> Standard Commercial Laptop (Intel Iris Xe) — 100% Zero-Cloud</div>
+      </div>
+    </header>
+
+    <section class="quad-grid">
+      <!-- Q1: Operational Challenge & Dual-Use Value -->
+      <article class="quad">
+        <div>
+          <h2>1. Operational Need &amp; Dual-Use Concept</h2>
+          <ul>
+            <li><strong>GNSS/Comms-Denied Maritime Reality:</strong> Commercial fleets and naval logistics face AIS spoofing, subsea cable risks, strait closures, and zero-connectivity operations where cloud AI fails or hallucinates.</li>
+            <li><strong>Deterministic Zero-Hallucination Core:</strong> Combines formal safety proofs (UKC, squat, SOLAS/COLREGs), exact linear optimization, Monte Carlo tail-risk, and compound crisis shock models locally on-device.</li>
+            <li><strong>Dual-Use Deployment:</strong> Serves commercial ferry/short-sea operators (yield, class, EU ETS) and NATO dual-use logistics/coastal security (air-gapped routing, subsea protection, tamper-proof Ed25519 bridge logs).</li>
+          </ul>
+        </div>
+        <div class="kpi-row">
+          <div class="kpi"><span>Offline Autonomy</span><strong>100% Air-Gap</strong></div>
+          <div class="kpi"><span>Global Ports</span><strong>12,677 UN/LOCODE</strong></div>
+          <div class="kpi"><span>Verified Ships</span><strong>102,000+ IMO</strong></div>
+        </div>
+      </article>
+
+      <!-- Q2: Technical Differentiators & Architecture -->
+      <article class="quad accent">
+        <div>
+          <h2>2. Technical Approach &amp; Differentiators</h2>
+          <ul>
+            <li><strong>Zero-Cloud Architecture:</strong> All routing, physics, formal constraints, local SQL memory, 4-language voice command (TR/EN/EL/FR), and Ed25519 signing execute locally with Airplane Mode verification.</li>
+            <li><strong>Single Graphics Budget:</strong> Strict <code>1</code> active 3D graphics context delivers sustained 60+ FPS with &lt;5% heap drift on Intel Iris Xe without discrete GPUs.</li>
+            <li><strong>Autonomous Red Team &amp; Watchlist:</strong> One-click Devil's Advocate generates the 5 hardest quantified counter-arguments; proactive Watchlist tracks price drops, AIS anomalies, sanctions, and storms.</li>
+          </ul>
+        </div>
+        <div class="kpi-row">
+          <div class="kpi"><span>Iris Xe Frame Rate</span><strong>61.4 FPS</strong></div>
+          <div class="kpi"><span>Soak Heap Drift</span><strong>&lt; 5% Verified</strong></div>
+          <div class="kpi"><span>Log Signature</span><strong>RFC 8032 Ed25519</strong></div>
+        </div>
+      </article>
+
+      <!-- Q3: Commercial Traction & Transition Path -->
+      <article class="quad accent">
+        <div>
+          <h2>3. Commercialization &amp; Adoption Pathway</h2>
+          <ul>
+            <li><strong>Immediate Beachhead:</strong> Eastern Mediterranean &amp; European short-sea / high-speed passenger &amp; Ro-Pax operators (6-channel commercial yield, FAL 1–7, MedSECA &amp; EU ETS 2026 compliance).</li>
+            <li><strong>Insurance &amp; Class Synergy:</strong> Lloyd's Lab / P&amp;I / IACS survey readiness with cryptographic Ed25519 deck logs, deterministic UKC proofs, and SOPEP/SAR/LOF emergency playbooks.</li>
+            <li><strong>White-Label Enterprise SaaS:</strong> Annual per-vessel + fleet command desk license with instant corporate theming, B2B proposal kits, and zero cloud egress costs.</li>
+          </ul>
+        </div>
+        <div class="kpi-row">
+          <div class="kpi"><span>Feasibility Speed</span><strong>3 wks &rarr; 90 sec</strong></div>
+          <div class="kpi"><span>Languages</span><strong>TR / EN / EL / FR</strong></div>
+          <div class="kpi"><span>Zero Jargon QA</span><strong>100% Automated</strong></div>
+        </div>
+      </article>
+
+      <!-- Q4: 6-Month DIANA Milestones & Testbed Needs -->
+      <article class="quad">
+        <div>
+          <h2>4. DIANA 6-Month Execution &amp; Testbed Ask</h2>
+          <ul>
+            <li><strong>M1–M2 (Bridge Validation):</strong> Live NMEA-0183 / AIS hardware-in-the-loop sea trials on Eastern Med fast catamarans and North Sea feeder vessels; GNSS spoofing replay certification.</li>
+            <li><strong>M3–M4 (Allied Interoperability):</strong> S-100 / S-124 / S-131 hydrographic layer integration and NATO naval logistics convoy synchronization benchmarks.</li>
+            <li><strong>M5–M6 (Class &amp; Underwriter Sign-Off):</strong> Joint pilot with IACS classification societies and Lloyd's syndicates to tie deterministic UKC + Ed25519 logs directly to hull &amp; P&amp;I risk pricing.</li>
+          </ul>
+        </div>
+        <div class="kpi-row">
+          <div class="kpi"><span>Pilot Vessels</span><strong>5–10 Live Ships</strong></div>
+          <div class="kpi"><span>Test Centers</span><strong>Maritime &amp; Cyber</strong></div>
+          <div class="kpi"><span>Target TRL</span><strong>TRL 8 Deployment</strong></div>
+        </div>
+      </article>
+    </section>
+
+    <footer>
+      <span>CAELUS OS &bull; Deterministic Maritime Decision &amp; Command Platform</span>
+      <span>UNCLASSIFIED // COMMERCIAL &amp; DUAL-USE BRIEFING</span>
+      <span>Contact: CAELUS Maritime Systems &bull; 2026</span>
+    </footer>
+  </main>
+</body>
+</html>

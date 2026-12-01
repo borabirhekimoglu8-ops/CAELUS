@@ -1,0 +1,6 @@
+data/** linguist-vendored
+*.tsv linguist-generated
+*.csv linguist-generated
+*.json linguist-generated
+*.smt2 linguist-generated
+*.svg linguist-generated

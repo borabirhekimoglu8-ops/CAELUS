@@ -1,0 +1,211 @@
+//! SQLite WAL + FTS5 Single-Spine Repository for CAELUS OS.
+
+use crate::agencies_sof::{AUX_INGESTION_META_SQL, STRICT_AGENCIES_SOF_MIGRATION};
+use chrono::Utc;
+use rusqlite::{params, Connection};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::path::Path;
+use std::sync::{Mutex, MutexGuard};
+
+const INIT_SQL: &str = include_str!("../../../db/migrations/0001_caelus_world_init.sql");
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VaultIngestRequest {
+    pub entity_id: String,
+    pub entity_type: String,
+    pub domain_channel: String,
+    pub source_uri: String,
+    pub source_tier: String,
+    pub ttl_seconds: i64,
+    pub payload_json: serde_json::Value,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SearchHit {
+    pub record_id: String,
+    pub entity_id: String,
+    pub entity_type: String,
+    pub domain_channel: String,
+    pub source_tier: String,
+    pub observed_at_iso: String,
+    pub ttl_seconds: i64,
+    pub sha256_hex: String,
+    pub payload_json: serde_json::Value,
+}
+
+pub struct WorldDb {
+    conn: Mutex<Connection>,
+}
+
+impl WorldDb {
+    pub fn open(path: &Path) -> Result<Self, String> {
+        if let Some(parent) = path.parent() {
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent)
+                    .map_err(|e| format!("Failed creating DB parent dir: {e}"))?;
+            }
+        }
+        let conn = Connection::open(path).map_err(|e| format!("SQLite open failed: {e}"))?;
+        conn.execute_batch(INIT_SQL)
+            .map_err(|e| format!("SQLite world migration failed: {e}"))?;
+        conn.execute_batch(STRICT_AGENCIES_SOF_MIGRATION)
+            .map_err(|e| format!("SQLite strict agencies/SOF migration failed: {e}"))?;
+        conn.execute_batch(AUX_INGESTION_META_SQL)
+            .map_err(|e| format!("SQLite aux ingestion migration failed: {e}"))?;
+        Ok(Self {
+            conn: Mutex::new(conn),
+        })
+    }
+
+    pub(crate) fn lock_conn(&self) -> Result<MutexGuard<'_, Connection>, String> {
+        let guard = self
+            .conn
+            .lock()
+            .map_err(|_| "DB mutex poisoned".to_string())?;
+        let _ = guard.execute_batch("PRAGMA foreign_keys = ON;");
+        Ok(guard)
+    }
+
+    pub fn priority_for_tier(tier: &str) -> i64 {
+        match tier {
+            "USER_VAULT" => 1,
+            "OFFICIAL_REGISTRY" => 2,
+            "LIVE_TELEMETRY" => 3,
+            "SPATIAL_GRID" => 4,
+            "HEADLESS_HARVEST" => 5,
+            _ => 5,
+        }
+    }
+
+    pub fn ingest_record(&self, req: &VaultIngestRequest) -> Result<(String, String), String> {
+        if req.entity_id.trim().is_empty() {
+            return Err("Zero-Fake violation: entity_id cannot be empty".to_string());
+        }
+        if req.ttl_seconds <= 0 {
+            return Err("Zero-Fake violation: ttl_seconds must be strictly positive".to_string());
+        }
+        let canonical_payload = serde_json::to_string(&req.payload_json)
+            .map_err(|e| format!("JSON serialization error: {e}"))?;
+
+        let mut hasher = Sha256::new();
+        hasher.update(canonical_payload.as_bytes());
+        let sha256_hex = hex::encode(hasher.finalize());
+
+        let observed_at_iso = Utc::now().to_rfc3339();
+        let record_id = format!("{}:{}", req.entity_id.trim(), &sha256_hex[..16]);
+        let priority = Self::priority_for_tier(&req.source_tier);
+
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| "DB mutex poisoned".to_string())?;
+        conn.execute(
+            "INSERT OR REPLACE INTO provenance_records (
+                record_id, entity_id, entity_type, domain_channel,
+                source_uri, source_tier, priority_rank, observed_at_iso,
+                ttl_seconds, sha256_hex, schema_version, payload_json
+            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+            params![
+                record_id,
+                req.entity_id.trim(),
+                req.entity_type,
+                req.domain_channel,
+                req.source_uri,
+                req.source_tier,
+                priority,
+                observed_at_iso,
+                req.ttl_seconds,
+                sha256_hex,
+                "caelus.record.v4",
+                canonical_payload
+            ],
+        )
+        .map_err(|e| format!("SQLite insert failed: {e}"))?;
+
+        Ok((record_id, sha256_hex))
+    }
+
+    pub fn record_inbox_artifact(
+        &self,
+        sha256_hex: &str,
+        file_name: &str,
+        extension: &str,
+        size_bytes: u64,
+        detected_at_iso: &str,
+    ) -> Result<(), String> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| "DB mutex poisoned".to_string())?;
+        conn.execute(
+            "INSERT OR IGNORE INTO inbox_artifacts (
+                sha256_hex, file_name, extension, size_bytes, status, detected_at_iso
+            ) VALUES (?1, ?2, ?3, ?4, 'QUEUED', ?5)",
+            params![
+                sha256_hex,
+                file_name,
+                extension,
+                size_bytes as i64,
+                detected_at_iso
+            ],
+        )
+        .map_err(|e| format!("Inbox artifact DB error: {e}"))?;
+        Ok(())
+    }
+
+    pub fn fts_search(&self, query: &str, limit: usize) -> Result<Vec<SearchHit>, String> {
+        let trimmed = query.trim();
+        if trimmed.is_empty() {
+            return Ok(vec![]);
+        }
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| "DB mutex poisoned".to_string())?;
+        let mut stmt = conn
+            .prepare(
+                "SELECT p.record_id, p.entity_id, p.entity_type, p.domain_channel,
+                        p.source_tier, p.observed_at_iso, p.ttl_seconds, p.sha256_hex, p.payload_json
+                 FROM global_fts f
+                 JOIN provenance_records p ON p.rowid = f.rowid
+                 WHERE global_fts MATCH ?1
+                 ORDER BY p.priority_rank ASC, rank
+                 LIMIT ?2",
+            )
+            .map_err(|e| format!("FTS query prepare failed: {e}"))?;
+
+        let rows = stmt
+            .query_map(params![trimmed, limit as i64], |row| {
+                let payload_str: String = row.get(8)?;
+                let payload_json = serde_json::from_str(&payload_str)
+                    .unwrap_or_else(|_| serde_json::Value::String(payload_str));
+                Ok(SearchHit {
+                    record_id: row.get(0)?,
+                    entity_id: row.get(1)?,
+                    entity_type: row.get(2)?,
+                    domain_channel: row.get(3)?,
+                    source_tier: row.get(4)?,
+                    observed_at_iso: row.get(5)?,
+                    ttl_seconds: row.get(6)?,
+                    sha256_hex: row.get(7)?,
+                    payload_json,
+                })
+            })
+            .map_err(|e| format!("FTS query execution failed: {e}"))?;
+
+        let mut hits = Vec::new();
+        for r in rows {
+            if let Ok(hit) = r {
+                hits.push(hit);
+            }
+        }
+        Ok(hits)
+    }
+
+    pub fn record_count(&self) -> i64 {
+        let Ok(conn) = self.conn.lock() else { return 0 };
+        conn.query_row("SELECT COUNT(*) FROM provenance_records", [], |r| r.get(0))
+            .unwrap_or(0)
+    }
+}

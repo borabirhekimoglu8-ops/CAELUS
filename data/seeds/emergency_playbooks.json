@@ -1,0 +1,124 @@
+{
+  "schema": "caelus.seed.emergency_playbooks.v1",
+  "schemaVersion": "2026.1",
+  "source": "IMO ISM Code Section 8, MARPOL Annex I (SOPEP), IAMSAR Manual Vol. III & Lloyd's Open Form (LOF 2024)",
+  "sourceDate": "2026-01-15",
+  "playbooks": [
+    {
+      "id": "EMG-COLLISION",
+      "code": "SAR-COL-01",
+      "incidentType": "collision",
+      "titleTr": "Çatma / Gemi Teması Acil Eylem Planı",
+      "legalFramework": ["SOLAS Ch. V Reg. 33", "COLREGs 1972", "ISM Code Sec. 8", "LOF 2024"],
+      "mrccNotificationDeadlineMinutes": 5,
+      "flagAndClassNotificationDeadlineMinutes": 60,
+      "piClubNotificationDeadlineMinutes": 30,
+      "vhfPrimaryChannel": "VHF Ch 16 / DSC Distress",
+      "immediateActionsTr": [
+        "Genel acil durum alarmını çal, tüm su geçirmez kapıları kapat ve makineleri stop et.",
+        "Yolcu ve mürettebat yoklamasını (muster) 4 dakika içinde tamamla; yaralı/denize düşen kontrolü yap.",
+        "VHF Ch 16 üzerinden en yakın MRCC (AAKKM / JRCC Piraeus) ile temas kur, mevki ve hasar bildir.",
+        "Tüm balast, sintine ve yakıt tanklarının iskandilini al; su alma hızını ve meyil açısını kaydet.",
+        "Karşı geminin adı, IMO numarası, bayrağı ve hasar durumunu kaydedip karşılıklı yardım yükümlülüğünü uygula."
+      ],
+      "legalPreservationStepsTr": [
+        "VDR (Sefer Veri Kaydedici) ve ECDIS ekran kaydını derhal kilitle (üzerine yazılmasını engelle).",
+        "Olay anı saat, kerteriz, sürat ve VHF kayıtlarını Ed25519 imzalı Seyir Defterine işle.",
+        "P&I Kulübü yerel muhabirini ve DPA'yı 30 dakika içinde bilgilendir; hukuki sorumluluk ikrarı verme.",
+        "Kurtarma gerekirse P&I ve armatör onayıyla Lloyd's Open Form (LOF 2024 + SCOPIC) şartlarını değerlendir."
+      ]
+    },
+    {
+      "id": "EMG-FIRE",
+      "code": "SOLAS-FIRE-02",
+      "incidentType": "fire_explosion",
+      "titleTr": "Makine Dairesi / Salon Yangını Acil Eylem Planı",
+      "legalFramework": ["SOLAS Ch. II-2", "HSC Code Ch. 7", "ISM Code Sec. 8"],
+      "mrccNotificationDeadlineMinutes": 5,
+      "flagAndClassNotificationDeadlineMinutes": 60,
+      "piClubNotificationDeadlineMinutes": 45,
+      "vhfPrimaryChannel": "VHF Ch 16 / DSC Pan-Pan veya Mayday",
+      "immediateActionsTr": [
+        "Yangın alarmını devreye al, etkilenen bölgenin havalandırmasını ve yakıt kesme valflerini kapat.",
+        "Yolcuları rüzgâr üstü güvenli toplanma alanına tahliye et, can yeleği dağıtımını başlat.",
+        "Makine dairesinde personel tahliyesini doğruladıktan sonra sabit CO2 / su sisi söndürme sistemini ateşle.",
+        "MRCC ve en yakın liman başkanlığına VHF Ch 16'dan anlık mevki, yolcu sayısı ve yangın sınıfını bildir.",
+        "Tahliye eşiği aşılırsa MES (Deniz Tahliye Sistemi) ve can sallarını rüzgâr altı bordadan denize indir."
+      ],
+      "legalPreservationStepsTr": [
+        "Yangın ihbar paneli log çıktısını ve makine dairesi alarm geçmişini koruma altına al.",
+        "Klas kuruluşu (DNV / TL / BV / LR) ve bayrak devleti sörveyörünü 60 dakika içinde bilgilendir.",
+        "Tüm yolcu ve mürettebat sağlık kayıtlarını ve tıbbi sevk tutanaklarını arşivle."
+      ]
+    },
+    {
+      "id": "EMG-SOPEP",
+      "code": "MARPOL-SOPEP-03",
+      "incidentType": "oil_fuel_spill",
+      "titleTr": "SOPEP — Yakıt / Yağ Sızıntısı Acil Müdahale Planı",
+      "legalFramework": ["MARPOL Annex I Reg. 37", "OPRC 1990", "Bunker Convention 2001"],
+      "mrccNotificationDeadlineMinutes": 10,
+      "flagAndClassNotificationDeadlineMinutes": 60,
+      "piClubNotificationDeadlineMinutes": 20,
+      "vhfPrimaryChannel": "VHF Ch 16 / Liman Kontrol Ch 12",
+      "immediateActionsTr": [
+        "Yakıt ikmal veya transfer pompalarını acil stop düğmesiyle derhal durdur.",
+        "Güverte frengi tapalarını (scupper plugs) tak ve SOPEP dolabındaki bariyer/emici pedleri ser.",
+        "Hasarlı tanktan sağlam yedek tanka dahili transfer (internal transfer) başlat.",
+        "Kıyı devleti MRCC / Liman Başkanlığına en geç 10 dakika içinde yakıt tipi (MGO), tahmini miktar ve rüzgâr yönünü bildir.",
+        "P&I Kulübü ve yetkili kıyı temizleme (OSRO) yüklenicisini acil devreye al."
+      ],
+      "legalPreservationStepsTr": [
+        "Yakıt teslim fişleri (BDN), Yakıt Kayıt Defteri (ORB Part I) ve ikmal numunelerini mühürle.",
+        "Sızıntı yayılımının zaman damgalı fotoğraf ve rüzgâr/akıntı kayıtlarını Seyir Defterine ekle.",
+        "Kıyı devleti yetkililerine şeffaf, teyitli miktar bildir; spekülatif hacim beyan etme."
+      ]
+    },
+    {
+      "id": "EMG-GROUNDING",
+      "code": "LOF-GRD-04",
+      "incidentType": "grounding",
+      "titleTr": "Karaya Oturma & Kurtarma (LOF Salvage) Eylem Planı",
+      "legalFramework": ["SOLAS Ch. V", "Salvage Convention 1989", "LOF 2024 + SCOPIC"],
+      "mrccNotificationDeadlineMinutes": 5,
+      "flagAndClassNotificationDeadlineMinutes": 45,
+      "piClubNotificationDeadlineMinutes": 30,
+      "vhfPrimaryChannel": "VHF Ch 16 / Liman Kontrol Ch 12",
+      "immediateActionsTr": [
+        "Makineleri derhal stop et; su jeti / pervane hasarını ve karina yırtılmasını büyütmemek için tornistan basma.",
+        "Su geçirmez bölmeleri kapat, tüm tank ve sintine iskandillerini al, gemi çevresindeki su derinliğini ölç.",
+        "Yolcu emniyetini sağla, gelgit yönünü (yükselen/alçalan su) ve dip yapısını (kum/kaya) tespit et.",
+        "MRCC ve Liman Başkanlığına VHF Ch 16'dan bildirim yap; seyir fenerlerini karaya oturmuş gemi (NUC/Aground) konumuna al.",
+        "Klas acil müdahale servisi (ERS) ile gövde mukavemet ve yüzdürme stabilitesi hesabı yaptır."
+      ],
+      "legalPreservationStepsTr": [
+        "VDR, iskandil kayıtları, ECDIS rota izi ve gelgit çizelgelerini dondur.",
+        "Römorkör veya kurtarma şirketiyle sözleşme imzalamadan önce DPA, P&I ve tekne sigortacısından yazılı onay al (LOF 2024 vs sabit bedelli çekme).",
+        "Deniz kirliliği riski varsa SOPEP prosedürünü paralel tetikle."
+      ]
+    },
+    {
+      "id": "EMG-MEDEVAC",
+      "code": "SAR-MED-05",
+      "incidentType": "medevac",
+      "titleTr": "Tıbbi Tahliye (MEDEVAC) & Tele-Tıp Eylem Planı",
+      "legalFramework": ["IAMSAR Manual Vol. III", "STCW Ch. VI/4", "Athens Convention 2002"],
+      "mrccNotificationDeadlineMinutes": 5,
+      "flagAndClassNotificationDeadlineMinutes": 120,
+      "piClubNotificationDeadlineMinutes": 60,
+      "vhfPrimaryChannel": "VHF Ch 16 / Telemedical Maritime Assistance (TMAS)",
+      "immediateActionsTr": [
+        "Gemi tıbbi sorumlusu eşliğinde ilk müdahaleyi başlat; yaşamsal bulguları (nabız, tansiyon, oksijen, bilinç) kaydet.",
+        "Ulusal Tele-Tıp Merkezi (TMAS) ve MRCC ile bağlantı kurarak doktor tavsiyesi al.",
+        "En yakın uygun limana sapma (diversion) veya sahil güvenlik botu/helikopter transferi için rota ve hız hesapla.",
+        "Pasaport, tıbbi özet ve ilaç listesini su geçirmez tahliye zarfına hazırla.",
+        "Varış limanında ambulans ve sınır polisi geçiş önceliğini acente üzerinden koordine et."
+      ],
+      "legalPreservationStepsTr": [
+        "TMAS doktor tavsiyelerinin saatli dökümünü ve uygulanan tıbbi müdahaleleri Tıbbi Kayıt Defterine işle.",
+        "Atina Sözleşmesi yolcu mali mesuliyet bildirim gerekliliği için P&I muhabirini bilgilendir.",
+        "Tıbbi sapma (diversion) kararını, rota değişikliği saatini ve teslim tutanağını Ed25519 imzalı Seyir Defterine kaydet."
+      ]
+    }
+  ]
+}

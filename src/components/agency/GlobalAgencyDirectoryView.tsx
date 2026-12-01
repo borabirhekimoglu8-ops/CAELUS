@@ -1,0 +1,531 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { RefreshCw, ExternalLink, ShieldCheck } from 'lucide-react';
+import { useI18n } from '../../i18n';
+import {
+  queryGlobalAgencies,
+  type GlobalAgencyRecord,
+} from '../../data/globalAgencySofClient';
+import {
+  classifyCarbonClientError,
+  type CarbonQueryStatus,
+} from '../../lib/agencySofClient';
+
+const ACCREDITATION_OPTIONS = [
+  'FONASBA_QUALITY_STANDARD',
+  'ISO_9001',
+  'ISO_14001',
+  'ISO_45001',
+  'ISO_28000',
+  'BIMCO_MEMBER',
+  'INTERTANKO_ASSOCIATE',
+  'NATIONAL_MARITIME_LICENSE',
+] as const;
+
+const SERVICE_OPTIONS = [
+  'PORT_AGENCY',
+  'HUSBANDRY',
+  'CREW_CHANGE',
+  'CUSTOMS_CLEARANCE',
+  'BUNKER_COORDINATION',
+  'PROVISIONS_SPARES',
+  'SCHENGEN_VISA_MANIFEST',
+  'RORO_STEVEDORING',
+  'SURVEY_CLASS_LIAISON',
+  'EMERGENCY_MEDICAL',
+  'PROTECTING_AGENCY',
+  'CHARTERERS_AGENCY',
+  'BUNKERING_COORDINATION',
+  'CUSTOMS_IMMIGRATION',
+  'ROPAX_PASSENGER_OPS',
+  'CARGO_DOCUMENTATION',
+  'OFFSHORE_SUPPORT',
+  'DRYDOCK_REPAIR_AGENCY',
+  'CANAL_TRANSIT_AGENCY',
+] as const;
+
+interface GlobalAgencyDirectoryViewProps {
+  initialUnlocode?: string;
+  onSelectAgencyForScorecard: (agency: GlobalAgencyRecord) => void;
+}
+
+export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps> = ({
+  initialUnlocode = '',
+  onSelectAgencyForScorecard,
+}) => {
+  const { t, tEnum, tCode, fmtNum, fmtUtc } = useI18n();
+
+  const [unlocode, setUnlocode] = useState(initialUnlocode);
+  const [country, setCountry] = useState('');
+  const [accreditation, setAccreditation] = useState('');
+  const [service, setService] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [agencies, setAgencies] = useState<GlobalAgencyRecord[]>([]);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [totalCount, setTotalCount] = useState(0);
+  const [status, setStatus] = useState<CarbonQueryStatus>('EMPTY');
+  const [errorCode, setErrorCode] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const etagCacheRef = useRef<{ filterKey: string; etag: string } | null>(null);
+  const reqSeqRef = useRef(0);
+
+  const loadAgencies = useCallback(
+    async (opts: { cursor?: string; append?: boolean; bypassEtag?: boolean } = {}) => {
+      const seq = ++reqSeqRef.current;
+      setLoading(true);
+      const cleanUnlocode = unlocode.trim().toUpperCase() || undefined;
+      const cleanCountry = country.trim().toUpperCase() || undefined;
+      const cleanQuery = searchQuery.trim() || undefined;
+      const filterKey = JSON.stringify({
+        unlocode: cleanUnlocode,
+        country: cleanCountry,
+        accreditation: accreditation || undefined,
+        service: service || undefined,
+        q: cleanQuery,
+        cursor: opts.cursor || undefined,
+      });
+      const cachedEtag =
+        !opts.bypassEtag && !opts.append && etagCacheRef.current?.filterKey === filterKey
+          ? etagCacheRef.current.etag
+          : undefined;
+
+      try {
+        const res = await queryGlobalAgencies(
+          {
+            unlocode: cleanUnlocode,
+            country: cleanCountry,
+            accreditation: accreditation || undefined,
+            service: service || undefined,
+            q: cleanQuery,
+            cursor: opts.cursor,
+            limit: 25,
+          },
+          cachedEtag ? { ifNoneMatch: cachedEtag } : {}
+        );
+        if (seq !== reqSeqRef.current) return;
+
+        if (res.status === 304) {
+          setStatus((prev) => (prev === 'OFFLINE' || prev === 'VALIDATION_ERROR' ? 'OK' : prev));
+          setErrorCode(null);
+          setLoading(false);
+          return;
+        }
+
+        const payload = res.data;
+        const items = payload?.items ?? [];
+        if (res.etag && !opts.append) {
+          etagCacheRef.current = { filterKey, etag: res.etag };
+        }
+        setAgencies((prev) => (opts.append ? [...prev, ...items] : items));
+        setNextCursor(payload?.next_cursor ?? null);
+        setTotalCount((prev) => (opts.append ? prev + items.length : payload?.count ?? items.length));
+        setStatus(items.length > 0 || (opts.append && agencies.length > 0) ? 'OK' : 'EMPTY');
+        setErrorCode(null);
+      } catch (err) {
+        if (seq !== reqSeqRef.current) return;
+        const classified = classifyCarbonClientError(err);
+        if (!opts.append) {
+          setAgencies([]);
+          setNextCursor(null);
+          setTotalCount(0);
+        }
+        setStatus(classified.status);
+        setErrorCode(classified.errorCode);
+      } finally {
+        if (seq === reqSeqRef.current) {
+          setLoading(false);
+        }
+      }
+    },
+    [unlocode, country, accreditation, service, searchQuery]
+  );
+
+  useEffect(() => {
+    void loadAgencies();
+  }, [loadAgencies]);
+
+  return (
+    <div
+      data-testid="global-agency-directory-view"
+      style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}
+    >
+      {/* Institutional Filter Bar */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(145px, 1fr))',
+          gap: '10px',
+          background: '#FFFFFF',
+          border: '1px solid #E2E8F0',
+          borderRadius: '6px',
+          padding: '12px',
+        }}
+      >
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11px', color: '#475569', fontWeight: 600 }}>
+          <span>{t('agency.filterSearch')}</span>
+          <input
+            type="text"
+            data-testid="agency-filter-search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={t('agency.filterSearchPlaceholder')}
+            aria-label={t('agency.filterSearch')}
+            style={{
+              height: '32px',
+              padding: '0 8px',
+              borderRadius: '4px',
+              border: '1px solid #CBD5E1',
+              background: '#F8FAFC',
+              color: '#0F172A',
+              fontSize: '12px',
+            }}
+          />
+        </label>
+
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11px', color: '#475569', fontWeight: 600 }}>
+          <span>{t('agency.filterUnlocode')}</span>
+          <input
+            type="text"
+            data-testid="agency-filter-unlocode"
+            value={unlocode}
+            onChange={(e) => setUnlocode(e.target.value.toUpperCase().slice(0, 5))}
+            placeholder={t('agency.filterUnlocodePlaceholder')}
+            aria-label={t('agency.filterUnlocode')}
+            style={{
+              height: '32px',
+              padding: '0 8px',
+              borderRadius: '4px',
+              border: '1px solid #CBD5E1',
+              background: '#F8FAFC',
+              color: '#0F172A',
+              fontSize: '12px',
+              fontFamily: 'var(--font-mono)',
+            }}
+          />
+        </label>
+
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11px', color: '#475569', fontWeight: 600 }}>
+          <span>{t('agency.filterCountry')}</span>
+          <input
+            type="text"
+            data-testid="agency-filter-country"
+            value={country}
+            onChange={(e) => setCountry(e.target.value.toUpperCase().slice(0, 2))}
+            placeholder={t('agency.filterCountryPlaceholder')}
+            aria-label={t('agency.filterCountry')}
+            style={{
+              height: '32px',
+              padding: '0 8px',
+              borderRadius: '4px',
+              border: '1px solid #CBD5E1',
+              background: '#F8FAFC',
+              color: '#0F172A',
+              fontSize: '12px',
+              fontFamily: 'var(--font-mono)',
+            }}
+          />
+        </label>
+
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11px', color: '#475569', fontWeight: 600 }}>
+          <span>{t('agency.filterAccreditation')}</span>
+          <select
+            data-testid="agency-filter-accreditation"
+            value={accreditation}
+            onChange={(e) => setAccreditation(e.target.value)}
+            aria-label={t('agency.filterAccreditation')}
+            style={{
+              height: '32px',
+              padding: '0 8px',
+              borderRadius: '4px',
+              border: '1px solid #CBD5E1',
+              background: '#F8FAFC',
+              color: '#0F172A',
+              fontSize: '12px',
+            }}
+          >
+            <option value="">{t('agency.filterAll')}</option>
+            {ACCREDITATION_OPTIONS.map((code) => (
+              <option key={code} value={code}>
+                {tEnum('accreditation', code)}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11px', color: '#475569', fontWeight: 600 }}>
+          <span>{t('agency.filterService')}</span>
+          <select
+            data-testid="agency-filter-service"
+            value={service}
+            onChange={(e) => setService(e.target.value)}
+            aria-label={t('agency.filterService')}
+            style={{
+              height: '32px',
+              padding: '0 8px',
+              borderRadius: '4px',
+              border: '1px solid #CBD5E1',
+              background: '#F8FAFC',
+              color: '#0F172A',
+              fontSize: '12px',
+            }}
+          >
+            <option value="">{t('agency.filterAll')}</option>
+            {SERVICE_OPTIONS.map((code) => (
+              <option key={code} value={code}>
+                {tEnum('service', code)}
+              </option>
+            ))}
+          </select>
+        </label>
+
+        <div style={{ display: 'flex', alignItems: 'flex-end' }}>
+          <button
+            type="button"
+            onClick={() => void loadAgencies({ bypassEtag: true })}
+            disabled={loading}
+            aria-label={t('agency.refreshBtn')}
+            style={{
+              height: '32px',
+              width: '100%',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px',
+              background: '#1E3A8A',
+              color: '#FFFFFF',
+              border: '1px solid #1E3A8A',
+              borderRadius: '4px',
+              fontSize: '12px',
+              fontWeight: 600,
+              cursor: loading ? 'wait' : 'pointer',
+            }}
+          >
+            <RefreshCw size={13} />
+            <span>{t('agency.refreshBtn')}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Fail-Closed Status Banner when CARBON daemon endpoint is offline or mismatched */}
+      {(status === 'OFFLINE' || status === 'VALIDATION_ERROR') && (
+        <div
+          data-testid="agency-offline-banner"
+          style={{
+            padding: '10px 12px',
+            background: '#F8FAFC',
+            border: '1px solid #CBD5E1',
+            borderRadius: '6px',
+            fontSize: '12px',
+            color: '#334155',
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            gap: '8px',
+          }}
+        >
+          <span>{t('agency.offlineBanner', { code: tCode(errorCode) })}</span>
+          <span className="caelus-mono-num" style={{ fontSize: '11px', color: '#1E3A8A', fontWeight: 600 }}>
+            {tCode(status)}
+          </span>
+        </div>
+      )}
+
+      {/* Results Table or Clean Institutional Empty State */}
+      {agencies.length === 0 ? (
+        <div
+          data-testid="agency-directory-empty"
+          style={{
+            background: '#FFFFFF',
+            border: '1px solid #E2E8F0',
+            borderRadius: '6px',
+            padding: '28px 20px',
+            textAlign: 'center',
+          }}
+        >
+          <div style={{ fontSize: '14px', fontWeight: 700, color: '#0F172A', marginBottom: '6px' }}>
+            {t('agency.emptyDirectoryTitle')}
+          </div>
+          <div style={{ fontSize: '12.5px', color: '#475569', maxWidth: '540px', margin: '0 auto', lineHeight: 1.55 }}>
+            {t('agency.emptyDirectoryBody')}
+          </div>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              fontSize: '11.5px',
+              color: '#475569',
+            }}
+          >
+            <span className="caelus-mono-num">
+              {t('agency.totalCountLabel', { count: fmtNum(totalCount, { maximumFractionDigits: 0 }) })}
+            </span>
+          </div>
+
+          <div
+            style={{
+              background: '#FFFFFF',
+              border: '1px solid #E2E8F0',
+              borderRadius: '6px',
+              overflowX: 'auto',
+            }}
+          >
+            <table
+              style={{
+                width: '100%',
+                borderCollapse: 'collapse',
+                fontSize: '12px',
+                color: '#0F172A',
+              }}
+            >
+              <thead>
+                <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0', textAlign: 'left' }}>
+                  <th style={{ padding: '9px 10px', fontWeight: 600, color: '#475569' }}>{t('agency.colLegalName')}</th>
+                  <th style={{ padding: '9px 10px', fontWeight: 600, color: '#475569' }}>{t('agency.colCountry')}</th>
+                  <th style={{ padding: '9px 10px', fontWeight: 600, color: '#475569' }}>{t('agency.colHqUnlocode')}</th>
+                  <th style={{ padding: '9px 10px', fontWeight: 600, color: '#475569' }}>{t('agency.colImoCompany')}</th>
+                  <th style={{ padding: '9px 10px', fontWeight: 600, color: '#475569' }}>{t('agency.colContact')}</th>
+                  <th style={{ padding: '9px 10px', fontWeight: 600, color: '#475569' }}>{t('agency.colPorts')}</th>
+                  <th style={{ padding: '9px 10px', fontWeight: 600, color: '#475569' }}>{t('agency.colAccreditations')}</th>
+                  <th style={{ padding: '9px 10px', fontWeight: 600, color: '#475569' }}>{t('agency.colProvenance')}</th>
+                  <th style={{ padding: '9px 10px' }} />
+                </tr>
+              </thead>
+              <tbody>
+                {agencies.map((ag) => (
+                  <tr key={ag.agency_id} style={{ borderBottom: '1px solid #E2E8F0' }}>
+                    <td style={{ padding: '10px', fontWeight: 600 }}>{ag.legal_name}</td>
+                    <td className="caelus-mono-num" style={{ padding: '10px' }}>
+                      {ag.iso_country_code}
+                    </td>
+                    <td className="caelus-mono-num" style={{ padding: '10px' }}>
+                      {ag.headquarters_unlocode ?? '—'}
+                    </td>
+                    <td className="caelus-mono-num" style={{ padding: '10px' }}>
+                      {ag.imo_company_number ?? '—'}
+                    </td>
+                    <td style={{ padding: '10px', fontSize: '11.5px', color: '#334155' }}>
+                      <div>{ag.ops_email ?? '—'}</div>
+                      <div className="caelus-mono-num">{ag.ops_phone_24_7 ?? '—'}</div>
+                    </td>
+                    <td style={{ padding: '10px' }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                        {ag.port_coverage.length > 0
+                          ? ag.port_coverage.map((pc) => (
+                              <span
+                                key={pc.unlocode}
+                                className="caelus-mono-num"
+                                style={{
+                                  fontSize: '10.5px',
+                                  padding: '2px 6px',
+                                  borderRadius: '4px',
+                                  background: '#F8FAFC',
+                                  color: '#0F172A',
+                                  border: '1px solid #CBD5E1',
+                                  fontWeight: 600,
+                                }}
+                              >
+                                {pc.unlocode}
+                              </span>
+                            ))
+                          : '—'}
+                      </div>
+                    </td>
+                    <td style={{ padding: '10px' }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                        {ag.accreditations.length > 0
+                          ? ag.accreditations.map((code) => (
+                              <span
+                                key={code}
+                                style={{
+                                  fontSize: '10.5px',
+                                  padding: '2px 6px',
+                                  borderRadius: '4px',
+                                  background: '#EFF6FF',
+                                  color: '#1E3A8A',
+                                  border: '1px solid #BFDBFE',
+                                  fontWeight: 600,
+                                }}
+                              >
+                                {tEnum('accreditation', code)}
+                              </span>
+                            ))
+                          : '—'}
+                      </div>
+                    </td>
+                    <td style={{ padding: '10px', fontSize: '11px' }}>
+                      <a
+                        href={ag.source_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{ color: '#1E3A8A', display: 'inline-flex', alignItems: 'center', gap: '4px', textDecoration: 'none', fontWeight: 600 }}
+                      >
+                        <span>{t('agency.verifiedSource')}</span>
+                        <ExternalLink size={11} />
+                      </a>
+                      <div
+                        className="caelus-mono-num"
+                        style={{ color: '#64748B', fontSize: '10.5px', marginTop: '2px', display: 'flex', alignItems: 'center', gap: '4px' }}
+                        title={ag.sha256_provenance}
+                      >
+                        <ShieldCheck size={11} color="#1E3A8A" />
+                        <span>{ag.sha256_provenance.slice(0, 12)}</span>
+                        <span>·</span>
+                        <span>{fmtUtc(ag.verified_at_utc)}</span>
+                      </div>
+                    </td>
+                    <td style={{ padding: '10px', textAlign: 'right' }}>
+                      <button
+                        type="button"
+                        onClick={() => onSelectAgencyForScorecard(ag)}
+                        style={{
+                          padding: '5px 10px',
+                          borderRadius: '4px',
+                          border: '1px solid #1E3A8A',
+                          background: '#FFFFFF',
+                          color: '#1E3A8A',
+                          fontSize: '11.5px',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {t('agency.inspectScorecardBtn')}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {nextCursor && (
+            <div style={{ display: 'flex', justifyContent: 'center' }}>
+              <button
+                type="button"
+                data-testid="agency-load-more-btn"
+                disabled={loading}
+                onClick={() => void loadAgencies({ cursor: nextCursor, append: true })}
+                style={{
+                  padding: '7px 16px',
+                  borderRadius: '4px',
+                  border: '1px solid #CBD5E1',
+                  background: '#FFFFFF',
+                  color: '#1E3A8A',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  cursor: loading ? 'wait' : 'pointer',
+                }}
+              >
+                {t('agency.loadMoreBtn')}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

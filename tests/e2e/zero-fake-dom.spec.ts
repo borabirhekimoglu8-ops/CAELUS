@@ -1,0 +1,152 @@
+import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
+
+const BANNED_STRINGS = [
+  "Örnek kayıt",
+  "(Örnek)",
+  "Tedarikçi C",
+  "Mock",
+  "Demo",
+  "Lorem",
+  "NaN",
+  "Infinity",
+  "undefined",
+];
+
+test.describe("CAELUS NEON — Phase A (CARBON-Independent Zero-Fake, Air-Gap & Single-WebGL)", () => {
+  test("1280x720 clean boot, zero external requests, zero fake strings, single WebGL, WCAG AA, Vision 50 & Shift+P", async ({
+    page,
+    context,
+  }) => {
+    const consoleErrors: string[] = [];
+    const externalRequests: string[] = [];
+    const failedRequests: string[] = [];
+
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+    page.on("request", (req) => {
+      const url = req.url();
+      if (
+        url.startsWith("http") &&
+        !url.startsWith("http://127.0.0.1") &&
+        !url.startsWith("http://localhost")
+      ) {
+        externalRequests.push(url);
+      }
+    });
+    page.on("requestfailed", (req) => {
+      const url = req.url();
+      // In OfflineFirst mode when CARBON daemon 8787 is down, ignore local 8787 probe failures
+      if (process.env.CAELUS_REQUIRE_LIVE_CARBON !== "1" && url.startsWith("http://127.0.0.1:8787")) {
+        return;
+      }
+      failedRequests.push(`${req.method()} ${url}`);
+    });
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(450);
+
+    const bodyText = await page.locator("body").innerText();
+    for (const banned of BANNED_STRINGS) {
+      expect(bodyText, `Forbidden string detected on boot: ${banned}`).not.toContain(banned);
+    }
+
+    expect(await page.locator("canvas").count()).toBeLessThanOrEqual(1);
+    expect(externalRequests, `External network leaks: ${externalRequests.join(", ")}`).toEqual([]);
+    expect(consoleErrors, `Console errors: ${consoleErrors.join(" | ")}`).toEqual([]);
+    expect(failedRequests, `Failed requests: ${failedRequests.join(" | ")}`).toEqual([]);
+
+    const axeResults = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+    expect(axeResults.violations).toEqual([]);
+
+    // Verify 50 Vision Modules Hub renders fail-closed with zero fake strings & WCAG AA
+    await page.getByTestId("topbar-vision-50-btn").click();
+    await page.waitForSelector('[data-testid="vision-modules-hub"]');
+    const visionText = await page.locator("body").innerText();
+    for (const banned of BANNED_STRINGS) {
+      expect(visionText, `Forbidden string detected in 50 Vision Hub: ${banned}`).not.toContain(banned);
+    }
+    expect(visionText).toContain("VERİ YOK");
+
+    const visionAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+    expect(visionAxe.violations).toEqual([]);
+
+    // Verify Shift+P Redaction Curtain toggles data-redacted="true"
+    await page.getByTestId("topbar-redaction-btn").click();
+    expect(await page.locator('[data-redacted="true"]').count()).toBe(1);
+    await page.getByTestId("topbar-redaction-btn").click();
+
+    // Verify Ctrl+K CommandPaletteOS opens cleanly
+    await page.getByTestId("topbar-cmd-os-btn").click();
+    await page.waitForSelector('[data-testid="command-palette-os"]');
+    await page.keyboard.press("Escape");
+
+    // Verify offline resilience
+    await context.setOffline(true);
+    await page.waitForTimeout(250);
+    expect((await page.locator("body").innerText()).length).toBeGreaterThan(0);
+    await context.setOffline(false);
+  });
+});
+
+test.describe("CAELUS NEON — Phase B (Live CARBON 127.0.0.1:8787 Handshake)", () => {
+  test("verifies live CARBON /api/health, /mcp JSON-RPC 2.0, and WebSocket /api/stream", async ({
+    page,
+    request,
+  }) => {
+    const requireLive = process.env.CAELUS_REQUIRE_LIVE_CARBON === "1";
+    let healthRes;
+    try {
+      healthRes = await request.get("http://127.0.0.1:8787/api/health", { timeout: 2000 });
+    } catch {
+      if (requireLive) {
+        throw new Error(
+          "CAELUS_REQUIRE_LIVE_CARBON=1 set, but http://127.0.0.1:8787/api/health is unreachable."
+        );
+      }
+      test.skip(true, "CARBON daemon still building; Phase B skipped in OfflineFirst mode.");
+      return;
+    }
+
+    expect(healthRes.ok()).toBeTruthy();
+    const health = await healthRes.json();
+    expect(health.status).toBe("OK");
+
+    const mcpRes = await request.post("http://127.0.0.1:8787/mcp", {
+      data: { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
+    });
+    expect(mcpRes.ok()).toBeTruthy();
+    const mcpJson = await mcpRes.json();
+    expect(Array.isArray(mcpJson?.result?.tools)).toBeTruthy();
+    expect(mcpJson.result.tools.length).toBeGreaterThanOrEqual(3);
+
+    // Live browser handshake: verify TopTelemetryBar shows 127.0.0.1:8787 & WebSocket /api/stream opens
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(500);
+    const statusText = await page.getByTestId("topbar-daemon-status-btn").innerText();
+    expect(statusText).toContain("127.0.0.1:8787");
+
+    const wsOpened = await page.evaluate(
+      () =>
+        new Promise<boolean>((resolve) => {
+          const ws = new WebSocket("ws://127.0.0.1:8787/api/stream");
+          const timer = window.setTimeout(() => {
+            ws.close();
+            resolve(false);
+          }, 2500);
+          ws.addEventListener("open", () => {
+            window.clearTimeout(timer);
+            ws.close();
+            resolve(true);
+          });
+          ws.addEventListener("error", () => {
+            window.clearTimeout(timer);
+            resolve(false);
+          });
+        })
+    );
+    expect(wsOpened).toBe(true);
+  });
+});

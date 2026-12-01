@@ -1,0 +1,152 @@
+{
+  "schema": "caelus.templates.official_letters.v1",
+  "schemaVersion": "2026.1",
+  "sourceDate": "2026-01-15",
+  "supportedLocales": ["tr", "en", "el", "fr"],
+  "templates": [
+    {
+      "id": "port_authority_berth",
+      "categoryTr": "Liman Başkanlığı — Rıhtım & Sefer Başvurusu",
+      "legalRef": "IMO FAL 1 / Ulusal Limanlar Yönetmeliği",
+      "requiredParams": ["portName", "vesselName", "imoNumber", "etaUtc", "berthNo", "operatorName"],
+      "locales": {
+        "tr": {
+          "subject": "Rıhtım Tahsis ve Yanaşma Başvurusu — {{vesselName}} (IMO {{imoNumber}})",
+          "body": "Sayın {{portName}} Liman Başkanlığı,\n\n{{operatorName}} işletmesindeki {{vesselName}} (IMO {{imoNumber}}) gemimizin {{etaUtc}} UTC tarihinde limanınıza varışı ve {{berthNo}} numaralı rıhtıma yanaşması için izin talep ediyoruz. Güncel HSC/SOLAS emniyet sertifikaları ve FAL 1/5/6 bildirimleri ektedir.\n\nSaygılarımızla,\n{{operatorName}} Operasyon Müdürlüğü"
+        },
+        "en": {
+          "subject": "Berth Allocation & Arrival Clearance Request — {{vesselName}} (IMO {{imoNumber}})",
+          "body": "Dear Harbour Master of {{portName}},\n\nOn behalf of {{operatorName}}, we respectfully request berth allocation at Berth {{berthNo}} for {{vesselName}} (IMO {{imoNumber}}), ETA {{etaUtc}} UTC. Valid HSC/SOLAS certificates and IMO FAL 1/5/6 filings are attached.\n\nRespectfully,\n{{operatorName}} Fleet Operations"
+        },
+        "el": {
+          "subject": "Αίτημα Θέσης Πρυμνοδέτησης — {{vesselName}} (IMO {{imoNumber}})",
+          "body": "Αξιότιμε Λιμενάρχη {{portName}},\n\nΕκ μέρους της {{operatorName}}, αιτούμαστε παραχώρηση της θέσης πρυμνοδέτησης {{berthNo}} για το πλοίο {{vesselName}} (IMO {{imoNumber}}) με ΕΤΑ {{etaUtc}} UTC. Επισυνάπτονται τα πιστοποιητικά HSC/SOLAS και οι δηλώσεις FAL 1/5/6.\n\nΜε εκτίμηση,\nΔιεύθυνση Επιχειρήσεων {{operatorName}}"
+        },
+        "fr": {
+          "subject": "Demande d'Attribution de Quai — {{vesselName}} (IMO {{imoNumber}})",
+          "body": "Monsieur le Commandant du Port de {{portName}},\n\nAu nom de {{operatorName}}, nous sollicitons l'attribution du poste à quai {{berthNo}} pour le navire {{vesselName}} (IMO {{imoNumber}}), ETA {{etaUtc}} UTC. Les certificats HSC/SOLAS et déclarations FAL 1/5/6 sont joints.\n\nVeuillez agréer nos salutations distinguées,\nDirection des Opérations {{operatorName}}"
+        }
+      }
+    },
+    {
+      "id": "customs_prearrival_fal",
+      "categoryTr": "Gümrük & Sınır — Ön Manifesto Bildirimi (FAL 1/5/6)",
+      "legalRef": "IMO FAL Convention / EMSWe (EU) 2019/1239",
+      "requiredParams": ["portName", "vesselName", "imoNumber", "voyageNo", "paxCount", "crewCount", "operatorName"],
+      "locales": {
+        "tr": {
+          "subject": "Elektronik Varış Öncesi Gümrük & Yolcu Bildirimi — Sefer {{voyageNo}}",
+          "body": "Sayın {{portName}} Gümrük ve Deniz Hudut Kapısı Müdürlüğü,\n\n{{vesselName}} (IMO {{imoNumber}}) gemimizin {{voyageNo}} numaralı seferi için {{paxCount}} yolcu ve {{crewCount}} mürettebatı içeren IMO FAL 1, FAL 3, FAL 5 ve FAL 6 beyannameleri elektronik olarak sunulmuştur.\n\nSaygılarımızla,\n{{operatorName}}"
+        },
+        "en": {
+          "subject": "Pre-Arrival Customs & Passenger e-Manifest Filing — Voyage {{voyageNo}}",
+          "body": "Dear {{portName}} Customs & Border Control Authority,\n\nPlease find submitted electronically the IMO FAL 1, 3, 5 and 6 declarations for {{vesselName}} (IMO {{imoNumber}}), Voyage {{voyageNo}}, carrying {{paxCount}} passengers and {{crewCount}} crew members.\n\nKind regards,\n{{operatorName}}"
+        },
+        "el": {
+          "subject": "Ηλεκτρονική Προ-Δήλωση Τελωνείου & Επιβατών — Δρομολόγιο {{voyageNo}}",
+          "body": "Αξιότιμη Τελωνειακή & Συνοριακή Αρχή {{portName}},\n\nΥποβάλλουμε ηλεκτρονικά τις δηλώσεις IMO FAL 1, 3, 5 και 6 για το {{vesselName}} (IMO {{imoNumber}}), δρομολόγιο {{voyageNo}}, με {{paxCount}} επιβάτες και {{crewCount}} μέλη πληρώματος.\n\nΜε εκτίμηση,\n{{operatorName}}"
+        },
+        "fr": {
+          "subject": "Pré-Déclaration Douanière et Manifeste Passagers — Traversée {{voyageNo}}",
+          "body": "Madame, Monsieur — Douanes et Police aux Frontières de {{portName}},\n\nNous vous transmettons par voie électronique les formulaires IMO FAL 1, 3, 5 et 6 pour le navire {{vesselName}} (IMO {{imoNumber}}), traversée {{voyageNo}} ({{paxCount}} passagers, {{crewCount}} membres d'équipage).\n\nCordialement,\n{{operatorName}}"
+        }
+      }
+    },
+    {
+      "id": "bunker_nomination_mgo",
+      "categoryTr": "Yakıt İkmal — MedSECA %0,1 MGO Sipariş ve BDN Teyidi",
+      "legalRef": "MARPOL Annex VI Reg. 14 & 18 (MedSECA 0.10% S)",
+      "requiredParams": ["supplierName", "portName", "vesselName", "imoNumber", "quantityMt", "deliveryDate", "operatorName"],
+      "locales": {
+        "tr": {
+          "subject": "MGO %0,1 Kükürt Yakıt İkmal Nominasyonu — {{vesselName}} ({{quantityMt}} MT)",
+          "body": "Sayın {{supplierName}} Yetkilisi,\n\n{{vesselName}} (IMO {{imoNumber}}) gemimiz için {{deliveryDate}} tarihinde {{portName}} limanında {{quantityMt}} MT ISO 8217 DMA (azami %0,10 kükürt — MedSECA uyumlu) MGO ikmali talep ediyoruz. MARPOL Ek VI uyumlu BDN ve mühürlü numune zorunludur.\n\nSaygılarımızla,\n{{operatorName}} Tedarik Birimi"
+        },
+        "en": {
+          "subject": "LSMGO 0.10% S Bunker Stem Nomination — {{vesselName}} ({{quantityMt}} MT)",
+          "body": "Dear {{supplierName}} Operations Desk,\n\nWe hereby nominate {{quantityMt}} MT of ISO 8217 DMA LSMGO (max 0.10% sulfur, MedSECA compliant) for {{vesselName}} (IMO {{imoNumber}}) at {{portName}} on {{deliveryDate}}. Compliant MARPOL Annex VI BDN and sealed drip sample are mandatory.\n\nBest regards,\n{{operatorName}} Bunker Desk"
+        },
+        "el": {
+          "subject": "Παραγγελία Εφοδιασμού LSMGO 0,10% — {{vesselName}} ({{quantityMt}} MT)",
+          "body": "Αξιότιμη {{supplierName}},\n\nΠαραγγέλνουμε {{quantityMt}} MT καυσίμου ISO 8217 DMA (έως 0,10% θείο, σύμφωνο με MedSECA) για το {{vesselName}} (IMO {{imoNumber}}) στον λιμένα {{portName}} στις {{deliveryDate}}. Απαιτείται BDN κατά MARPOL Annex VI και σφραγισμένο δείγμα.\n\nΜε εκτίμηση,\n{{operatorName}}"
+        },
+        "fr": {
+          "subject": "Commande de Soutage MGO 0,10 % Soufre — {{vesselName}} ({{quantityMt}} MT)",
+          "body": "Madame, Monsieur ({{supplierName}}),\n\nNous confirmons la commande de {{quantityMt}} MT de MGO ISO 8217 DMA (soufre ≤ 0,10 %, conforme MedSECA) pour le navire {{vesselName}} (IMO {{imoNumber}}) au port de {{portName}} le {{deliveryDate}}. Bon de livraison BDN MARPOL Annexe VI et échantillon scellé exigés.\n\nCordialement,\n{{operatorName}}"
+        }
+      }
+    },
+    {
+      "id": "cabotage_compliance_notice",
+      "categoryTr": "Kabotaj ve Uluslararası Hat İşletme Uyumu Beyanı",
+      "legalRef": "815 Sayılı Kabotaj Kanunu / Council Reg. (EEC) 3577/92",
+      "requiredParams": ["authorityName", "vesselName", "imoNumber", "flagState", "corridorLabel", "operatorName"],
+      "locales": {
+        "tr": {
+          "subject": "Uluslararası Deniz Hattı ve Kabotaj Uyumu Beyanı — {{corridorLabel}}",
+          "body": "Sayın {{authorityName}},\n\n{{flagState}} bayraklı {{vesselName}} (IMO {{imoNumber}}) gemimizin {{corridorLabel}} uluslararası hattındaki seferlerinin yalnız sınır ötesi yolcu taşımacılığı kapsamında yürütüleceğini, ulusal kabotaj kurallarına tam riayet edileceğini beyan ederiz.\n\nSaygılarımızla,\n{{operatorName}} Hukuk ve Uyum Direktörlüğü"
+        },
+        "en": {
+          "subject": "International Corridor & Cabotage Compliance Declaration — {{corridorLabel}}",
+          "body": "Dear {{authorityName}},\n\nWe formally declare that operations of {{vesselName}} (IMO {{imoNumber}}, Flag: {{flagState}}) on the international {{corridorLabel}} route strictly involve cross-border carriage in full compliance with applicable coastal cabotage regulations.\n\nSincerely,\n{{operatorName}} Legal & Compliance"
+        },
+        "el": {
+          "subject": "Δήλωση Συμμόρφωσης Διεθνούς Γραμμής & Καμποτάζ — {{corridorLabel}}",
+          "body": "Αξιότιμη {{authorityName}},\n\nΔηλώνουμε υπευθύνως ότι η εκμετάλλευση του {{vesselName}} (IMO {{imoNumber}}, Σημαία {{flagState}}) στη διεθνή γραμμή {{corridorLabel}} αφορά αποκλειστικά διασυνοριακή μεταφορά σε πλήρη συμμόρφωση με τους κανόνες καμποτάζ.\n\nΜε εκτίμηση,\n{{operatorName}}"
+        },
+        "fr": {
+          "subject": "Déclaration de Conformité Ligne Internationale et Cabotage — {{corridorLabel}}",
+          "body": "Madame, Monsieur ({{authorityName}}),\n\nNous certifions que l'exploitation du navire {{vesselName}} (IMO {{imoNumber}}, pavillon {{flagState}}) sur la liaison internationale {{corridorLabel}} relève exclusivement du transport transfrontalier, dans le strict respect du droit de cabotage.\n\nVeuillez agréer nos salutations distinguées,\n{{operatorName}}"
+        }
+      }
+    },
+    {
+      "id": "port_agency_appointment",
+      "categoryTr": "Resmi Liman Acentesi Atama Mektubu",
+      "legalRef": "FONASBA Standard Liner & General Agency Agreement",
+      "requiredParams": ["agencyName", "portName", "vesselName", "imoNumber", "seasonLabel", "operatorName"],
+      "locales": {
+        "tr": {
+          "subject": "Resmi Liman Acenteliği Ataması — {{portName}} ({{seasonLabel}})",
+          "body": "Sayın {{agencyName}} Yönetimi,\n\n{{operatorName}} olarak {{seasonLabel}} boyunca {{portName}} limanına uğrayacak {{vesselName}} (IMO {{imoNumber}}) gemimizin liman giriş-çıkış, FAL bildirimi, gümrük, palamar ve yolcu koordinasyonu için yetkili acentemiz olarak atandığınızı teyit ederiz.\n\nSaygılarımızla,\n{{operatorName}}"
+        },
+        "en": {
+          "subject": "Formal Port Agency Appointment — {{portName}} ({{seasonLabel}})",
+          "body": "Dear {{agencyName}} Management,\n\n{{operatorName}} hereby formally appoints your company as authorized Port Agent at {{portName}} for {{vesselName}} (IMO {{imoNumber}}) during {{seasonLabel}}, covering clearance, IMO FAL filings, mooring, and passenger handling.\n\nBest regards,\n{{operatorName}}"
+        },
+        "el": {
+          "subject": "Επίσημος Διορισμός Ναυτιλιακού Πράκτορα — {{portName}} ({{seasonLabel}})",
+          "body": "Αξιότιμη Διοίκηση της {{agencyName}},\n\nΗ {{operatorName}} σας διορίζει επισήμως ως εξουσιοδοτημένο λιμενικό πράκτορα στον λιμένα {{portName}} για το {{vesselName}} (IMO {{imoNumber}}) κατά την περίοδο {{seasonLabel}}.\n\nΜε εκτίμηση,\n{{operatorName}}"
+        },
+        "fr": {
+          "subject": "Nomination Officielle d'Agent Portuaire — {{portName}} ({{seasonLabel}})",
+          "body": "Chère Direction de {{agencyName}},\n\n{{operatorName}} confirme par la présente votre nomination en qualité d'agent portuaire officiel à {{portName}} pour le navire {{vesselName}} (IMO {{imoNumber}}) durant {{seasonLabel}}.\n\nCordialement,\n{{operatorName}}"
+        }
+      }
+    },
+    {
+      "id": "passenger_refund_eu1177",
+      "categoryTr": "Yolcu İade, Yeniden Yönlendirme & Mücbir Sebep (AB 1177/2010)",
+      "legalRef": "Regulation (EU) No 1177/2010 Articles 16–20 (Maritime Passenger Rights)",
+      "requiredParams": ["passengerName", "bookingRef", "voyageDate", "corridorLabel", "weatherReason", "refundEur", "operatorName"],
+      "locales": {
+        "tr": {
+          "subject": "Sefer Değişikliği & Tam İade Hakkı Bilgilendirmesi (AB 1177/2010) — PNR {{bookingRef}}",
+          "body": "Sayın {{passengerName}},\n\n{{voyageDate}} tarihli {{corridorLabel}} seferimiz {{weatherReason}} nedeniyle deniz emniyeti kapsamında iptal edilmiştir. AB 1177/2010 Yönetmeliği Madde 18 uyarınca ücretsiz ilk uygun sefere aktarım veya {{refundEur}} EUR tutarındaki bilet bedelinin 7 gün içinde kesintisiz iadesi hakkınız saklıdır.\n\nSaygılarımızla,\n{{operatorName}} Yolcu İlişkileri"
+        },
+        "en": {
+          "subject": "Sailing Cancellation, Rerouting & Full Refund Notice (EU 1177/2010) — Ref {{bookingRef}}",
+          "body": "Dear {{passengerName}},\n\nDue to {{weatherReason}}, the {{voyageDate}} sailing on {{corridorLabel}} has been cancelled for maritime safety. Under Regulation (EU) No 1177/2010 Article 18, you may choose free rerouting on the earliest available departure or a full refund of {{refundEur}} EUR within 7 days.\n\nKind regards,\n{{operatorName}} Passenger Care"
+        },
+        "el": {
+          "subject": "Ενημέρωση Ακύρωσης & Πλήρους Επιστροφής (Κανονισμός ΕΕ 1177/2010) — Κράτηση {{bookingRef}}",
+          "body": "Αξιότιμε/η {{passengerName}},\n\nΛόγω {{weatherReason}}, το δρομολόγιο {{corridorLabel}} της {{voyageDate}} ακυρώθηκε για λόγους ασφάλειας ναυσιπλοΐας. Βάσει του άρθρου 18 του Κανονισμού (ΕΕ) 1177/2010 δικαιούστε δωρεάν μεταφορά στο επόμενο διαθέσιμο δρομολόγιο ή πλήρη επιστροφή {{refundEur}} EUR εντός 7 ημερών.\n\nΜε εκτίμηση,\n{{operatorName}}"
+        },
+        "fr": {
+          "subject": "Annulation, Réacheminement et Remboursement Intégral (UE 1177/2010) — Réf {{bookingRef}}",
+          "body": "Madame, Monsieur {{passengerName}},\n\nEn raison de {{weatherReason}}, la traversée {{corridorLabel}} du {{voyageDate}} est annulée pour motif de sécurité maritime. Conformément à l'article 18 du Règlement (UE) 1177/2010, vous bénéficiez au choix d'un réacheminement sans frais ou du remboursement intégral de {{refundEur}} EUR sous 7 jours.\n\nCordialement,\nService Passagers {{operatorName}}"
+        }
+      }
+    }
+  ]
+}

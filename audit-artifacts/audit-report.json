@@ -1,0 +1,143 @@
+{
+  "generatedAtIso": "2026-12-01T01:53:43.910Z",
+  "viewport": "1280x720",
+  "mode": "standard-audit",
+  "checks": {
+    "voiceCommands": true,
+    "cmdKPalette": true,
+    "universalDropIngestor": true,
+    "offlineAirplaneMode": true,
+    "signedDeckLogbook": true,
+    "multilingualCorrespondence": true,
+    "watchlistAlerts": true,
+    "wave2AutonomousHub": true,
+    "i18nFourLocales": true,
+    "guidedDemoHud": true,
+    "zeroConsoleErrors": true,
+    "zeroPanelOverlaps": true,
+    "zeroForbiddenJargon": true
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "sceneAudits": [
+    {
+      "scene": "Home Hub",
+      "jargonHits": [],
+      "overlaps": [],
+      "horizontalOverflowPx": 0,
+      "visiblePanels": [
+        "home-top-header",
+        "floating-assistant-trigger"
+      ]
+    },
+    {
+      "scene": "Cmd+K Command Palette",
+      "jargonHits": [],
+      "overlaps": [],
+      "horizontalOverflowPx": 0,
+      "visiblePanels": [
+        "home-top-header",
+        "floating-assistant-trigger"
+      ]
+    },
+    {
+      "scene": "3D Map & 4D UKC Strip",
+      "jargonHits": [],
+      "overlaps": [],
+      "horizontalOverflowPx": 0,
+      "visiblePanels": [
+        "left-56px-rail",
+        "passage-topright-cluster",
+        "voyage-4d-ukc-strip",
+        "floating-assistant-trigger"
+      ]
+    },
+    {
+      "scene": "Dual-Brain Voice Assistant & Class Cost",
+      "jargonHits": [],
+      "overlaps": [],
+      "horizontalOverflowPx": 0,
+      "visiblePanels": [
+        "left-56px-rail",
+        "passage-single-drawer",
+        "passage-topright-cluster",
+        "voice-assistant-panel"
+      ]
+    },
+    {
+      "scene": "Offline Signed Voice Deck Logbook",
+      "jargonHits": [],
+      "overlaps": [],
+      "horizontalOverflowPx": 0,
+      "visiblePanels": [
+        "left-56px-rail",
+        "passage-single-drawer",
+        "passage-topright-cluster",
+        "floating-assistant-trigger"
+      ]
+    },
+    {
+      "scene": "Universal Drop Ingestor & Multilingual Correspondence",
+      "jargonHits": [],
+      "overlaps": [],
+      "horizontalOverflowPx": 0,
+      "visiblePanels": [
+        "left-56px-rail",
+        "passage-single-drawer",
+        "passage-topright-cluster",
+        "floating-assistant-trigger"
+      ]
+    },
+    {
+      "scene": "Proactive Watchlist & 4-KPI Executive Report",
+      "jargonHits": [],
+      "overlaps": [],
+      "horizontalOverflowPx": 0,
+      "visiblePanels": [
+        "left-56px-rail",
+        "passage-single-drawer",
+        "passage-topright-cluster",
+        "floating-assistant-trigger",
+        "watchlist-alert-card"
+      ]
+    },
+    {
+      "scene": "Offline Airplane Mode & 360 Vessel Studio",
+      "jargonHits": [],
+      "overlaps": [],
+      "horizontalOverflowPx": 0,
+      "visiblePanels": [
+        "left-56px-rail",
+        "passage-topright-cluster",
+        "floating-assistant-trigger"
+      ]
+    },
+    {
+      "scene": "Wave 2 Red Team 5 Counter-Arguments",
+      "jargonHits": [],
+      "overlaps": [],
+      "horizontalOverflowPx": 0,
+      "visiblePanels": [
+        "left-56px-rail",
+        "passage-single-drawer",
+        "passage-topright-cluster",
+        "floating-assistant-trigger"
+      ]
+    },
+    {
+      "scene": "Wave 2 3-Min Guided Cinematic Jury Demo",
+      "jargonHits": [],
+      "overlaps": [],
+      "horizontalOverflowPx": 0,
+      "visiblePanels": [
+        "home-top-header",
+        "floating-assistant-trigger"
+      ]
+    }
+  ],
+  "artifacts": {
+    "screenshotsDir": "C:\\Users\\Lenovo\\Desktop\\CAELUS-main\\audit-artifacts\\screenshots",
+    "videoWebm": "C:\\Users\\Lenovo\\Desktop\\CAELUS-main\\audit-artifacts\\video\\caelus-diana-lloyds-demo-1280x720.webm",
+    "videoMp4": null
+  }
+}

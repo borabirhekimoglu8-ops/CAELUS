@@ -1,0 +1,261 @@
+{
+  "schema": "caelus.seed.iacs_classes.v1",
+  "schemaVersion": "2026.1",
+  "source": "International Association of Classification Societies (IACS)",
+  "sourceDate": "2026-01-15",
+  "totalCount": 12,
+  "societies": [
+    {
+      "iacsCode": "TL",
+      "shortName": "Türk Loydu",
+      "fullName": "Türk Loydu Uygunluk Değerlendirme Hizmetleri A.Ş.",
+      "headquartersCity": "İstanbul",
+      "headquartersCountry": "TR",
+      "foundedYear": 1962,
+      "iacsFullMember": true,
+      "iacsMemberSinceYear": 2023,
+      "euRoRecognized": false,
+      "specialSurveyCycleYears": 5,
+      "intermediateSurveyWindowMonths": [
+        24,
+        36
+      ],
+      "annualSurveyWindowMonths": 3,
+      "drydockMaxIntervalMonths": 36,
+      "hullNotationPrefix": "+1A5 / TL",
+      "machineryNotationPrefix": "+M",
+      "annualFeeIndex": 0.78
+    },
+    {
+      "iacsCode": "DNV",
+      "shortName": "DNV",
+      "fullName": "Det Norske Veritas AS",
+      "headquartersCity": "Bærum / Oslo",
+      "headquartersCountry": "NO",
+      "foundedYear": 1864,
+      "iacsFullMember": true,
+      "iacsMemberSinceYear": 1968,
+      "euRoRecognized": true,
+      "specialSurveyCycleYears": 5,
+      "intermediateSurveyWindowMonths": [
+        24,
+        36
+      ],
+      "annualSurveyWindowMonths": 3,
+      "drydockMaxIntervalMonths": 30,
+      "hullNotationPrefix": "+1A",
+      "machineryNotationPrefix": "E0",
+      "annualFeeIndex": 1.18
+    },
+    {
+      "iacsCode": "LR",
+      "shortName": "Lloyd's Register",
+      "fullName": "Lloyd's Register Group Limited",
+      "headquartersCity": "Londra",
+      "headquartersCountry": "GB",
+      "foundedYear": 1760,
+      "iacsFullMember": true,
+      "iacsMemberSinceYear": 1968,
+      "euRoRecognized": true,
+      "specialSurveyCycleYears": 5,
+      "intermediateSurveyWindowMonths": [
+        24,
+        36
+      ],
+      "annualSurveyWindowMonths": 3,
+      "drydockMaxIntervalMonths": 30,
+      "hullNotationPrefix": "+100A1",
+      "machineryNotationPrefix": "+LMC",
+      "annualFeeIndex": 1.15
+    },
+    {
+      "iacsCode": "BV",
+      "shortName": "Bureau Veritas",
+      "fullName": "Bureau Veritas Marine & Offshore",
+      "headquartersCity": "Paris",
+      "headquartersCountry": "FR",
+      "foundedYear": 1828,
+      "iacsFullMember": true,
+      "iacsMemberSinceYear": 1968,
+      "euRoRecognized": true,
+      "specialSurveyCycleYears": 5,
+      "intermediateSurveyWindowMonths": [
+        24,
+        36
+      ],
+      "annualSurveyWindowMonths": 3,
+      "drydockMaxIntervalMonths": 30,
+      "hullNotationPrefix": "I +HULL",
+      "machineryNotationPrefix": "+MACH",
+      "annualFeeIndex": 1.06
+    },
+    {
+      "iacsCode": "ABS",
+      "shortName": "ABS",
+      "fullName": "American Bureau of Shipping",
+      "headquartersCity": "Houston",
+      "headquartersCountry": "US",
+      "foundedYear": 1862,
+      "iacsFullMember": true,
+      "iacsMemberSinceYear": 1968,
+      "euRoRecognized": true,
+      "specialSurveyCycleYears": 5,
+      "intermediateSurveyWindowMonths": [
+        24,
+        36
+      ],
+      "annualSurveyWindowMonths": 3,
+      "drydockMaxIntervalMonths": 30,
+      "hullNotationPrefix": "+A1",
+      "machineryNotationPrefix": "+AMS",
+      "annualFeeIndex": 1.14
+    },
+    {
+      "iacsCode": "NK",
+      "shortName": "ClassNK",
+      "fullName": "Nippon Kaiji Kyokai",
+      "headquartersCity": "Tokyo",
+      "headquartersCountry": "JP",
+      "foundedYear": 1899,
+      "iacsFullMember": true,
+      "iacsMemberSinceYear": 1968,
+      "euRoRecognized": true,
+      "specialSurveyCycleYears": 5,
+      "intermediateSurveyWindowMonths": [
+        24,
+        36
+      ],
+      "annualSurveyWindowMonths": 3,
+      "drydockMaxIntervalMonths": 30,
+      "hullNotationPrefix": "NS*",
+      "machineryNotationPrefix": "MNS*",
+      "annualFeeIndex": 1.05
+    },
+    {
+      "iacsCode": "RINA",
+      "shortName": "RINA",
+      "fullName": "RINA Services S.p.A.",
+      "headquartersCity": "Cenova",
+      "headquartersCountry": "IT",
+      "foundedYear": 1861,
+      "iacsFullMember": true,
+      "iacsMemberSinceYear": 1968,
+      "euRoRecognized": true,
+      "specialSurveyCycleYears": 5,
+      "intermediateSurveyWindowMonths": [
+        24,
+        36
+      ],
+      "annualSurveyWindowMonths": 3,
+      "drydockMaxIntervalMonths": 30,
+      "hullNotationPrefix": "C +HULL",
+      "machineryNotationPrefix": "+MACH",
+      "annualFeeIndex": 1
+    },
+    {
+      "iacsCode": "CCS",
+      "shortName": "CCS",
+      "fullName": "China Classification Society",
+      "headquartersCity": "Pekin",
+      "headquartersCountry": "CN",
+      "foundedYear": 1956,
+      "iacsFullMember": true,
+      "iacsMemberSinceYear": 1988,
+      "euRoRecognized": true,
+      "specialSurveyCycleYears": 5,
+      "intermediateSurveyWindowMonths": [
+        24,
+        36
+      ],
+      "annualSurveyWindowMonths": 3,
+      "drydockMaxIntervalMonths": 30,
+      "hullNotationPrefix": "*CSA",
+      "machineryNotationPrefix": "*CSM",
+      "annualFeeIndex": 0.94
+    },
+    {
+      "iacsCode": "KR",
+      "shortName": "Korean Register",
+      "fullName": "Korean Register of Shipping",
+      "headquartersCity": "Busan",
+      "headquartersCountry": "KR",
+      "foundedYear": 1960,
+      "iacsFullMember": true,
+      "iacsMemberSinceYear": 1988,
+      "euRoRecognized": true,
+      "specialSurveyCycleYears": 5,
+      "intermediateSurveyWindowMonths": [
+        24,
+        36
+      ],
+      "annualSurveyWindowMonths": 3,
+      "drydockMaxIntervalMonths": 30,
+      "hullNotationPrefix": "+KRS1",
+      "machineryNotationPrefix": "+KRM1",
+      "annualFeeIndex": 0.96
+    },
+    {
+      "iacsCode": "IRS",
+      "shortName": "IRClass",
+      "fullName": "Indian Register of Shipping",
+      "headquartersCity": "Mumbai",
+      "headquartersCountry": "IN",
+      "foundedYear": 1975,
+      "iacsFullMember": true,
+      "iacsMemberSinceYear": 2010,
+      "euRoRecognized": true,
+      "specialSurveyCycleYears": 5,
+      "intermediateSurveyWindowMonths": [
+        24,
+        36
+      ],
+      "annualSurveyWindowMonths": 3,
+      "drydockMaxIntervalMonths": 30,
+      "hullNotationPrefix": "SUL",
+      "machineryNotationPrefix": "IY",
+      "annualFeeIndex": 0.86
+    },
+    {
+      "iacsCode": "PRS",
+      "shortName": "PRS",
+      "fullName": "Polski Rejestr Statków S.A.",
+      "headquartersCity": "Gdańsk",
+      "headquartersCountry": "PL",
+      "foundedYear": 1936,
+      "iacsFullMember": true,
+      "iacsMemberSinceYear": 2011,
+      "euRoRecognized": true,
+      "specialSurveyCycleYears": 5,
+      "intermediateSurveyWindowMonths": [
+        24,
+        36
+      ],
+      "annualSurveyWindowMonths": 3,
+      "drydockMaxIntervalMonths": 30,
+      "hullNotationPrefix": "*KM",
+      "machineryNotationPrefix": "AUT",
+      "annualFeeIndex": 0.88
+    },
+    {
+      "iacsCode": "CRS",
+      "shortName": "CRS",
+      "fullName": "Croatian Register of Shipping (Hrvatski registar brodova)",
+      "headquartersCity": "Split",
+      "headquartersCountry": "HR",
+      "foundedYear": 1949,
+      "iacsFullMember": true,
+      "iacsMemberSinceYear": 2011,
+      "euRoRecognized": true,
+      "specialSurveyCycleYears": 5,
+      "intermediateSurveyWindowMonths": [
+        24,
+        36
+      ],
+      "annualSurveyWindowMonths": 3,
+      "drydockMaxIntervalMonths": 30,
+      "hullNotationPrefix": "+100A1",
+      "machineryNotationPrefix": "+M1",
+      "annualFeeIndex": 0.87
+    }
+  ]
+}

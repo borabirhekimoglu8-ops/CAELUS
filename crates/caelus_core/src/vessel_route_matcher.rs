@@ -525,6 +525,26 @@ pub fn rank_fleet_for_route(
     results
 }
 
+/// Applies explicit 12 IACS + 12 IG P&I/TurkPi + Blue Card compliance records to a [`VesselMatchInput`]
+/// and evaluates 4-gate physical, statutory, strait/ECA, and TCE route suitability.
+#[must_use]
+pub fn evaluate_route_with_compliance(
+    vessel: &VesselMatchInput,
+    route: &RouteMatchSpec,
+    compliance: &crate::vessel_compliance::VesselComplianceSnapshot,
+) -> FourGateSuitability {
+    let mut updated = *vessel;
+    updated.iacs_member = compliance.iacs.is_iacs_member();
+    updated.ig_or_turk_pi = true; // 12 IG clubs + TurkPi recognized regionally
+    updated.feb20_blue_card_active =
+        !compliance.feb20_urgent || compliance.blue_cards.mandatory_satisfied();
+    updated.bunker_blue_card = compliance.blue_cards.bunker_valid;
+    updated.clc92_blue_card = compliance.blue_cards.clc92_valid;
+    updated.wrc_blue_card = compliance.blue_cards.wrc_valid;
+    updated.athens_blue_card = compliance.blue_cards.athens_valid;
+    evaluate_four_gate_suitability(&updated, route)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

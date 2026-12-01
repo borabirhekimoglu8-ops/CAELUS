@@ -255,5 +255,22 @@ pub fn sync_and_build_atlas(
 
 #[must_use]
 pub fn default_mmap_dir() -> PathBuf {
-    PathBuf::from("data").join("atlas_mmap")
+    crate::leap_search::resolve_atlas_data_path("atlas_mmap")
+}
+
+/// Auto-bootstraps local `data/atlas_mmap/*.rkyv` files on fresh clones where `.gitignore`
+/// omits binary/generated cache artifacts.
+pub fn ensure_atlas_bootstrapped(
+    cache_dir: &Path,
+    mmap_dir: &Path,
+) -> Result<Option<DeltaSyncReport>, String> {
+    if mmap_dir.join("vessels_blocks_00.rkyv").exists()
+        && mmap_dir.join("vessels_index.rkyv").exists()
+        && mmap_dir.join("entities_blocks.rkyv").exists()
+        && mmap_dir.join("entities_index.rkyv").exists()
+    {
+        return Ok(None);
+    }
+    let report = sync_and_build_atlas(cache_dir, mmap_dir, false, 500)?;
+    Ok(Some(report))
 }

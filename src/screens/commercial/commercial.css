@@ -1,0 +1,110 @@
+/* Ticari ekranlar — yalnızca bu klasördeki bileşenler kullanır. Parlama, gradyan, gölge yok. */
+
+.cx .cm-grid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.cx .cm-split-col {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid var(--cx-line);
+  border-radius: 8px;
+}
+.cx .cm-split-col.best {
+  border-color: var(--cx-ok);
+}
+.cx .cm-split-col h4 {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--cx-brass);
+}
+
+.cx .cm-alert {
+  padding: 8px 10px;
+  border: 1px solid var(--cx-line-strong);
+  border-left-width: 3px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.cx .cm-alert.risk {
+  border-left-color: var(--cx-risk);
+}
+.cx .cm-alert.warn {
+  border-left-color: var(--cx-warn);
+}
+.cx .cm-alert.ok {
+  border-left-color: var(--cx-ok);
+}
+.cx .cm-alert.info {
+  border-left-color: var(--cx-info);
+}
+.cx .cm-alert strong {
+  font-weight: 650;
+}
+
+.cx .cm-sub-line {
+  display: block;
+  font-size: 11px;
+  color: var(--cx-text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.cx .cm-qty {
+  width: 100%;
+  text-align: right;
+}
+
+.cx .cm-matrix {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+.cx .cm-matrix table {
+  font-size: 11px;
+}
+.cx .cm-matrix th,
+.cx .cm-matrix td {
+  padding: 5px 4px;
+  text-align: center;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--cx-line);
+}
+.cx .cm-matrix th:first-child,
+.cx .cm-matrix td:first-child {
+  text-align: left;
+}
+.cx .cm-cell-present {
+  color: var(--cx-risk);
+  font-weight: 600;
+}
+.cx .cm-cell-free {
+  color: var(--cx-ok);
+  font-weight: 600;
+}
+.cx .cm-golden-row td:first-child {
+  border-left: 3px solid var(--cx-warn);
+}
+.cx .cm-seasons {
+  display: flex;
+  gap: 2px;
+  align-items: flex-end;
+  height: 22px;
+  margin-top: 4px;
+}
+.cx .cm-seasons span {
+  flex: 1 1 0;
+  background: var(--cx-info);
+  opacity: 0.7;
+  border-radius: 1px;
+  min-height: 2px;
+}
+.cx .cm-wide-input {
+  width: 100%;
+}

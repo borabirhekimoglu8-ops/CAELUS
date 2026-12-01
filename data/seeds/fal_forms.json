@@ -1,0 +1,248 @@
+{
+  "schema": "caelus.seed.fal_forms.v1",
+  "schemaVersion": "2026.1",
+  "source": "IMO Convention on Facilitation of International Maritime Traffic (FAL) & EMSWe Regulation (EU) 2019/1239",
+  "sourceDate": "2026-01-15",
+  "forms": [
+    {
+      "formId": "FAL-1",
+      "code": "IMO FAL Form 1",
+      "titleTr": "Genel Beyanname (General Declaration)",
+      "titleEn": "General Declaration",
+      "titleEl": "Γενική Δήλωση",
+      "titleFr": "Déclaration Générale",
+      "applicableTo": ["all_vessels"],
+      "mandatoryFields": [
+        { "field": "vesselName", "type": "string", "labelTr": "Gemi Adı" },
+        { "field": "imoNumber", "type": "imo7", "labelTr": "IMO Numarası" },
+        { "field": "callSign", "type": "string", "labelTr": "Çağrı İşareti" },
+        { "field": "flagState", "type": "iso2", "labelTr": "Bayrak Devleti" },
+        { "field": "masterName", "type": "string", "labelTr": "Kaptan Adı Soyadı" },
+        { "field": "portOfArrivalOrDeparture", "type": "unlocode", "labelTr": "Varış / Kalkış Limanı (UN/LOCODE)" },
+        { "field": "etaOrEtdUtc", "type": "iso8601", "labelTr": "Tahmini Varış / Kalkış (UTC)" },
+        { "field": "grossTonnage", "type": "number", "labelTr": "Gros Tonaj (GT)" },
+        { "field": "netTonnage", "type": "number", "labelTr": "Net Tonaj (NT)" },
+        { "field": "lastPortOfCall", "type": "unlocode", "labelTr": "Son Uğrak Limanı" },
+        { "field": "nextPortOfCall", "type": "unlocode", "labelTr": "Sonraki Uğrak Limanı" },
+        { "field": "numberOfCrew", "type": "integer", "labelTr": "Mürettebat Sayısı" },
+        { "field": "numberOfPassengers", "type": "integer", "labelTr": "Yolcu Sayısı" },
+        { "field": "voyageNumber", "type": "string", "labelTr": "Sefer Numarası" }
+      ]
+    },
+    {
+      "formId": "FAL-2",
+      "code": "IMO FAL Form 2",
+      "titleTr": "Yük Beyannamesi (Cargo Declaration)",
+      "titleEn": "Cargo Declaration",
+      "titleEl": "Δήλωση Φορτίου",
+      "titleFr": "Déclaration de Cargaison",
+      "applicableTo": ["cargo", "ropax", "container"],
+      "mandatoryFields": [
+        { "field": "imoNumber", "type": "imo7", "labelTr": "IMO Numarası" },
+        { "field": "voyageNumber", "type": "string", "labelTr": "Sefer Numarası" },
+        { "field": "billOfLadingNumber", "type": "string", "labelTr": "Konşimento / Manifesto No" },
+        { "field": "portOfLoading", "type": "unlocode", "labelTr": "Yükleme Limanı" },
+        { "field": "portOfDischarge", "type": "unlocode", "labelTr": "Tahliye Limanı" },
+        { "field": "hsCode", "type": "string", "labelTr": "GTİP / HS Kodu" },
+        { "field": "packageCount", "type": "integer", "labelTr": "Kap / Araç Adedi" },
+        { "field": "grossWeightKg", "type": "number", "labelTr": "Brüt Ağırlık (kg)" }
+      ]
+    },
+    {
+      "formId": "FAL-3",
+      "code": "IMO FAL Form 3",
+      "titleTr": "Gemi Kumanya Beyannamesi (Ship's Stores Declaration)",
+      "titleEn": "Ship's Stores Declaration",
+      "titleEl": "Δήλωση Εφοδίων Πλοίου",
+      "titleFr": "Déclaration des Provisions de Bord",
+      "applicableTo": ["all_vessels"],
+      "mandatoryFields": [
+        { "field": "imoNumber", "type": "imo7", "labelTr": "IMO Numarası" },
+        { "field": "portOfArrival", "type": "unlocode", "labelTr": "Varış Limanı" },
+        { "field": "bunkerMgoTons", "type": "number", "labelTr": "Mevcut MGO Yakıt (ton)" },
+        { "field": "lubeOilLiters", "type": "number", "labelTr": "Yağlama Yağı (litre)" },
+        { "field": "dutyFreeAlcoholUnits", "type": "integer", "labelTr": "Gümrüksüz İçki Stok Adedi" },
+        { "field": "dutyFreeTobaccoUnits", "type": "integer", "labelTr": "Gümrüksüz Tütün Stok Adedi" },
+        { "field": "sealedBondLockerLocation", "type": "string", "labelTr": "Mühürlü Ambar Konumu" }
+      ]
+    },
+    {
+      "formId": "FAL-4",
+      "code": "IMO FAL Form 4",
+      "titleTr": "Mürettebat Zati Eşya Beyannamesi (Crew's Effects Declaration)",
+      "titleEn": "Crew's Effects Declaration",
+      "titleEl": "Δήλωση Προσωπικών Ειδών Πληρώματος",
+      "titleFr": "Déclaration des Effets de l'Équipage",
+      "applicableTo": ["all_vessels"],
+      "mandatoryFields": [
+        { "field": "imoNumber", "type": "imo7", "labelTr": "IMO Numarası" },
+        { "field": "crewMemberFullName", "type": "string", "labelTr": "Mürettebat Adı Soyadı" },
+        { "field": "rankOrRating", "type": "string", "labelTr": "Görevi / Rütbesi" },
+        { "field": "dutiableEffectsDescription", "type": "string", "labelTr": "Beyana Tabi Eşya Dökümü" },
+        { "field": "currencyDeclarationEur", "type": "number", "labelTr": "Nakit Beyanı (EUR)" }
+      ]
+    },
+    {
+      "formId": "FAL-5",
+      "code": "IMO FAL Form 5",
+      "titleTr": "Mürettebat Listesi (Crew List)",
+      "titleEn": "Crew List",
+      "titleEl": "Κατάλογος Πληρώματος",
+      "titleFr": "Liste d'Équipage",
+      "applicableTo": ["all_vessels"],
+      "mandatoryFields": [
+        { "field": "imoNumber", "type": "imo7", "labelTr": "IMO Numarası" },
+        { "field": "familyName", "type": "string", "labelTr": "Soyadı" },
+        { "field": "givenNames", "type": "string", "labelTr": "Adı" },
+        { "field": "rankOrRating", "type": "string", "labelTr": "Gemi Adamı Görevi" },
+        { "field": "nationalityIso2", "type": "iso2", "labelTr": "Uyruk" },
+        { "field": "dateOfBirth", "type": "date", "labelTr": "Doğum Tarihi" },
+        { "field": "seamanBookOrPassportNo", "type": "string", "labelTr": "Gemiadamı Cüzdanı / Pasaport No" },
+        { "field": "documentExpiryDate", "type": "date", "labelTr": "Belge Geçerlilik Tarihi" }
+      ]
+    },
+    {
+      "formId": "FAL-6",
+      "code": "IMO FAL Form 6",
+      "titleTr": "Yolcu Listesi (Passenger List)",
+      "titleEn": "Passenger List",
+      "titleEl": "Κατάλογος Επιβατών",
+      "titleFr": "Liste des Passagers",
+      "applicableTo": ["passenger", "hsc_catamaran", "ropax", "cruise"],
+      "mandatoryFields": [
+        { "field": "imoNumber", "type": "imo7", "labelTr": "IMO Numarası" },
+        { "field": "familyName", "type": "string", "labelTr": "Soyadı" },
+        { "field": "givenNames", "type": "string", "labelTr": "Adı" },
+        { "field": "nationalityIso2", "type": "iso2", "labelTr": "Uyruk" },
+        { "field": "dateOfBirth", "type": "date", "labelTr": "Doğum Tarihi" },
+        { "field": "passportOrIdNumber", "type": "string", "labelTr": "Pasaport / Kimlik No" },
+        { "field": "visaTypeOrGateVisaRef", "type": "string", "labelTr": "Schengen / Kapıda Vize Kodu" },
+        { "field": "portOfEmbarkation", "type": "unlocode", "labelTr": "Biniş Limanı" },
+        { "field": "portOfDisembarkation", "type": "unlocode", "labelTr": "İniş Limanı" },
+        { "field": "transitIndicator", "type": "boolean", "labelTr": "Transit Yolcu Durumu" }
+      ]
+    },
+    {
+      "formId": "FAL-7",
+      "code": "IMO FAL Form 7",
+      "titleTr": "Tehlikeli Yük Manifestosu (Dangerous Goods Manifest)",
+      "titleEn": "Dangerous Goods Manifest",
+      "titleEl": "Δηλωτικό Επικίνδυνων Εμπορευμάτων",
+      "titleFr": "Manifeste de Marchandises Dangereuses",
+      "applicableTo": ["cargo", "ropax", "tanker", "container"],
+      "mandatoryFields": [
+        { "field": "imoNumber", "type": "imo7", "labelTr": "IMO Numarası" },
+        { "field": "unNumber", "type": "string", "labelTr": "BM (UN) Tehlikeli Madde Kodu" },
+        { "field": "properShippingName", "type": "string", "labelTr": "Resmi Taşıma Adı (IMDG)" },
+        { "field": "imdgClass", "type": "string", "labelTr": "IMDG Sınıfı" },
+        { "field": "packingGroup", "type": "string", "labelTr": "Ambalaj Grubu (I/II/III)" },
+        { "field": "flashPointCelsius", "type": "number", "labelTr": "Parlama Noktası (°C)" },
+        { "field": "marinePollutant", "type": "boolean", "labelTr": "Deniz Kirletici Durumu" },
+        { "field": "stowagePosition", "type": "string", "labelTr": "İstif Konumu" },
+        { "field": "emsCode", "type": "string", "labelTr": "Acil Müdahale Kodu (EmS)" }
+      ]
+    }
+  ],
+  "countryPreArrivalRules": [
+    {
+      "country": "TR",
+      "countryNameTr": "Türkiye",
+      "portalName": "LYBS / Denizcilik Tek Pencere (UAB)",
+      "standardNoticeHours": 24,
+      "passengerManifestHours": 24,
+      "dangerousGoodsHours": 24,
+      "shortSeaExceptionTr": "24 saatten kısa seferlerde kalkış limanından hareket anında anlık bildirim.",
+      "requiredForms": ["FAL-1", "FAL-3", "FAL-5", "FAL-6"]
+    },
+    {
+      "country": "GR",
+      "countryNameTr": "Yunanistan (Schengen)",
+      "portalName": "Hellenic National Maritime Single Window (EMSWe / YNANP)",
+      "standardNoticeHours": 24,
+      "passengerManifestHours": 48,
+      "dangerousGoodsHours": 24,
+      "shortSeaExceptionTr": "Kapıda vize ve Schengen biyometrik ön doğrulama için yolcu manifestosu 48 saat önce acente üzerinden sunulur.",
+      "requiredForms": ["FAL-1", "FAL-3", "FAL-4", "FAL-5", "FAL-6"]
+    },
+    {
+      "country": "FR",
+      "countryNameTr": "Fransa (AB / Schengen)",
+      "portalName": "TRAFIC 2000 / Guichet Unique Maritime (EMSWe)",
+      "standardNoticeHours": 24,
+      "passengerManifestHours": 24,
+      "dangerousGoodsHours": 24,
+      "shortSeaExceptionTr": "24 saatten kısa AB dışı seferlerde kalkıştan hemen önce elektronik iletim.",
+      "requiredForms": ["FAL-1", "FAL-2", "FAL-3", "FAL-5", "FAL-6", "FAL-7"]
+    },
+    {
+      "country": "IT",
+      "countryNameTr": "İtalya (AB / Schengen)",
+      "portalName": "PMIS2 — Capitaneria di Porto (EMSWe)",
+      "standardNoticeHours": 24,
+      "passengerManifestHours": 24,
+      "dangerousGoodsHours": 24,
+      "shortSeaExceptionTr": "Adriyatik ve Akdeniz kısa seferlerde kalkış limanında elektronik mühürleme zorunlu.",
+      "requiredForms": ["FAL-1", "FAL-2", "FAL-3", "FAL-5", "FAL-6"]
+    },
+    {
+      "country": "NL",
+      "countryNameTr": "Hollanda (AB / Schengen)",
+      "portalName": "Portbase Maritime Single Window (EMSWe)",
+      "standardNoticeHours": 24,
+      "passengerManifestHours": 24,
+      "dangerousGoodsHours": 24,
+      "shortSeaExceptionTr": "Kuzey Denizi kısa mesafe geçişlerde kalkıştan en geç 2 saat önce bildirim.",
+      "requiredForms": ["FAL-1", "FAL-2", "FAL-3", "FAL-5", "FAL-6", "FAL-7"]
+    },
+    {
+      "country": "GB",
+      "countryNameTr": "Birleşik Krallık",
+      "portalName": "UK Maritime Single Window / Border Force sGAR",
+      "standardNoticeHours": 24,
+      "passengerManifestHours": 24,
+      "dangerousGoodsHours": 24,
+      "shortSeaExceptionTr": "Manş ve Kuzey Denizi hızlı seferlerinde kalkış öncesi API/PNR iletimi zorunlu.",
+      "requiredForms": ["FAL-1", "FAL-3", "FAL-5", "FAL-6"]
+    },
+    {
+      "country": "US",
+      "countryNameTr": "Amerika Birleşik Devletleri",
+      "portalName": "USCG NVMC eNOA/D & CBP ACE",
+      "standardNoticeHours": 96,
+      "passengerManifestHours": 72,
+      "dangerousGoodsHours": 96,
+      "shortSeaExceptionTr": "96 saatten kısa seferlerde en az 24 saat önce eNOA/D zorunludur.",
+      "requiredForms": ["FAL-1", "FAL-2", "FAL-3", "FAL-4", "FAL-5", "FAL-6", "FAL-7"]
+    },
+    {
+      "country": "SG",
+      "countryNameTr": "Singapur",
+      "portalName": "MPA digitalPORT@SG",
+      "standardNoticeHours": 24,
+      "passengerManifestHours": 24,
+      "dangerousGoodsHours": 48,
+      "shortSeaExceptionTr": "Bölgesel feribot seferlerinde kalkıştan 2 saat önce yolcu listesi güncellenir.",
+      "requiredForms": ["FAL-1", "FAL-3", "FAL-5", "FAL-6", "FAL-7"]
+    },
+    {
+      "country": "EG",
+      "countryNameTr": "Mısır (Süveyş Kanalı)",
+      "portalName": "SCA Electronic Transit & Maritime Single Window",
+      "standardNoticeHours": 48,
+      "passengerManifestHours": 48,
+      "dangerousGoodsHours": 72,
+      "shortSeaExceptionTr": "Süveyş geçişi için tonaj ve tehlikeli yük bildirimleri en az 48–72 saat önce iletilir.",
+      "requiredForms": ["FAL-1", "FAL-2", "FAL-3", "FAL-5", "FAL-7"]
+    },
+    {
+      "country": "PA",
+      "countryNameTr": "Panama (Panama Kanalı)",
+      "portalName": "ACP Maritime Service Portal (VUMPA)",
+      "standardNoticeHours": 96,
+      "passengerManifestHours": 48,
+      "dangerousGoodsHours": 72,
+      "shortSeaExceptionTr": "Kanal geçiş slotu için 96 saat öncesi ön bildirim zorunludur.",
+      "requiredForms": ["FAL-1", "FAL-2", "FAL-5", "FAL-7"]
+    }
+  ]
+}

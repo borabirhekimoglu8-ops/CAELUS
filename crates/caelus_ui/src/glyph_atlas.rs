@@ -1,8 +1,12 @@
-//! Zero-allocation embedded 6x10 bitmap glyph renderer for Warm Swiss UI.
-//! Eliminates `fontdb` / OS font mmap overhead while supporting ASCII, Turkish
-//! diacritics, and clean 7-locale Latin/Greek/Cyrillic display.
+//! Selective non-mmap `cosmic-text 0.19` typography renderer + 6x10 embedded bitmap fallback.
+//! Reads at most 2 TTF files (`std::fs::read`) so system-wide `fontdb` scans / mmaps NEVER occur,
+//! keeping idle RAM strictly `< 45 MiB` while rendering sharp ASCII, Turkish, Greek & Cyrillic text.
 
 use crate::theme::RgbaColor;
+use cosmic_text::{
+    Attrs, Buffer, Family, FontSystem, Metrics, Shaping, SwashCache, SwashContent, Weight, Wrap,
+};
+use std::sync::{Mutex, OnceLock};
 use tiny_skia::PixmapMut;
 
 pub const GLYPH_W: u32 = 6;
@@ -10,9 +14,209 @@ pub const GLYPH_H: u32 = 10;
 pub const GLYPH_ADVANCE: u32 = 7;
 pub const LINE_HEIGHT: u32 = 14;
 
-/// Draws crisp monospace text directly into `pixmap` clipped to canvas bounds.
-/// Zero heap allocations during rendering.
+struct CosmicEngine {
+    font_system: FontSystem,
+    swash: SwashCache,
+    buffer: Buffer,
+    face_count: usize,
+}
+
+static COSMIC_ENGINE: OnceLock<Mutex<CosmicEngine>> = OnceLock::new();
+
+fn cosmic_engine() -> &'static Mutex<CosmicEngine> {
+    COSMIC_ENGINE.get_or_init(|| {
+        let mut db = cosmic_text::fontdb::Database::new();
+        let prop_candidates = [
+            "design-canon/fonts/Geist-Regular.ttf",
+            "fonts/Geist-Regular.ttf",
+            "C:/Windows/Fonts/segoeui.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+        ];
+        for path in prop_candidates {
+            if let Ok(bytes) = std::fs::read(path) {
+                db.load_font_data(bytes);
+                break;
+            }
+        }
+        let mono_candidates = [
+            "design-canon/fonts/IoskeleyMono-Regular.ttf",
+            "fonts/IoskeleyMono-Regular.ttf",
+            "C:/Windows/Fonts/consola.ttf",
+            "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
+        ];
+        for path in mono_candidates {
+            if let Ok(bytes) = std::fs::read(path) {
+                db.load_font_data(bytes);
+                break;
+            }
+        }
+        db.set_sans_serif_family("Segoe UI");
+        db.set_monospace_family("Consolas");
+        let face_count = db.len();
+        let font_system = FontSystem::new_with_locale_and_db("en-US".to_string(), db);
+        let swash = SwashCache::new();
+        let buffer = Buffer::new_empty(Metrics::new(11.5, LINE_HEIGHT as f32));
+        Mutex::new(CosmicEngine {
+            font_system,
+            swash,
+            buffer,
+            face_count,
+        })
+    })
+}
+
+/// Number of selectively loaded font faces (`<= 2`, zero system font mmap).
+#[must_use]
+#[cfg(test)]
+pub fn loaded_font_face_count() -> usize {
+    cosmic_engine().lock().map_or(0, |e| e.face_count)
+}
+
+/// Draws crisp text directly into `pixmap` clipped to canvas bounds.
+/// Uses selective `cosmic-text 0.19` shaping with integer-Y baseline snapping when TTF faces are
+/// loaded, and falls back to the embedded `6x10` bitmap table otherwise.
 pub fn draw_text(
+    pixmap: &mut PixmapMut<'_>,
+    x: i32,
+    y: i32,
+    text: &str,
+    scale: u32,
+    color: RgbaColor,
+    bold: bool,
+) {
+    if text.is_empty() || color.a == 0 {
+        return;
+    }
+    let s = scale.max(1) as f32;
+    if let Ok(mut engine) = cosmic_engine().lock() {
+        if engine.face_count > 0 {
+            let CosmicEngine {
+                font_system,
+                swash,
+                buffer,
+                ..
+            } = &mut *engine;
+            if swash.image_cache.len() > 1024 {
+                swash.image_cache.clear();
+            }
+            let font_size = 11.5 * s;
+            let line_height = (LINE_HEIGHT as f32) * s;
+            buffer.set_metrics(Metrics::new(font_size, line_height));
+            buffer.set_wrap(Wrap::None);
+            buffer.set_size(Some(4096.0), None);
+            let attrs = Attrs::new().family(Family::SansSerif).weight(if bold {
+                Weight::BOLD
+            } else {
+                Weight::NORMAL
+            });
+            buffer.set_text(text, &attrs, Shaping::Advanced, None);
+            buffer.shape_until_scroll(font_system, false);
+
+            let pw = pixmap.width() as i32;
+            let ph = pixmap.height() as i32;
+            let data = pixmap.data_mut();
+            let mut drew_any = false;
+
+            for run in buffer.layout_runs() {
+                let baseline_y = y + run.line_y.round() as i32;
+                for glyph in run.glyphs {
+                    let phys = glyph.physical((x as f32, baseline_y as f32), 1.0);
+                    let Some(image) = swash.get_image(font_system, phys.cache_key).as_ref() else {
+                        continue;
+                    };
+                    drew_any = true;
+                    let gx0 = phys.x + image.placement.left;
+                    let gy0 = phys.y - image.placement.top;
+                    let iw = image.placement.width as i32;
+                    let ih = image.placement.height as i32;
+                    match image.content {
+                        SwashContent::Mask => {
+                            let mut idx_px = 0usize;
+                            for oy in 0..ih {
+                                let dy = gy0 + oy;
+                                if dy < 0 || dy >= ph {
+                                    idx_px += iw as usize;
+                                    continue;
+                                }
+                                for ox in 0..iw {
+                                    let cov = image.data[idx_px];
+                                    idx_px += 1;
+                                    if cov == 0 {
+                                        continue;
+                                    }
+                                    let dx = gx0 + ox;
+                                    if dx < 0 || dx >= pw {
+                                        continue;
+                                    }
+                                    let sa = ((color.a as u32 * cov as u32) + 127) / 255;
+                                    if sa == 0 {
+                                        continue;
+                                    }
+                                    let inv_a = 255 - sa;
+                                    let p = ((dy as usize * pw as usize) + dx as usize) * 4;
+                                    if sa >= 255 {
+                                        data[p] = color.r;
+                                        data[p + 1] = color.g;
+                                        data[p + 2] = color.b;
+                                        data[p + 3] = 255;
+                                    } else {
+                                        data[p] = ((color.r as u32 * sa + data[p] as u32 * inv_a)
+                                            / 255)
+                                            as u8;
+                                        data[p + 1] = ((color.g as u32 * sa
+                                            + data[p + 1] as u32 * inv_a)
+                                            / 255)
+                                            as u8;
+                                        data[p + 2] = ((color.b as u32 * sa
+                                            + data[p + 2] as u32 * inv_a)
+                                            / 255)
+                                            as u8;
+                                        data[p + 3] = 255;
+                                    }
+                                }
+                            }
+                        }
+                        SwashContent::Color => {
+                            let mut idx_px = 0usize;
+                            for oy in 0..ih {
+                                let dy = gy0 + oy;
+                                for ox in 0..iw {
+                                    let dx = gx0 + ox;
+                                    let a = image.data[idx_px + 3] as u32;
+                                    if dy >= 0 && dy < ph && dx >= 0 && dx < pw && a > 0 {
+                                        let inv = 255 - a;
+                                        let p = ((dy as usize * pw as usize) + dx as usize) * 4;
+                                        data[p] = ((image.data[idx_px] as u32 * a
+                                            + data[p] as u32 * inv)
+                                            / 255)
+                                            as u8;
+                                        data[p + 1] = ((image.data[idx_px + 1] as u32 * a
+                                            + data[p + 1] as u32 * inv)
+                                            / 255)
+                                            as u8;
+                                        data[p + 2] = ((image.data[idx_px + 2] as u32 * a
+                                            + data[p + 2] as u32 * inv)
+                                            / 255)
+                                            as u8;
+                                        data[p + 3] = 255;
+                                    }
+                                    idx_px += 4;
+                                }
+                            }
+                        }
+                        SwashContent::SubpixelMask => {}
+                    }
+                }
+            }
+            if drew_any || text.trim().is_empty() {
+                return;
+            }
+        }
+    }
+    draw_bitmap_fallback_text(pixmap, x, y, text, scale, color, bold);
+}
+
+fn draw_bitmap_fallback_text(
     pixmap: &mut PixmapMut<'_>,
     x: i32,
     y: i32,
@@ -56,6 +260,42 @@ pub fn draw_text(
 /// Measures rendered text bounding `(width, height)` in pixels.
 #[must_use]
 pub fn measure_text(text: &str, scale: u32) -> (f32, f32) {
+    if text.is_empty() {
+        return (0.0, (GLYPH_H * scale.max(1)) as f32);
+    }
+    let s = scale.max(1) as f32;
+    if let Ok(mut engine) = cosmic_engine().lock() {
+        if engine.face_count > 0 {
+            let CosmicEngine {
+                font_system,
+                buffer,
+                ..
+            } = &mut *engine;
+            let font_size = 11.5 * s;
+            let line_height = (LINE_HEIGHT as f32) * s;
+            buffer.set_metrics(Metrics::new(font_size, line_height));
+            buffer.set_wrap(Wrap::None);
+            buffer.set_size(Some(4096.0), None);
+            let attrs = Attrs::new().family(Family::SansSerif);
+            buffer.set_text(text, &attrs, Shaping::Advanced, None);
+            buffer.shape_until_scroll(font_system, false);
+
+            let mut max_w = 0.0_f32;
+            let mut max_bottom = 0.0_f32;
+            for run in buffer.layout_runs() {
+                max_w = max_w.max(run.line_w);
+                max_bottom = max_bottom.max(run.line_top + run.line_height);
+            }
+            if max_bottom > 0.0 {
+                return (max_w.ceil(), max_bottom.ceil());
+            }
+        }
+    }
+
+    measure_bitmap_fallback(text, scale)
+}
+
+fn measure_bitmap_fallback(text: &str, scale: u32) -> (f32, f32) {
     let s = scale.max(1);
     let mut max_cols = 0usize;
     let mut cur_cols = 0usize;
@@ -421,5 +661,19 @@ mod tests {
         let (w, h) = measure_text("CAELUS ÇĞIÖŞÜ 42.1°", 1);
         assert!(w > 100.0 && h >= 10.0);
         assert!(pixmap.data().iter().any(|&b| b != 0));
+    }
+}
+
+#[cfg(test)]
+mod wave1_font_tests {
+    use super::*;
+
+    #[test]
+    fn selective_fontdb_loads_at_most_two_faces_without_system_scan() {
+        assert!(
+            loaded_font_face_count() <= 2,
+            "selective fontdb must load at most 2 faces, got {}",
+            loaded_font_face_count()
+        );
     }
 }

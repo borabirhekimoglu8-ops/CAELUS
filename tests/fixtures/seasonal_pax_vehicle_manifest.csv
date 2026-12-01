@@ -1,0 +1,13 @@
+booking_ref,voyage_date,departure_time,corridor,vessel_imo,sales_channel,pax_segment,cabin_class,pax_count,vehicle_type,ticket_eur,ancillary_eur,nationality,visa_status
+CAE-260615-001,2026-06-15,08:00,TRSEF-GRSMI,8607933,Direct Web,Day-Tripper,Standard,2,None,76.00,18.00,TR,Gate Visa Approved
+CAE-260615-002,2026-06-15,08:00,TRSEF-GRSMI,8607933,Direct Web,Business,VIP Lounge,1,None,58.00,24.00,GR,EU Citizen
+CAE-260615-003,2026-06-15,08:00,TRSEF-GRSMI,8607933,Local Agency,Tour Group,Standard,24,None,792.00,144.00,TR,Schengen Multi
+CAE-260615-004,2026-06-15,08:00,TRSEF-GRSMI,8607933,OTA Portal,Family,Window,4,None,164.00,42.00,DE,EU Citizen
+CAE-260615-005,2026-06-15,08:00,TRSEF-GRSMI,8607933,Corporate B2B,Business,Quiet Zone,3,None,147.00,36.00,GB,Passport Valid
+CAE-260615-006,2026-06-15,17:30,GRSMI-TRSEF,8607933,Direct Web,Day-Tripper,Standard,2,None,74.00,16.00,TR,Gate Visa Approved
+CAE-260615-007,2026-06-15,17:30,GRSMI-TRSEF,8607933,Port Kiosk,Family,Standard,3,None,126.00,29.00,NL,EU Citizen
+CAE-260616-008,2026-06-16,08:00,TRCES-GRJKH,9208679,Direct Web,Family with Car,Standard,4,Sedan,218.00,54.00,TR,Schengen Multi
+CAE-260616-009,2026-06-16,08:00,TRCES-GRJKH,9208679,Local Agency,Family with Car,Priority Lane,3,SUV,245.00,62.00,FR,EU Citizen
+CAE-260616-010,2026-06-16,08:00,TRCES-GRJKH,9208679,Tour Operator,Tour Group,Standard,38,Coach,1680.00,285.00,TR,Gate Visa Approved
+CAE-260616-011,2026-06-16,13:00,TRSEF-GRSMI,8607933,Flash Yield B2B,Day-Tripper,Standard,12,None,348.00,72.00,TR,Gate Visa Approved
+CAE-260616-012,2026-06-16,13:00,TRSEF-GRSMI,8607933,Direct Web,Business,VIP Lounge,2,None,116.00,38.00,GR,EU Citizen

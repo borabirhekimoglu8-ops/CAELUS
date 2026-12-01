@@ -1,4 +1,6 @@
+/target/
 target/
+/vendor/
 node_modules/
 .venv/
 dist/
@@ -6,9 +8,14 @@ build/
 tmp/
 logs/
 
+*.gguf
+*.safetensors
+*.ply
+*.onnx
+*.bin
+*.pdb
 *.exe
 *.dll
-*.pdb
 *.zip
 *.log
 *.tmp
@@ -16,7 +23,24 @@ logs/
 *.key
 *.pem
 *.seed
+*.redb
 
-data/atlas_mmap/*.rkyv.tmp
-data/atlas_mmap/vessels_blocks.rkyv
-data/offline_cache/*.rkyv.tmp
+/data/atlas_mmap/*.rkyv
+/data/atlas_mmap/*.rkyv.tmp
+/data/atlas_mmap/*.json
+/data/offline_cache/
+/data/vault/
+/data/glb_vault/
+/data/tantivy_index/
+/data/etag_cache/
+/data/*.db
+/data/*.db-shm
+/data/*.db-wal
+fonts/
+
+.caelus_quarantine/
+.caelus_sync/
+tmp_audit/
+test-results/
+*.tsbuildinfo
+audit-artifacts/video/*.webm

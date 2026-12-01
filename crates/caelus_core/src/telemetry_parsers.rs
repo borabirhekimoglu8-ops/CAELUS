@@ -42,6 +42,16 @@ pub struct NmeaRmcFix {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct NmeaGgaFix {
+    pub utc_hhmmss: String,
+    pub lat_deg: f64,
+    pub lon_deg: f64,
+    pub fix_quality: u8,
+    pub satellites: u8,
+    pub alt_m: f64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct AisVesselFix {
     pub message_type: u8,
     pub mmsi: u32,
@@ -170,6 +180,46 @@ pub fn parse_nmea_rmc(sentence: &str) -> Result<NmeaRmcFix, TelemetryParseError>
         lon_deg,
         sog_knots,
         cog_deg,
+    })
+}
+
+/// Parses and checksum-verifies an NMEA 0183 `$GPGGA` or `$GNGGA` sentence.
+pub fn parse_nmea_gga(sentence: &str) -> Result<NmeaGgaFix, TelemetryParseError> {
+    let body = verify_nmea_checksum(sentence)?;
+    let parts: Vec<&str> = body.split(',').collect();
+    if parts.len() < 10 || (parts[0] != "GPGGA" && parts[0] != "GNGGA") {
+        return Err(TelemetryParseError::UnsupportedSentence);
+    }
+    let fix_quality = parts[6]
+        .parse::<u8>()
+        .map_err(|_| TelemetryParseError::MalformedField("fix_quality"))?;
+    if fix_quality == 0 {
+        return Err(TelemetryParseError::InactiveFix);
+    }
+    let lat_deg = parse_nmea_coord(parts[2], parts[3], false)?;
+    let lon_deg = parse_nmea_coord(parts[4], parts[5], true)?;
+    let satellites = if parts[7].is_empty() {
+        0
+    } else {
+        parts[7]
+            .parse::<u8>()
+            .map_err(|_| TelemetryParseError::MalformedField("satellites"))?
+    };
+    let alt_m = if parts[9].is_empty() {
+        0.0
+    } else {
+        parts[9]
+            .parse::<f64>()
+            .map_err(|_| TelemetryParseError::MalformedField("alt_m"))?
+    };
+
+    Ok(NmeaGgaFix {
+        utc_hhmmss: parts[1].to_string(),
+        lat_deg,
+        lon_deg,
+        fix_quality,
+        satellites,
+        alt_m,
     })
 }
 
@@ -497,6 +547,39 @@ mod tests {
         assert_eq!(
             parse_nmea_rmc(&void_fix),
             Err(TelemetryParseError::InactiveFix)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn parses_valid_nmea_gga_and_rejects_bad_checksum_or_zero_fix(
+    ) -> Result<(), TelemetryParseError> {
+        let sentence = append_nmea_checksum(
+            "GPGGA,123519,3811.7600,N,02650.1600,E,1,09,0.9,14.5,M,35.0,M,,",
+            '$',
+        );
+        let fix = parse_nmea_gga(&sentence)?;
+        assert!((fix.lat_deg - 38.196).abs() < 1e-4);
+        assert!((fix.lon_deg - 26.836).abs() < 1e-4);
+        assert_eq!(fix.fix_quality, 1);
+        assert_eq!(fix.satellites, 9);
+        assert!((fix.alt_m - 14.5).abs() < 1e-6);
+
+        let invalid = append_nmea_checksum(
+            "GPGGA,123519,3811.7600,N,02650.1600,E,0,00,99.9,0.0,M,0.0,M,,",
+            '$',
+        );
+        assert_eq!(
+            parse_nmea_gga(&invalid),
+            Err(TelemetryParseError::InactiveFix)
+        );
+
+        let mut bad_csum = sentence.clone();
+        bad_csum.pop();
+        bad_csum.push(if sentence.ends_with('0') { '1' } else { '0' });
+        assert_eq!(
+            parse_nmea_gga(&bad_csum),
+            Err(TelemetryParseError::MissingOrBadChecksum)
         );
         Ok(())
     }

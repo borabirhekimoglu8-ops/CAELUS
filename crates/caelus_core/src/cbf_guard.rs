@@ -101,6 +101,69 @@ pub fn enforce_nagumo_barrier(
     }
 }
 
+/// Navigational prohibition / hazard polygon from `IHO S-124` (Digital NAVTEX/NAVDAT).
+#[derive(Debug, Clone, PartialEq)]
+pub struct S124RestrictedPolygon {
+    pub warning_id: String,
+    pub active: bool,
+    pub prohibits_entry: bool,
+    /// Ordered vertices `(lat_deg, lon_deg)`.
+    pub vertices: Vec<(f64, f64)>,
+}
+
+/// Ray-casting point-in-polygon check against an `IHO S-124` polygon.
+#[must_use]
+pub fn point_in_s124_polygon(lat_deg: f64, lon_deg: f64, poly: &[(f64, f64)]) -> bool {
+    if poly.len() < 3 {
+        return false;
+    }
+    let mut inside = false;
+    let mut j = poly.len() - 1;
+    for (i, &(yi, xi)) in poly.iter().enumerate() {
+        let (yj, xj) = poly[j];
+        let crosses = (yi > lat_deg) != (yj > lat_deg);
+        if crosses {
+            let x_inter = (xj - xi) * (lat_deg - yi) / ((yj - yi) + 1e-12) + xi;
+            if lon_deg < x_inter {
+                inside = !inside;
+            }
+        }
+        j = i;
+    }
+    inside
+}
+
+/// Evaluates `enforce_nagumo_barrier` while automatically setting `in_restricted_zone = true`
+/// whenever the vessel falls inside any active `IHO S-124` prohibited polygon.
+#[must_use]
+#[allow(clippy::too_many_arguments)]
+pub fn enforce_nagumo_barrier_with_s124(
+    action: MaritimeAction,
+    requested_speed_knots: f64,
+    ukc_m: f64,
+    wave_height_m: f64,
+    vessel_lat_deg: f64,
+    vessel_lon_deg: f64,
+    s124_warnings: &[S124RestrictedPolygon],
+    mut constraints: CbfConstraints,
+) -> CbfDecision {
+    let s124_hit = s124_warnings.iter().any(|w| {
+        w.active
+            && w.prohibits_entry
+            && point_in_s124_polygon(vessel_lat_deg, vessel_lon_deg, &w.vertices)
+    });
+    if s124_hit {
+        constraints.in_restricted_zone = true;
+    }
+    enforce_nagumo_barrier(
+        action,
+        requested_speed_knots,
+        ukc_m,
+        wave_height_m,
+        constraints,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -147,5 +210,41 @@ mod tests {
         assert!(zone_bad.clamped);
         assert_eq!(zone_bad.safe_action, MaritimeAction::HoldAndVerifySensors);
         assert_eq!(zone_bad.max_safe_speed_knots, 0.0);
+    }
+
+    #[test]
+    fn s124_prohibited_polygon_triggers_cbf_restricted_hold() {
+        let s124 = vec![S124RestrictedPolygon {
+            warning_id: "NAVTEX-AEGEAN-124-07".to_string(),
+            active: true,
+            prohibits_entry: true,
+            vertices: vec![(37.8, 26.4), (37.8, 26.9), (38.2, 26.9), (38.2, 26.4)],
+        }];
+        let inside = enforce_nagumo_barrier_with_s124(
+            MaritimeAction::ProceedDirect,
+            14.0,
+            5.0,
+            1.1,
+            38.0,
+            26.6,
+            &s124,
+            CbfConstraints::default(),
+        );
+        assert!(inside.clamped);
+        assert_eq!(inside.safe_action, MaritimeAction::HoldAndVerifySensors);
+        assert_eq!(inside.reason_code, "RESTRICTED_ZONE_HOLD");
+
+        let outside = enforce_nagumo_barrier_with_s124(
+            MaritimeAction::ProceedDirect,
+            14.0,
+            5.0,
+            1.1,
+            37.2,
+            26.6,
+            &s124,
+            CbfConstraints::default(),
+        );
+        assert!(!outside.clamped);
+        assert_eq!(outside.safe_action, MaritimeAction::ProceedDirect);
     }
 }

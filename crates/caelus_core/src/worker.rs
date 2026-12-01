@@ -108,6 +108,11 @@ pub struct CoreSnapshot {
     pub raim_wsse_m2: f64,
     pub sentinel_alert: bool,
     pub sentinel_code: &'static str,
+    pub ledger: crate::ledger::LedgerSummary,
+    pub first_out: crate::causal_scm::FirstOutVerdict,
+    pub compliance: crate::vessel_compliance::VesselComplianceSnapshot,
+    pub speed_qp: crate::spatial_opt::SpeedBunkerQpResult,
+    pub h3_res5: u64,
 }
 
 enum WorkerCommand {
@@ -349,6 +354,75 @@ impl WorkerEvalContext {
         };
         let _ = self.ring.push(entry);
 
+        let wave_est_m = if params.storm_drill { 3.1 } else { 1.1 };
+        let causal_inputs = crate::causal_scm::CausalInputs {
+            distance_nm: 38.0,
+            wave_height_m: wave_est_m,
+            gps_drift_m: if raim.spoofed { 38.0 } else { 1.2 },
+            commanded_speed_kn: params.speed_knots.clamp(6.0, 22.0),
+            departure_offset_h: 0.0,
+            biofuel_blend_pct: 18.0,
+            base_ukc_m: ukc_m,
+            pier_b_open: params.backup_pier_b,
+            bunker_price_usd_mt: 690.0,
+            gross_freight_usd: 29_500.0,
+            port_dues_usd: 2_600.0,
+        };
+        let speed_qp = crate::spatial_opt::optimize_speed_profile_clarabel(
+            params.speed_knots.clamp(9.0, 18.0),
+            (wave_est_m - 1.0).max(0.0) * 0.45,
+            if params.backup_pier_b { 0.1 } else { 0.55 },
+            11.5,
+        )
+        .unwrap_or(crate::spatial_opt::SpeedBunkerQpResult {
+            optimal_leg1_speed_kn: params.speed_knots.clamp(9.0, 18.0),
+            optimal_leg2_speed_kn: params.speed_knots.clamp(9.0, 18.0),
+            objective_cost_usd: 0.0,
+        });
+        let h3_res5 = crate::spatial_opt::fuse_spatial_event_h3(38.4192, 27.1287, &[])
+            .map_or(0x851e341bfffffff, |c| c.regional_res5);
+        let alarms = [
+            crate::causal_scm::OperationalAlarm {
+                kind: crate::causal_scm::AlarmKind::GnssSpoofOrDrift,
+                occurred_ms: self.generation * 100,
+                severity_pct: if raim.spoofed { 92 } else { 8 },
+            },
+            crate::causal_scm::OperationalAlarm {
+                kind: crate::causal_scm::AlarmKind::HeavySeaSwell,
+                occurred_ms: self.generation * 100 + 20,
+                severity_pct: if params.storm_drill { 68 } else { 15 },
+            },
+            crate::causal_scm::OperationalAlarm {
+                kind: crate::causal_scm::AlarmKind::UnderKeelClearanceLow,
+                occurred_ms: self.generation * 100 + 40,
+                severity_pct: if ukc_m < 1.6 { 80 } else { 12 },
+            },
+            crate::causal_scm::OperationalAlarm {
+                kind: crate::causal_scm::AlarmKind::BerthWindowLoss,
+                occurred_ms: self.generation * 100 + 60,
+                severity_pct: if !params.backup_pier_b && params.storm_drill {
+                    54
+                } else {
+                    18
+                },
+            },
+        ];
+        let first_out = crate::causal_scm::isolate_isa182_first_out(&alarms);
+        let ledger = crate::ledger::record_voyage_voucher_snapshot(
+            "AEGEAN-TRSEF",
+            1_770_000_000 + self.generation * 60,
+            2_950_000,
+            920_000 + (hub_eval.delay_minutes as i64) * 1_500,
+            260_000,
+            180_000,
+        );
+        let compliance = crate::vessel_compliance::evaluate_vessel_compliance(
+            &crate::vessel_compliance::ComplianceEvalParams {
+                causal_inputs,
+                ..crate::vessel_compliance::ComplianceEvalParams::default()
+            },
+        );
+
         CoreSnapshot {
             generation: self.generation,
             params,
@@ -383,7 +457,42 @@ impl WorkerEvalContext {
             raim_wsse_m2: raim.wsse_m2,
             sentinel_alert,
             sentinel_code,
+            ledger,
+            first_out,
+            compliance,
+            speed_qp,
+            h3_res5,
         }
+    }
+}
+
+impl CoreSnapshot {
+    /// Builds the plain-language 3-Way Decision Desk + Ghost Delta Lens for live UI/TUI controls.
+    #[must_use]
+    pub fn decision_desk(
+        &self,
+        sliders: crate::vessel_compliance::WhatIfSliders,
+        locale: crate::i18n_seven::Locale7,
+    ) -> crate::vessel_compliance::DecisionDeskView {
+        let base_inputs = crate::causal_scm::CausalInputs {
+            wave_height_m: if self.params.storm_drill { 3.1 } else { 1.1 },
+            gps_drift_m: if self.raim_spoofed { 38.0 } else { 1.2 },
+            commanded_speed_kn: self.params.speed_knots.clamp(6.0, 22.0),
+            pier_b_open: self.params.backup_pier_b,
+            ..crate::causal_scm::CausalInputs::default()
+        };
+        let ctx = crate::vessel_compliance::DecisionContext {
+            compliance: &self.compliance,
+            first_out: &self.first_out,
+            ledger: &self.ledger,
+            speed_qp: &self.speed_qp,
+            h3_cell: self.h3_res5,
+            base_inputs,
+            cbf_max_speed_knots: self.cbf_max_speed_knots,
+            cbf_clamped: self.cbf_clamped,
+            raim_spoofed: self.raim_spoofed,
+        };
+        crate::vessel_compliance::evaluate_decision_desk(&ctx, sliders, locale)
     }
 }
 

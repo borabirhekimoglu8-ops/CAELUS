@@ -1,0 +1,73 @@
+name: CAELUS OS Quality & Air-Gap CI Guardian
+
+on:
+  push:
+    branches: [main, master, "wave-*"]
+  pull_request:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  caelus-quality-gate:
+    name: TypeScript, 4-Lang i18n, Seed/GeoJSON Schemas & Ban Guards
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps || npm install --legacy-peer-deps
+
+      - name: Static Ban Guard — Zero BoxGeometry & Zero Cloud LLM Calls
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const banned = [
+              { label: "BoxGeometry", re: /\bBoxGeometry\b/ },
+              { label: "CylinderGeometry", re: /\bCylinderGeometry\b/ },
+              { label: "Cloud OpenAI API", re: /api\.openai\.com/i },
+              { label: "Cloud Anthropic API", re: /api\.anthropic\.com/i },
+              { label: "Cloud Gemini API", re: /generativelanguage\.googleapis\.com/i },
+              { label: "Cloud Cohere/Mistral API", re: /api\.(cohere|mistral)\.(ai|com)/i }
+            ];
+            const hits = [];
+            function walk(dir) {
+              for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, ent.name);
+                if (ent.isDirectory()) walk(full);
+                else if (/\.(ts|tsx|js|mjs)$/.test(ent.name) && !full.includes("jargonGuard")) {
+                  const text = fs.readFileSync(full, "utf8");
+                  for (const b of banned) {
+                    if (b.re.test(text)) hits.push(`${b.label} in ${full}`);
+                  }
+                }
+              }
+            }
+            walk("src");
+            if (hits.length) {
+              console.error("CI BAN GUARD FAILED:\n" + hits.join("\n"));
+              process.exit(1);
+            }
+            console.log("[CI GUARD OK] Zero BoxGeometry/CylinderGeometry and zero external cloud LLM calls in src/.");
+          '
+
+      - name: Verify Brand Assets Manifest
+        run: node scripts/build-brand-assets.ts --verify
+
+      - name: TypeScript Strict Check
+        run: npx tsc --noEmit
+
+      - name: 4-Language i18n, Seed JSON/GeoJSON Schema & Personalization/Marketing Tests
+        run: npx vitest run tests/neon-wave2/ tests/neon-master26/ tests/neonAssistantAutomation.test.tsx tests/verificationGate.test.tsx
+
+      - name: Production Vite Build
+        run: npx vite build

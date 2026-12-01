@@ -5,9 +5,9 @@
 //! Consumes asynchronous `CoreSnapshot` updates from `caelus_core` over `mpsc`
 //! without opening any Vulkan/DX12/OpenGL context (0.0% GPU pressure).
 
-use caelus_core::active_inference::MaritimeAction;
 use caelus_core::domain::{find_port_by_query, CorridorKind, FaaLens, Locale, AEGEAN_PORTS};
 use caelus_core::worker::{CoreParams, CoreSnapshot, HeadlessCoreHandle};
+use caelus_mcp::sandbox_policy::{evaluate_event_loop_action, LoopActionRequest, SandboxMode};
 use crossterm::event::{self, Event, KeyCode, KeyEventKind};
 use crossterm::terminal::{
     disable_raw_mode, enable_raw_mode, EnterAlternateScreen, LeaveAlternateScreen,
@@ -78,7 +78,20 @@ impl TuiApp {
                 }
                 KeyCode::Enter => {
                     let q = self.leap_query.clone();
-                    if let Some(port) = find_port_by_query(&q) {
+                    let sandbox_ok = evaluate_event_loop_action(
+                        SandboxMode::ReadOnly,
+                        &LoopActionRequest::ReadTelemetry {
+                            path_hint: q.clone(),
+                        },
+                    )
+                    .allowed;
+                    if !sandbox_ok {
+                        self.leap_status = if self.locale == Locale::Tr {
+                            "Engellendi".to_string()
+                        } else {
+                            "Blocked".to_string()
+                        };
+                    } else if let Some(port) = find_port_by_query(&q) {
                         self.leap_status = format!("{} ({})", port.name, port.unlocode);
                         self.params.corridor = if port.unlocode == "TRIZM" {
                             CorridorKind::IzmirSamos
@@ -86,6 +99,30 @@ impl TuiApp {
                             CorridorKind::SeferihisarSamos
                         };
                         self.sync_params();
+                    } else if let Some(hit) = caelus_atlas::LivingAtlas::open_default_readonly()
+                        .or_else(|_| {
+                            let cache =
+                                caelus_atlas::leap_search::resolve_atlas_data_path("offline_cache");
+                            let mmap = caelus_atlas::delta_sync::default_mmap_dir();
+                            let _ =
+                                caelus_atlas::delta_sync::ensure_atlas_bootstrapped(&cache, &mmap);
+                            caelus_atlas::LivingAtlas::open_readonly(&mmap)
+                        })
+                        .ok()
+                        .and_then(|atlas| atlas.leap_search(&q).ok().flatten())
+                    {
+                        self.leap_status =
+                            if caelus_core::i18n_seven::find_forbidden_jargon(&hit.secondary_label)
+                                .is_none()
+                            {
+                                format!("{} | {}", hit.primary_label, hit.secondary_label)
+                            } else {
+                                hit.primary_label.clone()
+                            };
+                        if hit.unlocode.as_deref() == Some("TRIZM") {
+                            self.params.corridor = CorridorKind::IzmirSamos;
+                            self.sync_params();
+                        }
                     } else {
                         self.leap_status = if self.locale == Locale::Tr {
                             "Eslesme yok".to_string()
@@ -166,6 +203,22 @@ impl TuiApp {
         let s = &self.snapshot;
         let tr = self.locale == Locale::Tr;
 
+        let loc7 = if tr {
+            caelus_core::i18n_seven::Locale7::Tr
+        } else {
+            caelus_core::i18n_seven::Locale7::En
+        };
+        let desk = s.decision_desk(
+            caelus_core::vessel_compliance::WhatIfSliders::default(),
+            loc7,
+        );
+        let mode_word = match (s.timeline.status_tag, tr) {
+            ("PAST", true) => "GECMIS",
+            ("FORECAST", true) => "TAHMIN",
+            (_, true) => "CANLI",
+            (other, false) => other,
+        };
+
         let header_line = Line::from(vec![
             Span::styled(
                 " CAELUS 0.9.1 FIELD TUI ",
@@ -175,9 +228,9 @@ impl TuiApp {
                     .add_modifier(Modifier::BOLD),
             ),
             Span::raw(format!(
-                " | {} | XTDB {} UTC {:02}:{:02} / GMT+3 {:02}:{:02} ({:+.0}h) | Pier B: {} | Storm: {} ",
+                " | {} | {} UTC {:02}:{:02} / GMT+3 {:02}:{:02} ({:+.0}h) | Pier B: {} | Storm: {} ",
                 self.lens.label(self.locale),
-                s.timeline.status_tag,
+                mode_word,
                 s.timeline.utc_hour,
                 s.timeline.utc_minute,
                 s.timeline.local_hour,
@@ -187,8 +240,13 @@ impl TuiApp {
                 if s.params.storm_drill { "ON" } else { "OFF" },
             )),
         ]);
-        let header = Paragraph::new(header_line)
-            .block(Block::default().borders(Borders::ALL).title("XTDB & Lens"));
+        let header = Paragraph::new(header_line).block(
+            Block::default().borders(Borders::ALL).title(if tr {
+                "Vardiya Saati & Gorunum"
+            } else {
+                "Dual Clock & View"
+            }),
+        );
         f.render_widget(header, root[0]);
 
         let body = Layout::default()
@@ -220,12 +278,21 @@ impl TuiApp {
             }));
         f.render_widget(left_panel, body[0]);
 
-        let action_label = match s.ai_action {
-            MaritimeAction::ProceedDirect => "ProceedDirect",
-            MaritimeAction::DivertToShelterPort => "DivertToShelterPort",
-            MaritimeAction::HoldAndVerifySensors => "HoldAndVerifySensors",
+        let comp = s.compliance;
+        let calm_status = if desk.calm_status {
+            caelus_core::i18n_seven::wave1_phrase(
+                caelus_core::i18n_seven::Wave1Phrase::CalmCockpitHeader,
+                loc7,
+            )
+            .to_string()
+        } else {
+            format!(
+                "{} (+{} gizlenen uyari)",
+                desk.calm_banner, s.first_out.suppressed_secondary_count
+            )
         };
         let mut detail_lines = vec![
+            Line::from(calm_status),
             Line::from(format!(
                 "{}: {:.2} - {:.2} EUR (max {:.2} EUR) | {} {}m",
                 if tr { "Tarife Bandi" } else { "Fare Band" },
@@ -248,30 +315,27 @@ impl TuiApp {
                 s.hub_eval.wave_exposure_cm
             )),
             Line::from(format!(
-                "CfC {:.3} | AI {} (EFE {:.3}) | P-bit {:.3}",
-                s.cfc_anomaly, action_label, s.ai_efe, s.pbit_energy
-            )),
-            Line::from(format!(
-                "Darwin {:.4} | HAL {:.4} mJ | E-Graph Equiv: {}",
-                s.darwin_fitness, s.hal_net_mj, s.egraph_equivalent_route
-            )),
-            Line::from(format!(
-                "V-JEPA {:.2} | CBF {:?} | Topos {:.0}kE | Calyx {:.2} | AIXI {} | RAIM:{} | {}",
-                s.vjepa_surprise,
-                s.cbf_safe_action,
-                s.topos_welfare_keur,
-                s.calyx_top_strength,
-                s.aixitl_tag.code(),
-                if s.raim_spoofed { "SPOOF" } else { "OK" },
-                s.sentinel_code
-            )),
-            Line::from(format!(
-                "Gen #{} | Ring Slots: {}/{}",
-                s.generation, s.ring_len, s.ring_capacity
+                "Klas {} | {} | Mavi Kart {}/4 (20 Subat {}g) | PSC {} | WtW {:.1}",
+                comp.iacs.short_code(),
+                comp.ig_pi.label(),
+                comp.blue_cards.valid_count(),
+                comp.days_to_feb20,
+                comp.psc_risk_score,
+                comp.wtw_intensity_gco2_mj
             )),
         ];
+        for opt in &desk.options {
+            detail_lines.push(Line::from(format!(
+                "  {} | {:.1} kn | TCE {:.0} USD/g | FuelEU {:+.0} EUR | Risk {:.0}%",
+                opt.title, opt.target_speed_kn, opt.tce_usd_day, opt.fueleu_eur, opt.berth_risk_pct
+            )));
+        }
+        detail_lines.push(Line::from(format!(
+            "Vardiya #{} | Canli Veri Yuvasi: {}/{}",
+            s.generation, s.ring_len, s.ring_capacity
+        )));
         if !self.leap_status.is_empty() {
-            detail_lines.push(Line::from(format!("LEAP: {}", self.leap_status)));
+            detail_lines.push(Line::from(format!("Arama: {}", self.leap_status)));
         }
         let right_panel = Paragraph::new(detail_lines)
             .wrap(Wrap { trim: true })
@@ -283,11 +347,11 @@ impl TuiApp {
         f.render_widget(right_panel, body[1]);
 
         let footer_text = if self.leap_mode {
-            format!("LEAP> {}_   [Enter: git | Esc: iptal]", self.leap_query)
+            format!("Ara> {}_   [Enter: git | Esc: iptal]", self.leap_query)
         } else if tr {
-            "[1-4] Lens | [Sol/Sag] XTDB | [b] Iskele B | [x] Firtina | [c] Koridor | [/] LEAP | [t] Dil | [q] Cikis".to_string()
+            "[1-4] Gorunum | [Sol/Sag] Zaman | [b] Iskele B | [x] Firtina | [c] Koridor | [/] Ara | [t] Dil | [q] Cikis".to_string()
         } else {
-            "[1-4] Lens | [Left/Right] XTDB | [b] Pier B | [x] Storm | [c] Corridor | [/] LEAP | [t] Lang | [q] Quit".to_string()
+            "[1-4] Lens | [Left/Right] Time | [b] Pier B | [x] Storm | [c] Corridor | [/] Search | [t] Lang | [q] Quit".to_string()
         };
         let footer = Paragraph::new(footer_text).block(Block::default().borders(Borders::ALL));
         f.render_widget(footer, root[2]);
@@ -379,5 +443,45 @@ mod tests {
         }
         assert!(app.snapshot.params.backup_pier_b);
         assert!(app.snapshot.hub_eval.delay_minutes < 10);
+    }
+
+    #[test]
+    fn tui_frame_has_zero_forbidden_jargon() {
+        let frame_text = render_once_snapshot_string().expect("TUI TestBackend draw succeeds");
+        assert_eq!(
+            caelus_core::i18n_seven::find_forbidden_jargon(&frame_text),
+            None,
+            "forbidden jargon detected in TUI frame: {frame_text}"
+        );
+    }
+
+    #[test]
+    fn tui_sandbox_policy_blocks_unsafe_query_paths() {
+        let mut app = TuiApp::new();
+        app.leap_mode = true;
+        app.leap_query = "../../secret.rkyv".to_string();
+        app.handle_key(KeyCode::Enter);
+        assert_eq!(app.leap_status, "Engellendi");
+        assert_eq!(
+            caelus_core::i18n_seven::find_forbidden_jargon(&app.leap_status),
+            None
+        );
+    }
+
+    #[test]
+    fn tui_leap_resolves_living_atlas_entities() {
+        let mut app = TuiApp::new();
+        for q in ["FAROMAR", "NLRTM"] {
+            app.leap_mode = true;
+            app.leap_query = q.to_string();
+            app.handle_key(KeyCode::Enter);
+            assert!(!app.leap_status.is_empty());
+            assert_ne!(app.leap_status, "Eslesme yok");
+            assert_ne!(app.leap_status, "No match");
+            assert_eq!(
+                caelus_core::i18n_seven::find_forbidden_jargon(&app.leap_status),
+                None
+            );
+        }
     }
 }

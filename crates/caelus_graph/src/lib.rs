@@ -6,7 +6,10 @@
 //! Designed for sub-45 MiB footprint: CSV registries stream line-by-line via
 //! `BufReader` and Oxigraph stores are constructed lazily on demand.
 
+pub mod encrypted_vault;
+pub mod gleif_shadow_graph;
 pub mod spo_store;
+pub mod tantivy_search;
 pub mod unlocode_smdg;
 pub mod xtdb_bitemporal;
 

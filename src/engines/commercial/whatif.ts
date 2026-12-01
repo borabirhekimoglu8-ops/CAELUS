@@ -1,0 +1,274 @@
+/**
+ * What-If motoru: yakıt, doluluk, hız ve rüzgâr kaydırıcılarından anlık sefer ekonomisi.
+ * Saf TypeScript, deterministik.
+ *
+ * Basit ve açıklanmış kurallar:
+ *  - Yakıt/saat = baz yakıt/saat × (hız / servis hızı)³            (kübik ilişki)
+ *  - Dalga (m) ≈ 0,0246 × (rüzgâr m/sn)² × 0,7                      (tam gelişmiş deniz formülü ×
+ *    Ege'nin sınırlı açık su mesafesi için 0,7 katsayı; kaba tahmin, tahmin servisi değildir)
+ *  - Dalga gemi sınırını aşarsa sefer yapılamaz; sınırın %80'inden sonra "sınıra yakın" uyarısı.
+ *  - Dalga hızı düşürür: kayıp = %10 × (dalga / sınır)²  (en çok %10)
+ *  - Günlük gidiş-dönüş = min(planlanan, 15,5 saatlik çalışma penceresine sığan)
+ *  - Karbon ve liman gideri çekirdek hesapla aynı katsayıları kullanır (3,206 t CO₂/t yakıt, 74 €/t).
+ */
+import { clamp, finiteOr } from './mathUtil';
+
+export const OPERATING_WINDOW_HOURS = 15.5;
+export const CO2_TONS_PER_TON_FUEL = 3.206;
+export const ETS_EUR_PER_TON_CO2 = 74;
+export const KNOT_TO_MS = 0.514444;
+export const WAVE_FROM_WIND_COEFF = 0.0246;
+export const WAVE_FETCH_FACTOR = 0.7;
+export const MAX_WAVE_SPEED_LOSS = 0.1;
+export const NEAR_LIMIT_RATIO = 0.8;
+
+export interface WhatIfBase {
+  distanceNm: number;
+  paxCapacity: number;
+  serviceSpeedKnots: number;
+  fuelBurnKgPerHourAtService: number;
+  maxSpeedKnots: number;
+  turnaroundMin: number;
+  scheduledRoundTrips: number;
+  fareEur: number;
+  maxWaveLimitMeters: number;
+  /** AB karbon kapsamı: 0, 0,5 veya 1 */
+  etsScopeRatio: number;
+  fixedDailyCostEur: number;
+  portDuesPerRoundTripEur: number;
+}
+
+export interface WhatIfInput {
+  fuelPriceEurPerTon: number;
+  loadFactorPct: number;
+  speedKnots: number;
+  windKnots: number;
+}
+
+export type WaveStatus = 'ok' | 'near' | 'cancel';
+
+export interface WhatIfResult {
+  input: WhatIfInput;
+  waveHeightMeters: number;
+  waveLimitMeters: number;
+  waveRatio: number;
+  waveStatus: WaveStatus;
+  speedLossPct: number;
+  effectiveSpeedKnots: number;
+  oneWayMinutes: number;
+  roundTripHours: number;
+  feasibleRoundTrips: number;
+  roundTripsPerDay: number;
+  fuelKgPerHour: number;
+  /** Tek yön sefer başına yakıt (kg) */
+  fuelPerTripKg: number;
+  dailyFuelKg: number;
+  dailyFuelCostEur: number;
+  dailyEtsCostEur: number;
+  dailyPortDuesEur: number;
+  dailyFixedCostEur: number;
+  dailyTotalCostEur: number;
+  dailyGrossRevenueEur: number;
+  /** Planlanan (sefer yapılırsa) günlük net marj */
+  plannedDailyMarginEur: number;
+  /** Sefer iptal ise yalnızca sabit gider kalır */
+  dailyNetMarginEur: number;
+  cancelled: boolean;
+  /** Ham başa-baş doluluk (%), 100'ü aşabilir */
+  breakevenRawPct: number;
+  breakevenLoadFactorPct: number;
+  breakevenReachable: boolean;
+  belowBreakeven: boolean;
+  seatsPerDay: number;
+}
+
+export function waveFromWind(windKnots: number): number {
+  const u = Math.max(0, finiteOr(windKnots, 0)) * KNOT_TO_MS;
+  return WAVE_FROM_WIND_COEFF * u * u * WAVE_FETCH_FACTOR;
+}
+
+export function computeWhatIf(base: WhatIfBase, raw: WhatIfInput): WhatIfResult {
+  const input: WhatIfInput = {
+    fuelPriceEurPerTon: Math.max(0, finiteOr(raw.fuelPriceEurPerTon, 0)),
+    loadFactorPct: clamp(finiteOr(raw.loadFactorPct, 0), 0, 100),
+    speedKnots: clamp(finiteOr(raw.speedKnots, base.serviceSpeedKnots), 1, 80),
+    windKnots: clamp(finiteOr(raw.windKnots, 0), 0, 80),
+  };
+  const limit = Math.max(0.1, base.maxWaveLimitMeters);
+  const wave = waveFromWind(input.windKnots);
+  const ratio = wave / limit;
+  const waveStatus: WaveStatus = wave > limit ? 'cancel' : ratio >= NEAR_LIMIT_RATIO ? 'near' : 'ok';
+  const loss = MAX_WAVE_SPEED_LOSS * Math.pow(Math.min(1, ratio), 2);
+  const eff = input.speedKnots * (1 - loss);
+  const dist = Math.max(0.1, base.distanceNm);
+  const oneWayH = dist / eff;
+  const rtH = 2 * oneWayH + (2 * base.turnaroundMin) / 60;
+  const feasible = Math.max(0, Math.floor(OPERATING_WINDOW_HOURS / rtH));
+  const trips = Math.max(0, Math.min(Math.round(base.scheduledRoundTrips), feasible));
+
+  const ref = Math.max(1, base.serviceSpeedKnots);
+  const fuelHr = base.fuelBurnKgPerHourAtService * Math.pow(input.speedKnots / ref, 3);
+  const fuelPerTrip = fuelHr * oneWayH;
+  const dailyFuelKg = fuelPerTrip * 2 * trips;
+  const dailyFuelCost = (dailyFuelKg / 1000) * input.fuelPriceEurPerTon;
+  const dailyEts =
+    (dailyFuelKg / 1000) * CO2_TONS_PER_TON_FUEL * base.etsScopeRatio * ETS_EUR_PER_TON_CO2;
+  const dailyDues = base.portDuesPerRoundTripEur * trips;
+  const dailyFixed = base.fixedDailyCostEur;
+  const totalCost = dailyFuelCost + dailyEts + dailyDues + dailyFixed;
+  const seatsPerDay = base.paxCapacity * 2 * trips;
+  const revenue = seatsPerDay * (input.loadFactorPct / 100) * base.fareEur;
+  const planned = revenue - totalCost;
+  const cancelled = waveStatus === 'cancel';
+  const beRaw =
+    seatsPerDay > 0 && base.fareEur > 0 ? (totalCost / (base.fareEur * seatsPerDay)) * 100 : Infinity;
+  const beReachable = Number.isFinite(beRaw) && beRaw <= 100;
+
+  return {
+    input,
+    waveHeightMeters: wave,
+    waveLimitMeters: limit,
+    waveRatio: ratio,
+    waveStatus,
+    speedLossPct: loss * 100,
+    effectiveSpeedKnots: eff,
+    oneWayMinutes: oneWayH * 60,
+    roundTripHours: rtH,
+    feasibleRoundTrips: feasible,
+    roundTripsPerDay: trips,
+    fuelKgPerHour: fuelHr,
+    fuelPerTripKg: fuelPerTrip,
+    dailyFuelKg,
+    dailyFuelCostEur: dailyFuelCost,
+    dailyEtsCostEur: dailyEts,
+    dailyPortDuesEur: dailyDues,
+    dailyFixedCostEur: dailyFixed,
+    dailyTotalCostEur: totalCost,
+    dailyGrossRevenueEur: revenue,
+    plannedDailyMarginEur: planned,
+    dailyNetMarginEur: cancelled ? -dailyFixed : planned,
+    cancelled,
+    breakevenRawPct: beRaw,
+    breakevenLoadFactorPct: Number.isFinite(beRaw) ? Math.min(100, beRaw) : 100,
+    breakevenReachable: beReachable,
+    belowBreakeven: !beReachable || input.loadFactorPct < beRaw,
+    seatsPerDay,
+  };
+}
+
+/** Düz verilerden baz parametreleri kurar (gemi yoksa varsayılan İDO EGE sınıfı). */
+export function deriveWhatIfBase(args: {
+  distanceNm: number;
+  originCountry?: string;
+  destinationCountry?: string;
+  vessel?: {
+    paxCapacity: number;
+    serviceSpeedKnots: number;
+    maxSpeedKnots?: number;
+    fuelBurnKgPerHourAtService: number;
+    grossTonnage: number;
+  } | null;
+  turnaroundMin?: number;
+  scheduledRoundTrips?: number;
+  fareEur: number;
+  maxWaveLimitMeters?: number;
+}): WhatIfBase {
+  const v = args.vessel ?? null;
+  const gt = v?.grossTonnage ?? 431;
+  const euPorts =
+    (args.originCountry === 'GR' ? 1 : 0) + (args.destinationCountry === 'GR' ? 1 : 0);
+  return {
+    distanceNm: args.distanceNm,
+    paxCapacity: v?.paxCapacity ?? 449,
+    serviceSpeedKnots: v?.serviceSpeedKnots ?? 28.5,
+    fuelBurnKgPerHourAtService: v?.fuelBurnKgPerHourAtService ?? 760,
+    maxSpeedKnots: v?.maxSpeedKnots ?? 32,
+    turnaroundMin: args.turnaroundMin ?? 35,
+    scheduledRoundTrips: args.scheduledRoundTrips ?? 2,
+    fareEur: args.fareEur,
+    maxWaveLimitMeters: args.maxWaveLimitMeters ?? 2.5,
+    etsScopeRatio: euPorts === 2 ? 1 : euPorts === 1 ? 0.5 : 0,
+    fixedDailyCostEur: gt > 3000 ? 4600 : 1450,
+    portDuesPerRoundTripEur: gt > 3000 ? 1480 : 490,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Senaryo kıyaslama (A/B)                                                   */
+/* -------------------------------------------------------------------------- */
+
+export interface ScenarioPreset {
+  id: 'base' | 'harsh_meltem' | 'fuel_up' | 'high_season';
+  nameTr: string;
+  descriptionTr: string;
+  apply: (base: WhatIfInput) => WhatIfInput;
+}
+
+export const SCENARIO_PRESETS: readonly ScenarioPreset[] = [
+  {
+    id: 'base',
+    nameTr: 'Baz',
+    descriptionTr: 'Mevcut kaydırıcı değerleri.',
+    apply: (b) => ({ ...b }),
+  },
+  {
+    id: 'harsh_meltem',
+    nameTr: 'Sert Meltem',
+    descriptionTr: 'Rüzgâr 22 kn, hız %10 düşük.',
+    apply: (b) => ({ ...b, windKnots: 22, speedKnots: Math.round(b.speedKnots * 0.9 * 10) / 10 }),
+  },
+  {
+    id: 'fuel_up',
+    nameTr: 'Yakıt +%20',
+    descriptionTr: 'Yakıt fiyatı %20 yüksek.',
+    apply: (b) => ({ ...b, fuelPriceEurPerTon: Math.round(b.fuelPriceEurPerTon * 1.2) }),
+  },
+  {
+    id: 'high_season',
+    nameTr: 'Yüksek Sezon',
+    descriptionTr: 'Doluluk %92, rüzgâr zayıf.',
+    apply: (b) => ({ ...b, loadFactorPct: 92, windKnots: Math.min(b.windKnots, 10) }),
+  },
+];
+
+export interface CompareRow {
+  key: 'oneWayMinutes' | 'fuelPerTripKg' | 'dailyNetMarginEur' | 'breakevenLoadFactorPct';
+  labelTr: string;
+  unitTr: string;
+  a: number;
+  b: number;
+  /** B − A */
+  delta: number;
+  higherIsBetter: boolean;
+  better: 'A' | 'B' | 'tie';
+}
+
+export interface ScenarioComparison {
+  rows: CompareRow[];
+  best: 'A' | 'B' | 'tie';
+  marginDeltaEur: number;
+}
+
+export function compareScenarios(a: WhatIfResult, b: WhatIfResult): ScenarioComparison {
+  const spec: Omit<CompareRow, 'a' | 'b' | 'delta' | 'better'>[] = [
+    { key: 'oneWayMinutes', labelTr: 'Sefer süresi', unitTr: 'dk', higherIsBetter: false },
+    { key: 'fuelPerTripKg', labelTr: 'Yakıt (sefer başı)', unitTr: 'kg', higherIsBetter: false },
+    { key: 'dailyNetMarginEur', labelTr: 'Günlük net marj', unitTr: '€', higherIsBetter: true },
+    { key: 'breakevenLoadFactorPct', labelTr: 'Başa-baş doluluk', unitTr: '%', higherIsBetter: false },
+  ];
+  const rows: CompareRow[] = spec.map((s) => {
+    const av = a[s.key];
+    const bv = b[s.key];
+    const delta = bv - av;
+    const eps = 1e-9;
+    const better: CompareRow['better'] =
+      Math.abs(delta) < eps ? 'tie' : (delta > 0) === s.higherIsBetter ? 'B' : 'A';
+    return { ...s, a: av, b: bv, delta, better };
+  });
+  const md = b.dailyNetMarginEur - a.dailyNetMarginEur;
+  return {
+    rows,
+    best: Math.abs(md) < 0.5 ? 'tie' : md > 0 ? 'B' : 'A',
+    marginDeltaEur: md,
+  };
+}

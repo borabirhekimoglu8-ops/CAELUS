@@ -1,0 +1,90 @@
+{
+  "type": "FeatureCollection",
+  "name": "CAELUS Subsea Fiber Cables & Energy Pipelines (Anchor-Exclusion Corridors)",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "SUB-MEDNAUTILUS",
+        "nameTr": "MedNautilus Denizaltı Fiber Kablosu (Doğu Akdeniz – Ege)",
+        "infraType": "fiber_optic_cable",
+        "noAnchorBufferMeters": 500,
+        "operator": "Sparkle / Telecom Italia"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[15.1, 37.5], [22.4, 36.2], [23.8, 37.6], [26.2, 37.9], [27.05, 38.35]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "SUB-AEGEAN-ISLAND-LINK",
+        "nameTr": "Doğu Ege Adalar Arası Yüksek Gerilim & Fiber Hattı",
+        "infraType": "power_and_fiber",
+        "noAnchorBufferMeters": 450,
+        "operator": "IPTO / ADMIE"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[24.95, 37.45], [26.15, 37.6], [26.75, 37.72], [26.96, 37.75]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "SUB-SEAMEWE-5",
+        "nameTr": "SEA-ME-WE 5/6 Kıtalararası Fiber Koridoru (Akdeniz – Süveyş)",
+        "infraType": "fiber_optic_cable",
+        "noAnchorBufferMeters": 750,
+        "operator": "SEA-ME-WE Consortium"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[5.35, 43.28], [13.2, 38.2], [21.5, 35.1], [29.8, 32.1], [32.3, 31.28]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "SUB-TURKSTREAM",
+        "nameTr": "TürkAkım Karadeniz Denizaltı Doğalgaz Boru Hattı",
+        "infraType": "gas_pipeline",
+        "noAnchorBufferMeters": 1000,
+        "operator": "South Stream Transport"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[37.3, 44.8], [33.0, 43.3], [28.1, 41.63]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "SUB-TAP-ADRIATIC",
+        "nameTr": "TAP Adriyatik Denizaltı Boru Hattı",
+        "infraType": "gas_pipeline",
+        "noAnchorBufferMeters": 900,
+        "operator": "Trans Adriatic Pipeline AG"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[19.35, 40.68], [18.85, 40.48], [18.43, 40.27]]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "id": "SUB-NORTHSEA-LINK",
+        "nameTr": "Kuzey Denizi HVDC Enterkonnektör ve Fiber Ağı",
+        "infraType": "power_and_fiber",
+        "noAnchorBufferMeters": 800,
+        "operator": "Statnett / National Grid"
+      },
+      "geometry": {
+        "type": "LineString",
+        "coordinates": [[-1.5, 55.12], [2.2, 57.1], [5.85, 59.5]]
+      }
+    }
+  ]
+}

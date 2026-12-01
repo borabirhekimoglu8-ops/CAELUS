@@ -1,0 +1,87 @@
+package caelus:collector@0.4.0;
+
+/// Core immutable types shared between caelus_daemon (host) and WASM collector plugins.
+interface types {
+    enum source-tier {
+        official-registry,
+        live-telemetry,
+        headless-harvest,
+        spatial-grid,
+        user-vault,
+    }
+
+    enum airgap-state {
+        online-permitted,
+        airgap-strict,
+    }
+
+    record provenance-envelope {
+        source-uri: string,
+        source-tier: source-tier,
+        observed-at-iso: string,
+        ttl-seconds: u64,
+        sha256-hex: string,
+        schema-version: string,
+    }
+
+    record collector-request {
+        /// Dynamic global entity key (UN/LOCODE, IMO, MMSI, IHO Sea Area ID, ISO-3166).
+        entity-key: string,
+        /// Domain channel ("ports", "vessels", "regulations", "hinterland", "fares", "authorities", "sanctions").
+        domain-channel: string,
+        /// JSON-serialized dynamic feed parameters. Zero hardcoded URLs allowed in plugins.
+        params-json: string,
+        /// Hard byte ceiling for upstream payload.
+        max-bytes: u64,
+    }
+
+    record collector-record {
+        entity-id: string,
+        entity-type: string,
+        payload-json: string,
+        provenance: provenance-envelope,
+    }
+
+    record plugin-manifest {
+        plugin-id: string,
+        version: string,
+        supported-channels: list<string>,
+        requires-network: bool,
+        max-memory-mib: u32,
+        default-ttl-seconds: u64,
+    }
+
+    variant collector-error {
+        airgap-blocked(string),
+        rate-limited(u64),
+        invalid-entity-key(string),
+        zero-fake-violation(string),
+        upstream-failure(string),
+        schema-mismatch(string),
+    }
+}
+
+/// Host-enforced deterministic primitives. Plugins cannot bypass air-gap or clock rules.
+interface host-policy {
+    use types.{airgap-state, collector-error};
+
+    get-airgap-state: func() -> airgap-state;
+    utc-now-iso: func() -> string;
+    sha256-hex: func(data: list<u8>) -> string;
+    acquire-rate-token: func(target-uri: string) -> result<_, collector-error>;
+    proxied-get: func(target-uri: string, accept-header: string) -> result<list<u8>, collector-error>;
+}
+
+/// Exported interface every CAELUS WASM collector plugin must implement.
+interface plugin {
+    use types.{collector-request, collector-record, plugin-manifest, collector-error};
+
+    manifest: func() -> plugin-manifest;
+    collect: func(req: collector-request) -> result<list<collector-record>, collector-error>;
+    validate-record: func(rec: collector-record) -> result<bool, collector-error>;
+}
+
+world collector-plugin {
+    import host-policy;
+    export plugin;
+}

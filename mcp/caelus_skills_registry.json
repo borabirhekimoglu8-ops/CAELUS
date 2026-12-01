@@ -1,0 +1,181 @@
+{
+  "registry_version": "4.0.0",
+  "protocol": "MCP-JSON-RPC-2.0",
+  "endpoint": "http://127.0.0.1:8787/mcp",
+  "airgap_default": true,
+  "skills": [
+    {
+      "name": "osint_due_diligence",
+      "category": "maritime_osint",
+      "requires_network": false,
+      "description": "Cross-checks an IMO/MMSI/company identifier against local verified OpenSanctions, PSC MoU detention history, and flag-change records in caelus_world.db.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "entity_key"
+        ],
+        "properties": {
+          "entity_key": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 64
+          },
+          "include_graph_hops": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 3,
+            "default": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "corridor_regulatory_audit",
+      "category": "compliance",
+      "requires_network": false,
+      "description": "Evaluates active maritime regulations, port state jurisdictions, emissions regimes, and customs cutoffs for any dynamic UN/LOCODE corridor pair.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "origin_locode",
+          "destination_locode"
+        ],
+        "properties": {
+          "origin_locode": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}[A-Z0-9]{3}$"
+          },
+          "destination_locode": {
+            "type": "string",
+            "pattern": "^[A-Z]{2}[A-Z0-9]{3}$"
+          },
+          "vessel_gt": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        }
+      }
+    },
+    {
+      "name": "document_to_vault",
+      "category": "ingestion",
+      "requires_network": false,
+      "description": "Parses a local USER_VAULT artifact (.csv, .xlsx, .pdf, .nmea, .json), validates schema with GBNF/deterministic parser, computes SHA-256, and commits to caelus_world.db.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "file_path",
+          "entity_type",
+          "domain_channel"
+        ],
+        "properties": {
+          "file_path": {
+            "type": "string"
+          },
+          "entity_type": {
+            "type": "string"
+          },
+          "domain_channel": {
+            "type": "string"
+          },
+          "ttl_seconds": {
+            "type": "integer",
+            "minimum": 60,
+            "default": 86400
+          }
+        }
+      }
+    },
+    {
+      "name": "anomaly_triage",
+      "category": "telemetry",
+      "requires_network": false,
+      "description": "Detects AIS spoofing, dark-fleet gaps, abnormal speed/draft deviations, and stale TTL records across active tracked vessels.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "entity_keys"
+        ],
+        "properties": {
+          "entity_keys": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1
+          },
+          "max_gap_minutes": {
+            "type": "integer",
+            "minimum": 5,
+            "default": 60
+          }
+        }
+      }
+    },
+    {
+      "name": "zero_fake_auditor",
+      "category": "verification",
+      "requires_network": false,
+      "description": "Audits records and UI payloads for missing SHA-256 provenance, zero/negative TTL, synthetic placeholders, or unverified numeric assertions.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "sha256_hex",
+          "ttl_seconds"
+        ],
+        "properties": {
+          "sha256_hex": {
+            "type": "string",
+            "pattern": "^[a-fA-F0-9]{64}$"
+          },
+          "ttl_seconds": {
+            "type": "integer",
+            "minimum": 1
+          }
+        }
+      }
+    },
+    {
+      "name": "red_team_stress_test",
+      "category": "strategy_verification",
+      "requires_network": false,
+      "description": "Runs deterministic Z3/HiGHS boundary stress tests on fuel, load factor, port tariff, and weather cancellation parameters to expose break-even failure modes.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "scenario_id"
+        ],
+        "properties": {
+          "scenario_id": {
+            "type": "string"
+          },
+          "shock_pct": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          }
+        }
+      }
+    },
+    {
+      "name": "zero_bloat_purge",
+      "category": "maintenance",
+      "requires_network": false,
+      "description": "Invokes static dependency and source-tree auditor to flag duplicate DB engines, banned mock libraries, and direct external browser fetches.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "DRY_RUN",
+              "APPLY"
+            ],
+            "default": "DRY_RUN"
+          }
+        }
+      }
+    }
+  ]
+}

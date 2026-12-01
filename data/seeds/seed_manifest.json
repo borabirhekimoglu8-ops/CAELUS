@@ -1,0 +1,50 @@
+{
+  "generatedBy": "scripts/build-reference-seeds.mjs",
+  "releaseTag": "CAELUS-OS-2026-SEEDS",
+  "datasets": [
+    {
+      "dataset": "unlocode_ports_global",
+      "schemaVersion": "2026.1-UNECE-SMDG",
+      "rowCount": 12677,
+      "jsonFile": "data/seeds/unlocode_ports_global.json",
+      "jsonBytes": 3032089,
+      "jsonSha256": "c04a16894064549862da61999d7374628677a453332d04ba15017b095c304c5f",
+      "parquetFile": "data/seeds/unlocode_ports_global.parquet",
+      "parquetBytes": 330434,
+      "parquetSha256": "e8e8a18ee8912caa9dc01f7b2f3612d8a642faf7b54b3b7588dde5fa2d44454b"
+    },
+    {
+      "dataset": "iacs_classification_societies",
+      "schemaVersion": "2026.1-IACS-12",
+      "rowCount": 12,
+      "jsonFile": "data/seeds/iacs_classification_societies.json",
+      "jsonBytes": 6766,
+      "jsonSha256": "42726f4ad7593ce5ef8b8d7a9141699f07477fc323d3054db9df46396498e92a",
+      "parquetFile": "data/seeds/iacs_classification_societies.parquet",
+      "parquetBytes": 4051,
+      "parquetSha256": "1e85e6689965e0aec960e8d7699f0b8e2356d840f7cd6a0b5ad22f0911c9108c"
+    },
+    {
+      "dataset": "flag_states_paris_tokyo_mou",
+      "schemaVersion": "2026.1-PSC-MOU",
+      "rowCount": 42,
+      "jsonFile": "data/seeds/flag_states_paris_tokyo_mou.json",
+      "jsonBytes": 16437,
+      "jsonSha256": "797a4adb3476f3e10790fdc537dfa1aab858682cdfed9c1bff6fb2f9ef68f78a",
+      "parquetFile": "data/seeds/flag_states_paris_tokyo_mou.parquet",
+      "parquetBytes": 4356,
+      "parquetSha256": "9b5ddc1447cdc8399e2627a1b4d03f3640e031e3ccaaf5d1a85254f9b4a1cded"
+    },
+    {
+      "dataset": "imo_regulations_schema",
+      "schemaVersion": "2026.1-IMO-EU",
+      "rowCount": 20,
+      "jsonFile": "data/seeds/imo_regulations_schema.json",
+      "jsonBytes": 9153,
+      "jsonSha256": "58aec3af5828ecab7f3b0a169eb980946121eddd4ea137aabc08132516a4aa30",
+      "parquetFile": "data/seeds/imo_regulations_schema.parquet",
+      "parquetBytes": 4925,
+      "parquetSha256": "a87dd0d9fbd941983639824f0167ec7562e45e2848a7a20b88e015304c35e573"
+    }
+  ]
+}

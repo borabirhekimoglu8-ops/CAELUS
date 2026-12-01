@@ -1,0 +1,159 @@
+import React from 'react';
+import type { BridgeLightingMode } from '../theme/ecdisPalettes';
+
+export const CAELUS_LOGO_SVG_PATH = '/brand/caelus-logo.svg';
+
+export const CAELUS_ECDIS_LOGO_SVG_PATHS: Record<BridgeLightingMode, string> = {
+  day: '/brand/caelus-logo-day.svg',
+  dusk: '/brand/caelus-logo-dusk.svg',
+  night: '/brand/caelus-logo-night.svg',
+};
+
+export const CAELUS_REPORT_LETTERHEAD_SVG_PATH = '/brand/caelus-report-letterhead-dark.svg';
+export const CAELUS_REPORT_LETTERHEAD_PRINT_SVG_PATH = '/brand/caelus-report-letterhead.svg';
+
+interface CaelusBrandMarkProps {
+  variant: 'header' | 'rail' | 'report';
+  lightingMode?: BridgeLightingMode;
+  subtitleTr?: string;
+  onClick?: () => void;
+}
+
+/**
+ * Tekil CAELUS Marka Bileşeni:
+ * Ana Ekran üst çubuğuna, 56px sol dikey ikon çubuğunun tepesine (ECDIS Gündüz/Alacakaranlık/Gece
+ * varyantlarıyla uyumlu) ve yönetici rapor antetine tek merkezden bağlanır.
+ */
+export const CaelusBrandMark: React.FC<CaelusBrandMarkProps> = ({
+  variant,
+  lightingMode,
+  subtitleTr = 'Küresel Denizcilik Karar, Rota ve Filo Fizibilite Sistemi',
+  onClick,
+}) => {
+  const activeLogoSrc = lightingMode
+    ? CAELUS_ECDIS_LOGO_SVG_PATHS[lightingMode]
+    : CAELUS_LOGO_SVG_PATH;
+
+  if (variant === 'rail') {
+    const isNight = lightingMode === 'night';
+    return (
+      <button
+        type="button"
+        data-testid="caelus-rail-brand"
+        onClick={onClick}
+        title="CAELUS Ana Ekranına Dön"
+        aria-label="CAELUS Ana Ekranına Dön"
+        style={{
+          width: '38px',
+          height: '38px',
+          padding: '2px',
+          borderRadius: '2px',
+          border: isNight
+            ? '1px solid rgba(185, 28, 28, 0.65)'
+            : '1px solid #CBD5E1',
+          background: isNight ? '#120807' : '#1E3A8A',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          cursor: 'pointer',
+        }}
+      >
+        <img
+          src={activeLogoSrc}
+          alt="CAELUS"
+          width={32}
+          height={32}
+          style={{ display: 'block' }}
+        />
+      </button>
+    );
+  }
+
+  if (variant === 'report') {
+    return (
+      <div
+        data-testid="caelus-report-brand"
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '12px',
+        }}
+      >
+        <img
+          src={activeLogoSrc}
+          alt="CAELUS"
+          width={40}
+          height={40}
+          style={{ display: 'block', flexShrink: 0 }}
+        />
+        <div>
+          <div
+            style={{
+              fontFamily: "'Cormorant Garamond', Georgia, serif",
+              fontSize: '21px',
+              fontWeight: 700,
+              letterSpacing: '0.12em',
+              color: '#E5CE9F',
+              lineHeight: 1.05,
+            }}
+          >
+            CAELUS
+          </div>
+          <div style={{ fontSize: '11px', color: '#ACACAC' }}>{subtitleTr}</div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div
+      data-testid="caelus-header-brand"
+      onClick={onClick}
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: '13px',
+        cursor: onClick ? 'pointer' : 'default',
+      }}
+    >
+      <img
+        src={activeLogoSrc}
+        alt="CAELUS"
+        width={30}
+        height={30}
+        style={{
+          display: 'block',
+          borderRadius: '4px',
+          background: '#1E3A8A',
+          padding: '2px',
+          border: '1px solid #1E3A8A',
+        }}
+      />
+      <div>
+        <div
+          style={{
+            fontFamily: 'var(--font-sans)',
+            fontSize: '15px',
+            fontWeight: 700,
+            letterSpacing: '0.16em',
+            color: '#0F172A',
+            lineHeight: 1.05,
+          }}
+        >
+          CAELUS
+        </div>
+        <div
+          style={{
+            fontSize: '10px',
+            color: '#475569',
+            letterSpacing: '0.06em',
+            textTransform: 'uppercase',
+            marginTop: '2px',
+          }}
+        >
+          {subtitleTr}
+        </div>
+      </div>
+    </div>
+  );
+};

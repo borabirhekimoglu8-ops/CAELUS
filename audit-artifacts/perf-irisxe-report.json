@@ -1,0 +1,99 @@
+{
+  "passed": true,
+  "profile": "Intel Iris Xe Guardrail (1280x720)",
+  "targetDurationSec": 18,
+  "completedCycles": 5,
+  "thresholds": {
+    "maxWebglContexts": 1,
+    "minFps": 45,
+    "maxHeapGrowthPct": 5
+  },
+  "metrics": {
+    "maxWebglObserved": 1,
+    "totalWebglSwitches": 0,
+    "medianFps": 61.44,
+    "meanFps": 59.82,
+    "baselineHeapMb": 72.22,
+    "finalHeapMb": 70.21,
+    "heapGrowthPct": -2.79
+  },
+  "checks": {
+    "singleWebglContextBudget": true,
+    "fpsAbove45": true,
+    "memoryLeakUnder5Pct": true,
+    "zeroConsoleErrors": true,
+    "zeroForbiddenJargon": true
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "jargonHits": [],
+  "samples": [
+    {
+      "cycle": 0,
+      "elapsedSec": 0,
+      "measuredFps": 61.25,
+      "usedHeapBytes": 75731786,
+      "webglActiveCount": 1,
+      "webglMaxObserved": 1,
+      "webglMaxBudget": 1,
+      "webglSwitchCount": 0,
+      "activeOwner": "maplibre-deck"
+    },
+    {
+      "cycle": 1,
+      "elapsedSec": 5.6,
+      "measuredFps": 61.92,
+      "usedHeapBytes": 71329495,
+      "webglActiveCount": 1,
+      "webglMaxObserved": 1,
+      "webglMaxBudget": 1,
+      "webglSwitchCount": 0,
+      "activeOwner": "maplibre-deck"
+    },
+    {
+      "cycle": 2,
+      "elapsedSec": 8.8,
+      "measuredFps": 61.66,
+      "usedHeapBytes": 72341669,
+      "webglActiveCount": 1,
+      "webglMaxObserved": 1,
+      "webglMaxBudget": 1,
+      "webglSwitchCount": 0,
+      "activeOwner": "maplibre-deck"
+    },
+    {
+      "cycle": 3,
+      "elapsedSec": 12.2,
+      "measuredFps": 61.44,
+      "usedHeapBytes": 73423011,
+      "webglActiveCount": 1,
+      "webglMaxObserved": 1,
+      "webglMaxBudget": 1,
+      "webglSwitchCount": 0,
+      "activeOwner": "maplibre-deck"
+    },
+    {
+      "cycle": 4,
+      "elapsedSec": 16,
+      "measuredFps": 58.73,
+      "usedHeapBytes": 74480731,
+      "webglActiveCount": 1,
+      "webglMaxObserved": 1,
+      "webglMaxBudget": 1,
+      "webglSwitchCount": 0,
+      "activeOwner": "maplibre-deck"
+    },
+    {
+      "cycle": 5,
+      "elapsedSec": 21.2,
+      "measuredFps": 53.95,
+      "usedHeapBytes": 73615920,
+      "webglActiveCount": 1,
+      "webglMaxObserved": 1,
+      "webglMaxBudget": 1,
+      "webglSwitchCount": 0,
+      "activeOwner": "maplibre-deck"
+    }
+  ],
+  "generatedAtIso": "2026-12-01T01:51:59.649Z"
+}
