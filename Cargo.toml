@@ -1,6 +1,10 @@
 [workspace]
 resolver = "2"
 members = [
+    "crates/caelus_core",
+    "crates/caelus_ingest",
+    "crates/caelus_hybrid_db",
+    "crates/caelus_assistant",
     "crates/caelus_daemon",
     "crates/caelus_plugin_collector",
 ]
@@ -14,6 +18,31 @@ license = "PROPRIETARY"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sha2 = "0.10"
+blake3 = { version = "1.8", default-features = false, features = ["std", "pure"] }
 hex = "0.4"
 chrono = { version = "0.4", features = ["serde"] }
 thiserror = "2.0"
+uuid = { version = "1.0", features = ["v4", "v5", "v7", "serde"] }
+rustc-hash = "2.1"
+ahash = "0.8"
+h3o = "0.11"
+aes-gcm = "0.10"
+zstd = "0.13"
+memmap2 = "0.9"
+rkyv = "0.8"
+crossbeam-channel = "0.5"
+arrow = { version = "60", default-features = false, features = ["ffi", "ipc"] }
+arrow-ipc = "60"
+arrow-array = "60"
+arrow-schema = "60"
+arrow-buffer = "60"
+duckdb = { version = "1.20001.0", features = ["uuid", "chrono"] }
+rusqlite = { version = "0.32", features = ["bundled", "modern_sqlite"] }
+proptest = "1.12"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+strip = true
+codegen-units = 1
+debug = false

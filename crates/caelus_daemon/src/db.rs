@@ -179,7 +179,7 @@ impl WorldDb {
             .query_map(params![trimmed, limit as i64], |row| {
                 let payload_str: String = row.get(8)?;
                 let payload_json = serde_json::from_str(&payload_str)
-                    .unwrap_or_else(|_| serde_json::Value::String(payload_str));
+                    .unwrap_or(serde_json::Value::String(payload_str));
                 Ok(SearchHit {
                     record_id: row.get(0)?,
                     entity_id: row.get(1)?,
@@ -194,12 +194,7 @@ impl WorldDb {
             })
             .map_err(|e| format!("FTS query execution failed: {e}"))?;
 
-        let mut hits = Vec::new();
-        for r in rows {
-            if let Ok(hit) = r {
-                hits.push(hit);
-            }
-        }
+        let hits: Vec<SearchHit> = rows.flatten().collect();
         Ok(hits)
     }
 

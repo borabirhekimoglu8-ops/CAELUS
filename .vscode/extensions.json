@@ -1,0 +1,14 @@
+{
+  "recommendations": [
+    "rust-lang.rust-analyzer",
+    "tamasfe.even-better-toml",
+    "vadimcn.vscode-lldb",
+    "serayuzgur.crates",
+    "ms-vscode.hexeditor",
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "slevesque.shader",
+    "cesium.gltf-vscode",
+    "redhat.vscode-yaml"
+  ]
+}

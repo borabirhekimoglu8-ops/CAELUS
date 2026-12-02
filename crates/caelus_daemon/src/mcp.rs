@@ -1,8 +1,15 @@
-//! CAELUS Model Context Protocol (MCP) JSON-RPC 2.0 Router.
+//! CAELUS Model Context Protocol (MCP) JSON-RPC 2.0 Router (`mcp/mcp_config.json`).
 
+use crate::carbon_gates::evaluate_memory_gate;
 use crate::db::WorldDb;
+use crate::wasm_host::WasmCollectorRuntime;
+use caelus_hybrid_db::HybridMaritimeKernel;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::path::Path;
+use std::sync::Mutex;
+
+pub const MCP_CONFIG_JSON: &str = include_str!("../../../mcp/mcp_config.json");
 
 #[derive(Debug, Deserialize)]
 pub struct McpRequest {
@@ -23,7 +30,13 @@ pub struct McpResponse {
     pub error: Option<Value>,
 }
 
-pub fn handle_mcp_rpc(req: McpRequest, db: &WorldDb, airgap_strict: bool) -> McpResponse {
+pub fn handle_mcp_rpc(
+    req: McpRequest,
+    db: &WorldDb,
+    hybrid: &Mutex<HybridMaritimeKernel>,
+    wasm: &WasmCollectorRuntime,
+) -> McpResponse {
+    let airgap_strict = wasm.is_airgap_strict();
     if req.jsonrpc != "2.0" {
         return McpResponse {
             jsonrpc: "2.0",
@@ -42,7 +55,11 @@ pub fn handle_mcp_rpc(req: McpRequest, db: &WorldDb, airgap_strict: bool) -> Mcp
             result: Some(json!({
                 "protocolVersion": "2024-11-05",
                 "serverInfo": { "name": "caelus_mcp", "version": "0.4.0" },
-                "capabilities": { "tools": {} }
+                "capabilities": { "tools": {} },
+                "offlinePolicy": serde_json::from_str::<Value>(MCP_CONFIG_JSON)
+                    .ok()
+                    .and_then(|v| v.get("offline_policy").cloned())
+                    .unwrap_or_else(|| json!({"allow_external_network_mcp": false}))
             })),
             error: None,
         },
@@ -57,11 +74,19 @@ pub fn handle_mcp_rpc(req: McpRequest, db: &WorldDb, airgap_strict: bool) -> Mcp
                     },
                     {
                         "name": "daemon_airgap_status",
-                        "description": "Inspect fail-closed air-gap state and total verified record count."
+                        "description": "Inspect fail-closed air-gap state, Merkle root, memory budget, and verified record count."
                     },
                     {
                         "name": "zero_fake_auditor",
                         "description": "Verify whether a record payload carries valid SHA-256 provenance and non-zero TTL."
+                    },
+                    {
+                        "name": "kuzu_port_hierarchy_matrix",
+                        "description": "Query strict acyclic Kuzu Port Hierarchy DAG (Country -> PortAuthority -> CoastalFacility -> BerthPier)."
+                    },
+                    {
+                        "name": "wasm_sandbox_check",
+                        "description": "Verify collector WASM sandbox fuel/memory limits or inspect a staged component binary."
                     }
                 ]
             })),
@@ -98,15 +123,25 @@ pub fn handle_mcp_rpc(req: McpRequest, db: &WorldDb, airgap_strict: bool) -> Mcp
                         },
                     }
                 }
-                "daemon_airgap_status" => McpResponse {
-                    jsonrpc: "2.0",
-                    id: req.id,
-                    result: Some(json!({
-                        "airgap_strict": airgap_strict,
-                        "verified_records": db.record_count()
-                    })),
-                    error: None,
-                },
+                "daemon_airgap_status" => {
+                    let merkle_root = hybrid
+                        .lock()
+                        .ok()
+                        .map(|k| k.merkle.summary().root_sha256)
+                        .unwrap_or_default();
+                    let mem = evaluate_memory_gate().ok();
+                    McpResponse {
+                        jsonrpc: "2.0",
+                        id: req.id,
+                        result: Some(json!({
+                            "airgap_strict": airgap_strict,
+                            "verified_records": db.record_count(),
+                            "merkle_root_sha256": merkle_root,
+                            "memory_gate": mem
+                        })),
+                        error: None,
+                    }
+                }
                 "zero_fake_auditor" => {
                     let sha = args
                         .get("sha256_hex")
@@ -125,6 +160,61 @@ pub fn handle_mcp_rpc(req: McpRequest, db: &WorldDb, airgap_strict: bool) -> Mcp
                             json!({ "compliant": valid, "sha256_len": sha.len(), "ttl_seconds": ttl }),
                         ),
                         error: None,
+                    }
+                }
+                "kuzu_port_hierarchy_matrix" => {
+                    let country = args.get("country_iso2").and_then(|v| v.as_str());
+                    let locode = args.get("un_locode").and_then(|v| v.as_str());
+                    let min_draft = args
+                        .get("min_draft_m")
+                        .and_then(|v| v.as_f64())
+                        .map(|d| d as f32);
+                    match hybrid.lock() {
+                        Ok(guard) => {
+                            let rows = caelus_assistant::query_port_facility_matrix(
+                                &guard, country, locode, min_draft,
+                            );
+                            McpResponse {
+                                jsonrpc: "2.0",
+                                id: req.id,
+                                result: Some(json!({ "rows": rows, "count": rows.len() })),
+                                error: None,
+                            }
+                        }
+                        Err(_) => McpResponse {
+                            jsonrpc: "2.0",
+                            id: req.id,
+                            result: None,
+                            error: Some(
+                                json!({ "code": -32000, "message": "hybrid mutex poisoned" }),
+                            ),
+                        },
+                    }
+                }
+                "wasm_sandbox_check" => {
+                    if let Some(wasm_path) = args.get("wasm_path").and_then(|v| v.as_str()) {
+                        match wasm.verify_component_binary(Path::new(wasm_path)) {
+                            Ok(sz) => McpResponse {
+                                jsonrpc: "2.0",
+                                id: req.id,
+                                result: Some(json!({ "verified": true, "size_bytes": sz })),
+                                error: None,
+                            },
+                            Err(e) => McpResponse {
+                                jsonrpc: "2.0",
+                                id: req.id,
+                                result: None,
+                                error: Some(json!({ "code": -32000, "message": e })),
+                            },
+                        }
+                    } else {
+                        let store_ok = wasm.create_bounded_store().is_ok();
+                        McpResponse {
+                            jsonrpc: "2.0",
+                            id: req.id,
+                            result: Some(json!({ "sandbox_store_ready": store_ok })),
+                            error: None,
+                        }
                     }
                 }
                 _ => McpResponse {

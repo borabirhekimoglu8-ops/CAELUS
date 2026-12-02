@@ -160,8 +160,14 @@ pub fn read_ring_zero_copy(path: &Path) -> Result<MmapRingView, String> {
     if &mmap[0..16] != MAGIC {
         return Err("ring buffer magic mismatch".to_string());
     }
-    let payload_len = u64::from_le_bytes(mmap[16..24].try_into().unwrap()) as usize;
-    let expected_sum = u64::from_le_bytes(mmap[24..32].try_into().unwrap());
+    let len_bytes: [u8; 8] = mmap[16..24]
+        .try_into()
+        .map_err(|_| "ring header length slice invalid".to_string())?;
+    let sum_bytes: [u8; 8] = mmap[24..32]
+        .try_into()
+        .map_err(|_| "ring header checksum slice invalid".to_string())?;
+    let payload_len = u64::from_le_bytes(len_bytes) as usize;
+    let expected_sum = u64::from_le_bytes(sum_bytes);
     if mmap.len() < RING_HEADER_BYTES.saturating_add(payload_len) {
         return Err("ring payload truncated".to_string());
     }

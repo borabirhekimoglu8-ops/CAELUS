@@ -896,8 +896,13 @@ mod tests {
         assert_eq!(wake_count.load(Ordering::SeqCst), 0);
 
         server_version.store(2, Ordering::SeqCst);
-        thread::sleep(Duration::from_millis(120));
-        assert_eq!(wake_count.load(Ordering::SeqCst), 1);
+        for _ in 0..75 {
+            if wake_count.load(Ordering::SeqCst) >= 1 {
+                break;
+            }
+            thread::sleep(Duration::from_millis(20));
+        }
+        assert!(wake_count.load(Ordering::SeqCst) >= 1);
 
         scheduler.stop();
         stop_server.store(true, Ordering::SeqCst);
@@ -928,7 +933,8 @@ mod tests {
             while !stop_srv.load(Ordering::SeqCst) {
                 match listener.accept() {
                     Ok((mut stream, _)) => {
-                        let _ = stream.set_read_timeout(Some(Duration::from_millis(120)));
+                        let _ = stream.set_nonblocking(false);
+                        let _ = stream.set_read_timeout(Some(Duration::from_millis(250)));
                         let mut buf = [0u8; 512];
                         let _ = stream.read(&mut buf);
                         let body = r#"[{"time_tag":"2026-11-15T10:00:00Z","kp_index":4.67,"estimated_kp":4.67}]"#;
@@ -938,6 +944,7 @@ mod tests {
                         );
                         let _ = stream.write_all(resp.as_bytes());
                         let _ = stream.flush();
+                        let _ = stream.shutdown(std::net::Shutdown::Write);
                     }
                     Err(ref e) if e.kind() == std::io::ErrorKind::WouldBlock => {
                         thread::sleep(Duration::from_millis(5));

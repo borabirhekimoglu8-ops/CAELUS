@@ -1,4 +1,8 @@
 #![deny(unsafe_code)]
+#![cfg_attr(
+    not(test),
+    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+)]
 
 pub mod delta_scheduler;
 pub mod destine_feed;
@@ -7,6 +11,7 @@ pub mod feeds;
 pub mod mmap_ring;
 pub mod ocean_sar_space;
 pub mod osm_3d;
+pub mod pipeline_hygiene;
 pub mod satweave_weathernext;
 pub mod vdes_iridium_sync;
 
@@ -34,5 +39,12 @@ pub use osm_3d::{
     load_or_request_osm_3d_tile, parse_overpass_3d_json, parse_overture_buildings_geojson,
     quantize_osm_tile_key, take_osm_3d_tile_completed_flag, Osm3dBuilding, Osm3dFacility,
     Osm3dFacilityKind, Osm3dTile, OsmBuildingKind, SeamarkLightColor,
+};
+pub use pipeline_hygiene::{
+    deduplicate_ais_deterministic, parse_frame_zerocopy_validated,
+    read_versioned_snapshot_verified, verify_coastal_facility_referential_integrity,
+    write_versioned_snapshot_atomic, BoundedIngestPipeline, CircuitState, ColumnarAisHistoryBatch,
+    FacilityAuthorityBinding, FeedCircuitBreaker, ReferentialIntegrityError, ValidatedAisSample,
+    VersionedSnapshotEnvelope, CACHE_ENVELOPE_SCHEMA_VERSION,
 };
 pub use sgp4::Elements as CelestrakElements;

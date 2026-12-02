@@ -1,20 +1,29 @@
 [package]
 name = "caelus_core"
-version = "0.9.1"
-edition = "2021"
+version.workspace = true
+edition.workspace = true
 publish = false
-description = "CAELUS OS Pure-Rust Synchronous & Headless Decision Core"
+description = "CAELUS OS Pure-Rust Synchronous & Headless Neuro-Symbolic Kernel"
 
 [dependencies]
-blake3 = { version = "1.8", default-features = false, features = ["std", "pure"] }
+blake3.workspace = true
+sha2.workspace = true
+hex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+rustc-hash.workspace = true
+ahash.workspace = true
+chrono.workspace = true
 clarabel = { version = "0.11", default-features = false }
 good_lp = { version = "1.15", default-features = false, features = ["clarabel", "microlp"] }
-h3o = "0.11"
+h3o.workspace = true
 vrp-core = "1.25"
 
 [dev-dependencies]
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 insta = "1"
+proptest.workspace = true
 
 [[bench]]
 name = "core_engines"

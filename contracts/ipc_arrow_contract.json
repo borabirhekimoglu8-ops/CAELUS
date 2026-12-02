@@ -1,0 +1,189 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CAELUS_IPC_ARROW_CONTRACT_V1",
+  "version": "1.0.0",
+  "transport": "Apache Arrow IPC Stream (Zero-Copy) over Local Unix Socket / Shared Memory",
+  "endianness": "little",
+  "constraints": {
+    "zero_internet": true,
+    "deny_unknown_fields": true,
+    "canonical_units": {
+      "speed": "knots_f32",
+      "distance": "nautical_miles_f64",
+      "depth_draft": "meters_f32",
+      "timestamp": "utc_epoch_ms_i64",
+      "spatial_index": "h3_uint64"
+    }
+  },
+  "streams": {
+    "vessel_state_4d": {
+      "fields": [
+        {
+          "name": "caelus_uid",
+          "type": "fixed_size_binary(16)"
+        },
+        {
+          "name": "imo",
+          "type": "uint32"
+        },
+        {
+          "name": "mmsi",
+          "type": "uint32"
+        },
+        {
+          "name": "vessel_class_id",
+          "type": "uint16"
+        },
+        {
+          "name": "valid_time_ms",
+          "type": "int64"
+        },
+        {
+          "name": "system_time_ms",
+          "type": "int64"
+        },
+        {
+          "name": "h3_res9",
+          "type": "uint64"
+        },
+        {
+          "name": "lat",
+          "type": "float64"
+        },
+        {
+          "name": "lon",
+          "type": "float64"
+        },
+        {
+          "name": "sog_kn",
+          "type": "float32"
+        },
+        {
+          "name": "cog_deg",
+          "type": "float32"
+        },
+        {
+          "name": "heading_deg",
+          "type": "float32"
+        },
+        {
+          "name": "draft_m",
+          "type": "float32"
+        },
+        {
+          "name": "nav_status_id",
+          "type": "uint8"
+        },
+        {
+          "name": "sanction_risk_tier",
+          "type": "uint8"
+        },
+        {
+          "name": "freshness_state",
+          "type": "uint8"
+        },
+        {
+          "name": "glb_asset_hash",
+          "type": "fixed_size_binary(16)"
+        }
+      ]
+    },
+    "port_hierarchy_node": {
+      "fields": [
+        {
+          "name": "caelus_uid",
+          "type": "fixed_size_binary(16)"
+        },
+        {
+          "name": "parent_uid",
+          "type": "fixed_size_binary(16)",
+          "nullable": true
+        },
+        {
+          "name": "node_type",
+          "type": "uint8",
+          "enum": [
+            "COUNTRY",
+            "PORT_AUTHORITY",
+            "COASTAL_FACILITY",
+            "BERTH_PIER"
+          ]
+        },
+        {
+          "name": "un_locode",
+          "type": "utf8"
+        },
+        {
+          "name": "canonical_name",
+          "type": "utf8"
+        },
+        {
+          "name": "h3_res9",
+          "type": "uint64"
+        },
+        {
+          "name": "max_draft_m",
+          "type": "float32"
+        },
+        {
+          "name": "dem_elevation_m",
+          "type": "float32"
+        }
+      ]
+    },
+    "assistant_spatial_intent": {
+      "fields": [
+        {
+          "name": "intent_id",
+          "type": "fixed_size_binary(16)"
+        },
+        {
+          "name": "z3_verdict",
+          "type": "utf8",
+          "enum": [
+            "SAT",
+            "UNSAT",
+            "UNKNOWN_REJECTED"
+          ]
+        },
+        {
+          "name": "unsat_core_rule_ids",
+          "type": "list<utf8>"
+        },
+        {
+          "name": "cited_node_uids",
+          "type": "list<fixed_size_binary(16)>"
+        },
+        {
+          "name": "action_type",
+          "type": "utf8",
+          "enum": [
+            "SCRUB_4D",
+            "EPHEMERAL_LAYER",
+            "CPA_VECTOR",
+            "CRISIS_TRIAGE",
+            "BRIEFING"
+          ]
+        },
+        {
+          "name": "target_time_start_ms",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "target_time_end_ms",
+          "type": "int64",
+          "nullable": true
+        },
+        {
+          "name": "payload_json",
+          "type": "utf8"
+        },
+        {
+          "name": "ledger_sha256",
+          "type": "fixed_size_binary(32)"
+        }
+      ]
+    }
+  }
+}

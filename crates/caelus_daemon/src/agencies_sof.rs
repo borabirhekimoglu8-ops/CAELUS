@@ -1239,24 +1239,24 @@ impl WorldDb {
             None => None,
         };
 
-        let parse_opt_ts = |field: &str,
-                            opt: &Option<String>|
-         -> Result<Option<(String, DateTime<Utc>)>, (u16, String)> {
-            match clean_opt_str(opt) {
-                Some(s) => {
-                    let dt = DateTime::parse_from_rfc3339(&s)
-                        .map_err(|_| {
-                            (
-                                400,
-                                format!("INVALID_TIMESTAMP: {field} must be RFC 3339 UTC"),
-                            )
-                        })?
-                        .with_timezone(&Utc);
-                    Ok(Some((s, dt)))
+        type ParsedOptTs = Option<(String, DateTime<Utc>)>;
+        let parse_opt_ts =
+            |field: &str, opt: &Option<String>| -> Result<ParsedOptTs, (u16, String)> {
+                match clean_opt_str(opt) {
+                    Some(s) => {
+                        let dt = DateTime::parse_from_rfc3339(&s)
+                            .map_err(|_| {
+                                (
+                                    400,
+                                    format!("INVALID_TIMESTAMP: {field} must be RFC 3339 UTC"),
+                                )
+                            })?
+                            .with_timezone(&Utc);
+                        Ok(Some((s, dt)))
+                    }
+                    None => Ok(None),
                 }
-                None => Ok(None),
-            }
-        };
+            };
 
         let nor_parsed = parse_opt_ts("nor_tendered_utc", &input.nor_tendered_utc)?;
         let all_fast_parsed = parse_opt_ts("all_fast_utc", &input.all_fast_utc)?;

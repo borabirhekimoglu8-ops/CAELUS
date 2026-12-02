@@ -995,9 +995,9 @@ pub fn ingest_raw_maritime_document(raw: &str, locale: Locale7) -> DocumentInges
     let detected_bunker_usd_mt = extract_number_before_unit(&upper, "USD");
     let detected_distance_nm = extract_number_before_unit(&upper, "NM");
 
-    let class_str = detected_iacs.map_or("DNV", IacsClass::short_code);
-    let pi_str = detected_pi.map_or("Gard P&I", IgPiClub::label);
-    let imo_str = detected_imo.as_deref().unwrap_or("IMO 9421807");
+    let class_str = detected_iacs.map_or("UNSPECIFIED_CLASS", IacsClass::short_code);
+    let pi_str = detected_pi.map_or("UNSPECIFIED_PI", IgPiClub::label);
+    let imo_str = detected_imo.as_deref().unwrap_or("UNSPECIFIED_IMO");
 
     let plain_summary = match locale {
         Locale7::Tr => format!(

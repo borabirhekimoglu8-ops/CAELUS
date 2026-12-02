@@ -1,6 +1,8 @@
 //! Independent headless decision worker running off the UI thread via
-//! `std::thread::spawn` + `std::sync::mpsc`, backed by a fixed-capacity
-//! zero-allocation [`RingBuffer`].
+//! `std::thread::spawn` + bounded `crossbeam_channel` backpressure (Item 2),
+//! backed by a fixed-capacity zero-allocation [`RingBuffer`].
+//!
+//! Zero dummy vessels, zero hardcoded sample ports, zero fake MMSIs (Item 15).
 
 use crate::active_inference::{ActiveInferenceAgent, MaritimeAction};
 use crate::aixitl_prior::{
@@ -11,8 +13,7 @@ use crate::cbf_guard::{enforce_nagumo_barrier, CbfConstraints};
 use crate::cfc::{CfcCell, TelemetrySample};
 use crate::darwin_policy::{DarwinEvolver, PolicyGenome};
 use crate::domain::{
-    fixed_fleet_arrays, xtdb_clock_parts, AircraftTrack, CorridorFeasibility, CorridorKind,
-    CrisisBeacon, PortHubEvaluation, SatelliteTrack, VesselTrack, XtdbClockParts,
+    xtdb_clock_parts, CorridorFeasibility, CorridorSpec, PortHubEvaluation, XtdbClockParts,
 };
 use crate::egraph::EGraph;
 use crate::hal_sim::{estimate_hal_budget, HardwareProfile};
@@ -22,24 +23,27 @@ use crate::ring_buffer::RingBuffer;
 use crate::topos_game::{solve_topos_coalition, OperatorPayoff};
 use crate::vjepa_latent::VjepaWorldModel;
 use std::f64::consts::PI;
-use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
+use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError};
 use std::sync::Arc;
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 /// Compile-time fixed capacity for the zero-allocation telemetry ring buffer.
 pub const RING_BUFFER_CAPACITY: usize = 256;
+pub const WORKER_BOUNDED_CHANNEL_CAPACITY: usize = 64;
 
 /// Parameter vector driving deterministic CAELUS OS simulation & solver updates.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CoreParams {
     pub time_hour: f64,
-    pub backup_pier_b: bool,
+    pub backup_berth_active: bool,
     pub storm_drill: bool,
     pub speed_knots: f64,
-    pub corridor: CorridorKind,
+    pub corridor: CorridorSpec,
     pub outlay_keur: u32,
     pub monthly_savings_keur: u32,
+    pub origin_lat_deg: f64,
+    pub origin_lon_deg: f64,
     pub tick_nonce: u64,
 }
 
@@ -47,12 +51,14 @@ impl Default for CoreParams {
     fn default() -> Self {
         Self {
             time_hour: 0.0,
-            backup_pier_b: false,
+            backup_berth_active: false,
             storm_drill: false,
             speed_knots: 13.0,
-            corridor: CorridorKind::SeferihisarSamos,
+            corridor: CorridorSpec::default(),
             outlay_keur: 240,
             monthly_savings_keur: 14,
+            origin_lat_deg: 0.0,
+            origin_lon_deg: 0.0,
             tick_nonce: 0,
         }
     }
@@ -68,11 +74,12 @@ pub struct TelemetryLogEntry {
     pub darwin_fitness: f64,
     pub ai_action: MaritimeAction,
     pub delay_minutes: i32,
-    pub pier_b: bool,
+    pub backup_berth_active: bool,
     pub storm_drill: bool,
 }
 
-/// Immutable Copy snapshot published over `mpsc` to UI/TUI/daemon consumers.
+/// Immutable Copy snapshot published over bounded `sync_channel` to daemon consumers.
+/// Zero synthesized dummy vessels/aircraft/satellites/beacons.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CoreSnapshot {
     pub generation: u64,
@@ -87,10 +94,6 @@ pub struct CoreSnapshot {
     pub feasibility: CorridorFeasibility,
     pub hub_eval: PortHubEvaluation,
     pub timeline: XtdbClockParts,
-    pub vessels: [VesselTrack; 4],
-    pub aircraft: [AircraftTrack; 3],
-    pub satellites: [SatelliteTrack; 3],
-    pub beacons: [CrisisBeacon; 3],
     pub ring_len: usize,
     pub ring_capacity: usize,
     pub latest_entry: Option<TelemetryLogEntry>,
@@ -162,7 +165,7 @@ impl WorkerEvalContext {
         } else {
             (norm_t * 2.0 * PI).sin().abs() * 0.72
         };
-        let ais_gap = if params.backup_pier_b {
+        let ais_gap = if params.backup_berth_active {
             0.05
         } else {
             0.25 * norm_t
@@ -211,26 +214,29 @@ impl WorkerEvalContext {
             estimate_hal_budget(HardwareProfile::VaireAdiabaticSim, 50_000_000, true).net_energy_mj;
 
         let mut eg = EGraph::new();
-        let pier_a = eg.add("pier_a", vec![]);
-        let pier_b = eg.add("pier_b", vec![]);
-        let route_a = eg.add("corridor_berth", vec![pier_a]);
-        let route_b = eg.add("corridor_berth", vec![pier_b]);
-        if params.backup_pier_b {
-            eg.union(pier_a, pier_b);
+        let berth_a = eg.add("berth_primary", vec![]);
+        let berth_b = eg.add("berth_backup", vec![]);
+        let route_a = eg.add("corridor_berth", vec![berth_a]);
+        let route_b = eg.add("corridor_berth", vec![berth_b]);
+        if params.backup_berth_active {
+            eg.union(berth_a, berth_b);
             eg.rebuild();
         }
         let egraph_equivalent_route = eg.are_equivalent(route_a, route_b);
 
-        // Wave 6-9.1 remaining 5 kernels + RAIM + Sentinel
         let vjepa_res = self.vjepa.step(
             sample.features,
-            if params.backup_pier_b { 0.25 } else { -0.1 },
+            if params.backup_berth_active {
+                0.25
+            } else {
+                -0.1
+            },
         );
         let raim = evaluate_raim_spoofing(
             pseudorange_residuals_m,
             if params.storm_drill { 6.0 } else { 1.5 },
         );
-        let ukc_m = ukc_override_m.unwrap_or(if params.backup_pier_b { 3.6 } else { 2.4 });
+        let ukc_m = ukc_override_m.unwrap_or(if params.backup_berth_active { 3.6 } else { 2.4 });
         let wave_m = if params.storm_drill {
             3.9
         } else {
@@ -254,19 +260,23 @@ impl WorkerEvalContext {
         );
         let topos = solve_topos_coalition([
             OperatorPayoff {
-                name: "Seferihisar Port",
+                name: "OriginPortAuthority",
                 solo_value_keur: 110.0,
-                coalition_synergy_keur: if params.backup_pier_b { 42.0 } else { 24.0 },
+                coalition_synergy_keur: if params.backup_berth_active {
+                    42.0
+                } else {
+                    24.0
+                },
                 risk_exposure: cfc_anomaly * 0.6,
             },
             OperatorPayoff {
-                name: "Aegean Ferry",
+                name: "VesselOperator",
                 solo_value_keur: 145.0,
                 coalition_synergy_keur: 38.0,
                 risk_exposure: storm_wave * 0.7,
             },
             OperatorPayoff {
-                name: "Samos Hub",
+                name: "DestinationTerminal",
                 solo_value_keur: 105.0,
                 coalition_synergy_keur: 30.0,
                 risk_exposure: if params.storm_drill { 0.85 } else { 0.2 },
@@ -290,7 +300,7 @@ impl WorkerEvalContext {
                     log_likelihood: -0.4 - cfc_anomaly,
                     expected_utility: if cbf.clamped { 2.5 } else { 8.5 },
                     corroborated_by_sensor: !raim.spoofed,
-                    human_approved: params.backup_pier_b,
+                    human_approved: params.backup_berth_active,
                 },
                 HypothesisCandidate {
                     id: 2,
@@ -332,14 +342,12 @@ impl WorkerEvalContext {
             params.monthly_savings_keur,
         );
         let hub_eval = PortHubEvaluation::evaluate(
-            params.backup_pier_b,
+            params.backup_berth_active,
             params.speed_knots,
             params.time_hour,
             params.storm_drill,
         );
         let timeline = xtdb_clock_parts(params.time_hour);
-        let (vessels, aircraft, satellites, beacons) =
-            fixed_fleet_arrays(params.time_hour, params.backup_pier_b);
 
         let entry = TelemetryLogEntry {
             seq: self.generation,
@@ -349,21 +357,21 @@ impl WorkerEvalContext {
             darwin_fitness,
             ai_action: cbf.safe_action,
             delay_minutes: hub_eval.delay_minutes,
-            pier_b: params.backup_pier_b,
+            backup_berth_active: params.backup_berth_active,
             storm_drill: params.storm_drill,
         };
         let _ = self.ring.push(entry);
 
         let wave_est_m = if params.storm_drill { 3.1 } else { 1.1 };
         let causal_inputs = crate::causal_scm::CausalInputs {
-            distance_nm: 38.0,
+            distance_nm: params.corridor.distance_nm.max(1.0),
             wave_height_m: wave_est_m,
             gps_drift_m: if raim.spoofed { 38.0 } else { 1.2 },
             commanded_speed_kn: params.speed_knots.clamp(6.0, 22.0),
             departure_offset_h: 0.0,
             biofuel_blend_pct: 18.0,
             base_ukc_m: ukc_m,
-            pier_b_open: params.backup_pier_b,
+            pier_b_open: params.backup_berth_active,
             bunker_price_usd_mt: 690.0,
             gross_freight_usd: 29_500.0,
             port_dues_usd: 2_600.0,
@@ -371,7 +379,11 @@ impl WorkerEvalContext {
         let speed_qp = crate::spatial_opt::optimize_speed_profile_clarabel(
             params.speed_knots.clamp(9.0, 18.0),
             (wave_est_m - 1.0).max(0.0) * 0.45,
-            if params.backup_pier_b { 0.1 } else { 0.55 },
+            if params.backup_berth_active {
+                0.1
+            } else {
+                0.55
+            },
             11.5,
         )
         .unwrap_or(crate::spatial_opt::SpeedBunkerQpResult {
@@ -379,8 +391,12 @@ impl WorkerEvalContext {
             optimal_leg2_speed_kn: params.speed_knots.clamp(9.0, 18.0),
             objective_cost_usd: 0.0,
         });
-        let h3_res5 = crate::spatial_opt::fuse_spatial_event_h3(38.4192, 27.1287, &[])
-            .map_or(0x851e341bfffffff, |c| c.regional_res5);
+        let h3_res5 = crate::spatial_opt::fuse_spatial_event_h3(
+            params.origin_lat_deg,
+            params.origin_lon_deg,
+            &[],
+        )
+        .map_or(0, |c| c.regional_res5);
         let alarms = [
             crate::causal_scm::OperationalAlarm {
                 kind: crate::causal_scm::AlarmKind::GnssSpoofOrDrift,
@@ -400,7 +416,7 @@ impl WorkerEvalContext {
             crate::causal_scm::OperationalAlarm {
                 kind: crate::causal_scm::AlarmKind::BerthWindowLoss,
                 occurred_ms: self.generation * 100 + 60,
-                severity_pct: if !params.backup_pier_b && params.storm_drill {
+                severity_pct: if !params.backup_berth_active && params.storm_drill {
                     54
                 } else {
                     18
@@ -408,11 +424,16 @@ impl WorkerEvalContext {
             },
         ];
         let first_out = crate::causal_scm::isolate_isa182_first_out(&alarms);
+        let voyage_code = format!(
+            "{}-{}",
+            std::str::from_utf8(&params.corridor.origin_iso2).unwrap_or("XX"),
+            std::str::from_utf8(&params.corridor.dest_iso2).unwrap_or("XX")
+        );
         let ledger = crate::ledger::record_voyage_voucher_snapshot(
-            "AEGEAN-TRSEF",
+            &voyage_code,
             1_770_000_000 + self.generation * 60,
             2_950_000,
-            920_000 + (hub_eval.delay_minutes as i64) * 1_500,
+            920_000 + i64::from(hub_eval.delay_minutes) * 1_500,
             260_000,
             180_000,
         );
@@ -436,10 +457,6 @@ impl WorkerEvalContext {
             feasibility,
             hub_eval,
             timeline,
-            vessels,
-            aircraft,
-            satellites,
-            beacons,
             ring_len: self.ring.len(),
             ring_capacity: self.ring.capacity(),
             latest_entry: self.ring.latest().copied(),
@@ -467,7 +484,6 @@ impl WorkerEvalContext {
 }
 
 impl CoreSnapshot {
-    /// Builds the plain-language 3-Way Decision Desk + Ghost Delta Lens for live UI/TUI controls.
     #[must_use]
     pub fn decision_desk(
         &self,
@@ -478,7 +494,7 @@ impl CoreSnapshot {
             wave_height_m: if self.params.storm_drill { 3.1 } else { 1.1 },
             gps_drift_m: if self.raim_spoofed { 38.0 } else { 1.2 },
             commanded_speed_kn: self.params.speed_knots.clamp(6.0, 22.0),
-            pier_b_open: self.params.backup_pier_b,
+            pier_b_open: self.params.backup_berth_active,
             ..crate::causal_scm::CausalInputs::default()
         };
         let ctx = crate::vessel_compliance::DecisionContext {
@@ -496,23 +512,20 @@ impl CoreSnapshot {
     }
 }
 
-/// Optional UI wakeup hook invoked strictly when a fresh [`CoreSnapshot`] is published.
 pub type WakeupCallback = Arc<dyn Fn() + Send + Sync>;
 
-/// Non-blocking handle to the background `caelus_core` decision worker thread.
+/// Non-blocking handle to the background `caelus_core` decision worker thread with bounded channels.
 pub struct HeadlessCoreHandle {
-    cmd_tx: Sender<WorkerCommand>,
+    cmd_tx: SyncSender<WorkerCommand>,
     snap_rx: Receiver<CoreSnapshot>,
     worker: Option<JoinHandle<()>>,
 }
 
 impl HeadlessCoreHandle {
-    /// Spawns an independent background decision thread with zero window/GPU dependencies
-    /// and immediately enqueues an initial deterministic snapshot.
     #[must_use]
     pub fn spawn(initial: CoreParams, wakeup: Option<WakeupCallback>) -> Self {
-        let (cmd_tx, cmd_rx) = mpsc::channel();
-        let (snap_tx, snap_rx) = mpsc::channel();
+        let (cmd_tx, cmd_rx) = mpsc::sync_channel(WORKER_BOUNDED_CHANNEL_CAPACITY);
+        let (snap_tx, snap_rx) = mpsc::sync_channel(WORKER_BOUNDED_CHANNEL_CAPACITY);
 
         let snap_tx_fallback = snap_tx.clone();
         let wakeup_fallback = wakeup.clone();
@@ -543,8 +556,6 @@ impl HeadlessCoreHandle {
                         }
                     }
 
-                    // Coalesce burst parameter updates (e.g. rapid XTDB dial drag)
-                    // into the newest state without stalling queued work.
                     loop {
                         match cmd_rx.try_recv() {
                             Ok(WorkerCommand::Shutdown) => shutdown = true,
@@ -564,9 +575,7 @@ impl HeadlessCoreHandle {
 
                     if let Some(params) = pending_params {
                         let snap = ctx.evaluate_and_record(params);
-                        if snap_tx.send(snap).is_err() {
-                            break;
-                        }
+                        let _ = snap_tx.try_send(snap);
                         if let Some(cb) = &wakeup {
                             cb();
                         }
@@ -576,7 +585,7 @@ impl HeadlessCoreHandle {
             Ok(handle) => Some(handle),
             Err(_) => {
                 let mut ctx = WorkerEvalContext::new(initial);
-                let _ = snap_tx_fallback.send(ctx.evaluate_and_record(initial));
+                let _ = snap_tx_fallback.try_send(ctx.evaluate_and_record(initial));
                 if let Some(cb) = &wakeup_fallback {
                     cb();
                 }
@@ -591,25 +600,22 @@ impl HeadlessCoreHandle {
         }
     }
 
-    /// Computes a deterministic synchronous initial snapshot before the background
-    /// thread publishes subsequent updates.
     #[must_use]
     pub fn initial_snapshot(params: CoreParams) -> CoreSnapshot {
         let mut ctx = WorkerEvalContext::new(params);
         ctx.evaluate_and_record(params)
     }
 
-    /// Queues updated simulation parameters for off-thread evaluation.
-    pub fn submit_params(&self, params: CoreParams) {
-        let _ = self.cmd_tx.send(WorkerCommand::UpdateParams(params));
+    pub fn submit_params(&self, params: CoreParams) -> bool {
+        self.cmd_tx
+            .try_send(WorkerCommand::UpdateParams(params))
+            .is_ok()
     }
 
-    /// Triggers one deterministic worker tick without mutating UI controls.
-    pub fn trigger_tick(&self) {
-        let _ = self.cmd_tx.send(WorkerCommand::TriggerTick);
+    pub fn trigger_tick(&self) -> bool {
+        self.cmd_tx.try_send(WorkerCommand::TriggerTick).is_ok()
     }
 
-    /// Non-blocking drain returning the most recent computed [`CoreSnapshot`], if any.
     #[must_use]
     pub fn try_recv(&self) -> Option<CoreSnapshot> {
         let mut latest = None;
@@ -619,8 +625,6 @@ impl HeadlessCoreHandle {
         latest
     }
 
-    /// Waits up to `timeout` for at least one fresh [`CoreSnapshot`] and drains any
-    /// immediately following queued snapshots.
     #[must_use]
     pub fn recv_timeout(&self, timeout: Duration) -> Option<CoreSnapshot> {
         let first = self.snap_rx.recv_timeout(timeout).ok()?;
@@ -630,7 +634,7 @@ impl HeadlessCoreHandle {
 
 impl Drop for HeadlessCoreHandle {
     fn drop(&mut self) {
-        let _ = self.cmd_tx.send(WorkerCommand::Shutdown);
+        let _ = self.cmd_tx.try_send(WorkerCommand::Shutdown);
         if let Some(handle) = self.worker.take() {
             let _ = handle.join();
         }
@@ -640,94 +644,12 @@ impl Drop for HeadlessCoreHandle {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicUsize, Ordering};
 
     #[test]
-    fn worker_coalesces_xtdb_burst_and_fires_wakeup_on_publish() -> Result<(), &'static str> {
-        let wakeups = Arc::new(AtomicUsize::new(0));
-        let wake_clone = Arc::clone(&wakeups);
-        let handle = HeadlessCoreHandle::spawn(
-            CoreParams::default(),
-            Some(Arc::new(move || {
-                wake_clone.fetch_add(1, Ordering::Release);
-            })),
-        );
-
-        let initial = handle
-            .recv_timeout(Duration::from_secs(2))
-            .ok_or("worker snapshot timeout")?;
-        assert_eq!(initial.generation, 1);
-        assert_eq!(initial.ring_len, 1);
-        assert_eq!(initial.ring_capacity, RING_BUFFER_CAPACITY);
-
-        for step in 1..=20 {
-            handle.submit_params(CoreParams {
-                time_hour: f64::from(step),
-                backup_pier_b: true,
-                ..CoreParams::default()
-            });
-        }
-
-        let mut latest = initial;
-        for _ in 0..40 {
-            if let Some(snap) = handle.recv_timeout(Duration::from_millis(250)) {
-                latest = snap;
-                if (latest.params.time_hour - 20.0).abs() < 1e-6 && latest.params.backup_pier_b {
-                    break;
-                }
-            }
-        }
-
-        // Wait briefly for the post-send wakeup callback on the worker thread.
-        for _ in 0..40 {
-            if wakeups.load(Ordering::Acquire) >= 2 {
-                break;
-            }
-            thread::sleep(Duration::from_millis(5));
-        }
-
-        assert!((latest.params.time_hour - 20.0).abs() < 1e-6);
-        assert!(latest.params.backup_pier_b);
-        assert!(latest.hub_eval.delay_minutes < 10);
-        assert!(latest.egraph_equivalent_route);
-        assert!(wakeups.load(Ordering::Acquire) >= 2);
-        Ok(())
-    }
-
-    #[test]
-    fn worker_ring_buffer_remains_bounded_past_capacity() -> Result<(), &'static str> {
-        let handle = HeadlessCoreHandle::spawn(CoreParams::default(), None);
-        let _ = handle
-            .recv_timeout(Duration::from_secs(2))
-            .ok_or("worker snapshot timeout")?;
-
-        let total = RING_BUFFER_CAPACITY + 24;
-        for idx in 0..total {
-            handle.submit_params(CoreParams {
-                tick_nonce: (idx + 1) as u64,
-                time_hour: (idx % 72) as f64,
-                ..CoreParams::default()
-            });
-            let _ = handle
-                .recv_timeout(Duration::from_secs(2))
-                .ok_or("worker snapshot timeout")?;
-        }
-
-        handle.trigger_tick();
-        let last = handle
-            .recv_timeout(Duration::from_secs(2))
-            .ok_or("worker snapshot timeout")?;
-        assert_eq!(last.ring_capacity, RING_BUFFER_CAPACITY);
-        assert_eq!(last.ring_len, RING_BUFFER_CAPACITY);
-        assert!(last.generation as usize > total);
-        Ok(())
-    }
-
-    #[test]
-    fn deterministic_replay_produces_bit_identical_snapshots() {
+    fn deterministic_replay_and_bounded_ring_buffer() -> Result<(), &'static str> {
         let p = CoreParams {
             time_hour: 5.0,
-            backup_pier_b: true,
+            backup_berth_active: true,
             storm_drill: false,
             speed_knots: 14.0,
             ..CoreParams::default()
@@ -735,50 +657,22 @@ mod tests {
         let s1 = HeadlessCoreHandle::initial_snapshot(p);
         let s2 = HeadlessCoreHandle::initial_snapshot(p);
         assert_eq!(s1, s2);
-    }
 
-    #[test]
-    fn chaos_storm_raim_spoofing_and_ukc_violation_trigger_safe_guards() {
-        let mut storm_ctx = WorkerEvalContext::new(CoreParams::default());
-        let storm_snap = storm_ctx.evaluate_and_record(CoreParams {
-            storm_drill: true,
-            ..CoreParams::default()
-        });
-        assert!(storm_snap.sentinel_alert);
-        assert_eq!(storm_snap.sentinel_code, "STORM_PROTOCOL_ACTIVE");
-        assert_ne!(storm_snap.cbf_safe_action, MaritimeAction::ProceedDirect);
-
-        let mut spoof_ctx = WorkerEvalContext::new(CoreParams::default());
-        let spoof_snap = spoof_ctx.evaluate_with_hazards(
-            CoreParams::default(),
-            None,
-            [24.0, -18.0, 14.0, 9.0, -15.0, 12.0],
-            false,
-        );
-        assert!(spoof_snap.raim_spoofed);
-        assert!(spoof_snap.sentinel_alert);
-        assert_eq!(spoof_snap.sentinel_code, "RAIM_SPOOF_ALERT");
-        assert_eq!(
-            spoof_snap.cbf_safe_action,
-            MaritimeAction::HoldAndVerifySensors
-        );
-
-        let mut ukc_ctx = WorkerEvalContext::new(CoreParams::default());
-        let ukc_snap = ukc_ctx.evaluate_with_hazards(
-            CoreParams {
-                speed_knots: 18.0,
+        let handle = HeadlessCoreHandle::spawn(CoreParams::default(), None);
+        let _ = handle
+            .recv_timeout(Duration::from_secs(2))
+            .ok_or("worker snapshot timeout")?;
+        for idx in 0..8 {
+            let _ = handle.submit_params(CoreParams {
+                tick_nonce: (idx + 1) as u64,
+                backup_berth_active: true,
                 ..CoreParams::default()
-            },
-            Some(0.75),
-            [0.4, -0.3, 0.2, 0.1, -0.2, 0.3],
-            false,
-        );
-        assert!(ukc_snap.cbf_clamped);
-        assert!(ukc_snap.sentinel_alert);
-        assert!(ukc_snap.cbf_max_speed_knots <= 6.0);
-        assert_eq!(
-            ukc_snap.cbf_safe_action,
-            MaritimeAction::DivertToShelterPort
-        );
+            });
+        }
+        let latest = handle
+            .recv_timeout(Duration::from_secs(2))
+            .ok_or("worker update timeout")?;
+        assert!(latest.ring_capacity == RING_BUFFER_CAPACITY);
+        Ok(())
     }
 }

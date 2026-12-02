@@ -5,7 +5,8 @@
 [CmdletBinding()]
 param(
     [switch]$ApplyPurge,
-    [int]$MaxDaemonRssMb = 512
+    [int]$MaxDaemonRssMb = 350,
+    [int]$MaxDaemonPrivateMb = 270
 )
 
 $ErrorActionPreference = "Stop"
@@ -45,10 +46,14 @@ try {
 $proc = Get-Process -Name "caelus_daemon" -ErrorAction SilentlyContinue
 if ($proc) {
     $rssMb = [math]::Round($proc.WorkingSet64 / 1MB, 2)
-    if ($rssMb -gt $MaxDaemonRssMb) {
-        throw "[FAIL] caelus_daemon RSS ($rssMb MB) exceeds ceiling ($MaxDaemonRssMb MB)!"
+    $privMb = [math]::Round($proc.PrivateMemorySize64 / 1MB, 2)
+    if ($rssMb -ge $MaxDaemonRssMb) {
+        throw "[FAIL] caelus_daemon WorkingSet ($rssMb MiB) exceeds ceiling (< $MaxDaemonRssMb MiB)!"
     }
-    Write-Host "[OK] caelus_daemon RAM within budget: $rssMb MB / $MaxDaemonRssMb MB" -ForegroundColor Green
+    if ($privMb -ge $MaxDaemonPrivateMb) {
+        throw "[FAIL] caelus_daemon PrivateBytes ($privMb MiB) exceeds ceiling (< $MaxDaemonPrivateMb MiB)!"
+    }
+    Write-Host "[OK] caelus_daemon RAM within budget: WorkingSet=$rssMb/$MaxDaemonRssMb MiB, PrivateBytes=$privMb/$MaxDaemonPrivateMb MiB" -ForegroundColor Green
 }
 
 if (Test-Path "scripts/purge-bloat.ts") {

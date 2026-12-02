@@ -1,8 +1,15 @@
-//! CAELUS OS — Local Source-of-Truth Daemon (127.0.0.1:8787)
-//! Bridges SQLite WAL+STRICT+FTS5, RFC 8785 JCS, OpenAPI v1 Global Agencies & BIMCO SOF,
-//! MCP JSON-RPC 2.0, Wasmtime Sandbox, Live Inbox Watcher, and WebSocket stream.
+#![cfg_attr(
+    not(test),
+    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+)]
+
+//! CAELUS OS — Local Source-of-Truth & Neuro-Symbolic Kernel Daemon (`127.0.0.1:8787`)
+//! Bridges Hybrid DuckDB (`schemas/duckdb_core_ddl.sql`) + Kuzu Ontology (`schemas/kuzu_ontology.cypher`)
+//! + Z3 Formal Invariants (`schemas/z3_invariants.md`) + Zero-Copy Apache Arrow IPC (`contracts/ipc_arrow_contract.json`)
+//! + SQLite WAL/FTS5 + Wasmtime Sandbox + Live Inbox Watcher.
 
 mod agencies_sof;
+mod carbon_gates;
 mod db;
 mod inbox_watcher;
 mod jcs;
@@ -22,21 +29,36 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
+use caelus_assistant::{
+    evaluate_governed_action, generate_official_correspondence, inject_ocr_manifest_on_device,
+    process_local_voice_command, query_port_facility_matrix, ActorRole, CorrespondenceParams,
+    LocalVoiceCommandInput,
+};
+use caelus_core::z3_formal::MaritimeActionProposal;
+use caelus_hybrid_db::arrow_bridge::{verify_arrow_contract_conformance, SpatialIntentActionType};
+use caelus_hybrid_db::duckdb_engine::QueryGuardrails;
+use caelus_hybrid_db::{HybridDbPaths, HybridMaritimeKernel};
+use carbon_gates::{
+    evaluate_memory_gate, run_all_four_fail_closed_gates, verify_zero_mock_and_panic_free_workspace,
+};
 use db::{VaultIngestRequest, WorldDb};
 use jcs::jcs_sha256_seal;
 use mcp::{handle_mcp_rpc, McpRequest};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::net::SocketAddr;
-use std::path::PathBuf;
-use std::sync::Arc;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use tokio::sync::broadcast;
 use tower_http::cors::{Any, CorsLayer};
 use tracing::info;
 use wasm_host::{SandboxPolicy, WasmCollectorRuntime};
 
+const ARROW_IPC_MIME: &str = "application/vnd.apache.arrow.stream";
+
 struct AppState {
     db: WorldDb,
+    hybrid: Mutex<HybridMaritimeKernel>,
     wasm: WasmCollectorRuntime,
     events_tx: broadcast::Sender<String>,
     inbox_dir: PathBuf,
@@ -70,6 +92,30 @@ struct SofExportQuery {
     format: Option<String>,
 }
 
+#[derive(Deserialize)]
+struct PortMatrixQuery {
+    country_iso2: Option<String>,
+    un_locode: Option<String>,
+    min_draft_m: Option<f32>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SpatialIntentSubmission {
+    actor_role: ActorRole,
+    action_type: SpatialIntentActionType,
+    proposal: MaritimeActionProposal,
+    target_time_start_ms: Option<i64>,
+    target_time_end_ms: Option<i64>,
+    payload_json: String,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OcrManifestSubmission {
+    ocr_raw_text: String,
+}
+
 #[derive(Serialize)]
 struct HealthResponse {
     status: &'static str,
@@ -82,38 +128,118 @@ struct HealthResponse {
 
 #[tokio::main]
 async fn main() {
-    let args: Vec<String> = std::env::args().collect();
-    let db_path = PathBuf::from(
-        std::env::var("CAELUS_DB_PATH").unwrap_or_else(|_| "data/caelus_world.db".into()),
-    );
+    if let Err(err) = run_daemon_cli().await {
+        eprintln!("CAELUS_DAEMON_FATAL: {err}");
+        std::process::exit(1);
+    }
+}
 
-    // Direct CLI verification gate (`caelus_daemon --verify-invariants`)
-    if args.iter().any(|a| a == "--verify-invariants") {
-        let db = WorldDb::open(&db_path).expect("Failed to open caelus_world.db");
-        match db.verify_carbon_invariants() {
-            Ok(report) => {
-                println!(
-                    "{}",
-                    serde_json::to_string_pretty(&report).unwrap_or_default()
-                );
-                if !report.ok {
-                    std::process::exit(1);
-                }
-                return;
-            }
-            Err(err) => {
-                eprintln!("CARBON INVARIANT CHECK ERROR: {err}");
-                std::process::exit(1);
-            }
+async fn run_daemon_cli() -> Result<(), String> {
+    let args: Vec<String> = std::env::args().collect();
+    let data_dir =
+        PathBuf::from(std::env::var("CAELUS_DATA_DIR").unwrap_or_else(|_| "data".into()));
+    let db_path = PathBuf::from(std::env::var("CAELUS_DB_PATH").unwrap_or_else(|_| {
+        data_dir
+            .join("caelus_world.db")
+            .to_string_lossy()
+            .into_owned()
+    }));
+    let vault_secret = std::env::var("CAELUS_VAULT_KEY")
+        .unwrap_or_else(|_| "CAELUS-OFFLINE-LOCAL-DEVICE-KEY-V4".into());
+
+    // 1. CLI Zero-Mock & Panic-Free Verification Gate (`--verify-zero-mock`)
+    if args.iter().any(|a| a == "--verify-zero-mock") {
+        let root = std::env::current_dir().map_err(|e| e.to_string())?;
+        let audit = verify_zero_mock_and_panic_free_workspace(&root);
+        let text = serde_json::to_string_pretty(&audit).unwrap_or_default();
+        println!("{text}");
+        if !audit.passed {
+            return Err("Zero-Mock / Panic-Free workspace gate failed".to_string());
         }
+        return Ok(());
     }
 
-    tracing_subscriber::fmt()
-        .with_env_filter(
-            std::env::var("RUST_LOG")
-                .unwrap_or_else(|_| "caelus_daemon=info,tower_http=info".into()),
-        )
-        .init();
+    // 2. CLI Full Invariants Gate (`--verify-invariants`)
+    if args.iter().any(|a| a == "--verify-invariants") {
+        verify_arrow_contract_conformance()?;
+        let db = WorldDb::open(&db_path)?;
+        let sqlite_rep = db.verify_carbon_invariants()?;
+        let hybrid_paths = HybridDbPaths::under_data_dir(&data_dir);
+        let kernel = HybridMaritimeKernel::open_and_verify(
+            &hybrid_paths,
+            &vault_secret,
+            QueryGuardrails::default(),
+        )?;
+        let ledger_count = kernel.duckdb.verify_audit_ledger_chain()?;
+        let dag_facts = kernel.kuzu.verify_port_dag_facts()?;
+        let mem = evaluate_memory_gate()?;
+        let combined = json!({
+            "ok": sqlite_rep.ok && mem.passed,
+            "sqlite_world": sqlite_rep,
+            "duckdb_audit_ledger_verified_rows": ledger_count,
+            "kuzu_port_dag_facilities_verified": dag_facts.len(),
+            "boot_integrity": kernel.boot_report,
+            "memory_gate": mem
+        });
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&combined).unwrap_or_default()
+        );
+        if !sqlite_rep.ok || !mem.passed {
+            return Err("CARBON invariant or memory gate failed".to_string());
+        }
+        return Ok(());
+    }
+
+    // 3. CLI Memory Budget Gate (`--verify-memory-gate`)
+    if args.iter().any(|a| a == "--verify-memory-gate") {
+        let db = WorldDb::open(&db_path)?;
+        let _ = db.record_count();
+        let hybrid_paths = HybridDbPaths::under_data_dir(&data_dir);
+        let mut kernel = HybridMaritimeKernel::open_and_verify(
+            &hybrid_paths,
+            &vault_secret,
+            QueryGuardrails::default(),
+        )?;
+        let now_ms = chrono::Utc::now().timestamp_millis();
+        let _ = kernel.bootstrap_verified_seeds(&data_dir.join("seeds"), 250, now_ms)?;
+        let mem = evaluate_memory_gate()?;
+        println!("{}", serde_json::to_string_pretty(&mem).unwrap_or_default());
+        if !mem.passed {
+            return Err(format!(
+                "Memory budget exceeded: WorkingSet={} MiB (limit 350 MiB), PrivateBytes={} MiB (limit 270 MiB)",
+                mem.working_set_mib, mem.private_bytes_mib
+            ));
+        }
+        return Ok(());
+    }
+
+    // 4. CLI Unified Section D 4-Gate Fail-Closed Self-Auditor (`--run-self-audit-gates`)
+    if args.iter().any(|a| a == "--run-self-audit-gates") {
+        let root = std::env::current_dir().map_err(|e| e.to_string())?;
+        let matrix = run_all_four_fail_closed_gates(&root, &data_dir, &db_path, &vault_secret)?;
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&matrix).unwrap_or_default()
+        );
+        if !matrix.overall_passed {
+            return Err(format!(
+                "Section D Fail-Closed Self-Audit Gates failed ({} violations)",
+                matrix.total_violations
+            ));
+        }
+        return Ok(());
+    }
+
+    #[cfg(feature = "debug-tools")]
+    {
+        tracing_subscriber::fmt()
+            .with_env_filter(
+                std::env::var("RUST_LOG")
+                    .unwrap_or_else(|_| "caelus_daemon=info,tower_http=info".into()),
+            )
+            .init();
+    }
 
     let inbox_dir =
         PathBuf::from(std::env::var("CAELUS_INBOX_DIR").unwrap_or_else(|_| "data/inbox".into()));
@@ -124,22 +250,35 @@ async fn main() {
         .map(|v| v != "0" && v.to_lowercase() != "false")
         .unwrap_or(true);
 
-    let db = WorldDb::open(&db_path).expect("Failed to initialize caelus_world.db");
+    let db = WorldDb::open(&db_path)?;
+    let hybrid_paths = HybridDbPaths::under_data_dir(&data_dir);
+    let mut hybrid_kernel = HybridMaritimeKernel::open_and_verify(
+        &hybrid_paths,
+        &vault_secret,
+        QueryGuardrails::default(),
+    )?;
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    let seeds_dir = Path::new("data").join("seeds");
+    if seeds_dir.is_dir() && hybrid_kernel.kuzu.port_authorities.is_empty() {
+        let _ = hybrid_kernel.bootstrap_verified_seeds(&seeds_dir, 500, now_ms);
+        let _ = hybrid_kernel.checkpoint_all();
+    }
+
     let policy = SandboxPolicy::default();
-    let wasm = WasmCollectorRuntime::new(policy).expect("Failed to initialize Wasmtime host");
+    let wasm = WasmCollectorRuntime::new(policy)?;
     wasm.set_airgap_strict(strict_default);
 
     let (events_tx, _) = broadcast::channel::<String>(256);
 
     let state = Arc::new(AppState {
         db,
+        hybrid: Mutex::new(hybrid_kernel),
         wasm,
         events_tx: events_tx.clone(),
         inbox_dir: inbox_dir.clone(),
         dlq_dir,
     });
 
-    // Arm live inbox watcher
     if let Ok(mut rx) = inbox_watcher::spawn_inbox_watcher(inbox_dir) {
         let state_bg = Arc::clone(&state);
         tokio::spawn(async move {
@@ -179,7 +318,7 @@ async fn main() {
         .route("/api/search", get(search_handler))
         .route("/api/stream", get(ws_handler))
         .route("/mcp", post(mcp_handler))
-        // OpenAPI 3.1.0 Global Agencies & BIMCO SOF endpoints (`schemas/openapi-v1-agencies-sof.yaml`)
+        // OpenAPI 3.1.0 Global Agencies & BIMCO SOF endpoints
         .route("/api/v1/agencies", get(v1_list_agencies_handler))
         .route("/api/v1/agencies/ingest", post(v1_ingest_agencies_handler))
         .route(
@@ -196,6 +335,34 @@ async fn main() {
         )
         .route("/api/v1/sof/{sof_id}/export", get(v1_export_sof_handler))
         .route("/api/v1/invariants", get(v1_invariants_handler))
+        .route("/api/v1/memory-gate", get(v1_memory_gate_handler))
+        // Apache Arrow Zero-Copy IPC Contract Streams (`contracts/ipc_arrow_contract.json`)
+        .route(
+            "/api/v1/ipc/vessel_state_4d",
+            get(ipc_vessel_state_4d_handler),
+        )
+        .route(
+            "/api/v1/ipc/port_hierarchy_node",
+            get(ipc_port_hierarchy_handler),
+        )
+        .route(
+            "/api/v1/ipc/assistant_spatial_intent",
+            post(ipc_assistant_spatial_intent_handler),
+        )
+        // Assistant Reasoning & Governance endpoints
+        .route(
+            "/api/v1/assistant/port-matrix",
+            get(assistant_port_matrix_handler),
+        )
+        .route(
+            "/api/v1/assistant/ocr-manifest",
+            post(assistant_ocr_handler),
+        )
+        .route("/api/v1/assistant/voice", post(assistant_voice_handler))
+        .route(
+            "/api/v1/assistant/correspondence",
+            post(assistant_correspondence_handler),
+        )
         .layer(cors)
         .with_state(state);
 
@@ -208,8 +375,19 @@ async fn main() {
 
     let listener = tokio::net::TcpListener::bind(addr)
         .await
-        .expect("Failed to bind 127.0.0.1 loopback socket");
-    axum::serve(listener, app).await.expect("Server crashed");
+        .map_err(|e| format!("Failed to bind 127.0.0.1:{port} loopback socket: {e}"))?;
+    axum::serve(listener, app)
+        .await
+        .map_err(|e| format!("Axum server error: {e}"))
+}
+
+fn arrow_ipc_response(ipc_bytes: Vec<u8>) -> Response {
+    let mut resp = (StatusCode::OK, ipc_bytes).into_response();
+    resp.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static(ARROW_IPC_MIME),
+    );
+    resp
 }
 
 fn json_with_etag_response(req_headers: &HeaderMap, value: &Value) -> Response {
@@ -251,6 +429,121 @@ fn json_with_etag_response(req_headers: &HeaderMap, value: &Value) -> Response {
 fn error_response(code: u16, msg: String) -> Response {
     let status = StatusCode::from_u16(code).unwrap_or(StatusCode::BAD_REQUEST);
     (status, Json(json!({ "error": msg }))).into_response()
+}
+
+// ─────────────────────── Arrow IPC & Assistant Handlers ───────────────────────
+
+async fn ipc_vessel_state_4d_handler(State(state): State<Arc<AppState>>) -> Response {
+    let Ok(guard) = state.hybrid.lock() else {
+        return error_response(500, "hybrid kernel mutex poisoned".to_string());
+    };
+    match guard.duckdb.export_hot_vessel_state_4d_ipc() {
+        Ok(bytes) => arrow_ipc_response(bytes),
+        Err(e) => error_response(500, e),
+    }
+}
+
+async fn ipc_port_hierarchy_handler(State(state): State<Arc<AppState>>) -> Response {
+    let Ok(guard) = state.hybrid.lock() else {
+        return error_response(500, "hybrid kernel mutex poisoned".to_string());
+    };
+    match guard.export_port_hierarchy_ipc() {
+        Ok(bytes) => arrow_ipc_response(bytes),
+        Err(e) => error_response(500, e),
+    }
+}
+
+async fn ipc_assistant_spatial_intent_handler(
+    State(state): State<Arc<AppState>>,
+    Json(sub): Json<SpatialIntentSubmission>,
+) -> Response {
+    let Ok(mut guard) = state.hybrid.lock() else {
+        return error_response(500, "hybrid kernel mutex poisoned".to_string());
+    };
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    match evaluate_governed_action(
+        &mut guard,
+        sub.actor_role,
+        sub.action_type,
+        sub.proposal,
+        now_ms,
+    ) {
+        Ok(env) => match env.to_arrow_ipc_bytes(
+            sub.target_time_start_ms,
+            sub.target_time_end_ms,
+            sub.payload_json,
+        ) {
+            Ok(ipc) => arrow_ipc_response(ipc),
+            Err(e) => error_response(500, e.to_string()),
+        },
+        Err(e) => error_response(403, e.to_string()),
+    }
+}
+
+async fn assistant_port_matrix_handler(
+    State(state): State<Arc<AppState>>,
+    Query(q): Query<PortMatrixQuery>,
+) -> Response {
+    let Ok(guard) = state.hybrid.lock() else {
+        return error_response(500, "hybrid kernel mutex poisoned".to_string());
+    };
+    let rows = query_port_facility_matrix(
+        &guard,
+        q.country_iso2.as_deref(),
+        q.un_locode.as_deref(),
+        q.min_draft_m,
+    );
+    (
+        StatusCode::OK,
+        Json(json!({ "rows": rows, "count": rows.len() })),
+    )
+        .into_response()
+}
+
+async fn assistant_ocr_handler(
+    State(state): State<Arc<AppState>>,
+    Json(sub): Json<OcrManifestSubmission>,
+) -> Response {
+    let Ok(mut guard) = state.hybrid.lock() else {
+        return error_response(500, "hybrid kernel mutex poisoned".to_string());
+    };
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    match inject_ocr_manifest_on_device(&mut guard, &sub.ocr_raw_text, now_ms) {
+        Ok(manifest) => (StatusCode::CREATED, Json(manifest)).into_response(),
+        Err(e) => error_response(422, e),
+    }
+}
+
+async fn assistant_voice_handler(Json(input): Json<LocalVoiceCommandInput>) -> Response {
+    let out = process_local_voice_command(&input);
+    (StatusCode::OK, Json(out)).into_response()
+}
+
+async fn assistant_correspondence_handler(
+    State(state): State<Arc<AppState>>,
+    Json(params): Json<CorrespondenceParams>,
+) -> Response {
+    let Ok(guard) = state.hybrid.lock() else {
+        return error_response(500, "hybrid kernel mutex poisoned".to_string());
+    };
+    match generate_official_correspondence(&guard, &params) {
+        Ok(doc) => (StatusCode::OK, Json(doc)).into_response(),
+        Err(e) => error_response(422, e),
+    }
+}
+
+async fn v1_memory_gate_handler() -> Response {
+    match evaluate_memory_gate() {
+        Ok(rep) => {
+            let status = if rep.passed {
+                StatusCode::OK
+            } else {
+                StatusCode::CONFLICT
+            };
+            (status, Json(rep)).into_response()
+        }
+        Err(e) => error_response(500, e),
+    }
 }
 
 // ─────────────────────────── OpenAPI v1 Handlers ───────────────────────────
@@ -493,11 +786,7 @@ async fn mcp_handler(
     State(state): State<Arc<AppState>>,
     Json(req): Json<McpRequest>,
 ) -> Json<mcp::McpResponse> {
-    Json(handle_mcp_rpc(
-        req,
-        &state.db,
-        state.wasm.is_airgap_strict(),
-    ))
+    Json(handle_mcp_rpc(req, &state.db, &state.hybrid, &state.wasm))
 }
 
 async fn ws_handler(ws: WebSocketUpgrade, State(state): State<Arc<AppState>>) -> impl IntoResponse {

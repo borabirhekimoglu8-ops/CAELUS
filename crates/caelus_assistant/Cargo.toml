@@ -1,0 +1,24 @@
+[package]
+name = "caelus_assistant"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "CAELUS OS Neuro-Symbolic Assistant Reasoning Engine, Z3 Proof-Carrying Governance & Zero-Cloud Operations"
+
+[dependencies]
+caelus_core = { path = "../caelus_core" }
+caelus_ingest = { path = "../caelus_ingest" }
+caelus_hybrid_db = { path = "../caelus_hybrid_db" }
+blake3.workspace = true
+chrono.workspace = true
+h3o.workspace = true
+hex.workspace = true
+rustc-hash.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true

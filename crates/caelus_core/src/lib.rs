@@ -1,5 +1,9 @@
 #![forbid(unsafe_code)]
-#![deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+#![cfg_attr(
+    not(test),
+    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+)]
+#![deny(dead_code, unused_imports)]
 
 pub mod active_inference;
 pub mod aixitl_prior;
@@ -14,17 +18,21 @@ pub mod egraph;
 pub mod hal_sim;
 pub mod hydromech;
 pub mod i18n_seven;
+pub mod interner;
 pub mod ledger;
 pub mod maritime_regulations_2026;
 pub mod maritime_security;
+pub mod normalization;
 pub mod passenger_hub_intermodal;
 pub mod pbit_ising;
 pub mod ring_buffer;
 pub mod spatial_opt;
 pub mod telemetry_parsers;
 pub mod topos_game;
+pub mod units;
 pub mod vessel_compliance;
 pub mod vessel_route_matcher;
 pub mod vjepa_latent;
 pub mod worker;
+pub mod z3_formal;
 pub mod z3_gate;

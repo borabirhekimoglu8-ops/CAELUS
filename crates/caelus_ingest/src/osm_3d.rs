@@ -3,7 +3,7 @@
 //! OpenSeaMap seamarks, and IHO S-131 berth records with local tile caching (`osm_3d/`).
 
 use crate::feeds::{now_unix_s, write_bytes_atomic};
-use caelus_core::domain::{haversine_distance_nm_km, AEGEAN_PORTS};
+use caelus_core::domain::haversine_distance_nm_km;
 use reqwest::blocking::Client;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -845,28 +845,61 @@ fn merge_cached_hydrography_and_seamarks(cache_dir: &Path, tile: &mut Osm3dTile)
         }
     }
 
-    // 2) Merge real S-131 berth records anchored at matching verified AEGEAN_PORTS coordinates
+    // 2) Merge real S-131 berth records when verified UN/LOCODE port coordinates exist in seeds
     let s131_berths: Vec<CachedS131Row> =
         fs::read(cache_dir.join("hydrography").join("s131_berths.json"))
             .ok()
             .and_then(|bytes| serde_json::from_slice::<Vec<CachedS131Row>>(&bytes).ok())
             .unwrap_or_default();
-    for port in AEGEAN_PORTS {
-        if port.lat_deg < min_lat
-            || port.lat_deg > max_lat
-            || port.lon_deg < min_lon
-            || port.lon_deg > max_lon
+    let seed_ports: Vec<(String, String, f64, f64)> = cache_dir
+        .parent()
+        .and_then(|data_dir| fs::read(data_dir.join("seeds").join("ports_unlocode.json")).ok())
+        .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
+        .and_then(|v| {
+            let arr = v
+                .as_array()
+                .cloned()
+                .or_else(|| v.get("ports").and_then(Value::as_array).cloned())?;
+            Some(
+                arr.into_iter()
+                    .filter_map(|row| {
+                        let code = row
+                            .get("unlocode")
+                            .or_else(|| row.get("locode"))
+                            .and_then(Value::as_str)?
+                            .to_string();
+                        let name = row
+                            .get("name")
+                            .and_then(Value::as_str)
+                            .unwrap_or(&code)
+                            .to_string();
+                        let lat = row
+                            .get("lat")
+                            .or_else(|| row.get("latitude"))
+                            .and_then(Value::as_f64)?;
+                        let lon = row
+                            .get("lon")
+                            .or_else(|| row.get("longitude"))
+                            .and_then(Value::as_f64)?;
+                        Some((code, name, lat, lon))
+                    })
+                    .collect(),
+            )
+        })
+        .unwrap_or_default();
+    for (unlocode, port_name, port_lat, port_lon) in &seed_ports {
+        if *port_lat < min_lat || *port_lat > max_lat || *port_lon < min_lon || *port_lon > max_lon
         {
             continue;
         }
         let matching: Vec<&CachedS131Row> = s131_berths
             .iter()
-            .filter(|b| b.unlocode == port.unlocode)
+            .filter(|b| &b.unlocode == unlocode)
             .collect();
         for (idx, b) in matching.iter().enumerate() {
             let offset_n = ((idx as f64) - 0.5) * 0.0014;
-            let plat = port.lat_deg + offset_n;
-            let plon = port.lon_deg;
+            let plat = *port_lat + offset_n;
+            let plon = *port_lon;
             let pier_len = (b.max_loa_m as f32).clamp(90.0, 380.0);
             if !has_facility_near(&tile.facilities, plat, plon, 0.0009, |k| {
                 matches!(k, Osm3dFacilityKind::Pier)
@@ -908,31 +941,31 @@ fn merge_cached_hydrography_and_seamarks(cache_dir: &Path, tile: &mut Osm3dTile)
                 id_seed: 750_000 + (anchors.len() as u64),
                 lat_deg: plat,
                 lon_deg: plon,
-                label: format!("{} {}", port.unlocode, b.berth_id),
+                label: format!("{unlocode} {}", b.berth_id),
                 length_m: pier_len,
             });
         }
         if matching.is_empty() {
-            if !has_facility_near(&tile.facilities, port.lat_deg, port.lon_deg, 0.0009, |k| {
+            if !has_facility_near(&tile.facilities, *port_lat, *port_lon, 0.0009, |k| {
                 matches!(k, Osm3dFacilityKind::Pier)
             }) {
                 tile.facilities.push(Osm3dFacility {
                     id: 720_000 + (anchors.len() as u64),
-                    lat_deg: port.lat_deg,
-                    lon_deg: port.lon_deg,
+                    lat_deg: *port_lat,
+                    lon_deg: *port_lon,
                     heading_deg: 25.0,
                     length_m: 160.0,
                     width_m: 26.0,
                     height_m: 3.6,
                     kind: Osm3dFacilityKind::Pier,
-                    label: port.terminal_code.to_owned(),
+                    label: unlocode.clone(),
                 });
             }
             anchors.push(VerifiedTerminalAnchor {
                 id_seed: 760_000 + (anchors.len() as u64),
-                lat_deg: port.lat_deg,
-                lon_deg: port.lon_deg,
-                label: port.name.to_owned(),
+                lat_deg: *port_lat,
+                lon_deg: *port_lon,
+                label: port_name.clone(),
                 length_m: 160.0,
             });
         }

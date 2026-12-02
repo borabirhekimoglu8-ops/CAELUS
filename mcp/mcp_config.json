@@ -1,0 +1,54 @@
+{
+  "mcpServers": {
+    "filesystem-caelus": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "./"
+      ],
+      "description": "Local zero-internet workspace file access scoped strictly to CAELUS repo."
+    },
+    "git-caelus": {
+      "command": "uvx",
+      "args": [
+        "mcp-server-git",
+        "--repository",
+        "./"
+      ],
+      "description": "Branch isolation, diff inspection, and deterministic commit verification."
+    },
+    "duckdb-local": {
+      "command": "uvx",
+      "args": [
+        "mcp-server-duckdb",
+        "--db-path",
+        "./data/caelus_core.duckdb",
+        "--readonly"
+      ],
+      "description": "Read-only inspection of bi-temporal maritime tables, H3 indexes, and query plans."
+    },
+    "sqlite-audit-ledger": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-sqlite",
+        "--db-path",
+        "./data/audit_ledger.db"
+      ],
+      "description": "Verification of hash-chained decision flight recorder."
+    },
+    "sequential-thinking": {
+      "command": "npx",
+      "args": [
+        "-y",
+        "@modelcontextprotocol/server-sequential-thinking"
+      ],
+      "description": "Structured neuro-symbolic planning and Z3 invariant decomposition."
+    }
+  },
+  "offline_policy": {
+    "allow_external_network_mcp": false,
+    "telemetry": "disabled"
+  }
+}

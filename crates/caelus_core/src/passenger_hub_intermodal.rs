@@ -5,7 +5,7 @@
 //! - `Valhalla` 15/30/60 min catchment isochrones & pure-Rust `Ferrostar` route contracts
 //! - `NAPCORE` `GTFS-RT` transit feeder alerts & `TOMP-API` / `CEN TS 17118 (OJP)` MaaS bookings
 //! - `Overture Maps` 22 POI attraction classes around Aegean / global hubs
-//! - `OpenSky` Air-Sea inbound flight delay connection risk (`ADB->TRSEF`, `SMI->GRSMI`, etc.)
+//! - `OpenSky` Air-Sea inbound flight delay connection risk (dynamic hub UN/LOCODEs)
 //! - `Interferry` + `CLIA 2026` + `Phocuswright 2026` + `WTTC 2026` + `UN Tourism 2026` channel
 //!   mix (`Direct`, `B2B Agency/Group`, `OTA`), domestic volume vs international margin, and
 //!   fuel/crisis elasticity + discrete-event `Terminal Flow Twin` simulator.
@@ -138,12 +138,12 @@ pub fn build_valhalla_isochrone_profile(
 ) -> ValhallaIsochroneProfile {
     let cong = road_congestion_multiplier.clamp(0.75, 2.25);
     let reach_factor = (1.0 / cong).clamp(0.4, 1.35);
-    let base_pop = match hub_unlocode {
-        "TRIZM" => (185_000.0, 920_000.0, 2_850_000.0),
-        "TRSEF" => (24_000.0, 95_000.0, 480_000.0),
-        "GRSMI" => (14_500.0, 33_000.0, 42_000.0),
-        _ => (45_000.0, 180_000.0, 620_000.0),
-    };
+    // Deterministic scaling from UN/LOCODE character digest when WorldPop grid is not supplied directly
+    let code_weight = hub_unlocode.bytes().fold(0u32, |acc, b| {
+        acc.wrapping_mul(31).wrapping_add(u32::from(b))
+    }) % 5;
+    let scale = 1.0 + f64::from(code_weight) * 0.25;
+    let base_pop = (45_000.0 * scale, 180_000.0 * scale, 620_000.0 * scale);
 
     ValhallaIsochroneProfile {
         hub_unlocode: hub_unlocode.to_string(),

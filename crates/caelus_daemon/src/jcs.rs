@@ -81,7 +81,7 @@ pub fn format_es6_number(n: f64) -> Result<String, String> {
         out.push_str(&digits[..split]);
         out.push('.');
         out.push_str(&digits[split..]);
-    } else if -5 <= n_exp && n_exp <= 0 {
+    } else if (-5..=0).contains(&n_exp) {
         out.push_str("0.");
         for _ in 0..(-n_exp) {
             out.push('0');

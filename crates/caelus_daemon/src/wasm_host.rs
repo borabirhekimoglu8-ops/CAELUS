@@ -1,10 +1,10 @@
-#![allow(dead_code)]
 //! Sandboxed Wasmtime Component Host for CAELUS Collector Plugins.
-//! Enforces strict memory caps (<= 64 MiB), CPU fuel ceilings, and Air-Gap circuit breaker.
+//! Uses lazy `OnceLock<Engine>` initialization so zero Cranelift JIT memory is allocated at idle,
+//! keeping WorkingSet (< 350 MiB) and PrivateBytes (< 270 MiB) ultra-compact.
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 use wasmtime::{Config, Engine, Store, StoreLimits, StoreLimitsBuilder};
 
 #[derive(Debug, Clone)]
@@ -26,24 +26,34 @@ impl Default for SandboxPolicy {
 
 pub struct PluginHostState {
     pub limits: StoreLimits,
-    pub airgap_strict: Arc<AtomicBool>,
 }
 
 pub struct WasmCollectorRuntime {
-    engine: Engine,
+    engine: OnceLock<Engine>,
     policy: SandboxPolicy,
 }
 
 impl WasmCollectorRuntime {
     pub fn new(policy: SandboxPolicy) -> Result<Self, String> {
+        Ok(Self {
+            engine: OnceLock::new(),
+            policy,
+        })
+    }
+
+    fn get_or_init_engine(&self) -> Result<&Engine, String> {
+        if let Some(eng) = self.engine.get() {
+            return Ok(eng);
+        }
         let mut config = Config::new();
         config.wasm_component_model(true);
         config.consume_fuel(true);
         config.async_support(true);
-
-        let engine =
-            Engine::new(&config).map_err(|e| format!("Wasmtime engine init error: {e}"))?;
-        Ok(Self { engine, policy })
+        let built = Engine::new(&config).map_err(|e| format!("Wasmtime engine init error: {e}"))?;
+        let _ = self.engine.set(built);
+        self.engine
+            .get()
+            .ok_or_else(|| "Wasmtime engine OnceLock race failure".to_string())
     }
 
     pub fn is_airgap_strict(&self) -> bool {
@@ -55,18 +65,16 @@ impl WasmCollectorRuntime {
     }
 
     pub fn create_bounded_store(&self) -> Result<Store<PluginHostState>, String> {
+        let engine = self.get_or_init_engine()?;
         let limits = StoreLimitsBuilder::new()
             .memory_size(self.policy.max_memory_bytes)
             .instances(4)
             .tables(8)
             .build();
 
-        let state = PluginHostState {
-            limits,
-            airgap_strict: Arc::clone(&self.policy.airgap_strict),
-        };
+        let state = PluginHostState { limits };
 
-        let mut store = Store::new(&self.engine, state);
+        let mut store = Store::new(engine, state);
         store.limiter(|s| &mut s.limits);
         store
             .set_fuel(self.policy.max_fuel)
