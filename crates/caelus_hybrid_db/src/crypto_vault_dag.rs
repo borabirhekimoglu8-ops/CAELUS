@@ -58,6 +58,7 @@ impl VaultMerkleDagNode {
 }
 
 /// Tamper-evident cryptographic local vault backed by Argon2id + AES-256-GCM + Ed25519 + BLAKE3 Merkle-DAG.
+#[derive(Clone)]
 pub struct HardenedCryptoVaultDag {
     cipher: Aes256Gcm,
     signing_key: SigningKey,
@@ -66,6 +67,16 @@ pub struct HardenedCryptoVaultDag {
 }
 
 impl HardenedCryptoVaultDag {
+    /// Clones the pre-derived Argon2id cipher and Ed25519 keypair with an empty DAG log (for fast DST iterations).
+    #[must_use]
+    pub fn from_template_for_dst(template: &Self) -> Self {
+        Self {
+            cipher: template.cipher.clone(),
+            signing_key: template.signing_key.clone(),
+            verifying_key: template.verifying_key,
+            nodes: Vec::new(),
+        }
+    }
     /// Derives a 256-bit AES-GCM key via **Argon2id** (`m=19456 KiB` or custom deterministic params)
     /// and derives a deterministic device Ed25519 signing keypair.
     pub fn new_argon2id(

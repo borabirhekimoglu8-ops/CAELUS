@@ -299,6 +299,15 @@ async fn run_daemon_cli() -> Result<(), String> {
     let wasm = WasmCollectorRuntime::new(policy)?;
     wasm.set_airgap_strict(strict_default);
 
+    // Optional WASI 0.2 ingest plugin preflight check if compiled artifact is staged locally
+    let staged_ingest_wasm = Path::new("target/wasm32-wasip2/release/caelus_plugin_ingest.wasm");
+    if staged_ingest_wasm.is_file() {
+        let _ = wasm.verify_component_binary(staged_ingest_wasm)?;
+        if std::env::var("CAELUS_PRECOMPILE_WASI").as_deref() == Ok("1") {
+            let _ = wasm.compile_verified_wasi_component(staged_ingest_wasm)?;
+        }
+    }
+
     let crypto_vault = HardenedCryptoVaultDag::new_argon2id(
         vault_secret.as_bytes(),
         b"CAELUS_CARBON_V4",

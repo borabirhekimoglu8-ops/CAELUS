@@ -105,3 +105,28 @@ impl WasmCollectorRuntime {
             .map_err(|e| format!("WASI 0.2 component validation failed: {e}"))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wasmtime_sandbox_validates_compiled_wasi02_ingest_component() -> Result<(), String> {
+        let runtime = WasmCollectorRuntime::new(SandboxPolicy::default())?;
+        assert!(runtime.is_airgap_strict());
+        let repo_root = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .and_then(Path::parent)
+            .ok_or("missing workspace root")?;
+        let wasm_path = repo_root
+            .join("target")
+            .join("wasm32-wasip2")
+            .join("release")
+            .join("caelus_plugin_ingest.wasm");
+        if wasm_path.is_file() {
+            let _component = runtime.compile_verified_wasi_component(&wasm_path)?;
+            let _store = runtime.create_bounded_store()?;
+        }
+        Ok(())
+    }
+}

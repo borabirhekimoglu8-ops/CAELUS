@@ -106,6 +106,9 @@ pub fn parse_and_validate_m45_csv_atomic(
     };
 
     let text = core::str::from_utf8(raw_bytes).map_err(|_| fail("M45_NON_UTF8"))?;
+    if !text.ends_with('\n') {
+        return Err(fail("M45_TORN_EOF_MISSING_NEWLINE"));
+    }
     let mut non_empty = text.lines().filter(|l| !l.trim().is_empty());
     let header_line = non_empty.next().ok_or_else(|| fail("M45_EMPTY_CSV"))?;
     let headers: Vec<&str> = header_line

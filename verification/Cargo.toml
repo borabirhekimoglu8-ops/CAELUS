@@ -1,0 +1,30 @@
+[package]
+name = "caelus_verification"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "CAELUS OS CARBON Formal Verification (Z3 + Kani) & 10,000-Seed Deterministic Simulation Testing (DST) Suite"
+
+[[bin]]
+name = "carbon_verify_suite"
+path = "src/bin/carbon_verify_suite.rs"
+
+[dependencies]
+caelus_core = { path = "../crates/caelus_core" }
+caelus_ingest = { path = "../crates/caelus_ingest" }
+caelus_hybrid_db = { path = "../crates/caelus_hybrid_db" }
+caelus_daemon_core = { path = "../daemon" }
+blake3.workspace = true
+hex.workspace = true
+rand.workspace = true
+rand_chacha.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }

@@ -9,6 +9,7 @@ members = [
     "crates/caelus_plugin_collector",
     "crates/caelus_plugin_ingest",
     "daemon",
+    "verification",
 ]
 
 [workspace.package]
