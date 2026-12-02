@@ -676,9 +676,11 @@ dependencies = [
  "axum",
  "caelus_assistant",
  "caelus_core",
+ "caelus_daemon_core",
  "caelus_hybrid_db",
  "caelus_ingest",
  "chrono",
+ "futures-util",
  "hex",
  "notify",
  "reqwest 0.12.28",
@@ -694,6 +696,21 @@ dependencies = [
  "tracing-subscriber",
  "uuid",
  "wasmtime",
+]
+
+[[package]]
+name = "caelus_daemon_core"
+version = "0.4.0"
+dependencies = [
+ "blake3",
+ "caelus_core",
+ "caelus_hybrid_db",
+ "chrono",
+ "hex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "uuid",
 ]
 
 [[package]]

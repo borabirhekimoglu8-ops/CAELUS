@@ -1,0 +1,17 @@
+[package]
+name = "caelus_daemon_core"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "CAELUS OS CARBON Deterministic Daemon Spine: Coalesced Snapshot (M15/M32/M36/M38/M43/M45) & Fail-Closed Inbox Watchers"
+
+[dependencies]
+caelus_core = { path = "../crates/caelus_core" }
+caelus_hybrid_db = { path = "../crates/caelus_hybrid_db" }
+blake3.workspace = true
+chrono.workspace = true
+hex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+uuid.workspace = true

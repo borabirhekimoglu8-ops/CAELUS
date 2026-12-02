@@ -1,10 +1,12 @@
-//! Sandboxed Wasmtime Component Host for CAELUS Collector Plugins.
+//! Sandboxed Wasmtime Component Host for CAELUS WASI 0.2 Ingest & Collector Plugins
+//! (`wit/caelus_ingest.wit` & `wit/caelus-collector.wit`).
 //! Uses lazy `OnceLock<Engine>` initialization so zero Cranelift JIT memory is allocated at idle,
-//! keeping WorkingSet (< 350 MiB) and PrivateBytes (< 270 MiB) ultra-compact.
+//! keeping WorkingSet (< 140 MiB) and PrivateBytes (< 100 MiB) ultra-compact.
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
+use wasmtime::component::Component;
 use wasmtime::{Config, Engine, Store, StoreLimits, StoreLimitsBuilder};
 
 #[derive(Debug, Clone)]
@@ -17,7 +19,7 @@ pub struct SandboxPolicy {
 impl Default for SandboxPolicy {
     fn default() -> Self {
         Self {
-            max_memory_bytes: 64 * 1024 * 1024,
+            max_memory_bytes: 32 * 1024 * 1024,
             max_fuel: 50_000_000,
             airgap_strict: Arc::new(AtomicBool::new(true)),
         }
@@ -93,5 +95,13 @@ impl WasmCollectorRuntime {
             ));
         }
         Ok(metadata.len())
+    }
+
+    /// Validates and compiles a WASI 0.2 Component Model `.wasm` artifact inside the sandboxed Wasmtime engine.
+    pub fn compile_verified_wasi_component(&self, wasm_path: &Path) -> Result<Component, String> {
+        let _ = self.verify_component_binary(wasm_path)?;
+        let engine = self.get_or_init_engine()?;
+        Component::from_file(engine, wasm_path)
+            .map_err(|e| format!("WASI 0.2 component validation failed: {e}"))
     }
 }

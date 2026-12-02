@@ -6,8 +6,8 @@ use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::Path;
 
-pub const MAX_WORKING_SET_MIB: f64 = 350.0;
-pub const MAX_PRIVATE_BYTES_MIB: f64 = 270.0;
+pub const MAX_WORKING_SET_MIB: f64 = 140.0;
+pub const MAX_PRIVATE_BYTES_MIB: f64 = 100.0;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -135,6 +135,9 @@ const CORE_WORKSPACE_CRATES: &[&str] = &[
     "crates/caelus_assistant/src",
     "crates/caelus_daemon/src",
     "crates/caelus_plugin_collector/src",
+    "crates/caelus_plugin_ingest/src",
+    "daemon/src",
+    "verification/src",
 ];
 
 fn forbidden_mock_markers() -> [(&'static str, String); 11] {
@@ -316,11 +319,11 @@ pub fn run_all_four_fail_closed_gates(
     }
     let gate_1 = SelfAuditGateEntry {
         gate_id: 1,
-        gate_name: "Memory Gate (WorkingSet < 350 MiB, PrivateBytes < 270 MiB)".to_string(),
+        gate_name: "Memory Gate (WorkingSet < 140 MiB, PrivateBytes < 100 MiB)".to_string(),
         status: if mem.passed { "PASS" } else { "FAIL" }.to_string(),
         passed: mem.passed,
         summary: format!(
-            "WorkingSet={:.2} MiB / 350.00 MiB, PrivateBytes={:.2} MiB / 270.00 MiB (SQLite records={}, Kuzu ports={})",
+            "WorkingSet={:.2} MiB / 140.00 MiB, PrivateBytes={:.2} MiB / 100.00 MiB (SQLite records={}, Kuzu ports={})",
             mem.working_set_mib,
             mem.private_bytes_mib,
             sqlite_records,
@@ -328,8 +331,8 @@ pub fn run_all_four_fail_closed_gates(
         ),
         violations: g1_violations,
         metrics: serde_json::json!({
-            "baseline_pre_carbon_working_set_mib": 18.70,
-            "baseline_pre_carbon_private_bytes_mib": 5.12,
+            "legacy_ceiling_working_set_mib": 350.0,
+            "legacy_ceiling_private_bytes_mib": 270.0,
             "post_carbon_working_set_mib": mem.working_set_mib,
             "post_carbon_private_bytes_mib": mem.private_bytes_mib,
             "working_set_limit_mib": MAX_WORKING_SET_MIB,
@@ -595,7 +598,7 @@ pub fn run_all_four_fail_closed_gates(
     let overall_passed = gates.iter().all(|g| g.passed) && total_violations == 0;
 
     Ok(SelfAuditMatrixReport {
-        branch: "feat/carbon-core-db-assistant".to_string(),
+        branch: "feat/carbon-deterministic-core".to_string(),
         overall_passed,
         total_violations,
         gates,

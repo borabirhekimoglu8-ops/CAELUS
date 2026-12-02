@@ -25,7 +25,10 @@ use axum::{
         Path as AxumPath, Query, State,
     },
     http::{header, HeaderMap, HeaderValue, StatusCode},
-    response::{IntoResponse, Response},
+    response::{
+        sse::{Event as SseEvent, KeepAlive, Sse},
+        IntoResponse, Response,
+    },
     routing::{get, post},
     Json, Router,
 };
@@ -35,17 +38,30 @@ use caelus_assistant::{
     LocalVoiceCommandInput,
 };
 use caelus_core::z3_formal::MaritimeActionProposal;
+use caelus_core::z3_maritime_gates::ExportMode;
+use caelus_daemon_core::coalesced_snapshot::build_coalesced_snapshot;
+use caelus_daemon_core::m38_contracts::{
+    apply_m31_redaction, scan_m38_contracts_dir, validate_m38_contract_bytes, M38ModuleSnapshot,
+};
+use caelus_daemon_core::m45_voyages::{
+    parse_and_validate_m45_csv_atomic, scan_m45_voyages_dir, PlannedCorridorScenario,
+};
 use caelus_hybrid_db::arrow_bridge::{verify_arrow_contract_conformance, SpatialIntentActionType};
+use caelus_hybrid_db::crypto_vault_dag::HardenedCryptoVaultDag;
 use caelus_hybrid_db::duckdb_engine::QueryGuardrails;
+use caelus_hybrid_db::pier_crdt::{PierCrdtNode, PierSyncPacket};
 use caelus_hybrid_db::{HybridDbPaths, HybridMaritimeKernel};
 use carbon_gates::{
     evaluate_memory_gate, run_all_four_fail_closed_gates, verify_zero_mock_and_panic_free_workspace,
 };
 use db::{VaultIngestRequest, WorldDb};
+use futures_util::stream;
 use jcs::jcs_sha256_seal;
 use mcp::{handle_mcp_rpc, McpRequest};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::collections::BTreeMap;
+use std::convert::Infallible;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -59,6 +75,9 @@ const ARROW_IPC_MIME: &str = "application/vnd.apache.arrow.stream";
 struct AppState {
     db: WorldDb,
     hybrid: Mutex<HybridMaritimeKernel>,
+    crypto_vault: Mutex<HardenedCryptoVaultDag>,
+    pier_crdt: Mutex<PierCrdtNode>,
+    scenarios: Mutex<BTreeMap<String, PlannedCorridorScenario>>,
     wasm: WasmCollectorRuntime,
     events_tx: broadcast::Sender<String>,
     inbox_dir: PathBuf,
@@ -116,12 +135,24 @@ struct OcrManifestSubmission {
     ocr_raw_text: String,
 }
 
+#[derive(Deserialize)]
+struct M38Query {
+    export_mode: Option<String>,
+}
+
 #[derive(Serialize)]
 struct HealthResponse {
     status: &'static str,
     version: &'static str,
+    branch: &'static str,
     airgap_strict: bool,
     verified_records: i64,
+    working_set_mib: f64,
+    private_bytes_mib: f64,
+    vault_head_blake3: String,
+    crdt_root_blake3: String,
+    m38_contracts_available: bool,
+    m45_voyages_available: bool,
     inbox_dir: String,
     timestamp_utc: String,
 }
@@ -207,7 +238,7 @@ async fn run_daemon_cli() -> Result<(), String> {
         println!("{}", serde_json::to_string_pretty(&mem).unwrap_or_default());
         if !mem.passed {
             return Err(format!(
-                "Memory budget exceeded: WorkingSet={} MiB (limit 350 MiB), PrivateBytes={} MiB (limit 270 MiB)",
+                "Memory budget exceeded: WorkingSet={} MiB (limit 140 MiB), PrivateBytes={} MiB (limit 100 MiB)",
                 mem.working_set_mib, mem.private_bytes_mib
             ));
         }
@@ -268,11 +299,22 @@ async fn run_daemon_cli() -> Result<(), String> {
     let wasm = WasmCollectorRuntime::new(policy)?;
     wasm.set_airgap_strict(strict_default);
 
+    let crypto_vault = HardenedCryptoVaultDag::new_argon2id(
+        vault_secret.as_bytes(),
+        b"CAELUS_CARBON_V4",
+        &[0xCAu8; 32],
+    )
+    .map_err(|e| format!("Argon2id vault initialization failed: {e}"))?;
+    let pier_crdt = PierCrdtNode::new("PIER-LOCAL-PRIMARY", 0xCAE1_0500_0000_0001);
+
     let (events_tx, _) = broadcast::channel::<String>(256);
 
     let state = Arc::new(AppState {
         db,
         hybrid: Mutex::new(hybrid_kernel),
+        crypto_vault: Mutex::new(crypto_vault),
+        pier_crdt: Mutex::new(pier_crdt),
+        scenarios: Mutex::new(BTreeMap::new()),
         wasm,
         events_tx: events_tx.clone(),
         inbox_dir: inbox_dir.clone(),
@@ -290,13 +332,55 @@ async fn run_daemon_cli() -> Result<(), String> {
                     art.size_bytes,
                     &art.detected_at_iso,
                 );
+                let mut channel_diagnostic: Option<Value> = None;
+                if art.sub_channel == "M38_CONTRACTS" && art.extension == "json" {
+                    if let Ok(raw) = std::fs::read(&art.path) {
+                        let uri = format!("USER_VAULT://inbox/contracts/{}", art.file_name);
+                        match validate_m38_contract_bytes(&raw, &uri, &art.detected_at_iso) {
+                            Ok(verified) => {
+                                if let Ok(mut vguard) = state_bg.crypto_vault.lock() {
+                                    let _ = vguard.append_signed_record(
+                                        format!("M38:{}", verified.record.contract_id),
+                                        &uri,
+                                        &art.detected_at_iso,
+                                        &raw,
+                                    );
+                                }
+                            }
+                            Err(diag) => {
+                                channel_diagnostic = serde_json::to_value(diag).ok();
+                            }
+                        }
+                    }
+                } else if art.sub_channel == "M45_VOYAGES" && art.extension == "csv" {
+                    if let Ok(raw) = std::fs::read(&art.path) {
+                        let uri = format!("USER_VAULT://inbox/voyages/{}", art.file_name);
+                        match parse_and_validate_m45_csv_atomic(&raw, &uri, &art.detected_at_iso) {
+                            Ok((rows, _)) => {
+                                if let Ok(mut vguard) = state_bg.crypto_vault.lock() {
+                                    let _ = vguard.append_signed_record(
+                                        format!("M45:{}:rows={}", art.file_name, rows.len()),
+                                        &uri,
+                                        &art.detected_at_iso,
+                                        &raw,
+                                    );
+                                }
+                            }
+                            Err(diag) => {
+                                channel_diagnostic = serde_json::to_value(diag).ok();
+                            }
+                        }
+                    }
+                }
                 let evt = json!({
                     "type": "INBOX_ARTIFACT_DETECTED",
+                    "sub_channel": art.sub_channel,
                     "file": art.file_name,
                     "extension": art.extension,
                     "size_bytes": art.size_bytes,
                     "sha256_hex": art.sha256_hex,
-                    "detected_at_iso": art.detected_at_iso
+                    "detected_at_iso": art.detected_at_iso,
+                    "diagnostic": channel_diagnostic,
                 })
                 .to_string();
                 let _ = state_bg.events_tx.send(evt);
@@ -311,8 +395,13 @@ async fn run_daemon_cli() -> Result<(), String> {
         .expose_headers([header::ETAG, header::CONTENT_DISPOSITION]);
 
     let app = Router::new()
-        // Core V4.0 endpoints
+        // Core V4.0 + CARBON Coalesced Spine endpoints
         .route("/api/health", get(health_handler))
+        .route("/api/v1/snapshot", get(coalesced_snapshot_handler))
+        .route("/api/sse", get(sse_handler))
+        .route("/api/v1/inbox/m38", get(m38_contracts_handler))
+        .route("/api/v1/inbox/m45", get(m45_voyages_handler))
+        .route("/api/v1/crdt/sync", post(crdt_sync_handler))
         .route("/api/airgap", post(airgap_handler))
         .route("/api/vault/ingest", post(ingest_handler))
         .route("/api/search", get(search_handler))
@@ -723,14 +812,197 @@ async fn v1_invariants_handler(State(state): State<Arc<AppState>>) -> Response {
 // ─────────────────────────── Core V4.0 Handlers ───────────────────────────
 
 async fn health_handler(State(state): State<Arc<AppState>>) -> Json<HealthResponse> {
+    let now_iso = chrono::Utc::now().to_rfc3339();
+    let (ws_mib, priv_mib) = evaluate_memory_gate()
+        .map(|m| (m.working_set_mib, m.private_bytes_mib))
+        .unwrap_or((0.0, 0.0));
+    let vault_head = state
+        .crypto_vault
+        .lock()
+        .map(|v| v.head_blake3())
+        .unwrap_or_default();
+    let crdt_root = state
+        .pier_crdt
+        .lock()
+        .map(|c| c.blake3_root_hex())
+        .unwrap_or_default();
+    let m38 = scan_m38_contracts_dir(&state.inbox_dir.join("contracts"), &now_iso);
+    let m45_scenarios = state
+        .scenarios
+        .lock()
+        .map(|s| s.clone())
+        .unwrap_or_default();
+    let m45 = scan_m45_voyages_dir(&state.inbox_dir.join("voyages"), &m45_scenarios, &now_iso);
+
     Json(HealthResponse {
         status: "OK",
         version: "0.4.0",
+        branch: "feat/carbon-deterministic-core",
         airgap_strict: state.wasm.is_airgap_strict(),
         verified_records: state.db.record_count(),
+        working_set_mib: ws_mib,
+        private_bytes_mib: priv_mib,
+        vault_head_blake3: vault_head,
+        crdt_root_blake3: crdt_root,
+        m38_contracts_available: m38.contracts.is_some(),
+        m45_voyages_available: m45.rows.is_some(),
         inbox_dir: state.inbox_dir.display().to_string(),
-        timestamp_utc: chrono::Utc::now().to_rfc3339(),
+        timestamp_utc: now_iso,
     })
+}
+
+async fn coalesced_snapshot_handler(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> Response {
+    let now_iso = chrono::Utc::now().to_rfc3339();
+    let vault_head = state
+        .crypto_vault
+        .lock()
+        .map(|v| v.head_blake3())
+        .unwrap_or_default();
+    let scenarios = state
+        .scenarios
+        .lock()
+        .map(|s| s.clone())
+        .unwrap_or_default();
+    let Ok(crdt_guard) = state.pier_crdt.lock() else {
+        return error_response(500, "CRDT_MUTEX_POISONED".to_string());
+    };
+    let snap = build_coalesced_snapshot(
+        &state.inbox_dir,
+        &crdt_guard,
+        &scenarios,
+        &vault_head,
+        state.wasm.is_airgap_strict(),
+        &now_iso,
+    );
+    drop(crdt_guard);
+    let val = serde_json::to_value(&snap).unwrap_or_default();
+    json_with_etag_response(&headers, &val)
+}
+
+async fn m38_contracts_handler(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Query(q): Query<M38Query>,
+) -> Response {
+    let now_iso = chrono::Utc::now().to_rfc3339();
+    let mut snap: M38ModuleSnapshot =
+        scan_m38_contracts_dir(&state.inbox_dir.join("contracts"), &now_iso);
+    if q.export_mode
+        .as_deref()
+        .is_some_and(|m| m.eq_ignore_ascii_case("AUTHORITY_TECHNICAL"))
+    {
+        if let Some(ref mut items) = snap.contracts {
+            for item in items.iter_mut() {
+                let (redacted, _) = apply_m31_redaction(item, ExportMode::AuthorityTechnical);
+                *item = redacted;
+            }
+        }
+    }
+    let val = serde_json::to_value(&snap).unwrap_or_default();
+    json_with_etag_response(&headers, &val)
+}
+
+async fn m45_voyages_handler(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Response {
+    let now_iso = chrono::Utc::now().to_rfc3339();
+    let scenarios = state
+        .scenarios
+        .lock()
+        .map(|s| s.clone())
+        .unwrap_or_default();
+    let snap = scan_m45_voyages_dir(&state.inbox_dir.join("voyages"), &scenarios, &now_iso);
+    let val = serde_json::to_value(&snap).unwrap_or_default();
+    json_with_etag_response(&headers, &val)
+}
+
+async fn crdt_sync_handler(
+    State(state): State<Arc<AppState>>,
+    Json(inbound): Json<PierSyncPacket>,
+) -> Response {
+    let Ok(mut crdt_guard) = state.pier_crdt.lock() else {
+        return error_response(500, "CRDT_MUTEX_POISONED".to_string());
+    };
+    match crdt_guard.merge_sync_packet(&inbound) {
+        Ok(updated_count) => {
+            let outbound = crdt_guard.export_sync_packet();
+            let root = crdt_guard.blake3_root_hex();
+            drop(crdt_guard);
+            let _ = state.events_tx.send(
+                json!({
+                    "type": "CRDT_PIER_MERGED",
+                    "origin_pier_id": inbound.origin_pier_id,
+                    "updated_entries": updated_count,
+                    "crdt_root_blake3": root,
+                })
+                .to_string(),
+            );
+            (
+                StatusCode::OK,
+                Json(json!({
+                    "updatedEntries": updated_count,
+                    "crdtRootBlake3": root,
+                    "syncPacket": outbound,
+                })),
+            )
+                .into_response()
+        }
+        Err(e) => error_response(422, e),
+    }
+}
+
+async fn sse_handler(
+    State(state): State<Arc<AppState>>,
+) -> Sse<impl futures_util::Stream<Item = Result<SseEvent, Infallible>>> {
+    let now_iso = chrono::Utc::now().to_rfc3339();
+    let initial_json = {
+        let vault_head = state
+            .crypto_vault
+            .lock()
+            .map(|v| v.head_blake3())
+            .unwrap_or_default();
+        let scenarios = state
+            .scenarios
+            .lock()
+            .map(|s| s.clone())
+            .unwrap_or_default();
+        if let Ok(crdt_guard) = state.pier_crdt.lock() {
+            let snap = build_coalesced_snapshot(
+                &state.inbox_dir,
+                &crdt_guard,
+                &scenarios,
+                &vault_head,
+                state.wasm.is_airgap_strict(),
+                &now_iso,
+            );
+            serde_json::to_string(&snap).unwrap_or_else(|_| "{}".to_string())
+        } else {
+            "{}".to_string()
+        }
+    };
+
+    let rx = state.events_tx.subscribe();
+    let stream_state = (Some(initial_json), rx);
+    let event_stream = stream::unfold(stream_state, |(mut first, mut sub)| async move {
+        if let Some(init_payload) = first.take() {
+            let evt = SseEvent::default()
+                .event("coalesced_snapshot")
+                .data(init_payload);
+            return Some((Ok(evt), (None, sub)));
+        }
+        loop {
+            match sub.recv().await {
+                Ok(msg) => {
+                    let evt = SseEvent::default().event("delta").data(msg);
+                    return Some((Ok(evt), (None, sub)));
+                }
+                Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                Err(broadcast::error::RecvError::Closed) => return None,
+            }
+        }
+    });
+    Sse::new(event_stream).keep_alive(KeepAlive::default())
 }
 
 async fn airgap_handler(

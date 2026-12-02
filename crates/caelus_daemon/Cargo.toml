@@ -13,7 +13,9 @@ caelus_core = { path = "../caelus_core" }
 caelus_ingest = { path = "../caelus_ingest" }
 caelus_hybrid_db = { path = "../caelus_hybrid_db" }
 caelus_assistant = { path = "../caelus_assistant" }
+caelus_daemon_core = { path = "../../daemon" }
 axum = { version = "0.8", features = ["ws", "json"] }
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 tokio = { version = "1.42", features = ["rt-multi-thread", "macros", "sync", "time", "signal", "fs"] }
 tower-http = { version = "0.6", features = ["cors"] }
 serde.workspace = true

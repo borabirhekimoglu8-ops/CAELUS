@@ -1,4 +1,4 @@
-//! Live Field-Data Inbox Watcher (USER_VAULT priority).
+//! Live Field-Data Inbox Watcher (`USER_VAULT` priority, `M36` / `M38` / `M45`).
 
 use notify::{Config, Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use sha2::{Digest, Sha256};
@@ -8,12 +8,15 @@ use std::sync::Arc;
 use tokio::sync::{mpsc, Mutex};
 use tracing::{info, warn};
 
-const ALLOWED_EXTENSIONS: &[&str] = &["csv", "xlsx", "pdf", "nmea", "glb", "json", "parquet"];
+const ALLOWED_EXTENSIONS: &[&str] = &[
+    "csv", "xlsx", "pdf", "nmea", "glb", "json", "parquet", "ics",
+];
 
 #[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub struct InboxArtifact {
     pub path: PathBuf,
+    pub sub_channel: &'static str,
     pub file_name: String,
     pub extension: String,
     pub size_bytes: u64,
@@ -29,10 +32,36 @@ pub fn sha256_file(path: &Path) -> Result<(String, u64), std::io::Error> {
     Ok((hex::encode(hasher.finalize()), size))
 }
 
+fn classify_sub_channel(path: &Path) -> &'static str {
+    let Some(parent_name) = path
+        .parent()
+        .and_then(|p| p.file_name())
+        .and_then(|n| n.to_str())
+    else {
+        return "GENERAL";
+    };
+    if parent_name.eq_ignore_ascii_case("contracts") {
+        "M38_CONTRACTS"
+    } else if parent_name.eq_ignore_ascii_case("voyages") {
+        "M45_VOYAGES"
+    } else if parent_name.eq_ignore_ascii_case("events") {
+        "M36_EVENTS"
+    } else {
+        "GENERAL"
+    }
+}
+
 pub fn spawn_inbox_watcher(inbox_dir: PathBuf) -> Result<mpsc::Receiver<InboxArtifact>, String> {
-    if !inbox_dir.exists() {
-        std::fs::create_dir_all(&inbox_dir)
-            .map_err(|e| format!("Failed to create inbox dir '{}': {e}", inbox_dir.display()))?;
+    for sub in ["", "contracts", "voyages", "events"] {
+        let dir = if sub.is_empty() {
+            inbox_dir.clone()
+        } else {
+            inbox_dir.join(sub)
+        };
+        if !dir.exists() {
+            std::fs::create_dir_all(&dir)
+                .map_err(|e| format!("Failed to create inbox dir '{}': {e}", dir.display()))?;
+        }
     }
 
     let (tx, rx) = mpsc::channel::<InboxArtifact>(128);
@@ -48,10 +77,10 @@ pub fn spawn_inbox_watcher(inbox_dir: PathBuf) -> Result<mpsc::Receiver<InboxArt
     .map_err(|e| format!("Watcher init error: {e}"))?;
 
     watcher
-        .watch(&inbox_dir, RecursiveMode::NonRecursive)
+        .watch(&inbox_dir, RecursiveMode::Recursive)
         .map_err(|e| format!("Watch failed on '{}': {e}", inbox_dir.display()))?;
 
-    info!(dir = %inbox_dir.display(), "CAELUS live inbox watcher armed (USER_VAULT priority)");
+    info!(dir = %inbox_dir.display(), "CAELUS recursive inbox watcher armed (M38 contracts / M45 voyages / M36 events)");
 
     tokio::spawn(async move {
         let _keep_watcher = watcher;
@@ -87,6 +116,7 @@ pub fn spawn_inbox_watcher(inbox_dir: PathBuf) -> Result<mpsc::Receiver<InboxArt
                             continue;
                         }
                         let artifact = InboxArtifact {
+                            sub_channel: classify_sub_channel(&path),
                             path: path.clone(),
                             file_name,
                             extension: ext,
