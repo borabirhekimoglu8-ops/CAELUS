@@ -129,13 +129,18 @@ pub struct ZeroMockAuditReport {
 }
 
 const CORE_WORKSPACE_CRATES: &[&str] = &[
+    "crates/caelus_spark_gate/src",
     "crates/caelus_core/src",
+    "crates/caelus_vault/src",
+    "crates/caelus_glb_forge/src",
+    "crates/caelus_mcp_fleet/src",
     "crates/caelus_ingest/src",
     "crates/caelus_hybrid_db/src",
     "crates/caelus_assistant/src",
     "crates/caelus_daemon/src",
     "crates/caelus_plugin_collector/src",
     "crates/caelus_plugin_ingest/src",
+    "crates/caelus_plugin_glb_forge/src",
     "daemon/src",
     "verification/src",
 ];

@@ -1,0 +1,33 @@
+[
+{
+  "name": "Caelus_Safety_Gate.Millimeters",
+  "location": "caelus_safety_gate.ads:10:12",
+  "Object_Size": 64,
+  "Value_Size": 20,
+  "Alignment": 8
+}
+,
+{
+  "name": "Caelus_Safety_Gate.Signed_Mm",
+  "location": "caelus_safety_gate.ads:11:12",
+  "Object_Size": 64,
+  "Value_Size": 23,
+  "Alignment": 8
+}
+,
+{
+  "name": "Caelus_Safety_Gate.Centi_Knots",
+  "location": "caelus_safety_gate.ads:12:12",
+  "Object_Size": 32,
+  "Value_Size": 14,
+  "Alignment": 4
+}
+,
+{
+  "name": "Caelus_Safety_Gate.Milli_Nm",
+  "location": "caelus_safety_gate.ads:13:12",
+  "Object_Size": 32,
+  "Value_Size": 17,
+  "Alignment": 4
+}
+]

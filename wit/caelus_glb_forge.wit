@@ -1,0 +1,54 @@
+package caelus:glb-forge@0.2.0;
+
+interface types {
+    enum hull-archetype {
+        hsc-catamaran,
+        ropax-ferry,
+        monohull-pax,
+        tug-pilot,
+        cargo-tanker,
+    }
+
+    record vessel-dimensions {
+        loa-mm: u64,
+        beam-mm: u64,
+        draft-mm: u64,
+        archetype: hull-archetype,
+        flip-bow-z: bool,
+        brand-color-hex: string,
+    }
+
+    record forged-glb-output {
+        glb-bytes: list<u8>,
+        triangle-count: u32,
+        sha256-hex: string,
+        generation-ms: u32,
+    }
+
+    variant forge-error {
+        invalid-dimensions(string),
+        silhouette-extraction-failed(string),
+        mesh-budget-exceeded(u32),
+    }
+}
+
+interface forge-engine {
+    use types.{vessel-dimensions, forged-glb-output, forge-error};
+
+    /// Pure CPU Silhouette-Guided Naval Lofting + Projective UV Baking (< 1s, < 250 KB)
+    forge-from-photo: func(
+        photo-rgba: list<u8>,
+        width: u32,
+        height: u32,
+        dims: vessel-dimensions
+    ) -> result<forged-glb-output, forge-error>;
+
+    /// Deterministic fallback when no photo is provided
+    forge-parametric-only: func(
+        dims: vessel-dimensions
+    ) -> result<forged-glb-output, forge-error>;
+}
+
+world caelus-glb-forge-plugin {
+    export forge-engine;
+}

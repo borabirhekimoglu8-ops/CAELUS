@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://caelusmaritime.dev/schemas/company-profile-v1.json",
+  "title": "CAELUS Company Profile (Empty-Start Multi-Tenant Vault)",
+  "type": "object",
+  "required": [
+    "companyId",
+    "legalName",
+    "brandColorHex",
+    "homePortUnLocode",
+    "createdAtIso"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "companyId": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{3,48}$"
+    },
+    "legalName": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 120
+    },
+    "shortCode": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 12
+    },
+    "brandColorHex": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$"
+    },
+    "accentColorHex": {
+      "type": "string",
+      "pattern": "^#[0-9A-Fa-f]{6}$"
+    },
+    "homePortUnLocode": {
+      "type": "string",
+      "pattern": "^[A-Z]{2}[A-Z2-9]{3}$"
+    },
+    "logoAssetSha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "agencyLicenseNo": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "createdAtIso": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

@@ -11,6 +11,7 @@
 mod agencies_sof;
 mod carbon_gates;
 mod db;
+mod fleet_api;
 mod inbox_watcher;
 mod jcs;
 mod mcp;
@@ -51,10 +52,15 @@ use caelus_hybrid_db::crypto_vault_dag::HardenedCryptoVaultDag;
 use caelus_hybrid_db::duckdb_engine::QueryGuardrails;
 use caelus_hybrid_db::pier_crdt::{PierCrdtNode, PierSyncPacket};
 use caelus_hybrid_db::{HybridDbPaths, HybridMaritimeKernel};
+use caelus_vault::fleet_vault::EmptyStartFleetVault;
 use carbon_gates::{
     evaluate_memory_gate, run_all_four_fail_closed_gates, verify_zero_mock_and_panic_free_workspace,
 };
 use db::{VaultIngestRequest, WorldDb};
+use fleet_api::{
+    create_company_handler, forge_glb_handler, get_vessel_model_asset_handler,
+    list_companies_handler, list_vessels_handler, rapids_status_handler, register_vessel_handler,
+};
 use futures_util::stream;
 use jcs::jcs_sha256_seal;
 use mcp::{handle_mcp_rpc, McpRequest};
@@ -72,10 +78,11 @@ use wasm_host::{SandboxPolicy, WasmCollectorRuntime};
 
 const ARROW_IPC_MIME: &str = "application/vnd.apache.arrow.stream";
 
-struct AppState {
+pub(crate) struct AppState {
     db: WorldDb,
     hybrid: Mutex<HybridMaritimeKernel>,
     crypto_vault: Mutex<HardenedCryptoVaultDag>,
+    fleet_vault: Mutex<EmptyStartFleetVault>,
     pier_crdt: Mutex<PierCrdtNode>,
     scenarios: Mutex<BTreeMap<String, PlannedCorridorScenario>>,
     wasm: WasmCollectorRuntime,
@@ -314,6 +321,12 @@ async fn run_daemon_cli() -> Result<(), String> {
         &[0xCAu8; 32],
     )
     .map_err(|e| format!("Argon2id vault initialization failed: {e}"))?;
+    let user_vault_dir = PathBuf::from(
+        std::env::var("CAELUS_USER_VAULT_DIR")
+            .unwrap_or_else(|_| data_dir.join("user_vault").to_string_lossy().into_owned()),
+    );
+    let fleet_vault = EmptyStartFleetVault::open(&user_vault_dir, vault_secret.as_bytes())
+        .map_err(|e| format!("EmptyStartFleetVault initialization failed: {e}"))?;
     let pier_crdt = PierCrdtNode::new("PIER-LOCAL-PRIMARY", 0xCAE1_0500_0000_0001);
 
     let (events_tx, _) = broadcast::channel::<String>(256);
@@ -322,6 +335,7 @@ async fn run_daemon_cli() -> Result<(), String> {
         db,
         hybrid: Mutex::new(hybrid_kernel),
         crypto_vault: Mutex::new(crypto_vault),
+        fleet_vault: Mutex::new(fleet_vault),
         pier_crdt: Mutex::new(pier_crdt),
         scenarios: Mutex::new(BTreeMap::new()),
         wasm,
@@ -401,7 +415,12 @@ async fn run_daemon_cli() -> Result<(), String> {
         .allow_origin(Any)
         .allow_methods(Any)
         .allow_headers(Any)
-        .expose_headers([header::ETAG, header::CONTENT_DISPOSITION]);
+        .expose_headers([
+            header::ETAG,
+            header::CONTENT_DISPOSITION,
+            header::HeaderName::from_static("x-caelus-glb-sha256"),
+            header::HeaderName::from_static("x-caelus-provenance"),
+        ]);
 
     let app = Router::new()
         // Core V4.0 + CARBON Coalesced Spine endpoints
@@ -416,6 +435,21 @@ async fn run_daemon_cli() -> Result<(), String> {
         .route("/api/search", get(search_handler))
         .route("/api/stream", get(ws_handler))
         .route("/mcp", post(mcp_handler))
+        // Empty-Start Fleet Vault & Adaptive Photo-to-GLB / OpenUSD Forge endpoints
+        .route(
+            "/api/fleet/companies",
+            get(list_companies_handler).post(create_company_handler),
+        )
+        .route("/api/fleet/forge-glb", post(forge_glb_handler))
+        .route(
+            "/api/fleet/vessels",
+            get(list_vessels_handler).post(register_vessel_handler),
+        )
+        .route(
+            "/api/fleet/models/{asset}",
+            get(get_vessel_model_asset_handler),
+        )
+        .route("/api/lakehouse/rapids-status", get(rapids_status_handler))
         // OpenAPI 3.1.0 Global Agencies & BIMCO SOF endpoints
         .route("/api/v1/agencies", get(v1_list_agencies_handler))
         .route("/api/v1/agencies/ingest", post(v1_ingest_agencies_handler))

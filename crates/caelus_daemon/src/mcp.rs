@@ -87,6 +87,22 @@ pub fn handle_mcp_rpc(
                     {
                         "name": "wasm_sandbox_check",
                         "description": "Verify collector WASM sandbox fuel/memory limits or inspect a staged component binary."
+                    },
+                    {
+                        "name": "forge_vessel_glb_and_usd",
+                        "description": "Adaptive CPU/TensorRT Photo-to-GLB + NVIDIA OpenUSD (.usda/.usdc) vessel forge (<1s CPU, <150ms TensorRT)."
+                    },
+                    {
+                        "name": "verify_ada_spark_safety_gate",
+                        "description": "Invokes formally proven Ada SPARK C-ABI micro-kernel (GNATprove Silver/Gold) for Berth UKC, COLREGs Rule 19 & IMO."
+                    },
+                    {
+                        "name": "run_spark_rapids_ais_batch",
+                        "description": "Triggers offline Apache Spark (+ optional NVIDIA RAPIDS GPU) Parquet aggregation for multi-season AIS/manifest data."
+                    },
+                    {
+                        "name": "audit_and_purge_legacy_mocks",
+                        "description": "Scans workspace for hardcoded demo fleets, static ship coordinates, primitive box meshes, and >50MB junk artifacts."
                     }
                 ]
             })),
@@ -215,6 +231,41 @@ pub fn handle_mcp_rpc(
                             result: Some(json!({ "sandbox_store_ready": store_ok })),
                             error: None,
                         }
+                    }
+                }
+                other @ ("forge_vessel_glb_and_usd"
+                | "forge_vessel_glb"
+                | "verify_ada_spark_safety_gate"
+                | "validate_imo_and_berth_envelope"
+                | "validate_imo_and_ukc"
+                | "upsert_company_profile"
+                | "run_spark_rapids_ais_batch"
+                | "audit_and_purge_legacy_mocks"
+                | "audit_legacy_mocks") => {
+                    let root =
+                        std::env::current_dir().unwrap_or_else(|_| Path::new(".").to_path_buf());
+                    let vault_dir = root.join("data").join("user_vault");
+                    let secret = std::env::var("CAELUS_VAULT_KEY")
+                        .unwrap_or_else(|_| "CAELUS-OFFLINE-LOCAL-DEVICE-KEY-V4".into());
+                    match caelus_mcp_fleet::execute_fleet_mcp_tool(
+                        other,
+                        &args,
+                        &root,
+                        &vault_dir,
+                        secret.as_bytes(),
+                    ) {
+                        Ok(val) => McpResponse {
+                            jsonrpc: "2.0",
+                            id: req.id,
+                            result: Some(val),
+                            error: None,
+                        },
+                        Err(e) => McpResponse {
+                            jsonrpc: "2.0",
+                            id: req.id,
+                            result: None,
+                            error: Some(json!({ "code": -32000, "message": e })),
+                        },
                     }
                 }
                 _ => McpResponse {

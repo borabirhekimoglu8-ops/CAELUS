@@ -6,6 +6,7 @@ publish = false
 description = "CAELUS OS Pure-Rust Synchronous & Headless Neuro-Symbolic Kernel"
 
 [dependencies]
+caelus_spark_gate = { path = "../caelus_spark_gate" }
 blake3.workspace = true
 sha2.workspace = true
 hex.workspace = true

@@ -3,14 +3,22 @@ name = "caelus_verification"
 version.workspace = true
 edition.workspace = true
 publish = false
-description = "CAELUS OS CARBON Formal Verification (Z3 + Kani) & 10,000-Seed Deterministic Simulation Testing (DST) Suite"
+description = "CAELUS OS CARBON Formal Verification (TLA+/TLC + Lean 4 + Z3 + Kani + libcrux KATs) & 10,000-Seed DST Suite"
 
 [[bin]]
 name = "carbon_verify_suite"
 path = "src/bin/carbon_verify_suite.rs"
 
+[[bin]]
+name = "nvidia_spark_verify_suite"
+path = "src/bin/nvidia_spark_verify_suite.rs"
+
 [dependencies]
+caelus_spark_gate = { path = "../crates/caelus_spark_gate" }
 caelus_core = { path = "../crates/caelus_core" }
+caelus_vault = { path = "../crates/caelus_vault", features = ["pq-hybrid"] }
+caelus_glb_forge = { path = "../crates/caelus_glb_forge" }
+caelus_mcp_fleet = { path = "../crates/caelus_mcp_fleet" }
 caelus_ingest = { path = "../crates/caelus_ingest" }
 caelus_hybrid_db = { path = "../crates/caelus_hybrid_db" }
 caelus_daemon_core = { path = "../daemon" }

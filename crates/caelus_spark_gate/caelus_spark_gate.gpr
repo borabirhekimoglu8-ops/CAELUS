@@ -1,0 +1,13 @@
+project Caelus_Spark_Gate is
+   for Languages use ("Ada");
+   for Source_Dirs use ("ada");
+   for Object_Dir use "obj";
+
+   package Compiler is
+      for Default_Switches ("Ada") use ("-gnat2012", "-O3", "-gnatwa", "-gnatp");
+   end Compiler;
+
+   package Prove is
+      for Proof_Switches ("Ada") use ("--level=2", "--warnings=error");
+   end Prove;
+end Caelus_Spark_Gate;

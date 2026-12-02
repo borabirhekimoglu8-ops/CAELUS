@@ -1,16 +1,13 @@
-//! CARBON Z3 SMT Fail-Closed Maritime Invariants (`03_VERIFICATION_AND_DST_SPEC.md` §1).
+//! CARBON Z3 SMT Fail-Closed Maritime Invariants (`03_VERIFICATION_AND_DST_SPEC.md` §1 &
+//! `00_MASTER_PROMPT_CARBON_FORMAL_RD.md` Hard Constraint 4 — Exact Fixed-Point `QF_LIA`).
 //!
-//! Pre-compiled incremental Z3 constraint evaluator enforcing `< 8 ms` gate latency and
-//! emitting strongly-typed [`DiagnosticEvent`] records with zero raw English prose:
-//! 1. Berth Geometric & UKC Safety (`M19`, `M40`)
-//! 2. COLREGs Rule 19 Restricted Visibility (`M13`, `M17`)
-//! 3. STCW Watchkeeping Fatigue (`M11`)
-//! 4. Passenger & Vehicle Capacity Envelope (`M07`, `M09`)
-//! 5. Commercial Secret Redaction Gate (`M31`)
-//! 6. Customs / Manifest Cutoff & Cross-Border Jurisdiction Gate (`M20`, `M33`, `M34`)
+//! Quantizes all raw boundary IEEE-754 inputs into exact fixed-point integer units
+//! (`millimeters`, `centi_knots`, `milli_nm`, `tenths_of_hour`) BEFORE asserting SMT-LIB2
+//! Linear Integer Arithmetic (`QF_LIA`) constraints, eliminating IEEE-754 float rounding/NaN
+//! unsoundness while enforcing `< 8 ms` gate latency and zero raw English prose.
 
 use crate::diagnostics::{CaelusDiagnostic, DiagnosticEvent, ProvenanceEnvelope};
-use crate::kani_harnesses::compute_effective_ukc_m;
+use crate::fixed_point::{CentiKnots, MilliNauticalMiles, Millimeters, TenthsOfHour};
 use crate::z3_formal::{NamedSmtConstraint, Z3FormalVerdict, Z3IncrementalSolver};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -18,6 +15,10 @@ use sha2::{Digest, Sha256};
 pub const COLREG_RULE19_VISIBILITY_THRESHOLD_NM: f64 = 2.0;
 pub const COLREG_SAFE_SPEED_FACTOR: f64 = 0.85;
 pub const STCW_DAILY_NAV_LIMIT_HOURS: f64 = 11.0;
+
+pub const COLREG_RULE19_VISIBILITY_MNM: u32 = 2_000;
+pub const STCW_DAILY_NAV_LIMIT_TENTHS_HR: u32 = 110;
+pub const MAX_DAILY_NAV_TENTHS_HR: u32 = 240;
 
 pub const RULE_M19_BERTH_LOA: &str = "INV_M19_BERTH_LOA";
 pub const RULE_M19_BERTH_BEAM: &str = "INV_M19_BERTH_BEAM";
@@ -88,7 +89,8 @@ pub struct MaritimeGateVerdict {
     pub diagnostics: Vec<DiagnosticEvent>,
 }
 
-/// Evaluates all CARBON Z3 SMT fail-closed operational invariants inside an isolated `push()`/`pop()` frame.
+/// Evaluates all CARBON Z3 SMT fail-closed operational invariants inside an isolated `push()`/`pop()` frame
+/// over exact fixed-point integer units (`QF_LIA`).
 pub fn verify_operational_plan_z3(
     solver: &mut Z3IncrementalSolver,
     plan: &CarbonOperationalPlanInput,
@@ -97,10 +99,11 @@ pub fn verify_operational_plan_z3(
     let canonical_bytes = serde_json::to_vec(plan).unwrap_or_default();
     let payload_sha = hex::encode(Sha256::digest(&canonical_bytes));
     let make_prov = |rule_id: &str| ProvenanceEnvelope {
-        source_uri: "Z3_KERNEL://maritime_invariants".to_string(),
+        source_uri: "Z3_KERNEL://maritime_invariants_qf_lia".to_string(),
         observed_at_iso: observed_at_iso.to_string(),
         sha256: payload_sha.clone(),
         formula_chain: vec![
+            "caelus_core::fixed_point::quantize_boundary".to_string(),
             "caelus_core::z3_maritime_gates::verify_operational_plan_z3".to_string(),
             rule_id.to_string(),
         ],
@@ -109,16 +112,18 @@ pub fn verify_operational_plan_z3(
     let mut diagnostics = Vec::new();
     solver.push();
 
-    // 1a. M19 Berth LOA: vessel.loa_m <= berth.max_loa_m
-    let loa_ok = plan.vessel_loa_m.is_finite()
-        && plan.berth_max_loa_m.is_finite()
-        && plan.vessel_loa_m > 0.0
-        && plan.vessel_loa_m <= plan.berth_max_loa_m + 1e-9;
+    // 1a. M19 Berth LOA (Exact millimeters): 0 < vessel_loa_mm <= berth_max_loa_mm
+    let loa_mm = Millimeters::from_meters(plan.vessel_loa_m);
+    let max_loa_mm = Millimeters::from_meters(plan.berth_max_loa_m);
+    let (loa_ok, loa_smt) = match (loa_mm, max_loa_mm) {
+        (Ok(Millimeters(v)), Ok(Millimeters(m))) => (v > 0 && v <= m, format!("(<= {v} {m})")),
+        _ => (false, "false".to_string()),
+    };
     solver.assert_named(NamedSmtConstraint {
         rule_id: RULE_M19_BERTH_LOA.to_string(),
-        smt2_expr: format!("(<= {:.4} {:.4})", plan.vessel_loa_m, plan.berth_max_loa_m),
+        smt2_expr: loa_smt,
         satisfied: loa_ok,
-        parameter_name: "vessel.loa_m".to_string(),
+        parameter_name: "vessel_loa_mm".to_string(),
         observed_value: plan.vessel_loa_m,
         limit_value: plan.berth_max_loa_m,
     });
@@ -134,19 +139,18 @@ pub fn verify_operational_plan_z3(
         ));
     }
 
-    // 1b. M19 Berth Beam: vessel.beam_m <= berth.max_beam_m
-    let beam_ok = plan.vessel_beam_m.is_finite()
-        && plan.berth_max_beam_m.is_finite()
-        && plan.vessel_beam_m > 0.0
-        && plan.vessel_beam_m <= plan.berth_max_beam_m + 1e-9;
+    // 1b. M19 Berth Beam (Exact millimeters): 0 < vessel_beam_mm <= berth_max_beam_mm
+    let beam_mm = Millimeters::from_meters(plan.vessel_beam_m);
+    let max_beam_mm = Millimeters::from_meters(plan.berth_max_beam_m);
+    let (beam_ok, beam_smt) = match (beam_mm, max_beam_mm) {
+        (Ok(Millimeters(v)), Ok(Millimeters(m))) => (v > 0 && v <= m, format!("(<= {v} {m})")),
+        _ => (false, "false".to_string()),
+    };
     solver.assert_named(NamedSmtConstraint {
         rule_id: RULE_M19_BERTH_BEAM.to_string(),
-        smt2_expr: format!(
-            "(<= {:.4} {:.4})",
-            plan.vessel_beam_m, plan.berth_max_beam_m
-        ),
+        smt2_expr: beam_smt,
         satisfied: beam_ok,
-        parameter_name: "vessel.beam_m".to_string(),
+        parameter_name: "vessel_beam_mm".to_string(),
         observed_value: plan.vessel_beam_m,
         limit_value: plan.berth_max_beam_m,
     });
@@ -162,38 +166,43 @@ pub fn verify_operational_plan_z3(
         ));
     }
 
-    // 1c. M40 UKC Safety: (min_port_depth_m - vessel.draft_m - squat_m - wave_heave_m) >= required_min_ukc_m
-    let effective_ukc_opt = compute_effective_ukc_m(
-        plan.min_port_depth_m,
-        plan.vessel_draft_m,
-        plan.squat_m,
-        plan.wave_heave_m,
-    );
-    let req_ukc_valid = plan.required_min_ukc_m.is_finite() && plan.required_min_ukc_m >= 0.0;
-    let ukc_ok = match effective_ukc_opt {
-        Some(eff) if req_ukc_valid => eff + 1e-9 >= plan.required_min_ukc_m,
-        _ => false,
-    };
-    let eff_ukc_val = effective_ukc_opt.unwrap_or(-1.0);
+    // 1c. M40 UKC Safety (Exact signed millimeters):
+    // (port_depth_mm - draft_mm - squat_mm - wave_heave_mm) >= min_ukc_mm
+    let depth_mm = Millimeters::from_meters(plan.min_port_depth_m);
+    let draft_mm = Millimeters::from_meters(plan.vessel_draft_m);
+    let squat_mm = Millimeters::from_meters(plan.squat_m);
+    let heave_mm = Millimeters::from_meters(plan.wave_heave_m);
+    let min_ukc_mm = Millimeters::from_meters(plan.required_min_ukc_m);
+
+    let (ukc_ok, eff_ukc_m_report, ukc_smt) =
+        match (depth_mm, draft_mm, squat_mm, heave_mm, min_ukc_mm) {
+            (
+                Ok(Millimeters(dp)),
+                Ok(Millimeters(dr)),
+                Ok(Millimeters(sq)),
+                Ok(Millimeters(hv)),
+                Ok(Millimeters(req)),
+            ) if dp > 0 && dr >= 0 && sq >= 0 && hv >= 0 && req >= 0 => {
+                let eff_mm = i128::from(dp) - i128::from(dr) - i128::from(sq) - i128::from(hv);
+                let ok = eff_mm >= i128::from(req);
+                let eff_m = (eff_mm as f64) / 1_000.0;
+                let smt = format!("(>= (- {dp} {dr} {sq} {hv}) {req})");
+                (ok, eff_m, smt)
+            }
+            _ => (false, -1.0, "false".to_string()),
+        };
     solver.assert_named(NamedSmtConstraint {
         rule_id: RULE_M40_UKC_SAFETY.to_string(),
-        smt2_expr: format!(
-            "(>= (- {:.4} {:.4} {:.4} {:.4}) {:.4})",
-            plan.min_port_depth_m,
-            plan.vessel_draft_m,
-            plan.squat_m,
-            plan.wave_heave_m,
-            plan.required_min_ukc_m
-        ),
+        smt2_expr: ukc_smt,
         satisfied: ukc_ok,
-        parameter_name: "effective_ukc_m".to_string(),
-        observed_value: eff_ukc_val,
+        parameter_name: "effective_ukc_mm".to_string(),
+        observed_value: eff_ukc_m_report,
         limit_value: plan.required_min_ukc_m,
     });
     if !ukc_ok {
         diagnostics.push(DiagnosticEvent::from_diagnostic(
             CaelusDiagnostic::Z3UkcBelowMinimum {
-                effective_ukc_m: eff_ukc_val,
+                effective_ukc_m: eff_ukc_m_report,
                 required_min_ukc_m: plan.required_min_ukc_m,
                 port_unlocode: plan.port_unlocode.clone(),
             },
@@ -201,52 +210,61 @@ pub fn verify_operational_plan_z3(
         ));
     }
 
-    // 2. COLREGs Rule 19 Restricted Visibility (M13, M17):
-    // (visibility_nm < 2.0) => (effective_speed_kn <= recommended_speed_kn * 0.85)
-    let safe_speed_cap = plan.recommended_speed_kn * COLREG_SAFE_SPEED_FACTOR;
-    let vis_inputs_ok = plan.visibility_nm.is_finite()
-        && plan.visibility_nm >= 0.0
-        && plan.recommended_speed_kn.is_finite()
-        && plan.recommended_speed_kn >= 0.0
-        && plan.effective_speed_kn.is_finite()
-        && plan.effective_speed_kn >= 0.0;
-    let colreg_ok = vis_inputs_ok
-        && (plan.visibility_nm >= COLREG_RULE19_VISIBILITY_THRESHOLD_NM
-            || plan.effective_speed_kn <= safe_speed_cap + 1e-9);
+    // 2. COLREGs Rule 19 Restricted Visibility (Exact integer ratio):
+    // visibility_milli_nm < 2000 => safe_speed_ckn * 100 <= rec_speed_ckn * 85
+    let vis_mnm = MilliNauticalMiles::from_nm(plan.visibility_nm);
+    let rec_ckn = CentiKnots::from_knots(plan.recommended_speed_kn);
+    let eff_ckn = CentiKnots::from_knots(plan.effective_speed_kn);
+    let (colreg_ok, safe_cap_kn, colreg_smt) = match (vis_mnm, rec_ckn, eff_ckn) {
+        (Ok(MilliNauticalMiles(v)), Ok(CentiKnots(r)), Ok(CentiKnots(s))) => {
+            let ok = v >= COLREG_RULE19_VISIBILITY_MNM || u64::from(s) * 100 <= u64::from(r) * 85;
+            let cap_kn = ((u64::from(r) * 85) as f64) / 10_000.0;
+            let smt =
+                format!("(=> (< {v} {COLREG_RULE19_VISIBILITY_MNM}) (<= (* {s} 100) (* {r} 85)))");
+            (ok, cap_kn, smt)
+        }
+        _ => (
+            false,
+            plan.recommended_speed_kn * COLREG_SAFE_SPEED_FACTOR,
+            "false".to_string(),
+        ),
+    };
     solver.assert_named(NamedSmtConstraint {
         rule_id: RULE_M13_M17_COLREG_R19.to_string(),
-        smt2_expr: format!(
-            "(=> (< {:.4} 2.0) (<= {:.4} (* {:.4} 0.85)))",
-            plan.visibility_nm, plan.effective_speed_kn, plan.recommended_speed_kn
-        ),
+        smt2_expr: colreg_smt,
         satisfied: colreg_ok,
-        parameter_name: "effective_speed_kn".to_string(),
+        parameter_name: "safe_speed_ckn".to_string(),
         observed_value: plan.effective_speed_kn,
-        limit_value: safe_speed_cap,
+        limit_value: safe_cap_kn,
     });
     if !colreg_ok {
         diagnostics.push(DiagnosticEvent::from_diagnostic(
             CaelusDiagnostic::ColregRule19Visibility {
                 visibility_nm: plan.visibility_nm,
                 threshold_nm: COLREG_RULE19_VISIBILITY_THRESHOLD_NM,
-                recommended_safe_speed_kn: safe_speed_cap,
+                recommended_safe_speed_kn: safe_cap_kn,
             },
             make_prov(RULE_M13_M17_COLREG_R19),
         ));
     }
 
-    // 3. STCW Watchkeeping Fatigue (M11):
-    // (daily_navigation_hours > 11.0) => (assigned_bridge_watches >= 2)
-    let stcw_ok = plan.daily_navigation_hours.is_finite()
-        && (0.0..=24.0).contains(&plan.daily_navigation_hours)
-        && (plan.daily_navigation_hours <= STCW_DAILY_NAV_LIMIT_HOURS
-            || plan.assigned_bridge_watches >= 2);
+    // 3. STCW Watchkeeping Fatigue (Exact tenths of hour):
+    // daily_nav_tenths_hr > 110 => assigned_bridge_watches >= 2
+    let nav_tenths = TenthsOfHour::from_hours(plan.daily_navigation_hours);
+    let (stcw_ok, stcw_smt) = match nav_tenths {
+        Ok(TenthsOfHour(h)) if h <= MAX_DAILY_NAV_TENTHS_HR => {
+            let ok = h <= STCW_DAILY_NAV_LIMIT_TENTHS_HR || plan.assigned_bridge_watches >= 2;
+            let smt = format!(
+                "(=> (> {h} {STCW_DAILY_NAV_LIMIT_TENTHS_HR}) (>= {} 2))",
+                plan.assigned_bridge_watches
+            );
+            (ok, smt)
+        }
+        _ => (false, "false".to_string()),
+    };
     solver.assert_named(NamedSmtConstraint {
         rule_id: RULE_M11_STCW_WATCH.to_string(),
-        smt2_expr: format!(
-            "(=> (> {:.4} 11.0) (>= {} 2))",
-            plan.daily_navigation_hours, plan.assigned_bridge_watches
-        ),
+        smt2_expr: stcw_smt,
         satisfied: stcw_ok,
         parameter_name: "assigned_bridge_watches".to_string(),
         observed_value: f64::from(plan.assigned_bridge_watches),
@@ -291,7 +309,6 @@ pub fn verify_operational_plan_z3(
     });
 
     // 5. Commercial Secret Redaction Gate (M31):
-    // (export_mode == AUTHORITY_TECHNICAL) => (forall field in commercial_secret_fields: field.is_redacted == true)
     let unredacted_secrets = if plan.export_mode == ExportMode::AuthorityTechnical {
         plan.commercial_secret_fields
             .iter()
@@ -406,11 +423,11 @@ mod tests {
         assert!(ok_res.elapsed_micros < 8_000);
 
         let mut bad = baseline_safe_plan();
-        bad.vessel_loa_m = 215.0; // > 200.0 -> M19
-        bad.vessel_draft_m = 9.0; // UKC = 10.5 - 9.0 - 0.45 - 0.35 = 0.70 < 1.50 -> M40
-        bad.visibility_nm = 1.2; // < 2.0 NM with effective_speed 17.5 > 18*0.85 (15.3) -> M13/M17
-        bad.daily_navigation_hours = 13.5; // > 11.0h with 1 watch -> M11
-        bad.commercial_secret_fields[0].is_redacted = false; // M31
+        bad.vessel_loa_m = 215.0;
+        bad.vessel_draft_m = 9.0;
+        bad.visibility_nm = 1.2;
+        bad.daily_navigation_hours = 13.5;
+        bad.commercial_secret_fields[0].is_redacted = false;
 
         let bad_res = verify_operational_plan_z3(&mut solver, &bad, "2026-12-02T12:05:00Z");
         assert_eq!(bad_res.verdict, Z3FormalVerdict::Unsat);

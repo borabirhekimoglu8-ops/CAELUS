@@ -1,14 +1,16 @@
-//! Neuro-Symbolic Fail-Closed Loop with Grammar-Guided Decoding (`GBNF` / `CFG`) (`00_MASTER_PROMPT_CARBON.md` §4).
-//!
-//! Constrains local quantized model token streams (`candle` / `llama.cpp` GGUF SIMD) to a
-//! formal context-free JSON grammar (`CARBON_OPERATIONAL_PLAN_GBNF`) and requires Z3 `SAT`
-//! verification before any operational state mutation can commit.
+//! Neuro-Symbolic Fail-Closed Loop with Grammar-Guided Decoding (`GBNF` / `CFG`) &
+//! Dual Z3 (`< 8 ms`) + Lean 4 Kernel (`< 500 ms`, `0 sorry`) Proof Gate
+//! (`00_MASTER_PROMPT_CARBON_FORMAL_RD.md` §3.2).
 
+use crate::diagnostics::{CaelusDiagnostic, DiagnosticEvent, ProvenanceEnvelope};
+use crate::fixed_point::QuantizedOperationalProposal;
+use crate::lean4_bridge::SandboxedLean4KernelBridge;
 use crate::z3_formal::{Z3FormalVerdict, Z3IncrementalSolver};
 use crate::z3_maritime_gates::{
     verify_operational_plan_z3, CarbonOperationalPlanInput, MaritimeGateVerdict,
 };
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 /// Canonical GBNF grammar passed to `llama.cpp` / `candle` grammar-guided sampler so local
 /// quantized decoding can NEVER emit free-form prose or untyped JSON keys.
@@ -171,8 +173,20 @@ pub struct NeuroSymbolicDecision {
     pub gbnf_violation: Option<GbnfViolationCode>,
 }
 
-/// Executes the end-to-end Neuro-Symbolic Fail-Closed Loop:
-/// `Token Stream -> GBNF Grammar Validator -> Strict Typed Struct -> Z3 SMT Gate -> Commit iff SAT`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Lean4NeuroSymbolicDecision {
+    pub grammar_valid: bool,
+    pub quantized_proposal: Option<QuantizedOperationalProposal>,
+    pub z3_gate: Option<MaritimeGateVerdict>,
+    pub lean4_proof_sha256: Option<String>,
+    pub lean4_diagnostic: Option<DiagnosticEvent>,
+    pub state_mutation_committed: bool,
+    pub gbnf_violation: Option<GbnfViolationCode>,
+}
+
+/// Executes the fast Neuro-Symbolic Fail-Closed Loop:
+/// `Token Stream -> GBNF Grammar Validator -> Strict Typed Struct -> Z3 QF_LIA Gate -> Commit iff SAT`.
 pub fn evaluate_neuro_symbolic_stream(
     tokens: &[&str],
     observed_at_iso: &str,
@@ -212,6 +226,92 @@ pub fn evaluate_neuro_symbolic_stream(
     }
 }
 
+/// Executes the full Dual-Gate Neuro-Symbolic Fail-Closed Loop (`Workstream 3 §2`):
+/// `Token Stream -> GBNF -> Fixed-Point Quantizer -> Fast Gate: Z3 (< 8 ms) -> Deep Gate: Lean 4 Kernel (< 500 ms, 0 sorry)`.
+/// Only proposals accepted by BOTH Z3 (`SAT`) and the Lean 4 kernel (`exit 0`, `0 sorry`) set `state_mutation_committed = true`.
+pub fn evaluate_neuro_symbolic_with_lean4_gate(
+    tokens: &[&str],
+    observed_at_iso: &str,
+    solver: &mut Z3IncrementalSolver,
+    lean4_bridge: &SandboxedLean4KernelBridge,
+    lean4_timeout_ms: u64,
+) -> Lean4NeuroSymbolicDecision {
+    let base = evaluate_neuro_symbolic_stream(tokens, observed_at_iso, solver);
+    let Some(plan) = base.parsed_plan else {
+        return Lean4NeuroSymbolicDecision {
+            grammar_valid: base.grammar_valid,
+            quantized_proposal: None,
+            z3_gate: base.z3_gate,
+            lean4_proof_sha256: None,
+            lean4_diagnostic: None,
+            state_mutation_committed: false,
+            gbnf_violation: base.gbnf_violation,
+        };
+    };
+
+    let raw_bytes = serde_json::to_vec(&plan).unwrap_or_default();
+    let proposal_sha256 = hex::encode(Sha256::digest(&raw_bytes));
+
+    let Ok(quantized) = QuantizedOperationalProposal::from_plan_boundary(&plan) else {
+        let evt = DiagnosticEvent::from_diagnostic(
+            CaelusDiagnostic::Lean4ProofRejected {
+                theorem_name: "FixedPointQuantizationBoundary".to_string(),
+                proposal_sha256,
+            },
+            ProvenanceEnvelope::seal(
+                "LEAN4_KERNEL://CaelusMaritime.Invariants",
+                observed_at_iso,
+                &raw_bytes,
+                vec!["caelus_core::fixed_point::from_plan_boundary".to_string()],
+            ),
+        );
+        return Lean4NeuroSymbolicDecision {
+            grammar_valid: true,
+            quantized_proposal: None,
+            z3_gate: base.z3_gate,
+            lean4_proof_sha256: None,
+            lean4_diagnostic: Some(evt),
+            state_mutation_committed: false,
+            gbnf_violation: None,
+        };
+    };
+
+    match lean4_bridge.verify_operational_proposal(&quantized, lean4_timeout_ms) {
+        Ok(proof_sha) => {
+            let z3_ok = base
+                .z3_gate
+                .as_ref()
+                .map(|g| g.verdict == Z3FormalVerdict::Sat && g.mutation_allowed)
+                .unwrap_or(false);
+            Lean4NeuroSymbolicDecision {
+                grammar_valid: true,
+                quantized_proposal: Some(quantized),
+                z3_gate: base.z3_gate,
+                lean4_proof_sha256: Some(proof_sha),
+                lean4_diagnostic: None,
+                state_mutation_committed: z3_ok,
+                gbnf_violation: None,
+            }
+        }
+        Err(formal_err) => {
+            let evt = formal_err.into_diagnostic_event(
+                "LEAN4_KERNEL://CaelusMaritime.Invariants",
+                observed_at_iso,
+                &raw_bytes,
+            );
+            Lean4NeuroSymbolicDecision {
+                grammar_valid: true,
+                quantized_proposal: Some(quantized),
+                z3_gate: base.z3_gate,
+                lean4_proof_sha256: None,
+                lean4_diagnostic: Some(evt),
+                state_mutation_committed: false,
+                gbnf_violation: None,
+            }
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -220,7 +320,6 @@ mod tests {
     fn gbnf_rejects_prose_and_z3_blocks_unsafe_llm_proposals() {
         let mut solver = Z3IncrementalSolver::default();
 
-        // 1. Hallucinated prose prefix is immediately rejected by GBNF pushdown validator
         let prose = evaluate_neuro_symbolic_stream(
             &["Sure! Here is the plan: ", r#"{"vessel_imo":9552070}"#],
             "2026-12-02T12:00:00Z",
@@ -233,7 +332,6 @@ mod tests {
             Some(GbnfViolationCode::ProsePrefixForbidden)
         );
 
-        // 2. Grammar-valid JSON with unsafe COLREG speed in fog (visibility 0.8 NM, speed 18 kn) -> blocked by Z3!
         let unsafe_json = r#"{"vessel_imo":9552070,"port_unlocode":"GRPIR","origin_iso3166":"GR","dest_iso3166":"GR","vessel_loa_m":120.0,"berth_max_loa_m":180.0,"vessel_beam_m":20.0,"berth_max_beam_m":30.0,"min_port_depth_m":10.0,"vessel_draft_m":5.5,"squat_m":0.3,"wave_heave_m":0.2,"required_min_ukc_m":1.5,"visibility_nm":0.8,"recommended_speed_kn":18.0,"effective_speed_kn":18.0,"daily_navigation_hours":8.0,"assigned_bridge_watches":2,"manifest_pax_count":200,"vessel_pax_capacity":400,"manifest_vehicle_count":40,"vessel_car_capacity":100,"export_mode":"INTERNAL_COMMERCIAL","commercial_secret_fields":[],"fal_forms_complete":true,"manifest_submitted_epoch_ms":1000,"etd_epoch_ms":9000000,"manifest_cutoff_lead_ms":3600000}"#;
         let blocked =
             evaluate_neuro_symbolic_stream(&[unsafe_json], "2026-12-02T12:00:00Z", &mut solver);

@@ -1,0 +1,39 @@
+=========================
+Summary of SPARK analysis
+=========================
+
+----------------------------------------------------------------------------------------------
+SPARK Analysis results        Total        Flow                 Provers   Justified   Unproved
+----------------------------------------------------------------------------------------------
+Data Dependencies                 .           .                       .           .          .
+Flow Dependencies                 .           .                       .           .          .
+Initialization                    8           8                       .           .          .
+Non-Aliasing                      .           .                       .           .          .
+Run-time Checks                  29           .                 29 (Z3)           .          .
+Assertions                        .           .                       .           .          .
+Functional Contracts              3           .    3 (CVC5 67%, Z3 33%)           .          .
+LSP Verification                  .           .                       .           .          .
+Termination                       3           3                       .           .          .
+Concurrency                       .           .                       .           .          .
+----------------------------------------------------------------------------------------------
+Total                            43    11 (26%)                32 (74%)           .          .
+
+
+max steps used for successful proof: 1
+
+============================
+Most difficult proved checks
+============================
+
+No check found with max time greater than 1 second
+
+========================
+Detailed analysis report
+========================
+
+Analyzed 1 unit
+in unit caelus_safety_gate, 4 subprograms and packages out of 4 analyzed
+  Caelus_Safety_Gate at caelus_safety_gate.ads:8 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (0 checks)
+  Caelus_Safety_Gate.Verify_Berth_UKC at caelus_safety_gate.ads:16 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (2 checks)
+  Caelus_Safety_Gate.Verify_Colreg_Rule19 at caelus_safety_gate.ads:41 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (1 checks)
+  Caelus_Safety_Gate.Verify_IMO at caelus_safety_gate.ads:56 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (29 checks)

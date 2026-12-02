@@ -10,6 +10,9 @@ debug-tools = ["dep:tracing-subscriber"]
 
 [dependencies]
 caelus_core = { path = "../caelus_core" }
+caelus_vault = { path = "../caelus_vault" }
+caelus_glb_forge = { path = "../caelus_glb_forge" }
+caelus_mcp_fleet = { path = "../caelus_mcp_fleet" }
 caelus_ingest = { path = "../caelus_ingest" }
 caelus_hybrid_db = { path = "../caelus_hybrid_db" }
 caelus_assistant = { path = "../caelus_assistant" }

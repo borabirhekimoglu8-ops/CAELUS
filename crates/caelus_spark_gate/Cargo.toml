@@ -1,0 +1,13 @@
+[package]
+name = "caelus_spark_gate"
+version.workspace = true
+edition.workspace = true
+publish = false
+build = "build.rs"
+description = "CAELUS OS Formally Verified Ada SPARK 2014 Safety-Critical C-ABI Micro-Kernel (GNATprove Silver/Gold)"
+
+[dependencies]
+serde.workspace = true
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(spark_ada_native)', 'cfg(kani)'] }

@@ -1,0 +1,64 @@
+[
+{
+  "name": "Caelus_Safety_Gate.Verify_Berth_Ukc.Effective_Ukc",
+  "location": "caelus_safety_gate.adb:16:7",
+  "Size": 64,
+  "Alignment": 8
+}
+,
+{
+  "name": "Caelus_Safety_Gate.Verify_Imo.D1",
+  "location": "caelus_safety_gate.adb:48:7",
+  "Size": 32,
+  "Alignment": 4
+}
+,
+{
+  "name": "Caelus_Safety_Gate.Verify_Imo.D2",
+  "location": "caelus_safety_gate.adb:48:11",
+  "Size": 32,
+  "Alignment": 4
+}
+,
+{
+  "name": "Caelus_Safety_Gate.Verify_Imo.D3",
+  "location": "caelus_safety_gate.adb:48:15",
+  "Size": 32,
+  "Alignment": 4
+}
+,
+{
+  "name": "Caelus_Safety_Gate.Verify_Imo.D4",
+  "location": "caelus_safety_gate.adb:48:19",
+  "Size": 32,
+  "Alignment": 4
+}
+,
+{
+  "name": "Caelus_Safety_Gate.Verify_Imo.D5",
+  "location": "caelus_safety_gate.adb:48:23",
+  "Size": 32,
+  "Alignment": 4
+}
+,
+{
+  "name": "Caelus_Safety_Gate.Verify_Imo.D6",
+  "location": "caelus_safety_gate.adb:48:27",
+  "Size": 32,
+  "Alignment": 4
+}
+,
+{
+  "name": "Caelus_Safety_Gate.Verify_Imo.D7",
+  "location": "caelus_safety_gate.adb:48:31",
+  "Size": 32,
+  "Alignment": 4
+}
+,
+{
+  "name": "Caelus_Safety_Gate.Verify_Imo.Weighted_Sum",
+  "location": "caelus_safety_gate.adb:49:7",
+  "Size": 32,
+  "Alignment": 4
+}
+]

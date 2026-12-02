@@ -1,6 +1,6 @@
 //! Typed Diagnostic & Provenance Contract for Zero-Missing i18n (`CARBON -> NEON`).
 //!
-//! RULE: Never return raw English prose from Rust, WASM, or Z3 verifiers.
+//! RULE: Never return raw English prose from Rust, WASM, Z3, TLA+, or Lean 4 verifiers.
 //! Every variant of [`CaelusDiagnostic`] maps 1:1 to a Fluent (`.ftl`) message ID in
 //! `schemas/diagnostic_keys.json` (`tr-TR`, `en-US`, `el-GR`, `fr-FR`).
 
@@ -87,16 +87,58 @@ pub enum CaelusDiagnostic {
         expected_sha256: String,
         actual_sha256: String,
     },
+    #[serde(rename = "diag-lean4-proof-rejected")]
+    Lean4ProofRejected {
+        theorem_name: String,
+        proposal_sha256: String,
+    },
+    #[serde(rename = "diag-lean4-kernel-timeout")]
+    Lean4KernelTimeout {
+        theorem_name: String,
+        timeout_ms: u64,
+    },
+    #[serde(rename = "diag-crypto-signature-invalid")]
+    CryptoSignatureInvalid {
+        record_id: String,
+        merkle_height: u64,
+    },
+    #[serde(rename = "diag-tla-trace-invariant-breach")]
+    TlaTraceInvariantBreach {
+        invariant_name: String,
+        state_step: u64,
+    },
+    #[serde(rename = "diag-spark-berth-ukc-rejected")]
+    SparkBerthUkcRejected {
+        vessel_imo: u32,
+        effective_ukc_mm: i64,
+        min_ukc_mm: i64,
+        port_unlocode: String,
+    },
+    #[serde(rename = "diag-spark-colreg19-rejected")]
+    SparkColreg19Rejected {
+        visibility_mnm: u32,
+        safe_speed_ckn: u32,
+        rec_speed_ckn: u32,
+    },
+    #[serde(rename = "diag-spark-imo-checkdigit-invalid")]
+    SparkImoCheckdigitInvalid { imo_candidate: u32 },
 }
 
 impl CaelusDiagnostic {
-    pub const ALL_I18N_KEYS: [&'static str; 6] = [
+    pub const ALL_I18N_KEYS: [&'static str; 13] = [
         "diag-z3-berth-loa-exceeded",
         "diag-z3-ukc-below-minimum",
         "diag-colreg-rule19-visibility",
         "diag-stcw-double-watch-required",
         "diag-fail-closed-data-missing",
         "diag-vault-hash-tamper-detected",
+        "diag-lean4-proof-rejected",
+        "diag-lean4-kernel-timeout",
+        "diag-crypto-signature-invalid",
+        "diag-tla-trace-invariant-breach",
+        "diag-spark-berth-ukc-rejected",
+        "diag-spark-colreg19-rejected",
+        "diag-spark-imo-checkdigit-invalid",
     ];
 
     #[must_use]
@@ -108,6 +150,13 @@ impl CaelusDiagnostic {
             Self::StcwDoubleWatchRequired { .. } => "diag-stcw-double-watch-required",
             Self::FailClosedDataMissing { .. } => "diag-fail-closed-data-missing",
             Self::VaultHashTamperDetected { .. } => "diag-vault-hash-tamper-detected",
+            Self::Lean4ProofRejected { .. } => "diag-lean4-proof-rejected",
+            Self::Lean4KernelTimeout { .. } => "diag-lean4-kernel-timeout",
+            Self::CryptoSignatureInvalid { .. } => "diag-crypto-signature-invalid",
+            Self::TlaTraceInvariantBreach { .. } => "diag-tla-trace-invariant-breach",
+            Self::SparkBerthUkcRejected { .. } => "diag-spark-berth-ukc-rejected",
+            Self::SparkColreg19Rejected { .. } => "diag-spark-colreg19-rejected",
+            Self::SparkImoCheckdigitInvalid { .. } => "diag-spark-imo-checkdigit-invalid",
         }
     }
 
@@ -119,7 +168,14 @@ impl CaelusDiagnostic {
             | Self::Z3UkcBelowMinimum { .. }
             | Self::ColregRule19Visibility { .. }
             | Self::StcwDoubleWatchRequired { .. }
-            | Self::VaultHashTamperDetected { .. } => Severity::FailClosedHalt,
+            | Self::VaultHashTamperDetected { .. }
+            | Self::Lean4ProofRejected { .. }
+            | Self::Lean4KernelTimeout { .. }
+            | Self::CryptoSignatureInvalid { .. }
+            | Self::TlaTraceInvariantBreach { .. }
+            | Self::SparkBerthUkcRejected { .. }
+            | Self::SparkColreg19Rejected { .. }
+            | Self::SparkImoCheckdigitInvalid { .. } => Severity::FailClosedHalt,
         }
     }
 }
@@ -188,7 +244,7 @@ mod tests {
     #[test]
     fn diagnostic_i18n_registry_covers_all_variants_and_four_locales() -> Result<(), &'static str> {
         let count = verify_diagnostic_i18n_registry()?;
-        assert_eq!(count, 6);
+        assert_eq!(count, 13);
 
         let prov = ProvenanceEnvelope::seal(
             "USER_VAULT://inbox/contracts",
@@ -201,12 +257,22 @@ mod tests {
                 module_id: "M38".to_string(),
                 required_source: "USER_VAULT://inbox/contracts".to_string(),
             },
-            prov,
+            prov.clone(),
         );
         let json = serde_json::to_string(&evt).map_err(|_| "serialize_err")?;
         assert!(json.contains(r#""i18nKey":"diag-fail-closed-data-missing""#));
         assert!(json.contains(r#""severity":"ADVISORY""#));
         assert!(json.contains(r#""sourceUri":"USER_VAULT://inbox/contracts""#));
+
+        let lean_evt = DiagnosticEvent::from_diagnostic(
+            CaelusDiagnostic::Lean4ProofRejected {
+                theorem_name: "BerthSafetyEnvelope".to_string(),
+                proposal_sha256: "abc123".to_string(),
+            },
+            prov,
+        );
+        assert!(lean_evt.is_fail_closed_halt());
+        assert_eq!(lean_evt.diagnostic.i18n_key(), "diag-lean4-proof-rejected");
         Ok(())
     }
 }

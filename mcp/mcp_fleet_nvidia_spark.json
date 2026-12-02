@@ -1,0 +1,139 @@
+{
+  "mcpVersion": "2025-03-26",
+  "serverName": "caelus-mcp-nvidia-spark-core",
+  "transport": "stdio",
+  "zeroInternet": true,
+  "tools": [
+    {
+      "name": "forge_vessel_glb_and_usd",
+      "description": "Adaptive CPU/TensorRT Photo-to-GLB + NVIDIA OpenUSD (.usdc) vessel forge (<1s CPU, <150ms TensorRT).",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "imoNumber",
+          "hullArchetype",
+          "loaMm",
+          "beamMm",
+          "draftMm"
+        ],
+        "properties": {
+          "photoPath": {
+            "type": "string"
+          },
+          "imoNumber": {
+            "type": "integer"
+          },
+          "hullArchetype": {
+            "type": "string"
+          },
+          "loaMm": {
+            "type": "integer"
+          },
+          "beamMm": {
+            "type": "integer"
+          },
+          "draftMm": {
+            "type": "integer"
+          },
+          "exportOpenUsd": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      }
+    },
+    {
+      "name": "verify_ada_spark_safety_gate",
+      "description": "Invokes formally proven Ada SPARK C-ABI micro-kernel (GNATprove Silver/Gold) for Berth UKC, COLREGs Rule 19 & IMO check-digit.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "vesselLoaMm",
+          "vesselBeamMm",
+          "vesselDraftMm",
+          "portDepthMm",
+          "minUkcMm"
+        ],
+        "properties": {
+          "imoNumber": {
+            "type": "integer"
+          },
+          "vesselLoaMm": {
+            "type": "integer"
+          },
+          "vesselBeamMm": {
+            "type": "integer"
+          },
+          "vesselDraftMm": {
+            "type": "integer"
+          },
+          "squatMm": {
+            "type": "integer",
+            "default": 0
+          },
+          "waveHeaveMm": {
+            "type": "integer",
+            "default": 0
+          },
+          "berthMaxLoaMm": {
+            "type": "integer"
+          },
+          "berthMaxBeamMm": {
+            "type": "integer"
+          },
+          "portDepthMm": {
+            "type": "integer"
+          },
+          "minUkcMm": {
+            "type": "integer"
+          },
+          "visibilityMilliNm": {
+            "type": "integer"
+          },
+          "recSpeedCkn": {
+            "type": "integer"
+          },
+          "safeSpeedCkn": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    {
+      "name": "run_spark_rapids_ais_batch",
+      "description": "Triggers offline Apache Spark (+ optional NVIDIA RAPIDS GPU) Parquet aggregation for multi-season AIS/manifest data.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "inputParquet",
+          "outputParquet"
+        ],
+        "properties": {
+          "inputParquet": {
+            "type": "string"
+          },
+          "outputParquet": {
+            "type": "string"
+          },
+          "enableRapidsGpu": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      }
+    },
+    {
+      "name": "audit_and_purge_legacy_mocks",
+      "description": "Scans workspace for hardcoded demo fleets, static ship coordinates, primitive box meshes, and >50MB junk artifacts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      }
+    }
+  ]
+}

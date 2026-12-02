@@ -1,0 +1,167 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://caelusmaritime.dev/schemas/vessel-fleet-record-v1.json",
+  "title": "CAELUS Verified Vessel Fleet Record (Exact Fixed-Point)",
+  "type": "object",
+  "required": [
+    "vesselId",
+    "companyId",
+    "vesselName",
+    "imoNumber",
+    "hullArchetype",
+    "loaMm",
+    "beamMm",
+    "draftMm",
+    "serviceSpeedCkn",
+    "paxCapacity",
+    "carCapacity",
+    "glbSourceMode",
+    "glbSha256",
+    "provenance"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "vesselId": {
+      "type": "string"
+    },
+    "companyId": {
+      "type": "string"
+    },
+    "vesselName": {
+      "type": "string",
+      "minLength": 2
+    },
+    "imoNumber": {
+      "type": "integer",
+      "minimum": 1000000,
+      "maximum": 9999999
+    },
+    "mmsi": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 100000000,
+      "maximum": 999999999
+    },
+    "flagIso3166": {
+      "type": "string",
+      "pattern": "^[A-Z]{2}$"
+    },
+    "classSociety": {
+      "type": "string"
+    },
+    "hullArchetype": {
+      "type": "string",
+      "enum": [
+        "HSC_CATAMARAN",
+        "ROPAX_FERRY",
+        "MONOHULL_PAX",
+        "TUG_PILOT",
+        "CARGO_TANKER"
+      ]
+    },
+    "loaMm": {
+      "type": "integer",
+      "minimum": 5000,
+      "maximum": 450000
+    },
+    "beamMm": {
+      "type": "integer",
+      "minimum": 2000,
+      "maximum": 80000
+    },
+    "draftMm": {
+      "type": "integer",
+      "minimum": 500,
+      "maximum": 30000
+    },
+    "serviceSpeedCkn": {
+      "type": "integer",
+      "minimum": 100,
+      "maximum": 6000
+    },
+    "paxCapacity": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "carCapacity": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "photoAssetSha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "glbSourceMode": {
+      "type": "string",
+      "enum": [
+        "PHOTO_FORGED_CPU",
+        "PHOTO_FORGED_TENSORRT",
+        "PARAMETRIC_PURE",
+        "CUSTOM_CAD_UPLOAD"
+      ]
+    },
+    "glbSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "openUsdSha256": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "ed25519SignatureHex": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^[a-f0-9]{128}$"
+    },
+    "glbTriangleCount": {
+      "type": "integer",
+      "maximum": 16000
+    },
+    "glbSizeBytes": {
+      "type": "integer",
+      "maximum": 524288
+    },
+    "commercialSecret": {
+      "type": "boolean",
+      "default": false
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "sourceUri",
+        "observedAtIso",
+        "sha256",
+        "formulaChain"
+      ],
+      "properties": {
+        "sourceUri": {
+          "type": "string"
+        },
+        "observedAtIso": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "formulaChain": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

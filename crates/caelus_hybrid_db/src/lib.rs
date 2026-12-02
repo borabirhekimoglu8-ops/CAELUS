@@ -15,6 +15,7 @@ pub mod kuzu_ontology;
 pub mod merkle_sync;
 pub mod pier_crdt;
 pub mod redb_rkyv_store;
+pub mod spark_rapids_lakehouse;
 pub mod trajectory_delta;
 
 use aes_page_vault::{Aes256GcmPageVault, BootIntegrityGuard, BootIntegrityReport};

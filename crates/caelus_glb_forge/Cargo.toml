@@ -1,0 +1,15 @@
+[package]
+name = "caelus_glb_forge"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "CAELUS OS Adaptive CPU-Native INT8 + NVIDIA TensorRT Photo-to-GLB & OpenUSD (.usda/.usdc) Naval Forge"
+
+[dependencies]
+caelus_core = { path = "../caelus_core" }
+caelus_vault = { path = "../caelus_vault" }
+flate2 = "1.0"
+hex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true

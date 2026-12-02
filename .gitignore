@@ -50,3 +50,14 @@ tmp_audit/
 test-results/
 *.tsbuildinfo
 audit-artifacts/video/*.webm
+inbox/*.csv
+inbox/*.pdf
+*.onnx.cache
+*.trt
+onnx_cache/
+tensorrt_cache/
+verification/tla/states/
+verification/lean4/.lake/
+crates/caelus_spark_gate/alire/
+crates/caelus_spark_gate/alire.lock
+crates/caelus_spark_gate/config/

@@ -1,0 +1,40 @@
+﻿{
+  "branch": "feat/carbon-nvidia-spark-core",
+  "gate1ForgeBenchmark": {
+    "cpuTotalMs": 13,
+    "tensorrtSimTotalMs": 13,
+    "glbSizeBytes": 73400,
+    "lod0Triangles": 2688,
+    "lod1Triangles": 512,
+    "eulerCharacteristic": 2,
+    "boundaryEdges": 0,
+    "openUsdUsdaValid": true,
+    "openUsdUsdcValid": true,
+    "passed": true
+  },
+  "gate2AdaSpark": {
+    "nativeAdaSparkLinked": true,
+    "gnatproveSummaryVerified": true,
+    "gnatproveTotalVcs": 43,
+    "gnatproveUnprovedVcs": 0,
+    "ffiBerthColregImoVerified": true,
+    "passed": true
+  },
+  "gate3VaultCryptoLakehouse": {
+    "emptyBootZeroCompanies": true,
+    "emptyBootZeroVessels": true,
+    "ed25519SealAndTamperRejected": true,
+    "sparkRapidsParquetArrowVerified": true,
+    "passed": true
+  },
+  "gate4LegacyPurge": {
+    "dryRun": true,
+    "scannedFiles": 977,
+    "oversizedOrDeadCount": 0,
+    "mockFleetOrBoxMeshCount": 0,
+    "findings": [],
+    "reportSha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "passed": true
+  },
+  "overallPassed": true
+}

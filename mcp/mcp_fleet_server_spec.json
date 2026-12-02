@@ -1,0 +1,124 @@
+{
+  "mcpVersion": "2025-03-26",
+  "serverName": "caelus-mcp-fleet-forge",
+  "transport": "stdio",
+  "zeroInternet": true,
+  "tools": [
+    {
+      "name": "forge_vessel_glb",
+      "description": "CPU-native Photo-to-GLB forge (ONNX INT8 silhouette + naval lofting + UV baking) returning a <250KB GLB with SHA-256 provenance.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "imoNumber",
+          "hullArchetype",
+          "loaMm",
+          "beamMm",
+          "draftMm"
+        ],
+        "properties": {
+          "photoPath": {
+            "type": "string",
+            "description": "Optional local path to vessel side-profile photo"
+          },
+          "imoNumber": {
+            "type": "integer"
+          },
+          "hullArchetype": {
+            "type": "string"
+          },
+          "loaMm": {
+            "type": "integer"
+          },
+          "beamMm": {
+            "type": "integer"
+          },
+          "draftMm": {
+            "type": "integer"
+          },
+          "flipBowZ": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      }
+    },
+    {
+      "name": "validate_imo_and_berth_envelope",
+      "description": "Runs modulo-10 IMO check-digit + Z3/Lean 4/Ada SPARK fixed-point berth safety verification.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "imoNumber",
+          "loaMm",
+          "beamMm",
+          "draftMm",
+          "portUnLocode"
+        ],
+        "properties": {
+          "imoNumber": {
+            "type": "integer"
+          },
+          "loaMm": {
+            "type": "integer"
+          },
+          "beamMm": {
+            "type": "integer"
+          },
+          "draftMm": {
+            "type": "integer"
+          },
+          "portUnLocode": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "upsert_company_profile",
+      "description": "Validates and persists an operator Company Profile into the empty-start USER_VAULT.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "companyId",
+          "legalName",
+          "brandColorHex",
+          "homePortUnLocode"
+        ],
+        "properties": {
+          "companyId": {
+            "type": "string"
+          },
+          "legalName": {
+            "type": "string"
+          },
+          "shortCode": {
+            "type": "string"
+          },
+          "brandColorHex": {
+            "type": "string"
+          },
+          "accentColorHex": {
+            "type": "string"
+          },
+          "homePortUnLocode": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "audit_and_purge_legacy_mocks",
+      "description": "Scans workspace for hardcoded demo fleets, static ship coordinates, primitive box meshes, and >50MB junk artifacts.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "dryRun": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      }
+    }
+  ]
+}

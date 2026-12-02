@@ -1,0 +1,22 @@
+[package]
+name = "caelus_mcp_fleet"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "CAELUS OS Zero-Internet Local stdio/JSON-RPC MCP Server for Photo-to-GLB/OpenUSD Forge, Ada SPARK Safety Gates, and Apache Spark + NVIDIA RAPIDS Lakehouse"
+
+[[bin]]
+name = "caelus_mcp_fleet"
+path = "src/main.rs"
+
+[dependencies]
+caelus_core = { path = "../caelus_core" }
+caelus_glb_forge = { path = "../caelus_glb_forge" }
+caelus_hybrid_db = { path = "../caelus_hybrid_db" }
+caelus_spark_gate = { path = "../caelus_spark_gate" }
+caelus_vault = { path = "../caelus_vault" }
+chrono.workspace = true
+hex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true

@@ -1,0 +1,163 @@
+V "GNAT Lib v16"
+A -x
+A ada
+A -gnatA
+A --RTS=C:\Users\Lenovo\AppData\Local\alire\cache\toolchains\gnat_native_16.1.0_bbd69633\lib\gcc\x86_64-w64-mingw32\16.1.0\
+A -gnat2012
+A -O3
+A -gnatwa
+A -gnatp
+A -gnatc
+A -gnatis
+P GP
+
+RN
+RV NO_IMPLEMENTATION_PRAGMAS
+RV NO_ELABORATION_CODE
+
+U caelus_safety_gate%b	caelus_safety_gate.adb	23126bc7 OO PK
+
+U caelus_safety_gate%s	caelus_safety_gate.ads	567647d3 OO PK
+W interfaces%s		interfac.ads		interfac.ali
+W interfaces.c%s	i-c.adb			i-c.ali
+
+D caelus_safety_gate.ads  20261202145932 1cba85f5 caelus_safety_gate%s
+D caelus_safety_gate.adb  20261202143846 3fa8ee32 caelus_safety_gate%b
+D interfac.ads		20260430083320 9111f9c1 interfaces%s
+D i-c.ads		20260430083320 dbdd3be7 interfaces.c%s
+D system.ads		20260430083320 898beeee system%s
+D s-parame.ads		20260430083320 a1aeab5c system.parameters%s
+G a Z
+X 1 caelus_safety_gate.ads
+8K9*Caelus_Safety_Gate 74l5 74e23 2|3b14 67l5 67t23
+10I12*Millimeters{3|68I9} 17r25 18r25 19r25 20r25 21r25 22r25 23r25 24r25
+. 25r25 2|6r25 7r25 8r25 9r25 10r25 11r25 12r25 13r25 14r25
+11I12*Signed_MM{3|68I9} 34r29 35r31 36r31 37r31 37r61 2|16r32 17r9 18r11
+. 19r11 20r11 24r35
+12M12*Centi_Knots{3|92M9} 43r24 44r24 2|34r24 35r24
+13M12*Milli_NM{3|92M9} 42r24 2|33r24
+16V13*Verify_Berth_UKC{4|96E9} 17>7 18>7 19>7 20>7 21>7 22>7 23>7 24>7 25>7
+. 31r9 2|5b13 30l8 30t24
+17i7 Vessel_LOA_MM{10I12} 32r19 2|6b7 22r10
+18i7 Vessel_Beam_MM{10I12} 33r28 2|7b7 23r18
+19i7 Vessel_Draft_MM{10I12} 35r42 2|8b7 18r22
+20i7 Squat_MM{10I12} 36r42 2|9b7 19r22
+21i7 Wave_Heave_MM{10I12} 37r42 2|10b7 20r22
+22i7 Berth_Max_LOA{10I12} 32r36 2|11b7 22r27
+23i7 Berth_Max_Beam{10I12} 33r46 2|12b7 23r36
+24i7 Port_Depth_MM{10I12} 34r40 2|13b7 17r20
+25i7 Min_UKC_MM{10I12} 37r72 2|14b7 24r46
+41V13*Verify_Colreg_Rule19{4|96E9} 42>7 43>7 44>7 50r9 2|32b13 43l8 43t28
+42m7 Visibility_MNM{13M12} 51r15 2|33b7 38r10
+43m7 Rec_Speed_CKN{12M12} 52r73 2|34b7 39r76
+44m7 Safe_Speed_CKN{12M12} 52r35 2|35b7 39r38
+56V13*Verify_IMO{4|96E9} 57>7 63r9 2|45b13 65l8 65t18
+57m7 IMO_Candidate{3|92M9} 64r19 66r24 67r26 68r26 69r26 70r26 71r26 72r24
+. 2|46b7 51r10 51r44 55r14 56r14 57r14 58r14 59r14 60r14 61r13
+X 2 caelus_safety_gate.adb
+16i7 Effective_UKC{1|11I12} 24r18
+48m7 D1{3|92M9} 55m7 63r23
+48m11 D2{3|92M9} 56m7 63r32
+48m15 D3{3|92M9} 57m7 63r41
+48m19 D4{3|92M9} 58m7 63r50
+48m23 D5{3|92M9} 59m7 63r59
+48m27 D6{3|92M9} 60m7 63r68
+48m31 D7{3|92M9} 61m7 64r46
+49m7 Weighted_Sum{3|92M9} 63m7 64r23
+X 3 interfac.ads
+47K9*Interfaces 1|5w6 5r24 6r6 6r24 3|247e15
+68I9*Integer_64<long_long_integer> 1|10r27 11r27
+92M9*Unsigned_32 1|12r27 13r27 57r23 2|46r23 48r36 49r36
+95M9*Unsigned_64 1|52r22 52r60 2|39r25 39r63
+X 4 i-c.ads
+33K20*C 1|6w17 6r35 4|605e17
+96B9*C_bool<boolean> 1|25r45 32r11 44r44 52r14 53r17 57r43 64r11 2|14r45
+. 35r44 39r17 46r43 64r14
+
+QQ SPARKVERSION FSF 16.2.0
+GG EK_DIRECT_CALLS caelus_safety_gate__verify_berth_ukc 0
+GG EK_PROOF_DEPENDENCIES caelus_safety_gate__verify_berth_ukc 0
+GG EK_GLOBALS caelus_safety_gate__verify_berth_ukc local FALSE E_FUNCTION FALSE ORIGIN_FLOW 1 caelus_safety_gate proper_proof_in 0 proper_input 0 proper_output 0 refined_proof_in 0 refined_input 0 refined_output 0 calls_proof 0 calls 0 calls_conditional 0 TRUE FALSE FALSE FALSE TRUE FALSE ENTRY_CALLS 0 SUSPENDS_ON 0 UNSYNCH_ACCESSES 0
+GG EK_DIRECT_CALLS caelus_safety_gate__verify_colreg_rule19 0
+GG EK_PROOF_DEPENDENCIES caelus_safety_gate__verify_colreg_rule19 0
+GG EK_GLOBALS caelus_safety_gate__verify_colreg_rule19 local FALSE E_FUNCTION FALSE ORIGIN_FLOW 1 caelus_safety_gate proper_proof_in 0 proper_input 0 proper_output 0 refined_proof_in 0 refined_input 0 refined_output 0 calls_proof 0 calls 0 calls_conditional 0 TRUE FALSE FALSE FALSE TRUE FALSE ENTRY_CALLS 0 SUSPENDS_ON 0 UNSYNCH_ACCESSES 0
+GG EK_DIRECT_CALLS caelus_safety_gate__verify_imo 0
+GG EK_PROOF_DEPENDENCIES caelus_safety_gate__verify_imo 0
+GG EK_GLOBALS caelus_safety_gate__verify_imo local FALSE E_FUNCTION FALSE ORIGIN_FLOW 1 caelus_safety_gate proper_proof_in 0 proper_input 0 proper_output 0 refined_proof_in 0 refined_input 0 refined_output 0 calls_proof 0 calls 0 calls_conditional 0 TRUE FALSE FALSE FALSE TRUE FALSE ENTRY_CALLS 0 SUSPENDS_ON 0 UNSYNCH_ACCESSES 0
+GG EK_DIRECT_CALLS caelus_safety_gate 0
+GG EK_PROOF_DEPENDENCIES caelus_safety_gate 0
+GG EK_GLOBALS caelus_safety_gate local FALSE E_PACKAGE TRUE ORIGIN_FLOW 0 proper_proof_in 0 proper_input 0 proper_output 0 refined_proof_in 0 refined_input 0 refined_output 0 initializes 0 refined_initializes 0 calls_proof 0 calls 0 calls_conditional 0 local_packages 0 local_var 0 TRUE FALSE FALSE FALSE FALSE FALSE ENTRY_CALLS 0 SUSPENDS_ON 0 UNSYNCH_ACCESSES 0
+GG EK_FLOW_SCOPE ada___interfaces__c__to_ada__12 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__to_c__7 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__to_c FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE interfaces TRUE FALSE FALSE FALSE FALSE __standard
+GG EK_FLOW_SCOPE ada___interfaces__c__c_length_ghost__4 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__to_c__4 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE caelus_safety_gate__verify_imo FALSE FALSE FALSE FALSE TRUE caelus_safety_gate VISIBLE_PART
+GG EK_FLOW_SCOPE interfaces__rotate_left__5 FALSE FALSE FALSE FALSE TRUE interfaces VISIBLE_PART
+GG EK_FLOW_SCOPE ada___system__parameters__default_stack_size FALSE FALSE FALSE FALSE TRUE ada___system__parameters VISIBLE_PART
+GG EK_FLOW_SCOPE interfaces__rotate_left__4 FALSE FALSE FALSE FALSE TRUE interfaces VISIBLE_PART
+GG EK_FLOW_SCOPE interfaces__rotate_left__3 FALSE FALSE FALSE FALSE TRUE interfaces VISIBLE_PART
+GG EK_FLOW_SCOPE ada___system__parameters__minimum_stack_size FALSE FALSE FALSE FALSE TRUE ada___system__parameters VISIBLE_PART
+GG EK_FLOW_SCOPE interfaces__rotate_left__2 FALSE FALSE FALSE FALSE TRUE interfaces VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c TRUE FALSE FALSE FALSE FALSE interfaces
+GG EK_FLOW_SCOPE interfaces__rotate_left FALSE FALSE FALSE FALSE TRUE interfaces VISIBLE_PART
+GG EK_FLOW_SCOPE ada___system__parameters__adjust_storage_size FALSE FALSE FALSE FALSE TRUE ada___system__parameters VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__to_c__10 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__to_ada__7 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__to_ada__4 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__to_ada FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE interfaces__rotate_right__5 FALSE FALSE FALSE FALSE TRUE interfaces VISIBLE_PART
+GG EK_FLOW_SCOPE interfaces__rotate_right__4 FALSE FALSE FALSE FALSE TRUE interfaces VISIBLE_PART
+GG EK_FLOW_SCOPE interfaces__rotate_right__3 FALSE FALSE FALSE FALSE TRUE interfaces VISIBLE_PART
+GG EK_FLOW_SCOPE system TRUE FALSE FALSE FALSE FALSE __standard
+GG EK_FLOW_SCOPE interfaces__rotate_right__2 FALSE FALSE FALSE FALSE TRUE interfaces VISIBLE_PART
+GG EK_FLOW_SCOPE system__Olt FALSE FALSE FALSE FALSE TRUE system VISIBLE_PART
+GG EK_FLOW_SCOPE interfaces__rotate_right FALSE FALSE FALSE FALSE TRUE interfaces VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__to_c__6 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__to_ada__5 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE caelus_safety_gate TRUE FALSE FALSE FALSE FALSE __standard
+GG EK_FLOW_SCOPE system__Ole FALSE FALSE FALSE FALSE TRUE system VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__to_ada__10 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__to_c__5 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__to_c__3 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__is_nul_terminated__2 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE interfaces__shift_left__5 FALSE FALSE FALSE FALSE TRUE interfaces VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__to_ada__2 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE interfaces__shift_left__4 FALSE FALSE FALSE FALSE TRUE interfaces VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__to_ada__6 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE system__Ogt FALSE FALSE FALSE FALSE TRUE system VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__to_ada__8 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE interfaces__shift_left__3 FALSE FALSE FALSE FALSE TRUE interfaces VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__to_c__9 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__is_nul_terminated__3 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__to_c__8 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE interfaces__shift_left__2 FALSE FALSE FALSE FALSE TRUE interfaces VISIBLE_PART
+GG EK_FLOW_SCOPE caelus_safety_gate__verify_colreg_rule19 FALSE FALSE FALSE FALSE TRUE caelus_safety_gate VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__to_c__2 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE interfaces__shift_left FALSE FALSE FALSE FALSE TRUE interfaces VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__is_nul_terminated FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE system__Oge FALSE FALSE FALSE FALSE TRUE system VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__to_ada__3 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE interfaces__shift_right__5 FALSE FALSE FALSE FALSE TRUE interfaces VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__c_length_ghost__2 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE interfaces__shift_right__4 FALSE FALSE FALSE FALSE TRUE interfaces VISIBLE_PART
+GG EK_FLOW_SCOPE system__Oeq FALSE FALSE FALSE FALSE TRUE system VISIBLE_PART
+GG EK_FLOW_SCOPE interfaces__shift_right__3 FALSE FALSE FALSE FALSE TRUE interfaces VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__to_ada__9 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE interfaces__shift_right__2 FALSE FALSE FALSE FALSE TRUE interfaces VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__to_ada__11 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__to_c__12 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__is_nul_terminated__4 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE interfaces__shift_right FALSE FALSE FALSE FALSE TRUE interfaces VISIBLE_PART
+GG EK_FLOW_SCOPE caelus_safety_gate__verify_berth_ukc FALSE FALSE FALSE FALSE TRUE caelus_safety_gate VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__to_c__11 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__c_length_ghost__3 FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE ada___interfaces__c__c_length_ghost FALSE FALSE FALSE FALSE TRUE ada___interfaces__c VISIBLE_PART
+GG EK_FLOW_SCOPE ada___system__parameters TRUE FALSE FALSE FALSE FALSE system
+GG EK_FLOW_SCOPE interfaces__shift_right_arithmetic__5 FALSE FALSE FALSE FALSE TRUE interfaces VISIBLE_PART
+GG EK_FLOW_SCOPE interfaces__shift_right_arithmetic__4 FALSE FALSE FALSE FALSE TRUE interfaces VISIBLE_PART
+GG EK_FLOW_SCOPE interfaces__shift_right_arithmetic__3 FALSE FALSE FALSE FALSE TRUE interfaces VISIBLE_PART
+GG EK_FLOW_SCOPE interfaces__shift_right_arithmetic__2 FALSE FALSE FALSE FALSE TRUE interfaces VISIBLE_PART
+GG EK_FLOW_SCOPE interfaces__shift_right_arithmetic FALSE FALSE FALSE FALSE TRUE interfaces VISIBLE_PART
+GG EK_END_MARKER

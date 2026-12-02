@@ -1,0 +1,39 @@
+#usda 1.0
+(
+    defaultPrim = "CaelusVessel"
+    metersPerUnit = 1.0
+    upAxis = "Y"
+    doc = "CAELUS OS OpenUSD Vessel Digital Twin Schema (NVIDIA Omniverse & PhysicsNeMo Ready)"
+)
+
+def Xform "CaelusVessel" (
+    kind = "assembly"
+    customData = {
+        string caelusSchemaVersion = "1.0.0"
+        string originConvention = "WaterlineMidships_BowPlusZ"
+    }
+)
+{
+    # Exact Fixed-Point Maritime Telemetry Attributes (Zero Float Drift)
+    int caelus:imoNumber = 0
+    string caelus:companyId = ""
+    string caelus:hullArchetype = "HSC_CATAMARAN"
+    int64 caelus:loaMm = 0
+    int64 caelus:beamMm = 0
+    int64 caelus:draftMm = 0
+    int64 caelus:ukcMm = 0
+    string caelus:glbSha256 = ""
+    string caelus:provenanceSignatureEd25519 = ""
+
+    def Xform "HullWatertightMesh"
+    {
+        # Bound to forged .glb / Meshopt geometry + projective UV livery
+    }
+
+    def Xform "HydrodynamicPhysics"
+    {
+        # Ready for NVIDIA Warp / PhysX 6-DoF wave interaction & PhysicsNeMo CFD surrogate
+        float caelus:blockCoefficient = 0.55
+        float caelus:metacentricHeightM = 1.85
+    }
+}

@@ -1,0 +1,10 @@
+name = "caelus_spark_gate"
+description = "CAELUS OS Formally Verified Ada SPARK 2014 Maritime Safety Micro-Kernel"
+version = "0.4.0"
+authors = ["CAELUS Architecture"]
+maintainers = ["architecture@caelusmaritime.dev"]
+maintainers-logins = ["borabirhekimoglu8-ops"]
+project-files = ["caelus_spark_gate.gpr"]
+
+[[depends-on]]
+gnatprove = "=16.2.0"
