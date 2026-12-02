@@ -7,8 +7,8 @@
   "scripts": {
     "dev": "vite --port 5173",
     "gate:zero-fake": "tsx scripts/zero-fake-gate.ts",
-    "audit:i18n": "node scripts/audit-i18n.mjs",
-    "build": "node scripts/audit-i18n.mjs && tsx scripts/zero-fake-gate.ts && tsc -b && vite build",
+    "audit:i18n": "node scripts/audit-i18n.mjs && tsx src/i18n/i18n_completeness_gate.ts",
+    "build": "npm run audit:i18n && tsx scripts/zero-fake-gate.ts && tsc -b && vite build",
     "preview": "vite preview --port 4173",
     "test": "vitest run",
     "test:watch": "vitest",
@@ -28,6 +28,7 @@
     "@deck.gl/mesh-layers": "^9.4.2",
     "@duckdb/duckdb-wasm": "^1.29.0",
     "@dvt3d/maplibre-three-plugin": "^1.7.1",
+    "@fluent/bundle": "^0.19.1",
     "@gltf-transform/core": "^4.1.0",
     "@gltf-transform/extensions": "^4.1.0",
     "@gltf-transform/functions": "^4.1.0",

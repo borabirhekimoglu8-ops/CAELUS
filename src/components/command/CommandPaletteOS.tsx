@@ -1,12 +1,30 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { searchVaultHybrid, setDaemonAirgap } from "../../lib/daemonClient";
 import type { HybridSearchHit } from "../../../contracts/neon_carbon_bridge";
+import { useI18n } from "../../i18n";
+import { VERIFIED_MARITIME_PORTS, type MaritimePort } from "../../data/portsRegistry";
+import type { VerifiedImoVessel } from "../../data/imoVesselsRegistry";
+import { MODULE_REGISTRY, type RegisteredVisionModule } from "../../modules/registry";
+import { searchLocalFuzzyIndex, type FuzzySearchDoc } from "../../lib/localFuzzySearch";
+
+export type CommandQuickActionId =
+  | "open_trsef_grsmi"
+  | "toggle_plan_lock"
+  | "copy_5line_summary"
+  | "print_white_a4"
+  | "print_redacted_authority"
+  | "cycle_language";
 
 interface CommandPaletteOSProps {
   airgapStrict: boolean;
   onAirgapChanged: (next: boolean) => void;
   onToggleRedaction: () => void;
   onSelectEntity: (hit: HybridSearchHit) => void;
+  onSelectModule?: (mod: RegisteredVisionModule) => void;
+  onSelectPort?: (port: MaritimePort) => void;
+  onSelectVessel?: (vessel: VerifiedImoVessel) => void;
+  onTriggerAction?: (actionId: CommandQuickActionId) => void;
+  vessels?: readonly VerifiedImoVessel[];
   externalOpenTrigger?: number;
 }
 
@@ -15,12 +33,18 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
   onAirgapChanged,
   onToggleRedaction,
   onSelectEntity,
+  onSelectModule,
+  onSelectPort,
+  onSelectVessel,
+  onTriggerAction,
+  vessels = [],
   externalOpenTrigger = 0,
 }) => {
+  const { tf } = useI18n();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const [hits, setHits] = useState<HybridSearchHit[]>([]);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [vaultHits, setVaultHits] = useState<HybridSearchHit[]>([]);
+  const [daemonWarning, setDaemonWarning] = useState<string | null>(null);
 
   useEffect(() => {
     if (externalOpenTrigger > 0) {
@@ -49,123 +73,253 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [onToggleRedaction]);
 
+  // Local offline fuzzy index covering quick corridors, all 50 modules + 2 charts, UN/LOCODE ports, vessels & quick actions
+  const localIndexDocs = useMemo<FuzzySearchDoc[]>(() => {
+    const docs: FuzzySearchDoc[] = [];
+
+    const trsef = VERIFIED_MARITIME_PORTS.find((p) => p.unlocode === "TRSEF");
+    const grsmi = VERIFIED_MARITIME_PORTS.find((p) => p.unlocode === "GRSMI");
+    if (trsef && grsmi) {
+      docs.push({
+        id: "cmd-open-trsef-grsmi",
+        category: "action",
+        code: "TRSEF -> GRSMI",
+        title: `${trsef.name} (TRSEF) → ${grsmi.name} (GRSMI)`,
+        subtitle: tf("cmd-section-actions"),
+        keywords: `trsef grsmi ${trsef.name} ${grsmi.name} corridor route sefer`,
+        payload: "open_trsef_grsmi" as CommandQuickActionId,
+      });
+    }
+
+    for (const mod of MODULE_REGISTRY) {
+      docs.push({
+        id: `mod:${mod.id}`,
+        category: "module",
+        code: `${mod.id} · ${mod.code}`,
+        title: tf(mod.i18nTitleKey),
+        subtitle: mod.slot,
+        keywords: `${mod.id} ${mod.code} ${mod.slot} ${mod.defaultRoles.join(" ")}`,
+        payload: mod,
+      });
+    }
+
+    for (const port of VERIFIED_MARITIME_PORTS) {
+      docs.push({
+        id: `port:${port.unlocode}`,
+        category: "port",
+        code: port.unlocode,
+        title: port.name,
+        subtitle: `${port.country} • ${port.regionLabel}`,
+        keywords: `${port.unlocode} ${port.name} ${port.country} ${port.regionLabel}`,
+        payload: port,
+      });
+    }
+
+    for (const v of vessels) {
+      docs.push({
+        id: `vessel:${v.imo}`,
+        category: "vessel",
+        code: `IMO ${v.imo}`,
+        title: v.name,
+        subtitle: `${v.flag} • LOA ${v.loaMeters}m`,
+        keywords: `${v.imo} ${v.name} ${v.flag} ${v.hullType}`,
+        payload: v,
+      });
+    }
+
+    const actions: Array<{ id: CommandQuickActionId; code: string; titleKey: string }> = [
+      { id: "toggle_plan_lock", code: "M48 · LOCK", titleKey: "cmd-action-lock-toggle" },
+      { id: "copy_5line_summary", code: "M46 · COPY", titleKey: "cmd-action-copy-5line" },
+      { id: "print_white_a4", code: "M25 · A4", titleKey: "cmd-action-print-a4" },
+      { id: "print_redacted_authority", code: "M31 · AUTH", titleKey: "cmd-action-print-auth" },
+      { id: "cycle_language", code: "I18N · LANG", titleKey: "cmd-action-cycle-lang" },
+    ];
+    for (const act of actions) {
+      docs.push({
+        id: `action:${act.id}`,
+        category: "action",
+        code: act.code,
+        title: tf(act.titleKey),
+        subtitle: tf("cmd-section-actions"),
+        keywords: `${act.code} ${act.id} ${tf(act.titleKey)}`,
+        payload: act.id,
+      });
+    }
+
+    return docs;
+  }, [tf, vessels]);
+
+  const localHits = useMemo(() => {
+    if (!query.trim()) {
+      return localIndexDocs.slice(0, 10).map((doc) => ({ doc, score: 1 }));
+    }
+    return searchLocalFuzzyIndex(localIndexDocs, query, 16);
+  }, [localIndexDocs, query]);
+
   useEffect(() => {
     if (!open || !query.trim()) {
-      setHits([]);
-      setErrorMsg(null);
+      setVaultHits([]);
+      setDaemonWarning(null);
       return;
     }
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const res = await searchVaultHybrid(query, 15, controller.signal);
-        setHits(res.hits);
-        setErrorMsg(null);
+        const res = await searchVaultHybrid(query, 10, controller.signal);
+        setVaultHits(res.hits);
+        setDaemonWarning(null);
       } catch {
-        setHits([]);
-        setErrorMsg("Yerel CAELUS daemon (127.0.0.1:8787) erişilemiyor.");
+        setVaultHits([]);
+        setDaemonWarning(tf("cmd-daemon-unreachable"));
       }
     }, 150);
     return () => {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [open, query]);
+  }, [open, query, tf]);
 
   if (!open) return null;
+
+  const handleSelectLocal = (doc: FuzzySearchDoc) => {
+    if (doc.category === "module") {
+      onSelectModule?.(doc.payload as RegisteredVisionModule);
+    } else if (doc.category === "port") {
+      onSelectPort?.(doc.payload as MaritimePort);
+    } else if (doc.category === "vessel") {
+      onSelectVessel?.(doc.payload as VerifiedImoVessel);
+    } else if (doc.category === "action") {
+      onTriggerAction?.(doc.payload as CommandQuickActionId);
+    }
+    setOpen(false);
+  };
 
   return (
     <div
       role="dialog"
-      aria-label="CAELUS Komut İşletim Sistemi"
+      aria-label={tf("cmd-dialog-aria")}
       data-testid="command-palette-os"
       style={{
         position: "fixed",
         inset: 0,
-        background: "rgba(0,0,0,0.82)",
+        background: "rgba(15, 23, 42, 0.30)",
         display: "flex",
         alignItems: "flex-start",
         justifyContent: "center",
-        paddingTop: "12vh",
+        paddingTop: "10vh",
         zIndex: 9999,
       }}
       onClick={() => setOpen(false)}
     >
       <div
+        className="caelus-panel"
+        data-testid="command-palette-modal"
         style={{
-          width: "min(640px, 92vw)",
-          background: "var(--bg-panel)",
-          border: "1px solid var(--border-strong)",
-          borderRadius: "var(--radius-sharp)",
+          width: "min(680px, 94vw)",
+          background: "var(--caelus-surface)",
+          border: "1px solid var(--caelus-border-strong)",
+          borderRadius: "var(--caelus-radius-md)",
           padding: "16px",
         }}
         onClick={(e) => e.stopPropagation()}
       >
         <input
           autoFocus
-          aria-label="CAELUS kasa ve komut araması"
+          data-testid="command-palette-input"
+          aria-label={tf("cmd-search-aria")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="UN/LOCODE, IMO, mevzuat veya kasa kaydı ara (Ctrl+K)..."
-          style={{
-            width: "100%",
-            background: "#000000",
-            color: "#ffffff",
-            border: "1px solid var(--border-subtle)",
-            borderRadius: "var(--radius-sharp)",
-            padding: "10px 12px",
-            fontFamily: "var(--font-mono)",
-            fontSize: "13px",
-          }}
+          placeholder={tf("cmd-search-placeholder")}
+          className="caelus-input caelus-telemetry-num"
+          style={{ width: "100%", padding: "10px 12px", fontSize: "13px" }}
         />
+
         <div style={{ display: "flex", gap: "8px", marginTop: "10px", flexWrap: "wrap" }}>
           <button
             type="button"
             className="caelus-btn-ghost"
-            style={{ padding: "6px 10px", fontSize: "11px" }}
+            style={{ padding: "5px 10px", fontSize: "11px" }}
             onClick={async () => {
               try {
                 const res = await setDaemonAirgap(!airgapStrict);
                 onAirgapChanged(res.airgap_strict);
               } catch {
-                setErrorMsg("Yerel CAELUS daemon (127.0.0.1:8787) erişilemiyor.");
+                setDaemonWarning(tf("cmd-daemon-unreachable"));
               }
             }}
           >
-            HAVA BOŞLUĞU: {airgapStrict ? "KİLİTLİ" : "AÇIK"}
+            {tf("cmd-airgap-btn", {
+              state: airgapStrict ? tf("cmd-airgap-locked") : tf("cmd-airgap-open"),
+            })}
           </button>
           <button
             type="button"
             className="caelus-btn-ghost"
-            style={{ padding: "6px 10px", fontSize: "11px" }}
+            style={{ padding: "5px 10px", fontSize: "11px" }}
             onClick={onToggleRedaction}
           >
-            GİZLİLİK PERDESİ (SHIFT+P)
+            {tf("cmd-privacy-btn")}
           </button>
           <button
             type="button"
             className="caelus-btn-ghost"
-            style={{ padding: "6px 10px", fontSize: "11px", marginLeft: "auto" }}
+            style={{ padding: "5px 10px", fontSize: "11px", marginLeft: "auto" }}
             onClick={() => setOpen(false)}
           >
-            KAPAT (ESC)
+            {tf("cmd-close-btn")}
           </button>
         </div>
-        {errorMsg && (
-          <div style={{ marginTop: "12px", color: "var(--status-stale)", fontSize: "12px" }}>
-            {errorMsg}
+
+        {daemonWarning && (
+          <div style={{ marginTop: "10px", color: "var(--caelus-status-advisory-fg)", fontSize: "11.5px" }}>
+            {daemonWarning}
           </div>
         )}
+
         <div
           style={{
             marginTop: "12px",
-            maxHeight: "300px",
+            maxHeight: "360px",
             overflowY: "auto",
             display: "grid",
             gap: "6px",
           }}
         >
-          {hits.map((hit) => (
+          {localHits.length === 0 && vaultHits.length === 0 && (
+            <div style={{ fontSize: "12px", color: "var(--caelus-ink-muted)", padding: "8px" }}>
+              {tf("cmd-no-results")}
+            </div>
+          )}
+
+          {localHits.map(({ doc }) => (
+            <button
+              key={doc.id}
+              type="button"
+              data-testid={doc.id === "cmd-open-trsef-grsmi" ? "cmd-item-cmd-open-trsef-grsmi" : `cmd-hit-${doc.id}`}
+              onClick={() => handleSelectLocal(doc)}
+              style={{
+                textAlign: "left",
+                background: "var(--caelus-surface-muted)",
+                color: "var(--caelus-ink-primary)",
+                border: "1px solid var(--caelus-border-subtle)",
+                borderRadius: "var(--caelus-radius-sm)",
+                padding: "8px 10px",
+                cursor: "pointer",
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", fontSize: "12px" }}>
+                <span>
+                  <strong className="caelus-telemetry-num" style={{ color: "var(--caelus-accent-navy)", marginRight: "8px" }}>
+                    {doc.code}
+                  </strong>
+                  <span>{doc.title}</span>
+                </span>
+                <span className="caelus-label-xs">{doc.subtitle}</span>
+              </div>
+            </button>
+          ))}
+
+          {vaultHits.map((hit) => (
             <button
               key={hit.record_id}
               type="button"
@@ -175,16 +329,16 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
               }}
               style={{
                 textAlign: "left",
-                background: "var(--bg-hover)",
-                color: "var(--text-primary)",
-                border: "1px solid var(--border-subtle)",
-                borderRadius: "var(--radius-sharp)",
+                background: "var(--caelus-surface)",
+                color: "var(--caelus-ink-primary)",
+                border: "1px solid var(--caelus-border-strong)",
+                borderRadius: "var(--caelus-radius-sm)",
                 padding: "8px 10px",
                 cursor: "pointer",
               }}
             >
               <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px" }}>
-                <span className="caelus-mono-num" style={{ fontWeight: 600 }}>
+                <span className="caelus-telemetry-num" style={{ fontWeight: 700 }}>
                   {hit.entity_id}
                 </span>
                 <span className="caelus-label-xs">

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { consumePendingTarget } from '../screens/navigation';
 import {
   Compass,
@@ -11,9 +11,6 @@ import {
   ClipboardList,
   Languages,
   Bell,
-  Command,
-  Plane,
-  Wifi,
   Gauge,
   Wind,
   Sun,
@@ -47,6 +44,19 @@ import {
   TacticalPhysicsOverlaysDrawer,
   type Wave2MapLayerFlags,
 } from './TacticalPhysicsOverlaysDrawer';
+import {
+  evaluateNaturalLanguageSpatialQuery,
+  type EphemeralSpatialLayerRecord,
+  type ParsedSpatialIntentOutcome,
+} from '../assistant/spatialIntentEngine';
+import { SpatialAssistantOverlay } from './hud/SpatialAssistantOverlay';
+import { RightInspectorDrawer } from './layout/RightInspectorDrawer';
+import type { VisionModulesContextData } from '../modules/types';
+import type {
+  ExecutiveBriefingExportHandlers,
+  LockedSpatialEntity,
+  SpatialViewportContext,
+} from '../map/MaritimeMapScene';
 
 const ModuleRailButtons = lazy(() =>
   import('../screens/ModuleRailButtons').then((m) => ({ default: m.ModuleRailButtons }))
@@ -103,6 +113,9 @@ interface PassageSimulatorShellProps {
   onCycleBridgeLighting?: () => void;
   onStartGuidedDemo?: () => void;
   guidedDemoActive?: boolean;
+  visionCtx?: VisionModulesContextData;
+  bridgeInspectorOpen?: boolean;
+  onToggleBridgeInspector?: () => void;
 }
 
 export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
@@ -118,8 +131,8 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
   viewMode: controlledViewMode,
   onChangeViewMode,
   offlineMode = false,
-  onToggleOfflineMode,
-  onOpenCommandPalette,
+  onToggleOfflineMode: _onToggleOfflineMode,
+  onOpenCommandPalette: _onOpenCommandPalette,
   watchlistCount = 0,
   watchlistVisible = false,
   onToggleWatchlist,
@@ -131,8 +144,17 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
   onCycleBridgeLighting,
   onStartGuidedDemo,
   guidedDemoActive = false,
+  visionCtx,
+  bridgeInspectorOpen: controlledBridgeInspector,
+  onToggleBridgeInspector,
 }) => {
-  const { locale, cycleLocale, t } = useI18n();
+  const { t, tf } = useI18n();
+  const [internalBridgeInspector, setInternalBridgeInspector] = useState<boolean>(false);
+  const bridgeInspectorOpen = controlledBridgeInspector ?? internalBridgeInspector;
+  const toggleBridgeInspector = () => {
+    if (onToggleBridgeInspector) onToggleBridgeInspector();
+    else setInternalBridgeInspector((v) => !v);
+  };
   const [internalDrawer, setInternalDrawer] = useState<PassageDrawerId>(() => (consumePendingTarget()?.moduleId ?? null) as PassageDrawerId);
   const [internalViewMode, setInternalViewMode] = useState<SceneViewMode>('map3d');
   const [showPortDensity, setShowPortDensity] = useState<boolean>(false);
@@ -145,6 +167,91 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
   const [forceVesselPrompt, setForceVesselPrompt] = useState<boolean>(false);
   const [tacticalLayersDrawerOpen, setTacticalLayersDrawerOpen] = useState<boolean>(false);
   const [wave2Layers, setWave2Layers] = useState<Wave2MapLayerFlags>(DEFAULT_WAVE2_MAP_LAYERS);
+
+  // Section C: Spatial Assistant, Context Lock, Ephemeral Layer, Crisis Triage, CAD & Orbit-Lock
+  const [contextLocked, setContextLocked] = useState<boolean>(true);
+  const [lockedEntity, setLockedEntity] = useState<LockedSpatialEntity | null>(null);
+  const [viewportCtx, setViewportCtx] = useState<SpatialViewportContext | null>(null);
+  const [activeEphemeralLayer, setActiveEphemeralLayer] = useState<EphemeralSpatialLayerRecord | null>(null);
+  const [lastSpatialOutcome, setLastSpatialOutcome] = useState<ParsedSpatialIntentOutcome | null>(null);
+  const [crisisMode, setCrisisMode] = useState<boolean>(false);
+  const [blueprintCadMode, setBlueprintCadMode] = useState<boolean>(false);
+  const [orbitLock, setOrbitLock] = useState<boolean>(false);
+  const exportMapPngRef = useRef<(() => Promise<string | null>) | null>(null);
+  const briefingExporterRef = useRef<ExecutiveBriefingExportHandlers | null>(null);
+
+  const handleExportExecutiveBriefing = async () => {
+    const fn = briefingExporterRef.current?.exportPng ?? exportMapPngRef.current;
+    if (!fn) {
+      if (typeof window !== 'undefined') window.print();
+      return;
+    }
+    const dataUrl = await fn();
+    if (!dataUrl) return;
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = `CAELUS_Briefing_${route.origin.unlocode}_${route.destination.unlocode}.png`;
+    a.click();
+  };
+
+  const handleExportExecutiveBriefingPdf = async () => {
+    const fn = briefingExporterRef.current?.exportPdf;
+    if (!fn) {
+      await handleExportExecutiveBriefing();
+      return;
+    }
+    const pdfBytes = await fn();
+    if (!pdfBytes) {
+      await handleExportExecutiveBriefing();
+      return;
+    }
+    const blob = new Blob([pdfBytes.slice()], { type: 'application/pdf' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `CAELUS_Briefing_${route.origin.unlocode}_${route.destination.unlocode}.pdf`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  };
+
+  const handleSpatialQuery = (query: string) => {
+    const activeUtcMs =
+      Date.UTC(2026, 6, 15, 8, 0, 0) +
+      Math.round(voyageProgress * (route.totalDistanceNm / Math.max(8, selectedVessel?.serviceSpeedKnots ?? 18)) * 3_600_000);
+    const outcome = evaluateNaturalLanguageSpatialQuery({
+      query,
+      route,
+      vessel: selectedVessel,
+      contextLock: {
+        locked: contextLocked,
+        corridorCode: `${route.origin.unlocode}-${route.destination.unlocode}`,
+        vesselImo: selectedVessel?.imo ?? null,
+        vesselName: selectedVessel?.name ?? null,
+        lockedEntity,
+        viewport: viewportCtx,
+        activeUtcMs,
+        voyageProgress,
+      },
+    });
+    setLastSpatialOutcome(outcome);
+    if (typeof outcome.nextVoyageProgress === 'number') {
+      setVoyageProgress(outcome.nextVoyageProgress);
+    }
+    if (outcome.ephemeralLayer) {
+      setActiveEphemeralLayer(outcome.ephemeralLayer);
+    }
+    if (outcome.activateCpaVectors) {
+      setWave2Layers((prev) => ({ ...prev, colregsCpa: true }));
+    }
+    if (outcome.toggleCrisisMode) {
+      setCrisisMode(true);
+      setActiveDrawer(null);
+      setTacticalLayersDrawerOpen(false);
+    }
+    if (outcome.triggerBriefingExport) {
+      void handleExportExecutiveBriefing();
+    }
+  };
 
   const activeDrawer = controlledDrawer !== undefined ? controlledDrawer : internalDrawer;
   const setActiveDrawer = (next: PassageDrawerId) => {
@@ -159,7 +266,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
     else setInternalViewMode(next);
   };
 
-  // Space tuşu -> Tek Tıkla Zen Modu (%100 açık sahne)
+  // Item 22: Full Keyboard Control (Space = Zen, Arrows = 4D scrub, P = Play/Pause, B = CAD, O = Orbit-Lock, L = Layers, Esc = Close)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -167,9 +274,28 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
       if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
         return;
       }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.code === 'Space' || e.key === ' ') {
         e.preventDefault();
         setZenMode((v) => !v);
+      } else if (e.key === 'ArrowRight' || e.key === ']') {
+        e.preventDefault();
+        setVoyageProgress((p) => Number(Math.min(1, p + 0.05).toFixed(3)));
+      } else if (e.key === 'ArrowLeft' || e.key === '[') {
+        e.preventDefault();
+        setVoyageProgress((p) => Number(Math.max(0, p - 0.05).toFixed(3)));
+      } else if (e.key === 'p' || e.key === 'P') {
+        setPlaying4d((v) => !v);
+      } else if (e.key === 'b' || e.key === 'B') {
+        setBlueprintCadMode((v) => !v);
+      } else if (e.key === 'o' || e.key === 'O') {
+        setOrbitLock((v) => !v);
+      } else if (e.key === 'l' || e.key === 'L') {
+        setTacticalLayersDrawerOpen((v) => !v);
+      } else if (e.key === 'Escape') {
+        setCrisisMode(false);
+        setTacticalLayersDrawerOpen(false);
+        setActiveDrawer(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -225,8 +351,8 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
 
   return (
     <div className="caelus-passage-layout" data-testid="passage-simulator-shell">
-      {/* SOLDA 56px DİKEY İKON ÇUBUĞU (Zen Modunda gizlenir) */}
-      {!zenMode && (
+      {/* SOLDA 56px DİKEY İKON ÇUBUĞU (Zen Modunda ve Kriz Triyaj Modunda gizlenir) */}
+      {!zenMode && !crisisMode && (
         <aside className="caelus-left-rail no-print" data-testid="left-56px-rail">
           <div className="caelus-rail-group">
             <CaelusBrandMark
@@ -293,11 +419,6 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               <FileSpreadsheet size={18} />
             </button>
 
-            {/* CAELUS-SEAM:module-rail */}
-            <Suspense fallback={null}>
-              <ModuleRailButtons activeDrawer={activeDrawer} onToggle={toggleDrawer} />
-            </Suspense>
-
             <div className="caelus-rail-divider" />
 
             <button
@@ -346,23 +467,10 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               </button>
             )}
 
-            <button
-              type="button"
-              data-testid="locale-switcher-btn"
-              className="caelus-rail-btn"
-              onClick={cycleLocale}
-              title={t('app.languageSwitcherTitle')}
-              aria-label={t('app.languageSwitcherTitle')}
-              style={{
-                fontSize: '10.5px',
-                fontWeight: 700,
-                fontFamily: 'JetBrains Mono, monospace',
-                letterSpacing: '0.03em',
-                color: '#1E3A8A',
-              }}
-            >
-              {locale.toUpperCase()}
-            </button>
+            {/* CAELUS-SEAM:module-rail (mounted at bottom so async chunk load induces zero CLS) */}
+            <Suspense fallback={null}>
+              <ModuleRailButtons activeDrawer={activeDrawer} onToggle={toggleDrawer} />
+            </Suspense>
           </div>
 
           {/* Alt İkonlar: Watchlist + ECDIS Aydınlatma + Rüzgâr Parçacığı + Yoğunluk */}
@@ -573,9 +681,9 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                   height: '36px',
                   padding: '0 8px',
                   borderRadius: '6px',
-                  background: '#1E3A8A',
-                  border: '1px solid #1E3A8A',
-                  color: '#FFFFFF',
+                  background: 'var(--caelus-accent-btn-gradient)',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
+                  color: '#F8FAFC',
                   fontSize: '11px',
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -585,65 +693,6 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                 <Gauge size={12} />
                 <span>{speedOverrideKnots} kn</span>
                 <X size={11} />
-              </button>
-            )}
-
-            {onOpenCommandPalette && (
-              <button
-                type="button"
-                data-testid="cmdk-trigger-btn"
-                onClick={onOpenCommandPalette}
-                title="Tek Komut Paleti (Ctrl+K / Cmd+K)"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  height: '36px',
-                  padding: '0 9px',
-                  borderRadius: '6px',
-                  background: '#FFFFFF',
-                  border: '1px solid #CBD5E1',
-                  color: '#0F172A',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  boxShadow: '0 2px 8px rgba(15, 23, 42, 0.08)',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                <Command size={12} color="#1E3A8A" />
-                <span>{t('app.cmdKLabel')}</span>
-              </button>
-            )}
-
-            {onToggleOfflineMode && (
-              <button
-                type="button"
-                data-testid="offline-mode-toggle"
-                aria-pressed={offlineMode}
-                onClick={onToggleOfflineMode}
-                title="Tek tıkla Çevrimdışı / Uçak Modu canlı testi"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  height: '36px',
-                  padding: '0 9px',
-                  borderRadius: '6px',
-                  background: offlineMode ? '#B91C1C' : '#FFFFFF',
-                  border: offlineMode
-                    ? '1px solid #B91C1C'
-                    : '1px solid #CBD5E1',
-                  color: offlineMode ? '#FFFFFF' : '#0F172A',
-                  fontSize: '11px',
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                  boxShadow: '0 2px 8px rgba(15, 23, 42, 0.08)',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                {offlineMode ? <Plane size={12} /> : <Wifi size={12} color="#1E3A8A" />}
-                <span>{offlineMode ? t('app.airplaneMode') : t('app.onlineLabel')}</span>
               </button>
             )}
 
@@ -677,6 +726,28 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               forceOpen={forceVesselPrompt}
               onCloseForceOpen={() => setForceVesselPrompt(false)}
             />
+
+            {visionCtx && (
+              <button
+                type="button"
+                data-testid="toggle-bridge-inspector-btn"
+                aria-pressed={bridgeInspectorOpen}
+                onClick={toggleBridgeInspector}
+                className={bridgeInspectorOpen ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
+                style={{
+                  height: '36px',
+                  padding: '0 10px',
+                  fontSize: '11px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <Compass size={13} />
+                <span>{tf('slot-bridge-inspector-toggle')}</span>
+              </button>
+            )}
           </div>
         )}
 
@@ -690,8 +761,8 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                background: '#F8FAFC',
-                color: '#475569',
+                background: '#070D19',
+                color: '#94A3B8',
                 fontFamily: 'var(--font-mono)',
                 fontSize: '12px',
                 letterSpacing: '0.1em',
@@ -704,6 +775,8 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
           {viewMode === 'ship360' ? (
             <ShipStudio360
               vessel={selectedVessel}
+              windSpeedKnots={windSpeedKnots}
+              windDirectionDeg={windDirectionDeg}
               onOpenVesselSelector={() => setForceVesselPrompt(true)}
             />
           ) : (
@@ -715,17 +788,74 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               showWindParticles={showWindParticles}
               bridgeLighting={bridgeLighting}
               voyageProgress={voyageProgress}
+              playing4d={playing4d}
               windSpeedKnots={windSpeedKnots}
               windDirectionDeg={windDirectionDeg}
               wave2Layers={wave2Layers}
+              ephemeralLayerGeoJson={activeEphemeralLayer?.geojson ?? null}
+              orbitLock={orbitLock}
+              blueprintCadMode={blueprintCadMode}
+              onViewportContextChange={setViewportCtx}
+              onRegisterExportHandler={(fn) => {
+                exportMapPngRef.current = fn;
+              }}
+              onRegisterBriefingExporter={(handlers) => {
+                briefingExporterRef.current = handlers;
+              }}
+              onLockSpatialEntity={(entity) => {
+                setLockedEntity(entity);
+                setContextLocked(true);
+              }}
               onSelectPortFromMap={onSelectDestinationPort}
               onUpdateViaPoints={onUpdateViaPoints}
             />
           )}
         </Suspense>
 
-        {/* 4B Sefer Zaman Kaydırıcısı + 3B Deniz Tabanı Batimetri ve UKC Kesiti */}
+        {/* Section C: Doğal Dil 4B Zaman Kaydırıcı, Geçici Katmanlar, Kriz Triyajı ve Neden? Çekmecesi */}
         {viewMode !== 'ship360' && !zenMode && !activeDrawer && !tacticalLayersDrawerOpen && (
+          <SpatialAssistantOverlay
+            route={route}
+            vessel={selectedVessel}
+            contextLock={{
+              locked: contextLocked,
+              corridorCode: `${route.origin.unlocode}-${route.destination.unlocode}`,
+              vesselImo: selectedVessel?.imo ?? null,
+              vesselName: selectedVessel?.name ?? null,
+              lockedEntity,
+              viewport: viewportCtx,
+              activeUtcMs:
+                Date.UTC(2026, 6, 15, 8, 0, 0) +
+                Math.round(
+                  voyageProgress *
+                    (route.totalDistanceNm / Math.max(8, selectedVessel?.serviceSpeedKnots ?? 18)) *
+                    3_600_000
+                ),
+              voyageProgress,
+            }}
+            onToggleContextLock={() => setContextLocked((v) => !v)}
+            onSubmitQuery={handleSpatialQuery}
+            activeEphemeralLayer={activeEphemeralLayer}
+            onClearEphemeralLayer={() => setActiveEphemeralLayer(null)}
+            lastOutcome={lastSpatialOutcome}
+            crisisMode={crisisMode}
+            onToggleCrisisMode={() => setCrisisMode((v) => !v)}
+            onOpenEmergencyCards={() => {
+              setCrisisMode(false);
+              setActiveDrawer('emergency_cards');
+            }}
+            onExportExecutiveBriefing={() => void handleExportExecutiveBriefing()}
+            onExportExecutiveBriefingPdf={() => void handleExportExecutiveBriefingPdf()}
+            onClearLockedEntity={() => setLockedEntity(null)}
+            blueprintCadMode={blueprintCadMode}
+            onToggleBlueprintCad={() => setBlueprintCadMode((v) => !v)}
+            orbitLock={orbitLock}
+            onToggleOrbitLock={() => setOrbitLock((v) => !v)}
+          />
+        )}
+
+        {/* 4B Sefer Zaman Kaydırıcısı + 3B Deniz Tabanı Batimetri ve UKC Kesiti */}
+        {viewMode !== 'ship360' && !zenMode && !activeDrawer && !tacticalLayersDrawerOpen && !crisisMode && (
           <BathymetryUkcProfileStrip
             route={route}
             voyageProgress={voyageProgress}
@@ -735,6 +865,14 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
             onResetBentRoute={
               onUpdateViaPoints ? () => onUpdateViaPoints([]) : undefined
             }
+          />
+        )}
+        {/* Right Resizable Contextual Bridge Inspector Drawer — Slot B (M11–M20) */}
+        {visionCtx && !zenMode && (
+          <RightInspectorDrawer
+            open={bridgeInspectorOpen}
+            onClose={toggleBridgeInspector}
+            ctx={visionCtx}
           />
         )}
       </main>

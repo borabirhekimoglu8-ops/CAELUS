@@ -226,7 +226,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             minWidth: '56px',
             height: '100%',
             backgroundColor: pal.surfacePanel,
-            borderRight: '1px solid rgba(180, 153, 111, 0.24)',
+            borderRight: '1px solid rgba(148, 179, 214, 0.16)',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
@@ -243,11 +243,11 @@ export const AppShell: React.FC<AppShellProps> = ({
                 width: '40px',
                 height: '40px',
                 borderRadius: '10px',
-                border: '1px solid rgba(229, 206, 159, 0.42)',
+                border: '1px solid rgba(148, 179, 214, 0.22)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                background: 'rgba(3, 10, 14, 0.9)',
+                background: 'rgba(11, 20, 38, 0.84)',
               }}
             >
               <img src={ECDIS_LOGO_MAP[lighting]} alt="CAELUS" width={32} height={32} />
@@ -274,7 +274,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                     height: '40px',
                     borderRadius: '9px',
                     border: active
-                      ? '1px solid rgba(229, 206, 159, 0.6)'
+                      ? '1px solid rgba(56, 189, 248, 0.45)'
                       : '1px solid transparent',
                     background: active ? pal.primaryAccent : 'transparent',
                     color: active ? pal.headingGold : pal.textPrimary,
@@ -300,8 +300,8 @@ export const AppShell: React.FC<AppShellProps> = ({
               width: '40px',
               height: '40px',
               borderRadius: '9px',
-              border: '1px solid rgba(180, 153, 111, 0.32)',
-              background: 'rgba(3, 10, 14, 0.85)',
+              border: '1px solid rgba(148, 179, 214, 0.22)',
+              background: 'rgba(11, 20, 38, 0.84)',
               color: pal.headingGold,
               display: 'flex',
               alignItems: 'center',
@@ -329,7 +329,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             width: '390px',
             height: '100%',
             backgroundColor: pal.surfacePanel,
-            borderRight: '1px solid rgba(180, 153, 111, 0.28)',
+            borderRight: '1px solid rgba(148, 179, 214, 0.16)',
             display: 'flex',
             flexDirection: 'column',
             zIndex: 25,
@@ -338,7 +338,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           <div
             style={{
               padding: '14px 16px',
-              borderBottom: '1px solid rgba(180, 153, 111, 0.2)',
+              borderBottom: '1px solid rgba(148, 179, 214, 0.16)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
@@ -353,7 +353,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               aria-label="Çekmeceyi Kapat"
               style={{
                 background: 'transparent',
-                border: '1px solid rgba(180, 153, 111, 0.3)',
+                border: '1px solid rgba(148, 179, 214, 0.22)',
                 borderRadius: '6px',
                 color: pal.textPrimary,
                 width: '28px',
@@ -392,16 +392,16 @@ export const AppShell: React.FC<AppShellProps> = ({
                 height: '36px',
                 padding: '0 10px',
                 borderRadius: '8px',
-                background: 'rgba(3, 10, 14, 0.92)',
-                border: '1px solid rgba(180, 153, 111, 0.3)',
+                background: 'rgba(15, 25, 45, 0.88)',
+                border: '1px solid rgba(148, 179, 214, 0.18)',
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
                 fontSize: '11px',
-                color: syncStatus.online ? '#E5CE9F' : '#ACACAC',
+                color: syncStatus.online ? '#34D399' : '#CBD5E1',
               }}
             >
-              <ShieldAlert size={13} color={syncStatus.online ? '#0C539B' : '#B4996F'} />
+              <ShieldAlert size={13} color={syncStatus.online ? '#34D399' : '#38BDF8'} />
               <span>{syncStatus.statusLabelTr}</span>
             </div>
 
@@ -414,8 +414,8 @@ export const AppShell: React.FC<AppShellProps> = ({
                 height: '36px',
                 padding: '3px',
                 borderRadius: '8px',
-                background: 'rgba(3, 10, 14, 0.92)',
-                border: '1px solid rgba(180, 153, 111, 0.32)',
+                background: 'rgba(15, 25, 45, 0.88)',
+                border: '1px solid rgba(148, 179, 214, 0.18)',
               }}
             >
               {[
@@ -453,8 +453,8 @@ export const AppShell: React.FC<AppShellProps> = ({
                   height: '36px',
                   padding: '0 12px',
                   borderRadius: '8px',
-                  background: 'rgba(3, 10, 14, 0.92)',
-                  border: '1px solid rgba(229, 206, 159, 0.42)',
+                  background: 'rgba(15, 25, 45, 0.88)',
+                  border: '1px solid rgba(148, 179, 214, 0.22)',
                   color: pal.headingGold,
                   fontSize: '11.5px',
                   fontWeight: 700,
@@ -473,8 +473,8 @@ export const AppShell: React.FC<AppShellProps> = ({
                     right: 0,
                     top: '42px',
                     width: '280px',
-                    background: '#061018',
-                    border: '1px solid rgba(180, 153, 111, 0.4)',
+                    background: '#0F192D',
+                    border: '1px solid rgba(148, 179, 214, 0.22)',
                     borderRadius: '10px',
                     padding: '6px',
                     zIndex: 40,
@@ -490,15 +490,15 @@ export const AppShell: React.FC<AppShellProps> = ({
                       padding: '6px 8px',
                       marginBottom: '6px',
                       borderRadius: '6px',
-                      border: '1px solid rgba(180, 153, 111, 0.35)',
-                      background: '#030A0E',
-                      color: '#E5CE9F',
+                      border: '1px solid rgba(148, 179, 214, 0.22)',
+                      background: 'rgba(7, 13, 25, 0.88)',
+                      color: '#F1F5F9',
                       fontSize: '11.5px',
                       outline: 'none',
                     }}
                   />
                   {vesselOptions.length === 0 ? (
-                    <div style={{ padding: '8px', color: '#ACACAC', fontSize: '11px' }}>
+                    <div style={{ padding: '8px', color: '#94A3B8', fontSize: '11px' }}>
                       Küresel IMO sicilinden aramak için en az 2 karakter yazın.
                     </div>
                   ) : (
@@ -518,7 +518,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                           border: 'none',
                           borderRadius: '6px',
                           background: 'transparent',
-                          color: '#E5CE9F',
+                          color: '#F1F5F9',
                           fontSize: '12px',
                           cursor: 'pointer',
                         }}
@@ -551,8 +551,8 @@ export const AppShell: React.FC<AppShellProps> = ({
               height: '46px',
               padding: '0 14px',
               borderRadius: '10px',
-              background: 'rgba(3, 10, 14, 0.92)',
-              border: '1px solid rgba(180, 153, 111, 0.34)',
+              background: 'rgba(15, 25, 45, 0.88)',
+              border: '1px solid rgba(148, 179, 214, 0.18)',
               display: 'flex',
               alignItems: 'center',
               gap: '10px',
@@ -568,7 +568,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 width: '28px',
                 height: '28px',
                 borderRadius: '7px',
-                border: '1px solid rgba(229, 206, 159, 0.4)',
+                border: '1px solid rgba(56, 189, 248, 0.45)',
                 background: pal.primaryAccent,
                 color: pal.headingGold,
                 display: 'flex',

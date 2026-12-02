@@ -7,6 +7,10 @@ import {
   searchVerifiedImoVessels,
   type VerifiedImoVessel,
 } from '../data/imoVesselsRegistry';
+import {
+  sealedRecordToVerifiedImoVessel,
+  useFleetVaultStore,
+} from '../data/fleetVaultStore';
 import { VesselTypeSilhouette } from './VesselTypeSilhouette';
 
 interface CompactVesselSelectorProps {
@@ -29,7 +33,8 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
   onCloseForceOpen,
   offlineMode = false,
 }) => {
-  const { t } = useI18n();
+  const { t, tf } = useI18n();
+  const fleetVault = useFleetVaultStore();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [vessels, setVessels] = useState<VerifiedImoVessel[]>([]);
@@ -130,27 +135,26 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
           gap: '8px',
           height: '36px',
           padding: '0 12px',
-          background: '#FFFFFF',
-          border: selectedVessel ? '1px solid #1E3A8A' : '1px solid #CBD5E1',
+          background: 'rgba(15, 25, 45, 0.84)',
+          border: selectedVessel ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid var(--caelus-border-subtle)',
           borderRadius: '6px',
-          color: '#0F172A',
+          color: 'var(--caelus-ink-primary)',
           fontSize: '12px',
           fontWeight: 600,
           cursor: 'pointer',
-          boxShadow: '0 2px 8px rgba(15, 23, 42, 0.08)',
         }}
       >
         {selectedVessel?.photoStatus === 'loading' ? (
-          <Loader2 size={14} color="#1E3A8A" className="caelus-spin" aria-label={t('app.photoDownloading')} />
+          <Loader2 size={14} color="#38BDF8" className="caelus-spin" aria-label={t('app.photoDownloading')} />
         ) : (
-          <Ship size={15} color="#1E3A8A" />
+          <Ship size={15} color="#38BDF8" />
         )}
         <span className="caelus-mono-num">
           {selectedVessel
             ? `${selectedVessel.name} · IMO ${selectedVessel.imo}`
             : 'Gemi Seçin (IMO Sicilli)'}
         </span>
-        <ChevronDown size={14} color="#475569" />
+        <ChevronDown size={14} color="#94A3B8" />
       </button>
 
       {open && (
@@ -161,20 +165,20 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
             right: 0,
             width: '410px',
             maxHeight: '460px',
-            background: '#FFFFFF',
-            border: '1px solid #E2E8F0',
+            background: '#0F192D',
+            border: '1px solid var(--caelus-border-strong)',
             borderRadius: '8px',
-            boxShadow: '0 16px 40px rgba(15, 23, 42, 0.16)',
+            boxShadow: 'none',
             padding: '12px',
             display: 'flex',
             flexDirection: 'column',
             gap: '10px',
             zIndex: 60,
-            color: '#0F172A',
+            color: 'var(--caelus-ink-primary)',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ color: '#0F172A', fontSize: '12.5px', fontWeight: 700 }}>
+            <span style={{ color: 'var(--caelus-ink-primary)', fontSize: '12.5px', fontWeight: 700 }}>
               Küresel IMO Gemi Sicili Araması
             </span>
             <button
@@ -184,7 +188,7 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
               style={{
                 background: 'transparent',
                 border: 'none',
-                color: '#475569',
+                color: '#94A3B8',
                 cursor: 'pointer',
                 padding: '2px',
               }}
@@ -198,16 +202,16 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
               display: 'flex',
               alignItems: 'center',
               gap: '8px',
-              background: '#F8FAFC',
-              border: '1px solid #CBD5E1',
+              background: 'rgba(7, 13, 25, 0.88)',
+              border: '1px solid var(--caelus-border-strong)',
               borderRadius: '6px',
               padding: '7px 10px',
             }}
           >
             {searching ? (
-              <Loader2 size={14} color="#1E3A8A" />
+              <Loader2 size={14} color="#38BDF8" />
             ) : (
-              <Search size={14} color="#64748B" />
+              <Search size={14} color="#94A3B8" />
             )}
             <input
               type="text"
@@ -221,7 +225,7 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                 background: 'transparent',
                 border: 'none',
                 outline: 'none',
-                color: '#0F172A',
+                color: 'var(--caelus-ink-primary)',
                 fontSize: '12px',
               }}
             />
@@ -236,11 +240,11 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                   toggleOpen();
                 }}
                 style={{
-                  background: '#FEF2F2',
-                  border: '1px solid #FECACA',
+                  background: 'rgba(239, 68, 68, 0.14)',
+                  border: '1px solid rgba(248, 113, 113, 0.4)',
                   borderRadius: '6px',
                   padding: '6px 10px',
-                  color: '#991B1B',
+                  color: '#F87171',
                   fontSize: '11.5px',
                   fontWeight: 600,
                   cursor: 'pointer',
@@ -251,15 +255,68 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
               </button>
             )}
 
+            {fleetVault.vessels.length > 0 && (
+              <div
+                data-testid="compact-selector-vaulted-fleet"
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '5px',
+                  paddingBottom: '8px',
+                  borderBottom: '1px solid var(--caelus-border-subtle)',
+                }}
+              >
+                <span className="caelus-label-xs">
+                  {tf('fleet-vaulted-heading', { count: fleetVault.vessels.length })}
+                </span>
+                {fleetVault.vessels.map((rec) => {
+                  const mapped = sealedRecordToVerifiedImoVessel(rec);
+                  const isSel = selectedVessel?.imo === rec.imo;
+                  return (
+                    <button
+                      key={`vault-${rec.imo}`}
+                      type="button"
+                      data-testid={`vault-vessel-option-${rec.imo}`}
+                      onClick={() => handleChooseVessel(mapped)}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        padding: '7px 10px',
+                        borderRadius: '6px',
+                        background: isSel ? 'rgba(56, 189, 248, 0.14)' : 'rgba(11, 20, 38, 0.78)',
+                        border: isSel ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid var(--caelus-border-subtle)',
+                        borderLeft: `3px solid ${rec.brandColorHex}`,
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        color: 'var(--caelus-ink-primary)',
+                      }}
+                    >
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--caelus-ink-primary)' }}>
+                          {rec.name}
+                        </div>
+                        <div className="caelus-telemetry-num" style={{ fontSize: '10.5px', color: 'var(--caelus-ink-muted)' }}>
+                          IMO {rec.imo} · {rec.loaMeters}×{rec.beamMeters}×{rec.draftMeters} m · {rec.companyLegalName}
+                        </div>
+                      </div>
+                      {isSel && <CheckCircle2 size={14} color="#38BDF8" />}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {query.trim().length < 2 ? (
               <div
                 data-testid="vessel-search-prompt"
                 style={{
                   padding: '16px 12px',
                   borderRadius: '6px',
-                  border: '1px dashed #CBD5E1',
-                  background: '#F8FAFC',
-                  color: '#475569',
+                  border: '1px dashed var(--caelus-border-strong)',
+                  background: 'rgba(11, 20, 38, 0.72)',
+                  color: 'var(--caelus-ink-muted)',
                   fontSize: '11.5px',
                   lineHeight: 1.5,
                   textAlign: 'center',
@@ -272,7 +329,7 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
               <div
                 style={{
                   padding: '16px 12px',
-                  color: '#475569',
+                  color: 'var(--caelus-ink-muted)',
                   fontSize: '11.5px',
                   textAlign: 'center',
                 }}
@@ -285,9 +342,9 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                 style={{
                   padding: '16px 12px',
                   borderRadius: '6px',
-                  border: '1px solid #E2E8F0',
-                  background: '#F8FAFC',
-                  color: '#475569',
+                  border: '1px solid var(--caelus-border-subtle)',
+                  background: 'rgba(11, 20, 38, 0.72)',
+                  color: 'var(--caelus-ink-muted)',
                   fontSize: '11.5px',
                   textAlign: 'center',
                 }}
@@ -313,16 +370,16 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                     display: 'flex',
                     alignItems: 'center',
                     gap: '10px',
-                    background: isSelected ? '#EFF6FF' : '#FFFFFF',
-                    border: isSelected ? '1px solid #1E3A8A' : '1px solid #E2E8F0',
+                    background: isSelected ? 'rgba(56, 189, 248, 0.14)' : 'rgba(11, 20, 38, 0.78)',
+                    border: isSelected ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid var(--caelus-border-subtle)',
                     borderRadius: '6px',
                     padding: '8px 10px',
                     cursor: 'pointer',
                     textAlign: 'left',
-                    color: '#0F172A',
+                    color: 'var(--caelus-ink-primary)',
                   }}
                 >
-                  <div style={{ width: '56px', height: '38px', borderRadius: '4px', overflow: 'hidden', flexShrink: 0, border: '1px solid #E2E8F0' }}>
+                  <div style={{ width: '56px', height: '38px', borderRadius: '4px', overflow: 'hidden', flexShrink: 0, border: '1px solid var(--caelus-border-subtle)' }}>
                     {v.photoUrl ? (
                       <img
                         src={v.photoUrl}
@@ -349,7 +406,7 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                     >
                       <span
                         style={{
-                          color: '#0F172A',
+                          color: 'var(--caelus-ink-primary)',
                           fontSize: '12.5px',
                           fontWeight: 700,
                           overflow: 'hidden',
@@ -361,19 +418,19 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                       </span>
                       <span
                         className="caelus-mono-num"
-                        style={{ color: '#1E3A8A', fontSize: '11px', fontWeight: 600 }}
+                        style={{ color: '#38BDF8', fontSize: '11px', fontWeight: 600 }}
                       >
                         IMO {v.imo}
                       </span>
                     </div>
                     <div
                       className="caelus-mono-num"
-                      style={{ color: '#475569', fontSize: '11px', marginTop: '2px' }}
+                      style={{ color: 'var(--caelus-ink-muted)', fontSize: '11px', marginTop: '2px' }}
                     >
                       {v.flag} · LOA {loaText} · B {beamText} · D {draftText} · {gtText}
                     </div>
                   </div>
-                  {isSelected && <CheckCircle2 size={15} color="#1E3A8A" />}
+                  {isSelected && <CheckCircle2 size={15} color="#38BDF8" />}
                 </button>
               );
             })}

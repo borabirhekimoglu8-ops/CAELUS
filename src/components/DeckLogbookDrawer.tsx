@@ -102,8 +102,8 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
       {/* Zincir Bütünlük & Ed25519 İmzalı JSON Başlığı */}
       <div
         style={{
-          background: '#030A0E',
-          border: `1px solid ${chainCheck.allValid ? 'rgba(12, 83, 155, 0.55)' : 'rgba(185, 51, 28, 0.7)'}`,
+          background: 'rgba(15, 25, 45, 0.72)',
+          border: `1px solid ${chainCheck.allValid ? 'rgba(56, 189, 248, 0.25)' : 'rgba(248, 113, 113, 0.55)'}`,
           borderRadius: '11px',
           padding: '12px',
           display: 'flex',
@@ -113,12 +113,12 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <ShieldCheck size={17} color={chainCheck.allValid ? '#E5CE9F' : '#B9331C'} />
+          <ShieldCheck size={17} color={chainCheck.allValid ? '#34D399' : '#F87171'} />
           <div>
-            <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#E5CE9F' }}>
+            <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#F1F5F9' }}>
               {chainCheck.allValid ? t('wave2.ed25519Verified') : 'Bütünlük Uyarısı'}
             </div>
-            <div style={{ fontSize: '10.5px', color: '#ACACAC' }}>
+            <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>
               {chainCheck.checkedCount} {t('wave2.ed25519Badge')} • %100 Çevrimdışı
             </div>
           </div>
@@ -132,9 +132,9 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
             display: 'flex',
             alignItems: 'center',
             gap: '5px',
-            background: 'rgba(180, 153, 111, 0.16)',
-            border: '1px solid rgba(180, 153, 111, 0.42)',
-            color: '#E5CE9F',
+            background: 'rgba(11, 20, 38, 0.84)',
+            border: '1px solid var(--caelus-border-strong)',
+            color: '#F1F5F9',
             borderRadius: '7px',
             padding: '6px 10px',
             fontSize: '11px',
@@ -143,7 +143,7 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
             whiteSpace: 'nowrap',
           }}
         >
-          <Download size={13} />
+          <Download size={13} color="#38BDF8" />
           <span>İmzalı JSON</span>
         </button>
       </div>
@@ -152,8 +152,8 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
       <form
         onSubmit={handleSubmit}
         style={{
-          background: '#030A0E',
-          border: '1px solid rgba(180, 153, 111, 0.25)',
+          background: 'rgba(15, 25, 45, 0.72)',
+          border: '1px solid var(--caelus-border-subtle)',
           borderRadius: '11px',
           padding: '12px',
           display: 'flex',
@@ -161,7 +161,7 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
           gap: '8px',
         }}
       >
-        <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#B4996F' }}>
+        <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#38BDF8' }}>
           SESLİ VEYA YAZILI OPERASYONEL NOT EKLE (ED25519)
         </div>
         <div style={{ display: 'flex', gap: '6px' }}>
@@ -173,9 +173,9 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
               width: '38px',
               height: '38px',
               borderRadius: '8px',
-              border: 'none',
-              background: recording ? '#B9331C' : '#0C539B',
-              color: '#E5CE9F',
+              border: '1px solid rgba(56, 189, 248, 0.45)',
+              background: recording ? 'rgba(239, 68, 68, 0.85)' : 'var(--caelus-accent-btn-gradient)',
+              color: '#F8FAFC',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -194,11 +194,11 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
             placeholder="Örn. 08:42 rıhtım 3 palamar verildi, rüzgar 22 kt KD"
             style={{
               flex: 1,
-              background: '#07131C',
-              border: '1px solid rgba(12, 83, 155, 0.45)',
+              background: 'rgba(7, 13, 25, 0.88)',
+              border: '1px solid var(--caelus-border-strong)',
               borderRadius: '8px',
               padding: '8px 10px',
-              color: '#CFCFCF',
+              color: '#F1F5F9',
               fontSize: '12px',
               outline: 'none',
             }}
@@ -209,9 +209,9 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
             style={{
               padding: '0 11px',
               borderRadius: '8px',
-              border: 'none',
-              background: '#0C539B',
-              color: '#E5CE9F',
+              border: '1px solid rgba(56, 189, 248, 0.45)',
+              background: 'var(--caelus-accent-btn-gradient)',
+              color: '#F8FAFC',
               fontSize: '11.5px',
               fontWeight: 600,
               cursor: 'pointer',
@@ -232,11 +232,11 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
               type="button"
               onClick={() => handleVoiceSampleOrMic(sample)}
               style={{
-                background: '#07131C',
-                border: '1px solid rgba(180, 153, 111, 0.22)',
+                background: 'rgba(11, 20, 38, 0.84)',
+                border: '1px solid var(--caelus-border-subtle)',
                 borderRadius: '6px',
                 padding: '4px 8px',
-                color: '#CFCFCF',
+                color: '#CBD5E1',
                 fontSize: '10.5px',
                 cursor: 'pointer',
                 textAlign: 'left',
@@ -248,7 +248,7 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
         </div>
 
         {statusMsg && (
-          <div style={{ fontSize: '10.5px', color: '#E5CE9F' }}>{statusMsg}</div>
+          <div style={{ fontSize: '10.5px', color: '#34D399' }}>{statusMsg}</div>
         )}
       </form>
 
@@ -259,23 +259,23 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
             key={entry.id}
             data-testid="deck-logbook-entry"
             style={{
-              background: '#030A0E',
-              border: '1px solid rgba(180, 153, 111, 0.24)',
-              borderLeft: '3px solid #0C539B',
+              background: 'rgba(15, 25, 45, 0.72)',
+              border: '1px solid var(--caelus-border-subtle)',
+              borderLeft: '3px solid #38BDF8',
               borderRadius: '9px',
               padding: '10px 12px',
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-              <span style={{ fontSize: '12px', fontWeight: 700, color: '#E5CE9F', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Anchor size={12} color="#B4996F" />
+              <span style={{ fontSize: '12px', fontWeight: 700, color: '#F1F5F9', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Anchor size={12} color="#38BDF8" />
                 <span>#{entry.sequenceNumber} • {entry.eventTimeLocal} • {entry.category}</span>
               </span>
               <span
                 style={{
                   fontSize: '9.5px',
                   fontFamily: 'JetBrains Mono, monospace',
-                  color: '#B4996F',
+                  color: '#38BDF8',
                   display: 'flex',
                   alignItems: 'center',
                   gap: '3px',
@@ -286,7 +286,7 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
               </span>
             </div>
 
-            <div style={{ fontSize: '12px', color: '#CFCFCF', marginTop: '6px', lineHeight: 1.48 }}>
+            <div style={{ fontSize: '12px', color: '#E2E8F0', marginTop: '6px', lineHeight: 1.48 }}>
               {entry.officialLogRowTr}
             </div>
 
@@ -297,15 +297,15 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
                 gap: '8px',
                 marginTop: '7px',
                 fontSize: '10.5px',
-                color: '#ACACAC',
+                color: '#94A3B8',
               }}
             >
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', color: '#E5CE9F' }}>
-                <MapPin size={10} color="#B4996F" /> {entry.coordinates.formattedDms}
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', color: '#CBD5E1' }}>
+                <MapPin size={10} color="#38BDF8" /> {entry.coordinates.formattedDms}
               </span>
               {entry.windSummary && (
-                <span style={{ color: '#E5CE9F', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
-                  <Wind size={11} color="#0C539B" /> {entry.windSummary}
+                <span style={{ color: '#CBD5E1', display: 'inline-flex', alignItems: 'center', gap: '3px' }}>
+                  <Wind size={11} color="#38BDF8" /> {entry.windSummary}
                 </span>
               )}
               <span>IMO {entry.vesselImo} • {entry.corridorCode}</span>

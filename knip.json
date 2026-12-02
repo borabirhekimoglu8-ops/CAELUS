@@ -2,10 +2,6 @@
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "entry": [
     "src/sw.ts",
-    "src/studio3d/StudioScene.ts",
-    "src/map/MapLibreEngine.ts",
-    "src/map/DeckOverlay.ts",
-    "src/map/WindWaveParticles.ts",
     "src/engines/classFleet/index.ts",
     "tests/e2e/**/*.spec.ts",
     "tests/**/*.test.{ts,tsx}",

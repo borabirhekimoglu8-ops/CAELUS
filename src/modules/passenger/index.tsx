@@ -1,147 +1,293 @@
 import React from "react";
-import { VisionCardGrid, type VisionCardSpec, type VisionModulesContextData } from "../types";
+import { useI18n } from "../../i18n";
+import { useRapidsLakehouseStore } from "../../data/rapidsLakehouseStore";
+import { VisionModuleCard, type VisionModuleComponentProps } from "../types";
 
 /**
- * Paket 1 — Yolcu & Müşteri Deneyimi (Modül 01–10)
- * Sıfır-sahtelik: Rota veya gemi seçili değilse tüm kartlar fail-closed `VERİ YOK` döner.
+ * Passenger & Commercial Operational Modules (M01–M10)
+ * Slot D (manifests_commercial): M01–M04, M06–M10
+ * Slot C (ports_authorities):    M05 (PAX-WALK)
+ * Strictly Fail-Closed (`status-no-data`) when corridor/vessel data is absent.
  */
-export const PassengerVisionPackage: React.FC<{ ctx: VisionModulesContextData }> = ({ ctx }) => {
-  const { route, vessel, evalBundle, avgTicketFareEur, expectedLoadFactorPct, waveHeightMeters } = ctx;
-  const paxCap = vessel?.paxCapacity ?? null;
-  const oneWayMin = evalBundle?.optimization.oneWayDurationMinutes ?? null;
+
+export const ModuleM01PaxView: React.FC<VisionModuleComponentProps> = ({ ctx }) => {
+  const { tf } = useI18n();
+  const { route, vessel, waveHeightMeters } = ctx;
   const comfortScore =
     vessel && route
       ? Math.max(0, Math.min(100, Math.round(100 - waveHeightMeters * 22 + Math.min(18, vessel.loaMeters * 0.15))))
       : null;
-  const seniorSuitability =
-    comfortScore != null ? Math.max(0, Math.min(100, comfortScore - (waveHeightMeters > 1.5 ? 12 : 0))) : null;
-  const valuePerNm =
-    route && route.totalDistanceNm > 0 ? Number((avgTicketFareEur / route.totalDistanceNm).toFixed(2)) : null;
-  const groupQuoteEur =
-    paxCap != null && route ? Math.round(avgTicketFareEur * 30 * 0.88) : null;
-  const boardingMin =
-    paxCap != null ? Math.max(10, Math.round((paxCap * (expectedLoadFactorPct / 100)) / 24)) : null;
-  const refundRiskEur =
-    evalBundle && paxCap != null
-      ? Math.round(evalBundle.optimization.dailyGrossRevenueEur * 0.06)
-      : null;
-
-  const cards: VisionCardSpec[] = [
-    {
-      id: 1,
-      code: "PAX-VIEW",
-      title: "Gemi İçi Yolcu Bakış Açısı",
-      subtitle: "Anlık dalga yüksekliği ve tekne boyuna bağlı konfor endeksi",
-      metricValue: comfortScore,
-      metricUnit: "/100",
-      detailLine: route && vessel ? `Dalga ${waveHeightMeters.toFixed(2)} m • LOA ${vessel.loaMeters} m` : "Rota ve IMO gemisi bekleniyor",
-      lineage: ["Girdi: waveHeightMeters + vessel.loaMeters", "Formül: 100 − 22×Hs + min(18, 0.15×LOA)"],
-    },
-    {
-      id: 2,
-      code: "PAX-SENIOR",
-      title: "Aile ve Yaşlı Yolcu Konfor Notu",
-      subtitle: "Hareket kısıtlı yolcular için ivme ve iskele erişim değerlendirmesi",
-      metricValue: seniorSuitability,
-      metricUnit: "/100",
-      detailLine: seniorSuitability != null ? (seniorSuitability >= 75 ? "Sakin seyir profili" : "Ek salon desteği önerilir") : "Gemi seçilmedi",
-      lineage: ["Temel konfor puanı − yüksek soluğan (Hs>1.5m) düzeltmesi"],
-    },
-    {
-      id: 3,
-      code: "PAX-VALUE",
-      title: "Bilet Fiyatı Karşılığı Değer Kartı",
-      subtitle: "Deniz mili başına ortalama yolcu tarifesi kıyas ölçütü",
-      metricValue: valuePerNm,
-      metricUnit: "€/NM",
-      metricDecimals: 2,
-      commercialSecret: true,
-      detailLine: route ? `${route.origin.unlocode} → ${route.destination.unlocode} (${route.totalDistanceNm.toFixed(1)} NM)` : "UN/LOCODE koridoru seçilmedi",
-      lineage: ["Formül: avgTicketFareEur / route.totalDistanceNm"],
-    },
-    {
-      id: 4,
-      code: "PAX-SUN",
-      title: "Sefer Saati Güneş ve Manzara Bilgisi",
-      subtitle: "Tek yön seyir süresi ve dinamik koridor enlem profili",
-      metricValue: oneWayMin,
-      metricUnit: "dk",
-      detailLine: route ? `Enlem ${route.origin.lat.toFixed(2)}° → ${route.destination.lat.toFixed(2)}°` : "Koridor koordinatı yok",
-      lineage: ["Kaynak: computedSeaRoute.origin/destination lat-lon + oneWayDurationMinutes"],
-    },
-    {
-      id: 5,
-      code: "PAX-WALK",
-      title: "Liman İçi Yürüme ve Bekleme Haritası",
-      subtitle: "Turnaround penceresi içinde kapıdan rıhtıma akış süresi",
-      metricValue: evalBundle?.optimization.turnaroundMinutes ?? null,
-      metricUnit: "dk",
-      detailLine: route ? `${route.origin.unlocode} & ${route.destination.unlocode} terminal çevrimi` : "Liman verisi bekleniyor",
-      lineage: ["Kaynak: evalBundle.optimization.turnaroundMinutes"],
-    },
-    {
-      id: 6,
-      code: "PAX-GROUP",
-      title: "Grup ve Tur Operatörü Teklif Kartı",
-      subtitle: "30 kişilik net tur grubu için %12 hacim indirimli referans",
-      metricValue: groupQuoteEur,
-      metricUnit: "€",
-      commercialSecret: true,
-      detailLine: groupQuoteEur != null ? "30 PAX tek yön grup kotasyonu" : "Rota ve gemi bekleniyor",
-      lineage: ["Formül: avgTicketFareEur × 30 × 0.88"],
-    },
-    {
-      id: 7,
-      code: "PAX-HEAT",
-      title: "Koltuk Doluluk Isı Haritası",
-      subtitle: "Planlanan hedef doluluk ve başabaş eşik farkı",
-      metricValue: route ? expectedLoadFactorPct : null,
-      metricUnit: "%",
-      detailLine: evalBundle ? `Başabaş eşik: %${evalBundle.optimization.breakevenLoadFactorPct.toFixed(1)}` : "Koridor hesaplanmadı",
-      lineage: ["Girdi: expectedLoadFactorPct vs optimization.breakevenLoadFactorPct"],
-    },
-    {
-      id: 8,
-      code: "PAX-REFUND",
-      title: "Yolcu İptal ve İade Etkisi Göstergesi",
-      subtitle: "Hava veya program kaynaklı %6 iade duyarlılık rezervi",
-      metricValue: refundRiskEur,
-      metricUnit: "€/gün",
-      commercialSecret: true,
-      detailLine: refundRiskEur != null ? "Günlük brüt ciro üzerinden iade marjı" : "Ciro verisi yok",
-      lineage: ["Formül: dailyGrossRevenueEur × 0.06"],
-    },
-    {
-      id: 9,
-      code: "PAX-LOAD",
-      title: "Bagaj ve Araç Yükleme Süresi Tahmini",
-      subtitle: "Yolcu akışı ve Ro-Ro rampa durumuna göre biniş/iniş tahmini",
-      metricValue: boardingMin,
-      metricUnit: "dk",
-      detailLine: vessel
-        ? vessel.carCapacity > 0
-          ? `Ro-Ro kapasite: ${vessel.carCapacity} araç`
-          : "Yalnızca yolcu (Ro-Ro rampa yok)"
-        : "Gemi seçilmedi",
-      lineage: ["Formül: max(10, (paxCapacity × loadFactor) / 24 dk)"],
-    },
-    {
-      id: 10,
-      code: "PAX-SEASON",
-      title: "Sezon Açılış ve Kapanış Geri Sayımı",
-      subtitle: "Yıllık planlanan operasyon günü üzerinden sezon yoğunluğu",
-      metricValue: ctx.commercial ? 215 : null,
-      metricUnit: "gün/yıl",
-      detailLine: route ? `${route.origin.unlocode}-${route.destination.unlocode} yıllık sefer takvimi` : "Aktif koridor bekleniyor",
-      lineage: ["Kaynak: commercialSummary operatingDaysPerYear = 215"],
-    },
-  ];
 
   return (
-    <VisionCardGrid
-      cards={cards}
-      daemonHealth={ctx.daemonHealth}
+    <VisionModuleCard
       onShowProvenance={ctx.onShowProvenance}
+      card={{
+        id: "M01",
+        code: "PAX-VIEW",
+        title: tf("mod-m01-title"),
+        subtitle: tf("mod-m01-sub"),
+        metricValue: comfortScore,
+        metricUnit: tf("unit-score-100"),
+        detailLine:
+          route && vessel
+            ? tf("mod-m01-detail", { wave: waveHeightMeters.toFixed(2), loa: vessel.loaMeters })
+            : tf("mod-m01-wait"),
+        lineage: ["Input: waveHeightMeters + vessel.loaMeters", "Formula: 100 - 22*Hs + min(18, 0.15*LOA)"],
+      }}
+    />
+  );
+};
+
+export const ModuleM02PaxSenior: React.FC<VisionModuleComponentProps> = ({ ctx }) => {
+  const { tf } = useI18n();
+  const { route, vessel, waveHeightMeters } = ctx;
+  const comfortScore =
+    vessel && route
+      ? Math.max(0, Math.min(100, Math.round(100 - waveHeightMeters * 22 + Math.min(18, vessel.loaMeters * 0.15))))
+      : null;
+  const seniorScore =
+    comfortScore != null ? Math.max(0, Math.min(100, comfortScore - (waveHeightMeters > 1.5 ? 12 : 0))) : null;
+
+  return (
+    <VisionModuleCard
+      onShowProvenance={ctx.onShowProvenance}
+      card={{
+        id: "M02",
+        code: "PAX-SENIOR",
+        title: tf("mod-m02-title"),
+        subtitle: tf("mod-m02-sub"),
+        metricValue: seniorScore,
+        metricUnit: tf("unit-score-100"),
+        detailLine:
+          seniorScore != null
+            ? seniorScore >= 75
+              ? tf("mod-m02-detail-calm")
+              : tf("mod-m02-detail-assist")
+            : tf("mod-m02-wait"),
+        lineage: ["Formula: comfortScore - (Hs > 1.5m ? 12 : 0)"],
+      }}
+    />
+  );
+};
+
+export const ModuleM03PaxValue: React.FC<VisionModuleComponentProps> = ({ ctx }) => {
+  const { tf } = useI18n();
+  const { route, avgTicketFareEur } = ctx;
+  const valuePerNm =
+    route && route.totalDistanceNm > 0 ? Number((avgTicketFareEur / route.totalDistanceNm).toFixed(2)) : null;
+
+  return (
+    <VisionModuleCard
+      onShowProvenance={ctx.onShowProvenance}
+      card={{
+        id: "M03",
+        code: "PAX-VALUE",
+        title: tf("mod-m03-title"),
+        subtitle: tf("mod-m03-sub"),
+        metricValue: valuePerNm,
+        metricUnit: tf("unit-eur-nm"),
+        metricDecimals: 2,
+        commercialSecret: true,
+        detailLine: route
+          ? tf("mod-m03-detail", {
+              origin: route.origin.unlocode,
+              dest: route.destination.unlocode,
+              dist: route.totalDistanceNm.toFixed(1),
+            })
+          : tf("mod-m03-wait"),
+        lineage: ["Formula: avgTicketFareEur / route.totalDistanceNm"],
+      }}
+    />
+  );
+};
+
+export const ModuleM04PaxSun: React.FC<VisionModuleComponentProps> = ({ ctx }) => {
+  const { tf } = useI18n();
+  const { route, evalBundle } = ctx;
+  return (
+    <VisionModuleCard
+      onShowProvenance={ctx.onShowProvenance}
+      card={{
+        id: "M04",
+        code: "PAX-SUN",
+        title: tf("mod-m04-title"),
+        subtitle: tf("mod-m04-sub"),
+        metricValue: evalBundle?.optimization.oneWayDurationMinutes ?? null,
+        metricUnit: tf("unit-min"),
+        detailLine: route
+          ? tf("mod-m04-detail", {
+              lat1: route.origin.lat.toFixed(2),
+              lat2: route.destination.lat.toFixed(2),
+            })
+          : tf("mod-m04-wait"),
+        lineage: ["Source: computedSeaRoute.origin/destination lat + oneWayDurationMinutes"],
+      }}
+    />
+  );
+};
+
+export const ModuleM05PaxWalk: React.FC<VisionModuleComponentProps> = ({ ctx }) => {
+  const { tf } = useI18n();
+  const { route, evalBundle } = ctx;
+  return (
+    <VisionModuleCard
+      onShowProvenance={ctx.onShowProvenance}
+      card={{
+        id: "M05",
+        code: "PAX-WALK",
+        title: tf("mod-m05-title"),
+        subtitle: tf("mod-m05-sub"),
+        metricValue: evalBundle?.optimization.turnaroundMinutes ?? null,
+        metricUnit: tf("unit-min"),
+        detailLine: route
+          ? tf("mod-m05-detail", { origin: route.origin.unlocode, dest: route.destination.unlocode })
+          : tf("mod-m05-wait"),
+        lineage: ["Source: evalBundle.optimization.turnaroundMinutes"],
+      }}
+    />
+  );
+};
+
+export const ModuleM06PaxGroup: React.FC<VisionModuleComponentProps> = ({ ctx }) => {
+  const { tf } = useI18n();
+  const { route, vessel, avgTicketFareEur } = ctx;
+  const groupQuoteEur = vessel?.paxCapacity != null && route ? Math.round(avgTicketFareEur * 30 * 0.88) : null;
+  return (
+    <VisionModuleCard
+      onShowProvenance={ctx.onShowProvenance}
+      card={{
+        id: "M06",
+        code: "PAX-GROUP",
+        title: tf("mod-m06-title"),
+        subtitle: tf("mod-m06-sub"),
+        metricValue: groupQuoteEur,
+        metricUnit: tf("unit-eur"),
+        commercialSecret: true,
+        detailLine: groupQuoteEur != null ? tf("mod-m06-detail") : tf("mod-m06-wait"),
+        lineage: ["Formula: avgTicketFareEur * 30 * 0.88"],
+      }}
+    />
+  );
+};
+
+export const ModuleM07PaxHeat: React.FC<VisionModuleComponentProps> = ({ ctx }) => {
+  const { tf } = useI18n();
+  const rapids = useRapidsLakehouseStore();
+  const { route, evalBundle, expectedLoadFactorPct } = ctx;
+  const rapidsBadge = rapids.synced && rapids.summary?.modules.includes("M07") ? (
+    <div
+      data-testid="m07-rapids-parquet-badge"
+      className="caelus-telemetry-num"
+      style={{
+        fontSize: "10px",
+        fontWeight: 700,
+        color: "var(--caelus-status-cleared-fg)",
+        background: "var(--caelus-status-cleared-bg)",
+        border: "1px solid var(--caelus-status-cleared-fg)",
+        borderRadius: "4px",
+        padding: "3px 7px",
+      }}
+    >
+      {tf("studio-badge-rapids-synced")} ({rapids.summary.rowCount})
+    </div>
+  ) : undefined;
+
+  return (
+    <VisionModuleCard
+      onShowProvenance={ctx.onShowProvenance}
+      card={{
+        id: "M07",
+        code: "PAX-HEAT",
+        title: tf("mod-m07-title"),
+        subtitle: tf("mod-m07-sub"),
+        metricValue: route ? expectedLoadFactorPct : null,
+        metricUnit: tf("unit-pct"),
+        detailLine: evalBundle
+          ? tf("mod-m07-detail", { bep: evalBundle.optimization.breakevenLoadFactorPct.toFixed(1) })
+          : tf("mod-m07-wait"),
+        lineage: [
+          "Input: expectedLoadFactorPct vs optimization.breakevenLoadFactorPct",
+          ...(rapids.synced && rapids.summary
+            ? [`Lakehouse Parquet: ${rapids.summary.filename} (SHA ${rapids.summary.sha256Hex.slice(0, 12)})`]
+            : []),
+        ],
+        extraFooter: rapidsBadge,
+      }}
+    />
+  );
+};
+
+export const ModuleM08PaxRefund: React.FC<VisionModuleComponentProps> = ({ ctx }) => {
+  const { tf } = useI18n();
+  const { evalBundle, vessel } = ctx;
+  const refundRiskEur =
+    evalBundle && vessel?.paxCapacity != null
+      ? Math.round(evalBundle.optimization.dailyGrossRevenueEur * 0.06)
+      : null;
+  return (
+    <VisionModuleCard
+      onShowProvenance={ctx.onShowProvenance}
+      card={{
+        id: "M08",
+        code: "PAX-REFUND",
+        title: tf("mod-m08-title"),
+        subtitle: tf("mod-m08-sub"),
+        metricValue: refundRiskEur,
+        metricUnit: tf("unit-eur-day"),
+        commercialSecret: true,
+        detailLine: refundRiskEur != null ? tf("mod-m08-detail") : tf("mod-m08-wait"),
+        lineage: ["Formula: dailyGrossRevenueEur * 0.06"],
+      }}
+    />
+  );
+};
+
+export const ModuleM09PaxLoad: React.FC<VisionModuleComponentProps> = ({ ctx }) => {
+  const { tf } = useI18n();
+  const { vessel, expectedLoadFactorPct } = ctx;
+  const boardingMin =
+    vessel?.paxCapacity != null
+      ? Math.max(10, Math.round((vessel.paxCapacity * (expectedLoadFactorPct / 100)) / 24))
+      : null;
+  return (
+    <VisionModuleCard
+      onShowProvenance={ctx.onShowProvenance}
+      card={{
+        id: "M09",
+        code: "PAX-LOAD",
+        title: tf("mod-m09-title"),
+        subtitle: tf("mod-m09-sub"),
+        metricValue: boardingMin,
+        metricUnit: tf("unit-min"),
+        detailLine: vessel
+          ? vessel.carCapacity > 0
+            ? tf("mod-m09-detail-roro", { cars: vessel.carCapacity })
+            : tf("mod-m09-detail-pax")
+          : tf("mod-m09-wait"),
+        lineage: ["Formula: max(10, (paxCapacity * loadFactor) / 24)"],
+      }}
+    />
+  );
+};
+
+export const ModuleM10PaxSeason: React.FC<VisionModuleComponentProps> = ({ ctx }) => {
+  const { tf } = useI18n();
+  const { route, commercial } = ctx;
+  return (
+    <VisionModuleCard
+      onShowProvenance={ctx.onShowProvenance}
+      card={{
+        id: "M10",
+        code: "PAX-SEASON",
+        title: tf("mod-m10-title"),
+        subtitle: tf("mod-m10-sub"),
+        metricValue: commercial && route ? commercial.operatingDaysPerYear : null,
+        metricUnit: tf("unit-days-yr"),
+        detailLine: route
+          ? tf("mod-m10-detail", { origin: route.origin.unlocode, dest: route.destination.unlocode })
+          : tf("mod-m10-wait"),
+        lineage: ["Source: commercialSummary.operatingDaysPerYear = 215"],
+      }}
     />
   );
 };

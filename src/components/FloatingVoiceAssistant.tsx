@@ -261,16 +261,16 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
           display: 'flex',
           alignItems: 'center',
           gap: '8px',
-          height: '42px',
-          padding: '0 15px',
-          borderRadius: '999px',
-          background: 'linear-gradient(135deg, #0C539B 0%, #072F5B 100%)',
-          border: '1px solid rgba(229, 206, 159, 0.5)',
-          color: '#E5CE9F',
-          fontSize: '12.5px',
+          height: '38px',
+          padding: '0 14px',
+          borderRadius: '6px',
+          background: 'rgba(15, 25, 45, 0.84)',
+          backdropFilter: 'blur(12px)',
+          border: '1px solid rgba(56, 189, 248, 0.45)',
+          color: '#7DD3FC',
+          fontSize: '12px',
           fontWeight: 600,
           cursor: 'pointer',
-          boxShadow: '0 14px 32px rgba(0, 0, 0, 0.55)',
         }}
       >
         <Mic size={15} />
@@ -288,12 +288,15 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
           ? {
               width: '100%',
               height: 'calc(100vh - 150px)',
-              background: 'rgba(7, 19, 28, 0.94)',
-              border: '1px solid rgba(180, 153, 111, 0.3)',
-              borderRadius: '16px',
+              background: 'var(--caelus-surface)',
+              backdropFilter: 'blur(12px)',
+              WebkitBackdropFilter: 'blur(12px)',
+              border: '1px solid var(--caelus-border-subtle)',
+              borderRadius: '6px',
               display: 'flex',
               flexDirection: 'column',
               overflow: 'hidden',
+              color: 'var(--caelus-ink-primary)',
             }
           : {
               position: 'fixed',
@@ -303,13 +306,15 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
               height: '490px',
               maxHeight: 'calc(100vh - 96px)',
               zIndex: 55,
-              background: 'rgba(6, 16, 24, 0.98)',
-              border: '1px solid rgba(180, 153, 111, 0.38)',
-              borderRadius: '14px',
-              boxShadow: '0 24px 56px rgba(0, 0, 0, 0.72)',
+              background: 'rgba(10, 18, 34, 0.92)',
+              backdropFilter: 'blur(12px)',
+              WebkitBackdropFilter: 'blur(12px)',
+              border: '1px solid var(--caelus-border-strong)',
+              borderRadius: '6px',
               display: 'flex',
               flexDirection: 'column',
               overflow: 'hidden',
+              color: 'var(--caelus-ink-primary)',
             }
       }
     >
@@ -320,17 +325,17 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
           alignItems: 'center',
           justifyContent: 'space-between',
           padding: '10px 14px',
-          borderBottom: '1px solid rgba(180, 153, 111, 0.22)',
-          background: '#030A0E',
+          borderBottom: '1px solid var(--caelus-border-subtle)',
+          background: 'rgba(11, 20, 38, 0.84)',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-          <MessageSquare size={15} color="#E5CE9F" style={{ flexShrink: 0 }} />
+          <MessageSquare size={15} color="#38BDF8" style={{ flexShrink: 0 }} />
           <div style={{ minWidth: 0 }}>
-            <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#E5CE9F', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            <div style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--caelus-ink-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
               Çift Beyinli Sesli Asistan
             </div>
-            <div style={{ fontSize: '10px', color: '#B4996F', display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <div style={{ fontSize: '10px', color: 'var(--caelus-ink-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
               <Cpu size={10} />
               <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                 {translatorLabel}
@@ -353,9 +358,9 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
               style={{
                 padding: '3px 7px',
                 borderRadius: '5px',
-                border: 'none',
-                background: lang === l.id ? '#0C539B' : '#07131C',
-                color: lang === l.id ? '#E5CE9F' : '#ACACAC',
+                border: lang === l.id ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid var(--caelus-border-subtle)',
+                background: lang === l.id ? 'var(--caelus-accent-btn-gradient)' : 'rgba(15, 25, 45, 0.72)',
+                color: lang === l.id ? '#F8FAFC' : 'var(--caelus-ink-secondary)',
                 fontSize: '10.5px',
                 fontWeight: 600,
                 cursor: 'pointer',
@@ -373,7 +378,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
               style={{
                 background: 'transparent',
                 border: 'none',
-                color: '#ACACAC',
+                color: 'var(--caelus-ink-muted)',
                 cursor: 'pointer',
                 marginLeft: '3px',
               }}
@@ -389,19 +394,19 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
         data-testid="assistant-context-bar"
         style={{
           padding: '6px 12px',
-          background: 'rgba(12, 83, 155, 0.14)',
-          borderBottom: '1px solid rgba(180, 153, 111, 0.16)',
+          background: 'rgba(56, 189, 248, 0.10)',
+          borderBottom: '1px solid var(--caelus-border-subtle)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: '8px',
           fontSize: '10.5px',
-          color: '#CFCFCF',
+          color: 'var(--caelus-ink-primary)',
         }}
       >
         <span style={{ display: 'flex', alignItems: 'center', gap: '5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          <Radio size={11} color="#E5CE9F" style={{ flexShrink: 0 }} />
-          <strong style={{ color: '#E5CE9F' }}>Bağlam:</strong> {contextBanner}
+          <Radio size={11} color="#38BDF8" style={{ flexShrink: 0 }} />
+          <strong style={{ color: 'var(--caelus-ink-primary)' }}>Bağlam:</strong> {contextBanner}
         </span>
         {speaking && (
           <button
@@ -411,8 +416,8 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
               display: 'flex',
               alignItems: 'center',
               gap: '4px',
-              background: '#B9331C',
-              color: '#E5CE9F',
+              background: '#991B1B',
+              color: '#F8FAFC',
               border: 'none',
               borderRadius: '5px',
               padding: '2px 7px',
@@ -435,8 +440,8 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
           gap: '6px',
           padding: '7px 10px',
           overflowX: 'auto',
-          borderBottom: '1px solid rgba(180, 153, 111, 0.14)',
-          background: 'rgba(3, 10, 14, 0.55)',
+          borderBottom: '1px solid var(--caelus-border-subtle)',
+          background: 'rgba(11, 20, 38, 0.72)',
         }}
       >
         {VOICE_COMMAND_PRESETS[lang].map((preset) => (
@@ -449,17 +454,17 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
               display: 'flex',
               alignItems: 'center',
               gap: '4px',
-              background: 'rgba(12, 83, 155, 0.2)',
-              border: '1px solid rgba(180, 153, 111, 0.34)',
+              background: 'rgba(56, 189, 248, 0.12)',
+              border: '1px solid rgba(56, 189, 248, 0.30)',
               borderRadius: '999px',
               padding: '4px 9px',
-              color: '#E5CE9F',
+              color: 'var(--caelus-ink-primary)',
               fontSize: '10.5px',
               fontWeight: 600,
               cursor: 'pointer',
             }}
           >
-            <AudioLines size={11} color="#B4996F" />
+            <AudioLines size={11} color="#38BDF8" />
             <span>{preset.label}</span>
           </button>
         ))}
@@ -483,20 +488,20 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
             style={{
               alignSelf: t.role === 'user' ? 'flex-end' : 'flex-start',
               maxWidth: '92%',
-              background: t.role === 'user' ? '#0C539B' : '#030A0E',
+              background: t.role === 'user' ? 'var(--caelus-accent-btn-gradient)' : 'rgba(11, 20, 38, 0.80)',
               border:
                 t.role === 'user'
-                  ? '1px solid rgba(229, 206, 159, 0.35)'
-                  : '1px solid rgba(180, 153, 111, 0.24)',
+                  ? '1px solid rgba(56, 189, 248, 0.45)'
+                  : '1px solid var(--caelus-border-subtle)',
               borderRadius: '10px',
               padding: '8px 11px',
               fontSize: '11.5px',
-              color: t.role === 'user' ? '#E5CE9F' : '#CFCFCF',
+              color: t.role === 'user' ? '#F8FAFC' : 'var(--caelus-ink-primary)',
               lineHeight: 1.5,
             }}
           >
             {t.viaVoice && (
-              <div style={{ fontSize: '9.5px', color: '#E5CE9F', opacity: 0.85, marginBottom: '3px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+              <div style={{ fontSize: '9.5px', color: 'var(--caelus-ink-secondary)', opacity: 0.9, marginBottom: '3px', display: 'flex', alignItems: 'center', gap: '4px' }}>
                 <Mic size={10} />
                 <span>Sesli Komut (16 kHz Çevrimdışı{t.voiceSnrDb ? ` • ${t.voiceSnrDb} dB` : ''})</span>
               </div>
@@ -511,9 +516,9 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
                   gap: '5px',
                   fontSize: '10px',
                   fontWeight: 700,
-                  color: '#E5CE9F',
-                  background: 'rgba(12, 83, 155, 0.28)',
-                  border: '1px solid rgba(229, 206, 159, 0.35)',
+                  color: '#34D399',
+                  background: 'rgba(16, 185, 129, 0.14)',
+                  border: '1px solid rgba(52, 211, 153, 0.35)',
                   borderRadius: '6px',
                   padding: '2px 7px',
                   marginBottom: '5px',
@@ -532,11 +537,11 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
                   marginTop: '5px',
                   padding: '4px 7px',
                   borderRadius: '6px',
-                  background: '#07131C',
-                  border: '1px solid rgba(12, 83, 155, 0.3)',
+                  background: 'rgba(7, 13, 25, 0.85)',
+                  border: '1px solid var(--caelus-border-subtle)',
                   fontSize: '9.5px',
                   fontFamily: 'JetBrains Mono, monospace',
-                  color: '#ACACAC',
+                  color: 'var(--caelus-ink-muted)',
                   wordBreak: 'break-word',
                 }}
               >
@@ -554,7 +559,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
                   gap: '8px',
                 }}
               >
-                <span style={{ fontSize: '10px', color: '#B4996F' }}>
+                <span style={{ fontSize: '10px', color: 'var(--caelus-accent-cyan)' }}>
                   {t.citations && t.citations.length > 0
                     ? `Kaynak: ${t.citations[0]}`
                     : 'Deterministik Çekirdek'}
@@ -569,7 +574,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
                   style={{
                     background: 'transparent',
                     border: 'none',
-                    color: '#ACACAC',
+                    color: 'var(--caelus-ink-muted)',
                     cursor: 'pointer',
                     padding: 0,
                   }}
@@ -593,8 +598,8 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
           alignItems: 'center',
           gap: '7px',
           padding: '9px 11px',
-          borderTop: '1px solid rgba(180, 153, 111, 0.22)',
-          background: '#030A0E',
+          borderTop: '1px solid var(--caelus-border-subtle)',
+          background: 'rgba(9, 17, 33, 0.88)',
         }}
       >
         <button
@@ -606,9 +611,9 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
             width: '34px',
             height: '34px',
             borderRadius: '8px',
-            border: 'none',
-            background: listening ? '#B9331C' : 'rgba(180, 153, 111, 0.18)',
-            color: '#E5CE9F',
+            border: '1px solid var(--caelus-border-strong)',
+            background: listening ? '#991B1B' : 'rgba(15, 25, 45, 0.84)',
+            color: '#F1F5F9',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -625,13 +630,11 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
           value={input}
           onChange={(e) => setInput(e.target.value)}
           placeholder="Komut veya soru yazın (örn. Hızı 24 knot yap)..."
+          className="caelus-input"
           style={{
             flex: 1,
-            background: '#07131C',
-            border: '1px solid rgba(12, 83, 155, 0.45)',
             borderRadius: '8px',
             padding: '7px 10px',
-            color: '#CFCFCF',
             fontSize: '12px',
             outline: 'none',
           }}
@@ -641,13 +644,11 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
           type="submit"
           data-testid="assistant-send-btn"
           aria-label="Soruyu gönder"
+          className="caelus-btn-primary"
           style={{
             width: '34px',
             height: '34px',
             borderRadius: '8px',
-            border: 'none',
-            background: '#0C539B',
-            color: '#E5CE9F',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',

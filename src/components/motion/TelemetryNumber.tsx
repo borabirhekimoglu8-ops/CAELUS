@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
+import { useI18n } from "../../i18n";
 
 interface TelemetryNumberProps {
   value: number | null | undefined;
@@ -13,10 +14,13 @@ export const TelemetryNumber: React.FC<TelemetryNumberProps> = ({
   value,
   unit = "",
   decimals = 0,
-  locale = "tr-TR",
-  emptyLabel = "VERİ YOK",
+  locale,
+  emptyLabel,
   commercialSecret = false,
 }) => {
+  const { bcp47Locale, tf } = useI18n();
+  const resolvedLocale = locale ?? bcp47Locale;
+  const resolvedEmptyLabel = emptyLabel ?? tf("status-no-data");
   const prevRef = useRef<number | null | undefined>(value);
   const [changed, setChanged] = useState(false);
 
@@ -32,22 +36,33 @@ export const TelemetryNumber: React.FC<TelemetryNumberProps> = ({
   }, [value]);
 
   if (value == null || !Number.isFinite(value)) {
-    return <span className="caelus-mono-num" style={{ color: "var(--text-muted)" }}>{emptyLabel}</span>;
+    return (
+      <span
+        className="caelus-telemetry-num caelus-mono-num"
+        style={{ color: "var(--caelus-ink-muted)" }}
+      >
+        {resolvedEmptyLabel}
+      </span>
+    );
   }
 
-  const formatted = new Intl.NumberFormat(locale, {
+  const formatted = new Intl.NumberFormat(resolvedLocale, {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
+    numberingSystem: "latn",
   }).format(value);
 
   return (
     <span
-      className={`caelus-mono-num ${commercialSecret ? "caelus-commercial-secret" : ""}`}
+      data-commercial-secret={commercialSecret ? "true" : undefined}
+      className={`caelus-telemetry-num caelus-mono-num ${
+        commercialSecret ? "caelus-commercial-secret caelus-redacted-print" : ""
+      }`}
       style={{
         display: "inline-block",
         padding: "1px 4px",
-        borderRadius: "2px",
-        border: changed ? "1px solid #ffffff" : "1px solid transparent",
+        borderRadius: "var(--caelus-radius-sm)",
+        border: changed ? "1px solid var(--caelus-accent-navy)" : "1px solid transparent",
         transition: "border-color 180ms cubic-bezier(0.16, 1, 0.3, 1)",
       }}
     >

@@ -172,3 +172,4 @@ export * from './colregs';
 export * from './physics';
 export * from './glb';
 export * from './events';
+export * from './fleetStudioTypes';

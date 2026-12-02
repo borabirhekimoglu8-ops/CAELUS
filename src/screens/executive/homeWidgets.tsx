@@ -64,13 +64,10 @@ export const MorningBriefing: React.FC<{
 
   return (
     <section
-      className="cx cx-stack-sm"
+      className="cx cx-stack-sm caelus-frosted-panel"
       data-testid="morning-briefing"
       aria-label="Günlük sabah brifingi"
       style={{
-        background: 'var(--bg-panel)',
-        border: '1px solid var(--border-subtle)',
-        borderRadius: 'var(--radius-sharp)',
         padding: '14px 16px',
       }}
     >

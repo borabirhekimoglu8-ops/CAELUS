@@ -6,10 +6,32 @@
  */
 
 import React, { createContext, useContext, useMemo, useState } from 'react';
+import type { FluentVariable } from '@fluent/bundle';
 import trDict from '../locales/tr.json';
 import enDict from '../locales/en.json';
 import elDict from '../locales/el.json';
 import frDict from '../locales/fr.json';
+import {
+  BCP47_TO_SHORT,
+  formatCaelusDiagnostic,
+  formatFluent,
+  formatMaritimeCoord,
+  formatMaritimeNumber,
+  SHORT_TO_BCP47,
+  type Bcp47Locale,
+  type CaelusDiagnosticPayload,
+} from './fluentEngine';
+
+export type { Bcp47Locale, CaelusDiagnosticPayload } from './fluentEngine';
+export {
+  BCP47_LOCALES,
+  BCP47_TO_SHORT,
+  SHORT_TO_BCP47,
+  formatCaelusDiagnostic,
+  formatFluent,
+  formatMaritimeCoord,
+  formatMaritimeNumber,
+} from './fluentEngine';
 
 export type CaelusLocale = 'tr' | 'en' | 'el' | 'fr';
 
@@ -208,12 +230,21 @@ export function getLocalizedReportStrings(locale: CaelusLocale, operatingDays: n
 
 interface I18nContextValue {
   locale: CaelusLocale;
+  bcp47Locale: Bcp47Locale;
   setLocale: (next: CaelusLocale) => void;
+  setBcp47Locale: (next: Bcp47Locale) => void;
   cycleLocale: () => void;
   t: (key: I18nKey | (string & {}), vars?: Record<string, string | number>) => string;
+  tf: (id: string, args?: Record<string, FluentVariable>) => string;
+  tDiag: (
+    diagnostic: string | CaelusDiagnosticPayload,
+    params?: Record<string, FluentVariable>
+  ) => string;
   tEnum: (domain: EnumDomain, code: string | null | undefined) => string;
   tCode: (code: string | null | undefined) => string;
   fmtNum: (value: number | null | undefined, options?: Intl.NumberFormatOptions) => string;
+  fmtMaritimeNum: (value: number | null | undefined, decimals?: number) => string;
+  fmtCoord: (valueDeg: number | null | undefined, axis: 'lat' | 'lon') => string;
   fmtUtc: (isoString: string | null | undefined) => string;
   fmtDuration: (minutes: number | null | undefined) => string;
   speechLang: string;
@@ -222,12 +253,18 @@ interface I18nContextValue {
 
 const I18nContext = createContext<I18nContextValue>({
   locale: 'tr',
+  bcp47Locale: 'tr-TR',
   setLocale: () => {},
+  setBcp47Locale: () => {},
   cycleLocale: () => {},
   t: (key, vars) => translate('tr', key, vars),
+  tf: (id, args) => formatFluent('tr-TR', id, args),
+  tDiag: (diag, params) => formatCaelusDiagnostic('tr-TR', diag, params),
   tEnum: (domain, code) => tEnum('tr', domain, code),
   tCode: (code) => tCode('tr', code),
   fmtNum: (v, opts) => formatNumber('tr', v, opts),
+  fmtMaritimeNum: (v, dec) => formatMaritimeNumber('tr-TR', v, dec),
+  fmtCoord: (v, axis) => formatMaritimeCoord('tr-TR', v, axis),
   fmtUtc: (iso) => formatDateTimeUtc('tr', iso),
   fmtDuration: (m) => formatDurationMinutes('tr', m),
   speechLang: 'tr-TR',
@@ -240,36 +277,43 @@ export const I18nProvider: React.FC<{
 }> = ({ initialLocale = 'tr', children }) => {
   const [locale, setLocaleState] = useState<CaelusLocale>(initialLocale);
 
-  const value = useMemo<I18nContextValue>(
-    () => ({
+  const value = useMemo<I18nContextValue>(() => {
+    const bcp47Locale = SHORT_TO_BCP47[locale] ?? 'tr-TR';
+    const applyLocale = (next: CaelusLocale) => {
+      setLocaleState(next);
+      if (typeof document !== 'undefined') {
+        document.documentElement.lang = SHORT_TO_BCP47[next] ?? next;
+      }
+    };
+    return {
       locale,
-      setLocale: (next) => {
-        setLocaleState(next);
-        if (typeof document !== 'undefined') {
-          document.documentElement.lang = next;
-        }
-      },
+      bcp47Locale,
+      setLocale: applyLocale,
+      setBcp47Locale: (nextBcp) => applyLocale(BCP47_TO_SHORT[nextBcp] ?? 'tr'),
       cycleLocale: () => {
         setLocaleState((prev) => {
           const idx = SUPPORTED_LOCALES.indexOf(prev);
           const next = SUPPORTED_LOCALES[(idx + 1) % SUPPORTED_LOCALES.length];
           if (typeof document !== 'undefined') {
-            document.documentElement.lang = next;
+            document.documentElement.lang = SHORT_TO_BCP47[next] ?? next;
           }
           return next;
         });
       },
       t: (key, vars) => translate(locale, key, vars),
+      tf: (id, args) => formatFluent(bcp47Locale, id, args),
+      tDiag: (diag, params) => formatCaelusDiagnostic(bcp47Locale, diag, params),
       tEnum: (domain, code) => tEnum(locale, domain, code),
       tCode: (code) => tCode(locale, code),
       fmtNum: (v, opts) => formatNumber(locale, v, opts),
+      fmtMaritimeNum: (v, dec) => formatMaritimeNumber(bcp47Locale, v, dec),
+      fmtCoord: (v, axis) => formatMaritimeCoord(bcp47Locale, v, axis),
       fmtUtc: (iso) => formatDateTimeUtc(locale, iso),
       fmtDuration: (m) => formatDurationMinutes(locale, m),
       speechLang: getSpeechLangCode(locale),
       intlLocale: getIntlLocale(locale),
-    }),
-    [locale]
-  );
+    };
+  }, [locale]);
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 };

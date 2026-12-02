@@ -173,6 +173,16 @@ export async function loadImoVesselGlbFromVault(
   const cleanImo = imo.replace(/\D/g, '');
   if (cleanImo.length !== 7) return null;
 
+  try {
+    const { fleetVaultStore } = await import('../data/fleetVaultStore');
+    const memVaultBytes = fleetVaultStore.getCachedGlbBytes(cleanImo);
+    if (memVaultBytes && memVaultBytes.byteLength > 28) {
+      return memVaultBytes;
+    }
+  } catch {
+    // Vault store optional in isolated tests
+  }
+
   const opfsBytes = await readFromOpfs(cleanImo);
   if (opfsBytes) return opfsBytes;
 
@@ -205,7 +215,7 @@ export async function loadImoVesselGlbFromVault(
     // Çevrimdışı modda yerel kasa kullanılır
   }
 
-  // Tier 1 Offline Fallback: Synthesize & seal deterministically when a runtime-resolved vessel spec exists
+  // Pre-baked Offline Meshopt + KTX2 Class GLB Lookup (deterministic, zero dummy cubes)
   let resolvedVessel = fallbackVessel ?? null;
   if (!resolvedVessel && fallbackVessel !== null) {
     try {
@@ -216,6 +226,27 @@ export async function loadImoVesselGlbFromVault(
     }
   }
   if (resolvedVessel) {
+    try {
+      const { vesselClassIdFromHullCategory, vesselClassKeyFromId } = await import(
+        '../contracts/ipcArrowContract'
+      );
+      const classKey = vesselClassKeyFromId(
+        vesselClassIdFromHullCategory(resolvedVessel.hullType)
+      );
+      let classResp = await fetch(`/assets/models/${classKey}.glb`, { cache: 'force-cache' });
+      if (!classResp.ok) {
+        classResp = await fetch(`/assets/glb/${classKey}.glb`, { cache: 'force-cache' });
+      }
+      if (classResp.ok) {
+        const ab = await classResp.arrayBuffer();
+        if (ab.byteLength > 0) {
+          return new Uint8Array(ab);
+        }
+      }
+    } catch {
+      // Fall through to deterministic synthesis when offline static server isn't mounted (e.g. jsdom unit tests)
+    }
+
     try {
       const { synthesizeAndSealTier1Glb } = await import('./hybridGlbPipeline');
       const res = await synthesizeAndSealTier1Glb(resolvedVessel);

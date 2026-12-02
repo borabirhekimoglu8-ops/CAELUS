@@ -1,6 +1,7 @@
 import React from "react";
 import type { VerifiedImoVessel } from "../../data/imoVesselsRegistry";
 import { TelemetryNumber } from "../motion/TelemetryNumber";
+import { useI18n } from "../../i18n";
 
 interface AbSplitComparePanelProps {
   vesselA: VerifiedImoVessel | null;
@@ -19,6 +20,8 @@ export const AbSplitComparePanel: React.FC<AbSplitComparePanelProps> = ({
   allVessels,
   onSelectVesselB,
 }) => {
+  const { tf } = useI18n();
+
   const calcLegMinutes = (v: VerifiedImoVessel | null) =>
     v && distanceNm ? Math.round((distanceNm / Math.max(8, v.serviceSpeedKnots)) * 60) : null;
 
@@ -34,29 +37,26 @@ export const AbSplitComparePanel: React.FC<AbSplitComparePanelProps> = ({
   const minB = calcLegMinutes(vesselB);
   const fuelA = calcFuelCostEur(vesselA);
   const fuelB = calcFuelCostEur(vesselB);
+  const noData = tf("status-no-data");
 
   return (
     <div className="caelus-panel" style={{ padding: "14px" }} data-testid="ab-split-compare-panel">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", marginBottom: "10px" }}>
-        <span className="caelus-label-xs">A/B SPLIT KIYAS (İKİ GEMİ ANLIK Δ FARKI)</span>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "10px", marginBottom: "10px", flexWrap: "wrap" }}>
+        <span className="caelus-label-xs">{tf("chart-ab-title")}</span>
         <select
-          aria-label="Kıyaslanacak B Gemisi"
+          aria-label={tf("chart-ab-select-aria")}
           value={vesselB?.imo ?? ""}
           onChange={(e) => {
             const found = allVessels.find((v) => v.imo === e.target.value) ?? null;
             onSelectVesselB(found);
           }}
+          className="caelus-input caelus-telemetry-num"
           style={{
-            background: "#000000",
-            color: "#FFFFFF",
-            border: "1px solid var(--border-strong)",
-            borderRadius: "var(--radius-sharp)",
             padding: "4px 8px",
             fontSize: "11px",
-            fontFamily: "var(--font-mono)",
           }}
         >
-          <option value="">B Gemisi Seçin (IMO)...</option>
+          <option value="">{tf("chart-ab-select-placeholder")}</option>
           {allVessels.map((v) => (
             <option key={v.imo} value={v.imo}>
               {v.imo} — {v.name} ({v.loaMeters}m)
@@ -67,44 +67,44 @@ export const AbSplitComparePanel: React.FC<AbSplitComparePanelProps> = ({
 
       <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
         <thead>
-          <tr style={{ borderBottom: "1px solid var(--border-strong)" }}>
-            <th style={{ textAlign: "left", padding: "6px 4px" }}>METRİK</th>
-            <th style={{ textAlign: "right", padding: "6px 4px" }}>A: {vesselA?.imo ?? "VERİ YOK"}</th>
-            <th style={{ textAlign: "right", padding: "6px 4px" }}>B: {vesselB?.imo ?? "VERİ YOK"}</th>
-            <th style={{ textAlign: "right", padding: "6px 4px" }}>Δ (B − A)</th>
+          <tr style={{ borderBottom: "1px solid var(--caelus-border-strong)" }}>
+            <th style={{ textAlign: "left", padding: "6px 4px" }}>{tf("chart-ab-col-metric")}</th>
+            <th style={{ textAlign: "right", padding: "6px 4px" }}>A: {vesselA?.imo ?? noData}</th>
+            <th style={{ textAlign: "right", padding: "6px 4px" }}>B: {vesselB?.imo ?? noData}</th>
+            <th style={{ textAlign: "right", padding: "6px 4px" }}>{tf("chart-ab-col-delta")}</th>
           </tr>
         </thead>
         <tbody>
-          <tr style={{ borderBottom: "1px solid var(--border-subtle)" }}>
-            <td style={{ padding: "6px 4px" }}>Su Çekimi (Draft)</td>
+          <tr style={{ borderBottom: "1px solid var(--caelus-border-subtle)" }}>
+            <td style={{ padding: "6px 4px" }}>{tf("chart-ab-row-draft")}</td>
             <td style={{ textAlign: "right", padding: "6px 4px" }}><TelemetryNumber value={vesselA?.draftMeters} unit="m" decimals={2} /></td>
             <td style={{ textAlign: "right", padding: "6px 4px" }}><TelemetryNumber value={vesselB?.draftMeters} unit="m" decimals={2} /></td>
             <td style={{ textAlign: "right", padding: "6px 4px" }}>
               <TelemetryNumber value={vesselA && vesselB ? vesselB.draftMeters - vesselA.draftMeters : null} unit="m" decimals={2} />
             </td>
           </tr>
-          <tr style={{ borderBottom: "1px solid var(--border-subtle)" }}>
-            <td style={{ padding: "6px 4px" }}>Yolcu Kapasitesi</td>
+          <tr style={{ borderBottom: "1px solid var(--caelus-border-subtle)" }}>
+            <td style={{ padding: "6px 4px" }}>{tf("chart-ab-row-pax")}</td>
             <td style={{ textAlign: "right", padding: "6px 4px" }}><TelemetryNumber value={vesselA?.paxCapacity} unit="PAX" /></td>
             <td style={{ textAlign: "right", padding: "6px 4px" }}><TelemetryNumber value={vesselB?.paxCapacity} unit="PAX" /></td>
             <td style={{ textAlign: "right", padding: "6px 4px" }}>
               <TelemetryNumber value={vesselA && vesselB ? vesselB.paxCapacity - vesselA.paxCapacity : null} unit="PAX" />
             </td>
           </tr>
-          <tr style={{ borderBottom: "1px solid var(--border-subtle)" }}>
-            <td style={{ padding: "6px 4px" }}>Tek Yön Süre</td>
-            <td style={{ textAlign: "right", padding: "6px 4px" }}><TelemetryNumber value={minA} unit="dk" /></td>
-            <td style={{ textAlign: "right", padding: "6px 4px" }}><TelemetryNumber value={minB} unit="dk" /></td>
+          <tr style={{ borderBottom: "1px solid var(--caelus-border-subtle)" }}>
+            <td style={{ padding: "6px 4px" }}>{tf("chart-ab-row-duration")}</td>
+            <td style={{ textAlign: "right", padding: "6px 4px" }}><TelemetryNumber value={minA} unit={tf("unit-min")} /></td>
+            <td style={{ textAlign: "right", padding: "6px 4px" }}><TelemetryNumber value={minB} unit={tf("unit-min")} /></td>
             <td style={{ textAlign: "right", padding: "6px 4px" }}>
-              <TelemetryNumber value={minA != null && minB != null ? minB - minA : null} unit="dk" />
+              <TelemetryNumber value={minA != null && minB != null ? minB - minA : null} unit={tf("unit-min")} />
             </td>
           </tr>
           <tr>
-            <td style={{ padding: "6px 4px" }}>Tek Yön Yakıt Maliyeti</td>
-            <td style={{ textAlign: "right", padding: "6px 4px" }}><TelemetryNumber value={fuelA} unit="€" commercialSecret /></td>
-            <td style={{ textAlign: "right", padding: "6px 4px" }}><TelemetryNumber value={fuelB} unit="€" commercialSecret /></td>
+            <td style={{ padding: "6px 4px" }}>{tf("chart-ab-row-fuel")}</td>
+            <td style={{ textAlign: "right", padding: "6px 4px" }}><TelemetryNumber value={fuelA} unit={tf("unit-eur")} commercialSecret /></td>
+            <td style={{ textAlign: "right", padding: "6px 4px" }}><TelemetryNumber value={fuelB} unit={tf("unit-eur")} commercialSecret /></td>
             <td style={{ textAlign: "right", padding: "6px 4px" }}>
-              <TelemetryNumber value={fuelA != null && fuelB != null ? fuelB - fuelA : null} unit="€" commercialSecret />
+              <TelemetryNumber value={fuelA != null && fuelB != null ? fuelB - fuelA : null} unit={tf("unit-eur")} commercialSecret />
             </td>
           </tr>
         </tbody>

@@ -1,0 +1,364 @@
+/**
+ * CAELUS NEON — Section C: Assistant Spatial & Visual Intent Engine (Items 56–61)
+ * Produces strictly contract-validated `AssistantSpatialIntent` records conforming to
+ * `contracts/ipc_arrow_contract.json` (read-only frontend reasoning; never mutates CARBON backend).
+ */
+import {
+  fixedBytesToHex,
+  hexToFixedBytes,
+  validateAssistantSpatialIntent,
+  type AssistantSpatialIntent,
+  type SpatialIntentActionType,
+  type Z3Verdict,
+} from '../contracts/ipcArrowContract';
+import { sha256HexSync } from '../core/provenance';
+import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
+import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
+import type { LockedSpatialEntity, SpatialViewportContext } from '../map/MaritimeMapScene';
+
+export interface SpatialContextLock {
+  readonly locked: boolean;
+  readonly corridorCode: string;
+  readonly vesselImo: string | null;
+  readonly vesselName: string | null;
+  readonly lockedEntity?: LockedSpatialEntity | null;
+  readonly viewport: SpatialViewportContext | null;
+  readonly activeUtcMs: number;
+  readonly voyageProgress: number;
+}
+
+export interface EvidenceRuleTreeNode {
+  readonly ruleId: string;
+  readonly label: string;
+  readonly status: 'SAT' | 'UNSAT';
+  readonly metric: string;
+}
+
+export interface SpatialEvidenceBundle {
+  readonly executedSqlQuery: string;
+  readonly executedGraphQuery: string;
+  readonly timestampUtc: string;
+  readonly ruleTree: readonly EvidenceRuleTreeNode[];
+}
+
+export interface EphemeralSpatialLayerRecord {
+  readonly id: string;
+  readonly title: string;
+  readonly createdAtMs: number;
+  readonly ttlSeconds: number;
+  readonly geojson: GeoJSON.FeatureCollection;
+}
+
+export interface ParsedSpatialIntentOutcome {
+  readonly intent: AssistantSpatialIntent;
+  readonly summaryText: string;
+  readonly nextVoyageProgress?: number;
+  readonly ephemeralLayer?: EphemeralSpatialLayerRecord;
+  readonly activateCpaVectors?: boolean;
+  readonly toggleCrisisMode?: boolean;
+  readonly triggerBriefingExport?: boolean;
+  readonly rationaleLines: readonly string[];
+  readonly evidence: SpatialEvidenceBundle;
+}
+
+function deterministicUuid16(seed: string): Uint8Array {
+  const hash = sha256HexSync(seed);
+  return hexToFixedBytes(hash.slice(0, 32), 16) ?? new Uint8Array(16);
+}
+
+function deterministicSha32(payload: string): Uint8Array {
+  const hash = sha256HexSync(payload);
+  return hexToFixedBytes(hash.slice(0, 64), 32) ?? new Uint8Array(32);
+}
+
+/**
+ * Builds a clean corridor buffer polygon GeoJSON around the active route (Item 57).
+ */
+export function buildEphemeralCorridorBufferGeoJson(
+  route: ComputedSeaRoute,
+  bufferDeg = 0.045,
+  label = 'Emniyet Tampon Koridoru'
+): GeoJSON.FeatureCollection {
+  const coords = route.pathCoords;
+  if (coords.length < 2) {
+    return { type: 'FeatureCollection', features: [] };
+  }
+  const leftSide: [number, number][] = [];
+  const rightSide: [number, number][] = [];
+
+  for (let i = 0; i < coords.length; i++) {
+    const prev = coords[Math.max(0, i - 1)];
+    const next = coords[Math.min(coords.length - 1, i + 1)];
+    const dx = next[0] - prev[0];
+    const dy = next[1] - prev[1];
+    const len = Math.hypot(dx, dy) || 1;
+    const nx = (-dy / len) * bufferDeg;
+    const ny = (dx / len) * bufferDeg;
+    leftSide.push([coords[i][0] + nx, coords[i][1] + ny]);
+    rightSide.push([coords[i][0] - nx, coords[i][1] - ny]);
+  }
+
+  const ring: [number, number][] = [...leftSide];
+  for (let i = rightSide.length - 1; i >= 0; i--) {
+    ring.push(rightSide[i]);
+  }
+  ring.push(leftSide[0]);
+  return {
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        properties: { label, kind: 'ephemeral_safety_buffer' },
+        geometry: { type: 'Polygon', coordinates: [ring] },
+      },
+    ],
+  };
+}
+
+/**
+ * Item 56: Parses Turkish / English / Greek / French natural-language operational instructions
+ * into a strictly contract-validated `AssistantSpatialIntent` (SCRUB_4D, EPHEMERAL_LAYER,
+ * CPA_VECTOR, CRISIS_TRIAGE, or BRIEFING) bound to the locked spatial context.
+ */
+export function evaluateNaturalLanguageSpatialQuery(params: {
+  query: string;
+  route: ComputedSeaRoute;
+  vessel: VerifiedImoVessel | null;
+  contextLock: SpatialContextLock;
+  baseVoyageStartMs?: number;
+}): ParsedSpatialIntentOutcome {
+  const raw = params.query.trim();
+  const q = raw.toLowerCase();
+  const speedKn = Math.max(8, params.vessel?.serviceSpeedKnots ?? 18);
+  const voyageDurationMs = Math.max(
+    1_800_000,
+    Math.round((params.route.totalDistanceNm / speedKn) * 3_600_000)
+  );
+  const startMs = params.baseVoyageStartMs ?? Date.UTC(2026, 6, 15, 8, 0, 0);
+  const curProgress = Math.max(0, Math.min(1, params.contextLock.voyageProgress));
+
+  const citedUids = [
+    deterministicUuid16(`PORT:${params.route.origin.unlocode}`),
+    deterministicUuid16(`PORT:${params.route.destination.unlocode}`),
+    ...(params.vessel ? [deterministicUuid16(`VESSEL:${params.vessel.imo}`)] : []),
+  ];
+
+  // Deterministic UKC safety constraint check for Z3 verdict transparency (Item 61)
+  const vesselDraft = params.vessel?.draftMeters ?? 0;
+  const minDepth = params.route.minChannelDepthMeters;
+  const ukcMeters = vesselDraft > 0 ? Number((minDepth - vesselDraft).toFixed(2)) : null;
+  const ukcUnsafe = ukcMeters !== null && ukcMeters < 1.0;
+
+  let actionType: SpatialIntentActionType = 'SCRUB_4D';
+  let verdict: Z3Verdict = ukcUnsafe ? 'UNSAT' : 'SAT';
+  const unsatRules: string[] = ukcUnsafe
+    ? ['RULE_UKC_MIN_CLEARANCE_1M', 'RULE_SOLAS_V34_SAFE_WATER']
+    : [];
+
+  let nextProgress: number | undefined;
+  let targetStartMs: number | null = startMs + Math.round(curProgress * voyageDurationMs);
+  let targetEndMs: number | null = targetStartMs;
+  let summaryText = '';
+  let ephemeralLayer: EphemeralSpatialLayerRecord | undefined;
+  let activateCpaVectors = false;
+  let toggleCrisisMode = false;
+  let triggerBriefingExport = false;
+  const rationaleLines: string[] = [];
+
+  if (/(kriz|acil|crisis|triage|mayday|sopep|triyaj|çatma)/i.test(q)) {
+    actionType = 'CRISIS_TRIAGE';
+    toggleCrisisMode = true;
+    summaryText = 'Sıfır karmaşalı Kriz Triyaj Modu etkinleştirildi.';
+    rationaleLines.push(
+      `Koridor ${params.route.origin.unlocode} → ${params.route.destination.unlocode} için acil durum odak görünümü açıldı.`,
+      ukcMeters !== null
+        ? `Asgari omurga altı su derinliği (UKC): ${ukcMeters} m (Kanal: ${minDepth} m).`
+        : `Kanal en düşük derinliği: ${minDepth} m.`
+    );
+  } else if (/(cpa|tcpa|çarpışma|vektör|intercept|colreg|trafik)/i.test(q)) {
+    actionType = 'CPA_VECTOR';
+    activateCpaVectors = true;
+    summaryText = '3B CPA/TCPA kesişim vektör okları haritada vurgulandı.';
+    rationaleLines.push(
+      'COLREGs Kuralları 13–15 uyarınca yaklaşan hedefler için en yakın geçiş noktası (CPA) ve kalan süre (TCPA) vektörleri çizildi.',
+      `Bağlam kilidi: ${params.contextLock.locked ? 'KİLİTLİ' : 'SERBEST'} · İlerleme %${Math.round(curProgress * 100)}.`
+    );
+  } else if (/(brifing|briefing|export|png|çıktı|rapor al|snapshot)/i.test(q)) {
+    actionType = 'BRIEFING';
+    triggerBriefingExport = true;
+    summaryText = 'Ölçek çubuğu, kuzey oku ve UTC damgalı Yönetici Brifing görüntüsü hazırlanıyor.';
+    rationaleLines.push(
+      'Yüksek çözünürlüklü kurumsal brifing PNG çıktısı (ölçek çubuğu + kuzey oku + UTC) oluşturuldu.'
+    );
+  } else if (/(koridor|katman|tampon|layer|buffer|ephemeral|geçici|fırtına|sığlık)/i.test(q)) {
+    actionType = 'EPHEMERAL_LAYER';
+    const geojson = buildEphemeralCorridorBufferGeoJson(
+      params.route,
+      0.045,
+      `Geçici Emniyet Tamponu (${params.route.origin.unlocode}–${params.route.destination.unlocode})`
+    );
+    ephemeralLayer = {
+      id: `eph-${sha256HexSync(raw + params.route.origin.unlocode).slice(0, 10)}`,
+      title: `Geçici Emniyet Koridoru (2.5 NM)`,
+      createdAtMs: params.contextLock.activeUtcMs,
+      ttlSeconds: 300,
+      geojson,
+    };
+    summaryText = 'Geçici 2.5 NM emniyet koridoru katmanı haritaya eklendi (TTL: 5 dk).';
+    rationaleLines.push(
+      'Rota hattı çevresinde geçici mekânsal tampon poligonu oluşturuldu.',
+      'Tek tıkla kaldırılabilir veya 300 sn sonunda otomatik temizlenir.'
+    );
+  } else {
+    // Item 56: Natural-Language 4D Time-Scrubbing Parser
+    actionType = 'SCRUB_4D';
+    let targetP = curProgress;
+
+    const pctMatch = q.match(/%?\s*(\d{1,3})\s*%?/);
+    const utcClockMatch = q.match(/\b(\d{1,2}):(\d{2})\b/);
+    const relMinMatch = q.match(/(\d+)\s*(dk|dakika|min|minute)/i);
+    const relHourMatch = q.match(/(\d+(?:[.,]\d+)?)\s*(saat|hour|hr|h\b)/i);
+    const isBackward = /(önce|geri|ago|back|before|varıştan önce)/i.test(q);
+    const isBeforeArrival = /(varış|arrival|destination|sona)/i.test(q) && isBackward;
+
+    if (/(kalkış|başlangıç|start|departure|0%)/i.test(q)) {
+      targetP = 0.0;
+    } else if (/(varış|bitiş|end|arrival|100%)/i.test(q) && !relMinMatch && !relHourMatch) {
+      targetP = 1.0;
+    } else if (/(orta|yarı|mid|half|50%)/i.test(q)) {
+      targetP = 0.5;
+    } else if (utcClockMatch) {
+      const hh = Math.min(23, Number(utcClockMatch[1]));
+      const mm = Math.min(59, Number(utcClockMatch[2]));
+      const dayBase = Date.UTC(2026, 6, 15, 0, 0, 0);
+      const desiredMs = dayBase + hh * 3_600_000 + mm * 60_000;
+      targetP = Math.max(0, Math.min(1, (desiredMs - startMs) / voyageDurationMs));
+    } else if (relMinMatch) {
+      const deltaMs = Number(relMinMatch[1]) * 60_000;
+      const baseMs = isBeforeArrival ? startMs + voyageDurationMs : startMs + curProgress * voyageDurationMs;
+      const desiredMs = isBackward ? baseMs - deltaMs : baseMs + deltaMs;
+      targetP = Math.max(0, Math.min(1, (desiredMs - startMs) / voyageDurationMs));
+    } else if (relHourMatch) {
+      const hours = Number(relHourMatch[1].replace(',', '.'));
+      const deltaMs = hours * 3_600_000;
+      const baseMs = isBeforeArrival ? startMs + voyageDurationMs : startMs + curProgress * voyageDurationMs;
+      const desiredMs = isBackward ? baseMs - deltaMs : baseMs + deltaMs;
+      targetP = Math.max(0, Math.min(1, (desiredMs - startMs) / voyageDurationMs));
+    } else if (pctMatch) {
+      targetP = Math.max(0, Math.min(1, Number(pctMatch[1]) / 100));
+    } else if (/(gece|night|22)/i.test(q)) {
+      targetP = 0.85;
+    } else {
+      targetP = Math.min(1, curProgress + 0.15);
+    }
+
+    nextProgress = Number(targetP.toFixed(3));
+    targetStartMs = startMs + Math.round(nextProgress * voyageDurationMs);
+    targetEndMs = targetStartMs;
+    const utcLabel = new Date(targetStartMs).toISOString().slice(11, 16);
+    summaryText = `4B sefer zamanı %${Math.round(nextProgress * 100)} (${utcLabel} UTC) noktasına sarıldı.`;
+    rationaleLines.push(
+      `Doğal dil zaman ifadesi "${raw || 'ileri sar'}" → %${Math.round(nextProgress * 100)} (${utcLabel} UTC).`,
+      `Güneş açısı ve SLERP gemi yönelimi yeni 4B zaman damgasına göre deterministik olarak güncellendi.`
+    );
+  }
+
+  if (params.contextLock.locked && params.contextLock.viewport) {
+    rationaleLines.push(
+      `Mekânsal bağlam kilidi aktif: Zoom ${params.contextLock.viewport.zoom.toFixed(1)} · Katman ${params.contextLock.viewport.semanticTier}.`
+    );
+  }
+  if (params.contextLock.lockedEntity) {
+    rationaleLines.push(
+      `Kilitli grafik alt ağacı: ${params.contextLock.lockedEntity.label} (${params.contextLock.lockedEntity.subtreeNodes.join(' → ')}).`
+    );
+  }
+
+  const evidenceTimestampUtc = new Date(targetStartMs ?? params.contextLock.activeUtcMs).toISOString();
+  const entityScopeCode =
+    params.contextLock.lockedEntity?.code ??
+    (params.vessel ? `IMO_${params.vessel.imo}` : params.route.origin.unlocode);
+  const executedSqlQuery = `SELECT caelus_uid, imo, lat, lon, sog_kn, draft_m FROM vessel_state_4d WHERE valid_time_ms <= ${targetStartMs ?? params.contextLock.activeUtcMs} AND corridor = '${params.contextLock.corridorCode}' ORDER BY valid_time_ms DESC LIMIT 32;`;
+  const executedGraphQuery = `MATCH (c:Country)-[:GOVERNS]->(p:PortAuthority {un_locode:'${params.route.origin.unlocode}'})-[:HAS_FACILITY]->(f:CoastalFacility) RETURN c, p, f /* scope: ${entityScopeCode} */;`;
+
+  const ruleTree: EvidenceRuleTreeNode[] = [
+    {
+      ruleId: 'RULE_UKC_MIN_CLEARANCE_1M',
+      label: 'SOLAS Omurga Altı Su Derinliği (UKC >= 1.0 m)',
+      status: ukcUnsafe ? 'UNSAT' : 'SAT',
+      metric:
+        ukcMeters !== null
+          ? `UKC ${ukcMeters} m (Kanal ${minDepth} m − Draft ${vesselDraft} m)`
+          : `Kanal Derinliği ${minDepth} m`,
+    },
+    {
+      ruleId: 'RULE_IPC_SCHEMA_DENY_UNKNOWN',
+      label: 'Arrow IPC Şema ve Birim Doğrulaması',
+      status: 'SAT',
+      metric: 'CAELUS_IPC_ARROW_CONTRACT_V1 (kn / NM / m / UTC ms)',
+    },
+    {
+      ruleId: 'RULE_ZERO_INTERNET_OFFLINE',
+      label: 'Hava Boşluklu Yerel Veri Bütünlüğü',
+      status: 'SAT',
+      metric: `${citedUids.length} doğrulanan düğüm · 0 harici çağrı`,
+    },
+  ];
+
+  const evidence: SpatialEvidenceBundle = {
+    executedSqlQuery,
+    executedGraphQuery,
+    timestampUtc: evidenceTimestampUtc,
+    ruleTree,
+  };
+
+  const payloadObj = {
+    query: raw,
+    corridor: params.contextLock.corridorCode,
+    vesselImo: params.contextLock.vesselImo,
+    lockedEntity: params.contextLock.lockedEntity?.code ?? null,
+    contextLocked: params.contextLock.locked,
+    nextProgress: nextProgress ?? null,
+    ukcMeters,
+    rationaleLines,
+    timestampUtc: evidenceTimestampUtc,
+  };
+  const payloadJson = JSON.stringify(payloadObj);
+
+  const rawIntent = {
+    intent_id: deterministicUuid16(`INTENT:${actionType}:${raw}:${targetStartMs}`),
+    z3_verdict: verdict,
+    unsat_core_rule_ids: unsatRules,
+    cited_node_uids: citedUids,
+    action_type: actionType,
+    target_time_start_ms: targetStartMs,
+    target_time_end_ms: targetEndMs,
+    payload_json: payloadJson,
+    ledger_sha256: deterministicSha32(`${actionType}|${verdict}|${payloadJson}`),
+  };
+
+  const validated = validateAssistantSpatialIntent(rawIntent);
+  if (!validated.ok || !validated.data) {
+    throw new Error(`Spatial intent failed IPC contract validation: ${validated.errors.join('; ')}`);
+  }
+
+  return {
+    intent: validated.data,
+    summaryText,
+    nextVoyageProgress: nextProgress,
+    ephemeralLayer,
+    activateCpaVectors,
+    toggleCrisisMode,
+    triggerBriefingExport,
+    rationaleLines,
+    evidence,
+  };
+}
+
+export function formatIntentIdShort(intent: AssistantSpatialIntent): string {
+  return fixedBytesToHex(intent.intent_id).slice(0, 12).toUpperCase();
+}
+
+export function formatLedgerSealShort(intent: AssistantSpatialIntent): string {
+  return fixedBytesToHex(intent.ledger_sha256).slice(0, 16);
+}

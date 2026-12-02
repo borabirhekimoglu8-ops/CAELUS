@@ -192,7 +192,7 @@ export async function runIrisXePerfAudit(): Promise<void> {
       await page.waitForSelector('[data-testid="home-hub-screen"]', { timeout: 30_000 });
 
       // Hızlı rota aç (Ctrl+K -> Sığacık → Samos)
-      await page.click('[data-testid="cmdk-trigger-btn"]');
+      await page.click('[data-testid="topbar-cmd-os-btn"]');
       await page.waitForSelector('[data-testid="command-palette-modal"]', { timeout: 10_000 });
       await page.click('[data-testid="cmd-item-cmd-open-trsef-grsmi"]');
       await page.waitForSelector('[data-testid="passage-simulator-shell"]', { timeout: 20_000 });
@@ -295,7 +295,7 @@ export async function runIrisXePerfAudit(): Promise<void> {
         // 4. 4 Dil geçişi testi (TR -> EN -> EL -> FR -> TR)
         if (cycle === 1) {
           for (let l = 0; l < 4; l++) {
-            await page.click('[data-testid="locale-switcher-btn"]');
+            await page.click('[data-testid="topbar-locale-switcher-btn"]');
             await page.waitForTimeout(80);
           }
         }

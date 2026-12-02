@@ -5,12 +5,15 @@ import {
   readInitialThemeMode,
   type AppThemeMode,
 } from './styles/themeMode';
-import { CaelusProvider, useBaseCaelus } from './platform/CaelusContext';
-import { ALL_ROLES, ROLE_LABELS_TR, type BaseContext, type RoleId } from './platform/types';
+import { CaelusProvider } from './platform/CaelusContext';
+import { type BaseContext, type RoleId } from './platform/types';
 import { HomeHubScreen } from './components/HomeHubScreen';
+import { HolographicCaelusBackdrop } from './components/HolographicCaelusBackdrop';
 import { PassageSimulatorShell } from './components/PassageSimulatorShell';
 import { TopTelemetryBar } from './components/hud/TopTelemetryBar';
-import { CommandPaletteOS } from './components/command/CommandPaletteOS';
+import { CommandPaletteOS, type CommandQuickActionId } from './components/command/CommandPaletteOS';
+import { PrimaryNavigationRail, type PrimaryDomainId } from './components/layout/PrimaryNavigationRail';
+import { ProvenancePopover } from './components/ui/ProvenancePopover';
 import { UniversalDropOverlay } from './components/UniversalDropOverlay';
 import { WatchlistNotificationCard } from './components/WatchlistNotificationCard';
 import { getPortByUnlocode, type MaritimePort } from './data/portsRegistry';
@@ -35,6 +38,7 @@ import {
 } from './core/deterministicQuadEngine';
 import { runQuadCoreViaWorker } from './core/workerBridge';
 import { useOfflineMode } from './core/offlineModeController';
+import { sha256HexSync } from './core/provenance';
 import {
   INITIAL_KNOWLEDGE_SOURCES,
   type KnowledgeSourceDocument,
@@ -68,23 +72,51 @@ import type {
 } from './voice/dualBrainAssistant';
 import type { Wave2HubTab } from './components/AutonomousOpsWave2Drawer';
 import {
-  fetchDaemonHealth,
-  subscribeDaemonStream,
-} from './lib/daemonClient';
+  carbonDaemonStore,
+  mapOperationalRoleToPlatformRole,
+  mapPlatformRoleToOperationalRole,
+  useCarbonDaemonStore,
+  type RegisteredVisionModule,
+} from './modules/registry';
+import { buildFiveLineSummaryText } from './modules/workspace';
+import type { DecisionNoteEntry, VisionModulesContextData } from './modules/types';
 import type {
-  DaemonHealthContract,
   HybridSearchHit,
+  ProvenanceEnvelope,
 } from '../contracts/neon_carbon_bridge';
+import {
+  fleetVaultStore,
+  sealedRecordToVerifiedImoVessel,
+  useFleetVaultStore,
+} from './data/fleetVaultStore';
 
 // Lazy-loaded heavy modules to strictly enforce <= 250 KB gzip initial JS bundle budget
+const FleetStudioView = lazy(() =>
+  import('./views/FleetStudio').then((m) => ({ default: m.FleetStudioView }))
+);
 const ForensicAuditHud = lazy(() =>
   import('./components/hud/ForensicAuditHud').then((m) => ({ default: m.ForensicAuditHud }))
 );
-const VisionModulesHub = lazy(() =>
-  import('./modules/VisionModulesHub').then((m) => ({ default: m.VisionModulesHub }))
+const RightInspectorDrawer = lazy(() =>
+  import('./components/layout/RightInspectorDrawer').then((m) => ({ default: m.RightInspectorDrawer }))
 );
-const AgencySofHub = lazy(() =>
-  import('./components/agency/AgencySofHub').then((m) => ({ default: m.AgencySofHub }))
+const PortsAuthoritiesOperationalView = lazy(() =>
+  import('./components/layout/OperationalSlotViews').then((m) => ({
+    default: m.PortsAuthoritiesOperationalView,
+  }))
+);
+const ManifestsCommercialOperationalView = lazy(() =>
+  import('./components/layout/OperationalSlotViews').then((m) => ({
+    default: m.ManifestsCommercialOperationalView,
+  }))
+);
+const ExecutiveFinanceOperationalView = lazy(() =>
+  import('./components/layout/OperationalSlotViews').then((m) => ({
+    default: m.ExecutiveFinanceOperationalView,
+  }))
+);
+const ModuleSlotSectionLazy = lazy(() =>
+  import('./modules/ModuleSlotSection').then((m) => ({ default: m.ModuleSlotSection }))
 );
 const WorldMonitorTab = lazy(() =>
   import('./components/WorldMonitorTab').then((m) => ({ default: m.WorldMonitorTab }))
@@ -157,21 +189,6 @@ const AutonomousOpsWave2Drawer = lazy(() =>
   }))
 );
 
-const InlineRoleSwitch: React.FC = () => {
-  const { role, setRole } = useBaseCaelus();
-  return (
-    <div className="cx" style={{ flex: 'none' }}>
-      <div className="cx-seg" role="group" aria-label="Rol görünümü" data-testid="role-switch">
-        {ALL_ROLES.map((r) => (
-          <button key={r} type="button" aria-pressed={role === r} onClick={() => setRole(r)}>
-            {ROLE_LABELS_TR[r]}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-};
-
 const SuspenseFallback: React.FC<{ label?: string }> = ({ label = 'MODÜL YÜKLENİYOR...' }) => (
   <div
     className="caelus-panel caelus-mono-num"
@@ -187,11 +204,13 @@ const SuspenseFallback: React.FC<{ label?: string }> = ({ label = 'MODÜL YÜKLE
 );
 
 const AppInner: React.FC = () => {
-  const { cycleLocale } = useI18n();
+  const { cycleLocale, tf } = useI18n();
 
   // Zero-Fake Constitution: No hardcoded default ship or route on initial boot
   const [screen, setScreen] = useState<'home' | 'passage'>('home');
   const [homeTab, setHomeTab] = useState<HomeHubTab>('passage');
+  const [railExpanded, setRailExpanded] = useState<boolean>(false);
+  const [bridgeInspectorOpen, setBridgeInspectorOpen] = useState<boolean>(false);
   const [originPort, setOriginPort] = useState<MaritimePort | null>(null);
   const [destinationPort, setDestinationPort] = useState<MaritimePort | null>(null);
   const [selectedVessel, setSelectedVessel] = useState<VerifiedImoVessel | null>(null);
@@ -202,15 +221,70 @@ const AppInner: React.FC = () => {
   const [bridgeLighting, setBridgeLighting] = useState<BridgeLightingMode>('day');
   const [role, setRole] = useState<RoleId>('executive');
 
-  // CARBON 127.0.0.1:8787 Live Sync State (Fail-Closed when offline)
-  const [daemonHealth, setDaemonHealth] = useState<DaemonHealthContract | null>(null);
-  const [wsConnected, setWsConnected] = useState(false);
+  // Unified CARBON 127.0.0.1:8787 Reactive Store (Zero Duplicate Polling, Fail-Closed)
+  const daemonState = useCarbonDaemonStore();
+  const daemonHealth = daemonState.health;
+  const wsConnected = daemonState.wsConnected;
+
+  // Empty-Start Company & Fleet Vault Store (USER_VAULT)
+  const fleetVault = useFleetVaultStore();
+  useEffect(() => {
+    void fleetVaultStore.hydrateFromIdb();
+  }, []);
+
+  const allFleetVessels = useMemo<VerifiedImoVessel[]>(() => {
+    const byImo = new Map<string, VerifiedImoVessel>();
+    for (const rec of fleetVault.vessels) {
+      byImo.set(rec.imo, sealedRecordToVerifiedImoVessel(rec));
+    }
+    if (selectedVessel && !byImo.has(selectedVessel.imo)) {
+      byImo.set(selectedVessel.imo, selectedVessel);
+    }
+    return Array.from(byImo.values());
+  }, [fleetVault.vessels, selectedVessel]);
+
   const [redacted, setRedacted] = useState(false);
   const [boardMode, setBoardMode] = useState(false);
   const [themeMode, setThemeMode] = useState<AppThemeMode>(readInitialThemeMode);
   const [forensicHudOpen, setForensicHudOpen] = useState(false);
   const [planLocked, setPlanLocked] = useState(false);
   const [cmdOsPulse, setCmdOsPulse] = useState(0);
+
+  // Slot A Persistent Workspace State (M41 Scenario, M42 Decision Notes, M50 Calm Status Toast, Global Provenance)
+  const [scenarioName, setScenarioName] = useState<string>('CORRIDOR-PLAN-2026');
+  const [decisionNotes, setDecisionNotes] = useState<DecisionNoteEntry[]>([]);
+  const [calmNotice, setCalmNotice] = useState<string | null>(null);
+  const [activeProvenance, setActiveProvenance] = useState<{
+    envelope: ProvenanceEnvelope;
+    lineage: string[];
+  } | null>(null);
+
+  const notifyCalmSuccess = useCallback((msg: string) => {
+    setCalmNotice(msg);
+    if (typeof window !== 'undefined') {
+      window.setTimeout(() => {
+        setCalmNotice((cur) => (cur === msg ? null : cur));
+      }, 3600);
+    }
+  }, []);
+
+  const handleAddDecisionNote = useCallback(
+    (text: string) => {
+      const nowIso = new Date().toISOString();
+      const sha = sha256HexSync(`${scenarioName}:${nowIso}:${text}`);
+      setDecisionNotes((prev) => [
+        {
+          id: `note-${sha.slice(0, 10)}`,
+          text,
+          createdAtIso: nowIso,
+          scenarioName,
+          sha256Short: sha.slice(0, 10),
+        },
+        ...prev,
+      ]);
+    },
+    [scenarioName]
+  );
 
   useLayoutEffect(() => {
     applyThemeModeToDom(themeMode);
@@ -264,48 +338,8 @@ const AppInner: React.FC = () => {
   const [watchlistVisible, setWatchlistVisible] = useState<boolean>(false);
   const [watchlistIdx, setWatchlistIdx] = useState<number>(0);
 
-  // Live CARBON Daemon Health Probe + Conditional WebSocket Subscription (Zero Console Errors)
-  useEffect(() => {
-    let active = true;
-    let unsubWs: (() => void) | null = null;
-    const controller = new AbortController();
-
-    const probe = async () => {
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        if (active) setDaemonHealth(null);
-        return;
-      }
-      const health = await fetchDaemonHealth(controller.signal);
-      if (!active) return;
-      setDaemonHealth(health);
-      if (health?.status === 'OK' && !unsubWs) {
-        unsubWs = subscribeDaemonStream(
-          (evt) => {
-            if (!active) return;
-            if (evt.type === 'AIRGAP_STATE_CHANGED') {
-              setDaemonHealth((prev) =>
-                prev ? { ...prev, airgap_strict: evt.airgap_strict } : prev
-              );
-            } else if (evt.type === 'VAULT_RECORD_INGESTED') {
-              setDaemonHealth((prev) =>
-                prev ? { ...prev, verified_records: prev.verified_records + 1 } : prev
-              );
-            }
-          },
-          (connected) => {
-            if (active) setWsConnected(connected);
-          }
-        );
-      }
-    };
-
-    void probe();
-    return () => {
-      active = false;
-      controller.abort();
-      unsubWs?.();
-    };
-  }, []);
+  // Single Unified CARBON Daemon Store Subscription (127.0.0.1:8787 — atomic updates for Header + M15/M32/M36/M43)
+  useEffect(() => carbonDaemonStore.startAutoSync(15_000), []);
 
   useEffect(() => {
     applyBridgePaletteToDocument(bridgeLighting);
@@ -686,7 +720,7 @@ const AppInner: React.FC = () => {
       });
     } else {
       setScreen('home');
-      setHomeTab('vision50');
+      setHomeTab('gbrain');
     }
   }, []);
 
@@ -698,7 +732,13 @@ const AppInner: React.FC = () => {
   const assistantContext = useMemo<AssistantScreenContext>(
     () => ({
       screen,
-      homeTab: homeTab === 'vision50' || homeTab === 'agencies' ? 'passage' : homeTab,
+      homeTab:
+        homeTab === 'agencies' ||
+        homeTab === 'manifests' ||
+        homeTab === 'executive' ||
+        homeTab === 'fleet_studio'
+          ? 'passage'
+          : homeTab,
       activeDrawer,
       viewMode,
       route: activeRoute,
@@ -760,6 +800,187 @@ const AppInner: React.FC = () => {
     [screen, ensureRouteAndEnterPassage, setOfflineMode, handleAddDeckLog]
   );
 
+  const handlePrintAuthorityRedacted = useCallback(() => {
+    setRedacted(true);
+    if (typeof window !== 'undefined') {
+      window.setTimeout(() => window.print(), 60);
+    }
+  }, []);
+
+  const operationalRole = mapPlatformRoleToOperationalRole(role);
+
+  const visionModulesCtx = useMemo<VisionModulesContextData>(
+    () => ({
+      route: activeRoute,
+      vessel: selectedVessel,
+      allVessels: allFleetVessels,
+      evalBundle: resolvedBundle,
+      commercial: commercialSummary,
+      maintenance: maintenanceSummary,
+      avgTicketFareEur,
+      expectedLoadFactorPct,
+      fuelPriceEurPerTon,
+      windSpeedKnots: shockScenario === 'meltem_surge' ? 24 : liveWeather.windSpeedKnots,
+      waveHeightMeters: shockScenario === 'meltem_surge' ? 1.95 : liveWeather.waveHeightMeters,
+      visibilityNm: liveWeather.visibilityNm,
+      planLocked,
+      onTogglePlanLock: () => setPlanLocked((v) => !v),
+      scenarioName,
+      onChangeScenarioName: setScenarioName,
+      decisionNotes,
+      onAddDecisionNote: handleAddDecisionNote,
+      activeRole: operationalRole,
+      onChangeRole: (nextOpRole) => setRole(mapOperationalRoleToPlatformRole(nextOpRole)),
+      onOpenVoiceLog: () => {
+        if (activeRoute) {
+          ensureRouteAndEnterPassage('deck_logbook');
+        } else {
+          setScreen('home');
+          setHomeTab('assistant');
+        }
+      },
+      onPrintAuthorityRedacted: handlePrintAuthorityRedacted,
+      onShowProvenance: (envelope, lineage) => setActiveProvenance({ envelope, lineage }),
+      onNotifySuccess: notifyCalmSuccess,
+      calmNotice,
+    }),
+    [
+      activeRoute,
+      selectedVessel,
+      allFleetVessels,
+      resolvedBundle,
+      commercialSummary,
+      maintenanceSummary,
+      avgTicketFareEur,
+      expectedLoadFactorPct,
+      fuelPriceEurPerTon,
+      shockScenario,
+      liveWeather.windSpeedKnots,
+      liveWeather.waveHeightMeters,
+      liveWeather.visibilityNm,
+      planLocked,
+      scenarioName,
+      decisionNotes,
+      handleAddDecisionNote,
+      operationalRole,
+      ensureRouteAndEnterPassage,
+      handlePrintAuthorityRedacted,
+      notifyCalmSuccess,
+      calmNotice,
+    ]
+  );
+
+  const handleJumpToModule = useCallback(
+    (mod: RegisteredVisionModule) => {
+      if (mod.slot === 'globe_bridge_inspector') {
+        setBridgeInspectorOpen(true);
+      } else if (mod.slot === 'ports_authorities') {
+        setScreen('home');
+        setHomeTab('agencies');
+      } else if (mod.slot === 'manifests_commercial') {
+        setScreen('home');
+        setHomeTab('manifests');
+      } else if (mod.slot === 'executive_finance') {
+        setScreen('home');
+        setHomeTab('executive');
+      }
+      notifyCalmSuccess(`${mod.id} • ${mod.code} — ${tf(mod.i18nTitleKey)}`);
+    },
+    [notifyCalmSuccess, tf]
+  );
+
+  const handleCommandQuickAction = useCallback(
+    (actionId: CommandQuickActionId) => {
+      if (actionId === 'open_trsef_grsmi') {
+        const pOrig = getPortByUnlocode('TRSEF');
+        const pDest = getPortByUnlocode('GRSMI');
+        if (pOrig && pDest) {
+          setOriginPort(pOrig);
+          setDestinationPort(pDest);
+          setScreen('passage');
+        }
+      } else if (actionId === 'toggle_plan_lock') {
+        setPlanLocked((v) => !v);
+      } else if (actionId === 'copy_5line_summary') {
+        const text = buildFiveLineSummaryText(
+          visionModulesCtx,
+          tf('status-no-data'),
+          tf('unit-locked'),
+          tf('unit-open')
+        );
+        void navigator.clipboard?.writeText(text).catch(() => {});
+        notifyCalmSuccess(tf('mod-m46-toast'));
+      } else if (actionId === 'print_white_a4') {
+        setScreen('home');
+        setHomeTab('executive');
+        if (typeof window !== 'undefined') window.setTimeout(() => window.print(), 80);
+      } else if (actionId === 'print_redacted_authority') {
+        setScreen('home');
+        setHomeTab('agencies');
+        handlePrintAuthorityRedacted();
+      } else if (actionId === 'cycle_language') {
+        cycleLocale();
+      }
+    },
+    [ensureRouteAndEnterPassage, visionModulesCtx, tf, notifyCalmSuccess, handlePrintAuthorityRedacted, cycleLocale]
+  );
+
+  const activePrimaryDomain: PrimaryDomainId =
+    screen === 'passage'
+      ? viewMode === 'ship360'
+        ? 'fleet'
+        : 'globe'
+      : homeTab === 'fleet_studio'
+        ? 'fleet'
+        : homeTab === 'agencies'
+          ? 'ports_authorities'
+          : homeTab === 'manifests'
+            ? 'manifests_commercial'
+            : homeTab === 'executive'
+              ? 'executive_finance'
+              : homeTab === 'worldmonitor'
+                ? 'worldmonitor'
+                : homeTab === 'assistant'
+                  ? 'assistant'
+                  : homeTab === 'gbrain'
+                    ? 'local_vault'
+                    : 'globe';
+
+  const handleSelectPrimaryDomain = useCallback(
+    (domain: PrimaryDomainId) => {
+      if (domain === 'globe') {
+        if (screen === 'passage' && activeRoute) {
+          setViewMode('globe3d');
+        } else {
+          setScreen('home');
+          setHomeTab('passage');
+        }
+      } else if (domain === 'fleet') {
+        setScreen('home');
+        setHomeTab('fleet_studio');
+      } else if (domain === 'ports_authorities') {
+        setScreen('home');
+        setHomeTab('agencies');
+      } else if (domain === 'manifests_commercial') {
+        setScreen('home');
+        setHomeTab('manifests');
+      } else if (domain === 'executive_finance') {
+        setScreen('home');
+        setHomeTab('executive');
+      } else if (domain === 'worldmonitor') {
+        setScreen('home');
+        setHomeTab('worldmonitor');
+      } else if (domain === 'assistant') {
+        setScreen('home');
+        setHomeTab('assistant');
+      } else {
+        setScreen('home');
+        setHomeTab('gbrain');
+      }
+    },
+    [activeRoute, screen]
+  );
+
   const renderLegacyDrawer = (drawerId: NonNullable<PassageDrawerId>) => {
     if (!activeRoute || !resolvedBundle) return null;
     switch (drawerId) {
@@ -790,31 +1011,55 @@ const AppInner: React.FC = () => {
         );
       case 'agents_competitors':
         return (
-          <PortAgentsCompetitorsDrawer
-            route={activeRoute}
-            vesselImo={selectedVessel?.imo ?? null}
-          />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <PortAgentsCompetitorsDrawer
+              route={activeRoute}
+              vesselImo={selectedVessel?.imo ?? null}
+            />
+            <ModuleSlotSectionLazy
+              slot="ports_authorities"
+              ctx={visionModulesCtx}
+              titleKey="slot-ports-title"
+              defaultShowAllRoles={true}
+            />
+          </div>
         );
       case 'commercial_class':
         return (
-          <CommercialAndClassDrawer
-            commercial={commercialSummary}
-            maintenance={maintenanceSummary}
-            selectedClassId={selectedClassId}
-            selectedScenario={maintenanceScenario}
-            onChangeClassId={setSelectedClassId}
-            onChangeScenario={setMaintenanceScenario}
-          />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <CommercialAndClassDrawer
+              commercial={commercialSummary}
+              maintenance={maintenanceSummary}
+              selectedClassId={selectedClassId}
+              selectedScenario={maintenanceScenario}
+              onChangeClassId={setSelectedClassId}
+              onChangeScenario={setMaintenanceScenario}
+            />
+            <ModuleSlotSectionLazy
+              slot="manifests_commercial"
+              ctx={visionModulesCtx}
+              titleKey="slot-manifests-title"
+              defaultShowAllRoles={true}
+            />
+          </div>
         );
       case 'executive_report':
         return (
-          <ExecutiveFeasibilityReportView
-            route={activeRoute}
-            vessel={selectedVessel}
-            evalBundle={resolvedBundle}
-            commercial={commercialSummary}
-            maintenance={maintenanceSummary}
-          />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <ExecutiveFeasibilityReportView
+              route={activeRoute}
+              vessel={selectedVessel}
+              evalBundle={resolvedBundle}
+              commercial={commercialSummary}
+              maintenance={maintenanceSummary}
+            />
+            <ModuleSlotSectionLazy
+              slot="executive_finance"
+              ctx={visionModulesCtx}
+              titleKey="slot-executive-title"
+              defaultShowAllRoles={true}
+            />
+          </div>
         );
       case 'deck_logbook':
         return (
@@ -861,37 +1106,57 @@ const AppInner: React.FC = () => {
   };
 
   const renderPassageDrawer = (drawerId: NonNullable<PassageDrawerId>) => (
-    <Suspense fallback={<SuspenseFallback label="ÇEKMECE YÜKLENİYOR..." />}>
-      <DrawerHostBridge moduleId={drawerId} renderLegacy={renderLegacyDrawer} />
+    <Suspense fallback={<SuspenseFallback label={tf('status-loading-drawer')} />}>
+      {drawerId === 'deck_logbook' ||
+      drawerId === 'correspondence' ||
+      drawerId === 'autonomous_wave2' ? (
+        renderLegacyDrawer(drawerId)
+      ) : (
+        <DrawerHostBridge moduleId={drawerId} renderLegacy={renderLegacyDrawer} />
+      )}
     </Suspense>
   );
 
   const renderHomeTabContent = (tab: Exclude<HomeHubTab, 'passage'>) => (
-    <Suspense fallback={<SuspenseFallback />}>
-      {tab === 'agencies' ? (
-        <AgencySofHub
+    <Suspense fallback={<SuspenseFallback label={tf('status-loading-module')} />}>
+      {tab === 'fleet_studio' ? (
+        <FleetStudioView
+          activeBerthDepthMeters={originPort?.maxDepthMeters ?? destinationPort?.maxDepthMeters}
+          onVesselSealed={(v) => setSelectedVessel(v)}
+          onSelectVaultedVessel={(v) => setSelectedVessel(v)}
+          onOpenOnGlobe={(v) => {
+            setSelectedVessel(v);
+            if (activeRoute) {
+              setScreen('passage');
+              setViewMode('globe3d');
+            } else {
+              setScreen('home');
+              setHomeTab('passage');
+            }
+          }}
+          onNotifySuccess={notifyCalmSuccess}
+        />
+      ) : tab === 'agencies' ? (
+        <PortsAuthoritiesOperationalView
           initialUnlocode={destinationPort?.unlocode ?? originPort?.unlocode ?? ''}
           initialVesselImo={selectedVessel?.imo ?? ''}
+          visionCtx={visionModulesCtx}
         />
-      ) : tab === 'vision50' ? (
-        <VisionModulesHub
-          ctx={{
-            route: activeRoute,
-            vessel: selectedVessel,
-            allVessels: selectedVessel ? [selectedVessel] : [],
-            evalBundle: resolvedBundle,
-            commercial: commercialSummary,
-            maintenance: maintenanceSummary,
-            daemonHealth,
-            avgTicketFareEur,
-            expectedLoadFactorPct,
-            fuelPriceEurPerTon,
-            windSpeedKnots: liveWeather.windSpeedKnots,
-            waveHeightMeters: liveWeather.waveHeightMeters,
-            visibilityNm: liveWeather.visibilityNm,
-            planLocked,
-            onTogglePlanLock: () => setPlanLocked((v) => !v),
-          }}
+      ) : tab === 'manifests' ? (
+        <ManifestsCommercialOperationalView
+          commercial={commercialSummary}
+          maintenance={maintenanceSummary}
+          selectedClassId={selectedClassId}
+          selectedScenario={maintenanceScenario}
+          onChangeClassId={setSelectedClassId}
+          onChangeScenario={setMaintenanceScenario}
+          visionCtx={visionModulesCtx}
+        />
+      ) : tab === 'executive' ? (
+        <ExecutiveFinanceOperationalView
+          visionCtx={visionModulesCtx}
+          commercial={commercialSummary}
+          maintenance={maintenanceSummary}
         />
       ) : tab === 'worldmonitor' ? (
         <WorldMonitorTab />
@@ -967,8 +1232,18 @@ const AppInner: React.FC = () => {
       <div
         data-redacted={redacted ? 'true' : 'false'}
         data-board-mode={boardMode ? 'true' : 'false'}
-        style={{ width: '100vw', height: '100vh', display: 'flex', flexDirection: 'column', background: 'var(--bg-canvas)' }}
+        style={{
+          position: 'relative',
+          width: '100vw',
+          height: '100vh',
+          display: 'flex',
+          flexDirection: 'column',
+          background: 'var(--caelus-canvas)',
+          backgroundImage: 'var(--caelus-canvas-gradient)',
+          overflow: 'hidden',
+        }}
       >
+        {screen !== 'passage' && <HolographicCaelusBackdrop />}
         <TopTelemetryBar
           corridorCode={corridorCode}
           distanceNm={activeRoute?.totalDistanceNm ?? null}
@@ -979,109 +1254,143 @@ const AppInner: React.FC = () => {
           redacted={redacted}
           boardMode={boardMode}
           themeMode={themeMode}
+          offlineMode={offlineMode}
           forensicOpen={forensicHudOpen}
-          visionHubActive={screen === 'home' && homeTab === 'vision50'}
+          breadcrumb={{
+            portAuthority: originPort ? `${originPort.country} · ${originPort.unlocode}` : null,
+            coastalFacility: originPort ? originPort.name : null,
+            berth: destinationPort ? `→ ${destinationPort.unlocode}` : null,
+            vessel: selectedVessel ? `${selectedVessel.name} (${selectedVessel.imo})` : null,
+          }}
+          visionCtx={visionModulesCtx}
+          onClickBrand={() => {
+            setScreen('home');
+            setHomeTab('passage');
+          }}
           onChangeThemeMode={setThemeMode}
+          onToggleOfflineMode={toggleOfflineMode}
           onToggleRedaction={() => setRedacted((v) => !v)}
           onToggleBoardMode={() => setBoardMode((v) => !v)}
           onToggleForensicHud={() => setForensicHudOpen((v) => !v)}
-          onOpenVisionHub={() => {
-            setScreen('home');
-            setHomeTab((cur) => (cur === 'vision50' ? 'passage' : 'vision50'));
-          }}
           onOpenCommandOS={() => setCmdOsPulse((n) => n + 1)}
         />
 
-        {screen === 'passage' && activeRoute ? (
-          <PassageSimulatorShell
-            route={activeRoute}
-            selectedVessel={selectedVessel}
-            bridgeLighting={bridgeLighting}
-            windSpeedKnots={shockScenario === 'meltem_surge' ? 24 : liveWeather.windSpeedKnots}
-            windDirectionDeg={liveWeather.windDirectionDeg}
-            onCycleBridgeLighting={cycleBridgeLighting}
-            onSelectVessel={setSelectedVessel}
-            onBackToHome={() => setScreen('home')}
-            onSelectDestinationPort={(port) => {
-              if (originPort && port.unlocode !== originPort.unlocode) {
-                setDestinationPort(port);
-                setViaPoints([]);
-              }
-            }}
-            onUpdateViaPoints={setViaPoints}
-            renderDrawerBody={renderPassageDrawer}
-            activeDrawer={activeDrawer}
-            onChangeDrawer={setActiveDrawer}
-            viewMode={viewMode}
-            onChangeViewMode={setViewMode}
-            offlineMode={offlineMode}
-            onToggleOfflineMode={toggleOfflineMode}
-            onOpenCommandPalette={() => setCmdOsPulse((n) => n + 1)}
-            watchlistCount={activeWatchlistAlerts.length}
-            watchlistVisible={watchlistVisible}
-            onToggleWatchlist={() => {
-              if (activeWatchlistAlerts.length === 0) {
-                const code = `${activeRoute.origin.unlocode}-${activeRoute.destination.unlocode}`;
-                setWatchlistAlerts(scanProactiveWatchlistAlerts({ activeCorridorCode: code }));
-                setWatchlistVisible(true);
-              } else {
-                setWatchlistVisible((v) => !v);
-              }
-            }}
-            speedOverrideKnots={speedOverrideKnots}
-            onClearSpeedOverride={() => setSpeedOverrideKnots(null)}
-            guidedDemoActive={guidedDemoActive}
-            onStartGuidedDemo={() => {
-              setGuidedDemoElapsedSec(0);
-              setGuidedDemoPaused(false);
-              setGuidedDemoActive((v) => !v);
-            }}
+        <div
+          className="caelus-workspace-shell"
+          style={
+            {
+              '--caelus-rail-active-w': railExpanded
+                ? 'var(--caelus-rail-w-expanded)'
+                : 'var(--caelus-rail-w-collapsed)',
+            } as React.CSSProperties
+          }
+        >
+          <PrimaryNavigationRail
+            activeDomain={activePrimaryDomain}
+            expanded={railExpanded}
+            onToggleExpanded={() => setRailExpanded((v) => !v)}
+            onSelectDomain={handleSelectPrimaryDomain}
           />
-        ) : (
-          <HomeHubScreen
-            originPort={originPort}
-            destinationPort={destinationPort}
-            onSelectOrigin={setOriginPort}
-            onSelectDestination={setDestinationPort}
-            onLaunchPassage={() => {
-              if (originPort && destinationPort && originPort.unlocode !== destinationPort.unlocode) {
-                setScreen('passage');
-              }
-            }}
-            activeTab={homeTab}
-            onChangeTab={setHomeTab}
-            bridgeLighting={bridgeLighting}
-            onCycleBridgeLighting={cycleBridgeLighting}
-            tabContentRenderer={renderHomeTabContent}
-            topBarExtra={!boardMode ? <InlineRoleSwitch /> : null}
-            passageExtra={
-              !boardMode ? (
-                <Suspense fallback={null}>
-                  <MorningBriefingLazy
-                    canOpenTargets={Boolean(
-                      originPort && destinationPort && originPort.unlocode !== destinationPort.unlocode
-                    )}
-                    onOpenTarget={(target) => {
-                      requestOpen(target);
-                      setActiveDrawer(target.moduleId as PassageDrawerId);
+
+          <div className="caelus-workspace-main">
+            {screen === 'passage' && activeRoute ? (
+              <PassageSimulatorShell
+                route={activeRoute}
+                selectedVessel={selectedVessel}
+                bridgeLighting={bridgeLighting}
+                windSpeedKnots={shockScenario === 'meltem_surge' ? 24 : liveWeather.windSpeedKnots}
+                windDirectionDeg={liveWeather.windDirectionDeg}
+                onCycleBridgeLighting={cycleBridgeLighting}
+                onSelectVessel={setSelectedVessel}
+                onBackToHome={() => setScreen('home')}
+                onSelectDestinationPort={(port) => {
+                  if (originPort && port.unlocode !== originPort.unlocode) {
+                    setDestinationPort(port);
+                    setViaPoints([]);
+                  }
+                }}
+                onUpdateViaPoints={setViaPoints}
+                renderDrawerBody={renderPassageDrawer}
+                activeDrawer={activeDrawer}
+                onChangeDrawer={setActiveDrawer}
+                viewMode={viewMode}
+                onChangeViewMode={setViewMode}
+                offlineMode={offlineMode}
+                onToggleOfflineMode={toggleOfflineMode}
+                onOpenCommandPalette={() => setCmdOsPulse((n) => n + 1)}
+                watchlistCount={activeWatchlistAlerts.length}
+                watchlistVisible={watchlistVisible}
+                onToggleWatchlist={() => {
+                  if (activeWatchlistAlerts.length === 0) {
+                    const code = `${activeRoute.origin.unlocode}-${activeRoute.destination.unlocode}`;
+                    setWatchlistAlerts(scanProactiveWatchlistAlerts({ activeCorridorCode: code }));
+                    setWatchlistVisible(true);
+                  } else {
+                    setWatchlistVisible((v) => !v);
+                  }
+                }}
+                speedOverrideKnots={speedOverrideKnots}
+                onClearSpeedOverride={() => setSpeedOverrideKnots(null)}
+                guidedDemoActive={guidedDemoActive}
+                onStartGuidedDemo={() => {
+                  setGuidedDemoElapsedSec(0);
+                  setGuidedDemoPaused(false);
+                  setGuidedDemoActive((v) => !v);
+                }}
+                visionCtx={visionModulesCtx}
+                bridgeInspectorOpen={bridgeInspectorOpen}
+                onToggleBridgeInspector={() => setBridgeInspectorOpen((v) => !v)}
+              />
+            ) : (
+              <>
+                <HomeHubScreen
+                  originPort={originPort}
+                  destinationPort={destinationPort}
+                  onSelectOrigin={setOriginPort}
+                  onSelectDestination={setDestinationPort}
+                  onLaunchPassage={() => {
+                    if (originPort && destinationPort && originPort.unlocode !== destinationPort.unlocode) {
                       setScreen('passage');
-                    }}
-                  />
-                </Suspense>
-              ) : null
-            }
-            offlineMode={offlineMode}
-            onToggleOfflineMode={toggleOfflineMode}
-            themeMode={themeMode}
-            onChangeThemeMode={setThemeMode}
-            onOpenCommandPalette={() => setCmdOsPulse((n) => n + 1)}
-            onStartGuidedDemo={() => {
-              setGuidedDemoElapsedSec(0);
-              setGuidedDemoPaused(false);
-              setGuidedDemoActive(true);
-            }}
-          />
-        )}
+                    }
+                  }}
+                  activeTab={homeTab}
+                  tabContentRenderer={renderHomeTabContent}
+                  passageExtra={
+                    !boardMode ? (
+                      <Suspense fallback={null}>
+                        <MorningBriefingLazy
+                          canOpenTargets={Boolean(
+                            originPort && destinationPort && originPort.unlocode !== destinationPort.unlocode
+                          )}
+                          onOpenTarget={(target) => {
+                            requestOpen(target);
+                            setActiveDrawer(target.moduleId as PassageDrawerId);
+                            setScreen('passage');
+                          }}
+                        />
+                      </Suspense>
+                    ) : null
+                  }
+                  offlineMode={offlineMode}
+                  onStartGuidedDemo={() => {
+                    setGuidedDemoElapsedSec(0);
+                    setGuidedDemoPaused(false);
+                    setGuidedDemoActive(true);
+                  }}
+                />
+                {bridgeInspectorOpen && (
+                  <Suspense fallback={null}>
+                    <RightInspectorDrawer
+                      open={bridgeInspectorOpen}
+                      onClose={() => setBridgeInspectorOpen(false)}
+                      ctx={visionModulesCtx}
+                    />
+                  </Suspense>
+                )}
+              </>
+            )}
+          </div>
+        </div>
 
         <WatchlistNotificationCard
           alerts={watchlistAlerts}
@@ -1111,14 +1420,34 @@ const AppInner: React.FC = () => {
           onOpenJobTarget={handleOpenIngestTarget}
         />
 
-        {/* NEON V4 Command Palette OS (Ctrl+K, Shift+P, Live CARBON 127.0.0.1:8787 Search & Airgap) */}
+        {/* Global Provenance Seal Popover for all 50 native modules */}
+        {activeProvenance && (
+          <div style={{ position: 'fixed', right: '20px', top: '58px', zIndex: 9700 }}>
+            <ProvenancePopover
+              provenance={activeProvenance.envelope}
+              lineageSteps={activeProvenance.lineage}
+              onClose={() => setActiveProvenance(null)}
+            />
+          </div>
+        )}
+
+        {/* Keyboard-First Fuzzy Command Palette OS (Ctrl+K, Shift+P, Modules M01–M50, UN/LOCODE, IMO, CARBON Vault) */}
         <CommandPaletteOS
-          airgapStrict={daemonHealth?.airgap_strict ?? true}
-          onAirgapChanged={(next) =>
-            setDaemonHealth((prev) => (prev ? { ...prev, airgap_strict: next } : prev))
-          }
+          airgapStrict={daemonState.airgapStrict}
+          onAirgapChanged={(next) => carbonDaemonStore.applyAirgapState(next)}
           onToggleRedaction={() => setRedacted((v) => !v)}
           onSelectEntity={handleSelectVaultEntity}
+          onSelectModule={handleJumpToModule}
+          onSelectPort={(port) => {
+            if (!originPort) setOriginPort(port);
+            else if (port.unlocode !== originPort.unlocode) {
+              setDestinationPort(port);
+              setScreen('passage');
+            }
+          }}
+          onSelectVessel={(vessel) => setSelectedVessel(vessel)}
+          onTriggerAction={handleCommandQuickAction}
+          vessels={allFleetVessels}
           externalOpenTrigger={cmdOsPulse}
         />
 
@@ -1196,7 +1525,7 @@ const AppInner: React.FC = () => {
           </Suspense>
         )}
 
-        {assistantOpenPulse > 0 && !(screen === 'home' && homeTab === 'assistant') && (
+        {(screen === 'passage' || assistantOpenPulse > 0) && !(screen === 'home' && homeTab === 'assistant') && (
           <Suspense fallback={null}>
             <FloatingVoiceAssistant
               route={activeRoute}

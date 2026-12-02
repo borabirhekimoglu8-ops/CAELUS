@@ -247,6 +247,114 @@ function makeBox(
   return normalizeForMerge(g);
 }
 
+function buildRevolvedFrustumGeometry(
+  rTop: number,
+  rBot: number,
+  height: number,
+  radialSegs: number
+): THREE.BufferGeometry {
+  const segs = Math.max(6, Math.round(radialSegs));
+  const rt = Math.max(0.01, rTop);
+  const rb = Math.max(0.01, rBot);
+  const hh = Math.max(0.02, height) * 0.5;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let i = 0; i <= segs; i++) {
+    const u = i / segs;
+    const a = u * Math.PI * 2;
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    positions.push(c * rb, -hh, s * rb);
+    uvs.push(u, 0);
+    positions.push(c * rt, hh, s * rt);
+    uvs.push(u, 1);
+  }
+  for (let i = 0; i < segs; i++) {
+    const b0 = i * 2;
+    const t0 = b0 + 1;
+    const b1 = b0 + 2;
+    const t1 = b0 + 3;
+    indices.push(b0, t0, b1, t0, t1, b1);
+  }
+
+  // Top cap
+  const topCenterIdx = positions.length / 3;
+  positions.push(0, hh, 0);
+  uvs.push(0.5, 0.5);
+  for (let i = 0; i < segs; i++) {
+    const t0 = i * 2 + 1;
+    const t1 = (i + 1) * 2 + 1;
+    indices.push(topCenterIdx, t1, t0);
+  }
+
+  // Bottom cap
+  const botCenterIdx = positions.length / 3;
+  positions.push(0, -hh, 0);
+  uvs.push(0.5, 0.5);
+  for (let i = 0; i < segs; i++) {
+    const b0 = i * 2;
+    const b1 = (i + 1) * 2;
+    indices.push(botCenterIdx, b0, b1);
+  }
+
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  return g;
+}
+
+function buildEllipsoidSurfaceGeometry(
+  radius: number,
+  widthSegs: number,
+  heightSegs: number
+): THREE.BufferGeometry {
+  const r = Math.max(0.02, radius);
+  const wSegs = Math.max(6, Math.round(widthSegs));
+  const hSegs = Math.max(4, Math.round(heightSegs));
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+
+  for (let iy = 0; iy <= hSegs; iy++) {
+    const v = iy / hSegs;
+    const phi = v * Math.PI;
+    const sinPhi = Math.sin(phi);
+    const cosPhi = Math.cos(phi);
+    for (let ix = 0; ix <= wSegs; ix++) {
+      const u = ix / wSegs;
+      const theta = u * Math.PI * 2;
+      positions.push(
+        -r * Math.cos(theta) * sinPhi,
+        r * cosPhi,
+        r * Math.sin(theta) * sinPhi
+      );
+      uvs.push(u, 1 - v);
+    }
+  }
+  const stride = wSegs + 1;
+  for (let iy = 0; iy < hSegs; iy++) {
+    for (let ix = 0; ix < wSegs; ix++) {
+      const a = iy * stride + ix;
+      const b = a + 1;
+      const c = a + stride;
+      const d = c + 1;
+      if (iy !== 0) indices.push(a, c, b);
+      if (iy !== hSegs - 1) indices.push(b, c, d);
+    }
+  }
+
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  return g;
+}
+
 function makeCylinder(
   rTop: number,
   rBot: number,
@@ -258,12 +366,7 @@ function makeCylinder(
   rotZ = 0,
   rotX = 0
 ): THREE.BufferGeometry {
-  const g = new THREE.CylinderGeometry(
-    Math.max(0.01, rTop),
-    Math.max(0.01, rBot),
-    Math.max(0.02, height),
-    radialSegs
-  );
+  const g = buildRevolvedFrustumGeometry(rTop, rBot, height, radialSegs);
   if (rotX !== 0) g.rotateX(rotX);
   if (rotZ !== 0) g.rotateZ(rotZ);
   g.translate(cx, cy, cz);
@@ -281,7 +384,7 @@ function makeSphere(
   scaleY = 1,
   scaleZ = 1
 ): THREE.BufferGeometry {
-  const g = new THREE.SphereGeometry(Math.max(0.02, radius), widthSegs, heightSegs);
+  const g = buildEllipsoidSurfaceGeometry(radius, widthSegs, heightSegs);
   if (scaleX !== 1 || scaleY !== 1 || scaleZ !== 1) {
     g.scale(scaleX, scaleY, scaleZ);
   }

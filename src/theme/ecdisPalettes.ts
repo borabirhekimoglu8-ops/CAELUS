@@ -18,24 +18,24 @@ export interface EcdisBridgePalette {
 }
 
 /**
- * Institutional Swiss Light Maritime Chart (day default), Bridge Dusk, and ECDIS Red-Amber Night palettes.
+ * Synchronized Deep Maritime Obsidian (day default), Bridge Dusk, and ECDIS Red-Amber Night palettes.
  */
 export const ECDIS_BRIDGE_PALETTES: Record<BridgeLightingMode, EcdisBridgePalette> = {
   day: {
     id: 'day',
-    labelTr: 'Kurumsal Gündüz',
-    seaBg: '#DCE8F5',
-    landFill: '#F1F5F9',
-    coastGlow: '#93C5FD',
-    coastLine: '#64748B',
-    surfacePanel: '#FFFFFF',
-    primaryAccent: '#1E3A8A',
-    secondaryBrass: '#475569',
-    alertRed: '#B91C1C',
-    headingGold: '#0F172A',
-    textPrimary: '#0F172A',
-    textSecondary: '#475569',
-    routeRgb: [30, 58, 138],
+    labelTr: 'Derin Deniz Obsidyen',
+    seaBg: '#070D19',
+    landFill: '#111E33',
+    coastGlow: '#1E3A5F',
+    coastLine: '#38BDF8',
+    surfacePanel: 'rgba(15, 25, 45, 0.72)',
+    primaryAccent: '#38BDF8',
+    secondaryBrass: '#94A3B8',
+    alertRed: '#F87171',
+    headingGold: '#F1F5F9',
+    textPrimary: '#F1F5F9',
+    textSecondary: '#94A3B8',
+    routeRgb: [56, 189, 248],
   },
   dusk: {
     id: 'dusk',

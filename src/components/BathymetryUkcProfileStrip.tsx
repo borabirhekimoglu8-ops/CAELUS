@@ -68,18 +68,18 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
         left: '50%',
         transform: 'translateX(-50%)',
         width: 'min(860px, calc(100% - 210px))',
-        background: '#FFFFFF',
+        background: 'rgba(15, 25, 45, 0.84)',
+        backdropFilter: 'blur(12px)',
         border: `1px solid ${
-          activeSample?.shoalingRisk === 'critical' ? '#B91C1C' : '#CBD5E1'
+          activeSample?.shoalingRisk === 'critical' ? '#F87171' : 'rgba(148, 179, 214, 0.18)'
         }`,
-        borderRadius: '8px',
+        borderRadius: '6px',
         padding: '10px 14px',
         zIndex: 20,
         display: 'flex',
         flexDirection: 'column',
         gap: '8px',
-        boxShadow: '0 8px 24px rgba(15, 23, 42, 0.14)',
-        color: '#0F172A',
+        color: '#F1F5F9',
       }}
     >
       {/* Üst Satır: 4B Sefer Zaman Kontrolleri ve Anlık UKC Okuması */}
@@ -103,9 +103,9 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
               width: '30px',
               height: '30px',
               borderRadius: '6px',
-              border: '1px solid #1E3A8A',
-              background: '#1E3A8A',
-              color: '#FFFFFF',
+              border: '1px solid rgba(56, 189, 248, 0.45)',
+              background: 'var(--caelus-accent-btn-gradient)',
+              color: '#F8FAFC',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -115,10 +115,10 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
             {playing4d ? <Pause size={14} strokeWidth={2.2} /> : <Play size={14} strokeWidth={2.2} />}
           </button>
 
-          <span className="caelus-mono-num" style={{ color: '#0F172A', fontWeight: 700 }}>
+          <span className="caelus-mono-num" style={{ color: '#F1F5F9', fontWeight: 700 }}>
             T+{elapsedHours} sa / {route.estimatedHours} sa
           </span>
-          <span className="caelus-mono-num" style={{ color: '#475569' }}>
+          <span className="caelus-mono-num" style={{ color: '#94A3B8' }}>
             • {activeSample?.distanceNmFromOrigin ?? 0} / {route.totalDistanceNm} NM
           </span>
         </div>
@@ -130,25 +130,25 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '4px',
-                color: '#991B1B',
-                background: '#FEF2F2',
-                border: '1px solid #FECACA',
+                color: '#FCA5A5',
+                background: 'rgba(239, 68, 68, 0.16)',
+                border: '1px solid rgba(248, 113, 113, 0.45)',
                 padding: '2px 8px',
                 borderRadius: '4px',
                 fontSize: '11px',
                 fontWeight: 700,
               }}
             >
-              <AlertTriangle size={12} color="#B91C1C" />
+              <AlertTriangle size={12} color="#F87171" />
               Sığ Su Uyarısı
             </span>
           )}
 
-          <span className="caelus-mono-num" style={{ color: '#334155' }}>
-            Deniz Tabanı: <strong style={{ color: '#0F172A' }}>{activeSample?.seabedDepthMeters ?? '—'} m</strong> • Net UKC:{' '}
+          <span className="caelus-mono-num" style={{ color: '#CBD5E1' }}>
+            Deniz Tabanı: <strong style={{ color: '#F1F5F9' }}>{activeSample?.seabedDepthMeters ?? '—'} m</strong> • Net UKC:{' '}
             <strong
               style={{
-                color: activeSample?.shoalingRisk === 'critical' ? '#B91C1C' : '#1E3A8A',
+                color: activeSample?.shoalingRisk === 'critical' ? '#F87171' : '#38BDF8',
               }}
             >
               {activeSample?.netUkcMeters ?? '—'} m
@@ -164,9 +164,9 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '4px',
-                background: '#F8FAFC',
-                border: '1px solid #CBD5E1',
-                color: '#0F172A',
+                background: 'rgba(11, 20, 38, 0.84)',
+                border: '1px solid var(--caelus-border-strong)',
+                color: '#F1F5F9',
                 borderRadius: '6px',
                 padding: '4px 8px',
                 fontSize: '11px',
@@ -190,25 +190,25 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
             width: '100%',
             height: '100%',
             borderRadius: '6px',
-            background: '#F1F5F9',
-            border: '1px solid #E2E8F0',
+            background: '#091121',
+            border: '1px solid rgba(148, 179, 214, 0.16)',
             display: 'block',
           }}
         >
-          <line x1={0} y1={5} x2={W} y2={5} stroke="#1E3A8A" strokeWidth="1.2" />
+          <line x1={0} y1={5} x2={W} y2={5} stroke="#38BDF8" strokeWidth="1.2" />
           <line
             x1={0}
             y1={keelY}
             x2={W}
             y2={keelY}
-            stroke="#B91C1C"
+            stroke="#F87171"
             strokeWidth="1.2"
             strokeDasharray="4 3"
           />
-          <polygon points={seabedPolygonPoints} fill="rgba(30, 58, 138, 0.14)" />
-          <polyline points={seabedLinePoints} fill="none" stroke="#334155" strokeWidth="1.5" />
-          <line x1={cursorX} y1={0} x2={cursorX} y2={H} stroke="#1E3A8A" strokeWidth="2" />
-          <circle cx={cursorX} cy={keelY} r={3.5} fill="#1E3A8A" stroke="#FFFFFF" strokeWidth="1.2" />
+          <polygon points={seabedPolygonPoints} fill="rgba(56, 189, 248, 0.18)" />
+          <polyline points={seabedLinePoints} fill="none" stroke="#94A3B8" strokeWidth="1.5" />
+          <line x1={cursorX} y1={0} x2={cursorX} y2={H} stroke="#38BDF8" strokeWidth="2" />
+          <circle cx={cursorX} cy={keelY} r={3.5} fill="#38BDF8" stroke="#070D19" strokeWidth="1.2" />
         </svg>
 
         <input

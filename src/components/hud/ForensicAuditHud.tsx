@@ -1,6 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { sharedWebGLRenderer } from "../../three/sharedWebGLRenderer";
 import { embedLocalOffline, evictLocalAiImmediately } from "../../ai/localBrowserFallback";
+import {
+  getLatestVramTelemetry,
+  subscribeVramTelemetry,
+  WDDM_VRAM_BUDGET_MIB,
+  type VramTelemetrySnapshot,
+} from "../../webgl/vramTelemetryBus";
 import { TelemetryNumber } from "../motion/TelemetryNumber";
 
 interface ForensicAuditHudProps {
@@ -26,10 +32,12 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
   const [fps, setFps] = useState<number | null>(null);
   const [heapMb, setHeapMb] = useState<number | null>(null);
   const [canvasCount, setCanvasCount] = useState<number>(0);
+  const [vram, setVram] = useState<VramTelemetrySnapshot>(() => getLatestVramTelemetry());
   const [aiStatus, setAiStatus] = useState<string>("BOŞTA (60s RAM TAHLİYE HAZIR)");
 
   useEffect(() => {
     if (!open) return;
+    const unsub = subscribeVramTelemetry(setVram);
     let frames = 0;
     let lastTs = performance.now();
     let rafId = 0;
@@ -49,41 +57,47 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
       rafId = requestAnimationFrame(tick);
     };
     rafId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(rafId);
+    return () => {
+      unsub();
+      cancelAnimationFrame(rafId);
+    };
   }, [open]);
 
   if (!open) return null;
 
   const webglTel = sharedWebGLRenderer.getTelemetry();
+  const vramRatioPct = Math.min(100, Math.round((vram.estimatedGpuMiB / WDDM_VRAM_BUDGET_MIB) * 100));
 
   const handleTestLocalAiFallback = async () => {
-    setAiStatus("YEREL ONNX/WEBGPU YÜKLENİYOR...");
+    setAiStatus("YEREL MODEL YÜKLENİYOR...");
     try {
       const res = await embedLocalOffline("UN/LOCODE corridor safety check");
       setAiStatus(`${res.backend.toUpperCase()} • ${res.durationMs}ms • ${res.vector.length}D`);
     } catch {
-      setAiStatus("YEREL /models/ ÖNBELLEĞİ BEKLENİYOR (FAIL-CLOSED)");
+      setAiStatus("YEREL /models/ ÖNBELLEĞİ BEKLENİYOR");
     }
   };
 
   return (
     <aside
       data-testid="forensic-audit-hud"
-      aria-label="Canlı Adli Denetim HUD"
-      className="caelus-panel caelus-no-print"
+      aria-label="Canlı Adli Denetim Paneli"
+      className="caelus-frosted-panel caelus-no-print"
       style={{
         position: "fixed",
         right: "14px",
         bottom: "14px",
-        width: "340px",
+        width: "356px",
         padding: "12px",
         zIndex: 8000,
-        borderColor: "var(--border-strong)",
+        background: "rgba(15, 25, 45, 0.90)",
+        border: "1px solid var(--caelus-border-strong)",
+        color: "#F1F5F9",
       }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
-        <span className="caelus-label-xs" style={{ color: "#FFFFFF" }}>
-          ADLİ DENETİM HUD • 16 GB RAM DİSİPLİNİ
+        <span className="caelus-label-xs" style={{ color: "#F1F5F9", fontWeight: 700 }}>
+          ADLİ DENETİM · VRAM &amp; FPS DİSİPLİNİ
         </span>
         <button
           type="button"
@@ -96,45 +110,96 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px", fontSize: "12px" }}>
-        <div className="caelus-panel" style={{ padding: "8px", background: "#000000" }}>
+        <div className="caelus-panel" style={{ padding: "8px" }}>
           <div className="caelus-label-xs">ANLIK FPS</div>
-          <div style={{ fontSize: "16px", marginTop: "2px" }}>
-            <TelemetryNumber value={fps} unit="FPS" />
+          <div style={{ fontSize: "16px", marginTop: "2px", color: "#F1F5F9", fontWeight: 700 }}>
+            <TelemetryNumber value={fps ?? vram.fps} unit="FPS" />
           </div>
         </div>
 
-        <div className="caelus-panel" style={{ padding: "8px", background: "#000000" }}>
-          <div className="caelus-label-xs">JS HEAP</div>
-          <div style={{ fontSize: "16px", marginTop: "2px" }}>
-            <TelemetryNumber value={heapMb} unit="MB" decimals={1} />
+        <div className="caelus-panel" style={{ padding: "8px" }}>
+          <div className="caelus-label-xs">WDDM GPU VRAM</div>
+          <div
+            className="caelus-mono-num"
+            data-testid="hud-vram-budget-readout"
+            style={{
+              fontSize: "14px",
+              marginTop: "2px",
+              fontWeight: 700,
+              color: vram.withinBudget ? "#34D399" : "#F87171",
+            }}
+          >
+            {vram.estimatedGpuMiB.toFixed(1)} / {WDDM_VRAM_BUDGET_MIB} MiB
           </div>
         </div>
 
-        <div className="caelus-panel" style={{ padding: "8px", background: "#000000" }}>
-          <div className="caelus-label-xs">WEBGL BAĞLAMI</div>
-          <div className="caelus-mono-num" style={{ fontSize: "14px", marginTop: "2px", color: canvasCount <= 1 ? "var(--status-fresh)" : "var(--status-critical)" }}>
-            {canvasCount}/1 (Oluşturulan: {webglTel.totalWebglCreated})
+        <div className="caelus-panel" style={{ padding: "8px" }}>
+          <div className="caelus-label-xs">JS HEAP / DPR</div>
+          <div className="caelus-mono-num" style={{ fontSize: "13px", marginTop: "2px", color: "#F1F5F9" }}>
+            <TelemetryNumber value={heapMb} unit="MB" decimals={1} /> · {vram.dpr.toFixed(1)}x
           </div>
         </div>
 
-        <div className="caelus-panel" style={{ padding: "8px", background: "#000000" }}>
-          <div className="caelus-label-xs">DIŞ AĞ İSTEĞİ</div>
-          <div className="caelus-mono-num" style={{ fontSize: "14px", marginTop: "2px", color: externalRequestCount === 0 ? "var(--status-fresh)" : "var(--status-critical)" }}>
-            {externalRequestCount} (HAVA BOŞLUĞU)
+        <div className="caelus-panel" style={{ padding: "8px" }}>
+          <div className="caelus-label-xs">DIŞ AĞ / TUVAL</div>
+          <div
+            className="caelus-mono-num"
+            style={{
+              fontSize: "13px",
+              marginTop: "2px",
+              fontWeight: 600,
+              color: externalRequestCount === 0 && canvasCount <= 1 ? "#34D399" : "#F87171",
+            }}
+          >
+            {externalRequestCount} DIŞ · {canvasCount}/1 ({webglTel.totalWebglCreated})
           </div>
         </div>
       </div>
 
-      <div style={{ marginTop: "10px", paddingTop: "8px", borderTop: "1px solid var(--border-subtle)", fontSize: "11px" }}>
+      {/* WDDM < 371 MiB progress bar */}
+      <div style={{ marginTop: "8px" }}>
+        <div
+          style={{
+            height: "5px",
+            width: "100%",
+            background: "rgba(148, 179, 214, 0.16)",
+            borderRadius: "3px",
+            overflow: "hidden",
+          }}
+        >
+          <div
+            style={{
+              height: "100%",
+              width: `${vramRatioPct}%`,
+              background: vram.withinBudget ? "#34D399" : "#F87171",
+            }}
+          />
+        </div>
+        <div
+          className="caelus-mono-num"
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            fontSize: "10px",
+            color: "#94A3B8",
+            marginTop: "4px",
+          }}
+        >
+          <span>LRU ÖNBELLEK: {vram.lruEntries} · TAHLİYE: {vram.disposedResources}</span>
+          <span>ÇİZİM: {vram.drawCalls}</span>
+        </div>
+      </div>
+
+      <div style={{ marginTop: "10px", paddingTop: "8px", borderTop: "1px solid var(--caelus-border-subtle)", fontSize: "11px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
           <span className="caelus-label-xs">CARBON DAEMON</span>
-          <span className="caelus-mono-num" style={{ color: daemonOnline ? "var(--status-fresh)" : "var(--status-stale)" }}>
+          <span className="caelus-mono-num" style={{ color: daemonOnline ? "#34D399" : "#FBBF24", fontWeight: 600 }}>
             {daemonOnline ? "127.0.0.1:8787 OK" : "BEKLENİYOR"}
           </span>
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
-          <span className="caelus-label-xs">YEREL AI FALLBACK</span>
-          <span className="caelus-mono-num" style={{ color: "var(--text-secondary)", fontSize: "10px" }}>
+          <span className="caelus-label-xs">YEREL AI DURUMU</span>
+          <span className="caelus-mono-num" style={{ color: "#CBD5E1", fontSize: "10px" }}>
             {aiStatus}
           </span>
         </div>
@@ -145,7 +210,7 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
             onClick={handleTestLocalAiFallback}
             style={{ flex: 1, padding: "4px 6px", fontSize: "10px" }}
           >
-            YEREL EMBEDDING TEST
+            YEREL VEKTÖR TEST
           </button>
           <button
             type="button"

@@ -107,9 +107,10 @@ export const RetentionLeakRadar: React.FC<{
     <section
       data-testid="retention-leak-radar"
       style={{
-        background: '#07131C',
-        color: '#F0ECE2',
-        border: '1px solid #3B4A59',
+        background: 'rgba(15, 25, 45, 0.72)',
+        backdropFilter: 'blur(12px)',
+        color: '#F1F5F9',
+        border: '1px solid rgba(148, 179, 214, 0.16)',
         borderRadius: '10px',
         padding: '16px',
         fontVariantNumeric: 'tabular-nums',
@@ -120,21 +121,21 @@ export const RetentionLeakRadar: React.FC<{
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Radar size={18} color="#E5CE9F" />
+          <Radar size={18} color="#38BDF8" />
           <div>
-            <h3 style={{ margin: 0, fontSize: '15px', color: '#F0ECE2' }}>
+            <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
               Acente &amp; Yolcu Kaçağı (Churn) Radarı
             </h3>
-            <div style={{ fontSize: '11.5px', color: '#CFCFCF' }}>
+            <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
               Son 30 günde hacim kaydıran acenteler, hassas saatler ve tekrar gelmeyen segmentler
             </div>
           </div>
         </div>
         <div style={{ textAlign: 'right', fontSize: '11.5px' }}>
-          <div data-testid="retention-at-risk-total" style={{ color: '#E5CE9F', fontWeight: 700 }}>
+          <div data-testid="retention-at-risk-total" style={{ color: '#FCA5A5', fontWeight: 700 }}>
             Aylık Risk Altındaki Gelir: {summary.totalMonthlyAtRiskEur.toLocaleString('tr-TR')} €
           </div>
-          <div style={{ color: '#CFCFCF' }}>{summary.criticalCount} kritik kaçak sinyali</div>
+          <div style={{ color: '#94A3B8' }}>{summary.criticalCount} kritik kaçak sinyali</div>
         </div>
       </div>
 
@@ -154,9 +155,9 @@ export const RetentionLeakRadar: React.FC<{
             style={{
               padding: '5px 9px',
               borderRadius: '6px',
-              border: '1px solid #3B4A59',
-              background: filter === tab.id ? '#0C539B' : '#030A0E',
-              color: filter === tab.id ? '#F8FAFC' : '#CFCFCF',
+              border: filter === tab.id ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid rgba(148, 179, 214, 0.22)',
+              background: filter === tab.id ? 'var(--caelus-accent-btn-gradient)' : 'rgba(11, 20, 38, 0.84)',
+              color: filter === tab.id ? '#F8FAFC' : '#CBD5E1',
               fontSize: '11px',
               fontWeight: 600,
               cursor: 'pointer',
@@ -175,36 +176,36 @@ export const RetentionLeakRadar: React.FC<{
               key={sig.id}
               data-testid={`retention-leak-${sig.id}`}
               style={{
-                background: '#030A0E',
-                border: '1px solid #3B4A59',
-                borderLeft: `3px solid ${sig.severity === 'Kritik' ? '#B9331C' : '#B4996F'}`,
+                background: 'rgba(11, 20, 38, 0.84)',
+                border: '1px solid rgba(148, 179, 214, 0.16)',
+                borderLeft: `3px solid ${sig.severity === 'Kritik' ? '#F87171' : '#38BDF8'}`,
                 borderRadius: '8px',
                 padding: '10px 12px',
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#F0ECE2', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                  <ShieldAlert size={13} color="#E5CE9F" />
+                <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#F1F5F9', display: 'flex', alignItems: 'center', gap: '5px' }}>
+                  <ShieldAlert size={13} color={sig.severity === 'Kritik' ? '#F87171' : '#38BDF8'} />
                   <span>{sig.entityNameTr}</span>
                 </div>
-                <span style={{ fontSize: '12px', fontWeight: 700, color: '#E5CE9F' }}>
+                <span style={{ fontSize: '12px', fontWeight: 700, color: '#FCA5A5' }}>
                   -{sig.monthlyRevenueAtRiskEur.toLocaleString('tr-TR')} € / ay
                 </span>
               </div>
-              <div style={{ fontSize: '11px', color: '#CFCFCF', marginTop: '3px' }}>
+              <div style={{ fontSize: '11px', color: '#CBD5E1', marginTop: '3px' }}>
                 <strong>{sig.categoryLabelTr}:</strong> {sig.metricDropTr} — {sig.rootCauseTr}
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '7px', gap: '8px' }}>
-                <span style={{ fontSize: '11px', color: '#E5CE9F' }}>
-                  <strong>Geri Kazanım:</strong> {sig.winBackActionTr}
+                <span style={{ fontSize: '11px', color: '#94A3B8' }}>
+                  <strong style={{ color: '#38BDF8' }}>Geri Kazanım:</strong> {sig.winBackActionTr}
                 </span>
                 <button
                   type="button"
                   onClick={() => setActivatedIds((prev) => (prev.includes(sig.id) ? prev : [...prev, sig.id]))}
                   style={{
-                    background: done ? '#1E2D3D' : '#0C539B',
-                    color: '#F8FAFC',
-                    border: 'none',
+                    background: done ? 'rgba(16, 185, 129, 0.20)' : 'var(--caelus-accent-btn-gradient)',
+                    color: done ? '#34D399' : '#F8FAFC',
+                    border: done ? '1px solid rgba(52, 211, 153, 0.4)' : '1px solid rgba(56, 189, 248, 0.45)',
                     borderRadius: '6px',
                     padding: '5px 9px',
                     fontSize: '10.5px',

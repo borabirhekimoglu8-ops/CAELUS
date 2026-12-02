@@ -165,9 +165,9 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
             alignItems: 'center',
             justifyContent: 'center',
             gap: '6px',
-            background: '#0C539B',
-            color: '#E5CE9F',
-            border: '1px solid rgba(229, 206, 159, 0.45)',
+            background: 'var(--caelus-accent-btn-gradient)',
+            color: '#F8FAFC',
+            border: '1px solid rgba(56, 189, 248, 0.45)',
             borderRadius: '8px',
             padding: '8px 10px',
             fontSize: '11.5px',
@@ -192,9 +192,9 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
             display: 'flex',
             alignItems: 'center',
             gap: '6px',
-            background: 'rgba(180, 153, 111, 0.16)',
-            color: '#E5CE9F',
-            border: '1px solid rgba(180, 153, 111, 0.4)',
+            background: 'rgba(15, 25, 45, 0.84)',
+            color: '#F1F5F9',
+            border: '1px solid var(--caelus-border-strong)',
             borderRadius: '8px',
             padding: '8px 11px',
             fontSize: '11.5px',
@@ -202,21 +202,21 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
             cursor: 'pointer',
           }}
         >
-          <Scissors size={14} />
+          <Scissors size={14} color="#38BDF8" />
           <span>Duyuru Yakala</span>
         </button>
       </div>
 
       {uploadStatus && (
-        <div style={{ fontSize: '11px', color: '#B4996F' }}>{uploadStatus}</div>
+        <div style={{ fontSize: '11px', color: '#38BDF8' }}>{uploadStatus}</div>
       )}
 
       {/* Duyuru Yakalayıcı Paneli */}
       {showClipper && (
         <div
           style={{
-            background: '#030A0E',
-            border: '1px solid rgba(180, 153, 111, 0.35)',
+            background: 'rgba(15, 25, 45, 0.72)',
+            border: '1px solid var(--caelus-border-subtle)',
             borderRadius: '10px',
             padding: '12px',
             display: 'flex',
@@ -230,11 +230,11 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
             onChange={(e) => setClipTitle(e.target.value)}
             placeholder="Duyuru başlığı (örn. Samos Liman Başkanlığı Yaz Tarifesi)..."
             style={{
-              background: '#07131C',
-              border: '1px solid rgba(12,83,155,0.45)',
+              background: 'rgba(7, 13, 25, 0.88)',
+              border: '1px solid var(--caelus-border-strong)',
               borderRadius: '7px',
               padding: '7px 10px',
-              color: '#CFCFCF',
+              color: '#F1F5F9',
               fontSize: '12px',
             }}
           />
@@ -244,11 +244,11 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
             onChange={(e) => setClipSource(e.target.value)}
             placeholder="Kurum veya bağlantı adresi..."
             style={{
-              background: '#07131C',
-              border: '1px solid rgba(180,153,111,0.25)',
+              background: 'rgba(7, 13, 25, 0.88)',
+              border: '1px solid var(--caelus-border-strong)',
               borderRadius: '7px',
               padding: '7px 10px',
-              color: '#CFCFCF',
+              color: '#F1F5F9',
               fontSize: '12px',
             }}
           />
@@ -258,11 +258,11 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
             onChange={(e) => setClipBody(e.target.value)}
             placeholder="Duyuru veya tarife metnini yapıştırın..."
             style={{
-              background: '#07131C',
-              border: '1px solid rgba(180,153,111,0.25)',
+              background: 'rgba(7, 13, 25, 0.88)',
+              border: '1px solid var(--caelus-border-strong)',
               borderRadius: '7px',
               padding: '7px 10px',
-              color: '#CFCFCF',
+              color: '#F1F5F9',
               fontSize: '12px',
               resize: 'vertical',
             }}
@@ -271,9 +271,9 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
             type="button"
             onClick={handleSaveClip}
             style={{
-              background: '#0C539B',
-              color: '#E5CE9F',
-              border: 'none',
+              background: 'var(--caelus-accent-btn-gradient)',
+              color: '#F8FAFC',
+              border: '1px solid rgba(56, 189, 248, 0.45)',
               borderRadius: '7px',
               padding: '7px 12px',
               fontSize: '12px',
@@ -292,13 +292,13 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
           display: 'flex',
           alignItems: 'center',
           gap: '8px',
-          background: '#030A0E',
-          border: '1px solid rgba(12, 83, 155, 0.45)',
+          background: 'rgba(7, 13, 25, 0.88)',
+          border: '1px solid var(--caelus-border-strong)',
           borderRadius: '8px',
           padding: '7px 10px',
         }}
       >
-        <Search size={14} color="#ACACAC" />
+        <Search size={14} color="#94A3B8" />
         <input
           type="text"
           value={searchQuery}
@@ -309,7 +309,7 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
             background: 'transparent',
             border: 'none',
             outline: 'none',
-            color: '#CFCFCF',
+            color: '#F1F5F9',
             fontSize: '12px',
           }}
         />
@@ -321,15 +321,15 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
             <div
               key={hit.id}
               style={{
-                background: 'rgba(12, 83, 155, 0.16)',
-                border: '1px solid rgba(12, 83, 155, 0.45)',
+                background: 'rgba(56, 189, 248, 0.12)',
+                border: '1px solid rgba(56, 189, 248, 0.30)',
                 borderRadius: '8px',
                 padding: '8px 10px',
                 fontSize: '11.5px',
               }}
             >
-              <div style={{ color: '#E5CE9F', fontWeight: 700 }}>{hit.title}</div>
-              <div style={{ color: '#CFCFCF', marginTop: '3px', lineHeight: 1.45 }}>{hit.excerpt}</div>
+              <div style={{ color: '#F1F5F9', fontWeight: 700 }}>{hit.title}</div>
+              <div style={{ color: '#CBD5E1', marginTop: '3px', lineHeight: 1.45 }}>{hit.excerpt}</div>
             </div>
           ))}
         </div>
@@ -337,7 +337,7 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
 
       {/* İşaretlenebilir Kaynak Listesi */}
       <div>
-        <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#B4996F', marginBottom: '7px' }}>
+        <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#38BDF8', marginBottom: '7px' }}>
           İŞARETLİ KAYNAKLAR ({checkedSources.length} / {sources.length})
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -350,27 +350,27 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
                 display: 'flex',
                 alignItems: 'flex-start',
                 gap: '9px',
-                background: src.checked ? 'rgba(7, 19, 28, 0.95)' : 'rgba(3, 10, 14, 0.6)',
+                background: src.checked ? 'rgba(56, 189, 248, 0.12)' : 'rgba(11, 20, 38, 0.78)',
                 border: src.checked
-                  ? '1px solid rgba(180, 153, 111, 0.34)'
-                  : '1px solid rgba(180, 153, 111, 0.12)',
+                  ? '1px solid rgba(56, 189, 248, 0.4)'
+                  : '1px solid var(--caelus-border-subtle)',
                 borderRadius: '8px',
                 padding: '8px 10px',
                 cursor: 'pointer',
                 textAlign: 'left',
-                color: '#CFCFCF',
+                color: '#F1F5F9',
               }}
             >
               {src.checked ? (
-                <CheckSquare size={15} color="#E5CE9F" style={{ marginTop: '2px', flexShrink: 0 }} />
+                <CheckSquare size={15} color="#38BDF8" style={{ marginTop: '2px', flexShrink: 0 }} />
               ) : (
-                <UncheckedIcon size={15} color="#ACACAC" style={{ marginTop: '2px', flexShrink: 0 }} />
+                <UncheckedIcon size={15} color="#94A3B8" style={{ marginTop: '2px', flexShrink: 0 }} />
               )}
               <div style={{ flex: 1 }}>
-                <div style={{ fontSize: '12px', fontWeight: 600, color: src.checked ? '#E5CE9F' : '#ACACAC' }}>
+                <div style={{ fontSize: '12px', fontWeight: 600, color: src.checked ? '#F1F5F9' : '#CBD5E1' }}>
                   {src.title}
                 </div>
-                <div style={{ fontSize: '10.5px', color: '#ACACAC', marginTop: '2px' }}>
+                <div style={{ fontSize: '10.5px', color: '#94A3B8', marginTop: '2px' }}>
                   {src.category} • Güven Puanı: {src.trustScore}/100
                 </div>
               </div>
@@ -382,14 +382,14 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
       {/* Stüdyo Çıktısı & 3 Dilli Çevrimdışı Sesli Özet */}
       <div
         style={{
-          background: '#030A0E',
-          border: '1px solid rgba(180, 153, 111, 0.28)',
+          background: 'rgba(15, 25, 45, 0.72)',
+          border: '1px solid var(--caelus-border-subtle)',
           borderRadius: '10px',
           padding: '12px',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-          <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#E5CE9F' }}>
+          <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#F1F5F9' }}>
             Stüdyo Çıktısı ve Sesli Özet
           </span>
           <div style={{ display: 'flex', gap: '4px' }}>
@@ -402,9 +402,9 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
                   padding: '2px 7px',
                   fontSize: '10.5px',
                   borderRadius: '5px',
-                  border: 'none',
-                  background: audioLang === lng ? '#0C539B' : '#07131C',
-                  color: audioLang === lng ? '#E5CE9F' : '#ACACAC',
+                  border: audioLang === lng ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid var(--caelus-border-subtle)',
+                  background: audioLang === lng ? 'var(--caelus-accent-btn-gradient)' : 'rgba(11, 20, 38, 0.84)',
+                  color: audioLang === lng ? '#F8FAFC' : '#CBD5E1',
                   cursor: 'pointer',
                   fontWeight: 600,
                 }}
@@ -425,9 +425,9 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
               alignItems: 'center',
               justifyContent: 'center',
               gap: '6px',
-              background: '#0C539B',
-              color: '#E5CE9F',
-              border: 'none',
+              background: 'var(--caelus-accent-btn-gradient)',
+              color: '#F8FAFC',
+              border: '1px solid rgba(56, 189, 248, 0.45)',
               borderRadius: '7px',
               padding: '7px 10px',
               fontSize: '11.5px',
@@ -446,9 +446,9 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
                 display: 'flex',
                 alignItems: 'center',
                 gap: '5px',
-                background: '#B9331C',
-                color: '#E5CE9F',
-                border: 'none',
+                background: 'rgba(239, 68, 68, 0.22)',
+                color: '#FCA5A5',
+                border: '1px solid rgba(248, 113, 113, 0.5)',
                 borderRadius: '7px',
                 padding: '7px 10px',
                 fontSize: '11.5px',
@@ -467,9 +467,9 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
               display: 'flex',
               alignItems: 'center',
               gap: '5px',
-              background: 'rgba(180, 153, 111, 0.18)',
-              color: '#E5CE9F',
-              border: '1px solid rgba(180, 153, 111, 0.42)',
+              background: 'rgba(11, 20, 38, 0.84)',
+              color: '#F1F5F9',
+              border: '1px solid var(--caelus-border-strong)',
               borderRadius: '7px',
               padding: '7px 10px',
               fontSize: '11px',
@@ -478,25 +478,25 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
               whiteSpace: 'nowrap',
             }}
           >
-            <Database size={12} />
+            <Database size={12} color="#38BDF8" />
             <span>Karar Hafızasına İşle</span>
           </button>
         </div>
 
         {memorySavedNote && (
-          <div style={{ fontSize: '10.5px', color: '#E5CE9F', marginBottom: '8px' }}>
+          <div style={{ fontSize: '10.5px', color: '#34D399', marginBottom: '8px' }}>
             {memorySavedNote}
           </div>
         )}
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '11.5px' }}>
           {studio.riskMatrixRows.map((row, idx) => (
-            <div key={idx} style={{ background: '#07131C', padding: '7px 9px', borderRadius: '7px' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#E5CE9F', fontWeight: 600 }}>
+            <div key={idx} style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid var(--caelus-border-subtle)', padding: '7px 9px', borderRadius: '7px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#F1F5F9', fontWeight: 600 }}>
                 <span>{row.area}</span>
-                <span style={{ color: '#B4996F' }}>{row.status}</span>
+                <span style={{ color: '#38BDF8' }}>{row.status}</span>
               </div>
-              <div style={{ color: '#ACACAC', marginTop: '2px' }}>{row.action}</div>
+              <div style={{ color: '#94A3B8', marginTop: '2px' }}>{row.action}</div>
             </div>
           ))}
         </div>

@@ -61,3 +61,8 @@ verification/lean4/.lake/
 crates/caelus_spark_gate/alire/
 crates/caelus_spark_gate/alire.lock
 crates/caelus_spark_gate/config/
+__pycache__/
+*.pyc
+verification/tla/*_TTrace_*
+verify-output/
+playwright-report/

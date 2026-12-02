@@ -1,11 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { Water } from 'three/examples/jsm/objects/Water.js';
-import { Sky } from 'three/examples/jsm/objects/Sky.js';
-import { MeshoptDecoder } from 'meshoptimizer';
 import { formatVesselMetric, type VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import { webglBudgetGuard } from '../webgl/webglBudgetGuard';
 import { sharedWebGLRenderer } from './sharedWebGLRenderer';
@@ -33,72 +29,105 @@ import {
   buildBerthRampThreeGroup,
   evaluateBerthRampSlope,
 } from '../studio3d/BerthRampCalibrator';
+import {
+  clampDpr,
+  createSafeSilhouetteFallbackGroup,
+  disposeObject3DRecursive,
+  neonGlbManager,
+  OnDemandRenderController,
+  seatVesselAtWaterline,
+} from './neonGlbManager';
+import {
+  createKelvinWakeRibbon,
+  createPhysicalSeaSurface,
+  disposeOfflineAegeanIbl,
+  loadOfflineAegeanIbl,
+  type KelvinWakeHandle,
+  type PhysicalSeaHandle,
+} from './physicalSeaShader';
+import {
+  CinematicCameraController,
+  computePhysicalSolarAngle,
+  computeSeaStateAttitude,
+  createColregsNavigationLights,
+  createDaylightShadowRig,
+  createOrthographicCadCamera,
+  createSilhouetteOutlineOverlay,
+  type ColregsNavLightsHandle,
+  type DaylightRigHandle,
+} from './vesselMotionAndLights';
+import {
+  buildParametricPort3D,
+  createRestrictedZoneVolume3D,
+  type PortInfrastructure3DHandle,
+} from './portInfrastructure3D';
+import { vesselClassIdFromHullCategory, vesselClassKeyFromId } from '../contracts/ipcArrowContract';
 
 interface ShipStudio360Props {
   vessel: VerifiedImoVessel | null;
   onOpenVesselSelector: () => void;
+  windSpeedKnots?: number;
+  windDirectionDeg?: number;
+  utcEpochMs?: number;
 }
 
-function createProceduralOceanNormalTexture(): THREE.DataTexture {
-  const size = 256;
-  const data = new Uint8Array(size * size * 4);
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const u = (x / size) * Math.PI * 2;
-      const v = (y / size) * Math.PI * 2;
-      const nx =
-        Math.sin(u * 3 + v * 2) * 0.35 +
-        Math.cos(u * 7 - v * 5) * 0.22 +
-        Math.sin(u * 13 + v * 11) * 0.12;
-      const ny =
-        Math.cos(v * 4 - u * 2) * 0.35 +
-        Math.sin(v * 8 + u * 6) * 0.22 +
-        Math.cos(v * 15 - u * 9) * 0.12;
-      const nz = Math.sqrt(Math.max(0.15, 1.0 - nx * nx - ny * ny));
-      const idx = (y * size + x) * 4;
-      data[idx] = Math.round((nx * 0.5 + 0.5) * 255);
-      data[idx + 1] = Math.round((ny * 0.5 + 0.5) * 255);
-      data[idx + 2] = Math.round((nz * 0.5 + 0.5) * 255);
-      data[idx + 3] = 255;
-    }
-  }
-  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.needsUpdate = true;
-  return tex;
-}
+type InspectorLayerMode = 'exterior' | 'underwater_draft' | 'cross_section' | 'port_moored';
 
 const TIER_LABELS: Record<GlbProvenanceTier, string> = {
-  TIER1_OFFLINE_PARAMETRIC: 'Kademe 1 · Çevrimdışı Parametrik 3B',
-  TIER2_AI_RECONSTRUCTED: 'Kademe 2 · Yapay Zekâ 3B Model',
+  TIER1_OFFLINE_PARAMETRIC: 'Kademe 1 · Çevrimdışı 3B Model',
+  TIER2_AI_RECONSTRUCTED: 'Kademe 2 · Yüksek Detay 3B Model',
   LOCAL_UPLOAD: 'Yerel Yüklü 3B Model',
-  VAULT_CACHED: 'Yerel Kasa · Mühürlü 3B',
+  VAULT_CACHED: 'Çevrimdışı Filo · Mühürlü 3B',
+};
+
+const FROSTED_PANEL_STYLE: React.CSSProperties = {
+  background: 'rgba(15, 25, 45, 0.80)',
+  backdropFilter: 'blur(12px)',
+  WebkitBackdropFilter: 'blur(12px)',
+  border: '1px solid rgba(148, 179, 214, 0.16)',
+  borderRadius: '6px',
+  color: '#F1F5F9',
 };
 
 /**
- * 360° Gemi Stüdyo İnceleme ve Hibrit 3B GLB Motoru:
- * - Kademe 1 (Çevrimdışı Varsayılan): `src/naval/photoToGlbEngine.ts` + `@gltf-transform/core` +
- *   `meshoptimizer` ile doğrulanmış IMO fotoğrafından ve gemi ölçülerinden anında ikili `.glb`
- *   üretir, SHA-256 ile mühürleyip yerel kasada saklar ve Three.js PBR/PMREM stüdyoda döndürür.
- * - Kademe 2 (İsteğe Bağlı): Yerel AI 3B servisleri (7860/7861/7862) açıksa kesintisiz yükseltir.
- * - Araç kapasitesi `0` olan gemilerde rampa eğimi telemetrisi tamamen gizlenir.
+ * 360° Gemi İnceleme Stüdyosu — CAELUS NEON Yüksek Kalite 3B/4B Sahne:
+ * - Meshopt + KTX2/BasisU çevrimdışı 3B gemi yükleyici ve tekil WebGL bütçesi
+ * - Batimetri tabanlı fiziksel deniz, su altı kırılması, Kelvin dümen suyu, önceden pişirilmiş Ege IBL
+ * - 4B UTC fiziksel güneş açısı, yumuşak gölgeler ve sıfır parlamalı COLREGs seyir fenerleri
+ * - DEM zemin kenetlemeli parametrik 3B rıhtım, vinç, usturmaça, bağlama halatları ve koridor hacmi
+ * - Blueprint/Ortografik CAD modu, gemiye kilitli yörünge kamera ve katmanlı gemi denetleyici
  */
 export const ShipStudio360: React.FC<ShipStudio360Props> = ({
   vessel,
   onOpenVesselSelector,
+  windSpeedKnots = 14,
+  windDirectionDeg = 315,
+  utcEpochMs,
 }) => {
   const mountRef = useRef<HTMLDivElement | null>(null);
   const hullNodeRef = useRef<THREE.Group | null>(null);
   const overlayGroupRef = useRef<THREE.Group | null>(null);
+  const cameraCtrlRef = useRef<CinematicCameraController>(new CinematicCameraController());
+  const renderCtrlRef = useRef<OnDemandRenderController>(new OnDemandRenderController(650));
 
   const [glbBytes, setGlbBytes] = useState<Uint8Array | null>(null);
   const [glbImo, setGlbImo] = useState<string>('');
   const [mountedGlbImo, setMountedGlbImo] = useState<string>('');
   const [glbSha256, setGlbSha256] = useState<string>('');
-  const [glbTier, setGlbTier] = useState<GlbProvenanceTier>('TIER1_OFFLINE_PARAMETRIC');
+  const [glbTier, setGlbTier] = useState<GlbProvenanceTier>('VAULT_CACHED');
+  const [fallbackBadge, setFallbackBadge] = useState<string | null>(null);
   const [studioTab, setStudioTab] = useState<'3d' | 'ga'>('3d');
-  const [oceanShaderMode, setOceanShaderMode] = useState<boolean>(false);
+  const [oceanShaderMode, setOceanShaderMode] = useState<boolean>(true);
+  const [blueprintCadMode, setBlueprintCadMode] = useState<boolean>(false);
+  const [orbitLockActive, setOrbitLockActive] = useState<boolean>(false);
+  const [silhouetteSelected, setSilhouetteSelected] = useState<boolean>(true);
+  const [inspectorLayer, setInspectorLayer] = useState<InspectorLayerMode>('exterior');
+  // Item 54: Layered Vessel Inspector toggles (Hull, Deck/Superstructure, Route Vector, Risk Overlays)
+  const [showHullLayer, setShowHullLayer] = useState<boolean>(true);
+  const [showDeckLayer, setShowDeckLayer] = useState<boolean>(true);
+  const [showRouteVectorLayer, setShowRouteVectorLayer] = useState<boolean>(false);
+  const [showRiskOverlayLayer, setShowRiskOverlayLayer] = useState<boolean>(false);
+  const [utcHourOffset, setUtcHourOffset] = useState<number>(10.5); // Default 10:30 UTC bright Aegean daylight
   const [buildingPipeline, setBuildingPipeline] = useState<boolean>(false);
   const [pipelineNote, setPipelineNote] = useState<string>('');
 
@@ -124,6 +153,17 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
   const effLoa = vessel && vessel.loaMeters > 5 ? vessel.loaMeters : 95;
   const effBeam = vessel && vessel.beamMeters > 3 ? vessel.beamMeters : 16;
   const effDraft = vessel && vessel.draftMeters > 0.5 ? vessel.draftMeters : 4.2;
+
+  const activeUtcMs = useMemo(() => {
+    if (typeof utcEpochMs === 'number' && Number.isFinite(utcEpochMs)) return utcEpochMs;
+    const baseDayUtc = Date.UTC(2026, 6, 15, 0, 0, 0);
+    return baseDayUtc + Math.round(utcHourOffset * 3_600_000);
+  }, [utcEpochMs, utcHourOffset]);
+
+  const solarState = useMemo(
+    () => computePhysicalSolarAngle(activeUtcMs, 38.42, 26.85),
+    [activeUtcMs]
+  );
 
   const stabilityResult = useMemo(() => {
     if (!vessel) return null;
@@ -195,11 +235,11 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
   );
 
   const vesselImoKey = vessel?.imo ?? '';
-  // Seçilen IMO gemisi değiştiğinde yerel kasayı kontrol et veya Kademe-1 çevrimdışı GLB üret
   useEffect(() => {
     let active = true;
     setPipelineNote('');
     setMountedGlbImo('');
+    setFallbackBadge(null);
     if (!vessel) {
       setGlbBytes(null);
       setGlbImo('');
@@ -229,7 +269,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
         setGlbBytes(null);
         setGlbImo('');
         setStudioTab('ga');
-        setPipelineNote('3B model üretilemedi; doğrulanmış gemi fotoğrafı ve teknik plan gösteriliyor.');
+        setPipelineNote('3B model yüklenemedi; doğrulanmış gemi fotoğrafı ve teknik plan gösteriliyor.');
       })
       .finally(() => {
         if (active) setBuildingPipeline(false);
@@ -240,7 +280,32 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
     };
   }, [vesselImoKey]);
 
-  // Tekil WebGL bütçeli Three.js PBR / PMREM 360° stüdyo kurulumu
+  // Keep camera mode refs synced without tearing down WebGL scene
+  useEffect(() => {
+    cameraCtrlRef.current.setOrbitLock(orbitLockActive);
+    cameraCtrlRef.current.setOrthographicCadMode(blueprintCadMode);
+    renderCtrlRef.current.markDirty();
+  }, [orbitLockActive, blueprintCadMode]);
+
+  // Item 22 & 47: One-key keyboard shortcuts inside ShipStudio360 (B = CAD, O = Orbit-Lock)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+        return;
+      }
+      if (e.key === 'b' || e.key === 'B') {
+        setBlueprintCadMode((v) => !v);
+      } else if (e.key === 'o' || e.key === 'O') {
+        setOrbitLockActive((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Tekil WebGL bütçeli Three.js PBR + IBL + Fiziksel Deniz + 3B Rıhtım Stüdyosu
   useEffect(() => {
     const container = mountRef.current;
     if (!container || !vessel || !glbBytes || glbImo !== vessel.imo || studioTab !== '3d') {
@@ -254,300 +319,403 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
     let cancelled = false;
     let animFrame = 0;
     let renderer: THREE.WebGLRenderer | null = null;
-    let pmremGen: THREE.PMREMGenerator | null = null;
     let controls: OrbitControls | null = null;
+    let physicalSea: PhysicalSeaHandle | null = null;
+    let kelvinWake: KelvinWakeHandle | null = null;
+    let navLights: ColregsNavLightsHandle | null = null;
+    let daylightRig: DaylightRigHandle | null = null;
+    let portInfra: PortInfrastructure3DHandle | null = null;
+    let corridorVol: { group: THREE.Group; dispose(): void } | null = null;
+    let dryDockEnvRT: THREE.WebGLRenderTarget | null = null;
+    const scene = new THREE.Scene();
 
-    const releaseBudget = webglBudgetGuard.acquire('ship-studio-360', () => {
+    const cleanupSceneGpu = () => {
       cancelled = true;
       cancelAnimationFrame(animFrame);
       hullNodeRef.current = null;
       overlayGroupRef.current = null;
-      if (controls) controls.dispose();
-      if (pmremGen) pmremGen.dispose();
+      controls?.dispose();
+      physicalSea?.dispose();
+      kelvinWake?.dispose();
+      navLights?.dispose();
+      daylightRig?.dispose();
+      portInfra?.dispose();
+      corridorVol?.dispose();
+      dryDockEnvRT?.dispose();
+      disposeOfflineAegeanIbl();
+      disposeObject3DRecursive(scene);
+      scene.clear();
+      if (renderer) {
+        renderer.localClippingEnabled = false;
+        renderer.clippingPlanes = [];
+      }
       sharedWebGLRenderer.release('ship-studio-360');
       renderer = null;
-    });
+    };
+
+    const releaseBudget = webglBudgetGuard.acquire('ship-studio-360', cleanupSceneGpu);
 
     try {
       const width = Math.max(320, container.clientWidth);
       const height = Math.max(260, container.clientHeight);
+      const aspect = width / height;
 
       renderer = sharedWebGLRenderer.acquire(container, 'ship-studio-360');
       renderer.domElement.dataset.caelusPreserveTone = 'true';
-      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-      renderer.setSize(width, height);
+      renderer.setPixelRatio(clampDpr());
+      renderer.setSize(width, height, false);
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = oceanShaderMode ? 0.92 : 1.08;
+      renderer.toneMappingExposure = oceanShaderMode ? 1.04 : 1.08;
+      renderer.localClippingEnabled = inspectorLayer === 'cross_section' || !showDeckLayer;
 
-      const isDarkThemeActive = (): boolean =>
-        typeof document !== 'undefined' &&
-        document.documentElement.dataset.themeMode === 'mono-dark';
+      const crossSectionPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0.01);
+      const deckRevealPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), Math.max(3.0, effDraft * 1.15));
+      const activeClipPlanes: THREE.Plane[] = [];
+      if (inspectorLayer === 'cross_section') activeClipPlanes.push(crossSectionPlane);
+      if (!showDeckLayer) activeClipPlanes.push(deckRevealPlane);
+      renderer.clippingPlanes = activeClipPlanes;
 
-      const scene = new THREE.Scene();
-      scene.background = new THREE.Color(
-        oceanShaderMode ? '#CFE2F3' : isDarkThemeActive() ? '#0E1014' : '#F1F5F9'
+      const perspCamera = new THREE.PerspectiveCamera(
+        38,
+        aspect,
+        Math.max(0.25, effLoa * 0.005),
+        Math.max(3200, effLoa * 32)
       );
+      const dist = Math.max(32, effLoa * 1.42);
+      perspCamera.position.set(dist * 0.78, dist * 0.34, dist * 0.74);
 
-      let studioFloorMat: THREE.MeshStandardMaterial | null = null;
-      const studioRingMats: THREE.MeshBasicMaterial[] = [];
-      let studioWlPlaneMat: THREE.MeshBasicMaterial | null = null;
-      let studioWlRingMat: THREE.MeshBasicMaterial | null = null;
+      const orthoCamera = createOrthographicCadCamera(aspect, Math.max(40, effLoa * 1.45));
+      const activeCamera: THREE.Camera = blueprintCadMode ? orthoCamera : perspCamera;
 
-      const applyStudioThemeColors = (dark: boolean) => {
-        if (oceanShaderMode) return;
-        const bgHex = dark ? '#0E1014' : '#F1F5F9';
-        scene.background = new THREE.Color(bgHex);
-        if (scene.fog instanceof THREE.Fog) {
-          scene.fog.color.set(bgHex);
-        }
-        if (studioFloorMat) {
-          studioFloorMat.color.set(dark ? '#171A21' : '#E2E8F0');
-        }
-        for (const rm of studioRingMats) {
-          rm.color.set(dark ? '#52525B' : '#94A3B8');
-        }
-        if (studioWlPlaneMat) {
-          studioWlPlaneMat.color.set(dark ? '#D4D4D8' : '#93C5FD');
-          studioWlPlaneMat.opacity = dark ? 0.08 : 0.14;
-        }
-        if (studioWlRingMat) {
-          studioWlRingMat.color.set(dark ? '#A1A1AA' : '#1E3A8A');
-        }
-      };
-
-      const camera = new THREE.PerspectiveCamera(
-        40,
-        width / height,
-        Math.max(0.2, effLoa * 0.005),
-        Math.max(3000, effLoa * 28)
-      );
-      const dist = Math.max(28, effLoa * 1.38);
-      camera.position.set(dist * 0.82, dist * 0.34, dist * 0.82);
-
-      controls = new OrbitControls(camera, renderer.domElement);
+      controls = new OrbitControls(activeCamera, renderer.domElement);
       controls.enableDamping = true;
-      controls.dampingFactor = 0.06;
-      controls.maxPolarAngle = Math.PI * 0.62;
-      controls.minDistance = Math.max(8, effLoa * 0.32);
-      controls.maxDistance = Math.max(120, effLoa * 5.2);
-      controls.target.set(0, Math.max(1.5, effDraft * 0.45), 0);
+      controls.dampingFactor = 0.065;
+      controls.maxPolarAngle =
+        inspectorLayer === 'underwater_draft' ? Math.PI * 0.94 : Math.PI * 0.56;
+      controls.minDistance = Math.max(10, effLoa * 0.34);
+      controls.maxDistance = Math.max(140, effLoa * 5.8);
+      controls.target.set(0, Math.max(1.2, effDraft * 0.35), 0);
+      controls.addEventListener('change', () => renderCtrlRef.current.markDirty());
 
-      pmremGen = new THREE.PMREMGenerator(renderer);
-      pmremGen.compileEquirectangularShader();
+      // Background & Atmospheric Horizon Fog (Deep Maritime Obsidian)
+      const dayBg = blueprintCadMode
+        ? '#0B1528'
+        : oceanShaderMode
+          ? new THREE.Color('#091324').lerp(new THREE.Color('#050912'), solarState.nightFactor * 0.9)
+          : '#091121';
+      scene.background = new THREE.Color(dayBg);
 
-      let waterObj: Water | null = null;
+      // Item 44 & 45: 4D UTC Physical Solar Angle + Soft Cascaded Shadows
+      daylightRig = createDaylightShadowRig(Math.max(85, effLoa * 1.1));
+      scene.add(daylightRig.group);
+      daylightRig.updateForSolarState(solarState, scene, Math.max(85, effLoa * 1.1));
 
-      if (oceanShaderMode) {
-        const sky = new Sky();
-        sky.scale.setScalar(Math.max(4000, effLoa * 30));
-        scene.add(sky);
-
-        const sun = new THREE.Vector3();
-        const phi = THREE.MathUtils.degToRad(88 - 22);
-        const theta = THREE.MathUtils.degToRad(148);
-        sun.setFromSphericalCoords(1, phi, theta);
-
-        const skyUniforms = sky.material.uniforms;
-        skyUniforms['turbidity'].value = 4.2;
-        skyUniforms['rayleigh'].value = 1.6;
-        skyUniforms['mieCoefficient'].value = 0.005;
-        skyUniforms['mieDirectionalG'].value = 0.78;
-        skyUniforms['sunPosition'].value.copy(sun);
-
-        const envScene = new THREE.Scene();
-        envScene.add(sky.clone());
-        scene.environment = pmremGen.fromScene(envScene).texture;
-
-        const waterSize = Math.max(3600, effLoa * 24);
-        const waterGeo = new THREE.PlaneGeometry(waterSize, waterSize);
-        waterObj = new Water(waterGeo, {
-          textureWidth: 512,
-          textureHeight: 512,
-          waterNormals: createProceduralOceanNormalTexture(),
-          sunDirection: sun.clone().normalize(),
-          sunColor: 0xffffff,
-          waterColor: 0x1e3a8a,
-          distortionScale: 2.2,
-          fog: false,
+      // Item 35: Offline Pre-Baked Aegean Daylight IBL (1.125 MiB .hdr)
+      if (oceanShaderMode && !blueprintCadMode) {
+        loadOfflineAegeanIbl(renderer).then((iblTex) => {
+          if (!cancelled && iblTex) {
+            scene.environment = iblTex;
+            renderCtrlRef.current.markDirty();
+          }
         });
-        waterObj.rotation.x = -Math.PI / 2;
-        waterObj.position.y = 0;
-        scene.add(waterObj);
       } else {
-        // Crisp Swiss Institutional Naval Dry-Dock Studio (PMREM + light/dark monochrome adaptive)
-        const darkInitial = isDarkThemeActive();
+        const pmrem = new THREE.PMREMGenerator(renderer);
         const roomEnv = new RoomEnvironment();
-        scene.environment = pmremGen.fromScene(roomEnv, 0.04).texture;
-        scene.fog = new THREE.Fog(darkInitial ? '#0E1014' : '#F1F5F9', effLoa * 4.2, effLoa * 12.0);
+        dryDockEnvRT = pmrem.fromScene(roomEnv, 0.04);
+        scene.environment = dryDockEnvRT.texture;
+        roomEnv.dispose();
+        pmrem.dispose();
+      }
 
-        const keelFloorY = -Math.max(effDraft + 0.8, 3.0);
-        const floorRadius = Math.max(110, effLoa * 3.0);
-        const floorGeo = new THREE.CircleGeometry(floorRadius, 96);
-        studioFloorMat = new THREE.MeshStandardMaterial({
-          color: new THREE.Color(darkInitial ? '#171A21' : '#E2E8F0'),
-          roughness: 0.9,
-          metalness: 0.04,
+      // Items 31, 32, 33, 36: Physical Sea + Bathymetry + Refraction + Coastline Contact + Kelvin Wake
+      if (oceanShaderMode && !blueprintCadMode && inspectorLayer !== 'underwater_draft') {
+        physicalSea = createPhysicalSeaSurface({
+          sizeMeters: Math.max(2400, effLoa * 22),
+          meanDepthMeters: Math.max(12, effDraft * 2.4),
+          sunDirection: solarState.sunDirection,
+          windSpeedKnots,
+          nightFactor: solarState.nightFactor,
+          coastRadiusMeters: Math.max(95, effLoa * 1.15),
         });
-        const floorMesh = new THREE.Mesh(floorGeo, studioFloorMat);
-        floorMesh.rotation.x = -Math.PI / 2;
-        floorMesh.position.y = keelFloorY;
-        scene.add(floorMesh);
+        scene.add(physicalSea.mesh);
 
-        // Subtle architectural turntable rings on dry-dock floor
-        const ringHalf = Math.max(0.1, effLoa * 0.0028);
-        for (const r of [effLoa * 0.56, effLoa * 0.92, effLoa * 1.38]) {
-          const ringGeo = new THREE.RingGeometry(r - ringHalf, r + ringHalf, 96);
-          const ringMat = new THREE.MeshBasicMaterial({
-            color: darkInitial ? '#52525B' : '#94A3B8',
-            transparent: true,
-            opacity: 0.48,
-            side: THREE.DoubleSide,
-          });
-          studioRingMats.push(ringMat);
-          const ring = new THREE.Mesh(ringGeo, ringMat);
-          ring.rotation.x = -Math.PI / 2;
-          ring.position.y = keelFloorY + 0.03;
-          scene.add(ring);
+        if (inspectorLayer !== 'port_moored') {
+          kelvinWake = createKelvinWakeRibbon(effLoa, effBeam);
+          scene.add(kelvinWake.group);
         }
+      } else {
+        // Swiss Cartography Dry-Dock / Blueprint CAD Grid Plane
+        const keelFloorY = -Math.max(effDraft + 0.8, 3.0);
+        const gridSpan = Math.max(180, effLoa * 2.4);
+        const grid = new THREE.GridHelper(
+          gridSpan,
+          36,
+          blueprintCadMode ? '#0369A1' : '#94A3B8',
+          '#E2E8F0'
+        );
+        grid.position.y = keelFloorY;
+        scene.add(grid);
 
-        // Translucent y = 0.00 m waterline reference plane so anti-fouling hull & bulbous bow stay clearly visible
-        const wlPlaneGeo = new THREE.CircleGeometry(effLoa * 0.72, 72);
-        studioWlPlaneMat = new THREE.MeshBasicMaterial({
-          color: darkInitial ? '#D4D4D8' : '#93C5FD',
+        // Translucent y = 0.00 m summer load waterline reference plane (shows Plimsoll & underwater hull)
+        const wlGeo = new THREE.CircleGeometry(effLoa * 0.72, 72);
+        const wlMat = new THREE.MeshBasicMaterial({
+          color: '#0369A1',
           transparent: true,
-          opacity: darkInitial ? 0.08 : 0.14,
+          opacity: inspectorLayer === 'underwater_draft' ? 0.16 : 0.09,
           depthWrite: false,
           side: THREE.DoubleSide,
         });
-        const wlPlane = new THREE.Mesh(wlPlaneGeo, studioWlPlaneMat);
-        wlPlane.rotation.x = -Math.PI / 2;
-        wlPlane.position.y = 0;
-        scene.add(wlPlane);
+        const wlMesh = new THREE.Mesh(wlGeo, wlMat);
+        wlMesh.rotation.x = -Math.PI / 2;
+        wlMesh.position.y = 0;
+        scene.add(wlMesh);
+      }
 
-        const wlRingGeo = new THREE.RingGeometry(effLoa * 0.715, effLoa * 0.722, 96);
-        studioWlRingMat = new THREE.MeshBasicMaterial({
-          color: darkInitial ? '#A1A1AA' : '#1E3A8A',
-          transparent: true,
-          opacity: 0.28,
-          side: THREE.DoubleSide,
+      // Items 38–43: DEM-Clamped Parametric 3D Quay, Instanced Cranes/Fenders, Mooring Lines & Restricted Corridor
+      if (inspectorLayer === 'port_moored') {
+        portInfra = buildParametricPort3D({
+          portName: 'Ege Terminali',
+          berthNumber: 'B-04',
+          quayLengthMeters: Math.max(160, effLoa * 1.45),
+          quayWidthMeters: 34,
+          demElevationMeters: 2.6,
+          seabedDepthMeters: Math.max(11, effDraft + 4.5),
+          vesselLoaMeters: effLoa,
+          vesselBeamMeters: effBeam,
+          vesselDraftMeters: effDraft,
+          isMoored: true,
+          hasRoRoRamp: hasVehicleCapacity,
         });
-        const wlRing = new THREE.Mesh(wlRingGeo, studioWlRingMat);
-        wlRing.rotation.x = -Math.PI / 2;
-        wlRing.position.y = 0.01;
-        scene.add(wlRing);
+        scene.add(portInfra.group);
 
-        const hemiLight = new THREE.HemisphereLight('#FFFFFF', '#CBD5E1', 1.15);
-        scene.add(hemiLight);
-
-        const keyLight = new THREE.DirectionalLight('#FFFFFF', 2.15);
-        keyLight.position.set(effLoa * 1.1, effLoa * 0.9, effLoa * 0.85);
-        scene.add(keyLight);
-
-        const fillLight = new THREE.DirectionalLight('#BFDBFE', 0.9);
-        fillLight.position.set(-effLoa, effLoa * 0.5, -effLoa * 0.9);
-        scene.add(fillLight);
-
-        const underBounceLight = new THREE.DirectionalLight('#F8FAFC', 0.65);
-        underBounceLight.position.set(effLoa * 0.6, -effLoa * 0.45, effLoa * 0.75);
-        scene.add(underBounceLight);
+        // Restricted maneuvering safety buffer corridor volume
+        const halfL = effLoa * 0.78;
+        const portEdgeZ = -effBeam * 1.4;
+        corridorVol = createRestrictedZoneVolume3D({
+          id: 'BERTH_SAFETY_BOX',
+          label: 'Rıhtım Emniyet Hacmi',
+          polygonLocalXZ: [
+            [-halfL, portEdgeZ],
+            [halfL, portEdgeZ],
+            [halfL, portEdgeZ - 26],
+            [-halfL, portEdgeZ - 26],
+          ],
+          heightMeters: 16,
+          severity: 'operational',
+        });
+        scene.add(corridorVol.group);
       }
 
       const hullPivot = new THREE.Group();
+      hullPivot.name = 'VESSEL_HULL_PIVOT';
       scene.add(hullPivot);
       hullNodeRef.current = hullPivot;
+
+      // Item 37: COLREGs Navigation Lights (active automatically at 4D UTC night, zero bloom)
+      navLights = createColregsNavigationLights(effLoa, effBeam, Math.max(14, effDraft * 3.2));
+      navLights.setNightActive(solarState.isColregsNight);
+      hullPivot.add(navLights.group);
 
       const overlays = new THREE.Group();
       scene.add(overlays);
       overlayGroupRef.current = overlays;
 
+      // Async Meshopt + KTX2/BasisU GLB decoding via VRAM-bounded LRU Cache (Items 1, 2, 26)
       const copyBuf = glbBytes.slice().buffer;
       const vesselImoNow = vessel.imo;
-      Promise.resolve(MeshoptDecoder.ready)
-        .then(() => {
-          if (cancelled) return;
-          const loader = new GLTFLoader();
-          loader.setMeshoptDecoder(MeshoptDecoder as any);
-          loader.parse(
-            copyBuf,
-            '',
-            (gltf) => {
-              if (cancelled) return;
-              // glTF 2.0 does not serialize Three.js `visible=false`; keep high-detail LOD0 only
-              let hasLod0 = false;
-              gltf.scene.traverse((obj) => {
-                if (obj.name === 'LOD0') hasLod0 = true;
-              });
-              if (hasLod0) {
-                gltf.scene.traverse((obj) => {
-                  if (obj.name === 'LOD2' || obj.name.includes('LOD2')) {
-                    obj.visible = false;
-                  }
+      const classId = vesselClassIdFromHullCategory(vessel.hullType);
+      const classKey = vesselClassKeyFromId(classId);
+      const lruKey = `imo:${vesselImoNow}:${glbSha256.slice(0, 12) || classKey}`;
+
+      neonGlbManager
+        .decodeAndCacheGlbBuffer(
+          lruKey,
+          classKey,
+          classId,
+          `/assets/models/${classKey}.glb`,
+          copyBuf,
+          renderer
+        )
+        .then((cachedEntry) => {
+          if (cancelled || !renderer) return;
+          const glbInstance = neonGlbManager.instantiateCachedScene(cachedEntry);
+          let hasLod0 = false;
+          glbInstance.traverse((obj) => {
+            if (obj.name === 'LOD0' || obj.name.startsWith('LOD0')) hasLod0 = true;
+          });
+          glbInstance.traverse((obj) => {
+            if (hasLod0 && (obj.name === 'LOD1' || obj.name === 'LOD2' || obj.name.includes('LOD2'))) {
+              obj.visible = false;
+            }
+            if ((obj as THREE.Mesh).isMesh) {
+              const m = obj as THREE.Mesh;
+              m.visible = showHullLayer || obj.name.includes('ContactAO');
+              m.castShadow = !obj.name.includes('ContactAO');
+              m.receiveShadow = true;
+              if (blueprintCadMode && m.material) {
+                m.material = new THREE.MeshStandardMaterial({
+                  color: '#F8FAFC',
+                  roughness: 0.9,
+                  metalness: 0.02,
+                  wireframe: false,
                 });
               }
-
-              hullPivot.add(gltf.scene);
-              if (stabilityResult) {
-                applyStabilityAttitudeToHull(hullPivot, stabilityResult, effDraft);
-              }
-
-              // Auto-frame camera cleanly on iconic 3/4 bow-starboard naval architecture hero angle
-              const box = new THREE.Box3().setFromObject(hullPivot);
-              if (!box.isEmpty()) {
-                const center = box.getCenter(new THREE.Vector3());
-                const size = box.getSize(new THREE.Vector3());
-                const maxDim = Math.max(size.x, size.y, size.z, effLoa * 0.5);
-                const fitDist = Math.max(22, maxDim * 1.12);
-                camera.position.set(
-                  center.x + fitDist * 0.72,
-                  Math.max(center.y + fitDist * 0.28, size.y * 0.58),
-                  center.z + fitDist * 0.68
-                );
-                controls?.target.set(center.x, center.y * 0.55, center.z);
-                controls?.update();
-              }
-              setMountedGlbImo(vesselImoNow);
-            },
-            () => {
-              // Hatalı modelde sessiz geçiş
             }
+          });
+
+          // Item 28: True Draft & Waterline Seating (keel = -draft_m, waterline y = 0)
+          seatVesselAtWaterline(glbInstance, effLoa, effDraft);
+          hullPivot.add(glbInstance);
+
+          // Item 53: Crisp #0369A1 Silhouette Selection Outline (zero neon glow)
+          if (silhouetteSelected && !blueprintCadMode && showHullLayer) {
+            const outline = createSilhouetteOutlineOverlay(glbInstance, '#0369A1', 1.016);
+            hullPivot.add(outline);
+          }
+
+          if (stabilityResult) {
+            applyStabilityAttitudeToHull(hullPivot, stabilityResult, effDraft);
+          }
+
+          // Item 46: Damped Cinematic Auto-Frame to selected inspector angle
+          const box = new THREE.Box3().setFromObject(glbInstance);
+          if (!box.isEmpty()) {
+            const center = box.getCenter(new THREE.Vector3());
+            const size = box.getSize(new THREE.Vector3());
+            const maxDim = Math.max(size.x, size.y, size.z, effLoa * 0.5);
+            const fitDist = Math.max(26, maxDim * 1.15);
+
+            if (!blueprintCadMode) {
+              const goalPos =
+                inspectorLayer === 'underwater_draft'
+                  ? new THREE.Vector3(center.x + fitDist * 0.55, -effDraft * 1.15, center.z + fitDist * 0.72)
+                  : inspectorLayer === 'port_moored'
+                    ? new THREE.Vector3(center.x + fitDist * 0.85, fitDist * 0.42, center.z - fitDist * 0.65)
+                    : new THREE.Vector3(center.x + fitDist * 0.72, Math.max(center.y + fitDist * 0.28, size.y * 0.6), center.z + fitDist * 0.68);
+              cameraCtrlRef.current.setTransitionGoal(
+                goalPos,
+                new THREE.Vector3(center.x, center.y * 0.45, center.z)
+              );
+            } else {
+              controls?.target.set(center.x, 0, center.z);
+              controls?.update();
+            }
+          }
+
+          setFallbackBadge(cachedEntry.metadata.isFallbackSilhouette ? cachedEntry.metadata.fallbackBadgeText : null);
+          setMountedGlbImo(vesselImoNow);
+          renderCtrlRef.current.markDirty();
+          neonGlbManager.updateTelemetry(
+            { activeLodCounts: { tier0: 1, tier1: 0, tier2: 0 } },
+            renderer
           );
         })
         .catch(() => {
-          // Meshopt decoder fallback
+          if (cancelled) return;
+          // Item 8: Safe Missing-Model Fallback (clean lofted silhouette + badge, NEVER raw cube)
+          const fallback = createSafeSilhouetteFallbackGroup(
+            classKey,
+            effLoa,
+            effBeam,
+            effDraft,
+            'YEDEK SİLUET'
+          );
+          hullPivot.add(fallback);
+          setFallbackBadge('YEDEK SİLUET');
+          setMountedGlbImo(vesselImoNow);
+          renderCtrlRef.current.markDirty();
         });
 
       const onResize = () => {
         if (!renderer || !container) return;
         const nw = Math.max(320, container.clientWidth);
         const nh = Math.max(260, container.clientHeight);
-        camera.aspect = nw / nh;
-        camera.updateProjectionMatrix();
-        renderer.setSize(nw, nh);
+        const newAspect = nw / nh;
+        perspCamera.aspect = newAspect;
+        perspCamera.updateProjectionMatrix();
+        const halfH = Math.max(12, Math.max(40, effLoa * 1.45) * 0.55);
+        orthoCamera.left = -halfH * newAspect;
+        orthoCamera.right = halfH * newAspect;
+        orthoCamera.top = halfH;
+        orthoCamera.bottom = -halfH;
+        orthoCamera.updateProjectionMatrix();
+        renderer.setPixelRatio(clampDpr());
+        renderer.setSize(nw, nh, false);
+        renderCtrlRef.current.markDirty();
       };
       window.addEventListener('resize', onResize);
 
-      const renderLoop = () => {
+      // Continuous animation ONLY when sea shader/motion is active; On-Demand idle 0 FPS in static Studio/CAD! (Item 9)
+      const isAnimatedSea = oceanShaderMode && !blueprintCadMode && inspectorLayer !== 'underwater_draft';
+      renderCtrlRef.current.setContinuous(isAnimatedSea);
+      renderCtrlRef.current.markDirty();
+
+      let lastFrameMs = performance.now();
+      let fpsFrames = 0;
+      let fpsWindowStart = lastFrameMs;
+      const fallbackTargetVec = new THREE.Vector3();
+
+      const renderLoop = (nowMs: number) => {
         animFrame = requestAnimationFrame(renderLoop);
-        if (waterObj) {
-          waterObj.material.uniforms['time'].value += 1.0 / 60.0;
+        const dtSec = Math.min(0.1, Math.max(0.001, (nowMs - lastFrameMs) / 1000));
+        lastFrameMs = nowMs;
+
+        const camMoving = cameraCtrlRef.current.step(
+          activeCamera,
+          controls ? controls.target : fallbackTargetVec,
+          dtSec,
+          orbitLockActive ? hullPivot.position : null
+        );
+        if (camMoving) renderCtrlRef.current.markDirty(nowMs);
+
+        if (!renderCtrlRef.current.shouldRender(nowMs)) {
+          return;
         }
+
+        const timeSec = nowMs * 0.001;
+        if (physicalSea) {
+          physicalSea.update(timeSec, solarState.sunDirection, solarState.nightFactor, windSpeedKnots);
+        }
+        if (kelvinWake) {
+          kelvinWake.update(timeSec, vessel.serviceSpeedKnots || 16, solarState.nightFactor);
+        }
+
+        // Item 34: Wind/Wave-Driven Subtle Roll / Pitch / Heave Motion in Physical Sea Mode
+        if (isAnimatedSea && inspectorLayer !== 'port_moored') {
+          const motion = computeSeaStateAttitude({
+            timeSec,
+            windSpeedKnots,
+            waveDirectionDeg: windDirectionDeg,
+            vesselHeadingDeg: 45,
+            loaMeters: effLoa,
+            beamMeters: effBeam,
+          });
+          hullPivot.rotation.x = motion.rollRad;
+          hullPivot.rotation.z = motion.pitchRad;
+          hullPivot.position.y = motion.heaveMeters;
+        } else {
+          hullPivot.position.y = 0;
+        }
+
         controls?.update();
         if (renderer) {
-          renderer.render(scene, camera);
+          renderer.render(scene, activeCamera);
+          fpsFrames += 1;
+          if (nowMs - fpsWindowStart >= 1000) {
+            const measuredFps = Math.round((fpsFrames * 1000) / (nowMs - fpsWindowStart));
+            fpsFrames = 0;
+            fpsWindowStart = nowMs;
+            neonGlbManager.updateTelemetry(
+              { fps: measuredFps, idleThrottled: renderCtrlRef.current.isIdle() },
+              renderer
+            );
+          }
         }
       };
-      renderLoop();
-
-      const onThemeChange = (ev: Event) => {
-        const mode = (ev as CustomEvent<string>).detail;
-        applyStudioThemeColors(mode === 'mono-dark');
-      };
-      window.addEventListener('caelus-theme-change', onThemeChange);
+      animFrame = requestAnimationFrame(renderLoop);
 
       return () => {
-        cancelled = true;
         window.removeEventListener('resize', onResize);
-        window.removeEventListener('caelus-theme-change', onThemeChange);
         if (renderer?.domElement) {
           delete renderer.domElement.dataset.caelusPreserveTone;
         }
@@ -557,7 +725,26 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
       releaseBudget();
       return;
     }
-  }, [vesselImoKey, glbBytes, glbImo, oceanShaderMode, studioTab, effLoa, effDraft]);
+  }, [
+    vesselImoKey,
+    glbBytes,
+    glbImo,
+    oceanShaderMode,
+    blueprintCadMode,
+    silhouetteSelected,
+    inspectorLayer,
+    showHullLayer,
+    showDeckLayer,
+    glbSha256,
+    solarState,
+    studioTab,
+    effLoa,
+    effBeam,
+    effDraft,
+    windSpeedKnots,
+    windDirectionDeg,
+    hasVehicleCapacity,
+  ]);
 
   // Canlı Stabilite/Trim, SOLAS V/22 Görüş Konisi ve (sadece carCapacity > 0 ise) Ro-Ro Rampa Güncellemesi
   useEffect(() => {
@@ -566,6 +753,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
     }
     const overlayRoot = overlayGroupRef.current;
     if (!overlayRoot) return;
+    disposeObject3DRecursive(overlayRoot);
     overlayRoot.clear();
 
     if (showSolasCone && visibilityInput && visibilityResult) {
@@ -574,8 +762,46 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
     if (hasVehicleCapacity && showBerthRamp && rampInput && rampResult) {
       overlayRoot.add(buildBerthRampThreeGroup(rampInput, rampResult));
     }
+    // Item 54: Route Vector 3D Heading Arrow Overlay
+    if (showRouteVectorLayer) {
+      const vecLen = Math.max(35, effLoa * 0.65);
+      const bowX = effLoa * 0.52;
+      const shaftPts = [
+        new THREE.Vector3(bowX, 1.2, 0),
+        new THREE.Vector3(bowX + vecLen, 1.2, 0),
+        new THREE.Vector3(bowX + vecLen - 7.5, 1.2, 4.5),
+        new THREE.Vector3(bowX + vecLen, 1.2, 0),
+        new THREE.Vector3(bowX + vecLen - 7.5, 1.2, -4.5),
+      ];
+      const lineGeo = new THREE.BufferGeometry().setFromPoints(shaftPts);
+      const lineMat = new THREE.LineBasicMaterial({ color: '#0369A1' });
+      const routeVecLine = new THREE.Line(lineGeo, lineMat);
+      routeVecLine.name = 'INSPECTOR_ROUTE_VECTOR';
+      overlayRoot.add(routeVecLine);
+    }
+    // Item 54: 3D Maneuvering Risk Envelope Overlay
+    if (showRiskOverlayLayer) {
+      const rx = effLoa * 0.72;
+      const rz = effBeam * 1.45;
+      const riskVol = createRestrictedZoneVolume3D({
+        id: 'VESSEL_RISK_ENVELOPE',
+        label: 'Manevra Risk Zarfı',
+        polygonLocalXZ: [
+          [-rx, -rz],
+          [rx, -rz],
+          [rx, rz],
+          [-rx, rz],
+        ],
+        heightMeters: Math.max(8, effDraft * 1.8),
+        severity: 'warning',
+      });
+      overlayRoot.add(riskVol.group);
+    }
+    renderCtrlRef.current.markDirty();
   }, [
     vessel,
+    effLoa,
+    effBeam,
     effDraft,
     hasVehicleCapacity,
     stabilityResult,
@@ -585,6 +811,8 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
     showBerthRamp,
     rampInput,
     rampResult,
+    showRouteVectorLayer,
+    showRiskOverlayLayer,
   ]);
 
   const handleUploadRealGlb = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -636,7 +864,6 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
     try {
       await exportGlbDownload(vessel.imo);
     } catch {
-      // Fallback direct blob download if stored in compressed-only slot
       if (glbBytes) {
         const blob = new Blob([glbBytes.slice()], { type: 'model/gltf-binary' });
         const url = URL.createObjectURL(blob);
@@ -656,7 +883,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
         style={{
           width: '100%',
           height: '100%',
-          background: '#F8FAFC',
+          background: '#070D19',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -665,29 +892,25 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
       >
         <div
           style={{
+            ...FROSTED_PANEL_STYLE,
             maxWidth: '480px',
             textAlign: 'center',
-            background: '#FFFFFF',
-            border: '1px solid #E2E8F0',
-            borderRadius: '8px',
+            background: 'rgba(15, 25, 45, 0.84)',
             padding: '28px',
-            boxShadow: '0 8px 24px rgba(15, 23, 42, 0.06)',
           }}
         >
-          <div style={{ color: '#0F172A', fontSize: '18px', fontWeight: 700, marginBottom: '8px' }}>
+          <div style={{ color: '#F1F5F9', fontSize: '18px', fontWeight: 700, marginBottom: '8px' }}>
             360° Gemi İnceleme Stüdyosu
           </div>
-          <p style={{ color: '#475569', fontSize: '13px', lineHeight: 1.6, marginBottom: '18px' }}>
+          <p style={{ color: '#CBD5E1', fontSize: '13px', lineHeight: 1.6, marginBottom: '18px' }}>
             Varsayılan veya sahte gemi gösterilmez. Gerçek IMO fotoğrafı, teknik yerleşim planı ve
             çevrimdışı 3B gemi modelini incelemek için sağ üstten IMO sicilli bir gemi seçin.
           </p>
           <button
             type="button"
             onClick={onOpenVesselSelector}
+            className="caelus-btn-primary"
             style={{
-              background: '#1E3A8A',
-              color: '#FFFFFF',
-              border: '1px solid #1E3A8A',
               borderRadius: '6px',
               padding: '10px 18px',
               fontSize: '13px',
@@ -702,6 +925,10 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
     );
   }
 
+  const utcFormatted = `${String(Math.floor(utcHourOffset) % 24).padStart(2, '0')}:${String(
+    Math.round((utcHourOffset % 1) * 60) % 60
+  ).padStart(2, '0')} UTC`;
+
   return (
     <div
       data-testid="ship-studio-360-stage"
@@ -709,34 +936,30 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
         position: 'relative',
         width: '100%',
         height: '100%',
-        background: '#F8FAFC',
+        background: '#070D19',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'center',
         overflow: 'hidden',
-        color: '#0F172A',
+        color: '#F1F5F9',
       }}
     >
-      {/* Sol Üst: Mühendislik Simülatörü (carCapacity === 0 ise rampa telemetrisi tamamen gizli) */}
+      {/* Sol Üst: Frosted Navy Mühendislik & Katmanlı Denetleyici Paneli */}
       <div
         style={{
+          ...FROSTED_PANEL_STYLE,
           position: 'absolute',
           top: '14px',
           left: '16px',
           zIndex: 12,
-          maxWidth: '360px',
-          background: '#FFFFFF',
-          border: '1px solid #CBD5E1',
-          borderRadius: '8px',
+          maxWidth: '372px',
           padding: '10px 12px',
           fontSize: '11.5px',
-          color: '#0F172A',
-          boxShadow: '0 6px 18px rgba(15, 23, 42, 0.08)',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
-          <span style={{ color: '#0F172A', fontWeight: 700 }}>
+          <span style={{ color: '#F1F5F9', fontWeight: 700 }}>
             {hasVehicleCapacity
               ? 'Stabilite, Görüş Hattı ve Ro-Ro Rampa'
               : 'Stabilite ve SOLAS Görüş Hattı'}
@@ -745,11 +968,9 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
             type="button"
             data-testid="studio-engineering-sim-toggle"
             onClick={() => setSimPanelOpen((v) => !v)}
+            className={simPanelOpen ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
             style={{
-              background: simPanelOpen ? '#1E3A8A' : '#F8FAFC',
-              color: simPanelOpen ? '#FFFFFF' : '#1E3A8A',
-              border: '1px solid #1E3A8A',
-              borderRadius: '5px',
+              borderRadius: '4px',
               padding: '3px 8px',
               fontSize: '11px',
               fontWeight: 600,
@@ -760,32 +981,175 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
           </button>
         </div>
 
+        {/* Item 54: Katmanlı Gemi Denetleyici + Item 42 Bağlı Rıhtım Rozeti + Item 8 Yedek Siluet Rozeti */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '7px' }}>
+          {(
+            [
+              { id: 'exterior', label: 'Dış Kabuk' },
+              { id: 'underwater_draft', label: 'Su Altı & Plimsoll' },
+              { id: 'cross_section', label: 'Kesit' },
+              { id: 'port_moored', label: '3B Rıhtım & Bağlı' },
+            ] as const
+          ).map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              data-testid={`studio-layer-${m.id}`}
+              onClick={() => setInspectorLayer(m.id)}
+              style={{
+                padding: '3px 7px',
+                borderRadius: '4px',
+                border: inspectorLayer === m.id ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid rgba(148, 179, 214, 0.2)',
+                background: inspectorLayer === m.id ? 'var(--caelus-accent-btn-gradient)' : 'rgba(15, 25, 45, 0.72)',
+                color: inspectorLayer === m.id ? '#F8FAFC' : '#CBD5E1',
+                fontSize: '10.5px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Item 54: Minimal Layered Vessel Inspector Toggles (Hull, Deck, Route Vector, Risk Overlays) */}
+        <div
+          data-testid="studio-layered-inspector-toggles"
+          style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '5px' }}
+        >
+          {(
+            [
+              { id: 'hull', label: 'Gövde', active: showHullLayer, toggle: () => setShowHullLayer((v) => !v) },
+              { id: 'deck', label: 'Güverte', active: showDeckLayer, toggle: () => setShowDeckLayer((v) => !v) },
+              { id: 'route_vec', label: 'Rota Vektörü', active: showRouteVectorLayer, toggle: () => setShowRouteVectorLayer((v) => !v) },
+              { id: 'risk', label: 'Risk Zarfı', active: showRiskOverlayLayer, toggle: () => setShowRiskOverlayLayer((v) => !v) },
+            ] as const
+          ).map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              data-testid={`studio-toggle-${item.id}`}
+              aria-pressed={item.active}
+              onClick={item.toggle}
+              style={{
+                padding: '2px 6px',
+                borderRadius: '4px',
+                border: `1px solid ${item.active ? 'rgba(56, 189, 248, 0.45)' : 'rgba(148, 179, 214, 0.2)'}`,
+                background: item.active ? 'rgba(56, 189, 248, 0.18)' : 'rgba(15, 25, 45, 0.65)',
+                color: item.active ? '#F1F5F9' : '#94A3B8',
+                fontSize: '10px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '6px', alignItems: 'center' }}>
+          {inspectorLayer === 'port_moored' && (
+            <span
+              data-testid="studio-moored-berth-badge"
+              className="caelus-mono-num"
+              style={{
+                padding: '2px 6px',
+                borderRadius: '4px',
+                border: '1px solid rgba(52, 211, 153, 0.45)',
+                background: 'rgba(16, 185, 129, 0.14)',
+                color: '#34D399',
+                fontSize: '10px',
+                fontWeight: 700,
+              }}
+            >
+              RIHTIM B-04 · BAĞLI (4 HALAT)
+            </span>
+          )}
+          {fallbackBadge && (
+            <span
+              data-testid="studio-fallback-silhouette-badge"
+              className="caelus-mono-num"
+              style={{
+                padding: '2px 6px',
+                borderRadius: '4px',
+                border: '1px solid rgba(251, 191, 36, 0.45)',
+                background: 'rgba(245, 158, 11, 0.14)',
+                color: '#FBBF24',
+                fontSize: '10px',
+                fontWeight: 700,
+              }}
+            >
+              {fallbackBadge}
+            </span>
+          )}
+          <span
+            className="caelus-mono-num"
+            style={{
+              padding: '2px 6px',
+              borderRadius: '4px',
+              border: '1px solid rgba(148, 179, 214, 0.2)',
+              background: 'rgba(11, 20, 38, 0.78)',
+              color: solarState.isColregsNight ? '#F1F5F9' : '#CBD5E1',
+              fontSize: '10px',
+            }}
+          >
+            GÜNEŞ {solarState.elevationDeg}° · {utcFormatted}
+            {solarState.isColregsNight ? ' · COLREGS FENERLER AÇIK' : ''}
+          </span>
+        </div>
+
+        {/* Item 44: 4B Fiziksel Güneş Açısı UTC Sürgüsü */}
+        <label
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '8px',
+            marginTop: '6px',
+            fontSize: '10.5px',
+            color: '#CBD5E1',
+          }}
+        >
+          <span>4B Güneş Saati</span>
+          <input
+            type="range"
+            aria-label="4B Güneş Saati UTC"
+            data-testid="studio-solar-utc-slider"
+            min={0}
+            max={23.75}
+            step={0.25}
+            value={utcHourOffset}
+            onChange={(e) => setUtcHourOffset(Number(e.target.value))}
+            style={{ flex: 1 }}
+          />
+        </label>
+
         {stabilityResult && visibilityResult && (
           <div
             className="caelus-mono-num"
-            style={{ marginTop: '6px', display: 'flex', flexWrap: 'wrap', gap: '10px', fontSize: '11px', color: '#475569' }}
+            style={{ marginTop: '6px', display: 'flex', flexWrap: 'wrap', gap: '10px', fontSize: '11px', color: '#CBD5E1' }}
           >
             <span>
               GM:{' '}
-              <strong style={{ color: '#0F172A' }}>
+              <strong style={{ color: '#F1F5F9' }}>
                 {hasRealDims ? `${stabilityResult.gmEffectiveMeters} m` : '—'}
               </strong>
             </span>
             <span>
               Meyil:{' '}
-              <strong style={{ color: '#0F172A' }}>
+              <strong style={{ color: '#F1F5F9' }}>
                 {hasRealDims ? `${stabilityResult.heelAngleDeg}°` : '—'}
               </strong>
             </span>
             <span>
               Kör Nokta:{' '}
-              <strong style={{ color: '#0F172A' }}>
+              <strong style={{ color: '#F1F5F9' }}>
                 {hasRealDims ? `${visibilityResult.blindZoneAheadOfBowMeters} m` : '—'}
               </strong>
             </span>
             {hasVehicleCapacity && rampResult && (
               <span data-testid="studio-ramp-telemetry">
-                Rampa: <strong style={{ color: '#1E3A8A' }}>{rampResult.rampSlopeAngleDeg}°</strong>
+                Rampa: <strong style={{ color: '#38BDF8' }}>{rampResult.rampSlopeAngleDeg}°</strong>
               </span>
             )}
           </div>
@@ -840,13 +1204,11 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
               <button
                 type="button"
                 onClick={() => setShowSolasCone((v) => !v)}
+                className={showSolasCone ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
                 style={{
                   flex: 1,
                   padding: '5px 6px',
-                  borderRadius: '5px',
-                  border: '1px solid #1E3A8A',
-                  background: showSolasCone ? '#1E3A8A' : '#FFFFFF',
-                  color: showSolasCone ? '#FFFFFF' : '#1E3A8A',
+                  borderRadius: '4px',
                   fontSize: '10.5px',
                   fontWeight: 600,
                   cursor: 'pointer',
@@ -858,13 +1220,11 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
                 <button
                   type="button"
                   onClick={() => setShowBerthRamp((v) => !v)}
+                  className={showBerthRamp ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
                   style={{
                     flex: 1,
                     padding: '5px 6px',
-                    borderRadius: '5px',
-                    border: '1px solid #1E3A8A',
-                    background: showBerthRamp ? '#1E3A8A' : '#FFFFFF',
-                    color: showBerthRamp ? '#FFFFFF' : '#1E3A8A',
+                    borderRadius: '4px',
                     fontSize: '10.5px',
                     fontWeight: 600,
                     cursor: 'pointer',
@@ -876,26 +1236,22 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
               <button
                 type="button"
                 data-testid="ship360-blueprint-btn"
-                onClick={() => {
-                  if (typeof window !== 'undefined') window.print();
-                }}
+                onClick={() => setBlueprintCadMode((v) => !v)}
+                className={blueprintCadMode ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
                 style={{
                   flex: 1,
                   padding: '5px 6px',
-                  borderRadius: '5px',
-                  border: '1px solid #CBD5E1',
-                  background: '#F8FAFC',
-                  color: '#0F172A',
+                  borderRadius: '4px',
                   fontSize: '10.5px',
                   fontWeight: 600,
                   cursor: 'pointer',
                 }}
               >
-                CAD A4
+                CAD Ortografik
               </button>
             </div>
-            <div style={{ fontSize: '10.5px', color: '#475569', lineHeight: 1.45 }}>
-              <div className="caelus-mono-num" style={{ color: '#0F172A', fontWeight: 600, marginBottom: '2px' }}>
+            <div style={{ fontSize: '10.5px', color: '#94A3B8', lineHeight: 1.45 }}>
+              <div className="caelus-mono-num" style={{ color: '#F1F5F9', fontWeight: 600, marginBottom: '2px' }}>
                 LOA {formatVesselMetric(vessel, vessel.loaMeters, 1, 'm')} × BEAM {formatVesselMetric(vessel, vessel.beamMeters, 1, 'm')} × DRAFT {formatVesselMetric(vessel, vessel.draftMeters, 2, 'm')} (y=0)
               </div>
               <div>{stabilityResult.summaryTr}</div>
@@ -906,7 +1262,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
         )}
       </div>
 
-      {/* Ana Sahne: Aktif 3B WebGL Canvas veya Teknik Fotoğraf + GA Planı */}
+      {/* Ana Sahne: Aktif 3B Canvas veya Teknik Fotoğraf + GA Planı */}
       {glbBytes && glbImo === vessel.imo && studioTab === '3d' ? (
         <div
           ref={mountRef}
@@ -924,10 +1280,11 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
         </div>
       )}
 
-      {/* Alt Orta Kurumsal Stüdyo Kontrol Şeridi */}
+      {/* Alt Orta Frosted Navy Stüdyo Kontrol Şeridi */}
       <div
         className="no-print"
         style={{
+          ...FROSTED_PANEL_STYLE,
           position: 'absolute',
           bottom: '18px',
           left: '50%',
@@ -938,12 +1295,8 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
           flexWrap: 'wrap',
           justifyContent: 'center',
           gap: '6px',
-          background: '#FFFFFF',
-          border: '1px solid #CBD5E1',
-          borderRadius: '8px',
           padding: '6px 10px',
-          fontSize: '11.5px',
-          boxShadow: '0 8px 24px rgba(15, 23, 42, 0.12)',
+          fontSize: '11px',
         }}
       >
         <button
@@ -951,12 +1304,10 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
           data-testid="studio-tab-3d"
           onClick={() => setStudioTab('3d')}
           disabled={!glbBytes}
+          className={studioTab === '3d' ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
           style={{
-            background: studioTab === '3d' ? '#1E3A8A' : '#F8FAFC',
-            color: studioTab === '3d' ? '#FFFFFF' : '#0F172A',
-            border: '1px solid #CBD5E1',
-            borderRadius: '5px',
-            padding: '5px 10px',
+            borderRadius: '4px',
+            padding: '5px 9px',
             cursor: glbBytes ? 'pointer' : 'not-allowed',
             fontWeight: 600,
           }}
@@ -967,12 +1318,10 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
           type="button"
           data-testid="studio-tab-ga"
           onClick={() => setStudioTab('ga')}
+          className={studioTab === 'ga' ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
           style={{
-            background: studioTab === 'ga' ? '#1E3A8A' : '#F8FAFC',
-            color: studioTab === 'ga' ? '#FFFFFF' : '#0F172A',
-            border: '1px solid #CBD5E1',
-            borderRadius: '5px',
-            padding: '5px 10px',
+            borderRadius: '4px',
+            padding: '5px 9px',
             cursor: 'pointer',
             fontWeight: 600,
           }}
@@ -984,13 +1333,14 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
           <>
             <button
               type="button"
-              onClick={() => setOceanShaderMode(false)}
+              onClick={() => {
+                setBlueprintCadMode(false);
+                setOceanShaderMode(false);
+              }}
+              className={!oceanShaderMode && !blueprintCadMode ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
               style={{
-                background: !oceanShaderMode ? '#0F172A' : '#FFFFFF',
-                color: !oceanShaderMode ? '#FFFFFF' : '#475569',
-                border: '1px solid #CBD5E1',
-                borderRadius: '5px',
-                padding: '5px 9px',
+                borderRadius: '4px',
+                padding: '5px 8px',
                 cursor: 'pointer',
                 fontWeight: 600,
               }}
@@ -999,18 +1349,63 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
             </button>
             <button
               type="button"
-              onClick={() => setOceanShaderMode(true)}
+              onClick={() => {
+                setBlueprintCadMode(false);
+                setOceanShaderMode(true);
+              }}
+              className={oceanShaderMode && !blueprintCadMode ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
               style={{
-                background: oceanShaderMode ? '#0F172A' : '#FFFFFF',
-                color: oceanShaderMode ? '#FFFFFF' : '#475569',
-                border: '1px solid #CBD5E1',
-                borderRadius: '5px',
-                padding: '5px 9px',
+                borderRadius: '4px',
+                padding: '5px 8px',
                 cursor: 'pointer',
                 fontWeight: 600,
               }}
             >
-              Açık Deniz
+              Fiziksel Deniz
+            </button>
+            <button
+              type="button"
+              data-testid="studio-cad-mode-btn"
+              onClick={() => setBlueprintCadMode((v) => !v)}
+              className={blueprintCadMode ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
+              style={{
+                borderRadius: '4px',
+                padding: '5px 8px',
+                cursor: 'pointer',
+                fontWeight: 600,
+              }}
+            >
+              CAD Plan
+            </button>
+            <button
+              type="button"
+              data-testid="studio-orbit-lock-btn"
+              onClick={() => setOrbitLockActive((v) => !v)}
+              style={{
+                background: orbitLockActive ? 'rgba(16, 185, 129, 0.22)' : 'rgba(15, 25, 45, 0.72)',
+                color: orbitLockActive ? '#34D399' : '#CBD5E1',
+                border: orbitLockActive ? '1px solid rgba(52, 211, 153, 0.45)' : '1px solid rgba(148, 179, 214, 0.24)',
+                borderRadius: '4px',
+                padding: '5px 8px',
+                cursor: 'pointer',
+                fontWeight: 600,
+              }}
+            >
+              Yörünge Kilidi
+            </button>
+            <button
+              type="button"
+              data-testid="studio-outline-toggle-btn"
+              onClick={() => setSilhouetteSelected((v) => !v)}
+              className={silhouetteSelected ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
+              style={{
+                borderRadius: '4px',
+                padding: '5px 8px',
+                cursor: 'pointer',
+                fontWeight: 600,
+              }}
+            >
+              Siluet Hattı
             </button>
           </>
         )}
@@ -1020,29 +1415,27 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
           data-testid="studio-hybrid-upgrade-btn"
           onClick={handleRunHybridUpgrade}
           disabled={buildingPipeline}
+          className="caelus-btn-ghost"
           style={{
-            background: '#EFF6FF',
-            color: '#1E3A8A',
-            border: '1px solid #BFDBFE',
-            borderRadius: '5px',
-            padding: '5px 9px',
+            color: '#38BDF8',
+            borderColor: 'rgba(56, 189, 248, 0.45)',
+            borderRadius: '4px',
+            padding: '5px 8px',
             cursor: buildingPipeline ? 'wait' : 'pointer',
             fontWeight: 600,
           }}
         >
-          {buildingPipeline ? 'Üretiliyor...' : '3B Yenile / AI Yükselt'}
+          {buildingPipeline ? 'Üretiliyor...' : '3B Yenile'}
         </button>
 
         {glbBytes && (
           <button
             type="button"
             onClick={handleExportGlb}
+            className="caelus-btn-ghost"
             style={{
-              background: '#F8FAFC',
-              color: '#0F172A',
-              border: '1px solid #CBD5E1',
-              borderRadius: '5px',
-              padding: '5px 9px',
+              borderRadius: '4px',
+              padding: '5px 8px',
               cursor: 'pointer',
               fontWeight: 600,
             }}
@@ -1052,12 +1445,10 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
         )}
 
         <label
+          className="caelus-btn-ghost"
           style={{
-            background: '#F8FAFC',
-            color: '#0F172A',
-            border: '1px solid #CBD5E1',
-            borderRadius: '5px',
-            padding: '5px 9px',
+            borderRadius: '4px',
+            padding: '5px 8px',
             cursor: 'pointer',
             fontWeight: 600,
           }}
@@ -1074,7 +1465,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
         <span
           className="caelus-mono-num"
           data-testid="studio-glb-provenance"
-          style={{ color: '#475569', padding: '0 6px', fontSize: '11px' }}
+          style={{ color: '#94A3B8', padding: '0 6px', fontSize: '10.5px' }}
           title={pipelineNote || TIER_LABELS[glbTier]}
         >
           {vessel.name} · {glbSha256 ? `SHA256 ${glbSha256.slice(0, 8)}` : TIER_LABELS[glbTier]}

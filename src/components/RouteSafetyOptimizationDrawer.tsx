@@ -35,18 +35,18 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
       {/* 1. Emniyet ve Kural Doğrulaması */}
       <div
         style={{
-          background: '#030A0E',
-          border: `1px solid ${safety.overallSafe ? 'rgba(12, 83, 155, 0.55)' : 'rgba(185, 51, 28, 0.7)'}`,
+          background: 'rgba(15, 25, 45, 0.72)',
+          border: `1px solid ${safety.overallSafe ? 'rgba(56, 189, 248, 0.25)' : 'rgba(248, 113, 113, 0.55)'}`,
           borderRadius: '11px',
           padding: '14px',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '7px', color: '#E5CE9F', fontWeight: 700, fontSize: '13px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '7px', color: '#F1F5F9', fontWeight: 700, fontSize: '13px' }}>
             {safety.overallSafe ? (
-              <ShieldCheck size={16} color="#E5CE9F" />
+              <ShieldCheck size={16} color="#34D399" />
             ) : (
-              <AlertTriangle size={16} color="#B9331C" />
+              <AlertTriangle size={16} color="#F87171" />
             )}
             <span>Emniyet ve Kural Doğrulaması</span>
           </div>
@@ -56,15 +56,15 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
               fontWeight: 700,
               padding: '3px 9px',
               borderRadius: '999px',
-              background: safety.overallSafe ? 'rgba(12, 83, 155, 0.28)' : 'rgba(185, 51, 28, 0.28)',
-              color: safety.overallSafe ? '#E5CE9F' : '#FFB4A6',
+              background: safety.overallSafe ? 'rgba(16, 185, 129, 0.16)' : 'rgba(239, 68, 68, 0.22)',
+              color: safety.overallSafe ? '#34D399' : '#FCA5A5',
             }}
           >
             {safety.verdictBadgeTr}
           </span>
         </div>
 
-        <p style={{ fontSize: '12px', color: '#ACACAC', margin: '0 0 10px 0', lineHeight: 1.5 }}>
+        <p style={{ fontSize: '12px', color: '#CBD5E1', margin: '0 0 10px 0', lineHeight: 1.5 }}>
           {safety.executiveSummaryTr}
         </p>
 
@@ -79,15 +79,15 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
                 fontSize: '11.5px',
                 padding: '6px 9px',
                 borderRadius: '7px',
-                background: 'rgba(7, 19, 28, 0.85)',
-                borderLeft: `3px solid ${cl.passed ? '#0C539B' : '#B9331C'}`,
+                background: 'rgba(11, 20, 38, 0.84)',
+                borderLeft: `3px solid ${cl.passed ? '#38BDF8' : '#F87171'}`,
               }}
             >
               <div>
-                <div style={{ color: '#CFCFCF', fontWeight: 600 }}>{cl.titleTr}</div>
-                <div style={{ color: '#ACACAC', fontSize: '10.5px' }}>{cl.thresholdTextTr}</div>
+                <div style={{ color: '#F1F5F9', fontWeight: 600 }}>{cl.titleTr}</div>
+                <div style={{ color: '#94A3B8', fontSize: '10.5px' }}>{cl.thresholdTextTr}</div>
               </div>
-              <span style={{ color: cl.passed ? '#E5CE9F' : '#B9331C', fontWeight: 600 }}>
+              <span style={{ color: cl.passed ? '#34D399' : '#FCA5A5', fontWeight: 600 }}>
                 {cl.measuredTextTr}
               </span>
             </div>
@@ -98,48 +98,48 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
       {/* 2. Hız, Sefer Sayısı ve Maliyet Optimizasyonu */}
       <div
         style={{
-          background: '#030A0E',
-          border: '1px solid rgba(180, 153, 111, 0.25)',
+          background: 'rgba(15, 25, 45, 0.72)',
+          border: '1px solid var(--caelus-border-subtle)',
           borderRadius: '11px',
           padding: '14px',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '7px', color: '#E5CE9F', fontWeight: 700, fontSize: '13px' }}>
-            <Gauge size={16} color="#B4996F" />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '7px', color: '#F1F5F9', fontWeight: 700, fontSize: '13px' }}>
+            <Gauge size={16} color="#38BDF8" />
             <span>Hız ve Sefer Optimizasyonu</span>
           </div>
-          <span style={{ fontSize: '10.5px', color: '#B4996F' }}>{optimization.solverStatus}</span>
+          <span style={{ fontSize: '10.5px', color: '#38BDF8' }}>{optimization.solverStatus}</span>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '12px' }}>
-          <div style={{ background: '#07131C', padding: '9px 10px', borderRadius: '8px' }}>
-            <div style={{ fontSize: '10.5px', color: '#ACACAC' }}>Önerilen Hız / Süre</div>
-            <div style={{ fontSize: '14px', fontWeight: 700, color: '#E5CE9F' }}>
+          <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid var(--caelus-border-subtle)', padding: '9px 10px', borderRadius: '8px' }}>
+            <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>Önerilen Hız / Süre</div>
+            <div style={{ fontSize: '14px', fontWeight: 700, color: '#F1F5F9' }}>
               {optimization.recommendedSpeedKnots} kn • {optimization.oneWayDurationMinutes} dk
             </div>
           </div>
-          <div style={{ background: '#07131C', padding: '9px 10px', borderRadius: '8px' }}>
-            <div style={{ fontSize: '10.5px', color: '#ACACAC' }}>Günlük Sefer Sıklığı</div>
-            <div style={{ fontSize: '14px', fontWeight: 700, color: '#E5CE9F' }}>
+          <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid var(--caelus-border-subtle)', padding: '9px 10px', borderRadius: '8px' }}>
+            <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>Günlük Sefer Sıklığı</div>
+            <div style={{ fontSize: '14px', fontWeight: 700, color: '#F1F5F9' }}>
               {optimization.recommendedDailyRoundTrips} Gidiş-Dönüş
             </div>
           </div>
-          <div style={{ background: '#07131C', padding: '9px 10px', borderRadius: '8px' }}>
-            <div style={{ fontSize: '10.5px', color: '#ACACAC' }}>Günlük Net Katkı</div>
+          <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid var(--caelus-border-subtle)', padding: '9px 10px', borderRadius: '8px' }}>
+            <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>Günlük Net Katkı</div>
             <div
               style={{
                 fontSize: '14px',
                 fontWeight: 700,
-                color: optimization.dailyNetOperatingMarginEur >= 0 ? '#E5CE9F' : '#B9331C',
+                color: optimization.dailyNetOperatingMarginEur >= 0 ? '#34D399' : '#FCA5A5',
               }}
             >
               {optimization.dailyNetOperatingMarginEur.toLocaleString('tr-TR')} €
             </div>
           </div>
-          <div style={{ background: '#07131C', padding: '9px 10px', borderRadius: '8px' }}>
-            <div style={{ fontSize: '10.5px', color: '#ACACAC' }}>Başabaş Doluluk</div>
-            <div style={{ fontSize: '14px', fontWeight: 700, color: '#CFCFCF' }}>
+          <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid var(--caelus-border-subtle)', padding: '9px 10px', borderRadius: '8px' }}>
+            <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>Başabaş Doluluk</div>
+            <div style={{ fontSize: '14px', fontWeight: 700, color: '#F1F5F9' }}>
               %{optimization.breakevenLoadFactorPct} ({optimization.breakevenPassengersPerLeg} yolcu)
             </div>
           </div>
@@ -148,9 +148,9 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
         {/* Karşı-Olgusal Sürgüler */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '9px', fontSize: '11.5px' }}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#CFCFCF' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#CBD5E1' }}>
               <span>Ortalama Tek Yön Bilet Ücreti</span>
-              <strong style={{ color: '#E5CE9F' }}>{avgTicketFareEur} €</strong>
+              <strong style={{ color: '#F1F5F9' }}>{avgTicketFareEur} €</strong>
             </div>
             <input
               type="range"
@@ -159,14 +159,14 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
               step={1}
               value={avgTicketFareEur}
               onChange={(e) => onChangeFare(Number(e.target.value))}
-              style={{ accentColor: '#0C539B' }}
+              style={{ accentColor: '#38BDF8' }}
             />
           </label>
 
           <label style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#CFCFCF' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#CBD5E1' }}>
               <span>Beklenen Doluluk Oranı</span>
-              <strong style={{ color: '#E5CE9F' }}>%{expectedLoadFactorPct}</strong>
+              <strong style={{ color: '#F1F5F9' }}>%{expectedLoadFactorPct}</strong>
             </div>
             <input
               type="range"
@@ -175,16 +175,16 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
               step={1}
               value={expectedLoadFactorPct}
               onChange={(e) => onChangeLoadFactor(Number(e.target.value))}
-              style={{ accentColor: '#0C539B' }}
+              style={{ accentColor: '#38BDF8' }}
             />
           </label>
 
           <label style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#CFCFCF' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', color: '#CBD5E1' }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                <Fuel size={12} color="#B4996F" /> Deniz Dizeli (MGO) Ton Fiyatı
+                <Fuel size={12} color="#38BDF8" /> Deniz Dizeli (MGO) Ton Fiyatı
               </span>
-              <strong style={{ color: '#E5CE9F' }}>{fuelPriceEurPerTon} €/t</strong>
+              <strong style={{ color: '#F1F5F9' }}>{fuelPriceEurPerTon} €/t</strong>
             </div>
             <input
               type="range"
@@ -193,7 +193,7 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
               step={10}
               value={fuelPriceEurPerTon}
               onChange={(e) => onChangeFuelPrice(Number(e.target.value))}
-              style={{ accentColor: '#B4996F' }}
+              style={{ accentColor: '#38BDF8' }}
             />
           </label>
         </div>
@@ -202,14 +202,14 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
       {/* 3. Etki ve Paydaş Ağı Senaryoları */}
       <div
         style={{
-          background: '#030A0E',
-          border: '1px solid rgba(180, 153, 111, 0.25)',
+          background: 'rgba(15, 25, 45, 0.72)',
+          border: '1px solid var(--caelus-border-subtle)',
           borderRadius: '11px',
           padding: '14px',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '7px', color: '#E5CE9F', fontWeight: 700, fontSize: '13px', marginBottom: '10px' }}>
-          <Network size={15} color="#0C539B" />
+        <div style={{ display: 'flex', alignItems: 'center', gap: '7px', color: '#F1F5F9', fontWeight: 700, fontSize: '13px', marginBottom: '10px' }}>
+          <Network size={15} color="#38BDF8" />
           <span>Etki Ağı ve Stres Senaryosu</span>
         </div>
 
@@ -229,10 +229,10 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
                 borderRadius: '7px',
                 border:
                   shockScenario === sc.id
-                    ? '1px solid rgba(229, 206, 159, 0.55)'
-                    : '1px solid rgba(180, 153, 111, 0.18)',
-                background: shockScenario === sc.id ? '#0C539B' : '#07131C',
-                color: shockScenario === sc.id ? '#E5CE9F' : '#CFCFCF',
+                    ? '1px solid rgba(56, 189, 248, 0.45)'
+                    : '1px solid var(--caelus-border-subtle)',
+                background: shockScenario === sc.id ? 'var(--caelus-accent-btn-gradient)' : 'rgba(11, 20, 38, 0.78)',
+                color: shockScenario === sc.id ? '#F8FAFC' : '#CBD5E1',
                 fontSize: '11.5px',
                 fontWeight: 600,
                 cursor: 'pointer',
@@ -248,17 +248,17 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
             <div
               key={i}
               style={{
-                background: '#07131C',
+                background: 'rgba(11, 20, 38, 0.84)',
                 padding: '8px 10px',
                 borderRadius: '8px',
                 fontSize: '11.5px',
-                borderLeft: `3px solid ${eff.severity === 'high' ? '#B9331C' : eff.severity === 'medium' ? '#B4996F' : '#0C539B'}`,
+                borderLeft: `3px solid ${eff.severity === 'high' ? '#F87171' : '#38BDF8'}`,
               }}
             >
-              <div style={{ color: '#E5CE9F', fontWeight: 600 }}>
-                {eff.nodeNameTr} <span style={{ color: '#ACACAC', fontWeight: 400 }}>• {eff.categoryTr}</span>
+              <div style={{ color: '#F1F5F9', fontWeight: 600 }}>
+                {eff.nodeNameTr} <span style={{ color: '#94A3B8', fontWeight: 400 }}>• {eff.categoryTr}</span>
               </div>
-              <div style={{ color: '#CFCFCF', marginTop: '2px' }}>{eff.deltaSummaryTr}</div>
+              <div style={{ color: '#CBD5E1', marginTop: '2px' }}>{eff.deltaSummaryTr}</div>
             </div>
           ))}
         </div>

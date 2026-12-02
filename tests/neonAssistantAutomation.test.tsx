@@ -274,8 +274,8 @@ describe('NEON — Çift Beyinli Asistan, Cmd+K, Belge Yutucu, Seyir Defteri, Wa
     expect(screen.getByTestId('passage-simulator-shell')).toBeInTheDocument();
 
     // Sesli Asistanı açıp "Hızı 24 knot yap" komutunu çalıştır
-    fireEvent.click(screen.getByTestId('floating-assistant-trigger'));
-    const input = screen.getByTestId('assistant-text-input');
+    fireEvent.click(await screen.findByTestId('floating-assistant-trigger', undefined, { timeout: 6000 }));
+    const input = await screen.findByTestId('assistant-text-input', undefined, { timeout: 6000 });
     fireEvent.change(input, { target: { value: 'Hızı 24 knot yap' } });
     fireEvent.click(screen.getByTestId('assistant-send-btn'));
 
@@ -286,7 +286,7 @@ describe('NEON — Çift Beyinli Asistan, Cmd+K, Belge Yutucu, Seyir Defteri, Wa
 
     // Seyir Defteri çekmecesini açıp sesli not imzala
     fireEvent.click(screen.getByTestId('rail-btn-deck_logbook'));
-    const logInput = screen.getByTestId('logbook-note-input');
+    const logInput = await screen.findByTestId('logbook-note-input', undefined, { timeout: 6000 });
     fireEvent.change(logInput, {
       target: { value: '08:42 rıhtım 3 palamar verildi, rüzgar 22 kt KD' },
     });

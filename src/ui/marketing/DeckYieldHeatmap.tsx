@@ -74,8 +74,8 @@ export function computeDeckYieldSummary(zones: readonly DeckYieldZone[]): DeckYi
 /** Yüksek kontrastlı (AAA) mat ısı rengi — sıfır neon */
 function heatBorderColor(occPct: number): string {
   if (occPct >= 85) return '#B9331C';
-  if (occPct >= 70) return '#B4996F';
-  return '#0C539B';
+  if (occPct >= 70) return '#3730A3';
+  return '#3730A3';
 }
 
 export const DeckYieldHeatmap: React.FC<{
@@ -102,9 +102,10 @@ export const DeckYieldHeatmap: React.FC<{
     <section
       data-testid="deck-yield-heatmap"
       style={{
-        background: '#07131C',
-        color: '#F0ECE2',
-        border: '1px solid #3B4A59',
+        background: 'rgba(15, 25, 45, 0.72)',
+        backdropFilter: 'blur(12px)',
+        color: '#F1F5F9',
+        border: '1px solid rgba(148, 179, 214, 0.16)',
         borderRadius: '10px',
         padding: '16px',
         fontVariantNumeric: 'tabular-nums',
@@ -115,21 +116,21 @@ export const DeckYieldHeatmap: React.FC<{
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Grid3X3 size={18} color="#E5CE9F" />
+          <Grid3X3 size={18} color="#38BDF8" />
           <div>
-            <h3 style={{ margin: 0, fontSize: '15px', color: '#F0ECE2' }}>
+            <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
               Koltuk &amp; Araç Güvertesi Gelir Isı Haritası
             </h3>
-            <div style={{ fontSize: '11.5px', color: '#CFCFCF' }}>
+            <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
               Salon ve araç şeritlerinde doluluk ile ek ücret (upsell) gelir optimizasyonu
             </div>
           </div>
         </div>
         <div style={{ textAlign: 'right', fontSize: '11.5px' }}>
-          <div data-testid="deck-upsell-total" style={{ color: '#E5CE9F', fontWeight: 700 }}>
+          <div data-testid="deck-upsell-total" style={{ color: '#34D399', fontWeight: 700 }}>
             Ek Ücret Geliri: +{summary.upsellRevenuePerSailingEur.toLocaleString('tr-TR')} € / sefer
           </div>
-          <div style={{ color: '#CFCFCF' }}>
+          <div style={{ color: '#CBD5E1' }}>
             Toplam Sefer Geliri: {summary.totalRevenuePerSailingEur.toLocaleString('tr-TR')} € (Doluluk %{summary.weightedOccupancyPct})
           </div>
         </div>
@@ -144,25 +145,25 @@ export const DeckYieldHeatmap: React.FC<{
               key={z.id}
               data-testid={`deck-zone-${z.id}`}
               style={{
-                background: '#030A0E',
-                border: '1px solid #3B4A59',
+                background: 'rgba(11, 20, 38, 0.84)',
+                border: '1px solid rgba(148, 179, 214, 0.16)',
                 borderTop: `4px solid ${heatBorderColor(z.occupancyPct)}`,
                 borderRadius: '8px',
                 padding: '10px',
               }}
             >
-              <div style={{ fontSize: '10px', color: '#CFCFCF' }}>{z.deckNameTr}</div>
-              <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#F0ECE2', marginTop: '2px' }}>
+              <div style={{ fontSize: '10px', color: '#94A3B8' }}>{z.deckNameTr}</div>
+              <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#F1F5F9', marginTop: '2px' }}>
                 {z.zoneNameTr}
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '6px', fontSize: '12px' }}>
-                <span style={{ color: '#E5CE9F', fontWeight: 700 }}>%{z.occupancyPct}</span>
-                <span style={{ color: '#CFCFCF' }}>
+                <span style={{ color: '#38BDF8', fontWeight: 700 }}>%{z.occupancyPct}</span>
+                <span style={{ color: '#CBD5E1' }}>
                   {occCount}/{z.capacityUnits} {z.unitLabel}
                 </span>
               </div>
-              <label style={{ display: 'block', marginTop: '8px', fontSize: '10.5px', color: '#CFCFCF' }}>
-                Ek Ücret: <strong style={{ color: '#E5CE9F' }}>+{z.upsellFeeEur} €</strong> (+{upsellRev.toLocaleString('tr-TR')} €)
+              <label style={{ display: 'block', marginTop: '8px', fontSize: '10.5px', color: '#94A3B8' }}>
+                Ek Ücret: <strong style={{ color: '#F1F5F9' }}>+{z.upsellFeeEur} €</strong> (+{upsellRev.toLocaleString('tr-TR')} €)
                 <input
                   type="range"
                   min={0}
@@ -170,7 +171,7 @@ export const DeckYieldHeatmap: React.FC<{
                   step={2}
                   value={z.upsellFeeEur}
                   onChange={(e) => updateUpsell(z.id, Number(e.target.value))}
-                  style={{ width: '100%' }}
+                  style={{ width: '100%', accentColor: '#38BDF8' }}
                 />
               </label>
             </div>

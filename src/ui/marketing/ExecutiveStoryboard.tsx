@@ -51,7 +51,7 @@ export function buildDefaultExecutiveStory(params?: {
         `başabaş doluluk eşiği %26,4 ile güçlü operasyonel tampon sağlıyor.`,
       primaryMetricLabelTr: 'Yıllık Net FAVÖK',
       primaryMetricValue: `${ebitda.toLocaleString('tr-TR')} €`,
-      accentColor: '#0C539B',
+      accentColor: '#3730A3',
     },
     {
       stepNumber: 2,
@@ -63,7 +63,7 @@ export function buildDefaultExecutiveStory(params?: {
         'Çıplak fiyat eşlemek kârlılığı gereksiz eritir; doğrudan web + erken rezervasyon paketiyle yanıt verilmeli.',
       primaryMetricLabelTr: 'Rakip İndirimli Bilet',
       primaryMetricValue: `${rivalFare} €`,
-      accentColor: '#B4996F',
+      accentColor: '#3730A3',
     },
     {
       stepNumber: 3,
@@ -87,7 +87,7 @@ export function buildDefaultExecutiveStory(params?: {
         `mevcut gemiyle ek ${oppEur.toLocaleString('tr-TR')} € yıllık FAVÖK potansiyeli mevcut.`,
       primaryMetricLabelTr: 'Ek Gelir Potansiyeli',
       primaryMetricValue: `+${oppEur.toLocaleString('tr-TR')} €`,
-      accentColor: '#0C539B',
+      accentColor: '#3730A3',
     },
     {
       stepNumber: 5,
@@ -99,7 +99,7 @@ export function buildDefaultExecutiveStory(params?: {
         'yakıt korumasıyla aşağı yönlü riski kapatıp sezona net nakit fazlasıyla girin.',
       primaryMetricLabelTr: 'Onay İçin Net Kazanç',
       primaryMetricValue: `+${Math.round(oppEur * 0.65).toLocaleString('tr-TR')} € / Yıl`,
-      accentColor: '#B4996F',
+      accentColor: '#3730A3',
     },
   ];
 }
@@ -125,9 +125,10 @@ export const ExecutiveStoryboard: React.FC<{
     <section
       data-testid="executive-storyboard"
       style={{
-        background: '#07131C',
-        color: '#F0ECE2',
-        border: '1px solid #3B4A59',
+        background: 'rgba(15, 25, 45, 0.72)',
+        backdropFilter: 'blur(12px)',
+        color: '#F1F5F9',
+        border: '1px solid rgba(148, 179, 214, 0.16)',
         borderRadius: '10px',
         padding: '16px',
         fontVariantNumeric: 'tabular-nums',
@@ -138,12 +139,12 @@ export const ExecutiveStoryboard: React.FC<{
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Presentation size={18} color="#E5CE9F" />
+          <Presentation size={18} color="#38BDF8" />
           <div>
-            <h3 style={{ margin: 0, fontSize: '15px', color: '#F0ECE2' }}>
+            <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
               5 Kartlık Yönetici Hikâye Oynatıcısı
             </h3>
-            <div style={{ fontSize: '11.5px', color: '#CFCFCF' }}>
+            <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
               Durum → Rakip Hamlesi → Gizli Risk → Fırsat → Önerilen Tek Karar
             </div>
           </div>
@@ -154,7 +155,7 @@ export const ExecutiveStoryboard: React.FC<{
             data-testid="story-prev-btn"
             onClick={() => setIndex((i) => (i - 1 + story.length) % story.length)}
             aria-label="Önceki kart"
-            style={{ background: '#030A0E', color: '#E5CE9F', border: '1px solid #3B4A59', borderRadius: '6px', padding: '6px 8px', cursor: 'pointer' }}
+            style={{ background: 'rgba(11, 20, 38, 0.84)', color: '#CBD5E1', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '6px 8px', cursor: 'pointer' }}
           >
             <ChevronLeft size={14} />
           </button>
@@ -162,7 +163,7 @@ export const ExecutiveStoryboard: React.FC<{
             type="button"
             data-testid="story-play-btn"
             onClick={() => setAutoPlay((v) => !v)}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: '#0C539B', color: '#F8FAFC', border: 'none', borderRadius: '6px', padding: '6px 10px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'var(--caelus-accent-btn-gradient)', color: '#F8FAFC', border: '1px solid rgba(56, 189, 248, 0.45)', borderRadius: '6px', padding: '6px 10px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
           >
             {autoPlay ? <Pause size={12} /> : <Play size={12} />}
             <span>{autoPlay ? 'Duraklat' : 'Oynat'}</span>
@@ -172,7 +173,7 @@ export const ExecutiveStoryboard: React.FC<{
             data-testid="story-next-btn"
             onClick={() => setIndex((i) => (i + 1) % story.length)}
             aria-label="Sonraki kart"
-            style={{ background: '#030A0E', color: '#E5CE9F', border: '1px solid #3B4A59', borderRadius: '6px', padding: '6px 8px', cursor: 'pointer' }}
+            style={{ background: 'rgba(11, 20, 38, 0.84)', color: '#CBD5E1', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '6px 8px', cursor: 'pointer' }}
           >
             <ChevronRight size={14} />
           </button>
@@ -190,9 +191,9 @@ export const ExecutiveStoryboard: React.FC<{
             style={{
               padding: '6px 6px',
               borderRadius: '6px',
-              border: `1px solid ${idx === index ? '#E5CE9F' : '#2A3A4A'}`,
-              background: idx === index ? '#0C539B' : '#030A0E',
-              color: idx === index ? '#F8FAFC' : '#CFCFCF',
+              border: idx === index ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid rgba(148, 179, 214, 0.16)',
+              background: idx === index ? 'var(--caelus-accent-btn-gradient)' : 'rgba(11, 20, 38, 0.84)',
+              color: idx === index ? '#F8FAFC' : '#CBD5E1',
               fontSize: '10.5px',
               fontWeight: idx === index ? 700 : 500,
               cursor: 'pointer',
@@ -208,8 +209,8 @@ export const ExecutiveStoryboard: React.FC<{
       <article
         data-testid="story-active-card"
         style={{
-          background: '#030A0E',
-          border: '1px solid #3B4A59',
+          background: 'rgba(11, 20, 38, 0.84)',
+          border: '1px solid rgba(148, 179, 214, 0.16)',
           borderLeft: `4px solid ${current.accentColor}`,
           borderRadius: '9px',
           padding: '16px',
@@ -220,15 +221,15 @@ export const ExecutiveStoryboard: React.FC<{
         }}
       >
         <div>
-          <div style={{ fontSize: '11px', fontWeight: 700, color: '#E5CE9F', letterSpacing: '0.04em' }}>
+          <div style={{ fontSize: '11px', fontWeight: 700, color: '#38BDF8', letterSpacing: '0.04em' }}>
             {current.stageLabelTr}
           </div>
-          <h4 style={{ margin: '6px 0 8px', fontSize: '17px', color: '#F0ECE2' }}>{current.headlineTr}</h4>
-          <p style={{ margin: 0, fontSize: '12.5px', color: '#CFCFCF', lineHeight: 1.55 }}>{current.narrativeTr}</p>
+          <h4 style={{ margin: '6px 0 8px', fontSize: '17px', color: '#F1F5F9' }}>{current.headlineTr}</h4>
+          <p style={{ margin: 0, fontSize: '12.5px', color: '#CBD5E1', lineHeight: 1.55 }}>{current.narrativeTr}</p>
         </div>
-        <div style={{ background: '#07131C', border: '1px solid #B4996F', borderRadius: '8px', padding: '12px 16px', textAlign: 'right', minWidth: '170px' }}>
-          <div style={{ fontSize: '10.5px', color: '#CFCFCF' }}>{current.primaryMetricLabelTr}</div>
-          <div style={{ fontSize: '21px', fontWeight: 700, color: '#E5CE9F', marginTop: '4px' }}>
+        <div style={{ background: 'rgba(15, 25, 45, 0.88)', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: '8px', padding: '12px 16px', textAlign: 'right', minWidth: '170px' }}>
+          <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>{current.primaryMetricLabelTr}</div>
+          <div style={{ fontSize: '21px', fontWeight: 700, color: '#F1F5F9', marginTop: '4px' }}>
             {current.primaryMetricValue}
           </div>
         </div>

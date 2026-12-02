@@ -17,19 +17,19 @@ export const CAELUS_PALETTE = {
 } as const;
 
 export const NEON_MONOCHROME_PALETTE = {
-  canvas: '#000000',
-  panel: '#0B0C0E',
-  hover: '#14161A',
-  sea: '#05070A',
-  land: '#14181F',
-  coastline: '#475569',
-  textPrimary: '#FFFFFF',
-  textSecondary: '#A8B0BC',
-  borderSubtle: 'rgba(255, 255, 255, 0.14)',
-  borderActive: '#FFFFFF',
-  fresh: '#22C55E',
-  stale: '#F59E0B',
-  critical: '#DC2626',
+  canvas: '#070D19',
+  panel: 'rgba(15, 25, 45, 0.72)',
+  hover: 'rgba(30, 46, 78, 0.82)',
+  sea: '#0B1528',
+  land: '#111E33',
+  coastline: '#38BDF8',
+  textPrimary: '#F1F5F9',
+  textSecondary: '#94A3B8',
+  borderSubtle: 'rgba(148, 179, 214, 0.14)',
+  borderActive: '#38BDF8',
+  fresh: '#34D399',
+  stale: '#FBBF24',
+  critical: '#F87171',
 } as const;
 
 export const LAYOUT_CONSTANTS = {
@@ -40,7 +40,15 @@ export const LAYOUT_CONSTANTS = {
 } as const;
 
 export type SceneViewMode = 'map3d' | 'globe3d' | 'ship360';
-export type HomeHubTab = 'passage' | 'agencies' | 'vision50' | 'worldmonitor' | 'gbrain' | 'assistant';
+export type HomeHubTab =
+  | 'passage'
+  | 'fleet_studio'
+  | 'agencies'
+  | 'manifests'
+  | 'executive'
+  | 'worldmonitor'
+  | 'gbrain'
+  | 'assistant';
 export type PassageDrawerId =
   | 'operations_ports'
   | 'port_dossier'

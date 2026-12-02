@@ -1,213 +1,649 @@
 import React, { useState } from "react";
-import { VisionCardGrid, type VisionCardSpec, type VisionModulesContextData } from "../types";
+import { Lock, Unlock, Mic, Copy, FileText, Sun, HelpCircle, Folder, CheckCircle2 } from "lucide-react";
+import { useI18n } from "../../i18n";
+import { useCarbonDaemonStore } from "../carbonDaemonStore";
+import {
+  VisionModuleCard,
+  type OperationalRole,
+  type VisionModuleComponentProps,
+} from "../types";
 
 /**
- * Paket 5 — Ekip İş Birliği, Hafıza & Günlük Kullanım (Modül 41–50)
+ * Global Command Chrome & Workspace Modules (M41–M44, M46–M50)
+ * Slot A (global_chrome): mounted natively in the persistent 48px Command Header & Workspace Chrome.
+ * Strictly Frosted Paper OKLCH corporate inputs (`.caelus-input`, zero legacy dark inputs).
  */
-export const WorkspaceVisionPackage: React.FC<{ ctx: VisionModulesContextData }> = ({ ctx }) => {
-  const { route, vessel, evalBundle, planLocked, onTogglePlanLock, onNotifySuccess } = ctx;
-  const [scenarioName, setScenarioName] = useState<string>("ANA-KORIDOR-2026");
-  const [decisionNote, setDecisionNote] = useState<string>("");
-  const [savedNotesCount, setSavedNotesCount] = useState<number>(0);
 
-  const buildFiveLineSummary = (): string => {
-    const corridor = route ? `${route.origin.unlocode} -> ${route.destination.unlocode} (${route.totalDistanceNm.toFixed(1)} NM)` : "VERİ YOK";
-    const ship = vessel ? `${vessel.name} (IMO ${vessel.imo})` : "VERİ YOK";
-    const margin = evalBundle ? `${Math.round(evalBundle.optimization.dailyNetOperatingMarginEur)} EUR/gün` : "VERİ YOK";
-    const ukc = evalBundle ? `${evalBundle.safety.effectiveUkcMeters.toFixed(2)} m` : "VERİ YOK";
-    return [
-      `1. Koridor: ${corridor}`,
-      `2. Gemi: ${ship}`,
-      `3. Emniyet UKC: ${ukc}`,
-      `4. Günlük Net Marj: ${margin}`,
-      `5. Senaryo: ${scenarioName} | Kilit: ${planLocked ? "KİLİTLİ" : "AÇIK"}`,
-    ].join("\n");
+export function buildFiveLineSummaryText(
+  ctx: VisionModuleComponentProps["ctx"],
+  noDataLabel: string,
+  lockedLabel: string,
+  openLabel: string
+): string {
+  const { route, vessel, evalBundle, scenarioName, planLocked } = ctx;
+  const corridor = route
+    ? `${route.origin.unlocode} -> ${route.destination.unlocode} (${route.totalDistanceNm.toFixed(1)} NM)`
+    : noDataLabel;
+  const ship = vessel ? `${vessel.name} (IMO ${vessel.imo})` : noDataLabel;
+  const margin = evalBundle ? `${Math.round(evalBundle.optimization.dailyNetOperatingMarginEur)} EUR/d` : noDataLabel;
+  const ukc = evalBundle ? `${evalBundle.safety.effectiveUkcMeters.toFixed(2)} m` : noDataLabel;
+  return [
+    `1. ${corridor}`,
+    `2. ${ship}`,
+    `3. UKC: ${ukc}`,
+    `4. Margin: ${margin}`,
+    `5. ${scenarioName} | ${planLocked ? lockedLabel : openLabel}`,
+  ].join("\n");
+}
+
+export const ModuleM41WrkFolder: React.FC<VisionModuleComponentProps> = ({ ctx, compact = false }) => {
+  const { tf } = useI18n();
+
+  if (compact) {
+    return (
+      <label
+        data-testid="vision-module-M41"
+        data-module-id="M41"
+        data-module-code="WRK-FOLDER"
+        title={tf("mod-m41-title")}
+        style={{ display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "10.5px" }}
+      >
+        <Folder size={12} color="var(--caelus-accent-navy)" />
+        <input
+          type="text"
+          aria-label={tf("mod-m41-title")}
+          data-testid="m41-scenario-input"
+          className="caelus-input caelus-telemetry-num"
+          value={ctx.scenarioName}
+          disabled={ctx.planLocked}
+          onChange={(e) => ctx.onChangeScenarioName(e.target.value)}
+          style={{ width: "54px", height: "24px", padding: "2px 4px", fontSize: "9.5px" }}
+        />
+      </label>
+    );
+  }
+
+  return (
+    <VisionModuleCard
+      onShowProvenance={ctx.onShowProvenance}
+      card={{
+        id: "M41",
+        code: "WRK-FOLDER",
+        title: tf("mod-m41-title"),
+        subtitle: tf("mod-m41-sub"),
+        metricValue: ctx.decisionNotes.length + 1,
+        metricUnit: tf("unit-scenarios"),
+        detailLine: tf("mod-m41-detail", { name: ctx.scenarioName }),
+        lineage: ["Local scenario folder tag"],
+        extraFooter: (
+          <input
+            type="text"
+            aria-label={tf("mod-m41-title")}
+            className="caelus-input caelus-telemetry-num"
+            value={ctx.scenarioName}
+            disabled={ctx.planLocked}
+            onChange={(e) => ctx.onChangeScenarioName(e.target.value)}
+            style={{ width: "100%", fontSize: "11px" }}
+          />
+        ),
+      }}
+    />
+  );
+};
+
+export const ModuleM42WrkNotes: React.FC<VisionModuleComponentProps> = ({ ctx, compact = false }) => {
+  const { tf } = useI18n();
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+
+  const handleSeal = () => {
+    const trimmed = draft.trim();
+    if (!trimmed || ctx.planLocked) return;
+    ctx.onAddDecisionNote(trimmed);
+    setDraft("");
+    ctx.onNotifySuccess(tf("mod-m42-toast"));
   };
 
-  const handleCopyFiveLineSummary = async () => {
-    const text = buildFiveLineSummary();
+  if (compact) {
+    return (
+      <div
+        data-testid="vision-module-M42"
+        data-module-id="M42"
+        data-module-code="WRK-NOTES"
+        style={{ position: "relative" }}
+      >
+        <button
+          type="button"
+          data-testid="m42-notes-toggle-btn"
+          aria-label={tf("mod-m42-title")}
+          className={open ? "caelus-btn-primary" : "caelus-btn-ghost"}
+          onClick={() => setOpen((v) => !v)}
+          title={tf("mod-m42-title")}
+          style={{ display: "inline-flex", alignItems: "center", gap: "2px", height: "24px", padding: "0 5px", fontSize: "9.5px" }}
+        >
+          <FileText size={11} />
+          <span className="caelus-telemetry-num">{ctx.decisionNotes.length}</span>
+        </button>
+        {open && (
+          <div
+            role="dialog"
+            data-testid="m42-notes-popover"
+            aria-label={tf("mod-m42-title")}
+            className="caelus-panel"
+            style={{
+              position: "absolute",
+              top: "34px",
+              right: 0,
+              width: "320px",
+              padding: "12px",
+              zIndex: 9200,
+              display: "flex",
+              flexDirection: "column",
+              gap: "8px",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+              <span className="caelus-label-xs">{tf("mod-m42-title")}</span>
+              <button type="button" className="caelus-btn-ghost" onClick={() => setOpen(false)} style={{ padding: "2px 6px", fontSize: "10px" }}>
+                {tf("btn-close")}
+              </button>
+            </div>
+            <div style={{ display: "flex", gap: "6px" }}>
+              <input
+                type="text"
+                data-testid="m42-decision-note-input"
+                className="caelus-input"
+                value={draft}
+                disabled={ctx.planLocked}
+                onChange={(e) => setDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") handleSeal();
+                }}
+                placeholder={tf("mod-m42-placeholder")}
+                aria-label={tf("mod-m42-aria")}
+                style={{ flex: 1, fontSize: "11.5px" }}
+              />
+              <button
+                type="button"
+                data-testid="m42-seal-note-btn"
+                className="caelus-btn-primary"
+                disabled={ctx.planLocked || !draft.trim()}
+                onClick={handleSeal}
+                style={{ padding: "4px 8px", fontSize: "10px" }}
+              >
+                {tf("mod-m42-seal-btn")}
+              </button>
+            </div>
+            <div style={{ maxHeight: "160px", overflowY: "auto", display: "flex", flexDirection: "column", gap: "4px" }}>
+              {ctx.decisionNotes.length === 0 ? (
+                <div style={{ fontSize: "11px", color: "var(--caelus-ink-muted)" }}>{tf("mod-m42-empty")}</div>
+              ) : (
+                ctx.decisionNotes.map((n) => (
+                  <div
+                    key={n.id}
+                    style={{
+                      padding: "6px 8px",
+                      background: "var(--caelus-surface-muted)",
+                      border: "1px solid var(--caelus-border-subtle)",
+                      borderRadius: "var(--caelus-radius-sm)",
+                      fontSize: "11px",
+                    }}
+                  >
+                    <div style={{ color: "var(--caelus-ink-primary)" }}>{n.text}</div>
+                    <div className="caelus-telemetry-num" style={{ fontSize: "9.5px", color: "var(--caelus-ink-muted)", marginTop: "2px" }}>
+                      {n.scenarioName} • {n.sha256Short}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <VisionModuleCard
+      onShowProvenance={ctx.onShowProvenance}
+      card={{
+        id: "M42",
+        code: "WRK-NOTES",
+        title: tf("mod-m42-title"),
+        subtitle: tf("mod-m42-sub"),
+        metricValue: ctx.decisionNotes.length,
+        metricUnit: tf("unit-notes"),
+        detailLine: ctx.decisionNotes.length > 0 ? ctx.decisionNotes[0].text : tf("mod-m42-empty"),
+        lineage: ["Session decision ledger sealed with SHA-256"],
+        extraFooter: (
+          <div style={{ display: "flex", gap: "6px" }}>
+            <input
+              type="text"
+              className="caelus-input"
+              value={draft}
+              disabled={ctx.planLocked}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder={tf("mod-m42-placeholder")}
+              aria-label={tf("mod-m42-aria")}
+              style={{ flex: 1, fontSize: "11.5px" }}
+            />
+            <button
+              type="button"
+              className="caelus-btn-ghost"
+              disabled={ctx.planLocked || !draft.trim()}
+              onClick={handleSeal}
+              style={{ padding: "4px 8px", fontSize: "10px" }}
+            >
+              {tf("mod-m42-seal-btn")}
+            </button>
+          </div>
+        ),
+      }}
+    />
+  );
+};
+
+export const ModuleM43Wrk60s: React.FC<VisionModuleComponentProps> = ({ ctx, compact = false }) => {
+  const { tf, tDiag } = useI18n();
+  const daemon = useCarbonDaemonStore();
+  const [open, setOpen] = useState(false);
+
+  const briefLine = ctx.route
+    ? tf("mod-m43-detail", {
+        origin: ctx.route.origin.unlocode,
+        dest: ctx.route.destination.unlocode,
+        wind: ctx.windSpeedKnots.toFixed(1),
+      })
+    : tf("mod-m43-wait");
+
+  if (compact) {
+    return (
+      <div
+        data-testid="vision-module-M43"
+        data-module-id="M43"
+        data-module-code="WRK-60S"
+        style={{ position: "relative" }}
+      >
+        <button
+          type="button"
+          data-testid="m43-brief-btn"
+          aria-label={tf("mod-m43-title")}
+          className={open ? "caelus-btn-primary" : "caelus-btn-ghost"}
+          onClick={() => setOpen((v) => !v)}
+          title={tf("mod-m43-title")}
+          style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "24px", height: "24px", padding: 0 }}
+        >
+          <Sun size={12} />
+        </button>
+        {open && (
+          <div
+            role="dialog"
+            data-testid="m43-brief-popover"
+            aria-label={tf("mod-m43-title")}
+            className="caelus-panel"
+            style={{ position: "absolute", top: "34px", right: 0, width: "300px", padding: "12px", zIndex: 9200 }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+              <span className="caelus-label-xs">{tf("mod-m43-title")}</span>
+              <button type="button" className="caelus-btn-ghost" onClick={() => setOpen(false)} style={{ padding: "2px 6px", fontSize: "10px" }}>
+                {tf("btn-close")}
+              </button>
+            </div>
+            <div style={{ fontSize: "11.5px", color: "var(--caelus-ink-primary)", marginBottom: "6px" }}>{briefLine}</div>
+            <div className="caelus-telemetry-num" style={{ fontSize: "11px", color: "var(--caelus-ink-secondary)" }}>
+              {daemon.connected
+                ? tf("diag-daemon-connected", {
+                    transport: daemon.wsConnected ? "WS" : "HTTP",
+                    count: daemon.verifiedRecords ?? 0,
+                  })
+                : daemon.errorKey
+                  ? tDiag(daemon.errorKey)
+                  : tf("diag-daemon-disconnected")}
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <VisionModuleCard
+      onShowProvenance={ctx.onShowProvenance}
+      card={{
+        id: "M43",
+        code: "WRK-60S",
+        title: tf("mod-m43-title"),
+        subtitle: tf("mod-m43-sub"),
+        metricValue: daemon.connected ? 1 : 0,
+        metricUnit: tf("unit-live-src"),
+        status: daemon.connected ? "fresh" : "stale",
+        detailLine: briefLine,
+        lineage: ["Source: unified useCarbonDaemonStore + live corridor telemetry"],
+      }}
+    />
+  );
+};
+
+export const ModuleM44WrkVoice: React.FC<VisionModuleComponentProps> = ({ ctx, compact = false }) => {
+  const { tf } = useI18n();
+
+  if (compact) {
+    return (
+      <button
+        type="button"
+        data-testid="vision-module-M44"
+        data-module-id="M44"
+        data-module-code="WRK-VOICE"
+        aria-label={tf("mod-m44-title")}
+        className="caelus-btn-ghost"
+        onClick={() => {
+          ctx.onOpenVoiceLog();
+          ctx.onNotifySuccess(tf("mod-m44-toast"));
+        }}
+        title={tf("mod-m44-title")}
+        style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "24px", height: "24px", padding: 0 }}
+      >
+        <Mic size={12} />
+      </button>
+    );
+  }
+
+  return (
+    <VisionModuleCard
+      onShowProvenance={ctx.onShowProvenance}
+      card={{
+        id: "M44",
+        code: "WRK-VOICE",
+        title: tf("mod-m44-title"),
+        subtitle: tf("mod-m44-sub"),
+        metricValue: 100,
+        metricUnit: tf("unit-pct-local"),
+        detailLine: tf("mod-m44-detail"),
+        lineage: ["Source: OfflineVoiceDeckLogbook + whisperAudio.worker"],
+        actionLabel: tf("mod-m44-btn"),
+        onAction: () => {
+          ctx.onOpenVoiceLog();
+          ctx.onNotifySuccess(tf("mod-m44-toast"));
+        },
+      }}
+    />
+  );
+};
+
+export const ModuleM46WrkShare5: React.FC<VisionModuleComponentProps> = ({ ctx, compact = false }) => {
+  const { tf } = useI18n();
+
+  const handleCopy = async () => {
+    const text = buildFiveLineSummaryText(
+      ctx,
+      tf("status-no-data"),
+      tf("unit-locked"),
+      tf("unit-open")
+    );
     try {
       await navigator.clipboard.writeText(text);
     } catch {
-      // clipboard fallback when unfocused
+      // safe clipboard fallback in headless/unfocused contexts
     }
-    onNotifySuccess("5 satırlık WhatsApp / e-posta yönetici özeti panoya kopyalandı.");
+    ctx.onNotifySuccess(tf("mod-m46-toast"));
   };
 
-  const cards: VisionCardSpec[] = [
-    {
-      id: 41,
-      code: "WRK-FOLDER",
-      title: "Senaryo İsimlendirme ve Klasörleme",
-      subtitle: "Aktif plan sürüm etiketi ve yerel kasa indeksleme",
-      metricValue: savedNotesCount + 1,
-      metricUnit: "senaryo",
-      detailLine: `Aktif klasör: ${scenarioName}`,
-      lineage: ["Yerel senaryo çalışma alanı kimliği"],
-    },
-    {
-      id: 42,
-      code: "WRK-NOTES",
-      title: "Ekip İçi Karar Notları",
-      subtitle: "Parametre değişiklik gerekçelerinin zaman damgalı kaydı",
-      metricValue: savedNotesCount,
-      metricUnit: "not",
-      detailLine: savedNotesCount > 0 ? "Karar gerekçeleri oturum hafızasında mühürlü" : "Henüz karar notu girilmedi",
-      lineage: ["Kayıt: yerel oturum + CARBON USER_VAULT uyumlu"],
-    },
-    {
-      id: 43,
-      code: "WRK-60S",
-      title: "Sabah 60 Saniye Özeti",
-      subtitle: "Yalnızca bugünkü aktif koridor, rüzgâr ve daemon durumu",
-      metricValue: ctx.daemonHealth?.status === "OK" ? 1 : 0,
-      metricUnit: "canlı kaynak",
-      detailLine: route ? `${route.origin.unlocode}→${route.destination.unlocode} • Rüzgâr ${ctx.windSpeedKnots.toFixed(1)} kn` : "Koridor seçildiğinde özet aktif olur",
-      lineage: ["Anlık sabah telemetrisi (0 sahte uyarı)"],
-    },
-    {
-      id: 44,
-      code: "WRK-VOICE",
-      title: "Yerel Sesli Not Alma",
-      subtitle: "Çevrimdışı sesli güverte defteri ve yerel transkript köprüsü",
-      metricValue: 100,
-      metricUnit: "% yerel",
-      detailLine: "Hava boşluğu uyumlu — harici bulut ses API çağrısı 0",
-      lineage: ["Kaynak: OfflineVoiceDeckLogbook + whisperAudio.worker"],
-    },
-    {
-      id: 45,
-      code: "WRK-DIFF",
-      title: "Eski Planla Bugünü Kıyaslama",
-      subtitle: "Planlanan vs gerçekleşen kasa kayıtları sapma takibi",
-      metricValue: null,
-      metricUnit: "% sapma",
-      detailLine: "Gerçekleşen sefer CSV'sini sürükle-bırak ile yükleyin (VERİ YOK — Fail-Closed)",
-      lineage: ["Zero-Fake: Gerçekleşen manifesto yüklenmeden sapma üretilmez"],
-    },
-    {
-      id: 46,
-      code: "WRK-SHARE5",
-      title: "Tek Tıkla E-Posta / WhatsApp 5 Satır Özet",
-      subtitle: "Yönetim kuruluna anında iletilebilecek 5 satırlık sade özet",
-      metricValue: 5,
-      metricUnit: "satır",
-      detailLine: "Koridor, IMO, UKC, günlük marj ve kilit durumunu tek tıkla kopyalar",
-      lineage: ["Kaynak: buildFiveLineSummary() — canlı hesaplanan değerler"],
-      actionLabel: "5 SATIR KOPYALA",
-      onAction: () => {
-        void handleCopyFiveLineSummary();
-      },
-    },
-    {
-      id: 47,
-      code: "WRK-ROLE",
-      title: "Kişiselleştirilebilir Başlangıç Ekranı",
-      subtitle: "Yönetici / Köprüüstü / Uyum rol hafızasına göre ekran düzeni",
-      metricValue: 3,
-      metricUnit: "rol profili",
-      detailLine: "Üst şerit rol seçici ile anında güncellenir",
-      lineage: ["Kaynak: CaelusContext role + WorkspacePresets"],
-    },
-    {
-      id: 48,
-      code: "WRK-LOCK",
-      title: "Yanlışlıkla Değişiklik Koruması (Plan Kilidi)",
-      subtitle: "Onaylanmış fizibilite parametrelerini tek tıkla kilitle / aç",
-      metricValue: planLocked ? 1 : 0,
-      metricUnit: planLocked ? "KİLİTLİ" : "AÇIK",
-      status: planLocked ? "fresh" : "stale",
-      detailLine: planLocked ? "Parametreler kilitlendi — kazara değişiklik engellendi" : "Düzenleme açık",
-      lineage: ["Durum: planLocked kilit bayrağı"],
-      actionLabel: planLocked ? "KİLİDİ AÇ" : "PLANI KİLİTLE",
-      onAction: () => {
-        onTogglePlanLock();
-        onNotifySuccess(planLocked ? "Plan kilidi açıldı." : "Plan başarıyla kilitlendi.");
-      },
-    },
-    {
-      id: 49,
-      code: "WRK-GUIDE",
-      title: "Hızlı Eğitim ve İlk Gün Rehberi",
-      subtitle: "4 adım: UN/LOCODE seç → IMO gemi seç → 3B/UKC doğrula → A4 çıktı al",
-      metricValue: 4,
-      metricUnit: "adım",
-      detailLine: "Sıfır eğitim süresiyle operasyon başlangıcı",
-      lineage: ["Standart CAELUS OS 4 adımlı operasyon akışı"],
-    },
-    {
-      id: 50,
-      code: "WRK-CALM",
-      title: "Sakin Başarı Geri Bildirimi",
-      subtitle: "Gürültüsüz, tek satırlık monokrom işlem onay bandı",
-      metricValue: 1,
-      metricUnit: "satır",
-      detailLine: "Parlama, konfeti veya sesli alarm olmadan sakin onay",
-      lineage: ["Tasarım Anayasası: SpaceX x Anduril x Palantir sade geri bildirim"],
-      actionLabel: "TEST ONAYI",
-      onAction: () => onNotifySuccess("İşlem doğrulandı — tüm yerel kayıtlar tutarlı."),
-    },
-  ];
+  if (compact) {
+    return (
+      <button
+        type="button"
+        data-testid="vision-module-M46"
+        data-module-id="M46"
+        data-module-code="WRK-SHARE5"
+        aria-label={tf("mod-m46-title")}
+        className="caelus-btn-ghost"
+        onClick={() => {
+          void handleCopy();
+        }}
+        title={tf("mod-m46-title")}
+        style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "24px", height: "24px", padding: 0 }}
+      >
+        <Copy size={12} />
+      </button>
+    );
+  }
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-      <div className="caelus-panel" style={{ padding: "12px", display: "flex", flexWrap: "wrap", gap: "8px", alignItems: "center" }}>
-        <label style={{ display: "flex", alignItems: "center", gap: "6px", fontSize: "11px" }}>
-          <span className="caelus-label-xs">SENARYO ADI:</span>
-          <input
-            type="text"
-            value={scenarioName}
-            disabled={planLocked}
-            onChange={(e) => setScenarioName(e.target.value)}
-            style={{
-              background: "#000000",
-              color: "#FFFFFF",
-              border: "1px solid var(--border-strong)",
-              borderRadius: "2px",
-              padding: "4px 8px",
-              fontFamily: "var(--font-mono)",
-              fontSize: "11px",
-            }}
-          />
-        </label>
-        <input
-          type="text"
-          value={decisionNote}
-          disabled={planLocked}
-          onChange={(e) => setDecisionNote(e.target.value)}
-          placeholder="Karar gerekçesi ekle..."
-          aria-label="Karar gerekçesi"
-          style={{
-            flex: 1,
-            minWidth: "200px",
-            background: "#000000",
-            color: "#FFFFFF",
-            border: "1px solid var(--border-subtle)",
-            borderRadius: "2px",
-            padding: "4px 8px",
-            fontSize: "12px",
-          }}
-        />
+    <VisionModuleCard
+      onShowProvenance={ctx.onShowProvenance}
+      card={{
+        id: "M46",
+        code: "WRK-SHARE5",
+        title: tf("mod-m46-title"),
+        subtitle: tf("mod-m46-sub"),
+        metricValue: 5,
+        metricUnit: tf("unit-lines"),
+        detailLine: tf("mod-m46-sub"),
+        lineage: ["Source: buildFiveLineSummaryText()"],
+        actionLabel: tf("mod-m46-btn"),
+        onAction: () => {
+          void handleCopy();
+        },
+      }}
+    />
+  );
+};
+
+export const ModuleM47WrkRole: React.FC<VisionModuleComponentProps> = ({ ctx, compact = false }) => {
+  const { tf } = useI18n();
+  const roles: Array<{ id: OperationalRole; label: string }> = [
+    { id: "executive", label: tf("role-executive") },
+    { id: "bridge", label: tf("role-bridge") },
+    { id: "compliance", label: tf("role-compliance") },
+  ];
+
+  if (compact) {
+    return (
+      <div
+        role="group"
+        aria-label={tf("role-group-aria")}
+        data-testid="vision-module-M47"
+        data-module-id="M47"
+        data-module-code="WRK-ROLE"
+        className="caelus-role-seg"
+        title={tf("mod-m47-title")}
+      >
+        {roles.map((r) => {
+          const active = ctx.activeRole === r.id;
+          return (
+            <button
+              key={r.id}
+              type="button"
+              data-testid={`topbar-role-btn-${r.id}`}
+              aria-pressed={active}
+              onClick={() => ctx.onChangeRole(r.id)}
+              className="caelus-role-seg-btn"
+            >
+              {r.label}
+            </button>
+          );
+        })}
+      </div>
+    );
+  }
+
+  return (
+    <VisionModuleCard
+      onShowProvenance={ctx.onShowProvenance}
+      card={{
+        id: "M47",
+        code: "WRK-ROLE",
+        title: tf("mod-m47-title"),
+        subtitle: tf("mod-m47-sub"),
+        metricValue: 3,
+        metricUnit: tf("unit-role-profiles"),
+        detailLine: roles.find((r) => r.id === ctx.activeRole)?.label ?? ctx.activeRole,
+        lineage: ["Source: OperationalRole switcher (executive / bridge / compliance)"],
+      }}
+    />
+  );
+};
+
+export const ModuleM48WrkLock: React.FC<VisionModuleComponentProps> = ({ ctx, compact = false }) => {
+  const { tf } = useI18n();
+
+  const toggle = () => {
+    const nextLocked = !ctx.planLocked;
+    ctx.onTogglePlanLock();
+    ctx.onNotifySuccess(nextLocked ? tf("mod-m48-toast-locked") : tf("mod-m48-toast-open"));
+  };
+
+  if (compact) {
+    return (
+      <button
+        type="button"
+        data-testid="vision-module-M48"
+        data-module-id="M48"
+        data-module-code="WRK-LOCK"
+        aria-label={ctx.planLocked ? tf("mod-m48-btn-locked") : tf("mod-m48-btn-open")}
+        aria-pressed={ctx.planLocked}
+        className={ctx.planLocked ? "caelus-btn-primary" : "caelus-btn-ghost"}
+        onClick={toggle}
+        title={tf("mod-m48-title")}
+        style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "24px", height: "24px", padding: 0 }}
+      >
+        {ctx.planLocked ? <Lock size={12} /> : <Unlock size={12} />}
+      </button>
+    );
+  }
+
+  return (
+    <VisionModuleCard
+      onShowProvenance={ctx.onShowProvenance}
+      card={{
+        id: "M48",
+        code: "WRK-LOCK",
+        title: tf("mod-m48-title"),
+        subtitle: tf("mod-m48-sub"),
+        metricValue: ctx.planLocked ? 1 : 0,
+        metricUnit: ctx.planLocked ? tf("unit-locked") : tf("unit-open"),
+        status: ctx.planLocked ? "fresh" : "stale",
+        detailLine: ctx.planLocked ? tf("mod-m48-toast-locked") : tf("mod-m48-toast-open"),
+        lineage: ["State: planLocked parameter edit guard"],
+        actionLabel: ctx.planLocked ? tf("mod-m48-btn-open") : tf("mod-m48-btn-locked"),
+        onAction: toggle,
+      }}
+    />
+  );
+};
+
+export const ModuleM49WrkGuide: React.FC<VisionModuleComponentProps> = ({ ctx, compact = false }) => {
+  const { tf } = useI18n();
+  const [open, setOpen] = useState(false);
+
+  if (compact) {
+    return (
+      <div
+        data-testid="vision-module-M49"
+        data-module-id="M49"
+        data-module-code="WRK-GUIDE"
+        style={{ position: "relative" }}
+      >
         <button
           type="button"
-          className="caelus-btn-ghost"
-          disabled={planLocked || !decisionNote.trim()}
-          onClick={() => {
-            setSavedNotesCount((c) => c + 1);
-            setDecisionNote("");
-            onNotifySuccess("Karar notu senaryo günlüğüne mühürlendi.");
-          }}
-          style={{ padding: "5px 10px", fontSize: "10px" }}
+          data-testid="m49-guide-btn"
+          aria-label={tf("mod-m49-title")}
+          className={open ? "caelus-btn-primary" : "caelus-btn-ghost"}
+          onClick={() => setOpen((v) => !v)}
+          title={tf("mod-m49-title")}
+          style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: "24px", height: "24px", padding: 0 }}
         >
-          NOTU MÜHÜRLE
+          <HelpCircle size={12} />
         </button>
+        {open && (
+          <div
+            role="dialog"
+            data-testid="m49-guide-popover"
+            aria-label={tf("mod-m49-title")}
+            className="caelus-panel"
+            style={{ position: "absolute", top: "34px", right: 0, width: "320px", padding: "12px", zIndex: 9200 }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+              <span className="caelus-label-xs">{tf("mod-m49-title")}</span>
+              <button type="button" className="caelus-btn-ghost" onClick={() => setOpen(false)} style={{ padding: "2px 6px", fontSize: "10px" }}>
+                {tf("btn-close")}
+              </button>
+            </div>
+            <ol style={{ margin: 0, paddingLeft: "16px", fontSize: "11.5px", color: "var(--caelus-ink-primary)", display: "grid", gap: "5px" }}>
+              <li>{tf("mod-m49-step1")}</li>
+              <li>{tf("mod-m49-step2")}</li>
+              <li>{tf("mod-m49-step3")}</li>
+              <li>{tf("mod-m49-step4")}</li>
+            </ol>
+          </div>
+        )}
       </div>
+    );
+  }
 
-      <VisionCardGrid
-        cards={cards}
-        daemonHealth={ctx.daemonHealth}
-        onShowProvenance={ctx.onShowProvenance}
-      />
-    </div>
+  return (
+    <VisionModuleCard
+      onShowProvenance={ctx.onShowProvenance}
+      card={{
+        id: "M49",
+        code: "WRK-GUIDE",
+        title: tf("mod-m49-title"),
+        subtitle: tf("mod-m49-sub"),
+        metricValue: 4,
+        metricUnit: tf("unit-steps"),
+        detailLine: tf("mod-m49-step1"),
+        lineage: ["Standard 4-step CAELUS onboarding workflow"],
+      }}
+    />
+  );
+};
+
+export const ModuleM50WrkCalm: React.FC<VisionModuleComponentProps> = ({ ctx, compact = false }) => {
+  const { tf } = useI18n();
+
+  if (compact) {
+    if (!ctx.calmNotice) {
+      return (
+        <span
+          data-testid="vision-module-M50"
+          data-module-id="M50"
+          data-module-code="WRK-CALM"
+          role="status"
+          aria-live="polite"
+          style={{ display: "none" }}
+        />
+      );
+    }
+    return (
+      <div
+        data-testid="vision-module-M50"
+        data-module-id="M50"
+        data-module-code="WRK-CALM"
+        role="status"
+        aria-live="polite"
+        className="caelus-calm-toast caelus-no-print"
+      >
+        <CheckCircle2 size={13} color="var(--caelus-status-cleared-fg)" />
+        <span>{ctx.calmNotice}</span>
+      </div>
+    );
+  }
+
+  return (
+    <VisionModuleCard
+      onShowProvenance={ctx.onShowProvenance}
+      card={{
+        id: "M50",
+        code: "WRK-CALM",
+        title: tf("mod-m50-title"),
+        subtitle: tf("mod-m50-sub"),
+        metricValue: 1,
+        metricUnit: tf("unit-line"),
+        detailLine: ctx.calmNotice ?? tf("mod-m50-default"),
+        lineage: ["Monochrome single-line calm status confirmation bar"],
+        actionLabel: tf("mod-m50-title"),
+        onAction: () => ctx.onNotifySuccess(tf("mod-m50-test-toast")),
+      }}
+    />
   );
 };

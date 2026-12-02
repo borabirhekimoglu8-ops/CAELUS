@@ -1,5 +1,6 @@
 import React from "react";
 import { TelemetryNumber } from "../motion/TelemetryNumber";
+import { useI18n } from "../../i18n";
 
 export interface TornadoDriver {
   id: string;
@@ -14,19 +15,21 @@ interface SensitivityTornadoChartProps {
 }
 
 /**
- * Saf SVG Hassasiyet Tornado Grafiği — hattı ilk zarara geçiren değişkeni en üstte gösterir.
- * Girdi yoksa fail-closed `VERİ YOK` durumunda kalır.
+ * Pure SVG Sensitivity Tornado Chart — orders highest-impact variable on top.
+ * Strictly Fail-Closed (`status-no-data`) when inputs are absent.
  */
 export const SensitivityTornadoChart: React.FC<SensitivityTornadoChartProps> = ({
   baseDailyMarginEur,
   drivers,
 }) => {
+  const { tf } = useI18n();
+
   if (baseDailyMarginEur == null || !Number.isFinite(baseDailyMarginEur) || drivers.length === 0) {
     return (
       <div className="caelus-panel" style={{ padding: "14px" }} data-testid="sensitivity-tornado-empty">
-        <div className="caelus-label-xs">HASSASİYET TORNADO GRAFİĞİ (SAF SVG)</div>
-        <div style={{ marginTop: "8px", fontSize: "12px", color: "var(--text-secondary)" }}>
-          <TelemetryNumber value={null} emptyLabel="VERİ YOK" /> — Hassasiyet analizi için kalkış/varış limanı ve gemi seçin.
+        <div className="caelus-label-xs">{tf("chart-tornado-empty-title")}</div>
+        <div style={{ marginTop: "8px", fontSize: "12px", color: "var(--caelus-ink-secondary)" }}>
+          <TelemetryNumber value={null} /> — {tf("chart-tornado-empty-hint")}
         </div>
       </div>
     );
@@ -44,37 +47,42 @@ export const SensitivityTornadoChart: React.FC<SensitivityTornadoChartProps> = (
   const killer = sorted[0];
 
   return (
-    <div className="caelus-panel" style={{ padding: "14px" }} data-testid="sensitivity-tornado-chart">
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "10px" }}>
+    <div
+      className="caelus-panel"
+      style={{ padding: "14px" }}
+      data-testid="sensitivity-tornado-chart"
+      data-commercial-secret="true"
+    >
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: "10px", marginBottom: "10px", flexWrap: "wrap" }}>
         <div>
-          <div className="caelus-label-xs">HASSASİYET TORNADO GRAFİĞİ (±%15 ŞOK)</div>
-          <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginTop: "2px" }}>
-            En kırılgan değişken:{" "}
-            <strong style={{ color: "#FFFFFF" }}>{killer.labelTr}</strong>
+          <div className="caelus-label-xs">{tf("chart-tornado-title")}</div>
+          <div style={{ fontSize: "12px", color: "var(--caelus-ink-secondary)", marginTop: "2px" }}>
+            {tf("chart-tornado-most-fragile")}:{" "}
+            <strong style={{ color: "var(--caelus-ink-primary)" }}>{killer.labelTr}</strong>
           </div>
         </div>
-        <div className="caelus-mono-num" style={{ fontSize: "12px" }}>
-          BAZ MARJ:{" "}
-          <TelemetryNumber value={baseDailyMarginEur} unit="€/gün" commercialSecret />
+        <div className="caelus-telemetry-num" style={{ fontSize: "12px", color: "var(--caelus-ink-primary)" }}>
+          {tf("chart-tornado-base-margin")}:{" "}
+          <TelemetryNumber value={baseDailyMarginEur} unit={tf("unit-eur-day")} commercialSecret />
         </div>
       </div>
 
       <svg
         viewBox={`0 0 560 ${sorted.length * 36 + 24}`}
         role="img"
-        aria-label="Hassasiyet Tornado Grafiği"
+        aria-label={tf("chart-tornado-title")}
         style={{ width: "100%", height: "auto", display: "block" }}
       >
-        <line x1="340" y1="8" x2="340" y2={sorted.length * 36 + 10} stroke="rgba(255,255,255,0.45)" strokeWidth="1" />
+        <line x1="340" y1="8" x2="340" y2={sorted.length * 36 + 10} stroke="rgba(148, 179, 214, 0.30)" strokeWidth="1" />
         {sorted.map((d, idx) => {
           const y = 16 + idx * 36;
-          const downW = Math.round((Math.abs(d.downsideDeltaEur) / maxAbs) * 165);
-          const upW = Math.round((Math.abs(d.upsideDeltaEur) / maxAbs) * 165);
+          const downW = Math.round((Math.abs(d.downsideDeltaEur) / maxAbs) * 155);
+          const upW = Math.round((Math.abs(d.upsideDeltaEur) / maxAbs) * 155);
           const flipsNegative = baseDailyMarginEur + d.downsideDeltaEur < 0;
 
           return (
             <g key={d.id}>
-              <text x="4" y={y + 13} fill="#FFFFFF" fontSize="11" fontFamily="Inter, sans-serif">
+              <text x="4" y={y + 13} fill="#F1F5F9" fontSize="11" fontWeight="600" fontFamily="Inter Variable, IBM Plex Sans, sans-serif">
                 {d.labelTr}
               </text>
               <rect
@@ -82,22 +90,22 @@ export const SensitivityTornadoChart: React.FC<SensitivityTornadoChartProps> = (
                 y={y}
                 width={Math.max(2, downW)}
                 height="18"
-                fill={flipsNegative ? "#DC2626" : "#A8B0BC"}
-                rx="1"
+                fill={flipsNegative ? "#F87171" : "#64748B"}
+                rx="2"
               />
               <rect
                 x="341"
                 y={y}
                 width={Math.max(2, upW)}
                 height="18"
-                fill="#FFFFFF"
-                rx="1"
+                fill="#38BDF8"
+                rx="2"
               />
               <text
                 x={Math.max(150, 336 - downW)}
                 y={y + 13}
                 textAnchor="end"
-                fill="#A8B0BC"
+                fill="#CBD5E1"
                 fontSize="10"
                 fontFamily="JetBrains Mono, monospace"
               >
@@ -107,8 +115,9 @@ export const SensitivityTornadoChart: React.FC<SensitivityTornadoChartProps> = (
                 x={Math.min(556, 346 + upW)}
                 y={y + 13}
                 textAnchor="start"
-                fill="#FFFFFF"
+                fill="#F1F5F9"
                 fontSize="10"
+                fontWeight="600"
                 fontFamily="JetBrains Mono, monospace"
               >
                 +{Math.round(d.upsideDeltaEur)}€

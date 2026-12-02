@@ -134,9 +134,10 @@ export const PassengerJourneyMap: React.FC<{
     <section
       data-testid="passenger-journey-map"
       style={{
-        background: '#07131C',
-        color: '#F0ECE2',
-        border: '1px solid #3B4A59',
+        background: 'rgba(15, 25, 45, 0.72)',
+        backdropFilter: 'blur(12px)',
+        color: '#F1F5F9',
+        border: '1px solid rgba(148, 179, 214, 0.16)',
         borderRadius: '10px',
         padding: '16px',
         fontVariantNumeric: 'tabular-nums',
@@ -147,21 +148,21 @@ export const PassengerJourneyMap: React.FC<{
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Footprints size={18} color="#E5CE9F" />
+          <Footprints size={18} color="#38BDF8" />
           <div>
-            <h3 style={{ margin: 0, fontSize: '15px', color: '#F0ECE2' }}>
+            <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
               Yolcu Deneyimi &amp; Temas Noktası Haritası
             </h3>
-            <div style={{ fontSize: '11.5px', color: '#CFCFCF' }}>
+            <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
               6 uçtan uca temas adımında bekleme, memnuniyet ve yan gelir darboğaz analizi
             </div>
           </div>
         </div>
         <div style={{ textAlign: 'right', fontSize: '11.5px' }}>
-          <div style={{ color: '#E5CE9F', fontWeight: 700 }}>
+          <div style={{ color: '#F1F5F9', fontWeight: 700 }}>
             Toplam Bekleme: {audit.totalWaitMinutes} dk (Kazanılabilir: -{audit.recoverableWaitMinutes} dk)
           </div>
-          <div style={{ color: '#CFCFCF' }}>
+          <div style={{ color: '#CBD5E1' }}>
             Ortalama Memnuniyet: {audit.avgSatisfactionScore}/100 • Yan Gelir: {audit.totalAncillaryEurPerPax} €/yolcu
           </div>
         </div>
@@ -178,22 +179,22 @@ export const PassengerJourneyMap: React.FC<{
               data-testid={`journey-stage-${st.id}`}
               onClick={() => setSelectedId(st.id)}
               style={{
-                background: isSelected ? '#0C539B' : '#030A0E',
-                border: `1px solid ${isBottleneck ? '#B9331C' : '#3B4A59'}`,
-                borderTop: `3px solid ${isBottleneck ? '#B9331C' : '#B4996F'}`,
+                background: isSelected ? 'var(--caelus-accent-btn-gradient)' : 'rgba(11, 20, 38, 0.84)',
+                border: `1px solid ${isBottleneck ? '#F87171' : 'rgba(148, 179, 214, 0.20)'}`,
+                borderTop: `3px solid ${isBottleneck ? '#F87171' : '#38BDF8'}`,
                 borderRadius: '8px',
                 padding: '9px 7px',
-                color: '#F0ECE2',
+                color: isSelected ? '#F8FAFC' : '#F1F5F9',
                 textAlign: 'left',
                 cursor: 'pointer',
                 position: 'relative',
               }}
             >
-              <div style={{ fontSize: '10.5px', fontWeight: 700, color: '#E5CE9F' }}>{st.labelTr}</div>
+              <div style={{ fontSize: '10.5px', fontWeight: 700, color: isSelected ? '#F8FAFC' : '#CBD5E1' }}>{st.labelTr}</div>
               <div style={{ fontSize: '16px', fontWeight: 700, marginTop: '4px' }}>{st.avgWaitMinutes} dk</div>
-              <div style={{ fontSize: '10px', color: '#CFCFCF' }}>Memnuniyet: {st.satisfactionScore}/100</div>
+              <div style={{ fontSize: '10px', color: isSelected ? '#E2E8F0' : '#94A3B8' }}>Memnuniyet: {st.satisfactionScore}/100</div>
               {idx < stages.length - 1 && (
-                <ArrowRight size={10} color="#B4996F" style={{ position: 'absolute', right: '4px', top: '8px' }} />
+                <ArrowRight size={10} color={isSelected ? '#F8FAFC' : '#38BDF8'} style={{ position: 'absolute', right: '4px', top: '8px' }} />
               )}
             </button>
           );
@@ -203,8 +204,9 @@ export const PassengerJourneyMap: React.FC<{
       <div
         data-testid="journey-bottleneck-detail"
         style={{
-          background: '#030A0E',
-          borderLeft: '3px solid #B9331C',
+          background: 'rgba(11, 20, 38, 0.84)',
+          border: '1px solid rgba(148, 179, 214, 0.16)',
+          borderLeft: '3px solid #F87171',
           borderRadius: '7px',
           padding: '11px 12px',
           display: 'flex',
@@ -214,13 +216,13 @@ export const PassengerJourneyMap: React.FC<{
         }}
       >
         <div>
-          <div style={{ fontSize: '12px', fontWeight: 700, color: '#E5CE9F', display: 'flex', alignItems: 'center', gap: '5px' }}>
-            <AlertCircle size={13} color="#E5CE9F" />
+          <div style={{ fontSize: '12px', fontWeight: 700, color: '#F1F5F9', display: 'flex', alignItems: 'center', gap: '5px' }}>
+            <AlertCircle size={13} color="#F87171" />
             <span>
               {selected.labelTr} {selected.id === audit.primaryBottleneck.id ? '(1 Numaralı Darboğaz)' : ''}
             </span>
           </div>
-          <div style={{ fontSize: '11.5px', color: '#F0ECE2', marginTop: '4px' }}>
+          <div style={{ fontSize: '11.5px', color: '#CBD5E1', marginTop: '4px' }}>
             {selected.improvementActionTr}
           </div>
         </div>
@@ -241,9 +243,9 @@ export const PassengerJourneyMap: React.FC<{
             );
           }}
           style={{
-            background: '#0C539B',
+            background: 'var(--caelus-accent-btn-gradient)',
             color: '#F8FAFC',
-            border: 'none',
+            border: '1px solid rgba(56, 189, 248, 0.45)',
             borderRadius: '6px',
             padding: '7px 10px',
             fontSize: '11px',

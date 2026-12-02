@@ -68,25 +68,25 @@ export const WatchlistNotificationCard: React.FC<WatchlistNotificationCardProps>
         width: '356px',
         maxWidth: 'calc(100vw - 80px)',
         zIndex: 42,
-        background: 'rgba(6, 16, 24, 0.94)',
-        backdropFilter: 'blur(8px)',
-        border: '1px solid rgba(180, 153, 111, 0.32)',
+        background: 'rgba(15, 25, 45, 0.90)',
+        backdropFilter: 'blur(12px)',
+        border: '1px solid var(--caelus-border-strong)',
         borderLeft: `4px solid ${accentColor}`,
-        borderRadius: '11px',
+        borderRadius: '6px',
         padding: '10px 12px',
-        boxShadow: '0 14px 32px rgba(0, 0, 0, 0.56)',
+        boxShadow: 'none',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           {renderIcon()}
-          <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#B4996F' }}>
+          <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#38BDF8' }}>
             {t('watchlist.header')} • {localizedKind.toUpperCase()}
           </span>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-          <span style={{ fontSize: '10px', color: '#ACACAC', fontFamily: 'JetBrains Mono, monospace' }}>
+          <span className="caelus-mono-num" style={{ fontSize: '10px', color: '#94A3B8' }}>
             {current.corridorCode} • {(activeIndex % activeAlerts.length) + 1}/{activeAlerts.length}
           </span>
           <button
@@ -100,7 +100,7 @@ export const WatchlistNotificationCard: React.FC<WatchlistNotificationCardProps>
             style={{
               background: 'transparent',
               border: 'none',
-              color: '#ACACAC',
+              color: '#94A3B8',
               cursor: 'pointer',
               padding: '1px',
             }}
@@ -110,11 +110,11 @@ export const WatchlistNotificationCard: React.FC<WatchlistNotificationCardProps>
         </div>
       </div>
 
-      <div style={{ fontSize: '12px', fontWeight: 700, color: '#E5CE9F', marginTop: '5px', lineHeight: 1.35 }}>
+      <div style={{ fontSize: '12px', fontWeight: 700, color: '#F1F5F9', marginTop: '5px', lineHeight: 1.35 }}>
         {current.titleTr}
       </div>
 
-      <div style={{ fontSize: '11px', color: '#CFCFCF', marginTop: '3px', lineHeight: 1.4 }}>
+      <div style={{ fontSize: '11px', color: '#CBD5E1', marginTop: '3px', lineHeight: 1.4 }}>
         {current.summaryTr}
       </div>
 

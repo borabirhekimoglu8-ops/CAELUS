@@ -56,12 +56,12 @@ export const VoyageTimelineStrip: React.FC<VoyageTimelineStripProps> = ({
 
       <input
         type="range"
-        aria-label="SpaceX T+ Sefer Zaman Çizelgesi"
+        aria-label="4D Voyage Timeline Scrubber"
         min={0}
         max={100}
         value={Math.round(progress * 100)}
         onChange={(e) => onChangeProgress(Number(e.target.value) / 100)}
-        style={{ width: "100%", accentColor: "#FFFFFF" }}
+        style={{ width: "100%", accentColor: "var(--caelus-accent-navy)" }}
       />
     </div>
   );

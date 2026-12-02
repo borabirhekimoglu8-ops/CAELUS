@@ -27,8 +27,10 @@
   },
   "nav": {
     "passage": "Global Route Planning",
-    "agencies": "Agencies & BIMCO SOF",
-    "vision50": "50 Vision Modules",
+    "fleet_studio": "Fleet & 3D Studio",
+    "agencies": "Ports & Authorities",
+    "manifests": "Manifests & Commercial",
+    "executive": "Executive Finance",
     "worldmonitor": "Global Straits & Maritime Monitor",
     "gbrain": "Corporate Memory & Documents",
     "assistant": "Live Executive Assistant"

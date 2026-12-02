@@ -161,9 +161,10 @@ export const CampaignPosterBuilder: React.FC<CampaignPosterBuilderProps> = ({
     <section
       data-testid="campaign-poster-builder"
       style={{
-        background: '#07131C',
-        color: '#F0ECE2',
-        border: '1px solid #3B4A59',
+        background: 'rgba(15, 25, 45, 0.72)',
+        backdropFilter: 'blur(12px)',
+        color: '#F1F5F9',
+        border: '1px solid rgba(148, 179, 214, 0.16)',
         borderRadius: '10px',
         padding: '16px',
         fontVariantNumeric: 'tabular-nums',
@@ -174,12 +175,12 @@ export const CampaignPosterBuilder: React.FC<CampaignPosterBuilderProps> = ({
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <FileImage size={18} color="#E5CE9F" />
+          <FileImage size={18} color="#38BDF8" />
           <div>
-            <h3 style={{ margin: 0, fontSize: '15px', color: '#F0ECE2' }}>
+            <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
               Kampanya &amp; Sefer Afişi Üreticisi
             </h3>
-            <div style={{ fontSize: '11.5px', color: '#CFCFCF' }}>
+            <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
               Gerçek tarife, saat ve gemiyle A4 poster, WhatsApp/LinkedIn ve acente kartı
             </div>
           </div>
@@ -189,7 +190,7 @@ export const CampaignPosterBuilder: React.FC<CampaignPosterBuilderProps> = ({
             type="button"
             data-testid="poster-export-svg-btn"
             onClick={handleDownloadSvg}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: '#0C539B', color: '#F8FAFC', border: 'none', borderRadius: '6px', padding: '7px 10px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'var(--caelus-accent-btn-gradient)', color: '#F8FAFC', border: '1px solid rgba(56, 189, 248, 0.45)', borderRadius: '6px', padding: '7px 10px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
           >
             <Download size={13} /> Görsel (.SVG)
           </button>
@@ -197,7 +198,7 @@ export const CampaignPosterBuilder: React.FC<CampaignPosterBuilderProps> = ({
             type="button"
             data-testid="poster-export-pdf-btn"
             onClick={handleDownloadPrintHtml}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: '#030A0E', color: '#E5CE9F', border: '1px solid #B4996F', borderRadius: '6px', padding: '7px 10px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'rgba(11, 20, 38, 0.84)', color: '#CBD5E1', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '7px 10px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
           >
             <Printer size={13} /> Baskı / PDF
           </button>
@@ -214,9 +215,9 @@ export const CampaignPosterBuilder: React.FC<CampaignPosterBuilderProps> = ({
             style={{
               padding: '5px 9px',
               borderRadius: '6px',
-              border: '1px solid #3B4A59',
-              background: format === f ? '#0C539B' : '#030A0E',
-              color: format === f ? '#F8FAFC' : '#CFCFCF',
+              border: format === f ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid rgba(148, 179, 214, 0.22)',
+              background: format === f ? 'var(--caelus-accent-btn-gradient)' : 'rgba(11, 20, 38, 0.84)',
+              color: format === f ? '#F8FAFC' : '#CBD5E1',
               fontSize: '11px',
               fontWeight: 600,
               cursor: 'pointer',
@@ -233,38 +234,38 @@ export const CampaignPosterBuilder: React.FC<CampaignPosterBuilderProps> = ({
           value={headline}
           onChange={(e) => setHeadline(e.target.value)}
           aria-label="Kampanya Başlığı"
-          style={{ background: '#030A0E', color: '#F0ECE2', border: '1px solid #3B4A59', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }}
+          style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }}
         />
         <input
           type="text"
           value={timesStr}
           onChange={(e) => setTimesStr(e.target.value)}
           aria-label="Kalkış Saatleri"
-          style={{ background: '#030A0E', color: '#F0ECE2', border: '1px solid #3B4A59', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }}
+          style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }}
         />
         <input
           type="number"
           value={fare}
           onChange={(e) => setFare(Number(e.target.value) || 15)}
           aria-label="Tek Yön EUR"
-          style={{ background: '#030A0E', color: '#F0ECE2', border: '1px solid #3B4A59', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }}
+          style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }}
         />
         <input
           type="number"
           value={returnFare}
           onChange={(e) => setReturnFare(Number(e.target.value) || 25)}
           aria-label="Günübirlik Dönüş EUR"
-          style={{ background: '#030A0E', color: '#F0ECE2', border: '1px solid #3B4A59', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }}
+          style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }}
         />
       </div>
 
       <div
         data-testid="poster-preview-canvas"
-        style={{ background: '#030A0E', border: '1px solid #3B4A59', borderRadius: '8px', padding: '12px', textAlign: 'center', maxHeight: '320px', overflow: 'auto' }}
+        style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid rgba(148, 179, 214, 0.16)', borderRadius: '8px', padding: '12px', textAlign: 'center', maxHeight: '320px', overflow: 'auto' }}
         dangerouslySetInnerHTML={{ __html: svgMarkup }}
       />
 
-      {exportStatus && <div style={{ fontSize: '11.5px', color: '#E5CE9F' }}>{exportStatus}</div>}
+      {exportStatus && <div style={{ fontSize: '11.5px', color: '#34D399' }}>{exportStatus}</div>}
     </section>
   );
 };

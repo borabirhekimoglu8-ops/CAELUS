@@ -29,31 +29,31 @@ export const CommercialAndClassDrawer: React.FC<CommercialAndClassDrawerProps> =
       {/* 1. 6 Kanallı Ticari Satış Modeli */}
       <div
         style={{
-          background: '#030A0E',
-          border: '1px solid rgba(180, 153, 111, 0.28)',
+          background: 'rgba(15, 25, 45, 0.72)',
+          border: '1px solid var(--caelus-border-subtle)',
           borderRadius: '11px',
           padding: '13px',
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-          <span style={{ fontSize: '13px', fontWeight: 700, color: '#E5CE9F' }}>
+          <span style={{ fontSize: '13px', fontWeight: 700, color: '#F1F5F9' }}>
             6 Kanallı Ticari Satış Modeli
           </span>
-          <span style={{ fontSize: '11px', color: '#B4996F', fontWeight: 600 }}>
+          <span style={{ fontSize: '11px', color: '#38BDF8', fontWeight: 600 }}>
             Net Ort. {commercial.weightedNetTicketYieldEur} € / Yolcu
           </span>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
-          <div style={{ background: '#07131C', padding: '8px 10px', borderRadius: '8px' }}>
-            <div style={{ fontSize: '10px', color: '#ACACAC' }}>Yıllık Toplam Yolcu</div>
-            <div style={{ fontSize: '14px', fontWeight: 700, color: '#E5CE9F' }}>
+          <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid var(--caelus-border-subtle)', padding: '8px 10px', borderRadius: '8px' }}>
+            <div style={{ fontSize: '10px', color: '#94A3B8' }}>Yıllık Toplam Yolcu</div>
+            <div style={{ fontSize: '14px', fontWeight: 700, color: '#F1F5F9' }}>
               {commercial.totalAnnualPassengers.toLocaleString('tr-TR')}
             </div>
           </div>
-          <div style={{ background: '#07131C', padding: '8px 10px', borderRadius: '8px' }}>
-            <div style={{ fontSize: '10px', color: '#ACACAC' }}>Yıllık Net Toplam Gelir</div>
-            <div style={{ fontSize: '14px', fontWeight: 700, color: '#E5CE9F' }}>
+          <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid var(--caelus-border-subtle)', padding: '8px 10px', borderRadius: '8px' }}>
+            <div style={{ fontSize: '10px', color: '#94A3B8' }}>Yıllık Net Toplam Gelir</div>
+            <div style={{ fontSize: '14px', fontWeight: 700, color: '#34D399' }}>
               {commercial.annualTotalNetRevenueEur.toLocaleString('tr-TR')} €
             </div>
           </div>
@@ -64,19 +64,20 @@ export const CommercialAndClassDrawer: React.FC<CommercialAndClassDrawerProps> =
             <div
               key={ch.id}
               style={{
-                background: '#07131C',
+                background: 'rgba(11, 20, 38, 0.84)',
+                border: '1px solid var(--caelus-border-subtle)',
                 borderRadius: '8px',
                 padding: '8px 10px',
                 fontSize: '11px',
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#E5CE9F', fontWeight: 600 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#F1F5F9', fontWeight: 600 }}>
                 <span>{ch.channelNameTr}</span>
-                <span>%{ch.sharePct} Pay</span>
+                <span style={{ color: '#7DD3FC' }}>%{ch.sharePct} Pay</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#ACACAC', marginTop: '3px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#94A3B8', marginTop: '3px' }}>
                 <span>Komisyon/Kesinti: %{ch.commissionAndFeePct}</span>
-                <strong style={{ color: '#CFCFCF' }}>
+                <strong style={{ color: '#F1F5F9' }}>
                   Net {ch.annualNetRevenueEur.toLocaleString('tr-TR')} €
                 </strong>
               </div>
@@ -88,13 +89,13 @@ export const CommercialAndClassDrawer: React.FC<CommercialAndClassDrawerProps> =
       {/* 2. 5 Klas Kuruluşu Sörvey, Havuzlama ve Makine/Su Jeti Bakım Maliyeti */}
       <div
         style={{
-          background: '#030A0E',
-          border: '1px solid rgba(12, 83, 155, 0.45)',
+          background: 'rgba(15, 25, 45, 0.72)',
+          border: '1px solid var(--caelus-border-subtle)',
           borderRadius: '11px',
           padding: '13px',
         }}
       >
-        <div style={{ fontSize: '13px', fontWeight: 700, color: '#E5CE9F', marginBottom: '8px' }}>
+        <div style={{ fontSize: '13px', fontWeight: 700, color: '#F1F5F9', marginBottom: '8px' }}>
           Klas Kuralları, Havuzlama ve Su Jeti Bakım Modeli
         </div>
 
@@ -112,10 +113,10 @@ export const CommercialAndClassDrawer: React.FC<CommercialAndClassDrawerProps> =
                   padding: '5px 9px',
                   borderRadius: '6px',
                   border: active
-                    ? '1px solid rgba(229, 206, 159, 0.55)'
-                    : '1px solid rgba(180, 153, 111, 0.2)',
-                  background: active ? '#0C539B' : '#07131C',
-                  color: active ? '#E5CE9F' : '#CFCFCF',
+                    ? '1px solid rgba(56, 189, 248, 0.45)'
+                    : '1px solid var(--caelus-border-subtle)',
+                  background: active ? 'var(--caelus-accent-btn-gradient)' : 'rgba(11, 20, 38, 0.78)',
+                  color: active ? '#F8FAFC' : '#CBD5E1',
                   fontSize: '11px',
                   fontWeight: 600,
                   cursor: 'pointer',
@@ -141,9 +142,9 @@ export const CommercialAndClassDrawer: React.FC<CommercialAndClassDrawerProps> =
               style={{
                 padding: '6px 8px',
                 borderRadius: '6px',
-                border: 'none',
-                background: selectedScenario === sc.id ? 'rgba(180, 153, 111, 0.28)' : '#07131C',
-                color: selectedScenario === sc.id ? '#E5CE9F' : '#ACACAC',
+                border: selectedScenario === sc.id ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid var(--caelus-border-subtle)',
+                background: selectedScenario === sc.id ? 'var(--caelus-accent-btn-gradient)' : 'rgba(11, 20, 38, 0.78)',
+                color: selectedScenario === sc.id ? '#F8FAFC' : '#CBD5E1',
                 fontSize: '11px',
                 fontWeight: 600,
                 cursor: 'pointer',
@@ -154,7 +155,7 @@ export const CommercialAndClassDrawer: React.FC<CommercialAndClassDrawerProps> =
           ))}
         </div>
 
-        <div style={{ fontSize: '11px', color: '#ACACAC', marginBottom: '10px', lineHeight: 1.45 }}>
+        <div style={{ fontSize: '11px', color: '#94A3B8', marginBottom: '10px', lineHeight: 1.45 }}>
           <div>• {maintenance.society.hscBottomInspectionCycle}</div>
           <div>• {maintenance.society.waterjetRuleNoteTr}</div>
         </div>
@@ -173,12 +174,13 @@ export const CommercialAndClassDrawer: React.FC<CommercialAndClassDrawerProps> =
                 display: 'flex',
                 justifyContent: 'space-between',
                 padding: '6px 9px',
-                background: '#07131C',
+                background: 'rgba(11, 20, 38, 0.84)',
+                border: '1px solid var(--caelus-border-subtle)',
                 borderRadius: '6px',
               }}
             >
-              <span style={{ color: '#CFCFCF' }}>{item.label}</span>
-              <strong style={{ color: '#E5CE9F' }}>{item.val.toLocaleString('tr-TR')} €</strong>
+              <span style={{ color: '#CBD5E1' }}>{item.label}</span>
+              <strong style={{ color: '#F1F5F9' }}>{item.val.toLocaleString('tr-TR')} €</strong>
             </div>
           ))}
 
@@ -187,10 +189,11 @@ export const CommercialAndClassDrawer: React.FC<CommercialAndClassDrawerProps> =
               display: 'flex',
               justifyContent: 'space-between',
               padding: '8px 10px',
-              background: 'rgba(12, 83, 155, 0.22)',
+              background: 'rgba(56, 189, 248, 0.14)',
+              border: '1px solid rgba(56, 189, 248, 0.35)',
               borderRadius: '7px',
               marginTop: '4px',
-              color: '#E5CE9F',
+              color: '#F1F5F9',
               fontWeight: 700,
             }}
           >

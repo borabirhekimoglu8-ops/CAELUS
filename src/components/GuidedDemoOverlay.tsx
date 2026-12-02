@@ -44,22 +44,22 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
         width: '680px',
         maxWidth: 'calc(100vw - 140px)',
         zIndex: 62,
-        background: 'rgba(3, 10, 14, 0.94)',
-        backdropFilter: 'blur(10px)',
-        border: '1px solid rgba(229, 206, 159, 0.45)',
-        borderRadius: '12px',
+        background: 'rgba(15, 25, 45, 0.90)',
+        backdropFilter: 'blur(12px)',
+        border: '1px solid var(--caelus-border-strong)',
+        borderRadius: '6px',
         padding: '10px 14px',
-        boxShadow: '0 20px 52px rgba(0, 0, 0, 0.72)',
+        color: '#F1F5F9',
       }}
     >
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '7px', minWidth: 0 }}>
-          <Film size={14} color="#E5CE9F" />
+          <Film size={14} color="#38BDF8" />
           <span
             style={{
               fontSize: '11.5px',
               fontWeight: 700,
-              color: '#E5CE9F',
+              color: '#F1F5F9',
               whiteSpace: 'nowrap',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
@@ -71,10 +71,10 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
           <span
+            className="caelus-mono-num"
             style={{
-              fontFamily: 'JetBrains Mono, monospace',
               fontSize: '10.5px',
-              color: '#B4996F',
+              color: '#94A3B8',
               marginRight: '4px',
             }}
           >
@@ -88,10 +88,10 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
               display: 'inline-flex',
               alignItems: 'center',
               gap: '4px',
-              background: '#0C539B',
-              color: '#E5CE9F',
-              border: 'none',
-              borderRadius: '6px',
+              background: 'var(--caelus-accent-btn-gradient)',
+              color: '#F8FAFC',
+              border: '1px solid rgba(56, 189, 248, 0.4)',
+              borderRadius: '4px',
               padding: '4px 8px',
               fontSize: '10.5px',
               fontWeight: 600,
@@ -109,10 +109,10 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
               display: 'inline-flex',
               alignItems: 'center',
               gap: '4px',
-              background: '#07131C',
-              color: '#E5CE9F',
-              border: '1px solid rgba(180, 153, 111, 0.35)',
-              borderRadius: '6px',
+              background: 'rgba(11, 20, 38, 0.84)',
+              color: '#F1F5F9',
+              border: '1px solid var(--caelus-border-strong)',
+              borderRadius: '4px',
               padding: '4px 8px',
               fontSize: '10.5px',
               fontWeight: 600,
@@ -130,10 +130,10 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
               display: 'inline-flex',
               alignItems: 'center',
               gap: '4px',
-              background: 'rgba(185, 51, 28, 0.85)',
-              color: '#E5CE9F',
-              border: 'none',
-              borderRadius: '6px',
+              background: 'rgba(239, 68, 68, 0.22)',
+              color: '#FCA5A5',
+              border: '1px solid rgba(248, 113, 113, 0.5)',
+              borderRadius: '4px',
               padding: '4px 8px',
               fontSize: '10.5px',
               fontWeight: 600,
@@ -146,7 +146,7 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
         </div>
       </div>
 
-      <div style={{ fontSize: '11.5px', color: '#CFCFCF', marginTop: '6px', lineHeight: 1.42 }}>
+      <div style={{ fontSize: '11.5px', color: '#CBD5E1', marginTop: '6px', lineHeight: 1.42 }}>
         {chapter.narrationByLocale[locale]}
       </div>
 
@@ -154,8 +154,8 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
         style={{
           marginTop: '8px',
           height: '4px',
-          borderRadius: '999px',
-          background: 'rgba(180, 153, 111, 0.2)',
+          borderRadius: '2px',
+          background: 'rgba(148, 179, 214, 0.16)',
           overflow: 'hidden',
         }}
       >
@@ -163,7 +163,7 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
           style={{
             width: `${pct}%`,
             height: '100%',
-            background: 'linear-gradient(90deg, #0C539B, #E5CE9F)',
+            background: '#38BDF8',
             transition: 'width 250ms linear',
           }}
         />

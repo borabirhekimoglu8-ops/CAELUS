@@ -67,17 +67,17 @@ export const AgencyScorecardView: React.FC<AgencyScorecardViewProps> = ({ agency
       <div
         data-testid="agency-scorecard-empty"
         style={{
-          background: '#FFFFFF',
-          border: '1px solid #E2E8F0',
+          background: 'rgba(11, 20, 38, 0.78)',
+          border: '1px solid var(--caelus-border-subtle)',
           borderRadius: '6px',
           padding: '28px 20px',
           textAlign: 'center',
         }}
       >
-        <div style={{ fontSize: '14px', fontWeight: 700, color: '#0F172A', marginBottom: '6px' }}>
+        <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--caelus-ink-primary)', marginBottom: '6px' }}>
           {t('agency.scorecardTitle')}
         </div>
-        <div style={{ fontSize: '12.5px', color: '#475569' }}>
+        <div style={{ fontSize: '12.5px', color: 'var(--caelus-ink-secondary)' }}>
           {t('agency.scorecardSelectPrompt')}
         </div>
       </div>
@@ -96,14 +96,14 @@ export const AgencyScorecardView: React.FC<AgencyScorecardViewProps> = ({ agency
     <div
       data-testid="agency-scorecard-view"
       style={{
-        background: '#FFFFFF',
-        border: '1px solid #E2E8F0',
+        background: 'rgba(11, 20, 38, 0.78)',
+        border: '1px solid var(--caelus-border-subtle)',
         borderRadius: '6px',
         padding: '16px',
         display: 'flex',
         flexDirection: 'column',
         gap: '14px',
-        color: '#0F172A',
+        color: 'var(--caelus-ink-primary)',
       }}
     >
       <div
@@ -113,19 +113,19 @@ export const AgencyScorecardView: React.FC<AgencyScorecardViewProps> = ({ agency
           justifyContent: 'space-between',
           alignItems: 'flex-start',
           gap: '12px',
-          borderBottom: '1px solid #E2E8F0',
+          borderBottom: '1px solid var(--caelus-border-subtle)',
           paddingBottom: '10px',
         }}
       >
         <div>
           <div style={{ fontSize: '15px', fontWeight: 700 }}>{agency.legal_name}</div>
-          <div className="caelus-mono-num" style={{ fontSize: '11.5px', color: '#475569', marginTop: '2px' }}>
+          <div className="caelus-mono-num" style={{ fontSize: '11.5px', color: 'var(--caelus-ink-muted)', marginTop: '2px' }}>
             {agency.headquarters_unlocode ?? '—'} · {agency.iso_country_code} · {agency.imo_company_number ?? '—'}
           </div>
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: '#475569', fontWeight: 600 }}>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--caelus-ink-secondary)', fontWeight: 600 }}>
             <span>{t('agency.scorecardScope')}</span>
             <select
               data-testid="scorecard-scope-select"
@@ -136,9 +136,9 @@ export const AgencyScorecardView: React.FC<AgencyScorecardViewProps> = ({ agency
                 height: '28px',
                 padding: '0 8px',
                 borderRadius: '4px',
-                border: '1px solid #CBD5E1',
-                background: '#F8FAFC',
-                color: '#0F172A',
+                border: '1px solid var(--caelus-border-strong)',
+                background: 'rgba(15, 25, 45, 0.84)',
+                color: 'var(--caelus-ink-primary)',
                 fontSize: '11.5px',
                 fontFamily: 'var(--font-mono)',
               }}
@@ -159,9 +159,9 @@ export const AgencyScorecardView: React.FC<AgencyScorecardViewProps> = ({ agency
               fontWeight: 600,
               padding: '3px 8px',
               borderRadius: '4px',
-              background: '#F8FAFC',
-              border: '1px solid #CBD5E1',
-              color: '#1E3A8A',
+              background: 'rgba(15, 25, 45, 0.84)',
+              border: '1px solid var(--caelus-border-strong)',
+              color: 'var(--caelus-accent-cyan)',
             }}
           >
             {t('agency.statusLabel')}: {tCode(errorCode || status)}
@@ -170,11 +170,11 @@ export const AgencyScorecardView: React.FC<AgencyScorecardViewProps> = ({ agency
       </div>
 
       {!scorecard ? (
-        <div style={{ padding: '14px', background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '6px' }}>
+        <div style={{ padding: '14px', background: 'rgba(15, 25, 45, 0.72)', border: '1px solid var(--caelus-border-subtle)', borderRadius: '6px' }}>
           <div style={{ fontSize: '13px', fontWeight: 700, marginBottom: '4px' }}>
             {t('agency.scorecardUnavailableTitle')}
           </div>
-          <div style={{ fontSize: '12px', color: '#475569' }}>
+          <div style={{ fontSize: '12px', color: 'var(--caelus-ink-secondary)' }}>
             {t('agency.scorecardUnavailableBody')}
           </div>
         </div>
@@ -189,8 +189,8 @@ export const AgencyScorecardView: React.FC<AgencyScorecardViewProps> = ({ agency
               key={axis.key}
               data-testid={`scorecard-axis-${axis.key}`}
               style={{
-                background: axis.key === 'composite' ? '#EFF6FF' : '#F8FAFC',
-                border: axis.key === 'composite' ? '1px solid #1E3A8A' : '1px solid #E2E8F0',
+                background: axis.key === 'composite' ? 'rgba(56, 189, 248, 0.14)' : 'rgba(15, 25, 45, 0.72)',
+                border: axis.key === 'composite' ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid var(--caelus-border-subtle)',
                 borderRadius: '6px',
                 padding: '10px 12px',
                 display: 'flex',
@@ -198,21 +198,21 @@ export const AgencyScorecardView: React.FC<AgencyScorecardViewProps> = ({ agency
                 gap: '6px',
               }}
             >
-              <div style={{ fontSize: '11px', fontWeight: 600, color: '#475569' }}>{axis.label}</div>
+              <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--caelus-ink-secondary)' }}>{axis.label}</div>
               <div
                 className="caelus-mono-num"
-                style={{ fontSize: '20px', fontWeight: 700, color: axis.key === 'composite' ? '#1E3A8A' : '#0F172A' }}
+                style={{ fontSize: '20px', fontWeight: 700, color: axis.key === 'composite' ? '#38BDF8' : 'var(--caelus-ink-primary)' }}
               >
                 {axis.value !== null
                   ? fmtNum(axis.value, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
                   : '—'}
               </div>
-              <div style={{ height: '5px', background: '#E2E8F0', borderRadius: '999px', overflow: 'hidden' }}>
+              <div style={{ height: '5px', background: 'rgba(148, 179, 214, 0.16)', borderRadius: '999px', overflow: 'hidden' }}>
                 <div
                   style={{
                     width: `${pct}%`,
                     height: '100%',
-                    background: '#1E3A8A',
+                    background: '#38BDF8',
                   }}
                 />
               </div>
@@ -228,26 +228,26 @@ export const AgencyScorecardView: React.FC<AgencyScorecardViewProps> = ({ agency
           gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
           gap: '10px',
           paddingTop: '10px',
-          borderTop: '1px solid #E2E8F0',
+          borderTop: '1px solid var(--caelus-border-subtle)',
           fontSize: '11.5px',
-          color: '#475569',
+          color: 'var(--caelus-ink-muted)',
         }}
       >
         <div>
           <div style={{ fontWeight: 600 }}>{t('agency.methodologyVersion')}</div>
-          <div className="caelus-mono-num" style={{ color: '#0F172A', marginTop: '2px' }}>
+          <div className="caelus-mono-num" style={{ color: 'var(--caelus-ink-primary)', marginTop: '2px' }}>
             {scorecard?.methodology_version ?? '—'}
           </div>
         </div>
         <div>
           <div style={{ fontWeight: 600 }}>{t('agency.calculatedAt')}</div>
-          <div className="caelus-mono-num" style={{ color: '#0F172A', marginTop: '2px' }}>
+          <div className="caelus-mono-num" style={{ color: 'var(--caelus-ink-primary)', marginTop: '2px' }}>
             {fmtUtc(scorecard?.calculated_at_utc)}
           </div>
         </div>
         <div>
           <div style={{ fontWeight: 600 }}>{t('agency.sourceProvenance')}</div>
-          <div className="caelus-mono-num" style={{ color: '#0F172A', marginTop: '2px' }}>
+          <div className="caelus-mono-num" style={{ color: 'var(--caelus-ink-primary)', marginTop: '2px' }}>
             {scorecard && scorecard.source_provenance.length > 0
               ? scorecard.source_provenance.map((h) => h.slice(0, 12)).join(', ')
               : '—'}

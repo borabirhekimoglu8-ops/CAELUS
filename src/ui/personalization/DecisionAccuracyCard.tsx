@@ -170,9 +170,10 @@ export const DecisionAccuracyCard: React.FC<DecisionAccuracyCardProps> = ({
     <section
       data-testid="decision-accuracy-card"
       style={{
-        background: '#07131C',
-        color: '#F0ECE2',
-        border: '1px solid #3B4A59',
+        background: 'rgba(15, 25, 45, 0.72)',
+        backdropFilter: 'blur(12px)',
+        color: '#F1F5F9',
+        border: '1px solid rgba(148, 179, 214, 0.16)',
         borderRadius: '10px',
         padding: '16px',
         fontVariantNumeric: 'tabular-nums',
@@ -183,12 +184,12 @@ export const DecisionAccuracyCard: React.FC<DecisionAccuracyCardProps> = ({
     >
       <header style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Award size={18} color="#E5CE9F" />
+          <Award size={18} color="#38BDF8" />
           <div>
-            <h3 style={{ margin: 0, fontSize: '15px', color: '#F0ECE2' }}>
+            <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
               Kişisel Karar Hafızası &amp; Tahmin Karnesi
             </h3>
-            <div style={{ fontSize: '11.5px', color: '#CFCFCF' }}>
+            <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
               Tahmin edilen vs gerçekleşen finansal etki ve kişisel sapma kalibrasyonu
             </div>
           </div>
@@ -198,9 +199,9 @@ export const DecisionAccuracyCard: React.FC<DecisionAccuracyCardProps> = ({
           style={{
             padding: '4px 10px',
             borderRadius: '6px',
-            background: '#030A0E',
-            border: '1px solid #B4996F',
-            color: '#E5CE9F',
+            background: 'rgba(56, 189, 248, 0.14)',
+            border: '1px solid rgba(56, 189, 248, 0.35)',
+            color: '#7DD3FC',
             fontSize: '11.5px',
             fontWeight: 700,
           }}
@@ -210,46 +211,46 @@ export const DecisionAccuracyCard: React.FC<DecisionAccuracyCardProps> = ({
       </header>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
-        <div style={{ background: '#030A0E', padding: '11px', borderRadius: '8px', borderTop: '3px solid #0C539B' }}>
-          <div style={{ fontSize: '11px', color: '#CFCFCF', display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <Target size={12} color="#E5CE9F" /> Kişisel İsabet Oranı (±%15)
+        <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '11px', borderRadius: '8px', borderTop: '3px solid #38BDF8' }}>
+          <div style={{ fontSize: '11px', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <Target size={12} color="#38BDF8" /> Kişisel İsabet Oranı (±%15)
           </div>
-          <div data-testid="decision-hit-rate" style={{ fontSize: '20px', fontWeight: 700, color: '#E5CE9F', marginTop: '4px' }}>
+          <div data-testid="decision-hit-rate" style={{ fontSize: '20px', fontWeight: 700, color: '#F1F5F9', marginTop: '4px' }}>
             %{metrics.hitRatePct}
           </div>
-          <div style={{ fontSize: '10.5px', color: '#CFCFCF' }}>
+          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>
             {metrics.hitCount} / {metrics.totalDecisions} karar isabetli
           </div>
         </div>
 
-        <div style={{ background: '#030A0E', padding: '11px', borderRadius: '8px', borderTop: '3px solid #B4996F' }}>
-          <div style={{ fontSize: '11px', color: '#CFCFCF' }}>Ortalama Mutlak Hata</div>
-          <div style={{ fontSize: '20px', fontWeight: 700, color: '#F0ECE2', marginTop: '4px' }}>
+        <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '11px', borderRadius: '8px', borderTop: '3px solid #6366F1' }}>
+          <div style={{ fontSize: '11px', color: '#94A3B8' }}>Ortalama Mutlak Hata</div>
+          <div style={{ fontSize: '20px', fontWeight: 700, color: '#F1F5F9', marginTop: '4px' }}>
             %{metrics.meanAbsoluteErrorPct}
           </div>
-          <div style={{ fontSize: '10.5px', color: '#CFCFCF' }}>Tüm değerlendirilen kararlar</div>
+          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>Tüm değerlendirilen kararlar</div>
         </div>
 
-        <div style={{ background: '#030A0E', padding: '11px', borderRadius: '8px', borderTop: '3px solid #8F2916' }}>
-          <div style={{ fontSize: '11px', color: '#CFCFCF', display: 'flex', alignItems: 'center', gap: '4px' }}>
-            {metrics.meanSignedBiasEur >= 0 ? <TrendingUp size={12} color="#E5CE9F" /> : <TrendingDown size={12} color="#E5CE9F" />}
+        <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '11px', borderRadius: '8px', borderTop: '3px solid #34D399' }}>
+          <div style={{ fontSize: '11px', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '4px' }}>
+            {metrics.meanSignedBiasEur >= 0 ? <TrendingUp size={12} color="#34D399" /> : <TrendingDown size={12} color="#F87171" />}
             Ortalama Yönlü Sapma
           </div>
-          <div style={{ fontSize: '20px', fontWeight: 700, color: '#E5CE9F', marginTop: '4px' }}>
+          <div style={{ fontSize: '20px', fontWeight: 700, color: metrics.meanSignedBiasEur >= 0 ? '#34D399' : '#FCA5A5', marginTop: '4px' }}>
             {metrics.meanSignedBiasEur >= 0 ? '+' : ''}
             {metrics.meanSignedBiasEur.toLocaleString('tr-TR')} €
           </div>
-          <div style={{ fontSize: '10.5px', color: '#CFCFCF' }}>Gerçekleşen − Tahmin</div>
+          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>Gerçekleşen − Tahmin</div>
         </div>
       </div>
 
-      <div style={{ background: '#030A0E', borderLeft: '3px solid #B4996F', padding: '10px 12px', borderRadius: '6px', fontSize: '12px', color: '#F0ECE2' }}>
+      <div style={{ background: 'rgba(11, 20, 38, 0.84)', borderLeft: '3px solid #38BDF8', padding: '10px 12px', borderRadius: '6px', fontSize: '12px', color: '#CBD5E1' }}>
         {metrics.coachingAdviceTr}
       </div>
 
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
         <thead>
-          <tr style={{ borderBottom: '1px solid #3B4A59', color: '#E5CE9F', textAlign: 'left' }}>
+          <tr style={{ borderBottom: '1px solid rgba(148, 179, 214, 0.20)', color: '#94A3B8', textAlign: 'left' }}>
             <th style={{ padding: '6px' }}>Karar</th>
             <th style={{ padding: '6px', textAlign: 'right' }}>Tahmin</th>
             <th style={{ padding: '6px', textAlign: 'right' }}>Gerçekleşen</th>
@@ -260,18 +261,18 @@ export const DecisionAccuracyCard: React.FC<DecisionAccuracyCardProps> = ({
           {records.map((r) => {
             const diff = r.actualNetImpactEur - r.predictedNetImpactEur;
             return (
-              <tr key={r.id} style={{ borderBottom: '1px solid #1E2D3D' }}>
-                <td style={{ padding: '6px', color: '#F0ECE2' }}>
+              <tr key={r.id} style={{ borderBottom: '1px solid rgba(148, 179, 214, 0.12)' }}>
+                <td style={{ padding: '6px', color: '#F1F5F9' }}>
                   <div>{r.titleTr}</div>
-                  <div style={{ fontSize: '10.5px', color: '#CFCFCF' }}>{r.dateIso} • {r.category} • {r.corridorCode}</div>
+                  <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>{r.dateIso} • {r.category} • {r.corridorCode}</div>
                 </td>
-                <td style={{ padding: '6px', textAlign: 'right', color: '#CFCFCF' }}>
+                <td style={{ padding: '6px', textAlign: 'right', color: '#CBD5E1' }}>
                   {r.predictedNetImpactEur.toLocaleString('tr-TR')} €
                 </td>
-                <td style={{ padding: '6px', textAlign: 'right', color: '#F0ECE2', fontWeight: 600 }}>
+                <td style={{ padding: '6px', textAlign: 'right', color: '#F1F5F9', fontWeight: 600 }}>
                   {r.actualNetImpactEur.toLocaleString('tr-TR')} €
                 </td>
-                <td style={{ padding: '6px', textAlign: 'right', color: '#E5CE9F', fontWeight: 700 }}>
+                <td style={{ padding: '6px', textAlign: 'right', color: diff >= 0 ? '#34D399' : '#FCA5A5', fontWeight: 700 }}>
                   {diff >= 0 ? '+' : ''}
                   {diff.toLocaleString('tr-TR')} €
                 </td>
@@ -288,21 +289,21 @@ export const DecisionAccuracyCard: React.FC<DecisionAccuracyCardProps> = ({
           value={titleInput}
           onChange={(e) => setTitleInput(e.target.value)}
           placeholder="Yeni karar başlığı (örn. Temmuz erken bilet artışı)"
-          style={{ background: '#030A0E', color: '#F0ECE2', border: '1px solid #3B4A59', borderRadius: '6px', padding: '7px 9px', fontSize: '12px' }}
+          style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '7px 9px', fontSize: '12px' }}
         />
         <input
           type="number"
           value={predInput}
           onChange={(e) => setPredInput(e.target.value)}
           aria-label="Tahmin EUR"
-          style={{ background: '#030A0E', color: '#F0ECE2', border: '1px solid #3B4A59', borderRadius: '6px', padding: '7px 9px', fontSize: '12px' }}
+          style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '7px 9px', fontSize: '12px' }}
         />
         <input
           type="number"
           value={actInput}
           onChange={(e) => setActInput(e.target.value)}
           aria-label="Gerçekleşen EUR"
-          style={{ background: '#030A0E', color: '#F0ECE2', border: '1px solid #3B4A59', borderRadius: '6px', padding: '7px 9px', fontSize: '12px' }}
+          style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '7px 9px', fontSize: '12px' }}
         />
         <button
           type="submit"
@@ -311,9 +312,9 @@ export const DecisionAccuracyCard: React.FC<DecisionAccuracyCardProps> = ({
             display: 'inline-flex',
             alignItems: 'center',
             gap: '5px',
-            background: '#0C539B',
+            background: 'var(--caelus-accent-btn-gradient)',
             color: '#F8FAFC',
-            border: 'none',
+            border: '1px solid rgba(56, 189, 248, 0.45)',
             borderRadius: '6px',
             padding: '7px 12px',
             fontSize: '12px',

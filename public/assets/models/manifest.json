@@ -1,0 +1,200 @@
+{
+  "schemaVersion": "2.0.0",
+  "pipeline": "EXT_meshopt_compression + KHR_mesh_quantization + KHR_texture_basisu (KTX2)",
+  "wddmTargetMiB": 150,
+  "hlodTiersMeters": {
+    "lod0Max": 1500,
+    "lod1Max": 15000
+  },
+  "assets": [
+    {
+      "vesselClassId": 0,
+      "classKey": "ropax",
+      "label": "Mediterranean Ro-Pax Ferry",
+      "file": "/assets/models/ropax.glb",
+      "bytes": 38516,
+      "sha256": "fe9c143aa9894e6c2e16622b62ebbc4268b09e7a1d192cd02fb3139085a98511",
+      "glbAssetHash16": "fe9c143aa9894e6c2e16622b62ebbc42",
+      "loaMeters": 145,
+      "beamMeters": 23,
+      "draftMeters": 5.6,
+      "waterlineY": 0,
+      "lod0Triangles": 3040,
+      "lod1Triangles": 364,
+      "maxTriBudget": 25000,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ],
+      "hlod": {
+        "lod0MaxMeters": 1500,
+        "lod1MaxMeters": 15000,
+        "lod2Mode": "SDF_VECTOR_CHEVRON",
+        "simplifyRatio": 0.65
+      }
+    },
+    {
+      "vesselClassId": 1,
+      "classKey": "hsc_catamaran",
+      "label": "High-Speed Wave-Piercing Catamaran",
+      "file": "/assets/models/hsc_catamaran.glb",
+      "bytes": 41040,
+      "sha256": "bf91b26d7267a1ffee0046cd5773c04c765b28cc65a7ea0604f6a7b10c27d16e",
+      "glbAssetHash16": "bf91b26d7267a1ffee0046cd5773c04c",
+      "loaMeters": 72,
+      "beamMeters": 17.5,
+      "draftMeters": 2.4,
+      "waterlineY": 0,
+      "lod0Triangles": 3416,
+      "lod1Triangles": 432,
+      "maxTriBudget": 25000,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ],
+      "hlod": {
+        "lod0MaxMeters": 1500,
+        "lod1MaxMeters": 15000,
+        "lod2Mode": "SDF_VECTOR_CHEVRON",
+        "simplifyRatio": 0.65
+      }
+    },
+    {
+      "vesselClassId": 2,
+      "classKey": "cargo_general",
+      "label": "General Cargo Coaster",
+      "file": "/assets/models/cargo_general.glb",
+      "bytes": 32340,
+      "sha256": "661ba035fa55e743c98d595309cdfd8497b1fbba366a84c0038831b6109582b9",
+      "glbAssetHash16": "661ba035fa55e743c98d595309cdfd84",
+      "loaMeters": 118,
+      "beamMeters": 18.2,
+      "draftMeters": 6.8,
+      "waterlineY": 0,
+      "lod0Triangles": 2152,
+      "lod1Triangles": 300,
+      "maxTriBudget": 15000,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ],
+      "hlod": {
+        "lod0MaxMeters": 1500,
+        "lod1MaxMeters": 15000,
+        "lod2Mode": "SDF_VECTOR_CHEVRON",
+        "simplifyRatio": 0.65
+      }
+    },
+    {
+      "vesselClassId": 3,
+      "classKey": "tanker",
+      "label": "IMO II Product / Chemical Tanker",
+      "file": "/assets/models/tanker.glb",
+      "bytes": 30376,
+      "sha256": "6e150c3c3d59bc35ef97d115e2b53fa67d811e42fa84a294e40f72b3608b170d",
+      "glbAssetHash16": "6e150c3c3d59bc35ef97d115e2b53fa6",
+      "loaMeters": 158,
+      "beamMeters": 26,
+      "draftMeters": 9.2,
+      "waterlineY": 0,
+      "lod0Triangles": 1960,
+      "lod1Triangles": 300,
+      "maxTriBudget": 15000,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ],
+      "hlod": {
+        "lod0MaxMeters": 1500,
+        "lod1MaxMeters": 15000,
+        "lod2Mode": "SDF_VECTOR_CHEVRON",
+        "simplifyRatio": 0.65
+      }
+    },
+    {
+      "vesselClassId": 4,
+      "classKey": "container",
+      "label": "Mediterranean Container Feeder",
+      "file": "/assets/models/container.glb",
+      "bytes": 30948,
+      "sha256": "b29f796bc22cfc3ee40a265795fd8ed1e5afde88b166804880f6434525bdd4ba",
+      "glbAssetHash16": "b29f796bc22cfc3ee40a265795fd8ed1",
+      "loaMeters": 168,
+      "beamMeters": 25.4,
+      "draftMeters": 8.8,
+      "waterlineY": 0,
+      "lod0Triangles": 1960,
+      "lod1Triangles": 340,
+      "maxTriBudget": 15000,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ],
+      "hlod": {
+        "lod0MaxMeters": 1500,
+        "lod1MaxMeters": 15000,
+        "lod2Mode": "SDF_VECTOR_CHEVRON",
+        "simplifyRatio": 0.65
+      }
+    },
+    {
+      "vesselClassId": 5,
+      "classKey": "offshore_tug",
+      "label": "Harbor Escort & ASD Tug",
+      "file": "/assets/models/offshore_tug.glb",
+      "bytes": 29140,
+      "sha256": "26e321e1f91a475cb2633b7efccb5163e4a9c15fa8c2ae37c776e66cbe3c444d",
+      "glbAssetHash16": "26e321e1f91a475cb2633b7efccb5163",
+      "loaMeters": 34,
+      "beamMeters": 11.4,
+      "draftMeters": 4.6,
+      "waterlineY": 0,
+      "lod0Triangles": 1792,
+      "lod1Triangles": 236,
+      "maxTriBudget": 15000,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ],
+      "hlod": {
+        "lod0MaxMeters": 1500,
+        "lod1MaxMeters": 15000,
+        "lod2Mode": "SDF_VECTOR_CHEVRON",
+        "simplifyRatio": 0.65
+      }
+    },
+    {
+      "vesselClassId": 6,
+      "classKey": "ferry",
+      "label": "Coastal Passenger Ferry",
+      "file": "/assets/models/ferry.glb",
+      "bytes": 38516,
+      "sha256": "fe9c143aa9894e6c2e16622b62ebbc4268b09e7a1d192cd02fb3139085a98511",
+      "glbAssetHash16": "fe9c143aa9894e6c2e16622b62ebbc42",
+      "loaMeters": 145,
+      "beamMeters": 23,
+      "draftMeters": 5.6,
+      "waterlineY": 0,
+      "lod0Triangles": 3040,
+      "lod1Triangles": 364,
+      "maxTriBudget": 25000,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ],
+      "hlod": {
+        "lod0MaxMeters": 1500,
+        "lod1MaxMeters": 15000,
+        "lod2Mode": "SDF_VECTOR_CHEVRON",
+        "simplifyRatio": 0.65
+      }
+    }
+  ]
+}

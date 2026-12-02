@@ -2,7 +2,7 @@
  * Lenovo ThinkPad X1 Yoga (Intel Iris Xe) Tekil WebGL Bütçe Yöneticisi
  * Aynı anda en fazla 1 adet aktif 3B grafik bağlamına izin verir.
  */
-export type WebGLOwnerId = 'maplibre-deck' | 'ship-studio-360';
+export type WebGLOwnerId = 'maplibre-deck' | 'ship-studio-360' | 'fleet-studio-3d-room';
 
 interface ActiveRegistration {
   owner: WebGLOwnerId;

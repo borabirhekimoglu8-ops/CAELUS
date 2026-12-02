@@ -105,9 +105,10 @@ export const PromoTimingCalendar: React.FC<{
     <section
       data-testid="promo-timing-calendar"
       style={{
-        background: '#07131C',
-        color: '#F0ECE2',
-        border: '1px solid #3B4A59',
+        background: 'rgba(15, 25, 45, 0.72)',
+        backdropFilter: 'blur(12px)',
+        color: '#F1F5F9',
+        border: '1px solid rgba(148, 179, 214, 0.16)',
         borderRadius: '10px',
         padding: '16px',
         fontVariantNumeric: 'tabular-nums',
@@ -118,28 +119,28 @@ export const PromoTimingCalendar: React.FC<{
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <CalendarDays size={18} color="#E5CE9F" />
+          <CalendarDays size={18} color="#38BDF8" />
           <div>
-            <h3 style={{ margin: 0, fontSize: '15px', color: '#F0ECE2' }}>
+            <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
               Akıllı Kampanya Zamanlama Takvimi
             </h3>
-            <div style={{ fontSize: '11.5px', color: '#CFCFCF' }}>
+            <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
               %{thresholdPct} altı doluluk pencerelerinde hedefli paket ve indirim takvimi
             </div>
           </div>
         </div>
         <div style={{ textAlign: 'right', fontSize: '11.5px' }}>
-          <div data-testid="promo-flagged-count" style={{ color: '#E5CE9F', fontWeight: 700 }}>
+          <div data-testid="promo-flagged-count" style={{ color: '#38BDF8', fontWeight: 700 }}>
             {flaggedCount} Kampanya Fırsatı
           </div>
-          <div style={{ color: '#CFCFCF' }}>
+          <div style={{ color: '#34D399' }}>
             Potansiyel Ek Gelir: +{totalIncrementalEur.toLocaleString('tr-TR')} €
           </div>
         </div>
       </div>
 
-      <label style={{ fontSize: '11.5px', color: '#CFCFCF', display: 'flex', alignItems: 'center', gap: '10px' }}>
-        <span>Kampanya Tetikleme Doluluk Eşiği: <strong style={{ color: '#E5CE9F' }}>%{thresholdPct}</strong></span>
+      <label style={{ fontSize: '11.5px', color: '#CBD5E1', display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <span>Kampanya Tetikleme Doluluk Eşiği: <strong style={{ color: '#F1F5F9' }}>%{thresholdPct}</strong></span>
         <input
           type="range"
           min={40}
@@ -147,6 +148,7 @@ export const PromoTimingCalendar: React.FC<{
           step={5}
           value={thresholdPct}
           onChange={(e) => setThresholdPct(Number(e.target.value))}
+          style={{ accentColor: '#38BDF8' }}
         />
       </label>
 
@@ -156,29 +158,29 @@ export const PromoTimingCalendar: React.FC<{
             key={`${rec.slot.dateIso}-${rec.slot.departureTime}`}
             data-testid={rec.needsPromo ? 'promo-slot-flagged' : 'promo-slot-healthy'}
             style={{
-              background: '#030A0E',
-              border: `1px solid ${rec.needsPromo ? '#B4996F' : '#2A3A4A'}`,
-              borderTop: `3px solid ${rec.needsPromo ? '#B9331C' : '#0C539B'}`,
+              background: 'rgba(11, 20, 38, 0.84)',
+              border: `1px solid ${rec.needsPromo ? 'rgba(56, 189, 248, 0.4)' : 'rgba(148, 179, 214, 0.16)'}`,
+              borderTop: `3px solid ${rec.needsPromo ? '#F87171' : '#38BDF8'}`,
               borderRadius: '8px',
               padding: '9px',
             }}
           >
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#CFCFCF' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: '#94A3B8' }}>
               <span>{rec.slot.dateIso.slice(5)} ({rec.slot.dayLabelTr})</span>
               <span>{rec.slot.departureTime}</span>
             </div>
-            <div style={{ fontSize: '16px', fontWeight: 700, color: '#E5CE9F', margin: '4px 0' }}>
+            <div style={{ fontSize: '16px', fontWeight: 700, color: '#F1F5F9', margin: '4px 0' }}>
               %{rec.slot.projectedLoadPct} Doluluk
             </div>
             {rec.slot.holidayNameTr && (
-              <div style={{ fontSize: '10px', color: '#E5CE9F', marginBottom: '4px' }}>
+              <div style={{ fontSize: '10px', color: '#38BDF8', marginBottom: '4px' }}>
                 ★ {rec.slot.holidayNameTr}
               </div>
             )}
-            <div style={{ fontSize: '10.5px', color: '#F0ECE2', lineHeight: 1.35 }}>
+            <div style={{ fontSize: '10.5px', color: '#CBD5E1', lineHeight: 1.35 }}>
               {rec.needsPromo ? (
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                  <Tag size={11} color="#E5CE9F" /> {rec.recommendedOfferTypeTr} ({rec.recommendedPromoFareEur} €)
+                  <Tag size={11} color="#38BDF8" /> {rec.recommendedOfferTypeTr} ({rec.recommendedPromoFareEur} €)
                 </span>
               ) : (
                 rec.recommendedOfferTypeTr

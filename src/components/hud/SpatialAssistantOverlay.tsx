@@ -1,0 +1,749 @@
+import React, { useState } from 'react';
+import {
+  AlertTriangle,
+  Camera,
+  Clock,
+  Crosshair,
+  HelpCircle,
+  Layers,
+  Lock,
+  ShieldAlert,
+  Unlock,
+  X,
+} from 'lucide-react';
+import {
+  formatIntentIdShort,
+  formatLedgerSealShort,
+  type EphemeralSpatialLayerRecord,
+  type ParsedSpatialIntentOutcome,
+  type SpatialContextLock,
+} from '../../assistant/spatialIntentEngine';
+import { fixedBytesToHex } from '../../contracts/ipcArrowContract';
+import type { ComputedSeaRoute } from '../../routing/maritimeSeaRouter';
+import type { VerifiedImoVessel } from '../../data/imoVesselsRegistry';
+
+interface SpatialAssistantOverlayProps {
+  route: ComputedSeaRoute;
+  vessel: VerifiedImoVessel | null;
+  contextLock: SpatialContextLock;
+  onToggleContextLock: () => void;
+  onSubmitQuery: (query: string) => void;
+  activeEphemeralLayer: EphemeralSpatialLayerRecord | null;
+  onClearEphemeralLayer: () => void;
+  lastOutcome: ParsedSpatialIntentOutcome | null;
+  crisisMode: boolean;
+  onToggleCrisisMode: () => void;
+  onOpenEmergencyCards: () => void;
+  onExportExecutiveBriefing: () => void;
+  onExportExecutiveBriefingPdf?: () => void;
+  onClearLockedEntity?: () => void;
+  blueprintCadMode: boolean;
+  onToggleBlueprintCad: () => void;
+  orbitLock: boolean;
+  onToggleOrbitLock: () => void;
+}
+
+const FROSTED_SURFACE: React.CSSProperties = {
+  background: 'rgba(15, 25, 45, 0.84)',
+  backdropFilter: 'blur(12px)',
+  WebkitBackdropFilter: 'blur(12px)',
+  border: '1px solid rgba(148, 179, 214, 0.16)',
+  borderRadius: '6px',
+  color: '#F1F5F9',
+};
+
+/**
+ * CAELUS NEON — Section C Spatial Assistant Bar, Crisis Triage Card & One-Click "Why?" Drawer
+ * Synchronized Deep Maritime Obsidian Frosted Navy HUD (WCAG AA/AAA).
+ */
+export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = ({
+  route,
+  vessel,
+  contextLock,
+  onToggleContextLock,
+  onSubmitQuery,
+  activeEphemeralLayer,
+  onClearEphemeralLayer,
+  lastOutcome,
+  crisisMode,
+  onToggleCrisisMode,
+  onOpenEmergencyCards,
+  onExportExecutiveBriefing,
+  onExportExecutiveBriefingPdf,
+  onClearLockedEntity,
+  blueprintCadMode,
+  onToggleBlueprintCad,
+  orbitLock,
+  onToggleOrbitLock,
+}) => {
+  const [queryInput, setQueryInput] = useState('');
+  const [whyOpen, setWhyOpen] = useState(false);
+  const [noticeCopied, setNoticeCopied] = useState(false);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!queryInput.trim()) return;
+    onSubmitQuery(queryInput.trim());
+    setQueryInput('');
+  };
+
+  const minUkcMeters = vessel
+    ? Number((route.minChannelDepthMeters - vessel.draftMeters).toFixed(2))
+    : null;
+
+  const draftNoticeText = `VTS / KIYI EMNİYETİ TASLAK BİLDİRİMİ · ${new Date(contextLock.activeUtcMs)
+    .toISOString()
+    .slice(0, 19)} UTC · KORİDOR ${route.origin.unlocode}→${route.destination.unlocode} · GEMİ ${
+    vessel ? `${vessel.name} (IMO ${vessel.imo})` : 'ATANMADI'
+  } · ASGARİ UKC: ${minUkcMeters !== null ? `${minUkcMeters} m` : `${route.minChannelDepthMeters} m`} · SEFER İLERLEME %${Math.round(
+    contextLock.voyageProgress * 100
+  )}.`;
+
+  const handleCopyDraftNotice = () => {
+    try {
+      navigator.clipboard?.writeText(draftNoticeText);
+    } catch {
+      // clipboard optional in headless
+    }
+    setNoticeCopied(true);
+    setTimeout(() => setNoticeCopied(false), 1800);
+  };
+
+  return (
+    <>
+      {/* Item 60: Crisis Mode — Calm Zero-Clutter Triage Overlay */}
+      {crisisMode && (
+        <aside
+          data-testid="crisis-triage-panel"
+          role="region"
+          aria-label="Kriz Triyaj Paneli"
+          className="no-print"
+          style={{
+            ...FROSTED_SURFACE,
+            position: 'absolute',
+            top: '14px',
+            left: '14px',
+            zIndex: 28,
+            width: '360px',
+            maxWidth: 'calc(100% - 28px)',
+            borderColor: 'rgba(248, 113, 113, 0.55)',
+            padding: '12px 14px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <ShieldAlert size={15} color="#F87171" />
+              <span style={{ fontSize: '12px', fontWeight: 700, color: '#F87171', letterSpacing: '0.04em' }}>
+                KRİZ TRİYAJ MODU · SIFIR KARMAŞA
+              </span>
+            </div>
+            <button
+              type="button"
+              data-testid="crisis-mode-exit-btn"
+              onClick={onToggleCrisisMode}
+              className="caelus-btn-ghost"
+              style={{ padding: '2px 7px', fontSize: '10.5px' }}
+            >
+              ÇIKIŞ
+            </button>
+          </div>
+
+          <div
+            className="caelus-mono-num"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '1fr 1fr',
+              gap: '8px',
+              marginTop: '10px',
+              fontSize: '11px',
+            }}
+          >
+            <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid rgba(148, 179, 214, 0.16)', borderRadius: '4px', padding: '7px' }}>
+              <div style={{ fontSize: '9.5px', color: '#94A3B8' }}>AKTİF KORİDOR</div>
+              <div style={{ fontWeight: 700, color: '#F1F5F9', marginTop: '2px' }}>
+                {route.origin.unlocode} → {route.destination.unlocode}
+              </div>
+            </div>
+            <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid rgba(148, 179, 214, 0.16)', borderRadius: '4px', padding: '7px' }}>
+              <div style={{ fontSize: '9.5px', color: '#94A3B8' }}>ASGARİ UKC</div>
+              <div
+                style={{
+                  fontWeight: 700,
+                  marginTop: '2px',
+                  color: minUkcMeters !== null && minUkcMeters < 1.2 ? '#F87171' : '#34D399',
+                }}
+              >
+                {minUkcMeters !== null ? `${minUkcMeters} m` : `${route.minChannelDepthMeters} m KANAL`}
+              </div>
+            </div>
+          </div>
+
+          {/* Item 60: Top 3 Prioritized Crisis Actions */}
+          <div style={{ fontSize: '9.5px', fontWeight: 700, color: '#94A3B8', marginTop: '10px', letterSpacing: '0.06em' }}>
+            ÖNCELİKLİ 3 EYLEM
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', marginTop: '5px' }}>
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <button
+                type="button"
+                data-testid="crisis-show-cpa-btn"
+                onClick={() => onSubmitQuery('CPA vektörleri')}
+                style={{
+                  flex: 1,
+                  padding: '6px 8px',
+                  borderRadius: '4px',
+                  border: '1px solid rgba(248, 113, 113, 0.5)',
+                  background: '#991B1B',
+                  color: '#F8FAFC',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                1. CPA / TCPA Odakla
+              </button>
+              <button
+                type="button"
+                data-testid="crisis-open-sopep-btn"
+                onClick={onOpenEmergencyCards}
+                className="caelus-btn-ghost"
+                style={{
+                  flex: 1,
+                  padding: '6px 8px',
+                  borderRadius: '4px',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                2. SOPEP / SAR Kartları
+              </button>
+            </div>
+            <button
+              type="button"
+              data-testid="crisis-export-briefing-btn"
+              onClick={onExportExecutiveBriefingPdf ?? onExportExecutiveBriefing}
+              className="caelus-btn-ghost"
+              style={{
+                width: '100%',
+                padding: '6px 8px',
+                borderRadius: '4px',
+                borderColor: 'rgba(56, 189, 248, 0.4)',
+                color: '#7DD3FC',
+                fontSize: '11px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              3. Kriz Brifing Raporu İndir (PNG/PDF)
+            </button>
+          </div>
+
+          {/* Item 60: Draft Emergency Notice (VTS / NAVTEX / Coastal Safety) */}
+          <div
+            data-testid="crisis-draft-notice"
+            style={{
+              marginTop: '9px',
+              background: 'rgba(11, 20, 38, 0.84)',
+              border: '1px solid rgba(148, 179, 214, 0.16)',
+              borderRadius: '4px',
+              padding: '7px 8px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+              <span style={{ fontSize: '9.5px', fontWeight: 700, color: '#F1F5F9', letterSpacing: '0.05em' }}>
+                TASLAK VTS / NAVTEX BİLDİRİMİ
+              </span>
+              <button
+                type="button"
+                data-testid="crisis-copy-notice-btn"
+                onClick={handleCopyDraftNotice}
+                className="caelus-btn-ghost"
+                style={{
+                  padding: '1px 6px',
+                  fontSize: '9.5px',
+                  fontWeight: 600,
+                  borderRadius: '3px',
+                  color: '#38BDF8',
+                  cursor: 'pointer',
+                }}
+              >
+                {noticeCopied ? 'Kopyalandı' : 'Metni Kopyala'}
+              </button>
+            </div>
+            <div
+              className="caelus-mono-num"
+              style={{ fontSize: '10px', color: '#CBD5E1', lineHeight: 1.4, whiteSpace: 'normal' }}
+            >
+              {draftNoticeText}
+            </div>
+          </div>
+        </aside>
+      )}
+
+      {/* Items 55, 56, 57, 58, 59, 61: Compact Frosted Navy Spatial Assistant Bar */}
+      {!crisisMode && (
+        <div
+          data-testid="spatial-assistant-bar"
+          className="no-print"
+          style={{
+            ...FROSTED_SURFACE,
+            position: 'absolute',
+            top: '12px',
+            left: '14px',
+            zIndex: 21,
+            width: '408px',
+            maxWidth: 'calc(100% - 460px)',
+            padding: '7px 9px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+          }}
+        >
+          <form onSubmit={handleSubmit} style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+            <Clock size={13} color="#38BDF8" style={{ flexShrink: 0 }} />
+            <input
+              type="text"
+              data-testid="spatial-nl-scrub-input"
+              aria-label="4B zaman kaydırma ve mekânsal komut"
+              value={queryInput}
+              onChange={(e) => setQueryInput(e.target.value)}
+              placeholder='4B komut: "30 dk ileri", "14:30 UTC", "CPA vektörleri", "koridor"...'
+              className="caelus-input"
+              style={{
+                flex: 1,
+                minWidth: 0,
+                padding: '4px 7px',
+                fontSize: '11px',
+              }}
+            />
+            <button
+              type="submit"
+              data-testid="spatial-nl-submit-btn"
+              className="caelus-btn-primary"
+              style={{
+                borderRadius: '4px',
+                padding: '4px 8px',
+                fontSize: '10.5px',
+                fontWeight: 600,
+                cursor: 'pointer',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              Uygula
+            </button>
+          </form>
+
+          {/* Compact Action Chips */}
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '4px' }}>
+            <button
+              type="button"
+              data-testid="spatial-context-lock-btn"
+              aria-pressed={contextLock.locked}
+              onClick={onToggleContextLock}
+              title="Mekânsal bağlamı aktif harita çerçevesi ve gemiye kilitle"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '3px',
+                padding: '2px 6px',
+                borderRadius: '4px',
+                border: `1px solid ${contextLock.locked ? 'rgba(56, 189, 248, 0.45)' : 'rgba(148, 179, 214, 0.2)'}`,
+                background: contextLock.locked ? 'var(--caelus-accent-btn-gradient)' : 'rgba(15, 25, 45, 0.72)',
+                color: contextLock.locked ? '#F8FAFC' : '#CBD5E1',
+                fontSize: '10px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              {contextLock.locked ? <Lock size={10} /> : <Unlock size={10} />}
+              <span>{contextLock.locked ? 'Bağlam Kilitli' : 'Bağlam'}</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="map-orbit-lock-btn"
+              aria-pressed={orbitLock}
+              onClick={onToggleOrbitLock}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '3px',
+                padding: '2px 6px',
+                borderRadius: '4px',
+                border: `1px solid ${orbitLock ? 'rgba(52, 211, 153, 0.45)' : 'rgba(148, 179, 214, 0.2)'}`,
+                background: orbitLock ? 'rgba(16, 185, 129, 0.22)' : 'rgba(15, 25, 45, 0.72)',
+                color: orbitLock ? '#34D399' : '#CBD5E1',
+                fontSize: '10px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <Crosshair size={10} />
+              <span>Takip</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="map-cad-mode-btn"
+              aria-pressed={blueprintCadMode}
+              onClick={onToggleBlueprintCad}
+              style={{
+                padding: '2px 6px',
+                borderRadius: '4px',
+                border: `1px solid ${blueprintCadMode ? 'rgba(56, 189, 248, 0.45)' : 'rgba(148, 179, 214, 0.2)'}`,
+                background: blueprintCadMode ? 'var(--caelus-accent-btn-gradient)' : 'rgba(15, 25, 45, 0.72)',
+                color: blueprintCadMode ? '#F8FAFC' : '#CBD5E1',
+                fontSize: '10px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              CAD
+            </button>
+
+            <button
+              type="button"
+              data-testid="spatial-ephemeral-layer-btn"
+              onClick={() =>
+                activeEphemeralLayer
+                  ? onClearEphemeralLayer()
+                  : onSubmitQuery('geçici emniyet koridoru katmanı')
+              }
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '3px',
+                padding: '2px 6px',
+                borderRadius: '4px',
+                border: `1px solid ${activeEphemeralLayer ? 'rgba(56, 189, 248, 0.45)' : 'rgba(148, 179, 214, 0.2)'}`,
+                background: activeEphemeralLayer ? 'var(--caelus-accent-btn-gradient)' : 'rgba(15, 25, 45, 0.72)',
+                color: activeEphemeralLayer ? '#F8FAFC' : '#CBD5E1',
+                fontSize: '10px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <Layers size={10} />
+              <span>{activeEphemeralLayer ? 'Katmanı Kaldır' : 'Geçici Katman'}</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="spatial-crisis-toggle-btn"
+              onClick={onToggleCrisisMode}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '3px',
+                padding: '2px 6px',
+                borderRadius: '4px',
+                border: '1px solid rgba(248, 113, 113, 0.45)',
+                background: 'rgba(239, 68, 68, 0.14)',
+                color: '#F87171',
+                fontSize: '10px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <AlertTriangle size={10} />
+              <span>Kriz</span>
+            </button>
+
+            <button
+              type="button"
+              data-testid="executive-briefing-export-btn"
+              onClick={onExportExecutiveBriefing}
+              title="Ölçek çubuğu, kuzey oku, lejant ve UTC damgalı PNG brifing çıktısı al"
+              className="caelus-btn-ghost"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '3px',
+                padding: '2px 6px',
+                borderRadius: '4px',
+                fontSize: '10px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <Camera size={10} />
+              <span>PNG</span>
+            </button>
+
+            {onExportExecutiveBriefingPdf && (
+              <button
+                type="button"
+                data-testid="executive-briefing-export-pdf-btn"
+                onClick={onExportExecutiveBriefingPdf}
+                title="Ölçek çubuğu, kuzey oku, lejant ve UTC damgalı PDF brifing çıktısı al"
+                className="caelus-btn-ghost"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '3px',
+                  padding: '2px 6px',
+                  borderRadius: '4px',
+                  fontSize: '10px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                <span>PDF</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              data-testid="why-explainability-btn"
+              onClick={() => setWhyOpen((v) => !v)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '3px',
+                padding: '2px 6px',
+                borderRadius: '4px',
+                border: `1px solid ${whyOpen ? 'rgba(56, 189, 248, 0.5)' : 'rgba(148, 179, 214, 0.24)'}`,
+                background: whyOpen ? 'var(--caelus-accent-btn-gradient)' : 'rgba(15, 25, 45, 0.72)',
+                color: whyOpen ? '#F8FAFC' : '#7DD3FC',
+                fontSize: '10px',
+                fontWeight: 700,
+                cursor: 'pointer',
+                marginLeft: 'auto',
+              }}
+            >
+              <HelpCircle size={10} />
+              <span>Kanıtı Göster</span>
+            </button>
+          </div>
+
+          {/* Item 58: Locked Entity Graph Subtree Pill */}
+          {contextLock.lockedEntity && (
+            <div
+              data-testid="spatial-locked-entity-pill"
+              className="caelus-mono-num"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '6px',
+                fontSize: '10px',
+                background: 'rgba(11, 20, 38, 0.84)',
+                border: '1px solid rgba(56, 189, 248, 0.40)',
+                borderRadius: '4px',
+                padding: '3px 6px',
+                color: '#F1F5F9',
+              }}
+            >
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                KİLİTLİ DÜĞÜM: <strong>{contextLock.lockedEntity.label}</strong> ({contextLock.lockedEntity.kind})
+              </span>
+              {onClearLockedEntity && (
+                <button
+                  type="button"
+                  onClick={onClearLockedEntity}
+                  aria-label="Kilitli düğümü kaldır"
+                  style={{
+                    border: 'none',
+                    background: 'transparent',
+                    color: '#94A3B8',
+                    cursor: 'pointer',
+                    padding: 0,
+                  }}
+                >
+                  <X size={11} />
+                </button>
+              )}
+            </div>
+          )}
+
+          {lastOutcome && (
+            <div
+              data-testid="spatial-intent-feedback"
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '6px',
+                fontSize: '10.5px',
+                color: '#CBD5E1',
+                borderTop: '1px solid rgba(148, 179, 214, 0.14)',
+                paddingTop: '4px',
+              }}
+            >
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                {lastOutcome.summaryText}
+              </span>
+              <span
+                className="caelus-mono-num"
+                style={{
+                  fontSize: '9.5px',
+                  fontWeight: 700,
+                  color: lastOutcome.intent.z3_verdict === 'SAT' ? '#34D399' : '#F87171',
+                }}
+              >
+                {lastOutcome.intent.z3_verdict}
+              </span>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Item 61: One-Click "Why?" Explainability Drawer */}
+      {whyOpen && (
+        <aside
+          data-testid="why-explainability-drawer"
+          role="dialog"
+          aria-label="Karar Açıklanabilirlik Çekmecesi"
+          className="no-print"
+          style={{
+            ...FROSTED_SURFACE,
+            position: 'absolute',
+            top: '96px',
+            left: '14px',
+            zIndex: 29,
+            width: '380px',
+            maxWidth: 'calc(100% - 28px)',
+            maxHeight: 'calc(100% - 140px)',
+            overflowY: 'auto',
+            padding: '12px 14px',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+            <span style={{ fontSize: '12px', fontWeight: 700, color: '#F1F5F9' }}>
+              Neden? · Deterministik Karar Gerekçesi
+            </span>
+            <button
+              type="button"
+              data-testid="why-drawer-close-btn"
+              onClick={() => setWhyOpen(false)}
+              className="caelus-icon-btn"
+              aria-label="Açıklanabilirlik çekmecesini kapat"
+            >
+              <X size={13} />
+            </button>
+          </div>
+
+          {lastOutcome ? (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '11.5px' }}>
+              <div
+                className="caelus-mono-num"
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  padding: '6px 8px',
+                  background: 'rgba(11, 20, 38, 0.84)',
+                  border: '1px solid rgba(148, 179, 214, 0.16)',
+                  borderRadius: '4px',
+                  fontSize: '10.5px',
+                }}
+              >
+                <span>KISIT KARARI: <strong>{lastOutcome.intent.z3_verdict}</strong></span>
+                <span>EYLEM: {lastOutcome.intent.action_type}</span>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', color: '#F1F5F9', lineHeight: 1.45 }}>
+                {lastOutcome.rationaleLines.map((line, idx) => (
+                  <div key={idx} style={{ paddingLeft: '8px', borderLeft: '2px solid #38BDF8' }}>
+                    {line}
+                  </div>
+                ))}
+              </div>
+
+              {lastOutcome.intent.unsat_core_rule_ids.length > 0 && (
+                <div style={{ background: 'rgba(239, 68, 68, 0.14)', border: '1px solid rgba(248, 113, 113, 0.45)', borderRadius: '4px', padding: '7px' }}>
+                  <div style={{ fontSize: '10px', fontWeight: 700, color: '#F87171', marginBottom: '3px' }}>
+                    İHLAL EDİLEN KURAL ÇEKİRDEĞİ
+                  </div>
+                  <div className="caelus-mono-num" style={{ fontSize: '10px', color: '#F1F5F9' }}>
+                    {lastOutcome.intent.unsat_core_rule_ids.join(', ')}
+                  </div>
+                </div>
+              )}
+
+              {/* Item 61: Rule Verification Tree (SAT / UNSAT) */}
+              <div
+                data-testid="why-rule-tree"
+                style={{
+                  background: 'rgba(11, 20, 38, 0.84)',
+                  border: '1px solid rgba(148, 179, 214, 0.16)',
+                  borderRadius: '4px',
+                  padding: '7px 8px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '4px',
+                }}
+              >
+                <div style={{ fontSize: '9.5px', fontWeight: 700, color: '#94A3B8', letterSpacing: '0.05em' }}>
+                  KURAL DOĞRULAMA AĞACI (Z3)
+                </div>
+                {lastOutcome.evidence.ruleTree.map((node) => (
+                  <div
+                    key={node.ruleId}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'flex-start',
+                      gap: '6px',
+                      fontSize: '10px',
+                      borderLeft: `2px solid ${node.status === 'SAT' ? '#34D399' : '#F87171'}`,
+                      paddingLeft: '6px',
+                    }}
+                  >
+                    <div>
+                      <div style={{ fontWeight: 600, color: '#F1F5F9' }}>{node.label}</div>
+                      <div className="caelus-mono-num" style={{ fontSize: '9.5px', color: '#CBD5E1', whiteSpace: 'normal' }}>
+                        {node.metric}
+                      </div>
+                    </div>
+                    <span
+                      className="caelus-mono-num"
+                      style={{
+                        fontWeight: 700,
+                        fontSize: '9.5px',
+                        color: node.status === 'SAT' ? '#34D399' : '#F87171',
+                      }}
+                    >
+                      {node.status}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Item 61: Executed Read-Only SQL & Graph Query Trace + UTC Timestamp */}
+              <div
+                data-testid="why-sql-graph-trace"
+                className="caelus-mono-num"
+                style={{
+                  background: 'rgba(11, 20, 38, 0.84)',
+                  border: '1px solid rgba(148, 179, 214, 0.16)',
+                  borderRadius: '4px',
+                  padding: '7px',
+                  fontSize: '9.5px',
+                  color: '#CBD5E1',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '4px',
+                  whiteSpace: 'normal',
+                  wordBreak: 'break-word',
+                }}
+              >
+                <div><strong>UTC ZAMAN DAMGASI:</strong> {lastOutcome.evidence.timestampUtc}</div>
+                <div><strong>SQL SORGU İZİ:</strong> {lastOutcome.evidence.executedSqlQuery}</div>
+                <div><strong>GRAFİK SORGU İZİ:</strong> {lastOutcome.evidence.executedGraphQuery}</div>
+                <div>NİYET KİMLİĞİ: {formatIntentIdShort(lastOutcome.intent)}</div>
+                <div>ATIF DÜĞÜMLERİ: {lastOutcome.intent.cited_node_uids.map((u) => fixedBytesToHex(u).slice(0, 8)).join(', ')}</div>
+                <div>DEFTER MÜHRÜ (SHA-256): {formatLedgerSealShort(lastOutcome.intent)}…</div>
+              </div>
+            </div>
+          ) : (
+            <div style={{ fontSize: '11.5px', color: '#CBD5E1', lineHeight: 1.5 }}>
+              Henüz mekânsal asistan komutu çalıştırılmadı. Yukarıdaki alana bir zaman veya koridor komutu
+              yazdığınızda karar doğrulama durumu, atıf düğümleri ve SHA-256 denetim mührü burada görünür.
+            </div>
+          )}
+        </aside>
+      )}
+    </>
+  );
+};

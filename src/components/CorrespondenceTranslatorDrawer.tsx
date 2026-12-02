@@ -63,8 +63,8 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
       {/* Üst Hızlı Örnek EN / EL / FR E-posta Seçici & Dosya Yükleme */}
       <div
         style={{
-          background: '#030A0E',
-          border: '1px solid rgba(180, 153, 111, 0.28)',
+          background: 'rgba(15, 25, 45, 0.72)',
+          border: '1px solid var(--caelus-border-subtle)',
           borderRadius: '11px',
           padding: '12px',
           display: 'flex',
@@ -73,8 +73,8 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-          <span style={{ fontSize: '12px', fontWeight: 700, color: '#E5CE9F', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <Languages size={15} color="#B4996F" />
+          <span style={{ fontSize: '12px', fontWeight: 700, color: '#F1F5F9', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <Languages size={15} color="#38BDF8" />
             <span>EN / EL / FR Yazışma Çözümleyici</span>
           </span>
           <label
@@ -82,11 +82,11 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
               display: 'flex',
               alignItems: 'center',
               gap: '5px',
-              background: 'rgba(12, 83, 155, 0.25)',
-              border: '1px solid rgba(229, 206, 159, 0.4)',
+              background: 'rgba(56, 189, 248, 0.14)',
+              border: '1px solid rgba(56, 189, 248, 0.35)',
               borderRadius: '6px',
               padding: '4px 8px',
-              color: '#E5CE9F',
+              color: '#7DD3FC',
               fontSize: '10.5px',
               fontWeight: 600,
               cursor: 'pointer',
@@ -117,21 +117,21 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                background: '#07131C',
-                border: '1px solid rgba(180, 153, 111, 0.22)',
+                background: 'rgba(11, 20, 38, 0.84)',
+                border: '1px solid var(--caelus-border-subtle)',
                 borderRadius: '7px',
                 padding: '7px 10px',
-                color: '#CFCFCF',
+                color: '#F1F5F9',
                 fontSize: '11px',
                 cursor: 'pointer',
                 textAlign: 'left',
               }}
             >
               <span style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Mail size={12} color="#B4996F" />
+                <Mail size={12} color="#38BDF8" />
                 <span>{sample.labelTr}</span>
               </span>
-              <span style={{ color: '#E5CE9F', fontWeight: 600 }}>Çözümle →</span>
+              <span style={{ color: '#38BDF8', fontWeight: 600 }}>Çözümle →</span>
             </button>
           ))}
         </div>
@@ -143,11 +143,11 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
           onChange={(e) => setRawEmail(e.target.value)}
           placeholder="İngilizce, Yunanca veya Fransızca liman/acente/klas e-postasını yapıştırın veya pencereye sürükleyip bırakın..."
           style={{
-            background: '#07131C',
-            border: '1px solid rgba(12, 83, 155, 0.45)',
+            background: 'rgba(7, 13, 25, 0.88)',
+            border: '1px solid var(--caelus-border-strong)',
             borderRadius: '8px',
             padding: '8px 10px',
-            color: '#CFCFCF',
+            color: '#F1F5F9',
             fontSize: '11.5px',
             resize: 'vertical',
           }}
@@ -158,9 +158,9 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
           data-testid="correspondence-analyze-btn"
           onClick={() => runAnalysis(rawEmail)}
           style={{
-            background: '#0C539B',
-            color: '#E5CE9F',
-            border: 'none',
+            background: 'var(--caelus-accent-btn-gradient)',
+            color: '#F8FAFC',
+            border: '1px solid rgba(56, 189, 248, 0.45)',
             borderRadius: '8px',
             padding: '8px 12px',
             fontSize: '12px',
@@ -178,21 +178,21 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
           {/* 1. Türkçe Yönetici Özeti */}
           <div
             style={{
-              background: '#030A0E',
-              border: '1px solid rgba(12, 83, 155, 0.5)',
+              background: 'rgba(15, 25, 45, 0.72)',
+              border: '1px solid var(--caelus-border-subtle)',
               borderRadius: '10px',
               padding: '12px',
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-              <span style={{ fontSize: '12px', fontWeight: 700, color: '#E5CE9F' }}>
+              <span style={{ fontSize: '12px', fontWeight: 700, color: '#F1F5F9' }}>
                 1. Türkçe Yönetici Özeti
               </span>
-              <span style={{ fontSize: '10px', color: '#B4996F', fontWeight: 600 }}>
+              <span style={{ fontSize: '10px', color: '#38BDF8', fontWeight: 600 }}>
                 {latestResult.detectedLanguageLabelTr} • {latestResult.senderRoleTr}
               </span>
             </div>
-            <p style={{ fontSize: '11.5px', color: '#CFCFCF', margin: 0, lineHeight: 1.55 }}>
+            <p style={{ fontSize: '11.5px', color: '#CBD5E1', margin: 0, lineHeight: 1.55 }}>
               {latestResult.turkishExecutiveSummary}
             </p>
           </div>
@@ -200,14 +200,14 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
           {/* 2. Kritik Hukuki & Operasyonel Aksiyon Maddeleri */}
           <div
             style={{
-              background: '#030A0E',
-              border: '1px solid rgba(180, 153, 111, 0.28)',
+              background: 'rgba(15, 25, 45, 0.72)',
+              border: '1px solid var(--caelus-border-subtle)',
               borderRadius: '10px',
               padding: '12px',
             }}
           >
-            <div style={{ fontSize: '12px', fontWeight: 700, color: '#E5CE9F', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <AlertTriangle size={14} color="#B9331C" />
+            <div style={{ fontSize: '12px', fontWeight: 700, color: '#F1F5F9', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <AlertTriangle size={14} color="#F87171" />
               <span>2. Kritik Hukuki ve Operasyonel Aksiyonlar ({latestResult.actionItems.length})</span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '7px' }}>
@@ -215,19 +215,19 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
                 <div
                   key={act.id}
                   style={{
-                    background: '#07131C',
-                    borderLeft: `3px solid ${act.priority === 'Kritik' ? '#B9331C' : act.priority === 'Yüksek' ? '#B4996F' : '#0C539B'}`,
+                    background: 'rgba(11, 20, 38, 0.84)',
+                    borderLeft: `3px solid ${act.priority === 'Kritik' ? '#F87171' : '#38BDF8'}`,
                     borderRadius: '7px',
                     padding: '8px 10px',
                     fontSize: '11px',
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#E5CE9F', fontWeight: 700 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: '#F1F5F9', fontWeight: 700 }}>
                     <span>{act.category} • {act.priority}</span>
-                    <span style={{ color: '#B4996F' }}>{act.deadlineTr}</span>
+                    <span style={{ color: '#38BDF8' }}>{act.deadlineTr}</span>
                   </div>
-                  <div style={{ color: '#CFCFCF', marginTop: '3px', lineHeight: 1.45 }}>{act.actionTr}</div>
-                  <div style={{ color: '#ACACAC', fontSize: '10px', marginTop: '3px' }}>
+                  <div style={{ color: '#CBD5E1', marginTop: '3px', lineHeight: 1.45 }}>{act.actionTr}</div>
+                  <div style={{ color: '#94A3B8', fontSize: '10px', marginTop: '3px' }}>
                     Sorumlu: {act.ownerRoleTr}
                   </div>
                 </div>
@@ -238,14 +238,14 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
           {/* 3. Aynı Dilde Diplomatik Yanıt Taslağı */}
           <div
             style={{
-              background: '#030A0E',
-              border: '1px solid rgba(180, 153, 111, 0.34)',
+              background: 'rgba(15, 25, 45, 0.72)',
+              border: '1px solid var(--caelus-border-subtle)',
               borderRadius: '10px',
               padding: '12px',
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
-              <span style={{ fontSize: '12px', fontWeight: 700, color: '#E5CE9F' }}>
+              <span style={{ fontSize: '12px', fontWeight: 700, color: '#F1F5F9' }}>
                 3. Diplomatik Yanıt Taslağı ({latestResult.diplomaticReplyLang.toUpperCase()})
               </span>
               <button
@@ -255,9 +255,9 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
                   display: 'flex',
                   alignItems: 'center',
                   gap: '4px',
-                  background: '#0C539B',
-                  color: '#E5CE9F',
-                  border: 'none',
+                  background: 'var(--caelus-accent-btn-gradient)',
+                  color: '#F8FAFC',
+                  border: '1px solid rgba(56, 189, 248, 0.45)',
                   borderRadius: '6px',
                   padding: '4px 8px',
                   fontSize: '10.5px',
@@ -269,7 +269,7 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
                 <span>{copied ? 'Kopyalandı' : 'Yanıtı Kopyala'}</span>
               </button>
             </div>
-            <div style={{ fontSize: '11px', color: '#B4996F', marginBottom: '6px', fontWeight: 600 }}>
+            <div style={{ fontSize: '11px', color: '#38BDF8', marginBottom: '6px', fontWeight: 600 }}>
               Konu: {latestResult.diplomaticReplySubject}
             </div>
             <pre
@@ -279,8 +279,9 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
                 fontFamily: "'Inter', sans-serif",
                 fontSize: '11px',
                 lineHeight: 1.5,
-                color: '#CFCFCF',
-                background: '#07131C',
+                color: '#E2E8F0',
+                background: 'rgba(11, 20, 38, 0.84)',
+                border: '1px solid var(--caelus-border-subtle)',
                 padding: '9px 10px',
                 borderRadius: '7px',
               }}

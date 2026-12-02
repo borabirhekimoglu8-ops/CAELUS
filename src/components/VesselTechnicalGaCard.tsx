@@ -52,12 +52,13 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
         display: 'grid',
         gridTemplateColumns: compact ? '1fr' : 'minmax(300px, 1.05fr) minmax(360px, 1.35fr)',
         gap: '18px',
-        background: '#FFFFFF',
-        border: '1px solid #E2E8F0',
+        background: 'rgba(15, 25, 45, 0.78)',
+        backdropFilter: 'blur(12px)',
+        border: '1px solid rgba(148, 179, 214, 0.16)',
         borderRadius: '8px',
         padding: compact ? '14px' : '20px',
-        color: '#0F172A',
-        boxShadow: '0 8px 24px rgba(15, 23, 42, 0.08)',
+        color: '#F1F5F9',
+        boxShadow: 'none',
       }}
     >
       {/* Sol: Doğrulanmış IMO Gemi Fotoğrafı veya Teknik Silüet */}
@@ -67,9 +68,9 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
             position: 'relative',
             borderRadius: '6px',
             overflow: 'hidden',
-            border: '1px solid #CBD5E1',
+            border: '1px solid rgba(148, 179, 214, 0.22)',
             aspectRatio: '16 / 10',
-            background: '#F8FAFC',
+            background: '#0B1426',
           }}
         >
           {vessel.photoUrl ? (
@@ -92,8 +93,9 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
                     gap: '6px',
                     padding: '5px 10px',
                     borderRadius: '5px',
-                    background: 'rgba(15, 23, 42, 0.86)',
-                    color: '#FFFFFF',
+                    background: 'rgba(11, 20, 38, 0.90)',
+                    border: '1px solid rgba(148, 179, 214, 0.22)',
+                    color: '#F1F5F9',
                     fontSize: '11px',
                     fontWeight: 600,
                   }}
@@ -110,9 +112,9 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
                     inset: 'auto 10px 10px 10px',
                     padding: '4px 9px',
                     borderRadius: '4px',
-                    background: 'rgba(248, 250, 252, 0.92)',
-                    border: '1px solid #CBD5E1',
-                    color: '#475569',
+                    background: 'rgba(11, 20, 38, 0.90)',
+                    border: '1px solid rgba(148, 179, 214, 0.22)',
+                    color: '#CBD5E1',
                     fontSize: '10.5px',
                     fontWeight: 600,
                   }}
@@ -128,8 +130,9 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
               position: 'absolute',
               top: '10px',
               left: '10px',
-              background: '#0F172A',
-              color: '#FFFFFF',
+              background: 'rgba(9, 17, 33, 0.90)',
+              border: '1px solid rgba(148, 179, 214, 0.22)',
+              color: '#F1F5F9',
               padding: '3px 9px',
               borderRadius: '4px',
               fontSize: '11px',
@@ -147,9 +150,10 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
                 left: 0,
                 right: 0,
                 padding: '6px 10px',
-                background: 'rgba(15, 23, 42, 0.78)',
+                background: 'rgba(9, 17, 33, 0.88)',
+                borderTop: '1px solid rgba(148, 179, 214, 0.16)',
                 fontSize: '11px',
-                color: '#F8FAFC',
+                color: '#CBD5E1',
               }}
             >
               {vessel.photoAttribution} · {vessel.builder}
@@ -165,21 +169,21 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
             fontSize: '12px',
           }}
         >
-          <div style={{ background: '#F8FAFC', padding: '8px 10px', borderRadius: '6px', border: '1px solid #E2E8F0' }}>
-            <div style={{ color: '#475569', fontSize: '10.5px', fontWeight: 500 }}>Tam Boy (LOA)</div>
-            <div className="caelus-mono-num" style={{ color: '#0F172A', fontWeight: 700, marginTop: '2px' }}>
+          <div style={{ background: 'rgba(11, 20, 38, 0.78)', padding: '8px 10px', borderRadius: '6px', border: '1px solid rgba(148, 179, 214, 0.14)' }}>
+            <div style={{ color: '#94A3B8', fontSize: '10.5px', fontWeight: 500 }}>Tam Boy (LOA)</div>
+            <div className="caelus-mono-num" style={{ color: '#F1F5F9', fontWeight: 700, marginTop: '2px' }}>
               {loaStr}
             </div>
           </div>
-          <div style={{ background: '#F8FAFC', padding: '8px 10px', borderRadius: '6px', border: '1px solid #E2E8F0' }}>
-            <div style={{ color: '#475569', fontSize: '10.5px', fontWeight: 500 }}>Genişlik / Draft</div>
-            <div className="caelus-mono-num" style={{ color: '#0F172A', fontWeight: 600, marginTop: '2px' }}>
+          <div style={{ background: 'rgba(11, 20, 38, 0.78)', padding: '8px 10px', borderRadius: '6px', border: '1px solid rgba(148, 179, 214, 0.14)' }}>
+            <div style={{ color: '#94A3B8', fontSize: '10.5px', fontWeight: 500 }}>Genişlik / Draft</div>
+            <div className="caelus-mono-num" style={{ color: '#F1F5F9', fontWeight: 600, marginTop: '2px' }}>
               {beamStr} / {draftStr}
             </div>
           </div>
-          <div style={{ background: '#F8FAFC', padding: '8px 10px', borderRadius: '6px', border: '1px solid #E2E8F0' }}>
-            <div style={{ color: '#475569', fontSize: '10.5px', fontWeight: 500 }}>GT / Kapasite / Hız</div>
-            <div className="caelus-mono-num" style={{ color: '#0F172A', fontWeight: 600, marginTop: '2px' }}>
+          <div style={{ background: 'rgba(11, 20, 38, 0.78)', padding: '8px 10px', borderRadius: '6px', border: '1px solid rgba(148, 179, 214, 0.14)' }}>
+            <div style={{ color: '#94A3B8', fontSize: '10.5px', fontWeight: 500 }}>GT / Kapasite / Hız</div>
+            <div className="caelus-mono-num" style={{ color: '#F1F5F9', fontWeight: 600, marginTop: '2px' }}>
               {gtStr} · {capStr} · {speedStr}
             </div>
           </div>
@@ -191,8 +195,8 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
         <div>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
             <div>
-              <div style={{ color: '#0F172A', fontSize: '16px', fontWeight: 700 }}>{vessel.name}</div>
-              <div style={{ color: '#475569', fontSize: '12px' }}>
+              <div style={{ color: '#F1F5F9', fontSize: '16px', fontWeight: 700 }}>{vessel.name}</div>
+              <div style={{ color: '#94A3B8', fontSize: '12px' }}>
                 {vessel.vesselClassLabel} · Klas:{' '}
                 {vessel.hasVerifiedParticulars === false ? '—' : CLASS_LABELS[vessel.classificationSociety]}
               </div>
@@ -203,9 +207,9 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
                 fontWeight: 600,
                 padding: '4px 9px',
                 borderRadius: '4px',
-                background: '#EFF6FF',
-                border: '1px solid #BFDBFE',
-                color: '#1E3A8A',
+                background: 'rgba(56, 189, 248, 0.14)',
+                border: '1px solid rgba(56, 189, 248, 0.35)',
+                color: '#7DD3FC',
               }}
             >
               Genel Yerleşim (GA)
@@ -214,8 +218,8 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
 
           <div
             style={{
-              background: '#F8FAFC',
-              border: '1px solid #E2E8F0',
+              background: '#0B1426',
+              border: '1px solid rgba(148, 179, 214, 0.16)',
               borderRadius: '6px',
               padding: '10px',
             }}
@@ -223,7 +227,7 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
             <svg viewBox="0 0 560 210" width="100%" height="176" role="img" aria-label={`${vessel.name} Teknik Profil Planı`}>
               <defs>
                 <pattern id="gaGridLight" width="28" height="28" patternUnits="userSpaceOnUse">
-                  <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#E2E8F0" strokeWidth="0.8" />
+                  <path d="M 28 0 L 0 0 0 28" fill="none" stroke="rgba(148, 179, 214, 0.12)" strokeWidth="0.8" />
                 </pattern>
               </defs>
               <rect width="560" height="210" fill="url(#gaGridLight)" />
@@ -231,50 +235,50 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
               <line x1="48" y1="22" x2="512" y2="22" stroke="#64748B" strokeWidth="1" strokeDasharray="3 2" />
               <line x1="48" y1="16" x2="48" y2="28" stroke="#64748B" strokeWidth="1.2" />
               <line x1="512" y1="16" x2="512" y2="28" stroke="#64748B" strokeWidth="1.2" />
-              <text x="280" y="16" fill="#0F172A" fontSize="10" textAnchor="middle" fontFamily="JetBrains Mono, monospace">
+              <text x="280" y="16" fill="#CBD5E1" fontSize="10" textAnchor="middle" fontFamily="JetBrains Mono, monospace">
                 LOA: {loaStr} | BEAM: {beamStr} | DRAFT: {draftStr}
               </text>
 
-              <line x1="24" y1="126" x2="536" y2="126" stroke="#1E3A8A" strokeWidth="1.4" strokeDasharray="6 3" />
-              <text x="534" y="121" fill="#1E3A8A" fontSize="9" textAnchor="end" fontFamily="JetBrains Mono, monospace">
+              <line x1="24" y1="126" x2="536" y2="126" stroke="#38BDF8" strokeWidth="1.4" strokeDasharray="6 3" />
+              <text x="534" y="121" fill="#38BDF8" fontSize="9" textAnchor="end" fontFamily="JetBrains Mono, monospace">
                 WATERLINE (y = 0.00 m)
               </text>
 
               {isCatamaran ? (
-                <g stroke="#1E3A8A" fill="rgba(30, 58, 138, 0.1)" strokeWidth="1.4">
+                <g stroke="#38BDF8" fill="rgba(56, 189, 248, 0.16)" strokeWidth="1.4">
                   <path d="M 52 108 L 448 104 L 510 92 L 486 134 L 442 138 L 62 138 L 48 124 Z" />
-                  <path d="M 68 106 L 94 80 L 424 80 L 464 104 Z" fill="#FFFFFF" />
-                  <path d="M 136 80 L 164 58 L 368 58 L 398 80 Z" fill="rgba(30, 58, 138, 0.14)" />
-                  <path d="M 284 58 L 296 36 L 310 36 M 290 45 L 316 45" fill="none" stroke="#334155" />
+                  <path d="M 68 106 L 94 80 L 424 80 L 464 104 Z" fill="rgba(226, 232, 240, 0.14)" />
+                  <path d="M 136 80 L 164 58 L 368 58 L 398 80 Z" fill="rgba(56, 189, 248, 0.22)" />
+                  <path d="M 284 58 L 296 36 L 310 36 M 290 45 L 316 45" fill="none" stroke="#94A3B8" />
                   {Array.from({ length: 14 }).map((_, idx) => (
-                    <rect key={idx} x={106 + idx * 21} y={87} width="14" height="9" rx="1.5" fill="#1E3A8A" opacity="0.28" stroke="none" />
+                    <rect key={idx} x={106 + idx * 21} y={87} width="14" height="9" rx="1.5" fill="#38BDF8" opacity="0.45" stroke="none" />
                   ))}
-                  <rect x="40" y="129" width="12" height="7" fill="#B91C1C" stroke="#B91C1C" />
+                  <rect x="40" y="129" width="12" height="7" fill="#F87171" stroke="#F87171" />
                 </g>
               ) : (
-                <g stroke="#1E3A8A" fill="rgba(30, 58, 138, 0.1)" strokeWidth="1.4">
+                <g stroke="#38BDF8" fill="rgba(56, 189, 248, 0.16)" strokeWidth="1.4">
                   <path d="M 50 100 L 462 96 L 508 86 L 492 122 C 506 126, 512 138, 494 142 L 66 142 L 50 126 Z" />
-                  <path d="M 64 98 L 82 68 L 430 68 L 456 96 Z" fill="#FFFFFF" />
-                  <path d="M 330 68 L 348 48 L 414 48 L 426 68 Z" fill="rgba(30, 58, 138, 0.16)" />
-                  <path d="M 146 68 L 158 42 L 188 42 L 196 68 Z" fill="rgba(185, 28, 28, 0.2)" stroke="#B91C1C" />
-                  <circle cx="64" cy="136" r="5" fill="none" stroke="#B91C1C" />
+                  <path d="M 64 98 L 82 68 L 430 68 L 456 96 Z" fill="rgba(226, 232, 240, 0.14)" />
+                  <path d="M 330 68 L 348 48 L 414 48 L 426 68 Z" fill="rgba(56, 189, 248, 0.22)" />
+                  <path d="M 146 68 L 158 42 L 188 42 L 196 68 Z" fill="rgba(248, 113, 113, 0.24)" stroke="#F87171" />
+                  <circle cx="64" cy="136" r="5" fill="none" stroke="#F87171" />
                 </g>
               )}
 
               <g transform="translate(0, 162)">
-                <line x1="48" y1="20" x2="512" y2="20" stroke="#94A3B8" strokeDasharray="2 3" />
+                <line x1="48" y1="20" x2="512" y2="20" stroke="#64748B" strokeDasharray="2 3" />
                 {isCatamaran ? (
                   <>
-                    <path d="M 56 6 L 452 6 L 508 13 L 452 16 L 56 16 Z" fill="rgba(30,58,138,0.14)" stroke="#334155" strokeWidth="1" />
-                    <path d="M 56 24 L 452 24 L 508 27 L 452 34 L 56 34 Z" fill="rgba(30,58,138,0.14)" stroke="#334155" strokeWidth="1" />
+                    <path d="M 56 6 L 452 6 L 508 13 L 452 16 L 56 16 Z" fill="rgba(56,189,248,0.18)" stroke="#94A3B8" strokeWidth="1" />
+                    <path d="M 56 24 L 452 24 L 508 27 L 452 34 L 56 34 Z" fill="rgba(56,189,248,0.18)" stroke="#94A3B8" strokeWidth="1" />
                   </>
                 ) : (
-                  <path d="M 56 7 L 446 7 Q 508 20 446 33 L 56 33 Z" fill="rgba(30,58,138,0.14)" stroke="#334155" strokeWidth="1" />
+                  <path d="M 56 7 L 446 7 Q 508 20 446 33 L 56 33 Z" fill="rgba(56,189,248,0.18)" stroke="#94A3B8" strokeWidth="1" />
                 )}
-                <text x="52" y="44" fill="#475569" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
+                <text x="52" y="44" fill="#94A3B8" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
                   AP (STERN)
                 </text>
-                <text x="508" y="44" fill="#475569" fontSize="8.5" textAnchor="end" fontFamily="JetBrains Mono, monospace">
+                <text x="508" y="44" fill="#94A3B8" fontSize="8.5" textAnchor="end" fontFamily="JetBrains Mono, monospace">
                   FP (BOW)
                 </text>
               </g>
@@ -290,12 +294,12 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
             justifyContent: 'space-between',
             gap: '10px',
             paddingTop: '8px',
-            borderTop: '1px solid #E2E8F0',
+            borderTop: '1px solid rgba(148, 179, 214, 0.14)',
             fontSize: '12px',
           }}
         >
-          <div style={{ color: '#475569' }}>
-            <strong style={{ color: '#0F172A' }}>Sevk Donanımı:</strong> {vessel.propulsionSummary}
+          <div style={{ color: '#94A3B8' }}>
+            <strong style={{ color: '#F1F5F9' }}>Sevk Donanımı:</strong> {vessel.propulsionSummary}
           </div>
 
           {onTrigger3dBuild && (
@@ -304,9 +308,9 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
               onClick={onTrigger3dBuild}
               disabled={building3d}
               style={{
-                background: building3d ? '#475569' : '#1E3A8A',
-                color: '#FFFFFF',
-                border: '1px solid #1E3A8A',
+                background: building3d ? '#334155' : 'linear-gradient(135deg, #0EA5E9 0%, #6366F1 100%)',
+                color: '#F8FAFC',
+                border: '1px solid rgba(56, 189, 248, 0.4)',
                 borderRadius: '6px',
                 padding: '8px 14px',
                 fontSize: '12px',

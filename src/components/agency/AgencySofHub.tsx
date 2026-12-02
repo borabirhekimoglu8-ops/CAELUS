@@ -36,21 +36,23 @@ export const AgencySofHub: React.FC<AgencySofHubProps> = ({
         display: 'flex',
         flexDirection: 'column',
         gap: '14px',
-        background: '#F8FAFC',
-        color: '#0F172A',
+        background: 'var(--caelus-surface)',
+        backdropFilter: 'blur(12px)',
+        WebkitBackdropFilter: 'blur(12px)',
+        color: 'var(--caelus-ink-primary)',
         padding: compact ? '10px' : '18px',
         borderRadius: '8px',
-        border: '1px solid #E2E8F0',
+        border: '1px solid var(--caelus-border-subtle)',
         width: '100%',
         maxWidth: compact ? '100%' : '1240px',
         margin: compact ? '0' : '0 auto',
       }}
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-        <h2 style={{ margin: 0, fontSize: compact ? '14px' : '18px', fontWeight: 700, color: '#0F172A' }}>
+        <h2 style={{ margin: 0, fontSize: compact ? '14px' : '18px', fontWeight: 700, color: 'var(--caelus-ink-primary)' }}>
           {t('agency.hubTitle')}
         </h2>
-        <p style={{ margin: 0, fontSize: '12px', color: '#475569', lineHeight: 1.5 }}>
+        <p style={{ margin: 0, fontSize: '12px', color: 'var(--caelus-ink-secondary)', lineHeight: 1.5 }}>
           {t('agency.hubSubtitle')}
         </p>
       </div>
@@ -64,7 +66,7 @@ export const AgencySofHub: React.FC<AgencySofHubProps> = ({
           display: 'flex',
           flexWrap: 'wrap',
           gap: '6px',
-          borderBottom: '1px solid #E2E8F0',
+          borderBottom: '1px solid var(--caelus-border-subtle)',
           paddingBottom: '8px',
         }}
       >
@@ -85,9 +87,9 @@ export const AgencySofHub: React.FC<AgencySofHubProps> = ({
                 gap: '6px',
                 padding: '7px 12px',
                 borderRadius: '6px',
-                border: active ? '1px solid #1E3A8A' : '1px solid #CBD5E1',
-                background: active ? '#1E3A8A' : '#FFFFFF',
-                color: active ? '#FFFFFF' : '#0F172A',
+                border: active ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid var(--caelus-border-strong)',
+                background: active ? 'var(--caelus-accent-btn-gradient)' : 'rgba(15, 25, 45, 0.72)',
+                color: active ? '#F8FAFC' : 'var(--caelus-ink-secondary)',
                 fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer',

@@ -27,8 +27,10 @@
   },
   "nav": {
     "passage": "Planification Mondiale",
-    "agencies": "Agents & BIMCO SOF",
-    "vision50": "50 Modules Vision",
+    "fleet_studio": "Studio Flotte 3D",
+    "agencies": "Ports & Autorités",
+    "manifests": "Manifestes & Commercial",
+    "executive": "Direction & Finance",
     "worldmonitor": "Surveillance des Détroits",
     "gbrain": "Mémoire d’Entreprise et Documents",
     "assistant": "Assistant Dirigeant en Direct"

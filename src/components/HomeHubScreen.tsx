@@ -1,30 +1,8 @@
-import React, { useEffect, useState } from 'react';
-import {
-  Anchor,
-  ArrowRight,
-  Wind,
-  Clock,
-  Globe2,
-  Database,
-  Mic,
-  Search,
-  Command,
-  Plane,
-  Wifi,
-  Film,
-  Languages,
-  Layers,
-  Building2,
-  Sun,
-  Moon,
-  Contrast,
-} from 'lucide-react';
-import { CaelusBrandMark } from './CaelusBrandMark';
+import React, { useEffect, useRef, useState } from 'react';
+import { ArrowRight, Wind, Clock, Search, Film } from 'lucide-react';
 import { EditorialReveal } from './motion/EditorialReveal';
 import { TelemetryNumber } from './motion/TelemetryNumber';
 import { useI18n } from '../i18n';
-import type { AppThemeMode } from '../styles/themeMode';
-import type { BridgeLightingMode } from '../theme/ecdisPalettes';
 import {
   searchMaritimePortsDynamic,
   VERIFIED_MARITIME_PORTS,
@@ -44,17 +22,9 @@ interface HomeHubScreenProps {
   onSelectDestination: (port: MaritimePort) => void;
   onLaunchPassage: () => void;
   activeTab: HomeHubTab;
-  onChangeTab: (tab: HomeHubTab) => void;
   tabContentRenderer?: (tab: Exclude<HomeHubTab, 'passage'>) => React.ReactNode;
   offlineMode?: boolean;
-  onToggleOfflineMode?: () => void;
-  themeMode?: AppThemeMode;
-  onChangeThemeMode?: (mode: AppThemeMode) => void;
-  onOpenCommandPalette?: () => void;
   onStartGuidedDemo?: () => void;
-  bridgeLighting?: BridgeLightingMode;
-  onCycleBridgeLighting?: () => void;
-  topBarExtra?: React.ReactNode;
   passageExtra?: React.ReactNode;
 }
 
@@ -65,20 +35,12 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
   onSelectDestination,
   onLaunchPassage,
   activeTab,
-  onChangeTab,
   tabContentRenderer,
   offlineMode = false,
-  onToggleOfflineMode,
-  themeMode = 'mono-light',
-  onChangeThemeMode,
-  onOpenCommandPalette,
   onStartGuidedDemo,
-  bridgeLighting: _bridgeLighting,
-  onCycleBridgeLighting: _onCycleBridgeLighting,
-  topBarExtra,
   passageExtra,
 }) => {
-  const { locale, cycleLocale, t } = useI18n();
+  const { t } = useI18n();
   const refLat = originPort?.lat ?? 36.1408;
   const refLon = originPort?.lon ?? -5.3536;
 
@@ -90,6 +52,27 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
   const [originOptions, setOriginOptions] = useState<MaritimePort[]>([...VERIFIED_MARITIME_PORTS]);
   const [destOptions, setDestOptions] = useState<MaritimePort[]>([...VERIFIED_MARITIME_PORTS]);
   const [openDropdown, setOpenDropdown] = useState<'origin' | 'dest' | null>(null);
+  const portCardRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!openDropdown) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (portCardRef.current && !portCardRef.current.contains(e.target as Node)) {
+        setOpenDropdown(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpenDropdown(null);
+      }
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [openDropdown]);
 
   useEffect(() => {
     let mounted = true;
@@ -132,249 +115,36 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
       className="caelus-tech-grid"
       style={{
         position: 'relative',
-        width: '100vw',
-        height: 'calc(100vh - var(--topbar-height, 44px))',
+        width: '100%',
+        height: '100%',
+        minHeight: 0,
         overflow: 'hidden',
-        backgroundColor: 'var(--bg-canvas)',
+        backgroundColor: 'transparent',
         display: 'flex',
         flexDirection: 'column',
       }}
     >
-      {/* Saf SVG İzobat Konturları (<= %5 Opaklık — Sıfır Stok Fotoğraf/Video) */}
-      <svg
-        viewBox="0 0 1600 900"
-        preserveAspectRatio="xMidYMid slice"
-        style={{
-          position: 'absolute',
-          inset: 0,
-          width: '100%',
-          height: '100%',
-          pointerEvents: 'none',
-          zIndex: 0,
-          opacity: 0.05,
-        }}
-        aria-hidden="true"
-      >
-        <path
-          d="M 0 620 C 320 570, 640 690, 980 625 C 1240 575, 1430 640, 1600 600"
-          fill="none"
-          stroke="#1E3A8A"
-          strokeWidth="1.2"
-        />
-        <path
-          d="M 0 695 C 360 655, 690 755, 1040 685 C 1310 635, 1460 705, 1600 670"
-          fill="none"
-          stroke="#1E3A8A"
-          strokeWidth="1"
-          strokeDasharray="6 6"
-        />
-        <g transform="translate(1280, 360)" stroke="#1E3A8A" fill="none">
-          <circle r="220" strokeWidth="1" strokeDasharray="4 6" />
-          <circle r="140" strokeWidth="0.9" />
-          <line x1="-240" y1="0" x2="240" y2="0" strokeWidth="0.7" />
-          <line x1="0" y1="-240" x2="0" y2="240" strokeWidth="0.7" />
-        </g>
-      </svg>
-
-      {/* İkincil Çalışma Alanı Navigasyon Bandı */}
-      <header
-        data-testid="home-top-header"
-        className="caelus-no-print"
-        style={{
-          position: 'relative',
-          zIndex: 10,
-          display: 'flex',
-          flexWrap: 'wrap',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          gap: '8px',
-          padding: '8px 14px',
-          borderBottom: '1px solid var(--border-subtle)',
-          background: 'var(--bg-panel)',
-        }}
-      >
-        <CaelusBrandMark
-          variant="header"
-          subtitleTr={t('app.brandSubtitle')}
-          onClick={() => onChangeTab('passage')}
-        />
-
-        <nav
-          aria-label="Ana Merkez Sekmeleri"
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '2px',
-            background: '#F1F5F9',
-            border: '1px solid var(--border-subtle)',
-            borderRadius: 'var(--radius-sharp)',
-            padding: '2px',
-          }}
-        >
-          {[
-            { id: 'passage' as const, label: t('nav.passage'), icon: Anchor },
-            { id: 'agencies' as const, label: t('nav.agencies'), icon: Building2 },
-            { id: 'vision50' as const, label: t('nav.vision50'), icon: Layers },
-            { id: 'worldmonitor' as const, label: t('nav.worldmonitor'), icon: Globe2 },
-            { id: 'gbrain' as const, label: t('nav.gbrain'), icon: Database },
-            { id: 'assistant' as const, label: t('nav.assistant'), icon: Mic },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const active = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                data-testid={`home-tab-${tab.id}`}
-                onClick={() => onChangeTab(tab.id)}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '4px',
-                  padding: '5px 8px',
-                  borderRadius: '4px',
-                  border: 'none',
-                  background: active ? '#1E3A8A' : 'transparent',
-                  color: active ? '#FFFFFF' : '#334155',
-                  fontSize: '10.5px',
-                  fontWeight: active ? 700 : 600,
-                  letterSpacing: '0.03em',
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                <Icon size={11} />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        {topBarExtra}
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '4px', flexShrink: 0 }}>
-          {onChangeThemeMode && (
-            <div
-              role="group"
-              aria-label={t('app.themeSelectorAria')}
-              data-testid="home-theme-selector"
-              className="caelus-theme-segmented"
-              title={t('app.monochromeTitle')}
-            >
-              <button
-                type="button"
-                aria-pressed={themeMode === 'mono-light'}
-                onClick={() => onChangeThemeMode('mono-light')}
-                className="caelus-theme-seg-btn"
-              >
-                <Sun size={10} />
-                <span>{t('app.themeMonoLight')}</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={themeMode === 'mono-dark'}
-                onClick={() => onChangeThemeMode('mono-dark')}
-                className="caelus-theme-seg-btn"
-              >
-                <Moon size={10} />
-                <span>{t('app.themeMonoDark')}</span>
-              </button>
-              <button
-                type="button"
-                aria-pressed={themeMode === 'color'}
-                onClick={() => onChangeThemeMode('color')}
-                className="caelus-theme-seg-btn"
-              >
-                <Contrast size={10} />
-                <span>{t('app.themeColor')}</span>
-              </button>
-            </div>
-          )}
-
-          <button
-            type="button"
-            data-testid="locale-switcher-btn"
-            onClick={cycleLocale}
-            title={t('app.languageSwitcherTitle')}
-            className="caelus-btn-ghost"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '4px',
-              height: '28px',
-              padding: '0 7px',
-              fontSize: '10px',
-              borderColor: 'var(--border-subtle)',
-            }}
-          >
-            <Languages size={11} />
-            <span>{locale.toUpperCase()}</span>
-          </button>
-
-          {onOpenCommandPalette && (
-            <button
-              type="button"
-              data-testid="cmdk-trigger-btn"
-              onClick={onOpenCommandPalette}
-              title="Tek Komut Paleti (Ctrl+K)"
-              className="caelus-btn-ghost"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-                height: '28px',
-                padding: '0 7px',
-                fontSize: '10px',
-                borderColor: 'var(--border-subtle)',
-              }}
-            >
-              <Command size={11} />
-              <span>{t('app.cmdKLabel')}</span>
-            </button>
-          )}
-
-          {onToggleOfflineMode && (
-            <button
-              type="button"
-              data-testid="offline-mode-toggle"
-              aria-pressed={offlineMode}
-              onClick={onToggleOfflineMode}
-              title="Çevrimdışı / Hava Boşluğu Modu"
-              className={offlineMode ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '4px',
-                height: '28px',
-                padding: '0 7px',
-                fontSize: '10px',
-              }}
-            >
-              {offlineMode ? <Plane size={11} /> : <Wifi size={11} />}
-              <span>{offlineMode ? t('app.offlineActive') : t('app.airplaneMode')}</span>
-            </button>
-          )}
-        </div>
-      </header>
-
-      {/* Ana İçerik Gövdesi */}
+      {/* Ana İçerik Gövdesi (Tekil 48px Üst Bar & Sol Navigasyon Altında Sıfır Kırpılma) */}
       <main
         style={{
           position: 'relative',
           zIndex: 5,
           flex: 1,
-          overflowY: 'auto',
-          display: 'flex',
-          alignItems: activeTab === 'passage' ? 'flex-start' : 'stretch',
-          justifyContent: 'center',
-          padding: '22px 28px',
+          minHeight: 0,
+          overflowY: activeTab === 'fleet_studio' ? 'hidden' : 'auto',
+          display: activeTab === 'fleet_studio' ? 'flex' : 'block',
+          alignItems: activeTab === 'fleet_studio' ? 'stretch' : undefined,
+          justifyContent: activeTab === 'fleet_studio' ? 'center' : undefined,
+          padding: activeTab === 'fleet_studio' ? '12px 16px' : '24px 32px 36px',
+          scrollPaddingTop: '24px',
         }}
       >
         {activeTab === 'passage' ? (
-          <div style={{ maxWidth: '1040px', width: '100%' }}>
-            <div style={{ marginBottom: '20px' }}>
+          <div style={{ maxWidth: '1040px', width: '100%', margin: '0 auto' }}>
+            <div style={{ marginBottom: '22px' }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
                 <span
+                  data-testid="deterministic-hero-badge"
                   className="caelus-label-xs"
                   style={{
                     display: 'inline-flex',
@@ -382,9 +152,11 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     gap: '6px',
                     padding: '4px 10px',
                     borderRadius: 'var(--radius-sharp)',
-                    background: '#FFFFFF',
-                    border: '1px solid var(--border-subtle)',
-                    color: '#0F172A',
+                    background: 'var(--caelus-surface)',
+                    backdropFilter: 'blur(12px)',
+                    WebkitBackdropFilter: 'blur(12px)',
+                    border: '1px solid var(--caelus-border-subtle)',
+                    color: 'var(--caelus-ink-primary)',
                   }}
                 >
                   <span className="caelus-status-dot fresh" />
@@ -417,25 +189,27 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                   fontSize: '30px',
                   fontWeight: 700,
                   letterSpacing: '-0.02em',
-                  color: '#0F172A',
+                  color: 'var(--caelus-ink-primary)',
                   margin: '0 0 8px 0',
                   lineHeight: 1.15,
                 }}
               >
                 <EditorialReveal lines={[t('app.heroTitle')]} showHairline={false} />
               </h1>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '13.5px', maxWidth: '760px', margin: 0, lineHeight: 1.55 }}>
+              <p style={{ color: 'var(--caelus-ink-secondary)', fontSize: '13.5px', maxWidth: '760px', margin: 0, lineHeight: 1.55 }}>
                 {t('app.heroSubtitle')}
               </p>
             </div>
 
             {/* Dinamik UN/LOCODE Kalkış & Varış Liman Seçici */}
             <div
-              className="caelus-panel"
+              ref={portCardRef}
+              className="caelus-frosted-panel"
               style={{
+                position: 'relative',
+                zIndex: openDropdown ? 60 : 10,
                 padding: '18px',
-                borderColor: 'var(--border-subtle)',
-                boxShadow: '0 4px 16px rgba(15, 23, 42, 0.05)',
+                borderColor: 'var(--caelus-border-subtle)',
               }}
             >
               <div
@@ -458,63 +232,67 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     style={{
                       width: '100%',
                       height: '52px',
-                      background: '#F8FAFC',
-                      border: '1px solid var(--border-strong)',
+                      background: 'rgba(11, 20, 38, 0.84)',
+                      border: '1px solid var(--caelus-border-strong)',
                       borderRadius: 'var(--radius-sharp)',
                       padding: '0 12px',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      color: '#0F172A',
+                      color: 'var(--caelus-ink-primary)',
                       cursor: 'pointer',
                       textAlign: 'left',
                     }}
                   >
                     <div>
-                      <div style={{ fontSize: '13px', fontWeight: 600, color: '#0F172A' }}>
+                      <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--caelus-ink-primary)' }}>
                         {originPort ? originPort.name : t('app.selectOriginPlaceholder')}
                       </div>
-                      <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
+                      <div style={{ fontSize: '11px', color: 'var(--caelus-ink-muted)' }}>
                         {originPort
                           ? `${originPort.unlocode} • Su derinliği ${originPort.maxDepthMeters} m`
                           : '116.000+ resmi liman kodu içinde arayın'}
                       </div>
                     </div>
-                    <span className="caelus-mono-num" style={{ fontSize: '11.5px', color: '#1E3A8A', fontWeight: 700 }}>
+                    <span className="caelus-mono-num" style={{ fontSize: '11.5px', color: 'var(--caelus-accent-cyan)', fontWeight: 700 }}>
                       {originPort?.unlocode || 'KOD'}
                     </span>
                   </button>
 
                   {openDropdown === 'origin' && (
                     <div
-                      className="caelus-panel"
+                      data-testid="origin-port-dropdown"
                       style={{
                         position: 'absolute',
-                        top: '80px',
+                        top: 'calc(100% + 6px)',
                         left: 0,
                         right: 0,
-                        maxHeight: '280px',
-                        borderColor: '#1E3A8A',
-                        boxShadow: '0 14px 32px rgba(15, 23, 42, 0.14)',
+                        maxHeight: '320px',
+                        background: '#0B1426',
+                        border: '1px solid rgba(56, 189, 248, 0.45)',
+                        borderRadius: 'var(--radius-sharp)',
+                        boxShadow: 'none',
                         padding: '10px',
-                        zIndex: 50,
+                        zIndex: 80,
+                        overflow: 'hidden',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: '8px',
+                        color: 'var(--caelus-ink-primary)',
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: '#F8FAFC', padding: '7px 10px', borderRadius: 'var(--radius-sharp)', border: '1px solid var(--border-strong)' }}>
-                        <Search size={14} color="#64748B" />
+                      <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(7, 13, 25, 0.92)', padding: '7px 10px', borderRadius: 'var(--radius-sharp)', border: '1px solid var(--caelus-border-strong)' }}>
+                        <Search size={14} color="var(--caelus-ink-muted)" />
                         <input
                           type="text"
                           aria-label="Kalkış limanı ara"
                           value={originSearch}
                           onChange={(e) => setOriginSearch(e.target.value)}
                           placeholder="UN/LOCODE veya liman adı yazın (NLRTM, SGSIN, USNYC, TRIST)..."
-                          style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: '#0F172A', fontSize: '12px', fontFamily: 'var(--font-mono)' }}
+                          style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--caelus-ink-primary)', fontSize: '12px', fontFamily: 'var(--font-mono)' }}
                         />
                       </div>
-                      <div style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                      <div style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '4px', paddingRight: '2px' }}>
                         {originOptions.map((p) => (
                           <button
                             key={p.unlocode}
@@ -524,24 +302,27 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                               setOpenDropdown(null);
                             }}
                             style={{
+                              flexShrink: 0,
+                              width: '100%',
                               display: 'flex',
                               justifyContent: 'space-between',
                               alignItems: 'center',
+                              gap: '10px',
                               padding: '7px 10px',
                               borderRadius: 'var(--radius-sharp)',
                               border: '1px solid transparent',
-                              background: originPort?.unlocode === p.unlocode ? '#EFF6FF' : 'transparent',
-                              borderColor: originPort?.unlocode === p.unlocode ? '#1E3A8A' : 'transparent',
-                              color: '#0F172A',
+                              background: originPort?.unlocode === p.unlocode ? 'rgba(56, 189, 248, 0.14)' : 'transparent',
+                              borderColor: originPort?.unlocode === p.unlocode ? 'rgba(56, 189, 248, 0.42)' : 'transparent',
+                              color: 'var(--caelus-ink-primary)',
                               cursor: 'pointer',
                               textAlign: 'left',
                             }}
                           >
-                            <div>
-                              <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#0F172A' }}>{p.name}</div>
-                              <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{p.regionLabel} • Azami {p.maxDepthMeters} m</div>
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--caelus-ink-primary)' }}>{p.name}</div>
+                              <div style={{ fontSize: '11px', color: 'var(--caelus-ink-muted)' }}>{p.regionLabel} • Azami {p.maxDepthMeters} m</div>
                             </div>
-                            <span className="caelus-mono-num" style={{ fontSize: '11.5px', color: '#1E3A8A', fontWeight: 600 }}>
+                            <span className="caelus-mono-num" style={{ flexShrink: 0, fontSize: '11.5px', color: 'var(--caelus-accent-cyan)', fontWeight: 600 }}>
                               {p.unlocode}
                             </span>
                           </button>
@@ -563,63 +344,67 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     style={{
                       width: '100%',
                       height: '52px',
-                      background: '#F8FAFC',
-                      border: '1px solid var(--border-strong)',
+                      background: 'rgba(11, 20, 38, 0.84)',
+                      border: '1px solid var(--caelus-border-strong)',
                       borderRadius: 'var(--radius-sharp)',
                       padding: '0 12px',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      color: '#0F172A',
+                      color: 'var(--caelus-ink-primary)',
                       cursor: 'pointer',
                       textAlign: 'left',
                     }}
                   >
                     <div>
-                      <div style={{ fontSize: '13px', fontWeight: 600, color: '#0F172A' }}>
+                      <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--caelus-ink-primary)' }}>
                         {destinationPort ? destinationPort.name : t('app.selectDestinationPlaceholder')}
                       </div>
-                      <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
+                      <div style={{ fontSize: '11px', color: 'var(--caelus-ink-muted)' }}>
                         {destinationPort
                           ? `${destinationPort.unlocode} • ${destinationPort.schengenGate ? 'Schengen Kapısı' : 'Ulusal Kapı'}`
                           : 'Hedef liman kodunu seçin'}
                       </div>
                     </div>
-                    <span className="caelus-mono-num" style={{ fontSize: '11.5px', color: '#1E3A8A', fontWeight: 700 }}>
+                    <span className="caelus-mono-num" style={{ fontSize: '11.5px', color: 'var(--caelus-accent-cyan)', fontWeight: 700 }}>
                       {destinationPort?.unlocode || 'KOD'}
                     </span>
                   </button>
 
                   {openDropdown === 'dest' && (
                     <div
-                      className="caelus-panel"
+                      data-testid="dest-port-dropdown"
                       style={{
                         position: 'absolute',
-                        top: '80px',
+                        top: 'calc(100% + 6px)',
                         left: 0,
                         right: 0,
-                        maxHeight: '280px',
-                        borderColor: '#1E3A8A',
-                        boxShadow: '0 14px 32px rgba(15, 23, 42, 0.14)',
+                        maxHeight: '320px',
+                        background: '#0B1426',
+                        border: '1px solid rgba(56, 189, 248, 0.45)',
+                        borderRadius: 'var(--radius-sharp)',
+                        boxShadow: 'none',
                         padding: '10px',
-                        zIndex: 50,
+                        zIndex: 80,
+                        overflow: 'hidden',
                         display: 'flex',
                         flexDirection: 'column',
                         gap: '8px',
+                        color: 'var(--caelus-ink-primary)',
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', background: '#F8FAFC', padding: '7px 10px', borderRadius: 'var(--radius-sharp)', border: '1px solid var(--border-strong)' }}>
-                        <Search size={14} color="#64748B" />
+                      <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(7, 13, 25, 0.92)', padding: '7px 10px', borderRadius: 'var(--radius-sharp)', border: '1px solid var(--caelus-border-strong)' }}>
+                        <Search size={14} color="var(--caelus-ink-muted)" />
                         <input
                           type="text"
                           aria-label="Varış limanı ara"
                           value={destSearch}
                           onChange={(e) => setDestSearch(e.target.value)}
                           placeholder="Varış UN/LOCODE veya liman adı yazın (SGSIN, CNSHA, BRSSZ, GRPIR)..."
-                          style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: '#0F172A', fontSize: '12px', fontFamily: 'var(--font-mono)' }}
+                          style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--caelus-ink-primary)', fontSize: '12px', fontFamily: 'var(--font-mono)' }}
                         />
                       </div>
-                      <div style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                      <div style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '4px', paddingRight: '2px' }}>
                         {destOptions.map((p) => (
                           <button
                             key={p.unlocode}
@@ -629,24 +414,27 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                               setOpenDropdown(null);
                             }}
                             style={{
+                              flexShrink: 0,
+                              width: '100%',
                               display: 'flex',
                               justifyContent: 'space-between',
                               alignItems: 'center',
+                              gap: '10px',
                               padding: '7px 10px',
                               borderRadius: 'var(--radius-sharp)',
                               border: '1px solid transparent',
-                              background: destinationPort?.unlocode === p.unlocode ? '#EFF6FF' : 'transparent',
-                              borderColor: destinationPort?.unlocode === p.unlocode ? '#1E3A8A' : 'transparent',
-                              color: '#0F172A',
+                              background: destinationPort?.unlocode === p.unlocode ? 'rgba(56, 189, 248, 0.14)' : 'transparent',
+                              borderColor: destinationPort?.unlocode === p.unlocode ? 'rgba(56, 189, 248, 0.42)' : 'transparent',
+                              color: 'var(--caelus-ink-primary)',
                               cursor: 'pointer',
                               textAlign: 'left',
                             }}
                           >
-                            <div>
-                              <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#0F172A' }}>{p.name}</div>
-                              <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{p.regionLabel} • Azami {p.maxDepthMeters} m</div>
+                            <div style={{ minWidth: 0 }}>
+                              <div style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--caelus-ink-primary)' }}>{p.name}</div>
+                              <div style={{ fontSize: '11px', color: 'var(--caelus-ink-muted)' }}>{p.regionLabel} • Azami {p.maxDepthMeters} m</div>
                             </div>
-                            <span className="caelus-mono-num" style={{ fontSize: '11.5px', color: '#1E3A8A', fontWeight: 600 }}>
+                            <span className="caelus-mono-num" style={{ flexShrink: 0, fontSize: '11.5px', color: 'var(--caelus-accent-cyan)', fontWeight: 600 }}>
                               {p.unlocode}
                             </span>
                           </button>
@@ -683,18 +471,18 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                 style={{
                   marginTop: '14px',
                   paddingTop: '12px',
-                  borderTop: '1px solid var(--border-subtle)',
+                  borderTop: '1px solid var(--caelus-border-subtle)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
                   flexWrap: 'wrap',
                   gap: '10px',
                   fontSize: '11.5px',
-                  color: 'var(--text-secondary)',
+                  color: 'var(--caelus-ink-secondary)',
                 }}
               >
                 <span>{weather.advisoryTr}</span>
-                <span className="caelus-mono-num" style={{ color: '#0F172A', display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
+                <span className="caelus-mono-num" style={{ color: 'var(--caelus-ink-primary)', display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
                     <Clock size={11} /> {weather.localTimeFormatted}
                   </span>
@@ -711,10 +499,18 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
               </div>
             </div>
 
-            {passageExtra ? <div style={{ marginTop: '16px' }}>{passageExtra}</div> : null}
+            {passageExtra ? <div style={{ position: 'relative', zIndex: 1, marginTop: '16px' }}>{passageExtra}</div> : null}
           </div>
         ) : (
-          <div style={{ width: '100%', maxWidth: '1340px' }}>
+          <div
+            style={{
+              width: '100%',
+              maxWidth: activeTab === 'fleet_studio' ? 'none' : '1340px',
+              margin: activeTab === 'fleet_studio' ? undefined : '0 auto',
+              height: activeTab === 'fleet_studio' ? '100%' : undefined,
+              minHeight: 0,
+            }}
+          >
             {tabContentRenderer ? tabContentRenderer(activeTab) : null}
           </div>
         )}

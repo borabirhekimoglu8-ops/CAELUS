@@ -1,4 +1,17 @@
 {
+  "1067110": {
+    "localUrl": "/assets/ships/IMO_1067110.webp",
+    "sourceTitle": "BBC MALMO (IMO 1067110)",
+    "sourceRegistry": "VesselFinder",
+    "sourceUrl": "https://www.vesselfinder.com/vessels/details/1067110",
+    "imageUrl": "https://static.vesselfinder.net/ship-photo/1067110-538090729-3297ca93dd7fb1de8e11f81025e74308/1?v1",
+    "width": 768,
+    "height": 576,
+    "aspectRatio": 1.333,
+    "sha256": "3b634121071e6a94573755bdc71f6e058cd0d1c36b076aa4ba87b0d2ccf85862",
+    "verifiedAtUtc": "2026-12-01T23:44:53.752Z",
+    "license": "VesselFinder Registry Reference"
+  },
   "8607933": {
     "localUrl": "/assets/ships/IMO_8607933.webp",
     "sourceTitle": "IDO EGE (IMO 8607933)",
@@ -49,6 +62,19 @@
     "aspectRatio": 1.5,
     "sha256": "4d0d43f1fc3a30bb63ded746548bd4d3ed9c23f0e7a8af75c190081919cc73d3",
     "verifiedAtUtc": "2026-12-01T13:21:35.826Z",
+    "license": "VesselFinder Registry Reference"
+  },
+  "9035266": {
+    "localUrl": "/assets/ships/IMO_9035266.webp",
+    "sourceTitle": "Bregen (IMO 9035266)",
+    "sourceRegistry": "VesselFinder",
+    "sourceUrl": "https://www.vesselfinder.com/vessels/details/9035266",
+    "imageUrl": "https://static.vesselfinder.net/ship-photo/9035266-258911000-e1e982e6210b5cbe9ddbd89a8f69ec66/1?v1",
+    "width": 768,
+    "height": 515,
+    "aspectRatio": 1.491,
+    "sha256": "dfac02a9059f31ec0732c1706606e0517e7e3edac4bc7470a349654efb931a4e",
+    "verifiedAtUtc": "2026-12-02T13:40:15.208Z",
     "license": "VesselFinder Registry Reference"
   },
   "9053701": {

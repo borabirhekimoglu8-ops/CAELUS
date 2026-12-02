@@ -298,14 +298,24 @@ export async function synthesizeAndSealTier1Glb(
   };
 }
 
+function glbContainsMeshoptExtension(bytes: Uint8Array): boolean {
+  try {
+    const slice = bytes.subarray(0, Math.min(bytes.byteLength, 8192));
+    const ascii = new TextDecoder('latin1').decode(slice);
+    return ascii.includes('EXT_meshopt_compression');
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Resolves a vessel's `.glb` from OPFS / IndexedDB vault, or automatically synthesizes and seals
- * Tier 1 offline `.glb` if not yet cached.
+ * Resolves a vessel's `.glb` from local offline Meshopt+KTX2 fleet library or vault,
+ * or automatically synthesizes and seals Tier 1 offline `.glb` if not yet cached.
  */
 export async function resolveOrSynthesizeVesselGlb(
   vessel: VerifiedImoVessel
 ): Promise<HybridGlbResolutionResult> {
-  const existingBytes = await loadImoVesselGlbFromVault(vessel.imo);
+  const existingBytes = await loadImoVesselGlbFromVault(vessel.imo, vessel);
   if (existingBytes && existingBytes.byteLength > 28) {
     let lod0: number | null = null;
     let lod2: number | null = null;
@@ -316,7 +326,7 @@ export async function resolveOrSynthesizeVesselGlb(
         lod2 = navalEntry.verification.lod2Triangles;
       }
     } catch {
-      // compressed or externally uploaded vault record
+      // compressed or pre-baked offline fleet asset
     }
     return {
       imo: vessel.imo,
@@ -326,7 +336,7 @@ export async function resolveOrSynthesizeVesselGlb(
       tier: 'VAULT_CACHED',
       lod0Triangles: lod0,
       lod2Triangles: lod2,
-      compressedMeshopt: false,
+      compressedMeshopt: glbContainsMeshoptExtension(existingBytes),
     };
   }
 

@@ -27,17 +27,18 @@ export const PhotoFallbackCard: React.FC<PhotoFallbackCardProps> = ({
         style={{
           padding: '28px',
           borderRadius: '14px',
-          background: 'rgba(7, 19, 28, 0.92)',
-          border: '1px solid rgba(180, 153, 111, 0.28)',
+          background: 'rgba(15, 25, 45, 0.88)',
+          backdropFilter: 'blur(12px)',
+          border: '1px solid rgba(148, 179, 214, 0.18)',
           textAlign: 'center',
           maxWidth: '460px',
-          color: '#CFCFCF',
+          color: '#F1F5F9',
         }}
       >
-        <div style={{ fontSize: '18px', fontWeight: 700, color: '#E5CE9F', marginBottom: '8px' }}>
+        <div style={{ fontSize: '18px', fontWeight: 700, color: '#F1F5F9', marginBottom: '8px' }}>
           IMO Sicilli Gemi Seçilmedi
         </div>
-        <p style={{ fontSize: '13px', color: '#ACACAC', lineHeight: 1.6, marginBottom: '16px' }}>
+        <p style={{ fontSize: '13px', color: '#CBD5E1', lineHeight: 1.6, marginBottom: '16px' }}>
           Varsayılan veya sahte gemi gösterilmez. Gerçek gemi fotoğrafı, teknik yerleşim planı ve
           3B dijital ikiz simülasyonu için sağ üstten bir gemi seçin.
         </p>
@@ -46,9 +47,9 @@ export const PhotoFallbackCard: React.FC<PhotoFallbackCardProps> = ({
             type="button"
             onClick={onSelectVesselPrompt}
             style={{
-              background: '#0C539B',
-              color: '#E5CE9F',
-              border: '1px solid rgba(229, 206, 159, 0.45)',
+              background: 'linear-gradient(135deg, #0EA5E9 0%, #6366F1 100%)',
+              color: '#F8FAFC',
+              border: '1px solid rgba(56, 189, 248, 0.4)',
               borderRadius: '8px',
               padding: '9px 16px',
               fontSize: '12.5px',

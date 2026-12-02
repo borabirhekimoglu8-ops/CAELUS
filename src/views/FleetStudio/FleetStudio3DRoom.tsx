@@ -1,0 +1,933 @@
+import React, { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import {
+  Download,
+  FlipHorizontal2,
+  ShieldCheck,
+  ShieldAlert,
+  Database,
+  RefreshCw,
+  FileBox,
+  Compass,
+  Upload,
+} from 'lucide-react';
+import type {
+  AdaSparkFormalGateReport,
+  ExecutionTier,
+  HullArchetype,
+} from '../../contracts/fleetStudioIpc';
+import { hullArchetypeToVesselCategory } from '../../contracts/fleetStudioIpc';
+import { vesselClassIdFromHullCategory, vesselClassKeyFromId } from '../../contracts/ipcArrowContract';
+import type { ProvenanceEnvelope } from '../../../contracts/neon_carbon_bridge';
+import {
+  clampDpr,
+  createSafeSilhouetteFallbackGroup,
+  disposeObject3DRecursive,
+  neonGlbManager,
+  OnDemandRenderController,
+  seatVesselAtWaterline,
+} from '../../three/neonGlbManager';
+import { sharedWebGLRenderer } from '../../three/sharedWebGLRenderer';
+import { webglBudgetGuard } from '../../webgl/webglBudgetGuard';
+import { ProvenancePopover } from '../../components/ui/ProvenancePopover';
+import { useRapidsLakehouseStore, rapidsLakehouseStore } from '../../data/rapidsLakehouseStore';
+import { useI18n } from '../../i18n';
+
+export type StudioCameraPreset = 'iso' | 'port' | 'starboard' | 'bow';
+
+interface FleetStudio3DRoomProps {
+  imo: string;
+  vesselName: string;
+  hullArchetype: HullArchetype;
+  loaMeters: number;
+  beamMeters: number;
+  draftMeters: number;
+  brandColorHex: string;
+  flipBowZ: boolean;
+  glbBuffer: ArrayBuffer | null;
+  glbSha256: string;
+  triangleCount: number;
+  sizeBytes: number;
+  generationMs: number;
+  executionTier: ExecutionTier;
+  formalGate: AdaSparkFormalGateReport;
+  hasOpenUsd: boolean;
+  forging: boolean;
+  onToggleFlipBow: () => void;
+  onExportGlb: () => void;
+  onExportOpenUsd: () => void;
+  onOpenOnGlobe?: () => void;
+}
+
+/**
+ * Computes camera position for studio quick-view buttons (`Iso`, `Port`, `Starboard`, `Bow`).
+ */
+export function computeStudioCameraPresetPosition(
+  preset: StudioCameraPreset,
+  loaMeters: number,
+  draftMeters: number
+): { pos: [number, number, number]; target: [number, number, number] } {
+  const L = Math.max(20, loaMeters);
+  const d = Math.max(28, L * 1.45);
+  const ty = Math.max(1.0, draftMeters * 0.35);
+  switch (preset) {
+    case 'port':
+      return { pos: [0, d * 0.22, -d], target: [0, ty, 0] };
+    case 'starboard':
+      return { pos: [0, d * 0.22, d], target: [0, ty, 0] };
+    case 'bow':
+      return { pos: [d, d * 0.24, 0], target: [0, ty, 0] };
+    case 'iso':
+    default:
+      return { pos: [d * 0.78, d * 0.36, d * 0.74], target: [0, ty, 0] };
+  }
+}
+
+/**
+ * Architectural White (`#FDFDFE`) Interactive 3D `.GLB` / NVIDIA OpenUSD Studio Preview Room:
+ *   - Soft hemisphere + directional lighting, subtle waterline grid (`#E2E8F0`), shadow catcher
+ *   - Translucent Waterline (`Z = 0` / `y = 0`) + UKC Clearance safety reference plane
+ *   - Crisp hairline 3D dimension callouts (`LOA`, `Beam`, `Draft`)
+ *   - Live Ada SPARK (GNATprove) + Z3/Lean 4 safety badge with `KANIT` (`ProvenancePopover`)
+ *   - Apache Spark + NVIDIA RAPIDS Lakehouse Parquet summary indicator (`M07`, `M33`, `M45`)
+ *   - Strictly single WebGL context (`sharedWebGLRenderer` + `webglBudgetGuard`), DPR <= 2.0
+ */
+export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
+  imo,
+  vesselName,
+  hullArchetype,
+  loaMeters,
+  beamMeters,
+  draftMeters,
+  brandColorHex,
+  flipBowZ,
+  glbBuffer,
+  glbSha256,
+  triangleCount,
+  sizeBytes,
+  generationMs,
+  executionTier,
+  formalGate,
+  hasOpenUsd,
+  forging,
+  onToggleFlipBow,
+  onExportGlb,
+  onExportOpenUsd,
+  onOpenOnGlobe,
+}) => {
+  const { tf, tDiag, fmtMaritimeNum } = useI18n();
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const controlsRef = useRef<OrbitControls | null>(null);
+  const hullPivotRef = useRef<THREE.Group | null>(null);
+  const renderCtrlRef = useRef<OnDemandRenderController>(new OnDemandRenderController(550));
+  const parquetInputRef = useRef<HTMLInputElement | null>(null);
+
+  const [activePreset, setActivePreset] = useState<StudioCameraPreset>('iso');
+  const [provenanceOpen, setProvenanceOpen] = useState<boolean>(false);
+  const rapids = useRapidsLakehouseStore();
+
+  const effLoa = Math.max(12, Number.isFinite(loaMeters) ? loaMeters : 72);
+  const effBeam = Math.max(4, Number.isFinite(beamMeters) ? beamMeters : 16);
+  const effDraft = Math.max(0.8, Number.isFinite(draftMeters) ? draftMeters : 3.2);
+
+  // Camera quick-preset switch without rebuilding WebGL context
+  const applyCameraPreset = (preset: StudioCameraPreset) => {
+    setActivePreset(preset);
+    const cam = cameraRef.current;
+    const ctrl = controlsRef.current;
+    if (!cam || !ctrl) return;
+    const { pos, target } = computeStudioCameraPresetPosition(preset, effLoa, effDraft);
+    cam.position.set(pos[0], pos[1], pos[2]);
+    ctrl.target.set(target[0], target[1], target[2]);
+    ctrl.update();
+    renderCtrlRef.current.markDirty();
+  };
+
+  // Sync bow flip (+Z 180° yaw) smoothly in-place
+  useEffect(() => {
+    if (hullPivotRef.current) {
+      hullPivotRef.current.rotation.y = flipBowZ ? Math.PI : 0;
+      renderCtrlRef.current.markDirty();
+    }
+  }, [flipBowZ]);
+
+  // Single WebGL Architectural White Cyclorama Studio Scene
+  useEffect(() => {
+    const container = mountRef.current;
+    if (!container || !glbBuffer) return;
+
+    const isJsdom =
+      typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
+    if (isJsdom) return;
+
+    let cancelled = false;
+    let rafId = 0;
+    let renderer: THREE.WebGLRenderer | null = null;
+    let controls: OrbitControls | null = null;
+    let envRT: THREE.WebGLRenderTarget | null = null;
+    const scene = new THREE.Scene();
+
+    const cleanup = () => {
+      cancelled = true;
+      cancelAnimationFrame(rafId);
+      cameraRef.current = null;
+      controlsRef.current = null;
+      hullPivotRef.current = null;
+      controls?.dispose();
+      envRT?.dispose();
+      disposeObject3DRecursive(scene);
+      scene.clear();
+      sharedWebGLRenderer.release('fleet-studio-3d-room');
+      renderer = null;
+    };
+
+    const releaseBudget = webglBudgetGuard.acquire('fleet-studio-3d-room', cleanup);
+
+    try {
+      const width = Math.max(320, container.clientWidth);
+      const height = Math.max(280, container.clientHeight);
+      renderer = sharedWebGLRenderer.acquire(container, 'fleet-studio-3d-room');
+      renderer.setPixelRatio(clampDpr());
+      renderer.setSize(width, height, false);
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.06;
+
+      // Synchronized Deep Maritime Obsidian Studio Stage (#091121)
+      scene.background = new THREE.Color('#091121');
+
+      const pmrem = new THREE.PMREMGenerator(renderer);
+      const roomEnv = new RoomEnvironment();
+      envRT = pmrem.fromScene(roomEnv, 0.04);
+      scene.environment = envRT.texture;
+      roomEnv.dispose();
+      pmrem.dispose();
+
+      // Soft studio hemisphere + key directional shadow light
+      const hemi = new THREE.HemisphereLight('#E2E8F0', '#0F172A', 1.15);
+      scene.add(hemi);
+
+      const dirLight = new THREE.DirectionalLight('#F8FAFC', 1.35);
+      dirLight.position.set(effLoa * 0.9, effLoa * 1.1, effLoa * 0.65);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.set(1024, 1024);
+      const sSpan = Math.max(40, effLoa * 0.85);
+      dirLight.shadow.camera.left = -sSpan;
+      dirLight.shadow.camera.right = sSpan;
+      dirLight.shadow.camera.top = sSpan;
+      dirLight.shadow.camera.bottom = -sSpan;
+      scene.add(dirLight);
+
+      // Subtle Waterline Grid + Shadow Catcher at Keel/UKC Depth
+      const gridSpan = Math.max(120, effLoa * 2.2);
+      const grid = new THREE.GridHelper(gridSpan, 32, '#38BDF8', '#1E3A5F');
+      grid.position.y = -effDraft;
+      scene.add(grid);
+
+      const shadowFloorGeo = new THREE.PlaneGeometry(gridSpan, gridSpan);
+      const shadowFloorMat = new THREE.ShadowMaterial({ opacity: 0.12 });
+      const shadowFloor = new THREE.Mesh(shadowFloorGeo, shadowFloorMat);
+      shadowFloor.rotation.x = -Math.PI / 2;
+      shadowFloor.position.y = -effDraft + 0.02;
+      shadowFloor.receiveShadow = true;
+      scene.add(shadowFloor);
+
+      // Translucent Waterline (Z = 0 / y = 0.00 m) Reference Plane
+      const wlGeo = new THREE.CircleGeometry(Math.max(24, effLoa * 0.72), 72);
+      const wlMat = new THREE.MeshBasicMaterial({
+        color: '#0369A1',
+        transparent: true,
+        opacity: 0.08,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const wlPlane = new THREE.Mesh(wlGeo, wlMat);
+      wlPlane.rotation.x = -Math.PI / 2;
+      wlPlane.position.y = 0;
+      wlPlane.name = 'WATERLINE_Z0_PLANE';
+      scene.add(wlPlane);
+
+      // Translucent UKC Clearance Safety Plane (keel - requiredUkc)
+      const ukcGeo = new THREE.PlaneGeometry(effLoa * 1.25, effBeam * 2.4);
+      const ukcMat = new THREE.MeshBasicMaterial({
+        color: formalGate.status === 'CLEARED' ? '#047857' : '#B91C1C',
+        transparent: true,
+        opacity: 0.07,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const ukcPlane = new THREE.Mesh(ukcGeo, ukcMat);
+      ukcPlane.rotation.x = -Math.PI / 2;
+      ukcPlane.position.y = -(effDraft + formalGate.requiredUkcMeters);
+      ukcPlane.name = 'UKC_CLEARANCE_PLANE';
+      scene.add(ukcPlane);
+
+      // Crisp 3D Hairline Dimension Callout Lines (LOA, Beam, Draft)
+      const dimMat = new THREE.LineBasicMaterial({ color: '#312E81' });
+      const loaY = -effDraft - 0.35;
+      const loaZ = effBeam * 0.68;
+      const loaPts = [
+        new THREE.Vector3(-effLoa * 0.5, loaY, loaZ),
+        new THREE.Vector3(effLoa * 0.5, loaY, loaZ),
+      ];
+      scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(loaPts), dimMat));
+
+      const beamX = effLoa * 0.58;
+      const beamPts = [
+        new THREE.Vector3(beamX, 0.05, -effBeam * 0.5),
+        new THREE.Vector3(beamX, 0.05, effBeam * 0.5),
+      ];
+      scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(beamPts), dimMat));
+
+      const draftPts = [
+        new THREE.Vector3(effLoa * 0.54, 0, effBeam * 0.56),
+        new THREE.Vector3(effLoa * 0.54, -effDraft, effBeam * 0.56),
+      ];
+      scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(draftPts), dimMat));
+
+      // Perspective Camera + Damped 360° Orbit Controls
+      const cam = new THREE.PerspectiveCamera(36, width / height, 0.25, Math.max(2400, effLoa * 28));
+      const initCam = computeStudioCameraPresetPosition(activePreset, effLoa, effDraft);
+      cam.position.set(initCam.pos[0], initCam.pos[1], initCam.pos[2]);
+      cameraRef.current = cam;
+
+      controls = new OrbitControls(cam, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.07;
+      controls.maxPolarAngle = Math.PI * 0.88;
+      controls.minDistance = Math.max(12, effLoa * 0.38);
+      controls.maxDistance = Math.max(140, effLoa * 5.2);
+      controls.target.set(initCam.target[0], initCam.target[1], initCam.target[2]);
+      controls.addEventListener('change', () => renderCtrlRef.current.markDirty());
+      controlsRef.current = controls;
+
+      const hullPivot = new THREE.Group();
+      hullPivot.name = 'STUDIO_VESSEL_PIVOT';
+      hullPivot.rotation.y = flipBowZ ? Math.PI : 0;
+      scene.add(hullPivot);
+      hullPivotRef.current = hullPivot;
+
+      // Subtle Brand Color Hull Waterline Decal Band
+      const stripeGeo = new THREE.RingGeometry(effLoa * 0.56, effLoa * 0.575, 64);
+      const stripeMat = new THREE.MeshBasicMaterial({
+        color: brandColorHex || '#312E81',
+        transparent: true,
+        opacity: 0.45,
+        side: THREE.DoubleSide,
+      });
+      const brandRing = new THREE.Mesh(stripeGeo, stripeMat);
+      brandRing.rotation.x = -Math.PI / 2;
+      brandRing.position.y = 0.01;
+      scene.add(brandRing);
+
+      // Decode & Mount Forged / Uploaded `.GLB` (Meshopt + KTX2 safe)
+      const hullCat = hullArchetypeToVesselCategory(hullArchetype);
+      const classId = vesselClassIdFromHullCategory(hullCat);
+      const classKey = vesselClassKeyFromId(classId);
+      const lruKey = `studio:${imo || 'draft'}:${glbSha256.slice(0, 12)}`;
+
+      neonGlbManager
+        .decodeAndCacheGlbBuffer(
+          lruKey,
+          classKey,
+          classId,
+          `/assets/models/${classKey}.glb`,
+          glbBuffer.slice(0),
+          renderer
+        )
+        .then((entry) => {
+          if (cancelled || !renderer) return;
+          const instance = neonGlbManager.instantiateCachedScene(entry);
+          instance.traverse((obj) => {
+            if (obj.name === 'LOD1' || obj.name === 'LOD2' || obj.name.includes('LOD2')) {
+              obj.visible = false;
+            }
+            if ((obj as THREE.Mesh).isMesh) {
+              const mesh = obj as THREE.Mesh;
+              mesh.castShadow = true;
+              mesh.receiveShadow = true;
+              // Propagate company brand color softly to hull/funnel accents
+              if (
+                (obj.name.includes('FUNNEL') || obj.name.includes('HULL')) &&
+                mesh.material &&
+                !Array.isArray(mesh.material) &&
+                (mesh.material as THREE.MeshStandardMaterial).color &&
+                !(mesh.material as THREE.MeshStandardMaterial).map
+              ) {
+                const clonedMat = (mesh.material as THREE.MeshStandardMaterial).clone();
+                if (obj.name.includes('FUNNEL')) {
+                  clonedMat.color.set(brandColorHex || '#312E81');
+                }
+                mesh.material = clonedMat;
+              }
+            }
+          });
+          seatVesselAtWaterline(instance, effLoa, effDraft);
+          hullPivot.add(instance);
+          renderCtrlRef.current.markDirty();
+          neonGlbManager.updateTelemetry(
+            { activeLodCounts: { tier0: 1, tier1: 0, tier2: 0 } },
+            renderer
+          );
+        })
+        .catch(() => {
+          if (cancelled) return;
+          const fallback = createSafeSilhouetteFallbackGroup(
+            classKey,
+            effLoa,
+            effBeam,
+            effDraft,
+            'YEDEK SİLUET'
+          );
+          hullPivot.add(fallback);
+          renderCtrlRef.current.markDirty();
+        });
+
+      const onResize = () => {
+        if (!renderer || !container) return;
+        const nw = Math.max(320, container.clientWidth);
+        const nh = Math.max(280, container.clientHeight);
+        cam.aspect = nw / nh;
+        cam.updateProjectionMatrix();
+        renderer.setPixelRatio(clampDpr());
+        renderer.setSize(nw, nh, false);
+        renderCtrlRef.current.markDirty();
+      };
+      window.addEventListener('resize', onResize);
+
+      renderCtrlRef.current.setContinuous(false);
+      renderCtrlRef.current.markDirty();
+
+      const loop = (nowMs: number) => {
+        rafId = requestAnimationFrame(loop);
+        if (!renderCtrlRef.current.shouldRender(nowMs)) return;
+        controls?.update();
+        renderer?.render(scene, cam);
+      };
+      rafId = requestAnimationFrame(loop);
+
+      return () => {
+        window.removeEventListener('resize', onResize);
+        releaseBudget();
+      };
+    } catch {
+      releaseBudget();
+      return;
+    }
+  }, [
+    glbBuffer,
+    glbSha256,
+    imo,
+    hullArchetype,
+    effLoa,
+    effBeam,
+    effDraft,
+    brandColorHex,
+    formalGate.status,
+    formalGate.requiredUkcMeters,
+  ]);
+
+  const provenanceEnvelope: ProvenanceEnvelope = {
+    sourceUri: `caelus://fleet-studio/ada-spark/IMO_${imo || 'DRAFT'}`,
+    sourceTier: formalGate.ed25519Status === 'VERIFIED' ? 'USER_VAULT' : 'OFFICIAL_REGISTRY',
+    observedAtIso: formalGate.evaluatedAtIso,
+    ttlSeconds: 3600,
+    sha256Hex: formalGate.sha256Hex,
+    schemaVersion: 'AdaSPARK-GNATprove+Z3+Lean4-v2',
+  };
+
+  const lineageSteps = [
+    ...formalGate.clauses.map(
+      (c) => `[${c.engine}] ${c.passed ? 'PASS' : 'HALT'} — ${c.label}: ${c.measured} (${c.limit})`
+    ),
+    ...formalGate.diagnostics.map((d) => `[DIAG] ${tDiag(d)}`),
+    formalGate.ed25519SignatureHex
+      ? `Ed25519 Seal: ${formalGate.ed25519SignatureHex.slice(0, 28)}…`
+      : tf('studio-ed25519-pending'),
+  ];
+
+  const handleParquetFileUpload = async (file: File | null | undefined) => {
+    if (!file) return;
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    rapidsLakehouseStore.ingestLocalParquetBytes(file.name, bytes);
+  };
+
+  const sizeKb = Math.max(0, Math.round(sizeBytes / 1024));
+
+  return (
+    <section
+      data-testid="fleet-studio-3d-room"
+      className="caelus-fleet-studio-room"
+      style={{
+        position: 'relative',
+        width: '100%',
+        height: '100%',
+        minHeight: '520px',
+        background: '#091121',
+        display: 'flex',
+        flexDirection: 'column',
+        overflow: 'hidden',
+      }}
+    >
+      {/* WebGL Deep Maritime Obsidian Canvas Host */}
+      <div
+        ref={mountRef}
+        data-testid="fleet-studio-webgl-canvas-host"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          background: '#091121',
+        }}
+      />
+
+      {/* Empty-State / Subtle Waterline Technical Blueprint Grid Backdrop when no GLB forged yet */}
+      {!glbBuffer && (
+        <div
+          data-testid="fleet-studio-room-empty"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '12px',
+            padding: '32px',
+            background: 'radial-gradient(ellipse 75% 70% at 50% 45%, #0F1D36 0%, #091121 100%)',
+            zIndex: 2,
+            textAlign: 'center',
+          }}
+        >
+          <svg
+            width="280"
+            height="110"
+            viewBox="0 0 280 110"
+            aria-hidden="true"
+            style={{ opacity: 0.72 }}
+          >
+            <line x1="12" y1="78" x2="268" y2="78" stroke="#38BDF8" strokeWidth="1" strokeDasharray="4 4" />
+            <line x1="12" y1="96" x2="268" y2="96" stroke="#334155" strokeWidth="1" />
+            <path
+              d="M 38 78 L 52 90 L 218 90 L 244 72 L 230 62 L 194 62 L 182 40 L 82 40 L 68 62 L 42 62 Z"
+              fill="rgba(15, 25, 45, 0.85)"
+              stroke={brandColorHex || '#38BDF8'}
+              strokeWidth="1.5"
+            />
+            <line x1="42" y1="70" x2="236" y2="70" stroke={brandColorHex || '#38BDF8'} strokeWidth="2.5" />
+          </svg>
+          <div style={{ fontSize: '13px', fontWeight: 700, color: '#F1F5F9' }}>
+            {tf('fleet-studio-title')}
+          </div>
+          <div style={{ maxWidth: '420px', fontSize: '12px', color: '#94A3B8', lineHeight: 1.5 }}>
+            {tf('studio-room-empty-hint')}
+          </div>
+        </div>
+      )}
+
+      {/* Top-Left Minimal Floating Pill: IMO + LOA × Beam × Draft + SHA-256 (short) */}
+      <div
+        data-testid="studio-top-left-telemetry-pill"
+        className="caelus-frosted-panel"
+        style={{
+          position: 'absolute',
+          top: '12px',
+          left: '12px',
+          maxWidth: 'calc(100% - 392px)',
+          zIndex: 10,
+          padding: '7px 11px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '4px',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+          <span
+            className="caelus-telemetry-num"
+            style={{ fontSize: '12px', fontWeight: 700, color: '#F1F5F9' }}
+          >
+            IMO {imo || '—'}
+          </span>
+          <span style={{ color: 'rgba(148, 179, 214, 0.35)' }}>|</span>
+          <span className="caelus-telemetry-num" style={{ fontSize: '11.5px', color: '#CBD5E1' }}>
+            {fmtMaritimeNum(effLoa, 1)} × {fmtMaritimeNum(effBeam, 1)} × {fmtMaritimeNum(effDraft, 2)} m
+          </span>
+          <span style={{ color: 'rgba(148, 179, 214, 0.35)' }}>|</span>
+          <span
+            data-testid="studio-sha256-short"
+            className="caelus-telemetry-num"
+            style={{ fontSize: '11px', color: '#38BDF8', fontWeight: 600 }}
+          >
+            SHA {glbSha256 ? glbSha256.slice(0, 12) : '—'}
+          </span>
+        </div>
+
+        {/* Crisp Dimension & Waterline Callout Strip */}
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            flexWrap: 'wrap',
+            fontSize: '10.5px',
+            color: '#94A3B8',
+          }}
+        >
+          <span className="caelus-telemetry-num">
+            {tf('studio-dim-loa', { val: fmtMaritimeNum(effLoa, 1) })}
+          </span>
+          <span>·</span>
+          <span className="caelus-telemetry-num">
+            {tf('studio-dim-beam', { val: fmtMaritimeNum(effBeam, 1) })}
+          </span>
+          <span>·</span>
+          <span className="caelus-telemetry-num">
+            {tf('studio-dim-draft', { val: fmtMaritimeNum(effDraft, 2) })}
+          </span>
+          <span>·</span>
+          <span className="caelus-telemetry-num" style={{ color: '#38BDF8', fontWeight: 600 }}>
+            {tf('studio-waterline-label', { ukc: fmtMaritimeNum(formalGate.effectiveUkcMeters, 2) })}
+          </span>
+        </div>
+      </div>
+
+      {/* Top-Right Governance Stack: Ada SPARK + Z3/Lean 4 Safety Gate + RAPIDS Parquet Lakehouse */}
+      <div
+        style={{
+          position: 'absolute',
+          top: '12px',
+          right: '12px',
+          zIndex: 12,
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'flex-end',
+          gap: '6px',
+        }}
+      >
+        {/* Formally Verified Safety Badge (Ada SPARK + Z3 / Lean 4 + KANIT ProvenancePopover) */}
+        <div
+          data-testid="studio-ada-spark-badge"
+          data-gate-status={formalGate.status}
+          className="caelus-frosted-panel"
+          style={{
+            padding: '6px 10px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            borderColor:
+              formalGate.status === 'CLEARED'
+                ? 'var(--caelus-status-cleared-fg)'
+                : 'var(--caelus-status-halt-fg)',
+          }}
+        >
+          {formalGate.status === 'CLEARED' ? (
+            <ShieldCheck size={14} color="#34D399" />
+          ) : (
+            <ShieldAlert size={14} color="#F87171" />
+          )}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
+            <span
+              style={{
+                fontSize: '11px',
+                fontWeight: 700,
+                color: formalGate.status === 'CLEARED' ? '#34D399' : '#F87171',
+              }}
+            >
+              {formalGate.status === 'CLEARED'
+                ? tf('studio-badge-ada-spark-ok')
+                : tf('studio-badge-ada-spark-halt')}
+            </span>
+            <span className="caelus-telemetry-num" style={{ fontSize: '10px', color: '#94A3B8' }}>
+              {tf('studio-formal-gate-label')} ·{' '}
+              {formalGate.ed25519Status === 'VERIFIED'
+                ? tf('studio-ed25519-verified')
+                : tf('studio-ed25519-pending')}
+            </span>
+          </div>
+          <button
+            type="button"
+            data-testid="studio-ada-spark-proof-btn"
+            className="caelus-btn-ghost"
+            onClick={() => setProvenanceOpen((v) => !v)}
+            style={{ padding: '2px 8px', fontSize: '10px' }}
+          >
+            {tf('btn-provenance')}
+          </button>
+        </div>
+
+        {formalGate.status === 'FAIL_CLOSED_HALT' && formalGate.diagnostics.length > 0 && (
+          <div
+            data-testid="studio-ada-spark-diagnostic-line"
+            className="caelus-frosted-panel"
+            style={{
+              maxWidth: '340px',
+              padding: '5px 9px',
+              borderColor: 'var(--caelus-status-halt-fg)',
+              color: '#F87171',
+              fontSize: '10px',
+              lineHeight: 1.35,
+              textAlign: 'right',
+            }}
+          >
+            {tDiag(formalGate.diagnostics[0])}
+          </div>
+        )}
+
+        {/* Apache Spark + NVIDIA RAPIDS Lakehouse Parquet Sync Indicator (M07, M33, M45) */}
+        <div
+          data-testid="studio-rapids-lakehouse-badge"
+          data-rapids-synced={rapids.synced ? 'true' : 'false'}
+          className="caelus-frosted-panel"
+          style={{
+            padding: '5px 10px',
+            display: 'flex',
+            alignItems: 'center',
+            gap: '7px',
+            borderColor: rapids.synced ? 'rgba(52, 211, 153, 0.45)' : 'var(--caelus-border-subtle)',
+          }}
+        >
+          <Database size={13} color={rapids.synced ? '#34D399' : '#94A3B8'} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
+            <span
+              style={{
+                fontSize: '10.5px',
+                fontWeight: 700,
+                color: rapids.synced ? '#34D399' : '#CBD5E1',
+              }}
+            >
+              {rapids.synced
+                ? tf('studio-badge-rapids-synced')
+                : tf('studio-badge-rapids-pending')}
+            </span>
+            {rapids.summary && (
+              <span className="caelus-telemetry-num" style={{ fontSize: '9.5px', color: '#94A3B8' }}>
+                {tf('studio-badge-rapids-detail', {
+                  rows: rapids.summary.rowCount,
+                  sizeKb: Math.max(1, Math.round(rapids.summary.sizeBytes / 1024)),
+                })}
+              </span>
+            )}
+          </div>
+          <input
+            ref={parquetInputRef}
+            type="file"
+            accept=".parquet"
+            data-testid="studio-rapids-parquet-input"
+            aria-label={tf('studio-badge-rapids-sync-btn')}
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              void handleParquetFileUpload(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+          <button
+            type="button"
+            data-testid="studio-rapids-sync-btn"
+            className="caelus-btn-ghost"
+            onClick={() => {
+              void rapidsLakehouseStore.syncFromCarbonDaemon();
+            }}
+            title={tf('studio-badge-rapids-sync-btn')}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '3px',
+              padding: '2px 7px',
+              fontSize: '10px',
+            }}
+          >
+            <RefreshCw size={10} className={rapids.syncing ? 'caelus-spin' : undefined} />
+            <span>{tf('studio-badge-rapids-sync-btn')}</span>
+          </button>
+          <button
+            type="button"
+            data-testid="studio-rapids-upload-btn"
+            className="caelus-btn-ghost"
+            onClick={() => parquetInputRef.current?.click()}
+            title={tf('btn-upload')}
+            aria-label={tf('btn-upload')}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              padding: '2px 6px',
+              fontSize: '10px',
+            }}
+          >
+            <Upload size={10} />
+          </button>
+        </div>
+
+        {/* Clickable Provenance Popover (SHA-256 + Ed25519 + Ada SPARK/Z3/Lean4) */}
+        {provenanceOpen && (
+          <div style={{ marginTop: '4px' }}>
+            <ProvenancePopover
+              provenance={provenanceEnvelope}
+              lineageSteps={lineageSteps}
+              ed25519SignatureHex={formalGate.ed25519SignatureHex}
+              formalGateStatus={formalGate.status}
+              onClose={() => setProvenanceOpen(false)}
+            />
+          </div>
+        )}
+      </div>
+
+      {/* Bottom-Center Compact Studio Toolbar: [Iso | Port | Starboard | Bow] | [Flip Bow +Z] | [.GLB] | [.usdc] */}
+      <div
+        data-testid="studio-bottom-toolbar"
+        className="caelus-frosted-panel"
+        style={{
+          position: 'absolute',
+          bottom: '12px',
+          left: '12px',
+          maxWidth: 'calc(100% - 268px)',
+          zIndex: 10,
+          padding: '5px 8px',
+          display: 'flex',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '5px',
+        }}
+      >
+        {(
+          [
+            { id: 'iso' as const, label: tf('studio-cam-iso') },
+            { id: 'port' as const, label: tf('studio-cam-port') },
+            { id: 'starboard' as const, label: tf('studio-cam-starboard') },
+            { id: 'bow' as const, label: tf('studio-cam-bow') },
+          ]
+        ).map((camBtn) => (
+          <button
+            key={camBtn.id}
+            type="button"
+            data-testid={`studio-cam-${camBtn.id}`}
+            aria-pressed={activePreset === camBtn.id}
+            className={activePreset === camBtn.id ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
+            onClick={() => applyCameraPreset(camBtn.id)}
+            style={{ padding: '4px 8px', fontSize: '11px' }}
+          >
+            {camBtn.label}
+          </button>
+        ))}
+
+        <span style={{ width: '1px', height: '18px', background: 'var(--caelus-border-subtle)', margin: '0 2px' }} />
+
+        <button
+          type="button"
+          data-testid="fleet-btn-flip-bow"
+          aria-pressed={flipBowZ}
+          className={flipBowZ ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
+          onClick={onToggleFlipBow}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '4px',
+            padding: '4px 9px',
+            fontSize: '11px',
+          }}
+        >
+          <FlipHorizontal2 size={12} />
+          <span>{tf('fleet-btn-flip-bow')}</span>
+        </button>
+
+        <button
+          type="button"
+          data-testid="studio-btn-export-glb"
+          className="caelus-btn-ghost"
+          disabled={!glbBuffer}
+          onClick={onExportGlb}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '4px',
+            padding: '4px 9px',
+            fontSize: '11px',
+          }}
+        >
+          <Download size={12} />
+          <span>{tf('studio-btn-export-glb')}</span>
+        </button>
+
+        <button
+          type="button"
+          data-testid="studio-btn-export-usd"
+          className="caelus-btn-ghost"
+          disabled={!hasOpenUsd}
+          onClick={onExportOpenUsd}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '4px',
+            padding: '4px 9px',
+            fontSize: '11px',
+          }}
+        >
+          <FileBox size={12} />
+          <span>{tf('studio-btn-export-usd')}</span>
+        </button>
+
+        {onOpenOnGlobe && glbBuffer && (
+          <button
+            type="button"
+            data-testid="studio-btn-open-globe"
+            className="caelus-btn-ghost"
+            onClick={onOpenOnGlobe}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              padding: '4px 9px',
+              fontSize: '11px',
+            }}
+          >
+            <Compass size={12} />
+            <span>{tf('studio-btn-open-globe')}</span>
+          </button>
+        )}
+      </div>
+
+      {/* Bottom-Right Engineering Budget Badge (Tabular Nums + Active Execution Tier) */}
+      <div
+        data-testid="studio-engineering-budget-badge"
+        className="caelus-frosted-panel"
+        style={{
+          position: 'absolute',
+          bottom: '12px',
+          right: '12px',
+          zIndex: 10,
+          padding: '6px 10px',
+          display: 'flex',
+          flexDirection: 'column',
+          alignItems: 'flex-end',
+          gap: '2px',
+        }}
+      >
+        <span
+          data-testid="studio-execution-tier-pill"
+          style={{
+            fontSize: '10.5px',
+            fontWeight: 700,
+            color: executionTier === 'NVIDIA_TENSORRT_FP16' ? '#34D399' : '#38BDF8',
+          }}
+        >
+          {executionTier === 'NVIDIA_TENSORRT_FP16'
+            ? tf('studio-tier-tensorrt')
+            : tf('studio-tier-cpu')}
+        </span>
+        <span className="caelus-telemetry-num" style={{ fontSize: '11px', color: '#F1F5F9' }}>
+          {forging
+            ? tf('studio-forging-progress', {
+                tier: executionTier === 'NVIDIA_TENSORRT_FP16' ? 'TensorRT' : 'CPU INT8',
+              })
+            : glbBuffer
+              ? `${fmtMaritimeNum(triangleCount, 0)} tris · ${fmtMaritimeNum(sizeKb, 0)} KB · ${fmtMaritimeNum(generationMs, 0)} ms ${executionTier === 'NVIDIA_TENSORRT_FP16' ? 'TensorRT' : 'CPU'}`
+              : `${vesselName || tf('status-no-data')} · ${flipBowZ ? tf('studio-bow-flipped') : tf('studio-bow-standard')}`}
+        </span>
+      </div>
+    </section>
+  );
+};

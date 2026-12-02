@@ -251,25 +251,25 @@ export const HubSpokeNetworkDesigner: React.FC = () => {
               const y = cy + Math.sin(angle) * ry;
               return (
                 <g key={s.unlocode}>
-                  <line x1={cx} y1={cy} x2={x} y2={y} stroke="#5b8fc4" strokeWidth="1.4" />
-                  <circle cx={x} cy={y} r="5" fill="#0c539b" stroke="#e5ce9f" strokeWidth="1" />
+                  <line x1={cx} y1={cy} x2={x} y2={y} stroke="#38BDF8" strokeOpacity="0.45" strokeWidth="1.4" />
+                  <circle cx={x} cy={y} r="5" fill="#38BDF8" stroke="#070D19" strokeWidth="1" />
                   <text
                     x={x}
                     y={y + (y < cy ? -9 : 14)}
                     textAnchor="middle"
                     fontSize="8.5"
-                    fill="#dcdcdc"
+                    fill="#CBD5E1"
                   >
                     {s.unlocode}
                   </text>
                 </g>
               );
             })}
-            <circle cx={cx} cy={cy} r="10" fill="#e5ce9f" stroke="#0c539b" strokeWidth="2" />
-            <text x={cx} y={cy + 3} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#07131c">
+            <circle cx={cx} cy={cy} r="10" fill="#6366F1" stroke="#38BDF8" strokeWidth="2" />
+            <text x={cx} y={cy + 3} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#F8FAFC">
               HUB
             </text>
-            <text x={cx} y={cy + 21} textAnchor="middle" fontSize="8.5" fontWeight="600" fill="#e5ce9f">
+            <text x={cx} y={cy + 21} textAnchor="middle" fontSize="8.5" fontWeight="600" fill="#F1F5F9">
               {result.hub.unlocode}
             </text>
           </svg>

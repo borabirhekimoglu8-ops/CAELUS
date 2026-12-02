@@ -1,0 +1,86 @@
+{
+  "label": "before",
+  "timestampUtc": "2026-12-01T23:10:02.797Z",
+  "wddmBudgetMiB": 371,
+  "wddmSharedGpuMiB": 98.59,
+  "wddmWithinBudget": true,
+  "scenes": {
+    "map3d": {
+      "fps": {
+        "mean": 60.1,
+        "median": 60
+      },
+      "wddmSharedMiB": 91.69,
+      "jsHeapMiB": 82.04,
+      "maxCanvas": 1
+    },
+    "globe3d": {
+      "fps": {
+        "mean": 60.5,
+        "median": 60
+      },
+      "wddmSharedMiB": 98.59,
+      "jsHeapMiB": 102.1,
+      "maxCanvas": 1
+    },
+    "ship360": {
+      "fps": {
+        "mean": 60.5,
+        "median": 60
+      },
+      "wddmSharedMiB": 40.79,
+      "jsHeapMiB": 129.67,
+      "maxCanvas": 0
+    }
+  },
+  "inPassageScene": true,
+  "dpr": 2,
+  "webglBudget": {
+    "activeCount": 1,
+    "activeOwner": "maplibre-deck",
+    "maxBudget": 1,
+    "maxObservedActiveCount": 1,
+    "switchCount": 0
+  },
+  "neonVramTelemetry": null,
+  "csp": {
+    "httpHeader": null,
+    "metaTag": null,
+    "enforced": false
+  },
+  "network": {
+    "totalRequests": 31,
+    "externalRequestsCount": 0,
+    "externalRequests": [],
+    "sampleLocalUrls": [
+      "document: http://127.0.0.1:4179/",
+      "script: http://127.0.0.1:4179/assets/index-C8EKZB5s.js",
+      "script: http://127.0.0.1:4179/assets/vendor-map-deck-DnSqflf2.js",
+      "script: http://127.0.0.1:4179/assets/vendor-searoute-BoTnSJLy.js",
+      "script: http://127.0.0.1:4179/assets/vendor-docs-C360C5hR.js",
+      "stylesheet: http://127.0.0.1:4179/assets/vendor-map-deck-B-YMMjus.css",
+      "stylesheet: http://127.0.0.1:4179/assets/index-BSaDrssS.css",
+      "script: http://127.0.0.1:4179/assets/homeWidgets-tWPMxBMP.js",
+      "script: http://127.0.0.1:4179/assets/registry-w0argR2Z.js",
+      "script: http://127.0.0.1:4179/assets/caelusLogo-D2avxftl.js",
+      "script: http://127.0.0.1:4179/assets/shield-check-DmaNd2Fm.js",
+      "stylesheet: http://127.0.0.1:4179/assets/registry-C8Bc3iTl.css",
+      "image: http://127.0.0.1:4179/brand/caelus-logo.svg",
+      "fetch: http://127.0.0.1:8787/api/health",
+      "other: http://127.0.0.1:4179/brand/caelus-logo.svg",
+      "fetch: http://127.0.0.1:4179/api/ports?q=trizm&limit=15",
+      "fetch: http://127.0.0.1:4179/api/ports?q=grjkh&limit=15",
+      "script: http://127.0.0.1:4179/assets/deterministicCore.worker-BtuKMEj6.js",
+      "script: http://127.0.0.1:4179/assets/ModuleRailButtons-CeMR84AQ.js",
+      "script: http://127.0.0.1:4179/assets/MaritimeMapScene-NGQwFvY7.js",
+      "script: http://127.0.0.1:4179/assets/webglBudgetGuard-BtkXOFBQ.js",
+      "script: http://127.0.0.1:4179/assets/glbVault-FPPM5wtv.js",
+      "script: http://127.0.0.1:4179/assets/vendor-three-gltf-BQGUxodq.js",
+      "image: http://127.0.0.1:4179/brand/caelus-logo-day.svg",
+      "script: blob:http://127.0.0.1:4179/c600e004-7657-4c83-b408-36bc765ced36"
+    ]
+  },
+  "consoleErrorsCount": 0,
+  "consoleErrors": [],
+  "largestEntryJsBytes": 550110
+}

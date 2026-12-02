@@ -107,33 +107,31 @@ export const WorldMonitorTab: React.FC = () => {
         ].map((kpi, idx) => (
           <div
             key={idx}
+            className="caelus-frosted-panel"
             style={{
-              background: 'rgba(7, 19, 28, 0.92)',
-              border: '1px solid rgba(180, 153, 111, 0.28)',
               borderRadius: '12px',
               padding: '16px 18px',
             }}
           >
-            <div style={{ fontSize: '11.5px', color: '#ACACAC' }}>{kpi.label}</div>
-            <div style={{ fontSize: '22px', fontWeight: 700, color: '#E5CE9F', margin: '6px 0 4px' }}>
+            <div style={{ fontSize: '11.5px', color: 'var(--caelus-ink-muted)' }}>{kpi.label}</div>
+            <div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--caelus-ink-primary)', margin: '6px 0 4px' }}>
               {kpi.val}
             </div>
-            <div style={{ fontSize: '11px', color: '#B4996F' }}>{kpi.sub}</div>
+            <div style={{ fontSize: '11px', color: 'var(--caelus-accent-cyan)' }}>{kpi.sub}</div>
           </div>
         ))}
       </div>
 
       <div
+        className="caelus-frosted-panel"
         style={{
-          background: 'rgba(7, 19, 28, 0.92)',
-          border: '1px solid rgba(180, 153, 111, 0.28)',
           borderRadius: '14px',
           padding: '20px',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '9px', marginBottom: '14px' }}>
-          <Activity size={18} color="#E5CE9F" />
-          <span style={{ fontSize: '16px', fontWeight: 700, color: '#E5CE9F' }}>
+          <Activity size={18} color="var(--caelus-accent-cyan)" />
+          <span style={{ fontSize: '16px', fontWeight: 700, color: 'var(--caelus-ink-primary)' }}>
             Küresel Stratejik Kanallar, Boğazlar ve Su Yolu İstatistikleri
           </span>
         </div>
@@ -143,14 +141,14 @@ export const WorldMonitorTab: React.FC = () => {
             <div
               key={st.nameTr}
               style={{
-                background: '#030A0E',
-                border: '1px solid rgba(180, 153, 111, 0.2)',
+                background: 'rgba(11, 20, 38, 0.78)',
+                border: '1px solid var(--caelus-border-subtle)',
                 borderLeft: `4px solid ${
                   st.riskLevel === 'high'
-                    ? '#B9331C'
+                    ? '#F87171'
                     : st.riskLevel === 'elevated'
-                      ? '#B4996F'
-                      : '#0C539B'
+                      ? '#FBBF24'
+                      : '#38BDF8'
                 }`,
                 borderRadius: '10px',
                 padding: '14px 16px',
@@ -158,8 +156,8 @@ export const WorldMonitorTab: React.FC = () => {
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <div>
-                  <div style={{ fontSize: '14.5px', fontWeight: 700, color: '#E5CE9F' }}>{st.nameTr}</div>
-                  <div style={{ fontSize: '11.5px', color: '#ACACAC' }}>{st.regionTr}</div>
+                  <div style={{ fontSize: '14.5px', fontWeight: 700, color: 'var(--caelus-ink-primary)' }}>{st.nameTr}</div>
+                  <div style={{ fontSize: '11.5px', color: 'var(--caelus-ink-muted)' }}>{st.regionTr}</div>
                 </div>
                 <span
                   style={{
@@ -169,9 +167,9 @@ export const WorldMonitorTab: React.FC = () => {
                     borderRadius: '999px',
                     background:
                       st.riskLevel === 'high'
-                        ? 'rgba(185, 51, 28, 0.24)'
-                        : 'rgba(12, 83, 155, 0.24)',
-                    color: '#E5CE9F',
+                        ? 'rgba(239, 68, 68, 0.16)'
+                        : 'rgba(56, 189, 248, 0.14)',
+                    color: st.riskLevel === 'high' ? '#F87171' : '#7DD3FC',
                   }}
                 >
                   {st.trafficStatusTr}
@@ -187,39 +185,38 @@ export const WorldMonitorTab: React.FC = () => {
                   fontSize: '12px',
                 }}
               >
-                <div style={{ background: '#07131C', padding: '7px 9px', borderRadius: '7px' }}>
-                  <div style={{ fontSize: '10.5px', color: '#ACACAC' }}>Giriş / Çıkış Bekleme</div>
-                  <div style={{ color: '#CFCFCF', fontWeight: 600 }}>
+                <div style={{ background: 'rgba(15, 25, 45, 0.72)', border: '1px solid var(--caelus-border-subtle)', padding: '7px 9px', borderRadius: '7px' }}>
+                  <div style={{ fontSize: '10.5px', color: 'var(--caelus-ink-muted)' }}>Giriş / Çıkış Bekleme</div>
+                  <div style={{ color: 'var(--caelus-ink-primary)', fontWeight: 600 }}>
                     {st.waitHoursNorthbound} sa / {st.waitHoursSouthbound} sa
                   </div>
                 </div>
-                <div style={{ background: '#07131C', padding: '7px 9px', borderRadius: '7px' }}>
-                  <div style={{ fontSize: '10.5px', color: '#ACACAC' }}>Yüzey Akıntısı</div>
-                  <div style={{ color: '#CFCFCF', fontWeight: 600 }}>{st.surfaceCurrentKnots} kn</div>
+                <div style={{ background: 'rgba(15, 25, 45, 0.72)', border: '1px solid var(--caelus-border-subtle)', padding: '7px 9px', borderRadius: '7px' }}>
+                  <div style={{ fontSize: '10.5px', color: 'var(--caelus-ink-muted)' }}>Yüzey Akıntısı</div>
+                  <div style={{ color: 'var(--caelus-ink-primary)', fontWeight: 600 }}>{st.surfaceCurrentKnots} kn</div>
                 </div>
-                <div style={{ background: '#07131C', padding: '7px 9px', borderRadius: '7px' }}>
-                  <div style={{ fontSize: '10.5px', color: '#ACACAC' }}>Günlük Geçiş</div>
-                  <div style={{ color: '#E5CE9F', fontWeight: 700 }}>{st.dailyTransits}</div>
+                <div style={{ background: 'rgba(15, 25, 45, 0.72)', border: '1px solid var(--caelus-border-subtle)', padding: '7px 9px', borderRadius: '7px' }}>
+                  <div style={{ fontSize: '10.5px', color: 'var(--caelus-ink-muted)' }}>Günlük Geçiş</div>
+                  <div style={{ color: 'var(--caelus-ink-primary)', fontWeight: 700 }}>{st.dailyTransits}</div>
                 </div>
               </div>
 
-              <div style={{ fontSize: '12px', color: '#ACACAC', lineHeight: 1.5 }}>{st.noteTr}</div>
+              <div style={{ fontSize: '12px', color: 'var(--caelus-ink-secondary)', lineHeight: 1.5 }}>{st.noteTr}</div>
             </div>
           ))}
         </div>
       </div>
 
       <div
+        className="caelus-frosted-panel"
         style={{
-          background: 'rgba(7, 19, 28, 0.92)',
-          border: '1px solid rgba(180, 153, 111, 0.28)',
           borderRadius: '14px',
           padding: '20px',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '9px', marginBottom: '12px' }}>
-          <ShieldAlert size={18} color="#B4996F" />
-          <span style={{ fontSize: '15.5px', fontWeight: 700, color: '#E5CE9F' }}>
+          <ShieldAlert size={18} color="var(--caelus-accent-cyan)" />
+          <span style={{ fontSize: '15.5px', fontWeight: 700, color: 'var(--caelus-ink-primary)' }}>
             Küresel Denizcilik Duyuruları ve Okyanus Hat Etkileri
           </span>
         </div>
@@ -233,17 +230,17 @@ export const WorldMonitorTab: React.FC = () => {
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: '16px',
-                background: '#030A0E',
-                border: '1px solid rgba(180, 153, 111, 0.16)',
+                background: 'rgba(11, 20, 38, 0.78)',
+                border: '1px solid var(--caelus-border-subtle)',
                 borderRadius: '9px',
                 padding: '12px 15px',
               }}
             >
               <div>
-                <div style={{ fontSize: '12px', fontWeight: 700, color: '#B4996F' }}>
-                  {al.code} • <span style={{ color: '#E5CE9F' }}>{al.zone}</span>
+                <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--caelus-accent-cyan)' }}>
+                  {al.code} • <span style={{ color: 'var(--caelus-ink-primary)' }}>{al.zone}</span>
                 </div>
-                <div style={{ fontSize: '12.5px', color: '#CFCFCF', marginTop: '3px' }}>{al.summary}</div>
+                <div style={{ fontSize: '12.5px', color: 'var(--caelus-ink-secondary)', marginTop: '3px' }}>{al.summary}</div>
               </div>
               <span
                 style={{
@@ -251,8 +248,8 @@ export const WorldMonitorTab: React.FC = () => {
                   fontSize: '11px',
                   padding: '4px 10px',
                   borderRadius: '6px',
-                  background: 'rgba(12, 83, 155, 0.22)',
-                  color: '#E5CE9F',
+                  background: 'rgba(56, 189, 248, 0.14)',
+                  color: '#7DD3FC',
                 }}
               >
                 {al.severity}

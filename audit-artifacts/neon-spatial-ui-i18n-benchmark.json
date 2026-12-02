@@ -1,0 +1,165 @@
+{
+  "timestampUtc": "2026-12-02T13:51:43.197Z",
+  "branch": "feat/neon-spatial-ui-i18n",
+  "baselineWddmMiB": 371,
+  "targetWddmMiB": 150,
+  "peakWddmSharedMiB": 87.45,
+  "wddmWithinTarget150MiB": true,
+  "gpuPid": 37404,
+  "cls": {
+    "cls": 0.003326,
+    "shiftCount": 1,
+    "topShifts": [
+      {
+        "value": 0.003326,
+        "startTime": 60342,
+        "sources": [
+          "DIV.no-print"
+        ]
+      }
+    ]
+  },
+  "localeCycle": [
+    "TR",
+    "EN",
+    "EL",
+    "FR"
+  ],
+  "assetsCheck": {
+    "tilesetVersion": "1.1",
+    "modelCount": 7,
+    "ropaxGlbBytes": 38516
+  },
+  "scenes": {
+    "map3d": {
+      "frames": 109,
+      "meanFps": 60.18,
+      "medianFps": 60.01,
+      "meanFrameMs": 16.62,
+      "p50FrameMs": 16.66,
+      "p95FrameMs": 16.7,
+      "p99FrameMs": 16.72,
+      "jsHeapMiB": 64.2,
+      "canvasCount": 1,
+      "webglBudget": {
+        "activeCount": 1,
+        "activeOwner": "maplibre-deck",
+        "maxBudget": 1,
+        "maxObservedActiveCount": 1,
+        "switchCount": 0
+      },
+      "neonVram": {
+        "estimatedGpuMiB": 18.4,
+        "wddmBudgetMiB": 371,
+        "withinBudget": true,
+        "lruEntries": 0,
+        "lruEvictions": 0,
+        "disposedResources": 0,
+        "drawCalls": 0,
+        "triangles": 0,
+        "texturesCount": 0,
+        "geometriesCount": 0,
+        "activeLodCounts": {
+          "tier0": 0,
+          "tier1": 0,
+          "tier2": 1
+        },
+        "fps": 60,
+        "idleThrottled": true,
+        "dpr": 1
+      },
+      "wddmSharedMiB": 53.89,
+      "gpuWorkingSetMiB": 161.16
+    },
+    "globe3d": {
+      "frames": 108,
+      "meanFps": 59.97,
+      "medianFps": 60.01,
+      "meanFrameMs": 16.67,
+      "p50FrameMs": 16.67,
+      "p95FrameMs": 16.7,
+      "p99FrameMs": 16.84,
+      "jsHeapMiB": 49.62,
+      "canvasCount": 1,
+      "webglBudget": {
+        "activeCount": 1,
+        "activeOwner": "maplibre-deck",
+        "maxBudget": 1,
+        "maxObservedActiveCount": 1,
+        "switchCount": 0
+      },
+      "neonVram": {
+        "estimatedGpuMiB": 18.4,
+        "wddmBudgetMiB": 371,
+        "withinBudget": true,
+        "lruEntries": 0,
+        "lruEvictions": 0,
+        "disposedResources": 0,
+        "drawCalls": 0,
+        "triangles": 0,
+        "texturesCount": 0,
+        "geometriesCount": 0,
+        "activeLodCounts": {
+          "tier0": 0,
+          "tier1": 0,
+          "tier2": 1
+        },
+        "fps": 60,
+        "idleThrottled": true,
+        "dpr": 1
+      },
+      "wddmSharedMiB": 60.99,
+      "gpuWorkingSetMiB": 170.93
+    },
+    "ship360": {
+      "frames": 120,
+      "meanFps": 59.73,
+      "medianFps": 60.01,
+      "meanFrameMs": 16.74,
+      "p50FrameMs": 16.67,
+      "p95FrameMs": 16.72,
+      "p99FrameMs": 16.76,
+      "jsHeapMiB": 61.07,
+      "canvasCount": 1,
+      "webglBudget": {
+        "activeCount": 1,
+        "activeOwner": "ship-studio-360",
+        "maxBudget": 1,
+        "maxObservedActiveCount": 1,
+        "switchCount": 0
+      },
+      "neonVram": {
+        "estimatedGpuMiB": 18.4,
+        "wddmBudgetMiB": 371,
+        "withinBudget": true,
+        "lruEntries": 1,
+        "lruEvictions": 0,
+        "disposedResources": 0,
+        "drawCalls": 8,
+        "triangles": 14644,
+        "texturesCount": 7,
+        "geometriesCount": 6,
+        "activeLodCounts": {
+          "tier0": 1,
+          "tier1": 0,
+          "tier2": 0
+        },
+        "fps": 58,
+        "idleThrottled": false,
+        "dpr": 1
+      },
+      "wddmSharedMiB": 87.45,
+      "gpuWorkingSetMiB": 213.18
+    }
+  },
+  "consoleErrors": [
+    "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED",
+    "Failed to load resource: net::ERR_CONNECTION_REFUSED"
+  ],
+  "pageErrors": [],
+  "externalRequests": []
+}

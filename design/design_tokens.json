@@ -1,0 +1,30 @@
+{
+  "design_system": "CAELUS Swiss Cartography & Frosted Paper",
+  "strict_bans": [
+    "cyberpunk",
+    "neon_glow",
+    "purple_ai_gradients",
+    "sci_fi_hud",
+    "dark_mode_only"
+  ],
+  "palette": {
+    "surface_primary": "#FFFFFF",
+    "surface_frosted": "rgba(255, 255, 255, 0.88)",
+    "border_hairline": "#E2E8F0",
+    "text_primary": "#0F172A",
+    "text_secondary": "#475569",
+    "sea_shallow": "#CBD5E1",
+    "sea_deep": "#1E3A5F",
+    "accent_operational": "#0369A1",
+    "status_safe": "#047857",
+    "status_warning": "#B45309",
+    "status_critical": "#B91C1C"
+  },
+  "typography": {
+    "font_family": "Inter, -apple-system, sans-serif (Local Subset: Latin + Turkish)",
+    "numeric_variant": "tabular-nums",
+    "drop_shadows": "none"
+  },
+  "vram_budget_mib": 371,
+  "dpr_cap": 2.0
+}

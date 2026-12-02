@@ -325,29 +325,40 @@ pub async fn forge_glb_handler(
         Err(e) => return json_err(StatusCode::UNPROCESSABLE_ENTITY, e.to_string()),
     };
 
+    let mut resp_headers = HeaderMap::new();
+    if let Ok(hv) = HeaderValue::from_str(&forged.telemetry.lod0_triangles.to_string()) {
+        resp_headers.insert("x-caelus-triangles", hv);
+    }
+    if let Ok(hv) = HeaderValue::from_str(&forged.glb_sha256) {
+        resp_headers.insert("x-caelus-sha256", hv);
+    }
+    if let Ok(hv) = HeaderValue::from_str(&forged.telemetry.total_ms.to_string()) {
+        resp_headers.insert("x-caelus-forge-ms", hv);
+    }
+    if let Ok(hv) = HeaderValue::from_str(&forged.glb_sha256) {
+        resp_headers.insert("x-caelus-glb-sha256", hv);
+    }
+    if let Ok(prov_str) = serde_json::to_string(&forged.provenance) {
+        if let Ok(hv) = HeaderValue::from_str(&prov_str) {
+            resp_headers.insert("x-caelus-provenance", hv);
+        }
+    }
+
     let wants_binary = headers
         .get(header::ACCEPT)
         .and_then(|v| v.to_str().ok())
         .is_some_and(|a| a.contains("model/gltf-binary"));
     if wants_binary {
-        let mut resp_headers = HeaderMap::new();
         resp_headers.insert(
             header::CONTENT_TYPE,
             HeaderValue::from_static("model/gltf-binary"),
         );
-        if let Ok(hv) = HeaderValue::from_str(&forged.glb_sha256) {
-            resp_headers.insert("x-caelus-glb-sha256", hv);
-        }
-        if let Ok(prov_str) = serde_json::to_string(&forged.provenance) {
-            if let Ok(hv) = HeaderValue::from_str(&prov_str) {
-                resp_headers.insert("x-caelus-provenance", hv);
-            }
-        }
         return (StatusCode::OK, resp_headers, forged.glb_bytes).into_response();
     }
 
     (
         StatusCode::OK,
+        resp_headers,
         Json(json!({
             "imoNumber": req.imo_number,
             "glbBase64": base64_encode(&forged.glb_bytes),

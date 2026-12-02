@@ -387,15 +387,15 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
   };
 
   const renderCategoryIcon = (cat: CommandPaletteItem['category'], id: string) => {
-    if (id === 'cmd-offline-toggle') return <WifiOff size={14} color="#E5CE9F" />;
-    if (id === 'cmd-90s-briefing') return <Mic size={14} color="#E5CE9F" />;
-    if (id === 'cmd-deck-logbook') return <ClipboardList size={14} color="#E5CE9F" />;
-    if (id === 'cmd-correspondence') return <Languages size={14} color="#E5CE9F" />;
-    if (cat === 'ports') return <Anchor size={14} color="#0C539B" />;
-    if (cat === 'vessels') return <Ship size={14} color="#E5CE9F" />;
-    if (cat === 'regulations') return <BookOpen size={14} color="#B4996F" />;
-    if (cat === 'suppliers') return <Building2 size={14} color="#B4996F" />;
-    return <FileSpreadsheet size={14} color="#E5CE9F" />;
+    if (id === 'cmd-offline-toggle') return <WifiOff size={14} color="#38BDF8" />;
+    if (id === 'cmd-90s-briefing') return <Mic size={14} color="#38BDF8" />;
+    if (id === 'cmd-deck-logbook') return <ClipboardList size={14} color="#38BDF8" />;
+    if (id === 'cmd-correspondence') return <Languages size={14} color="#38BDF8" />;
+    if (cat === 'ports') return <Anchor size={14} color="#7DD3FC" />;
+    if (cat === 'vessels') return <Ship size={14} color="#F1F5F9" />;
+    if (cat === 'regulations') return <BookOpen size={14} color="#7DD3FC" />;
+    if (cat === 'suppliers') return <Building2 size={14} color="#7DD3FC" />;
+    return <FileSpreadsheet size={14} color="#F1F5F9" />;
   };
 
   return (
@@ -407,7 +407,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         position: 'fixed',
         inset: 0,
         zIndex: 90,
-        background: 'rgba(3, 10, 14, 0.78)',
+        background: 'rgba(6, 11, 20, 0.65)',
         backdropFilter: 'blur(6px)',
         display: 'flex',
         alignItems: 'flex-start',
@@ -425,13 +425,13 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
           width: '660px',
           maxWidth: '92vw',
           maxHeight: '76vh',
-          background: '#061018',
-          border: '1px solid rgba(229, 206, 159, 0.42)',
-          borderRadius: '14px',
-          boxShadow: '0 30px 72px rgba(0, 0, 0, 0.78)',
+          background: '#0F192D',
+          border: '1px solid var(--caelus-border-strong)',
+          borderRadius: '8px',
           display: 'flex',
           flexDirection: 'column',
           overflow: 'hidden',
+          color: 'var(--caelus-ink-primary)',
         }}
       >
         {/* Arama Satırı */}
@@ -441,11 +441,11 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
             alignItems: 'center',
             gap: '10px',
             padding: '13px 16px',
-            borderBottom: '1px solid rgba(180, 153, 111, 0.22)',
-            background: '#030A0E',
+            borderBottom: '1px solid var(--caelus-border-subtle)',
+            background: 'rgba(9, 17, 33, 0.90)',
           }}
         >
-          <Search size={17} color="#E5CE9F" />
+          <Search size={17} color="#38BDF8" />
           <input
             ref={inputRef}
             data-testid="command-palette-input"
@@ -458,7 +458,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
               background: 'transparent',
               border: 'none',
               outline: 'none',
-              color: '#E5CE9F',
+              color: '#F1F5F9',
               fontSize: '14px',
             }}
           />
@@ -466,9 +466,9 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
             style={{
               fontSize: '10.5px',
               fontFamily: 'JetBrains Mono, monospace',
-              color: '#ACACAC',
-              background: '#07131C',
-              border: '1px solid rgba(180, 153, 111, 0.24)',
+              color: '#CBD5E1',
+              background: 'rgba(15, 25, 45, 0.85)',
+              border: '1px solid var(--caelus-border-subtle)',
               borderRadius: '5px',
               padding: '2px 6px',
             }}
@@ -482,7 +482,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
             style={{
               background: 'transparent',
               border: 'none',
-              color: '#ACACAC',
+              color: '#94A3B8',
               cursor: 'pointer',
               padding: '2px',
             }}
@@ -497,7 +497,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
             display: 'flex',
             gap: '6px',
             padding: '8px 14px',
-            borderBottom: '1px solid rgba(180, 153, 111, 0.14)',
+            borderBottom: '1px solid var(--caelus-border-subtle)',
             overflowX: 'auto',
           }}
         >
@@ -519,10 +519,10 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                 borderRadius: '999px',
                 border:
                   category === tab.id
-                    ? '1px solid rgba(229, 206, 159, 0.5)'
-                    : '1px solid rgba(180, 153, 111, 0.18)',
-                background: category === tab.id ? '#0C539B' : '#07131C',
-                color: category === tab.id ? '#E5CE9F' : '#ACACAC',
+                    ? '1px solid rgba(56, 189, 248, 0.45)'
+                    : '1px solid var(--caelus-border-subtle)',
+                background: category === tab.id ? 'var(--caelus-accent-btn-gradient)' : 'rgba(15, 25, 45, 0.72)',
+                color: category === tab.id ? '#F8FAFC' : '#CBD5E1',
                 fontSize: '11px',
                 fontWeight: 600,
                 cursor: 'pointer',
@@ -546,7 +546,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
           }}
         >
           {filtered.length === 0 ? (
-            <div style={{ padding: '24px', textAlign: 'center', color: '#ACACAC', fontSize: '12.5px' }}>
+            <div style={{ padding: '24px', textAlign: 'center', color: '#94A3B8', fontSize: '12.5px' }}>
               Aramanızla eşleşen liman, IMO gemisi, mevzuat veya rapor bulunamadı.
             </div>
           ) : (
@@ -567,9 +567,9 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                     padding: '9px 11px',
                     borderRadius: '9px',
                     border: selected
-                      ? '1px solid rgba(229, 206, 159, 0.45)'
+                      ? '1px solid rgba(56, 189, 248, 0.35)'
                       : '1px solid transparent',
-                    background: selected ? 'rgba(12, 83, 155, 0.28)' : 'transparent',
+                    background: selected ? 'rgba(56, 189, 248, 0.14)' : 'transparent',
                     cursor: 'pointer',
                     textAlign: 'left',
                     width: '100%',
@@ -581,8 +581,8 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                         width: '30px',
                         height: '30px',
                         borderRadius: '8px',
-                        background: '#030A0E',
-                        border: '1px solid rgba(180, 153, 111, 0.2)',
+                        background: 'rgba(11, 20, 38, 0.84)',
+                        border: '1px solid var(--caelus-border-subtle)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -596,7 +596,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                         style={{
                           fontSize: '12.5px',
                           fontWeight: 600,
-                          color: '#E5CE9F',
+                          color: '#F1F5F9',
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
@@ -607,7 +607,7 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                       <div
                         style={{
                           fontSize: '11px',
-                          color: '#ACACAC',
+                          color: '#94A3B8',
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
@@ -623,16 +623,16 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
                       style={{
                         fontSize: '10px',
                         fontFamily: 'JetBrains Mono, monospace',
-                        color: '#B4996F',
-                        background: '#030A0E',
-                        border: '1px solid rgba(180, 153, 111, 0.25)',
+                        color: '#7DD3FC',
+                        background: 'rgba(56, 189, 248, 0.12)',
+                        border: '1px solid rgba(56, 189, 248, 0.30)',
                         borderRadius: '5px',
                         padding: '2px 6px',
                       }}
                     >
                       {item.badge}
                     </span>
-                    {selected && <CornerDownLeft size={13} color="#E5CE9F" />}
+                    {selected && <CornerDownLeft size={13} color="#38BDF8" />}
                   </div>
                 </button>
               );
@@ -644,16 +644,16 @@ export const CommandPaletteModal: React.FC<CommandPaletteModalProps> = ({
         <div
           style={{
             padding: '8px 14px',
-            borderTop: '1px solid rgba(180, 153, 111, 0.16)',
-            background: '#030A0E',
+            borderTop: '1px solid var(--caelus-border-subtle)',
+            background: 'rgba(9, 17, 33, 0.90)',
             display: 'flex',
             justifyContent: 'space-between',
             fontSize: '10.5px',
-            color: '#ACACAC',
+            color: '#94A3B8',
           }}
         >
           <span>↑↓ Gezin • Enter Çalıştır • Esc Kapat</span>
-          <span style={{ color: '#B4996F' }}>CAELUS Tek Komut Paleti (Ctrl+K / Cmd+K)</span>
+          <span style={{ color: '#38BDF8' }}>CAELUS Tek Komut Paleti (Ctrl+K / Cmd+K)</span>
         </div>
       </div>
     </div>

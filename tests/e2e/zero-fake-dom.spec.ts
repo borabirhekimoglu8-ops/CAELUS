@@ -61,17 +61,31 @@ test.describe("CAELUS NEON — Phase A (CARBON-Independent Zero-Fake, Air-Gap & 
     const axeResults = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
     expect(axeResults.violations).toEqual([]);
 
-    // Verify 50 Vision Modules Hub renders fail-closed with zero fake strings & WCAG AA
-    await page.getByTestId("topbar-vision-50-btn").click();
-    await page.waitForSelector('[data-testid="vision-modules-hub"]');
-    const visionText = await page.locator("body").innerText();
-    for (const banned of BANNED_STRINGS) {
-      expect(visionText, `Forbidden string detected in 50 Vision Hub: ${banned}`).not.toContain(banned);
-    }
-    expect(visionText).toContain("VERİ YOK");
+    // Confirm VisionModulesHub is decommissioned (zero legacy standalone hub tab/button)
+    expect(await page.locator('[data-testid="topbar-vision-50-btn"]').count()).toBe(0);
+    expect(await page.locator('[data-testid="vision-modules-hub"]').count()).toBe(0);
 
-    const visionAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
-    expect(visionAxe.violations).toEqual([]);
+    // Verify Slot A (global_chrome) is mounted in persistent 48px Command Header
+    await page.waitForSelector('[data-testid="module-slot-global_chrome"]');
+    await page.waitForSelector('[data-testid="header-caelus-logo"]');
+    await page.waitForSelector('[data-testid="header-hierarchy-breadcrumb"]');
+
+    // Verify Slot C (Ports & Authorities) & Slot E (Executive Finance) render fail-closed with zero fake strings & WCAG AA
+    await page.getByTestId("primary-rail-ports_authorities").click();
+    await page.waitForSelector('[data-testid="module-slot-ports_authorities"]');
+    const portsText = await page.locator("body").innerText();
+    for (const banned of BANNED_STRINGS) {
+      expect(portsText, `Forbidden string detected in Ports & Authorities slot: ${banned}`).not.toContain(banned);
+    }
+    expect(portsText).toContain("VERİ YOK");
+
+    await page.getByTestId("primary-rail-executive_finance").click();
+    await page.waitForSelector('[data-testid="module-slot-executive_finance"]');
+    await page.waitForSelector('[data-testid="vision-module-CHART-TORNADO"]');
+    await page.waitForSelector('[data-testid="vision-module-CHART-AB"]');
+
+    const slotAxe = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
+    expect(slotAxe.violations).toEqual([]);
 
     // Verify Shift+P Redaction Curtain toggles data-redacted="true"
     await page.getByTestId("topbar-redaction-btn").click();

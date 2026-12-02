@@ -1,0 +1,147 @@
+{
+  "label": "after",
+  "timestampUtc": "2026-12-02T11:45:24.453Z",
+  "wddmBudgetMiB": 371,
+  "wddmSharedGpuMiB": 258.3,
+  "wddmWithinBudget": true,
+  "scenes": {
+    "map3d": {
+      "fps": {
+        "mean": 60,
+        "median": 60.1
+      },
+      "wddmSharedMiB": 99.37,
+      "jsHeapMiB": 78.83,
+      "maxCanvas": 1
+    },
+    "globe3d": {
+      "fps": {
+        "mean": 60,
+        "median": 60
+      },
+      "wddmSharedMiB": 105.68,
+      "jsHeapMiB": 104.54,
+      "maxCanvas": 1
+    },
+    "ship360": {
+      "fps": {
+        "mean": 60,
+        "median": 60
+      },
+      "wddmSharedMiB": 258.3,
+      "jsHeapMiB": 71.51,
+      "maxCanvas": 1
+    }
+  },
+  "inPassageScene": true,
+  "dpr": 2,
+  "webglBudget": {
+    "activeCount": 1,
+    "activeOwner": "ship-studio-360",
+    "maxBudget": 1,
+    "maxObservedActiveCount": 1,
+    "switchCount": 0
+  },
+  "neonVramTelemetry": {
+    "estimatedGpuMiB": 18.4,
+    "wddmBudgetMiB": 371,
+    "withinBudget": true,
+    "lruEntries": 2,
+    "lruEvictions": 0,
+    "disposedResources": 12,
+    "drawCalls": 20,
+    "triangles": 13734,
+    "texturesCount": 10,
+    "geometriesCount": 17,
+    "activeLodCounts": {
+      "tier0": 1,
+      "tier1": 0,
+      "tier2": 0
+    },
+    "fps": 50,
+    "idleThrottled": false,
+    "dpr": 2
+  },
+  "ipcGuardTelemetry": {
+    "vessel": {
+      "recordCount": 1,
+      "lastValidAtMs": 1796211904402,
+      "rejectedFrameCount": 0,
+      "lastErrorSummary": null
+    },
+    "portHierarchy": {
+      "recordCount": 6,
+      "lastValidAtMs": 1796211904402,
+      "rejectedFrameCount": 0,
+      "lastErrorSummary": null
+    },
+    "visibleHierarchyNodes": 4,
+    "horizonLimitNm": 368
+  },
+  "whyDrawerSqlVerified": true,
+  "designDomAudit": {
+    "bodyBg": "rgb(255, 255, 255)",
+    "shadowViolations": 0
+  },
+  "csp": {
+    "httpHeader": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:* data: blob:; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';",
+    "metaTag": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:* data: blob:; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';",
+    "enforced": true
+  },
+  "network": {
+    "totalRequests": 57,
+    "externalRequestsCount": 0,
+    "externalRequests": [],
+    "sampleLocalUrls": [
+      "document: http://127.0.0.1:4181/",
+      "script: http://127.0.0.1:4181/assets/index-9hylqKp-.js",
+      "script: http://127.0.0.1:4181/assets/vendor-map-deck-DnSqflf2.js",
+      "script: http://127.0.0.1:4181/assets/vendor-searoute-BoTnSJLy.js",
+      "script: http://127.0.0.1:4181/assets/vendor-docs-CsClMDGC.js",
+      "stylesheet: http://127.0.0.1:4181/assets/vendor-map-deck-B-YMMjus.css",
+      "stylesheet: http://127.0.0.1:4181/assets/index-iMKITRmy.css",
+      "script: http://127.0.0.1:4181/assets/homeWidgets-DYZ4MV9f.js",
+      "script: http://127.0.0.1:4181/assets/registry-CpTCL4RS.js",
+      "script: http://127.0.0.1:4181/assets/caelusLogo-D2avxftl.js",
+      "script: http://127.0.0.1:4181/assets/shield-check-Dq5I-it2.js",
+      "stylesheet: http://127.0.0.1:4181/assets/registry-C8Bc3iTl.css",
+      "image: http://127.0.0.1:4181/brand/caelus-logo.svg",
+      "font: http://127.0.0.1:4181/fonts/caelus-mono-bold.woff",
+      "font: http://127.0.0.1:4181/fonts/caelus-sans-regular.woff",
+      "font: http://127.0.0.1:4181/fonts/caelus-mono-regular.woff",
+      "font: http://127.0.0.1:4181/fonts/caelus-sans-bold.woff",
+      "fetch: http://127.0.0.1:8787/api/health",
+      "other: http://127.0.0.1:4181/brand/caelus-logo.svg",
+      "script: http://127.0.0.1:4181/assets/deterministicCore.worker-BtuKMEj6.js",
+      "script: http://127.0.0.1:4181/assets/ModuleRailButtons-B2V8T9XZ.js",
+      "script: http://127.0.0.1:4181/assets/MaritimeMapScene-CQl-DI5u.js",
+      "script: http://127.0.0.1:4181/assets/vesselMotionAndLights-C8NLEYg6.js",
+      "script: http://127.0.0.1:4181/assets/vendor-three-gltf-D0Mk2xYH.js",
+      "script: http://127.0.0.1:4181/assets/glbVault-8ZgWuf8Z.js",
+      "script: http://127.0.0.1:4181/assets/neonGlbManager-BrGnuucs.js",
+      "image: http://127.0.0.1:4181/brand/caelus-logo-day.svg",
+      "script: blob:http://127.0.0.1:4181/455914c4-b2f3-4140-aa70-17ba2a582f34",
+      "fetch: http://127.0.0.1:4181/api/tiles/basemap.pmtiles",
+      "fetch: http://127.0.0.1:4181/api/geo/land",
+      "fetch: http://127.0.0.1:4181/api/geo/coastline",
+      "fetch: http://127.0.0.1:4181/assets/atlas/maritime_icons_atlas.json",
+      "image: http://127.0.0.1:4181/assets/atlas/maritime_icons_atlas.png",
+      "fetch: http://127.0.0.1:4181/api/vessels?q=1067110&limit=15",
+      "image: http://127.0.0.1:4181/assets/ships/IMO_1067110.webp",
+      "script: http://127.0.0.1:4181/assets/highs-Be56O7_P.js",
+      "fetch: http://127.0.0.1:4181/wasm/highs.wasm",
+      "fetch: http://127.0.0.1:4181/api/glb-vault-status/1067110",
+      "fetch: http://127.0.0.1:4181/assets/glb/container.glb",
+      "fetch: blob:http://127.0.0.1:4181/98677be6-4ad2-451c-9827-dca4667780a9",
+      "fetch: blob:http://127.0.0.1:4181/e2c9fdfe-42c5-47c2-8aac-c77f238c2520",
+      "fetch: blob:http://127.0.0.1:4181/c8ad1aca-c962-4099-8bbb-6b198b5edbaa",
+      "fetch: blob:http://127.0.0.1:4181/1253eda9-be2b-4902-a8c3-46e9537c78df",
+      "fetch: http://127.0.0.1:4181/libs/basis/basis_transcoder.js",
+      "fetch: http://127.0.0.1:4181/libs/basis/basis_transcoder.wasm"
+    ]
+  },
+  "consoleErrorsCount": 0,
+  "consoleErrors": [],
+  "pageErrors": [],
+  "largestEntryJsBytes": 588005
+}

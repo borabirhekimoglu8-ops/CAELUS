@@ -1,0 +1,220 @@
+{
+  "asset": {
+    "version": "1.1",
+    "tilesetVersion": "1.0.0",
+    "generator": "CAELUS OS NEON Spatial Pipeline"
+  },
+  "geometricError": 15000,
+  "root": {
+    "boundingVolume": {
+      "region": [
+        -3.1415926535,
+        -1.3962634016,
+        3.1415926535,
+        1.3962634016,
+        -25,
+        120
+      ]
+    },
+    "geometricError": 1500,
+    "refine": "REPLACE",
+    "children": [
+      {
+        "boundingVolume": {
+          "box": [
+            0,
+            0,
+            0,
+            72.5,
+            0,
+            0,
+            0,
+            11.5,
+            0,
+            0,
+            0,
+            16.799999999999997
+          ]
+        },
+        "geometricError": 150,
+        "content": {
+          "uri": "ropax.glb"
+        },
+        "extras": {
+          "classKey": "ropax",
+          "vesselClassId": 0,
+          "waterlineY": 0,
+          "sha256": "fe9c143aa9894e6c2e16622b62ebbc4268b09e7a1d192cd02fb3139085a98511"
+        }
+      },
+      {
+        "boundingVolume": {
+          "box": [
+            0,
+            0,
+            0,
+            36,
+            0,
+            0,
+            0,
+            8.75,
+            0,
+            0,
+            0,
+            12
+          ]
+        },
+        "geometricError": 150,
+        "content": {
+          "uri": "hsc_catamaran.glb"
+        },
+        "extras": {
+          "classKey": "hsc_catamaran",
+          "vesselClassId": 1,
+          "waterlineY": 0,
+          "sha256": "bf91b26d7267a1ffee0046cd5773c04c765b28cc65a7ea0604f6a7b10c27d16e"
+        }
+      },
+      {
+        "boundingVolume": {
+          "box": [
+            0,
+            0,
+            0,
+            59,
+            0,
+            0,
+            0,
+            9.1,
+            0,
+            0,
+            0,
+            20.4
+          ]
+        },
+        "geometricError": 150,
+        "content": {
+          "uri": "cargo_general.glb"
+        },
+        "extras": {
+          "classKey": "cargo_general",
+          "vesselClassId": 2,
+          "waterlineY": 0,
+          "sha256": "661ba035fa55e743c98d595309cdfd8497b1fbba366a84c0038831b6109582b9"
+        }
+      },
+      {
+        "boundingVolume": {
+          "box": [
+            0,
+            0,
+            0,
+            79,
+            0,
+            0,
+            0,
+            13,
+            0,
+            0,
+            0,
+            27.599999999999998
+          ]
+        },
+        "geometricError": 150,
+        "content": {
+          "uri": "tanker.glb"
+        },
+        "extras": {
+          "classKey": "tanker",
+          "vesselClassId": 3,
+          "waterlineY": 0,
+          "sha256": "6e150c3c3d59bc35ef97d115e2b53fa67d811e42fa84a294e40f72b3608b170d"
+        }
+      },
+      {
+        "boundingVolume": {
+          "box": [
+            0,
+            0,
+            0,
+            84,
+            0,
+            0,
+            0,
+            12.7,
+            0,
+            0,
+            0,
+            26.400000000000002
+          ]
+        },
+        "geometricError": 150,
+        "content": {
+          "uri": "container.glb"
+        },
+        "extras": {
+          "classKey": "container",
+          "vesselClassId": 4,
+          "waterlineY": 0,
+          "sha256": "b29f796bc22cfc3ee40a265795fd8ed1e5afde88b166804880f6434525bdd4ba"
+        }
+      },
+      {
+        "boundingVolume": {
+          "box": [
+            0,
+            0,
+            0,
+            17,
+            0,
+            0,
+            0,
+            5.7,
+            0,
+            0,
+            0,
+            13.799999999999999
+          ]
+        },
+        "geometricError": 150,
+        "content": {
+          "uri": "offshore_tug.glb"
+        },
+        "extras": {
+          "classKey": "offshore_tug",
+          "vesselClassId": 5,
+          "waterlineY": 0,
+          "sha256": "26e321e1f91a475cb2633b7efccb5163e4a9c15fa8c2ae37c776e66cbe3c444d"
+        }
+      },
+      {
+        "boundingVolume": {
+          "box": [
+            0,
+            0,
+            0,
+            72.5,
+            0,
+            0,
+            0,
+            11.5,
+            0,
+            0,
+            0,
+            16.799999999999997
+          ]
+        },
+        "geometricError": 150,
+        "content": {
+          "uri": "ferry.glb"
+        },
+        "extras": {
+          "classKey": "ferry",
+          "vesselClassId": 6,
+          "waterlineY": 0,
+          "sha256": "fe9c143aa9894e6c2e16622b62ebbc4268b09e7a1d192cd02fb3139085a98511"
+        }
+      }
+    ]
+  }
+}

@@ -9,7 +9,7 @@ export function isValidThemeMode(value: string | null | undefined): value is App
 
 /**
  * Reads persisted application theme mode.
- * Defaults to high-contrast Black & White ('mono-light') on clean boot.
+ * Defaults to CAELUS Swiss Cartography & Frosted Paper Corporate Daylight ('color') on clean boot.
  */
 export function readInitialThemeMode(): AppThemeMode {
   try {
@@ -23,7 +23,7 @@ export function readInitialThemeMode(): AppThemeMode {
   } catch {
     // ignore storage access restrictions
   }
-  return 'mono-light';
+  return 'color';
 }
 
 /**

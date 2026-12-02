@@ -7,8 +7,8 @@
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#030A0E",
-  "theme_color": "#030A0E",
+  "background_color": "#070D19",
+  "theme_color": "#070D19",
   "icons": [
     {
       "src": "/brand/caelus-pwa-192.png",

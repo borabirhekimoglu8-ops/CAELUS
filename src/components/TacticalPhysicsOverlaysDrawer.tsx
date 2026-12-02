@@ -195,10 +195,10 @@ export const TacticalPhysicsOverlaysDrawer: React.FC<TacticalPhysicsOverlaysDraw
       <div
         style={{
           fontSize: '12px',
-          color: '#ACACAC',
+          color: '#94A3B8',
           lineHeight: 1.5,
           paddingBottom: '6px',
-          borderBottom: '1px solid rgba(180, 153, 111, 0.18)',
+          borderBottom: '1px solid var(--caelus-border-subtle)',
         }}
       >
         Tüm 3B fizik ve coğrafi katmanlar tekil grafik bütçesi içinde toplu çizim mimarisiyle çalışır.
@@ -216,17 +216,17 @@ export const TacticalPhysicsOverlaysDrawer: React.FC<TacticalPhysicsOverlaysDraw
               gap: '10px',
               padding: '10px 12px',
               borderRadius: '10px',
-              background: active ? 'rgba(12, 83, 155, 0.18)' : 'rgba(7, 19, 28, 0.72)',
+              background: active ? 'rgba(56, 189, 248, 0.12)' : 'rgba(15, 25, 45, 0.72)',
               border: active
-                ? '1px solid rgba(229, 206, 159, 0.42)'
-                : '1px solid rgba(180, 153, 111, 0.18)',
+                ? '1px solid rgba(56, 189, 248, 0.35)'
+                : '1px solid var(--caelus-border-subtle)',
             }}
           >
             <div style={{ flex: 1 }}>
-              <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#E5CE9F' }}>
+              <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#F1F5F9' }}>
                 {item.titleTr}
               </div>
-              <div style={{ fontSize: '11px', color: '#CFCFCF', marginTop: '3px', lineHeight: 1.45 }}>
+              <div style={{ fontSize: '11px', color: '#CBD5E1', marginTop: '3px', lineHeight: 1.45 }}>
                 {item.detailTr}
               </div>
             </div>
@@ -238,9 +238,9 @@ export const TacticalPhysicsOverlaysDrawer: React.FC<TacticalPhysicsOverlaysDraw
               style={{
                 padding: '5px 10px',
                 borderRadius: '7px',
-                border: '1px solid rgba(229, 206, 159, 0.4)',
-                background: active ? '#0C539B' : 'rgba(3, 10, 14, 0.9)',
-                color: active ? '#E5CE9F' : '#ACACAC',
+                border: active ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid var(--caelus-border-strong)',
+                background: active ? 'var(--caelus-accent-btn-gradient)' : 'rgba(11, 20, 38, 0.84)',
+                color: active ? '#F8FAFC' : '#CBD5E1',
                 fontSize: '11px',
                 fontWeight: 700,
                 cursor: 'pointer',

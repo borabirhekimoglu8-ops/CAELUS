@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
@@ -6,6 +6,50 @@ import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import { VERIFIED_MARITIME_PORTS, type MaritimePort } from '../data/portsRegistry';
 import { webglBudgetGuard } from '../webgl/webglBudgetGuard';
 import { loadImoVesselGlbFromVault } from '../three/glbVault';
+import {
+  clampDpr,
+  computeHorizonDistanceNm,
+  createSafeSilhouetteFallbackGroup,
+  disposeObject3DRecursive,
+  iconNameForVesselClass,
+  InstancedHullPool,
+  loadMaritimeIconAtlasManifest,
+  neonGlbManager,
+  seatVesselAtWaterline,
+  selectVesselLodTier,
+  Timeline4DBuffer,
+  type VesselLodTier,
+} from '../three/neonGlbManager';
+import {
+  computePhysicalSolarAngle,
+  createSilhouetteOutlineOverlay,
+} from '../three/vesselMotionAndLights';
+import {
+  classifyFreshnessState,
+  IpcFrameGuard,
+  validatePortHierarchyNode,
+  validateVesselState4D,
+  vesselClassIdFromHullCategory,
+  vesselClassKeyFromId,
+  type PortHierarchyNode,
+  type VesselState4D,
+} from '../contracts/ipcArrowContract';
+import { sha256HexSync } from '../core/provenance';
+import {
+  filterPortHierarchyByZoom,
+  getOrBuildStaticLayer,
+  semanticLabelTierForZoom,
+  SpatialLabelCuller,
+  type LabelCandidate,
+  type PlacedLabel,
+} from './spatialLabelAndHierarchy';
+import { splitEcefToDs64, wgs84ToEcef64 } from './wgs84RteDs64';
+import { ingestVesselSoaToDs64 } from './spatialWorkerBridge';
+import {
+  computeVessel6DoFPhysicsPose,
+  selectGlobeHlodTierMeters,
+} from '../three/gpuDrivenVesselPipeline';
+import { fleetVaultStore } from '../data/fleetVaultStore';
 import {
   ECDIS_BRIDGE_PALETTES,
   type BridgeLightingMode,
@@ -37,6 +81,27 @@ import {
   type Wave2MapLayerFlags,
 } from '../components/TacticalPhysicsOverlaysDrawer';
 
+export interface SpatialViewportContext {
+  readonly center: [number, number];
+  readonly zoom: number;
+  readonly bbox: [number, number, number, number];
+  readonly semanticTier: string;
+  readonly lodTier: VesselLodTier;
+}
+
+export interface LockedSpatialEntity {
+  readonly kind: 'VESSEL' | 'PORT_AUTHORITY' | 'COASTAL_FACILITY' | 'BERTH_PIER';
+  readonly uidHex: string;
+  readonly code: string;
+  readonly label: string;
+  readonly subtreeNodes: readonly string[];
+}
+
+export interface ExecutiveBriefingExportHandlers {
+  exportPng: () => Promise<string | null>;
+  exportPdf: () => Promise<Uint8Array | null>;
+}
+
 interface MaritimeMapSceneProps {
   route: ComputedSeaRoute;
   vessel: VerifiedImoVessel | null;
@@ -45,9 +110,18 @@ interface MaritimeMapSceneProps {
   showWindParticles: boolean;
   bridgeLighting: BridgeLightingMode;
   voyageProgress: number; // 0..1
+  playing4d?: boolean;
   windSpeedKnots: number;
   windDirectionDeg: number;
   wave2Layers?: Wave2MapLayerFlags;
+  ephemeralLayerGeoJson?: GeoJSON.FeatureCollection | null;
+  cpaVectorsGeoJson?: GeoJSON.FeatureCollection | null;
+  orbitLock?: boolean;
+  blueprintCadMode?: boolean;
+  onViewportContextChange?: (ctx: SpatialViewportContext) => void;
+  onRegisterExportHandler?: (fn: (() => Promise<string | null>) | null) => void;
+  onRegisterBriefingExporter?: (handlers: ExecutiveBriefingExportHandlers | null) => void;
+  onLockSpatialEntity?: (entity: LockedSpatialEntity) => void;
   onSelectPortFromMap?: (port: MaritimePort) => void;
   onUpdateViaPoints?: (viaPoints: [number, number][]) => void;
 }
@@ -57,13 +131,90 @@ const EMPTY_FC: GeoJSON.FeatureCollection = {
   features: [],
 };
 
-const GRATICULE_FC = buildNavigationGraticuleGeoJson();
-const SUBSEA_FC = buildSubseaInfrastructureGeoJson();
+// Item 13: Cached Static Layers (computed once, never re-allocated)
+const GRATICULE_FC = getOrBuildStaticLayer('graticule-15deg', () =>
+  buildNavigationGraticuleGeoJson()
+);
+const SUBSEA_FC = getOrBuildStaticLayer('subsea-infrastructure', () =>
+  buildSubseaInfrastructureGeoJson()
+);
 
 let cachedBaseGeoPromise: Promise<{
   land: GeoJSON.FeatureCollection;
   coastline: GeoJSON.FeatureCollection;
 }> | null = null;
+
+function estimateCameraAltitudeMetersFromZoom(zoom: number): number {
+  const z = Math.max(0.5, Math.min(18, zoom));
+  return Math.max(40, Math.round(40_000_000 / Math.pow(2, z + 1)));
+}
+
+function haversineDistanceNm(a: [number, number], b: [number, number]): number {
+  const toRad = Math.PI / 180;
+  const dLat = (b[1] - a[1]) * toRad;
+  const dLon = (b[0] - a[0]) * toRad;
+  const lat1 = a[1] * toRad;
+  const lat2 = b[1] * toRad;
+  const h =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(lat1) * Math.cos(lat2) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return 2 * 3440.065 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/**
+ * Item 11: Loads the single 512x512 maritime vector icon atlas ONCE and slices its 16 icons
+ * cleanly into MapLibre's runtime sprite table (zero external network, 1 texture fetch total).
+ */
+async function registerSingleMaritimeIconAtlas(map: maplibregl.Map): Promise<boolean> {
+  const manifest = await loadMaritimeIconAtlasManifest();
+  if (!manifest) return false;
+  return new Promise<boolean>((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const scratch = document.createElement('canvas');
+        scratch.width = manifest.cellSize;
+        scratch.height = manifest.cellSize;
+        const ctx = scratch.getContext('2d', { willReadFrequently: true });
+        if (!ctx) {
+          resolve(false);
+          return;
+        }
+        for (const [iconName, rect] of Object.entries(manifest.icons)) {
+          if (map.hasImage(iconName)) continue;
+          ctx.clearRect(0, 0, rect.width, rect.height);
+          ctx.drawImage(
+            img,
+            rect.x,
+            rect.y,
+            rect.width,
+            rect.height,
+            0,
+            0,
+            rect.width,
+            rect.height
+          );
+          const imageData = ctx.getImageData(0, 0, rect.width, rect.height);
+          map.addImage(
+            iconName,
+            {
+              width: rect.width,
+              height: rect.height,
+              data: new Uint8Array(imageData.data.buffer),
+            },
+            { pixelRatio: 2 }
+          );
+        }
+        resolve(true);
+      } catch {
+        resolve(false);
+      }
+    };
+    img.onerror = () => resolve(false);
+    img.src = manifest.image;
+  });
+}
 
 function getCachedBaseGeo(): Promise<{
   land: GeoJSON.FeatureCollection;
@@ -77,7 +228,10 @@ function getCachedBaseGeo(): Promise<{
       fetch('/api/geo/coastline')
         .then((r) => (r.ok ? r.json() : EMPTY_FC))
         .catch(() => EMPTY_FC),
-    ]).then(([land, coastline]) => ({ land, coastline }));
+    ]).then(([land, coastline]) => ({
+      land: getOrBuildStaticLayer('base-land-geo', () => land),
+      coastline: getOrBuildStaticLayer('base-coastline-geo', () => coastline),
+    }));
   }
   return cachedBaseGeoPromise;
 }
@@ -91,14 +245,65 @@ function rgbTupleToHex(rgb: [number, number, number]): string {
   );
 }
 
-function buildMaritimeVectorStyle(lighting: BridgeLightingMode): maplibregl.StyleSpecification {
+/**
+ * Estimates camera distance to sea surface in nautical miles from MapLibre zoom level,
+ * driving deterministic 3-Tier LOD selection (<2.5 NM -> 2.5-12 NM -> >12 NM).
+ */
+function estimateCameraDistanceNmFromZoom(zoom: number): number {
+  if (zoom >= 13.0) return 1.2;  // Tier 0: Full .GLB mesh + Contact AO
+  if (zoom >= 10.2) return 5.5;  // Tier 1: Instanced simplified hull
+  return 24.0;                   // Tier 2: Crisp directional vector icon atlas
+}
+
+/**
+ * Builds local 3D parametric quay footprint polygons around origin & destination ports
+ * for MapLibre fill-extrusion rendering (Item 38 + Item 43).
+ */
+function buildPortQuayFootprintsGeoJson(route: ComputedSeaRoute): GeoJSON.FeatureCollection {
+  const ports = [route.origin, route.destination];
+  const features: GeoJSON.Feature<GeoJSON.Polygon>[] = [];
+  for (const p of ports) {
+    const dLon = 0.0024;
+    const dLat = 0.0009;
+    features.push({
+      type: 'Feature',
+      properties: {
+        unlocode: p.unlocode,
+        heightM: 4.5,
+        baseM: 0,
+      },
+      geometry: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [p.lon - dLon, p.lat - dLat],
+            [p.lon + dLon, p.lat - dLat],
+            [p.lon + dLon, p.lat + dLat],
+            [p.lon - dLon, p.lat + dLat],
+            [p.lon - dLon, p.lat - dLat],
+          ],
+        ],
+      },
+    });
+  }
+  return { type: 'FeatureCollection', features };
+}
+
+function buildMaritimeVectorStyle(
+  lighting: BridgeLightingMode,
+  blueprintCad = false
+): maplibregl.StyleSpecification {
   const pal = ECDIS_BRIDGE_PALETTES[lighting];
-  const isLight = lighting === 'day';
+  const isLight = lighting === 'day' || blueprintCad;
   const routeHex = rgbTupleToHex(pal.routeRgb);
+  // Exact Swiss Cartography bathymetry tokens from design/design_tokens.json
+  const seaBg = blueprintCad ? '#FFFFFF' : isLight ? '#DCE6F0' : pal.seaBg;
+  const shallowShelf = blueprintCad ? '#E2E8F0' : isLight ? '#CBD5E1' : '#1E3A5F';
+  const landFill = blueprintCad ? '#F8FAFC' : isLight ? '#FFFFFF' : pal.landFill;
 
   return {
     version: 8,
-    name: 'CAELUS Unified Spatial & Globe Chart',
+    name: 'CAELUS Swiss Cartography 3D/4D Spatial Chart',
     sources: {
       'caelus-graticule': { type: 'geojson', data: GRATICULE_FC },
       'caelus-land': { type: 'geojson', data: EMPTY_FC },
@@ -110,10 +315,13 @@ function buildMaritimeVectorStyle(lighting: BridgeLightingMode): maplibregl.Styl
       'caelus-anchorage': { type: 'geojson', data: EMPTY_FC },
       'caelus-green-ports': { type: 'geojson', data: EMPTY_FC },
       'caelus-turning-basins': { type: 'geojson', data: EMPTY_FC },
+      'caelus-port-quays-3d': { type: 'geojson', data: EMPTY_FC },
       'caelus-route-base': { type: 'geojson', data: EMPTY_FC },
       'caelus-route-shoals': { type: 'geojson', data: EMPTY_FC },
       'caelus-route-progress': { type: 'geojson', data: EMPTY_FC },
       'caelus-colregs': { type: 'geojson', data: EMPTY_FC },
+      'caelus-cpa-vectors': { type: 'geojson', data: EMPTY_FC },
+      'caelus-ephemeral': { type: 'geojson', data: EMPTY_FC },
       'caelus-convoy': { type: 'geojson', data: EMPTY_FC },
       'caelus-bend-handles': { type: 'geojson', data: EMPTY_FC },
       'caelus-ports': { type: 'geojson', data: EMPTY_FC },
@@ -124,7 +332,7 @@ function buildMaritimeVectorStyle(lighting: BridgeLightingMode): maplibregl.Styl
         id: 'abyssal-sea-bg',
         type: 'background',
         paint: {
-          'background-color': pal.seaBg,
+          'background-color': seaBg,
         },
       },
       {
@@ -133,8 +341,19 @@ function buildMaritimeVectorStyle(lighting: BridgeLightingMode): maplibregl.Styl
         source: 'caelus-graticule',
         paint: {
           'line-color': isLight ? '#94A3B8' : '#334155',
-          'line-width': ['case', ['==', ['get', 'kind'], 'equator'], 1.1, 0.55],
-          'line-opacity': isLight ? 0.38 : 0.28,
+          'line-width': ['case', ['==', ['get', 'kind'], 'equator'], 1.1, 0.5],
+          'line-opacity': isLight ? 0.35 : 0.25,
+        },
+      },
+      // Item 33 & 36: Bathymetric Coastal Shelf Band + Crisp Coastline Contact Line (zero neon blur)
+      {
+        id: 'coastal-shelf-bathymetry',
+        type: 'line',
+        source: 'caelus-coastline',
+        paint: {
+          'line-color': shallowShelf,
+          'line-width': 8.0,
+          'line-opacity': isLight ? 0.55 : 0.35,
         },
       },
       {
@@ -142,19 +361,8 @@ function buildMaritimeVectorStyle(lighting: BridgeLightingMode): maplibregl.Styl
         type: 'fill',
         source: 'caelus-land',
         paint: {
-          'fill-color': pal.landFill,
-          'fill-opacity': 0.98,
-        },
-      },
-      {
-        id: 'coastal-shelf-glow',
-        type: 'line',
-        source: 'caelus-coastline',
-        paint: {
-          'line-color': pal.coastGlow,
-          'line-width': 2.6,
-          'line-opacity': isLight ? 0.45 : 0.32,
-          'line-blur': 1.5,
+          'fill-color': landFill,
+          'fill-opacity': 0.99,
         },
       },
       {
@@ -162,9 +370,22 @@ function buildMaritimeVectorStyle(lighting: BridgeLightingMode): maplibregl.Styl
         type: 'line',
         source: 'caelus-coastline',
         paint: {
-          'line-color': pal.coastLine,
-          'line-width': 1.1,
-          'line-opacity': 0.85,
+          'line-color': isLight ? '#475569' : pal.coastLine,
+          'line-width': 1.0,
+          'line-opacity': 0.88,
+        },
+      },
+      // Item 38: 3D Extruded Parametric Quays & Breakwater Aprons
+      {
+        id: 'port-quays-3d-extrusion',
+        type: 'fill-extrusion',
+        source: 'caelus-port-quays-3d',
+        minzoom: 9,
+        paint: {
+          'fill-extrusion-color': '#CBD5E1',
+          'fill-extrusion-height': ['coalesce', ['get', 'heightM'], 4.5],
+          'fill-extrusion-base': 0,
+          'fill-extrusion-opacity': 0.92,
         },
       },
       {
@@ -174,18 +395,21 @@ function buildMaritimeVectorStyle(lighting: BridgeLightingMode): maplibregl.Styl
         layout: { visibility: 'none' },
         paint: {
           'heatmap-weight': ['interpolate', ['linear'], ['get', 'maxLoaMeters'], 100, 0.3, 400, 1.0],
-          'heatmap-intensity': 1.1,
-          'heatmap-radius': 28,
-          'heatmap-opacity': 0.62,
+          'heatmap-intensity': 1.05,
+          'heatmap-radius': 26,
+          'heatmap-opacity': 0.55,
         },
       },
+      // Item 43: 3D Restricted Zones & Spoofing Corridor Volumes (translucent extrusion + hairline border)
       {
-        id: 'spoofing-jamming-fill',
-        type: 'fill',
+        id: 'spoofing-jamming-volume',
+        type: 'fill-extrusion',
         source: 'caelus-spoofing',
         paint: {
-          'fill-color': '#DC2626',
-          'fill-opacity': 0.12,
+          'fill-extrusion-color': '#B91C1C',
+          'fill-extrusion-height': 1800,
+          'fill-extrusion-base': 0,
+          'fill-extrusion-opacity': 0.12,
         },
       },
       {
@@ -196,7 +420,28 @@ function buildMaritimeVectorStyle(lighting: BridgeLightingMode): maplibregl.Styl
           'line-color': '#B91C1C',
           'line-width': 1.2,
           'line-dasharray': [4, 3],
-          'line-opacity': 0.65,
+          'line-opacity': 0.72,
+        },
+      },
+      // Item 57: Ephemeral Spatial Layer (Assistant-generated temporary operational corridors/buffers)
+      {
+        id: 'assistant-ephemeral-fill',
+        type: 'fill',
+        source: 'caelus-ephemeral',
+        paint: {
+          'fill-color': '#0369A1',
+          'fill-opacity': 0.14,
+        },
+      },
+      {
+        id: 'assistant-ephemeral-line',
+        type: 'line',
+        source: 'caelus-ephemeral',
+        paint: {
+          'line-color': '#0369A1',
+          'line-width': 2.0,
+          'line-dasharray': [3, 2],
+          'line-opacity': 0.88,
         },
       },
       {
@@ -208,10 +453,10 @@ function buildMaritimeVectorStyle(lighting: BridgeLightingMode): maplibregl.Styl
             'case',
             ['==', ['get', 'kind'], 'gas_pipeline'],
             '#B91C1C',
-            isLight ? '#2563EB' : '#94A3B8',
+            isLight ? '#0369A1' : '#94A3B8',
           ],
-          'line-width': ['case', ['==', ['get', 'kind'], 'gas_pipeline'], 2.0, 1.25],
-          'line-opacity': isLight ? 0.52 : 0.45,
+          'line-width': ['case', ['==', ['get', 'kind'], 'gas_pipeline'], 1.8, 1.15],
+          'line-opacity': isLight ? 0.5 : 0.42,
           'line-dasharray': [4, 2],
         },
       },
@@ -220,10 +465,10 @@ function buildMaritimeVectorStyle(lighting: BridgeLightingMode): maplibregl.Styl
         type: 'circle',
         source: 'caelus-subsea-alerts',
         paint: {
-          'circle-radius': 8,
-          'circle-color': ['case', ['==', ['get', 'alertLevel'], 'critical'], '#B91C1C', '#D97706'],
-          'circle-opacity': 0.85,
-          'circle-stroke-width': 2,
+          'circle-radius': 7,
+          'circle-color': ['case', ['==', ['get', 'alertLevel'], 'critical'], '#B91C1C', '#B45309'],
+          'circle-opacity': 0.88,
+          'circle-stroke-width': 1.5,
           'circle-stroke-color': '#FFFFFF',
         },
       },
@@ -232,9 +477,9 @@ function buildMaritimeVectorStyle(lighting: BridgeLightingMode): maplibregl.Styl
         type: 'line',
         source: 'caelus-wind',
         paint: {
-          'line-color': isLight ? '#1E3A8A' : '#93C5FD',
-          'line-width': 1.35,
-          'line-opacity': ['coalesce', ['get', 'opacity'], 0.45],
+          'line-color': isLight ? '#1E3A5F' : '#93C5FD',
+          'line-width': 1.15,
+          'line-opacity': ['coalesce', ['get', 'opacity'], 0.38],
         },
       },
       {
@@ -242,8 +487,8 @@ function buildMaritimeVectorStyle(lighting: BridgeLightingMode): maplibregl.Styl
         type: 'fill',
         source: 'caelus-turning-basins',
         paint: {
-          'fill-color': '#1E3A8A',
-          'fill-opacity': 0.14,
+          'fill-color': '#0369A1',
+          'fill-opacity': 0.12,
         },
       },
       {
@@ -251,8 +496,8 @@ function buildMaritimeVectorStyle(lighting: BridgeLightingMode): maplibregl.Styl
         type: 'line',
         source: 'caelus-turning-basins',
         paint: {
-          'line-color': '#1E3A8A',
-          'line-width': 1.4,
+          'line-color': '#0369A1',
+          'line-width': 1.25,
           'line-opacity': 0.72,
         },
       },
@@ -262,9 +507,9 @@ function buildMaritimeVectorStyle(lighting: BridgeLightingMode): maplibregl.Styl
         source: 'caelus-anchorage',
         paint: {
           'circle-radius': ['coalesce', ['get', 'radiusPx'], 7],
-          'circle-color': '#D97706',
-          'circle-opacity': 0.35,
-          'circle-stroke-width': 1.4,
+          'circle-color': '#B45309',
+          'circle-opacity': 0.28,
+          'circle-stroke-width': 1.2,
           'circle-stroke-color': '#B45309',
         },
       },
@@ -273,10 +518,10 @@ function buildMaritimeVectorStyle(lighting: BridgeLightingMode): maplibregl.Styl
         type: 'circle',
         source: 'caelus-green-ports',
         paint: {
-          'circle-radius': 6,
-          'circle-color': '#15803D',
-          'circle-opacity': 0.85,
-          'circle-stroke-width': 1.6,
+          'circle-radius': 5.5,
+          'circle-color': '#047857',
+          'circle-opacity': 0.88,
+          'circle-stroke-width': 1.5,
           'circle-stroke-color': '#FFFFFF',
         },
       },
@@ -286,9 +531,9 @@ function buildMaritimeVectorStyle(lighting: BridgeLightingMode): maplibregl.Styl
         source: 'caelus-route-base',
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
-          'line-color': isLight ? '#1E3A8A' : routeHex,
-          'line-width': 3.2,
-          'line-opacity': 0.78,
+          'line-color': isLight ? '#0369A1' : routeHex,
+          'line-width': 2.8,
+          'line-opacity': 0.82,
         },
       },
       {
@@ -297,8 +542,8 @@ function buildMaritimeVectorStyle(lighting: BridgeLightingMode): maplibregl.Styl
         source: 'caelus-route-shoals',
         layout: { 'line-cap': 'round' },
         paint: {
-          'line-color': ['case', ['==', ['get', 'risk'], 'critical'], '#B91C1C', '#D97706'],
-          'line-width': 5.0,
+          'line-color': ['case', ['==', ['get', 'risk'], 'critical'], '#B91C1C', '#B45309'],
+          'line-width': 4.5,
           'line-opacity': 0.92,
         },
       },
@@ -309,8 +554,33 @@ function buildMaritimeVectorStyle(lighting: BridgeLightingMode): maplibregl.Styl
         layout: { 'line-cap': 'round', 'line-join': 'round' },
         paint: {
           'line-color': isLight ? '#0F172A' : '#FFFFFF',
-          'line-width': 4.4,
+          'line-width': 3.8,
           'line-opacity': 0.95,
+        },
+      },
+      // Item 59: CPA / TCPA 3D Vector Arrows (Line + Intercept Point)
+      {
+        id: 'cpa-tcpa-vectors-line',
+        type: 'line',
+        source: 'caelus-cpa-vectors',
+        filter: ['==', ['geometry-type'], 'LineString'],
+        paint: {
+          'line-color': ['case', ['==', ['get', 'risk'], 'critical'], '#B91C1C', '#B45309'],
+          'line-width': 2.2,
+          'line-dasharray': [2, 1.5],
+          'line-opacity': 0.92,
+        },
+      },
+      {
+        id: 'cpa-tcpa-intercept-point',
+        type: 'circle',
+        source: 'caelus-cpa-vectors',
+        filter: ['==', ['geometry-type'], 'Point'],
+        paint: {
+          'circle-radius': 6,
+          'circle-color': '#B91C1C',
+          'circle-stroke-width': 2,
+          'circle-stroke-color': '#FFFFFF',
         },
       },
       {
@@ -318,9 +588,9 @@ function buildMaritimeVectorStyle(lighting: BridgeLightingMode): maplibregl.Styl
         type: 'circle',
         source: 'caelus-colregs',
         paint: {
-          'circle-radius': 5.5,
-          'circle-color': ['case', ['==', ['get', 'risk'], 'high'], '#B91C1C', '#0284C7'],
-          'circle-stroke-width': 1.5,
+          'circle-radius': 5.2,
+          'circle-color': ['case', ['==', ['get', 'risk'], 'high'], '#B91C1C', '#0369A1'],
+          'circle-stroke-width': 1.4,
           'circle-stroke-color': '#FFFFFF',
         },
       },
@@ -329,9 +599,9 @@ function buildMaritimeVectorStyle(lighting: BridgeLightingMode): maplibregl.Styl
         type: 'circle',
         source: 'caelus-convoy',
         paint: {
-          'circle-radius': 5,
-          'circle-color': '#1E3A8A',
-          'circle-stroke-width': 1.5,
+          'circle-radius': 4.8,
+          'circle-color': '#0369A1',
+          'circle-stroke-width': 1.4,
           'circle-stroke-color': '#FFFFFF',
         },
       },
@@ -343,20 +613,20 @@ function buildMaritimeVectorStyle(lighting: BridgeLightingMode): maplibregl.Styl
           'circle-radius': [
             'case',
             ['any', ['==', ['get', 'role'], 'origin'], ['==', ['get', 'role'], 'destination']],
-            7.5,
-            4.2,
+            7.0,
+            3.8,
           ],
           'circle-color': [
             'case',
             ['==', ['get', 'role'], 'origin'],
-            '#1E3A8A',
+            '#0369A1',
             ['==', ['get', 'role'], 'destination'],
             '#B91C1C',
             isLight ? '#475569' : '#94A3B8',
           ],
-          'circle-stroke-width': 1.6,
+          'circle-stroke-width': 1.5,
           'circle-stroke-color': '#FFFFFF',
-          'circle-opacity': 0.92,
+          'circle-opacity': 0.94,
         },
       },
       {
@@ -364,21 +634,63 @@ function buildMaritimeVectorStyle(lighting: BridgeLightingMode): maplibregl.Styl
         type: 'circle',
         source: 'caelus-bend-handles',
         paint: {
-          'circle-radius': 6,
+          'circle-radius': 5.5,
           'circle-color': '#FFFFFF',
-          'circle-stroke-width': 2.2,
-          'circle-stroke-color': '#1E3A8A',
+          'circle-stroke-width': 2.0,
+          'circle-stroke-color': '#0369A1',
         },
       },
+      // Item 4 & 11: Tier 2 (> 12 NM) Crisp Directional Vessel Vector Icon (Single Texture Atlas)
       {
         id: 'active-vessel-cursor-circle',
         type: 'circle',
         source: 'caelus-vessel-cursor',
         paint: {
-          'circle-radius': 7.5,
-          'circle-color': '#1E3A8A',
-          'circle-stroke-width': 2.5,
+          'circle-radius': 6.0,
+          'circle-color': '#0369A1',
+          'circle-stroke-width': 2.0,
           'circle-stroke-color': '#FFFFFF',
+          'circle-opacity': ['case', ['==', ['get', 'atlasReady'], true], 0.18, 0.96],
+        },
+      },
+      {
+        id: 'active-vessel-atlas-symbol',
+        type: 'symbol',
+        source: 'caelus-vessel-cursor',
+        layout: {
+          'icon-image': ['coalesce', ['get', 'iconName'], 'vessel_ropax'],
+          'icon-size': 0.56,
+          'icon-rotate': ['coalesce', ['get', 'headingDeg'], 0],
+          'icon-rotation-alignment': 'map',
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+        },
+        paint: {
+          'icon-opacity': ['case', ['==', ['get', 'lodTier'], 2], 1.0, 0.0],
+        },
+      },
+      {
+        id: 'cpa-warning-atlas-symbol',
+        type: 'symbol',
+        source: 'caelus-cpa-vectors',
+        filter: ['==', ['geometry-type'], 'Point'],
+        layout: {
+          'icon-image': 'cpa_warning',
+          'icon-size': 0.36,
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+        },
+      },
+      {
+        id: 'ports-atlas-symbol',
+        type: 'symbol',
+        source: 'caelus-ports',
+        filter: ['any', ['==', ['get', 'role'], 'origin'], ['==', ['get', 'role'], 'destination']],
+        layout: {
+          'icon-image': ['coalesce', ['get', 'iconName'], 'port_authority'],
+          'icon-size': 0.38,
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
         },
       },
     ],
@@ -393,31 +705,83 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   showWindParticles,
   bridgeLighting,
   voyageProgress,
+  playing4d = false,
   windSpeedKnots,
   windDirectionDeg,
   wave2Layers = DEFAULT_WAVE2_MAP_LAYERS,
+  ephemeralLayerGeoJson = null,
+  cpaVectorsGeoJson = null,
+  orbitLock = false,
+  blueprintCadMode = false,
+  onViewportContextChange,
+  onRegisterExportHandler,
+  onRegisterBriefingExporter,
+  onLockSpatialEntity,
   onSelectPortFromMap,
   onUpdateViaPoints,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const styleReadyRef = useRef<boolean>(false);
+  const atlasReadyRef = useRef<boolean>(false);
   const mapSceneRef = useRef<any>(null);
+  const parsedGlbTemplateRef = useRef<any>(null);
+  const instancedPoolRef = useRef<InstancedHullPool | null>(null);
   const shipGroupRef = useRef<any>(null);
   const animTimerRef = useRef<number>(0);
-  const markersRef = useRef<maplibregl.Marker[]>([]);
+  const lastInteractionMsRef = useRef<number>(performance.now());
+  const timeline4dRef = useRef<Timeline4DBuffer>(new Timeline4DBuffer(512));
+  const labelCullerRef = useRef<SpatialLabelCuller>(new SpatialLabelCuller(96, 6));
+  // Item 24: Stateful Arrow IPC Contract Guards (retains last valid frame on malformed packet)
+  const vesselIpcGuardRef = useRef<IpcFrameGuard<VesselState4D>>(
+    new IpcFrameGuard(validateVesselState4D)
+  );
+  const portIpcGuardRef = useRef<IpcFrameGuard<PortHierarchyNode>>(
+    new IpcFrameGuard(validatePortHierarchyNode)
+  );
+  const cpaCalloutsRef = useRef<Array<{ id: string; coord: [number, number]; text: string }>>([]);
   const draggingViaIdxRef = useRef<number | null>(null);
+  const recomputeScreenLabelsRef = useRef<(() => void) | null>(null);
+
   const routeRef = useRef(route);
+  const vesselRef = useRef(vessel);
   const globeModeRef = useRef(globeMode);
+  const voyageProgressRef = useRef(voyageProgress);
+  const playing4dRef = useRef(playing4d);
   const onUpdateViaPointsRef = useRef(onUpdateViaPoints);
   const onSelectPortRef = useRef(onSelectPortFromMap);
+  const onLockEntityRef = useRef(onLockSpatialEntity);
+  const onViewportChangeRef = useRef(onViewportContextChange);
 
   routeRef.current = route;
+  vesselRef.current = vessel;
   globeModeRef.current = globeMode;
+  voyageProgressRef.current = voyageProgress;
+  playing4dRef.current = playing4d;
   onUpdateViaPointsRef.current = onUpdateViaPoints;
   onSelectPortRef.current = onSelectPortFromMap;
+  onLockEntityRef.current = onLockSpatialEntity;
+  onViewportChangeRef.current = onViewportContextChange;
 
-  // Single WebGL2 Context Initialization (MapLibre GL JS v5 — Native Mercator <-> Globe)
+  const [placedLabels, setPlacedLabels] = useState<PlacedLabel[]>([]);
+  const [activeLodTier, setActiveLodTier] = useState<VesselLodTier>(2);
+  const [semanticTier, setSemanticTier] = useState<string>('PORT_AUTHORITY');
+
+  // Keep Zero-Allocation 4D Timeline Buffer synchronized with active sea route (Items 6 & 7)
+  useEffect(() => {
+    const startMs = Date.UTC(2026, 6, 15, 8, 0, 0);
+    const speedKn = Math.max(8, vessel?.serviceSpeedKnots ?? 18);
+    const durationMs = Math.max(1_800_000, Math.round((route.totalDistanceNm / speedKn) * 3_600_000));
+    timeline4dRef.current.loadRoutePath(
+      route.pathCoords,
+      startMs,
+      durationMs,
+      speedKn,
+      vessel?.draftMeters ?? 5.4
+    );
+  }, [route.pathCoords, route.totalDistanceNm, vessel?.serviceSpeedKnots, vessel?.draftMeters]);
+
+  // Single WebGL Context Initialization (MapLibre GL JS v5 — Native Mercator <-> Globe, DPR <= 2.0x)
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -427,14 +791,16 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     const releaseBudget = webglBudgetGuard.acquire('maplibre-deck', () => {
       disposed = true;
       window.cancelAnimationFrame(animTimerRef.current);
-      for (const mk of markersRef.current) {
-        try {
-          mk.remove();
-        } catch {
-          // safe cleanup
-        }
+
+      if (instancedPoolRef.current) {
+        instancedPoolRef.current.disposeAll();
+        instancedPoolRef.current = null;
       }
-      markersRef.current = [];
+
+      if (parsedGlbTemplateRef.current) {
+        disposeObject3DRecursive(parsedGlbTemplateRef.current);
+        parsedGlbTemplateRef.current = null;
+      }
 
       if (mapSceneRef.current) {
         try {
@@ -467,7 +833,6 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       }
     });
 
-    // Idempotent PMTiles protocol registration on MapLibre GL JS v5
     registerCaelusPmtilesProtocol(maplibregl as any);
 
     const midIdx = Math.floor(route.pathCoords.length / 2);
@@ -484,16 +849,259 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
 
     const map = new maplibregl.Map({
       container: el,
-      style: buildMaritimeVectorStyle(bridgeLighting),
+      style: buildMaritimeVectorStyle(bridgeLighting, blueprintCadMode),
       center: initialCenter,
       zoom: globeMode ? 2.1 : 4.2,
-      pitch: globeMode ? 12 : 42,
-      bearing: globeMode ? 0 : -8,
+      pitch: blueprintCadMode ? 0 : globeMode ? 12 : 42,
+      bearing: blueprintCadMode || globeMode ? 0 : -8,
       attributionControl: false,
-      maxPitch: 70,
+      maxPitch: 68,
+      pixelRatio: clampDpr(),
     });
 
     mapRef.current = map;
+
+    // Items 5, 15, 16, 24, 52, 59: Horizon/Frustum Culling + Collision-Free Labels + Zoom Semantic Hierarchy + IPC Guard
+    const recomputeScreenLabelsAndContext = () => {
+      if (disposed || mapRef.current !== map) return;
+      lastInteractionMsRef.current = performance.now();
+      const w = el.clientWidth || 1280;
+      const h = el.clientHeight || 720;
+      const zoom = map.getZoom();
+      const camAltM = estimateCameraAltitudeMetersFromZoom(zoom);
+      const distMeters = estimateCameraDistanceNmFromZoom(zoom) * 1852;
+      const lod = Math.min(
+        selectVesselLodTier(estimateCameraDistanceNmFromZoom(zoom)),
+        selectGlobeHlodTierMeters(distMeters)
+      ) as VesselLodTier;
+      const semTier = semanticLabelTierForZoom(zoom);
+      const horizonLimitNm = computeHorizonDistanceNm(camAltM, 24);
+      setActiveLodTier(lod);
+      setSemanticTier(semTier);
+
+      const center = map.getCenter();
+      // Jitter-Free WGS84 RTE + Double-Single ds64 camera ECEF split (sub-mm berth precision)
+      const camDs64 = splitEcefToDs64(wgs84ToEcef64(center.lat, center.lng, camAltM));
+      if (typeof window !== 'undefined') {
+        (window as unknown as Record<string, unknown>).__CAELUS_WGS84_RTE_DS64__ = {
+          camHigh: camDs64.high,
+          camLow: camDs64.low,
+          hlodTier: lod,
+        };
+      }
+      const centerCoord: [number, number] = [center.lng, center.lat];
+      const bounds = map.getBounds();
+      if (onViewportChangeRef.current) {
+        onViewportChangeRef.current({
+          center: [Number(center.lng.toFixed(4)), Number(center.lat.toFixed(4))],
+          zoom: Number(zoom.toFixed(2)),
+          bbox: [
+            Number(bounds.getWest().toFixed(3)),
+            Number(bounds.getSouth().toFixed(3)),
+            Number(bounds.getEast().toFixed(3)),
+            Number(bounds.getNorth().toFixed(3)),
+          ],
+          semanticTier: semTier,
+          lodTier: lod,
+        });
+      }
+
+      const candidates: LabelCandidate[] = [];
+      const curRoute = routeRef.current;
+      const curVessel = vesselRef.current;
+
+      // Item 24: Validate active vessel 4D state & port hierarchy nodes through IpcFrameGuard
+      const pose = timeline4dRef.current.sampleAtProgress(voyageProgressRef.current);
+      // Worker-isolated WGS84 -> ECEF ds64 SOA ingestion (zero main-thread stalls)
+      const singleSoa = new Float64Array([pose.lon, pose.lat, 0]);
+      void ingestVesselSoaToDs64(singleSoa, 1);
+      const activeUtcMs =
+        Date.UTC(2026, 6, 15, 8, 0, 0) +
+        Math.round(
+          voyageProgressRef.current *
+            (curRoute.totalDistanceNm / Math.max(8, curVessel?.serviceSpeedKnots ?? 18)) *
+            3_600_000
+        );
+
+      if (curVessel && Number.isFinite(pose.lon) && Number.isFinite(pose.lat)) {
+        const vesselImoInt = Number(curVessel.imo.replace(/\D/g, '')) || 0;
+        const mmsiInt = Number(String(curVessel.mmsi ?? '271000001').replace(/\D/g, '')) || 271000001;
+        const vesselClassId = vesselClassIdFromHullCategory(curVessel.hullType);
+        vesselIpcGuardRef.current.ingestBatch(
+          [
+            {
+              caelus_uid: sha256HexSync(`VESSEL:${curVessel.imo}`).slice(0, 32),
+              imo: vesselImoInt,
+              mmsi: mmsiInt,
+              vessel_class_id: vesselClassId,
+              valid_time_ms: activeUtcMs,
+              system_time_ms: Date.now(),
+              h3_res9: 617700169958293503n,
+              lat: pose.lat,
+              lon: pose.lon,
+              sog_kn: Math.max(0, Math.min(80, pose.sogKn || curVessel.serviceSpeedKnots || 16)),
+              cog_deg: Math.max(0, Math.min(360, pose.headingDeg)),
+              heading_deg: Math.max(0, Math.min(360, pose.headingDeg)),
+              draft_m: Math.max(0.5, Math.min(40, curVessel.draftMeters || 5.4)),
+              nav_status_id: 0,
+              sanction_risk_tier: 0,
+              freshness_state: classifyFreshnessState(activeUtcMs, Date.now(), playing4dRef.current),
+              glb_asset_hash: sha256HexSync(`GLB:${vesselClassId}`).slice(0, 32),
+            },
+          ],
+          Date.now()
+        );
+      }
+
+      // Build and validate Port Authority -> Coastal Facility -> Berth Pier hierarchy via IpcFrameGuard
+      const rawHierarchyNodes = [curRoute.origin, curRoute.destination].flatMap((p) => {
+        const paUid = sha256HexSync(`PA:${p.unlocode}`).slice(0, 32);
+        const cfUid = sha256HexSync(`CF:${p.unlocode}`).slice(0, 32);
+        const bpUid = sha256HexSync(`BP:${p.unlocode}:B04`).slice(0, 32);
+        return [
+          {
+            caelus_uid: paUid,
+            parent_uid: null,
+            node_type: 'PORT_AUTHORITY',
+            un_locode: p.unlocode,
+            canonical_name: p.name,
+            h3_res9: 617700169958293503n,
+            max_draft_m: Math.max(4, p.maxDepthMeters || 10),
+            dem_elevation_m: 2.6,
+          },
+          {
+            caelus_uid: cfUid,
+            parent_uid: paUid,
+            node_type: 'COASTAL_FACILITY',
+            un_locode: `${p.unlocode}-TERM`,
+            canonical_name: `${p.name} Terminal`,
+            h3_res9: 617700169958293504n,
+            max_draft_m: Math.max(4, p.maxDepthMeters || 10),
+            dem_elevation_m: 2.6,
+          },
+          {
+            caelus_uid: bpUid,
+            parent_uid: cfUid,
+            node_type: 'BERTH_PIER',
+            un_locode: `${p.unlocode}-B04`,
+            canonical_name: `${p.name} Rıhtım B-04`,
+            h3_res9: 617700169958293505n,
+            max_draft_m: Math.max(4, p.maxDepthMeters || 10),
+            dem_elevation_m: 2.6,
+          },
+        ];
+      });
+      portIpcGuardRef.current.ingestBatch(rawHierarchyNodes, Date.now());
+      const validHierarchy = portIpcGuardRef.current.getLastValidFrame();
+      const visibleHierarchy = filterPortHierarchyByZoom(validHierarchy, zoom);
+
+      if (typeof window !== 'undefined') {
+        (window as unknown as Record<string, unknown>).__CAELUS_IPC_GUARD__ = {
+          vessel: vesselIpcGuardRef.current.getStats(),
+          portHierarchy: portIpcGuardRef.current.getStats(),
+          visibleHierarchyNodes: visibleHierarchy.length,
+          horizonLimitNm: Number(horizonLimitNm.toFixed(1)),
+        };
+      }
+
+      // Item 5: Frustum + Earth-Horizon culling helper before submitting screen labels
+      const withinHorizonAndFrustum = (coord: [number, number]): boolean => {
+        if (globeModeRef.current && haversineDistanceNm(centerCoord, coord) > horizonLimitNm * 12) {
+          return false;
+        }
+        const pt = map.project(coord);
+        return pt.x >= -60 && pt.x <= w + 60 && pt.y >= -60 && pt.y <= h + 60;
+      };
+
+      // Priority 100: Active Vessel Label with Hairline Leader Line
+      if (
+        curVessel &&
+        Number.isFinite(pose.lon) &&
+        Number.isFinite(pose.lat) &&
+        withinHorizonAndFrustum([pose.lon, pose.lat])
+      ) {
+        const pt = map.project([pose.lon, pose.lat]);
+        candidates.push({
+          id: `vessel:${curVessel.imo}`,
+          text: `${curVessel.name} · ${pose.sogKn.toFixed(1)} kn`,
+          subtext: `HDG ${Math.round(pose.headingDeg).toString().padStart(3, '0')}° · LOD${lod}`,
+          anchorX: pt.x,
+          anchorY: pt.y,
+          widthPx: 162,
+          heightPx: 30,
+          priority: 100,
+          allowLeaderLine: true,
+        });
+      }
+
+      // Priority 95: CPA / TCPA Callout Badges (Item 59)
+      for (const callout of cpaCalloutsRef.current) {
+        if (!withinHorizonAndFrustum(callout.coord)) continue;
+        const pt = map.project(callout.coord);
+        candidates.push({
+          id: `cpa:${callout.id}`,
+          text: callout.text,
+          subtext: 'CPA / TCPA UYARI',
+          anchorX: pt.x,
+          anchorY: pt.y,
+          widthPx: 152,
+          heightPx: 28,
+          priority: 95,
+          allowLeaderLine: true,
+        });
+      }
+
+      // Priority 90: Active Origin & Destination Ports (Zoom-based Port Authority -> Coastal Facility -> Berth Pier)
+      for (const { port, role } of [
+        { port: curRoute.origin, role: 'KALKIŞ' },
+        { port: curRoute.destination, role: 'VARIŞ' },
+      ]) {
+        if (!withinHorizonAndFrustum([port.lon, port.lat])) continue;
+        const matchingNodes = visibleHierarchy.filter((n) => n.un_locode.startsWith(port.unlocode));
+        const deepestNode = matchingNodes[matchingNodes.length - 1];
+        const pt = map.project([port.lon, port.lat]);
+        candidates.push({
+          id: `port:${port.unlocode}`,
+          text: `${port.unlocode} · ${deepestNode?.canonical_name ?? port.name}`,
+          subtext: `${role} · ${(deepestNode?.node_type ?? semTier).replace('_', ' ')}`,
+          anchorX: pt.x,
+          anchorY: pt.y,
+          widthPx: 166,
+          heightPx: 28,
+          priority: 90,
+          allowLeaderLine: true,
+        });
+      }
+
+      // Priority 40: Semantic Hydrographic / Basin Reference Labels (filtered by zoom + frustum)
+      for (const lbl of GLOBAL_MARITIME_LABELS) {
+        if (zoom < 3.5 && lbl.kind === 'strait') continue;
+        if (zoom > 7.5 && lbl.kind === 'ocean') continue;
+        if (!withinHorizonAndFrustum(lbl.coord)) continue;
+        const pt = map.project(lbl.coord);
+        candidates.push({
+          id: `sea:${lbl.label}`,
+          text: lbl.label,
+          anchorX: pt.x,
+          anchorY: pt.y,
+          widthPx: Math.min(148, lbl.label.length * 7 + 16),
+          heightPx: 18,
+          priority: lbl.kind === 'strait' ? 55 : 35,
+          allowLeaderLine: false,
+        });
+      }
+
+      setPlacedLabels(labelCullerRef.current.placeLabels(candidates, w, h));
+
+      neonGlbManager.updateTelemetry({
+        activeLodCounts: {
+          tier0: lod === 0 ? 1 : 0,
+          tier1: lod === 1 ? 1 : 0,
+          tier2: lod === 2 ? 1 : 0,
+        },
+        idleThrottled: false,
+      });
+    };
 
     map.on('style.load', () => {
       if (disposed) return;
@@ -502,17 +1110,16 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         map.setProjection({ type: globeModeRef.current ? 'globe' : 'mercator' } as any);
         if (typeof (map as any).setSky === 'function') {
           (map as any).setSky({
-            'sky-color': '#DCE8F5',
+            'sky-color': '#E2ECF5',
             'sky-horizon-blend': 0.35,
             'horizon-color': '#F8FAFC',
-            'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 0.85, 5, 0.45, 7, 0],
+            'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 0.78, 5, 0.38, 7, 0],
           });
         }
       } catch {
         // projection fallback
       }
 
-      // Optional local offline PMTiles archive detection (zero external network)
       detectLocalPmtilesArchive().then((desc) => {
         if (disposed || mapRef.current !== map || !desc.available || !desc.pmtilesUrl) return;
         try {
@@ -538,17 +1145,69 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           // style closing safely
         }
       });
+
+      // Item 11: Load Single Vector Icon Texture Atlas once into MapLibre
+      registerSingleMaritimeIconAtlas(map).then((loaded) => {
+        if (disposed || mapRef.current !== map) return;
+        atlasReadyRef.current = loaded;
+        if (loaded) {
+          map.triggerRepaint();
+        }
+      });
+
+      recomputeScreenLabelsAndContext();
     });
 
-    // Click handler for ports & route bending
-    map.on('click', 'global-maritime-ports-circle', (ev) => {
+    map.on('move', recomputeScreenLabelsAndContext);
+    map.on('zoom', recomputeScreenLabelsAndContext);
+    recomputeScreenLabelsRef.current = recomputeScreenLabelsAndContext;
+
+    // Click handler for ports, vessels & route bending + Item 58 Spatial-Aware Context Lock
+    const handlePortClick = (ev: maplibregl.MapLayerMouseEvent) => {
+      lastInteractionMsRef.current = performance.now();
       const feat = ev.features?.[0];
       const code = feat?.properties?.unlocode;
-      if (code && onSelectPortRef.current) {
+      if (code) {
         const found = VERIFIED_MARITIME_PORTS.find((p) => p.unlocode === code);
-        if (found) onSelectPortRef.current(found);
+        if (found) {
+          onSelectPortRef.current?.(found);
+          onLockEntityRef.current?.({
+            kind: map.getZoom() >= 11.5 ? 'BERTH_PIER' : map.getZoom() >= 8.0 ? 'COASTAL_FACILITY' : 'PORT_AUTHORITY',
+            uidHex: sha256HexSync(`PA:${found.unlocode}`).slice(0, 16).toUpperCase(),
+            code: found.unlocode,
+            label: `${found.unlocode} · ${found.name}`,
+            subtreeNodes: [
+              `COUNTRY:${found.unlocode.slice(0, 2)}`,
+              `PORT_AUTHORITY:${found.unlocode}`,
+              `COASTAL_FACILITY:${found.unlocode}-TERM`,
+              `BERTH_PIER:${found.unlocode}-B04`,
+            ],
+          });
+        }
       }
-    });
+    };
+    map.on('click', 'global-maritime-ports-circle', handlePortClick);
+    map.on('click', 'ports-atlas-symbol', handlePortClick);
+
+    const handleVesselClick = () => {
+      lastInteractionMsRef.current = performance.now();
+      const v = vesselRef.current;
+      if (!v) return;
+      onLockEntityRef.current?.({
+        kind: 'VESSEL',
+        uidHex: sha256HexSync(`VESSEL:${v.imo}`).slice(0, 16).toUpperCase(),
+        code: `IMO ${v.imo}`,
+        label: `${v.name} (IMO ${v.imo})`,
+        subtreeNodes: [
+          `VESSEL:IMO_${v.imo}`,
+          `CORRIDOR:${routeRef.current.origin.unlocode}-${routeRef.current.destination.unlocode}`,
+          `ORIGIN:${routeRef.current.origin.unlocode}`,
+          `DESTINATION:${routeRef.current.destination.unlocode}`,
+        ],
+      });
+    };
+    map.on('click', 'active-vessel-cursor-circle', handleVesselClick);
+    map.on('click', 'active-vessel-atlas-symbol', handleVesselClick);
 
     map.on('click', 'active-sea-route-base', (ev) => {
       if (onUpdateViaPointsRef.current) {
@@ -597,124 +1256,203 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     map.on('mousemove', onMouseMove);
     map.on('mouseup', onMouseUp);
 
+    // Item 55: High-Res Executive Briefing Export Handler (PNG & PDF with Scale Bar, North Arrow, UTC & Legend)
+    const renderExecutiveBriefingPngDataUrl = async (): Promise<string | null> => {
+      const m = mapRef.current;
+      if (!m) return null;
+      return new Promise<string | null>((resolve) => {
+        m.once('render', () => {
+          try {
+            const srcCanvas = m.getCanvas();
+            const out = document.createElement('canvas');
+            out.width = srcCanvas.width;
+            out.height = srcCanvas.height;
+            const ctx = out.getContext('2d');
+            if (!ctx) {
+              resolve(null);
+              return;
+            }
+            ctx.drawImage(srcCanvas, 0, 0);
+
+            // Swiss Cartography Executive Title Plate (White Frosted + 1px Hairline Border)
+            const pad = 24;
+            ctx.fillStyle = 'rgba(255,255,255,0.94)';
+            ctx.fillRect(pad, pad, 440, 72);
+            ctx.strokeStyle = '#E2E8F0';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(pad, pad, 440, 72);
+
+            ctx.fillStyle = '#0F172A';
+            ctx.font = '700 18px "CAELUS Sans", sans-serif';
+            ctx.fillText(
+              `CAELUS OS · ${routeRef.current.origin.unlocode} → ${routeRef.current.destination.unlocode}`,
+              pad + 14,
+              pad + 28
+            );
+            ctx.fillStyle = '#475569';
+            ctx.font = '600 13px "CAELUS Mono", monospace';
+            const vesselLabel = vesselRef.current ? `IMO ${vesselRef.current.imo} · ` : '';
+            ctx.fillText(
+              `${vesselLabel}${routeRef.current.totalDistanceNm.toFixed(1)} NM · ${new Date().toISOString().replace('T', ' ').slice(0, 19)} UTC`,
+              pad + 14,
+              pad + 54
+            );
+
+            // North Arrow (Top-Right)
+            const nx = out.width - 52;
+            const ny = 58;
+            ctx.fillStyle = '#FFFFFF';
+            ctx.beginPath();
+            ctx.arc(nx, ny, 24, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#0F172A';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            ctx.fillStyle = '#0F172A';
+            ctx.beginPath();
+            ctx.moveTo(nx, ny - 15);
+            ctx.lineTo(nx + 7, ny + 10);
+            ctx.lineTo(nx, ny + 4);
+            ctx.closePath();
+            ctx.fill();
+            ctx.font = '700 11px "CAELUS Mono", monospace';
+            ctx.fillText('N', nx - 4, ny + 20);
+
+            // Cartographic Legend Plate (Bottom-Left)
+            const lgX = pad;
+            const lgY = out.height - 134;
+            ctx.fillStyle = 'rgba(255,255,255,0.94)';
+            ctx.fillRect(lgX, lgY, 248, 110);
+            ctx.strokeStyle = '#E2E8F0';
+            ctx.lineWidth = 1.5;
+            ctx.strokeRect(lgX, lgY, 248, 110);
+
+            ctx.fillStyle = '#0F172A';
+            ctx.font = '700 11px "CAELUS Sans", sans-serif';
+            ctx.fillText('LEJANT / LEGEND', lgX + 12, lgY + 20);
+
+            const legendItems: Array<{ color: string; label: string }> = [
+              { color: '#0369A1', label: 'Aktif Deniz Rotası & Gemi' },
+              { color: '#047857', label: 'Emniyetli Koridor / Yeşil Liman' },
+              { color: '#B45309', label: 'UKC / Demirleme Dikkat Bölgesi' },
+              { color: '#B91C1C', label: 'Kısıtlı Bölge / CPA Uyarı Vektörü' },
+            ];
+            legendItems.forEach((item, idx) => {
+              const rowY = lgY + 38 + idx * 18;
+              ctx.fillStyle = item.color;
+              ctx.fillRect(lgX + 12, rowY - 8, 14, 8);
+              ctx.fillStyle = '#475569';
+              ctx.font = '600 11px "CAELUS Sans", sans-serif';
+              ctx.fillText(item.label, lgX + 34, rowY);
+            });
+
+            // Cartographic Scale Bar (Bottom-Right)
+            const sbX = out.width - 210;
+            const sbY = out.height - 40;
+            ctx.fillStyle = 'rgba(255,255,255,0.92)';
+            ctx.fillRect(sbX - 10, sbY - 22, 196, 36);
+            ctx.strokeStyle = '#E2E8F0';
+            ctx.strokeRect(sbX - 10, sbY - 22, 196, 36);
+            ctx.fillStyle = '#0F172A';
+            ctx.fillRect(sbX, sbY, 120, 4);
+            ctx.font = '600 12px "CAELUS Mono", monospace';
+            const approxNm = Math.max(0.5, Number((48 / Math.pow(2, Math.max(0, m.getZoom() - 5))).toFixed(1)));
+            ctx.fillText(`0        ${approxNm} NM`, sbX, sbY - 6);
+
+            resolve(out.toDataURL('image/png'));
+          } catch {
+            resolve(null);
+          }
+        });
+        m.triggerRepaint();
+      });
+    };
+
+    const renderExecutiveBriefingPdfBytes = async (): Promise<Uint8Array | null> => {
+      const pngDataUrl = await renderExecutiveBriefingPngDataUrl();
+      if (!pngDataUrl) return null;
+      try {
+        const { PDFDocument, StandardFonts, rgb } = await import('pdf-lib');
+        const pdfDoc = await PDFDocument.create();
+        const page = pdfDoc.addPage([842, 595]); // A4 Landscape
+        const base64 = pngDataUrl.split(',')[1];
+        const binStr = atob(base64);
+        const pngBytes = new Uint8Array(binStr.length);
+        for (let i = 0; i < binStr.length; i++) pngBytes[i] = binStr.charCodeAt(i);
+        const pngImg = await pdfDoc.embedPng(pngBytes);
+        const fontBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+        const fontMono = await pdfDoc.embedFont(StandardFonts.Courier);
+
+        page.drawRectangle({ x: 0, y: 0, width: 842, height: 595, color: rgb(1, 1, 1) });
+        page.drawText(
+          `CAELUS OS EXECUTIVE BRIEFING — ${routeRef.current.origin.unlocode} -> ${routeRef.current.destination.unlocode}`,
+          { x: 28, y: 560, size: 13, font: fontBold, color: rgb(0.06, 0.09, 0.16) }
+        );
+        page.drawText(
+          `DIST: ${routeRef.current.totalDistanceNm.toFixed(1)} NM | UTC: ${new Date().toISOString().slice(0, 19)}Z | MIN DEPTH: ${routeRef.current.minChannelDepthMeters} m`,
+          { x: 28, y: 544, size: 9.5, font: fontMono, color: rgb(0.28, 0.33, 0.41) }
+        );
+        const dims = pngImg.scaleToFit(786, 496);
+        page.drawImage(pngImg, {
+          x: 28,
+          y: 34,
+          width: dims.width,
+          height: dims.height,
+        });
+        return await pdfDoc.save();
+      } catch {
+        return null;
+      }
+    };
+
+    if (onRegisterExportHandler) {
+      onRegisterExportHandler(renderExecutiveBriefingPngDataUrl);
+    }
+    if (onRegisterBriefingExporter) {
+      onRegisterBriefingExporter({
+        exportPng: renderExecutiveBriefingPngDataUrl,
+        exportPdf: renderExecutiveBriefingPdfBytes,
+      });
+    }
+
     return () => {
       styleReadyRef.current = false;
+      recomputeScreenLabelsRef.current = null;
+      map.off('move', recomputeScreenLabelsAndContext);
+      map.off('zoom', recomputeScreenLabelsAndContext);
       map.off('mousemove', onMouseMove);
       map.off('mouseup', onMouseUp);
+      if (onRegisterExportHandler) onRegisterExportHandler(null);
+      if (onRegisterBriefingExporter) onRegisterBriefingExporter(null);
       releaseBudget();
     };
   }, []);
 
-  // Crisp Maritime Labels via MapLibre Markers (auto-occluded behind 3D globe horizon, zero external font requests)
-  useEffect(() => {
-    const map = mapRef.current;
-    if (!map) return;
-
-    for (const mk of markersRef.current) {
-      try {
-        mk.remove();
-      } catch {
-        // safe
-      }
-    }
-    markersRef.current = [];
-
-    const isLight = bridgeLighting === 'day';
-    const nextMarkers: maplibregl.Marker[] = [];
-
-    // Active Origin & Destination UN/LOCODE institutional tags
-    const portTags: Array<{ port: MaritimePort; role: 'origin' | 'destination' }> = [
-      { port: route.origin, role: 'origin' },
-      { port: route.destination, role: 'destination' },
-    ];
-    for (const { port, role } of portTags) {
-      const node = document.createElement('div');
-      node.style.cssText = [
-        'pointer-events:none',
-        'font-family:var(--font-mono)',
-        'font-size:10.5px',
-        'font-weight:700',
-        'letter-spacing:0.04em',
-        'padding:2px 6px',
-        'border-radius:4px',
-        'white-space:nowrap',
-        role === 'origin'
-          ? 'background:#1E3A8A;color:#FFFFFF;border:1px solid #FFFFFF;'
-          : 'background:#B91C1C;color:#FFFFFF;border:1px solid #FFFFFF;',
-        'box-shadow:0 2px 6px rgba(15,23,42,0.22)',
-      ].join(';');
-      node.textContent = `${port.unlocode} · ${port.name}`;
-      const mk = new maplibregl.Marker({
-        element: node,
-        anchor: 'bottom',
-        offset: [0, -10],
-        opacityWhenCovered: '0',
-      } as any)
-        .setLngLat([port.lon, port.lat])
-        .addTo(map);
-      nextMarkers.push(mk);
-    }
-
-    // Hydrographic ocean/sea/strait reference labels
-    for (const lbl of GLOBAL_MARITIME_LABELS) {
-      const node = document.createElement('div');
-      node.style.cssText = [
-        'pointer-events:none',
-        'user-select:none',
-        'white-space:nowrap',
-        lbl.kind === 'ocean'
-          ? 'font-size:10px;font-weight:600;letter-spacing:0.18em;opacity:0.55;'
-          : lbl.kind === 'sea'
-            ? 'font-size:9.5px;font-weight:600;letter-spacing:0.12em;opacity:0.65;'
-            : 'font-size:9px;font-weight:500;letter-spacing:0.04em;opacity:0.75;',
-        `color:${isLight ? '#334155' : '#94A3B8'}`,
-        `text-shadow:${isLight ? '0 1px 2px rgba(255,255,255,0.85)' : '0 1px 2px rgba(0,0,0,0.8)'}`,
-      ].join(';');
-      node.textContent = lbl.label;
-      const mk = new maplibregl.Marker({
-        element: node,
-        anchor: 'center',
-        opacityWhenCovered: '0',
-      } as any)
-        .setLngLat(lbl.coord)
-        .addTo(map);
-      nextMarkers.push(mk);
-    }
-
-    markersRef.current = nextMarkers;
-    return () => {
-      for (const mk of nextMarkers) {
-        try {
-          mk.remove();
-        } catch {
-          // safe
-        }
-      }
-    };
-  }, [route.origin.unlocode, route.destination.unlocode, bridgeLighting]);
-
-  // Dynamic Lighting Palette Update (Institutional Swiss Light / Dusk / Night)
+  // Blueprint Orthographic Mode & Lighting Palette Sync
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !styleReadyRef.current) return;
     const pal = ECDIS_BRIDGE_PALETTES[bridgeLighting];
-    const isLight = bridgeLighting === 'day';
+    const isCad = blueprintCadMode;
     const routeHex = rgbTupleToHex(pal.routeRgb);
     try {
-      map.setPaintProperty('abyssal-sea-bg', 'background-color', pal.seaBg);
-      map.setPaintProperty('continental-land-fill', 'fill-color', pal.landFill);
-      map.setPaintProperty('coastal-shelf-glow', 'line-color', pal.coastGlow);
+      map.setPaintProperty('abyssal-sea-bg', 'background-color', isCad ? '#0B1528' : pal.seaBg);
+      map.setPaintProperty('coastal-shelf-bathymetry', 'line-color', isCad ? '#1E3A5F' : pal.coastGlow);
+      map.setPaintProperty('continental-land-fill', 'fill-color', isCad ? '#111E33' : pal.landFill);
       map.setPaintProperty('coastline-crisp', 'line-color', pal.coastLine);
-      map.setPaintProperty('navigation-graticule', 'line-color', isLight ? '#94A3B8' : '#334155');
-      map.setPaintProperty('wind-wave-flow-streaks', 'line-color', isLight ? '#1E3A8A' : '#93C5FD');
-      map.setPaintProperty('active-sea-route-base', 'line-color', isLight ? '#1E3A8A' : routeHex);
-      map.setPaintProperty('active-sea-route-progress', 'line-color', isLight ? '#0F172A' : '#FFFFFF');
+      map.setPaintProperty('navigation-graticule', 'line-color', '#1E3A5F');
+      map.setPaintProperty('wind-wave-flow-streaks', 'line-color', '#93C5FD');
+      map.setPaintProperty('active-sea-route-base', 'line-color', routeHex);
+      map.setPaintProperty('active-sea-route-progress', 'line-color', '#F1F5F9');
+      if (blueprintCadMode) {
+        map.easeTo({ pitch: 0, bearing: 0, duration: 420 });
+      }
     } catch {
       // style loading
     }
-  }, [bridgeLighting]);
+  }, [bridgeLighting, blueprintCadMode]);
 
-  // Single-Context MapLibre v5 Projection Switch: Mercator <-> Native 3D Globe (60 FPS)
+  // Single-Context MapLibre v5 Projection Switch: Mercator <-> Native 3D Globe
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -730,7 +1468,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             zoom: 1.55,
             pitch: 10,
             bearing: 0,
-            duration: 700,
+            duration: 650,
           });
         } else if (routeRef.current.pathCoords.length >= 2) {
           const bounds = new maplibregl.LngLatBounds(
@@ -740,9 +1478,9 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           for (const pt of routeRef.current.pathCoords) bounds.extend(pt);
           map.fitBounds(bounds, {
             padding: { top: 82, bottom: 112, left: 96, right: 82 },
-            pitch: 42,
-            bearing: -8,
-            duration: 700,
+            pitch: blueprintCadMode ? 0 : 42,
+            bearing: blueprintCadMode ? 0 : -8,
+            duration: 650,
             maxZoom: 10.2,
           });
         }
@@ -756,59 +1494,67 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     } else {
       map.once('style.load', applyProjection);
     }
-  }, [globeMode]);
+  }, [globeMode, blueprintCadMode]);
 
   // Fit bounds when origin/destination changes in Mercator mode
   useEffect(() => {
     const map = mapRef.current;
     if (!map || globeMode || route.pathCoords.length < 2) return;
     const bounds = new maplibregl.LngLatBounds(route.pathCoords[0], route.pathCoords[0]);
-    for (const pt of route.pathCoords) {
-      bounds.extend(pt);
-    }
+    for (const pt of route.pathCoords) bounds.extend(pt);
     try {
       map.fitBounds(bounds, {
         padding: { top: 82, bottom: 112, left: 96, right: 82 },
-        pitch: 42,
-        bearing: -8,
-        duration: 750,
+        pitch: blueprintCadMode ? 0 : 42,
+        bearing: blueprintCadMode ? 0 : -8,
+        duration: 700,
         maxZoom: 10.2,
       });
     } catch {
       // antimeridian safe
     }
-  }, [route.origin.unlocode, route.destination.unlocode, globeMode]);
+  }, [route.origin.unlocode, route.destination.unlocode, globeMode, blueprintCadMode]);
 
-  // Place verified 3D `.glb` digital twin on Mercator map when vault holds a model
+  // Decode & cache verified 3D `.glb` ONCE per vessel change (await MeshoptDecoder.ready + KTX2Loader!)
+  // ZERO re-fetch or re-parse when scrubbing 4D voyageProgress!
   useEffect(() => {
     let active = true;
-    const mapScene = mapSceneRef.current;
-    const cleanupPlacedGroups = () => {
-      if (!mapScene || !shipGroupRef.current) return;
-      const list = Array.isArray(shipGroupRef.current)
-        ? shipGroupRef.current
-        : [shipGroupRef.current];
-      for (const grp of list) {
-        try {
-          mapScene.removeObject(grp);
-        } catch {
-          // cleanup
+    const cleanupGroups = () => {
+      if (mapSceneRef.current && shipGroupRef.current) {
+        const list = Array.isArray(shipGroupRef.current)
+          ? shipGroupRef.current
+          : [shipGroupRef.current];
+        for (const grp of list) {
+          try {
+            mapSceneRef.current.removeObject(grp);
+          } catch {
+            // safe cleanup
+          }
         }
       }
       shipGroupRef.current = null;
+      if (instancedPoolRef.current) {
+        instancedPoolRef.current.disposeAll();
+        instancedPoolRef.current = null;
+      }
+
+      if (parsedGlbTemplateRef.current) {
+        disposeObject3DRecursive(parsedGlbTemplateRef.current);
+        parsedGlbTemplateRef.current = null;
+      }
     };
 
-    cleanupPlacedGroups();
+    cleanupGroups();
     if (!vessel || !mapRef.current || globeMode) return;
 
     loadImoVesselGlbFromVault(vessel.imo, vessel).then(async (bytes) => {
       if (!active || !bytes || !mapRef.current || globeMode) return;
-      const [{ Creator, MapScene }, { GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
+      const [{ Creator, MapScene }, THREE] = await Promise.all([
         import('@dvt3d/maplibre-three-plugin'),
-        import('three/examples/jsm/loaders/GLTFLoader.js'),
-        import('meshoptimizer'),
+        import('three'),
       ]);
       if (!active || !mapRef.current || globeMode) return;
+
       if (!mapSceneRef.current && (styleReadyRef.current || mapRef.current.isStyleLoaded())) {
         try {
           mapSceneRef.current = new MapScene(mapRef.current as any, {
@@ -820,60 +1566,237 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         }
       }
       if (!mapSceneRef.current) return;
-      const loader = new GLTFLoader();
-      loader.setMeshoptDecoder(MeshoptDecoder as any);
-      loader.parse(
-        bytes.slice().buffer,
-        '',
-        (gltf) => {
-          if (!active || !mapSceneRef.current) return;
-          if (wave2Layers.convoyTactical) {
-            const snap = computeSynchronizedConvoyFormation({
-              route,
-              voyageProgress,
-              leadVessel: vessel,
-            });
-            const placed: any[] = [];
-            for (const member of snap.members) {
-              const rtc = Creator.createRTCGroup(
-                [member.position[0], member.position[1], 0],
-                [0, 0, (-member.headingDeg * Math.PI) / 180],
-                [1, 1, 1]
-              );
-              rtc.add(gltf.scene.clone(true));
-              mapSceneRef.current.addObject(rtc);
-              placed.push(rtc);
-            }
-            shipGroupRef.current = placed;
-          } else {
-            const activeIdx = Math.min(
-              route.pathCoords.length - 1,
-              Math.round(voyageProgress * (route.pathCoords.length - 1))
-            );
-            const shipPt = route.pathCoords[activeIdx] || [route.origin.lon, route.origin.lat];
-            const rtcGroup = Creator.createRTCGroup(
-              [shipPt[0], shipPt[1], 0],
-              [0, 0, 0],
-              [1, 1, 1]
-            );
-            rtcGroup.add(gltf.scene);
-            mapSceneRef.current.addObject(rtcGroup);
-            shipGroupRef.current = [rtcGroup];
+
+      const internalRenderer = mapSceneRef.current?._renderer ?? null;
+      const classId = vesselClassIdFromHullCategory(vessel.hullType);
+      const classKey = vesselClassKeyFromId(classId);
+      const lruKey = `map:imo:${vessel.imo}:${classKey}`;
+
+      let glbInstance: any;
+      let lod1Geo: any = null;
+      let lod1Mat: any = null;
+
+      try {
+        const cachedEntry = await neonGlbManager.decodeAndCacheGlbBuffer(
+          lruKey,
+          classKey,
+          classId,
+          `/assets/glb/${classKey}.glb`,
+          bytes.slice().buffer,
+          internalRenderer
+        );
+        if (!active || !mapSceneRef.current) return;
+        glbInstance = neonGlbManager.instantiateCachedScene(cachedEntry);
+        lod1Geo = cachedEntry.lod1Geometry;
+        lod1Mat = cachedEntry.lod1Material;
+      } catch {
+        if (!active || !mapSceneRef.current) return;
+        // Item 8: Safe Missing-Model Fallback (lofted naval silhouette, NEVER raw cube)
+        glbInstance = createSafeSilhouetteFallbackGroup(
+          classKey,
+          vessel.loaMeters || 120,
+          vessel.beamMeters || 20,
+          vessel.draftMeters || 5.4,
+          'YEDEK SİLUET'
+        );
+      }
+
+      // Enforce clean single-tier visibility (LOD0 visible, LOD1/LOD2 hidden by default)
+      let hasLod0 = false;
+      glbInstance.traverse((obj: any) => {
+        if (obj.name === 'LOD0' || obj.name.startsWith('LOD0')) hasLod0 = true;
+      });
+      if (hasLod0) {
+        glbInstance.traverse((obj: any) => {
+          if (obj.name === 'LOD1' || obj.name === 'LOD2' || obj.name.includes('LOD2')) {
+            obj.visible = false;
           }
-        },
-        () => {
-          // silent fallback
+        });
+      }
+
+      seatVesselAtWaterline(glbInstance, vessel.loaMeters || 120, vessel.draftMeters || 5.4);
+      glbInstance.userData = {
+        ...(glbInstance.userData || {}),
+        caelusBaseWaterlineY: glbInstance.position.y,
+      };
+      // Apply sealed USER_VAULT bow flip (+Z) and company brand livery tint when present
+      const vaultedRec = fleetVaultStore.getSealedRecordByImo(vessel.imo);
+      if (vaultedRec) {
+        if (vaultedRec.flipBowZ) {
+          glbInstance.rotation.y = Math.PI;
         }
+        glbInstance.traverse((obj: any) => {
+          if (obj.isMesh && obj.name?.includes('FUNNEL') && obj.material?.color && !obj.material.map) {
+            obj.material = obj.material.clone();
+            obj.material.color.set(vaultedRec.brandColorHex);
+          }
+        });
+      }
+      // Item 53: Crisp #0369A1 silhouette outline on selected 3D .GLB vessel
+      glbInstance.add(createSilhouetteOutlineOverlay(glbInstance, '#0369A1', 1.018));
+      parsedGlbTemplateRef.current = glbInstance;
+
+      const pose = timeline4dRef.current.sampleAtProgress(voyageProgressRef.current);
+      const headingRad = ((-pose.headingDeg + 90) * Math.PI) / 180;
+
+      if (wave2Layers.convoyTactical && lod1Geo && lod1Mat) {
+        // Item 3: Render all same-class convoy hulls in ONE single InstancedMesh draw call!
+        const snap = computeSynchronizedConvoyFormation({
+          route: routeRef.current,
+          voyageProgress: voyageProgressRef.current,
+          leadVessel: vessel,
+        });
+        const leadPos = snap.members[0]?.position ?? [pose.lon || route.origin.lon, pose.lat || route.origin.lat];
+        const pool = new InstancedHullPool(Math.max(16, snap.members.length));
+        const instMesh = pool.registerClassPrototype(classKey, lod1Geo.clone(), lod1Mat.clone());
+        const upAxis = new THREE.Vector3(0, 1, 0);
+        const metersPerDegLat = 111_320;
+        const metersPerDegLon = Math.max(10_000, 111_320 * Math.cos((leadPos[1] * Math.PI) / 180));
+
+        pool.updateClassInstances(
+          classKey,
+          snap.members.map((m) => {
+            const dxM = (m.position[0] - leadPos[0]) * metersPerDegLon;
+            const dzM = -(m.position[1] - leadPos[1]) * metersPerDegLat;
+            const q = new THREE.Quaternion().setFromAxisAngle(
+              upAxis,
+              ((-m.headingDeg + 90) * Math.PI) / 180
+            );
+            return {
+              position: [dxM, 0, dzM] as [number, number, number],
+              quaternion: q,
+              scale: 1,
+            };
+          })
+        );
+        instancedPoolRef.current = pool;
+        const rtcGroup = Creator.createRTCGroup([leadPos[0], leadPos[1], 0], [0, 0, 0], [1, 1, 1]);
+        rtcGroup.add(instMesh);
+        mapSceneRef.current.addObject(rtcGroup);
+        shipGroupRef.current = [rtcGroup];
+      } else {
+        const rtcGroup = Creator.createRTCGroup(
+          [pose.lon || route.origin.lon, pose.lat || route.origin.lat, 0],
+          [0, 0, headingRad],
+          [1, 1, 1]
+        );
+        rtcGroup.add(glbInstance);
+        mapSceneRef.current.addObject(rtcGroup);
+        shipGroupRef.current = [rtcGroup];
+      }
+
+      neonGlbManager.updateTelemetry(
+        {
+          activeLodCounts: {
+            tier0: activeLodTier === 0 ? 1 : 0,
+            tier1: activeLodTier === 1 ? (wave2Layers.convoyTactical ? 4 : 1) : 0,
+            tier2: activeLodTier === 2 ? 1 : 0,
+          },
+        },
+        internalRenderer
       );
+      mapRef.current?.triggerRepaint();
     });
 
     return () => {
       active = false;
-      cleanupPlacedGroups();
+      cleanupGroups();
     };
-  }, [vessel, route, voyageProgress, wave2Layers.convoyTactical, globeMode]);
+  }, [vessel?.imo, wave2Layers.convoyTactical, globeMode]);
 
-  // Synchronize all native MapLibre GeoJSON sources & gentle wind/wave flow animation
+  // Zero-Allocation 4D SLERP Position & Heading Update + 4D Physical Solar Angle + Orbit-Lock Camera (Items 6, 7, 44, 49)
+  useEffect(() => {
+    lastInteractionMsRef.current = performance.now();
+    const pose = timeline4dRef.current.sampleAtProgress(voyageProgress);
+    const map = mapRef.current;
+
+    // Item 44: Drive MapLibre directional light from 4D UTC timestamp
+    if (map && styleReadyRef.current && Number.isFinite(pose.lat) && Number.isFinite(pose.lon)) {
+      const speedKn = Math.max(8, vessel?.serviceSpeedKnots ?? 18);
+      const activeUtcMs =
+        Date.UTC(2026, 6, 15, 8, 0, 0) +
+        Math.round(voyageProgress * (route.totalDistanceNm / speedKn) * 3_600_000);
+      const solar = computePhysicalSolarAngle(activeUtcMs, pose.lat, pose.lon);
+      try {
+        map.setLight({
+          anchor: 'viewport',
+          color: solar.nightFactor > 0.7 ? '#94A3B8' : '#FFFFFF',
+          intensity: Number((0.18 + (1 - solar.nightFactor) * 0.45).toFixed(2)),
+          position: [1.5, solar.azimuthDeg, Math.max(12, 90 - Math.max(0, solar.elevationDeg))],
+        });
+      } catch {
+        // style transitioning
+      }
+    }
+
+    if (orbitLock && map && Number.isFinite(pose.lon) && Number.isFinite(pose.lat)) {
+      try {
+        map.easeTo({
+          center: [pose.lon, pose.lat],
+          bearing: blueprintCadMode ? 0 : pose.headingDeg,
+          duration: 160,
+        });
+      } catch {
+        // safe
+      }
+    }
+
+    // Update placed 3D RTC group transform in-place if single vessel (ZERO re-parse!)
+    if (
+      !wave2Layers.convoyTactical &&
+      shipGroupRef.current &&
+      shipGroupRef.current.length === 1 &&
+      mapSceneRef.current &&
+      parsedGlbTemplateRef.current
+    ) {
+      const grp = shipGroupRef.current[0];
+      if (grp && typeof grp.setPosition === 'function') {
+        try {
+          grp.setPosition([pose.lon, pose.lat, 0]);
+        } catch {
+          // noop
+        }
+      }
+      if (grp?.rotation) {
+        const vaultedRec = vessel ? fleetVaultStore.getSealedRecordByImo(vessel.imo) : null;
+        const derivedHsM = Number(Math.max(0.25, Math.min(4.5, windSpeedKnots * 0.085)).toFixed(2));
+        const sixDof = computeVessel6DoFPhysicsPose({
+          timeSec: voyageProgress * 120,
+          waveHeightHsMeters: derivedHsM,
+          windSpeedKnots,
+          windDirectionDeg,
+          vesselHeadingDeg: pose.headingDeg,
+          speedKnots: pose.sogKn || vessel?.serviceSpeedKnots || 16,
+          loaMeters: vessel?.loaMeters || 120,
+          beamMeters: vessel?.beamMeters || 20,
+          draftMeters: vessel?.draftMeters || 5.4,
+          channelDepthMeters: route.minChannelDepthMeters,
+          flipBowZ: vaultedRec?.flipBowZ ?? false,
+        });
+        grp.rotation.z = ((-pose.headingDeg + 90) * Math.PI) / 180;
+        const baseWaterlineY =
+          typeof parsedGlbTemplateRef.current.userData?.caelusBaseWaterlineY === 'number'
+            ? parsedGlbTemplateRef.current.userData.caelusBaseWaterlineY
+            : 0;
+        parsedGlbTemplateRef.current.rotation.x = sixDof.rollRad;
+        parsedGlbTemplateRef.current.rotation.z = sixDof.pitchRad;
+        parsedGlbTemplateRef.current.rotation.y = sixDof.yawFlipRad;
+        parsedGlbTemplateRef.current.position.y = baseWaterlineY + sixDof.waterlineYOffsetMeters;
+      }
+      // Item 4: 3-Tier Distance LOD switching (<2.5 NM full .GLB -> 2.5-12 NM LOD1 -> >12 NM vector atlas icon)
+      parsedGlbTemplateRef.current.visible = activeLodTier < 2;
+      parsedGlbTemplateRef.current.traverse((obj: any) => {
+        if (obj.name === 'LOD0') obj.visible = activeLodTier === 0;
+        if (obj.name === 'LOD1') obj.visible = activeLodTier === 1;
+      });
+      map?.triggerRepaint();
+    }
+
+    // Re-validate VesselState4D IPC frame & refresh leader-line labels on vessel selection / 4D scrub
+    recomputeScreenLabelsRef.current?.();
+  }, [voyageProgress, vessel?.imo, orbitLock, blueprintCadMode, activeLodTier, wave2Layers.convoyTactical]);
+
+  // Synchronize all native MapLibre GeoJSON sources & On-Demand Wind/Wave Particles
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
@@ -887,16 +1810,25 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         }
       };
 
+      const pose = timeline4dRef.current.sampleAtProgress(voyageProgress);
       const shipIdx = Math.min(
         route.pathCoords.length - 1,
         Math.max(0, Math.round(voyageProgress * (route.pathCoords.length - 1)))
       );
-      const activeShipCoord = route.pathCoords[shipIdx] || [route.origin.lon, route.origin.lat];
+      const activeShipCoord: [number, number] =
+        Number.isFinite(pose.lon) && Number.isFinite(pose.lat) && timeline4dRef.current.getLength() > 0
+          ? [pose.lon, pose.lat]
+          : route.pathCoords[shipIdx] || [route.origin.lon, route.origin.lat];
+
       const loaMeters = vessel?.loaMeters ?? 120;
       const draftMeters = vessel?.draftMeters ?? 5.5;
       const calmSpeedKnots = vessel?.serviceSpeedKnots ?? 20;
 
-      // 1. Subsea Infrastructure (RFC 7946 split MultiLineString + proximity alerts)
+      // 0. Parametric 3D Port Quays & Ephemeral Spatial Layer + CPA Vectors
+      setSourceData('caelus-port-quays-3d', buildPortQuayFootprintsGeoJson(route));
+      setSourceData('caelus-ephemeral', ephemeralLayerGeoJson ?? EMPTY_FC);
+
+      // 1. Subsea Infrastructure
       if (wave2Layers.subseaInfra) {
         setSourceData('caelus-subsea', SUBSEA_FC);
         const hits = evaluateSubseaInfrastructureProximity([
@@ -918,7 +1850,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         setSourceData('caelus-subsea-alerts', EMPTY_FC);
       }
 
-      // 2. Active Sea Route (RFC 7946 antimeridian split) & Progress Trail
+      // 2. Active Sea Route & Progress Trail
       const splitRoute = splitAntimeridianLineString(route.pathCoords);
       setSourceData('caelus-route-base', {
         type: 'FeatureCollection',
@@ -940,7 +1872,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         })),
       });
 
-      // 3. Bathymetry / UKC Shoaling Warning Segments + ISO 15016 Evaluation
+      // 3. Bathymetry / UKC Shoaling Warning Segments + ISO 15016
       const shoalFeatures: GeoJSON.Feature<GeoJSON.LineString>[] = [];
       const ukcAudit = wave2Layers.bathymetryUkc
         ? evaluateBathymetryUkcCrossSection({
@@ -1000,7 +1932,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         setSourceData('caelus-turning-basins', EMPTY_FC);
       }
 
-      // 5. GNSS Spoofing / Jamming Zones
+      // 5. GNSS Spoofing / Jamming 3D Restricted Corridor Volumes
       if (wave2Layers.spoofingAnomaly) {
         setSourceData('caelus-spoofing', {
           type: 'FeatureCollection',
@@ -1043,7 +1975,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         setSourceData('caelus-green-ports', EMPTY_FC);
       }
 
-      // 8. COLREGs CPA Traffic & Convoy Tactical Formation
+      // 8. COLREGs CPA Traffic & Item 59 CPA/TCPA Vector Arrows
       if (wave2Layers.colregsCpa) {
         const { ownShip, targets } = synthesizeCorridorAisTraffic(route, voyageProgress);
         const assessed = evaluateColregsTrafficBatch(ownShip, targets);
@@ -1055,8 +1987,49 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             geometry: { type: 'Point', coordinates: a.target?.coord ?? a.coord ?? activeShipCoord },
           })),
         });
+
+        // Synthesize crisp CPA/TCPA vector arrow GeoJSON + callout badges if caller didn't override
+        const nextCallouts: Array<{ id: string; coord: [number, number]; text: string }> = [];
+        if (cpaVectorsGeoJson) {
+          setSourceData('caelus-cpa-vectors', cpaVectorsGeoJson);
+        } else {
+          const vecFeats: GeoJSON.Feature[] = [];
+          for (let ci = 0; ci < (assessed as any[]).length; ci++) {
+            const a = (assessed as any[])[ci];
+            const tgtCoord = a.target?.coord ?? a.coord;
+            if (!tgtCoord) continue;
+            const risk = a.riskLevel === 'critical' || a.riskLevel === 'high' ? 'critical' : 'warning';
+            const cpaNm = Number((a.cpaNm ?? 0.4).toFixed(2));
+            const tcpaMin = Math.round(a.tcpaMinutes ?? 8);
+            const midPt: [number, number] = [
+              (activeShipCoord[0] + tgtCoord[0]) * 0.5,
+              (activeShipCoord[1] + tgtCoord[1]) * 0.5,
+            ];
+            nextCallouts.push({
+              id: `tgt-${ci}`,
+              coord: midPt,
+              text: `CPA ${cpaNm} NM · TCPA ${tcpaMin} dk`,
+            });
+            vecFeats.push(
+              {
+                type: 'Feature',
+                properties: { risk, cpaNm, tcpaMin },
+                geometry: { type: 'LineString', coordinates: [activeShipCoord, midPt, tgtCoord] },
+              },
+              {
+                type: 'Feature',
+                properties: { risk, cpaNm, tcpaMin },
+                geometry: { type: 'Point', coordinates: midPt },
+              }
+            );
+          }
+          setSourceData('caelus-cpa-vectors', { type: 'FeatureCollection', features: vecFeats });
+        }
+        cpaCalloutsRef.current = nextCallouts.slice(0, 3);
       } else {
+        cpaCalloutsRef.current = [];
         setSourceData('caelus-colregs', EMPTY_FC);
+        setSourceData('caelus-cpa-vectors', cpaVectorsGeoJson ?? EMPTY_FC);
       }
 
       if (wave2Layers.convoyTactical) {
@@ -1077,6 +2050,12 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         setSourceData('caelus-convoy', EMPTY_FC);
       }
 
+      const portAtlasIcon =
+        semanticTier === 'BERTH_PIER'
+          ? 'berth_pier'
+          : semanticTier === 'COASTAL_FACILITY'
+            ? 'coastal_facility'
+            : 'port_authority';
       // 9. Ports, Route Bend Handles, Active Vessel Cursor & Density Heatmap Visibility
       setSourceData('caelus-ports', {
         type: 'FeatureCollection',
@@ -1085,6 +2064,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           properties: {
             unlocode: p.unlocode,
             maxLoaMeters: p.maxLoaMeters,
+            iconName: portAtlasIcon,
             role:
               p.unlocode === route.origin.unlocode
                 ? 'origin'
@@ -1120,12 +2100,20 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         })),
       });
 
+      const vesselAtlasIcon = iconNameForVesselClass(
+        vesselClassKeyFromId(vesselClassIdFromHullCategory(vessel?.hullType))
+      );
       setSourceData('caelus-vessel-cursor', {
         type: 'FeatureCollection',
         features: [
           {
             type: 'Feature',
-            properties: {},
+            properties: {
+              headingDeg: pose.headingDeg,
+              lodTier: activeLodTier,
+              iconName: vesselAtlasIcon,
+              atlasReady: atlasReadyRef.current,
+            },
             geometry: { type: 'Point', coordinates: activeShipCoord },
           },
         ],
@@ -1138,8 +2126,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       map.once('style.load', pushStaticSources);
     }
 
-    // Smooth native MapLibre line animation for Wind/Wave Particles (zero Deck.gl / luma.gl uniform corruption)
-    if (!showWindParticles) {
+    if (!showWindParticles || blueprintCadMode) {
       if (styleReadyRef.current || map.isStyleLoaded()) {
         (map.getSource('caelus-wind') as maplibregl.GeoJSONSource | undefined)?.setData(EMPTY_FC);
       }
@@ -1162,10 +2149,22 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
 
     const startMs = performance.now();
     let lastUpdateMs = 0;
+    let idleReported = false;
 
+    // Item 9: On-Demand Rendering — drop to idle FPS (0 repaints) when camera & 4D timeline are static (>2.5s)
     const tickWind = (nowMs: number) => {
       if (mapRef.current !== map) return;
-      if ((styleReadyRef.current || map.isStyleLoaded()) && (lastUpdateMs === 0 || nowMs - lastUpdateMs >= 80)) {
+      const isStaticIdle = !playing4dRef.current && nowMs - lastInteractionMsRef.current > 2500;
+      if (isStaticIdle) {
+        if (!idleReported) {
+          idleReported = true;
+          neonGlbManager.updateTelemetry({ idleThrottled: true });
+        }
+        animTimerRef.current = window.requestAnimationFrame(tickWind);
+        return;
+      }
+      idleReported = false;
+      if ((styleReadyRef.current || map.isStyleLoaded()) && (lastUpdateMs === 0 || nowMs - lastUpdateMs >= 140)) {
         lastUpdateMs = nowMs;
         const phaseSec = (nowMs - startMs) / 1000;
         const windFc = buildWindWaveGeoJson({
@@ -1194,19 +2193,136 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     windSpeedKnots,
     windDirectionDeg,
     wave2Layers,
+    ephemeralLayerGeoJson,
+    cpaVectorsGeoJson,
+    blueprintCadMode,
+    activeLodTier,
   ]);
 
   return (
     <div
-      ref={containerRef}
-      data-testid="passage-map-canvas"
-      data-projection={globeMode ? 'globe' : 'mercator'}
       style={{
         width: '100%',
         height: '100%',
         position: 'relative',
-        background: ECDIS_BRIDGE_PALETTES[bridgeLighting].seaBg,
+        background: '#070D19',
       }}
-    />
+    >
+      <div
+        ref={containerRef}
+        data-testid="passage-map-canvas"
+        data-projection={globeMode ? 'globe' : 'mercator'}
+        data-lod-tier={activeLodTier}
+        data-semantic-tier={semanticTier}
+        style={{
+          width: '100%',
+          height: '100%',
+          position: 'relative',
+        }}
+      />
+
+      {/* Items 15, 16, 52: Collision-Free Swiss Cartography Labels & 1px Hairline Vector Leader Lines */}
+      <svg
+        aria-hidden="true"
+        data-testid="map-hairline-leaders-svg"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          width: '100%',
+          height: '100%',
+          pointerEvents: 'none',
+          zIndex: 4,
+        }}
+      >
+        {placedLabels.map((lbl) =>
+          lbl.hasLeaderLine && lbl.leaderPathSvg ? (
+            <g key={`leader-${lbl.id}`}>
+              <path
+                d={lbl.leaderPathSvg}
+                fill="none"
+                stroke="#0F172A"
+                strokeWidth="1"
+                strokeOpacity="0.55"
+              />
+              <circle cx={lbl.anchorX} cy={lbl.anchorY} r="2.5" fill="#0369A1" />
+            </g>
+          ) : null
+        )}
+      </svg>
+
+      <div
+        aria-hidden="true"
+        data-testid="map-collision-free-labels"
+        style={{
+          position: 'absolute',
+          inset: 0,
+          pointerEvents: 'none',
+          zIndex: 5,
+          overflow: 'hidden',
+        }}
+      >
+        {placedLabels.map((lbl) => {
+          const isEntity =
+            lbl.id.startsWith('vessel:') || lbl.id.startsWith('port:') || lbl.id.startsWith('cpa:');
+          if (!isEntity) {
+            return (
+              <div
+                key={lbl.id}
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  top: 0,
+                  transform: `translate3d(${lbl.x}px, ${lbl.y}px, 0)`,
+                  willChange: 'transform',
+                  fontSize: '9.5px',
+                  fontWeight: 600,
+                  letterSpacing: '0.14em',
+                  color: '#94A3B8',
+                  opacity: 0.72,
+                  whiteSpace: 'nowrap',
+                  textTransform: 'uppercase',
+                }}
+              >
+                {lbl.text}
+              </div>
+            );
+          }
+          const isVessel = lbl.id.startsWith('vessel:');
+          const isCpa = lbl.id.startsWith('cpa:');
+          return (
+            <div
+              key={lbl.id}
+              className="caelus-mono-num"
+              style={{
+                position: 'absolute',
+                left: 0,
+                top: 0,
+                transform: `translate3d(${lbl.x}px, ${lbl.y}px, 0)`,
+                willChange: 'transform',
+                background: 'rgba(15, 25, 45, 0.88)',
+                border: isCpa
+                  ? '1px solid #F87171'
+                  : isVessel
+                    ? '1px solid #38BDF8'
+                    : '1px solid rgba(148, 179, 214, 0.24)',
+                borderRadius: '4px',
+                padding: '2px 6px',
+                fontSize: '10px',
+                lineHeight: 1.25,
+                color: isCpa ? '#F87171' : '#F1F5F9',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              <div style={{ fontWeight: 700 }}>{lbl.text}</div>
+              {lbl.subtext && (
+                <div style={{ fontSize: '9px', color: '#CBD5E1', letterSpacing: '0.04em' }}>
+                  {lbl.subtext}
+                </div>
+              )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
   );
 };

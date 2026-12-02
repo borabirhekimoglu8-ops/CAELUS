@@ -59,52 +59,49 @@ export const GBrainCorporateTab: React.FC = () => {
       {/* Üst Kurumsal İstatistik Kartları */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '14px' }}>
         <div
+          className="caelus-frosted-panel"
           style={{
-            background: 'rgba(7, 19, 28, 0.92)',
-            border: '1px solid rgba(180, 153, 111, 0.28)',
             borderRadius: '12px',
             padding: '16px 18px',
           }}
         >
-          <div style={{ fontSize: '11.5px', color: '#ACACAC' }}>Kaynaklı Yönetim Kararı Sayısı</div>
-          <div style={{ fontSize: '24px', fontWeight: 700, color: '#E5CE9F', marginTop: '6px' }}>
+          <div style={{ fontSize: '11.5px', color: 'var(--caelus-ink-muted)' }}>Kaynaklı Yönetim Kararı Sayısı</div>
+          <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--caelus-ink-primary)', marginTop: '6px' }}>
             {decisions.length} Kayıt
           </div>
-          <div style={{ fontSize: '11px', color: '#B4996F', marginTop: '3px' }}>
+          <div style={{ fontSize: '11px', color: 'var(--caelus-accent-cyan)', marginTop: '3px' }}>
             Yerel Kurumsal Karar Veritabanı Aktif
           </div>
         </div>
 
         <div
+          className="caelus-frosted-panel"
           style={{
-            background: 'rgba(7, 19, 28, 0.92)',
-            border: '1px solid rgba(180, 153, 111, 0.28)',
             borderRadius: '12px',
             padding: '16px 18px',
           }}
         >
-          <div style={{ fontSize: '11.5px', color: '#ACACAC' }}>Onaylı Kararların Yıllık Kâr Hedefi</div>
-          <div style={{ fontSize: '24px', fontWeight: 700, color: '#E5CE9F', marginTop: '6px' }}>
+          <div style={{ fontSize: '11.5px', color: 'var(--caelus-ink-muted)' }}>Onaylı Kararların Yıllık Kâr Hedefi</div>
+          <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--caelus-ink-primary)', marginTop: '6px' }}>
             {totalEbitda.toLocaleString('tr-TR')} €
           </div>
-          <div style={{ fontSize: '11px', color: '#B4996F', marginTop: '3px' }}>
+          <div style={{ fontSize: '11px', color: 'var(--caelus-accent-cyan)', marginTop: '3px' }}>
             Yıllık Planlanan İşletme Katkısı
           </div>
         </div>
 
         <div
+          className="caelus-frosted-panel"
           style={{
-            background: 'rgba(7, 19, 28, 0.92)',
-            border: '1px solid rgba(180, 153, 111, 0.28)',
             borderRadius: '12px',
             padding: '16px 18px',
           }}
         >
-          <div style={{ fontSize: '11.5px', color: '#ACACAC' }}>Geçerli Gemi ve Liman Belgeleri</div>
-          <div style={{ fontSize: '24px', fontWeight: 700, color: '#E5CE9F', marginTop: '6px' }}>
+          <div style={{ fontSize: '11.5px', color: 'var(--caelus-ink-muted)' }}>Geçerli Gemi ve Liman Belgeleri</div>
+          <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--caelus-ink-primary)', marginTop: '6px' }}>
             {documents.length} Resmi Belge
           </div>
-          <div style={{ fontSize: '11px', color: '#B4996F', marginTop: '3px' }}>
+          <div style={{ fontSize: '11px', color: 'var(--caelus-accent-cyan)', marginTop: '3px' }}>
             Klas, Sigorta Mavi Kart ve Rıhtım İzinleri
           </div>
         </div>
@@ -113,9 +110,8 @@ export const GBrainCorporateTab: React.FC = () => {
       {/* Yeni Kaynaklı Kurumsal Karar Ekleme */}
       <form
         onSubmit={handleAddDecision}
+        className="caelus-frosted-panel"
         style={{
-          background: 'rgba(7, 19, 28, 0.92)',
-          border: '1px solid rgba(180, 153, 111, 0.28)',
           borderRadius: '14px',
           padding: '18px 20px',
           display: 'grid',
@@ -125,92 +121,86 @@ export const GBrainCorporateTab: React.FC = () => {
         }}
       >
         <div>
-          <label style={{ display: 'block', fontSize: '11px', color: '#B4996F', marginBottom: '5px' }}>
+          <label htmlFor="gbrain-decision-title" style={{ display: 'block', fontSize: '11px', color: 'var(--caelus-ink-secondary)', marginBottom: '5px' }}>
             KARAR BAŞLIĞI
           </label>
           <input
+            id="gbrain-decision-title"
             type="text"
+            className="caelus-input"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="Örn. Kuşadası – Samos İkinci Sefer Onayı"
             style={{
               width: '100%',
-              background: '#030A0E',
-              border: '1px solid rgba(12,83,155,0.45)',
               borderRadius: '8px',
               padding: '9px 11px',
-              color: '#CFCFCF',
               fontSize: '12.5px',
             }}
           />
         </div>
         <div>
-          <label style={{ display: 'block', fontSize: '11px', color: '#B4996F', marginBottom: '5px' }}>
+          <label htmlFor="gbrain-corridor-code" style={{ display: 'block', fontSize: '11px', color: 'var(--caelus-ink-secondary)', marginBottom: '5px' }}>
             HAT KODU
           </label>
           <input
+            id="gbrain-corridor-code"
             type="text"
+            className="caelus-input"
             value={corridor}
             onChange={(e) => setCorridor(e.target.value)}
             style={{
               width: '100%',
-              background: '#030A0E',
-              border: '1px solid rgba(180,153,111,0.28)',
               borderRadius: '8px',
               padding: '9px 11px',
-              color: '#CFCFCF',
               fontSize: '12.5px',
             }}
           />
         </div>
         <div>
-          <label style={{ display: 'block', fontSize: '11px', color: '#B4996F', marginBottom: '5px' }}>
+          <label htmlFor="gbrain-citation-src" style={{ display: 'block', fontSize: '11px', color: 'var(--caelus-ink-secondary)', marginBottom: '5px' }}>
             DAYANAK BELGE / KAYNAK
           </label>
           <input
+            id="gbrain-citation-src"
             type="text"
+            className="caelus-input"
             value={citation}
             onChange={(e) => setCitation(e.target.value)}
             placeholder="Örn. Yönetim Kurulu Raporu #2026-09"
             style={{
               width: '100%',
-              background: '#030A0E',
-              border: '1px solid rgba(180,153,111,0.28)',
               borderRadius: '8px',
               padding: '9px 11px',
-              color: '#CFCFCF',
               fontSize: '12.5px',
             }}
           />
         </div>
         <div>
-          <label style={{ display: 'block', fontSize: '11px', color: '#B4996F', marginBottom: '5px' }}>
+          <label htmlFor="gbrain-annual-target" style={{ display: 'block', fontSize: '11px', color: 'var(--caelus-ink-secondary)', marginBottom: '5px' }}>
             YILLIK HEDEF (€)
           </label>
           <input
+            id="gbrain-annual-target"
             type="number"
+            className="caelus-input"
             value={ebitdaInput}
             onChange={(e) => setEbitdaInput(e.target.value)}
             style={{
               width: '100%',
-              background: '#030A0E',
-              border: '1px solid rgba(180,153,111,0.28)',
               borderRadius: '8px',
               padding: '9px 11px',
-              color: '#CFCFCF',
               fontSize: '12.5px',
             }}
           />
         </div>
         <button
           type="submit"
+          className="caelus-btn-primary"
           style={{
             height: '38px',
             padding: '0 16px',
             borderRadius: '8px',
-            border: 'none',
-            background: '#0C539B',
-            color: '#E5CE9F',
             fontSize: '12.5px',
             fontWeight: 600,
             display: 'flex',
@@ -227,42 +217,41 @@ export const GBrainCorporateTab: React.FC = () => {
       {/* İki Sütunlu Tablo: Karar Hafızası & Şirket Belgeleri */}
       <div style={{ display: 'grid', gridTemplateColumns: '1.35fr 1fr', gap: '16px' }}>
         <div
+          className="caelus-frosted-panel"
           style={{
-            background: 'rgba(7, 19, 28, 0.92)',
-            border: '1px solid rgba(180, 153, 111, 0.28)',
             borderRadius: '14px',
             padding: '18px',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-            <Database size={16} color="#E5CE9F" />
-            <span style={{ fontSize: '14.5px', fontWeight: 700, color: '#E5CE9F' }}>
+            <Database size={16} color="var(--caelus-accent-cyan)" />
+            <span style={{ fontSize: '14.5px', fontWeight: 700, color: 'var(--caelus-ink-primary)' }}>
               Kaynaklı Kurumsal Karar Hafızası
             </span>
           </div>
           {loading ? (
-            <div style={{ color: '#ACACAC', fontSize: '12.5px' }}>Kurumsal hafıza yükleniyor...</div>
+            <div style={{ color: 'var(--caelus-ink-muted)', fontSize: '12.5px' }}>Kurumsal hafıza yükleniyor...</div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
               {decisions.map((d) => (
                 <div
                   key={d.id}
                   style={{
-                    background: '#030A0E',
-                    border: '1px solid rgba(180, 153, 111, 0.18)',
+                    background: 'rgba(11, 20, 38, 0.78)',
+                    border: '1px solid var(--caelus-border-subtle)',
                     borderRadius: '9px',
                     padding: '11px 14px',
                   }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: '13px', fontWeight: 700, color: '#E5CE9F' }}>
+                    <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--caelus-ink-primary)' }}>
                       {d.decision_title}
                     </span>
-                    <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#B4996F' }}>
+                    <span style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--caelus-accent-cyan)' }}>
                       +{d.expected_annual_ebitda_eur.toLocaleString('tr-TR')} €
                     </span>
                   </div>
-                  <div style={{ fontSize: '11.5px', color: '#ACACAC', marginTop: '4px' }}>
+                  <div style={{ fontSize: '11.5px', color: 'var(--caelus-ink-muted)', marginTop: '4px' }}>
                     Hat: {d.corridor_code} • Kaynak: {d.citation_source} • Tarih: {d.created_at}
                   </div>
                 </div>
@@ -272,16 +261,15 @@ export const GBrainCorporateTab: React.FC = () => {
         </div>
 
         <div
+          className="caelus-frosted-panel"
           style={{
-            background: 'rgba(7, 19, 28, 0.92)',
-            border: '1px solid rgba(180, 153, 111, 0.28)',
             borderRadius: '14px',
             padding: '18px',
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-            <FileCheck2 size={16} color="#B4996F" />
-            <span style={{ fontSize: '14.5px', fontWeight: 700, color: '#E5CE9F' }}>
+            <FileCheck2 size={16} color="var(--caelus-accent-cyan)" />
+            <span style={{ fontSize: '14.5px', fontWeight: 700, color: 'var(--caelus-ink-primary)' }}>
               Filo Sertifika ve Sözleşme Kasası
             </span>
           </div>
@@ -290,16 +278,16 @@ export const GBrainCorporateTab: React.FC = () => {
               <div
                 key={doc.id}
                 style={{
-                  background: '#030A0E',
-                  border: '1px solid rgba(12, 83, 155, 0.35)',
+                  background: 'rgba(11, 20, 38, 0.78)',
+                  border: '1px solid var(--caelus-border-subtle)',
                   borderRadius: '9px',
                   padding: '11px 14px',
                 }}
               >
-                <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#E5CE9F' }}>
+                <div style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--caelus-ink-primary)' }}>
                   {doc.doc_title}
                 </div>
-                <div style={{ fontSize: '11px', color: '#ACACAC', marginTop: '4px' }}>
+                <div style={{ fontSize: '11px', color: 'var(--caelus-ink-muted)', marginTop: '4px' }}>
                   {doc.doc_type} • IMO {doc.vessel_imo} • Geçerlilik: {doc.valid_until}
                 </div>
               </div>

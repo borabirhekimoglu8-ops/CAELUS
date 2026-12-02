@@ -49,9 +49,9 @@ export const CaelusBrandMark: React.FC<CaelusBrandMarkProps> = ({
           padding: '2px',
           borderRadius: '2px',
           border: isNight
-            ? '1px solid rgba(185, 28, 28, 0.65)'
-            : '1px solid #CBD5E1',
-          background: isNight ? '#120807' : '#1E3A8A',
+            ? '1px solid rgba(248, 113, 113, 0.55)'
+            : '1px solid rgba(56, 189, 248, 0.40)',
+          background: isNight ? '#120807' : 'rgba(15, 25, 45, 0.85)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -93,13 +93,13 @@ export const CaelusBrandMark: React.FC<CaelusBrandMarkProps> = ({
               fontSize: '21px',
               fontWeight: 700,
               letterSpacing: '0.12em',
-              color: '#E5CE9F',
+              color: '#F1F5F9',
               lineHeight: 1.05,
             }}
           >
             CAELUS
           </div>
-          <div style={{ fontSize: '11px', color: '#ACACAC' }}>{subtitleTr}</div>
+          <div style={{ fontSize: '11px', color: '#94A3B8' }}>{subtitleTr}</div>
         </div>
       </div>
     );
@@ -124,9 +124,9 @@ export const CaelusBrandMark: React.FC<CaelusBrandMarkProps> = ({
         style={{
           display: 'block',
           borderRadius: '4px',
-          background: '#1E3A8A',
+          background: 'rgba(15, 25, 45, 0.88)',
           padding: '2px',
-          border: '1px solid #1E3A8A',
+          border: '1px solid rgba(56, 189, 248, 0.35)',
         }}
       />
       <div>
@@ -136,7 +136,7 @@ export const CaelusBrandMark: React.FC<CaelusBrandMarkProps> = ({
             fontSize: '15px',
             fontWeight: 700,
             letterSpacing: '0.16em',
-            color: '#0F172A',
+            color: '#F1F5F9',
             lineHeight: 1.05,
           }}
         >
@@ -145,7 +145,7 @@ export const CaelusBrandMark: React.FC<CaelusBrandMarkProps> = ({
         <div
           style={{
             fontSize: '10px',
-            color: '#475569',
+            color: '#94A3B8',
             letterSpacing: '0.06em',
             textTransform: 'uppercase',
             marginTop: '2px',

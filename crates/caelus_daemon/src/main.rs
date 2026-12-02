@@ -23,9 +23,10 @@ use agencies_sof::{
 use axum::{
     extract::{
         ws::{Message, WebSocket, WebSocketUpgrade},
-        Path as AxumPath, Query, State,
+        Path as AxumPath, Query, Request, State,
     },
-    http::{header, HeaderMap, HeaderValue, StatusCode},
+    http::{header, HeaderMap, HeaderValue, Method, StatusCode},
+    middleware::{self, Next},
     response::{
         sse::{Event as SseEvent, KeepAlive, Sse},
         IntoResponse, Response,
@@ -72,7 +73,7 @@ use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use tokio::sync::broadcast;
-use tower_http::cors::{Any, CorsLayer};
+use tower_http::cors::CorsLayer;
 use tracing::info;
 use wasm_host::{SandboxPolicy, WasmCollectorRuntime};
 
@@ -411,92 +412,82 @@ async fn run_daemon_cli() -> Result<(), String> {
         });
     }
 
-    let cors = CorsLayer::new()
-        .allow_origin(Any)
-        .allow_methods(Any)
-        .allow_headers(Any)
-        .expose_headers([
-            header::ETAG,
-            header::CONTENT_DISPOSITION,
-            header::HeaderName::from_static("x-caelus-glb-sha256"),
-            header::HeaderName::from_static("x-caelus-provenance"),
-        ]);
-
-    let app = Router::new()
-        // Core V4.0 + CARBON Coalesced Spine endpoints
-        .route("/api/health", get(health_handler))
-        .route("/api/v1/snapshot", get(coalesced_snapshot_handler))
-        .route("/api/sse", get(sse_handler))
-        .route("/api/v1/inbox/m38", get(m38_contracts_handler))
-        .route("/api/v1/inbox/m45", get(m45_voyages_handler))
-        .route("/api/v1/crdt/sync", post(crdt_sync_handler))
-        .route("/api/airgap", post(airgap_handler))
-        .route("/api/vault/ingest", post(ingest_handler))
-        .route("/api/search", get(search_handler))
-        .route("/api/stream", get(ws_handler))
-        .route("/mcp", post(mcp_handler))
-        // Empty-Start Fleet Vault & Adaptive Photo-to-GLB / OpenUSD Forge endpoints
-        .route(
-            "/api/fleet/companies",
-            get(list_companies_handler).post(create_company_handler),
-        )
-        .route("/api/fleet/forge-glb", post(forge_glb_handler))
-        .route(
-            "/api/fleet/vessels",
-            get(list_vessels_handler).post(register_vessel_handler),
-        )
-        .route(
-            "/api/fleet/models/{asset}",
-            get(get_vessel_model_asset_handler),
-        )
-        .route("/api/lakehouse/rapids-status", get(rapids_status_handler))
-        // OpenAPI 3.1.0 Global Agencies & BIMCO SOF endpoints
-        .route("/api/v1/agencies", get(v1_list_agencies_handler))
-        .route("/api/v1/agencies/ingest", post(v1_ingest_agencies_handler))
-        .route(
-            "/api/v1/agencies/harvest",
-            post(v1_harvest_agencies_handler),
-        )
-        .route(
-            "/api/v1/agencies/{agency_id}/scorecard",
-            get(v1_agency_scorecard_handler),
-        )
-        .route(
-            "/api/v1/sof",
-            get(v1_list_sof_handler).post(v1_create_sof_handler),
-        )
-        .route("/api/v1/sof/{sof_id}/export", get(v1_export_sof_handler))
-        .route("/api/v1/invariants", get(v1_invariants_handler))
-        .route("/api/v1/memory-gate", get(v1_memory_gate_handler))
-        // Apache Arrow Zero-Copy IPC Contract Streams (`contracts/ipc_arrow_contract.json`)
-        .route(
-            "/api/v1/ipc/vessel_state_4d",
-            get(ipc_vessel_state_4d_handler),
-        )
-        .route(
-            "/api/v1/ipc/port_hierarchy_node",
-            get(ipc_port_hierarchy_handler),
-        )
-        .route(
-            "/api/v1/ipc/assistant_spatial_intent",
-            post(ipc_assistant_spatial_intent_handler),
-        )
-        // Assistant Reasoning & Governance endpoints
-        .route(
-            "/api/v1/assistant/port-matrix",
-            get(assistant_port_matrix_handler),
-        )
-        .route(
-            "/api/v1/assistant/ocr-manifest",
-            post(assistant_ocr_handler),
-        )
-        .route("/api/v1/assistant/voice", post(assistant_voice_handler))
-        .route(
-            "/api/v1/assistant/correspondence",
-            post(assistant_correspondence_handler),
-        )
-        .layer(cors)
-        .with_state(state);
+    let app = attach_pna_and_cors(
+        Router::new()
+            // Core V4.0 + CARBON Coalesced Spine endpoints
+            .route("/api/health", get(health_handler))
+            .route("/api/v1/snapshot", get(coalesced_snapshot_handler))
+            .route("/api/sse", get(sse_handler))
+            .route("/api/v1/inbox/m38", get(m38_contracts_handler))
+            .route("/api/v1/inbox/m45", get(m45_voyages_handler))
+            .route("/api/v1/crdt/sync", post(crdt_sync_handler))
+            .route("/api/airgap", post(airgap_handler))
+            .route("/api/vault/ingest", post(ingest_handler))
+            .route("/api/search", get(search_handler))
+            .route("/api/stream", get(ws_handler))
+            .route("/mcp", post(mcp_handler))
+            // Empty-Start Fleet Vault & Adaptive Photo-to-GLB / OpenUSD Forge endpoints
+            .route(
+                "/api/fleet/companies",
+                get(list_companies_handler).post(create_company_handler),
+            )
+            .route("/api/fleet/forge-glb", post(forge_glb_handler))
+            .route(
+                "/api/fleet/vessels",
+                get(list_vessels_handler).post(register_vessel_handler),
+            )
+            .route(
+                "/api/fleet/models/{asset}",
+                get(get_vessel_model_asset_handler),
+            )
+            .route("/api/lakehouse/rapids-status", get(rapids_status_handler))
+            // OpenAPI 3.1.0 Global Agencies & BIMCO SOF endpoints
+            .route("/api/v1/agencies", get(v1_list_agencies_handler))
+            .route("/api/v1/agencies/ingest", post(v1_ingest_agencies_handler))
+            .route(
+                "/api/v1/agencies/harvest",
+                post(v1_harvest_agencies_handler),
+            )
+            .route(
+                "/api/v1/agencies/{agency_id}/scorecard",
+                get(v1_agency_scorecard_handler),
+            )
+            .route(
+                "/api/v1/sof",
+                get(v1_list_sof_handler).post(v1_create_sof_handler),
+            )
+            .route("/api/v1/sof/{sof_id}/export", get(v1_export_sof_handler))
+            .route("/api/v1/invariants", get(v1_invariants_handler))
+            .route("/api/v1/memory-gate", get(v1_memory_gate_handler))
+            // Apache Arrow Zero-Copy IPC Contract Streams (`contracts/ipc_arrow_contract.json`)
+            .route(
+                "/api/v1/ipc/vessel_state_4d",
+                get(ipc_vessel_state_4d_handler),
+            )
+            .route(
+                "/api/v1/ipc/port_hierarchy_node",
+                get(ipc_port_hierarchy_handler),
+            )
+            .route(
+                "/api/v1/ipc/assistant_spatial_intent",
+                post(ipc_assistant_spatial_intent_handler),
+            )
+            // Assistant Reasoning & Governance endpoints
+            .route(
+                "/api/v1/assistant/port-matrix",
+                get(assistant_port_matrix_handler),
+            )
+            .route(
+                "/api/v1/assistant/ocr-manifest",
+                post(assistant_ocr_handler),
+            )
+            .route("/api/v1/assistant/voice", post(assistant_voice_handler))
+            .route(
+                "/api/v1/assistant/correspondence",
+                post(assistant_correspondence_handler),
+            )
+            .with_state(state),
+    );
 
     let port: u16 = std::env::var("CAELUS_DAEMON_PORT")
         .ok()
@@ -511,6 +502,51 @@ async fn run_daemon_cli() -> Result<(), String> {
     axum::serve(listener, app)
         .await
         .map_err(|e| format!("Axum server error: {e}"))
+}
+
+fn build_cors_layer() -> CorsLayer {
+    CorsLayer::new()
+        .allow_origin([
+            HeaderValue::from_static("https://app.caelusmaritime.dev"),
+            HeaderValue::from_static("http://127.0.0.1:5173"),
+            HeaderValue::from_static("http://localhost:5173"),
+        ])
+        .allow_methods([Method::GET, Method::POST, Method::OPTIONS])
+        .allow_headers([
+            header::CONTENT_TYPE,
+            header::AUTHORIZATION,
+            header::IF_NONE_MATCH,
+            header::ACCEPT,
+        ])
+        .expose_headers([
+            header::HeaderName::from_static("x-caelus-triangles"),
+            header::HeaderName::from_static("x-caelus-sha256"),
+            header::HeaderName::from_static("x-caelus-forge-ms"),
+            header::ETAG,
+            header::CONTENT_DISPOSITION,
+            header::HeaderName::from_static("x-caelus-glb-sha256"),
+            header::HeaderName::from_static("x-caelus-provenance"),
+        ])
+}
+
+async fn pna_header_middleware(req: Request, next: Next) -> Response {
+    let wants_private_network = req
+        .headers()
+        .contains_key("access-control-request-private-network");
+    let mut resp = next.run(req).await;
+    if wants_private_network {
+        resp.headers_mut().insert(
+            header::HeaderName::from_static("access-control-allow-private-network"),
+            HeaderValue::from_static("true"),
+        );
+    }
+    resp
+}
+
+fn attach_pna_and_cors(router: Router) -> Router {
+    router
+        .layer(build_cors_layer())
+        .layer(middleware::from_fn(pna_header_middleware))
 }
 
 fn arrow_ipc_response(ipc_bytes: Vec<u8>) -> Response {
@@ -1114,5 +1150,150 @@ async fn handle_ws(mut socket: WebSocket, state: Arc<AppState>) {
         if socket.send(Message::Text(msg.into())).await.is_err() {
             break;
         }
+    }
+}
+
+#[cfg(test)]
+mod pna_cors_tests {
+    use super::*;
+    use axum::routing::{get, post};
+
+    async fn spawn_pna_cors_test_server() -> Result<String, String> {
+        let router = attach_pna_and_cors(
+            Router::new()
+                .route("/api/health", get(|| async { StatusCode::OK }))
+                .route(
+                    "/api/fleet/forge-glb",
+                    post(|| async {
+                        let mut headers = HeaderMap::new();
+                        headers.insert("x-caelus-triangles", HeaderValue::from_static("1024"));
+                        headers.insert(
+                            "x-caelus-sha256",
+                            HeaderValue::from_static("0123456789abcdef"),
+                        );
+                        headers.insert("x-caelus-forge-ms", HeaderValue::from_static("14"));
+                        (StatusCode::OK, headers, "ok")
+                    }),
+                ),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0")
+            .await
+            .map_err(|e| e.to_string())?;
+        let addr = listener.local_addr().map_err(|e| e.to_string())?;
+        tokio::spawn(async move {
+            let _ = axum::serve(listener, router).await;
+        });
+        Ok(format!("http://{addr}"))
+    }
+
+    #[tokio::test]
+    async fn pna_and_cors_allow_production_and_local_origins_with_private_network_header(
+    ) -> Result<(), String> {
+        let base_url = spawn_pna_cors_test_server().await?;
+        let client = reqwest::Client::new();
+
+        for origin in [
+            "https://app.caelusmaritime.dev",
+            "http://127.0.0.1:5173",
+            "http://localhost:5173",
+        ] {
+            let preflight = client
+                .request(
+                    reqwest::Method::OPTIONS,
+                    format!("{base_url}/api/fleet/forge-glb"),
+                )
+                .header("Origin", origin)
+                .header("Access-Control-Request-Method", "POST")
+                .header(
+                    "Access-Control-Request-Headers",
+                    "content-type, authorization",
+                )
+                .header("Access-Control-Request-Private-Network", "true")
+                .send()
+                .await
+                .map_err(|e| e.to_string())?;
+
+            assert_eq!(preflight.status(), reqwest::StatusCode::OK);
+            assert_eq!(
+                preflight
+                    .headers()
+                    .get("access-control-allow-origin")
+                    .and_then(|v| v.to_str().ok()),
+                Some(origin)
+            );
+            assert_eq!(
+                preflight
+                    .headers()
+                    .get("access-control-allow-private-network")
+                    .and_then(|v| v.to_str().ok()),
+                Some("true")
+            );
+
+            let allow_methods = preflight
+                .headers()
+                .get("access-control-allow-methods")
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or_default()
+                .to_ascii_uppercase();
+            assert!(allow_methods.contains("GET"));
+            assert!(allow_methods.contains("POST"));
+            assert!(allow_methods.contains("OPTIONS"));
+
+            let allow_headers = preflight
+                .headers()
+                .get("access-control-allow-headers")
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            assert!(allow_headers.contains("content-type"));
+            assert!(allow_headers.contains("authorization"));
+        }
+
+        // Without access-control-request-private-network, the PNA response header is omitted
+        let standard_preflight = client
+            .request(reqwest::Method::OPTIONS, format!("{base_url}/api/health"))
+            .header("Origin", "https://app.caelusmaritime.dev")
+            .header("Access-Control-Request-Method", "GET")
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
+        assert_eq!(standard_preflight.status(), reqwest::StatusCode::OK);
+        assert!(standard_preflight
+            .headers()
+            .get("access-control-allow-private-network")
+            .is_none());
+
+        // Actual POST exposes forge telemetry headers
+        let post_resp = client
+            .post(format!("{base_url}/api/fleet/forge-glb"))
+            .header("Origin", "https://app.caelusmaritime.dev")
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
+        assert_eq!(post_resp.status(), reqwest::StatusCode::OK);
+        let expose_headers = post_resp
+            .headers()
+            .get("access-control-expose-headers")
+            .and_then(|v| v.to_str().ok())
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        assert!(expose_headers.contains("x-caelus-triangles"));
+        assert!(expose_headers.contains("x-caelus-sha256"));
+        assert!(expose_headers.contains("x-caelus-forge-ms"));
+
+        // Untrusted origin is rejected by CORS allow_origin
+        let untrusted = client
+            .request(reqwest::Method::OPTIONS, format!("{base_url}/api/health"))
+            .header("Origin", "https://untrusted.example.com")
+            .header("Access-Control-Request-Method", "GET")
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
+        assert!(untrusted
+            .headers()
+            .get("access-control-allow-origin")
+            .is_none());
+
+        Ok(())
     }
 }

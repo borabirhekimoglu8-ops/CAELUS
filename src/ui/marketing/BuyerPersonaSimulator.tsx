@@ -189,9 +189,10 @@ export const BuyerPersonaSimulator: React.FC = () => {
     <section
       data-testid="buyer-persona-simulator"
       style={{
-        background: '#07131C',
-        color: '#F0ECE2',
-        border: '1px solid #3B4A59',
+        background: 'rgba(15, 25, 45, 0.72)',
+        backdropFilter: 'blur(12px)',
+        color: '#F1F5F9',
+        border: '1px solid rgba(148, 179, 214, 0.16)',
         borderRadius: '10px',
         padding: '16px',
         fontVariantNumeric: 'tabular-nums',
@@ -202,42 +203,42 @@ export const BuyerPersonaSimulator: React.FC = () => {
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Users size={18} color="#E5CE9F" />
+          <Users size={18} color="#38BDF8" />
           <div>
-            <h3 style={{ margin: 0, fontSize: '15px', color: '#F0ECE2' }}>
+            <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
               “Yolcu Gözüyle” Tarife Tepki Simülatörü
             </h3>
-            <div style={{ fontSize: '11.5px', color: '#CFCFCF' }}>
+            <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
               Yayına almadan önce 4 gerçek yolcu profilinin satın alma ve vazgeçme tepkisi
             </div>
           </div>
         </div>
         <div style={{ textAlign: 'right', fontSize: '11.5px' }}>
-          <div data-testid="persona-revenue-total" style={{ color: '#E5CE9F', fontWeight: 700 }}>
+          <div data-testid="persona-revenue-total" style={{ color: '#34D399', fontWeight: 700 }}>
             Beklenen Gelir: {sim.totalExpectedRevenueEur.toLocaleString('tr-TR')} €
           </div>
-          <div style={{ color: '#CFCFCF' }}>
+          <div style={{ color: '#CBD5E1' }}>
             Dönüşüm: %{sim.weightedConversionPct} ({sim.totalExpectedPassengers} yolcu)
           </div>
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', fontSize: '11px', color: '#CFCFCF' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', fontSize: '11px', color: '#CBD5E1' }}>
         <label>
-          Yeni Bilet: <strong style={{ color: '#E5CE9F' }}>{fare} €</strong>
-          <input type="range" min={24} max={58} value={fare} onChange={(e) => setFare(Number(e.target.value))} style={{ width: '100%' }} />
+          Yeni Bilet: <strong style={{ color: '#F1F5F9' }}>{fare} €</strong>
+          <input type="range" min={24} max={58} value={fare} onChange={(e) => setFare(Number(e.target.value))} style={{ width: '100%', accentColor: '#38BDF8' }} />
         </label>
         <label>
-          Rakip Bilet: <strong style={{ color: '#E5CE9F' }}>{rivalFare} €</strong>
-          <input type="range" min={22} max={52} value={rivalFare} onChange={(e) => setRivalFare(Number(e.target.value))} style={{ width: '100%' }} />
+          Rakip Bilet: <strong style={{ color: '#F1F5F9' }}>{rivalFare} €</strong>
+          <input type="range" min={22} max={52} value={rivalFare} onChange={(e) => setRivalFare(Number(e.target.value))} style={{ width: '100%', accentColor: '#38BDF8' }} />
         </label>
         <label>
-          Kalkış Saati: <strong style={{ color: '#E5CE9F' }}>{String(depHour).padStart(2, '0')}:00</strong>
-          <input type="range" min={6} max={21} value={depHour} onChange={(e) => setDepHour(Number(e.target.value))} style={{ width: '100%' }} />
+          Kalkış Saati: <strong style={{ color: '#F1F5F9' }}>{String(depHour).padStart(2, '0')}:00</strong>
+          <input type="range" min={6} max={21} value={depHour} onChange={(e) => setDepHour(Number(e.target.value))} style={{ width: '100%', accentColor: '#38BDF8' }} />
         </label>
         <label>
-          Geçiş Süresi: <strong style={{ color: '#E5CE9F' }}>{crossingMin} dk</strong>
-          <input type="range" min={35} max={95} step={5} value={crossingMin} onChange={(e) => setCrossingMin(Number(e.target.value))} style={{ width: '100%' }} />
+          Geçiş Süresi: <strong style={{ color: '#F1F5F9' }}>{crossingMin} dk</strong>
+          <input type="range" min={35} max={95} step={5} value={crossingMin} onChange={(e) => setCrossingMin(Number(e.target.value))} style={{ width: '100%', accentColor: '#38BDF8' }} />
         </label>
       </div>
 
@@ -247,26 +248,26 @@ export const BuyerPersonaSimulator: React.FC = () => {
             key={p.id}
             data-testid={`persona-card-${p.id}`}
             style={{
-              background: '#030A0E',
-              border: '1px solid #3B4A59',
-              borderLeft: `3px solid ${p.purchaseProbabilityPct >= 62 ? '#0C539B' : '#B9331C'}`,
+              background: 'rgba(11, 20, 38, 0.84)',
+              border: '1px solid rgba(148, 179, 214, 0.16)',
+              borderLeft: `3px solid ${p.purchaseProbabilityPct >= 62 ? '#38BDF8' : '#F87171'}`,
               borderRadius: '8px',
               padding: '10px',
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 700 }}>
-              <span style={{ color: '#F0ECE2' }}>{p.nameTr}</span>
-              <span style={{ color: '#E5CE9F' }}>Satın Alma: %{p.purchaseProbabilityPct}</span>
+              <span style={{ color: '#F1F5F9' }}>{p.nameTr}</span>
+              <span style={{ color: p.purchaseProbabilityPct >= 62 ? '#34D399' : '#FCA5A5' }}>Satın Alma: %{p.purchaseProbabilityPct}</span>
             </div>
-            <div style={{ fontSize: '11px', color: '#CFCFCF', marginTop: '4px' }}>
+            <div style={{ fontSize: '11px', color: '#94A3B8', marginTop: '4px' }}>
               Vazgeçme: %{p.abandonmentRatePct} • Tahmini {p.expectedPassengers} yolcu • {p.expectedRevenueEur.toLocaleString('tr-TR')} €
             </div>
-            <div style={{ fontSize: '11px', color: '#E5CE9F', marginTop: '5px' }}>{p.reactionSummaryTr}</div>
+            <div style={{ fontSize: '11px', color: '#CBD5E1', marginTop: '5px' }}>{p.reactionSummaryTr}</div>
           </div>
         ))}
       </div>
 
-      <div style={{ background: '#030A0E', borderLeft: '3px solid #B4996F', padding: '9px 11px', borderRadius: '6px', fontSize: '12px', color: '#F0ECE2' }}>
+      <div style={{ background: 'rgba(11, 20, 38, 0.84)', borderLeft: '3px solid #38BDF8', padding: '9px 11px', borderRadius: '6px', fontSize: '12px', color: '#CBD5E1' }}>
         {sim.verdictTr}
       </div>
     </section>

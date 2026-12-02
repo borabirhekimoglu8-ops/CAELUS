@@ -127,9 +127,10 @@ export const FlashYieldEngine: React.FC = () => {
     <section
       data-testid="flash-yield-engine"
       style={{
-        background: '#07131C',
-        color: '#F0ECE2',
-        border: '1px solid #3B4A59',
+        background: 'rgba(15, 25, 45, 0.72)',
+        backdropFilter: 'blur(12px)',
+        color: '#F1F5F9',
+        border: '1px solid rgba(148, 179, 214, 0.16)',
         borderRadius: '10px',
         padding: '16px',
         fontVariantNumeric: 'tabular-nums',
@@ -140,12 +141,12 @@ export const FlashYieldEngine: React.FC = () => {
     >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-          <Lock size={18} color="#E5CE9F" />
+          <Lock size={18} color="#38BDF8" />
           <div>
-            <h3 style={{ margin: 0, fontSize: '15px', color: '#F0ECE2' }}>
+            <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
               Otomatik “Boş Koltuk Kurtarma” (Taban Marj Kilitli)
             </h3>
-            <div style={{ fontSize: '11.5px', color: '#CFCFCF' }}>
+            <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
               Kalkışa 6–24 saat kala marj kilidini bozmadan B2B/VIP kapalı devre kurtarma teklifi
             </div>
           </div>
@@ -158,9 +159,9 @@ export const FlashYieldEngine: React.FC = () => {
             gap: '5px',
             padding: '4px 9px',
             borderRadius: '6px',
-            background: '#030A0E',
-            border: '1px solid #B4996F',
-            color: '#E5CE9F',
+            background: 'rgba(56, 189, 248, 0.14)',
+            border: '1px solid rgba(56, 189, 248, 0.35)',
+            color: '#7DD3FC',
             fontSize: '11px',
             fontWeight: 700,
           }}
@@ -169,51 +170,51 @@ export const FlashYieldEngine: React.FC = () => {
         </span>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', fontSize: '11px', color: '#CFCFCF' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', fontSize: '11px', color: '#CBD5E1' }}>
         <label>
-          Kalan Süre: <strong style={{ color: '#E5CE9F' }}>{hoursLeft} saat</strong>
-          <input type="range" min={4} max={30} value={hoursLeft} onChange={(e) => setHoursLeft(Number(e.target.value))} style={{ width: '100%' }} />
+          Kalan Süre: <strong style={{ color: '#F1F5F9' }}>{hoursLeft} saat</strong>
+          <input type="range" min={4} max={30} value={hoursLeft} onChange={(e) => setHoursLeft(Number(e.target.value))} style={{ width: '100%', accentColor: '#38BDF8' }} />
         </label>
         <label>
-          Mevcut Satış: <strong style={{ color: '#E5CE9F' }}>{bookedSeats} / 449</strong>
-          <input type="range" min={80} max={420} value={bookedSeats} onChange={(e) => setBookedSeats(Number(e.target.value))} style={{ width: '100%' }} />
+          Mevcut Satış: <strong style={{ color: '#F1F5F9' }}>{bookedSeats} / 449</strong>
+          <input type="range" min={80} max={420} value={bookedSeats} onChange={(e) => setBookedSeats(Number(e.target.value))} style={{ width: '100%', accentColor: '#38BDF8' }} />
         </label>
         <label>
-          Liste Fiyatı: <strong style={{ color: '#E5CE9F' }}>{rackFare} €</strong>
-          <input type="range" min={26} max={56} value={rackFare} onChange={(e) => setRackFare(Number(e.target.value))} style={{ width: '100%' }} />
+          Liste Fiyatı: <strong style={{ color: '#F1F5F9' }}>{rackFare} €</strong>
+          <input type="range" min={26} max={56} value={rackFare} onChange={(e) => setRackFare(Number(e.target.value))} style={{ width: '100%', accentColor: '#38BDF8' }} />
         </label>
         <label>
-          Asgari Net Marj: <strong style={{ color: '#E5CE9F' }}>{minMargin} €</strong>
-          <input type="range" min={8} max={24} value={minMargin} onChange={(e) => setMinMargin(Number(e.target.value))} style={{ width: '100%' }} />
+          Asgari Net Marj: <strong style={{ color: '#F1F5F9' }}>{minMargin} €</strong>
+          <input type="range" min={8} max={24} value={minMargin} onChange={(e) => setMinMargin(Number(e.target.value))} style={{ width: '100%', accentColor: '#38BDF8' }} />
         </label>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
-        <div style={{ background: '#030A0E', padding: '10px', borderRadius: '7px', borderTop: '3px solid #0C539B' }}>
-          <div style={{ fontSize: '11px', color: '#CFCFCF' }}>Önerilen Kapalı Devre Fiyat</div>
-          <div data-testid="flash-proposed-fare" style={{ fontSize: '19px', fontWeight: 700, color: '#E5CE9F', marginTop: '3px' }}>
+        <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '10px', borderRadius: '7px', borderTop: '3px solid #38BDF8' }}>
+          <div style={{ fontSize: '11px', color: '#94A3B8' }}>Önerilen Kapalı Devre Fiyat</div>
+          <div data-testid="flash-proposed-fare" style={{ fontSize: '19px', fontWeight: 700, color: '#F1F5F9', marginTop: '3px' }}>
             {plan.proposedFlashFareEur.toFixed(2)} €
           </div>
-          <div style={{ fontSize: '10.5px', color: '#CFCFCF' }}>Koltuk başı net katkı: +{plan.netContributionPerSeatEur.toFixed(2)} €</div>
+          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>Koltuk başı net katkı: +{plan.netContributionPerSeatEur.toFixed(2)} €</div>
         </div>
-        <div style={{ background: '#030A0E', padding: '10px', borderRadius: '7px', borderTop: '3px solid #B4996F' }}>
-          <div style={{ fontSize: '11px', color: '#CFCFCF' }}>Açılacak B2B Kontenjanı</div>
-          <div style={{ fontSize: '19px', fontWeight: 700, color: '#F0ECE2', marginTop: '3px' }}>
+        <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '10px', borderRadius: '7px', borderTop: '3px solid #6366F1' }}>
+          <div style={{ fontSize: '11px', color: '#94A3B8' }}>Açılacak B2B Kontenjanı</div>
+          <div style={{ fontSize: '19px', fontWeight: 700, color: '#38BDF8', marginTop: '3px' }}>
             {plan.recommendedFlashAllotmentSeats} Koltuk
           </div>
-          <div style={{ fontSize: '10.5px', color: '#CFCFCF' }}>Mevcut doluluk: %{plan.currentLoadPct}</div>
+          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>Mevcut doluluk: %{plan.currentLoadPct}</div>
         </div>
-        <div style={{ background: '#030A0E', padding: '10px', borderRadius: '7px', borderTop: '3px solid #0C539B' }}>
-          <div style={{ fontSize: '11px', color: '#CFCFCF' }}>Kurtarılacak Gelir</div>
-          <div style={{ fontSize: '19px', fontWeight: 700, color: '#E5CE9F', marginTop: '3px' }}>
+        <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '10px', borderRadius: '7px', borderTop: '3px solid #34D399' }}>
+          <div style={{ fontSize: '11px', color: '#94A3B8' }}>Kurtarılacak Gelir</div>
+          <div style={{ fontSize: '19px', fontWeight: 700, color: '#34D399', marginTop: '3px' }}>
             +{plan.expectedRecoveredRevenueEur.toLocaleString('tr-TR')} €
           </div>
-          <div style={{ fontSize: '10.5px', color: '#CFCFCF' }}>{plan.triggered ? 'Kurtarma Penceresi Aktif' : 'Tetiklenmedi'}</div>
+          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>{plan.triggered ? 'Kurtarma Penceresi Aktif' : 'Tetiklenmedi'}</div>
         </div>
       </div>
 
-      <div style={{ background: '#030A0E', border: '1px solid #3B4A59', borderRadius: '8px', padding: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
-        <div data-testid="flash-whatsapp-copy" style={{ fontSize: '11.5px', color: '#F0ECE2', lineHeight: 1.45 }}>
+      <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid rgba(148, 179, 214, 0.16)', borderRadius: '8px', padding: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px' }}>
+        <div data-testid="flash-whatsapp-copy" style={{ fontSize: '11.5px', color: '#CBD5E1', lineHeight: 1.45 }}>
           {plan.whatsappOfferText}
         </div>
         <button
@@ -225,9 +226,9 @@ export const FlashYieldEngine: React.FC = () => {
             display: 'inline-flex',
             alignItems: 'center',
             gap: '5px',
-            background: plan.triggered ? '#0C539B' : '#1E2D3D',
-            color: '#F8FAFC',
-            border: 'none',
+            background: plan.triggered ? 'var(--caelus-accent-btn-gradient)' : 'rgba(30, 41, 59, 0.55)',
+            color: plan.triggered ? '#F8FAFC' : '#94A3B8',
+            border: plan.triggered ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid rgba(148, 179, 214, 0.16)',
             borderRadius: '6px',
             padding: '7px 11px',
             fontSize: '11px',
@@ -239,7 +240,7 @@ export const FlashYieldEngine: React.FC = () => {
           <Send size={12} /> Teklifi Hazırla
         </button>
       </div>
-      {sentNotice && <div style={{ fontSize: '11px', color: '#E5CE9F' }}>{sentNotice}</div>}
+      {sentNotice && <div style={{ fontSize: '11px', color: '#34D399' }}>{sentNotice}</div>}
     </section>
   );
 };

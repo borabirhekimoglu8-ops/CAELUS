@@ -147,7 +147,12 @@ function caelusLocalBridgePlugin(): Plugin {
   }) => {
     middlewares.use(async (req, res, next) => {
       const rawUrl = req.url || '';
-      if (!rawUrl.startsWith('/api/') || rawUrl.startsWith('/api/v1')) {
+      if (
+        !rawUrl.startsWith('/api/') ||
+        rawUrl.startsWith('/api/v1') ||
+        rawUrl.startsWith('/api/fleet') ||
+        rawUrl.startsWith('/api/lakehouse')
+      ) {
         return next();
       }
       const parsed = new URL(rawUrl, 'http://localhost');
@@ -718,10 +723,24 @@ export default defineConfig({
         target: 'http://127.0.0.1:8787',
         changeOrigin: true,
       },
+      '/api/fleet': {
+        target: 'http://127.0.0.1:8787',
+        changeOrigin: true,
+      },
+      '/api/lakehouse': {
+        target: 'http://127.0.0.1:8787',
+        changeOrigin: true,
+      },
+      '/mcp': {
+        target: 'http://127.0.0.1:8787',
+        changeOrigin: true,
+      },
     },
     headers: {
       'Cross-Origin-Opener-Policy': 'same-origin',
-      'Cross-Origin-Embedder-Policy': 'credentialless',
+      'Cross-Origin-Embedder-Policy': 'require-corp',
+      'Content-Security-Policy':
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:* data: blob:; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';",
     },
   },
   preview: {
@@ -731,10 +750,24 @@ export default defineConfig({
         target: 'http://127.0.0.1:8787',
         changeOrigin: true,
       },
+      '/api/fleet': {
+        target: 'http://127.0.0.1:8787',
+        changeOrigin: true,
+      },
+      '/api/lakehouse': {
+        target: 'http://127.0.0.1:8787',
+        changeOrigin: true,
+      },
+      '/mcp': {
+        target: 'http://127.0.0.1:8787',
+        changeOrigin: true,
+      },
     },
     headers: {
       'Cross-Origin-Opener-Policy': 'same-origin',
-      'Cross-Origin-Embedder-Policy': 'credentialless',
+      'Cross-Origin-Embedder-Policy': 'require-corp',
+      'Content-Security-Policy':
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:* data: blob:; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';",
     },
   },
   optimizeDeps: {
@@ -745,8 +778,6 @@ export default defineConfig({
       'three/examples/jsm/loaders/GLTFLoader.js',
       'three/examples/jsm/exporters/GLTFExporter.js',
       'three/examples/jsm/environments/RoomEnvironment.js',
-      'three/examples/jsm/objects/Water.js',
-      'three/examples/jsm/objects/Sky.js',
       'three/examples/jsm/utils/BufferGeometryUtils.js',
       'meshoptimizer',
       '@gltf-transform/core',

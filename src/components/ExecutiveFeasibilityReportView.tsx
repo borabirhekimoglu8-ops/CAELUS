@@ -14,6 +14,8 @@ import type {
   AnnualMaintenanceBreakdown,
   SixChannelCommercialSummary,
 } from '../commercial/salesAndClassMaintenance';
+import type { CompanyProfile } from '../contracts/fleetStudioIpc';
+import { useFleetVaultStore } from '../data/fleetVaultStore';
 
 export interface FeasibilityExecutiveMetrics {
   annualNetRevenueEur: number;
@@ -87,11 +89,24 @@ export function buildStandaloneHtmlReport(params: {
   maintenance: AnnualMaintenanceBreakdown;
   metrics: FeasibilityExecutiveMetrics;
   locale?: CaelusLocale;
+  companyProfile?: CompanyProfile | null;
 }): string {
-  const { route, vessel, evalBundle, commercial, maintenance, metrics } = params;
+  const { route, vessel, evalBundle, commercial, maintenance, metrics, companyProfile } = params;
   const loc = params.locale ?? 'tr';
   const lbl = getLocalizedReportStrings(loc, commercial.operatingDaysPerYear);
   const vesselTitle = vessel ? `${vessel.name} (IMO ${vessel.imo})` : 'Planlanan Hat Gemisi';
+  const brandAccent = companyProfile?.brandColorHex || '#312E81';
+  const companyBannerHtml = companyProfile
+    ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border:1px solid #e2e8f0;border-left:4px solid ${brandAccent};border-radius:6px;margin-bottom:14px;background:#fdfdfe;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          ${companyProfile.logoDataUrl ? `<img src="${companyProfile.logoDataUrl}" alt="${companyProfile.legalName}" style="height:28px;max-width:96px;object-fit:contain;" />` : ''}
+          <div>
+            <div style="font-size:13px;font-weight:700;color:#0f172a;">${companyProfile.legalName}</div>
+            <div style="font-size:11px;color:#475569;">UN/LOCODE ${companyProfile.homePortUnLocode} · ${brandAccent}</div>
+          </div>
+        </div>
+      </div>`
+    : '';
   const channelRowsHtml = commercial.channels
     .map(
       (c) =>
@@ -107,14 +122,14 @@ export function buildStandaloneHtmlReport(params: {
 <style>
   body { font-family: 'Segoe UI', Inter, Arial, sans-serif; color: #0f172a; background: #f8fafc; margin: 0; padding: 36px; }
   .sheet { max-width: 980px; margin: 0 auto; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 14px; padding: 36px; }
-  h1 { margin: 0 0 6px; color: #030A0E; font-size: 26px; }
+  h1 { margin: 0 0 6px; color: #0f172a; font-size: 26px; }
   .sub { color: #475569; font-size: 13.5px; margin-bottom: 26px; }
   .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 28px; }
-  .kpi { background: #030A0E; color: #CFCFCF; padding: 18px; border-radius: 12px; border-top: 4px solid #0C539B; }
-  .kpi-title { font-size: 11px; color: #ACACAC; text-transform: uppercase; letter-spacing: 0.04em; }
-  .kpi-val { font-size: 22px; font-weight: 700; color: #E5CE9F; margin: 8px 0 4px; }
-  .kpi-sub { font-size: 11.5px; color: #B4996F; }
-  h2 { font-size: 16px; color: #0C539B; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; margin-top: 26px; }
+  .kpi { background: #F8FAFC; color: #0F172A; padding: 18px; border-radius: 12px; border-top: 4px solid ${brandAccent}; }
+  .kpi-title { font-size: 11px; color: #475569; text-transform: uppercase; letter-spacing: 0.04em; }
+  .kpi-val { font-size: 22px; font-weight: 700; color: #0F172A; margin: 8px 0 4px; }
+  .kpi-sub { font-size: 11.5px; color: ${brandAccent}; }
+  h2 { font-size: 16px; color: ${brandAccent}; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; margin-top: 26px; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
   th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #e2e8f0; }
   th { background: #f1f5f9; color: #334155; font-weight: 600; }
@@ -123,6 +138,7 @@ export function buildStandaloneHtmlReport(params: {
 <body>
   <div class="sheet">
     <div style="margin-bottom:16px;">${CAELUS_LETTERHEAD_SVG}</div>
+    ${companyBannerHtml}
     <div style="margin-bottom:18px;">
       <h1 style="margin:0;">${lbl.title}</h1>
       <div class="sub" style="margin:4px 0 0;">${route.origin.name} (${route.origin.unlocode}) → ${route.destination.name} (${route.destination.unlocode}) • ${route.totalDistanceNm} NM • ${vesselTitle}</div>
@@ -186,6 +202,11 @@ export const ExecutiveFeasibilityReportView: React.FC<ExecutiveFeasibilityReport
   maintenance,
 }) => {
   const { locale, t } = useI18n();
+  const fleetVault = useFleetVaultStore();
+  const activeCompany =
+    fleetVault.companies.find((c) => c.companyId === fleetVault.activeCompanyId) ??
+    fleetVault.companies[0] ??
+    null;
   const [expandedModal, setExpandedModal] = useState(false);
 
   const metrics = computeExecutiveFeasibilityMetrics({
@@ -204,6 +225,7 @@ export const ExecutiveFeasibilityReportView: React.FC<ExecutiveFeasibilityReport
       maintenance,
       metrics,
       locale,
+      companyProfile: activeCompany,
     });
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
@@ -248,17 +270,53 @@ export const ExecutiveFeasibilityReportView: React.FC<ExecutiveFeasibilityReport
       data-testid="executive-report-content"
       style={{ display: 'flex', flexDirection: 'column', gap: spacious ? '22px' : '14px' }}
     >
-      {/* Rapor Anteti — Resmi CAELUS Marka Bileşeni */}
+      {/* Rapor Anteti — Resmi CAELUS Marka Bileşeni + Kurumsal Şirket Profili */}
       <div
         style={{
           paddingBottom: '10px',
-          borderBottom: '1px solid rgba(180, 153, 111, 0.22)',
+          borderBottom: `2px solid ${activeCompany?.brandColorHex ?? '#E2E8F0'}`,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '12px',
+          flexWrap: 'wrap',
         }}
       >
         <CaelusBrandMark
           variant="report"
           subtitleTr={`${route.origin.unlocode} → ${route.destination.unlocode} Küresel Hat Fizibilite Anteti`}
         />
+        {activeCompany && (
+          <div
+            data-testid="m25-company-letterhead"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '8px',
+              padding: '5px 10px',
+              borderRadius: '6px',
+              border: '1px solid var(--caelus-border-subtle)',
+              borderLeft: `4px solid ${activeCompany.brandColorHex}`,
+              background: 'rgba(11, 20, 38, 0.84)',
+            }}
+          >
+            {activeCompany.logoDataUrl && (
+              <img
+                src={activeCompany.logoDataUrl}
+                alt={activeCompany.legalName}
+                style={{ height: '22px', maxWidth: '72px', objectFit: 'contain' }}
+              />
+            )}
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+              <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#F1F5F9' }}>
+                {activeCompany.legalName}
+              </span>
+              <span className="caelus-telemetry-num" style={{ fontSize: '10px', color: '#94A3B8' }}>
+                {activeCompany.homePortUnLocode} · {activeCompany.brandColorHex}
+              </span>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Üst İndirme ve Yazdırma Düğmeleri */}
@@ -272,9 +330,9 @@ export const ExecutiveFeasibilityReportView: React.FC<ExecutiveFeasibilityReport
             alignItems: 'center',
             justifyContent: 'center',
             gap: '6px',
-            background: '#0C539B',
-            color: '#E5CE9F',
-            border: '1px solid rgba(229, 206, 159, 0.45)',
+            background: activeCompany?.brandColorHex ?? 'var(--caelus-accent-btn-gradient)',
+            color: '#F8FAFC',
+            border: '1px solid rgba(56, 189, 248, 0.45)',
             borderRadius: '8px',
             padding: '9px 12px',
             fontSize: '12px',
@@ -295,9 +353,9 @@ export const ExecutiveFeasibilityReportView: React.FC<ExecutiveFeasibilityReport
             alignItems: 'center',
             justifyContent: 'center',
             gap: '6px',
-            background: 'rgba(180, 153, 111, 0.18)',
-            color: '#E5CE9F',
-            border: '1px solid rgba(180, 153, 111, 0.42)',
+            background: 'rgba(15, 25, 45, 0.84)',
+            color: '#F1F5F9',
+            border: '1px solid var(--caelus-border-strong)',
             borderRadius: '8px',
             padding: '9px 12px',
             fontSize: '12px',
@@ -318,9 +376,9 @@ export const ExecutiveFeasibilityReportView: React.FC<ExecutiveFeasibilityReport
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              background: '#030A0E',
-              color: '#CFCFCF',
-              border: '1px solid rgba(180, 153, 111, 0.3)',
+              background: 'rgba(15, 25, 45, 0.84)',
+              color: '#F1F5F9',
+              border: '1px solid var(--caelus-border-subtle)',
               borderRadius: '8px',
               padding: '9px 10px',
               cursor: 'pointer',
@@ -344,25 +402,25 @@ export const ExecutiveFeasibilityReportView: React.FC<ExecutiveFeasibilityReport
           <div
             key={card.title}
             style={{
-              background: '#030A0E',
-              border: '1px solid rgba(180, 153, 111, 0.3)',
-              borderTop: '3px solid #0C539B',
+              background: 'rgba(15, 25, 45, 0.72)',
+              border: '1px solid var(--caelus-border-subtle)',
+              borderTop: '3px solid #38BDF8',
               borderRadius: '11px',
               padding: spacious ? '18px' : '12px',
             }}
           >
-            <div style={{ fontSize: '10.5px', color: '#ACACAC', fontWeight: 600 }}>{card.title}</div>
+            <div style={{ fontSize: '10.5px', color: '#94A3B8', fontWeight: 600 }}>{card.title}</div>
             <div
               style={{
                 fontSize: spacious ? '23px' : '16px',
                 fontWeight: 700,
-                color: '#E5CE9F',
+                color: '#F1F5F9',
                 margin: '7px 0 4px',
               }}
             >
               {card.value}
             </div>
-            <div style={{ fontSize: '11px', color: '#B4996F' }}>{card.sub}</div>
+            <div style={{ fontSize: '11px', color: '#38BDF8' }}>{card.sub}</div>
           </div>
         ))}
       </div>
@@ -370,34 +428,34 @@ export const ExecutiveFeasibilityReportView: React.FC<ExecutiveFeasibilityReport
       {/* Gelir – Gider Özeti */}
       <div
         style={{
-          background: '#030A0E',
-          border: '1px solid rgba(180, 153, 111, 0.24)',
+          background: 'rgba(15, 25, 45, 0.72)',
+          border: '1px solid var(--caelus-border-subtle)',
           borderRadius: '11px',
           padding: spacious ? '18px' : '12px',
           fontSize: '12px',
         }}
       >
-        <div style={{ fontSize: '13px', fontWeight: 700, color: '#E5CE9F', marginBottom: '10px' }}>
+        <div style={{ fontSize: '13px', fontWeight: 700, color: '#F1F5F9', marginBottom: '10px' }}>
           Yıllık Gelir ve Gider Dengesi ({commercial.operatingDaysPerYear} İşletme Günü)
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid rgba(180,153,111,0.12)' }}>
-            <span style={{ color: '#CFCFCF' }}>6 Kanal Net Bilet + Yan Gelir Toplamı</span>
-            <strong style={{ color: '#E5CE9F' }}>+{metrics.annualNetRevenueEur.toLocaleString('tr-TR')} €</strong>
+          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--caelus-border-subtle)' }}>
+            <span style={{ color: '#CBD5E1' }}>6 Kanal Net Bilet + Yan Gelir Toplamı</span>
+            <strong style={{ color: '#34D399' }}>+{metrics.annualNetRevenueEur.toLocaleString('tr-TR')} €</strong>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid rgba(180,153,111,0.12)' }}>
-            <span style={{ color: '#ACACAC' }}>Yakıt, Liman Harçları, Karbon ve Mürettebat Gideri</span>
-            <span style={{ color: '#CFCFCF' }}>-{metrics.annualOperatingFuelPortCrewEur.toLocaleString('tr-TR')} €</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--caelus-border-subtle)' }}>
+            <span style={{ color: '#94A3B8' }}>Yakıt, Liman Harçları, Karbon ve Mürettebat Gideri</span>
+            <span style={{ color: '#CBD5E1' }}>-{metrics.annualOperatingFuelPortCrewEur.toLocaleString('tr-TR')} €</span>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid rgba(180,153,111,0.12)' }}>
-            <span style={{ color: '#ACACAC' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--caelus-border-subtle)' }}>
+            <span style={{ color: '#94A3B8' }}>
               Klas Sörvey, Havuzlama ve Su Jeti Bakımı ({maintenance.society.nameTr})
             </span>
-            <span style={{ color: '#CFCFCF' }}>-{metrics.annualClassMaintenanceEur.toLocaleString('tr-TR')} €</span>
+            <span style={{ color: '#CBD5E1' }}>-{metrics.annualClassMaintenanceEur.toLocaleString('tr-TR')} €</span>
           </div>
-          <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '8px', fontSize: '13.5px', fontWeight: 700, color: '#E5CE9F' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '8px', fontSize: '13.5px', fontWeight: 700, color: '#F1F5F9' }}>
             <span>Yıllık Net İşletme Kârı (FAVÖK)</span>
-            <span>{metrics.annualEbitdaEur.toLocaleString('tr-TR')} €</span>
+            <span style={{ color: '#38BDF8' }}>{metrics.annualEbitdaEur.toLocaleString('tr-TR')} €</span>
           </div>
         </div>
       </div>
@@ -414,8 +472,8 @@ export const ExecutiveFeasibilityReportView: React.FC<ExecutiveFeasibilityReport
             position: 'fixed',
             inset: 0,
             zIndex: 80,
-            background: 'rgba(3, 10, 14, 0.88)',
-            backdropFilter: 'blur(8px)',
+            background: 'rgba(6, 11, 20, 0.80)',
+            backdropFilter: 'blur(10px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -428,11 +486,11 @@ export const ExecutiveFeasibilityReportView: React.FC<ExecutiveFeasibilityReport
               maxWidth: '1080px',
               maxHeight: '90vh',
               overflowY: 'auto',
-              background: '#07131C',
-              border: '1px solid rgba(180, 153, 111, 0.4)',
+              background: '#0F192D',
+              border: '1px solid var(--caelus-border-strong)',
               borderRadius: '16px',
               padding: '28px 32px',
-              boxShadow: '0 32px 72px rgba(0, 0, 0, 0.75)',
+              boxShadow: 'none',
             }}
           >
             <div
@@ -442,7 +500,7 @@ export const ExecutiveFeasibilityReportView: React.FC<ExecutiveFeasibilityReport
                 justifyContent: 'space-between',
                 marginBottom: '20px',
                 paddingBottom: '14px',
-                borderBottom: '1px solid rgba(180, 153, 111, 0.22)',
+                borderBottom: '1px solid var(--caelus-border-subtle)',
               }}
             >
               <div>
@@ -451,12 +509,12 @@ export const ExecutiveFeasibilityReportView: React.FC<ExecutiveFeasibilityReport
                     fontFamily: "'Cormorant Garamond', Georgia, serif",
                     fontSize: '28px',
                     fontWeight: 700,
-                    color: '#E5CE9F',
+                    color: '#F1F5F9',
                   }}
                 >
                   Yönetici Nihai Fizibilite Raporu
                 </div>
-                <div style={{ fontSize: '13px', color: '#ACACAC' }}>
+                <div style={{ fontSize: '13px', color: '#94A3B8' }}>
                   {route.origin.name} ({route.origin.unlocode}) → {route.destination.name} (
                   {route.destination.unlocode}) • {route.totalDistanceNm} Deniz Mili •{' '}
                   {vessel ? `${vessel.name} (IMO ${vessel.imo})` : 'Planlanan Hat Gemisi'}
@@ -468,10 +526,10 @@ export const ExecutiveFeasibilityReportView: React.FC<ExecutiveFeasibilityReport
                 className="no-print"
                 onClick={() => setExpandedModal(false)}
                 style={{
-                  background: '#030A0E',
-                  border: '1px solid rgba(180, 153, 111, 0.35)',
+                  background: 'rgba(11, 20, 38, 0.84)',
+                  border: '1px solid var(--caelus-border-subtle)',
                   borderRadius: '8px',
-                  color: '#CFCFCF',
+                  color: '#F1F5F9',
                   width: '36px',
                   height: '36px',
                   display: 'flex',
