@@ -4,6 +4,7 @@
     deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
 )]
 
+pub mod arena_pipeline;
 pub mod delta_scheduler;
 pub mod destine_feed;
 pub mod earth2_feed;
@@ -13,7 +14,9 @@ pub mod ocean_sar_space;
 pub mod osm_3d;
 pub mod pipeline_hygiene;
 pub mod satweave_weathernext;
+pub mod spatial_index;
 pub mod vdes_iridium_sync;
+pub mod wasi_parsers;
 
 pub use delta_scheduler::{
     compute_telemetry_health, ensure_offline_ring_bootstrapped, poll_delta_sources,

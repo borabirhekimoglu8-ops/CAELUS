@@ -1,0 +1,18 @@
+[package]
+name = "caelus_plugin_ingest"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "WASI 0.2 Component Model maritime & metocean ingest plugin conforming to wit/caelus_ingest.wit"
+
+[lib]
+crate-type = ["cdylib"]
+test = false
+
+[dependencies]
+wit-bindgen = "0.36"
+h3o.workspace = true
+hex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true

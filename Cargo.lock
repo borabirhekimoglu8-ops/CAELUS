@@ -735,8 +735,10 @@ name = "caelus_ingest"
 version = "0.4.0"
 dependencies = [
  "blake3",
+ "bumpalo",
  "caelus_core",
  "crossbeam-channel",
+ "h3o",
  "hex",
  "memmap2",
  "native-tls",
@@ -744,6 +746,7 @@ dependencies = [
  "prost",
  "reqwest 0.13.5",
  "rkyv",
+ "rstar",
  "rumqttc",
  "rustc-hash",
  "serde",
@@ -760,6 +763,18 @@ version = "0.4.0"
 dependencies = [
  "serde",
  "serde_json",
+ "wit-bindgen 0.36.0",
+]
+
+[[package]]
+name = "caelus_plugin_ingest"
+version = "0.4.0"
+dependencies = [
+ "h3o",
+ "hex",
+ "serde",
+ "serde_json",
+ "sha2",
  "wit-bindgen 0.36.0",
 ]
 
@@ -1841,6 +1856,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "hash32"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "47d60b12902ba28e2730cd37e95b8c9223af2808df9e902d4df49588d1470606"
+dependencies = [
+ "byteorder",
+]
+
+[[package]]
 name = "hashbrown"
 version = "0.14.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1881,6 +1905,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7382cf6263419f2d8df38c55d7da83da5c18aef87fc7a7fc1fb1e344edfe14c1"
 dependencies = [
  "hashbrown 0.15.5",
+]
+
+[[package]]
+name = "heapless"
+version = "0.9.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "411fdef4df93751117bd9ef8caa0e7f99c65dafec5bd84313eb8e2fdd75e32f2"
+dependencies = [
+ "hash32",
+ "stable_deref_trait",
 ]
 
 [[package]]
@@ -3497,6 +3531,18 @@ dependencies = [
  "rand_distr",
  "rayon",
  "rustc-hash",
+]
+
+[[package]]
+name = "rstar"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d95c33d01e9acee7be3363f99e9ef88b1a587186e81e03843fbe39d77d9a0c1f"
+dependencies = [
+ "heapless",
+ "num-traits",
+ "ordered-float",
+ "smallvec",
 ]
 
 [[package]]

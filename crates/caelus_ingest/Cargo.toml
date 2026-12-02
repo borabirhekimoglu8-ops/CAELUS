@@ -7,10 +7,13 @@ description = "CAELUS OS Bounded Zero-Copy Telemetry Ingestor, Circuit Breaker &
 
 [dependencies]
 blake3.workspace = true
+bumpalo.workspace = true
 sha2.workspace = true
+h3o.workspace = true
 hex.workspace = true
 caelus_core = { path = "../caelus_core" }
 crossbeam-channel.workspace = true
+rstar.workspace = true
 rustc-hash.workspace = true
 memmap2.workspace = true
 native-tls = "0.2"
