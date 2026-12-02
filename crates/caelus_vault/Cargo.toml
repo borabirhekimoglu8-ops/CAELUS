@@ -6,7 +6,14 @@ publish = false
 description = "CAELUS OS F*-Verified Cryptographic Vault (Cryspen libcrux / Project Everest HACL* + NIST FIPS 203 ML-KEM-768 PQ-Hybrid Readiness)"
 
 [features]
-default = []
+default = ["core-bridge"]
+core-bridge = [
+    "dep:caelus_core",
+    "dep:caelus_spark_gate",
+    "dep:chrono",
+    "dep:redb",
+    "dep:rkyv",
+]
 pq-hybrid = ["dep:libcrux-ml-kem", "dep:libcrux-curve25519"]
 hermetic-ffi = ["pq-hybrid", "dep:rusqlite"]
 
@@ -16,12 +23,12 @@ path = "src/bin/caelus_formal_daemon.rs"
 required-features = ["hermetic-ffi"]
 
 [dependencies]
-caelus_core = { path = "../caelus_core" }
-caelus_spark_gate = { path = "../caelus_spark_gate" }
+caelus_core = { path = "../caelus_core", optional = true }
+caelus_spark_gate = { path = "../caelus_spark_gate", optional = true }
 aes-gcm.workspace = true
 argon2.workspace = true
 blake3.workspace = true
-chrono.workspace = true
+chrono = { workspace = true, optional = true }
 hex.workspace = true
 libcrux-blake2.workspace = true
 libcrux-chacha20poly1305.workspace = true
@@ -31,8 +38,8 @@ libcrux-hkdf.workspace = true
 libcrux-ml-kem = { workspace = true, optional = true }
 libcrux-sha2.workspace = true
 libcrux-traits.workspace = true
-redb.workspace = true
-rkyv.workspace = true
+redb = { workspace = true, optional = true }
+rkyv = { workspace = true, optional = true }
 rusqlite = { workspace = true, optional = true }
 secrecy.workspace = true
 serde.workspace = true

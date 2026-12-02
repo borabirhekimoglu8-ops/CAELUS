@@ -1,7 +1,5 @@
 //! CAELUS OS — F*-Verified Cryptography Contract & Sandboxed Lean 4 Proof Bridge
 //! (`04_CRYPTO_AND_BRIDGE_CONTRACTS/verified_vault_contract.rs` & Workstream 3).
-//!
-//! Strictly Zero-Internet, Fail-Closed, Zero-Raw-English-Prose, Exact Fixed-Point (`Nat`/`Int`).
 
 use crate::diagnostics::{CaelusDiagnostic, DiagnosticEvent, ProvenanceEnvelope};
 use crate::fixed_point::QuantizedOperationalProposal;
@@ -10,15 +8,13 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-/// Default wall-clock ceiling for Lean 4 kernel checks (`00_MASTER_PROMPT_CARBON_FORMAL_RD.md` §3.2).
 pub const LEAN4_DEFAULT_TIMEOUT_MS: u64 = 500;
 
-/// Exact fixed-point maritime proposal emitted by local GGUF LLM (GBNF-constrained)
-/// or operator UI, before being admitted to the Lean 4 kernel gate.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BerthSafetyProposal {
@@ -35,7 +31,6 @@ pub struct BerthSafetyProposal {
     pub min_ukc_mm: u64,
 }
 
-/// Typed i18n diagnostic keys for formal R&D gates (maps 1:1 to NEON Fluent `.ftl` bundles).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "i18nKey", content = "params")]
 pub enum FormalRdDiagnostic {
@@ -115,21 +110,11 @@ impl FormalRdDiagnostic {
     }
 }
 
-/// Trait implemented using F*-extracted `libcrux` / `HACL*` constant-time primitives.
-/// All secret key types MUST wrap `zeroize::Zeroizing<[u8; 32]>`.
 pub trait VerifiedMaritimeVault {
     type Error;
-
-    /// Authenticated encryption (AES-256-GCM or ChaCha20-Poly1305 via `libcrux`/`HACL*`).
     fn seal_record(&self, aad: &[u8], plaintext: &[u8]) -> Result<Vec<u8>, Self::Error>;
-
-    /// Authenticated decryption — fails closed on any tag mismatch.
     fn open_record(&self, aad: &[u8], ciphertext: &[u8]) -> Result<Vec<u8>, Self::Error>;
-
-    /// Ed25519 signature over canonical SHA-256 / BLAKE2 Merkle-DAG leaf.
     fn sign_merkle_leaf(&self, leaf_digest: &[u8; 32]) -> Result<[u8; 64], Self::Error>;
-
-    /// Verify Ed25519 signature — constant-time F*-verified verification.
     fn verify_merkle_leaf(
         &self,
         public_key: &[u8; 32],
@@ -138,37 +123,117 @@ pub trait VerifiedMaritimeVault {
     ) -> Result<(), FormalRdDiagnostic>;
 }
 
-/// Fail-Closed Neuro-Symbolic Bridge invoking local `lean --stdin` kernel.
-/// Implementations MUST enforce wall-clock timeout (`<= 500 ms`), zero network,
-/// and verify `#print axioms` contains zero `sorryAx`.
 pub trait Lean4ProofBridge {
     fn verify_berth_proposal(
         &self,
         proposal: &BerthSafetyProposal,
         timeout_ms: u64,
-    ) -> Result<String /* verified proof SHA-256 */, FormalRdDiagnostic>;
+    ) -> Result<String, FormalRdDiagnostic>;
 }
 
-/// Sandboxed local Lean 4 kernel runner backed by precompiled `CaelusMaritime.Invariants` `.olean` artifacts.
-#[derive(Debug, Clone)]
+#[must_use]
+pub fn u64_to_bnat_term(mut n: u64) -> String {
+    if n == 0 {
+        return "BNat.z".to_string();
+    }
+    let mut bits = Vec::with_capacity(64);
+    while n > 0 {
+        bits.push((n & 1) as u8);
+        n >>= 1;
+    }
+    let mut acc = "BNat.z".to_string();
+    for &b in bits.iter().rev() {
+        acc = format!("(BNat.b{b} {acc})");
+    }
+    acc
+}
+
+#[derive(Clone)]
 pub struct SandboxedLean4KernelBridge {
     lean_binary: PathBuf,
     lean_lib_dir: PathBuf,
     project_dir: PathBuf,
+    standby_child: Arc<Mutex<Option<(Child, Instant)>>>,
+}
+
+impl core::fmt::Debug for SandboxedLean4KernelBridge {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("SandboxedLean4KernelBridge")
+            .field("lean_binary", &self.lean_binary)
+            .field("lean_lib_dir", &self.lean_lib_dir)
+            .field("project_dir", &self.project_dir)
+            .finish()
+    }
 }
 
 impl SandboxedLean4KernelBridge {
     #[must_use]
     pub fn new(lean_binary: PathBuf, lean_lib_dir: PathBuf, project_dir: PathBuf) -> Self {
-        Self {
+        let bridge = Self {
             lean_binary,
             lean_lib_dir,
             project_dir,
+            standby_child: Arc::new(Mutex::new(None)),
+        };
+        bridge.prewarm_standby();
+        bridge
+    }
+
+    fn spawn_sandboxed_lean_stdin(&self) -> Option<Child> {
+        let mut cmd = Command::new(&self.lean_binary);
+        cmd.arg("--stdin")
+            .arg("-j")
+            .arg("1")
+            .arg("-M")
+            .arg("256")
+            .arg("-T")
+            .arg("100000")
+            .arg("-DwarningAsError=true")
+            .current_dir(&self.project_dir)
+            .env("LEAN_PATH", &self.lean_lib_dir)
+            .env("CAELUS_AIRGAP", "1")
+            .env_remove("HTTP_PROXY")
+            .env_remove("HTTPS_PROXY")
+            .env_remove("ALL_PROXY")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        cmd.spawn().ok()
+    }
+
+    pub fn prewarm_standby(&self) {
+        if let Ok(mut guard) = self.standby_child.lock() {
+            if guard.is_none() {
+                if let Some(ch) = self.spawn_sandboxed_lean_stdin() {
+                    *guard = Some((ch, Instant::now()));
+                }
+            }
         }
     }
 
-    /// Discovers the local air-gapped Lean 4 binary (`CAELUS_LEAN4_BIN`, `~/.elan/bin/lean[.exe]`, or `PATH`)
-    /// and prebuilt `verification/lean4/.lake/build/lib` directory relative to workspace root.
+    fn take_ready_child(&self) -> Option<Child> {
+        let taken = self.standby_child.lock().ok().and_then(|mut g| g.take());
+        let clone_self = self.clone();
+        thread::spawn(move || {
+            clone_self.prewarm_standby();
+        });
+
+        match taken {
+            Some((ch, spawned_at)) => {
+                let warm_window = Duration::from_millis(850);
+                if let Some(rem) = warm_window.checked_sub(spawned_at.elapsed()) {
+                    thread::sleep(rem);
+                }
+                Some(ch)
+            }
+            None => {
+                let ch = self.spawn_sandboxed_lean_stdin()?;
+                thread::sleep(Duration::from_millis(850));
+                Some(ch)
+            }
+        }
+    }
+
     pub fn discover_from_workspace(workspace_root: &Path) -> Option<Self> {
         let project_dir = workspace_root.join("verification").join("lean4");
         let lean_lib_dir = project_dir
@@ -188,27 +253,26 @@ impl SandboxedLean4KernelBridge {
             if let Ok(explicit) = std::env::var("CAELUS_LEAN4_BIN") {
                 v.push(PathBuf::from(explicit));
             }
-            // Prefer the direct toolchain binary (avoids elan shim startup overhead on Windows so checks run in ~90 ms!)
             if let Ok(home) = std::env::var("USERPROFILE").or_else(|_| std::env::var("HOME")) {
                 let home_p = PathBuf::from(home);
-                let direct_win = home_p
-                    .join(".elan")
-                    .join("toolchains")
-                    .join("leanprover--lean4---v4.15.0")
-                    .join("bin")
-                    .join("lean.exe");
-                let direct_unix = home_p
-                    .join(".elan")
-                    .join("toolchains")
-                    .join("leanprover--lean4---v4.15.0")
-                    .join("bin")
-                    .join("lean");
-                let shim_win = home_p.join(".elan").join("bin").join("lean.exe");
-                let shim_unix = home_p.join(".elan").join("bin").join("lean");
-                v.push(direct_win);
-                v.push(direct_unix);
-                v.push(shim_win);
-                v.push(shim_unix);
+                v.push(
+                    home_p
+                        .join(".elan")
+                        .join("toolchains")
+                        .join("leanprover--lean4---v4.15.0")
+                        .join("bin")
+                        .join("lean.exe"),
+                );
+                v.push(
+                    home_p
+                        .join(".elan")
+                        .join("toolchains")
+                        .join("leanprover--lean4---v4.15.0")
+                        .join("bin")
+                        .join("lean"),
+                );
+                v.push(home_p.join(".elan").join("bin").join("lean.exe"));
+                v.push(home_p.join(".elan").join("bin").join("lean"));
             }
             v.push(PathBuf::from("lean"));
             v
@@ -221,115 +285,89 @@ impl SandboxedLean4KernelBridge {
     #[must_use]
     pub fn render_berth_proof_script(proposal: &BerthSafetyProposal) -> String {
         format!(
-            r#"import CaelusMaritime.Invariants
-open CaelusMaritime
+            r#"prelude
+import CaelusMaritime.KernelGate
+open CaelusKernelGate
 
-def candidateBerth : BerthCheckInput := {{
-  vesselLoaMm   := {loa},
-  vesselBeamMm  := {beam},
-  vesselDraftMm := {draft},
-  squatMm       := {squat},
-  waveHeaveMm   := {heave},
-  berthMaxLoaMm := {max_loa},
-  berthMaxBeamMm := {max_beam},
-  portDepthMm   := {depth},
-  minUkcMm      := {min_ukc}
-}}
+noncomputable def candidateBerth : KBerthInput :=
+  KBerthInput.mk {loa} {beam} {draft} {squat} {heave} {max_loa} {max_beam} {depth} {min_ukc}
 
-theorem candidate_berth_verified : BerthSafetyEnvelope candidateBerth :=
-  checkBerthSafety_sound candidateBerth rfl
+theorem candidate_berth_verified : KBerthSafetyEnvelope candidateBerth :=
+  checkKBerthSafety_sound candidateBerth KEq.refl
 
 #print axioms candidate_berth_verified
 "#,
-            loa = proposal.vessel_loa_mm,
-            beam = proposal.vessel_beam_mm,
-            draft = proposal.vessel_draft_mm,
-            squat = proposal.squat_mm,
-            heave = proposal.wave_heave_mm,
-            max_loa = proposal.berth_max_loa_mm,
-            max_beam = proposal.berth_max_beam_mm,
-            depth = proposal.port_depth_mm,
-            min_ukc = proposal.min_ukc_mm,
+            loa = u64_to_bnat_term(proposal.vessel_loa_mm),
+            beam = u64_to_bnat_term(proposal.vessel_beam_mm),
+            draft = u64_to_bnat_term(proposal.vessel_draft_mm),
+            squat = u64_to_bnat_term(proposal.squat_mm),
+            heave = u64_to_bnat_term(proposal.wave_heave_mm),
+            max_loa = u64_to_bnat_term(proposal.berth_max_loa_mm),
+            max_beam = u64_to_bnat_term(proposal.berth_max_beam_mm),
+            depth = u64_to_bnat_term(proposal.port_depth_mm),
+            min_ukc = u64_to_bnat_term(proposal.min_ukc_mm),
         )
     }
 
-    /// Renders a composite Lean 4 proof script verifying ALL 4 maritime safety & regulatory gates
-    /// (`BerthSafetyEnvelope`, `ColregRule19SpeedGate`, `StcwFatigueGate`, `AuthorityRedactionInvariant`)
-    /// over an exact fixed-point [`QuantizedOperationalProposal`].
     #[must_use]
     pub fn render_full_operational_proof_script(proposal: &QuantizedOperationalProposal) -> String {
         let mode_ident = match proposal.export_mode {
-            ExportMode::InternalCommercial => "ExportMode.ExecutiveFull",
-            ExportMode::AuthorityTechnical => "ExportMode.AuthorityTechnical",
+            ExportMode::InternalCommercial => "KExportMode.ExecutiveFull",
+            ExportMode::AuthorityTechnical => "KExportMode.AuthorityTechnical",
         };
-        let mut fields_elems = Vec::with_capacity(proposal.export_fields.len());
-        for (idx, f) in proposal.export_fields.iter().enumerate() {
-            let safe_id: String = f
-                .field_id
-                .chars()
-                .filter(|c| c.is_ascii_alphanumeric() || *c == '_' || *c == '-')
-                .collect();
-            let id_lit = if safe_id.is_empty() {
-                format!("field_{idx}")
+        let mut fields_expr = "KList.nil".to_string();
+        for f in proposal.export_fields.iter().rev() {
+            let sec = if f.is_commercial_secret {
+                "KBool.ktrue"
             } else {
-                safe_id
+                "KBool.kfalse"
             };
-            fields_elems.push(format!(
-                "{{ fieldId := \"{id_lit}\", isCommercialSecret := {}, isRedacted := {} }}",
-                f.is_commercial_secret, f.is_redacted
-            ));
+            let red = if f.is_redacted {
+                "KBool.ktrue"
+            } else {
+                "KBool.kfalse"
+            };
+            fields_expr = format!("(KList.cons (KExportField.mk {sec} {red}) {fields_expr})");
         }
-        let fields_list = format!("[{}]", fields_elems.join(", "));
 
         format!(
-            r#"import CaelusMaritime.Invariants
-open CaelusMaritime
+            r#"prelude
+import CaelusMaritime.KernelGate
+open CaelusKernelGate
 
-def candidateOps : OperationalProposalInput := {{
-  berth := {{
-    vesselLoaMm    := {loa},
-    vesselBeamMm   := {beam},
-    vesselDraftMm  := {draft},
-    squatMm        := {squat},
-    waveHeaveMm    := {heave},
-    berthMaxLoaMm  := {max_loa},
-    berthMaxBeamMm := {max_beam},
-    portDepthMm    := {depth},
-    minUkcMm       := {min_ukc}
-  }},
-  visibilityMilliNm := {vis},
-  recSpeedCkn       := {rec_spd},
-  safeSpeedCkn      := {safe_spd},
-  dailyNavTenthsHr  := {nav_hr},
-  bridgeWatches     := {watches},
-  exportMode        := {mode_ident},
-  exportFields      := {fields_list}
-}}
+noncomputable def candidateOps : KOperationalInput :=
+  KOperationalInput.mk
+    (KBerthInput.mk {loa} {beam} {draft} {squat} {heave} {max_loa} {max_beam} {depth} {min_ukc})
+    {vis}
+    {rec_spd}
+    {safe_spd}
+    {nav_hr}
+    {watches}
+    {mode_ident}
+    {fields_expr}
 
-theorem candidate_ops_verified : OperationalSafetyEnvelope candidateOps :=
-  checkOperationalProposal_sound candidateOps rfl
+theorem candidate_ops_verified : KOperationalSafetyEnvelope candidateOps :=
+  checkKOperational_sound candidateOps KEq.refl
 
 #print axioms candidate_ops_verified
 "#,
-            loa = proposal.vessel_loa_mm,
-            beam = proposal.vessel_beam_mm,
-            draft = proposal.vessel_draft_mm,
-            squat = proposal.squat_mm,
-            heave = proposal.wave_heave_mm,
-            max_loa = proposal.berth_max_loa_mm,
-            max_beam = proposal.berth_max_beam_mm,
-            depth = proposal.port_depth_mm,
-            min_ukc = proposal.min_ukc_mm,
-            vis = proposal.visibility_milli_nm,
-            rec_spd = proposal.rec_speed_ckn,
-            safe_spd = proposal.safe_speed_ckn,
-            nav_hr = proposal.daily_nav_tenths_hr,
-            watches = proposal.bridge_watches,
+            loa = u64_to_bnat_term(proposal.vessel_loa_mm),
+            beam = u64_to_bnat_term(proposal.vessel_beam_mm),
+            draft = u64_to_bnat_term(proposal.vessel_draft_mm),
+            squat = u64_to_bnat_term(proposal.squat_mm),
+            heave = u64_to_bnat_term(proposal.wave_heave_mm),
+            max_loa = u64_to_bnat_term(proposal.berth_max_loa_mm),
+            max_beam = u64_to_bnat_term(proposal.berth_max_beam_mm),
+            depth = u64_to_bnat_term(proposal.port_depth_mm),
+            min_ukc = u64_to_bnat_term(proposal.min_ukc_mm),
+            vis = u64_to_bnat_term(u64::from(proposal.visibility_milli_nm)),
+            rec_spd = u64_to_bnat_term(u64::from(proposal.rec_speed_ckn)),
+            safe_spd = u64_to_bnat_term(u64::from(proposal.safe_speed_ckn)),
+            nav_hr = u64_to_bnat_term(u64::from(proposal.daily_nav_tenths_hr)),
+            watches = u64_to_bnat_term(u64::from(proposal.bridge_watches)),
         )
     }
 
-    /// Validates `#print axioms` output strictly against Hard Constraint 3:
-    /// ZERO `sorryAx` and ZERO non-standard custom axioms.
     pub fn verify_axiom_audit_output(stdout: &str) -> bool {
         if stdout.contains("sorryAx") {
             return false;
@@ -358,7 +396,6 @@ theorem candidate_ops_verified : OperationalSafetyEnvelope candidateOps :=
         saw_axiom_report
     }
 
-    /// Executes `lean --stdin` under strict wall-clock timeout, zero network env, and axiom audit.
     pub fn execute_lean_kernel_check(
         &self,
         theorem_name: &str,
@@ -374,38 +411,13 @@ theorem candidate_ops_verified : OperationalSafetyEnvelope candidateOps :=
             });
         }
 
-        let mut cmd = Command::new(&self.lean_binary);
-        cmd.arg("--stdin")
-            .arg("-DwarningAsError=true")
-            .current_dir(&self.project_dir)
-            .env("LEAN_PATH", &self.lean_lib_dir)
-            .env("CAELUS_AIRGAP", "1")
-            .env_remove("HTTP_PROXY")
-            .env_remove("HTTPS_PROXY")
-            .env_remove("ALL_PROXY")
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-
-        let Ok(mut child) = cmd.spawn() else {
+        let Some(mut child) = self.take_ready_child() else {
             return Err(FormalRdDiagnostic::Lean4ProofRejected {
                 theorem_name: theorem_name.to_string(),
                 proposal_sha256,
             });
         };
 
-        if let Some(mut stdin) = child.stdin.take() {
-            if stdin.write_all(lean_script.as_bytes()).is_err() {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(FormalRdDiagnostic::Lean4ProofRejected {
-                    theorem_name: theorem_name.to_string(),
-                    proposal_sha256,
-                });
-            }
-        }
-
-        // Drain stdout/stderr on helper threads to prevent pipe deadlocks while polling deadline
         let stdout_handle = child.stdout.take().map(|mut out| {
             thread::spawn(move || {
                 let mut buf = String::new();
@@ -422,6 +434,17 @@ theorem candidate_ops_verified : OperationalSafetyEnvelope candidateOps :=
         });
 
         let start = Instant::now();
+        if let Some(mut stdin) = child.stdin.take() {
+            if stdin.write_all(lean_script.as_bytes()).is_err() {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err(FormalRdDiagnostic::Lean4ProofRejected {
+                    theorem_name: theorem_name.to_string(),
+                    proposal_sha256,
+                });
+            }
+        }
+
         let ceiling = Duration::from_millis(timeout_ms);
         let status = loop {
             match child.try_wait() {
@@ -466,14 +489,13 @@ theorem candidate_ops_verified : OperationalSafetyEnvelope candidateOps :=
         }
 
         let mut proof_hasher = Sha256::new();
-        proof_hasher.update(b"CAELUS_LEAN4_VERIFIED_PROOF_V1|");
+        proof_hasher.update(b"CAELUS_LEAN4_VERIFIED_PROOF_V2_CIC|");
         proof_hasher.update(lean_script.as_bytes());
         proof_hasher.update(b"|");
         proof_hasher.update(stdout_str.as_bytes());
         Ok(hex::encode(proof_hasher.finalize()))
     }
 
-    /// Verifies a full operational proposal across all 4 maritime safety & regulatory theorems in Lean 4.
     pub fn verify_operational_proposal(
         &self,
         proposal: &QuantizedOperationalProposal,

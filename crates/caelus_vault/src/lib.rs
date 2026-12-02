@@ -17,6 +17,7 @@
 //! - **Memory Hygiene:** Secret keys strictly wrapped in `zeroize::Zeroizing<[u8; 32]>` / `secrecy::SecretBox<[u8; 32]>`
 //! - **PQ-Hybrid (`feature = "pq-hybrid"`):** NIST FIPS 203 `ML-KEM-768` (`libcrux_ml_kem`) + `X25519` (`libcrux_curve25519`)
 
+#[cfg(feature = "core-bridge")]
 pub mod fleet_vault;
 #[cfg(feature = "pq-hybrid")]
 pub mod pq_hybrid;
@@ -24,6 +25,7 @@ pub mod pq_hybrid;
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Key, Nonce};
 use argon2::{Algorithm, Argon2, Params, Version};
+#[cfg(feature = "core-bridge")]
 use caelus_core::lean4_bridge::{FormalRdDiagnostic, VerifiedMaritimeVault};
 use libcrux_blake2::Blake2bHash;
 use libcrux_traits::digest::arrayref::Hash as _;
@@ -470,7 +472,26 @@ impl LibcruxVerifiedVault {
         ed25519_sign_verified(self.ed25519_seed.expose_secret(), payload)
     }
 
+    pub fn seal_framed(&self, aad: &[u8], plaintext: &[u8]) -> Result<Vec<u8>, VaultCryptoError> {
+        let nonce = self.next_unique_nonce()?;
+        let ct = self.seal_with_explicit_nonce(&nonce, aad, plaintext)?;
+        let mut framed = Vec::with_capacity(12 + ct.len());
+        framed.extend_from_slice(&nonce);
+        framed.extend_from_slice(&ct);
+        Ok(framed)
+    }
+
+    pub fn open_framed(&self, aad: &[u8], ciphertext: &[u8]) -> Result<Vec<u8>, VaultCryptoError> {
+        if ciphertext.len() < 12 + 16 {
+            return Err(VaultCryptoError::CiphertextMalformed);
+        }
+        let mut nonce = [0u8; 12];
+        nonce.copy_from_slice(&ciphertext[0..12]);
+        self.open_with_explicit_nonce(&nonce, aad, &ciphertext[12..])
+    }
+
     /// Verifies an Ed25519 signature over arbitrary bytes and maps failures to `FormalRdDiagnostic`.
+    #[cfg(feature = "core-bridge")]
     pub fn verify_bytes_with_context(
         public_key: &[u8; 32],
         payload: &[u8],
@@ -487,26 +508,17 @@ impl LibcruxVerifiedVault {
     }
 }
 
+#[cfg(feature = "core-bridge")]
 impl VerifiedMaritimeVault for LibcruxVerifiedVault {
     type Error = VaultCryptoError;
 
     /// Returns `12-byte nonce || ciphertext || 16-byte tag`.
     fn seal_record(&self, aad: &[u8], plaintext: &[u8]) -> Result<Vec<u8>, Self::Error> {
-        let nonce = self.next_unique_nonce()?;
-        let ct = self.seal_with_explicit_nonce(&nonce, aad, plaintext)?;
-        let mut framed = Vec::with_capacity(12 + ct.len());
-        framed.extend_from_slice(&nonce);
-        framed.extend_from_slice(&ct);
-        Ok(framed)
+        self.seal_framed(aad, plaintext)
     }
 
     fn open_record(&self, aad: &[u8], ciphertext: &[u8]) -> Result<Vec<u8>, Self::Error> {
-        if ciphertext.len() < 12 + 16 {
-            return Err(VaultCryptoError::CiphertextMalformed);
-        }
-        let mut nonce = [0u8; 12];
-        nonce.copy_from_slice(&ciphertext[0..12]);
-        self.open_with_explicit_nonce(&nonce, aad, &ciphertext[12..])
+        self.open_framed(aad, ciphertext)
     }
 
     fn sign_merkle_leaf(&self, leaf_digest: &[u8; 32]) -> Result<[u8; 64], Self::Error> {

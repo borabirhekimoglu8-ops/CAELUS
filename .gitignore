@@ -4,7 +4,8 @@ target/
 node_modules/
 .venv/
 dist/
-build/
+build/*
+!build/toolchains/
 tmp/
 logs/
 

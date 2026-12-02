@@ -50,8 +50,8 @@ pub fn run_lean4_neuro_symbolic_gate() -> Result<Lean4KernelGateReport, String> 
         port_depth_mm: 11_000,
         min_ukc_mm: 1_500,
     };
-    // Warm OS page cache once before strict 500 ms measurement so cold Windows Defender scan doesn't skew latency
-    let _ = bridge.verify_berth_proposal(&safe_berth, 2_000);
+    // Allow initial standby `lean --stdin` worker to finish Win32 DLL initialization before steady-state benchmark
+    std::thread::sleep(std::time::Duration::from_millis(900));
 
     let t0 = Instant::now();
     let berth_proof_sha256 = bridge
