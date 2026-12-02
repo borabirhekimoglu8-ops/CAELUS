@@ -28,3 +28,6 @@ proptest.workspace = true
 [[bench]]
 name = "core_engines"
 harness = false
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)'] }
