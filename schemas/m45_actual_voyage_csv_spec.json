@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://caelusmaritime.dev/schemas/m45-actual-voyage-csv-v1.json",
+  "title": "CAELUS M45 (WRK-DIFF) Actual Voyage CSV Row Specification",
+  "description": "Deterministic CSV validation spec for comparing planned corridor scenarios against actual executed voyages. M45 stays VERI YOK until at least 1 valid row is ingested.",
+  "delimiter": ",",
+  "encoding": "UTF-8",
+  "requiredHeaders": [
+    "voyage_id",
+    "scenario_id",
+    "imo_number",
+    "origin_unlocode",
+    "dest_unlocode",
+    "departure_utc_iso",
+    "arrival_utc_iso",
+    "actual_pax",
+    "actual_vehicles",
+    "actual_fuel_mt",
+    "actual_port_dues_eur",
+    "actual_gross_revenue_eur"
+  ],
+  "validationRules": {
+    "imo_number": "7-digit IMO with valid modulo-10 check digit",
+    "origin_unlocode": "Regex ^[A-Z]{2}[A-Z2-9]{3}$",
+    "dest_unlocode": "Regex ^[A-Z]{2}[A-Z2-9]{3}$",
+    "arrival_after_departure": "arrival_utc_iso > departure_utc_iso",
+    "non_negative_metrics": "actual_pax >= 0, actual_vehicles >= 0, actual_fuel_mt >= 0, actual_port_dues_eur >= 0"
+  },
+  "computedDeltas": [
+    "pax_variance_pct",
+    "duration_variance_min",
+    "fuel_variance_mt",
+    "net_margin_variance_eur"
+  ]
+}

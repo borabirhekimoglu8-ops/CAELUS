@@ -1,0 +1,89 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://caelusmaritime.dev/schemas/ipc-contract-v1.json",
+  "title": "CAELUS CARBON <-> NEON Shared IPC, Arrow & Coalesced Daemon Contract",
+  "version": "1.0.0",
+  "branch": "feat/carbon-deterministic-core",
+  "loopbackEndpoint": "http://127.0.0.1:8787",
+  "constitution": {
+    "zeroInternet": true,
+    "zeroFakeTelemetry": true,
+    "bitForBitDeterminism": true,
+    "zeroRawEnglishProse": true,
+    "idleWorkingSetCeilingMib": 140.0,
+    "idlePrivateBytesCeilingMib": 100.0
+  },
+  "arrowStreamsRef": "../contracts/ipc_arrow_contract.json",
+  "diagnosticKeysRef": "./diagnostic_keys.json",
+  "m38ContractSchemaRef": "./m38_contract_schema.json",
+  "m45VoyageCsvSpecRef": "./m45_actual_voyage_csv_spec.json",
+  "endpoints": {
+    "coalescedHealth": {
+      "method": "GET",
+      "path": "/api/health",
+      "description": "Single coalesced health, memory budget, vault root, and module availability snapshot."
+    },
+    "coalescedSnapshot": {
+      "method": "GET",
+      "path": "/api/v1/snapshot",
+      "description": "Coalesced Fail-Closed state feeding M15, M32, M36, M38, M43, and M45 without duplicate polling."
+    },
+    "sseDeltaStream": {
+      "method": "GET",
+      "path": "/api/sse",
+      "contentType": "text/event-stream",
+      "description": "Server-Sent Events deterministic delta stream carrying ProvenanceEnvelope and DiagnosticEvent frames."
+    },
+    "wsDeltaStream": {
+      "method": "GET",
+      "path": "/api/stream",
+      "description": "WebSocket delta stream mirroring coalesced inbox, CRDT, and Z3 gate events."
+    },
+    "m38Contracts": {
+      "method": "GET",
+      "path": "/api/v1/inbox/m38",
+      "description": "M38 (AUTH-CONTRACT) verified contracts or explicit DataUnavailable + diag-fail-closed-data-missing."
+    },
+    "m45Voyages": {
+      "method": "GET",
+      "path": "/api/v1/inbox/m45",
+      "description": "M45 (WRK-DIFF) verified actual voyage variances or explicit DataUnavailable + diag-fail-closed-data-missing."
+    }
+  },
+  "definitions": {
+    "ProvenanceEnvelope": {
+      "type": "object",
+      "required": ["sourceUri", "observedAtIso", "sha256", "formulaChain"],
+      "additionalProperties": false,
+      "properties": {
+        "sourceUri": { "type": "string" },
+        "observedAtIso": { "type": "string", "format": "date-time" },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "formulaChain": {
+          "type": "array",
+          "items": { "type": "string" }
+        }
+      }
+    },
+    "DiagnosticEvent": {
+      "type": "object",
+      "required": ["severity", "diagnostic", "provenance"],
+      "additionalProperties": false,
+      "properties": {
+        "severity": {
+          "type": "string",
+          "enum": ["INFO", "ADVISORY", "FAIL_CLOSED_HALT"]
+        },
+        "diagnostic": {
+          "type": "object",
+          "required": ["i18nKey", "params"],
+          "properties": {
+            "i18nKey": { "type": "string" },
+            "params": { "type": "object" }
+          }
+        },
+        "provenance": { "$ref": "#/definitions/ProvenanceEnvelope" }
+      }
+    }
+  }
+}

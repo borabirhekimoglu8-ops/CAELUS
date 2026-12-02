@@ -1,0 +1,94 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://caelusmaritime.dev/schemas/diagnostic-keys-v1.json",
+  "title": "CAELUS Typed Diagnostic Keys & Zero-Missing i18n Contract (CARBON -> NEON)",
+  "version": "1.0.0",
+  "rule": "Rust, WASM, and Z3 verifiers MUST NEVER return raw English prose. Every diagnostic emits an i18nKey and typed params.",
+  "supportedLocales": ["tr-TR", "en-US", "el-GR", "fr-FR"],
+  "severities": ["INFO", "ADVISORY", "FAIL_CLOSED_HALT"],
+  "keys": {
+    "diag-z3-berth-loa-exceeded": {
+      "defaultSeverity": "FAIL_CLOSED_HALT",
+      "params": {
+        "vessel_imo": "u32",
+        "vessel_loa_m": "f64",
+        "berth_max_loa_m": "f64",
+        "port_unlocode": "string"
+      },
+      "fluent": {
+        "tr-TR": "IMO { $vessel_imo } gemi tam boyu ({ $vessel_loa_m } m), { $port_unlocode } rıhtım azami boy sınırını ({ $berth_max_loa_m } m) aşıyor.",
+        "en-US": "Vessel IMO { $vessel_imo } LOA ({ $vessel_loa_m } m) exceeds berth maximum LOA ({ $berth_max_loa_m } m) at { $port_unlocode }.",
+        "el-GR": "Το ολικό μήκος του πλοίου IMO { $vessel_imo } ({ $vessel_loa_m } m) υπερβαίνει το μέγιστο όριο προβλήτας ({ $berth_max_loa_m } m) στο { $port_unlocode }.",
+        "fr-FR": "La longueur hors-tout du navire IMO { $vessel_imo } ({ $vessel_loa_m } m) dépasse la limite maximale du poste ({ $berth_max_loa_m } m) à { $port_unlocode }."
+      }
+    },
+    "diag-z3-ukc-below-minimum": {
+      "defaultSeverity": "FAIL_CLOSED_HALT",
+      "params": {
+        "effective_ukc_m": "f64",
+        "required_min_ukc_m": "f64",
+        "port_unlocode": "string"
+      },
+      "fluent": {
+        "tr-TR": "{ $port_unlocode } limanında etkin omurga altı açıklık ({ $effective_ukc_m } m), asgari emniyet sınırının ({ $required_min_ukc_m } m) altında.",
+        "en-US": "Effective under-keel clearance ({ $effective_ukc_m } m) at { $port_unlocode } is below required minimum ({ $required_min_ukc_m } m).",
+        "el-GR": "Το ενεργό διάκενο υπό την τρόπιδα ({ $effective_ukc_m } m) στο { $port_unlocode } είναι κάτω από το ελάχιστο όριο ({ $required_min_ukc_m } m).",
+        "fr-FR": "Le pied de pilote effectif ({ $effective_ukc_m } m) à { $port_unlocode } est inférieur au minimum requis ({ $required_min_ukc_m } m)."
+      }
+    },
+    "diag-colreg-rule19-visibility": {
+      "defaultSeverity": "FAIL_CLOSED_HALT",
+      "params": {
+        "visibility_nm": "f64",
+        "threshold_nm": "f64",
+        "recommended_safe_speed_kn": "f64"
+      },
+      "fluent": {
+        "tr-TR": "COLREG Kural 19 kısıtlı görüş ({ $visibility_nm } NM < { $threshold_nm } NM): emniyetli sürat en fazla { $recommended_safe_speed_kn } kn olmalıdır.",
+        "en-US": "COLREGs Rule 19 restricted visibility ({ $visibility_nm } NM < { $threshold_nm } NM): safe speed must not exceed { $recommended_safe_speed_kn } kn.",
+        "el-GR": "ΔΚΑΣ Κανόνας 19 περιορισμένη ορατότητα ({ $visibility_nm } NM < { $threshold_nm } NM): η ασφαλής ταχύτητα δεν πρέπει να υπερβαίνει τους { $recommended_safe_speed_kn } kn.",
+        "fr-FR": "RIPAM Règle 19 visibilité réduite ({ $visibility_nm } NM < { $threshold_nm } NM) : la vitesse de sécurité ne doit pas dépasser { $recommended_safe_speed_kn } kn."
+      }
+    },
+    "diag-stcw-double-watch-required": {
+      "defaultSeverity": "FAIL_CLOSED_HALT",
+      "params": {
+        "daily_nav_hours": "f64",
+        "stcw_limit_hours": "f64"
+      },
+      "fluent": {
+        "tr-TR": "STCW vardiya yorgunluk sınırı aşıldı ({ $daily_nav_hours } sa > { $stcw_limit_hours } sa): en az 2 köprüüstü vardiyası zorunludur.",
+        "en-US": "STCW watchkeeping fatigue limit exceeded ({ $daily_nav_hours } h > { $stcw_limit_hours } h): at least 2 bridge watches are required.",
+        "el-GR": "Υπέρβαση ορίου κόπωσης φυλακής STCW ({ $daily_nav_hours } h > { $stcw_limit_hours } h): απαιτούνται τουλάχιστον 2 βάρδιες γέφυρας.",
+        "fr-FR": "Limite de fatigue de quart STCW dépassée ({ $daily_nav_hours } h > { $stcw_limit_hours } h) : au moins 2 quarts passerelle sont requis."
+      }
+    },
+    "diag-fail-closed-data-missing": {
+      "defaultSeverity": "ADVISORY",
+      "params": {
+        "module_id": "string",
+        "required_source": "string"
+      },
+      "fluent": {
+        "tr-TR": "VERİ YOK ({ $module_id }): Doğrulanmış yerel kaynak bekleniyor ({ $required_source }).",
+        "en-US": "DATA UNAVAILABLE ({ $module_id }): Awaiting verified local source ({ $required_source }).",
+        "el-GR": "ΜΗ ΔΙΑΘΕΣΙΜΑ ΔΕΔΟΜΕΝΑ ({ $module_id }): Αναμονή επαληθευμένης τοπικής πηγής ({ $required_source }).",
+        "fr-FR": "DONNÉES INDISPONIBLES ({ $module_id }) : En attente d'une source locale vérifiée ({ $required_source })."
+      }
+    },
+    "diag-vault-hash-tamper-detected": {
+      "defaultSeverity": "FAIL_CLOSED_HALT",
+      "params": {
+        "record_id": "string",
+        "expected_sha256": "string",
+        "actual_sha256": "string"
+      },
+      "fluent": {
+        "tr-TR": "KASA BÜTÜNLÜK İHLALİ ({ $record_id }): Beklenen özet { $expected_sha256 }, ölçülen { $actual_sha256 }. Sistem kilitlendi.",
+        "en-US": "VAULT TAMPER DETECTED ({ $record_id }): Expected digest { $expected_sha256 }, observed { $actual_sha256 }. System halted fail-closed.",
+        "el-GR": "ΑΝΙΧΝΕΥΘΗΚΕ ΑΛΛΟΙΩΣΗ ΘΗΣΑΥΡΟΦΥΛΑΚΙΟΥ ({ $record_id }): Αναμενόμενο { $expected_sha256 }, πραγματικό { $actual_sha256 }. Ασφαλής διακοπή.",
+        "fr-FR": "ALTÉRATION DU COFFRE DÉTECTÉE ({ $record_id }) : Empreinte attendue { $expected_sha256 }, observée { $actual_sha256 }. Arrêt sécurisé."
+      }
+    }
+  }
+}

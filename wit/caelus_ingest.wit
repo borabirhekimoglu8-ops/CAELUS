@@ -1,0 +1,55 @@
+package caelus:ingest@0.2.0;
+
+/// Capability-sandboxed WASI 0.2 interface for offline-first maritime & OSINT ingestion.
+interface types {
+    record provenance {
+        source-uri: string,
+        observed-at-iso: string,
+        sha256-hex: string,
+        parser-version: string,
+    }
+
+    record vessel-position {
+        imo: option<u32>,
+        mmsi: u32,
+        lat-deg: f64,
+        lon-deg: f64,
+        sog-knots: f32,
+        cog-deg: f32,
+        true-heading-deg: option<f32>,
+        nav-status: u8,
+        h3-cell-res9: u64,
+        prov: provenance,
+    }
+
+    record weather-observation {
+        h3-cell-res6: u64,
+        wind-speed-knots: f32,
+        wind-dir-deg: f32,
+        significant-wave-height-m: f32,
+        visibility-nm: f32,
+        prov: provenance,
+    }
+
+    variant ingest-error {
+        checksum-mismatch(string),
+        invalid-imo-check-digit(u32),
+        malformed-frame(string),
+        schema-violation(string),
+    }
+}
+
+interface nmea-ais-parser {
+    use types.{vessel-position, ingest-error};
+    parse-ais-batch: func(raw-lines: list<string>, observed-at-iso: string) -> result<list<vessel-position>, ingest-error>;
+}
+
+interface environment-parser {
+    use types.{weather-observation, ingest-error};
+    parse-metocean-frame: func(payload: list<u8>, observed-at-iso: string) -> result<list<weather-observation>, ingest-error>;
+}
+
+world caelus-ingest-plugin {
+    export nmea-ais-parser;
+    export environment-parser;
+}

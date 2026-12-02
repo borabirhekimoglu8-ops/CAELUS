@@ -1,0 +1,72 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://caelusmaritime.dev/schemas/m38-contract-v1.json",
+  "title": "CAELUS M38 (AUTH-CONTRACT) Agency & Port Contract Record",
+  "description": "Fail-Closed local inbox schema for agency/port contract expiry tracking. M38 stays VERI YOK until a valid instance passes this schema.",
+  "type": "object",
+  "required": [
+    "contractId",
+    "counterpartyName",
+    "portUnLocode",
+    "jurisdictionIso3166",
+    "effectiveDateIso",
+    "expiryDateIso",
+    "noticePeriodDays",
+    "commercialSecret"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "contractId": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 64
+    },
+    "counterpartyName": {
+      "type": "string",
+      "minLength": 2
+    },
+    "counterpartyRole": {
+      "type": "string",
+      "enum": [
+        "PORT_AGENCY",
+        "TERMINAL_OPERATOR",
+        "BUNKER_SUPPLIER",
+        "PI_CLUB",
+        "OTA_PARTNER"
+      ]
+    },
+    "portUnLocode": {
+      "type": "string",
+      "pattern": "^[A-Z]{2}[A-Z2-9]{3}$"
+    },
+    "jurisdictionIso3166": {
+      "type": "string",
+      "pattern": "^[A-Z]{2}$"
+    },
+    "effectiveDateIso": {
+      "type": "string",
+      "format": "date"
+    },
+    "expiryDateIso": {
+      "type": "string",
+      "format": "date"
+    },
+    "noticePeriodDays": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 365
+    },
+    "autoRenew": {
+      "type": "boolean",
+      "default": false
+    },
+    "commercialSecret": {
+      "type": "boolean",
+      "default": true
+    },
+    "sourceDocumentSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  }
+}
