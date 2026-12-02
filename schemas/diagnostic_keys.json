@@ -2,8 +2,8 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://caelusmaritime.dev/schemas/diagnostic-keys-v1.json",
   "title": "CAELUS Typed Diagnostic Keys & Zero-Missing i18n Contract (CARBON -> NEON)",
-  "version": "1.0.0",
-  "rule": "Rust, WASM, and Z3 verifiers MUST NEVER return raw English prose. Every diagnostic emits an i18nKey and typed params.",
+  "version": "1.1.0",
+  "rule": "Rust, WASM, Z3, TLA+, and Lean 4 verifiers MUST NEVER return raw English prose. Every diagnostic emits an i18nKey and typed params.",
   "supportedLocales": ["tr-TR", "en-US", "el-GR", "fr-FR"],
   "severities": ["INFO", "ADVISORY", "FAIL_CLOSED_HALT"],
   "keys": {
@@ -88,6 +88,58 @@
         "en-US": "VAULT TAMPER DETECTED ({ $record_id }): Expected digest { $expected_sha256 }, observed { $actual_sha256 }. System halted fail-closed.",
         "el-GR": "ΑΝΙΧΝΕΥΘΗΚΕ ΑΛΛΟΙΩΣΗ ΘΗΣΑΥΡΟΦΥΛΑΚΙΟΥ ({ $record_id }): Αναμενόμενο { $expected_sha256 }, πραγματικό { $actual_sha256 }. Ασφαλής διακοπή.",
         "fr-FR": "ALTÉRATION DU COFFRE DÉTECTÉE ({ $record_id }) : Empreinte attendue { $expected_sha256 }, observée { $actual_sha256 }. Arrêt sécurisé."
+      }
+    },
+    "diag-lean4-proof-rejected": {
+      "defaultSeverity": "FAIL_CLOSED_HALT",
+      "params": {
+        "theorem_name": "string",
+        "proposal_sha256": "string"
+      },
+      "fluent": {
+        "tr-TR": "LEAN 4 KANIT REDDİ ({ $theorem_name }): Aday karar ({ $proposal_sha256 }) biçimsel çekirdek doğrulamasından geçemedi. Durum değişikliği engellendi.",
+        "en-US": "LEAN 4 PROOF REJECTED ({ $theorem_name }): Candidate proposal ({ $proposal_sha256 }) failed formal kernel verification. State mutation blocked.",
+        "el-GR": "ΑΠΟΡΡΙΨΗ ΑΠΟΔΕΙΞΗΣ LEAN 4 ({ $theorem_name }): Η πρόταση ({ $proposal_sha256 }) απέτυχε στην τυπική επαλήθευση πυρήνα. Η μεταβολή αποκλείστηκε.",
+        "fr-FR": "PREUVE LEAN 4 REJETÉE ({ $theorem_name }) : La proposition ({ $proposal_sha256 }) a échoué à la vérification formelle du noyau. Mutation bloquée."
+      }
+    },
+    "diag-lean4-kernel-timeout": {
+      "defaultSeverity": "FAIL_CLOSED_HALT",
+      "params": {
+        "theorem_name": "string",
+        "timeout_ms": "u64"
+      },
+      "fluent": {
+        "tr-TR": "LEAN 4 ÇEKİRDEK ZAMAN AŞIMI ({ $theorem_name }): Kanıt denetimi { $timeout_ms } ms sınırını aştı. Fail-Closed kilidi devrede.",
+        "en-US": "LEAN 4 KERNEL TIMEOUT ({ $theorem_name }): Proof check exceeded { $timeout_ms } ms ceiling. System locked fail-closed.",
+        "el-GR": "ΛΗΞΗ ΧΡΟΝΟΥ ΠΥΡΗΝΑ LEAN 4 ({ $theorem_name }): Ο έλεγχος απόδειξης υπερέβη το όριο των { $timeout_ms } ms. Ασφαλές κλείδωμα.",
+        "fr-FR": "DÉLAI NOYAU LEAN 4 DÉPASSÉ ({ $theorem_name }) : La vérification de preuve a dépassé la limite de { $timeout_ms } ms. Verrouillage sécurisé."
+      }
+    },
+    "diag-crypto-signature-invalid": {
+      "defaultSeverity": "FAIL_CLOSED_HALT",
+      "params": {
+        "record_id": "string",
+        "merkle_height": "u64"
+      },
+      "fluent": {
+        "tr-TR": "GEÇERSİZ KRİPTOGRAFİK İMZA ({ $record_id }): Merkle yüksekliği { $merkle_height } üzerinde F* Ed25519 doğrulaması başarısız oldu.",
+        "en-US": "CRYPTOGRAPHIC SIGNATURE INVALID ({ $record_id }): F*-verified Ed25519 check failed at Merkle height { $merkle_height }.",
+        "el-GR": "ΜΗ ΕΓΚΥΡΗ ΚΡΥΠΤΟΓΡΑΦΙΚΗ ΥΠΟΓΡΑΦΗ ({ $record_id }): Αποτυχία ελέγχου F* Ed25519 στο ύψος Merkle { $merkle_height }.",
+        "fr-FR": "SIGNATURE CRYPTOGRAPHIQUE INVALIDE ({ $record_id }) : Échec de la vérification Ed25519 F* à la hauteur Merkle { $merkle_height }."
+      }
+    },
+    "diag-tla-trace-invariant-breach": {
+      "defaultSeverity": "FAIL_CLOSED_HALT",
+      "params": {
+        "invariant_name": "string",
+        "state_step": "u64"
+      },
+      "fluent": {
+        "tr-TR": "TLA+ İZ DEĞİŞMEZ İHLALİ ({ $invariant_name }): Adım { $state_step } biçimsel protokol belirtimini ihlal etti.",
+        "en-US": "TLA+ TRACE INVARIANT BREACH ({ $invariant_name }): Execution step { $state_step } violated the formal protocol specification.",
+        "el-GR": "ΠΑΡΑΒΙΑΣΗ ΑΝΑΛΛΟΙΩΤΟΥ ΙΧΝΟΥΣ TLA+ ({ $invariant_name }): Το βήμα { $state_step } παραβίασε την τυπική προδιαγραφή πρωτοκόλλου.",
+        "fr-FR": "VIOLATION D'INVARIANT DE TRACE TLA+ ({ $invariant_name }) : L'étape { $state_step } a violé la spécification formelle du protocole."
       }
     }
   }

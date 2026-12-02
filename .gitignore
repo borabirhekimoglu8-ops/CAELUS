@@ -4,7 +4,11 @@ target/
 node_modules/
 .venv/
 dist/
-build/
+build/*
+!build/toolchains/
+verification/lean4/.lake/
+verification/tla/states/
+verification/tla/*_TTrace_*
 tmp/
 logs/
 

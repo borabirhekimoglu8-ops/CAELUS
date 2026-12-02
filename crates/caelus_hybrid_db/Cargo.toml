@@ -3,10 +3,11 @@ name = "caelus_hybrid_db"
 version.workspace = true
 edition.workspace = true
 publish = false
-description = "CAELUS OS Hybrid DuckDB + Kuzu Ontology Graph + Apache Arrow Zero-Copy IPC + AES-256-GCM Page Vault"
+description = "CAELUS OS Hybrid DuckDB + Kuzu Ontology Graph + Apache Arrow Zero-Copy IPC + F*-Verified Vault"
 
 [dependencies]
 caelus_core = { path = "../caelus_core" }
+caelus_vault = { path = "../caelus_vault" }
 caelus_ingest = { path = "../caelus_ingest" }
 aes-gcm.workspace = true
 argon2.workspace = true
@@ -19,7 +20,6 @@ automerge.workspace = true
 blake3.workspace = true
 chrono.workspace = true
 duckdb.workspace = true
-ed25519-dalek.workspace = true
 h3o.workspace = true
 hex.workspace = true
 memmap2.workspace = true

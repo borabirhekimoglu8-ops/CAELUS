@@ -1,17 +1,19 @@
-//! Hardened `USER_VAULT`: Argon2id KDF + AES-256-GCM + Ed25519 Signatures + BLAKE3 Merkle-DAG
-//! (`00_MASTER_PROMPT_CARBON.md` §4 & `03_VERIFICATION_AND_DST_SPEC.md` §3 F3).
+//! Hardened `USER_VAULT`: F*-Verified `libcrux` / `HACL*` Cryptography + BLAKE3/BLAKE2b Merkle-DAG
+//! (`00_MASTER_PROMPT_CARBON_FORMAL_RD.md` Workstream 2 & `DST F3`).
 //!
-//! Any bit-flip in a DAG node hash, parent link, Ed25519 signature, or AES-256-GCM ciphertext
-//! immediately halts fail-closed with [`CaelusDiagnostic::VaultHashTamperDetected`]
-//! (`diag-vault-hash-tamper-detected`).
+//! Backed by `caelus_vault::LibcruxVerifiedVault`:
+//! - **KDF:** Argon2id (`RFC 9106`) + F*-verified `HKDF-SHA256` (`libcrux_hkdf`) domain separation
+//! - **AEAD:** AES-256-GCM (hardware AES-NI + constant-time fallback) / F*-verified `ChaCha20-Poly1305`
+//! - **Signatures:** F*-verified constant-time `Ed25519` (`libcrux_ed25519`)
+//! - **Digests:** F*-verified `SHA-256` (`libcrux_sha2`), `BLAKE2b-256` (`libcrux_blake2`), & `BLAKE3`
+//! - **Key Hygiene:** All secret keys strictly wrapped in `SecretBox` / `Zeroizing<[u8; 32]>`
 
-use aes_gcm::aead::{Aead, KeyInit, Payload};
-use aes_gcm::{Aes256Gcm, Key, Nonce};
-use argon2::{Algorithm, Argon2, Params, Version};
 use caelus_core::diagnostics::{CaelusDiagnostic, DiagnosticEvent, ProvenanceEnvelope, Severity};
-use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
+use caelus_vault::{
+    ed25519_verify_verified, verified_blake2b_256, verified_sha256, LibcruxVerifiedVault,
+    VaultAeadAlgorithm,
+};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 
 pub const DAG_GENESIS_BLAKE3: &str =
     "0000000000000000000000000000000000000000000000000000000000000000";
@@ -34,73 +36,77 @@ pub struct VaultMerkleDagNode {
 impl VaultMerkleDagNode {
     #[must_use]
     pub fn compute_canonical_blake3(&self) -> String {
-        let mut hasher = blake3::Hasher::new();
-        hasher.update(b"CAELUS_CARBON_VAULT_DAG_V1|");
-        hasher.update(self.record_id.as_bytes());
-        hasher.update(b"|");
-        hasher.update(&self.seq.to_le_bytes());
+        let mut preimage = Vec::with_capacity(256);
+        preimage.extend_from_slice(b"CAELUS_CARBON_VAULT_DAG_V2_HACL|");
+        preimage.extend_from_slice(self.record_id.as_bytes());
+        preimage.extend_from_slice(b"|");
+        preimage.extend_from_slice(&self.seq.to_le_bytes());
         for p in &self.parent_blake3_hashes {
-            hasher.update(b"|parent:");
-            hasher.update(p.as_bytes());
+            preimage.extend_from_slice(b"|parent:");
+            preimage.extend_from_slice(p.as_bytes());
         }
-        hasher.update(b"|nonce:");
-        hasher.update(self.nonce_hex.as_bytes());
-        hasher.update(b"|ct:");
-        hasher.update(self.ciphertext_hex.as_bytes());
-        hasher.update(b"|pt_sha256:");
-        hasher.update(self.plaintext_sha256.as_bytes());
-        hasher.update(b"|prov_sha256:");
-        hasher.update(self.provenance.sha256.as_bytes());
-        hasher.update(b"|pub:");
-        hasher.update(self.signer_pubkey_hex.as_bytes());
+        preimage.extend_from_slice(b"|nonce:");
+        preimage.extend_from_slice(self.nonce_hex.as_bytes());
+        preimage.extend_from_slice(b"|ct:");
+        preimage.extend_from_slice(self.ciphertext_hex.as_bytes());
+        preimage.extend_from_slice(b"|pt_sha256:");
+        preimage.extend_from_slice(self.plaintext_sha256.as_bytes());
+        preimage.extend_from_slice(b"|prov_sha256:");
+        preimage.extend_from_slice(self.provenance.sha256.as_bytes());
+        preimage.extend_from_slice(b"|pub:");
+        preimage.extend_from_slice(self.signer_pubkey_hex.as_bytes());
+
+        // Dual F*-verified BLAKE2b-256 + BLAKE3 domain-chained digest
+        let b2 = verified_blake2b_256(&preimage).unwrap_or([0u8; 32]);
+        let mut hasher = blake3::Hasher::new();
+        hasher.update(&preimage);
+        hasher.update(b"|blake2b:");
+        hasher.update(&b2);
         hasher.finalize().to_hex().to_string()
     }
 }
 
-/// Tamper-evident cryptographic local vault backed by Argon2id + AES-256-GCM + Ed25519 + BLAKE3 Merkle-DAG.
-#[derive(Clone)]
+/// Tamper-evident cryptographic local vault backed by `caelus_vault::LibcruxVerifiedVault`.
 pub struct HardenedCryptoVaultDag {
-    cipher: Aes256Gcm,
-    signing_key: SigningKey,
-    verifying_key: VerifyingKey,
+    inner: LibcruxVerifiedVault,
     nodes: Vec<VaultMerkleDagNode>,
 }
 
+impl Clone for HardenedCryptoVaultDag {
+    fn clone(&self) -> Self {
+        Self {
+            inner: self.inner.clone_for_dst(),
+            nodes: self.nodes.clone(),
+        }
+    }
+}
+
 impl HardenedCryptoVaultDag {
-    /// Clones the pre-derived Argon2id cipher and Ed25519 keypair with an empty DAG log (for fast DST iterations).
+    /// Clones pre-derived Argon2id + HKDF subkeys with an empty DAG log (for fast DST iterations).
     #[must_use]
     pub fn from_template_for_dst(template: &Self) -> Self {
         Self {
-            cipher: template.cipher.clone(),
-            signing_key: template.signing_key.clone(),
-            verifying_key: template.verifying_key,
+            inner: template.inner.clone_for_dst(),
             nodes: Vec::new(),
         }
     }
-    /// Derives a 256-bit AES-GCM key via **Argon2id** (`m=19456 KiB` or custom deterministic params)
-    /// and derives a deterministic device Ed25519 signing keypair.
+
+    /// Derives domain-separated AEAD & Ed25519 keys via **Argon2id** + F*-verified **HKDF-SHA256**.
     pub fn new_argon2id(
         passphrase: &[u8],
         salt_16: &[u8; 16],
         ed25519_seed_32: &[u8; 32],
     ) -> Result<Self, &'static str> {
-        // Fast yet RFC-9106 compliant Argon2id parameters (4 MiB, t=2, p=1) keeping vault init < 15 ms
-        let params = Params::new(4_096, 2, 1, Some(32)).map_err(|_| "ARGON2ID_PARAMS_INVALID")?;
-        let argon2 = Argon2::new(Algorithm::Argon2id, Version::V0x13, params);
-        let mut key_bytes = [0u8; 32];
-        argon2
-            .hash_password_into(passphrase, salt_16, &mut key_bytes)
-            .map_err(|_| "ARGON2ID_KDF_FAILED")?;
-
-        let aes_key = Key::<Aes256Gcm>::from_slice(&key_bytes);
-        let cipher = Aes256Gcm::new(aes_key);
-        let signing_key = SigningKey::from_bytes(ed25519_seed_32);
-        let verifying_key = signing_key.verifying_key();
+        let inner = LibcruxVerifiedVault::from_passphrase_argon2id(
+            passphrase,
+            salt_16,
+            Some(ed25519_seed_32),
+            VaultAeadAlgorithm::LibcruxChaCha20Poly1305,
+        )
+        .map_err(|_| "LIBCRUX_ARGON2ID_VAULT_INIT_FAILED")?;
 
         Ok(Self {
-            cipher,
-            signing_key,
-            verifying_key,
+            inner,
             nodes: Vec::new(),
         })
     }
@@ -133,8 +139,8 @@ impl HardenedCryptoVaultDag {
         &mut self.nodes
     }
 
-    /// Encrypts `plaintext` with AES-256-GCM, links to current DAG head via BLAKE3, signs with Ed25519,
-    /// and attaches a full [`ProvenanceEnvelope`].
+    /// Encrypts `plaintext` via F*-verified `libcrux` AEAD, computes F*-verified SHA-256 & BLAKE2b/BLAKE3
+    /// Merkle-DAG link, signs with F*-verified `libcrux_ed25519`, and seals [`ProvenanceEnvelope`].
     pub fn append_signed_record(
         &mut self,
         record_id: impl Into<String>,
@@ -147,34 +153,29 @@ impl HardenedCryptoVaultDag {
         let seq = self.nodes.len() as u64;
         let parent = self.head_blake3();
 
-        // Deterministic unique 96-bit nonce derived from (verifying_key, seq)
         let mut nonce_bytes = [0u8; 12];
-        nonce_bytes[0..4].copy_from_slice(&self.verifying_key.to_bytes()[0..4]);
+        nonce_bytes[0..4].copy_from_slice(&self.inner.public_key_bytes()[0..4]);
         nonce_bytes[4..12].copy_from_slice(&seq.to_le_bytes());
-        let nonce = Nonce::from_slice(&nonce_bytes);
 
         let aad = format!("{record_id_s}|{seq}|{parent}");
         let ciphertext = self
-            .cipher
-            .encrypt(
-                nonce,
-                Payload {
-                    msg: plaintext,
-                    aad: aad.as_bytes(),
-                },
-            )
-            .map_err(|_| "VAULT_AES_GCM_ENCRYPT_FAILED")?;
+            .inner
+            .seal_with_explicit_nonce(&nonce_bytes, aad.as_bytes(), plaintext)
+            .map_err(|_| "VAULT_LIBCRUX_AEAD_ENCRYPT_FAILED")?;
 
-        let pt_sha256 = hex::encode(Sha256::digest(plaintext));
+        let pt_sha256_bytes =
+            verified_sha256(plaintext).map_err(|_| "VAULT_LIBCRUX_SHA256_FAILED")?;
+        let pt_sha256 = hex::encode(pt_sha256_bytes);
         let provenance = ProvenanceEnvelope {
             source_uri: source_uri.into(),
             observed_at_iso: observed_iso_s,
             sha256: pt_sha256.clone(),
             formula_chain: vec![
                 "argon2id_kdf".to_string(),
-                "aes_256_gcm_seal".to_string(),
-                "blake3_merkle_dag".to_string(),
-                "ed25519_sign".to_string(),
+                "libcrux_hkdf_sha256".to_string(),
+                "libcrux_chacha20poly1305_seal".to_string(),
+                "libcrux_blake2b_blake3_merkle_dag".to_string(),
+                "libcrux_ed25519_sign".to_string(),
             ],
         };
 
@@ -186,19 +187,22 @@ impl HardenedCryptoVaultDag {
             ciphertext_hex: hex::encode(ciphertext),
             plaintext_sha256: pt_sha256,
             provenance,
-            signer_pubkey_hex: hex::encode(self.verifying_key.to_bytes()),
+            signer_pubkey_hex: hex::encode(self.inner.public_key_bytes()),
             ed25519_signature_hex: String::new(),
             node_blake3: String::new(),
         };
         node.node_blake3 = node.compute_canonical_blake3();
-        let sig: Signature = self.signing_key.sign(node.node_blake3.as_bytes());
-        node.ed25519_signature_hex = hex::encode(sig.to_bytes());
+        let sig = self
+            .inner
+            .sign_bytes(node.node_blake3.as_bytes())
+            .map_err(|_| "VAULT_LIBCRUX_ED25519_SIGN_FAILED")?;
+        node.ed25519_signature_hex = hex::encode(sig);
 
         self.nodes.push(node.clone());
         Ok(node)
     }
 
-    /// Verifies the entire BLAKE3 Merkle-DAG, Ed25519 signatures, and AES-256-GCM authentication tags.
+    /// Verifies the entire BLAKE2b/BLAKE3 Merkle-DAG, F*-verified Ed25519 signatures, and AEAD tags.
     /// On ANY bit-flip or tamper (`DST F3`), halts immediately with `diag-vault-hash-tamper-detected`.
     pub fn verify_all_and_decrypt(&self) -> Result<Vec<(String, Vec<u8>)>, DiagnosticEvent> {
         let mut expected_parent = DAG_GENESIS_BLAKE3.to_string();
@@ -215,7 +219,6 @@ impl HardenedCryptoVaultDag {
                 provenance: node.provenance.clone(),
             };
 
-            // 1. Verify parent link
             let actual_parent = node
                 .parent_blake3_hashes
                 .first()
@@ -225,7 +228,6 @@ impl HardenedCryptoVaultDag {
                 return Err(make_tamper_halt(expected_parent, actual_parent));
             }
 
-            // 2. Verify canonical BLAKE3 node digest
             let recomputed_blake3 = node.compute_canonical_blake3();
             if recomputed_blake3 != node.node_blake3 {
                 return Err(make_tamper_halt(
@@ -234,7 +236,6 @@ impl HardenedCryptoVaultDag {
                 ));
             }
 
-            // 3. Verify Ed25519 signature
             let Ok(pub_bytes) = hex::decode(&node.signer_pubkey_hex) else {
                 return Err(make_tamper_halt(
                     node.node_blake3.clone(),
@@ -245,12 +246,6 @@ impl HardenedCryptoVaultDag {
                 return Err(make_tamper_halt(
                     node.node_blake3.clone(),
                     "INVALID_PUBKEY_LEN".to_string(),
-                ));
-            };
-            let Ok(vk) = VerifyingKey::from_bytes(&pub_arr) else {
-                return Err(make_tamper_halt(
-                    node.node_blake3.clone(),
-                    "INVALID_ED25519_KEY".to_string(),
                 ));
             };
             let Ok(sig_bytes) = hex::decode(&node.ed25519_signature_hex) else {
@@ -265,27 +260,25 @@ impl HardenedCryptoVaultDag {
                     "INVALID_SIG_LEN".to_string(),
                 ));
             };
-            let sig = Signature::from_bytes(&sig_arr);
-            if vk.verify(node.node_blake3.as_bytes(), &sig).is_err() {
+            if ed25519_verify_verified(&pub_arr, node.node_blake3.as_bytes(), &sig_arr).is_err() {
                 return Err(make_tamper_halt(
                     node.ed25519_signature_hex.clone(),
-                    "ED25519_VERIFY_FAILED".to_string(),
+                    "LIBCRUX_ED25519_VERIFY_FAILED".to_string(),
                 ));
             }
 
-            // 4. Verify AES-256-GCM authentication tag & plaintext SHA-256
             let Ok(nonce_vec) = hex::decode(&node.nonce_hex) else {
                 return Err(make_tamper_halt(
                     node.plaintext_sha256.clone(),
                     "INVALID_NONCE_HEX".to_string(),
                 ));
             };
-            if nonce_vec.len() != 12 {
+            let Ok(nonce_arr): Result<[u8; 12], _> = nonce_vec.try_into() else {
                 return Err(make_tamper_halt(
                     node.plaintext_sha256.clone(),
                     "INVALID_NONCE_LEN".to_string(),
                 ));
-            }
+            };
             let Ok(ct_vec) = hex::decode(&node.ciphertext_hex) else {
                 return Err(make_tamper_halt(
                     node.plaintext_sha256.clone(),
@@ -293,20 +286,23 @@ impl HardenedCryptoVaultDag {
                 ));
             };
             let aad = format!("{}|{}|{}", node.record_id, node.seq, expected_parent);
-            let Ok(plaintext) = self.cipher.decrypt(
-                Nonce::from_slice(&nonce_vec),
-                Payload {
-                    msg: &ct_vec,
-                    aad: aad.as_bytes(),
-                },
-            ) else {
+            let Ok(plaintext) =
+                self.inner
+                    .open_with_explicit_nonce(&nonce_arr, aad.as_bytes(), &ct_vec)
+            else {
                 return Err(make_tamper_halt(
                     node.plaintext_sha256.clone(),
-                    "AES_GCM_TAG_MISMATCH".to_string(),
+                    "LIBCRUX_AEAD_TAG_MISMATCH".to_string(),
                 ));
             };
 
-            let actual_pt_sha = hex::encode(Sha256::digest(&plaintext));
+            let Ok(actual_pt_sha_bytes) = verified_sha256(&plaintext) else {
+                return Err(make_tamper_halt(
+                    node.plaintext_sha256.clone(),
+                    "SHA256_OVERFLOW".to_string(),
+                ));
+            };
+            let actual_pt_sha = hex::encode(actual_pt_sha_bytes);
             if actual_pt_sha != node.plaintext_sha256 {
                 return Err(make_tamper_halt(
                     node.plaintext_sha256.clone(),
@@ -327,7 +323,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn argon2id_ed25519_blake3_vault_detects_bitflip_with_typed_halt() -> Result<(), &'static str> {
+    fn argon2id_libcrux_ed25519_blake3_vault_detects_bitflip_with_typed_halt(
+    ) -> Result<(), &'static str> {
         let mut vault = HardenedCryptoVaultDag::new_argon2id(
             b"carbon-airgap-vault-passphrase",
             b"CAELUS_SALT_2026",
@@ -351,7 +348,6 @@ mod tests {
             .map_err(|_| "unexpected tamper")?;
         assert_eq!(ok.len(), 2);
 
-        // Inject single hex nibble flip in ciphertext (DST F3)
         let orig_first = vault.nodes()[1].ciphertext_hex.as_bytes()[0];
         let flipped = if orig_first == b'0' { '1' } else { '0' };
         vault.nodes_mut_for_fault_injection()[1]

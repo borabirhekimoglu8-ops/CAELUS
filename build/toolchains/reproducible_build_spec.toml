@@ -1,0 +1,27 @@
+# CAELUS OS — Hermetic Cross-Compilation Toolchain Manifest
+# Zig is used EXCLUSIVELY as a deterministic C/C++ cross-compiler (`zig cc`) via cargo-zigbuild.
+
+[toolchain]
+rust_channel = "1.94.0"
+zig_version = "0.13.0"
+cargo_zigbuild_version = "0.19.5"
+cargo_cyclonedx_version = "0.5.10"
+source_date_epoch = 1764633600  # 2025-12-02T00:00:00Z (deterministic timestamp)
+
+[targets]
+windows_x64 = "x86_64-pc-windows-gnu"
+linux_static = "x86_64-unknown-linux-musl"
+wasi_component = "wasm32-wasip2"
+
+[reproducibility_flags]
+rustflags = [
+    "--remap-path-prefix=/workspace=/caelus",
+    "-C", "codegen-units=1",
+    "-C", "embed-bitcode=no",
+    "-C", "debuginfo=0",
+    "-C", "strip=symbols",
+]
+
+[verification]
+require_consecutive_sha256_match = true
+generate_cyclonedx_sbom = true
