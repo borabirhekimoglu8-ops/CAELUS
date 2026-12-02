@@ -127,7 +127,7 @@ pub struct QueryGuardrails {
 impl Default for QueryGuardrails {
     fn default() -> Self {
         Self {
-            memory_limit_mb: 180,
+            memory_limit_mb: 64,
             max_row_limit: 5_000,
             timeout_ms: 1_500,
         }
@@ -339,8 +339,8 @@ impl DuckDbCoreEngine {
         conn.execute_batch(AUX_HYBRID_DDL_SQL)
             .map_err(|e| format!("DuckDB aux hybrid DDL failed: {e}"))?;
         let mem_pragma = format!(
-            "PRAGMA memory_limit='{}MB';",
-            guardrails.memory_limit_mb.max(64)
+            "PRAGMA threads=2; PRAGMA memory_limit='{}MB';",
+            guardrails.memory_limit_mb.max(32)
         );
         conn.execute_batch(&mem_pragma)
             .map_err(|e| format!("DuckDB memory guardrail pragma failed: {e}"))?;

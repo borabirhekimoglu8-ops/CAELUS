@@ -9,17 +9,22 @@ description = "CAELUS OS Hybrid DuckDB + Kuzu Ontology Graph + Apache Arrow Zero
 caelus_core = { path = "../caelus_core" }
 caelus_ingest = { path = "../caelus_ingest" }
 aes-gcm.workspace = true
+argon2.workspace = true
 arrow.workspace = true
 arrow-array.workspace = true
 arrow-buffer.workspace = true
 arrow-ipc.workspace = true
 arrow-schema.workspace = true
+automerge.workspace = true
 blake3.workspace = true
 chrono.workspace = true
 duckdb.workspace = true
+ed25519-dalek.workspace = true
 h3o.workspace = true
 hex.workspace = true
 memmap2.workspace = true
+redb.workspace = true
+rkyv.workspace = true
 rusqlite.workspace = true
 rustc-hash.workspace = true
 serde.workspace = true

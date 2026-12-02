@@ -9,9 +9,12 @@
 
 pub mod aes_page_vault;
 pub mod arrow_bridge;
+pub mod crypto_vault_dag;
 pub mod duckdb_engine;
 pub mod kuzu_ontology;
 pub mod merkle_sync;
+pub mod pier_crdt;
+pub mod redb_rkyv_store;
 pub mod trajectory_delta;
 
 use aes_page_vault::{Aes256GcmPageVault, BootIntegrityGuard, BootIntegrityReport};
@@ -25,6 +28,7 @@ use duckdb_engine::{DuckDbCoreEngine, QueryGuardrails};
 use h3o::Resolution;
 use kuzu_ontology::{CountryNode, KuzuOntologyGraph, PortAuthorityNode, RegulationRuleNode};
 use merkle_sync::{MerkleLeafState, MerkleOfflineSyncTree};
+use redb_rkyv_store::RedbRkyvHydrationStore;
 use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -34,6 +38,7 @@ pub struct HybridDbPaths {
     pub sqlite_audit_path: PathBuf,
     pub kuzu_graph_path: PathBuf,
     pub aes_vault_path: PathBuf,
+    pub redb_hydration_path: PathBuf,
     pub cold_parquet_dir: PathBuf,
     pub snapshot_parquet_dir: PathBuf,
 }
@@ -46,6 +51,7 @@ impl HybridDbPaths {
             sqlite_audit_path: data_dir.join("audit_ledger.db"),
             kuzu_graph_path: data_dir.join("caelus_kuzu_ontology.json"),
             aes_vault_path: data_dir.join("caelus_operational.vault"),
+            redb_hydration_path: data_dir.join("caelus_hydration.redb"),
             cold_parquet_dir: data_dir.join("parquet_cold"),
             snapshot_parquet_dir: data_dir.join("parquet_snapshots"),
         }
@@ -53,11 +59,12 @@ impl HybridDbPaths {
 }
 
 /// Unified Hybrid Database Facade coordinating DuckDB, Kuzu Ontology, AES-256-GCM Vault,
-/// Merkle Sync, Z3 Incremental Solver, and Boot Integrity Auto-Rollback.
+/// `redb` + `rkyv` Cold-Start Hydration, Merkle Sync, Z3 Incremental Solver, and Boot Integrity Auto-Rollback.
 pub struct HybridMaritimeKernel {
     pub duckdb: DuckDbCoreEngine,
     pub kuzu: KuzuOntologyGraph,
     pub vault: Aes256GcmPageVault,
+    pub hydration: RedbRkyvHydrationStore,
     pub merkle: MerkleOfflineSyncTree,
     pub z3: Z3IncrementalSolver,
     pub boot_report: BootIntegrityReport,
@@ -109,11 +116,14 @@ impl HybridMaritimeKernel {
 
         let vault = Aes256GcmPageVault::open(&paths.aes_vault_path, vault_secret)
             .map_err(|e| e.to_string())?;
+        let hydration =
+            RedbRkyvHydrationStore::open(&paths.redb_hydration_path).map_err(|e| e.to_string())?;
 
         Ok(Self {
             duckdb,
             kuzu,
             vault,
+            hydration,
             merkle: MerkleOfflineSyncTree::new(),
             z3: Z3IncrementalSolver::default(),
             boot_report,
