@@ -143,14 +143,40 @@ mod win_mem {
 
 #[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
 mod win_mem {
+    fn parse_proc_status_kib(line: &str, prefix: &str) -> Option<u64> {
+        let rest = line.strip_prefix(prefix)?;
+        rest.split_whitespace().next().and_then(|v| v.parse().ok())
+    }
+
     pub fn current_process_memory_bytes() -> Result<(u64, u64), String> {
+        if let Ok(status) = std::fs::read_to_string("/proc/self/status") {
+            let mut vm_rss_kib: Option<u64> = None;
+            let mut rss_anon_kib: Option<u64> = None;
+            for line in status.lines() {
+                if vm_rss_kib.is_none() {
+                    vm_rss_kib = parse_proc_status_kib(line, "VmRSS:");
+                }
+                if rss_anon_kib.is_none() {
+                    rss_anon_kib = parse_proc_status_kib(line, "RssAnon:");
+                }
+            }
+            if let Some(rss_kib) = vm_rss_kib.filter(|&v| v > 0) {
+                let priv_kib = rss_anon_kib.unwrap_or(rss_kib);
+                return Ok((rss_kib.saturating_mul(1024), priv_kib.saturating_mul(1024)));
+            }
+        }
         if let Ok(statm) = std::fs::read_to_string("/proc/self/statm") {
             let mut parts = statm.split_whitespace();
             let _total = parts.next();
             let rss_pages: u64 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+            let shared_pages: u64 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
             let page = 4096u64;
             if rss_pages > 0 {
-                return Ok((rss_pages * page, rss_pages * page));
+                let priv_pages = rss_pages.saturating_sub(shared_pages);
+                return Ok((
+                    rss_pages.saturating_mul(page),
+                    priv_pages.saturating_mul(page),
+                ));
             }
         }
         let pid_str = std::process::id().to_string();
@@ -168,7 +194,10 @@ mod win_mem {
                 }
             }
         }
-        Err("Unable to read /proc/self/statm or ps RSS on this UNIX target".to_string())
+        Err(
+            "Unable to read /proc/self/status, /proc/self/statm, or ps RSS on this UNIX target"
+                .to_string(),
+        )
     }
 }
 
