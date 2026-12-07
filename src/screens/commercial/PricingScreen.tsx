@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useI18n } from '../../i18n';
 import { useCaelus } from '../../platform/CaelusContext';
 import type { CalcEvidence } from '../../platform/types';
 import {
@@ -26,6 +27,14 @@ import {
   type TierRow,
 } from '../../engines/commercial/pricing';
 import { calcProv, commercialBaseFrom } from './shared';
+import { waveFromWind } from '../../engines/commercial/whatif';
+import { createSimClock } from '../../core/provenance';
+import {
+  BASE_FLOOR_TIER_PRESETS,
+  REFERENCE_ANCHOR_TIER_PRESETS,
+  computeFeasibilitySnapshot,
+  type FareBasisMode,
+} from '../../commercial/unifiedFeasibilityEngine';
 
 export function tierEvidence(t: TierRow, elasticity: number, potentialDemand: number, protection: boolean): CalcEvidence {
   return {
@@ -55,6 +64,7 @@ const FreightTable: React.FC<{ rows: FreightClassResult[]; elasticity: number; p
   elasticity,
   protection,
 }) => {
+  const { t } = useI18n();
   const ctx = useCaelus();
   const prov = calcProv(ctx, 'CAELUS navlun referans modeli (otomobil eşdeğeri)');
   return (
@@ -85,7 +95,7 @@ const FreightTable: React.FC<{ rows: FreightClassResult[]; elasticity: number; p
           render: (r) => (
             <>
               {r.spec.nameTr}
-              <span className="cm-sub-line">Kapasite {fmtInt(r.result.capacity)} araç</span>
+              <span className="cm-sub-line">{t('screens.pricing.vehicleCap', { cap: fmtInt(r.result.capacity) })}</span>
             </>
           ),
         },
@@ -104,11 +114,13 @@ const FreightTable: React.FC<{ rows: FreightClassResult[]; elasticity: number; p
 };
 
 export const PricingScreen: React.FC = () => {
+  const { t: tr } = useI18n();
   const ctx = useCaelus();
   const base = commercialBaseFrom(ctx);
   const [tierCount, setTierCount] = useState<TierCount>(4);
   const [elasticity, setElasticity] = useState(1.1);
   const [protection, setProtection] = useState(true);
+  const [fareBasisMode, setFareBasisMode] = useState<FareBasisMode>('BASE_FLOOR');
 
   const pax = useMemo(
     () =>
@@ -136,6 +148,40 @@ export const PricingScreen: React.FC = () => {
   );
 
   const prov = calcProv(ctx, 'CAELUS dinamik fiyatlama hesabı (kademe + esneklik + koltuk koruma)');
+
+  const unifiedFeasibility = useMemo(() => {
+    const presetTiers =
+      fareBasisMode === 'BASE_FLOOR'
+        ? BASE_FLOOR_TIER_PRESETS[tierCount]
+        : REFERENCE_ANCHOR_TIER_PRESETS[tierCount];
+    return computeFeasibilitySnapshot({
+      selectedVessel: ctx.vessel,
+      route: ctx.route,
+      clock: createSimClock(ctx.now().toISOString()),
+      fareEur: base.fareEur,
+      fareBasisMode,
+      tierCount,
+      customTiers: presetTiers,
+      priceElasticity: elasticity,
+      emsrbProtection: protection,
+      expectedLoadFactorPct: base.loadPct,
+      fuelPriceEurPerTon: ctx.params.fuelPriceEurPerTon,
+      operatingDaysPerYear: base.operatingDays,
+      requestedDailyRoundTrips: base.roundTripsPerDay,
+      speedKnots: ctx.params.speedKnots,
+      waveHeightMeters: waveFromWind(ctx.params.windKnots),
+    });
+  }, [
+    ctx,
+    base.fareEur,
+    base.loadPct,
+    base.operatingDays,
+    base.roundTripsPerDay,
+    fareBasisMode,
+    tierCount,
+    elasticity,
+    protection,
+  ]);
   const annual = pax.totalRevenueEur * base.sailingsPerYear;
   const totalEvidence: CalcEvidence = {
     titleTr: 'Sefer başına beklenen toplam gelir',
@@ -160,7 +206,7 @@ export const PricingScreen: React.FC = () => {
     <ScreenRoot testId="screen-pricing">
       {!base.vesselKnown ? <Note>{base.vesselLabelTr}</Note> : null}
       <Section
-        title="Dinamik fiyatlama"
+        title={tr('screens.pricing.title')}
         subtitle={`${base.vesselLabelTr} · ${fmtInt(base.paxCapacity)} koltuk · taban bilet ${fmtEur(base.fareEur)}`}
       >
         <Segmented<string>
@@ -183,7 +229,7 @@ export const PricingScreen: React.FC = () => {
           onChange={setElasticity}
         />
         <Note>
-          Esneklik 1,1 ise fiyat %1 artınca talep yaklaşık %1,1 azalır. Erken alıcı fiyata duyarlı, son dakika alıcısı daha az duyarlı kabul edilir.
+          {tr('screens.pricing.elasticityNote')}
         </Note>
         <Segmented<string>
           label="Koltuk koruma"
@@ -195,7 +241,7 @@ export const PricingScreen: React.FC = () => {
           onChange={(v) => setProtection(v === 'on')}
         />
         <Note>
-          Koruma açıkken ucuz kademeler, pahalı kademelerin tahmini talebi kadar koltuğu (EMSR-b yöntemi) esirger.
+          {tr('screens.pricing.protectionNote')}
         </Note>
       </Section>
 
@@ -213,7 +259,7 @@ export const PricingScreen: React.FC = () => {
         </div>
       </div>
 
-      <Section title="Kademe tablosu" subtitle="En ucuz kademe önce satılır; fiyat = taban × çarpan.">
+      <Section title={tr('screens.pricing.tierTableTitle')} subtitle="En ucuz kademe önce satılır; fiyat = taban × çarpan.">
         <DataTable
           testId="tier-table"
           rows={pax.tiers}
@@ -229,7 +275,7 @@ export const PricingScreen: React.FC = () => {
                 <>
                   {t.nameTr}
                   <span className="cm-sub-line">
-                    ×{fmtNum(t.multiplier, 2)} · doluluk %{fmtNum(t.fillFromPct, 0)}–%{fmtNum(t.fillToPct, 0)}
+                    ×{fmtNum(t.multiplier, 2)} · {tr('screens.pricing.occupancyPct', { pct: `${fmtNum(t.fillFromPct, 0)}–%${fmtNum(t.fillToPct, 0)}` })}
                   </span>
                 </>
               ),
@@ -240,7 +286,7 @@ export const PricingScreen: React.FC = () => {
           ]}
           footer={
             <tr>
-              <td>Toplam</td>
+              <td>{tr('screens.pricing.total')}</td>
               <td />
               <td className="num">{fmtInt(pax.totalSeats)}</td>
               <td className="num">{fmtEur(pax.totalRevenueEur)}</td>
@@ -249,16 +295,16 @@ export const PricingScreen: React.FC = () => {
         />
         {pax.gainEur < 0 ? (
           <div className="cm-alert warn" role="status">
-            <strong>Dikkat:</strong> Bu varsayımlarda kademeli satış tek fiyattan {fmtEur(-pax.gainEur)} geride kalıyor.
-            Esnekliği ya da kademe sayısını gözden geçirin.
+            <strong>{tr('screens.pricing.warningTitle')}</strong>{' '}
+            {tr('screens.pricing.warningBody', { diff: fmtEur(-pax.gainEur) })}
           </div>
         ) : null}
-        <Pill tone="info">Referans model</Pill>
+        <Pill tone="info">{tr('screens.pricing.referenceModel')}</Pill>
       </Section>
 
-      <Section title="Navlun (araç)" subtitle="Otomobil, minibüs ve TIR sınıfları">
+      <Section title={tr('screens.pricing.freightTitle')} subtitle="Otomobil, minibüs ve TIR sınıfları">
         {!freight.carriesVehicles ? (
-          <Note>Bu gemi araç taşımıyor.</Note>
+          <Note>{tr('screens.pricing.noVehicleNote')}</Note>
         ) : (
           <>
             <FreightTable rows={freight.classes} elasticity={elasticity} protection={protection} />
@@ -269,6 +315,72 @@ export const PricingScreen: React.FC = () => {
               ]}
             />
           </>
+        )}
+      </Section>
+
+      <Section
+        title={tr('screens.pricingExtra.unifiedTitle')}
+        subtitle="Tamsayı sent (integer-cent) muhasebesi, hız-kübik SFOC yakıt, AB ETS ve pasaport gişe darboğazı"
+      >
+        <Segmented<FareBasisMode>
+          label="Bilet çapası rejimi"
+          value={fareBasisMode}
+          options={[
+            { value: 'BASE_FLOOR', labelTr: 'Taban Bilet (çarpan ≥ 1,00)' },
+            { value: 'REFERENCE_ANCHOR', labelTr: 'Referans Bilet (erken iskonto açık)' },
+          ]}
+          onChange={setFareBasisMode}
+        />
+        {unifiedFeasibility.ok ? (
+          <>
+            <Kpis
+              items={[
+                {
+                  labelTr: `${unifiedFeasibility.value.fareAnchorLabelTr} → Ortalama`,
+                  value: fmtEur(unifiedFeasibility.value.base.avgTicketEur),
+                  sub: `Çapa: ${fmtEur(unifiedFeasibility.value.base.baseFareEur)}`,
+                },
+                {
+                  labelTr: 'Yıllık FAVÖK (tamsayı sent)',
+                  value: fmtSignedEur(unifiedFeasibility.value.base.annualEbitdaEur),
+                  sub: `5Y NBD: ${fmtSignedEur(unifiedFeasibility.value.base.npv5YearEur)}`,
+                },
+                {
+                  labelTr: 'Başabaş doluluk',
+                  value: fmtPct(unifiedFeasibility.value.base.breakevenLoadFactorPct),
+                  sub: `Gerçekleşen: ${fmtPct(unifiedFeasibility.value.base.realizedLoadFactorPct)}`,
+                },
+                {
+                  labelTr: 'M/M/c dönüş ve günlük sefer',
+                  value: `${fmtInt(unifiedFeasibility.value.base.effectiveDailyRoundTrips)} sefer/gün`,
+                  sub: `Dönüş: ${fmtNum(unifiedFeasibility.value.base.queue.effectiveTurnaroundMinutes, 0)} dk`,
+                },
+              ]}
+            />
+            <FreshnessBadge
+              provenance={prov}
+              evidence={{
+                titleTr: 'Birleşik EMSR-b, kübik SFOC ve M/M/c Erlang-C fizibilite özeti',
+                formulaTr: 'FAVÖK (sent) = Yıllık Net Gelir (sent) − Yıllık Toplam Gider (sent); P = P₀·(v/v₀)³·α_karina',
+                inputs: [
+                  { labelTr: 'Çapa rejimi', value: unifiedFeasibility.value.fareAnchorLabelTr },
+                  { labelTr: 'SFOC yakıt akışı', value: `${fmtNum(unifiedFeasibility.value.base.fuelKgPerSeaHour, 1)} kg/saat` },
+                  { labelTr: 'AB ETS kapsam oranı', value: fmtPct(unifiedFeasibility.value.base.euEtsScopeRatio * 100) },
+                  { labelTr: 'Erlang-C bekleme', value: `${fmtNum(unifiedFeasibility.value.base.queue.expectedQueueWaitMinutes, 1)} dk` },
+                ],
+                resultLabelTr: 'Özdeşlik ve soykütük mührü',
+                resultValue: `Doğrulandı · SHA-256 ${unifiedFeasibility.value.snapshotSha256.slice(0, 12)}…`,
+                basisTr: 'Deterministik tamsayı sent muhasebesi ve fiziksel değişmez koruması.',
+              }}
+            />
+          </>
+        ) : (
+          <Note>
+            {tr('screens.pricingExtra.unifiedMissingInput', {
+              label: unifiedFeasibility.errors[0]?.messageTr ?? '',
+              field: unifiedFeasibility.errors[0]?.field ?? '',
+            })}
+          </Note>
         )}
       </Section>
     </ScreenRoot>

@@ -43,29 +43,37 @@ if ((Test-Path $gltfpackLocal) -or $gltfpackGlobal) {
   Write-Host "[3/5] UYARI: gltfpack bulunamadı (npm install --legacy-peer-deps ile kurulur)." -ForegroundColor Yellow
 }
 
-# 4. Yerel Sync Servisi (localhost:8787) sağlık kontrolü / başlatma
+# 4. Yerel CARBON Daemon Servisi (127.0.0.1:8787) sağlık kontrolü / başlatma
 $syncHealthy = $false
 try {
-  $resp = Invoke-WebRequest -Uri "http://127.0.0.1:$SyncPort/health" -TimeoutSec 2 -UseBasicParsing -ErrorAction Stop
+  $resp = Invoke-WebRequest -Uri "http://127.0.0.1:$SyncPort/api/health" -TimeoutSec 2 -UseBasicParsing -ErrorAction Stop
   if ($resp.StatusCode -lt 500) { $syncHealthy = $true }
 } catch {
   $syncHealthy = $false
 }
 
 if ($syncHealthy) {
-  Write-Host "[4/5] Yerel Sync servisi http://127.0.0.1:$SyncPort üzerinde aktif." -ForegroundColor Green
+  Write-Host "[4/5] Yerel caelus_daemon http://127.0.0.1:$SyncPort üzerinde aktif." -ForegroundColor Green
 } else {
-  $syncEntry = @(
-    (Join-Path $RepoRoot "server\sync-server.mjs"),
-    (Join-Path $RepoRoot "scripts\sync-server.mjs")
+  $daemonExe = @(
+    (Join-Path $RepoRoot "target\release\caelus_daemon.exe"),
+    (Join-Path $RepoRoot "target\debug\caelus_daemon.exe")
   ) | Where-Object { Test-Path $_ } | Select-Object -First 1
 
-  if ($syncEntry -and -not $DryRun) {
-    Write-Host "[4/5] Yerel Sync servisi başlatılıyor ($syncEntry -> :$SyncPort)..." -ForegroundColor Yellow
-    Start-Process -FilePath "node" -ArgumentList @($syncEntry, "--port=$SyncPort") -WindowStyle Hidden
+  if ($daemonExe -and -not $DryRun) {
+    Write-Host "[4/5] Yerel caelus_daemon başlatılıyor ($daemonExe -> 127.0.0.1:$SyncPort)..." -ForegroundColor Yellow
+    $env:CAELUS_AIRGAP_STRICT = "1"
+    $env:CAELUS_DAEMON_PORT = "$SyncPort"
+    Start-Process -FilePath $daemonExe -WorkingDirectory $RepoRoot -WindowStyle Hidden
     Start-Sleep -Seconds 1
+  } elseif ((Get-Command cargo -ErrorAction SilentlyContinue) -and -not $DryRun) {
+    Write-Host "[4/5] caelus_daemon cargo üzerinden başlatılıyor (:8787)..." -ForegroundColor Yellow
+    $env:CAELUS_AIRGAP_STRICT = "1"
+    $env:CAELUS_DAEMON_PORT = "$SyncPort"
+    Start-Process -FilePath "cargo" -ArgumentList @("run", "-p", "caelus_daemon", "--release") -WorkingDirectory $RepoRoot -WindowStyle Hidden
+    Start-Sleep -Seconds 2
   } else {
-    Write-Host "[4/5] Sync servisi çevrimdışı/yerel tarayıcı depolama modunda çalışacak (:$SyncPort beklemede)." -ForegroundColor DarkYellow
+    Write-Host "[4/5] caelus_daemon çevrimdışı/yerel tarayıcı depolama modunda çalışacak (:$SyncPort beklemede)." -ForegroundColor DarkYellow
   }
 }
 

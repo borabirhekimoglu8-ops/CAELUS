@@ -61,7 +61,7 @@ export const INPUTS_SHEET_NAME = 'Girdiler';
 export const SALES_TOTAL_NET_CELL = 'I10';
 export const MAINTENANCE_TOTAL_CELL = 'B7';
 
-export const NO_VESSEL_TR = 'Gemi seçilmedi — varsayılan İDO EGE sınıfı parametreler';
+export const NO_VESSEL_TR = 'Gemi seçilmedi';
 export const NO_ROUTE_TR = 'Rota seçilmedi';
 
 /* -------------------------------------------------------------------------- */
@@ -107,7 +107,7 @@ function buildInputsAndSales(ctx: BaseContext, now: Date): { inputs: PackSection
   const days = c?.operatingDaysPerYear ?? 215;
   const totalPaxEngine = c?.totalAnnualPassengers ?? 0;
 
-  const capacity = ctx.vessel?.paxCapacity ?? 449;
+  const capacity = ctx.vessel?.paxCapacity ?? 0;
   const trips = ctx.evalBundle?.optimization?.recommendedDailyRoundTrips ?? 2;
   const loadRatio = Math.max(0.1, Math.min(0.98, loadPct / 100));
   const dailyFormula = Math.round(capacity * 2 * trips * loadRatio);

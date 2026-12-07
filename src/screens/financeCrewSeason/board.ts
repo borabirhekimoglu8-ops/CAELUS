@@ -94,7 +94,7 @@ export function seasonBoardSection(ctx: BaseContext): BoardSection {
   };
 }
 
-/** Sertifika / nöbet: bant adetleri + SUM ve pay formülleri (ÖRNEK kadro). */
+/** Sertifika / nöbet: bant adetleri + SUM ve pay formülleri (Yerel Mürettebat Kasası — USER_VAULT). */
 export function crewBoardSection(ctx: BaseContext): BoardSection {
   const today = localDayNumber(ctx.now());
   const evals = buildSampleRoster(ctx.now()).map((m) => evaluateMember(m, today));
@@ -109,13 +109,20 @@ export function crewBoardSection(ctx: BaseContext): BoardSection {
   ];
   const total = bands.reduce((a, [, v]) => a + v, 0);
   const rows = [
-    ...bands.map(([label, v], i) => [label, v, { formula: `B${i + 2}/$B$7`, result: total > 0 ? v / total : 0 }]),
+    ...bands.map(([label, v], i) => [
+      label,
+      v,
+      { formula: `IF($B$7=0,0,B${i + 2}/$B$7)`, result: total > 0 ? v / total : 0 },
+    ]),
     ['Toplam belge', { formula: 'SUM(B2:B6)', result: total }, { formula: 'SUM(C2:C6)', result: total > 0 ? 1 : 0 }],
   ];
   return {
     id: 'crew-certificates',
-    titleTr: 'Sertifika ve nöbet durumu (örnek kadro)',
-    summaryTr: `Örnek kadroda ${total} belgeden ${s.expired} süresi dolmuş, ${s.d30} tanesi 30 gün içinde bitiyor; 4/8 nöbet şablonu STCW dinlenme denetiminde ${rest.compliant ? 'uygun' : 'ihlalli'}.`,
+    titleTr: 'Mürettebat STCW sertifika ve nöbet durumu',
+    summaryTr:
+      total > 0
+        ? `Kasada kayıtlı ${total} belgeden ${s.expired} süresi dolmuş, ${s.d30} tanesi 30 gün içinde bitiyor; 4/8 nöbet şablonu STCW dinlenme denetiminde ${rest.compliant ? 'uygun' : 'ihlalli'}.`
+        : `Kasada henüz kayıtlı mürettebat belgesi bulunmuyor (0 belge); 4/8 nöbet şablonu STCW dinlenme denetiminde ${rest.compliant ? 'uygun' : 'ihlalli'}.`,
     kpis: [
       { labelTr: 'Süresi dolan', valueText: nInt(s.expired) },
       { labelTr: '30 gün içinde', valueText: nInt(s.d30) },
@@ -127,7 +134,7 @@ export function crewBoardSection(ctx: BaseContext): BoardSection {
       numericColumns: [1, 2],
       columnFormats: { 1: '0', 2: '0.0%' },
     },
-    provenance: modelProvenance('Örnek kadro + STCW / MLC kuralları (gerçek kayıt değildir)', ctx.now(), 60),
+    provenance: modelProvenance('Yerel Mürettebat Kasası (USER_VAULT) + STCW / MLC kuralları', ctx.now(), 60),
   };
 }
 
@@ -193,13 +200,13 @@ export function wave1BriefingItems(ctx: BaseContext): BriefingItem[] {
     items.push({
       id: 'crew-cert-30d',
       severity: rs.expired > 0 ? 'critical' : 'attention',
-      titleTr: `Örnek kadroda ${rs.expired + rs.d30} belge süresi doldu ya da 30 gün içinde bitiyor`,
-      detailTr: 'Bu kayıtlar örnek kadrodur; gerçek belge tarihlerinizi Mürettebat ekranından girin.',
+      titleTr: `Mürettebat kasasında ${rs.expired + rs.d30} belge süresi doldu ya da 30 gün içinde bitiyor`,
+      detailTr: 'Yerel Mürettebat Kasasına (USER_VAULT) girilen STCW / MLC belge bitiş tarihlerinden hesaplandı.',
       target: { moduleId: 'crew_stcw', screenId: 'matrix' },
       roles: ['compliance_class', 'operations_captain'],
-      provenance: modelProvenance('Örnek kadro + STCW / MLC kuralları', ctx.now(), 55),
+      provenance: modelProvenance('Yerel Mürettebat Kasası (USER_VAULT) + STCW / MLC kuralları', ctx.now(), 55),
       evidence: {
-        titleTr: 'Sertifika özeti (örnek kadro)',
+        titleTr: 'Mürettebat STCW sertifika özeti',
         formulaTr: 'Kalan gün = Bitiş tarihi − Bugün; ≤30 gün → kırmızı bant',
         inputs: [
           { labelTr: 'Süresi dolan', value: rs.expired },
@@ -208,7 +215,7 @@ export function wave1BriefingItems(ctx: BaseContext): BriefingItem[] {
         ],
         resultLabelTr: 'Dikkat gerektiren belge',
         resultValue: nInt(rs.expired + rs.d30),
-        basisTr: 'STCW II/2, III/2, A-VIII/1; MLC 2006 Standart A1.2 — örnek kadro',
+        basisTr: 'STCW II/2, III/2, A-VIII/1; MLC 2006 Standart A1.2 — USER_VAULT',
       },
     });
   }

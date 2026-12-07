@@ -99,7 +99,7 @@ pub fn encode_trajectory_4d_delta(
         return Err("cannot encode empty 4D trajectory block".to_string());
     }
     let mut sorted = points.to_vec();
-    sorted.sort_by(|a, b| a.timestamp_ms.cmp(&b.timestamp_ms));
+    sorted.sort_by_key(|a| a.timestamp_ms);
 
     let count = u32::try_from(sorted.len()).map_err(|_| "trajectory point count overflow")?;
     let mut raw_stream = Vec::with_capacity(sorted.len() * 8 + 16);

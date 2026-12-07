@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useI18n } from '../../i18n';
 import { useCaelus } from '../../platform/CaelusContext';
 import type { CalcEvidence } from '../../platform/types';
 import { modelProvenance } from '../../platform/freshness';
@@ -32,6 +33,7 @@ import {
 } from '../../engines/suppliersLegal/quotes';
 
 export const QuotesScreen: React.FC = () => {
+  const { t } = useI18n();
   const ctx = useCaelus();
   const now = ctx.now();
   const [category, setCategory] = useState<SupplierCategoryId>('bunkering');
@@ -43,8 +45,17 @@ export const QuotesScreen: React.FC = () => {
   const [wLead, setWLead] = useState<number>(20);
   const [wQuality, setWQuality] = useState<number>(25);
   const [wTerms, setWTerms] = useState<number>(10);
+  const [newLabel, setNewLabel] = useState<string>('');
+  const [newAmount, setNewAmount] = useState<number>(12500);
+  const [newCurrency, setNewCurrency] = useState<'EUR' | 'TRY'>('EUR');
+  const [newLeadDays, setNewLeadDays] = useState<number>(5);
+  const [newTermsDays, setNewTermsDays] = useState<number>(30);
+  const [newQuality, setNewQuality] = useState<number>(85);
 
-  const activeQuotes = quotesByCat[category] ?? defaultSampleQuotes(category);
+  const activeQuotes = useMemo(
+    () => quotesByCat[category] ?? defaultSampleQuotes(category),
+    [quotesByCat, category]
+  );
 
   const updateQuote = (id: string, patch: Partial<QuoteInput>) => {
     setQuotesByCat((prev) => {
@@ -54,6 +65,29 @@ export const QuotesScreen: React.FC = () => {
         [category]: list.map((q) => (q.id === id ? { ...q, ...patch } : q)),
       };
     });
+  };
+
+  const addQuote = () => {
+    const cleanLabel = newLabel.trim();
+    if (!cleanLabel) return;
+    setQuotesByCat((prev) => {
+      const list = prev[category] ?? defaultSampleQuotes(category);
+      const created: QuoteInput = {
+        id: `q-${category}-${Date.now()}-${list.length}`,
+        category,
+        labelTr: cleanLabel,
+        amount: Math.max(0, newAmount),
+        currency: newCurrency,
+        leadTimeDays: Math.max(0, newLeadDays),
+        paymentTermDays: Math.max(0, newTermsDays),
+        qualityScore: Math.max(0, Math.min(100, newQuality)),
+      };
+      return {
+        ...prev,
+        [category]: [...list, created],
+      };
+    });
+    setNewLabel('');
   };
 
   const result = useMemo(
@@ -88,7 +122,7 @@ export const QuotesScreen: React.FC = () => {
   return (
     <ScreenRoot testId="screen-quotes">
       <Section
-        title="Tedarikçi teklif kıyaslama"
+        title={t('screens.quotes.title')}
         subtitle="Min-max normalizasyonla fiyat, teslimat, kalite ve vade skorlaması"
         right={<Pill tone={hasVaultData ? 'ok' : 'warn'}>{hasVaultData ? 'Yerel Kasa Aktif' : 'Kasa Kaydı Bekleniyor'}</Pill>}
       >
@@ -109,13 +143,16 @@ export const QuotesScreen: React.FC = () => {
           <SliderField label="Ödeme vadesi ağırlığı" value={wTerms} min={0} max={100} unit="%" onChange={setWTerms} />
         </div>
         <Note>
-          Ağırlıklar otomatik %100&apos;e normalize edilir: Fiyat {fmtPct(result.normalizedWeights.price * 100, 0)} · Kalite{' '}
-          {fmtPct(result.normalizedWeights.quality * 100, 0)} · Teslim {fmtPct(result.normalizedWeights.leadTime * 100, 0)} · Vade{' '}
-          {fmtPct(result.normalizedWeights.terms * 100, 0)}.
+          {t('screens.quotes.weightsLine', {
+            price: fmtNum(result.normalizedWeights.price * 100, 0),
+            quality: fmtNum(result.normalizedWeights.quality * 100, 0),
+            delivery: fmtNum(result.normalizedWeights.leadTime * 100, 0),
+            payment: fmtNum(result.normalizedWeights.terms * 100, 0),
+          })}
         </Note>
       </Section>
 
-      <Section title="Kıyaslama özeti">
+      <Section title={t('screens.quotes.summaryTitle')}>
         <div aria-live="polite" className="cx-stack-sm">
           <Kpis
             items={[
@@ -151,7 +188,57 @@ export const QuotesScreen: React.FC = () => {
         </div>
       </Section>
 
-      <Section title="Teklif değerlerini düzenle">
+      <Section title={t('screens.quotes.editTitle')}>
+        <div
+          style={{
+            border: '1px solid var(--cx-line)',
+            borderRadius: 8,
+            padding: '10px',
+            marginBottom: 10,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+          }}
+        >
+          <strong style={{ fontSize: 12 }}>{t('screens.quotes.addFormHeading')}</strong>
+          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 6 }}>
+            <label className="cx-field">
+              <span className="cx-label">{t('screens.quotes.vendorLabel')}</span>
+              <input
+                type="text"
+                data-testid="quote-new-label"
+                className="cx-input"
+                value={newLabel}
+                onChange={(e) => setNewLabel(e.target.value)}
+                placeholder={t('screens.quotes.vendorPlaceholder')}
+              />
+            </label>
+            <SelectField
+              label="Para Birimi"
+              value={newCurrency}
+              options={[
+                { value: 'EUR', labelTr: 'EUR (€)' },
+                { value: 'TRY', labelTr: 'TRY (₺)' },
+              ]}
+              onChange={(v) => setNewCurrency(v as 'EUR' | 'TRY')}
+            />
+          </div>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 6 }}>
+            <NumberField label="Tutar" value={newAmount} min={0} step={50} onChange={setNewAmount} />
+            <NumberField label="Teslim (gün)" value={newLeadDays} min={0} max={180} onChange={setNewLeadDays} />
+            <NumberField label="Vade (gün)" value={newTermsDays} min={0} max={180} onChange={setNewTermsDays} />
+            <NumberField label="Kalite (0–100)" value={newQuality} min={0} max={100} onChange={setNewQuality} />
+          </div>
+          <button
+            type="button"
+            data-testid="quote-add-btn"
+            className="cx-btn"
+            disabled={!newLabel.trim()}
+            onClick={addQuote}
+          >
+            {t('screens.quotes.addButton')}
+          </button>
+        </div>
         <div className="cx-stack-sm">
           {activeQuotes.map((q) => (
             <div key={q.id} style={{ border: '1px solid var(--cx-line)', borderRadius: 8, padding: '8px 10px' }}>
@@ -187,7 +274,7 @@ export const QuotesScreen: React.FC = () => {
         </div>
       </Section>
 
-      <Section title="Skor sıralaması">
+      <Section title={t('screens.quotes.rankingTitle')}>
         <DataTable<ScoredQuote>
           testId="quotes-ranking-table"
           columns={[
@@ -213,7 +300,7 @@ export const QuotesScreen: React.FC = () => {
         />
       </Section>
 
-      <Section title="Tedarikçi performans karnesi" subtitle="Güçlü ≥80 · İzlemede 60–79 · Riskli <60">
+      <Section title={t('screens.quotes.scorecardTitle')} subtitle="Güçlü ≥80 · İzlemede 60–79 · Riskli <60">
         <DataTable<SupplierScorecardRow>
           testId="supplier-scorecard-table"
           columns={[

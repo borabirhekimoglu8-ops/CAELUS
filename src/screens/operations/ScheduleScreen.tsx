@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useI18n } from '../../i18n';
 import { useCaelus } from '../../platform/CaelusContext';
 import {
   DataTable,
@@ -27,9 +28,11 @@ const portName = (side: 'A' | 'B', a: string, b: string): string => (side === 'A
 function GanttSvg({
   res,
   names,
+  shipTagPrefix,
 }: {
   res: ScheduleResult;
   names: { A: string; B: string };
+  shipTagPrefix: string;
 }): React.ReactElement {
   const t0 = res.input.serviceWindowStartMin - res.dwellMin;
   const t1 = Math.max(
@@ -79,7 +82,8 @@ function GanttSvg({
                     fontSize={9}
                     fill="var(--cx-text)"
                   >
-                    G{o.ship + 1}
+                    {shipTagPrefix}
+                    {o.ship + 1}
                   </text>
                 </g>
               ))}
@@ -96,17 +100,30 @@ function GanttSvg({
 }
 
 export const ScheduleScreen: React.FC = () => {
+  const { t: tr } = useI18n();
   const ctx = useCaelus();
   const now = ctx.now();
   const turnDefault = useMemo(
-    () => Math.round(ctx.evalBundle.optimization.turnaroundMinutes ?? runTurnaround(ctx, defaultTurnaroundParams(ctx)).result.turnaroundMin),
+    () =>
+      Math.round(
+        ctx.evalBundle?.optimization?.turnaroundMinutes ??
+          runTurnaround(ctx, defaultTurnaroundParams(ctx)).result.turnaroundMin
+      ),
     [ctx]
   );
-  const oneWayDefault = Math.round(ctx.evalBundle.optimization.oneWayDurationMinutes ?? ctx.route.totalDistanceNm / Math.max(1, ctx.params.speedKnots) * 60);
+  const oneWayDefault = Math.round(
+    ctx.evalBundle?.optimization?.oneWayDurationMinutes ??
+      ((ctx.route?.totalDistanceNm ?? 15) / Math.max(1, ctx.params.speedKnots)) * 60
+  );
 
   const [ships, setShips] = useState(3);
   const [oneWay, setOneWay] = useState(oneWayDefault);
   const [turn, setTurn] = useState(turnDefault);
+
+  useEffect(() => {
+    setOneWay(oneWayDefault);
+    setTurn(turnDefault);
+  }, [ctx.route?.origin.unlocode, ctx.route?.destination.unlocode, ctx.vessel?.imo, oneWayDefault, turnDefault]);
   const [slot, setSlot] = useState(30);
   const [gap, setGap] = useState(10);
   const [firstDep, setFirstDep] = useState('07:00');
@@ -190,10 +207,10 @@ export const ScheduleScreen: React.FC = () => {
   return (
     <ScreenRoot testId="screen-schedule">
       <Section
-        title="Çakışmasız tarife"
+        title={tr('screens.schedule.title')}
         subtitle={`${names.A} ↔ ${names.B} · her limanda tek rıhtım`}
       >
-        <Note>Süreler ve aralıklar varsayımdır — kendi işletme verinizle değiştirin.</Note>
+        <Note>{tr('screens.schedule.assumptionsNote')}</Note>
         <FormGrid>
           <NumberField label="Gemi sayısı" value={ships} min={1} max={8} onChange={(v) => setShips(Math.max(1, Math.round(v) || 1))} />
           <NumberField label="Tek yön süresi (dk)" value={oneWay} min={5} max={600} onChange={setOneWay} />
@@ -210,15 +227,15 @@ export const ScheduleScreen: React.FC = () => {
       <div className="cx-stack-sm" aria-live="polite" data-testid="schedule-result">
         {res.conflictFree ? (
           <div data-testid="no-conflict">
-            <Pill tone="ok">Çakışma yok</Pill>{' '}
+            <Pill tone="ok">{tr('screens.schedule.noConflictTitle')}</Pill>{' '}
             <span className="cx-note">
-              {n0(res.totalPairsChecked)} işgal çifti tek tek kontrol edildi
+              {tr('screens.schedule.checkedPairs', { count: n0(res.totalPairsChecked) })}
               {minGap !== null ? `; en küçük boşluk ${n0(minGap)} dk (güvenlik aralığı ${n0(res.input.safetyGapMin)} dk)` : ''}.
             </span>
           </div>
         ) : (
           <div role="alert" data-testid="has-conflict">
-            <Pill tone="risk">Çakışma var: {res.conflicts.length}</Pill>{' '}
+            <Pill tone="risk">{tr('screens.schedule.conflictTitle', { count: res.conflicts.length })}</Pill>{' '}
             <span className="cx-note">
               {res.infeasibleShips.length > 0
                 ? `Gemi ${res.infeasibleShips.map((s) => s + 1).join(', ')} için çakışmasız yer bulunamadı; gemi sayısını azaltın ya da dönüş süresini kısaltın.`
@@ -236,11 +253,11 @@ export const ScheduleScreen: React.FC = () => {
         <FreshnessBadge provenance={provenance} evidence={proofEvidence} />
       </div>
 
-      <Section title="Rıhtım işgali" subtitle="Üstte ilk liman, altta ikinci liman; G1, G2… gemiler.">
-        <GanttSvg res={res} names={names} />
+      <Section title={tr('screens.schedule.berthOccupancyTitle')} subtitle="Üstte ilk liman, altta ikinci liman; G1, G2… gemiler.">
+        <GanttSvg res={res} names={names} shipTagPrefix={tr('screens.schedule.shipTagPrefix')} />
       </Section>
 
-      <Section title="Gemi başına kalkış">
+      <Section title={tr('screens.schedule.departuresPerVesselTitle')}>
         <DataTable<ScheduleResult['ships'][number]>
           testId="schedule-ships"
           caption="Gemi kalkışları"
@@ -252,12 +269,12 @@ export const ScheduleScreen: React.FC = () => {
             { key: 'g', headerTr: 'Gemi', widthPct: 22, render: (s) => `Gemi ${s.ship + 1}` },
             { key: 'n', headerTr: 'Planlanan', numeric: true, widthPct: 26, render: (s) => <span className="cx-num">{fmtClock(s.nominalDepartureMin)}</span> },
             { key: 'p', headerTr: 'Yerleşen', numeric: true, widthPct: 26, render: (s) => <span className="cx-num">{fmtClock(s.departureMin)}</span> },
-            { key: 's', headerTr: 'Kaydırma', numeric: true, widthPct: 26, render: (s) => <span className="cx-num">{n0(s.shiftMin)} dk</span> },
+            { key: 's', headerTr: 'Kaydırma', numeric: true, widthPct: 26, render: (s) => <span className="cx-num">{tr('screens.schedule.minutesUnit', { min: n0(s.shiftMin) })}</span> },
           ]}
         />
       </Section>
 
-      <Section title="Rıhtım kontrolü">
+      <Section title={tr('screens.schedule.berthCheckTitle')}>
         <DataTable<PortProof>
           testId="schedule-proof"
           caption="Rıhtım kontrolü"
@@ -274,22 +291,22 @@ export const ScheduleScreen: React.FC = () => {
         />
       </Section>
 
-      <Section title="Seferler" subtitle={`İlk ${shownTrips.length} / ${res.trips.length} sefer`}>
+      <Section title={tr('screens.schedule.sailingsTitle')} subtitle={`İlk ${shownTrips.length} / ${res.trips.length} sefer`}>
         <div className="cx-table-wrap">
           <table data-testid="schedule-trips">
-            <caption style={{ display: 'none' }}>Sefer listesi</caption>
+            <caption style={{ display: 'none' }}>{tr('screens.schedule.sailingsAria')}</caption>
             <thead>
               <tr>
-                <th scope="col">Sefer</th>
-                <th scope="col">Güzergâh</th>
-                <th scope="col" className="num">Kalkış</th>
-                <th scope="col" className="num">Varış</th>
+                <th scope="col">{tr('screens.schedule.colSailing')}</th>
+                <th scope="col">{tr('screens.schedule.colRoute')}</th>
+                <th scope="col" className="num">{tr('screens.schedule.colDep')}</th>
+                <th scope="col" className="num">{tr('screens.schedule.colArr')}</th>
               </tr>
             </thead>
             <tbody>
               {shownTrips.map((t) => (
                 <tr key={t.tripNo}>
-                  <td className="cx-num">{t.tripNo} · G{t.ship + 1}</td>
+                  <td className="cx-num">{t.tripNo} · {tr('screens.schedule.shipTagInline', { index: t.ship + 1 })}</td>
                   <td style={{ overflowWrap: 'anywhere' }}>{portName(t.from, names.A, names.B)} → {portName(t.to, names.A, names.B)}</td>
                   <td className="num cx-num">{fmtClock(t.departureMin)}</td>
                   <td className="num cx-num">{fmtClock(t.arrivalMin)}</td>

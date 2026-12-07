@@ -2,6 +2,13 @@ import React, { useEffect, useState } from "react";
 import { sharedWebGLRenderer } from "../../three/sharedWebGLRenderer";
 import { embedLocalOffline, evictLocalAiImmediately } from "../../ai/localBrowserFallback";
 import {
+  CAELUS_DAEMON_ORIGIN,
+  getDaemonBearerToken,
+  resolveDaemonAuthHeaders,
+  setDaemonBearerToken,
+} from "../../core/daemonBridgeClient";
+import { carbonDaemonStore } from "../../modules/carbonDaemonStore";
+import {
   getLatestVramTelemetry,
   subscribeVramTelemetry,
   WDDM_VRAM_BUDGET_MIB,
@@ -33,7 +40,12 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
   const [heapMb, setHeapMb] = useState<number | null>(null);
   const [canvasCount, setCanvasCount] = useState<number>(0);
   const [vram, setVram] = useState<VramTelemetrySnapshot>(() => getLatestVramTelemetry());
-  const [aiStatus, setAiStatus] = useState<string>("BOŞTA (60s RAM TAHLİYE HAZIR)");
+  const [aiStatus, setAiStatus] = useState<string>("HAZIR (YEREL MOTOR • DETERMINİSTİK 384D)");
+  const [tokenInput, setTokenInput] = useState<string>(() => getDaemonBearerToken() ?? "");
+  const [tokenStatus, setTokenStatus] = useState<string>(() =>
+    getDaemonBearerToken() ? "ANAHTAR KAYITLI" : "ANAHTAR GİRİLMEDİ"
+  );
+  const [testingToken, setTestingToken] = useState<boolean>(false);
 
   useEffect(() => {
     if (!open) return;
@@ -69,13 +81,56 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
   const vramRatioPct = Math.min(100, Math.round((vram.estimatedGpuMiB / WDDM_VRAM_BUDGET_MIB) * 100));
 
   const handleTestLocalAiFallback = async () => {
-    setAiStatus("YEREL MODEL YÜKLENİYOR...");
+    setAiStatus("YEREL VEKTÖR HESAPLANIYOR...");
     try {
       const res = await embedLocalOffline("UN/LOCODE corridor safety check");
       setAiStatus(`${res.backend.toUpperCase()} • ${res.durationMs}ms • ${res.vector.length}D`);
     } catch {
-      setAiStatus("YEREL /models/ ÖNBELLEĞİ BEKLENİYOR");
+      setAiStatus("YEREL VEKTÖR MOTORU HATASI");
     }
+  };
+
+  const handleSaveAndVerifyToken = async () => {
+    const trimmed = tokenInput.trim();
+    setDaemonBearerToken(trimmed.length > 0 ? trimmed : null);
+    if (!trimmed) {
+      setTokenStatus("ANAHTAR TEMİZLENDİ");
+      return;
+    }
+    setTestingToken(true);
+    setTokenStatus("DOĞRULANIYOR...");
+    try {
+      const health = await carbonDaemonStore.refresh();
+      if (!health.connected) {
+        setTokenStatus("KAYDEDİLDİ • YEREL SERVİS KAPALI");
+        return;
+      }
+      const res = await fetch(`${CAELUS_DAEMON_ORIGIN}/api/v1/agencies?limit=1`, {
+        method: "GET",
+        cache: "no-store",
+        headers: {
+          Accept: "application/json",
+          ...resolveDaemonAuthHeaders(trimmed),
+        },
+      });
+      if (res.status === 401 || res.status === 403) {
+        setTokenStatus("YETKİSİZ ANAHTAR (401)");
+      } else if (res.ok) {
+        setTokenStatus("EŞLEŞTİRME DOĞRULANDI");
+      } else {
+        setTokenStatus(`KAYDEDİLDİ (HTTP ${res.status})`);
+      }
+    } catch {
+      setTokenStatus("KAYDEDİLDİ • BAĞLANTI YOK");
+    } finally {
+      setTestingToken(false);
+    }
+  };
+
+  const handleClearToken = () => {
+    setTokenInput("");
+    setDaemonBearerToken(null);
+    setTokenStatus("ANAHTAR TEMİZLENDİ");
   };
 
   return (
@@ -85,9 +140,10 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
       className="caelus-frosted-panel caelus-no-print"
       style={{
         position: "fixed",
-        right: "14px",
-        bottom: "14px",
+        right: "16px",
+        top: "58px",
         width: "356px",
+        maxWidth: "calc(100vw - 32px)",
         padding: "12px",
         zIndex: 8000,
         background: "rgba(15, 25, 45, 0.90)",
@@ -196,6 +252,77 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
           <span className="caelus-mono-num" style={{ color: daemonOnline ? "#34D399" : "#FBBF24", fontWeight: 600 }}>
             {daemonOnline ? "127.0.0.1:8787 OK" : "BEKLENİYOR"}
           </span>
+        </div>
+        <div
+          data-testid="daemon-token-pairing"
+          style={{
+            marginBottom: "8px",
+            padding: "8px",
+            borderRadius: "6px",
+            background: "rgba(7, 13, 25, 0.72)",
+            border: "1px solid var(--caelus-border-subtle)",
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "5px" }}>
+            <label htmlFor="daemon-bearer-token-input" className="caelus-label-xs">
+              OTURUM ANAHTARI (EŞLEŞTİRME)
+            </label>
+            <span
+              data-testid="daemon-token-status"
+              className="caelus-mono-num"
+              style={{
+                fontSize: "9.5px",
+                color: tokenStatus.includes("DOĞRULANDI")
+                  ? "#34D399"
+                  : tokenStatus.includes("YETKİSİZ")
+                    ? "#F87171"
+                    : "#94A3B8",
+              }}
+            >
+              {tokenStatus}
+            </span>
+          </div>
+          <input
+            id="daemon-bearer-token-input"
+            data-testid="daemon-token-input"
+            type="password"
+            autoComplete="off"
+            value={tokenInput}
+            onChange={(e) => setTokenInput(e.target.value)}
+            placeholder="Yerel servis oturum anahtarını girin..."
+            style={{
+              width: "100%",
+              boxSizing: "border-box",
+              padding: "5px 8px",
+              fontSize: "11px",
+              borderRadius: "4px",
+              border: "1px solid var(--caelus-border-strong)",
+              background: "rgba(15, 25, 45, 0.9)",
+              color: "#F1F5F9",
+              marginBottom: "6px",
+            }}
+          />
+          <div style={{ display: "flex", gap: "6px" }}>
+            <button
+              type="button"
+              data-testid="daemon-token-save-btn"
+              className="caelus-btn-primary"
+              disabled={testingToken}
+              onClick={() => void handleSaveAndVerifyToken()}
+              style={{ flex: 1, padding: "4px 8px", fontSize: "10px" }}
+            >
+              {testingToken ? "TEST EDİLİYOR..." : "KAYDET VE TEST ET"}
+            </button>
+            <button
+              type="button"
+              data-testid="daemon-token-clear-btn"
+              className="caelus-btn-ghost"
+              onClick={handleClearToken}
+              style={{ padding: "4px 8px", fontSize: "10px" }}
+            >
+              TEMİZLE
+            </button>
+          </div>
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
           <span className="caelus-label-xs">YEREL AI DURUMU</span>

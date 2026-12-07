@@ -23,7 +23,7 @@ async function extractPdfText(bytes: Uint8Array): Promise<string[]> {
   for (let i = 1; i <= doc.numPages; i++) {
     const page = await doc.getPage(i);
     const tc = await page.getTextContent();
-    pages.push(tc.items.map((it: any) => it.str).join(' '));
+    pages.push(tc.items.map((item: any) => item.str).join(' '));
   }
   await doc.destroy?.();
   return pages;

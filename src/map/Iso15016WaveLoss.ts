@@ -1,4 +1,4 @@
-import { PathLayer } from '@deck.gl/layers';
+import { PathLayer } from './mapLayerDescriptor';
 import { haversineNm } from '../routing/maritimeSeaRouter';
 
 export interface Iso15016Input {

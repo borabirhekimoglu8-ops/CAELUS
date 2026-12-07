@@ -39,6 +39,8 @@ export const PHOTO_TO_3D_ENGINES: readonly Photo3DEngineDescriptor[] = [
 
 export const GLTFPACK_STANDARD_FLAGS = ['-cc', '-tw', '-si', '0.35'] as const;
 
+let gltfpackInitPromise: Promise<void> | null = null;
+
 /**
  * Gerçek gltfpack (-cc -tw -si 0.35) WASM sıkıştırıcısını bellek içi sanal dosya sistemiyle çalıştırır.
  */
@@ -47,6 +49,28 @@ export async function compressGlbWithGltfpack(
   extraFlags: readonly string[] = GLTFPACK_STANDARD_FLAGS
 ): Promise<{ packedGlb: Uint8Array; log: string }> {
   const gltfpackMod: any = await import('gltfpack');
+  const isNodeRuntime =
+    typeof process !== 'undefined' &&
+    Boolean((process as { release?: { name?: string } }).release?.name === 'node');
+  if (!isNodeRuntime && typeof gltfpackMod.init === 'function') {
+    if (!gltfpackInitPromise) {
+      gltfpackInitPromise = (async () => {
+        try {
+          const wasmMod = await import('gltfpack/library.wasm?url');
+          const res = await fetch(wasmMod.default);
+          if (!res.ok) {
+            throw new Error(`gltfpack WASM yüklenemedi (${res.status})`);
+          }
+          await Promise.resolve(gltfpackMod.init(await res.arrayBuffer()));
+        } catch (err) {
+          if (!(err instanceof Error && err.message.includes('init must be called once'))) {
+            throw err;
+          }
+        }
+      })();
+    }
+    await gltfpackInitPromise;
+  }
   const vfs = new Map<string, Uint8Array>();
   vfs.set('ship_in.glb', inputGlb);
 

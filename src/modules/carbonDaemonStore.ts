@@ -48,6 +48,12 @@ export function createCarbonDaemonStore(
   let activeSyncRefs = 0;
   let pollTimer: ReturnType<typeof setInterval> | null = null;
   let unsubWs: (() => void) | null = null;
+  let probeFailed = false;
+
+  const isBrowserRuntime = (): boolean =>
+    typeof window !== "undefined" &&
+    typeof navigator !== "undefined" &&
+    !/jsdom/i.test(navigator.userAgent || "");
 
   const notify = () => {
     for (const fn of listeners) fn();
@@ -89,14 +95,10 @@ export function createCarbonDaemonStore(
   };
 
   async function refresh(signal?: AbortSignal): Promise<CarbonDaemonState> {
-    if (typeof navigator !== "undefined" && navigator.onLine === false) {
-      setState({ ...FAIL_CLOSED_INITIAL, airgapStrict: state.airgapStrict });
-      return state;
-    }
-
     try {
       const res = await fetch(endpoint, { cache: "no-store", signal });
       if (!res.ok) throw new Error(`HTTP_${res.status}`);
+      probeFailed = false;
       const data = (await res.json()) as Partial<DaemonHealthContract>;
       const verified =
         typeof data.verified_records === "number" && Number.isFinite(data.verified_records)
@@ -125,6 +127,9 @@ export function createCarbonDaemonStore(
         ensureWsConnected();
       }
     } catch {
+      if (isBrowserRuntime()) {
+        probeFailed = true;
+      }
       if (unsubWs) {
         unsubWs();
         unsubWs = null;
@@ -148,6 +153,7 @@ export function createCarbonDaemonStore(
       void refresh();
       if (typeof window !== "undefined") {
         pollTimer = setInterval(() => {
+          if (probeFailed) return;
           void refresh();
         }, pollIntervalMs);
       }

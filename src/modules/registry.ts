@@ -5,7 +5,6 @@
  */
 
 import type React from "react";
-import type { RoleId } from "../platform/types";
 import type {
   ModuleSlotId,
   OperationalRole,
@@ -95,17 +94,10 @@ export interface RegisteredVisionModule {
   Component: React.ComponentType<VisionModuleComponentProps>;
 }
 
-export function mapPlatformRoleToOperationalRole(role: RoleId): OperationalRole {
-  if (role === "operations_captain") return "bridge";
-  if (role === "compliance_class") return "compliance";
-  return "executive";
-}
-
-export function mapOperationalRoleToPlatformRole(role: OperationalRole): RoleId {
-  if (role === "bridge") return "operations_captain";
-  if (role === "compliance") return "compliance_class";
-  return "executive";
-}
+export {
+  mapPlatformRoleToOperationalRole,
+  mapOperationalRoleToPlatformRole,
+} from "./roleUtils";
 
 /**
  * Complete Registry of all 50 Vision Modules (M01–M50) + SensitivityTornadoChart + AbSplitComparePanel

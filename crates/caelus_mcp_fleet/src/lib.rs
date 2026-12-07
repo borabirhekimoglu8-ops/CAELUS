@@ -24,7 +24,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::fs;
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 
 pub const MCP_NVIDIA_SPARK_SPEC_JSON: &str =
     include_str!("../../../mcp/mcp_fleet_nvidia_spark.json");
@@ -80,8 +80,17 @@ fn scan_dir_for_purge(
             if name == "vendor" || name == "tmp_audit" {
                 *oversized_count += 1;
                 let mut deleted = false;
-                if !dry_run && fs::remove_dir_all(&p).is_ok() {
-                    deleted = true;
+                // Defense-in-depth: even when CLI purge is explicitly authorized, ONLY `tmp_audit`
+                // inside `root` may ever be removed (never `vendor` or user files).
+                if !dry_run && name == "tmp_audit" {
+                    if let (Ok(canon_root), Ok(canon_p)) =
+                        (fs::canonicalize(root), fs::canonicalize(&p))
+                    {
+                        if canon_p.starts_with(&canon_root) && fs::remove_dir_all(&canon_p).is_ok()
+                        {
+                            deleted = true;
+                        }
+                    }
                 }
                 findings.push(PurgeFinding {
                     path: p
@@ -115,21 +124,17 @@ fn scan_dir_for_purge(
             .replace('\\', "/");
         let sz = p.metadata().map(|m| m.len()).unwrap_or(0);
 
-        // 1. >50 MB dead artifact check (outside data/atlas_mmap & data/offline_cache gitignored runtime caches)
+        // 1. >50 MB dead artifact check (strictly read-only audit; never auto-deletes user/workspace files)
         if sz > 50 * 1024 * 1024
             && !rel.starts_with("data/atlas_mmap/")
             && !rel.starts_with("data/offline_cache/")
         {
             *oversized_count += 1;
-            let mut deleted = false;
-            if !dry_run && fs::remove_file(&p).is_ok() {
-                deleted = true;
-            }
             findings.push(PurgeFinding {
                 path: rel.clone(),
                 category: "OVERSIZED_ARTIFACT_GT_50MB".to_string(),
                 size_bytes: sz,
-                deleted,
+                deleted: false,
             });
         }
 
@@ -219,6 +224,186 @@ pub fn mcp_fleet_tools_manifest() -> Value {
     json!({ "tools": tools })
 }
 
+fn has_parent_traversal(path: &Path) -> bool {
+    path.components().any(|c| matches!(c, Component::ParentDir))
+}
+
+fn contains_sensitive_segment(path: &Path) -> bool {
+    path.components().any(|c| {
+        if let Component::Normal(os) = c {
+            let lower = os.to_string_lossy().to_ascii_lowercase();
+            matches!(
+                lower.as_str(),
+                ".git" | ".keystore" | ".env" | "daemon_session.token"
+            )
+        } else {
+            false
+        }
+    })
+}
+
+/// Validates that `raw_photo_path` contains no traversal (`..`), resides strictly inside
+/// `workspace_root` or `vault_dir` uploads, carries an image extension, and is `<= 16 MiB`.
+fn resolve_confined_photo_path(
+    workspace_root: &Path,
+    vault_dir: &Path,
+    raw_photo_path: &str,
+) -> Result<PathBuf, String> {
+    let trimmed = raw_photo_path.trim();
+    if trimmed.is_empty() || trimmed.contains('\0') {
+        return Err("PHOTO_PATH_INVALID: empty or NUL byte".to_string());
+    }
+    let candidate = Path::new(trimmed);
+    if has_parent_traversal(candidate) || contains_sensitive_segment(candidate) {
+        return Err(
+            "PHOTO_PATH_TRAVERSAL_BLOCKED: '..' or sensitive segment forbidden".to_string(),
+        );
+    }
+    let ext_ok = candidate
+        .extension()
+        .and_then(|s| s.to_str())
+        .is_some_and(|e| {
+            matches!(
+                e.to_ascii_lowercase().as_str(),
+                "png" | "jpg" | "jpeg" | "webp" | "bmp"
+            )
+        });
+    if !ext_ok {
+        return Err("PHOTO_PATH_EXTENSION_BLOCKED: only png/jpg/jpeg/webp/bmp allowed".to_string());
+    }
+
+    let joined = if candidate.is_absolute() {
+        candidate.to_path_buf()
+    } else {
+        workspace_root.join(candidate)
+    };
+    let canon_target = fs::canonicalize(&joined)
+        .map_err(|e| format!("PHOTO_READ_ERR:cannot resolve target ({e})"))?;
+    if contains_sensitive_segment(&canon_target) {
+        return Err("PHOTO_PATH_SENSITIVE_BLOCKED".to_string());
+    }
+
+    let allowed_roots: [PathBuf; 3] = [
+        workspace_root.join("data").join("uploads"),
+        vault_dir.to_path_buf(),
+        workspace_root.to_path_buf(),
+    ];
+    let within_allowed = allowed_roots.iter().any(|root| {
+        fs::canonicalize(root)
+            .ok()
+            .is_some_and(|canon_root| canon_target.starts_with(&canon_root))
+    });
+    if !within_allowed {
+        return Err(
+            "PHOTO_PATH_OUTSIDE_WORKSPACE: external absolute paths are prohibited".to_string(),
+        );
+    }
+
+    let meta = fs::metadata(&canon_target).map_err(|e| format!("PHOTO_READ_ERR:{e}"))?;
+    if !meta.is_file() || meta.len() > 16 * 1024 * 1024 {
+        return Err("PHOTO_SIZE_EXCEEDED_OR_NOT_FILE".to_string());
+    }
+    Ok(canon_target)
+}
+
+/// Validates and confines `inputParquet` (within workspace/vault) and `outputParquet`
+/// (strictly within `<workspace_root>/data/lakehouse_out`, `<workspace_root>/data/inbox/lakehouse`,
+/// or `<vault_dir>/lakehouse_out`) to prevent arbitrary file overwrite via DuckDB `COPY ... TO`.
+fn resolve_confined_lakehouse_paths(
+    workspace_root: &Path,
+    vault_dir: &Path,
+    raw_in: &str,
+    raw_out: &str,
+) -> Result<(PathBuf, PathBuf), String> {
+    let in_trim = raw_in.trim();
+    let out_trim = raw_out.trim();
+    if in_trim.is_empty()
+        || out_trim.is_empty()
+        || in_trim.contains('\0')
+        || out_trim.contains('\0')
+    {
+        return Err("LAKEHOUSE_PATH_INVALID".to_string());
+    }
+    let in_cand = Path::new(in_trim);
+    let out_cand = Path::new(out_trim);
+    if has_parent_traversal(in_cand)
+        || has_parent_traversal(out_cand)
+        || contains_sensitive_segment(in_cand)
+        || contains_sensitive_segment(out_cand)
+    {
+        return Err("LAKEHOUSE_PATH_TRAVERSAL_BLOCKED".to_string());
+    }
+
+    for (label, p) in [("INPUT", in_cand), ("OUTPUT", out_cand)] {
+        let is_pq = p
+            .extension()
+            .and_then(|s| s.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("parquet"));
+        if !is_pq {
+            return Err(format!("LAKEHOUSE_{label}_EXTENSION_MUST_BE_PARQUET"));
+        }
+    }
+
+    let in_joined = if in_cand.is_absolute() {
+        in_cand.to_path_buf()
+    } else {
+        workspace_root.join(in_cand)
+    };
+    let canon_in = fs::canonicalize(&in_joined)
+        .map_err(|_| format!("LAKEHOUSE_INPUT_PARQUET_NOT_FOUND:{}", in_joined.display()))?;
+    let in_allowed = [workspace_root.to_path_buf(), vault_dir.to_path_buf()]
+        .iter()
+        .any(|r| {
+            fs::canonicalize(r)
+                .ok()
+                .is_some_and(|cr| canon_in.starts_with(&cr))
+        });
+    if !in_allowed {
+        return Err("LAKEHOUSE_INPUT_OUTSIDE_WORKSPACE".to_string());
+    }
+
+    // Confine output strictly to dedicated lakehouse sandbox directories
+    let sandbox_dirs = [
+        workspace_root.join("data").join("lakehouse_out"),
+        workspace_root.join("data").join("inbox").join("lakehouse"),
+        vault_dir.join("lakehouse_out"),
+    ];
+    for sd in &sandbox_dirs {
+        let _ = fs::create_dir_all(sd);
+    }
+
+    let out_file_name = out_cand
+        .file_name()
+        .ok_or_else(|| "LAKEHOUSE_OUTPUT_MISSING_FILENAME".to_string())?;
+    let out_joined = if out_cand.is_absolute() {
+        out_cand.to_path_buf()
+    } else if out_cand.parent().is_none_or(|p| p.as_os_str().is_empty()) {
+        sandbox_dirs[0].join(out_file_name)
+    } else {
+        workspace_root.join(out_cand)
+    };
+
+    let out_parent = out_joined
+        .parent()
+        .ok_or_else(|| "LAKEHOUSE_OUTPUT_INVALID_PARENT".to_string())?;
+    let _ = fs::create_dir_all(out_parent);
+    let canon_out_parent =
+        fs::canonicalize(out_parent).map_err(|e| format!("LAKEHOUSE_OUTPUT_SANDBOX_ERR:{e}"))?;
+
+    let out_in_sandbox = sandbox_dirs.iter().any(|sd| {
+        fs::canonicalize(sd)
+            .ok()
+            .is_some_and(|canon_sd| canon_out_parent.starts_with(&canon_sd))
+    });
+    if !out_in_sandbox {
+        return Err(
+            "LAKEHOUSE_OUTPUT_OUTSIDE_SANDBOX: outputParquet must reside under data/lakehouse_out, data/inbox/lakehouse, or vault/lakehouse_out".to_string(),
+        );
+    }
+
+    Ok((canon_in, canon_out_parent.join(out_file_name)))
+}
+
 /// Executes any `caelus-mcp-nvidia-spark-core` / `caelus-mcp-fleet-forge` tool call deterministically.
 pub fn execute_fleet_mcp_tool(
     tool_name: &str,
@@ -226,6 +411,26 @@ pub fn execute_fleet_mcp_tool(
     workspace_root: &Path,
     vault_dir: &Path,
     vault_secret: &[u8],
+) -> Result<Value, String> {
+    execute_fleet_mcp_tool_with_vault(
+        tool_name,
+        args,
+        workspace_root,
+        vault_dir,
+        vault_secret,
+        None,
+    )
+}
+
+/// Executes any fleet MCP tool while reusing an already-open [`EmptyStartFleetVault`] (`Arc<Database>`)
+/// when invoked inside `caelus_daemon` so `redb` never raises `DatabaseAlreadyOpen`.
+pub fn execute_fleet_mcp_tool_with_vault(
+    tool_name: &str,
+    args: &Value,
+    workspace_root: &Path,
+    vault_dir: &Path,
+    vault_secret: &[u8],
+    existing_vault: Option<&EmptyStartFleetVault>,
 ) -> Result<Value, String> {
     let now_iso = chrono::Utc::now().to_rfc3339();
 
@@ -273,7 +478,8 @@ pub fn execute_fleet_mcp_tool(
 
             let photo_bytes = match args.get("photoPath").and_then(Value::as_str) {
                 Some(p) if !p.trim().is_empty() => {
-                    Some(fs::read(p).map_err(|e| format!("PHOTO_READ_ERR:{e}"))?)
+                    let safe_photo = resolve_confined_photo_path(workspace_root, vault_dir, p)?;
+                    Some(fs::read(&safe_photo).map_err(|e| format!("PHOTO_READ_ERR:{e}"))?)
                 }
                 _ => None,
             };
@@ -381,8 +587,6 @@ pub fn execute_fleet_mcp_tool(
             serde_json::to_value(&verdict).map_err(|e| e.to_string())
         }
         "upsert_company_profile" => {
-            let vault =
-                EmptyStartFleetVault::open(vault_dir, vault_secret).map_err(|e| e.to_string())?;
             let profile = CompanyProfile {
                 company_id: args
                     .get("companyId")
@@ -422,7 +626,16 @@ pub fn execute_fleet_mcp_tool(
                     .map(str::to_string),
                 created_at_iso: now_iso,
             };
-            let saved = vault.upsert_company(profile).map_err(|e| e.to_string())?;
+            let saved = match existing_vault {
+                Some(shared_vault) => shared_vault
+                    .upsert_company(profile)
+                    .map_err(|e| e.to_string())?,
+                None => {
+                    let vault = EmptyStartFleetVault::open(vault_dir, vault_secret)
+                        .map_err(|e| e.to_string())?;
+                    vault.upsert_company(profile).map_err(|e| e.to_string())?
+                }
+            };
             serde_json::to_value(&saved).map_err(|e| e.to_string())
         }
         "run_spark_rapids_ais_batch" => {
@@ -434,6 +647,8 @@ pub fn execute_fleet_mcp_tool(
                 .get("outputParquet")
                 .and_then(Value::as_str)
                 .ok_or("MISSING_outputParquet")?;
+            let (safe_in_pq, safe_out_pq) =
+                resolve_confined_lakehouse_paths(workspace_root, vault_dir, in_pq, out_pq)?;
             let enable_gpu = args
                 .get("enableRapidsGpu")
                 .and_then(Value::as_bool)
@@ -444,14 +659,27 @@ pub fn execute_fleet_mcp_tool(
                 .join("spark_rapids_ais_job.py");
             let res = run_spark_rapids_or_duckdb_ais_batch(
                 Some(&script),
-                Path::new(in_pq),
-                Path::new(out_pq),
+                &safe_in_pq,
+                &safe_out_pq,
                 enable_gpu,
             )?;
             serde_json::to_value(&res).map_err(|e| e.to_string())
         }
         "audit_and_purge_legacy_mocks" | "audit_legacy_mocks" => {
-            let dry_run = args.get("dryRun").and_then(Value::as_bool).unwrap_or(true);
+            // Default & standard MCP surface is strictly read-only (`dry_run = true`).
+            // File deletion requires explicit `CAELUS_MCP_ALLOW_PURGE=1` + `confirmPurge` token.
+            let requested_purge = args.get("dryRun").and_then(Value::as_bool) == Some(false);
+            let confirmed = args
+                .get("confirmPurge")
+                .and_then(Value::as_str)
+                .is_some_and(|t| t == "ALLOW_SANDBOX_PURGE")
+                && std::env::var("CAELUS_MCP_ALLOW_PURGE").as_deref() == Ok("1");
+            if requested_purge && !confirmed {
+                return Err(
+                    "MCP_PURGE_FORBIDDEN: destructive file purge is disabled on MCP surface (use dryRun: true)".to_string(),
+                );
+            }
+            let dry_run = !(requested_purge && confirmed);
             let rep = audit_and_purge_workspace(workspace_root, dry_run);
             serde_json::to_value(&rep).map_err(|e| e.to_string())
         }
@@ -517,7 +745,67 @@ mod tests {
         )
         .expect("mcp purge audit");
         assert_eq!(purge_res["passed"], json!(true));
+        assert_eq!(purge_res["dryRun"], json!(true));
 
+        // Destructive dryRun:false MUST be rejected on the MCP surface
+        assert!(execute_fleet_mcp_tool(
+            "audit_and_purge_legacy_mocks",
+            &json!({ "dryRun": false }),
+            root,
+            &tmp_vault,
+            b"MCP-SECRET",
+        )
+        .is_err());
+
+        // photoPath traversal (`..` or non-image Cargo.toml) MUST be blocked
+        assert!(execute_fleet_mcp_tool(
+            "forge_vessel_glb",
+            &json!({
+                "imoNumber": 9552070,
+                "hullArchetype": "HSC_CATAMARAN",
+                "loaMm": 88000,
+                "beamMm": 24000,
+                "draftMm": 3600,
+                "photoPath": "../Cargo.toml"
+            }),
+            root,
+            &tmp_vault,
+            b"MCP-SECRET",
+        )
+        .is_err());
+
+        // DuckDB COPY ... TO outside sandbox MUST be blocked
+        assert!(execute_fleet_mcp_tool(
+            "run_spark_rapids_ais_batch",
+            &json!({
+                "inputParquet": "Cargo.toml",
+                "outputParquet": "../evil.parquet"
+            }),
+            root,
+            &tmp_vault,
+            b"MCP-SECRET",
+        )
+        .is_err());
+
+        // Shared EmptyStartFleetVault handle upserts company concurrently without DatabaseAlreadyOpen
+        let open_vault = EmptyStartFleetVault::open(&tmp_vault, b"MCP-SECRET").expect("open vault");
+        let upsert_res = execute_fleet_mcp_tool_with_vault(
+            "upsert_company_profile",
+            &json!({
+                "companyId": "aegean-fast-lines",
+                "legalName": "Aegean Fast Ferries S.A.",
+                "brandColorHex": "#0A3D62",
+                "homePortUnLocode": "TRIZM"
+            }),
+            root,
+            &tmp_vault,
+            b"MCP-SECRET",
+            Some(&open_vault),
+        )
+        .expect("shared redb upsert");
+        assert_eq!(upsert_res["companyId"], json!("aegean-fast-lines"));
+
+        drop(open_vault);
         let _ = fs::remove_dir_all(&tmp_vault);
     }
 }

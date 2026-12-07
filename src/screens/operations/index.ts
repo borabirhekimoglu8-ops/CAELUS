@@ -5,6 +5,7 @@ import { ScheduleScreen } from './ScheduleScreen';
 import { PdaFdaScreen } from './PdaFdaScreen';
 import { DiversionScreen } from './DiversionScreen';
 import { DossierScreen } from './DossierScreen';
+import { NmeaBridgeScreen } from './NmeaBridgeScreen';
 import { LaytimeDemurrageDesk } from '../../ui/operations/LaytimeDemurrageDesk';
 import { laytimeBoardSection } from '../../engines/laytime/boardSection';
 import {
@@ -151,6 +152,13 @@ export const OPERATIONS_GROUP: ScreenGroup = {
           tabLabelTr: 'Sürastarya',
           focusRoles: ['operations_captain', 'compliance_class'],
           component: LaytimeDemurrageDesk,
+        },
+        {
+          id: 'nmea_bridge',
+          titleTr: 'Köprüüstü NMEA 0183 / 2000 ve AIS Anomali Denetimi',
+          tabLabelTr: 'NMEA ve AIS',
+          focusRoles: ['operations_captain'],
+          component: NmeaBridgeScreen,
         },
       ],
     },

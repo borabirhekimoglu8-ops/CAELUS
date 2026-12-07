@@ -10,8 +10,8 @@
 
 use caelus_core::diagnostics::{CaelusDiagnostic, DiagnosticEvent, ProvenanceEnvelope, Severity};
 use caelus_vault::{
-    ed25519_verify_verified, verified_blake2b_256, verified_sha256, LibcruxVerifiedVault,
-    VaultAeadAlgorithm,
+    ed25519_verify_verified, generate_random_nonce_96, verified_blake2b_256, verified_sha256,
+    LibcruxVerifiedVault, VaultAeadAlgorithm,
 };
 use serde::{Deserialize, Serialize};
 
@@ -66,9 +66,11 @@ impl VaultMerkleDagNode {
     }
 }
 
-/// Tamper-evident cryptographic local vault backed by `caelus_vault::LibcruxVerifiedVault`.
+/// Tamper-evident cryptographic local vault backed by `caelus_vault::LibcruxVerifiedVault`
+/// and a pinned trusted Ed25519 keyring (rejects self-asserted untrusted `signer_pubkey_hex`).
 pub struct HardenedCryptoVaultDag {
     inner: LibcruxVerifiedVault,
+    trusted_keyrings: Vec<[u8; 32]>,
     nodes: Vec<VaultMerkleDagNode>,
 }
 
@@ -76,6 +78,7 @@ impl Clone for HardenedCryptoVaultDag {
     fn clone(&self) -> Self {
         Self {
             inner: self.inner.clone_for_dst(),
+            trusted_keyrings: self.trusted_keyrings.clone(),
             nodes: self.nodes.clone(),
         }
     }
@@ -87,11 +90,13 @@ impl HardenedCryptoVaultDag {
     pub fn from_template_for_dst(template: &Self) -> Self {
         Self {
             inner: template.inner.clone_for_dst(),
+            trusted_keyrings: template.trusted_keyrings.clone(),
             nodes: Vec::new(),
         }
     }
 
-    /// Derives domain-separated AEAD & Ed25519 keys via **Argon2id** + F*-verified **HKDF-SHA256**.
+    /// Derives domain-separated AEAD & Ed25519 keys via OWASP **Argon2id** + F*-verified **HKDF-SHA256**,
+    /// pinning the vault's public key as the sole initial trusted Ed25519 signer.
     pub fn new_argon2id(
         passphrase: &[u8],
         salt_16: &[u8; 16],
@@ -104,11 +109,26 @@ impl HardenedCryptoVaultDag {
             VaultAeadAlgorithm::LibcruxChaCha20Poly1305,
         )
         .map_err(|_| "LIBCRUX_ARGON2ID_VAULT_INIT_FAILED")?;
+        let primary_pubkey = *inner.public_key_bytes();
 
         Ok(Self {
             inner,
+            trusted_keyrings: vec![primary_pubkey],
             nodes: Vec::new(),
         })
+    }
+
+    /// Registers an additional trusted Ed25519 public key (e.g. rotated peer pier key) into the keyring.
+    pub fn register_trusted_public_key(&mut self, pubkey: [u8; 32]) {
+        if !self.trusted_keyrings.contains(&pubkey) {
+            self.trusted_keyrings.push(pubkey);
+        }
+    }
+
+    /// Returns the pinned trusted Ed25519 public keys allowed to sign Merkle-DAG nodes.
+    #[must_use]
+    pub fn trusted_public_keys(&self) -> &[[u8; 32]] {
+        &self.trusted_keyrings
     }
 
     #[must_use]
@@ -139,8 +159,9 @@ impl HardenedCryptoVaultDag {
         &mut self.nodes
     }
 
-    /// Encrypts `plaintext` via F*-verified `libcrux` AEAD, computes F*-verified SHA-256 & BLAKE2b/BLAKE3
-    /// Merkle-DAG link, signs with F*-verified `libcrux_ed25519`, and seals [`ProvenanceEnvelope`].
+    /// Encrypts `plaintext` via F*-verified `libcrux` AEAD with a fresh 96-bit OS CSPRNG nonce,
+    /// computes F*-verified SHA-256 & BLAKE2b/BLAKE3 Merkle-DAG link, signs with F*-verified
+    /// `libcrux_ed25519`, and seals [`ProvenanceEnvelope`].
     pub fn append_signed_record(
         &mut self,
         record_id: impl Into<String>,
@@ -148,19 +169,34 @@ impl HardenedCryptoVaultDag {
         observed_at_iso: impl Into<String>,
         plaintext: &[u8],
     ) -> Result<VaultMerkleDagNode, &'static str> {
+        let nonce_bytes = generate_random_nonce_96().map_err(|_| "VAULT_CSPRNG_NONCE_FAILED")?;
+        self.append_signed_record_with_nonce(
+            record_id,
+            source_uri,
+            observed_at_iso,
+            plaintext,
+            &nonce_bytes,
+        )
+    }
+
+    /// Appends a signed record with an explicit 96-bit random nonce (used internally and by seeded DST replay).
+    pub fn append_signed_record_with_nonce(
+        &mut self,
+        record_id: impl Into<String>,
+        source_uri: impl Into<String>,
+        observed_at_iso: impl Into<String>,
+        plaintext: &[u8],
+        nonce_bytes: &[u8; 12],
+    ) -> Result<VaultMerkleDagNode, &'static str> {
         let record_id_s = record_id.into();
         let observed_iso_s = observed_at_iso.into();
         let seq = self.nodes.len() as u64;
         let parent = self.head_blake3();
 
-        let mut nonce_bytes = [0u8; 12];
-        nonce_bytes[0..4].copy_from_slice(&self.inner.public_key_bytes()[0..4]);
-        nonce_bytes[4..12].copy_from_slice(&seq.to_le_bytes());
-
         let aad = format!("{record_id_s}|{seq}|{parent}");
         let ciphertext = self
             .inner
-            .seal_with_explicit_nonce(&nonce_bytes, aad.as_bytes(), plaintext)
+            .seal_with_explicit_nonce(nonce_bytes, aad.as_bytes(), plaintext)
             .map_err(|_| "VAULT_LIBCRUX_AEAD_ENCRYPT_FAILED")?;
 
         let pt_sha256_bytes =
@@ -204,6 +240,7 @@ impl HardenedCryptoVaultDag {
 
     /// Verifies the entire BLAKE2b/BLAKE3 Merkle-DAG, F*-verified Ed25519 signatures, and AEAD tags.
     /// On ANY bit-flip or tamper (`DST F3`), halts immediately with `diag-vault-hash-tamper-detected`.
+    #[allow(clippy::result_large_err)]
     pub fn verify_all_and_decrypt(&self) -> Result<Vec<(String, Vec<u8>)>, DiagnosticEvent> {
         let mut expected_parent = DAG_GENESIS_BLAKE3.to_string();
         let mut out = Vec::with_capacity(self.nodes.len());
@@ -248,6 +285,12 @@ impl HardenedCryptoVaultDag {
                     "INVALID_PUBKEY_LEN".to_string(),
                 ));
             };
+            let Some(trusted_pk) = self.trusted_keyrings.iter().find(|k| *k == &pub_arr) else {
+                return Err(make_tamper_halt(
+                    hex::encode(self.inner.public_key_bytes()),
+                    format!("UNTRUSTED_SIGNER_PUBKEY:{}", node.signer_pubkey_hex),
+                ));
+            };
             let Ok(sig_bytes) = hex::decode(&node.ed25519_signature_hex) else {
                 return Err(make_tamper_halt(
                     node.node_blake3.clone(),
@@ -260,7 +303,7 @@ impl HardenedCryptoVaultDag {
                     "INVALID_SIG_LEN".to_string(),
                 ));
             };
-            if ed25519_verify_verified(&pub_arr, node.node_blake3.as_bytes(), &sig_arr).is_err() {
+            if ed25519_verify_verified(trusted_pk, node.node_blake3.as_bytes(), &sig_arr).is_err() {
                 return Err(make_tamper_halt(
                     node.ed25519_signature_hex.clone(),
                     "LIBCRUX_ED25519_VERIFY_FAILED".to_string(),
@@ -360,6 +403,55 @@ mod tests {
             .ok_or("expected tamper halt")?;
         assert_eq!(err.severity, Severity::FailClosedHalt);
         assert_eq!(err.diagnostic.i18n_key(), "diag-vault-hash-tamper-detected");
+        Ok(())
+    }
+
+    #[test]
+    fn restart_never_reuses_aead_nonce_and_rejects_untrusted_rogue_ed25519_signer(
+    ) -> Result<(), &'static str> {
+        let mut vault_boot1 = HardenedCryptoVaultDag::new_argon2id(
+            b"carbon-restart-nonce-safety",
+            b"CAELUS_SALT_9911",
+            &[0x33u8; 32],
+        )?;
+        let mut vault_boot2 = HardenedCryptoVaultDag::from_template_for_dst(&vault_boot1);
+
+        let n1 = vault_boot1.append_signed_record(
+            "M38:CTR-RESTART",
+            "USER_VAULT://inbox/contracts/r1.json",
+            "2026-12-07T12:00:00Z",
+            b"secret-payload-a",
+        )?;
+        let n2 = vault_boot2.append_signed_record(
+            "M38:CTR-RESTART",
+            "USER_VAULT://inbox/contracts/r1.json",
+            "2026-12-07T12:00:00Z",
+            b"secret-payload-b",
+        )?;
+        assert_ne!(
+            n1.nonce_hex, n2.nonce_hex,
+            "OS CSPRNG nonces MUST NOT repeat across vault restarts at seq=0"
+        );
+        assert_eq!(vault_boot1.trusted_public_keys().len(), 1);
+
+        // Rogue attacker replaces signer_pubkey_hex, recomputes node_blake3, and signs with rogue key
+        let rogue_seed = [0x99u8; 32];
+        let rogue_pk = caelus_vault::ed25519_public_from_seed(&rogue_seed);
+        {
+            let slot = &mut vault_boot1.nodes_mut_for_fault_injection()[0];
+            slot.signer_pubkey_hex = hex::encode(rogue_pk);
+            slot.node_blake3 = slot.compute_canonical_blake3();
+            let rogue_sig =
+                caelus_vault::ed25519_sign_verified(&rogue_seed, slot.node_blake3.as_bytes())
+                    .map_err(|_| "rogue sign failed")?;
+            slot.ed25519_signature_hex = hex::encode(rogue_sig);
+        }
+
+        let err = vault_boot1
+            .verify_all_and_decrypt()
+            .err()
+            .ok_or("untrusted rogue signer MUST be rejected by trusted keyring")?;
+        assert_eq!(err.severity, Severity::FailClosedHalt);
         Ok(())
     }
 }

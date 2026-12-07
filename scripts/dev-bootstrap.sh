@@ -40,15 +40,26 @@ else
   echo "[3/5] UYARI: gltfpack bulunamadı (npm install --legacy-peer-deps önerilir)."
 fi
 
-if curl -fsS --max-time 2 "http://127.0.0.1:${SYNC_PORT}/health" >/dev/null 2>&1; then
-  echo "[4/5] Yerel Sync servisi http://127.0.0.1:${SYNC_PORT} üzerinde aktif."
+if curl -fsS --max-time 2 "http://127.0.0.1:${SYNC_PORT}/api/health" >/dev/null 2>&1; then
+  echo "[4/5] Yerel caelus_daemon http://127.0.0.1:${SYNC_PORT} üzerinde aktif."
 else
-  if [ -f "$REPO_ROOT/server/sync-server.mjs" ] && [ "$DRY_RUN" -eq 0 ]; then
-    echo "[4/5] Yerel Sync servisi başlatılıyor (:${SYNC_PORT})..."
-    nohup node "$REPO_ROOT/server/sync-server.mjs" --port="$SYNC_PORT" >/tmp/caelus-sync.log 2>&1 &
+  DAEMON_BIN=""
+  if [ -x "$REPO_ROOT/target/release/caelus_daemon" ]; then
+    DAEMON_BIN="$REPO_ROOT/target/release/caelus_daemon"
+  elif [ -x "$REPO_ROOT/target/debug/caelus_daemon" ]; then
+    DAEMON_BIN="$REPO_ROOT/target/debug/caelus_daemon"
+  fi
+
+  if [ -n "$DAEMON_BIN" ] && [ "$DRY_RUN" -eq 0 ]; then
+    echo "[4/5] Yerel caelus_daemon başlatılıyor (127.0.0.1:${SYNC_PORT})..."
+    CAELUS_AIRGAP_STRICT=1 CAELUS_DAEMON_PORT="$SYNC_PORT" nohup "$DAEMON_BIN" >/tmp/caelus-daemon.log 2>&1 &
     sleep 1
+  elif command -v cargo >/dev/null 2>&1 && [ "$DRY_RUN" -eq 0 ]; then
+    echo "[4/5] caelus_daemon cargo üzerinden başlatılıyor (127.0.0.1:${SYNC_PORT})..."
+    CAELUS_AIRGAP_STRICT=1 CAELUS_DAEMON_PORT="$SYNC_PORT" nohup cargo run -p caelus_daemon --release >/tmp/caelus-daemon.log 2>&1 &
+    sleep 2
   else
-    echo "[4/5] Sync servisi çevrimdışı yerel modda çalışacak (:${SYNC_PORT} beklemede)."
+    echo "[4/5] caelus_daemon çevrimdışı yerel tarayıcı modunda çalışacak (:${SYNC_PORT} beklemede)."
   fi
 fi
 

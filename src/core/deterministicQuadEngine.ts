@@ -78,12 +78,13 @@ async function getHighsInstance(): Promise<any | null> {
   if (!cachedHighsPromise) {
     cachedHighsPromise = (async () => {
       try {
-        const mod: any = await import('highs');
+        const mod = await (import('highs') as Promise<any>);
         const loader = mod.default || mod;
-        const isBrowser = typeof window !== 'undefined' || typeof self !== 'undefined' && typeof process === 'undefined';
-        if (isBrowser) {
+        const isNode = typeof process !== 'undefined' && Boolean((process as any).versions?.node);
+        if (!isNode) {
+          const { default: highsWasmUrl } = await import('highs/runtime?url');
           return await loader({
-            locateFile: (file: string) => `/wasm/${file}`,
+            locateFile: () => highsWasmUrl,
           });
         }
         return await loader();

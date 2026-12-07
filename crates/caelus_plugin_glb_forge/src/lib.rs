@@ -120,7 +120,7 @@ fn extract_station_heights_from_rgba(
     let h = height as usize;
     let sky = [rgba[0], rgba[1], rgba[2]];
     let mut out = [0.58f32; 32];
-    for s in 0..32 {
+    for (s, out_s) in out.iter_mut().enumerate() {
         let ls = if flip_bow_z { 31 - s } else { s };
         let x = ((ls * w) / 32).min(w - 1);
         let mut top = h;
@@ -137,7 +137,7 @@ fn extract_station_heights_from_rgba(
             }
         }
         if bot > top {
-            out[s] = (((bot - top) as f32) / (h as f32) * 1.4).clamp(0.28, 1.0);
+            *out_s = (((bot - top) as f32) / (h as f32) * 1.4).clamp(0.28, 1.0);
         }
     }
     Ok(out)
@@ -162,12 +162,12 @@ fn build_watertight_wasi_glb(
     let mut positions: Vec<[f32; 3]> = Vec::with_capacity(stations * ring + 2);
     let mut uvs: Vec<[f32; 2]> = Vec::with_capacity(stations * ring + 2);
 
-    for s in 0..stations {
+    for (s, &st_h) in station_heights.iter().enumerate().take(stations) {
         let u = ((s + 1) as f32) / ((stations + 1) as f32);
         let z = -half_loa + u * loa_m;
         let taper = ((1.0 - u) / 0.35).clamp(0.10, 1.0).sqrt() * (u / 0.15).clamp(0.35, 1.0).sqrt();
         let b_loc = half_beam * taper;
-        let h_loc = max_super * station_heights[s];
+        let h_loc = max_super * st_h;
 
         for r in 0..ring {
             let theta = ((r as f32) / (ring as f32)) * 2.0 * PI;
@@ -264,13 +264,13 @@ fn build_watertight_wasi_glb(
         bin.extend_from_slice(&idx.to_le_bytes());
     }
     let idx_len = bin.len() - idx_off;
-    while bin.len() % 4 != 0 {
+    while !bin.len().is_multiple_of(4) {
         bin.push(0);
     }
     let img_off = bin.len();
     bin.extend_from_slice(&png_bytes);
     let img_len = png_bytes.len();
-    while bin.len() % 4 != 0 {
+    while !bin.len().is_multiple_of(4) {
         bin.push(0);
     }
 
@@ -309,7 +309,7 @@ fn build_watertight_wasi_glb(
         ]
     });
     let mut json_chunk = serde_json::to_vec(&doc).unwrap_or_default();
-    while json_chunk.len() % 4 != 0 {
+    while !json_chunk.len().is_multiple_of(4) {
         json_chunk.push(b' ');
     }
     let total = 12 + 8 + json_chunk.len() + 8 + bin.len();

@@ -81,6 +81,7 @@ pub struct M45ModuleSnapshot {
 
 /// Validates an entire UTF-8 CSV byte slice atomically against `schemas/m45_actual_voyage_csv_spec.json`.
 /// On ANY malformed/truncated line (`DST F2`), returns `Err(DiagnosticEvent)` with zero partial rows.
+#[allow(clippy::result_large_err)]
 pub fn parse_and_validate_m45_csv_atomic(
     raw_bytes: &[u8],
     source_uri: &str,

@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::io::Write;
+use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::Path;
 use std::time::Duration;
 
@@ -69,6 +70,184 @@ pub fn is_valid_uri(uri: &str) -> bool {
         || t.starts_with("http://")
         || t.starts_with("caelus://")
         || t.starts_with("urn:")
+}
+
+const DEFAULT_ALLOWED_HARVEST_HTTPS_HOSTS: &[&str] = &[
+    "www.fonasba.com",
+    "fonasba.com",
+    "www.bimco.org",
+    "bimco.org",
+    "gisis.imo.org",
+    "www.mpa.gov.sg",
+    "mlit.go.jp",
+    "www.emsa.europa.eu",
+    "emsa.europa.eu",
+];
+
+/// Returns `true` if `ip` belongs to ANY forbidden SSRF range (RFC1918 private, loopback `127.0.0.0/8` / `::1`,
+/// link-local / cloud metadata `169.254.0.0/16` / `169.254.169.254` / `fe80::/10`, CGNAT `100.64.0.0/10`,
+/// IPv6 ULA `fc00::/7`, unspecified, multicast, broadcast, documentation/reserved, or IPv4-mapped IPv6).
+#[must_use]
+pub fn is_forbidden_ssrf_ip(ip: IpAddr) -> bool {
+    let check_v4 = |v4: Ipv4Addr| -> bool {
+        let oct = v4.octets();
+        v4.is_loopback()
+            || v4.is_private()
+            || v4.is_link_local()
+            || v4.is_unspecified()
+            || v4.is_broadcast()
+            || v4.is_multicast()
+            || v4.is_documentation()
+            || oct[0] == 0
+            || (oct[0] == 100 && (oct[1] & 0xC0) == 64)
+            || (oct[0] == 192 && oct[1] == 0 && oct[2] == 0)
+            || (oct[0] == 198 && (oct[1] == 18 || oct[1] == 19))
+            || oct[0] >= 240
+    };
+
+    match ip {
+        IpAddr::V4(v4) => check_v4(v4),
+        IpAddr::V6(v6) => {
+            if let Some(mapped_v4) = v6.to_ipv4_mapped() {
+                return check_v4(mapped_v4);
+            }
+            let seg0 = v6.segments()[0];
+            v6.is_loopback()
+                || v6.is_unspecified()
+                || v6.is_multicast()
+                || (seg0 & 0xffc0) == 0xfe80
+                || (seg0 & 0xfe00) == 0xfc00
+                || (v6.segments()[0] == 0x2001 && v6.segments()[1] == 0x0db8)
+        }
+    }
+}
+
+fn is_host_in_harvest_allowlist(host_lower: &str) -> bool {
+    if DEFAULT_ALLOWED_HARVEST_HTTPS_HOSTS.contains(&host_lower) {
+        return true;
+    }
+    if let Ok(extra) = std::env::var("CAELUS_HARVEST_ALLOW_HOSTS") {
+        for item in extra.split(',') {
+            let clean = item.trim().to_ascii_lowercase();
+            if !clean.is_empty() && clean == host_lower {
+                return true;
+            }
+        }
+    }
+    false
+}
+
+/// Validates an outbound target URL against SSRF attacks:
+/// - Production strictly requires `https://` on port `443` targeting an allowlisted maritime registry domain.
+/// - Rejects all literal IPs, userinfo `@`, `localhost`/`.local`/`.internal`, RFC1918, loopback, link-local,
+///   and cloud metadata addresses (`169.254.169.254`, `::1`, `127.0.0.0/8`, `10.0.0.0/8`).
+/// - Resolves DNS and returns pinned `SocketAddr` so DNS rebinding is impossible.
+/// - Supports exact parent-process `CAELUS_HARVEST_TEST_LOOPBACK_ORIGIN` (`http://127.0.0.1:<port>`) pin for local ETag tests.
+pub async fn validate_outbound_https_url_ssrf_safe(
+    raw_url: &str,
+) -> Result<(String, Option<(String, SocketAddr)>), (u16, String)> {
+    let trimmed = raw_url.trim();
+    if trimmed.is_empty()
+        || trimmed.contains('\\')
+        || trimmed.chars().any(|c| c.is_control() || c.is_whitespace())
+    {
+        return Err((
+            400,
+            "SSRF_INVALID_URL: malformed URL characters".to_string(),
+        ));
+    }
+
+    if let Ok(pinned_origin) = std::env::var("CAELUS_HARVEST_TEST_LOOPBACK_ORIGIN") {
+        let pin = pinned_origin.trim().trim_end_matches('/');
+        if pin.starts_with("http://127.0.0.1:") {
+            let prefix_slash = format!("{pin}/");
+            if trimmed == pin || trimmed.starts_with(&prefix_slash) {
+                return Ok((trimmed.to_string(), None));
+            }
+        }
+    }
+
+    let Some(rest) = trimmed.strip_prefix("https://") else {
+        return Err((
+            403,
+            "SSRF_BLOCKED_SCHEME: only external https:// targets are permitted".to_string(),
+        ));
+    };
+
+    let authority_end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let authority = &rest[..authority_end];
+    if authority.is_empty() || authority.contains('@') {
+        return Err((
+            403,
+            "SSRF_BLOCKED_AUTHORITY: empty host or userinfo '@' is forbidden".to_string(),
+        ));
+    }
+    if authority.starts_with('[') || authority.contains(']') {
+        return Err((
+            403,
+            "SSRF_BLOCKED_IPV6_LITERAL: IPv6 literal targets are prohibited".to_string(),
+        ));
+    }
+
+    let (host_raw, port) = match authority.split_once(':') {
+        Some((h, p_str)) => {
+            let p: u16 = p_str
+                .parse()
+                .map_err(|_| (400, "SSRF_INVALID_PORT: invalid port".to_string()))?;
+            if p != 443 {
+                return Err((
+                    403,
+                    "SSRF_BLOCKED_PORT: only HTTPS port 443 is permitted".to_string(),
+                ));
+            }
+            (h, p)
+        }
+        None => (authority, 443u16),
+    };
+
+    let host = host_raw.trim_end_matches('.').to_ascii_lowercase();
+    if host.is_empty()
+        || host == "localhost"
+        || host.ends_with(".localhost")
+        || host.ends_with(".local")
+        || host.ends_with(".internal")
+        || host.parse::<IpAddr>().is_ok()
+        || host.chars().all(|c| c.is_ascii_digit() || c == '.')
+    {
+        return Err((
+            403,
+            format!("SSRF_BLOCKED_HOST: loopback, internal, or literal IP '{host}' is forbidden"),
+        ));
+    }
+
+    if !is_host_in_harvest_allowlist(&host) {
+        return Err((
+            403,
+            format!("SSRF_HOST_NOT_ALLOWLISTED: '{host}' is not in the approved HTTPS registry allowlist"),
+        ));
+    }
+
+    let resolved: Vec<SocketAddr> = tokio::net::lookup_host((host.as_str(), port))
+        .await
+        .map_err(|e| (502, format!("SSRF_DNS_RESOLUTION_FAILED: {e}")))?
+        .collect();
+    if resolved.is_empty() {
+        return Err((502, "SSRF_DNS_EMPTY: no DNS records returned".to_string()));
+    }
+    for addr in &resolved {
+        if is_forbidden_ssrf_ip(addr.ip()) {
+            return Err((
+                403,
+                format!(
+                    "SSRF_BLOCKED_RESOLVED_IP: '{}' resolved to forbidden private/loopback/metadata IP {}",
+                    host,
+                    addr.ip()
+                ),
+            ));
+        }
+    }
+
+    Ok((trimmed.to_string(), Some((host, resolved[0]))))
 }
 
 fn clean_opt_str(opt: &Option<String>) -> Option<String> {
@@ -656,16 +835,7 @@ impl WorldDb {
             ));
         }
 
-        let feed_url = req.feed_url.trim().to_string();
-        if !feed_url.starts_with("https://")
-            && !feed_url.starts_with("http://127.0.0.1")
-            && !feed_url.starts_with("http://localhost")
-        {
-            return Err((
-                400,
-                "INVALID_FEED_URL: Remote ingestion requires https:// (or local loopback test feed)".to_string(),
-            ));
-        }
+        let (feed_url, pinned_dns) = validate_outbound_https_url_ssrf_safe(&req.feed_url).await?;
 
         let cached_etag: Option<String> = {
             let conn = self.lock_conn().map_err(|e| (500, e))?;
@@ -679,8 +849,14 @@ impl WorldDb {
             .flatten()
         };
 
-        let client = reqwest::Client::builder()
+        let mut client_builder = reqwest::Client::builder()
             .timeout(Duration::from_secs(12))
+            .redirect(reqwest::redirect::Policy::none())
+            .no_proxy();
+        if let Some((ref host, verified_addr)) = pinned_dns {
+            client_builder = client_builder.resolve(host, verified_addr);
+        }
+        let client = client_builder
             .build()
             .map_err(|e| (500, format!("HTTP client init error: {e}")))?;
 

@@ -66,15 +66,18 @@ export function formatFluent(
   args?: Record<string, FluentVariable>
 ): string {
   const bcp = normalizeBcp47Locale(locale);
-  const bundle = FLUENT_BUNDLES[bcp];
-  const msg = bundle.getMessage(id) ?? FLUENT_BUNDLES['en-US'].getMessage(id);
+  const localeBundle = FLUENT_BUNDLES[bcp];
+  const fallbackBundle = FLUENT_BUNDLES['en-US'];
+  const localeMsg = localeBundle.getMessage(id);
+  const activeBundle = localeMsg && localeMsg.value ? localeBundle : fallbackBundle;
+  const msg = localeMsg && localeMsg.value ? localeMsg : fallbackBundle.getMessage(id);
   if (!msg || !msg.value) {
-    return FLUENT_BUNDLES[bcp].formatPattern(
-      FLUENT_BUNDLES[bcp].getMessage('status-no-data')!.value!
+    return localeBundle.formatPattern(
+      localeBundle.getMessage('status-no-data')!.value!
     );
   }
   const errors: Error[] = [];
-  const formatted = bundle.formatPattern(msg.value, args, errors);
+  const formatted = activeBundle.formatPattern(msg.value, args, errors);
   return formatted;
 }
 

@@ -4,13 +4,13 @@
 use aes_gcm::aead::{Aead, KeyInit, Payload};
 use aes_gcm::{Aes256Gcm, Key, Nonce};
 use blake3::derive_key;
+use caelus_vault::generate_random_nonce_96;
 use memmap2::{Mmap, MmapOptions};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fs::{self, File, OpenOptions};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 
 pub const VAULT_PAGE_PLAIN_BYTES: usize = 4_096;
 /// Header per disk page: `4B magic ("CVP1") + 4B used_len + 12B nonce + 4096B ciphertext + 16B GCM tag = 4132 bytes`.
@@ -18,8 +18,6 @@ pub const VAULT_DISK_PAGE_BYTES: usize = 4 + 4 + 12 + VAULT_PAGE_PLAIN_BYTES + 1
 const PAGE_MAGIC: &[u8; 4] = b"CVP1";
 const REF_PACK_MAGIC: &[u8; 8] = b"CAELUSRP";
 const KDF_DOMAIN: &str = "CAELUS-CARBON-AES256-GCM-PAGE-VAULT-V1";
-
-static NONCE_COUNTER: AtomicU64 = AtomicU64::new(1);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PageVaultError {
@@ -55,7 +53,6 @@ impl std::error::Error for PageVaultError {}
 pub struct Aes256GcmPageVault {
     path: PathBuf,
     cipher: Aes256Gcm,
-    salt_prefix: [u8; 4],
 }
 
 impl Aes256GcmPageVault {
@@ -79,24 +76,14 @@ impl Aes256GcmPageVault {
         let key = Key::<Aes256Gcm>::from_slice(&derived);
         let cipher = Aes256Gcm::new(key);
 
-        let pid_digest =
-            Sha256::digest(format!("{}:{}", std::process::id(), path.display()).as_bytes());
-        let mut salt_prefix = [0u8; 4];
-        salt_prefix.copy_from_slice(&pid_digest[0..4]);
-
         Ok(Self {
             path: path.to_path_buf(),
             cipher,
-            salt_prefix,
         })
     }
 
-    fn next_nonce(&self) -> [u8; 12] {
-        let ctr = NONCE_COUNTER.fetch_add(1, Ordering::Relaxed);
-        let mut n = [0u8; 12];
-        n[0..4].copy_from_slice(&self.salt_prefix);
-        n[4..12].copy_from_slice(&ctr.to_le_bytes());
-        n
+    fn next_nonce(&self) -> Result<[u8; 12], PageVaultError> {
+        generate_random_nonce_96().map_err(|e| PageVaultError::Io(e.to_string()))
     }
 
     /// Writes `plaintext` (`<= 4096` bytes) to `page_id` using AES-256-GCM authenticated with `page_id` AAD.
@@ -107,7 +94,7 @@ impl Aes256GcmPageVault {
         let mut padded = [0u8; VAULT_PAGE_PLAIN_BYTES];
         padded[..plaintext.len()].copy_from_slice(plaintext);
 
-        let nonce_bytes = self.next_nonce();
+        let nonce_bytes = self.next_nonce()?;
         let nonce = Nonce::from_slice(&nonce_bytes);
         let aad = page_id.to_le_bytes();
         let ciphertext = self

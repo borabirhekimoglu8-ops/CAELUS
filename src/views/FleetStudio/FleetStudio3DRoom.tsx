@@ -122,6 +122,11 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
   const hullPivotRef = useRef<THREE.Group | null>(null);
+  const sceneRef = useRef<THREE.Scene | null>(null);
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  const stageGroupRef = useRef<THREE.Group | null>(null);
+  const dirLightRef = useRef<THREE.DirectionalLight | null>(null);
+  const loadedGlbKeyRef = useRef<string | null>(null);
   const renderCtrlRef = useRef<OnDemandRenderController>(new OnDemandRenderController(550));
   const parquetInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -154,16 +159,15 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
     }
   }, [flipBowZ]);
 
-  // Single WebGL Architectural White Cyclorama Studio Scene
+  // Single WebGL Architectural White Cyclorama Studio Scene (mounted once per room)
   useEffect(() => {
     const container = mountRef.current;
-    if (!container || !glbBuffer) return;
+    if (!container) return;
 
     const isJsdom =
       typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
     if (isJsdom) return;
 
-    let cancelled = false;
     let rafId = 0;
     let renderer: THREE.WebGLRenderer | null = null;
     let controls: OrbitControls | null = null;
@@ -171,11 +175,15 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
     const scene = new THREE.Scene();
 
     const cleanup = () => {
-      cancelled = true;
       cancelAnimationFrame(rafId);
       cameraRef.current = null;
       controlsRef.current = null;
       hullPivotRef.current = null;
+      stageGroupRef.current = null;
+      dirLightRef.current = null;
+      sceneRef.current = null;
+      rendererRef.current = null;
+      loadedGlbKeyRef.current = null;
       controls?.dispose();
       envRT?.dispose();
       disposeObject3DRecursive(scene);
@@ -190,6 +198,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       const width = Math.max(320, container.clientWidth);
       const height = Math.max(280, container.clientHeight);
       renderer = sharedWebGLRenderer.acquire(container, 'fleet-studio-3d-room');
+      rendererRef.current = renderer;
       renderer.setPixelRatio(clampDpr());
       renderer.setSize(width, height, false);
       renderer.shadowMap.enabled = true;
@@ -199,6 +208,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
 
       // Synchronized Deep Maritime Obsidian Studio Stage (#091121)
       scene.background = new THREE.Color('#091121');
+      sceneRef.current = scene;
 
       const pmrem = new THREE.PMREMGenerator(renderer);
       const roomEnv = new RoomEnvironment();
@@ -212,86 +222,23 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       scene.add(hemi);
 
       const dirLight = new THREE.DirectionalLight('#F8FAFC', 1.35);
-      dirLight.position.set(effLoa * 0.9, effLoa * 1.1, effLoa * 0.65);
+      dirLight.position.set(65, 80, 48);
       dirLight.castShadow = true;
       dirLight.shadow.mapSize.set(1024, 1024);
-      const sSpan = Math.max(40, effLoa * 0.85);
-      dirLight.shadow.camera.left = -sSpan;
-      dirLight.shadow.camera.right = sSpan;
-      dirLight.shadow.camera.top = sSpan;
-      dirLight.shadow.camera.bottom = -sSpan;
+      dirLight.shadow.camera.left = -60;
+      dirLight.shadow.camera.right = 60;
+      dirLight.shadow.camera.top = 60;
+      dirLight.shadow.camera.bottom = -60;
       scene.add(dirLight);
+      dirLightRef.current = dirLight;
 
-      // Subtle Waterline Grid + Shadow Catcher at Keel/UKC Depth
-      const gridSpan = Math.max(120, effLoa * 2.2);
-      const grid = new THREE.GridHelper(gridSpan, 32, '#38BDF8', '#1E3A5F');
-      grid.position.y = -effDraft;
-      scene.add(grid);
+      const stageGroup = new THREE.Group();
+      stageGroup.name = 'STUDIO_STAGE_OVERLAYS';
+      scene.add(stageGroup);
+      stageGroupRef.current = stageGroup;
 
-      const shadowFloorGeo = new THREE.PlaneGeometry(gridSpan, gridSpan);
-      const shadowFloorMat = new THREE.ShadowMaterial({ opacity: 0.12 });
-      const shadowFloor = new THREE.Mesh(shadowFloorGeo, shadowFloorMat);
-      shadowFloor.rotation.x = -Math.PI / 2;
-      shadowFloor.position.y = -effDraft + 0.02;
-      shadowFloor.receiveShadow = true;
-      scene.add(shadowFloor);
-
-      // Translucent Waterline (Z = 0 / y = 0.00 m) Reference Plane
-      const wlGeo = new THREE.CircleGeometry(Math.max(24, effLoa * 0.72), 72);
-      const wlMat = new THREE.MeshBasicMaterial({
-        color: '#0369A1',
-        transparent: true,
-        opacity: 0.08,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      });
-      const wlPlane = new THREE.Mesh(wlGeo, wlMat);
-      wlPlane.rotation.x = -Math.PI / 2;
-      wlPlane.position.y = 0;
-      wlPlane.name = 'WATERLINE_Z0_PLANE';
-      scene.add(wlPlane);
-
-      // Translucent UKC Clearance Safety Plane (keel - requiredUkc)
-      const ukcGeo = new THREE.PlaneGeometry(effLoa * 1.25, effBeam * 2.4);
-      const ukcMat = new THREE.MeshBasicMaterial({
-        color: formalGate.status === 'CLEARED' ? '#047857' : '#B91C1C',
-        transparent: true,
-        opacity: 0.07,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      });
-      const ukcPlane = new THREE.Mesh(ukcGeo, ukcMat);
-      ukcPlane.rotation.x = -Math.PI / 2;
-      ukcPlane.position.y = -(effDraft + formalGate.requiredUkcMeters);
-      ukcPlane.name = 'UKC_CLEARANCE_PLANE';
-      scene.add(ukcPlane);
-
-      // Crisp 3D Hairline Dimension Callout Lines (LOA, Beam, Draft)
-      const dimMat = new THREE.LineBasicMaterial({ color: '#312E81' });
-      const loaY = -effDraft - 0.35;
-      const loaZ = effBeam * 0.68;
-      const loaPts = [
-        new THREE.Vector3(-effLoa * 0.5, loaY, loaZ),
-        new THREE.Vector3(effLoa * 0.5, loaY, loaZ),
-      ];
-      scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(loaPts), dimMat));
-
-      const beamX = effLoa * 0.58;
-      const beamPts = [
-        new THREE.Vector3(beamX, 0.05, -effBeam * 0.5),
-        new THREE.Vector3(beamX, 0.05, effBeam * 0.5),
-      ];
-      scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(beamPts), dimMat));
-
-      const draftPts = [
-        new THREE.Vector3(effLoa * 0.54, 0, effBeam * 0.56),
-        new THREE.Vector3(effLoa * 0.54, -effDraft, effBeam * 0.56),
-      ];
-      scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(draftPts), dimMat));
-
-      // Perspective Camera + Damped 360° Orbit Controls
-      const cam = new THREE.PerspectiveCamera(36, width / height, 0.25, Math.max(2400, effLoa * 28));
-      const initCam = computeStudioCameraPresetPosition(activePreset, effLoa, effDraft);
+      const cam = new THREE.PerspectiveCamera(36, width / height, 0.25, 2400);
+      const initCam = computeStudioCameraPresetPosition('iso', 72, 3.2);
       cam.position.set(initCam.pos[0], initCam.pos[1], initCam.pos[2]);
       cameraRef.current = cam;
 
@@ -299,8 +246,8 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       controls.enableDamping = true;
       controls.dampingFactor = 0.07;
       controls.maxPolarAngle = Math.PI * 0.88;
-      controls.minDistance = Math.max(12, effLoa * 0.38);
-      controls.maxDistance = Math.max(140, effLoa * 5.2);
+      controls.minDistance = 28;
+      controls.maxDistance = 375;
       controls.target.set(initCam.target[0], initCam.target[1], initCam.target[2]);
       controls.addEventListener('change', () => renderCtrlRef.current.markDirty());
       controlsRef.current = controls;
@@ -310,82 +257,6 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       hullPivot.rotation.y = flipBowZ ? Math.PI : 0;
       scene.add(hullPivot);
       hullPivotRef.current = hullPivot;
-
-      // Subtle Brand Color Hull Waterline Decal Band
-      const stripeGeo = new THREE.RingGeometry(effLoa * 0.56, effLoa * 0.575, 64);
-      const stripeMat = new THREE.MeshBasicMaterial({
-        color: brandColorHex || '#312E81',
-        transparent: true,
-        opacity: 0.45,
-        side: THREE.DoubleSide,
-      });
-      const brandRing = new THREE.Mesh(stripeGeo, stripeMat);
-      brandRing.rotation.x = -Math.PI / 2;
-      brandRing.position.y = 0.01;
-      scene.add(brandRing);
-
-      // Decode & Mount Forged / Uploaded `.GLB` (Meshopt + KTX2 safe)
-      const hullCat = hullArchetypeToVesselCategory(hullArchetype);
-      const classId = vesselClassIdFromHullCategory(hullCat);
-      const classKey = vesselClassKeyFromId(classId);
-      const lruKey = `studio:${imo || 'draft'}:${glbSha256.slice(0, 12)}`;
-
-      neonGlbManager
-        .decodeAndCacheGlbBuffer(
-          lruKey,
-          classKey,
-          classId,
-          `/assets/models/${classKey}.glb`,
-          glbBuffer.slice(0),
-          renderer
-        )
-        .then((entry) => {
-          if (cancelled || !renderer) return;
-          const instance = neonGlbManager.instantiateCachedScene(entry);
-          instance.traverse((obj) => {
-            if (obj.name === 'LOD1' || obj.name === 'LOD2' || obj.name.includes('LOD2')) {
-              obj.visible = false;
-            }
-            if ((obj as THREE.Mesh).isMesh) {
-              const mesh = obj as THREE.Mesh;
-              mesh.castShadow = true;
-              mesh.receiveShadow = true;
-              // Propagate company brand color softly to hull/funnel accents
-              if (
-                (obj.name.includes('FUNNEL') || obj.name.includes('HULL')) &&
-                mesh.material &&
-                !Array.isArray(mesh.material) &&
-                (mesh.material as THREE.MeshStandardMaterial).color &&
-                !(mesh.material as THREE.MeshStandardMaterial).map
-              ) {
-                const clonedMat = (mesh.material as THREE.MeshStandardMaterial).clone();
-                if (obj.name.includes('FUNNEL')) {
-                  clonedMat.color.set(brandColorHex || '#312E81');
-                }
-                mesh.material = clonedMat;
-              }
-            }
-          });
-          seatVesselAtWaterline(instance, effLoa, effDraft);
-          hullPivot.add(instance);
-          renderCtrlRef.current.markDirty();
-          neonGlbManager.updateTelemetry(
-            { activeLodCounts: { tier0: 1, tier1: 0, tier2: 0 } },
-            renderer
-          );
-        })
-        .catch(() => {
-          if (cancelled) return;
-          const fallback = createSafeSilhouetteFallbackGroup(
-            classKey,
-            effLoa,
-            effBeam,
-            effDraft,
-            'YEDEK SİLUET'
-          );
-          hullPivot.add(fallback);
-          renderCtrlRef.current.markDirty();
-        });
 
       const onResize = () => {
         if (!renderer || !container) return;
@@ -418,6 +289,216 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       releaseBudget();
       return;
     }
+  }, []);
+
+  // Debounced stage overlay & vessel mesh synchronization without destroying renderer/PMREM
+  useEffect(() => {
+    const renderer = rendererRef.current;
+    const stageGroup = stageGroupRef.current;
+    const hullPivot = hullPivotRef.current;
+    const cam = cameraRef.current;
+    const ctrl = controlsRef.current;
+    const dirLight = dirLightRef.current;
+    if (!renderer || !stageGroup || !hullPivot || !cam || !ctrl || !glbBuffer) return;
+
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      if (cancelled) return;
+
+      if (dirLight) {
+        dirLight.position.set(effLoa * 0.9, effLoa * 1.1, effLoa * 0.65);
+        const sSpan = Math.max(40, effLoa * 0.85);
+        dirLight.shadow.camera.left = -sSpan;
+        dirLight.shadow.camera.right = sSpan;
+        dirLight.shadow.camera.top = sSpan;
+        dirLight.shadow.camera.bottom = -sSpan;
+        dirLight.shadow.camera.updateProjectionMatrix();
+      }
+
+      disposeObject3DRecursive(stageGroup);
+      stageGroup.clear();
+
+      // Subtle Waterline Grid + Shadow Catcher at Keel/UKC Depth
+      const gridSpan = Math.max(120, effLoa * 2.2);
+      const grid = new THREE.GridHelper(gridSpan, 32, '#38BDF8', '#1E3A5F');
+      grid.position.y = -effDraft;
+      stageGroup.add(grid);
+
+      const shadowFloorGeo = new THREE.PlaneGeometry(gridSpan, gridSpan);
+      const shadowFloorMat = new THREE.ShadowMaterial({ opacity: 0.12 });
+      const shadowFloor = new THREE.Mesh(shadowFloorGeo, shadowFloorMat);
+      shadowFloor.rotation.x = -Math.PI / 2;
+      shadowFloor.position.y = -effDraft + 0.02;
+      shadowFloor.receiveShadow = true;
+      stageGroup.add(shadowFloor);
+
+      // Translucent Waterline (Z = 0 / y = 0.00 m) Reference Plane
+      const wlGeo = new THREE.CircleGeometry(Math.max(24, effLoa * 0.72), 72);
+      const wlMat = new THREE.MeshBasicMaterial({
+        color: '#0369A1',
+        transparent: true,
+        opacity: 0.08,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const wlPlane = new THREE.Mesh(wlGeo, wlMat);
+      wlPlane.rotation.x = -Math.PI / 2;
+      wlPlane.position.y = 0;
+      wlPlane.name = 'WATERLINE_Z0_PLANE';
+      stageGroup.add(wlPlane);
+
+      // Translucent UKC Clearance Safety Plane (keel - requiredUkc)
+      const ukcGeo = new THREE.PlaneGeometry(effLoa * 1.25, effBeam * 2.4);
+      const ukcMat = new THREE.MeshBasicMaterial({
+        color: formalGate.status === 'CLEARED' ? '#047857' : '#B91C1C',
+        transparent: true,
+        opacity: 0.07,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const ukcPlane = new THREE.Mesh(ukcGeo, ukcMat);
+      ukcPlane.rotation.x = -Math.PI / 2;
+      ukcPlane.position.y = -(effDraft + formalGate.requiredUkcMeters);
+      ukcPlane.name = 'UKC_CLEARANCE_PLANE';
+      stageGroup.add(ukcPlane);
+
+      // Crisp 3D Hairline Dimension Callout Lines (LOA, Beam, Draft)
+      const dimMat = new THREE.LineBasicMaterial({ color: '#312E81' });
+      const loaY = -effDraft - 0.35;
+      const loaZ = effBeam * 0.68;
+      stageGroup.add(
+        new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(-effLoa * 0.5, loaY, loaZ),
+            new THREE.Vector3(effLoa * 0.5, loaY, loaZ),
+          ]),
+          dimMat
+        )
+      );
+
+      const beamX = effLoa * 0.58;
+      stageGroup.add(
+        new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(beamX, 0.05, -effBeam * 0.5),
+            new THREE.Vector3(beamX, 0.05, effBeam * 0.5),
+          ]),
+          dimMat
+        )
+      );
+
+      stageGroup.add(
+        new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(effLoa * 0.54, 0, effBeam * 0.56),
+            new THREE.Vector3(effLoa * 0.54, -effDraft, effBeam * 0.56),
+          ]),
+          dimMat
+        )
+      );
+
+      // Subtle Brand Color Hull Waterline Decal Band
+      const stripeGeo = new THREE.RingGeometry(effLoa * 0.56, effLoa * 0.575, 64);
+      const stripeMat = new THREE.MeshBasicMaterial({
+        color: brandColorHex || '#312E81',
+        transparent: true,
+        opacity: 0.45,
+        side: THREE.DoubleSide,
+      });
+      const brandRing = new THREE.Mesh(stripeGeo, stripeMat);
+      brandRing.rotation.x = -Math.PI / 2;
+      brandRing.position.y = 0.01;
+      stageGroup.add(brandRing);
+
+      cam.far = Math.max(2400, effLoa * 28);
+      cam.updateProjectionMatrix();
+      ctrl.minDistance = Math.max(12, effLoa * 0.38);
+      ctrl.maxDistance = Math.max(140, effLoa * 5.2);
+      const nextCam = computeStudioCameraPresetPosition(activePreset, effLoa, effDraft);
+      ctrl.target.set(nextCam.target[0], nextCam.target[1], nextCam.target[2]);
+      ctrl.update();
+
+      const hullCat = hullArchetypeToVesselCategory(hullArchetype);
+      const classId = vesselClassIdFromHullCategory(hullCat);
+      const classKey = vesselClassKeyFromId(classId);
+      const lruKey = `studio:${imo || 'draft'}:${glbSha256.slice(0, 12)}`;
+      const fullMeshKey = `${lruKey}:${classKey}:${brandColorHex}`;
+
+      if (loadedGlbKeyRef.current === fullMeshKey && hullPivot.children.length > 0) {
+        hullPivot.children.forEach((child) => {
+          seatVesselAtWaterline(child, effLoa, effDraft);
+        });
+        renderCtrlRef.current.markDirty();
+        return;
+      }
+
+      neonGlbManager
+        .decodeAndCacheGlbBuffer(
+          lruKey,
+          classKey,
+          classId,
+          `/assets/models/${classKey}.glb`,
+          glbBuffer.slice(0),
+          renderer
+        )
+        .then((entry) => {
+          if (cancelled) return;
+          disposeObject3DRecursive(hullPivot);
+          hullPivot.clear();
+          const instance = neonGlbManager.instantiateCachedScene(entry);
+          instance.traverse((obj) => {
+            if (obj.name === 'LOD1' || obj.name === 'LOD2' || obj.name.includes('LOD2')) {
+              obj.visible = false;
+            }
+            if ((obj as THREE.Mesh).isMesh) {
+              const mesh = obj as THREE.Mesh;
+              mesh.castShadow = true;
+              mesh.receiveShadow = true;
+              if (
+                (obj.name.includes('FUNNEL') || obj.name.includes('HULL')) &&
+                mesh.material &&
+                !Array.isArray(mesh.material) &&
+                (mesh.material as THREE.MeshStandardMaterial).color &&
+                !(mesh.material as THREE.MeshStandardMaterial).map
+              ) {
+                const clonedMat = (mesh.material as THREE.MeshStandardMaterial).clone();
+                if (obj.name.includes('FUNNEL')) {
+                  clonedMat.color.set(brandColorHex || '#312E81');
+                }
+                mesh.material = clonedMat;
+              }
+            }
+          });
+          seatVesselAtWaterline(instance, effLoa, effDraft);
+          hullPivot.add(instance);
+          loadedGlbKeyRef.current = fullMeshKey;
+          renderCtrlRef.current.markDirty();
+          neonGlbManager.updateTelemetry(
+            { activeLodCounts: { tier0: 1, tier1: 0, tier2: 0 } },
+            renderer
+          );
+        })
+        .catch(() => {
+          if (cancelled) return;
+          disposeObject3DRecursive(hullPivot);
+          hullPivot.clear();
+          const fallback = createSafeSilhouetteFallbackGroup(
+            classKey,
+            effLoa,
+            effBeam,
+            effDraft,
+            'YEDEK SİLUET'
+          );
+          hullPivot.add(fallback);
+          loadedGlbKeyRef.current = null;
+          renderCtrlRef.current.markDirty();
+        });
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [
     glbBuffer,
     glbSha256,

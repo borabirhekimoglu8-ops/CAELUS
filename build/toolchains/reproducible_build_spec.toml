@@ -2,7 +2,7 @@
 # Zig is used EXCLUSIVELY as a deterministic C/C++ cross-compiler (`zig cc`) via cargo-zigbuild.
 
 [toolchain]
-rust_channel = "1.94.0"
+rust_channel = "1.95.0"
 zig_version = "0.13.0"
 cargo_zigbuild_version = "0.19.5"
 cargo_cyclonedx_version = "0.5.10"

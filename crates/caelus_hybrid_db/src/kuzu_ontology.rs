@@ -1,4 +1,8 @@
-//! Kuzu Maritime Ontology & Polymorphic Sanctions Graph Engine (`schemas/kuzu_ontology.cypher`).
+//! In-Memory Cypher-Schema Maritime Property-Graph & Sanctions Engine (`schemas/kuzu_ontology.cypher`).
+//!
+//! Architecture Note: Pure-Rust in-memory typed property graph validated 1:1 against the
+//! `schemas/kuzu_ontology.cypher` DDL and persisted atomically as deterministic JSON snapshots
+//! (zero external C++ `libkuzu` native runtime dependency).
 //!
 //! Enforces:
 //! - Exact schema DDL conformance against `schemas/kuzu_ontology.cypher` (7 Node tables, 8 Rel tables).
@@ -24,6 +28,7 @@ use std::path::Path;
 use uuid::Uuid;
 
 pub const KUZU_ONTOLOGY_CYPHER_DDL: &str = include_str!("../../../schemas/kuzu_ontology.cypher");
+pub const ONTOLOGY_BACKEND_ID: &str = "PURE_RUST_IN_MEMORY_CYPHER_DDL_JSON_SNAPSHOT";
 
 pub const EXPECTED_NODE_TABLES: &[&str] = &[
     "Country",
@@ -296,7 +301,8 @@ pub fn validate_kuzu_cypher_ddl(cypher_text: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Deterministic Kuzu Ontology & Sanctions Property Graph Store.
+/// Deterministic Pure-Rust In-Memory Cypher-DDL Ontology & Sanctions Property Graph Store
+/// (validated 1:1 against `schemas/kuzu_ontology.cypher` and persisted atomically as JSON snapshots).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct KuzuOntologyGraph {
     pub countries: BTreeMap<Uuid, CountryNode>,

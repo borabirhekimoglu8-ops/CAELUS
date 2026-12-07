@@ -129,11 +129,11 @@ export const UniversalDropOverlay: React.FC<UniversalDropOverlayProps> = ({
           className="no-print"
           style={{
             position: 'fixed',
-            bottom: '70px',
+            bottom: '74px',
             right: '18px',
             width: '348px',
             maxWidth: 'calc(100vw - 36px)',
-            zIndex: 48,
+            zIndex: 60,
             background: 'rgba(15, 25, 45, 0.92)',
             backdropFilter: 'blur(12px)',
             border: '1px solid var(--caelus-border-strong)',

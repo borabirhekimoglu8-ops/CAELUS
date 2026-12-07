@@ -4,7 +4,6 @@
  */
 
 import { EXTMeshoptCompression } from '@gltf-transform/extensions';
-import { quantize } from '@gltf-transform/functions';
 import { isValidImoCheckDigit } from './vessel';
 import {
   hullArchetypeHydrodynamics,
@@ -21,6 +20,7 @@ import {
 } from './fleetStudioTypes';
 import type { CaelusDiagnosticPayload } from '../i18n/fluentEngine';
 import { createSimClock, sha256HexSync } from '../core/provenance';
+import { resolveDaemonAuthHeaders } from '../core/daemonBridgeClient';
 import {
   synthesizeVesselGlbFromPhoto,
   type NavalHullClass,
@@ -688,6 +688,7 @@ export async function forgeVesselGlb(
 
   const res = await fetch(`${daemonBase}/api/fleet/forge-glb`, {
     method: 'POST',
+    headers: resolveDaemonAuthHeaders(),
     body: form,
   });
   if (!res.ok) {
@@ -752,7 +753,6 @@ async function finalizeGlbWithMeshoptAndBow(
         }
       }
     }
-    await doc.transform(quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12 }));
     doc
       .createExtension(EXTMeshoptCompression)
       .setRequired(true)
@@ -864,6 +864,7 @@ export async function forgeVesselAdaptive(
 
       const res = await fetch(`${daemonBase}/api/fleet/forge-glb`, {
         method: 'POST',
+        headers: resolveDaemonAuthHeaders(),
         body: form,
         signal: ctrl.signal,
       });

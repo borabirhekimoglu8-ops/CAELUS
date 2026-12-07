@@ -1,6 +1,4 @@
 import TurndownService from 'turndown';
-import * as XLSX from 'xlsx';
-import mammoth from 'mammoth';
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import type { QuadCoreEvaluationBundle } from '../core/deterministicQuadEngine';
@@ -93,29 +91,93 @@ export async function convertDocumentToMarkdown(file: File): Promise<string> {
 
   if (ext === 'docx') {
     const ab = await file.arrayBuffer();
-    const res = await mammoth.convertToHtml({ arrayBuffer: ab });
+    const mammothMod: any = await import('mammoth');
+    const mammothApi = mammothMod.default ?? mammothMod;
+    const res = await mammothApi.convertToHtml({ arrayBuffer: ab });
     const td = new TurndownService({ headingStyle: 'atx' });
     const md = td.turndown(res.value || '');
     return `# ${file.name}\n\n${md.trim()}`;
   }
 
-  if (ext === 'xlsx' || ext === 'xls' || ext === 'csv') {
+  if (ext === 'csv') {
+    const text = await readFileTextSafe(file);
+    const lines = text
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
+    if (lines.length === 0) return `# ${file.name}\n\nBoş CSV dosyası.`;
+    const parseCsvLine = (line: string): string[] => {
+      const cells: string[] = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < line.length; i += 1) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQuotes && line[i + 1] === '"') {
+            cur += '"';
+            i += 1;
+          } else {
+            inQuotes = !inQuotes;
+          }
+        } else if ((ch === ',' || ch === ';') && !inQuotes) {
+          cells.push(cur.trim());
+          cur = '';
+        } else {
+          cur += ch;
+        }
+      }
+      cells.push(cur.trim());
+      return cells;
+    };
+    const headers = parseCsvLine(lines[0]).map((c) => c || 'Sütun');
+    const sections: string[] = [
+      `# ${file.name}`,
+      `\n## Sayfa: CSV\n`,
+      `| ${headers.join(' | ')} |`,
+      `| ${headers.map(() => '---').join(' | ')} |`,
+    ];
+    for (const line of lines.slice(1, 40)) {
+      const r = parseCsvLine(line);
+      const cells = headers.map((_, idx) => String(r[idx] ?? '').replace(/\|/g, '/').trim());
+      sections.push(`| ${cells.join(' | ')} |`);
+    }
+    return sections.join('\n');
+  }
+
+  if (ext === 'xlsx' || ext === 'xls') {
     const ab = await file.arrayBuffer();
-    const wb = XLSX.read(ab, { type: 'array' });
+    const ExcelMod: any = await import('exceljs');
+    const WorkbookCtor = ExcelMod.Workbook ?? ExcelMod.default?.Workbook;
+    const wb = new WorkbookCtor();
+    await wb.xlsx.load(ab);
     const sections: string[] = [`# ${file.name}`];
-    for (const sheetName of wb.SheetNames) {
-      const sheet = wb.Sheets[sheetName];
-      const rows: any[][] = XLSX.utils.sheet_to_json(sheet, { header: 1 });
-      if (rows.length === 0) continue;
-      sections.push(`\n## Sayfa: ${sheetName}\n`);
-      const headers = (rows[0] || []).map((c) => String(c ?? '').trim() || 'Sütun');
+    wb.eachSheet((sheet: any) => {
+      const rows: string[][] = [];
+      sheet.eachRow((row: any) => {
+        if (rows.length >= 40) return;
+        const vals: string[] = [];
+        const rawVals = Array.isArray(row.values) ? row.values.slice(1) : [];
+        for (const v of rawVals) {
+          if (v && typeof v === 'object' && 'result' in v) {
+            vals.push(String(v.result ?? '').trim());
+          } else if (v && typeof v === 'object' && 'text' in v) {
+            vals.push(String(v.text ?? '').trim());
+          } else {
+            vals.push(String(v ?? '').trim());
+          }
+        }
+        rows.push(vals);
+      });
+      if (rows.length === 0) return;
+      sections.push(`\n## Sayfa: ${sheet.name}\n`);
+      const headers = (rows[0] || []).map((c) => c || 'Sütun');
       sections.push(`| ${headers.join(' | ')} |`);
       sections.push(`| ${headers.map(() => '---').join(' | ')} |`);
       for (const r of rows.slice(1, 40)) {
         const cells = headers.map((_, idx) => String(r[idx] ?? '').replace(/\|/g, '/').trim());
         sections.push(`| ${cells.join(' | ')} |`);
       }
-    }
+    });
     return sections.join('\n');
   }
 

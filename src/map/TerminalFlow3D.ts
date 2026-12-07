@@ -1,5 +1,4 @@
-import { TripsLayer } from '@deck.gl/geo-layers';
-import { PolygonLayer } from '@deck.gl/layers';
+import { PolygonLayer, TripsLayer } from './mapLayerDescriptor';
 import type { GlobalPort } from '../contracts';
 
 export interface TerminalFlowInput {

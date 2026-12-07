@@ -1,4 +1,4 @@
-import { PathLayer, PolygonLayer, ScatterplotLayer } from '@deck.gl/layers';
+import { PathLayer, PolygonLayer, ScatterplotLayer } from './mapLayerDescriptor';
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 
 export interface OwnShipKinematicState {

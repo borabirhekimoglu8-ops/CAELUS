@@ -4,6 +4,7 @@ use crate::carbon_gates::evaluate_memory_gate;
 use crate::db::WorldDb;
 use crate::wasm_host::WasmCollectorRuntime;
 use caelus_hybrid_db::HybridMaritimeKernel;
+use caelus_vault::fleet_vault::EmptyStartFleetVault;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::path::Path;
@@ -34,7 +35,9 @@ pub fn handle_mcp_rpc(
     req: McpRequest,
     db: &WorldDb,
     hybrid: &Mutex<HybridMaritimeKernel>,
+    fleet_vault: &Mutex<EmptyStartFleetVault>,
     wasm: &WasmCollectorRuntime,
+    vault_secret: &[u8],
 ) -> McpResponse {
     let airgap_strict = wasm.is_airgap_strict();
     if req.jsonrpc != "2.0" {
@@ -122,9 +125,10 @@ pub fn handle_mcp_rpc(
 
             match tool_name {
                 "vault_hybrid_search" => {
-                    let q = args.get("query").and_then(|v| v.as_str()).unwrap_or("");
+                    let q = args.get("query").and_then(|v| v.as_str());
+                    let module = args.get("module").and_then(|v| v.as_str());
                     let limit = args.get("limit").and_then(|v| v.as_u64()).unwrap_or(20) as usize;
-                    match db.fts_search(q, limit.min(100)) {
+                    match db.fts_search_scoped(q, module, limit.min(100)) {
                         Ok(hits) => McpResponse {
                             jsonrpc: "2.0",
                             id: req.id,
@@ -244,15 +248,24 @@ pub fn handle_mcp_rpc(
                 | "audit_legacy_mocks") => {
                     let root =
                         std::env::current_dir().unwrap_or_else(|_| Path::new(".").to_path_buf());
-                    let vault_dir = root.join("data").join("user_vault");
-                    let secret = std::env::var("CAELUS_VAULT_KEY")
-                        .unwrap_or_else(|_| "CAELUS-OFFLINE-LOCAL-DEVICE-KEY-V4".into());
-                    match caelus_mcp_fleet::execute_fleet_mcp_tool(
+                    let Ok(fv_guard) = fleet_vault.lock() else {
+                        return McpResponse {
+                            jsonrpc: "2.0",
+                            id: req.id,
+                            result: None,
+                            error: Some(
+                                json!({ "code": -32000, "message": "fleet_vault mutex poisoned" }),
+                            ),
+                        };
+                    };
+                    let vault_dir = fv_guard.root_dir().to_path_buf();
+                    match caelus_mcp_fleet::execute_fleet_mcp_tool_with_vault(
                         other,
                         &args,
                         &root,
                         &vault_dir,
-                        secret.as_bytes(),
+                        vault_secret,
+                        Some(&*fv_guard),
                     ) {
                         Ok(val) => McpResponse {
                             jsonrpc: "2.0",

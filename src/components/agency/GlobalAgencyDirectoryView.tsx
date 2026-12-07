@@ -59,7 +59,19 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
   const [accreditation, setAccreditation] = useState('');
   const [service, setService] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [agencies, setAgencies] = useState<GlobalAgencyRecord[]>([]);
+
+  useEffect(() => {
+    setUnlocode(initialUnlocode);
+  }, [initialUnlocode]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedQuery(searchQuery);
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchQuery]);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [totalCount, setTotalCount] = useState(0);
   const [status, setStatus] = useState<CarbonQueryStatus>('EMPTY');
@@ -75,7 +87,7 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
       setLoading(true);
       const cleanUnlocode = unlocode.trim().toUpperCase() || undefined;
       const cleanCountry = country.trim().toUpperCase() || undefined;
-      const cleanQuery = searchQuery.trim() || undefined;
+      const cleanQuery = debouncedQuery.trim() || undefined;
       const filterKey = JSON.stringify({
         unlocode: cleanUnlocode,
         country: cleanCountry,
@@ -116,10 +128,14 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
         if (res.etag && !opts.append) {
           etagCacheRef.current = { filterKey, etag: res.etag };
         }
-        setAgencies((prev) => (opts.append ? [...prev, ...items] : items));
+        let prevCount = 0;
+        setAgencies((prev) => {
+          prevCount = prev.length;
+          return opts.append ? [...prev, ...items] : items;
+        });
         setNextCursor(payload?.next_cursor ?? null);
         setTotalCount((prev) => (opts.append ? prev + items.length : payload?.count ?? items.length));
-        setStatus(items.length > 0 || (opts.append && agencies.length > 0) ? 'OK' : 'EMPTY');
+        setStatus(items.length > 0 || (opts.append && prevCount > 0) ? 'OK' : 'EMPTY');
         setErrorCode(null);
       } catch (err) {
         if (seq !== reqSeqRef.current) return;
@@ -137,7 +153,7 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
         }
       }
     },
-    [unlocode, country, accreditation, service, searchQuery]
+    [unlocode, country, accreditation, service, debouncedQuery]
   );
 
   useEffect(() => {

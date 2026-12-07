@@ -1,4 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process';
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import net from 'node:net';
@@ -22,6 +23,7 @@ import {
   verifyDaemonCarbonInvariants,
 } from '../../src/data/globalAgencySofClient';
 import { setNetworkDisciplineMode, resetOfflineModeTelemetry } from '../../src/core/offlineModeController';
+import { setDaemonBearerToken } from '../../src/core/daemonBridgeClient';
 
 function allocateFreePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -55,17 +57,21 @@ async function waitForDaemonReady(origin: string, maxWaitMs = 8000): Promise<voi
 
 describe('CARBON V1 — Global Maritime Agencies, Transparent Scorecards, BIMCO SOF & RFC 8785 JCS Kernel', () => {
   const daemonExe = path.join(process.cwd(), 'target', 'release', 'caelus_daemon.exe');
+  const testSessionToken = crypto.randomBytes(32).toString('hex');
   let tempDir = '';
   let daemonPort = 0;
+  let feedPort = 0;
   let daemonOrigin = '';
   let daemonProc: ChildProcess | null = null;
 
   beforeAll(async () => {
     // Allow localhost loopback fetches inside Vitest JSDOM fetch guard
     setNetworkDisciplineMode('ONLINE_OPT_IN', '2026-12-01T12:00:00.000Z');
+    setDaemonBearerToken(testSessionToken);
 
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'caelus-carbon-v1-test-'));
     daemonPort = await allocateFreePort();
+    feedPort = await allocateFreePort();
     daemonOrigin = `http://127.0.0.1:${daemonPort}`;
 
     daemonProc = spawn(daemonExe, [], {
@@ -73,10 +79,13 @@ describe('CARBON V1 — Global Maritime Agencies, Transparent Scorecards, BIMCO 
       env: {
         ...process.env,
         CAELUS_DAEMON_PORT: String(daemonPort),
+        CAELUS_DATA_DIR: tempDir,
         CAELUS_DB_PATH: path.join(tempDir, 'test_world.db'),
         CAELUS_INBOX_DIR: path.join(tempDir, 'inbox'),
         CAELUS_DLQ_DIR: path.join(tempDir, 'dead_letter'),
         CAELUS_AIRGAP_STRICT: '1',
+        CAELUS_SESSION_TOKEN: testSessionToken,
+        CAELUS_HARVEST_TEST_LOOPBACK_ORIGIN: `http://127.0.0.1:${feedPort}`,
       },
       stdio: 'ignore',
     });
@@ -85,6 +94,7 @@ describe('CARBON V1 — Global Maritime Agencies, Transparent Scorecards, BIMCO 
   });
 
   afterAll(async () => {
+    setDaemonBearerToken(null);
     resetOfflineModeTelemetry();
     if (daemonProc && !daemonProc.killed) {
       daemonProc.kill();
@@ -390,22 +400,42 @@ describe('CARBON V1 — Global Maritime Agencies, Transparent Scorecards, BIMCO 
       res.end(feedPayload);
     });
 
-    const feedPort = await allocateFreePort();
     await new Promise<void>((resolve) => mockRegistryServer.listen(feedPort, '127.0.0.1', resolve));
     const feedUrl = `http://127.0.0.1:${feedPort}/directory.json`;
 
     try {
+      // 0. Unauthenticated POST /api/airgap MUST fail closed with 401 Unauthorized
+      const unauthAirgap = await fetch(`${daemonOrigin}/api/airgap`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ airgap_strict: false }),
+      });
+      expect(unauthAirgap.status).toBe(401);
+
       // 1. Air-Gap strict=true must refuse remote harvest with HTTP 403
       await expect(
         triggerDaemonAgencyHarvest(feedUrl, 1, { daemonOrigin })
       ).rejects.toThrow(/403/);
 
-      // 2. Operator explicitly opens air-gap -> 200 INGESTED
-      await fetch(`${daemonOrigin}/api/airgap`, {
+      // 2. Authenticated operator explicitly opens air-gap -> 200 INGESTED
+      const authHeaders = {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${testSessionToken}`,
+      };
+      const openAirgap = await fetch(`${daemonOrigin}/api/airgap`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders,
         body: JSON.stringify({ airgap_strict: false }),
       });
+      expect(openAirgap.status).toBe(200);
+
+      // 2b. SSRF guard MUST still block metadata IPs, private RFC1918 IPs, and non-pinned loopback ports!
+      await expect(
+        triggerDaemonAgencyHarvest('http://169.254.169.254/latest/meta-data/', 0, { daemonOrigin })
+      ).rejects.toThrow(/403/);
+      await expect(
+        triggerDaemonAgencyHarvest(`http://127.0.0.1:${daemonPort}/api/health`, 0, { daemonOrigin })
+      ).rejects.toThrow(/403/);
 
       const firstHarvest = await triggerDaemonAgencyHarvest(feedUrl, 1, { daemonOrigin });
       expect(firstHarvest.status).toBe('INGESTED');
@@ -417,7 +447,7 @@ describe('CARBON V1 — Global Maritime Agencies, Transparent Scorecards, BIMCO 
       // Re-arm strict air-gap
       await fetch(`${daemonOrigin}/api/airgap`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authHeaders,
         body: JSON.stringify({ airgap_strict: true }),
       });
     } finally {

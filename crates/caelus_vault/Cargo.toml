@@ -38,6 +38,7 @@ libcrux-hkdf.workspace = true
 libcrux-ml-kem = { workspace = true, optional = true }
 libcrux-sha2.workspace = true
 libcrux-traits.workspace = true
+rand.workspace = true
 redb = { workspace = true, optional = true }
 rkyv = { workspace = true, optional = true }
 rusqlite = { workspace = true, optional = true }

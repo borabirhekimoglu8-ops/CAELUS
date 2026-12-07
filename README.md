@@ -39,7 +39,7 @@ npm run audit:perf    # Intel Iris Xe FPS (>=45), RAM (<%5) ve WebGL (===1) bek�
 - `data/seeds/` — Küresel UN/LOCODE (12.677 liman), IACS (12 klas), Paris/Tokyo MoU (42 bayrak), IMO/AB mevzuatları, FAL 1–7 formları ve SOPEP/SAR/LOF acil durum şemaları.
 - `data/geo/` — MedSECA, Kuzey Denizi/Baltık/ABD ECA poligonları, stratejik boğazlar ve denizaltı kablo/boru koridorları (`< 2 MB`).
 - `data/templates/letters/` — 4 dilde resmi liman, gümrük, ikmal, kabotaj, acente ve AB 1177/2010 yolcu iade şablonları.
-- `public/brand/` & `scripts/build-brand-assets.ts` — CAELUS ambleminden otomatik favicon, PWA (192/512px), ECDIS Gündüz/Alacakaranlık/Gece varyantları ve rapor antetleri.
+- `public/brand/` & `scripts/build-brand-assets.mjs` — CAELUS ambleminden otomatik favicon, PWA (192/512px), ECDIS Gündüz/Alacakaranlık/Gece varyantları ve rapor antetleri.
 - `src/i18n/` — 4 dil sözlükleri ve CI eksik anahtar/jargon denetleyicisi.
 - `src/ui/personalization/` — "Benim Masam" çalışma alanı ön ayarları, AAA white-label tema motoru ve kişisel karar isabet karnesi.
 - `src/ui/marketing/` — Afiş/tarife üreticisi, B2B acente teklif kiti, kampanya zamanlama takvimi, yolcu temas haritası, güverte gelir ısı haritası, 4 persona fiyat simülatörü, boş koltuk kurtarma, 5 kartlık yönetici hikâyesi ve acente/yolcu kaçağı radarı.

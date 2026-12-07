@@ -10,12 +10,27 @@ const nf = (n: number, d = 0) =>
 
 function studioBoardSections(ctx: BaseContext): BoardSection[] {
   const now = ctx.now();
-  const opDays = ctx.commercial.operatingDaysPerYear;
   const opt = ctx.evalBundle?.optimization;
+  if (!ctx.vessel || !opt) {
+    return [];
+  }
+  const v = ctx.vessel;
+  const opDays = ctx.commercial.operatingDaysPerYear;
+  const crewOverheadEur = Math.round(Math.max(180_000, v.loaMeters * 8_500 + v.paxCapacity * 180));
   const annualOpex = Math.round(
-    ((opt?.dailyFuelCostEur ?? 1840) + (opt?.dailyEtsCarbonCostEur ?? 265) + (opt?.dailyPortDuesEur ?? 980)) * opDays +
-      420000
+    (opt.dailyFuelCostEur + opt.dailyEtsCarbonCostEur + opt.dailyPortDuesEur) * opDays +
+      crewOverheadEur
   );
+  const estimatedNewbuildEur = Math.round(
+    Math.max(2_500_000, v.grossTonnage * 12_500 + v.mainEngineKw * 1_150 + v.paxCapacity * 3_800)
+  );
+  const ageYears = Math.max(1, new Date(now).getUTCFullYear() - (v.yearBuilt || 2015));
+  const depFactor = Math.max(0.28, Math.pow(0.955, ageYears));
+  const estimatedSecondhandEur = Math.round(estimatedNewbuildEur * depFactor);
+  const estimatedCharterHireEur = Math.round(estimatedSecondhandEur * 0.21);
+  const midlifeRetrofitEur = Math.round(estimatedSecondhandEur * 0.06);
+  const scrapFloorEur = Math.round(Math.max(90_000, v.grossTonnage * 420));
+
   const res = evaluateBuyCharterNewbuild({
     annualNetRevenueEur: ctx.commercial.annualTotalNetRevenueEur,
     annualOperatingCostEur: annualOpex,
@@ -24,14 +39,14 @@ function studioBoardSections(ctx: BaseContext): BoardSection[] {
     loanInterestPct: 6.5,
     loanTermYears: 8,
     loanLtvPct: 65,
-    secondhandPriceEur: 5200000,
-    annualCharterHireEur: 1150000,
-    newbuildPriceEur: 11800000,
+    secondhandPriceEur: estimatedSecondhandEur,
+    annualCharterHireEur: estimatedCharterHireEur,
+    newbuildPriceEur: estimatedNewbuildEur,
     newbuildOpexSavingPct: 16,
-    midlifeRetrofitEur: 320000,
+    midlifeRetrofitEur,
     residualPctBuy: 28,
     residualPctNewbuild: 52,
-    scrapFloorEur: 280000,
+    scrapFloorEur,
   });
 
   const best = res.options[res.bestByNpv];

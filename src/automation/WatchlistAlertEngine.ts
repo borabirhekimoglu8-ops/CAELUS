@@ -12,7 +12,14 @@
 import { AEGEAN_COMPETITORS_2026 } from '../commercial/portAgentsAndCompetitors';
 import { getWarRoomIngestedCompetitors } from './CompetitorScreenshotParser';
 import {
+  buildSanctionsIndex,
+  scoreDarkFleet,
+  screenVessel,
+  type DarkFleetIndicators,
+} from '../domain/compliance/sanctions-darkfleet';
+import {
   DEFAULT_WATCHED_CORRIDORS,
+  type ObservedAisCorridorTarget,
   type WatchedCorridorRule,
 } from '../operations/watchlistEngine';
 
@@ -45,7 +52,12 @@ export interface WatchlistScanParams {
   windSpeedKnots?: number;
   waveHeightMeters?: number;
   activeVesselImo?: string | null;
+  activeVesselName?: string | null;
+  observedAisTarget?: ObservedAisCorridorTarget | null;
+  sanctionsCsvText?: string | null;
+  darkFleetIndicators?: DarkFleetIndicators | null;
   includeSanctionsFeed?: boolean;
+  observedAtLocal?: string;
 }
 
 export { DEFAULT_WATCHED_CORRIDORS, type WatchedCorridorRule };
@@ -61,7 +73,8 @@ export function scanProactiveWatchlistAlerts(params: WatchlistScanParams): Wave2
     return [];
   }
   const focusCode = rawFocus.toUpperCase();
-  const nowTime = '09:00';
+  const nowTime =
+    params.observedAtLocal ?? new Date().toISOString().slice(11, 16);
 
   const ingested = getWarRoomIngestedCompetitors();
   const matchingIngested = ingested.find((c) => c.corridorKey === focusCode);
@@ -99,39 +112,88 @@ export function scanProactiveWatchlistAlerts(params: WatchlistScanParams): Wave2
     });
   }
 
-  // 2. Yeni Gemi AIS Koridor Girişi
-  alerts.push({
-    id: `w2-ais-${focusCode}`,
-    corridorCode: focusCode,
-    corridorLabelTr,
-    kind: 'new_ais_vessel',
-    kindLabelTr: 'Yeni Gemi AIS Girişi',
-    severity: 'info',
-    titleTr: `DODEKANISOS EXPRESS (IMO 9216171) ${focusCode} koridoruna girdi`,
-    summaryTr: `29,4 kn hızla yeni yüksek hızlı katamaran AIS sinyali algılandı. Rıhtım yanaşma penceresi ve sabah slot çakışması kontrol edilmeli.`,
-    recommendedActionTr: 'Acente & Slot Durumunu İncele',
-    targetDrawer: 'agents_competitors',
-    detectedAtLocal: nowTime,
-    dismissed: false,
-    sourceEvidenceTr: 'Yerel AIS Koridor İzleyici',
-  });
+  // 2. Yeni Gemi AIS Koridor Girişi (yalnızca gerçek AIS hedefi veya kasada doğrulanmış rakip verisi varsa!)
+  const aisTarget: ObservedAisCorridorTarget | null =
+    params.observedAisTarget ??
+    (matchingBase
+      ? {
+          vesselName: `${matchingBase.operatorName} (${matchingBase.vesselTypeTr})`,
+          speedKnots: Number(
+            Math.max(14, 22 / Math.max(0.4, matchingBase.durationMinutes / 60)).toFixed(1)
+          ),
+        }
+      : null);
 
-  // 3. Yaptırım / OFAC-AB / Bayrak & Tedarikçi Uyum Değişikliği
-  if (params.includeSanctionsFeed !== false) {
+  if (aisTarget) {
+    const imoSuffix = aisTarget.imo ? ` (IMO ${aisTarget.imo})` : '';
+    alerts.push({
+      id: `w2-ais-${focusCode}`,
+      corridorCode: focusCode,
+      corridorLabelTr,
+      kind: 'new_ais_vessel',
+      kindLabelTr: 'Yeni Gemi AIS Girişi',
+      severity: 'info',
+      titleTr: `${aisTarget.vesselName}${imoSuffix} ${focusCode} koridoruna girdi`,
+      summaryTr: `${aisTarget.speedKnots} kn hızla aktif AIS izi algılandı. Rıhtım yanaşma penceresi ve sabah slot çakışması kontrol edilmeli.`,
+      recommendedActionTr: 'Acente & Slot Durumunu İncele',
+      targetDrawer: 'agents_competitors',
+      detectedAtLocal: nowTime,
+      dismissed: false,
+      sourceEvidenceTr: params.observedAisTarget
+        ? 'Doğrudan AIS Akışı'
+        : 'Yerel Kasa Koridor İzleyici',
+    });
+  }
+
+  // 3. Yaptırım / OFAC-AB / Bayrak & Gölge Filo Denetimi (sanctions-darkfleet motoruna bağlı, yalnızca gerçek veri varsa)
+  const hasRealEntityToScreen = Boolean(
+    params.sanctionsCsvText ||
+      params.darkFleetIndicators ||
+      params.activeVesselImo ||
+      matchingBase
+  );
+  if (params.includeSanctionsFeed === true && hasRealEntityToScreen) {
+    const csvInput =
+      params.sanctionsCsvText && params.sanctionsCsvText.trim().length > 0
+        ? params.sanctionsCsvText
+        : 'type,caption,imo,risk,countries,flag,mmsi,id,url,datasets,aliases\n';
+    const idx = buildSanctionsIndex(csvInput);
+    const screened = screenVessel(idx, {
+      imo: params.activeVesselImo ?? undefined,
+      name: params.activeVesselName ?? matchingBase?.operatorName ?? '',
+    });
+    const dfScore = params.darkFleetIndicators
+      ? scoreDarkFleet(params.darkFleetIndicators)
+      : null;
+    const isHit = screened.locked || screened.hits.length > 0;
+    const dfBand = dfScore
+      ? dfScore.score >= 50
+        ? 'Yüksek Risk'
+        : dfScore.score >= 25
+          ? 'Orta Risk'
+          : 'Düşük Risk'
+      : '';
+
     alerts.push({
       id: `w2-sanctions-${focusCode}`,
       corridorCode: focusCode,
       corridorLabelTr,
       kind: 'sanctions_change',
       kindLabelTr: 'Yaptırım & Uyum Uyarısı',
-      severity: 'warning',
-      titleTr: `AB/OFAC Yakıt Tedarikçisi ve Bayrak Kontrol Listesi Güncellendi`,
-      summaryTr: `${focusCode} hattındaki ikmal ve aktarma ortakları için güncel yaptırım/bayrak taramasında ikincil inceleme kaydı bulunuyor. İkmal öncesi BDN & P&I teyidi şart.`,
+      severity: isHit ? 'critical' : 'warning',
+      titleTr: isHit
+        ? `AB/OFAC Yaptırım Eşleşmesi: ${screened.hits[0]?.entity.caption ?? 'Uyum Kilidi'}`
+        : `AB/OFAC Yakıt Tedarikçisi ve Bayrak Uyum Taraması (${focusCode})`,
+      summaryTr: isHit
+        ? `${focusCode} hattında yaptırım taraması eşleşmesi saptandı (${screened.programsMatched.join(', ') || 'İnceleme'}). İşlem öncesi uyum onayı zorunludur.`
+        : dfScore
+          ? `Gölge filo risk puanı ${dfScore.score}/100 (${dfBand}). İkmal öncesi BDN ve P&I sigorta teyidi önerilir.`
+          : `${focusCode} hattındaki ikmal ve aktarma ortakları için çevrimdışı yaptırım/bayrak taraması etkin; ikmal öncesi BDN & P&I teyidi kontrol edilmeli.`,
       recommendedActionTr: 'Klas & Uyum Panelini Aç',
       targetDrawer: 'commercial_class',
       detectedAtLocal: nowTime,
       dismissed: false,
-      sourceEvidenceTr: 'Çevrimdışı Yaptırım & Uyum Listesi',
+      sourceEvidenceTr: 'Çevrimdışı OpenSanctions & Gölge Filo Tarama Motoru',
     });
   }
 

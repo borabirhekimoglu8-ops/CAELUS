@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useI18n } from '../../i18n';
 import { useCaelus } from '../../platform/CaelusContext';
 import {
   DataTable,
@@ -61,17 +62,18 @@ export function candidateEvidence(c: CandidatePort, res: DiversionResult): CalcE
 }
 
 export const DiversionScreen: React.FC = () => {
+  const { t } = useI18n();
   const ctx = useCaelus();
   const now = ctx.now();
   const vessel = opsVesselOf(ctx);
-  const origin = ctx.originPort ?? ctx.route.origin;
-  const destination = ctx.destinationPort ?? ctx.route.destination;
+  const origin = ctx.originPort ?? ctx.route?.origin ?? VERIFIED_MARITIME_PORTS[0];
+  const destination = ctx.destinationPort ?? ctx.route?.destination ?? VERIFIED_MARITIME_PORTS[1];
 
   const [crisis, setCrisis] = useState<CrisisType>('closure');
   const [progress, setProgress] = useState(50);
   const [stormFactor, setStormFactor] = useState(60);
   const [maxRange, setMaxRange] = useState(120);
-  const [ukc, setUkc] = useState(ctx.evalBundle.safety?.requiredMinUkcMeters ?? 1.2);
+  const [ukc, setUkc] = useState(ctx.evalBundle?.safety?.requiredMinUkcMeters ?? 1.2);
   const [customs24h, setCustoms24h] = useState(false);
   const [schengen, setSchengen] = useState(false);
   const [fuelTon, setFuelTon] = useState(20);
@@ -114,13 +116,13 @@ export const DiversionScreen: React.FC = () => {
   return (
     <ScreenRoot testId="screen-diversion">
       <Section
-        title="Kriz: alternatif liman"
+        title={t('screens.diversion.title')}
         subtitle={`${origin.name} → ${destination.name} · ${vessel.labelTr}`}
       >
-        {vessel.isDefault ? <Note>Gemi seçilmedi — varsayılan İDO EGE sınıfı parametreler kullanılıyor.</Note> : null}
+        {vessel.isDefault ? <Note>{t('screens.diversion.defaultVesselBanner')}</Note> : null}
         <Segmented<CrisisType> label="Kriz tipi" value={crisis} options={CRISIS_OPTIONS} onChange={setCrisis} />
         <Note>
-          Krizden etkilenen liman: {destination.name} ({destination.unlocode}) — aday listeden çıkarılır.
+          {t('screens.diversion.affectedPort', { port: destination.name, code: destination.unlocode })}
         </Note>
         <FormGrid>
           <SliderField label="Gemi konumu (rota boyunca)" value={progress} min={0} max={100} unit="%" onChange={setProgress} />
@@ -152,26 +154,31 @@ export const DiversionScreen: React.FC = () => {
         />
         {best ? (
           <div data-testid="diversion-best">
-            <Pill tone="ok">Öneri</Pill>{' '}
+            <Pill tone="ok">{t('screens.diversion.recommendationBadge')}</Pill>{' '}
             <strong>
               {best.port.name} ({best.port.unlocode})
             </strong>{' '}
             <span className="cx-note cx-num">
-              skor {n1(best.score.total)} · ek {n1(best.extraNm)} NM · ≈{n0(best.extraMin)} dk · ek yakıt {fmtEur(best.extraFuelEur)}
+              {t('screens.diversion.candidateMeta', {
+                score: n1(best.score.total),
+                extraNm: n1(best.extraNm),
+                extraMin: n0(best.extraMin),
+                extraFuel: fmtEur(best.extraFuelEur),
+              })}
             </span>
           </div>
         ) : (
           <div role="alert" data-testid="diversion-none">
-            <Pill tone="risk">Uygun alternatif yok</Pill>{' '}
-            <span className="cx-note">Menzili artırın ya da koşulları gevşetin; elenme nedenleri aşağıda.</span>
+            <Pill tone="risk">{t('screens.diversion.noCandidateTitle')}</Pill>{' '}
+            <span className="cx-note">{t('screens.diversion.noCandidateBody')}</span>
           </div>
         )}
         <FreshnessBadge provenance={provenance} />
       </div>
 
-      <Section title="Sıralı adaylar" subtitle="En iyi 5 liman — skor 0–100">
+      <Section title={t('screens.diversion.rankedTitle')} subtitle="En iyi 5 liman — skor 0–100">
         {top.length === 0 ? (
-          <Note>Aday yok.</Note>
+          <Note>{t('screens.diversion.noCandidates')}</Note>
         ) : (
           <DataTable<CandidatePort>
             testId="diversion-table"
@@ -198,7 +205,7 @@ export const DiversionScreen: React.FC = () => {
                 headerTr: 'Ek süre',
                 numeric: true,
                 widthPct: 20,
-                render: (c) => <span className="cx-num">{n0(c.extraMin)} dk</span>,
+                render: (c) => <span className="cx-num">{t('screens.diversion.minutesUnit', { min: n0(c.extraMin) })}</span>,
               },
               {
                 key: 'f',
@@ -212,11 +219,14 @@ export const DiversionScreen: React.FC = () => {
         )}
       </Section>
 
-      <Section title="Neden elendi?" subtitle={`${res.eliminated.length} liman elendi — en yakın olanlar önce`}>
+      <Section title={t('screens.diversion.rejectedTitle')} subtitle={`${res.eliminated.length} liman elendi — en yakın olanlar önce`}>
         <ul data-testid="eliminated-list" style={{ margin: 0, paddingLeft: 18, overflowWrap: 'anywhere' }}>
           {eliminated.map((e) => (
             <li key={e.port.unlocode}>
-              <strong>{e.port.name}</strong> <span className="cx-note">({e.port.unlocode} · {n1(e.distanceFromPositionNm)} NM)</span>
+              <strong>{e.port.name}</strong>{' '}
+              <span className="cx-note">
+                ({e.port.unlocode} · {t('screens.diversion.distanceNmUnit', { nm: n1(e.distanceFromPositionNm) })})
+              </span>
               <div className="cx-note">{e.reasonsTr.join(' · ')}</div>
             </li>
           ))}
@@ -229,8 +239,7 @@ export const DiversionScreen: React.FC = () => {
           </div>
         ) : null}
         <Note>
-          Gerekli derinlik = draft + emniyet payı = {n2(res.requiredDepthM)} m. Her eleme gerekçesi kayıtlı liman verisiyle
-          karşılaştırılarak üretilir.
+          {t('screens.diversion.depthFootnote', { reqDepth: n2(res.requiredDepthM) })}
         </Note>
       </Section>
     </ScreenRoot>

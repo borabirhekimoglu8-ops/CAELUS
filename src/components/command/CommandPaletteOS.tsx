@@ -57,7 +57,7 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setOpen((v) => !v);
-      } else if (e.shiftKey && e.key.toLowerCase() === "p") {
+      } else if ((e.ctrlKey || e.metaKey || e.altKey) && e.shiftKey && e.key.toLowerCase() === "p") {
         const target = e.target as HTMLElement | null;
         const tag = target?.tagName?.toLowerCase();
         if (tag === "input" || tag === "textarea" || tag === "select" || target?.isContentEditable) {

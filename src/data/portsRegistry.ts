@@ -1,4 +1,5 @@
 import { PORTS } from 'searoute-ts/ports';
+import { isStaticProductionHost, markStaticHtmlHostDetected } from '../lib/safeJsonFetch';
 import type { GlobalPort } from '../contracts';
 
 export type MaritimePort = GlobalPort;
@@ -394,31 +395,80 @@ export async function searchMaritimePortsDynamic(query: string): Promise<GlobalP
       }
     }
 
-    // Genişletilmiş 116.000+ satırlık yerel UN/LOCODE akışı
+interface StaticPortRecord {
+  unlocode: string;
+  name: string;
+  country: string;
+  lat: number;
+  lon: number;
+  functionCode?: string;
+}
+
+let cachedStaticPortsPromise: Promise<StaticPortRecord[]> | null = null;
+
+async function loadStaticPortsIndex(): Promise<StaticPortRecord[]> {
+  if (!cachedStaticPortsPromise) {
+    cachedStaticPortsPromise = fetch('/data/ports_index.json', {
+      headers: { Accept: 'application/json' },
+      cache: 'force-cache',
+    })
+      .then(async (resp) => {
+        const ct = (resp.headers?.get?.('content-type') || '').toLowerCase();
+        if (!resp.ok || ct.includes('text/html')) return [];
+        const js = (await resp.json()) as { ports?: StaticPortRecord[] };
+        return Array.isArray(js?.ports) ? js.ports : [];
+      })
+      .catch(() => []);
+  }
+  return cachedStaticPortsPromise;
+}
+
+    // Genişletilmiş 116.000+ satırlık yerel UN/LOCODE akışı (ve statik hostlarda /data/ports_index.json)
     try {
-      const resp = await fetch(`/api/ports?q=${encodeURIComponent(q)}&limit=15`);
-      if (resp.ok) {
-        const data = await resp.json();
-        for (const item of data.ports || []) {
-          if (!seen.has(item.unlocode) && out.length < 40) {
-            seen.add(item.unlocode);
-            const continentLabel = inferContinentTr(item.country, item.lat, item.lon);
-            out.push({
-              unlocode: item.unlocode,
-              name: item.name,
-              country: item.country,
-              continentLabel,
-              regionLabel: `${continentLabel} (${item.country})`,
-              lat: item.lat,
-              lon: item.lon,
-              maxDepthMeters: 13.0,
-              maxLoaMeters: 260,
-              schengenGate: ['NL', 'DE', 'FR', 'ES', 'IT', 'GR'].includes(item.country),
-              customs24h: true,
-              ecaZone: false,
-              breakwaterExit: [item.lon, item.lat],
-            });
+      let apiPorts: StaticPortRecord[] | null = null;
+      if (!isStaticProductionHost()) {
+        const resp = await fetch(`/api/ports?q=${encodeURIComponent(q)}&limit=15`, {
+          headers: { Accept: 'application/json' },
+        });
+        const ct = (resp.headers?.get?.('content-type') || '').toLowerCase();
+        if (ct.includes('text/html')) {
+          markStaticHtmlHostDetected();
+        } else if (resp.ok && (!ct || ct.includes('json'))) {
+          const data = await resp.json();
+          if (Array.isArray(data?.ports)) {
+            apiPorts = data.ports;
           }
+        }
+      }
+      if (!apiPorts) {
+        const staticPorts = await loadStaticPortsIndex();
+        apiPorts = staticPorts
+          .filter(
+            (item) =>
+              item.unlocode.toLowerCase().includes(q) ||
+              item.name.toLowerCase().includes(q)
+          )
+          .slice(0, 15);
+      }
+      for (const item of apiPorts) {
+        if (!seen.has(item.unlocode) && out.length < 40) {
+          seen.add(item.unlocode);
+          const continentLabel = inferContinentTr(item.country, item.lat, item.lon);
+          out.push({
+            unlocode: item.unlocode,
+            name: item.name,
+            country: item.country,
+            continentLabel,
+            regionLabel: `${continentLabel} (${item.country})`,
+            lat: item.lat,
+            lon: item.lon,
+            maxDepthMeters: 13.0,
+            maxLoaMeters: 260,
+            schengenGate: ['NL', 'DE', 'FR', 'ES', 'IT', 'GR'].includes(item.country),
+            customs24h: true,
+            ecaZone: false,
+            breakwaterExit: [item.lon, item.lat],
+          });
         }
       }
     } catch {

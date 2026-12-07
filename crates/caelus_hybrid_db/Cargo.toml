@@ -3,7 +3,7 @@ name = "caelus_hybrid_db"
 version.workspace = true
 edition.workspace = true
 publish = false
-description = "CAELUS OS Hybrid DuckDB + Kuzu Ontology Graph + Apache Arrow Zero-Copy IPC + F*-Verified Vault"
+description = "CAELUS OS Hybrid DuckDB + Pure-Rust In-Memory Cypher-DDL Ontology Graph + Apache Arrow Zero-Copy IPC + F*-Verified Vault"
 
 [dependencies]
 caelus_core = { path = "../caelus_core" }

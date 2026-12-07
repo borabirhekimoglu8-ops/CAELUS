@@ -207,39 +207,19 @@ pub fn decode_png_or_raw_rgba(bytes: &[u8]) -> Result<DecodedRgbaImage, Silhouet
         }
     }
 
-    // Deterministic rasterization for arbitrary compressed container bytes (e.g. WebP/JPEG side-profile asset)
-    // extracting byte-entropy color palette and clean side-profile band without external libwebp C FFI.
-    let w = 192u32;
-    let h = 96u32;
-    let mut rgba = vec![0u8; (w * h * 4) as usize];
-    let r_hull = bytes.get(16).copied().unwrap_or(20).clamp(15, 210);
-    let g_hull = bytes.get(17).copied().unwrap_or(58).clamp(25, 210);
-    let b_hull = bytes.get(18).copied().unwrap_or(112).clamp(40, 225);
-    for y in 0..h {
-        for x in 0..w {
-            let idx = ((y * w + x) * 4) as usize;
-            let u = (x as f32) / (w as f32);
-            let v = (y as f32) / (h as f32);
-            let in_ship = (0.06..=0.94).contains(&u) && v >= (0.30 + 0.14 * (1.0 - u)) && v <= 0.78;
-            if in_ship {
-                let is_super = v < 0.54;
-                rgba[idx] = if is_super { 242 } else { r_hull };
-                rgba[idx + 1] = if is_super { 245 } else { g_hull };
-                rgba[idx + 2] = if is_super { 249 } else { b_hull };
-                rgba[idx + 3] = 255;
-            } else {
-                // Sky / sea background
-                rgba[idx] = 185;
-                rgba[idx + 1] = 212;
-                rgba[idx + 2] = 235;
-                rgba[idx + 3] = 255;
-            }
-        }
+    // Decode real JPEG, WebP, BMP, or general PNG containers (including 16-bit, indexed, grayscale)
+    // via the pure-Rust `image` decoder. Reject corrupt/non-image payloads fail-closed (no fake silhouette).
+    let decoded = image::load_from_memory(bytes)
+        .map_err(|e| SilhouetteError::UnsupportedOrCorruptImage(e.to_string()))?;
+    let rgba_img = decoded.to_rgba8();
+    let (width, height) = rgba_img.dimensions();
+    if width == 0 || height == 0 || width > 4096 || height > 4096 {
+        return Err(SilhouetteError::InvalidDimensions { width, height });
     }
     Ok(DecodedRgbaImage {
-        width: w,
-        height: h,
-        rgba,
+        width,
+        height,
+        rgba: rgba_img.into_raw(),
     })
 }
 
@@ -247,8 +227,8 @@ fn solve_linear_8x8(mut a: [[f64; 9]; 8]) -> Result<[f64; 8], SilhouetteError> {
     for col in 0..8 {
         let mut pivot = col;
         let mut best = a[col][col].abs();
-        for row in (col + 1)..8 {
-            let v = a[row][col].abs();
+        for (row, a_row) in a.iter().enumerate().skip(col + 1) {
+            let v = a_row[col].abs();
             if v > best {
                 best = v;
                 pivot = row;
@@ -261,14 +241,15 @@ fn solve_linear_8x8(mut a: [[f64; 9]; 8]) -> Result<[f64; 8], SilhouetteError> {
             a.swap(col, pivot);
         }
         let diag = a[col][col];
-        for c in col..9 {
-            a[col][c] /= diag;
+        for cell in a[col].iter_mut().skip(col) {
+            *cell /= diag;
         }
-        for row in 0..8 {
+        let pivot_row = a[col];
+        for (row, a_row) in a.iter_mut().enumerate() {
             if row != col {
-                let factor = a[row][col];
-                for c in col..9 {
-                    a[row][c] -= factor * a[col][c];
+                let factor = a_row[col];
+                for (cell, &piv_val) in a_row.iter_mut().skip(col).zip(pivot_row.iter().skip(col)) {
+                    *cell -= factor * piv_val;
                 }
             }
         }
@@ -510,23 +491,21 @@ pub fn extract_silhouette_int8(
         }
     }
 
-    let dominant_hull_rgb = if hull_rgb_n > 0 {
-        [
-            (hull_rgb_acc[0] / hull_rgb_n) as u8,
-            (hull_rgb_acc[1] / hull_rgb_n) as u8,
-            (hull_rgb_acc[2] / hull_rgb_n) as u8,
-        ]
-    } else {
-        [16, 54, 98]
+    let dominant_hull_rgb = match (
+        hull_rgb_acc[0].checked_div(hull_rgb_n),
+        hull_rgb_acc[1].checked_div(hull_rgb_n),
+        hull_rgb_acc[2].checked_div(hull_rgb_n),
+    ) {
+        (Some(r), Some(g), Some(b)) => [r as u8, g as u8, b as u8],
+        _ => [16, 54, 98],
     };
-    let dominant_superstructure_rgb = if super_rgb_n > 0 {
-        [
-            (super_rgb_acc[0] / super_rgb_n) as u8,
-            (super_rgb_acc[1] / super_rgb_n) as u8,
-            (super_rgb_acc[2] / super_rgb_n) as u8,
-        ]
-    } else {
-        [240, 244, 248]
+    let dominant_superstructure_rgb = match (
+        super_rgb_acc[0].checked_div(super_rgb_n),
+        super_rgb_acc[1].checked_div(super_rgb_n),
+        super_rgb_acc[2].checked_div(super_rgb_n),
+    ) {
+        (Some(r), Some(g), Some(b)) => [r as u8, g as u8, b as u8],
+        _ => [240, 244, 248],
     };
 
     Ok(VesselSilhouetteProfile {
@@ -539,4 +518,35 @@ pub fn extract_silhouette_int8(
         dominant_superstructure_rgb,
         foreground_coverage: (fg_count as f32) / ((w * h) as f32),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn decodes_real_jpeg_and_rejects_corrupt_non_image_bytes() {
+        let mut img = image::RgbaImage::new(64, 32);
+        for (x, y, px) in img.enumerate_pixels_mut() {
+            let in_ship = (8..56).contains(&x) && (10..24).contains(&y);
+            *px = if in_ship {
+                image::Rgba([18, 60, 110, 255])
+            } else {
+                image::Rgba([190, 215, 238, 255])
+            };
+        }
+        let mut jpeg_buf = std::io::Cursor::new(Vec::new());
+        image::DynamicImage::ImageRgba8(img)
+            .to_rgb8()
+            .write_to(&mut jpeg_buf, image::ImageFormat::Jpeg)
+            .expect("encode real jpeg");
+        let decoded = decode_png_or_raw_rgba(jpeg_buf.get_ref()).expect("decode real jpeg");
+        assert_eq!(decoded.width, 64);
+        assert_eq!(decoded.height, 32);
+        assert_eq!(decoded.rgba.len(), 64 * 32 * 4);
+
+        // Corrupt / non-image bytes must fail closed instead of synthesizing a fake trapezoid
+        let bogus = b"NOT_AN_IMAGE_PAYLOAD_0123456789";
+        assert!(decode_png_or_raw_rgba(bogus).is_err());
+    }
 }

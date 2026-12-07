@@ -29,6 +29,60 @@ export {
   type SourceTier,
 };
 
+let activeDaemonBearerToken: string | null = null;
+
+/**
+ * Sets or clears the high-entropy local session Bearer token for `127.0.0.1:8787` endpoints.
+ */
+export function setDaemonBearerToken(token: string | null): void {
+  activeDaemonBearerToken = token && token.trim().length > 0 ? token.trim() : null;
+  if (typeof window !== 'undefined' && typeof window.localStorage !== 'undefined') {
+    try {
+      if (activeDaemonBearerToken) {
+        window.localStorage.setItem('caelus_daemon_bearer_token', activeDaemonBearerToken);
+      } else {
+        window.localStorage.removeItem('caelus_daemon_bearer_token');
+      }
+    } catch {
+      // Ignore storage access errors in restricted sandboxes
+    }
+  }
+}
+
+/**
+ * Resolves the active local session Bearer token (explicit arg -> memory -> localStorage -> Node env).
+ */
+export function getDaemonBearerToken(explicitToken?: string): string | null {
+  if (explicitToken && explicitToken.trim().length > 0) {
+    return explicitToken.trim();
+  }
+  if (activeDaemonBearerToken) {
+    return activeDaemonBearerToken;
+  }
+  if (typeof window !== 'undefined' && typeof window.localStorage !== 'undefined') {
+    try {
+      const stored = window.localStorage.getItem('caelus_daemon_bearer_token');
+      if (stored && stored.trim().length > 0) return stored.trim();
+    } catch {
+      // Ignore
+    }
+  }
+  const proc = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
+  const envTok = proc?.env?.CAELUS_SESSION_TOKEN;
+  if (envTok && envTok.trim().length > 0) {
+    return envTok.trim();
+  }
+  return null;
+}
+
+/**
+ * Builds `Authorization: Bearer <token>` headers when a local session token is configured.
+ */
+export function resolveDaemonAuthHeaders(explicitToken?: string): Record<string, string> {
+  const tok = getDaemonBearerToken(explicitToken);
+  return tok ? { Authorization: `Bearer ${tok}` } : {};
+}
+
 export interface DaemonVaultIngestPayload {
   entity_id: string;
   entity_type: EntityType;
@@ -55,7 +109,8 @@ export async function fetchDaemonHealth(timeoutMs = 500): Promise<DaemonHealthCo
 
 export async function setDaemonAirgapStrict(
   airgapStrict: boolean,
-  timeoutMs = 500
+  timeoutMs = 500,
+  authToken?: string
 ): Promise<{ airgap_strict: boolean } | null> {
   if (typeof fetch !== 'function') return null;
   try {
@@ -63,7 +118,10 @@ export async function setDaemonAirgapStrict(
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     const resp = await fetch(`${CAELUS_DAEMON_ORIGIN}/api/airgap`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...resolveDaemonAuthHeaders(authToken),
+      },
       body: JSON.stringify({ airgap_strict: airgapStrict }),
       signal: ctrl.signal,
     });
@@ -77,7 +135,8 @@ export async function setDaemonAirgapStrict(
 
 export async function ingestDaemonVaultRecord(
   payload: DaemonVaultIngestPayload,
-  timeoutMs = 600
+  timeoutMs = 600,
+  authToken?: string
 ): Promise<{ record_id: string; sha256_hex: string } | null> {
   if (typeof fetch !== 'function') return null;
   try {
@@ -85,7 +144,10 @@ export async function ingestDaemonVaultRecord(
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     const resp = await fetch(`${CAELUS_DAEMON_ORIGIN}/api/vault/ingest`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...resolveDaemonAuthHeaders(authToken),
+      },
       body: JSON.stringify(payload),
       signal: ctrl.signal,
     });
@@ -100,17 +162,23 @@ export async function ingestDaemonVaultRecord(
 export async function searchDaemonFts(
   query: string,
   limit = 20,
-  timeoutMs = 600
+  timeoutMs = 600,
+  moduleCode?: string,
+  authToken?: string
 ): Promise<HybridSearchHit[]> {
   const q = query.trim();
-  if (!q || typeof fetch !== 'function') return [];
+  const mod = moduleCode?.trim() || '';
+  if ((!q && !mod) || typeof fetch !== 'function') return [];
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-    const resp = await fetch(
-      `${CAELUS_DAEMON_ORIGIN}/api/search?q=${encodeURIComponent(q)}&limit=${limit}`,
-      { signal: ctrl.signal }
-    );
+    const qs = new URLSearchParams({ limit: String(limit) });
+    if (q) qs.set('q', q);
+    if (mod) qs.set('module', mod);
+    const resp = await fetch(`${CAELUS_DAEMON_ORIGIN}/api/search?${qs.toString()}`, {
+      headers: resolveDaemonAuthHeaders(authToken),
+      signal: ctrl.signal,
+    });
     clearTimeout(timer);
     if (!resp.ok) return [];
     const data = (await resp.json()) as { hits?: HybridSearchHit[] };
@@ -122,7 +190,8 @@ export async function searchDaemonFts(
 
 export async function callDaemonMcpRpc<T = unknown>(
   request: McpRpcRequest,
-  timeoutMs = 800
+  timeoutMs = 800,
+  authToken?: string
 ): Promise<McpRpcResponse<T> | null> {
   if (typeof fetch !== 'function') return null;
   try {
@@ -130,7 +199,10 @@ export async function callDaemonMcpRpc<T = unknown>(
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     const resp = await fetch(`${CAELUS_DAEMON_ORIGIN}/mcp`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...resolveDaemonAuthHeaders(authToken),
+      },
       body: JSON.stringify(request),
       signal: ctrl.signal,
     });

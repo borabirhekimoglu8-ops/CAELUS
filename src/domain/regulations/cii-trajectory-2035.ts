@@ -216,10 +216,13 @@ function simulate(input: CiiTrajectoryInput, measures: RetrofitMeasure[]): { row
   const r = input.discountRatePct / 100;
   const rows: CiiYearRow[] = [];
   const cash: number[] = [];
-  let cumulative = 0;
   let payback: number | null = null;
   const capexAt = (y: number) => measures.filter((m) => m.startYear === y).reduce((s, m) => s + m.capexEur, 0);
   const capexBefore = measures.filter((m) => m.startYear < start).reduce((s, m) => s + m.capexEur, 0);
+  const totalMeasureCapex = measures.reduce((s, m) => s + m.capexEur, 0);
+  const earliestMeasureYear = measures.length ? Math.min(...measures.map((m) => m.startYear)) : Infinity;
+  let cumulative = -capexBefore;
+  let incurredCapex = capexBefore;
   let npv = -capexBefore;
   cash.push(-capexBefore);
   for (let y = start; y <= end; y++) {
@@ -238,13 +241,25 @@ function simulate(input: CiiTrajectoryInput, measures: RetrofitMeasure[]): { row
     const fuelSaving = fuelT * driftMult * (1 - retroMult) * input.fuelPriceEurPerTon;
     const opex = active.reduce((s, m) => s + (m.annualOpexEur ?? 0), 0);
     const netSaving = fuelSaving + (etsNo - etsRe) - opex;
-    const flow = netSaving - capexAt(y);
+    const yearCapex = capexAt(y);
+    incurredCapex += yearCapex;
+    const flow = netSaving - yearCapex;
     const t = y - start + 1;
     npv += flow / Math.pow(1 + r, t);
     cash.push(flow);
     cumulative += flow;
     grossSaving += netSaving;
-    if (payback === null && cumulative - capexBefore >= 0 && measures.length) payback = y;
+    if (cumulative < 0) {
+      payback = null;
+    } else if (
+      payback === null &&
+      measures.length > 0 &&
+      y >= earliestMeasureYear &&
+      (totalMeasureCapex === 0 || incurredCapex > 0) &&
+      cumulative >= 0
+    ) {
+      payback = y;
+    }
     rows.push({
       year: y,
       z,

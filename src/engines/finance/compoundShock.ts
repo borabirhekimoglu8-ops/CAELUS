@@ -3,8 +3,20 @@
  * Saf TypeScript, tamamen deterministik (aynı tohum → birebir aynı P10/P50/P90).
  */
 
+import {
+  ADOPTED_Z_FACTORS,
+  Z_EXTRAPOLATION_STEP,
+  ciiReference,
+  gradeCii as gradeCiiByShipType,
+  projectCiiTrajectory,
+  type CiiGrade,
+  type CiiShipType,
+} from '../../domain/regulations/cii-trajectory-2035';
+
+export type { CiiGrade, CiiShipType };
+
 export const SHOCK_ASSUMPTION_NOTE_TR =
-  'Monte Carlo dağılımı tohumlu deterministik benzetimdir; CII 2027–2035 azaltım oranları (yıllık +2 puan) IMO kararı kesinleşmediği için açık varsayımdır.';
+  'Monte Carlo dağılımı tohumlu deterministik benzetimdir; CII 2023–2030 Z azaltım oranları resmi MEPC.338(76) ve MEPC.400(83) kararlarıdır, 2031–2035 (+2,625 puan/yıl) doğrusal uzatım varsayımıdır.';
 
 /* -------------------------------------------------------------------------- */
 /*  Tohumlu PRNG (mulberry32) & Box-Muller                                    */
@@ -141,10 +153,8 @@ export function runCompoundShockMonteCarlo(input: CompoundShockInput): MonteCarl
 }
 
 /* -------------------------------------------------------------------------- */
-/*  IMO CII (2026–2035) Yörünge ve Retrofit Motoru                            */
+/*  IMO CII (2026–2035) Yörünge ve Retrofit Motoru (MEPC.353(78) Ortak Kaynak) */
 /* -------------------------------------------------------------------------- */
-
-export type CiiGrade = 'A' | 'B' | 'C' | 'D' | 'E';
 
 export interface CiiInput {
   /** Gemi brüt tonajı — MARPOL Annex VI Kural 28 zorunluluk eşiği ≥ 5.000 GT. */
@@ -161,8 +171,16 @@ export interface CiiInput {
   retrofitCapexEur: number;
   /** Yıllık ortalama yakıt fiyatı (€/ton) */
   fuelPriceEurPerTon: number;
-  /** 2027 sonrası yıllık ek Z azaltım varsayımı (puan/yıl, varsayılan 2) */
+  /** 2030 sonrası yıllık ek Z azaltım varsayımı (puan/yıl, varsayılan MEPC.400(83) eğimi 2.625) */
   post2026AnnualStepPct?: number;
+  /** Gemi tipi (varsayılan MEPC.353(78) Ro-Ro yolcu: a=2023, c=0.460) */
+  shipType?: CiiShipType;
+  /** AB ETS karbon fiyatı (€/tCO2, varsayılan 0 — yakıt bazlı kıyas için) */
+  euEtsPriceEurPerTco2?: number;
+  /** AB ETS kapsam payı (0..1) */
+  euEtsCoverageShare?: number;
+  /** İskonto oranı (%, varsayılan 10) */
+  discountRatePct?: number;
 }
 
 export interface CiiYearPoint {
@@ -183,60 +201,84 @@ export interface CiiTrajectoryResult {
   points: CiiYearPoint[];
   retrofitAnnualFuelSavingEur: number;
   retrofitSimplePaybackYears: number | null;
+  retrofitPaybackCalendarYear: number | null;
+  retrofitNpvEur: number;
+  retrofitIrrPct: number | null;
+  correctiveActionPlanYearsBaseline: number[];
+  correctiveActionPlanYearsWithRetrofit: number[];
 }
 
-// MGO/MDO CO2 emisyon faktörü (MEPC.364(79)): 3.206 tCO2 / t yakıt
-const CF_MGO = 3.206;
-
-// MEPC.353(78) Ro-Ro yolcu gemisi (GT bazlı) referans çizgisi parametreleri: a = 7540, c = 0.587
-// Derece sınırları (MEPC.354(78) Ro-Ro yolcu): d1=0.76, d2=0.92, d3=1.14, d4=1.30
-const CII_REF_A = 7540;
-const CII_REF_C = 0.587;
-const D1 = 0.76;
-const D2 = 0.92;
-const D3 = 1.14;
-const D4 = 1.3;
-
-export function gradeCii(attained: number, required: number): CiiGrade {
+export function gradeCii(
+  attained: number,
+  required: number,
+  shipType: CiiShipType = 'ro_ro_passenger'
+): CiiGrade {
   if (required <= 0) return 'C';
-  const ratio = attained / required;
-  if (ratio <= D1) return 'A';
-  if (ratio <= D2) return 'B';
-  if (ratio <= D3) return 'C';
-  if (ratio <= D4) return 'D';
-  return 'E';
+  return gradeCiiByShipType(shipType, attained, required);
 }
 
 export function evaluateCiiTrajectory(input: CiiInput): CiiTrajectoryResult {
+  const shipType: CiiShipType = input.shipType ?? 'ro_ro_passenger';
   const mandatoryByMarpol = input.grossTonnage >= 5000;
-  // 5000 GT altındaki gemiler yasal olarak CII kapsamı dışındadır; göstergesel hesap için en az 5000 GT referans ya da gerçek GT kullanılır
   const effectiveGtForCalc = Math.max(400, input.grossTonnage);
-  const referenceCii = Number((CII_REF_A * Math.pow(effectiveGtForCalc, -CII_REF_C)).toFixed(2));
   const dist = Math.max(100, input.annualDistanceNm);
-  const baseAttained = Number(((input.annualFuelTons * CF_MGO * 1e6) / (effectiveGtForCalc * dist)).toFixed(2));
-  const savingFrac = Math.max(0, Math.min(0.4, input.retrofitSavingPct / 100));
-  const retroAttained = Number((baseAttained * (1 - savingFrac)).toFixed(2));
-  const step = Math.max(0, input.post2026AnnualStepPct ?? 2);
+  const savingPct = Math.max(0, Math.min(40, input.retrofitSavingPct));
+  const savingFrac = savingPct / 100;
 
-  const points: CiiYearPoint[] = [];
-  for (let year = 2026; year <= 2035; year++) {
-    // 2026: IMO MEPC.338(76) resmi Z = %11; 2027+ henüz kesin değil → açık varsayım
-    const zFactorPct = year === 2026 ? 11 : Math.min(45, 11 + (year - 2026) * step);
-    const requiredCii = Number((referenceCii * (1 - zFactorPct / 100)).toFixed(2));
-    const withRetro = year >= input.retrofitYear ? retroAttained : baseAttained;
-    points.push({
-      year,
-      zFactorPct,
-      zIsAssumption: year > 2026,
-      requiredCii,
-      attainedBaseline: baseAttained,
-      attainedWithRetrofit: withRetro,
-      gradeBaseline: gradeCii(baseAttained, requiredCii),
-      gradeWithRetrofit: gradeCii(withRetro, requiredCii),
-    });
+  // Custom post-2030 extrapolation override only when caller explicitly supplies post2026AnnualStepPct
+  let zFactorOverrides: Record<number, number> | undefined;
+  if (input.post2026AnnualStepPct !== undefined) {
+    const customStep = Math.max(0, input.post2026AnnualStepPct);
+    if (Math.abs(customStep - Z_EXTRAPOLATION_STEP) > 1e-6) {
+      zFactorOverrides = {};
+      for (let y = 2031; y <= 2035; y++) {
+        zFactorOverrides[y] = Math.min(45, ADOPTED_Z_FACTORS[2030] + (y - 2030) * customStep);
+      }
+    }
   }
 
-  const retrofitAnnualFuelSavingEur = Math.round(input.annualFuelTons * savingFrac * input.fuelPriceEurPerTon);
+  const projected = projectCiiTrajectory({
+    shipType,
+    capacity: effectiveGtForCalc,
+    baselineYear: 2026,
+    annualDistanceNm: dist,
+    annualFuelTonnes: { MDO_MGO: Math.max(0, input.annualFuelTons) },
+    fuelPriceEurPerTon: Math.max(0, input.fuelPriceEurPerTon),
+    euEtsPriceEurPerTco2: Math.max(0, input.euEtsPriceEurPerTco2 ?? 0),
+    euEtsCoverageShare: Math.max(0, Math.min(1, input.euEtsCoverageShare ?? 0)),
+    retrofits:
+      savingPct > 0 || input.retrofitCapexEur > 0
+        ? [
+            {
+              id: 'primary-retrofit',
+              nameTr: 'Filo Verimlilik Retrofiti',
+              capexEur: Math.max(0, input.retrofitCapexEur),
+              fuelSavingPct: savingPct,
+              startYear: input.retrofitYear,
+            },
+          ]
+        : [],
+    discountRatePct: input.discountRatePct ?? 10,
+    startYear: 2026,
+    endYear: 2035,
+    zFactorOverrides,
+  });
+
+  const referenceCii = Number(ciiReference(shipType, effectiveGtForCalc).toFixed(2));
+  const points: CiiYearPoint[] = projected.rows.map((r) => ({
+    year: r.year,
+    zFactorPct: r.z,
+    zIsAssumption: r.zSource !== 'adopted',
+    requiredCii: Number(r.requiredCii.toFixed(2)),
+    attainedBaseline: Number(r.attainedCiiNoAction.toFixed(2)),
+    attainedWithRetrofit: Number(r.attainedCiiWithRetrofit.toFixed(2)),
+    gradeBaseline: r.gradeNoAction,
+    gradeWithRetrofit: r.gradeWithRetrofit,
+  }));
+
+  const retrofitAnnualFuelSavingEur = Math.round(
+    input.annualFuelTons * savingFrac * input.fuelPriceEurPerTon
+  );
   const retrofitSimplePaybackYears =
     retrofitAnnualFuelSavingEur > 0
       ? Number((input.retrofitCapexEur / retrofitAnnualFuelSavingEur).toFixed(1))
@@ -249,5 +291,10 @@ export function evaluateCiiTrajectory(input: CiiInput): CiiTrajectoryResult {
     points,
     retrofitAnnualFuelSavingEur,
     retrofitSimplePaybackYears,
+    retrofitPaybackCalendarYear: projected.roiCombined.simplePaybackYear,
+    retrofitNpvEur: Math.round(projected.roiCombined.npvEur),
+    retrofitIrrPct: projected.roiCombined.irrPct,
+    correctiveActionPlanYearsBaseline: projected.correctiveActionPlanYearsNoAction,
+    correctiveActionPlanYearsWithRetrofit: projected.correctiveActionPlanYearsWithRetrofit,
   };
 }

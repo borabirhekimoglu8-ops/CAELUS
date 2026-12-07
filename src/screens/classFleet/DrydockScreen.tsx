@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useI18n } from '../../i18n';
 import { useCaelus } from '../../platform/CaelusContext';
 import { modelProvenance } from '../../platform/freshness';
 import type { CalcEvidence } from '../../platform/types';
@@ -79,7 +80,15 @@ export function yearEvidence(y: YearRow, r: DrydockResult, escPct: number): Calc
   };
 }
 
-function CumulativeChart({ selected, baseline }: { selected: DrydockResult; baseline: DrydockResult }) {
+function CumulativeChart({
+  selected,
+  baseline,
+  t,
+}: {
+  selected: DrydockResult;
+  baseline: DrydockResult;
+  t: (key: string, vars?: Record<string, string | number>) => string;
+}) {
   const W = 360;
   const H = 150;
   const padL = 6;
@@ -116,7 +125,7 @@ function CumulativeChart({ selected, baseline }: { selected: DrydockResult; base
               fill="var(--cx-brass)"
             />
             <text x={x + bw} y={H - 8} textAnchor="middle" fontSize="10" fill="var(--cx-text-2)">
-              {y.year}. yıl
+              {t('screens.drydock.yearOrdinal', { year: y.year })}
             </text>
           </g>
         );
@@ -126,13 +135,20 @@ function CumulativeChart({ selected, baseline }: { selected: DrydockResult; base
 }
 
 export const DrydockScreen: React.FC = () => {
+  const { t } = useI18n();
   const ctx = useCaelus();
   const now = ctx.now();
-  const margin = ctx.evalBundle.optimization.dailyNetOperatingMarginEur;
+  const margin = ctx.evalBundle?.optimization?.dailyNetOperatingMarginEur ?? 0;
 
   const [societyId, setSocietyId] = useState<ClassificationSocietyId>(
-    ctx.vessel?.classificationSociety ?? ctx.maintenance.society.id
+    ctx.vessel?.classificationSociety ?? ctx.maintenance?.society?.id ?? 'TURK_LOYDU'
   );
+
+  useEffect(() => {
+    if (ctx.vessel?.classificationSociety) {
+      setSocietyId(ctx.vessel.classificationSociety);
+    }
+  }, [ctx.vessel?.classificationSociety]);
   const [scenario, setScenario] = useState<DrydockScenarioId>('baseline');
   const [dockOverride, setDockOverride] = useState<number | null>(null);
   const [deferMonths, setDeferMonths] = useState<number>(DRYDOCK_ASSUMPTIONS.defaultDeferMonths);
@@ -185,11 +201,11 @@ export const DrydockScreen: React.FC = () => {
   return (
     <ScreenRoot testId="screen-drydock">
       <Section
-        title="Havuzlama ve Bakım Bütçesi"
+        title={t('screens.drydock.title')}
         subtitle={
           ctx.vessel
             ? `${ctx.vessel.name} · IMO ${ctx.vessel.imo}`
-            : 'Gemi seçilmedi — varsayılan İDO EGE sınıfı parametreler'
+            : 'Gemi seçilmedi — bakım maliyeti 0 €'
         }
       >
         <SelectField
@@ -247,7 +263,7 @@ export const DrydockScreen: React.FC = () => {
         />
       </Section>
 
-      <Section title="Seçili senaryo sonucu" subtitle={selected.annual.scenarioLabelTr}>
+      <Section title={t('screens.drydock.selectedResultTitle')} subtitle={selected.annual.scenarioLabelTr}>
         <div aria-live="polite" data-testid="drydock-result">
           <Kpis
             testId="drydock-kpis"
@@ -287,7 +303,7 @@ export const DrydockScreen: React.FC = () => {
         />
       </Section>
 
-      <Section title="Senaryo karşılaştırması" subtitle="Aynı gemi, klas ve varsayımlarla beş senaryo">
+      <Section title={t('screens.drydock.comparisonTitle')} subtitle="Aynı gemi, klas ve varsayımlarla beş senaryo">
         <DataTable<DrydockResult>
           testId="drydock-scenarios"
           caption="Havuz senaryoları"
@@ -305,7 +321,7 @@ export const DrydockScreen: React.FC = () => {
                   <strong>{r.labelTr}</strong>
                   {r.scenario === scenario ? (
                     <div>
-                      <Pill tone="info">Seçili</Pill>
+                      <Pill tone="info">{t('screens.drydock.selectedBadge')}</Pill>
                     </div>
                   ) : null}
                 </div>
@@ -318,7 +334,7 @@ export const DrydockScreen: React.FC = () => {
         />
       </Section>
 
-      <Section title="Kalem dökümü" subtitle={`${selected.labelTr} · ${FIVE_CLASS_SOCIETIES[societyId].nameTr}`}>
+      <Section title={t('screens.drydock.breakdownTitle')} subtitle={`${selected.labelTr} · ${FIVE_CLASS_SOCIETIES[societyId].nameTr}`}>
         <DataTable
           testId="drydock-lines"
           caption="Kalem dökümü"
@@ -329,7 +345,7 @@ export const DrydockScreen: React.FC = () => {
             titleTr: l.labelTr,
             formulaTr: l.formulaTr,
             inputs: [
-              { labelTr: 'Gemi', value: ctx.vessel ? ctx.vessel.name : 'Varsayılan İDO EGE sınıfı' },
+              { labelTr: 'Gemi', value: ctx.vessel ? ctx.vessel.name : 'Gemi seçilmedi' },
               { labelTr: 'Klas kuruluşu', value: FIVE_CLASS_SOCIETIES[societyId].nameTr },
             ],
             resultLabelTr: 'Yıllık tutar',
@@ -353,7 +369,7 @@ export const DrydockScreen: React.FC = () => {
           footer={
             <tr>
               <td>
-                <strong>Yıllık toplam</strong>
+                <strong>{t('screens.drydock.annualTotal')}</strong>
               </td>
               <td className="num">
                 <strong data-testid="drydock-annual-total">{fmtEur(annualPlusAdj)}</strong>
@@ -363,8 +379,8 @@ export const DrydockScreen: React.FC = () => {
         />
       </Section>
 
-      <Section title="5 yıllık kümülatif bütçe" subtitle="Gri: Baz senaryo · Altın: seçili senaryo (bakım + ek kalem + gelir kaybı)">
-        <CumulativeChart selected={selected} baseline={baseline} />
+      <Section title={t('screens.drydock.cumulativeTitle')} subtitle="Gri: Baz senaryo · Altın: seçili senaryo (bakım + ek kalem + gelir kaybı)">
+        <CumulativeChart selected={selected} baseline={baseline} t={t} />
         <DataTable<YearRow>
           testId="drydock-years"
           caption="5 yıllık bütçe"
@@ -381,11 +397,15 @@ export const DrydockScreen: React.FC = () => {
         />
       </Section>
 
-      <Section title="Erteleme ve zamanlama riski">
+      <Section title={t('screens.drydock.deferralRiskTitle')}>
         <div className="cx-stack-sm" data-testid="drydock-risk">
-          {selected.windowExceeded ? <Pill tone="risk">Sörvey penceresi aşılıyor</Pill> : <Pill tone="ok">Sörvey penceresi içinde</Pill>}
-          {selected.riskNotesTr.map((t) => (
-            <Note key={t}>{t}</Note>
+          {selected.windowExceeded ? (
+            <Pill tone="risk">{t('screens.drydock.windowExceeded')}</Pill>
+          ) : (
+            <Pill tone="ok">{t('screens.drydock.withinWindow')}</Pill>
+          )}
+          {selected.riskNotesTr.map((noteText) => (
+            <Note key={noteText}>{noteText}</Note>
           ))}
           <FreshnessBadge
             provenance={modelProvenance('CAELUS erteleme riski kuralı', now, 60)}

@@ -280,7 +280,7 @@ pub fn run_all_nvidia_spark_mandatory_gates() -> Result<NvidiaSparkFullSuiteRepo
             origin_unlocode: "TRIST".to_string(),
             dest_unlocode: "TRBDM".to_string(),
             imo_number: 9552070,
-            h3_cell_res7: 0x872c_b000_0ff_ffff,
+            h3_cell_res7: 0x0872_cb00_00ff_ffff,
             actual_pax: 820,
             turnaround_minutes: 24.0,
             border_queue_minutes: 6.0,

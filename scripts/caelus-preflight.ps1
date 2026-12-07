@@ -5,8 +5,8 @@
 [CmdletBinding()]
 param(
     [switch]$ApplyPurge,
-    [int]$MaxDaemonRssMb = 350,
-    [int]$MaxDaemonPrivateMb = 270
+    [int]$MaxDaemonRssMb = 140,
+    [int]$MaxDaemonPrivateMb = 100
 )
 
 $ErrorActionPreference = "Stop"
@@ -37,7 +37,16 @@ try {
         params  = @{}
     } | ConvertTo-Json -Depth 4
 
-    $mcpResp = Invoke-RestMethod -Uri "http://127.0.0.1:8787/mcp" -Method Post -ContentType "application/json" -Body $mcpBody -TimeoutSec 2
+    $mcpHeaders = @{}
+    $sessionToken = $env:CAELUS_SESSION_TOKEN
+    if (-not $sessionToken -and (Test-Path "data/daemon_session.token")) {
+        $sessionToken = (Get-Content "data/daemon_session.token" -Raw).Trim()
+    }
+    if ($sessionToken) {
+        $mcpHeaders["Authorization"] = "Bearer $sessionToken"
+    }
+
+    $mcpResp = Invoke-RestMethod -Uri "http://127.0.0.1:8787/mcp" -Method Post -Headers $mcpHeaders -ContentType "application/json" -Body $mcpBody -TimeoutSec 2
     Write-Host "[OK] caelus_mcp JSON-RPC 2.0 tools=$($mcpResp.result.tools.Count)" -ForegroundColor Green
 } catch {
     Write-Host "[INFO] caelus_daemon not currently running on 127.0.0.1:8787 (start via: just run-daemon)." -ForegroundColor Cyan

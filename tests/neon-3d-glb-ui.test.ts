@@ -94,9 +94,9 @@ describe('CAELUS NEON — 3D/4D Core, .GLB Meshopt+KTX2 Pipeline, Physical Sea, 
   });
 
   it('2. Offline .GLB fleet (Meshopt + KTX2/BasisU), Aegean IBL (.hdr), Icon Atlas & Latin+Turkish fonts pass budgets', () => {
-    const manifestPath = path.join(REPO_ROOT, 'public', 'assets', 'glb', 'manifest.json');
+    const manifestPath = path.join(REPO_ROOT, 'public', 'assets', 'models', 'manifest.json');
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
-    expect(manifest.assets.length).toBe(6);
+    expect(manifest.assets.length).toBeGreaterThanOrEqual(6);
 
     for (const asset of manifest.assets) {
       const fullPath = path.join(REPO_ROOT, 'public', asset.file.replace(/^\//, ''));

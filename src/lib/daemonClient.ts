@@ -5,6 +5,7 @@ import type {
   McpRpcRequest,
   McpRpcResponse,
 } from "../../contracts/neon_carbon_bridge";
+import { getDaemonBearerToken, resolveDaemonAuthHeaders } from "../core/daemonBridgeClient";
 
 export const DAEMON_HTTP_ORIGIN = "http://127.0.0.1:8787" as const;
 export const DAEMON_WS_ORIGIN = "ws://127.0.0.1:8787" as const;
@@ -29,10 +30,16 @@ export async function fetchDaemonHealth(signal?: AbortSignal): Promise<DaemonHea
   }
 }
 
-export async function setDaemonAirgap(airgapStrict: boolean): Promise<{ airgap_strict: boolean }> {
+export async function setDaemonAirgap(
+  airgapStrict: boolean,
+  authToken?: string
+): Promise<{ airgap_strict: boolean }> {
   const res = await fetch(assertLocalEndpoint("/api/airgap"), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...resolveDaemonAuthHeaders(authToken),
+    },
     body: JSON.stringify({ airgap_strict: airgapStrict }),
   });
   if (!res.ok) throw new Error(`Air-gap toggle failed: HTTP ${res.status}`);
@@ -42,13 +49,19 @@ export async function setDaemonAirgap(airgapStrict: boolean): Promise<{ airgap_s
 export async function searchVaultHybrid(
   query: string,
   limit = 25,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  moduleCode?: string,
+  authToken?: string
 ): Promise<{ hits: HybridSearchHit[]; count: number }> {
   const trimmed = query.trim();
-  if (!trimmed) return { hits: [], count: 0 };
-  const qs = new URLSearchParams({ q: trimmed, limit: String(Math.min(limit, 100)) });
+  const mod = moduleCode?.trim() || "";
+  if (!trimmed && !mod) return { hits: [], count: 0 };
+  const qs = new URLSearchParams({ limit: String(Math.min(limit, 100)) });
+  if (trimmed) qs.set("q", trimmed);
+  if (mod) qs.set("module", mod);
   const res = await fetch(assertLocalEndpoint(`/api/search?${qs.toString()}`), {
     method: "GET",
+    headers: resolveDaemonAuthHeaders(authToken),
     signal,
     cache: "no-store",
   });
@@ -58,12 +71,16 @@ export async function searchVaultHybrid(
 
 export async function invokeMcpRpc<T = unknown>(
   method: McpRpcRequest["method"],
-  params: Record<string, unknown> = {}
+  params: Record<string, unknown> = {},
+  authToken?: string
 ): Promise<McpRpcResponse<T>> {
   const payload: McpRpcRequest = { jsonrpc: "2.0", id: Date.now(), method, params };
   const res = await fetch(assertLocalEndpoint("/mcp"), {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      ...resolveDaemonAuthHeaders(authToken),
+    },
     body: JSON.stringify(payload),
   });
   if (!res.ok) throw new Error(`MCP RPC HTTP error ${res.status}`);
@@ -81,7 +98,11 @@ export function subscribeDaemonStream(
   const connect = () => {
     if (closed || typeof WebSocket === "undefined") return;
     try {
-      ws = new WebSocket(`${DAEMON_WS_ORIGIN}/api/stream`);
+      const tok = getDaemonBearerToken();
+      const wsUrl = tok
+        ? `${DAEMON_WS_ORIGIN}/api/stream?token=${encodeURIComponent(tok)}`
+        : `${DAEMON_WS_ORIGIN}/api/stream`;
+      ws = new WebSocket(wsUrl);
       ws.addEventListener("open", () => onStatusChange?.(true));
       ws.addEventListener("message", (m) => {
         try {

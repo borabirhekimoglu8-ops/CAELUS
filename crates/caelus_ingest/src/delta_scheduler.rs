@@ -85,7 +85,7 @@ pub enum TelemetryHealth {
     Offline,
 }
 
-/// Real-time background telemetry update streamed over `std::sync::mpsc::Sender` to `caelus_ui`.
+/// Real-time background telemetry update streamed over `std::sync::mpsc::Sender` to `caelus_daemon`.
 #[derive(Debug, Clone)]
 pub struct DeltaStreamEvent {
     pub snapshot: ArchivedIngestSnapshot,
@@ -227,6 +227,7 @@ pub fn poll_delta_sources(cfg: &DeltaPollConfig, state: &mut DeltaPollState) -> 
 
     if cfg.enable_network {
         if let Ok(client) = Client::builder()
+            .no_proxy()
             .timeout(Duration::from_millis(cfg.timeout_ms.max(150)))
             .connect_timeout(Duration::from_millis(cfg.timeout_ms.clamp(250, 4500)))
             .user_agent("CaelusOS/0.9.2 (Maritime-Space-4D)")

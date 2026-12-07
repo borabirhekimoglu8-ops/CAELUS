@@ -44,6 +44,8 @@ fn classify_sub_channel(path: &Path) -> &'static str {
         "M38_CONTRACTS"
     } else if parent_name.eq_ignore_ascii_case("voyages") {
         "M45_VOYAGES"
+    } else if parent_name.eq_ignore_ascii_case("scenarios") {
+        "M45_SCENARIOS"
     } else if parent_name.eq_ignore_ascii_case("events") {
         "M36_EVENTS"
     } else {
@@ -52,7 +54,7 @@ fn classify_sub_channel(path: &Path) -> &'static str {
 }
 
 pub fn spawn_inbox_watcher(inbox_dir: PathBuf) -> Result<mpsc::Receiver<InboxArtifact>, String> {
-    for sub in ["", "contracts", "voyages", "events"] {
+    for sub in ["", "contracts", "voyages", "scenarios", "events"] {
         let dir = if sub.is_empty() {
             inbox_dir.clone()
         } else {

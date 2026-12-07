@@ -1,5 +1,5 @@
 //! 64-byte aligned `rkyv` + `memmap2` zero-copy ring buffer (`data/offline_cache/ingest_ring.rkyv`).
-//! Allows instant zero-parse reads across `caelus_daemon`, `caelus_ui`, and `caelus_tui`.
+//! Allows instant zero-parse reads across `caelus_daemon` and local WASI ingest workers.
 
 use memmap2::{Mmap, MmapOptions};
 use rkyv::{Archive, Deserialize, Serialize};

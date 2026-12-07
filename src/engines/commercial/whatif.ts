@@ -156,7 +156,33 @@ export function computeWhatIf(base: WhatIfBase, raw: WhatIfInput): WhatIfResult 
   };
 }
 
-/** Düz verilerden baz parametreleri kurar (gemi yoksa varsayılan İDO EGE sınıfı). */
+/**
+ * AB Direktifi (AB) 2023/959 denizcilik ETS kapsamındaki 27 AB üye ülkesi + 3 AEA (IS, LI, NO) ISO-3166-1 alpha-2 kodu.
+ */
+export const EU_EEA_COUNTRIES: ReadonlySet<string> = new Set([
+  'AT', 'BE', 'BG', 'HR', 'CY', 'CZ', 'DK', 'EE', 'FI', 'FR',
+  'DE', 'GR', 'HU', 'IE', 'IT', 'LV', 'LT', 'LU', 'MT', 'NL',
+  'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE',
+  'IS', 'LI', 'NO',
+]);
+
+/**
+ * AB ETS kapsam oranı (Direktif (AB) 2023/959 Madde 3ga):
+ * - Her iki liman AB/AEA içindeyse: %100 (`1.0`)
+ * - Limanlardan yalnız biri AB/AEA içindeyse: %50 (`0.5`)
+ * - Her iki liman AB/AEA dışındaysa: %0 (`0`)
+ */
+export function computeEuEtsScopeRatio(
+  originCountry?: string,
+  destinationCountry?: string
+): 0 | 0.5 | 1 {
+  const origEu = EU_EEA_COUNTRIES.has((originCountry ?? '').trim().toUpperCase()) ? 1 : 0;
+  const destEu = EU_EEA_COUNTRIES.has((destinationCountry ?? '').trim().toUpperCase()) ? 1 : 0;
+  const euPorts = origEu + destEu;
+  return euPorts === 2 ? 1 : euPorts === 1 ? 0.5 : 0;
+}
+
+/** Düz verilerden baz parametreleri kurar (gemi verilmezse nötr hızlı feribot referans zarfı kullanılır). */
 export function deriveWhatIfBase(args: {
   distanceNm: number;
   originCountry?: string;
@@ -175,8 +201,6 @@ export function deriveWhatIfBase(args: {
 }): WhatIfBase {
   const v = args.vessel ?? null;
   const gt = v?.grossTonnage ?? 431;
-  const euPorts =
-    (args.originCountry === 'GR' ? 1 : 0) + (args.destinationCountry === 'GR' ? 1 : 0);
   return {
     distanceNm: args.distanceNm,
     paxCapacity: v?.paxCapacity ?? 449,
@@ -187,7 +211,7 @@ export function deriveWhatIfBase(args: {
     scheduledRoundTrips: args.scheduledRoundTrips ?? 2,
     fareEur: args.fareEur,
     maxWaveLimitMeters: args.maxWaveLimitMeters ?? 2.5,
-    etsScopeRatio: euPorts === 2 ? 1 : euPorts === 1 ? 0.5 : 0,
+    etsScopeRatio: computeEuEtsScopeRatio(args.originCountry, args.destinationCountry),
     fixedDailyCostEur: gt > 3000 ? 4600 : 1450,
     portDuesPerRoundTripEur: gt > 3000 ? 1480 : 490,
   };

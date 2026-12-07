@@ -1,4 +1,4 @@
-name: CAELUS OS Quality & Air-Gap CI Guardian
+name: CAELUS OS Quality, Rust Kernel, Playwright CSP Gate & Dual-Domain Deploy
 
 on:
   push:
@@ -8,14 +8,45 @@ on:
 
 permissions:
   contents: read
+  deployments: write
 
 jobs:
-  caelus-quality-gate:
-    name: TypeScript, 4-Lang i18n, Seed/GeoJSON Schemas & Ban Guards
+  caelus-full-verification:
+    name: Rust Kernel, Clippy, Manifest, TypeScript, Vitest, Bench & Playwright CSP Gate
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Verify MANIFEST.sha256 Integrity
+        run: sha256sum -c MANIFEST.sha256
+
+      - name: Setup Rust Toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.95.0"
+          components: rustfmt, clippy
+
+      - name: Rust Cargo Cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Setup Lean 4 (Elan) & Build KernelGate.olean
+        run: |
+          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          cd verification/lean4 && "$HOME/.elan/bin/lake" build
+
+      - name: Rust Workspace Check
+        run: cargo check --workspace
+
+      - name: Rust Clippy Strict Lint (-D warnings)
+        run: cargo clippy --workspace -- -D warnings
+
+      - name: Rust Workspace Unit & Integration Tests
+        run: cargo test --workspace
+
+      - name: Build Release caelus_daemon for Integration Tests
+        run: cargo build --release -p caelus_daemon
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -23,7 +54,7 @@ jobs:
           node-version: "22"
           cache: "npm"
 
-      - name: Install dependencies
+      - name: Install Node Dependencies
         run: npm ci --legacy-peer-deps || npm install --legacy-peer-deps
 
       - name: Static Ban Guard — Zero BoxGeometry & Zero Cloud LLM Calls
@@ -61,13 +92,127 @@ jobs:
           '
 
       - name: Verify Brand Assets Manifest
-        run: node scripts/build-brand-assets.ts --verify
+        run: node scripts/build-brand-assets.mjs --verify
 
-      - name: TypeScript Strict Check
+      - name: 4-Language i18n Completeness Gate
+        run: npm run audit:i18n
+
+      - name: Deterministic Zero-Fake Gate
+        run: npm run gate:zero-fake
+
+      - name: TypeScript Strict Check (noUnusedLocals)
         run: npx tsc --noEmit
 
-      - name: 4-Language i18n, Seed JSON/GeoJSON Schema & Personalization/Marketing Tests
-        run: npx vitest run tests/neon-wave2/ tests/neon-master26/ tests/neonAssistantAutomation.test.tsx tests/verificationGate.test.tsx
+      - name: Oxlint Static Analysis
+        run: npx oxlint src tests scripts
+
+      - name: Knip Dead-Code & Dependency Audit
+        run: npx knip
+
+      - name: Full Vitest Suite (Deterministic Unit & Integration Tests)
+        run: npx vitest run
+
+      - name: Isolated Single-Threaded Performance Benchmark Gate
+        run: npm run test:bench
 
       - name: Production Vite Build
         run: npx vite build
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Mandatory Cloudflare _headers CSP & 3D Simulator Playwright E2E Gate
+        run: npx playwright test tests/e2e/simulator-csp-gate.spec.ts
+
+      - name: Upload Production App Bundle Artifact (dist/)
+        uses: actions/upload-artifact@v4
+        with:
+          name: caelus-dist
+          path: dist
+          include-hidden-files: true
+
+      - name: Upload Landing Site Bundle Artifact (site/)
+        uses: actions/upload-artifact@v4
+        with:
+          name: caelus-site
+          path: site
+          include-hidden-files: true
+
+  cloudflare-pages-deploy:
+    name: Dual-Domain Deploy & Smoke Test (caelusmaritime.dev + app.caelusmaritime.dev)
+    needs: caelus-full-verification
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CF_PAGES_SITE_PROJECT: ${{ vars.CF_PAGES_SITE_PROJECT || 'caelusmaritime-site' }}
+      CF_PAGES_APP_PROJECT: ${{ vars.CF_PAGES_APP_PROJECT || 'caelus-maritime' }}
+    steps:
+      - name: Check Cloudflare Credentials Availability
+        id: cf_creds
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Cloudflare secrets (CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID) are not configured; cleanly skipping Cloudflare Pages dual-domain deployment and live smoke tests."
+          else
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download Landing Site Artifact (site/)
+        if: steps.cf_creds.outputs.enabled == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: caelus-site
+          path: site
+
+      - name: Download Production App Artifact (dist/)
+        if: steps.cf_creds.outputs.enabled == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: caelus-dist
+          path: dist
+
+      - name: Deploy site/ to Cloudflare Pages (caelusmaritime.dev)
+        if: steps.cf_creds.outputs.enabled == 'true'
+        run: npx --yes wrangler@3 pages deploy site --project-name="$CF_PAGES_SITE_PROJECT" --branch=main
+
+      - name: Deploy dist/ to Cloudflare Pages (app.caelusmaritime.dev)
+        if: steps.cf_creds.outputs.enabled == 'true'
+        run: npx --yes wrangler@3 pages deploy dist --project-name="$CF_PAGES_APP_PROJECT" --branch=main
+
+      - name: Smoke Test caelusmaritime.dev (HTTP 200 & Security Headers)
+        if: steps.cf_creds.outputs.enabled == 'true'
+        run: |
+          for attempt in 1 2 3 4 5; do
+            HEADERS="$(curl -fsSI --max-time 15 https://caelusmaritime.dev || true)"
+            if echo "$HEADERS" | grep -qiE '^HTTP/[0-9.]+ 200'; then
+              echo "$HEADERS"
+              echo "$HEADERS" | grep -qi '^content-security-policy:'
+              echo "$HEADERS" | grep -qi '^x-content-type-options:.*nosniff'
+              echo "[SMOKE OK] https://caelusmaritime.dev HTTP 200 & security headers verified."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Smoke test failed for https://caelusmaritime.dev"
+          exit 1
+
+      - name: Smoke Test app.caelusmaritime.dev (HTTP 200, CSP, COOP & COEP Headers)
+        if: steps.cf_creds.outputs.enabled == 'true'
+        run: |
+          for attempt in 1 2 3 4 5; do
+            HEADERS="$(curl -fsSI --max-time 15 https://app.caelusmaritime.dev || true)"
+            if echo "$HEADERS" | grep -qiE '^HTTP/[0-9.]+ 200'; then
+              echo "$HEADERS"
+              echo "$HEADERS" | grep -qi '^content-security-policy:.*wasm-unsafe-eval'
+              echo "$HEADERS" | grep -qi '^cross-origin-opener-policy:.*same-origin'
+              echo "$HEADERS" | grep -qi '^cross-origin-embedder-policy:.*require-corp'
+              echo "$HEADERS" | grep -qi '^x-content-type-options:.*nosniff'
+              echo "[SMOKE OK] https://app.caelusmaritime.dev HTTP 200 & CSP/COOP/COEP headers verified."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Smoke test failed for https://app.caelusmaritime.dev"
+          exit 1

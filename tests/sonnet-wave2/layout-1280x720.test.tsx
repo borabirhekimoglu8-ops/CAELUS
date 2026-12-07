@@ -1,6 +1,5 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import React from 'react';
 import { WithCaelus, buildTestContext } from '../helpers/caelusTestContext';
 import { MODULES, LegacyRenderContext } from '../../src/screens/registry';
 import { DrawerHost } from '../../src/screens/DrawerHost';

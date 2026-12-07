@@ -67,7 +67,8 @@ export const MultiCurrencyHedge: React.FC = () => {
     titleTr: 'Doğal hedge ve kur şoku duyarlılığı',
     formulaTr: 'Doğal hedge = min(Gelir, Gider) / max(Gelir, Gider) · Kalan açık = Net açık × (1 − Hedge%)',
     inputs: [
-      { labelTr: 'Baz EUR/TRY · EUR/USD (varsayım)', value: `${eurTry} · ${eurUsd}` },
+      { labelTr: 'Baz EUR/TRY · EUR/USD · USD/TRY', value: `${result.eurTry} · ${result.eurUsd} · ${result.usdTryCrossRate}` },
+      { labelTr: 'Şoklu EUR/TRY · EUR/USD', value: `${result.shockedEurTry} · ${result.shockedEurUsd}` },
       { labelTr: 'EUR/TRY şoku', value: `${eurTryShockPct >= 0 ? '+' : ''}${eurTryShockPct}%` },
       { labelTr: 'USD/EUR şoku', value: `${usdEurShockPct >= 0 ? '+' : ''}${usdEurShockPct}%` },
       { labelTr: 'Finansal hedge koruma oranı', value: fmtPct(financialHedgePct, 0) },

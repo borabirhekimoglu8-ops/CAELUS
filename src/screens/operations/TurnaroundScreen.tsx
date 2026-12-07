@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useI18n } from '../../i18n';
 import { useCaelus } from '../../platform/CaelusContext';
 import {
   DataTable,
@@ -30,10 +31,15 @@ import {
 
 /** Dönüş süresi + pasaport / kapıda vize kuyruğu. */
 export const TurnaroundScreen: React.FC = () => {
+  const { t } = useI18n();
   const ctx = useCaelus();
   const now = ctx.now();
   const [p, setP] = useState<TurnaroundParams>(() => defaultTurnaroundParams(ctx));
   const set = (patch: Partial<TurnaroundParams>) => setP((prev) => ({ ...prev, ...patch }));
+
+  useEffect(() => {
+    setP(defaultTurnaroundParams(ctx));
+  }, [ctx.vessel?.imo, ctx.route?.origin.unlocode, ctx.route?.destination.unlocode]);
 
   const run = useMemo(() => runTurnaround(ctx, p), [ctx, p]);
   const r = run.result;
@@ -50,11 +56,11 @@ export const TurnaroundScreen: React.FC = () => {
   return (
     <ScreenRoot testId="screen-turnaround">
       <Section
-        title="Dönüş süresi ve gişe kuyruğu"
+        title={t('screens.turnaround.title')}
         subtitle={`${run.vessel.labelTr} · iniş: ${n0(run.paxDisembarking)} yolcu, ${n0(run.carCount)} araç`}
       >
         {run.vessel.isDefault ? (
-          <Note>Gemi seçilmedi — varsayılan İDO EGE sınıfı parametreler kullanılıyor.</Note>
+          <Note>{t('screens.turnaround.defaultVesselBanner')}</Note>
         ) : null}
         <FormGrid>
           <SliderField
@@ -140,9 +146,9 @@ export const TurnaroundScreen: React.FC = () => {
         />
         {q.anyUnstable ? (
           <div role="alert" data-testid="queue-unstable">
-            <Pill tone="risk">Kuyruk kararsız (ρ ≥ 1)</Pill>{' '}
+            <Pill tone="risk">{t('screens.turnaround.unstableTitle')}</Pill>{' '}
             <span className="cx-note">
-              Gişe kapasitesi varış hızını karşılamıyor; ortalama bekleme tanımsızdır. {q.delayBasisTr}
+              {t('screens.turnaround.unstableBody')} {q.delayBasisTr}
             </span>
           </div>
         ) : (
@@ -154,16 +160,17 @@ export const TurnaroundScreen: React.FC = () => {
       </div>
 
       <Section
-        title="Gişe önerisi"
+        title={t('screens.turnaround.recommendationTitle')}
         subtitle={`Hedef: yolcuların en az %${n0((1 - 0.2) * 100)}'i ${n0(p.targetWaitMin)} dk içinde işlem görsün`}
       >
         <div data-testid="desk-recommendation" aria-live="polite">
           <strong className="cx-num">
-            Önerilen: pasaport {rec.passport}
-            {q.visa.active ? `, vize ${rec.visa}` : ''} gişe
+            {q.visa.active
+              ? t('screens.turnaround.recommendedCounters', { passport: rec.passport, visa: rec.visa })
+              : `${t('screens.turnaround.recommendationTitle')}: ${rec.passport} (${t('screens.turnaround.counterCountMeta', { count: rec.passport })})`}
           </strong>
           <div className="cx-note">
-            Şu an: pasaport {p.passportDesks}, vize {p.visaDesks}.{' '}
+            {t('screens.turnaround.currentCounters', { passport: p.passportDesks, visa: p.visaDesks })}.{' '}
             {needsChange ? 'Hedef bekleme için gişe artırılmalı.' : 'Mevcut gişe sayısı hedefi karşılıyor.'}
           </div>
         </div>
@@ -180,13 +187,13 @@ export const TurnaroundScreen: React.FC = () => {
                 })
               }
             >
-              Önerilen gişe sayısını uygula
+              {t('screens.turnaround.applyRecommended')}
             </button>
           </div>
         ) : null}
       </Section>
 
-      <Section title="Gişe kuyruğu">
+      <Section title={t('screens.turnaround.queueTitle')}>
         <DataTable<StationResult>
           testId="queue-table"
           caption="Pasaport ve vize gişeleri"
@@ -203,7 +210,7 @@ export const TurnaroundScreen: React.FC = () => {
                 <div style={{ overflowWrap: 'anywhere' }}>
                   <strong>{s.labelTr}</strong>
                   <div className="cx-note">
-                    {s.mmc.servers} gişe · {n0(s.serviceSec)} sn
+                    {t('screens.turnaround.counterSecMeta', { count: s.mmc.servers, sec: n0(s.serviceSec) })}
                   </div>
                 </div>
               ),
@@ -240,40 +247,45 @@ export const TurnaroundScreen: React.FC = () => {
               headerTr: 'Önerilen',
               numeric: true,
               widthPct: 22,
-              render: (s) => <span className="cx-num">{s.recommendedDesks} gişe</span>,
+              render: (s) => <span className="cx-num">{t('screens.turnaround.counterCountMeta', { count: s.recommendedDesks })}</span>,
             },
           ]}
         />
       </Section>
 
-      <Section title="Dönüş süresine etkisi">
+      <Section title={t('screens.turnaround.impactTitle')}>
         <div className="cx-table-wrap">
           <table data-testid="turnaround-components">
-            <caption style={{ display: 'none' }}>Dönüş aşamaları</caption>
+            <caption style={{ display: 'none' }}>{t('screens.turnaround.stagesAria')}</caption>
             <thead>
               <tr>
-                <th scope="col">Aşama</th>
+                <th scope="col">{t('screens.turnaround.colStage')}</th>
                 <th scope="col" className="num">
-                  Süre
+                  {t('screens.turnaround.colDuration')}
                 </th>
-                <th scope="col">Kritik yol</th>
+                <th scope="col">{t('screens.turnaround.colCritical')}</th>
               </tr>
             </thead>
             <tbody>
               {r.components.map((c) => (
                 <tr key={c.id}>
                   <td style={{ overflowWrap: 'anywhere' }}>{c.labelTr}</td>
-                  <td className="num cx-num">{n1(c.minutes)} dk</td>
-                  <td>{c.onCriticalPath ? <Pill tone="info">Evet</Pill> : <span className="cx-muted">—</span>}</td>
+                  <td className="num cx-num">{t('screens.turnaround.minutesUnit', { min: n1(c.minutes) })}</td>
+                  <td>{c.onCriticalPath ? <Pill tone="info">{t('screens.turnaround.yesLabel')}</Pill> : <span className="cx-muted">—</span>}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
         <Note>
-          Kritik yol: yanaşma + {r.parallelWinnerTr} ({n1(r.parallelBlockMin)} dk) + güvenlik + kalkış hazırlığı ={' '}
-          <ProofTooltip evidence={turnaroundEvidence(run)}>{n1(r.criticalPathMin)} dk</ProofTooltip>.
-          Aşama süreleri varsayımdır; gerçek ölçümünüzle değiştirin.
+          {t('screens.turnaround.criticalFootnote', {
+            pMin: n1(q.passport.active && q.passport.mmc.stable ? q.passport.mmc.wqMin + q.passport.serviceSec / 60 : r.parallelBlockMin),
+            vMin: n1(q.visa.active && q.visa.mmc.stable ? q.visa.mmc.wqMin + q.visa.serviceSec / 60 : 0),
+            totalMin: n1(r.criticalPathMin),
+          })}{' '}
+          <ProofTooltip evidence={turnaroundEvidence(run)}>
+            {t('screens.turnaround.minutesUnit', { min: n1(r.criticalPathMin) })}
+          </ProofTooltip>
         </Note>
       </Section>
     </ScreenRoot>

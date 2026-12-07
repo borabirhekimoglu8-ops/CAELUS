@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 
 const REPO_ROOT = process.cwd();
@@ -66,9 +67,17 @@ function parseDurationSec(): number {
 function findChromeExecutable(): string | undefined {
   const candidates = [
     process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
+    process.env.PUPPETEER_EXECUTABLE_PATH,
     'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
     'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
   ].filter(Boolean) as string[];
   for (const p of candidates) {
     if (fs.existsSync(p)) return p;
@@ -390,7 +399,13 @@ export async function runIrisXePerfAudit(): Promise<void> {
   }
 }
 
-runIrisXePerfAudit().catch((err) => {
-  console.error('[CAELUS audit:perf] HATA:', err?.message || err);
-  process.exit(1);
-});
+const isDirectCli =
+  Boolean(process.argv[1]) &&
+  path.resolve(process.argv[1]) === path.resolve(fileURLToPath(import.meta.url));
+
+if (isDirectCli) {
+  runIrisXePerfAudit().catch((err) => {
+    console.error('[CAELUS audit:perf] HATA:', err?.message || err);
+    process.exit(1);
+  });
+}

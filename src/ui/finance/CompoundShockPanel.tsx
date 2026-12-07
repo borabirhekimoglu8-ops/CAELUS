@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useCaelus } from '../../platform/CaelusContext';
 import type { CalcEvidence } from '../../platform/types';
 import { modelProvenance } from '../../platform/freshness';
@@ -22,7 +22,9 @@ import {
   runCompoundShockMonteCarlo,
   type CiiGrade,
   type CiiYearPoint,
+  type MonteCarloResult,
 } from '../../engines/finance/compoundShock';
+import { runFinanceMonteCarloWorker } from '../../workers/wasm/wasmWorkerClient';
 
 const GRADE_TONE: Record<CiiGrade, 'ok' | 'info' | 'warn' | 'risk'> = {
   A: 'ok',
@@ -58,22 +60,34 @@ export const CompoundShockPanel: React.FC = () => {
   const [retrofitYear, setRetrofitYear] = useState<number>(2028);
   const [retrofitCapexEur, setRetrofitCapexEur] = useState<number>(380000);
 
-  const mc = useMemo(
-    () =>
-      runCompoundShockMonteCarlo({
-        seed: 20261201,
-        iterations: 5000,
-        baseAnnualRevenueEur: baseAnnualRev,
-        baseAnnualFuelCostEur: baseAnnualFuel,
-        baseOtherFixedCostEur: baseOtherFixed,
-        fuelShockMeanPct: fuelShockPct,
-        loadShockMeanPct: loadShockPct,
-        fxShockMeanPct: fxShockPct,
-        weatherCancelPct,
-        volatilityPct,
-      }),
+  const mcInput = useMemo(
+    () => ({
+      seed: 20261201,
+      iterations: 5000,
+      baseAnnualRevenueEur: baseAnnualRev,
+      baseAnnualFuelCostEur: baseAnnualFuel,
+      baseOtherFixedCostEur: baseOtherFixed,
+      fuelShockMeanPct: fuelShockPct,
+      loadShockMeanPct: loadShockPct,
+      fxShockMeanPct: fxShockPct,
+      weatherCancelPct,
+      volatilityPct,
+    }),
     [baseAnnualRev, baseAnnualFuel, baseOtherFixed, fuelShockPct, loadShockPct, fxShockPct, weatherCancelPct, volatilityPct]
   );
+
+  const mcFallback = useMemo(() => runCompoundShockMonteCarlo(mcInput), [mcInput]);
+  const [mcWorkerResult, setMcWorkerResult] = useState<MonteCarloResult | null>(null);
+  useEffect(() => {
+    let active = true;
+    void runFinanceMonteCarloWorker(mcInput).then((res) => {
+      if (active) setMcWorkerResult(res);
+    });
+    return () => {
+      active = false;
+    };
+  }, [mcInput]);
+  const mc = mcWorkerResult ?? mcFallback;
 
   const annualFuelTons = Math.max(
     50,
@@ -202,7 +216,16 @@ export const CompoundShockPanel: React.FC = () => {
             {
               labelTr: 'Retrofit yıllık yakıt tasarrufu',
               value: fmtEur(cii.retrofitAnnualFuelSavingEur),
-              sub: cii.retrofitSimplePaybackYears ? `Geri ödeme: ${cii.retrofitSimplePaybackYears} yıl` : '—',
+              sub: cii.retrofitPaybackCalendarYear
+                ? `Geri ödeme yılı: ${cii.retrofitPaybackCalendarYear} (${cii.retrofitSimplePaybackYears ?? '—'} yıl)`
+                : cii.retrofitSimplePaybackYears
+                  ? `Basit süre: ${cii.retrofitSimplePaybackYears} yıl`
+                  : '—',
+            },
+            {
+              labelTr: 'Retrofit NBD (NPV %10)',
+              value: fmtEur(cii.retrofitNpvEur),
+              sub: cii.retrofitIrrPct !== null ? `İç verim: ${fmtPct(cii.retrofitIrrPct, 1)}` : 'Ufuk içi başa-baş yok',
             },
           ]}
         />
@@ -239,7 +262,7 @@ export const CompoundShockPanel: React.FC = () => {
             resultValue: `${p.gradeBaseline} → ${p.gradeWithRetrofit}`,
           })}
         />
-        <Note>* 2027–2035 Z oranları yıllık +2 puan azaltım varsayımıdır (IMO henüz resmen belirlemedi).</Note>
+        <Note>* 2026 (%11, MEPC.338(76)) ve 2027–2030 (%13,625–%21,5, MEPC.400(83)) resmi IMO Z oranlarıdır; 2031–2035 yıllık +2,625 puan uzatım varsayımıdır.</Note>
       </Section>
     </ScreenRoot>
   );

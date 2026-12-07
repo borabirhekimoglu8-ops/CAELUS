@@ -4,8 +4,8 @@
 )]
 #![deny(dead_code, unused_imports)]
 
-//! `caelus_hybrid_db` — Unified Hybrid DuckDB + Kuzu Ontology Graph + Apache Arrow IPC
-//! + AES-256-GCM Page Vault + Merkle Offline Sync Engine (Section B Items 26–55).
+//! `caelus_hybrid_db` — Unified Hybrid DuckDB + Pure-Rust In-Memory Cypher-DDL Property Graph
+//! (`kuzu_ontology.rs`, atomic JSON persistence) + Apache Arrow IPC + AES-256-GCM Page Vault + Merkle Offline Sync Engine.
 
 pub mod aes_page_vault;
 pub mod arrow_bridge;

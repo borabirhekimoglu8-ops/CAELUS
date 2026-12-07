@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { createPortal } from "react-dom";
 import { Lock, Unlock, Mic, Copy, FileText, Sun, HelpCircle, Folder, CheckCircle2 } from "lucide-react";
 import { useI18n } from "../../i18n";
 import { useCarbonDaemonStore } from "../carbonDaemonStore";
@@ -7,34 +8,9 @@ import {
   type OperationalRole,
   type VisionModuleComponentProps,
 } from "../types";
+import { buildFiveLineSummaryText } from "../roleUtils";
 
-/**
- * Global Command Chrome & Workspace Modules (M41–M44, M46–M50)
- * Slot A (global_chrome): mounted natively in the persistent 48px Command Header & Workspace Chrome.
- * Strictly Frosted Paper OKLCH corporate inputs (`.caelus-input`, zero legacy dark inputs).
- */
-
-export function buildFiveLineSummaryText(
-  ctx: VisionModuleComponentProps["ctx"],
-  noDataLabel: string,
-  lockedLabel: string,
-  openLabel: string
-): string {
-  const { route, vessel, evalBundle, scenarioName, planLocked } = ctx;
-  const corridor = route
-    ? `${route.origin.unlocode} -> ${route.destination.unlocode} (${route.totalDistanceNm.toFixed(1)} NM)`
-    : noDataLabel;
-  const ship = vessel ? `${vessel.name} (IMO ${vessel.imo})` : noDataLabel;
-  const margin = evalBundle ? `${Math.round(evalBundle.optimization.dailyNetOperatingMarginEur)} EUR/d` : noDataLabel;
-  const ukc = evalBundle ? `${evalBundle.safety.effectiveUkcMeters.toFixed(2)} m` : noDataLabel;
-  return [
-    `1. ${corridor}`,
-    `2. ${ship}`,
-    `3. UKC: ${ukc}`,
-    `4. Margin: ${margin}`,
-    `5. ${scenarioName} | ${planLocked ? lockedLabel : openLabel}`,
-  ].join("\n");
-}
+export { buildFiveLineSummaryText } from "../roleUtils";
 
 export const ModuleM41WrkFolder: React.FC<VisionModuleComponentProps> = ({ ctx, compact = false }) => {
   const { tf } = useI18n();
@@ -124,81 +100,86 @@ export const ModuleM42WrkNotes: React.FC<VisionModuleComponentProps> = ({ ctx, c
           <FileText size={11} />
           <span className="caelus-telemetry-num">{ctx.decisionNotes.length}</span>
         </button>
-        {open && (
-          <div
-            role="dialog"
-            data-testid="m42-notes-popover"
-            aria-label={tf("mod-m42-title")}
-            className="caelus-panel"
-            style={{
-              position: "absolute",
-              top: "34px",
-              right: 0,
-              width: "320px",
-              padding: "12px",
-              zIndex: 9200,
-              display: "flex",
-              flexDirection: "column",
-              gap: "8px",
-            }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-              <span className="caelus-label-xs">{tf("mod-m42-title")}</span>
-              <button type="button" className="caelus-btn-ghost" onClick={() => setOpen(false)} style={{ padding: "2px 6px", fontSize: "10px" }}>
-                {tf("btn-close")}
-              </button>
-            </div>
-            <div style={{ display: "flex", gap: "6px" }}>
-              <input
-                type="text"
-                data-testid="m42-decision-note-input"
-                className="caelus-input"
-                value={draft}
-                disabled={ctx.planLocked}
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") handleSeal();
-                }}
-                placeholder={tf("mod-m42-placeholder")}
-                aria-label={tf("mod-m42-aria")}
-                style={{ flex: 1, fontSize: "11.5px" }}
-              />
-              <button
-                type="button"
-                data-testid="m42-seal-note-btn"
-                className="caelus-btn-primary"
-                disabled={ctx.planLocked || !draft.trim()}
-                onClick={handleSeal}
-                style={{ padding: "4px 8px", fontSize: "10px" }}
-              >
-                {tf("mod-m42-seal-btn")}
-              </button>
-            </div>
-            <div style={{ maxHeight: "160px", overflowY: "auto", display: "flex", flexDirection: "column", gap: "4px" }}>
-              {ctx.decisionNotes.length === 0 ? (
-                <div style={{ fontSize: "11px", color: "var(--caelus-ink-muted)" }}>{tf("mod-m42-empty")}</div>
-              ) : (
-                ctx.decisionNotes.map((n) => (
-                  <div
-                    key={n.id}
-                    style={{
-                      padding: "6px 8px",
-                      background: "var(--caelus-surface-muted)",
-                      border: "1px solid var(--caelus-border-subtle)",
-                      borderRadius: "var(--caelus-radius-sm)",
-                      fontSize: "11px",
-                    }}
-                  >
-                    <div style={{ color: "var(--caelus-ink-primary)" }}>{n.text}</div>
-                    <div className="caelus-telemetry-num" style={{ fontSize: "9.5px", color: "var(--caelus-ink-muted)", marginTop: "2px" }}>
-                      {n.scenarioName} • {n.sha256Short}
-                    </div>
+        {open &&
+          (typeof document !== "undefined" && document.body
+            ? createPortal(
+                <div
+                  role="dialog"
+                  data-testid="m42-notes-popover"
+                  aria-label={tf("mod-m42-title")}
+                  className="caelus-panel"
+                  style={{
+                    position: "fixed",
+                    top: "52px",
+                    right: "16px",
+                    width: "320px",
+                    maxWidth: "calc(100vw - 32px)",
+                    padding: "12px",
+                    zIndex: 9600,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: "8px",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                    <span className="caelus-label-xs">{tf("mod-m42-title")}</span>
+                    <button type="button" className="caelus-btn-ghost" onClick={() => setOpen(false)} style={{ padding: "2px 6px", fontSize: "10px" }}>
+                      {tf("btn-close")}
+                    </button>
                   </div>
-                ))
-              )}
-            </div>
-          </div>
-        )}
+                  <div style={{ display: "flex", gap: "6px" }}>
+                    <input
+                      type="text"
+                      data-testid="m42-decision-note-input"
+                      className="caelus-input"
+                      value={draft}
+                      disabled={ctx.planLocked}
+                      onChange={(e) => setDraft(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") handleSeal();
+                      }}
+                      placeholder={tf("mod-m42-placeholder")}
+                      aria-label={tf("mod-m42-aria")}
+                      style={{ flex: 1, fontSize: "11.5px" }}
+                    />
+                    <button
+                      type="button"
+                      data-testid="m42-seal-note-btn"
+                      className="caelus-btn-primary"
+                      disabled={ctx.planLocked || !draft.trim()}
+                      onClick={handleSeal}
+                      style={{ padding: "4px 8px", fontSize: "10px" }}
+                    >
+                      {tf("mod-m42-seal-btn")}
+                    </button>
+                  </div>
+                  <div style={{ maxHeight: "160px", overflowY: "auto", display: "flex", flexDirection: "column", gap: "4px" }}>
+                    {ctx.decisionNotes.length === 0 ? (
+                      <div style={{ fontSize: "11px", color: "var(--caelus-ink-muted)" }}>{tf("mod-m42-empty")}</div>
+                    ) : (
+                      ctx.decisionNotes.map((n) => (
+                        <div
+                          key={n.id}
+                          style={{
+                            padding: "6px 8px",
+                            background: "var(--caelus-surface-muted)",
+                            border: "1px solid var(--caelus-border-subtle)",
+                            borderRadius: "var(--caelus-radius-sm)",
+                            fontSize: "11px",
+                          }}
+                        >
+                          <div style={{ color: "var(--caelus-ink-primary)" }}>{n.text}</div>
+                          <div className="caelus-telemetry-num" style={{ fontSize: "9.5px", color: "var(--caelus-ink-muted)", marginTop: "2px" }}>
+                            {n.scenarioName} • {n.sha256Short}
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                </div>,
+                document.body
+              )
+            : null)}
       </div>
     );
   }
@@ -275,33 +256,45 @@ export const ModuleM43Wrk60s: React.FC<VisionModuleComponentProps> = ({ ctx, com
         >
           <Sun size={12} />
         </button>
-        {open && (
-          <div
-            role="dialog"
-            data-testid="m43-brief-popover"
-            aria-label={tf("mod-m43-title")}
-            className="caelus-panel"
-            style={{ position: "absolute", top: "34px", right: 0, width: "300px", padding: "12px", zIndex: 9200 }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-              <span className="caelus-label-xs">{tf("mod-m43-title")}</span>
-              <button type="button" className="caelus-btn-ghost" onClick={() => setOpen(false)} style={{ padding: "2px 6px", fontSize: "10px" }}>
-                {tf("btn-close")}
-              </button>
-            </div>
-            <div style={{ fontSize: "11.5px", color: "var(--caelus-ink-primary)", marginBottom: "6px" }}>{briefLine}</div>
-            <div className="caelus-telemetry-num" style={{ fontSize: "11px", color: "var(--caelus-ink-secondary)" }}>
-              {daemon.connected
-                ? tf("diag-daemon-connected", {
-                    transport: daemon.wsConnected ? "WS" : "HTTP",
-                    count: daemon.verifiedRecords ?? 0,
-                  })
-                : daemon.errorKey
-                  ? tDiag(daemon.errorKey)
-                  : tf("diag-daemon-disconnected")}
-            </div>
-          </div>
-        )}
+        {open &&
+          (typeof document !== "undefined" && document.body
+            ? createPortal(
+                <div
+                  role="dialog"
+                  data-testid="m43-brief-popover"
+                  aria-label={tf("mod-m43-title")}
+                  className="caelus-panel"
+                  style={{
+                    position: "fixed",
+                    top: "52px",
+                    right: "16px",
+                    width: "300px",
+                    maxWidth: "calc(100vw - 32px)",
+                    padding: "12px",
+                    zIndex: 9600,
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+                    <span className="caelus-label-xs">{tf("mod-m43-title")}</span>
+                    <button type="button" className="caelus-btn-ghost" onClick={() => setOpen(false)} style={{ padding: "2px 6px", fontSize: "10px" }}>
+                      {tf("btn-close")}
+                    </button>
+                  </div>
+                  <div style={{ fontSize: "11.5px", color: "var(--caelus-ink-primary)", marginBottom: "6px" }}>{briefLine}</div>
+                  <div className="caelus-telemetry-num" style={{ fontSize: "11px", color: "var(--caelus-ink-secondary)" }}>
+                    {daemon.connected
+                      ? tf("diag-daemon-connected", {
+                          transport: daemon.wsConnected ? "WS" : "HTTP",
+                          count: daemon.verifiedRecords ?? 0,
+                        })
+                      : daemon.errorKey
+                        ? tDiag(daemon.errorKey)
+                        : tf("diag-daemon-disconnected")}
+                  </div>
+                </div>,
+                document.body
+              )
+            : null)}
       </div>
     );
   }
@@ -555,28 +548,40 @@ export const ModuleM49WrkGuide: React.FC<VisionModuleComponentProps> = ({ ctx, c
         >
           <HelpCircle size={12} />
         </button>
-        {open && (
-          <div
-            role="dialog"
-            data-testid="m49-guide-popover"
-            aria-label={tf("mod-m49-title")}
-            className="caelus-panel"
-            style={{ position: "absolute", top: "34px", right: 0, width: "320px", padding: "12px", zIndex: 9200 }}
-          >
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
-              <span className="caelus-label-xs">{tf("mod-m49-title")}</span>
-              <button type="button" className="caelus-btn-ghost" onClick={() => setOpen(false)} style={{ padding: "2px 6px", fontSize: "10px" }}>
-                {tf("btn-close")}
-              </button>
-            </div>
-            <ol style={{ margin: 0, paddingLeft: "16px", fontSize: "11.5px", color: "var(--caelus-ink-primary)", display: "grid", gap: "5px" }}>
-              <li>{tf("mod-m49-step1")}</li>
-              <li>{tf("mod-m49-step2")}</li>
-              <li>{tf("mod-m49-step3")}</li>
-              <li>{tf("mod-m49-step4")}</li>
-            </ol>
-          </div>
-        )}
+        {open &&
+          (typeof document !== "undefined" && document.body
+            ? createPortal(
+                <div
+                  role="dialog"
+                  data-testid="m49-guide-popover"
+                  aria-label={tf("mod-m49-title")}
+                  className="caelus-panel"
+                  style={{
+                    position: "fixed",
+                    top: "52px",
+                    right: "16px",
+                    width: "320px",
+                    maxWidth: "calc(100vw - 32px)",
+                    padding: "12px",
+                    zIndex: 9600,
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
+                    <span className="caelus-label-xs">{tf("mod-m49-title")}</span>
+                    <button type="button" className="caelus-btn-ghost" onClick={() => setOpen(false)} style={{ padding: "2px 6px", fontSize: "10px" }}>
+                      {tf("btn-close")}
+                    </button>
+                  </div>
+                  <ol style={{ margin: 0, paddingLeft: "16px", fontSize: "11.5px", color: "var(--caelus-ink-primary)", display: "grid", gap: "5px" }}>
+                    <li>{tf("mod-m49-step1")}</li>
+                    <li>{tf("mod-m49-step2")}</li>
+                    <li>{tf("mod-m49-step3")}</li>
+                    <li>{tf("mod-m49-step4")}</li>
+                  </ol>
+                </div>,
+                document.body
+              )
+            : null)}
       </div>
     );
   }
@@ -614,7 +619,7 @@ export const ModuleM50WrkCalm: React.FC<VisionModuleComponentProps> = ({ ctx, co
         />
       );
     }
-    return (
+    const toastNode = (
       <div
         data-testid="vision-module-M50"
         data-module-id="M50"
@@ -627,6 +632,9 @@ export const ModuleM50WrkCalm: React.FC<VisionModuleComponentProps> = ({ ctx, co
         <span>{ctx.calmNotice}</span>
       </div>
     );
+    return typeof document !== "undefined" && document.body
+      ? createPortal(toastNode, document.body)
+      : toastNode;
   }
 
   return (

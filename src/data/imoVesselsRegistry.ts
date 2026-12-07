@@ -11,6 +11,7 @@
  */
 
 import photoCredits from './shipPhotoCredits.json';
+import { fetchJsonIfAvailable, isStaticProductionHost } from '../lib/safeJsonFetch';
 import type {
   ClassificationSocietyCode,
   VesselHullCategory,
@@ -228,9 +229,21 @@ export function clearRuntimeVesselCache(): void {
   runtimeResolvedPhotoByImo.clear();
 }
 
+let cachedStaticVesselsPromise: Promise<RawApiVesselRecord[]> | null = null;
+
+async function loadStaticVesselsIndex(): Promise<RawApiVesselRecord[]> {
+  if (!cachedStaticVesselsPromise) {
+    cachedStaticVesselsPromise = fetchJsonIfAvailable<{ vessels?: RawApiVesselRecord[] }>(
+      '/data/vessels_index.json',
+      { headers: { Accept: 'application/json' }, cache: 'force-cache' }
+    ).then((data) => (Array.isArray(data?.vessels) ? data.vessels : []));
+  }
+  return cachedStaticVesselsPromise;
+}
+
 /**
- * Queries ONLY the real `/api/vessels` global vessel database (by IMO, MMSI, or vessel name).
- * Returns `[]` for queries shorter than 2 characters or when offline/empty — zero sample vessels.
+ * Queries ONLY the real `/api/vessels` global vessel database (by IMO, MMSI, or vessel name),
+ * falling back seamlessly on static hosting (Cloudflare Pages) to `/data/vessels_index.json`.
  */
 export async function searchVerifiedImoVessels(
   query: string,
@@ -241,29 +254,42 @@ export async function searchVerifiedImoVessels(
     return [];
   }
 
-  try {
-    const resp = await fetch(`/api/vessels?q=${encodeURIComponent(q)}&limit=${limit}`, {
-      headers: { Accept: 'application/json' },
-    });
-    if (!resp.ok) return [];
-    const data = (await resp.json()) as { vessels?: RawApiVesselRecord[] };
-    const seen = new Set<string>();
-    const results: VerifiedImoVessel[] = [];
-    for (const raw of data.vessels || []) {
-      const mapped = mapApiVesselToVerifiedImoVessel(raw);
-      if (mapped && !seen.has(mapped.imo)) {
-        seen.add(mapped.imo);
-        results.push(mapped);
-      }
-    }
-    return results;
-  } catch {
-    return [];
+  let rawList: RawApiVesselRecord[] | null = null;
+  const apiData = isStaticProductionHost()
+    ? null
+    : await fetchJsonIfAvailable<{ vessels?: RawApiVesselRecord[] }>(
+        `/api/vessels?q=${encodeURIComponent(q)}&limit=${limit}`,
+        { headers: { Accept: 'application/json' } }
+      );
+  if (apiData && Array.isArray(apiData.vessels)) {
+    rawList = apiData.vessels;
+  } else {
+    const indexRecords = await loadStaticVesselsIndex();
+    const ql = q.toLowerCase();
+    rawList = indexRecords
+      .filter((rec) => {
+        const imo = String(rec.imo || '');
+        const name = String(rec.name || '').toLowerCase();
+        const mmsi = String(rec.mmsi || '');
+        return imo.includes(ql) || name.includes(ql) || mmsi.includes(ql);
+      })
+      .slice(0, limit);
   }
+
+  const seen = new Set<string>();
+  const results: VerifiedImoVessel[] = [];
+  for (const raw of rawList || []) {
+    const mapped = mapApiVesselToVerifiedImoVessel(raw);
+    if (mapped && !seen.has(mapped.imo)) {
+      seen.add(mapped.imo);
+      results.push(mapped);
+    }
+  }
+  return results;
 }
 
 /**
- * Exact 7-digit IMO lookup strictly via `/api/vessels`.
+ * Exact 7-digit IMO lookup strictly via `/api/vessels` or static `/data/vessels_index.json`.
  */
 export async function fetchVerifiedVesselByImo(imo: string): Promise<VerifiedImoVessel | null> {
   const cleanImo = imo.replace(/^IMO\s*/i, '').replace(/\D/g, '');
@@ -276,7 +302,7 @@ export async function fetchVerifiedVesselByImo(imo: string): Promise<VerifiedImo
 
 /**
  * Triggers the background autonomous non-Wikimedia IMO photo harvester & Anti-Junk gate
- * (`/api/vessel-photo/:imo/resolve`). Respects offline/air-gap mode cleanly with zero console errors.
+ * (`/api/vessel-photo/:imo/resolve`), falling back cleanly to static `/assets/ships/IMO_<imo>.webp` on static hosts.
  */
 export async function resolveVesselPhotoAutonomous(
   imo: string,
@@ -303,58 +329,70 @@ export async function resolveVesselPhotoAutonomous(
     return prev;
   }
 
-  try {
-    const resp = await fetch(`/api/vessel-photo/${cleanImo}/resolve`, {
+  const result = await fetchJsonIfAvailable<VesselPhotoResolutionResult>(
+    `/api/vessel-photo/${cleanImo}/resolve`,
+    {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
       body: JSON.stringify({
         offline: Boolean(options.offline),
         vesselName: options.vesselName || '',
       }),
-    });
-    if (!resp.ok) {
-      return {
-        ok: false,
-        status: 'offline',
-        imo: cleanImo,
-        localUrl: null,
-        sha256: null,
-        width: null,
-        height: null,
-        sourceRegistry: null,
-        sourceUrl: null,
-        reason: `HTTP_${resp.status}`,
-      };
     }
-    const result = (await resp.json()) as VesselPhotoResolutionResult;
-    if (result.ok && result.localUrl) {
-      runtimeResolvedPhotoByImo.set(cleanImo, result);
-      const existing = runtimeResolvedVesselsByImo.get(cleanImo);
-      if (existing) {
-        runtimeResolvedVesselsByImo.set(cleanImo, {
-          ...existing,
-          photoUrl: result.localUrl,
-          photoSha256: result.sha256,
-          photoRegistry: result.sourceRegistry,
-          photoAttribution: result.sourceRegistry
-            ? `${result.sourceRegistry} · IMO ${cleanImo}`
-            : existing.photoAttribution,
-        });
-      }
+  );
+
+  if (result && result.ok && result.localUrl) {
+    runtimeResolvedPhotoByImo.set(cleanImo, result);
+    const existing = runtimeResolvedVesselsByImo.get(cleanImo);
+    if (existing) {
+      runtimeResolvedVesselsByImo.set(cleanImo, {
+        ...existing,
+        photoUrl: result.localUrl,
+        photoSha256: result.sha256,
+        photoRegistry: result.sourceRegistry,
+        photoAttribution: result.sourceRegistry
+          ? `${result.sourceRegistry} · IMO ${cleanImo}`
+          : existing.photoAttribution,
+      });
     }
     return result;
-  } catch {
-    return {
-      ok: false,
-      status: 'offline',
-      imo: cleanImo,
-      localUrl: null,
-      sha256: null,
-      width: null,
-      height: null,
-      sourceRegistry: null,
-      sourceUrl: null,
-      reason: 'NETWORK_UNREACHABLE',
-    };
   }
+
+  try {
+    const idx = await loadStaticVesselsIndex();
+    const hit = idx.find(
+      (r) => String(r.imo || '').replace(/\D/g, '') === cleanImo && typeof r.photoUrl === 'string' && r.photoUrl
+    );
+    if (hit?.photoUrl) {
+      const staticRes: VesselPhotoResolutionResult = {
+        ok: true,
+        status: 'cached',
+        imo: cleanImo,
+        localUrl: hit.photoUrl,
+        sha256: hit.photoSha256 ?? null,
+        width: null,
+        height: null,
+        sourceRegistry: hit.photoRegistry ?? 'LocalVault',
+        sourceUrl: null,
+        reason: null,
+      };
+      runtimeResolvedPhotoByImo.set(cleanImo, staticRes);
+      return staticRes;
+    }
+  } catch {
+    // ignore
+  }
+
+  return {
+    ok: false,
+    status: 'offline',
+    imo: cleanImo,
+    localUrl: null,
+    sha256: null,
+    width: null,
+    height: null,
+    sourceRegistry: null,
+    sourceUrl: null,
+    reason: 'STATIC_HOST_OR_OFFLINE',
+  };
 }

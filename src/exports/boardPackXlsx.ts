@@ -1,4 +1,4 @@
-import ExcelJS from 'exceljs';
+import type ExcelJS from 'exceljs';
 import { CAELUS_LOGO_PNG_BASE64 } from '../brand/caelusLogo';
 import { formatFreshnessTr } from '../platform/freshness';
 import type { BoardTable, SheetCell } from '../platform/types';
@@ -295,7 +295,9 @@ function addSummarySheet(
 }
 
 export async function renderBoardPackXlsx(model: BoardPackModel): Promise<Uint8Array> {
-  const wb = new ExcelJS.Workbook();
+  const excelMod: any = await import('exceljs');
+  const ExcelCtor = excelMod.default ?? excelMod;
+  const wb: ExcelJS.Workbook = new ExcelCtor.Workbook();
   wb.creator = 'CAELUS OS';
   wb.lastModifiedBy = 'CAELUS OS';
   wb.created = model.generatedAt;

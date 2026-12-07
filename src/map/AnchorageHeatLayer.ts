@@ -1,5 +1,4 @@
-import { PolygonLayer } from '@deck.gl/layers';
-import { HeatmapLayer } from '@deck.gl/aggregation-layers';
+import { HeatmapLayer, PolygonLayer } from './mapLayerDescriptor';
 import type { GlobalPort } from '../contracts';
 
 export interface AnchorageZoneMetric {

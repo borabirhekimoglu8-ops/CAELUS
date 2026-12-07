@@ -1,13 +1,20 @@
-//! Sandboxed Wasmtime Component Host for CAELUS WASI 0.2 Ingest & Collector Plugins
+//! Sandboxed Wasmtime WASI 0.2 Component Validator & Bounded Session Preparer for CAELUS Plugins
 //! (`wit/caelus_ingest.wit` & `wit/caelus-collector.wit`).
+//!
+//! Architecture Note: Performs binary size verification (`<= 32 MiB`), Cranelift JIT component compilation
+//! (`Component::from_file`), and fuel/memory-bounded `Store` (`<= 32 MiB` linear memory, `50,000,000` fuel)
+//! and `Linker` sandbox validation without executing untrusted guest host-network imports directly.
+//!
 //! Uses lazy `OnceLock<Engine>` initialization so zero Cranelift JIT memory is allocated at idle,
 //! keeping WorkingSet (< 140 MiB) and PrivateBytes (< 100 MiB) ultra-compact.
 
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
-use wasmtime::component::Component;
+use wasmtime::component::{Component, Linker};
 use wasmtime::{Config, Engine, Store, StoreLimits, StoreLimitsBuilder};
+
+pub const WASM_SANDBOX_EXECUTION_MODE: &str = "COMPILE_AND_BOUNDED_STORE_LINKER_VALIDATION";
 
 #[derive(Debug, Clone)]
 pub struct SandboxPolicy {
@@ -103,6 +110,19 @@ impl WasmCollectorRuntime {
         let engine = self.get_or_init_engine()?;
         Component::from_file(engine, wasm_path)
             .map_err(|e| format!("WASI 0.2 component validation failed: {e}"))
+    }
+
+    /// Creates a fuel- and memory-bounded `Store` + `Linker` and validates the compiled WASI 0.2 component
+    /// type exports inside the sandboxed host context.
+    pub fn prepare_sandboxed_component_session(
+        &self,
+        wasm_path: &Path,
+    ) -> Result<(Component, Store<PluginHostState>, Linker<PluginHostState>), String> {
+        let component = self.compile_verified_wasi_component(wasm_path)?;
+        let store = self.create_bounded_store()?;
+        let engine = self.get_or_init_engine()?;
+        let linker: Linker<PluginHostState> = Linker::new(engine);
+        Ok((component, store, linker))
     }
 }
 

@@ -1,4 +1,4 @@
-﻿# CAELUS OS — Bit-for-Bit Reproducible Hermetic Build via cargo-zigbuild + zig cc (Windows Host)
+# CAELUS OS — Bit-for-Bit Reproducible Hermetic Build via cargo-zigbuild + zig cc (Windows Host)
 param(
     [string]$Target = "x86_64-unknown-linux-musl",
     [string]$Package = "caelus_vault",

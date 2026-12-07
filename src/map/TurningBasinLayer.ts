@@ -1,4 +1,4 @@
-import { PathLayer, PolygonLayer } from '@deck.gl/layers';
+import { PathLayer, PolygonLayer } from './mapLayerDescriptor';
 import type { GlobalPort, TurningBasinSpec } from '../contracts';
 import { computePortTurningBasinAndDrift } from '../routing/sweptPathTurningBasin';
 

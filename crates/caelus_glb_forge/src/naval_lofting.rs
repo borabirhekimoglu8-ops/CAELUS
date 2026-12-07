@@ -155,6 +155,7 @@ fn sample_silhouette_height(
 
 /// Evaluates the closed 2D transverse naval cross-section `(x, y)` around parameter `t in [0, 1)`
 /// at longitudinal station `u in (0, 1)` (`0` = stern `-Z`, `1` = bow `+Z`).
+#[allow(clippy::too_many_arguments)]
 fn evaluate_cross_section_point(
     archetype: HullArchetype,
     u: f32,

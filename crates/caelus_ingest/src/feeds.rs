@@ -1430,13 +1430,9 @@ fn update_and_load_4d_history(
                 space_sampled += 1;
                 space_sampled <= 16
             }
-            FeedKind::DigitrafficAis => {
-                if pin.speed_knots > 0.5 && ais_sampled < 48 {
-                    ais_sampled += 1;
-                    true
-                } else {
-                    false
-                }
+            FeedKind::DigitrafficAis if pin.speed_knots > 0.5 && ais_sampled < 48 => {
+                ais_sampled += 1;
+                true
             }
             _ => false,
         };

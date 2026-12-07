@@ -6,7 +6,7 @@ import type { KnowledgeSourceDocument } from '../notebook/knowledgeNotebook';
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 
-export type AssistantLocale = 'tr' | 'en' | 'el';
+export type AssistantLocale = 'tr' | 'en' | 'el' | 'fr';
 
 export interface AssistantReply {
   language: AssistantLocale;
@@ -24,6 +24,7 @@ export const SPEECH_LANG_CODES: Record<AssistantLocale, string> = {
   tr: 'tr-TR',
   en: 'en-US',
   el: 'el-GR',
+  fr: 'fr-FR',
 };
 
 /**
@@ -60,7 +61,9 @@ export async function answerExecutiveQueryDeterministic(params: {
       ? 'selected corridor'
       : language === 'el'
         ? 'επιλεγμένη γραμμή'
-        : 'seçili deniz hattı';
+        : language === 'fr'
+          ? 'corridor sélectionné'
+          : 'seçili deniz hattı';
 
   const vesselName = vessel ? `${vessel.name} (IMO ${vessel.imo})` : 'planlanan gemi';
 
@@ -72,6 +75,7 @@ export async function answerExecutiveQueryDeterministic(params: {
         tr: `${routeName} hattında ${vesselName} için emniyet durumu "${s.verdictBadgeTr}". En düşük kanal derinliği ${route.minChannelDepthMeters} m, çökme payı sonrası net karina altı açıklık ${s.effectiveUkcMeters} m olarak doğrulanmıştır.`,
         en: `Safety verification for ${vesselName} on ${routeName}: net under-keel clearance is ${s.effectiveUkcMeters} m (minimum channel depth ${route.minChannelDepthMeters} m, squat ${s.squatMeters} m).`,
         el: `Έλεγχος ασφαλείας στη γραμμή ${routeName}: καθαρό βάθος κάτω από την τρόπιδα ${s.effectiveUkcMeters} m (ελάχιστο βάθος διαύλου ${route.minChannelDepthMeters} m).`,
+        fr: `Vérification de sécurité pour ${vesselName} sur ${routeName} : pied de pilote net de ${s.effectiveUkcMeters} m (profondeur minimale du chenal ${route.minChannelDepthMeters} m, surenfoncement ${s.squatMeters} m).`,
       };
       return {
         language,
@@ -90,6 +94,7 @@ export async function answerExecutiveQueryDeterministic(params: {
         tr: `${routeName} hattında optimum seyir hızı ${o.recommendedSpeedKnots} deniz mili, tek yön süresi ${o.oneWayDurationMinutes} dakika ve önerilen sıklık günde ${o.recommendedDailyRoundTrips} gidiş-dönüş seferdir. Tur başına yakıt tüketimi ${o.fuelPerRoundTripKg} kg'dır.`,
         en: `Optimal operating speed on ${routeName} is ${o.recommendedSpeedKnots} knots (${o.oneWayDurationMinutes} min one-way) with ${o.recommendedDailyRoundTrips} daily round trips and ${o.fuelPerRoundTripKg} kg fuel per round trip.`,
         el: `Η βέλτιστη ταχύτητα στη γραμμή ${routeName} είναι ${o.recommendedSpeedKnots} κόμβοι (${o.oneWayDurationMinutes} λεπτά ανά διαδρομή) με ${o.recommendedDailyRoundTrips} ημερήσια δρομολόγια.`,
+        fr: `Vitesse optimale sur ${routeName} : ${o.recommendedSpeedKnots} nœuds (${o.oneWayDurationMinutes} min aller simple), ${o.recommendedDailyRoundTrips} rotations quotidiennes et ${o.fuelPerRoundTripKg} kg de carburant par rotation.`,
       };
       return {
         language,
@@ -108,6 +113,7 @@ export async function answerExecutiveQueryDeterministic(params: {
         tr: `Günlük brüt bilet geliri ${o.dailyGrossRevenueEur.toLocaleString('tr-TR')} €, günlük net işletme katkısı ${o.dailyNetOperatingMarginEur.toLocaleString('tr-TR')} € düzeyindedir. Başabaş noktası yüzde ${o.breakevenLoadFactorPct} doluluk (sefer başına ${o.breakevenPassengersPerLeg} yolcu) olarak hesaplanmıştır.`,
         en: `Projected daily gross revenue is €${o.dailyGrossRevenueEur.toLocaleString('en-US')} with €${o.dailyNetOperatingMarginEur.toLocaleString('en-US')} daily net margin. Breakeven load factor is ${o.breakevenLoadFactorPct}% (${o.breakevenPassengersPerLeg} passengers per leg).`,
         el: `Τα ημερήσια ακαθάριστα έσοδα είναι ${o.dailyGrossRevenueEur} € και το καθαρό ημερήσιο περιθώριο ${o.dailyNetOperatingMarginEur} €. Το σημείο νεκρού είναι ${o.breakevenLoadFactorPct}% πληρότητα.`,
+        fr: `Revenu brut quotidien projeté : ${o.dailyGrossRevenueEur.toLocaleString('fr-FR')} €, marge nette quotidienne : ${o.dailyNetOperatingMarginEur.toLocaleString('fr-FR')} €. Seuil de rentabilité : ${o.breakevenLoadFactorPct}% (${o.breakevenPassengersPerLeg} passagers par traversée).`,
       };
       return {
         language,
@@ -124,6 +130,7 @@ export async function answerExecutiveQueryDeterministic(params: {
       tr: `Ege adaları kapıda vize rejimi 2026 sezonunda aktiftir. Acente ön manifestosu 48 saat önce iletildiğinde biyometrik sınır geçişinde gemi dönüş süresi 14 dakika kısalmaktadır.`,
       en: `Aegean express gate-visa rules remain active in 2026. Submitting digital agency pre-manifests 48 hours ahead cuts biometric border turnaround time by 14 minutes.`,
       el: `Το καθεστώς θεώρησης εισόδου στα νησιά του Αιγαίου ισχύει κανονικά το 2026. Η προαναγγελία επιβατών μειώνει τον χρόνο παραμονής στο λιμάνι κατά 14 λεπτά.`,
+      fr: `Le régime de visa express aux îles de la mer Égée reste actif en 2026. L'envoi des pré-manifestes numériques 48 h à l'avance réduit l'escale biométrique de 14 minutes.`,
     };
     return {
       language,
@@ -155,6 +162,9 @@ export async function answerExecutiveQueryDeterministic(params: {
     el: evalBundle
       ? `Ενεργή γραμμή ${routeName}: Ταχύτητα ${evalBundle.optimization.recommendedSpeedKnots} κόμβοι, καθαρό αποτέλεσμα ${evalBundle.optimization.dailyNetOperatingMarginEur} €/ημέρα. Ρωτήστε για ασφάλεια, κόστος ή έγγραφα.`
       : `Επιλέξτε λιμάνι αναχώρησης και άφιξης για έλεγχο ασφαλείας, ταχύτητας και πρακτόρων.`,
+    fr: evalBundle
+      ? `Corridor actif ${routeName} : sécurité vérifiée, vitesse optimale ${evalBundle.optimization.recommendedSpeedKnots} nœuds, marge nette quotidienne ${evalBundle.optimization.dailyNetOperatingMarginEur} €. Interrogez sur le pied de pilote, la vitesse, le seuil de rentabilité ou les documents.`
+      : `Sélectionnez les ports de départ et d'arrivée pour interroger la sécurité, la vitesse optimale, les agents et le carnet local.`,
   };
 
   return {

@@ -704,17 +704,12 @@ class NeonGlbAssetManager {
       return cached;
     }
 
-    const primaryUrl = `/assets/models/${classKey}.glb`;
-    const fallbackUrl = `/assets/glb/${classKey}.glb`;
-    let url = primaryUrl;
+    const url = `/assets/models/${classKey}.glb`;
     try {
       await Promise.resolve(MeshoptDecoder.ready);
-      let res = await fetch(primaryUrl, { cache: 'force-cache' });
-      if (!res.ok) {
-        url = fallbackUrl;
-        res = await fetch(fallbackUrl, { cache: 'force-cache' });
-      }
-      if (!res.ok) {
+      const res = await fetch(url, { cache: 'force-cache' });
+      const contentType = (res.headers?.get?.('content-type') || '').toLowerCase();
+      if (!res.ok || contentType.includes('text/html')) {
         throw new Error(`HTTP ${res.status} for ${url}`);
       }
       const bytes = await res.arrayBuffer();

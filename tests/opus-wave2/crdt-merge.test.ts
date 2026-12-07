@@ -60,7 +60,7 @@ describe('Dalga 2 · Modül 9b: Çevrimdışı Gemi <-> Merkez Ofis CRDT Delta S
     const wmAfter1 = nodeA.getSyncWatermark();
 
     nodeA.addCounter('pax', 180);
-    const _droppedPkt2 = nodeA.exportDelta(wmAfter1);
+    expect(nodeA.exportDelta(wmAfter1).dotsIncluded.length).toBeGreaterThan(0);
     const wmAfter2 = nodeA.getSyncWatermark();
 
     nodeA.addCounter('pax', 95); // kümülatif sayaç 275'e çıktı, ancak ayrı kayıt da ekleyelim:

@@ -20,8 +20,9 @@ export function isDedicatedWorkerScope(): boolean {
   const g = globalThis as any;
   return (
     typeof g.WorkerGlobalScope !== 'undefined' &&
-    typeof g.importScripts === 'function' &&
-    typeof g.window === 'undefined'
+    typeof g.self !== 'undefined' &&
+    typeof g.window === 'undefined' &&
+    typeof g.document === 'undefined'
   );
 }
 

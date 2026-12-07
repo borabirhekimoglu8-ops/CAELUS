@@ -144,7 +144,7 @@ describe('CARBON MİMARİ OMURGA — Küresel SeaRoute, Marka Kabuğu, 4 Görsel
 
   it('3. Dört görsel atılım: 3B UKC batimetri kesiti, 2.5× LOA dönüş havzası, ECDIS gece görüşü ve GPU rüzgâr parçacık katmanı çalışır', () => {
     const rtm = getPortByUnlocode('NLRTM')!;
-    const sin = getPortByUnlocode('SGSIN')!;
+    expect(getPortByUnlocode('SGSIN')).toBeDefined();
 
     // 2.5× LOA manevra dönüş dairesi ve rüzgâr sürüklenme vektörü
     const basin = computePortTurningBasinAndDrift({

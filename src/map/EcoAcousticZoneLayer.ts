@@ -1,4 +1,4 @@
-import { PolygonLayer } from '@deck.gl/layers';
+import { PolygonLayer } from './mapLayerDescriptor';
 import { pointInPolygon } from '../routing/maritimeSeaRouter';
 
 export interface MarineEcoSensitiveZone {

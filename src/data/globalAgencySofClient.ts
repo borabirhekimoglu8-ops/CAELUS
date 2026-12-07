@@ -7,7 +7,7 @@
  */
 
 import { z } from 'zod';
-import { CAELUS_DAEMON_ORIGIN } from '../core/daemonBridgeClient';
+import { CAELUS_DAEMON_ORIGIN, resolveDaemonAuthHeaders } from '../core/daemonBridgeClient';
 
 export type AgencyServiceCode =
   | 'PORT_AGENCY'
@@ -187,9 +187,20 @@ function resolveDaemonBaseUrl(baseOrigin?: string): string {
     !/jsdom/i.test(navigator.userAgent || '') &&
     /^https?:$/i.test(window.location?.protocol || '');
   if (isRealBrowser) {
-    return '';
+    const host = (window.location?.hostname || '').toLowerCase();
+    if (host === 'localhost' || host === '127.0.0.1' || host === '[::1]') {
+      return '';
+    }
   }
   return CAELUS_DAEMON_ORIGIN.replace(/\/+$/, '');
+}
+
+async function parseJsonFromDaemon<T>(resp: Response, label: string): Promise<T> {
+  const ct = (resp.headers?.get?.('content-type') || '').toLowerCase();
+  if (ct.includes('text/html') || (ct && !ct.includes('json'))) {
+    throw new Error(`${label} failed (DAEMON_OFFLINE_STATIC_MODE)`);
+  }
+  return (await resp.json()) as T;
 }
 
 /**
@@ -198,7 +209,7 @@ function resolveDaemonBaseUrl(baseOrigin?: string): string {
  */
 export async function queryGlobalAgencies(
   params: QueryGlobalAgenciesParams = {},
-  options: { ifNoneMatch?: string; daemonOrigin?: string } = {}
+  options: { ifNoneMatch?: string; daemonOrigin?: string; authToken?: string } = {}
 ): Promise<{
   status: 200 | 304;
   etag: string | null;
@@ -215,7 +226,10 @@ export async function queryGlobalAgencies(
   if (params.limit !== undefined) qs.set('limit', String(params.limit));
 
   const querySuffix = qs.toString() ? `?${qs.toString()}` : '';
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = {
+    Accept: 'application/json',
+    ...resolveDaemonAuthHeaders(options.authToken),
+  };
   if (options.ifNoneMatch) {
     headers['If-None-Match'] = options.ifNoneMatch;
   }
@@ -229,7 +243,9 @@ export async function queryGlobalAgencies(
     const errText = await resp.text();
     throw new Error(`GET /api/v1/agencies failed (${resp.status}): ${errText}`);
   }
-  const parsed = AgencyListResponseSchema.parse(await resp.json());
+  const parsed = AgencyListResponseSchema.parse(
+    await parseJsonFromDaemon(resp, 'GET /api/v1/agencies')
+  );
   return { status: 200, etag, data: parsed };
 }
 
@@ -239,19 +255,24 @@ export async function queryGlobalAgencies(
 export async function fetchAgencyScorecard(
   agencyId: string,
   unlocode?: string,
-  options: { daemonOrigin?: string } = {}
+  options: { daemonOrigin?: string; authToken?: string } = {}
 ): Promise<GlobalAgencyScorecard> {
   const base = resolveDaemonBaseUrl(options.daemonOrigin);
   const qs = unlocode ? `?unlocode=${encodeURIComponent(unlocode)}` : '';
   const resp = await fetch(
     `${base}/api/v1/agencies/${encodeURIComponent(agencyId)}/scorecard${qs}`,
-    { headers: { Accept: 'application/json' } }
+    {
+      headers: {
+        Accept: 'application/json',
+        ...resolveDaemonAuthHeaders(options.authToken),
+      },
+    }
   );
   if (!resp.ok) {
     const errText = await resp.text();
     throw new Error(`GET scorecard failed (${resp.status}): ${errText}`);
   }
-  return AgencyScorecardSchema.parse(await resp.json());
+  return AgencyScorecardSchema.parse(await parseJsonFromDaemon(resp, 'GET scorecard'));
 }
 
 /**
@@ -259,19 +280,24 @@ export async function fetchAgencyScorecard(
  */
 export async function ingestGlobalAgenciesBatch(
   records: readonly unknown[],
-  options: { daemonOrigin?: string } = {}
+  options: { daemonOrigin?: string; authToken?: string } = {}
 ): Promise<BatchIngestReport> {
   const base = resolveDaemonBaseUrl(options.daemonOrigin);
   const resp = await fetch(`${base}/api/v1/agencies/ingest`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...resolveDaemonAuthHeaders(options.authToken),
+    },
     body: JSON.stringify({ records }),
   });
   if (!resp.ok && resp.status !== 422) {
     const errText = await resp.text();
     throw new Error(`POST /api/v1/agencies/ingest failed (${resp.status}): ${errText}`);
   }
-  return BatchIngestReportSchema.parse(await resp.json());
+  return BatchIngestReportSchema.parse(
+    await parseJsonFromDaemon(resp, 'POST /api/v1/agencies/ingest')
+  );
 }
 
 /**
@@ -280,19 +306,22 @@ export async function ingestGlobalAgenciesBatch(
 export async function triggerDaemonAgencyHarvest(
   feedUrl: string,
   maxRetries = 3,
-  options: { daemonOrigin?: string } = {}
+  options: { daemonOrigin?: string; authToken?: string } = {}
 ): Promise<Record<string, unknown>> {
   const base = resolveDaemonBaseUrl(options.daemonOrigin);
   const resp = await fetch(`${base}/api/v1/agencies/harvest`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...resolveDaemonAuthHeaders(options.authToken),
+    },
     body: JSON.stringify({ feed_url: feedUrl, max_retries: maxRetries }),
   });
   if (!resp.ok) {
     const errText = await resp.text();
     throw new Error(`POST /api/v1/agencies/harvest failed (${resp.status}): ${errText}`);
   }
-  return (await resp.json()) as Record<string, unknown>;
+  return await parseJsonFromDaemon<Record<string, unknown>>(resp, 'POST /api/v1/agencies/harvest');
 }
 
 /**
@@ -300,19 +329,22 @@ export async function triggerDaemonAgencyHarvest(
  */
 export async function createBimcoSof(
   payload: CreateBimcoSofPayload,
-  options: { daemonOrigin?: string } = {}
+  options: { daemonOrigin?: string; authToken?: string } = {}
 ): Promise<BimcoSofRecord> {
   const base = resolveDaemonBaseUrl(options.daemonOrigin);
   const resp = await fetch(`${base}/api/v1/sof`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...resolveDaemonAuthHeaders(options.authToken),
+    },
     body: JSON.stringify(payload),
   });
   if (resp.status !== 201) {
     const errText = await resp.text();
     throw new Error(`POST /api/v1/sof failed (${resp.status}): ${errText}`);
   }
-  return SofRecordSchema.parse(await resp.json());
+  return SofRecordSchema.parse(await parseJsonFromDaemon(resp, 'POST /api/v1/sof'));
 }
 
 /**
@@ -320,7 +352,7 @@ export async function createBimcoSof(
  */
 export async function listBimcoSof(
   filter: { vessel_imo?: string; unlocode?: string } = {},
-  options: { daemonOrigin?: string } = {}
+  options: { daemonOrigin?: string; authToken?: string } = {}
 ): Promise<{ items: BimcoSofRecord[]; count: number }> {
   const base = resolveDaemonBaseUrl(options.daemonOrigin);
   const qs = new URLSearchParams();
@@ -328,13 +360,16 @@ export async function listBimcoSof(
   if (filter.unlocode) qs.set('unlocode', filter.unlocode);
   const suffix = qs.toString() ? `?${qs.toString()}` : '';
   const resp = await fetch(`${base}/api/v1/sof${suffix}`, {
-    headers: { Accept: 'application/json' },
+    headers: {
+      Accept: 'application/json',
+      ...resolveDaemonAuthHeaders(options.authToken),
+    },
   });
   if (!resp.ok) {
     const errText = await resp.text();
     throw new Error(`GET /api/v1/sof failed (${resp.status}): ${errText}`);
   }
-  return SofListResponseSchema.parse(await resp.json());
+  return SofListResponseSchema.parse(await parseJsonFromDaemon(resp, 'GET /api/v1/sof'));
 }
 
 /**
@@ -343,11 +378,12 @@ export async function listBimcoSof(
 export async function exportBimcoSof(
   sofId: string,
   format: 'csv' | 'json',
-  options: { daemonOrigin?: string } = {}
+  options: { daemonOrigin?: string; authToken?: string } = {}
 ): Promise<{ contentType: string; body: string }> {
   const base = resolveDaemonBaseUrl(options.daemonOrigin);
   const resp = await fetch(
-    `${base}/api/v1/sof/${encodeURIComponent(sofId)}/export?format=${format}`
+    `${base}/api/v1/sof/${encodeURIComponent(sofId)}/export?format=${format}`,
+    { headers: resolveDaemonAuthHeaders(options.authToken) }
   );
   if (!resp.ok) {
     const errText = await resp.text();
@@ -363,13 +399,17 @@ export async function exportBimcoSof(
  * `GET /api/v1/invariants` — Verifies SQLite `integrity_check`, `foreign_key_check`, provenance & scorecards.
  */
 export async function verifyDaemonCarbonInvariants(
-  options: { daemonOrigin?: string } = {}
+  options: { daemonOrigin?: string; authToken?: string } = {}
 ): Promise<CarbonInvariantsReport> {
   const base = resolveDaemonBaseUrl(options.daemonOrigin);
-  const resp = await fetch(`${base}/api/v1/invariants`);
+  const resp = await fetch(`${base}/api/v1/invariants`, {
+    headers: resolveDaemonAuthHeaders(options.authToken),
+  });
   if (!resp.ok) {
     const errText = await resp.text();
     throw new Error(`GET /api/v1/invariants failed (${resp.status}): ${errText}`);
   }
-  return CarbonInvariantsReportSchema.parse(await resp.json());
+  return CarbonInvariantsReportSchema.parse(
+    await parseJsonFromDaemon(resp, 'GET /api/v1/invariants')
+  );
 }

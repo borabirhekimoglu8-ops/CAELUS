@@ -2,9 +2,10 @@
 //!
 //! - Emits standards-compliant binary glTF 2.0 `.glb` (`< 250 KB`) containing both `LOD0` (`< 8,000` tris)
 //!   and `LOD1` (`< 1,500` tris) watertight meshes + embedded PNG livery atlas.
-//! - Emits NVIDIA OpenUSD `.usda` and binary Crate `.usdc` container carrying exact fixed-point
+//! - Emits OpenUSD ASCII `.usda` scene description and a compact `PXR-USDC`-framed zlib-compressed
+//!   USDA stream container (`.usdc` `CAELUS_USDA` section) carrying exact fixed-point
 //!   `caelus:*` telemetry attributes (`imoNumber`, `loaMm`, `beamMm`, `draftMm`, `ukcMm`, `glbSha256`,
-//!   `provenanceSignatureEd25519`) ready for Omniverse & PhysicsNeMo / Warp 6-DoF workflows.
+//!   `provenanceSignatureEd25519`) for downstream USD/Omniverse import pipelines.
 
 use crate::naval_lofting::WatertightNavalMesh;
 use crate::uv_baking::BakedVesselAtlas;
@@ -116,7 +117,7 @@ pub fn optimize_vertex_cache_locality(indices: &[u32], vertex_count: usize) -> V
 }
 
 fn pad4(buf: &mut Vec<u8>, pad_byte: u8) {
-    while buf.len() % 4 != 0 {
+    while !buf.len().is_multiple_of(4) {
         buf.push(pad_byte);
     }
 }
@@ -229,6 +230,7 @@ fn append_mesh_buffers(
 }
 
 /// Packs `LOD0` + `LOD1` watertight naval meshes and embedded PNG livery texture into a `< 250 KB` `.glb`.
+#[allow(clippy::too_many_arguments)]
 pub fn pack_vessel_glb_binary(
     imo_number: u32,
     company_id: &str,
@@ -453,9 +455,10 @@ pub fn normalize_custom_cad_glb(
     Ok((out, tri_count.max(1)))
 }
 
-/// Emits an **NVIDIA OpenUSD** `.usda` scene graph conforming to `schemas/openusd_vessel_schema.usda`
+/// Emits an ASCII OpenUSD `.usda` scene graph conforming to `schemas/openusd_vessel_schema.usda`
 /// (`CaelusVessel`, `HullWatertightMesh`, `HydrodynamicPhysics`) with exact fixed-point `caelus:*` attributes.
 #[must_use]
+#[allow(clippy::too_many_arguments)]
 pub fn export_openusd_vessel_usda(
     imo_number: u32,
     company_id: &str,
@@ -559,8 +562,12 @@ pub fn export_openusd_vessel_usda(
     s
 }
 
-/// Emits a compact binary OpenUSD Crate (`.usdc` `PXR-USDC` 0.8.0 header + compressed section payload)
-/// alongside `.usda` for Tier 1 NVIDIA Omniverse / Jetson streaming pipelines.
+pub const OPENUSD_STREAM_CONTAINER_ID: &str = "CAELUS_USDA_ZLIB_STREAM";
+
+/// Packs the generated ASCII `.usda` scene into a compact `PXR-USDC` (0.8.0 header) zlib-compressed
+/// single-section (`CAELUS_USDA`) stream container for local archival and transport alongside `.usda`.
+/// Note: This container encapsulates zlib-compressed ASCII `.usda` inside a `CAELUS_USDA` TOC section
+/// rather than a Pixar C++ `libusd` Crate binary property graph.
 #[must_use]
 pub fn pack_openusd_binary_usdc(usda_source: &str) -> Vec<u8> {
     let mut compressed = Vec::new();
@@ -569,13 +576,13 @@ pub fn pack_openusd_binary_usdc(usda_source: &str) -> Vec<u8> {
     let _ = enc.finish();
 
     let mut out = Vec::with_capacity(88 + compressed.len());
-    // Standard 8-byte Pixar Crate magic + version (0, 8, 0)
+    // 8-byte `PXR-USDC` framing header + version tuple (0, 8, 0) wrapping the `CAELUS_USDA` zlib stream
     out.extend_from_slice(b"PXR-USDC");
     out.extend_from_slice(&[0u8, 8, 0, 0, 0, 0, 0, 0]);
     let toc_offset: u64 = (24 + compressed.len()) as u64;
     out.extend_from_slice(&toc_offset.to_le_bytes());
     out.extend_from_slice(&compressed);
-    // Minimal 1-section TOC ("CAELUS_USDA_STREAM\0")
+    // Single-section TOC entry (`CAELUS_USDA`) pointing to the zlib-compressed `.usda` payload
     out.extend_from_slice(&1u64.to_le_bytes());
     let mut sec_name = [0u8; 16];
     sec_name[..11].copy_from_slice(b"CAELUS_USDA");

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useI18n } from '../../i18n';
 import { useCaelus } from '../../platform/CaelusContext';
 import type { Provenance } from '../../platform/types';
 import {
@@ -15,6 +16,7 @@ import {
 } from '../../engines/suppliersLegal/authorities';
 
 export const AuthoritiesScreen: React.FC = () => {
+  const { t } = useI18n();
   const ctx = useCaelus();
   const [country, setCountry] = useState<'ALL' | 'TR' | 'GR'>('ALL');
   const [query, setQuery] = useState('');
@@ -28,15 +30,25 @@ export const AuthoritiesScreen: React.FC = () => {
     reliability: a.reliability,
   });
 
+  const originLabel = ctx.route?.origin
+    ? `${ctx.route.origin.name} (${ctx.route.origin.country})`
+    : ctx.originPort
+      ? `${ctx.originPort.name} (${ctx.originPort.country})`
+      : '—';
+  const destLabel = ctx.route?.destination
+    ? `${ctx.route.destination.name} (${ctx.route.destination.country})`
+    : ctx.destinationPort
+      ? `${ctx.destinationPort.name} (${ctx.destinationPort.country})`
+      : '—';
+
   return (
     <ScreenRoot testId="screen-authorities">
       <Section
-        title="Liman otoriteleri dizini"
-        subtitle={`Aktif koridor: ${ctx.route.origin.name} (${ctx.route.origin.country}) → ${ctx.route.destination.name} (${ctx.route.destination.country})`}
+        title={t('screens.authorities.title')}
+        subtitle={`Aktif koridor: ${originLabel} → ${destLabel}`}
       >
         <Note>
-          Yerel şube telefon/e-posta bilgileri uydurulmaz; yalnızca resmi kurum adları, bildirim eşikleri ve
-          kurumsal alan adları listelenir. Yerel numaraları kendi acente/SMS rehberinizden ekleyin.
+          {t('screens.authorities.disclaimer')}
         </Note>
         <Segmented<'ALL' | 'TR' | 'GR'>
           label="Ülke filtresi"
@@ -50,12 +62,12 @@ export const AuthoritiesScreen: React.FC = () => {
         />
         <div className="cx-field">
           <label className="cx-label" htmlFor="auth-search">
-            Kurum veya görev ara
+            {t('screens.authorities.searchLabel')}
           </label>
           <input
             id="auth-search"
             type="text"
-            placeholder="Örn. Liman Başkanlığı, Gümrük, Schengen, Λιμενικό…"
+            placeholder={t('screens.authorities.searchPlaceholder')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />

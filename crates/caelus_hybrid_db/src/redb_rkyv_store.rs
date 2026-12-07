@@ -148,7 +148,7 @@ impl RedbRkyvHydrationStore {
         };
         let raw = guard.value();
         // Copy into 16-byte aligned rkyv::util::AlignedVec only when redb page slice is unaligned
-        if (raw.as_ptr() as usize) % 8 == 0 {
+        if (raw.as_ptr() as usize).is_multiple_of(8) {
             let archived =
                 rkyv::access::<ArchivedColdStartHydrationBundle, rkyv::rancor::Error>(raw)
                     .map_err(|e| RedbRkyvError::RkyvBytecheckFailed(e.to_string()))?;

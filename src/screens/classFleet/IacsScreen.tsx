@@ -1,4 +1,5 @@
 import React, { useId, useMemo, useState } from 'react';
+import { useI18n } from '../../i18n';
 import { useCaelus } from '../../platform/CaelusContext';
 import { modelProvenance } from '../../platform/freshness';
 import {
@@ -31,6 +32,7 @@ const SCOPE_OPTIONS: readonly { value: IacsScope; labelTr: string }[] = [
 ];
 
 function MemberDetail({ member }: { member: IacsMember }) {
+  const { t } = useI18n();
   const ctx = useCaelus();
   const profile = iacsFeeProfile(member);
   const costs = profile
@@ -49,35 +51,35 @@ function MemberDetail({ member }: { member: IacsMember }) {
         <Pill tone={member.status === 'member' ? 'ok' : 'warn'}>{member.statusTr}</Pill>
       </div>
       <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'minmax(0,38%) minmax(0,1fr)', gap: '4px 10px' }}>
-        <dt className="cx-muted">Merkez</dt>
+        <dt className="cx-muted">{t('screens.iacs.hq')}</dt>
         <dd style={{ margin: 0 }}>
           {member.headquartersCity}, {member.countryTr}
         </dd>
-        <dt className="cx-muted">Kuruluş yılı</dt>
+        <dt className="cx-muted">{t('screens.iacs.founded')}</dt>
         <dd style={{ margin: 0 }} className="cx-num">
           {member.foundedYear}
         </dd>
-        <dt className="cx-muted">IACS statüsü</dt>
+        <dt className="cx-muted">{t('screens.iacs.status')}</dt>
         <dd style={{ margin: 0 }}>{member.statusNoteTr}</dd>
       </dl>
       {profile && costs ? (
         <div className="cx-stack-sm" data-testid="iacs-fee-profile">
-          <Pill tone="info">CAELUS ücret tablosunda var</Pill>
+          <Pill tone="info">{t('screens.iacs.inCaelusFeeTable')}</Pill>
           <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'minmax(0,38%) minmax(0,1fr)', gap: '4px 10px' }}>
-            <dt className="cx-muted">Ücret katsayısı</dt>
+            <dt className="cx-muted">{t('screens.iacs.feeFactor')}</dt>
             <dd style={{ margin: 0 }} className="cx-num">
-              {fmtNum(profile.feeFactor, 2)} (Baz = 1,00)
+              {fmtNum(profile.feeFactor, 2)} {t('screens.iacs.baseNote')}
             </dd>
-            <dt className="cx-muted">Yıllık klas sörvey ücreti</dt>
+            <dt className="cx-muted">{t('screens.iacs.annualFee')}</dt>
             <dd style={{ margin: 0 }} className="cx-num">
               {costs.annualClassSurveyEur.toLocaleString('tr-TR')} €
               {ctx.vessel ? ` (${ctx.vessel.name}, Baz plan)` : ' (varsayılan İDO EGE sınıfı, Baz plan)'}
             </dd>
-            <dt className="cx-muted">HSC karina muayenesi</dt>
+            <dt className="cx-muted">{t('screens.iacs.hscHull')}</dt>
             <dd style={{ margin: 0 }}>{profile.hscBottomInspectionCycle}</dd>
-            <dt className="cx-muted">Havuz aralığı</dt>
+            <dt className="cx-muted">{t('screens.iacs.drydockInterval')}</dt>
             <dd style={{ margin: 0 }}>{profile.dryDockIntervalTr}</dd>
-            <dt className="cx-muted">Su jeti notu</dt>
+            <dt className="cx-muted">{t('screens.iacs.waterjetNote')}</dt>
             <dd style={{ margin: 0 }}>{profile.waterjetRuleNoteTr}</dd>
           </dl>
           <FreshnessBadge
@@ -97,14 +99,15 @@ function MemberDetail({ member }: { member: IacsMember }) {
           />
         </div>
       ) : (
-        <Note>Bu kuruluş için CAELUS ücret katsayısı tablosunda kayıt yok.</Note>
+        <Note>{t('screens.iacs.noFeeRecord')}</Note>
       )}
-      <Note>Kaynaklar: {member.sourcesTr.join(' · ')}</Note>
+      <Note>{t('screens.iacs.sources')} {member.sourcesTr.join(' · ')}</Note>
     </div>
   );
 }
 
 export const IacsScreen: React.FC = () => {
+  const { t } = useI18n();
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<IacsScope>('current');
   const [selectedId, setSelectedId] = useState<string>('TL');
@@ -116,7 +119,7 @@ export const IacsScreen: React.FC = () => {
   return (
     <ScreenRoot testId="screen-iacs">
       <Section
-        title="IACS Klas Kuruluşları"
+        title={t('screens.iacs.title')}
         subtitle="Uluslararası Klas Kuruluşları Birliği'nin (IACS) güncel üyeleri"
       >
         <Kpis
@@ -131,28 +134,27 @@ export const IacsScreen: React.FC = () => {
           ]}
         />
         <Note>
-          Türk Loydu, 1 Kasım 2023'ten beri IACS üyesidir (12. üye). RS (Rusya) üyeliği 11 Mart 2022'de sona
-          erdiği için güncel listede yoktur. Kuruluş yılları ve merkezler kurumsal sayfalardan doğrulanmıştır.
+          {t('screens.iacs.turkLoyduNote')}
         </Note>
       </Section>
 
-      <Section title="Kuruluşlar">
+      <Section title={t('screens.iacs.orgsTitle')}>
         <div className="cx-field">
           <label className="cx-label" htmlFor={searchId}>
-            Ara (ad, kısaltma, şehir veya ülke)
+            {t('screens.iacs.searchLabel')}
           </label>
           <input
             id={searchId}
             type="text"
             value={query}
-            placeholder="ör. Japonya, DNV, Türk"
+            placeholder={t('screens.iacs.searchPlaceholder')}
             onChange={(e) => setQuery(e.target.value)}
             autoComplete="off"
           />
         </div>
         <Segmented<IacsScope> label="Kapsam" value={scope} options={SCOPE_OPTIONS} onChange={setScope} />
         <div aria-live="polite" className="cx-note" data-testid="iacs-count">
-          {rows.length} kuruluş gösteriliyor
+          {t('screens.iacs.orgsShown', { shown: rows.length, total: IACS_MEMBERS.length })}
         </div>
         <DataTable<IacsMember>
           testId="iacs-table"
@@ -210,10 +212,10 @@ export const IacsScreen: React.FC = () => {
             },
           ]}
         />
-        {rows.length === 0 ? <Note>Aramayla eşleşen kuruluş yok.</Note> : null}
+        {rows.length === 0 ? <Note>{t('screens.iacs.noOrgMatch')}</Note> : null}
       </Section>
 
-      <Section title="Seçili kuruluş">
+      <Section title={t('screens.iacs.selectedOrgTitle')}>
         <MemberDetail member={selected} />
       </Section>
     </ScreenRoot>

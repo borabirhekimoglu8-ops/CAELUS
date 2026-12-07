@@ -5,10 +5,11 @@
 //! for `caelus-mcp-nvidia-spark-core` & `caelus-mcp-fleet-forge`.
 
 use caelus_mcp_fleet::{execute_fleet_mcp_tool, mcp_fleet_tools_manifest};
+use caelus_vault::device_keystore::{expose_master_secret_utf8, load_or_init_device_keystore};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::io::{self, BufRead, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 #[derive(Deserialize)]
 struct RpcRequest {
@@ -32,8 +33,8 @@ struct RpcResponse {
 
 fn handle_line(
     raw_line: &str,
-    workspace_root: &PathBuf,
-    vault_dir: &PathBuf,
+    workspace_root: &Path,
+    vault_dir: &Path,
     secret: &[u8],
 ) -> Option<RpcResponse> {
     let parsed: RpcRequest = match serde_json::from_str(raw_line) {
@@ -120,11 +121,20 @@ fn handle_line(
 
 fn main() {
     let workspace_root = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
+    let data_dir =
+        PathBuf::from(std::env::var("CAELUS_DATA_DIR").unwrap_or_else(|_| "data".to_string()));
     let vault_dir = PathBuf::from(
-        std::env::var("CAELUS_USER_VAULT_DIR").unwrap_or_else(|_| "data/user_vault".to_string()),
+        std::env::var("CAELUS_USER_VAULT_DIR")
+            .unwrap_or_else(|_| data_dir.join("user_vault").to_string_lossy().into_owned()),
     );
-    let secret = std::env::var("CAELUS_VAULT_KEY")
-        .unwrap_or_else(|_| "CAELUS-OFFLINE-LOCAL-DEVICE-KEY-V4".to_string());
+    let keystore = match load_or_init_device_keystore(&data_dir) {
+        Ok(ks) => ks,
+        Err(e) => {
+            eprintln!("CAELUS_MCP_KEYSTORE_FATAL: {e}");
+            std::process::exit(1);
+        }
+    };
+    let secret = expose_master_secret_utf8(&keystore);
 
     let stdin = io::stdin();
     let mut stdout = io::stdout();

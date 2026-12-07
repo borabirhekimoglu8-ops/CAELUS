@@ -51,6 +51,7 @@ import {
 } from '../assistant/spatialIntentEngine';
 import { SpatialAssistantOverlay } from './hud/SpatialAssistantOverlay';
 import { RightInspectorDrawer } from './layout/RightInspectorDrawer';
+import { CaelusErrorBoundary } from './ui/CaelusErrorBoundary';
 import type { VisionModulesContextData } from '../modules/types';
 import type {
   ExecutiveBriefingExportHandlers,
@@ -271,7 +272,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
       const tag = target?.tagName?.toLowerCase();
-      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || tag === 'button' || tag === 'a' || target?.isContentEditable || target?.closest?.('[role="dialog"]')) {
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
@@ -293,6 +294,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
       } else if (e.key === 'l' || e.key === 'L') {
         setTacticalLayersDrawerOpen((v) => !v);
       } else if (e.key === 'Escape') {
+        setZenMode(false);
         setCrisisMode(false);
         setTacticalLayersDrawerOpen(false);
         setActiveDrawer(null);
@@ -661,6 +663,28 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
 
       {/* >=%85 AÇIK (Zen Modunda %100) 3B HARİTA / KÜRE / 360° GEMİ SAHNESİ */}
       <main className="caelus-scene-stage">
+        {zenMode && (
+          <button
+            type="button"
+            data-testid="exit-zen-mode-btn"
+            onClick={() => setZenMode(false)}
+            className="caelus-btn-ghost no-print"
+            style={{
+              position: 'absolute',
+              top: '14px',
+              right: '14px',
+              zIndex: 60,
+              padding: '6px 12px',
+              fontSize: '11.5px',
+              fontWeight: 600,
+              background: 'rgba(11, 20, 38, 0.86)',
+              border: '1px solid rgba(56, 189, 248, 0.45)',
+              color: '#F8FAFC',
+            }}
+          >
+            Zen Modundan Çık (Esc)
+          </button>
+        )}
         {/* Sağ Üst: Tek Temiz Kontrol Kümesi */}
         {!zenMode && (
           <div
@@ -752,26 +776,27 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
         )}
 
         {/* Tekil WebGL Bütçeli Sahne İçeriği (Lazy Code-Split) */}
-        <Suspense
-          fallback={
-            <div
-              style={{
-                width: '100%',
-                height: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                background: '#070D19',
-                color: '#94A3B8',
-                fontFamily: 'var(--font-mono)',
-                fontSize: '12px',
-                letterSpacing: '0.1em',
-              }}
-            >
-              3B SAHNE YÜKLENİYOR...
-            </div>
-          }
-        >
+        <CaelusErrorBoundary fallbackTitle="3B Sahne Başlatılamadı" onResetToHome={onBackToHome}>
+          <Suspense
+            fallback={
+              <div
+                style={{
+                  width: '100%',
+                  height: '100%',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  background: '#070D19',
+                  color: '#94A3B8',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '12px',
+                  letterSpacing: '0.1em',
+                }}
+              >
+                3B SAHNE YÜKLENİYOR...
+              </div>
+            }
+          >
           {viewMode === 'ship360' ? (
             <ShipStudio360
               vessel={selectedVessel}
@@ -810,7 +835,8 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               onUpdateViaPoints={onUpdateViaPoints}
             />
           )}
-        </Suspense>
+          </Suspense>
+        </CaelusErrorBoundary>
 
         {/* Section C: Doğal Dil 4B Zaman Kaydırıcı, Geçici Katmanlar, Kriz Triyajı ve Neden? Çekmecesi */}
         {viewMode !== 'ship360' && !zenMode && !activeDrawer && !tacticalLayersDrawerOpen && (

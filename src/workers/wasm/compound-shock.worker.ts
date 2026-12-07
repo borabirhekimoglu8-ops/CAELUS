@@ -16,6 +16,10 @@
  *   • Nakit iflası: nakit + kredi limiti < 0 olduğu ilk gün.
  */
 import { roundTo } from '../../domain/math/stats';
+import {
+  runCompoundShockMonteCarlo,
+  type CompoundShockInput as FinanceCompoundShockInput,
+} from '../../engines/finance/compoundShock';
 import { installWorkerRpc } from './worker-rpc';
 
 export interface ShockVessel {
@@ -208,4 +212,6 @@ export function runCompoundShock(input: CompoundShockInput): CompoundShockResult
 
 installWorkerRpc({
   RUN_COMPOUND_SHOCK: (payload: CompoundShockInput) => runCompoundShock(payload),
+  RUN_FINANCE_MONTE_CARLO: (payload: FinanceCompoundShockInput) =>
+    runCompoundShockMonteCarlo(payload),
 });

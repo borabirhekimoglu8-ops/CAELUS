@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { PDFDocument, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
-import fontkit from '@pdf-lib/fontkit';
+import type { PDFFont, PDFPage, RGB } from 'pdf-lib';
 import { CAELUS_LOGO_ASPECT, caelusLogoPngBytes } from '../../brand/caelusLogo';
 import { browserFontLoader, type FontLoader } from '../../exports/pdfKit';
 import { assessTrl, loadTrlEvidence, type TrlEvidence } from '../../exports/trlEvidence';
@@ -24,12 +23,15 @@ import {
 export const A4_LANDSCAPE_W = 841.89;
 export const A4_LANDSCAPE_H = 595.28;
 
-const INK = rgb(0.07, 0.1, 0.16);
-const MUTED = rgb(0.35, 0.4, 0.46);
-const BRAND = rgb(0.047, 0.325, 0.608);
-const BRASS = rgb(0.58, 0.47, 0.27);
-const LINE = rgb(0.8, 0.83, 0.87);
-const FILL_HEAD = rgb(0.94, 0.96, 0.98);
+let rgbColorFn: (r: number, g: number, b: number) => RGB = (r, g, b) =>
+  ({ type: 'RGB', red: r, green: g, blue: b }) as unknown as RGB;
+
+const INK = () => rgbColorFn(0.07, 0.1, 0.16);
+const MUTED = () => rgbColorFn(0.35, 0.4, 0.46);
+const BRAND = () => rgbColorFn(0.047, 0.325, 0.608);
+const BRASS = () => rgbColorFn(0.58, 0.47, 0.27);
+const LINE = () => rgbColorFn(0.8, 0.83, 0.87);
+const FILL_HEAD = () => rgbColorFn(0.94, 0.96, 0.98);
 
 function wrapText(text: string, font: PDFFont, size: number, maxW: number): string[] {
   const out: string[] = [];
@@ -74,20 +76,20 @@ function drawQuadBox(
 ) {
   const pad = 10;
   const headH = 22;
-  page.drawRectangle({ x, y: yBottom, width: w, height: h, borderColor: LINE, borderWidth: 0.8 });
-  page.drawRectangle({ x, y: yBottom + h - headH, width: w, height: headH, color: FILL_HEAD });
+  page.drawRectangle({ x, y: yBottom, width: w, height: h, borderColor: LINE(), borderWidth: 0.8 });
+  page.drawRectangle({ x, y: yBottom + h - headH, width: w, height: headH, color: FILL_HEAD() });
   page.drawLine({
     start: { x, y: yBottom + h - headH },
     end: { x: x + w, y: yBottom + h - headH },
     thickness: 0.8,
-    color: BRAND,
+    color: BRAND(),
   });
   page.drawText(heading, {
     x: x + pad,
     y: yBottom + h - 15,
     size: 9.5,
     font: bold,
-    color: BRAND,
+    color: BRAND(),
   });
 
   let cy = yBottom + h - headH - 13;
@@ -98,7 +100,7 @@ function drawQuadBox(
     const lines = wrapText(`• ${b}`, regular, size, w - 2 * pad);
     for (const l of lines) {
       if (cy < minY) return;
-      page.drawText(l, { x: x + pad, y: cy, size, font: regular, color: INK });
+      page.drawText(l, { x: x + pad, y: cy, size, font: regular, color: INK() });
       cy -= leading;
     }
     cy -= 3;
@@ -114,6 +116,12 @@ export async function buildNatoQuadChartPdf(
   opts: QuadChartOptions = {}
 ): Promise<Uint8Array> {
   const now = opts.now ?? ctx.now();
+  const [{ PDFDocument, rgb }, fontkitMod] = await Promise.all([
+    import('pdf-lib'),
+    import('@pdf-lib/fontkit'),
+  ]);
+  rgbColorFn = rgb;
+  const fontkit: any = (fontkitMod as any).default ?? fontkitMod;
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   const fonts = await (opts.fontLoader ?? browserFontLoader)();
@@ -138,7 +146,7 @@ export async function buildNatoQuadChartPdf(
     y: A4_LANDSCAPE_H - M - 12,
     size: 11.5,
     font: bold,
-    color: INK,
+    color: INK(),
   });
   const trl = assessTrl(opts.trlEvidence ?? null);
   const routeLabel = ctx.route
@@ -150,13 +158,13 @@ export async function buildNatoQuadChartPdf(
     y: A4_LANDSCAPE_H - M - 25,
     size: 8.2,
     font: regular,
-    color: MUTED,
+    color: MUTED(),
   });
   page.drawLine({
     start: { x: M, y: A4_LANDSCAPE_H - M - logoH - 6 },
     end: { x: A4_LANDSCAPE_W - M, y: A4_LANDSCAPE_H - M - logoH - 6 },
     thickness: 1,
-    color: BRAND,
+    color: BRAND(),
   });
 
   // 2×2 Quad Izgarası (tam 1 sayfaya sığar)
@@ -212,13 +220,13 @@ export async function buildNatoQuadChartPdf(
   drawQuadBox(page, M + qW + gap, bottomY, qW, qH, '4. 12 AYLIK YOL HARİTASI & PİLOT HEDEFİ', q4, regular, bold);
 
   // Alt bilgi
-  page.drawLine({ start: { x: M, y: M + 14 }, end: { x: A4_LANDSCAPE_W - M, y: M + 14 }, thickness: 0.5, color: LINE });
+  page.drawLine({ start: { x: M, y: M + 14 }, end: { x: A4_LANDSCAPE_W - M, y: M + 14 }, thickness: 0.5, color: LINE() });
   page.drawText('CAELUS OS · Tek Sayfa NATO DIANA Quad Chart · Öz değerlendirme metrikleri depo kanıtından türetilmiştir.', {
     x: M,
     y: M + 3,
     size: 7.5,
     font: regular,
-    color: BRASS,
+    color: BRASS(),
   });
   const pgLabel = 'Sayfa 1 / 1';
   page.drawText(pgLabel, {
@@ -226,7 +234,7 @@ export async function buildNatoQuadChartPdf(
     y: M + 3,
     size: 7.5,
     font: regular,
-    color: MUTED,
+    color: MUTED(),
   });
 
   return doc.save();
@@ -240,6 +248,12 @@ export async function buildLloydsPitchPdf(
   opts: QuadChartOptions = {}
 ): Promise<Uint8Array> {
   const now = opts.now ?? ctx.now();
+  const [{ PDFDocument, rgb }, fontkitMod] = await Promise.all([
+    import('pdf-lib'),
+    import('@pdf-lib/fontkit'),
+  ]);
+  rgbColorFn = rgb;
+  const fontkit: any = (fontkitMod as any).default ?? fontkitMod;
   const doc = await PDFDocument.create();
   doc.registerFontkit(fontkit);
   const fonts = await (opts.fontLoader ?? browserFontLoader)();
@@ -323,37 +337,37 @@ export async function buildLloydsPitchPdf(
       y: A4_LANDSCAPE_H - M - 16,
       size: 9,
       font: regular,
-      color: MUTED,
+      color: MUTED(),
     });
     page.drawLine({
       start: { x: M, y: A4_LANDSCAPE_H - M - logoH - 8 },
       end: { x: A4_LANDSCAPE_W - M, y: A4_LANDSCAPE_H - M - logoH - 8 },
       thickness: 0.8,
-      color: BRAND,
+      color: BRAND(),
     });
 
-    page.drawText(sl.title, { x: M, y: A4_LANDSCAPE_H - M - logoH - 42, size: 20, font: bold, color: INK });
-    page.drawText(sl.subtitle, { x: M, y: A4_LANDSCAPE_H - M - logoH - 64, size: 11, font: regular, color: MUTED });
+    page.drawText(sl.title, { x: M, y: A4_LANDSCAPE_H - M - logoH - 42, size: 20, font: bold, color: INK() });
+    page.drawText(sl.subtitle, { x: M, y: A4_LANDSCAPE_H - M - logoH - 64, size: 11, font: regular, color: MUTED() });
 
     let cy = A4_LANDSCAPE_H - M - logoH - 104;
     for (const pt of sl.points) {
       const lines = wrapText(`•  ${pt}`, regular, 12.5, A4_LANDSCAPE_W - 2 * M - 16);
       for (const l of lines) {
-        page.drawText(l, { x: M + 8, y: cy, size: 12.5, font: regular, color: INK });
+        page.drawText(l, { x: M + 8, y: cy, size: 12.5, font: regular, color: INK() });
         cy -= 20;
       }
       cy -= 12;
     }
 
-    page.drawLine({ start: { x: M, y: M + 14 }, end: { x: A4_LANDSCAPE_W - M, y: M + 14 }, thickness: 0.5, color: LINE });
-    page.drawText(`CAELUS OS · ${now.toISOString().slice(0, 10)}`, { x: M, y: M, size: 8, font: regular, color: BRASS });
+    page.drawLine({ start: { x: M, y: M + 14 }, end: { x: A4_LANDSCAPE_W - M, y: M + 14 }, thickness: 0.5, color: LINE() });
+    page.drawText(`CAELUS OS · ${now.toISOString().slice(0, 10)}`, { x: M, y: M, size: 8, font: regular, color: BRASS() });
     const pg = `Slayt ${idx + 1} / ${slides.length}`;
     page.drawText(pg, {
       x: A4_LANDSCAPE_W - M - regular.widthOfTextAtSize(pg, 8),
       y: M,
       size: 8,
       font: regular,
-      color: MUTED,
+      color: MUTED(),
     });
   });
 

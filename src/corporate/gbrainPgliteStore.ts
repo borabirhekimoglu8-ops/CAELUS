@@ -11,6 +11,26 @@
 
 import { createStore, get as idbGet, set as idbSet } from 'idb-keyval';
 import { ingestDaemonVaultRecord } from '../core/daemonBridgeClient';
+import {
+  DecisionLedger,
+  GENESIS_HASH,
+  VAULT_ALG,
+  canonicalize,
+  createMemoryVaultStorage,
+  generateVaultIdentity,
+  sha256,
+  toHex,
+  type ChainVerification,
+  type VaultIdentity,
+} from '../domain/compliance/crypto-pqc-vault';
+import {
+  VesselOfficeReplica,
+  signDeltaPacket,
+  verifyDeltaPacket,
+  type CrdtDeltaPacket,
+  type MergeReport,
+  type VersionVector,
+} from '../domain/sync/crdt-vessel-office';
 
 export interface CorporateDecisionRecord {
   id: number;
@@ -74,6 +94,23 @@ let memoryState: CorporateMemoryState = {
 let hydratedFromIdb = false;
 let cachedIdbStore: ReturnType<typeof createStore> | null = null;
 
+const enc = new TextEncoder();
+let pqcIdentityPromise: Promise<VaultIdentity> | null = null;
+let pqcLedger: DecisionLedger | null = null;
+let pqcSealedCount = 0;
+let officeReplica = new VesselOfficeReplica('office-hq');
+
+async function ensurePqcLedger(): Promise<{ identity: VaultIdentity; ledger: DecisionLedger }> {
+  if (!pqcIdentityPromise) {
+    pqcIdentityPromise = generateVaultIdentity();
+  }
+  const identity = await pqcIdentityPromise;
+  if (!pqcLedger) {
+    pqcLedger = new DecisionLedger(identity, createMemoryVaultStorage());
+  }
+  return { identity, ledger: pqcLedger };
+}
+
 function getCorpIdbStore(): ReturnType<typeof createStore> | null {
   if (typeof indexedDB === 'undefined') return null;
   if (!cachedIdbStore) {
@@ -116,6 +153,10 @@ export function resetCorporateMemoryForTests(seed?: {
   documents?: Array<Omit<CorporateDocumentRecord, 'id'>>;
 }): void {
   hydratedFromIdb = true;
+  pqcIdentityPromise = null;
+  pqcLedger = null;
+  pqcSealedCount = 0;
+  officeReplica = new VesselOfficeReplica('office-hq');
   memoryState = {
     nextDecisionId: 1,
     nextDocumentId: 1,
@@ -174,6 +215,38 @@ export async function addCorporateDecisionRecord(input: {
   };
   memoryState.decisions.push(rec);
   await persistLocalMirror();
+
+  try {
+    officeReplica.setRegister(`decision:${rec.id}`, rec);
+    officeReplica.addCounter('planned_ebitda_eur', rec.expected_annual_ebitda_eur);
+    officeReplica.appendLog('corporate_decision', rec);
+    if (typeof globalThis.crypto?.subtle !== 'undefined') {
+      const { ledger } = await ensurePqcLedger();
+      const inputFp = toHex(
+        await sha256(
+          enc.encode(
+            canonicalize({
+              title: rec.decision_title,
+              corridor: rec.corridor_code,
+              citation: rec.citation_source,
+            })
+          )
+        )
+      );
+      const outDig = toHex(await sha256(enc.encode(canonicalize(rec))));
+      await ledger.sealDecision({
+        engine: 'corporate_decision_memory',
+        decisionTr: `${rec.decision_title} (${rec.corridor_code})`,
+        inputFingerprint: inputFp,
+        outputDigest: outDig,
+        actor: 'office-hq',
+        verdict: 'APPROVED',
+      });
+      pqcSealedCount += 1;
+    }
+  } catch {
+    // WebCrypto unavailable in constrained test shim; deterministic memory store remains authoritative
+  }
 
   void ingestDaemonVaultRecord({
     entity_id: `decision-${rec.id}`,
@@ -294,4 +367,66 @@ export async function persistMeetingActionItem(input: {
 export async function listMeetingActionItems(): Promise<MeetingActionRecord[]> {
   await ensureHydrated();
   return memoryState.meetingActions.slice(0, 50);
+}
+
+export interface CorporatePqcCrdtDiagnostics {
+  alg: typeof VAULT_ALG;
+  keyId: string | null;
+  sealedCount: number;
+  chainHead: string;
+  verification: ChainVerification;
+  crdtNodeId: string;
+  crdtWatermark: VersionVector;
+  crdtLogCount: number;
+}
+
+export async function getCorporatePqcCrdtDiagnostics(): Promise<CorporatePqcCrdtDiagnostics> {
+  await ensureHydrated();
+  const snap = officeReplica.snapshot();
+  if (typeof globalThis.crypto?.subtle === 'undefined') {
+    return {
+      alg: VAULT_ALG,
+      keyId: null,
+      sealedCount: pqcSealedCount,
+      chainHead: GENESIS_HASH,
+      verification: { valid: true, checked: 0, brokenAt: null, reasonTr: null },
+      crdtNodeId: officeReplica.nodeId,
+      crdtWatermark: snap.watermark,
+      crdtLogCount: snap.log.length,
+    };
+  }
+  const { identity, ledger } = await ensurePqcLedger();
+  const verification = await ledger.verify();
+  return {
+    alg: VAULT_ALG,
+    keyId: identity.keyId,
+    sealedCount: pqcSealedCount,
+    chainHead: ledger.chainHead,
+    verification,
+    crdtNodeId: officeReplica.nodeId,
+    crdtWatermark: snap.watermark,
+    crdtLogCount: snap.log.length,
+  };
+}
+
+export async function exportSignedCorporateCrdtDelta(
+  sinceWatermark: VersionVector = {}
+): Promise<CrdtDeltaPacket> {
+  await ensureHydrated();
+  const rawDelta = officeReplica.exportDelta(sinceWatermark);
+  const { identity } = await ensurePqcLedger();
+  return signDeltaPacket(rawDelta, identity.dsaSecretKey);
+}
+
+export async function applySignedCorporateCrdtDelta(
+  packet: CrdtDeltaPacket,
+  remoteDsaPublicKey?: Uint8Array
+): Promise<MergeReport> {
+  await ensureHydrated();
+  const { identity } = await ensurePqcLedger();
+  const verifyKey = remoteDsaPublicKey ?? identity.dsaPublicKey;
+  if (!verifyDeltaPacket(packet, verifyKey)) {
+    throw new Error('ML-DSA-65 CRDT delta paket imzası geçersiz');
+  }
+  return officeReplica.applyDelta(packet);
 }

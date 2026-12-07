@@ -15,8 +15,11 @@ import {
 } from '../primitives';
 import {
   CREW_DOCS,
-  buildSampleRoster,
+  CREW_ROLES,
+  createBlankCrewRoleRecord,
   evaluateMember,
+  getVaultCrewRoster,
+  setVaultCrewRoster,
   summarizeRoster,
   docStatus,
   type CrewDocId,
@@ -59,13 +62,13 @@ const BAND_COLOR: Record<DocBand, string> = {
   valid: 'var(--cx-ok)',
 };
 
-const SOURCE_TR = 'Örnek kadro + STCW / MLC kuralları';
+const SOURCE_TR = 'Yerel Mürettebat Kasası (USER_VAULT) + STCW / MLC kuralları';
 
 export const CrewStcwSeaTime: React.FC = () => {
   const ctx = useCaelus();
   const now = ctx.now();
   const todayDay = localDayNumber(now);
-  const [roster, setRoster] = useState<CrewMemberRecord[]>(() => buildSampleRoster(now));
+  const [roster, setRoster] = useState<CrewMemberRecord[]>(() => getVaultCrewRoster());
   const [openRole, setOpenRole] = useState<string | null>(null);
   const [tpl, setTpl] = useState<RestTemplateId>('on4off8');
   const [cyclic, setCyclic] = useState<'cyc' | 'once'>('cyc');
@@ -78,11 +81,24 @@ export const CrewStcwSeaTime: React.FC = () => {
 
   const setExpiry = (roleId: string, docId: CrewDocId, iso: string): void => {
     if (parseIsoDay(iso) === null) return;
-    setRoster((rs) =>
-      rs.map((m) =>
+    setRoster((rs) => {
+      const next = rs.map((m) =>
         m.roleId === roleId ? { ...m, docs: { ...m.docs, [docId]: { ...m.docs[docId], expiryIso: iso } } } : m
-      )
-    );
+      );
+      setVaultCrewRoster(next);
+      return next;
+    });
+  };
+
+  const addNextMissingRole = (): void => {
+    const existing = new Set(roster.map((r) => r.roleId));
+    const missing = CREW_ROLES.find((r) => !existing.has(r.id));
+    if (!missing) return;
+    setRoster((rs) => {
+      const next = [...rs, createBlankCrewRoleRecord(missing.id, now)];
+      setVaultCrewRoster(next);
+      return next;
+    });
   };
 
   const renderDetail = (e: MemberEvaluation) => (
@@ -141,12 +157,19 @@ export const CrewStcwSeaTime: React.FC = () => {
       <Section
         title="Mürettebat Belgeleri ve Denizde Hizmet"
         subtitle="Görev × belge matrisi · 90 / 60 / 30 gün uyarıları"
-        right={<Pill tone="info">Örnek kadro</Pill>}
+        right={<Pill tone="info">{roster.length} görev kayıtlı</Pill>}
       >
         <Note>
-          Kişi adı tutulmaz; yalnızca pozisyon kodları vardır. Tarihler örnektir — gerçek kayıtlarla değiştirmek için
-          görev satırını açıp tarihi düzenleyin.
+          Kişi adı tutulmaz; başlangıçta sahte mürettebat eklenmez. Aşağıdaki düğmeyle STCW pozisyonu ekleyip
+          belge bitiş tarihlerini yerel kasaya kaydedin.
         </Note>
+        {roster.length < CREW_ROLES.length ? (
+          <div>
+            <button type="button" className="cx-btn" onClick={addNextMissingRole}>
+              STCW Pozisyonu Ekle
+            </button>
+          </div>
+        ) : null}
         <div aria-live="polite" data-testid="crew-summary">
           <Kpis
             items={[

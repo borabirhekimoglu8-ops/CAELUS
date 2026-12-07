@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  createMemoryVaultStorage,
   DecisionLedger,
   fromBase64,
   generateVaultIdentity,

@@ -1,4 +1,6 @@
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { sha256HexSync } from "../../core/provenance";
 import {
   Shield,
   Terminal,
@@ -123,9 +125,9 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
     sourceTier: daemonOnline ? "LIVE_TELEMETRY" : "USER_VAULT",
     observedAtIso: daemonHealth?.timestamp_utc ?? new Date().toISOString(),
     ttlSeconds: 300,
-    sha256Hex: daemonOnline
-      ? "carbon040verifiedlocalspined8787a1b2c3d4e5f60718293a4b5c6d7e8f90"
-      : "offline000failclosedvault0000000000000000000000000000000000000000",
+    sha256Hex: sha256HexSync(
+      `caelus-health:${daemonOnline ? "online" : "offline"}:${daemonHealth?.version ?? "4.0.0"}:${daemonHealth?.verified_records ?? 0}:${daemonHealth?.timestamp_utc ?? ""}`
+    ),
     schemaVersion: daemonHealth?.version ?? "fail-closed",
   };
 
@@ -263,7 +265,19 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
       </div>
 
       {/* Center/Right: Slot A Persistent Chrome (M41, M48, M47, M46, M44, M42, M43, M49, M50) + Telemetry & Controls */}
-      <div style={{ display: "flex", alignItems: "center", gap: "2px", flexShrink: 0, position: "relative" }}>
+      <div
+        className="caelus-topbar-right-cluster"
+        style={{
+          display: "flex",
+          alignItems: "center",
+          gap: "2px",
+          flexShrink: 1,
+          minWidth: 0,
+          overflowX: "auto",
+          scrollbarWidth: "none",
+          position: "relative",
+        }}
+      >
         {visionCtx && !boardMode && (
           <div
             data-testid="module-slot-global_chrome"
@@ -528,21 +542,25 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
           <span>{tf("header-cmd-label")}</span>
         </button>
 
-        {showProvenance && (
-          <div style={{ position: "absolute", top: "38px", right: 0, zIndex: 999 }}>
-            <ProvenancePopover
-              provenance={provenance}
-              lineageSteps={[
-                "1. CARBON caelus_daemon (127.0.0.1:8787 /api/health + /api/stream)",
-                "2. Contract: contracts/neon_carbon_bridge.ts (Zero External Fetch)",
-                daemonOnline
-                  ? `3. Verified Records: ${daemonHealth?.verified_records ?? 0} • Inbox: ${daemonHealth?.inbox_dir ?? "./inbox"}`
-                  : `3. ${tf("diag-fail-closed-data-missing")}`,
-              ]}
-              onClose={() => setShowProvenance(false)}
-            />
-          </div>
-        )}
+        {showProvenance &&
+          (typeof document !== "undefined" && document.body
+            ? createPortal(
+                <div style={{ position: "fixed", top: "52px", right: "16px", zIndex: 9700 }}>
+                  <ProvenancePopover
+                    provenance={provenance}
+                    lineageSteps={[
+                      "1. CARBON caelus_daemon (127.0.0.1:8787 /api/health + /api/stream)",
+                      "2. Contract: contracts/neon_carbon_bridge.ts (Zero External Fetch)",
+                      daemonOnline
+                        ? `3. Verified Records: ${daemonHealth?.verified_records ?? 0} • Inbox: ${daemonHealth?.inbox_dir ?? "./inbox"}`
+                        : `3. ${tf("diag-fail-closed-data-missing")}`,
+                    ]}
+                    onClose={() => setShowProvenance(false)}
+                  />
+                </div>,
+                document.body
+              )
+            : null)}
       </div>
     </header>
   );

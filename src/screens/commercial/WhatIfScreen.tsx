@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useI18n } from '../../i18n';
 import { useCaelus } from '../../platform/CaelusContext';
 import type { CalcEvidence } from '../../platform/types';
 import {
@@ -52,6 +53,7 @@ export function whatIfEvidence(r: WhatIfResult, fareEur: number, paxCapacity: nu
 }
 
 export const WhatIfScreen: React.FC = () => {
+  const { t } = useI18n();
   const ctx = useCaelus();
   const base = useMemo(() => whatIfBaseFrom(ctx), [ctx]);
   const input = whatIfInputFrom(ctx);
@@ -66,7 +68,7 @@ export const WhatIfScreen: React.FC = () => {
 
   return (
     <ScreenRoot testId="screen-whatif">
-      <Section title="What-If kaydırıcıları" subtitle="Değerler tüm ekranlarla paylaşılır; değiştirince hesap anında güncellenir.">
+      <Section title={t('screens.whatIf.title')} subtitle="Değerler tüm ekranlarla paylaşılır; değiştirince hesap anında güncellenir.">
         <SliderField
           label="Yakıt fiyatı"
           value={ctx.params.fuelPriceEurPerTon}
@@ -110,16 +112,20 @@ export const WhatIfScreen: React.FC = () => {
         <div className="cx-row">
           <Pill tone={waveTone}>{waveText}</Pill>
           <span className="cx-note">
-            Dalga ≈ {fmtNum(r.waveHeightMeters, 2)} m · sınır {fmtNum(r.waveLimitMeters, 1)} m
+            {t('screens.whatIf.waveReadout', {
+              wave: fmtNum(r.waveHeightMeters, 2),
+              limit: fmtNum(r.waveLimitMeters, 1),
+            })}
           </span>
         </div>
         {r.cancelled ? (
           <div className="cm-alert risk" role="alert">
-            <strong>Sefer iptal:</strong> Dalga gemi sınırını aşıyor; yalnızca sabit gider ({fmtEur(r.dailyFixedCostEur)}) kalır.
+            <strong>{t('screens.whatIf.cancelledTitle')}</strong>{' '}
+            {t('screens.whatIf.cancelledBody', { fixedCost: fmtEur(r.dailyFixedCostEur) })}
           </div>
         ) : r.belowBreakeven ? (
           <div className="cm-alert warn">
-            <strong>Başa-baş altında:</strong>{' '}
+            <strong>{t('screens.whatIf.belowBreakevenTitle')}</strong>{' '}
             {r.breakevenReachable
               ? `Doluluk %${fmtNum(r.input.loadFactorPct, 0)}, başa-baş %${fmtNum(r.breakevenRawPct, 1)}.`
               : 'Bu varsayımlarda %100 doluluk bile giderleri karşılamıyor.'}
@@ -139,7 +145,7 @@ export const WhatIfScreen: React.FC = () => {
         <FreshnessBadge provenance={prov} evidence={whatIfEvidence(r, base.fareEur, base.paxCapacity)} />
       </div>
       <Note>
-        Rüzgârdan dalga tahmini kaba bir kuraldır; resmi deniz tahmini yerine geçmez. Gemi seçilmediyse varsayılan İDO EGE sınıfı değerleri kullanılır.
+        {t('screens.whatIf.disclaimer')}
       </Note>
     </ScreenRoot>
   );

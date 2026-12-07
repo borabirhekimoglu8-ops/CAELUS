@@ -10,6 +10,7 @@ import type { ProvenanceEnvelope } from "../../contracts/neon_carbon_bridge";
 import { TelemetryNumber } from "../components/motion/TelemetryNumber";
 import { useI18n } from "../i18n";
 import { sha256HexSync } from "../core/provenance";
+import { searchDaemonFts, type HybridSearchHit } from "../core/daemonBridgeClient";
 import { useCarbonDaemonStore } from "./carbonDaemonStore";
 
 export type ModuleSlotId =
@@ -80,6 +81,22 @@ export interface VisionCardSpec {
   extraFooter?: React.ReactNode;
 }
 
+export function buildDaemonModuleSearchUrl(moduleCode: string, query = ""): string {
+  const qs = new URLSearchParams({ module: moduleCode.trim() });
+  if (query.trim().length > 0) {
+    qs.set("q", query.trim());
+  }
+  return `http://127.0.0.1:8787/api/search?${qs.toString()}`;
+}
+
+export async function queryDaemonModuleVaultRecords(
+  moduleCode: string,
+  query = "",
+  limit = 25
+): Promise<HybridSearchHit[]> {
+  return searchDaemonFts(query, limit, 600, moduleCode);
+}
+
 export const VisionModuleCard: React.FC<{
   card: VisionCardSpec;
   onShowProvenance: (envelope: ProvenanceEnvelope, lineage: string[]) => void;
@@ -91,7 +108,7 @@ export const VisionModuleCard: React.FC<{
     sourceUri:
       card.customProvenance?.sourceUri ??
       (daemon.connected
-        ? `http://127.0.0.1:8787/api/search?module=${card.code}`
+        ? buildDaemonModuleSearchUrl(card.code)
         : `local://caelus-deterministic-engine/${card.code}`),
     sourceTier:
       card.customProvenance?.sourceTier ??

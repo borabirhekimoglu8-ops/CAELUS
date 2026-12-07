@@ -308,47 +308,53 @@ export function evaluateMember(member: CrewMemberRecord, todayDay: number): Memb
   };
 }
 
-/** Bugünden farklı sabit göreli sapmalar (gün) — ÖRNEK kadro, gerçek kayıt değildir. */
-const SAMPLE_OFFSETS: Record<CrewRoleId, Partial<Record<CrewDocId, number>>> = {
-  master: { coc: 640, gmdss: 410, basic_safety: 520, crowd_mgmt: 700, hsc_type: 380, medical: 300, passport: 1200 },
-  chief_officer: { coc: 520, gmdss: 25, basic_safety: 480, crowd_mgmt: 610, hsc_type: 330, medical: 200, passport: 900 },
-  oow: { coc: 430, gmdss: 380, basic_safety: 75, crowd_mgmt: 560, hsc_type: 300, medical: 150, passport: 800 },
-  chief_engineer: { coc: 590, basic_safety: 540, crowd_mgmt: 650, hsc_type: 350, medical: 260, passport: 1000 },
-  second_engineer: { coc: 450, basic_safety: 410, crowd_mgmt: 470, hsc_type: 55, medical: 120, passport: 760 },
-  deck_rating: { coc: 380, basic_safety: 360, crowd_mgmt: 400, medical: 45, passport: 600 },
-  engine_rating: { coc: 340, basic_safety: 330, crowd_mgmt: 370, medical: 200, passport: 640 },
-};
+/**
+ * Yerel Mürettebat Kasası (`USER_VAULT`) — Sıfır Sahtelik (Zero-Fake):
+ * Başlangıçta boş (`[]`) başlar; uydurma 7 kişilik kadro veya sahte bitiş tarihi eklenmez.
+ */
+let vaultCrewRoster: CrewMemberRecord[] = [];
 
-const SAMPLE_SEA_DAYS: Record<CrewRoleId, [number, number]> = {
-  master: [3650, 1500],
-  chief_officer: [1020, 400],
-  oow: [330, 330],
-  chief_engineer: [3300, 1400],
-  second_engineer: [900, 380],
-  deck_rating: [900, 900],
-  engine_rating: [700, 700],
-};
+export function getVaultCrewRoster(): CrewMemberRecord[] {
+  return vaultCrewRoster.map((m) => ({ ...m, docs: { ...m.docs } }));
+}
 
-/** Örnek kadro (kişi adı YOK): pozisyon kodları ve ÖRNEK tarihler. */
-export function buildSampleRoster(now: Date): CrewMemberRecord[] {
-  const today = localDayNumber(now);
-  return CREW_ROLES.map((role) => {
-    const docs: Partial<Record<CrewDocId, CrewDocRecord>> = {};
-    for (const id of role.docs) {
-      const off = SAMPLE_OFFSETS[role.id][id] ?? 365;
-      const rec: CrewDocRecord = { expiryIso: isoOfDay(today + off) };
-      if (id === 'medical') rec.issueIso = isoOfDay(addMonthsToDay(today + off, -24));
-      docs[id] = rec;
-    }
-    return {
-      roleId: role.id,
-      code: role.code,
-      under18: false,
-      totalSeaDays: SAMPLE_SEA_DAYS[role.id][0],
-      rankSeaDays: SAMPLE_SEA_DAYS[role.id][1],
-      docs,
-    };
-  });
+export function setVaultCrewRoster(next: readonly CrewMemberRecord[]): void {
+  vaultCrewRoster = next.map((m) => ({ ...m, docs: { ...m.docs } }));
+}
+
+export function resetVaultCrewRoster(): void {
+  vaultCrewRoster = [];
+}
+
+export function createBlankCrewRoleRecord(
+  roleId: CrewRoleId,
+  now: Date
+): CrewMemberRecord {
+  const role = CREW_ROLES.find((r) => r.id === roleId) ?? CREW_ROLES[0];
+  const defaultExpiry = isoOfDay(localDayNumber(now) + 365);
+  const defaultIssue = isoOfDay(addMonthsToDay(localDayNumber(now) + 365, -24));
+  const docs: Partial<Record<CrewDocId, CrewDocRecord>> = {};
+  for (const id of role.docs) {
+    docs[id] =
+      id === 'medical'
+        ? { expiryIso: defaultExpiry, issueIso: defaultIssue }
+        : { expiryIso: defaultExpiry };
+  }
+  return {
+    roleId: role.id,
+    code: role.code,
+    under18: false,
+    totalSeaDays: 0,
+    rankSeaDays: 0,
+    docs,
+  };
+}
+
+/**
+ * Geriye dönük uyumluluk: boş başlangıçta kasadaki gerçek mürettebat kayıtlarını döndürür (varsayılan `[]`).
+ */
+export function buildSampleRoster(_now?: Date): CrewMemberRecord[] {
+  return getVaultCrewRoster();
 }
 
 export interface RosterSummary {

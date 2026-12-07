@@ -87,12 +87,14 @@ export class SingleWebGLContextRegistry {
     activeRendererCount: 0 | 1;
     maxAllowedRenderers: 1;
     activeOwnerId: string | null;
+    acquiredAtMs: number;
     totalHandovers: number;
   } {
     return {
       activeRendererCount: this.activeOwnerId ? 1 : 0,
       maxAllowedRenderers: 1,
       activeOwnerId: this.activeOwnerId,
+      acquiredAtMs: this.acquiredAtMs,
       totalHandovers: this.totalHandovers,
     };
   }

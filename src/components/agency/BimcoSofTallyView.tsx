@@ -82,6 +82,16 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
 
   const [unlocode, setUnlocode] = useState(initialUnlocode);
   const [vesselImo, setVesselImo] = useState(initialVesselImo);
+
+  useEffect(() => {
+    setUnlocode(initialUnlocode);
+    setDraftUnlocode(initialUnlocode);
+  }, [initialUnlocode]);
+
+  useEffect(() => {
+    setVesselImo(initialVesselImo);
+    setDraftImo(initialVesselImo);
+  }, [initialVesselImo]);
   const [records, setRecords] = useState<BimcoSofRecord[]>([]);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [status, setStatus] = useState<CarbonQueryStatus>('EMPTY');

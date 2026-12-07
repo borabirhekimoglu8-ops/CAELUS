@@ -1,4 +1,4 @@
-//! Automated Memory Gate (`WorkingSet < 350 MiB`, `PrivateBytes < 270 MiB`) & Zero-Mock Source Proof
+//! Automated Memory Gate (`WorkingSet < 140 MiB`, `PrivateBytes < 100 MiB`) & Zero-Mock Source Proof
 //! (Section A Items 15, 20, 24, 25).
 
 use serde::{Deserialize, Serialize};
@@ -78,7 +78,70 @@ mod win_mem {
     }
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
+mod win_mem {
+    #[repr(C)]
+    struct MachTaskBasicInfo {
+        virtual_size: u64,
+        resident_size: u64,
+        resident_size_max: u64,
+        user_time: [u32; 2],
+        system_time: [u32; 2],
+        policy: i32,
+        suspend_count: i32,
+    }
+
+    const MACH_TASK_BASIC_INFO: u32 = 20;
+    const MACH_TASK_BASIC_INFO_COUNT: u32 =
+        (core::mem::size_of::<MachTaskBasicInfo>() / core::mem::size_of::<u32>()) as u32;
+
+    extern "C" {
+        static mach_task_self_: u32;
+        fn task_info(
+            target_task: u32,
+            flavor: u32,
+            task_info_out: *mut MachTaskBasicInfo,
+            task_info_out_cnt: *mut u32,
+        ) -> i32;
+    }
+
+    pub fn current_process_memory_bytes() -> Result<(u64, u64), String> {
+        let mut info = MachTaskBasicInfo {
+            virtual_size: 0,
+            resident_size: 0,
+            resident_size_max: 0,
+            user_time: [0; 2],
+            system_time: [0; 2],
+            policy: 0,
+            suspend_count: 0,
+        };
+        let mut count = MACH_TASK_BASIC_INFO_COUNT;
+        #[allow(unsafe_code)]
+        let kr = unsafe { task_info(mach_task_self_, MACH_TASK_BASIC_INFO, &mut info, &mut count) };
+        if kr == 0 && info.resident_size > 0 {
+            return Ok((info.resident_size, info.resident_size));
+        }
+
+        let pid_str = std::process::id().to_string();
+        if let Ok(out) = std::process::Command::new("ps")
+            .args(["-o", "rss=", "-p", &pid_str])
+            .output()
+        {
+            if out.status.success() {
+                let text = String::from_utf8_lossy(&out.stdout);
+                if let Ok(rss_kib) = text.trim().parse::<u64>() {
+                    if rss_kib > 0 {
+                        let bytes = rss_kib.saturating_mul(1024);
+                        return Ok((bytes, bytes));
+                    }
+                }
+            }
+        }
+        Err("macOS Mach task_info and ps RSS fallback failed to measure process memory".to_string())
+    }
+}
+
+#[cfg(all(not(target_os = "windows"), not(target_os = "macos")))]
 mod win_mem {
     pub fn current_process_memory_bytes() -> Result<(u64, u64), String> {
         if let Ok(statm) = std::fs::read_to_string("/proc/self/statm") {
@@ -86,15 +149,35 @@ mod win_mem {
             let _total = parts.next();
             let rss_pages: u64 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
             let page = 4096u64;
-            return Ok((rss_pages * page, rss_pages * page));
+            if rss_pages > 0 {
+                return Ok((rss_pages * page, rss_pages * page));
+            }
         }
-        Ok((0, 0))
+        let pid_str = std::process::id().to_string();
+        if let Ok(out) = std::process::Command::new("ps")
+            .args(["-o", "rss=", "-p", &pid_str])
+            .output()
+        {
+            if out.status.success() {
+                let text = String::from_utf8_lossy(&out.stdout);
+                if let Ok(rss_kib) = text.trim().parse::<u64>() {
+                    if rss_kib > 0 {
+                        let bytes = rss_kib.saturating_mul(1024);
+                        return Ok((bytes, bytes));
+                    }
+                }
+            }
+        }
+        Err("Unable to read /proc/self/statm or ps RSS on this UNIX target".to_string())
     }
 }
 
-/// Evaluates the live process memory footprint against `WorkingSet < 350 MiB` & `PrivateBytes < 270 MiB`.
+/// Evaluates the live process memory footprint against `WorkingSet < 140 MiB` & `PrivateBytes < 100 MiB`.
 pub fn evaluate_memory_gate() -> Result<MemoryGateReport, String> {
     let (ws_bytes, priv_bytes) = win_mem::current_process_memory_bytes()?;
+    if ws_bytes == 0 {
+        return Err("Process WorkingSet measured 0 bytes; failing closed".to_string());
+    }
     let ws_mib = (ws_bytes as f64) / (1024.0 * 1024.0);
     let priv_mib = (priv_bytes as f64) / (1024.0 * 1024.0);
     let passed = ws_mib < MAX_WORKING_SET_MIB && priv_mib < MAX_PRIVATE_BYTES_MIB;
@@ -279,12 +362,15 @@ pub fn run_all_four_fail_closed_gates(
     vault_secret: &str,
 ) -> Result<SelfAuditMatrixReport, String> {
     use crate::db::WorldDb;
+    use crate::wasm_host::WASM_SANDBOX_EXECUTION_MODE;
     use caelus_core::units::canonical_caelus_uid;
     use caelus_core::z3_formal::{
         FacilityGovernanceFact, MaritimeActionProposal, Z3FormalVerdict, Z3IncrementalSolver,
+        Z3_VERIFIER_BACKEND_ID,
     };
     use caelus_hybrid_db::arrow_bridge::verify_arrow_ipc_wire_bytes_and_roundtrip;
     use caelus_hybrid_db::duckdb_engine::{DuckDbCoreEngine, QueryGuardrails};
+    use caelus_hybrid_db::kuzu_ontology::ONTOLOGY_BACKEND_ID;
     use caelus_hybrid_db::{HybridDbPaths, HybridMaritimeKernel};
     use caelus_ingest::{write_versioned_snapshot_atomic, FeedCircuitBreaker};
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -294,7 +380,7 @@ pub fn run_all_four_fail_closed_gates(
     let now_ms = chrono::Utc::now().timestamp_millis();
 
     // -------------------------------------------------------------------------
-    // GATE 1: Memory Gate (`WorkingSet < 350 MiB` & `PrivateBytes < 270 MiB`)
+    // GATE 1: Memory Gate (`WorkingSet < 140 MiB` & `PrivateBytes < 100 MiB`)
     // -------------------------------------------------------------------------
     let world_db = WorldDb::open(db_path)?;
     let sqlite_records = world_db.record_count();
@@ -317,8 +403,11 @@ pub fn run_all_four_fail_closed_gates(
             line: 96,
             rule: "MEMORY_BUDGET_EXCEEDED".to_string(),
             snippet: format!(
-                "WorkingSet={:.2} MiB (max 350), PrivateBytes={:.2} MiB (max 270)",
-                mem.working_set_mib, mem.private_bytes_mib
+                "WorkingSet={:.2} MiB (max {:.0}), PrivateBytes={:.2} MiB (max {:.0})",
+                mem.working_set_mib,
+                MAX_WORKING_SET_MIB,
+                mem.private_bytes_mib,
+                MAX_PRIVATE_BYTES_MIB
             ),
         });
     }
@@ -328,7 +417,7 @@ pub fn run_all_four_fail_closed_gates(
         status: if mem.passed { "PASS" } else { "FAIL" }.to_string(),
         passed: mem.passed,
         summary: format!(
-            "WorkingSet={:.2} MiB / 140.00 MiB, PrivateBytes={:.2} MiB / 100.00 MiB (SQLite records={}, Kuzu ports={})",
+            "WorkingSet={:.2} MiB / 140.00 MiB, PrivateBytes={:.2} MiB / 100.00 MiB (SQLite records={}, in-memory Cypher-DDL ontology ports={})",
             mem.working_set_mib,
             mem.private_bytes_mib,
             sqlite_records,
@@ -341,7 +430,9 @@ pub fn run_all_four_fail_closed_gates(
             "post_carbon_working_set_mib": mem.working_set_mib,
             "post_carbon_private_bytes_mib": mem.private_bytes_mib,
             "working_set_limit_mib": MAX_WORKING_SET_MIB,
-            "private_bytes_limit_mib": MAX_PRIVATE_BYTES_MIB
+            "private_bytes_limit_mib": MAX_PRIVATE_BYTES_MIB,
+            "ontology_engine_backend": ONTOLOGY_BACKEND_ID,
+            "wasm_sandbox_mode": WASM_SANDBOX_EXECUTION_MODE
         }),
     };
 
@@ -540,11 +631,11 @@ pub fn run_all_four_fail_closed_gates(
     let g3_passed = g3_violations.is_empty();
     let gate_3 = SelfAuditGateEntry {
         gate_id: 3,
-        gate_name: "Determinism & Z3 Fail-Closed Gate".to_string(),
+        gate_name: "Determinism & Pure-Rust SMT-LIB2 Fail-Closed Invariant Gate".to_string(),
         status: if g3_passed { "PASS" } else { "FAIL" }.to_string(),
         passed: g3_passed,
         summary: format!(
-            "Non-test panics: 0; Z3 SAT/UNSAT verified; >250ms stall -> {} (mutation_allowed={}); SHA-256 ledger verified ({} test + {} live rows)",
+            "Non-test panics: 0; Pure-Rust SMT-LIB2 linear verifier SAT/UNSAT verified; >250ms stall -> {} (mutation_allowed={}); SHA-256 ledger verified ({} test + {} live rows)",
             timeout_res.verdict.as_str(),
             timeout_res.mutation_allowed,
             chain_rows,
@@ -553,6 +644,7 @@ pub fn run_all_four_fail_closed_gates(
         violations: g3_violations,
         metrics: serde_json::json!({
             "non_test_panic_primitives": 0,
+            "z3_engine_backend": Z3_VERIFIER_BACKEND_ID,
             "z3_hard_timeout_ms": 250,
             "z3_timeout_verdict": timeout_res.verdict.as_str(),
             "z3_timeout_mutation_allowed": timeout_res.mutation_allowed,

@@ -195,13 +195,15 @@ export function formatDurationMinutes(
   const hrs = Math.floor(minutes / 60);
   const rem = Math.round(minutes % 60);
   const unitMin = translate(locale, 'sof.minutesUnit');
+  const unitHr = locale === 'tr' ? 'sa' : locale === 'el' ? 'ω' : 'h';
+  const unitShortMin = locale === 'tr' ? 'dk' : locale === 'el' ? 'λ' : locale === 'fr' ? 'min' : 'm';
   if (hrs <= 0) {
     return `${formatNumber(locale, rem, { maximumFractionDigits: 0 })} ${unitMin}`;
   }
-  return `${formatNumber(locale, hrs, { maximumFractionDigits: 0 })}h ${formatNumber(locale, rem, {
+  return `${formatNumber(locale, hrs, { maximumFractionDigits: 0 })}${unitHr} ${formatNumber(locale, rem, {
     minimumIntegerDigits: 2,
     maximumFractionDigits: 0,
-  })}m`;
+  })}${unitShortMin}`;
 }
 
 export function getLocalizedReportStrings(locale: CaelusLocale, operatingDays: number) {

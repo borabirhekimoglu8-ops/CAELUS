@@ -37,6 +37,6 @@ just verify-health
 ## FAZ 4 — KABUL KRİTERLERİ (HEPSİ YEŞİL OLMALI)
 - [ ] `http://127.0.0.1:8787/api/health` -> `status: "OK"`, `airgap_strict: true`.
 - [ ] `http://127.0.0.1:8787/mcp` -> `tools/list` geçerli JSON-RPC 2.0 yanıtı verir.
-- [ ] `caelus_daemon` WorkingSet RAM `<= 512 MiB`.
+- [ ] `caelus_daemon` WorkingSet RAM `< 140 MiB` ve PrivateBytes `< 100 MiB` (`WASM` eklenti belleği `<= 32 MiB`).
 - [ ] `data/inbox/` klasörüne bırakılan dosya anında `SHA-256` ile `inbox_artifacts` tablosuna işlenir ve `/api/stream` üzerinden yayınlanır.
 - [ ] `purge_audit_report.json` içinde `zeroFakeCount === 0` ve `bloatCount === 0`.

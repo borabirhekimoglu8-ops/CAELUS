@@ -181,11 +181,16 @@ export async function fetchPortLiveWeather(
   lon: number,
   clock?: SimClock
 ): Promise<PortWeatherSnapshot> {
-  const effectiveClock: SimClock = clock ?? {
-    nowMs: () => 1796115600000,
-    nowIso: () => '2026-12-01T09:00:00.000Z',
-    nowDate: () => new Date(1796115600000),
-  };
+  const effectiveClock: SimClock = clock ?? (() => {
+    const nowDateObj = new Date();
+    const nowMsVal = nowDateObj.getTime();
+    const nowIsoStr = nowDateObj.toISOString();
+    return {
+      nowMs: () => nowMsVal,
+      nowIso: () => nowIsoStr,
+      nowDate: () => new Date(nowMsVal),
+    };
+  })();
   const env = await fetchPortLiveWeatherEnvelope(lat, lon, effectiveClock);
   return env.value;
 }

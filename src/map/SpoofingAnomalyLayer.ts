@@ -1,5 +1,11 @@
-import { PathLayer, PolygonLayer } from '@deck.gl/layers';
+import { PathLayer, PolygonLayer } from './mapLayerDescriptor';
 import { haversineNm } from '../routing/maritimeSeaRouter';
+import {
+  classifyMmsi,
+  detectAisSpoofing,
+  type AisFix,
+  type SpoofDetectionResult,
+} from '../domain/sync/ais-spoofing-detector';
 
 export interface AisPositionReport {
   mmsi: string;
@@ -130,7 +136,63 @@ export function detectKinematicSpoofingJumps(
     }
   }
 
+  // Kåsa çember uydurma (CIRCULAR_SPOOF_PATTERN) ve çoklu iz klonlama kontrolü
+  const fixes: AisFix[] = reports.map((r) => ({
+    mmsi: r.mmsi,
+    timestampMs: r.timestampEpochSec * 1000,
+    lat: r.coord[1],
+    lon: r.coord[0],
+  }));
+  if (fixes.length >= 16) {
+    const deep = detectAisSpoofing(fixes, {
+      config: { maxSpeedKnots: maxPlausibleSpeedKnots },
+    });
+    for (const alert of deep.alerts) {
+      if (alert.rule === 'CIRCULAR_SPOOF_PATTERN') {
+        const seq = byMmsi.get(alert.mmsi);
+        if (seq && seq.length >= 2) {
+          const first = seq[0];
+          const last = seq[seq.length - 1];
+          events.push({
+            mmsi: alert.mmsi,
+            vesselName: last.vesselName,
+            authenticCoord: first.coord,
+            spoofedCoord: last.coord,
+            impliedSpeedKnots: 0,
+            jumpDistanceNm: Number((alert.measured / 1852).toFixed(2)),
+            anomalyKind: 'circle_spoof',
+            advisoryTr: `${last.vesselName} (${alert.mmsi}): ${alert.detailTr}`,
+          });
+        }
+      }
+    }
+  }
+
   return events;
+}
+
+/**
+ * Tam kinematik AIS spoofing ve ITU-R M.585 MMSI doğrulama raporu üretir.
+ */
+export function evaluateAisStreamSpoofing(
+  reports: readonly AisPositionReport[],
+  maxPlausibleSpeedKnots = 60
+): SpoofDetectionResult & { invalidMmsiCount: number } {
+  const fixes: AisFix[] = reports.map((r) => ({
+    mmsi: r.mmsi,
+    timestampMs: r.timestampEpochSec * 1000,
+    lat: r.coord[1],
+    lon: r.coord[0],
+  }));
+  const res = detectAisSpoofing(fixes, {
+    config: { maxSpeedKnots: maxPlausibleSpeedKnots },
+  });
+  const uniqueMmsis = new Set(reports.map((r) => r.mmsi));
+  let invalidMmsiCount = 0;
+  for (const m of uniqueMmsis) {
+    if (!classifyMmsi(m).valid) invalidMmsiCount += 1;
+  }
+  return { ...res, invalidMmsiCount };
 }
 
 /**

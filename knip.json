@@ -1,18 +1,15 @@
 {
-  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
-    "src/sw.ts",
     "src/engines/classFleet/index.ts",
-    "tests/e2e/**/*.spec.ts",
-    "tests/**/*.test.{ts,tsx}",
     "scripts/**/*.{ts,mjs}"
   ],
   "project": [
-    "src/**/*.{ts,tsx}"
+    "src/**/*.{ts,tsx}",
+    "scripts/**/*.{ts,mjs}",
+    "tests/**/*.{ts,tsx}"
   ],
   "ignoreDependencies": [
-    "@duckdb/duckdb-wasm",
-    "oxlint",
     "sharp"
   ],
   "rules": {

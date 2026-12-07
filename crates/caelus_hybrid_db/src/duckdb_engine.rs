@@ -666,7 +666,7 @@ impl DuckDbCoreEngine {
                 }
             }
         }
-        all_pts.sort_by(|a, b| a.timestamp_ms.cmp(&b.timestamp_ms));
+        all_pts.sort_by_key(|a| a.timestamp_ms);
         Ok(all_pts)
     }
 

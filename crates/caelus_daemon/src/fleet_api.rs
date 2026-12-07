@@ -14,14 +14,15 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
-use caelus_glb_forge::glb_usd_export::pack_openusd_binary_usdc;
+use caelus_glb_forge::glb_usd_export::{pack_openusd_binary_usdc, OPENUSD_STREAM_CONTAINER_ID};
 use caelus_glb_forge::hardware_dispatch::detect_hardware_capabilities;
 use caelus_glb_forge::silhouette_matting::HomographyQuad;
 use caelus_glb_forge::{forge_vessel_glb_and_usd, ForgeVesselRequest};
 use caelus_hybrid_db::spark_rapids_lakehouse::{
     read_corridor_summary_parquet, LakehouseExecutionBackend,
 };
-use caelus_vault::fleet_vault::{CompanyProfile, HullArchetype, VesselFleetRecord};
+use caelus_spark_gate::{is_native_ada_spark_linked, spark_verify_imo};
+use caelus_vault::fleet_vault::{CompanyProfile, GlbSourceMode, HullArchetype, VesselFleetRecord};
 use caelus_vault::verified_sha256;
 use serde::Deserialize;
 use serde_json::json;
@@ -92,7 +93,7 @@ fn json_err(status: StatusCode, code: impl Into<String>) -> Response {
 
 fn base64_encode(bytes: &[u8]) -> String {
     const TABLE: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity((bytes.len() + 2) / 3 * 4);
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for chunk in bytes.chunks(3) {
         let b0 = chunk[0];
         let b1 = chunk.get(1).copied().unwrap_or(0);
@@ -326,6 +327,49 @@ pub async fn forge_glb_handler(
     };
 
     let mut resp_headers = HeaderMap::new();
+    let exec_tier_str = if forged.glb_source_mode == GlbSourceMode::PhotoForgedTensorrt {
+        "NVIDIA_TENSORRT_FP16"
+    } else {
+        "CPU_NATIVE_INT8"
+    };
+    resp_headers.insert(
+        "x-caelus-execution-tier",
+        HeaderValue::from_static(exec_tier_str),
+    );
+    let source_mode_str = match forged.glb_source_mode {
+        GlbSourceMode::PhotoForgedTensorrt => "PHOTO_FORGED_TENSORRT",
+        GlbSourceMode::PhotoForgedCpu => "PHOTO_FORGED_CPU",
+        GlbSourceMode::ParametricPure => "PARAMETRIC_PURE",
+        GlbSourceMode::CustomCadUpload => "CUSTOM_CAD_UPLOAD",
+    };
+    resp_headers.insert(
+        "x-caelus-glb-source-mode",
+        HeaderValue::from_static(source_mode_str),
+    );
+    if forged.open_usd_usda.is_some() {
+        let usd_url = format!("/api/fleet/models/{:07}.usda", req.imo_number);
+        if let Ok(hv) = HeaderValue::from_str(&usd_url) {
+            resp_headers.insert("x-caelus-openusd-url", hv);
+        }
+    }
+    if let Some(ref usd_sha) = forged.open_usd_sha256 {
+        if let Ok(hv) = HeaderValue::from_str(usd_sha) {
+            resp_headers.insert("x-caelus-openusd-sha256", hv);
+        }
+    }
+    let spark_ok = spark_verify_imo(req.imo_number);
+    resp_headers.insert(
+        "x-caelus-ada-spark-verified",
+        HeaderValue::from_static(if spark_ok { "true" } else { "false" }),
+    );
+    resp_headers.insert(
+        "x-caelus-ada-spark-native",
+        HeaderValue::from_static(if is_native_ada_spark_linked() {
+            "true"
+        } else {
+            "false"
+        }),
+    );
     if let Ok(hv) = HeaderValue::from_str(&forged.telemetry.lod0_triangles.to_string()) {
         resp_headers.insert("x-caelus-triangles", hv);
     }
@@ -367,6 +411,7 @@ pub async fn forge_glb_handler(
             "glbSourceMode": forged.glb_source_mode,
             "openUsdUsda": forged.open_usd_usda,
             "openUsdSha256": forged.open_usd_sha256,
+            "openUsdContainerFormat": OPENUSD_STREAM_CONTAINER_ID,
             "provenance": forged.provenance,
             "telemetry": forged.telemetry,
         })),
@@ -556,7 +601,13 @@ pub async fn get_vessel_model_asset_handler(
                 let usdc_bytes = pack_openusd_binary_usdc(&usda_str);
                 (
                     StatusCode::OK,
-                    [(header::CONTENT_TYPE, "model/vnd.usd+zip")],
+                    [
+                        (header::CONTENT_TYPE, "model/vnd.usd+zip"),
+                        (
+                            header::HeaderName::from_static("x-caelus-usd-container"),
+                            OPENUSD_STREAM_CONTAINER_ID,
+                        ),
+                    ],
                     usdc_bytes,
                 )
                     .into_response()

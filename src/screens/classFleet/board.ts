@@ -77,29 +77,37 @@ export interface DrydockBoardData {
 }
 
 export function drydockBoardData(ctx: BaseContext): DrydockBoardData {
-  const vessel = boardVessel(ctx);
+  const resolved = boardVessel(ctx);
+  const hasRealVessel = Boolean(
+    ctx.vessel && ctx.vessel.hasVerifiedParticulars && ctx.vessel.loaMeters > 0
+  );
   const margin = ctx.evalBundle?.optimization.dailyNetOperatingMarginEur;
   const results = DRYDOCK_SCENARIO_ORDER.map((scenario) =>
     evaluateDrydockScenario({
-      vessel,
-      societyId: vessel.classificationSociety,
+      vessel: hasRealVessel ? ctx.vessel : null,
+      societyId: resolved.classificationSociety,
       scenario,
-      dailyMarginEur: margin ?? 0,
+      dailyMarginEur: hasRealVessel ? (margin ?? 0) : 0,
     })
   );
-  return { results, marginKnown: margin !== undefined };
+  return { results, marginKnown: hasRealVessel && margin !== undefined };
 }
 
 export function drydockBoardSection(ctx: BaseContext): BoardSection {
   const { results, marginKnown } = drydockBoardData(ctx);
   const base = results.find((r) => r.scenario === 'baseline') ?? results[0];
+  const hasRealVessel = Boolean(
+    ctx.vessel && ctx.vessel.hasVerifiedParticulars && ctx.vessel.loaMeters > 0
+  );
   const vessel = boardVessel(ctx);
   return {
     id: 'class-fleet-drydock',
     titleTr: 'Havuzlama ve bakım bütçesi',
-    summaryTr: `Baz senaryoda ilk yıl toplamı ${nf(base.year1TotalEur)} € (${vessel.name}${
-      marginKnown ? '' : '; rota seçilmediği için gelir kaybı hariç'
-    }).`,
+    summaryTr: hasRealVessel
+      ? `Baz senaryoda ilk yıl toplamı ${nf(base.year1TotalEur)} € (${vessel.name}${
+          marginKnown ? '' : '; rota seçilmediği için gelir kaybı hariç'
+        }).`
+      : 'Gemi seçilmedi — havuzlama ve bakım bütçesi 0 € (gemi seçildiğinde hesaplanır).',
     kpis: [
       { labelTr: 'Baz yıllık bakım', valueText: `${nf(base.annual.totalAnnualMaintenanceEur)} €` },
       { labelTr: 'Baz havuz süresi', valueText: `${base.dockDays} gün` },
@@ -142,10 +150,13 @@ export function fitBoardSection(ctx: BaseContext): BoardSection {
   const { rows, ship } = fitBoardRows(ctx);
   const counts = fitCounts(rows);
   const vessel = boardVessel(ctx);
+  const shipMissing = ship.loaMeters <= 0 || ship.draftMeters <= 0;
   return {
     id: 'class-fleet-fit',
     titleTr: 'Gemi–liman uyumu',
-    summaryTr: `${vessel.name}: ${counts.ok} liman uyumlu, ${counts.marginal} sınırda, ${counts.incompatible} uyumsuz.`,
+    summaryTr: shipMissing
+      ? 'Gemi seçilmedi — Gemi Özellikleri Eksik / Değerlendirilemez.'
+      : `${vessel.name}: ${counts.ok} liman uyumlu, ${counts.marginal} sınırda, ${counts.incompatible} uyumsuz.`,
     kpis: [
       { labelTr: FIT_VERDICT_LABEL_TR.ok, valueText: String(counts.ok) },
       { labelTr: FIT_VERDICT_LABEL_TR.marginal, valueText: String(counts.marginal) },
@@ -153,17 +164,19 @@ export function fitBoardSection(ctx: BaseContext): BoardSection {
     ],
     table: {
       headersTr: ['Liman', 'Liman azami boyu (m)', 'Gemi boyu (m)', 'LOA marjı (m)', 'Derinlik marjı (m)', 'Sonuç'],
-      rows: rows.map((r, i) => {
-        const n = i + 2;
-        return [
-          r.port.name,
-          r.port.maxLoaMeters,
-          ship.loaMeters,
-          { formula: `ROUND(B${n}-C${n},2)`, result: r.loaMarginMeters },
-          r.depthMarginMeters,
-          FIT_VERDICT_LABEL_TR[r.verdict],
-        ];
-      }),
+      rows: shipMissing
+        ? []
+        : rows.map((r, i) => {
+            const n = i + 2;
+            return [
+              r.port.name,
+              r.port.maxLoaMeters,
+              ship.loaMeters,
+              { formula: `ROUND(B${n}-C${n},2)`, result: r.loaMarginMeters },
+              r.depthMarginMeters,
+              FIT_VERDICT_LABEL_TR[r.verdict],
+            ];
+          }),
       numericColumns: [1, 2, 3, 4],
       columnFormats: { 1: '0.0', 2: '0.0', 3: '0.00', 4: '0.00' },
     },
@@ -222,7 +235,13 @@ export function classFleetBriefingItems(ctx: BaseContext): BriefingItem[] {
     });
   }
 
-  if (ctx.originPort && ctx.destinationPort) {
+  if (
+    ctx.vessel &&
+    ctx.vessel.hasVerifiedParticulars &&
+    ctx.vessel.loaMeters > 0 &&
+    ctx.originPort &&
+    ctx.destinationPort
+  ) {
     const { rows, ship } = fitBoardRows(ctx);
     const vessel = boardVessel(ctx);
     const bad = rows.filter(

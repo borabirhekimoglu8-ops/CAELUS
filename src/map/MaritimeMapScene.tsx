@@ -5,7 +5,11 @@ import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import { VERIFIED_MARITIME_PORTS, type MaritimePort } from '../data/portsRegistry';
 import { webglBudgetGuard } from '../webgl/webglBudgetGuard';
+import { attachWebGLContextLossGuard } from '../core/webgl/ContextLossGuard';
+import { gpuBudgetGuard } from '../core/webgl/GpuBudgetGuard';
+import { singleWebGLContext } from '../core/webgl/SingleWebGLContext';
 import { loadImoVesselGlbFromVault } from '../three/glbVault';
+import { isStaticProductionHost, markStaticHtmlHostDetected } from '../lib/safeJsonFetch';
 import {
   clampDpr,
   computeHorizonDistanceNm,
@@ -216,18 +220,42 @@ async function registerSingleMaritimeIconAtlas(map: maplibregl.Map): Promise<boo
   });
 }
 
+async function fetchGeoJsonOrFallback(
+  primaryUrl: string,
+  staticFallbackUrl: string
+): Promise<GeoJSON.FeatureCollection> {
+  const tryUrl = async (url: string): Promise<GeoJSON.FeatureCollection | null> => {
+    try {
+      const r = await fetch(url);
+      if (!r.ok) return null;
+      const ct = (r.headers?.get?.('content-type') || '').toLowerCase();
+      if (ct.includes('text/html')) {
+        if (url.startsWith('/api/')) markStaticHtmlHostDetected();
+        return null;
+      }
+      const data = await r.json();
+      if (data && data.type === 'FeatureCollection' && Array.isArray(data.features) && data.features.length > 0) {
+        return data as GeoJSON.FeatureCollection;
+      }
+    } catch {
+      // fall through
+    }
+    return null;
+  };
+  if (isStaticProductionHost()) {
+    return (await tryUrl(staticFallbackUrl)) ?? EMPTY_FC;
+  }
+  return (await tryUrl(primaryUrl)) ?? (await tryUrl(staticFallbackUrl)) ?? EMPTY_FC;
+}
+
 function getCachedBaseGeo(): Promise<{
   land: GeoJSON.FeatureCollection;
   coastline: GeoJSON.FeatureCollection;
 }> {
   if (!cachedBaseGeoPromise) {
     cachedBaseGeoPromise = Promise.all([
-      fetch('/api/geo/land')
-        .then((r) => (r.ok ? r.json() : EMPTY_FC))
-        .catch(() => EMPTY_FC),
-      fetch('/api/geo/coastline')
-        .then((r) => (r.ok ? r.json() : EMPTY_FC))
-        .catch(() => EMPTY_FC),
+      fetchGeoJsonOrFallback('/api/geo/land', '/geo/ne_110m_land.geojson'),
+      fetchGeoJsonOrFallback('/api/geo/coastline', '/geo/ne_50m_coastline.geojson'),
     ]).then(([land, coastline]) => ({
       land: getOrBuildStaticLayer('base-land-geo', () => land),
       coastline: getOrBuildStaticLayer('base-coastline-geo', () => coastline),
@@ -250,9 +278,9 @@ function rgbTupleToHex(rgb: [number, number, number]): string {
  * driving deterministic 3-Tier LOD selection (<2.5 NM -> 2.5-12 NM -> >12 NM).
  */
 function estimateCameraDistanceNmFromZoom(zoom: number): number {
-  if (zoom >= 13.0) return 1.2;  // Tier 0: Full .GLB mesh + Contact AO
-  if (zoom >= 10.2) return 5.5;  // Tier 1: Instanced simplified hull
-  return 24.0;                   // Tier 2: Crisp directional vector icon atlas
+  if (zoom >= 10.5) return 1.2;  // Tier 0: Full .GLB mesh + Contact AO
+  if (zoom >= 6.5) return 5.5;   // Tier 1: Mid-zoom corridor 3D hull + directional icon
+  return 24.0;                   // Tier 2: Regional/Globe crisp directional vector icon atlas
 }
 
 /**
@@ -666,7 +694,7 @@ function buildMaritimeVectorStyle(
           'icon-ignore-placement': true,
         },
         paint: {
-          'icon-opacity': ['case', ['==', ['get', 'lodTier'], 2], 1.0, 0.0],
+          'icon-opacity': ['case', ['any', ['>=', ['get', 'lodTier'], 1], ['==', ['get', 'globeMode'], true]], 1.0, 0.0],
         },
       },
       {
@@ -766,6 +794,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   const [placedLabels, setPlacedLabels] = useState<PlacedLabel[]>([]);
   const [activeLodTier, setActiveLodTier] = useState<VesselLodTier>(2);
   const [semanticTier, setSemanticTier] = useState<string>('PORT_AUTHORITY');
+  const [styleReadyVersion, setStyleReadyVersion] = useState<number>(0);
 
   // Keep Zero-Allocation 4D Timeline Buffer synchronized with active sea route (Items 6 & 7)
   useEffect(() => {
@@ -787,25 +816,37 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     if (!el) return;
 
     let disposed = false;
+    let contextLossGuardHandle: { detach: () => void } | null = null;
+    let containerResizeObserver: ResizeObserver | null = null;
+    const singleCtxLease = singleWebGLContext.handover('maplibre-scene');
 
     const releaseBudget = webglBudgetGuard.acquire('maplibre-deck', () => {
       disposed = true;
       window.cancelAnimationFrame(animTimerRef.current);
+      containerResizeObserver?.disconnect();
+      containerResizeObserver = null;
+      contextLossGuardHandle?.detach();
+      contextLossGuardHandle = null;
 
       if (instancedPoolRef.current) {
         instancedPoolRef.current.disposeAll();
         instancedPoolRef.current = null;
       }
 
-      if (parsedGlbTemplateRef.current) {
+      if (parsedGlbTemplateRef.current && !parsedGlbTemplateRef.current.userData?.caelusLruManaged) {
         disposeObject3DRecursive(parsedGlbTemplateRef.current);
-        parsedGlbTemplateRef.current = null;
       }
+      parsedGlbTemplateRef.current = null;
 
       if (mapSceneRef.current) {
         try {
           const ms: any = mapSceneRef.current;
-          ms._cameraSync?.dispose?.();
+          if (ms._cameraSync) {
+            if (typeof ms._cameraSync.syncCamera === 'function' && mapRef.current) {
+              mapRef.current.off('move', ms._cameraSync.syncCamera);
+            }
+            ms._cameraSync.dispose?.();
+          }
           ms._renderer?.dispose?.();
           ms.dispose?.();
           if (mapRef.current?.getLayer('map_scene_layer')) {
@@ -831,6 +872,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         }
         mapRef.current = null;
       }
+      singleCtxLease.release();
     });
 
     registerCaelusPmtilesProtocol(maplibregl as any);
@@ -860,6 +902,40 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     });
 
     mapRef.current = map;
+
+    const onMapResize = () => {
+      mapSceneRef.current?._renderer?.setPixelRatio?.(clampDpr());
+    };
+    map.on('resize', onMapResize);
+
+    if (typeof ResizeObserver !== 'undefined') {
+      containerResizeObserver = new ResizeObserver(() => {
+        if (disposed || mapRef.current !== map) return;
+        try {
+          map.resize();
+        } catch {
+          // safe resize guard during teardown
+        }
+      });
+      containerResizeObserver.observe(el);
+    }
+
+    try {
+      const canvasEl = map.getCanvas();
+      if (canvasEl) {
+        contextLossGuardHandle = attachWebGLContextLossGuard(canvasEl, {
+          ownerId: 'maplibre-scene',
+          onRestoreScene: () => {
+            if (disposed || mapRef.current !== map) return;
+            mapSceneRef.current?._renderer?.setPixelRatio?.(clampDpr());
+            setStyleReadyVersion((v) => v + 1);
+            map.triggerRepaint();
+          },
+        });
+      }
+    } catch {
+      // safe headless context guard
+    }
 
     // Items 5, 15, 16, 24, 52, 59: Horizon/Frustum Culling + Collision-Free Labels + Zoom Semantic Hierarchy + IPC Guard
     const recomputeScreenLabelsAndContext = () => {
@@ -1106,6 +1182,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     map.on('style.load', () => {
       if (disposed) return;
       styleReadyRef.current = true;
+      setStyleReadyVersion((v) => v + 1);
       try {
         map.setProjection({ type: globeModeRef.current ? 'globe' : 'mercator' } as any);
         if (typeof (map as any).setSky === 'function') {
@@ -1450,7 +1527,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     } catch {
       // style loading
     }
-  }, [bridgeLighting, blueprintCadMode]);
+  }, [bridgeLighting, blueprintCadMode, styleReadyVersion]);
 
   // Single-Context MapLibre v5 Projection Switch: Mercator <-> Native 3D Globe
   useEffect(() => {
@@ -1494,7 +1571,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     } else {
       map.once('style.load', applyProjection);
     }
-  }, [globeMode, blueprintCadMode]);
+  }, [globeMode, blueprintCadMode, styleReadyVersion]);
 
   // Fit bounds when origin/destination changes in Mercator mode
   useEffect(() => {
@@ -1519,6 +1596,19 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   // ZERO re-fetch or re-parse when scrubbing 4D voyageProgress!
   useEffect(() => {
     let active = true;
+    const detachLruManagedChildren = (root: any) => {
+      if (!root || typeof root.traverse !== 'function') return;
+      const toDetach: Array<{ parent: any; child: any }> = [];
+      root.traverse((obj: any) => {
+        if (obj !== root && obj?.userData?.caelusLruManaged && obj.parent) {
+          toDetach.push({ parent: obj.parent, child: obj });
+        }
+      });
+      for (const { parent, child } of toDetach) {
+        parent.remove(child);
+      }
+    };
+
     const cleanupGroups = () => {
       if (mapSceneRef.current && shipGroupRef.current) {
         const list = Array.isArray(shipGroupRef.current)
@@ -1526,6 +1616,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           : [shipGroupRef.current];
         for (const grp of list) {
           try {
+            detachLruManagedChildren(grp);
             mapSceneRef.current.removeObject(grp);
           } catch {
             // safe cleanup
@@ -1538,22 +1629,22 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         instancedPoolRef.current = null;
       }
 
-      if (parsedGlbTemplateRef.current) {
+      if (parsedGlbTemplateRef.current && !parsedGlbTemplateRef.current.userData?.caelusLruManaged) {
         disposeObject3DRecursive(parsedGlbTemplateRef.current);
-        parsedGlbTemplateRef.current = null;
       }
+      parsedGlbTemplateRef.current = null;
     };
 
     cleanupGroups();
-    if (!vessel || !mapRef.current || globeMode) return;
+    if (!vessel || !mapRef.current) return;
 
     loadImoVesselGlbFromVault(vessel.imo, vessel).then(async (bytes) => {
-      if (!active || !bytes || !mapRef.current || globeMode) return;
+      if (!active || !bytes || !mapRef.current) return;
       const [{ Creator, MapScene }, THREE] = await Promise.all([
         import('@dvt3d/maplibre-three-plugin'),
         import('three'),
       ]);
-      if (!active || !mapRef.current || globeMode) return;
+      if (!active || !mapRef.current) return;
 
       if (!mapSceneRef.current && (styleReadyRef.current || mapRef.current.isStyleLoaded())) {
         try {
@@ -1561,6 +1652,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             enablePostProcessing: false,
             preserveDrawingBuffer: false,
           });
+          mapSceneRef.current?._renderer?.setPixelRatio?.(clampDpr());
         } catch {
           mapSceneRef.current = null;
         }
@@ -1575,18 +1667,20 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       let glbInstance: any;
       let lod1Geo: any = null;
       let lod1Mat: any = null;
+      let isLruManagedInstance = false;
 
       try {
         const cachedEntry = await neonGlbManager.decodeAndCacheGlbBuffer(
           lruKey,
           classKey,
           classId,
-          `/assets/glb/${classKey}.glb`,
+          `/assets/models/${classKey}.glb`,
           bytes.slice().buffer,
           internalRenderer
         );
         if (!active || !mapSceneRef.current) return;
         glbInstance = neonGlbManager.instantiateCachedScene(cachedEntry);
+        isLruManagedInstance = true;
         lod1Geo = cachedEntry.lod1Geometry;
         lod1Mat = cachedEntry.lod1Material;
       } catch {
@@ -1616,9 +1710,18 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
 
       seatVesselAtWaterline(glbInstance, vessel.loaMeters || 120, vessel.draftMeters || 5.4);
       glbInstance.userData = {
-        ...(glbInstance.userData || {}),
+        ...glbInstance.userData,
         caelusBaseWaterlineY: glbInstance.position.y,
+        caelusLruManaged: isLruManagedInstance,
       };
+      if (isLruManagedInstance) {
+        glbInstance.traverse((obj: any) => {
+          obj.userData = {
+            ...obj.userData,
+            caelusLruManaged: true,
+          };
+        });
+      }
       // Apply sealed USER_VAULT bow flip (+Z) and company brand livery tint when present
       const vaultedRec = fleetVaultStore.getSealedRecordByImo(vessel.imo);
       if (vaultedRec) {
@@ -1702,7 +1805,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       active = false;
       cleanupGroups();
     };
-  }, [vessel?.imo, wave2Layers.convoyTactical, globeMode]);
+  }, [vessel?.imo, wave2Layers.convoyTactical, globeMode, styleReadyVersion]);
 
   // Zero-Allocation 4D SLERP Position & Heading Update + 4D Physical Solar Angle + Orbit-Lock Camera (Items 6, 7, 44, 49)
   useEffect(() => {
@@ -1783,10 +1886,14 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         parsedGlbTemplateRef.current.rotation.y = sixDof.yawFlipRad;
         parsedGlbTemplateRef.current.position.y = baseWaterlineY + sixDof.waterlineYOffsetMeters;
       }
-      // Item 4: 3-Tier Distance LOD switching (<2.5 NM full .GLB -> 2.5-12 NM LOD1 -> >12 NM vector atlas icon)
+      // Item 4: 3-Tier Distance LOD switching (<2.5 NM full .GLB -> 2.5-12 NM LOD1/mid-zoom -> >12 NM vector atlas icon)
       parsedGlbTemplateRef.current.visible = activeLodTier < 2;
+      let hasExplicitLod1 = false;
       parsedGlbTemplateRef.current.traverse((obj: any) => {
-        if (obj.name === 'LOD0') obj.visible = activeLodTier === 0;
+        if (obj.name === 'LOD1') hasExplicitLod1 = true;
+      });
+      parsedGlbTemplateRef.current.traverse((obj: any) => {
+        if (obj.name === 'LOD0') obj.visible = activeLodTier === 0 || (activeLodTier === 1 && !hasExplicitLod1);
         if (obj.name === 'LOD1') obj.visible = activeLodTier === 1;
       });
       map?.triggerRepaint();
@@ -2111,6 +2218,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             properties: {
               headingDeg: pose.headingDeg,
               lodTier: activeLodTier,
+              globeMode,
               iconName: vesselAtlasIcon,
               atlasReady: atlasReadyRef.current,
             },
@@ -2165,11 +2273,17 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       }
       idleReported = false;
       if ((styleReadyRef.current || map.isStyleLoaded()) && (lastUpdateMs === 0 || nowMs - lastUpdateMs >= 140)) {
+        const dt = lastUpdateMs > 0 ? Math.max(1, nowMs - lastUpdateMs) : 140;
         lastUpdateMs = nowMs;
+        const estDrawCalls = mapSceneRef.current?._renderer?.info?.render?.calls ?? 24;
+        const budget = gpuBudgetGuard.recordFrame({
+          fps: Math.min(60, 1000 / Math.max(16.6, dt / 8)),
+          drawCalls: estDrawCalls,
+        });
         const phaseSec = (nowMs - startMs) / 1000;
         const windFc = buildWindWaveGeoJson({
           bbox: routeBbox,
-          windSpeedKnots,
+          windSpeedKnots: budget.withinAllBudgets ? windSpeedKnots : Math.max(4, windSpeedKnots * 0.7),
           windFromDirectionDeg: windDirectionDeg,
           phaseSec,
           nightMode: bridgeLighting === 'night',
@@ -2196,7 +2310,9 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     ephemeralLayerGeoJson,
     cpaVectorsGeoJson,
     blueprintCadMode,
+    globeMode,
     activeLodTier,
+    styleReadyVersion,
   ]);
 
   return (

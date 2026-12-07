@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useI18n } from '../../i18n';
 import { useCaelus } from '../../platform/CaelusContext';
 import { modelProvenance } from '../../platform/freshness';
 import type { CalcEvidence, EvidenceInput, Provenance } from '../../platform/types';
@@ -72,6 +73,7 @@ export function certEvidence(e: CertEvaluation): CalcEvidence {
 }
 
 export const CertsScreen: React.FC = () => {
+  const { t } = useI18n();
   const ctx = useCaelus();
   const now = ctx.now();
   const [overrides, setOverrides] = useState<Record<string, string>>({});
@@ -91,11 +93,11 @@ export const CertsScreen: React.FC = () => {
   return (
     <ScreenRoot testId="screen-certs">
       <Section
-        title="Sertifika Takvimi (90/60/30)"
+        title={t('screens.certs.title')}
         subtitle="Bitiş tarihlerini değiştirin; kovalar ve takvim anında yenilenir."
       >
         <Note>
-          {SAMPLE_LABEL_TR}. Yıllık sörvey penceresi: yıldönümü ±3 ay (SOLAS / IACS).
+          {SAMPLE_LABEL_TR}. {t('screens.certs.annualWindowLead')}
         </Note>
         <div className="cx-kpis" data-testid="cert-buckets" aria-live="polite">
           {CERT_BUCKETS.map((b) => (
@@ -104,20 +106,20 @@ export const CertsScreen: React.FC = () => {
               <div className="cx-kpi-v cx-num" data-testid={`bucket-count-${b.id}`}>
                 {counts[b.id]}
               </div>
-              <div className="cx-kpi-s">sertifika</div>
+              <div className="cx-kpi-s">{t('screens.certs.certUnit')}</div>
             </div>
           ))}
         </div>
       </Section>
 
       <Section
-        title="12 aylık takvim"
+        title={t('screens.certs.calendarTitle')}
         subtitle={`${calendar[0].labelTr} – ${calendar[calendar.length - 1].labelTr}`}
       >
         <div
           data-testid="cert-calendar"
           role="list"
-          aria-label="12 aylık sertifika takvimi"
+          aria-label={t('screens.certs.calendarAria')}
           style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(12, minmax(0, 1fr))',
@@ -173,11 +175,11 @@ export const CertsScreen: React.FC = () => {
           })}
         </div>
         <Note>
-          Üstteki sayı: o ay biten sertifika. Alttaki gri sayı: o ay sörvey penceresi açık olan sertifika.
+          {t('screens.certs.calendarNote')}
         </Note>
       </Section>
 
-      <Section title="Sertifika listesi">
+      <Section title={t('screens.certs.listTitle')}>
         <DataTable<CertEvaluation>
           testId="cert-table"
           caption="Sertifika listesi"
@@ -201,7 +203,7 @@ export const CertsScreen: React.FC = () => {
                   {e.expiryIso !== null || e.def.validityYears !== null ? (
                     <div className="cx-field" style={{ gap: 2 }}>
                       <label className="cx-label" htmlFor={`cert-date-${e.def.id}`}>
-                        Bitiş tarihi
+                        {t('screens.certs.expiryDate')}
                       </label>
                       <input
                         id={`cert-date-${e.def.id}`}
@@ -217,7 +219,7 @@ export const CertsScreen: React.FC = () => {
                       />
                     </div>
                   ) : (
-                    <div className="cx-note">Süresiz</div>
+                    <div className="cx-note">{t('screens.certs.indefinite')}</div>
                   )}
                   <div className="cx-note">{windowTextTr(e)}</div>
                   {!e.edited ? <div className="cx-note cx-muted">{SAMPLE_LABEL_TR}</div> : null}

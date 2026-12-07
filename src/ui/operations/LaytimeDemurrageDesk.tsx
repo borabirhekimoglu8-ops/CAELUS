@@ -20,6 +20,8 @@ import {
   EVENT_KIND_LABEL_TR,
   LAYTIME_ASSUMPTION_TR,
   LAYTIME_DISCLAIMER_TR,
+  calculateLaytime,
+  combineReversible,
   computeLaytime,
   fmtDaysFromMin,
   fmtUsd,
@@ -35,6 +37,7 @@ import {
   type InvoiceLine,
   type LaytimeInput,
   type LaytimeStartMode,
+  type LaytimeTerms,
   type SofEvent,
 } from '../../engines/laytime/laytime';
 import { LAYTIME_DEFAULT_SCENARIO } from '../../engines/laytime/scenario';
@@ -160,6 +163,9 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
   const [newEnd, setNewEnd] = useState('');
   const [newKind, setNewKind] = useState<EventKind>('working');
   const [pdfMsg, setPdfMsg] = useState<string | null>(null);
+  const [genconTerms, setGenconTerms] = useState<LaytimeTerms>('SHEX_UU');
+  const [dischargeUsedHours, setDischargeUsedHours] = useState<number>(48);
+  const [dischargeAllowedHours, setDischargeAllowedHours] = useState<number>(60);
 
   const patch = (p: Partial<LaytimeInput>) => setInput((prev) => ({ ...prev, ...p }));
 
@@ -171,6 +177,84 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
     [input, commencement]
   );
   const result = useMemo(() => computeLaytime(effective), [effective]);
+
+  const genconAnalysis = useMemo(() => {
+    try {
+      const cargoQty =
+        effective.allowance.mode === 'rate' && effective.allowance.quantityMt > 0
+          ? effective.allowance.quantityMt
+          : 10_000;
+      const allowance =
+        effective.allowance.mode === 'rate'
+          ? { kind: 'rate' as const, tonsPerDay: Math.max(1, effective.allowance.ratePerDayMt) }
+          : { kind: 'fixed' as const, hours: Math.max(1, effective.allowance.hours) };
+      const weatherInterruptions = effective.weatherWorking
+        ? effective.events
+            .filter((e) => e.kind === 'bad_weather')
+            .map((e) => ({ from: e.startIso, to: e.endIso }))
+        : [];
+      const workedDuringExcepted = effective.events
+        .filter((e) => e.kind === 'working')
+        .map((e) => ({ from: e.startIso, to: e.endIso }));
+      const exceptions = effective.events
+        .filter((e) => e.kind === 'excluded')
+        .map((e) => ({
+          from: e.startIso,
+          to: e.endIso,
+          kind: 'other' as const,
+          reason: e.labelTr,
+        }));
+
+      const loadRes = calculateLaytime({
+        vesselName: ctx.vessel?.name ?? 'Seçili Gemi Yok',
+        portName: ctx.route?.origin?.name ?? 'Yükleme Limanı',
+        operation: 'loading',
+        cargoQuantityMt: cargoQty,
+        allowance,
+        norTendered: effective.norIso,
+        commencement: { kind: 'gencon94' },
+        completed: effective.completionIso,
+        terms: genconTerms,
+        holidays: [...effective.holidaysIso],
+        workedDuringExcepted,
+        weatherInterruptions,
+        exceptions,
+        demurrageRatePerDay: Math.max(0, effective.demurrageRateUsdPerDay),
+        currency: 'USD',
+        onceOnDemurrageAlwaysOnDemurrage: effective.onceOnDemurrage,
+      });
+
+      const syntheticDischargeSummary = {
+        ...loadRes,
+        laytimeAllowedMinutes: Math.max(0, Math.round(dischargeAllowedHours * 60)),
+        laytimeUsedMinutes: Math.min(
+          Math.max(0, Math.round(dischargeAllowedHours * 60)),
+          Math.max(0, Math.round(dischargeUsedHours * 60))
+        ),
+        demurrageMinutes: Math.max(
+          0,
+          Math.round((dischargeUsedHours - dischargeAllowedHours) * 60)
+        ),
+      };
+      const reversible = combineReversible(
+        [loadRes, syntheticDischargeSummary],
+        Math.max(0, effective.demurrageRateUsdPerDay)
+      );
+      return { ok: true as const, loadRes, reversible };
+    } catch (err) {
+      return {
+        ok: false as const,
+        errorTr: err instanceof Error ? err.message : 'GENCON 94 hesabı yapılamadı',
+      };
+    }
+  }, [
+    ctx.vessel?.name,
+    ctx.route?.origin?.name,
+    effective,
+    genconTerms,
+    dischargeAllowedHours,
+    dischargeUsedHours,
+  ]);
 
   const prov: Provenance = modelProvenance(SOURCE_TR, now, RELIABILITY);
 
@@ -595,6 +679,86 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
           </>
         )}
         <Note>{LAYTIME_DISCLAIMER_TR}</Note>
+      </Section>
+
+      <Section
+        title="GENCON 1994 Kl. 6(c) · SHEX/FHEX (UU / EIU) ve tersinir havuz analizi"
+        subtitle="NOR ≤ 12:00 → 13:00 / NOR > 12:00 → ertesi iş günü 06:00 kuralı ve yükleme + tahliye ortak havuzu"
+      >
+        <SelectField
+          label="İstisna rejimi (UU: çalışılırsa sayılır · EIU: çalışılsa da sayılmaz)"
+          value={genconTerms}
+          options={[
+            { value: 'SHINC', labelTr: 'SHINC — Pazar ve tatil dahil' },
+            { value: 'SHEX_UU', labelTr: 'SHEX UU — Hafta sonu hariç, çalışılırsa sayılır' },
+            { value: 'SHEX_EIU', labelTr: 'SHEX EIU — Hafta sonu hariç, çalışılsa bile sayılmaz' },
+            { value: 'FHEX_UU', labelTr: 'FHEX UU — Cuma hariç, çalışılırsa sayılır' },
+            { value: 'FHEX_EIU', labelTr: 'FHEX EIU — Cuma hariç, çalışılsa bile sayılmaz' },
+          ]}
+          onChange={(v) => setGenconTerms(v as LaytimeTerms)}
+        />
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+          <NumberField
+            label="Tahliye limanı izinli süre (saat — tersinir havuz)"
+            value={dischargeAllowedHours}
+            min={1}
+            max={2400}
+            step={1}
+            onChange={setDischargeAllowedHours}
+          />
+          <NumberField
+            label="Tahliye limanı kullanılan süre (saat — tersinir havuz)"
+            value={dischargeUsedHours}
+            min={0}
+            max={2400}
+            step={1}
+            onChange={setDischargeUsedHours}
+          />
+        </div>
+        {genconAnalysis.ok ? (
+          <>
+            <Kpis
+              items={[
+                {
+                  labelTr: 'GENCON 94 laytime başlangıcı',
+                  value: formatIsoTr(genconAnalysis.loadRes.laytimeCommenced),
+                  sub: `Kullanılan: ${genconAnalysis.loadRes.formatted.used}`,
+                },
+                {
+                  labelTr: 'GENCON 94 net tutar',
+                  value: fmtUsd(genconAnalysis.loadRes.netAmountDueToOwner),
+                  sub: genconAnalysis.loadRes.onDemurrage ? 'Sürastarya oluştu' : 'Despatch / süre içinde',
+                },
+                {
+                  labelTr: 'Tersinir (Reversible) net bakiye',
+                  value: fmtUsd(
+                    genconAnalysis.reversible.demurrageAmount - genconAnalysis.reversible.despatchAmount
+                  ),
+                  sub: `Havuz sürastarya: ${formatDuration(genconAnalysis.reversible.demurrageMinutes)}`,
+                },
+              ]}
+            />
+            <FreshnessBadge
+              provenance={prov}
+              evidence={{
+                titleTr: 'GENCON 1994 Kl. 6(c) ve tersinir (reversible) laytime hesabı',
+                formulaTr: 'Tersinir sürastarya = max(0, Σ kullanılan − Σ izin verilen) × (Günlük oran / 1440)',
+                inputs: [
+                  { labelTr: 'İstisna kuralı', value: genconTerms },
+                  { labelTr: 'GENCON başlangıç', value: genconAnalysis.loadRes.laytimeCommenced },
+                  { labelTr: 'Tahliye izinli / kullanılan', value: `${dischargeAllowedHours}s / ${dischargeUsedHours}s` },
+                ],
+                resultLabelTr: 'Tersinir net tutar',
+                resultValue: fmtUsd(
+                  genconAnalysis.reversible.demurrageAmount - genconAnalysis.reversible.despatchAmount
+                ),
+                basisTr: LAYTIME_DISCLAIMER_TR,
+              }}
+            />
+          </>
+        ) : (
+          <Note>{genconAnalysis.errorTr}</Note>
+        )}
       </Section>
     </ScreenRoot>
   );

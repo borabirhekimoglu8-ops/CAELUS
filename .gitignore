@@ -50,6 +50,7 @@ fonts/
 tmp_audit/
 test-results/
 *.tsbuildinfo
+audit-artifacts/*.json
 audit-artifacts/video/*.webm
 inbox/*.csv
 inbox/*.pdf

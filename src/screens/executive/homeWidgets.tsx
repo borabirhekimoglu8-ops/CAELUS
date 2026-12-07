@@ -1,4 +1,5 @@
 import React from 'react';
+import { useI18n } from '../../i18n';
 import { collectBriefingItems } from '../registry';
 import { useBaseCaelus } from '../../platform/CaelusContext';
 import { ALL_ROLES, ROLE_LABELS_TR, type BriefingItem, type ModuleId } from '../../platform/types';
@@ -6,10 +7,11 @@ import { FreshnessBadge, Pill } from '../../ui/primitives';
 
 /** Rol görünümü anahtarı: Yönetici / Operasyon-Kaptan / Uyum-Klas. */
 export const RoleSwitch: React.FC = () => {
+  const { t } = useI18n();
   const { role, setRole } = useBaseCaelus();
   return (
     <div className="cx" style={{ flex: 'none' }}>
-      <div className="cx-seg" role="group" aria-label="Rol görünümü" data-testid="role-switch">
+      <div className="cx-seg" role="group" aria-label={t('screens.homeWidgets.roleSwitchAria')} data-testid="role-switch">
         {ALL_ROLES.map((r) => (
           <button key={r} type="button" aria-pressed={role === r} onClick={() => setRole(r)}>
             {ROLE_LABELS_TR[r]}
@@ -56,6 +58,7 @@ export const MorningBriefing: React.FC<{
   onOpenTarget: (target: { moduleId: ModuleId; screenId?: string }) => void;
   maxItems?: number;
 }> = ({ canOpenTargets, onOpenTarget, maxItems = 6 }) => {
+  const { t } = useI18n();
   const ctx = useBaseCaelus();
   const items = collectBriefingItems(ctx)
     .filter((i) => !i.roles || i.roles.includes(ctx.role))
@@ -66,7 +69,7 @@ export const MorningBriefing: React.FC<{
     <section
       className="cx cx-stack-sm caelus-frosted-panel"
       data-testid="morning-briefing"
-      aria-label="Günlük sabah brifingi"
+      aria-label={t('screens.homeWidgets.briefingAria')}
       style={{
         padding: '14px 16px',
       }}
@@ -74,16 +77,16 @@ export const MorningBriefing: React.FC<{
       <div className="cx-between">
         <div>
           <h2 className="cx-h" style={{ fontSize: 15 }}>
-            Sabah Brifingi
+            {t('screens.homeWidgets.briefingTitle')}
           </h2>
           <p className="cx-sub">
-            {greetingTr(ctx.now())} · {ROLE_LABELS_TR[ctx.role]} görünümü
+            {greetingTr(ctx.now())} · {t('screens.homeWidgets.viewSuffix', { role: ROLE_LABELS_TR[ctx.role] })}
           </p>
         </div>
       </div>
       {items.length === 0 ? (
         <p className="cx-note" style={{ margin: 0 }}>
-          Bugün için dikkat gerektiren bir kalem yok.
+          {t('screens.homeWidgets.noAttentionItems')}
         </p>
       ) : (
         <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -110,7 +113,7 @@ export const MorningBriefing: React.FC<{
                     title={canOpenTargets ? undefined : 'Önce kalkış ve varış limanı seçin'}
                     onClick={() => onOpenTarget({ moduleId: it.target!.moduleId as ModuleId, screenId: it.target!.screenId })}
                   >
-                    Ekranı aç
+                    {t('screens.homeWidgets.openScreen')}
                   </button>
                 ) : null}
               </div>

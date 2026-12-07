@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useI18n } from '../../i18n';
 import { useBaseCaelus } from '../../platform/CaelusContext';
 import { modelProvenance } from '../../platform/freshness';
 import {
@@ -13,42 +14,55 @@ import {
 } from '../../ui/primitives';
 import {
   boardPackFileName,
-  buildBoardPack,
-  type BoardPackResult,
+  buildBoardPackHtml,
+  buildBoardPackPdf,
+  buildBoardPackXlsx,
 } from '../../exports/boardPack';
 import type { FontLoader } from '../../exports/pdfKit';
 import { MIME, downloadBytes } from '../../exports/download';
 
 export const BoardPackScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoader }) => {
+  const { t } = useI18n();
   const ctx = useBaseCaelus();
   const now = ctx.now();
   const [busy, setBusy] = useState<'pdf' | 'html' | 'xlsx' | null>(null);
-  const [pack, setPack] = useState<BoardPackResult | null>(null);
+  const [pack, setPack] = useState<{
+    sectionCount: number;
+    sections: { id: string; titleTr: string; badgeTr: string }[];
+    warnings: string[];
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string>('');
 
   const originCode = ctx.route?.origin.unlocode ?? ctx.originPort?.unlocode ?? 'ROTA';
   const destCode = ctx.route?.destination.unlocode ?? ctx.destinationPort?.unlocode ?? 'GENEL';
 
-  const ensurePack = async (): Promise<BoardPackResult> => {
-    const built = await buildBoardPack(ctx, { fontLoader, now: ctx.now() });
-    setPack(built);
-    return built;
-  };
-
   const handleDownload = async (kind: 'pdf' | 'html' | 'xlsx') => {
     setBusy(kind);
     setError(null);
     setStatusMsg(`${kind.toUpperCase()} dosyası hazırlanıyor…`);
     try {
-      const built = await ensurePack();
-      const fileName = boardPackFileName(ctx, ctx.now(), kind);
-      if (kind === 'pdf') downloadBytes(built.pdf, fileName, MIME.pdf);
-      else if (kind === 'html') downloadBytes(built.html, fileName, MIME.html);
-      else downloadBytes(built.xlsx, fileName, MIME.xlsx);
-      setStatusMsg(`${fileName} indirildi (${built.sectionCount} bölüm).`);
-    } catch {
-      setError('Kurul paketi oluşturulamadı. Lütfen tekrar deneyin.');
+      const stamp = ctx.now();
+      const fileName = boardPackFileName(ctx, stamp, kind);
+      let summary: { sectionCount: number; sections: { id: string; titleTr: string; badgeTr: string }[]; warnings: string[] };
+      if (kind === 'pdf') {
+        const res = await buildBoardPackPdf(ctx, { fontLoader, now: stamp });
+        downloadBytes(res.pdf, fileName, MIME.pdf);
+        summary = res;
+      } else if (kind === 'html') {
+        const res = await buildBoardPackHtml(ctx, { fontLoader, now: stamp });
+        downloadBytes(res.html, fileName, MIME.html);
+        summary = res;
+      } else {
+        const res = await buildBoardPackXlsx(ctx, { fontLoader, now: stamp });
+        downloadBytes(res.xlsx, fileName, MIME.xlsx);
+        summary = res;
+      }
+      setPack(summary);
+      setStatusMsg(`${fileName} indirildi (${summary.sectionCount} bölüm).`);
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err ?? '');
+      setError(`Kurul paketi (${kind.toUpperCase()}) oluşturulamadı${detail ? `: ${detail}` : '. Lütfen tekrar deneyin.'}`);
       setStatusMsg('');
     } finally {
       setBusy(null);
@@ -61,9 +75,9 @@ export const BoardPackScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoa
   return (
     <ScreenRoot testId="screen-board-pack">
       <Section
-        title="CAELUS logolu kurul sunumu paketi"
+        title={t('screens.boardPack.title')}
         subtitle={`${originCode} → ${destCode} · PDF, tek dosya HTML ve canlı formüllü Excel (.xlsx)`}
-        right={<Pill tone="ok">CAELUS Logolu</Pill>}
+        right={<Pill tone="ok">{t('screens.boardPack.logoBadge')}</Pill>}
       >
         <Kpis
           items={[
@@ -101,7 +115,7 @@ export const BoardPackScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoa
         />
       </Section>
 
-      <Section title="Tek tıkla indir" subtitle="Her format güncel parametrelerinizle anında üretilir">
+      <Section title={t('screens.boardPack.downloadTitle')} subtitle="Her format güncel parametrelerinizle anında üretilir">
         <div className="cx-row">
           <button
             type="button"
@@ -159,8 +173,7 @@ export const BoardPackScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoa
         </Section>
       ) : (
         <Note>
-          Herhangi bir indirme butonuna bastığınızda tüm aktif ekran gruplarının kurul bölümleri toplanır,
-          CAELUS logosu her sayfaya eklenir ve Excel sayfasındaki formüller canlı olarak yazılır.
+          {t('screens.boardPack.footnote')}
         </Note>
       )}
     </ScreenRoot>

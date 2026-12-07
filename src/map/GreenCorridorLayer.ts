@@ -1,4 +1,4 @@
-import { ScatterplotLayer } from '@deck.gl/layers';
+import { ScatterplotLayer } from './mapLayerDescriptor';
 
 export interface GreenPortFacility {
   unlocode: string;

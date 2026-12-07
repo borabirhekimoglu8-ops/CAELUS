@@ -1,4 +1,7 @@
-//! Incremental Z3 / SMT-LIB2 Formal Verification Engine (`schemas/z3_invariants.md`).
+//! Deterministic Pure-Rust SMT-LIB2-Compatible Linear Constraint & Invariant Verifier (`schemas/z3_invariants.md`).
+//!
+//! Architecture Note: Implements an embedded pure-Rust incremental constraint solver with
+//! SMT-LIB2-aligned `SAT` / `UNSAT` / `UNKNOWN_REJECTED` verdicts (zero external C++ `libz3` FFI dependency).
 //!
 //! Enforces:
 //! - Incremental solver context (`push()` / `pop()` per transaction) (Item 14).
@@ -16,6 +19,7 @@ use uuid::Uuid;
 
 pub const DEFAULT_Z3_HARD_TIMEOUT_MS: u64 = 250;
 pub const CRITICAL_SANCTION_THRESHOLD: u8 = 3;
+pub const Z3_VERIFIER_BACKEND_ID: &str = "PURE_RUST_SMTLIB2_LINEAR_VERIFIER";
 
 pub const RULE_INV_BERTH_DRAFT: &str = "INV_BERTH_DRAFT";
 pub const RULE_INV_PAX_CAP: &str = "INV_PAX_CAP";
@@ -233,7 +237,8 @@ struct AssertionFrame {
     constraints: Vec<NamedSmtConstraint>,
 }
 
-/// Incremental QF_LRA + Boolean SMT Solver enforcing `schemas/z3_invariants.md`.
+/// Embedded Pure-Rust Incremental QF_LRA + Boolean Linear Constraint Verifier enforcing
+/// `schemas/z3_invariants.md` (zero external C++ `libz3` FFI dependency).
 #[derive(Debug, Clone)]
 pub struct Z3IncrementalSolver {
     frames: Vec<AssertionFrame>,

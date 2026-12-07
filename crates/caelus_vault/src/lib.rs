@@ -17,6 +17,7 @@
 //! - **Memory Hygiene:** Secret keys strictly wrapped in `zeroize::Zeroizing<[u8; 32]>` / `secrecy::SecretBox<[u8; 32]>`
 //! - **PQ-Hybrid (`feature = "pq-hybrid"`):** NIST FIPS 203 `ML-KEM-768` (`libcrux_ml_kem`) + `X25519` (`libcrux_curve25519`)
 
+pub mod device_keystore;
 #[cfg(feature = "core-bridge")]
 pub mod fleet_vault;
 #[cfg(feature = "pq-hybrid")]
@@ -29,17 +30,20 @@ use argon2::{Algorithm, Argon2, Params, Version};
 use caelus_core::lean4_bridge::{FormalRdDiagnostic, VerifiedMaritimeVault};
 use libcrux_blake2::Blake2bHash;
 use libcrux_traits::digest::arrayref::Hash as _;
+use rand::rngs::OsRng;
+use rand::RngCore;
 use secrecy::{ExposeSecret, SecretBox};
 use serde::{Deserialize, Serialize};
-use std::sync::atomic::{AtomicU64, Ordering};
 use zeroize::Zeroizing;
 
 pub const CHACHA20_POLY1305_NONCE_LEN: usize = 12;
 pub const CHACHA20_POLY1305_TAG_LEN: usize = 16;
 pub const AES256_GCM_NONCE_LEN: usize = 12;
+pub const OWASP_ARGON2ID_M_COST_KIB: u32 = 65_536;
+pub const OWASP_ARGON2ID_T_COST: u32 = 3;
+pub const OWASP_ARGON2ID_P_COST: u32 = 1;
 pub const DOMAIN_AEAD_CHACHA20: &[u8] = b"CAELUS_VAULT_AEAD_CHACHA20POLY1305_V1";
 pub const DOMAIN_AEAD_AES256GCM: &[u8] = b"CAELUS_VAULT_AEAD_AES256GCM_V1";
-pub const DOMAIN_NONCE_PREFIX: &[u8] = b"CAELUS_VAULT_NONCE_PREFIX_V1";
 pub const DOMAIN_ED25519_SEED: &[u8] = b"CAELUS_VAULT_ED25519_SEED_V1";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -56,7 +60,7 @@ pub enum VaultCryptoError {
     InvalidKdfParams,
     Argon2idDerivationFailed,
     HkdfDerivationFailed,
-    NonceCounterExhausted,
+    CsprngFailed,
     EncryptionFailed,
     AuthenticationTagMismatch,
     CiphertextMalformed,
@@ -71,7 +75,7 @@ impl core::fmt::Display for VaultCryptoError {
             Self::InvalidKdfParams => "VAULT_ERR_INVALID_KDF_PARAMS",
             Self::Argon2idDerivationFailed => "VAULT_ERR_ARGON2ID_FAILED",
             Self::HkdfDerivationFailed => "VAULT_ERR_HKDF_FAILED",
-            Self::NonceCounterExhausted => "VAULT_ERR_NONCE_COUNTER_EXHAUSTED",
+            Self::CsprngFailed => "VAULT_ERR_CSPRNG_FAILED",
             Self::EncryptionFailed => "VAULT_ERR_AEAD_ENCRYPT_FAILED",
             Self::AuthenticationTagMismatch => "VAULT_ERR_AEAD_TAG_MISMATCH",
             Self::CiphertextMalformed => "VAULT_ERR_CIPHERTEXT_MALFORMED",
@@ -333,28 +337,42 @@ fn is_ed25519_low_order_pubkey(pk: &[u8; 32]) -> bool {
     LOW_ORDER_POINTS.iter().any(|bad| bad == pk)
 }
 
+/// Generates a fresh 96-bit cryptographic nonce directly from the OS CSPRNG (`OsRng`).
+pub fn generate_random_nonce_96() -> Result<[u8; 12], VaultCryptoError> {
+    let mut nonce = [0u8; 12];
+    OsRng
+        .try_fill_bytes(&mut nonce)
+        .map_err(|_| VaultCryptoError::CsprngFailed)?;
+    Ok(nonce)
+}
+
 /// Production F*-verified Maritime Vault implementing [`VerifiedMaritimeVault`] with
-/// `SecretBox<[u8; 32]>` / `Zeroizing<[u8; 32]>` key hygiene (never logged, zeroed on `Drop`).
+/// `SecretBox<[u8; 32]>` / `Zeroizing<[u8; 32]>` key hygiene (never logged, zeroed on `Drop`)
+/// and fresh 96-bit OS CSPRNG random nonces on every encryption (zero restart nonce reuse).
 pub struct LibcruxVerifiedVault {
     algorithm: VaultAeadAlgorithm,
     chacha_key: SecretBox<[u8; 32]>,
     aes_key: SecretBox<[u8; 32]>,
     ed25519_seed: SecretBox<[u8; 32]>,
     ed25519_pubkey: [u8; 32],
-    nonce_prefix_4: [u8; 4],
-    nonce_counter: AtomicU64,
 }
 
 impl LibcruxVerifiedVault {
-    /// Initializes a hardened vault from an operator passphrase using **Argon2id** (`m=4096 KiB, t=2, p=1`
-    /// or custom `m_cost_kib`) + **HKDF-SHA256** (`libcrux_hkdf`) domain-separated subkey derivation.
+    /// Initializes a hardened vault from an operator passphrase using OWASP-compliant **Argon2id**
+    /// (`m = 65_536 KiB / 64 MiB, t = 3, p = 1`) + **HKDF-SHA256** (`libcrux_hkdf`) domain-separated subkey derivation.
     pub fn from_passphrase_argon2id(
         passphrase: &[u8],
         salt_16: &[u8; 16],
         explicit_ed25519_seed: Option<&[u8; 32]>,
         algorithm: VaultAeadAlgorithm,
     ) -> Result<Self, VaultCryptoError> {
-        let master = derive_argon2id_master_key(passphrase, salt_16, 4_096, 2, 1)?;
+        let master = derive_argon2id_master_key(
+            passphrase,
+            salt_16,
+            OWASP_ARGON2ID_M_COST_KIB,
+            OWASP_ARGON2ID_T_COST,
+            OWASP_ARGON2ID_P_COST,
+        )?;
         Self::from_master_secret(&master, salt_16, explicit_ed25519_seed, algorithm)
     }
 
@@ -368,15 +386,12 @@ impl LibcruxVerifiedVault {
         let prk = verified_hkdf_sha256_extract(hkdf_salt, master_ikm)?;
         let chacha_sub = derive_hkdf_subkey_32(&prk, DOMAIN_AEAD_CHACHA20)?;
         let aes_sub = derive_hkdf_subkey_32(&prk, DOMAIN_AEAD_AES256GCM)?;
-        let nonce_sub = derive_hkdf_subkey_32(&prk, DOMAIN_NONCE_PREFIX)?;
 
         let ed_seed_zeroizing = match explicit_ed25519_seed {
             Some(s) => Zeroizing::new(*s),
             None => derive_hkdf_subkey_32(&prk, DOMAIN_ED25519_SEED)?,
         };
         let ed25519_pubkey = ed25519_public_from_seed(&ed_seed_zeroizing);
-        let mut nonce_prefix_4 = [0u8; 4];
-        nonce_prefix_4.copy_from_slice(&nonce_sub[0..4]);
 
         Ok(Self {
             algorithm,
@@ -384,8 +399,6 @@ impl LibcruxVerifiedVault {
             aes_key: SecretBox::new(Box::new(*aes_sub)),
             ed25519_seed: SecretBox::new(Box::new(*ed_seed_zeroizing)),
             ed25519_pubkey,
-            nonce_prefix_4,
-            nonce_counter: AtomicU64::new(0),
         })
     }
 
@@ -398,8 +411,6 @@ impl LibcruxVerifiedVault {
             aes_key: SecretBox::new(Box::new(*self.aes_key.expose_secret())),
             ed25519_seed: SecretBox::new(Box::new(*self.ed25519_seed.expose_secret())),
             ed25519_pubkey: self.ed25519_pubkey,
-            nonce_prefix_4: self.nonce_prefix_4,
-            nonce_counter: AtomicU64::new(0),
         }
     }
 
@@ -411,17 +422,6 @@ impl LibcruxVerifiedVault {
     #[must_use]
     pub const fn algorithm(&self) -> VaultAeadAlgorithm {
         self.algorithm
-    }
-
-    fn next_unique_nonce(&self) -> Result<[u8; 12], VaultCryptoError> {
-        let seq = self.nonce_counter.fetch_add(1, Ordering::SeqCst);
-        if seq == u64::MAX {
-            return Err(VaultCryptoError::NonceCounterExhausted);
-        }
-        let mut nonce = [0u8; 12];
-        nonce[0..4].copy_from_slice(&self.nonce_prefix_4);
-        nonce[4..12].copy_from_slice(&seq.to_le_bytes());
-        Ok(nonce)
     }
 
     /// Seals a record using an explicit caller-supplied 12-byte nonce (used by Merkle-DAG sequence nonces).
@@ -473,7 +473,7 @@ impl LibcruxVerifiedVault {
     }
 
     pub fn seal_framed(&self, aad: &[u8], plaintext: &[u8]) -> Result<Vec<u8>, VaultCryptoError> {
-        let nonce = self.next_unique_nonce()?;
+        let nonce = generate_random_nonce_96()?;
         let ct = self.seal_with_explicit_nonce(&nonce, aad, plaintext)?;
         let mut framed = Vec::with_capacity(12 + ct.len());
         framed.extend_from_slice(&nonce);

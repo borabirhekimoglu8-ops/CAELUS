@@ -134,7 +134,7 @@ export function evaluateNaturalLanguageSpatialQuery(params: {
     1_800_000,
     Math.round((params.route.totalDistanceNm / speedKn) * 3_600_000)
   );
-  const startMs = params.baseVoyageStartMs ?? Date.UTC(2026, 6, 15, 8, 0, 0);
+  const startMs = params.baseVoyageStartMs ?? params.contextLock.activeUtcMs;
   const curProgress = Math.max(0, Math.min(1, params.contextLock.voyageProgress));
 
   const citedUids = [
@@ -230,7 +230,15 @@ export function evaluateNaturalLanguageSpatialQuery(params: {
     } else if (utcClockMatch) {
       const hh = Math.min(23, Number(utcClockMatch[1]));
       const mm = Math.min(59, Number(utcClockMatch[2]));
-      const dayBase = Date.UTC(2026, 6, 15, 0, 0, 0);
+      const startDate = new Date(startMs);
+      const dayBase = Date.UTC(
+        startDate.getUTCFullYear(),
+        startDate.getUTCMonth(),
+        startDate.getUTCDate(),
+        0,
+        0,
+        0
+      );
       const desiredMs = dayBase + hh * 3_600_000 + mm * 60_000;
       targetP = Math.max(0, Math.min(1, (desiredMs - startMs) / voyageDurationMs));
     } else if (relMinMatch) {
@@ -278,8 +286,8 @@ export function evaluateNaturalLanguageSpatialQuery(params: {
   const entityScopeCode =
     params.contextLock.lockedEntity?.code ??
     (params.vessel ? `IMO_${params.vessel.imo}` : params.route.origin.unlocode);
-  const executedSqlQuery = `SELECT caelus_uid, imo, lat, lon, sog_kn, draft_m FROM vessel_state_4d WHERE valid_time_ms <= ${targetStartMs ?? params.contextLock.activeUtcMs} AND corridor = '${params.contextLock.corridorCode}' ORDER BY valid_time_ms DESC LIMIT 32;`;
-  const executedGraphQuery = `MATCH (c:Country)-[:GOVERNS]->(p:PortAuthority {un_locode:'${params.route.origin.unlocode}'})-[:HAS_FACILITY]->(f:CoastalFacility) RETURN c, p, f /* scope: ${entityScopeCode} */;`;
+  const executedSqlQuery = `[Yerel Bellek Değerlendirmesi — SQL çalıştırılmadı; akış sözleşmesi: /api/v1/ipc/vessel_state_4d · koridor=${params.contextLock.corridorCode} · t=${targetStartMs ?? params.contextLock.activeUtcMs}]`;
+  const executedGraphQuery = `[Yerel Bellek Ontolojisi — Cypher çalıştırılmadı; düğüm: PortAuthority(${params.route.origin.unlocode}) → CoastalFacility · kapsam=${entityScopeCode}]`;
 
   const ruleTree: EvidenceRuleTreeNode[] = [
     {

@@ -50,32 +50,45 @@ export const DEFAULT_WATCHED_CORRIDORS: WatchedCorridorRule[] = [
   },
 ];
 
+export interface ObservedAisCorridorTarget {
+  vesselName: string;
+  imo?: string;
+  speedKnots: number;
+}
+
 /**
  * Proaktif Anomali & Rakip İzleme Motoru (Watchlist Engine)
- * Takibe alınan koridorda rakip fiyat düşüşü, yeni gemi AIS girişi veya
- * ani fırtına / Meltem sağanağı tespit ettiğinde sessiz özet bildirim kartı üretir.
+ * Yalnızca gerçek kullanıcı kasası (`AEGEAN_COMPETITORS_2026` / `localEntityRegistry`) veya
+ * dışarıdan beslenen AIS/meteoroloji verisi bulunduğunda alarm üretir (koşulsuz sahte gemi üretmez).
  */
 export function scanWatchlistAnomalies(params: {
   activeCorridorCode?: string | null;
   watchedCorridors?: WatchedCorridorRule[];
   windSpeedKnots?: number;
   waveHeightMeters?: number;
+  observedAisTarget?: ObservedAisCorridorTarget | null;
+  observedAtLocal?: string;
 }): WatchlistAlert[] {
   const watched = params.watchedCorridors ?? DEFAULT_WATCHED_CORRIDORS;
   const rawFocus = params.activeCorridorCode?.trim();
   if (!rawFocus) return [];
   const focusCode = rawFocus.toUpperCase();
-  const nowTime = '09:00';
+  const nowTime =
+    params.observedAtLocal ?? new Date().toISOString().slice(11, 16);
 
   const matchingComp = AEGEAN_COMPETITORS_2026.find((c) => c.corridorKey === focusCode);
   const corridorLabelTr = matchingComp?.routeLabelTr ?? focusCode;
+  const corridorRule = watched.find((w) => w.corridorCode === focusCode);
 
   const alerts: WatchlistAlert[] = [];
 
   // 1. Rakip Fiyat Düşüşü Anomalisi (yalnız yerel kasada gerçek rakip kaydı varsa)
-  if (matchingComp) {
+  if (matchingComp && (corridorRule?.watchCompetitorPricing ?? true)) {
     const droppedFare = Math.max(18, Math.round(matchingComp.oneWayAdultEur * 0.88));
-    const dropPct = (((matchingComp.oneWayAdultEur - droppedFare) / matchingComp.oneWayAdultEur) * 100).toFixed(1);
+    const dropPct = (
+      ((matchingComp.oneWayAdultEur - droppedFare) / matchingComp.oneWayAdultEur) *
+      100
+    ).toFixed(1);
     alerts.push({
       id: `wl-price-${focusCode}`,
       corridorCode: focusCode,
@@ -92,21 +105,35 @@ export function scanWatchlistAnomalies(params: {
     });
   }
 
-  // 2. Yeni Gemi AIS Koridor Girişi
-  alerts.push({
-    id: `wl-ais-${focusCode}`,
-    corridorCode: focusCode,
-    corridorLabelTr,
-    kind: 'new_ais_vessel',
-    kindLabelTr: 'Yeni Gemi AIS Girişi',
-    severity: 'info',
-    titleTr: `DODEKANISOS EXPRESS (IMO 9216171) koridor yaklaşmasında`,
-    summaryTr: `Takip edilen ${focusCode} koridorunda 29.4 kn hızla yeni yüksek hızlı katamaran AIS sinyali yakalandı; rıhtım penceresi çakışması kontrol edilmeli.`,
-    recommendedActionTr: 'Rota ve Liman Penceresini Kontrol Et',
-    targetDrawer: 'agents_competitors',
-    detectedAtLocal: nowTime,
-    dismissed: false,
-  });
+  // 2. Yeni Gemi AIS Koridor Girişi (yalnızca gerçek AIS hedefi veya kasada doğrulanmış rakip sefer kaydı varsa!)
+  const aisSource: ObservedAisCorridorTarget | null =
+    params.observedAisTarget ??
+    (matchingComp
+      ? {
+          vesselName: `${matchingComp.operatorName} (${matchingComp.vesselTypeTr})`,
+          speedKnots: Number(
+            Math.max(14, (22 / Math.max(0.4, matchingComp.durationMinutes / 60))).toFixed(1)
+          ),
+        }
+      : null);
+
+  if (aisSource && (corridorRule?.watchAisEntries ?? true)) {
+    const imoLabel = aisSource.imo ? ` (IMO ${aisSource.imo})` : '';
+    alerts.push({
+      id: `wl-ais-${focusCode}`,
+      corridorCode: focusCode,
+      corridorLabelTr,
+      kind: 'new_ais_vessel',
+      kindLabelTr: 'Yeni Gemi AIS Girişi',
+      severity: 'info',
+      titleTr: `${aisSource.vesselName}${imoLabel} koridor yaklaşmasında`,
+      summaryTr: `Takip edilen ${focusCode} koridorunda ${aisSource.speedKnots} kn hızla aktif AIS yaklaşma izi yakalandı; rıhtım penceresi çakışması kontrol edilmeli.`,
+      recommendedActionTr: 'Rota ve Liman Penceresini Kontrol Et',
+      targetDrawer: 'agents_competitors',
+      detectedAtLocal: nowTime,
+      dismissed: false,
+    });
+  }
 
   // 3. Ani Fırtına / Meltem Sağanak Uyarısı
   if (typeof params.windSpeedKnots === 'number' && typeof params.waveHeightMeters === 'number') {

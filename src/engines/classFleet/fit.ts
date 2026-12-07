@@ -20,12 +20,13 @@ export const FIT_THRESHOLDS = {
   ukcOtherMeters: 1.6,
 } as const;
 
-export type FitVerdict = 'ok' | 'marginal' | 'incompatible';
+export type FitVerdict = 'ok' | 'marginal' | 'incompatible' | 'unverified';
 
 export const FIT_VERDICT_LABEL_TR: Record<FitVerdict, string> = {
   ok: 'Uyumlu',
   marginal: 'Sınırda',
   incompatible: 'Uyumsuz',
+  unverified: 'Gemi Özellikleri Eksik / Değerlendirilemez',
 };
 
 export interface FitShip {
@@ -82,6 +83,21 @@ export function evaluatePortFit(
   ship: FitShip,
   port: FitRow['port']
 ): FitRow {
+  if (
+    !Number.isFinite(ship.loaMeters) ||
+    !Number.isFinite(ship.draftMeters) ||
+    ship.loaMeters <= 0 ||
+    ship.draftMeters <= 0
+  ) {
+    return {
+      port,
+      loaMarginMeters: 0,
+      depthMarginMeters: 0,
+      verdict: 'unverified',
+      reasonTr:
+        'Gemi boyu (LOA) veya su çekimi (draft) eksik olduğundan liman uyumu değerlendirilemez.',
+    };
+  }
   const loaMarginMeters = round2(port.maxLoaMeters - ship.loaMeters);
   const depthMarginMeters = round2(port.maxDepthMeters - ship.draftMeters - ship.requiredUkcMeters);
   const verdict = classifyFit(loaMarginMeters, depthMarginMeters);
@@ -94,7 +110,12 @@ export function evaluatePortFit(
   };
 }
 
-const VERDICT_RANK: Record<FitVerdict, number> = { incompatible: 0, marginal: 1, ok: 2 };
+const VERDICT_RANK: Record<FitVerdict, number> = {
+  incompatible: 0,
+  marginal: 1,
+  ok: 2,
+  unverified: 3,
+};
 
 /**
  * Tüm limanlar için matris. Sıralama: rota limanları (kalkış, varış) en üstte; sonra
@@ -123,7 +144,12 @@ export function buildFitMatrix(
 }
 
 export function fitCounts(rows: readonly FitRow[]): Record<FitVerdict, number> {
-  const out: Record<FitVerdict, number> = { ok: 0, marginal: 0, incompatible: 0 };
+  const out: Record<FitVerdict, number> = {
+    ok: 0,
+    marginal: 0,
+    incompatible: 0,
+    unverified: 0,
+  };
   for (const r of rows) out[r.verdict] += 1;
   return out;
 }

@@ -28,7 +28,7 @@ const src = walk(path.join(root, 'src'));
 const engineFiles = src.filter((f) => /[\\/](engines|core)[\\/].*\.ts$/.test(f)).length;
 const componentFiles = src.filter((f) => f.endsWith('.tsx')).length;
 let sourceLines = 0;
-for (const f of src.filter((f) => /\.(ts|tsx)$/.test(f))) sourceLines += fs.readFileSync(f, 'utf8').split('\n').length;
+for (const filePath of src.filter((f) => /\.(ts|tsx)$/.test(f))) sourceLines += fs.readFileSync(filePath, 'utf8').split('\n').length;
 
 let lastRun = null;
 const jsonPath = process.argv[2] ?? path.join(root, 'verify-output', 'vitest.json');

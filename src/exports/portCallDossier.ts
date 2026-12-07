@@ -1,5 +1,6 @@
 import JSZip from 'jszip';
 import { CaelusPdf, browserFontLoader, type FontLoader, type PdfFonts } from './pdfKit';
+import { sha256Hex } from './sha256';
 import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 
 /**
@@ -726,11 +727,17 @@ export async function buildPortCallDossier(
     },
     blankFieldPolicy: `${FILL_LATER_TR}. Gemi, yolcu ve mürettebat verisi uydurulmaz.`,
     files: [
-      { name: COMBINED_FILE_NAME, descriptionTr: 'Tüm belgeler tek PDF', bytes: combinedPdf.byteLength },
+      {
+        name: COMBINED_FILE_NAME,
+        descriptionTr: 'Tüm belgeler tek PDF',
+        bytes: combinedPdf.byteLength,
+        sha256: sha256Hex(combinedPdf),
+      },
       ...documents.map((d, idx) => ({
         name: d.fileName,
         descriptionTr: d.descriptionTr,
         bytes: files[idx + 1].bytes.byteLength,
+        sha256: sha256Hex(files[idx + 1].bytes),
       })),
     ],
   };

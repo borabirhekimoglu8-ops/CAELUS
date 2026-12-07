@@ -69,11 +69,11 @@ export const HubSpokeNetworkDesigner: React.FC = () => {
         speedKnots: ctx.params.speedKnots,
         turnaroundMinutes: ctx.evalBundle.optimization.turnaroundMinutes,
         transferPenaltyMinutes: transferPenaltyMin,
-        fuelBurnKgPerHour: ctx.vessel?.fuelBurnKgPerHourAtService ?? 760,
+        fuelBurnKgPerHour: ctx.vessel ? ctx.vessel.fuelBurnKgPerHourAtService : 0,
         fuelPriceEurPerTon: ctx.params.fuelPriceEurPerTon,
         dailyFrequencyPerLink: ctx.evalBundle.optimization.recommendedDailyRoundTrips,
         demandPerPairPax: demandPerPair,
-        vesselPaxCapacity: ctx.vessel?.paxCapacity ?? 449,
+        vesselPaxCapacity: ctx.vessel ? ctx.vessel.paxCapacity : 0,
       }),
     [
       networkPorts,

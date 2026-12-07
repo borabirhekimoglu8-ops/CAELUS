@@ -35,6 +35,7 @@ import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import type { QuadCoreEvaluationBundle } from '../core/deterministicQuadEngine';
 import type { KnowledgeSourceDocument } from '../notebook/knowledgeNotebook';
+import { useI18n } from '../i18n';
 
 interface ChatTurn {
   role: 'user' | 'assistant';
@@ -79,6 +80,109 @@ const VOICE_COMMAND_PRESETS: Record<AssistantLocale, Array<{ label: string; comm
     { label: 'Κόστος Κλάσης', command: 'Δείξε κόστος κλάσης' },
     { label: 'Ενημέρωση 90 δευτ.', command: 'Διάβασε επιτελική ενημέρωση 90 δευτερολέπτων' },
   ],
+  fr: [
+    { label: 'Ouvrir Sığacık → Samos', command: 'Open route from Sigacik to Samos' },
+    { label: 'Vitesse 24 nd', command: 'Set speed to 24 knots' },
+    { label: 'Coût de classe', command: 'Show DNV class cost' },
+    { label: 'Briefing 90 s', command: 'Read 90 second executive briefing' },
+  ],
+};
+
+const VOICE_UI_TEXT: Record<AssistantLocale, {
+  pillLabel: string;
+  title: string;
+  whisperReady: string;
+  whisperActivePrefix: string;
+  translatorSlmPrefix: string;
+  translatorDeterministic: string;
+  welcome: string;
+  minimizeAria: string;
+  contextLabel: string;
+  mute: string;
+  voiceCmdLabel: string;
+  toolLabel: string;
+  sourceLabel: string;
+  detCore: string;
+  readAloudTitle: string;
+  inputPlaceholder: string;
+  sendAria: string;
+}> = {
+  tr: {
+    pillLabel: 'Sesli Asistan',
+    title: 'Çift Beyinli Sesli Asistan',
+    whisperReady: 'Çevrimdışı Ses Motoru Hazır',
+    whisperActivePrefix: 'Çevrimdışı Ses İşçisi Aktif',
+    translatorSlmPrefix: 'Yerel Dil Çevirmeni',
+    translatorDeterministic: 'Yerel Deterministik Dil Çevirmeni • 0 Halüsinasyon',
+    welcome: 'Çift beyinli çevrimdışı yönetici asistanı hazır. Türkçe, İngilizce, Yunanca veya Fransızca sesli/yazılı komutla haritada rota açabilir, hız değiştirebilir, klas maliyetini ekrana getirebilir, seyir defterine kayıt düşebilir veya 90 saniyelik sesli brifing dinleyebilirsiniz.',
+    minimizeAria: 'Asistanı küçült',
+    contextLabel: 'Bağlam:',
+    mute: 'Sustur',
+    voiceCmdLabel: 'Sesli Komut (16 kHz Çevrimdışı',
+    toolLabel: 'Araç:',
+    sourceLabel: 'Kaynak:',
+    detCore: 'Deterministik Çekirdek',
+    readAloudTitle: 'Yanıtı sesli oku',
+    inputPlaceholder: 'Komut veya soru yazın (örn. Hızı 24 knot yap)...',
+    sendAria: 'Soruyu gönder',
+  },
+  en: {
+    pillLabel: 'Voice Assistant',
+    title: 'Dual-Brain Voice Assistant',
+    whisperReady: 'Offline Voice Engine Ready',
+    whisperActivePrefix: 'Offline Voice Worker Active',
+    translatorSlmPrefix: 'Local Translator',
+    translatorDeterministic: 'Local Deterministic Translator • 0 Hallucinations',
+    welcome: 'Dual-brain offline executive assistant ready. Issue voice or text commands in TR, EN, EL, or FR to open sea routes, adjust speed, inspect class costs, log deck entries, or listen to a 90s briefing.',
+    minimizeAria: 'Minimize assistant',
+    contextLabel: 'Context:',
+    mute: 'Mute',
+    voiceCmdLabel: 'Voice Command (16 kHz Offline',
+    toolLabel: 'Tool:',
+    sourceLabel: 'Source:',
+    detCore: 'Deterministic Core',
+    readAloudTitle: 'Read response aloud',
+    inputPlaceholder: 'Type command or question (e.g. Set speed to 24 knots)...',
+    sendAria: 'Send query',
+  },
+  el: {
+    pillLabel: 'Φωνητικός Βοηθός',
+    title: 'Διπλός Φωνητικός Βοηθός',
+    whisperReady: 'Μηχανή φωνής εκτός σύνδεσης έτοιμη',
+    whisperActivePrefix: 'Ενεργός επεξεργαστής φωνής',
+    translatorSlmPrefix: 'Τοπικός μεταφραστής',
+    translatorDeterministic: 'Τοπικός ντετερμινιστικός μεταφραστής • 0 παραισθήσεις',
+    welcome: 'Ο βοηθός εκτός σύνδεσης είναι έτοιμος. Χρησιμοποιήστε TR, EN, EL ή FR για δρομολόγια, ταχύτητα, κόστος κλάσης ή ημερολόγιο γέφυρας.',
+    minimizeAria: 'Ελαχιστοποίηση βοηθού',
+    contextLabel: 'Πλαίσιο:',
+    mute: 'Σίγαση',
+    voiceCmdLabel: 'Φωνητική εντολή (16 kHz',
+    toolLabel: 'Εργαλείο:',
+    sourceLabel: 'Πηγή:',
+    detCore: 'Ντετερμινιστικός Πυρήνας',
+    readAloudTitle: 'Ανάγνωση απάντησης',
+    inputPlaceholder: 'Γράψτε εντολή ή ερώτηση...',
+    sendAria: 'Αποστολή ερωτήματος',
+  },
+  fr: {
+    pillLabel: 'Assistant Vocal',
+    title: 'Assistant Vocal Double Cerveau',
+    whisperReady: 'Moteur vocal hors ligne prêt',
+    whisperActivePrefix: 'Traitement vocal hors ligne actif',
+    translatorSlmPrefix: 'Traducteur local',
+    translatorDeterministic: 'Traducteur déterministe local • 0 hallucination',
+    welcome: 'Assistant exécutif hors ligne prêt. Commandez en TR, EN, EL ou FR pour ouvrir une route, régler la vitesse, afficher les coûts de classe ou lire le briefing 90 s.',
+    minimizeAria: "Réduire l'assistant",
+    contextLabel: 'Contexte :',
+    mute: 'Couper le son',
+    voiceCmdLabel: 'Commande vocale (16 kHz hors ligne',
+    toolLabel: 'Outil :',
+    sourceLabel: 'Source :',
+    detCore: 'Noyau déterministe',
+    readAloudTitle: 'Lire la réponse à voix haute',
+    inputPlaceholder: 'Saisissez une commande ou question...',
+    sendAria: 'Envoyer la question',
+  },
 };
 
 export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
@@ -91,17 +195,20 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
   dispatchers,
   externalOpenRequest = 0,
 }) => {
+  const { locale, setLocale } = useI18n();
   const [open, setOpen] = useState(embeddedFullPage);
-  const [lang, setLang] = useState<AssistantLocale>('tr');
+  const lang: AssistantLocale = locale;
+  const setLang = (next: AssistantLocale) => setLocale(next);
+  const ui = VOICE_UI_TEXT[lang];
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
   const [input, setInput] = useState('');
-  const [whisperStatus, setWhisperStatus] = useState<string>('Çevrimdışı Ses Motoru Hazır');
-  const [translatorLabel, setTranslatorLabel] = useState<string>('Yerel Niyet Çözücü (0 Halüsinasyon)');
+  const [whisperStatus, setWhisperStatus] = useState<string>(ui.whisperReady);
+  const [translatorLabel, setTranslatorLabel] = useState<string>(ui.translatorDeterministic);
   const [turns, setTurns] = useState<ChatTurn[]>([
     {
       role: 'assistant',
-      text: 'Çift beyinli çevrimdışı yönetici asistanı hazır. Türkçe, İngilizce veya Yunanca sesli/yazılı komutla haritada rota açabilir, hız değiştirebilir, klas maliyetini ekrana getirebilir, seyir defterine kayıt düşebilir veya 90 saniyelik sesli brifing dinleyebilirsiniz.',
+      text: VOICE_UI_TEXT[locale].welcome,
     },
   ]);
 
@@ -112,18 +219,19 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
   }, [externalOpenRequest]);
 
   useEffect(() => {
+    setWhisperStatus(VOICE_UI_TEXT[lang].whisperReady);
     let active = true;
     initOfflineWhisperRuntime(lang).then((res) => {
       if (active && res.ready) {
-        setWhisperStatus(`Çevrimdışı Ses İşçisi Aktif (${lang.toUpperCase()})`);
+        setWhisperStatus(`${VOICE_UI_TEXT[lang].whisperActivePrefix} (${lang.toUpperCase()})`);
       }
     });
     probeLocalSlmTranslator().then((probe) => {
       if (!active) return;
       if (probe.engine === 'ollama' || probe.engine === 'llamacpp') {
-        setTranslatorLabel(`Yerel Dil Çevirmeni: ${probe.modelName || 'SLM'} • 0 Halüsinasyon`);
+        setTranslatorLabel(`${VOICE_UI_TEXT[lang].translatorSlmPrefix}: ${probe.modelName || 'SLM'}`);
       } else {
-        setTranslatorLabel('Yerel Deterministik Dil Çevirmeni • 0 Halüsinasyon');
+        setTranslatorLabel(VOICE_UI_TEXT[lang].translatorDeterministic);
       }
     });
     return () => {
@@ -274,7 +382,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
         }}
       >
         <Mic size={15} />
-        <span>Sesli Asistan</span>
+        <span>{ui.pillLabel}</span>
       </button>
     );
   }
@@ -333,7 +441,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
           <MessageSquare size={15} color="#38BDF8" style={{ flexShrink: 0 }} />
           <div style={{ minWidth: 0 }}>
             <div style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--caelus-ink-primary)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-              Çift Beyinli Sesli Asistan
+              {ui.title}
             </div>
             <div style={{ fontSize: '10px', color: 'var(--caelus-ink-muted)', display: 'flex', alignItems: 'center', gap: '4px' }}>
               <Cpu size={10} />
@@ -349,6 +457,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
             { id: 'tr' as const, label: 'TR' },
             { id: 'en' as const, label: 'EN' },
             { id: 'el' as const, label: 'ΕΛ' },
+            { id: 'fr' as const, label: 'FR' },
           ].map((l) => (
             <button
               key={l.id}
@@ -374,7 +483,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
               type="button"
               data-testid="assistant-close-btn"
               onClick={() => setOpen(false)}
-              aria-label="Asistanı küçült"
+              aria-label={ui.minimizeAria}
               style={{
                 background: 'transparent',
                 border: 'none',
@@ -406,7 +515,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
       >
         <span style={{ display: 'flex', alignItems: 'center', gap: '5px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
           <Radio size={11} color="#38BDF8" style={{ flexShrink: 0 }} />
-          <strong style={{ color: 'var(--caelus-ink-primary)' }}>Bağlam:</strong> {contextBanner}
+          <strong style={{ color: 'var(--caelus-ink-primary)' }}>{ui.contextLabel}</strong> {contextBanner}
         </span>
         {speaking && (
           <button
@@ -427,7 +536,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
             }}
           >
             <Square size={10} />
-            <span>Sustur</span>
+            <span>{ui.mute}</span>
           </button>
         )}
       </div>
@@ -503,7 +612,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
             {t.viaVoice && (
               <div style={{ fontSize: '9.5px', color: 'var(--caelus-ink-secondary)', opacity: 0.9, marginBottom: '3px', display: 'flex', alignItems: 'center', gap: '4px' }}>
                 <Mic size={10} />
-                <span>Sesli Komut (16 kHz Çevrimdışı{t.voiceSnrDb ? ` • ${t.voiceSnrDb} dB` : ''})</span>
+                <span>{ui.voiceCmdLabel}{t.voiceSnrDb ? ` • ${t.voiceSnrDb} dB` : ''})</span>
               </div>
             )}
 
@@ -545,7 +654,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
                   wordBreak: 'break-word',
                 }}
               >
-                Araç: {t.toolCall.toolName}({JSON.stringify(t.toolCall.args)})
+                {ui.toolLabel} {t.toolCall.toolName}({JSON.stringify(t.toolCall.args)})
               </div>
             )}
 
@@ -561,8 +670,8 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
               >
                 <span style={{ fontSize: '10px', color: 'var(--caelus-accent-cyan)' }}>
                   {t.citations && t.citations.length > 0
-                    ? `Kaynak: ${t.citations[0]}`
-                    : 'Deterministik Çekirdek'}
+                    ? `${ui.sourceLabel} ${t.citations[0]}`
+                    : ui.detCore}
                 </span>
                 <button
                   type="button"
@@ -570,7 +679,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
                     speakOfflineText(t.text, lang);
                     setSpeaking(true);
                   }}
-                  title="Yanıtı sesli oku"
+                  title={ui.readAloudTitle}
                   style={{
                     background: 'transparent',
                     border: 'none',
@@ -629,7 +738,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
           data-testid="assistant-text-input"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Komut veya soru yazın (örn. Hızı 24 knot yap)..."
+          placeholder={ui.inputPlaceholder}
           className="caelus-input"
           style={{
             flex: 1,
@@ -643,7 +752,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
         <button
           type="submit"
           data-testid="assistant-send-btn"
-          aria-label="Soruyu gönder"
+          aria-label={ui.sendAria}
           className="caelus-btn-primary"
           style={{
             width: '34px',

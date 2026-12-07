@@ -1,4 +1,4 @@
-import { PathLayer, PolygonLayer, ScatterplotLayer } from '@deck.gl/layers';
+import { PathLayer, PolygonLayer, ScatterplotLayer } from './mapLayerDescriptor';
 import { haversineNm } from '../routing/maritimeSeaRouter';
 
 export type MarineRadarBand = 'X_BAND_3CM' | 'S_BAND_10CM';

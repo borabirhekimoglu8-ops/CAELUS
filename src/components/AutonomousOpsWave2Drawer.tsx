@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ShieldAlert,
   Compass,
@@ -21,6 +21,7 @@ import type {
 } from '../commercial/salesAndClassMaintenance';
 import {
   runRedTeamDevilsAdvocate,
+  runRedTeamDevilsAdvocateAsync,
   type RedTeamAssessmentResult,
 } from '../assistant/RedTeamDevilsAdvocate';
 import {
@@ -164,21 +165,49 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
     latestCompetitorParse
   );
 
-  const handleRunRedTeamFresh = () => {
-    setRedTeamResult(
-      runRedTeamDevilsAdvocate({
-        route,
-        vessel,
-        evalBundle,
-        commercial,
-        maintenance,
-        avgTicketFareEur,
-        expectedLoadFactorPct,
-        fuelPriceEurPerTon,
-        monteCarloScenarios: 2500,
-      })
-    );
+  const handleRunRedTeamFresh = async () => {
+    const res = await runRedTeamDevilsAdvocateAsync({
+      route,
+      vessel,
+      evalBundle,
+      commercial,
+      maintenance,
+      avgTicketFareEur,
+      expectedLoadFactorPct,
+      fuelPriceEurPerTon,
+      monteCarloScenarios: 2500,
+    });
+    setRedTeamResult(res);
   };
+
+  useEffect(() => {
+    let active = true;
+    void runRedTeamDevilsAdvocateAsync({
+      route,
+      vessel,
+      evalBundle,
+      commercial,
+      maintenance,
+      avgTicketFareEur,
+      expectedLoadFactorPct,
+      fuelPriceEurPerTon,
+      monteCarloScenarios: 1200,
+    }).then((res) => {
+      if (active) setRedTeamResult(res);
+    });
+    return () => {
+      active = false;
+    };
+  }, [
+    route,
+    vessel,
+    evalBundle,
+    commercial,
+    maintenance,
+    avgTicketFareEur,
+    expectedLoadFactorPct,
+    fuelPriceEurPerTon,
+  ]);
 
   const handleSpeakEod = () => {
     const spoken = eodReport.spokenBriefingByLocale[locale] ?? eodReport.spokenBriefingByLocale.tr;

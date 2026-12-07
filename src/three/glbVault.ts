@@ -1,6 +1,5 @@
 import { WebIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { dequantize } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import { get as idbGet, set as idbSet } from 'idb-keyval';
 
@@ -79,8 +78,27 @@ export async function normalizeShipGlbWaterlineAndLoa(
 ): Promise<NormalizedGlbOutput> {
   const io = await createConfiguredWebIO();
   const doc = await io.readBinary(rawGlb);
-  await doc.transform(dequantize());
   const root = doc.getRoot();
+
+  // Ensure POSITION attributes are Float32 (dequantize without pulling @gltf-transform/functions)
+  for (const mesh of root.listMeshes()) {
+    for (const prim of mesh.listPrimitives()) {
+      const pos = prim.getAttribute('POSITION');
+      if (!pos) continue;
+      if (pos.getComponentType() !== 5126 || pos.getNormalized()) {
+        const count = pos.getCount();
+        const floatArr = new Float32Array(count * 3);
+        const v: [number, number, number] = [0, 0, 0];
+        for (let i = 0; i < count; i++) {
+          pos.getElement(i, v);
+          floatArr[i * 3] = v[0];
+          floatArr[i * 3 + 1] = v[1];
+          floatArr[i * 3 + 2] = v[2];
+        }
+        pos.setArray(floatArr).setNormalized(false);
+      }
+    }
+  }
 
   let minX = Infinity, minY = Infinity, minZ = Infinity;
   let maxX = -Infinity, maxY = -Infinity, maxZ = -Infinity;
@@ -197,11 +215,13 @@ export async function loadImoVesselGlbFromVault(
 
   try {
     const statusResp = await fetch(`/api/glb-vault-status/${cleanImo}`);
-    if (statusResp.ok) {
+    const ct = (statusResp.headers?.get?.('content-type') || '').toLowerCase();
+    if (statusResp.ok && !ct.includes('text/html') && (!ct || ct.includes('json'))) {
       const info = await statusResp.json();
       if (info?.exists && info?.url) {
         const binResp = await fetch(info.url);
-        if (binResp.status === 200) {
+        const binCt = (binResp.headers?.get?.('content-type') || '').toLowerCase();
+        if (binResp.status === 200 && !binCt.includes('text/html')) {
           const ab = await binResp.arrayBuffer();
           if (ab.byteLength > 0) {
             const arr = new Uint8Array(ab);
@@ -233,11 +253,9 @@ export async function loadImoVesselGlbFromVault(
       const classKey = vesselClassKeyFromId(
         vesselClassIdFromHullCategory(resolvedVessel.hullType)
       );
-      let classResp = await fetch(`/assets/models/${classKey}.glb`, { cache: 'force-cache' });
-      if (!classResp.ok) {
-        classResp = await fetch(`/assets/glb/${classKey}.glb`, { cache: 'force-cache' });
-      }
-      if (classResp.ok) {
+      const classResp = await fetch(`/assets/models/${classKey}.glb`, { cache: 'force-cache' });
+      const contentType = (classResp.headers?.get?.('content-type') || '').toLowerCase();
+      if (classResp.ok && !contentType.includes('text/html')) {
         const ab = await classResp.arrayBuffer();
         if (ab.byteLength > 0) {
           return new Uint8Array(ab);

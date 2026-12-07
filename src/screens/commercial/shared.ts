@@ -13,7 +13,7 @@ export const REL_MODEL = 72;
 export const REL_REFERENCE = 55;
 
 export const DEFAULT_VESSEL_NOTE_TR =
-  'Gemi seçilmedi — varsayılan İDO EGE sınıfı parametreler kullanılıyor.';
+  'Gemi seçilmedi — IMO sicilinden veya Filo Stüdyosundan gemi seçin.';
 
 export interface CommercialBase {
   vesselKnown: boolean;
@@ -36,7 +36,7 @@ export function commercialBaseFrom(ctx: BaseContext): CommercialBase {
   return {
     vesselKnown: Boolean(v),
     vesselLabelTr: v ? v.name : DEFAULT_VESSEL_NOTE_TR,
-    paxCapacity: v ? v.paxCapacity : 449,
+    paxCapacity: v ? v.paxCapacity : 0,
     carCapacity: v ? (v.carCapacity ?? 0) : 0,
     fareEur: ctx.params.avgTicketFareEur,
     loadPct: ctx.params.expectedLoadFactorPct,
@@ -57,11 +57,34 @@ export function calcProv(
 /** Kanal adındaki sıra numarasını ("1. ") atar. */
 export const stripChannelNo = (name: string): string => name.replace(/^\d+\.\s*/, '');
 
-/** Bağlamdan What-If / senaryo baz parametreleri (gemi yoksa varsayılan İDO EGE sınıfı). */
+/** Bağlamdan What-If / senaryo baz parametreleri (gemi yoksa 0 kapasite / 0 maliyet döner). */
 export function whatIfBaseFrom(ctx: BaseContext): WhatIfBase {
   const opt = ctx.evalBundle?.optimization;
+  if (!ctx.vessel) {
+    const base = deriveWhatIfBase({
+      distanceNm: ctx.route?.totalDistanceNm ?? 0,
+      originCountry: ctx.originPort?.country,
+      destinationCountry: ctx.destinationPort?.country,
+      vessel: {
+        paxCapacity: 0,
+        serviceSpeedKnots: Math.max(8, ctx.params.speedKnots || 18),
+        maxSpeedKnots: Math.max(12, (ctx.params.speedKnots || 18) * 1.15),
+        fuelBurnKgPerHourAtService: 0,
+        grossTonnage: 0,
+      },
+      turnaroundMin: opt?.turnaroundMinutes,
+      scheduledRoundTrips: opt?.recommendedDailyRoundTrips ?? 0,
+      fareEur: ctx.params.avgTicketFareEur,
+      maxWaveLimitMeters: ctx.evalBundle?.safety?.maxWaveLimitMeters,
+    });
+    return {
+      ...base,
+      fixedDailyCostEur: 0,
+      portDuesPerRoundTripEur: 0,
+    };
+  }
   return deriveWhatIfBase({
-    distanceNm: ctx.route?.totalDistanceNm ?? 22,
+    distanceNm: ctx.route?.totalDistanceNm ?? 0,
     originCountry: ctx.originPort?.country,
     destinationCountry: ctx.destinationPort?.country,
     vessel: ctx.vessel,

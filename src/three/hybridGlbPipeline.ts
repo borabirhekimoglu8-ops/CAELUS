@@ -11,7 +11,6 @@
  */
 
 import { EXTMeshoptCompression } from '@gltf-transform/extensions';
-import { quantize } from '@gltf-transform/functions';
 import type { VesselHullCategory } from '../contracts';
 import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import { createSimClock, sha256HexSync } from '../core/provenance';
@@ -223,7 +222,6 @@ async function compressWithGltfTransformMeshopt(
   try {
     const io = await createConfiguredWebIO();
     const doc = await io.readBinary(rawGlb);
-    await doc.transform(quantize({ quantizePosition: 14, quantizeNormal: 10, quantizeTexcoord: 12 }));
     doc
       .createExtension(EXTMeshoptCompression)
       .setRequired(true)
@@ -365,13 +363,16 @@ export async function runHybridGlbBuildOrAiUpgrade(
         engine: 'trellis2',
       }),
     });
-    if (resp.ok) {
+    const respCt = (resp.headers?.get?.('content-type') || '').toLowerCase();
+    if (resp.ok && !respCt.includes('text/html')) {
       const statusResp = await fetch(`/api/glb-vault-status/${vessel.imo}`);
-      if (statusResp.ok) {
+      const statusCt = (statusResp.headers?.get?.('content-type') || '').toLowerCase();
+      if (statusResp.ok && !statusCt.includes('text/html') && (!statusCt || statusCt.includes('json'))) {
         const info = await statusResp.json();
         if (info?.exists && info?.url) {
           const binResp = await fetch(info.url);
-          if (binResp.status === 200) {
+          const binCt = (binResp.headers?.get?.('content-type') || '').toLowerCase();
+          if (binResp.status === 200 && !binCt.includes('text/html')) {
             const raw = new Uint8Array(await binResp.arrayBuffer());
             if (raw.byteLength > 28) {
               const normalized = await normalizeShipGlbWaterlineAndLoa(

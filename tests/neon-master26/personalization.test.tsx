@@ -6,7 +6,6 @@
  * - Görev 27: DecisionAccuracyCard (Karar hafızası, ±%15 isabet oranı, sapma koçluğu)
  */
 
-import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import {

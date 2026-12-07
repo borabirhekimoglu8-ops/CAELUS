@@ -4,10 +4,10 @@
 //! Runs 10,000 seeded virtual-clock iterations (`VirtualMonotonicClock` + `ChaCha8Rng`) injecting:
 //! - `F1`: Local daemon (`127.0.0.1:8787`) abrupt termination mid-request -> clean `Fail-Closed` transition.
 //! - `F2`: Truncated/corrupted CSV in `inbox/voyages/` (`M45`) -> rejection with `diag-fail-closed-data-missing`
-//!         and zero partial state mutation.
+//!   and zero partial state mutation.
 //! - `F3`: Bit-flip in `USER_VAULT` Merkle-DAG -> `diag-vault-hash-tamper-detected` halt.
 //! - `F4`: Out-of-order CRDT merges across 3 simulated pier terminals -> strong eventual consistency
-//!         and identical BLAKE3 root hash.
+//!   and identical BLAKE3 root hash.
 
 use caelus_core::diagnostics::{CaelusDiagnostic, DiagnosticEvent, ProvenanceEnvelope, Severity};
 use caelus_daemon_core::m45_voyages::{parse_and_validate_m45_csv_atomic, M45ActualVoyageRow};
@@ -223,12 +223,15 @@ pub fn run_dst_simulation_once(
                 // Clone lightweight node vector over pre-derived cipher key
                 let mut vault = HardenedCryptoVaultDag::from_template_for_dst(&base_vault);
                 let payload = format!(r#"{{"iter":{iter},"ts":{now_ms}}}"#);
+                let mut sim_nonce = [0u8; 12];
+                rand::RngCore::fill_bytes(&mut rng, &mut sim_nonce);
                 let node: VaultMerkleDagNode = vault
-                    .append_signed_record(
+                    .append_signed_record_with_nonce(
                         format!("REC-{iter}"),
                         "USER_VAULT://merkle_dag",
                         &now_iso,
                         payload.as_bytes(),
+                        &sim_nonce,
                     )
                     .map_err(str::to_string)?;
 

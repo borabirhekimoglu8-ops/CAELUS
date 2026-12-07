@@ -13,7 +13,28 @@ import path from 'node:path';
 import ts from 'typescript';
 
 const LOCALES_DIR = path.resolve(process.cwd(), 'src/locales');
-const STRICT_AST_DIRS = [path.resolve(process.cwd(), 'src/components/agency')];
+const STRICT_AST_DIRS = [
+  path.resolve(process.cwd(), 'src/components/agency'),
+  path.resolve(process.cwd(), 'src/screens'),
+];
+const STRICT_AST_FILES = [
+  path.resolve(process.cwd(), 'src/components/WorldMonitorTab.tsx'),
+  path.resolve(process.cwd(), 'src/components/GBrainCorporateTab.tsx'),
+  path.resolve(process.cwd(), 'src/components/FloatingVoiceAssistant.tsx'),
+];
+
+function walkTsxFiles(dir, out = []) {
+  if (!fs.existsSync(dir)) return out;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      walkTsxFiles(full, out);
+    } else if (entry.isFile() && entry.name.endsWith('.tsx')) {
+      out.push(full);
+    }
+  }
+  return out;
+}
 
 function flattenEntries(obj, prefix = '') {
   const out = {};
@@ -88,20 +109,20 @@ for (const [file, keySet] of maps.entries()) {
 
 // TypeScript AST scan on zero-leak strict components for untranslated JSX / attribute strings
 const STRICT_ATTRS = new Set(['title', 'placeholder', 'aria-label']);
-const ALLOWED_RAW_SYMBOLS = /^[\s—–\-•·:/|,().%0-9#+]+$/;
+const ALLOWED_RAW_SYMBOLS = /^[\s—–\-•·:/|,().%0-9#+€₺×→≈★●○★]+$/;
 
-function scanStrictTsxFile(absPath) {
+function collectTsxViolations(absPath) {
   const src = fs.readFileSync(absPath, 'utf-8');
   const sf = ts.createSourceFile(absPath, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const rel = path.relative(process.cwd(), absPath);
+  const hits = [];
 
   const visit = (node) => {
     if (ts.isJsxText(node)) {
       const trimmed = node.text.replace(/\s+/g, ' ').trim();
       if (trimmed.length > 0 && !ALLOWED_RAW_SYMBOLS.test(trimmed)) {
         const pos = sf.getLineAndCharacterOfPosition(node.getStart(sf));
-        console.error(`[HARDCODED_JSX] ${rel}:${pos.line + 1} untranslated text: "${trimmed}"`);
-        failures++;
+        hits.push(`[HARDCODED_JSX] ${rel}:${pos.line + 1} untranslated text: "${trimmed}"`);
       }
     } else if (ts.isJsxAttribute(node)) {
       const attrName = node.name.getText(sf);
@@ -109,26 +130,49 @@ function scanStrictTsxFile(absPath) {
         const val = node.initializer.text.trim();
         if (val.length > 0 && !ALLOWED_RAW_SYMBOLS.test(val)) {
           const pos = sf.getLineAndCharacterOfPosition(node.getStart(sf));
-          console.error(`[HARDCODED_ATTR] ${rel}:${pos.line + 1} untranslated ${attrName}="${val}"`);
-          failures++;
+          hits.push(`[HARDCODED_ATTR] ${rel}:${pos.line + 1} untranslated ${attrName}="${val}"`);
         }
       }
     }
     ts.forEachChild(node, visit);
   };
   visit(sf);
+  return hits;
 }
 
-let astFilesChecked = 0;
+const strictCheckedSet = new Set();
 for (const dir of STRICT_AST_DIRS) {
-  if (!fs.existsSync(dir)) continue;
-  for (const entry of fs.readdirSync(dir)) {
-    if (entry.endsWith('.tsx')) {
-      scanStrictTsxFile(path.join(dir, entry));
-      astFilesChecked++;
-    }
+  for (const filePath of walkTsxFiles(dir)) {
+    strictCheckedSet.add(path.resolve(filePath));
   }
 }
+for (const filePath of STRICT_AST_FILES) {
+  if (fs.existsSync(filePath)) {
+    strictCheckedSet.add(path.resolve(filePath));
+  }
+}
+
+for (const filePath of [...strictCheckedSet].sort()) {
+  const hits = collectTsxViolations(filePath);
+  for (const h of hits) {
+    console.error(h);
+    failures++;
+  }
+}
+
+const allSrcTsx = walkTsxFiles(path.resolve(process.cwd(), 'src'));
+let legacyFilesWithHits = 0;
+let legacyHitsTotal = 0;
+for (const filePath of allSrcTsx) {
+  const abs = path.resolve(filePath);
+  if (strictCheckedSet.has(abs)) continue;
+  const hits = collectTsxViolations(abs);
+  if (hits.length > 0) {
+    legacyFilesWithHits++;
+    legacyHitsTotal += hits.length;
+  }
+}
+const astFilesChecked = strictCheckedSet.size;
 
 if (failures > 0) {
   console.error(`[audit-i18n] FAILED with ${failures} zero-leak i18n violations.`);
@@ -136,5 +180,5 @@ if (failures > 0) {
 }
 
 console.log(
-  `[audit-i18n] PASSED: ${files.length} locale files verified with 100% key parity (${baseSet.size} keys) & ${astFilesChecked} strict TSX AST files clean.`
+  `[audit-i18n] PASSED: ${files.length} locale files verified with 100% key parity (${baseSet.size} keys) & ${astFilesChecked} strict TSX AST files clean. (Legacy non-strict TSX: ${legacyHitsTotal} hits across ${legacyFilesWithHits} files)`
 );

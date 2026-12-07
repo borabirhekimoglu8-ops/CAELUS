@@ -5,7 +5,7 @@
 2. **%100 Küresel Kapsam (Global-First, Zero-Example):** Sistem hiçbir bölgeye, denize, ülkeye veya tekil kuruma sabitlenemez. Tüm varlıklar yalnızca uluslararası standart kimliklerle (`UN/LOCODE`, `IMO`, `MMSI`, `IHO Sea Area`, `ISO-3166`, `IACS`, bölgesel `PSC MoU`) dinamik olarak çözümlenir.
 3. **Tek Yerel Kaynak Omurgası:** Tarayıcı katmanı internete doğrudan çıkamaz. Tüm gerçek dünya verileri yerel `caelus_daemon` (`127.0.0.1:8787`) tarafından tek yerel veritabanına (`data/caelus_world.db` — SQLite WAL + FTS5 + Parquet) yazılır.
 4. **Hava Boşluğu Zırhı (Fail-Closed Air-Gap):** Varsayılan çalışma kipi `CAELUS_AIRGAP_STRICT=1` şeklindedir. Dış ağ çağrısı yalnızca operatör izni ve devre kesici onayıyla tetiklenir; ağ kesildiğinde son doğrulanmış gerçek dünya kaydı `TTL` durumuyla birlikte sunulur.
-5. **16 GB RAM Donanım Bütçesi:** `caelus_daemon` RSS tavanı `<= 512 MiB`, her WASM toplayıcı eklentisi bellek tavanı `<= 64 MiB`, toplam yerel AI çıkarımı iş bitiminde RAM'den tahliye (`evict`) edilecek şekilde tasarlanır.
+5. **16 GB RAM Donanım Bütçesi:** `caelus_daemon` WorkingSet tavanı `< 140 MiB` (`PrivateBytes < 100 MiB`), her WASM toplayıcı eklentisi bellek tavanı `<= 32 MiB`, toplam yerel çıkarım iş bitiminde RAM'den tahliye (`evict`) edilecek şekilde tasarlanır.
 
 ## 2. 4 KATMANLI OTONOM TOPLAMA MİMARİSİ (`caelus_collector`)
 Tüm 8 küresel denizcilik alanı (Limanlar, Gemiler, Rakipler, Satış Kanalları, Acenteler, Hinterlandlar, Müşteri Havuzları, Otoriteler & Mevzuatlar) şu 4 katmanla beslenir:

@@ -8,6 +8,7 @@
 //!   F*-verified SHA-256 (`libcrux-sha2`) and Ed25519 (`libcrux-ed25519`) signatures.
 //! - Persists zero-copy `rkyv` (`bytecheck`) records inside ACID `redb` tables.
 
+use crate::device_keystore::load_or_generate_csprng_bytes;
 use crate::{ed25519_verify_verified, verified_sha256, LibcruxVerifiedVault, VaultAeadAlgorithm};
 use caelus_core::diagnostics::ProvenanceEnvelope;
 use caelus_spark_gate::{spark_verify_imo, verify_imo_mod10_pure};
@@ -15,6 +16,7 @@ use redb::{Database, ReadableDatabase, ReadableTable, TableDefinition};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 const COMPANIES_TABLE: TableDefinition<&str, &[u8]> =
     TableDefinition::new("user_vault_companies_rkyv_v1");
@@ -404,7 +406,7 @@ pub struct EmptyStartFleetVault {
     root_dir: PathBuf,
     models_dir: PathBuf,
     usd_dir: PathBuf,
-    db: Database,
+    db: Arc<Database>,
     crypto: LibcruxVerifiedVault,
 }
 
@@ -418,8 +420,24 @@ impl EmptyStartFleetVault {
         fs::create_dir_all(&usd_dir).map_err(|e| FleetVaultError::StorageIo(e.to_string()))?;
 
         let db_path = vault_root.join("fleet_index.redb");
-        let db =
-            Database::create(&db_path).map_err(|e| FleetVaultError::StorageIo(e.to_string()))?;
+        let db = Arc::new(
+            Database::create(&db_path).map_err(|e| FleetVaultError::StorageIo(e.to_string()))?,
+        );
+        Self::open_with_shared_db(vault_root, db, vault_secret)
+    }
+
+    /// Initializes an [`EmptyStartFleetVault`] handle backed by an already-open shared `Arc<Database>`
+    /// so daemon HTTP handlers and in-process MCP tools never double-open `fleet_index.redb`.
+    pub fn open_with_shared_db(
+        vault_root: &Path,
+        db: Arc<Database>,
+        vault_secret: &[u8],
+    ) -> Result<Self, FleetVaultError> {
+        let models_dir = vault_root.join("models");
+        let usd_dir = vault_root.join("usd");
+        fs::create_dir_all(&models_dir).map_err(|e| FleetVaultError::StorageIo(e.to_string()))?;
+        fs::create_dir_all(&usd_dir).map_err(|e| FleetVaultError::StorageIo(e.to_string()))?;
+
         let write_txn = db
             .begin_write()
             .map_err(|e| FleetVaultError::StorageIo(e.to_string()))?;
@@ -435,11 +453,12 @@ impl EmptyStartFleetVault {
             .commit()
             .map_err(|e| FleetVaultError::StorageIo(e.to_string()))?;
 
-        let master_digest = verified_sha256(vault_secret)
-            .map_err(|e| FleetVaultError::CryptoFailure(e.to_string()))?;
-        let crypto = LibcruxVerifiedVault::from_master_secret(
-            &master_digest,
-            b"CAELUS_USER_VAULT_FLEET_V1",
+        let salt_path = vault_root.join(".keystore").join("fleet_kdf.salt");
+        let salt_16 = load_or_generate_csprng_bytes::<16>(&salt_path)
+            .map_err(FleetVaultError::CryptoFailure)?;
+        let crypto = LibcruxVerifiedVault::from_passphrase_argon2id(
+            vault_secret,
+            &salt_16,
             None,
             VaultAeadAlgorithm::LibcruxChaCha20Poly1305,
         )
@@ -452,6 +471,12 @@ impl EmptyStartFleetVault {
             db,
             crypto,
         })
+    }
+
+    /// Returns a cloned handle to the underlying `Arc<Database>` for in-process sharing.
+    #[must_use]
+    pub fn shared_database(&self) -> Arc<Database> {
+        Arc::clone(&self.db)
     }
 
     #[must_use]

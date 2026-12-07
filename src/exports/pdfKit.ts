@@ -1,5 +1,4 @@
-import { PDFDocument, rgb, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib';
-import fontkit from '@pdf-lib/fontkit';
+import type { PDFDocument, PDFFont, PDFImage, PDFPage } from 'pdf-lib';
 import { CAELUS_LOGO_ASPECT, caelusLogoPngBytes } from '../brand/caelusLogo';
 import regularUrl from 'dejavu-fonts-ttf/ttf/DejaVuSans.ttf?url';
 import boldUrl from 'dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf?url';
@@ -35,11 +34,19 @@ const MARGIN = 42;
 const HEADER_H = 54;
 const FOOTER_H = 34;
 
-const INK = rgb(0.07, 0.1, 0.16);
-const MUTED = rgb(0.38, 0.42, 0.47);
-const LINE = rgb(0.82, 0.84, 0.87);
-const BRAND = rgb(0.047, 0.325, 0.608);
-const BRASS = rgb(0.58, 0.47, 0.27);
+const INK_RGB = [0.07, 0.1, 0.16] as const;
+const MUTED_RGB = [0.38, 0.42, 0.47] as const;
+const LINE_RGB = [0.82, 0.84, 0.87] as const;
+const BRAND_RGB = [0.047, 0.325, 0.608] as const;
+const BRASS_RGB = [0.58, 0.47, 0.27] as const;
+
+type ColorFactory = (r: number, g: number, b: number) => any;
+let rgbFn: ColorFactory = (r, g, b) => ({ type: 'RGB', red: r, green: g, blue: b });
+const INK = () => rgbFn(...INK_RGB);
+const MUTED = () => rgbFn(...MUTED_RGB);
+const LINE = () => rgbFn(...LINE_RGB);
+const BRAND = () => rgbFn(...BRAND_RGB);
+const BRASS = () => rgbFn(...BRASS_RGB);
 
 export interface PdfTable {
   headers: readonly string[];
@@ -86,6 +93,12 @@ export class CaelusPdf {
   }
 
   static async create(opts: CaelusPdfOptions): Promise<CaelusPdf> {
+    const [{ PDFDocument, rgb }, fontkitMod] = await Promise.all([
+      import('pdf-lib'),
+      import('@pdf-lib/fontkit'),
+    ]);
+    rgbFn = rgb;
+    const fontkit: any = (fontkitMod as any).default ?? fontkitMod;
     const doc = await PDFDocument.create();
     doc.registerFontkit(fontkit);
     const fonts = opts.fonts ?? (await (opts.fontLoader ?? browserFontLoader)());
@@ -122,13 +135,13 @@ export class CaelusPdf {
       y: PAGE_H - MARGIN - 6,
       size: 8.5,
       font: this.regular,
-      color: MUTED,
+      color: MUTED(),
     });
     this.page.drawLine({
       start: { x: MARGIN, y: PAGE_H - MARGIN - logoH + 1 },
       end: { x: PAGE_W - MARGIN, y: PAGE_H - MARGIN - logoH + 1 },
       thickness: 0.6,
-      color: LINE,
+      color: LINE(),
     });
     this.y = PAGE_H - MARGIN - HEADER_H;
   }
@@ -176,12 +189,18 @@ export class CaelusPdf {
   }
 
   title(text: string, subtitle?: string): void {
-    this.ensure(60);
-    this.page.drawText(text, { x: MARGIN, y: this.y - 18, size: 20, font: this.bold, color: INK });
-    this.y -= 26;
+    const maxW = PAGE_W - 2 * MARGIN;
+    const titleLines = this.wrap(text, this.bold, 20, maxW);
+    this.ensure(titleLines.length * 24 + (subtitle ? 26 : 12));
+    for (const l of titleLines) {
+      this.page.drawText(l, { x: MARGIN, y: this.y - 18, size: 20, font: this.bold, color: INK() });
+      this.y -= 24;
+    }
+    this.y -= 4;
     if (subtitle) {
-      for (const l of this.wrap(subtitle, this.regular, 10, PAGE_W - 2 * MARGIN)) {
-        this.page.drawText(l, { x: MARGIN, y: this.y - 10, size: 10, font: this.regular, color: MUTED });
+      for (const l of this.wrap(subtitle, this.regular, 10, maxW)) {
+        this.ensure(16);
+        this.page.drawText(l, { x: MARGIN, y: this.y - 10, size: 10, font: this.regular, color: MUTED() });
         this.y -= 14;
       }
     }
@@ -189,15 +208,20 @@ export class CaelusPdf {
   }
 
   heading(text: string): void {
-    this.ensure(34);
+    const maxW = PAGE_W - 2 * MARGIN;
+    const lines = this.wrap(text, this.bold, 13, maxW);
+    this.ensure(lines.length * 16 + 18);
     this.y -= 8;
-    this.page.drawText(text, { x: MARGIN, y: this.y - 12, size: 13, font: this.bold, color: BRAND });
-    this.y -= 20;
+    for (const l of lines) {
+      this.page.drawText(l, { x: MARGIN, y: this.y - 12, size: 13, font: this.bold, color: BRAND() });
+      this.y -= 16;
+    }
+    this.y -= 4;
     this.page.drawLine({
       start: { x: MARGIN, y: this.y + 2 },
       end: { x: PAGE_W - MARGIN, y: this.y + 2 },
       thickness: 0.5,
-      color: LINE,
+      color: LINE(),
     });
     this.y -= 6;
   }
@@ -213,7 +237,7 @@ export class CaelusPdf {
         y: this.y - size,
         size,
         font,
-        color: opts?.muted ? MUTED : INK,
+        color: opts?.muted ? MUTED() : INK(),
       });
       this.y -= size + 4;
     }
@@ -233,7 +257,7 @@ export class CaelusPdf {
           y: this.y - 40,
           width: w,
           height: 40,
-          borderColor: LINE,
+          borderColor: LINE(),
           borderWidth: 0.7,
         });
         this.page.drawText(k.labelTr, {
@@ -241,7 +265,7 @@ export class CaelusPdf {
           y: this.y - 14,
           size: 8,
           font: this.regular,
-          color: MUTED,
+          color: MUTED(),
           maxWidth: w - 16,
         });
         let vs = 13;
@@ -251,7 +275,7 @@ export class CaelusPdf {
           y: this.y - 32,
           size: vs,
           font: this.bold,
-          color: INK,
+          color: INK(),
         });
       });
       this.y -= 48;
@@ -261,36 +285,49 @@ export class CaelusPdf {
 
   keyValues(items: readonly { labelTr: string; valueText: string }[]): void {
     const labelW = 170;
+    const valMaxW = PAGE_W - 2 * MARGIN - labelW;
     for (const it of items) {
-      const lines = this.wrap(it.valueText, this.regular, 9.5, PAGE_W - 2 * MARGIN - labelW);
-      this.ensure(lines.length * 13 + 4);
-      this.page.drawText(it.labelTr, { x: MARGIN, y: this.y - 10, size: 9.5, font: this.regular, color: MUTED });
-      lines.forEach((l, i) => {
+      const labelLines = this.wrap(it.labelTr, this.regular, 9.5, labelW - 8);
+      const valLines = this.wrap(it.valueText, this.regular, 9.5, valMaxW);
+      const rowLines = Math.max(1, labelLines.length, valLines.length);
+      this.ensure(rowLines * 13 + 4);
+      labelLines.forEach((l, i) => {
+        this.page.drawText(l, {
+          x: MARGIN,
+          y: this.y - 10 - i * 13,
+          size: 9.5,
+          font: this.regular,
+          color: MUTED(),
+        });
+      });
+      valLines.forEach((l, i) => {
         this.page.drawText(l, {
           x: MARGIN + labelW,
           y: this.y - 10 - i * 13,
           size: 9.5,
           font: this.regular,
-          color: INK,
+          color: INK(),
         });
       });
-      this.y -= lines.length * 13 + 3;
+      this.y -= rowLines * 13 + 3;
     }
     this.y -= 4;
   }
 
   table(t: PdfTable): void {
+    if (!t.headers || t.headers.length === 0) return;
     const size = t.fontSize ?? 8.5;
     const total = PAGE_W - 2 * MARGIN;
     const raw = t.widths ?? t.headers.map(() => 1);
-    const sum = raw.reduce((a, b) => a + b, 0);
+    const sum = raw.reduce((a, b) => a + b, 0) || 1;
     const widths = raw.map((r) => (r / sum) * total);
     const numeric = new Set(t.numericColumns ?? []);
     const pad = 4;
     const drawRow = (cells: readonly string[], isHeader: boolean) => {
+      if (cells.length === 0) return;
       const font = isHeader ? this.bold : this.regular;
-      const wrapped = cells.map((c, i) => this.wrap(c, font, size, widths[i] - 2 * pad));
-      const rows = Math.max(...wrapped.map((w) => w.length));
+      const wrapped = cells.map((c, i) => this.wrap(c, font, size, Math.max(16, (widths[i] ?? 40) - 2 * pad)));
+      const rows = Math.max(1, ...wrapped.map((w) => w.length));
       const h = rows * (size + 3) + 6;
       this.ensure(h);
       if (isHeader) {
@@ -299,29 +336,30 @@ export class CaelusPdf {
           y: this.y - h,
           width: total,
           height: h,
-          color: rgb(0.94, 0.95, 0.97),
+          color: rgbFn(0.94, 0.95, 0.97),
         });
       }
       let x = MARGIN;
       wrapped.forEach((lines, i) => {
         lines.forEach((l, li) => {
           const lw = font.widthOfTextAtSize(l, size);
-          const tx = numeric.has(i) ? x + widths[i] - pad - lw : x + pad;
+          const colW = widths[i] ?? 40;
+          const tx = numeric.has(i) ? x + colW - pad - lw : x + pad;
           this.page.drawText(l, {
             x: tx,
             y: this.y - size - 3 - li * (size + 3),
             size,
             font,
-            color: INK,
+            color: INK(),
           });
         });
-        x += widths[i];
+        x += widths[i] ?? 40;
       });
       this.page.drawLine({
         start: { x: MARGIN, y: this.y - h },
         end: { x: MARGIN + total, y: this.y - h },
         thickness: 0.4,
-        color: LINE,
+        color: LINE(),
       });
       this.y -= h;
     };
@@ -351,14 +389,14 @@ export class CaelusPdf {
         start: { x: MARGIN, y: MARGIN + 14 },
         end: { x: PAGE_W - MARGIN, y: MARGIN + 14 },
         thickness: 0.5,
-        color: LINE,
+        color: LINE(),
       });
       p.drawText(`${footer} · ${stamp}`, {
         x: MARGIN,
         y: MARGIN,
         size: 7.5,
         font: this.regular,
-        color: BRASS,
+        color: BRASS(),
       });
       const label = `Sayfa ${i + 1} / ${total}`;
       const lw = this.regular.widthOfTextAtSize(label, 7.5);
@@ -367,7 +405,7 @@ export class CaelusPdf {
         y: MARGIN,
         size: 7.5,
         font: this.regular,
-        color: MUTED,
+        color: MUTED(),
       });
     });
     return this.doc.save();

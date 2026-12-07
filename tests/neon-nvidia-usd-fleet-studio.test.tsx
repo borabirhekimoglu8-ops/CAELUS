@@ -1,8 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { I18nProvider, formatFluent, formatCaelusDiagnostic, BCP47_LOCALES } from '../src/i18n';
 import { runFluentCompletenessGate } from '../src/i18n/i18n_completeness_gate';
 import { FleetStudioView } from '../src/views/FleetStudio';

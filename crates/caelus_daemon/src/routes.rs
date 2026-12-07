@@ -1,0 +1,831 @@
+//! CAELUS Daemon HTTP, SSE, WebSocket, MCP JSON-RPC, OpenAPI v1, and Zero-Copy Arrow IPC Routes.
+
+use crate::agencies_sof::{
+    validate_outbound_https_url_ssrf_safe, AgencyListQuery, BatchIngestRequest, CreateSofInput,
+    RemoteDirectoryHarvestRequest,
+};
+use crate::auth::bearer_auth_middleware;
+use crate::carbon_gates::evaluate_memory_gate;
+use crate::cors::attach_pna_and_cors;
+use crate::db::VaultIngestRequest;
+use crate::fleet_api::{
+    create_company_handler, forge_glb_handler, get_vessel_model_asset_handler,
+    list_companies_handler, list_vessels_handler, rapids_status_handler, register_vessel_handler,
+};
+use crate::jcs::jcs_sha256_seal;
+use crate::mcp::{self, handle_mcp_rpc, McpRequest};
+use crate::state::{
+    persist_scenarios_disk, register_empirical_corridor_scenarios_if_absent, AirgapToggleRequest,
+    AppState, HealthResponse, M38Query, OcrManifestSubmission, PortMatrixQuery, ScorecardQuery,
+    SearchParams, SofExportQuery, SofListQuery, SpatialIntentSubmission,
+};
+use axum::{
+    extract::{
+        ws::{Message, WebSocket, WebSocketUpgrade},
+        Path as AxumPath, Query, State,
+    },
+    http::{header, HeaderMap, HeaderValue, StatusCode},
+    middleware,
+    response::{
+        sse::{Event as SseEvent, KeepAlive, Sse},
+        IntoResponse, Response,
+    },
+    routing::{get, post},
+    Json, Router,
+};
+use caelus_assistant::{
+    evaluate_governed_action, generate_official_correspondence, inject_ocr_manifest_on_device,
+    process_local_voice_command, query_port_facility_matrix, CorrespondenceParams,
+    LocalVoiceCommandInput,
+};
+use caelus_core::z3_maritime_gates::ExportMode;
+use caelus_daemon_core::coalesced_snapshot::build_coalesced_snapshot;
+use caelus_daemon_core::m38_contracts::{
+    apply_m31_redaction, scan_m38_contracts_dir, M38ModuleSnapshot,
+};
+use caelus_daemon_core::m45_voyages::{scan_m45_voyages_dir, PlannedCorridorScenario};
+use caelus_hybrid_db::pier_crdt::PierSyncPacket;
+use futures_util::stream;
+use secrecy::ExposeSecret;
+use serde_json::{json, Value};
+use std::convert::Infallible;
+use std::sync::Arc;
+use tokio::sync::broadcast;
+
+const ARROW_IPC_MIME: &str = "application/vnd.apache.arrow.stream";
+
+pub(crate) fn build_daemon_router(state: Arc<AppState>) -> Router {
+    attach_pna_and_cors(
+        Router::new()
+            // Core V4.0 + CARBON Coalesced Spine endpoints
+            .route("/api/health", get(health_handler))
+            .route("/api/v1/snapshot", get(coalesced_snapshot_handler))
+            .route("/api/sse", get(sse_handler))
+            .route("/api/v1/inbox/m38", get(m38_contracts_handler))
+            .route("/api/v1/inbox/m45", get(m45_voyages_handler))
+            .route(
+                "/api/v1/scenarios",
+                get(list_scenarios_handler).post(upsert_scenario_handler),
+            )
+            .route("/api/v1/crdt/sync", post(crdt_sync_handler))
+            .route("/api/airgap", post(airgap_handler))
+            .route("/api/vault/ingest", post(ingest_handler))
+            .route("/api/search", get(search_handler))
+            .route("/api/stream", get(ws_handler))
+            .route("/mcp", post(mcp_handler))
+            // Empty-Start Fleet Vault & Adaptive Photo-to-GLB / OpenUSD Forge endpoints
+            .route(
+                "/api/fleet/companies",
+                get(list_companies_handler).post(create_company_handler),
+            )
+            .route("/api/fleet/forge-glb", post(forge_glb_handler))
+            .route(
+                "/api/fleet/vessels",
+                get(list_vessels_handler).post(register_vessel_handler),
+            )
+            .route(
+                "/api/fleet/models/{asset}",
+                get(get_vessel_model_asset_handler),
+            )
+            .route("/api/lakehouse/rapids-status", get(rapids_status_handler))
+            // OpenAPI 3.1.0 Global Agencies & BIMCO SOF endpoints
+            .route("/api/v1/agencies", get(v1_list_agencies_handler))
+            .route("/api/v1/agencies/ingest", post(v1_ingest_agencies_handler))
+            .route(
+                "/api/v1/agencies/harvest",
+                post(v1_harvest_agencies_handler),
+            )
+            .route(
+                "/api/v1/agencies/{agency_id}/scorecard",
+                get(v1_agency_scorecard_handler),
+            )
+            .route(
+                "/api/v1/sof",
+                get(v1_list_sof_handler).post(v1_create_sof_handler),
+            )
+            .route("/api/v1/sof/{sof_id}/export", get(v1_export_sof_handler))
+            .route("/api/v1/invariants", get(v1_invariants_handler))
+            .route("/api/v1/memory-gate", get(v1_memory_gate_handler))
+            // Apache Arrow Zero-Copy IPC Contract Streams (`contracts/ipc_arrow_contract.json`)
+            .route(
+                "/api/v1/ipc/vessel_state_4d",
+                get(ipc_vessel_state_4d_handler),
+            )
+            .route(
+                "/api/v1/ipc/port_hierarchy_node",
+                get(ipc_port_hierarchy_handler),
+            )
+            .route(
+                "/api/v1/ipc/assistant_spatial_intent",
+                post(ipc_assistant_spatial_intent_handler),
+            )
+            // Assistant Reasoning & Governance endpoints
+            .route(
+                "/api/v1/assistant/port-matrix",
+                get(assistant_port_matrix_handler),
+            )
+            .route(
+                "/api/v1/assistant/ocr-manifest",
+                post(assistant_ocr_handler),
+            )
+            .route("/api/v1/assistant/voice", post(assistant_voice_handler))
+            .route(
+                "/api/v1/assistant/correspondence",
+                post(assistant_correspondence_handler),
+            )
+            .layer(middleware::from_fn_with_state(
+                Arc::clone(&state),
+                bearer_auth_middleware,
+            ))
+            .with_state(state),
+    )
+}
+
+fn arrow_ipc_response(ipc_bytes: Vec<u8>) -> Response {
+    let mut resp = (StatusCode::OK, ipc_bytes).into_response();
+    resp.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static(ARROW_IPC_MIME),
+    );
+    resp
+}
+
+fn json_with_etag_response(req_headers: &HeaderMap, value: &Value) -> Response {
+    let Ok((jcs_body, sha)) = jcs_sha256_seal(value) else {
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({ "error": "JCS serialization failed" })),
+        )
+            .into_response();
+    };
+    let etag_val = format!("\"sha256-{}\"", sha);
+
+    if let Some(if_none_match) = req_headers.get(header::IF_NONE_MATCH) {
+        if let Ok(raw_hdr) = if_none_match.to_str() {
+            if raw_hdr
+                .split(',')
+                .any(|cand| cand.trim() == etag_val || cand.trim() == "*")
+            {
+                let mut resp = StatusCode::NOT_MODIFIED.into_response();
+                if let Ok(hv) = HeaderValue::from_str(&etag_val) {
+                    resp.headers_mut().insert(header::ETAG, hv);
+                }
+                return resp;
+            }
+        }
+    }
+
+    let mut resp = (StatusCode::OK, jcs_body).into_response();
+    resp.headers_mut().insert(
+        header::CONTENT_TYPE,
+        HeaderValue::from_static("application/json; charset=utf-8"),
+    );
+    if let Ok(hv) = HeaderValue::from_str(&etag_val) {
+        resp.headers_mut().insert(header::ETAG, hv);
+    }
+    resp
+}
+
+fn error_response(code: u16, msg: String) -> Response {
+    let status = StatusCode::from_u16(code).unwrap_or(StatusCode::BAD_REQUEST);
+    (status, Json(json!({ "error": msg }))).into_response()
+}
+
+// ─────────────────────── Arrow IPC & Assistant Handlers ───────────────────────
+
+async fn ipc_vessel_state_4d_handler(State(state): State<Arc<AppState>>) -> Response {
+    let Ok(guard) = state.hybrid.lock() else {
+        return error_response(500, "hybrid kernel mutex poisoned".to_string());
+    };
+    match guard.duckdb.export_hot_vessel_state_4d_ipc() {
+        Ok(bytes) => arrow_ipc_response(bytes),
+        Err(e) => error_response(500, e),
+    }
+}
+
+async fn ipc_port_hierarchy_handler(State(state): State<Arc<AppState>>) -> Response {
+    let Ok(guard) = state.hybrid.lock() else {
+        return error_response(500, "hybrid kernel mutex poisoned".to_string());
+    };
+    match guard.export_port_hierarchy_ipc() {
+        Ok(bytes) => arrow_ipc_response(bytes),
+        Err(e) => error_response(500, e),
+    }
+}
+
+async fn ipc_assistant_spatial_intent_handler(
+    State(state): State<Arc<AppState>>,
+    Json(sub): Json<SpatialIntentSubmission>,
+) -> Response {
+    let Ok(mut guard) = state.hybrid.lock() else {
+        return error_response(500, "hybrid kernel mutex poisoned".to_string());
+    };
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    match evaluate_governed_action(
+        &mut guard,
+        sub.actor_role,
+        sub.action_type,
+        sub.proposal,
+        now_ms,
+    ) {
+        Ok(env) => match env.to_arrow_ipc_bytes(
+            sub.target_time_start_ms,
+            sub.target_time_end_ms,
+            sub.payload_json,
+        ) {
+            Ok(ipc) => arrow_ipc_response(ipc),
+            Err(e) => error_response(500, e.to_string()),
+        },
+        Err(e) => error_response(403, e.to_string()),
+    }
+}
+
+async fn assistant_port_matrix_handler(
+    State(state): State<Arc<AppState>>,
+    Query(q): Query<PortMatrixQuery>,
+) -> Response {
+    let Ok(guard) = state.hybrid.lock() else {
+        return error_response(500, "hybrid kernel mutex poisoned".to_string());
+    };
+    let rows = query_port_facility_matrix(
+        &guard,
+        q.country_iso2.as_deref(),
+        q.un_locode.as_deref(),
+        q.min_draft_m,
+    );
+    (
+        StatusCode::OK,
+        Json(json!({ "rows": rows, "count": rows.len() })),
+    )
+        .into_response()
+}
+
+async fn assistant_ocr_handler(
+    State(state): State<Arc<AppState>>,
+    Json(sub): Json<OcrManifestSubmission>,
+) -> Response {
+    let Ok(mut guard) = state.hybrid.lock() else {
+        return error_response(500, "hybrid kernel mutex poisoned".to_string());
+    };
+    let now_ms = chrono::Utc::now().timestamp_millis();
+    match inject_ocr_manifest_on_device(&mut guard, &sub.ocr_raw_text, now_ms) {
+        Ok(manifest) => (StatusCode::CREATED, Json(manifest)).into_response(),
+        Err(e) => error_response(422, e),
+    }
+}
+
+async fn assistant_voice_handler(Json(input): Json<LocalVoiceCommandInput>) -> Response {
+    let out = process_local_voice_command(&input);
+    (StatusCode::OK, Json(out)).into_response()
+}
+
+async fn assistant_correspondence_handler(
+    State(state): State<Arc<AppState>>,
+    Json(params): Json<CorrespondenceParams>,
+) -> Response {
+    let Ok(guard) = state.hybrid.lock() else {
+        return error_response(500, "hybrid kernel mutex poisoned".to_string());
+    };
+    match generate_official_correspondence(&guard, &params) {
+        Ok(doc) => (StatusCode::OK, Json(doc)).into_response(),
+        Err(e) => error_response(422, e),
+    }
+}
+
+async fn v1_memory_gate_handler() -> Response {
+    match evaluate_memory_gate() {
+        Ok(rep) => {
+            let status = if rep.passed {
+                StatusCode::OK
+            } else {
+                StatusCode::CONFLICT
+            };
+            (status, Json(rep)).into_response()
+        }
+        Err(e) => error_response(500, e),
+    }
+}
+
+// ─────────────────────────── OpenAPI v1 Handlers ───────────────────────────
+
+async fn v1_list_agencies_handler(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Query(query): Query<AgencyListQuery>,
+) -> Response {
+    match state.db.query_agencies(query) {
+        Ok(res) => {
+            let val = serde_json::to_value(&res).unwrap_or_else(|_| json!({ "items": [] }));
+            json_with_etag_response(&headers, &val)
+        }
+        Err((code, msg)) => error_response(code, msg),
+    }
+}
+
+async fn v1_ingest_agencies_handler(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<Value>,
+) -> Response {
+    let items: Vec<Value> =
+        if let Ok(batch) = serde_json::from_value::<BatchIngestRequest>(body.clone()) {
+            batch.records
+        } else if let Some(arr) = body.as_array() {
+            arr.clone()
+        } else {
+            vec![body]
+        };
+
+    let total = items.len();
+    let report = state.db.ingest_agencies_batch(items, &state.dlq_dir);
+
+    if total == 1 && report.accepted_count == 0 {
+        return (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            Json(serde_json::to_value(&report).unwrap_or_default()),
+        )
+            .into_response();
+    }
+
+    let status = if report.accepted_count > 0 {
+        StatusCode::CREATED
+    } else {
+        StatusCode::OK
+    };
+    (
+        status,
+        Json(serde_json::to_value(&report).unwrap_or_default()),
+    )
+        .into_response()
+}
+
+async fn v1_harvest_agencies_handler(
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<RemoteDirectoryHarvestRequest>,
+) -> Response {
+    let airgap = state.wasm.is_airgap_strict();
+    match state
+        .db
+        .harvest_remote_directory(req, airgap, &state.dlq_dir)
+        .await
+    {
+        Ok(val) => (StatusCode::OK, Json(val)).into_response(),
+        Err((code, msg)) => error_response(code, msg),
+    }
+}
+
+async fn v1_agency_scorecard_handler(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    AxumPath(agency_id): AxumPath<String>,
+    Query(q): Query<ScorecardQuery>,
+) -> Response {
+    match state
+        .db
+        .get_agency_scorecard(&agency_id, q.unlocode.as_deref())
+    {
+        Ok(Some(card)) => {
+            let val = serde_json::to_value(&card).unwrap_or_default();
+            json_with_etag_response(&headers, &val)
+        }
+        Ok(None) => error_response(404, format!("AGENCY_NOT_FOUND: {agency_id}")),
+        Err((code, msg)) => error_response(code, msg),
+    }
+}
+
+async fn v1_list_sof_handler(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Query(q): Query<SofListQuery>,
+) -> Response {
+    match state
+        .db
+        .list_sof_records(q.vessel_imo.as_deref(), q.unlocode.as_deref())
+    {
+        Ok(items) => {
+            let val = json!({ "items": items, "count": items.len() });
+            json_with_etag_response(&headers, &val)
+        }
+        Err((code, msg)) => error_response(code, msg),
+    }
+}
+
+async fn v1_create_sof_handler(
+    State(state): State<Arc<AppState>>,
+    Json(input): Json<CreateSofInput>,
+) -> Response {
+    match state.db.create_and_seal_sof(input) {
+        Ok(created) => {
+            let val = serde_json::to_value(&created).unwrap_or_default();
+            let (jcs_body, sha) = jcs_sha256_seal(&val)
+                .unwrap_or_else(|_| (val.to_string(), created.sha256_seal.clone()));
+            let mut resp = (StatusCode::CREATED, jcs_body).into_response();
+            resp.headers_mut().insert(
+                header::CONTENT_TYPE,
+                HeaderValue::from_static("application/json; charset=utf-8"),
+            );
+            if let Ok(hv) = HeaderValue::from_str(&format!("\"sha256-{}\"", sha)) {
+                resp.headers_mut().insert(header::ETAG, hv);
+            }
+            resp
+        }
+        Err((code, msg)) => error_response(code, msg),
+    }
+}
+
+async fn v1_export_sof_handler(
+    State(state): State<Arc<AppState>>,
+    AxumPath(sof_id): AxumPath<String>,
+    Query(q): Query<SofExportQuery>,
+) -> Response {
+    let Some(ref fmt) = q.format else {
+        return error_response(
+            400,
+            "MISSING_FORMAT: query parameter 'format' (csv|json) is required".to_string(),
+        );
+    };
+    match state.db.export_sof_record(&sof_id, fmt) {
+        Ok(Some((content_type, payload))) => {
+            let ext = if fmt.eq_ignore_ascii_case("csv") {
+                "csv"
+            } else {
+                "jcs.json"
+            };
+            let mut resp = (StatusCode::OK, payload).into_response();
+            if let Ok(ct) = HeaderValue::from_str(&content_type) {
+                resp.headers_mut().insert(header::CONTENT_TYPE, ct);
+            }
+            if let Ok(cd) =
+                HeaderValue::from_str(&format!("attachment; filename=\"sof_{sof_id}.{ext}\""))
+            {
+                resp.headers_mut().insert(header::CONTENT_DISPOSITION, cd);
+            }
+            resp
+        }
+        Ok(None) => error_response(404, format!("SOF_NOT_FOUND: {sof_id}")),
+        Err((code, msg)) => error_response(code, msg),
+    }
+}
+
+async fn v1_invariants_handler(State(state): State<Arc<AppState>>) -> Response {
+    match state.db.verify_carbon_invariants() {
+        Ok(report) => {
+            let status = if report.ok {
+                StatusCode::OK
+            } else {
+                StatusCode::CONFLICT
+            };
+            (status, Json(report)).into_response()
+        }
+        Err(e) => error_response(500, e),
+    }
+}
+
+// ─────────────────────────── Core V4.0 Handlers ───────────────────────────
+
+async fn health_handler(State(state): State<Arc<AppState>>) -> Json<HealthResponse> {
+    let now_iso = chrono::Utc::now().to_rfc3339();
+    let (ws_mib, priv_mib) = evaluate_memory_gate()
+        .map(|m| (m.working_set_mib, m.private_bytes_mib))
+        .unwrap_or((0.0, 0.0));
+    let vault_head = state
+        .crypto_vault
+        .lock()
+        .map(|v| v.head_blake3())
+        .unwrap_or_default();
+    let crdt_root = state
+        .pier_crdt
+        .lock()
+        .map(|c| c.blake3_root_hex())
+        .unwrap_or_default();
+    let m38 = scan_m38_contracts_dir(&state.inbox_dir.join("contracts"), &now_iso);
+    let m45_scenarios = state
+        .scenarios
+        .lock()
+        .map(|s| s.clone())
+        .unwrap_or_default();
+    let m45 = scan_m45_voyages_dir(&state.inbox_dir.join("voyages"), &m45_scenarios, &now_iso);
+
+    Json(HealthResponse {
+        status: "OK",
+        version: "0.4.0",
+        branch: "feat/carbon-deterministic-core",
+        airgap_strict: state.wasm.is_airgap_strict(),
+        verified_records: state.db.record_count(),
+        working_set_mib: ws_mib,
+        private_bytes_mib: priv_mib,
+        vault_head_blake3: vault_head,
+        crdt_root_blake3: crdt_root,
+        m38_contracts_available: m38.contracts.is_some(),
+        m45_voyages_available: m45.rows.is_some(),
+        inbox_dir: state.inbox_dir.display().to_string(),
+        timestamp_utc: now_iso,
+    })
+}
+
+async fn coalesced_snapshot_handler(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> Response {
+    let now_iso = chrono::Utc::now().to_rfc3339();
+    let vault_head = state
+        .crypto_vault
+        .lock()
+        .map(|v| v.head_blake3())
+        .unwrap_or_default();
+    let scenarios = state
+        .scenarios
+        .lock()
+        .map(|s| s.clone())
+        .unwrap_or_default();
+    let Ok(crdt_guard) = state.pier_crdt.lock() else {
+        return error_response(500, "CRDT_MUTEX_POISONED".to_string());
+    };
+    let snap = build_coalesced_snapshot(
+        &state.inbox_dir,
+        &crdt_guard,
+        &scenarios,
+        &vault_head,
+        state.wasm.is_airgap_strict(),
+        &now_iso,
+    );
+    drop(crdt_guard);
+    let val = serde_json::to_value(&snap).unwrap_or_default();
+    json_with_etag_response(&headers, &val)
+}
+
+async fn m38_contracts_handler(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+    Query(q): Query<M38Query>,
+) -> Response {
+    let now_iso = chrono::Utc::now().to_rfc3339();
+    let mut snap: M38ModuleSnapshot =
+        scan_m38_contracts_dir(&state.inbox_dir.join("contracts"), &now_iso);
+    if q.export_mode
+        .as_deref()
+        .is_some_and(|m| m.eq_ignore_ascii_case("AUTHORITY_TECHNICAL"))
+    {
+        if let Some(ref mut items) = snap.contracts {
+            for item in items.iter_mut() {
+                let (redacted, _) = apply_m31_redaction(item, ExportMode::AuthorityTechnical);
+                *item = redacted;
+            }
+        }
+    }
+    let val = serde_json::to_value(&snap).unwrap_or_default();
+    json_with_etag_response(&headers, &val)
+}
+
+async fn m45_voyages_handler(State(state): State<Arc<AppState>>, headers: HeaderMap) -> Response {
+    let now_iso = chrono::Utc::now().to_rfc3339();
+    let mut scenarios = state
+        .scenarios
+        .lock()
+        .map(|s| s.clone())
+        .unwrap_or_default();
+    let first_pass = scan_m45_voyages_dir(&state.inbox_dir.join("voyages"), &scenarios, &now_iso);
+    if let Some(ref rows) = first_pass.rows {
+        let before_len = scenarios.len();
+        register_empirical_corridor_scenarios_if_absent(rows, &mut scenarios);
+        if scenarios.len() != before_len {
+            if let Ok(mut sguard) = state.scenarios.lock() {
+                register_empirical_corridor_scenarios_if_absent(rows, &mut sguard);
+            }
+        }
+    }
+    let snap = scan_m45_voyages_dir(&state.inbox_dir.join("voyages"), &scenarios, &now_iso);
+    let val = serde_json::to_value(&snap).unwrap_or_default();
+    json_with_etag_response(&headers, &val)
+}
+
+async fn list_scenarios_handler(
+    State(state): State<Arc<AppState>>,
+    headers: HeaderMap,
+) -> Response {
+    let list: Vec<PlannedCorridorScenario> = state
+        .scenarios
+        .lock()
+        .map(|s| s.values().cloned().collect())
+        .unwrap_or_default();
+    let val = json!({ "items": list, "count": list.len() });
+    json_with_etag_response(&headers, &val)
+}
+
+async fn upsert_scenario_handler(
+    State(state): State<Arc<AppState>>,
+    Json(scn): Json<PlannedCorridorScenario>,
+) -> Response {
+    if scn.scenario_id.trim().is_empty()
+        || !scn.planned_duration_min.is_finite()
+        || scn.planned_duration_min <= 0.0
+        || !scn.planned_fuel_mt.is_finite()
+        || scn.planned_fuel_mt < 0.0
+    {
+        return error_response(400, "INVALID_M45_SCENARIO_PARAMETERS".to_string());
+    }
+    let Ok(mut sguard) = state.scenarios.lock() else {
+        return error_response(500, "SCENARIOS_MUTEX_POISONED".to_string());
+    };
+    sguard.insert(scn.scenario_id.clone(), scn.clone());
+    let _ = persist_scenarios_disk(&state.data_dir, &sguard);
+    drop(sguard);
+    (StatusCode::CREATED, Json(json!(scn))).into_response()
+}
+
+async fn crdt_sync_handler(
+    State(state): State<Arc<AppState>>,
+    Json(inbound): Json<PierSyncPacket>,
+) -> Response {
+    let Ok(mut crdt_guard) = state.pier_crdt.lock() else {
+        return error_response(500, "CRDT_MUTEX_POISONED".to_string());
+    };
+    match crdt_guard.merge_sync_packet(&inbound) {
+        Ok(updated_count) => {
+            let outbound = crdt_guard.export_sync_packet();
+            let root = crdt_guard.blake3_root_hex();
+            drop(crdt_guard);
+            let _ = state.events_tx.send(
+                json!({
+                    "type": "CRDT_PIER_MERGED",
+                    "origin_pier_id": inbound.origin_pier_id,
+                    "updated_entries": updated_count,
+                    "crdt_root_blake3": root,
+                })
+                .to_string(),
+            );
+            (
+                StatusCode::OK,
+                Json(json!({
+                    "updatedEntries": updated_count,
+                    "crdtRootBlake3": root,
+                    "syncPacket": outbound,
+                })),
+            )
+                .into_response()
+        }
+        Err(e) => error_response(422, e),
+    }
+}
+
+async fn sse_handler(
+    State(state): State<Arc<AppState>>,
+) -> Sse<impl futures_util::Stream<Item = Result<SseEvent, Infallible>>> {
+    let now_iso = chrono::Utc::now().to_rfc3339();
+    let initial_json = {
+        let vault_head = state
+            .crypto_vault
+            .lock()
+            .map(|v| v.head_blake3())
+            .unwrap_or_default();
+        let scenarios = state
+            .scenarios
+            .lock()
+            .map(|s| s.clone())
+            .unwrap_or_default();
+        if let Ok(crdt_guard) = state.pier_crdt.lock() {
+            let snap = build_coalesced_snapshot(
+                &state.inbox_dir,
+                &crdt_guard,
+                &scenarios,
+                &vault_head,
+                state.wasm.is_airgap_strict(),
+                &now_iso,
+            );
+            serde_json::to_string(&snap).unwrap_or_else(|_| "{}".to_string())
+        } else {
+            "{}".to_string()
+        }
+    };
+
+    let rx = state.events_tx.subscribe();
+    let stream_state = (Some(initial_json), rx);
+    let event_stream = stream::unfold(stream_state, |(mut first, mut sub)| async move {
+        if let Some(init_payload) = first.take() {
+            let evt = SseEvent::default()
+                .event("coalesced_snapshot")
+                .data(init_payload);
+            return Some((Ok(evt), (None, sub)));
+        }
+        loop {
+            match sub.recv().await {
+                Ok(msg) => {
+                    let evt = SseEvent::default().event("delta").data(msg);
+                    return Some((Ok(evt), (None, sub)));
+                }
+                Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                Err(broadcast::error::RecvError::Closed) => return None,
+            }
+        }
+    });
+    Sse::new(event_stream).keep_alive(KeepAlive::default())
+}
+
+async fn airgap_handler(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<AirgapToggleRequest>,
+) -> Response {
+    if !body.airgap_strict && std::env::var("CAELUS_LOCK_AIRGAP").as_deref() == Ok("1") {
+        return error_response(
+            403,
+            "AIRGAP_POLICY_LOCKED: CAELUS_LOCK_AIRGAP=1 prohibits disabling strict air-gap"
+                .to_string(),
+        );
+    }
+    if let Some(ref probe_url) = body.target_https_url {
+        if let Err((code, msg)) = validate_outbound_https_url_ssrf_safe(probe_url).await {
+            return error_response(code, msg);
+        }
+    }
+    state.wasm.set_airgap_strict(body.airgap_strict);
+    let _ = state.events_tx.send(
+        json!({ "type": "AIRGAP_STATE_CHANGED", "airgap_strict": body.airgap_strict }).to_string(),
+    );
+    (
+        StatusCode::OK,
+        Json(json!({ "airgap_strict": body.airgap_strict })),
+    )
+        .into_response()
+}
+
+async fn ingest_handler(
+    State(state): State<Arc<AppState>>,
+    Json(body): Json<VaultIngestRequest>,
+) -> impl IntoResponse {
+    match state.db.ingest_record(&body) {
+        Ok((record_id, sha256_hex)) => {
+            if body.domain_channel.eq_ignore_ascii_case("M45_SCENARIO")
+                || body.domain_channel.eq_ignore_ascii_case("M45_SCENARIOS")
+                || body.entity_type.eq_ignore_ascii_case("SCENARIO")
+            {
+                if let Ok(scn) =
+                    serde_json::from_value::<PlannedCorridorScenario>(body.payload_json.clone())
+                {
+                    if !scn.scenario_id.trim().is_empty() {
+                        if let Ok(mut sguard) = state.scenarios.lock() {
+                            sguard.insert(scn.scenario_id.clone(), scn);
+                            let _ = persist_scenarios_disk(&state.data_dir, &sguard);
+                        }
+                    }
+                }
+            }
+            let _ = state.events_tx.send(
+                json!({
+                    "type": "VAULT_RECORD_INGESTED",
+                    "record_id": record_id,
+                    "entity_id": body.entity_id,
+                    "sha256_hex": sha256_hex
+                })
+                .to_string(),
+            );
+            (
+                StatusCode::CREATED,
+                Json(json!({ "record_id": record_id, "sha256_hex": sha256_hex })),
+            )
+        }
+        Err(e) => (StatusCode::BAD_REQUEST, Json(json!({ "error": e }))),
+    }
+}
+
+async fn search_handler(
+    State(state): State<Arc<AppState>>,
+    Query(params): Query<SearchParams>,
+) -> impl IntoResponse {
+    let limit = params.limit.unwrap_or(25).min(100);
+    match state
+        .db
+        .fts_search_scoped(params.q.as_deref(), params.module.as_deref(), limit)
+    {
+        Ok(hits) => (
+            StatusCode::OK,
+            Json(json!({ "hits": hits, "count": hits.len() })),
+        ),
+        Err(e) => (StatusCode::BAD_REQUEST, Json(json!({ "error": e }))),
+    }
+}
+
+async fn mcp_handler(
+    State(state): State<Arc<AppState>>,
+    Json(req): Json<McpRequest>,
+) -> Json<mcp::McpResponse> {
+    Json(handle_mcp_rpc(
+        req,
+        &state.db,
+        &state.hybrid,
+        &state.fleet_vault,
+        &state.wasm,
+        state.vault_secret.expose_secret(),
+    ))
+}
+
+async fn ws_handler(ws: WebSocketUpgrade, State(state): State<Arc<AppState>>) -> impl IntoResponse {
+    ws.on_upgrade(move |socket| handle_ws(socket, state))
+}
+
+async fn handle_ws(mut socket: WebSocket, state: Arc<AppState>) {
+    let mut rx = state.events_tx.subscribe();
+    while let Ok(msg) = rx.recv().await {
+        if socket.send(Message::Text(msg.into())).await.is_err() {
+            break;
+        }
+    }
+}

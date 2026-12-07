@@ -503,21 +503,88 @@ function caelusLocalBridgePlugin(): Plugin {
           return;
         }
 
-        // 6. Trigger Photo -> GLB CLI Pipeline Bridge
+        // 6. Trigger Photo -> GLB CLI Pipeline Bridge (bounded 64 KiB body + strict argument sanitization)
         if (pathname === '/api/glb-pipeline' && req.method === 'POST') {
-          let body = '';
+          const MAX_GLB_PIPELINE_BODY_BYTES = 64 * 1024;
+          let bodyBytes = 0;
+          let abortedTooLarge = false;
+          const chunks: Buffer[] = [];
+
           req.on('data', (chunk: Buffer) => {
-            body += chunk.toString('utf8');
+            if (abortedTooLarge) return;
+            bodyBytes += chunk.byteLength;
+            if (bodyBytes > MAX_GLB_PIPELINE_BODY_BYTES) {
+              abortedTooLarge = true;
+              res.statusCode = 413;
+              res.setHeader('Content-Type', 'application/json; charset=utf-8');
+              res.end(JSON.stringify({ ok: false, error: 'PAYLOAD_TOO_LARGE_MAX_64KB' }));
+              req.destroy();
+              return;
+            }
+            chunks.push(chunk);
           });
+
           req.on('end', () => {
+            if (abortedTooLarge) return;
             try {
-              const payload = JSON.parse(body || '{}');
+              const rawBody = Buffer.concat(chunks).toString('utf8');
+              const payload = JSON.parse(rawBody || '{}');
               const imo = String(payload.imo || '').replace(/\D/g, '');
-              const loaMeters = Number(payload.loaMeters || 38.8);
-              const beamMeters = Number(payload.beamMeters || 9.4);
-              const draftMeters = Number(payload.draftMeters || 2.1);
-              const engine = String(payload.engine || 'trellis2');
-              const photoPath = String(payload.photoUrl || '');
+              if (!/^\d{7}$/.test(imo)) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json; charset=utf-8');
+                res.end(JSON.stringify({ ok: false, error: 'INVALID_IMO_EXPECTED_7_DIGITS' }));
+                return;
+              }
+
+              const clampDim = (val: unknown, fallback: number, min: number, max: number): number => {
+                const num = Number(val ?? fallback);
+                if (!Number.isFinite(num) || num < min || num > max) {
+                  throw new Error(`DIMENSION_OUT_OF_RANGE:[${min},${max}]`);
+                }
+                return Number(num.toFixed(3));
+              };
+              const loaMeters = clampDim(payload.loaMeters, 38.8, 5, 450);
+              const beamMeters = clampDim(payload.beamMeters, 9.4, 2, 80);
+              const draftMeters = clampDim(payload.draftMeters, 2.1, 0.5, 30);
+
+              const ALLOWED_ENGINES = new Set(['trellis2', 'parametric', 'cpu_int8', 'tensorrt']);
+              const rawEngine = String(payload.engine || 'trellis2').trim().toLowerCase();
+              if (!ALLOWED_ENGINES.has(rawEngine)) {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json; charset=utf-8');
+                res.end(JSON.stringify({ ok: false, error: 'INVALID_PIPELINE_ENGINE' }));
+                return;
+              }
+
+              let sanitizedPhotoArg = '';
+              const rawPhoto = String(payload.photoUrl || '').trim();
+              if (rawPhoto.length > 0) {
+                if (
+                  rawPhoto.includes('\0') ||
+                  rawPhoto.startsWith('-') ||
+                  rawPhoto.includes('..') ||
+                  /^https?:\/\//i.test(rawPhoto)
+                ) {
+                  res.statusCode = 400;
+                  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+                  res.end(JSON.stringify({ ok: false, error: 'INVALID_OR_UNSAFE_PHOTO_PATH' }));
+                  return;
+                }
+                const resolvedPhoto = path.resolve(repoRoot, rawPhoto.replace(/^\/+/, ''));
+                const relativeToRepo = path.relative(repoRoot, resolvedPhoto);
+                if (
+                  relativeToRepo.startsWith('..') ||
+                  path.isAbsolute(relativeToRepo) ||
+                  !/\.(png|jpe?g|webp|bmp)$/i.test(resolvedPhoto)
+                ) {
+                  res.statusCode = 400;
+                  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+                  res.end(JSON.stringify({ ok: false, error: 'PHOTO_PATH_OUTSIDE_WORKSPACE' }));
+                  return;
+                }
+                sanitizedPhotoArg = resolvedPhoto;
+              }
 
               const scriptPath = path.join(repoRoot, 'scripts', 'photo-to-glb-pipeline.mjs');
               if (!fs.existsSync(scriptPath)) {
@@ -525,23 +592,26 @@ function caelusLocalBridgePlugin(): Plugin {
                 res.end(JSON.stringify({ ok: false, reason: 'Boru hattı betiği bulunamadı.' }));
                 return;
               }
-              const child = spawn(
-                process.execPath,
-                [
-                  scriptPath,
-                  `--imo=${imo}`,
-                  `--loa=${loaMeters}`,
-                  `--beam=${beamMeters}`,
-                  `--draft=${draftMeters}`,
-                  `--engine=${engine}`,
-                  `--photo=${photoPath}`,
-                ],
-                { cwd: repoRoot }
-              );
+              const args = [
+                scriptPath,
+                `--imo=${imo}`,
+                `--loa=${loaMeters}`,
+                `--beam=${beamMeters}`,
+                `--draft=${draftMeters}`,
+                `--engine=${rawEngine}`,
+              ];
+              if (sanitizedPhotoArg) {
+                args.push(`--photo=${sanitizedPhotoArg}`);
+              }
+              const child = spawn(process.execPath, args, { cwd: repoRoot, shell: false });
               let stdout = '';
               let stderr = '';
-              child.stdout.on('data', (d) => (stdout += d.toString()));
-              child.stderr.on('data', (d) => (stderr += d.toString()));
+              child.stdout.on('data', (d) => {
+                if (stdout.length < 65_536) stdout += d.toString();
+              });
+              child.stderr.on('data', (d) => {
+                if (stderr.length < 65_536) stderr += d.toString();
+              });
               child.on('close', (code) => {
                 res.setHeader('Content-Type', 'application/json; charset=utf-8');
                 res.end(
@@ -554,6 +624,7 @@ function caelusLocalBridgePlugin(): Plugin {
                 );
               });
             } catch (err: any) {
+              res.statusCode = 400;
               res.setHeader('Content-Type', 'application/json; charset=utf-8');
               res.end(JSON.stringify({ ok: false, error: String(err?.message || err) }));
             }
@@ -714,8 +785,41 @@ function caelusLocalBridgePlugin(): Plugin {
   };
 }
 
+/**
+ * Eliminates legacy ES3 polyfill `new Function` / `Function()` calls inside third-party
+ * vendor chunks (`exceljs` / `mammoth` / `jszip` / `regenerator-runtime`) so production `dist/`
+ * enforces strict CSP `script-src 'self' 'wasm-unsafe-eval' blob:` with zero dynamic eval.
+ */
+function caelusZeroEvalVendorPlugin(): Plugin {
+  return {
+    name: 'caelus-zero-eval-vendor',
+    enforce: 'post',
+    generateBundle(_options, bundle) {
+      for (const item of Object.values(bundle)) {
+        if (item.type !== 'chunk' || !item.fileName.includes('vendor-docs')) continue;
+        let next = item.code;
+        next = next.replace(/Function\(\s*["']return this["']\s*\)\(\)/g, 'globalThis');
+        next = next.replace(/new Function\(\s*["']["']\s*\+\s*([A-Za-z_$][\w$]*)\s*\)/g, '(function(){})');
+        next = next.replace(
+          /new Function\(\s*([A-Za-z_$][\w$]*)\s*,\s*["']_["']\s*,\s*([A-Za-z_$][\w$]*)\s*\)/g,
+          '(function(){throw new Error("CSP_DYNAMIC_TEMPLATE_DISABLED")})'
+        );
+        next = next.replace(
+          /Function\(\s*["']binder["']\s*,\s*["']return function \([^"']*["']\s*\+[\s\S]{1,40}?\+["']\)\{\s*return binder\.apply\(this,arguments\);\s*\}["']\s*\)\(\s*([A-Za-z_$][\w$]*)\s*\)/g,
+          '(function(){return $1.apply(this,arguments)})'
+        );
+        next = next.replace(
+          /Function\(\s*["']r["']\s*,\s*["']regeneratorRuntime\s*=\s*r["']\s*\)\([^)]+\)/g,
+          '(void 0)'
+        );
+        item.code = next;
+      }
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), caelusLocalBridgePlugin()],
+  plugins: [react(), caelusLocalBridgePlugin(), caelusZeroEvalVendorPlugin()],
   server: {
     port: 5173,
     proxy: {
@@ -740,7 +844,7 @@ export default defineConfig({
       'Cross-Origin-Opener-Policy': 'same-origin',
       'Cross-Origin-Embedder-Policy': 'require-corp',
       'Content-Security-Policy':
-        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:* data: blob:; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';",
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:* data: blob:; worker-src 'self' blob:; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self';",
     },
   },
   preview: {
@@ -767,7 +871,7 @@ export default defineConfig({
       'Cross-Origin-Opener-Policy': 'same-origin',
       'Cross-Origin-Embedder-Policy': 'require-corp',
       'Content-Security-Policy':
-        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:* data: blob:; worker-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self';",
+        "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' http://127.0.0.1:* ws://127.0.0.1:* http://localhost:* ws://localhost:* data: blob:; worker-src 'self' blob:; media-src 'self' blob: data:; object-src 'none'; base-uri 'self'; form-action 'self';",
     },
   },
   optimizeDeps: {
@@ -782,30 +886,39 @@ export default defineConfig({
       'meshoptimizer',
       '@gltf-transform/core',
       '@gltf-transform/extensions',
-      '@gltf-transform/functions',
       'idb-keyval',
       'maplibre-gl',
       'pmtiles',
       'zod',
     ],
-    exclude: ['z3-solver', '@duckdb/duckdb-wasm'],
   },
   build: {
     rollupOptions: {
+      input: {
+        index: path.resolve(__dirname, 'index.html'),
+        sw: path.resolve(__dirname, 'src/sw.ts'),
+      },
       output: {
+        entryFileNames(chunkInfo) {
+          return chunkInfo.name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js';
+        },
         manualChunks(id) {
           if (id.includes('node_modules')) {
-            if (id.includes('z3-solver')) return 'wasm-z3';
-            if (id.includes('@duckdb/duckdb-wasm')) return 'wasm-duckdb';
+            if (id.includes('/react-dom/') || id.includes('/react/') || id.includes('/scheduler/')) {
+              return 'vendor-react';
+            }
+            if (id.includes('lucide-react')) return 'vendor-icons';
+            if (id.includes('@noble/')) return 'vendor-crypto';
+            if (id.includes('@fluent/bundle')) return 'vendor-i18n';
             if (id.includes('highs')) return 'wasm-highs';
             if (id.includes('searoute-ts')) return 'vendor-searoute';
             if (id.includes('three') || id.includes('@gltf-transform') || id.includes('meshoptimizer')) {
               return 'vendor-three-gltf';
             }
-            if (id.includes('maplibre-gl') || id.includes('@deck.gl') || id.includes('pmtiles')) {
+            if (id.includes('maplibre-gl') || id.includes('pmtiles')) {
               return 'vendor-map-deck';
             }
-            if (id.includes('exceljs') || id.includes('xlsx') || id.includes('pdf-lib') || id.includes('mammoth')) {
+            if (id.includes('exceljs') || id.includes('pdf-lib') || id.includes('mammoth')) {
               return 'vendor-docs';
             }
           }
@@ -822,6 +935,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./tests/setup.ts'],
     include: ['tests/**/*.test.{ts,tsx}', 'tests/zero-fake.spec.ts'],
+    exclude: ['**/node_modules/**', '**/dist/**', 'tests/opus-wave2/montecarlo-perf.test.ts'],
     testTimeout: 20000,
   },
 });

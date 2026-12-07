@@ -262,8 +262,8 @@ export function translateAndExtractCorrespondence(params: {
     });
   }
 
-  const vesselCtx = params.activeVesselLabel || 'M/V İDO EGE (IMO 8607933)';
-  const corridorCtx = params.activeCorridorLabel || 'Seferihisar (TRSEF) – Samos (GRSMI)';
+  const vesselCtx = params.activeVesselLabel?.trim() || '[Aktif Gemi Seçilmedi]';
+  const corridorCtx = params.activeCorridorLabel?.trim() || '[Aktif Rota Seçilmedi]';
 
   let diplomaticReplySubject = '';
   let diplomaticReplyBody = '';

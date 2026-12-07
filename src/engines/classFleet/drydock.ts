@@ -118,16 +118,27 @@ export interface DrydockResult {
 const engineScenarioOf = (s: DrydockScenarioId): MaintenanceScenarioId =>
   s === 'defer' || s === 'early' ? 'baseline' : s;
 
-/** Motordaki ölçekleri aynen yeniden üretir (kanıt metni için). */
+/** Motordaki ölçekleri aynen yeniden üretir (kanıt metni için; gemi yoksa sıfır ölçek döner). */
 export function drydockScales(vessel: VerifiedImoVessel | null) {
-  const loa = vessel?.loaMeters ?? 38.8;
-  const kw = vessel?.mainEngineKw ?? 3960;
+  if (!vessel || !vessel.hasVerifiedParticulars || vessel.loaMeters <= 0) {
+    return {
+      loa: 0,
+      kw: 0,
+      sizeScale: 0,
+      powerScale: 0,
+      isCatamaran: false,
+      unassigned: true,
+    };
+  }
+  const loa = vessel.loaMeters;
+  const kw = vessel.mainEngineKw;
   return {
     loa,
     kw,
     sizeScale: Math.max(0.85, loa / 38.8),
     powerScale: Math.max(0.8, kw / 3960),
-    isCatamaran: (vessel?.hullType ?? 'catamaran_hsc') === 'catamaran_hsc',
+    isCatamaran: vessel.hullType === 'catamaran_hsc',
+    unassigned: false,
   };
 }
 
@@ -181,7 +192,9 @@ export function evaluateDrydockScenario(input: DrydockInput): DrydockResult {
     },
   ];
 
-  const dockDaysAuto = Math.max(1, Math.round(DRYDOCK_ASSUMPTIONS.baseDockDays * mult));
+  const dockDaysAuto = sc.unassigned
+    ? 0
+    : Math.max(1, Math.round(DRYDOCK_ASSUMPTIONS.baseDockDays * mult));
   const override = input.dockDaysOverride;
   const dockDays =
     override !== undefined && override !== null && Number.isFinite(override) && override > 0
@@ -190,7 +203,9 @@ export function evaluateDrydockScenario(input: DrydockInput): DrydockResult {
   const dockDaysFormulaTr =
     override !== undefined && override !== null && Number.isFinite(override) && override > 0
       ? `Kullanıcı girdisi: ${dockDays} gün`
-      : `${DRYDOCK_ASSUMPTIONS.baseDockDays} gün × senaryo ${f2(mult)} = ${dockDaysAuto} gün`;
+      : sc.unassigned
+        ? 'Gemi seçilmedi: 0 gün'
+        : `${DRYDOCK_ASSUMPTIONS.baseDockDays} gün × senaryo ${f2(mult)} = ${dockDaysAuto} gün`;
 
   const revenueLossPerDockEur = Math.round(dockDays * input.dailyMarginEur);
 

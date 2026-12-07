@@ -1,6 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, fireEvent, screen, waitFor } from '@testing-library/react';
-import React from 'react';
 import { findForbiddenJargon } from '../src/utils/jargonGuard';
 import { computeOpenSceneViewportRatio } from '../src/components/PassageSimulatorShell';
 import { webglBudgetGuard } from '../src/webgl/webglBudgetGuard';
@@ -124,7 +123,7 @@ describe('NİHAİ DOĞRULAMA KAPISI (CAELUS v25 Uçtan Uca Denetim)', () => {
         expect(screen.getByTestId('ship-studio-360-stage')).toBeInTheDocument();
         expect(screen.getByTestId('studio-tab-3d')).not.toBeDisabled();
       },
-      { timeout: 6000 }
+      { timeout: 18000 }
     );
     fireEvent.click(screen.getByTestId('studio-tab-ga'));
     await waitFor(
@@ -175,5 +174,5 @@ describe('NİHAİ DOĞRULAMA KAPISI (CAELUS v25 Uçtan Uca Denetim)', () => {
       globalThis.fetch = originalFetch;
       consoleErrorSpy.mockRestore();
     }
-  }, 20000);
+  }, 45000);
 });

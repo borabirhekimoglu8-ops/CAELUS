@@ -5,18 +5,18 @@
 )]
 #![deny(dead_code, unused_imports)]
 
-//! `caelus_glb_forge` — Adaptive CPU-Native INT8 + NVIDIA TensorRT Photo-to-GLB & OpenUSD Forge
-//! (`00_MASTER_PROMPT_CARBON_NVIDIA_SPARK.md` §1 & `00_MASTER_PROMPT_CARBON_FLEET_GLB.md` §1).
+//! `caelus_glb_forge` — Pure-Rust CPU-Native INT8 Photo-to-GLB & OpenUSD Forge
+//! (with auto-detected Tier-1 NVIDIA CUDA/TensorRT capability descriptors).
 //!
 //! 4-Stage Pipeline:
-//! 1. **Adaptive Silhouette Matting & Waterline Rectification:** CPU INT8 SIMD (`< 50 ms`) or TensorRT EP (`< 40 ms`).
+//! 1. **Deterministic Silhouette Matting & Waterline Rectification:** Pure-Rust CPU INT8 matting (`< 50 ms`) with hardware-tier telemetry.
 //! 2. **Silhouette-Guided Hydrodynamic Naval Lofting:** Exact millimeter inputs (`loa_mm`, `beam_mm`, `draft_mm`),
 //!    strictly watertight genus-0 2-manifold (`LOD0 < 8,000` tris, `LOD1 < 1,500` tris), origin `(0,0,0)` at
 //!    Waterline Midships, bow `+Z`.
 //! 3. **Projective Orthographic UV Baking:** Real ship photo projected onto hull/superstructure UV islands
 //!    + Company Profile brand colors on horizontal decks without stretching.
-//! 4. **Dual Export & Vault Sealing:** `< 250 KB` `.glb` + NVIDIA OpenUSD `.usda`/`.usdc` digital twin,
-//!    signed with F*-verified Ed25519 (`libcrux`) and sealed into `USER_VAULT`.
+//! 4. **Dual Export & Vault Sealing:** `< 250 KB` `.glb` + ASCII OpenUSD `.usda` scene graph and `PXR-USDC`-framed
+//!    zlib-compressed `CAELUS_USDA` stream container, signed with F*-verified Ed25519 (`libcrux`) and sealed into `USER_VAULT`.
 
 pub mod glb_usd_export;
 pub mod hardware_dispatch;

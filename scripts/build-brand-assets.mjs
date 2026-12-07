@@ -19,11 +19,55 @@ const brandDir = path.join(root, 'public', 'brand');
 fs.mkdirSync(brandDir, { recursive: true });
 fs.mkdirSync(path.join(root, 'src', 'brand'), { recursive: true });
 
+if (process.argv.includes('--verify')) {
+  const manifestFile = path.join(brandDir, 'brand_manifest.json');
+  const pwaFile = path.join(root, 'public', 'manifest.webmanifest');
+  const logoTsFile = path.join(root, 'src', 'brand', 'caelusLogo.ts');
+  for (const requiredFile of [manifestFile, pwaFile, logoTsFile]) {
+    if (!fs.existsSync(requiredFile)) {
+      console.error(`[BRAND VERIFY FAIL] Eksik dosya: ${requiredFile}`);
+      process.exit(1);
+    }
+  }
+  const parsed = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+  const assets = Array.isArray(parsed.assets) ? parsed.assets : [];
+  if (assets.length === 0) {
+    console.error('[BRAND VERIFY FAIL] brand_manifest.json içinde varlık kaydı yok.');
+    process.exit(1);
+  }
+  for (const item of assets) {
+    const abs = path.join(root, item.file);
+    if (!fs.existsSync(abs)) {
+      console.error(`[BRAND VERIFY FAIL] Varlık bulunamadı: ${item.file}`);
+      process.exit(1);
+    }
+    const bytes = fs.readFileSync(abs);
+    const actualSha = crypto.createHash('sha256').update(bytes).digest('hex');
+    if (actualSha !== item.sha256) {
+      console.error(`[BRAND VERIFY FAIL] SHA-256 uyuşmazlığı: ${item.file} (${actualSha} !== ${item.sha256})`);
+      process.exit(1);
+    }
+  }
+  console.log(`[BRAND VERIFY OK] ${assets.length} marka varlığı SHA-256 ile doğrulandı.`);
+  process.exit(0);
+}
+
 const EDGE_OR_CHROME = [
+  process.env.PUPPETEER_EXECUTABLE_PATH,
+  process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
   'C:/Program Files/Microsoft/Edge/Application/msedge.exe',
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
-].find((p) => fs.existsSync(p));
+  'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+  '/usr/bin/google-chrome',
+  '/usr/bin/google-chrome-stable',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+]
+  .filter(Boolean)
+  .find((p) => fs.existsSync(p));
 
 // Resmi CAELUS 3-Hilal Vektör Amblemi (public/brand/caelus-logo.svg kaynağından okunur)
 const OFFICIAL_SVG = fs.readFileSync(path.join(brandDir, 'caelus-logo.svg'), 'utf8');

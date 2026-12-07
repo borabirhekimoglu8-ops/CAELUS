@@ -177,9 +177,7 @@ export function setOfflineModeEnabled(
   transitionIso = '1970-01-01T00:00:00.000Z'
 ): OfflineModeSnapshot {
   internalState.forcedAirGap = enabled;
-  if (enabled) {
-    internalState.onlineOptIn = false;
-  }
+  internalState.onlineOptIn = !enabled;
   internalState.lastToggledAtIso = transitionIso;
   notify();
   return getOfflineModeSnapshot();

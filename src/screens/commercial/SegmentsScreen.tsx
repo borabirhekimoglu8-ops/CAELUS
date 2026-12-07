@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useI18n } from '../../i18n';
 import { useCaelus } from '../../platform/CaelusContext';
 import type { CalcEvidence } from '../../platform/types';
 import {
@@ -46,6 +47,7 @@ export function segmentEvidence(row: SegmentRow, res: SegmentsResult, weightSum:
 }
 
 export const SegmentsScreen: React.FC = () => {
+  const { t } = useI18n();
   const ctx = useCaelus();
   const [weights, setWeights] = useState<Record<string, number>>(() => ({ ...defaultSegmentWeights() }));
   const total = ctx.commercial.totalAnnualPassengers;
@@ -75,7 +77,7 @@ export const SegmentsScreen: React.FC = () => {
   return (
     <ScreenRoot testId="screen-segments">
       <Section
-        title="Yolcu segmentleri"
+        title={t('screens.segments.title')}
         subtitle="Ağırlıkları değiştirin; paylar otomatik olarak %100'e normalize edilir."
       >
         <div aria-live="polite" data-testid="segments-result" className="cx-stack-sm">
@@ -92,7 +94,7 @@ export const SegmentsScreen: React.FC = () => {
         <Note>{SEGMENT_REFERENCE_NOTE_TR}</Note>
       </Section>
 
-      <Section title="Segment tablosu" subtitle="Ağırlık sütunundaki sayıları düzenleyebilirsiniz.">
+      <Section title={t('screens.segments.tableTitle')} subtitle="Ağırlık sütunundaki sayıları düzenleyebilirsiniz.">
         <DataTable
           testId="segments-table"
           rows={res.rows}
@@ -108,9 +110,9 @@ export const SegmentsScreen: React.FC = () => {
                 <>
                   {r.nameTr}
                   <span className="cm-sub-line">
-                    Ödeme isteği {fmtEur(r.wtpEur)} · {channelName(r.preferredChannelId)}
+                    {t('screens.segments.willingnessToPay')} {fmtEur(r.wtpEur)} · {channelName(r.preferredChannelId)}
                   </span>
-                  <span className="cm-sub-line">Yoğun aylar: {r.peakMonthsTr}</span>
+                  <span className="cm-sub-line">{t('screens.segments.peakMonths')} {r.peakMonthsTr}</span>
                 </>
               ),
             },
@@ -136,7 +138,7 @@ export const SegmentsScreen: React.FC = () => {
           ]}
           footer={
             <tr>
-              <td>Toplam</td>
+              <td>{t('screens.segments.total')}</td>
               <td className="num">{fmtNum(weightSum, 0)}</td>
               <td className="num">{fmtPct(res.sharePctSum)}</td>
               <td className="num">{fmtInt(res.passengersSum)}</td>
@@ -144,7 +146,7 @@ export const SegmentsScreen: React.FC = () => {
           }
         />
         <button type="button" className="cx-btn" onClick={() => setWeights({ ...defaultSegmentWeights() })}>
-          Varsayılan paylara dön
+          {t('screens.segments.resetButton')}
         </button>
       </Section>
     </ScreenRoot>

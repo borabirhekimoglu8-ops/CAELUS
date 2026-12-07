@@ -155,13 +155,7 @@ pub fn phonetic_key_maritime(raw: &str) -> String {
         };
 
         let group = match mapped {
-            b'A' | b'E' | b'I' | b'O' | b'U' | b'Y' => {
-                if code.is_empty() {
-                    b'A'
-                } else {
-                    0
-                }
-            }
+            b'A' | b'E' | b'I' | b'O' | b'U' | b'Y' if code.is_empty() => b'A',
             b'B' | b'P' => b'P',
             b'F' | b'V' | b'W' => b'F',
             b'C' | b'G' | b'J' | b'K' | b'Q' | b'X' => b'K',

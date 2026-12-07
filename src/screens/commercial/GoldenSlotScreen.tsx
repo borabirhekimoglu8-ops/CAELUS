@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { useI18n } from '../../i18n';
 import { useCaelus } from '../../platform/CaelusContext';
 import type { CalcEvidence, Provenance } from '../../platform/types';
 import { AEGEAN_COMPETITORS_2026, getCompetitorsForRoute } from '../../commercial/portAgentsAndCompetitors';
@@ -80,6 +81,7 @@ function bandEvidence(row: BandRow, res: GoldenSlotResult): CalcEvidence {
 }
 
 export const GoldenSlotScreen: React.FC = () => {
+  const { t } = useI18n();
   const ctx = useCaelus();
   const base = commercialBaseFrom(ctx);
   const origin = ctx.originPort?.unlocode;
@@ -103,12 +105,11 @@ export const GoldenSlotScreen: React.FC = () => {
   return (
     <ScreenRoot testId="screen-goldenslot">
       <Section
-        title="Altın slot matrisi"
+        title={t('screens.goldenSlot.title')}
         subtitle={`${ctx.originPort?.name ?? 'Çıkış'} → ${ctx.destinationPort?.name ?? 'Varış'} · bilet ${fmtNum(base.fareEur, 0)} €`}
       >
         <div className="cm-alert warn" role="note">
-          <strong>Düşük güven:</strong> Rakiplerin kalkış saatleri elimizde yok. Matris, haftalık sefer sayısına dayalı bir referans
-          modeldir. {LEVEL_TEXT[level]}
+          <strong>{t('screens.goldenSlot.lowConfidenceTitle')}</strong> {t('screens.goldenSlot.lowConfidenceBody')} {LEVEL_TEXT[level]}
         </div>
         <Kpis
           testId="golden-kpis"
@@ -135,7 +136,7 @@ export const GoldenSlotScreen: React.FC = () => {
         />
       </Section>
 
-      <Section title="Saat dilimi × rakip" subtitle="Altın: talebi yüksek pencere. Dolu: modele göre rakip kalkışı olası.">
+      <Section title={t('screens.goldenSlot.matrixTitle')} subtitle="Altın: talebi yüksek pencere. Dolu: modele göre rakip kalkışı olası.">
         <div data-testid="golden-matrix">
           <DataTable
             rows={res.bands}
@@ -149,9 +150,11 @@ export const GoldenSlotScreen: React.FC = () => {
                 widthPct: hasData ? 30 : 60,
                 render: (b) => (
                   <>
-                    {b.golden ? <strong>★ Altın · </strong> : null}
+                    {b.golden ? <strong>{t('screens.goldenSlot.goldenPrefix')} · </strong> : null}
                     {bandRangeTr(b.band)}
-                    <span className="cm-sub-line">{b.band.labelTr} · talep %{Math.round(b.band.demandShare * 100)}</span>
+                    <span className="cm-sub-line">
+                      {b.band.labelTr} · {t('screens.goldenSlot.demandPct', { pct: Math.round(b.band.demandShare * 100) })}
+                    </span>
                   </>
                 ),
               },
@@ -161,9 +164,9 @@ export const GoldenSlotScreen: React.FC = () => {
                 widthPct: 16,
                 render: (b: BandRow) =>
                   b.cells[i]?.present ? (
-                    <span className="cm-cell-present">● Dolu</span>
+                    <span className="cm-cell-present">{t('screens.goldenSlot.occupiedBadge')}</span>
                   ) : (
-                    <span className="cm-cell-free">○ Boş</span>
+                    <span className="cm-cell-free">{t('screens.goldenSlot.freeBadge')}</span>
                   ),
               })),
               {
@@ -181,11 +184,11 @@ export const GoldenSlotScreen: React.FC = () => {
             {competitors.map((c, i) => `R${i + 1}: ${c.operatorName} (haftada ${c.weeklyFrequency} sefer, ${c.oneWayAdultEur} €)`).join(' · ')}
           </Note>
         ) : (
-          <Note>Bu hat için rakip kaydı yok; tüm pencereler rakipsiz kabul edildi ve güven düşüktür.</Note>
+          <Note>{t('screens.goldenSlot.noCompetitorNote')}</Note>
         )}
       </Section>
 
-      <Section title="Öneri" subtitle="Altın pencereler, rakipsiz olanlar önce.">
+      <Section title={t('screens.goldenSlot.recommendationTitle')} subtitle="Altın pencereler, rakipsiz olanlar önce.">
         <ol style={{ margin: 0, paddingLeft: 18 }} data-testid="golden-recommendations">
           {top.map((r) => (
             <li key={r.band.band.id} style={{ overflowWrap: 'anywhere', marginBottom: 4 }}>

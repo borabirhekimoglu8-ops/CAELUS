@@ -173,7 +173,7 @@
       "vesselClassId": 6,
       "classKey": "ferry",
       "label": "Coastal Passenger Ferry",
-      "file": "/assets/models/ferry.glb",
+      "file": "/assets/models/ropax.glb",
       "bytes": 38516,
       "sha256": "fe9c143aa9894e6c2e16622b62ebbc4268b09e7a1d192cd02fb3139085a98511",
       "glbAssetHash16": "fe9c143aa9894e6c2e16622b62ebbc42",

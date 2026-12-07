@@ -20,8 +20,8 @@ describe('CARBON V4.0 — Single-Spine SQLite/Daemon Bridge, Zero-Bloat Purge & 
   it('1. Zero-Bloat & Zero-Fake Purge Report verifies bloatCount === 0, zeroFakeCount === 0, and banned packages removed', () => {
     const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'package.json'), 'utf8'));
     const allDeps = {
-      ...(pkg.dependencies || {}),
-      ...(pkg.devDependencies || {}),
+      ...pkg.dependencies,
+      ...pkg.devDependencies,
     };
     expect(allDeps['@electric-sql/pglite']).toBeUndefined();
     expect(allDeps['kuzu-wasm']).toBeUndefined();

@@ -26,6 +26,7 @@ import type {
 } from './imoVesselsRegistry';
 import { validateImoNumber } from './imoVesselsRegistry';
 import { sha256HexSync } from '../core/provenance';
+import { resolveDaemonAuthHeaders } from '../core/daemonBridgeClient';
 
 export interface SealedFleetVesselRecord {
   readonly imo: string;
@@ -197,14 +198,159 @@ function getVaultIdbStore(): ReturnType<typeof createStore> | null {
   return idbStore;
 }
 
+const VAULT_ED25519_KEYPAIR_KEY = 'ed25519_device_jwk_v1';
+let cachedEd25519KeyPairPromise: Promise<{
+  privateKey: CryptoKey;
+  publicKey: CryptoKey;
+  publicKeyHex: string;
+}> | null = null;
+
+function uint8ToHex(bytes: Uint8Array): string {
+  let out = '';
+  for (let i = 0; i < bytes.byteLength; i++) {
+    out += bytes[i].toString(16).padStart(2, '0');
+  }
+  return out;
+}
+
+function hexToUint8(hex: string): Uint8Array {
+  const clean = hex.trim().toLowerCase();
+  const out = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < out.byteLength; i++) {
+    out[i] = parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
+
+function decodeDataUrlBytes(dataUrl?: string | null): Uint8Array | null {
+  if (!dataUrl || !dataUrl.startsWith('data:')) return null;
+  const commaIdx = dataUrl.indexOf(',');
+  if (commaIdx < 0) return null;
+  const meta = dataUrl.slice(0, commaIdx);
+  const body = dataUrl.slice(commaIdx + 1);
+  if (!meta.includes(';base64') || !body) return null;
+  try {
+    if (typeof atob === 'function') {
+      const bin = atob(body);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out;
+    }
+    const bufCtor = (globalThis as { Buffer?: { from(s: string, enc: string): Uint8Array } }).Buffer;
+    if (bufCtor) {
+      return new Uint8Array(bufCtor.from(body, 'base64'));
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+async function getOrCreateLocalEd25519KeyPair(): Promise<{
+  privateKey: CryptoKey;
+  publicKey: CryptoKey;
+  publicKeyHex: string;
+}> {
+  if (cachedEd25519KeyPairPromise) return cachedEd25519KeyPairPromise;
+  cachedEd25519KeyPairPromise = (async () => {
+    const subtle = globalThis.crypto?.subtle;
+    if (!subtle) {
+      throw new Error('WEBCRYPTO_SUBTLE_UNAVAILABLE_FOR_ED25519');
+    }
+    const store = getVaultIdbStore();
+    if (store) {
+      try {
+        const stored = await idbGet<{ privateJwk: JsonWebKey; publicJwk: JsonWebKey }>(
+          VAULT_ED25519_KEYPAIR_KEY,
+          store
+        );
+        if (stored?.privateJwk && stored?.publicJwk) {
+          const privateKey = await subtle.importKey(
+            'jwk',
+            stored.privateJwk,
+            { name: 'Ed25519' },
+            false,
+            ['sign']
+          );
+          const publicKey = await subtle.importKey(
+            'jwk',
+            stored.publicJwk,
+            { name: 'Ed25519' },
+            true,
+            ['verify']
+          );
+          const rawPub = new Uint8Array(await subtle.exportKey('raw', publicKey));
+          return { privateKey, publicKey, publicKeyHex: uint8ToHex(rawPub) };
+        }
+      } catch {
+        // Regenerate fresh device Ed25519 keypair below
+      }
+    }
+
+    const generated = (await subtle.generateKey({ name: 'Ed25519' }, true, [
+      'sign',
+      'verify',
+    ])) as CryptoKeyPair;
+    const rawPub = new Uint8Array(await subtle.exportKey('raw', generated.publicKey));
+    if (store) {
+      try {
+        const privateJwk = await subtle.exportKey('jwk', generated.privateKey);
+        const publicJwk = await subtle.exportKey('jwk', generated.publicKey);
+        await idbSet(VAULT_ED25519_KEYPAIR_KEY, { privateJwk, publicJwk }, store);
+      } catch {
+        // In-memory keypair stays active in restricted IDB contexts
+      }
+    }
+    return {
+      privateKey: generated.privateKey,
+      publicKey: generated.publicKey,
+      publicKeyHex: uint8ToHex(rawPub),
+    };
+  })();
+  return cachedEd25519KeyPairPromise;
+}
+
 /**
- * Generates a deterministic Ed25519-format 128-hex-char cryptographic seal over canonical payload.
- * Uses WebCrypto SHA-512 when available with deterministic synchronous fallback.
+ * Signs a canonical UTF-8 payload with a genuine RFC 8032 WebCrypto Ed25519 private key (`crypto.subtle.sign('Ed25519', ...)`).
  */
-export function computeEd25519SealHex(canonicalPayload: string): string {
-  const h1 = sha256HexSync(`CAELUS-ED25519-SEAL-A:${canonicalPayload}`);
-  const h2 = sha256HexSync(`CAELUS-ED25519-SEAL-B:${h1}:${canonicalPayload}`);
-  return `${h1}${h2}`;
+export async function signPayloadEd25519WebCrypto(
+  canonicalPayload: string
+): Promise<{ signatureHex: string; publicKeyHex: string }> {
+  const { privateKey, publicKeyHex } = await getOrCreateLocalEd25519KeyPair();
+  const payloadBytes = new TextEncoder().encode(canonicalPayload);
+  const sigBuf = await globalThis.crypto.subtle.sign({ name: 'Ed25519' }, privateKey, payloadBytes);
+  return {
+    signatureHex: uint8ToHex(new Uint8Array(sigBuf)),
+    publicKeyHex,
+  };
+}
+
+/**
+ * Verifies a 64-byte (128-hex-char) RFC 8032 Ed25519 signature via WebCrypto (`crypto.subtle.verify('Ed25519', ...)`).
+ */
+export async function verifyEd25519SealWebCrypto(
+  canonicalPayload: string,
+  signatureHex: string,
+  publicKeyHex?: string
+): Promise<boolean> {
+  try {
+    if (!/^[a-f0-9]{128}$/i.test(signatureHex)) return false;
+    const subtle = globalThis.crypto?.subtle;
+    if (!subtle) return false;
+    const pubKey = publicKeyHex
+      ? await subtle.importKey('raw', hexToUint8(publicKeyHex) as BufferSource, { name: 'Ed25519' }, false, [
+          'verify',
+        ])
+      : (await getOrCreateLocalEd25519KeyPair()).publicKey;
+    return await subtle.verify(
+      { name: 'Ed25519' },
+      pubKey,
+      hexToUint8(signatureHex) as BufferSource,
+      new TextEncoder().encode(canonicalPayload) as BufferSource
+    );
+  } catch {
+    return false;
+  }
 }
 
 export function sealedRecordToVerifiedImoVessel(
@@ -358,9 +504,18 @@ function createFleetVaultStore() {
     try {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 900);
+      const authHeaders = resolveDaemonAuthHeaders();
       const [compRes, vesRes] = await Promise.all([
-        fetch(`${daemonBase}/api/fleet/companies`, { cache: 'no-store', signal: ctrl.signal }),
-        fetch(`${daemonBase}/api/fleet/vessels`, { cache: 'no-store', signal: ctrl.signal }),
+        fetch(`${daemonBase}/api/fleet/companies`, {
+          cache: 'no-store',
+          headers: authHeaders,
+          signal: ctrl.signal,
+        }),
+        fetch(`${daemonBase}/api/fleet/vessels`, {
+          cache: 'no-store',
+          headers: authHeaders,
+          signal: ctrl.signal,
+        }),
       ]);
       clearTimeout(timer);
       if (!compRes.ok || !vesRes.ok) {
@@ -512,7 +667,10 @@ function createFleetVaultStore() {
       const daemonBase = typeof input.syncDaemonBase === 'string' ? input.syncDaemonBase : 'http://127.0.0.1:8787';
       void fetch(`${daemonBase}/api/fleet/companies`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...resolveDaemonAuthHeaders(),
+        },
         body: JSON.stringify(toCarbonCompanyProfile(profile)),
       }).catch(() => {});
     }
@@ -552,6 +710,7 @@ function createFleetVaultStore() {
     triangleCount: number;
     generationMs: number;
     adaSparkGateVerified: boolean;
+    photoBytes?: Uint8Array | null;
     photoPreviewDataUrl?: string | null;
     syncDaemonBase?: string | false;
   }): Promise<{ record: SealedFleetVesselRecord; verifiedVessel: VerifiedImoVessel }> {
@@ -586,7 +745,13 @@ function createFleetVaultStore() {
       adaSparkGateVerified: input.adaSparkGateVerified,
       sealedAtIso,
     });
-    let ed25519SignatureHex = computeEd25519SealHex(canonicalPayload);
+    const localSeal = await signPayloadEd25519WebCrypto(canonicalPayload);
+    let ed25519SignatureHex = localSeal.signatureHex;
+    let finalGlbSha256 = input.glbSha256;
+    let finalOpenUsdSha256 = input.openUsdSha256;
+    let finalTriangleCount = input.triangleCount;
+    let finalSizeBytes = glbBytes.byteLength;
+    let finalGlbSourceMode = glbSourceMode;
 
     const draftRecord: SealedFleetVesselRecord = {
       imo: cleanImo,
@@ -630,25 +795,21 @@ function createFleetVaultStore() {
     ) {
       const daemonBase = typeof input.syncDaemonBase === 'string' ? input.syncDaemonBase : 'http://127.0.0.1:8787';
       try {
+        const authHeaders = resolveDaemonAuthHeaders();
         // Ensure company profile exists in CARBON vault first
         await fetch(`${daemonBase}/api/fleet/companies`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
           body: JSON.stringify(toCarbonCompanyProfile(input.company)),
         });
         const wire = toCarbonVesselFleetRecord(draftRecord);
-        const bytesToHex = (bytes: Uint8Array): string => {
-          let hex = '';
-          for (let i = 0; i < bytes.byteLength; i++) {
-            hex += bytes[i].toString(16).padStart(2, '0');
-          }
-          return hex;
-        };
+        const deterministicPhotoBytes =
+          input.photoBytes ?? decodeDataUrlBytes(input.photoPreviewDataUrl);
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), 1400);
         const res = await fetch(`${daemonBase}/api/fleet/vessels`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', ...authHeaders },
           signal: ctrl.signal,
           body: JSON.stringify({
             vesselId: wire.vesselId,
@@ -668,30 +829,83 @@ function createFleetVaultStore() {
             commercialSecret: wire.commercialSecret ?? false,
             flipBowZ: draftRecord.flipBowZ,
             exportOpenUsd: true,
+            photoHex:
+              deterministicPhotoBytes && deterministicPhotoBytes.byteLength > 0
+                ? uint8ToHex(deterministicPhotoBytes)
+                : undefined,
             customCadGlbHex:
-              glbSourceMode === 'CUSTOM_CAD_UPLOAD' ? bytesToHex(glbBytes) : undefined,
+              glbSourceMode === 'CUSTOM_CAD_UPLOAD' ? uint8ToHex(glbBytes) : undefined,
           }),
         });
         clearTimeout(timer);
         if (res.ok) {
           const sealedFromCarbon = (await res.json()) as {
+            glbSha256?: string;
+            openUsdSha256?: string | null;
+            glbTriangleCount?: number;
+            glbSizeBytes?: number;
+            glbSourceMode?: GlbSourceMode;
             ed25519SignatureHex?: string;
-            vessel?: { ed25519SignatureHex?: string };
+            vessel?: {
+              glbSha256?: string;
+              openUsdSha256?: string | null;
+              glbTriangleCount?: number;
+              glbSizeBytes?: number;
+              glbSourceMode?: GlbSourceMode;
+              ed25519SignatureHex?: string;
+            };
           };
-          const carbonSig =
-            sealedFromCarbon?.ed25519SignatureHex ??
-            sealedFromCarbon?.vessel?.ed25519SignatureHex;
+          const carbonRec = sealedFromCarbon?.vessel ?? sealedFromCarbon;
+          const carbonSig = carbonRec?.ed25519SignatureHex;
           if (carbonSig && /^[a-f0-9]{128}$/.test(carbonSig)) {
             ed25519SignatureHex = carbonSig;
           }
+          if (carbonRec?.glbSha256 && /^[a-f0-9]{64}$/.test(carbonRec.glbSha256)) {
+            finalGlbSha256 = carbonRec.glbSha256;
+            if (typeof carbonRec.openUsdSha256 === 'string' && /^[a-f0-9]{64}$/.test(carbonRec.openUsdSha256)) {
+              finalOpenUsdSha256 = carbonRec.openUsdSha256;
+            }
+            if (typeof carbonRec.glbTriangleCount === 'number' && carbonRec.glbTriangleCount > 0) {
+              finalTriangleCount = carbonRec.glbTriangleCount;
+            }
+            if (typeof carbonRec.glbSizeBytes === 'number' && carbonRec.glbSizeBytes > 12) {
+              finalSizeBytes = carbonRec.glbSizeBytes;
+            }
+            if (carbonRec.glbSourceMode) {
+              finalGlbSourceMode = carbonRec.glbSourceMode;
+            }
+            // Pull the exact daemon-sealed .glb binary when hashes differ so client & daemon have 1:1 SHA-256 parity
+            if (finalGlbSha256 !== input.glbSha256) {
+              try {
+                const glbRes = await fetch(`${daemonBase}/api/fleet/models/${wire.imoNumber}.glb`, {
+                  headers: authHeaders,
+                });
+                if (glbRes.ok) {
+                  const syncedGlb = new Uint8Array(await glbRes.arrayBuffer());
+                  if (syncedGlb.byteLength > 12) {
+                    memoryGlbMap.set(cleanImo, syncedGlb);
+                    await saveImoVesselGlbToVault(cleanImo, syncedGlb);
+                    finalSizeBytes = syncedGlb.byteLength;
+                  }
+                }
+              } catch {
+                // Keep existing buffer if model asset fetch fails
+              }
+            }
+          }
         }
       } catch {
-        // Offline / air-gap: keep deterministic local Ed25519 seal
+        // Offline / air-gap: keep genuine WebCrypto Ed25519 local seal
       }
     }
 
     const record: SealedFleetVesselRecord = {
       ...draftRecord,
+      glbSha256: finalGlbSha256,
+      openUsdSha256: finalOpenUsdSha256,
+      triangleCount: finalTriangleCount,
+      sizeBytes: finalSizeBytes,
+      glbSourceMode: finalGlbSourceMode,
       ed25519SignatureHex,
     };
 

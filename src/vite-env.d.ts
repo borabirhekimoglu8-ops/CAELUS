@@ -10,3 +10,8 @@ declare module 'gltfpack' {
     }
   ): Promise<string>;
 }
+
+declare module 'highs/runtime?url' {
+  const src: string;
+  export default src;
+}

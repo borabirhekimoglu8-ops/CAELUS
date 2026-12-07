@@ -103,11 +103,13 @@ export function evaluateHubSpokeNetwork(input: HubSpokeInput): HubSpokeResult {
   const turnaroundMin = Math.max(15, input.turnaroundMinutes ?? 35);
   const transferPenaltyMin = Math.max(0, input.transferPenaltyMinutes ?? 35);
   const dailyOpHours = Math.max(6, input.dailyOperatingHours ?? 14);
-  const fuelKgHr = Math.max(50, input.fuelBurnKgPerHour ?? 760);
+  const fuelKgHr =
+    input.fuelBurnKgPerHour === 0 ? 0 : Math.max(50, input.fuelBurnKgPerHour ?? 760);
   const fuelPrice = Math.max(100, input.fuelPriceEurPerTon ?? 820);
   const freq = Math.max(1, input.dailyFrequencyPerLink ?? 2);
   const demandPerPair = Math.max(10, input.demandPerPairPax ?? 160);
-  const capacity = Math.max(50, input.vesselPaxCapacity ?? 449);
+  const capacity =
+    input.vesselPaxCapacity === 0 ? 0 : Math.max(50, input.vesselPaxCapacity ?? 449);
 
   // 1) Direkt (Point-to-Point): tüm n(n-1)/2 çift
   const directPairs: { a: MaritimePort; b: MaritimePort; distNm: number }[] = [];
@@ -136,7 +138,10 @@ export function evaluateHubSpokeNetwork(input: HubSpokeInput): HubSpokeResult {
   const directFuelCost = Math.round((directSeaHours * fuelKgHr / 1000) * fuelPrice);
   const directVesselDays = Number((directTotalCycleHours / dailyOpHours).toFixed(2));
   const directCapPerLink = capacity * 2 * freq;
-  const directAvgLoad = Math.min(100, Number(((demandPerPair / directCapPerLink) * 100).toFixed(1)));
+  const directAvgLoad =
+    directCapPerLink > 0
+      ? Math.min(100, Number(((demandPerPair / directCapPerLink) * 100).toFixed(1)))
+      : 0;
   const directAvgTravelMin = directLinks > 0 ? Math.round(directTravelWeighted / directLinks) : 0;
 
   // 2) Hub-and-Spoke: n - 1 besleyici hat (hub ↔ her spoke)
@@ -155,7 +160,10 @@ export function evaluateHubSpokeNetwork(input: HubSpokeInput): HubSpokeResult {
     const dailyRoundTripNm = Number((distNm * 2 * freq).toFixed(1));
     const seaHours = oneWayHours * 2 * freq;
     const dailyFuelCostEur = Math.round((seaHours * fuelKgHr / 1000) * fuelPrice);
-    const loadFactorPct = Math.min(100, Number(((paxPerSpokeLeg / directCapPerLink) * 100).toFixed(1)));
+    const loadFactorPct =
+      directCapPerLink > 0
+        ? Math.min(100, Number(((paxPerSpokeLeg / directCapPerLink) * 100).toFixed(1)))
+        : 0;
     return {
       id: `${hub.unlocode}-${s.unlocode}`,
       from: hub,

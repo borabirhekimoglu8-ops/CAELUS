@@ -26,6 +26,12 @@ import {
   type PriceCutResponse,
   type SlotGameResult,
 } from '../workers/wasm/nash-gametheory.worker';
+import {
+  respondToPriceCutWorker,
+  runCompoundShockWorker,
+  runMonteCarloRiskWorker,
+  solveSlotGameWorker,
+} from '../workers/wasm/wasmWorkerClient';
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import type { QuadCoreEvaluationBundle } from '../core/deterministicQuadEngine';
@@ -125,7 +131,48 @@ function severityFromImpact(impactEur: number, urgentFlag: boolean): RedTeamSeve
  * Verilen deniz hattı ve gemi yatırım planına karşı en sert 5 veri-destekli karşı-argümanı
  * deterministik risk, bileşik şok ve rekabet dengesi motorlarıyla hesaplar.
  */
-export function runRedTeamDevilsAdvocate(input: RedTeamPlanInput): RedTeamAssessmentResult {
+interface PreparedRedTeamContext {
+  seed: number;
+  scenarios: number;
+  corridorCode: string;
+  corridorLabelTr: string;
+  vesselLabelTr: string;
+  operatingDays: number;
+  seats: number;
+  roundTrips: number;
+  fare: number;
+  expectedLoadFactorPct: number;
+  fuelPriceEurPerTon: number;
+  fixedCostPerDay: number;
+  dailyCrewInsuranceEur: number;
+  cashReserveEur: number;
+  drydockEmergencyCostEur: number;
+  maxOpWindKnots: number;
+  capexEur: number;
+  annualFixedAndOpexEur: number;
+  baseAnnualEbitdaEur: number;
+  stressedRevenueEur: number;
+  stressedEbitdaEur: number;
+  ebitdaErosionEur: number;
+  stressedPaybackYears: number;
+  loadBufferPct: number;
+  rivalName: string;
+  rivalBaselineFare: number;
+  rivalSailingsCount: number;
+  rivalAggressiveCutFare: number;
+  mcBaseInput: MonteCarloInput;
+  mcStressInput: MonteCarloInput;
+  compoundInput: CompoundShockInput;
+  ourOpProfile: OperatorProfile;
+  rivalOpProfile: OperatorProfile;
+  marketModel: MarketModel;
+  safety: QuadCoreEvaluationBundle['safety'];
+  opt: QuadCoreEvaluationBundle['optimization'];
+  maintenance: AnnualMaintenanceBreakdown;
+  commercial: SixChannelCommercialSummary;
+}
+
+function prepareRedTeamContext(input: RedTeamPlanInput): PreparedRedTeamContext {
   const {
     route,
     vessel,
@@ -159,7 +206,6 @@ export function runRedTeamDevilsAdvocate(input: RedTeamPlanInput): RedTeamAssess
   const portCostPerRt = Math.max(250, Math.round((opt.dailyPortDuesEur || 980) / roundTrips));
   const maxOpWindKnots = isLargeShip ? 34 : 26;
 
-  // ── 1. OPUS MONTE CARLO: Baz + Stresli Kuyruk Riski (CaR & Zarar Olasılığı) ──
   const mcBaseInput: MonteCarloInput = {
     seed,
     scenarios,
@@ -194,18 +240,6 @@ export function runRedTeamDevilsAdvocate(input: RedTeamPlanInput): RedTeamAssess
     fxAnnualVolatility: 0.30,
   };
 
-  const monteCarloBaseline = runMonteCarloRisk(mcBaseInput);
-  const monteCarloStressed = runMonteCarloRisk(mcStressInput);
-
-  const mcDownsideGapEur = Math.round(
-    Math.min(
-      monteCarloStressed.p10ProfitEur - monteCarloBaseline.p50ProfitEur,
-      -monteCarloStressed.cashAtRiskEur
-    )
-  );
-  const mcLossPct = Number((monteCarloStressed.probabilityOfLoss * 100).toFixed(1));
-
-  // ── 2. OPUS BİLEŞİK ŞOK (Compound Shock): Eşzamanlı 4 Krizde Nakit Dayanma ──
   const cashReserveEur = input.cashReserveEur ?? (isLargeShip ? 2_200_000 : 580_000);
   const creditLineEur = input.creditLineEur ?? (isLargeShip ? 1_400_000 : 380_000);
   const drydockEmergencyCostEur = Math.round(
@@ -268,15 +302,12 @@ export function runRedTeamDevilsAdvocate(input: RedTeamPlanInput): RedTeamAssess
     ],
   };
 
-  const compoundShock = runCompoundShock(compoundInput);
-  const shockImpactEur = Math.round(compoundShock.compoundImpactEur);
-
-  // ── 3. OPUS OYUN TEORİSİ (Nash): Rakip %22 Fiyat Kırması ve Slot Savaşı ──
   const competitors = getCompetitorsForRoute(route.origin.unlocode, route.destination.unlocode);
   const primaryRival = competitors[0];
   const rivalName = primaryRival?.operatorName || 'Bölgesel Rakip Operatör';
   const rivalBaselineFare = primaryRival?.oneWayAdultEur || Math.round(fare * 0.94);
   const rivalAggressiveCutFare = Math.max(16, Math.round(rivalBaselineFare * 0.78));
+  const rivalSailingsCount = Math.min(3, Math.max(1, Math.round((primaryRival?.weeklyFrequency || 7) / 7) + 1));
 
   const ourOpProfile: OperatorProfile = {
     name: vesselLabelTr,
@@ -307,37 +338,6 @@ export function runRedTeamDevilsAdvocate(input: RedTeamPlanInput): RedTeamAssess
     frequencyExponent: 1.08,
   };
 
-  const slotGame = solveSlotGame(ourOpProfile, rivalOpProfile, marketModel);
-  const priceWar = respondToPriceCut(
-    ourOpProfile,
-    rivalOpProfile,
-    marketModel,
-    roundTrips,
-    Math.min(3, Math.max(1, Math.round((primaryRival?.weeklyFrequency || 7) / 7) + 1)),
-    rivalAggressiveCutFare
-  );
-
-  const dailyPriceWarLossEur = Math.min(
-    0,
-    priceWar.bestResponseProfitEur - priceWar.nashBefore.profitUs
-  );
-  const seasonalPriceWarLossEur = Math.round(dailyPriceWarLossEur * Math.min(120, operatingDays * 0.55));
-
-  // ── 4. HİDRODİNAMİK UKC, HAVA İPTALİ VE KLAS/EMİSYON BASKISI ──
-  const ukcMarginAboveReq = Number(
-    (safety.effectiveUkcMeters - safety.requiredMinUkcMeters).toFixed(2)
-  );
-  const stressedCancelledDays = Number(monteCarloStressed.meanCancelledDays.toFixed(1));
-  const dailyContributionEur = Math.max(
-    1800,
-    Math.round(opt.dailyGrossRevenueEur - opt.dailyFuelCostEur - opt.dailyPortDuesEur)
-  );
-  const weatherCancelLossEur = -Math.round(
-    stressedCancelledDays * (dailyContributionEur + fixedCostPerDay * 0.35)
-  );
-  const ukcCritical = !safety.overallSafe || ukcMarginAboveReq < 0.65;
-
-  // ── 5. SERMAYE GERİ DÖNÜŞÜ (CAPEX) VE BAŞABAŞ DOLULUK KIRILGANLIĞI ──
   const capexEur = input.vesselCapexEur ?? (isLargeShip ? 16_500_000 : 3_200_000);
   const annualFixedAndOpexEur = Math.round(
     (opt.dailyFuelCostEur + opt.dailyEtsCarbonCostEur + opt.dailyPortDuesEur + dailyCrewInsuranceEur) *
@@ -353,6 +353,109 @@ export function runRedTeamDevilsAdvocate(input: RedTeamPlanInput): RedTeamAssess
   const loadBufferPct = Number(
     (expectedLoadFactorPct - opt.breakevenLoadFactorPct).toFixed(1)
   );
+
+  return {
+    seed,
+    scenarios,
+    corridorCode,
+    corridorLabelTr,
+    vesselLabelTr,
+    operatingDays,
+    seats,
+    roundTrips,
+    fare,
+    expectedLoadFactorPct,
+    fuelPriceEurPerTon,
+    fixedCostPerDay,
+    dailyCrewInsuranceEur,
+    cashReserveEur,
+    drydockEmergencyCostEur,
+    maxOpWindKnots,
+    capexEur,
+    annualFixedAndOpexEur,
+    baseAnnualEbitdaEur,
+    stressedRevenueEur,
+    stressedEbitdaEur,
+    ebitdaErosionEur,
+    stressedPaybackYears,
+    loadBufferPct,
+    rivalName,
+    rivalBaselineFare,
+    rivalSailingsCount,
+    rivalAggressiveCutFare,
+    mcBaseInput,
+    mcStressInput,
+    compoundInput,
+    ourOpProfile,
+    rivalOpProfile,
+    marketModel,
+    safety,
+    opt,
+    maintenance,
+    commercial,
+  };
+}
+
+function finalizeRedTeamAssessment(
+  ctx: PreparedRedTeamContext,
+  monteCarloBaseline: MonteCarloResult,
+  monteCarloStressed: MonteCarloResult,
+  compoundShock: CompoundShockResult,
+  slotGame: SlotGameResult,
+  priceWar: PriceCutResponse
+): RedTeamAssessmentResult {
+  const {
+    seed,
+    scenarios,
+    corridorCode,
+    corridorLabelTr,
+    vesselLabelTr,
+    operatingDays,
+    expectedLoadFactorPct,
+    fuelPriceEurPerTon,
+    fixedCostPerDay,
+    cashReserveEur,
+    drydockEmergencyCostEur,
+    maxOpWindKnots,
+    capexEur,
+    baseAnnualEbitdaEur,
+    stressedEbitdaEur,
+    ebitdaErosionEur,
+    stressedPaybackYears,
+    loadBufferPct,
+    rivalName,
+    rivalBaselineFare,
+    rivalAggressiveCutFare,
+    mcStressInput,
+    safety,
+    opt,
+  } = ctx;
+
+  const mcDownsideGapEur = Math.round(
+    Math.min(
+      monteCarloStressed.p10ProfitEur - monteCarloBaseline.p50ProfitEur,
+      -monteCarloStressed.cashAtRiskEur
+    )
+  );
+  const mcLossPct = Number((monteCarloStressed.probabilityOfLoss * 100).toFixed(1));
+  const shockImpactEur = Math.round(compoundShock.compoundImpactEur);
+  const dailyPriceWarLossEur = Math.min(
+    0,
+    priceWar.bestResponseProfitEur - priceWar.nashBefore.profitUs
+  );
+  const seasonalPriceWarLossEur = Math.round(dailyPriceWarLossEur * Math.min(120, operatingDays * 0.55));
+  const ukcMarginAboveReq = Number(
+    (safety.effectiveUkcMeters - safety.requiredMinUkcMeters).toFixed(2)
+  );
+  const stressedCancelledDays = Number(monteCarloStressed.meanCancelledDays.toFixed(1));
+  const dailyContributionEur = Math.max(
+    1800,
+    Math.round(opt.dailyGrossRevenueEur - opt.dailyFuelCostEur - opt.dailyPortDuesEur)
+  );
+  const weatherCancelLossEur = -Math.round(
+    stressedCancelledDays * (dailyContributionEur + fixedCostPerDay * 0.35)
+  );
+  const ukcCritical = !safety.overallSafe || ukcMarginAboveReq < 0.65;
 
   // ── 5 KARŞI-ARGÜMANI OLUŞTUR VE ŞİDDETE GÖRE SIRALA ──
   const rawArgs: Array<Omit<RedTeamCounterArgument, 'rank'>> = [
@@ -539,4 +642,65 @@ export function runRedTeamDevilsAdvocate(input: RedTeamPlanInput): RedTeamAssess
     priceWar,
     slotGame,
   };
+}
+
+/**
+ * Verilen deniz hattı ve gemi yatırım planına karşı en sert 5 veri-destekli karşı-argümanı
+ * deterministik risk, bileşik şok ve rekabet dengesi motorlarıyla senkron hesaplar.
+ */
+export function runRedTeamDevilsAdvocate(input: RedTeamPlanInput): RedTeamAssessmentResult {
+  const ctx = prepareRedTeamContext(input);
+  const monteCarloBaseline = runMonteCarloRisk(ctx.mcBaseInput);
+  const monteCarloStressed = runMonteCarloRisk(ctx.mcStressInput);
+  const compoundShock = runCompoundShock(ctx.compoundInput);
+  const slotGame = solveSlotGame(ctx.ourOpProfile, ctx.rivalOpProfile, ctx.marketModel);
+  const priceWar = respondToPriceCut(
+    ctx.ourOpProfile,
+    ctx.rivalOpProfile,
+    ctx.marketModel,
+    ctx.roundTrips,
+    ctx.rivalSailingsCount,
+    ctx.rivalAggressiveCutFare
+  );
+  return finalizeRedTeamAssessment(
+    ctx,
+    monteCarloBaseline,
+    monteCarloStressed,
+    compoundShock,
+    slotGame,
+    priceWar
+  );
+}
+
+/**
+ * Tarayıcı oturumlarında Monte Carlo, Compound Shock ve Nash oyun teorisi hesaplarını
+ * Dedicated Web Worker havuzu üzerinden ana iş parçacığını bloklamadan yürütür.
+ */
+export async function runRedTeamDevilsAdvocateAsync(
+  input: RedTeamPlanInput
+): Promise<RedTeamAssessmentResult> {
+  const ctx = prepareRedTeamContext(input);
+  const [monteCarloBaseline, monteCarloStressed, compoundShock, slotGame, priceWar] =
+    await Promise.all([
+      runMonteCarloRiskWorker(ctx.mcBaseInput),
+      runMonteCarloRiskWorker(ctx.mcStressInput),
+      runCompoundShockWorker(ctx.compoundInput),
+      solveSlotGameWorker(ctx.ourOpProfile, ctx.rivalOpProfile, ctx.marketModel),
+      respondToPriceCutWorker(
+        ctx.ourOpProfile,
+        ctx.rivalOpProfile,
+        ctx.marketModel,
+        ctx.roundTrips,
+        ctx.rivalSailingsCount,
+        ctx.rivalAggressiveCutFare
+      ),
+    ]);
+  return finalizeRedTeamAssessment(
+    ctx,
+    monteCarloBaseline,
+    monteCarloStressed,
+    compoundShock,
+    slotGame,
+    priceWar
+  );
 }

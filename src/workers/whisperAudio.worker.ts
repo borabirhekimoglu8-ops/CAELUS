@@ -6,14 +6,14 @@ export type WhisperWorkerRequest =
   | {
       id: string;
       type: 'INIT_WHISPER_RUNTIME';
-      lang: 'tr' | 'en' | 'el';
+      lang: 'tr' | 'en' | 'el' | 'fr';
       modelProfile?: 'ggml-tiny-q5_1' | 'ggml-base-q5_1';
     }
   | {
       id: string;
       type: 'ANALYZE_PCM_16KHZ';
       samples: Float32Array;
-      lang: 'tr' | 'en' | 'el';
+      lang: 'tr' | 'en' | 'el' | 'fr';
       transcriptHint?: string;
     };
 
@@ -22,14 +22,14 @@ export interface WhisperWorkerAnalysisResult {
   ok: boolean;
   ready?: boolean;
   modelProfile?: string;
-  supportedLocales?: Array<'tr' | 'en' | 'el'>;
+  supportedLocales?: Array<'tr' | 'en' | 'el' | 'fr'>;
   voiceDetected?: boolean;
   rmsEnergy?: number;
   zeroCrossingRate?: number;
   durationSeconds?: number;
   estimatedSnrDb?: number;
   transcript?: string;
-  lang?: 'tr' | 'en' | 'el';
+  lang?: 'tr' | 'en' | 'el' | 'fr';
 }
 
 function computeRmsEnergy(samples: Float32Array): number {
@@ -65,7 +65,7 @@ self.onmessage = (event: MessageEvent<WhisperWorkerRequest>) => {
       ok: true,
       ready: true,
       modelProfile: activeProfile,
-      supportedLocales: ['tr', 'en', 'el'],
+      supportedLocales: ['tr', 'en', 'el', 'fr'],
       lang: msg.lang,
     };
     self.postMessage(response);

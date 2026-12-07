@@ -607,3 +607,23 @@ export const EVENT_EFFECT_LABEL_TR: Record<EventEffect, string> = {
   partial: 'Kısmen',
   outside: 'Pencere dışı',
 };
+
+/* -------------------------------------------------------------------------- */
+/*  GENCON 1994 Kl. 6(c), SHEX/FHEX UU-EIU & Tersinir (Reversible) Birleşim   */
+/* -------------------------------------------------------------------------- */
+
+export {
+  calculateLaytime,
+  combineReversible,
+  computeLaytimeCommencement,
+  fromMinutes as formatGenconLocalMinutes,
+  toMinutes as parseGenconLocalMinutes,
+  type Interval as GenconInterval,
+  type LaytimeException as GenconLaytimeException,
+  type LaytimeInput as Gencon94LaytimeInput,
+  type LaytimeResult as Gencon94LaytimeResult,
+  type LaytimeTerms,
+  type MinuteStatus as GenconMinuteStatus,
+  type StatementLine as GenconStatementLine,
+  type WeeklyWindow as GenconWeeklyWindow,
+} from '../../domain/compliance/laytime-demurrage';

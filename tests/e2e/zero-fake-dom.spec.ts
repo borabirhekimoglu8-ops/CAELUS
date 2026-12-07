@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -128,7 +130,19 @@ test.describe("CAELUS NEON — Phase B (Live CARBON 127.0.0.1:8787 Handshake)", 
     const health = await healthRes.json();
     expect(health.status).toBe("OK");
 
+    let sessionToken = (process.env.CAELUS_SESSION_TOKEN || "").trim();
+    if (!sessionToken) {
+      const tokenPath = path.resolve(process.cwd(), "data", "daemon_session.token");
+      if (fs.existsSync(tokenPath)) {
+        sessionToken = fs.readFileSync(tokenPath, "utf8").trim();
+      }
+    }
+    const authHeaders: Record<string, string> = sessionToken
+      ? { Authorization: `Bearer ${sessionToken}` }
+      : {};
+
     const mcpRes = await request.post("http://127.0.0.1:8787/mcp", {
+      headers: authHeaders,
       data: { jsonrpc: "2.0", id: 1, method: "tools/list", params: {} },
     });
     expect(mcpRes.ok()).toBeTruthy();
@@ -142,10 +156,13 @@ test.describe("CAELUS NEON — Phase B (Live CARBON 127.0.0.1:8787 Handshake)", 
     const statusText = await page.getByTestId("topbar-daemon-status-btn").innerText();
     expect(statusText).toContain("127.0.0.1:8787");
 
+    const wsUrl = sessionToken
+      ? `ws://127.0.0.1:8787/api/stream?token=${encodeURIComponent(sessionToken)}`
+      : "ws://127.0.0.1:8787/api/stream";
     const wsOpened = await page.evaluate(
-      () =>
+      (targetWsUrl) =>
         new Promise<boolean>((resolve) => {
-          const ws = new WebSocket("ws://127.0.0.1:8787/api/stream");
+          const ws = new WebSocket(targetWsUrl);
           const timer = window.setTimeout(() => {
             ws.close();
             resolve(false);
@@ -159,7 +176,8 @@ test.describe("CAELUS NEON — Phase B (Live CARBON 127.0.0.1:8787 Handshake)", 
             window.clearTimeout(timer);
             resolve(false);
           });
-        })
+        }),
+      wsUrl
     );
     expect(wsOpened).toBe(true);
   });

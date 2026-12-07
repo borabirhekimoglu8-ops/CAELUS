@@ -107,10 +107,12 @@ async function loadHighs(): Promise<any | null> {
   if (!highsPromise) {
     highsPromise = (async () => {
       try {
-        const mod: any = await import('highs');
+        const mod = await (import('highs') as Promise<any>);
         const loader = mod.default || mod;
         const isNode = typeof process !== 'undefined' && !!(process as any).versions?.node;
-        return isNode ? await loader() : await loader({ locateFile: (file: string) => `/wasm/${file}` });
+        if (isNode) return await loader();
+        const { default: highsWasmUrl } = await import('highs/runtime?url');
+        return await loader({ locateFile: () => highsWasmUrl });
       } catch {
         return null;
       }

@@ -154,15 +154,80 @@ impl WorldDb {
         Ok(())
     }
 
-    pub fn fts_search(&self, query: &str, limit: usize) -> Result<Vec<SearchHit>, String> {
-        let trimmed = query.trim();
-        if trimmed.is_empty() {
-            return Ok(vec![]);
+    /// Safely escapes raw user input into a quoted FTS5 prefix expression so special operators
+    /// (`-`, `"`, `:`, `*`, `^`, `(`, `)`, `+`, `NEAR`, `AND`, `OR`, `NOT`) never trigger SQLite syntax errors.
+    #[must_use]
+    pub fn escape_fts5_match_query(raw: &str) -> String {
+        let mut quoted_tokens = Vec::new();
+        let mut current = String::new();
+        for ch in raw.chars() {
+            if ch.is_alphanumeric() || ch == '_' {
+                current.push(ch);
+            } else if !current.is_empty() {
+                quoted_tokens.push(format!("\"{current}\"*"));
+                current.clear();
+            }
         }
+        if !current.is_empty() {
+            quoted_tokens.push(format!("\"{current}\"*"));
+        }
+        quoted_tokens.join(" AND ")
+    }
+
+    /// Searches FTS5 with escaped match tokens, or lists records filtered by `module` when `query` is empty.
+    pub fn fts_search_scoped(
+        &self,
+        query: Option<&str>,
+        module: Option<&str>,
+        limit: usize,
+    ) -> Result<Vec<SearchHit>, String> {
+        let bounded_limit = limit.clamp(1, 100) as i64;
+        let escaped_q = query.map(Self::escape_fts5_match_query).unwrap_or_default();
+        let mod_filter = module
+            .map(str::trim)
+            .filter(|m| !m.is_empty())
+            .map(str::to_ascii_uppercase);
+        let mod_prefix = mod_filter.as_ref().map(|m| format!("{m}:%"));
+
         let conn = self
             .conn
             .lock()
             .map_err(|_| "DB mutex poisoned".to_string())?;
+
+        let map_hit = |row: &rusqlite::Row<'_>| -> rusqlite::Result<SearchHit> {
+            let payload_str: String = row.get(8)?;
+            let payload_json = serde_json::from_str(&payload_str)
+                .unwrap_or(serde_json::Value::String(payload_str));
+            Ok(SearchHit {
+                record_id: row.get(0)?,
+                entity_id: row.get(1)?,
+                entity_type: row.get(2)?,
+                domain_channel: row.get(3)?,
+                source_tier: row.get(4)?,
+                observed_at_iso: row.get(5)?,
+                ttl_seconds: row.get(6)?,
+                sha256_hex: row.get(7)?,
+                payload_json,
+            })
+        };
+
+        if escaped_q.is_empty() {
+            let mut stmt = conn
+                .prepare(
+                    "SELECT p.record_id, p.entity_id, p.entity_type, p.domain_channel,
+                            p.source_tier, p.observed_at_iso, p.ttl_seconds, p.sha256_hex, p.payload_json
+                     FROM provenance_records p
+                     WHERE (?1 IS NULL OR UPPER(p.domain_channel) = ?1 OR UPPER(p.entity_id) LIKE ?2)
+                     ORDER BY p.priority_rank ASC, p.observed_at_iso DESC
+                     LIMIT ?3",
+                )
+                .map_err(|e| format!("Module listing prepare failed: {e}"))?;
+            let rows = stmt
+                .query_map(params![mod_filter, mod_prefix, bounded_limit], map_hit)
+                .map_err(|e| format!("Module listing execution failed: {e}"))?;
+            return Ok(rows.flatten().collect());
+        }
+
         let mut stmt = conn
             .prepare(
                 "SELECT p.record_id, p.entity_id, p.entity_type, p.domain_channel,
@@ -170,32 +235,51 @@ impl WorldDb {
                  FROM global_fts f
                  JOIN provenance_records p ON p.rowid = f.rowid
                  WHERE global_fts MATCH ?1
+                   AND (?2 IS NULL OR UPPER(p.domain_channel) = ?2 OR UPPER(p.entity_id) LIKE ?3)
                  ORDER BY p.priority_rank ASC, rank
-                 LIMIT ?2",
+                 LIMIT ?4",
             )
             .map_err(|e| format!("FTS query prepare failed: {e}"))?;
 
         let rows = stmt
-            .query_map(params![trimmed, limit as i64], |row| {
-                let payload_str: String = row.get(8)?;
-                let payload_json = serde_json::from_str(&payload_str)
-                    .unwrap_or(serde_json::Value::String(payload_str));
-                Ok(SearchHit {
-                    record_id: row.get(0)?,
-                    entity_id: row.get(1)?,
-                    entity_type: row.get(2)?,
-                    domain_channel: row.get(3)?,
-                    source_tier: row.get(4)?,
-                    observed_at_iso: row.get(5)?,
-                    ttl_seconds: row.get(6)?,
-                    sha256_hex: row.get(7)?,
-                    payload_json,
-                })
-            })
+            .query_map(
+                params![escaped_q, mod_filter, mod_prefix, bounded_limit],
+                map_hit,
+            )
             .map_err(|e| format!("FTS query execution failed: {e}"))?;
 
         let hits: Vec<SearchHit> = rows.flatten().collect();
         Ok(hits)
+    }
+
+    /// Loads any persisted M45 `PlannedCorridorScenario` payloads stored in `provenance_records`.
+    pub fn load_m45_scenarios(
+        &self,
+    ) -> Vec<caelus_daemon_core::m45_voyages::PlannedCorridorScenario> {
+        let Ok(conn) = self.conn.lock() else {
+            return Vec::new();
+        };
+        let Ok(mut stmt) = conn.prepare(
+            "SELECT payload_json FROM provenance_records
+             WHERE UPPER(domain_channel) IN ('M45_SCENARIO', 'M45_SCENARIOS')
+                OR UPPER(entity_type) = 'SCENARIO'
+             ORDER BY observed_at_iso ASC",
+        ) else {
+            return Vec::new();
+        };
+        let Ok(rows) = stmt.query_map([], |r| r.get::<_, String>(0)) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for raw in rows.flatten() {
+            if let Ok(scn) = serde_json::from_str::<
+                caelus_daemon_core::m45_voyages::PlannedCorridorScenario,
+            >(&raw)
+            {
+                out.push(scn);
+            }
+        }
+        out
     }
 
     pub fn record_count(&self) -> i64 {

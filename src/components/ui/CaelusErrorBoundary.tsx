@@ -1,0 +1,141 @@
+import React from 'react';
+
+interface CaelusErrorBoundaryProps {
+  children: React.ReactNode;
+  fallbackTitle?: string;
+  onResetToHome?: () => void;
+}
+
+interface CaelusErrorBoundaryState {
+  hasError: boolean;
+  errorMessage: string;
+  isChunkError: boolean;
+}
+
+function detectChunkLoadError(err: unknown): boolean {
+  const msg = err instanceof Error ? `${err.name}: ${err.message}` : String(err ?? '');
+  return /ChunkLoadError|Loading chunk|Failed to fetch dynamically imported module|Importing a module script failed/i.test(
+    msg
+  );
+}
+
+export class CaelusErrorBoundary extends React.Component<
+  CaelusErrorBoundaryProps,
+  CaelusErrorBoundaryState
+> {
+  constructor(props: CaelusErrorBoundaryProps) {
+    super(props);
+    this.state = { hasError: false, errorMessage: '', isChunkError: false };
+  }
+
+  static getDerivedStateFromError(error: unknown): CaelusErrorBoundaryState {
+    const message = error instanceof Error ? error.message : String(error ?? 'Bilinmeyen hata');
+    return {
+      hasError: true,
+      errorMessage: message,
+      isChunkError: detectChunkLoadError(error),
+    };
+  }
+
+  componentDidCatch(error: unknown, info: React.ErrorInfo): void {
+    if (typeof console !== 'undefined') {
+      console.error('[CAELUS ErrorBoundary]', error, info.componentStack);
+    }
+  }
+
+  private handleReload = () => {
+    if (typeof window !== 'undefined') {
+      window.location.reload();
+    }
+  };
+
+  private handleReset = () => {
+    this.setState({ hasError: false, errorMessage: '', isChunkError: false });
+    this.props.onResetToHome?.();
+  };
+
+  render(): React.ReactNode {
+    if (!this.state.hasError) {
+      return this.props.children;
+    }
+
+    return (
+      <div
+        role="alert"
+        data-testid="caelus-error-boundary"
+        style={{
+          width: '100%',
+          minHeight: '220px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '24px',
+          background: '#070D19',
+          color: '#F1F5F9',
+        }}
+      >
+        <div
+          className="caelus-frosted-panel"
+          style={{
+            maxWidth: '480px',
+            width: '100%',
+            padding: '20px',
+            background: 'rgba(15, 25, 45, 0.94)',
+            border: '1px solid rgba(56, 189, 248, 0.4)',
+            borderRadius: '8px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '12px',
+          }}
+        >
+          <div style={{ fontSize: '15px', fontWeight: 700, color: '#F8FAFC' }}>
+            {this.props.fallbackTitle ?? 'Modül Yüklenirken Bir Sorun Oluştu'}
+          </div>
+          <div style={{ fontSize: '12.5px', color: '#CBD5E1', lineHeight: 1.5 }}>
+            {this.state.isChunkError
+              ? 'Yeni sürüm yayınlanmış olabilir veya modül paketi yüklenemedi. Sayfayı yenileyerek güncel paketi yükleyebilirsiniz.'
+              : 'Bu görünüm güvenli şekilde izole edildi. Ana ekrana dönebilir veya sayfayı yenileyebilirsiniz.'}
+          </div>
+          {this.state.errorMessage && (
+            <pre
+              className="caelus-mono-num"
+              style={{
+                margin: 0,
+                padding: '8px 10px',
+                borderRadius: '4px',
+                background: 'rgba(7, 13, 25, 0.85)',
+                border: '1px solid rgba(148, 163, 184, 0.2)',
+                color: '#94A3B8',
+                fontSize: '11px',
+                whiteSpace: 'pre-wrap',
+                wordBreak: 'break-word',
+                maxHeight: '110px',
+                overflowY: 'auto',
+              }}
+            >
+              {this.state.errorMessage}
+            </pre>
+          )}
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '4px' }}>
+            <button
+              type="button"
+              onClick={this.handleReload}
+              className="caelus-btn-primary"
+              style={{ padding: '7px 14px', fontSize: '12px', cursor: 'pointer' }}
+            >
+              Sayfayı Yenile
+            </button>
+            <button
+              type="button"
+              onClick={this.handleReset}
+              className="caelus-btn-ghost"
+              style={{ padding: '7px 14px', fontSize: '12px', cursor: 'pointer' }}
+            >
+              Ana Ekrana Dön
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+}

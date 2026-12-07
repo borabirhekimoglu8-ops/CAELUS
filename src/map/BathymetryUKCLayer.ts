@@ -1,4 +1,4 @@
-import { PathLayer, PolygonLayer } from '@deck.gl/layers';
+import { PathLayer, PolygonLayer } from './mapLayerDescriptor';
 import type { BathymetrySample } from '../contracts';
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 

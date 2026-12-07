@@ -7,6 +7,7 @@
  */
 
 import { Protocol } from 'pmtiles';
+import { isStaticProductionHost, markStaticHtmlHostDetected } from '../lib/safeJsonFetch';
 
 let registeredProtocol: Protocol | null = null;
 
@@ -42,8 +43,17 @@ let cachedPmtilesCheck: Promise<LocalPmtilesDescriptor> | null = null;
  */
 export function detectLocalPmtilesArchive(): Promise<LocalPmtilesDescriptor> {
   if (!cachedPmtilesCheck) {
+    if (isStaticProductionHost()) {
+      cachedPmtilesCheck = Promise.resolve({ available: false, pmtilesUrl: null });
+      return cachedPmtilesCheck;
+    }
     cachedPmtilesCheck = fetch('/api/tiles/basemap.pmtiles', { method: 'HEAD' })
       .then((res) => {
+        const ct = (res.headers?.get?.('content-type') || '').toLowerCase();
+        if (ct.includes('text/html')) {
+          markStaticHtmlHostDetected();
+          return { available: false, pmtilesUrl: null };
+        }
         if (res.ok && res.headers.get('x-caelus-pmtiles') === '1') {
           return {
             available: true,

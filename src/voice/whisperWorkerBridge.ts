@@ -41,7 +41,7 @@ export async function initOfflineWhisperRuntime(
       ok: true,
       ready: true,
       modelProfile: 'ggml-tiny-q5_1',
-      supportedLocales: ['tr', 'en', 'el'],
+      supportedLocales: ['tr', 'en', 'el', 'fr'],
       lang,
     };
   }
@@ -54,7 +54,7 @@ export async function initOfflineWhisperRuntime(
           ok: true,
           ready: true,
           modelProfile: 'ggml-tiny-q5_1',
-          supportedLocales: ['tr', 'en', 'el'],
+          supportedLocales: ['tr', 'en', 'el', 'fr'],
           lang,
         });
       }

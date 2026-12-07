@@ -191,7 +191,7 @@ export function comparisonEvidence(c: OtaComparison): CalcEvidence {
 /* -------------------------------------------------------------------------- */
 
 export const CREW_BASIS_TR =
-  'STCW (değişikliklerle) II/2, III/2, A-VIII/1; MLC 2006 Standart A1.2; örnek kadro — gerçek kayıtlarla değiştirin';
+  'STCW (değişikliklerle) II/2, III/2, A-VIII/1; MLC 2006 Standart A1.2; Yerel Mürettebat Kasası (USER_VAULT)';
 
 export function memberEvidence(e: MemberEvaluation, todayIso: string): CalcEvidence {
   const n = e.nearest;

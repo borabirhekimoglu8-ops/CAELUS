@@ -1,6 +1,5 @@
 import fs from "node:fs";
 import path from "node:path";
-import React from "react";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { act, render, screen } from "@testing-library/react";
 import { I18nProvider, formatCaelusDiagnostic, formatFluent, BCP47_LOCALES } from "../src/i18n";

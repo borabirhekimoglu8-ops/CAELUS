@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useMemo, useState } from 'react';
+import { useI18n } from '../../i18n';
 import { useCaelus } from '../../platform/CaelusContext';
 import type { CalcEvidence, Provenance } from '../../platform/types';
 import {
@@ -44,6 +45,7 @@ const TONE: Record<FitVerdict, 'ok' | 'warn' | 'risk'> = {
   ok: 'ok',
   marginal: 'warn',
   incompatible: 'risk',
+  unverified: 'warn',
 };
 
 /** Gemi seçilmediğinde sıfır-sahtelik boş değerlendirme zarfı. */
@@ -89,6 +91,7 @@ export function fitEvidence(
 }
 
 export const FitScreen: React.FC = () => {
+  const { t } = useI18n();
   const ctx = useCaelus();
   const searchId = useId();
   const [vesselQuery, setVesselQuery] = useState('');
@@ -166,7 +169,7 @@ export const FitScreen: React.FC = () => {
   return (
     <ScreenRoot testId="screen-fit">
       <Section
-        title="Gemi–Liman Uyum Matrisi"
+        title={t('screens.fit.title')}
         subtitle={
           usingDefault
             ? 'Gemi seçilmedi — küresel IMO sicilinden gemi arayın'
@@ -177,8 +180,8 @@ export const FitScreen: React.FC = () => {
           type="text"
           value={vesselQuery}
           onChange={(e) => setVesselQuery(e.target.value)}
-          placeholder="IMO / gemi adı ile küresel sicilde ara..."
-          aria-label="Küresel IMO gemi ara"
+          placeholder={t('screens.fit.searchVesselPlaceholder')}
+          aria-label={t('screens.fit.searchVesselAria')}
           className="cx-input"
           style={{ marginBottom: '6px' }}
         />
@@ -196,8 +199,8 @@ export const FitScreen: React.FC = () => {
           onChange={setVesselImo}
         />
         <div aria-live="polite" data-testid="fit-ship-summary" className="cx-note">
-          Boy {formatVesselMetric(vessel, vessel.loaMeters, 1, 'm')} · çekim{' '}
-          {formatVesselMetric(vessel, vessel.draftMeters, 2, 'm')} · emniyet payı{' '}
+          {t('screens.fit.lengthLabel')} {formatVesselMetric(vessel, vessel.loaMeters, 1, 'm')} · {t('screens.fit.draftMeta')}{' '}
+          {formatVesselMetric(vessel, vessel.draftMeters, 2, 'm')} · {t('screens.fit.ukcMeta')}{' '}
           {vessel.hasVerifiedParticulars ? `${fmtNum(ship.requiredUkcMeters, 2)} m` : '—'}
         </div>
         <Kpis
@@ -208,36 +211,43 @@ export const FitScreen: React.FC = () => {
             { labelTr: 'Uyumsuz', value: String(counts.incompatible), sub: 'liman' },
           ]}
         />
+        {ship.loaMeters <= 0 || ship.draftMeters <= 0 ? (
+          <div data-testid="fit-unverified-warning">
+            <Pill tone="warn">{FIT_VERDICT_LABEL_TR.unverified}</Pill>
+          </div>
+        ) : null}
         {routeIncompat.length > 0 ? (
           <div data-testid="fit-route-warning">
             <Pill tone="risk">
-              Rotada uyumsuz liman: {routeIncompat.map((r) => r.port.name).join(', ')}
+              {t('screens.fit.incompatiblePortWarning', {
+                port: routeIncompat.map((r) => r.port.name).join(', '),
+                reasons: routeIncompat.map((r) => r.reasonTr).filter(Boolean).slice(0, 2).join('; '),
+              })}
             </Pill>
           </div>
         ) : null}
         <Note>
-          Liman değerleri sicildeki azami sınırlardır; rıhtım bazında kesin uygunluk için liman kılavuzuna
-          ve liman başkanlığına danışın.
+          {t('screens.fit.portRegistryNote')}
         </Note>
       </Section>
 
-      <Section title="Liman matrisi" subtitle="Rota limanları en üstte ve vurgulu">
+      <Section title={t('screens.fit.matrixTitle')} subtitle="Rota limanları en üstte ve vurgulu">
         <div className="cx-field">
           <label className="cx-label" htmlFor={searchId}>
-            Liman ara (ad, kod veya ülke)
+            {t('screens.fit.filterPortsLabel')}
           </label>
           <input
             id={searchId}
             type="text"
             value={query}
-            placeholder="ör. Samos, TR"
+            placeholder={t('screens.fit.filterPortsPlaceholder')}
             onChange={(e) => setQuery(e.target.value)}
             autoComplete="off"
           />
         </div>
         <Segmented<FilterId> label="Sonuç süzgeci" value={filter} options={FILTER_OPTIONS} onChange={setFilter} />
         <div aria-live="polite" className="cx-note" data-testid="fit-count">
-          {rows.length} liman gösteriliyor
+          {t('screens.fit.portsShown', { shown: rows.length, total: VERIFIED_MARITIME_PORTS.length })}
         </div>
         <DataTable<FitRow>
           testId="fit-table"
@@ -275,14 +285,22 @@ export const FitScreen: React.FC = () => {
               headerTr: 'LOA marjı',
               numeric: true,
               widthPct: 22,
-              render: (r) => <span className="cx-num">{fmtNum(r.loaMarginMeters, 1)} m</span>,
+              render: (r) => (
+                <span className="cx-num">
+                  {r.verdict === 'unverified' ? '—' : `${fmtNum(r.loaMarginMeters, 1)} m`}
+                </span>
+              ),
             },
             {
               key: 'depth',
               headerTr: 'Derinlik marjı',
               numeric: true,
               widthPct: 22,
-              render: (r) => <span className="cx-num">{fmtNum(r.depthMarginMeters, 1)} m</span>,
+              render: (r) => (
+                <span className="cx-num">
+                  {r.verdict === 'unverified' ? '—' : `${fmtNum(r.depthMarginMeters, 1)} m`}
+                </span>
+              ),
             },
             {
               key: 'verdict',
@@ -296,7 +314,7 @@ export const FitScreen: React.FC = () => {
             },
           ]}
         />
-        {rows.length === 0 ? <Note>Süzgece uyan liman yok.</Note> : null}
+        {rows.length === 0 ? <Note>{t('screens.fit.noPortsMatch')}</Note> : null}
       </Section>
     </ScreenRoot>
   );

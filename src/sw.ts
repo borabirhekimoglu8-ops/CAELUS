@@ -36,9 +36,8 @@ export function isCacheableLocalAsset(url: URL, selfOrigin: string): boolean {
     p === '/manifest.webmanifest' ||
     p.startsWith('/brand/') ||
     p.startsWith('/assets/') ||
-    p.startsWith('/data/seeds/') ||
-    p.startsWith('/data/geo/') ||
-    p.startsWith('/api/geo/') ||
+    p.startsWith('/geo/') ||
+    p.startsWith('/data/') ||
     p.endsWith('.wasm') ||
     p.endsWith('.data') ||
     p.endsWith('.json') ||

@@ -226,7 +226,11 @@ export function evaluateClassAndMaintenanceCosts(params: {
   annualOperatingHours?: number;
 }): AnnualMaintenanceBreakdown {
   const society = FIVE_CLASS_SOCIETIES[params.societyId];
-  if (!params.vessel) {
+  if (
+    !params.vessel ||
+    !params.vessel.hasVerifiedParticulars ||
+    params.vessel.loaMeters <= 0
+  ) {
     return {
       society,
       scenario: params.scenario,

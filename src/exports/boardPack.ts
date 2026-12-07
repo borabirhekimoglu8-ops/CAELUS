@@ -42,27 +42,19 @@ async function collectExternalSections(ctx: BaseContext, warnings: string[]): Pr
   }
 }
 
-export async function buildBoardPack(
+export async function prepareBoardPackModel(
   ctx: BaseContext,
   opts: BoardPackOptions = {}
-): Promise<BoardPackResult> {
+) {
   const now = opts.now ?? ctx.now();
   const warnings: string[] = [];
   const external = opts.sections ?? (await collectExternalSections(ctx, warnings));
   const model = buildBoardPackModel(ctx, now, external);
   model.warnings.push(...warnings);
-
-  const [pdf, xlsx] = await Promise.all([
-    renderBoardPackPdf(model, { fontLoader: opts.fontLoader }),
-    renderBoardPackXlsx(model),
-  ]);
-  const html = renderBoardPackHtml(model);
-
   const listed = [model.cover, ...model.sections];
   return {
-    pdf,
-    html,
-    xlsx,
+    now,
+    model,
     sectionCount: listed.length,
     sections: listed.map((s) => ({
       id: s.id,
@@ -70,5 +62,68 @@ export async function buildBoardPack(
       badgeTr: formatFreshnessTr(s.provenance, now),
     })),
     warnings: model.warnings,
+  };
+}
+
+export async function buildBoardPackHtml(
+  ctx: BaseContext,
+  opts: BoardPackOptions = {}
+): Promise<{ html: string; sectionCount: number; sections: BoardPackResult['sections']; warnings: string[] }> {
+  const prepared = await prepareBoardPackModel(ctx, opts);
+  const html = renderBoardPackHtml(prepared.model);
+  return {
+    html,
+    sectionCount: prepared.sectionCount,
+    sections: prepared.sections,
+    warnings: prepared.warnings,
+  };
+}
+
+export async function buildBoardPackPdf(
+  ctx: BaseContext,
+  opts: BoardPackOptions = {}
+): Promise<{ pdf: Uint8Array; sectionCount: number; sections: BoardPackResult['sections']; warnings: string[] }> {
+  const prepared = await prepareBoardPackModel(ctx, opts);
+  const pdf = await renderBoardPackPdf(prepared.model, { fontLoader: opts.fontLoader });
+  return {
+    pdf,
+    sectionCount: prepared.sectionCount,
+    sections: prepared.sections,
+    warnings: prepared.warnings,
+  };
+}
+
+export async function buildBoardPackXlsx(
+  ctx: BaseContext,
+  opts: BoardPackOptions = {}
+): Promise<{ xlsx: Uint8Array; sectionCount: number; sections: BoardPackResult['sections']; warnings: string[] }> {
+  const prepared = await prepareBoardPackModel(ctx, opts);
+  const xlsx = await renderBoardPackXlsx(prepared.model);
+  return {
+    xlsx,
+    sectionCount: prepared.sectionCount,
+    sections: prepared.sections,
+    warnings: prepared.warnings,
+  };
+}
+
+export async function buildBoardPack(
+  ctx: BaseContext,
+  opts: BoardPackOptions = {}
+): Promise<BoardPackResult> {
+  const prepared = await prepareBoardPackModel(ctx, opts);
+  const [pdf, xlsx] = await Promise.all([
+    renderBoardPackPdf(prepared.model, { fontLoader: opts.fontLoader }),
+    renderBoardPackXlsx(prepared.model),
+  ]);
+  const html = renderBoardPackHtml(prepared.model);
+
+  return {
+    pdf,
+    html,
+    xlsx,
+    sectionCount: prepared.sectionCount,
+    sections: prepared.sections,
+    warnings: prepared.warnings,
   };
 }

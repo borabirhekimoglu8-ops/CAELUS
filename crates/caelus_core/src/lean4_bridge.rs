@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 
-pub const LEAN4_DEFAULT_TIMEOUT_MS: u64 = 500;
+pub const LEAN4_DEFAULT_TIMEOUT_MS: u64 = 2_500;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -220,7 +220,7 @@ impl SandboxedLean4KernelBridge {
 
         match taken {
             Some((ch, spawned_at)) => {
-                let warm_window = Duration::from_millis(850);
+                let warm_window = Duration::from_millis(50);
                 if let Some(rem) = warm_window.checked_sub(spawned_at.elapsed()) {
                     thread::sleep(rem);
                 }
@@ -228,7 +228,7 @@ impl SandboxedLean4KernelBridge {
             }
             None => {
                 let ch = self.spawn_sandboxed_lean_stdin()?;
-                thread::sleep(Duration::from_millis(850));
+                thread::sleep(Duration::from_millis(50));
                 Some(ch)
             }
         }

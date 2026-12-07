@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useI18n } from '../../i18n';
 import { useCaelus } from '../../platform/CaelusContext';
 import type { CalcEvidence } from '../../platform/types';
 import {
@@ -128,6 +129,7 @@ export function campaignLines(r: CampaignResult, fareEur: number, costPerPax: nu
 }
 
 export const CampaignScreen: React.FC = () => {
+  const { t } = useI18n();
   const ctx = useCaelus();
   const base = commercialBaseFrom(ctx);
   const [typeId, setTypeId] = useState<CampaignTypeId>('percent');
@@ -138,10 +140,10 @@ export const CampaignScreen: React.FC = () => {
   const [cost, setCost] = useState(6);
 
   const onType = (v: string) => {
-    const t = getCampaignType(v as CampaignTypeId);
-    setTypeId(t.id);
-    setDiscount(t.defaultDiscountPct);
-    setShare(t.defaultSegmentSharePct);
+    const campaignType = getCampaignType(v as CampaignTypeId);
+    setTypeId(campaignType.id);
+    setDiscount(campaignType.defaultDiscountPct);
+    setShare(campaignType.defaultSegmentSharePct);
   };
 
   const r = useMemo(
@@ -165,11 +167,11 @@ export const CampaignScreen: React.FC = () => {
   return (
     <ScreenRoot testId="screen-campaign">
       {!base.vesselKnown ? <Note>{base.vesselLabelTr}</Note> : null}
-      <Section title="Kampanya simülatörü" subtitle="Sefer başına etki — taban bilet ve doluluk üst ekrandaki varsayımlardan gelir.">
+      <Section title={t('screens.campaign.title')} subtitle="Sefer başına etki — taban bilet ve doluluk üst ekrandaki varsayımlardan gelir.">
         <SelectField
           label="Kampanya tipi"
           value={typeId}
-          options={CAMPAIGN_TYPES.map((t) => ({ value: t.id, labelTr: t.nameTr }))}
+          options={CAMPAIGN_TYPES.map((ct) => ({ value: ct.id, labelTr: ct.nameTr }))}
           onChange={onType}
         />
         <Note>{spec.descriptionTr}</Note>
@@ -190,22 +192,27 @@ export const CampaignScreen: React.FC = () => {
       <div aria-live="polite" data-testid="campaign-result" className="cx-stack-sm">
         {r.losesMoney ? (
           <div className="cm-alert risk" role="alert">
-            <strong>Zarar uyarısı:</strong> Bu kampanya sefer başına {fmtEur(-r.marginEffectEur)} marj kaybettiriyor.
+            <strong>{t('screens.campaign.lossTitle')}</strong>{' '}
+            {t('screens.campaign.lossBody', { amount: fmtEur(-r.marginEffectEur) })}
             {r.breakEvenDiscountPct !== null
               ? ` Marjı koruyan en yüksek indirim yaklaşık %${fmtNum(r.breakEvenDiscountPct, 1)}.`
               : ' Bu varsayımlarda hiçbir indirim marjı korumuyor.'}
           </div>
         ) : r.discountPct > 0 ? (
           <div className="cm-alert ok">
-            <strong>Kârlı:</strong> Marj etkisi {fmtSignedEur(r.marginEffectEur)}; başa-baş indirim{' '}
-            {r.breakEvenDiscountPct === null ? '—' : `%${fmtNum(r.breakEvenDiscountPct, 1)}`}.
+            <strong>{t('screens.campaign.profitTitle')}</strong>{' '}
+            {t('screens.campaign.profitBody', {
+              amount: fmtSignedEur(r.marginEffectEur),
+              breakeven: r.breakEvenDiscountPct === null ? '—' : `%${fmtNum(r.breakEvenDiscountPct, 1)}`,
+            })}
           </div>
         ) : (
-          <div className="cm-alert info">İndirim 0 iken kampanyanın etkisi yoktur.</div>
+          <div className="cm-alert info">{t('screens.campaign.zeroDiscountNote')}</div>
         )}
         {r.capacityLimited ? (
           <div className="cm-alert warn">
-            <strong>Kapasite sınırı:</strong> Ek talep boş koltuklarla sınırlandı (kampanya sonrası doluluk {fmtPct(r.loadAfterPct)}).
+            <strong>{t('screens.campaign.capTitle')}</strong>{' '}
+            {t('screens.campaign.capBody', { occupancy: fmtPct(r.loadAfterPct) })}
           </div>
         ) : null}
         <Kpis
@@ -221,7 +228,7 @@ export const CampaignScreen: React.FC = () => {
         />
       </div>
 
-      <Section title="Gelir ve marj dökümü" subtitle={`İndirimli bilet ${fmtEur(r.discountedFareEur)} · hak sahibi ${fmtInt(r.eligiblePax)} yolcu`}>
+      <Section title={t('screens.campaign.breakdownTitle')} subtitle={`İndirimli bilet ${fmtEur(r.discountedFareEur)} · hak sahibi ${fmtInt(r.eligiblePax)} yolcu`}>
         <DataTable
           testId="campaign-table"
           rows={lines}

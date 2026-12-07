@@ -1,4 +1,5 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useI18n } from '../../i18n';
 import { useCaelus } from '../../platform/CaelusContext';
 import {
   DataTable,
@@ -21,7 +22,7 @@ import {
   type VarianceLine,
 } from '../../engines/operations/portCharges';
 import type { CalcEvidence } from '../../platform/types';
-import { calcProvenance, FormGrid, OptionalNumberField, referenceTariffProvenance } from './shared';
+import { FormGrid, OptionalNumberField, referenceTariffProvenance } from './shared';
 import { defaultPdaParams, n0, n1, runPda, type PdaParams } from './scenarios';
 import { NumberField } from '../../ui/primitives';
 
@@ -64,11 +65,15 @@ export function lineEvidence(l: ChargeLine, v: VarianceLine | undefined): CalcEv
 }
 
 export const PdaFdaScreen: React.FC = () => {
+  const { t: tr } = useI18n();
   const ctx = useCaelus();
-  const now = ctx.now();
   const [p, setP] = useState<PdaParams>(() => defaultPdaParams(ctx));
   const [actualText, setActualText] = useState<Partial<Record<ChargeId, string>>>({});
   const [rate, setRate] = useState<number | null>(null);
+
+  useEffect(() => {
+    setP(defaultPdaParams(ctx));
+  }, [ctx.vessel?.imo, ctx.route?.origin.unlocode, ctx.route?.destination.unlocode]);
 
   const run = useMemo(() => runPda(ctx, p), [ctx, p]);
   const actuals = useMemo(() => {
@@ -85,7 +90,6 @@ export const PdaFdaScreen: React.FC = () => {
   const varOf = (id: ChargeId) => fa.lines.find((x) => x.id === id);
 
   const refProv = referenceTariffProvenance();
-  const _calcProv = calcProvenance('CAELUS PDA/FDA hesabı', now, 70);
   const totalEvidence: CalcEvidence = {
     titleTr: 'PDA toplamı ve varyans',
     formulaTr: 'PDA = Σ kalem tutarları · Varyans = FDA − PDA (yalnızca FDA girilen kalemler)',
@@ -109,15 +113,14 @@ export const PdaFdaScreen: React.FC = () => {
   return (
     <ScreenRoot testId="screen-pda_fda">
       <Section
-        title="Liman masrafı: PDA ve FDA"
+        title={tr('screens.pdaFda.title')}
         subtitle={`${run.vessel.labelTr} · ${n0(run.proforma.grossTonnage)} GT · ${n0(run.paxOnBoard)} yolcu`}
       >
         <div data-testid="tariff-label">
           <Pill tone="warn">{REFERENCE_TARIFF_LABEL_TR}</Pill>
         </div>
         <Note>
-          Katsayılar resmî tarife değildir; gerçek liman tarifesine göre güncelleyin. PDA = önceden tahmin,
-          FDA = gerçekleşen masraf.
+          {tr('screens.pdaFda.tariffNote')}
         </Note>
         <FormGrid>
           <SliderField
@@ -148,7 +151,7 @@ export const PdaFdaScreen: React.FC = () => {
             label="EUR/TRY kuru (kendi kurunuz)"
             value={rate}
             onChange={setRate}
-            placeholder="örn. banka kuru"
+            placeholder={tr('screens.pdaFda.ratePlaceholder')}
             testId="eurtry-rate"
           />
         </FormGrid>
@@ -172,12 +175,12 @@ export const PdaFdaScreen: React.FC = () => {
           ]}
         />
         {fa.enteredCount > 0 && !fa.complete ? (
-          <Note>Kısmi karşılaştırma: yalnızca FDA girilen {fa.enteredCount} kalem kıyaslanıyor.</Note>
+          <Note>{tr('screens.pdaFda.partialCompare', { count: fa.enteredCount })}</Note>
         ) : null}
         <FreshnessBadge provenance={refProv} evidence={totalEvidence} />
       </div>
 
-      <Section title="Kalemler" subtitle="Gerçekleşen (FDA) tutarı girin; varyans anında hesaplanır.">
+      <Section title={tr('screens.pdaFda.itemsTitle')} subtitle="Gerçekleşen (FDA) tutarı girin; varyans anında hesaplanır.">
         <DataTable<ChargeLine>
           testId="pda-table"
           caption="PDA kalemleri"
@@ -243,7 +246,7 @@ export const PdaFdaScreen: React.FC = () => {
           footer={
             <tr>
               <td>
-                <strong>Toplam PDA</strong>
+                <strong>{tr('screens.pdaFda.totalPda')}</strong>
               </td>
               <td className="num cx-num" data-testid="pda-total">
                 <strong>{n0(fa.pdaTotalEur)}</strong>
@@ -255,14 +258,19 @@ export const PdaFdaScreen: React.FC = () => {
         />
       </Section>
 
-      <Section title="TRY karşılığı">
+      <Section title={tr('screens.pdaFda.tryTitle')}>
         {fa.eurTry === null ? (
-          <Note>Kur girmediniz: TRY karşılığı hesaplanmadı. Güncel kuru kendiniz girin; CAELUS kur uydurmaz.</Note>
+          <Note>{tr('screens.pdaFda.noRateNote')}</Note>
         ) : (
           <div className="cx-stack-sm" data-testid="try-block">
-            <div className="cx-num">PDA ≈ {n0(fa.pdaTotalTry ?? 0)} ₺ (kur {fa.eurTry.toLocaleString('tr-TR')})</div>
+            <div className="cx-num">
+              {tr('screens.pdaFda.pdaTryLine', {
+                amount: n0(fa.pdaTotalTry ?? 0),
+                rate: fa.eurTry.toLocaleString('tr-TR'),
+              })}
+            </div>
             {fa.enteredCount > 0 ? (
-              <div className="cx-num">FDA ≈ {n0(fa.fdaTotalTry ?? 0)} ₺</div>
+              <div className="cx-num">{tr('screens.pdaFda.fdaTryLine', { amount: n0(fa.fdaTotalTry ?? 0) })}</div>
             ) : null}
           </div>
         )}

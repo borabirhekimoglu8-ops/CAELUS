@@ -59,6 +59,7 @@ pub struct M38ModuleSnapshot {
 }
 
 /// Validates an M38 JSON payload strictly against `schemas/m38_contract_schema.json`.
+#[allow(clippy::result_large_err)]
 pub fn validate_m38_contract_bytes(
     raw_bytes: &[u8],
     source_uri: &str,

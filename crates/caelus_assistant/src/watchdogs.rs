@@ -63,7 +63,7 @@ pub fn detect_and_record_dark_ship_and_spoofing(
         return Ok(Vec::new());
     }
     let mut sorted = points.to_vec();
-    sorted.sort_by(|a, b| a.timestamp_ms.cmp(&b.timestamp_ms));
+    sorted.sort_by_key(|a| a.timestamp_ms);
 
     let mut findings = Vec::new();
     for pair in sorted.windows(2) {

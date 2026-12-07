@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useI18n } from '../../i18n';
 import { useCaelus } from '../../platform/CaelusContext';
 import type { CalcEvidence } from '../../platform/types';
 import {
@@ -47,6 +48,7 @@ export function scenarioInputText(r: WhatIfResult): string {
 }
 
 export const SplitScreen: React.FC = () => {
+  const { t } = useI18n();
   const ctx = useCaelus();
   const base = useMemo(() => whatIfBaseFrom(ctx), [ctx]);
   const cur = whatIfInputFrom(ctx);
@@ -85,15 +87,15 @@ export const SplitScreen: React.FC = () => {
 
   return (
     <ScreenRoot testId="screen-split">
-      <Section title="Senaryo kıyaslama (A / B)" subtitle="Mevcut kaydırıcı değerlerinden türeyen hazır senaryoları yan yana koyun.">
+      <Section title={t('screens.split.title')} subtitle="Mevcut kaydırıcı değerlerinden türeyen hazır senaryoları yan yana koyun.">
         <div className="cm-grid2">
           <div className="cm-split-col">
-            <h4>Senaryo A</h4>
+            <h4>{t('screens.split.scenarioA')}</h4>
             <SelectField label="A senaryosu" value={aId} options={options} onChange={(v) => setA(v as ScenarioPreset['id'])} />
             <span className="cx-note">{presetA.descriptionTr}</span>
           </div>
           <div className="cm-split-col">
-            <h4>Senaryo B</h4>
+            <h4>{t('screens.split.scenarioB')}</h4>
             <SelectField label="B senaryosu" value={bId} options={options} onChange={(v) => setB(v as ScenarioPreset['id'])} />
             <span className="cx-note">{presetB.descriptionTr}</span>
           </div>
@@ -102,7 +104,7 @@ export const SplitScreen: React.FC = () => {
 
       <div aria-live="polite" data-testid="split-result" className="cx-stack-sm">
         <div className={`cm-alert ${cmp.best === 'tie' ? 'info' : 'ok'}`}>
-          <strong>Sonuç:</strong> {bestText}
+          <strong>{t('screens.split.outcomeTitle')}</strong> {bestText}
         </div>
         <DataTable
           testId="split-table"
@@ -129,8 +131,8 @@ export const SplitScreen: React.FC = () => {
           ]}
         />
         <div className="cx-row">
-          <Pill tone="info">A: {presetA.nameTr}</Pill>
-          <Pill tone="info">B: {presetB.nameTr}</Pill>
+          <Pill tone="info">{t('screens.split.prefixA')} {presetA.nameTr}</Pill>
+          <Pill tone="info">{t('screens.split.prefixB')} {presetB.nameTr}</Pill>
         </div>
         <FreshnessBadge
           provenance={prov}
@@ -147,7 +149,7 @@ export const SplitScreen: React.FC = () => {
           }}
         />
       </div>
-      <Note>"Baz" senaryo, What-If ekranındaki mevcut kaydırıcı değerleridir.</Note>
+      <Note>{t('screens.split.baseFootnote')}</Note>
     </ScreenRoot>
   );
 };

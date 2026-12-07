@@ -3,6 +3,7 @@ import {
   searchCheckedNotebookDocsOrama,
   type QuadCoreEvaluationBundle,
 } from '../core/deterministicQuadEngine';
+import { isStaticProductionHost, markStaticHtmlHostDetected } from '../lib/safeJsonFetch';
 import {
   getPortByUnlocode,
   VERIFIED_MARITIME_PORTS,
@@ -197,7 +198,11 @@ export async function probeLocalSlmTranslator(): Promise<{
   if (cachedSlmProbe.checked) {
     return { engine: cachedSlmProbe.engine, modelName: cachedSlmProbe.modelName };
   }
-  if (typeof window === 'undefined' || (typeof process !== 'undefined' && (process as any).env?.VITEST)) {
+  if (
+    typeof window === 'undefined' ||
+    (typeof process !== 'undefined' && (process as any).env?.VITEST) ||
+    isStaticProductionHost()
+  ) {
     cachedSlmProbe = { checked: true, engine: 'deterministic_fallback', modelName: null };
     return { engine: 'deterministic_fallback', modelName: null };
   }
@@ -206,7 +211,10 @@ export async function probeLocalSlmTranslator(): Promise<{
     const timer = window.setTimeout(() => ctrl.abort(), 500);
     const resp = await fetch('/api/slm-status', { signal: ctrl.signal });
     window.clearTimeout(timer);
-    if (resp.ok) {
+    const ct = (resp.headers?.get?.('content-type') || '').toLowerCase();
+    if (ct.includes('text/html')) {
+      markStaticHtmlHostDetected();
+    } else if (resp.ok && (!ct || ct.includes('json'))) {
       const data = await resp.json();
       if (data?.engine === 'ollama' || data?.engine === 'llamacpp') {
         cachedSlmProbe = {
@@ -457,7 +465,8 @@ export async function translateNaturalLanguageToToolCall(
         }),
       });
       if (resp.ok) {
-        const data = await resp.json();
+        const ct = (resp.headers?.get?.('content-type') || '').toLowerCase();
+        const data = !ct.includes('text/html') && (!ct || ct.includes('json')) ? await resp.json() : null;
         const candidate = data?.toolCall;
         if (candidate && VALID_TOOL_NAMES.has(candidate.toolName)) {
           return {
@@ -545,6 +554,20 @@ export function build90SecondExecutiveBriefing(
     };
   }
 
+  if (language === 'fr') {
+    const text =
+      `Briefing exécutif maritime de 90 secondes pour la liaison ${route.origin.name} vers ${route.destination.name}. ` +
+      `Premièrement, géométrie du chenal et sécurité : la traversée couvre ${route.totalDistanceNm} milles nautiques avec une profondeur minimale de ${route.minChannelDepthMeters} mètres et un pied de pilote net de ${ukc} mètres pour ${vesselLabel}. ` +
+      `Deuxièmement, vitesse et planification : à ${speed} nœuds, la traversée dure ${oneWayMin} minutes avec ${trips} rotations quotidiennes et ${fuelKg} kg de carburant par rotation (${etsEur} EUR de quota carbone quotidien). ` +
+      `Troisièmement, rentabilité commerciale et classe : marge nette quotidienne estimée à ${dailyMargin.toLocaleString('fr-FR')} EUR, seuil de rentabilité ${breakevenPct}% (${breakevenPax} passagers par trajet), revenus annuels ${annualRev.toLocaleString('fr-FR')} EUR face à un budget annuel de classe ${className} de ${annualMaint.toLocaleString('fr-FR')} EUR. ` +
+      `Enfin, ${sourceCount} documents réglementaires vérifiés sont actifs dans le carnet local avec ${ctx.watchlistAlertCount} alertes de corridor suivies.`;
+    return {
+      text,
+      estimatedSeconds: 90,
+      citations: ctx.checkedSources.slice(0, 3).map((s) => s.title),
+    };
+  }
+
   const text =
     `Sayın Yönetici, ${route.origin.name} ile ${route.destination.name} hattı için 90 saniyelik karar brifingi başlıyor. ` +
     `Birinci bölüm, seyir ve derinlik emniyeti: Toplam deniz mesafesi ${route.totalDistanceNm} deniz mili, en düşük kanal derinliği ${route.minChannelDepthMeters} metredir. ` +
@@ -603,6 +626,7 @@ export async function executeDualBrainCommand(params: {
       tr: `${orig.name} (${orig.unlocode}) → ${dest.name} (${dest.unlocode}) rotası 3B haritada açıldı. Güvenli deniz mesafesi ${computed.totalDistanceNm} deniz mili, en düşük kanal derinliği ${computed.minChannelDepthMeters} m olarak doğrulandı.`,
       en: `Opened sea corridor ${orig.name} (${orig.unlocode}) → ${dest.name} (${dest.unlocode}) on the 3D chart. Verified distance is ${computed.totalDistanceNm} NM with minimum channel depth ${computed.minChannelDepthMeters} m.`,
       el: `Η γραμμή ${orig.name} (${orig.unlocode}) → ${dest.name} (${dest.unlocode}) άνοιξε στον 3D χάρτη. Απόσταση ${computed.totalDistanceNm} ναυτικά μίλια, ελάχιστο βάθος ${computed.minChannelDepthMeters} m.`,
+      fr: `Corridor ${orig.name} (${orig.unlocode}) → ${dest.name} (${dest.unlocode}) ouvert sur la carte 3D. Distance vérifiée : ${computed.totalDistanceNm} NM, profondeur minimale : ${computed.minChannelDepthMeters} m.`,
     };
     return {
       language,
@@ -624,6 +648,7 @@ export async function executeDualBrainCommand(params: {
     let recalcNoteTr = '';
     let recalcNoteEn = '';
     let recalcNoteEl = '';
+    let recalcNoteFr = '';
 
     if (context.route) {
       const freshRoute = computeMaritimeSeaRoute(context.route.origin, context.route.destination, speedKn);
@@ -641,12 +666,14 @@ export async function executeDualBrainCommand(params: {
       recalcNoteTr = ` Tek yön geçiş ${freshEval.optimization.oneWayDurationMinutes} dk, tur yakıtı ${freshEval.optimization.fuelPerRoundTripKg} kg, günlük net katkı ${freshEval.optimization.dailyNetOperatingMarginEur.toLocaleString('tr-TR')} € ve net karina açıklığı ${freshEval.safety.effectiveUkcMeters} m olarak yeniden hesaplandı.`;
       recalcNoteEn = ` Recalculated one-way duration is ${freshEval.optimization.oneWayDurationMinutes} min, round-trip fuel ${freshEval.optimization.fuelPerRoundTripKg} kg, daily net margin €${freshEval.optimization.dailyNetOperatingMarginEur.toLocaleString('en-US')}, and net UKC ${freshEval.safety.effectiveUkcMeters} m.`;
       recalcNoteEl = ` Νέα διάρκεια ${freshEval.optimization.oneWayDurationMinutes} λεπτά, καύσιμο ${freshEval.optimization.fuelPerRoundTripKg} kg, ημερήσιο περιθώριο ${freshEval.optimization.dailyNetOperatingMarginEur} €.`;
+      recalcNoteFr = ` Traversée recalculée : ${freshEval.optimization.oneWayDurationMinutes} min, carburant ${freshEval.optimization.fuelPerRoundTripKg} kg, marge nette quotidienne ${freshEval.optimization.dailyNetOperatingMarginEur.toLocaleString('fr-FR')} €, pied de pilote net ${freshEval.safety.effectiveUkcMeters} m.`;
     }
 
     const answerMap: Record<AssistantLocale, string> = {
       tr: `Seyir hızı ${speedKn} knot olarak güncellendi.${recalcNoteTr}`,
       en: `Cruising speed updated to ${speedKn} knots.${recalcNoteEn}`,
       el: `Η ταχύτητα πλεύσης ορίστηκε στους ${speedKn} κόμβους.${recalcNoteEl}`,
+      fr: `Vitesse de croisière mise à jour à ${speedKn} nœuds.${recalcNoteFr}`,
     };
     return {
       language,
@@ -675,6 +702,7 @@ export async function executeDualBrainCommand(params: {
       tr: `${calc.society.nameTr} klas ve yıllık bakım tablosu ekrana getirildi (${vesselTitle}). Toplam yıllık bütçe ${calc.totalAnnualMaintenanceEur.toLocaleString('tr-TR')} €: Klas sörvey ${calc.annualClassSurveyEur.toLocaleString('tr-TR')} €, havuzlama ${calc.annualDryDockHullCoatingsEur.toLocaleString('tr-TR')} €, ana makine revizyon fonu ${calc.annualMainEngineOverhaulReserveEur.toLocaleString('tr-TR')} € ve su jeti bakımı ${calc.annualWaterjetPropulsionEur.toLocaleString('tr-TR')} €.`,
       en: `Displayed ${calc.society.nameTr} classification & maintenance budget for ${vesselTitle}: total €${calc.totalAnnualMaintenanceEur.toLocaleString('en-US')}/year (survey €${calc.annualClassSurveyEur.toLocaleString('en-US')}, dry-dock €${calc.annualDryDockHullCoatingsEur.toLocaleString('en-US')}, engine reserve €${calc.annualMainEngineOverhaulReserveEur.toLocaleString('en-US')}, waterjets €${calc.annualWaterjetPropulsionEur.toLocaleString('en-US')}).`,
       el: `Εμφανίστηκε ο προϋπολογισμός κλάσης ${calc.society.nameTr} για το ${vesselTitle}: σύνολο ${calc.totalAnnualMaintenanceEur} €/έτος (επιθεωρήσεις ${calc.annualClassSurveyEur} €, δεξαμενισμός ${calc.annualDryDockHullCoatingsEur} €).`,
+      fr: `Budget annuel de classification et maintenance ${calc.society.nameTr} affiché pour ${vesselTitle} : ${calc.totalAnnualMaintenanceEur.toLocaleString('fr-FR')} €/an (visites ${calc.annualClassSurveyEur.toLocaleString('fr-FR')} €, carénage ${calc.annualDryDockHullCoatingsEur.toLocaleString('fr-FR')} €).`,
     };
     return {
       language,
@@ -704,6 +732,7 @@ export async function executeDualBrainCommand(params: {
         tr: `${vessel.name} (IMO ${vessel.imo}) aktif gemi olarak atandı. Tam boy ${loaTxt}, su çekimi ${draftTxt}, kapasite ${paxTxt} yolcu ve servis hızı ${speedTxt}.`,
         en: `Selected ${vessel.name} (IMO ${vessel.imo}): LOA ${loaTxt}, draft ${draftTxt}, capacity ${paxTxt} pax, service speed ${speedTxt}.`,
         el: `Επιλέχθηκε το ${vessel.name} (IMO ${vessel.imo}): μήκος ${loaTxt}, χωρητικότητα ${paxTxt} επιβάτες, ταχύτητα ${speedTxt}.`,
+        fr: `Navire sélectionné : ${vessel.name} (IMO ${vessel.imo}) — LHT ${loaTxt}, tirant d'eau ${draftTxt}, capacité ${paxTxt} passagers, vitesse ${speedTxt}.`,
       };
       return {
         language,
@@ -751,6 +780,9 @@ export async function executeDualBrainCommand(params: {
       el: saved
         ? `Καταχωρήθηκε στο ημερολόγιο γέφυρας${hashLabel}: ${saved.summaryTr}.`
         : `Σημείωση ημερολογίου: "${rawNote}".`,
+      fr: saved
+        ? `Enregistré au journal de passerelle${hashLabel} : ${saved.summaryTr}. Signé par chaîne SHA-256.`
+        : `Note consignée au journal de passerelle : "${rawNote}".`,
     };
     return {
       language,
@@ -779,6 +811,9 @@ export async function executeDualBrainCommand(params: {
       el: enabled
         ? 'Η λειτουργία πτήσης εκτός σύνδεσης ενεργοποιήθηκε. Όλες οι τοπικές μηχανές λειτουργούν κανονικά.'
         : 'Επαναφορά σύνδεσης.',
+      fr: enabled
+        ? 'Mode avion hors ligne activé. Tout le trafic externe est bloqué ; les moteurs maritimes locaux restent actifs.'
+        : 'Mode en ligne rétabli.',
     };
     return {
       language,
@@ -822,6 +857,7 @@ export async function executeDualBrainCommand(params: {
       tr: `Koridor İzleme Motoru aktif: şu an ${context.watchlistAlertCount} öncelikli anomali (rakip tarife değişimi, yeni gemi AIS girişi ve meltem sağanak uyarısı) takip edilmektedir.`,
       en: `Corridor Watchlist Engine active: ${context.watchlistAlertCount} alerts tracked across competitor tariffs, AIS entries, and storm squalls.`,
       el: `Ο μηχανισμός παρακολούθησης γραμμής είναι ενεργός με ${context.watchlistAlertCount} ειδοποιήσεις.`,
+      fr: `Moteur de veille de corridor actif : ${context.watchlistAlertCount} alertes suivies (tarifs concurrents, entrées AIS, coups de vent).`,
     };
     return {
       language,
@@ -843,7 +879,9 @@ export async function executeDualBrainCommand(params: {
       ? 'selected corridor'
       : language === 'el'
         ? 'επιλεγμένη γραμμή'
-        : 'seçili deniz hattı';
+        : language === 'fr'
+          ? 'corridor sélectionné'
+          : 'seçili deniz hattı';
   const vesselName = context.vessel ? `${context.vessel.name} (IMO ${context.vessel.imo})` : 'planlanan gemi';
 
   if (toolCall.toolName === 'query_safety_ukc' && context.evalBundle && context.route) {
@@ -852,6 +890,7 @@ export async function executeDualBrainCommand(params: {
       tr: `${routeName} hattında ${vesselName} için emniyet durumu "${s.verdictBadgeTr}". En düşük kanal derinliği ${context.route.minChannelDepthMeters} m, çökme payı ${s.squatMeters} m ve net karina altı açıklık ${s.effectiveUkcMeters} m olarak doğrulanmıştır.`,
       en: `Safety proof for ${vesselName} on ${routeName}: net under-keel clearance is ${s.effectiveUkcMeters} m (minimum channel depth ${context.route.minChannelDepthMeters} m, squat ${s.squatMeters} m).`,
       el: `Έλεγχος ασφαλείας στη γραμμή ${routeName}: καθαρό βάθος ${s.effectiveUkcMeters} m (ελάχιστο βάθος ${context.route.minChannelDepthMeters} m).`,
+      fr: `Preuve de sécurité pour ${vesselName} sur ${routeName} : pied de pilote net de ${s.effectiveUkcMeters} m (profondeur min. ${context.route.minChannelDepthMeters} m, surenfoncement ${s.squatMeters} m).`,
     };
     return {
       language,
@@ -872,6 +911,7 @@ export async function executeDualBrainCommand(params: {
       tr: `${routeName} hattında önerilen seyir hızı ${o.recommendedSpeedKnots} knot, tek yön süresi ${o.oneWayDurationMinutes} dakika ve sıklık günde ${o.recommendedDailyRoundTrips} gidiş-dönüş seferdir. Tur başına yakıt tüketimi ${o.fuelPerRoundTripKg} kg'dır.`,
       en: `Optimal speed on ${routeName} is ${o.recommendedSpeedKnots} knots (${o.oneWayDurationMinutes} min one-way) with ${o.recommendedDailyRoundTrips} daily round trips and ${o.fuelPerRoundTripKg} kg fuel per round trip.`,
       el: `Η βέλτιστη ταχύτητα στη γραμμή ${routeName} είναι ${o.recommendedSpeedKnots} κόμβοι (${o.oneWayDurationMinutes} λεπτά) με ${o.recommendedDailyRoundTrips} ημερήσια δρομολόγια.`,
+      fr: `Vitesse optimale sur ${routeName} : ${o.recommendedSpeedKnots} nœuds (${o.oneWayDurationMinutes} min aller simple), ${o.recommendedDailyRoundTrips} rotations/jour et ${o.fuelPerRoundTripKg} kg de carburant par rotation.`,
     };
     return {
       language,
@@ -892,6 +932,7 @@ export async function executeDualBrainCommand(params: {
       tr: `Günlük brüt bilet geliri ${o.dailyGrossRevenueEur.toLocaleString('tr-TR')} €, günlük net işletme katkısı ${o.dailyNetOperatingMarginEur.toLocaleString('tr-TR')} € düzeyindedir. Başabaş noktası yüzde ${o.breakevenLoadFactorPct} doluluk (sefer başına ${o.breakevenPassengersPerLeg} yolcu) olarak hesaplanmıştır.`,
       en: `Daily gross ticket revenue is €${o.dailyGrossRevenueEur.toLocaleString('en-US')} with €${o.dailyNetOperatingMarginEur.toLocaleString('en-US')} daily net margin. Breakeven load factor is ${o.breakevenLoadFactorPct}% (${o.breakevenPassengersPerLeg} passengers per leg).`,
       el: `Ημερήσια έσοδα ${o.dailyGrossRevenueEur} €, καθαρό περιθώριο ${o.dailyNetOperatingMarginEur} €, σημείο νεκρού ${o.breakevenLoadFactorPct}%.`,
+      fr: `Revenu billetterie brut quotidien : ${o.dailyGrossRevenueEur.toLocaleString('fr-FR')} €, marge nette quotidienne : ${o.dailyNetOperatingMarginEur.toLocaleString('fr-FR')} €. Seuil de rentabilité : ${o.breakevenLoadFactorPct}% (${o.breakevenPassengersPerLeg} passagers/trajet).`,
     };
     return {
       language,
@@ -911,6 +952,7 @@ export async function executeDualBrainCommand(params: {
       tr: `Ege adaları kapıda vize rejimi 2026 sezonunda aktiftir. Acente ön manifestosu 48 saat önce iletildiğinde biyometrik sınır geçişinde gemi dönüş süresi 14 dakika kısalmaktadır.`,
       en: `Aegean express gate-visa rules remain active in 2026. Submitting digital pre-manifests 48 hours ahead cuts biometric border turnaround time by 14 minutes.`,
       el: `Το καθεστώς θεώρησης εισόδου στα νησιά του Αιγαίου ισχύει το 2026. Η προαναγγελία μειώνει τον χρόνο παραμονής κατά 14 λεπτά.`,
+      fr: `Le visa express en mer Égée est actif en 2026. Les pré-manifestes numériques transmis 48 h à l'avance réduisent l'escale de 14 minutes.`,
     };
     return {
       language,
@@ -954,6 +996,9 @@ export async function executeDualBrainCommand(params: {
     el: context.evalBundle
       ? `Ενεργή γραμμή ${routeName}: ταχύτητα ${context.evalBundle.optimization.recommendedSpeedKnots} κόμβοι, καθαρό περιθώριο ${context.evalBundle.optimization.dailyNetOperatingMarginEur} €.`
       : `Ο βοηθός είναι έτοιμος. Δοκιμάστε "Άνοιξε γραμμή Κουσάντασι προς Σάμο" ή "Δείξε κόστος κλάσης".`,
+    fr: context.evalBundle
+      ? `Contexte actif (${routeName}) : sécurité vérifiée, vitesse ${context.evalBundle.optimization.recommendedSpeedKnots} nœuds, marge nette ${context.evalBundle.optimization.dailyNetOperatingMarginEur} €. Essayez « Ouvrir la route » ou « Briefing 90 s ».`
+      : `Assistant maritime prêt. Dites ou saisissez une commande de route, vitesse, coût de classe ou journal de passerelle.`,
   };
 
   return {

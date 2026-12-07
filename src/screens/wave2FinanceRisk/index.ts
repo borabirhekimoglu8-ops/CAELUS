@@ -10,12 +10,15 @@ const nf = (n: number, d = 2) =>
 function riskBoardSections(ctx: BaseContext): BoardSection[] {
   const now = ctx.now();
   const opt = ctx.evalBundle?.optimization;
-  const paxCap = ctx.vessel?.paxCapacity ?? 449;
+  if (!ctx.vessel || !opt) {
+    return [];
+  }
+  const paxCap = ctx.vessel.paxCapacity;
   const planPax = Math.round(paxCap * 2 * (ctx.params.expectedLoadFactorPct / 100));
-  const planFuel = Number(((opt?.fuelPerRoundTripKg ?? 1120) / 1000).toFixed(2));
+  const planFuel = Number((opt.fuelPerRoundTripKg / 1000).toFixed(2));
   const planOther = Math.round(
-    ((opt?.dailyPortDuesEur ?? 980) + (opt?.dailyEtsCarbonCostEur ?? 265)) /
-      Math.max(1, opt?.recommendedDailyRoundTrips ?? 2)
+    (opt.dailyPortDuesEur + opt.dailyEtsCarbonCostEur) /
+      Math.max(1, opt.recommendedDailyRoundTrips)
   );
   const plan = {
     passengers: planPax,
@@ -27,16 +30,8 @@ function riskBoardSections(ctx: BaseContext): BoardSection[] {
     fxCostEur: 0,
     otherCostEur: planOther,
   };
-  const actual = {
-    ...plan,
-    passengers: Math.max(10, Math.round(planPax * 0.94)),
-    netFareEur: Number((plan.netFareEur * 1.03).toFixed(2)),
-    fuelTons: Number((planFuel * 1.08).toFixed(2)),
-    fuelPriceEurPerTon: plan.fuelPriceEurPerTon + 45,
-    delayCostEur: 420,
-    weatherCostEur: 280,
-    fxCostEur: 165,
-  };
+  // Sıfır Sahtelik: Kasadan gerçekleşen sefer kaydı gelmedikçe sahte sapma uydurulmaz (baz = gerçekleşen)
+  const actual = { ...plan };
   const res = computePostVoyageAutopsy(plan, actual);
   const lastRow = res.steps.length + 1;
 

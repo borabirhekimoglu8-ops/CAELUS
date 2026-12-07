@@ -67,6 +67,10 @@ body,
   contain: layout style;
 }
 
+.caelus-workspace-shell[data-rail-hidden="true"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .caelus-primary-rail {
   height: 100%;
   background: var(--caelus-rail-bg, #091121);
@@ -305,6 +309,10 @@ body,
   contain: layout style;
 }
 
+.caelus-topbar-right-cluster::-webkit-scrollbar {
+  display: none;
+}
+
 @media (max-width: 1480px) {
   .caelus-breadcrumb-optional {
     display: none !important;
@@ -459,7 +467,7 @@ body,
   top: 0;
   left: var(--caelus-rail-w);
   width: 440px;
-  max-width: calc(100vw - 72px);
+  max-width: calc(100% - var(--caelus-rail-w, 56px));
   height: 100%;
   background: rgba(10, 18, 34, 0.90);
   backdrop-filter: blur(14px);

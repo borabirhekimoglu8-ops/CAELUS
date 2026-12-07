@@ -1,6 +1,5 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { I18nProvider } from '../src/i18n';
@@ -195,7 +194,8 @@ describe('CAELUS NEON — Corporate Frosted Paper HUD, VRAM Pill & Section C Spa
     const headersText = fs.readFileSync(headersPath, 'utf8');
     expect(headersText).toContain('Cross-Origin-Opener-Policy: same-origin');
     expect(headersText).toContain('Cross-Origin-Embedder-Policy: require-corp');
-    expect(headersText).toContain("connect-src 'self' http://127.0.0.1:8787 ws://127.0.0.1:8787;");
+    expect(headersText).toContain("connect-src 'self' http://127.0.0.1:8787 ws://127.0.0.1:8787 data: blob:;");
+    expect(headersText).not.toContain("'unsafe-eval'");
     expect(headersText).not.toContain('[http://');
 
     const onChangeRole = vi.fn();

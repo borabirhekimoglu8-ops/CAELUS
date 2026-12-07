@@ -206,7 +206,7 @@
         },
         "geometricError": 150,
         "content": {
-          "uri": "ferry.glb"
+          "uri": "ropax.glb"
         },
         "extras": {
           "classKey": "ferry",

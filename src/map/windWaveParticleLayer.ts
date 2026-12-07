@@ -1,4 +1,4 @@
-import { LineLayer } from '@deck.gl/layers';
+import { LineLayer } from './mapLayerDescriptor';
 
 export interface WindParticleStreak {
   sourcePosition: [number, number];
@@ -109,9 +109,9 @@ export function buildWindWaveParticleLayer(params: WindParticleParams) {
   return new LineLayer<WindParticleStreak>({
     id: 'gpu-wind-wave-particles',
     data,
-    getSourcePosition: (d) => d.sourcePosition,
-    getTargetPosition: (d) => d.targetPosition,
-    getColor: (d) =>
+    getSourcePosition: (d: WindParticleStreak) => d.sourcePosition,
+    getTargetPosition: (d: WindParticleStreak) => d.targetPosition,
+    getColor: (d: WindParticleStreak) =>
       params.nightMode ? [217, 119, 66, d.alpha] : [30, 58, 138, d.alpha],
     getWidth: 1.4,
     widthUnits: 'pixels',

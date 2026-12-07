@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useI18n } from '../../i18n';
 import { useCaelus } from '../../platform/CaelusContext';
 import {
   DataTable,
@@ -59,16 +60,38 @@ function docUnknownCount(d: DossierDoc): { known: number; unknown: number } {
 }
 
 export const DossierScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoader }) => {
+  const { t } = useI18n();
   const ctx = useCaelus();
-  const now = ctx.now();
+  const [now] = useState<Date>(() => ctx.now());
   const vessel = opsVesselOf(ctx);
-  const origin = ctx.originPort ?? ctx.route.origin;
-  const destination = ctx.destinationPort ?? ctx.route.destination;
-  const oneWayMin = ctx.evalBundle.optimization?.oneWayDurationMinutes ?? 0;
+  const origin = ctx.originPort ?? ctx.route?.origin ?? {
+    unlocode: '—',
+    name: 'Seçilmemiş Liman',
+    country: '—',
+    continentLabel: '—',
+    regionLabel: '—',
+    lat: 0,
+    lon: 0,
+    maxDepthMeters: 0,
+    maxLoaMeters: 0,
+    schengenGate: false,
+    customs24h: false,
+    ecaZone: false,
+    breakwaterExit: [0, 0] as [number, number],
+  };
+  const destination = ctx.destinationPort ?? ctx.route?.destination ?? origin;
+  const oneWayMin = ctx.evalBundle?.optimization?.oneWayDurationMinutes ?? 0;
 
   const [step, setStep] = useState(0);
   const [direction, setDirection] = useState<'arrival' | 'departure'>('arrival');
   const [etaLocal, setEtaLocal] = useState(() => toLocalTsi(new Date(now.getTime() + oneWayMin * 60000)));
+  const [etaTouched, setEtaTouched] = useState(false);
+
+  React.useEffect(() => {
+    if (!etaTouched) {
+      setEtaLocal(toLocalTsi(new Date(now.getTime() + oneWayMin * 60000)));
+    }
+  }, [origin.unlocode, destination.unlocode, oneWayMin, now, etaTouched]);
   const [voyageNo, setVoyageNo] = useState('');
   const [masterName, setMasterName] = useState('');
   const [callSign, setCallSign] = useState('');
@@ -167,11 +190,11 @@ export const DossierScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoade
   return (
     <ScreenRoot testId="screen-dossier">
       <Section
-        title="Liman Ziyareti Dosyası"
+        title={t('screens.dossier.title')}
         subtitle={`${vessel.labelTr} · ${origin.name} → ${destination.name}`}
       >
         <ol
-          aria-label="Dosya adımları"
+          aria-label={t('screens.dossier.stepsAria')}
           data-testid="dossier-stepper"
           style={{ display: 'flex', gap: 4, listStyle: 'none', padding: 0, margin: 0, flexWrap: 'wrap' }}
         >
@@ -190,13 +213,13 @@ export const DossierScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoade
           ))}
         </ol>
         {vessel.isDefault ? (
-          <Note>Gemi seçilmedi — varsayılan İDO EGE sınıfı kayıtlı verisi kullanılıyor; belgede de belirtilir.</Note>
+          <Note>{t('screens.dossier.defaultVesselBanner')}</Note>
         ) : null}
         <FreshnessBadge provenance={calcProvenance('IMO FAL 1–7 Dosya Hazırlığı', now, 88)} />
       </Section>
 
       {step === 0 ? (
-        <Section title="1. Sefer ve gemi" subtitle="Gemi bilgileri kayıtlı IMO verisinden gelir.">
+        <Section title={t('screens.dossier.step1Title')} subtitle="Gemi bilgileri kayıtlı IMO verisinden gelir.">
           <Segmented<'arrival' | 'departure'>
             label="Yön"
             value={direction}
@@ -207,36 +230,48 @@ export const DossierScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoade
             onChange={setDirection}
           />
           <FormGrid>
-            <TextField label="ETA / ETD (TSİ)" type="datetime-local" value={etaLocal} onChange={setEtaLocal} testId="dossier-eta" />
-            <TextField label="Sefer numarası" value={voyageNo} onChange={setVoyageNo} placeholder="boş = çizgi" testId="dossier-voyage" />
-            <TextField label="Kaptanın adı" value={masterName} onChange={setMasterName} placeholder="boş = çizgi" />
-            <TextField label="Çağrı işareti" value={callSign} onChange={setCallSign} placeholder="boş = çizgi" />
-            <TextField label="Net tonaj (NT)" value={netTonnage} onChange={setNetTonnage} placeholder="boş = çizgi" />
+            <TextField
+              label="ETA / ETD (TSİ)"
+              type="datetime-local"
+              value={etaLocal}
+              onChange={(val) => {
+                setEtaTouched(true);
+                setEtaLocal(val);
+              }}
+              testId="dossier-eta"
+            />
+            <TextField label="Sefer numarası" value={voyageNo} onChange={setVoyageNo} placeholder={t('screens.dossier.blankDashPlaceholder')} testId="dossier-voyage" />
+            <TextField label="Kaptanın adı" value={masterName} onChange={setMasterName} placeholder={t('screens.dossier.blankDashPlaceholder')} />
+            <TextField label="Çağrı işareti" value={callSign} onChange={setCallSign} placeholder={t('screens.dossier.blankDashPlaceholder')} />
+            <TextField label="Net tonaj (NT)" value={netTonnage} onChange={setNetTonnage} placeholder={t('screens.dossier.blankDashPlaceholder')} />
           </FormGrid>
           <Note>
-            Boş bıraktığınız alanlar belgede "{FILL_LATER_TR}" olarak kalır; CAELUS tahmin etmez.
+            {t('screens.dossier.blankFieldsNote', { dash: FILL_LATER_TR })}
           </Note>
         </Section>
       ) : null}
 
       {step === 1 ? (
-        <Section title="2. Mürettebat ve yolcu" subtitle="Sayıları siz girin; boş bırakılırsa belgede boş çizgi olur.">
+        <Section title={t('screens.dossier.step2Title')} subtitle="Sayıları siz girin; boş bırakılırsa belgede boş çizgi olur.">
           <FormGrid>
             <TextField label="Mürettebat sayısı" value={crewCount} onChange={setCrewCount} testId="dossier-crew" />
             <TextField label="Yolcu sayısı" value={passengerCount} onChange={setPassengerCount} testId="dossier-pax" />
           </FormGrid>
-          <TextField label="Yükün kısa tanımı" value={cargo} onChange={setCargo} placeholder="boş = çizgi" />
-          <TextField label="Notlar" value={remarks} onChange={setRemarks} placeholder="boş = çizgi" />
+          <TextField label="Yükün kısa tanımı" value={cargo} onChange={setCargo} placeholder={t('screens.dossier.blankDashPlaceholder')} />
+          <TextField label="Notlar" value={remarks} onChange={setRemarks} placeholder={t('screens.dossier.blankDashPlaceholder')} />
           <Note>
-            Kayıtlı yolcu kapasitesi {n0(vessel.vessel.paxCapacity)}, araç kapasitesi {n0(vessel.vessel.carCapacity)}
-            {' '}— bunlar kapasitedir, beyan değildir. Beklenen yolcu (doluluk %{n0(ctx.params.expectedLoadFactorPct)}) ≈{' '}
-            {n0((vessel.vessel.paxCapacity * ctx.params.expectedLoadFactorPct) / 100)} yalnızca bilgi içindir.
+            {t('screens.dossier.registeredCapacityNote', {
+              paxCap: n0(vessel.vessel.paxCapacity),
+              carCap: n0(vessel.vessel.carCapacity),
+              occ: n0(ctx.params.expectedLoadFactorPct),
+              estPax: n0((vessel.vessel.paxCapacity * ctx.params.expectedLoadFactorPct) / 100),
+            })}
           </Note>
         </Section>
       ) : null}
 
       {step === 2 ? (
-        <Section title="3. Acente ataması" subtitle={`${portOfCall.name} (${portOfCall.unlocode}) uğrağı için`}>
+        <Section title={t('screens.dossier.step3Title')} subtitle={`${portOfCall.name} (${portOfCall.unlocode}) uğrağı için`}>
           {agents.length > 0 ? (
             <SelectField
               label="Kayıtlı acente"
@@ -249,20 +284,20 @@ export const DossierScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoade
             />
           ) : (
             <Note>
-              Bu liman için kayıtlı acente bulunamadı; atama mektubunda acente adı boş çizgi olarak kalır.
+              {t('screens.dossier.noAgencyNote')}
             </Note>
           )}
           {agent ? (
             <div className="cx-note" data-testid="agent-card" style={{ overflowWrap: 'anywhere' }}>
-              {agent.agencyName} · {agent.quayAddress} · {agent.phone} · Sicil: {agent.licenseCode}
+              {agent.agencyName} · {agent.quayAddress} · {agent.phone} · {t('screens.dossier.registryPrefix')} {agent.licenseCode}
             </div>
           ) : null}
-          <Note>Mektup Türkçe ve İngilizce tek belgede hazırlanır; imza alanı boş bırakılır.</Note>
+          <Note>{t('screens.dossier.bilingualLetterNote')}</Note>
         </Section>
       ) : null}
 
       {step === 3 ? (
-        <Section title="4. PDA teklifi" subtitle="Tahmini liman masrafı (belgeye eklenir).">
+        <Section title={t('screens.dossier.step4Title')} subtitle="Tahmini liman masrafı (belgeye eklenir).">
           <Pill tone="warn">{REFERENCE_TARIFF_LABEL_TR}</Pill>
           <Kpis
             items={[
@@ -285,13 +320,13 @@ export const DossierScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoade
               basisTr: REFERENCE_TARIFF_LABEL_TR,
             }}
           />
-          <Note>Kalem ve formülleri "PDA / FDA" ekranında düzenleyebilirsiniz; bu dosya varsayılan referans tarifeyi kullanır.</Note>
+          <Note>{t('screens.dossier.pdaReferenceNote')}</Note>
         </Section>
       ) : null}
 
       {step === 4 ? (
         <>
-          <Section title="5. Dosya" subtitle="FAL 1–7, özet, acente mektubu ve PDA teklifi tek PDF ve ZIP olarak indirilir.">
+          <Section title={t('screens.dossier.step5Title')} subtitle="FAL 1–7, özet, acente mektubu ve PDA teklifi tek PDF ve ZIP olarak indirilir.">
             <Kpis
               items={[
                 { labelTr: 'Belge', value: String(docs.length) },
@@ -310,7 +345,7 @@ export const DossierScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoade
                 data-testid="dossier-download-pdf"
                 onClick={() => current && downloadBytes(`${current.zipFolder}_Tam_Dosya.pdf`, current.combinedPdf, 'application/pdf')}
               >
-                Tek PDF indir
+                {t('screens.dossier.downloadPdf')}
               </button>
               <button
                 type="button"
@@ -319,29 +354,31 @@ export const DossierScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoade
                 data-testid="dossier-download-zip"
                 onClick={() => current && downloadBytes(`${current.zipFolder}.zip`, current.zip, 'application/zip')}
               >
-                ZIP indir
+                {t('screens.dossier.downloadZip')}
               </button>
             </div>
             <div aria-live="polite" data-testid="dossier-status">
               {error ? (
                 <span role="alert">
-                  <Pill tone="risk">Hata</Pill> <span className="cx-note">{error}</span>
+                  <Pill tone="risk">{t('screens.dossier.errorPrefix')}</Pill> <span className="cx-note">{error}</span>
                 </span>
               ) : current ? (
                 <span className="cx-note">
-                  Hazır: {current.files.length} dosya · tek PDF {n0(current.combinedPdf.byteLength / 1024)} KB · ZIP{' '}
-                  {n0(current.zip.byteLength / 1024)} KB
+                  {t('screens.dossier.readySummary', {
+                    count: current.files.length,
+                    pdfKb: n0(current.combinedPdf.byteLength / 1024),
+                    zipKb: n0(current.zip.byteLength / 1024),
+                  })}
                 </span>
               ) : (
-                <span className="cx-note">Girdiler değişirse dosya yeniden hazırlanmalıdır.</span>
+                <span className="cx-note">{t('screens.dossier.rebuildHint')}</span>
               )}
             </div>
             <Note>
-              Taslak, imzasızdır. Alan başlıkları IMO FAL Sözleşmesi Standart Formlarından uyarlanmıştır; yetkili makamın
-              güncel resmî formu esastır.
+              {t('screens.dossier.falFootnote')}
             </Note>
           </Section>
-          <Section title="Belge listesi">
+          <Section title={t('screens.dossier.docListTitle')}>
             <DataTable<DossierDoc>
               testId="dossier-docs"
               caption="Dosyadaki belgeler"
@@ -383,10 +420,10 @@ export const DossierScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoade
 
       <div className="cx-row" style={{ justifyContent: 'space-between' }}>
         <button type="button" className="cx-btn" disabled={step === 0} data-testid="dossier-back" onClick={() => setStep((s) => Math.max(0, s - 1))}>
-          Geri
+          {t('screens.dossier.backButton')}
         </button>
         <span className="cx-note" aria-live="polite">
-          Adım {step + 1} / {STEPS.length}
+          {t('screens.dossier.stepCounter', { step: step + 1, total: STEPS.length })}
           {etaLocal ? ` · ${fmtLocalDateTime(etaLocal)}` : ''}
         </span>
         <button
@@ -396,7 +433,7 @@ export const DossierScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoade
           data-testid="dossier-next"
           onClick={() => setStep((s) => Math.min(STEPS.length - 1, s + 1))}
         >
-          İleri
+          {t('screens.dossier.nextButton')}
         </button>
       </div>
     </ScreenRoot>

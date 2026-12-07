@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { screen, fireEvent } from '@testing-library/dom';
-import React from 'react';
 import fs from 'node:fs';
 import path from 'node:path';
 import { CAELUS_PALETTE, LAYOUT_CONSTANTS } from '../src/theme/caelusPalette';
@@ -10,7 +9,7 @@ import {
   mapApiVesselToVerifiedImoVessel,
   validateImoNumber,
 } from '../src/data/imoVesselsRegistry';
-import { getPortByUnlocode, VERIFIED_MARITIME_PORTS } from '../src/data/portsRegistry';
+import { getPortByUnlocode } from '../src/data/portsRegistry';
 import {
   computeMaritimeSeaRoute,
   segmentCrossesAnyLand,

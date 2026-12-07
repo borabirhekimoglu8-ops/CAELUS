@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { useI18n } from '../../i18n';
 import { useCaelus } from '../../platform/CaelusContext';
 import type { CalcEvidence } from '../../platform/types';
 import {
@@ -49,6 +50,7 @@ export function allotmentEvidence(row: AllotmentRow, result: AllotmentResult): C
 }
 
 export const AllotmentScreen: React.FC = () => {
+  const { t } = useI18n();
   const ctx = useCaelus();
   const base = commercialBaseFrom(ctx);
   const [release, setRelease] = useState<ReleaseDays>(7);
@@ -104,7 +106,7 @@ export const AllotmentScreen: React.FC = () => {
     <ScreenRoot testId="screen-allotment">
       {!base.vesselKnown ? <Note>{base.vesselLabelTr}</Note> : null}
       <Section
-        title="Acente ve çevrimiçi satış kontenjanı"
+        title={t('screens.allotment.title')}
         subtitle="Her satış kanalına sefer başına ayrılacak koltuk. Kanallar CAELUS 6 kanal modelindendir."
       >
         <Segmented<string>
@@ -118,19 +120,27 @@ export const AllotmentScreen: React.FC = () => {
           onChange={(v) => setRelease(Number(v) as ReleaseDays)}
         />
         <Note>
-          Satılmayan kontenjan seferden belirtilen gün önce genel satışa döner. Erken bırakılan koltuk daha kolay yeniden satılır.
+          {t('screens.allotment.releaseNote')}
         </Note>
       </Section>
 
       <div aria-live="polite" data-testid="allotment-result" className="cx-stack-sm">
         {r.violation ? (
           <div className="cm-alert risk" role="alert">
-            <strong>Kapasite ihlali:</strong> Toplam kontenjan {fmtInt(r.totalQuota)}, gemi kapasitesi {fmtInt(r.capacity)} —{' '}
-            {fmtInt(r.overBySeats)} koltuk fazla. Bazı kanalların kontenjanını azaltın.
+            <strong>{t('screens.allotment.capacityViolationTitle')}</strong>{' '}
+            {t('screens.allotment.capacityViolationBody', {
+              total: fmtInt(r.totalQuota),
+              cap: fmtInt(r.capacity),
+              excess: fmtInt(r.overBySeats),
+            })}
           </div>
         ) : (
           <div className="cm-alert ok">
-            <strong>Kapasite uygun:</strong> Toplam kontenjan {fmtInt(r.totalQuota)} / {fmtInt(r.capacity)} koltuk.
+            <strong>{t('screens.allotment.capacityOkTitle')}</strong>{' '}
+            {t('screens.allotment.capacityOkBody', {
+              total: fmtInt(r.totalQuota),
+              cap: fmtInt(r.capacity),
+            })}
           </div>
         )}
         <Kpis
@@ -144,7 +154,7 @@ export const AllotmentScreen: React.FC = () => {
         <FreshnessBadge provenance={prov} evidence={resultEvidence} />
       </div>
 
-      <Section title="Kanal kontenjanları" subtitle="Kutuya sayı yazarsanız öneri yerine sizin değeriniz kullanılır.">
+      <Section title={t('screens.allotment.channelsTitle')} subtitle="Kutuya sayı yazarsanız öneri yerine sizin değeriniz kullanılır.">
         <DataTable
           testId="allotment-table"
           rows={r.rows}
@@ -160,7 +170,7 @@ export const AllotmentScreen: React.FC = () => {
                 <>
                   {x.nameTr}
                   <span className="cm-sub-line">
-                    Öneri {fmtInt(x.recommendedQuota)} · komisyon {fmtPct(x.commissionPct)}
+                    {t('screens.allotment.recommendationPrefix')} {fmtInt(x.recommendedQuota)} · {t('screens.allotment.commissionMeta')} {fmtPct(x.commissionPct)}
                   </span>
                 </>
               ),
@@ -188,7 +198,7 @@ export const AllotmentScreen: React.FC = () => {
           ]}
         />
         <button type="button" className="cx-btn" onClick={() => setManual({})} disabled={Object.keys(manual).length === 0}>
-          Önerilere dön
+          {t('screens.allotment.resetButton')}
         </button>
       </Section>
     </ScreenRoot>
