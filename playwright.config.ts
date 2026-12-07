@@ -83,6 +83,9 @@ export default defineConfig({
       ...(fallbackExecutablePath ? { executablePath: fallbackExecutablePath } : {}),
       args: [
         "--enable-webgl",
+        "--use-gl=angle",
+        "--use-angle=swiftshader",
+        "--enable-unsafe-swiftshader",
         "--ignore-gpu-blocklist",
         "--proxy-bypass-list=<-loopback>,127.0.0.1,localhost",
       ],

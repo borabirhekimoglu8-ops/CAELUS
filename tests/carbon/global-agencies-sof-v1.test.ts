@@ -56,7 +56,8 @@ async function waitForDaemonReady(origin: string, maxWaitMs = 8000): Promise<voi
 }
 
 describe('CARBON V1 — Global Maritime Agencies, Transparent Scorecards, BIMCO SOF & RFC 8785 JCS Kernel', () => {
-  const daemonExe = path.join(process.cwd(), 'target', 'release', 'caelus_daemon.exe');
+  const daemonBinName = process.platform === 'win32' ? 'caelus_daemon.exe' : 'caelus_daemon';
+  const daemonExe = path.join(process.cwd(), 'target', 'release', daemonBinName);
   const testSessionToken = crypto.randomBytes(32).toString('hex');
   let tempDir = '';
   let daemonPort = 0;

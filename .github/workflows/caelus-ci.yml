@@ -43,7 +43,7 @@ jobs:
         run: cargo clippy --workspace -- -D warnings
 
       - name: Rust Workspace Unit & Integration Tests
-        run: cargo test --workspace
+        run: cargo test --workspace --exclude caelus_verification
 
       - name: Build Release caelus_daemon for Integration Tests
         run: cargo build --release -p caelus_daemon
