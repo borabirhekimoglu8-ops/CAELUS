@@ -6,6 +6,7 @@ import {
   type SixChannelCommercialSummary,
 } from '../commercial/salesAndClassMaintenance';
 import type { ClassificationSocietyId } from '../data/imoVesselsRegistry';
+import { useI18n } from '../i18n';
 
 interface CommercialAndClassDrawerProps {
   commercial: SixChannelCommercialSummary;
@@ -24,6 +25,7 @@ export const CommercialAndClassDrawer: React.FC<CommercialAndClassDrawerProps> =
   onChangeClassId,
   onChangeScenario,
 }) => {
+  const { t } = useI18n();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
       {/* 1. 6 Kanallı Ticari Satış Modeli */}
@@ -37,22 +39,22 @@ export const CommercialAndClassDrawer: React.FC<CommercialAndClassDrawerProps> =
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
           <span style={{ fontSize: '13px', fontWeight: 700, color: '#F1F5F9' }}>
-            6 Kanallı Ticari Satış Modeli
+            {t('ui.sixChannelModelTitle')}
           </span>
           <span style={{ fontSize: '11px', color: '#38BDF8', fontWeight: 600 }}>
-            Net Ort. {commercial.weightedNetTicketYieldEur} € / Yolcu
+            {t('ui.netAvgLabel')} {commercial.weightedNetTicketYieldEur} {t('ui.eurPerPax')}
           </span>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
           <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid var(--caelus-border-subtle)', padding: '8px 10px', borderRadius: '8px' }}>
-            <div style={{ fontSize: '10px', color: '#94A3B8' }}>Yıllık Toplam Yolcu</div>
+            <div style={{ fontSize: '10px', color: '#94A3B8' }}>{t('ui.annualTotalPax')}</div>
             <div style={{ fontSize: '14px', fontWeight: 700, color: '#F1F5F9' }}>
               {commercial.totalAnnualPassengers.toLocaleString('tr-TR')}
             </div>
           </div>
           <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid var(--caelus-border-subtle)', padding: '8px 10px', borderRadius: '8px' }}>
-            <div style={{ fontSize: '10px', color: '#94A3B8' }}>Yıllık Net Toplam Gelir</div>
+            <div style={{ fontSize: '10px', color: '#94A3B8' }}>{t('ui.annualNetTotalRev')}</div>
             <div style={{ fontSize: '14px', fontWeight: 700, color: '#34D399' }}>
               {commercial.annualTotalNetRevenueEur.toLocaleString('tr-TR')} €
             </div>
@@ -73,12 +75,12 @@ export const CommercialAndClassDrawer: React.FC<CommercialAndClassDrawerProps> =
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', color: '#F1F5F9', fontWeight: 600 }}>
                 <span>{ch.channelNameTr}</span>
-                <span style={{ color: '#7DD3FC' }}>%{ch.sharePct} Pay</span>
+                <span style={{ color: '#7DD3FC' }}>%{ch.sharePct} {t('ui.shareLabel')}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', color: '#94A3B8', marginTop: '3px' }}>
-                <span>Komisyon/Kesinti: %{ch.commissionAndFeePct}</span>
+                <span>{t('ui.commissionPctLabel')}{ch.commissionAndFeePct}</span>
                 <strong style={{ color: '#F1F5F9' }}>
-                  Net {ch.annualNetRevenueEur.toLocaleString('tr-TR')} €
+                  {t('ui.netLabel')} {ch.annualNetRevenueEur.toLocaleString('tr-TR')} €
                 </strong>
               </div>
             </div>
@@ -96,7 +98,7 @@ export const CommercialAndClassDrawer: React.FC<CommercialAndClassDrawerProps> =
         }}
       >
         <div style={{ fontSize: '13px', fontWeight: 700, color: '#F1F5F9', marginBottom: '8px' }}>
-          Klas Kuralları, Havuzlama ve Su Jeti Bakım Modeli
+          {t('ui.classMaintModelTitle')}
         </div>
 
         {/* 5 Klas Kuruluşu Seçici */}
@@ -197,7 +199,7 @@ export const CommercialAndClassDrawer: React.FC<CommercialAndClassDrawerProps> =
               fontWeight: 700,
             }}
           >
-            <span>Toplam Yıllık Teknik Bakım ve Klas Bütçesi</span>
+            <span>{t('ui.totalAnnualMaintBudget')}</span>
             <span>{maintenance.totalAnnualMaintenanceEur.toLocaleString('tr-TR')} €</span>
           </div>
         </div>

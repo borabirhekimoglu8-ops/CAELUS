@@ -4,6 +4,7 @@ import type {
   QuadCoreEvaluationBundle,
   QuadCoreEvaluationInput,
 } from '../core/deterministicQuadEngine';
+import { useI18n } from '../i18n';
 
 interface RouteSafetyOptimizationDrawerProps {
   evalBundle: QuadCoreEvaluationBundle;
@@ -28,6 +29,7 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
   onChangeFuelPrice,
   onChangeShockScenario,
 }) => {
+  const { t } = useI18n();
   const { safety, optimization, impactGraph } = evalBundle;
 
   return (
@@ -48,7 +50,7 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
             ) : (
               <AlertTriangle size={16} color="#F87171" />
             )}
-            <span>Emniyet ve Kural Doğrulaması</span>
+            <span>{t('ui.safetyRuleVerifTitle')}</span>
           </div>
           <span
             style={{
@@ -107,26 +109,26 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '7px', color: '#F1F5F9', fontWeight: 700, fontSize: '13px' }}>
             <Gauge size={16} color="#38BDF8" />
-            <span>Hız ve Sefer Optimizasyonu</span>
+            <span>{t('ui.speedVoyageOptTitle')}</span>
           </div>
           <span style={{ fontSize: '10.5px', color: '#38BDF8' }}>{optimization.solverStatus}</span>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '12px' }}>
           <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid var(--caelus-border-subtle)', padding: '9px 10px', borderRadius: '8px' }}>
-            <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>Önerilen Hız / Süre</div>
+            <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>{t('ui.recommendedSpeedDur')}</div>
             <div style={{ fontSize: '14px', fontWeight: 700, color: '#F1F5F9' }}>
-              {optimization.recommendedSpeedKnots} kn • {optimization.oneWayDurationMinutes} dk
+              {optimization.recommendedSpeedKnots} {t('ui.unitKnBullet')} {optimization.oneWayDurationMinutes} {t('ui.unitDk')}
             </div>
           </div>
           <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid var(--caelus-border-subtle)', padding: '9px 10px', borderRadius: '8px' }}>
-            <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>Günlük Sefer Sıklığı</div>
+            <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>{t('ui.dailySailingFreq')}</div>
             <div style={{ fontSize: '14px', fontWeight: 700, color: '#F1F5F9' }}>
-              {optimization.recommendedDailyRoundTrips} Gidiş-Dönüş
+              {optimization.recommendedDailyRoundTrips} {t('ui.roundTripLabel')}
             </div>
           </div>
           <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid var(--caelus-border-subtle)', padding: '9px 10px', borderRadius: '8px' }}>
-            <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>Günlük Net Katkı</div>
+            <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>{t('ui.dailyNetContrib')}</div>
             <div
               style={{
                 fontSize: '14px',
@@ -138,9 +140,9 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
             </div>
           </div>
           <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid var(--caelus-border-subtle)', padding: '9px 10px', borderRadius: '8px' }}>
-            <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>Başabaş Doluluk</div>
+            <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>{t('ui.breakevenLoad')}</div>
             <div style={{ fontSize: '14px', fontWeight: 700, color: '#F1F5F9' }}>
-              %{optimization.breakevenLoadFactorPct} ({optimization.breakevenPassengersPerLeg} yolcu)
+              %{optimization.breakevenLoadFactorPct} ({optimization.breakevenPassengersPerLeg} {t('ui.paxCloseParen')}
             </div>
           </div>
         </div>
@@ -149,7 +151,7 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
         <div style={{ display: 'flex', flexDirection: 'column', gap: '9px', fontSize: '11.5px' }}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', color: '#CBD5E1' }}>
-              <span>Ortalama Tek Yön Bilet Ücreti</span>
+              <span>{t('ui.avgOneWayFare')}</span>
               <strong style={{ color: '#F1F5F9' }}>{avgTicketFareEur} €</strong>
             </div>
             <input
@@ -165,7 +167,7 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
 
           <label style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', color: '#CBD5E1' }}>
-              <span>Beklenen Doluluk Oranı</span>
+              <span>{t('ui.expectedLoadFactor')}</span>
               <strong style={{ color: '#F1F5F9' }}>%{expectedLoadFactorPct}</strong>
             </div>
             <input
@@ -182,9 +184,9 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
           <label style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', color: '#CBD5E1' }}>
               <span style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
-                <Fuel size={12} color="#38BDF8" /> Deniz Dizeli (MGO) Ton Fiyatı
+                <Fuel size={12} color="#38BDF8" /> {t('ui.mgoPricePerTon')}
               </span>
-              <strong style={{ color: '#F1F5F9' }}>{fuelPriceEurPerTon} €/t</strong>
+              <strong style={{ color: '#F1F5F9' }}>{fuelPriceEurPerTon} {t('ui.eurPerTon')}</strong>
             </div>
             <input
               type="range"
@@ -210,7 +212,7 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: '7px', color: '#F1F5F9', fontWeight: 700, fontSize: '13px', marginBottom: '10px' }}>
           <Network size={15} color="#38BDF8" />
-          <span>Etki Ağı ve Stres Senaryosu</span>
+          <span>{t('ui.impactGraphStressTitle')}</span>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', marginBottom: '10px' }}>

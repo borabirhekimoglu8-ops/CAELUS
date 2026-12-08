@@ -285,10 +285,10 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                         <Search size={14} color="var(--caelus-ink-muted)" />
                         <input
                           type="text"
-                          aria-label="Kalkış limanı ara"
+                          aria-label={t('ui.searchDeparturePortAria')}
                           value={originSearch}
                           onChange={(e) => setOriginSearch(e.target.value)}
-                          placeholder="UN/LOCODE veya liman adı yazın (NLRTM, SGSIN, USNYC, TRIST)..."
+                          placeholder={t('ui.departurePortPlaceholder')}
                           style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--caelus-ink-primary)', fontSize: '12px', fontFamily: 'var(--font-mono)' }}
                         />
                       </div>
@@ -320,7 +320,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                           >
                             <div style={{ minWidth: 0 }}>
                               <div style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--caelus-ink-primary)' }}>{p.name}</div>
-                              <div style={{ fontSize: '11px', color: 'var(--caelus-ink-muted)' }}>{p.regionLabel} • Azami {p.maxDepthMeters} m</div>
+                              <div style={{ fontSize: '11px', color: 'var(--caelus-ink-muted)' }}>{p.regionLabel} {t('ui.maxBullet')} {p.maxDepthMeters} {t('ui.unitMeter')}</div>
                             </div>
                             <span className="caelus-mono-num" style={{ flexShrink: 0, fontSize: '11.5px', color: 'var(--caelus-accent-cyan)', fontWeight: 600 }}>
                               {p.unlocode}
@@ -397,10 +397,10 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                         <Search size={14} color="var(--caelus-ink-muted)" />
                         <input
                           type="text"
-                          aria-label="Varış limanı ara"
+                          aria-label={t('ui.searchArrivalPortAria')}
                           value={destSearch}
                           onChange={(e) => setDestSearch(e.target.value)}
-                          placeholder="Varış UN/LOCODE veya liman adı yazın (SGSIN, CNSHA, BRSSZ, GRPIR)..."
+                          placeholder={t('ui.arrivalPortPlaceholder')}
                           style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--caelus-ink-primary)', fontSize: '12px', fontFamily: 'var(--font-mono)' }}
                         />
                       </div>
@@ -432,7 +432,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                           >
                             <div style={{ minWidth: 0 }}>
                               <div style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--caelus-ink-primary)' }}>{p.name}</div>
-                              <div style={{ fontSize: '11px', color: 'var(--caelus-ink-muted)' }}>{p.regionLabel} • Azami {p.maxDepthMeters} m</div>
+                              <div style={{ fontSize: '11px', color: 'var(--caelus-ink-muted)' }}>{p.regionLabel} {t('ui.maxBullet')} {p.maxDepthMeters} {t('ui.unitMeter')}</div>
                             </div>
                             <span className="caelus-mono-num" style={{ flexShrink: 0, fontSize: '11.5px', color: 'var(--caelus-accent-cyan)', fontWeight: 600 }}>
                               {p.unlocode}
@@ -490,10 +490,10 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     <Wind size={11} /> <TelemetryNumber value={weather.windSpeedKnots} unit="kn" decimals={1} />
                   </span>
                   <span>
-                    SU <TelemetryNumber value={weather.seaTempCelsius} unit="°C" decimals={1} />
+                    {t('ui.waterShortCaps')} <TelemetryNumber value={weather.seaTempCelsius} unit="°C" decimals={1} />
                   </span>
                   <span>
-                    GÖRÜŞ <TelemetryNumber value={weather.visibilityNm} unit="NM" decimals={1} />
+                    {t('ui.visibilityShortCaps')} <TelemetryNumber value={weather.visibilityNm} unit="NM" decimals={1} />
                   </span>
                 </span>
               </div>

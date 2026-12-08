@@ -18,6 +18,7 @@ import {
   fmtEur,
   fmtPct,
 } from '../primitives';
+import { useI18n } from '../../i18n';
 
 /** A4 Yatay (Landscape) boyutları (pt). */
 export const A4_LANDSCAPE_W = 841.89;
@@ -379,6 +380,7 @@ export async function buildLloydsPitchPdf(
 /* -------------------------------------------------------------------------- */
 
 export const NatoQuadChartPdf: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoader }) => {
+  const { t } = useI18n();
   const ctx = useBaseCaelus();
   const now = ctx.now();
   const [trlEv, setTrlEv] = useState<TrlEvidence | null>(null);
@@ -446,9 +448,9 @@ export const NatoQuadChartPdf: React.FC<{ fontLoader?: FontLoader }> = ({ fontLo
   return (
     <ScreenRoot testId="screen-nato-dataroom">
       <Section
-        title="NATO DIANA Quad Chart, Lloyd's Pitch ve M&A Veri Odası"
+        title={t('ui.natoQuadRoomTitle')}
         subtitle="Gerçek depo TRL kanıtı, CycloneDX SBOM ve canlı formüllü finans modeli tek pakette"
-        right={<Pill tone="info">TRL {trl.claimed} (Öz Değerlendirme)</Pill>}
+        right={<Pill tone="info">{t('ui.labelTrl')} {trl.claimed} {t('ui.selfAssessmentParen')}</Pill>}
       >
         <Note>{trl.basisTr}</Note>
         <Kpis
@@ -481,7 +483,7 @@ export const NatoQuadChartPdf: React.FC<{ fontLoader?: FontLoader }> = ({ fontLo
         />
       </Section>
 
-      <Section title="Tek tıkla dışa aktar">
+      <Section title={t('ui.oneClickExportTitle')}>
         <div className="cx-stack-sm">
           <button
             type="button"
@@ -522,13 +524,13 @@ export const NatoQuadChartPdf: React.FC<{ fontLoader?: FontLoader }> = ({ fontLo
         </div>
       </Section>
 
-      <Section title="Veri odası klasör yapısı (ZIP)">
+      <Section title={t('ui.dataRoomZipTitle')}>
         <ul className="cx-note" style={{ paddingLeft: 16, margin: 0 }}>
-          <li>00_INDEX_MANIFEST.json — Tüm dosyaların SHA-256 bütünlük özetleri</li>
-          <li>01_Executive/ — CAELUS Logolu Kurul Paketi (PDF + HTML)</li>
-          <li>02_Financial_Model/ — Canlı formüllü Excel finans modeli (.xlsx)</li>
-          <li>03_Defence_Grant/ — Tek A4 NATO DIANA Quad Chart + Lloyd&apos;s 5-Dk Pitch</li>
-          <li>04_Compliance_Tech/ — CycloneDX 1.5 SBOM + TRL kanıt dosyası + Dizin notu</li>
+          <li>{t('ui.dataRoom00')}</li>
+          <li>{t('ui.dataRoom01')}</li>
+          <li>{t('ui.dataRoom02')}</li>
+          <li>{t('ui.dataRoom03')}</li>
+          <li>{t('ui.dataRoom04')}</li>
         </ul>
       </Section>
     </ScreenRoot>

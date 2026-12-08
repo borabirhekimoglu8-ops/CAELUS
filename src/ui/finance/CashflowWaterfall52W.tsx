@@ -30,11 +30,13 @@ import {
   collectionTotalEvidence,
 } from '../../engines/financeCrewSeason/evidence';
 import { fmtIsoTr } from '../../engines/financeCrewSeason/dateUtil';
+import { useI18n } from '../../i18n';
 
 const SOURCE_TR = 'CAELUS 52 haftalık nakit modeli';
 
 /** SVG şelale: her hafta önceki kümülatiften yeni kümülatife yüzen çubuk + kümülatif çizgi + tampon çizgisi. */
 export function CashWaterfallChart({ r }: { r: CashflowResult }) {
+  const { t } = useI18n();
   const W = 520;
   const H = 220;
   const padL = 46;
@@ -73,18 +75,18 @@ export function CashWaterfallChart({ r }: { r: CashflowResult }) {
       aria-label={`52 haftalık nakit şelalesi. En düşük nakit ${fmtSignedEur(r.minCashEur)} (hafta ${r.minCashWeekIndex + 1}); kapanış ${fmtSignedEur(r.closingCashEur)}; sıkışık hafta ${r.crunchWeeks.length}.`}
       style={{ display: 'block', maxWidth: '100%', height: 'auto' }}
     >
-      {ticks.map((t) => (
-        <g key={t}>
-          <line x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} stroke="var(--cx-line)" />
-          <text x={padL - 4} y={y(t) + 3} textAnchor="end" fontSize="9" fill="var(--cx-text-3)">
-            {fmtInt(t / 1000)} B€
+      {ticks.map((tick) => (
+        <g key={tick}>
+          <line x1={padL} x2={W - padR} y1={y(tick)} y2={y(tick)} stroke="var(--cx-line)" />
+          <text x={padL - 4} y={y(tick) + 3} textAnchor="end" fontSize="9" fill="var(--cx-text-3)">
+            {fmtInt(tick / 1000)} {t('ui.unitThousandEur')}
           </text>
         </g>
       ))}
       <line x1={padL} x2={W - padR} y1={y(0)} y2={y(0)} stroke="var(--cx-line-strong)" />
       <line x1={padL} x2={W - padR} y1={y(buf)} y2={y(buf)} stroke="var(--cx-warn)" strokeDasharray="4 3" />
       <text x={W - padR} y={y(buf) - 3} textAnchor="end" fontSize="9" fill="var(--cx-warn)">
-        Tampon
+        {t('ui.bufferLabel')}
       </text>
       {bars.map(({ w, top, bottom }, i) => (
         <rect
@@ -105,7 +107,7 @@ export function CashWaterfallChart({ r }: { r: CashflowResult }) {
       )}
       {[0, 12, 25, 38, 51].map((i) => (
         <text key={i} x={xOf(i) + bw / 2} y={H - 6} textAnchor="middle" fontSize="9" fill="var(--cx-text-2)">
-          H{i + 1}
+          {t('ui.weekPrefixH')}{i + 1}
         </text>
       ))}
     </svg>
@@ -136,6 +138,7 @@ export function bridgeRows(r: CashflowResult): BridgeRow[] {
 }
 
 export const CashflowWaterfall52W: React.FC = () => {
+  const { t } = useI18n();
   const ctx = useCaelus();
   const now = ctx.now();
   const [otaDays, setOtaDays] = useState<15 | 30>(30);
@@ -172,8 +175,8 @@ export const CashflowWaterfall52W: React.FC = () => {
   if (!inp || !cmp) {
     return (
       <ScreenRoot testId="screen-cashflow">
-        <Section title="52 Haftalık Nakit Akışı">
-          <Note>Rota seçilmediği için günlük yakıt ve liman tutarları hesaplanamıyor. Önce bir rota seçin.</Note>
+        <Section title={t('ui.cashflow52wTitle')}>
+          <Note>{t('ui.cashflowNoRouteHint')}</Note>
         </Section>
       </ScreenRoot>
     );
@@ -193,7 +196,7 @@ export const CashflowWaterfall52W: React.FC = () => {
   return (
     <ScreenRoot testId="screen-cashflow">
       <Section
-        title="52 Haftalık Nakit Akışı"
+        title={t('ui.cashflow52wTitle')}
         subtitle={`${fmtIsoTr(r.weeks[0].startIso)} başlangıçlı 52 hafta · gelir ${basis === 'net' ? 'net (komisyon düşülmüş)' : 'brüt'} · açılış alacağı yok`}
       >
         <Segmented<'15' | '30'>
@@ -235,10 +238,10 @@ export const CashflowWaterfall52W: React.FC = () => {
           ]}
           onChange={(v) => setDockWeek(Number(v))}
         />
-        <Note>Havuz haftası: {dockLabel}. Yakıt peşin ödenir; teminat bloke olduğu hafta nakitten düşer, süre dolunca geri döner.</Note>
+        <Note>{t('ui.drydockWeekLabel')} {dockLabel}{t('ui.drydockCashNote')}</Note>
       </Section>
 
-      <Section title="Özet" subtitle={`OTA T+${otaDays} senaryosu`}>
+      <Section title={t('ui.summaryTitle')} subtitle={`OTA T+${otaDays} senaryosu`}>
         <div aria-live="polite" data-testid="cash-result">
           <Kpis
             testId="cash-kpis"
@@ -252,22 +255,22 @@ export const CashflowWaterfall52W: React.FC = () => {
         </div>
         {r.crunchWeeks.length > 0 ? (
           <div>
-            <Pill tone="risk">Tampon altına inen {r.crunchWeeks.length} hafta var</Pill>
+            <Pill tone="risk">{t('ui.belowBufferPrefix')} {r.crunchWeeks.length} {t('ui.weeksExistSuffix')}</Pill>
           </div>
         ) : (
           <div>
-            <Pill tone="ok">Tüm haftalarda nakit tamponun üstünde</Pill>
+            <Pill tone="ok">{t('ui.allWeeksAboveBuffer')}</Pill>
           </div>
         )}
         <FreshnessBadge provenance={prov} evidence={peakFundingEvidence(r)} />
       </Section>
 
-      <Section title="Şelale ve kümülatif nakit" subtitle="Yeşil: net giriş haftası · Kırmızı: net çıkış haftası · Altın çizgi: kümülatif nakit · Alttaki kırmızı çizgi: sıkışık hafta">
+      <Section title={t('ui.waterfallCumCashTitle')} subtitle="Yeşil: net giriş haftası · Kırmızı: net çıkış haftası · Altın çizgi: kümülatif nakit · Alttaki kırmızı çizgi: sıkışık hafta">
         <CashWaterfallChart r={r} />
         <FreshnessBadge provenance={prov} evidence={minCashEvidence(r)} />
       </Section>
 
-      <Section title="OTA vadesi: T+15 ↔ T+30" subtitle="Diğer tüm girdiler aynı; yalnızca global OTA tahsilat günü değişir">
+      <Section title={t('ui.otaTermsTitle')} subtitle="Diğer tüm girdiler aynı; yalnızca global OTA tahsilat günü değişir">
         <DataTable<(typeof cmpRows)[number]>
           testId="cash-ota-compare"
           caption="OTA vade karşılaştırması"
@@ -283,11 +286,11 @@ export const CashflowWaterfall52W: React.FC = () => {
           ]}
         />
         <Note>
-          Fark = T+30 − T+15. Pozitif zirve fonlama farkı, T+30 vadenin daha fazla finansman istediği anlamına gelir.
+          {t('ui.otaDiffNote')}
         </Note>
       </Section>
 
-      <Section title="Nakit köprüsü" subtitle="Açılıştan kapanışa 52 haftalık toplamlar">
+      <Section title={t('ui.cashBridgeTitle')} subtitle="Açılıştan kapanışa 52 haftalık toplamlar">
         <DataTable<BridgeRow>
           testId="cash-bridge"
           caption="Nakit köprüsü"
@@ -302,9 +305,9 @@ export const CashflowWaterfall52W: React.FC = () => {
         />
       </Section>
 
-      <Section title="Sıkışıklık haftaları" subtitle="Kümülatif nakdin güvenlik tamponunun altına indiği haftalar">
+      <Section title={t('ui.crunchWeeksTitle')} subtitle="Kümülatif nakdin güvenlik tamponunun altına indiği haftalar">
         {crunchShown.length === 0 ? (
-          <Note>Bu varsayımlarla tampon altına inen hafta yok.</Note>
+          <Note>{t('ui.noCrunchWeeksNote')}</Note>
         ) : (
           <DataTable<WeekRow>
             testId="cash-crunch"
@@ -321,11 +324,11 @@ export const CashflowWaterfall52W: React.FC = () => {
           />
         )}
         {r.crunchWeeks.length > crunchShown.length ? (
-          <Note>… ve {r.crunchWeeks.length - crunchShown.length} hafta daha.</Note>
+          <Note>{t('ui.ellipsisAndPrefix')} {r.crunchWeeks.length - crunchShown.length} {t('ui.moreWeeksSuffix')}</Note>
         ) : null}
       </Section>
 
-      <Section title="Kanal tahsilat vadeleri" subtitle="OTA anahtarı yalnızca global OTA satırını değiştirir">
+      <Section title={t('ui.channelCollectionTerms')} subtitle="OTA anahtarı yalnızca global OTA satırını değiştirir">
         <DataTable
           testId="cash-channels"
           caption="Kanal tahsilatları"

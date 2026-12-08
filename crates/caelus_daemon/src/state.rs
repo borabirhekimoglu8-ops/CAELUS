@@ -1,6 +1,8 @@
 //! Shared Daemon Application State, HTTP Query/Body DTOs, and M45 Scenario Hydration Helpers.
 
+use crate::core_engines::CoreEnginesService;
 use crate::db::WorldDb;
+use crate::ingest_service::IngestOrchestrator;
 use crate::wasm_host::WasmCollectorRuntime;
 use caelus_assistant::ActorRole;
 use caelus_core::z3_formal::MaritimeActionProposal;
@@ -26,8 +28,11 @@ pub(crate) struct AppState {
     pub(crate) fleet_vault: Mutex<EmptyStartFleetVault>,
     pub(crate) pier_crdt: Mutex<PierCrdtNode>,
     pub(crate) scenarios: Mutex<BTreeMap<String, PlannedCorridorScenario>>,
+    pub(crate) ingest_orchestrator: Mutex<IngestOrchestrator>,
+    pub(crate) core_engines: Mutex<CoreEnginesService>,
     pub(crate) wasm: WasmCollectorRuntime,
     pub(crate) events_tx: broadcast::Sender<String>,
+    pub(crate) workspace_root: PathBuf,
     pub(crate) data_dir: PathBuf,
     pub(crate) inbox_dir: PathBuf,
     pub(crate) dlq_dir: PathBuf,
@@ -86,9 +91,15 @@ pub(crate) struct SpatialIntentSubmission {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
 pub(crate) struct OcrManifestSubmission {
-    pub(crate) ocr_raw_text: String,
+    #[serde(default)]
+    pub(crate) ocr_raw_text: Option<String>,
+    #[serde(default)]
+    pub(crate) document_hex: Option<String>,
+    #[serde(default)]
+    pub(crate) document_base64: Option<String>,
+    #[serde(default)]
+    pub(crate) format: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -110,6 +121,15 @@ pub(crate) struct HealthResponse {
     pub(crate) m38_contracts_available: bool,
     pub(crate) m45_voyages_available: bool,
     pub(crate) inbox_dir: String,
+    pub(crate) spark_gate_mode: &'static str,
+    pub(crate) spark_ada_native: bool,
+    pub(crate) z3_verifier_backend: &'static str,
+    pub(crate) ontology_backend: &'static str,
+    pub(crate) wasm_execution_mode: &'static str,
+    pub(crate) openusd_primary_format: &'static str,
+    pub(crate) openusd_package_format: &'static str,
+    pub(crate) lean4_olean_sha256: Option<String>,
+    pub(crate) lean4_olean_verified: bool,
     pub(crate) timestamp_utc: String,
 }
 

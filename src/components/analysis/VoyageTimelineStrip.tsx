@@ -1,5 +1,6 @@
 import React from "react";
 import { TelemetryNumber } from "../motion/TelemetryNumber";
+import { useI18n } from '../../i18n';
 
 interface VoyageTimelineStripProps {
   totalDistanceNm: number | null;
@@ -21,6 +22,7 @@ export const VoyageTimelineStrip: React.FC<VoyageTimelineStripProps> = ({
   fuelPerLegKg,
   onChangeProgress,
 }) => {
+  const { t } = useI18n();
   const totalMinutes =
     totalDistanceNm && speedKnots && speedKnots > 0
       ? Math.max(1, Math.round((totalDistanceNm / speedKnots) * 60))
@@ -36,19 +38,19 @@ export const VoyageTimelineStrip: React.FC<VoyageTimelineStripProps> = ({
     <div className="caelus-panel" style={{ padding: "12px 14px" }} data-testid="spacex-tplus-timeline">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", marginBottom: "8px" }}>
         <span className="caelus-mono-num" style={{ fontSize: "13px", fontWeight: 700, letterSpacing: "0.08em" }}>
-          T+{hh}:{mm}
+          {t('ui.prefixTPlus')}{hh}:{mm}
         </span>
         <div style={{ display: "flex", gap: "14px", fontSize: "11px" }}>
           <span>
-            <span className="caelus-label-xs">KAT EDİLEN: </span>
+            <span className="caelus-label-xs">{t('ui.coveredLabel')} </span>
             <TelemetryNumber value={coveredNm} unit="NM" decimals={1} />
           </span>
           <span>
-            <span className="caelus-label-xs">KALAN YAKIT: </span>
+            <span className="caelus-label-xs">{t('ui.remainingFuelLabel')} </span>
             <TelemetryNumber value={remainingFuelKg} unit="kg" />
           </span>
           <span>
-            <span className="caelus-label-xs">MİN UKC: </span>
+            <span className="caelus-label-xs">{t('ui.minUkcLabel')} </span>
             <TelemetryNumber value={minUkcMeters} unit="m" decimals={2} />
           </span>
         </div>
@@ -56,7 +58,7 @@ export const VoyageTimelineStrip: React.FC<VoyageTimelineStripProps> = ({
 
       <input
         type="range"
-        aria-label="4D Voyage Timeline Scrubber"
+        aria-label={t('ui.voyageTimelineScrubber')}
         min={0}
         max={100}
         value={Math.round(progress * 100)}

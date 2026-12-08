@@ -26,8 +26,10 @@ import {
 import {
   VesselOfficeReplica,
   signDeltaPacket,
+  syncReplicaWithCarbonDaemon,
   verifyDeltaPacket,
   type CrdtDeltaPacket,
+  type DaemonCrdtSyncResult,
   type MergeReport,
   type VersionVector,
 } from '../domain/sync/crdt-vessel-office';
@@ -429,4 +431,12 @@ export async function applySignedCorporateCrdtDelta(
     throw new Error('ML-DSA-65 CRDT delta paket imzası geçersiz');
   }
   return officeReplica.applyDelta(packet);
+}
+
+export async function syncCorporateCrdtWithDaemon(opts?: {
+  forceDaemonProbe?: boolean;
+  daemonOrigin?: string;
+}): Promise<DaemonCrdtSyncResult> {
+  await ensureHydrated();
+  return syncReplicaWithCarbonDaemon(officeReplica, opts);
 }

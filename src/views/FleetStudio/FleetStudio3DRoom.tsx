@@ -30,6 +30,12 @@ import {
   seatVesselAtWaterline,
 } from '../../three/neonGlbManager';
 import { sharedWebGLRenderer } from '../../three/sharedWebGLRenderer';
+import {
+  checkVaultOrRunPhotoPipeline,
+  PHOTO_TO_3D_ENGINES,
+  processAndStoreShipGlbPipeline,
+  type Photo3DEngineId,
+} from '../../three/photoToGlbBridge';
 import { webglBudgetGuard } from '../../webgl/webglBudgetGuard';
 import { ProvenancePopover } from '../../components/ui/ProvenancePopover';
 import { useRapidsLakehouseStore, rapidsLakehouseStore } from '../../data/rapidsLakehouseStore';
@@ -117,7 +123,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
   onExportOpenUsd,
   onOpenOnGlobe,
 }) => {
-  const { tf, tDiag, fmtMaritimeNum } = useI18n();
+  const { tf, tDiag, fmtMaritimeNum , t } = useI18n();
   const mountRef = useRef<HTMLDivElement | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
@@ -132,6 +138,11 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
 
   const [activePreset, setActivePreset] = useState<StudioCameraPreset>('iso');
   const [provenanceOpen, setProvenanceOpen] = useState<boolean>(false);
+  const [bridgePanelOpen, setBridgePanelOpen] = useState<boolean>(false);
+  const [selectedGpuEngine, setSelectedGpuEngine] = useState<Photo3DEngineId>('trellis2');
+  const [bridgeStatusMsg, setBridgeStatusMsg] = useState<string | null>(null);
+  const [bridgeBusy, setBridgeBusy] = useState<boolean>(false);
+  const glbBridgeInputRef = useRef<HTMLInputElement | null>(null);
   const rapids = useRapidsLakehouseStore();
 
   const effLoa = Math.max(12, Number.isFinite(loaMeters) ? loaMeters : 72);
@@ -537,6 +548,53 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
     rapidsLakehouseStore.ingestLocalParquetBytes(file.name, bytes);
   };
 
+  const handleBridgeLocalGlbImport = async (file: File | null | undefined) => {
+    if (!file) return;
+    setBridgeBusy(true);
+    setBridgeStatusMsg(null);
+    try {
+      const raw = new Uint8Array(await file.arrayBuffer());
+      const out = await processAndStoreShipGlbPipeline({
+        imo: imo || '0000000',
+        rawGlbBytes: raw,
+        loaMeters: effLoa,
+        draftMeters: effDraft,
+        sourceEngine: selectedGpuEngine,
+      });
+      setBridgeStatusMsg(
+        `IMO ${imo || 'DRAFT'} • ${(out.finalGlbBytes.byteLength / 1024).toFixed(1)} KB • y=0.00 m`
+      );
+    } catch {
+      setBridgeStatusMsg('GLB işleme hatası');
+    } finally {
+      setBridgeBusy(false);
+    }
+  };
+
+  const handleBridgeManualGpuRun = async () => {
+    setBridgeBusy(true);
+    setBridgeStatusMsg(null);
+    try {
+      const res = await checkVaultOrRunPhotoPipeline({
+        imo: imo || '0000000',
+        photoUrl: imo ? `/assets/ships/IMO_${imo}.webp` : '',
+        loaMeters: effLoa,
+        beamMeters: effBeam,
+        draftMeters: effDraft,
+        preferredEngine: selectedGpuEngine,
+        skipVaultLookup: true,
+        allowManualLocalGpuProbe: true,
+      });
+      setBridgeStatusMsg(
+        res.status === 'generated_and_stored'
+          ? `${res.engineUsed} OK (${((res.glbBytes?.byteLength ?? 0) / 1024).toFixed(1)} KB)`
+          : `${selectedGpuEngine.toUpperCase()} yerel GPU servisi yanıt vermedi`
+      );
+    } finally {
+      setBridgeBusy(false);
+    }
+  };
+
   const sizeKb = Math.max(0, Math.round(sizeBytes / 1024));
 
   return (
@@ -632,11 +690,11 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
             className="caelus-telemetry-num"
             style={{ fontSize: '12px', fontWeight: 700, color: '#F1F5F9' }}
           >
-            IMO {imo || '—'}
+            {t('ui.labelImo')} {imo || '—'}
           </span>
           <span style={{ color: 'rgba(148, 179, 214, 0.35)' }}>|</span>
           <span className="caelus-telemetry-num" style={{ fontSize: '11.5px', color: '#CBD5E1' }}>
-            {fmtMaritimeNum(effLoa, 1)} × {fmtMaritimeNum(effBeam, 1)} × {fmtMaritimeNum(effDraft, 2)} m
+            {fmtMaritimeNum(effLoa, 1)} × {fmtMaritimeNum(effBeam, 1)} × {fmtMaritimeNum(effDraft, 2)} {t('ui.unitMeter')}
           </span>
           <span style={{ color: 'rgba(148, 179, 214, 0.35)' }}>|</span>
           <span
@@ -644,7 +702,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
             className="caelus-telemetry-num"
             style={{ fontSize: '11px', color: '#38BDF8', fontWeight: 600 }}
           >
-            SHA {glbSha256 ? glbSha256.slice(0, 12) : '—'}
+            {t('ui.labelSha')} {glbSha256 ? glbSha256.slice(0, 12) : '—'}
           </span>
         </div>
 
@@ -969,7 +1027,101 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
             <span>{tf('studio-btn-open-globe')}</span>
           </button>
         )}
+
+        <button
+          type="button"
+          data-testid="studio-btn-photo-glb-bridge"
+          aria-pressed={bridgePanelOpen}
+          className={bridgePanelOpen ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
+          onClick={() => setBridgePanelOpen((v) => !v)}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '4px',
+            padding: '4px 9px',
+            fontSize: '11px',
+          }}
+        >
+          <Upload size={12} />
+          <span>{t('ui.gpuGlbBadge')}</span>
+        </button>
       </div>
+
+      {/* İsteğe Bağlı Manuel Yerel GPU (TRELLIS.2 / Hunyuan3D-2 / TripoSR) & Tarayıcı GLB Su Hattı y=0 Köprüsü */}
+      {bridgePanelOpen && (
+        <div
+          data-testid="studio-photo-glb-bridge-panel"
+          className="caelus-frosted-panel"
+          style={{
+            position: 'absolute',
+            bottom: '56px',
+            left: '12px',
+            width: '320px',
+            maxWidth: 'calc(100% - 24px)',
+            zIndex: 14,
+            padding: '10px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '7px',
+            fontSize: '11px',
+          }}
+        >
+          <div style={{ fontWeight: 700, color: '#F1F5F9' }}>
+            {t('ui.gpuProvidersLabel')}
+          </div>
+          <select
+            data-testid="studio-gpu-engine-select"
+            value={selectedGpuEngine}
+            onChange={(e) => setSelectedGpuEngine(e.target.value as Photo3DEngineId)}
+            className="caelus-input"
+            style={{ padding: '4px 7px', fontSize: '11px' }}
+          >
+            {PHOTO_TO_3D_ENGINES.map((eng) => (
+              <option key={eng.id} value={eng.id}>
+                {eng.titleTr}
+              </option>
+            ))}
+          </select>
+          <div style={{ display: 'flex', gap: '6px' }}>
+            <button
+              type="button"
+              data-testid="studio-gpu-run-btn"
+              disabled={bridgeBusy}
+              onClick={() => void handleBridgeManualGpuRun()}
+              className="caelus-btn-primary"
+              style={{ flex: 1, padding: '4px 8px', fontSize: '10.5px' }}
+            >
+              {t('ui.daemonGpuBtn')}
+            </button>
+            <input
+              ref={glbBridgeInputRef}
+              type="file"
+              accept=".glb"
+              data-testid="studio-glb-pack-input"
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                void handleBridgeLocalGlbImport(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+            <button
+              type="button"
+              data-testid="studio-glb-pack-btn"
+              disabled={bridgeBusy}
+              onClick={() => glbBridgeInputRef.current?.click()}
+              className="caelus-btn-ghost"
+              style={{ flex: 1, padding: '4px 8px', fontSize: '10.5px' }}
+            >
+              {t('ui.glbWaterlineBtn')}
+            </button>
+          </div>
+          {bridgeStatusMsg && (
+            <div data-testid="studio-glb-bridge-status" className="caelus-telemetry-num" style={{ fontSize: '10px', color: '#7DD3FC' }}>
+              {bridgeStatusMsg}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Bottom-Right Engineering Budget Badge (Tabular Nums + Active Execution Tier) */}
       <div

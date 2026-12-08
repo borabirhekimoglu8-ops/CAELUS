@@ -3,6 +3,7 @@ import '../styles/ui.css';
 import { useNow } from '../platform/CaelusContext';
 import { formatFreshnessTr, freshnessEvidence } from '../platform/freshness';
 import type { CalcEvidence, Provenance } from '../platform/types';
+import { useI18n } from '../i18n';
 
 /* -------------------------------------------------------------------------- */
 /*  Sayı biçimleri (tr-TR)                                                    */
@@ -105,7 +106,9 @@ export const Kpis: React.FC<{ items: readonly KpiItem[]; testId?: string }> = ({
 /*  Tazelik rozeti + tıklanabilir hesaplama kanıtı                            */
 /* -------------------------------------------------------------------------- */
 
-export const ProofPanel: React.FC<{ evidence: CalcEvidence; id?: string }> = ({ evidence, id }) => (
+export const ProofPanel: React.FC<{ evidence: CalcEvidence; id?: string }> = ({ evidence, id }) => {
+  const { t } = useI18n();
+  return (
   <div className="cx-proof" id={id} role="region" aria-label={evidence.titleTr}>
     <strong style={{ color: 'var(--cx-brass)' }}>{evidence.titleTr}</strong>
     <div className="cx-proof-f" style={{ marginTop: 4 }}>
@@ -135,11 +138,12 @@ export const ProofPanel: React.FC<{ evidence: CalcEvidence; id?: string }> = ({ 
     </dl>
     {evidence.basisTr ? (
       <div className="cx-note" style={{ marginTop: 6 }}>
-        Dayanak: {evidence.basisTr}
+        {t('ui.basisColonLabel')} {evidence.basisTr}
       </div>
     ) : null}
   </div>
 );
+};
 
 /**
  * "Canlı · 3 dk önce · 94/100 Güven" + isteğe bağlı "Hesabı göster".

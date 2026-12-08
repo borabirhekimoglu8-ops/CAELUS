@@ -11,6 +11,7 @@ import { evaluateHarborTurningBasin } from '../map/TurningBasinLayer';
 import { evaluateGreenBerthSavings } from '../map/GreenCorridorLayer';
 import { evaluateSubseaInfrastructureProximity } from '../map/SubseaInfraLayer';
 import { computeSynchronizedConvoyFormation } from '../map/ConvoyTacticalLayer';
+import { useI18n } from '../i18n';
 
 export interface Wave2MapLayerFlags {
   colregsCpa: boolean;
@@ -55,6 +56,7 @@ export const TacticalPhysicsOverlaysDrawer: React.FC<TacticalPhysicsOverlaysDraw
   flags,
   onToggleFlag,
 }) => {
+  const { t } = useI18n();
   const loa = vessel?.loaMeters ?? 120;
   const draft = vessel?.draftMeters ?? 5.5;
   const speed = vessel?.serviceSpeedKnots ?? 20;
@@ -201,7 +203,7 @@ export const TacticalPhysicsOverlaysDrawer: React.FC<TacticalPhysicsOverlaysDraw
           borderBottom: '1px solid var(--caelus-border-subtle)',
         }}
       >
-        Tüm 3B fizik ve coğrafi katmanlar tekil grafik bütçesi içinde toplu çizim mimarisiyle çalışır.
+        {t('ui.tacticalSingleBudgetNote')}
       </div>
 
       {items.map((item) => {

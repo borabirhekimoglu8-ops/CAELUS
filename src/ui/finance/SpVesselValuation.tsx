@@ -17,8 +17,10 @@ import {
   fmtSignedEur,
 } from '../primitives';
 import { SP_VALUATION_NOTE_TR, evaluateSpValuation } from '../../engines/finance/spValuation';
+import { useI18n } from '../../i18n';
 
 export const SpVesselValuation: React.FC = () => {
+  const { t } = useI18n();
   const ctx = useCaelus();
   const now = ctx.now();
   const v = ctx.vessel;
@@ -86,11 +88,11 @@ export const SpVesselValuation: React.FC = () => {
   return (
     <ScreenRoot testId="screen-valuation">
       <Section
-        title="S&P ikinci el gemi değerleme"
+        title={t('ui.spVesselValuationTitle')}
         subtitle="Charter-Free (boş) ve Charter-Attached (sözleşmeli) piyasa değeri kıyaslaması"
         right={
           <Pill tone={result.charterPremiumPvEur >= 0 ? 'ok' : 'warn'}>
-            Charter {result.charterPremiumPvEur >= 0 ? 'primi' : 'iskontosu'} {fmtPct(Math.abs(result.premiumPct), 1)}
+            {t('ui.charterLabel')} {result.charterPremiumPvEur >= 0 ? 'primi' : 'iskontosu'} {fmtPct(Math.abs(result.premiumPct), 1)}
           </Pill>
         }
       >
@@ -127,7 +129,7 @@ export const SpVesselValuation: React.FC = () => {
         </div>
       </Section>
 
-      <Section title="Değerleme çıktısı">
+      <Section title={t('ui.valuationOutputTitle')}>
         <div aria-live="polite" className="cx-stack-sm">
           <Kpis
             items={[

@@ -8,6 +8,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { Users } from 'lucide-react';
+import { useI18n } from '../../i18n';
 
 export type BuyerPersonaId = 'day_tripper' | 'business_traveler' | 'car_family' | 'tour_operator';
 
@@ -168,6 +169,7 @@ export function simulateBuyerPersonaReactions(
 }
 
 export const BuyerPersonaSimulator: React.FC = () => {
+  const { t } = useI18n();
   const [fare, setFare] = useState(38);
   const [rivalFare, setRivalFare] = useState(35);
   const [depHour, setDepHour] = useState(8);
@@ -206,38 +208,38 @@ export const BuyerPersonaSimulator: React.FC = () => {
           <Users size={18} color="#38BDF8" />
           <div>
             <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
-              “Yolcu Gözüyle” Tarife Tepki Simülatörü
+              {t('ui.buyerPersonaTitle')}
             </h3>
             <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
-              Yayına almadan önce 4 gerçek yolcu profilinin satın alma ve vazgeçme tepkisi
+              {t('ui.buyerPersonaSubtitle')}
             </div>
           </div>
         </div>
         <div style={{ textAlign: 'right', fontSize: '11.5px' }}>
           <div data-testid="persona-revenue-total" style={{ color: '#34D399', fontWeight: 700 }}>
-            Beklenen Gelir: {sim.totalExpectedRevenueEur.toLocaleString('tr-TR')} €
+            {t('ui.expectedRevenueLabel')} {sim.totalExpectedRevenueEur.toLocaleString('tr-TR')} €
           </div>
           <div style={{ color: '#CBD5E1' }}>
-            Dönüşüm: %{sim.weightedConversionPct} ({sim.totalExpectedPassengers} yolcu)
+            {t('ui.conversionPctLabel')}{sim.weightedConversionPct} ({sim.totalExpectedPassengers} {t('ui.paxCloseParen')}
           </div>
         </div>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', fontSize: '11px', color: '#CBD5E1' }}>
         <label>
-          Yeni Bilet: <strong style={{ color: '#F1F5F9' }}>{fare} €</strong>
+          {t('ui.newTicketLabel')} <strong style={{ color: '#F1F5F9' }}>{fare} €</strong>
           <input type="range" min={24} max={58} value={fare} onChange={(e) => setFare(Number(e.target.value))} style={{ width: '100%', accentColor: '#38BDF8' }} />
         </label>
         <label>
-          Rakip Bilet: <strong style={{ color: '#F1F5F9' }}>{rivalFare} €</strong>
+          {t('ui.rivalTicketLabel')} <strong style={{ color: '#F1F5F9' }}>{rivalFare} €</strong>
           <input type="range" min={22} max={52} value={rivalFare} onChange={(e) => setRivalFare(Number(e.target.value))} style={{ width: '100%', accentColor: '#38BDF8' }} />
         </label>
         <label>
-          Kalkış Saati: <strong style={{ color: '#F1F5F9' }}>{String(depHour).padStart(2, '0')}:00</strong>
+          {t('ui.departureTimeLabel')} <strong style={{ color: '#F1F5F9' }}>{String(depHour).padStart(2, '0')}:00</strong>
           <input type="range" min={6} max={21} value={depHour} onChange={(e) => setDepHour(Number(e.target.value))} style={{ width: '100%', accentColor: '#38BDF8' }} />
         </label>
         <label>
-          Geçiş Süresi: <strong style={{ color: '#F1F5F9' }}>{crossingMin} dk</strong>
+          {t('ui.crossingTimeLabel')} <strong style={{ color: '#F1F5F9' }}>{crossingMin} {t('ui.unitDk')}</strong>
           <input type="range" min={35} max={95} step={5} value={crossingMin} onChange={(e) => setCrossingMin(Number(e.target.value))} style={{ width: '100%', accentColor: '#38BDF8' }} />
         </label>
       </div>
@@ -257,10 +259,10 @@ export const BuyerPersonaSimulator: React.FC = () => {
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 700 }}>
               <span style={{ color: '#F1F5F9' }}>{p.nameTr}</span>
-              <span style={{ color: p.purchaseProbabilityPct >= 62 ? '#34D399' : '#FCA5A5' }}>Satın Alma: %{p.purchaseProbabilityPct}</span>
+              <span style={{ color: p.purchaseProbabilityPct >= 62 ? '#34D399' : '#FCA5A5' }}>{t('ui.purchasePctLabel')}{p.purchaseProbabilityPct}</span>
             </div>
             <div style={{ fontSize: '11px', color: '#94A3B8', marginTop: '4px' }}>
-              Vazgeçme: %{p.abandonmentRatePct} • Tahmini {p.expectedPassengers} yolcu • {p.expectedRevenueEur.toLocaleString('tr-TR')} €
+              {t('ui.dropoffPctLabel')}{p.abandonmentRatePct} {t('ui.estBullet')} {p.expectedPassengers} {t('ui.paxBulletSuffix')} {p.expectedRevenueEur.toLocaleString('tr-TR')} €
             </div>
             <div style={{ fontSize: '11px', color: '#CBD5E1', marginTop: '5px' }}>{p.reactionSummaryTr}</div>
           </div>

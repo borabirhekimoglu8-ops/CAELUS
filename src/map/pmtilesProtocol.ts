@@ -3,11 +3,11 @@
  *
  * Registers the `pmtiles://` protocol on MapLibre GL JS v5 idempotently so offline or
  * locally-cached `.pmtiles` vector archives stream directly via HTTP Range requests with
- * zero external network egress.
+ * zero external network egress (works identically on Cloudflare Pages `app.caelusmaritime.dev`,
+ * local preview, and local CARBON daemon setups).
  */
 
 import { Protocol } from 'pmtiles';
-import { isStaticProductionHost, markStaticHtmlHostDetected } from '../lib/safeJsonFetch';
 
 let registeredProtocol: Protocol | null = null;
 
@@ -33,36 +33,64 @@ export function registerCaelusPmtilesProtocol(maplibre: MapLibreProtocolHost): P
 export interface LocalPmtilesDescriptor {
   available: boolean;
   pmtilesUrl: string | null;
+  httpUrl: string | null;
 }
 
 let cachedPmtilesCheck: Promise<LocalPmtilesDescriptor> | null = null;
 
+export function resetLocalPmtilesCacheForTests(): void {
+  cachedPmtilesCheck = null;
+}
+
+async function probePmtilesCandidate(pathUrl: string): Promise<boolean> {
+  if (typeof fetch !== 'function') return false;
+  try {
+    // 7-byte Range request verifies both HTTP Range support and real "PMTiles" magic header
+    const res = await fetch(pathUrl, {
+      method: 'GET',
+      headers: { Range: 'bytes=0-6' },
+      cache: 'no-store',
+    });
+    const ct = (res.headers?.get?.('content-type') || '').toLowerCase();
+    if (ct.includes('text/html')) return false;
+    if (res.status !== 200 && res.status !== 206) return false;
+    if (res.headers?.get?.('x-caelus-pmtiles') === '1') return true;
+    const buf = new Uint8Array(await res.arrayBuffer());
+    if (buf.byteLength >= 7) {
+      const magic = String.fromCharCode(buf[0], buf[1], buf[2], buf[3], buf[4], buf[5], buf[6]);
+      return magic === 'PMTiles';
+    }
+    return false;
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Checks whether a local offline vector `.pmtiles` archive is served by the local Vite/daemon host.
- * Strictly same-origin (zero external requests).
+ * Checks whether the offline vector `basemap.pmtiles` archive is served via
+ * `/api/tiles/basemap.pmtiles` (Cloudflare Pages Function / Vite middleware with `x-caelus-pmtiles: 1`)
+ * or static `/tiles/basemap.pmtiles`. Strictly same-origin (zero external requests).
  */
 export function detectLocalPmtilesArchive(): Promise<LocalPmtilesDescriptor> {
   if (!cachedPmtilesCheck) {
-    if (isStaticProductionHost()) {
-      cachedPmtilesCheck = Promise.resolve({ available: false, pmtilesUrl: null });
-      return cachedPmtilesCheck;
-    }
-    cachedPmtilesCheck = fetch('/api/tiles/basemap.pmtiles', { method: 'HEAD' })
-      .then((res) => {
-        const ct = (res.headers?.get?.('content-type') || '').toLowerCase();
-        if (ct.includes('text/html')) {
-          markStaticHtmlHostDetected();
-          return { available: false, pmtilesUrl: null };
-        }
-        if (res.ok && res.headers.get('x-caelus-pmtiles') === '1') {
+    cachedPmtilesCheck = (async (): Promise<LocalPmtilesDescriptor> => {
+      if (typeof window === 'undefined') {
+        return { available: false, pmtilesUrl: null, httpUrl: null };
+      }
+      const origin = window.location.origin;
+      const candidates = ['/api/tiles/basemap.pmtiles', '/tiles/basemap.pmtiles'];
+      for (const candidate of candidates) {
+        if (await probePmtilesCandidate(candidate)) {
+          const fullHttp = `${origin}${candidate}`;
           return {
             available: true,
-            pmtilesUrl: `pmtiles://${window.location.origin}/api/tiles/basemap.pmtiles`,
+            pmtilesUrl: `pmtiles://${fullHttp}`,
+            httpUrl: fullHttp,
           };
         }
-        return { available: false, pmtilesUrl: null };
-      })
-      .catch(() => ({ available: false, pmtilesUrl: null }));
+      }
+      return { available: false, pmtilesUrl: null, httpUrl: null };
+    })();
   }
   return cachedPmtilesCheck;
 }
@@ -104,7 +132,6 @@ export const GLOBAL_MARITIME_LABELS: readonly MaritimeSeaLabel[] = [
 export function buildNavigationGraticuleGeoJson(): GeoJSON.FeatureCollection {
   const features: GeoJSON.Feature<GeoJSON.LineString>[] = [];
 
-  // Parallels of latitude (-75 to +75 every 15 deg)
   for (let lat = -75; lat <= 75; lat += 15) {
     const coords: [number, number][] = [];
     for (let lon = -180; lon <= 180; lon += 5) {
@@ -117,7 +144,6 @@ export function buildNavigationGraticuleGeoJson(): GeoJSON.FeatureCollection {
     });
   }
 
-  // Meridians of longitude (-180 to +180 every 15 deg)
   for (let lon = -180; lon <= 180; lon += 15) {
     const coords: [number, number][] = [];
     for (let lat = -80; lat <= 80; lat += 5) {

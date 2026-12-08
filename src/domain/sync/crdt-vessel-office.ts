@@ -15,6 +15,8 @@
  */
 import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 import { canonicalize, fromBase64, toBase64 } from '../compliance/crypto-pqc-vault';
+import { CAELUS_DAEMON_ORIGIN, resolveDaemonAuthHeaders } from '../../core/daemonBridgeClient';
+import { carbonDaemonStore } from '../../modules/carbonDaemonStore';
 
 // ───────────────────────── Hibrit Mantıksal Saat (HLC) ─────────────────────────
 
@@ -589,4 +591,121 @@ export function syncPairBidirectional(a: VesselOfficeReplica, b: VesselOfficeRep
   const bReport = b.applyDelta(deltaFromA);
   const aReport = a.applyDelta(deltaFromB);
   return { aReport, bReport };
+}
+
+export interface DaemonCrdtSyncResult {
+  synced: boolean;
+  mode: 'carbon_daemon' | 'local_offline_crdt';
+  updatedEntries: number;
+  crdtRootBlake3: string | null;
+  syncedAtIso: string;
+  watermark: VersionVector;
+}
+
+/**
+ * CARBON Daemon `POST /api/v1/crdt/sync` uç noktasıyla Gemi–Ofis δ-CRDT senkronizasyonu yürütür.
+ * Rust `PierSyncPacket` şemasıyla (`origin_pier_id`, `automerge_save_bytes`, `entries_snapshot`) %100 uyumludur;
+ * daemon kapalıysa konsol hatası üretmeden yerel çevrimdışı çoğaltma özetini döner.
+ */
+export async function syncReplicaWithCarbonDaemon(
+  replica: VesselOfficeReplica,
+  opts?: { forceDaemonProbe?: boolean; daemonOrigin?: string }
+): Promise<DaemonCrdtSyncResult> {
+  const syncedAtIso = new Date().toISOString();
+  const snap = replica.snapshot();
+  const entriesSnapshot: Array<
+    [
+      'M15_CAPTAIN_MEMOS' | 'M32_AGENCY_RECORDS' | 'M42_DECISION_NOTES',
+      {
+        recordKey: string;
+        payloadJson: string;
+        hlcMs: number;
+        authorPierId: string;
+      },
+    ]
+  > = [];
+
+  for (const [k, v] of Object.entries(snap.registers)) {
+    const ns = k.startsWith('agency:')
+      ? 'M32_AGENCY_RECORDS'
+      : k.startsWith('memo:')
+        ? 'M15_CAPTAIN_MEMOS'
+        : 'M42_DECISION_NOTES';
+    entriesSnapshot.push([
+      ns,
+      {
+        recordKey: k,
+        payloadJson: JSON.stringify(v),
+        hlcMs: replica.currentHlc.wallMs,
+        authorPierId: replica.nodeId,
+      },
+    ]);
+  }
+
+  if (
+    typeof fetch === 'function' &&
+    (opts?.forceDaemonProbe || carbonDaemonStore.getState().connected)
+  ) {
+    try {
+      const origin = opts?.daemonOrigin ?? CAELUS_DAEMON_ORIGIN;
+      const resp = await fetch(`${origin}/api/v1/crdt/sync`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...resolveDaemonAuthHeaders(),
+        },
+        body: JSON.stringify({
+          origin_pier_id: replica.nodeId,
+          automerge_save_bytes: [],
+          entries_snapshot: entriesSnapshot,
+        }),
+      });
+      if (resp.ok) {
+        const ct = (resp.headers.get('content-type') || '').toLowerCase();
+        if (ct.includes('json')) {
+          const data = (await resp.json()) as {
+            updatedEntries?: number;
+            crdtRootBlake3?: string;
+            syncPacket?: {
+              entries_snapshot?: Array<
+                [string, { recordKey?: string; payloadJson?: string; hlcMs?: number }]
+              >;
+            };
+          };
+          const remoteEntries = data.syncPacket?.entries_snapshot ?? [];
+          for (const [, remoteEntry] of remoteEntries) {
+            if (remoteEntry?.recordKey && remoteEntry.payloadJson) {
+              try {
+                const parsed = JSON.parse(remoteEntry.payloadJson);
+                if (replica.getRegister(remoteEntry.recordKey) === undefined) {
+                  replica.setRegister(remoteEntry.recordKey, parsed);
+                }
+              } catch {
+                // ignore non-json remote entry
+              }
+            }
+          }
+          return {
+            synced: true,
+            mode: 'carbon_daemon',
+            updatedEntries: typeof data.updatedEntries === 'number' ? data.updatedEntries : entriesSnapshot.length,
+            crdtRootBlake3: typeof data.crdtRootBlake3 === 'string' ? data.crdtRootBlake3 : null,
+            syncedAtIso,
+            watermark: replica.getSyncWatermark(),
+          };
+        }
+      }
+    } catch {
+      // Daemon kapalıysa çevrimdışı yerel moda geç
+    }
+  }
+
+  return {
+    synced: true,
+    mode: 'local_offline_crdt',
+    updatedEntries: entriesSnapshot.length,
+    crdtRootBlake3: null,
+    syncedAtIso,
+    watermark: replica.getSyncWatermark(),
+  };
 }

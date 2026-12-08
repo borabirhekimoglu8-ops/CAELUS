@@ -25,6 +25,7 @@ import {
   type MonteCarloResult,
 } from '../../engines/finance/compoundShock';
 import { runFinanceMonteCarloWorker } from '../../workers/wasm/wasmWorkerClient';
+import { useI18n } from '../../i18n';
 
 const GRADE_TONE: Record<CiiGrade, 'ok' | 'info' | 'warn' | 'risk'> = {
   A: 'ok',
@@ -35,6 +36,7 @@ const GRADE_TONE: Record<CiiGrade, 'ok' | 'info' | 'warn' | 'risk'> = {
 };
 
 export const CompoundShockPanel: React.FC = () => {
+  const { t } = useI18n();
   const ctx = useCaelus();
   const now = ctx.now();
   const opDays = ctx.commercial.operatingDaysPerYear;
@@ -133,9 +135,9 @@ export const CompoundShockPanel: React.FC = () => {
   return (
     <ScreenRoot testId="screen-shock">
       <Section
-        title="Bileşik şok ve Monte Carlo (P10 / P50 / P90)"
+        title={t('ui.compoundShockTitle')}
         subtitle="Eşzamanlı yakıt, doluluk, kur ve hava iptali risk dağılımı (5.000 deterministik koşu)"
-        right={<Pill tone={mc.lossProbabilityPct > 15 ? 'risk' : mc.lossProbabilityPct > 5 ? 'warn' : 'ok'}>Zarar olasılığı {fmtPct(mc.lossProbabilityPct, 1)}</Pill>}
+        right={<Pill tone={mc.lossProbabilityPct > 15 ? 'risk' : mc.lossProbabilityPct > 5 ? 'warn' : 'ok'}>{t('ui.lossProbabilityLabel')} {fmtPct(mc.lossProbabilityPct, 1)}</Pill>}
       >
         <Note>{SHOCK_ASSUMPTION_NOTE_TR}</Note>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
@@ -160,7 +162,7 @@ export const CompoundShockPanel: React.FC = () => {
             viewBox="0 0 360 100"
             className="cx-chart"
             role="img"
-            aria-label="Monte Carlo yıllık net marj dağılım histogramı"
+            aria-label={t('ui.mcHistogramAria')}
             style={{ background: 'var(--cx-panel)', border: '1px solid var(--cx-line)', borderRadius: 8 }}
           >
             {mc.bins.map((b, i) => {
@@ -181,16 +183,16 @@ export const CompoundShockPanel: React.FC = () => {
                 />
               );
             })}
-            <text x="12" y="95" fontSize="8" fill="#a9b0b5">P10: {fmtEur(mc.p10Eur)}</text>
-            <text x="145" y="95" fontSize="8" fill="#e5ce9f">P50: {fmtEur(mc.p50Eur)}</text>
-            <text x="260" y="95" fontSize="8" fill="#4f9d7a">P90: {fmtEur(mc.p90Eur)}</text>
+            <text x="12" y="95" fontSize="8" fill="#a9b0b5">{t('ui.p10Label')} {fmtEur(mc.p10Eur)}</text>
+            <text x="145" y="95" fontSize="8" fill="#e5ce9f">{t('ui.p50Label')} {fmtEur(mc.p50Eur)}</text>
+            <text x="260" y="95" fontSize="8" fill="#4f9d7a">{t('ui.p90Label')} {fmtEur(mc.p90Eur)}</text>
           </svg>
           <FreshnessBadge provenance={prov} evidence={mcEvidence} />
         </div>
       </Section>
 
       <Section
-        title="2026–2035 IMO CII yörüngesi ve retrofit"
+        title={t('ui.ciiTrajectoryTitle')}
         subtitle="MARPOL Ek VI Kural 28 — karbon yoğunluğu derecesi (A–E)"
         right={
           <Pill tone={cii.mandatoryByMarpol ? 'info' : 'warn'}>
@@ -200,8 +202,7 @@ export const CompoundShockPanel: React.FC = () => {
       >
         {!cii.mandatoryByMarpol ? (
           <Note>
-            Seçili gemi ({ciiGtInput} GT) 5.000 GT altındadır; MARPOL Ek VI Kural 28 uyarınca yasal CII
-            derecelendirmesinden muaftır. Aşağıdaki tablo göstergeseldir — büyük tonaj simülasyonu için GT değerini artırabilirsiniz.
+            {t('ui.selectedVesselOpen')}{ciiGtInput} {t('ui.ciiBelow5000Note')}
           </Note>
         ) : null}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
@@ -238,13 +239,13 @@ export const CompoundShockPanel: React.FC = () => {
               key: 'b',
               headerTr: 'Mevcut',
               widthPct: 27,
-              render: (p) => <Pill tone={GRADE_TONE[p.gradeBaseline]}>Derece {p.gradeBaseline}</Pill>,
+              render: (p) => <Pill tone={GRADE_TONE[p.gradeBaseline]}>{t('ui.gradeLabel')} {p.gradeBaseline}</Pill>,
             },
             {
               key: 'r',
               headerTr: 'Retrofitli',
               widthPct: 27,
-              render: (p) => <Pill tone={GRADE_TONE[p.gradeWithRetrofit]}>Derece {p.gradeWithRetrofit}</Pill>,
+              render: (p) => <Pill tone={GRADE_TONE[p.gradeWithRetrofit]}>{t('ui.gradeLabel')} {p.gradeWithRetrofit}</Pill>,
             },
           ]}
           rows={cii.points}
@@ -262,7 +263,7 @@ export const CompoundShockPanel: React.FC = () => {
             resultValue: `${p.gradeBaseline} → ${p.gradeWithRetrofit}`,
           })}
         />
-        <Note>* 2026 (%11, MEPC.338(76)) ve 2027–2030 (%13,625–%21,5, MEPC.400(83)) resmi IMO Z oranlarıdır; 2031–2035 yıllık +2,625 puan uzatım varsayımıdır.</Note>
+        <Note>{t('ui.ciiImoFootnote')}</Note>
       </Section>
     </ScreenRoot>
   );

@@ -66,19 +66,27 @@ export function formatFluent(
   args?: Record<string, FluentVariable>
 ): string {
   const bcp = normalizeBcp47Locale(locale);
-  const localeBundle = FLUENT_BUNDLES[bcp];
-  const fallbackBundle = FLUENT_BUNDLES['en-US'];
-  const localeMsg = localeBundle.getMessage(id);
-  const activeBundle = localeMsg && localeMsg.value ? localeBundle : fallbackBundle;
-  const msg = localeMsg && localeMsg.value ? localeMsg : fallbackBundle.getMessage(id);
-  if (!msg || !msg.value) {
-    return localeBundle.formatPattern(
-      localeBundle.getMessage('status-no-data')!.value!
-    );
+  const candidateOrder: Bcp47Locale[] = [bcp];
+  if (!candidateOrder.includes('en-US')) candidateOrder.push('en-US');
+  if (!candidateOrder.includes('tr-TR')) candidateOrder.push('tr-TR');
+
+  for (const candidate of candidateOrder) {
+    const bundle = FLUENT_BUNDLES[candidate];
+    const msg = bundle.getMessage(id);
+    if (msg?.value) {
+      const errors: Error[] = [];
+      return bundle.formatPattern(msg.value, args, errors);
+    }
   }
-  const errors: Error[] = [];
-  const formatted = activeBundle.formatPattern(msg.value, args, errors);
-  return formatted;
+
+  for (const candidate of candidateOrder) {
+    const bundle = FLUENT_BUNDLES[candidate];
+    const noData = bundle.getMessage('status-no-data');
+    if (noData?.value) {
+      return bundle.formatPattern(noData.value);
+    }
+  }
+  return '—';
 }
 
 export interface CaelusDiagnosticPayload {

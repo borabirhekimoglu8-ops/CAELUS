@@ -24,6 +24,7 @@ import {
   type NetworkLeg,
 } from '../../engines/strategy/hubSpoke';
 import { REL_REFERENCE, calcProv } from '../../screens/commercial/shared';
+import { useI18n } from '../../i18n';
 
 function pickDefaultPorts(originCode: string, destCode: string, feederCount: number): MaritimePort[] {
   const pool = [...VERIFIED_MARITIME_PORTS];
@@ -46,6 +47,7 @@ function pickDefaultPorts(originCode: string, destCode: string, feederCount: num
 }
 
 export const HubSpokeNetworkDesigner: React.FC = () => {
+  const { t } = useI18n();
   const ctx = useCaelus();
   const [feederCount, setFeederCount] = useState<number>(5);
   const [transferPenaltyMin, setTransferPenaltyMin] = useState<number>(35);
@@ -171,9 +173,9 @@ export const HubSpokeNetworkDesigner: React.FC = () => {
   return (
     <ScreenRoot testId="screen-hub">
       <Section
-        title="Hub-and-Spoke filo ağı tasarımcısı"
+        title={t('ui.hubSpokeTitle')}
         subtitle="Yeni aktarma merkezi eklemenin tüm filo ağına etkisi (direkt ağa kıyasla)"
-        right={<Pill tone={result.fuelSavingPct > 0 ? 'ok' : 'warn'}>%{fmtNum(result.linkReductionPct, 0)} daha az hat</Pill>}
+        right={<Pill tone={result.fuelSavingPct > 0 ? 'ok' : 'warn'}>%{fmtNum(result.linkReductionPct, 0)} {t('ui.fewerRoutesSuffix')}</Pill>}
       >
         <Note>{HUB_ASSUMPTION_NOTE_TR}</Note>
         <SelectField
@@ -211,7 +213,7 @@ export const HubSpokeNetworkDesigner: React.FC = () => {
         />
       </Section>
 
-      <Section title="Ağ topolojisi ve özet etki">
+      <Section title={t('ui.topologySummaryTitle')}>
         <div aria-live="polite" className="cx-stack-sm">
           <Kpis
             items={[
@@ -267,7 +269,7 @@ export const HubSpokeNetworkDesigner: React.FC = () => {
             })}
             <circle cx={cx} cy={cy} r="10" fill="#6366F1" stroke="#38BDF8" strokeWidth="2" />
             <text x={cx} y={cy + 3} textAnchor="middle" fontSize="7.5" fontWeight="700" fill="#F8FAFC">
-              HUB
+              {t('ui.labelHub')}
             </text>
             <text x={cx} y={cy + 21} textAnchor="middle" fontSize="8.5" fontWeight="600" fill="#F1F5F9">
               {result.hub.unlocode}
@@ -277,7 +279,7 @@ export const HubSpokeNetworkDesigner: React.FC = () => {
         </div>
       </Section>
 
-      <Section title="Tüm filo ağına etkisi (Direkt vs Hub-and-Spoke)">
+      <Section title={t('ui.fleetNetworkEffectTitle')}>
         <DataTable
           testId="hub-compare-table"
           columns={[
@@ -293,7 +295,7 @@ export const HubSpokeNetworkDesigner: React.FC = () => {
         />
       </Section>
 
-      <Section title="Besleyici (Feeder) hatlar" subtitle={`${result.hub.name} merkezli ${result.legs.length} besleyici bacak`}>
+      <Section title={t('ui.feederRoutesTitle')} subtitle={`${result.hub.name} merkezli ${result.legs.length} besleyici bacak`}>
         <DataTable<NetworkLeg>
           testId="hub-legs-table"
           columns={[

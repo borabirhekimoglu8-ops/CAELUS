@@ -1,4 +1,5 @@
-import React, { useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useCarbonDaemonStore } from "../carbonDaemonStore";
 import { useI18n } from "../../i18n";
 import { SensitivityTornadoChart, type TornadoDriver } from "../../components/analysis/SensitivityTornadoChart";
 import { AbSplitComparePanel } from "../../components/analysis/AbSplitComparePanel";
@@ -325,10 +326,17 @@ export const ModuleM30ExecGoal: React.FC<VisionModuleComponentProps> = ({ ctx })
 
 export const ModuleM45WrkDiff: React.FC<VisionModuleComponentProps> = ({ ctx }) => {
   const { tf } = useI18n();
+  const daemon = useCarbonDaemonStore();
   const inbox = useOfflineInboxStore();
   const rapids = useRapidsLakehouseStore();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [dragOver, setDragOver] = useState(false);
+
+  useEffect(() => {
+    if (daemon.connected && !inbox.m45Variance) {
+      void offlineInboxStore.syncM45FromDaemon();
+    }
+  }, [daemon.connected, inbox.m45Variance]);
 
   const handleFile = async (file: File | null | undefined) => {
     if (!file) return;

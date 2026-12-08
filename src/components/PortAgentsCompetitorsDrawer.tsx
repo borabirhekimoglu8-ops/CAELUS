@@ -2,6 +2,7 @@ import React from 'react';
 import { getCompetitorsForRoute } from '../commercial/portAgentsAndCompetitors';
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 import { AgencySofHub } from './agency/AgencySofHub';
+import { useI18n } from '../i18n';
 
 interface PortAgentsCompetitorsDrawerProps {
   route: ComputedSeaRoute;
@@ -12,6 +13,7 @@ export const PortAgentsCompetitorsDrawer: React.FC<PortAgentsCompetitorsDrawerPr
   route,
   vesselImo = null,
 }) => {
+  const { t } = useI18n();
   const competitors = getCompetitorsForRoute(
     route.origin.unlocode,
     route.destination.unlocode
@@ -37,11 +39,11 @@ export const PortAgentsCompetitorsDrawer: React.FC<PortAgentsCompetitorsDrawerPr
         }}
       >
         <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#F1F5F9', marginBottom: '8px' }}>
-          2026 Hat ve Rakip Tarife Kıyaslaması
+          {t('ui.routeCompTariff2026')}
         </div>
         {competitors.length === 0 ? (
           <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
-            Seçili koridorda doğrulanmış rakip tarife kaydı bulunmuyor.
+            {t('ui.noVerifiedCompTariff')}
           </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -59,7 +61,7 @@ export const PortAgentsCompetitorsDrawer: React.FC<PortAgentsCompetitorsDrawerPr
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                   <strong style={{ color: '#F1F5F9', fontSize: '12.5px' }}>{comp.operatorName}</strong>
                   <span className="caelus-mono-num" style={{ color: '#38BDF8', fontWeight: 600 }}>
-                    {comp.durationMinutes} dk
+                    {comp.durationMinutes} {t('ui.unitDk')}
                   </span>
                 </div>
                 <div style={{ color: '#94A3B8', fontSize: '11px', margin: '2px 0 7px' }}>
@@ -77,19 +79,19 @@ export const PortAgentsCompetitorsDrawer: React.FC<PortAgentsCompetitorsDrawerPr
                   }}
                 >
                   <div>
-                    <div style={{ fontSize: '9.5px', color: '#94A3B8' }}>Tek Yön</div>
+                    <div style={{ fontSize: '9.5px', color: '#94A3B8' }}>{t('ui.oneWayHeader')}</div>
                     <div className="caelus-mono-num" style={{ fontWeight: 700, color: '#F1F5F9' }}>
                       {comp.oneWayAdultEur} €
                     </div>
                   </div>
                   <div>
-                    <div style={{ fontSize: '9.5px', color: '#94A3B8' }}>Aynı Gün G-D</div>
+                    <div style={{ fontSize: '9.5px', color: '#94A3B8' }}>{t('ui.sameDayRt')}</div>
                     <div className="caelus-mono-num" style={{ fontWeight: 700, color: '#F1F5F9' }}>
                       {comp.sameDayReturnEur} €
                     </div>
                   </div>
                   <div>
-                    <div style={{ fontSize: '9.5px', color: '#94A3B8' }}>Farklı Gün G-D</div>
+                    <div style={{ fontSize: '9.5px', color: '#94A3B8' }}>{t('ui.diffDayRt')}</div>
                     <div className="caelus-mono-num" style={{ fontWeight: 700, color: '#F1F5F9' }}>
                       {comp.openReturnEur} €
                     </div>

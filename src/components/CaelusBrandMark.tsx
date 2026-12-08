@@ -1,5 +1,6 @@
 import React from 'react';
 import type { BridgeLightingMode } from '../theme/ecdisPalettes';
+import { useI18n } from '../i18n';
 
 export const CAELUS_LOGO_SVG_PATH = '/brand/caelus-logo.svg';
 
@@ -30,6 +31,7 @@ export const CaelusBrandMark: React.FC<CaelusBrandMarkProps> = ({
   subtitleTr = 'Küresel Denizcilik Karar, Rota ve Filo Fizibilite Sistemi',
   onClick,
 }) => {
+  const { t } = useI18n();
   const activeLogoSrc = lightingMode
     ? CAELUS_ECDIS_LOGO_SVG_PATHS[lightingMode]
     : CAELUS_LOGO_SVG_PATH;
@@ -41,8 +43,8 @@ export const CaelusBrandMark: React.FC<CaelusBrandMarkProps> = ({
         type="button"
         data-testid="caelus-rail-brand"
         onClick={onClick}
-        title="CAELUS Ana Ekranına Dön"
-        aria-label="CAELUS Ana Ekranına Dön"
+        title={t('ui.backToCaelusHome')}
+        aria-label={t('ui.backToCaelusHome')}
         style={{
           width: '38px',
           height: '38px',
@@ -97,7 +99,7 @@ export const CaelusBrandMark: React.FC<CaelusBrandMarkProps> = ({
               lineHeight: 1.05,
             }}
           >
-            CAELUS
+            {t('ui.brandCaelus')}
           </div>
           <div style={{ fontSize: '11px', color: '#94A3B8' }}>{subtitleTr}</div>
         </div>
@@ -140,7 +142,7 @@ export const CaelusBrandMark: React.FC<CaelusBrandMarkProps> = ({
             lineHeight: 1.05,
           }}
         >
-          CAELUS
+          {t('ui.brandCaelus')}
         </div>
         <div
           style={{

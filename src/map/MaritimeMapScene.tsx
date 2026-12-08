@@ -1206,8 +1206,74 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
               url: desc.pmtilesUrl,
             });
           }
+          const pal = ECDIS_BRIDGE_PALETTES[bridgeLighting];
+          const beforeId = map.getLayer('navigation-graticule') ? 'navigation-graticule' : undefined;
+          if (!map.getLayer('pmtiles-land-fill')) {
+            map.addLayer(
+              {
+                id: 'pmtiles-land-fill',
+                type: 'fill',
+                source: 'caelus-pmtiles-basemap',
+                'source-layer': 'land',
+                paint: {
+                  'fill-color': blueprintCadMode ? '#111E33' : pal.landFill,
+                  'fill-opacity': 0.96,
+                },
+              },
+              beforeId
+            );
+          }
+          if (!map.getLayer('pmtiles-eca-fill')) {
+            map.addLayer(
+              {
+                id: 'pmtiles-eca-fill',
+                type: 'line',
+                source: 'caelus-pmtiles-basemap',
+                'source-layer': 'eca_zones',
+                paint: {
+                  'line-color': pal.coastGlow,
+                  'line-width': 1.1,
+                  'line-dasharray': [4, 3],
+                  'line-opacity': 0.45,
+                },
+              },
+              beforeId
+            );
+          }
+          if (!map.getLayer('pmtiles-coastline-crisp')) {
+            map.addLayer(
+              {
+                id: 'pmtiles-coastline-crisp',
+                type: 'line',
+                source: 'caelus-pmtiles-basemap',
+                'source-layer': 'coastline',
+                paint: {
+                  'line-color': pal.coastLine,
+                  'line-width': ['interpolate', ['linear'], ['zoom'], 0, 0.7, 5, 1.3, 8, 1.8],
+                  'line-opacity': 0.92,
+                },
+              },
+              beforeId
+            );
+          }
+          if (!map.getLayer('pmtiles-chokepoints-line')) {
+            map.addLayer(
+              {
+                id: 'pmtiles-chokepoints-line',
+                type: 'line',
+                source: 'caelus-pmtiles-basemap',
+                'source-layer': 'chokepoints',
+                paint: {
+                  'line-color': '#38BDF8',
+                  'line-width': 1.5,
+                  'line-opacity': 0.65,
+                },
+              },
+              beforeId
+            );
+          }
         } catch {
-          // optional vector archive
+          // optional vector archive — GeoJSON ne_110m_land & ne_50m_coastline fallback remains active
         }
       });
 
@@ -1517,6 +1583,15 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       map.setPaintProperty('coastal-shelf-bathymetry', 'line-color', isCad ? '#1E3A5F' : pal.coastGlow);
       map.setPaintProperty('continental-land-fill', 'fill-color', isCad ? '#111E33' : pal.landFill);
       map.setPaintProperty('coastline-crisp', 'line-color', pal.coastLine);
+      if (map.getLayer('pmtiles-land-fill')) {
+        map.setPaintProperty('pmtiles-land-fill', 'fill-color', isCad ? '#111E33' : pal.landFill);
+      }
+      if (map.getLayer('pmtiles-coastline-crisp')) {
+        map.setPaintProperty('pmtiles-coastline-crisp', 'line-color', pal.coastLine);
+      }
+      if (map.getLayer('pmtiles-eca-fill')) {
+        map.setPaintProperty('pmtiles-eca-fill', 'line-color', isCad ? '#1E3A5F' : pal.coastGlow);
+      }
       map.setPaintProperty('navigation-graticule', 'line-color', '#1E3A5F');
       map.setPaintProperty('wind-wave-flow-streaks', 'line-color', '#93C5FD');
       map.setPaintProperty('active-sea-route-base', 'line-color', routeHex);

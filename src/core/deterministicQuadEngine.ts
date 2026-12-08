@@ -1,6 +1,7 @@
-// Tekil yerel FTS5 + BM25 arama omurgası (sıfır harici arama paketi)
+// Tekil yerel FTS5 + BM25 + 4 Dilli Denizcilik Semantik Arama omurgası (sıfır harici paket)
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
+import { rankSemanticDocumentsOffline } from '../ai/localBrowserFallback';
 
 export interface SafetyClauseResult {
   id: string;
@@ -486,117 +487,21 @@ export interface NotebookSearchHit {
   score: number;
 }
 
-function tokenizeSearchTerms(text: string): string[] {
-  return text
-    .toLocaleLowerCase('tr-TR')
-    .replace(/[^\p{L}\p{N}\s-]+/gu, ' ')
-    .split(/\s+/)
-    .map((t) => t.trim())
-    .filter((t) => t.length >= 2);
-}
-
-function withinOneEdit(a: string, b: string): boolean {
-  if (a === b) return true;
-  if (a.length < 4 || b.length < 4) return b.startsWith(a) || a.startsWith(b);
-  if (b.includes(a) || a.includes(b)) return true;
-  if (Math.abs(a.length - b.length) > 1) return false;
-  let i = 0;
-  let j = 0;
-  let edits = 0;
-  while (i < a.length && j < b.length) {
-    if (a[i] === b[j]) {
-      i++;
-      j++;
-    } else {
-      edits++;
-      if (edits > 1) return false;
-      if (a.length > b.length) i++;
-      else if (b.length > a.length) j++;
-      else {
-        i++;
-        j++;
-      }
-    }
-  }
-  if (i < a.length || j < b.length) edits++;
-  return edits <= 1;
-}
-
 export async function searchCheckedNotebookDocsOrama(
   checkedDocs: NotebookIndexDoc[],
   query: string,
   limit = 4
 ): Promise<NotebookSearchHit[]> {
-  const qTokens = tokenizeSearchTerms(query);
-  if (checkedDocs.length === 0 || qTokens.length === 0) {
+  if (checkedDocs.length === 0 || !query.trim()) {
     return [];
   }
-
-  const tokenizedDocs = checkedDocs.map((doc) => {
-    const titleTokens = tokenizeSearchTerms(doc.title);
-    const catTokens = tokenizeSearchTerms(doc.category);
-    const bodyTokens = tokenizeSearchTerms(doc.content);
-    return {
-      doc,
-      titleTokens,
-      catTokens,
-      bodyTokens,
-      totalLen: Math.max(1, titleTokens.length * 2 + catTokens.length + bodyTokens.length),
-    };
-  });
-
-  const avgLen =
-    tokenizedDocs.reduce((acc, d) => acc + d.totalLen, 0) / Math.max(1, tokenizedDocs.length);
-  const k1 = 1.2;
-  const b = 0.75;
-
-  const scored: NotebookSearchHit[] = [];
-  for (const item of tokenizedDocs) {
-    let score = 0;
-    for (const qt of qTokens) {
-      let tfWeighted = 0;
-      for (const tt of item.titleTokens) {
-        if (tt === qt) tfWeighted += 3.2;
-        else if (withinOneEdit(qt, tt)) tfWeighted += 1.8;
-      }
-      for (const ct of item.catTokens) {
-        if (ct === qt) tfWeighted += 2.0;
-        else if (withinOneEdit(qt, ct)) tfWeighted += 1.1;
-      }
-      for (const bt of item.bodyTokens) {
-        if (bt === qt) tfWeighted += 1.0;
-        else if (withinOneEdit(qt, bt)) tfWeighted += 0.55;
-      }
-      if (tfWeighted > 0) {
-        const df = tokenizedDocs.filter(
-          (d) =>
-            d.titleTokens.some((t) => withinOneEdit(qt, t)) ||
-            d.bodyTokens.some((t) => withinOneEdit(qt, t)) ||
-            d.catTokens.some((t) => withinOneEdit(qt, t))
-        ).length;
-        const idf = Math.log(1 + (tokenizedDocs.length - df + 0.5) / (df + 0.5));
-        const bm25 =
-          idf *
-          ((tfWeighted * (k1 + 1)) /
-            (tfWeighted + k1 * (1 - b + b * (item.totalLen / avgLen))));
-        score += Math.max(0.15, bm25);
-      }
-    }
-
-    if (score > 0) {
-      const snippet =
-        item.doc.content.length > 210 ? `${item.doc.content.slice(0, 210)}...` : item.doc.content;
-      scored.push({
-        id: item.doc.id,
-        title: item.doc.title,
-        category: item.doc.category,
-        sourceOrigin: item.doc.sourceOrigin,
-        excerpt: snippet,
-        score: Number(score.toFixed(3)),
-      });
-    }
-  }
-
-  scored.sort((a, bScore) => bScore.score - a.score);
-  return scored.slice(0, limit);
+  const ranked = rankSemanticDocumentsOffline(checkedDocs, query, limit);
+  return ranked.map((hit) => ({
+    id: hit.doc.id,
+    title: hit.doc.title,
+    category: hit.doc.category,
+    sourceOrigin: hit.doc.sourceOrigin,
+    excerpt: hit.excerpt,
+    score: hit.score,
+  }));
 }

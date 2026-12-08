@@ -7,6 +7,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { CalendarDays, Tag } from 'lucide-react';
+import { useI18n } from '../../i18n';
 
 export interface SailingOccupancySlot {
   dateIso: string;
@@ -92,6 +93,7 @@ export const PromoTimingCalendar: React.FC<{
   slots?: readonly SailingOccupancySlot[];
   vesselCapacity?: number;
 }> = ({ slots = SAMPLE_SUMMER_CALENDAR_SLOTS, vesselCapacity = 449 }) => {
+  const { t } = useI18n();
   const [thresholdPct, setThresholdPct] = useState<number>(55);
   const recommendations = useMemo(
     () => analyzePromoCalendarSlots(slots, vesselCapacity, thresholdPct),
@@ -122,25 +124,25 @@ export const PromoTimingCalendar: React.FC<{
           <CalendarDays size={18} color="#38BDF8" />
           <div>
             <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
-              Akıllı Kampanya Zamanlama Takvimi
+              {t('ui.promoCalendarTitle')}
             </h3>
             <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
-              %{thresholdPct} altı doluluk pencerelerinde hedefli paket ve indirim takvimi
+              %{thresholdPct} {t('ui.belowOccupancyWindowDesc')}
             </div>
           </div>
         </div>
         <div style={{ textAlign: 'right', fontSize: '11.5px' }}>
           <div data-testid="promo-flagged-count" style={{ color: '#38BDF8', fontWeight: 700 }}>
-            {flaggedCount} Kampanya Fırsatı
+            {flaggedCount} {t('ui.campaignOpportunity')}
           </div>
           <div style={{ color: '#34D399' }}>
-            Potansiyel Ek Gelir: +{totalIncrementalEur.toLocaleString('tr-TR')} €
+            {t('ui.potentialExtraRev')}{totalIncrementalEur.toLocaleString('tr-TR')} €
           </div>
         </div>
       </div>
 
       <label style={{ fontSize: '11.5px', color: '#CBD5E1', display: 'flex', alignItems: 'center', gap: '10px' }}>
-        <span>Kampanya Tetikleme Doluluk Eşiği: <strong style={{ color: '#F1F5F9' }}>%{thresholdPct}</strong></span>
+        <span>{t('ui.promoTriggerThreshold')} <strong style={{ color: '#F1F5F9' }}>%{thresholdPct}</strong></span>
         <input
           type="range"
           min={40}
@@ -170,7 +172,7 @@ export const PromoTimingCalendar: React.FC<{
               <span>{rec.slot.departureTime}</span>
             </div>
             <div style={{ fontSize: '16px', fontWeight: 700, color: '#F1F5F9', margin: '4px 0' }}>
-              %{rec.slot.projectedLoadPct} Doluluk
+              %{rec.slot.projectedLoadPct} {t('ui.occupancyLabel')}
             </div>
             {rec.slot.holidayNameTr && (
               <div style={{ fontSize: '10px', color: '#38BDF8', marginBottom: '4px' }}>

@@ -341,7 +341,7 @@ export const ExecutiveFeasibilityReportView: React.FC<ExecutiveFeasibilityReport
           }}
         >
           <Download size={14} />
-          <span>Raporu İndir (.HTML)</span>
+          <span>{t('ui.downloadReportHtml')}</span>
         </button>
 
         <button
@@ -364,14 +364,14 @@ export const ExecutiveFeasibilityReportView: React.FC<ExecutiveFeasibilityReport
           }}
         >
           <Printer size={14} />
-          <span>Yazdır / PDF Kaydet</span>
+          <span>{t('ui.printSavePdf')}</span>
         </button>
 
         {!spacious && (
           <button
             type="button"
             onClick={() => setExpandedModal(true)}
-            title="Tam Ekran Ferah Görünüm"
+            title={t('ui.fullscreenSpaciousTitle')}
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -436,25 +436,25 @@ export const ExecutiveFeasibilityReportView: React.FC<ExecutiveFeasibilityReport
         }}
       >
         <div style={{ fontSize: '13px', fontWeight: 700, color: '#F1F5F9', marginBottom: '10px' }}>
-          Yıllık Gelir ve Gider Dengesi ({commercial.operatingDaysPerYear} İşletme Günü)
+          {t('ui.annualRevExpBalanceOpen')}{commercial.operatingDaysPerYear} {t('ui.operatingDaysClose')}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--caelus-border-subtle)' }}>
-            <span style={{ color: '#CBD5E1' }}>6 Kanal Net Bilet + Yan Gelir Toplamı</span>
+            <span style={{ color: '#CBD5E1' }}>{t('ui.sixChannelNetTicketRev')}</span>
             <strong style={{ color: '#34D399' }}>+{metrics.annualNetRevenueEur.toLocaleString('tr-TR')} €</strong>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--caelus-border-subtle)' }}>
-            <span style={{ color: '#94A3B8' }}>Yakıt, Liman Harçları, Karbon ve Mürettebat Gideri</span>
+            <span style={{ color: '#94A3B8' }}>{t('ui.fuelPortCarbonCrewExp')}</span>
             <span style={{ color: '#CBD5E1' }}>-{metrics.annualOperatingFuelPortCrewEur.toLocaleString('tr-TR')} €</span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--caelus-border-subtle)' }}>
             <span style={{ color: '#94A3B8' }}>
-              Klas Sörvey, Havuzlama ve Su Jeti Bakımı ({maintenance.society.nameTr})
+              {t('ui.classDrydockWaterjetOpen')}{maintenance.society.nameTr})
             </span>
             <span style={{ color: '#CBD5E1' }}>-{metrics.annualClassMaintenanceEur.toLocaleString('tr-TR')} €</span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '8px', fontSize: '13.5px', fontWeight: 700, color: '#F1F5F9' }}>
-            <span>Yıllık Net İşletme Kârı (FAVÖK)</span>
+            <span>{t('ui.annualNetOpProfit')}</span>
             <span style={{ color: '#38BDF8' }}>{metrics.annualEbitdaEur.toLocaleString('tr-TR')} €</span>
           </div>
         </div>
@@ -512,11 +512,11 @@ export const ExecutiveFeasibilityReportView: React.FC<ExecutiveFeasibilityReport
                     color: '#F1F5F9',
                   }}
                 >
-                  Yönetici Nihai Fizibilite Raporu
+                  {t('ui.execFinalFeasibilityTitle')}
                 </div>
                 <div style={{ fontSize: '13px', color: '#94A3B8' }}>
                   {route.origin.name} ({route.origin.unlocode}) → {route.destination.name} (
-                  {route.destination.unlocode}) • {route.totalDistanceNm} Deniz Mili •{' '}
+                  {route.destination.unlocode}) • {route.totalDistanceNm} {t('ui.nauticalMilesBullet')}{' '}
                   {vessel ? `${vessel.name} (IMO ${vessel.imo})` : 'Planlanan Hat Gemisi'}
                 </div>
               </div>

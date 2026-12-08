@@ -27,6 +27,7 @@ import type {
 import { validateImoNumber } from './imoVesselsRegistry';
 import { sha256HexSync } from '../core/provenance';
 import { resolveDaemonAuthHeaders } from '../core/daemonBridgeClient';
+import { carbonDaemonStore } from '../modules/carbonDaemonStore';
 
 export interface SealedFleetVesselRecord {
   readonly imo: string;
@@ -501,6 +502,17 @@ function createFleetVaultStore() {
   async function syncFromCarbonDaemon(
     daemonBase = 'http://127.0.0.1:8787'
   ): Promise<{ online: boolean; companiesSynced: number; vesselsSynced: number }> {
+    const isRealBrowser =
+      typeof window !== 'undefined' &&
+      typeof navigator !== 'undefined' &&
+      !/jsdom/i.test(navigator.userAgent || '');
+    if (
+      isRealBrowser &&
+      daemonBase === 'http://127.0.0.1:8787' &&
+      !carbonDaemonStore.getState().connected
+    ) {
+      return { online: false, companiesSynced: 0, vesselsSynced: 0 };
+    }
     try {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 900);

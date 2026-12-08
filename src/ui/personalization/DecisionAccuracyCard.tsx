@@ -7,6 +7,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { Award, PlusCircle, Target, TrendingDown, TrendingUp } from 'lucide-react';
+import { useI18n } from '../../i18n';
 
 export type DecisionRecordCategory = 'Fiyat / Tarife' | 'Yeni Hat / Frekans' | 'Kampanya / Acente';
 
@@ -141,6 +142,7 @@ interface DecisionAccuracyCardProps {
 export const DecisionAccuracyCard: React.FC<DecisionAccuracyCardProps> = ({
   initialRecords = INITIAL_DECISION_OUTCOMES,
 }) => {
+  const { t } = useI18n();
   const [records, setRecords] = useState<PersonalDecisionOutcome[]>([...initialRecords]);
   const [titleInput, setTitleInput] = useState('');
   const [predInput, setPredInput] = useState('40000');
@@ -187,10 +189,10 @@ export const DecisionAccuracyCard: React.FC<DecisionAccuracyCardProps> = ({
           <Award size={18} color="#38BDF8" />
           <div>
             <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
-              Kişisel Karar Hafızası &amp; Tahmin Karnesi
+              {t('ui.decisionAccuracyTitle')}
             </h3>
             <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
-              Tahmin edilen vs gerçekleşen finansal etki ve kişisel sapma kalibrasyonu
+              {t('ui.decisionAccuracySub')}
             </div>
           </div>
         </div>
@@ -213,34 +215,34 @@ export const DecisionAccuracyCard: React.FC<DecisionAccuracyCardProps> = ({
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
         <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '11px', borderRadius: '8px', borderTop: '3px solid #38BDF8' }}>
           <div style={{ fontSize: '11px', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '4px' }}>
-            <Target size={12} color="#38BDF8" /> Kişisel İsabet Oranı (±%15)
+            <Target size={12} color="#38BDF8" /> {t('ui.personalHitRateTitle')}
           </div>
           <div data-testid="decision-hit-rate" style={{ fontSize: '20px', fontWeight: 700, color: '#F1F5F9', marginTop: '4px' }}>
             %{metrics.hitRatePct}
           </div>
           <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>
-            {metrics.hitCount} / {metrics.totalDecisions} karar isabetli
+            {metrics.hitCount} / {metrics.totalDecisions} {t('ui.decisionsAccurateSuffix')}
           </div>
         </div>
 
         <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '11px', borderRadius: '8px', borderTop: '3px solid #6366F1' }}>
-          <div style={{ fontSize: '11px', color: '#94A3B8' }}>Ortalama Mutlak Hata</div>
+          <div style={{ fontSize: '11px', color: '#94A3B8' }}>{t('ui.meanAbsErrorTitle')}</div>
           <div style={{ fontSize: '20px', fontWeight: 700, color: '#F1F5F9', marginTop: '4px' }}>
             %{metrics.meanAbsoluteErrorPct}
           </div>
-          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>Tüm değerlendirilen kararlar</div>
+          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>{t('ui.allEvaluatedDecisions')}</div>
         </div>
 
         <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '11px', borderRadius: '8px', borderTop: '3px solid #34D399' }}>
           <div style={{ fontSize: '11px', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '4px' }}>
             {metrics.meanSignedBiasEur >= 0 ? <TrendingUp size={12} color="#34D399" /> : <TrendingDown size={12} color="#F87171" />}
-            Ortalama Yönlü Sapma
+            {t('ui.meanSignedBiasTitle')}
           </div>
           <div style={{ fontSize: '20px', fontWeight: 700, color: metrics.meanSignedBiasEur >= 0 ? '#34D399' : '#FCA5A5', marginTop: '4px' }}>
             {metrics.meanSignedBiasEur >= 0 ? '+' : ''}
             {metrics.meanSignedBiasEur.toLocaleString('tr-TR')} €
           </div>
-          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>Gerçekleşen − Tahmin</div>
+          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>{t('ui.actualMinusForecast')}</div>
         </div>
       </div>
 
@@ -251,10 +253,10 @@ export const DecisionAccuracyCard: React.FC<DecisionAccuracyCardProps> = ({
       <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
         <thead>
           <tr style={{ borderBottom: '1px solid rgba(148, 179, 214, 0.20)', color: '#94A3B8', textAlign: 'left' }}>
-            <th style={{ padding: '6px' }}>Karar</th>
-            <th style={{ padding: '6px', textAlign: 'right' }}>Tahmin</th>
-            <th style={{ padding: '6px', textAlign: 'right' }}>Gerçekleşen</th>
-            <th style={{ padding: '6px', textAlign: 'right' }}>Fark</th>
+            <th style={{ padding: '6px' }}>{t('ui.decisionCol')}</th>
+            <th style={{ padding: '6px', textAlign: 'right' }}>{t('ui.forecastCol')}</th>
+            <th style={{ padding: '6px', textAlign: 'right' }}>{t('ui.actualCol')}</th>
+            <th style={{ padding: '6px', textAlign: 'right' }}>{t('ui.diffCol')}</th>
           </tr>
         </thead>
         <tbody>
@@ -288,21 +290,21 @@ export const DecisionAccuracyCard: React.FC<DecisionAccuracyCardProps> = ({
           data-testid="decision-title-input"
           value={titleInput}
           onChange={(e) => setTitleInput(e.target.value)}
-          placeholder="Yeni karar başlığı (örn. Temmuz erken bilet artışı)"
+          placeholder={t('ui.newDecisionPlaceholder')}
           style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '7px 9px', fontSize: '12px' }}
         />
         <input
           type="number"
           value={predInput}
           onChange={(e) => setPredInput(e.target.value)}
-          aria-label="Tahmin EUR"
+          aria-label={t('ui.forecastEurAria')}
           style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '7px 9px', fontSize: '12px' }}
         />
         <input
           type="number"
           value={actInput}
           onChange={(e) => setActInput(e.target.value)}
-          aria-label="Gerçekleşen EUR"
+          aria-label={t('ui.actualEurAria')}
           style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '7px 9px', fontSize: '12px' }}
         />
         <button
@@ -322,7 +324,7 @@ export const DecisionAccuracyCard: React.FC<DecisionAccuracyCardProps> = ({
             cursor: 'pointer',
           }}
         >
-          <PlusCircle size={13} /> Ekle
+          <PlusCircle size={13} /> {t('ui.addBtn')}
         </button>
       </form>
     </section>

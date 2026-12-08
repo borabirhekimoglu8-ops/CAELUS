@@ -69,12 +69,29 @@ describe('CAELUS Dalga 2 — Küresel Boş Hat Keşifçisi, Proaktif Watchlist v
     expect(regions.size).toBeGreaterThanOrEqual(2);
   });
 
-  it('Watchlist Alert Engine fiyat, AIS, yaptırım ve fırtına olmak üzere 4 anomali sınıfını da üretir', () => {
+  it('Watchlist Alert Engine yalnızca gerçek fiyat düşüşü, gerçek AIS hedefi, yaptırım ve fırtına eşiğinde alarm üretir (Zero-Fake)', () => {
+    const calmEmpty = scanProactiveWatchlistAlerts({
+      activeCorridorCode: 'TRSEF-GRSMI',
+      windSpeedKnots: 8,
+      waveHeightMeters: 0.4,
+    });
+    expect(calmEmpty).toEqual([]);
+
     const alerts = scanProactiveWatchlistAlerts({
       activeCorridorCode: 'TRSEF-GRSMI',
       windSpeedKnots: 26,
       waveHeightMeters: 2.1,
       includeSanctionsFeed: true,
+      observedCompetitorFare: {
+        operatorName: 'Ege Hattı',
+        previousFareEur: 45,
+        currentFareEur: 38,
+      },
+      observedAisTarget: {
+        vesselName: 'HSC SAMOS RUNNER',
+        imo: '8607933',
+        speedKnots: 28.2,
+      },
     });
 
     const kinds = new Set(alerts.map((a) => a.kind));

@@ -706,6 +706,7 @@ name = "caelus_daemon"
 version = "0.4.0"
 dependencies = [
  "axum",
+ "blake3",
  "caelus_assistant",
  "caelus_core",
  "caelus_daemon_core",
@@ -717,6 +718,7 @@ dependencies = [
  "caelus_vault",
  "chrono",
  "futures-util",
+ "h3o",
  "hex",
  "notify",
  "reqwest",
@@ -823,6 +825,24 @@ dependencies = [
  "sha2",
  "uuid",
  "zstd",
+]
+
+[[package]]
+name = "caelus_mcp_connectors"
+version = "0.4.0"
+dependencies = [
+ "caelus_core",
+ "caelus_hybrid_db",
+ "caelus_ingest",
+ "caelus_spark_gate",
+ "caelus_vault",
+ "chrono",
+ "hex",
+ "rkyv",
+ "serde",
+ "serde_json",
+ "sha2",
+ "uuid",
 ]
 
 [[package]]

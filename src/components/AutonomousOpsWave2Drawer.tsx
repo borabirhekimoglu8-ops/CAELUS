@@ -265,7 +265,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
       {/* 5 Modüllü Kompakt Sekme Şeridi */}
       <div
         role="tablist"
-        aria-label="Otonom Zeka Modülleri"
+        aria-label={t('ui.autonomousModulesAria')}
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(5, 1fr)',
@@ -411,7 +411,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                 ))}
               </div>
               <div style={{ fontSize: '10.5px', color: '#38BDF8', marginTop: '6px', lineHeight: 1.4 }}>
-                <strong>Karşı Hamle:</strong> {arg.mitigationTr}
+                <strong>{t('ui.counterMoveLabel')}</strong> {arg.mitigationTr}
               </div>
             </div>
           ))}
@@ -433,8 +433,8 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
               {t('wave2.whiteSpaceTitle')}
             </div>
             <div style={{ fontSize: '10.5px', color: '#94A3B8', marginTop: '3px' }}>
-              {whiteSpaceReport.vesselLabelTr} • Su Çekimi {whiteSpaceReport.vesselDraftMeters} m • Menzil{' '}
-              {whiteSpaceReport.rangeWindowNm[0]}–{whiteSpaceReport.rangeWindowNm[1]} NM
+              {whiteSpaceReport.vesselLabelTr} {t('ui.draftBullet')} {whiteSpaceReport.vesselDraftMeters} {t('ui.rangeBullet')}{' '}
+              {whiteSpaceReport.rangeWindowNm[0]}–{whiteSpaceReport.rangeWindowNm[1]} {t('ui.unitNm')}
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '8px' }}>
               {(
@@ -485,7 +485,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                     {op.origin.name} → {op.destination.name}
                   </div>
                   <div style={{ fontSize: '10px', color: '#38BDF8' }}>
-                    {op.corridorCode} • {op.distanceNm} NM ({op.oneWayMinutes} dk) • {op.competitorStatusTr}
+                    {op.corridorCode} • {op.distanceNm} {t('ui.unitNmOpenParen')}{op.oneWayMinutes} {t('ui.unitMinCloseBullet')} {op.competitorStatusTr}
                   </div>
                 </div>
                 <span
@@ -517,7 +517,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                 }}
               >
                 <span style={{ fontSize: '10.5px', color: '#94A3B8' }}>
-                  Hava: <strong style={{ color: '#F1F5F9' }}>%{op.operableDaysPct}</strong> • Tahmini FAVÖK:{' '}
+                  {t('ui.weatherLabel')} <strong style={{ color: '#F1F5F9' }}>%{op.operableDaysPct}</strong> {t('ui.estEbitdaBullet')}{' '}
                   <strong style={{ color: '#34D399' }}>
                     {op.estimatedAnnualEbitdaEur.toLocaleString('tr-TR')} €
                   </strong>
@@ -567,7 +567,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                   {t('wave2.eodTitle')}
                 </div>
                 <div style={{ fontSize: '11px', color: eodReport.totalVarianceEur >= 0 ? '#34D399' : '#FCA5A5' }}>
-                  Net Marj Sapması: {eodReport.totalVarianceEur >= 0 ? '+' : ''}
+                  {t('ui.netMarginVarLabel')} {eodReport.totalVarianceEur >= 0 ? '+' : ''}
                   {eodReport.totalVarianceEur.toLocaleString('tr-TR')} € (%{eodReport.variancePct}) •{' '}
                   {eodReport.statusBadgeTr}
                 </div>
@@ -597,7 +597,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '10px' }}>
               <label style={{ fontSize: '10.5px', color: '#94A3B8' }}>
-                Gerçekleşen Yolcu: <strong style={{ color: '#F1F5F9' }}>{eodActualPax}</strong>
+                {t('ui.actualPaxLabel')} <strong style={{ color: '#F1F5F9' }}>{eodActualPax}</strong>
                 <input
                   type="range"
                   min={700}
@@ -609,7 +609,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                 />
               </label>
               <label style={{ fontSize: '10.5px', color: '#94A3B8' }}>
-                Gerçekleşen Yakıt: <strong style={{ color: '#F1F5F9' }}>{eodActualFuelKg} kg</strong>
+                {t('ui.actualFuelLabel')} <strong style={{ color: '#F1F5F9' }}>{eodActualFuelKg} {t('ui.unitKg')}</strong>
                 <input
                   type="range"
                   min={1800}
@@ -749,7 +749,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
               </div>
               {meetingResult.decisions.map((d) => (
                 <div key={d.id} style={{ fontSize: '11px', color: '#E2E8F0', borderLeft: '2px solid #38BDF8', paddingLeft: '7px' }}>
-                  <strong style={{ color: '#F1F5F9' }}>KARAR:</strong> {d.decisionTitle}
+                  <strong style={{ color: '#F1F5F9' }}>{t('ui.decisionCapsLabel')}</strong> {d.decisionTitle}
                 </div>
               ))}
               {meetingResult.tasks.map((tk) => (
@@ -821,7 +821,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
               cursor: 'pointer',
             }}
           >
-            {t('wave2.compParseBtn')} ({ingestedCount} kayıt kasada)
+            {t('wave2.compParseBtn')} ({ingestedCount} {t('ui.recordsInVaultClose')}
           </button>
 
           {compResult && (
@@ -841,10 +841,10 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
               <table style={{ width: '100%', fontSize: '10.5px', borderCollapse: 'collapse', color: '#E2E8F0' }}>
                 <thead>
                   <tr style={{ color: '#38BDF8', borderBottom: '1px solid var(--caelus-border-subtle)' }}>
-                    <th style={{ textAlign: 'left', padding: '4px' }}>Kalkış</th>
-                    <th style={{ textAlign: 'left', padding: '4px' }}>Tek Yön</th>
-                    <th style={{ textAlign: 'left', padding: '4px' }}>Günübirlik</th>
-                    <th style={{ textAlign: 'left', padding: '4px' }}>Açık Dönüş</th>
+                    <th style={{ textAlign: 'left', padding: '4px' }}>{t('ui.departureHeader')}</th>
+                    <th style={{ textAlign: 'left', padding: '4px' }}>{t('ui.oneWayHeader')}</th>
+                    <th style={{ textAlign: 'left', padding: '4px' }}>{t('ui.sameDayReturnHeader')}</th>
+                    <th style={{ textAlign: 'left', padding: '4px' }}>{t('ui.openReturnHeader')}</th>
                   </tr>
                 </thead>
                 <tbody>

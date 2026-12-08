@@ -108,6 +108,7 @@ export function translate(
   const dict = I18N_DICTIONARIES[locale] ?? I18N_DICTIONARIES.tr;
   let template =
     resolvePath(dict as unknown as Record<string, unknown>, key) ??
+    resolvePath(I18N_DICTIONARIES.en as unknown as Record<string, unknown>, key) ??
     resolvePath(I18N_DICTIONARIES.tr as unknown as Record<string, unknown>, key) ??
     key;
   if (vars) {
@@ -192,15 +193,18 @@ export function formatDurationMinutes(
   minutes: number | null | undefined
 ): string {
   if (minutes === null || minutes === undefined || !Number.isFinite(minutes)) return '—';
-  const hrs = Math.floor(minutes / 60);
-  const rem = Math.round(minutes % 60);
+  const roundedTotal = Math.round(minutes);
+  const sign = roundedTotal < 0 ? '-' : '';
+  const absTotal = Math.abs(roundedTotal);
+  const hrs = Math.floor(absTotal / 60);
+  const rem = absTotal % 60;
   const unitMin = translate(locale, 'sof.minutesUnit');
   const unitHr = locale === 'tr' ? 'sa' : locale === 'el' ? 'ω' : 'h';
   const unitShortMin = locale === 'tr' ? 'dk' : locale === 'el' ? 'λ' : locale === 'fr' ? 'min' : 'm';
-  if (hrs <= 0) {
-    return `${formatNumber(locale, rem, { maximumFractionDigits: 0 })} ${unitMin}`;
+  if (hrs === 0) {
+    return `${sign}${formatNumber(locale, rem, { maximumFractionDigits: 0 })} ${unitMin}`;
   }
-  return `${formatNumber(locale, hrs, { maximumFractionDigits: 0 })}${unitHr} ${formatNumber(locale, rem, {
+  return `${sign}${formatNumber(locale, hrs, { maximumFractionDigits: 0 })}${unitHr} ${formatNumber(locale, rem, {
     minimumIntegerDigits: 2,
     maximumFractionDigits: 0,
   })}${unitShortMin}`;

@@ -97,6 +97,15 @@ import {
 const FleetStudioView = lazy(() =>
   import('./views/FleetStudio').then((m) => ({ default: m.FleetStudioView }))
 );
+const CarbonAppShell = lazy(() =>
+  import('./ui/layout/AppShell').then((m) => ({ default: m.AppShell }))
+);
+const MaritimeMapSceneLazy = lazy(() =>
+  import('./map/MaritimeMapScene').then((m) => ({ default: m.MaritimeMapScene }))
+);
+const ShipStudio360Lazy = lazy(() =>
+  import('./three/ShipStudio360').then((m) => ({ default: m.ShipStudio360 }))
+);
 const ForensicAuditHud = lazy(() =>
   import('./components/hud/ForensicAuditHud').then((m) => ({ default: m.ForensicAuditHud }))
 );
@@ -237,9 +246,15 @@ interface InitialUrlBootState {
   viewMode: SceneViewMode;
   activeDrawer: PassageDrawerId;
   initialImo: string | null;
+  launchDemo: boolean;
+  commandShellMode: boolean;
 }
 
-function readInitialUrlBootState(): InitialUrlBootState {
+function parseRouteLocation(
+  hashStr: string,
+  pathnameStr: string,
+  searchStr: string
+): InitialUrlBootState {
   const fallback: InitialUrlBootState = {
     screen: 'home',
     homeTab: 'passage',
@@ -248,14 +263,31 @@ function readInitialUrlBootState(): InitialUrlBootState {
     viewMode: 'map3d',
     activeDrawer: null,
     initialImo: null,
+    launchDemo: false,
+    commandShellMode: false,
   };
-  if (typeof window === 'undefined') return fallback;
-  const clean = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
-  const params = new URLSearchParams(window.location.search || '');
+
+  let routePath = (pathnameStr || '/').replace(/\/+$/, '') || '/';
+  let queryStr = searchStr || '';
+
+  // Temiz URL Hash Routing önceliği: /#/passage, /#/fleet, /#/agencies, /#/dossier, /#/demo
+  if (hashStr && hashStr.startsWith('#/')) {
+    const withoutHash = hashStr.slice(1); // '/fleet?...'
+    const qIdx = withoutHash.indexOf('?');
+    if (qIdx >= 0) {
+      routePath = withoutHash.slice(0, qIdx).replace(/\/+$/, '') || '/';
+      queryStr = withoutHash.slice(qIdx);
+    } else {
+      routePath = withoutHash.replace(/\/+$/, '') || '/';
+    }
+  }
+
+  const params = new URLSearchParams(queryStr);
   const originParam = params.get('origin')?.trim().toUpperCase() || '';
   const destParam = params.get('dest')?.trim().toUpperCase() || '';
   const viewParam = params.get('view');
   const imoParam = params.get('imo')?.replace(/\D/g, '') || '';
+  const commandShellMode = params.get('shell') === 'command';
 
   const resolvedOrigin = originParam ? (getPortByUnlocode(originParam) ?? null) : null;
   const resolvedDest = destParam ? (getPortByUnlocode(destParam) ?? null) : null;
@@ -263,26 +295,75 @@ function readInitialUrlBootState(): InitialUrlBootState {
     resolvedOrigin && resolvedDest && resolvedOrigin.unlocode !== resolvedDest.unlocode
   );
 
-  if ((clean === '/passage' || clean === '/dossier') && hasValidRoute) {
+  if (routePath === '/demo') {
     return {
+      ...fallback,
+      originPort: resolvedOrigin,
+      destinationPort: resolvedDest,
+      viewMode: isValidSceneViewMode(viewParam) ? viewParam : 'map3d',
+      initialImo: imoParam.length === 7 ? imoParam : null,
+      launchDemo: true,
+      commandShellMode,
+    };
+  }
+
+  if (routePath === '/dossier') {
+    if (hasValidRoute) {
+      return {
+        ...fallback,
+        screen: 'passage',
+        homeTab: 'passage',
+        originPort: resolvedOrigin,
+        destinationPort: resolvedDest,
+        viewMode: isValidSceneViewMode(viewParam) ? viewParam : 'map3d',
+        activeDrawer: 'port_dossier',
+        initialImo: imoParam.length === 7 ? imoParam : null,
+        commandShellMode,
+      };
+    }
+    return {
+      ...fallback,
+      screen: 'home',
+      homeTab: 'manifests',
+      activeDrawer: 'port_dossier',
+      initialImo: imoParam.length === 7 ? imoParam : null,
+      commandShellMode,
+    };
+  }
+
+  if (routePath === '/passage' && hasValidRoute) {
+    return {
+      ...fallback,
       screen: 'passage',
       homeTab: 'passage',
       originPort: resolvedOrigin,
       destinationPort: resolvedDest,
       viewMode: isValidSceneViewMode(viewParam) ? viewParam : 'map3d',
-      activeDrawer: clean === '/dossier' ? 'port_dossier' : null,
       initialImo: imoParam.length === 7 ? imoParam : null,
+      commandShellMode,
     };
   }
 
   return {
     ...fallback,
-    homeTab: PATH_TO_HOME_TAB[clean] ?? 'passage',
+    homeTab: PATH_TO_HOME_TAB[routePath] ?? 'passage',
     originPort: resolvedOrigin,
     destinationPort: resolvedDest,
     viewMode: isValidSceneViewMode(viewParam) ? viewParam : 'map3d',
     initialImo: imoParam.length === 7 ? imoParam : null,
+    commandShellMode,
   };
+}
+
+function readInitialUrlBootState(): InitialUrlBootState {
+  if (typeof window === 'undefined') {
+    return parseRouteLocation('', '/', '');
+  }
+  return parseRouteLocation(
+    window.location.hash || '',
+    window.location.pathname || '/',
+    window.location.search || ''
+  );
 }
 
 const AppInner: React.FC = () => {
@@ -300,6 +381,10 @@ const AppInner: React.FC = () => {
   const [activeDrawer, setActiveDrawer] = useState<PassageDrawerId>(initialBoot.activeDrawer);
   const [wave2Tab, setWave2Tab] = useState<Wave2HubTab>('red_team');
   const [viewMode, setViewMode] = useState<SceneViewMode>(initialBoot.viewMode);
+  const [commandShellMode, setCommandShellMode] = useState<boolean>(initialBoot.commandShellMode);
+  const [guidedDemoActive, setGuidedDemoActive] = useState(initialBoot.launchDemo);
+  const [guidedDemoPaused, setGuidedDemoPaused] = useState(false);
+  const [guidedDemoElapsedSec, setGuidedDemoElapsedSec] = useState(0);
   const [viaPoints, setViaPoints] = useState<[number, number][]>([]);
   const [bridgeLighting, setBridgeLighting] = useState<BridgeLightingMode>('day');
   const preDemoLightingRef = useRef<BridgeLightingMode | null>(null);
@@ -317,34 +402,75 @@ const AppInner: React.FC = () => {
     };
   }, [initialBoot.initialImo]);
 
+  const hasNavigatedRef = useRef(false);
+
   useEffect(() => {
     if (typeof window === 'undefined' || !/^https?:$/i.test(window.location.protocol)) return;
-    const currentPath = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
-    const currentSearch = window.location.search || '';
-    if (screen === 'passage' && originPort && destinationPort) {
+    const currentHash = window.location.hash || '';
+    const isInitialDefaultHome =
+      !hasNavigatedRef.current &&
+      !currentHash &&
+      screen === 'home' &&
+      homeTab === 'passage' &&
+      !guidedDemoActive;
+    if (isInitialDefaultHome) {
+      hasNavigatedRef.current = true;
+      return;
+    }
+    hasNavigatedRef.current = true;
+
+    let targetHash = '#/passage';
+    if (guidedDemoActive) {
+      targetHash = '#/demo';
+    } else if (screen === 'passage' && originPort && destinationPort) {
       const qs = new URLSearchParams();
       qs.set('origin', originPort.unlocode);
       qs.set('dest', destinationPort.unlocode);
       qs.set('view', viewMode);
       if (selectedVessel?.imo) qs.set('imo', selectedVessel.imo);
-      const targetUrl = `/passage?${qs.toString()}`;
-      if (currentPath !== '/passage') {
-        window.history.pushState({ screen, homeTab }, '', targetUrl);
-      } else if (`${currentPath}${currentSearch}` !== targetUrl) {
-        window.history.replaceState({ screen, homeTab }, '', targetUrl);
+      if (commandShellMode) qs.set('shell', 'command');
+      const base = activeDrawer === 'port_dossier' ? '#/dossier' : '#/passage';
+      targetHash = `${base}?${qs.toString()}`;
+    } else if (homeTab === 'manifests' && activeDrawer === 'port_dossier') {
+      targetHash = '#/dossier';
+    } else {
+      const tabPath = HOME_TAB_TO_PATH[homeTab] ?? '/';
+      targetHash = tabPath === '/' ? '#/passage' : `#${tabPath}`;
+    }
+
+    if (currentHash !== targetHash) {
+      const sameRouteBase = currentHash.split('?')[0] === targetHash.split('?')[0];
+      if (sameRouteBase) {
+        window.history.replaceState({ screen, homeTab }, '', `/${targetHash}`);
+      } else {
+        window.history.pushState({ screen, homeTab }, '', `/${targetHash}`);
       }
-      return;
     }
-    const targetPath = HOME_TAB_TO_PATH[homeTab] ?? '/';
-    if (currentPath !== targetPath || currentSearch !== '') {
-      window.history.pushState({ screen, homeTab }, '', targetPath);
-    }
-  }, [screen, homeTab, originPort, destinationPort, viewMode, selectedVessel?.imo]);
+  }, [
+    screen,
+    homeTab,
+    originPort,
+    destinationPort,
+    viewMode,
+    activeDrawer,
+    selectedVessel?.imo,
+    guidedDemoActive,
+    commandShellMode,
+  ]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const onPopState = () => {
+    const syncFromLocation = () => {
       const next = readInitialUrlBootState();
+      setCommandShellMode(next.commandShellMode);
+      if (next.launchDemo) {
+        setGuidedDemoElapsedSec(0);
+        setGuidedDemoPaused(false);
+        setGuidedDemoActive(true);
+        return;
+      }
+      setGuidedDemoActive(false);
+
       if (next.screen === 'passage' && next.originPort && next.destinationPort) {
         setOriginPort(next.originPort);
         setDestinationPort(next.destinationPort);
@@ -358,32 +484,37 @@ const AppInner: React.FC = () => {
         }
         return;
       }
-      const clean = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
-      if (clean === '/passage') {
-        if (originPort && destinationPort && originPort.unlocode !== destinationPort.unlocode) {
-          setScreen('passage');
-        } else {
-          setScreen('home');
-          setHomeTab('passage');
-        }
-        return;
-      }
-      if (clean === '/dossier') {
+
+      const rawRoute = (
+        window.location.hash.startsWith('#/')
+          ? window.location.hash.slice(1).split('?')[0]
+          : window.location.pathname || '/'
+      ).replace(/\/+$/, '') || '/';
+
+      if (rawRoute === '/dossier') {
         if (originPort && destinationPort && originPort.unlocode !== destinationPort.unlocode) {
           setScreen('passage');
           setActiveDrawer('port_dossier');
         } else {
           setScreen('home');
-          setHomeTab('passage');
+          setHomeTab('manifests');
+          setActiveDrawer('port_dossier');
         }
         return;
       }
-      const tab = PATH_TO_HOME_TAB[clean] ?? 'passage';
+
       setScreen('home');
-      setHomeTab(tab);
+      setHomeTab(next.homeTab);
+      if (next.activeDrawer !== 'port_dossier') {
+        setActiveDrawer(null);
+      }
     };
-    window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+    window.addEventListener('popstate', syncFromLocation);
+    window.addEventListener('hashchange', syncFromLocation);
+    return () => {
+      window.removeEventListener('popstate', syncFromLocation);
+      window.removeEventListener('hashchange', syncFromLocation);
+    };
   }, [originPort, destinationPort]);
 
   // Unified CARBON 127.0.0.1:8787 Reactive Store (Zero Duplicate Polling, Fail-Closed)
@@ -455,10 +586,7 @@ const AppInner: React.FC = () => {
     applyThemeModeToDom(themeMode);
   }, [themeMode]);
 
-  // 3-Dk Jüri Sunum Modu
-  const [guidedDemoActive, setGuidedDemoActive] = useState(false);
-  const [guidedDemoPaused, setGuidedDemoPaused] = useState(false);
-  const [guidedDemoElapsedSec, setGuidedDemoElapsedSec] = useState(0);
+  // 3-Dk Jüri Sunum Modu — guidedDemoActive/Paused/ElapsedSec yukarıda tanımlıdır
   const [latestCompetitorParse, setLatestCompetitorParse] =
     useState<CompetitorTariffParseResult | null>(null);
 
@@ -599,13 +727,13 @@ const AppInner: React.FC = () => {
     setWatchlistAlerts(
       scanProactiveWatchlistAlerts({
         activeCorridorCode: code,
-        windSpeedKnots: shockScenario === 'meltem_surge' ? 27 : 23,
-        waveHeightMeters: shockScenario === 'meltem_surge' ? 2.2 : 1.85,
+        windSpeedKnots: effectiveWindKnots,
+        waveHeightMeters: shockScenario === 'meltem_surge' ? 2.2 : liveWeather.waveHeightMeters,
         activeVesselImo: selectedVessel?.imo ?? null,
       })
     );
     setWatchlistIdx(0);
-  }, [activeRoute?.origin.unlocode, activeRoute?.destination.unlocode, shockScenario, selectedVessel?.imo]);
+  }, [activeRoute?.origin.unlocode, activeRoute?.destination.unlocode, shockScenario, effectiveWindKnots, liveWeather.waveHeightMeters, selectedVessel?.imo]);
 
   const activeDemoChapter = useMemo(
     () => getDemoChapterAtSecond(guidedDemoElapsedSec),
@@ -1493,6 +1621,82 @@ const AppInner: React.FC = () => {
                   setHomeTab('passage');
                 }}
               >
+                {commandShellMode ? (
+                  <Suspense fallback={<SuspenseFallback />}>
+                    <div style={{ position: 'relative', width: '100%', height: '100%' }}>
+                      <button
+                        type="button"
+                        data-testid="exit-command-shell-btn"
+                        onClick={() => setCommandShellMode(false)}
+                        className="caelus-btn-ghost"
+                        style={{
+                          position: 'absolute',
+                          bottom: '16px',
+                          right: '16px',
+                          zIndex: 45,
+                          padding: '6px 10px',
+                          fontSize: '11px',
+                          fontWeight: 600,
+                        }}
+                      >
+                        Standart Sahne
+                      </button>
+                      <CarbonAppShell
+                        route={activeRoute as unknown as import('./contracts').SeaRouteResult}
+                        selectedVessel={selectedVessel as unknown as import('./contracts').VesselSpec | null}
+                        onSelectVessel={(v) => setSelectedVessel(v as unknown as VerifiedImoVessel | null)}
+                        sceneMode={viewMode === 'ship360' ? 'studio3d' : viewMode}
+                        onChangeSceneMode={(m) =>
+                          setViewMode(m === 'studio3d' ? 'ship360' : m)
+                        }
+                        renderDrawerContent={(drawerId) =>
+                          renderPassageDrawer(
+                            drawerId === 'route_physics'
+                              ? 'route_safety'
+                              : drawerId === 'colregs_radar'
+                                ? 'agents_competitors'
+                                : drawerId === 'berthing_convoy'
+                                  ? 'commercial_class'
+                                  : 'autonomous_wave2'
+                          )
+                        }
+                        renderSceneStage={({ sceneMode: sm, lighting: lt, voyageProgress: vp }) =>
+                          sm === 'studio3d' ? (
+                            <ShipStudio360Lazy
+                              vessel={selectedVessel}
+                              windSpeedKnots={effectiveWindKnots}
+                              windDirectionDeg={liveWeather.windDirectionDeg}
+                              onOpenVesselSelector={() => {
+                                setCommandShellMode(false);
+                                setScreen('home');
+                                setHomeTab('fleet_studio');
+                              }}
+                            />
+                          ) : (
+                            <MaritimeMapSceneLazy
+                              route={activeRoute}
+                              vessel={selectedVessel}
+                              globeMode={sm === 'globe3d'}
+                              bridgeLighting={lt}
+                              voyageProgress={vp}
+                              windSpeedKnots={effectiveWindKnots}
+                              windDirectionDeg={liveWeather.windDirectionDeg}
+                              showPortDensity={false}
+                              showWindParticles={true}
+                              onSelectPortFromMap={(port) => {
+                                if (originPort && port.unlocode !== originPort.unlocode) {
+                                  setDestinationPort(port);
+                                  setViaPoints([]);
+                                }
+                              }}
+                              onUpdateViaPoints={setViaPoints}
+                            />
+                          )
+                        }
+                      />
+                    </div>
+                  </Suspense>
+                ) : (
                 <PassageSimulatorShell
                   route={activeRoute}
                   selectedVessel={selectedVessel}
@@ -1522,7 +1726,14 @@ const AppInner: React.FC = () => {
                   onToggleWatchlist={() => {
                     if (activeWatchlistAlerts.length === 0) {
                       const code = `${activeRoute.origin.unlocode}-${activeRoute.destination.unlocode}`;
-                      setWatchlistAlerts(scanProactiveWatchlistAlerts({ activeCorridorCode: code }));
+                      setWatchlistAlerts(
+                        scanProactiveWatchlistAlerts({
+                          activeCorridorCode: code,
+                          windSpeedKnots: effectiveWindKnots,
+                          waveHeightMeters: shockScenario === 'meltem_surge' ? 2.2 : liveWeather.waveHeightMeters,
+                          activeVesselImo: selectedVessel?.imo ?? null,
+                        })
+                      );
                       setWatchlistVisible(true);
                     } else {
                       setWatchlistVisible((v) => !v);
@@ -1539,7 +1750,9 @@ const AppInner: React.FC = () => {
                   visionCtx={visionModulesCtx}
                   bridgeInspectorOpen={bridgeInspectorOpen}
                   onToggleBridgeInspector={() => setBridgeInspectorOpen((v) => !v)}
+                  onToggleCommandShell={() => setCommandShellMode(true)}
                 />
+                )}
               </CaelusErrorBoundary>
             ) : (
               <>

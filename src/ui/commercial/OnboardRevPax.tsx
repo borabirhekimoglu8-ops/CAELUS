@@ -35,6 +35,7 @@ import {
 } from '../../engines/commercial/onboard';
 import { computeSegments, defaultSegmentWeights } from '../../engines/commercial/segments';
 import { REL_REFERENCE, calcProv } from '../../screens/commercial/shared';
+import { useI18n } from '../../i18n';
 
 const BINDING_LABEL_TR: Record<OptimizedItem['binding'], string> = {
   none: 'Serbest optimum',
@@ -44,6 +45,7 @@ const BINDING_LABEL_TR: Record<OptimizedItem['binding'], string> = {
 };
 
 export const OnboardRevPax: React.FC = () => {
+  const { t } = useI18n();
   const ctx = useCaelus();
   const [assumptions, setAssumptions] = useState<OnboardAssumptions>(() => defaultOnboardAssumptions());
   const [maxPriceRisePct, setMaxPriceRisePct] = useState<number>(12);
@@ -129,9 +131,9 @@ export const OnboardRevPax: React.FC = () => {
   return (
     <ScreenRoot testId="screen-onboard">
       <Section
-        title="Gemi içi yan gelir (RevPAX)"
+        title={t('ui.onboardRevPaxTitle')}
         subtitle={`${fmtInt(passengers)} yıllık yolcu · 6 kanallı model varsayımı ${fmtNum(EXISTING_MODEL_ANCILLARY_PER_PAX_EUR, 2)} €/yolcu`}
-        right={<Pill tone="warn">Varsayım</Pill>}
+        right={<Pill tone="warn">{t('ui.assumptionTag')}</Pill>}
       >
         <Note>{ONBOARD_ASSUMPTION_NOTE_TR}</Note>
         <div aria-live="polite" className="cx-stack-sm">
@@ -155,7 +157,7 @@ export const OnboardRevPax: React.FC = () => {
         </div>
       </Section>
 
-      <Section title="Kalem bazlı varsayımlar" subtitle="Her kalem için penetrasyon, sepet ve brüt marjı düzenleyin">
+      <Section title={t('ui.itemAssumptionsTitle')} subtitle="Her kalem için penetrasyon, sepet ve brüt marjı düzenleyin">
         <div className="cx-stack-sm">
           {ONBOARD_ITEMS.map((spec) => {
             const cur = assumptions[spec.id];
@@ -172,7 +174,7 @@ export const OnboardRevPax: React.FC = () => {
                 <div className="cx-between">
                   <strong style={{ fontSize: 12 }}>{spec.nameTr}</strong>
                   <span className="cx-note">
-                    Alan tavanı {fmtPct(spec.maxPenetrationPct, 0)} · ε={fmtNum(spec.elasticity, 1)}
+                    {t('ui.spaceCapLabel')} {fmtPct(spec.maxPenetrationPct, 0)} {t('ui.elasticityPrefix')}{fmtNum(spec.elasticity, 1)}
                   </span>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 6 }}>
@@ -207,7 +209,7 @@ export const OnboardRevPax: React.FC = () => {
         </div>
       </Section>
 
-      <Section title="Kalem getirileri" subtitle="Yolcu başına net katkı ve yıllık toplam">
+      <Section title={t('ui.itemRevenuesTitle')} subtitle="Yolcu başına net katkı ve yıllık toplam">
         <DataTable<OnboardItemRow>
           testId="onboard-items-table"
           columns={[
@@ -224,7 +226,7 @@ export const OnboardRevPax: React.FC = () => {
       </Section>
 
       <Section
-        title="Marj maksimizasyonu önerisi"
+        title={t('ui.marginMaxSuggestTitle')}
         subtitle="Müşteri memnuniyeti (azami fiyat artışı) ve alan kapasitesi kısıtı altında"
       >
         <SliderField
@@ -270,7 +272,7 @@ export const OnboardRevPax: React.FC = () => {
         />
       </Section>
 
-      <Section title="Segment bazlı yan gelir kırılımı" subtitle="Harcama katsayıları ortalama RevPAX'ı koruyacak biçimde normalize edilir">
+      <Section title={t('ui.segmentRevBreakdownTitle')} subtitle="Harcama katsayıları ortalama RevPAX'ı koruyacak biçimde normalize edilir">
         <DataTable<OnboardSegmentRow>
           testId="onboard-segments-table"
           columns={[
@@ -294,7 +296,7 @@ export const OnboardRevPax: React.FC = () => {
           })}
         />
         <Note>
-          Seçili hat için toplam yan gelir katkısı:{' '}
+          {t('ui.totalAncillaryContrib')}{' '}
           <ProofTooltip evidence={revPaxEvidence}>{fmtEur(result.netTotalEur)}</ProofTooltip>
         </Note>
       </Section>

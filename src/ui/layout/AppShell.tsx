@@ -28,6 +28,7 @@ import {
   searchVerifiedImoVessels,
   type VerifiedImoVessel,
 } from '../../data/imoVesselsRegistry';
+import { useI18n } from '../../i18n';
 
 export type CarbonShellDrawerId =
   | 'route_physics'
@@ -100,6 +101,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   renderDrawerContent,
   localSyncEndpoint,
 }) => {
+  const { t } = useI18n();
   const [activeDrawer, setActiveDrawer] = useState<CarbonShellDrawerId>(null);
   const [internalMode, setInternalMode] = useState<CarbonSceneMode>('map3d');
   const [lighting, setLighting] = useState<BridgeLightingMode>('dusk');
@@ -238,7 +240,7 @@ export const AppShell: React.FC<AppShellProps> = ({
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '10px' }}>
             <div
               data-testid="carbon-logo-slot"
-              title="CAELUS Resmi Amblemi"
+              title={t('ui.caelusEmblemTitle')}
               style={{
                 width: '40px',
                 height: '40px',
@@ -295,7 +297,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             data-testid="carbon-ecdis-palette-btn"
             onClick={cycleLighting}
             title={`Köprüüstü Aydınlatma: ${pal.labelTr}`}
-            aria-label="Köprüüstü Aydınlatma Modu"
+            aria-label={t('ui.bridgeLightingModeAria')}
             style={{
               width: '40px',
               height: '40px',
@@ -350,7 +352,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={() => setActiveDrawer(null)}
-              aria-label="Çekmeceyi Kapat"
+              aria-label={t('ui.closeDrawerTitleCap')}
               style={{
                 background: 'transparent',
                 border: '1px solid rgba(148, 179, 214, 0.22)',
@@ -408,7 +410,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             {/* Sahne Görünüm Modu Anahtarı */}
             <div
               role="group"
-              aria-label="Sahne Modu"
+              aria-label={t('ui.sceneModeAria')}
               style={{
                 display: 'flex',
                 height: '36px',
@@ -484,7 +486,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                     type="text"
                     value={vesselQuery}
                     onChange={(e) => setVesselQuery(e.target.value)}
-                    placeholder="IMO / MMSI veya gemi adı ara..."
+                    placeholder={t('ui.searchImoPlaceholderShort')}
                     style={{
                       width: '100%',
                       padding: '6px 8px',
@@ -499,7 +501,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   />
                   {vesselOptions.length === 0 ? (
                     <div style={{ padding: '8px', color: '#94A3B8', fontSize: '11px' }}>
-                      Küresel IMO sicilinden aramak için en az 2 karakter yazın.
+                      {t('ui.min2CharsImoHint')}
                     </div>
                   ) : (
                     vesselOptions.map((v) => (
@@ -523,7 +525,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                           cursor: 'pointer',
                         }}
                       >
-                        <strong>{v.name}</strong> · IMO {v.imo} ({formatVesselMetric(v, v.loaMeters, 1, 'm')})
+                        <strong>{v.name}</strong> {t('ui.dotImoPrefix')} {v.imo} ({formatVesselMetric(v, v.loaMeters, 1, 'm')})
                       </button>
                     ))
                   )}
@@ -580,11 +582,11 @@ export const AppShell: React.FC<AppShellProps> = ({
               {playing4d ? <Pause size={13} /> : <Play size={13} />}
             </button>
             <span style={{ whiteSpace: 'nowrap', color: pal.headingGold, fontWeight: 700 }}>
-              {route.origin.unlocode} → {route.destination.unlocode} ({route.totalDistanceNm} NM)
+              {route.origin.unlocode} → {route.destination.unlocode} ({route.totalDistanceNm} {t('ui.unitNmCloseParen')}
             </span>
             <input
               type="range"
-              aria-label="4B Sefer Kaydırıcısı"
+              aria-label={t('ui.voyage4dSliderAria')}
               min={0}
               max={1000}
               value={Math.round(voyageProgress * 1000)}

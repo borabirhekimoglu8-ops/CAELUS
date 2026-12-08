@@ -7,6 +7,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { Radar, ShieldAlert } from 'lucide-react';
+import { useI18n } from '../../i18n';
 
 export type ChurnLeakCategory = 'agency_shift' | 'price_gap_hour' | 'non_returning_segment';
 
@@ -94,6 +95,7 @@ export function summarizeRetentionLeaks(signals: readonly RetentionLeakSignal[])
 export const RetentionLeakRadar: React.FC<{
   signals?: readonly RetentionLeakSignal[];
 }> = ({ signals = INITIAL_RETENTION_LEAKS }) => {
+  const { t } = useI18n();
   const [filter, setFilter] = useState<'all' | ChurnLeakCategory>('all');
   const [activatedIds, setActivatedIds] = useState<string[]>([]);
 
@@ -124,18 +126,18 @@ export const RetentionLeakRadar: React.FC<{
           <Radar size={18} color="#38BDF8" />
           <div>
             <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
-              Acente &amp; Yolcu Kaçağı (Churn) Radarı
+              {t('ui.retentionLeakTitle')}
             </h3>
             <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
-              Son 30 günde hacim kaydıran acenteler, hassas saatler ve tekrar gelmeyen segmentler
+              {t('ui.retentionLeakSubtitle')}
             </div>
           </div>
         </div>
         <div style={{ textAlign: 'right', fontSize: '11.5px' }}>
           <div data-testid="retention-at-risk-total" style={{ color: '#FCA5A5', fontWeight: 700 }}>
-            Aylık Risk Altındaki Gelir: {summary.totalMonthlyAtRiskEur.toLocaleString('tr-TR')} €
+            {t('ui.monthlyRevenueAtRisk')} {summary.totalMonthlyAtRiskEur.toLocaleString('tr-TR')} €
           </div>
-          <div style={{ color: '#94A3B8' }}>{summary.criticalCount} kritik kaçak sinyali</div>
+          <div style={{ color: '#94A3B8' }}>{summary.criticalCount} {t('ui.criticalLeakSignals')}</div>
         </div>
       </div>
 
@@ -189,7 +191,7 @@ export const RetentionLeakRadar: React.FC<{
                   <span>{sig.entityNameTr}</span>
                 </div>
                 <span style={{ fontSize: '12px', fontWeight: 700, color: '#FCA5A5' }}>
-                  -{sig.monthlyRevenueAtRiskEur.toLocaleString('tr-TR')} € / ay
+                  -{sig.monthlyRevenueAtRiskEur.toLocaleString('tr-TR')} {t('ui.eurPerMonth')}
                 </span>
               </div>
               <div style={{ fontSize: '11px', color: '#CBD5E1', marginTop: '3px' }}>
@@ -197,7 +199,7 @@ export const RetentionLeakRadar: React.FC<{
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '7px', gap: '8px' }}>
                 <span style={{ fontSize: '11px', color: '#94A3B8' }}>
-                  <strong style={{ color: '#38BDF8' }}>Geri Kazanım:</strong> {sig.winBackActionTr}
+                  <strong style={{ color: '#38BDF8' }}>{t('ui.winbackLabel')}</strong> {sig.winBackActionTr}
                 </span>
                 <button
                   type="button"

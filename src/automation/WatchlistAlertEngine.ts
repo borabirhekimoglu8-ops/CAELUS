@@ -2,11 +2,11 @@
  * CAELUS OS · Dalga 2 · Modül 8 (Neon)
  * Proaktif Anomali, Rakip, AIS, Yaptırım ve Fırtına Watchlist Alarmları (WatchlistAlertEngine)
  *
- * Takibe alınan deniz koridorunda 4 kritik anomali sınıfını proaktif olarak tarar:
- *   1) Ani Rakip Fiyat Düşüşü (Savaş Odası tarife kasası + piyasa kıyaslaması)
- *   2) Yeni Gemi AIS Koridor Girişi
- *   3) Yaptırım / OFAC-AB / Bayrak Uyum Değişikliği
- *   4) Ani Fırtına / Meltem Sağanağı Uyarısı
+ * Sıfır Sahte Veri (Zero-Fake):
+ *   1) Ani Rakip Fiyat Düşüşü — yalnızca gerçek yerel kasa/tarife farkı veya doğrulanmış gözlemde
+ *   2) Yeni Gemi AIS Koridor Girişi — yalnızca gerçek NMEA/AIS/daemon hedefinde
+ *   3) Yaptırım / OFAC-AB / Bayrak Uyum Değişikliği — gerçek tarama girdisinde
+ *   4) Ani Fırtına / Meltem Sağanağı Uyarısı — yalnızca gerçek rüzgâr/dalga eşiği aşıldığında
  */
 
 import { AEGEAN_COMPETITORS_2026 } from '../commercial/portAgentsAndCompetitors';
@@ -18,8 +18,11 @@ import {
   type DarkFleetIndicators,
 } from '../domain/compliance/sanctions-darkfleet';
 import {
+  DEFAULT_STORM_WAVE_THRESHOLD_METERS,
+  DEFAULT_STORM_WIND_THRESHOLD_KNOTS,
   DEFAULT_WATCHED_CORRIDORS,
   type ObservedAisCorridorTarget,
+  type ObservedCompetitorPriceChange,
   type WatchedCorridorRule,
 } from '../operations/watchlistEngine';
 
@@ -51,9 +54,13 @@ export interface WatchlistScanParams {
   watchedCorridors?: WatchedCorridorRule[];
   windSpeedKnots?: number;
   waveHeightMeters?: number;
+  windThresholdKnots?: number;
+  waveThresholdMeters?: number;
   activeVesselImo?: string | null;
   activeVesselName?: string | null;
+  observedCompetitorFare?: ObservedCompetitorPriceChange | null;
   observedAisTarget?: ObservedAisCorridorTarget | null;
+  observedAisTargets?: ObservedAisCorridorTarget[];
   sanctionsCsvText?: string | null;
   darkFleetIndicators?: DarkFleetIndicators | null;
   includeSanctionsFeed?: boolean;
@@ -63,8 +70,8 @@ export interface WatchlistScanParams {
 export { DEFAULT_WATCHED_CORRIDORS, type WatchedCorridorRule };
 
 /**
- * Seçili veya takip edilen deniz koridorundaki tüm proaktif alarmları (fiyat, AIS,
- * yaptırım/bayrak değişikliği ve fırtına) deterministik olarak tarar.
+ * Seçili veya takip edilen deniz koridorundaki gerçek anomalileri (doğrulanmış fiyat düşüşü,
+ * gerçek AIS hedefi, yaptırım/gölge filo eşleşmesi ve gerçek meteoroloji eşiği aşımı) tarar.
  */
 export function scanProactiveWatchlistAlerts(params: WatchlistScanParams): Wave2WatchlistAlert[] {
   const watched = params.watchedCorridors ?? DEFAULT_WATCHED_CORRIDORS;
@@ -73,84 +80,100 @@ export function scanProactiveWatchlistAlerts(params: WatchlistScanParams): Wave2
     return [];
   }
   const focusCode = rawFocus.toUpperCase();
-  const nowTime =
-    params.observedAtLocal ?? new Date().toISOString().slice(11, 16);
+  const nowTime = params.observedAtLocal ?? new Date().toISOString().slice(11, 16);
 
   const ingested = getWarRoomIngestedCompetitors();
   const matchingIngested = ingested.find((c) => c.corridorKey === focusCode);
-  const matchingBase =
-    matchingIngested || AEGEAN_COMPETITORS_2026.find((c) => c.corridorKey === focusCode);
+  const matchingVaultBase = AEGEAN_COMPETITORS_2026.find((c) => c.corridorKey === focusCode);
+  const corridorRule = watched.find((w) => w.corridorCode === focusCode);
 
-  const corridorLabelTr = matchingBase?.routeLabelTr ?? focusCode;
+  const corridorLabelTr =
+    matchingIngested?.routeLabelTr ??
+    matchingVaultBase?.routeLabelTr ??
+    corridorRule?.labelTr ??
+    focusCode;
   const alerts: Wave2WatchlistAlert[] = [];
 
-  // 1. Ani Rakip Fiyat Düşüşü (yalnızca yerel kasada veya tarife yakalayıcıda gerçek kayıt varsa)
-  if (matchingBase) {
-    const baselineFare = matchingBase.oneWayAdultEur;
-    const detectedFare = matchingIngested
-      ? Math.min(matchingIngested.oneWayAdultEur, Math.max(18, Math.round(baselineFare * 0.88)))
-      : Math.max(18, Math.round(baselineFare * 0.88));
-    const dropPct = (((baselineFare - detectedFare) / baselineFare) * 100).toFixed(1);
-    const compName = matchingIngested?.operatorName ?? matchingBase.operatorName;
+  // 1. Gerçek Rakip Fiyat Düşüşü (yapay -%12 indirim kaldırıldı)
+  if (corridorRule?.watchCompetitorPricing ?? true) {
+    let realDrop: ObservedCompetitorPriceChange | null = null;
+    if (
+      params.observedCompetitorFare &&
+      params.observedCompetitorFare.previousFareEur > 0 &&
+      params.observedCompetitorFare.currentFareEur < params.observedCompetitorFare.previousFareEur
+    ) {
+      realDrop = params.observedCompetitorFare;
+    } else if (
+      matchingVaultBase &&
+      matchingIngested &&
+      matchingIngested.oneWayAdultEur > 0 &&
+      matchingIngested.oneWayAdultEur < matchingVaultBase.oneWayAdultEur
+    ) {
+      realDrop = {
+        operatorName: matchingIngested.operatorName,
+        previousFareEur: matchingVaultBase.oneWayAdultEur,
+        currentFareEur: matchingIngested.oneWayAdultEur,
+        sourceLabelTr: 'Sürükle-Bırak Tarife Ayrıştırıcı vs Yerel Kasa',
+      };
+    }
 
-    alerts.push({
-      id: `w2-price-${focusCode}`,
-      corridorCode: focusCode,
-      corridorLabelTr,
-      kind: 'competitor_price_drop',
-      kindLabelTr: 'Rakip Fiyat Düşüşü',
-      severity: 'warning',
-      titleTr: `${compName} tek yön tarifeyi ${detectedFare} € (-%${dropPct}) çekti`,
-      summaryTr: `${corridorLabelTr} hattında rakip tek yön ücreti ${baselineFare} € → ${detectedFare} € olarak yakalandı. Kırmızı Takım fiyat dengesi yanıtı önerilir.`,
-      recommendedActionTr: 'Rakip & Savaş Odasını Aç',
-      targetDrawer: 'agents_competitors',
-      detectedAtLocal: nowTime,
-      dismissed: false,
-      sourceEvidenceTr: matchingIngested
-        ? 'Sürükle-Bırak Tarife Ayrıştırıcı'
-        : 'Yerel Kasa Tarife İzleme Kaydı',
-    });
+    if (realDrop) {
+      const dropPct = (
+        ((realDrop.previousFareEur - realDrop.currentFareEur) / realDrop.previousFareEur) *
+        100
+      ).toFixed(1);
+      alerts.push({
+        id: `w2-price-${focusCode}`,
+        corridorCode: focusCode,
+        corridorLabelTr,
+        kind: 'competitor_price_drop',
+        kindLabelTr: 'Rakip Fiyat Düşüşü',
+        severity: 'warning',
+        titleTr: `${realDrop.operatorName} tek yön tarifeyi ${realDrop.currentFareEur} € (-%${dropPct}) çekti`,
+        summaryTr: `${corridorLabelTr} hattında doğrulanmış rakip tek yön ücreti ${realDrop.previousFareEur} € → ${realDrop.currentFareEur} € olarak yakalandı. Kırmızı Takım fiyat dengesi yanıtı önerilir.`,
+        recommendedActionTr: 'Rakip & Savaş Odasını Aç',
+        targetDrawer: 'agents_competitors',
+        detectedAtLocal: nowTime,
+        dismissed: false,
+        sourceEvidenceTr: realDrop.sourceLabelTr || 'Yerel Kasa Tarife Karşılaştırması',
+      });
+    }
   }
 
-  // 2. Yeni Gemi AIS Koridor Girişi (yalnızca gerçek AIS hedefi veya kasada doğrulanmış rakip verisi varsa!)
-  const aisTarget: ObservedAisCorridorTarget | null =
-    params.observedAisTarget ??
-    (matchingBase
-      ? {
-          vesselName: `${matchingBase.operatorName} (${matchingBase.vesselTypeTr})`,
-          speedKnots: Number(
-            Math.max(14, 22 / Math.max(0.4, matchingBase.durationMinutes / 60)).toFixed(1)
-          ),
-        }
-      : null);
+  // 2. Gerçek Gemi AIS / NMEA Koridor Girişi (rakip listesinden sentetik gemi üretilmez)
+  if (corridorRule?.watchAisEntries ?? true) {
+    const targets: ObservedAisCorridorTarget[] = [
+      ...(params.observedAisTarget ? [params.observedAisTarget] : []),
+      ...(Array.isArray(params.observedAisTargets) ? params.observedAisTargets : []),
+    ].filter((t) => Boolean(t && t.vesselName && Number.isFinite(t.speedKnots)));
 
-  if (aisTarget) {
-    const imoSuffix = aisTarget.imo ? ` (IMO ${aisTarget.imo})` : '';
-    alerts.push({
-      id: `w2-ais-${focusCode}`,
-      corridorCode: focusCode,
-      corridorLabelTr,
-      kind: 'new_ais_vessel',
-      kindLabelTr: 'Yeni Gemi AIS Girişi',
-      severity: 'info',
-      titleTr: `${aisTarget.vesselName}${imoSuffix} ${focusCode} koridoruna girdi`,
-      summaryTr: `${aisTarget.speedKnots} kn hızla aktif AIS izi algılandı. Rıhtım yanaşma penceresi ve sabah slot çakışması kontrol edilmeli.`,
-      recommendedActionTr: 'Acente & Slot Durumunu İncele',
-      targetDrawer: 'agents_competitors',
-      detectedAtLocal: nowTime,
-      dismissed: false,
-      sourceEvidenceTr: params.observedAisTarget
-        ? 'Doğrudan AIS Akışı'
-        : 'Yerel Kasa Koridor İzleyici',
-    });
+    for (let idx = 0; idx < targets.length; idx++) {
+      const aisTarget = targets[idx];
+      const imoSuffix = aisTarget.imo ? ` (IMO ${aisTarget.imo})` : '';
+      alerts.push({
+        id: idx === 0 ? `w2-ais-${focusCode}` : `w2-ais-${focusCode}-${idx}`,
+        corridorCode: focusCode,
+        corridorLabelTr,
+        kind: 'new_ais_vessel',
+        kindLabelTr: 'Yeni Gemi AIS Girişi',
+        severity: 'info',
+        titleTr: `${aisTarget.vesselName}${imoSuffix} ${focusCode} koridoruna girdi`,
+        summaryTr: `${aisTarget.speedKnots} kn hızla gerçek AIS/NMEA izi algılandı. Rıhtım yanaşma penceresi ve sabah slot çakışması kontrol edilmeli.`,
+        recommendedActionTr: 'Acente & Slot Durumunu İncele',
+        targetDrawer: 'agents_competitors',
+        detectedAtLocal: nowTime,
+        dismissed: false,
+        sourceEvidenceTr: aisTarget.sourceLabelTr || 'Doğrudan AIS / NMEA Akışı',
+      });
+    }
   }
 
-  // 3. Yaptırım / OFAC-AB / Bayrak & Gölge Filo Denetimi (sanctions-darkfleet motoruna bağlı, yalnızca gerçek veri varsa)
+  // 3. Yaptırım / OFAC-AB / Bayrak & Gölge Filo Denetimi
   const hasRealEntityToScreen = Boolean(
     params.sanctionsCsvText ||
       params.darkFleetIndicators ||
       params.activeVesselImo ||
-      matchingBase
+      matchingVaultBase
   );
   if (params.includeSanctionsFeed === true && hasRealEntityToScreen) {
     const csvInput =
@@ -160,7 +183,7 @@ export function scanProactiveWatchlistAlerts(params: WatchlistScanParams): Wave2
     const idx = buildSanctionsIndex(csvInput);
     const screened = screenVessel(idx, {
       imo: params.activeVesselImo ?? undefined,
-      name: params.activeVesselName ?? matchingBase?.operatorName ?? '',
+      name: params.activeVesselName ?? matchingVaultBase?.operatorName ?? '',
     });
     const dfScore = params.darkFleetIndicators
       ? scoreDarkFleet(params.darkFleetIndicators)
@@ -197,12 +220,19 @@ export function scanProactiveWatchlistAlerts(params: WatchlistScanParams): Wave2
     });
   }
 
-  // 4. Ani Fırtına / Meltem Sağanak Uyarısı (yalnızca gerçek meteoroloji girdisi sağlandığında)
-  if (typeof params.windSpeedKnots === 'number' && typeof params.waveHeightMeters === 'number') {
+  // 4. Gerçek Meteoroloji Eşiği Aşımı (yalnızca rüzgâr veya dalga eşiği aşıldığında)
+  if (
+    (corridorRule?.watchStormSqualls ?? true) &&
+    typeof params.windSpeedKnots === 'number' &&
+    typeof params.waveHeightMeters === 'number'
+  ) {
     const wind = params.windSpeedKnots;
     const wave = params.waveHeightMeters;
-    const isSevere = wind >= 22 || wave >= 1.75;
-    if (isSevere || watched.some((w) => w.corridorCode === focusCode && w.watchStormSqualls)) {
+    const windLimit = params.windThresholdKnots ?? DEFAULT_STORM_WIND_THRESHOLD_KNOTS;
+    const waveLimit = params.waveThresholdMeters ?? DEFAULT_STORM_WAVE_THRESHOLD_METERS;
+    const exceeded = wind >= windLimit || wave >= waveLimit;
+    if (exceeded) {
+      const isSevere = wind >= windLimit + 4 || wave >= waveLimit + 0.35;
       alerts.push({
         id: `w2-storm-${focusCode}`,
         corridorCode: focusCode,
@@ -210,8 +240,8 @@ export function scanProactiveWatchlistAlerts(params: WatchlistScanParams): Wave2
         kind: 'storm_squall',
         kindLabelTr: 'Ani Fırtına / Meltem Uyarısı',
         severity: isSevere ? 'critical' : 'warning',
-        titleTr: `Kuzeyli sağanak uyarısı: ${Math.round(wind)} kn KD • Dalga ${wave.toFixed(1)} m`,
-        summaryTr: `Açık deniz geçişinde rüzgâr kuvvetlenmesi gözlendi. Ekonomik seyir hızı ve rüzgâr altı rıhtım yaklaşması önerilir.`,
+        titleTr: `Meteoroloji eşiği aşıldı: ${Math.round(wind)} kn • Dalga ${wave.toFixed(1)} m`,
+        summaryTr: `Açık deniz geçişinde rüzgâr (${wind.toFixed(1)} kn) veya dalga (${wave.toFixed(2)} m) emniyet eşiğini aştı. Ekonomik seyir hızı ve rüzgâr altı rıhtım yaklaşması önerilir.`,
         recommendedActionTr: 'Sert Meltem Stres Testini Aç',
         targetDrawer: 'route_safety',
         triggerShockScenario: 'meltem_surge',

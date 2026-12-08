@@ -7,6 +7,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Pause, Play, Presentation } from 'lucide-react';
+import { useI18n } from '../../i18n';
 
 export type StoryCardStepId = 'situation' | 'competitor_move' | 'hidden_risk' | 'opportunity' | 'single_decision';
 
@@ -107,6 +108,7 @@ export function buildDefaultExecutiveStory(params?: {
 export const ExecutiveStoryboard: React.FC<{
   cards?: ReturnType<typeof buildDefaultExecutiveStory>;
 }> = ({ cards }) => {
+  const { t } = useI18n();
   const story = cards ?? buildDefaultExecutiveStory();
   const [index, setIndex] = useState(0);
   const [autoPlay, setAutoPlay] = useState(false);
@@ -142,10 +144,10 @@ export const ExecutiveStoryboard: React.FC<{
           <Presentation size={18} color="#38BDF8" />
           <div>
             <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
-              5 Kartlık Yönetici Hikâye Oynatıcısı
+              {t('ui.execStoryboardTitle')}
             </h3>
             <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
-              Durum → Rakip Hamlesi → Gizli Risk → Fırsat → Önerilen Tek Karar
+              {t('ui.execStoryboardSubtitle')}
             </div>
           </div>
         </div>
@@ -154,7 +156,7 @@ export const ExecutiveStoryboard: React.FC<{
             type="button"
             data-testid="story-prev-btn"
             onClick={() => setIndex((i) => (i - 1 + story.length) % story.length)}
-            aria-label="Önceki kart"
+            aria-label={t('ui.prevCardAria')}
             style={{ background: 'rgba(11, 20, 38, 0.84)', color: '#CBD5E1', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '6px 8px', cursor: 'pointer' }}
           >
             <ChevronLeft size={14} />
@@ -172,7 +174,7 @@ export const ExecutiveStoryboard: React.FC<{
             type="button"
             data-testid="story-next-btn"
             onClick={() => setIndex((i) => (i + 1) % story.length)}
-            aria-label="Sonraki kart"
+            aria-label={t('ui.nextCardAria')}
             style={{ background: 'rgba(11, 20, 38, 0.84)', color: '#CBD5E1', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '6px 8px', cursor: 'pointer' }}
           >
             <ChevronRight size={14} />

@@ -40,6 +40,15 @@ else
   echo "[3/5] UYARI: gltfpack bulunamadı (npm install --legacy-peer-deps önerilir)."
 fi
 
+if [ -f "$REPO_ROOT/public/tiles/basemap.pmtiles" ]; then
+  echo "[3/5] Çevrimdışı basemap.pmtiles hazır."
+elif [ "$DRY_RUN" -eq 0 ]; then
+  echo "[3/5] basemap.pmtiles üretiliyor (scripts/build-pmtiles-basemap.mjs)..."
+  node "$REPO_ROOT/scripts/build-pmtiles-basemap.mjs"
+else
+  echo "[3/5] UYARI: public/tiles/basemap.pmtiles henüz oluşturulmamış (DryRun)."
+fi
+
 if curl -fsS --max-time 2 "http://127.0.0.1:${SYNC_PORT}/api/health" >/dev/null 2>&1; then
   echo "[4/5] Yerel caelus_daemon http://127.0.0.1:${SYNC_PORT} üzerinde aktif."
 else

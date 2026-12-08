@@ -2,12 +2,16 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "src/engines/classFleet/index.ts",
-    "scripts/**/*.{ts,mjs}"
+    "scripts/**/*.{ts,mjs}",
+    "functions/**/*.ts",
+    "deploy/cloudflare/**/*.ts"
   ],
   "project": [
     "src/**/*.{ts,tsx}",
     "scripts/**/*.{ts,mjs}",
-    "tests/**/*.{ts,tsx}"
+    "tests/**/*.{ts,tsx}",
+    "functions/**/*.ts",
+    "deploy/cloudflare/**/*.ts"
   ],
   "ignoreDependencies": [
     "sharp"

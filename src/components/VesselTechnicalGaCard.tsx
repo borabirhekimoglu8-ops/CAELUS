@@ -140,7 +140,7 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
               letterSpacing: '0.04em',
             }}
           >
-            IMO {vessel.imo} · {vessel.flag}
+            {t('ui.labelImo')} {vessel.imo} · {vessel.flag}
           </div>
           {vessel.photoUrl && (
             <div
@@ -170,19 +170,19 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
           }}
         >
           <div style={{ background: 'rgba(11, 20, 38, 0.78)', padding: '8px 10px', borderRadius: '6px', border: '1px solid rgba(148, 179, 214, 0.14)' }}>
-            <div style={{ color: '#94A3B8', fontSize: '10.5px', fontWeight: 500 }}>Tam Boy (LOA)</div>
+            <div style={{ color: '#94A3B8', fontSize: '10.5px', fontWeight: 500 }}>{t('ui.loaFullLabel')}</div>
             <div className="caelus-mono-num" style={{ color: '#F1F5F9', fontWeight: 700, marginTop: '2px' }}>
               {loaStr}
             </div>
           </div>
           <div style={{ background: 'rgba(11, 20, 38, 0.78)', padding: '8px 10px', borderRadius: '6px', border: '1px solid rgba(148, 179, 214, 0.14)' }}>
-            <div style={{ color: '#94A3B8', fontSize: '10.5px', fontWeight: 500 }}>Genişlik / Draft</div>
+            <div style={{ color: '#94A3B8', fontSize: '10.5px', fontWeight: 500 }}>{t('ui.beamDraftLabel')}</div>
             <div className="caelus-mono-num" style={{ color: '#F1F5F9', fontWeight: 600, marginTop: '2px' }}>
               {beamStr} / {draftStr}
             </div>
           </div>
           <div style={{ background: 'rgba(11, 20, 38, 0.78)', padding: '8px 10px', borderRadius: '6px', border: '1px solid rgba(148, 179, 214, 0.14)' }}>
-            <div style={{ color: '#94A3B8', fontSize: '10.5px', fontWeight: 500 }}>GT / Kapasite / Hız</div>
+            <div style={{ color: '#94A3B8', fontSize: '10.5px', fontWeight: 500 }}>{t('ui.gtCapSpeedLabel')}</div>
             <div className="caelus-mono-num" style={{ color: '#F1F5F9', fontWeight: 600, marginTop: '2px' }}>
               {gtStr} · {capStr} · {speedStr}
             </div>
@@ -197,7 +197,7 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
             <div>
               <div style={{ color: '#F1F5F9', fontSize: '16px', fontWeight: 700 }}>{vessel.name}</div>
               <div style={{ color: '#94A3B8', fontSize: '12px' }}>
-                {vessel.vesselClassLabel} · Klas:{' '}
+                {vessel.vesselClassLabel} {t('ui.classPrefixDot')}{' '}
                 {vessel.hasVerifiedParticulars === false ? '—' : CLASS_LABELS[vessel.classificationSociety]}
               </div>
             </div>
@@ -212,7 +212,7 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
                 color: '#7DD3FC',
               }}
             >
-              Genel Yerleşim (GA)
+              {t('ui.generalArrangement')}
             </span>
           </div>
 
@@ -236,12 +236,12 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
               <line x1="48" y1="16" x2="48" y2="28" stroke="#64748B" strokeWidth="1.2" />
               <line x1="512" y1="16" x2="512" y2="28" stroke="#64748B" strokeWidth="1.2" />
               <text x="280" y="16" fill="#CBD5E1" fontSize="10" textAnchor="middle" fontFamily="JetBrains Mono, monospace">
-                LOA: {loaStr} | BEAM: {beamStr} | DRAFT: {draftStr}
+                {t('ui.loaColon')} {loaStr} {t('ui.pipeBeamColon')} {beamStr} {t('ui.pipeDraftColon')} {draftStr}
               </text>
 
               <line x1="24" y1="126" x2="536" y2="126" stroke="#38BDF8" strokeWidth="1.4" strokeDasharray="6 3" />
               <text x="534" y="121" fill="#38BDF8" fontSize="9" textAnchor="end" fontFamily="JetBrains Mono, monospace">
-                WATERLINE (y = 0.00 m)
+                {t('ui.waterlineMarker')}
               </text>
 
               {isCatamaran ? (
@@ -276,10 +276,10 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
                   <path d="M 56 7 L 446 7 Q 508 20 446 33 L 56 33 Z" fill="rgba(56,189,248,0.18)" stroke="#94A3B8" strokeWidth="1" />
                 )}
                 <text x="52" y="44" fill="#94A3B8" fontSize="8.5" fontFamily="JetBrains Mono, monospace">
-                  AP (STERN)
+                  {t('ui.apSternMarker')}
                 </text>
                 <text x="508" y="44" fill="#94A3B8" fontSize="8.5" textAnchor="end" fontFamily="JetBrains Mono, monospace">
-                  FP (BOW)
+                  {t('ui.fpBowMarker')}
                 </text>
               </g>
             </svg>
@@ -299,7 +299,7 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
           }}
         >
           <div style={{ color: '#94A3B8' }}>
-            <strong style={{ color: '#F1F5F9' }}>Sevk Donanımı:</strong> {vessel.propulsionSummary}
+            <strong style={{ color: '#F1F5F9' }}>{t('ui.propulsionLabel')}</strong> {vessel.propulsionSummary}
           </div>
 
           {onTrigger3dBuild && (

@@ -60,7 +60,7 @@ export const WatchlistNotificationCard: React.FC<WatchlistNotificationCardProps>
     <aside
       data-testid="watchlist-alert-card"
       className="no-print"
-      aria-label="Proaktif Koridor İzleme Uyarısı"
+      aria-label={t('ui.proactiveAlertAria')}
       style={{
         position: 'fixed',
         top: `${topOffsetPx}px`,
@@ -96,7 +96,7 @@ export const WatchlistNotificationCard: React.FC<WatchlistNotificationCardProps>
               onDismissCurrent(current.id);
               onCloseCard?.();
             }}
-            aria-label="Uyarıyı kapat"
+            aria-label={t('ui.dismissAlertAria')}
             style={{
               background: 'transparent',
               border: 'none',
@@ -167,7 +167,7 @@ export const WatchlistNotificationCard: React.FC<WatchlistNotificationCardProps>
               cursor: 'pointer',
             }}
           >
-            <span>Sonraki</span>
+            <span>{t('ui.nextLabel')}</span>
             <ChevronRight size={11} />
           </button>
         )}

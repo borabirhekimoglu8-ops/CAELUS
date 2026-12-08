@@ -32,7 +32,7 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
   onCreateCompany,
   onNotify,
 }) => {
-  const { tf } = useI18n();
+  const { tf , t } = useI18n();
   const [creating, setCreating] = useState<boolean>(companies.length === 0);
   const [legalName, setLegalName] = useState<string>('');
   const [shortCode, setShortCode] = useState<string>('');
@@ -209,7 +209,7 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
               className="caelus-input"
               value={legalName}
               onChange={(e) => setLegalName(e.target.value)}
-              placeholder="Aegean Fast Ferries A.Ş."
+              placeholder={t('ui.sampleCompanyPh')}
               style={{ fontSize: '12px', width: '100%', minWidth: 0, boxSizing: 'border-box' }}
             />
           </label>
@@ -223,7 +223,7 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
               maxLength={8}
               value={shortCode}
               onChange={(e) => setShortCode(e.target.value.toUpperCase())}
-              placeholder="AEGF"
+              placeholder={t('ui.sampleShortCodePh')}
               style={{ fontSize: '12px', width: '100%', minWidth: 0, boxSizing: 'border-box' }}
             />
           </label>
@@ -345,7 +345,7 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
               </button>
               {logoSha && (
                 <span className="caelus-telemetry-num" style={{ fontSize: '10px', color: 'var(--caelus-ink-muted)' }}>
-                  SHA {logoSha.slice(0, 10)}
+                  {t('ui.labelSha')} {logoSha.slice(0, 10)}
                 </span>
               )}
             </div>

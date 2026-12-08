@@ -703,11 +703,10 @@ export async function dictateOfflineVoiceDeckLogEntry(params: {
   whisperTelemetry: WhisperWorkerAnalysisResult;
 }> {
   const pcm = params.pcmSamples16k ?? buildSyntheticVoicePcm16k(1.1);
-  const workerLang = params.lang === 'fr' ? 'en' : params.lang ?? 'tr';
+  const workerLang = params.lang ?? 'tr';
   const whisperTelemetry = await processOfflineVoicePcm16k({
     samples: pcm,
     lang: workerLang,
-    transcriptHint: params.transcriptHint,
   });
 
   const ordered = [...params.existingEntries].sort((a, b) => b.sequenceNumber - a.sequenceNumber);

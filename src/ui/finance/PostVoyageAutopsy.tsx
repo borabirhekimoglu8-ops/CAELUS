@@ -21,8 +21,10 @@ import {
   type VarianceStep,
   type VoyageFinancialSnapshot,
 } from '../../engines/finance/variance';
+import { useI18n } from '../../i18n';
 
 export const PostVoyageAutopsy: React.FC = () => {
+  const { t } = useI18n();
   const ctx = useCaelus();
   const now = ctx.now();
   const opt = ctx.evalBundle.optimization;
@@ -111,7 +113,7 @@ export const PostVoyageAutopsy: React.FC = () => {
   return (
     <ScreenRoot testId="screen-autopsy">
       <Section
-        title="Sefer sonrası kâr-zarar otopsisi"
+        title={t('ui.postVoyageAutopsyTitle')}
         subtitle="Bütçe ile gerçekleşen arasındaki her kuruşu sürücülerine ayırır"
         right={
           <Pill tone={result.reconciliationDiffCents === 0 ? 'ok' : 'risk'}>
@@ -131,7 +133,7 @@ export const PostVoyageAutopsy: React.FC = () => {
         </div>
       </Section>
 
-      <Section title="Varyans şelalesi (Plan → Gerçekleşen)">
+      <Section title={t('ui.varianceWaterfallTitle')}>
         <div aria-live="polite" className="cx-stack-sm">
           <Kpis
             items={[
@@ -148,7 +150,7 @@ export const PostVoyageAutopsy: React.FC = () => {
             viewBox={`0 0 ${W} ${H}`}
             className="cx-chart"
             role="img"
-            aria-label="Sefer sonrası kâr-zarar varyans şelale grafiği"
+            aria-label={t('ui.varianceChartAria')}
             style={{ background: 'var(--cx-panel)', border: '1px solid var(--cx-line)', borderRadius: 8 }}
           >
             <line x1="10" y1={toY(0)} x2={W - 10} y2={toY(0)} stroke="rgba(180,153,111,0.35)" />
@@ -171,7 +173,7 @@ export const PostVoyageAutopsy: React.FC = () => {
         </div>
       </Section>
 
-      <Section title="Kalem bazlı sapma dökümü">
+      <Section title={t('ui.lineVarianceBreakdown')}>
         <DataTable<VarianceStep>
           testId="autopsy-steps-table"
           columns={[

@@ -172,11 +172,30 @@ describe('NEON — Çift Beyinli Asistan, Cmd+K, Belge Yutucu, Seyir Defteri, Wa
     expect(exported).toContain(second.signatureHex);
   });
 
-  it('3. Proaktif Watchlist motoru rakip fiyat düşüşü, yeni AIS girişi ve ani fırtına alarmı üretir', () => {
+  it('3. Proaktif Watchlist motoru yalnızca gerçek fiyat düşüşü, gerçek AIS hedefi ve gerçek meteoroloji eşiği aşımında alarm üretir (Zero-Fake)', () => {
+    // Sakin hava ve gerçek gözlem yokken sıfır sahte alarm üretmeli
+    const calmNoObs = scanWatchlistAnomalies({
+      activeCorridorCode: 'TRSEF-GRSMI',
+      windSpeedKnots: 10,
+      waveHeightMeters: 0.6,
+    });
+    expect(calmNoObs).toEqual([]);
+
+    // Gerçek gözlenen fiyat düşüşü + gerçek AIS hedefi + gerçek meteoroloji eşiği aşımı
     const alerts = scanWatchlistAnomalies({
       activeCorridorCode: 'TRSEF-GRSMI',
       windSpeedKnots: 26,
       waveHeightMeters: 2.1,
+      observedCompetitorFare: {
+        operatorName: 'Ege Denizcilik',
+        previousFareEur: 42,
+        currentFareEur: 35,
+      },
+      observedAisTarget: {
+        vesselName: 'M/V AEGEAN EXPRESS',
+        imo: '9444247',
+        speedKnots: 27.4,
+      },
     });
     expect(alerts.some((a) => a.kind === 'competitor_price_drop')).toBe(true);
     expect(alerts.some((a) => a.kind === 'new_ais_vessel')).toBe(true);

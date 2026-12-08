@@ -72,6 +72,7 @@ const fallbackExecutablePath = resolvePlaywrightChromiumExecutable();
 export default defineConfig({
   testDir: "./tests/e2e",
   testIgnore: ["**/audit-perf-irisxe.spec.ts"],
+  workers: 1,
   timeout: 60_000,
   retries: 0,
   use: {

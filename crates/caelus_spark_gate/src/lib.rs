@@ -45,6 +45,16 @@ pub const fn is_native_ada_spark_linked() -> bool {
     cfg!(spark_ada_native)
 }
 
+/// Returns the transparent compile/link execution mode of the safety micro-kernel (`"spark_ada_native"` or `"c_fallback"`).
+#[must_use]
+pub const fn spark_gate_execution_mode() -> &'static str {
+    if cfg!(spark_ada_native) {
+        "spark_ada_native"
+    } else {
+        "c_fallback"
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SparkBerthUkcInput {

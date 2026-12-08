@@ -28,6 +28,8 @@ rusqlite.workspace = true
 wasmtime = { version = "27.0", features = ["component-model", "async"] }
 notify = "7.0"
 sha2.workspace = true
+blake3.workspace = true
+h3o.workspace = true
 hex.workspace = true
 chrono.workspace = true
 thiserror.workspace = true

@@ -28,6 +28,7 @@ import {
   stopOfflineSpeech,
   type AssistantLocale,
 } from '../voice/whisperOfflineAssistant';
+import { useI18n } from '../i18n';
 
 interface KnowledgeNotebookDrawerProps {
   sources: KnowledgeSourceDocument[];
@@ -46,6 +47,7 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
   vessel,
   evalBundle,
 }) => {
+  const { t } = useI18n();
   const [searchQuery, setSearchQuery] = useState('');
   const [searchHits, setSearchHits] = useState<NotebookSearchHit[]>([]);
   const [showClipper, setShowClipper] = useState(false);
@@ -176,7 +178,7 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
           }}
         >
           <FileUp size={14} />
-          <span>Belge Ekle (PDF/Word/Excel)</span>
+          <span>{t('ui.addDocumentBtn')}</span>
           <input
             type="file"
             accept=".pdf,.docx,.xlsx,.xls,.csv,.html,.md,.txt"
@@ -203,7 +205,7 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
           }}
         >
           <Scissors size={14} color="#38BDF8" />
-          <span>Duyuru Yakala</span>
+          <span>{t('ui.captureNoticeBtn')}</span>
         </button>
       </div>
 
@@ -228,7 +230,7 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
             type="text"
             value={clipTitle}
             onChange={(e) => setClipTitle(e.target.value)}
-            placeholder="Duyuru başlığı (örn. Samos Liman Başkanlığı Yaz Tarifesi)..."
+            placeholder={t('ui.noticeTitlePlaceholder')}
             style={{
               background: 'rgba(7, 13, 25, 0.88)',
               border: '1px solid var(--caelus-border-strong)',
@@ -242,7 +244,7 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
             type="text"
             value={clipSource}
             onChange={(e) => setClipSource(e.target.value)}
-            placeholder="Kurum veya bağlantı adresi..."
+            placeholder={t('ui.institutionUrlPlaceholder')}
             style={{
               background: 'rgba(7, 13, 25, 0.88)',
               border: '1px solid var(--caelus-border-strong)',
@@ -256,7 +258,7 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
             rows={3}
             value={clipBody}
             onChange={(e) => setClipBody(e.target.value)}
-            placeholder="Duyuru veya tarife metnini yapıştırın..."
+            placeholder={t('ui.pasteNoticePlaceholder')}
             style={{
               background: 'rgba(7, 13, 25, 0.88)',
               border: '1px solid var(--caelus-border-strong)',
@@ -281,7 +283,7 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
               cursor: 'pointer',
             }}
           >
-            Bilgi Defterine Kaydet
+            {t('ui.saveToNotebookBtn')}
           </button>
         </div>
       )}
@@ -303,7 +305,7 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="İşaretli kaynaklarda ara (örn. vize, su jeti, karbon)..."
+          placeholder={t('ui.searchCheckedSourcesPh')}
           style={{
             flex: 1,
             background: 'transparent',
@@ -338,7 +340,7 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
       {/* İşaretlenebilir Kaynak Listesi */}
       <div>
         <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#38BDF8', marginBottom: '7px' }}>
-          İŞARETLİ KAYNAKLAR ({checkedSources.length} / {sources.length})
+          {t('ui.checkedSourcesCapsOpen')}{checkedSources.length} / {sources.length})
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           {sources.map((src) => (
@@ -371,7 +373,7 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
                   {src.title}
                 </div>
                 <div style={{ fontSize: '10.5px', color: '#94A3B8', marginTop: '2px' }}>
-                  {src.category} • Güven Puanı: {src.trustScore}/100
+                  {src.category} {t('ui.confidenceScoreBullet')} {src.trustScore}/100
                 </div>
               </div>
             </button>
@@ -390,7 +392,7 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '8px' }}>
           <span style={{ fontSize: '12.5px', fontWeight: 700, color: '#F1F5F9' }}>
-            Stüdyo Çıktısı ve Sesli Özet
+            {t('ui.studioOutputAudioTitle')}
           </span>
           <div style={{ display: 'flex', gap: '4px' }}>
             {(['tr', 'en', 'el'] as const).map((lng) => (
@@ -436,7 +438,7 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
             }}
           >
             <Volume2 size={14} />
-            <span>Sesli Özeti Dinle</span>
+            <span>{t('ui.listenAudioSummaryBtn')}</span>
           </button>
           {speaking && (
             <button
@@ -456,7 +458,7 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
               }}
             >
               <Square size={12} />
-              <span>Durdur</span>
+              <span>{t('ui.stopBtn')}</span>
             </button>
           )}
           <button
@@ -479,7 +481,7 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
             }}
           >
             <Database size={12} color="#38BDF8" />
-            <span>Karar Hafızasına İşle</span>
+            <span>{t('ui.commitDecisionMemoryBtn')}</span>
           </button>
         </div>
 

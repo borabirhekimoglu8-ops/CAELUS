@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { FileUp, CheckCircle2, Loader2, ArrowUpRight, X } from 'lucide-react';
 import type { IngestProgressEvent } from '../ingestion/universalDocumentIngestor';
+import { useI18n } from '../i18n';
 
 interface UniversalDropOverlayProps {
   onFilesDropped: (files: File[]) => void;
@@ -15,6 +16,7 @@ export const UniversalDropOverlay: React.FC<UniversalDropOverlayProps> = ({
   onDismissJob,
   onOpenJobTarget,
 }) => {
+  const { t } = useI18n();
   const [isDragging, setIsDragging] = useState(false);
 
   useEffect(() => {
@@ -112,11 +114,10 @@ export const UniversalDropOverlay: React.FC<UniversalDropOverlayProps> = ({
               <FileUp size={26} color="#38BDF8" />
             </div>
             <div style={{ fontSize: '18px', fontWeight: 700, color: '#F1F5F9' }}>
-              Evrensel Belge Yutucu — Dosyayı Buraya Bırakın
+              {t('ui.dropOverlayTitle')}
             </div>
             <div style={{ fontSize: '12.5px', color: '#CBD5E1', marginTop: '8px', lineHeight: 1.55 }}>
-              PDF manifesto, Excel/CSV tarife, sözleşme, İngilizce/Yunanca/Fransızca liman e-postası
-              veya gemi fotoğrafı otomatik tanınıp ilgili boru hattına yönlendirilir.
+              {t('ui.dropOverlaySubtitle')}
             </div>
           </div>
         </div>
@@ -171,7 +172,7 @@ export const UniversalDropOverlay: React.FC<UniversalDropOverlayProps> = ({
             <button
               type="button"
               onClick={() => onDismissJob(latestJob.jobId)}
-              aria-label="İlerleme kartını kapat"
+              aria-label={t('ui.closeProgressCardAria')}
               style={{
                 background: 'transparent',
                 border: 'none',
@@ -236,7 +237,7 @@ export const UniversalDropOverlay: React.FC<UniversalDropOverlayProps> = ({
                   flexShrink: 0,
                 }}
               >
-                <span>Aç</span>
+                <span>{t('ui.openActionBtn')}</span>
                 <ArrowUpRight size={11} />
               </button>
             )}

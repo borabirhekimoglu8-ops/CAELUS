@@ -903,22 +903,26 @@ export default defineConfig({
           return chunkInfo.name === 'sw' ? 'sw.js' : 'assets/[name]-[hash].js';
         },
         manualChunks(id) {
-          if (id.includes('node_modules')) {
-            if (id.includes('/react-dom/') || id.includes('/react/') || id.includes('/scheduler/')) {
+          const norm = id.replace(/\\/g, '/');
+          if (norm.includes('/src/locales/') || norm.includes('/src/i18n/locales/')) {
+            return 'caelus-locales';
+          }
+          if (norm.includes('node_modules')) {
+            if (norm.includes('/react-dom/') || norm.includes('/react/') || norm.includes('/scheduler/')) {
               return 'vendor-react';
             }
-            if (id.includes('lucide-react')) return 'vendor-icons';
-            if (id.includes('@noble/')) return 'vendor-crypto';
-            if (id.includes('@fluent/bundle')) return 'vendor-i18n';
-            if (id.includes('highs')) return 'wasm-highs';
-            if (id.includes('searoute-ts')) return 'vendor-searoute';
-            if (id.includes('three') || id.includes('@gltf-transform') || id.includes('meshoptimizer')) {
+            if (norm.includes('lucide-react')) return 'vendor-icons';
+            if (norm.includes('@noble/')) return 'vendor-crypto';
+            if (norm.includes('@fluent/bundle')) return 'vendor-i18n';
+            if (norm.includes('highs')) return 'wasm-highs';
+            if (norm.includes('searoute-ts')) return 'vendor-searoute';
+            if (norm.includes('three') || norm.includes('@gltf-transform') || norm.includes('meshoptimizer')) {
               return 'vendor-three-gltf';
             }
-            if (id.includes('maplibre-gl') || id.includes('pmtiles')) {
+            if (norm.includes('maplibre-gl') || norm.includes('pmtiles')) {
               return 'vendor-map-deck';
             }
-            if (id.includes('exceljs') || id.includes('pdf-lib') || id.includes('mammoth')) {
+            if (norm.includes('exceljs') || norm.includes('pdf-lib') || norm.includes('mammoth')) {
               return 'vendor-docs';
             }
           }

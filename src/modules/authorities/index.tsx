@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useI18n } from "../../i18n";
 import { useCarbonDaemonStore } from "../carbonDaemonStore";
 import { offlineInboxStore, useOfflineInboxStore } from "../offlineInboxStore";
@@ -233,9 +233,16 @@ export const ModuleM37AuthMuni: React.FC<VisionModuleComponentProps> = ({ ctx })
 
 export const ModuleM38AuthContract: React.FC<VisionModuleComponentProps> = ({ ctx }) => {
   const { tf } = useI18n();
+  const daemon = useCarbonDaemonStore();
   const inbox = useOfflineInboxStore();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [dragOver, setDragOver] = useState(false);
+
+  useEffect(() => {
+    if (daemon.connected && !inbox.m38Contract) {
+      void offlineInboxStore.syncM38FromDaemon();
+    }
+  }, [daemon.connected, inbox.m38Contract]);
 
   const handleFile = async (file: File | null | undefined) => {
     if (!file) return;

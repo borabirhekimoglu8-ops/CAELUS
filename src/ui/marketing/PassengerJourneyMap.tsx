@@ -7,6 +7,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { AlertCircle, ArrowRight, Footprints } from 'lucide-react';
+import { useI18n } from '../../i18n';
 
 export interface PassengerJourneyStage {
   id: string;
@@ -124,6 +125,7 @@ export function analyzePassengerJourney(
 export const PassengerJourneyMap: React.FC<{
   initialStages?: readonly PassengerJourneyStage[];
 }> = ({ initialStages = DEFAULT_PASSENGER_JOURNEY }) => {
+  const { t } = useI18n();
   const [stages, setStages] = useState<PassengerJourneyStage[]>([...initialStages]);
   const [selectedId, setSelectedId] = useState<string>(initialStages[2]?.id ?? initialStages[0].id);
 
@@ -151,19 +153,19 @@ export const PassengerJourneyMap: React.FC<{
           <Footprints size={18} color="#38BDF8" />
           <div>
             <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
-              Yolcu Deneyimi &amp; Temas Noktası Haritası
+              {t('ui.paxJourneyTitle')}
             </h3>
             <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
-              6 uçtan uca temas adımında bekleme, memnuniyet ve yan gelir darboğaz analizi
+              {t('ui.paxJourneySubtitle')}
             </div>
           </div>
         </div>
         <div style={{ textAlign: 'right', fontSize: '11.5px' }}>
           <div style={{ color: '#F1F5F9', fontWeight: 700 }}>
-            Toplam Bekleme: {audit.totalWaitMinutes} dk (Kazanılabilir: -{audit.recoverableWaitMinutes} dk)
+            {t('ui.totalWaitLabel')} {audit.totalWaitMinutes} {t('ui.minRecoverableOpen')}{audit.recoverableWaitMinutes} {t('ui.minCloseParen')}
           </div>
           <div style={{ color: '#CBD5E1' }}>
-            Ortalama Memnuniyet: {audit.avgSatisfactionScore}/100 • Yan Gelir: {audit.totalAncillaryEurPerPax} €/yolcu
+            {t('ui.avgSatisfactionLabel')} {audit.avgSatisfactionScore}{t('ui.outOf100Ancillary')} {audit.totalAncillaryEurPerPax} {t('ui.eurPerPaxCompact')}
           </div>
         </div>
       </div>
@@ -191,8 +193,8 @@ export const PassengerJourneyMap: React.FC<{
               }}
             >
               <div style={{ fontSize: '10.5px', fontWeight: 700, color: isSelected ? '#F8FAFC' : '#CBD5E1' }}>{st.labelTr}</div>
-              <div style={{ fontSize: '16px', fontWeight: 700, marginTop: '4px' }}>{st.avgWaitMinutes} dk</div>
-              <div style={{ fontSize: '10px', color: isSelected ? '#E2E8F0' : '#94A3B8' }}>Memnuniyet: {st.satisfactionScore}/100</div>
+              <div style={{ fontSize: '16px', fontWeight: 700, marginTop: '4px' }}>{st.avgWaitMinutes} {t('ui.unitDk')}</div>
+              <div style={{ fontSize: '10px', color: isSelected ? '#E2E8F0' : '#94A3B8' }}>{t('ui.satisfactionLabel')} {st.satisfactionScore}/100</div>
               {idx < stages.length - 1 && (
                 <ArrowRight size={10} color={isSelected ? '#F8FAFC' : '#38BDF8'} style={{ position: 'absolute', right: '4px', top: '8px' }} />
               )}
@@ -254,7 +256,7 @@ export const PassengerJourneyMap: React.FC<{
             whiteSpace: 'nowrap',
           }}
         >
-          İyileştirmeyi Simüle Et
+          {t('ui.simulateImprovementBtn')}
         </button>
       </div>
     </section>

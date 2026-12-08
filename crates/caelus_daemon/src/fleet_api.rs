@@ -14,7 +14,9 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
-use caelus_glb_forge::glb_usd_export::{pack_openusd_binary_usdc, OPENUSD_STREAM_CONTAINER_ID};
+use caelus_glb_forge::glb_usd_export::{
+    pack_openusd_usdz_package, OPENUSD_PRIMARY_FORMAT_ID, OPENUSD_STREAM_CONTAINER_ID,
+};
 use caelus_glb_forge::hardware_dispatch::detect_hardware_capabilities;
 use caelus_glb_forge::silhouette_matting::HomographyQuad;
 use caelus_glb_forge::{forge_vessel_glb_and_usd, ForgeVesselRequest};
@@ -410,7 +412,9 @@ pub async fn forge_glb_handler(
             "glbSizeBytes": forged.glb_bytes.len(),
             "glbSourceMode": forged.glb_source_mode,
             "openUsdUsda": forged.open_usd_usda,
+            "openUsdUsdzBase64": forged.open_usd_usdz.as_deref().map(base64_encode),
             "openUsdSha256": forged.open_usd_sha256,
+            "openUsdPrimaryFormat": OPENUSD_PRIMARY_FORMAT_ID,
             "openUsdContainerFormat": OPENUSD_STREAM_CONTAINER_ID,
             "provenance": forged.provenance,
             "telemetry": forged.telemetry,
@@ -591,24 +595,33 @@ pub async fn get_vessel_model_asset_handler(
             Err(e) => json_err(StatusCode::NOT_FOUND, e.to_string()),
         };
     }
-    if let Some(imo_s) = asset.strip_suffix(".usdc") {
+    if let Some(imo_s) = asset
+        .strip_suffix(".usdz")
+        .or_else(|| asset.strip_suffix(".usdc"))
+    {
         let Ok(imo) = imo_s.parse::<u32>() else {
             return json_err(StatusCode::BAD_REQUEST, "INVALID_IMO_ASSET");
         };
+        let glb_opt = vault.read_sealed_glb(imo).ok();
         return match vault.read_sealed_usda(imo) {
             Ok(usda_bytes) => {
                 let usda_str = String::from_utf8_lossy(&usda_bytes);
-                let usdc_bytes = pack_openusd_binary_usdc(&usda_str);
+                let usdz_bytes = match glb_opt {
+                    Some(ref glb) => {
+                        pack_openusd_usdz_package(&usda_str, &[("geometry/hull.glb", glb)])
+                    }
+                    None => pack_openusd_usdz_package(&usda_str, &[]),
+                };
                 (
                     StatusCode::OK,
                     [
-                        (header::CONTENT_TYPE, "model/vnd.usd+zip"),
+                        (header::CONTENT_TYPE, "model/vnd.usdz+zip"),
                         (
                             header::HeaderName::from_static("x-caelus-usd-container"),
                             OPENUSD_STREAM_CONTAINER_ID,
                         ),
                     ],
-                    usdc_bytes,
+                    usdz_bytes,
                 )
                     .into_response()
             }

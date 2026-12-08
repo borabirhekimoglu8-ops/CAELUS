@@ -3,7 +3,7 @@ import {
   searchCheckedNotebookDocsOrama,
   type QuadCoreEvaluationBundle,
 } from '../core/deterministicQuadEngine';
-import { isStaticProductionHost, markStaticHtmlHostDetected } from '../lib/safeJsonFetch';
+import { markStaticHtmlHostDetected } from '../lib/safeJsonFetch';
 import {
   getPortByUnlocode,
   VERIFIED_MARITIME_PORTS,
@@ -47,7 +47,11 @@ export type DualBrainToolName =
   | 'query_watchlist'
   | 'query_notebook';
 
-export type TranslatorEngineKind = 'ollama_slm' | 'llamacpp_slm' | 'deterministic_resolver';
+export type TranslatorEngineKind =
+  | 'ollama_slm'
+  | 'llamacpp_slm'
+  | 'cloudflare_edge'
+  | 'deterministic_resolver';
 
 export interface DualBrainToolCall {
   toolName: DualBrainToolName;
@@ -185,14 +189,18 @@ function extractClassSociety(query: string): ClassificationSocietyId | undefined
   return undefined;
 }
 
-let cachedSlmProbe: { checked: boolean; engine: 'ollama' | 'llamacpp' | 'deterministic_fallback'; modelName: string | null } = {
+let cachedSlmProbe: {
+  checked: boolean;
+  engine: 'ollama' | 'llamacpp' | 'cloudflare_edge' | 'deterministic_fallback';
+  modelName: string | null;
+} = {
   checked: false,
   engine: 'deterministic_fallback',
   modelName: null,
 };
 
 export async function probeLocalSlmTranslator(): Promise<{
-  engine: 'ollama' | 'llamacpp' | 'deterministic_fallback';
+  engine: 'ollama' | 'llamacpp' | 'cloudflare_edge' | 'deterministic_fallback';
   modelName: string | null;
 }> {
   if (cachedSlmProbe.checked) {
@@ -200,15 +208,14 @@ export async function probeLocalSlmTranslator(): Promise<{
   }
   if (
     typeof window === 'undefined' ||
-    (typeof process !== 'undefined' && (process as any).env?.VITEST) ||
-    isStaticProductionHost()
+    (typeof process !== 'undefined' && (process as any).env?.VITEST)
   ) {
     cachedSlmProbe = { checked: true, engine: 'deterministic_fallback', modelName: null };
     return { engine: 'deterministic_fallback', modelName: null };
   }
   try {
     const ctrl = new AbortController();
-    const timer = window.setTimeout(() => ctrl.abort(), 500);
+    const timer = window.setTimeout(() => ctrl.abort(), 600);
     const resp = await fetch('/api/slm-status', { signal: ctrl.signal });
     window.clearTimeout(timer);
     const ct = (resp.headers?.get?.('content-type') || '').toLowerCase();
@@ -216,7 +223,11 @@ export async function probeLocalSlmTranslator(): Promise<{
       markStaticHtmlHostDetected();
     } else if (resp.ok && (!ct || ct.includes('json'))) {
       const data = await resp.json();
-      if (data?.engine === 'ollama' || data?.engine === 'llamacpp') {
+      if (
+        data?.engine === 'ollama' ||
+        data?.engine === 'llamacpp' ||
+        data?.engine === 'cloudflare_edge'
+      ) {
         cachedSlmProbe = {
           checked: true,
           engine: data.engine,
@@ -450,7 +461,9 @@ export async function translateNaturalLanguageToToolCall(
   const probe = await probeLocalSlmTranslator();
   if (
     deterministic.confidence < 0.95 &&
-    (probe.engine === 'ollama' || probe.engine === 'llamacpp') &&
+    (probe.engine === 'ollama' ||
+      probe.engine === 'llamacpp' ||
+      probe.engine === 'cloudflare_edge') &&
     typeof window !== 'undefined'
   ) {
     try {
@@ -458,6 +471,7 @@ export async function translateNaturalLanguageToToolCall(
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          mode: 'tool_call',
           query,
           engine: probe.engine,
           model: probe.modelName,
@@ -469,11 +483,17 @@ export async function translateNaturalLanguageToToolCall(
         const data = !ct.includes('text/html') && (!ct || ct.includes('json')) ? await resp.json() : null;
         const candidate = data?.toolCall;
         if (candidate && VALID_TOOL_NAMES.has(candidate.toolName)) {
+          const resolvedEngine: TranslatorEngineKind =
+            data.engine === 'llamacpp_slm'
+              ? 'llamacpp_slm'
+              : data.engine === 'ollama_slm'
+                ? 'ollama_slm'
+                : 'cloudflare_edge';
           return {
             toolName: candidate.toolName as DualBrainToolName,
             args: typeof candidate.args === 'object' && candidate.args ? candidate.args : {},
-            translatorEngine: data.engine === 'llamacpp_slm' ? 'llamacpp_slm' : 'ollama_slm',
-            translatorModelLabel: `Yerel Dil Çevirmeni (${data.model || 'SLM'})`,
+            translatorEngine: resolvedEngine,
+            translatorModelLabel: `Dil Çevirmeni (${data.model || resolvedEngine})`,
             confidence: 0.94,
           };
         }

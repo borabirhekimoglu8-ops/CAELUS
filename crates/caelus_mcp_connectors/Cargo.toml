@@ -1,0 +1,52 @@
+[package]
+name = "caelus_mcp_connectors"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "CAELUS OS Zero-Internet JSON-RPC 2.0 MCP Connector Suite (8 stdio/loopback binaries with Z3 + Glass-Wall mutation guards)"
+
+[[bin]]
+name = "caelus-mcp-anytype"
+path = "src/bin/caelus-mcp-anytype.rs"
+
+[[bin]]
+name = "caelus-mcp-github"
+path = "src/bin/caelus-mcp-github.rs"
+
+[[bin]]
+name = "caelus-mcp-workspace"
+path = "src/bin/caelus-mcp-workspace.rs"
+
+[[bin]]
+name = "caelus-mcp-local-graph"
+path = "src/bin/caelus-mcp-local-graph.rs"
+
+[[bin]]
+name = "caelus-mcp-nmea"
+path = "src/bin/caelus-mcp-nmea.rs"
+
+[[bin]]
+name = "caelus-mcp-atlas"
+path = "src/bin/caelus-mcp-atlas.rs"
+
+[[bin]]
+name = "caelus-mcp-compliance"
+path = "src/bin/caelus-mcp-compliance.rs"
+
+[[bin]]
+name = "caelus-mcp-class-pi"
+path = "src/bin/caelus-mcp-class-pi.rs"
+
+[dependencies]
+caelus_core = { path = "../caelus_core" }
+caelus_hybrid_db = { path = "../caelus_hybrid_db" }
+caelus_ingest = { path = "../caelus_ingest" }
+caelus_spark_gate = { path = "../caelus_spark_gate" }
+caelus_vault = { path = "../caelus_vault" }
+chrono.workspace = true
+hex.workspace = true
+rkyv.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+uuid.workspace = true

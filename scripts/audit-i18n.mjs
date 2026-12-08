@@ -13,15 +13,14 @@ import path from 'node:path';
 import ts from 'typescript';
 
 const LOCALES_DIR = path.resolve(process.cwd(), 'src/locales');
+const FTL_LOCALES_DIR = path.resolve(process.cwd(), 'src/i18n/locales');
 const STRICT_AST_DIRS = [
-  path.resolve(process.cwd(), 'src/components/agency'),
   path.resolve(process.cwd(), 'src/screens'),
+  path.resolve(process.cwd(), 'src/components'),
+  path.resolve(process.cwd(), 'src/views'),
+  path.resolve(process.cwd(), 'src/ui'),
 ];
-const STRICT_AST_FILES = [
-  path.resolve(process.cwd(), 'src/components/WorldMonitorTab.tsx'),
-  path.resolve(process.cwd(), 'src/components/GBrainCorporateTab.tsx'),
-  path.resolve(process.cwd(), 'src/components/FloatingVoiceAssistant.tsx'),
-];
+const STRICT_AST_FILES = [];
 
 function walkTsxFiles(dir, out = []) {
   if (!fs.existsSync(dir)) return out;
@@ -107,9 +106,48 @@ for (const [file, keySet] of maps.entries()) {
   }
 }
 
+// Verify 100% key parity across Project Fluent (.ftl) locale files
+let ftlCount = 0;
+let ftlBaseSize = 0;
+if (fs.existsSync(FTL_LOCALES_DIR)) {
+  const ftlFiles = fs.readdirSync(FTL_LOCALES_DIR).filter((f) => f.endsWith('.ftl')).sort();
+  ftlCount = ftlFiles.length;
+  const ftlMaps = new Map();
+  for (const f of ftlFiles) {
+    const raw = fs.readFileSync(path.join(FTL_LOCALES_DIR, f), 'utf-8');
+    const keys = new Set();
+    for (const line of raw.split(/\r?\n/)) {
+      const m = line.match(/^([a-zA-Z0-9_-]+)\s*=(.*)$/);
+      if (m) {
+        keys.add(m[1]);
+      }
+    }
+    ftlMaps.set(f, keys);
+  }
+  if (ftlFiles.length >= 2) {
+    const [baseFtl, baseFtlSet] = [...ftlMaps.entries()][0];
+    ftlBaseSize = baseFtlSet.size;
+    for (const [f, set] of ftlMaps.entries()) {
+      if (f === baseFtl) continue;
+      for (const k of baseFtlSet) {
+        if (!set.has(k)) {
+          console.error(`[FTL_MISSING] ${f} is missing message id: ${k}`);
+          failures++;
+        }
+      }
+      for (const k of set) {
+        if (!baseFtlSet.has(k)) {
+          console.error(`[FTL_EXTRA] ${f} has extra message id not in ${baseFtl}: ${k}`);
+          failures++;
+        }
+      }
+    }
+  }
+}
+
 // TypeScript AST scan on zero-leak strict components for untranslated JSX / attribute strings
 const STRICT_ATTRS = new Set(['title', 'placeholder', 'aria-label']);
-const ALLOWED_RAW_SYMBOLS = /^[\s—–\-•·:/|,().%0-9#+€₺×→≈★●○★]+$/;
+const ALLOWED_RAW_SYMBOLS = /^[\s—–\-•·:/|,().%0-9#+€₺×→≈★●○■−↔…‹›[\]]+$/;
 
 function collectTsxViolations(absPath) {
   const src = fs.readFileSync(absPath, 'utf-8');
@@ -180,5 +218,5 @@ if (failures > 0) {
 }
 
 console.log(
-  `[audit-i18n] PASSED: ${files.length} locale files verified with 100% key parity (${baseSet.size} keys) & ${astFilesChecked} strict TSX AST files clean. (Legacy non-strict TSX: ${legacyHitsTotal} hits across ${legacyFilesWithHits} files)`
+  `[audit-i18n] PASSED: ${files.length} JSON locale files (${baseSet.size} keys) & ${ftlCount} FTL locale files (${ftlBaseSize} messages) verified with 100% parity; ${astFilesChecked} strict TSX AST files across src/{screens,components,views,ui} clean. (Other TSX: ${legacyHitsTotal} hits across ${legacyFilesWithHits} files)`
 );

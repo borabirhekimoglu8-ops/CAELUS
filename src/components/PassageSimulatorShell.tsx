@@ -45,6 +45,7 @@ import {
   type Wave2MapLayerFlags,
 } from './TacticalPhysicsOverlaysDrawer';
 import {
+  enrichSpatialIntentWithDaemon,
   evaluateNaturalLanguageSpatialQuery,
   type EphemeralSpatialLayerRecord,
   type ParsedSpatialIntentOutcome,
@@ -117,6 +118,7 @@ interface PassageSimulatorShellProps {
   visionCtx?: VisionModulesContextData;
   bridgeInspectorOpen?: boolean;
   onToggleBridgeInspector?: () => void;
+  onToggleCommandShell?: () => void;
 }
 
 export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
@@ -148,6 +150,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
   visionCtx,
   bridgeInspectorOpen: controlledBridgeInspector,
   onToggleBridgeInspector,
+  onToggleCommandShell,
 }) => {
   const { t, tf } = useI18n();
   const [internalBridgeInspector, setInternalBridgeInspector] = useState<boolean>(false);
@@ -235,6 +238,15 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
       },
     });
     setLastSpatialOutcome(outcome);
+    void enrichSpatialIntentWithDaemon(outcome, {
+      query,
+      corridorCode: `${route.origin.unlocode}-${route.destination.unlocode}`,
+      vesselImo: selectedVessel?.imo ?? null,
+    }).then((enriched) => {
+      if (enriched !== outcome) {
+        setLastSpatialOutcome(enriched);
+      }
+    });
     if (typeof outcome.nextVoyageProgress === 'number') {
       setVoyageProgress(outcome.nextVoyageProgress);
     }
@@ -371,8 +383,8 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               data-testid="rail-btn-route_safety"
               className={`caelus-rail-btn ${activeDrawer === 'route_safety' ? 'active' : ''}`}
               onClick={() => toggleDrawer('route_safety')}
-              title="Rota Emniyeti ve Hız Optimizasyonu"
-              aria-label="Rota Emniyeti ve Hız Optimizasyonu"
+              title={t('ui.routeSafetySpeedTitle')}
+              aria-label={t('ui.routeSafetySpeedTitle')}
             >
               <Compass size={18} />
             </button>
@@ -382,8 +394,8 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               data-testid="rail-btn-notebook"
               className={`caelus-rail-btn ${activeDrawer === 'notebook' ? 'active' : ''}`}
               onClick={() => toggleDrawer('notebook')}
-              title="Yerel Bilgi Defteri"
-              aria-label="Yerel Bilgi Defteri"
+              title={t('ui.localKnowledgeNotebook')}
+              aria-label={t('ui.localKnowledgeNotebook')}
             >
               <BookOpen size={18} />
             </button>
@@ -393,8 +405,8 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               data-testid="rail-btn-agents_competitors"
               className={`caelus-rail-btn ${activeDrawer === 'agents_competitors' ? 'active' : ''}`}
               onClick={() => toggleDrawer('agents_competitors')}
-              title="Yerel Liman Acenteleri ve Rakipler"
-              aria-label="Yerel Liman Acenteleri ve Rakipler"
+              title={t('ui.localPortAgentsComp')}
+              aria-label={t('ui.localPortAgentsComp')}
             >
               <Building2 size={18} />
             </button>
@@ -404,8 +416,8 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               data-testid="rail-btn-commercial_class"
               className={`caelus-rail-btn ${activeDrawer === 'commercial_class' ? 'active' : ''}`}
               onClick={() => toggleDrawer('commercial_class')}
-              title="6 Kanallı Satış ve Klas Bakım Modeli"
-              aria-label="6 Kanallı Satış ve Klas Bakım Modeli"
+              title={t('ui.sixChannelSalesClass')}
+              aria-label={t('ui.sixChannelSalesClass')}
             >
               <TrendingUp size={18} />
             </button>
@@ -415,8 +427,8 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               data-testid="rail-btn-executive_report"
               className={`caelus-rail-btn ${activeDrawer === 'executive_report' ? 'active' : ''}`}
               onClick={() => toggleDrawer('executive_report')}
-              title="Yönetici Nihai Fizibilite Raporu"
-              aria-label="Yönetici Nihai Fizibilite Raporu"
+              title={t('ui.execFinalFeasibilityTitle')}
+              aria-label={t('ui.execFinalFeasibilityTitle')}
             >
               <FileSpreadsheet size={18} />
             </button>
@@ -428,8 +440,8 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               data-testid="rail-btn-deck_logbook"
               className={`caelus-rail-btn ${activeDrawer === 'deck_logbook' ? 'active' : ''}`}
               onClick={() => toggleDrawer('deck_logbook')}
-              title="Çevrimdışı Sesli Seyir & Olay Defteri"
-              aria-label="Çevrimdışı Sesli Seyir ve Olay Defteri"
+              title={t('ui.offlineVoiceDeckLogAmp')}
+              aria-label={t('ui.offlineVoiceDeckLogAnd')}
             >
               <ClipboardList size={18} />
             </button>
@@ -484,7 +496,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                 className={`caelus-rail-btn ${watchlistVisible ? 'active' : ''}`}
                 onClick={onToggleWatchlist}
                 title={`Proaktif Anomali ve Rakip İzleme (${watchlistCount})`}
-                aria-label="Proaktif Koridor İzleme Alarmları"
+                aria-label={t('ui.proactiveWatchlistAlerts')}
               >
                 <Bell size={16} />
                 {watchlistCount > 0 && (
@@ -525,8 +537,8 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                   return next;
                 });
               }}
-              title="3B Fizik ve Coğrafi Taktik Katmanlar"
-              aria-label="3B Fizik ve Coğrafi Taktik Katmanlar"
+              title={t('ui.tacticalPhysicsLayers')}
+              aria-label={t('ui.tacticalPhysicsLayers')}
             >
               <Layers size={16} />
             </button>
@@ -537,7 +549,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               className={`caelus-rail-btn ${bridgeLighting === 'night' ? 'active' : ''}`}
               onClick={cycleBridgeLighting}
               title={`Köprüüstü Aydınlatma: ${ECDIS_BRIDGE_PALETTES[bridgeLighting].labelTr}`}
-              aria-label="Köprüüstü Aydınlatma Modu"
+              aria-label={t('ui.bridgeLightingModeAria')}
             >
               {bridgeLighting === 'night' ? (
                 <Moon size={16} />
@@ -553,8 +565,8 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               data-testid="rail-btn-wind-particles"
               className={`caelus-rail-btn ${showWindParticles ? 'active' : ''}`}
               onClick={() => setShowWindParticles((v) => !v)}
-              title="Canlı Rüzgâr ve Dalga Akışı"
-              aria-label="Canlı Rüzgâr ve Dalga Akışı"
+              title={t('ui.liveWindWaveFlow')}
+              aria-label={t('ui.liveWindWaveFlow')}
             >
               <Wind size={16} />
             </button>
@@ -563,8 +575,8 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               type="button"
               className={`caelus-rail-btn ${showPortDensity ? 'active' : ''}`}
               onClick={() => setShowPortDensity((v) => !v)}
-              title="Liman Yoğunluk Isı Haritası"
-              aria-label="Liman Yoğunluk Isı Haritası"
+              title={t('ui.portDensityHeatmap')}
+              aria-label={t('ui.portDensityHeatmap')}
             >
               <Flame size={16} />
             </button>
@@ -592,7 +604,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               </div>
               <div className="caelus-drawer-route">
                 {route.origin.name} ({route.origin.unlocode}) → {route.destination.name} (
-                {route.destination.unlocode}) • {route.totalDistanceNm} NM
+                {route.destination.unlocode}) • {route.totalDistanceNm} {t('ui.unitNm')}
               </div>
             </div>
             <button
@@ -603,7 +615,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                 setTacticalLayersDrawerOpen(false);
                 setActiveDrawer(null);
               }}
-              aria-label="Çekmeceyi kapat"
+              aria-label={t('ui.closeDrawerAria')}
             >
               <X size={15} />
             </button>
@@ -649,10 +661,10 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               ) : (
                 <div style={{ fontSize: '13px', color: 'var(--text-primary)', lineHeight: 1.6 }}>
                   <div>
-                    <strong>Deniz Mesafesi:</strong> {route.totalDistanceNm} deniz mili
+                    <strong>{t('ui.seaDistanceLabel')}</strong> {route.totalDistanceNm} {t('ui.nauticalMilesLower')}
                   </div>
                   <div>
-                    <strong>En Düşük Kanal Derinliği:</strong> {route.minChannelDepthMeters} m
+                    <strong>{t('ui.minChannelDepthLabel')}</strong> {route.minChannelDepthMeters} {t('ui.unitMeter')}
                   </div>
                 </div>
               )}
@@ -682,7 +694,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               color: '#F8FAFC',
             }}
           >
-            Zen Modundan Çık (Esc)
+            {t('ui.exitZenModeEsc')}
           </button>
         )}
         {/* Sağ Üst: Tek Temiz Kontrol Kümesi */}
@@ -697,7 +709,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                 type="button"
                 data-testid="active-speed-override-pill"
                 onClick={onClearSpeedOverride}
-                title="Sesli/komut hız ayarını sıfırla"
+                title={t('ui.resetVoiceSpeedTitle')}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
@@ -715,14 +727,14 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                 }}
               >
                 <Gauge size={12} />
-                <span>{speedOverrideKnots} kn</span>
+                <span>{speedOverrideKnots} {t('ui.unitKn')}</span>
                 <X size={11} />
               </button>
             )}
 
             <div
               role="group"
-              aria-label="Sahne Görünüm Modu"
+              aria-label={t('ui.sceneViewModeAria')}
               data-testid="scene-mode-switch"
               className="caelus-mode-switch"
             >
@@ -750,6 +762,26 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               forceOpen={forceVesselPrompt}
               onCloseForceOpen={() => setForceVesselPrompt(false)}
             />
+
+            {onToggleCommandShell && (
+              <button
+                type="button"
+                data-testid="toggle-command-shell-btn"
+                onClick={onToggleCommandShell}
+                className="caelus-btn-ghost"
+                style={{
+                  height: '36px',
+                  padding: '0 9px',
+                  fontSize: '11px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <span>{t('ui.ecdisShellBtn')}</span>
+              </button>
+            )}
 
             {visionCtx && (
               <button
@@ -793,7 +825,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                   letterSpacing: '0.1em',
                 }}
               >
-                3B SAHNE YÜKLENİYOR...
+                {t('ui.loading3dSceneCaps')}
               </div>
             }
           >

@@ -8,6 +8,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { Lock, Send, ShieldCheck } from 'lucide-react';
+import { useI18n } from '../../i18n';
 
 export interface FlashYieldInput {
   corridorLabel: string;
@@ -101,6 +102,7 @@ export function evaluateFlashYieldRecovery(input: FlashYieldInput): FlashYieldOf
 }
 
 export const FlashYieldEngine: React.FC = () => {
+  const { t } = useI18n();
   const [hoursLeft, setHoursLeft] = useState(12);
   const [bookedSeats, setBookedSeats] = useState(205);
   const [rackFare, setRackFare] = useState(38);
@@ -144,10 +146,10 @@ export const FlashYieldEngine: React.FC = () => {
           <Lock size={18} color="#38BDF8" />
           <div>
             <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
-              Otomatik “Boş Koltuk Kurtarma” (Taban Marj Kilitli)
+              {t('ui.flashYieldTitle')}
             </h3>
             <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
-              Kalkışa 6–24 saat kala marj kilidini bozmadan B2B/VIP kapalı devre kurtarma teklifi
+              {t('ui.flashYieldSubtitle')}
             </div>
           </div>
         </div>
@@ -166,46 +168,46 @@ export const FlashYieldEngine: React.FC = () => {
             fontWeight: 700,
           }}
         >
-          <ShieldCheck size={13} /> Taban Kilit: {plan.hardFloorFareEur.toFixed(2)} €
+          <ShieldCheck size={13} /> {t('ui.floorLockLabel')} {plan.hardFloorFareEur.toFixed(2)} €
         </span>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', fontSize: '11px', color: '#CBD5E1' }}>
         <label>
-          Kalan Süre: <strong style={{ color: '#F1F5F9' }}>{hoursLeft} saat</strong>
+          {t('ui.timeRemainingLabel')} <strong style={{ color: '#F1F5F9' }}>{hoursLeft} {t('ui.hoursLowerUnit')}</strong>
           <input type="range" min={4} max={30} value={hoursLeft} onChange={(e) => setHoursLeft(Number(e.target.value))} style={{ width: '100%', accentColor: '#38BDF8' }} />
         </label>
         <label>
-          Mevcut Satış: <strong style={{ color: '#F1F5F9' }}>{bookedSeats} / 449</strong>
+          {t('ui.currentSalesLabel')} <strong style={{ color: '#F1F5F9' }}>{bookedSeats} / 449</strong>
           <input type="range" min={80} max={420} value={bookedSeats} onChange={(e) => setBookedSeats(Number(e.target.value))} style={{ width: '100%', accentColor: '#38BDF8' }} />
         </label>
         <label>
-          Liste Fiyatı: <strong style={{ color: '#F1F5F9' }}>{rackFare} €</strong>
+          {t('ui.listPriceLabel')} <strong style={{ color: '#F1F5F9' }}>{rackFare} €</strong>
           <input type="range" min={26} max={56} value={rackFare} onChange={(e) => setRackFare(Number(e.target.value))} style={{ width: '100%', accentColor: '#38BDF8' }} />
         </label>
         <label>
-          Asgari Net Marj: <strong style={{ color: '#F1F5F9' }}>{minMargin} €</strong>
+          {t('ui.minNetMarginLabel')} <strong style={{ color: '#F1F5F9' }}>{minMargin} €</strong>
           <input type="range" min={8} max={24} value={minMargin} onChange={(e) => setMinMargin(Number(e.target.value))} style={{ width: '100%', accentColor: '#38BDF8' }} />
         </label>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
         <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '10px', borderRadius: '7px', borderTop: '3px solid #38BDF8' }}>
-          <div style={{ fontSize: '11px', color: '#94A3B8' }}>Önerilen Kapalı Devre Fiyat</div>
+          <div style={{ fontSize: '11px', color: '#94A3B8' }}>{t('ui.recommendedClosedPrice')}</div>
           <div data-testid="flash-proposed-fare" style={{ fontSize: '19px', fontWeight: 700, color: '#F1F5F9', marginTop: '3px' }}>
             {plan.proposedFlashFareEur.toFixed(2)} €
           </div>
-          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>Koltuk başı net katkı: +{plan.netContributionPerSeatEur.toFixed(2)} €</div>
+          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>{t('ui.netContribPerSeat')}{plan.netContributionPerSeatEur.toFixed(2)} €</div>
         </div>
         <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '10px', borderRadius: '7px', borderTop: '3px solid #6366F1' }}>
-          <div style={{ fontSize: '11px', color: '#94A3B8' }}>Açılacak B2B Kontenjanı</div>
+          <div style={{ fontSize: '11px', color: '#94A3B8' }}>{t('ui.b2bAllotmentToOpen')}</div>
           <div style={{ fontSize: '19px', fontWeight: 700, color: '#38BDF8', marginTop: '3px' }}>
-            {plan.recommendedFlashAllotmentSeats} Koltuk
+            {plan.recommendedFlashAllotmentSeats} {t('ui.seatsTitleUnit')}
           </div>
-          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>Mevcut doluluk: %{plan.currentLoadPct}</div>
+          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>{t('ui.currentOccupancyPct')}{plan.currentLoadPct}</div>
         </div>
         <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '10px', borderRadius: '7px', borderTop: '3px solid #34D399' }}>
-          <div style={{ fontSize: '11px', color: '#94A3B8' }}>Kurtarılacak Gelir</div>
+          <div style={{ fontSize: '11px', color: '#94A3B8' }}>{t('ui.recoverableRevenue')}</div>
           <div style={{ fontSize: '19px', fontWeight: 700, color: '#34D399', marginTop: '3px' }}>
             +{plan.expectedRecoveredRevenueEur.toLocaleString('tr-TR')} €
           </div>
@@ -237,7 +239,7 @@ export const FlashYieldEngine: React.FC = () => {
             whiteSpace: 'nowrap',
           }}
         >
-          <Send size={12} /> Teklifi Hazırla
+          <Send size={12} /> {t('ui.prepareOfferBtn')}
         </button>
       </div>
       {sentNotice && <div style={{ fontSize: '11px', color: '#34D399' }}>{sentNotice}</div>}

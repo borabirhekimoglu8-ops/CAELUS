@@ -5,6 +5,8 @@
  */
 import { useSyncExternalStore } from "react";
 import { sha256HexSync } from "../core/provenance";
+import { CAELUS_DAEMON_ORIGIN, resolveDaemonAuthHeaders } from "../core/daemonBridgeClient";
+import { carbonDaemonStore } from "./carbonDaemonStore";
 
 export interface M38ContractRecord {
   readonly filename: string;
@@ -243,6 +245,99 @@ export const offlineInboxStore = {
   clearM45VoyageCsv() {
     inboxState = { ...inboxState, m45Variance: null, m45ErrorKey: null };
     notifyInbox();
+  },
+  async syncM38FromDaemon(opts?: {
+    forceDaemonProbe?: boolean;
+    daemonOrigin?: string;
+    exportMode?: "EXECUTIVE_FULL" | "AUTHORITY_TECHNICAL";
+  }): Promise<{ ok: boolean; count: number }> {
+    if (
+      typeof fetch !== "function" ||
+      (!opts?.forceDaemonProbe && !carbonDaemonStore.getState().connected)
+    ) {
+      return { ok: false, count: 0 };
+    }
+    try {
+      const origin = opts?.daemonOrigin ?? CAELUS_DAEMON_ORIGIN;
+      const qs = opts?.exportMode ? `?export_mode=${encodeURIComponent(opts.exportMode)}` : "";
+      const res = await fetch(`${origin}/api/v1/inbox/m38${qs}`, {
+        method: "GET",
+        headers: resolveDaemonAuthHeaders(),
+        cache: "no-store",
+      });
+      if (!res.ok) return { ok: false, count: 0 };
+      const ct = (res.headers.get("content-type") || "").toLowerCase();
+      if (!ct.includes("json")) return { ok: false, count: 0 };
+      const data = (await res.json()) as {
+        contracts?: Array<Record<string, unknown>> | null;
+      };
+      const items = Array.isArray(data.contracts) ? data.contracts : [];
+      if (items.length === 0) return { ok: true, count: 0 };
+      const first = items[0];
+      const syntheticPayload = JSON.stringify({
+        agencyName: first.agency_name ?? first.agencyName ?? "CARBON Inbox Agency",
+        contractId: first.contract_id ?? first.contractId ?? "M38-DAEMON",
+        expiryDateIso: first.expiry_date_iso ?? first.expiryDateIso ?? first.expiry_date ?? "",
+        slaNoticeDays: first.sla_notice_days ?? first.slaNoticeDays ?? 30,
+      });
+      const parsed = parseAgencyContractPayload(
+        String(first.source_file ?? first.filename ?? "daemon_inbox_m38.json"),
+        syntheticPayload
+      );
+      if (parsed.ok) {
+        inboxState = { ...inboxState, m38Contract: parsed.record, m38ErrorKey: null };
+        notifyInbox();
+      }
+      return { ok: true, count: items.length };
+    } catch {
+      return { ok: false, count: 0 };
+    }
+  },
+  async syncM45FromDaemon(opts?: {
+    forceDaemonProbe?: boolean;
+    daemonOrigin?: string;
+  }): Promise<{ ok: boolean; count: number }> {
+    if (
+      typeof fetch !== "function" ||
+      (!opts?.forceDaemonProbe && !carbonDaemonStore.getState().connected)
+    ) {
+      return { ok: false, count: 0 };
+    }
+    try {
+      const origin = opts?.daemonOrigin ?? CAELUS_DAEMON_ORIGIN;
+      const res = await fetch(`${origin}/api/v1/inbox/m45`, {
+        method: "GET",
+        headers: resolveDaemonAuthHeaders(),
+        cache: "no-store",
+      });
+      if (!res.ok) return { ok: false, count: 0 };
+      const ct = (res.headers.get("content-type") || "").toLowerCase();
+      if (!ct.includes("json")) return { ok: false, count: 0 };
+      const data = (await res.json()) as {
+        rows?: Array<Record<string, unknown>> | null;
+      };
+      const rows = Array.isArray(data.rows) ? data.rows : [];
+      if (rows.length === 0) return { ok: true, count: 0 };
+      const csvLines = ["voyage,planned,actual"];
+      rows.forEach((r, idx) => {
+        const id = String(r.voyage_id ?? r.corridor_code ?? `V${idx + 1}`).replace(/,/g, " ");
+        const planned = Number(r.planned_duration_min ?? r.planned ?? 0);
+        const actual = Number(r.actual_duration_min ?? r.actual ?? 0);
+        if (Number.isFinite(planned) && planned > 0 && Number.isFinite(actual)) {
+          csvLines.push(`${id},${planned},${actual}`);
+        }
+      });
+      if (csvLines.length > 1) {
+        const parsed = parseActualVoyageCsvPayload("daemon_inbox_m45.csv", csvLines.join("\n"));
+        if (parsed.ok) {
+          inboxState = { ...inboxState, m45Variance: parsed.record, m45ErrorKey: null };
+          notifyInbox();
+        }
+      }
+      return { ok: true, count: rows.length };
+    } catch {
+      return { ok: false, count: 0 };
+    }
   },
   resetAll() {
     inboxState = { ...INITIAL_INBOX_STATE };

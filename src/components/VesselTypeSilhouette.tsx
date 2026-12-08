@@ -1,5 +1,6 @@
 import React from 'react';
 import type { VesselHullCategory } from '../contracts';
+import { useI18n } from '../i18n';
 
 interface VesselTypeSilhouetteProps {
   hullType: VesselHullCategory;
@@ -18,6 +19,7 @@ export const VesselTypeSilhouette: React.FC<VesselTypeSilhouetteProps> = ({
   name,
   compact = false,
 }) => {
+  const { t } = useI18n();
   const renderHullPath = () => {
     switch (hullType) {
       case 'container_ulcv':
@@ -129,7 +131,7 @@ export const VesselTypeSilhouette: React.FC<VesselTypeSilhouetteProps> = ({
             fontSize="8.5"
             fontFamily="JetBrains Mono, monospace"
           >
-            TECHNICAL SILHOUETTE · IMO {imo}
+            {t('ui.techSilhouetteImo')} {imo}
           </text>
         )}
       </svg>

@@ -8,6 +8,7 @@
 
 import { z } from 'zod';
 import { CAELUS_DAEMON_ORIGIN, resolveDaemonAuthHeaders } from '../core/daemonBridgeClient';
+import { carbonDaemonStore } from '../modules/carbonDaemonStore';
 
 export type AgencyServiceCode =
   | 'PORT_AGENCY'
@@ -187,6 +188,9 @@ function resolveDaemonBaseUrl(baseOrigin?: string): string {
     !/jsdom/i.test(navigator.userAgent || '') &&
     /^https?:$/i.test(window.location?.protocol || '');
   if (isRealBrowser) {
+    if (!carbonDaemonStore.getState().connected) {
+      return '';
+    }
     const host = (window.location?.hostname || '').toLowerCase();
     if (host === 'localhost' || host === '127.0.0.1' || host === '[::1]') {
       return '';

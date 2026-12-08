@@ -43,6 +43,8 @@ logs/
 /data/caelus_kuzu_ontology*
 /data/parquet_cold/
 /data/parquet_snapshots/
+/data/.keystore/
+/data/daemon_session.token
 /fonts/
 
 .caelus_quarantine/

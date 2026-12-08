@@ -7,6 +7,7 @@
 
 import React, { useMemo, useState } from 'react';
 import { Grid3X3 } from 'lucide-react';
+import { useI18n } from '../../i18n';
 
 export interface DeckYieldZone {
   id: string;
@@ -81,6 +82,7 @@ function heatBorderColor(occPct: number): string {
 export const DeckYieldHeatmap: React.FC<{
   initialZones?: readonly DeckYieldZone[];
 }> = ({ initialZones = INITIAL_DECK_YIELD_ZONES }) => {
+  const { t } = useI18n();
   const [zones, setZones] = useState<DeckYieldZone[]>([...initialZones]);
   const summary = useMemo(() => computeDeckYieldSummary(zones), [zones]);
 
@@ -119,19 +121,19 @@ export const DeckYieldHeatmap: React.FC<{
           <Grid3X3 size={18} color="#38BDF8" />
           <div>
             <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
-              Koltuk &amp; Araç Güvertesi Gelir Isı Haritası
+              {t('ui.deckYieldTitle')}
             </h3>
             <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
-              Salon ve araç şeritlerinde doluluk ile ek ücret (upsell) gelir optimizasyonu
+              {t('ui.deckYieldSubtitle')}
             </div>
           </div>
         </div>
         <div style={{ textAlign: 'right', fontSize: '11.5px' }}>
           <div data-testid="deck-upsell-total" style={{ color: '#34D399', fontWeight: 700 }}>
-            Ek Ücret Geliri: +{summary.upsellRevenuePerSailingEur.toLocaleString('tr-TR')} € / sefer
+            {t('ui.upsellRevPrefix')}{summary.upsellRevenuePerSailingEur.toLocaleString('tr-TR')} {t('ui.eurPerSailing')}
           </div>
           <div style={{ color: '#CBD5E1' }}>
-            Toplam Sefer Geliri: {summary.totalRevenuePerSailingEur.toLocaleString('tr-TR')} € (Doluluk %{summary.weightedOccupancyPct})
+            {t('ui.totalSailingRevLabel')} {summary.totalRevenuePerSailingEur.toLocaleString('tr-TR')} {t('ui.eurOccupancyOpen')}{summary.weightedOccupancyPct})
           </div>
         </div>
       </div>
@@ -163,7 +165,7 @@ export const DeckYieldHeatmap: React.FC<{
                 </span>
               </div>
               <label style={{ display: 'block', marginTop: '8px', fontSize: '10.5px', color: '#94A3B8' }}>
-                Ek Ücret: <strong style={{ color: '#F1F5F9' }}>+{z.upsellFeeEur} €</strong> (+{upsellRev.toLocaleString('tr-TR')} €)
+                {t('ui.upsellLabel')} <strong style={{ color: '#F1F5F9' }}>+{z.upsellFeeEur} €</strong> (+{upsellRev.toLocaleString('tr-TR')} €)
                 <input
                   type="range"
                   min={0}

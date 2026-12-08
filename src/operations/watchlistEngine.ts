@@ -1,4 +1,5 @@
 import { AEGEAN_COMPETITORS_2026 } from '../commercial/portAgentsAndCompetitors';
+import { getWarRoomIngestedCompetitors } from '../automation/CompetitorScreenshotParser';
 
 export type WatchlistAlertKind = 'competitor_price_drop' | 'new_ais_vessel' | 'storm_squall';
 
@@ -53,103 +54,162 @@ export const DEFAULT_WATCHED_CORRIDORS: WatchedCorridorRule[] = [
 export interface ObservedAisCorridorTarget {
   vesselName: string;
   imo?: string;
+  mmsi?: string;
   speedKnots: number;
+  sourceLabelTr?: string;
 }
 
+export interface ObservedCompetitorPriceChange {
+  operatorName: string;
+  previousFareEur: number;
+  currentFareEur: number;
+  sourceLabelTr?: string;
+}
+
+export const DEFAULT_STORM_WIND_THRESHOLD_KNOTS = 22;
+export const DEFAULT_STORM_WAVE_THRESHOLD_METERS = 1.75;
+
 /**
- * Proaktif Anomali & Rakip İzleme Motoru (Watchlist Engine)
- * Yalnızca gerçek kullanıcı kasası (`AEGEAN_COMPETITORS_2026` / `localEntityRegistry`) veya
- * dışarıdan beslenen AIS/meteoroloji verisi bulunduğunda alarm üretir (koşulsuz sahte gemi üretmez).
+ * Proaktif Anomali & Rakip İzleme Motoru (Watchlist Engine — Sıfır Sahte Veri / Zero-Fake)
+ *
+ * Yalnızca şu gerçek tetikleyiciler gerçekleştiğinde alarm üretir:
+ *   1) Gerçek yerel kasa fiyat değişimi (tarife yakalayıcıda taban fiyattan düşük gerçek fiyat
+ *      veya dışarıdan bildirilen doğrulanmış `observedCompetitorFare` düşüşü — yapay %12 indirim YOK)
+ *   2) Gerçek AIS / NMEA / daemon hedefi (`observedAisTarget` veya `observedAisTargets` — rakip listesinden sentetik gemi YOK)
+ *   3) Gerçek meteoroloji eşiği aşımı (`windSpeedKnots >= windThresholdKnots` veya `waveHeightMeters >= waveThresholdMeters`)
  */
 export function scanWatchlistAnomalies(params: {
   activeCorridorCode?: string | null;
   watchedCorridors?: WatchedCorridorRule[];
   windSpeedKnots?: number;
   waveHeightMeters?: number;
+  windThresholdKnots?: number;
+  waveThresholdMeters?: number;
+  observedCompetitorFare?: ObservedCompetitorPriceChange | null;
   observedAisTarget?: ObservedAisCorridorTarget | null;
+  observedAisTargets?: ObservedAisCorridorTarget[];
   observedAtLocal?: string;
 }): WatchlistAlert[] {
   const watched = params.watchedCorridors ?? DEFAULT_WATCHED_CORRIDORS;
   const rawFocus = params.activeCorridorCode?.trim();
   if (!rawFocus) return [];
   const focusCode = rawFocus.toUpperCase();
-  const nowTime =
-    params.observedAtLocal ?? new Date().toISOString().slice(11, 16);
+  const nowTime = params.observedAtLocal ?? new Date().toISOString().slice(11, 16);
 
-  const matchingComp = AEGEAN_COMPETITORS_2026.find((c) => c.corridorKey === focusCode);
-  const corridorLabelTr = matchingComp?.routeLabelTr ?? focusCode;
+  const matchingVaultBase = AEGEAN_COMPETITORS_2026.find((c) => c.corridorKey === focusCode);
+  const matchingIngested = getWarRoomIngestedCompetitors().find(
+    (c) => c.corridorKey === focusCode
+  );
   const corridorRule = watched.find((w) => w.corridorCode === focusCode);
+  const corridorLabelTr =
+    matchingIngested?.routeLabelTr ??
+    matchingVaultBase?.routeLabelTr ??
+    corridorRule?.labelTr ??
+    focusCode;
 
   const alerts: WatchlistAlert[] = [];
 
-  // 1. Rakip Fiyat Düşüşü Anomalisi (yalnız yerel kasada gerçek rakip kaydı varsa)
-  if (matchingComp && (corridorRule?.watchCompetitorPricing ?? true)) {
-    const droppedFare = Math.max(18, Math.round(matchingComp.oneWayAdultEur * 0.88));
-    const dropPct = (
-      ((matchingComp.oneWayAdultEur - droppedFare) / matchingComp.oneWayAdultEur) *
-      100
-    ).toFixed(1);
-    alerts.push({
-      id: `wl-price-${focusCode}`,
-      corridorCode: focusCode,
-      corridorLabelTr,
-      kind: 'competitor_price_drop',
-      kindLabelTr: 'Rakip Fiyat Düşüşü',
-      severity: 'warning',
-      titleTr: `${matchingComp.operatorName} tek yön tarifeyi ${droppedFare} € (-%${dropPct}) çekti`,
-      summaryTr: `${corridorLabelTr} hattında rakip tek yön ücreti ${matchingComp.oneWayAdultEur} € → ${droppedFare} € olarak algılandı. Web doğrudan satış kanalında erken rezervasyon yanıtı önerilir.`,
-      recommendedActionTr: 'Rakip & Acente Panelini İncele',
-      targetDrawer: 'agents_competitors',
-      detectedAtLocal: nowTime,
-      dismissed: false,
-    });
+  // 1. Gerçek Rakip Fiyat Değişimi (yalnızca doğrulanmış düşüş varsa — yapay * 0.88 YOK)
+  if (corridorRule?.watchCompetitorPricing ?? true) {
+    let realPriceChange: ObservedCompetitorPriceChange | null = null;
+
+    if (
+      params.observedCompetitorFare &&
+      Number.isFinite(params.observedCompetitorFare.previousFareEur) &&
+      Number.isFinite(params.observedCompetitorFare.currentFareEur) &&
+      params.observedCompetitorFare.previousFareEur > 0 &&
+      params.observedCompetitorFare.currentFareEur < params.observedCompetitorFare.previousFareEur
+    ) {
+      realPriceChange = params.observedCompetitorFare;
+    } else if (
+      matchingVaultBase &&
+      matchingIngested &&
+      matchingIngested.oneWayAdultEur > 0 &&
+      matchingIngested.oneWayAdultEur < matchingVaultBase.oneWayAdultEur
+    ) {
+      realPriceChange = {
+        operatorName: matchingIngested.operatorName,
+        previousFareEur: matchingVaultBase.oneWayAdultEur,
+        currentFareEur: matchingIngested.oneWayAdultEur,
+        sourceLabelTr: 'Yerel Kasa Tarife Karşılaştırması',
+      };
+    }
+
+    if (realPriceChange) {
+      const dropPct = (
+        ((realPriceChange.previousFareEur - realPriceChange.currentFareEur) /
+          realPriceChange.previousFareEur) *
+        100
+      ).toFixed(1);
+      alerts.push({
+        id: `wl-price-${focusCode}`,
+        corridorCode: focusCode,
+        corridorLabelTr,
+        kind: 'competitor_price_drop',
+        kindLabelTr: 'Rakip Fiyat Düşüşü',
+        severity: 'warning',
+        titleTr: `${realPriceChange.operatorName} tek yön tarifeyi ${realPriceChange.currentFareEur} € (-%${dropPct}) çekti`,
+        summaryTr: `${corridorLabelTr} hattında doğrulanmış rakip tek yön ücreti ${realPriceChange.previousFareEur} € → ${realPriceChange.currentFareEur} € olarak güncellendi. Web doğrudan satış kanalında erken rezervasyon yanıtı önerilir.`,
+        recommendedActionTr: 'Rakip & Acente Panelini İncele',
+        targetDrawer: 'agents_competitors',
+        detectedAtLocal: nowTime,
+        dismissed: false,
+      });
+    }
   }
 
-  // 2. Yeni Gemi AIS Koridor Girişi (yalnızca gerçek AIS hedefi veya kasada doğrulanmış rakip sefer kaydı varsa!)
-  const aisSource: ObservedAisCorridorTarget | null =
-    params.observedAisTarget ??
-    (matchingComp
-      ? {
-          vesselName: `${matchingComp.operatorName} (${matchingComp.vesselTypeTr})`,
-          speedKnots: Number(
-            Math.max(14, (22 / Math.max(0.4, matchingComp.durationMinutes / 60))).toFixed(1)
-          ),
-        }
-      : null);
+  // 2. Gerçek AIS / NMEA / Daemon Hedefi (rakip listesinden sentetik AIS gemisi üretilmez!)
+  if (corridorRule?.watchAisEntries ?? true) {
+    const realTargets: ObservedAisCorridorTarget[] = [
+      ...(params.observedAisTarget ? [params.observedAisTarget] : []),
+      ...(Array.isArray(params.observedAisTargets) ? params.observedAisTargets : []),
+    ].filter((t) => Boolean(t && t.vesselName && Number.isFinite(t.speedKnots)));
 
-  if (aisSource && (corridorRule?.watchAisEntries ?? true)) {
-    const imoLabel = aisSource.imo ? ` (IMO ${aisSource.imo})` : '';
-    alerts.push({
-      id: `wl-ais-${focusCode}`,
-      corridorCode: focusCode,
-      corridorLabelTr,
-      kind: 'new_ais_vessel',
-      kindLabelTr: 'Yeni Gemi AIS Girişi',
-      severity: 'info',
-      titleTr: `${aisSource.vesselName}${imoLabel} koridor yaklaşmasında`,
-      summaryTr: `Takip edilen ${focusCode} koridorunda ${aisSource.speedKnots} kn hızla aktif AIS yaklaşma izi yakalandı; rıhtım penceresi çakışması kontrol edilmeli.`,
-      recommendedActionTr: 'Rota ve Liman Penceresini Kontrol Et',
-      targetDrawer: 'agents_competitors',
-      detectedAtLocal: nowTime,
-      dismissed: false,
-    });
+    for (let idx = 0; idx < realTargets.length; idx++) {
+      const aisSource = realTargets[idx];
+      const imoLabel = aisSource.imo ? ` (IMO ${aisSource.imo})` : '';
+      alerts.push({
+        id: idx === 0 ? `wl-ais-${focusCode}` : `wl-ais-${focusCode}-${idx}`,
+        corridorCode: focusCode,
+        corridorLabelTr,
+        kind: 'new_ais_vessel',
+        kindLabelTr: 'Yeni Gemi AIS Girişi',
+        severity: 'info',
+        titleTr: `${aisSource.vesselName}${imoLabel} koridor yaklaşmasında`,
+        summaryTr: `Takip edilen ${focusCode} koridorunda ${aisSource.speedKnots} kn hızla gerçek AIS/NMEA yaklaşma izi yakalandı; rıhtım penceresi çakışması kontrol edilmeli.`,
+        recommendedActionTr: 'Rota ve Liman Penceresini Kontrol Et',
+        targetDrawer: 'agents_competitors',
+        detectedAtLocal: nowTime,
+        dismissed: false,
+      });
+    }
   }
 
-  // 3. Ani Fırtına / Meltem Sağanak Uyarısı
-  if (typeof params.windSpeedKnots === 'number' && typeof params.waveHeightMeters === 'number') {
+  // 3. Gerçek Meteoroloji Eşiği Aşımı (yalnızca rüzgar >= eşik veya dalga >= eşik olduğunda)
+  if (
+    (corridorRule?.watchStormSqualls ?? true) &&
+    typeof params.windSpeedKnots === 'number' &&
+    typeof params.waveHeightMeters === 'number' &&
+    Number.isFinite(params.windSpeedKnots) &&
+    Number.isFinite(params.waveHeightMeters)
+  ) {
     const wind = params.windSpeedKnots;
     const wave = params.waveHeightMeters;
-    const isSevere = wind >= 22 || wave >= 1.75;
-    if (isSevere || watched.some((w) => w.corridorCode === focusCode && w.watchStormSqualls)) {
+    const windLimit = params.windThresholdKnots ?? DEFAULT_STORM_WIND_THRESHOLD_KNOTS;
+    const waveLimit = params.waveThresholdMeters ?? DEFAULT_STORM_WAVE_THRESHOLD_METERS;
+    const thresholdExceeded = wind >= windLimit || wave >= waveLimit;
+
+    if (thresholdExceeded) {
+      const isCritical = wind >= windLimit + 6 || wave >= waveLimit + 0.5;
       alerts.push({
         id: `wl-storm-${focusCode}`,
         corridorCode: focusCode,
         corridorLabelTr,
         kind: 'storm_squall',
         kindLabelTr: 'Ani Fırtına / Meltem Uyarısı',
-        severity: isSevere ? 'critical' : 'warning',
-        titleTr: `Kuzeyli sağanak uyarısı: ${Math.round(wind)} kn KD • Dalga ${wave.toFixed(1)} m`,
-        summaryTr: `Koridor açık deniz geçişinde rüzgâr kuvvetlenmesi gözlendi. Ekonomik seyir hızı ve rüzgâr altı yanaşma planı önerilir.`,
+        severity: isCritical ? 'critical' : 'warning',
+        titleTr: `Meteoroloji eşiği aşıldı: ${Math.round(wind)} kn • Dalga ${wave.toFixed(1)} m`,
+        summaryTr: `Koridor açık deniz geçişinde rüzgâr (${wind.toFixed(1)} kn ≥ ${windLimit} kn) veya dalga (${wave.toFixed(2)} m ≥ ${waveLimit} m) emniyet eşiği aşıldı. Ekonomik seyir hızı ve rüzgâr altı yanaşma planı önerilir.`,
         recommendedActionTr: 'Sert Meltem Stres Testini Aç',
         targetDrawer: 'route_safety',
         triggerShockScenario: 'meltem_surge',

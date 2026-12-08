@@ -1,4 +1,6 @@
 import type { GlbVaultEntry } from '../contracts';
+import { CAELUS_DAEMON_ORIGIN, resolveDaemonAuthHeaders } from '../core/daemonBridgeClient';
+import { carbonDaemonStore } from '../modules/carbonDaemonStore';
 import {
   loadImoVesselGlbFromVault,
   normalizeShipGlbWaterlineAndLoa,
@@ -99,7 +101,7 @@ export async function compressGlbWithGltfpack(
 }
 
 /**
- * Ham 3B gemi modelini (TRELLIS.2 / Hunyuan3D-2 / TripoSR çıktısı) önce
+ * Ham 3B gemi modelini (CARBON daemon / TRELLIS.2 / Hunyuan3D-2 / TripoSR / yerel GLB çıktısı) önce
  * glTF-Transform (WebIO) ile su hattı y = 0.00 m ve gerçek LOA boyuna hizalar,
  * ardından gltfpack (-cc -tw -si 0.35) ile sıkıştırıp IMO_<no>.glb kasasına yazar.
  */
@@ -124,18 +126,25 @@ export async function processAndStoreShipGlbPipeline(params: {
   );
 
   // 2. gltfpack (-cc -tw -si 0.35) ağ basitleştirme ve < 3 MB bütçe garantisi
-  let { packedGlb } = await compressGlbWithGltfpack(
-    normalized.glbBytes,
-    GLTFPACK_STANDARD_FLAGS
-  );
-  if (packedGlb.byteLength >= MAX_GLB_BUDGET_BYTES) {
-    const tighter = await compressGlbWithGltfpack(normalized.glbBytes, [
-      '-cc',
-      '-tw',
-      '-si',
-      '0.18',
-    ]);
-    packedGlb = tighter.packedGlb;
+  let packedGlb: Uint8Array = normalized.glbBytes;
+  try {
+    const packed = await compressGlbWithGltfpack(
+      normalized.glbBytes,
+      GLTFPACK_STANDARD_FLAGS
+    );
+    packedGlb = packed.packedGlb;
+    if (packedGlb.byteLength >= MAX_GLB_BUDGET_BYTES) {
+      const tighter = await compressGlbWithGltfpack(normalized.glbBytes, [
+        '-cc',
+        '-tw',
+        '-si',
+        '0.18',
+      ]);
+      packedGlb = tighter.packedGlb;
+    }
+  } catch {
+    // WASM sıkıştırıcı kısıtlı ortamda başlatılamazsa su hattı normalize edilmiş GLB'yi koru
+    packedGlb = normalized.glbBytes;
   }
 
   // 3. Yerel OPFS + IndexedDB IMO_<no>.glb kasasına kaydetme
@@ -166,59 +175,182 @@ export async function processAndStoreShipGlbPipeline(params: {
   };
 }
 
+async function tryDaemonGlbForge(params: {
+  imo: string;
+  loaMeters: number;
+  beamMeters?: number;
+  draftMeters: number;
+  photoUrl?: string;
+  daemonOrigin?: string;
+}): Promise<{ glbBytes: Uint8Array; engineUsed: string } | null> {
+  if (typeof fetch !== 'function') return null;
+  const origin = params.daemonOrigin ?? CAELUS_DAEMON_ORIGIN;
+  const headers = {
+    'Content-Type': 'application/json',
+    ...resolveDaemonAuthHeaders(),
+  };
+
+  const candidates = [
+    {
+      endpoint: `${origin}/api/fleet/forge-glb`,
+      engine: 'carbon_daemon_forge',
+      body: {
+        imo: params.imo,
+        loa_meters: params.loaMeters,
+        beam_meters: params.beamMeters ?? Number((params.loaMeters * 0.22).toFixed(1)),
+        draft_meters: params.draftMeters,
+        photo_url: params.photoUrl ?? null,
+      },
+    },
+    {
+      endpoint: `${origin}/api/v1/plugins/glb-forge/run`,
+      engine: 'carbon_wasi_glb_forge',
+      body: {
+        imo: params.imo,
+        loaMeters: params.loaMeters,
+        draftMeters: params.draftMeters,
+        photoUrl: params.photoUrl ?? null,
+      },
+    },
+  ];
+
+  for (const cand of candidates) {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 2500);
+      const resp = await fetch(cand.endpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(cand.body),
+        signal: ctrl.signal,
+      });
+      clearTimeout(timer);
+      if (!resp.ok) continue;
+      const ct = (resp.headers.get('content-type') || '').toLowerCase();
+      if (ct.includes('model/gltf-binary') || ct.includes('application/octet-stream')) {
+        const ab = await resp.arrayBuffer();
+        if (ab.byteLength > 128) {
+          return { glbBytes: new Uint8Array(ab), engineUsed: cand.engine };
+        }
+      } else if (ct.includes('json')) {
+        const data = (await resp.json()) as { glb_base64?: string; model_url?: string };
+        if (typeof data.glb_base64 === 'string' && data.glb_base64.length > 64) {
+          const bin = atob(data.glb_base64);
+          const out = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+          return { glbBytes: out, engineUsed: cand.engine };
+        }
+        if (typeof data.model_url === 'string' && data.model_url.startsWith('/')) {
+          const binResp = await fetch(`${origin}${data.model_url}`, {
+            headers: resolveDaemonAuthHeaders(),
+          });
+          if (binResp.ok) {
+            const ab = await binResp.arrayBuffer();
+            if (ab.byteLength > 128) {
+              return { glbBytes: new Uint8Array(ab), engineUsed: cand.engine };
+            }
+          }
+        }
+      }
+    } catch {
+      // Sıradaki daemon uç noktasına geç
+    }
+  }
+  return null;
+}
+
 /**
- * Seçilen IMO gemisi için önce IMO_<no>.glb kasasını kontrol eder; yoksa sırasıyla
- * yerel TRELLIS.2 -> Hunyuan3D-2 -> TripoSR uç noktalarını dener ve tam boru hattından geçirir.
+ * Seçilen IMO gemisi için 3 aşamalı 3B köprüsünü çalıştırır:
+ *   1) Yerel kasa (`IMO_<no>.glb`) kontrolü (skipVaultLookup=true değilse),
+ *   2) Yerel CARBON daemon (`/api/fleet/forge-glb` veya `/api/v1/plugins/glb-forge/run`),
+ *   3) İsteğe bağlı manuel yerel GPU servisi (`TRELLIS.2 / Hunyuan3D-2 / TripoSR`),
+ *   ve üretilen her ham GLB'yi `processAndStoreShipGlbPipeline` (waterline y=0 + gltfpack) üzerinden geçirir.
  */
 export async function checkVaultOrRunPhotoPipeline(params: {
   imo: string;
   photoUrl: string;
   loaMeters: number;
+  beamMeters?: number;
   draftMeters: number;
   preferredEngine?: Photo3DEngineId;
+  skipVaultLookup?: boolean;
+  allowManualLocalGpuProbe?: boolean;
+  forceDaemonProbe?: boolean;
+  daemonOrigin?: string;
 }): Promise<{
   status: 'from_vault' | 'generated_and_stored' | 'awaiting_local_3d_service';
   glbBytes: Uint8Array | null;
   engineUsed: string | null;
 }> {
-  const existing = await loadImoVesselGlbFromVault(params.imo);
-  if (existing) {
-    return { status: 'from_vault', glbBytes: existing, engineUsed: 'local_vault' };
+  if (!params.skipVaultLookup) {
+    const existing = await loadImoVesselGlbFromVault(params.imo);
+    if (existing) {
+      return { status: 'from_vault', glbBytes: existing, engineUsed: 'local_vault' };
+    }
   }
 
-  const ordered = [...PHOTO_TO_3D_ENGINES].sort((a, b) =>
-    a.id === params.preferredEngine ? -1 : b.id === params.preferredEngine ? 1 : 0
-  );
-
-  for (const eng of ordered) {
-    try {
-      const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 2000);
-      const resp = await fetch(eng.defaultLocalEndpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imo: params.imo, image_url: params.photoUrl }),
-        signal: ctrl.signal,
+  // 1) CARBON Daemon 3B Forge
+  if (params.forceDaemonProbe || carbonDaemonStore.getState().connected) {
+    const daemonOut = await tryDaemonGlbForge({
+      imo: params.imo,
+      loaMeters: params.loaMeters,
+      beamMeters: params.beamMeters,
+      draftMeters: params.draftMeters,
+      photoUrl: params.photoUrl,
+      daemonOrigin: params.daemonOrigin,
+    });
+    if (daemonOut) {
+      const processed = await processAndStoreShipGlbPipeline({
+        imo: params.imo,
+        rawGlbBytes: daemonOut.glbBytes,
+        loaMeters: params.loaMeters,
+        draftMeters: params.draftMeters,
       });
-      clearTimeout(timer);
-      if (resp.ok) {
-        const ab = await resp.arrayBuffer();
-        if (ab.byteLength > 128) {
-          const processed = await processAndStoreShipGlbPipeline({
-            imo: params.imo,
-            rawGlbBytes: new Uint8Array(ab),
-            loaMeters: params.loaMeters,
-            draftMeters: params.draftMeters,
-          });
-          return {
-            status: 'generated_and_stored',
-            glbBytes: processed.finalGlbBytes,
-            engineUsed: eng.id,
-          };
+      return {
+        status: 'generated_and_stored',
+        glbBytes: processed.finalGlbBytes,
+        engineUsed: daemonOut.engineUsed,
+      };
+    }
+  }
+
+  // 2) Opsiyonel Manuel Yerel GPU Servisi (TRELLIS.2 / Hunyuan3D-2 / TripoSR)
+  if (params.allowManualLocalGpuProbe) {
+    const ordered = [...PHOTO_TO_3D_ENGINES].sort((a, b) =>
+      a.id === params.preferredEngine ? -1 : b.id === params.preferredEngine ? 1 : 0
+    );
+
+    for (const eng of ordered) {
+      try {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 2000);
+        const resp = await fetch(eng.defaultLocalEndpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ imo: params.imo, image_url: params.photoUrl }),
+          signal: ctrl.signal,
+        });
+        clearTimeout(timer);
+        if (resp.ok) {
+          const ab = await resp.arrayBuffer();
+          if (ab.byteLength > 128) {
+            const processed = await processAndStoreShipGlbPipeline({
+              imo: params.imo,
+              rawGlbBytes: new Uint8Array(ab),
+              loaMeters: params.loaMeters,
+              draftMeters: params.draftMeters,
+              sourceEngine: eng.id,
+            });
+            return {
+              status: 'generated_and_stored',
+              glbBytes: processed.finalGlbBytes,
+              engineUsed: eng.id,
+            };
+          }
         }
+      } catch {
+        // Sıradaki yerel 3B üretim motoruna geç
       }
-    } catch {
-      // Sıradaki yerel 3B üretim motoruna geç
     }
   }
 

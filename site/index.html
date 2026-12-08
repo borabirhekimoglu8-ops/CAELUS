@@ -18,13 +18,13 @@
       --border-hairline: #E2E8F0;
       --border-strong: #CBD5E1;
       --text-primary: #0F172A;
-      --text-secondary: #475569;
-      --text-muted: #64748B;
+      --text-secondary: #334155;
+      --text-muted: #3F4C5E;
       --brand-navy: #1E3A8A;
       --brand-navy-dark: #172554;
-      --status-ok: #0F766E;
+      --status-ok: #0B4F4A;
       --status-ok-bg: #F0FDFA;
-      --status-ok-border: #99F6E4;
+      --status-ok-border: #5EEAD4;
       --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       --font-mono: ui-monospace, "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
       --radius-sm: 4px;
@@ -507,6 +507,68 @@
       display: flex;
       flex-direction: column;
       gap: 10px;
+      min-width: 0;
+      overflow-wrap: break-word;
+    }
+
+    .card-link {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-hairline);
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--brand-navy);
+      text-decoration: none;
+    }
+
+    .card-link:hover {
+      color: var(--brand-navy-dark);
+      text-decoration: underline;
+    }
+
+    .evidence-bar {
+      margin-top: 20px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-left: 4px solid var(--brand-navy);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .evidence-bar-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .evidence-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-accent-soft);
+      border: 1px solid #93C5FD;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--brand-navy);
+      text-decoration: none;
+    }
+
+    .evidence-pill:hover {
+      background: #DBEAFE;
+      text-decoration: none;
     }
 
     .section.alt .card {
@@ -834,6 +896,33 @@
       .contact-meta {
         align-items: flex-start;
       }
+
+      tbody td:first-child {
+        white-space: normal;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .container {
+        padding: 0 16px;
+      }
+
+      .brand {
+        white-space: normal;
+        flex-wrap: wrap;
+      }
+
+      .hero-actions .btn-primary,
+      .hero-actions .btn-secondary {
+        width: 100%;
+        text-align: center;
+      }
+
+      .contact-email,
+      .evidence-pill,
+      .mono {
+        overflow-wrap: anywhere;
+      }
     }
 
     @media print {
@@ -882,6 +971,7 @@
 
         <div class="header-right">
           <nav class="site-nav" aria-label="Bölüm gezintisi / Section navigation">
+            <a href="#canli-ozellikler"><span class="t-tr">Canlı Özellikler</span><span class="t-en" lang="en">Live Capabilities</span></a>
             <a href="#mimari"><span class="t-tr">Mimari</span><span class="t-en" lang="en">Architecture</span></a>
             <a href="#mekansal"><span class="t-tr">3B Harita ve Gemi</span><span class="t-en" lang="en">3D Map &amp;
                 Vessel</span></a>
@@ -891,7 +981,7 @@
             <a href="#teknoloji"><span class="t-tr">Teknoloji</span><span class="t-en" lang="en">Stack</span></a>
             <a href="#dogrulama"><span class="t-tr">Doğrulama</span><span class="t-en" lang="en">Verification</span></a>
             <a href="#iletisim"><span class="t-tr">İletişim</span><span class="t-en" lang="en">Contact</span></a>
-            <a class="nav-cta" href="https://app.caelusmaritime.dev" rel="noopener"><span class="t-tr">Uygulamayı Aç</span><span class="t-en" lang="en">Launch App</span></a>
+            <a class="nav-cta" href="https://app.caelusmaritime.dev/#/passage" rel="noopener"><span class="t-tr">Uygulamayı Aç</span><span class="t-en" lang="en">Launch App</span></a>
           </nav>
 
           <div class="lang-switch" role="group" aria-label="Dil seçimi / Language selector">
@@ -932,17 +1022,21 @@
               </span>
             </p>
             <div class="hero-actions">
-              <a class="btn-primary" href="https://app.caelusmaritime.dev" rel="noopener">
-                <span class="t-tr">Uygulamayı Aç (app.caelusmaritime.dev)</span>
-                <span class="t-en" lang="en">Launch App (app.caelusmaritime.dev)</span>
+              <a class="btn-primary" href="https://app.caelusmaritime.dev/#/passage" rel="noopener">
+                <span class="t-tr">3B Harita &amp; Sefer (app.caelusmaritime.dev)</span>
+                <span class="t-en" lang="en">Launch 3D Passage (app.caelusmaritime.dev)</span>
               </a>
-              <a class="btn-secondary" href="#mimari">
-                <span class="t-tr">Sistem Mimarisini İncele</span>
-                <span class="t-en" lang="en">Explore System Architecture</span>
+              <a class="btn-secondary" href="https://app.caelusmaritime.dev/#/fleet" rel="noopener">
+                <span class="t-tr">Filo Stüdyosu (GLB / USDZ)</span>
+                <span class="t-en" lang="en">Fleet Studio (GLB / USDZ)</span>
               </a>
-              <a class="btn-secondary" href="#teknoloji">
-                <span class="t-tr">Teknik Envanter</span>
-                <span class="t-en" lang="en">Technical Inventory</span>
+              <a class="btn-secondary" href="https://app.caelusmaritime.dev/#/demo" rel="noopener">
+                <span class="t-tr">Rehberli Canlı Tur</span>
+                <span class="t-en" lang="en">Guided Live Tour</span>
+              </a>
+              <a class="btn-secondary" href="#dogrulama">
+                <span class="t-tr">Kanıt &amp; SBOM</span>
+                <span class="t-en" lang="en">Evidence &amp; SBOM</span>
               </a>
             </div>
             <ul class="principle-list" aria-label="Temel mühendislik ilkeleri / Core engineering principles">
@@ -987,8 +1081,8 @@
               <div class="kpi-card">
                 <div class="kpi-value">TR·EN·EL·FR</div>
                 <div class="kpi-label">
-                  <span class="t-tr">4 dilde 275 doğrulanmış çeviri anahtarı ve derleme zamanı AST denetimi</span>
-                  <span class="t-en" lang="en">275 verified translation keys across 4 locales with compile-time AST
+                  <span class="t-tr">4 dilde %100 anahtar eşitliği ve tam kapsamlı derleme zamanı AST denetimi</span>
+                  <span class="t-en" lang="en">100% key parity across 4 locales with full-tree compile-time AST
                     auditing</span>
                 </div>
               </div>
@@ -1012,6 +1106,198 @@
               </span>
             </p>
           </aside>
+        </div>
+      </section>
+
+      <!-- Live Capabilities Matrix (Direct Deep-Links to app.caelusmaritime.dev) -->
+      <section id="canli-ozellikler" class="section alt">
+        <div class="container">
+          <div class="section-header">
+            <p class="section-kicker">
+              <span class="t-tr">00 · Canlı Yetenekler &amp; Uygulama Derin Bağlantıları</span>
+              <span class="t-en" lang="en">00 · Live Capabilities &amp; Application Deep-Links</span>
+            </p>
+            <h2>
+              <span class="t-tr">app.caelusmaritime.dev Üzerinde Tek Tıkla Erişilebilen 10 Çekirdek Yetenek</span>
+              <span class="t-en" lang="en">10 Core Capabilities Accessible in One Click on app.caelusmaritime.dev</span>
+            </h2>
+            <p>
+              <span class="t-tr">
+                Her kart, gerçek üretim motoruna ve ilgili hash rotasına (<span class="mono">/#/passage</span>,
+                <span class="mono">/#/fleet</span>, <span class="mono">/#/agencies</span>,
+                <span class="mono">/#/dossier</span>, <span class="mono">/#/executive</span>,
+                <span class="mono">/#/vault</span>) doğrudan bağlanır.
+              </span>
+              <span class="t-en" lang="en">
+                Every capability card deep-links directly into its live production route (<span class="mono">/#/passage</span>,
+                <span class="mono">/#/fleet</span>, <span class="mono">/#/agencies</span>,
+                <span class="mono">/#/dossier</span>, <span class="mono">/#/executive</span>,
+                <span class="mono">/#/vault</span>).
+              </span>
+            </p>
+          </div>
+
+          <div class="grid-2" data-testid="site-live-capabilities-grid">
+            <article class="card">
+              <span class="card-code">MAPLIBRE V5 · PMTILES · DECK.GL 9</span>
+              <h3>
+                <span class="t-tr">3B PMTiles Harita &amp; Sefer Planlayıcı</span>
+                <span class="t-en" lang="en">3D PMTiles Map &amp; Passage Planner</span>
+              </h3>
+              <p>
+                <span class="t-tr">Çevrimdışı <span class="mono">basemap.pmtiles</span> vektör altlığı, Akdeniz/Ege/Karadeniz/Kuzey Denizi + küresel z0–z6 katmanları, ECDIS Gündüz/Alacakaranlık/Gece paletleri ve tekil WebGL2 bağlamı.</span>
+                <span class="t-en" lang="en">Offline <span class="mono">basemap.pmtiles</span> vector basemap (Med/Aegean/Black/North Sea + global z0–z6), ECDIS Day/Dusk/Night palettes, and a single WebGL2 context.</span>
+              </p>
+              <a class="card-link" href="https://app.caelusmaritime.dev/#/passage" rel="noopener">
+                <span><span class="t-tr">Sefer Haritasını Aç</span><span class="t-en" lang="en">Open Passage Map</span></span>
+                <span>/#/passage &rarr;</span>
+              </a>
+            </article>
+
+            <article class="card">
+              <span class="card-code">THREE.JS · GLB · OPENUSD (.USDA/.USDZ)</span>
+              <h3>
+                <span class="t-tr">Filo Stüdyosu GLB + .usda/.usdz Boru Hattı</span>
+                <span class="t-en" lang="en">Fleet Studio GLB + .usda/.usdz Pipeline</span>
+              </h3>
+              <p>
+                <span class="t-tr">360° gemi ikizi, <span class="mono">gltfpack</span> sıkıştırması, su hattı <span class="mono">y=0</span> hizalama, Apple/Pixar OpenUSD (<span class="mono">.usda/.usdz</span>) dışa aktarımı ve opsiyonel yerel TRELLIS.2 / Hunyuan3D-2 / TripoSR köprüsü.</span>
+                <span class="t-en" lang="en">360° vessel twin, <span class="mono">gltfpack</span> compression, waterline <span class="mono">y=0</span> alignment, OpenUSD (<span class="mono">.usda/.usdz</span>) export, and optional local TRELLIS.2 / Hunyuan3D-2 / TripoSR bridge.</span>
+              </p>
+              <a class="card-link" href="https://app.caelusmaritime.dev/#/fleet" rel="noopener">
+                <span><span class="t-tr">Filo Stüdyosunu Aç</span><span class="t-en" lang="en">Open Fleet Studio</span></span>
+                <span>/#/fleet &rarr;</span>
+              </a>
+            </article>
+
+            <article class="card">
+              <span class="card-code">RED TEAM · MONTE CARLO · NASH · HIGHS</span>
+              <h3>
+                <span class="t-tr">Red Team Monte Carlo / Nash / HiGHS Çözücü</span>
+                <span class="t-en" lang="en">Red Team Monte Carlo / Nash / HiGHS Solver</span>
+              </h3>
+              <p>
+                <span class="t-tr">HiGHS MILP hız-maliyet optimizasyonu, rakip stratejisi için Nash dengesi analizi, Monte Carlo stres dağılımı ve Z3 / Ada SPARK / Lean 4 emniyet değişmez kanıtları.</span>
+                <span class="t-en" lang="en">HiGHS MILP speed-cost optimization, Nash equilibrium competitive modeling, Monte Carlo stress scenarios, and Z3 / Ada SPARK / Lean 4 safety invariant proofs.</span>
+              </p>
+              <a class="card-link" href="https://app.caelusmaritime.dev/#/passage" rel="noopener">
+                <span><span class="t-tr">Optimizasyon Motorunu Aç</span><span class="t-en" lang="en">Open Optimization Engine</span></span>
+                <span>/#/passage &rarr;</span>
+              </a>
+            </article>
+
+            <article class="card">
+              <span class="card-code">IEC 61162-1 · NMEA 0183 / 2000 · AIS</span>
+              <h3>
+                <span class="t-tr">AIS Spoofing &amp; Köprüüstü NMEA Doğrulama</span>
+                <span class="t-en" lang="en">AIS Spoofing &amp; Bridge NMEA Verification</span>
+              </h3>
+              <p>
+                <span class="t-tr">NMEA 0183 (<span class="mono">GGA, RMC, VHW, MWV, DBT, AIVDM/AIVDO</span>) ve NMEA 2000 ikili PGN çözümleme; 9 kurallı kinematik AIS spoofing ve Kåsa dairesel GNSS jamming tespiti.</span>
+                <span class="t-en" lang="en">NMEA 0183 (<span class="mono">GGA, RMC, VHW, MWV, DBT, AIVDM/AIVDO</span>) and NMEA 2000 binary PGN decoding with 9-rule kinematic AIS spoofing and Kåsa circular GNSS jamming detection.</span>
+              </p>
+              <a class="card-link" href="https://app.caelusmaritime.dev/#/passage" rel="noopener">
+                <span><span class="t-tr">Köprüüstü Telemetrisini Aç</span><span class="t-en" lang="en">Open Bridge Telemetry</span></span>
+                <span>/#/passage &rarr;</span>
+              </a>
+            </article>
+
+            <article class="card">
+              <span class="card-code">OPENSANCTIONS · OFAC · EU · UN · UK</span>
+              <h3>
+                <span class="t-tr">Yaptırım &amp; Gölge Filo Tarama (Küresel Acenteler)</span>
+                <span class="t-en" lang="en">Sanctions &amp; Shadow Fleet Screening (Agencies)</span>
+              </h3>
+              <p>
+                <span class="t-tr">Çevrimdışı OpenSanctions yaptırım kilidi (<span class="mono">LOCKED / REVIEW / CLEAR</span>), gölge filo risk puanlaması ve FONASBA/ISO/BIMCO akreditasyonlu küresel liman acentesi rehberi.</span>
+                <span class="t-en" lang="en">Offline OpenSanctions screening lock (<span class="mono">LOCKED / REVIEW / CLEAR</span>), shadow-fleet risk scoring, and FONASBA/ISO/BIMCO global port agency directory.</span>
+              </p>
+              <a class="card-link" href="https://app.caelusmaritime.dev/#/agencies" rel="noopener">
+                <span><span class="t-tr">Acente &amp; Yaptırım Ekranını Aç</span><span class="t-en" lang="en">Open Agencies &amp; Sanctions</span></span>
+                <span>/#/agencies &rarr;</span>
+              </a>
+            </article>
+
+            <article class="card">
+              <span class="card-code">GENCON 1994 · BIMCO SOF · LAYTIME</span>
+              <h3>
+                <span class="t-tr">Laytime / Demurrage &amp; Liman Ziyareti Dosyası</span>
+                <span class="t-en" lang="en">Laytime / Demurrage &amp; Port Call Dossier</span>
+              </h3>
+              <p>
+                <span class="t-tr">Tam kuruş aritmetiğiyle SHINC, SHEX/FHEX, WWD, WTS/ATS laytime/demurrage hesabı, BIMCO Statement of Facts zaman çizelgesi ve SHA-256 mühürlü ZIP liman dosyası.</span>
+                <span class="t-en" lang="en">Integer-cent SHINC, SHEX/FHEX, WWD, WTS/ATS laytime/demurrage calculation, BIMCO Statement of Facts timeline, and SHA-256 sealed ZIP port call dossier.</span>
+              </p>
+              <a class="card-link" href="https://app.caelusmaritime.dev/#/dossier" rel="noopener">
+                <span><span class="t-tr">Liman Dosyası &amp; Laytime Aç</span><span class="t-en" lang="en">Open Dossier &amp; Laytime</span></span>
+                <span>/#/dossier &rarr;</span>
+              </a>
+            </article>
+
+            <article class="card">
+              <span class="card-code">P&amp;I / HULL · MARPOL ANNEX VI · EU ETS</span>
+              <h3>
+                <span class="t-tr">P&amp;I / Hull Aktüeryal Risk + 2026–2035 CII</span>
+                <span class="t-en" lang="en">P&amp;I / Hull Actuarial Risk + 2026–2035 CII</span>
+              </h3>
+              <p>
+                <span class="t-tr">0–1000 açıklanabilir P&amp;I ve tekne (Hull) risk puan kartı, IMO MEPC CII harf notu yörüngesi, SEEMP düzeltici eylem eşikleri ve AB ETS Direktif 2023/959 maliyet projeksiyonu.</span>
+                <span class="t-en" lang="en">Explainable 0–1000 P&amp;I and Hull underwriting scorecards, IMO MEPC CII rating trajectory, SEEMP corrective triggers, and Directive (EU) 2023/959 ETS cost schedules.</span>
+              </p>
+              <a class="card-link" href="https://app.caelusmaritime.dev/#/executive" rel="noopener">
+                <span><span class="t-tr">Yönetici &amp; CII Ekranını Aç</span><span class="t-en" lang="en">Open Executive &amp; CII View</span></span>
+                <span>/#/executive &rarr;</span>
+              </a>
+            </article>
+
+            <article class="card">
+              <span class="card-code">FIPS 203/204 · PQC · HLC δ-CRDT</span>
+              <h3>
+                <span class="t-tr">PQC Kuantum-Dayanıklı Kasa &amp; δ-CRDT Senkronu</span>
+                <span class="t-en" lang="en">PQC Post-Quantum Vault &amp; δ-CRDT Sync</span>
+              </h3>
+              <p>
+                <span class="t-tr">NIST FIPS 203 (<span class="mono">ML-KEM-768</span>) + AES-256-GCM şifreleme, FIPS 204 (<span class="mono">ML-DSA-65</span>) imza zinciri, Hibrit Mantıksal Saat δ-CRDT gemi–ofis senkronu ve 4 dilli BM25 semantik arama.</span>
+                <span class="t-en" lang="en">NIST FIPS 203 (<span class="mono">ML-KEM-768</span>) + AES-256-GCM encryption, FIPS 204 (<span class="mono">ML-DSA-65</span>) ledger signing, Hybrid Logical Clock δ-CRDT vessel–office sync, and 4-locale BM25 semantic search.</span>
+              </p>
+              <a class="card-link" href="https://app.caelusmaritime.dev/#/vault" rel="noopener">
+                <span><span class="t-tr">PQC Kasa &amp; CRDT Panelini Aç</span><span class="t-en" lang="en">Open PQC Vault &amp; CRDT</span></span>
+                <span>/#/vault &rarr;</span>
+              </a>
+            </article>
+
+            <article class="card">
+              <span class="card-code">WASI 0.2 · WASMTIME 27 · WIT SANDBOX</span>
+              <h3>
+                <span class="t-tr">WASI 0.2 Eklenti Mimarisi &amp; Host-Policy Kum Havuzu</span>
+                <span class="t-en" lang="en">WASI 0.2 Plugin Architecture &amp; Host-Policy Sandbox</span>
+              </h3>
+              <p>
+                <span class="t-tr"><span class="mono">caelus_plugin_collector</span>, <span class="mono">caelus_plugin_ingest</span> ve <span class="mono">caelus_plugin_glb_forge</span> bileşenleri WASI 0.2 / WIT host politikası altında sıfır yetkisiz çıkışla çalışır.</span>
+                <span class="t-en" lang="en"><span class="mono">caelus_plugin_collector</span>, <span class="mono">caelus_plugin_ingest</span>, and <span class="mono">caelus_plugin_glb_forge</span> run under WASI 0.2 / WIT host-policy isolation with zero unauthorized egress.</span>
+              </p>
+              <a class="card-link" href="https://app.caelusmaritime.dev/#/passage" rel="noopener">
+                <span><span class="t-tr">Eklenti &amp; Denetim Çekmecesini Aç</span><span class="t-en" lang="en">Open Plugin &amp; Audit Drawer</span></span>
+                <span>/#/passage &rarr;</span>
+              </a>
+            </article>
+
+            <article class="card">
+              <span class="card-code">MCP JSON-RPC 2.0 · 8 STDIO BAĞLAYICI</span>
+              <h3>
+                <span class="t-tr">8 MCP Bağlayıcısı (Kurumsal Ajan Entegrasyonu)</span>
+                <span class="t-en" lang="en">8 MCP Connectors (Enterprise Agent Integration)</span>
+              </h3>
+              <p>
+                <span class="t-tr"><span class="mono">caelus-mcp-anytype</span>, <span class="mono">atlas</span>, <span class="mono">class-pi</span>, <span class="mono">compliance</span>, <span class="mono">github</span>, <span class="mono">local-graph</span>, <span class="mono">nmea</span> ve <span class="mono">workspace</span> ile denetlenebilir araç yürütme.</span>
+                <span class="t-en" lang="en">Auditable tool execution across <span class="mono">caelus-mcp-anytype</span>, <span class="mono">atlas</span>, <span class="mono">class-pi</span>, <span class="mono">compliance</span>, <span class="mono">github</span>, <span class="mono">local-graph</span>, <span class="mono">nmea</span>, and <span class="mono">workspace</span>.</span>
+              </p>
+              <a class="card-link" href="https://app.caelusmaritime.dev/#/passage" rel="noopener">
+                <span><span class="t-tr">Canlı Uygulamada İncele</span><span class="t-en" lang="en">Inspect in Live App</span></span>
+                <span>/#/passage &rarr;</span>
+              </a>
+            </article>
+          </div>
         </div>
       </section>
 
@@ -1052,17 +1338,17 @@
                 ARAYÜZ &amp; TARAYICI ÇEKİRDEĞİ</text>
               <text x="24" y="74" fill="#0F172A" font-family="sans-serif" font-size="12" font-weight="600">React 19 ·
                 TypeScript 5.7 · Vite 6</text>
-              <text x="24" y="96" fill="#475569" font-family="sans-serif" font-size="11.5">• MapLibre GL JS v5 + Deck.gl
+              <text x="24" y="96" fill="#334155" font-family="sans-serif" font-size="11.5">• MapLibre GL JS v5 + Deck.gl
                 9 + PMTiles</text>
-              <text x="24" y="116" fill="#475569" font-family="sans-serif" font-size="11.5">• Three.js 360° GLB Stüdyo +
+              <text x="24" y="116" fill="#334155" font-family="sans-serif" font-size="11.5">• Three.js 360° GLB Stüdyo +
                 glTF-Transform</text>
-              <text x="24" y="136" fill="#475569" font-family="sans-serif" font-size="11.5">• HiGHS MILP, Z3 SMT, DuckDB
+              <text x="24" y="136" fill="#334155" font-family="sans-serif" font-size="11.5">• HiGHS MILP, Z3 SMT, DuckDB
                 (WASM)</text>
-              <text x="24" y="156" fill="#475569" font-family="sans-serif" font-size="11.5">• Zod 4 şema doğrulama &amp;
+              <text x="24" y="156" fill="#334155" font-family="sans-serif" font-size="11.5">• Zod 4 şema doğrulama &amp;
                 4 dilli i18n</text>
-              <text x="24" y="176" fill="#475569" font-family="sans-serif" font-size="11.5">• PQC Kasa (ML-KEM-768 /
+              <text x="24" y="176" fill="#334155" font-family="sans-serif" font-size="11.5">• PQC Kasa (ML-KEM-768 /
                 ML-DSA-65)</text>
-              <text x="24" y="196" fill="#475569" font-family="sans-serif" font-size="11.5">• HLC δ-CRDT Gemi–Ofis
+              <text x="24" y="196" fill="#334155" font-family="sans-serif" font-size="11.5">• HLC δ-CRDT Gemi–Ofis
                 Senkronu</text>
 
               <path d="M300 118H334" stroke="#1E3A8A" stroke-width="2" />
@@ -1077,17 +1363,17 @@
                 RUST KAYNAK-GERÇEK SERVİSİ</text>
               <text x="360" y="74" fill="#0F172A" font-family="sans-serif" font-size="12" font-weight="600">Axum 0.8 ·
                 Tokio · Loopback 127.0.0.1:8787</text>
-              <text x="360" y="96" fill="#475569" font-family="sans-serif" font-size="11.5">• SQLite WAL + STRICT + FTS5
+              <text x="360" y="96" fill="#334155" font-family="sans-serif" font-size="11.5">• SQLite WAL + STRICT + FTS5
                 tam metin</text>
-              <text x="360" y="116" fill="#475569" font-family="sans-serif" font-size="11.5">• RFC 8785 JCS + SHA-256
+              <text x="360" y="116" fill="#334155" font-family="sans-serif" font-size="11.5">• RFC 8785 JCS + SHA-256
                 ETag mühürleme</text>
-              <text x="360" y="136" fill="#475569" font-family="sans-serif" font-size="11.5">• OpenAPI 3.1.0 Acente,
+              <text x="360" y="136" fill="#334155" font-family="sans-serif" font-size="11.5">• OpenAPI 3.1.0 Acente,
                 Karne &amp; BIMCO SOF</text>
-              <text x="360" y="156" fill="#475569" font-family="sans-serif" font-size="11.5">• MCP JSON-RPC 2.0 (3
-                denetim/arama aracı)</text>
-              <text x="360" y="176" fill="#475569" font-family="sans-serif" font-size="11.5">• Canlı Gelen Kutusu
+              <text x="360" y="156" fill="#334155" font-family="sans-serif" font-size="11.5">• 8 MCP Bağlayıcısı
+                (JSON-RPC 2.0)</text>
+              <text x="360" y="176" fill="#334155" font-family="sans-serif" font-size="11.5">• Canlı Gelen Kutusu
                 (Inbox) dosya izleyicisi</text>
-              <text x="360" y="196" fill="#475569" font-family="sans-serif" font-size="11.5">• Sıkı Hava Boşluğu
+              <text x="360" y="196" fill="#334155" font-family="sans-serif" font-size="11.5">• Sıkı Hava Boşluğu
                 (Air-Gap) anahtarı</text>
 
               <path d="M636 118H670" stroke="#1E3A8A" stroke-width="2" />
@@ -1101,17 +1387,17 @@
                 HAVUZU &amp; ÇIKTI MOTORLARI</text>
               <text x="696" y="74" fill="#0F172A" font-family="sans-serif" font-size="12" font-weight="600">Wasmtime 27
                 · Component Model</text>
-              <text x="696" y="96" fill="#475569" font-family="sans-serif" font-size="11.5">• Host-policy denetimli
+              <text x="696" y="96" fill="#334155" font-family="sans-serif" font-size="11.5">• Host-policy denetimli
                 toplayıcı eklentiler</text>
-              <text x="696" y="116" fill="#475569" font-family="sans-serif" font-size="11.5">• Hız sınırı, bayt tavanı
+              <text x="696" y="116" fill="#334155" font-family="sans-serif" font-size="11.5">• Hız sınırı, bayt tavanı
                 &amp; kanıt doğrulama</text>
-              <text x="696" y="136" fill="#475569" font-family="sans-serif" font-size="11.5">• Kurul Paketi (PDF, XLSX,
+              <text x="696" y="136" fill="#334155" font-family="sans-serif" font-size="11.5">• Kurul Paketi (PDF, XLSX,
                 HTML, SBOM)</text>
-              <text x="696" y="156" fill="#475569" font-family="sans-serif" font-size="11.5">• Liman Ziyareti Dosyası
+              <text x="696" y="156" fill="#334155" font-family="sans-serif" font-size="11.5">• Liman Ziyareti Dosyası
                 (ZIP + SHA-256)</text>
-              <text x="696" y="176" fill="#475569" font-family="sans-serif" font-size="11.5">• A4 Yazdırma &amp; RFC
+              <text x="696" y="176" fill="#334155" font-family="sans-serif" font-size="11.5">• A4 Yazdırma &amp; RFC
                 4180 CSV dışa aktarım</text>
-              <text x="696" y="196" fill="#475569" font-family="sans-serif" font-size="11.5">• Yerel sesli köprüüstü
+              <text x="696" y="196" fill="#334155" font-family="sans-serif" font-size="11.5">• Yerel sesli köprüüstü
                 jurnali (Whisper)</text>
             </svg>
 
@@ -1125,17 +1411,17 @@
                 UI &amp; BROWSER CORE</text>
               <text x="24" y="74" fill="#0F172A" font-family="sans-serif" font-size="12" font-weight="600">React 19 ·
                 TypeScript 5.7 · Vite 6</text>
-              <text x="24" y="96" fill="#475569" font-family="sans-serif" font-size="11.5">• MapLibre GL JS v5 + Deck.gl
+              <text x="24" y="96" fill="#334155" font-family="sans-serif" font-size="11.5">• MapLibre GL JS v5 + Deck.gl
                 9 + PMTiles</text>
-              <text x="24" y="116" fill="#475569" font-family="sans-serif" font-size="11.5">• Three.js 360° GLB Studio +
+              <text x="24" y="116" fill="#334155" font-family="sans-serif" font-size="11.5">• Three.js 360° GLB Studio +
                 glTF-Transform</text>
-              <text x="24" y="136" fill="#475569" font-family="sans-serif" font-size="11.5">• HiGHS MILP, Z3 SMT, DuckDB
+              <text x="24" y="136" fill="#334155" font-family="sans-serif" font-size="11.5">• HiGHS MILP, Z3 SMT, DuckDB
                 (WASM)</text>
-              <text x="24" y="156" fill="#475569" font-family="sans-serif" font-size="11.5">• Zod 4 validation &amp;
+              <text x="24" y="156" fill="#334155" font-family="sans-serif" font-size="11.5">• Zod 4 validation &amp;
                 4-locale i18n</text>
-              <text x="24" y="176" fill="#475569" font-family="sans-serif" font-size="11.5">• PQC Vault (ML-KEM-768 /
+              <text x="24" y="176" fill="#334155" font-family="sans-serif" font-size="11.5">• PQC Vault (ML-KEM-768 /
                 ML-DSA-65)</text>
-              <text x="24" y="196" fill="#475569" font-family="sans-serif" font-size="11.5">• HLC δ-CRDT Vessel–Office
+              <text x="24" y="196" fill="#334155" font-family="sans-serif" font-size="11.5">• HLC δ-CRDT Vessel–Office
                 Sync</text>
 
               <path d="M300 118H334" stroke="#1E3A8A" stroke-width="2" />
@@ -1150,17 +1436,17 @@
                 RUST SOURCE-OF-TRUTH DAEMON</text>
               <text x="360" y="74" fill="#0F172A" font-family="sans-serif" font-size="12" font-weight="600">Axum 0.8 ·
                 Tokio · Loopback 127.0.0.1:8787</text>
-              <text x="360" y="96" fill="#475569" font-family="sans-serif" font-size="11.5">• SQLite WAL + STRICT + FTS5
+              <text x="360" y="96" fill="#334155" font-family="sans-serif" font-size="11.5">• SQLite WAL + STRICT + FTS5
                 full-text</text>
-              <text x="360" y="116" fill="#475569" font-family="sans-serif" font-size="11.5">• RFC 8785 JCS + SHA-256
+              <text x="360" y="116" fill="#334155" font-family="sans-serif" font-size="11.5">• RFC 8785 JCS + SHA-256
                 ETag sealing</text>
-              <text x="360" y="136" fill="#475569" font-family="sans-serif" font-size="11.5">• OpenAPI 3.1.0 Agencies,
+              <text x="360" y="136" fill="#334155" font-family="sans-serif" font-size="11.5">• OpenAPI 3.1.0 Agencies,
                 Scorecards &amp; SOF</text>
-              <text x="360" y="156" fill="#475569" font-family="sans-serif" font-size="11.5">• MCP JSON-RPC 2.0 (3
-                audit/search tools)</text>
-              <text x="360" y="176" fill="#475569" font-family="sans-serif" font-size="11.5">• Live Inbox filesystem
+              <text x="360" y="156" fill="#334155" font-family="sans-serif" font-size="11.5">• 8 MCP Connectors
+                (JSON-RPC 2.0)</text>
+              <text x="360" y="176" fill="#334155" font-family="sans-serif" font-size="11.5">• Live Inbox filesystem
                 artifact watcher</text>
-              <text x="360" y="196" fill="#475569" font-family="sans-serif" font-size="11.5">• Strict Air-Gap
+              <text x="360" y="196" fill="#334155" font-family="sans-serif" font-size="11.5">• Strict Air-Gap
                 enforcement switch</text>
 
               <path d="M636 118H670" stroke="#1E3A8A" stroke-width="2" />
@@ -1174,17 +1460,17 @@
                 &amp; EXPORT ENGINES</text>
               <text x="696" y="74" fill="#0F172A" font-family="sans-serif" font-size="12" font-weight="600">Wasmtime 27
                 · Component Model</text>
-              <text x="696" y="96" fill="#475569" font-family="sans-serif" font-size="11.5">• Host-policy gated
+              <text x="696" y="96" fill="#334155" font-family="sans-serif" font-size="11.5">• Host-policy gated
                 collector plugins</text>
-              <text x="696" y="116" fill="#475569" font-family="sans-serif" font-size="11.5">• Rate limiting, byte cap
+              <text x="696" y="116" fill="#334155" font-family="sans-serif" font-size="11.5">• Rate limiting, byte cap
                 &amp; provenance check</text>
-              <text x="696" y="136" fill="#475569" font-family="sans-serif" font-size="11.5">• Board Pack (PDF, XLSX,
+              <text x="696" y="136" fill="#334155" font-family="sans-serif" font-size="11.5">• Board Pack (PDF, XLSX,
                 HTML, SBOM)</text>
-              <text x="696" y="156" fill="#475569" font-family="sans-serif" font-size="11.5">• Port Call Dossier (ZIP +
+              <text x="696" y="156" fill="#334155" font-family="sans-serif" font-size="11.5">• Port Call Dossier (ZIP +
                 SHA-256)</text>
-              <text x="696" y="176" fill="#475569" font-family="sans-serif" font-size="11.5">• A4 Print &amp; RFC 4180
+              <text x="696" y="176" fill="#334155" font-family="sans-serif" font-size="11.5">• A4 Print &amp; RFC 4180
                 CSV export</text>
-              <text x="696" y="196" fill="#475569" font-family="sans-serif" font-size="11.5">• Local offline voice deck
+              <text x="696" y="196" fill="#334155" font-family="sans-serif" font-size="11.5">• Local offline voice deck
                 logbook</text>
             </svg>
           </div>
@@ -1219,18 +1505,20 @@
                     queries, batch ingestion, scorecards, BIMCO SOF creation, and exports.</span>
                 </li>
                 <li>
-                  <span class="t-tr"><strong>MCP JSON-RPC 2.0:</strong> Hibrit kasa araması, hava boşluğu durum denetimi
-                    ve sıfır-sahte kanıt doğrulama araçları.</span>
-                  <span class="t-en" lang="en"><strong>MCP JSON-RPC 2.0:</strong> Hybrid vault search, air-gap status
-                    inspection, and zero-fake provenance verification tools.</span>
+                  <span class="t-tr"><strong>8 MCP Bağlayıcısı:</strong> <span class="mono">anytype</span>, <span class="mono">atlas</span>, <span class="mono">class-pi</span>, <span class="mono">compliance</span>, <span class="mono">github</span>, <span class="mono">local-graph</span>, <span class="mono">nmea</span> ve <span class="mono">workspace</span>.</span>
+                  <span class="t-en" lang="en"><strong>8 MCP Connectors:</strong> <span class="mono">anytype</span>, <span class="mono">atlas</span>, <span class="mono">class-pi</span>, <span class="mono">compliance</span>, <span class="mono">github</span>, <span class="mono">local-graph</span>, <span class="mono">nmea</span>, and <span class="mono">workspace</span>.</span>
                 </li>
               </ul>
+              <a class="card-link" href="https://app.caelusmaritime.dev/#/passage" rel="noopener">
+                <span><span class="t-tr">Canlı Servis Durumunu Gör</span><span class="t-en" lang="en">Inspect Live Status</span></span>
+                <span>/#/passage &rarr;</span>
+              </a>
             </article>
 
             <article class="card">
               <span class="card-code">
-                <span class="t-tr">WASM KUM HAVUZU · WIT</span>
-                <span class="t-en" lang="en">WASM SANDBOX · WIT</span>
+                <span class="t-tr">WASI 0.2 KUM HAVUZU · WIT</span>
+                <span class="t-en" lang="en">WASI 0.2 SANDBOX · WIT</span>
               </span>
               <h3>
                 <span class="t-tr">Eklenti ve Veri Politikası Denetimi</span>
@@ -1260,6 +1548,10 @@
                     source tier, observation timestamp, TTL, and SHA-256 digest.</span>
                 </li>
               </ul>
+              <a class="card-link" href="https://app.caelusmaritime.dev/#/passage" rel="noopener">
+                <span><span class="t-tr">WASI 0.2 Eklenti Çekmecesi</span><span class="t-en" lang="en">WASI 0.2 Plugin Drawer</span></span>
+                <span>/#/passage &rarr;</span>
+              </a>
             </article>
 
             <article class="card">
@@ -1296,6 +1588,10 @@
                     LWW-Map, PN-Counter, OR-Set, and CausalLog delta convergence.</span>
                 </li>
               </ul>
+              <a class="card-link" href="https://app.caelusmaritime.dev/#/vault" rel="noopener">
+                <span><span class="t-tr">PQC Kasa &amp; CRDT Senkronu</span><span class="t-en" lang="en">PQC Vault &amp; CRDT Sync</span></span>
+                <span>/#/vault &rarr;</span>
+              </a>
             </article>
           </div>
         </div>
@@ -1370,6 +1666,10 @@
                     anchorage heat, swept-path turning basins, convoys, and shore power (OPS).</span>
                 </li>
               </ul>
+              <a class="card-link" href="https://app.caelusmaritime.dev/#/passage" rel="noopener">
+                <span><span class="t-tr">3B PMTiles Haritayı Aç</span><span class="t-en" lang="en">Open 3D PMTiles Map</span></span>
+                <span>/#/passage &rarr;</span>
+              </a>
             </article>
 
             <article class="card">
@@ -1408,14 +1708,16 @@
                     export.</span>
                 </li>
                 <li>
-                  <span class="t-tr"><strong>Mühendislik Simülatörü:</strong> IMO 2008 IS Code stabilite/trim/GM hesabı,
-                    SOLAS Kural V/22 köprüüstü görüş konisi ve yalnızca araç kapasitesi pozitif gemilerde aktif olan
-                    rıhtım rampa eğimi kalibratörü.</span>
-                  <span class="t-en" lang="en"><strong>Naval Engineering Simulator:</strong> IMO 2008 IS Code
-                    stability/trim/GM, SOLAS Reg. V/22 bridge visibility cone, and Ro-Ro berth ramp inclination shown
-                    strictly when vehicle capacity is positive.</span>
+                  <span class="t-tr"><strong>Mühendislik Simülatörü &amp; OpenUSD:</strong> IMO 2008 IS Code stabilite/trim/GM hesabı,
+                    SOLAS Kural V/22 köprüüstü görüş konisi, rıhtım rampa eğimi kalibratörü ve doğrudan <span class="mono">.usda/.usdz</span> dışa aktarımı.</span>
+                  <span class="t-en" lang="en"><strong>Naval Simulator &amp; OpenUSD:</strong> IMO 2008 IS Code
+                    stability/trim/GM, SOLAS Reg. V/22 bridge visibility cone, Ro-Ro berth ramp inclination, and direct <span class="mono">.usda/.usdz</span> export.</span>
                 </li>
               </ul>
+              <a class="card-link" href="https://app.caelusmaritime.dev/#/fleet" rel="noopener">
+                <span><span class="t-tr">360° Filo Stüdyosunu Aç</span><span class="t-en" lang="en">Open 360° Fleet Studio</span></span>
+                <span>/#/fleet &rarr;</span>
+              </a>
             </article>
           </div>
         </div>
@@ -1476,6 +1778,10 @@
                     compliant CSV export.</span>
                 </li>
               </ul>
+              <a class="card-link" href="https://app.caelusmaritime.dev/#/agencies" rel="noopener">
+                <span><span class="t-tr">Küresel Acenteleri Aç</span><span class="t-en" lang="en">Open Global Agencies</span></span>
+                <span>/#/agencies &rarr;</span>
+              </a>
             </article>
 
             <article class="card">
@@ -1507,6 +1813,10 @@
                     <span class="mono">REVIEW</span> / <span class="mono">CLEAR</span>).</span>
                 </li>
               </ul>
+              <a class="card-link" href="https://app.caelusmaritime.dev/#/executive" rel="noopener">
+                <span><span class="t-tr">CII &amp; Yaptırım Ekranı</span><span class="t-en" lang="en">Open CII &amp; Sanctions</span></span>
+                <span>/#/executive &rarr;</span>
+              </a>
             </article>
 
             <article class="card">
@@ -1539,6 +1849,10 @@
                     and transparent 0–1000 P&amp;I/Hull risk scorecards.</span>
                 </li>
               </ul>
+              <a class="card-link" href="https://app.caelusmaritime.dev/#/dossier" rel="noopener">
+                <span><span class="t-tr">Laytime &amp; Liman Dosyası</span><span class="t-en" lang="en">Open Laytime &amp; Dossier</span></span>
+                <span>/#/dossier &rarr;</span>
+              </a>
             </article>
 
             <article class="card">
@@ -1570,6 +1884,10 @@
                     convergence.</span>
                 </li>
               </ul>
+              <a class="card-link" href="https://app.caelusmaritime.dev/#/passage" rel="noopener">
+                <span><span class="t-tr">AIS Spoofing &amp; NMEA</span><span class="t-en" lang="en">Open AIS Spoofing &amp; NMEA</span></span>
+                <span>/#/passage &rarr;</span>
+              </a>
             </article>
 
             <article class="card">
@@ -1590,12 +1908,16 @@
               </p>
               <ul class="bullet-list">
                 <li>
-                  <span class="t-tr"><strong>Dörtlü deterministik çekirdek:</strong> Emniyet kanıtı, hız/maliyet
-                    optimumu, ontoloji etki grafiği ve yerel BM25/FTS5 arama.</span>
-                  <span class="t-en" lang="en"><strong>Quad deterministic core:</strong> Safety proof report, speed/cost
-                    optimum, ontology impact graph, and local BM25/FTS5 search.</span>
+                  <span class="t-tr"><strong>Dörtlü deterministik çekirdek:</strong> Emniyet kanıtı (Z3 / Ada SPARK / Lean 4),
+                    hız/maliyet optimumu (HiGHS / Nash / Monte Carlo), ontoloji etki grafiği ve 4 dilli BM25 semantik arama.</span>
+                  <span class="t-en" lang="en"><strong>Quad deterministic core:</strong> Safety proof report (Z3 / Ada SPARK / Lean 4),
+                    speed/cost optimum (HiGHS / Nash / Monte Carlo), ontology impact graph, and 4-locale BM25 semantic search.</span>
                 </li>
               </ul>
+              <a class="card-link" href="https://app.caelusmaritime.dev/#/passage" rel="noopener">
+                <span><span class="t-tr">Red Team &amp; HiGHS Aç</span><span class="t-en" lang="en">Open Red Team &amp; HiGHS</span></span>
+                <span>/#/passage &rarr;</span>
+              </a>
             </article>
 
             <article class="card">
@@ -1619,13 +1941,18 @@
               </p>
               <ul class="bullet-list">
                 <li>
-                  <span class="t-tr"><strong>Yerel ses işleme:</strong> <span
-                      class="mono">@huggingface/transformers</span> destekli çevrimdışı sesli köprüüstü kayıt ve
-                    toplantı aksiyon çıkarımı.</span>
-                  <span class="t-en" lang="en"><strong>Local audio pipeline:</strong> Offline bridge voice deck logbook
-                    and meeting action extraction powered by <span class="mono">@huggingface/transformers</span>.</span>
+                  <span class="t-tr"><strong>3 Katmanlı Çevrimdışı Ses &amp; Yazışma:</strong> Yerel Rust servisi (<span
+                      class="mono">whisper.cpp</span>), kullanıcı tarafından yüklenebilir <span class="mono">whisper.wasm</span>
+                    ve canlı 16 kHz PCM RMS/SNR ölçümü + 4 dilli denizcilik yazışma çevirmeni.</span>
+                  <span class="t-en" lang="en"><strong>3-Tier Offline Voice &amp; Correspondence:</strong> Local Rust daemon
+                    (<span class="mono">whisper.cpp</span>), user-loadable <span class="mono">whisper.wasm</span>, live
+                    16 kHz PCM RMS/SNR metering, and 4-locale maritime correspondence translator.</span>
                 </li>
               </ul>
+              <a class="card-link" href="https://app.caelusmaritime.dev/#/demo" rel="noopener">
+                <span><span class="t-tr">Rehberli Turda İncele</span><span class="t-en" lang="en">Explore in Guided Tour</span></span>
+                <span>/#/demo &rarr;</span>
+              </a>
             </article>
           </div>
         </div>
@@ -1830,13 +2157,14 @@
                     <span class="code-tag">Three.js 0.174</span>
                     <span class="code-tag">@gltf-transform 4.1</span>
                     <span class="code-tag">Meshoptimizer 1.3</span>
+                    <span class="code-tag">OpenUSD (.usda/.usdz)</span>
                     <span class="code-tag">idb-keyval</span>
                   </td>
                   <td>
-                    <span class="t-tr">360° PBR/PMREM stüdyo, çevrimdışı parametrik GLB sentezi, sıkıştırma ve
-                      OPFS/IndexedDB kasası.</span>
-                    <span class="t-en" lang="en">360° PBR/PMREM studio, offline parametric GLB synthesis, compression,
-                      and OPFS/IndexedDB vault.</span>
+                    <span class="t-tr">360° PBR/PMREM stüdyo, çevrimdışı parametrik GLB + OpenUSD sentezi, sıkıştırma,
+                      su hattı kilidi ve yerel kasa.</span>
+                    <span class="t-en" lang="en">360° PBR/PMREM studio, offline parametric GLB + OpenUSD synthesis,
+                      compression, waterline locking, and local vault.</span>
                   </td>
                 </tr>
                 <tr>
@@ -1846,13 +2174,14 @@
                     <span class="code-tag">HiGHS 1.8 (WASM)</span>
                     <span class="code-tag">Z3 Solver 4.14 (WASM)</span>
                     <span class="code-tag">DuckDB-WASM 1.29</span>
-                    <span class="code-tag">Transformers 4.3</span>
+                    <span class="code-tag">BM25 + 4-Locale Lexicon</span>
+                    <span class="code-tag">3-Tier Offline Voice</span>
                   </td>
                   <td>
-                    <span class="t-tr">MILP optimizasyon, SMT emniyet kanıtı, yerel analitik sorgulama ve çevrimdışı
-                      sesli kayıt.</span>
-                    <span class="t-en" lang="en">MILP optimization, formal SMT safety proofs, local analytics, and
-                      offline voice transcription.</span>
+                    <span class="t-tr">MILP / Nash / Monte Carlo optimizasyon, biçimsel SMT emniyet kanıtı, hibrit 4 dilli
+                      semantik arama ve çevrimdışı 16 kHz sesli köprüüstü jurnali.</span>
+                    <span class="t-en" lang="en">MILP / Nash / Monte Carlo optimization, formal SMT safety proofs,
+                      4-locale hybrid semantic search, and offline 16 kHz bridge voice logbook.</span>
                   </td>
                 </tr>
                 <tr>
@@ -1873,21 +2202,22 @@
                   </td>
                 </tr>
                 <tr>
-                  <td><span class="t-tr">Yerel Servis (Rust)</span><span class="t-en" lang="en">Local Daemon
-                      (Rust)</span></td>
+                  <td><span class="t-tr">Yerel Servis &amp; Edge</span><span class="t-en" lang="en">Local Daemon &amp;
+                      Edge</span></td>
                   <td>
                     <span class="code-tag">Rust 2021</span>
                     <span class="code-tag">Axum 0.8</span>
                     <span class="code-tag">Tokio 1.42</span>
                     <span class="code-tag">rusqlite 0.32</span>
-                    <span class="code-tag">Wasmtime 27</span>
-                    <span class="code-tag">Notify 7</span>
+                    <span class="code-tag">Wasmtime 27 (WASI 0.2)</span>
+                    <span class="code-tag">8 MCP Connectors</span>
+                    <span class="code-tag">Cloudflare Pages Functions</span>
                   </td>
                   <td>
-                    <span class="t-tr">Loopback HTTP/WS servisi, SQLite WAL+STRICT+FTS5, RFC 8785 JCS, MCP JSON-RPC 2.0
-                      ve WIT kum havuzu.</span>
-                    <span class="t-en" lang="en">Loopback HTTP/WS service, SQLite WAL+STRICT+FTS5, RFC 8785 JCS, MCP
-                      JSON-RPC 2.0, and WIT sandbox.</span>
+                    <span class="t-tr">Loopback HTTP/SSE/WS servisi, SQLite WAL+STRICT+FTS5, RFC 8785 JCS, 8 MCP bağlayıcısı,
+                      WASI 0.2 WIT kum havuzu ve sıfır-HTML-fallback <span class="mono">/api/*</span> Edge katmanı.</span>
+                    <span class="t-en" lang="en">Loopback HTTP/SSE/WS daemon, SQLite WAL+STRICT+FTS5, RFC 8785 JCS,
+                      8 MCP connectors, WASI 0.2 WIT sandbox, and zero-HTML-fallback <span class="mono">/api/*</span> Edge layer.</span>
                   </td>
                 </tr>
               </tbody>
@@ -1940,8 +2270,8 @@
               <div class="gate-head">
                 <span class="gate-name"><span class="t-tr">4 Dilli i18n Eşitlik Denetimi</span><span class="t-en"
                     lang="en">4-Locale i18n Parity Audit</span></span>
-                <span class="gate-badge"><span class="t-tr">275 ANAHTAR</span><span class="t-en" lang="en">275
-                    KEYS</span></span>
+                <span class="gate-badge"><span class="t-tr">4 DİL %100</span><span class="t-en" lang="en">4 LOCALES
+                    100%</span></span>
               </div>
               <p>
                 <span class="t-tr">TR, EN, EL ve FR sözlüklerinde %100 anahtar/yer tutucu eşitliği ve TSX AST sabit
@@ -1998,16 +2328,43 @@
               <div class="gate-head">
                 <span class="gate-name"><span class="t-tr">Birim ve Değişmez Testleri</span><span class="t-en"
                     lang="en">Unit &amp; Invariant Tests</span></span>
-                <span class="gate-badge"><span class="t-tr">64 TEST DOSYASI</span><span class="t-en" lang="en">64 TEST
-                    SUITES</span></span>
+                <span class="gate-badge"><span class="t-tr">VITEST + CARGO</span><span class="t-en" lang="en">VITEST +
+                    CARGO</span></span>
               </div>
               <p>
-                <span class="t-tr">Vitest denizcilik/fizik/GLB/uyum testleri ve yerel Rust servisinin SQLite/JCS
+                <span class="t-tr">Vitest denizcilik/fizik/GLB/uyum testleri ve yerel Rust servisinin SQLite/JCS/WASI/MCP
                   değişmez doğrulaması.</span>
-                <span class="t-en" lang="en">Vitest maritime/physics/GLB/compliance suites paired with Rust daemon
-                  SQLite and JCS invariant verification.</span>
+                <span class="t-en" lang="en">Vitest maritime/physics/GLB/compliance suites paired with Rust workspace
+                  SQLite, JCS, WASI 0.2, and MCP invariant verification.</span>
               </p>
             </article>
+          </div>
+
+          <div class="evidence-bar" data-testid="site-evidence-artifacts">
+            <div>
+              <strong>
+                <span class="t-tr">Doğrulanabilir Makine Okunur Kanıt ve SBOM Çıktıları</span>
+                <span class="t-en" lang="en">Verifiable Machine-Readable Evidence &amp; SBOM Artifacts</span>
+              </strong>
+              <p style="margin:4px 0 0; font-size:13px; color:var(--text-secondary);">
+                <span class="t-tr">CI/CD derleme kanıt özeti (<span class="mono">evidence.json</span>) ve CycloneDX yazılım malzeme listesi (<span class="mono">sbom.cdx.json</span>).</span>
+                <span class="t-en" lang="en">CI/CD verification summary (<span class="mono">evidence.json</span>) and CycloneDX Software Bill of Materials (<span class="mono">sbom.cdx.json</span>).</span>
+              </p>
+            </div>
+            <div class="evidence-bar-links">
+              <a class="evidence-pill" href="./generated/evidence.json" data-testid="link-evidence-local">
+                <span>evidence.json</span>
+              </a>
+              <a class="evidence-pill" href="./generated/sbom.cdx.json" data-testid="link-sbom-local">
+                <span>sbom.cdx.json</span>
+              </a>
+              <a class="evidence-pill" href="https://app.caelusmaritime.dev/generated/evidence.json" rel="noopener" data-testid="link-evidence-app">
+                <span>app / evidence.json &rarr;</span>
+              </a>
+              <a class="evidence-pill" href="https://app.caelusmaritime.dev/generated/sbom.cdx.json" rel="noopener" data-testid="link-sbom-app">
+                <span>app / sbom.cdx.json &rarr;</span>
+              </a>
+            </div>
           </div>
         </div>
       </section>

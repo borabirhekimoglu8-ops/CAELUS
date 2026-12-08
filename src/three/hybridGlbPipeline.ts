@@ -23,9 +23,13 @@ import { getGlb, saveGlb } from '../naval/glbVaultStore';
 import {
   createConfiguredWebIO,
   loadImoVesselGlbFromVault,
-  normalizeShipGlbWaterlineAndLoa,
   saveImoVesselGlbToVault,
 } from './glbVault';
+import {
+  checkVaultOrRunPhotoPipeline,
+  processAndStoreShipGlbPipeline,
+  type Photo3DEngineId,
+} from './photoToGlbBridge';
 
 export type GlbProvenanceTier =
   | 'TIER1_OFFLINE_PARAMETRIC'
@@ -348,8 +352,43 @@ export async function resolveOrSynthesizeVesselGlb(
  * otherwise preserves/ensures Tier 1 offline parametric `.glb` without blocking UI.
  */
 export async function runHybridGlbBuildOrAiUpgrade(
-  vessel: VerifiedImoVessel
+  vessel: VerifiedImoVessel,
+  opts?: { preferredEngine?: Photo3DEngineId; allowManualLocalGpuProbe?: boolean }
 ): Promise<{ result: HybridGlbResolutionResult; aiUpgraded: boolean; message: string }> {
+  // 1) Önce `photoToGlbBridge` üzerinden CARBON daemon (/api/fleet/forge-glb, /api/v1/plugins/glb-forge/run)
+  //    ve isteğe bağlı yerel GPU servisi (TRELLIS.2 / Hunyuan3D-2 / TripoSR) dene
+  try {
+    const bridged = await checkVaultOrRunPhotoPipeline({
+      imo: vessel.imo,
+      photoUrl: vessel.photoUrl || '',
+      loaMeters: vessel.loaMeters,
+      beamMeters: vessel.beamMeters,
+      draftMeters: vessel.draftMeters,
+      preferredEngine: opts?.preferredEngine ?? 'trellis2',
+      skipVaultLookup: true,
+      allowManualLocalGpuProbe: opts?.allowManualLocalGpuProbe ?? false,
+    });
+    if (bridged.status === 'generated_and_stored' && bridged.glbBytes) {
+      return {
+        result: {
+          imo: vessel.imo,
+          glbBytes: bridged.glbBytes,
+          sha256: sha256HexSync(bridged.glbBytes),
+          byteLength: bridged.glbBytes.byteLength,
+          tier: 'TIER2_AI_RECONSTRUCTED',
+          lod0Triangles: null,
+          lod2Triangles: null,
+          compressedMeshopt: glbContainsMeshoptExtension(bridged.glbBytes),
+        },
+        aiUpgraded: true,
+        message: `IMO ${vessel.imo} 3B modeli (${bridged.engineUsed}) su hattı y=0 hizalanarak kasaya işlendi.`,
+      };
+    }
+  } catch {
+    // Sessizce edge/yerel boru hattına geç
+  }
+
+  // 2) Cloudflare Edge /api/glb-pipeline uç noktası kontrolü
   try {
     const resp = await fetch('/api/glb-pipeline', {
       method: 'POST',
@@ -360,7 +399,7 @@ export async function runHybridGlbBuildOrAiUpgrade(
         beamMeters: vessel.beamMeters,
         draftMeters: vessel.draftMeters,
         photoUrl: vessel.photoUrl,
-        engine: 'trellis2',
+        engine: opts?.preferredEngine ?? 'trellis2',
       }),
     });
     const respCt = (resp.headers?.get?.('content-type') || '').toLowerCase();
@@ -375,25 +414,23 @@ export async function runHybridGlbBuildOrAiUpgrade(
           if (binResp.status === 200 && !binCt.includes('text/html')) {
             const raw = new Uint8Array(await binResp.arrayBuffer());
             if (raw.byteLength > 28) {
-              const normalized = await normalizeShipGlbWaterlineAndLoa(
-                raw,
-                vessel.loaMeters,
-                vessel.draftMeters
-              );
-              const { bytes: compressedBytes, compressed } = await compressWithGltfTransformMeshopt(
-                normalized.glbBytes
-              );
-              await saveImoVesselGlbToVault(vessel.imo, compressedBytes);
+              const processed = await processAndStoreShipGlbPipeline({
+                imo: vessel.imo,
+                rawGlbBytes: raw,
+                loaMeters: vessel.loaMeters,
+                draftMeters: vessel.draftMeters,
+                sourceEngine: opts?.preferredEngine ?? 'trellis2',
+              });
               return {
                 result: {
                   imo: vessel.imo,
-                  glbBytes: compressedBytes,
-                  sha256: sha256HexSync(compressedBytes),
-                  byteLength: compressedBytes.byteLength,
+                  glbBytes: processed.finalGlbBytes,
+                  sha256: sha256HexSync(processed.finalGlbBytes),
+                  byteLength: processed.finalGlbBytes.byteLength,
                   tier: 'TIER2_AI_RECONSTRUCTED',
                   lod0Triangles: null,
                   lod2Triangles: null,
-                  compressedMeshopt: compressed,
+                  compressedMeshopt: glbContainsMeshoptExtension(processed.finalGlbBytes),
                 },
                 aiUpgraded: true,
                 message: `IMO ${vessel.imo} AI 3D modeli doğrulandı ve kasaya işlendi.`,

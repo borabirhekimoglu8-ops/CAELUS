@@ -21,8 +21,10 @@ import {
 } from '../../engines/strategy/nash';
 import { resolveCompetitors } from '../../screens/commercial/GoldenSlotScreen';
 import { REL_REFERENCE, calcProv, commercialBaseFrom } from '../../screens/commercial/shared';
+import { useI18n } from '../../i18n';
 
 export const NashGameMatrix: React.FC = () => {
+  const { t } = useI18n();
   const ctx = useCaelus();
   const base = commercialBaseFrom(ctx);
   const compLookup = useMemo(
@@ -91,7 +93,7 @@ export const NashGameMatrix: React.FC = () => {
   return (
     <ScreenRoot testId="screen-nash">
       <Section
-        title="Nash Dengesi rekabet matrisi"
+        title={t('ui.nashMatrixTitle')}
         subtitle="Rakip fiyat kırmasına ve slot hamlesine en iyi tepki (günlük net katkı, €)"
         right={
           <Pill tone={analysis.pureEquilibria.length > 0 ? 'ok' : 'info'}>
@@ -131,7 +133,7 @@ export const NashGameMatrix: React.FC = () => {
         />
       </Section>
 
-      <Section title="Rakip fiyat kırarsa optimal tepki">
+      <Section title={t('ui.optimalResponseTitle')}>
         <div aria-live="polite" className="cx-stack-sm">
           <Kpis
             items={[
@@ -148,17 +150,17 @@ export const NashGameMatrix: React.FC = () => {
       </Section>
 
       <Section
-        title="Getiri matrisi (Biz / Rakip, günlük €)"
+        title={t('ui.payoffMatrixTitle')}
         subtitle="★ Nash: hiçbir taraf tek taraflı strateji değiştirerek kârını artıramaz"
       >
         <div className="cx-table-wrap" data-testid="nash-matrix-table">
           <table>
             <thead>
               <tr>
-                <th style={{ width: '28%' }}>Bizim hamlemiz</th>
+                <th style={{ width: '28%' }}>{t('ui.ourMoveHeader')}</th>
                 {game.colLabelsTr.map((colLabel, ci) => (
                   <th key={ci} className="num" style={{ width: '24%' }}>
-                    R: {colLabel}
+                    {t('ui.rivalShortPrefix')} {colLabel}
                   </th>
                 ))}
               </tr>
@@ -183,9 +185,9 @@ export const NashGameMatrix: React.FC = () => {
                           {fmtInt(cell.rowPayoff)} €
                         </div>
                         <div className="cx-muted" style={{ fontSize: 10 }}>
-                          R: {fmtInt(cell.colPayoff)} €
+                          {t('ui.rivalShortPrefix')} {fmtInt(cell.colPayoff)} €
                         </div>
-                        {isNash ? <Pill tone="ok">★ Nash</Pill> : null}
+                        {isNash ? <Pill tone="ok">{t('ui.starNash')}</Pill> : null}
                       </td>
                     );
                   })}
@@ -196,14 +198,14 @@ export const NashGameMatrix: React.FC = () => {
         </div>
         {analysis.pureEquilibria.length > 0 ? (
           <Note>
-            Saf strateji Nash dengesi:{' '}
+            {t('ui.pureStrategyNashLabel')}{' '}
             {analysis.pureEquilibria
               .map((e) => `(${game.rowLabelsTr[e.row]} ↔ ${game.colLabelsTr[e.col]})`)
               .join(', ')}
             .
           </Note>
         ) : (
-          <Note>Bu parametre setinde saf strateji Nash dengesi oluşmadı; karma veya dinamik tarife izlenmelidir.</Note>
+          <Note>{t('ui.noPureStrategyNash')}</Note>
         )}
       </Section>
     </ScreenRoot>

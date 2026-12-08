@@ -25,6 +25,7 @@ import {
 } from '../../engines/financeCrewSeason/dateUtil';
 import { dayEvidence, monthEvidence, totalExtraEvidence, SEASON_MULTIPLIER_SUMMARY_TR } from '../../engines/financeCrewSeason/evidence';
 import { RELIGIOUS_TABLE_YEARS } from '../../engines/financeCrewSeason/holidays';
+import { useI18n } from '../../i18n';
 
 type StartMode = 'rolling' | '2026' | '2027';
 const SOURCE_TR = 'CAELUS sezon eğrisi + resmî tatil takvimi (TR / GR / AB)';
@@ -42,6 +43,7 @@ function cellFill(c: DayCell): { fill: string; opacity: number } {
 }
 
 export const SeasonalityHeatmap365: React.FC = () => {
+  const { t } = useI18n();
   const ctx = useCaelus();
   const now = ctx.now();
   const [mode, setMode] = useState<StartMode>('rolling');
@@ -71,7 +73,7 @@ export const SeasonalityHeatmap365: React.FC = () => {
   return (
     <ScreenRoot testId="screen-heatmap">
       <Section
-        title="365 Gün Sezon Isı Haritası"
+        title={t('ui.seasonality365Title')}
         subtitle={`${fmtDayTr(startDayNumber)} – ${fmtDayTr(startDayNumber + 364)} · Türkiye, Yunanistan ve AB tatilleri + hafta sonları`}
       >
         <Segmented<StartMode>
@@ -117,7 +119,7 @@ export const SeasonalityHeatmap365: React.FC = () => {
         <FreshnessBadge provenance={prov} evidence={totalExtraEvidence(res)} />
       </Section>
 
-      <Section title="Isı haritası" subtitle="Sütun = hafta, satır = gün. Koyu mavi: yüksek doluluk · Sarı: +1 sefer · Kırmızı: +2 sefer · Altın çerçeve: tatil içeren gün">
+      <Section title={t('ui.heatmapTitle')} subtitle="Sütun = hafta, satır = gün. Koyu mavi: yüksek doluluk · Sarı: +1 sefer · Kırmızı: +2 sefer · Altın çerçeve: tatil içeren gün">
         <svg
           viewBox={`0 0 ${W} ${H}`}
           width="100%"
@@ -163,17 +165,17 @@ export const SeasonalityHeatmap365: React.FC = () => {
             );
           })}
         </svg>
-        <Note>Haritadaki bir güne dokunabilir ya da aşağıdan tarih seçebilirsiniz.</Note>
+        <Note>{t('ui.tapHeatmapDayHint')}</Note>
       </Section>
 
-      <Section title="Gün detayı" subtitle="Seçili günün talep hesabı ve ek sefer önerisi">
+      <Section title={t('ui.dayDetailTitle')} subtitle="Seçili günün talep hesabı ve ek sefer önerisi">
         <div className="cx-row">
-          <button type="button" className="cx-btn" aria-label="Önceki gün" onClick={() => moveSel(-1)}>
+          <button type="button" className="cx-btn" aria-label={t('ui.prevDayAria')} onClick={() => moveSel(-1)}>
             ‹
           </button>
           <input
             type="date"
-            aria-label="Gün seç"
+            aria-label={t('ui.selectDayAria')}
             value={sel.iso}
             min={res.cells[0].iso}
             max={lastIso}
@@ -183,11 +185,11 @@ export const SeasonalityHeatmap365: React.FC = () => {
             }}
             style={{ maxWidth: 160 }}
           />
-          <button type="button" className="cx-btn" aria-label="Sonraki gün" onClick={() => moveSel(1)}>
+          <button type="button" className="cx-btn" aria-label={t('ui.nextDayAria')} onClick={() => moveSel(1)}>
             ›
           </button>
           <button type="button" className="cx-btn" onClick={() => setSelIdx(res.peak.index)}>
-            Zirve gün
+            {t('ui.peakDayTag')}
           </button>
         </div>
         <div aria-live="polite" data-testid="heat-day" className="cx-stack-sm">
@@ -195,13 +197,13 @@ export const SeasonalityHeatmap365: React.FC = () => {
             {fmtDayTr(sel.dayNumber)} {WEEKDAY_NAMES_TR[sel.weekdayMon0]}
           </strong>
           <div className="cx-num">
-            Talep {fmtPct(sel.demandPct, 0)} · tahmini doluluk {fmtPct(sel.occupancyPct, 0)}
+            {t('ui.demandLabel')} {fmtPct(sel.demandPct, 0)} {t('ui.estOccupancyDot')} {fmtPct(sel.occupancyPct, 0)}
           </div>
           <div>
             {sel.extraTrips === 0 ? (
-              <Pill tone="ok">Ek sefer gerekmez</Pill>
+              <Pill tone="ok">{t('ui.noExtraSailingNeeded')}</Pill>
             ) : (
-              <Pill tone={sel.extraTrips === 2 ? 'risk' : 'warn'}>+{sel.extraTrips} ek sefer önerilir</Pill>
+              <Pill tone={sel.extraTrips === 2 ? 'risk' : 'warn'}>+{sel.extraTrips} {t('ui.extraSailingSuggested')}</Pill>
             )}
           </div>
           {sel.holidays.length > 0 ? (
@@ -214,15 +216,15 @@ export const SeasonalityHeatmap365: React.FC = () => {
               ))}
             </ul>
           ) : (
-            <Note>Resmî tatil yok{sel.weekendMultiplier > 1 ? ' · hafta sonu' : ''}.</Note>
+            <Note>{t('ui.noPublicHoliday')}{sel.weekendMultiplier > 1 ? ' · hafta sonu' : ''}.</Note>
           )}
         </div>
         <FreshnessBadge provenance={prov} evidence={dayEvidence(sel, res)} />
       </Section>
 
-      <Section title="En yoğun günler" subtitle="Ek sefer önerilen ilk 5 gün">
+      <Section title={t('ui.busiestDaysTitle')} subtitle="Ek sefer önerilen ilk 5 gün">
         {top.length === 0 ? (
-          <Note>Bu eşikte ek sefer gerektiren gün yok.</Note>
+          <Note>{t('ui.noDaysAboveThreshold')}</Note>
         ) : (
           <DataTable<DayCell>
             testId="heat-top"
@@ -241,7 +243,7 @@ export const SeasonalityHeatmap365: React.FC = () => {
                 widthPct: 22,
                 render: (c) => (
                   <button type="button" className="cx-linkbtn" onClick={() => setSelIdx(c.index)}>
-                    Göster
+                    {t('ui.showActionBtn')}
                   </button>
                 ),
               },
@@ -250,7 +252,7 @@ export const SeasonalityHeatmap365: React.FC = () => {
         )}
       </Section>
 
-      <Section title="Aylık özet" subtitle="Ortalama doluluk, önerilen ek sefer ve tatil içeren gün sayısı">
+      <Section title={t('ui.monthlySummaryTitle')} subtitle="Ortalama doluluk, önerilen ek sefer ve tatil içeren gün sayısı">
         <DataTable<MonthSummary>
           testId="heat-months"
           caption="Aylık özet"
@@ -267,7 +269,7 @@ export const SeasonalityHeatmap365: React.FC = () => {
         />
       </Section>
 
-      <Section title="Çarpanlar ve kapsam">
+      <Section title={t('ui.multipliersScopeTitle')}>
         <ul style={{ margin: 0, paddingLeft: 16 }}>
           {SEASON_MULTIPLIER_SUMMARY_TR.map((x) => (
             <li key={x.labelTr} className="cx-note cx-num">
@@ -276,8 +278,8 @@ export const SeasonalityHeatmap365: React.FC = () => {
           ))}
         </ul>
         <Note>
-          Çarpanlar CAELUS model varsayımıdır. Dinî bayram tarihleri Diyanet takvimine göre tahminidir (tablo kapsamı:{' '}
-          {RELIGIOUS_TABLE_YEARS.join(', ')}). Ortodoks Paskalya: 2026 = 12 Nisan, 2027 = 2 Mayıs.
+          {t('ui.multipliersFootnoteOpen')}{' '}
+          {RELIGIOUS_TABLE_YEARS.join(', ')}{t('ui.multipliersFootnoteClose')}
         </Note>
       </Section>
     </ScreenRoot>

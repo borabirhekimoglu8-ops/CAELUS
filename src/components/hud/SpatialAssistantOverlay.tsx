@@ -21,6 +21,7 @@ import {
 import { fixedBytesToHex } from '../../contracts/ipcArrowContract';
 import type { ComputedSeaRoute } from '../../routing/maritimeSeaRouter';
 import type { VerifiedImoVessel } from '../../data/imoVesselsRegistry';
+import { useI18n } from '../../i18n';
 
 interface SpatialAssistantOverlayProps {
   route: ComputedSeaRoute;
@@ -76,6 +77,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
   orbitLock,
   onToggleOrbitLock,
 }) => {
+  const { t } = useI18n();
   const [queryInput, setQueryInput] = useState('');
   const [whyOpen, setWhyOpen] = useState(false);
   const [noticeCopied, setNoticeCopied] = useState(false);
@@ -116,7 +118,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
         <aside
           data-testid="crisis-triage-panel"
           role="region"
-          aria-label="Kriz Triyaj Paneli"
+          aria-label={t('ui.crisisTriagePanelAria')}
           className="no-print"
           style={{
             ...FROSTED_SURFACE,
@@ -134,7 +136,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
               <ShieldAlert size={15} color="#F87171" />
               <span style={{ fontSize: '12px', fontWeight: 700, color: '#F87171', letterSpacing: '0.04em' }}>
-                KRİZ TRİYAJ MODU · SIFIR KARMAŞA
+                {t('ui.crisisTriageBanner')}
               </span>
             </div>
             <button
@@ -144,7 +146,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
               className="caelus-btn-ghost"
               style={{ padding: '2px 7px', fontSize: '10.5px' }}
             >
-              ÇIKIŞ
+              {t('ui.exitCaps')}
             </button>
           </div>
 
@@ -159,13 +161,13 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
             }}
           >
             <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid rgba(148, 179, 214, 0.16)', borderRadius: '4px', padding: '7px' }}>
-              <div style={{ fontSize: '9.5px', color: '#94A3B8' }}>AKTİF KORİDOR</div>
+              <div style={{ fontSize: '9.5px', color: '#94A3B8' }}>{t('ui.activeCorridorCaps')}</div>
               <div style={{ fontWeight: 700, color: '#F1F5F9', marginTop: '2px' }}>
                 {route.origin.unlocode} → {route.destination.unlocode}
               </div>
             </div>
             <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid rgba(148, 179, 214, 0.16)', borderRadius: '4px', padding: '7px' }}>
-              <div style={{ fontSize: '9.5px', color: '#94A3B8' }}>ASGARİ UKC</div>
+              <div style={{ fontSize: '9.5px', color: '#94A3B8' }}>{t('ui.minUkcCaps')}</div>
               <div
                 style={{
                   fontWeight: 700,
@@ -180,7 +182,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
 
           {/* Item 60: Top 3 Prioritized Crisis Actions */}
           <div style={{ fontSize: '9.5px', fontWeight: 700, color: '#94A3B8', marginTop: '10px', letterSpacing: '0.06em' }}>
-            ÖNCELİKLİ 3 EYLEM
+            {t('ui.top3ActionsCaps')}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', marginTop: '5px' }}>
             <div style={{ display: 'flex', gap: '6px' }}>
@@ -200,7 +202,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                   cursor: 'pointer',
                 }}
               >
-                1. CPA / TCPA Odakla
+                {t('ui.action1FocusCpa')}
               </button>
               <button
                 type="button"
@@ -216,7 +218,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                   cursor: 'pointer',
                 }}
               >
-                2. SOPEP / SAR Kartları
+                {t('ui.action2SopepSar')}
               </button>
             </div>
             <button
@@ -235,7 +237,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                 cursor: 'pointer',
               }}
             >
-              3. Kriz Brifing Raporu İndir (PNG/PDF)
+              {t('ui.action3DownloadCrisis')}
             </button>
           </div>
 
@@ -252,7 +254,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
               <span style={{ fontSize: '9.5px', fontWeight: 700, color: '#F1F5F9', letterSpacing: '0.05em' }}>
-                TASLAK VTS / NAVTEX BİLDİRİMİ
+                {t('ui.draftVtsNavtexCaps')}
               </span>
               <button
                 type="button"
@@ -305,10 +307,10 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
             <input
               type="text"
               data-testid="spatial-nl-scrub-input"
-              aria-label="4B zaman kaydırma ve mekânsal komut"
+              aria-label={t('ui.spatialCommandAria')}
               value={queryInput}
               onChange={(e) => setQueryInput(e.target.value)}
-              placeholder='4B komut: "30 dk ileri", "14:30 UTC", "CPA vektörleri", "koridor"...'
+              placeholder={t('ui.spatialCommandPlaceholder')}
               className="caelus-input"
               style={{
                 flex: 1,
@@ -330,7 +332,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                 whiteSpace: 'nowrap',
               }}
             >
-              Uygula
+              {t('ui.applyLabel')}
             </button>
           </form>
 
@@ -341,7 +343,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
               data-testid="spatial-context-lock-btn"
               aria-pressed={contextLock.locked}
               onClick={onToggleContextLock}
-              title="Mekânsal bağlamı aktif harita çerçevesi ve gemiye kilitle"
+              title={t('ui.lockSpatialContextTitle')}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -380,7 +382,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
               }}
             >
               <Crosshair size={10} />
-              <span>Takip</span>
+              <span>{t('ui.followLabel')}</span>
             </button>
 
             <button
@@ -399,7 +401,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                 cursor: 'pointer',
               }}
             >
-              CAD
+              {t('ui.cadLabel')}
             </button>
 
             <button
@@ -447,14 +449,14 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
               }}
             >
               <AlertTriangle size={10} />
-              <span>Kriz</span>
+              <span>{t('ui.crisisLabel')}</span>
             </button>
 
             <button
               type="button"
               data-testid="executive-briefing-export-btn"
               onClick={onExportExecutiveBriefing}
-              title="Ölçek çubuğu, kuzey oku, lejant ve UTC damgalı PNG brifing çıktısı al"
+              title={t('ui.exportPngTitle')}
               className="caelus-btn-ghost"
               style={{
                 display: 'inline-flex',
@@ -468,7 +470,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
               }}
             >
               <Camera size={10} />
-              <span>PNG</span>
+              <span>{t('ui.pngLabel')}</span>
             </button>
 
             {onExportExecutiveBriefingPdf && (
@@ -476,7 +478,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                 type="button"
                 data-testid="executive-briefing-export-pdf-btn"
                 onClick={onExportExecutiveBriefingPdf}
-                title="Ölçek çubuğu, kuzey oku, lejant ve UTC damgalı PDF brifing çıktısı al"
+                title={t('ui.exportPdfTitle')}
                 className="caelus-btn-ghost"
                 style={{
                   display: 'inline-flex',
@@ -489,7 +491,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                   cursor: 'pointer',
                 }}
               >
-                <span>PDF</span>
+                <span>{t('ui.pdfLabel')}</span>
               </button>
             )}
 
@@ -513,7 +515,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
               }}
             >
               <HelpCircle size={10} />
-              <span>Kanıtı Göster</span>
+              <span>{t('ui.showProofLabel')}</span>
             </button>
           </div>
 
@@ -536,13 +538,13 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
               }}
             >
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                KİLİTLİ DÜĞÜM: <strong>{contextLock.lockedEntity.label}</strong> ({contextLock.lockedEntity.kind})
+                {t('ui.lockedNodeCaps')} <strong>{contextLock.lockedEntity.label}</strong> ({contextLock.lockedEntity.kind})
               </span>
               {onClearLockedEntity && (
                 <button
                   type="button"
                   onClick={onClearLockedEntity}
-                  aria-label="Kilitli düğümü kaldır"
+                  aria-label={t('ui.removeLockedNodeAria')}
                   style={{
                     border: 'none',
                     background: 'transparent',
@@ -594,7 +596,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
         <aside
           data-testid="why-explainability-drawer"
           role="dialog"
-          aria-label="Karar Açıklanabilirlik Çekmecesi"
+          aria-label={t('ui.explainabilityDrawerAria')}
           className="no-print"
           style={{
             ...FROSTED_SURFACE,
@@ -611,14 +613,14 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
             <span style={{ fontSize: '12px', fontWeight: 700, color: '#F1F5F9' }}>
-              Neden? · Deterministik Karar Gerekçesi
+              {t('ui.whyDeterministicTitle')}
             </span>
             <button
               type="button"
               data-testid="why-drawer-close-btn"
               onClick={() => setWhyOpen(false)}
               className="caelus-icon-btn"
-              aria-label="Açıklanabilirlik çekmecesini kapat"
+              aria-label={t('ui.closeExplainabilityAria')}
             >
               <X size={13} />
             </button>
@@ -626,6 +628,42 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
 
           {lastOutcome ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '11.5px' }}>
+              <div
+                data-testid="why-evaluation-mode-badge"
+                className="caelus-mono-num"
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  gap: '6px',
+                  padding: '5px 8px',
+                  background:
+                    lastOutcome.evidence.evaluationMode === 'daemon_verified'
+                      ? 'rgba(16, 185, 129, 0.14)'
+                      : 'rgba(56, 189, 248, 0.12)',
+                  border: `1px solid ${
+                    lastOutcome.evidence.evaluationMode === 'daemon_verified'
+                      ? 'rgba(52, 211, 153, 0.45)'
+                      : 'rgba(56, 189, 248, 0.35)'
+                  }`,
+                  borderRadius: '4px',
+                  fontSize: '10px',
+                  color:
+                    lastOutcome.evidence.evaluationMode === 'daemon_verified'
+                      ? '#6EE7B7'
+                      : '#7DD3FC',
+                }}
+              >
+                <span>
+                  {lastOutcome.evidence.evaluationMode === 'daemon_verified'
+                    ? 'DOĞRULAMA MODU: CANLI İSTASYON (CARBON)'
+                    : 'DOĞRULAMA MODU: YEREL ÇEVRİMDIŞI KURAL DEĞERLENDİRMESİ'}
+                </span>
+                {lastOutcome.evidence.daemonInvariants && (
+                  <span>{lastOutcome.evidence.daemonInvariants.summaryText}</span>
+                )}
+              </div>
+
               <div
                 className="caelus-mono-num"
                 style={{
@@ -638,8 +676,8 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                   fontSize: '10.5px',
                 }}
               >
-                <span>KISIT KARARI: <strong>{lastOutcome.intent.z3_verdict}</strong></span>
-                <span>EYLEM: {lastOutcome.intent.action_type}</span>
+                <span>{t('ui.constraintVerdictCaps')} <strong>{lastOutcome.intent.z3_verdict}</strong></span>
+                <span>{t('ui.actionCaps')} {lastOutcome.intent.action_type}</span>
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', color: '#F1F5F9', lineHeight: 1.45 }}>
@@ -653,7 +691,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
               {lastOutcome.intent.unsat_core_rule_ids.length > 0 && (
                 <div style={{ background: 'rgba(239, 68, 68, 0.14)', border: '1px solid rgba(248, 113, 113, 0.45)', borderRadius: '4px', padding: '7px' }}>
                   <div style={{ fontSize: '10px', fontWeight: 700, color: '#F87171', marginBottom: '3px' }}>
-                    İHLAL EDİLEN KURAL ÇEKİRDEĞİ
+                    {t('ui.violatedRuleCoreCaps')}
                   </div>
                   <div className="caelus-mono-num" style={{ fontSize: '10px', color: '#F1F5F9' }}>
                     {lastOutcome.intent.unsat_core_rule_ids.join(', ')}
@@ -675,7 +713,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                 }}
               >
                 <div style={{ fontSize: '9.5px', fontWeight: 700, color: '#94A3B8', letterSpacing: '0.05em' }}>
-                  KURAL DOĞRULAMA AĞACI (Z3)
+                  {t('ui.ruleVerificationTreeZ3')}
                 </div>
                 {lastOutcome.evidence.ruleTree.map((node) => (
                   <div
@@ -728,18 +766,17 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                   wordBreak: 'break-word',
                 }}
               >
-                <div><strong>UTC ZAMAN DAMGASI:</strong> {lastOutcome.evidence.timestampUtc}</div>
-                <div><strong>SQL SORGU İZİ:</strong> {lastOutcome.evidence.executedSqlQuery}</div>
-                <div><strong>GRAFİK SORGU İZİ:</strong> {lastOutcome.evidence.executedGraphQuery}</div>
-                <div>NİYET KİMLİĞİ: {formatIntentIdShort(lastOutcome.intent)}</div>
-                <div>ATIF DÜĞÜMLERİ: {lastOutcome.intent.cited_node_uids.map((u) => fixedBytesToHex(u).slice(0, 8)).join(', ')}</div>
-                <div>DEFTER MÜHRÜ (SHA-256): {formatLedgerSealShort(lastOutcome.intent)}…</div>
+                <div><strong>{t('ui.utcTimestampCaps')}</strong> {lastOutcome.evidence.timestampUtc}</div>
+                <div><strong>{t('ui.sqlQueryTraceCaps')}</strong> {lastOutcome.evidence.executedSqlQuery}</div>
+                <div><strong>{t('ui.graphQueryTraceCaps')}</strong> {lastOutcome.evidence.executedGraphQuery}</div>
+                <div>{t('ui.intentIdCaps')} {formatIntentIdShort(lastOutcome.intent)}</div>
+                <div>{t('ui.citationNodesCaps')} {lastOutcome.intent.cited_node_uids.map((u) => fixedBytesToHex(u).slice(0, 8)).join(', ')}</div>
+                <div>{t('ui.ledgerSealSha256Caps')} {formatLedgerSealShort(lastOutcome.intent)}…</div>
               </div>
             </div>
           ) : (
             <div style={{ fontSize: '11.5px', color: '#CBD5E1', lineHeight: 1.5 }}>
-              Henüz mekânsal asistan komutu çalıştırılmadı. Yukarıdaki alana bir zaman veya koridor komutu
-              yazdığınızda karar doğrulama durumu, atıf düğümleri ve SHA-256 denetim mührü burada görünür.
+              {t('ui.noSpatialCommandYet')}
             </div>
           )}
         </aside>

@@ -26,6 +26,9 @@ build-wasm:
 build-daemon:
     cargo build -p caelus_daemon --release
 
+build-mcp-connectors:
+    cargo build -p caelus_mcp_connectors --release
+
 [windows]
 run-daemon:
     $env:CAELUS_AIRGAP_STRICT="1"; cargo run -p caelus_daemon --release
@@ -42,4 +45,4 @@ verify-health:
 verify-health:
     curl -fsS "http://127.0.0.1:8787/api/health"
 
-audit-all: preflight build-wasm build-daemon
+audit-all: preflight build-wasm build-daemon build-mcp-connectors

@@ -12,6 +12,7 @@ import {
   buildWhiteLabelReportHeaderHtml,
   type BrandThemeSpec,
 } from '../personalization/BrandThemeEngine';
+import { useI18n } from '../../i18n';
 
 export interface B2BProposalInput {
   agencyName: string;
@@ -90,6 +91,7 @@ export function buildB2BProposalHtml(input: B2BProposalInput, econ: B2BProposalE
 export const B2BProposalKit: React.FC<{ theme?: BrandThemeSpec }> = ({
   theme = BUILTIN_BRAND_THEMES[0],
 }) => {
+  const { t } = useI18n();
   const [agencyName, setAgencyName] = useState('Meander & Ege Turizm A.Ş.');
   const [contactPerson, setContactPerson] = useState('Selin Aydın');
   const [weeklySeats, setWeeklySeats] = useState(140);
@@ -152,10 +154,10 @@ export const B2BProposalKit: React.FC<{ theme?: BrandThemeSpec }> = ({
           <Briefcase size={18} color="#38BDF8" />
           <div>
             <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
-              B2B Acente &amp; Kurumsal Teklif Kiti Sihirbazı
+              {t('ui.b2bProposalKitTitle')}
             </h3>
             <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
-              30 saniyede kontenjan, komisyon, logolu teklif ve WhatsApp/e-posta metni
+              {t('ui.b2bProposalSubtitle')}
             </div>
           </div>
         </div>
@@ -165,45 +167,45 @@ export const B2BProposalKit: React.FC<{ theme?: BrandThemeSpec }> = ({
           onClick={handleDownloadHtml}
           style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'var(--caelus-accent-btn-gradient)', color: '#F8FAFC', border: '1px solid rgba(56, 189, 248, 0.45)', borderRadius: '6px', padding: '7px 11px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
         >
-          <Download size={13} /> Teklif PDF/HTML
+          <Download size={13} /> {t('ui.proposalPdfHtmlBtn')}
         </button>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '2fr 1.5fr 1fr 1fr 1fr', gap: '8px' }}>
-        <input value={agencyName} onChange={(e) => setAgencyName(e.target.value)} aria-label="Acente Adı" style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }} />
-        <input value={contactPerson} onChange={(e) => setContactPerson(e.target.value)} aria-label="Yetkili Kişi" style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }} />
-        <input type="number" value={weeklySeats} onChange={(e) => setWeeklySeats(Number(e.target.value) || 0)} aria-label="Haftalık Koltuk" style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }} />
-        <input type="number" value={commissionPct} onChange={(e) => setCommissionPct(Number(e.target.value) || 0)} aria-label="Komisyon %" style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }} />
-        <input type="number" value={rackFare} onChange={(e) => setRackFare(Number(e.target.value) || 15)} aria-label="Liste Fiyatı EUR" style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }} />
+        <input value={agencyName} onChange={(e) => setAgencyName(e.target.value)} aria-label={t('ui.agencyNameAria')} style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }} />
+        <input value={contactPerson} onChange={(e) => setContactPerson(e.target.value)} aria-label={t('ui.contactPersonAria')} style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }} />
+        <input type="number" value={weeklySeats} onChange={(e) => setWeeklySeats(Number(e.target.value) || 0)} aria-label={t('ui.weeklySeatsAria')} style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }} />
+        <input type="number" value={commissionPct} onChange={(e) => setCommissionPct(Number(e.target.value) || 0)} aria-label={t('ui.commissionPctAria')} style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }} />
+        <input type="number" value={rackFare} onChange={(e) => setRackFare(Number(e.target.value) || 15)} aria-label={t('ui.listPriceEurAria')} style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }} />
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
         <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '10px', borderRadius: '7px', borderTop: '3px solid #38BDF8' }}>
-          <div style={{ fontSize: '11px', color: '#94A3B8' }}>Acente Net Koltuk Fiyatı</div>
+          <div style={{ fontSize: '11px', color: '#94A3B8' }}>{t('ui.agencyNetSeatPrice')}</div>
           <div data-testid="b2b-net-rate" style={{ fontSize: '18px', fontWeight: 700, color: '#F1F5F9', marginTop: '3px' }}>
             {econ.netRatePerSeatEur.toFixed(2)} €
           </div>
-          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>Toplam İskonto: %{econ.effectiveDiscountPct}</div>
+          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>{t('ui.totalDiscountPctLabel')}{econ.effectiveDiscountPct}</div>
         </div>
         <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '10px', borderRadius: '7px', borderTop: '3px solid #6366F1' }}>
-          <div style={{ fontSize: '11px', color: '#94A3B8' }}>Acente Sezonluk Kazancı</div>
+          <div style={{ fontSize: '11px', color: '#94A3B8' }}>{t('ui.agencySeasonEarnings')}</div>
           <div style={{ fontSize: '18px', fontWeight: 700, color: '#38BDF8', marginTop: '3px' }}>
             {econ.agencyCommissionTotalEur.toLocaleString('tr-TR')} €
           </div>
-          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>{econ.totalSeasonSeats.toLocaleString('tr-TR')} koltuk</div>
+          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>{econ.totalSeasonSeats.toLocaleString('tr-TR')} {t('ui.seatsLowerUnit')}</div>
         </div>
         <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '10px', borderRadius: '7px', borderTop: '3px solid #34D399' }}>
-          <div style={{ fontSize: '11px', color: '#94A3B8' }}>Operatör Net Geliri</div>
+          <div style={{ fontSize: '11px', color: '#94A3B8' }}>{t('ui.operatorNetRevenue')}</div>
           <div style={{ fontSize: '18px', fontWeight: 700, color: '#34D399', marginTop: '3px' }}>
             {econ.operatorNetRevenueEur.toLocaleString('tr-TR')} €
           </div>
-          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>Brüt: {econ.grossTicketVolumeEur.toLocaleString('tr-TR')} €</div>
+          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>{t('ui.grossLabel')} {econ.grossTicketVolumeEur.toLocaleString('tr-TR')} €</div>
         </div>
       </div>
 
       <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid rgba(148, 179, 214, 0.16)', borderRadius: '8px', padding: '10px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-          <strong style={{ fontSize: '11.5px', color: '#38BDF8' }}>Hazır WhatsApp / E-Posta Teklif Metni</strong>
+          <strong style={{ fontSize: '11.5px', color: '#38BDF8' }}>{t('ui.readyWhatsappEmailText')}</strong>
           <button
             type="button"
             onClick={() => {
@@ -212,7 +214,7 @@ export const B2BProposalKit: React.FC<{ theme?: BrandThemeSpec }> = ({
             }}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'rgba(15, 25, 45, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '5px', padding: '4px 8px', fontSize: '10.5px', cursor: 'pointer' }}
           >
-            <Copy size={11} /> Kopyala
+            <Copy size={11} /> {t('ui.copyBtn')}
           </button>
         </div>
         <div data-testid="b2b-whatsapp-preview" style={{ fontSize: '11.5px', color: '#CBD5E1', lineHeight: 1.45 }}>

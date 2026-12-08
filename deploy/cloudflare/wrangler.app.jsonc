@@ -1,8 +1,17 @@
 {
   "name": "caelus",
+  "main": "./worker-app.ts",
   "compatibility_date": "2026-11-29",
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
   "assets": {
+    "binding": "ASSETS",
     "directory": "../../.wrangler-dist-app",
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
   }
 }

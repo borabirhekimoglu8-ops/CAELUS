@@ -46,16 +46,28 @@ jobs:
       - name: Build WASI 0.2 Sandboxed Plugins (wasm32-wasip2)
         run: cargo build -p caelus_plugin_collector -p caelus_plugin_ingest -p caelus_plugin_glb_forge --target wasm32-wasip2 --release
 
-      - name: Rust Workspace Unit & Integration Tests
+      - name: Export libduckdb LD_LIBRARY_PATH for Native Binaries
         run: |
-          set -o pipefail
           DUCKDB_LIB_FILE="$(find target/duckdb-download -name 'libduckdb.so*' -print -quit 2>/dev/null || true)"
           if [ -n "$DUCKDB_LIB_FILE" ]; then
             DUCKDB_DIR="$(cd "$(dirname "$DUCKDB_LIB_FILE")" && pwd)"
-            export LD_LIBRARY_PATH="${DUCKDB_DIR}:${LD_LIBRARY_PATH:-}"
-            echo "LD_LIBRARY_PATH=${LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
-            echo "[CI] Exported LD_LIBRARY_PATH=${LD_LIBRARY_PATH}"
+            echo "LD_LIBRARY_PATH=${DUCKDB_DIR}:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
+            echo "[CI] Exported LD_LIBRARY_PATH=${DUCKDB_DIR}"
           fi
+
+      - name: Verify 8 MCP Connectors Suite (caelus_mcp_connectors)
+        run: |
+          set -o pipefail
+          cargo test --manifest-path crates/caelus_mcp_connectors/Cargo.toml 2>&1 | tee /tmp/mcp-connectors-test.log || {
+            { grep -iE "error|failed|panicked|signal|caused by|cannot|undefined" /tmp/mcp-connectors-test.log | tail -n 15; echo "--- TAIL ---"; tail -n 25 /tmp/mcp-connectors-test.log; } | while IFS= read -r line; do
+              [ -n "$line" ] && echo "::error::$line"
+            done
+            exit 1
+          }
+
+      - name: Rust Workspace Unit & Integration Tests
+        run: |
+          set -o pipefail
           cargo test --workspace \
             --exclude caelus_verification \
             --exclude caelus_plugin_collector \
@@ -158,16 +170,54 @@ jobs:
             exit 1
           }
 
-      - name: Production Vite Build
-        run: npx vite build
+      - name: Production Vite Build & Cloudflare Pages < 25 MiB / <= 250 KB Gzip Budget Guard
+        run: |
+          npm run build
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const zlib = require("zlib");
+            const LIMIT_BYTES = 25 * 1024 * 1024;
+            const ENTRY_GZIP_LIMIT = 250 * 1024;
+            let maxFile = { file: "", size: 0 };
+            const oversize = [];
+            function walk(dir) {
+              for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, ent.name);
+                if (ent.isDirectory()) walk(full);
+                else {
+                  const sz = fs.statSync(full).size;
+                  if (sz > maxFile.size) maxFile = { file: full, size: sz };
+                  if (sz > LIMIT_BYTES) oversize.push(`${full} (${(sz / 1048576).toFixed(2)} MiB)`);
+                }
+              }
+            }
+            walk("dist");
+            if (oversize.length) {
+              console.error("[CLOUDFLARE 25 MiB GUARD FAILED]\n" + oversize.join("\n"));
+              process.exit(1);
+            }
+            const indexHtml = fs.readFileSync("dist/index.html", "utf8");
+            const m = indexHtml.match(/<script[^>]+type="module"[^>]+src="\/([^"]+)"/);
+            if (m) {
+              const entryPath = path.join("dist", m[1]);
+              const gz = zlib.gzipSync(fs.readFileSync(entryPath)).length;
+              console.log(`[BUNDLE GUARD] Entry ${m[1]}: ${(gz / 1024).toFixed(1)} KB gzip (budget <= 250 KB)`);
+              if (gz > ENTRY_GZIP_LIMIT) {
+                console.error(`[ENTRY GZIP GUARD FAILED] ${m[1]} exceeds 250 KB gzip`);
+                process.exit(1);
+              }
+            }
+            console.log(`[CLOUDFLARE 25 MiB GUARD OK] Max dist/ file: ${maxFile.file} (${(maxFile.size / 1048576).toFixed(2)} MiB < 25 MiB)`);
+          '
 
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
-      - name: Mandatory Cloudflare _headers CSP & 3D Simulator Playwright E2E Gate
+      - name: Mandatory Full Playwright E2E Gate (CSP, Zero-Fake, 1280x720 & 390x844, WebGL=1, Site Deep-Links & Axe Contrast)
         run: |
           set -o pipefail
-          npx playwright test tests/e2e/simulator-csp-gate.spec.ts 2>&1 | tee /tmp/playwright.log || {
+          npx playwright test 2>&1 | tee /tmp/playwright.log || {
             { grep -iE "error|fail|exception|timeout" /tmp/playwright.log | tail -n 15; echo "--- TAIL ---"; tail -n 20 /tmp/playwright.log; } | while IFS= read -r line; do
               [ -n "$line" ] && echo "::error::$line"
             done
@@ -209,11 +259,13 @@ jobs:
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Checkout Cloudflare Workers Deployment Configs
+      - name: Checkout Cloudflare Workers Deployment Configs & Edge API Functions
         if: steps.cf_creds.outputs.enabled == 'true'
         uses: actions/checkout@v4
         with:
-          sparse-checkout: deploy/cloudflare
+          sparse-checkout: |
+            deploy/cloudflare
+            functions
 
       - name: Download Landing Site Artifact (site/)
         if: steps.cf_creds.outputs.enabled == 'true'
@@ -253,7 +305,8 @@ jobs:
               echo "$HEADERS"
               echo "$HEADERS" | grep -qi '^content-security-policy:'
               echo "$HEADERS" | grep -qi '^x-content-type-options:.*nosniff'
-              echo "[SMOKE OK] https://caelusmaritime.dev HTTP 200 & security headers verified."
+              curl -fsS --max-time 15 https://caelusmaritime.dev/generated/evidence.json | grep -q '"testFiles"'
+              echo "[SMOKE OK] https://caelusmaritime.dev HTTP 200, security headers & evidence.json verified."
               exit 0
             fi
             sleep 5
@@ -261,7 +314,7 @@ jobs:
           echo "::error::Smoke test failed for https://caelusmaritime.dev"
           exit 1
 
-      - name: Smoke Test app.caelusmaritime.dev (HTTP 200, CSP, COOP & COEP Headers)
+      - name: Smoke Test app.caelusmaritime.dev (HTTP 200, CSP, COOP & COEP Headers + /api/health)
         if: steps.cf_creds.outputs.enabled == 'true'
         run: |
           for attempt in 1 2 3 4 5; do
@@ -272,7 +325,8 @@ jobs:
               echo "$HEADERS" | grep -qi '^cross-origin-opener-policy:.*same-origin'
               echo "$HEADERS" | grep -qi '^cross-origin-embedder-policy:.*require-corp'
               echo "$HEADERS" | grep -qi '^x-content-type-options:.*nosniff'
-              echo "[SMOKE OK] https://app.caelusmaritime.dev HTTP 200 & CSP/COOP/COEP headers verified."
+              curl -fsS --max-time 15 https://app.caelusmaritime.dev/api/health | grep -q '"status"'
+              echo "[SMOKE OK] https://app.caelusmaritime.dev HTTP 200, CSP/COOP/COEP headers & /api/health JSON verified."
               exit 0
             fi
             sleep 5

@@ -47,6 +47,7 @@ import {
   laytimeTimeBarEvidence,
 } from '../../engines/laytime/evidence';
 import { buildLaytimeInvoicePdf } from '../../engines/laytime/invoicePdf';
+import { useI18n } from '../../i18n';
 
 const SOURCE_TR = `Laytime hesabı — ${LAYTIME_ASSUMPTION_TR}`;
 const RELIABILITY = 60;
@@ -143,6 +144,7 @@ export interface LaytimeDeskProps {
 }
 
 export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
+  const { t } = useI18n();
   const ctx = useCaelus();
   const now = ctx.now();
   const nowIso = now.toISOString().slice(0, 16);
@@ -333,17 +335,16 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
   return (
     <ScreenRoot testId="screen-laytime">
       <Section
-        title="Laytime ve Demurrage Masası"
+        title={t('ui.laytimeDeskTitle')}
         subtitle="Voyage charter: NOR → laytime → demurrage / despatch. Girdileri değiştirin, hesap anında yenilenir."
       >
         <Note>
-          <Pill tone="warn">{LAYTIME_ASSUMPTION_TR}</Pill> Miktar, yükleme oranı, günlük demurrage, tatiller ve olay
-          saatleri örnek girdidir; gerçek bir seferden alınmamıştır.
+          <Pill tone="warn">{LAYTIME_ASSUMPTION_TR}</Pill> {t('ui.laytimeSampleNotice')}
         </Note>
         <Note>{LAYTIME_DISCLAIMER_TR}</Note>
       </Section>
 
-      <Section title="Zamanlar" subtitle="Saatler zaman dilimsiz yerel saattir.">
+      <Section title={t('ui.timesSectionTitle')} subtitle="Saatler zaman dilimsiz yerel saattir.">
         <DateTimeField
           label="NOR verildiği an"
           value={input.norIso}
@@ -381,7 +382,7 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
         />
       </Section>
 
-      <Section title="İzin verilen laytime">
+      <Section title={t('ui.allowedLaytimeTitle')}>
         <Segmented<'rate' | 'fixed_hours'>
           label="Hesap yöntemi"
           value={allowance.mode}
@@ -419,7 +420,7 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
         )}
       </Section>
 
-      <Section title="Gün esası ve oranlar">
+      <Section title={t('ui.dayBasisRatesTitle')}>
         <Segmented<DayBasis>
           label="Gün esası"
           value={input.basis}
@@ -429,7 +430,7 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
           ]}
           onChange={(v) => patch({ basis: v })}
         />
-        <Note>SHINC: Pazar ve tatil dahil sayılır. SHEX: Pazar ve aşağıda girilen tatiller sayılmaz.</Note>
+        <Note>{t('ui.shincShexNote')}</Note>
         <TextField
           label="Tatil günleri (YYYY-AA-GG, virgülle)"
           value={holidayText}
@@ -477,7 +478,7 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
         ) : null}
       </Section>
 
-      <Section title="Statement of Facts olayları" subtitle="Düşülen süre, seçili esasa göre hesaplanır.">
+      <Section title={t('ui.sofEventsTitle')} subtitle="Düşülen süre, seçili esasa göre hesaplanır.">
         <DataTable<EventRow>
           testId="laytime-events"
           caption="Statement of Facts olayları"
@@ -527,7 +528,7 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
                   aria-label={`${e.labelTr} olayını sil`}
                   onClick={() => removeEvent(e.id)}
                 >
-                  Sil
+                  {t('ui.deleteBtn')}
                 </button>
               ),
             },
@@ -544,15 +545,14 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
         <DateTimeField label="Olay bitişi" value={newEnd} onChange={setNewEnd} testId="laytime-new-end" />
         <div>
           <button type="button" className="cx-btn" disabled={!canAddEvent} onClick={addEvent} data-testid="laytime-add-event">
-            Olay ekle
+            {t('ui.addEventBtn')}
           </button>
         </div>
       </Section>
 
-      <Section title="Talep süresi (zaman aşımı)">
+      <Section title={t('ui.timeBarTitle')}>
         <Note>
-          <Pill tone="warn">{LAYTIME_ASSUMPTION_TR}</Pill> Talep süresi charter-party hükmüne göre değişir; son işlemden
-          sonraki gün sayısı olarak girin.
+          <Pill tone="warn">{LAYTIME_ASSUMPTION_TR}</Pill> {t('ui.timeBarNote')}
         </Note>
         <NumberField
           label="Talep süresi (son işlemden sonra gün)"
@@ -584,7 +584,7 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
         ) : null}
       </Section>
 
-      <Section title="Sonuç ve fatura özeti">
+      <Section title={t('ui.resultInvoiceSummary')}>
         {!result.valid ? (
           <div role="alert" className="cx-note" data-testid="laytime-errors">
             {result.errors.map((e) => (
@@ -628,7 +628,7 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
                     ) : (
                       <span className="cx-num" data-testid={`laytime-dur-${l.id}`}>
                         {formatDuration(l.durationMin)}
-                        <div className="cx-note">{fmtDaysFromMin(l.durationMin)} gün</div>
+                        <div className="cx-note">{fmtDaysFromMin(l.durationMin)} {t('ui.daysLowerUnit')}</div>
                       </span>
                     ),
                 },
@@ -637,7 +637,7 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
                   headerTr: 'Oran',
                   numeric: true,
                   widthPct: 18,
-                  render: (l) => (l.rateUsdPerDay === null ? '—' : <span className="cx-num">{fmtUsd(l.rateUsdPerDay)}/gün</span>),
+                  render: (l) => (l.rateUsdPerDay === null ? '—' : <span className="cx-num">{fmtUsd(l.rateUsdPerDay)}{t('ui.perDaySlash')}</span>),
                 },
                 {
                   key: 'amount',
@@ -656,19 +656,19 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
               ]}
             />
             {result.expiryIso ? (
-              <Note>Laytime bitişi (demurrage başlangıcı): {formatIsoTr(result.expiryIso)}</Note>
+              <Note>{t('ui.laytimeExpiredLabel')} {formatIsoTr(result.expiryIso)}</Note>
             ) : (
-              <Note>Laytime bitmedi; kullanılmayan süre despatch temelidir.</Note>
+              <Note>{t('ui.laytimeDespatchNote')}</Note>
             )}
             {result.warnings.map((w) => (
               <Note key={w}>{w}</Note>
             ))}
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               <button type="button" className="cx-btn" onClick={() => void savePdf('download')} data-testid="laytime-pdf-download">
-                PDF indir
+                {t('ui.downloadPdfLower')}
               </button>
               <button type="button" className="cx-btn" onClick={() => void savePdf('open')} data-testid="laytime-pdf-print">
-                Yazdır
+                {t('ui.printBtn')}
               </button>
             </div>
             {pdfMsg ? (
@@ -682,7 +682,7 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
       </Section>
 
       <Section
-        title="GENCON 1994 Kl. 6(c) · SHEX/FHEX (UU / EIU) ve tersinir havuz analizi"
+        title={t('ui.genconReversibleTitle')}
         subtitle="NOR ≤ 12:00 → 13:00 / NOR > 12:00 → ertesi iş günü 06:00 kuralı ve yükleme + tahliye ortak havuzu"
       >
         <SelectField

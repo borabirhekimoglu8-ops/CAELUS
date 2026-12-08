@@ -11,6 +11,7 @@
 import React, { useMemo, useState } from 'react';
 import { Download, FileImage, Printer } from 'lucide-react';
 import { BUILTIN_BRAND_THEMES, type BrandThemeSpec } from '../personalization/BrandThemeEngine';
+import { useI18n } from '../../i18n';
 
 export type PosterFormatId = 'a4_poster' | 'whatsapp_square' | 'linkedin_banner' | 'agency_card';
 
@@ -99,6 +100,7 @@ export const CampaignPosterBuilder: React.FC<CampaignPosterBuilderProps> = ({
   oneWayFareEur = 38,
   theme = BUILTIN_BRAND_THEMES[0],
 }) => {
+  const { t } = useI18n();
   const [format, setFormat] = useState<PosterFormatId>('a4_poster');
   const [fare, setFare] = useState<number>(oneWayFareEur);
   const [returnFare, setReturnFare] = useState<number>(Math.round(oneWayFareEur * 1.28));
@@ -178,10 +180,10 @@ export const CampaignPosterBuilder: React.FC<CampaignPosterBuilderProps> = ({
           <FileImage size={18} color="#38BDF8" />
           <div>
             <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
-              Kampanya &amp; Sefer Afişi Üreticisi
+              {t('ui.campaignPosterTitle')}
             </h3>
             <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
-              Gerçek tarife, saat ve gemiyle A4 poster, WhatsApp/LinkedIn ve acente kartı
+              {t('ui.campaignPosterSubtitle')}
             </div>
           </div>
         </div>
@@ -192,7 +194,7 @@ export const CampaignPosterBuilder: React.FC<CampaignPosterBuilderProps> = ({
             onClick={handleDownloadSvg}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'var(--caelus-accent-btn-gradient)', color: '#F8FAFC', border: '1px solid rgba(56, 189, 248, 0.45)', borderRadius: '6px', padding: '7px 10px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
           >
-            <Download size={13} /> Görsel (.SVG)
+            <Download size={13} /> {t('ui.visualSvgBtn')}
           </button>
           <button
             type="button"
@@ -200,7 +202,7 @@ export const CampaignPosterBuilder: React.FC<CampaignPosterBuilderProps> = ({
             onClick={handleDownloadPrintHtml}
             style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'rgba(11, 20, 38, 0.84)', color: '#CBD5E1', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '7px 10px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
           >
-            <Printer size={13} /> Baskı / PDF
+            <Printer size={13} /> {t('ui.printPdfBtn')}
           </button>
         </div>
       </div>
@@ -233,28 +235,28 @@ export const CampaignPosterBuilder: React.FC<CampaignPosterBuilderProps> = ({
           type="text"
           value={headline}
           onChange={(e) => setHeadline(e.target.value)}
-          aria-label="Kampanya Başlığı"
+          aria-label={t('ui.campaignTitleAria')}
           style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }}
         />
         <input
           type="text"
           value={timesStr}
           onChange={(e) => setTimesStr(e.target.value)}
-          aria-label="Kalkış Saatleri"
+          aria-label={t('ui.departureTimesAria')}
           style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }}
         />
         <input
           type="number"
           value={fare}
           onChange={(e) => setFare(Number(e.target.value) || 15)}
-          aria-label="Tek Yön EUR"
+          aria-label={t('ui.oneWayEurAria')}
           style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }}
         />
         <input
           type="number"
           value={returnFare}
           onChange={(e) => setReturnFare(Number(e.target.value) || 25)}
-          aria-label="Günübirlik Dönüş EUR"
+          aria-label={t('ui.sameDayReturnEurAria')}
           style={{ background: 'rgba(7, 13, 25, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '6px 8px', fontSize: '12px' }}
         />
       </div>

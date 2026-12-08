@@ -179,12 +179,12 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
         >
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ color: 'var(--caelus-ink-primary)', fontSize: '12.5px', fontWeight: 700 }}>
-              Küresel IMO Gemi Sicili Araması
+              {t('ui.globalImoRegistrySearch')}
             </span>
             <button
               type="button"
               onClick={toggleOpen}
-              aria-label="Gemi seçiciyi kapat"
+              aria-label={t('ui.closeVesselSelectorAria')}
               style={{
                 background: 'transparent',
                 border: 'none',
@@ -218,8 +218,8 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
               data-testid="vessel-search-input"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Gemi adı, 7 haneli IMO veya MMSI ara..."
-              aria-label="Küresel IMO gemi araması"
+              placeholder={t('ui.vesselSearchPlaceholder')}
+              aria-label={t('ui.globalImoSearchAria')}
               style={{
                 flex: 1,
                 background: 'transparent',
@@ -251,7 +251,7 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                   textAlign: 'left',
                 }}
               >
-                Seçili gemiyi temizle
+                {t('ui.clearSelectedVessel')}
               </button>
             )}
 
@@ -298,7 +298,7 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                           {rec.name}
                         </div>
                         <div className="caelus-telemetry-num" style={{ fontSize: '10.5px', color: 'var(--caelus-ink-muted)' }}>
-                          IMO {rec.imo} · {rec.loaMeters}×{rec.beamMeters}×{rec.draftMeters} m · {rec.companyLegalName}
+                          {t('ui.labelImo')} {rec.imo} · {rec.loaMeters}×{rec.beamMeters}×{rec.draftMeters} {t('ui.unitMeterDot')} {rec.companyLegalName}
                         </div>
                       </div>
                       {isSel && <CheckCircle2 size={14} color="#38BDF8" />}
@@ -322,8 +322,7 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                   textAlign: 'center',
                 }}
               >
-                Sabit katalog veya varsayılan gemi listesi kullanılmaz. Gerçek IMO sicilinden
-                aramak için en az 2 karakter (gemi adı, 7 haneli IMO veya MMSI) girin.
+                {t('ui.imoSearchEmptyHint')}
               </div>
             ) : searching && vessels.length === 0 ? (
               <div
@@ -334,7 +333,7 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                   textAlign: 'center',
                 }}
               >
-                Küresel IMO veritabanı taranıyor...
+                {t('ui.scanningGlobalImoDb')}
               </div>
             ) : searchedOnce && vessels.length === 0 ? (
               <div
@@ -349,7 +348,7 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                   textAlign: 'center',
                 }}
               >
-                Arama kriteriyle eşleşen doğrulanmış IMO gemisi bulunamadı.
+                {t('ui.noVerifiedImoFound')}
               </div>
             ) : null}
 
@@ -420,14 +419,14 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                         className="caelus-mono-num"
                         style={{ color: '#38BDF8', fontSize: '11px', fontWeight: 600 }}
                       >
-                        IMO {v.imo}
+                        {t('ui.labelImo')} {v.imo}
                       </span>
                     </div>
                     <div
                       className="caelus-mono-num"
                       style={{ color: 'var(--caelus-ink-muted)', fontSize: '11px', marginTop: '2px' }}
                     >
-                      {v.flag} · LOA {loaText} · B {beamText} · D {draftText} · {gtText}
+                      {v.flag} {t('ui.dotLoa')} {loaText} {t('ui.dotBeam')} {beamText} {t('ui.dotDraft')} {draftText} · {gtText}
                     </div>
                   </div>
                   {isSelected && <CheckCircle2 size={15} color="#38BDF8" />}

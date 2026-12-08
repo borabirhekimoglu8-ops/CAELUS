@@ -1,4 +1,13 @@
 import React from 'react';
+import { translate, type CaelusLocale } from '../../i18n';
+
+function detectActiveLocale(): CaelusLocale {
+  if (typeof document !== 'undefined') {
+    const raw = (document.documentElement.lang || '').slice(0, 2).toLowerCase();
+    if (raw === 'en' || raw === 'el' || raw === 'fr' || raw === 'tr') return raw;
+  }
+  return 'tr';
+}
 
 interface CaelusErrorBoundaryProps {
   children: React.ReactNode;
@@ -123,7 +132,7 @@ export class CaelusErrorBoundary extends React.Component<
               className="caelus-btn-primary"
               style={{ padding: '7px 14px', fontSize: '12px', cursor: 'pointer' }}
             >
-              Sayfayı Yenile
+              {translate(detectActiveLocale(), 'ui.reloadPage')}
             </button>
             <button
               type="button"
@@ -131,7 +140,7 @@ export class CaelusErrorBoundary extends React.Component<
               className="caelus-btn-ghost"
               style={{ padding: '7px 14px', fontSize: '12px', cursor: 'pointer' }}
             >
-              Ana Ekrana Dön
+              {translate(detectActiveLocale(), 'ui.backToHome')}
             </button>
           </div>
         </div>

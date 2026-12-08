@@ -6,6 +6,7 @@ members = [
     "crates/caelus_vault",
     "crates/caelus_glb_forge",
     "crates/caelus_mcp_fleet",
+    "crates/caelus_mcp_connectors",
     "crates/caelus_ingest",
     "crates/caelus_hybrid_db",
     "crates/caelus_assistant",

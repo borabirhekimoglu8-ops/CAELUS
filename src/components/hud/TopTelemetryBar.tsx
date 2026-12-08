@@ -97,8 +97,17 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
 
   const daemonHealth = daemonHealthProp !== undefined ? daemonHealthProp : daemonStore.health;
   const wsConnected = wsConnectedProp !== undefined ? wsConnectedProp : daemonStore.wsConnected;
+  const sseConnected = daemonStore.sseConnected;
   const daemonOnline = daemonHealth?.status === "OK";
   const airgapStrict = daemonHealth?.airgap_strict ?? daemonStore.airgapStrict;
+  const activeTransportLabel =
+    wsConnected && sseConnected
+      ? "SSE+WS"
+      : sseConnected
+        ? "SSE"
+        : wsConnected
+          ? "WS"
+          : "HTTP";
 
   const observedMs = daemonHealth?.timestamp_utc ? Date.parse(daemonHealth.timestamp_utc) : NaN;
   const ageSec = Number.isFinite(observedMs) ? Math.max(0, Math.round((Date.now() - observedMs) / 1000)) : null;
@@ -316,7 +325,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
         >
           <span className={`caelus-status-dot ${vramSnap.withinBudget ? "fresh" : "critical"}`} />
           <span>
-            {vramSnap.estimatedGpuMiB.toFixed(0)}/{WDDM_VRAM_BUDGET_MIB} MiB · {vramSnap.fps} FPS
+            {vramSnap.estimatedGpuMiB.toFixed(0)}/{WDDM_VRAM_BUDGET_MIB} {t('ui.unitMibDot')} {vramSnap.fps} {t('ui.unitFps')}
           </span>
         </button>
 
@@ -358,7 +367,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
           title={
             daemonOnline
               ? tf("diag-daemon-connected", {
-                  transport: wsConnected ? "WS" : "HTTP",
+                  transport: activeTransportLabel,
                   count: daemonHealth?.verified_records ?? 0,
                 })
               : tf("diag-daemon-disconnected")
@@ -549,10 +558,10 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                   <ProvenancePopover
                     provenance={provenance}
                     lineageSteps={[
-                      "1. CARBON caelus_daemon (127.0.0.1:8787 /api/health + /api/stream)",
+                      `1. CARBON caelus_daemon (127.0.0.1:8787 /api/health + /api/v1/snapshot + /api/sse + /api/stream [${activeTransportLabel}])`,
                       "2. Contract: contracts/neon_carbon_bridge.ts (Zero External Fetch)",
                       daemonOnline
-                        ? `3. Verified Records: ${daemonHealth?.verified_records ?? 0} • Inbox: ${daemonHealth?.inbox_dir ?? "./inbox"}`
+                        ? `3. Verified Records: ${daemonHealth?.verified_records ?? 0} • Inbox: ${daemonHealth?.inbox_dir ?? "./inbox"}${daemonStore.workingSetMib != null ? ` • RAM: ${daemonStore.workingSetMib} MiB` : ""}${daemonStore.vaultHeadBlake3 ? ` • Head: ${daemonStore.vaultHeadBlake3.slice(0, 12)}` : ""}`
                         : `3. ${tf("diag-fail-closed-data-missing")}`,
                     ]}
                     onClose={() => setShowProvenance(false)}

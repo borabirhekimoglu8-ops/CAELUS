@@ -1,14 +1,17 @@
-import React, { useEffect, useState } from 'react';
-import { Database, FileCheck2, PlusCircle } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Database, FileCheck2, PlusCircle, RefreshCw, Search } from 'lucide-react';
+import { rankSemanticDocumentsOffline } from '../ai/localBrowserFallback';
 import {
   addCompanyDocumentRecord,
   addCorporateDecisionRecord,
   getCorporatePqcCrdtDiagnostics,
   listCorporateMemorySnapshot,
+  syncCorporateCrdtWithDaemon,
   type CorporateDecisionRecord,
   type CorporateDocumentRecord,
   type CorporatePqcCrdtDiagnostics,
 } from '../corporate/gbrainPgliteStore';
+import type { DaemonCrdtSyncResult } from '../domain/sync/crdt-vessel-office';
 import { useI18n, type CaelusLocale } from '../i18n';
 
 const GBRAIN_UI: Record<CaelusLocale, {
@@ -47,6 +50,13 @@ const GBRAIN_UI: Record<CaelusLocale, {
   syncNodeLabel: string;
   causalRecordWord: string;
   chainHeadLabel: string;
+  vaultSearchPlaceholder: string;
+  vaultSearchResultsLabel: string;
+  vaultSearchEmpty: string;
+  crdtSyncBtn: string;
+  crdtSyncingBtn: string;
+  crdtDaemonSynced: string;
+  crdtLocalSynced: string;
   docTypeOptions: Record<'CLASS_CERT' | 'P_AND_I_BLUE_CARD' | 'BERTH_PERMIT' | 'ISM_SMC', string>;
 }> = {
   tr: {
@@ -85,6 +95,13 @@ const GBRAIN_UI: Record<CaelusLocale, {
     syncNodeLabel: 'Gemi–Ofis Senkron Düğümü',
     causalRecordWord: 'nedensel kayıt',
     chainHeadLabel: 'Baş özet',
+    vaultSearchPlaceholder: 'Kasa ve kararlarda 4 dilli semantik arama (TR/EN/EL/FR, örn. gümrük, blue card, klas)...',
+    vaultSearchResultsLabel: 'Hibrit Semantik Eşleşme',
+    vaultSearchEmpty: 'Arama sorgusuyla eşleşen kasa kaydı bulunamadı.',
+    crdtSyncBtn: 'δ-CRDT Senkronize Et',
+    crdtSyncingBtn: 'Senkronize ediliyor...',
+    crdtDaemonSynced: 'CARBON İstasyon δ-CRDT Eşitlendi',
+    crdtLocalSynced: 'Yerel Çevrimdışı δ-CRDT Doğrulandı',
     docTypeOptions: {
       CLASS_CERT: 'Klas Sertifikası (CLASS_CERT)',
       P_AND_I_BLUE_CARD: 'P&I Mavi Kart (P_AND_I_BLUE_CARD)',
@@ -128,6 +145,13 @@ const GBRAIN_UI: Record<CaelusLocale, {
     syncNodeLabel: 'Vessel–Office Sync Node',
     causalRecordWord: 'causal records',
     chainHeadLabel: 'Chain head',
+    vaultSearchPlaceholder: '4-language semantic vault search (TR/EN/EL/FR, e.g. customs, blue card, survey)...',
+    vaultSearchResultsLabel: 'Hybrid Semantic Matches',
+    vaultSearchEmpty: 'No vault records matched this query.',
+    crdtSyncBtn: 'Sync δ-CRDT',
+    crdtSyncingBtn: 'Syncing...',
+    crdtDaemonSynced: 'CARBON Station δ-CRDT Converged',
+    crdtLocalSynced: 'Local Offline δ-CRDT Verified',
     docTypeOptions: {
       CLASS_CERT: 'Class Certificate (CLASS_CERT)',
       P_AND_I_BLUE_CARD: 'P&I Blue Card (P_AND_I_BLUE_CARD)',
@@ -171,6 +195,13 @@ const GBRAIN_UI: Record<CaelusLocale, {
     syncNodeLabel: 'Κόμβος Συγχρονισμού Πλοίου–Γραφείου',
     causalRecordWord: 'αιτιώδεις εγγραφές',
     chainHeadLabel: 'Κεφαλή αλυσίδας',
+    vaultSearchPlaceholder: 'Σημασιολογική αναζήτηση θυρίδας (TR/EN/EL/FR)...',
+    vaultSearchResultsLabel: 'Υβριδικά Αποτελέσματα',
+    vaultSearchEmpty: 'Δεν βρέθηκαν εγγραφές για το ερώτημα.',
+    crdtSyncBtn: 'Συγχρονισμός δ-CRDT',
+    crdtSyncingBtn: 'Συγχρονισμός...',
+    crdtDaemonSynced: 'Σταθμός CARBON δ-CRDT Συγχρονίστηκε',
+    crdtLocalSynced: 'Τοπικό δ-CRDT Επαληθεύτηκε',
     docTypeOptions: {
       CLASS_CERT: 'Πιστοποιητικό Κλάσης (CLASS_CERT)',
       P_AND_I_BLUE_CARD: 'Κάρτα P&I Blue Card (P_AND_I_BLUE_CARD)',
@@ -214,6 +245,13 @@ const GBRAIN_UI: Record<CaelusLocale, {
     syncNodeLabel: 'Nœud de synchro Navire–Bureau',
     causalRecordWord: 'entrées causales',
     chainHeadLabel: 'Tête de chaîne',
+    vaultSearchPlaceholder: 'Recherche sémantique multilingue (TR/EN/EL/FR, ex. douane, classe, assurance)...',
+    vaultSearchResultsLabel: 'Correspondances Sémantiques',
+    vaultSearchEmpty: 'Aucun document trouvé pour cette requête.',
+    crdtSyncBtn: 'Synchroniser δ-CRDT',
+    crdtSyncingBtn: 'Synchronisation...',
+    crdtDaemonSynced: 'Station CARBON δ-CRDT Convergée',
+    crdtLocalSynced: 'δ-CRDT Hors Ligne Vérifié',
     docTypeOptions: {
       CLASS_CERT: 'Certificat de classe (CLASS_CERT)',
       P_AND_I_BLUE_CARD: 'Carte Bleue P&I (P_AND_I_BLUE_CARD)',
@@ -242,6 +280,43 @@ export const GBrainCorporateTab: React.FC = () => {
   const [docType, setDocType] = useState('CLASS_CERT');
   const [docImo, setDocImo] = useState('9444247');
   const [docValidUntil, setDocValidUntil] = useState('2027-12-31');
+  const [vaultQuery, setVaultQuery] = useState('');
+  const [crdtSyncing, setCrdtSyncing] = useState(false);
+  const [lastCrdtSync, setLastCrdtSync] = useState<DaemonCrdtSyncResult | null>(null);
+
+  const handleSyncCrdt = async () => {
+    setCrdtSyncing(true);
+    try {
+      const res = await syncCorporateCrdtWithDaemon();
+      setLastCrdtSync(res);
+      const diag = await getCorporatePqcCrdtDiagnostics();
+      setPqcDiag(diag);
+    } finally {
+      setCrdtSyncing(false);
+    }
+  };
+
+  const semanticVaultHits = useMemo(() => {
+    const q = vaultQuery.trim();
+    if (!q) return [];
+    const corpus = [
+      ...decisions.map((d) => ({
+        id: `dec-${d.id}`,
+        title: d.decision_title,
+        category: d.corridor_code,
+        sourceOrigin: d.citation_source,
+        content: `${d.decision_title} ${d.corridor_code} ${d.citation_source} ${d.created_at}`,
+      })),
+      ...documents.map((doc) => ({
+        id: `doc-${doc.id}`,
+        title: doc.doc_title,
+        category: doc.doc_type,
+        sourceOrigin: `IMO ${doc.vessel_imo}`,
+        content: `${doc.doc_title} ${doc.doc_type} IMO ${doc.vessel_imo} ${doc.valid_until}`,
+      })),
+    ];
+    return rankSemanticDocumentsOffline(corpus, q, 6);
+  }, [vaultQuery, decisions, documents]);
 
   useEffect(() => {
     let active = true;
@@ -374,8 +449,103 @@ export const GBrainCorporateTab: React.FC = () => {
               {`${pqcDiag.crdtLogCount} ${ui.causalRecordWord} · ${ui.chainHeadLabel} ${pqcDiag.chainHead.slice(0, 12)}…`}
             </strong>
           </span>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            {lastCrdtSync && (
+              <span data-testid="gbrain-crdt-sync-status" style={{ fontSize: '10.5px', color: '#34D399', fontWeight: 600 }}>
+                {`${lastCrdtSync.mode === 'carbon_daemon' ? ui.crdtDaemonSynced : ui.crdtLocalSynced} (${lastCrdtSync.updatedEntries})${lastCrdtSync.crdtRootBlake3 ? ` • ${lastCrdtSync.crdtRootBlake3.slice(0, 10)}` : ''}`}
+              </span>
+            )}
+            <button
+              type="button"
+              data-testid="gbrain-crdt-sync-btn"
+              disabled={crdtSyncing}
+              onClick={() => void handleSyncCrdt()}
+              className="caelus-btn-ghost"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '3px 9px',
+                fontSize: '10.5px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <RefreshCw size={11} className={crdtSyncing ? 'caelus-spin' : undefined} />
+              <span>{crdtSyncing ? ui.crdtSyncingBtn : ui.crdtSyncBtn}</span>
+            </button>
+          </div>
         </div>
       ) : null}
+
+      {/* 4 Dilli Hibrit Semantik Kasa & Belge Arama Çubuğu */}
+      <div
+        data-testid="gbrain-semantic-search-bar"
+        className="caelus-frosted-panel"
+        style={{
+          borderRadius: '12px',
+          padding: '12px 14px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '8px',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <Search size={15} color="var(--caelus-accent-cyan)" />
+          <input
+            type="search"
+            data-testid="gbrain-semantic-search-input"
+            className="caelus-input"
+            value={vaultQuery}
+            onChange={(e) => setVaultQuery(e.target.value)}
+            placeholder={ui.vaultSearchPlaceholder}
+            style={{
+              flex: 1,
+              borderRadius: '8px',
+              padding: '7px 11px',
+              fontSize: '12px',
+            }}
+          />
+        </div>
+        {vaultQuery.trim().length > 0 && (
+          <div data-testid="gbrain-semantic-search-results" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--caelus-accent-cyan)' }}>
+              {`${ui.vaultSearchResultsLabel} (${semanticVaultHits.length})`}
+            </div>
+            {semanticVaultHits.length === 0 ? (
+              <div style={{ fontSize: '11.5px', color: 'var(--caelus-ink-muted)' }}>{ui.vaultSearchEmpty}</div>
+            ) : (
+              semanticVaultHits.map((hit) => (
+                <div
+                  key={hit.doc.id}
+                  style={{
+                    background: 'rgba(11, 20, 38, 0.78)',
+                    border: '1px solid var(--caelus-border-subtle)',
+                    borderRadius: '8px',
+                    padding: '8px 10px',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: '10px',
+                  }}
+                >
+                  <div>
+                    <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--caelus-ink-primary)' }}>
+                      {hit.doc.title}
+                    </div>
+                    <div style={{ fontSize: '10.5px', color: 'var(--caelus-ink-muted)' }}>
+                      {`${hit.doc.category || ''} • ${hit.doc.sourceOrigin || ''}`}
+                    </div>
+                  </div>
+                  <span style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--caelus-accent-cyan)', whiteSpace: 'nowrap' }}>
+                    {`BM25+Sem ${hit.score.toFixed(2)}`}
+                  </span>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Yeni Kaynaklı Kurumsal Karar Ekleme */}
       <form

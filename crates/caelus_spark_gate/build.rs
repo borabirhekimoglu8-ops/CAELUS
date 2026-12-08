@@ -156,6 +156,7 @@ fn main() {
                     let _ = fs::write(prebuilt_dir.join("libcaelus_spark_gate.a"), &bytes);
                     emit_dual_static_archives(&out_dir, &bytes);
                     println!("cargo:rustc-cfg=spark_ada_native");
+                    println!("cargo:rustc-env=CAELUS_SPARK_BUILD_MODE=spark_ada_native");
                     return;
                 }
             }
@@ -167,6 +168,7 @@ fn main() {
             if let Ok(bytes) = fs::read(&prebuilt_ada) {
                 emit_dual_static_archives(&out_dir, &bytes);
                 println!("cargo:rustc-cfg=spark_ada_native");
+                println!("cargo:rustc-env=CAELUS_SPARK_BUILD_MODE=spark_ada_native");
                 return;
             }
         }
@@ -195,6 +197,7 @@ fn main() {
         if matches!(ar_ok, Ok(s) if s.success()) {
             let bytes = fs::read(&archive_path).expect("read fallback archive");
             emit_dual_static_archives(&out_dir, &bytes);
+            println!("cargo:rustc-env=CAELUS_SPARK_BUILD_MODE=c_fallback");
             return;
         }
     }

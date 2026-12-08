@@ -34,13 +34,24 @@ if (-not (Test-Path (Join-Path $RepoRoot "node_modules"))) {
   Write-Host "[2/5] node_modules hazır." -ForegroundColor Green
 }
 
-# 3. gltfpack 3B sıkıştırma aracı kontrolü
+# 3. gltfpack 3B sıkıştırma aracı ve çevrimdışı PMTiles altlık kontrolü
 $gltfpackLocal = Join-Path $RepoRoot "node_modules\.bin\gltfpack.cmd"
 $gltfpackGlobal = Get-Command gltfpack -ErrorAction SilentlyContinue
 if ((Test-Path $gltfpackLocal) -or $gltfpackGlobal) {
   Write-Host "[3/5] gltfpack kurulu ve hazır." -ForegroundColor Green
 } else {
   Write-Host "[3/5] UYARI: gltfpack bulunamadı (npm install --legacy-peer-deps ile kurulur)." -ForegroundColor Yellow
+}
+
+$pmtilesPath = Join-Path $RepoRoot "public\tiles\basemap.pmtiles"
+if (Test-Path $pmtilesPath) {
+  $pmSizeMiB = [Math]::Round((Get-Item $pmtilesPath).Length / 1MB, 2)
+  Write-Host "[3/5] Çevrimdışı basemap.pmtiles hazır ($pmSizeMiB MiB)." -ForegroundColor Green
+} elseif (-not $DryRun) {
+  Write-Host "[3/5] basemap.pmtiles üretiliyor (scripts/build-pmtiles-basemap.mjs)..." -ForegroundColor Yellow
+  & node (Join-Path $RepoRoot "scripts\build-pmtiles-basemap.mjs")
+} else {
+  Write-Host "[3/5] UYARI: public/tiles/basemap.pmtiles henüz oluşturulmamış (DryRun)." -ForegroundColor Yellow
 }
 
 # 4. Yerel CARBON Daemon Servisi (127.0.0.1:8787) sağlık kontrolü / başlatma

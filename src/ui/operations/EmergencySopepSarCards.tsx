@@ -13,6 +13,7 @@ import {
   filterCards,
   type EmergencyCard,
 } from '../../engines/emergency/cards';
+import { useI18n } from '../../i18n';
 
 const PROVENANCE: Provenance = {
   kind: 'model',
@@ -24,6 +25,7 @@ const PROVENANCE: Provenance = {
 const KEY_HINT_TR = 'İpucu: kart odaktayken 1–5 tuşları ilgili adımı işaretler.';
 
 export const EmergencySopepSarCards: React.FC = () => {
+  const { t } = useI18n();
   const [query, setQuery] = useState('');
   const [checked, setChecked] = useState<Record<string, readonly string[]>>({});
   const [openIds, setOpenIds] = useState<readonly string[]>([EMERGENCY_CARDS[0].id]);
@@ -61,8 +63,11 @@ export const EmergencySopepSarCards: React.FC = () => {
 
   const onCardKeyDown = (card: EmergencyCard, e: React.KeyboardEvent<HTMLElement>) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    const t = e.target as HTMLElement;
-    if (t.tagName === 'TEXTAREA' || (t.tagName === 'INPUT' && (t as HTMLInputElement).type !== 'checkbox')) {
+    const targetEl = e.target as HTMLElement;
+    if (
+      targetEl.tagName === 'TEXTAREA' ||
+      (targetEl.tagName === 'INPUT' && (targetEl as HTMLInputElement).type !== 'checkbox')
+    ) {
       return;
     }
     if (!/^[1-9]$/.test(e.key)) return;
@@ -75,28 +80,28 @@ export const EmergencySopepSarCards: React.FC = () => {
   return (
     <ScreenRoot testId="screen-cards">
       <Section
-        title="Acil Eylem Kartları (SOPEP / SAR)"
+        title={t('ui.emergencyCardsTitle')}
         subtitle="İlk 5 dakikada yapılacaklar. Adımları işaretleyin; ilerleme anında güncellenir."
       >
         <Note>{EMERGENCY_DISCLAIMER_TR}</Note>
         <div className="cx-field">
           <label className="cx-label" htmlFor="emergency-search">
-            Kart ara
+            {t('ui.searchCardsLabel')}
           </label>
           <input
             id="emergency-search"
             data-testid="emergency-search"
             type="search"
             value={query}
-            placeholder="örn. yangın, petrol, MAYDAY, LOF"
+            placeholder={t('ui.emergencySearchPh')}
             onChange={(e) => setQuery(e.target.value)}
             style={{ maxWidth: '100%' }}
           />
         </div>
         <p className="cx-note" style={{ margin: 0 }} aria-live="polite" data-testid="emergency-count">
-          {visible.length} / {EMERGENCY_CARDS.length} kart gösteriliyor
+          {visible.length} / {EMERGENCY_CARDS.length} {t('ui.cardsShownSuffix')}
         </p>
-        <nav aria-label="Karta git" data-testid="emergency-goto">
+        <nav aria-label={t('ui.jumpToCardAria')} data-testid="emergency-goto">
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {visible.map((c) => {
               const p = cardProgress(c, checked[c.id] ?? []);
@@ -119,7 +124,7 @@ export const EmergencySopepSarCards: React.FC = () => {
       </Section>
 
       {visible.length === 0 ? (
-        <Note>Aramanızla eşleşen kart yok. Başka bir sözcük deneyin.</Note>
+        <Note>{t('ui.noCardsMatched')}</Note>
       ) : null}
 
       {visible.map((card) => {
@@ -169,7 +174,7 @@ export const EmergencySopepSarCards: React.FC = () => {
                 label={`${card.titleTr}: %${p.pct} tamamlandı`}
               />
               <span className="cx-note cx-num" data-testid={`card-pct-${card.id}`}>
-                %{p.pct} tamamlandı
+                %{p.pct} {t('ui.completedLower')}
               </span>
             </div>
             <FreshnessBadge provenance={PROVENANCE} evidence={cardEvidence(card, ids)} />
@@ -177,7 +182,7 @@ export const EmergencySopepSarCards: React.FC = () => {
             {open ? (
               <div id={bodyId} className="cx-stack-sm" data-testid={`card-body-${card.id}`}>
                 <h4 className="cx-h" style={{ margin: 0 }}>
-                  İlk 5 dakika
+                  {t('ui.first5MinutesTitle')}
                 </h4>
                 <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: 6 }}>
                   {card.steps.map((s, i) => (
@@ -200,7 +205,7 @@ export const EmergencySopepSarCards: React.FC = () => {
                 </ol>
 
                 <h4 className="cx-h" style={{ margin: 0 }}>
-                  Yasal dayanak
+                  {t('ui.legalBasisTitle')}
                 </h4>
                 <ul style={{ margin: 0, paddingLeft: 18 }}>
                   {card.legalBasis.map((l) => (
@@ -209,11 +214,10 @@ export const EmergencySopepSarCards: React.FC = () => {
                 </ul>
 
                 <h4 className="cx-h" style={{ margin: 0 }}>
-                  Kimi aramalı
+                  {t('ui.whoToCallTitle')}
                 </h4>
                 <Note>
-                  Rol bazlıdır. Yerel numaraları şirketin acil durum planından girin; burada numara
-                  tutulmaz. Evrensel usul: MAYDAY, VHF kanal 16.
+                  {t('ui.roleBasedNumbersNote')}
                 </Note>
                 <div className="cx-stack-sm">
                   {card.callRoles.map((r) => {
@@ -239,11 +243,11 @@ export const EmergencySopepSarCards: React.FC = () => {
                 </div>
 
                 <h4 className="cx-h" style={{ margin: 0 }}>
-                  Seyir defteri notu
+                  {t('ui.deckLogNoteTitle')}
                 </h4>
                 <div className="cx-field">
                   <label className="cx-label" htmlFor={`log-${card.id}`}>
-                    Not taslağı (düzenleyebilirsiniz)
+                    {t('ui.draftNoteEditable')}
                   </label>
                   <textarea
                     id={`log-${card.id}`}
@@ -253,7 +257,7 @@ export const EmergencySopepSarCards: React.FC = () => {
                   />
                 </div>
                 <p className="cx-note" style={{ margin: 0 }}>
-                  Kaynaklar: {card.sourcesTr.join('; ')}
+                  {t('ui.sourcesColonLabel')} {card.sourcesTr.join('; ')}
                 </p>
               </div>
             ) : null}

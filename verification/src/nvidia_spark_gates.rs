@@ -128,7 +128,7 @@ pub fn run_all_nvidia_spark_mandatory_gates() -> Result<NvidiaSparkFullSuiteRepo
     let usdc_ok = cpu_out
         .open_usd_usdc
         .as_deref()
-        .is_some_and(|b| b.starts_with(b"PXR-USDC"));
+        .is_some_and(|b| caelus_glb_forge::glb_usd_export::verify_openusd_usdz_package(b).is_ok());
 
     let g1_passed = cpu_out.telemetry.total_ms < 1_000
         && trt_out.telemetry.total_ms < 1_000

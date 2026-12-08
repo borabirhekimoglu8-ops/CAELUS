@@ -42,6 +42,7 @@ import {
   restViolationEvidence,
   rosterSummaryEvidence,
 } from '../../engines/financeCrewSeason/evidence';
+import { useI18n } from '../../i18n';
 
 const DOC_SHORT: Record<CrewDocId, string> = {
   coc: 'YET',
@@ -65,6 +66,7 @@ const BAND_COLOR: Record<DocBand, string> = {
 const SOURCE_TR = 'Yerel Mürettebat Kasası (USER_VAULT) + STCW / MLC kuralları';
 
 export const CrewStcwSeaTime: React.FC = () => {
+  const { t } = useI18n();
   const ctx = useCaelus();
   const now = ctx.now();
   const todayDay = localDayNumber(now);
@@ -77,7 +79,7 @@ export const CrewStcwSeaTime: React.FC = () => {
   const summary = useMemo(() => summarizeRoster(evals), [evals]);
   const rest = useMemo(() => checkRestCompliance(planFromTemplate(tpl), { cyclic: cyclic === 'cyc' }), [tpl, cyclic]);
   const prov = modelProvenance(SOURCE_TR, now, 65);
-  const tplLabel = REST_TEMPLATES.find((t) => t.id === tpl)?.labelTr ?? '';
+  const tplLabel = REST_TEMPLATES.find((item) => item.id === tpl)?.labelTr ?? '';
 
   const setExpiry = (roleId: string, docId: CrewDocId, iso: string): void => {
     if (parseIsoDay(iso) === null) return;
@@ -121,14 +123,14 @@ export const CrewStcwSeaTime: React.FC = () => {
             <span className="cx-num">{d.invalidDate ? 'Tarih geçersiz' : `${fmtInt(d.daysLeft)} gün kaldı`}</span>
           </div>
           {d.medicalOverMax ? (
-            <Note>Girilen bitiş MLC azami süresini aşıyor; etkin bitiş {fmtIsoTr(d.effectiveExpiryIso)} alındı.</Note>
+            <Note>{t('ui.mlcEndExceededPrefix')} {fmtIsoTr(d.effectiveExpiryIso)} {t('ui.setAsSuffix')}</Note>
           ) : null}
         </div>
       ))}
       <div className="cx-stack-sm" style={{ gap: 4 }}>
-        <strong>Denizde hizmet (sea-time)</strong>
+        <strong>{t('ui.seaTimeHeading')}</strong>
         <div className="cx-num">
-          Toplam {fmtInt(e.seaTime.totalSeaDays)} gün · görevde {fmtInt(e.seaTime.rankSeaDays)} gün
+          {t('ui.totalLabel')} {fmtInt(e.seaTime.totalSeaDays)} {t('ui.daysOnDutyMid')} {fmtInt(e.seaTime.rankSeaDays)} {t('ui.daysLowerUnit')}
         </div>
         {e.seaTime.meets === null ? (
           <Note>{e.seaTime.ruleTr}</Note>
@@ -142,7 +144,7 @@ export const CrewStcwSeaTime: React.FC = () => {
               </Pill>
             </div>
             <Note>
-              {e.seaTime.ruleTr} Gereken toplam: {fmtInt(e.seaTime.requiredTotalDays ?? 0)} gün
+              {e.seaTime.ruleTr} {t('ui.requiredTotalLabel')} {fmtInt(e.seaTime.requiredTotalDays ?? 0)} {t('ui.daysLowerUnit')}
               {e.seaTime.reducedRuleApplied ? ' (24 ay kuralı uygulandı)' : ''}.
             </Note>
           </>
@@ -155,18 +157,17 @@ export const CrewStcwSeaTime: React.FC = () => {
   return (
     <ScreenRoot testId="screen-matrix">
       <Section
-        title="Mürettebat Belgeleri ve Denizde Hizmet"
+        title={t('ui.crewDocsSeatimeTitle')}
         subtitle="Görev × belge matrisi · 90 / 60 / 30 gün uyarıları"
-        right={<Pill tone="info">{roster.length} görev kayıtlı</Pill>}
+        right={<Pill tone="info">{roster.length} {t('ui.rolesRecordedSuffix')}</Pill>}
       >
         <Note>
-          Kişi adı tutulmaz; başlangıçta sahte mürettebat eklenmez. Aşağıdaki düğmeyle STCW pozisyonu ekleyip
-          belge bitiş tarihlerini yerel kasaya kaydedin.
+          {t('ui.crewZeroFakeNote')}
         </Note>
         {roster.length < CREW_ROLES.length ? (
           <div>
             <button type="button" className="cx-btn" onClick={addNextMissingRole}>
-              STCW Pozisyonu Ekle
+              {t('ui.addStcwRoleBtn')}
             </button>
           </div>
         ) : null}
@@ -183,10 +184,10 @@ export const CrewStcwSeaTime: React.FC = () => {
         <FreshnessBadge provenance={prov} evidence={rosterSummaryEvidence(summary)} />
       </Section>
 
-      <Section title="Görev × belge matrisi" subtitle="✓ geçerli · 90/60/30 kalan gün bandı · ✕ süresi dolmuş · – bu görevde yok">
+      <Section title={t('ui.roleCertMatrixTitle')} subtitle="✓ geçerli · 90/60/30 kalan gün bandı · ✕ süresi dolmuş · – bu görevde yok">
         <div className="cx-table-wrap" data-testid="crew-matrix">
           <table>
-            <caption style={{ display: 'none' }}>Görev belge matrisi</caption>
+            <caption style={{ display: 'none' }}>{t('ui.roleCertMatrixCaption')}</caption>
             <colgroup>
               <col style={{ width: '23%' }} />
               {CREW_DOCS.map((d) => (
@@ -195,7 +196,7 @@ export const CrewStcwSeaTime: React.FC = () => {
             </colgroup>
             <thead>
               <tr>
-                <th scope="col">Görev</th>
+                <th scope="col">{t('ui.roleHeader')}</th>
                 {CREW_DOCS.map((d) => (
                   <th key={d.id} scope="col" title={d.nameTr} style={{ textAlign: 'center' }}>
                     {DOC_SHORT[d.id]}
@@ -230,7 +231,7 @@ export const CrewStcwSeaTime: React.FC = () => {
         </Note>
       </Section>
 
-      <Section title="Görevler" subtitle="Bir görevi açın: belge tarihleri, kalan gün ve hizmet şartı">
+      <Section title={t('ui.rolesTitle')} subtitle="Bir görevi açın: belge tarihleri, kalan gün ve hizmet şartı">
         <div className="cx-stack-sm" data-testid="crew-roles">
           {evals.map((e) => {
             const open = openRole === e.member.roleId;
@@ -266,13 +267,13 @@ export const CrewStcwSeaTime: React.FC = () => {
       </Section>
 
       <Section
-        title="Nöbet ve dinlenme denetimi"
+        title={t('ui.watchRestAuditTitle')}
         subtitle="STCW Kodu A-VIII/1: 24 saatte ≥10 sa, 7 günde ≥77 sa, ≤2 periyot (biri ≥6 sa), dinlenmeler arası ≤14 sa"
       >
         <SelectField
           label="Vardiya şablonu"
           value={tpl}
-          options={REST_TEMPLATES.map((t) => ({ value: t.id, labelTr: t.labelTr }))}
+          options={REST_TEMPLATES.map((item) => ({ value: item.id, labelTr: item.labelTr }))}
           onChange={(v) => setTpl(v as RestTemplateId)}
         />
         <Segmented<'cyc' | 'once'>
@@ -287,9 +288,9 @@ export const CrewStcwSeaTime: React.FC = () => {
         <div aria-live="polite" data-testid="rest-result" className="cx-stack-sm">
           <div>
             {rest.compliant ? (
-              <Pill tone="ok">Uygun — ihlal yok</Pill>
+              <Pill tone="ok">{t('ui.compliantNoViolations')}</Pill>
             ) : (
-              <Pill tone="risk">{rest.violations.length} ihlal</Pill>
+              <Pill tone="risk">{rest.violations.length} {t('ui.violationsLowerUnit')}</Pill>
             )}
           </div>
           <Kpis
@@ -323,17 +324,17 @@ export const CrewStcwSeaTime: React.FC = () => {
         />
         {rest.violations.length > 0 ? (
           <div className="cx-stack-sm" data-testid="rest-violations">
-            <strong>İhlaller</strong>
+            <strong>{t('ui.violationsHeading')}</strong>
             {rest.violations.slice(0, 5).map((v, i) => (
               <div key={`${v.rule}-${v.startHour}-${i}`} className="cx-stack-sm" style={{ gap: 4 }}>
                 <Note>{v.detailTr}</Note>
                 <FreshnessBadge provenance={prov} evidence={restViolationEvidence(v)} />
               </div>
             ))}
-            {rest.violations.length > 5 ? <Note>… ve {rest.violations.length - 5} ihlal daha.</Note> : null}
+            {rest.violations.length > 5 ? <Note>{t('ui.ellipsisAndPrefix')} {rest.violations.length - 5} {t('ui.moreViolationsSuffix')}</Note> : null}
           </div>
         ) : null}
-        <Note>Bayrak devleti idaresinin tanıdığı istisnalar bu denetime dahil değildir.</Note>
+        <Note>{t('ui.flagStateExemptionNote')}</Note>
       </Section>
     </ScreenRoot>
   );

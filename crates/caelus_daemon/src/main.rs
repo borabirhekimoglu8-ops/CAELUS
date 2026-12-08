@@ -1,3 +1,4 @@
+#![deny(unsafe_code)]
 #![cfg_attr(
     not(test),
     deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
@@ -6,15 +7,17 @@
 //! CAELUS OS — Local Source-of-Truth & Neuro-Symbolic Kernel Daemon (`127.0.0.1:8787`)
 //! Bridges Hybrid DuckDB (`schemas/duckdb_core_ddl.sql`) + Pure-Rust Cypher-DDL Property Graph (`schemas/kuzu_ontology.cypher`)
 //! + Pure-Rust SMT-LIB2 Linear Invariant Verifier (`schemas/z3_invariants.md`) + Zero-Copy Apache Arrow IPC (`contracts/ipc_arrow_contract.json`)
-//! + SQLite WAL/FTS5 + Wasmtime WASI 0.2 Component Validator/Sandbox + Live Inbox Watcher.
+//! + SQLite WAL/FTS5 + Wasmtime WASI 0.2 Component Runtime + Live Inbox Watcher.
 
 mod agencies_sof;
 mod auth;
 mod carbon_gates;
+mod core_engines;
 mod cors;
 mod db;
 mod fleet_api;
 mod inbox_watcher;
+mod ingest_service;
 mod jcs;
 mod mcp;
 mod routes;
@@ -35,7 +38,9 @@ use caelus_vault::fleet_vault::EmptyStartFleetVault;
 use carbon_gates::{
     evaluate_memory_gate, run_all_four_fail_closed_gates, verify_zero_mock_and_panic_free_workspace,
 };
+use core_engines::{resolve_workspace_root, verify_lean4_kernel_gate_olean, CoreEnginesService};
 use db::WorldDb;
+use ingest_service::IngestOrchestrator;
 use routes::build_daemon_router;
 use secrecy::ExposeSecret;
 use serde_json::{json, Value};
@@ -122,11 +127,19 @@ async fn run_daemon_cli() -> Result<(), String> {
         let ledger_count = kernel.duckdb.verify_audit_ledger_chain()?;
         let dag_facts = kernel.kuzu.verify_port_dag_facts()?;
         let mem = evaluate_memory_gate()?;
+        let root = resolve_workspace_root();
+        let lean4 = verify_lean4_kernel_gate_olean(&root);
         let combined = json!({
             "ok": sqlite_rep.ok && mem.passed,
             "sqlite_world": sqlite_rep,
             "duckdb_audit_ledger_verified_rows": ledger_count,
             "kuzu_port_dag_facilities_verified": dag_facts.len(),
+            "spark_gate_mode": caelus_spark_gate::spark_gate_execution_mode(),
+            "spark_ada_native": caelus_spark_gate::is_native_ada_spark_linked(),
+            "z3_verifier_backend": caelus_core::z3_formal::Z3_VERIFIER_BACKEND_ID,
+            "ontology_backend": caelus_hybrid_db::kuzu_ontology::ONTOLOGY_BACKEND_ID,
+            "lean4_olean_sha256": lean4.kernel_gate_olean_sha256,
+            "lean4_kernel_gate": lean4,
             "boot_integrity": kernel.boot_report,
             "memory_gate": mem
         });
@@ -217,14 +230,16 @@ async fn run_daemon_cli() -> Result<(), String> {
     let wasm = WasmCollectorRuntime::new(policy)?;
     wasm.set_airgap_strict(strict_default);
 
-    // Optional WASI 0.2 ingest plugin preflight check if compiled artifact is staged locally
-    let staged_ingest_wasm = Path::new("target/wasm32-wasip2/release/caelus_plugin_ingest.wasm");
-    if staged_ingest_wasm.is_file() {
-        let _ = wasm.verify_component_binary(staged_ingest_wasm)?;
-        if std::env::var("CAELUS_PRECOMPILE_WASI").as_deref() == Ok("1") {
-            let _ = wasm.prepare_sandboxed_component_session(staged_ingest_wasm)?;
-        }
-    }
+    // Live WASI 0.2 Component Model sandboxed instantiation & execution preflight across staged plugins
+    let verified_wasi_plugins = wasm.run_boot_live_verification()?;
+    info!(
+        "Verified {} WASI 0.2 plugin component(s) in fuel/memory-bounded sandbox",
+        verified_wasi_plugins
+    );
+
+    let ingest_orchestrator = IngestOrchestrator::bootstrap(&data_dir, &hybrid_kernel);
+    let core_engines = CoreEnginesService::new();
+    let workspace_root = resolve_workspace_root();
 
     let crypto_vault = HardenedCryptoVaultDag::new_argon2id(
         keystore.master_secret.expose_secret(),
@@ -251,8 +266,11 @@ async fn run_daemon_cli() -> Result<(), String> {
         fleet_vault: Mutex::new(fleet_vault),
         pier_crdt: Mutex::new(pier_crdt),
         scenarios: Mutex::new(initial_scenarios),
+        ingest_orchestrator: Mutex::new(ingest_orchestrator),
+        core_engines: Mutex::new(core_engines),
         wasm,
         events_tx,
+        workspace_root,
         data_dir,
         inbox_dir: inbox_dir.clone(),
         dlq_dir,

@@ -19,10 +19,12 @@ pub use governance::{
     ProofCarryingActionEnvelope, RedBlueCrossCheckReport,
 };
 pub use voice_ocr_correspondence::{
-    generate_official_correspondence, inject_ocr_manifest_on_device,
+    analyze_and_draft_diplomatic_correspondence, generate_official_correspondence,
+    ingest_multiformat_manifest_on_device, inject_ocr_manifest_on_device,
     load_operational_memory_encrypted, process_local_voice_command,
     save_operational_memory_encrypted, CorrespondenceLetterKind, CorrespondenceLocale,
-    CorrespondenceParams, ExtractedOcrManifest, LocalVoiceCommandInput, LocalVoiceCommandResult,
+    CorrespondenceParams, ExtractedOcrManifest, InboundCorrespondenceAnalysisRequest,
+    LocalVoiceCommandInput, LocalVoiceCommandResult, MultiFormatManifestInput,
     OfficialCorrespondenceDocument, ZeroCloudOperationalMemory,
 };
 pub use watchdogs::{
@@ -337,6 +339,7 @@ mod tests {
                 CorrespondenceLocale::Tr,
                 CorrespondenceLocale::En,
                 CorrespondenceLocale::El,
+                CorrespondenceLocale::Fr,
             ] {
                 let doc = generate_official_correspondence(
                     &kernel,

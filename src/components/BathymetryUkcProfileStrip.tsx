@@ -1,6 +1,7 @@
 import React from 'react';
 import { Play, Pause, AlertTriangle, RotateCcw } from 'lucide-react';
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
+import { useI18n } from '../i18n';
 
 interface BathymetryUkcProfileStripProps {
   route: ComputedSeaRoute;
@@ -23,6 +24,7 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
   onTogglePlay,
   onResetBentRoute,
 }) => {
+  const { t } = useI18n();
   const samples = route.bathymetryProfile;
   const maxDepth = Math.max(25, ...samples.map((s) => s.seabedDepthMeters));
   const currentIdx = Math.min(
@@ -116,10 +118,10 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
           </button>
 
           <span className="caelus-mono-num" style={{ color: '#F1F5F9', fontWeight: 700 }}>
-            T+{elapsedHours} sa / {route.estimatedHours} sa
+            {t('ui.prefixTPlus')}{elapsedHours} {t('ui.unitHoursSlash')} {route.estimatedHours} {t('ui.unitHours')}
           </span>
           <span className="caelus-mono-num" style={{ color: '#94A3B8' }}>
-            • {activeSample?.distanceNmFromOrigin ?? 0} / {route.totalDistanceNm} NM
+            • {activeSample?.distanceNmFromOrigin ?? 0} / {route.totalDistanceNm} {t('ui.unitNm')}
           </span>
         </div>
 
@@ -140,18 +142,18 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
               }}
             >
               <AlertTriangle size={12} color="#F87171" />
-              Sığ Su Uyarısı
+              {t('ui.shallowWaterWarning')}
             </span>
           )}
 
           <span className="caelus-mono-num" style={{ color: '#CBD5E1' }}>
-            Deniz Tabanı: <strong style={{ color: '#F1F5F9' }}>{activeSample?.seabedDepthMeters ?? '—'} m</strong> • Net UKC:{' '}
+            {t('ui.seabedLabel')} <strong style={{ color: '#F1F5F9' }}>{activeSample?.seabedDepthMeters ?? '—'} {t('ui.unitMeter')}</strong> {t('ui.netUkcBullet')}{' '}
             <strong
               style={{
                 color: activeSample?.shoalingRisk === 'critical' ? '#F87171' : '#38BDF8',
               }}
             >
-              {activeSample?.netUkcMeters ?? '—'} m
+              {activeSample?.netUkcMeters ?? '—'} {t('ui.unitMeter')}
             </strong>
           </span>
 
@@ -159,7 +161,7 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
             <button
               type="button"
               onClick={onResetBentRoute}
-              title="Bükülmüş rotayı sıfırla"
+              title={t('ui.resetBentRouteTitle')}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -175,7 +177,7 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
               }}
             >
               <RotateCcw size={11} />
-              <span>Rotayı Sıfırla ({route.viaPoints.length})</span>
+              <span>{t('ui.resetRouteOpenParen')}{route.viaPoints.length})</span>
             </button>
           )}
         </div>
@@ -213,7 +215,7 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
 
         <input
           type="range"
-          aria-label="4B Sefer Zaman Kaydırıcısı"
+          aria-label={t('ui.voyageSliderAria')}
           min={0}
           max={1000}
           step={5}

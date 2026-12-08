@@ -20,7 +20,7 @@ export const AbSplitComparePanel: React.FC<AbSplitComparePanelProps> = ({
   allVessels,
   onSelectVesselB,
 }) => {
-  const { tf } = useI18n();
+  const { tf , t } = useI18n();
 
   const calcLegMinutes = (v: VerifiedImoVessel | null) =>
     v && distanceNm ? Math.round((distanceNm / Math.max(8, v.serviceSpeedKnots)) * 60) : null;
@@ -59,7 +59,7 @@ export const AbSplitComparePanel: React.FC<AbSplitComparePanelProps> = ({
           <option value="">{tf("chart-ab-select-placeholder")}</option>
           {allVessels.map((v) => (
             <option key={v.imo} value={v.imo}>
-              {v.imo} — {v.name} ({v.loaMeters}m)
+              {v.imo} — {v.name} ({v.loaMeters}{t('ui.unitMeterParen')}
             </option>
           ))}
         </select>
@@ -69,8 +69,8 @@ export const AbSplitComparePanel: React.FC<AbSplitComparePanelProps> = ({
         <thead>
           <tr style={{ borderBottom: "1px solid var(--caelus-border-strong)" }}>
             <th style={{ textAlign: "left", padding: "6px 4px" }}>{tf("chart-ab-col-metric")}</th>
-            <th style={{ textAlign: "right", padding: "6px 4px" }}>A: {vesselA?.imo ?? noData}</th>
-            <th style={{ textAlign: "right", padding: "6px 4px" }}>B: {vesselB?.imo ?? noData}</th>
+            <th style={{ textAlign: "right", padding: "6px 4px" }}>{t('ui.labelA')} {vesselA?.imo ?? noData}</th>
+            <th style={{ textAlign: "right", padding: "6px 4px" }}>{t('ui.labelB')} {vesselB?.imo ?? noData}</th>
             <th style={{ textAlign: "right", padding: "6px 4px" }}>{tf("chart-ab-col-delta")}</th>
           </tr>
         </thead>

@@ -6,31 +6,131 @@ import {
   type Ed25519DeckLogEntry,
 } from '../voice/OfflineVoiceDeckLogbook';
 import {
-  buildSyntheticVoicePcm16k,
+  captureLiveMicrophonePcm16k,
+  getActiveVoiceEngineDisplayLabel,
   processOfflineVoicePcm16k,
+  resolveCurrentVoicePipelineStatus,
 } from '../voice/whisperWorkerBridge';
-import { useI18n } from '../i18n';
+import { useCarbonDaemonStore } from '../modules/carbonDaemonStore';
+import { useI18n, type CaelusLocale } from '../i18n';
 
 interface DeckLogbookDrawerProps {
   entries: Ed25519DeckLogEntry[];
   onAddEntry: (rawTranscript: string) => Promise<void>;
 }
 
-const QUICK_VOICE_LOG_SAMPLES = [
-  '08:42 rıhtım 3 palamar verildi, rüzgar 22 kt KD',
-  '09:15 mendirek çıkışı avira, görüş 10 deniz mili, dalga 0.9 m',
-  '10:04 Samos Vathy rıhtım 2 yanaşma tamamlandı, gümrük ekibi güvertede',
-];
+const DECK_LOG_UI: Record<
+  CaelusLocale,
+  {
+    integrityWarning: string;
+    offlineBadge: string;
+    signedJsonBtn: string;
+    addSectionTitle: string;
+    micTitle: string;
+    inputPlaceholder: string;
+    signBtn: string;
+    addedStatus: string;
+    voiceAddedStatus: string;
+    voiceUnavailableStatus: string;
+    enginePrefix: string;
+    templatesToggle: string;
+    quickSamples: string[];
+  }
+> = {
+  tr: {
+    integrityWarning: 'Bütünlük Uyarısı',
+    offlineBadge: '%100 Çevrimdışı',
+    signedJsonBtn: 'İmzalı JSON',
+    addSectionTitle: 'SESLİ VEYA YAZILI OPERASYONEL NOT EKLE (ED25519)',
+    micTitle: 'Çevrimdışı sesli seyir notu kaydet',
+    inputPlaceholder: 'Örn. 08:42 rıhtım 3 palamar verildi, rüzgar 22 kt KD',
+    signBtn: 'İmzala',
+    addedStatus: 'Seyir defterine koordinat, hava ve Ed25519 imzalı kayıt eklendi.',
+    voiceAddedStatus: 'Sesli not işlenerek Ed25519 imzalı seyir defterine yazıldı.',
+    voiceUnavailableStatus:
+      'Mikrofon veya konuşma tanıma bu tarayıcıda kapalı; notu metin alanına yazıp İmzala düğmesine basın.',
+    enginePrefix: 'Ses Motoru:',
+    templatesToggle: 'Standart Seyir Şablonları',
+    quickSamples: [
+      '08:42 rıhtım 3 palamar verildi, rüzgar 22 kt KD',
+      '09:15 mendirek çıkışı avira, görüş 10 deniz mili, dalga 0.9 m',
+      '10:04 Samos Vathy rıhtım 2 yanaşma tamamlandı, gümrük ekibi güvertede',
+    ],
+  },
+  en: {
+    integrityWarning: 'Integrity Warning',
+    offlineBadge: '100% Offline',
+    signedJsonBtn: 'Signed JSON',
+    addSectionTitle: 'ADD VOICE OR TEXT OPERATIONAL LOG ENTRY (ED25519)',
+    micTitle: 'Record offline voice deck log note',
+    inputPlaceholder: 'e.g. 08:42 berth 3 all fast, wind 22 kt NE',
+    signBtn: 'Sign',
+    addedStatus: 'Entry added with coordinates, weather, and Ed25519 signature.',
+    voiceAddedStatus: 'Voice dictation processed and signed into the deck logbook.',
+    voiceUnavailableStatus:
+      'Microphone or speech recognition is unavailable here; enter the log note manually and click Sign.',
+    enginePrefix: 'Voice Engine:',
+    templatesToggle: 'Standard Deck Templates',
+    quickSamples: [
+      '08:42 berth 3 all fast, wind 22 kt NE',
+      '09:15 breakwater departure cast off, visibility 10 NM, wave 0.9 m',
+      '10:04 Samos Vathy berth 2 mooring completed, customs boarding',
+    ],
+  },
+  el: {
+    integrityWarning: 'Προειδοποίηση Ακεραιότητας',
+    offlineBadge: '100% Εκτός Σύνδεσης',
+    signedJsonBtn: 'Υπογεγραμμένο JSON',
+    addSectionTitle: 'ΠΡΟΣΘΗΚΗ ΦΩΝΗΤΙΚΗΣ Ή ΓΡΑΠΤΗΣ ΚΑΤΑΧΩΡΗΣΗΣ (ED25519)',
+    micTitle: 'Εγγραφή φωνητικής σημείωσης ημερολογίου',
+    inputPlaceholder: 'π.χ. 08:42 προβλήτα 3 πρόσδεση, άνεμος 22 kt ΒΑ',
+    signBtn: 'Υπογραφή',
+    addedStatus: 'Η καταχώρηση προστέθηκε με συντεταγμένες, καιρό και υπογραφή Ed25519.',
+    voiceAddedStatus: 'Η φωνητική σημείωση καταχωρήθηκε με υπογραφή Ed25519.',
+    voiceUnavailableStatus:
+      'Η αναγνώριση ομιλίας δεν είναι διαθέσιμη· πληκτρολογήστε τη σημείωση και πατήστε Υπογραφή.',
+    enginePrefix: 'Μηχανή Φωνής:',
+    templatesToggle: 'Πρότυπα Ημερολογίου',
+    quickSamples: [
+      '08:42 berth 3 all fast, wind 22 kt NE',
+      '09:15 departure breakwater, visibility 10 NM, wave 0.9 m',
+    ],
+  },
+  fr: {
+    integrityWarning: 'Alerte d’intégrité',
+    offlineBadge: '100% Hors ligne',
+    signedJsonBtn: 'JSON signé',
+    addSectionTitle: 'AJOUTER UNE ENTRÉE VOCALE OU TEXTE (ED25519)',
+    micTitle: 'Dicter une note au journal de passerelle',
+    inputPlaceholder: 'ex. 08:42 quai 3 amarré, vent 22 nd NE',
+    signBtn: 'Signer',
+    addedStatus: 'Entrée ajoutée avec coordonnées, météo et signature Ed25519.',
+    voiceAddedStatus: 'Dictée vocale traitée et signée au journal de passerelle.',
+    voiceUnavailableStatus:
+      'Microphone ou reconnaissance vocale indisponible ; saisissez la note et cliquez sur Signer.',
+    enginePrefix: 'Moteur vocal :',
+    templatesToggle: 'Modèles de journal',
+    quickSamples: [
+      '08:42 berth 3 all fast, wind 22 kt NE',
+      '09:15 departure breakwater, visibility 10 NM, wave 0.9 m',
+    ],
+  },
+};
 
 export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
   entries,
   onAddEntry,
 }) => {
   const { locale, speechLang, t } = useI18n();
+  useCarbonDaemonStore();
+  const ui = DECK_LOG_UI[locale] ?? DECK_LOG_UI.tr;
   const [noteInput, setNoteInput] = useState('');
   const [recording, setRecording] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
+  const [showTemplates, setShowTemplates] = useState(false);
 
+  const voiceStatus = resolveCurrentVoicePipelineStatus();
+  const engineLabel = getActiveVoiceEngineDisplayLabel(voiceStatus.activeEngine, locale);
   const chainCheck = verifyEd25519DeckLogChain(entries);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -38,25 +138,52 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
     if (!noteInput.trim()) return;
     await onAddEntry(noteInput.trim());
     setNoteInput('');
-    setStatusMsg('Seyir defterine koordinat, hava ve Ed25519 imzalı kayıt eklendi.');
+    setStatusMsg(ui.addedStatus);
   };
 
-  const handleVoiceSampleOrMic = async (sampleText?: string) => {
-    const SpeechRec =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+  const handleVoiceMic = async () => {
+    if (recording) {
+      setRecording(false);
+      return;
+    }
 
-    if (!sampleText && SpeechRec) {
+    if (voiceStatus.daemonConnected || voiceStatus.browserWasmLoaded) {
+      setRecording(true);
+      const pcm = await captureLiveMicrophonePcm16k(2200);
+      setRecording(false);
+      if (pcm && pcm.length > 0) {
+        const res = await processOfflineVoicePcm16k({ samples: pcm, lang: locale });
+        if (res.transcript && res.transcript.trim()) {
+          await onAddEntry(res.transcript.trim());
+          setStatusMsg(`${ui.voiceAddedStatus} (${res.estimatedSnrDb ?? 0} dB)`);
+          return;
+        }
+      }
+    }
+
+    const SpeechRec =
+      (window as unknown as Record<string, unknown>).SpeechRecognition ||
+      (window as unknown as Record<string, unknown>).webkitSpeechRecognition;
+
+    if (typeof SpeechRec === 'function') {
       try {
-        const rec = new SpeechRec();
+        const rec = new (SpeechRec as new () => {
+          lang: string;
+          interimResults: boolean;
+          onresult: (ev: { results?: ArrayLike<ArrayLike<{ transcript?: string }>> }) => void;
+          onerror: () => void;
+          onend: () => void;
+          start: () => void;
+        })();
         rec.lang = speechLang;
         rec.interimResults = false;
         setRecording(true);
-        rec.onresult = async (ev: any) => {
+        rec.onresult = async (ev) => {
           const transcript = ev?.results?.[0]?.[0]?.transcript || '';
           setRecording(false);
-          if (transcript) {
-            await onAddEntry(transcript);
-            setStatusMsg('Sesli not çevrimdışı işlenerek Ed25519 imzalı seyir defterine yazıldı.');
+          if (transcript.trim()) {
+            await onAddEntry(transcript.trim());
+            setStatusMsg(ui.voiceAddedStatus);
           }
         };
         rec.onerror = () => setRecording(false);
@@ -68,20 +195,7 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
       }
     }
 
-    const transcript = sampleText || QUICK_VOICE_LOG_SAMPLES[0];
-    setRecording(true);
-    const pcm = buildSyntheticVoicePcm16k(1.0);
-    const workerLang = locale === 'fr' ? 'en' : locale;
-    const vad = await processOfflineVoicePcm16k({
-      samples: pcm,
-      lang: workerLang,
-      transcriptHint: transcript,
-    });
-    setRecording(false);
-    await onAddEntry(transcript);
-    setStatusMsg(
-      `16 kHz çevrimdışı ses yakalandı (${vad.estimatedSnrDb} dB) ve Ed25519 imzalı kayıt oluşturuldu.`
-    );
+    setStatusMsg(ui.voiceUnavailableStatus);
   };
 
   const handleExportSignedJson = () => {
@@ -116,10 +230,10 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
           <ShieldCheck size={17} color={chainCheck.allValid ? '#34D399' : '#F87171'} />
           <div>
             <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#F1F5F9' }}>
-              {chainCheck.allValid ? t('wave2.ed25519Verified') : 'Bütünlük Uyarısı'}
+              {chainCheck.allValid ? t('wave2.ed25519Verified') : ui.integrityWarning}
             </div>
             <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>
-              {chainCheck.checkedCount} {t('wave2.ed25519Badge')} • %100 Çevrimdışı
+              {`${chainCheck.checkedCount} ${t('wave2.ed25519Badge')} • ${ui.offlineBadge}`}
             </div>
           </div>
         </div>
@@ -144,7 +258,7 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
           }}
         >
           <Download size={13} color="#38BDF8" />
-          <span>İmzalı JSON</span>
+          <span>{ui.signedJsonBtn}</span>
         </button>
       </div>
 
@@ -161,14 +275,19 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
           gap: '8px',
         }}
       >
-        <div style={{ fontSize: '11.5px', fontWeight: 700, color: '#38BDF8' }}>
-          SESLİ VEYA YAZILI OPERASYONEL NOT EKLE (ED25519)
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
+          <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#38BDF8' }}>
+            {ui.addSectionTitle}
+          </span>
+          <span style={{ fontSize: '10px', color: '#94A3B8' }}>
+            {`${ui.enginePrefix} ${engineLabel}`}
+          </span>
         </div>
         <div style={{ display: 'flex', gap: '6px' }}>
           <button
             type="button"
             data-testid="logbook-voice-btn"
-            onClick={() => handleVoiceSampleOrMic()}
+            onClick={() => void handleVoiceMic()}
             style={{
               width: '38px',
               height: '38px',
@@ -182,7 +301,7 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
               cursor: 'pointer',
               flexShrink: 0,
             }}
-            title="Çevrimdışı sesli seyir notu kaydet"
+            title={ui.micTitle}
           >
             <Mic size={16} />
           </button>
@@ -191,7 +310,7 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
             data-testid="logbook-note-input"
             value={noteInput}
             onChange={(e) => setNoteInput(e.target.value)}
-            placeholder="Örn. 08:42 rıhtım 3 palamar verildi, rüzgar 22 kt KD"
+            placeholder={ui.inputPlaceholder}
             style={{
               flex: 1,
               background: 'rgba(7, 13, 25, 0.88)',
@@ -221,30 +340,49 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
             }}
           >
             <PlusCircle size={13} />
-            <span>İmzala</span>
+            <span>{ui.signBtn}</span>
           </button>
         </div>
 
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
-          {QUICK_VOICE_LOG_SAMPLES.map((sample) => (
-            <button
-              key={sample}
-              type="button"
-              onClick={() => handleVoiceSampleOrMic(sample)}
-              style={{
-                background: 'rgba(11, 20, 38, 0.84)',
-                border: '1px solid var(--caelus-border-subtle)',
-                borderRadius: '6px',
-                padding: '4px 8px',
-                color: '#CBD5E1',
-                fontSize: '10.5px',
-                cursor: 'pointer',
-                textAlign: 'left',
-              }}
-            >
-              “{sample}”
-            </button>
-          ))}
+        <div>
+          <button
+            type="button"
+            onClick={() => setShowTemplates((v) => !v)}
+            style={{
+              background: 'transparent',
+              border: 'none',
+              color: '#7DD3FC',
+              fontSize: '10.5px',
+              cursor: 'pointer',
+              padding: 0,
+              textDecoration: 'underline',
+            }}
+          >
+            {ui.templatesToggle}
+          </button>
+          {showTemplates && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', marginTop: '6px' }}>
+              {ui.quickSamples.map((sample) => (
+                <button
+                  key={sample}
+                  type="button"
+                  onClick={() => setNoteInput(sample)}
+                  style={{
+                    background: 'rgba(11, 20, 38, 0.84)',
+                    border: '1px solid var(--caelus-border-subtle)',
+                    borderRadius: '6px',
+                    padding: '4px 8px',
+                    color: '#CBD5E1',
+                    fontSize: '10.5px',
+                    cursor: 'pointer',
+                    textAlign: 'left',
+                  }}
+                >
+                  {sample}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
         {statusMsg && (
@@ -269,7 +407,7 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
               <span style={{ fontSize: '12px', fontWeight: 700, color: '#F1F5F9', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 <Anchor size={12} color="#38BDF8" />
-                <span>#{entry.sequenceNumber} • {entry.eventTimeLocal} • {entry.category}</span>
+                <span>{`#${entry.sequenceNumber} • ${entry.eventTimeLocal} • ${entry.category}`}</span>
               </span>
               <span
                 style={{
@@ -308,7 +446,7 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
                   <Wind size={11} color="#38BDF8" /> {entry.windSummary}
                 </span>
               )}
-              <span>IMO {entry.vesselImo} • {entry.corridorCode}</span>
+              <span>{`IMO ${entry.vesselImo} • ${entry.corridorCode}`}</span>
             </div>
           </div>
         ))}

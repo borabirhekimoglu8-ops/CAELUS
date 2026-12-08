@@ -30,7 +30,7 @@ use caelus_vault::fleet_vault::{
 };
 use caelus_vault::verified_sha256;
 use glb_usd_export::{
-    export_openusd_vessel_usda, normalize_custom_cad_glb, pack_openusd_binary_usdc,
+    export_openusd_vessel_usda, normalize_custom_cad_glb, pack_openusd_usdz_package,
     pack_vessel_glb_binary,
 };
 use hardware_dispatch::{detect_hardware_capabilities, HardwareCapabilities, HardwareDispatchTier};
@@ -86,6 +86,7 @@ pub struct ForgeVesselOutput {
     pub glb_sha256: String,
     pub glb_source_mode: GlbSourceMode,
     pub open_usd_usda: Option<String>,
+    pub open_usd_usdz: Option<Vec<u8>>,
     pub open_usd_usdc: Option<Vec<u8>>,
     pub open_usd_sha256: Option<String>,
     pub photo_sha256: Option<String>,
@@ -155,6 +156,7 @@ pub fn forge_vessel_glb_and_usd(req: &ForgeVesselRequest) -> Result<ForgeVesselO
             glb_sha256,
             glb_source_mode: GlbSourceMode::CustomCadUpload,
             open_usd_usda: None,
+            open_usd_usdz: None,
             open_usd_usdc: None,
             open_usd_sha256: None,
             photo_sha256: None,
@@ -254,8 +256,9 @@ pub fn forge_vessel_glb_and_usd(req: &ForgeVesselRequest) -> Result<ForgeVesselO
         verified_sha256(&glb_bytes).map_err(|e| FleetVaultError::CryptoFailure(e.to_string()))?,
     );
 
-    let (open_usd_usda, open_usd_usdc, open_usd_sha256) = if req.export_open_usd {
-        // Sample lighter LOD1 mesh into ASCII .usda so omniverse inspection stays super crisp & compact
+    let (open_usd_usda, open_usd_usdz, open_usd_usdc, open_usd_sha256) = if req.export_open_usd {
+        // Primary output: standards-compliant Pixar/Omniverse/Blender ASCII .usda;
+        // Packaged output: 64-byte aligned uncompressed .usdz containing vessel.usda + livery.png + hull.glb
         let usda = export_openusd_vessel_usda(
             req.imo_number,
             &req.company_id,
@@ -268,14 +271,20 @@ pub fn forge_vessel_glb_and_usd(req: &ForgeVesselRequest) -> Result<ForgeVesselO
             "",
             &lod1,
         );
-        let usdc = pack_openusd_binary_usdc(&usda);
+        let usdz = pack_openusd_usdz_package(
+            &usda,
+            &[
+                ("textures/livery.png", &atlas.png_bytes),
+                ("geometry/hull.glb", &glb_bytes),
+            ],
+        );
         let sha = hex::encode(
             verified_sha256(usda.as_bytes())
                 .map_err(|e| FleetVaultError::CryptoFailure(e.to_string()))?,
         );
-        (Some(usda), Some(usdc), Some(sha))
+        (Some(usda), Some(usdz.clone()), Some(usdz), Some(sha))
     } else {
-        (None, None, None)
+        (None, None, None, None)
     };
     let export_ms = t_exp.elapsed().as_millis() as u32;
     let total_ms = t_total.elapsed().as_millis() as u32;
@@ -315,6 +324,7 @@ pub fn forge_vessel_glb_and_usd(req: &ForgeVesselRequest) -> Result<ForgeVesselO
         glb_sha256,
         glb_source_mode,
         open_usd_usda,
+        open_usd_usdz,
         open_usd_usdc,
         open_usd_sha256,
         photo_sha256,
@@ -423,8 +433,12 @@ mod tests {
             assert!(usda.contains("defaultPrim = \"CaelusVessel\""));
             assert!(usda.contains("int64 caelus:loaMm = 88000"));
             assert!(usda.contains("def Mesh \"HullWatertightMesh\""));
-            let usdc = out.open_usd_usdc.expect("usdc");
-            assert_eq!(&usdc[0..8], b"PXR-USDC");
+            let usdz = out.open_usd_usdz.expect("usdz");
+            assert_eq!(&usdz[0..4], b"PK\x03\x04");
+            let verified_entries =
+                crate::glb_usd_export::verify_openusd_usdz_package(&usdz).expect("valid usdz");
+            assert_eq!(verified_entries.len(), 3);
+            assert!(verified_entries.iter().all(|e| e.data_offset % 64 == 0));
         }
     }
 }

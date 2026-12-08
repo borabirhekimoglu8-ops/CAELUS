@@ -22,8 +22,10 @@ import {
   type CurrencyExposureRow,
   type FxShockPoint,
 } from '../../engines/finance/currencyHedge';
+import { useI18n } from '../../i18n';
 
 export const MultiCurrencyHedge: React.FC = () => {
+  const { t } = useI18n();
   const ctx = useCaelus();
   const now = ctx.now();
   const opDays = ctx.commercial.operatingDaysPerYear;
@@ -82,9 +84,9 @@ export const MultiCurrencyHedge: React.FC = () => {
   return (
     <ScreenRoot testId="screen-hedge">
       <Section
-        title="Çoklu kur (EUR / USD / TRY) hedge panosu"
+        title={t('ui.fxHedgeDeskTitle')}
         subtitle="Gelir–gider para birimi eşleşmesi, doğal hedge oranı ve forward/opsiyon koruması"
-        right={<Pill tone="info">Doğal hedge {fmtPct(result.totalNaturalHedgePct, 0)}</Pill>}
+        right={<Pill tone="info">{t('ui.naturalHedgeLabel')} {fmtPct(result.totalNaturalHedgePct, 0)}</Pill>}
       >
         <Note>{FX_ASSUMPTION_NOTE_TR}</Note>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
@@ -125,7 +127,7 @@ export const MultiCurrencyHedge: React.FC = () => {
         </div>
       </Section>
 
-      <Section title="Şok altında marj ve koruma etkisi">
+      <Section title={t('ui.shockMarginEffectTitle')}>
         <div aria-live="polite" className="cx-stack-sm">
           <Kpis
             items={[
@@ -147,7 +149,7 @@ export const MultiCurrencyHedge: React.FC = () => {
         </div>
       </Section>
 
-      <Section title="Para birimi bazlı açık pozisyon (EUR eşdeğeri)">
+      <Section title={t('ui.fxOpenExposureTitle')}>
         <DataTable<CurrencyExposureRow>
           testId="fx-exposure-table"
           columns={[
@@ -173,7 +175,7 @@ export const MultiCurrencyHedge: React.FC = () => {
         />
       </Section>
 
-      <Section title="Simetrik kur şoku duyarlılık tablosu" subtitle="EUR/TRY ve USD/EUR eşzamanlı hareket ettiğinde">
+      <Section title={t('ui.fxSymShockTableTitle')} subtitle="EUR/TRY ve USD/EUR eşzamanlı hareket ettiğinde">
         <DataTable<FxShockPoint>
           testId="fx-sensitivity-table"
           columns={[

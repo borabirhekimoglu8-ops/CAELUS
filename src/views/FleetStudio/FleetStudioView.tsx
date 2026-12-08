@@ -78,7 +78,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   onNotifySuccess,
   activeBerthDepthMeters,
 }) => {
-  const { tf } = useI18n();
+  const { tf , t } = useI18n();
   const vault = useFleetVaultStore();
   const activeCompany =
     vault.companies.find((c) => c.companyId === vault.activeCompanyId) ??
@@ -822,7 +822,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                   className="caelus-input"
                   value={vesselName}
                   onChange={(e) => setVesselName(e.target.value)}
-                  placeholder="M/V AEGEAN EXPRESS"
+                  placeholder={t('ui.sampleVesselNamePh')}
                   style={{ fontSize: '12px' }}
                 />
               </label>
@@ -886,7 +886,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                   className="caelus-input caelus-telemetry-num"
                   value={flagInput}
                   onChange={(e) => setFlagInput(e.target.value.toUpperCase().slice(0, 3))}
-                  placeholder="TR"
+                  placeholder={t('ui.sampleFlagPh')}
                   style={{ fontSize: '12px' }}
                 />
               </label>
