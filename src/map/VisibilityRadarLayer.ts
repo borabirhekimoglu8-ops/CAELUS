@@ -1,5 +1,6 @@
 import { PathLayer, PolygonLayer, ScatterplotLayer } from './mapLayerDescriptor';
 import { haversineNm } from '../routing/maritimeSeaRouter';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 export type MarineRadarBand = 'X_BAND_3CM' | 'S_BAND_10CM';
 
@@ -94,8 +95,14 @@ export function evaluateVisibilityAndRadar(
     input.radarBand === 'X_BAND_3CM' ? [0.5, 1.0, 2.0, 4.0, 6.0] : [1.0, 3.0, 6.0, 12.0];
 
   const advisoryTr = restrictedVisibilityRule19Active
-    ? `Kısıtlı Görüş (${visNm} NM — COLREGs Kural 19 Aktif): Emniyetli hıza düşün, sis düdüğünü devreye alın. EBL ${cleanEblDeg.toFixed(1)}°T • VRM ${cleanVrmNm.toFixed(2)} NM.`
-    : `Açık Görüş (${visNm} NM): EBL ${cleanEblDeg.toFixed(1)}°T • VRM ${cleanVrmNm.toFixed(2)} NM • Etkin menzil ${effectiveDetectionRangeNm} NM.`;
+    ? pickLocaleText({
+        tr: `Kısıtlı Görüş (${visNm} NM — COLREGs Kural 19 Aktif): Emniyetli hıza düşün, sis düdüğünü devreye alın. EBL ${cleanEblDeg.toFixed(1)}°T • VRM ${cleanVrmNm.toFixed(2)} NM.`,
+        en: `Restricted Visibility (${visNm} NM — COLREGs Rule 19 Active): Proceed at safe speed and sound fog signals. EBL ${cleanEblDeg.toFixed(1)}°T • VRM ${cleanVrmNm.toFixed(2)} NM.`,
+      })
+    : pickLocaleText({
+        tr: `Açık Görüş (${visNm} NM): EBL ${cleanEblDeg.toFixed(1)}°T • VRM ${cleanVrmNm.toFixed(2)} NM • Etkin menzil ${effectiveDetectionRangeNm} NM.`,
+        en: `Clear Visibility (${visNm} NM): EBL ${cleanEblDeg.toFixed(1)}°T • VRM ${cleanVrmNm.toFixed(2)} NM • Effective range ${effectiveDetectionRangeNm} NM.`,
+      });
 
   return {
     effectiveDetectionRangeNm,

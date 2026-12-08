@@ -10,13 +10,35 @@
  *     ve olağanüstü hava/emniyet koşulları Md. 20(4) istisnası saklıdır).
  */
 
+import { pickLocaleText } from '../../i18n/activeLocale';
+
 export type CorrespondenceLang = 'tr' | 'en' | 'el' | 'fr';
 
 export const LANG_OPTIONS: readonly { value: CorrespondenceLang; labelTr: string }[] = [
-  { value: 'tr', labelTr: 'Türkçe (TR)' },
-  { value: 'en', labelTr: 'İngilizce (EN)' },
-  { value: 'el', labelTr: 'Yunanca (EL)' },
-  { value: 'fr', labelTr: 'Fransızca (FR)' },
+  {
+    value: 'tr',
+    get labelTr() {
+      return pickLocaleText({ tr: 'Türkçe (TR)', en: 'Turkish (TR)', el: 'Τουρκικά (TR)', fr: 'Turc (TR)' });
+    },
+  },
+  {
+    value: 'en',
+    get labelTr() {
+      return pickLocaleText({ tr: 'İngilizce (EN)', en: 'English (EN)', el: 'Αγγλικά (EN)', fr: 'Anglais (EN)' });
+    },
+  },
+  {
+    value: 'el',
+    get labelTr() {
+      return pickLocaleText({ tr: 'Yunanca (EL)', en: 'Greek (EL)', el: 'Ελληνικά (EL)', fr: 'Grec (EL)' });
+    },
+  },
+  {
+    value: 'fr',
+    get labelTr() {
+      return pickLocaleText({ tr: 'Fransızca (FR)', en: 'French (FR)', el: 'Γαλλικά (FR)', fr: 'Français (FR)' });
+    },
+  },
 ];
 
 export type LegalTemplateId =
@@ -31,38 +53,93 @@ export type LegalTemplateId =
 export const LEGAL_TEMPLATES: readonly { id: LegalTemplateId; labelTr: string; basisTr: string }[] = [
   {
     id: 'agent_nomination',
-    labelTr: 'Acente Atama Mektubu',
-    basisTr: 'BIMCO acentelik atama teamülü',
+    get labelTr() {
+      return pickLocaleText({ tr: 'Acente Atama Mektubu', en: 'Letter of Agency Nomination' });
+    },
+    get basisTr() {
+      return pickLocaleText({ tr: 'BIMCO acentelik atama teamülü', en: 'BIMCO agency appointment practice' });
+    },
   },
   {
     id: 'port_prenotice',
-    labelTr: 'Liman Otoritesine Ön Bildirim',
-    basisTr: 'IMO FAL Sözleşmesi (24 saat ön bildirim)',
+    get labelTr() {
+      return pickLocaleText({ tr: 'Liman Otoritesine Ön Bildirim', en: '24-Hour Port Pre-Arrival Notice' });
+    },
+    get basisTr() {
+      return pickLocaleText({
+        tr: 'IMO FAL Sözleşmesi (24 saat ön bildirim)',
+        en: 'IMO FAL Convention (24-hour pre-arrival notice)',
+      });
+    },
   },
   {
     id: 'class_survey',
-    labelTr: 'Klas Kuruluşuna Sörvey Talebi',
-    basisTr: 'IACS / SOLAS yıllık ve ara sörvey prosedürü',
+    get labelTr() {
+      return pickLocaleText({ tr: 'Klas Kuruluşuna Sörvey Talebi', en: 'Class Survey Attendance Request' });
+    },
+    get basisTr() {
+      return pickLocaleText({
+        tr: 'IACS / SOLAS yıllık ve ara sörvey prosedürü',
+        en: 'IACS / SOLAS annual & intermediate survey procedure',
+      });
+    },
   },
   {
     id: 'supplier_delay',
-    labelTr: 'Tedarikçiye Gecikme İhtarı',
-    basisTr: 'Ticari tedarik sözleşmesi temerrüt bildirimi',
+    get labelTr() {
+      return pickLocaleText({ tr: 'Tedarikçiye Gecikme İhtarı', en: 'Formal Notice of Supplier Delay' });
+    },
+    get basisTr() {
+      return pickLocaleText({
+        tr: 'Ticari tedarik sözleşmesi temerrüt bildirimi',
+        en: 'Commercial supply contract notice of delay',
+      });
+    },
   },
   {
     id: 'passenger_refund_1177',
-    labelTr: 'Yolcu İade ve Tazminat Yanıtı (AB 1177/2010)',
-    basisTr: 'AB (EU) 1177/2010 Yönetmeliği Md. 18, 19 ve 20',
+    get labelTr() {
+      return pickLocaleText({
+        tr: 'Yolcu İade ve Tazminat Yanıtı (AB 1177/2010)',
+        en: 'Passenger Refund & Compensation Response (EU 1177/2010)',
+      });
+    },
+    get basisTr() {
+      return pickLocaleText({
+        tr: 'AB (EU) 1177/2010 Yönetmeliği Md. 18, 19 ve 20',
+        en: 'Regulation (EU) No 1177/2010 Art. 18, 19 & 20',
+      });
+    },
   },
   {
     id: 'supplier_dispute',
-    labelTr: 'Tedarikçi Fatura / Hizmet Uyuşmazlığı Yanıtı',
-    basisTr: 'Fatura itiraz ve sözleşme uyuşmazlık yanıtı',
+    get labelTr() {
+      return pickLocaleText({
+        tr: 'Tedarikçi Fatura / Hizmet Uyuşmazlığı Yanıtı',
+        en: 'Supplier Invoice / Service Dispute Response',
+      });
+    },
+    get basisTr() {
+      return pickLocaleText({
+        tr: 'Fatura itiraz ve sözleşme uyuşmazlık yanıtı',
+        en: 'Invoice dispute and contractual settlement response',
+      });
+    },
   },
   {
     id: 'liability_disclaimer',
-    labelTr: 'Sorumluluk Reddi / Mücbir Sebep İhtilaf Bildirimi',
-    basisTr: 'Deniz ticareti mücbir sebep ve ihtirazi kayıt bildirimi',
+    get labelTr() {
+      return pickLocaleText({
+        tr: 'Sorumluluk Reddi / Mücbir Sebep İhtilaf Bildirimi',
+        en: 'Force Majeure & Reservation of Rights Notice',
+      });
+    },
+    get basisTr() {
+      return pickLocaleText({
+        tr: 'Deniz ticareti mücbir sebep ve ihtirazi kayıt bildirimi',
+        en: 'Maritime force majeure and reservation of rights notice',
+      });
+    },
   },
 ];
 
@@ -108,7 +185,10 @@ export function assessEu1177Compensation(params: {
     compensationEur,
     thresholdHours25,
     thresholdHours50,
-    basisTr: `AB 1177/2010 Md. 18 (>90 dk kalkış gecikmesinde iade/yeniden yönlendirme) ve Md. 19 (${thresholdHours25} sa → %25, ${thresholdHours50} sa → %50; ≤6 € asgari muafiyet).`,
+    basisTr: pickLocaleText({
+      tr: `AB 1177/2010 Md. 18 (>90 dk kalkış gecikmesinde iade/yeniden yönlendirme) ve Md. 19 (${thresholdHours25} sa → %25, ${thresholdHours50} sa → %50; ≤6 € asgari muafiyet).`,
+      en: `Reg. (EU) 1177/2010 Art. 18 (reimbursement/rerouting for >90 min departure delay) & Art. 19 (${thresholdHours25} h → 25%, ${thresholdHours50} h → 50%; ≤6 € minimum threshold exemption).`,
+    }),
   };
 }
 
@@ -291,7 +371,13 @@ export function renderLegalCorrespondence(
     }
   }
 
+  const SUBJECT_LABEL: Record<CorrespondenceLang, string> = {
+    tr: 'Konu',
+    en: 'Subject',
+    el: 'Θέμα',
+    fr: 'Objet',
+  };
   const disclaimer = LEGAL_DISCLAIMER[lang];
-  const fullText = `Konu / Subject: ${subject}\n\n${body}\n\n---\n${disclaimer}`;
+  const fullText = `${SUBJECT_LABEL[lang]}: ${subject}\n\n${body}\n\n---\n${disclaimer}`;
   return { subject, body, disclaimer, fullText, eu1177 };
 }

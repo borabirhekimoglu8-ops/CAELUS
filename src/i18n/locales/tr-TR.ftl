@@ -81,7 +81,7 @@ rail-domain-fleet = Filo & 360° İnceleme
 rail-domain-ports-authorities = Liman & Otoriteler
 rail-domain-manifests-commercial = Manifesto & Ticaret
 rail-domain-executive-finance = Yönetici & Finans
-rail-domain-local-vault = Yerel Kasa & Asistan
+rail-domain-local-vault = Yerel Kasa & CAELUS Çekirdek
 
 # --- Role Profiles (M47) ---
 role-group-aria = Operasyonel Rol Profili
@@ -102,7 +102,7 @@ slot-manifests-title = Manifesto, Yolcu ve Ticari Operasyon Modülleri
 slot-manifests-subtitle = Aktif sefer manifestosu, konfor, doluluk ve gelir metrikleri
 slot-executive-title = Yönetici, Finans ve Filo Fizibilite Modülleri
 slot-executive-subtitle = Yatırım kârı, nakit tamponu, sapma analizi, tornado hassasiyeti ve A/B gemi kıyası
-slot-vault-title = Kurumsal Hafıza, Yerel Kasa ve Asistan
+slot-vault-title = Kurumsal Hafıza, Yerel Kasa ve CAELUS Çekirdek
 
 # --- Provenance Popover ---
 prov-dialog-aria = Kaynak Doğrulama ve Veri Soy Ağacı

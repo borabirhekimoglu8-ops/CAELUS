@@ -31,6 +31,7 @@ import {
 import { invNormCdf } from '../engines/commercial/mathUtil';
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 import { computeRouteSafetySnapshot, type RouteSafetySnapshot } from '../routing/routeSafetySnapshot';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 export class PhysicalInvariantViolationError extends Error {
   readonly code = 'PHYSICAL_INVARIANT_VIOLATION' as const;
@@ -54,27 +55,45 @@ export interface EmsrbTierSpec {
   fillCeiling: number;
 }
 
+function makeLocalizedTier(spec: {
+  name: { tr: string; en: string };
+  multiplier: number;
+  demandShare: number;
+  sensitivity: number;
+  fillCeiling: number;
+}): EmsrbTierSpec {
+  return {
+    get nameTr(): string {
+      return pickLocaleText(spec.name);
+    },
+    multiplier: spec.multiplier,
+    demandShare: spec.demandShare,
+    sensitivity: spec.sensitivity,
+    fillCeiling: spec.fillCeiling,
+  };
+}
+
 /**
  * 'BASE_FLOOR' ("Taban Bilet") kademeleri: tüm çarpanlar >= 1.0 (indirimli kademe yasaktır).
  */
 export const BASE_FLOOR_TIER_PRESETS: Readonly<Record<EmsrbTierCount, readonly EmsrbTierSpec[]>> = {
   3: [
-    { nameTr: 'Taban Standart', multiplier: 1.0, demandShare: 0.46, sensitivity: 1.1, fillCeiling: 0.45 },
-    { nameTr: 'Esnek Ekonomi', multiplier: 1.18, demandShare: 0.34, sensitivity: 0.9, fillCeiling: 0.8 },
-    { nameTr: 'Son Dakika Esnek', multiplier: 1.42, demandShare: 0.2, sensitivity: 0.65, fillCeiling: 1.0 },
+    makeLocalizedTier({ name: { tr: 'Taban Standart', en: 'Base Standard' }, multiplier: 1.0, demandShare: 0.46, sensitivity: 1.1, fillCeiling: 0.45 }),
+    makeLocalizedTier({ name: { tr: 'Esnek Ekonomi', en: 'Flex Economy' }, multiplier: 1.18, demandShare: 0.34, sensitivity: 0.9, fillCeiling: 0.8 }),
+    makeLocalizedTier({ name: { tr: 'Son Dakika Esnek', en: 'Last-Minute Flex' }, multiplier: 1.42, demandShare: 0.2, sensitivity: 0.65, fillCeiling: 1.0 }),
   ],
   4: [
-    { nameTr: 'Taban Standart', multiplier: 1.0, demandShare: 0.36, sensitivity: 1.15, fillCeiling: 0.35 },
-    { nameTr: 'Öncelikli Ekonomi', multiplier: 1.12, demandShare: 0.28, sensitivity: 0.95, fillCeiling: 0.65 },
-    { nameTr: 'Esnek Kabin', multiplier: 1.28, demandShare: 0.22, sensitivity: 0.8, fillCeiling: 0.88 },
-    { nameTr: 'Son Dakika Tavan', multiplier: 1.48, demandShare: 0.14, sensitivity: 0.6, fillCeiling: 1.0 },
+    makeLocalizedTier({ name: { tr: 'Taban Standart', en: 'Base Standard' }, multiplier: 1.0, demandShare: 0.36, sensitivity: 1.15, fillCeiling: 0.35 }),
+    makeLocalizedTier({ name: { tr: 'Öncelikli Ekonomi', en: 'Priority Economy' }, multiplier: 1.12, demandShare: 0.28, sensitivity: 0.95, fillCeiling: 0.65 }),
+    makeLocalizedTier({ name: { tr: 'Esnek Kabin', en: 'Flex Cabin' }, multiplier: 1.28, demandShare: 0.22, sensitivity: 0.8, fillCeiling: 0.88 }),
+    makeLocalizedTier({ name: { tr: 'Son Dakika Tavan', en: 'Last-Minute Ceiling' }, multiplier: 1.48, demandShare: 0.14, sensitivity: 0.6, fillCeiling: 1.0 }),
   ],
   5: [
-    { nameTr: 'Taban Standart', multiplier: 1.0, demandShare: 0.3, sensitivity: 1.15, fillCeiling: 0.3 },
-    { nameTr: 'Standart Artı', multiplier: 1.08, demandShare: 0.24, sensitivity: 1.0, fillCeiling: 0.54 },
-    { nameTr: 'Esnek', multiplier: 1.2, demandShare: 0.2, sensitivity: 0.85, fillCeiling: 0.74 },
-    { nameTr: 'Öncelikli', multiplier: 1.35, demandShare: 0.15, sensitivity: 0.72, fillCeiling: 0.9 },
-    { nameTr: 'Son Dakika VIP', multiplier: 1.55, demandShare: 0.11, sensitivity: 0.58, fillCeiling: 1.0 },
+    makeLocalizedTier({ name: { tr: 'Taban Standart', en: 'Base Standard' }, multiplier: 1.0, demandShare: 0.3, sensitivity: 1.15, fillCeiling: 0.3 }),
+    makeLocalizedTier({ name: { tr: 'Standart Artı', en: 'Standard Plus' }, multiplier: 1.08, demandShare: 0.24, sensitivity: 1.0, fillCeiling: 0.54 }),
+    makeLocalizedTier({ name: { tr: 'Esnek', en: 'Flexible' }, multiplier: 1.2, demandShare: 0.2, sensitivity: 0.85, fillCeiling: 0.74 }),
+    makeLocalizedTier({ name: { tr: 'Öncelikli', en: 'Priority' }, multiplier: 1.35, demandShare: 0.15, sensitivity: 0.72, fillCeiling: 0.9 }),
+    makeLocalizedTier({ name: { tr: 'Son Dakika VIP', en: 'Last-Minute VIP' }, multiplier: 1.55, demandShare: 0.11, sensitivity: 0.58, fillCeiling: 1.0 }),
   ],
 };
 
@@ -84,22 +103,22 @@ export const BASE_FLOOR_TIER_PRESETS: Readonly<Record<EmsrbTierCount, readonly E
  */
 export const REFERENCE_ANCHOR_TIER_PRESETS: Readonly<Record<EmsrbTierCount, readonly EmsrbTierSpec[]>> = {
   3: [
-    { nameTr: 'Erken Kampanya (Referans Altı)', multiplier: 0.85, demandShare: 0.38, sensitivity: 1.2, fillCeiling: 0.35 },
-    { nameTr: 'Referans Standart', multiplier: 1.0, demandShare: 0.4, sensitivity: 1.0, fillCeiling: 0.75 },
-    { nameTr: 'Son Dakika', multiplier: 1.32, demandShare: 0.22, sensitivity: 0.7, fillCeiling: 1.0 },
+    makeLocalizedTier({ name: { tr: 'Erken Kampanya (Referans Altı)', en: 'Early Promo (Below Reference)' }, multiplier: 0.85, demandShare: 0.38, sensitivity: 1.2, fillCeiling: 0.35 }),
+    makeLocalizedTier({ name: { tr: 'Referans Standart', en: 'Reference Standard' }, multiplier: 1.0, demandShare: 0.4, sensitivity: 1.0, fillCeiling: 0.75 }),
+    makeLocalizedTier({ name: { tr: 'Son Dakika', en: 'Last-Minute' }, multiplier: 1.32, demandShare: 0.22, sensitivity: 0.7, fillCeiling: 1.0 }),
   ],
   4: [
-    { nameTr: 'Erken Kampanya (Referans Altı)', multiplier: 0.82, demandShare: 0.3, sensitivity: 1.25, fillCeiling: 0.28 },
-    { nameTr: 'Referans Standart', multiplier: 1.0, demandShare: 0.32, sensitivity: 1.0, fillCeiling: 0.6 },
-    { nameTr: 'Esnek', multiplier: 1.18, demandShare: 0.23, sensitivity: 0.85, fillCeiling: 0.85 },
-    { nameTr: 'Son Dakika', multiplier: 1.42, demandShare: 0.15, sensitivity: 0.65, fillCeiling: 1.0 },
+    makeLocalizedTier({ name: { tr: 'Erken Kampanya (Referans Altı)', en: 'Early Promo (Below Reference)' }, multiplier: 0.82, demandShare: 0.3, sensitivity: 1.25, fillCeiling: 0.28 }),
+    makeLocalizedTier({ name: { tr: 'Referans Standart', en: 'Reference Standard' }, multiplier: 1.0, demandShare: 0.32, sensitivity: 1.0, fillCeiling: 0.6 }),
+    makeLocalizedTier({ name: { tr: 'Esnek', en: 'Flexible' }, multiplier: 1.18, demandShare: 0.23, sensitivity: 0.85, fillCeiling: 0.85 }),
+    makeLocalizedTier({ name: { tr: 'Son Dakika', en: 'Last-Minute' }, multiplier: 1.42, demandShare: 0.15, sensitivity: 0.65, fillCeiling: 1.0 }),
   ],
   5: [
-    { nameTr: 'Erken Kampanya (Referans Altı)', multiplier: 0.8, demandShare: 0.24, sensitivity: 1.3, fillCeiling: 0.22 },
-    { nameTr: 'Ön Satış', multiplier: 0.92, demandShare: 0.24, sensitivity: 1.1, fillCeiling: 0.46 },
-    { nameTr: 'Referans Standart', multiplier: 1.0, demandShare: 0.22, sensitivity: 1.0, fillCeiling: 0.7 },
-    { nameTr: 'Geç Satış', multiplier: 1.22, demandShare: 0.18, sensitivity: 0.8, fillCeiling: 0.9 },
-    { nameTr: 'Son Dakika', multiplier: 1.48, demandShare: 0.12, sensitivity: 0.6, fillCeiling: 1.0 },
+    makeLocalizedTier({ name: { tr: 'Erken Kampanya (Referans Altı)', en: 'Early Promo (Below Reference)' }, multiplier: 0.8, demandShare: 0.24, sensitivity: 1.3, fillCeiling: 0.22 }),
+    makeLocalizedTier({ name: { tr: 'Ön Satış', en: 'Advance Sale' }, multiplier: 0.92, demandShare: 0.24, sensitivity: 1.1, fillCeiling: 0.46 }),
+    makeLocalizedTier({ name: { tr: 'Referans Standart', en: 'Reference Standard' }, multiplier: 1.0, demandShare: 0.22, sensitivity: 1.0, fillCeiling: 0.7 }),
+    makeLocalizedTier({ name: { tr: 'Geç Satış', en: 'Late Booking' }, multiplier: 1.22, demandShare: 0.18, sensitivity: 0.8, fillCeiling: 0.9 }),
+    makeLocalizedTier({ name: { tr: 'Son Dakika', en: 'Last-Minute' }, multiplier: 1.48, demandShare: 0.12, sensitivity: 0.6, fillCeiling: 1.0 }),
   ],
 };
 
@@ -183,7 +202,7 @@ export interface ScenarioFinancialMetrics {
   scenarioId: 'pessimistic' | 'base' | 'optimistic';
   labelTr: string;
   fareBasisMode: FareBasisMode;
-  fareAnchorLabelTr: 'Taban Bilet' | 'Referans Bilet';
+  fareAnchorLabelTr: 'Base Floor Fare' | 'Reference Fare' | 'Taban Bilet' | 'Referans Bilet';
   baseFareCents: number;
   avgTicketCents: number;
   baseFareEur: number;
@@ -246,7 +265,7 @@ export interface ScenarioFinancialMetrics {
 
 export interface FeasibilitySnapshot {
   fareBasisMode: FareBasisMode;
-  fareAnchorLabelTr: 'Taban Bilet' | 'Referans Bilet';
+  fareAnchorLabelTr: 'Base Floor Fare' | 'Reference Fare' | 'Taban Bilet' | 'Referans Bilet';
   routeSafety: RouteSafetySnapshot;
   base: ScenarioFinancialMetrics;
   scenarios: {
@@ -383,7 +402,10 @@ export function solveEmsrbLegAllocation(params: {
       if (t.multiplier < 1.0 - 1e-12) {
         throw new PhysicalInvariantViolationError(
           'EMSRB_BASE_FLOOR_MULTIPLIER',
-          `"Taban Bilet" (BASE_FLOOR) modunda kademe çarpanı 1.0 altına inemez (${t.nameTr}: ${t.multiplier}). İndirimli kademe için REFERENCE_ANCHOR kullanın.`
+          pickLocaleText({
+            tr: `"Taban Bilet" (BASE_FLOOR) modunda kademe çarpanı 1.0 altına inemez (${t.nameTr}: ${t.multiplier}). İndirimli kademe için REFERENCE_ANCHOR kullanın.`,
+            en: `In BASE_FLOOR mode, tier multiplier cannot fall below 1.0 (${t.nameTr}: ${t.multiplier}). Use REFERENCE_ANCHOR for discounted tiers.`,
+          })
         );
       }
     }
@@ -466,7 +488,10 @@ export function solveEmsrbLegAllocation(params: {
   if (fareBasisMode === 'BASE_FLOOR' && avgTicketCents < baseFareCents) {
     throw new PhysicalInvariantViolationError(
       'EMSRB_AVG_BELOW_BASE',
-      `Ortalama bilet (${avgTicketCents} sent) taban biletin (${baseFareCents} sent) altına düştü.`
+      pickLocaleText({
+        tr: `Ortalama bilet (${avgTicketCents} sent) taban biletin (${baseFareCents} sent) altına düştü.`,
+        en: `Average ticket (${avgTicketCents} cents) fell below base floor fare (${baseFareCents} cents).`,
+      })
     );
   }
 
@@ -523,25 +548,37 @@ function computeSingleScenario(params: {
   if (speedKnots <= 0 || speedKnots > vessel.maxSpeedKnots * 1.05) {
     throw new PhysicalInvariantViolationError(
       'VESSEL_SPEED_ENVELOPE',
-      `İstenen hız (${speedKnots} kn) geminin fiziksel azami hız zarfını (${vessel.maxSpeedKnots} kn) aşıyor.`
+      pickLocaleText({
+        tr: `İstenen hız (${speedKnots} kn) geminin fiziksel azami hız zarfını (${vessel.maxSpeedKnots} kn) aşıyor.`,
+        en: `Requested speed (${speedKnots} kn) exceeds vessel physical maximum speed envelope (${vessel.maxSpeedKnots} kn).`,
+      })
     );
   }
   if (params.loadFactorPct < 0 || params.loadFactorPct > 100) {
     throw new PhysicalInvariantViolationError(
       'LOAD_FACTOR_BOUNDS',
-      `Doluluk oranı [0, 100] dışına çıkamaz: ${params.loadFactorPct}`
+      pickLocaleText({
+        tr: `Doluluk oranı [0, 100] dışına çıkamaz: ${params.loadFactorPct}`,
+        en: `Load factor must remain within [0, 100]: ${params.loadFactorPct}`,
+      })
     );
   }
   if (hullFoulingFactor < 1.0 || hullFoulingFactor > 2.5) {
     throw new PhysicalInvariantViolationError(
       'HULL_FOULING_BOUNDS',
-      `Karina kirlenme katsayısı [1.0, 2.5] aralığında olmalıdır: ${hullFoulingFactor}`
+      pickLocaleText({
+        tr: `Karina kirlenme katsayısı [1.0, 2.5] aralığında olmalıdır: ${hullFoulingFactor}`,
+        en: `Hull fouling factor must be within [1.0, 2.5]: ${hullFoulingFactor}`,
+      })
     );
   }
   if (sfocGramsPerKwh <= 80 || sfocGramsPerKwh > 450) {
     throw new PhysicalInvariantViolationError(
       'SFOC_BOUNDS',
-      `Özgül yakıt tüketimi (SFOC = ${sfocGramsPerKwh} g/kWh) fiziksel deniz motoru sınırları dışında.`
+      pickLocaleText({
+        tr: `Özgül yakıt tüketimi (SFOC = ${sfocGramsPerKwh} g/kWh) fiziksel deniz motoru sınırları dışında.`,
+        en: `Specific fuel oil consumption (SFOC = ${sfocGramsPerKwh} g/kWh) is outside physical marine engine bounds.`,
+      })
     );
   }
 
@@ -668,7 +705,10 @@ function computeSingleScenario(params: {
     scenarioId: params.scenarioId,
     labelTr: params.labelTr,
     fareBasisMode,
-    fareAnchorLabelTr: fareBasisMode === 'BASE_FLOOR' ? 'Taban Bilet' : 'Referans Bilet',
+    fareAnchorLabelTr:
+      fareBasisMode === 'BASE_FLOOR'
+        ? pickLocaleText({ tr: 'Taban Bilet', en: 'Base Floor Fare' })
+        : pickLocaleText({ tr: 'Referans Bilet', en: 'Reference Fare' }),
     baseFareCents,
     avgTicketCents: emsrb.avgTicketCents,
     baseFareEur: centsToEur(baseFareCents),
@@ -734,7 +774,10 @@ export function computeFeasibilitySnapshot(
         {
           field: 'selectedVessel',
           code: 'UNCONFIGURED_NO_VESSEL',
-          messageTr: 'Gemi seçilmedi: birleşik fizibilite hesabı çalıştırılamaz.',
+          messageTr: pickLocaleText({
+            tr: 'Gemi seçilmedi: birleşik fizibilite hesabı çalıştırılamaz.',
+            en: 'No vessel selected: unified feasibility calculation cannot run.',
+          }),
         },
       ],
       staleWarnings: [],
@@ -749,7 +792,10 @@ export function computeFeasibilitySnapshot(
         {
           field: 'route',
           code: 'BLOCKED_MISSING_DATA',
-          messageTr: 'Deniz rotası tanımlanmadı.',
+          messageTr: pickLocaleText({
+            tr: 'Deniz rotası tanımlanmadı.',
+            en: 'Maritime route is not configured.',
+          }),
         },
       ],
       staleWarnings: [],
@@ -787,14 +833,20 @@ export function computeFeasibilitySnapshot(
       errs.push({
         field: 'fareEur',
         code: 'INVALID_DOMAIN_RANGE',
-        messageTr: 'Bilet fiyatı 0 € veya negatif olamaz.',
+        messageTr: pickLocaleText({
+          tr: 'Bilet fiyatı 0 € veya negatif olamaz.',
+          en: 'Ticket fare must be greater than €0.',
+        }),
       });
     }
     if (fuelEnv.value <= 0) {
       errs.push({
         field: 'fuelPriceEurPerTon',
         code: 'INVALID_DOMAIN_RANGE',
-        messageTr: 'Yakıt fiyatı 0 €/ton veya negatif olamaz.',
+        messageTr: pickLocaleText({
+          tr: 'Yakıt fiyatı 0 €/ton veya negatif olamaz.',
+          en: 'Fuel price must be greater than €0/ton.',
+        }),
       });
     }
     return {
@@ -877,7 +929,7 @@ export function computeFeasibilitySnapshot(
   const base = computeSingleScenario({
     ...baseCommon,
     scenarioId: 'base',
-    labelTr: 'Baz Senaryo',
+    labelTr: pickLocaleText({ tr: 'Baz Senaryo', en: 'Base Scenario' }),
     loadFactorPct: loadEnv.value,
     fuelPriceEurPerTon: fuelEnv.value,
     hullFoulingFactor,
@@ -887,7 +939,10 @@ export function computeFeasibilitySnapshot(
   const pessimistic = computeSingleScenario({
     ...baseCommon,
     scenarioId: 'pessimistic',
-    labelTr: 'Kötümser Senaryo (Yüksek Yakıt & Sınır Kuyruğu)',
+    labelTr: pickLocaleText({
+      tr: 'Kötümser Senaryo (Yüksek Yakıt & Sınır Kuyruğu)',
+      en: 'Pessimistic Scenario (High Fuel & Border Queue)',
+    }),
     loadFactorPct: Math.max(5, loadEnv.value - 12),
     fuelPriceEurPerTon: Number((fuelEnv.value * 1.18).toFixed(2)),
     hullFoulingFactor: Math.min(2.4, Number((hullFoulingFactor * 1.06).toFixed(3))),
@@ -900,7 +955,10 @@ export function computeFeasibilitySnapshot(
   const optimistic = computeSingleScenario({
     ...baseCommon,
     scenarioId: 'optimistic',
-    labelTr: 'İyimser Senaryo (Yüksek Doluluk & Temiz Karina)',
+    labelTr: pickLocaleText({
+      tr: 'İyimser Senaryo (Yüksek Doluluk & Temiz Karina)',
+      en: 'Optimistic Scenario (High Load & Clean Hull)',
+    }),
     loadFactorPct: Math.min(96, loadEnv.value + 10),
     fuelPriceEurPerTon: Number((fuelEnv.value * 0.9).toFixed(2)),
     hullFoulingFactor: 1.0,
@@ -940,7 +998,10 @@ export function computeFeasibilitySnapshot(
   if (!ebitdaIdentityExact || !operatingContributionIdentityExact || !emsrbFloorInvariantExact) {
     throw new PhysicalInvariantViolationError(
       'ACCOUNTING_IDENTITY_BREACH',
-      'Tamsayı sent muhasebe özdeşliği veya EMSR-b taban bilet değişmezi ihlal edildi.'
+      pickLocaleText({
+        tr: 'Tamsayı sent muhasebe özdeşliği veya EMSR-b taban bilet değişmezi ihlal edildi.',
+        en: 'Integer-cent accounting identity or EMSR-b base floor fare invariant breached.',
+      })
     );
   }
 
@@ -963,17 +1024,49 @@ export function computeFeasibilitySnapshot(
   });
 
   const dag = new LineageGraphBuilder()
-    .addEnvelopeInput('input.fareEur', 'Bilet Çapası', fareEnv, 'EUR')
-    .addEnvelopeInput('input.expectedLoadFactorPct', 'Beklenen Doluluk', loadEnv, '%')
-    .addEnvelopeInput('input.fuelPriceEurPerTon', 'Yakıt Birim Fiyatı', fuelEnv, 'EUR/t')
-    .addEnvelopeInput('input.euEtsPriceEurPerTonCo2', 'AB ETS Karbon Fiyatı', etsEnv, 'EUR/tCO2')
-    .addEnvelopeInput('input.routeDistanceNm', 'Düzeltilmiş Deniz Rotası Mesafesi', routeEnv, 'NM')
-    .addEnvelopeInput('input.vesselSpec', 'Seçili IMO Gemi Sicili', vesselEnv);
+    .addEnvelopeInput(
+      'input.fareEur',
+      pickLocaleText({ tr: 'Bilet Çapası', en: 'Fare Anchor' }),
+      fareEnv,
+      'EUR'
+    )
+    .addEnvelopeInput(
+      'input.expectedLoadFactorPct',
+      pickLocaleText({ tr: 'Beklenen Doluluk', en: 'Expected Load Factor' }),
+      loadEnv,
+      '%'
+    )
+    .addEnvelopeInput(
+      'input.fuelPriceEurPerTon',
+      pickLocaleText({ tr: 'Yakıt Birim Fiyatı', en: 'Fuel Unit Price' }),
+      fuelEnv,
+      'EUR/t'
+    )
+    .addEnvelopeInput(
+      'input.euEtsPriceEurPerTonCo2',
+      pickLocaleText({ tr: 'AB ETS Karbon Fiyatı', en: 'EU ETS Carbon Price' }),
+      etsEnv,
+      'EUR/tCO2'
+    )
+    .addEnvelopeInput(
+      'input.routeDistanceNm',
+      pickLocaleText({ tr: 'Düzeltilmiş Deniz Rotası Mesafesi', en: 'Adjusted Sea Route Distance' }),
+      routeEnv,
+      'NM'
+    )
+    .addEnvelopeInput(
+      'input.vesselSpec',
+      pickLocaleText({ tr: 'Seçili IMO Gemi Sicili', en: 'Selected IMO Vessel Registry' }),
+      vesselEnv
+    );
 
   dag.addDerived({
     id: 'model.emsrbYield',
     kind: 'INTERMEDIATE',
-    labelTr: 'EMSR-b Kademe Tahsisi & Ortalama Bilet',
+    labelTr: pickLocaleText({
+      tr: 'EMSR-b Kademe Tahsisi & Ortalama Bilet',
+      en: 'EMSR-b Tier Allocation & Average Ticket',
+    }),
     formula: 'y_k = μ + σ·Φ⁻¹(1 − f_{k−1}/f̄_k)',
     value: base.avgTicketCents,
     unit: 'cents',
@@ -982,7 +1075,10 @@ export function computeFeasibilitySnapshot(
   dag.addDerived({
     id: 'model.cubicSfocFuel',
     kind: 'INTERMEDIATE',
-    labelTr: 'Kübik Sevk Gücü & SFOC Yakıt Tüketimi',
+    labelTr: pickLocaleText({
+      tr: 'Kübik Sevk Gücü & SFOC Yakıt Tüketimi',
+      en: 'Cubic Propulsion Power & SFOC Fuel Burn',
+    }),
     formula: 'P = P_0·(v/v_0)³·α_foul ; m_dot = P·SFOC/1000',
     value: base.dailyFuelCostCents,
     unit: 'cents/day',
@@ -991,7 +1087,10 @@ export function computeFeasibilitySnapshot(
   dag.addDerived({
     id: 'model.mmcBorderQueue',
     kind: 'INTERMEDIATE',
-    labelTr: 'M/M/c Erlang-C Hudut Kuyruğu & Günlük Sefer Tavanı',
+    labelTr: pickLocaleText({
+      tr: 'M/M/c Erlang-C Hudut Kuyruğu & Günlük Sefer Tavanı',
+      en: 'M/M/c Erlang-C Border Queue & Daily Trip Ceiling',
+    }),
     formula: 'T_turn = max(T_tech, N_pax·s/c + W_q)',
     value: base.effectiveDailyRoundTrips,
     unit: 'roundTrips/day',
@@ -1000,7 +1099,10 @@ export function computeFeasibilitySnapshot(
   dag.addDerived({
     id: 'model.euEtsCarbon',
     kind: 'INTERMEDIATE',
-    labelTr: 'AB ETS Denizcilik Karbon Maliyeti',
+    labelTr: pickLocaleText({
+      tr: 'AB ETS Denizcilik Karbon Maliyeti',
+      en: 'EU ETS Maritime Carbon Cost',
+    }),
     formula: 'CO2 = Fuel_t · C_F · Scope_EU · PhaseIn',
     value: base.dailyEtsCarbonCostCents,
     unit: 'cents/day',
@@ -1010,7 +1112,10 @@ export function computeFeasibilitySnapshot(
   const ebitdaStatus = dag.addDerived({
     id: 'kpi.annualEbitda',
     kind: 'FINAL_KPI',
-    labelTr: 'Yıllık Net İşletme Kârı (FAVÖK)',
+    labelTr: pickLocaleText({
+      tr: 'Yıllık Net İşletme Kârı (FAVÖK)',
+      en: 'Annual Net Operating Profit (EBITDA)',
+    }),
     formula: 'annualNetRevenueCents - totalAnnualOpexCents',
     value: base.annualEbitdaCents,
     unit: 'cents',
@@ -1019,8 +1124,11 @@ export function computeFeasibilitySnapshot(
   const npvStatus = dag.addDerived({
     id: 'kpi.npv5Year',
     kind: 'FINAL_KPI',
-    labelTr: '5 Yıllık Net Bugünkü Değer (NBD)',
-    formula: '-CapEx + Σ_{t=1..5} FAVÖK / (1 + r)^t',
+    labelTr: pickLocaleText({
+      tr: '5 Yıllık Net Bugünkü Değer (NBD)',
+      en: '5-Year Net Present Value (NPV)',
+    }),
+    formula: '-CapEx + Σ_{t=1..5} EBITDA / (1 + r)^t',
     value: base.npv5YearCents,
     unit: 'cents',
     parentIds: ['kpi.annualEbitda'],
@@ -1028,7 +1136,10 @@ export function computeFeasibilitySnapshot(
   const beStatus = dag.addDerived({
     id: 'kpi.breakevenLoadFactor',
     kind: 'FINAL_KPI',
-    labelTr: 'Başabaş Doluluk Oranı',
+    labelTr: pickLocaleText({
+      tr: 'Başabaş Doluluk Oranı',
+      en: 'Breakeven Load Factor',
+    }),
     formula: 'AllInDailyOpex / (DailySeats · NetYieldPerSeat)',
     value: base.breakevenLoadFactorBp,
     unit: 'bp',
@@ -1037,7 +1148,10 @@ export function computeFeasibilitySnapshot(
   const ukcStatus = dag.addDerived({
     id: 'kpi.minUkcMeters',
     kind: 'FINAL_KPI',
-    labelTr: 'Asgari Karina Altı Açıklık (Min UKC)',
+    labelTr: pickLocaleText({
+      tr: 'Asgari Karina Altı Açıklık (Min UKC)',
+      en: 'Minimum Under-Keel Clearance (Min UKC)',
+    }),
     formula: 'min(H_seabed - (T_draft + δ_Barrass + H_wave))',
     value: routeSafety.routeMinimum?.minUkcM ?? null,
     unit: 'm',

@@ -37,15 +37,26 @@ path = "src/bin/caelus-mcp-compliance.rs"
 name = "caelus-mcp-class-pi"
 path = "src/bin/caelus-mcp-class-pi.rs"
 
+[[bin]]
+name = "caelus-mcp-vessel-harvester"
+path = "src/bin/caelus-mcp-vessel-harvester.rs"
+
+[[bin]]
+name = "caelus-mcp-web-research"
+path = "src/bin/caelus-mcp-web-research.rs"
+
 [dependencies]
+caelus_assistant = { path = "../caelus_assistant" }
 caelus_core = { path = "../caelus_core" }
 caelus_hybrid_db = { path = "../caelus_hybrid_db" }
 caelus_ingest = { path = "../caelus_ingest" }
 caelus_spark_gate = { path = "../caelus_spark_gate" }
-caelus_vault = { path = "../caelus_vault" }
+caelus_vault = { path = "../caelus_vault", features = ["core-bridge", "pq-hybrid"] }
+caelus_vessel_harvester = { path = "../caelus_vessel_harvester" }
 chrono.workspace = true
 hex.workspace = true
 rkyv.workspace = true
+secrecy.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

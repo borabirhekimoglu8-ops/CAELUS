@@ -19,6 +19,7 @@
  * HiGHS yüklenemezse sahte sonuç üretilmez: durum 'SolverUnavailable' döner.
  */
 import { roundTo } from '../../domain/math/stats';
+import { pickLocaleText } from '../../i18n/activeLocale';
 import { installWorkerRpc } from './worker-rpc';
 
 export const STCW_MAX_WORK_HOURS_PER_7_DAYS = 168 - 77; // 91 saat
@@ -156,14 +157,26 @@ function vesselCaps(v: MilpVessel): { timeCap: number; stcwCap: number } {
 }
 
 function validate(input: FleetMilpInput): void {
-  if (input.vessels.length < 3 || input.vessels.length > 10) throw new RangeError('Filo 3–10 gemi olmalıdır');
-  if (input.routes.length < 1) throw new RangeError('En az bir hat gerekli');
+  if (input.vessels.length < 3 || input.vessels.length > 10) {
+    throw new RangeError(pickLocaleText({ tr: 'Filo 3–10 gemi olmalıdır', en: 'Fleet must contain 3–10 vessels' }));
+  }
+  if (input.routes.length < 1) {
+    throw new RangeError(pickLocaleText({ tr: 'En az bir hat gerekli', en: 'At least one route is required' }));
+  }
   const portIds = new Set(input.ports.map((p) => p.id));
   for (const r of input.routes) {
-    if (!portIds.has(r.originPortId) || !portIds.has(r.destinationPortId)) throw new RangeError(`Hat ${r.id}: bilinmeyen liman`);
-    if (r.minWeeklyRoundTrips > r.maxWeeklyRoundTrips) throw new RangeError(`Hat ${r.id}: min > maks sefer`);
+    if (!portIds.has(r.originPortId) || !portIds.has(r.destinationPortId)) {
+      throw new RangeError(pickLocaleText({ tr: `Hat ${r.id}: bilinmeyen liman`, en: `Route ${r.id}: unknown port` }));
+    }
+    if (r.minWeeklyRoundTrips > r.maxWeeklyRoundTrips) {
+      throw new RangeError(pickLocaleText({ tr: `Hat ${r.id}: min > maks sefer`, en: `Route ${r.id}: min > max sailings` }));
+    }
   }
-  for (const v of input.vessels) if (!(v.serviceSpeedKnots > 0)) throw new RangeError(`Gemi ${v.id}: hız > 0 olmalı`);
+  for (const v of input.vessels) {
+    if (!(v.serviceSpeedKnots > 0)) {
+      throw new RangeError(pickLocaleText({ tr: `Gemi ${v.id}: hız > 0 olmalı`, en: `Vessel ${v.id}: speed must be > 0` }));
+    }
+  }
 }
 
 export function buildFleetLp(input: FleetMilpInput): { lp: string; pairs: Pair[]; excluded: FleetMilpResult['excludedPairs'] } {
@@ -177,17 +190,32 @@ export function buildFleetLp(input: FleetMilpInput): { lp: string; pairs: Pair[]
       const o = portById.get(r.originPortId)!;
       const d = portById.get(r.destinationPortId)!;
       if (v.loaMeters > Math.min(o.maxLoaMeters, d.maxLoaMeters)) {
-        excluded.push({ vesselId: v.id, routeId: r.id, reasonTr: 'Gemi boyu (LOA) liman sınırını aşıyor' });
+        excluded.push({
+          vesselId: v.id,
+          routeId: r.id,
+          reasonTr: pickLocaleText({ tr: 'Gemi boyu (LOA) liman sınırını aşıyor', en: 'Vessel length (LOA) exceeds port limit' }),
+        });
         return;
       }
       if (v.draftMeters > Math.min(o.maxDraftMeters, d.maxDraftMeters)) {
-        excluded.push({ vesselId: v.id, routeId: r.id, reasonTr: 'Su çekimi liman derinliğini aşıyor' });
+        excluded.push({
+          vesselId: v.id,
+          routeId: r.id,
+          reasonTr: pickLocaleText({ tr: 'Su çekimi liman derinliğini aşıyor', en: 'Vessel draft exceeds port depth limit' }),
+        });
         return;
       }
       const rt = roundTripHours(v, r);
       const ub = Math.max(0, Math.min(r.maxWeeklyRoundTrips, Math.floor(Math.min(timeCap, stcwCap) / rt + 1e-9)));
       if (ub === 0) {
-        excluded.push({ vesselId: v.id, routeId: r.id, reasonTr: 'Haftalık zaman/STCW kapasitesi bir gidiş-dönüşe yetmiyor' });
+        excluded.push({
+          vesselId: v.id,
+          routeId: r.id,
+          reasonTr: pickLocaleText({
+            tr: 'Haftalık zaman/STCW kapasitesi bir gidiş-dönüşe yetmiyor',
+            en: 'Weekly time/STCW capacity is insufficient for one round trip',
+          }),
+        });
         return;
       }
       pairs.push({ v: vi, r: ri, rtHours: rt, profitPerRt: roundTripProfitEur(v, r, input.fuelPriceEurPerTon), ub, posCost: input.positioningCostEur?.[`${v.id}|${r.id}`] ?? 0 });
@@ -263,12 +291,18 @@ export function verifyFleetPlan(input: FleetMilpInput, assignments: FleetAssignm
     const route = (id: string) => input.routes.find((r) => r.id === id)!;
     const hours = mine.reduce((s, a) => s + roundTripHours(v, route(a.routeId)) * a.weeklyRoundTrips, 0);
     const { timeCap, stcwCap } = vesselCaps(v);
-    if (hours > timeCap + tol) violations.push(`${v.id}: zaman ${hours.toFixed(2)} > ${timeCap}`);
+    if (hours > timeCap + tol) {
+      violations.push(pickLocaleText({ tr: `${v.id}: zaman ${hours.toFixed(2)} > ${timeCap}`, en: `${v.id}: hours ${hours.toFixed(2)} > ${timeCap}` }));
+    }
     if (hours > stcwCap + tol) violations.push(`${v.id}: STCW ${hours.toFixed(2)} > ${stcwCap}`);
-    if (mine.length > maxRoutes) violations.push(`${v.id}: ${mine.length} hat > ${maxRoutes}`);
+    if (mine.length > maxRoutes) {
+      violations.push(pickLocaleText({ tr: `${v.id}: ${mine.length} hat > ${maxRoutes}`, en: `${v.id}: ${mine.length} routes > ${maxRoutes}` }));
+    }
     if (mine.length > 0) objective -= v.activationCostEurPerWeek ?? 0;
     for (const a of mine) {
-      if (!Number.isInteger(a.weeklyRoundTrips)) violations.push(`${v.id}/${a.routeId}: tam sayı değil`);
+      if (!Number.isInteger(a.weeklyRoundTrips)) {
+        violations.push(pickLocaleText({ tr: `${v.id}/${a.routeId}: tam sayı değil`, en: `${v.id}/${a.routeId}: not an integer` }));
+      }
       objective += roundTripProfitEur(v, route(a.routeId), input.fuelPriceEurPerTon) * a.weeklyRoundTrips;
       objective -= input.positioningCostEur?.[`${v.id}|${a.routeId}`] ?? 0;
     }
@@ -280,11 +314,15 @@ export function verifyFleetPlan(input: FleetMilpInput, assignments: FleetAssignm
         return r.originPortId === p.id || r.destinationPortId === p.id;
       })
       .reduce((s, a) => s + a.weeklyRoundTrips, 0);
-    if (used > p.weeklyBerthSlots + tol) violations.push(`${p.id}: rıhtım ${used} > ${p.weeklyBerthSlots}`);
+    if (used > p.weeklyBerthSlots + tol) {
+      violations.push(pickLocaleText({ tr: `${p.id}: rıhtım ${used} > ${p.weeklyBerthSlots}`, en: `${p.id}: berth slots ${used} > ${p.weeklyBerthSlots}` }));
+    }
   }
   for (const r of input.routes) {
     const n = assignments.filter((a) => a.routeId === r.id).reduce((s, a) => s + a.weeklyRoundTrips, 0);
-    if (n > r.maxWeeklyRoundTrips + tol) violations.push(`${r.id}: ${n} > maks ${r.maxWeeklyRoundTrips}`);
+    if (n > r.maxWeeklyRoundTrips + tol) {
+      violations.push(pickLocaleText({ tr: `${r.id}: ${n} > maks ${r.maxWeeklyRoundTrips}`, en: `${r.id}: ${n} > max ${r.maxWeeklyRoundTrips}` }));
+    }
     if (n < r.minWeeklyRoundTrips - tol) violations.push(`${r.id}: ${n} < min ${r.minWeeklyRoundTrips}`);
   }
   return { feasible: violations.length === 0, violations, objective };
@@ -301,7 +339,16 @@ export async function solveFleetAssignment(input: FleetMilpInput): Promise<Fleet
   const empty = { objectiveEur: null, assignments: [], vesselHours: [], portSlotsUsed: [], verification: { feasible: false, violations: [], recomputedObjectiveEur: null } };
   const highs = await loadHighs();
   if (!highs) {
-    return { ...base, ...empty, status: 'SolverUnavailable', elapsedMs: performance.now() - t0, message: 'HiGHS WASM yüklenemedi; sahte sonuç üretilmedi.' };
+    return {
+      ...base,
+      ...empty,
+      status: 'SolverUnavailable',
+      elapsedMs: performance.now() - t0,
+      message: pickLocaleText({
+        tr: 'HiGHS WASM yüklenemedi; sahte sonuç üretilmedi.',
+        en: 'HiGHS WASM failed to load; no synthetic result produced.',
+      }),
+    };
   }
   let sol: any;
   try {
@@ -311,7 +358,16 @@ export async function solveFleetAssignment(input: FleetMilpInput): Promise<Fleet
     return { ...base, ...empty, status: 'Error', elapsedMs: performance.now() - t0, message: String(err?.message || err) };
   }
   if (sol?.Status !== 'Optimal') {
-    return { ...base, ...empty, status: String(sol?.Status ?? 'Error'), elapsedMs: performance.now() - t0, message: 'Model optimal çözüm üretmedi (kısıtları gözden geçirin).' };
+    return {
+      ...base,
+      ...empty,
+      status: String(sol?.Status ?? 'Error'),
+      elapsedMs: performance.now() - t0,
+      message: pickLocaleText({
+        tr: 'Model optimal çözüm üretmedi (kısıtları gözden geçirin).',
+        en: 'Model did not reach an optimal solution (review constraints).',
+      }),
+    };
   }
   const assignments: FleetAssignment[] = [];
   for (const p of pairs) {
@@ -329,7 +385,12 @@ export async function solveFleetAssignment(input: FleetMilpInput): Promise<Fleet
   const check = verifyFleetPlan(input, assignments);
   const objectiveEur = roundTo(sol.ObjectiveValue, 2);
   if (Math.abs(check.objective - sol.ObjectiveValue) > 1e-3 * Math.max(1, Math.abs(sol.ObjectiveValue))) {
-    check.violations.push(`Amaç uyuşmazlığı: HiGHS ${objectiveEur} ≠ doğrulayıcı ${roundTo(check.objective, 2)}`);
+    check.violations.push(
+      pickLocaleText({
+        tr: `Amaç uyuşmazlığı: HiGHS ${objectiveEur} ≠ doğrulayıcı ${roundTo(check.objective, 2)}`,
+        en: `Objective mismatch: HiGHS ${objectiveEur} != verifier ${roundTo(check.objective, 2)}`,
+      })
+    );
     check.feasible = false;
   }
   return {

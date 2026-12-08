@@ -1,10 +1,11 @@
 import type ExcelJS from 'exceljs';
 import { CAELUS_LOGO_PNG_BASE64 } from '../brand/caelusLogo';
+import { pickLocaleText } from '../i18n/activeLocale';
 import { formatFreshnessTr } from '../platform/freshness';
 import type { BoardTable, SheetCell } from '../platform/types';
 import { cellFormula, cellResult, formatCellText, sanitizeSheetName, sheetRef } from './boardPackFormat';
 import {
-  INPUTS_SHEET_NAME,
+  getInputsSheetName,
   basisNoteTr,
   type BoardPackModel,
   type PackSection,
@@ -76,7 +77,12 @@ function pageSetup(ws: ExcelJS.Worksheet, wide: boolean, printTitleRow: boolean,
   };
   ws.headerFooter = {
     oddHeader: '&L&B&"Georgia,Bold"CAELUS&R&A',
-    oddFooter: '&LCAELUS OS · Gizli — yalnızca kurul kullanımı&RSayfa &P / &N',
+    oddFooter: pickLocaleText({
+      tr: '&LCAELUS OS · Gizli — yalnızca kurul kullanımı&RSayfa &P / &N',
+      en: '&LCAELUS OS · Confidential — board use only&RPage &P / &N',
+      el: '&LCAELUS OS · Εμπιστευτικό — αποκλειστικά για χρήση ΔΣ&RΣελίδα &P / &N',
+      fr: '&LCAELUS OS · Confidentiel — usage réservé au conseil&RPage &P / &N',
+    }),
   };
 }
 
@@ -145,8 +151,8 @@ function addSectionSheet(
         };
         c.font = { size: 10 };
       }
-      // Toplam benzeri satırlar (ilk hücre "Toplam" ile başlıyorsa) kalın.
-      if (typeof r[0] === 'string' && /^toplam/i.test(r[0])) {
+      // Bold total-like rows
+      if (typeof r[0] === 'string' && /^(toplam|total|σύνολο)/i.test(r[0])) {
         for (let ci = 1; ci <= table.headersTr.length; ci++) {
           const c = ws.getCell(excelRow, ci);
           c.font = { bold: true, size: 10 };
@@ -167,18 +173,28 @@ function addSectionSheet(
   const lastCol = Math.max(2, nCols);
   const mergedChars = Math.floor(widths.slice(1, lastCol).reduce((a, b) => a + b, 0) * 1.05) || 60;
 
-  setMetaRow(ws, row++, 'Bölüm', section.titleTr, lastCol, mergedChars);
-  if (section.summaryTr) setMetaRow(ws, row++, 'Özet', section.summaryTr, lastCol, mergedChars);
+  setMetaRow(ws, row++, pickLocaleText({ tr: 'Bölüm', en: 'Section' }), section.titleTr, lastCol, mergedChars);
+  if (section.summaryTr) {
+    setMetaRow(ws, row++, pickLocaleText({ tr: 'Özet', en: 'Summary' }), section.summaryTr, lastCol, mergedChars);
+  }
   for (const k of section.kpis) setMetaRow(ws, row++, k.labelTr, k.valueText, lastCol, mergedChars);
+  const srcLabel = pickLocaleText({ tr: 'Kaynak', en: 'Source', el: 'Πηγή', fr: 'Source' });
   setMetaRow(
     ws,
     row++,
-    'Tazelik ve güven',
-    `${formatFreshnessTr(section.provenance, now)} · Kaynak: ${section.provenance.sourceTr}`,
+    pickLocaleText({ tr: 'Tazelik ve güven', en: 'Freshness & confidence' }),
+    `${formatFreshnessTr(section.provenance, now)} · ${srcLabel}: ${section.provenance.sourceTr}`,
     lastCol,
     mergedChars
   );
-  setMetaRow(ws, row++, 'Hesap dayanağı', basisNoteTr(section), lastCol, mergedChars);
+  setMetaRow(
+    ws,
+    row++,
+    pickLocaleText({ tr: 'Hesap dayanağı', en: 'Calculation basis' }),
+    basisNoteTr(section),
+    lastCol,
+    mergedChars
+  );
 
   // Logo: tablonun sağında (adresleri kaydırmaz).
   const logoCol = Math.max(nCols + 1, 3);
@@ -204,13 +220,15 @@ function addSummarySheet(
   wb: ExcelJS.Workbook,
   model: BoardPackModel,
   names: Map<PackSection, string>,
-  logoId: number
+  logoId: number,
+  summarySheetName: string,
+  inputsSheetName: string
 ): void {
-  const ws = wb.addWorksheet('Özet', { properties: { defaultRowHeight: 16 } });
+  const ws = wb.addWorksheet(summarySheetName, { properties: { defaultRowHeight: 16 } });
   ws.getColumn(1).width = 34;
   ws.getColumn(2).width = 30;
   ws.getColumn(3).width = 62;
-  // Logo: A1 (üç satır yüksekliğinde boşluk bırakılır)
+  // Logo: A1 (reserve three rows height)
   ws.addImage(logoId, { tl: { col: 0, row: 0 }, ext: { width: LOGO_W_PX, height: LOGO_H_PX }, editAs: 'oneCell' });
   ws.getRow(1).height = 20;
   ws.getRow(2).height = 20;
@@ -218,7 +236,10 @@ function addSummarySheet(
 
   let r = 5;
   const title = ws.getCell(r, 1);
-  title.value = 'Kurul Sunumu Paketi — Yönetici Özeti';
+  title.value = pickLocaleText({
+    tr: 'Kurul Sunumu Paketi — Yönetici Özeti',
+    en: 'Executive Board Pack — Summary',
+  });
   title.font = { bold: true, size: 16, color: { argb: BRAND } };
   r++;
   ws.mergeCells(r, 1, r, 3);
@@ -238,7 +259,7 @@ function addSummarySheet(
     });
   };
 
-  head(r++, ['Gösterge', 'Değer', 'Not']);
+  head(r++, pickLocaleText({ tr: ['Gösterge', 'Değer', 'Not'], en: ['Metric', 'Value', 'Note'] }));
   const byId = new Map(model.sections.map((s) => [s.id, s]));
   for (const k of model.coverKpis) {
     ws.getCell(r, 1).value = k.labelTr;
@@ -250,22 +271,31 @@ function addSummarySheet(
     if (k.value !== undefined && Number.isFinite(k.value)) {
       if (k.ref && target && targetName && validRef(target, k.ref.cell)) {
         c.value = { formula: `${sheetRef(targetName)}${k.ref.cell}`, result: k.value };
-        ws.getCell(r, 3).value = `Canlı bağlantı: ${targetName} sayfası, ${k.ref.cell}`;
+        ws.getCell(r, 3).value = pickLocaleText({
+          tr: `Canlı bağlantı: ${targetName} sayfası, ${k.ref.cell}`,
+          en: `Live link: sheet ${targetName}, cell ${k.ref.cell}`,
+        });
       } else {
         c.value = k.value;
-        ws.getCell(r, 3).value = 'Hız-maliyet planından';
+        ws.getCell(r, 3).value = pickLocaleText({
+          tr: 'Hız-maliyet planından',
+          en: 'From speed-cost optimization',
+        });
       }
       if (k.excelFormat) c.numFmt = k.excelFormat;
     } else {
       c.value = k.valueText;
-      ws.getCell(r, 3).value = 'Rota seçildiğinde hesaplanır';
+      ws.getCell(r, 3).value = pickLocaleText({
+        tr: 'Rota seçildiğinde hesaplanır',
+        en: 'Calculated when a route is selected',
+      });
     }
     ws.getCell(r, 3).font = { size: 9, color: { argb: MUTED } };
     r++;
   }
   r++;
 
-  head(r++, ['Bilgi', 'Değer', '']);
+  head(r++, pickLocaleText({ tr: ['Bilgi', 'Değer', ''], en: ['Item', 'Value', ''] }));
   for (const f of model.coverFacts) {
     ws.getCell(r, 1).value = f.labelTr;
     ws.mergeCells(r, 2, r, 3);
@@ -277,7 +307,13 @@ function addSummarySheet(
   }
   r++;
 
-  head(r++, ['Bölüm', 'Sayfa', 'Tazelik ve güven']);
+  head(
+    r++,
+    pickLocaleText({
+      tr: ['Bölüm', 'Sayfa', 'Tazelik ve güven'],
+      en: ['Section', 'Sheet', 'Freshness & confidence'],
+    })
+  );
   const now = model.generatedAt;
   for (const s of model.sections) {
     ws.getCell(r, 1).value = s.titleTr;
@@ -287,7 +323,10 @@ function addSummarySheet(
   }
   r++;
   const note = ws.getCell(r, 1);
-  note.value = `Hazırlanma: ${model.dateLabelTr} · Girdiler "${INPUTS_SHEET_NAME}" sayfasındadır; hesaplanan sütunlar canlı formüldür.`;
+  note.value = pickLocaleText({
+    tr: `Hazırlanma: ${model.dateLabelTr} · Girdiler "${inputsSheetName}" sayfasındadır; hesaplanan sütunlar canlı formüldür.`,
+    en: `Prepared: ${model.dateLabelTr} · Inputs are on sheet "${inputsSheetName}"; computed columns use live formulas.`,
+  });
   note.font = { size: 9, color: { argb: MUTED } };
 
   ws.views = [{ state: 'frozen', ySplit: 4 }];
@@ -307,12 +346,23 @@ export async function renderBoardPackXlsx(model: BoardPackModel): Promise<Uint8A
 
   const logoId = wb.addImage({ base64: CAELUS_LOGO_PNG_BASE64, extension: 'png' });
 
-  const taken = new Set<string>(['özet', INPUTS_SHEET_NAME.toLowerCase()]);
+  const summarySheetName = pickLocaleText({ tr: 'Özet', en: 'Summary' });
+  const inputsSheetName = getInputsSheetName();
+  const taken = new Set<string>([summarySheetName.toLowerCase(), inputsSheetName.toLowerCase()]);
   const names = new Map<PackSection, string>();
-  model.sections.forEach((s, i) => names.set(s, sanitizeSheetName(s.titleTr, taken, `Bölüm ${i + 1}`)));
+  model.sections.forEach((s, i) =>
+    names.set(
+      s,
+      sanitizeSheetName(
+        s.titleTr,
+        taken,
+        pickLocaleText({ tr: `Bölüm ${i + 1}`, en: `Section ${i + 1}` })
+      )
+    )
+  );
 
-  addSummarySheet(wb, model, names, logoId);
-  addSectionSheet(wb, INPUTS_SHEET_NAME, model.inputs, logoId, model.generatedAt);
+  addSummarySheet(wb, model, names, logoId, summarySheetName, inputsSheetName);
+  addSectionSheet(wb, inputsSheetName, model.inputs, logoId, model.generatedAt);
   for (const s of model.sections) addSectionSheet(wb, names.get(s) as string, s, logoId, model.generatedAt);
 
   const buf = await wb.xlsx.writeBuffer();

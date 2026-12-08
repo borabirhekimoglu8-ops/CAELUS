@@ -1,13 +1,14 @@
 /**
- * CAELUS OS — Görev 19: Akıllı Kampanya Zamanlama Takvimi (`PromoTimingCalendar.tsx`)
+ * CAELUS OS — Task 19: Smart Campaign Timing Calendar (`PromoTimingCalendar.tsx`)
  *
- * Doluluğu %55'in altında kalan gün ve saatleri resmi tatillerle birlikte tarayıp
- * hangi sefere ne kadar indirim veya paket çıkılması gerektiğini görsel takvimde önerir.
+ * Scans low-occupancy sailing slots below the target threshold alongside public holidays
+ * and recommends targeted discounts or value bundles while protecting peak tariff yield.
  */
 
 import React, { useMemo, useState } from 'react';
 import { CalendarDays, Tag } from 'lucide-react';
-import { useI18n } from '../../i18n';
+import { getActiveLocale, pickLocaleText, useI18n } from '../../i18n';
+import type { ActiveLocaleCode } from '../../i18n/activeLocale';
 
 export interface SailingOccupancySlot {
   dateIso: string;
@@ -28,26 +29,79 @@ export interface PromoSlotRecommendation {
   expectedIncrementalRevenueEur: number;
 }
 
-export const SAMPLE_SUMMER_CALENDAR_SLOTS: readonly SailingOccupancySlot[] = [
-  { dateIso: '2026-06-15', dayLabelTr: 'Pzt', departureTime: '08:00', projectedLoadPct: 48, baseFareEur: 38, holidayNameTr: null },
-  { dateIso: '2026-06-16', dayLabelTr: 'Sal', departureTime: '08:00', projectedLoadPct: 41, baseFareEur: 38, holidayNameTr: null },
-  { dateIso: '2026-06-17', dayLabelTr: 'Çar', departureTime: '08:00', projectedLoadPct: 44, baseFareEur: 38, holidayNameTr: null },
-  { dateIso: '2026-06-18', dayLabelTr: 'Per', departureTime: '08:00', projectedLoadPct: 52, baseFareEur: 38, holidayNameTr: null },
-  { dateIso: '2026-06-19', dayLabelTr: 'Cum', departureTime: '08:00', projectedLoadPct: 79, baseFareEur: 38, holidayNameTr: null },
-  { dateIso: '2026-06-20', dayLabelTr: 'Cmt', departureTime: '08:00', projectedLoadPct: 91, baseFareEur: 38, holidayNameTr: 'Yaz Gündönümü Hafta Sonu' },
-  { dateIso: '2026-06-21', dayLabelTr: 'Paz', departureTime: '17:30', projectedLoadPct: 86, baseFareEur: 38, holidayNameTr: 'Yaz Gündönümü Hafta Sonu' },
-  { dateIso: '2026-06-22', dayLabelTr: 'Pzt', departureTime: '13:00', projectedLoadPct: 36, baseFareEur: 38, holidayNameTr: null },
-  { dateIso: '2026-06-23', dayLabelTr: 'Sal', departureTime: '13:00', projectedLoadPct: 39, baseFareEur: 38, holidayNameTr: null },
-  { dateIso: '2026-06-24', dayLabelTr: 'Çar', departureTime: '13:00', projectedLoadPct: 54, baseFareEur: 38, holidayNameTr: 'Arefe Öncesi' },
-  { dateIso: '2026-06-25', dayLabelTr: 'Per', departureTime: '08:00', projectedLoadPct: 88, baseFareEur: 38, holidayNameTr: 'Resmi Tatil Köprüsü' },
-  { dateIso: '2026-06-26', dayLabelTr: 'Cum', departureTime: '08:00', projectedLoadPct: 94, baseFareEur: 38, holidayNameTr: 'Resmi Tatil Köprüsü' },
+const WEEKDAY_BY_LOCALE: Record<ActiveLocaleCode, readonly string[]> = {
+  tr: ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'],
+  en: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+  el: ['Δευ', 'Τρι', 'Τετ', 'Πεμ', 'Παρ', 'Σαβ', 'Κυρ'],
+  fr: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'],
+};
+
+const HOLIDAY_KEYS: Record<string, { tr: string; en: string; el: string; fr: string }> = {
+  solstice: {
+    tr: 'Yaz Gündönümü Hafta Sonu',
+    en: 'Summer Solstice Weekend',
+    el: 'Σαββατοκύριακο Θερινού Ηλιοστασίου',
+    fr: 'Week-end du solstice d’été',
+  },
+  pre_eve: {
+    tr: 'Arefe Öncesi',
+    en: 'Pre-Holiday Eve',
+    el: 'Παραμονή Αργίας',
+    fr: 'Veille de jour férié',
+  },
+  bridge: {
+    tr: 'Resmi Tatil Köprüsü',
+    en: 'Public Holiday Bridge',
+    el: 'Γέφυρα Επίσημης Αργίας',
+    fr: 'Pont de jour férié',
+  },
+};
+
+const SAMPLE_SLOT_SPECS: ReadonlyArray<{
+  dateIso: string;
+  weekdayIdx: number;
+  departureTime: string;
+  projectedLoadPct: number;
+  baseFareEur: number;
+  holidayKey: keyof typeof HOLIDAY_KEYS | null;
+}> = [
+  { dateIso: '2026-06-15', weekdayIdx: 0, departureTime: '08:00', projectedLoadPct: 48, baseFareEur: 38, holidayKey: null },
+  { dateIso: '2026-06-16', weekdayIdx: 1, departureTime: '08:00', projectedLoadPct: 41, baseFareEur: 38, holidayKey: null },
+  { dateIso: '2026-06-17', weekdayIdx: 2, departureTime: '08:00', projectedLoadPct: 44, baseFareEur: 38, holidayKey: null },
+  { dateIso: '2026-06-18', weekdayIdx: 3, departureTime: '08:00', projectedLoadPct: 52, baseFareEur: 38, holidayKey: null },
+  { dateIso: '2026-06-19', weekdayIdx: 4, departureTime: '08:00', projectedLoadPct: 79, baseFareEur: 38, holidayKey: null },
+  { dateIso: '2026-06-20', weekdayIdx: 5, departureTime: '08:00', projectedLoadPct: 91, baseFareEur: 38, holidayKey: 'solstice' },
+  { dateIso: '2026-06-21', weekdayIdx: 6, departureTime: '17:30', projectedLoadPct: 86, baseFareEur: 38, holidayKey: 'solstice' },
+  { dateIso: '2026-06-22', weekdayIdx: 0, departureTime: '13:00', projectedLoadPct: 36, baseFareEur: 38, holidayKey: null },
+  { dateIso: '2026-06-23', weekdayIdx: 1, departureTime: '13:00', projectedLoadPct: 39, baseFareEur: 38, holidayKey: null },
+  { dateIso: '2026-06-24', weekdayIdx: 2, departureTime: '13:00', projectedLoadPct: 54, baseFareEur: 38, holidayKey: 'pre_eve' },
+  { dateIso: '2026-06-25', weekdayIdx: 3, departureTime: '08:00', projectedLoadPct: 88, baseFareEur: 38, holidayKey: 'bridge' },
+  { dateIso: '2026-06-26', weekdayIdx: 4, departureTime: '08:00', projectedLoadPct: 94, baseFareEur: 38, holidayKey: 'bridge' },
 ];
+
+export function getSampleSummerCalendarSlots(locale?: ActiveLocaleCode): SailingOccupancySlot[] {
+  const loc = locale ?? getActiveLocale();
+  const wd = WEEKDAY_BY_LOCALE[loc];
+  return SAMPLE_SLOT_SPECS.map((sp) => ({
+    dateIso: sp.dateIso,
+    dayLabelTr: wd[sp.weekdayIdx],
+    departureTime: sp.departureTime,
+    projectedLoadPct: sp.projectedLoadPct,
+    baseFareEur: sp.baseFareEur,
+    holidayNameTr: sp.holidayKey ? pickLocaleText(HOLIDAY_KEYS[sp.holidayKey], loc) : null,
+  }));
+}
+
+export const SAMPLE_SUMMER_CALENDAR_SLOTS: readonly SailingOccupancySlot[] =
+  getSampleSummerCalendarSlots('en');
 
 export function analyzePromoCalendarSlots(
   slots: readonly SailingOccupancySlot[],
   vesselCapacity = 449,
-  occupancyThresholdPct = 55
+  occupancyThresholdPct = 55,
+  locale?: ActiveLocaleCode
 ): PromoSlotRecommendation[] {
+  const loc = locale ?? getActiveLocale();
   return slots.map((slot) => {
     const needsPromo = slot.projectedLoadPct < occupancyThresholdPct;
     if (!needsPromo) {
@@ -57,8 +111,24 @@ export function analyzePromoCalendarSlots(
         recommendedDiscountPct: 0,
         recommendedPromoFareEur: slot.baseFareEur,
         recommendedOfferTypeTr: slot.holidayNameTr
-          ? 'Resmi Tatil — Tam Tarife & VIP Ek Satış'
-          : 'Yüksek Talep — İndirim Yok (Fiyatı Koru)',
+          ? pickLocaleText(
+              {
+                tr: 'Resmi Tatil — Tam Tarife & VIP Ek Satış',
+                en: 'Public Holiday — Full Fare & VIP Upsell',
+                el: 'Επίσημη Αργία — Πλήρης Ναύλος & VIP Αναβάθμιση',
+                fr: 'Jour férié — Plein tarif & ventes VIP',
+              },
+              loc
+            )
+          : pickLocaleText(
+              {
+                tr: 'Yüksek Talep — İndirim Yok (Fiyatı Koru)',
+                en: 'High Demand — No Discount (Hold Yield)',
+                el: 'Υψηλή Ζήτηση — Χωρίς Έκπτωση (Διατήρηση Ναύλου)',
+                fr: 'Forte demande — Sans remise (Protéger le tarif)',
+              },
+              loc
+            ),
         expectedIncrementalPax: 0,
         expectedIncrementalRevenueEur: 0,
       };
@@ -69,10 +139,34 @@ export function analyzePromoCalendarSlots(
     const promoFare = Math.max(22, Math.round(slot.baseFareEur * (1 - discountPct / 100)));
     const offerTypeTr =
       gap >= 15
-        ? `%${discountPct} Erken Web İndirimi + Aile/Günübirlik Paket`
+        ? pickLocaleText(
+            {
+              tr: `%${discountPct} Erken Web İndirimi + Aile/Günübirlik Paket`,
+              en: `${discountPct}% Early Web Discount + Family/Day-Trip Bundle`,
+              el: `Έκπτωση Web ${discountPct}% + Οικογενειακό/Ημερήσιο Πακέτο`,
+              fr: `Remise Web anticipée ${discountPct}% + Pack Famille/Journée`,
+            },
+            loc
+          )
         : gap >= 8
-          ? `%${discountPct} Hafta İçi Otel Acentesi Paketi`
-          : `%${discountPct} Kapıda Vize Dahil Paket Teşviki`;
+          ? pickLocaleText(
+              {
+                tr: `%${discountPct} Hafta İçi Otel Acentesi Paketi`,
+                en: `${discountPct}% Midweek Hotel Agency Bundle`,
+                el: `Πακέτο Ξενοδοχειακών Πρακτορείων ${discountPct}%`,
+                fr: `Pack agences hôtelières semaine ${discountPct}%`,
+              },
+              loc
+            )
+          : pickLocaleText(
+              {
+                tr: `%${discountPct} Kapıda Vize Dahil Paket Teşviki`,
+                en: `${discountPct}% Visa-on-Arrival Inclusive Bundle`,
+                el: `Πακέτο με Βίζα Πύλης ${discountPct}%`,
+                fr: `Pack Visa à l’arrivée inclus ${discountPct}%`,
+              },
+              loc
+            );
     const upliftPct = Math.min(22, Math.round(discountPct * 1.15));
     const expectedIncrementalPax = Math.round((vesselCapacity * upliftPct) / 100);
     const expectedIncrementalRevenueEur = Math.round(expectedIncrementalPax * promoFare);
@@ -92,16 +186,21 @@ export function analyzePromoCalendarSlots(
 export const PromoTimingCalendar: React.FC<{
   slots?: readonly SailingOccupancySlot[];
   vesselCapacity?: number;
-}> = ({ slots = SAMPLE_SUMMER_CALENDAR_SLOTS, vesselCapacity = 449 }) => {
-  const { t } = useI18n();
+}> = ({ slots, vesselCapacity = 449 }) => {
+  const { t, locale, intlLocale } = useI18n();
   const [thresholdPct, setThresholdPct] = useState<number>(55);
+  const resolvedSlots = useMemo(
+    () => slots ?? getSampleSummerCalendarSlots(locale),
+    [slots, locale]
+  );
   const recommendations = useMemo(
-    () => analyzePromoCalendarSlots(slots, vesselCapacity, thresholdPct),
-    [slots, vesselCapacity, thresholdPct]
+    () => analyzePromoCalendarSlots(resolvedSlots, vesselCapacity, thresholdPct, locale),
+    [resolvedSlots, vesselCapacity, thresholdPct, locale]
   );
 
   const flaggedCount = recommendations.filter((r) => r.needsPromo).length;
   const totalIncrementalEur = recommendations.reduce((s, r) => s + r.expectedIncrementalRevenueEur, 0);
+  const fmtPctDisp = (v: number) => (locale === 'tr' ? `%${v}` : `${v}%`);
 
   return (
     <section
@@ -127,7 +226,7 @@ export const PromoTimingCalendar: React.FC<{
               {t('ui.promoCalendarTitle')}
             </h3>
             <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
-              %{thresholdPct} {t('ui.belowOccupancyWindowDesc')}
+              {fmtPctDisp(thresholdPct)} {t('ui.belowOccupancyWindowDesc')}
             </div>
           </div>
         </div>
@@ -136,13 +235,13 @@ export const PromoTimingCalendar: React.FC<{
             {flaggedCount} {t('ui.campaignOpportunity')}
           </div>
           <div style={{ color: '#34D399' }}>
-            {t('ui.potentialExtraRev')}{totalIncrementalEur.toLocaleString('tr-TR')} €
+            {t('ui.potentialExtraRev')}{totalIncrementalEur.toLocaleString(intlLocale)} €
           </div>
         </div>
       </div>
 
       <label style={{ fontSize: '11.5px', color: '#CBD5E1', display: 'flex', alignItems: 'center', gap: '10px' }}>
-        <span>{t('ui.promoTriggerThreshold')} <strong style={{ color: '#F1F5F9' }}>%{thresholdPct}</strong></span>
+        <span>{t('ui.promoTriggerThreshold')} <strong style={{ color: '#F1F5F9' }}>{fmtPctDisp(thresholdPct)}</strong></span>
         <input
           type="range"
           min={40}
@@ -172,7 +271,7 @@ export const PromoTimingCalendar: React.FC<{
               <span>{rec.slot.departureTime}</span>
             </div>
             <div style={{ fontSize: '16px', fontWeight: 700, color: '#F1F5F9', margin: '4px 0' }}>
-              %{rec.slot.projectedLoadPct} {t('ui.occupancyLabel')}
+              {fmtPctDisp(rec.slot.projectedLoadPct)} {t('ui.occupancyLabel')}
             </div>
             {rec.slot.holidayNameTr && (
               <div style={{ fontSize: '10px', color: '#38BDF8', marginBottom: '4px' }}>

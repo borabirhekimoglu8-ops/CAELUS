@@ -21,6 +21,7 @@ import {
   type PortWeatherSnapshot,
 } from '../data/liveWeather';
 import { persistDeckLogbookRecord } from '../corporate/gbrainPgliteStore';
+import { getActiveIntlLocale, getActiveLocale, pickLocaleText } from '../i18n/activeLocale';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Saf FIPS 180-4 SHA-512 + RFC 8032 Ed25519 (Harici Bağımlılıksız, %100 Çevrimdışı)
@@ -295,7 +296,9 @@ export function bytesToHex(bytes: Uint8Array): string {
 export function hexToBytes(hex: string): Uint8Array {
   const clean = hex.trim().toLowerCase();
   if (clean.length % 2 !== 0 || !/^[0-9a-f]*$/.test(clean)) {
-    throw new Error('Geçersiz onaltılık (hex) veri');
+    throw new Error(
+      pickLocaleText({ tr: 'Geçersiz onaltılık (hex) veri', en: 'Invalid hexadecimal data' })
+    );
   }
   const out = new Uint8Array(clean.length / 2);
   for (let i = 0; i < out.length; i++) {
@@ -324,7 +327,12 @@ export function generateEd25519KeypairFromSeed(seedHexOrBytes?: string | Uint8Ar
   let seed: Uint8Array;
   if (seedHexOrBytes instanceof Uint8Array) {
     if (seedHexOrBytes.length !== 32) {
-      throw new RangeError('Ed25519 özel tohum tam 32 bayt olmalı');
+      throw new RangeError(
+        pickLocaleText({
+          tr: 'Ed25519 özel tohum tam 32 bayt olmalı',
+          en: 'Ed25519 private seed must be exactly 32 bytes',
+        })
+      );
     }
     seed = seedHexOrBytes;
   } else if (typeof seedHexOrBytes === 'string') {
@@ -453,24 +461,45 @@ export function formatCoordDms(lat: number, lon: number): string {
 function detectLogCategory(text: string): DeckLogCategory {
   const lower = text.toLowerCase();
   if (/(palamar|yanaş|yanas|moor|fast|halat|rıhtım|rihtim|berth)/i.test(lower)) {
-    return 'Palamar / Yanaşma';
+    return pickLocaleText({ tr: 'Palamar / Yanaşma', en: 'Mooring / Berthing' });
   }
   if (/(avira|kalkış|kalkis|mola|depart|cast off)/i.test(lower)) {
-    return 'Kalkış / Avira';
+    return pickLocaleText({ tr: 'Kalkış / Avira', en: 'Departure / Cast Off' });
   }
   if (/(rüzgar|ruzgar|fırtına|firtina|dalga|görüş|gorus|sis|wind|wave|beaufort)/i.test(lower)) {
-    return 'Hava & Deniz Gözlemi';
+    return pickLocaleText({ tr: 'Hava & Deniz Gözlemi', en: 'Weather & Sea Observation' });
   }
-  if (/(makine|su jeti|waterjet|mtu|devir|rpm|yakıt|yakit|arıza|ariza)/i.test(lower)) {
-    return 'Makine & Su Jeti';
+  if (/(makine|su jeti|waterjet|mtu|devir|rpm|yakıt|yakit|arıza|ariza|engine)/i.test(lower)) {
+    return pickLocaleText({ tr: 'Makine & Su Jeti', en: 'Engine & Waterjet' });
   }
   if (/(gümrük|gumruk|pasaport|vize|manifesto|customs|border)/i.test(lower)) {
-    return 'Gümrük & Hudut';
+    return pickLocaleText({ tr: 'Gümrük & Hudut', en: 'Customs & Border' });
   }
-  if (/(talim|emniyet|yangın|yangin|can salı|solas|drill)/i.test(lower)) {
-    return 'Emniyet & Talim';
+  if (/(talim|emniyet|yangın|yangin|can salı|solas|drill|safety)/i.test(lower)) {
+    return pickLocaleText({ tr: 'Emniyet & Talim', en: 'Safety & Drill' });
   }
-  return 'Genel Seyir Notu';
+  return pickLocaleText({ tr: 'Genel Seyir Notu', en: 'General Navigation Note' });
+}
+
+function sanitizeWindLabel(raw: string): string {
+  if (getActiveLocale() === 'tr') return raw;
+  return raw
+    .replace(/\bPoyraz\b/gi, 'NE')
+    .replace(/\bLodos\b/gi, 'SW')
+    .replace(/\bYıldız\b/gi, 'N')
+    .replace(/\bKarayel\b/gi, 'NW')
+    .replace(/\bKeşişleme\b/gi, 'SE')
+    .replace(/\bKıble\b/gi, 'S')
+    .replace(/\bGündoğusu\b/gi, 'E')
+    .replace(/\bGünbatısı\b/gi, 'W')
+    .replace(/\bKD\b/g, 'NE')
+    .replace(/\bKB\b/g, 'NW')
+    .replace(/\bGD\b/g, 'SE')
+    .replace(/\bGB\b/g, 'SW')
+    .replace(/\bK\b/g, 'N')
+    .replace(/\bG\b/g, 'S')
+    .replace(/\bD\b/g, 'E')
+    .replace(/\bB\b/g, 'W');
 }
 
 export function buildCanonicalEd25519Payload(
@@ -536,14 +565,19 @@ export function createEd25519DeckLogEntry(params: CreateEd25519DeckLogParams): E
   const timeMatch = clean.match(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/);
   const eventTimeLocal = timeMatch
     ? `${timeMatch[1].padStart(2, '0')}:${timeMatch[2]}`
-    : now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    : now.toLocaleTimeString(getActiveIntlLocale(), {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      });
 
   const berthMatch = clean.match(
     /(rıhtım\s*\d+[a-z]?|rihtim\s*\d+[a-z]?|iskele\s*\d+[a-z]?|berth\s*\d+[a-z]?|mendirek|boğaz|açık deniz)/i
   );
   const berthOrPosition = berthMatch
     ? berthMatch[1].replace(/^./, (c) => c.toUpperCase())
-    : params.corridorCode || 'Açık Deniz / Koridor';
+    : params.corridorCode ||
+      pickLocaleText({ tr: 'Açık Deniz / Koridor', en: 'Open Sea / Corridor' });
 
   const lat = Number((params.lat ?? 38.1956).toFixed(5));
   const lon = Number((params.lon ?? 26.7842).toFixed(5));
@@ -567,26 +601,31 @@ export function createEd25519DeckLogEntry(params: CreateEd25519DeckLogParams): E
       dictatedWindKt ?? params.weatherOverride?.windSpeedKnots ?? fallbackWeather.windSpeedKnots,
     windDirectionDeg:
       params.weatherOverride?.windDirectionDeg ?? fallbackWeather.windDirectionDeg,
-    windLabelTr: params.weatherOverride?.windLabelTr ?? fallbackWeather.windLabelTr,
+    windLabelTr: sanitizeWindLabel(
+      params.weatherOverride?.windLabelTr ?? fallbackWeather.windLabelTr
+    ),
     waveHeightMeters:
       dictatedWaveM ?? params.weatherOverride?.waveHeightMeters ?? fallbackWeather.waveHeightMeters,
     beaufortScale: params.weatherOverride?.beaufortScale ?? fallbackWeather.beaufortScale,
   };
 
   const windSummary = windMatch
-    ? `${windMatch[1].replace(',', '.')} kt${windMatch[2] ? ` ${windMatch[2].toUpperCase()}` : ''}`
+    ? `${windMatch[1].replace(',', '.')} kt${windMatch[2] ? ` ${sanitizeWindLabel(windMatch[2].toUpperCase())}` : ''}`
     : `${weather.windSpeedKnots} kt ${weather.windLabelTr}`;
+  const waveWord = pickLocaleText({ tr: 'Dalga', en: 'Wave' });
   const seaStateSummary = waveMatch
-    ? `Dalga ${waveMatch[1].replace(',', '.')} m`
-    : `Dalga ${weather.waveHeightMeters} m`;
+    ? `${waveWord} ${waveMatch[1].replace(',', '.')} m`
+    : `${waveWord} ${weather.waveHeightMeters} m`;
 
   const category = detectLogCategory(clean);
   const vesselImo = params.vesselImo || 'UNCONFIGURED_NO_VESSEL';
-  const vesselName = params.vesselName || 'Seçili Gemi Yok';
+  const vesselName =
+    params.vesselName || pickLocaleText({ tr: 'Seçili Gemi Yok', en: 'No Vessel Selected' });
   const corridorCode = params.corridorCode || 'UNCONFIGURED_NO_CORRIDOR';
 
   const bodyText = clean.replace(/^\d{1,2}[:.]\d{2}\s*/, '');
-  const officialLogRowTr = `[${eventTimeLocal}] ${berthOrPosition} (${coordinates.formattedDms}): ${bodyText} • Hava: ${windSummary}, ${seaStateSummary}`;
+  const weatherPrefix = pickLocaleText({ tr: 'Hava', en: 'Weather' });
+  const officialLogRowTr = `[${eventTimeLocal}] ${berthOrPosition} (${coordinates.formattedDms}): ${bodyText} • ${weatherPrefix}: ${windSummary}, ${seaStateSummary}`;
 
   const unsignedBase: Omit<
     Ed25519DeckLogEntry,
@@ -703,7 +742,7 @@ export async function dictateOfflineVoiceDeckLogEntry(params: {
   whisperTelemetry: WhisperWorkerAnalysisResult;
 }> {
   const pcm = params.pcmSamples16k ?? buildSyntheticVoicePcm16k(1.1);
-  const workerLang = params.lang ?? 'tr';
+  const workerLang = params.lang ?? getActiveLocale();
   const whisperTelemetry = await processOfflineVoicePcm16k({
     samples: pcm,
     lang: workerLang,
@@ -729,7 +768,7 @@ export async function dictateOfflineVoiceDeckLogEntry(params: {
       durationSec: whisperTelemetry.durationSeconds ?? 1.1,
       estimatedSnrDb: whisperTelemetry.estimatedSnrDb ?? 26.4,
       speechDetected: Boolean(whisperTelemetry.voiceDetected),
-      language: params.lang ?? 'tr',
+      language: workerLang,
     },
   });
 
@@ -751,12 +790,14 @@ export async function dictateOfflineVoiceDeckLogEntry(params: {
 
 export function buildInitialEd25519DeckLogEntries(): Ed25519DeckLogEntry[] {
   const first = createEd25519DeckLogEntry({
-    rawTranscript:
-      '07:15 rıhtım 1 seyir öncesi ana makine ve su jeti kovan testi tamamlandı, rüzgar 11 kt KD',
+    rawTranscript: pickLocaleText({
+      tr: '07:15 rıhtım 1 seyir öncesi ana makine ve su jeti kovan testi tamamlandı, rüzgar 11 kt KD',
+      en: '07:15 Berth 1 pre-departure main engine and waterjet housing check completed, wind 11 kt NE',
+    }),
     sequenceNumber: 1,
     previousHash: 'GENESIS-CAELUS-ED25519-0000',
     vesselImo: '8607933',
-    vesselName: 'İDO EGE',
+    vesselName: pickLocaleText({ tr: 'İDO EGE', en: 'IDO EGE' }),
     corridorCode: 'TRSEF-GRSMI',
     lat: 38.1956,
     lon: 26.7842,

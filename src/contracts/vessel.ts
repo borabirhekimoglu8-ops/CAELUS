@@ -29,7 +29,7 @@ export const VesselHullCategorySchema = z.enum([
 
 export const VesselSpecSchema = z.object({
   imo: z.string().refine(isValidImoCheckDigit, {
-    message: 'Geçersiz IMO kontrol basamağı (IMO Karar A.600(15)).',
+    message: 'Invalid IMO check digit (IMO Resolution A.600(15)).',
   }),
   mmsi: z.string().regex(/^\d{9}$/),
   name: z.string().min(2),

@@ -19,6 +19,7 @@
  * Varsayım: kapasite aşımında taşan yolcu rakibe geçmez (verimli tayınlama modellenmez).
  */
 import { roundTo } from '../../domain/math/stats';
+import { pickLocaleText } from '../../i18n/activeLocale';
 import { installWorkerRpc } from './worker-rpc';
 
 export interface OperatorProfile {
@@ -84,12 +85,23 @@ interface Side {
 }
 
 function validateMarket(m: MarketModel): void {
-  if (!(m.ownPriceSensitivity > 0)) throw new RangeError('ownPriceSensitivity > 0 olmalı');
-  if (!(m.crossPriceSensitivity >= 0 && m.crossPriceSensitivity < m.ownPriceSensitivity)) {
-    throw new RangeError('0 ≤ crossPriceSensitivity < ownPriceSensitivity olmalı (tekil denge koşulu)');
+  if (!(m.ownPriceSensitivity > 0)) {
+    throw new RangeError(pickLocaleText({ tr: 'ownPriceSensitivity > 0 olmalı', en: 'ownPriceSensitivity must be > 0' }));
   }
-  if (!(m.marketSizePaxPerDay > 0)) throw new RangeError('marketSizePaxPerDay > 0 olmalı');
-  if (!(m.frequencyExponent > 0)) throw new RangeError('frequencyExponent > 0 olmalı');
+  if (!(m.crossPriceSensitivity >= 0 && m.crossPriceSensitivity < m.ownPriceSensitivity)) {
+    throw new RangeError(
+      pickLocaleText({
+        tr: '0 ≤ crossPriceSensitivity < ownPriceSensitivity olmalı (tekil denge koşulu)',
+        en: '0 <= crossPriceSensitivity < ownPriceSensitivity required (unique equilibrium condition)',
+      })
+    );
+  }
+  if (!(m.marketSizePaxPerDay > 0)) {
+    throw new RangeError(pickLocaleText({ tr: 'marketSizePaxPerDay > 0 olmalı', en: 'marketSizePaxPerDay must be > 0' }));
+  }
+  if (!(m.frequencyExponent > 0)) {
+    throw new RangeError(pickLocaleText({ tr: 'frequencyExponent > 0 olmalı', en: 'frequencyExponent must be > 0' }));
+  }
 }
 
 export function frequencyIntercepts(m: MarketModel, nUs: number, nRival: number): { aUs: number; aRival: number } {
@@ -286,7 +298,14 @@ export function pureNashEquilibria(A: number[][], B: number[][], eps = 1e-9): [n
 export function supportEnumeration(A: number[][], B: number[][], eps = 1e-9): BimatrixEquilibrium[] {
   const m = A.length;
   const n = A[0]?.length ?? 0;
-  if (m > 8 || n > 8) throw new RangeError('Destek sayımı en fazla 8×8 strateji için çalıştırılır');
+  if (m > 8 || n > 8) {
+    throw new RangeError(
+      pickLocaleText({
+        tr: 'Destek sayımı en fazla 8×8 strateji için çalıştırılır',
+        en: 'Support enumeration is limited to at most 8x8 strategies',
+      })
+    );
+  }
   const found: BimatrixEquilibrium[] = [];
   const seen = new Set<string>();
   for (let k = 1; k <= Math.min(m, n); k++) {
@@ -356,7 +375,12 @@ export function solveSlotGame(us: OperatorProfile, rival: OperatorProfile, marke
   validateMarket(market);
   for (const op of [us, rival]) {
     if (!(Number.isInteger(op.minSailingsPerDay) && op.minSailingsPerDay >= 1 && op.maxSailingsPerDay >= op.minSailingsPerDay)) {
-      throw new RangeError(`${op.name}: 1 ≤ minSailingsPerDay ≤ maxSailingsPerDay tam sayı olmalı`);
+      throw new RangeError(
+        pickLocaleText({
+          tr: `${op.name}: 1 ≤ minSailingsPerDay ≤ maxSailingsPerDay tam sayı olmalı`,
+          en: `${op.name}: 1 <= minSailingsPerDay <= maxSailingsPerDay integers required`,
+        })
+      );
     }
   }
   const nu = range(us.minSailingsPerDay, us.maxSailingsPerDay);
@@ -391,8 +415,14 @@ export function solveSlotGame(us: OperatorProfile, rival: OperatorProfile, marke
       ...best,
       rationaleTr:
         pure.length === 1
-          ? `Tek saf Nash dengesi: biz ${best.sailingsUs} sefer, rakip ${best.sailingsRival} sefer; fiyatlar ${roundTo(best.equilibrium.priceUs, 2)} € / ${roundTo(best.equilibrium.priceRival, 2)} €.`
-          : `${pure.length} saf denge arasından ortak kârı en yüksek (getiri baskın) denge seçildi: biz ${best.sailingsUs}, rakip ${best.sailingsRival} sefer.`,
+          ? pickLocaleText({
+              tr: `Tek saf Nash dengesi: biz ${best.sailingsUs} sefer, rakip ${best.sailingsRival} sefer; fiyatlar ${roundTo(best.equilibrium.priceUs, 2)} € / ${roundTo(best.equilibrium.priceRival, 2)} €.`,
+              en: `Unique pure Nash equilibrium: us ${best.sailingsUs} sailing(s), rival ${best.sailingsRival} sailing(s); fares ${roundTo(best.equilibrium.priceUs, 2)} EUR / ${roundTo(best.equilibrium.priceRival, 2)} EUR.`,
+            })
+          : pickLocaleText({
+              tr: `${pure.length} saf denge arasından ortak kârı en yüksek (getiri baskın) denge seçildi: biz ${best.sailingsUs}, rakip ${best.sailingsRival} sefer.`,
+              en: `Selected highest joint-profit (payoff-dominant) equilibrium among ${pure.length} pure equilibria: us ${best.sailingsUs}, rival ${best.sailingsRival} sailing(s).`,
+            }),
     };
   }
 
@@ -411,7 +441,7 @@ export interface PriceCutResponse {
   rivalProfitAtCutEur: number;
   rivalProfitAtOwnBestResponseEur: number;
   cutIsCredible: boolean;
-  actionTr: 'Fiyatı Koru' | 'Kısmi Eşle' | 'Tam Eşle';
+  actionTr: 'Hold Price' | 'Partial Match' | 'Full Match' | 'Fiyatı Koru' | 'Kısmi Eşle' | 'Tam Eşle';
 }
 
 export function respondToPriceCut(
@@ -439,9 +469,9 @@ export function respondToPriceCut(
   const tol = 1e-6 * Math.max(1, Math.abs(rivalAtBr));
   const moved = nashBefore.priceUs - br;
   const totalCut = nashBefore.priceUs - matchP;
-  let actionTr: PriceCutResponse['actionTr'] = 'Kısmi Eşle';
-  if (Math.abs(moved) < 0.01) actionTr = 'Fiyatı Koru';
-  else if (totalCut > 0 && moved >= totalCut - 0.01) actionTr = 'Tam Eşle';
+  let actionTr: PriceCutResponse['actionTr'] = pickLocaleText({ tr: 'Kısmi Eşle', en: 'Partial Match' });
+  if (Math.abs(moved) < 0.01) actionTr = pickLocaleText({ tr: 'Fiyatı Koru', en: 'Hold Price' });
+  else if (totalCut > 0 && moved >= totalCut - 0.01) actionTr = pickLocaleText({ tr: 'Tam Eşle', en: 'Full Match' });
   return {
     rivalPriceEur: rivalNewPriceEur,
     bestResponsePriceEur: br,

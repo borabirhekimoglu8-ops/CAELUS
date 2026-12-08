@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 // @ts-ignore — fast-formula-parser tip bildirimi içermez
 import FormulaParser from 'fast-formula-parser';
 import {
@@ -18,6 +18,7 @@ import { LAYTIME_DEFAULT_SCENARIO, laytimeBoardSection } from '../../src/engines
 import { laytimeLineEvidence } from '../../src/engines/laytime/evidence';
 import { buildLaytimeInvoicePdf } from '../../src/engines/laytime/invoicePdf';
 import { nodeFontLoader } from '../../src/exports/pdfFontsNode';
+import { setActiveLocale } from '../../src/i18n/activeLocale';
 import { buildTestContext, TEST_NOW } from '../helpers/caelusTestContext';
 import { PDFDocument } from 'pdf-lib';
 
@@ -42,6 +43,10 @@ function base(over: Partial<LaytimeInput> = {}): LaytimeInput {
 }
 
 describe('laytime motoru — zaman yardımcıları', () => {
+  afterEach(() => {
+    setActiveLocale('en');
+  });
+
   it('ISO ↔ dakika gidiş-dönüş, geçersizler NaN', () => {
     const m = parseLocalIso('2026-11-16T08:30');
     expect(minutesToIso(m)).toBe('2026-11-16T08:30');
@@ -54,10 +59,18 @@ describe('laytime motoru — zaman yardımcıları', () => {
     expect(isSundayDay(parseIsoDateToDay('2026-11-23'))).toBe(false);
     expect(isSundayDay(parseIsoDateToDay('1970-01-04'))).toBe(true);
   });
-  it('fmtUsd tr-TR', () => {
-    expect(fmtUsd(50000)).toBe('50.000 $');
-    expect(fmtUsd(1234.5)).toBe('1.234,50 $');
-    expect(fmtUsd(-20000)).toBe('−20.000 $');
+  it('fmtUsd en-US default & tr-TR', () => {
+    expect(fmtUsd(50000)).toBe('$50,000');
+    expect(fmtUsd(1234.5)).toBe('$1,234.50');
+    expect(fmtUsd(-20000)).toBe('−$20,000');
+    try {
+      setActiveLocale('tr');
+      expect(fmtUsd(50000)).toBe('50.000 $');
+      expect(fmtUsd(1234.5)).toBe('1.234,50 $');
+      expect(fmtUsd(-20000)).toBe('−20.000 $');
+    } finally {
+      setActiveLocale('en');
+    }
   });
 });
 
@@ -252,7 +265,7 @@ describe('laytime motoru — pro-rata', () => {
     expect(r.demurrageMin).toBe(1 * 1440 + 6 * 60 + 30);
     expect(r.demurrageDays).toBeCloseTo(1.2708333, 6);
     expect(r.demurrageAmountUsd).toBe(30500);
-    expect(formatDuration(r.demurrageMin)).toBe('1 gün 6 sa 30 dk');
+    expect(formatDuration(r.demurrageMin)).toBe('1 d 6 h 30 min');
   });
   it('1 dakika hassasiyeti', () => {
     const r = computeLaytime(base({ completionIso: '2026-03-12T08:01', demurrageRateUsdPerDay: 1440 }));
@@ -267,7 +280,7 @@ describe('laytime motoru — zaman aşımı uyarısı', () => {
     const r = computeLaytime(base({ claim: claim('2026-03-20T00:00') }));
     expect(r.timeBar?.state).toBe('ok');
     expect(r.timeBar?.deadlineIso).toBe('2026-06-12T20:00');
-    expect(r.timeBar?.assumptionTr).toContain('Varsayım');
+    expect(r.timeBar?.assumptionTr).toContain('Assumption');
   });
   it('uyarı eşiği içinde', () => {
     const r = computeLaytime(base({ claim: claim('2026-06-05T00:00') }));
@@ -325,7 +338,7 @@ describe('laytime — varsayılan örnek senaryo ve kanıt', () => {
     const r = computeLaytime(LAYTIME_DEFAULT_SCENARIO);
     const ev = laytimeLineEvidence(r, 'demurrage');
     expect(ev.resultValue).toBe(fmtUsd(r.demurrageAmountUsd));
-    expect(ev.inputs.some((i) => String(i.value).includes(r.demurrageMin.toLocaleString('tr-TR')))).toBe(true);
+    expect(ev.inputs.some((i) => String(i.value).includes(r.demurrageMin.toLocaleString('en-US')))).toBe(true);
     const net = laytimeLineEvidence(r, 'net');
     expect(net.resultValue).toBe(fmtUsd(r.netUsd));
   });
@@ -384,7 +397,7 @@ describe('laytime — fatura PDF', () => {
     expect(Buffer.from(bytes.slice(0, 5)).toString('latin1')).toBe('%PDF-');
     const doc = await PDFDocument.load(bytes);
     expect(doc.getPageCount()).toBeGreaterThanOrEqual(1);
-    expect(LAYTIME_DISCLAIMER_TR).toContain('Hukuki/yönetsel tavsiye değildir.');
+    expect(LAYTIME_DISCLAIMER_TR).toContain('Not legal or operational advice.');
   });
   it('geçersiz sonuç için hata fırlatır', async () => {
     const r = computeLaytime(base({ completionIso: '2026-01-01T00:00' }));

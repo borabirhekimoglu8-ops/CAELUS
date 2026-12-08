@@ -81,7 +81,7 @@ rail-domain-fleet = Fleet & 360° Studio
 rail-domain-ports-authorities = Ports & Authorities
 rail-domain-manifests-commercial = Manifests & Commercial
 rail-domain-executive-finance = Executive Finance
-rail-domain-local-vault = Local Vault & Assistant
+rail-domain-local-vault = Local Vault & CAELUS Core
 
 # --- Role Profiles (M47) ---
 role-group-aria = Operational Role Profile
@@ -102,7 +102,7 @@ slot-manifests-title = Manifests, Passenger & Commercial Operations
 slot-manifests-subtitle = Onboard comfort, seat occupancy, boarding flow, and fare yield bound to active voyage
 slot-executive-title = Executive, Finance & Fleet Feasibility
 slot-executive-subtitle = Debt service, 90-day cash buffer, CSV variance, sensitivity tornado, and A/B vessel comparison
-slot-vault-title = Corporate Memory, Local Vault & Assistant
+slot-vault-title = Corporate Memory, Local Vault & CAELUS Core
 
 # --- Provenance Popover ---
 prov-dialog-aria = Source Verification and Data Lineage

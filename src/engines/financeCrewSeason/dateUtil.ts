@@ -3,51 +3,60 @@
  * Saat her zaman parametre olarak gelir (`ctx.now()`); burada `Date.now()` kullanılmaz.
  */
 
+import { pickLocaleText } from '../../i18n/activeLocale';
+
 export const MS_DAY = 86_400_000;
-/** Türkiye kalıcı UTC+3 (TRT). */
+/** Turkey permanent UTC+3 (TRT). */
 const TR_OFFSET_MS = 3 * 3_600_000;
 
-export const MONTH_NAMES_TR: readonly string[] = [
-  'Ocak',
-  'Şubat',
-  'Mart',
-  'Nisan',
-  'Mayıs',
-  'Haziran',
-  'Temmuz',
-  'Ağustos',
-  'Eylül',
-  'Ekim',
-  'Kasım',
-  'Aralık',
-];
+function makeLocaleStringArray(byLocale: {
+  tr: readonly string[];
+  en: readonly string[];
+  el?: readonly string[];
+  fr?: readonly string[];
+}): readonly string[] {
+  return new Proxy(byLocale.en as unknown as string[], {
+    get(_target, prop) {
+      const arr = pickLocaleText(byLocale);
+      const val = Reflect.get(arr, prop, arr);
+      return typeof val === 'function' ? val.bind(arr) : val;
+    },
+    ownKeys() {
+      return Reflect.ownKeys(pickLocaleText(byLocale));
+    },
+    getOwnPropertyDescriptor(_target, prop) {
+      return Reflect.getOwnPropertyDescriptor(pickLocaleText(byLocale), prop);
+    },
+  });
+}
 
-export const MONTH_SHORT_TR: readonly string[] = [
-  'Oca',
-  'Şub',
-  'Mar',
-  'Nis',
-  'May',
-  'Haz',
-  'Tem',
-  'Ağu',
-  'Eyl',
-  'Eki',
-  'Kas',
-  'Ara',
-];
+export const MONTH_NAMES_TR: readonly string[] = makeLocaleStringArray({
+  tr: ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'],
+  en: ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'],
+  el: ['Ιανουάριος', 'Φεβρουάριος', 'Μάρτιος', 'Απρίλιος', 'Μάιος', 'Ιούνιος', 'Ιούλιος', 'Αύγουστος', 'Σεπτέμβριος', 'Οκτώβριος', 'Νοέμβριος', 'Δεκέμβριος'],
+  fr: ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'],
+});
 
-export const WEEKDAY_NAMES_TR: readonly string[] = [
-  'Pazartesi',
-  'Salı',
-  'Çarşamba',
-  'Perşembe',
-  'Cuma',
-  'Cumartesi',
-  'Pazar',
-];
+export const MONTH_SHORT_TR: readonly string[] = makeLocaleStringArray({
+  tr: ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'],
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  el: ['Ιαν', 'Φεβ', 'Μαρ', 'Απρ', 'Μαΐ', 'Ιουν', 'Ιουλ', 'Αυγ', 'Σεπ', 'Οκτ', 'Νοε', 'Δεκ'],
+  fr: ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc'],
+});
 
-export const WEEKDAY_SHORT_TR: readonly string[] = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+export const WEEKDAY_NAMES_TR: readonly string[] = makeLocaleStringArray({
+  tr: ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'],
+  en: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'],
+  el: ['Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο', 'Κυριακή'],
+  fr: ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche'],
+});
+
+export const WEEKDAY_SHORT_TR: readonly string[] = makeLocaleStringArray({
+  tr: ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'],
+  en: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+  el: ['Δευ', 'Τρι', 'Τετ', 'Πεμ', 'Παρ', 'Σαβ', 'Κυρ'],
+  fr: ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'],
+});
 
 export interface Ymd {
   y: number;

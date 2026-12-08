@@ -12,8 +12,16 @@ import {
   persistMeetingActionItem,
 } from '../corporate/gbrainPgliteStore';
 import { localEntityRegistry, type VaultMeetingTranscriptRecord } from '../data/localEntityRegistry';
+import { pickLocaleText } from '../i18n/activeLocale';
 
-export type MeetingSourceChannel = 'VHF Ch 16' | 'VHF Ch 12 (Liman)' | 'Yönetim Kurulu Toplantısı' | 'Köprüüstü Brifingi';
+export type MeetingSourceChannel =
+  | 'VHF Ch 16'
+  | 'VHF Ch 12 (Port)'
+  | 'Board Meeting'
+  | 'Bridge Briefing'
+  | 'VHF Ch 12 (Liman)'
+  | 'Yönetim Kurulu Toplantısı'
+  | 'Köprüüstü Brifingi';
 
 export interface ExtractedMeetingDecision {
   id: string;
@@ -30,8 +38,16 @@ export interface ExtractedMeetingTask {
   portOrVesselRef: string;
   ownerRoleTr: string;
   deadlineTr: string;
-  priority: 'Kritik' | 'Yüksek' | 'Normal';
-  category: 'Liman & Gümrük' | 'Teknik & Klas' | 'Ticari & Tarife' | 'Emniyet & Seyir';
+  priority: 'Critical' | 'High' | 'Normal' | 'Kritik' | 'Yüksek';
+  category:
+    | 'Port & Customs'
+    | 'Technical & Class'
+    | 'Commercial & Tariff'
+    | 'Safety & Navigation'
+    | 'Liman & Gümrük'
+    | 'Teknik & Klas'
+    | 'Ticari & Tarife'
+    | 'Emniyet & Seyir';
 }
 
 export interface LiveMeetingExtractionResult {
@@ -63,36 +79,49 @@ function detectSourceChannel(text: string, hint?: MeetingSourceChannel): Meeting
   const lower = text.toLowerCase();
   if (/vhf\s*(ch\s*)?16|mayday|pan-?pan|securite/i.test(lower)) return 'VHF Ch 16';
   if (/vhf\s*(ch\s*)?12|liman kontrol|port control|harbour master|rıhtım|mendirek/i.test(lower)) {
-    return 'VHF Ch 12 (Liman)';
+    return pickLocaleText({ tr: 'VHF Ch 12 (Liman)', en: 'VHF Ch 12 (Port)' });
   }
   if (/genel müdür|yönetim kurulu|finans direktörü|bütçe|favök|ebitda|board/i.test(lower)) {
-    return 'Yönetim Kurulu Toplantısı';
+    return pickLocaleText({ tr: 'Yönetim Kurulu Toplantısı', en: 'Board Meeting' });
   }
-  return 'Köprüüstü Brifingi';
+  return pickLocaleText({ tr: 'Köprüüstü Brifingi', en: 'Bridge Briefing' });
 }
 
 function extractOwnerRole(sentence: string, speaker: string): string {
   const s = `${speaker} ${sentence}`.toLowerCase();
   if (/(başmühendis|teknik|su jeti|makine|sörvey|dnv|havuz|engineer)/i.test(s)) {
-    return 'Teknik Müdür / Başmühendis';
+    return pickLocaleText({
+      tr: 'Teknik Müdür / Başmühendis',
+      en: 'Technical Superintendent / Chief Engineer',
+    });
   }
   if (/(finans|bütçe|yakıt|hedge|sözleşme|tarife|fiyat|finance)/i.test(s)) {
-    return 'Finans Direktörü';
+    return pickLocaleText({ tr: 'Finans Direktörü', en: 'Finance Director' });
   }
   if (/(kaptan|köprüüstü|rıhtım|palamar|seyir|vhf|captain)/i.test(s)) {
-    return 'Gemi Kaptanı / Deniz Emniyeti';
+    return pickLocaleText({
+      tr: 'Gemi Kaptanı / Deniz Emniyeti',
+      en: 'Master / Marine Safety Officer',
+    });
   }
   if (/(acente|gümrük|manifesto|vize|liman|customs|agent)/i.test(s)) {
-    return 'Operasyon & Acente Koordinatörü';
+    return pickLocaleText({
+      tr: 'Operasyon & Acente Koordinatörü',
+      en: 'Operations & Agency Coordinator',
+    });
   }
-  return speaker && speaker !== 'Genel' ? speaker : 'Operasyon Müdürü';
+  return speaker && speaker !== 'Genel' && speaker !== 'General'
+    ? speaker
+    : pickLocaleText({ tr: 'Operasyon Müdürü', en: 'Operations Manager' });
 }
 
 function extractDeadline(sentence: string): string {
   const m = sentence.match(
-    /(\b20\d{2}-\d{2}-\d{2}\b|\b\d{1,2}\s+(?:Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos|Eylül|Ekim|Kasım|Aralık|June|July|August)\s+20\d{2}\b|\byarın\s+\d{1,2}:\d{2}\b|\bbu hafta\s+\w+\s+\d{1,2}:\d{2}\b|\b48\s*saat\s*önce\b|\b\d{1,2}\s*dakika\s*içinde\b|\b\d{1,2}:\d{2}\b)/i
+    /(\b20\d{2}-\d{2}-\d{2}\b|\b\d{1,2}\s+(?:Ocak|Şubat|Mart|Nisan|Mayıs|Haziran|Temmuz|Ağustos|Eylül|Ekim|Kasım|Aralık|January|February|March|April|May|June|July|August|September|October|November|December)\s+20\d{2}\b|\byarın\s+\d{1,2}:\d{2}\b|\btomorrow\s+\d{1,2}:\d{2}\b|\bbu hafta\s+\w+\s+\d{1,2}:\d{2}\b|\b48\s*(?:saat\s*önce|hours?\s*before)\b|\b\d{1,2}\s*(?:dakika\s*içinde|min(?:utes?)?)\b|\b\d{1,2}:\d{2}\b)/i
   );
-  return m ? m[1].trim() : '24 saat içinde';
+  return m
+    ? m[1].trim()
+    : pickLocaleText({ tr: '24 saat içinde', en: 'Within 24 hours' });
 }
 
 function extractEurAmount(sentence: string): number {
@@ -115,16 +144,16 @@ function extractPortOrVesselRef(sentence: string, defaultCorridor: string): stri
 
 function categorizeTask(sentence: string): ExtractedMeetingTask['category'] {
   const l = sentence.toLowerCase();
-  if (/(su jeti|makine|sörvey|dnv|klas|havuz|sensör|pervane|yedek)/i.test(l)) {
-    return 'Teknik & Klas';
+  if (/(su jeti|makine|sörvey|dnv|klas|havuz|sensör|pervane|yedek|waterjet|engine|survey|class|drydock)/i.test(l)) {
+    return pickLocaleText({ tr: 'Teknik & Klas', en: 'Technical & Class' });
   }
-  if (/(yakıt|tarife|fiyat|bilet|bütçe|hedge|sözleşme)/i.test(l)) {
-    return 'Ticari & Tarife';
+  if (/(yakıt|tarife|fiyat|bilet|bütçe|hedge|sözleşme|fuel|tariff|fare|budget|contract)/i.test(l)) {
+    return pickLocaleText({ tr: 'Ticari & Tarife', en: 'Commercial & Tariff' });
   }
-  if (/(gümrük|manifesto|acente|vize|polis|rıhtım|protokol|mesai)/i.test(l)) {
-    return 'Liman & Gümrük';
+  if (/(gümrük|manifesto|acente|vize|polis|rıhtım|protokol|mesai|customs|manifest|agency|visa|berth)/i.test(l)) {
+    return pickLocaleText({ tr: 'Liman & Gümrük', en: 'Port & Customs' });
   }
-  return 'Emniyet & Seyir';
+  return pickLocaleText({ tr: 'Emniyet & Seyir', en: 'Safety & Navigation' });
 }
 
 /**
@@ -150,9 +179,13 @@ export function parseMeetingOrVhfTranscript(params: {
   const decisions: ExtractedMeetingDecision[] = [];
   const tasks: ExtractedMeetingTask[] = [];
 
+  const defaultDeadline = pickLocaleText({ tr: '24 saat içinde', en: 'Within 24 hours' });
+
   lines.forEach((line, idx) => {
     const speakerMatch = line.match(/^([A-Za-zÇĞİÖŞÜçğıöşü0-9\s/.-]{2,28}):\s*(.+)$/);
-    const speaker = speakerMatch ? speakerMatch[1].trim() : 'Operasyon';
+    const speaker = speakerMatch
+      ? speakerMatch[1].trim()
+      : pickLocaleText({ tr: 'Operasyon', en: 'Operations' });
     const content = speakerMatch ? speakerMatch[2].trim() : line;
     participantsSet.add(speaker);
 
@@ -176,13 +209,16 @@ export function parseMeetingOrVhfTranscript(params: {
         corridorCode,
         speaker,
         expectedAnnualEbitdaEur: eur,
-        rationaleTr: `${sourceChannel} (${speaker}) kayıtlı kurumsal karar.`,
+        rationaleTr: pickLocaleText({
+          tr: `${sourceChannel} (${speaker}) kayıtlı kurumsal karar.`,
+          en: `Recorded corporate decision from ${sourceChannel} (${speaker}).`,
+        }),
       });
     }
 
-    if (isTask || (!isDecision && /\b(\d{1,2}:\d{2}|20\d{2}-\d{2}-\d{2}|yarın|48 saat)\b/i.test(content))) {
+    if (isTask || (!isDecision && /\b(\d{1,2}:\d{2}|20\d{2}-\d{2}-\d{2}|yarın|tomorrow|48\s*(?:saat|hours?))\b/i.test(content))) {
       const deadlineTr = extractDeadline(content);
-      const urgent = /(acil|hemen|kritik|40 dakika|yarın|dnv|emniyet|fırtına|sensör|vhf ch 16)/i.test(
+      const urgent = /(acil|urgent|immediately|hemen|kritik|critical|40 dakika|yarın|tomorrow|dnv|emniyet|safety|fırtına|storm|sensör|vhf ch 16)/i.test(
         content
       );
       tasks.push({
@@ -191,7 +227,11 @@ export function parseMeetingOrVhfTranscript(params: {
         portOrVesselRef: extractPortOrVesselRef(content, corridorCode),
         ownerRoleTr: extractOwnerRole(content, speaker),
         deadlineTr,
-        priority: urgent ? 'Kritik' : deadlineTr !== '24 saat içinde' ? 'Yüksek' : 'Normal',
+        priority: urgent
+          ? pickLocaleText({ tr: 'Kritik', en: 'Critical' })
+          : deadlineTr !== defaultDeadline
+            ? pickLocaleText({ tr: 'Yüksek', en: 'High' })
+            : 'Normal',
         category: categorizeTask(content),
       });
     }
@@ -203,17 +243,22 @@ export function parseMeetingOrVhfTranscript(params: {
       id: `${sessionId}-TSK-1`,
       titleTr: raw.slice(0, 140),
       portOrVesselRef: corridorCode,
-      ownerRoleTr: 'Operasyon Müdürü',
-      deadlineTr: '24 saat içinde',
+      ownerRoleTr: pickLocaleText({ tr: 'Operasyon Müdürü', en: 'Operations Manager' }),
+      deadlineTr: defaultDeadline,
       priority: 'Normal',
-      category: 'Emniyet & Seyir',
+      category: pickLocaleText({ tr: 'Emniyet & Seyir', en: 'Safety & Navigation' }),
     });
   }
 
   const participants = Array.from(participantsSet);
-  const executiveDigestTr =
-    `${sourceChannel} oturumunda ${participants.length} konuşmacıdan ` +
-    `${decisions.length} kurumsal karar ve ${tasks.length} liman/gemi görevi ayrıştırıldı (${corridorCode}).`;
+  const executiveDigestTr = pickLocaleText({
+    tr:
+      `${sourceChannel} oturumunda ${participants.length} konuşmacıdan ` +
+      `${decisions.length} kurumsal karar ve ${tasks.length} liman/gemi görevi ayrıştırıldı (${corridorCode}).`,
+    en:
+      `Extracted ${decisions.length} corporate decision(s) and ${tasks.length} port/vessel task(s) from ` +
+      `${participants.length} speaker(s) in ${sourceChannel} (${corridorCode}).`,
+  });
 
   return {
     sessionId,

@@ -1,5 +1,6 @@
 import type { PDFDocument, PDFFont, PDFImage, PDFPage } from 'pdf-lib';
 import { CAELUS_LOGO_ASPECT, caelusLogoPngBytes } from '../brand/caelusLogo';
+import { pickLocaleText } from '../i18n/activeLocale';
 import regularUrl from 'dejavu-fonts-ttf/ttf/DejaVuSans.ttf?url';
 import boldUrl from 'dejavu-fonts-ttf/ttf/DejaVuSans-Bold.ttf?url';
 
@@ -18,7 +19,14 @@ export type FontLoader = () => Promise<PdfFonts>;
 
 async function fetchBytes(url: string): Promise<Uint8Array> {
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`Yazı tipi yüklenemedi: ${url}`);
+  if (!res.ok) {
+    throw new Error(
+      pickLocaleText({
+        tr: `Yazı tipi yüklenemedi: ${url}`,
+        en: `Failed to load font: ${url}`,
+      })
+    );
+  }
   return new Uint8Array(await res.arrayBuffer());
 }
 
@@ -382,7 +390,14 @@ export class CaelusPdf {
   /* ------------------------------------------------------------------ */
   async save(): Promise<Uint8Array> {
     const total = this.pageNumbers.length;
-    const footer = this.opts.footerTr ?? 'CAELUS OS · Gizli — yalnızca kurul kullanımı';
+    const footer =
+      this.opts.footerTr ??
+      pickLocaleText({
+        tr: 'CAELUS OS · Gizli — yalnızca kurul kullanımı',
+        en: 'CAELUS OS · Confidential — board use only',
+        el: 'CAELUS OS · Εμπιστευτικό — αποκλειστικά για χρήση ΔΣ',
+        fr: 'CAELUS OS · Confidentiel — usage réservé au conseil',
+      });
     const stamp = this.now.toISOString().slice(0, 16).replace('T', ' ');
     this.pageNumbers.forEach((p, i) => {
       p.drawLine({
@@ -398,7 +413,12 @@ export class CaelusPdf {
         font: this.regular,
         color: BRASS(),
       });
-      const label = `Sayfa ${i + 1} / ${total}`;
+      const label = pickLocaleText({
+        tr: `Sayfa ${i + 1} / ${total}`,
+        en: `Page ${i + 1} / ${total}`,
+        el: `Σελίδα ${i + 1} / ${total}`,
+        fr: `Page ${i + 1} / ${total}`,
+      });
       const lw = this.regular.widthOfTextAtSize(label, 7.5);
       p.drawText(label, {
         x: PAGE_W - MARGIN - lw,

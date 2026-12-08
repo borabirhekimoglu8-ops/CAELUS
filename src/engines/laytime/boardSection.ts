@@ -1,7 +1,8 @@
 import type { BaseContext, BoardSection, SheetCell } from '../../platform/types';
 import { modelProvenance } from '../../platform/freshness';
+import { pickLocaleText } from '../../i18n/activeLocale';
 import {
-  LAYTIME_ASSUMPTION_TR,
+  laytimeAssumptionText,
   computeLaytime,
   fmtUsd,
   formatDuration,
@@ -58,28 +59,58 @@ export function laytimeBoardSection(ctx: BaseContext): BoardSection {
 
   const main = results[2].r;
   const tb = main.timeBar;
+  const assumption = laytimeAssumptionText();
   return {
     id: 'laytime_summary',
-    titleTr: 'Laytime ve Demurrage özeti',
-    summaryTr: `Örnek senaryoda (${LAYTIME_ASSUMPTION_TR.toLowerCase()}) SHEX + WWD esasına göre net tutar ${fmtUsd(main.netUsd)}; demurrage süresi ${formatDuration(main.demurrageMin)}. Referans hesap — charter-party hükümlerine göre doğrulanmalı.`,
+    titleTr: pickLocaleText({ tr: 'Laytime ve Demurrage özeti', en: 'Laytime & Demurrage Summary' }),
+    summaryTr: pickLocaleText({
+      tr: `Referans senaryoda (${assumption.toLowerCase()}) SHEX + WWD esasına göre net tutar ${fmtUsd(main.netUsd)}; demurrage süresi ${formatDuration(main.demurrageMin)}. Referans hesap — charter-party hükümlerine göre doğrulanmalı.`,
+      en: `In the reference scenario (${assumption.toLowerCase()}) on a SHEX + WWD basis, net balance is ${fmtUsd(main.netUsd)} with ${formatDuration(main.demurrageMin)} on demurrage. Reference calculation — verify against charter-party terms.`,
+    }),
     kpis: [
-      { labelTr: 'Net tutar (SHEX + WWD)', valueText: fmtUsd(main.netUsd) },
-      { labelTr: 'Demurrage süresi', valueText: formatDuration(main.demurrageMin) },
-      { labelTr: 'Talep süresi', valueText: tb ? tb.messageTr : '—' },
+      {
+        labelTr: pickLocaleText({ tr: 'Net tutar (SHEX + WWD)', en: 'Net balance (SHEX + WWD)' }),
+        valueText: fmtUsd(main.netUsd),
+      },
+      {
+        labelTr: pickLocaleText({ tr: 'Demurrage süresi', en: 'Demurrage duration' }),
+        valueText: formatDuration(main.demurrageMin),
+      },
+      {
+        labelTr: pickLocaleText({ tr: 'Talep süresi', en: 'Claim time-bar' }),
+        valueText: tb ? tb.messageTr : '—',
+      },
     ],
     table: {
-      headersTr: [
-        'Gün esası',
-        'İzin verilen (gün)',
-        'Sayılan (gün)',
-        'Demurrage ($/gün)',
-        'Despatch ($/gün)',
-        'Net (USD)',
-      ],
+      headersTr: pickLocaleText({
+        tr: [
+          'Gün esası',
+          'İzin verilen (gün)',
+          'Sayılan (gün)',
+          'Demurrage ($/gün)',
+          'Despatch ($/gün)',
+          'Net (USD)',
+        ],
+        en: [
+          'Day basis',
+          'Allowed (days)',
+          'Counted (days)',
+          'Demurrage ($/day)',
+          'Despatch ($/day)',
+          'Net (USD)',
+        ],
+      }),
       rows,
       numericColumns: [1, 2, 3, 4, 5],
       columnFormats: { 1: '0.0000', 2: '0.0000', 3: '#,##0', 4: '#,##0', 5: '#,##0.00' },
     },
-    provenance: modelProvenance(`Laytime örnek senaryo — ${LAYTIME_ASSUMPTION_TR}`, now, 60),
+    provenance: modelProvenance(
+      pickLocaleText({
+        tr: `Laytime referans senaryo — ${assumption}`,
+        en: `Laytime reference scenario — ${assumption}`,
+      }),
+      now,
+      60
+    ),
   };
 }

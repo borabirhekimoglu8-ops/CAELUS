@@ -55,25 +55,25 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     const subjectLine = subjectMatch
       ? subjectMatch[1].trim()
       : rawText.split(/\r?\n/).find((l) => l.trim().length > 3)?.trim().slice(0, 96) ||
-        'Denizcilik Yazışması';
+        'Maritime Correspondence';
     const deadlines = extractDeadlines(rawText);
     const amounts = extractAmounts(rawText);
-    const vesselCtx = String(body.activeVesselLabel || '[Aktif Gemi]');
-    const corridorCtx = String(body.activeCorridorLabel || '[Aktif Koridor]');
+    const vesselCtx = String(body.activeVesselLabel || '[Active Vessel]');
+    const corridorCtx = String(body.activeCorridorLabel || '[Active Corridor]');
 
     const summaryParts = [
-      `Uç nokta denizcilik çevirmeni tarafından ${lang.toUpperCase()} dilindeki "${subjectLine}" yazışması çözümlendi.`,
+      `Edge maritime translator parsed ${lang.toUpperCase()} correspondence "${subjectLine}".`,
     ];
-    if (deadlines.length > 0) summaryParts.push(`Tespit edilen son tarihler: ${deadlines.join(', ')}.`);
-    if (amounts.length > 0) summaryParts.push(`Tespit edilen mali tutarlar: ${amounts.join(', ')}.`);
+    if (deadlines.length > 0) summaryParts.push(`Detected deadlines: ${deadlines.join(', ')}.`);
+    if (amounts.length > 0) summaryParts.push(`Detected financial amounts: ${amounts.join(', ')}.`);
     if (/(solas|hsc|survey|class|dry-?dock|mes|κλάση|révision)/i.test(rawText)) {
-      summaryParts.push('Klas sörveyi ve emniyet sertifikası uyumu gereklidir.');
+      summaryParts.push('Class survey and safety certificate compliance required.');
     }
     if (/(manifest|schengen|berth|quai|πρυμνοδέτηση|customs|visa)/i.test(rawText)) {
-      summaryParts.push('Elektronik manifesto ve rıhtım yanaşma teyidi gereklidir.');
+      summaryParts.push('Electronic manifest and berth confirmation required.');
     }
     if (/(laytime|demurrage|surestaries|nor|sof)/i.test(rawText)) {
-      summaryParts.push('Laytime / Demurrage zaman kayıtları ve SOF mutabakatı gereklidir.');
+      summaryParts.push('Laytime / Demurrage time sheet and SOF reconciliation required.');
     }
 
     const diplomaticReplySubject =

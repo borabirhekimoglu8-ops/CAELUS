@@ -251,9 +251,15 @@ export const offlineInboxStore = {
     daemonOrigin?: string;
     exportMode?: "EXECUTIVE_FULL" | "AUTHORITY_TECHNICAL";
   }): Promise<{ ok: boolean; count: number }> {
+    const isRealBrowser =
+      typeof window !== "undefined" &&
+      typeof navigator !== "undefined" &&
+      !/jsdom/i.test(navigator.userAgent || "");
+    const authHeaders = resolveDaemonAuthHeaders();
     if (
       typeof fetch !== "function" ||
-      (!opts?.forceDaemonProbe && !carbonDaemonStore.getState().connected)
+      (!opts?.forceDaemonProbe && !carbonDaemonStore.getState().connected) ||
+      (isRealBrowser && !opts?.forceDaemonProbe && Object.keys(authHeaders).length === 0)
     ) {
       return { ok: false, count: 0 };
     }
@@ -297,9 +303,15 @@ export const offlineInboxStore = {
     forceDaemonProbe?: boolean;
     daemonOrigin?: string;
   }): Promise<{ ok: boolean; count: number }> {
+    const isRealBrowser =
+      typeof window !== "undefined" &&
+      typeof navigator !== "undefined" &&
+      !/jsdom/i.test(navigator.userAgent || "");
+    const authHeaders = resolveDaemonAuthHeaders();
     if (
       typeof fetch !== "function" ||
-      (!opts?.forceDaemonProbe && !carbonDaemonStore.getState().connected)
+      (!opts?.forceDaemonProbe && !carbonDaemonStore.getState().connected) ||
+      (isRealBrowser && !opts?.forceDaemonProbe && Object.keys(authHeaders).length === 0)
     ) {
       return { ok: false, count: 0 };
     }

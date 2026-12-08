@@ -1,4 +1,5 @@
 import { CAELUS_LOGO_SVG } from '../brand/caelusLogo';
+import { getActiveLocale, pickLocaleText } from '../i18n/activeLocale';
 import { formatFreshnessTr } from '../platform/freshness';
 import type { BoardTable } from '../platform/types';
 import { cellFormula, cellResult, escapeHtml as esc, formatCellText } from './boardPackFormat';
@@ -61,7 +62,7 @@ function tableHtml(t: BoardTable, caption: string): string {
     .join('');
   const body = t.rows
     .map((r) => {
-      const isTotal = typeof r[0] === 'string' && /^toplam/i.test(r[0]);
+      const isTotal = typeof r[0] === 'string' && /^(toplam|total|σύνολο)/i.test(r[0]);
       const cells = t.headersTr
         .map((_, ci) => {
           const c = r[ci];
@@ -90,32 +91,59 @@ function sectionHtml(s: PackSection, now: Date, anchor: string, extra = ''): str
           )
           .join('')}</div>`
       : '';
+  const sourceLabel = pickLocaleText({ tr: 'Kaynak', en: 'Source', el: 'Πηγή', fr: 'Source' });
+  const basisLabel = pickLocaleText({
+    tr: 'Hesap dayanağı',
+    en: 'Calculation basis',
+    el: 'Βάση υπολογισμού',
+    fr: 'Base de calcul',
+  });
   return `<section class="block" id="${anchor}" aria-labelledby="${anchor}-h">
 <h2 id="${anchor}-h">${esc(s.titleTr)}</h2>
 ${s.summaryTr ? `<p class="lead">${esc(s.summaryTr)}</p>` : ''}
 ${kpis}
 ${extra}
 ${s.table && s.table.headersTr.length > 0 ? tableHtml(s.table, s.titleTr) : ''}
-<p><span class="fresh" data-freshness="${s.provenance.kind}">${esc(formatFreshnessTr(s.provenance, now))} · Kaynak: ${esc(s.provenance.sourceTr)}</span></p>
-<p class="basis">Hesap dayanağı: ${esc(basisNoteTr(s))}</p>
+<p><span class="fresh" data-freshness="${s.provenance.kind}">${esc(formatFreshnessTr(s.provenance, now))} · ${esc(sourceLabel)}: ${esc(s.provenance.sourceTr)}</span></p>
+<p class="basis">${esc(basisLabel)}: ${esc(basisNoteTr(s))}</p>
 </section>`;
 }
 
 export function renderBoardPackHtml(model: BoardPackModel): string {
   const now = model.generatedAt;
+  const lang = getActiveLocale();
   const toc = model.sections
-    .map((s, i) => `<li><a href="#bolum-${i + 1}">${esc(s.titleTr)}</a></li>`)
+    .map((s, i) => `<li><a href="#section-${i + 1}">${esc(s.titleTr)}</a></li>`)
     .join('');
   const facts = `<dl class="facts">${model.coverFacts
     .map((f) => `<dt>${esc(f.labelTr)}</dt><dd>${esc(f.valueText)}</dd>`)
     .join('')}</dl>`;
-  const cover = sectionHtml(model.cover, now, 'ozet', facts);
+  const cover = sectionHtml(model.cover, now, 'summary', facts);
+  const warnLabel = pickLocaleText({ tr: 'Uyarı', en: 'Warning', el: 'Προειδοποίηση', fr: 'Avertissement' });
   const warn =
     model.warnings.length > 0
-      ? `<p class="basis">Uyarı: ${esc(model.warnings.join(' '))}</p>`
+      ? `<p class="basis">${esc(warnLabel)}: ${esc(model.warnings.join(' '))}</p>`
       : '';
+  const headingH1 = pickLocaleText({
+    tr: 'Kurul Sunumu Paketi',
+    en: 'Executive Board Pack',
+    el: 'Φάκελος Παρουσίασης ΔΣ',
+    fr: 'Dossier de Présentation Conseil',
+  });
+  const tocLabel = pickLocaleText({
+    tr: 'İçindekiler',
+    en: 'Contents',
+    el: 'Περιεχόμενα',
+    fr: 'Sommaire',
+  });
+  const footerText = pickLocaleText({
+    tr: 'CAELUS OS · Gizli — yalnızca kurul kullanımı',
+    en: 'CAELUS OS · Confidential — board use only',
+    el: 'CAELUS OS · Εμπιστευτικό — αποκλειστικά για χρήση ΔΣ',
+    fr: 'CAELUS OS · Confidentiel — usage réservé au conseil',
+  });
   return `<!doctype html>
-<html lang="tr">
+<html lang="${lang}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -127,17 +155,17 @@ export function renderBoardPackHtml(model: BoardPackModel): string {
 <div class="page">
 <header class="cover" role="banner">
 <div class="logo" role="img" aria-label="CAELUS">${CAELUS_LOGO_SVG}</div>
-<h1>Kurul Sunumu Paketi</h1>
+<h1>${esc(headingH1)}</h1>
 <p class="lead">${esc(model.vesselTr)}</p>
 <p class="lead">${esc(model.routeTr)} · ${esc(model.dateLabelTr)}</p>
 </header>
 <main>
-<nav class="toc" aria-label="İçindekiler"><strong>İçindekiler</strong><ol><li><a href="#ozet">${esc(model.cover.titleTr)}</a></li>${toc}</ol></nav>
+<nav class="toc" aria-label="${esc(tocLabel)}"><strong>${esc(tocLabel)}</strong><ol><li><a href="#summary">${esc(model.cover.titleTr)}</a></li>${toc}</ol></nav>
 ${cover}
-${model.sections.map((s, i) => sectionHtml(s, now, `bolum-${i + 1}`)).join('\n')}
+${model.sections.map((s, i) => sectionHtml(s, now, `section-${i + 1}`)).join('\n')}
 ${warn}
 </main>
-<footer>CAELUS OS · Gizli — yalnızca kurul kullanımı · ${esc(model.dateLabelTr)}</footer>
+<footer>${esc(footerText)} · ${esc(model.dateLabelTr)}</footer>
 </div>
 </body>
 </html>

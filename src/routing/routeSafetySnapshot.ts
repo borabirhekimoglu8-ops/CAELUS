@@ -22,6 +22,7 @@ import {
   type StaleWarning,
 } from '../core/provenance';
 import type { ComputedSeaRoute } from './maritimeSeaRouter';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 export type RouteSafetyVesselClass = 'HSC_CATAMARAN' | 'RO_PAX' | 'MONOHULL_FERRY' | 'CARGO';
 
@@ -168,7 +169,10 @@ export function computeRouteSafetySnapshot(input: ComputeRouteSafetyInput): Rout
       {
         field: 'selectedVessel',
         code: 'UNCONFIGURED_NO_VESSEL',
-        messageTr: 'Seçili gemi yok: su çekimi ve karina altı açıklık hesaplanamaz.',
+        messageTr: pickLocaleText({
+          tr: 'Seçili gemi yok: su çekimi ve karina altı açıklık hesaplanamaz.',
+          en: 'No vessel selected: draft and under-keel clearance cannot be calculated.',
+        }),
       },
     ];
     const proofHash = sha256HexSync(
@@ -213,7 +217,10 @@ export function computeRouteSafetySnapshot(input: ComputeRouteSafetyInput): Rout
     missingInputs.push({
       field: 'selectedVessel.draftMeters',
       code: 'BLOCKED_MISSING_DATA',
-      messageTr: 'Geminin su çekimi (draftMeters) eksik veya geçersiz.',
+      messageTr: pickLocaleText({
+        tr: 'Geminin su çekimi (draftMeters) eksik veya geçersiz.',
+        en: 'Vessel draft (draftMeters) is missing or invalid.',
+      }),
     });
   }
 
@@ -226,7 +233,10 @@ export function computeRouteSafetySnapshot(input: ComputeRouteSafetyInput): Rout
     missingInputs.push({
       field: 'speedKnots',
       code: 'BLOCKED_MISSING_DATA',
-      messageTr: 'Seyir hızı (speedKnots) eksik veya geçersiz.',
+      messageTr: pickLocaleText({
+        tr: 'Seyir hızı (speedKnots) eksik veya geçersiz.',
+        en: 'Cruising speed (speedKnots) is missing or invalid.',
+      }),
     });
   }
 
@@ -234,7 +244,10 @@ export function computeRouteSafetySnapshot(input: ComputeRouteSafetyInput): Rout
     missingInputs.push({
       field: 'route.bathymetryProfile',
       code: 'BLOCKED_MISSING_DATA',
-      messageTr: 'Rota veya batimetri kesiti eksik.',
+      messageTr: pickLocaleText({
+        tr: 'Rota veya batimetri kesiti eksik.',
+        en: 'Route or bathymetry profile is missing.',
+      }),
     });
   }
 
@@ -245,14 +258,20 @@ export function computeRouteSafetySnapshot(input: ComputeRouteSafetyInput): Rout
       missingInputs.push({
         field: 'bathymetryEnvelope',
         code: 'BLOCKED_STALE_DATA',
-        messageTr: 'Batimetri verisi geçerlilik süresini (TTL) aşmış.',
+        messageTr: pickLocaleText({
+          tr: 'Batimetri verisi geçerlilik süresini (TTL) aşmış.',
+          en: 'Bathymetry data has exceeded its validity period (TTL).',
+        }),
       });
     }
     if (!input.bathymetryEnvelope.value || input.bathymetryEnvelope.value.length === 0) {
       missingInputs.push({
         field: 'bathymetryEnvelope.value',
         code: 'BLOCKED_MISSING_DATA',
-        messageTr: 'Batimetri örneklemi boş.',
+        messageTr: pickLocaleText({
+          tr: 'Batimetri örneklemi boş.',
+          en: 'Bathymetry sample set is empty.',
+        }),
       });
     }
   }

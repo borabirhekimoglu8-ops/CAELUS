@@ -33,7 +33,7 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
   onCloseForceOpen,
   offlineMode = false,
 }) => {
-  const { t, tf } = useI18n();
+  const { locale, t, tf } = useI18n();
   const fleetVault = useFleetVaultStore();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -137,7 +137,7 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
           padding: '0 12px',
           background: 'rgba(15, 25, 45, 0.84)',
           border: selectedVessel ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid var(--caelus-border-subtle)',
-          borderRadius: '6px',
+          borderRadius: '0px',
           color: 'var(--caelus-ink-primary)',
           fontSize: '12px',
           fontWeight: 600,
@@ -152,7 +152,13 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
         <span className="caelus-mono-num">
           {selectedVessel
             ? `${selectedVessel.name} · IMO ${selectedVessel.imo}`
-            : 'Gemi Seçin (IMO Sicilli)'}
+            : locale === 'en'
+              ? 'Select Vessel (IMO Registered)'
+              : locale === 'el'
+                ? 'Επιλογή Πλοίου (Μητρώο IMO)'
+                : locale === 'fr'
+                  ? 'Choisir un Navire (Registre IMO)'
+                  : 'Gemi Seçin (IMO Sicilli)'}
         </span>
         <ChevronDown size={14} color="#94A3B8" />
       </button>
@@ -164,16 +170,17 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
             top: '42px',
             right: 0,
             width: '410px',
+            maxWidth: 'calc(100vw - 28px)',
             maxHeight: '460px',
-            background: '#0F192D',
-            border: '1px solid var(--caelus-border-strong)',
-            borderRadius: '8px',
+            background: '#05080F',
+            border: '1px solid #334155',
+            borderRadius: '0px',
             boxShadow: 'none',
             padding: '12px',
             display: 'flex',
             flexDirection: 'column',
             gap: '10px',
-            zIndex: 60,
+            zIndex: 90,
             color: 'var(--caelus-ink-primary)',
           }}
         >

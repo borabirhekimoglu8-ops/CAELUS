@@ -4,7 +4,16 @@
  * ve SHA-256 hash-zincirli imzalı JSON kaydına dönüştürür.
  */
 
+import { getActiveIntlLocale, pickLocaleText } from '../i18n/activeLocale';
+
 export type DeckLogCategory =
+  | 'Mooring / Berthing'
+  | 'Departure / Cast Off'
+  | 'Weather & Sea Observation'
+  | 'Engine & Waterjet'
+  | 'Customs & Border'
+  | 'Safety & Drill'
+  | 'General Navigation Note'
   | 'Palamar / Yanaşma'
   | 'Kalkış / Avira'
   | 'Hava & Deniz Gözlemi'
@@ -144,24 +153,24 @@ export function buildCanonicalLogPayload(entry: Omit<SignedDeckLogEntry, 'signat
 function detectCategory(text: string): DeckLogCategory {
   const lower = text.toLowerCase();
   if (/(palamar|yanaş|yanas|moor|fast|halat|rıhtım|rihtim|berth)/i.test(lower)) {
-    return 'Palamar / Yanaşma';
+    return pickLocaleText({ tr: 'Palamar / Yanaşma', en: 'Mooring / Berthing' });
   }
   if (/(avira|kalkış|kalkis|mola|depart|cast off)/i.test(lower)) {
-    return 'Kalkış / Avira';
+    return pickLocaleText({ tr: 'Kalkış / Avira', en: 'Departure / Cast Off' });
   }
   if (/(rüzgar|ruzgar|fırtına|firtina|dalga|görüş|gorus|sis|wind|wave|beaufort)/i.test(lower)) {
-    return 'Hava & Deniz Gözlemi';
+    return pickLocaleText({ tr: 'Hava & Deniz Gözlemi', en: 'Weather & Sea Observation' });
   }
-  if (/(makine|su jeti|waterjet|mtu|devir|rpm|yakıt|yakit|arıza|ariza)/i.test(lower)) {
-    return 'Makine & Su Jeti';
+  if (/(makine|su jeti|waterjet|mtu|devir|rpm|yakıt|yakit|arıza|ariza|engine)/i.test(lower)) {
+    return pickLocaleText({ tr: 'Makine & Su Jeti', en: 'Engine & Waterjet' });
   }
   if (/(gümrük|gumruk|pasaport|vize|manifesto|customs|border)/i.test(lower)) {
-    return 'Gümrük & Hudut';
+    return pickLocaleText({ tr: 'Gümrük & Hudut', en: 'Customs & Border' });
   }
-  if (/(talim|emniyet|yangın|yangin|can salı|solas|drill)/i.test(lower)) {
-    return 'Emniyet & Talim';
+  if (/(talim|emniyet|yangın|yangin|can salı|solas|drill|safety)/i.test(lower)) {
+    return pickLocaleText({ tr: 'Emniyet & Talim', en: 'Safety & Drill' });
   }
-  return 'Genel Seyir Notu';
+  return pickLocaleText({ tr: 'Genel Seyir Notu', en: 'General Navigation Note' });
 }
 
 export function createSignedDeckLogEntry(params: {
@@ -182,7 +191,11 @@ export function createSignedDeckLogEntry(params: {
   const timeMatch = clean.match(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\b/);
   const eventTimeLocal = timeMatch
     ? `${timeMatch[1].padStart(2, '0')}:${timeMatch[2]}`
-    : now.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    : now.toLocaleTimeString(getActiveIntlLocale(), {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      });
 
   // Rıhtım / İskele / Mevki yakalama
   const berthMatch = clean.match(
@@ -190,7 +203,8 @@ export function createSignedDeckLogEntry(params: {
   );
   const berthOrPosition = berthMatch
     ? berthMatch[1].replace(/^./, (c) => c.toUpperCase())
-    : params.corridorCode || 'Açık Deniz / Koridor';
+    : params.corridorCode ||
+      pickLocaleText({ tr: 'Açık Deniz / Koridor', en: 'Open Sea / Corridor' });
 
   // Rüzgâr yakalama (örn. "rüzgar 22 kt KD" veya "wind 22 kt NE")
   const windMatch = clean.match(
@@ -202,11 +216,13 @@ export function createSignedDeckLogEntry(params: {
 
   // Dalga / Deniz durumu yakalama
   const waveMatch = clean.match(/(?:dalga|wave|deniz)\s*[:=]?\s*(\d(?:[.,]\d)?)\s*(?:m|metre)/i);
-  const seaStateSummary = waveMatch ? `Dalga ${waveMatch[1].replace(',', '.')} m` : null;
+  const waveLabel = pickLocaleText({ tr: 'Dalga', en: 'Wave' });
+  const seaStateSummary = waveMatch ? `${waveLabel} ${waveMatch[1].replace(',', '.')} m` : null;
 
   const category = detectCategory(clean);
   const vesselImo = params.vesselImo || 'UNCONFIGURED_NO_VESSEL';
-  const vesselName = params.vesselName || 'Seçili Gemi Yok';
+  const vesselName =
+    params.vesselName || pickLocaleText({ tr: 'Seçili Gemi Yok', en: 'No Vessel Selected' });
   const corridorCode = params.corridorCode || 'UNCONFIGURED_NO_CORRIDOR';
 
   const officialParts = [
@@ -215,7 +231,7 @@ export function createSignedDeckLogEntry(params: {
     clean.replace(/^\d{1,2}[:.]\d{2}\s*/, ''),
   ];
   if (windSummary && !clean.toLowerCase().includes(windSummary.toLowerCase())) {
-    officialParts.push(`• Rüzgâr ${windSummary}`);
+    officialParts.push(`• ${pickLocaleText({ tr: 'Rüzgâr', en: 'Wind' })} ${windSummary}`);
   }
   const officialLogRowTr = officialParts.join(' ');
 
@@ -273,11 +289,14 @@ export function verifyDeckLogChain(entries: SignedDeckLogEntry[]): {
 
 export function buildInitialDeckLogEntries(): SignedDeckLogEntry[] {
   const first = createSignedDeckLogEntry({
-    rawTranscript: '07:15 rıhtım 1 seyir öncesi ana makine ve su jeti kovan testi tamamlandı, rüzgar 11 kt KD',
+    rawTranscript: pickLocaleText({
+      tr: '07:15 rıhtım 1 seyir öncesi ana makine ve su jeti kovan testi tamamlandı, rüzgar 11 kt KD',
+      en: '07:15 Berth 1 pre-departure main engine and waterjet housing check completed, wind 11 kt NE',
+    }),
     sequenceNumber: 1,
     previousHash: 'GENESIS-CAELUS-LOG-0000',
     vesselImo: '8607933',
-    vesselName: 'İDO EGE',
+    vesselName: pickLocaleText({ tr: 'İDO EGE', en: 'IDO EGE' }),
     corridorCode: 'TRSEF-GRSMI',
     now: new Date('2026-06-15T04:15:00.000Z'),
   });

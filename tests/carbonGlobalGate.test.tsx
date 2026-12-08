@@ -192,7 +192,7 @@ describe('CARBON MİMARİ OMURGA — Küresel SeaRoute, Marka Kabuğu, 4 Görsel
     fireEvent.click(screen.getByTestId('origin-port-trigger'));
     fireEvent.click(screen.getByText(/Rotterdam/));
     fireEvent.click(screen.getByTestId('dest-port-trigger'));
-    fireEvent.click(screen.getByText(/Singapur/));
+    fireEvent.click(screen.getByText(/Singapore/));
     fireEvent.click(screen.getByTestId('launch-passage-btn'));
 
     // Sol 56px çubuğun tepesinde resmi CAELUS logosu bağlı olmalı
@@ -210,7 +210,7 @@ describe('CARBON MİMARİ OMURGA — Küresel SeaRoute, Marka Kabuğu, 4 Görsel
     expect(screen.getByTestId('left-56px-rail')).toBeInTheDocument();
 
     // 3B Dünya Küresi (MapLibre GL JS v5 Native Globe) moduna geçildiğinde tekil WebGL bütçesi (<= 1) korunur
-    fireEvent.click(screen.getByText('3B Dünya Küresi'));
+    fireEvent.click(screen.getByText('3D World Globe'));
     await screen.findByTestId('mock-maritime-map', {}, { timeout: 5000 });
     expect(screen.getByTestId('mock-maritime-map')).toHaveAttribute('data-projection', 'globe');
     expect(webglBudgetGuard.getSnapshot().activeOwner).toBe('maplibre-deck');

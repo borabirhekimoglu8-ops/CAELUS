@@ -152,7 +152,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
   onToggleBridgeInspector,
   onToggleCommandShell,
 }) => {
-  const { t, tf } = useI18n();
+  const { locale, t, tf } = useI18n();
   const [internalBridgeInspector, setInternalBridgeInspector] = useState<boolean>(false);
   const bridgeInspectorOpen = controlledBridgeInspector ?? internalBridgeInspector;
   const toggleBridgeInspector = () => {
@@ -343,16 +343,26 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
   };
 
   const drawerTitles: Partial<Record<NonNullable<PassageDrawerId>, string>> = {
-    operations_ports: 'Liman Operasyonu',
-    port_dossier: 'Liman Ziyareti Dosyası',
-    class_fleet: 'Klas, Sertifika ve Filo Uyumu',
-    suppliers_legal: 'Tedarikçi, Otorite ve Hukuk Masası',
-    finance_cash: '52 Haftalık Nakit Akışı',
-    crew_stcw: 'Mürettebat STCW ve Denizde Hizmet',
-    season_calendar: 'Sezon ve Tarife Takvimi',
-    fleet_investment: 'Filo Yatırım Stüdyosu',
-    network_strategy: 'Ağ ve Strateji',
-    emergency_cards: 'Acil Durum Kartları (SOPEP / SAR)',
+    operations_ports:
+      locale === 'tr' ? 'Liman Operasyonu' : locale === 'el' ? 'Λιμενικές Επιχειρήσεις' : locale === 'fr' ? 'Opérations Portuaires' : 'Port Operations',
+    port_dossier:
+      locale === 'tr' ? 'Liman Ziyareti Dosyası' : locale === 'el' ? 'Φάκελος Προσέγγισης' : locale === 'fr' ? 'Dossier d’Escale' : 'Port Call Dossier',
+    class_fleet:
+      locale === 'tr' ? 'Klas, Sertifika ve Filo Uyumu' : locale === 'el' ? 'Νηογνώμονας & Πιστοποιητικά' : locale === 'fr' ? 'Classe, Certificats & Flotte' : 'Class, Certificates & Fleet Compliance',
+    suppliers_legal:
+      locale === 'tr' ? 'Tedarikçi, Otorite ve Hukuk Masası' : locale === 'el' ? 'Προμηθευτές, Αρχές & Νομικά' : locale === 'fr' ? 'Fournisseurs, Autorités & Juridique' : 'Suppliers, Authorities & Legal Desk',
+    finance_cash:
+      locale === 'tr' ? '52 Haftalık Nakit Akışı' : locale === 'el' ? 'Ταμειακές Ροές 52 Εβδομάδων' : locale === 'fr' ? 'Flux de Trésorerie 52 Semaines' : '52-Week Cash Flow',
+    crew_stcw:
+      locale === 'tr' ? 'Mürettebat STCW ve Denizde Hizmet' : locale === 'el' ? 'Πλήρωμα STCW & Θαλάσσια Υπηρεσία' : locale === 'fr' ? 'Équipage STCW & Temps en Mer' : 'Crew STCW & Sea Service',
+    season_calendar:
+      locale === 'tr' ? 'Sezon ve Tarife Takvimi' : locale === 'el' ? 'Εποχικό Ημερολόγιο & Δρομολόγια' : locale === 'fr' ? 'Calendrier Saisonnier & Tarifs' : 'Season & Schedule Calendar',
+    fleet_investment:
+      locale === 'tr' ? 'Filo Yatırım Stüdyosu' : locale === 'el' ? 'Στούντιο Επενδύσεων Στόλου' : locale === 'fr' ? 'Studio Investissement Flotte' : 'Fleet Investment Studio',
+    network_strategy:
+      locale === 'tr' ? 'Ağ ve Strateji' : locale === 'el' ? 'Δίκτυο & Στρατηγική' : locale === 'fr' ? 'Réseau & Stratégie' : 'Network & Strategy',
+    emergency_cards:
+      locale === 'tr' ? 'Acil Durum Kartları (SOPEP / SAR)' : locale === 'el' ? 'Κάρτες Έκτακτης Ανάγκης (SOPEP / SAR)' : locale === 'fr' ? 'Fiches d’Urgence (SOPEP / SAR)' : 'Emergency Action Cards (SOPEP / SAR)',
     route_safety: t('drawers.route_safety'),
     notebook: t('drawers.notebook'),
     agents_competitors: t('drawers.agents_competitors'),
@@ -495,7 +505,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                 data-testid="rail-btn-watchlist"
                 className={`caelus-rail-btn ${watchlistVisible ? 'active' : ''}`}
                 onClick={onToggleWatchlist}
-                title={`Proaktif Anomali ve Rakip İzleme (${watchlistCount})`}
+                title={`${t('ui.proactiveWatchlistAlerts')} (${watchlistCount})`}
                 aria-label={t('ui.proactiveWatchlistAlerts')}
               >
                 <Bell size={16} />
@@ -507,7 +517,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                       right: '5px',
                       minWidth: '13px',
                       height: '13px',
-                      borderRadius: '999px',
+                      borderRadius: '0px',
                       background: '#B9331C',
                       color: '#E5CE9F',
                       fontSize: '9px',
@@ -548,7 +558,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               data-testid="rail-btn-ecdis-lighting"
               className={`caelus-rail-btn ${bridgeLighting === 'night' ? 'active' : ''}`}
               onClick={cycleBridgeLighting}
-              title={`Köprüüstü Aydınlatma: ${ECDIS_BRIDGE_PALETTES[bridgeLighting].labelTr}`}
+              title={locale === 'en' ? `Bridge Lighting: ${bridgeLighting === 'day' ? 'Daylight' : bridgeLighting === 'dusk' ? 'Dusk' : 'Night Vision'}` : locale === 'el' ? `Φωτισμός Γέφυρας: ${bridgeLighting === 'day' ? 'Ημέρα' : bridgeLighting === 'dusk' ? 'Λυκόφως' : 'Νυχτερινή Όραση'}` : locale === 'fr' ? `Éclairage Passerelle : ${bridgeLighting === 'day' ? 'Jour' : bridgeLighting === 'dusk' ? 'Crépuscule' : 'Vision Nocturne'}` : `Köprüüstü Aydınlatma: ${ECDIS_BRIDGE_PALETTES[bridgeLighting].labelTr}`}
               aria-label={t('ui.bridgeLightingModeAria')}
             >
               {bridgeLighting === 'night' ? (
@@ -591,7 +601,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
           data-testid="passage-single-drawer"
           aria-label={
             tacticalLayersDrawerOpen
-              ? '3B Fizik ve Coğrafi Taktik Katmanlar'
+              ? t('ui.tacticalPhysicsLayers')
               : (activeDrawer ? drawerTitles[activeDrawer] : '')
           }
         >
@@ -599,7 +609,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
             <div>
               <div className="caelus-drawer-title">
                 {tacticalLayersDrawerOpen
-                  ? '3B Fizik ve Coğrafi Taktik Katmanlar'
+                  ? t('ui.tacticalPhysicsLayers')
                   : (activeDrawer ? drawerTitles[activeDrawer] : '')}
               </div>
               <div className="caelus-drawer-route">
@@ -716,10 +726,10 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                   gap: '4px',
                   height: '36px',
                   padding: '0 8px',
-                  borderRadius: '6px',
-                  background: 'var(--caelus-accent-btn-gradient)',
-                  border: '1px solid rgba(56, 189, 248, 0.45)',
-                  color: '#F8FAFC',
+                  borderRadius: '0px',
+                  background: '#00205B',
+                  border: '1px solid #FFFFFF',
+                  color: '#FFFFFF',
                   fontSize: '11px',
                   fontWeight: 700,
                   cursor: 'pointer',
@@ -808,7 +818,10 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
         )}
 
         {/* Tekil WebGL Bütçeli Sahne İçeriği (Lazy Code-Split) */}
-        <CaelusErrorBoundary fallbackTitle="3B Sahne Başlatılamadı" onResetToHome={onBackToHome}>
+        <CaelusErrorBoundary
+          fallbackTitle={locale === 'tr' ? '3B Sahne Başlatılamadı' : '3D Stage Failed to Initialize'}
+          onResetToHome={onBackToHome}
+        >
           <Suspense
             fallback={
               <div

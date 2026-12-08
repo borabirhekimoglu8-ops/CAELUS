@@ -77,7 +77,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
   orbitLock,
   onToggleOrbitLock,
 }) => {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const [queryInput, setQueryInput] = useState('');
   const [whyOpen, setWhyOpen] = useState(false);
   const [noticeCopied, setNoticeCopied] = useState(false);
@@ -93,13 +93,10 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
     ? Number((route.minChannelDepthMeters - vessel.draftMeters).toFixed(2))
     : null;
 
-  const draftNoticeText = `VTS / KIYI EMNİYETİ TASLAK BİLDİRİMİ · ${new Date(contextLock.activeUtcMs)
-    .toISOString()
-    .slice(0, 19)} UTC · KORİDOR ${route.origin.unlocode}→${route.destination.unlocode} · GEMİ ${
-    vessel ? `${vessel.name} (IMO ${vessel.imo})` : 'ATANMADI'
-  } · ASGARİ UKC: ${minUkcMeters !== null ? `${minUkcMeters} m` : `${route.minChannelDepthMeters} m`} · SEFER İLERLEME %${Math.round(
-    contextLock.voyageProgress * 100
-  )}.`;
+  const draftNoticeText =
+    locale === 'tr'
+      ? `VTS / KIYI EMNİYETİ TASLAK BİLDİRİMİ · ${new Date(contextLock.activeUtcMs).toISOString().slice(0, 19)} UTC · KORİDOR ${route.origin.unlocode}→${route.destination.unlocode} · GEMİ ${vessel ? `${vessel.name} (IMO ${vessel.imo})` : 'ATANMADI'} · ASGARİ UKC: ${minUkcMeters !== null ? `${minUkcMeters} m` : `${route.minChannelDepthMeters} m`} · SEFER İLERLEME %${Math.round(contextLock.voyageProgress * 100)}.`
+      : `VTS / COASTAL SAFETY DRAFT NOTICE · ${new Date(contextLock.activeUtcMs).toISOString().slice(0, 19)} UTC · CORRIDOR ${route.origin.unlocode}→${route.destination.unlocode} · VESSEL ${vessel ? `${vessel.name} (IMO ${vessel.imo})` : 'UNASSIGNED'} · MIN UKC: ${minUkcMeters !== null ? `${minUkcMeters} m` : `${route.minChannelDepthMeters} m`} · VOYAGE PROGRESS ${Math.round(contextLock.voyageProgress * 100)}%.`;
 
   const handleCopyDraftNotice = () => {
     try {
@@ -175,7 +172,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                   color: minUkcMeters !== null && minUkcMeters < 1.2 ? '#F87171' : '#34D399',
                 }}
               >
-                {minUkcMeters !== null ? `${minUkcMeters} m` : `${route.minChannelDepthMeters} m KANAL`}
+                {minUkcMeters !== null ? `${minUkcMeters} m` : `${route.minChannelDepthMeters} m ${locale === 'tr' ? 'KANAL' : 'CHANNEL'}`}
               </div>
             </div>
           </div>
@@ -189,7 +186,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
               <button
                 type="button"
                 data-testid="crisis-show-cpa-btn"
-                onClick={() => onSubmitQuery('CPA vektörleri')}
+                onClick={() => onSubmitQuery(locale === 'tr' ? 'CPA vektörleri' : 'CPA vectors')}
                 style={{
                   flex: 1,
                   padding: '6px 8px',
@@ -270,7 +267,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                   cursor: 'pointer',
                 }}
               >
-                {noticeCopied ? 'Kopyalandı' : 'Metni Kopyala'}
+                {noticeCopied ? (locale === 'tr' ? 'Kopyalandı' : 'Copied') : locale === 'tr' ? 'Metni Kopyala' : 'Copy Notice'}
               </button>
             </div>
             <div
@@ -359,7 +356,23 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
               }}
             >
               {contextLock.locked ? <Lock size={10} /> : <Unlock size={10} />}
-              <span>{contextLock.locked ? 'Bağlam Kilitli' : 'Bağlam'}</span>
+              <span>
+                {contextLock.locked
+                  ? locale === 'en'
+                    ? 'Context Locked'
+                    : locale === 'el'
+                      ? 'Πλαίσιο Κλειδωμένο'
+                      : locale === 'fr'
+                        ? 'Contexte Verrouillé'
+                        : 'Bağlam Kilitli'
+                  : locale === 'en'
+                    ? 'Context'
+                    : locale === 'el'
+                      ? 'Πλαίσιο'
+                      : locale === 'fr'
+                        ? 'Contexte'
+                        : 'Bağlam'}
+              </span>
             </button>
 
             <button
@@ -410,7 +423,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
               onClick={() =>
                 activeEphemeralLayer
                   ? onClearEphemeralLayer()
-                  : onSubmitQuery('geçici emniyet koridoru katmanı')
+                  : onSubmitQuery(locale === 'tr' ? 'geçici emniyet koridoru katmanı' : 'ephemeral safety corridor layer')
               }
               style={{
                 display: 'inline-flex',
@@ -427,7 +440,23 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
               }}
             >
               <Layers size={10} />
-              <span>{activeEphemeralLayer ? 'Katmanı Kaldır' : 'Geçici Katman'}</span>
+              <span>
+                {activeEphemeralLayer
+                  ? locale === 'en'
+                    ? 'Clear Layer'
+                    : locale === 'el'
+                      ? 'Αφαίρεση Επιπέδου'
+                      : locale === 'fr'
+                        ? 'Masquer Calque'
+                        : 'Katmanı Kaldır'
+                  : locale === 'en'
+                    ? 'Ephemeral Layer'
+                    : locale === 'el'
+                      ? 'Προσωρινό Επίπεδο'
+                      : locale === 'fr'
+                        ? 'Calque Éphémère'
+                        : 'Geçici Katman'}
+              </span>
             </button>
 
             <button
@@ -656,8 +685,8 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
               >
                 <span>
                   {lastOutcome.evidence.evaluationMode === 'daemon_verified'
-                    ? 'DOĞRULAMA MODU: CANLI İSTASYON (CARBON)'
-                    : 'DOĞRULAMA MODU: YEREL ÇEVRİMDIŞI KURAL DEĞERLENDİRMESİ'}
+                    ? (locale === 'tr' ? 'DOĞRULAMA MODU: CANLI İSTASYON (CARBON)' : 'VERIFICATION MODE: LIVE STATION (CARBON)')
+                    : (locale === 'tr' ? 'DOĞRULAMA MODU: YEREL ÇEVRİMDIŞI KURAL DEĞERLENDİRMESİ' : 'VERIFICATION MODE: LOCAL OFFLINE RULE EVALUATION')}
                 </span>
                 {lastOutcome.evidence.daemonInvariants && (
                   <span>{lastOutcome.evidence.daemonInvariants.summaryText}</span>

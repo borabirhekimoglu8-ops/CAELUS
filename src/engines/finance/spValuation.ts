@@ -4,7 +4,7 @@
  */
 
 export const SP_VALUATION_NOTE_TR =
-  'Yeni inşa eşdeğer bedeli, yaş amortisman eğrisi, hurda fiyatı ve charter oranları CAELUS değerleme varsayımlarıdır — broker değerlemesi yerine geçmez.';
+  'Newbuild equivalent price, age depreciation curve, scrap price, and charter rates are CAELUS valuation assumptions — not a substitute for an independent broker valuation.';
 
 export interface SpValuationInput {
   /** Yeni inşa eşdeğer değeri (€) */

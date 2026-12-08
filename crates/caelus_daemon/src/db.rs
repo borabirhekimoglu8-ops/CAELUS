@@ -10,6 +10,24 @@ use std::sync::{Mutex, MutexGuard};
 
 const INIT_SQL: &str = include_str!("../../../db/migrations/0001_caelus_world_init.sql");
 
+const V7_AUTONOMOUS_MIND_SQL: &str = "
+CREATE TABLE IF NOT EXISTS caelus_v7_continual_memory (
+    vessel_id TEXT PRIMARY KEY,
+    corridor_id TEXT NOT NULL,
+    observation_count INTEGER NOT NULL,
+    payload_json TEXT NOT NULL,
+    sha256_hex TEXT NOT NULL,
+    updated_at_utc TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS caelus_v7_promoted_skills (
+    strategy_id TEXT PRIMARY KEY,
+    wasm_sha256 TEXT NOT NULL,
+    utility_usd REAL NOT NULL,
+    payload_json TEXT NOT NULL,
+    promoted_at_utc TEXT NOT NULL
+);
+";
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct VaultIngestRequest {
     pub entity_id: String,
@@ -53,6 +71,8 @@ impl WorldDb {
             .map_err(|e| format!("SQLite strict agencies/SOF migration failed: {e}"))?;
         conn.execute_batch(AUX_INGESTION_META_SQL)
             .map_err(|e| format!("SQLite aux ingestion migration failed: {e}"))?;
+        conn.execute_batch(V7_AUTONOMOUS_MIND_SQL)
+            .map_err(|e| format!("SQLite v7 autonomous mind migration failed: {e}"))?;
         Ok(Self {
             conn: Mutex::new(conn),
         })
@@ -286,5 +306,116 @@ impl WorldDb {
         let Ok(conn) = self.conn.lock() else { return 0 };
         conn.query_row("SELECT COUNT(*) FROM provenance_records", [], |r| r.get(0))
             .unwrap_or(0)
+    }
+
+    /// Atomically persists a vessel's continual online calibration posterior into SQLite WAL.
+    pub fn upsert_v7_continual_learning(
+        &self,
+        rec: &caelus_assistant::v7_autonomous_mind::VesselContinualLearningRecord,
+    ) -> Result<(), String> {
+        let payload =
+            serde_json::to_string(rec).map_err(|e| format!("V7_CONTINUAL_JSON_ERR: {e}"))?;
+        let mut hasher = Sha256::new();
+        hasher.update(payload.as_bytes());
+        let sha_hex = hex::encode(hasher.finalize());
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| "DB mutex poisoned".to_string())?;
+        conn.execute(
+            "INSERT OR REPLACE INTO caelus_v7_continual_memory (
+                vessel_id, corridor_id, observation_count, payload_json, sha256_hex, updated_at_utc
+             ) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                rec.vessel_id,
+                rec.corridor_id,
+                rec.observation_count as i64,
+                payload,
+                sha_hex,
+                rec.updated_at_utc
+            ],
+        )
+        .map_err(|e| format!("V7_CONTINUAL_SQLITE_ERR: {e}"))?;
+        Ok(())
+    }
+
+    /// Loads all persisted vessel continual-learning posteriors across daemon restarts.
+    pub fn load_all_v7_continual_learning(
+        &self,
+    ) -> Vec<caelus_assistant::v7_autonomous_mind::VesselContinualLearningRecord> {
+        let Ok(conn) = self.conn.lock() else {
+            return Vec::new();
+        };
+        let Ok(mut stmt) = conn
+            .prepare("SELECT payload_json FROM caelus_v7_continual_memory ORDER BY vessel_id ASC")
+        else {
+            return Vec::new();
+        };
+        let Ok(rows) = stmt.query_map([], |r| r.get::<_, String>(0)) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for raw in rows.flatten() {
+            if let Ok(rec) = serde_json::from_str::<
+                caelus_assistant::v7_autonomous_mind::VesselContinualLearningRecord,
+            >(&raw)
+            {
+                out.push(rec);
+            }
+        }
+        out
+    }
+
+    /// Persists a formally verified, PQC-signed promoted strategy skill into SQLite WAL.
+    pub fn upsert_v7_promoted_skill(
+        &self,
+        rec: &caelus_assistant::v7_autonomous_mind::PromotedVerifiedSkillRecord,
+    ) -> Result<(), String> {
+        let payload = serde_json::to_string(rec).map_err(|e| format!("V7_SKILL_JSON_ERR: {e}"))?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| "DB mutex poisoned".to_string())?;
+        conn.execute(
+            "INSERT OR REPLACE INTO caelus_v7_promoted_skills (
+                strategy_id, wasm_sha256, utility_usd, payload_json, promoted_at_utc
+             ) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                rec.strategy_id,
+                rec.wasm_sha256,
+                rec.blind_mean_net_utility_usd,
+                payload,
+                rec.promoted_at_utc
+            ],
+        )
+        .map_err(|e| format!("V7_SKILL_SQLITE_ERR: {e}"))?;
+        Ok(())
+    }
+
+    /// Loads all formally verified promoted strategy skills across daemon restarts.
+    pub fn load_all_v7_promoted_skills(
+        &self,
+    ) -> Vec<caelus_assistant::v7_autonomous_mind::PromotedVerifiedSkillRecord> {
+        let Ok(conn) = self.conn.lock() else {
+            return Vec::new();
+        };
+        let Ok(mut stmt) = conn.prepare(
+            "SELECT payload_json FROM caelus_v7_promoted_skills ORDER BY promoted_at_utc ASC",
+        ) else {
+            return Vec::new();
+        };
+        let Ok(rows) = stmt.query_map([], |r| r.get::<_, String>(0)) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for raw in rows.flatten() {
+            if let Ok(rec) = serde_json::from_str::<
+                caelus_assistant::v7_autonomous_mind::PromotedVerifiedSkillRecord,
+            >(&raw)
+            {
+                out.push(rec);
+            }
+        }
+        out
     }
 }

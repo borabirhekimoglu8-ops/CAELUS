@@ -1,12 +1,12 @@
 import React from 'react';
-import { translate, type CaelusLocale } from '../../i18n';
+import { translate, pickLocaleText, type CaelusLocale } from '../../i18n';
 
 function detectActiveLocale(): CaelusLocale {
   if (typeof document !== 'undefined') {
     const raw = (document.documentElement.lang || '').slice(0, 2).toLowerCase();
     if (raw === 'en' || raw === 'el' || raw === 'fr' || raw === 'tr') return raw;
   }
-  return 'tr';
+  return 'en';
 }
 
 interface CaelusErrorBoundaryProps {
@@ -38,7 +38,7 @@ export class CaelusErrorBoundary extends React.Component<
   }
 
   static getDerivedStateFromError(error: unknown): CaelusErrorBoundaryState {
-    const message = error instanceof Error ? error.message : String(error ?? 'Bilinmeyen hata');
+    const message = error instanceof Error ? error.message : String(error ?? 'Unknown error');
     return {
       hasError: true,
       errorMessage: message,
@@ -68,6 +68,7 @@ export class CaelusErrorBoundary extends React.Component<
       return this.props.children;
     }
 
+    const activeLoc = detectActiveLocale();
     return (
       <div
         role="alert"
@@ -98,12 +99,33 @@ export class CaelusErrorBoundary extends React.Component<
           }}
         >
           <div style={{ fontSize: '15px', fontWeight: 700, color: '#F8FAFC' }}>
-            {this.props.fallbackTitle ?? 'Modül Yüklenirken Bir Sorun Oluştu'}
+            {this.props.fallbackTitle ??
+              pickLocaleText(
+                {
+                  tr: 'Modül Yüklenirken Bir Sorun Oluştu',
+                  en: 'An Error Occurred Loading Module',
+                  el: 'Σφάλμα φόρτωσης ενότητας',
+                  fr: 'Erreur lors du chargement du module',
+                },
+                activeLoc
+              )}
           </div>
           <div style={{ fontSize: '12.5px', color: '#CBD5E1', lineHeight: 1.5 }}>
             {this.state.isChunkError
-              ? 'Yeni sürüm yayınlanmış olabilir veya modül paketi yüklenemedi. Sayfayı yenileyerek güncel paketi yükleyebilirsiniz.'
-              : 'Bu görünüm güvenli şekilde izole edildi. Ana ekrana dönebilir veya sayfayı yenileyebilirsiniz.'}
+              ? pickLocaleText(
+                  {
+                    tr: 'Yeni sürüm yayınlanmış olabilir veya modül paketi yüklenemedi. Sayfayı yenileyerek güncel paketi yükleyebilirsiniz.',
+                    en: 'A new version may have been deployed or the module bundle failed to load. Reload the page to fetch the latest bundle.',
+                  },
+                  activeLoc
+                )
+              : pickLocaleText(
+                  {
+                    tr: 'Bu görünüm güvenli şekilde izole edildi. Ana ekrana dönebilir veya sayfayı yenileyebilirsiniz.',
+                    en: 'This view was safely isolated. You can return to the home screen or reload the page.',
+                  },
+                  activeLoc
+                )}
           </div>
           {this.state.errorMessage && (
             <pre

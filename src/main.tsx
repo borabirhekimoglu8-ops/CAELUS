@@ -9,7 +9,7 @@ import './styles/ui.css';
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <CaelusErrorBoundary
-      fallbackTitle="CAELUS OS Başlatma Koruması"
+      fallbackTitle="CAELUS OS Startup Guard"
       onResetToHome={() => {
         if (typeof window !== 'undefined' && window.location.pathname !== '/') {
           window.history.replaceState(null, '', '/');

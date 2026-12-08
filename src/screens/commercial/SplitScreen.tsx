@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { useI18n } from '../../i18n';
+import { pickLocaleText, useI18n, type CaelusLocale } from '../../i18n';
 import { useCaelus } from '../../platform/CaelusContext';
 import type { CalcEvidence } from '../../platform/types';
 import {
@@ -10,9 +10,6 @@ import {
   ScreenRoot,
   Section,
   SelectField,
-  fmtEur,
-  fmtNum,
-  fmtSignedEur,
 } from '../../ui/primitives';
 import {
   SCENARIO_PRESETS,
@@ -22,33 +19,51 @@ import {
   type ScenarioPreset,
   type WhatIfResult,
 } from '../../engines/commercial/whatif';
+import {
+  fmtLocaleEur,
+  fmtLocaleNum,
+  fmtLocalePct,
+  fmtLocaleSignedEur,
+  localizeCompareRow,
+  localizeWhatIfPreset,
+} from '../screenLocale';
 import { calcProv, whatIfBaseFrom, whatIfInputFrom } from './shared';
 
-const fmtVal = (row: CompareRow, v: number): string =>
-  row.key === 'dailyNetMarginEur'
-    ? fmtSignedEur(v)
+const fmtVal = (row: CompareRow, v: number, locale?: CaelusLocale): string => {
+  const unit = localizeCompareRow(row, locale).unit;
+  return row.key === 'dailyNetMarginEur'
+    ? fmtLocaleSignedEur(v, locale)
     : row.key === 'breakevenLoadFactorPct'
-      ? `%${fmtNum(v, 1)}`
-      : `${fmtNum(v, 0)} ${row.unitTr}`;
+      ? fmtLocalePct(v, 1, locale)
+      : `${fmtLocaleNum(v, 0, locale)} ${unit}`;
+};
 
-const fmtDelta = (row: CompareRow): string => {
+const fmtDelta = (row: CompareRow, locale?: CaelusLocale): string => {
   const sign = row.delta > 0 ? '+' : row.delta < 0 ? '−' : '';
   const abs = Math.abs(row.delta);
+  const unit = localizeCompareRow(row, locale).unit;
+  const ptsUnit = pickLocaleText({ tr: 'puan', en: 'pts', el: 'μον.', fr: 'pts' }, locale);
   const body =
     row.key === 'dailyNetMarginEur'
-      ? `${fmtNum(abs, 0)} €`
+      ? `${fmtLocaleNum(abs, 0, locale)} €`
       : row.key === 'breakevenLoadFactorPct'
-        ? `${fmtNum(abs, 1)} puan`
-        : `${fmtNum(abs, 0)} ${row.unitTr}`;
+        ? `${fmtLocaleNum(abs, 1, locale)} ${ptsUnit}`
+        : `${fmtLocaleNum(abs, 0, locale)} ${unit}`;
   return `${sign}${body}`;
 };
 
-export function scenarioInputText(r: WhatIfResult): string {
-  return `yakıt ${fmtNum(r.input.fuelPriceEurPerTon, 0)} €/ton · doluluk %${fmtNum(r.input.loadFactorPct, 0)} · hız ${fmtNum(r.input.speedKnots, 1)} kn · rüzgâr ${fmtNum(r.input.windKnots, 0)} kn`;
+export function scenarioInputText(r: WhatIfResult, locale?: CaelusLocale): string {
+  return pickLocaleText(
+    {
+      tr: `yakıt ${fmtLocaleNum(r.input.fuelPriceEurPerTon, 0, 'tr')} €/ton · doluluk ${fmtLocalePct(r.input.loadFactorPct, 0, 'tr')} · hız ${fmtLocaleNum(r.input.speedKnots, 1, 'tr')} kn · rüzgâr ${fmtLocaleNum(r.input.windKnots, 0, 'tr')} kn`,
+      en: `fuel ${fmtLocaleNum(r.input.fuelPriceEurPerTon, 0, 'en')} €/t · load ${fmtLocalePct(r.input.loadFactorPct, 0, 'en')} · speed ${fmtLocaleNum(r.input.speedKnots, 1, 'en')} kn · wind ${fmtLocaleNum(r.input.windKnots, 0, 'en')} kn`,
+    },
+    locale
+  );
 }
 
 export const SplitScreen: React.FC = () => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const ctx = useCaelus();
   const base = useMemo(() => whatIfBaseFrom(ctx), [ctx]);
   const cur = whatIfInputFrom(ctx);
@@ -56,6 +71,8 @@ export const SplitScreen: React.FC = () => {
   const [bId, setB] = useState<ScenarioPreset['id']>('harsh_meltem');
   const presetA = SCENARIO_PRESETS.find((p) => p.id === aId) ?? SCENARIO_PRESETS[0];
   const presetB = SCENARIO_PRESETS.find((p) => p.id === bId) ?? SCENARIO_PRESETS[0];
+  const locA = localizeWhatIfPreset(presetA.id, locale);
+  const locB = localizeWhatIfPreset(presetB.id, locale);
 
   const { ra, rb, cmp } = useMemo(() => {
     const a = computeWhatIf(base, presetA.apply(cur));
@@ -64,40 +81,100 @@ export const SplitScreen: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [base, presetA, presetB, cur.fuelPriceEurPerTon, cur.loadFactorPct, cur.speedKnots, cur.windKnots]);
 
-  const prov = calcProv(ctx, 'CAELUS senaryo kıyaslaması (A/B)');
-  const options = SCENARIO_PRESETS.map((p) => ({ value: p.id, labelTr: p.nameTr }));
-  const evidenceFor = (row: CompareRow): CalcEvidence => ({
-    titleTr: `${row.labelTr} — A/B kıyası`,
-    formulaTr: 'Δ = B senaryosu − A senaryosu · Daha iyi olan, ölçütün yönüne göre belirlenir',
-    inputs: [
-      { labelTr: `A (${presetA.nameTr})`, value: scenarioInputText(ra) },
-      { labelTr: `B (${presetB.nameTr})`, value: scenarioInputText(rb) },
-      { labelTr: 'A değeri', value: fmtVal(row, row.a) },
-      { labelTr: 'B değeri', value: fmtVal(row, row.b) },
-    ],
-    resultLabelTr: 'Fark (B − A)',
-    resultValue: fmtDelta(row),
-    basisTr: row.higherIsBetter ? 'Bu ölçütte yüksek değer iyidir.' : 'Bu ölçütte düşük değer iyidir.',
-  });
+  const prov = calcProv(
+    ctx,
+    pickLocaleText(
+      { tr: 'CAELUS senaryo kıyaslaması (A/B)', en: 'CAELUS scenario comparison (A/B)' },
+      locale
+    )
+  );
+  const options = SCENARIO_PRESETS.map((p) => ({
+    value: p.id,
+    labelTr: localizeWhatIfPreset(p.id, locale).name,
+  }));
+  const evidenceFor = (row: CompareRow): CalcEvidence => {
+    const rowLabel = localizeCompareRow(row, locale).label;
+    return {
+      titleTr: pickLocaleText(
+        { tr: `${rowLabel} — A/B kıyası`, en: `${rowLabel} — A/B comparison` },
+        locale
+      ),
+      formulaTr: pickLocaleText(
+        {
+          tr: 'Δ = B senaryosu − A senaryosu · Daha iyi olan, ölçütün yönüne göre belirlenir',
+          en: 'Δ = Scenario B − Scenario A · Winner determined by metric optimization direction',
+        },
+        locale
+      ),
+      inputs: [
+        { labelTr: `A (${locA.name})`, value: scenarioInputText(ra, locale) },
+        { labelTr: `B (${locB.name})`, value: scenarioInputText(rb, locale) },
+        { labelTr: pickLocaleText({ tr: 'A değeri', en: 'Value A' }, locale), value: fmtVal(row, row.a, locale) },
+        { labelTr: pickLocaleText({ tr: 'B değeri', en: 'Value B' }, locale), value: fmtVal(row, row.b, locale) },
+      ],
+      resultLabelTr: pickLocaleText({ tr: 'Fark (B − A)', en: 'Delta (B − A)' }, locale),
+      resultValue: fmtDelta(row, locale),
+      basisTr: row.higherIsBetter
+        ? pickLocaleText(
+            { tr: 'Bu ölçütte yüksek değer iyidir.', en: 'Higher values are better for this metric.' },
+            locale
+          )
+        : pickLocaleText(
+            { tr: 'Bu ölçütte düşük değer iyidir.', en: 'Lower values are better for this metric.' },
+            locale
+          ),
+    };
+  };
 
   const bestText =
     cmp.best === 'tie'
-      ? 'İki senaryo günlük net marjda aynı.'
-      : `${cmp.best === 'A' ? 'A' : 'B'} senaryosu günlük ${fmtEur(Math.abs(cmp.marginDeltaEur))} daha kârlı.`;
+      ? pickLocaleText(
+          {
+            tr: 'İki senaryo günlük net marjda aynı.',
+            en: 'Both scenarios produce the same daily net margin.',
+          },
+          locale
+        )
+      : pickLocaleText(
+          {
+            tr: `${cmp.best === 'A' ? 'A' : 'B'} senaryosu günlük ${fmtLocaleEur(Math.abs(cmp.marginDeltaEur), 'tr')} daha kârlı.`,
+            en: `Scenario ${cmp.best === 'A' ? 'A' : 'B'} outperforms by ${fmtLocaleEur(Math.abs(cmp.marginDeltaEur), 'en')} per day.`,
+          },
+          locale
+        );
 
   return (
     <ScreenRoot testId="screen-split">
-      <Section title={t('screens.split.title')} subtitle="Mevcut kaydırıcı değerlerinden türeyen hazır senaryoları yan yana koyun.">
+      <Section
+        title={t('screens.split.title')}
+        subtitle={pickLocaleText(
+          {
+            tr: 'Mevcut kaydırıcı değerlerinden türeyen hazır senaryoları yan yana koyun.',
+            en: 'Compare preset stress scenarios side by side from current slider baselines.',
+          },
+          locale
+        )}
+      >
         <div className="cm-grid2">
           <div className="cm-split-col">
             <h4>{t('screens.split.scenarioA')}</h4>
-            <SelectField label="A senaryosu" value={aId} options={options} onChange={(v) => setA(v as ScenarioPreset['id'])} />
-            <span className="cx-note">{presetA.descriptionTr}</span>
+            <SelectField
+              label={pickLocaleText({ tr: 'A senaryosu', en: 'Scenario A' }, locale)}
+              value={aId}
+              options={options}
+              onChange={(v) => setA(v as ScenarioPreset['id'])}
+            />
+            <span className="cx-note">{locA.description}</span>
           </div>
           <div className="cm-split-col">
             <h4>{t('screens.split.scenarioB')}</h4>
-            <SelectField label="B senaryosu" value={bId} options={options} onChange={(v) => setB(v as ScenarioPreset['id'])} />
-            <span className="cx-note">{presetB.descriptionTr}</span>
+            <SelectField
+              label={pickLocaleText({ tr: 'B senaryosu', en: 'Scenario B' }, locale)}
+              value={bId}
+              options={options}
+              onChange={(v) => setB(v as ScenarioPreset['id'])}
+            />
+            <span className="cx-note">{locB.description}</span>
           </div>
         </div>
       </Section>
@@ -113,9 +190,26 @@ export const SplitScreen: React.FC = () => {
           rowProvenance={() => prov}
           rowEvidence={evidenceFor}
           columns={[
-            { key: 'l', headerTr: 'Ölçüt', widthPct: 28, render: (r) => r.labelTr },
-            { key: 'a', headerTr: 'A', numeric: true, widthPct: 24, render: (r) => fmtVal(r, r.a) },
-            { key: 'b', headerTr: 'B', numeric: true, widthPct: 24, render: (r) => fmtVal(r, r.b) },
+            {
+              key: 'l',
+              headerTr: pickLocaleText({ tr: 'Ölçüt', en: 'Metric' }, locale),
+              widthPct: 28,
+              render: (r) => localizeCompareRow(r, locale).label,
+            },
+            {
+              key: 'a',
+              headerTr: 'A',
+              numeric: true,
+              widthPct: 24,
+              render: (r) => fmtVal(r, r.a, locale),
+            },
+            {
+              key: 'b',
+              headerTr: 'B',
+              numeric: true,
+              widthPct: 24,
+              render: (r) => fmtVal(r, r.b, locale),
+            },
             {
               key: 'd',
               headerTr: 'Δ (B−A)',
@@ -123,29 +217,51 @@ export const SplitScreen: React.FC = () => {
               widthPct: 24,
               render: (r) => (
                 <>
-                  {fmtDelta(r)}
-                  <span className="cm-sub-line">{r.better === 'tie' ? 'Eşit' : `${r.better} daha iyi`}</span>
+                  {fmtDelta(r, locale)}
+                  <span className="cm-sub-line">
+                    {r.better === 'tie'
+                      ? pickLocaleText({ tr: 'Eşit', en: 'Tie' }, locale)
+                      : pickLocaleText(
+                          { tr: `${r.better} daha iyi`, en: `${r.better} better` },
+                          locale
+                        )}
+                  </span>
                 </>
               ),
             },
           ]}
         />
         <div className="cx-row">
-          <Pill tone="info">{t('screens.split.prefixA')} {presetA.nameTr}</Pill>
-          <Pill tone="info">{t('screens.split.prefixB')} {presetB.nameTr}</Pill>
+          <Pill tone="info">{`${t('screens.split.prefixA')} ${locA.name}`}</Pill>
+          <Pill tone="info">{`${t('screens.split.prefixB')} ${locB.name}`}</Pill>
         </div>
         <FreshnessBadge
           provenance={prov}
           evidence={{
-            titleTr: 'Kıyaslama özeti',
-            formulaTr: 'Günlük net marj farkı = B − A',
+            titleTr: pickLocaleText({ tr: 'Kıyaslama özeti', en: 'Comparison summary' }, locale),
+            formulaTr: pickLocaleText(
+              { tr: 'Günlük net marj farkı = B − A', en: 'Daily net margin delta = B − A' },
+              locale
+            ),
             inputs: [
-              { labelTr: 'A günlük net marj', value: fmtSignedEur(ra.dailyNetMarginEur) },
-              { labelTr: 'B günlük net marj', value: fmtSignedEur(rb.dailyNetMarginEur) },
+              {
+                labelTr: pickLocaleText({ tr: 'A günlük net marj', en: 'A daily net margin' }, locale),
+                value: fmtLocaleSignedEur(ra.dailyNetMarginEur, locale),
+              },
+              {
+                labelTr: pickLocaleText({ tr: 'B günlük net marj', en: 'B daily net margin' }, locale),
+                value: fmtLocaleSignedEur(rb.dailyNetMarginEur, locale),
+              },
             ],
-            resultLabelTr: 'Fark',
-            resultValue: fmtSignedEur(cmp.marginDeltaEur),
-            basisTr: 'Her iki senaryo aynı gemi, rota ve bilet varsayımlarıyla hesaplanır.',
+            resultLabelTr: pickLocaleText({ tr: 'Fark', en: 'Delta' }, locale),
+            resultValue: fmtLocaleSignedEur(cmp.marginDeltaEur, locale),
+            basisTr: pickLocaleText(
+              {
+                tr: 'Her iki senaryo aynı gemi, rota ve bilet varsayımlarıyla hesaplanır.',
+                en: 'Both scenarios are evaluated under identical vessel, route, and fare assumptions.',
+              },
+              locale
+            ),
           }}
         />
       </div>

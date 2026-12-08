@@ -26,7 +26,7 @@ function ensureWorker(): Worker | null {
         if (!entry) return;
         pendingCallbacks.delete(id);
         if (ok) entry.resolve(result);
-        else entry.reject(new Error(error || 'Çözücü hatası'));
+        else entry.reject(new Error(error || 'Solver error'));
       };
     } catch {
       workerInstance = null;

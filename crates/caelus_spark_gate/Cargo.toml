@@ -4,10 +4,14 @@ version.workspace = true
 edition.workspace = true
 publish = false
 build = "build.rs"
-description = "CAELUS OS Formally Verified Ada SPARK 2014 Safety-Critical C-ABI Micro-Kernel (GNATprove Silver/Gold)"
+description = "CAELUS OS Formally Verified Ada SPARK 2014 Safety-Critical C-ABI Micro-Kernel (GNATprove Level 2: 6 Maritime Safety Gates)"
 
 [dependencies]
 serde.workspace = true
+
+[build-dependencies]
+hex.workspace = true
+sha2.workspace = true
 
 [lints.rust]
 unexpected_cfgs = { level = "warn", check-cfg = ['cfg(spark_ada_native)', 'cfg(kani)'] }

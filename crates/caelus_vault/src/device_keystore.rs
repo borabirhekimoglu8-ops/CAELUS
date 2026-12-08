@@ -18,6 +18,8 @@ pub struct DeviceKeystoreMaterial {
     pub master_secret: SecretBox<Vec<u8>>,
     pub argon2id_salt_16: [u8; 16],
     pub ed25519_seed_32: SecretBox<[u8; 32]>,
+    pub mlkem768_seed_64: SecretBox<[u8; 64]>,
+    pub x25519_seed_32: SecretBox<[u8; 32]>,
     pub session_bearer_token: SecretBox<String>,
     pub session_token_path: PathBuf,
 }
@@ -195,24 +197,47 @@ pub fn load_or_init_device_keystore(data_dir: &Path) -> Result<DeviceKeystoreMat
         _ => load_or_generate_csprng_bytes::<32>(&keystore_dir.join("ed25519_signing.seed"))?,
     };
 
-    let token_str = match std::env::var("CAELUS_SESSION_TOKEN") {
-        Ok(tok) if tok.trim().len() >= 32 => tok.trim().to_string(),
-        _ => {
-            let mut rand_tok = Zeroizing::new([0u8; 32]);
-            OsRng
-                .try_fill_bytes(&mut rand_tok[..])
-                .map_err(|_| "OS CSPRNG failed generating session token".to_string())?;
-            hex::encode(&rand_tok[..])
-        }
-    };
+    let mlkem768_seed =
+        load_or_generate_csprng_bytes::<64>(&keystore_dir.join("mlkem768_kem.seed"))?;
+    let x25519_seed = load_or_generate_csprng_bytes::<32>(&keystore_dir.join("x25519_kem.seed"))?;
 
     let session_token_path = data_dir.join("daemon_session.token");
-    write_restricted_secret_file(&session_token_path, token_str.as_bytes())?;
+    let token_str = match std::env::var("CAELUS_SESSION_TOKEN") {
+        Ok(tok) if tok.trim().len() >= 32 => {
+            let trimmed = tok.trim().to_string();
+            write_restricted_secret_file(&session_token_path, trimmed.as_bytes())?;
+            trimmed
+        }
+        _ => {
+            let existing = if session_token_path.is_file() {
+                fs::read_to_string(&session_token_path)
+                    .ok()
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| s.len() >= 32 && s.bytes().all(|b| b.is_ascii_hexdigit()))
+            } else {
+                None
+            };
+            if let Some(reused) = existing {
+                let _ = restrict_file_permissions(&session_token_path);
+                reused
+            } else {
+                let mut rand_tok = Zeroizing::new([0u8; 32]);
+                OsRng
+                    .try_fill_bytes(&mut rand_tok[..])
+                    .map_err(|_| "OS CSPRNG failed generating session token".to_string())?;
+                let generated = hex::encode(&rand_tok[..]);
+                write_restricted_secret_file(&session_token_path, generated.as_bytes())?;
+                generated
+            }
+        }
+    };
 
     Ok(DeviceKeystoreMaterial {
         master_secret: SecretBox::new(Box::new(master_secret_vec)),
         argon2id_salt_16,
         ed25519_seed_32: SecretBox::new(Box::new(*ed25519_seed)),
+        mlkem768_seed_64: SecretBox::new(Box::new(*mlkem768_seed)),
+        x25519_seed_32: SecretBox::new(Box::new(*x25519_seed)),
         session_bearer_token: SecretBox::new(Box::new(token_str)),
         session_token_path,
     })

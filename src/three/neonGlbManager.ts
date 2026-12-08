@@ -718,12 +718,13 @@ class NeonGlbAssetManager {
       this.evictIfNeeded();
       return entry;
     } catch {
+      const fallbackBadge = 'FALLBACK SILHOUETTE';
       const fallback = createSafeSilhouetteFallbackGroup(
         classKey,
         dimensions?.loaMeters ?? 120,
         dimensions?.beamMeters ?? 20,
         dimensions?.draftMeters ?? 5.5,
-        'YEDEK SİLUET'
+        fallbackBadge
       );
       const est = estimateObject3DGpuBytes(fallback);
       const entry: NeonGlbCacheEntry = {
@@ -743,7 +744,7 @@ class NeonGlbAssetManager {
           budgetCompliant: est.triangles <= maxTriangleBudgetForClass(classKey) && est.maxTextureDim <= MAX_TEXTURE_RESOLUTION_PX,
           estimatedGpuBytes: est.bytes,
           isFallbackSilhouette: true,
-          fallbackBadgeText: 'YEDEK SİLUET',
+          fallbackBadgeText: fallbackBadge,
         },
         lastAccessMs: Date.now(),
       };

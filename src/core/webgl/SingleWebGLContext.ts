@@ -6,7 +6,7 @@ export class SingleWebGLViolationError extends Error {
 
   constructor(activeOwner: string, attemptedOwner: string) {
     super(
-      `Tekil WebGL Bütçe İhlali (WebGLRenderer === 1): "${activeOwner}" aktifken ikinci bir "${attemptedOwner}" bağlamı açılamaz.`
+      `Single WebGL Budget Violation (WebGLRenderer === 1): Cannot open second context "${attemptedOwner}" while "${activeOwner}" is active.`
     );
     this.name = 'SingleWebGLViolationError';
     this.activeOwner = activeOwner;

@@ -182,6 +182,64 @@
         "el-GR": "ΑΠΟΡΡΙΨΗ ΨΗΦΙΟΥ ΕΛΕΓΧΟΥ IMO ADA SPARK ({ $imo_candidate }): Η επαλήθευση modulo-10 απέτυχε.",
         "fr-FR": "REJET CHIFFRE DE CONTRÔLE OMI ADA SPARK ({ $imo_candidate }) : Échec de la vérification modulo-10."
       }
+    },
+    "diag-spark-stcw-rest-rejected": {
+      "defaultSeverity": "FAIL_CLOSED_HALT",
+      "params": {
+        "rest_24h_tenths": "u32",
+        "rest_7d_tenths": "u32",
+        "longest_rest_tenths": "u32",
+        "rest_periods_24h": "u32"
+      },
+      "fluent": {
+        "tr-TR": "ADA SPARK STCW/MLC DİNLENME REDDİ: 24 saatte { $rest_24h_tenths } onda-saat (>=100), 7 günde { $rest_7d_tenths } onda-saat (>=770), en uzun blok { $longest_rest_tenths } (>=60), bölünme { $rest_periods_24h } (1..2).",
+        "en-US": "ADA SPARK STCW/MLC REST HOURS REJECTED: 24h rest { $rest_24h_tenths } tenths-hr (>=100), 7d rest { $rest_7d_tenths } tenths-hr (>=770), longest block { $longest_rest_tenths } (>=60), periods { $rest_periods_24h } (1..2).",
+        "el-GR": "ΑΠΟΡΡΙΨΗ ΩΡΩΝ ΑΝΑΠΑΥΣΗΣ STCW/MLC ADA SPARK: 24ωρο { $rest_24h_tenths } (>=100), 7ήμερο { $rest_7d_tenths } (>=770), μέγιστη περίοδος { $longest_rest_tenths } (>=60), περίοδοι { $rest_periods_24h } (1..2).",
+        "fr-FR": "REJET HEURES DE REPOS STCW/MLC ADA SPARK : repos 24h { $rest_24h_tenths } (>=100), 7j { $rest_7d_tenths } (>=770), bloc max { $longest_rest_tenths } (>=60), périodes { $rest_periods_24h } (1..2)."
+      }
+    },
+    "diag-spark-sanction-lock-active": {
+      "defaultSeverity": "FAIL_CLOSED_HALT",
+      "params": {
+        "vessel_imo": "u32",
+        "sanction_flags_mask": "u32",
+        "ais_gap_minutes": "u32"
+      },
+      "fluent": {
+        "tr-TR": "ADA SPARK YAPTIRIM VE KARANLIK FİLO KİLİDİ (IMO { $vessel_imo }): OFAC/EU/UN/UK/STS bayrak maskesi { $sanction_flags_mask }, AIS kesintisi { $ais_gap_minutes } dk. İşlem kilitlendi.",
+        "en-US": "ADA SPARK SANCTIONS & DARK-FLEET LOCK (IMO { $vessel_imo }): OFAC/EU/UN/UK/STS mask { $sanction_flags_mask }, AIS blackout { $ais_gap_minutes } min. Operation locked.",
+        "el-GR": "ΚΛΕΙΔΩΜΑ ΚΥΡΩΣΕΩΝ ΚΑΙ ΣΚΟΤΕΙΝΟΥ ΣΤΟΛΟΥ ADA SPARK (IMO { $vessel_imo }): Μάσκα OFAC/EU/UN/UK/STS { $sanction_flags_mask }, κενό AIS { $ais_gap_minutes } λεπτά.",
+        "fr-FR": "VERROUILLAGE SANCTIONS ET FLOTTE FANTÔME ADA SPARK (IMO { $vessel_imo }) : masque OFAC/EU/UN/UK/STS { $sanction_flags_mask }, coupure AIS { $ais_gap_minutes } min."
+      }
+    },
+    "diag-spark-weather-wave-rejected": {
+      "defaultSeverity": "FAIL_CLOSED_HALT",
+      "params": {
+        "hs_mm": "u32",
+        "max_hs_mm": "u32",
+        "wind_ckn": "u32",
+        "max_wind_ckn": "u32"
+      },
+      "fluent": {
+        "tr-TR": "ADA SPARK HAVA VE DALGA SINIRI REDDİ: Anlamlı dalga Hs { $hs_mm } mm (azami { $max_hs_mm } mm) veya rüzgar { $wind_ckn } ckn (azami { $max_wind_ckn } ckn) aşıldı.",
+        "en-US": "ADA SPARK WEATHER & WAVE LIMIT REJECTED: Significant wave height Hs { $hs_mm } mm (max { $max_hs_mm } mm) or wind { $wind_ckn } ckn (max { $max_wind_ckn } ckn) exceeded.",
+        "el-GR": "ΑΠΟΡΡΙΨΗ ΟΡΙΟΥ ΚΥΜΑΤΙΣΜΟΥ ΚΑΙ ΑΝΕΜΟΥ ADA SPARK: Σημαντικό ύψος κύματος Hs { $hs_mm } mm (μέγ. { $max_hs_mm } mm) ή άνεμος { $wind_ckn } ckn (μέγ. { $max_wind_ckn } ckn).",
+        "fr-FR": "REJET LIMITE MÉTÉO ET HOULE ADA SPARK : Hauteur significative Hs { $hs_mm } mm (max { $max_hs_mm } mm) ou vent { $wind_ckn } ckn (max { $max_wind_ckn } ckn) dépassé."
+      }
+    },
+    "diag-dual-kernel-discrepancy": {
+      "defaultSeverity": "FAIL_CLOSED_HALT",
+      "params": {
+        "gate_name": "string",
+        "spark_verdict": "bool",
+        "lean4_verdict": "bool"
+      },
+      "fluent": {
+        "tr-TR": "ÇİFT ÇEKİRDEK UYUŞMAZLIK KİLİDİ ({ $gate_name }): Ada SPARK ({ $spark_verdict }) ile Lean 4 KernelGate ({ $lean4_verdict }) kararları uyuşmuyor. Fail-closed BLOCK uygulandı.",
+        "en-US": "DUAL-KERNEL DISCREPANCY LOCK ({ $gate_name }): Ada SPARK ({ $spark_verdict }) and Lean 4 KernelGate ({ $lean4_verdict }) verdicts diverged. Fail-closed BLOCK enforced.",
+        "el-GR": "ΚΛΕΙΔΩΜΑ ΑΣΥΜΦΩΝΙΑΣ ΔΙΠΛΟΥ ΠΥΡΗΝΑ ({ $gate_name }): Ασυμφωνία μεταξύ Ada SPARK ({ $spark_verdict }) και Lean 4 KernelGate ({ $lean4_verdict }).",
+        "fr-FR": "VERROUILLAGE DIVERGENCE DOUBLE NOYAU ({ $gate_name }) : Divergence entre Ada SPARK ({ $spark_verdict }) et Lean 4 KernelGate ({ $lean4_verdict })."
+      }
     }
   }
 }

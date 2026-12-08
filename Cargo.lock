@@ -666,11 +666,16 @@ dependencies = [
  "caelus_core",
  "caelus_hybrid_db",
  "caelus_ingest",
+ "caelus_spark_gate",
+ "caelus_vault",
  "chrono",
+ "clarabel",
  "h3o",
  "hex",
  "proptest",
+ "reqwest",
  "rustc-hash",
+ "secrecy",
  "serde",
  "serde_json",
  "sha2",
@@ -716,6 +721,7 @@ dependencies = [
  "caelus_mcp_fleet",
  "caelus_spark_gate",
  "caelus_vault",
+ "caelus_vessel_harvester",
  "chrono",
  "futures-util",
  "h3o",
@@ -831,14 +837,17 @@ dependencies = [
 name = "caelus_mcp_connectors"
 version = "0.4.0"
 dependencies = [
+ "caelus_assistant",
  "caelus_core",
  "caelus_hybrid_db",
  "caelus_ingest",
  "caelus_spark_gate",
  "caelus_vault",
+ "caelus_vessel_harvester",
  "chrono",
  "hex",
  "rkyv",
+ "secrecy",
  "serde",
  "serde_json",
  "sha2",
@@ -898,7 +907,9 @@ dependencies = [
 name = "caelus_spark_gate"
 version = "0.4.0"
 dependencies = [
+ "hex",
  "serde",
+ "sha2",
 ]
 
 [[package]]
@@ -952,6 +963,25 @@ dependencies = [
  "serde_json",
  "sha2",
  "uuid",
+]
+
+[[package]]
+name = "caelus_vessel_harvester"
+version = "0.4.0"
+dependencies = [
+ "caelus_core",
+ "caelus_glb_forge",
+ "caelus_spark_gate",
+ "caelus_vault",
+ "chrono",
+ "hex",
+ "image",
+ "reqwest",
+ "secrecy",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

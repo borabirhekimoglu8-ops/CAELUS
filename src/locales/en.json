@@ -33,7 +33,7 @@
     "executive": "Executive Finance",
     "worldmonitor": "Global Straits & Maritime Monitor",
     "gbrain": "Corporate Memory & Documents",
-    "assistant": "Live Executive Assistant"
+    "assistant": "CAELUS Core"
   },
   "scene": {
     "map3d": "3D Map",
@@ -87,7 +87,7 @@
     "nextAlert": "Next"
   },
   "voice": {
-    "assistantTitle": "Dual-Brain Executive Assistant",
+    "assistantTitle": "CAELUS Core",
     "briefing90s": "90-Sec Executive Briefing",
     "listening": "Listening offline...",
     "offlineReady": "100% Offline Ready",
@@ -377,10 +377,10 @@
       "noFeeRecord": "No fee multiplier record exists in the CAELUS fee table for this society.",
       "sources": "Sources:",
       "title": "IACS Classification Societies",
-      "turkLoyduNote": "Türk Loydu became the 12th IACS member on 1 November 2023. RS (Russia) membership ceased on 11 March 2022 and is excluded from the active list. Founding years and headquarters are verified from institutional records.",
+      "turkLoyduNote": "Turk Loydu (TL) became the 12th IACS member on 1 November 2023. RS (Russia) membership ceased on 11 March 2022 and is excluded from the active list. Founding years and headquarters are verified from institutional records.",
       "orgsTitle": "Societies",
       "searchLabel": "Search (name, acronym, city, or country)",
-      "searchPlaceholder": "e.g. Japan, DNV, Türk",
+      "searchPlaceholder": "e.g. Japan, DNV, LR",
       "orgsShown": "Showing {{shown}} / {{total}} societies",
       "noOrgMatch": "No societies match the search.",
       "selectedOrgTitle": "Selected society"
@@ -740,7 +740,7 @@
     "intentIdCaps": "INTENT ID:",
     "citationNodesCaps": "CITATION NODES:",
     "ledgerSealSha256Caps": "LEDGER SEAL (SHA-256):",
-    "noSpatialCommandYet": "No spatial assistant command has been run yet. Enter a time or corridor command above to inspect decision verification status, citation nodes, and the SHA-256 audit seal.",
+    "noSpatialCommandYet": "No CAELUS Core spatial command has been run yet. Enter a time or corridor command above to inspect decision verification status, citation nodes, and the SHA-256 audit seal.",
     "unitMibDot": "MiB ·",
     "unitFps": "FPS",
     "addDocumentBtn": "Add Document (PDF/Word/Excel)",
@@ -763,7 +763,7 @@
     "offlineVoiceDeckLogAmp": "Offline Voice Deck & Event Logbook",
     "offlineVoiceDeckLogAnd": "Offline Voice Deck & Event Logbook",
     "proactiveWatchlistAlerts": "Proactive Corridor Watchlist Alerts",
-    "tacticalPhysicsLayers": "3D Physics & Geospatial Tactical Layers",
+    "tacticalPhysicsLayers": "3D Physics & Geospatial Operational Layers",
     "bridgeLightingModeAria": "Bridge Lighting Mode",
     "liveWindWaveFlow": "Live Wind & Wave Flow",
     "portDensityHeatmap": "Port Density Heatmap",

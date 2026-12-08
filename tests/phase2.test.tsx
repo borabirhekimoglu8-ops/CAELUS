@@ -55,7 +55,7 @@ describe('FAZ 2 — 4’lü Deterministik Çekirdek, Bilgi Defteri & Çevrimdı�
     });
 
     expect(stormBundle.safety.overallSafe).toBe(false);
-    expect(stormBundle.safety.verdictBadgeTr).toBe('Emniyet Sınırı Aşıldı');
+    expect(stormBundle.safety.verdictBadgeTr).toBe('Safety Limit Exceeded');
   });
 
   it('3. Yerel Bilgi Defteri @orama/orama araması yalnızca işaretli kaynakları tarar ve Clipper + MarkItDown çalışır', async () => {
@@ -67,9 +67,9 @@ describe('FAZ 2 — 4’lü Deterministik Çekirdek, Bilgi Defteri & Çevrimdı�
       content: s.markdownContent,
     }));
 
-    const hits = await searchCheckedNotebookDocsOrama(docs, 'kapıda vize biyometrik', 3);
+    const hits = await searchCheckedNotebookDocsOrama(docs, 'gate-visa biometric', 3);
     expect(hits.length).toBeGreaterThan(0);
-    expect(hits[0].title).toContain('Kapıda Vize');
+    expect(hits[0].title).toContain('Gate-Visa');
 
     // Obsidian Clipper duyuru yakalama testi
     const clipped = buildClipperMarkdownNote({
@@ -79,7 +79,7 @@ describe('FAZ 2 — 4’lü Deterministik Çekirdek, Bilgi Defteri & Çevrimdı�
       rawBody: '<h2>İskele Tahsisi</h2><p>Sabah 08:00 çıkışlarında 2 numaralı rıhtım kullanılacaktır.</p>',
       trustScore: 94,
     });
-    expect(clipped.markdownContent).toContain('guven_puani: 94');
+    expect(clipped.markdownContent).toContain('trust_score: 94');
     expect(clipped.markdownContent).toContain('## İskele Tahsisi');
 
     // MarkItDown HTML belge dönüştürme testi

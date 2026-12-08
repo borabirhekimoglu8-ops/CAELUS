@@ -1,5 +1,6 @@
 import { PolygonLayer } from './mapLayerDescriptor';
 import { pointInPolygon } from '../routing/maritimeSeaRouter';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 export interface MarineEcoSensitiveZone {
   id: string;
@@ -13,10 +14,10 @@ export interface MarineEcoSensitiveZone {
 export const GLOBAL_PSSA_AND_MAMMAL_ZONES: readonly MarineEcoSensitiveZone[] = [
   {
     id: 'pssa-bonifacio',
-    nameTr: 'Bonifacio Boğazı IMO Hassas Deniz Alanı (PSSA)',
+    nameTr: 'Strait of Bonifacio IMO Particularly Sensitive Sea Area (PSSA)',
     designation: 'IMO_PSSA',
     mandatoryMaxSpeedKnots: 10.0,
-    targetSpeciesTr: 'Akdeniz Uzun Balinası & Kıyı Ekosistemi',
+    targetSpeciesTr: 'Mediterranean Fin Whale & Coastal Ecosystem',
     polygonRing: [
       [8.85, 41.15],
       [9.55, 41.15],
@@ -27,10 +28,10 @@ export const GLOBAL_PSSA_AND_MAMMAL_ZONES: readonly MarineEcoSensitiveZone[] = [
   },
   {
     id: 'cetacean-pelagos',
-    nameTr: 'Pelagos Deniz Memelileri Koruma Alanı (Kuzeybatı Akdeniz)',
+    nameTr: 'Pelagos Sanctuary for Mediterranean Marine Mammals (NW Med)',
     designation: 'CETACEAN_SLOWDOWN_CORRIDOR',
     mandatoryMaxSpeedKnots: 12.0,
-    targetSpeciesTr: 'Uzun Balina & İspermeçet Balinası',
+    targetSpeciesTr: 'Fin Whale & Sperm Whale',
     polygonRing: [
       [6.1, 42.3],
       [10.2, 42.3],
@@ -41,10 +42,10 @@ export const GLOBAL_PSSA_AND_MAMMAL_ZONES: readonly MarineEcoSensitiveZone[] = [
   },
   {
     id: 'cetacean-hellenic-trench',
-    nameTr: 'Helen Çukuru İspermeçet Balinası Yavaşlama Koridoru',
+    nameTr: 'Hellenic Trench Sperm Whale Slowdown Corridor',
     designation: 'CETACEAN_SLOWDOWN_CORRIDOR',
     mandatoryMaxSpeedKnots: 10.0,
-    targetSpeciesTr: 'Doğu Akdeniz İspermeçet Balinası',
+    targetSpeciesTr: 'Eastern Mediterranean Sperm Whale',
     polygonRing: [
       [20.8, 35.2],
       [25.2, 34.6],
@@ -55,10 +56,10 @@ export const GLOBAL_PSSA_AND_MAMMAL_ZONES: readonly MarineEcoSensitiveZone[] = [
   },
   {
     id: 'pssa-wadden-sea',
-    nameTr: 'Wadden Denizi IMO Hassas Deniz Alanı (Kuzey Denizi)',
+    nameTr: 'Wadden Sea IMO Particularly Sensitive Sea Area (North Sea)',
     designation: 'IMO_PSSA',
     mandatoryMaxSpeedKnots: 12.0,
-    targetSpeciesTr: 'Liman Foku & Gelgit Sığlıkları',
+    targetSpeciesTr: 'Harbor Seal & Intertidal Flats',
     polygonRing: [
       [4.6, 52.9],
       [8.9, 53.3],
@@ -69,10 +70,10 @@ export const GLOBAL_PSSA_AND_MAMMAL_ZONES: readonly MarineEcoSensitiveZone[] = [
   },
   {
     id: 'cetacean-santa-barbara',
-    nameTr: 'Santa Barbara Kanalı Mavi Balina Hız Sınırı Kuşağı',
+    nameTr: 'Santa Barbara Channel Blue Whale Speed-Reduction Zone',
     designation: 'CETACEAN_SLOWDOWN_CORRIDOR',
     mandatoryMaxSpeedKnots: 10.0,
-    targetSpeciesTr: 'Kuzeydoğu Pasifik Mavi ve Kambur Balinası',
+    targetSpeciesTr: 'Northeast Pacific Blue & Humpback Whale',
     polygonRing: [
       [-120.6, 33.8],
       [-118.8, 33.6],
@@ -154,8 +155,14 @@ export function evaluateEcoAcousticImpact(params: {
     : v;
 
   const advisoryTr = speedReductionRequired
-    ? `${intersectedZones[0].nameTr} içindesiniz: Su altı gürültüsü ${sourceLevelDb} dB (etki yarıçapı ${disturbanceRadiusMeters} m) — Hızı <= ${strictestSpeedLimit} kn seviyesine düşürün.`
-    : `Su altı akustik kaynak seviyesi ${sourceLevelDb} dB • 120 dB etki yarıçapı ${disturbanceRadiusMeters} m.`;
+    ? pickLocaleText({
+        tr: `${intersectedZones[0].nameTr} içindesiniz: Su altı gürültüsü ${sourceLevelDb} dB (etki yarıçapı ${disturbanceRadiusMeters} m) — Hızı <= ${strictestSpeedLimit} kn seviyesine düşürün.`,
+        en: `Inside ${intersectedZones[0].nameTr}: Underwater noise ${sourceLevelDb} dB (impact radius ${disturbanceRadiusMeters} m) — Reduce speed to <= ${strictestSpeedLimit} kn.`,
+      })
+    : pickLocaleText({
+        tr: `Su altı akustik kaynak seviyesi ${sourceLevelDb} dB • 120 dB etki yarıçapı ${disturbanceRadiusMeters} m.`,
+        en: `Underwater acoustic source level ${sourceLevelDb} dB • 120 dB impact radius ${disturbanceRadiusMeters} m.`,
+      });
 
   return {
     sourceLevelDbRe1uPaAt1m: sourceLevelDb,

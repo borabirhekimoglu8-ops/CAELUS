@@ -48,7 +48,7 @@ export function resolveGlobalPortStrict(unlocode: string): GlobalPort {
   const upper = unlocode.trim().toUpperCase();
   const port = getPortByUnlocode(upper);
   if (!port) {
-    throw new Error(`UN/LOCODE "${upper}" küresel deniz limanı sicilinde bulunamadı.`);
+    throw new Error(`UN/LOCODE "${upper}" was not found in the global maritime port registry.`);
   }
   const overrideExit = COASTAL_BREAKWATER_OVERRIDES[upper];
   return overrideExit ? { ...port, breakwaterExit: overrideExit } : port;

@@ -120,7 +120,7 @@ describe('CAELUS Dalga 2 — Kırmızı Takım (Devil’s Advocate), Gün Sonu S
     expect(fragile.compoundShock.compound.survivesHorizon).toBe(false);
     expect(fragile.compoundShock.compound.survivalDays).not.toBeNull();
     expect(fragile.overallResilienceScore).toBeLessThan(65);
-    expect(fragile.counterArguments.some((a) => a.severity === 'Kritik')).toBe(true);
+    expect(fragile.counterArguments.some((a) => a.severity === 'Critical')).toBe(true);
   });
 
   it('Gün Sonu Kapanış & Sapma Botu en büyük 3 sapma nedenini ve 4 dilde 60 sn brifing üretir', () => {

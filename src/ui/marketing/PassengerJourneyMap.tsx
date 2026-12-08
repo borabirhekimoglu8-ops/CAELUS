@@ -1,13 +1,14 @@
 /**
- * CAELUS OS — Görev 20: Yolcu Deneyimi & Temas Noktası Haritası (`PassengerJourneyMap.tsx`)
+ * CAELUS OS — Task 20: Passenger Journey & Touchpoint Map (`PassengerJourneyMap.tsx`)
  *
- * Bilet alımı → liman girişi → pasaport kuyruğu → biniş → gemi içi harcama → varış transferi
- * adımlarındaki bekleme süresi, memnuniyet puanı ve darboğaz etkisini gösterir.
+ * Maps wait times, satisfaction scores, ancillary spend, and bottleneck impact across 6
+ * end-to-end passenger touchpoints from ticket purchase to arrival transfer.
  */
 
 import React, { useMemo, useState } from 'react';
 import { AlertCircle, ArrowRight, Footprints } from 'lucide-react';
-import { useI18n } from '../../i18n';
+import { getActiveLocale, pickLocaleText, useI18n } from '../../i18n';
+import type { ActiveLocaleCode } from '../../i18n/activeLocale';
 
 export interface PassengerJourneyStage {
   id: string;
@@ -28,68 +29,93 @@ export interface JourneyBottleneckAudit {
   recoverableWaitMinutes: number;
 }
 
-export const DEFAULT_PASSENGER_JOURNEY: readonly PassengerJourneyStage[] = [
+const STAGE_LOCALIZED: Record<
+  string,
   {
-    id: 'ticket_purchase',
-    order: 1,
-    labelTr: '1. Bilet Alımı',
-    avgWaitMinutes: 4,
-    targetWaitMinutes: 3,
-    satisfactionScore: 86,
-    ancillarySpendEurPerPax: 2.5,
-    improvementActionTr: 'Tek ekranlı QR bilet ve pasaport tarama ile ödeme süresini 2 dakikanın altına çekin.',
+    label: { tr: string; en: string; el: string; fr: string };
+    action: { tr: string; en: string; el: string; fr: string };
+  }
+> = {
+  ticket_purchase: {
+    label: { tr: '1. Bilet Alımı', en: '1. Ticket Purchase', el: '1. Αγορά Εισιτηρίου', fr: '1. Achat billet' },
+    action: {
+      tr: 'Tek ekranlı QR bilet ve pasaport tarama ile ödeme süresini 2 dakikanın altına çekin.',
+      en: 'Cut checkout time under 2 minutes with single-screen QR ticketing and passport scan.',
+      el: 'Μειώστε τον χρόνο πληρωμής κάτω από 2 λεπτά με QR εισιτήριο και σάρωση διαβατηρίου.',
+      fr: 'Réduisez le paiement sous 2 minutes grâce au billet QR mono-écran et au scan passeport.',
+    },
   },
-  {
-    id: 'port_entry',
-    order: 2,
-    labelTr: '2. Liman Girişi',
-    avgWaitMinutes: 11,
-    targetWaitMinutes: 6,
-    satisfactionScore: 74,
-    ancillarySpendEurPerPax: 0,
-    improvementActionTr: 'Acente grupları ve bireysel yolcular için ayrılmış hızlı giriş şeridi açın.',
+  port_entry: {
+    label: { tr: '2. Liman Girişi', en: '2. Port Entry', el: '2. Είσοδος Λιμένα', fr: '2. Accès port' },
+    action: {
+      tr: 'Acente grupları ve bireysel yolcular için ayrılmış hızlı giriş şeridi açın.',
+      en: 'Open dedicated fast-track entry lanes separating agency groups from individual passengers.',
+      el: 'Δημιουργήστε ξεχωριστές λωρίδες ταχείας εισόδου για γκρουπ πρακτορείων και μεμονωμένους επιβάτες.',
+      fr: 'Ouvrez une file rapide dédiée séparant les groupes agences des passagers individuels.',
+    },
   },
-  {
-    id: 'passport_queue',
-    order: 3,
-    labelTr: '3. Pasaport Kuyruğu',
-    avgWaitMinutes: 34,
-    targetWaitMinutes: 12,
-    satisfactionScore: 52,
-    ancillarySpendEurPerPax: 0,
-    improvementActionTr: 'Kalkıştan 48 saat önce e-Manifesto ve kapıda vize ön onayıyla gişe işlem süresini %55 kısaltın.',
+  passport_queue: {
+    label: { tr: '3. Pasaport Kuyruğu', en: '3. Passport Queue', el: '3. Ουρά Διαβατηρίων', fr: '3. Contrôle passeports' },
+    action: {
+      tr: 'Kalkıştan 48 saat önce e-Manifesto ve kapıda vize ön onayıyla gişe işlem süresini %55 kısaltın.',
+      en: 'Cut booth processing time by 55% with 48h advance e-Manifest and visa-on-arrival pre-clearance.',
+      el: 'Μειώστε τον χρόνο ελέγχου κατά 55% με e-Manifest 48 ωρών και προέγκριση βίζας πύλης.',
+      fr: 'Réduisez le temps de contrôle de 55% grâce au pré-dépôt e-Manifest 48h et pré-visa.',
+    },
   },
-  {
-    id: 'boarding',
-    order: 4,
-    labelTr: '4. Gemiye Biniş',
-    avgWaitMinutes: 9,
-    targetWaitMinutes: 6,
-    satisfactionScore: 81,
-    ancillarySpendEurPerPax: 1.8,
-    improvementActionTr: 'VIP ve öncelikli biniş koridoruyla iki koldan rampa binişi uygulayın.',
+  boarding: {
+    label: { tr: '4. Gemiye Biniş', en: '4. Vessel Boarding', el: '4. Επιβίβαση', fr: '4. Embarquement' },
+    action: {
+      tr: 'VIP ve öncelikli biniş koridoruyla iki koldan rampa binişi uygulayın.',
+      en: 'Run dual-lane ramp boarding with a dedicated VIP and priority boarding lane.',
+      el: 'Εφαρμόστε διπλή λωρίδα επιβίβασης ράμπας με ξεχωριστή είσοδο VIP.',
+      fr: 'Activez l’embarquement double flux sur rampe avec couloir VIP prioritaire.',
+    },
   },
-  {
-    id: 'onboard_spend',
-    order: 5,
-    labelTr: '5. Gemi İçi Harcama',
-    avgWaitMinutes: 6,
-    targetWaitMinutes: 4,
-    satisfactionScore: 83,
-    ancillarySpendEurPerPax: 9.4,
-    improvementActionTr: 'Koltuktan QR sipariş ve gümrüksüz ön sipariş paketiyle yolcu başı yan geliri +3,5 € artırın.',
+  onboard_spend: {
+    label: { tr: '5. Gemi İçi Harcama', en: '5. Onboard Spend', el: '5. Δαπάνη Εν Πλω', fr: '5. Dépenses à bord' },
+    action: {
+      tr: 'Koltuktan QR sipariş ve gümrüksüz ön sipariş paketiyle yolcu başı yan geliri +3,5 € artırın.',
+      en: 'Lift ancillary spend by +3.5 € per pax via at-seat QR ordering and duty-free pre-order bundles.',
+      el: 'Αυξήστε τα παρεπόμενα έσοδα κατά +3,5 €/επιβ. με παραγγελία QR από τη θέση και προπαραγγελία duty-free.',
+      fr: 'Augmentez le revenu auxiliaire de +3,5 €/pax via commande QR au siège et précommande duty-free.',
+    },
   },
-  {
-    id: 'arrival_transfer',
-    order: 6,
-    labelTr: '6. Varış Transferi',
-    avgWaitMinutes: 18,
-    targetWaitMinutes: 8,
-    satisfactionScore: 68,
-    ancillarySpendEurPerPax: 4.2,
-    improvementActionTr: 'Bilete entegre ada servisi ve önceden eşleştirilmiş transfer araçlarıyla rıhtım beklemesini azaltın.',
+  arrival_transfer: {
+    label: { tr: '6. Varış Transferi', en: '6. Arrival Transfer', el: '6. Μεταφορά Άφιξης', fr: '6. Transfert arrivée' },
+    action: {
+      tr: 'Bilete entegre ada servisi ve önceden eşleştirilmiş transfer araçlarıyla rıhtım beklemesini azaltın.',
+      en: 'Reduce quay wait times with ticket-integrated island shuttles and pre-matched transfer coaches.',
+      el: 'Μειώστε την αναμονή στην προβλήτα με συνδυασμένα λεωφορεία μεταφοράς ενσωματωμένα στο εισιτήριο.',
+      fr: 'Réduisez l’attente à quai avec des navettes insulaires intégrées au billet et pré-affectées.',
+    },
   },
-];
+};
+
+export function getDefaultPassengerJourney(locale?: ActiveLocaleCode): PassengerJourneyStage[] {
+  const loc = locale ?? getActiveLocale();
+  const base: Array<Omit<PassengerJourneyStage, 'labelTr' | 'improvementActionTr'>> = [
+    { id: 'ticket_purchase', order: 1, avgWaitMinutes: 4, targetWaitMinutes: 3, satisfactionScore: 86, ancillarySpendEurPerPax: 2.5 },
+    { id: 'port_entry', order: 2, avgWaitMinutes: 11, targetWaitMinutes: 6, satisfactionScore: 74, ancillarySpendEurPerPax: 0 },
+    { id: 'passport_queue', order: 3, avgWaitMinutes: 34, targetWaitMinutes: 12, satisfactionScore: 52, ancillarySpendEurPerPax: 0 },
+    { id: 'boarding', order: 4, avgWaitMinutes: 9, targetWaitMinutes: 6, satisfactionScore: 81, ancillarySpendEurPerPax: 1.8 },
+    { id: 'onboard_spend', order: 5, avgWaitMinutes: 6, targetWaitMinutes: 4, satisfactionScore: 83, ancillarySpendEurPerPax: 9.4 },
+    { id: 'arrival_transfer', order: 6, avgWaitMinutes: 18, targetWaitMinutes: 8, satisfactionScore: 68, ancillarySpendEurPerPax: 4.2 },
+  ];
+  return base.map((st) => ({
+    id: st.id,
+    order: st.order,
+    avgWaitMinutes: st.avgWaitMinutes,
+    targetWaitMinutes: st.targetWaitMinutes,
+    satisfactionScore: st.satisfactionScore,
+    ancillarySpendEurPerPax: st.ancillarySpendEurPerPax,
+    labelTr: pickLocaleText(STAGE_LOCALIZED[st.id].label, loc),
+    improvementActionTr: pickLocaleText(STAGE_LOCALIZED[st.id].action, loc),
+  }));
+}
+
+export const DEFAULT_PASSENGER_JOURNEY: readonly PassengerJourneyStage[] =
+  getDefaultPassengerJourney('en');
 
 export function analyzePassengerJourney(
   stages: readonly PassengerJourneyStage[]
@@ -106,7 +132,6 @@ export function analyzePassengerJourney(
     0
   );
 
-  // En büyük darboğaz: hedef bekleme aşımı + memnuniyet düşüşü birleşik puanı
   const primaryBottleneck = [...stages].sort((a, b) => {
     const scoreA = (a.avgWaitMinutes - a.targetWaitMinutes) * 2 + (100 - a.satisfactionScore);
     const scoreB = (b.avgWaitMinutes - b.targetWaitMinutes) * 2 + (100 - b.satisfactionScore);
@@ -125,12 +150,26 @@ export function analyzePassengerJourney(
 export const PassengerJourneyMap: React.FC<{
   initialStages?: readonly PassengerJourneyStage[];
 }> = ({ initialStages = DEFAULT_PASSENGER_JOURNEY }) => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [stages, setStages] = useState<PassengerJourneyStage[]>([...initialStages]);
   const [selectedId, setSelectedId] = useState<string>(initialStages[2]?.id ?? initialStages[0].id);
 
-  const audit = useMemo(() => analyzePassengerJourney(stages), [stages]);
-  const selected = stages.find((s) => s.id === selectedId) ?? audit.primaryBottleneck;
+  const localizedStages = useMemo(
+    () =>
+      stages.map((st) => {
+        const meta = STAGE_LOCALIZED[st.id];
+        if (!meta) return st;
+        return {
+          ...st,
+          labelTr: pickLocaleText(meta.label, locale),
+          improvementActionTr: pickLocaleText(meta.action, locale),
+        };
+      }),
+    [stages, locale]
+  );
+
+  const audit = useMemo(() => analyzePassengerJourney(localizedStages), [localizedStages]);
+  const selected = localizedStages.find((s) => s.id === selectedId) ?? audit.primaryBottleneck;
 
   return (
     <section
@@ -171,7 +210,7 @@ export const PassengerJourneyMap: React.FC<{
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '6px' }}>
-        {stages.map((st, idx) => {
+        {localizedStages.map((st, idx) => {
           const isBottleneck = st.id === audit.primaryBottleneck.id;
           const isSelected = st.id === selected.id;
           return (
@@ -195,7 +234,7 @@ export const PassengerJourneyMap: React.FC<{
               <div style={{ fontSize: '10.5px', fontWeight: 700, color: isSelected ? '#F8FAFC' : '#CBD5E1' }}>{st.labelTr}</div>
               <div style={{ fontSize: '16px', fontWeight: 700, marginTop: '4px' }}>{st.avgWaitMinutes} {t('ui.unitDk')}</div>
               <div style={{ fontSize: '10px', color: isSelected ? '#E2E8F0' : '#94A3B8' }}>{t('ui.satisfactionLabel')} {st.satisfactionScore}/100</div>
-              {idx < stages.length - 1 && (
+              {idx < localizedStages.length - 1 && (
                 <ArrowRight size={10} color={isSelected ? '#F8FAFC' : '#38BDF8'} style={{ position: 'absolute', right: '4px', top: '8px' }} />
               )}
             </button>
@@ -221,7 +260,18 @@ export const PassengerJourneyMap: React.FC<{
           <div style={{ fontSize: '12px', fontWeight: 700, color: '#F1F5F9', display: 'flex', alignItems: 'center', gap: '5px' }}>
             <AlertCircle size={13} color="#F87171" />
             <span>
-              {selected.labelTr} {selected.id === audit.primaryBottleneck.id ? '(1 Numaralı Darboğaz)' : ''}
+              {selected.labelTr}{' '}
+              {selected.id === audit.primaryBottleneck.id
+                ? pickLocaleText(
+                    {
+                      tr: '(1 Numaralı Darboğaz)',
+                      en: '(#1 Bottleneck)',
+                      el: '(#1 Σημείο Συμφόρησης)',
+                      fr: '(Goulot n°1)',
+                    },
+                    locale
+                  )
+                : ''}
             </span>
           </div>
           <div style={{ fontSize: '11.5px', color: '#CBD5E1', marginTop: '4px' }}>

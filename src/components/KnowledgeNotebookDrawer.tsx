@@ -28,7 +28,7 @@ import {
   stopOfflineSpeech,
   type AssistantLocale,
 } from '../voice/whisperOfflineAssistant';
-import { useI18n } from '../i18n';
+import { useI18n, pickLocaleText } from '../i18n';
 
 interface KnowledgeNotebookDrawerProps {
   sources: KnowledgeSourceDocument[];
@@ -47,14 +47,16 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
   vessel,
   evalBundle,
 }) => {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const [searchQuery, setSearchQuery] = useState('');
   const [searchHits, setSearchHits] = useState<NotebookSearchHit[]>([]);
   const [showClipper, setShowClipper] = useState(false);
   const [clipTitle, setClipTitle] = useState('');
   const [clipSource, setClipSource] = useState('');
   const [clipBody, setClipBody] = useState('');
-  const [audioLang, setAudioLang] = useState<AssistantLocale>('tr');
+  const [audioLang, setAudioLang] = useState<AssistantLocale>(
+    locale === 'tr' || locale === 'el' ? locale : 'en'
+  );
   const [speaking, setSpeaking] = useState(false);
   const [uploadStatus, setUploadStatus] = useState('');
   const [memorySavedNote, setMemorySavedNote] = useState('');
@@ -64,14 +66,38 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
       const corridorCode = `${route.origin.unlocode}-${route.destination.unlocode}`;
       const annualMargin = Math.round(evalBundle.optimization.dailyNetOperatingMarginEur * 215);
       await addCorporateDecisionRecord({
-        decisionTitle: `${route.origin.name} → ${route.destination.name} Fizibilite Özeti (${vessel?.name || 'Hat Gemisi'})`,
+        decisionTitle: pickLocaleText(
+          {
+            tr: `${route.origin.name} → ${route.destination.name} Fizibilite Özeti (${vessel?.name || 'Hat Gemisi'})`,
+            en: `${route.origin.name} → ${route.destination.name} Feasibility Summary (${vessel?.name || 'Line Vessel'})`,
+          },
+          locale
+        ),
         corridorCode,
-        citationSource: checkedSources[0]?.title || 'Bilgi Defteri Stüdyo Özeti',
+        citationSource:
+          checkedSources[0]?.title ||
+          pickLocaleText({ tr: 'Bilgi Defteri Stüdyo Özeti', en: 'Knowledge Notebook Studio Summary' }, locale),
         expectedAnnualEbitdaEur: annualMargin,
       });
-      setMemorySavedNote('Karar özeti Kurumsal Karar Hafızasına kalıcı olarak işlendi.');
+      setMemorySavedNote(
+        pickLocaleText(
+          {
+            tr: 'Karar özeti Kurumsal Karar Hafızasına kalıcı olarak işlendi.',
+            en: 'Decision summary permanently recorded in Corporate Decision Memory.',
+          },
+          locale
+        )
+      );
     } catch {
-      setMemorySavedNote('Kurumsal Karar Hafızası güncellemesi yerel bellekte tutuldu.');
+      setMemorySavedNote(
+        pickLocaleText(
+          {
+            tr: 'Kurumsal Karar Hafızası güncellemesi yerel bellekte tutuldu.',
+            en: 'Corporate Decision Memory update kept in local cache.',
+          },
+          locale
+        )
+      );
     }
   };
 
@@ -105,22 +131,31 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    setUploadStatus(`${file.name} dönüştürülüyor...`);
+    setUploadStatus(
+      pickLocaleText({ tr: `${file.name} dönüştürülüyor...`, en: `Converting ${file.name}...` }, locale)
+    );
     try {
       const md = await convertDocumentToMarkdown(file);
       onAddSource({
         id: `doc-${Date.now()}`,
         title: file.name,
-        category: 'Kullanıcı Belgesi',
-        sourceOrigin: 'Yerel Belge Dönüştürücü',
+        category: pickLocaleText({ tr: 'Kullanıcı Belgesi', en: 'User Document' }, locale),
+        sourceOrigin: pickLocaleText({ tr: 'Yerel Belge Dönüştürücü', en: 'Local Document Converter' }, locale),
         capturedAt: new Date().toISOString().slice(0, 10),
         checked: true,
         trustScore: 90,
         markdownContent: md,
       });
-      setUploadStatus(`${file.name} Bilgi Defterine eklendi.`);
+      setUploadStatus(
+        pickLocaleText(
+          { tr: `${file.name} Bilgi Defterine eklendi.`, en: `${file.name} added to Knowledge Notebook.` },
+          locale
+        )
+      );
     } catch {
-      setUploadStatus('Belge okunurken hata oluştu.');
+      setUploadStatus(
+        pickLocaleText({ tr: 'Belge okunurken hata oluştu.', en: 'Error reading document.' }, locale)
+      );
     }
   };
 
@@ -128,8 +163,10 @@ export const KnowledgeNotebookDrawer: React.FC<KnowledgeNotebookDrawerProps> = (
     if (!clipTitle.trim() || !clipBody.trim()) return;
     const doc = buildClipperMarkdownNote({
       title: clipTitle,
-      sourceUrl: clipSource || 'Liman / Mevzuat Duyurusu',
-      category: 'Liman Duyurusu',
+      sourceUrl:
+        clipSource ||
+        pickLocaleText({ tr: 'Liman / Mevzuat Duyurusu', en: 'Port / Regulatory Notice' }, locale),
+      category: pickLocaleText({ tr: 'Liman Duyurusu', en: 'Port Notice' }, locale),
       rawBody: clipBody,
       trustScore: 88,
     });

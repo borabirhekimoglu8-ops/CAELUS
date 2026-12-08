@@ -4,7 +4,8 @@ use crate::core_engines::CoreEnginesService;
 use crate::db::WorldDb;
 use crate::ingest_service::IngestOrchestrator;
 use crate::wasm_host::WasmCollectorRuntime;
-use caelus_assistant::ActorRole;
+use caelus_assistant::v7_autonomous_mind::CaelusAutonomousBrainV7;
+use caelus_assistant::{ActorRole, CaelusCoreOrchestrator};
 use caelus_core::z3_formal::MaritimeActionProposal;
 use caelus_daemon_core::m45_voyages::{
     scan_m45_voyages_dir, M45ActualVoyageRow, PlannedCorridorScenario,
@@ -13,8 +14,13 @@ use caelus_hybrid_db::arrow_bridge::SpatialIntentActionType;
 use caelus_hybrid_db::crypto_vault_dag::HardenedCryptoVaultDag;
 use caelus_hybrid_db::pier_crdt::PierCrdtNode;
 use caelus_hybrid_db::HybridMaritimeKernel;
+use caelus_vault::device_keystore::DeviceKeystoreMaterial;
 use caelus_vault::fleet_vault::EmptyStartFleetVault;
-use secrecy::SecretBox;
+use caelus_vault::pq_hybrid::{
+    seal_hybrid_envelope, PqHybridArchiveKeyPair, SignedPqHybridEnvelope,
+};
+use caelus_vault::VaultAeadAlgorithm;
+use secrecy::{ExposeSecret, SecretBox};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -30,14 +36,57 @@ pub(crate) struct AppState {
     pub(crate) scenarios: Mutex<BTreeMap<String, PlannedCorridorScenario>>,
     pub(crate) ingest_orchestrator: Mutex<IngestOrchestrator>,
     pub(crate) core_engines: Mutex<CoreEnginesService>,
+    pub(crate) core_orchestrator: Mutex<CaelusCoreOrchestrator>,
+    pub(crate) v7_mind: Mutex<CaelusAutonomousBrainV7>,
     pub(crate) wasm: WasmCollectorRuntime,
     pub(crate) events_tx: broadcast::Sender<String>,
+    pub(crate) imo_progress_tx: broadcast::Sender<String>,
+    pub(crate) v7_mind_tx: broadcast::Sender<String>,
     pub(crate) workspace_root: PathBuf,
     pub(crate) data_dir: PathBuf,
     pub(crate) inbox_dir: PathBuf,
     pub(crate) dlq_dir: PathBuf,
     pub(crate) vault_secret: SecretBox<Vec<u8>>,
+    pub(crate) ed25519_seed_32: SecretBox<[u8; 32]>,
+    pub(crate) mlkem768_seed_64: SecretBox<[u8; 64]>,
+    pub(crate) x25519_seed_32: SecretBox<[u8; 32]>,
     pub(crate) session_token: SecretBox<String>,
+}
+
+impl AppState {
+    pub(crate) fn clone_keystore_material(&self) -> DeviceKeystoreMaterial {
+        DeviceKeystoreMaterial {
+            master_secret: SecretBox::new(Box::new(self.vault_secret.expose_secret().clone())),
+            argon2id_salt_16: [0xCA; 16],
+            ed25519_seed_32: SecretBox::new(Box::new(*self.ed25519_seed_32.expose_secret())),
+            mlkem768_seed_64: SecretBox::new(Box::new(*self.mlkem768_seed_64.expose_secret())),
+            x25519_seed_32: SecretBox::new(Box::new(*self.x25519_seed_32.expose_secret())),
+            session_bearer_token: SecretBox::new(Box::new(
+                self.session_token.expose_secret().clone(),
+            )),
+            session_token_path: self.data_dir.join("daemon_session.token"),
+        }
+    }
+
+    pub(crate) fn seal_pq_hybrid_payload(
+        &self,
+        aad: &[u8],
+        plaintext: &[u8],
+    ) -> Option<SignedPqHybridEnvelope> {
+        let pq_kp = PqHybridArchiveKeyPair::generate_deterministic(
+            *self.mlkem768_seed_64.expose_secret(),
+            *self.x25519_seed_32.expose_secret(),
+        )
+        .ok()?;
+        seal_hybrid_envelope(
+            &pq_kp.public_key_bundle(),
+            self.ed25519_seed_32.expose_secret(),
+            VaultAeadAlgorithm::LibcruxChaCha20Poly1305,
+            aad,
+            plaintext,
+        )
+        .ok()
+    }
 }
 
 #[derive(Deserialize)]

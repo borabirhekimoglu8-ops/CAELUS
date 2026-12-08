@@ -8,3 +8,7 @@ package «caelus-maritime-proofs» where
 @[default_target]
 lean_lib «CaelusMaritime» where
   roots := #[`CaelusMaritime.Invariants, `CaelusMaritime.KernelGate, `CaelusMaritime.AxiomAudit]
+
+@[default_target]
+lean_exe «caelus_lean4_gate» where
+  root := `CaelusMaritime.GateExe

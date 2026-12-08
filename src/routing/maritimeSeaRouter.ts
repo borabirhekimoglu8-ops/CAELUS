@@ -3,6 +3,7 @@ import 'searoute-ts/eca';
 import type { BathymetrySample, GlobalPort, SeaRouteResult } from '../contracts';
 import { computeBarrassSquatMeters } from './routeSafetySnapshot';
 import { computePortTurningBasinAndDrift } from './sweptPathTurningBasin';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 const MARNET_GEOMETRY_CACHE = new Map<
   string,
@@ -47,12 +48,12 @@ export function haversineNm(a: [number, number], b: [number, number]): number {
  * Küresel Kıta, Yarımada ve Ada İç Kara Poligonları.
  * Açık deniz ve kıyı yaklaşma segmentlerinin hiçbiri bu kara gövdelerini kesemez.
  */
-export const GLOBAL_CONTINENTAL_INTERIOR_POLYGONS: ReadonlyArray<{
-  name: string;
+const RAW_CONTINENTAL_POLYGONS: ReadonlyArray<{
+  name: { tr: string; en: string };
   ring: ReadonlyArray<[number, number]>;
 }> = [
   {
-    name: 'Avrasya Kıta İç Kara Gövdesi',
+    name: { tr: 'Avrasya Kıta İç Kara Gövdesi', en: 'Eurasia Continental Interior Landmass' },
     ring: [
       [14.0, 48.0],
       [112.0, 56.0],
@@ -64,7 +65,7 @@ export const GLOBAL_CONTINENTAL_INTERIOR_POLYGONS: ReadonlyArray<{
     ],
   },
   {
-    name: 'Afrika Kıta İç Kara Gövdesi',
+    name: { tr: 'Afrika Kıta İç Kara Gövdesi', en: 'Africa Continental Interior Landmass' },
     ring: [
       [-10.0, 28.0],
       [29.5, 27.0],
@@ -77,7 +78,7 @@ export const GLOBAL_CONTINENTAL_INTERIOR_POLYGONS: ReadonlyArray<{
     ],
   },
   {
-    name: 'Kuzey Amerika Kıta İç Kara Gövdesi',
+    name: { tr: 'Kuzey Amerika Kıta İç Kara Gövdesi', en: 'North America Continental Interior Landmass' },
     ring: [
       [-119.0, 49.0],
       [-80.0, 46.0],
@@ -88,7 +89,7 @@ export const GLOBAL_CONTINENTAL_INTERIOR_POLYGONS: ReadonlyArray<{
     ],
   },
   {
-    name: 'Güney Amerika Kıta İç Kara Gövdesi',
+    name: { tr: 'Güney Amerika Kıta İç Kara Gövdesi', en: 'South America Continental Interior Landmass' },
     ring: [
       [-74.0, 5.0],
       [-44.0, -6.0],
@@ -99,7 +100,7 @@ export const GLOBAL_CONTINENTAL_INTERIOR_POLYGONS: ReadonlyArray<{
     ],
   },
   {
-    name: 'Avustralya Kıta İç Kara Gövdesi',
+    name: { tr: 'Avustralya Kıta İç Kara Gövdesi', en: 'Australia Continental Interior Landmass' },
     ring: [
       [118.0, -21.0],
       [144.0, -20.0],
@@ -109,7 +110,7 @@ export const GLOBAL_CONTINENTAL_INTERIOR_POLYGONS: ReadonlyArray<{
     ],
   },
   {
-    name: 'İber Yarımadası İç Kara Gövdesi',
+    name: { tr: 'İber Yarımadası İç Kara Gövdesi', en: 'Iberian Peninsula Interior Landmass' },
     ring: [
       [-7.4, 41.8],
       [-1.5, 42.2],
@@ -119,7 +120,7 @@ export const GLOBAL_CONTINENTAL_INTERIOR_POLYGONS: ReadonlyArray<{
     ],
   },
   {
-    name: 'Arap Yarımadası İç Kara Gövdesi',
+    name: { tr: 'Arap Yarımadası İç Kara Gövdesi', en: 'Arabian Peninsula Interior Landmass' },
     ring: [
       [38.5, 28.5],
       [48.0, 27.5],
@@ -129,7 +130,7 @@ export const GLOBAL_CONTINENTAL_INTERIOR_POLYGONS: ReadonlyArray<{
     ],
   },
   {
-    name: 'Karaburun ve Çeşme Yarımadası İç Kara Gövdesi',
+    name: { tr: 'Karaburun ve Çeşme Yarımadası İç Kara Gövdesi', en: 'Karaburun & Cesme Peninsula Interior Landmass' },
     ring: [
       [26.34, 38.24],
       [26.44, 38.63],
@@ -140,7 +141,7 @@ export const GLOBAL_CONTINENTAL_INTERIOR_POLYGONS: ReadonlyArray<{
     ],
   },
   {
-    name: 'Batı Anadolu Kıyı ve Dilek Yarımadası İç Kara Gövdesi',
+    name: { tr: 'Batı Anadolu Kıyı ve Dilek Yarımadası İç Kara Gövdesi', en: 'Western Anatolia & Dilek Peninsula Interior Landmass' },
     ring: [
       [27.05, 37.67],
       [27.28, 37.69],
@@ -153,7 +154,7 @@ export const GLOBAL_CONTINENTAL_INTERIOR_POLYGONS: ReadonlyArray<{
     ],
   },
   {
-    name: 'Bodrum Yarımadası İç Kara Gövdesi',
+    name: { tr: 'Bodrum Yarımadası İç Kara Gövdesi', en: 'Bodrum Peninsula Interior Landmass' },
     ring: [
       [27.26, 37.04],
       [27.32, 37.14],
@@ -163,7 +164,7 @@ export const GLOBAL_CONTINENTAL_INTERIOR_POLYGONS: ReadonlyArray<{
     ],
   },
   {
-    name: 'Samos Adası İç Kara Gövdesi',
+    name: { tr: 'Samos Adası İç Kara Gövdesi', en: 'Samos Island Interior Landmass' },
     ring: [
       [26.64, 37.72],
       [26.78, 37.79],
@@ -177,7 +178,7 @@ export const GLOBAL_CONTINENTAL_INTERIOR_POLYGONS: ReadonlyArray<{
     ],
   },
   {
-    name: 'Sakız (Chios) Adası İç Kara Gövdesi',
+    name: { tr: 'Sakız (Chios) Adası İç Kara Gövdesi', en: 'Chios Island Interior Landmass' },
     ring: [
       [25.88, 38.20],
       [25.96, 38.55],
@@ -187,7 +188,7 @@ export const GLOBAL_CONTINENTAL_INTERIOR_POLYGONS: ReadonlyArray<{
     ],
   },
   {
-    name: 'Midilli (Lesvos) Adası İç Kara Gövdesi',
+    name: { tr: 'Midilli (Lesvos) Adası İç Kara Gövdesi', en: 'Lesvos Island Interior Landmass' },
     ring: [
       [25.86, 39.16],
       [26.22, 39.36],
@@ -198,7 +199,7 @@ export const GLOBAL_CONTINENTAL_INTERIOR_POLYGONS: ReadonlyArray<{
     ],
   },
   {
-    name: 'İstanköy (Kos) Adası İç Kara Gövdesi',
+    name: { tr: 'İstanköy (Kos) Adası İç Kara Gövdesi', en: 'Kos Island Interior Landmass' },
     ring: [
       [26.94, 36.71],
       [27.14, 36.87],
@@ -209,7 +210,7 @@ export const GLOBAL_CONTINENTAL_INTERIOR_POLYGONS: ReadonlyArray<{
     ],
   },
   {
-    name: 'Rodos Adası İç Kara Gövdesi',
+    name: { tr: 'Rodos Adası İç Kara Gövdesi', en: 'Rhodes Island Interior Landmass' },
     ring: [
       [27.76, 35.95],
       [27.92, 36.32],
@@ -220,6 +221,16 @@ export const GLOBAL_CONTINENTAL_INTERIOR_POLYGONS: ReadonlyArray<{
     ],
   },
 ];
+
+export const GLOBAL_CONTINENTAL_INTERIOR_POLYGONS: ReadonlyArray<{
+  name: string;
+  ring: ReadonlyArray<[number, number]>;
+}> = RAW_CONTINENTAL_POLYGONS.map((p) => ({
+  get name(): string {
+    return pickLocaleText(p.name);
+  },
+  ring: p.ring,
+}));
 
 interface IndexedLandPolygon {
   name: string;
@@ -249,39 +260,55 @@ const INDEXED_LAND_POLYGONS: readonly IndexedLandPolygon[] =
  * Yüksek Çözünürlüklü Ege / Doğu Akdeniz / Boğazlar Kıyı ve Ada Geçiş Düğümleri.
  * 20 km kaba Marnet ızgarasının kısa/orta koridorlarda ürettiği V-sapmalarını giderir.
  */
-const HIGH_RES_COASTAL_WAYPOINTS: readonly SeaWaypoint[] = [
-  { id: 'aegean-canakkale-out', labelTr: 'Çanakkale Boğaz Çıkışı (Kumkale Açıkları)', coord: [26.05, 39.96], minDepthMeters: 36, kind: 'strait' },
-  { id: 'aegean-marmara-mid', labelTr: 'Marmara Denizi Orta Hat', coord: [27.65, 40.66], minDepthMeters: 65, kind: 'channel' },
-  { id: 'aegean-ayvalik-out', labelTr: 'Ayvalık Açık Deniz Yaklaşması', coord: [26.605, 39.305], minDepthMeters: 28, kind: 'channel' },
-  { id: 'aegean-midilli-east', labelTr: 'Midilli Kanalı Kuzey Geçidi', coord: [26.59, 39.18], minDepthMeters: 42, kind: 'strait' },
-  { id: 'aegean-midilli-south', labelTr: 'Midilli Güneydoğu Açıkları', coord: [26.58, 38.94], minDepthMeters: 58, kind: 'headland' },
-  { id: 'aegean-izmir-mouth', labelTr: 'İzmir Körfezi Çıkışı (Uzunada Kuzeyi)', coord: [26.76, 38.62], minDepthMeters: 32, kind: 'channel' },
-  { id: 'aegean-karaburun-north', labelTr: 'Karaburun Kuzey Burnu Açıkları', coord: [26.50, 38.72], minDepthMeters: 74, kind: 'headland' },
-  { id: 'aegean-karaburun-west', labelTr: 'Karaburun Batı Açıkları', coord: [26.24, 38.60], minDepthMeters: 85, kind: 'headland' },
-  { id: 'aegean-chios-north', labelTr: 'Sakız Boğazı Kuzey Girişi', coord: [26.215, 38.45], minDepthMeters: 48, kind: 'strait' },
-  { id: 'aegean-chios-mid', labelTr: 'Sakız Boğazı Orta Geçit', coord: [26.215, 38.352], minDepthMeters: 34, kind: 'strait' },
-  { id: 'aegean-chios-south', labelTr: 'Sakız Boğazı Güney Çıkışı', coord: [26.245, 38.20], minDepthMeters: 52, kind: 'strait' },
-  { id: 'aegean-teke-south', labelTr: 'Teke Burnu Güney Geçidi', coord: [26.555, 38.085], minDepthMeters: 64, kind: 'headland' },
-  { id: 'aegean-sigacik-mouth', labelTr: 'Sığacık Körfez Ağzı', coord: [26.748, 38.125], minDepthMeters: 44, kind: 'headland' },
-  { id: 'aegean-kusadasi-mid', labelTr: 'Kuşadası Körfezi Açık Su Hattı', coord: [26.855, 37.935], minDepthMeters: 78, kind: 'channel' },
-  { id: 'aegean-kusadasi-west', labelTr: 'Kuşadası Yaklaşma Kanalı', coord: [27.12, 37.84], minDepthMeters: 46, kind: 'channel' },
-  { id: 'aegean-vathy-mouth', labelTr: 'Samos Vathy Körfez Girişi', coord: [26.952, 37.792], minDepthMeters: 38, kind: 'headland' },
-  { id: 'aegean-samos-north', labelTr: 'Samos Kuzey Açıkları (Karlovasi)', coord: [26.68, 37.84], minDepthMeters: 95, kind: 'headland' },
-  { id: 'aegean-samos-west', labelTr: 'Samos Batı – İkarya Geçidi', coord: [26.54, 37.71], minDepthMeters: 110, kind: 'strait' },
-  { id: 'aegean-mycale-east', labelTr: 'Dilek (Mycale) Boğazı Doğu Girişi', coord: [27.13, 37.73], minDepthMeters: 19, kind: 'strait' },
-  { id: 'aegean-mycale-narrows', labelTr: 'Dilek Boğazı Orta Kanal', coord: [27.04, 37.692], minDepthMeters: 16, kind: 'strait' },
-  { id: 'aegean-pythagorion-app', labelTr: 'Pythagorion Güney Yaklaşması', coord: [26.955, 37.668], minDepthMeters: 22, kind: 'channel' },
-  { id: 'aegean-didim-west', labelTr: 'Didim – Patmos Açık Geçidi', coord: [27.02, 37.34], minDepthMeters: 68, kind: 'channel' },
-  { id: 'aegean-bodrum-kos', labelTr: 'Bodrum – İstanköy Boğazı', coord: [27.355, 36.96], minDepthMeters: 36, kind: 'strait' },
-  { id: 'aegean-knidos-west', labelTr: 'Knidos Burnu Batı Geçidi', coord: [27.28, 36.68], minDepthMeters: 88, kind: 'headland' },
-  { id: 'aegean-symi-south', labelTr: 'Bozburun – Simi Açıkları', coord: [27.95, 36.56], minDepthMeters: 92, kind: 'channel' },
-  { id: 'aegean-marmaris-rhodes', labelTr: 'Marmaris – Rodos Kanalı', coord: [28.255, 36.63], minDepthMeters: 120, kind: 'strait' },
-  { id: 'aegean-rhodes-ne', labelTr: 'Rodos Kuzeydoğu Yaklaşması', coord: [28.31, 36.48], minDepthMeters: 64, kind: 'headland' },
-  { id: 'aegean-fethiye-out', labelTr: 'Fethiye Körfezi Açık Çıkışı', coord: [28.94, 36.56], minDepthMeters: 82, kind: 'headland' },
-  { id: 'aegean-kafireas', labelTr: 'Kafireas (Doro) Boğazı', coord: [24.68, 38.04], minDepthMeters: 140, kind: 'strait' },
-  { id: 'aegean-mykonos-north', labelTr: 'Mikonos Kuzey Geçidi', coord: [25.35, 37.58], minDepthMeters: 95, kind: 'channel' },
-  { id: 'aegean-sounion', labelTr: 'Sounion Burnu – Pire Yaklaşması', coord: [24.04, 37.62], minDepthMeters: 85, kind: 'headland' },
+const HIGH_RES_COASTAL_WAYPOINT_SEEDS: ReadonlyArray<{
+  id: string;
+  label: { tr: string; en: string };
+  coord: [number, number];
+  minDepthMeters: number;
+  kind: SeaWaypoint['kind'];
+}> = [
+  { id: 'aegean-canakkale-out', label: { tr: 'Çanakkale Boğaz Çıkışı (Kumkale Açıkları)', en: 'Dardanelles Exit (Off Kumkale)' }, coord: [26.05, 39.96], minDepthMeters: 36, kind: 'strait' },
+  { id: 'aegean-marmara-mid', label: { tr: 'Marmara Denizi Orta Hat', en: 'Sea of Marmara Mid-Channel' }, coord: [27.65, 40.66], minDepthMeters: 65, kind: 'channel' },
+  { id: 'aegean-ayvalik-out', label: { tr: 'Ayvalık Açık Deniz Yaklaşması', en: 'Ayvalik Offshore Approach' }, coord: [26.605, 39.305], minDepthMeters: 28, kind: 'channel' },
+  { id: 'aegean-midilli-east', label: { tr: 'Midilli Kanalı Kuzey Geçidi', en: 'Lesvos Channel North Passage' }, coord: [26.59, 39.18], minDepthMeters: 42, kind: 'strait' },
+  { id: 'aegean-midilli-south', label: { tr: 'Midilli Güneydoğu Açıkları', en: 'Southeast Lesvos Offshore' }, coord: [26.58, 38.94], minDepthMeters: 58, kind: 'headland' },
+  { id: 'aegean-izmir-mouth', label: { tr: 'İzmir Körfezi Çıkışı (Uzunada Kuzeyi)', en: 'Gulf of Izmir Exit (North Uzunada)' }, coord: [26.76, 38.62], minDepthMeters: 32, kind: 'channel' },
+  { id: 'aegean-karaburun-north', label: { tr: 'Karaburun Kuzey Burnu Açıkları', en: 'North Cape Karaburun Offshore' }, coord: [26.50, 38.72], minDepthMeters: 74, kind: 'headland' },
+  { id: 'aegean-karaburun-west', label: { tr: 'Karaburun Batı Açıkları', en: 'West Karaburun Offshore' }, coord: [26.24, 38.60], minDepthMeters: 85, kind: 'headland' },
+  { id: 'aegean-chios-north', label: { tr: 'Sakız Boğazı Kuzey Girişi', en: 'Chios Strait North Entrance' }, coord: [26.215, 38.45], minDepthMeters: 48, kind: 'strait' },
+  { id: 'aegean-chios-mid', label: { tr: 'Sakız Boğazı Orta Geçit', en: 'Chios Strait Mid Passage' }, coord: [26.215, 38.352], minDepthMeters: 34, kind: 'strait' },
+  { id: 'aegean-chios-south', label: { tr: 'Sakız Boğazı Güney Çıkışı', en: 'Chios Strait South Exit' }, coord: [26.245, 38.20], minDepthMeters: 52, kind: 'strait' },
+  { id: 'aegean-teke-south', label: { tr: 'Teke Burnu Güney Geçidi', en: 'Cape Teke South Passage' }, coord: [26.555, 38.085], minDepthMeters: 64, kind: 'headland' },
+  { id: 'aegean-sigacik-mouth', label: { tr: 'Sığacık Körfez Ağzı', en: 'Sigacik Bay Mouth' }, coord: [26.748, 38.125], minDepthMeters: 44, kind: 'headland' },
+  { id: 'aegean-kusadasi-mid', label: { tr: 'Kuşadası Körfezi Açık Su Hattı', en: 'Gulf of Kusadasi Open Water Lane' }, coord: [26.855, 37.935], minDepthMeters: 78, kind: 'channel' },
+  { id: 'aegean-kusadasi-west', label: { tr: 'Kuşadası Yaklaşma Kanalı', en: 'Kusadasi Approach Channel' }, coord: [27.12, 37.84], minDepthMeters: 46, kind: 'channel' },
+  { id: 'aegean-vathy-mouth', label: { tr: 'Samos Vathy Körfez Girişi', en: 'Samos Vathy Bay Entrance' }, coord: [26.952, 37.792], minDepthMeters: 38, kind: 'headland' },
+  { id: 'aegean-samos-north', label: { tr: 'Samos Kuzey Açıkları (Karlovasi)', en: 'North Samos Offshore (Karlovasi)' }, coord: [26.68, 37.84], minDepthMeters: 95, kind: 'headland' },
+  { id: 'aegean-samos-west', label: { tr: 'Samos Batı – İkarya Geçidi', en: 'West Samos – Ikaria Passage' }, coord: [26.54, 37.71], minDepthMeters: 110, kind: 'strait' },
+  { id: 'aegean-mycale-east', label: { tr: 'Dilek (Mycale) Boğazı Doğu Girişi', en: 'Mycale Strait East Entrance' }, coord: [27.13, 37.73], minDepthMeters: 19, kind: 'strait' },
+  { id: 'aegean-mycale-narrows', label: { tr: 'Dilek Boğazı Orta Kanal', en: 'Mycale Strait Mid-Channel' }, coord: [27.04, 37.692], minDepthMeters: 16, kind: 'strait' },
+  { id: 'aegean-pythagorion-app', label: { tr: 'Pythagorion Güney Yaklaşması', en: 'Pythagorion South Approach' }, coord: [26.955, 37.668], minDepthMeters: 22, kind: 'channel' },
+  { id: 'aegean-didim-west', label: { tr: 'Didim – Patmos Açık Geçidi', en: 'Didim – Patmos Open Passage' }, coord: [27.02, 37.34], minDepthMeters: 68, kind: 'channel' },
+  { id: 'aegean-bodrum-kos', label: { tr: 'Bodrum – İstanköy Boğazı', en: 'Bodrum – Kos Strait' }, coord: [27.355, 36.96], minDepthMeters: 36, kind: 'strait' },
+  { id: 'aegean-knidos-west', label: { tr: 'Knidos Burnu Batı Geçidi', en: 'Cape Knidos West Passage' }, coord: [27.28, 36.68], minDepthMeters: 88, kind: 'headland' },
+  { id: 'aegean-symi-south', label: { tr: 'Bozburun – Simi Açıkları', en: 'Bozburun – Symi Offshore' }, coord: [27.95, 36.56], minDepthMeters: 92, kind: 'channel' },
+  { id: 'aegean-marmaris-rhodes', label: { tr: 'Marmaris – Rodos Kanalı', en: 'Marmaris – Rhodes Channel' }, coord: [28.255, 36.63], minDepthMeters: 120, kind: 'strait' },
+  { id: 'aegean-rhodes-ne', label: { tr: 'Rodos Kuzeydoğu Yaklaşması', en: 'Northeast Rhodes Approach' }, coord: [28.31, 36.48], minDepthMeters: 64, kind: 'headland' },
+  { id: 'aegean-fethiye-out', label: { tr: 'Fethiye Körfezi Açık Çıkışı', en: 'Gulf of Fethiye Open Exit' }, coord: [28.94, 36.56], minDepthMeters: 82, kind: 'headland' },
+  { id: 'aegean-kafireas', label: { tr: 'Kafireas (Doro) Boğazı', en: 'Kafireas (Doro) Strait' }, coord: [24.68, 38.04], minDepthMeters: 140, kind: 'strait' },
+  { id: 'aegean-mykonos-north', label: { tr: 'Mikonos Kuzey Geçidi', en: 'North Mykonos Passage' }, coord: [25.35, 37.58], minDepthMeters: 95, kind: 'channel' },
+  { id: 'aegean-sounion', label: { tr: 'Sounion Burnu – Pire Yaklaşması', en: 'Cape Sounion – Piraeus Approach' }, coord: [24.04, 37.62], minDepthMeters: 85, kind: 'headland' },
 ];
+
+const HIGH_RES_COASTAL_WAYPOINTS: readonly SeaWaypoint[] = HIGH_RES_COASTAL_WAYPOINT_SEEDS.map((w) => ({
+  id: w.id,
+  get labelTr(): string {
+    return pickLocaleText(w.label);
+  },
+  coord: w.coord,
+  minDepthMeters: w.minDepthMeters,
+  kind: w.kind,
+}));
 
 function ccw(A: [number, number], B: [number, number], C: [number, number]): number {
   return (C[1] - A[1]) * (B[0] - A[0]) - (B[1] - A[1]) * (C[0] - A[0]);
@@ -354,21 +381,21 @@ export function segmentCrossesAnyLand(a: [number, number], b: [number, number]):
   return false;
 }
 
-const PASSAGE_LABELS_TR: Record<string, { label: string; minDepthM: number }> = {
-  suez: { label: 'Süveyş Kanalı', minDepthM: 20.1 },
-  panama: { label: 'Panama Kanalı', minDepthM: 15.2 },
-  babelmandeb: { label: 'Babülmendep Boğazı', minDepthM: 28.0 },
-  malacca: { label: 'Malakka Boğazı', minDepthM: 25.0 },
-  gibraltar: { label: 'Cebelitarık Boğazı', minDepthM: 300.0 },
-  hormuz: { label: 'Hürmüz Boğazı', minDepthM: 50.0 },
-  bosporus: { label: 'Türk Boğazları (İstanbul & Çanakkale)', minDepthM: 24.0 },
-  dover: { label: 'Dover Boğazı (Manş Geçidi)', minDepthM: 22.0 },
-  kiel: { label: 'Kiel Kanalı', minDepthM: 9.5 },
-  corinth: { label: 'Korint Kanalı', minDepthM: 7.3 },
-  bering: { label: 'Bering Boğazı', minDepthM: 38.0 },
-  magellan: { label: 'Macellan Boğazı', minDepthM: 26.0 },
-  sunda: { label: 'Sunda Boğazı', minDepthM: 24.0 },
-  lombok: { label: 'Lombok Boğazı', minDepthM: 150.0 },
+const PASSAGE_LABELS: Record<string, { tr: string; en: string; minDepthM: number }> = {
+  suez: { tr: 'Süveyş Kanalı', en: 'Suez Canal', minDepthM: 20.1 },
+  panama: { tr: 'Panama Kanalı', en: 'Panama Canal', minDepthM: 15.2 },
+  babelmandeb: { tr: 'Babülmendep Boğazı', en: 'Bab el-Mandeb Strait', minDepthM: 28.0 },
+  malacca: { tr: 'Malakka Boğazı', en: 'Strait of Malacca', minDepthM: 25.0 },
+  gibraltar: { tr: 'Cebelitarık Boğazı', en: 'Strait of Gibraltar', minDepthM: 300.0 },
+  hormuz: { tr: 'Hürmüz Boğazı', en: 'Strait of Hormuz', minDepthM: 50.0 },
+  bosporus: { tr: 'Türk Boğazları (İstanbul & Çanakkale)', en: 'Turkish Straits (Bosphorus & Dardanelles)', minDepthM: 24.0 },
+  dover: { tr: 'Dover Boğazı (Manş Geçidi)', en: 'Strait of Dover (English Channel)', minDepthM: 22.0 },
+  kiel: { tr: 'Kiel Kanalı', en: 'Kiel Canal', minDepthM: 9.5 },
+  corinth: { tr: 'Korint Kanalı', en: 'Corinth Canal', minDepthM: 7.3 },
+  bering: { tr: 'Bering Boğazı', en: 'Bering Strait', minDepthM: 38.0 },
+  magellan: { tr: 'Macellan Boğazı', en: 'Strait of Magellan', minDepthM: 26.0 },
+  sunda: { tr: 'Sunda Boğazı', en: 'Sunda Strait', minDepthM: 24.0 },
+  lombok: { tr: 'Lombok Boğazı', en: 'Lombok Strait', minDepthM: 150.0 },
 };
 
 /**
@@ -780,7 +807,12 @@ export function computeMaritimeSeaRoute(
       routingEngine: 'marnet-coastal-hybrid',
       crossesLand: false,
       waypointsUsed: [],
-      straitNotesTr: ['Aynı liman seçildi; mendirek yaklaşma hattı aktif.'],
+      straitNotesTr: [
+        pickLocaleText({
+          tr: 'Aynı liman seçildi; mendirek yaklaşma hattı aktif.',
+          en: 'Same port selected; breakwater approach track active.',
+        }),
+      ],
       routeStatus: 'OPTIMAL',
       haversineDistanceNm: dist,
       detourRatio: 1.0,
@@ -906,15 +938,16 @@ export function computeMaritimeSeaRoute(
     }
   }
 
-  const chokepointsTransited = passagesHit.map(
-    (p) => PASSAGE_LABELS_TR[p]?.label || p.toUpperCase()
-  );
+  const chokepointsTransited = passagesHit.map((p) => {
+    const entry = PASSAGE_LABELS[p];
+    return entry ? pickLocaleText({ tr: entry.tr, en: entry.en }) : p.toUpperCase();
+  });
   const minWaypointDepth = coastalWaypointsUsed.reduce(
     (acc, w) => Math.min(acc, w.minDepthMeters),
     45
   );
   const minPassageDepth = passagesHit.reduce(
-    (acc, p) => Math.min(acc, PASSAGE_LABELS_TR[p]?.minDepthM ?? 45),
+    (acc, p) => Math.min(acc, PASSAGE_LABELS[p]?.minDepthM ?? 45),
     minWaypointDepth
   );
   const minChannelDepthMeters = Number(
@@ -924,7 +957,10 @@ export function computeMaritimeSeaRoute(
   const waypointsUsed: SeaWaypoint[] = [
     {
       id: `bw-${origin.unlocode}`,
-      labelTr: `${origin.name} Mendirek Çıkışı`,
+      labelTr: pickLocaleText({
+        tr: `${origin.name} Mendirek Çıkışı`,
+        en: `${origin.name} Breakwater Exit`,
+      }),
       coord: origin.breakwaterExit,
       minDepthMeters: origin.maxDepthMeters,
       kind: 'breakwater',
@@ -932,14 +968,20 @@ export function computeMaritimeSeaRoute(
     ...coastalWaypointsUsed,
     ...viaPoints.map((vp, idx) => ({
       id: `via-${idx}`,
-      labelTr: `Özel Rota Bükme Noktası #${idx + 1}`,
+      labelTr: pickLocaleText({
+        tr: `Özel Rota Bükme Noktası #${idx + 1}`,
+        en: `Custom Route Waypoint #${idx + 1}`,
+      }),
       coord: vp,
       minDepthMeters: 40,
       kind: 'channel' as const,
     })),
     {
       id: `bw-${destination.unlocode}`,
-      labelTr: `${destination.name} Mendirek Yaklaşması`,
+      labelTr: pickLocaleText({
+        tr: `${destination.name} Mendirek Yaklaşması`,
+        en: `${destination.name} Breakwater Approach`,
+      }),
       coord: destination.breakwaterExit,
       minDepthMeters: destination.maxDepthMeters,
       kind: 'breakwater',
@@ -948,10 +990,25 @@ export function computeMaritimeSeaRoute(
 
   const straitNotesTr =
     chokepointsTransited.length > 0
-      ? chokepointsTransited.map((ch) => `Geçilen Stratejik Su Yolu: ${ch}`)
+      ? chokepointsTransited.map((ch) =>
+          pickLocaleText({
+            tr: `Geçilen Stratejik Su Yolu: ${ch}`,
+            en: `Strategic Waterway Transited: ${ch}`,
+          })
+        )
       : coastalWaypointsUsed.length > 0
-        ? [`Yüksek çözünürlüklü kıyı/ada deniz koridoru (${coastalWaypointsUsed.map((w) => w.labelTr).join(' → ')}).`]
-        : ['Açık deniz koridoru üzerinden kesintisiz su yolu.'];
+        ? [
+            pickLocaleText({
+              tr: `Yüksek çözünürlüklü kıyı/ada deniz koridoru (${coastalWaypointsUsed.map((w) => w.labelTr).join(' → ')}).`,
+              en: `High-resolution coastal/island maritime corridor (${coastalWaypointsUsed.map((w) => w.labelTr).join(' → ')}).`,
+            }),
+          ]
+        : [
+            pickLocaleText({
+              tr: 'Açık deniz koridoru üzerinden kesintisiz su yolu.',
+              en: 'Unobstructed open-sea maritime corridor.',
+            }),
+          ];
 
   const bathymetryProfile = buildRouteBathymetryProfile({
     pathCoords: denseCoords,

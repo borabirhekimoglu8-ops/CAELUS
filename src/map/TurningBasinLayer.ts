@@ -1,6 +1,7 @@
 import { PathLayer, PolygonLayer } from './mapLayerDescriptor';
 import type { GlobalPort, TurningBasinSpec } from '../contracts';
 import { computePortTurningBasinAndDrift } from '../routing/sweptPathTurningBasin';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 export interface TurningBasinManeuverAudit {
   basin: TurningBasinSpec;
@@ -41,8 +42,14 @@ export function evaluateHarborTurningBasin(params: {
     params.windSpeedKnots >= 22 || (loa >= 170 && params.windSpeedKnots >= 15);
 
   const advisoryTr = tugAssistanceRequired
-    ? `${params.port.name}: 2.5× LOA dönüş çapı ${basin.diameterMeters} m, yanal rüzgâr yükü ${lateralWindForceKn} kN — Römorkör desteği önerilir.`
-    : `${params.port.name}: Dönüş dairesi ${basin.diameterMeters} m ve sürüklenme (${basin.windDriftVector.driftSpeedKnots} kn) emniyet sınırları içinde.`;
+    ? pickLocaleText({
+        tr: `${params.port.name}: 2.5× LOA dönüş çapı ${basin.diameterMeters} m, yanal rüzgâr yükü ${lateralWindForceKn} kN — Römorkör desteği önerilir.`,
+        en: `${params.port.name}: 2.5× LOA turning diameter ${basin.diameterMeters} m, lateral wind load ${lateralWindForceKn} kN — Tug assistance advised.`,
+      })
+    : pickLocaleText({
+        tr: `${params.port.name}: Dönüş dairesi ${basin.diameterMeters} m ve sürüklenme (${basin.windDriftVector.driftSpeedKnots} kn) emniyet sınırları içinde.`,
+        en: `${params.port.name}: Turning basin ${basin.diameterMeters} m and leeway drift (${basin.windDriftVector.driftSpeedKnots} kn) within safe limits.`,
+      });
 
   return {
     basin,

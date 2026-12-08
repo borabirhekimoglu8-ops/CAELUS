@@ -147,6 +147,24 @@ fn all_eight_mcp_connector_binaries_execute_jsonrpc_2_0_over_stdio() {
                 }
             }),
         ),
+        (
+            "caelus-mcp-vessel-harvester",
+            env!("CARGO_BIN_EXE_caelus-mcp-vessel-harvester"),
+            vec![],
+            json!({
+                "name": "vessel_imo_verify_dual_kernel",
+                "arguments": { "imo": 9217254 }
+            }),
+        ),
+        (
+            "caelus-mcp-web-research",
+            env!("CARGO_BIN_EXE_caelus-mcp-web-research"),
+            vec![],
+            json!({
+                "name": "maritime_research_query",
+                "arguments": { "query": "all", "airgap_strict": true }
+            }),
+        ),
     ];
 
     for (expected_name, bin_exe, args, tool_call_params) in cases {

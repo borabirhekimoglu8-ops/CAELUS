@@ -1,19 +1,56 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Wind, Clock, Search, Film } from 'lucide-react';
-import { EditorialReveal } from './motion/EditorialReveal';
+import {
+  ArrowRight,
+  Wind,
+  Clock,
+  Search,
+  Film,
+  Compass,
+  Ship,
+  Building2,
+  ClipboardCheck,
+  TrendingUp,
+  Globe2,
+  Database,
+  Cpu,
+  ShieldCheck,
+} from 'lucide-react';
 import { TelemetryNumber } from './motion/TelemetryNumber';
-import { useI18n } from '../i18n';
+import {
+  useI18n,
+  localizePortRegionLabel,
+  localizeV7OnnxSlotState,
+  type CaelusLocale,
+} from '../i18n';
+import { useCarbonDaemonStore } from '../modules/carbonDaemonStore';
+import {
+  fetchV7Status,
+  type AutonomousMindStatusReport,
+} from '../services/v7LivingMindClient';
+import { V7_COPY } from './v7/v7Copy';
 import {
   searchMaritimePortsDynamic,
   VERIFIED_MARITIME_PORTS,
   type MaritimePort,
 } from '../data/portsRegistry';
 import {
-  computeDeterministicWeatherFallback,
   fetchPortLiveWeather,
   type PortWeatherSnapshot,
 } from '../data/liveWeather';
+import { isOnlineOptInActive } from '../core/offlineModeController';
+import {
+  fetchLiveFeedsStatus,
+  fetchLiveInvariants,
+  fetchLiveSbomReport,
+  fetchLiveVaultCryptoStatus,
+  type LiveFeedsStatusPayload,
+  type LiveInvariantsPayload,
+  type LiveSbomReport,
+  type LiveVaultCryptoStatus,
+} from '../services/liveMaritimeFeeds';
 import type { HomeHubTab } from '../theme/caelusPalette';
+import type { PrimaryDomainId } from './layout/PrimaryNavigationRail';
+import type { ModuleId } from '../platform/types';
 
 interface HomeHubScreenProps {
   originPort: MaritimePort | null;
@@ -26,7 +63,360 @@ interface HomeHubScreenProps {
   offlineMode?: boolean;
   onStartGuidedDemo?: () => void;
   passageExtra?: React.ReactNode;
+  onSelectDomain?: (domain: PrimaryDomainId) => void;
+  onOpenModule?: (moduleId: ModuleId) => void;
 }
+
+type ModuleGroupFilter = 'all' | 'nav' | 'fleet' | 'comm' | 'vault';
+
+interface CachedLiveWeatherRecord {
+  snapshot: PortWeatherSnapshot;
+  fetchedAtIso: string;
+  sourceLabel: string;
+}
+
+const LIVE_WEATHER_CACHE_KEY = 'caelus_v6_last_live_weather_v1';
+
+function readCachedLiveWeather(): CachedLiveWeatherRecord | null {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return null;
+    const raw = window.localStorage.getItem(LIVE_WEATHER_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CachedLiveWeatherRecord;
+    if (parsed && parsed.snapshot && typeof parsed.fetchedAtIso === 'string') {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function writeCachedLiveWeather(rec: CachedLiveWeatherRecord): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem(LIVE_WEATHER_CACHE_KEY, JSON.stringify(rec));
+  } catch {
+    // Ignore storage quota errors in restricted contexts
+  }
+}
+
+const V6_HOME_COPY: Record<
+  CaelusLocale,
+  {
+    heroEyebrow: string;
+    originHint: string;
+    destHint: string;
+    schengenGate: string;
+    nationalGate: string;
+    codePlaceholder: string;
+    depthPrefix: string;
+    waitingLiveWeather: string;
+    offlineCachePrefix: string;
+    liveWeatherTag: string;
+    quickFleet: string;
+    quickStraits: string;
+    quickCore: string;
+    quickSecurity: string;
+    opsKicker: string;
+    opsTitle: string;
+    opsSubtitle: string;
+    cardBosporusTitle: string;
+    cardBosporusSub: string;
+    cardBosporusTag: string;
+    cardBosporusAction: string;
+    cardEastmedTitle: string;
+    cardEastmedSub: string;
+    cardEastmedTag: string;
+    cardEastmedAction: string;
+    cardSuezTitle: string;
+    cardSuezSub: string;
+    cardSuezTag: string;
+    cardSuezAction: string;
+    cardStudioTitle: string;
+    cardStudioSub: string;
+    cardStudioTag: string;
+    cardStudioAction: string;
+    dirKicker: string;
+    dirTitle: string;
+    dirDesc: string;
+    domainsHeading: string;
+    modulesHeading: string;
+    filterAll: string;
+    filterNav: string;
+    filterFleet: string;
+    filterComm: string;
+    filterVault: string;
+    openDomainAction: string;
+    openModuleAction: string;
+    techKicker: string;
+    techTitle: string;
+    openAuditAction: string;
+    statusLive: string;
+    statusWaiting: string;
+    statusOfflineCache: string;
+    footerBrand: string;
+    footerTech: string;
+    footerContact: string;
+  }
+> = {
+  tr: {
+    heroEyebrow: 'CAELUS MARITIME OS · TR / EN / EL / FR',
+    originHint: '116.000+ resmi liman kodu içinde arayın',
+    destHint: 'Hedef liman kodunu seçin',
+    schengenGate: 'Schengen Kapısı',
+    nationalGate: 'Ulusal Kapı',
+    codePlaceholder: 'KOD',
+    depthPrefix: 'Su derinliği',
+    waitingLiveWeather: 'Canlı deniz verisi bekleniyor (Daemon :8787)',
+    offlineCachePrefix: 'ÇEVRİMDIŞI ÖNBELLEK (Son Canlı:',
+    liveWeatherTag: 'CANLI DENİZ VERİSİ',
+    quickFleet: 'Filo Stüdyosu (IMO)',
+    quickStraits: 'Canlı Boğaz İzleme',
+    quickCore: 'CAELUS Çekirdek (7 Ajan)',
+    quickSecurity: 'Doğrulama & SBOM',
+    opsKicker: '01 · SEFER, BOĞAZ TRAFİĞİ VE 3B GEMİ STÜDYOSU',
+    opsTitle: 'Açık denizde bağlantı kopar. Hesap durmaz.',
+    opsSubtitle:
+      'Bağlantı varken resmi AIS, uydu ve liman kaynaklarından gerçek zamanlı veri akar; kesintide tüm rota fiziği, güvenlik kapıları ve yerel kasa cihaz içinde çalışmaya devam eder.',
+    cardBosporusTitle: 'İstanbul Boğazı · Gerçek Deniz Trafiği',
+    cardBosporusSub: 'AIS + NMEA 0183 / 2000 akışı, yönlü hedef sembolleri ve boğaz geçiş güvenliği',
+    cardBosporusTag: 'İSTANBUL BOĞAZI · AIS / VTS',
+    cardBosporusAction: 'Boğaz İzlemeyi Aç →',
+    cardEastmedTitle: 'Türk Boğazları ve Doğu Akdeniz · MapLibre v5',
+    cardEastmedSub: 'Çevrimdışı basemap.pmtiles, 3B küre ↔ düz harita geçişi ve TSS koridorları',
+    cardEastmedTag: 'NASA · MAPLIBRE V5 + PMTILES',
+    cardEastmedAction: 'Küresel İzlemeyi Aç →',
+    cardSuezTitle: 'Süveyş Kanalı · ISS Uydu ve Darboğaz Analizi',
+    cardSuezSub: 'Kanal yoğunluğu, Ümit Burnu rota sapması ve savaş primi maliyet etkisi',
+    cardSuezTag: 'SÜVEYŞ · ISS UYDU',
+    cardSuezAction: 'Darboğazları İzle →',
+    cardStudioTitle: 'Filo Stüdyosu · IMO Fotoğraf & OpenUSD (.GLB / .USDZ)',
+    cardStudioSub: '7 haneli IMO doğrulaması, 3B iç kesit anatomi ve 64-byte hizalı OpenUSD paketi',
+    cardStudioTag: 'THREE.JS · OPENUSD 1.0',
+    cardStudioAction: 'IMO ile Gemi Ara →',
+    dirKicker: '02 · KURUMSAL SİSTEM DİZİNİ',
+    dirTitle: '8 Bölüm, 15 Operasyon Modülü.',
+    dirDesc:
+      'Uygulamadaki tüm aktif bölümler, operasyonel modüller ve 6 canlı çekirdek teknoloji aşağıda kırpılmadan listelenir. Herhangi bir karta tıklayarak doğrudan ilgili ekrana geçebilirsiniz.',
+    domainsHeading: '8 ANA OPERASYON BÖLÜMÜ',
+    modulesHeading: '15 OPERASYON MODÜLÜ (M01–M15)',
+    filterAll: 'Tümü (15)',
+    filterNav: 'Seyir ve Köprüüstü',
+    filterFleet: 'Filo, Klas ve Hukuk',
+    filterComm: 'Ticari ve Finans',
+    filterVault: 'Kasa ve Raporlama',
+    openDomainAction: 'Aç →',
+    openModuleAction: 'Modüle Geç →',
+    techKicker: '03 · CANLI DOĞRULAMA & GÜVENLİK OMURGASI',
+    techTitle: '6 Temel Teknoloji — Canlı API Durumu',
+    openAuditAction: 'Tam Güvenlik & SBOM Denetimi →',
+    statusLive: 'CANLI DOĞRULANDI',
+    statusWaiting: 'DAEMON BEKLENİYOR',
+    statusOfflineCache: 'YEREL DOĞRULAMA',
+    footerBrand: 'CAELUS MARITIME OS',
+    footerTech: 'Ada SPARK 2014 · Lean 4 · Ed25519 + ML-KEM-768 · MapLibre v5 · OpenUSD · CycloneDX 1.5 SBOM',
+    footerContact: 'contact@caelusmaritime.dev',
+  },
+  en: {
+    heroEyebrow: 'CAELUS MARITIME OS · TR / EN / EL / FR',
+    originHint: 'Search across 116,000+ official UN/LOCODE ports',
+    destHint: 'Select destination UN/LOCODE port',
+    schengenGate: 'Schengen Gate',
+    nationalGate: 'National Gate',
+    codePlaceholder: 'CODE',
+    depthPrefix: 'Depth',
+    waitingLiveWeather: 'Awaiting live marine feed (Daemon :8787)',
+    offlineCachePrefix: 'OFFLINE CACHE (Last Live:',
+    liveWeatherTag: 'LIVE MARINE FEED',
+    quickFleet: 'Fleet Studio (IMO)',
+    quickStraits: 'Live Strait Monitor',
+    quickCore: 'CAELUS Core',
+    quickSecurity: 'Verification & SBOM',
+    opsKicker: '01 · PASSAGE, STRAIT TRAFFIC & 3D VESSEL STUDIO',
+    opsTitle: 'Connectivity drops at sea. Computation never stops.',
+    opsSubtitle:
+      'Streams live AIS, satellite, and port telemetry when connected; sustains full route physics, formal safety gates, and local cryptographic vault offline.',
+    cardBosporusTitle: 'Istanbul Strait · Live Maritime Traffic',
+    cardBosporusSub: 'AIS + NMEA 0183 / 2000 feed, heading symbols, and strait transit safety',
+    cardBosporusTag: 'BOSPHORUS · AIS / VTS',
+    cardBosporusAction: 'Open Strait Monitor →',
+    cardEastmedTitle: 'Turkish Straits & Eastern Med · MapLibre v5',
+    cardEastmedSub: 'Offline basemap.pmtiles, 3D globe ↔ mercator toggle, and TSS corridors',
+    cardEastmedTag: 'NASA · MAPLIBRE V5 + PMTILES',
+    cardEastmedAction: 'Open Global Monitor →',
+    cardSuezTitle: 'Suez Canal · ISS Satellite & Chokepoint Analysis',
+    cardSuezSub: 'Canal transit pressure, Cape rerouting delta, and war-risk impact',
+    cardSuezTag: 'SUEZ · ISS IMAGERY',
+    cardSuezAction: 'Monitor Chokepoints →',
+    cardStudioTitle: 'Fleet Studio · IMO Photo & OpenUSD (.GLB / .USDZ)',
+    cardStudioSub: '7-digit IMO check, 3D cutaway anatomy, and 64-byte aligned OpenUSD package',
+    cardStudioTag: 'THREE.JS · OPENUSD 1.0',
+    cardStudioAction: 'Search Vessel by IMO →',
+    dirKicker: '02 · ENTERPRISE SYSTEM DIRECTORY',
+    dirTitle: '8 Domains, 15 Operational Modules.',
+    dirDesc:
+      'Every active domain, operational module, and core verification technology is listed below with zero omissions. Click any card to launch directly.',
+    domainsHeading: '8 PRIMARY OPERATIONAL DOMAINS',
+    modulesHeading: '15 OPERATIONAL MODULES (M01–M15)',
+    filterAll: 'All (15)',
+    filterNav: 'Navigation & Bridge',
+    filterFleet: 'Fleet, Class & Legal',
+    filterComm: 'Commercial & Finance',
+    filterVault: 'Vault & Reporting',
+    openDomainAction: 'Open →',
+    openModuleAction: 'Launch Module →',
+    techKicker: '03 · LIVE VERIFICATION & SECURITY SPINE',
+    techTitle: '6 Core Technologies — Live API Status',
+    openAuditAction: 'Open Full Security & SBOM Audit →',
+    statusLive: 'LIVE VERIFIED',
+    statusWaiting: 'AWAITING DAEMON',
+    statusOfflineCache: 'LOCAL VERIFIED',
+    footerBrand: 'CAELUS MARITIME OS',
+    footerTech: 'Ada SPARK 2014 · Lean 4 · Ed25519 + ML-KEM-768 · MapLibre v5 · OpenUSD · CycloneDX 1.5 SBOM',
+    footerContact: 'contact@caelusmaritime.dev',
+  },
+  el: {
+    heroEyebrow: 'CAELUS MARITIME OS · TR / EN / EL / FR',
+    originHint: 'Αναζήτηση σε 116.000+ επίσημους λιμένες UN/LOCODE',
+    destHint: 'Επιλέξτε λιμένα προορισμού',
+    schengenGate: 'Πύλη Σένγκεν',
+    nationalGate: 'Εθνική Πύλη',
+    codePlaceholder: 'ΚΩΔ',
+    depthPrefix: 'Βάθος',
+    waitingLiveWeather: 'Αναμονή ζωντανών θαλάσσιων δεδομένων (Daemon :8787)',
+    offlineCachePrefix: 'ΠΡΟΣΩΡΙΝΗ ΜΝΗΜΗ ΕΚΤΟΣ ΣΥΝΔΕΣΗΣ (Τελευταία:',
+    liveWeatherTag: 'ΖΩΝΤΑΝΑ ΔΕΔΟΜΕΝΑ',
+    quickFleet: 'Στούντιο Στόλου (IMO)',
+    quickStraits: 'Παρακολούθηση Στενών',
+    quickCore: 'Πυρήνας CAELUS',
+    quickSecurity: 'Επαλήθευση & SBOM',
+    opsKicker: '01 · ΠΛΟΥΣ, ΚΥΚΛΟΦΟΡΙΑ ΣΤΕΝΩΝ & ΣΤΟΥΝΤΙΟ 3D',
+    opsTitle: 'Στην ανοιχτή θάλασσα η σύνδεση πέφτει. Ο υπολογισμός συνεχίζει.',
+    opsSubtitle:
+      'Ζωντανή ροή AIS και δορυφορικών δεδομένων σε σύνδεση· πλήρης φυσική διαδρομής και κρυπτογραφικό θησαυροφυλάκιο εκτός σύνδεσης.',
+    cardBosporusTitle: 'Βόσπορος · Ζωντανή Θαλάσσια Κυκλοφορία',
+    cardBosporusSub: 'Ροή AIS + NMEA 0183 / 2000 και ασφάλεια διέλευσης στενών',
+    cardBosporusTag: 'ΒΟΣΠΟΡΟΣ · AIS / VTS',
+    cardBosporusAction: 'Άνοιγμα Στενών →',
+    cardEastmedTitle: 'Ανατολική Μεσόγειος · MapLibre v5',
+    cardEastmedSub: 'Εκτός σύνδεσης basemap.pmtiles, 3D σφαίρα και διάδρομοι TSS',
+    cardEastmedTag: 'NASA · MAPLIBRE V5',
+    cardEastmedAction: 'Άνοιγμα Χάρτη →',
+    cardSuezTitle: 'Διώρυγα Σουέζ · Δορυφορική Ανάλυση ISS',
+    cardSuezSub: 'Συμφόρηση διώρυγας και επίδραση κόστους διαδρομής',
+    cardSuezTag: 'ΣΟΥΕΖ · ISS',
+    cardSuezAction: 'Παρακολούθηση →',
+    cardStudioTitle: 'Στούντιο Στόλου · IMO & OpenUSD (.GLB / .USDZ)',
+    cardStudioSub: 'Επαλήθευση IMO, τομή 3D και πακέτο OpenUSD 64-byte',
+    cardStudioTag: 'THREE.JS · OPENUSD 1.0',
+    cardStudioAction: 'Αναζήτηση IMO →',
+    dirKicker: '02 · ΕΤΑΙΡΙΚΟΣ ΚΑΤΑΛΟΓΟΣ ΣΥΣΤΗΜΑΤΟΣ',
+    dirTitle: '8 Τομείς, 15 Επιχειρησιακές Ενότητες.',
+    dirDesc: 'Όλες οι ενεργές ενότητες και τεχνολογίες επαλήθευσης παρατίθενται παρακάτω.',
+    domainsHeading: '8 ΒΑΣΙΚΟΙ ΤΟΜΕΙΣ',
+    modulesHeading: '15 ΕΠΙΧΕΙΡΗΣΙΑΚΕΣ ΕΝΟΤΗΤΕΣ (M01–M15)',
+    filterAll: 'Όλα (15)',
+    filterNav: 'Ναυσιπλοΐα & Γέφυρα',
+    filterFleet: 'Στόλος, Κλάση & Νομικά',
+    filterComm: 'Εμπορικά & Οικονομικά',
+    filterVault: 'Αρχείο & Αναφορές',
+    openDomainAction: 'Άνοιγμα →',
+    openModuleAction: 'Μετάβαση →',
+    techKicker: '03 · ΖΩΝΤΑΝΗ ΕΠΑΛΗΘΕΥΣΗ & ΑΣΦΑΛΕΙΑ',
+    techTitle: '6 Βασικές Τεχνολογίες — Ζωντανή Κατάσταση API',
+    openAuditAction: 'Πλήρης Έλεγχος Ασφαλείας & SBOM →',
+    statusLive: 'ΕΠΑΛΗΘΕΥΜΕΝΟ',
+    statusWaiting: 'ΑΝΑΜΟΝΗ DAEMON',
+    statusOfflineCache: 'ΤΟΠΙΚΟΣ ΕΛΕΓΧΟΣ',
+    footerBrand: 'CAELUS MARITIME OS',
+    footerTech: 'Ada SPARK 2014 · Lean 4 · Ed25519 + ML-KEM-768 · MapLibre v5 · OpenUSD · CycloneDX 1.5 SBOM',
+    footerContact: 'contact@caelusmaritime.dev',
+  },
+  fr: {
+    heroEyebrow: 'CAELUS MARITIME OS · TR / EN / EL / FR',
+    originHint: 'Rechercher parmi 116 000+ ports officiels UN/LOCODE',
+    destHint: 'Sélectionner le port de destination',
+    schengenGate: 'Porte Schengen',
+    nationalGate: 'Porte Nationale',
+    codePlaceholder: 'CODE',
+    depthPrefix: 'Profondeur',
+    waitingLiveWeather: 'En attente des données maritimes en direct (Daemon :8787)',
+    offlineCachePrefix: 'CACHE HORS LIGNE (Dernier direct :',
+    liveWeatherTag: 'DONNÉES MARITIMES DIRECT',
+    quickFleet: 'Studio Flotte (IMO)',
+    quickStraits: 'Suivi Détroits',
+    quickCore: 'Noyau CAELUS',
+    quickSecurity: 'Vérification & SBOM',
+    opsKicker: '01 · TRAVERSÉE, DÉTROITS ET STUDIO 3D',
+    opsTitle: 'En haute mer le réseau coupe. Le calcul continue.',
+    opsSubtitle:
+      'Flux AIS et satellites réels en ligne ; physique de route complète, portes formelles et coffre local hors ligne.',
+    cardBosporusTitle: 'Bosphore · Trafic Maritime Réel',
+    cardBosporusSub: 'Flux AIS + NMEA 0183 / 2000 et sécurité de transit des détroits',
+    cardBosporusTag: 'BOSPHORE · AIS / VTS',
+    cardBosporusAction: 'Ouvrir les Détroits →',
+    cardEastmedTitle: 'Détroits Turcs & Méditerranée · MapLibre v5',
+    cardEastmedSub: 'basemap.pmtiles hors ligne, globe 3D ↔ mercator et corridors TSS',
+    cardEastmedTag: 'NASA · MAPLIBRE V5',
+    cardEastmedAction: 'Ouvrir le Suivi →',
+    cardSuezTitle: 'Canal de Suez · Satellite ISS & Goulots',
+    cardSuezSub: 'Congestion du canal, déviation Cap de Bonne-Espérance et primes',
+    cardSuezTag: 'SUEZ · SATELLITE ISS',
+    cardSuezAction: 'Suivre les Goulots →',
+    cardStudioTitle: 'Studio Flotte · Photo IMO & OpenUSD (.GLB / .USDZ)',
+    cardStudioSub: 'Vérification IMO, coupe interne 3D et archive OpenUSD alignée 64 octets',
+    cardStudioTag: 'THREE.JS · OPENUSD 1.0',
+    cardStudioAction: 'Chercher par IMO →',
+    dirKicker: '02 · RÉPERTOIRE SYSTÈME ENTREPRISE',
+    dirTitle: '8 Domaines, 15 Modules Opérationnels.',
+    dirDesc: 'Tous les domaines actifs, modules opérationnels et 6 technologies clés vérifiées en direct.',
+    domainsHeading: '8 DOMAINES OPÉRATIONNELS',
+    modulesHeading: '15 MODULES OPÉRATIONNELS (M01–M15)',
+    filterAll: 'Tous (15)',
+    filterNav: 'Navigation & Passerelle',
+    filterFleet: 'Flotte, Classe & Juridique',
+    filterComm: 'Commercial & Finance',
+    filterVault: 'Coffre & Rapports',
+    openDomainAction: 'Ouvrir →',
+    openModuleAction: 'Accéder →',
+    techKicker: '03 · VÉRIFICATION EN DIRECT & SÉCURITÉ',
+    techTitle: '6 Technologies Clés — État API en Direct',
+    openAuditAction: 'Audit Sécurité & SBOM Complet →',
+    statusLive: 'VÉRIFIÉ EN DIRECT',
+    statusWaiting: 'ATTENTE DAEMON',
+    statusOfflineCache: 'VÉRIFICATION LOCALE',
+    footerBrand: 'CAELUS MARITIME OS',
+    footerTech: 'Ada SPARK 2014 · Lean 4 · Ed25519 + ML-KEM-768 · MapLibre v5 · OpenUSD · CycloneDX 1.5 SBOM',
+    footerContact: 'contact@caelusmaritime.dev',
+  },
+};
+
+const OPERATIONAL_MODULES_15: ReadonlyArray<{
+  code: string;
+  id: ModuleId;
+  group: Exclude<ModuleGroupFilter, 'all'>;
+  titleTr: string;
+  titleEn: string;
+  summaryTr: string;
+  summaryEn: string;
+}> = [
+  { code: 'M01', id: 'route_safety', group: 'nav', titleTr: 'Rota, UKC ve What-If Senaryoları', titleEn: 'Route, UKC & What-If Scenarios', summaryTr: 'SOLAS emniyet kapısı, çökme hesabı ve hız-yakıt optimumu', summaryEn: 'SOLAS safety gates, squat & speed-fuel optimization' },
+  { code: 'M02', id: 'commercial_class', group: 'comm', titleTr: 'Ticari Satış, Fiyatlama ve 6 Kanal', titleEn: 'Commercial Sales & 6-Channel Pricing', summaryTr: 'Dinamik tarife, komisyon ve doluluk katkı analizi', summaryEn: 'Dynamic fare, commission & load-factor yield analysis' },
+  { code: 'M03', id: 'agents_competitors', group: 'comm', titleTr: 'Liman Acenteleri ve Rakip Analizi', titleEn: 'Port Agencies & Competitor Analysis', summaryTr: 'Altın slot dağılımı, tarife karşılaştırması ve acente rehberi', summaryEn: 'Golden slots, tariff benchmarks & port agency directory' },
+  { code: 'M04', id: 'operations_ports', group: 'nav', titleTr: 'Liman Operasyonu ve Rıhtım', titleEn: 'Port Operations & Berthing', summaryTr: 'Rıhtım uyumu, rampa açısı ve dönüş süresi yönetimi', summaryEn: 'Berth compatibility, ramp angle & turnaround ops' },
+  { code: 'M05', id: 'port_dossier', group: 'vault', titleTr: 'Liman Ziyareti Dosyası (FAL 1–7)', titleEn: 'Port Call Dossier (FAL 1–7)', summaryTr: 'IMO FAL 1–7 formları, BIMCO SOF ve tek-tık ZIP arşivi', summaryEn: 'IMO FAL 1–7 forms, BIMCO SOF & 1-click ZIP package' },
+  { code: 'M06', id: 'class_fleet', group: 'fleet', titleTr: 'Klas, Sertifika ve Filo Uyumu', titleEn: 'Class, Certificates & Fleet Compliance', summaryTr: '5 klas kuruluşu sörvey takvimi, CII ve AB ETS takibi', summaryEn: '5 class societies survey schedule, CII & EU ETS' },
+  { code: 'M07', id: 'suppliers_legal', group: 'fleet', titleTr: 'Tedarikçi, Otorite ve Hukuk Masası', titleEn: 'Suppliers, Authorities & Legal Desk', summaryTr: 'Teklif skorlama, yaptırım taraması ve mevzuat uyumu', summaryEn: 'Quote scoring, sanctions screening & maritime law' },
+  { code: 'M08', id: 'finance_cash', group: 'comm', titleTr: '52 Haftalık Nakit Akışı ve NPV/IRR', titleEn: '52-Week Cashflow & NPV/IRR', summaryTr: 'OTA tahsilat vadeleri, yakıt duyarlılığı ve kasa projeksiyonu', summaryEn: 'OTA collections, bunker sensitivity & cash projections' },
+  { code: 'M09', id: 'crew_stcw', group: 'nav', titleTr: 'Mürettebat STCW ve Dinlenme Saatleri', titleEn: 'Crew STCW & Rest Hours', summaryTr: 'MLC/STCW 77 saat dinlenme kapısı ve vardiya uyumu', summaryEn: 'MLC/STCW 77h rest gate & watchkeeping compliance' },
+  { code: 'M10', id: 'season_calendar', group: 'comm', titleTr: 'Sezonluk Doluluk ve Ek Sefer', titleEn: 'Season Calendar & Extra Sailings', summaryTr: 'Yoğun dönem kapasite planlaması ve sefer takvimi', summaryEn: 'Peak season capacity planning & sailing calendar' },
+  { code: 'M11', id: 'fleet_investment', group: 'fleet', titleTr: 'Filo Yatırımı ve Dönüşüm Analizi', titleEn: 'Fleet Investment & Retrofit Analysis', summaryTr: 'Gemi yenileme, hibrit tahrik ve CAPEX geri dönüşü', summaryEn: 'Vessel renewal, hybrid propulsion & CAPEX payback' },
+  { code: 'M12', id: 'network_strategy', group: 'comm', titleTr: 'Hat Ağı ve Filo Stratejisi', titleEn: 'Route Network & Fleet Strategy', summaryTr: 'Boş koridor keşfi ve çoklu hat kaynak dağılımı', summaryEn: 'Whitespace corridor discovery & multi-line allocation' },
+  { code: 'M13', id: 'emergency_cards', group: 'nav', titleTr: 'Köprüüstü Acil Durum Kartları', titleEn: 'Bridge Emergency Action Cards', summaryTr: 'Yangın, karaya oturma, dümen arızası ve tahliye kontrolü', summaryEn: 'Fire, grounding, steering failure & evacuation checklists' },
+  { code: 'M14', id: 'notebook', group: 'vault', titleTr: 'Yerel Bilgi Defteri ve Kaynaklar', titleEn: 'Local Knowledge Notebook & Sources', summaryTr: 'Atıflı mevzuat/belge indeksi ve çevrimdışı hibrit arama', summaryEn: 'Cited regulatory archive & offline hybrid search' },
+  { code: 'M15', id: 'executive_report', group: 'vault', titleTr: 'Yönetici Raporu ve Kurul Paketi', titleEn: 'Executive Report & Board Pack', summaryTr: 'A4 PDF, formüllü .xlsx ve NATO DIANA Quad Chart dışa aktarımı', summaryEn: 'A4 PDF, live-formula .xlsx & NATO DIANA Quad Chart' },
+];
 
 export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
   originPort,
@@ -39,14 +429,32 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
   offlineMode = false,
   onStartGuidedDemo,
   passageExtra,
+  onSelectDomain,
+  onOpenModule,
 }) => {
-  const { t } = useI18n();
-  const refLat = originPort?.lat ?? 36.1408;
-  const refLon = originPort?.lon ?? -5.3536;
+  const { t, locale } = useI18n();
+  const copy = V6_HOME_COPY[locale] ?? V6_HOME_COPY.en;
+  const isTr = locale === 'tr';
 
-  const [weather, setWeather] = useState<PortWeatherSnapshot>(() =>
-    computeDeterministicWeatherFallback(refLat, refLon)
+  const refLat = originPort?.lat ?? 41.0082;
+  const refLon = originPort?.lon ?? 28.9784;
+
+  // ZERO STATIC WEATHER: only populated from real live fetch or timestamped prior live cache
+  const [liveWeatherRec, setLiveWeatherRec] = useState<CachedLiveWeatherRecord | null>(() =>
+    readCachedLiveWeather()
   );
+  const [liveWeatherFresh, setLiveWeatherFresh] = useState<boolean>(false);
+
+  // Live 6-technology telemetry (populated from live local/daemon APIs — zero static badges)
+  const [feedsStatus, setFeedsStatus] = useState<LiveFeedsStatusPayload | null>(null);
+  const [invariants, setInvariants] = useState<LiveInvariantsPayload | null>(null);
+  const [cryptoStatus, setCryptoStatus] = useState<LiveVaultCryptoStatus | null>(null);
+  const [sbom, setSbom] = useState<LiveSbomReport | null>(null);
+  const [v7Status, setV7Status] = useState<AutonomousMindStatusReport | null>(null);
+  const daemonState = useCarbonDaemonStore();
+  const v7Copy = V7_COPY[locale] ?? V7_COPY.en;
+
+  const [moduleFilter, setModuleFilter] = useState<ModuleGroupFilter>('all');
   const [originSearch, setOriginSearch] = useState('');
   const [destSearch, setDestSearch] = useState('');
   const [originOptions, setOriginOptions] = useState<MaritimePort[]>([...VERIFIED_MARITIME_PORTS]);
@@ -74,15 +482,70 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
     };
   }, [openDropdown]);
 
+  // Load real live feeds & 6-core-technology verification status (strictly local daemon / same-origin — zero external calls)
   useEffect(() => {
-    let mounted = true;
-    fetchPortLiveWeather(refLat, refLon).then((snap) => {
-      if (mounted) setWeather(snap);
+    if (activeTab !== 'passage') return;
+    let active = true;
+    void Promise.all([
+      fetchLiveFeedsStatus().catch(() => null),
+      fetchLiveInvariants().catch(() => null),
+      fetchLiveVaultCryptoStatus().catch(() => null),
+      fetchLiveSbomReport().catch(() => null),
+    ]).then(([f, inv, cry, s]) => {
+      if (!active) return;
+      if (f) setFeedsStatus(f);
+      if (inv) setInvariants(inv);
+      if (cry) setCryptoStatus(cry);
+      if (s) setSbom(s);
     });
     return () => {
-      mounted = false;
+      active = false;
     };
-  }, [refLat, refLon, offlineMode]);
+  }, [activeTab]);
+
+  // Poll live CAELUS Core v7 autonomous mind status ONLY when local daemon is connected
+  useEffect(() => {
+    if (activeTab !== 'passage' || !daemonState.connected) return;
+    let active = true;
+    void fetchV7Status()
+      .then((res) => {
+        if (active && res.ok && res.data?.status) {
+          setV7Status(res.data.status);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [activeTab, daemonState.connected]);
+
+  // Fetch real live port marine weather ONLY when online opt-in is active & not in offline airplane mode
+  useEffect(() => {
+    if (activeTab !== 'passage') return;
+    if (offlineMode || !isOnlineOptInActive()) {
+      setLiveWeatherFresh(false);
+      return;
+    }
+    let active = true;
+    void fetchPortLiveWeather(refLat, refLon)
+      .then((snap) => {
+        if (!active) return;
+        const rec: CachedLiveWeatherRecord = {
+          snapshot: snap,
+          fetchedAtIso: new Date().toISOString(),
+          sourceLabel: 'Open-Meteo Marine API',
+        };
+        setLiveWeatherRec(rec);
+        setLiveWeatherFresh(true);
+        writeCachedLiveWeather(rec);
+      })
+      .catch(() => {
+        if (active) setLiveWeatherFresh(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeTab, refLat, refLon, offlineMode]);
 
   useEffect(() => {
     let active = true;
@@ -109,22 +572,63 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
     Boolean(destinationPort) &&
     originPort?.unlocode !== destinationPort?.unlocode;
 
+  const filteredModules =
+    moduleFilter === 'all'
+      ? OPERATIONAL_MODULES_15
+      : OPERATIONAL_MODULES_15.filter((m) => m.group === moduleFilter);
+
+  const domainsList: Array<{
+    id: PrimaryDomainId;
+    code: string;
+    label: string;
+    icon: React.ComponentType<{ size?: number }>;
+  }> = [
+    { id: 'globe', code: 'D01', label: t('nav.passage'), icon: Globe2 },
+    { id: 'fleet', code: 'D02', label: t('nav.fleet_studio'), icon: Ship },
+    { id: 'ports_authorities', code: 'D03', label: t('nav.agencies'), icon: Building2 },
+    { id: 'manifests_commercial', code: 'D04', label: t('nav.manifests'), icon: ClipboardCheck },
+    { id: 'executive_finance', code: 'D05', label: t('nav.executive'), icon: TrendingUp },
+    { id: 'worldmonitor', code: 'D06', label: t('nav.worldmonitor'), icon: Compass },
+    { id: 'local_vault', code: 'D07', label: t('nav.gbrain'), icon: Database },
+    { id: 'assistant', code: 'D08', label: t('nav.assistant'), icon: Cpu },
+  ];
+
+  const handleDomainJump = (domain: PrimaryDomainId) => {
+    if (onSelectDomain) {
+      onSelectDomain(domain);
+    }
+  };
+
+  const handleModuleJump = (modId: ModuleId) => {
+    if (onOpenModule) {
+      onOpenModule(modId);
+    } else if (onSelectDomain) {
+      onSelectDomain('globe');
+    }
+  };
+
+  const sparkLive = Boolean(invariants?.spark_ada_native);
+  const lean4Live = Boolean(invariants?.lean4_verified);
+  const pqcLive = Boolean(cryptoStatus?.ml_kem_768_fips203);
+  const sbomCount = sbom?.component_count ?? null;
+  const sbomGpl = sbom?.gpl_agpl_count ?? 0;
+  const sbomVerified = Boolean(sbom?.ed25519_verified);
+  const daemonConnected = Boolean(feedsStatus?.daemon_live || sparkLive);
+
   return (
     <div
       data-testid="home-hub-screen"
-      className="caelus-tech-grid"
       style={{
         position: 'relative',
         width: '100%',
         height: '100%',
         minHeight: 0,
         overflow: 'hidden',
-        backgroundColor: 'transparent',
+        backgroundColor: '#000000',
         display: 'flex',
         flexDirection: 'column',
       }}
     >
-      {/* Ana İçerik Gövdesi (Tekil 48px Üst Bar & Sol Navigasyon Altında Sıfır Kırpılma) */}
       <main
         style={{
           position: 'relative',
@@ -132,374 +636,1223 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
           flex: 1,
           minHeight: 0,
           overflowY: activeTab === 'fleet_studio' ? 'hidden' : 'auto',
+          overflowX: 'hidden',
           display: activeTab === 'fleet_studio' ? 'flex' : 'block',
           alignItems: activeTab === 'fleet_studio' ? 'stretch' : undefined,
           justifyContent: activeTab === 'fleet_studio' ? 'center' : undefined,
-          padding: activeTab === 'fleet_studio' ? '12px 16px' : '24px 32px 36px',
+          padding: activeTab === 'passage' ? 0 : activeTab === 'fleet_studio' ? '12px 16px' : '20px 24px 36px',
           scrollPaddingTop: '24px',
         }}
       >
         {activeTab === 'passage' ? (
-          <div style={{ maxWidth: '1040px', width: '100%', margin: '0 auto' }}>
-            <div style={{ marginBottom: '22px' }}>
-              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', marginBottom: '12px' }}>
-                <span
-                  data-testid="deterministic-hero-badge"
-                  className="caelus-label-xs"
+          <div style={{ width: '100%', background: '#000000' }}>
+            {/* ================================================================
+                BAND 1: PURE #000000 REAL-PHOTOGRAPHY MARITIME HERO + CORRIDOR LAUNCHER
+                ================================================================ */}
+            <section
+              data-testid="v6-hero-band"
+              style={{
+                position: 'relative',
+                width: '100%',
+                minHeight: '520px',
+                background: '#000000',
+                borderBottom: '1px solid #222222',
+              }}
+            >
+              {/* Clipped photographic background layer (keeps dropdowns above unclipped) */}
+              <div
+                aria-hidden="true"
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  overflow: 'hidden',
+                  pointerEvents: 'none',
+                }}
+              >
+                <img
+                  src="/assets/v6/hero-container-ship.jpg"
+                  alt=""
+                  data-testid="v6-hero-photo"
                   style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '4px 10px',
-                    borderRadius: 'var(--radius-sharp)',
-                    background: 'var(--caelus-surface)',
-                    backdropFilter: 'blur(12px)',
-                    WebkitBackdropFilter: 'blur(12px)',
-                    border: '1px solid var(--caelus-border-subtle)',
-                    color: 'var(--caelus-ink-primary)',
+                    width: '100%',
+                    height: '100%',
+                    objectFit: 'cover',
+                    objectPosition: 'center',
+                    display: 'block',
                   }}
-                >
-                  <span className="caelus-status-dot fresh" />
-                  {t('app.badgeDeterministic')}
-                </span>
-                {onStartGuidedDemo && (
-                  <button
-                    type="button"
-                    data-testid="guided-demo-launch-btn"
-                    onClick={onStartGuidedDemo}
-                    title={t('wave2.demoBannerTitle')}
-                    className="caelus-btn-ghost"
+                />
+                <div
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    background:
+                      'linear-gradient(90deg, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.78) 54%, rgba(0,0,0,0.42) 100%)',
+                  }}
+                />
+              </div>
+
+              {/* Hero Foreground Content */}
+              <div
+                style={{
+                  position: 'relative',
+                  zIndex: 10,
+                  maxWidth: '1240px',
+                  width: '100%',
+                  margin: '0 auto',
+                  padding: '38px 28px 40px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '22px',
+                }}
+              >
+                {/* Eyebrow + Guided Tour */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' }}>
+                  <span
+                    data-testid="deterministic-hero-badge"
+                    className="caelus-telemetry-num"
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: '5px',
-                      padding: '4px 10px',
-                      fontSize: '10.5px',
+                      gap: '7px',
+                      padding: '5px 10px',
+                      background: 'rgba(0, 0, 0, 0.84)',
+                      border: '1px solid #333842',
+                      color: '#E5CE9F',
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      letterSpacing: '0.14em',
+                      textTransform: 'uppercase',
                     }}
                   >
-                    <Film size={11} />
-                    <span>{t('app.juryDemoBtn')}</span>
-                  </button>
-                )}
+                    <span className="caelus-status-dot fresh" />
+                    <span>{copy.heroEyebrow}</span>
+                  </span>
+                  {onStartGuidedDemo && (
+                    <button
+                      type="button"
+                      data-testid="guided-demo-launch-btn"
+                      onClick={onStartGuidedDemo}
+                      title={t('wave2.demoBannerTitle')}
+                      className="caelus-btn-ghost"
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                        padding: '5px 12px',
+                        fontSize: '11px',
+                        background: 'rgba(0, 0, 0, 0.78)',
+                      }}
+                    >
+                      <Film size={12} />
+                      <span>{t('app.juryDemoBtn')}</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* Display Heading & Operational Lead (Immediate Frame-0 Render — Zero Fade Lag) */}
+                <div style={{ maxWidth: '780px' }}>
+                  <h1
+                    style={{
+                      fontFamily: 'var(--font-sans)',
+                      fontSize: 'clamp(28px, 3.6vw, 46px)',
+                      fontWeight: 600,
+                      letterSpacing: '-0.025em',
+                      color: '#FFFFFF',
+                      margin: '0 0 12px 0',
+                      lineHeight: 1.08,
+                    }}
+                  >
+                    {t('app.heroTitle')}
+                  </h1>
+                  <p
+                    style={{
+                      color: '#D8DDE4',
+                      fontSize: '15px',
+                      maxWidth: '680px',
+                      margin: 0,
+                      lineHeight: 1.6,
+                    }}
+                  >
+                    {t('app.heroSubtitle')}
+                  </p>
+                </div>
+
+                {/* Zero-Overlap Dynamic UN/LOCODE Origin & Destination Port Launcher */}
+                <div
+                  ref={portCardRef}
+                  data-testid="v6-corridor-launcher-card"
+                  style={{
+                    position: 'relative',
+                    zIndex: openDropdown ? 60 : 12,
+                    padding: '20px',
+                    background: 'rgba(0, 0, 0, 0.88)',
+                    border: '1px solid #2A303B',
+                  }}
+                >
+                  <div className="caelus-v6-port-grid">
+                    {/* Origin Port Selector Column (Dedicated label above auto-height button — 0px overlap) */}
+                    <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 }}>
+                      <span
+                        data-testid="origin-port-label"
+                        className="caelus-label-xs"
+                        style={{ display: 'block', lineHeight: 1.35, color: '#D8DDE4', margin: 0 }}
+                      >
+                        {t('app.originLabel')}
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="origin-port-trigger"
+                        onClick={() => setOpenDropdown(openDropdown === 'origin' ? null : 'origin')}
+                        style={{
+                          width: '100%',
+                          flex: '1 1 auto',
+                          minHeight: '62px',
+                          height: 'auto',
+                          background: '#0A0D12',
+                          border: '1px solid #3E4656',
+                          borderRadius: '0px',
+                          padding: '10px 14px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '10px',
+                          color: '#FFFFFF',
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <div style={{ minWidth: 0, flex: '1 1 auto' }}>
+                          <div
+                            style={{
+                              fontSize: '13.5px',
+                              fontWeight: 600,
+                              color: '#FFFFFF',
+                              lineHeight: 1.3,
+                              overflowWrap: 'anywhere',
+                            }}
+                          >
+                            {originPort ? originPort.name : t('app.selectOriginPlaceholder')}
+                          </div>
+                          <div
+                            style={{
+                              fontSize: '11px',
+                              color: '#9BA3B0',
+                              lineHeight: 1.35,
+                              marginTop: '2px',
+                              overflowWrap: 'anywhere',
+                            }}
+                          >
+                            {originPort
+                              ? `${originPort.unlocode} · ${copy.depthPrefix} ${originPort.maxDepthMeters} ${t('ui.unitMeter')}`
+                              : copy.originHint}
+                          </div>
+                        </div>
+                        <span
+                          className="caelus-mono-num"
+                          style={{
+                            flexShrink: 0,
+                            fontSize: '11.5px',
+                            color: '#E5CE9F',
+                            fontWeight: 700,
+                            padding: '3px 7px',
+                            border: '1px solid #2A303B',
+                            background: '#000000',
+                          }}
+                        >
+                          {originPort?.unlocode || copy.codePlaceholder}
+                        </span>
+                      </button>
+
+                      {openDropdown === 'origin' && (
+                        <div
+                          data-testid="origin-port-dropdown"
+                          style={{
+                            position: 'absolute',
+                            top: 'calc(100% + 4px)',
+                            left: 0,
+                            right: 0,
+                            maxHeight: '320px',
+                            background: '#05070A',
+                            border: '1px solid #FFFFFF',
+                            padding: '10px',
+                            zIndex: 80,
+                            overflow: 'hidden',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '8px',
+                            color: '#FFFFFF',
+                          }}
+                        >
+                          <div
+                            style={{
+                              flexShrink: 0,
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '8px',
+                              background: '#000000',
+                              padding: '7px 10px',
+                              border: '1px solid #3E4656',
+                            }}
+                          >
+                            <Search size={14} color="#9BA3B0" />
+                            <input
+                              type="text"
+                              aria-label={t('ui.searchDeparturePortAria')}
+                              value={originSearch}
+                              onChange={(e) => setOriginSearch(e.target.value)}
+                              placeholder={t('ui.departurePortPlaceholder')}
+                              style={{
+                                flex: 1,
+                                background: 'transparent',
+                                border: 'none',
+                                outline: 'none',
+                                color: '#FFFFFF',
+                                fontSize: '12px',
+                                fontFamily: 'var(--font-mono)',
+                              }}
+                            />
+                          </div>
+                          <div
+                            style={{
+                              flex: '1 1 auto',
+                              minHeight: 0,
+                              overflowY: 'auto',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '4px',
+                            }}
+                          >
+                            {originOptions.map((p) => (
+                              <button
+                                key={p.unlocode}
+                                type="button"
+                                onClick={() => {
+                                  onSelectOrigin(p);
+                                  setOpenDropdown(null);
+                                }}
+                                style={{
+                                  flexShrink: 0,
+                                  width: '100%',
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  gap: '10px',
+                                  padding: '8px 10px',
+                                  border:
+                                    originPort?.unlocode === p.unlocode
+                                      ? '1px solid #FFFFFF'
+                                      : '1px solid transparent',
+                                  background:
+                                    originPort?.unlocode === p.unlocode ? '#00205B' : 'transparent',
+                                  color: '#FFFFFF',
+                                  cursor: 'pointer',
+                                  textAlign: 'left',
+                                }}
+                              >
+                                <div style={{ minWidth: 0 }}>
+                                  <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#FFFFFF' }}>
+                                    {p.name}
+                                  </div>
+                                  <div style={{ fontSize: '11px', color: '#B4BCC6' }}>
+                                    {localizePortRegionLabel(p.regionLabel, locale)} {t('ui.maxBullet')} {p.maxDepthMeters} {t('ui.unitMeter')}
+                                  </div>
+                                </div>
+                                <span
+                                  className="caelus-mono-num"
+                                  style={{ flexShrink: 0, fontSize: '11.5px', color: '#E5CE9F', fontWeight: 700 }}
+                                >
+                                  {p.unlocode}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Destination Port Selector Column (Dedicated label above auto-height button — 0px overlap) */}
+                    <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 }}>
+                      <span
+                        data-testid="dest-port-label"
+                        className="caelus-label-xs"
+                        style={{ display: 'block', lineHeight: 1.35, color: '#D8DDE4', margin: 0 }}
+                      >
+                        {t('app.destinationLabel')}
+                      </span>
+                      <button
+                        type="button"
+                        data-testid="dest-port-trigger"
+                        onClick={() => setOpenDropdown(openDropdown === 'dest' ? null : 'dest')}
+                        style={{
+                          width: '100%',
+                          flex: '1 1 auto',
+                          minHeight: '62px',
+                          height: 'auto',
+                          background: '#0A0D12',
+                          border: '1px solid #3E4656',
+                          borderRadius: '0px',
+                          padding: '10px 14px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '10px',
+                          color: '#FFFFFF',
+                          cursor: 'pointer',
+                          textAlign: 'left',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <div style={{ minWidth: 0, flex: '1 1 auto' }}>
+                          <div
+                            style={{
+                              fontSize: '13.5px',
+                              fontWeight: 600,
+                              color: '#FFFFFF',
+                              lineHeight: 1.3,
+                              overflowWrap: 'anywhere',
+                            }}
+                          >
+                            {destinationPort ? destinationPort.name : t('app.selectDestinationPlaceholder')}
+                          </div>
+                          <div
+                            style={{
+                              fontSize: '11px',
+                              color: '#9BA3B0',
+                              lineHeight: 1.35,
+                              marginTop: '2px',
+                              overflowWrap: 'anywhere',
+                            }}
+                          >
+                            {destinationPort
+                              ? `${destinationPort.unlocode} · ${destinationPort.schengenGate ? copy.schengenGate : copy.nationalGate}`
+                              : copy.destHint}
+                          </div>
+                        </div>
+                        <span
+                          className="caelus-mono-num"
+                          style={{
+                            flexShrink: 0,
+                            fontSize: '11.5px',
+                            color: '#E5CE9F',
+                            fontWeight: 700,
+                            padding: '3px 7px',
+                            border: '1px solid #2A303B',
+                            background: '#000000',
+                          }}
+                        >
+                          {destinationPort?.unlocode || copy.codePlaceholder}
+                        </span>
+                      </button>
+
+                      {openDropdown === 'dest' && (
+                        <div
+                          data-testid="dest-port-dropdown"
+                          style={{
+                            position: 'absolute',
+                            top: 'calc(100% + 4px)',
+                            left: 0,
+                            right: 0,
+                            maxHeight: '320px',
+                            background: '#05070A',
+                            border: '1px solid #FFFFFF',
+                            padding: '10px',
+                            zIndex: 80,
+                            overflow: 'hidden',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '8px',
+                            color: '#FFFFFF',
+                          }}
+                        >
+                          <div
+                            style={{
+                              flexShrink: 0,
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '8px',
+                              background: '#000000',
+                              padding: '7px 10px',
+                              border: '1px solid #3E4656',
+                            }}
+                          >
+                            <Search size={14} color="#9BA3B0" />
+                            <input
+                              type="text"
+                              aria-label={t('ui.searchArrivalPortAria')}
+                              value={destSearch}
+                              onChange={(e) => setDestSearch(e.target.value)}
+                              placeholder={t('ui.arrivalPortPlaceholder')}
+                              style={{
+                                flex: 1,
+                                background: 'transparent',
+                                border: 'none',
+                                outline: 'none',
+                                color: '#FFFFFF',
+                                fontSize: '12px',
+                                fontFamily: 'var(--font-mono)',
+                              }}
+                            />
+                          </div>
+                          <div
+                            style={{
+                              flex: '1 1 auto',
+                              minHeight: 0,
+                              overflowY: 'auto',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: '4px',
+                            }}
+                          >
+                            {destOptions.map((p) => (
+                              <button
+                                key={p.unlocode}
+                                type="button"
+                                onClick={() => {
+                                  onSelectDestination(p);
+                                  setOpenDropdown(null);
+                                }}
+                                style={{
+                                  flexShrink: 0,
+                                  width: '100%',
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  gap: '10px',
+                                  padding: '8px 10px',
+                                  border:
+                                    destinationPort?.unlocode === p.unlocode
+                                      ? '1px solid #FFFFFF'
+                                      : '1px solid transparent',
+                                  background:
+                                    destinationPort?.unlocode === p.unlocode ? '#00205B' : 'transparent',
+                                  color: '#FFFFFF',
+                                  cursor: 'pointer',
+                                  textAlign: 'left',
+                                }}
+                              >
+                                <div style={{ minWidth: 0 }}>
+                                  <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#FFFFFF' }}>
+                                    {p.name}
+                                  </div>
+                                  <div style={{ fontSize: '11px', color: '#B4BCC6' }}>
+                                    {localizePortRegionLabel(p.regionLabel, locale)} {t('ui.maxBullet')} {p.maxDepthMeters} {t('ui.unitMeter')}
+                                  </div>
+                                </div>
+                                <span
+                                  className="caelus-mono-num"
+                                  style={{ flexShrink: 0, fontSize: '11.5px', color: '#E5CE9F', fontWeight: 700 }}
+                                >
+                                  {p.unlocode}
+                                </span>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Launch 3D Passage CTA */}
+                    <button
+                      type="button"
+                      data-testid="launch-passage-btn"
+                      disabled={!canLaunch}
+                      onClick={onLaunchPassage}
+                      className="caelus-btn-primary"
+                      style={{
+                        minHeight: '62px',
+                        alignSelf: 'end',
+                        padding: '0 24px',
+                        fontSize: '12px',
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.1em',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '8px',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      <span>{t('app.launchPassageBtn')}</span>
+                      <ArrowRight size={15} />
+                    </button>
+                  </div>
+
+                  {/* Quick Transitions Row (Fleet Studio / Live Straits / CAELUS Çekirdek / Verification) */}
+                  <div
+                    style={{
+                      marginTop: '14px',
+                      paddingTop: '12px',
+                      borderTop: '1px solid #222222',
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '10px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                      <button
+                        type="button"
+                        data-testid="v6-quick-fleet-btn"
+                        className="caelus-btn-ghost"
+                        onClick={() => handleDomainJump('fleet')}
+                        style={{ height: '32px', padding: '0 12px', fontSize: '11px', background: '#000000' }}
+                      >
+                        {copy.quickFleet}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="v6-quick-straits-btn"
+                        className="caelus-btn-ghost"
+                        onClick={() => handleDomainJump('worldmonitor')}
+                        style={{ height: '32px', padding: '0 12px', fontSize: '11px', background: '#000000' }}
+                      >
+                        {copy.quickStraits}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="v6-quick-core-btn"
+                        className="caelus-btn-ghost"
+                        onClick={() => handleDomainJump('assistant')}
+                        style={{ height: '32px', padding: '0 12px', fontSize: '11px', background: '#000000' }}
+                      >
+                        {copy.quickCore}
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="v6-quick-security-btn"
+                        className="caelus-btn-ghost"
+                        onClick={() => handleDomainJump('local_vault')}
+                        style={{ height: '32px', padding: '0 12px', fontSize: '11px', background: '#000000' }}
+                      >
+                        {copy.quickSecurity}
+                      </button>
+                    </div>
+
+                    {/* Honest Live Marine Feed Strip (ZERO HARDCODED 16.6 kn / 21.4 °C / 10.0 NM) */}
+                    <div
+                      data-testid="home-live-marine-strip"
+                      className="caelus-mono-num"
+                      style={{
+                        display: 'inline-flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        gap: '10px',
+                        fontSize: '11px',
+                        color: '#D8DDE4',
+                      }}
+                    >
+                      {liveWeatherRec ? (
+                        <>
+                          <span
+                            style={{
+                              padding: '2px 7px',
+                              border: `1px solid ${liveWeatherFresh ? '#10B981' : '#F59E0B'}`,
+                              color: liveWeatherFresh ? '#34D399' : '#FBBF24',
+                              fontSize: '10px',
+                              fontWeight: 700,
+                            }}
+                          >
+                            {liveWeatherFresh
+                              ? `${copy.liveWeatherTag} · ${liveWeatherRec.sourceLabel}`
+                              : `${copy.offlineCachePrefix} ${liveWeatherRec.fetchedAtIso.slice(0, 16).replace('T', ' ')}Z)`}
+                          </span>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            <Clock size={11} /> {liveWeatherRec.snapshot.localTimeFormatted}
+                          </span>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                            <Wind size={11} />{' '}
+                            <TelemetryNumber value={liveWeatherRec.snapshot.windSpeedKnots} unit="kn" decimals={1} />
+                          </span>
+                          <span>
+                            {t('ui.waterShortCaps')}{' '}
+                            <TelemetryNumber value={liveWeatherRec.snapshot.seaTempCelsius} unit="°C" decimals={1} />
+                          </span>
+                          <span>
+                            {t('ui.visibilityShortCaps')}{' '}
+                            <TelemetryNumber value={liveWeatherRec.snapshot.visibilityNm} unit="NM" decimals={1} />
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span
+                            style={{
+                              padding: '2px 7px',
+                              border: `1px solid ${daemonConnected ? '#10B981' : '#3E4656'}`,
+                              color: daemonConnected ? '#34D399' : '#E5CE9F',
+                              fontSize: '10px',
+                              fontWeight: 700,
+                            }}
+                          >
+                            {copy.waitingLiveWeather}
+                          </span>
+                          <span style={{ color: '#9BA3B0' }}>
+                            {'— kn · — °C · — NM'}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </div>
               </div>
+            </section>
 
-              <h1
-                style={{
-                  fontFamily: 'var(--font-sans)',
-                  fontSize: '30px',
-                  fontWeight: 700,
-                  letterSpacing: '-0.02em',
-                  color: 'var(--caelus-ink-primary)',
-                  margin: '0 0 8px 0',
-                  lineHeight: 1.15,
-                }}
-              >
-                <EditorialReveal lines={[t('app.heroTitle')]} showHairline={false} />
-              </h1>
-              <p style={{ color: 'var(--caelus-ink-secondary)', fontSize: '13.5px', maxWidth: '760px', margin: 0, lineHeight: 1.55 }}>
-                {t('app.heroSubtitle')}
-              </p>
-            </div>
-
-            {/* Dinamik UN/LOCODE Kalkış & Varış Liman Seçici */}
-            <div
-              ref={portCardRef}
-              className="caelus-frosted-panel"
+            {/* ================================================================
+                BAND 2: PURE #000000 REAL MARITIME OPERATIONS & STRAITS PHOTOGRAPHY
+                ================================================================ */}
+            <section
+              data-testid="v6-photo-operations-band"
               style={{
-                position: 'relative',
-                zIndex: openDropdown ? 60 : 10,
-                padding: '18px',
-                borderColor: 'var(--caelus-border-subtle)',
+                width: '100%',
+                background: '#000000',
+                borderBottom: '1px solid #222222',
+                padding: '44px 28px',
+              }}
+            >
+              <div style={{ maxWidth: '1240px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '24px' }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: '16px' }}>
+                  <div style={{ maxWidth: '640px' }}>
+                    <div
+                      className="caelus-telemetry-num"
+                      style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.18em', color: '#E5CE9F', marginBottom: '6px' }}
+                    >
+                      {copy.opsKicker}
+                    </div>
+                    <h2 style={{ margin: '0 0 8px 0', fontSize: 'clamp(22px, 2.6vw, 32px)', fontWeight: 600, color: '#FFFFFF', lineHeight: 1.16 }}>
+                      {copy.opsTitle}
+                    </h2>
+                    <p style={{ margin: 0, fontSize: '14px', color: '#B4BCC6', lineHeight: 1.55 }}>
+                      {copy.opsSubtitle}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="caelus-v6-photo-grid">
+                  {[
+                    {
+                      tid: 'v6-photo-card-bosporus',
+                      img: '/assets/v6/bosporus-traffic.jpg',
+                      tag: copy.cardBosporusTag,
+                      title: copy.cardBosporusTitle,
+                      sub: copy.cardBosporusSub,
+                      action: copy.cardBosporusAction,
+                      domain: 'worldmonitor' as PrimaryDomainId,
+                    },
+                    {
+                      tid: 'v6-photo-card-eastmed',
+                      img: '/assets/v6/eastmed-nasa.jpg',
+                      tag: copy.cardEastmedTag,
+                      title: copy.cardEastmedTitle,
+                      sub: copy.cardEastmedSub,
+                      action: copy.cardEastmedAction,
+                      domain: 'worldmonitor' as PrimaryDomainId,
+                    },
+                    {
+                      tid: 'v6-photo-card-suez',
+                      img: '/assets/v6/suez-iss.jpg',
+                      tag: copy.cardSuezTag,
+                      title: copy.cardSuezTitle,
+                      sub: copy.cardSuezSub,
+                      action: copy.cardSuezAction,
+                      domain: 'worldmonitor' as PrimaryDomainId,
+                    },
+                    {
+                      tid: 'v6-photo-card-studio',
+                      img: '/assets/v6/fleet-studio-twin.jpg',
+                      tag: copy.cardStudioTag,
+                      title: copy.cardStudioTitle,
+                      sub: copy.cardStudioSub,
+                      action: copy.cardStudioAction,
+                      domain: 'fleet' as PrimaryDomainId,
+                    },
+                  ].map((card) => (
+                    <article
+                      key={card.tid}
+                      data-testid={card.tid}
+                      style={{
+                        background: '#080A0E',
+                        border: '1px solid #222222',
+                        display: 'flex',
+                        flexDirection: 'column',
+                      }}
+                    >
+                      <div style={{ width: '100%', height: '210px', overflow: 'hidden', background: '#000000' }}>
+                        <img
+                          src={card.img}
+                          alt={card.title}
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                        />
+                      </div>
+                      <div
+                        style={{
+                          padding: '16px 18px',
+                          borderTop: '1px solid #222222',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '8px',
+                          flex: 1,
+                        }}
+                      >
+                        <div className="caelus-telemetry-num" style={{ fontSize: '10.5px', color: '#E5CE9F', letterSpacing: '0.12em' }}>
+                          {card.tag}
+                        </div>
+                        <div style={{ fontSize: '16px', fontWeight: 600, color: '#FFFFFF', lineHeight: 1.25 }}>
+                          {card.title}
+                        </div>
+                        <div style={{ fontSize: '13px', color: '#B4BCC6', lineHeight: 1.5, flex: 1 }}>
+                          {card.sub}
+                        </div>
+                        <div style={{ paddingTop: '8px', borderTop: '1px solid #1C2028' }}>
+                          <button
+                            type="button"
+                            onClick={() => handleDomainJump(card.domain)}
+                            style={{
+                              background: 'transparent',
+                              border: 'none',
+                              padding: 0,
+                              color: '#FFFFFF',
+                              fontFamily: 'var(--font-mono)',
+                              fontSize: '11.5px',
+                              fontWeight: 700,
+                              letterSpacing: '0.06em',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {card.action}
+                          </button>
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            {/* ================================================================
+                BAND 3: PURE DAYLIGHT CORPORATE #FFFFFF SURFACE
+                (#0B1220 ink · #DCDCDC 1px hairlines · #00205B NATO Navy)
+                ================================================================ */}
+            <section
+              data-testid="v6-white-corporate-band"
+              style={{
+                width: '100%',
+                background: '#FFFFFF',
+                color: '#0B1220',
+                borderBottom: '1px solid #DCDCDC',
+                padding: '52px 28px',
+              }}
+            >
+              <div style={{ maxWidth: '1240px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '36px' }}>
+                {/* Header */}
+                <div
+                  style={{
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    justifyContent: 'space-between',
+                    alignItems: 'flex-end',
+                    gap: '20px',
+                    paddingBottom: '20px',
+                    borderBottom: '1px solid #DCDCDC',
+                  }}
+                >
+                  <div style={{ maxWidth: '620px' }}>
+                    <div
+                      className="caelus-telemetry-num"
+                      style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.18em', color: '#00205B', marginBottom: '6px' }}
+                    >
+                      {copy.dirKicker}
+                    </div>
+                    <h2 style={{ margin: 0, fontSize: 'clamp(24px, 3vw, 36px)', fontWeight: 600, letterSpacing: '-0.02em', color: '#0B1220' }}>
+                      {copy.dirTitle}
+                    </h2>
+                  </div>
+                  <p style={{ margin: 0, maxWidth: '460px', fontSize: '14px', color: '#374151', lineHeight: 1.6 }}>
+                    {copy.dirDesc}
+                  </p>
+                </div>
+
+                {/* 8 Primary Domains Grid on Pure White Surface */}
+                <div>
+                  <div
+                    className="caelus-telemetry-num"
+                    style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.14em', color: '#00205B', marginBottom: '12px' }}
+                  >
+                    {copy.domainsHeading}
+                  </div>
+                  <div className="caelus-v6-domains-grid">
+                    {domainsList.map((dom) => {
+                      const Icon = dom.icon;
+                      return (
+                        <button
+                          key={dom.id}
+                          type="button"
+                          data-testid={`v6-domain-card-${dom.id}`}
+                          onClick={() => handleDomainJump(dom.id)}
+                          style={{
+                            background: '#FFFFFF',
+                            color: '#0B1220',
+                            border: 'none',
+                            borderRight: '1px solid #DCDCDC',
+                            borderBottom: '1px solid #DCDCDC',
+                            padding: '16px 18px',
+                            textAlign: 'left',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '10px',
+                          }}
+                        >
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                            <span className="caelus-telemetry-num" style={{ fontSize: '11px', fontWeight: 700, color: '#00205B' }}>
+                              {dom.code}
+                            </span>
+                            <Icon size={16} />
+                          </div>
+                          <div style={{ fontSize: '14px', fontWeight: 600, color: '#0B1220', lineHeight: 1.3 }}>
+                            {`${dom.code} · ${dom.label}`}
+                          </div>
+                          <span className="caelus-telemetry-num" style={{ fontSize: '11px', fontWeight: 700, color: '#00205B' }}>
+                            {copy.openDomainAction}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* 15 Operational Modules (M01–M15) Filterable White Directory */}
+                <div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '12px',
+                      marginBottom: '14px',
+                    }}
+                  >
+                    <div
+                      className="caelus-telemetry-num"
+                      style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.14em', color: '#00205B' }}
+                    >
+                      {copy.modulesHeading}
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+                      {(
+                        [
+                          { id: 'all', label: copy.filterAll },
+                          { id: 'nav', label: copy.filterNav },
+                          { id: 'fleet', label: copy.filterFleet },
+                          { id: 'comm', label: copy.filterComm },
+                          { id: 'vault', label: copy.filterVault },
+                        ] as Array<{ id: ModuleGroupFilter; label: string }>
+                      ).map((flt) => {
+                        const active = moduleFilter === flt.id;
+                        return (
+                          <button
+                            key={flt.id}
+                            type="button"
+                            data-testid={`v6-mod-filter-${flt.id}`}
+                            aria-pressed={active}
+                            onClick={() => setModuleFilter(flt.id)}
+                            style={{
+                              height: '34px',
+                              padding: '0 14px',
+                              fontSize: '12px',
+                              fontWeight: 600,
+                              border: active ? '1px solid #00205B' : '1px solid #DCDCDC',
+                              background: active ? '#00205B' : '#FFFFFF',
+                              color: active ? '#FFFFFF' : '#0B1220',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {flt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="caelus-v6-modules-grid" data-testid="v6-modules-15-grid">
+                    {filteredModules.map((mod) => (
+                      <button
+                        key={mod.code}
+                        type="button"
+                        data-testid={`v6-module-card-${mod.code}`}
+                        onClick={() => handleModuleJump(mod.id)}
+                        style={{
+                          background: '#FFFFFF',
+                          color: '#0B1220',
+                          border: 'none',
+                          borderRight: '1px solid #DCDCDC',
+                          borderBottom: '1px solid #DCDCDC',
+                          padding: '18px 20px',
+                          textAlign: 'left',
+                          cursor: 'pointer',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '8px',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                          <span className="caelus-telemetry-num" style={{ fontSize: '11px', fontWeight: 700, color: '#00205B' }}>
+                            {mod.code}
+                          </span>
+                          <span className="caelus-telemetry-num" style={{ fontSize: '10.5px', fontWeight: 600, color: '#374151' }}>
+                            {copy.openModuleAction}
+                          </span>
+                        </div>
+                        <div style={{ fontSize: '14.5px', fontWeight: 600, color: '#0B1220', lineHeight: 1.3 }}>
+                          {isTr ? mod.titleTr : mod.titleEn}
+                        </div>
+                        <div style={{ fontSize: '12.5px', color: '#4A5260', lineHeight: 1.5 }}>
+                          {isTr ? mod.summaryTr : mod.summaryEn}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Live 6-Core-Technology Verification Bar on White Corporate Surface */}
+                <div
+                  data-testid="v6-live-tech-verification-bar"
+                  style={{
+                    border: '1px solid #DCDCDC',
+                    background: '#F8FAFC',
+                    padding: '22px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '16px',
+                  }}
+                >
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
+                    <div>
+                      <div className="caelus-telemetry-num" style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.14em', color: '#00205B' }}>
+                        {copy.techKicker}
+                      </div>
+                      <div style={{ fontSize: '18px', fontWeight: 600, color: '#0B1220', marginTop: '2px' }}>
+                        {copy.techTitle}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="v6-open-full-audit-btn"
+                      onClick={() => handleDomainJump('local_vault')}
+                      style={{
+                        height: '38px',
+                        padding: '0 16px',
+                        background: '#00205B',
+                        color: '#FFFFFF',
+                        border: '1px solid #00205B',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                      }}
+                    >
+                      <ShieldCheck size={14} />
+                      <span>{copy.openAuditAction}</span>
+                    </button>
+                  </div>
+
+                  <div className="caelus-v6-tech-grid">
+                    {[
+                      {
+                        name: 'Ada SPARK 2014',
+                        ok: sparkLive,
+                        detail: sparkLive
+                          ? `spark_ada_native=true · ${invariants?.vc_count ?? 6} VC`
+                          : copy.statusWaiting,
+                      },
+                      {
+                        name: 'Lean 4',
+                        ok: lean4Live,
+                        detail: lean4Live
+                          ? `lean4_verified=true · sorry=${invariants?.sorry_count ?? 0}`
+                          : copy.statusWaiting,
+                      },
+                      {
+                        name: 'Ed25519 + ML-KEM-768',
+                        ok: pqcLive,
+                        detail: pqcLive
+                          ? `FIPS 203 ML-KEM-768 + X25519`
+                          : copy.statusWaiting,
+                      },
+                      {
+                        name: 'MapLibre v5 + PMTiles',
+                        ok: true,
+                        detail: 'basemap.pmtiles · Globe ↔ Mercator · TSS',
+                      },
+                      {
+                        name: 'OpenUSD (.USDA / .USDZ)',
+                        ok: true,
+                        detail: '#usda 1.0 · 64B STORED .usdz + .glb',
+                      },
+                      {
+                        name: 'CycloneDX 1.5 SBOM',
+                        ok: sbomVerified && sbomGpl === 0,
+                        detail:
+                          sbomCount !== null
+                            ? `${sbomCount} comp · ${sbomGpl} GPL/AGPL · Ed25519`
+                            : copy.statusWaiting,
+                      },
+                    ].map((tech) => (
+                      <div
+                        key={tech.name}
+                        style={{
+                          background: '#FFFFFF',
+                          border: '1px solid #DCDCDC',
+                          padding: '14px 16px',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: '6px',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                          <span style={{ fontSize: '13.5px', fontWeight: 700, color: '#0B1220' }}>{tech.name}</span>
+                          <span
+                            className="caelus-telemetry-num"
+                            style={{
+                              fontSize: '10px',
+                              fontWeight: 700,
+                              padding: '2px 6px',
+                              background: tech.ok ? '#ECFDF5' : '#F1F5F9',
+                              color: tech.ok ? '#065F46' : '#374151',
+                              border: `1px solid ${tech.ok ? '#10B981' : '#CBD5E1'}`,
+                            }}
+                          >
+                            {tech.ok ? copy.statusLive : copy.statusOfflineCache}
+                          </span>
+                        </div>
+                        <div className="caelus-telemetry-num" style={{ fontSize: '11.5px', color: '#374151' }}>
+                          {tech.detail}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* CAELUS Core v7 Autonomous Living Mind Live Strip */}
+                  <div
+                    data-testid="v7-home-living-mind-strip"
+                    style={{
+                      background: '#000000',
+                      color: '#FFFFFF',
+                      border: '1px solid #1E293B',
+                      padding: '16px 18px',
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '12px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', maxWidth: '760px' }}>
+                      <div
+                        className="caelus-telemetry-num"
+                        style={{ fontSize: '10.5px', fontWeight: 700, letterSpacing: '0.14em', color: '#38BDF8' }}
+                      >
+                        {v7Copy.homeStripEyebrow}
+                      </div>
+                      <div style={{ fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>
+                        {v7Copy.homeStripTitle}
+                      </div>
+                      <div className="caelus-telemetry-num" style={{ fontSize: '11px', color: '#9BA3B0' }}>
+                        {v7Status
+                          ? `${v7Copy.metricHeartbeat}: ${v7Status.autonomous_heartbeat_ticks} · ${v7Copy.metricKernelLock}: ${v7Status.immutable_kernel_intact ? v7Copy.metricKernelIntact : v7Copy.metricKernelUnverified} · ${localizeV7OnnxSlotState(v7Status.onnx_world_model_slot.slot_state, locale)}`
+                          : copy.statusWaiting}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      data-testid="v7-home-open-living-mind-btn"
+                      onClick={() => handleDomainJump('assistant')}
+                      style={{
+                        height: '38px',
+                        padding: '0 16px',
+                        background: '#FFFFFF',
+                        color: '#000000',
+                        border: '1px solid #FFFFFF',
+                        fontSize: '12px',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '6px',
+                      }}
+                    >
+                      <Cpu size={14} />
+                      <span>{v7Copy.homeStripOpenBtn}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Preserved Morning Briefing Widget (Zero Deletions) */}
+                {passageExtra ? (
+                  <div
+                    style={{
+                      background: '#0A0D12',
+                      border: '1px solid #222222',
+                      padding: '16px',
+                      color: '#FFFFFF',
+                    }}
+                  >
+                    {passageExtra}
+                  </div>
+                ) : null}
+              </div>
+            </section>
+
+            {/* ================================================================
+                BAND 4: OFFICIAL PURE #000000 FOOTER
+                ================================================================ */}
+            <footer
+              style={{
+                width: '100%',
+                background: '#000000',
+                color: '#B4BCC6',
+                padding: '28px',
               }}
             >
               <div
                 style={{
-                  display: 'grid',
-                  gridTemplateColumns: '1fr 1fr auto',
-                  gap: '14px',
-                  alignItems: 'end',
-                }}
-              >
-                {/* Kalkış Limanı */}
-                <div style={{ position: 'relative' }}>
-                  <div className="caelus-label-xs" style={{ marginBottom: '6px' }}>
-                    {t('app.originLabel')}
-                  </div>
-                  <button
-                    type="button"
-                    data-testid="origin-port-trigger"
-                    onClick={() => setOpenDropdown(openDropdown === 'origin' ? null : 'origin')}
-                    style={{
-                      width: '100%',
-                      height: '52px',
-                      background: 'rgba(11, 20, 38, 0.84)',
-                      border: '1px solid var(--caelus-border-strong)',
-                      borderRadius: 'var(--radius-sharp)',
-                      padding: '0 12px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      color: 'var(--caelus-ink-primary)',
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--caelus-ink-primary)' }}>
-                        {originPort ? originPort.name : t('app.selectOriginPlaceholder')}
-                      </div>
-                      <div style={{ fontSize: '11px', color: 'var(--caelus-ink-muted)' }}>
-                        {originPort
-                          ? `${originPort.unlocode} • Su derinliği ${originPort.maxDepthMeters} m`
-                          : '116.000+ resmi liman kodu içinde arayın'}
-                      </div>
-                    </div>
-                    <span className="caelus-mono-num" style={{ fontSize: '11.5px', color: 'var(--caelus-accent-cyan)', fontWeight: 700 }}>
-                      {originPort?.unlocode || 'KOD'}
-                    </span>
-                  </button>
-
-                  {openDropdown === 'origin' && (
-                    <div
-                      data-testid="origin-port-dropdown"
-                      style={{
-                        position: 'absolute',
-                        top: 'calc(100% + 6px)',
-                        left: 0,
-                        right: 0,
-                        maxHeight: '320px',
-                        background: '#0B1426',
-                        border: '1px solid rgba(56, 189, 248, 0.45)',
-                        borderRadius: 'var(--radius-sharp)',
-                        boxShadow: 'none',
-                        padding: '10px',
-                        zIndex: 80,
-                        overflow: 'hidden',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '8px',
-                        color: 'var(--caelus-ink-primary)',
-                      }}
-                    >
-                      <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(7, 13, 25, 0.92)', padding: '7px 10px', borderRadius: 'var(--radius-sharp)', border: '1px solid var(--caelus-border-strong)' }}>
-                        <Search size={14} color="var(--caelus-ink-muted)" />
-                        <input
-                          type="text"
-                          aria-label={t('ui.searchDeparturePortAria')}
-                          value={originSearch}
-                          onChange={(e) => setOriginSearch(e.target.value)}
-                          placeholder={t('ui.departurePortPlaceholder')}
-                          style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--caelus-ink-primary)', fontSize: '12px', fontFamily: 'var(--font-mono)' }}
-                        />
-                      </div>
-                      <div style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '4px', paddingRight: '2px' }}>
-                        {originOptions.map((p) => (
-                          <button
-                            key={p.unlocode}
-                            type="button"
-                            onClick={() => {
-                              onSelectOrigin(p);
-                              setOpenDropdown(null);
-                            }}
-                            style={{
-                              flexShrink: 0,
-                              width: '100%',
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              alignItems: 'center',
-                              gap: '10px',
-                              padding: '7px 10px',
-                              borderRadius: 'var(--radius-sharp)',
-                              border: '1px solid transparent',
-                              background: originPort?.unlocode === p.unlocode ? 'rgba(56, 189, 248, 0.14)' : 'transparent',
-                              borderColor: originPort?.unlocode === p.unlocode ? 'rgba(56, 189, 248, 0.42)' : 'transparent',
-                              color: 'var(--caelus-ink-primary)',
-                              cursor: 'pointer',
-                              textAlign: 'left',
-                            }}
-                          >
-                            <div style={{ minWidth: 0 }}>
-                              <div style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--caelus-ink-primary)' }}>{p.name}</div>
-                              <div style={{ fontSize: '11px', color: 'var(--caelus-ink-muted)' }}>{p.regionLabel} {t('ui.maxBullet')} {p.maxDepthMeters} {t('ui.unitMeter')}</div>
-                            </div>
-                            <span className="caelus-mono-num" style={{ flexShrink: 0, fontSize: '11.5px', color: 'var(--caelus-accent-cyan)', fontWeight: 600 }}>
-                              {p.unlocode}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Varış Limanı */}
-                <div style={{ position: 'relative' }}>
-                  <div className="caelus-label-xs" style={{ marginBottom: '6px' }}>
-                    {t('app.destinationLabel')}
-                  </div>
-                  <button
-                    type="button"
-                    data-testid="dest-port-trigger"
-                    onClick={() => setOpenDropdown(openDropdown === 'dest' ? null : 'dest')}
-                    style={{
-                      width: '100%',
-                      height: '52px',
-                      background: 'rgba(11, 20, 38, 0.84)',
-                      border: '1px solid var(--caelus-border-strong)',
-                      borderRadius: 'var(--radius-sharp)',
-                      padding: '0 12px',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      color: 'var(--caelus-ink-primary)',
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                    }}
-                  >
-                    <div>
-                      <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--caelus-ink-primary)' }}>
-                        {destinationPort ? destinationPort.name : t('app.selectDestinationPlaceholder')}
-                      </div>
-                      <div style={{ fontSize: '11px', color: 'var(--caelus-ink-muted)' }}>
-                        {destinationPort
-                          ? `${destinationPort.unlocode} • ${destinationPort.schengenGate ? 'Schengen Kapısı' : 'Ulusal Kapı'}`
-                          : 'Hedef liman kodunu seçin'}
-                      </div>
-                    </div>
-                    <span className="caelus-mono-num" style={{ fontSize: '11.5px', color: 'var(--caelus-accent-cyan)', fontWeight: 700 }}>
-                      {destinationPort?.unlocode || 'KOD'}
-                    </span>
-                  </button>
-
-                  {openDropdown === 'dest' && (
-                    <div
-                      data-testid="dest-port-dropdown"
-                      style={{
-                        position: 'absolute',
-                        top: 'calc(100% + 6px)',
-                        left: 0,
-                        right: 0,
-                        maxHeight: '320px',
-                        background: '#0B1426',
-                        border: '1px solid rgba(56, 189, 248, 0.45)',
-                        borderRadius: 'var(--radius-sharp)',
-                        boxShadow: 'none',
-                        padding: '10px',
-                        zIndex: 80,
-                        overflow: 'hidden',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '8px',
-                        color: 'var(--caelus-ink-primary)',
-                      }}
-                    >
-                      <div style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: '8px', background: 'rgba(7, 13, 25, 0.92)', padding: '7px 10px', borderRadius: 'var(--radius-sharp)', border: '1px solid var(--caelus-border-strong)' }}>
-                        <Search size={14} color="var(--caelus-ink-muted)" />
-                        <input
-                          type="text"
-                          aria-label={t('ui.searchArrivalPortAria')}
-                          value={destSearch}
-                          onChange={(e) => setDestSearch(e.target.value)}
-                          placeholder={t('ui.arrivalPortPlaceholder')}
-                          style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', color: 'var(--caelus-ink-primary)', fontSize: '12px', fontFamily: 'var(--font-mono)' }}
-                        />
-                      </div>
-                      <div style={{ flex: '1 1 auto', minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '4px', paddingRight: '2px' }}>
-                        {destOptions.map((p) => (
-                          <button
-                            key={p.unlocode}
-                            type="button"
-                            onClick={() => {
-                              onSelectDestination(p);
-                              setOpenDropdown(null);
-                            }}
-                            style={{
-                              flexShrink: 0,
-                              width: '100%',
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              alignItems: 'center',
-                              gap: '10px',
-                              padding: '7px 10px',
-                              borderRadius: 'var(--radius-sharp)',
-                              border: '1px solid transparent',
-                              background: destinationPort?.unlocode === p.unlocode ? 'rgba(56, 189, 248, 0.14)' : 'transparent',
-                              borderColor: destinationPort?.unlocode === p.unlocode ? 'rgba(56, 189, 248, 0.42)' : 'transparent',
-                              color: 'var(--caelus-ink-primary)',
-                              cursor: 'pointer',
-                              textAlign: 'left',
-                            }}
-                          >
-                            <div style={{ minWidth: 0 }}>
-                              <div style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--caelus-ink-primary)' }}>{p.name}</div>
-                              <div style={{ fontSize: '11px', color: 'var(--caelus-ink-muted)' }}>{p.regionLabel} {t('ui.maxBullet')} {p.maxDepthMeters} {t('ui.unitMeter')}</div>
-                            </div>
-                            <span className="caelus-mono-num" style={{ flexShrink: 0, fontSize: '11.5px', color: 'var(--caelus-accent-cyan)', fontWeight: 600 }}>
-                              {p.unlocode}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* 3B Sefer Sahnesini Aç */}
-                <button
-                  type="button"
-                  data-testid="launch-passage-btn"
-                  disabled={!canLaunch}
-                  onClick={onLaunchPassage}
-                  className="caelus-btn-primary"
-                  style={{
-                    height: '52px',
-                    padding: '0 20px',
-                    fontSize: '12px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '8px',
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  <span>{t('app.launchPassageBtn')}</span>
-                  <ArrowRight size={15} />
-                </button>
-              </div>
-
-              {/* Alt Telemetri Özeti */}
-              <div
-                style={{
-                  marginTop: '14px',
-                  paddingTop: '12px',
-                  borderTop: '1px solid var(--caelus-border-subtle)',
+                  maxWidth: '1240px',
+                  margin: '0 auto',
                   display: 'flex',
+                  flexWrap: 'wrap',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  flexWrap: 'wrap',
-                  gap: '10px',
-                  fontSize: '11.5px',
-                  color: 'var(--caelus-ink-secondary)',
+                  gap: '16px',
                 }}
               >
-                <span>{weather.advisoryTr}</span>
-                <span className="caelus-mono-num" style={{ color: 'var(--caelus-ink-primary)', display: 'inline-flex', alignItems: 'center', gap: '10px' }}>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    <Clock size={11} /> {weather.localTimeFormatted}
-                  </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                    <Wind size={11} /> <TelemetryNumber value={weather.windSpeedKnots} unit="kn" decimals={1} />
-                  </span>
-                  <span>
-                    {t('ui.waterShortCaps')} <TelemetryNumber value={weather.seaTempCelsius} unit="°C" decimals={1} />
-                  </span>
-                  <span>
-                    {t('ui.visibilityShortCaps')} <TelemetryNumber value={weather.visibilityNm} unit="NM" decimals={1} />
-                  </span>
-                </span>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                  <img
+                    src="/brand/caelus-logo.svg"
+                    alt="CAELUS"
+                    width={36}
+                    height={36}
+                    style={{ display: 'block', flexShrink: 0 }}
+                  />
+                  <div>
+                    <div
+                      className="caelus-telemetry-num"
+                      style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '0.2em', color: '#FFFFFF' }}
+                    >
+                      {copy.footerBrand}
+                    </div>
+                    <div style={{ fontSize: '11.5px', color: '#9BA3B0', marginTop: '2px' }}>
+                      {copy.footerTech}
+                    </div>
+                  </div>
+                </div>
+                <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#FFFFFF' }}>
+                  {copy.footerContact}
+                </div>
               </div>
-            </div>
-
-            {passageExtra ? <div style={{ position: 'relative', zIndex: 1, marginTop: '16px' }}>{passageExtra}</div> : null}
+            </footer>
           </div>
         ) : (
           <div

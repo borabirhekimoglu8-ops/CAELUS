@@ -3,6 +3,8 @@
  * Kaynaklar: package-lock.json (npm) ve Cargo.lock (Rust). Saf fonksiyonlar; Node ve tarayıcıda çalışır.
  */
 
+import { pickLocaleText } from '../i18n/activeLocale';
+
 export interface SbomComponent {
   type: 'library' | 'application';
   'bom-ref': string;
@@ -149,7 +151,13 @@ export function buildCycloneDx(input: BuildSbomInput): CycloneDxBom {
     version: 1,
     metadata: {
       timestamp: input.now.toISOString(),
-      tools: [{ vendor: 'CAELUS', name: 'CAELUS SBOM Oluşturucu', version: '1.0.0' }],
+      tools: [
+        {
+          vendor: 'CAELUS',
+          name: pickLocaleText({ tr: 'CAELUS SBOM Oluşturucu', en: 'CAELUS SBOM Generator' }),
+          version: '1.0.0',
+        },
+      ],
       component: {
         type: 'application',
         'bom-ref': appRef,

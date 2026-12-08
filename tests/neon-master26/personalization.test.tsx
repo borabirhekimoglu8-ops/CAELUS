@@ -147,7 +147,7 @@ describe('Görev 27 — DecisionAccuracyCard (Karar Hafızası & Tahmin Karnesi)
         actualLoadPct: 52,
       },
     ]);
-    expect(optimistic.biasClassificationTr).toBe('İyimser Sapma');
+    expect(optimistic.biasClassificationTr).toBe('Optimistic Bias');
     expect(optimistic.meanSignedBiasEur).toBe(-20000);
   });
 
@@ -155,7 +155,7 @@ describe('Görev 27 — DecisionAccuracyCard (Karar Hafızası & Tahmin Karnesi)
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { container } = render(<DecisionAccuracyCard />);
 
-    expect(screen.getByText(/Karar Hafızası/i)).toBeTruthy();
+    expect(screen.getByText(/Decision Memory/i)).toBeTruthy();
     expect(findForbiddenJargon(container.textContent ?? '')).toEqual([]);
 
     // Yeni karar ekleme formuna bir kayıt ekle

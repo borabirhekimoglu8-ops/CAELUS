@@ -5,6 +5,8 @@
  * - Rakip fiyat/slot stratejisine göre günlük net marj getiri matrisi üretici
  */
 
+import { pickLocaleText } from '../../i18n/activeLocale';
+
 export interface PayoffCell {
   /** Bizim getirimiz (ör. günlük net katkı, €) */
   rowPayoff: number;
@@ -150,7 +152,7 @@ export interface MaritimeNashScenario {
 }
 
 export const NASH_ASSUMPTION_NOTE_TR =
-  'Pazar payı geçiş modeli (logit benzeri fiyat duyarlılığı ve altın slot primi) CAELUS rekabet varsayımıdır; rakibin gerçek maliyet yapısı kamuya açık değildir.';
+  'Market share switching model (logit-like price sensitivity and golden-slot preference bonus) is a CAELUS competitive assumption; competitor cost structures are not public.';
 
 export function buildMaritimePricingGame(input: MaritimeGameInput): MaritimeNashScenario {
   const base = Math.max(5, input.baseFareEur);
@@ -159,16 +161,51 @@ export function buildMaritimePricingGame(input: MaritimeGameInput): MaritimeNash
   const sens = Math.max(0.02, input.priceSensitivity ?? 0.08);
   const slotBonus = Math.max(0, input.goldenSlotBonusPct ?? 8) / 100;
 
+  const upPct = Math.round(cut * 70);
+  const cutPct = Math.round(cut * 100);
   const ourPrices = [
-    { label: `Yüksek (+%${Math.round(cut * 70)}) · Altın Slot`, price: Number((base * (1 + cut * 0.7)).toFixed(1)), slot: slotBonus },
-    { label: 'Baz Tarife · Altın Slot', price: Number(base.toFixed(1)), slot: slotBonus },
-    { label: `Fiyat Kır (−%${Math.round(cut * 100)}) · Standart`, price: Number((base * (1 - cut)).toFixed(1)), slot: 0 },
+    {
+      label: pickLocaleText({
+        tr: `Yüksek (+%${upPct}) · Altın Slot`,
+        en: `Premium (+${upPct}%) · Golden Slot`,
+      }),
+      price: Number((base * (1 + cut * 0.7)).toFixed(1)),
+      slot: slotBonus,
+    },
+    {
+      label: pickLocaleText({
+        tr: 'Baz Tarife · Altın Slot',
+        en: 'Base Fare · Golden Slot',
+      }),
+      price: Number(base.toFixed(1)),
+      slot: slotBonus,
+    },
+    {
+      label: pickLocaleText({
+        tr: `Fiyat Kır (−%${cutPct}) · Standart`,
+        en: `Undercut (−${cutPct}%) · Standard`,
+      }),
+      price: Number((base * (1 - cut)).toFixed(1)),
+      slot: 0,
+    },
   ];
 
   const compPrices = [
-    { label: `Yüksek (+%${Math.round(cut * 70)})`, price: Number((compBase * (1 + cut * 0.7)).toFixed(1)), slot: slotBonus },
-    { label: 'Baz Tarife', price: Number(compBase.toFixed(1)), slot: slotBonus * 0.6 },
-    { label: `Fiyat Kır (−%${Math.round(cut * 100)})`, price: Number((compBase * (1 - cut)).toFixed(1)), slot: 0 },
+    {
+      label: pickLocaleText({ tr: `Yüksek (+%${upPct})`, en: `Premium (+${upPct}%)` }),
+      price: Number((compBase * (1 + cut * 0.7)).toFixed(1)),
+      slot: slotBonus,
+    },
+    {
+      label: pickLocaleText({ tr: 'Baz Tarife', en: 'Base Fare' }),
+      price: Number(compBase.toFixed(1)),
+      slot: slotBonus * 0.6,
+    },
+    {
+      label: pickLocaleText({ tr: `Fiyat Kır (−%${cutPct})`, en: `Undercut (−${cutPct}%)` }),
+      price: Number((compBase * (1 - cut)).toFixed(1)),
+      slot: 0,
+    },
   ];
 
   const cells: PayoffCell[][] = ourPrices.map((ours) =>

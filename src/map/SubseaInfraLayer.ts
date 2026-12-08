@@ -3,6 +3,7 @@ import {
   buildGeodesicSplitMultiLineString,
   shortestDeltaLon,
 } from './antimeridian';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 export interface SubseaInfrastructureAsset {
   id: string;
@@ -186,10 +187,19 @@ export function evaluateSubseaInfrastructureProximity(
 
     const warningTr =
       alertLevel === 'critical'
-        ? `KRİTİK ALTYAPI UYARISI: ${asset.nameTr} hattına ${bestDist} m mesafedesiniz (yasak koruma sınırı ${exclRadius} m). Demir atmak kesinlikle yasaktır!`
+        ? pickLocaleText({
+            tr: `KRİTİK ALTYAPI UYARISI: ${asset.nameTr} hattına ${bestDist} m mesafedesiniz (yasak koruma sınırı ${exclRadius} m). Demir atmak kesinlikle yasaktır!`,
+            en: `CRITICAL INFRASTRUCTURE WARNING: ${bestDist} m from ${asset.nameTr} (no-anchor protection zone ${exclRadius} m). Anchoring is strictly prohibited!`,
+          })
         : alertLevel === 'warning'
-          ? `DİKKAT: ${asset.nameTr} koruma tampon bölgesine (${bestDist} m) yaklaşıldı; demir tarama riskine karşı mevki izleyin.`
-          : `${asset.nameTr} hattına emniyetli mesafe (${Math.round(bestDist)} m).`;
+          ? pickLocaleText({
+              tr: `DİKKAT: ${asset.nameTr} koruma tampon bölgesine (${bestDist} m) yaklaşıldı; demir tarama riskine karşı mevki izleyin.`,
+              en: `CAUTION: Approaching ${asset.nameTr} protection buffer (${bestDist} m); monitor position against anchor dragging.`,
+            })
+          : pickLocaleText({
+              tr: `${asset.nameTr} hattına emniyetli mesafe (${Math.round(bestDist)} m).`,
+              en: `Safe clearance from ${asset.nameTr} (${Math.round(bestDist)} m).`,
+            });
 
     hits.push({
       asset,

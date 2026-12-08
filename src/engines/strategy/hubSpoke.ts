@@ -3,9 +3,10 @@
  * Saf TypeScript, deterministik, gerçek liman koordinatlarıyla Haversine mesafe hesabı.
  */
 import type { MaritimePort } from '../../data/portsRegistry';
+import { pickLocaleText } from '../../i18n/activeLocale';
 
 export const HUB_ASSUMPTION_NOTE_TR =
-  'Aktarma bekleme süresi, yakıt tüketim oranı ve besleyici (feeder) doluluk varsayımları CAELUS tasarım modeline aittir; gerçek hat etüdüyle doğrulanmalıdır.';
+  'Transfer waiting penalty, fuel burn rate, and feeder load factor assumptions belong to the CAELUS network design model; verify against route survey data.';
 
 export interface HubSpokeInput {
   /** Ağa dahil olan tüm limanlar (en az 3 liman; hub bu listeden seçilir). */
@@ -93,7 +94,12 @@ export function haversineDistanceNm(a: { lat: number; lon: number }, b: { lat: n
 export function evaluateHubSpokeNetwork(input: HubSpokeInput): HubSpokeResult {
   const ports = input.ports.length >= 2 ? input.ports : [];
   if (ports.length < 2) {
-    throw new Error('Aktarma ağı hesabı için en az 2 liman gerekir.');
+    throw new Error(
+      pickLocaleText({
+        tr: 'Aktarma ağı hesabı için en az 2 liman gerekir.',
+        en: 'At least 2 ports are required to evaluate a hub-and-spoke network.',
+      })
+    );
   }
   const hub = ports.find((p) => p.unlocode === input.hubUnlocode) ?? ports[0];
   const spokes = ports.filter((p) => p.unlocode !== hub.unlocode);

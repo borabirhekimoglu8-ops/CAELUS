@@ -24,10 +24,74 @@
 }
 ,
 {
-  "name": "Caelus_Safety_Gate.Milli_Nm",
+  "name": "Caelus_Safety_Gate.Wind_Centi_Knots",
   "location": "caelus_safety_gate.ads:13:12",
   "Object_Size": 32,
+  "Value_Size": 15,
+  "Alignment": 4
+}
+,
+{
+  "name": "Caelus_Safety_Gate.Milli_Nm",
+  "location": "caelus_safety_gate.ads:14:12",
+  "Object_Size": 32,
   "Value_Size": 17,
+  "Alignment": 4
+}
+,
+{
+  "name": "Caelus_Safety_Gate.Horizon_Seconds",
+  "location": "caelus_safety_gate.ads:15:12",
+  "Object_Size": 32,
+  "Value_Size": 17,
+  "Alignment": 4
+}
+,
+{
+  "name": "Caelus_Safety_Gate.Tenths_Hour_24h",
+  "location": "caelus_safety_gate.ads:16:12",
+  "Object_Size": 32,
+  "Value_Size": 8,
+  "Alignment": 4
+}
+,
+{
+  "name": "Caelus_Safety_Gate.Tenths_Hour_7d",
+  "location": "caelus_safety_gate.ads:17:12",
+  "Object_Size": 32,
+  "Value_Size": 11,
+  "Alignment": 4
+}
+,
+{
+  "name": "Caelus_Safety_Gate.Rest_Period_Count",
+  "location": "caelus_safety_gate.ads:18:12",
+  "Object_Size": 32,
+  "Value_Size": 4,
+  "Alignment": 4
+}
+,
+{
+  "name": "Caelus_Safety_Gate.Risk_Flag",
+  "location": "caelus_safety_gate.ads:19:12",
+  "Object_Size": 32,
+  "Value_Size": 1,
+  "Alignment": 4
+}
+,
+{
+  "name": "Caelus_Safety_Gate.Minutes_Duration",
+  "location": "caelus_safety_gate.ads:20:12",
+  "Object_Size": 32,
+  "Value_Size": 16,
+  "Alignment": 4
+}
+,
+{
+  "name": "Caelus_Safety_Gate.Wave_Millimeters",
+  "location": "caelus_safety_gate.ads:21:12",
+  "Object_Size": 32,
+  "Value_Size": 16,
   "Alignment": 4
 }
 ]

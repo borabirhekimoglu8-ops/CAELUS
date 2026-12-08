@@ -8,6 +8,7 @@
  * mevsim eğrisi) CAELUS referans varsayımıdır; gerçek yolcu anketi ya da satış kaydı değildir.
  */
 import { finiteOr } from './mathUtil';
+import { pickLocaleText } from '../../i18n/activeLocale';
 
 export type SegmentId =
   | 'local_daily'
@@ -33,12 +34,14 @@ export interface SegmentSpec {
 }
 
 export const SEGMENT_REFERENCE_NOTE_TR =
-  'Segment payları, ödeme istekliliği ve mevsim eğrileri CAELUS referans varsayımıdır; gerçek yolcu anketi değildir.';
+  'Segment shares, willingness-to-pay, and seasonal curves are CAELUS reference assumptions, not passenger survey data.';
 
 export const SEGMENTS: readonly SegmentSpec[] = [
   {
     id: 'local_daily',
-    nameTr: 'Yerel gündelik',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Yerel gündelik', en: 'Local commuter' });
+    },
     defaultWeight: 22,
     wtpFactor: 1.0,
     paidFactor: 0.95,
@@ -47,7 +50,9 @@ export const SEGMENTS: readonly SegmentSpec[] = [
   },
   {
     id: 'foreign_tourist',
-    nameTr: 'Yabancı turist',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Yabancı turist', en: 'International tourist' });
+    },
     defaultWeight: 24,
     wtpFactor: 1.35,
     paidFactor: 1.1,
@@ -56,7 +61,9 @@ export const SEGMENTS: readonly SegmentSpec[] = [
   },
   {
     id: 'visa_daytripper',
-    nameTr: 'Kapıda vize günübirlikçi',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Kapıda vize günübirlikçi', en: 'Visa-on-arrival day-tripper' });
+    },
     defaultWeight: 18,
     wtpFactor: 1.2,
     paidFactor: 1.05,
@@ -65,7 +72,9 @@ export const SEGMENTS: readonly SegmentSpec[] = [
   },
   {
     id: 'diaspora',
-    nameTr: 'Gurbetçi / diaspora',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Gurbetçi / diaspora', en: 'Diaspora / VFR' });
+    },
     defaultWeight: 10,
     wtpFactor: 1.15,
     paidFactor: 1.0,
@@ -74,7 +83,9 @@ export const SEGMENTS: readonly SegmentSpec[] = [
   },
   {
     id: 'tour_group',
-    nameTr: 'Tur grubu',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Tur grubu', en: 'Tour group' });
+    },
     defaultWeight: 12,
     wtpFactor: 0.95,
     paidFactor: 0.9,
@@ -83,7 +94,9 @@ export const SEGMENTS: readonly SegmentSpec[] = [
   },
   {
     id: 'corporate_official',
-    nameTr: 'Kurumsal / resmi',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Kurumsal / resmi', en: 'Corporate / official' });
+    },
     defaultWeight: 6,
     wtpFactor: 1.05,
     paidFactor: 0.92,
@@ -92,7 +105,9 @@ export const SEGMENTS: readonly SegmentSpec[] = [
   },
   {
     id: 'student_senior',
-    nameTr: 'Öğrenci / yaşlı',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Öğrenci / yaşlı', en: 'Student / senior' });
+    },
     defaultWeight: 8,
     wtpFactor: 0.8,
     paidFactor: 0.8,
@@ -101,20 +116,29 @@ export const SEGMENTS: readonly SegmentSpec[] = [
   },
 ];
 
-export const MONTHS_SHORT_TR: readonly string[] = [
-  'Oca',
-  'Şub',
-  'Mar',
-  'Nis',
-  'May',
-  'Haz',
-  'Tem',
-  'Ağu',
-  'Eyl',
-  'Eki',
-  'Kas',
-  'Ara',
-];
+const MONTHS_SHORT_BY_LOCALE: Record<'tr' | 'en' | 'el' | 'fr', readonly string[]> = {
+  tr: ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'],
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+  el: ['Ιαν', 'Φεβ', 'Μαρ', 'Απρ', 'Μαΐ', 'Ιουν', 'Ιουλ', 'Αυγ', 'Σεπ', 'Οκτ', 'Νοε', 'Δεκ'],
+  fr: ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Août', 'Sep', 'Oct', 'Nov', 'Déc'],
+};
+
+export const MONTHS_SHORT_TR: readonly string[] = new Proxy(
+  MONTHS_SHORT_BY_LOCALE.en as unknown as string[],
+  {
+    get(_target, prop) {
+      const arr = pickLocaleText(MONTHS_SHORT_BY_LOCALE);
+      const val = Reflect.get(arr, prop, arr);
+      return typeof val === 'function' ? val.bind(arr) : val;
+    },
+    ownKeys() {
+      return Reflect.ownKeys(pickLocaleText(MONTHS_SHORT_BY_LOCALE));
+    },
+    getOwnPropertyDescriptor(_target, prop) {
+      return Reflect.getOwnPropertyDescriptor(pickLocaleText(MONTHS_SHORT_BY_LOCALE), prop);
+    },
+  }
+);
 
 export function defaultSegmentWeights(): Record<SegmentId, number> {
   const out = {} as Record<SegmentId, number>;

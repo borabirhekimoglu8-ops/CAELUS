@@ -1,9 +1,10 @@
 import type { LaytimeInput } from './laytime';
+import { pickLocaleText } from '../../i18n/activeLocale';
 
 /**
- * Varsayılan ÖRNEK senaryo. Hiçbiri gerçek bir sefer/charter-party'den alınmamıştır:
- * miktar, oran, günlük demurrage ve olay saatleri kullanıcının kendi verisiyle değiştirilmelidir.
- * 16.11.2026 Pazartesi 08:00 → 28.11.2026 Cumartesi 20:00 (12,5 gün brüt).
+ * Default reference scenario. None of these figures come from an actual voyage/charter-party:
+ * replace cargo quantity, rates, daily demurrage, and event timestamps with your own inputs.
+ * 16.11.2026 Mon 08:00 → 28.11.2026 Sat 20:00 (12.5 days gross).
  */
 export const LAYTIME_DEFAULT_SCENARIO: LaytimeInput = {
   norIso: '2026-11-16T02:00',
@@ -17,21 +18,27 @@ export const LAYTIME_DEFAULT_SCENARIO: LaytimeInput = {
   events: [
     {
       id: 'ev-rain',
-      labelTr: 'Yağmur — yükleme durdu',
+      get labelTr() {
+        return pickLocaleText({ tr: 'Yağmur — yükleme durdu', en: 'Rain — loading suspended' });
+      },
       startIso: '2026-11-18T10:00',
       endIso: '2026-11-18T16:00',
       kind: 'bad_weather',
     },
     {
       id: 'ev-crane',
-      labelTr: 'Gemi vinci arızası',
+      get labelTr() {
+        return pickLocaleText({ tr: 'Gemi vinci arızası', en: 'Ship crane breakdown' });
+      },
       startIso: '2026-11-20T09:00',
       endIso: '2026-11-20T12:00',
       kind: 'excluded',
     },
     {
       id: 'ev-load',
-      labelTr: 'Yükleme (kesintisiz)',
+      get labelTr() {
+        return pickLocaleText({ tr: 'Yükleme (kesintisiz)', en: 'Loading (continuous)' });
+      },
       startIso: '2026-11-24T08:00',
       endIso: '2026-11-24T20:00',
       kind: 'working',

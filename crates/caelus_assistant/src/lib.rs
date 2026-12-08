@@ -8,9 +8,20 @@
 //! `caelus_assistant` — Neuro-Symbolic Assistant Reasoning Engine & Z3 Formal Governance
 //! (Section C Items 56–74).
 
+pub mod core_brain;
 pub mod governance;
+pub mod v7_autonomous_mind;
 pub mod voice_ocr_correspondence;
 pub mod watchdogs;
+
+pub use core_brain::{
+    collect_live_maritime_research_citations, lookup_vessel_sanctions_from_real_feed,
+    probe_core_brain_status, CaelusCoreOrchestrator, CoreAgentDescriptor, CoreAgentStepTrace,
+    CoreBrainStatusReport, CoreDispatchRequest, CoreDispatchRunReport, CoreMetricsReport,
+    CoreModelTier, LiveResearchCitationItem, LiveResearchQueryResult, SanctionLookupSummary,
+    CAELUS_CORE_NAME_EL, CAELUS_CORE_NAME_EN, CAELUS_CORE_NAME_FR, CAELUS_CORE_NAME_TR,
+    HARD_MAX_STEPS_CAP, HARD_MAX_TOKENS_CAP,
+};
 
 pub use governance::{
     cross_check_red_blue_high_risk, evaluate_governed_action, run_deterministic_counterfactual,

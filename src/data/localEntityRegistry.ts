@@ -68,6 +68,10 @@ export interface VaultPortAgentRecord {
   unlocode: string;
   agencyName: string;
   registryBody:
+    | 'IMEAK DTO & VDA'
+    | 'IMEAK DTO'
+    | 'YNANP (Hellenic Ministry of Maritime Affairs)'
+    | 'Open Maritime Port Registry'
     | 'İMEAK DTO & VDA'
     | 'İMEAK DTO'
     | 'YNANP (Yunanistan Denizcilik Bakanlığı)'
@@ -110,7 +114,14 @@ export interface VaultTariffDocumentRecord {
 export interface VaultMeetingTranscriptRecord {
   id: string;
   labelTr: string;
-  channel: 'VHF Ch 16' | 'VHF Ch 12 (Liman)' | 'Yönetim Kurulu Toplantısı' | 'Köprüüstü Brifingi';
+  channel:
+    | 'VHF Ch 16'
+    | 'VHF Ch 12 (Port)'
+    | 'Board Meeting'
+    | 'Bridge Briefing'
+    | 'VHF Ch 12 (Liman)'
+    | 'Yönetim Kurulu Toplantısı'
+    | 'Köprüüstü Brifingi';
   corridorCode: string;
   transcript: string;
 }
@@ -527,7 +538,7 @@ export class LocalEntityRegistry {
     let jsonText = blob.payload;
     if (blob.encrypted) {
       if (!this.cryptoKey || !blob.ivBase64 || !globalThis.crypto?.subtle) {
-        throw new Error('Şifreli kasa anahtarı açılmadan LocalEntityRegistry okunamaz');
+        throw new Error('Cannot read LocalEntityRegistry before unlocking the encrypted vault key');
       }
       const iv = b64ToBytes(blob.ivBase64);
       const ct = b64ToBytes(blob.payload);

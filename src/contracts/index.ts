@@ -119,7 +119,13 @@ export interface SeaRouteResult {
  */
 export interface DeterministicProof {
   overallSafe: boolean;
-  verdictBadgeTr: 'Tam Emniyetli' | 'Hız Düşümü Önerilir' | 'Emniyet Sınırı Aşıldı';
+  verdictBadgeTr:
+    | 'Fully Safe'
+    | 'Speed Reduction Advised'
+    | 'Safety Limit Exceeded'
+    | 'Tam Emniyetli'
+    | 'Hız Düşümü Önerilir'
+    | 'Emniyet Sınırı Aşıldı';
   squatMeters: number;
   effectiveUkcMeters: number;
   requiredMinUkcMeters: number;

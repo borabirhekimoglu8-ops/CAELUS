@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 export interface BerthRampCalibrationInput {
   loaMeters: number;
@@ -52,19 +53,34 @@ export function evaluateBerthRampSlope(
     operationalStatus = 'caution';
   }
 
-  const directionTr =
+  const directionLabel =
     Math.abs(dz) < 0.05
-      ? 'yatay hizada'
+      ? pickLocaleText({ tr: 'yatay hizada', en: 'level' })
       : dz > 0
-        ? `rıhtıma doğru +${absDeg}° yukarı eğimli`
-        : `rıhtıma doğru -${absDeg}° aşağı eğimli`;
+        ? pickLocaleText({
+            tr: `rıhtıma doğru +${absDeg}° yukarı eğimli`,
+            en: `+${absDeg}° upward toward quay`,
+          })
+        : pickLocaleText({
+            tr: `rıhtıma doğru -${absDeg}° aşağı eğimli`,
+            en: `-${absDeg}° downward toward quay`,
+          });
 
   const summaryTr =
     operationalStatus === 'unsafe'
-      ? `EMNİYETSİZ RAMPA AÇISI (${rampSlopeAngleDeg}° / %${Math.abs(rampSlopeGradePct)}): Araç şasi sürtme riski! Balast veya linkspan kot ayarı zorunludur.`
+      ? pickLocaleText({
+          tr: `EMNİYETSİZ RAMPA AÇISI (${rampSlopeAngleDeg}° / %${Math.abs(rampSlopeGradePct)}): Araç şasi sürtme riski! Balast veya linkspan kot ayarı zorunludur.`,
+          en: `UNSAFE RAMP ANGLE (${rampSlopeAngleDeg}° / ${Math.abs(rampSlopeGradePct)}%): Vehicle underbody grounding risk! Ballast or linkspan height adjustment is required.`,
+        })
       : operationalStatus === 'caution'
-        ? `Dik Rampa Eğimi (${directionTr}): Alçak şasili araç geçişinde hız sınırı ve takoz desteği uygulayın.`
-        : `Ro-Ro Rampa Tam Uyumlu (${directionTr}, yatay erişim ${horizontalReachMeters} m).`;
+        ? pickLocaleText({
+            tr: `Dik Rampa Eğimi (${directionLabel}): Alçak şasili araç geçişinde hız sınırı ve takoz desteği uygulayın.`,
+            en: `Steep Ramp Slope (${directionLabel}): Apply speed limit and chock support for low-clearance vehicles.`,
+          })
+        : pickLocaleText({
+            tr: `Ro-Ro Rampa Tam Uyumlu (${directionLabel}, yatay erişim ${horizontalReachMeters} m).`,
+            en: `Ro-Ro Ramp Fully Compliant (${directionLabel}, horizontal reach ${horizontalReachMeters} m).`,
+          });
 
   return {
     quayHeightAboveWaterMeters: quayAboveWaterMeters,

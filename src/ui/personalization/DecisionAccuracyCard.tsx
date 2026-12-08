@@ -1,15 +1,28 @@
 /**
- * CAELUS OS — Görev 27: Kişisel "Karar Hafızası & Tahmin Karnesi" (`DecisionAccuracyCard.tsx`)
+ * CAELUS OS — Task 27: Personal Decision Memory & Forecast Scorecard (`DecisionAccuracyCard.tsx`)
  *
- * Önceki fiyat, hat veya kampanya kararlarının o günkü tahmini ile gerçekleşen sonucunu
- * kıyaslayıp kişisel isabet oranını ve iyimserlik/kötümserlik sapmasını gösterir.
+ * Compares prior pricing, route, or campaign decision forecasts against realized outcomes,
+ * reporting personal hit rate (±15%) and optimism/conservatism calibration bias.
  */
 
 import React, { useMemo, useState } from 'react';
 import { Award, PlusCircle, Target, TrendingDown, TrendingUp } from 'lucide-react';
-import { useI18n } from '../../i18n';
+import {
+  getActiveIntlLocale,
+  getActiveLocale,
+  pickLocaleText,
+  useI18n,
+} from '../../i18n';
+import type { ActiveLocaleCode } from '../../i18n/activeLocale';
 
-export type DecisionRecordCategory = 'Fiyat / Tarife' | 'Yeni Hat / Frekans' | 'Kampanya / Acente';
+export type DecisionRecordCategory =
+  | 'Pricing / Tariff'
+  | 'New Route / Frequency'
+  | 'Campaign / Agency'
+  | 'Fiyat / Tarife'
+  | 'Yeni Hat / Frekans'
+  | 'Kampanya / Acente'
+  | (string & {});
 
 export interface PersonalDecisionOutcome {
   id: string;
@@ -28,61 +41,163 @@ export interface DecisionAccuracyMetrics {
   hitCount: number;
   hitRatePct: number;
   meanAbsoluteErrorPct: number;
-  meanSignedBiasEur: number; // Pozitif = gerçekleşen tahminden yüksek (temkinli), Negatif = iyimser sapma
-  biasClassificationTr: 'İyimser Sapma' | 'Temkinli (Kötümser) Sapma' | 'Dengeli Kalibrasyon';
+  meanSignedBiasEur: number;
+  biasClassificationTr: string;
   coachingAdviceTr: string;
 }
 
-export const INITIAL_DECISION_OUTCOMES: readonly PersonalDecisionOutcome[] = [
+const BUILTIN_DECISION_LOCALIZED: Record<
+  string,
   {
-    id: 'dec-2026-01',
-    dateIso: '2026-04-18',
-    category: 'Fiyat / Tarife',
-    titleTr: 'Hafta sonu tek yön tarifede +3 € dinamik artış',
-    corridorCode: 'TRSEF-GRSMI',
-    predictedNetImpactEur: 48000,
-    actualNetImpactEur: 44200,
-    predictedLoadPct: 71,
-    actualLoadPct: 68,
+    category: { tr: string; en: string; el: string; fr: string };
+    title: { tr: string; en: string; el: string; fr: string };
+  }
+> = {
+  'dec-2026-01': {
+    category: {
+      tr: 'Fiyat / Tarife',
+      en: 'Pricing / Tariff',
+      el: 'Τιμολόγηση / Ναύλος',
+      fr: 'Tarification',
+    },
+    title: {
+      tr: 'Hafta sonu tek yön tarifede +3 € dinamik artış',
+      en: 'Weekend one-way tariff +3 € dynamic uplift',
+      el: 'Δυναμική αύξηση +3 € στον ναύλο μονής διαδρομής Σαββατοκύριακου',
+      fr: 'Hausse dynamique +3 € sur le tarif aller simple week-end',
+    },
   },
-  {
-    id: 'dec-2026-02',
-    dateIso: '2026-05-04',
-    category: 'Kampanya / Acente',
-    titleTr: 'Otel acentelerine Salı-Çarşamba %12 erken kontenjan',
-    corridorCode: 'TRSEF-GRSMI',
-    predictedNetImpactEur: 32000,
-    actualNetImpactEur: 35600,
-    predictedLoadPct: 62,
-    actualLoadPct: 66,
+  'dec-2026-02': {
+    category: {
+      tr: 'Kampanya / Acente',
+      en: 'Campaign / Agency',
+      el: 'Καμπάνια / Πρακτορείο',
+      fr: 'Campagne / Agence',
+    },
+    title: {
+      tr: 'Otel acentelerine Salı-Çarşamba %12 erken kontenjan',
+      en: 'Tue–Wed 12% early allotment for hotel agencies',
+      el: 'Πρόωρη διάθεση 12% Τρίτης-Τετάρτης για ξενοδοχειακά πρακτορεία',
+      fr: 'Allotement anticipé 12% mar–mer pour agences hôtelières',
+    },
   },
-  {
-    id: 'dec-2026-03',
-    dateIso: '2026-05-22',
-    category: 'Yeni Hat / Frekans',
-    titleTr: 'Cuma akşam 18:00 ek sefer açılışı',
-    corridorCode: 'TRKUS-GRSMI',
-    predictedNetImpactEur: 64000,
-    actualNetImpactEur: 51500,
-    predictedLoadPct: 74,
-    actualLoadPct: 63,
+  'dec-2026-03': {
+    category: {
+      tr: 'Yeni Hat / Frekans',
+      en: 'New Route / Frequency',
+      el: 'Νέα Γραμμή / Συχνότητα',
+      fr: 'Nouvelle ligne / Fréquence',
+    },
+    title: {
+      tr: 'Cuma akşam 18:00 ek sefer açılışı',
+      en: 'Friday 18:00 additional evening sailing launch',
+      el: 'Προσθήκη απογευματινού δρομολογίου Παρασκευής 18:00',
+      fr: 'Lancement d’une traversée supplémentaire vendredi 18:00',
+    },
   },
-  {
-    id: 'dec-2026-04',
-    dateIso: '2026-06-02',
-    category: 'Fiyat / Tarife',
-    titleTr: 'VIP salon & öncelikli biniş +14 € paketi',
-    corridorCode: 'TRSEF-GRSMI',
-    predictedNetImpactEur: 27000,
-    actualNetImpactEur: 28900,
-    predictedLoadPct: 68,
-    actualLoadPct: 69,
+  'dec-2026-04': {
+    category: {
+      tr: 'Fiyat / Tarife',
+      en: 'Pricing / Tariff',
+      el: 'Τιμολόγηση / Ναύλος',
+      fr: 'Tarification',
+    },
+    title: {
+      tr: 'VIP salon & öncelikli biniş +14 € paketi',
+      en: 'VIP lounge & priority boarding +14 € bundle',
+      el: 'Πακέτο VIP σαλόνι & προτεραιότητα επιβίβασης +14 €',
+      fr: 'Forfait salon VIP & embarquement prioritaire +14 €',
+    },
   },
-];
+};
+
+export function getInitialDecisionOutcomes(locale?: ActiveLocaleCode): PersonalDecisionOutcome[] {
+  const loc = locale ?? getActiveLocale();
+  return [
+    {
+      id: 'dec-2026-01',
+      dateIso: '2026-04-18',
+      category: pickLocaleText(BUILTIN_DECISION_LOCALIZED['dec-2026-01'].category, loc),
+      titleTr: pickLocaleText(BUILTIN_DECISION_LOCALIZED['dec-2026-01'].title, loc),
+      corridorCode: 'TRSEF-GRSMI',
+      predictedNetImpactEur: 48000,
+      actualNetImpactEur: 44200,
+      predictedLoadPct: 71,
+      actualLoadPct: 68,
+    },
+    {
+      id: 'dec-2026-02',
+      dateIso: '2026-05-04',
+      category: pickLocaleText(BUILTIN_DECISION_LOCALIZED['dec-2026-02'].category, loc),
+      titleTr: pickLocaleText(BUILTIN_DECISION_LOCALIZED['dec-2026-02'].title, loc),
+      corridorCode: 'TRSEF-GRSMI',
+      predictedNetImpactEur: 32000,
+      actualNetImpactEur: 35600,
+      predictedLoadPct: 62,
+      actualLoadPct: 66,
+    },
+    {
+      id: 'dec-2026-03',
+      dateIso: '2026-05-22',
+      category: pickLocaleText(BUILTIN_DECISION_LOCALIZED['dec-2026-03'].category, loc),
+      titleTr: pickLocaleText(BUILTIN_DECISION_LOCALIZED['dec-2026-03'].title, loc),
+      corridorCode: 'TRKUS-GRSMI',
+      predictedNetImpactEur: 64000,
+      actualNetImpactEur: 51500,
+      predictedLoadPct: 74,
+      actualLoadPct: 63,
+    },
+    {
+      id: 'dec-2026-04',
+      dateIso: '2026-06-02',
+      category: pickLocaleText(BUILTIN_DECISION_LOCALIZED['dec-2026-04'].category, loc),
+      titleTr: pickLocaleText(BUILTIN_DECISION_LOCALIZED['dec-2026-04'].title, loc),
+      corridorCode: 'TRSEF-GRSMI',
+      predictedNetImpactEur: 27000,
+      actualNetImpactEur: 28900,
+      predictedLoadPct: 68,
+      actualLoadPct: 69,
+    },
+  ];
+}
+
+export const INITIAL_DECISION_OUTCOMES: readonly PersonalDecisionOutcome[] =
+  getInitialDecisionOutcomes('en');
+
+function localizeCategory(category: DecisionRecordCategory, locale: ActiveLocaleCode): string {
+  if (category === 'Fiyat / Tarife' || category === 'Pricing / Tariff') {
+    return pickLocaleText(
+      { tr: 'Fiyat / Tarife', en: 'Pricing / Tariff', el: 'Τιμολόγηση / Ναύλος', fr: 'Tarification' },
+      locale
+    );
+  }
+  if (category === 'Yeni Hat / Frekans' || category === 'New Route / Frequency') {
+    return pickLocaleText(
+      {
+        tr: 'Yeni Hat / Frekans',
+        en: 'New Route / Frequency',
+        el: 'Νέα Γραμμή / Συχνότητα',
+        fr: 'Nouvelle ligne / Fréquence',
+      },
+      locale
+    );
+  }
+  if (category === 'Kampanya / Acente' || category === 'Campaign / Agency') {
+    return pickLocaleText(
+      { tr: 'Kampanya / Acente', en: 'Campaign / Agency', el: 'Καμπάνια / Πρακτορείο', fr: 'Campagne / Agence' },
+      locale
+    );
+  }
+  return category;
+}
 
 export function evaluateDecisionAccuracy(
-  records: readonly PersonalDecisionOutcome[]
+  records: readonly PersonalDecisionOutcome[],
+  locale?: ActiveLocaleCode
 ): DecisionAccuracyMetrics {
+  const loc = locale ?? getActiveLocale();
+  const intlLoc = getActiveIntlLocale(loc);
+
   if (records.length === 0) {
     return {
       totalDecisions: 0,
@@ -90,8 +205,24 @@ export function evaluateDecisionAccuracy(
       hitRatePct: 0,
       meanAbsoluteErrorPct: 0,
       meanSignedBiasEur: 0,
-      biasClassificationTr: 'Dengeli Kalibrasyon',
-      coachingAdviceTr: 'Henüz değerlendirilen karar yok; ilk karar sonucunu kaydedin.',
+      biasClassificationTr: pickLocaleText(
+        {
+          tr: 'Dengeli Kalibrasyon',
+          en: 'Balanced Calibration',
+          el: 'Ισορροπημένη Βαθμονόμηση',
+          fr: 'Calibration équilibrée',
+        },
+        loc
+      ),
+      coachingAdviceTr: pickLocaleText(
+        {
+          tr: 'Henüz değerlendirilen karar yok; ilk karar sonucunu kaydedin.',
+          en: 'No evaluated decisions yet; log your first decision outcome.',
+          el: 'Δεν υπάρχουν αξιολογημένες αποφάσεις ακόμη· καταχωρίστε το πρώτο αποτέλεσμα.',
+          fr: 'Aucune décision évaluée pour l’instant ; enregistrez un premier résultat.',
+        },
+        loc
+      ),
     };
   }
 
@@ -112,16 +243,65 @@ export function evaluateDecisionAccuracy(
   const meanAbsoluteErrorPct = Number((sumAbsErrPct / records.length).toFixed(1));
   const meanSignedBiasEur = Math.round(sumBiasEur / records.length);
 
-  let biasClassificationTr: DecisionAccuracyMetrics['biasClassificationTr'] = 'Dengeli Kalibrasyon';
-  let coachingAdviceTr =
-    'Tahminleriniz gerçekleşen sonuçlarla ±%15 bandında dengeli seyrediyor; mevcut varsayım seti güvenilir.';
+  let biasClassificationTr = pickLocaleText(
+    {
+      tr: 'Dengeli Kalibrasyon',
+      en: 'Balanced Calibration',
+      el: 'Ισορροπημένη Βαθμονόμηση',
+      fr: 'Calibration équilibrée',
+    },
+    loc
+  );
+  let coachingAdviceTr = pickLocaleText(
+    {
+      tr: 'Tahminleriniz gerçekleşen sonuçlarla ±%15 bandında dengeli seyrediyor; mevcut varsayım seti güvenilir.',
+      en: 'Your forecasts track realized outcomes within the ±15% band; your current assumption set is well-calibrated.',
+      el: 'Οι προβλέψεις σας παραμένουν εντός ±15% των πραγματικών αποτελεσμάτων· το σύνολο παραδοχών είναι αξιόπιστο.',
+      fr: 'Vos prévisions restent dans la bande ±15% par rapport au réalisé ; vos hypothèses sont bien calibrées.',
+    },
+    loc
+  );
 
   if (meanSignedBiasEur <= -2500) {
-    biasClassificationTr = 'İyimser Sapma';
-    coachingAdviceTr = `Ortalama tahmininiz gerçekleşenin ${Math.abs(meanSignedBiasEur).toLocaleString('tr-TR')} € üzerinde kalıyor. Yeni hat/frekans kararlarında doluluk varsayımını 4–6 puan daha temkinli alın.`;
+    const absFmt = Math.abs(meanSignedBiasEur).toLocaleString(intlLoc);
+    biasClassificationTr = pickLocaleText(
+      {
+        tr: 'İyimser Sapma',
+        en: 'Optimistic Bias',
+        el: 'Αισιόδοξη Απόκλιση',
+        fr: 'Biais optimiste',
+      },
+      loc
+    );
+    coachingAdviceTr = pickLocaleText(
+      {
+        tr: `Ortalama tahmininiz gerçekleşenin ${absFmt} € üzerinde kalıyor. Yeni hat/frekans kararlarında doluluk varsayımını 4–6 puan daha temkinli alın.`,
+        en: `Your average forecast exceeds realized impact by ${absFmt} €. Trim load factor assumptions by 4–6 pts on new route/frequency decisions.`,
+        el: `Η μέση πρόβλεψή σας υπερβαίνει το πραγματικό αποτέλεσμα κατά ${absFmt} €. Μειώστε τις παραδοχές πληρότητας κατά 4–6 μονάδες σε νέες γραμμές.`,
+        fr: `Votre prévision moyenne dépasse le réalisé de ${absFmt} €. Abaissez vos hypothèses de remplissage de 4 à 6 points sur les nouvelles lignes.`,
+      },
+      loc
+    );
   } else if (meanSignedBiasEur >= 2500) {
-    biasClassificationTr = 'Temkinli (Kötümser) Sapma';
-    coachingAdviceTr = `Gerçekleşen kâr tahmininizin ortalama +${meanSignedBiasEur.toLocaleString('tr-TR')} € üzerinde; kârlı kampanya fırsatlarında daha cesur kapasite açabilirsiniz.`;
+    const biasFmt = meanSignedBiasEur.toLocaleString(intlLoc);
+    biasClassificationTr = pickLocaleText(
+      {
+        tr: 'Temkinli (Kötümser) Sapma',
+        en: 'Conservative Bias',
+        el: 'Συντηρητική Απόκλιση',
+        fr: 'Biais prudent',
+      },
+      loc
+    );
+    coachingAdviceTr = pickLocaleText(
+      {
+        tr: `Gerçekleşen kâr tahmininizin ortalama +${biasFmt} € üzerinde; kârlı kampanya fırsatlarında daha cesur kapasite açabilirsiniz.`,
+        en: `Realized profit beats your forecast by an average of +${biasFmt} €; you can allocate more capacity to high-yield campaign windows.`,
+        el: `Το πραγματικό κέρδος υπερβαίνει την πρόβλεψη κατά μέσο όρο +${biasFmt} €· μπορείτε να διαθέσετε περισσότερη χωρητικότητα σε κερδοφόρες καμπάνιες.`,
+        fr: `Le profit réalisé dépasse vos prévisions de +${biasFmt} € en moyenne ; vous pouvez engager plus de capacité sur les campagnes rentables.`,
+      },
+      loc
+    );
   }
 
   return {
@@ -142,13 +322,34 @@ interface DecisionAccuracyCardProps {
 export const DecisionAccuracyCard: React.FC<DecisionAccuracyCardProps> = ({
   initialRecords = INITIAL_DECISION_OUTCOMES,
 }) => {
-  const { t } = useI18n();
+  const { t, locale, intlLocale } = useI18n();
   const [records, setRecords] = useState<PersonalDecisionOutcome[]>([...initialRecords]);
   const [titleInput, setTitleInput] = useState('');
   const [predInput, setPredInput] = useState('40000');
   const [actInput, setActInput] = useState('37500');
 
-  const metrics = useMemo(() => evaluateDecisionAccuracy(records), [records]);
+  const localizedRecords = useMemo(
+    () =>
+      records.map((r) => {
+        const builtin = BUILTIN_DECISION_LOCALIZED[r.id];
+        if (!builtin) {
+          return { ...r, category: localizeCategory(r.category, locale) };
+        }
+        return {
+          ...r,
+          titleTr: pickLocaleText(builtin.title, locale),
+          category: pickLocaleText(builtin.category, locale),
+        };
+      }),
+    [records, locale]
+  );
+
+  const metrics = useMemo(
+    () => evaluateDecisionAccuracy(localizedRecords, locale),
+    [localizedRecords, locale]
+  );
+
+  const fmtPctDisplay = (v: number) => (locale === 'tr' ? `%${v}` : `${v}%`);
 
   const handleAdd = (e: React.FormEvent) => {
     e.preventDefault();
@@ -156,7 +357,10 @@ export const DecisionAccuracyCard: React.FC<DecisionAccuracyCardProps> = ({
     const next: PersonalDecisionOutcome = {
       id: `dec-${Date.now()}`,
       dateIso: new Date().toISOString().slice(0, 10),
-      category: 'Fiyat / Tarife',
+      category: pickLocaleText(
+        { tr: 'Fiyat / Tarife', en: 'Pricing / Tariff', el: 'Τιμολόγηση / Ναύλος', fr: 'Tarification' },
+        locale
+      ),
       titleTr: titleInput.trim(),
       corridorCode: 'TRSEF-GRSMI',
       predictedNetImpactEur: Number(predInput) || 0,
@@ -218,7 +422,7 @@ export const DecisionAccuracyCard: React.FC<DecisionAccuracyCardProps> = ({
             <Target size={12} color="#38BDF8" /> {t('ui.personalHitRateTitle')}
           </div>
           <div data-testid="decision-hit-rate" style={{ fontSize: '20px', fontWeight: 700, color: '#F1F5F9', marginTop: '4px' }}>
-            %{metrics.hitRatePct}
+            {fmtPctDisplay(metrics.hitRatePct)}
           </div>
           <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>
             {metrics.hitCount} / {metrics.totalDecisions} {t('ui.decisionsAccurateSuffix')}
@@ -228,7 +432,7 @@ export const DecisionAccuracyCard: React.FC<DecisionAccuracyCardProps> = ({
         <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '11px', borderRadius: '8px', borderTop: '3px solid #6366F1' }}>
           <div style={{ fontSize: '11px', color: '#94A3B8' }}>{t('ui.meanAbsErrorTitle')}</div>
           <div style={{ fontSize: '20px', fontWeight: 700, color: '#F1F5F9', marginTop: '4px' }}>
-            %{metrics.meanAbsoluteErrorPct}
+            {fmtPctDisplay(metrics.meanAbsoluteErrorPct)}
           </div>
           <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>{t('ui.allEvaluatedDecisions')}</div>
         </div>
@@ -240,7 +444,7 @@ export const DecisionAccuracyCard: React.FC<DecisionAccuracyCardProps> = ({
           </div>
           <div style={{ fontSize: '20px', fontWeight: 700, color: metrics.meanSignedBiasEur >= 0 ? '#34D399' : '#FCA5A5', marginTop: '4px' }}>
             {metrics.meanSignedBiasEur >= 0 ? '+' : ''}
-            {metrics.meanSignedBiasEur.toLocaleString('tr-TR')} €
+            {metrics.meanSignedBiasEur.toLocaleString(intlLocale)} €
           </div>
           <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>{t('ui.actualMinusForecast')}</div>
         </div>
@@ -260,7 +464,7 @@ export const DecisionAccuracyCard: React.FC<DecisionAccuracyCardProps> = ({
           </tr>
         </thead>
         <tbody>
-          {records.map((r) => {
+          {localizedRecords.map((r) => {
             const diff = r.actualNetImpactEur - r.predictedNetImpactEur;
             return (
               <tr key={r.id} style={{ borderBottom: '1px solid rgba(148, 179, 214, 0.12)' }}>
@@ -269,14 +473,14 @@ export const DecisionAccuracyCard: React.FC<DecisionAccuracyCardProps> = ({
                   <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>{r.dateIso} • {r.category} • {r.corridorCode}</div>
                 </td>
                 <td style={{ padding: '6px', textAlign: 'right', color: '#CBD5E1' }}>
-                  {r.predictedNetImpactEur.toLocaleString('tr-TR')} €
+                  {r.predictedNetImpactEur.toLocaleString(intlLocale)} €
                 </td>
                 <td style={{ padding: '6px', textAlign: 'right', color: '#F1F5F9', fontWeight: 600 }}>
-                  {r.actualNetImpactEur.toLocaleString('tr-TR')} €
+                  {r.actualNetImpactEur.toLocaleString(intlLocale)} €
                 </td>
                 <td style={{ padding: '6px', textAlign: 'right', color: diff >= 0 ? '#34D399' : '#FCA5A5', fontWeight: 700 }}>
                   {diff >= 0 ? '+' : ''}
-                  {diff.toLocaleString('tr-TR')} €
+                  {diff.toLocaleString(intlLocale)} €
                 </td>
               </tr>
             );

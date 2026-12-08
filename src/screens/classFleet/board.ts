@@ -1,15 +1,13 @@
+import { getActiveIntlLocale, pickLocaleText } from '../../i18n/activeLocale';
 import type { BaseContext, BoardSection, BriefingItem, CalcEvidence, Provenance } from '../../platform/types';
 import { modelProvenance } from '../../platform/freshness';
 import { resolveOpsVessel } from '../../engines/operations/vessel';
 import { VERIFIED_MARITIME_PORTS } from '../../data/portsRegistry';
 import {
-  BUCKET_LABEL_TR,
   CERT_BUCKETS,
-  SAMPLE_LABEL_TR,
   bucketCounts,
   evaluateAllCertificates,
   excelSerial,
-  formatDateTr,
   isoToDay,
   todayIstanbulIso,
   type CertEvaluation,
@@ -20,54 +18,87 @@ import {
   type DrydockResult,
 } from '../../engines/classFleet/drydock';
 import {
-  FIT_VERDICT_LABEL_TR,
   buildFitMatrix,
   defaultRequiredUkc,
   fitCounts,
   type FitRow,
 } from '../../engines/classFleet/fit';
+import {
+  fmtIsoDateLocale,
+  localizeCertBucket,
+  localizeCertDef,
+  localizeCertSampleLabel,
+  localizeDrydockScenario,
+  localizeFitReason,
+  localizeFitVerdict,
+} from '../screenLocale';
 
 const nf = (n: number, d = 0) =>
-  n.toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
+  n.toLocaleString(getActiveIntlLocale(), { minimumFractionDigits: d, maximumFractionDigits: d });
 
-/** Seçili gemi varsa onu, yoksa sıfır-sahtelik atanmamış zarfı döndürür. */
+/** Returns selected vessel or zero-fake unassigned vessel envelope. */
 export function boardVessel(ctx: BaseContext) {
   return resolveOpsVessel(ctx.vessel).vessel;
 }
 
-/** Excel'de kalan günden kova etiketine: motorla aynı sınırlar (0 dahil, 30/60/90 kapsayıcı). */
-export const BUCKET_FORMULA = (cell: string) =>
-  `IF(${cell}<0,"Süresi doldu",IF(${cell}<=30,"≤30 gün",IF(${cell}<=60,"≤60 gün",IF(${cell}<=90,"≤90 gün",">90 gün"))))`;
+/** Excel formula mapping days remaining to bucket label (matches engine boundaries). */
+export const BUCKET_FORMULA = (cell: string) => {
+  const lExp = localizeCertBucket('expired');
+  const l30 = localizeCertBucket('d30');
+  const l60 = localizeCertBucket('d60');
+  const l90 = localizeCertBucket('d90');
+  const lLater = localizeCertBucket('later');
+  return `IF(${cell}<0,"${lExp}",IF(${cell}<=30,"${l30}",IF(${cell}<=60,"${l60}",IF(${cell}<=90,"${l90}","${lLater}"))))`;
+};
 
 export function certBoardSection(ctx: BaseContext): BoardSection {
   const now = ctx.now();
   const evals = evaluateAllCertificates(now);
   const counts = bucketCounts(evals);
-  const dated = evals.filter((e): e is CertEvaluation & { expiryIso: string; daysRemaining: number } =>
-    e.expiryIso !== null && e.daysRemaining !== null
+  const dated = evals.filter(
+    (e): e is CertEvaluation & { expiryIso: string; daysRemaining: number } =>
+      e.expiryIso !== null && e.daysRemaining !== null
   );
   const todaySerial = excelSerial(todayIstanbulIso(now));
+  const sampleLabel = localizeCertSampleLabel();
   return {
     id: 'class-fleet-certs',
-    titleTr: 'Sertifika durumu (90/60/30)',
-    summaryTr: `${counts.expired} sertifika süresi dolmuş, ${counts.d30} tanesi 30 gün içinde bitiyor (${SAMPLE_LABEL_TR.split(' — ')[0].toLowerCase()}).`,
-    kpis: CERT_BUCKETS.map((b) => ({ labelTr: b.labelTr, valueText: String(counts[b.id]) })),
+    titleTr: pickLocaleText({
+      tr: 'Sertifika durumu (90/60/30)',
+      en: 'Certificate status (90/60/30)',
+      el: 'Κατάσταση πιστοποιητικών (90/60/30)',
+      fr: 'Statut des certificats (90/60/30)',
+    }),
+    summaryTr: pickLocaleText({
+      tr: `${counts.expired} sertifika süresi dolmuş, ${counts.d30} tanesi 30 gün içinde bitiyor (${sampleLabel.split(' — ')[0].toLowerCase()}).`,
+      en: `${counts.expired} certificate(s) expired, ${counts.d30} expiring within 30 days (${sampleLabel.split(' — ')[0].toLowerCase()}).`,
+    }),
+    kpis: CERT_BUCKETS.map((b) => ({
+      labelTr: localizeCertBucket(b.id),
+      valueText: String(counts[b.id]),
+    })),
     table: {
-      headersTr: ['Sertifika', 'Bitiş tarihi', 'Bugün', 'Kalan gün', 'Durum'],
+      headersTr: [
+        pickLocaleText({ tr: 'Sertifika', en: 'Certificate', el: 'Πιστοποιητικό', fr: 'Certificat' }),
+        pickLocaleText({ tr: 'Bitiş tarihi', en: 'Expiry date', el: 'Ημ. λήξης', fr: 'Date d’expiration' }),
+        pickLocaleText({ tr: 'Bugün', en: 'Today', el: 'Σήμερα', fr: 'Aujourd’hui' }),
+        pickLocaleText({ tr: 'Kalan gün', en: 'Days left', el: 'Υπόλοιπο (ημ.)', fr: 'Jours restants' }),
+        pickLocaleText({ tr: 'Durum', en: 'Status', el: 'Κατάσταση', fr: 'Statut' }),
+      ],
       rows: dated.map((e, i) => {
         const r = i + 2;
         return [
-          e.def.titleTr,
+          localizeCertDef(e.def).title,
           excelSerial(e.expiryIso),
           todaySerial,
           { formula: `B${r}-C${r}`, result: excelSerial(e.expiryIso) - todaySerial },
-          { formula: BUCKET_FORMULA(`D${r}`), result: BUCKET_LABEL_TR[e.bucket] },
+          { formula: BUCKET_FORMULA(`D${r}`), result: localizeCertBucket(e.bucket) },
         ];
       }),
       numericColumns: [1, 2, 3],
       columnFormats: { 1: 'dd.mm.yyyy', 2: 'dd.mm.yyyy', 3: '0' },
     },
-    provenance: modelProvenance(SAMPLE_LABEL_TR, now, 40),
+    provenance: modelProvenance(sampleLabel, now, 40),
   };
 }
 
@@ -100,27 +131,55 @@ export function drydockBoardSection(ctx: BaseContext): BoardSection {
     ctx.vessel && ctx.vessel.hasVerifiedParticulars && ctx.vessel.loaMeters > 0
   );
   const vessel = boardVessel(ctx);
+  const dayUnit = pickLocaleText({ tr: 'gün', en: 'days', el: 'ημ.', fr: 'j' });
   return {
     id: 'class-fleet-drydock',
-    titleTr: 'Havuzlama ve bakım bütçesi',
+    titleTr: pickLocaleText({
+      tr: 'Havuzlama ve bakım bütçesi',
+      en: 'Drydock & maintenance budget',
+      el: 'Προϋπολογισμός δεξαμενισμού & συντήρησης',
+      fr: 'Budget carénage & maintenance',
+    }),
     summaryTr: hasRealVessel
-      ? `Baz senaryoda ilk yıl toplamı ${nf(base.year1TotalEur)} € (${vessel.name}${
-          marginKnown ? '' : '; rota seçilmediği için gelir kaybı hariç'
-        }).`
-      : 'Gemi seçilmedi — havuzlama ve bakım bütçesi 0 € (gemi seçildiğinde hesaplanır).',
+      ? pickLocaleText({
+          tr: `Baz senaryoda ilk yıl toplamı ${nf(base.year1TotalEur)} € (${vessel.name}${
+            marginKnown ? '' : '; rota seçilmediği için gelir kaybı hariç'
+          }).`,
+          en: `Baseline Year 1 total ${nf(base.year1TotalEur)} € (${vessel.name}${
+            marginKnown ? '' : '; revenue loss excluded until a route is selected'
+          }).`,
+        })
+      : pickLocaleText({
+          tr: 'Gemi seçilmedi — havuzlama ve bakım bütçesi 0 € (gemi seçildiğinde hesaplanır).',
+          en: 'No vessel selected — drydock & maintenance budget is 0 € (computed once a vessel is selected).',
+        }),
     kpis: [
-      { labelTr: 'Baz yıllık bakım', valueText: `${nf(base.annual.totalAnnualMaintenanceEur)} €` },
-      { labelTr: 'Baz havuz süresi', valueText: `${base.dockDays} gün` },
-      { labelTr: 'Baz 5 yıllık toplam', valueText: `${nf(base.cumulative5yEur)} €` },
+      {
+        labelTr: pickLocaleText({ tr: 'Baz yıllık bakım', en: 'Baseline annual maint.' }),
+        valueText: `${nf(base.annual.totalAnnualMaintenanceEur)} €`,
+      },
+      {
+        labelTr: pickLocaleText({ tr: 'Baz havuz süresi', en: 'Baseline dock duration' }),
+        valueText: `${base.dockDays} ${dayUnit}`,
+      },
+      {
+        labelTr: pickLocaleText({ tr: 'Baz 5 yıllık toplam', en: 'Baseline 5-year total' }),
+        valueText: `${nf(base.cumulative5yEur)} €`,
+      },
     ],
     table: {
-      headersTr: ['Senaryo', 'Yıllık bakım + ek kalem (€)', 'Havuz gelir kaybı (€)', 'İlk yıl toplamı (€)'],
+      headersTr: [
+        pickLocaleText({ tr: 'Senaryo', en: 'Scenario', el: 'Σενάριο', fr: 'Scénario' }),
+        pickLocaleText({ tr: 'Yıllık bakım + ek kalem (€)', en: 'Annual maint. + adjustment (€)' }),
+        pickLocaleText({ tr: 'Havuz gelir kaybı (€)', en: 'Drydock revenue loss (€)' }),
+        pickLocaleText({ tr: 'İlk yıl toplamı (€)', en: 'Year 1 total (€)' }),
+      ],
       rows: results.map((r, i) => {
         const rowNo = i + 2;
         const b = r.annual.totalAnnualMaintenanceEur + (r.adjustment?.eur ?? 0);
         const c = r.revenueLossPerDockEur;
         return [
-          r.labelTr,
+          localizeDrydockScenario(r.scenario),
           b,
           c,
           { formula: `B${rowNo}+C${rowNo}`, result: b + c },
@@ -129,11 +188,20 @@ export function drydockBoardSection(ctx: BaseContext): BoardSection {
       numericColumns: [1, 2, 3],
       columnFormats: { 1: '#,##0', 2: '#,##0', 3: '#,##0' },
     },
-    provenance: modelProvenance('CAELUS havuz ve bakım hesabı', ctx.now(), 70),
+    provenance: modelProvenance(
+      pickLocaleText({
+        tr: 'CAELUS havuz ve bakım hesabı',
+        en: 'CAELUS drydock & maintenance model',
+      }),
+      ctx.now(),
+      70
+    ),
   };
 }
 
-export function fitBoardRows(ctx: BaseContext): { rows: FitRow[]; ship: { loaMeters: number; draftMeters: number; requiredUkcMeters: number } } {
+export function fitBoardRows(
+  ctx: BaseContext
+): { rows: FitRow[]; ship: { loaMeters: number; draftMeters: number; requiredUkcMeters: number } } {
   const vessel = boardVessel(ctx);
   const ship = {
     loaMeters: vessel.loaMeters,
@@ -142,7 +210,10 @@ export function fitBoardRows(ctx: BaseContext): { rows: FitRow[]; ship: { loaMet
   };
   return {
     ship,
-    rows: buildFitMatrix(ship, VERIFIED_MARITIME_PORTS, [ctx.originPort?.unlocode, ctx.destinationPort?.unlocode]),
+    rows: buildFitMatrix(ship, VERIFIED_MARITIME_PORTS, [
+      ctx.originPort?.unlocode,
+      ctx.destinationPort?.unlocode,
+    ]),
   };
 }
 
@@ -153,17 +224,35 @@ export function fitBoardSection(ctx: BaseContext): BoardSection {
   const shipMissing = ship.loaMeters <= 0 || ship.draftMeters <= 0;
   return {
     id: 'class-fleet-fit',
-    titleTr: 'Gemi–liman uyumu',
+    titleTr: pickLocaleText({
+      tr: 'Gemi–liman uyumu',
+      en: 'Vessel–port compatibility',
+      el: 'Συμβατότητα πλοίου–λιμένα',
+      fr: 'Compatibilité navire–port',
+    }),
     summaryTr: shipMissing
-      ? 'Gemi seçilmedi — Gemi Özellikleri Eksik / Değerlendirilemez.'
-      : `${vessel.name}: ${counts.ok} liman uyumlu, ${counts.marginal} sınırda, ${counts.incompatible} uyumsuz.`,
+      ? pickLocaleText({
+          tr: 'Gemi seçilmedi — Gemi Özellikleri Eksik / Değerlendirilemez.',
+          en: 'No vessel selected — Vessel Particulars Missing / Unverifiable.',
+        })
+      : pickLocaleText({
+          tr: `${vessel.name}: ${counts.ok} liman uyumlu, ${counts.marginal} sınırda, ${counts.incompatible} uyumsuz.`,
+          en: `${vessel.name}: ${counts.ok} compatible, ${counts.marginal} marginal, ${counts.incompatible} incompatible ports.`,
+        }),
     kpis: [
-      { labelTr: FIT_VERDICT_LABEL_TR.ok, valueText: String(counts.ok) },
-      { labelTr: FIT_VERDICT_LABEL_TR.marginal, valueText: String(counts.marginal) },
-      { labelTr: FIT_VERDICT_LABEL_TR.incompatible, valueText: String(counts.incompatible) },
+      { labelTr: localizeFitVerdict('ok'), valueText: String(counts.ok) },
+      { labelTr: localizeFitVerdict('marginal'), valueText: String(counts.marginal) },
+      { labelTr: localizeFitVerdict('incompatible'), valueText: String(counts.incompatible) },
     ],
     table: {
-      headersTr: ['Liman', 'Liman azami boyu (m)', 'Gemi boyu (m)', 'LOA marjı (m)', 'Derinlik marjı (m)', 'Sonuç'],
+      headersTr: [
+        pickLocaleText({ tr: 'Liman', en: 'Port', el: 'Λιμένας', fr: 'Port' }),
+        pickLocaleText({ tr: 'Liman azami boyu (m)', en: 'Port max LOA (m)' }),
+        pickLocaleText({ tr: 'Gemi boyu (m)', en: 'Vessel LOA (m)' }),
+        pickLocaleText({ tr: 'LOA marjı (m)', en: 'LOA margin (m)' }),
+        pickLocaleText({ tr: 'Derinlik marjı (m)', en: 'Depth margin (m)' }),
+        pickLocaleText({ tr: 'Sonuç', en: 'Verdict', el: 'Αποτέλεσμα', fr: 'Verdict' }),
+      ],
       rows: shipMissing
         ? []
         : rows.map((r, i) => {
@@ -174,7 +263,7 @@ export function fitBoardSection(ctx: BaseContext): BoardSection {
               ship.loaMeters,
               { formula: `ROUND(B${n}-C${n},2)`, result: r.loaMarginMeters },
               r.depthMarginMeters,
-              FIT_VERDICT_LABEL_TR[r.verdict],
+              localizeFitVerdict(r.verdict),
             ];
           }),
       numericColumns: [1, 2, 3, 4],
@@ -182,7 +271,10 @@ export function fitBoardSection(ctx: BaseContext): BoardSection {
     },
     provenance: {
       kind: 'cache',
-      sourceTr: 'Liman sicili + gemi kaydı; marjlar CAELUS hesabı',
+      sourceTr: pickLocaleText({
+        tr: 'Liman sicili + gemi kaydı; marjlar CAELUS hesabı',
+        en: 'Port registry + vessel record; margins computed by CAELUS',
+      }),
       asOfIso: '2026-11-01T00:00:00Z',
       reliability: 70,
     },
@@ -193,7 +285,7 @@ export function classFleetBoardSections(ctx: BaseContext): BoardSection[] {
   return [certBoardSection(ctx), drydockBoardSection(ctx), fitBoardSection(ctx)];
 }
 
-/* ------------------------------- Sabah brifingi ------------------------------- */
+/* ------------------------------- Morning briefing ------------------------------- */
 
 export function classFleetBriefingItems(ctx: BaseContext): BriefingItem[] {
   const now = ctx.now();
@@ -203,31 +295,69 @@ export function classFleetBriefingItems(ctx: BaseContext): BriefingItem[] {
   const urgent = evals.filter((e) => e.bucket === 'expired' || e.bucket === 'd30');
   if (urgent.length > 0) {
     const expired = urgent.filter((e) => e.bucket === 'expired');
-    const prov: Provenance = modelProvenance(SAMPLE_LABEL_TR, now, 40);
+    const sampleLabel = localizeCertSampleLabel();
+    const prov: Provenance = modelProvenance(sampleLabel, now, 40);
     const names = urgent
       .slice(0, 3)
-      .map((e) => `${e.def.titleTr} (${e.daysRemaining! < 0 ? `${-e.daysRemaining!} gün önce doldu` : `${e.daysRemaining} gün`})`)
+      .map((e) => {
+        const title = localizeCertDef(e.def).title;
+        const delta =
+          e.daysRemaining! < 0
+            ? pickLocaleText({
+                tr: `${-e.daysRemaining!} gün önce doldu`,
+                en: `expired ${-e.daysRemaining!}d ago`,
+              })
+            : pickLocaleText({
+                tr: `${e.daysRemaining} gün`,
+                en: `${e.daysRemaining}d`,
+              });
+        return `${title} (${delta})`;
+      })
       .join('; ');
     const evidence: CalcEvidence = {
-      titleTr: 'Sertifika kova sayımı',
-      formulaTr: 'Kalan gün = Bitiş tarihi − Bugün; < 0 Süresi doldu, 0–30 gün ≤30 gün kovası',
+      titleTr: pickLocaleText({ tr: 'Sertifika kova sayımı', en: 'Certificate bucket count' }),
+      formulaTr: pickLocaleText({
+        tr: 'Kalan gün = Bitiş tarihi − Bugün; < 0 Süresi doldu, 0–30 gün ≤30 gün kovası',
+        en: 'Days remaining = Expiry date − Today; < 0 Expired, 0–30 days ≤30 days bucket',
+      }),
       inputs: [
-        { labelTr: 'Bugün (İstanbul)', value: formatDateTr(todayIstanbulIso(now)) },
-        { labelTr: 'Süresi dolmuş', value: expired.length },
-        { labelTr: '30 gün içinde biten', value: urgent.length - expired.length },
+        {
+          labelTr: pickLocaleText({ tr: 'Bugün (İstanbul)', en: 'Today (UTC+3)' }),
+          value: fmtIsoDateLocale(todayIstanbulIso(now)),
+        },
+        { labelTr: pickLocaleText({ tr: 'Süresi dolmuş', en: 'Expired' }), value: expired.length },
+        {
+          labelTr: pickLocaleText({ tr: '30 gün içinde biten', en: 'Expiring within 30 days' }),
+          value: urgent.length - expired.length,
+        },
       ],
-      resultLabelTr: 'Dikkat gerektiren sertifika',
+      resultLabelTr: pickLocaleText({
+        tr: 'Dikkat gerektiren sertifika',
+        en: 'Certificates requiring attention',
+      }),
       resultValue: String(urgent.length),
-      basisTr: `${SAMPLE_LABEL_TR}. Gerçek tarihlerle değiştirin.`,
+      basisTr: pickLocaleText({
+        tr: `${sampleLabel}. Gerçek tarihlerle değiştirin.`,
+        en: `${sampleLabel}. Replace with verified certificate dates.`,
+      }),
     };
     items.push({
       id: 'class-fleet-certs-urgent',
       severity: expired.length > 0 ? 'critical' : 'attention',
       titleTr:
         expired.length > 0
-          ? `${expired.length} sertifikanın süresi dolmuş, ${urgent.length - expired.length} tanesi 30 gün içinde bitiyor`
-          : `${urgent.length} sertifika 30 gün içinde bitiyor`,
-      detailTr: `${names}. Yerel sertifika kasasındaki (USER_VAULT) bitiş tarihlerinden türetildi.`,
+          ? pickLocaleText({
+              tr: `${expired.length} sertifikanın süresi dolmuş, ${urgent.length - expired.length} tanesi 30 gün içinde bitiyor`,
+              en: `${expired.length} certificate(s) expired, ${urgent.length - expired.length} expiring within 30 days`,
+            })
+          : pickLocaleText({
+              tr: `${urgent.length} sertifika 30 gün içinde bitiyor`,
+              en: `${urgent.length} certificate(s) expiring within 30 days`,
+            }),
+      detailTr: pickLocaleText({
+        tr: `${names}. Yerel sertifika kasasındaki (USER_VAULT) bitiş tarihlerinden türetildi.`,
+        en: `${names}. Derived from local certificate vault (USER_VAULT) expiry dates.`,
+      }),
       target: { moduleId: 'class_fleet', screenId: 'certs' },
       roles: ['compliance_class', 'executive'],
       provenance: prov,
@@ -246,37 +376,53 @@ export function classFleetBriefingItems(ctx: BaseContext): BriefingItem[] {
     const vessel = boardVessel(ctx);
     const bad = rows.filter(
       (r) =>
-        (r.port.unlocode === ctx.originPort!.unlocode || r.port.unlocode === ctx.destinationPort!.unlocode) &&
+        (r.port.unlocode === ctx.originPort!.unlocode ||
+          r.port.unlocode === ctx.destinationPort!.unlocode) &&
         r.verdict === 'incompatible'
     );
     if (bad.length > 0) {
       items.push({
         id: 'class-fleet-fit-route',
         severity: 'critical',
-        titleTr: `Rotada uyumsuz liman: ${bad.map((r) => r.port.name).join(', ')}`,
-        detailTr: `${vessel.name} için ${bad.map((r) => r.reasonTr).join(' ')}`,
+        titleTr: pickLocaleText({
+          tr: `Rotada uyumsuz liman: ${bad.map((r) => r.port.name).join(', ')}`,
+          en: `Incompatible port on route: ${bad.map((r) => r.port.name).join(', ')}`,
+        }),
+        detailTr: pickLocaleText({
+          tr: `${vessel.name} için ${bad.map((r) => localizeFitReason(r)).join(' ')}`,
+          en: `For ${vessel.name}: ${bad.map((r) => localizeFitReason(r)).join(' ')}`,
+        }),
         target: { moduleId: 'class_fleet', screenId: 'fit' },
         roles: ['operations_captain', 'executive'],
         provenance: {
           kind: 'cache',
-          sourceTr: 'Liman sicili + gemi kaydı; marjlar CAELUS hesabı',
+          sourceTr: pickLocaleText({
+            tr: 'Liman sicili + gemi kaydı; marjlar CAELUS hesabı',
+            en: 'Port registry + vessel record; margins computed by CAELUS',
+          }),
           asOfIso: '2026-11-01T00:00:00Z',
           reliability: 70,
         },
         evidence: {
-          titleTr: 'Gemi–liman uyumu',
-          formulaTr: 'LOA marjı = Liman azami boyu − Gemi boyu; Derinlik marjı = Liman derinliği − Çekim − Emniyet payı',
+          titleTr: pickLocaleText({ tr: 'Gemi–liman uyumu', en: 'Vessel–port fit' }),
+          formulaTr: pickLocaleText({
+            tr: 'LOA marjı = Liman azami boyu − Gemi boyu; Derinlik marjı = Liman derinliği − Çekim − Emniyet payı',
+            en: 'LOA margin = Port max LOA − Vessel LOA; Depth margin = Port depth − Draft − Required UKC',
+          }),
           inputs: [
-            { labelTr: 'Gemi boyu', value: nf(ship.loaMeters, 1), unit: 'm' },
-            { labelTr: 'Gemi çekimi', value: nf(ship.draftMeters, 2), unit: 'm' },
-            { labelTr: 'Emniyet payı', value: nf(ship.requiredUkcMeters, 2), unit: 'm' },
+            { labelTr: pickLocaleText({ tr: 'Gemi boyu', en: 'Vessel LOA' }), value: nf(ship.loaMeters, 1), unit: 'm' },
+            { labelTr: pickLocaleText({ tr: 'Gemi çekimi', en: 'Vessel draft' }), value: nf(ship.draftMeters, 2), unit: 'm' },
+            { labelTr: pickLocaleText({ tr: 'Emniyet payı', en: 'Required UKC' }), value: nf(ship.requiredUkcMeters, 2), unit: 'm' },
           ],
           steps: bad.map((r) => ({
             labelTr: r.port.name,
-            expression: `LOA ${nf(r.loaMarginMeters, 2)} m · derinlik ${nf(r.depthMarginMeters, 2)} m`,
-            value: FIT_VERDICT_LABEL_TR[r.verdict],
+            expression: pickLocaleText({
+              tr: `LOA ${nf(r.loaMarginMeters, 2)} m · derinlik ${nf(r.depthMarginMeters, 2)} m`,
+              en: `LOA ${nf(r.loaMarginMeters, 2)} m · depth ${nf(r.depthMarginMeters, 2)} m`,
+            }),
+            value: localizeFitVerdict(r.verdict),
           })),
-          resultLabelTr: 'Uyumsuz liman sayısı',
+          resultLabelTr: pickLocaleText({ tr: 'Uyumsuz liman sayısı', en: 'Incompatible ports' }),
           resultValue: String(bad.length),
         },
       });
@@ -285,5 +431,5 @@ export function classFleetBriefingItems(ctx: BaseContext): BriefingItem[] {
   return items.slice(0, 3);
 }
 
-/** isoToDay yeniden dışa aktarımı (testler için tarih doğrulaması). */
+/** Re-export isoToDay for date validation tests. */
 export const isIsoDateValid = (s: string): boolean => Number.isFinite(isoToDay(s));

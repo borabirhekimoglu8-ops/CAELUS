@@ -42,16 +42,46 @@ import {
   restViolationEvidence,
   rosterSummaryEvidence,
 } from '../../engines/financeCrewSeason/evidence';
-import { useI18n } from '../../i18n';
+import { pickLocaleText, useI18n } from '../../i18n';
+import type { ActiveLocaleCode } from '../../i18n/activeLocale';
 
-const DOC_SHORT: Record<CrewDocId, string> = {
-  coc: 'YET',
-  gmdss: 'GMD',
-  basic_safety: 'TEM',
-  crowd_mgmt: 'KAL',
-  hsc_type: 'HSC',
-  medical: 'SAĞ',
-  passport: 'PAS',
+const DOC_SHORT_BY_LOCALE: Record<ActiveLocaleCode, Record<CrewDocId, string>> = {
+  tr: {
+    coc: 'YET',
+    gmdss: 'GMD',
+    basic_safety: 'TEM',
+    crowd_mgmt: 'KAL',
+    hsc_type: 'HSC',
+    medical: 'SAĞ',
+    passport: 'PAS',
+  },
+  en: {
+    coc: 'CoC',
+    gmdss: 'GMD',
+    basic_safety: 'BST',
+    crowd_mgmt: 'CRD',
+    hsc_type: 'HSC',
+    medical: 'MED',
+    passport: 'PAS',
+  },
+  el: {
+    coc: 'CoC',
+    gmdss: 'GMD',
+    basic_safety: 'BST',
+    crowd_mgmt: 'CRD',
+    hsc_type: 'HSC',
+    medical: 'ΙΑΤ',
+    passport: 'ΔΙΑ',
+  },
+  fr: {
+    coc: 'CoC',
+    gmdss: 'GMD',
+    basic_safety: 'BST',
+    crowd_mgmt: 'FOU',
+    hsc_type: 'HSC',
+    medical: 'MÉD',
+    passport: 'PAS',
+  },
 };
 
 const BAND_SYMBOL: Record<DocBand, string> = { expired: '✕', d30: '30', d60: '60', d90: '90', valid: '✓' };
@@ -63,10 +93,20 @@ const BAND_COLOR: Record<DocBand, string> = {
   valid: 'var(--cx-ok)',
 };
 
-const SOURCE_TR = 'Yerel Mürettebat Kasası (USER_VAULT) + STCW / MLC kuralları';
+function fmtIsoDate(iso: string, locale: ActiveLocaleCode, intlLocale: string): string {
+  if (locale === 'tr') return fmtIsoTr(iso);
+  const ts = Date.parse(`${iso}T00:00:00Z`);
+  if (!Number.isFinite(ts)) return iso;
+  return new Intl.DateTimeFormat(intlLocale, {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).format(new Date(ts));
+}
 
 export const CrewStcwSeaTime: React.FC = () => {
-  const { t } = useI18n();
+  const { t, locale, intlLocale } = useI18n();
   const ctx = useCaelus();
   const now = ctx.now();
   const todayDay = localDayNumber(now);
@@ -75,11 +115,24 @@ export const CrewStcwSeaTime: React.FC = () => {
   const [tpl, setTpl] = useState<RestTemplateId>('on4off8');
   const [cyclic, setCyclic] = useState<'cyc' | 'once'>('cyc');
 
-  const evals = useMemo(() => roster.map((m) => evaluateMember(m, todayDay)), [roster, todayDay]);
+  const evals = useMemo(() => roster.map((m) => evaluateMember(m, todayDay)), [roster, todayDay, locale]);
   const summary = useMemo(() => summarizeRoster(evals), [evals]);
-  const rest = useMemo(() => checkRestCompliance(planFromTemplate(tpl), { cyclic: cyclic === 'cyc' }), [tpl, cyclic]);
-  const prov = modelProvenance(SOURCE_TR, now, 65);
+  const rest = useMemo(() => checkRestCompliance(planFromTemplate(tpl), { cyclic: cyclic === 'cyc' }), [tpl, cyclic, locale]);
+  const sourceLabel = pickLocaleText(
+    {
+      tr: 'Yerel Mürettebat Kasası (USER_VAULT) + STCW / MLC kuralları',
+      en: 'Local Crew Vault (USER_VAULT) + STCW / MLC rules',
+      el: 'Τοπικό Θησαυροφυλάκιο Πληρώματος (USER_VAULT) + κανόνες STCW / MLC',
+      fr: 'Coffre Équipage local (USER_VAULT) + règles STCW / MLC',
+    },
+    locale
+  );
+  const prov = modelProvenance(sourceLabel, now, 65);
   const tplLabel = REST_TEMPLATES.find((item) => item.id === tpl)?.labelTr ?? '';
+  const docShort = DOC_SHORT_BY_LOCALE[locale];
+  const hrUnit = pickLocaleText({ tr: 'sa', en: 'h', el: 'ω', fr: 'h' }, locale);
+  const dayWord = pickLocaleText({ tr: 'Gün', en: 'Day', el: 'Ημέρα', fr: 'Jour' }, locale);
+  const daysLower = pickLocaleText({ tr: 'gün', en: 'days', el: 'ημέρες', fr: 'jours' }, locale);
 
   const setExpiry = (roleId: string, docId: CrewDocId, iso: string): void => {
     if (parseIsoDay(iso) === null) return;
@@ -115,15 +168,35 @@ export const CrewStcwSeaTime: React.FC = () => {
           <div className="cx-row">
             <input
               type="date"
-              aria-label={`${e.roleNameTr} — ${d.nameTr} bitiş tarihi`}
+              aria-label={pickLocaleText(
+                {
+                  tr: `${e.roleNameTr} — ${d.nameTr} bitiş tarihi`,
+                  en: `${e.roleNameTr} — ${d.nameTr} expiry date`,
+                  el: `${e.roleNameTr} — ημερομηνία λήξης ${d.nameTr}`,
+                  fr: `${e.roleNameTr} — date d’expiration ${d.nameTr}`,
+                },
+                locale
+              )}
               value={d.enteredExpiryIso}
               onChange={(ev) => setExpiry(e.member.roleId, d.docId, ev.target.value)}
               style={{ maxWidth: 160 }}
             />
-            <span className="cx-num">{d.invalidDate ? 'Tarih geçersiz' : `${fmtInt(d.daysLeft)} gün kaldı`}</span>
+            <span className="cx-num">
+              {d.invalidDate
+                ? pickLocaleText({ tr: 'Tarih geçersiz', en: 'Invalid date', el: 'Μη έγκυρη ημερομηνία', fr: 'Date invalide' }, locale)
+                : pickLocaleText(
+                    {
+                      tr: `${fmtInt(d.daysLeft)} gün kaldı`,
+                      en: `${fmtInt(d.daysLeft)} days left`,
+                      el: `απομένουν ${fmtInt(d.daysLeft)} ημέρες`,
+                      fr: `${fmtInt(d.daysLeft)} jours restants`,
+                    },
+                    locale
+                  )}
+            </span>
           </div>
           {d.medicalOverMax ? (
-            <Note>{t('ui.mlcEndExceededPrefix')} {fmtIsoTr(d.effectiveExpiryIso)} {t('ui.setAsSuffix')}</Note>
+            <Note>{t('ui.mlcEndExceededPrefix')} {fmtIsoDate(d.effectiveExpiryIso, locale, intlLocale)} {t('ui.setAsSuffix')}</Note>
           ) : null}
         </div>
       ))}
@@ -139,13 +212,40 @@ export const CrewStcwSeaTime: React.FC = () => {
             <div>
               <Pill tone={e.seaTime.meets ? 'ok' : 'warn'}>
                 {e.seaTime.meets
-                  ? `${e.seaTime.nextCertTr}: hizmet şartı sağlanıyor`
-                  : `${e.seaTime.nextCertTr}: ${fmtInt(e.seaTime.shortfallDays ?? 0)} gün eksik`}
+                  ? pickLocaleText(
+                      {
+                        tr: `${e.seaTime.nextCertTr}: hizmet şartı sağlanıyor`,
+                        en: `${e.seaTime.nextCertTr}: sea-service requirement met`,
+                        el: `${e.seaTime.nextCertTr}: πληρούται η θαλάσσια υπηρεσία`,
+                        fr: `${e.seaTime.nextCertTr} : temps de mer satisfait`,
+                      },
+                      locale
+                    )
+                  : pickLocaleText(
+                      {
+                        tr: `${e.seaTime.nextCertTr}: ${fmtInt(e.seaTime.shortfallDays ?? 0)} gün eksik`,
+                        en: `${e.seaTime.nextCertTr}: ${fmtInt(e.seaTime.shortfallDays ?? 0)} days short`,
+                        el: `${e.seaTime.nextCertTr}: λείπουν ${fmtInt(e.seaTime.shortfallDays ?? 0)} ημέρες`,
+                        fr: `${e.seaTime.nextCertTr} : manque ${fmtInt(e.seaTime.shortfallDays ?? 0)} jours`,
+                      },
+                      locale
+                    )}
               </Pill>
             </div>
             <Note>
               {e.seaTime.ruleTr} {t('ui.requiredTotalLabel')} {fmtInt(e.seaTime.requiredTotalDays ?? 0)} {t('ui.daysLowerUnit')}
-              {e.seaTime.reducedRuleApplied ? ' (24 ay kuralı uygulandı)' : ''}.
+              {e.seaTime.reducedRuleApplied
+                ? pickLocaleText(
+                    {
+                      tr: ' (24 ay kuralı uygulandı)',
+                      en: ' (24-month reduced rule applied)',
+                      el: ' (εφαρμόστηκε ο κανόνας 24 μηνών)',
+                      fr: ' (règle réduite de 24 mois appliquée)',
+                    },
+                    locale
+                  )
+                : ''}
+              .
             </Note>
           </>
         )}
@@ -158,12 +258,18 @@ export const CrewStcwSeaTime: React.FC = () => {
     <ScreenRoot testId="screen-matrix">
       <Section
         title={t('ui.crewDocsSeatimeTitle')}
-        subtitle="Görev × belge matrisi · 90 / 60 / 30 gün uyarıları"
+        subtitle={pickLocaleText(
+          {
+            tr: 'Görev × belge matrisi · 90 / 60 / 30 gün uyarıları',
+            en: 'Role × certificate matrix · 90 / 60 / 30-day expiry alerts',
+            el: 'Πίνακας ρόλου × πιστοποιητικών · ειδοποιήσεις 90 / 60 / 30 ημερών',
+            fr: 'Matrice fonction × certificats · alertes d’échéance 90 / 60 / 30 jours',
+          },
+          locale
+        )}
         right={<Pill tone="info">{roster.length} {t('ui.rolesRecordedSuffix')}</Pill>}
       >
-        <Note>
-          {t('ui.crewZeroFakeNote')}
-        </Note>
+        <Note>{t('ui.crewZeroFakeNote')}</Note>
         {roster.length < CREW_ROLES.length ? (
           <div>
             <button type="button" className="cx-btn" onClick={addNextMissingRole}>
@@ -174,17 +280,40 @@ export const CrewStcwSeaTime: React.FC = () => {
         <div aria-live="polite" data-testid="crew-summary">
           <Kpis
             items={[
-              { labelTr: 'Süresi dolan', value: fmtInt(summary.expired) },
-              { labelTr: '30 gün içinde', value: fmtInt(summary.d30) },
-              { labelTr: '60 gün içinde', value: fmtInt(summary.d60) },
-              { labelTr: '90 gün içinde', value: fmtInt(summary.d90) },
+              {
+                labelTr: pickLocaleText({ tr: 'Süresi dolan', en: 'Expired', el: 'Ληγμένα', fr: 'Expirés' }, locale),
+                value: fmtInt(summary.expired),
+              },
+              {
+                labelTr: pickLocaleText({ tr: '30 gün içinde', en: 'Within 30 days', el: 'Εντός 30 ημερών', fr: 'Sous 30 jours' }, locale),
+                value: fmtInt(summary.d30),
+              },
+              {
+                labelTr: pickLocaleText({ tr: '60 gün içinde', en: 'Within 60 days', el: 'Εντός 60 ημερών', fr: 'Sous 60 jours' }, locale),
+                value: fmtInt(summary.d60),
+              },
+              {
+                labelTr: pickLocaleText({ tr: '90 gün içinde', en: 'Within 90 days', el: 'Εντός 90 ημερών', fr: 'Sous 90 jours' }, locale),
+                value: fmtInt(summary.d90),
+              },
             ]}
           />
         </div>
         <FreshnessBadge provenance={prov} evidence={rosterSummaryEvidence(summary)} />
       </Section>
 
-      <Section title={t('ui.roleCertMatrixTitle')} subtitle="✓ geçerli · 90/60/30 kalan gün bandı · ✕ süresi dolmuş · – bu görevde yok">
+      <Section
+        title={t('ui.roleCertMatrixTitle')}
+        subtitle={pickLocaleText(
+          {
+            tr: '✓ geçerli · 90/60/30 kalan gün bandı · ✕ süresi dolmuş · – bu görevde yok',
+            en: '✓ valid · 90/60/30 days-remaining band · ✕ expired · – not required for role',
+            el: '✓ έγκυρο · 90/60/30 ζώνη ημερών · ✕ ληγμένο · – δεν απαιτείται στον ρόλο',
+            fr: '✓ valide · bande 90/60/30 jours · ✕ expiré · – non requis pour le poste',
+          },
+          locale
+        )}
+      >
         <div className="cx-table-wrap" data-testid="crew-matrix">
           <table>
             <caption style={{ display: 'none' }}>{t('ui.roleCertMatrixCaption')}</caption>
@@ -199,7 +328,7 @@ export const CrewStcwSeaTime: React.FC = () => {
                 <th scope="col">{t('ui.roleHeader')}</th>
                 {CREW_DOCS.map((d) => (
                   <th key={d.id} scope="col" title={d.nameTr} style={{ textAlign: 'center' }}>
-                    {DOC_SHORT[d.id]}
+                    {docShort[d.id]}
                   </th>
                 ))}
               </tr>
@@ -214,8 +343,25 @@ export const CrewStcwSeaTime: React.FC = () => {
                     return (
                       <td
                         key={d.id}
-                        style={{ textAlign: 'center', padding: '7px 2px', color: band ? BAND_COLOR[band] : 'var(--cx-text-3)', fontWeight: 650 }}
-                        aria-label={`${e.roleNameTr} ${d.nameTr}: ${ev ? ev.status.labelTr : 'bu görevde yok'}`}
+                        style={{
+                          textAlign: 'center',
+                          padding: '7px 2px',
+                          color: band ? BAND_COLOR[band] : 'var(--cx-text-3)',
+                          fontWeight: 650,
+                        }}
+                        aria-label={`${e.roleNameTr} ${d.nameTr}: ${
+                          ev
+                            ? ev.status.labelTr
+                            : pickLocaleText(
+                                {
+                                  tr: 'bu görevde yok',
+                                  en: 'not required for this role',
+                                  el: 'δεν απαιτείται στον ρόλο',
+                                  fr: 'non requis pour ce poste',
+                                },
+                                locale
+                              )
+                        }`}
                       >
                         {band ? BAND_SYMBOL[band] : '–'}
                       </td>
@@ -227,11 +373,22 @@ export const CrewStcwSeaTime: React.FC = () => {
           </table>
         </div>
         <Note>
-          {CREW_DOCS.map((d) => `${DOC_SHORT[d.id]}: ${d.nameTr}`).join(' · ')}
+          {CREW_DOCS.map((d) => `${docShort[d.id]}: ${d.nameTr}`).join(' · ')}
         </Note>
       </Section>
 
-      <Section title={t('ui.rolesTitle')} subtitle="Bir görevi açın: belge tarihleri, kalan gün ve hizmet şartı">
+      <Section
+        title={t('ui.rolesTitle')}
+        subtitle={pickLocaleText(
+          {
+            tr: 'Bir görevi açın: belge tarihleri, kalan gün ve hizmet şartı',
+            en: 'Expand a role to inspect certificate dates, days remaining, and sea-service criteria',
+            el: 'Ανοίξτε έναν ρόλο για ημερομηνίες πιστοποιητικών, υπόλοιπο ημερών και θαλάσσια υπηρεσία',
+            fr: 'Développez un poste pour consulter les dates de certificats et le temps de mer',
+          },
+          locale
+        )}
+      >
         <div className="cx-stack-sm" data-testid="crew-roles">
           {evals.map((e) => {
             const open = openRole === e.member.roleId;
@@ -254,7 +411,16 @@ export const CrewStcwSeaTime: React.FC = () => {
                     <Pill tone={st.tone}>{st.labelTr}</Pill>
                   </span>
                   <span className="cx-note" style={{ display: 'block' }}>
-                    {n ? `En yakın bitiş: ${n.nameTr} · ${fmtInt(n.daysLeft)} gün` : 'Belge kaydı yok'} {open ? '▲' : '▼'}
+                    {n
+                      ? `${pickLocaleText(
+                          { tr: 'En yakın bitiş', en: 'Nearest expiry', el: 'Πλησιέστερη λήξη', fr: 'Prochaine échéance' },
+                          locale
+                        )}: ${n.nameTr} · ${fmtInt(n.daysLeft)} ${daysLower}`
+                      : pickLocaleText(
+                          { tr: 'Belge kaydı yok', en: 'No certificate recorded', el: 'Χωρίς καταχωρημένο πιστοποιητικό', fr: 'Aucun certificat enregistré' },
+                          locale
+                        )}{' '}
+                    {open ? '▲' : '▼'}
                   </span>
                 </button>
                 <div id={`crew-d-${e.member.roleId}`} hidden={!open}>
@@ -268,20 +434,28 @@ export const CrewStcwSeaTime: React.FC = () => {
 
       <Section
         title={t('ui.watchRestAuditTitle')}
-        subtitle="STCW Kodu A-VIII/1: 24 saatte ≥10 sa, 7 günde ≥77 sa, ≤2 periyot (biri ≥6 sa), dinlenmeler arası ≤14 sa"
+        subtitle={pickLocaleText(
+          {
+            tr: 'STCW Kodu A-VIII/1: 24 saatte ≥10 sa, 7 günde ≥77 sa, ≤2 periyot (biri ≥6 sa), dinlenmeler arası ≤14 sa',
+            en: 'STCW Code A-VIII/1: ≥10h per 24h, ≥77h per 7 days, ≤2 rest periods (one ≥6h), ≤14h between rests',
+            el: 'Κώδικας STCW A-VIII/1: ≥10ω/24ω, ≥77ω/7 ημέρες, ≤2 περίοδοι (μία ≥6ω), ≤14ω μεταξύ αναπαύσεων',
+            fr: 'Code STCW A-VIII/1 : ≥10h/24h, ≥77h/7j, ≤2 périodes (dont une ≥6h), ≤14h entre repos',
+          },
+          locale
+        )}
       >
         <SelectField
-          label="Vardiya şablonu"
+          label={pickLocaleText({ tr: 'Vardiya şablonu', en: 'Watch schedule template', el: 'Πρότυπο βαρδιών', fr: 'Modèle de quart' }, locale)}
           value={tpl}
           options={REST_TEMPLATES.map((item) => ({ value: item.id, labelTr: item.labelTr }))}
           onChange={(v) => setTpl(v as RestTemplateId)}
         />
         <Segmented<'cyc' | 'once'>
-          label="Plan türü"
+          label={pickLocaleText({ tr: 'Plan türü', en: 'Schedule mode', el: 'Τύπος πλάνου', fr: 'Type de planning' }, locale)}
           value={cyclic}
           options={[
-            { value: 'cyc', labelTr: 'Haftalık tekrar' },
-            { value: 'once', labelTr: 'Tek seferlik' },
+            { value: 'cyc', labelTr: pickLocaleText({ tr: 'Haftalık tekrar', en: 'Weekly cyclic', el: 'Εβδομαδιαία επανάληψη', fr: 'Cyclique hebdo' }, locale) },
+            { value: 'once', labelTr: pickLocaleText({ tr: 'Tek seferlik', en: 'Single week', el: 'Μία εβδομάδα', fr: 'Semaine unique' }, locale) },
           ]}
           onChange={setCyclic}
         />
@@ -295,30 +469,71 @@ export const CrewStcwSeaTime: React.FC = () => {
           </div>
           <Kpis
             items={[
-              { labelTr: 'Haftalık dinlenme', value: `${fmtInt(rest.totalRestHours)} sa`, sub: 'alt sınır 77' },
-              { labelTr: 'En kötü 24 saat', value: `${fmtInt(rest.minRestIn24hWindow)} sa dinlenme`, sub: 'alt sınır 10' },
-              { labelTr: 'En uzun çalışma', value: `${fmtInt(rest.longestWorkStretchHours)} sa`, sub: 'üst sınır 14' },
-              { labelTr: 'Haftalık çalışma', value: `${fmtInt(rest.totalWorkHours)} sa` },
+              {
+                labelTr: pickLocaleText({ tr: 'Haftalık dinlenme', en: 'Weekly rest', el: 'Εβδομαδιαία ανάπαυση', fr: 'Repos hebdomadaire' }, locale),
+                value: `${fmtInt(rest.totalRestHours)} ${hrUnit}`,
+                sub: pickLocaleText({ tr: 'alt sınır 77', en: 'min limit 77', el: 'ελάχ. όριο 77', fr: 'min. 77h' }, locale),
+              },
+              {
+                labelTr: pickLocaleText({ tr: 'En kötü 24 saat', en: 'Worst 24h window', el: 'Χειρότερο 24ωρο', fr: 'Pire fenêtre 24h' }, locale),
+                value: pickLocaleText(
+                  {
+                    tr: `${fmtInt(rest.minRestIn24hWindow)} sa dinlenme`,
+                    en: `${fmtInt(rest.minRestIn24hWindow)}h rest`,
+                    el: `${fmtInt(rest.minRestIn24hWindow)}ω ανάπαυση`,
+                    fr: `${fmtInt(rest.minRestIn24hWindow)}h repos`,
+                  },
+                  locale
+                ),
+                sub: pickLocaleText({ tr: 'alt sınır 10', en: 'min limit 10', el: 'ελάχ. όριο 10', fr: 'min. 10h' }, locale),
+              },
+              {
+                labelTr: pickLocaleText({ tr: 'En uzun çalışma', en: 'Longest work stretch', el: 'Μέγιστη συνεχής εργασία', fr: 'Plus longue période travail' }, locale),
+                value: `${fmtInt(rest.longestWorkStretchHours)} ${hrUnit}`,
+                sub: pickLocaleText({ tr: 'üst sınır 14', en: 'max limit 14', el: 'μέγ. όριο 14', fr: 'max. 14h' }, locale),
+              },
+              {
+                labelTr: pickLocaleText({ tr: 'Haftalık çalışma', en: 'Weekly work', el: 'Εβδομαδιαία εργασία', fr: 'Travail hebdomadaire' }, locale),
+                value: `${fmtInt(rest.totalWorkHours)} ${hrUnit}`,
+              },
             ]}
           />
         </div>
         <FreshnessBadge provenance={prov} evidence={restResultEvidence(rest, tplLabel)} />
         <DataTable<DayRestSummary>
           testId="rest-days"
-          caption="Günlük dinlenme"
+          caption={pickLocaleText({ tr: 'Günlük dinlenme', en: 'Daily rest summary', el: 'Ημερήσια ανάπαυση', fr: 'Repos quotidien' }, locale)}
           rows={rest.days}
           rowKey={(d) => String(d.day)}
           rowProvenance={() => prov}
           rowEvidence={(d) => restDayEvidence(d)}
           columns={[
-            { key: 'g', headerTr: 'Gün', widthPct: 22, render: (d) => `Gün ${d.day + 1}` },
-            { key: 'r', headerTr: 'Dinlenme', numeric: true, widthPct: 26, render: (d) => `${fmtInt(d.restHours)} sa` },
-            { key: 'p', headerTr: 'Periyot', numeric: true, widthPct: 22, render: (d) => fmtInt(d.periodCount) },
+            { key: 'g', headerTr: dayWord, widthPct: 22, render: (d) => `${dayWord} ${d.day + 1}` },
+            {
+              key: 'r',
+              headerTr: pickLocaleText({ tr: 'Dinlenme', en: 'Rest', el: 'Ανάπαυση', fr: 'Repos' }, locale),
+              numeric: true,
+              widthPct: 26,
+              render: (d) => `${fmtInt(d.restHours)} ${hrUnit}`,
+            },
+            {
+              key: 'p',
+              headerTr: pickLocaleText({ tr: 'Periyot', en: 'Periods', el: 'Περίοδοι', fr: 'Périodes' }, locale),
+              numeric: true,
+              widthPct: 22,
+              render: (d) => fmtInt(d.periodCount),
+            },
             {
               key: 's',
-              headerTr: 'Durum',
+              headerTr: pickLocaleText({ tr: 'Durum', en: 'Status', el: 'Κατάσταση', fr: 'Statut' }, locale),
               widthPct: 30,
-              render: (d) => <Pill tone={d.ok ? 'ok' : 'risk'}>{d.ok ? 'Uygun' : 'İhlal'}</Pill>,
+              render: (d) => (
+                <Pill tone={d.ok ? 'ok' : 'risk'}>
+                  {d.ok
+                    ? pickLocaleText({ tr: 'Uygun', en: 'Compliant', el: 'Σύμφωνο', fr: 'Conforme' }, locale)
+                    : pickLocaleText({ tr: 'İhlal', en: 'Violation', el: 'Παράβαση', fr: 'Infraction' }, locale)}
+                </Pill>
+              ),
             },
           ]}
         />
@@ -331,7 +546,11 @@ export const CrewStcwSeaTime: React.FC = () => {
                 <FreshnessBadge provenance={prov} evidence={restViolationEvidence(v)} />
               </div>
             ))}
-            {rest.violations.length > 5 ? <Note>{t('ui.ellipsisAndPrefix')} {rest.violations.length - 5} {t('ui.moreViolationsSuffix')}</Note> : null}
+            {rest.violations.length > 5 ? (
+              <Note>
+                {t('ui.ellipsisAndPrefix')} {rest.violations.length - 5} {t('ui.moreViolationsSuffix')}
+              </Note>
+            ) : null}
           </div>
         ) : null}
         <Note>{t('ui.flagStateExemptionNote')}</Note>

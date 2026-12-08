@@ -1,6 +1,7 @@
 import { PathLayer, ScatterplotLayer } from './mapLayerDescriptor';
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 export const INTEL_IRIS_XE_MAX_DRAW_CALLS = 120;
 
@@ -42,7 +43,7 @@ function offsetCoordMeters(
 
 /**
  * Tekil WebGL bağlamında aynı koridor üzerinde birden fazla optimize (< 3 MB) .GLB gemisini
- * senkronize taktik konvoy düzeninde konumlandırır ve Intel Iris Xe çizim bütçesini (< 120 drawCall) denetler.
+ * senkronize konvoy düzeninde konumlandırır ve Intel Iris Xe çizim bütçesini (< 120 drawCall) denetler.
  */
 export function computeSynchronizedConvoyFormation(params: {
   route: ComputedSeaRoute;
@@ -63,7 +64,7 @@ export function computeSynchronizedConvoyFormation(params: {
     (((Math.atan2((p1[0] - p0[0]) * cosLat, p1[1] - p0[1]) * 180) / Math.PI) + 360) % 360;
 
   const leadLoa = params.leadVessel?.loaMeters ?? 140;
-  const spacingMeters = Math.max(550, leadLoa * 4.0); // En az 4 gemi boyu taktik emniyet aralığı
+  const spacingMeters = Math.max(550, leadLoa * 4.0); // En az 4 gemi boyu operasyon emniyet aralığı
 
   const escorts = params.escortVessels ?? [];
   const members: ConvoyMemberState[] = [
@@ -80,7 +81,7 @@ export function computeSynchronizedConvoyFormation(params: {
     {
       slot: 'starboard_echelon',
       imo: escorts[0]?.imo ?? '9208679',
-      vesselName: escorts[0]?.name ?? 'Sancak Kademe Gemisi',
+      vesselName: escorts[0]?.name ?? pickLocaleText({ tr: 'Sancak Kademe Gemisi', en: 'Starboard Echelon Vessel' }),
       loaMeters: escorts[0]?.loaMeters ?? 125,
       glbUnderThreeMb: true,
       position: offsetCoordMeters(p0, (headingDeg + 135) % 360, spacingMeters),
@@ -90,7 +91,7 @@ export function computeSynchronizedConvoyFormation(params: {
     {
       slot: 'port_echelon',
       imo: escorts[1]?.imo ?? '9016882',
-      vesselName: escorts[1]?.name ?? 'İskele Kademe Gemisi',
+      vesselName: escorts[1]?.name ?? pickLocaleText({ tr: 'İskele Kademe Gemisi', en: 'Port Echelon Vessel' }),
       loaMeters: escorts[1]?.loaMeters ?? 118,
       glbUnderThreeMb: true,
       position: offsetCoordMeters(p0, (headingDeg + 225) % 360, spacingMeters),
@@ -100,7 +101,7 @@ export function computeSynchronizedConvoyFormation(params: {
     {
       slot: 'astern_guard',
       imo: escorts[2]?.imo ?? '8607933',
-      vesselName: escorts[2]?.name ?? 'Artçı Filo Gemisi',
+      vesselName: escorts[2]?.name ?? pickLocaleText({ tr: 'Artçı Filo Gemisi', en: 'Astern Fleet Guard Vessel' }),
       loaMeters: escorts[2]?.loaMeters ?? 85,
       glbUnderThreeMb: true,
       position: offsetCoordMeters(p0, (headingDeg + 180) % 360, spacingMeters * 1.45),
@@ -117,7 +118,7 @@ export function computeSynchronizedConvoyFormation(params: {
     { from: members[2].position, to: members[3].position },
   ];
 
-  // Her sıkıştırılmış tek-parça .GLB gövde 2–4 mesh çağrısı + 2 toplu taktik katman çağrısı üretir
+  // Her sıkıştırılmış tek-parça .GLB gövde 2–4 mesh çağrısı + 2 toplu konvoy katman çağrısı üretir
   const baseCalls = params.activeBaseDrawCalls ?? 24;
   const estimatedDrawCalls = baseCalls + members.length * 3 + 2;
 
@@ -130,7 +131,7 @@ export function computeSynchronizedConvoyFormation(params: {
 }
 
 /**
- * Konvoy taktik dizilim bağlarını ve filo gemi konumlarını 2 toplu deck.gl katmanıyla çizer.
+ * Konvoy dizilim bağlarını ve filo gemi konumlarını 2 toplu deck.gl katmanıyla çizer.
  */
 export function buildConvoyTacticalLayers(
   snapshot: ConvoyTacticalSnapshot,

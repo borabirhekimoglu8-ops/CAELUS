@@ -21,7 +21,7 @@ import {
   type AssistantLocale,
 } from '../voice/whisperOfflineAssistant';
 import {
-  buildContextSummaryTr,
+  buildContextSummaryByLocale,
   executeDualBrainCommand,
   probeLocalSlmTranslator,
   type AssistantActionDispatchers,
@@ -45,7 +45,19 @@ import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import type { QuadCoreEvaluationBundle } from '../core/deterministicQuadEngine';
 import type { KnowledgeSourceDocument } from '../notebook/knowledgeNotebook';
-import { useI18n } from '../i18n';
+import { useI18n, localizeResearchCitationText } from '../i18n';
+import {
+  dispatchCoreAgents,
+  fetchCoreAgents,
+  fetchCoreBrainStatus,
+  fetchCoreMetrics,
+  fetchLiveResearchCitations,
+  type CoreAgentInfo,
+  type CoreBrainStatus,
+  type CoreDispatchRunResult,
+  type CoreMetricsTelemetry,
+  type LiveResearchCitation,
+} from '../services/liveMaritimeFeeds';
 
 interface ChatTurn {
   role: 'user' | 'assistant';
@@ -94,7 +106,7 @@ const VOICE_COMMAND_PRESETS: Record<AssistantLocale, Array<{ label: string; comm
     { label: 'Ενημέρωση 90 δευτ.', command: 'Διάβασε επιτελική ενημέρωση 90 δευτερολέπτων' },
   ],
   fr: [
-    { label: 'Ouvrir Sığacık → Samos', command: 'Open route from Sigacik to Samos' },
+    { label: 'Ouvrir Sigacik → Samos', command: 'Open route from Sigacik to Samos' },
     { label: 'Vitesse 24 nd', command: 'Set speed to 24 knots' },
     { label: 'Coût de classe', command: 'Show DNV class cost' },
     { label: 'Briefing 90 s', command: 'Read 90 second executive briefing' },
@@ -129,23 +141,23 @@ const VOICE_UI_TEXT: Record<
   }
 > = {
   tr: {
-    pillLabel: 'Sesli Asistan',
-    title: 'Çift Beyinli Sesli Asistan',
+    pillLabel: 'CAELUS Çekirdek',
+    title: 'CAELUS Çekirdek · 7 Ajanlı Merkezi Beyin',
     enginePrefix: 'Aktif Motor:',
-    translatorSlmPrefix: 'Yerel Dil Çevirmeni',
-    translatorDeterministic: 'Yerel Deterministik Dil Çevirmeni • 0 Halüsinasyon',
+    translatorSlmPrefix: 'Yerel Model Katmanı',
+    translatorDeterministic: 'CAELUS Çekirdek · Deterministik Beyin • 0 Halüsinasyon',
     welcome:
-      'Çift beyinli çevrimdışı yönetici asistanı hazır. Türkçe, İngilizce, Yunanca veya Fransızca sesli/yazılı komutla haritada rota açabilir, hız değiştirebilir, klas maliyetini ekrana getirebilir, seyir defterine kayıt düşebilir veya 90 saniyelik sesli brifing dinleyebilirsiniz.',
-    minimizeAria: 'Asistanı küçült',
+      'CAELUS Çekirdek hazır. 7 uzman ajan (IMO/OpenUSD, Canlı AIS, Denizcilik Araştırma, Ada SPARK/Lean 4, Liman/Evrak, Finans/Klas, Ses/Kasa) üzerinden sesli veya yazılı talimatla haritada rota açabilir, hız değiştirebilir, klas maliyeti inceleyebilir, canlı araştırma yapabilir veya 90 saniyelik brifing dinleyebilirsiniz.',
+    minimizeAria: 'CAELUS Çekirdek panelini küçült',
     contextLabel: 'Bağlam:',
     mute: 'Sustur',
     voiceCmdLabel: 'Sesli Komut (16 kHz',
     toolLabel: 'Araç:',
     sourceLabel: 'Kaynak:',
-    detCore: 'Deterministik Çekirdek',
+    detCore: 'CAELUS Çekirdek',
     readAloudTitle: 'Yanıtı sesli oku',
-    inputPlaceholder: 'Komut veya soru yazın (örn. Hızı 24 knot yap)...',
-    sendAria: 'Soruyu gönder',
+    inputPlaceholder: 'CAELUS Çekirdek talimatı veya soru yazın (örn. Boğaz trafiği ve SPARK kontrolü)...',
+    sendAria: 'Talimatı gönder',
     loadModelBtn: 'Yerel Ses Modeli Yükle',
     removeModelBtn: 'Modeli Kaldır',
     modelInstalledPrefix: 'Yüklü Model:',
@@ -155,22 +167,22 @@ const VOICE_UI_TEXT: Record<
     micListeningNotice: '16 kHz canlı ses örneği alınıyor...',
   },
   en: {
-    pillLabel: 'Voice Assistant',
-    title: 'Dual-Brain Voice Assistant',
+    pillLabel: 'CAELUS Core',
+    title: 'CAELUS Core · 7-Agent Central Brain',
     enginePrefix: 'Active Engine:',
-    translatorSlmPrefix: 'Local Translator',
-    translatorDeterministic: 'Local Deterministic Translator • 0 Hallucinations',
+    translatorSlmPrefix: 'Local Model Tier',
+    translatorDeterministic: 'CAELUS Core · Deterministic Brain • 0 Hallucinations',
     welcome:
-      'Dual-brain offline executive assistant ready. Issue voice or text commands in TR, EN, EL, or FR to open sea routes, adjust speed, inspect class costs, log deck entries, or listen to a 90s briefing.',
-    minimizeAria: 'Minimize assistant',
+      'CAELUS Core is ready. Orchestrate all 7 specialist agents (IMO/OpenUSD, Live AIS, Maritime Research, Ada SPARK/Lean 4, Port/Docs, Finance/Class, Voice/Vault) via voice or text commands in TR, EN, EL, or FR.',
+    minimizeAria: 'Minimize CAELUS Core panel',
     contextLabel: 'Context:',
     mute: 'Mute',
     voiceCmdLabel: 'Voice Command (16 kHz',
     toolLabel: 'Tool:',
     sourceLabel: 'Source:',
-    detCore: 'Deterministic Core',
+    detCore: 'CAELUS Core',
     readAloudTitle: 'Read response aloud',
-    inputPlaceholder: 'Type command or question (e.g. Set speed to 24 knots)...',
+    inputPlaceholder: 'Enter CAELUS Core instruction or query (e.g. Set speed to 24 knots)...',
     sendAria: 'Send query',
     loadModelBtn: 'Load Local Voice Model',
     removeModelBtn: 'Remove Model',
@@ -181,22 +193,22 @@ const VOICE_UI_TEXT: Record<
     micListeningNotice: 'Capturing 16 kHz live audio...',
   },
   el: {
-    pillLabel: 'Φωνητικός Βοηθός',
-    title: 'Διπλός Φωνητικός Βοηθός',
+    pillLabel: 'Πυρήνας CAELUS',
+    title: 'Πυρήνας CAELUS · Κεντρική Ενορχήστρωση 7 Πρακτόρων',
     enginePrefix: 'Ενεργή Μηχανή:',
-    translatorSlmPrefix: 'Τοπικός μεταφραστής',
-    translatorDeterministic: 'Τοπικός ντετερμινιστικός μεταφραστής • 0 παραισθήσεις',
+    translatorSlmPrefix: 'Τοπικό Μοντέλο',
+    translatorDeterministic: 'Πυρήνας CAELUS · Ντετερμινιστική Μηχανή • 0 παραισθήσεις',
     welcome:
-      'Ο βοηθός εκτός σύνδεσης είναι έτοιμος. Χρησιμοποιήστε TR, EN, EL ή FR για δρομολόγια, ταχύτητα, κόστος κλάσης ή ημερολόγιο γέφυρας.',
-    minimizeAria: 'Ελαχιστοποίηση βοηθού',
+      'Ο Πυρήνας CAELUS είναι έτοιμος. Χρησιμοποιήστε TR, EN, EL ή FR για δρομολόγια, ταχύτητα, κόστος κλάσης, ζωντανό AIS ή έρευνα κανονισμών.',
+    minimizeAria: 'Ελαχιστοποίηση Πυρήνα CAELUS',
     contextLabel: 'Πλαίσιο:',
     mute: 'Σίγαση',
     voiceCmdLabel: 'Φωνητική εντολή (16 kHz',
     toolLabel: 'Εργαλείο:',
     sourceLabel: 'Πηγή:',
-    detCore: 'Ντετερμινιστικός Πυρήνας',
+    detCore: 'Πυρήνας CAELUS',
     readAloudTitle: 'Ανάγνωση απάντησης',
-    inputPlaceholder: 'Γράψτε εντολή ή ερώτηση...',
+    inputPlaceholder: 'Γράψτε εντολή για τον Πυρήνα CAELUS...',
     sendAria: 'Αποστολή ερωτήματος',
     loadModelBtn: 'Φόρτωση Τοπικού Μοντέλου',
     removeModelBtn: 'Αφαίρεση Μοντέλου',
@@ -207,22 +219,22 @@ const VOICE_UI_TEXT: Record<
     micListeningNotice: 'Λήψη ζωντανού ήχου 16 kHz...',
   },
   fr: {
-    pillLabel: 'Assistant Vocal',
-    title: 'Assistant Vocal Double Cerveau',
+    pillLabel: 'Noyau CAELUS',
+    title: 'Noyau CAELUS · Orchestrateur 7 Agents',
     enginePrefix: 'Moteur actif :',
-    translatorSlmPrefix: 'Traducteur local',
-    translatorDeterministic: 'Traducteur déterministe local • 0 hallucination',
+    translatorSlmPrefix: 'Niveau Modèle Local',
+    translatorDeterministic: 'Noyau CAELUS · Cerveau Déterministe • 0 hallucination',
     welcome:
-      'Assistant exécutif hors ligne prêt. Commandez en TR, EN, EL ou FR pour ouvrir une route, régler la vitesse, afficher les coûts de classe ou lire le briefing 90 s.',
-    minimizeAria: "Réduire l'assistant",
+      'Noyau CAELUS prêt. Pilotez les 7 agents spécialisés en TR, EN, EL ou FR pour les routes, la vitesse, les coûts de classe, l’AIS en direct et la veille maritime.',
+    minimizeAria: 'Réduire le Noyau CAELUS',
     contextLabel: 'Contexte :',
     mute: 'Couper le son',
     voiceCmdLabel: 'Commande vocale (16 kHz',
     toolLabel: 'Outil :',
     sourceLabel: 'Source :',
-    detCore: 'Noyau déterministe',
+    detCore: 'Noyau CAELUS',
     readAloudTitle: 'Lire la réponse à voix haute',
-    inputPlaceholder: 'Saisissez une commande ou question...',
+    inputPlaceholder: 'Saisissez une instruction pour le Noyau CAELUS...',
     sendAria: 'Envoyer la question',
     loadModelBtn: 'Charger modèle vocal local',
     removeModelBtn: 'Retirer modèle',
@@ -264,13 +276,47 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
     snrDb: number;
   } | null>(null);
   const [translatorLabel, setTranslatorLabel] = useState<string>(ui.translatorDeterministic);
+  const [brainStatus, setBrainStatus] = useState<CoreBrainStatus | null>(null);
+  const [coreMetrics, setCoreMetrics] = useState<CoreMetricsTelemetry | null>(null);
+  const [coreAgents, setCoreAgents] = useState<CoreAgentInfo[]>([]);
+  const [lastDispatchRun, setLastDispatchRun] = useState<CoreDispatchRunResult | null>(null);
+  const [researchCitations, setResearchCitations] = useState<LiveResearchCitation[]>([]);
+  const [showOrchestratorDrawer, setShowOrchestratorDrawer] = useState<boolean>(embeddedFullPage);
   const inputRef = useRef<HTMLInputElement | null>(null);
+
+  const refreshCoreOrchestrator = async () => {
+    const [b, m, a] = await Promise.all([
+      fetchCoreBrainStatus(),
+      fetchCoreMetrics(),
+      fetchCoreAgents(),
+    ]);
+    if (b) setBrainStatus(b);
+    if (m) setCoreMetrics(m);
+    if (a?.agents) setCoreAgents(a.agents);
+  };
+
+  useEffect(() => {
+    if (!open && !embeddedFullPage) return;
+    void refreshCoreOrchestrator();
+  }, [open, embeddedFullPage, daemonState.connected]);
   const [turns, setTurns] = useState<ChatTurn[]>([
     {
       role: 'assistant',
       text: VOICE_UI_TEXT[locale].welcome,
     },
   ]);
+
+  useEffect(() => {
+    setTurns((prev) => {
+      if (prev.length === 1 && prev[0].role === 'assistant') {
+        const isKnownWelcome = Object.values(VOICE_UI_TEXT).some((v) => v.welcome === prev[0].text);
+        if (isKnownWelcome) {
+          return [{ role: 'assistant', text: VOICE_UI_TEXT[locale].welcome }];
+        }
+      }
+      return prev;
+    });
+  }, [locale]);
 
   useEffect(() => {
     if (externalOpenRequest > 0) {
@@ -327,7 +373,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
     watchlistAlertCount: 0,
   };
 
-  const contextBanner = buildContextSummaryTr(resolvedContext);
+  const contextBanner = buildContextSummaryByLocale(resolvedContext, lang);
 
   const submitQuery = async (
     rawText: string,
@@ -388,12 +434,34 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
       dispatchers,
     });
 
+    // Also dispatch multi-agent run & research citations to live CAELUS Core bus when available
+    const [dispatchRes, researchRes] = await Promise.all([
+      dispatchCoreAgents({ prompt: clean, maxSteps: 4 }).catch(() => null),
+      fetchLiveResearchCitations(clean).catch(() => null),
+    ]);
+    if (dispatchRes) {
+      setLastDispatchRun(dispatchRes);
+      void fetchCoreMetrics().then((m) => {
+        if (m) setCoreMetrics(m);
+      });
+    }
+    if (researchRes && researchRes.citations.length > 0) {
+      setResearchCitations(researchRes.citations);
+    }
+
     setTurns((prev) => [
       ...prev,
       {
         role: 'assistant',
         text: reply.answerText,
-        citations: reply.citations,
+        citations: [
+          ...(reply.citations ?? []),
+          ...(dispatchRes
+            ? [
+                `${ui.pillLabel} (${dispatchRes.steps_executed}/${dispatchRes.max_steps} ${lang === 'tr' ? 'adım' : lang === 'el' ? 'βήματα' : lang === 'fr' ? 'étapes' : 'steps'} · ${dispatchRes.total_tokens_in + dispatchRes.total_tokens_out} tok)`,
+              ]
+            : []),
+        ],
         toolCall: reply.toolCall,
         actionSummaryTr: reply.actionSummaryTr,
         is90sBriefing: reply.is90sBriefing,
@@ -536,13 +604,12 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
           gap: '8px',
           height: '38px',
           padding: '0 14px',
-          borderRadius: '6px',
-          background: 'rgba(15, 25, 45, 0.84)',
-          backdropFilter: 'blur(12px)',
-          border: '1px solid rgba(56, 189, 248, 0.45)',
-          color: '#7DD3FC',
+          borderRadius: '0px',
+          background: '#000000',
+          border: '1px solid #FFFFFF',
+          color: '#FFFFFF',
           fontSize: '12px',
-          fontWeight: 600,
+          fontWeight: 700,
           cursor: 'pointer',
         }}
       >
@@ -561,33 +628,29 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
           ? {
               width: '100%',
               height: 'calc(100vh - 150px)',
-              background: 'var(--caelus-surface)',
-              backdropFilter: 'blur(12px)',
-              WebkitBackdropFilter: 'blur(12px)',
-              border: '1px solid var(--caelus-border-subtle)',
-              borderRadius: '6px',
+              background: '#000000',
+              border: '1px solid #222222',
+              borderRadius: '0px',
               display: 'flex',
               flexDirection: 'column',
               overflow: 'hidden',
-              color: 'var(--caelus-ink-primary)',
+              color: '#FFFFFF',
             }
           : {
               position: 'fixed',
               bottom: '16px',
               right: '16px',
-              width: '396px',
-              height: '510px',
+              width: '440px',
+              height: '580px',
               maxHeight: 'calc(100vh - 96px)',
               zIndex: 55,
-              background: 'rgba(10, 18, 34, 0.92)',
-              backdropFilter: 'blur(12px)',
-              WebkitBackdropFilter: 'blur(12px)',
-              border: '1px solid var(--caelus-border-strong)',
-              borderRadius: '6px',
+              background: '#000000',
+              border: '1px solid #333333',
+              borderRadius: '0px',
               display: 'flex',
               flexDirection: 'column',
               overflow: 'hidden',
-              color: 'var(--caelus-ink-primary)',
+              color: '#FFFFFF',
             }
       }
     >
@@ -787,14 +850,14 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
         data-testid="assistant-context-bar"
         style={{
           padding: '6px 12px',
-          background: 'rgba(56, 189, 248, 0.10)',
-          borderBottom: '1px solid var(--caelus-border-subtle)',
+          background: '#05080F',
+          borderBottom: '1px solid #222222',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: '8px',
           fontSize: '10.5px',
-          color: 'var(--caelus-ink-primary)',
+          color: '#FFFFFF',
         }}
       >
         <span
@@ -808,9 +871,26 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
           }}
         >
           <Radio size={11} color="#38BDF8" style={{ flexShrink: 0 }} />
-          <strong style={{ color: 'var(--caelus-ink-primary)' }}>{ui.contextLabel}</strong>{' '}
+          <strong style={{ color: '#FFFFFF' }}>{ui.contextLabel}</strong>{' '}
           {contextBanner}
         </span>
+        <button
+          type="button"
+          data-testid="caelus-core-toggle-agents-btn"
+          onClick={() => setShowOrchestratorDrawer((v) => !v)}
+          style={{
+            background: showOrchestratorDrawer ? '#FFFFFF' : '#00205B',
+            color: showOrchestratorDrawer ? '#000000' : '#FFFFFF',
+            border: '1px solid #38BDF8',
+            padding: '2px 7px',
+            fontSize: '9.5px',
+            fontWeight: 700,
+            cursor: 'pointer',
+            flexShrink: 0,
+          }}
+        >
+          {`7 AGENT (${coreAgents.length || 7})`}
+        </button>
         {speaking && (
           <button
             type="button"
@@ -834,6 +914,91 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
           </button>
         )}
       </div>
+
+      {/* CAELUS Çekirdek Live Brain, Cost Metrics, 7-Agent Matrix & Dispatch Timeline */}
+      {showOrchestratorDrawer && (
+        <div
+          data-testid="caelus-core-orchestrator-panel"
+          className="caelus-telemetry-num"
+          style={{
+            padding: '8px 12px',
+            background: '#05080F',
+            borderBottom: '1px solid #222222',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+            fontSize: '10px',
+            maxHeight: embeddedFullPage ? '230px' : '165px',
+            overflowY: 'auto',
+          }}
+        >
+          <div data-testid="caelus-core-brain-status" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', color: '#7DD3FC' }}>
+            <span>{`FAST: ${brainStatus?.tiers.fast_local.model ?? 'caelus-local-slm'} (${brainStatus?.tiers.fast_local.latency_ms ?? 1}ms)`}</span>
+            <span>{`REASON: ${brainStatus?.tiers.reasoning.model ?? 'caelus-neuro-symbolic'} (${brainStatus?.tiers.reasoning.latency_ms ?? 2}ms)`}</span>
+          </div>
+
+          <div data-testid="caelus-core-metrics-bar" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', color: '#CBD5E1' }}>
+            <span>{`TOK: ${coreMetrics?.total_tokens_in ?? 0}/${coreMetrics?.total_tokens_out ?? 0}`}</span>
+            <span>{`SHA-256 CACHE: ${coreMetrics?.sha256_cache_hits ?? 0} (${coreMetrics?.sha256_cache_hit_rate_pct ?? 0}%)`}</span>
+            <span>{`MAX_STEPS: ${coreMetrics?.max_steps_cap ?? 6}`}</span>
+          </div>
+
+          <div data-testid="caelus-core-agents-matrix" style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+            {(coreAgents.length > 0
+              ? coreAgents
+              : [
+                  { id: 'caelus-vessel-harvester', model_tier: 'fast_local', status: 'READY', max_steps: 4 },
+                  { id: 'caelus-traffic-agent', model_tier: 'fast_local', status: 'READY', max_steps: 3 },
+                  { id: 'caelus-web-research-agent', model_tier: 'reasoning', status: 'READY', max_steps: 4 },
+                  { id: 'caelus-spark-verifier', model_tier: 'reasoning', status: 'VERIFIED', max_steps: 2 },
+                  { id: 'caelus-port-docs-agent', model_tier: 'fast_local', status: 'READY', max_steps: 4 },
+                  { id: 'caelus-finance-class-agent', model_tier: 'reasoning', status: 'READY', max_steps: 4 },
+                  { id: 'caelus-vault-voice-agent', model_tier: 'fast_local', status: 'READY', max_steps: 3 },
+                ]
+            ).map((ag) => (
+              <span
+                key={ag.id}
+                data-testid={`core-agent-chip-${ag.id}`}
+                style={{
+                  padding: '2px 6px',
+                  background: '#000000',
+                  border: `1px solid ${ag.status === 'VERIFIED' ? '#10B981' : '#333333'}`,
+                  color: ag.status === 'VERIFIED' ? '#34D399' : '#E2E8F0',
+                  fontSize: '9.5px',
+                }}
+              >
+                {`${ag.id} · ${ag.model_tier} · ${ag.status}`}
+              </span>
+            ))}
+          </div>
+
+          {lastDispatchRun && (
+            <div data-testid="caelus-core-dispatch-timeline" style={{ display: 'flex', flexDirection: 'column', gap: '3px', borderTop: '1px solid #222222', paddingTop: '5px' }}>
+              {lastDispatchRun.steps.map((st) => (
+                <div key={`${lastDispatchRun.run_id}-${st.step_index}`} style={{ color: '#94A3B8', fontSize: '9.5px' }}>
+                  {`${st.step_index}) [${st.agent_id} · ${st.model_tier}] ${st.summary} (${st.latency_ms}ms · ${st.tokens_in + st.tokens_out}t${st.cache_hit ? ' · CACHE' : ''})`}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {researchCitations.length > 0 && (
+            <div data-testid="caelus-core-research-citations" style={{ display: 'flex', flexDirection: 'column', gap: '3px', borderTop: '1px solid #222222', paddingTop: '5px' }}>
+              {researchCitations.slice(0, 3).map((cit) => {
+                const locCit = localizeResearchCitationText(cit, lang);
+                return (
+                <div key={cit.id} style={{ fontSize: '9.5px' }}>
+                  <a href={cit.url} target="_blank" rel="noopener noreferrer" style={{ color: '#7DD3FC', textDecoration: 'underline' }}>
+                    {locCit.title}
+                  </a>
+                  <span style={{ color: '#94A3B8' }}>{` · ${cit.fetched_at.slice(0, 19)} · SHA-256:${cit.sha256.slice(0, 10)}`}</span>
+                </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Haritayı Yöneten Hızlı Komut Çipleri */}
       <div

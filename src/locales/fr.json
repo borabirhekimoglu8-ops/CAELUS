@@ -13,7 +13,7 @@
     "offlineActive": "Hors Ligne",
     "airplaneMode": "Mode Avion",
     "onlineLabel": "En Ligne",
-    "juryDemoBtn": "Brifing 3 Min",
+    "juryDemoBtn": "Briefing 3 Min",
     "languageSwitcherTitle": "Langue de l’Interface, Voix et Rapports (TR / EN / EL / FR)",
     "monochromeLabel": "Monochrome",
     "monochromeActive": "N/B Actif",
@@ -33,7 +33,7 @@
     "executive": "Direction & Finance",
     "worldmonitor": "Surveillance des Détroits",
     "gbrain": "Mémoire d’Entreprise et Documents",
-    "assistant": "Assistant Dirigeant en Direct"
+    "assistant": "Noyau CAELUS"
   },
   "scene": {
     "map3d": "Carte 3D",
@@ -87,7 +87,7 @@
     "nextAlert": "Suivante"
   },
   "voice": {
-    "assistantTitle": "Assistant Dirigeant Double Cerveau",
+    "assistantTitle": "Noyau CAELUS",
     "briefing90s": "Briefing Dirigeant 90 s",
     "listening": "Écoute hors ligne...",
     "offlineReady": "100 % Prêt Hors Ligne",
@@ -377,10 +377,10 @@
       "noFeeRecord": "Aucun coefficient tarifaire enregistré dans CAELUS pour cette société.",
       "sources": "Sources :",
       "title": "Sociétés de classification IACS",
-      "turkLoyduNote": "Türk Loydu est le 12e membre de l’IACS depuis le 1er novembre 2023. L’adhésion de RS (Russie) a pris fin le 11 mars 2022.",
+      "turkLoyduNote": "Turk Loydu (TL) est le 12e membre de l’IACS depuis le 1er novembre 2023. L’adhésion de RS (Russie) a pris fin le 11 mars 2022.",
       "orgsTitle": "Sociétés",
       "searchLabel": "Rechercher (nom, sigle, ville ou pays)",
-      "searchPlaceholder": "ex. Japon, DNV, Türk",
+      "searchPlaceholder": "ex. Japon, DNV, LR",
       "orgsShown": "{{shown}} / {{total}} sociétés affichées",
       "noOrgMatch": "Aucune société ne correspond à la recherche.",
       "selectedOrgTitle": "Société sélectionnée"
@@ -475,7 +475,7 @@
     },
     "diversion": {
       "title": "Crise : port de déroutement",
-      "defaultVesselBanner": "Aucun navire sélectionné — paramètres par défaut de classe İDO EGE appliqués.",
+      "defaultVesselBanner": "Aucun navire sélectionné — paramètres par défaut de classe IDO EGE appliqués.",
       "affectedPort": "Port affecté : {{port}} ({{code}}) — exclu des candidats.",
       "recommendationBadge": "Recommandé",
       "candidateMeta": "score {{score}} · +{{extraNm}} NM · ≈ {{extraMin}} min · +soute {{extraFuel}}",
@@ -491,7 +491,7 @@
     "dossier": {
       "title": "Dossier d’escale portuaire",
       "stepsAria": "Étapes du dossier",
-      "defaultVesselBanner": "Aucun navire sélectionné — données par défaut İDO EGE utilisées et signalées sur le document.",
+      "defaultVesselBanner": "Aucun navire sélectionné — données par défaut IDO EGE utilisées et signalées sur le document.",
       "step1Title": "1. Voyage et navire",
       "blankDashPlaceholder": "vide = tiret",
       "blankFieldsNote": "Les champs laissés vides restent « {{dash}} » dans les documents ; CAELUS ne fabrique aucune valeur.",
@@ -548,7 +548,7 @@
     },
     "turnaround": {
       "title": "Temps d’escale et file aux guichets",
-      "defaultVesselBanner": "Aucun navire sélectionné — paramètres par défaut İDO EGE appliqués.",
+      "defaultVesselBanner": "Aucun navire sélectionné — paramètres par défaut IDO EGE appliqués.",
       "unstableTitle": "File instable (ρ ≥ 1)",
       "unstableBody": "La capacité des guichets est inférieure au flux d’arrivée ; l’attente diverge.",
       "recommendationTitle": "Recommandation guichets",
@@ -763,7 +763,7 @@
     "offlineVoiceDeckLogAmp": "Journal de passerelle vocal hors ligne",
     "offlineVoiceDeckLogAnd": "Journal de passerelle vocal hors ligne",
     "proactiveWatchlistAlerts": "Alertes proactives de surveillance corridor",
-    "tacticalPhysicsLayers": "Couches tactiques physiques et géospatiales 3D",
+    "tacticalPhysicsLayers": "Couches opérationnelles physiques et géospatiales 3D",
     "bridgeLightingModeAria": "Mode d’éclairage passerelle",
     "liveWindWaveFlow": "Flux vent et houle en direct",
     "portDensityHeatmap": "Carte thermique densité portuaire",
@@ -945,7 +945,7 @@
     "dotImoPrefix": "· IMO",
     "unitNmCloseParen": "NM)",
     "voyage4dSliderAria": "Curseur voyage 4D",
-    "b2bProposalKitTitle": "Assistant kit d’offre B2B agences et entreprises",
+    "b2bProposalKitTitle": "Générateur de kit d’offre B2B agences et entreprises",
     "b2bProposalSubtitle": "Allotement, commission, devis logoté et texte WhatsApp/e-mail en 30 s",
     "proposalPdfHtmlBtn": "Offre PDF/HTML",
     "agencyNameAria": "Nom de l’agence",

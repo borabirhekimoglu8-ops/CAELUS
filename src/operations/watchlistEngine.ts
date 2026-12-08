@@ -1,5 +1,6 @@
 import { AEGEAN_COMPETITORS_2026 } from '../commercial/portAgentsAndCompetitors';
 import { getWarRoomIngestedCompetitors } from '../automation/CompetitorScreenshotParser';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 export type WatchlistAlertKind = 'competitor_price_drop' | 'new_ais_vessel' | 'storm_squall';
 
@@ -30,21 +31,30 @@ export interface WatchedCorridorRule {
 export const DEFAULT_WATCHED_CORRIDORS: WatchedCorridorRule[] = [
   {
     corridorCode: 'TRSEF-GRSMI',
-    labelTr: 'Seferihisar (Sığacık) – Samos',
+    get labelTr(): string {
+      return pickLocaleText({
+        tr: 'Seferihisar (Sığacık) – Samos',
+        en: 'Seferihisar (Sigacik) – Samos',
+      });
+    },
     watchCompetitorPricing: true,
     watchAisEntries: true,
     watchStormSqualls: true,
   },
   {
     corridorCode: 'TRKUS-GRSMI',
-    labelTr: 'Kuşadası – Samos',
+    get labelTr(): string {
+      return pickLocaleText({ tr: 'Kuşadası – Samos', en: 'Kusadasi – Samos' });
+    },
     watchCompetitorPricing: true,
     watchAisEntries: true,
     watchStormSqualls: true,
   },
   {
     corridorCode: 'TRCES-GRJKH',
-    labelTr: 'Çeşme – Sakız (Chios)',
+    get labelTr(): string {
+      return pickLocaleText({ tr: 'Çeşme – Sakız (Chios)', en: 'Cesme – Chios' });
+    },
     watchCompetitorPricing: true,
     watchAisEntries: true,
     watchStormSqualls: true,
@@ -131,7 +141,10 @@ export function scanWatchlistAnomalies(params: {
         operatorName: matchingIngested.operatorName,
         previousFareEur: matchingVaultBase.oneWayAdultEur,
         currentFareEur: matchingIngested.oneWayAdultEur,
-        sourceLabelTr: 'Yerel Kasa Tarife Karşılaştırması',
+        sourceLabelTr: pickLocaleText({
+          tr: 'Yerel Kasa Tarife Karşılaştırması',
+          en: 'Local Vault Tariff Comparison',
+        }),
       };
     }
 
@@ -146,11 +159,20 @@ export function scanWatchlistAnomalies(params: {
         corridorCode: focusCode,
         corridorLabelTr,
         kind: 'competitor_price_drop',
-        kindLabelTr: 'Rakip Fiyat Düşüşü',
+        kindLabelTr: pickLocaleText({ tr: 'Rakip Fiyat Düşüşü', en: 'Competitor Price Drop' }),
         severity: 'warning',
-        titleTr: `${realPriceChange.operatorName} tek yön tarifeyi ${realPriceChange.currentFareEur} € (-%${dropPct}) çekti`,
-        summaryTr: `${corridorLabelTr} hattında doğrulanmış rakip tek yön ücreti ${realPriceChange.previousFareEur} € → ${realPriceChange.currentFareEur} € olarak güncellendi. Web doğrudan satış kanalında erken rezervasyon yanıtı önerilir.`,
-        recommendedActionTr: 'Rakip & Acente Panelini İncele',
+        titleTr: pickLocaleText({
+          tr: `${realPriceChange.operatorName} tek yön tarifeyi ${realPriceChange.currentFareEur} € (-%${dropPct}) çekti`,
+          en: `${realPriceChange.operatorName} cut one-way fare to €${realPriceChange.currentFareEur} (-${dropPct}%)`,
+        }),
+        summaryTr: pickLocaleText({
+          tr: `${corridorLabelTr} hattında doğrulanmış rakip tek yön ücreti ${realPriceChange.previousFareEur} € → ${realPriceChange.currentFareEur} € olarak güncellendi. Web doğrudan satış kanalında erken rezervasyon yanıtı önerilir.`,
+          en: `Verified competitor one-way fare on ${corridorLabelTr} dropped from €${realPriceChange.previousFareEur} to €${realPriceChange.currentFareEur}. An early-booking direct-web response is recommended.`,
+        }),
+        recommendedActionTr: pickLocaleText({
+          tr: 'Rakip & Acente Panelini İncele',
+          en: 'Inspect Competitors & Agents Panel',
+        }),
         targetDrawer: 'agents_competitors',
         detectedAtLocal: nowTime,
         dismissed: false,
@@ -173,11 +195,20 @@ export function scanWatchlistAnomalies(params: {
         corridorCode: focusCode,
         corridorLabelTr,
         kind: 'new_ais_vessel',
-        kindLabelTr: 'Yeni Gemi AIS Girişi',
+        kindLabelTr: pickLocaleText({ tr: 'Yeni Gemi AIS Girişi', en: 'New AIS Vessel Entry' }),
         severity: 'info',
-        titleTr: `${aisSource.vesselName}${imoLabel} koridor yaklaşmasında`,
-        summaryTr: `Takip edilen ${focusCode} koridorunda ${aisSource.speedKnots} kn hızla gerçek AIS/NMEA yaklaşma izi yakalandı; rıhtım penceresi çakışması kontrol edilmeli.`,
-        recommendedActionTr: 'Rota ve Liman Penceresini Kontrol Et',
+        titleTr: pickLocaleText({
+          tr: `${aisSource.vesselName}${imoLabel} koridor yaklaşmasında`,
+          en: `${aisSource.vesselName}${imoLabel} approaching corridor`,
+        }),
+        summaryTr: pickLocaleText({
+          tr: `Takip edilen ${focusCode} koridorunda ${aisSource.speedKnots} kn hızla gerçek AIS/NMEA yaklaşma izi yakalandı; rıhtım penceresi çakışması kontrol edilmeli.`,
+          en: `Live AIS/NMEA track detected on watched corridor ${focusCode} at ${aisSource.speedKnots} kn; verify berth window conflict.`,
+        }),
+        recommendedActionTr: pickLocaleText({
+          tr: 'Rota ve Liman Penceresini Kontrol Et',
+          en: 'Check Route & Port Window',
+        }),
         targetDrawer: 'agents_competitors',
         detectedAtLocal: nowTime,
         dismissed: false,
@@ -206,11 +237,23 @@ export function scanWatchlistAnomalies(params: {
         corridorCode: focusCode,
         corridorLabelTr,
         kind: 'storm_squall',
-        kindLabelTr: 'Ani Fırtına / Meltem Uyarısı',
+        kindLabelTr: pickLocaleText({
+          tr: 'Ani Fırtına / Meltem Uyarısı',
+          en: 'Sudden Storm / Gale Alert',
+        }),
         severity: isCritical ? 'critical' : 'warning',
-        titleTr: `Meteoroloji eşiği aşıldı: ${Math.round(wind)} kn • Dalga ${wave.toFixed(1)} m`,
-        summaryTr: `Koridor açık deniz geçişinde rüzgâr (${wind.toFixed(1)} kn ≥ ${windLimit} kn) veya dalga (${wave.toFixed(2)} m ≥ ${waveLimit} m) emniyet eşiği aşıldı. Ekonomik seyir hızı ve rüzgâr altı yanaşma planı önerilir.`,
-        recommendedActionTr: 'Sert Meltem Stres Testini Aç',
+        titleTr: pickLocaleText({
+          tr: `Meteoroloji eşiği aşıldı: ${Math.round(wind)} kn • Dalga ${wave.toFixed(1)} m`,
+          en: `Weather threshold exceeded: ${Math.round(wind)} kn • Wave ${wave.toFixed(1)} m`,
+        }),
+        summaryTr: pickLocaleText({
+          tr: `Koridor açık deniz geçişinde rüzgâr (${wind.toFixed(1)} kn ≥ ${windLimit} kn) veya dalga (${wave.toFixed(2)} m ≥ ${waveLimit} m) emniyet eşiği aşıldı. Ekonomik seyir hızı ve rüzgâr altı yanaşma planı önerilir.`,
+          en: `Offshore corridor wind (${wind.toFixed(1)} kn >= ${windLimit} kn) or wave (${wave.toFixed(2)} m >= ${waveLimit} m) exceeded safety threshold. Economic speed and leeward berthing are recommended.`,
+        }),
+        recommendedActionTr: pickLocaleText({
+          tr: 'Sert Meltem Stres Testini Aç',
+          en: 'Open Severe Gale Stress Test',
+        }),
         targetDrawer: 'route_safety',
         triggerShockScenario: 'meltem_surge',
         detectedAtLocal: nowTime,

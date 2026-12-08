@@ -14,6 +14,8 @@
  * Bu modül hukuki görüş değildir; LOCKED/REVIEW kararları uyum görevlisi onayı gerektirir.
  */
 
+import { pickLocaleText } from '../../i18n/activeLocale';
+
 export type SanctionsProgram = 'OFAC' | 'EU' | 'UN' | 'UK' | 'OTHER_SANCTIONS' | 'PSC_BANNED' | 'PSC_DETENTION' | 'INTEL';
 
 /** OpenSanctions veri kümesi → rejim eşlemesi (yerel CSV'de gözlenen kimlikler). */
@@ -132,11 +134,11 @@ function normImo(raw: string): string | null {
 
 export function buildSanctionsIndex(csvText: string): SanctionsIndex {
   const rows = parseCsv(csvText);
-  if (!rows.length) throw new Error('Yaptırım CSV boş');
+  if (!rows.length) throw new Error(pickLocaleText({ tr: 'Yaptırım CSV boş', en: 'Sanctions CSV is empty' }));
   const header = rows[0].map((h) => h.trim().toLowerCase());
   const col = (n: string) => {
     const i = header.indexOf(n);
-    if (i < 0) throw new Error(`Yaptırım CSV sütunu eksik: ${n}`);
+    if (i < 0) throw new Error(pickLocaleText({ tr: `Yaptırım CSV sütunu eksik: ${n}`, en: `Missing sanctions CSV column: ${n}` }));
     return i;
   };
   const I = {
@@ -254,23 +256,84 @@ export interface ScreeningResult {
 /** Gölge filo davranış skoru (0–100). Ağırlıklar model varsayımıdır, mevzuat değildir. */
 export function scoreDarkFleet(ind: DarkFleetIndicators = {}, shadowListed = false): { score: number; factors: { factorTr: string; points: number }[] } {
   const f: { factorTr: string; points: number }[] = [];
-  if (shadowListed) f.push({ factorTr: 'OpenSanctions "mare.shadow" gölge filo etiketi', points: 40 });
+  if (shadowListed) {
+    f.push({
+      factorTr: pickLocaleText({ tr: 'OpenSanctions "mare.shadow" gölge filo etiketi', en: 'OpenSanctions "mare.shadow" shadow-fleet tag' }),
+      points: 40,
+    });
+  }
   const gap = ind.longestAisGapHoursLast90d ?? 0;
-  if (gap >= 72) f.push({ factorTr: `AIS karanlık dönem ${gap} saat (≥ 72)`, points: 30 });
-  else if (gap >= 24) f.push({ factorTr: `AIS karanlık dönem ${gap} saat (≥ 24)`, points: 20 });
+  if (gap >= 72) {
+    f.push({
+      factorTr: pickLocaleText({ tr: `AIS karanlık dönem ${gap} saat (≥ 72)`, en: `AIS dark period ${gap} hours (>= 72)` }),
+      points: 30,
+    });
+  } else if (gap >= 24) {
+    f.push({
+      factorTr: pickLocaleText({ tr: `AIS karanlık dönem ${gap} saat (≥ 24)`, en: `AIS dark period ${gap} hours (>= 24)` }),
+      points: 20,
+    });
+  }
   const fc = ind.flagChangesLast12m ?? 0;
-  if (fc >= 3) f.push({ factorTr: `12 ayda ${fc} bayrak değişikliği`, points: 25 });
-  else if (fc >= 2) f.push({ factorTr: `12 ayda ${fc} bayrak değişikliği`, points: 15 });
+  if (fc >= 3) {
+    f.push({
+      factorTr: pickLocaleText({ tr: `12 ayda ${fc} bayrak değişikliği`, en: `${fc} flag changes in 12 months` }),
+      points: 25,
+    });
+  } else if (fc >= 2) {
+    f.push({
+      factorTr: pickLocaleText({ tr: `12 ayda ${fc} bayrak değişikliği`, en: `${fc} flag changes in 12 months` }),
+      points: 15,
+    });
+  }
   const age = ind.vesselAgeYears ?? 0;
-  if (ind.vesselType === 'tanker' && age >= 20) f.push({ factorTr: `${age} yaşında tanker (≥ 20)`, points: 20 });
-  else if (ind.vesselType === 'tanker' && age >= 15) f.push({ factorTr: `${age} yaşında tanker (≥ 15)`, points: 15 });
-  if (ind.piInsurerIsIgMember === false) f.push({ factorTr: 'P&I sigortacısı IG üyesi değil', points: 20 });
-  else if (ind.piInsurerIsIgMember === undefined) f.push({ factorTr: 'P&I sigortacısı bilinmiyor', points: 10 });
+  if (ind.vesselType === 'tanker' && age >= 20) {
+    f.push({
+      factorTr: pickLocaleText({ tr: `${age} yaşında tanker (≥ 20)`, en: `Tanker aged ${age} years (>= 20)` }),
+      points: 20,
+    });
+  } else if (ind.vesselType === 'tanker' && age >= 15) {
+    f.push({
+      factorTr: pickLocaleText({ tr: `${age} yaşında tanker (≥ 15)`, en: `Tanker aged ${age} years (>= 15)` }),
+      points: 15,
+    });
+  }
+  if (ind.piInsurerIsIgMember === false) {
+    f.push({
+      factorTr: pickLocaleText({ tr: 'P&I sigortacısı IG üyesi değil', en: 'P&I insurer is not an IG member' }),
+      points: 20,
+    });
+  } else if (ind.piInsurerIsIgMember === undefined) {
+    f.push({
+      factorTr: pickLocaleText({ tr: 'P&I sigortacısı bilinmiyor', en: 'P&I insurer unknown' }),
+      points: 10,
+    });
+  }
   const sts = ind.stsTransfersInHighRiskAreasLast90d ?? 0;
-  if (sts > 0) f.push({ factorTr: `Yüksek riskli bölgede ${sts} STS aktarması`, points: Math.min(30, 15 * sts) });
-  if ((ind.ownershipChangesLast12m ?? 0) >= 2) f.push({ factorTr: `12 ayda ${ind.ownershipChangesLast12m} sahiplik değişikliği`, points: 10 });
-  if (ind.flagRegistryVerified === false) f.push({ factorTr: 'Bayrak sicili doğrulanamadı (sahte bayrak şüphesi)', points: 25 });
-  if ((ind.aisSpoofingRiskScore ?? 0) >= 40) f.push({ factorTr: `AIS spoofing risk skoru ${ind.aisSpoofingRiskScore}`, points: 20 });
+  if (sts > 0) {
+    f.push({
+      factorTr: pickLocaleText({ tr: `Yüksek riskli bölgede ${sts} STS aktarması`, en: `${sts} STS transfer(s) in high-risk area` }),
+      points: Math.min(30, 15 * sts),
+    });
+  }
+  if ((ind.ownershipChangesLast12m ?? 0) >= 2) {
+    f.push({
+      factorTr: pickLocaleText({ tr: `12 ayda ${ind.ownershipChangesLast12m} sahiplik değişikliği`, en: `${ind.ownershipChangesLast12m} ownership changes in 12 months` }),
+      points: 10,
+    });
+  }
+  if (ind.flagRegistryVerified === false) {
+    f.push({
+      factorTr: pickLocaleText({ tr: 'Bayrak sicili doğrulanamadı (sahte bayrak şüphesi)', en: 'Flag registry unverified (suspected fraudulent flag)' }),
+      points: 25,
+    });
+  }
+  if ((ind.aisSpoofingRiskScore ?? 0) >= 40) {
+    f.push({
+      factorTr: pickLocaleText({ tr: `AIS spoofing risk skoru ${ind.aisSpoofingRiskScore}`, en: `AIS spoofing risk score ${ind.aisSpoofingRiskScore}` }),
+      points: 20,
+    });
+  }
   return { score: Math.min(100, f.reduce((s, x) => s + x.points, 0)), factors: f };
 }
 
@@ -287,7 +350,14 @@ export function screenVessel(index: SanctionsIndex, subject: ScreeningSubject, f
   let imoValid: boolean | null = null;
   if (subject.imo) {
     imoValid = isValidImo(subject.imo);
-    if (!imoValid) reasons.push(`IMO "${subject.imo}" kontrol hanesi geçersiz — kimlik doğrulanamadı.`);
+    if (!imoValid) {
+      reasons.push(
+        pickLocaleText({
+          tr: `IMO "${subject.imo}" kontrol hanesi geçersiz — kimlik doğrulanamadı.`,
+          en: `IMO "${subject.imo}" check digit is invalid — identity could not be verified.`,
+        })
+      );
+    }
     const k = normImo(subject.imo);
     if (k) for (const e of index.byImo.get(k) ?? []) pushHit('IMO', 1, e);
   }
@@ -314,17 +384,65 @@ export function screenVessel(index: SanctionsIndex, subject: ScreeningSubject, f
   let verdict: ScreeningResult['verdict'] = 'CLEAR';
   if (lockingHit) {
     verdict = 'LOCKED';
-    reasons.push(`Kimlik (IMO/MMSI) eşleşmesi: ${[...idPrograms].filter((p) => LOCKING_PROGRAMS.has(p)).join(', ')} yaptırım listesi.`);
+    const matchedLockList = [...idPrograms].filter((p) => LOCKING_PROGRAMS.has(p)).join(', ');
+    reasons.push(
+      pickLocaleText({
+        tr: `Kimlik (IMO/MMSI) eşleşmesi: ${matchedLockList} yaptırım listesi.`,
+        en: `Identity (IMO/MMSI) match on ${matchedLockList} sanctions list.`,
+      })
+    );
   } else {
-    if (idPrograms.has('OTHER_SANCTIONS')) reasons.push('Kimlik eşleşmesi: diğer ulusal yaptırım rejimi (CH/CA/FR/…) — inceleme.');
-    if (idPrograms.has('PSC_BANNED')) reasons.push('Paris MoU erişim yasağı (banned) listesinde.');
-    if (idPrograms.has('INTEL')) reasons.push('İstihbarat/OSINT raporlarında anılıyor (UA War & Sanctions / RUSI).');
+    if (idPrograms.has('OTHER_SANCTIONS')) {
+      reasons.push(
+        pickLocaleText({
+          tr: 'Kimlik eşleşmesi: diğer ulusal yaptırım rejimi (CH/CA/FR/…) — inceleme.',
+          en: 'Identity match on other national sanctions regime (CH/CA/FR/...) — review required.',
+        })
+      );
+    }
+    if (idPrograms.has('PSC_BANNED')) {
+      reasons.push(
+        pickLocaleText({
+          tr: 'Paris MoU erişim yasağı (banned) listesinde.',
+          en: 'Listed on Paris MoU access ban list.',
+        })
+      );
+    }
+    if (idPrograms.has('INTEL')) {
+      reasons.push(
+        pickLocaleText({
+          tr: 'İstihbarat/OSINT raporlarında anılıyor (UA War & Sanctions / RUSI).',
+          en: 'Referenced in intelligence/OSINT reports (UA War & Sanctions / RUSI).',
+        })
+      );
+    }
     const nameSanctioned = hits.some((h) => (h.matchType === 'NAME_EXACT' || h.matchType === 'NAME_FUZZY') && h.entity.programs.some((p) => LOCKING_PROGRAMS.has(p)));
-    if (nameSanctioned) reasons.push('İsim benzerliği yaptırımlı gemiyle — IMO ile doğrulama gerekli (isim tek başına kilit gerekçesi değildir).');
-    if (dark.score >= 50) reasons.push(`Gölge filo davranış skoru ${dark.score}/100 (≥ 50).`);
+    if (nameSanctioned) {
+      reasons.push(
+        pickLocaleText({
+          tr: 'İsim benzerliği yaptırımlı gemiyle — IMO ile doğrulama gerekli (isim tek başına kilit gerekçesi değildir).',
+          en: 'Name similarity to a sanctioned vessel — IMO verification required (name match alone does not trigger lock).',
+        })
+      );
+    }
+    if (dark.score >= 50) {
+      reasons.push(
+        pickLocaleText({
+          tr: `Gölge filo davranış skoru ${dark.score}/100 (≥ 50).`,
+          en: `Dark-fleet behavioral score ${dark.score}/100 (>= 50).`,
+        })
+      );
+    }
     if (idPrograms.has('OTHER_SANCTIONS') || idPrograms.has('PSC_BANNED') || nameSanctioned || dark.score >= 50 || imoValid === false) verdict = 'REVIEW';
   }
-  if (idPrograms.has('PSC_DETENTION')) reasons.push('Liman devleti kontrolü (PSC) tutulma kaydı mevcut.');
+  if (idPrograms.has('PSC_DETENTION')) {
+    reasons.push(
+      pickLocaleText({
+        tr: 'Liman devleti kontrolü (PSC) tutulma kaydı mevcut.',
+        en: 'Port State Control (PSC) detention record found.',
+      })
+    );
+  }
 
   return {
     verdict,
@@ -341,7 +459,12 @@ export function screenVessel(index: SanctionsIndex, subject: ScreeningSubject, f
 
 export class ComplianceLockError extends Error {
   constructor(public readonly result: ScreeningResult) {
-    super(`Uyum kilidi: ${result.reasonsTr.join(' ')}`);
+    super(
+      pickLocaleText({
+        tr: `Uyum kilidi: ${result.reasonsTr.join(' ')}`,
+        en: `Compliance lock: ${result.reasonsTr.join(' ')}`,
+      })
+    );
     this.name = 'ComplianceLockError';
   }
 }

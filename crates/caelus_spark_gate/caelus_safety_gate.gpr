@@ -1,0 +1,21 @@
+project Caelus_Safety_Gate is
+   for Languages use ("Ada");
+   for Source_Dirs use ("ada");
+   for Object_Dir use "obj";
+
+   Spark_Rts := external ("CAELUS_SPARK_RTS", "");
+   case Spark_Rts is
+      when "" =>
+         null;
+      when others =>
+         for Runtime ("Ada") use Spark_Rts;
+   end case;
+
+   package Compiler is
+      for Default_Switches ("Ada") use ("-gnat2012", "-O3", "-gnatwa", "-gnatp");
+   end Compiler;
+
+   package Prove is
+      for Proof_Switches ("Ada") use ("--level=2", "--prover=z3,cvc5,altergo", "--warnings=error");
+   end Prove;
+end Caelus_Safety_Gate;

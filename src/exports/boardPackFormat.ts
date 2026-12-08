@@ -1,8 +1,8 @@
 import type { SheetCell } from '../platform/types';
+import { getActiveIntlLocale, pickLocaleText } from '../i18n/activeLocale';
 
 /**
- * Kurul paketi biçim yardımcıları — React/DOM bağımlılığı yoktur (Node'da da çalışır).
- * Biçimler `src/ui/primitives.tsx` ile aynı tr-TR kurallarını izler.
+ * Board pack formatting helpers — no React/DOM dependencies (runs in Node too).
  */
 
 export const TR_TIME_ZONE = 'Europe/Istanbul';
@@ -10,17 +10,20 @@ export const TR_TIME_ZONE = 'Europe/Istanbul';
 const safe = (n: number): number => (Object.is(n, -0) ? 0 : n);
 
 export const fmtIntTr = (n: number): string =>
-  Number.isFinite(n) ? safe(Math.round(n)).toLocaleString('tr-TR') : '—';
+  Number.isFinite(n) ? safe(Math.round(n)).toLocaleString(getActiveIntlLocale()) : '—';
 
 export const fmtNumTr = (n: number, digits = 1): string =>
   Number.isFinite(n)
-    ? safe(n).toLocaleString('tr-TR', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+    ? safe(n).toLocaleString(getActiveIntlLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })
     : '—';
 
 export const fmtEurTr = (n: number): string => (Number.isFinite(n) ? `${fmtIntTr(n)} €` : '—');
 
-export const fmtPctTr = (n: number, digits = 1): string =>
-  Number.isFinite(n) ? `%${fmtNumTr(n, digits)}` : '—';
+export const fmtPctTr = (n: number, digits = 1): string => {
+  if (!Number.isFinite(n)) return '—';
+  const body = fmtNumTr(n, digits);
+  return pickLocaleText({ tr: `%${body}`, en: `${body}%` });
+};
 
 /** Hücrenin gösterilecek değeri (formülse önbellek sonucu). */
 export function cellResult(c: SheetCell): string | number {
@@ -54,7 +57,7 @@ export function isoDateTr(d: Date): string {
 }
 
 export function dateTimeLabelTr(d: Date): string {
-  return new Intl.DateTimeFormat('tr-TR', {
+  return new Intl.DateTimeFormat(getActiveIntlLocale(), {
     dateStyle: 'long',
     timeStyle: 'short',
     timeZone: TR_TIME_ZONE,

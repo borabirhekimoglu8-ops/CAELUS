@@ -5,6 +5,7 @@ import {
 import type { KnowledgeSourceDocument } from '../notebook/knowledgeNotebook';
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
+import { getActiveIntlLocale } from '../i18n/activeLocale';
 
 export type AssistantLocale = 'tr' | 'en' | 'el' | 'fr';
 
@@ -28,7 +29,7 @@ export const SPEECH_LANG_CODES: Record<AssistantLocale, string> = {
 };
 
 /**
- * %100 Çevrimdışı, Sıfır Dil Modelli (0 LLM) Deterministik Sesli ve Yazılı Yönetici Asistanı
+ * %100 Çevrimdışı, Deterministik Sesli ve Yazılı CAELUS Çekirdek Motoru
  * Türkçe, İngilizce ve Yunanca soruları aktif rota, gemi, 4'lü çözücü ve Bilgi Defteri üzerinden yanıtlar.
  */
 export async function answerExecutiveQueryDeterministic(params: {
@@ -65,7 +66,15 @@ export async function answerExecutiveQueryDeterministic(params: {
           ? 'corridor sélectionné'
           : 'seçili deniz hattı';
 
-  const vesselName = vessel ? `${vessel.name} (IMO ${vessel.imo})` : 'planlanan gemi';
+  const vesselName = vessel
+    ? `${vessel.name} (IMO ${vessel.imo})`
+    : language === 'en'
+      ? 'planned vessel'
+      : language === 'el'
+        ? 'προτεινόμενο πλοίο'
+        : language === 'fr'
+          ? 'navire prévu'
+          : 'planlanan gemi';
 
   // 1. Emniyet / Derinlik / UKC
   if (/(emniyet|derinlik|karina|sığ|dalga|safety|depth|ukc|wave|ασφάλεια|βάθος|κύμα)/i.test(q)) {
@@ -110,7 +119,7 @@ export async function answerExecutiveQueryDeterministic(params: {
     if (evalBundle) {
       const o = evalBundle.optimization;
       const textMap: Record<AssistantLocale, string> = {
-        tr: `Günlük brüt bilet geliri ${o.dailyGrossRevenueEur.toLocaleString('tr-TR')} €, günlük net işletme katkısı ${o.dailyNetOperatingMarginEur.toLocaleString('tr-TR')} € düzeyindedir. Başabaş noktası yüzde ${o.breakevenLoadFactorPct} doluluk (sefer başına ${o.breakevenPassengersPerLeg} yolcu) olarak hesaplanmıştır.`,
+        tr: `Günlük brüt bilet geliri ${o.dailyGrossRevenueEur.toLocaleString(getActiveIntlLocale('tr'))} €, günlük net işletme katkısı ${o.dailyNetOperatingMarginEur.toLocaleString(getActiveIntlLocale('tr'))} € düzeyindedir. Başabaş noktası yüzde ${o.breakevenLoadFactorPct} doluluk (sefer başına ${o.breakevenPassengersPerLeg} yolcu) olarak hesaplanmıştır.`,
         en: `Projected daily gross revenue is €${o.dailyGrossRevenueEur.toLocaleString('en-US')} with €${o.dailyNetOperatingMarginEur.toLocaleString('en-US')} daily net margin. Breakeven load factor is ${o.breakevenLoadFactorPct}% (${o.breakevenPassengersPerLeg} passengers per leg).`,
         el: `Τα ημερήσια ακαθάριστα έσοδα είναι ${o.dailyGrossRevenueEur} € και το καθαρό ημερήσιο περιθώριο ${o.dailyNetOperatingMarginEur} €. Το σημείο νεκρού είναι ${o.breakevenLoadFactorPct}% πληρότητα.`,
         fr: `Revenu brut quotidien projeté : ${o.dailyGrossRevenueEur.toLocaleString('fr-FR')} €, marge nette quotidienne : ${o.dailyNetOperatingMarginEur.toLocaleString('fr-FR')} €. Seuil de rentabilité : ${o.breakevenLoadFactorPct}% (${o.breakevenPassengersPerLeg} passagers par traversée).`,
@@ -132,10 +141,16 @@ export async function answerExecutiveQueryDeterministic(params: {
       el: `Το καθεστώς θεώρησης εισόδου στα νησιά του Αιγαίου ισχύει κανονικά το 2026. Η προαναγγελία επιβατών μειώνει τον χρόνο παραμονής στο λιμάνι κατά 14 λεπτά.`,
       fr: `Le régime de visa express aux îles de la mer Égée reste actif en 2026. L'envoi des pré-manifestes numériques 48 h à l'avance réduit l'escale biométrique de 14 minutes.`,
     };
+    const defaultVisaCitation: Record<AssistantLocale, string> = {
+      tr: 'Ege Adaları Kapıda Vize ve Biyometrik Hudut Geçiş Esasları (2026)',
+      en: 'Aegean Islands Express Gate-Visa & Biometric Border Rules (2026)',
+      el: 'Κανόνες Θεώρησης Εισόδου & Βιομετρικού Ελέγχου Νήσων Αιγαίου (2026)',
+      fr: 'Règles de Visa Express & Contrôle Biométrique des Îles Égéennes (2026)',
+    };
     return {
       language,
       answerText: textMap[language],
-      citations: citations.length ? citations : ['Ege Adaları Kapıda Vize ve Biyometrik Hudut Geçiş Esasları (2026)'],
+      citations: citations.length ? citations : [defaultVisaCitation[language]],
       intentMatched: 'border_visa',
     };
   }
@@ -154,7 +169,7 @@ export async function answerExecutiveQueryDeterministic(params: {
 
   const fallbackMap: Record<AssistantLocale, string> = {
     tr: evalBundle
-      ? `${routeName} hattı aktif: Emniyet "${evalBundle.safety.verdictBadgeTr}", önerilen hız ${evalBundle.optimization.recommendedSpeedKnots} kn, günlük net katkı ${evalBundle.optimization.dailyNetOperatingMarginEur.toLocaleString('tr-TR')} €. Emniyet, hız, bilet, vize veya Bilgi Defteri kaynakları hakkında doğrudan soru sorabilirsiniz.`
+      ? `${routeName} hattı aktif: Emniyet "${evalBundle.safety.verdictBadgeTr}", önerilen hız ${evalBundle.optimization.recommendedSpeedKnots} kn, günlük net katkı ${evalBundle.optimization.dailyNetOperatingMarginEur.toLocaleString(getActiveIntlLocale('tr'))} €. Emniyet, hız, bilet, vize veya Bilgi Defteri kaynakları hakkında doğrudan soru sorabilirsiniz.`
       : `Ana ekrandan kalkış ve varış limanı seçerek emniyet, hız optimizasyonu, acenteler ve Bilgi Defteri kaynaklarını sorgulayabilirsiniz.`,
     en: evalBundle
       ? `Active corridor ${routeName}: Safety verified, optimal speed ${evalBundle.optimization.recommendedSpeedKnots} kn, daily net margin €${evalBundle.optimization.dailyNetOperatingMarginEur}. Ask about depth clearance, speed, breakeven, or notebook documents.`

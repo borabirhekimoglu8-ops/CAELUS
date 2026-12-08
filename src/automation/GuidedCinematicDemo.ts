@@ -72,9 +72,9 @@ const RAW_CHAPTERS: Array<Omit<GuidedDemoChapter, 'index' | 'startSec' | 'endSec
     },
     narrationByLocale: {
       tr: 'Sığacık – Samos hattını tek tıkla açıyoruz. Sahnenin yüzde 85’inden fazlası kesintisiz 3B haritaya ayrılır; tekil grafik bağlamıyla Intel Iris Xe üzerinde akıcı performans korunur.',
-      en: 'Opening the Sığacık–Samos corridor in one click. Over 85% of the viewport stays open for the 3D maritime stage while maintaining a strict single graphics context budget.',
+      en: 'Opening the Sigacik–Samos corridor in one click. Over 85% of the viewport stays open for the 3D maritime stage while maintaining a strict single graphics context budget.',
       el: 'Ανοίγουμε τη γραμμή Σιγατζίκ–Σάμος με ένα κλικ. Πάνω από το 85% της οθόνης παραμένει ανοιχτό για τον τρισδιάστατο χάρτη.',
-      fr: 'Ouverture du corridor Sığacık–Samos en un clic. Plus de 85 % de l’écran reste dégagé pour la scène maritime 3D avec un contexte graphique unique.',
+      fr: 'Ouverture du corridor Sigacik–Samos en un clic. Plus de 85 % de l’écran reste dégagé pour la scène maritime 3D avec un contexte graphique unique.',
     },
     targetScreen: 'passage',
     targetViewMode: 'map3d',
@@ -192,7 +192,7 @@ const RAW_CHAPTERS: Array<Omit<GuidedDemoChapter, 'index' | 'startSec' | 'endSec
       fr: '8. Vérification Mode Avion en Direct (Autonomie 100 % Hors Ligne)',
     },
     narrationByLocale: {
-      tr: 'Üst çubuktan Uçak Modunu açarak tüm harici ağ çağrılarını kesiyoruz. NATO DIANA ve açık deniz görevlerinde harita, sesli asistan, Kırmızı Takım ve defter sıfır kesintiyle çalışmaya devam eder.',
+      tr: 'Üst çubuktan Uçak Modunu açarak tüm harici ağ çağrılarını kesiyoruz. NATO DIANA ve açık deniz görevlerinde harita, CAELUS Çekirdek, Kırmızı Takım ve defter sıfır kesintiyle çalışmaya devam eder.',
       en: 'Activating Airplane Mode blocks all external network calls. For NATO DIANA and open-sea missions, mapping, voice command, Red Team, and logbook run with zero interruption.',
       el: 'Ενεργοποιώντας τη Λειτουργία Πτήσης διακόπτεται κάθε εξωτερική κλήση — όλα τα συστήματα λειτουργούν αδιάλειπτα εκτός σύνδεσης.',
       fr: 'L’activation du Mode Avion coupe tout appel réseau externe : carte, commande vocale, Équipe Rouge et journal fonctionnent sans interruption.',

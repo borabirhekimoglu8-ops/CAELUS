@@ -28,7 +28,7 @@ import {
   searchVerifiedImoVessels,
   type VerifiedImoVessel,
 } from '../../data/imoVesselsRegistry';
-import { useI18n } from '../../i18n';
+import { pickLocaleText, useI18n } from '../../i18n';
 
 export type CarbonShellDrawerId =
   | 'route_physics'
@@ -101,7 +101,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   renderDrawerContent,
   localSyncEndpoint,
 }) => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [activeDrawer, setActiveDrawer] = useState<CarbonShellDrawerId>(null);
   const [internalMode, setInternalMode] = useState<CarbonSceneMode>('map3d');
   const [lighting, setLighting] = useState<BridgeLightingMode>('dusk');
@@ -114,7 +114,7 @@ export const AppShell: React.FC<AppShellProps> = ({
   const [syncStatus, setSyncStatus] = useState<LocalSyncServiceStatus>({
     endpoint: localSyncEndpoint ?? 'http://127.0.0.1:8787',
     online: false,
-    statusLabelTr: 'Yerel Servis Bekleniyor',
+    statusLabelTr: locale === 'tr' ? 'Yerel Servis Bekleniyor' : 'Awaiting Local Service',
     checkedAtIso: new Date().toISOString(),
     latencyMs: null,
   });
@@ -198,10 +198,42 @@ export const AppShell: React.FC<AppShellProps> = ({
   };
 
   const drawerLabels: Record<NonNullable<CarbonShellDrawerId>, string> = {
-    route_physics: 'Küresel Rota, Batimetri ve Dalga Kaybı',
-    colregs_radar: 'Çarpışma Önleme, Radar ve Su Altı Akustik',
-    berthing_convoy: 'Römorkör Yanaşma, Rampa ve Konvoy Taktik',
-    seakeeping_xray: '6-DOF Deniz Tutması, Stabilite ve 3B Kesit',
+    route_physics: pickLocaleText(
+      {
+        tr: 'Küresel Rota, Batimetri ve Dalga Kaybı',
+        en: 'Global Route, Bathymetry & Wave Loss',
+        el: 'Παγκόσμια Διαδρομή, Βαθυμετρία & Απώλεια Κύματος',
+        fr: 'Route mondiale, bathymétrie et perte par houle',
+      },
+      locale
+    ),
+    colregs_radar: pickLocaleText(
+      {
+        tr: 'Çarpışma Önleme, Radar ve Su Altı Akustik',
+        en: 'Collision Avoidance, Radar & Underwater Acoustics',
+        el: 'Αποφυγή Σύγκρουσης, Ραντάρ & Υποβρύχια Ακουστική',
+        fr: 'Anti-collision, radar et acoustique sous-marine',
+      },
+      locale
+    ),
+    berthing_convoy: pickLocaleText(
+      {
+        tr: 'Römorkör Yanaşma, Rampa ve Konvoy Operasyonu',
+        en: 'Tug Berthing, Ramp & Convoy Operations',
+        el: 'Πρόσδεση με Ρυμουλκά, Ράμπα & Νηοπομπή',
+        fr: 'Accostage remorqueur, rampe et convoi',
+      },
+      locale
+    ),
+    seakeeping_xray: pickLocaleText(
+      {
+        tr: '6-DOF Deniz Tutması, Stabilite ve 3B Kesit',
+        en: '6-DOF Seakeeping, Stability & 3D Cross-Section',
+        el: '6-DOF Πλεύση, Ευστάθεια & 3D Διατομή',
+        fr: 'Tenue à la mer 6-DOF, stabilité et coupe 3D',
+      },
+      locale
+    ),
   };
 
   const pal = ECDIS_BRIDGE_PALETTES[lighting];
@@ -296,7 +328,23 @@ export const AppShell: React.FC<AppShellProps> = ({
             type="button"
             data-testid="carbon-ecdis-palette-btn"
             onClick={cycleLighting}
-            title={`Köprüüstü Aydınlatma: ${pal.labelTr}`}
+            title={`${pickLocaleText(
+              {
+                tr: 'Köprüüstü Aydınlatma',
+                en: 'Bridge Lighting',
+                el: 'Φωτισμός Γέφυρας',
+                fr: 'Éclairage passerelle',
+              },
+              locale
+            )}: ${
+              locale === 'tr'
+                ? pal.labelTr
+                : lighting === 'day'
+                  ? pickLocaleText({ tr: 'Gündüz', en: 'Day', el: 'Ημέρα', fr: 'Jour' }, locale)
+                  : lighting === 'night'
+                    ? pickLocaleText({ tr: 'Gece', en: 'Night', el: 'Νύχτα', fr: 'Nuit' }, locale)
+                    : pickLocaleText({ tr: 'Alacakaranlık', en: 'Dusk', el: 'Λυκόφως', fr: 'Crépuscule' }, locale)
+            }`}
             aria-label={t('ui.bridgeLightingModeAria')}
             style={{
               width: '40px',
@@ -404,7 +452,38 @@ export const AppShell: React.FC<AppShellProps> = ({
               }}
             >
               <ShieldAlert size={13} color={syncStatus.online ? '#34D399' : '#38BDF8'} />
-              <span>{syncStatus.statusLabelTr}</span>
+              <span>
+                {locale === 'tr'
+                  ? syncStatus.statusLabelTr
+                  : syncStatus.online
+                    ? pickLocaleText(
+                        {
+                          tr: syncStatus.statusLabelTr,
+                          en:
+                            syncStatus.latencyMs !== null
+                              ? `Local Service Online (${syncStatus.latencyMs} ms)`
+                              : 'Local Service Online',
+                          el:
+                            syncStatus.latencyMs !== null
+                              ? `Τοπική Υπηρεσία Ενεργή (${syncStatus.latencyMs} ms)`
+                              : 'Τοπική Υπηρεσία Ενεργή',
+                          fr:
+                            syncStatus.latencyMs !== null
+                              ? `Service local actif (${syncStatus.latencyMs} ms)`
+                              : 'Service local actif',
+                        },
+                        locale
+                      )
+                    : pickLocaleText(
+                        {
+                          tr: syncStatus.statusLabelTr,
+                          en: 'Awaiting Local Service',
+                          el: 'Αναμονή Τοπικής Υπηρεσίας',
+                          fr: 'Service local en attente',
+                        },
+                        locale
+                      )}
+              </span>
             </div>
 
             {/* Sahne Görünüm Modu Anahtarı */}
@@ -421,9 +500,9 @@ export const AppShell: React.FC<AppShellProps> = ({
               }}
             >
               {[
-                { id: 'map3d' as const, label: '3B Harita' },
-                { id: 'globe3d' as const, label: '3B Dünya Küresi' },
-                { id: 'studio3d' as const, label: '360° Gemi' },
+                { id: 'map3d' as const, label: pickLocaleText({ tr: '3B Harita', en: '3D Map', el: '3D Χάρτης', fr: 'Carte 3D' }, locale) },
+                { id: 'globe3d' as const, label: pickLocaleText({ tr: '3B Dünya Küresi', en: '3D Globe', el: '3D Υδρόγειος', fr: 'Globe 3D' }, locale) },
+                { id: 'studio3d' as const, label: pickLocaleText({ tr: '360° Gemi', en: '360° Vessel', el: '360° Πλοίο', fr: 'Navire 360°' }, locale) },
               ].map((m) => (
                 <button
                   key={m.id}
@@ -465,7 +544,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               >
                 {selectedVessel
                   ? `${selectedVessel.name} • IMO ${selectedVessel.imo}`
-                  : 'Gemi Seçin (IMO Sicilli)'}
+                  : pickLocaleText({ tr: 'Gemi Seçin (IMO Sicilli)', en: 'Select Vessel (IMO Registry)', el: 'Επιλογή Πλοίου (Μητρώο IMO)', fr: 'Sélectionner un navire (Registre IMO)' }, locale)}
               </button>
 
               {vesselDropdownOpen && (
@@ -565,7 +644,7 @@ export const AppShell: React.FC<AppShellProps> = ({
             <button
               type="button"
               onClick={() => setPlaying4d((v) => !v)}
-              aria-label={playing4d ? 'Duraklat' : '4B Seferi Oynat'}
+              aria-label={playing4d ? pickLocaleText({ tr: 'Duraklat', en: 'Pause', el: 'Παύση', fr: 'Pause' }, locale) : pickLocaleText({ tr: '4B Seferi Oynat', en: 'Play 4D Voyage', el: 'Αναπαραγωγή 4D Ταξιδιού', fr: 'Lire le voyage 4D' }, locale)}
               style={{
                 width: '28px',
                 height: '28px',
@@ -594,7 +673,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               style={{ flex: 1 }}
             />
             <span style={{ whiteSpace: 'nowrap', color: pal.textSecondary }}>
-              %{Math.round(voyageProgress * 100)}
+              {locale === 'tr' ? `%${Math.round(voyageProgress * 100)}` : `${Math.round(voyageProgress * 100)}%`}
             </span>
           </div>
         )}

@@ -51,8 +51,8 @@ describe('Finans, Mürettebat ve Sezon ekranları (Dalga 1 + Dalga 2)', () => {
       );
       expect(findForbiddenJargon(container.textContent || '')).toEqual([]);
       expect(screen.getAllByTestId('freshness-badge').length).toBeGreaterThanOrEqual(1);
-      fireEvent.click(screen.getAllByText('Hesabı göster')[0]);
-      expect(screen.getByText('Hesabı gizle')).toBeInTheDocument();
+      fireEvent.click(screen.getAllByText('Show calculation')[0]);
+      expect(screen.getByText('Hide calculation')).toBeInTheDocument();
     });
   }
 });

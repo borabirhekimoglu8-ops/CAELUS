@@ -40,7 +40,7 @@ export function createSimClock(fixedTime: string | number | Date): SimClock {
         ? fixedTime.getTime()
         : Date.parse(fixedTime);
   if (!Number.isFinite(ms)) {
-    throw new RangeError(`SimClock geçersiz başlangıç zamanı: ${String(fixedTime)}`);
+    throw new RangeError(`SimClock invalid start time: ${String(fixedTime)}`);
   }
   const iso = new Date(ms).toISOString();
   return {
@@ -189,7 +189,7 @@ export function createProvenanceEnvelope<T>(params: {
   const resolvedObservedIso = params.observedAtIso ?? params.clock?.nowIso() ?? '';
   const observedMs = Date.parse(resolvedObservedIso);
   if (!Number.isFinite(observedMs)) {
-    throw new RangeError(`ProvenanceEnvelope geçersiz observedAtIso: ${resolvedObservedIso}`);
+    throw new RangeError(`ProvenanceEnvelope invalid observedAtIso: ${resolvedObservedIso}`);
   }
   let resolvedStatus: ProvenanceStatus = params.status ?? 'FRESH';
   if (resolvedStatus !== 'UNVERIFIED' && params.ttlSeconds !== null && params.clock) {
@@ -360,26 +360,26 @@ export const StalenessGuard = {
 
 /** Euro tutarını deterministik tamsayı sente (1 € = 100 sent) çevirir. */
 export function eurToCents(eur: number): number {
-  if (!Number.isFinite(eur)) throw new RangeError(`Geçersiz EUR tutarı: ${eur}`);
+  if (!Number.isFinite(eur)) throw new RangeError(`Invalid EUR amount: ${eur}`);
   return Math.round(eur * 100);
 }
 
 /** Tamsayı senti Euro gösterimine çevirir (yalnızca sunum sınırında kullanılır). */
 export function centsToEur(cents: number): number {
-  if (!Number.isInteger(cents)) throw new RangeError(`Sent tamsayı olmalıdır: ${cents}`);
+  if (!Number.isInteger(cents)) throw new RangeError(`Cents must be an integer: ${cents}`);
   return cents / 100;
 }
 
 /** Yüzdeyi (0..100) baz puana (0..10000; 1 bp = %0,01) çevirir. */
 export function pctToBasisPoints(pct: number): number {
-  if (!Number.isFinite(pct)) throw new RangeError(`Geçersiz yüzde: ${pct}`);
+  if (!Number.isFinite(pct)) throw new RangeError(`Invalid percentage: ${pct}`);
   return Math.round(pct * 100);
 }
 
 /** Tamsayı sent × baz puan çarpımı (yarı-yukarı yuvarlamalı deterministik tamsayı sent). */
 export function multiplyCentsByBp(cents: number, basisPoints: number): number {
   if (!Number.isInteger(cents) || !Number.isInteger(basisPoints)) {
-    throw new RangeError('multiplyCentsByBp tamsayı sent ve baz puan gerektirir');
+    throw new RangeError('multiplyCentsByBp requires integer cents and basis points');
   }
   const prod = cents * basisPoints;
   return prod >= 0 ? Math.floor((prod + 5000) / 10_000) : -Math.floor((-prod + 5000) / 10_000);
@@ -446,7 +446,7 @@ export class LineageGraphBuilder {
     let worstStatus: ProvenanceStatus = 'FRESH';
     for (const pid of uniqueParents) {
       const p = this.nodeMap.get(pid);
-      if (!p) throw new Error(`LineageGraph bilinmeyen üst düğüm: ${pid} (alt düğüm: ${params.id})`);
+      if (!p) throw new Error(`LineageGraph unknown parent node: ${pid} (child node: ${params.id})`);
       if (p.status === 'STALE') worstStatus = 'STALE';
       else if (p.status === 'UNVERIFIED' && worstStatus === 'FRESH') worstStatus = 'UNVERIFIED';
     }
@@ -511,7 +511,7 @@ export class LineageGraphBuilder {
     }
 
     if (topologicalOrder.length !== nodes.length) {
-      throw new Error('LineageGraph döngü içeriyor (DAG değişmezi ihlal edildi)');
+      throw new Error('LineageGraph contains a cycle (DAG invariant violated)');
     }
 
     const snapshotSha256 = sha256HexSync(

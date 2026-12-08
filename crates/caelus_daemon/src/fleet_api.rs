@@ -602,6 +602,20 @@ pub async fn get_vessel_model_asset_handler(
         let Ok(imo) = imo_s.parse::<u32>() else {
             return json_err(StatusCode::BAD_REQUEST, "INVALID_IMO_ASSET");
         };
+        if let Ok(sealed_usdz) = vault.read_sealed_usdz(imo) {
+            return (
+                StatusCode::OK,
+                [
+                    (header::CONTENT_TYPE, "model/vnd.usdz+zip"),
+                    (
+                        header::HeaderName::from_static("x-caelus-usd-container"),
+                        OPENUSD_STREAM_CONTAINER_ID,
+                    ),
+                ],
+                sealed_usdz,
+            )
+                .into_response();
+        }
         let glb_opt = vault.read_sealed_glb(imo).ok();
         return match vault.read_sealed_usda(imo) {
             Ok(usda_bytes) => {
@@ -629,6 +643,46 @@ pub async fn get_vessel_model_asset_handler(
         };
     }
     json_err(StatusCode::BAD_REQUEST, "UNSUPPORTED_MODEL_EXTENSION")
+}
+
+pub async fn get_vessel_photo_asset_handler(
+    State(state): State<Arc<AppState>>,
+    AxumPath(asset): AxumPath<String>,
+) -> Response {
+    let trimmed = asset
+        .trim()
+        .strip_prefix("IMO_")
+        .unwrap_or(asset.trim())
+        .strip_suffix(".webp")
+        .unwrap_or(asset.trim());
+    let Ok(imo) = trimmed.parse::<u32>() else {
+        return json_err(StatusCode::BAD_REQUEST, "INVALID_IMO_PHOTO_ASSET");
+    };
+    if let Ok(vault) = state.fleet_vault.lock() {
+        if let Ok(bytes) = vault.read_sealed_photo_webp(imo) {
+            return (
+                StatusCode::OK,
+                [(header::CONTENT_TYPE, "image/webp")],
+                bytes,
+            )
+                .into_response();
+        }
+    }
+    let disk_path = state
+        .workspace_root
+        .join("public")
+        .join("assets")
+        .join("ships")
+        .join(format!("IMO_{imo}.webp"));
+    if let Ok(bytes) = fs::read(&disk_path) {
+        return (
+            StatusCode::OK,
+            [(header::CONTENT_TYPE, "image/webp")],
+            bytes,
+        )
+            .into_response();
+    }
+    json_err(StatusCode::NOT_FOUND, "VESSEL_PHOTO_NOT_FOUND")
 }
 
 fn find_latest_parquet_summary(inbox_dir: &Path) -> Option<PathBuf> {

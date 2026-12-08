@@ -62,6 +62,8 @@ import {
   type PortInfrastructure3DHandle,
 } from './portInfrastructure3D';
 import { vesselClassIdFromHullCategory, vesselClassKeyFromId } from '../contracts/ipcArrowContract';
+import { useI18n } from '../i18n';
+import { type ActiveLocaleCode } from '../i18n/activeLocale';
 
 interface ShipStudio360Props {
   vessel: VerifiedImoVessel | null;
@@ -73,11 +75,310 @@ interface ShipStudio360Props {
 
 type InspectorLayerMode = 'exterior' | 'underwater_draft' | 'cross_section' | 'port_moored';
 
-const TIER_LABELS: Record<GlbProvenanceTier, string> = {
-  TIER1_OFFLINE_PARAMETRIC: 'Kademe 1 · Çevrimdışı 3B Model',
-  TIER2_AI_RECONSTRUCTED: 'Kademe 2 · Yüksek Detay 3B Model',
-  LOCAL_UPLOAD: 'Yerel Yüklü 3B Model',
-  VAULT_CACHED: 'Çevrimdışı Filo · Mühürlü 3B',
+const TIER_LABELS_BY_LOCALE: Record<ActiveLocaleCode, Record<GlbProvenanceTier, string>> = {
+  tr: {
+    TIER1_OFFLINE_PARAMETRIC: 'Kademe 1 · Çevrimdışı 3B Model',
+    TIER2_AI_RECONSTRUCTED: 'Kademe 2 · Yüksek Detay 3B Model',
+    LOCAL_UPLOAD: 'Yerel Yüklü 3B Model',
+    VAULT_CACHED: 'Çevrimdışı Filo · Mühürlü 3B',
+  },
+  en: {
+    TIER1_OFFLINE_PARAMETRIC: 'Tier 1 · Offline 3D Model',
+    TIER2_AI_RECONSTRUCTED: 'Tier 2 · High-Detail 3D Model',
+    LOCAL_UPLOAD: 'Local Uploaded 3D Model',
+    VAULT_CACHED: 'Offline Fleet · Sealed 3D',
+  },
+  el: {
+    TIER1_OFFLINE_PARAMETRIC: 'Επίπεδο 1 · Μοντέλο 3D Εκτός Σύνδεσης',
+    TIER2_AI_RECONSTRUCTED: 'Επίπεδο 2 · Μοντέλο 3D Υψηλής Λεπτομέρειας',
+    LOCAL_UPLOAD: 'Τοπικά Μεταφορτωμένο 3D',
+    VAULT_CACHED: 'Στόλος Εκτός Σύνδεσης · Σφραγισμένο 3D',
+  },
+  fr: {
+    TIER1_OFFLINE_PARAMETRIC: 'Niveau 1 · Modèle 3D Hors Ligne',
+    TIER2_AI_RECONSTRUCTED: 'Niveau 2 · Modèle 3D Haute Définition',
+    LOCAL_UPLOAD: 'Modèle 3D Local Importé',
+    VAULT_CACHED: 'Flotte Hors Ligne · 3D Scellé',
+  },
+};
+
+const STUDIO360_COPY: Record<
+  ActiveLocaleCode,
+  {
+    resolvingVault: (imo: string) => string;
+    loadFailedFallback: string;
+    portName: string;
+    berthSafetyBox: string;
+    fallbackSilhouette: string;
+    riskEnvelope: string;
+    normalizingGlb: string;
+    localSealed: (loa: number, hash: string) => string;
+    invalidGlbFile: string;
+    runningHybrid: string;
+    hybridError: string;
+    emptyTitle: string;
+    emptyBody: string;
+    selectImoVessel: string;
+    engTitleWithRamp: string;
+    engTitleNoRamp: string;
+    collapse: string;
+    calibrate: string;
+    layerExterior: string;
+    layerUnderwater: string;
+    layerCrossSection: string;
+    layerPortMoored: string;
+    toggleHull: string;
+    toggleDeck: string;
+    toggleRouteVec: string;
+    toggleRisk: string;
+    mooredBadge: string;
+    sunLabel: string;
+    colregsLightsOn: string;
+    solarHourLabel: string;
+    solarHourAria: string;
+    heelLabel: string;
+    blindZoneLabel: string;
+    rampLabel: string;
+    foreLoad: string;
+    aftLoad: string;
+    portStbdBalance: string;
+    tideHeight: string;
+    solasConeBtn: string;
+    roroRampBtn: string;
+    cadOrthoBtn: string;
+    tab3dModel: string;
+    tabPhotoGa: string;
+    modeStudio: string;
+    modePhysicalSea: string;
+    modeCadPlan: string;
+    orbitLock: string;
+    silhouetteOutline: string;
+    building3d: string;
+    refresh3d: string;
+    downloadGlb: string;
+    uploadGlb: string;
+  }
+> = {
+  tr: {
+    resolvingVault: (imo) => `IMO ${imo} 3B modeli yerel kasadan çözümleniyor...`,
+    loadFailedFallback: '3B model yüklenemedi; doğrulanmış gemi fotoğrafı ve teknik plan gösteriliyor.',
+    portName: 'Ege Terminali',
+    berthSafetyBox: 'Rıhtım Emniyet Hacmi',
+    fallbackSilhouette: 'YEDEK SİLUET',
+    riskEnvelope: 'Manevra Risk Zarfı',
+    normalizingGlb: '3B gemi modeli su hattı (y = 0) ve gerçek tam boya ölçekleniyor...',
+    localSealed: (loa, hash) => `Yerel model kasaya mühürlendi (${loa} m LOA, SHA-256: ${hash}).`,
+    invalidGlbFile: 'Seçilen dosya geçerli bir 3B gemi modeli olarak okunamadı.',
+    runningHybrid: 'Hibrit 3B üretim ve sıkıştırma boru hattı çalıştırılıyor...',
+    hybridError: 'Hibrit 3B boru hattında beklenmeyen hata oluştu.',
+    emptyTitle: '360° Gemi İnceleme Stüdyosu',
+    emptyBody:
+      'Varsayılan veya sahte gemi gösterilmez. Gerçek IMO fotoğrafı, teknik yerleşim planı ve çevrimdışı 3B gemi modelini incelemek için sağ üstten IMO sicilli bir gemi seçin.',
+    selectImoVessel: 'IMO Sicilli Gemi Seçin',
+    engTitleWithRamp: 'Stabilite, Görüş Hattı ve Ro-Ro Rampa',
+    engTitleNoRamp: 'Stabilite ve SOLAS Görüş Hattı',
+    collapse: 'Daralt',
+    calibrate: 'Kalibre Et',
+    layerExterior: 'Dış Kabuk',
+    layerUnderwater: 'Su Altı & Plimsoll',
+    layerCrossSection: 'Kesit',
+    layerPortMoored: '3B Rıhtım & Bağlı',
+    toggleHull: 'Gövde',
+    toggleDeck: 'Güverte',
+    toggleRouteVec: 'Rota Vektörü',
+    toggleRisk: 'Risk Zarfı',
+    mooredBadge: 'RIHTIM B-04 · BAĞLI (4 HALAT)',
+    sunLabel: 'GÜNEŞ',
+    colregsLightsOn: ' · COLREGS FENERLER AÇIK',
+    solarHourLabel: '4B Güneş Saati',
+    solarHourAria: '4B Güneş Saati UTC',
+    heelLabel: 'Meyil',
+    blindZoneLabel: 'Kör Nokta',
+    rampLabel: 'Rampa',
+    foreLoad: 'Baş Yük',
+    aftLoad: 'Kıç Yük',
+    portStbdBalance: 'İskele / Sancak Dengesi',
+    tideHeight: 'Gelgit Yüksekliği',
+    solasConeBtn: 'SOLAS Görüş Konisi',
+    roroRampBtn: '3B Ro-Ro Rampa',
+    cadOrthoBtn: 'CAD Ortografik',
+    tab3dModel: '360° 3B Model',
+    tabPhotoGa: 'Fotoğraf ve GA Planı',
+    modeStudio: 'Stüdyo',
+    modePhysicalSea: 'Fiziksel Deniz',
+    modeCadPlan: 'CAD Plan',
+    orbitLock: 'Yörünge Kilidi',
+    silhouetteOutline: 'Siluet Hattı',
+    building3d: 'Üretiliyor...',
+    refresh3d: '3B Yenile',
+    downloadGlb: '.GLB İndir',
+    uploadGlb: '.GLB Yükle',
+  },
+  en: {
+    resolvingVault: (imo) => `Resolving IMO ${imo} 3D model from local vault...`,
+    loadFailedFallback: '3D model could not be loaded; displaying verified vessel photo and technical plan.',
+    portName: 'Aegean Terminal',
+    berthSafetyBox: 'Berth Safety Volume',
+    fallbackSilhouette: 'FALLBACK SILHOUETTE',
+    riskEnvelope: 'Maneuvering Risk Envelope',
+    normalizingGlb: 'Scaling 3D vessel model to waterline (y = 0) and true LOA...',
+    localSealed: (loa, hash) => `Local model sealed in vault (${loa} m LOA, SHA-256: ${hash}).`,
+    invalidGlbFile: 'Selected file could not be read as a valid 3D vessel model.',
+    runningHybrid: 'Running hybrid 3D build and compression pipeline...',
+    hybridError: 'Unexpected error in hybrid 3D pipeline.',
+    emptyTitle: '360° Vessel Inspection Studio',
+    emptyBody:
+      'No placeholder or synthetic default vessel is displayed. Select an IMO-registered vessel from the top bar to inspect verified photos, general arrangement plan, and offline 3D model.',
+    selectImoVessel: 'Select IMO-Registered Vessel',
+    engTitleWithRamp: 'Stability, Line of Sight & Ro-Ro Ramp',
+    engTitleNoRamp: 'Stability & SOLAS Line of Sight',
+    collapse: 'Collapse',
+    calibrate: 'Calibrate',
+    layerExterior: 'Exterior Hull',
+    layerUnderwater: 'Underwater & Plimsoll',
+    layerCrossSection: 'Cross-Section',
+    layerPortMoored: '3D Berth & Moored',
+    toggleHull: 'Hull',
+    toggleDeck: 'Deck',
+    toggleRouteVec: 'Route Vector',
+    toggleRisk: 'Risk Envelope',
+    mooredBadge: 'BERTH B-04 · MOORED (4 LINES)',
+    sunLabel: 'SUN',
+    colregsLightsOn: ' · COLREGS NAV LIGHTS ON',
+    solarHourLabel: '4D Solar Hour',
+    solarHourAria: '4D Solar Hour UTC',
+    heelLabel: 'Heel',
+    blindZoneLabel: 'Blind Zone',
+    rampLabel: 'Ramp',
+    foreLoad: 'Fore Load',
+    aftLoad: 'Aft Load',
+    portStbdBalance: 'Port / Starboard Balance',
+    tideHeight: 'Tide Height',
+    solasConeBtn: 'SOLAS Visibility Cone',
+    roroRampBtn: '3D Ro-Ro Ramp',
+    cadOrthoBtn: 'CAD Orthographic',
+    tab3dModel: '360° 3D Model',
+    tabPhotoGa: 'Photo & GA Plan',
+    modeStudio: 'Studio',
+    modePhysicalSea: 'Physical Sea',
+    modeCadPlan: 'CAD Plan',
+    orbitLock: 'Orbit Lock',
+    silhouetteOutline: 'Silhouette Outline',
+    building3d: 'Building...',
+    refresh3d: 'Rebuild 3D',
+    downloadGlb: 'Download .GLB',
+    uploadGlb: 'Upload .GLB',
+  },
+  el: {
+    resolvingVault: (imo) => `Ανάκτηση μοντέλου 3D IMO ${imo} από τοπικό θησαυροφυλάκιο...`,
+    loadFailedFallback: 'Αδυναμία φόρτωσης 3D· προβολή επαληθευμένης φωτογραφίας και σχεδίου GA.',
+    portName: 'Τερματικός Αιγαίου',
+    berthSafetyBox: 'Όγκος Ασφαλείας Προβλήτας',
+    fallbackSilhouette: 'ΕΦΕΔΡΙΚΗ ΣΙΛΟΥΕΤΑ',
+    riskEnvelope: 'Περίβλημα Κινδύνου Ελιγμών',
+    normalizingGlb: 'Κλιμάκωση μοντέλου 3D στην ίσαλο γραμμή (y = 0) και πραγματικό LOA...',
+    localSealed: (loa, hash) => `Τοπικό μοντέλο σφραγίστηκε (${loa} m LOA, SHA-256: ${hash}).`,
+    invalidGlbFile: 'Το επιλεγμένο αρχείο δεν είναι έγκυρο μοντέλο 3D πλοίου.',
+    runningHybrid: 'Εκτέλεση υβριδικής ροής κατασκευής και συμπίεσης 3D...',
+    hybridError: 'Απρόσμενο σφάλμα στην υβριδική ροή 3D.',
+    emptyTitle: 'Στούντιο Επιθεώρησης Πλοίου 360°',
+    emptyBody:
+      'Δεν εμφανίζεται προεπιλεγμένο ή εικονικό πλοίο. Επιλέξτε πλοίο με αριθμό IMO από επάνω δεξιά για επιθεώρηση φωτογραφίας, σχεδίου GA και 3D μοντέλου.',
+    selectImoVessel: 'Επιλογή Πλοίου IMO',
+    engTitleWithRamp: 'Ευστάθεια, Ορατότητα & Ράμπα Ro-Ro',
+    engTitleNoRamp: 'Ευστάθεια & Ορατότητα SOLAS',
+    collapse: 'Σύμπτυξη',
+    calibrate: 'Βαθμονόμηση',
+    layerExterior: 'Εξωτερικό Κύτος',
+    layerUnderwater: 'Ύφαλα & Plimsoll',
+    layerCrossSection: 'Διατομή',
+    layerPortMoored: 'Προβλήτα 3D & Πρόσδεση',
+    toggleHull: 'Κύτος',
+    toggleDeck: 'Κατάστρωμα',
+    toggleRouteVec: 'Διάνυσμα Πορείας',
+    toggleRisk: 'Ζώνη Κινδύνου',
+    mooredBadge: 'ΠΡΟΒΛΗΤΑ B-04 · ΠΡΟΣΔΕΜΕΝΟ (4 ΚΑΒΟΙ)',
+    sunLabel: 'ΗΛΙΟΣ',
+    colregsLightsOn: ' · ΦΑΝΟΙ COLREGS ΑΝΟΙΚΤΟΙ',
+    solarHourLabel: '4D Ηλιακή Ώρα',
+    solarHourAria: '4D Ηλιακή Ώρα UTC',
+    heelLabel: 'Κλίση',
+    blindZoneLabel: 'Τυφλό Σημείο',
+    rampLabel: 'Ράμπα',
+    foreLoad: 'Πλωριό Φορτίο',
+    aftLoad: 'Πρυμναίο Φορτίο',
+    portStbdBalance: 'Ισορροπία Αριστερά/Δεξιά',
+    tideHeight: 'Ύψος Παλίρροιας',
+    solasConeBtn: 'Κώνος Ορατότητας SOLAS',
+    roroRampBtn: '3D Ράμπα Ro-Ro',
+    cadOrthoBtn: 'Ορθογραφικό CAD',
+    tab3dModel: '360° Μοντέλο 3D',
+    tabPhotoGa: 'Φωτογραφία & Σχέδιο GA',
+    modeStudio: 'Στούντιο',
+    modePhysicalSea: 'Φυσική Θάλασσα',
+    modeCadPlan: 'Σχέδιο CAD',
+    orbitLock: 'Κλείδωμα Τροχιάς',
+    silhouetteOutline: 'Περίγραμμα Σιλουέτας',
+    building3d: 'Κατασκευή...',
+    refresh3d: 'Ανανέωση 3D',
+    downloadGlb: 'Λήψη .GLB',
+    uploadGlb: 'Μεταφόρτωση .GLB',
+  },
+  fr: {
+    resolvingVault: (imo) => `Résolution du modèle 3D IMO ${imo} depuis le coffre local...`,
+    loadFailedFallback: 'Modèle 3D indisponible ; affichage de la photo vérifiée et du plan GA.',
+    portName: 'Terminal Égéen',
+    berthSafetyBox: 'Volume de Sécurité Quai',
+    fallbackSilhouette: 'SILHOUETTE DE SECOURS',
+    riskEnvelope: 'Enveloppe de Risque Manœuvre',
+    normalizingGlb: 'Mise à l’échelle du modèle 3D à la flottaison (y = 0) et LOA réelle...',
+    localSealed: (loa, hash) => `Modèle local scellé au coffre (${loa} m LOA, SHA-256 : ${hash}).`,
+    invalidGlbFile: 'Le fichier sélectionné n’est pas un modèle 3D de navire valide.',
+    runningHybrid: 'Exécution du pipeline hybride de construction et compression 3D...',
+    hybridError: 'Erreur inattendue dans le pipeline 3D hybride.',
+    emptyTitle: 'Studio d’Inspection Navire 360°',
+    emptyBody:
+      'Aucun navire fictif n’est affiché par défaut. Sélectionnez un navire immatriculé IMO en haut à droite pour inspecter la photo vérifiée, le plan GA et le modèle 3D hors ligne.',
+    selectImoVessel: 'Sélectionner Navire IMO',
+    engTitleWithRamp: 'Stabilité, Ligne de Vue & Rampe Ro-Ro',
+    engTitleNoRamp: 'Stabilité & Ligne de Vue SOLAS',
+    collapse: 'Réduire',
+    calibrate: 'Calibrer',
+    layerExterior: 'Coque Extérieure',
+    layerUnderwater: 'Carène & Plimsoll',
+    layerCrossSection: 'Coupe',
+    layerPortMoored: 'Quai 3D & Amarré',
+    toggleHull: 'Coque',
+    toggleDeck: 'Pont',
+    toggleRouteVec: 'Vecteur Route',
+    toggleRisk: 'Enveloppe Risque',
+    mooredBadge: 'QUAI B-04 · AMARRÉ (4 HAUSSIÈRES)',
+    sunLabel: 'SOLEIL',
+    colregsLightsOn: ' · FEUX COLREGS ACTIFS',
+    solarHourLabel: 'Heure Solaire 4D',
+    solarHourAria: 'Heure Solaire 4D UTC',
+    heelLabel: 'Gîte',
+    blindZoneLabel: 'Angle Mort',
+    rampLabel: 'Rampe',
+    foreLoad: 'Charge Avant',
+    aftLoad: 'Charge Arrière',
+    portStbdBalance: 'Équilibre Bâbord / Tribord',
+    tideHeight: 'Hauteur de Marée',
+    solasConeBtn: 'Cône Visibilité SOLAS',
+    roroRampBtn: 'Rampe Ro-Ro 3D',
+    cadOrthoBtn: 'CAO Orthographique',
+    tab3dModel: 'Modèle 3D 360°',
+    tabPhotoGa: 'Photo & Plan GA',
+    modeStudio: 'Studio',
+    modePhysicalSea: 'Mer Physique',
+    modeCadPlan: 'Plan CAO',
+    orbitLock: 'Verrou Orbite',
+    silhouetteOutline: 'Contour Silhouette',
+    building3d: 'Construction...',
+    refresh3d: 'Reconstruire 3D',
+    downloadGlb: 'Télécharger .GLB',
+    uploadGlb: 'Importer .GLB',
+  },
 };
 
 const FROSTED_PANEL_STYLE: React.CSSProperties = {
@@ -104,6 +405,9 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
   windDirectionDeg = 315,
   utcEpochMs,
 }) => {
+  const { locale } = useI18n();
+  const sCopy = STUDIO360_COPY[locale] ?? STUDIO360_COPY.en;
+  const tierLabels = TIER_LABELS_BY_LOCALE[locale] ?? TIER_LABELS_BY_LOCALE.en;
   const mountRef = useRef<HTMLDivElement | null>(null);
   const hullNodeRef = useRef<THREE.Group | null>(null);
   const overlayGroupRef = useRef<THREE.Group | null>(null);
@@ -250,7 +554,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
     setGlbBytes(null);
     setGlbImo('');
     setBuildingPipeline(true);
-    setPipelineNote(`IMO ${vessel.imo} 3B modeli yerel kasadan çözümleniyor...`);
+    setPipelineNote(sCopy.resolvingVault(vessel.imo));
 
     resolveOrSynthesizeVesselGlb(vessel)
       .then((res) => {
@@ -261,7 +565,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
         setGlbTier(res.tier);
         setStudioTab('3d');
         setPipelineNote(
-          `${TIER_LABELS[res.tier]} · ${(res.byteLength / 1024).toFixed(1)} KB · SHA-256: ${res.sha256.slice(0, 12)}`
+          `${tierLabels[res.tier]} · ${(res.byteLength / 1024).toFixed(1)} KB · SHA-256: ${res.sha256.slice(0, 12)}`
         );
       })
       .catch(() => {
@@ -269,7 +573,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
         setGlbBytes(null);
         setGlbImo('');
         setStudioTab('ga');
-        setPipelineNote('3B model yüklenemedi; doğrulanmış gemi fotoğrafı ve teknik plan gösteriliyor.');
+        setPipelineNote(sCopy.loadFailedFallback);
       })
       .finally(() => {
         if (active) setBuildingPipeline(false);
@@ -474,7 +778,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
       // Items 38–43: DEM-Clamped Parametric 3D Quay, Instanced Cranes/Fenders, Mooring Lines & Restricted Corridor
       if (inspectorLayer === 'port_moored') {
         portInfra = buildParametricPort3D({
-          portName: 'Ege Terminali',
+          portName: sCopy.portName,
           berthNumber: 'B-04',
           quayLengthMeters: Math.max(160, effLoa * 1.45),
           quayWidthMeters: 34,
@@ -493,7 +797,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
         const portEdgeZ = -effBeam * 1.4;
         corridorVol = createRestrictedZoneVolume3D({
           id: 'BERTH_SAFETY_BOX',
-          label: 'Rıhtım Emniyet Hacmi',
+          label: sCopy.berthSafetyBox,
           polygonLocalXZ: [
             [-halfL, portEdgeZ],
             [halfL, portEdgeZ],
@@ -602,7 +906,9 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
             }
           }
 
-          setFallbackBadge(cachedEntry.metadata.isFallbackSilhouette ? cachedEntry.metadata.fallbackBadgeText : null);
+          setFallbackBadge(
+            cachedEntry.metadata.isFallbackSilhouette ? sCopy.fallbackSilhouette : null
+          );
           setMountedGlbImo(vesselImoNow);
           renderCtrlRef.current.markDirty();
           neonGlbManager.updateTelemetry(
@@ -618,10 +924,10 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
             effLoa,
             effBeam,
             effDraft,
-            'YEDEK SİLUET'
+            sCopy.fallbackSilhouette
           );
           hullPivot.add(fallback);
-          setFallbackBadge('YEDEK SİLUET');
+          setFallbackBadge(sCopy.fallbackSilhouette);
           setMountedGlbImo(vesselImoNow);
           renderCtrlRef.current.markDirty();
         });
@@ -785,7 +1091,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
       const rz = effBeam * 1.45;
       const riskVol = createRestrictedZoneVolume3D({
         id: 'VESSEL_RISK_ENVELOPE',
-        label: 'Manevra Risk Zarfı',
+        label: sCopy.riskEnvelope,
         polygonLocalXZ: [
           [-rx, -rz],
           [rx, -rz],
@@ -819,7 +1125,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
     const file = e.target.files?.[0];
     if (!file || !vessel) return;
     setBuildingPipeline(true);
-    setPipelineNote('3B gemi modeli su hattı (y = 0) ve gerçek tam boya ölçekleniyor...');
+    setPipelineNote(sCopy.normalizingGlb);
     try {
       const raw = new Uint8Array(await file.arrayBuffer());
       const normalized = await normalizeShipGlbWaterlineAndLoa(raw, effLoa, effDraft);
@@ -830,11 +1136,9 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
       setGlbSha256(hash);
       setGlbTier('LOCAL_UPLOAD');
       setStudioTab('3d');
-      setPipelineNote(
-        `Yerel model kasaya mühürlendi (${normalized.measuredLengthMeters} m LOA, SHA-256: ${hash.slice(0, 12)}).`
-      );
+      setPipelineNote(sCopy.localSealed(normalized.measuredLengthMeters, hash.slice(0, 12)));
     } catch {
-      setPipelineNote('Seçilen dosya geçerli bir 3B gemi modeli olarak okunamadı.');
+      setPipelineNote(sCopy.invalidGlbFile);
     } finally {
       setBuildingPipeline(false);
     }
@@ -843,7 +1147,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
   const handleRunHybridUpgrade = async () => {
     if (!vessel) return;
     setBuildingPipeline(true);
-    setPipelineNote('Hibrit 3B üretim ve sıkıştırma boru hattı çalıştırılıyor...');
+    setPipelineNote(sCopy.runningHybrid);
     try {
       const outcome = await runHybridGlbBuildOrAiUpgrade(vessel);
       setGlbBytes(outcome.result.glbBytes);
@@ -853,7 +1157,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
       setStudioTab('3d');
       setPipelineNote(outcome.message);
     } catch {
-      setPipelineNote('Hibrit 3B boru hattında beklenmeyen hata oluştu.');
+      setPipelineNote(sCopy.hybridError);
     } finally {
       setBuildingPipeline(false);
     }
@@ -900,11 +1204,10 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
           }}
         >
           <div style={{ color: '#F1F5F9', fontSize: '18px', fontWeight: 700, marginBottom: '8px' }}>
-            360° Gemi İnceleme Stüdyosu
+            {sCopy.emptyTitle}
           </div>
           <p style={{ color: '#CBD5E1', fontSize: '13px', lineHeight: 1.6, marginBottom: '18px' }}>
-            Varsayılan veya sahte gemi gösterilmez. Gerçek IMO fotoğrafı, teknik yerleşim planı ve
-            çevrimdışı 3B gemi modelini incelemek için sağ üstten IMO sicilli bir gemi seçin.
+            {sCopy.emptyBody}
           </p>
           <button
             type="button"
@@ -918,7 +1221,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
               cursor: 'pointer',
             }}
           >
-            IMO Sicilli Gemi Seçin
+            {sCopy.selectImoVessel}
           </button>
         </div>
       </div>
@@ -960,9 +1263,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
           <span style={{ color: '#F1F5F9', fontWeight: 700 }}>
-            {hasVehicleCapacity
-              ? 'Stabilite, Görüş Hattı ve Ro-Ro Rampa'
-              : 'Stabilite ve SOLAS Görüş Hattı'}
+            {hasVehicleCapacity ? sCopy.engTitleWithRamp : sCopy.engTitleNoRamp}
           </span>
           <button
             type="button"
@@ -977,7 +1278,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
               cursor: 'pointer',
             }}
           >
-            {simPanelOpen ? 'Daralt' : 'Kalibre Et'}
+            {simPanelOpen ? sCopy.collapse : sCopy.calibrate}
           </button>
         </div>
 
@@ -985,10 +1286,10 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '7px' }}>
           {(
             [
-              { id: 'exterior', label: 'Dış Kabuk' },
-              { id: 'underwater_draft', label: 'Su Altı & Plimsoll' },
-              { id: 'cross_section', label: 'Kesit' },
-              { id: 'port_moored', label: '3B Rıhtım & Bağlı' },
+              { id: 'exterior', label: sCopy.layerExterior },
+              { id: 'underwater_draft', label: sCopy.layerUnderwater },
+              { id: 'cross_section', label: sCopy.layerCrossSection },
+              { id: 'port_moored', label: sCopy.layerPortMoored },
             ] as const
           ).map((m) => (
             <button
@@ -1019,10 +1320,10 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
         >
           {(
             [
-              { id: 'hull', label: 'Gövde', active: showHullLayer, toggle: () => setShowHullLayer((v) => !v) },
-              { id: 'deck', label: 'Güverte', active: showDeckLayer, toggle: () => setShowDeckLayer((v) => !v) },
-              { id: 'route_vec', label: 'Rota Vektörü', active: showRouteVectorLayer, toggle: () => setShowRouteVectorLayer((v) => !v) },
-              { id: 'risk', label: 'Risk Zarfı', active: showRiskOverlayLayer, toggle: () => setShowRiskOverlayLayer((v) => !v) },
+              { id: 'hull', label: sCopy.toggleHull, active: showHullLayer, toggle: () => setShowHullLayer((v) => !v) },
+              { id: 'deck', label: sCopy.toggleDeck, active: showDeckLayer, toggle: () => setShowDeckLayer((v) => !v) },
+              { id: 'route_vec', label: sCopy.toggleRouteVec, active: showRouteVectorLayer, toggle: () => setShowRouteVectorLayer((v) => !v) },
+              { id: 'risk', label: sCopy.toggleRisk, active: showRiskOverlayLayer, toggle: () => setShowRiskOverlayLayer((v) => !v) },
             ] as const
           ).map((item) => (
             <button
@@ -1062,7 +1363,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
                 fontWeight: 700,
               }}
             >
-              RIHTIM B-04 · BAĞLI (4 HALAT)
+              {sCopy.mooredBadge}
             </span>
           )}
           {fallbackBadge && (
@@ -1093,8 +1394,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
               fontSize: '10px',
             }}
           >
-            GÜNEŞ {solarState.elevationDeg}° · {utcFormatted}
-            {solarState.isColregsNight ? ' · COLREGS FENERLER AÇIK' : ''}
+            {`${sCopy.sunLabel} ${solarState.elevationDeg}° · ${utcFormatted}${solarState.isColregsNight ? sCopy.colregsLightsOn : ''}`}
           </span>
         </div>
 
@@ -1110,10 +1410,10 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
             color: '#CBD5E1',
           }}
         >
-          <span>4B Güneş Saati</span>
+          <span>{sCopy.solarHourLabel}</span>
           <input
             type="range"
-            aria-label="4B Güneş Saati UTC"
+            aria-label={sCopy.solarHourAria}
             data-testid="studio-solar-utc-slider"
             min={0}
             max={23.75}
@@ -1130,26 +1430,27 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
             style={{ marginTop: '6px', display: 'flex', flexWrap: 'wrap', gap: '10px', fontSize: '11px', color: '#CBD5E1' }}
           >
             <span>
-              GM:{' '}
+              {'GM: '}
               <strong style={{ color: '#F1F5F9' }}>
                 {hasRealDims ? `${stabilityResult.gmEffectiveMeters} m` : '—'}
               </strong>
             </span>
             <span>
-              Meyil:{' '}
+              {`${sCopy.heelLabel}: `}
               <strong style={{ color: '#F1F5F9' }}>
                 {hasRealDims ? `${stabilityResult.heelAngleDeg}°` : '—'}
               </strong>
             </span>
             <span>
-              Kör Nokta:{' '}
+              {`${sCopy.blindZoneLabel}: `}
               <strong style={{ color: '#F1F5F9' }}>
                 {hasRealDims ? `${visibilityResult.blindZoneAheadOfBowMeters} m` : '—'}
               </strong>
             </span>
             {hasVehicleCapacity && rampResult && (
               <span data-testid="studio-ramp-telemetry">
-                Rampa: <strong style={{ color: '#38BDF8' }}>{rampResult.rampSlopeAngleDeg}°</strong>
+                {`${sCopy.rampLabel}: `}
+                <strong style={{ color: '#38BDF8' }}>{rampResult.rampSlopeAngleDeg}°</strong>
               </span>
             )}
           </div>
@@ -1158,7 +1459,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
         {simPanelOpen && stabilityResult && visibilityResult && (
           <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
             <label style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
-              <span>Baş Yük ({foreLoadTons} t)</span>
+              <span>{`${sCopy.foreLoad} (${foreLoadTons} t)`}</span>
               <input
                 type="range"
                 min={0}
@@ -1168,7 +1469,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
               />
             </label>
             <label style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
-              <span>Kıç Yük ({aftLoadTons} t)</span>
+              <span>{`${sCopy.aftLoad} (${aftLoadTons} t)`}</span>
               <input
                 type="range"
                 min={0}
@@ -1178,7 +1479,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
               />
             </label>
             <label style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
-              <span>İskele / Sancak Dengesi ({starboardBiasTons} t)</span>
+              <span>{`${sCopy.portStbdBalance} (${starboardBiasTons} t)`}</span>
               <input
                 type="range"
                 min={-60}
@@ -1189,7 +1490,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
             </label>
             {hasVehicleCapacity && (
               <label style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
-                <span>Gelgit Yüksekliği ({tideHeightMeters} m)</span>
+                <span>{`${sCopy.tideHeight} (${tideHeightMeters} m)`}</span>
                 <input
                   type="range"
                   min={-1.5}
@@ -1214,7 +1515,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
                   cursor: 'pointer',
                 }}
               >
-                SOLAS Görüş Konisi
+                {sCopy.solasConeBtn}
               </button>
               {hasVehicleCapacity && (
                 <button
@@ -1230,7 +1531,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
                     cursor: 'pointer',
                   }}
                 >
-                  3B Ro-Ro Rampa
+                  {sCopy.roroRampBtn}
                 </button>
               )}
               <button
@@ -1247,7 +1548,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
                   cursor: 'pointer',
                 }}
               >
-                CAD Ortografik
+                {sCopy.cadOrthoBtn}
               </button>
             </div>
             <div style={{ fontSize: '10.5px', color: '#94A3B8', lineHeight: 1.45 }}>
@@ -1312,7 +1613,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
             fontWeight: 600,
           }}
         >
-          360° 3B Model
+          {sCopy.tab3dModel}
         </button>
         <button
           type="button"
@@ -1326,7 +1627,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
             fontWeight: 600,
           }}
         >
-          Fotoğraf ve GA Planı
+          {sCopy.tabPhotoGa}
         </button>
 
         {studioTab === '3d' && glbBytes && (
@@ -1345,7 +1646,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
                 fontWeight: 600,
               }}
             >
-              Stüdyo
+              {sCopy.modeStudio}
             </button>
             <button
               type="button"
@@ -1361,7 +1662,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
                 fontWeight: 600,
               }}
             >
-              Fiziksel Deniz
+              {sCopy.modePhysicalSea}
             </button>
             <button
               type="button"
@@ -1375,7 +1676,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
                 fontWeight: 600,
               }}
             >
-              CAD Plan
+              {sCopy.modeCadPlan}
             </button>
             <button
               type="button"
@@ -1391,7 +1692,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
                 fontWeight: 600,
               }}
             >
-              Yörünge Kilidi
+              {sCopy.orbitLock}
             </button>
             <button
               type="button"
@@ -1405,7 +1706,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
                 fontWeight: 600,
               }}
             >
-              Siluet Hattı
+              {sCopy.silhouetteOutline}
             </button>
           </>
         )}
@@ -1425,7 +1726,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
             fontWeight: 600,
           }}
         >
-          {buildingPipeline ? 'Üretiliyor...' : '3B Yenile'}
+          {buildingPipeline ? sCopy.building3d : sCopy.refresh3d}
         </button>
 
         {glbBytes && (
@@ -1440,7 +1741,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
               fontWeight: 600,
             }}
           >
-            .GLB İndir
+            {sCopy.downloadGlb}
           </button>
         )}
 
@@ -1453,7 +1754,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
             fontWeight: 600,
           }}
         >
-          .GLB Yükle
+          {sCopy.uploadGlb}
           <input
             type="file"
             accept=".glb,.gltf"
@@ -1466,9 +1767,9 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
           className="caelus-mono-num"
           data-testid="studio-glb-provenance"
           style={{ color: '#94A3B8', padding: '0 6px', fontSize: '10.5px' }}
-          title={pipelineNote || TIER_LABELS[glbTier]}
+          title={pipelineNote || tierLabels[glbTier]}
         >
-          {vessel.name} · {glbSha256 ? `SHA256 ${glbSha256.slice(0, 8)}` : TIER_LABELS[glbTier]}
+          {`${vessel.name} · ${glbSha256 ? `SHA256 ${glbSha256.slice(0, 8)}` : tierLabels[glbTier]}`}
         </span>
       </div>
     </div>

@@ -2,6 +2,7 @@
 name = "caelus_plugin_collector"
 version.workspace = true
 edition.workspace = true
+publish = false
 description = "Air-gap safe, zero-fake WASM Component Model collector plugin for CAELUS OS"
 
 [lib]

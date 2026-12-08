@@ -4,7 +4,15 @@
       "assumptions": [
       ],
       "claim": {
-        "arg": 3,
+        "arg": 5,
+        "predicate": "CLAIM_EFFECTS"
+      }
+    },
+    {
+      "assumptions": [
+      ],
+      "claim": {
+        "arg": 5,
         "predicate": "CLAIM_AORTE"
       }
     },
@@ -21,7 +29,31 @@
       ],
       "claim": {
         "arg": 1,
+        "predicate": "CLAIM_EFFECTS"
+      }
+    },
+    {
+      "assumptions": [
+      ],
+      "claim": {
+        "arg": 1,
         "predicate": "CLAIM_AORTE"
+      }
+    },
+    {
+      "assumptions": [
+      ],
+      "claim": {
+        "arg": 4,
+        "predicate": "CLAIM_POST"
+      }
+    },
+    {
+      "assumptions": [
+      ],
+      "claim": {
+        "arg": 4,
+        "predicate": "CLAIM_EFFECTS"
       }
     },
     {
@@ -30,14 +62,6 @@
       "claim": {
         "arg": 2,
         "predicate": "CLAIM_POST"
-      }
-    },
-    {
-      "assumptions": [
-      ],
-      "claim": {
-        "arg": 2,
-        "predicate": "CLAIM_AORTE"
       }
     },
     {
@@ -52,7 +76,103 @@
       "assumptions": [
       ],
       "claim": {
+        "arg": 2,
+        "predicate": "CLAIM_EFFECTS"
+      }
+    },
+    {
+      "assumptions": [
+      ],
+      "claim": {
+        "arg": 2,
+        "predicate": "CLAIM_AORTE"
+      }
+    },
+    {
+      "assumptions": [
+      ],
+      "claim": {
+        "arg": 6,
+        "predicate": "CLAIM_POST"
+      }
+    },
+    {
+      "assumptions": [
+      ],
+      "claim": {
+        "arg": 6,
+        "predicate": "CLAIM_EFFECTS"
+      }
+    },
+    {
+      "assumptions": [
+      ],
+      "claim": {
+        "arg": 6,
+        "predicate": "CLAIM_AORTE"
+      }
+    },
+    {
+      "assumptions": [
+      ],
+      "claim": {
         "arg": 3,
+        "predicate": "CLAIM_POST"
+      }
+    },
+    {
+      "assumptions": [
+      ],
+      "claim": {
+        "arg": 3,
+        "predicate": "CLAIM_EFFECTS"
+      }
+    },
+    {
+      "assumptions": [
+      ],
+      "claim": {
+        "arg": 3,
+        "predicate": "CLAIM_AORTE"
+      }
+    },
+    {
+      "assumptions": [
+      ],
+      "claim": {
+        "arg": 8,
+        "predicate": "CLAIM_AORTE"
+      }
+    },
+    {
+      "assumptions": [
+      ],
+      "claim": {
+        "arg": 7,
+        "predicate": "CLAIM_POST"
+      }
+    },
+    {
+      "assumptions": [
+      ],
+      "claim": {
+        "arg": 7,
+        "predicate": "CLAIM_EFFECTS"
+      }
+    },
+    {
+      "assumptions": [
+      ],
+      "claim": {
+        "arg": 7,
+        "predicate": "CLAIM_AORTE"
+      }
+    },
+    {
+      "assumptions": [
+      ],
+      "claim": {
+        "arg": 5,
         "predicate": "CLAIM_POST"
       }
     }
@@ -64,31 +184,71 @@
         {
           "column": 13,
           "file": "caelus_safety_gate.ads",
-          "line": 41
+          "line": 58
         }
       ]
     },
     " 2": {
-      "name": "Caelus_Safety_Gate.Verify_Berth_UKC",
-      "sloc": [
-        {
-          "column": 13,
-          "file": "caelus_safety_gate.ads",
-          "line": 16
-        }
-      ]
-    },
-    " 3": {
       "name": "Caelus_Safety_Gate.Verify_IMO",
       "sloc": [
         {
           "column": 13,
           "file": "caelus_safety_gate.ads",
-          "line": 56
+          "line": 107
+        }
+      ]
+    },
+    " 3": {
+      "name": "Caelus_Safety_Gate.Verify_Sanction_Lock",
+      "sloc": [
+        {
+          "column": 13,
+          "file": "caelus_safety_gate.ads",
+          "line": 152
         }
       ]
     },
     " 4": {
+      "name": "Caelus_Safety_Gate.Verify_Berth_UKC",
+      "sloc": [
+        {
+          "column": 13,
+          "file": "caelus_safety_gate.ads",
+          "line": 24
+        }
+      ]
+    },
+    " 5": {
+      "name": "Caelus_Safety_Gate.Verify_STCW_Rest_Hours",
+      "sloc": [
+        {
+          "column": 13,
+          "file": "caelus_safety_gate.ads",
+          "line": 128
+        }
+      ]
+    },
+    " 6": {
+      "name": "Caelus_Safety_Gate.Verify_Colreg_Rule19_Speed",
+      "sloc": [
+        {
+          "column": 13,
+          "file": "caelus_safety_gate.ads",
+          "line": 88
+        }
+      ]
+    },
+    " 7": {
+      "name": "Caelus_Safety_Gate.Verify_Weather_Wave_Limit",
+      "sloc": [
+        {
+          "column": 13,
+          "file": "caelus_safety_gate.ads",
+          "line": 182
+        }
+      ]
+    },
+    " 8": {
       "name": "Caelus_Safety_Gate",
       "sloc": [
         {
@@ -107,12 +267,147 @@
       "entity": 1,
       "file": "caelus_safety_gate.ads",
       "how_proved": "flow",
-      "line": 41,
+      "line": 58,
       "message": {
         "text": "implicit aspect Always_Terminates on \"Verify_Colreg_Rule19\" has been proved, subprogram will terminate"
       },
-      "msg_id": 0,
       "rule": "SUBPROGRAM_TERMINATION",
+      "severity": "info",
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_tree": {
+      },
+      "col": 7,
+      "entity": 2,
+      "file": "caelus_safety_gate.adb",
+      "how_proved": "flow",
+      "line": 71,
+      "message": {
+        "text": "initialization of \"D1\" proved"
+      },
+      "rule": "UNINITIALIZED",
+      "severity": "info",
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_tree": {
+      },
+      "col": 11,
+      "entity": 2,
+      "file": "caelus_safety_gate.adb",
+      "how_proved": "flow",
+      "line": 71,
+      "message": {
+        "text": "initialization of \"D2\" proved"
+      },
+      "rule": "UNINITIALIZED",
+      "severity": "info",
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_tree": {
+      },
+      "col": 15,
+      "entity": 2,
+      "file": "caelus_safety_gate.adb",
+      "how_proved": "flow",
+      "line": 71,
+      "message": {
+        "text": "initialization of \"D3\" proved"
+      },
+      "rule": "UNINITIALIZED",
+      "severity": "info",
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_tree": {
+      },
+      "col": 19,
+      "entity": 2,
+      "file": "caelus_safety_gate.adb",
+      "how_proved": "flow",
+      "line": 71,
+      "message": {
+        "text": "initialization of \"D4\" proved"
+      },
+      "rule": "UNINITIALIZED",
+      "severity": "info",
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_tree": {
+      },
+      "col": 23,
+      "entity": 2,
+      "file": "caelus_safety_gate.adb",
+      "how_proved": "flow",
+      "line": 71,
+      "message": {
+        "text": "initialization of \"D5\" proved"
+      },
+      "rule": "UNINITIALIZED",
+      "severity": "info",
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_tree": {
+      },
+      "col": 27,
+      "entity": 2,
+      "file": "caelus_safety_gate.adb",
+      "how_proved": "flow",
+      "line": 71,
+      "message": {
+        "text": "initialization of \"D6\" proved"
+      },
+      "rule": "UNINITIALIZED",
+      "severity": "info",
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_tree": {
+      },
+      "col": 31,
+      "entity": 2,
+      "file": "caelus_safety_gate.adb",
+      "how_proved": "flow",
+      "line": 71,
+      "message": {
+        "text": "initialization of \"D7\" proved"
+      },
+      "rule": "UNINITIALIZED",
+      "severity": "info",
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_tree": {
+      },
+      "col": 7,
+      "entity": 2,
+      "file": "caelus_safety_gate.adb",
+      "how_proved": "flow",
+      "line": 72,
+      "message": {
+        "text": "initialization of \"Weighted_Sum\" proved"
+      },
+      "rule": "UNINITIALIZED",
       "severity": "info",
       "unproved_status": {
         "status": "unknown"
@@ -125,156 +420,11 @@
       "entity": 2,
       "file": "caelus_safety_gate.ads",
       "how_proved": "flow",
-      "line": 16,
+      "line": 107,
       "message": {
-        "text": "implicit aspect Always_Terminates on \"Verify_Berth_UKC\" has been proved, subprogram will terminate"
+        "text": "implicit aspect Always_Terminates on \"Verify_IMO\" has been proved, subprogram will terminate"
       },
-      "msg_id": 1,
       "rule": "SUBPROGRAM_TERMINATION",
-      "severity": "info",
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_tree": {
-      },
-      "col": 7,
-      "entity": 3,
-      "file": "caelus_safety_gate.adb",
-      "how_proved": "flow",
-      "line": 48,
-      "message": {
-        "text": "initialization of \"D1\" proved"
-      },
-      "msg_id": 2,
-      "rule": "UNINITIALIZED",
-      "severity": "info",
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_tree": {
-      },
-      "col": 11,
-      "entity": 3,
-      "file": "caelus_safety_gate.adb",
-      "how_proved": "flow",
-      "line": 48,
-      "message": {
-        "text": "initialization of \"D2\" proved"
-      },
-      "msg_id": 3,
-      "rule": "UNINITIALIZED",
-      "severity": "info",
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_tree": {
-      },
-      "col": 15,
-      "entity": 3,
-      "file": "caelus_safety_gate.adb",
-      "how_proved": "flow",
-      "line": 48,
-      "message": {
-        "text": "initialization of \"D3\" proved"
-      },
-      "msg_id": 4,
-      "rule": "UNINITIALIZED",
-      "severity": "info",
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_tree": {
-      },
-      "col": 19,
-      "entity": 3,
-      "file": "caelus_safety_gate.adb",
-      "how_proved": "flow",
-      "line": 48,
-      "message": {
-        "text": "initialization of \"D4\" proved"
-      },
-      "msg_id": 5,
-      "rule": "UNINITIALIZED",
-      "severity": "info",
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_tree": {
-      },
-      "col": 23,
-      "entity": 3,
-      "file": "caelus_safety_gate.adb",
-      "how_proved": "flow",
-      "line": 48,
-      "message": {
-        "text": "initialization of \"D5\" proved"
-      },
-      "msg_id": 6,
-      "rule": "UNINITIALIZED",
-      "severity": "info",
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_tree": {
-      },
-      "col": 27,
-      "entity": 3,
-      "file": "caelus_safety_gate.adb",
-      "how_proved": "flow",
-      "line": 48,
-      "message": {
-        "text": "initialization of \"D6\" proved"
-      },
-      "msg_id": 7,
-      "rule": "UNINITIALIZED",
-      "severity": "info",
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_tree": {
-      },
-      "col": 31,
-      "entity": 3,
-      "file": "caelus_safety_gate.adb",
-      "how_proved": "flow",
-      "line": 48,
-      "message": {
-        "text": "initialization of \"D7\" proved"
-      },
-      "msg_id": 8,
-      "rule": "UNINITIALIZED",
-      "severity": "info",
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_tree": {
-      },
-      "col": 7,
-      "entity": 3,
-      "file": "caelus_safety_gate.adb",
-      "how_proved": "flow",
-      "line": 49,
-      "message": {
-        "text": "initialization of \"Weighted_Sum\" proved"
-      },
-      "msg_id": 9,
-      "rule": "UNINITIALIZED",
       "severity": "info",
       "unproved_status": {
         "status": "unknown"
@@ -287,11 +437,78 @@
       "entity": 3,
       "file": "caelus_safety_gate.ads",
       "how_proved": "flow",
-      "line": 56,
+      "line": 152,
       "message": {
-        "text": "implicit aspect Always_Terminates on \"Verify_IMO\" has been proved, subprogram will terminate"
+        "text": "implicit aspect Always_Terminates on \"Verify_Sanction_Lock\" has been proved, subprogram will terminate"
       },
-      "msg_id": 10,
+      "rule": "SUBPROGRAM_TERMINATION",
+      "severity": "info",
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_tree": {
+      },
+      "col": 13,
+      "entity": 4,
+      "file": "caelus_safety_gate.ads",
+      "how_proved": "flow",
+      "line": 24,
+      "message": {
+        "text": "implicit aspect Always_Terminates on \"Verify_Berth_UKC\" has been proved, subprogram will terminate"
+      },
+      "rule": "SUBPROGRAM_TERMINATION",
+      "severity": "info",
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_tree": {
+      },
+      "col": 13,
+      "entity": 5,
+      "file": "caelus_safety_gate.ads",
+      "how_proved": "flow",
+      "line": 128,
+      "message": {
+        "text": "implicit aspect Always_Terminates on \"Verify_STCW_Rest_Hours\" has been proved, subprogram will terminate"
+      },
+      "rule": "SUBPROGRAM_TERMINATION",
+      "severity": "info",
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_tree": {
+      },
+      "col": 13,
+      "entity": 6,
+      "file": "caelus_safety_gate.ads",
+      "how_proved": "flow",
+      "line": 88,
+      "message": {
+        "text": "implicit aspect Always_Terminates on \"Verify_Colreg_Rule19_Speed\" has been proved, subprogram will terminate"
+      },
+      "rule": "SUBPROGRAM_TERMINATION",
+      "severity": "info",
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_tree": {
+      },
+      "col": 13,
+      "entity": 7,
+      "file": "caelus_safety_gate.ads",
+      "how_proved": "flow",
+      "line": 182,
+      "message": {
+        "text": "implicit aspect Always_Terminates on \"Verify_Weather_Wave_Limit\" has been proved, subprogram will terminate"
+      },
       "rule": "SUBPROGRAM_TERMINATION",
       "severity": "info",
       "unproved_status": {
@@ -313,7 +530,7 @@
             "Z3": {
               "result": "Valid",
               "steps": 1,
-              "time": 3.12500000000000E-02
+              "time": 0
             }
           },
           "transformations": {
@@ -324,7 +541,7 @@
             "Z3": {
               "result": "Valid",
               "steps": 1,
-              "time": 3.12500000000000E-02
+              "time": 0
             }
           },
           "transformations": {
@@ -332,21 +549,20 @@
         }
       ],
       "col": 9,
-      "entity": 2,
+      "entity": 4,
       "file": "caelus_safety_gate.adb",
       "how_proved": "prover",
       "line": 20,
       "message": {
         "text": "range check proved"
       },
-      "msg_id": 11,
       "rule": "VC_RANGE_CHECK",
       "severity": "info",
       "stats": {
         "Z3": {
           "count": 2,
           "max_steps": 1,
-          "max_time": 3.12500000000000E-02
+          "max_time": 0.00000000000000E+00
         }
       },
       "unproved_status": {
@@ -356,14 +572,14 @@
     {
       "check_col": 8,
       "check_file": "caelus_safety_gate.ads",
-      "check_line": 31,
+      "check_line": 49,
       "check_tree": [
         {
           "proof_attempts": {
             "Z3": {
               "result": "Valid",
               "steps": 1,
-              "time": 9.37500000000000E-02
+              "time": 0
             }
           },
           "transformations": {
@@ -371,21 +587,20 @@
         }
       ],
       "col": 8,
-      "entity": 2,
+      "entity": 4,
       "file": "caelus_safety_gate.ads",
       "how_proved": "prover",
-      "line": 31,
+      "line": 49,
       "message": {
         "text": "postcondition proved"
       },
-      "msg_id": 12,
       "rule": "VC_POSTCONDITION",
       "severity": "info",
       "stats": {
         "Z3": {
           "count": 1,
           "max_steps": 1,
-          "max_time": 9.37500000000000E-02
+          "max_time": 0.00000000000000E+00
         }
       },
       "unproved_status": {
@@ -395,19 +610,19 @@
     {
       "check_col": 8,
       "check_file": "caelus_safety_gate.ads",
-      "check_line": 50,
+      "check_line": 79,
       "check_tree": [
         {
           "proof_attempts": {
             "CVC5": {
               "result": "Valid",
               "steps": 1,
-              "time": 4.68750000000000E-02
+              "time": 0
             },
             "Z3": {
               "result": "Timeout",
               "steps": 1,
-              "time": 5
+              "time": 0
             }
           },
           "transformations": {
@@ -418,1110 +633,17 @@
       "entity": 1,
       "file": "caelus_safety_gate.ads",
       "how_proved": "prover",
-      "line": 50,
+      "line": 79,
       "message": {
         "text": "postcondition proved"
       },
-      "msg_id": 13,
       "rule": "VC_POSTCONDITION",
       "severity": "info",
       "stats": {
         "CVC5": {
           "count": 1,
           "max_steps": 1,
-          "max_time": 4.68750000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 28,
-      "check_file": "caelus_safety_gate.adb",
-      "check_line": 55,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 1.56250000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 28,
-      "entity": 3,
-      "file": "caelus_safety_gate.adb",
-      "how_proved": "prover",
-      "line": 55,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 14,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 1.56250000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 41,
-      "check_file": "caelus_safety_gate.adb",
-      "check_line": 55,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 3.12500000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 41,
-      "entity": 3,
-      "file": "caelus_safety_gate.adb",
-      "how_proved": "prover",
-      "line": 55,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 15,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 3.12500000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 28,
-      "check_file": "caelus_safety_gate.adb",
-      "check_line": 56,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 1.56250000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 28,
-      "entity": 3,
-      "file": "caelus_safety_gate.adb",
-      "how_proved": "prover",
-      "line": 56,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 16,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 1.56250000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 39,
-      "check_file": "caelus_safety_gate.adb",
-      "check_line": 56,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 3.12500000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 39,
-      "entity": 3,
-      "file": "caelus_safety_gate.adb",
-      "how_proved": "prover",
-      "line": 56,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 17,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 3.12500000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 28,
-      "check_file": "caelus_safety_gate.adb",
-      "check_line": 57,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 1.56250000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 28,
-      "entity": 3,
-      "file": "caelus_safety_gate.adb",
-      "how_proved": "prover",
-      "line": 57,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 18,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 1.56250000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 38,
-      "check_file": "caelus_safety_gate.adb",
-      "check_line": 57,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 3.12500000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 38,
-      "entity": 3,
-      "file": "caelus_safety_gate.adb",
-      "how_proved": "prover",
-      "line": 57,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 19,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 3.12500000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 28,
-      "check_file": "caelus_safety_gate.adb",
-      "check_line": 58,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 4.68750000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 28,
-      "entity": 3,
-      "file": "caelus_safety_gate.adb",
-      "how_proved": "prover",
-      "line": 58,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 20,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 4.68750000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 37,
-      "check_file": "caelus_safety_gate.adb",
-      "check_line": 58,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 1.56250000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 37,
-      "entity": 3,
-      "file": "caelus_safety_gate.adb",
-      "how_proved": "prover",
-      "line": 58,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 21,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 1.56250000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 28,
-      "check_file": "caelus_safety_gate.adb",
-      "check_line": 59,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 1.56250000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 28,
-      "entity": 3,
-      "file": "caelus_safety_gate.adb",
-      "how_proved": "prover",
-      "line": 59,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 22,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 1.56250000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 35,
-      "check_file": "caelus_safety_gate.adb",
-      "check_line": 59,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 1.56250000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 35,
-      "entity": 3,
-      "file": "caelus_safety_gate.adb",
-      "how_proved": "prover",
-      "line": 59,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 23,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 1.56250000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 28,
-      "check_file": "caelus_safety_gate.adb",
-      "check_line": 60,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 1.56250000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 28,
-      "entity": 3,
-      "file": "caelus_safety_gate.adb",
-      "how_proved": "prover",
-      "line": 60,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 24,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 1.56250000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 34,
-      "check_file": "caelus_safety_gate.adb",
-      "check_line": 60,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 1.56250000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 34,
-      "entity": 3,
-      "file": "caelus_safety_gate.adb",
-      "how_proved": "prover",
-      "line": 60,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 25,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 1.56250000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 27,
-      "check_file": "caelus_safety_gate.adb",
-      "check_line": 61,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 6.25000000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 27,
-      "entity": 3,
-      "file": "caelus_safety_gate.adb",
-      "how_proved": "prover",
-      "line": 61,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 26,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 6.25000000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 36,
-      "check_file": "caelus_safety_gate.adb",
-      "check_line": 64,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 1.56250000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 36,
-      "entity": 3,
-      "file": "caelus_safety_gate.adb",
-      "how_proved": "prover",
-      "line": 64,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 27,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 1.56250000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 38,
-      "check_file": "caelus_safety_gate.ads",
-      "check_line": 66,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 3.12500000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 38,
-      "entity": 3,
-      "file": "caelus_safety_gate.ads",
-      "how_proved": "prover",
-      "line": 66,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 28,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 3.12500000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 51,
-      "check_file": "caelus_safety_gate.ads",
-      "check_line": 66,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 1.56250000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 51,
-      "entity": 3,
-      "file": "caelus_safety_gate.ads",
-      "how_proved": "prover",
-      "line": 66,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 29,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 1.56250000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 40,
-      "check_file": "caelus_safety_gate.ads",
-      "check_line": 67,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 6.25000000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 40,
-      "entity": 3,
-      "file": "caelus_safety_gate.ads",
-      "how_proved": "prover",
-      "line": 67,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 30,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 6.25000000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 51,
-      "check_file": "caelus_safety_gate.ads",
-      "check_line": 67,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 1.56250000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 51,
-      "entity": 3,
-      "file": "caelus_safety_gate.ads",
-      "how_proved": "prover",
-      "line": 67,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 31,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 1.56250000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 40,
-      "check_file": "caelus_safety_gate.ads",
-      "check_line": 68,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 4.68750000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 40,
-      "entity": 3,
-      "file": "caelus_safety_gate.ads",
-      "how_proved": "prover",
-      "line": 68,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 32,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 4.68750000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 50,
-      "check_file": "caelus_safety_gate.ads",
-      "check_line": 68,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 4.68750000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 50,
-      "entity": 3,
-      "file": "caelus_safety_gate.ads",
-      "how_proved": "prover",
-      "line": 68,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 33,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 4.68750000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 40,
-      "check_file": "caelus_safety_gate.ads",
-      "check_line": 69,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 3.12500000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 40,
-      "entity": 3,
-      "file": "caelus_safety_gate.ads",
-      "how_proved": "prover",
-      "line": 69,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 34,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 3.12500000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 49,
-      "check_file": "caelus_safety_gate.ads",
-      "check_line": 69,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 3.12500000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 49,
-      "entity": 3,
-      "file": "caelus_safety_gate.ads",
-      "how_proved": "prover",
-      "line": 69,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 35,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 3.12500000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 40,
-      "check_file": "caelus_safety_gate.ads",
-      "check_line": 70,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 4.68750000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 40,
-      "entity": 3,
-      "file": "caelus_safety_gate.ads",
-      "how_proved": "prover",
-      "line": 70,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 36,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 4.68750000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 47,
-      "check_file": "caelus_safety_gate.ads",
-      "check_line": 70,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 3.12500000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 47,
-      "entity": 3,
-      "file": "caelus_safety_gate.ads",
-      "how_proved": "prover",
-      "line": 70,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 37,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 3.12500000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 40,
-      "check_file": "caelus_safety_gate.ads",
-      "check_line": 71,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 1.56250000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 40,
-      "entity": 3,
-      "file": "caelus_safety_gate.ads",
-      "how_proved": "prover",
-      "line": 71,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 38,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 1.56250000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 46,
-      "check_file": "caelus_safety_gate.ads",
-      "check_line": 71,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 3.12500000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 46,
-      "entity": 3,
-      "file": "caelus_safety_gate.ads",
-      "how_proved": "prover",
-      "line": 71,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 39,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 3.12500000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 59,
-      "check_file": "caelus_safety_gate.ads",
-      "check_line": 71,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 3.12500000000000E-02
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 59,
-      "entity": 3,
-      "file": "caelus_safety_gate.ads",
-      "how_proved": "prover",
-      "line": 71,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 40,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 3.12500000000000E-02
-        }
-      },
-      "unproved_status": {
-        "status": "unknown"
-      }
-    },
-    {
-      "check_col": 38,
-      "check_file": "caelus_safety_gate.ads",
-      "check_line": 72,
-      "check_tree": [
-        {
-          "proof_attempts": {
-            "Z3": {
-              "result": "Valid",
-              "steps": 1,
-              "time": 1.00000000000000E-06
-            }
-          },
-          "transformations": {
-          }
-        }
-      ],
-      "col": 38,
-      "entity": 3,
-      "file": "caelus_safety_gate.ads",
-      "how_proved": "prover",
-      "line": 72,
-      "message": {
-        "text": "division check proved"
-      },
-      "msg_id": 41,
-      "rule": "VC_DIVISION_CHECK",
-      "severity": "info",
-      "stats": {
-        "Z3": {
-          "count": 1,
-          "max_steps": 1,
-          "max_time": 9.99999997475243E-07
+          "max_time": 0.00000000000000E+00
         }
       },
       "unproved_status": {
@@ -1531,19 +653,1202 @@
     {
       "check_col": 8,
       "check_file": "caelus_safety_gate.ads",
-      "check_line": 63,
+      "check_line": 101,
       "check_tree": [
         {
           "proof_attempts": {
             "CVC5": {
               "result": "Valid",
               "steps": 1,
-              "time": 6.25000000000000E-02
+              "time": 0
             },
             "Z3": {
               "result": "Timeout",
               "steps": 1,
-              "time": 5
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 8,
+      "entity": 6,
+      "file": "caelus_safety_gate.ads",
+      "how_proved": "prover",
+      "line": 101,
+      "message": {
+        "text": "postcondition proved"
+      },
+      "rule": "VC_POSTCONDITION",
+      "severity": "info",
+      "stats": {
+        "CVC5": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 28,
+      "check_file": "caelus_safety_gate.adb",
+      "check_line": 78,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 28,
+      "entity": 2,
+      "file": "caelus_safety_gate.adb",
+      "how_proved": "prover",
+      "line": 78,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 41,
+      "check_file": "caelus_safety_gate.adb",
+      "check_line": 78,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 41,
+      "entity": 2,
+      "file": "caelus_safety_gate.adb",
+      "how_proved": "prover",
+      "line": 78,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 28,
+      "check_file": "caelus_safety_gate.adb",
+      "check_line": 79,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 28,
+      "entity": 2,
+      "file": "caelus_safety_gate.adb",
+      "how_proved": "prover",
+      "line": 79,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 39,
+      "check_file": "caelus_safety_gate.adb",
+      "check_line": 79,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 39,
+      "entity": 2,
+      "file": "caelus_safety_gate.adb",
+      "how_proved": "prover",
+      "line": 79,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 28,
+      "check_file": "caelus_safety_gate.adb",
+      "check_line": 80,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 28,
+      "entity": 2,
+      "file": "caelus_safety_gate.adb",
+      "how_proved": "prover",
+      "line": 80,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 38,
+      "check_file": "caelus_safety_gate.adb",
+      "check_line": 80,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 38,
+      "entity": 2,
+      "file": "caelus_safety_gate.adb",
+      "how_proved": "prover",
+      "line": 80,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 28,
+      "check_file": "caelus_safety_gate.adb",
+      "check_line": 81,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 28,
+      "entity": 2,
+      "file": "caelus_safety_gate.adb",
+      "how_proved": "prover",
+      "line": 81,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 37,
+      "check_file": "caelus_safety_gate.adb",
+      "check_line": 81,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 37,
+      "entity": 2,
+      "file": "caelus_safety_gate.adb",
+      "how_proved": "prover",
+      "line": 81,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 28,
+      "check_file": "caelus_safety_gate.adb",
+      "check_line": 82,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 28,
+      "entity": 2,
+      "file": "caelus_safety_gate.adb",
+      "how_proved": "prover",
+      "line": 82,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 35,
+      "check_file": "caelus_safety_gate.adb",
+      "check_line": 82,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 35,
+      "entity": 2,
+      "file": "caelus_safety_gate.adb",
+      "how_proved": "prover",
+      "line": 82,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 28,
+      "check_file": "caelus_safety_gate.adb",
+      "check_line": 83,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 28,
+      "entity": 2,
+      "file": "caelus_safety_gate.adb",
+      "how_proved": "prover",
+      "line": 83,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 34,
+      "check_file": "caelus_safety_gate.adb",
+      "check_line": 83,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 34,
+      "entity": 2,
+      "file": "caelus_safety_gate.adb",
+      "how_proved": "prover",
+      "line": 83,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 27,
+      "check_file": "caelus_safety_gate.adb",
+      "check_line": 84,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 27,
+      "entity": 2,
+      "file": "caelus_safety_gate.adb",
+      "how_proved": "prover",
+      "line": 84,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 36,
+      "check_file": "caelus_safety_gate.adb",
+      "check_line": 87,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 36,
+      "entity": 2,
+      "file": "caelus_safety_gate.adb",
+      "how_proved": "prover",
+      "line": 87,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 38,
+      "check_file": "caelus_safety_gate.ads",
+      "check_line": 118,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 38,
+      "entity": 2,
+      "file": "caelus_safety_gate.ads",
+      "how_proved": "prover",
+      "line": 118,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 51,
+      "check_file": "caelus_safety_gate.ads",
+      "check_line": 118,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 51,
+      "entity": 2,
+      "file": "caelus_safety_gate.ads",
+      "how_proved": "prover",
+      "line": 118,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 40,
+      "check_file": "caelus_safety_gate.ads",
+      "check_line": 119,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 40,
+      "entity": 2,
+      "file": "caelus_safety_gate.ads",
+      "how_proved": "prover",
+      "line": 119,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 51,
+      "check_file": "caelus_safety_gate.ads",
+      "check_line": 119,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 51,
+      "entity": 2,
+      "file": "caelus_safety_gate.ads",
+      "how_proved": "prover",
+      "line": 119,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 40,
+      "check_file": "caelus_safety_gate.ads",
+      "check_line": 120,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 40,
+      "entity": 2,
+      "file": "caelus_safety_gate.ads",
+      "how_proved": "prover",
+      "line": 120,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 50,
+      "check_file": "caelus_safety_gate.ads",
+      "check_line": 120,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 50,
+      "entity": 2,
+      "file": "caelus_safety_gate.ads",
+      "how_proved": "prover",
+      "line": 120,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 40,
+      "check_file": "caelus_safety_gate.ads",
+      "check_line": 121,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 40,
+      "entity": 2,
+      "file": "caelus_safety_gate.ads",
+      "how_proved": "prover",
+      "line": 121,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 49,
+      "check_file": "caelus_safety_gate.ads",
+      "check_line": 121,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 49,
+      "entity": 2,
+      "file": "caelus_safety_gate.ads",
+      "how_proved": "prover",
+      "line": 121,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 40,
+      "check_file": "caelus_safety_gate.ads",
+      "check_line": 122,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 40,
+      "entity": 2,
+      "file": "caelus_safety_gate.ads",
+      "how_proved": "prover",
+      "line": 122,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 47,
+      "check_file": "caelus_safety_gate.ads",
+      "check_line": 122,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 47,
+      "entity": 2,
+      "file": "caelus_safety_gate.ads",
+      "how_proved": "prover",
+      "line": 122,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 40,
+      "check_file": "caelus_safety_gate.ads",
+      "check_line": 123,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 40,
+      "entity": 2,
+      "file": "caelus_safety_gate.ads",
+      "how_proved": "prover",
+      "line": 123,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 46,
+      "check_file": "caelus_safety_gate.ads",
+      "check_line": 123,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 46,
+      "entity": 2,
+      "file": "caelus_safety_gate.ads",
+      "how_proved": "prover",
+      "line": 123,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 59,
+      "check_file": "caelus_safety_gate.ads",
+      "check_line": 123,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 59,
+      "entity": 2,
+      "file": "caelus_safety_gate.ads",
+      "how_proved": "prover",
+      "line": 123,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 38,
+      "check_file": "caelus_safety_gate.ads",
+      "check_line": 124,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 38,
+      "entity": 2,
+      "file": "caelus_safety_gate.ads",
+      "how_proved": "prover",
+      "line": 124,
+      "message": {
+        "text": "division check proved"
+      },
+      "rule": "VC_DIVISION_CHECK",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 8,
+      "check_file": "caelus_safety_gate.ads",
+      "check_line": 115,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "CVC5": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            },
+            "Z3": {
+              "result": "Timeout",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 8,
+      "entity": 2,
+      "file": "caelus_safety_gate.ads",
+      "how_proved": "prover",
+      "line": 115,
+      "message": {
+        "text": "postcondition proved"
+      },
+      "rule": "VC_POSTCONDITION",
+      "severity": "info",
+      "stats": {
+        "CVC5": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 8,
+      "check_file": "caelus_safety_gate.ads",
+      "check_line": 143,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 8,
+      "entity": 5,
+      "file": "caelus_safety_gate.ads",
+      "how_proved": "prover",
+      "line": 143,
+      "message": {
+        "text": "postcondition proved"
+      },
+      "rule": "VC_POSTCONDITION",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 8,
+      "check_file": "caelus_safety_gate.ads",
+      "check_line": 173,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
             }
           },
           "transformations": {
@@ -1554,18 +1859,55 @@
       "entity": 3,
       "file": "caelus_safety_gate.ads",
       "how_proved": "prover",
-      "line": 63,
+      "line": 173,
       "message": {
         "text": "postcondition proved"
       },
-      "msg_id": 42,
       "rule": "VC_POSTCONDITION",
       "severity": "info",
       "stats": {
-        "CVC5": {
+        "Z3": {
           "count": 1,
           "max_steps": 1,
-          "max_time": 6.25000000000000E-02
+          "max_time": 0.00000000000000E+00
+        }
+      },
+      "unproved_status": {
+        "status": "unknown"
+      }
+    },
+    {
+      "check_col": 8,
+      "check_file": "caelus_safety_gate.ads",
+      "check_line": 197,
+      "check_tree": [
+        {
+          "proof_attempts": {
+            "Z3": {
+              "result": "Valid",
+              "steps": 1,
+              "time": 0
+            }
+          },
+          "transformations": {
+          }
+        }
+      ],
+      "col": 8,
+      "entity": 7,
+      "file": "caelus_safety_gate.ads",
+      "how_proved": "prover",
+      "line": 197,
+      "message": {
+        "text": "postcondition proved"
+      },
+      "rule": "VC_POSTCONDITION",
+      "severity": "info",
+      "stats": {
+        "Z3": {
+          "count": 1,
+          "max_steps": 1,
+          "max_time": 0.00000000000000E+00
         }
       },
       "unproved_status": {
@@ -1581,90 +1923,85 @@
     " 1": "all",
     " 2": "all",
     " 3": "all",
-    " 4": "all"
+    " 4": "all",
+    " 5": "all",
+    " 6": "all",
+    " 7": "all",
+    " 8": "all"
   },
   "stop_reason": "STOP_REASON_NONE",
   "timings": {
     " 1": {
-      "gnat2why.vc_generation": 6.87379017472267E-02,
-      "gnatwhy3.init": 1.26466703414917E+00,
-      "gnatwhy3.register_vcs": 1.31540000438690E-02,
-      "gnatwhy3.run_vcs": 0.00000000000000E+00,
-      "gnatwhy3.save_session": 0.00000000000000E+00,
-      "gnatwhy3.schedule_vcs": 4.70269992947578E-02,
-      "gnatwhy3.transformations.counterexamples_dependent_intros": 1.63039993494749E-02,
-      "gnatwhy3.transformations.detect_polymorphism": 0.00000000000000E+00,
-      "gnatwhy3.transformations.discriminate_if_poly": 0.00000000000000E+00,
-      "gnatwhy3.transformations.eliminate_algebraic_if_poly": 0.00000000000000E+00,
-      "gnatwhy3.transformations.eliminate_builtin": 2.16129980981350E-02,
-      "gnatwhy3.transformations.eliminate_definition_conditionally": 0.00000000000000E+00,
-      "gnatwhy3.transformations.eliminate_epsilon": 0.00000000000000E+00,
-      "gnatwhy3.transformations.eliminate_gnatprove_guard_epsilon": 0.00000000000000E+00,
-      "gnatwhy3.transformations.eliminate_inductive": 0.00000000000000E+00,
-      "gnatwhy3.transformations.eliminate_literal": 0.00000000000000E+00,
-      "gnatwhy3.transformations.eliminate_projections_sums": 0.00000000000000E+00,
-      "gnatwhy3.transformations.encoding_smt_if_poly": 0.00000000000000E+00,
-      "gnatwhy3.transformations.inline_trivial": 2.67069991677999E-02,
-      "gnatwhy3.transformations.introduce_premises": 0.00000000000000E+00,
-      "gnatwhy3.transformations.remove_unused": 1.41499901656061E-03,
-      "gnatwhy3.transformations.simplify_formula": 0.00000000000000E+00,
-      "gnatwhy3.transformations.split_goal_wp_conj": 1.17009989917278E-02
-    },
-    " 2": {
-      "gnat2why.vc_generation": 4.76570008322597E-03,
-      "gnatwhy3.init": 1.84147000312805E+00,
+      "gnat2why.vc_generation": 1.25746009871364E-02,
+      "gnatwhy3.init": 6.82860970497131E-01,
       "gnatwhy3.register_vcs": 0.00000000000000E+00,
       "gnatwhy3.run_vcs": 0.00000000000000E+00,
       "gnatwhy3.save_session": 0.00000000000000E+00,
-      "gnatwhy3.schedule_vcs": 2.22909990698099E-02,
-      "gnatwhy3.transformations.detect_polymorphism": 0.00000000000000E+00,
-      "gnatwhy3.transformations.discriminate_if_poly": 0.00000000000000E+00,
-      "gnatwhy3.transformations.eliminate_algebraic_if_poly": 0.00000000000000E+00,
-      "gnatwhy3.transformations.eliminate_builtin": 0.00000000000000E+00,
-      "gnatwhy3.transformations.eliminate_epsilon": 0.00000000000000E+00,
-      "gnatwhy3.transformations.eliminate_gnatprove_guard_epsilon": 0.00000000000000E+00,
-      "gnatwhy3.transformations.eliminate_inductive": 0.00000000000000E+00,
-      "gnatwhy3.transformations.eliminate_literal": 9.98000032268465E-04,
-      "gnatwhy3.transformations.encoding_smt_if_poly": 0.00000000000000E+00,
-      "gnatwhy3.transformations.inline_trivial": 2.29600002057850E-03,
-      "gnatwhy3.transformations.introduce_premises": 4.50500007718801E-03,
-      "gnatwhy3.transformations.remove_unused": 9.95000009424984E-04,
-      "gnatwhy3.transformations.simplify_formula": 3.09989991365001E-05,
+      "gnatwhy3.schedule_vcs": 0.00000000000000E+00,
       "gnatwhy3.transformations.split_goal_wp_conj": 0.00000000000000E+00
     },
-    " 3": {
-      "gnat2why.vc_generation": 1.55418999493122E-02,
-      "gnatwhy3.init": 1.26179504394531E+00,
-      "gnatwhy3.register_vcs": 2.01000005006790E-01,
+    " 2": {
+      "gnat2why.vc_generation": 1.33280996233225E-02,
+      "gnatwhy3.init": 7.00695991516113E-01,
+      "gnatwhy3.register_vcs": 0.00000000000000E+00,
       "gnatwhy3.run_vcs": 0.00000000000000E+00,
       "gnatwhy3.save_session": 1.56209990382195E-02,
-      "gnatwhy3.schedule_vcs": 9.44553971290588E-01,
-      "gnatwhy3.transformations.counterexamples_dependent_intros": 0.00000000000000E+00,
-      "gnatwhy3.transformations.detect_polymorphism": 5.47000020742416E-03,
-      "gnatwhy3.transformations.discriminate_if_poly": 0.00000000000000E+00,
-      "gnatwhy3.transformations.eliminate_algebraic_if_poly": 6.77390024065971E-02,
-      "gnatwhy3.transformations.eliminate_builtin": 1.89689993858337E-02,
-      "gnatwhy3.transformations.eliminate_definition_conditionally": 9.97000024653971E-04,
-      "gnatwhy3.transformations.eliminate_epsilon": 4.96300011873245E-02,
-      "gnatwhy3.transformations.eliminate_gnatprove_guard_epsilon": 6.98499893769622E-03,
-      "gnatwhy3.transformations.eliminate_inductive": 2.69189998507500E-02,
-      "gnatwhy3.transformations.eliminate_literal": 5.51299890503287E-03,
-      "gnatwhy3.transformations.eliminate_projections_sums": 9.97000024653971E-04,
-      "gnatwhy3.transformations.encoding_smt_if_poly": 0.00000000000000E+00,
-      "gnatwhy3.transformations.inline_trivial": 3.52952003479004E-01,
-      "gnatwhy3.transformations.introduce_premises": 4.22890000045300E-02,
-      "gnatwhy3.transformations.remove_unused": 1.24944001436234E-01,
-      "gnatwhy3.transformations.simplify_formula": 3.10609992593527E-02,
-      "gnatwhy3.transformations.split_goal_wp_conj": 1.00069001317024E-01
+      "gnatwhy3.schedule_vcs": 0.00000000000000E+00,
+      "gnatwhy3.transformations.split_goal_wp_conj": 3.12430001795292E-02
+    },
+    " 3": {
+      "gnat2why.vc_generation": 1.51968002319336E-02,
+      "gnatwhy3.init": 6.86913013458252E-01,
+      "gnatwhy3.register_vcs": 0.00000000000000E+00,
+      "gnatwhy3.run_vcs": 0.00000000000000E+00,
+      "gnatwhy3.save_session": 1.56159987673163E-02,
+      "gnatwhy3.schedule_vcs": 0.00000000000000E+00,
+      "gnatwhy3.transformations.split_goal_wp_conj": 0.00000000000000E+00
+    },
+    " 4": {
+      "gnat2why.vc_generation": 1.12638985738158E-02,
+      "gnatwhy3.init": 1.00340998172760E+00,
+      "gnatwhy3.register_vcs": 0.00000000000000E+00,
+      "gnatwhy3.run_vcs": 0.00000000000000E+00,
+      "gnatwhy3.save_session": 0.00000000000000E+00,
+      "gnatwhy3.schedule_vcs": 0.00000000000000E+00,
+      "gnatwhy3.transformations.split_goal_wp_conj": 0.00000000000000E+00
+    },
+    " 5": {
+      "gnat2why.vc_generation": 1.33950002491474E-02,
+      "gnatwhy3.init": 6.43757998943329E-01,
+      "gnatwhy3.register_vcs": 0.00000000000000E+00,
+      "gnatwhy3.run_vcs": 0.00000000000000E+00,
+      "gnatwhy3.save_session": 0.00000000000000E+00,
+      "gnatwhy3.schedule_vcs": 0.00000000000000E+00,
+      "gnatwhy3.transformations.split_goal_wp_conj": 4.98200021684170E-03
+    },
+    " 6": {
+      "gnat2why.vc_generation": 1.28054004162550E-02,
+      "gnatwhy3.init": 8.34024012088776E-01,
+      "gnatwhy3.register_vcs": 0.00000000000000E+00,
+      "gnatwhy3.run_vcs": 0.00000000000000E+00,
+      "gnatwhy3.save_session": 0.00000000000000E+00,
+      "gnatwhy3.schedule_vcs": 0.00000000000000E+00,
+      "gnatwhy3.transformations.split_goal_wp_conj": 1.56239988282323E-02
+    },
+    " 7": {
+      "gnat2why.vc_generation": 1.39584001153708E-02,
+      "gnatwhy3.init": 6.72049999237061E-01,
+      "gnatwhy3.register_vcs": 0.00000000000000E+00,
+      "gnatwhy3.run_vcs": 0.00000000000000E+00,
+      "gnatwhy3.save_session": 0.00000000000000E+00,
+      "gnatwhy3.schedule_vcs": 0.00000000000000E+00,
+      "gnatwhy3.transformations.split_goal_wp_conj": 1.56670007854700E-02
     },
     "global": {
-      "flow analysis": 6.37969980016351E-03,
-      "globals (advanced)": 2.54985000938177E-02,
-      "globals (basic)": 6.04797780513763E-01,
-      "init_why_sections": 1.33530003950000E-03,
-      "marking": 1.70469994191080E-03,
-      "properties (advanced)": 1.06599996797740E-04,
-      "translation of standard": 4.86959982663393E-03
+      "flow analysis": 1.47564001381397E-02,
+      "globals (advanced)": 2.83161997795105E-02,
+      "globals (basic)": 4.23611998558044E-02,
+      "init_why_sections": 1.75809999927878E-03,
+      "marking": 2.54460005089641E-03,
+      "properties (advanced)": 1.00199998996686E-04,
+      "translation of standard": 4.23080008476973E-03
     }
   },
   "warn_error": [
@@ -1674,7 +2011,7 @@
       "col": 29,
       "file": "caelus_safety_gate.ads",
       "how_proved": "trivial",
-      "line": 35,
+      "line": 53,
       "message": {
         "text": "possible reassociation due to missing parentheses [operator-reassociation]"
       },
@@ -1691,7 +2028,7 @@
       "col": 29,
       "file": "caelus_safety_gate.ads",
       "how_proved": "trivial",
-      "line": 36,
+      "line": 54,
       "message": {
         "text": "possible reassociation due to missing parentheses [operator-reassociation]"
       },
@@ -1708,7 +2045,7 @@
       "col": 22,
       "file": "caelus_safety_gate.ads",
       "how_proved": "trivial",
-      "line": 67,
+      "line": 119,
       "message": {
         "text": "possible reassociation due to missing parentheses [operator-reassociation]"
       },
@@ -1725,7 +2062,7 @@
       "col": 22,
       "file": "caelus_safety_gate.ads",
       "how_proved": "trivial",
-      "line": 68,
+      "line": 120,
       "message": {
         "text": "possible reassociation due to missing parentheses [operator-reassociation]"
       },
@@ -1742,7 +2079,7 @@
       "col": 22,
       "file": "caelus_safety_gate.ads",
       "how_proved": "trivial",
-      "line": 69,
+      "line": 121,
       "message": {
         "text": "possible reassociation due to missing parentheses [operator-reassociation]"
       },
@@ -1759,7 +2096,7 @@
       "col": 22,
       "file": "caelus_safety_gate.ads",
       "how_proved": "trivial",
-      "line": 70,
+      "line": 122,
       "message": {
         "text": "possible reassociation due to missing parentheses [operator-reassociation]"
       },
@@ -1810,7 +2147,7 @@
       "col": 30,
       "file": "caelus_safety_gate.adb",
       "how_proved": "trivial",
-      "line": 63,
+      "line": 86,
       "message": {
         "text": "possible reassociation due to missing parentheses [operator-reassociation]"
       },
@@ -1827,7 +2164,7 @@
       "col": 39,
       "file": "caelus_safety_gate.adb",
       "how_proved": "trivial",
-      "line": 63,
+      "line": 86,
       "message": {
         "text": "possible reassociation due to missing parentheses [operator-reassociation]"
       },
@@ -1844,7 +2181,7 @@
       "col": 48,
       "file": "caelus_safety_gate.adb",
       "how_proved": "trivial",
-      "line": 63,
+      "line": 86,
       "message": {
         "text": "possible reassociation due to missing parentheses [operator-reassociation]"
       },
@@ -1861,7 +2198,7 @@
       "col": 57,
       "file": "caelus_safety_gate.adb",
       "how_proved": "trivial",
-      "line": 63,
+      "line": 86,
       "message": {
         "text": "possible reassociation due to missing parentheses [operator-reassociation]"
       },

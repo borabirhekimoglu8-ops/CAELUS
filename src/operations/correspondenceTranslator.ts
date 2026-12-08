@@ -14,6 +14,7 @@ import { expandMaritimeSynonyms, tokenizeMaritimeText } from '../ai/localBrowser
 import { CAELUS_DAEMON_ORIGIN, resolveDaemonAuthHeaders } from '../core/daemonBridgeClient';
 import { carbonDaemonStore } from '../modules/carbonDaemonStore';
 import { sha256HexSync } from '../core/provenance';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 export type CorrespondenceLang = 'en' | 'el' | 'fr';
 
@@ -26,8 +27,16 @@ export type CorrespondenceEngineUsed =
 
 export interface CorrespondenceActionItem {
   id: string;
-  priority: 'Kritik' | 'Yüksek' | 'Normal';
-  category: 'Hukuki / Sözleşme' | 'Liman & Gümrük' | 'Klas & Emniyet' | 'Finans / Tarife';
+  priority: 'Critical' | 'High' | 'Normal' | 'Kritik' | 'Yüksek';
+  category:
+    | 'Legal / Contract'
+    | 'Port & Customs'
+    | 'Class & Safety'
+    | 'Finance / Tariff'
+    | 'Hukuki / Sözleşme'
+    | 'Liman & Gümrük'
+    | 'Klas & Emniyet'
+    | 'Finans / Tarife';
   deadlineTr: string;
   actionTr: string;
   ownerRoleTr: string;
@@ -60,10 +69,19 @@ export interface SampleMaritimeEmail {
   rawContent: string;
 }
 
-export const SAMPLE_MARITIME_EMAILS: readonly SampleMaritimeEmail[] = [
+const RAW_SAMPLE_MARITIME_EMAILS: ReadonlyArray<{
+  id: string;
+  label: { tr: string; en: string };
+  lang: CorrespondenceLang;
+  filename: string;
+  rawContent: string;
+}> = [
   {
     id: 'sample-el-samos',
-    labelTr: 'Yunanca • Samos Liman Başkanlığı (EL)',
+    label: {
+      tr: 'Yunanca • Samos Liman Başkanlığı (EL)',
+      en: 'Greek • Samos Port Authority (EL)',
+    },
     lang: 'el',
     filename: 'samos_port_authority_berth_notice.eml',
     rawContent:
@@ -76,7 +94,10 @@ export const SAMPLE_MARITIME_EMAILS: readonly SampleMaritimeEmail[] = [
   },
   {
     id: 'sample-en-class',
-    labelTr: 'İngilizce • DNV / Klas Sörvey Bildirimi (EN)',
+    label: {
+      tr: 'İngilizce • DNV / Klas Sörvey Bildirimi (EN)',
+      en: 'English • DNV / Class Survey Notice (EN)',
+    },
     lang: 'en',
     filename: 'dnv_hsc_annual_survey_notice.eml',
     rawContent:
@@ -89,7 +110,10 @@ export const SAMPLE_MARITIME_EMAILS: readonly SampleMaritimeEmail[] = [
   },
   {
     id: 'sample-fr-bv',
-    labelTr: 'Fransızca • Bureau Veritas / Acente Sözleşmesi (FR)',
+    label: {
+      tr: 'Fransızca • Bureau Veritas / Acente Sözleşmesi (FR)',
+      en: 'French • Bureau Veritas / Agency Compliance Notice (FR)',
+    },
     lang: 'fr',
     filename: 'bv_maritime_agency_compliance.eml',
     rawContent:
@@ -102,23 +126,35 @@ export const SAMPLE_MARITIME_EMAILS: readonly SampleMaritimeEmail[] = [
   },
 ];
 
-const MARITIME_GLOSSARY_TR: ReadonlyArray<{ pattern: RegExp; termTr: string }> = [
-  { pattern: /\b(laytime|staries|επισταλ)/i, termTr: 'Laytime / Yükleme-Boşaltma Süresi' },
-  { pattern: /\b(demurrage|surestaries|sürastarya)/i, termTr: 'Demurrage / Sürastarya' },
-  { pattern: /\b(notice of readiness|\bnor\b)/i, termTr: 'Hazırlık İhbarı (NOR)' },
-  { pattern: /\b(statement of facts|\bsof\b)/i, termTr: 'Olaylar Tutanağı (SOF)' },
-  { pattern: /\b(berth|quay|πρυμνοδέτησ|ελλιμενισμ|quai|poste)\b/i, termTr: 'Rıhtım / Yanaşma Yeri' },
-  { pattern: /\b(e-?manifest|manifeste|καταλόγου επιβατών|manifesto)\b/i, termTr: 'Elektronik Yolcu/Yük Manifestosu' },
-  { pattern: /\b(schengen|biometric|βιομετρικ|biométr)/i, termTr: 'Schengen Biyometrik Sınır Kontrolü' },
-  { pattern: /\b(solas|hsc|ism|isps)\b/i, termTr: 'SOLAS / HSC Emniyet Kodu' },
-  { pattern: /\b(dry-?dock|carénage|δεξαμενισμ|havuzlama)\b/i, termTr: 'Havuzlama & Karina Bakımı' },
-  { pattern: /\b(waterjet|kamewa|su jeti|propulsion)\b/i, termTr: 'Su Jeti / Sevk Sistemi' },
-  { pattern: /\b(blue card|p&i|liability|assurance|ασφαλιστ)\b/i, termTr: 'P&I Mavi Kart / Mali Mesuliyet Sigortası' },
-  { pattern: /\b(mgo|bunker|bdn|soufre|sulfur|0\.1%|ets|carbon|émissions|cii)\b/i, termTr: 'Yakıt (MGO %0.1) & Karbon Uyumu' },
-  { pattern: /\b(mes|evacuation|sauvetage|liferaft|can salı)\b/i, termTr: 'Deniz Tahliye Sistemi (MES)' },
-  { pattern: /\b(sanctions|ofac|dark fleet|spoofing|ais)\b/i, termTr: 'Yaptırım & AIS Uyum Denetimi' },
-  { pattern: /\b(draft|draught|ukc|tirant|βύθισμα|su çekimi)\b/i, termTr: 'Su Çekimi & Karina Altı Emniyeti' },
-  { pattern: /\b(protest|dispute|claim|réserve|suspension|çatışma|itiraz)\b/i, termTr: 'Hukuki İhtirazi Kayıt / İtiraz' },
+export const SAMPLE_MARITIME_EMAILS: readonly SampleMaritimeEmail[] = RAW_SAMPLE_MARITIME_EMAILS.map(
+  (s) => ({
+    id: s.id,
+    get labelTr(): string {
+      return pickLocaleText(s.label);
+    },
+    lang: s.lang,
+    filename: s.filename,
+    rawContent: s.rawContent,
+  })
+);
+
+const MARITIME_GLOSSARY: ReadonlyArray<{ pattern: RegExp; term: { tr: string; en: string } }> = [
+  { pattern: /\b(laytime|staries|επισταλ)/i, term: { tr: 'Laytime / Yükleme-Boşaltma Süresi', en: 'Laytime' } },
+  { pattern: /\b(demurrage|surestaries|sürastarya)/i, term: { tr: 'Demurrage / Sürastarya', en: 'Demurrage' } },
+  { pattern: /\b(notice of readiness|\bnor\b)/i, term: { tr: 'Hazırlık İhbarı (NOR)', en: 'Notice of Readiness (NOR)' } },
+  { pattern: /\b(statement of facts|\bsof\b)/i, term: { tr: 'Olaylar Tutanağı (SOF)', en: 'Statement of Facts (SOF)' } },
+  { pattern: /\b(berth|quay|πρυμνοδέτησ|ελλιμενισμ|quai|poste)\b/i, term: { tr: 'Rıhtım / Yanaşma Yeri', en: 'Berth / Quay Allocation' } },
+  { pattern: /\b(e-?manifest|manifeste|καταλόγου επιβατών|manifesto)\b/i, term: { tr: 'Elektronik Yolcu/Yük Manifestosu', en: 'Electronic Passenger/Cargo Manifest' } },
+  { pattern: /\b(schengen|biometric|βιομετρικ|biométr)/i, term: { tr: 'Schengen Biyometrik Sınır Kontrolü', en: 'Schengen Biometric Border Control' } },
+  { pattern: /\b(solas|hsc|ism|isps)\b/i, term: { tr: 'SOLAS / HSC Emniyet Kodu', en: 'SOLAS / HSC Safety Code' } },
+  { pattern: /\b(dry-?dock|carénage|δεξαμενισμ|havuzlama)\b/i, term: { tr: 'Havuzlama & Karina Bakımı', en: 'Dry-Dock & Hull Maintenance' } },
+  { pattern: /\b(waterjet|kamewa|su jeti|propulsion)\b/i, term: { tr: 'Su Jeti / Sevk Sistemi', en: 'Waterjet / Propulsion System' } },
+  { pattern: /\b(blue card|p&i|liability|assurance|ασφαλιστ)\b/i, term: { tr: 'P&I Mavi Kart / Mali Mesuliyet Sigortası', en: 'P&I Blue Card / Liability Insurance' } },
+  { pattern: /\b(mgo|bunker|bdn|soufre|sulfur|0\.1%|ets|carbon|émissions|cii)\b/i, term: { tr: 'Yakıt (MGO %0.1) & Karbon Uyumu', en: 'Low-Sulfur Fuel (MGO 0.1%) & Carbon Compliance' } },
+  { pattern: /\b(mes|evacuation|sauvetage|liferaft|can salı)\b/i, term: { tr: 'Deniz Tahliye Sistemi (MES)', en: 'Marine Evacuation System (MES)' } },
+  { pattern: /\b(sanctions|ofac|dark fleet|spoofing|ais)\b/i, term: { tr: 'Yaptırım & AIS Uyum Denetimi', en: 'Sanctions & AIS Compliance Screening' } },
+  { pattern: /\b(draft|draught|ukc|tirant|βύθισμα|su çekimi)\b/i, term: { tr: 'Su Çekimi & Karina Altı Emniyeti', en: 'Draft & Under-Keel Clearance' } },
+  { pattern: /\b(protest|dispute|claim|réserve|suspension|çatışma|itiraz)\b/i, term: { tr: 'Hukuki İhtirazi Kayıt / İtiraz', en: 'Legal Reservation / Protest' } },
 ];
 
 export function detectCorrespondenceLanguage(text: string): CorrespondenceLang {
@@ -146,24 +182,41 @@ export function detectCorrespondenceLanguage(text: string): CorrespondenceLang {
 function detectSenderRole(text: string): string {
   const lower = text.toLowerCase();
   if (/(dnv|bureau veritas|lloyd|rina|türk loydu|survey|class|κλάση|sörvey)/i.test(lower)) {
-    return 'Uluslararası Klas Kuruluşu';
+    return pickLocaleText({
+      tr: 'Uluslararası Klas Kuruluşu',
+      en: 'International Classification Society',
+    });
   }
   if (/(limen|λιμεναρχ|port authority|portmaster|harbour master|capitainerie|berth)/i.test(lower)) {
-    return 'Liman Başkanlığı / Rıhtım Otoritesi';
+    return pickLocaleText({
+      tr: 'Liman Başkanlığı / Rıhtım Otoritesi',
+      en: 'Port Authority / Harbour Master',
+    });
   }
   if (/(p&i|insurance|blue card|liability|sigorta|assurance)/i.test(lower)) {
-    return 'Sigorta / P&I Kulübü';
+    return pickLocaleText({
+      tr: 'Sigorta / P&I Kulübü',
+      en: 'Insurance / P&I Club',
+    });
   }
   if (/(charterer|broker|demurrage|laytime|surestaries|affrètement)/i.test(lower)) {
-    return 'Kiracı / Gemi Brokeri';
+    return pickLocaleText({
+      tr: 'Kiracı / Gemi Brokeri',
+      en: 'Charterer / Shipbroker',
+    });
   }
-  return 'Liman Acentesi / Ticari İş Ortağı';
+  return pickLocaleText({
+    tr: 'Liman Acentesi / Ticari İş Ortağı',
+    en: 'Port Agency / Commercial Counterparty',
+  });
 }
 
 function extractSubjectLine(raw: string): string {
   const m = raw.match(/^Subject:\s*(.+)$/im);
   if (m) return m[1].trim();
-  const firstLine = raw.split(/\r?\n/).find((l) => l.trim().length > 4) || 'Denizcilik Yazışması';
+  const firstLine =
+    raw.split(/\r?\n/).find((l) => l.trim().length > 4) ||
+    pickLocaleText({ tr: 'Denizcilik Yazışması', en: 'Maritime Correspondence' });
   return firstLine.trim().slice(0, 96);
 }
 
@@ -195,9 +248,9 @@ function extractMonetaryAmounts(text: string): string[] {
 
 function extractMaritimeGlossaryTerms(text: string): string[] {
   const terms: string[] = [];
-  for (const item of MARITIME_GLOSSARY_TR) {
+  for (const item of MARITIME_GLOSSARY) {
     if (item.pattern.test(text)) {
-      terms.push(item.termTr);
+      terms.push(pickLocaleText(item.term));
     }
   }
   return terms;
@@ -216,9 +269,9 @@ export function translateAndExtractCorrespondence(params: {
   const subjectLine = extractSubjectLine(text);
 
   const langLabels: Record<CorrespondenceLang, string> = {
-    en: 'İngilizce (EN)',
-    el: 'Yunanca (EL)',
-    fr: 'Fransızca (FR)',
+    en: pickLocaleText({ tr: 'İngilizce (EN)', en: 'English (EN)' }),
+    el: pickLocaleText({ tr: 'Yunanca (EL)', en: 'Greek (EL)' }),
+    fr: pickLocaleText({ tr: 'Fransızca (FR)', en: 'French (FR)' }),
   };
 
   const extractedDeadlines = extractDeadlines(text);
@@ -251,122 +304,213 @@ export function translateAndExtractCorrespondence(params: {
 
   const summarySentences: string[] = [];
   summarySentences.push(
-    `${senderRoleTr} tarafından ${langLabels[lang]} dilinde gönderilen bu resmi bildirimde (${subjectLine}), operasyonel ve hukuki uyum zorunlulukları paylaşılmaktadır.`
+    pickLocaleText({
+      tr: `${senderRoleTr} tarafından ${langLabels[lang]} dilinde gönderilen bu resmi bildirimde (${subjectLine}), operasyonel ve hukuki uyum zorunlulukları paylaşılmaktadır.`,
+      en: `This formal notice from ${senderRoleTr} in ${langLabels[lang]} (${subjectLine}) sets out operational and regulatory compliance requirements.`,
+    })
   );
   if (hasManifestOrVisa) {
     summarySentences.push(
-      'Sınır ve gümrük prosedürleri kapsamında sefer öncesi elektronik yolcu/yük manifestosu (e-Manifest) iletimi zorunlu tutulmaktadır.'
+      pickLocaleText({
+        tr: 'Sınır ve gümrük prosedürleri kapsamında sefer öncesi elektronik yolcu/yük manifestosu (e-Manifest) iletimi zorunlu tutulmaktadır.',
+        en: 'Pre-departure electronic passenger/cargo manifest (e-Manifest) submission is mandatory for border and customs clearance.',
+      })
     );
   }
   if (hasBerthOrTurnaround) {
     summarySentences.push(
-      'Rıhtım tahsisi, sınırlı yanaşma penceresi ve liman barınma şartları için yazılı teyit istenmektedir.'
+      pickLocaleText({
+        tr: 'Rıhtım tahsisi, sınırlı yanaşma penceresi ve liman barınma şartları için yazılı teyit istenmektedir.',
+        en: 'Written confirmation is requested for berth allocation, restricted berthing window, and port call terms.',
+      })
     );
   }
   if (hasClassOrSurvey) {
     summarySentences.push(
-      'Klas ve emniyet mevzuatı (SOLAS / HSC) gereğince periyodik karina, su jeti veya tahliye donanımı (MES) muayene teyidi yapılmazsa işletme izninde kısıtlama/klas şerhi riski bulunmaktadır.'
+      pickLocaleText({
+        tr: 'Klas ve emniyet mevzuatı (SOLAS / HSC) gereğince periyodik karina, su jeti veya tahliye donanımı (MES) muayene teyidi yapılmazsa işletme izninde kısıtlama/klas şerhi riski bulunmaktadır.',
+        en: 'Failure to confirm periodic hull, waterjet, or marine evacuation system (MES) surveys under SOLAS / HSC risks operating permit suspension or a class condition.',
+      })
     );
   }
   if (hasFuelOrCarbon) {
     summarySentences.push(
-      'Denizcilik yakıt ve emisyon kuralları gereği düşük kükürtlü yakıt (MGO %0.1) teslim fişi (BDN) ile karbon uyum belgelerinin ibrazı talep edilmektedir.'
+      pickLocaleText({
+        tr: 'Denizcilik yakıt ve emisyon kuralları gereği düşük kükürtlü yakıt (MGO %0.1) teslim fişi (BDN) ile karbon uyum belgelerinin ibrazı talep edilmektedir.',
+        en: 'Submission of 0.1% low-sulfur MGO Bunker Delivery Notes (BDN) and maritime carbon compliance records is required.',
+      })
     );
   }
   if (hasLaytimeOrDemurrage) {
     summarySentences.push(
-      'Yazışmada yükleme/boşaltma süresi (Laytime), hazırlık ihbarı (NOR) veya sürastarya (Demurrage) hesaplamasını etkileyen zaman kayıtları yer almaktadır.'
+      pickLocaleText({
+        tr: 'Yazışmada yükleme/boşaltma süresi (Laytime), hazırlık ihbarı (NOR) veya sürastarya (Demurrage) hesaplamasını etkileyen zaman kayıtları yer almaktadır.',
+        en: 'The correspondence contains timestamps affecting Laytime, Notice of Readiness (NOR), or Demurrage calculations.',
+      })
     );
   }
   if (matchedMaritimeTerms.length > 0) {
-    summarySentences.push(`Tespit edilen denizcilik kavramları: ${matchedMaritimeTerms.slice(0, 4).join(', ')}.`);
+    summarySentences.push(
+      pickLocaleText({
+        tr: `Tespit edilen denizcilik kavramları: ${matchedMaritimeTerms.slice(0, 4).join(', ')}.`,
+        en: `Detected maritime terms: ${matchedMaritimeTerms.slice(0, 4).join(', ')}.`,
+      })
+    );
   }
   if (extractedAmounts.length > 0) {
-    summarySentences.push(`Yazışmada belirtilen mali tutarlar: ${extractedAmounts.join(', ')}.`);
+    summarySentences.push(
+      pickLocaleText({
+        tr: `Yazışmada belirtilen mali tutarlar: ${extractedAmounts.join(', ')}.`,
+        en: `Stated monetary amounts: ${extractedAmounts.join(', ')}.`,
+      })
+    );
   }
   if (extractedDeadlines.length > 0) {
-    summarySentences.push(`Kritik terminler: ${extractedDeadlines.join(' • ')}.`);
+    summarySentences.push(
+      pickLocaleText({
+        tr: `Kritik terminler: ${extractedDeadlines.join(' • ')}.`,
+        en: `Key deadlines: ${extractedDeadlines.join(' • ')}.`,
+      })
+    );
   }
 
   const actionItems: CorrespondenceActionItem[] = [];
   if (hasClassOrSurvey) {
     actionItems.push({
       id: 'act-class',
-      priority: 'Kritik',
-      category: 'Klas & Emniyet',
-      deadlineTr: extractedDeadlines[0] || 'En geç 5 iş günü',
-      actionTr:
-        'HSC yıllık karina, su jeti sızdırmazlık ve tahliye kızağı (MES) sörvey randevusunu teyit edip sertifika dosyasını gönderin (işletme izni askı riskini önleyin).',
-      ownerRoleTr: 'Teknik Müdür / Başmühendis',
+      priority: pickLocaleText({ tr: 'Kritik', en: 'Critical' }),
+      category: pickLocaleText({ tr: 'Klas & Emniyet', en: 'Class & Safety' }),
+      deadlineTr:
+        extractedDeadlines[0] ||
+        pickLocaleText({ tr: 'En geç 5 iş günü', en: 'Within 5 business days' }),
+      actionTr: pickLocaleText({
+        tr: 'HSC yıllık karina, su jeti sızdırmazlık ve tahliye kızağı (MES) sörvey randevusunu teyit edip sertifika dosyasını gönderin (işletme izni askı riskini önleyin).',
+        en: 'Confirm the annual HSC hull bottom, waterjet seal, and MES survey booking and submit certificates to avoid operating permit suspension.',
+      }),
+      ownerRoleTr: pickLocaleText({
+        tr: 'Teknik Müdür / Başmühendis',
+        en: 'Technical Superintendent / Chief Engineer',
+      }),
     });
   }
   if (hasManifestOrVisa || hasBerthOrTurnaround) {
     actionItems.push({
       id: 'act-border',
-      priority: 'Kritik',
-      category: 'Liman & Gümrük',
-      deadlineTr: extractedDeadlines[0] || 'Seferden 48 saat önce',
-      actionTr:
-        'Dijital yolcu ön manifestosunu (e-Manifest) yerel acente üzerinden zamanında iletin ve rıhtım penceresini yazılı onaylayın.',
-      ownerRoleTr: 'Operasyon & Acente Koordinatörü',
+      priority: pickLocaleText({ tr: 'Kritik', en: 'Critical' }),
+      category: pickLocaleText({ tr: 'Liman & Gümrük', en: 'Port & Customs' }),
+      deadlineTr:
+        extractedDeadlines[0] ||
+        pickLocaleText({ tr: 'Seferden 48 saat önce', en: '48 hours prior to departure' }),
+      actionTr: pickLocaleText({
+        tr: 'Dijital yolcu ön manifestosunu (e-Manifest) yerel acente üzerinden zamanında iletin ve rıhtım penceresini yazılı onaylayın.',
+        en: 'Submit the digital passenger pre-manifest (e-Manifest) via local port agency on time and confirm the berthing window in writing.',
+      }),
+      ownerRoleTr: pickLocaleText({
+        tr: 'Operasyon & Acente Koordinatörü',
+        en: 'Operations & Agency Coordinator',
+      }),
     });
   }
   if (hasLaytimeOrDemurrage) {
     actionItems.push({
       id: 'act-laytime',
-      priority: 'Kritik',
-      category: 'Hukuki / Sözleşme',
-      deadlineTr: extractedDeadlines[0] || '48 saat içinde',
-      actionTr:
-        'Olaylar Tutanağı (SOF) ve Hazırlık İhbarı (NOR) saatlerini çarter sözleşmesi klozlarıyla mutabık kılarak sürastarya itiraz dosyasını güncelleyin.',
-      ownerRoleTr: 'Kiralama & Hukuk Sorumlusu',
+      priority: pickLocaleText({ tr: 'Kritik', en: 'Critical' }),
+      category: pickLocaleText({ tr: 'Hukuki / Sözleşme', en: 'Legal / Contract' }),
+      deadlineTr:
+        extractedDeadlines[0] || pickLocaleText({ tr: '48 saat içinde', en: 'Within 48 hours' }),
+      actionTr: pickLocaleText({
+        tr: 'Olaylar Tutanağı (SOF) ve Hazırlık İhbarı (NOR) saatlerini çarter sözleşmesi klozlarıyla mutabık kılarak sürastarya itiraz dosyasını güncelleyin.',
+        en: 'Reconcile Statement of Facts (SOF) and Notice of Readiness (NOR) timestamps against charterparty clauses and update the demurrage file.',
+      }),
+      ownerRoleTr: pickLocaleText({
+        tr: 'Kiralama & Hukuk Sorumlusu',
+        en: 'Chartering & Legal Officer',
+      }),
     });
   }
   if (hasInsurance) {
     actionItems.push({
       id: 'act-ins',
-      priority: 'Yüksek',
-      category: 'Hukuki / Sözleşme',
-      deadlineTr: extractedDeadlines[0] || '10 iş günü içinde',
-      actionTr:
-        'Atina Sözleşmesi kapsamındaki güncel Yolcu Mali Mesuliyet Mavi Kartı (P&I Blue Card) suretini Kurumsal Kasa’dan çıkarıp ekleyin.',
-      ownerRoleTr: 'Hukuk & Sigorta Birimi',
+      priority: pickLocaleText({ tr: 'Yüksek', en: 'High' }),
+      category: pickLocaleText({ tr: 'Hukuki / Sözleşme', en: 'Legal / Contract' }),
+      deadlineTr:
+        extractedDeadlines[0] ||
+        pickLocaleText({ tr: '10 iş günü içinde', en: 'Within 10 business days' }),
+      actionTr: pickLocaleText({
+        tr: 'Atina Sözleşmesi kapsamındaki güncel Yolcu Mali Mesuliyet Mavi Kartı (P&I Blue Card) suretini Kurumsal Kasa’dan çıkarıp ekleyin.',
+        en: 'Attach the current Athens Convention Passenger Liability P&I Blue Card from the Corporate Vault.',
+      }),
+      ownerRoleTr: pickLocaleText({
+        tr: 'Hukuk & Sigorta Birimi',
+        en: 'Legal & Insurance Desk',
+      }),
     });
   }
   if (hasFuelOrCarbon) {
     actionItems.push({
       id: 'act-fuel',
-      priority: 'Yüksek',
-      category: 'Hukuki / Sözleşme',
-      deadlineTr: extractedDeadlines[0] || 'Ay sonuna kadar',
-      actionTr:
-        'Son ikmal teslim fişleri (BDN) ile %0.1 düşük kükürtlü MGO yakıt sertifikasını karbon uyum dosyasına ekleyin.',
-      ownerRoleTr: 'Filo Çevre & Uyum Sorumlusu',
+      priority: pickLocaleText({ tr: 'Yüksek', en: 'High' }),
+      category: pickLocaleText({ tr: 'Hukuki / Sözleşme', en: 'Legal / Contract' }),
+      deadlineTr:
+        extractedDeadlines[0] ||
+        pickLocaleText({ tr: 'Ay sonuna kadar', en: 'By end of month' }),
+      actionTr: pickLocaleText({
+        tr: 'Son ikmal teslim fişleri (BDN) ile %0.1 düşük kükürtlü MGO yakıt sertifikasını karbon uyum dosyasına ekleyin.',
+        en: 'Attach recent Bunker Delivery Notes (BDN) and 0.1% sulfur MGO fuel certificates to the carbon compliance dossier.',
+      }),
+      ownerRoleTr: pickLocaleText({
+        tr: 'Filo Çevre & Uyum Sorumlusu',
+        en: 'Fleet Environmental & Compliance Officer',
+      }),
     });
   }
   if (extractedAmounts.length > 0) {
     actionItems.push({
       id: 'act-fin',
-      priority: hasDisputeOrProtest ? 'Yüksek' : 'Normal',
-      category: 'Finans / Tarife',
-      deadlineTr: 'Sefer bütçesi onayı öncesi',
-      actionTr: `Bildirilen harç/sörvey/sürastarya tutarını (${extractedAmounts.join(', ')}) fizibilite nakit akışı ve liman gider bütçesiyle mutabık kılın.`,
-      ownerRoleTr: 'Finans Direktörü',
+      priority: hasDisputeOrProtest
+        ? pickLocaleText({ tr: 'Yüksek', en: 'High' })
+        : 'Normal',
+      category: pickLocaleText({ tr: 'Finans / Tarife', en: 'Finance / Tariff' }),
+      deadlineTr: pickLocaleText({
+        tr: 'Sefer bütçesi onayı öncesi',
+        en: 'Prior to voyage budget approval',
+      }),
+      actionTr: pickLocaleText({
+        tr: `Bildirilen harç/sörvey/sürastarya tutarını (${extractedAmounts.join(', ')}) fizibilite nakit akışı ve liman gider bütçesiyle mutabık kılın.`,
+        en: `Reconcile the stated fee/survey/demurrage amount (${extractedAmounts.join(', ')}) with feasibility cashflow and port disbursements budget.`,
+      }),
+      ownerRoleTr: pickLocaleText({ tr: 'Finans Direktörü', en: 'Finance Director' }),
     });
   }
   if (actionItems.length === 0) {
     actionItems.push({
       id: 'act-general',
       priority: 'Normal',
-      category: 'Liman & Gümrük',
-      deadlineTr: extractedDeadlines[0] || '24 saat içinde',
-      actionTr: 'Yazışmayı teyit edip operasyon takvimine ve Kurumsal Karar Hafızasına işleyin.',
-      ownerRoleTr: 'Operasyon Müdürü',
+      category: pickLocaleText({ tr: 'Liman & Gümrük', en: 'Port & Customs' }),
+      deadlineTr:
+        extractedDeadlines[0] || pickLocaleText({ tr: '24 saat içinde', en: 'Within 24 hours' }),
+      actionTr: pickLocaleText({
+        tr: 'Yazışmayı teyit edip operasyon takvimine ve Kurumsal Karar Hafızasına işleyin.',
+        en: 'Acknowledge correspondence and log into the operational calendar and Corporate Vault.',
+      }),
+      ownerRoleTr: pickLocaleText({ tr: 'Operasyon Müdürü', en: 'Operations Manager' }),
     });
   }
 
-  const vesselCtx = params.activeVesselLabel?.trim() || '[Aktif Gemi Seçilmedi]';
-  const corridorCtx = params.activeCorridorLabel?.trim() || '[Aktif Rota Seçilmedi]';
+  const vesselCtx =
+    params.activeVesselLabel?.trim() ||
+    (lang === 'el'
+      ? '[Ενεργό Πλοίο]'
+      : lang === 'fr'
+        ? '[Navire Actif]'
+        : '[Active Vessel]');
+  const corridorCtx =
+    params.activeCorridorLabel?.trim() ||
+    (lang === 'el'
+      ? '[Ενεργή Γραμμή]'
+      : lang === 'fr'
+        ? '[Corridor Actif]'
+        : '[Active Corridor]');
   const deadlineClause = extractedDeadlines.length > 0 ? extractedDeadlines[0] : null;
   const amountClause = extractedAmounts.length > 0 ? extractedAmounts.join(', ') : null;
 
@@ -466,7 +610,9 @@ export function translateAndExtractCorrespondence(params: {
 
   return {
     id: `corr-${Date.now()}`,
-    sourceFilename: params.filename || 'yapıştırılan-yazışma.eml',
+    sourceFilename:
+      params.filename ||
+      pickLocaleText({ tr: 'yapıştırılan-yazışma.eml', en: 'pasted-correspondence.eml' }),
     detectedLanguage: lang,
     detectedLanguageLabelTr: langLabels[lang],
     senderRoleTr,

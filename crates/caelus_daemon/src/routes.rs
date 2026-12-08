@@ -11,7 +11,8 @@ use crate::cors::attach_pna_and_cors;
 use crate::db::VaultIngestRequest;
 use crate::fleet_api::{
     create_company_handler, forge_glb_handler, get_vessel_model_asset_handler,
-    list_companies_handler, list_vessels_handler, rapids_status_handler, register_vessel_handler,
+    get_vessel_photo_asset_handler, list_companies_handler, list_vessels_handler,
+    rapids_status_handler, register_vessel_handler,
 };
 use crate::ingest_service::{Osm3dQuery, SpatialQueryRequest, VdesSyncRequest};
 use crate::jcs::jcs_sha256_seal;
@@ -20,6 +21,22 @@ use crate::state::{
     persist_scenarios_disk, register_empirical_corridor_scenarios_if_absent, AirgapToggleRequest,
     AppState, HealthResponse, M38Query, OcrManifestSubmission, PortMatrixQuery, ScorecardQuery,
     SearchParams, SofExportQuery, SofListQuery, SpatialIntentSubmission,
+};
+use crate::v65_live_maritime::v65_weather_get_handler;
+use crate::v6_api::{
+    v6_core_agents_handler, v6_core_brain_status_handler, v6_core_dispatch_handler,
+    v6_core_metrics_handler, v6_core_run_stream_sse_handler, v6_feeds_status_handler,
+    v6_imo_harvest_and_forge_handler, v6_imo_progress_sse_handler, v6_imo_upload_photo_handler,
+    v6_invariants_get_handler, v6_invariants_verify_handler, v6_research_query_get_handler,
+    v6_research_query_post_handler, v6_security_sbom_handler, v6_traffic_live_handler,
+    v6_traffic_straits_handler, v6_vault_crypto_status_handler, v6_vault_self_test_handler,
+};
+use crate::v7_mind_api::{
+    v7_mind_counterfactual_fleet_handler, v7_mind_evolve_handler, v7_mind_learn_get_handler,
+    v7_mind_learn_post_handler, v7_mind_perceive_handler, v7_mind_plan_execute_handler,
+    v7_mind_plan_issue_handler, v7_mind_shield_handler, v7_mind_skills_get_handler,
+    v7_mind_sources_catalog_handler, v7_mind_status_handler, v7_mind_stream_sse_handler,
+    v7_mind_workspace_handler,
 };
 use crate::wasm_host::{
     WasmCollectorRunRequest, WasmGlbForgeRunRequest, WasmIngestRunRequest, WasmPluginExecError,
@@ -65,120 +82,218 @@ use tokio::sync::broadcast;
 
 const ARROW_IPC_MIME: &str = "application/vnd.apache.arrow.stream";
 
+fn build_spine_and_fleet_routes() -> Router<Arc<AppState>> {
+    Router::new()
+        // Core V4.0 + CARBON Coalesced Spine endpoints
+        .route("/api/health", get(health_handler))
+        .route("/api/v1/snapshot", get(coalesced_snapshot_handler))
+        .route("/api/sse", get(sse_handler))
+        .route("/api/v1/inbox/m38", get(m38_contracts_handler))
+        .route("/api/v1/inbox/m45", get(m45_voyages_handler))
+        .route(
+            "/api/v1/scenarios",
+            get(list_scenarios_handler).post(upsert_scenario_handler),
+        )
+        .route("/api/v1/crdt/sync", post(crdt_sync_handler))
+        .route("/api/airgap", post(airgap_handler))
+        .route("/api/vault/ingest", post(ingest_handler))
+        .route("/api/search", get(search_handler))
+        .route("/api/stream", get(ws_handler))
+        .route("/mcp", post(mcp_handler))
+        // Empty-Start Fleet Vault & Adaptive Photo-to-GLB / OpenUSD Forge endpoints
+        .route(
+            "/api/fleet/companies",
+            get(list_companies_handler).post(create_company_handler),
+        )
+        .route("/api/fleet/forge-glb", post(forge_glb_handler))
+        .route(
+            "/api/fleet/vessels",
+            get(list_vessels_handler).post(register_vessel_handler),
+        )
+        .route(
+            "/api/fleet/models/{asset}",
+            get(get_vessel_model_asset_handler),
+        )
+        .route(
+            "/api/fleet/photos/{asset}",
+            get(get_vessel_photo_asset_handler),
+        )
+        .route(
+            "/api/v1/fleet/imo/{imo}/harvest-and-forge",
+            post(v6_imo_harvest_and_forge_handler),
+        )
+        .route(
+            "/api/v1/fleet/imo/{imo}/progress",
+            get(v6_imo_progress_sse_handler),
+        )
+        .route(
+            "/api/v1/fleet/imo/{imo}/upload-photo",
+            post(v6_imo_upload_photo_handler),
+        )
+        .route("/api/lakehouse/rapids-status", get(rapids_status_handler))
+}
+
+fn build_formal_and_live_feed_routes() -> Router<Arc<AppState>> {
+    Router::new()
+        // OpenAPI 3.1.0 Global Agencies & BIMCO SOF endpoints
+        .route("/api/v1/agencies", get(v1_list_agencies_handler))
+        .route("/api/v1/agencies/ingest", post(v1_ingest_agencies_handler))
+        .route(
+            "/api/v1/agencies/harvest",
+            post(v1_harvest_agencies_handler),
+        )
+        .route(
+            "/api/v1/agencies/{agency_id}/scorecard",
+            get(v1_agency_scorecard_handler),
+        )
+        .route(
+            "/api/v1/sof",
+            get(v1_list_sof_handler).post(v1_create_sof_handler),
+        )
+        .route("/api/v1/sof/{sof_id}/export", get(v1_export_sof_handler))
+        .route("/api/v1/invariants", get(v6_invariants_get_handler))
+        .route(
+            "/api/v1/invariants/verify",
+            post(v6_invariants_verify_handler),
+        )
+        .route("/api/v1/memory-gate", get(v1_memory_gate_handler))
+        .route(
+            "/api/v1/vault/crypto-status",
+            get(v6_vault_crypto_status_handler),
+        )
+        .route("/api/v1/vault/self-test", post(v6_vault_self_test_handler))
+        .route("/api/v1/security/sbom", get(v6_security_sbom_handler))
+        .route("/api/v1/weather", get(v65_weather_get_handler))
+        .route("/api/v1/feeds/status", get(v6_feeds_status_handler))
+        .route("/api/v1/traffic/live", get(v6_traffic_live_handler))
+        .route("/api/v1/traffic/straits", get(v6_traffic_straits_handler))
+        .route(
+            "/api/v1/research/query",
+            get(v6_research_query_get_handler).post(v6_research_query_post_handler),
+        )
+        // Apache Arrow Zero-Copy IPC Contract Streams (`contracts/ipc_arrow_contract.json`)
+        .route(
+            "/api/v1/ipc/vessel_state_4d",
+            get(ipc_vessel_state_4d_handler),
+        )
+        .route(
+            "/api/v1/ipc/port_hierarchy_node",
+            get(ipc_port_hierarchy_handler),
+        )
+        .route(
+            "/api/v1/ipc/assistant_spatial_intent",
+            post(ipc_assistant_spatial_intent_handler),
+        )
+}
+
+fn build_core_and_runtime_routes() -> Router<Arc<AppState>> {
+    Router::new()
+        // CAELUS Çekirdek 7-Agent Orchestrator & Reasoning endpoints (+ backward-compatible /api/v1/assistant/* aliases)
+        .route(
+            "/api/v1/core/brain/status",
+            get(v6_core_brain_status_handler),
+        )
+        .route("/api/v1/core/agents", get(v6_core_agents_handler))
+        .route("/api/v1/core/dispatch", post(v6_core_dispatch_handler))
+        .route(
+            "/api/v1/core/runs/{id}/stream",
+            get(v6_core_run_stream_sse_handler),
+        )
+        .route("/api/v1/core/metrics", get(v6_core_metrics_handler))
+        .route(
+            "/api/v1/core/port-matrix",
+            get(assistant_port_matrix_handler),
+        )
+        .route("/api/v1/core/ocr-manifest", post(assistant_ocr_handler))
+        .route("/api/v1/core/voice", post(assistant_voice_handler))
+        .route(
+            "/api/v1/core/correspondence",
+            post(assistant_correspondence_handler),
+        )
+        .route(
+            "/api/v1/assistant/port-matrix",
+            get(assistant_port_matrix_handler),
+        )
+        .route(
+            "/api/v1/assistant/ocr-manifest",
+            post(assistant_ocr_handler),
+        )
+        .route("/api/v1/assistant/voice", post(assistant_voice_handler))
+        .route(
+            "/api/v1/assistant/correspondence",
+            post(assistant_correspondence_handler),
+        )
+        // Wasmtime WASI 0.2 Sandboxed Plugin Runtime endpoints
+        .route("/api/v1/plugins/status", get(plugins_status_handler))
+        .route(
+            "/api/v1/plugins/ingest/run",
+            post(plugins_ingest_run_handler),
+        )
+        .route(
+            "/api/v1/plugins/glb-forge/run",
+            post(plugins_glb_forge_run_handler),
+        )
+        .route(
+            "/api/v1/plugins/collector/run",
+            post(plugins_collector_run_handler),
+        )
+        // 12-Module caelus_ingest Orchestrator endpoints
+        .route("/api/v1/ingest/status", get(ingest_status_handler))
+        .route(
+            "/api/v1/ingest/feeds/snapshot",
+            get(ingest_feeds_snapshot_handler),
+        )
+        .route(
+            "/api/v1/ingest/spatial-query",
+            post(ingest_spatial_query_handler),
+        )
+        .route("/api/v1/ingest/vdes-sync", post(ingest_vdes_sync_handler))
+        .route("/api/v1/ingest/osm3d", get(ingest_osm3d_handler))
+        // 12-Engine caelus_core Computation & Formal Proof endpoints
+        .route(
+            "/api/v1/core/engines/catalog",
+            get(core_engines_catalog_handler),
+        )
+        .route(
+            "/api/v1/core/engines/evaluate",
+            post(core_engines_evaluate_handler),
+        )
+        // CAELUS Çekirdek v7 Autonomous Living Maritime Brain endpoints
+        .route("/api/v1/core/v7/status", get(v7_mind_status_handler))
+        .route("/api/v1/core/v7/workspace", get(v7_mind_workspace_handler))
+        .route("/api/v1/core/v7/stream", get(v7_mind_stream_sse_handler))
+        .route(
+            "/api/v1/core/v7/sources-catalog",
+            get(v7_mind_sources_catalog_handler),
+        )
+        .route("/api/v1/core/v7/perceive", post(v7_mind_perceive_handler))
+        .route("/api/v1/core/v7/learn", post(v7_mind_learn_post_handler))
+        .route(
+            "/api/v1/core/v7/learn/{vessel_id}",
+            get(v7_mind_learn_get_handler),
+        )
+        .route("/api/v1/core/v7/shield", post(v7_mind_shield_handler))
+        .route(
+            "/api/v1/core/v7/counterfactual-fleet",
+            post(v7_mind_counterfactual_fleet_handler),
+        )
+        .route("/api/v1/core/v7/evolve", post(v7_mind_evolve_handler))
+        .route("/api/v1/core/v7/skills", get(v7_mind_skills_get_handler))
+        .route(
+            "/api/v1/core/v7/plans/issue",
+            post(v7_mind_plan_issue_handler),
+        )
+        .route(
+            "/api/v1/core/v7/plans/execute",
+            post(v7_mind_plan_execute_handler),
+        )
+}
+
 pub(crate) fn build_daemon_router(state: Arc<AppState>) -> Router {
     attach_pna_and_cors(
-        Router::new()
-            // Core V4.0 + CARBON Coalesced Spine endpoints
-            .route("/api/health", get(health_handler))
-            .route("/api/v1/snapshot", get(coalesced_snapshot_handler))
-            .route("/api/sse", get(sse_handler))
-            .route("/api/v1/inbox/m38", get(m38_contracts_handler))
-            .route("/api/v1/inbox/m45", get(m45_voyages_handler))
-            .route(
-                "/api/v1/scenarios",
-                get(list_scenarios_handler).post(upsert_scenario_handler),
-            )
-            .route("/api/v1/crdt/sync", post(crdt_sync_handler))
-            .route("/api/airgap", post(airgap_handler))
-            .route("/api/vault/ingest", post(ingest_handler))
-            .route("/api/search", get(search_handler))
-            .route("/api/stream", get(ws_handler))
-            .route("/mcp", post(mcp_handler))
-            // Empty-Start Fleet Vault & Adaptive Photo-to-GLB / OpenUSD Forge endpoints
-            .route(
-                "/api/fleet/companies",
-                get(list_companies_handler).post(create_company_handler),
-            )
-            .route("/api/fleet/forge-glb", post(forge_glb_handler))
-            .route(
-                "/api/fleet/vessels",
-                get(list_vessels_handler).post(register_vessel_handler),
-            )
-            .route(
-                "/api/fleet/models/{asset}",
-                get(get_vessel_model_asset_handler),
-            )
-            .route("/api/lakehouse/rapids-status", get(rapids_status_handler))
-            // OpenAPI 3.1.0 Global Agencies & BIMCO SOF endpoints
-            .route("/api/v1/agencies", get(v1_list_agencies_handler))
-            .route("/api/v1/agencies/ingest", post(v1_ingest_agencies_handler))
-            .route(
-                "/api/v1/agencies/harvest",
-                post(v1_harvest_agencies_handler),
-            )
-            .route(
-                "/api/v1/agencies/{agency_id}/scorecard",
-                get(v1_agency_scorecard_handler),
-            )
-            .route(
-                "/api/v1/sof",
-                get(v1_list_sof_handler).post(v1_create_sof_handler),
-            )
-            .route("/api/v1/sof/{sof_id}/export", get(v1_export_sof_handler))
-            .route("/api/v1/invariants", get(v1_invariants_handler))
-            .route("/api/v1/memory-gate", get(v1_memory_gate_handler))
-            // Apache Arrow Zero-Copy IPC Contract Streams (`contracts/ipc_arrow_contract.json`)
-            .route(
-                "/api/v1/ipc/vessel_state_4d",
-                get(ipc_vessel_state_4d_handler),
-            )
-            .route(
-                "/api/v1/ipc/port_hierarchy_node",
-                get(ipc_port_hierarchy_handler),
-            )
-            .route(
-                "/api/v1/ipc/assistant_spatial_intent",
-                post(ipc_assistant_spatial_intent_handler),
-            )
-            // Assistant Reasoning & Governance endpoints
-            .route(
-                "/api/v1/assistant/port-matrix",
-                get(assistant_port_matrix_handler),
-            )
-            .route(
-                "/api/v1/assistant/ocr-manifest",
-                post(assistant_ocr_handler),
-            )
-            .route("/api/v1/assistant/voice", post(assistant_voice_handler))
-            .route(
-                "/api/v1/assistant/correspondence",
-                post(assistant_correspondence_handler),
-            )
-            // Wasmtime WASI 0.2 Sandboxed Plugin Runtime endpoints
-            .route("/api/v1/plugins/status", get(plugins_status_handler))
-            .route(
-                "/api/v1/plugins/ingest/run",
-                post(plugins_ingest_run_handler),
-            )
-            .route(
-                "/api/v1/plugins/glb-forge/run",
-                post(plugins_glb_forge_run_handler),
-            )
-            .route(
-                "/api/v1/plugins/collector/run",
-                post(plugins_collector_run_handler),
-            )
-            // 12-Module caelus_ingest Orchestrator endpoints
-            .route("/api/v1/ingest/status", get(ingest_status_handler))
-            .route(
-                "/api/v1/ingest/feeds/snapshot",
-                get(ingest_feeds_snapshot_handler),
-            )
-            .route(
-                "/api/v1/ingest/spatial-query",
-                post(ingest_spatial_query_handler),
-            )
-            .route("/api/v1/ingest/vdes-sync", post(ingest_vdes_sync_handler))
-            .route("/api/v1/ingest/osm3d", get(ingest_osm3d_handler))
-            // 12-Engine caelus_core Computation & Formal Proof endpoints
-            .route(
-                "/api/v1/core/engines/catalog",
-                get(core_engines_catalog_handler),
-            )
-            .route(
-                "/api/v1/core/engines/evaluate",
-                post(core_engines_evaluate_handler),
-            )
+        build_spine_and_fleet_routes()
+            .merge(build_formal_and_live_feed_routes())
+            .merge(build_core_and_runtime_routes())
             .layer(middleware::from_fn_with_state(
                 Arc::clone(&state),
                 bearer_auth_middleware,
@@ -436,7 +551,7 @@ async fn assistant_correspondence_handler(
     }
 }
 
-async fn v1_memory_gate_handler() -> Response {
+async fn v1_memory_gate_handler(State(state): State<Arc<AppState>>) -> Response {
     match evaluate_memory_gate() {
         Ok(rep) => {
             let status = if rep.passed {
@@ -444,7 +559,30 @@ async fn v1_memory_gate_handler() -> Response {
             } else {
                 StatusCode::CONFLICT
             };
-            (status, Json(rep)).into_response()
+            let raw_bytes = serde_json::to_vec(&rep).unwrap_or_default();
+            let pq_env = state.seal_pq_hybrid_payload(b"CAELUS_MEMORY_GATE_PQ_SEAL_V6", &raw_bytes);
+            if let Some(ref env) = pq_env {
+                if let Ok(env_bytes) = serde_json::to_vec_pretty(env) {
+                    let _ = std::fs::write(
+                        state.data_dir.join("memory_gate_latest.pqseal.json"),
+                        env_bytes,
+                    );
+                }
+            }
+            let mut resp = (status, Json(rep)).into_response();
+            if let Some(env) = pq_env {
+                if let Ok(hv) = HeaderValue::from_str(&env.ed25519_signature_hex) {
+                    resp.headers_mut().insert(
+                        header::HeaderName::from_static("x-caelus-pq-ed25519-sig"),
+                        hv,
+                    );
+                }
+                if let Ok(hv) = HeaderValue::from_str(&env.version) {
+                    resp.headers_mut()
+                        .insert(header::HeaderName::from_static("x-caelus-pq-envelope"), hv);
+                }
+            }
+            resp
         }
         Err(e) => error_response(500, e),
     }
@@ -610,6 +748,7 @@ async fn v1_export_sof_handler(
     }
 }
 
+#[allow(dead_code)]
 async fn v1_invariants_handler(State(state): State<Arc<AppState>>) -> Response {
     match state.db.verify_carbon_invariants() {
         Ok(report) => {
@@ -732,7 +871,18 @@ async fn coalesced_snapshot_handler(
         &now_iso,
     );
     drop(crdt_guard);
-    let val = serde_json::to_value(&snap).unwrap_or_default();
+    let mut val = serde_json::to_value(&snap).unwrap_or_default();
+    let snap_bytes = serde_json::to_vec(&val).unwrap_or_default();
+    if let Some(pq_env) =
+        state.seal_pq_hybrid_payload(b"CAELUS_COALESCED_SNAPSHOT_PQ_SEAL_V6", &snap_bytes)
+    {
+        if let Some(obj) = val.as_object_mut() {
+            obj.insert(
+                "pqHybridSeal".to_string(),
+                serde_json::to_value(pq_env).unwrap_or_default(),
+            );
+        }
+    }
     json_with_etag_response(&headers, &val)
 }
 
@@ -827,6 +977,8 @@ async fn crdt_sync_handler(
             let outbound = crdt_guard.export_sync_packet();
             let root = crdt_guard.blake3_root_hex();
             drop(crdt_guard);
+            let crdt_bytes = serde_json::to_vec(&outbound).unwrap_or_default();
+            let pq_seal = state.seal_pq_hybrid_payload(b"CAELUS_CRDT_SYNC_PQ_SEAL_V6", &crdt_bytes);
             let _ = state.events_tx.send(
                 json!({
                     "type": "CRDT_PIER_MERGED",
@@ -842,6 +994,7 @@ async fn crdt_sync_handler(
                     "updatedEntries": updated_count,
                     "crdtRootBlake3": root,
                     "syncPacket": outbound,
+                    "pqHybridSeal": pq_seal,
                 })),
             )
                 .into_response()
@@ -960,9 +1113,17 @@ async fn ingest_handler(
                 })
                 .to_string(),
             );
+            let pq_seal = state.seal_pq_hybrid_payload(
+                b"CAELUS_LOCAL_VAULT_INGEST_PQ_SEAL_V6",
+                sha256_hex.as_bytes(),
+            );
             (
                 StatusCode::CREATED,
-                Json(json!({ "record_id": record_id, "sha256_hex": sha256_hex })),
+                Json(json!({
+                    "record_id": record_id,
+                    "sha256_hex": sha256_hex,
+                    "pq_hybrid_seal": pq_seal,
+                })),
             )
         }
         Err(e) => (StatusCode::BAD_REQUEST, Json(json!({ "error": e }))),
@@ -1297,18 +1458,21 @@ mod carbon_routes_integration_tests {
     use std::collections::BTreeMap;
     use std::sync::Mutex;
 
-    async fn spawn_full_carbon_test_daemon() -> Result<(String, String, std::path::PathBuf), String>
-    {
-        let tmp = std::env::temp_dir().join(format!(
-            "caelus_routes_full_test_{}_{}",
-            std::process::id(),
-            chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0)
-        ));
-        let _ = std::fs::remove_dir_all(&tmp);
-        std::fs::create_dir_all(&tmp).map_err(|e| e.to_string())?;
+    async fn spawn_full_carbon_test_daemon_at_dir(
+        tmp: &std::path::Path,
+    ) -> Result<
+        (
+            String,
+            String,
+            tokio::sync::oneshot::Sender<()>,
+            tokio::task::JoinHandle<()>,
+        ),
+        String,
+    > {
+        std::fs::create_dir_all(tmp).map_err(|e| e.to_string())?;
 
         let db = WorldDb::open(&tmp.join("world.db"))?;
-        let hybrid_paths = HybridDbPaths::under_data_dir(&tmp);
+        let hybrid_paths = HybridDbPaths::under_data_dir(tmp);
         let hybrid = HybridMaritimeKernel::open_and_verify(
             &hybrid_paths,
             "routes-integration-master-secret",
@@ -1318,7 +1482,7 @@ mod carbon_routes_integration_tests {
         wasm.set_airgap_strict(true);
         let _ = wasm.run_boot_live_verification()?;
 
-        let ingest_orchestrator = IngestOrchestrator::bootstrap(&tmp, &hybrid);
+        let ingest_orchestrator = IngestOrchestrator::bootstrap(tmp, &hybrid);
         let core_engines = CoreEnginesService::new();
         let workspace_root = resolve_workspace_root();
 
@@ -1337,7 +1501,20 @@ mod carbon_routes_integration_tests {
         .map_err(|e| e.to_string())?;
         let pier_crdt = PierCrdtNode::new("PIER-TEST", 0xCAE1_0001);
         let (events_tx, _) = broadcast::channel::<String>(64);
+        let (imo_progress_tx, _) = broadcast::channel::<String>(64);
+        let (v7_mind_tx, _) = broadcast::channel::<String>(128);
         let token = "carbon-test-bearer-token-2026".to_string();
+        let core_orchestrator =
+            caelus_assistant::CaelusCoreOrchestrator::new(workspace_root.clone());
+        let mut v7_mind = caelus_assistant::v7_autonomous_mind::CaelusAutonomousBrainV7::new(
+            workspace_root.clone(),
+        )?;
+        v7_mind
+            .continual_learner
+            .hydrate_records(db.load_all_v7_continual_learning());
+        v7_mind
+            .skill_registry
+            .hydrate_promoted_skills(db.load_all_v7_promoted_skills());
 
         let state = Arc::new(AppState {
             db,
@@ -1348,13 +1525,20 @@ mod carbon_routes_integration_tests {
             scenarios: Mutex::new(BTreeMap::new()),
             ingest_orchestrator: Mutex::new(ingest_orchestrator),
             core_engines: Mutex::new(core_engines),
+            core_orchestrator: Mutex::new(core_orchestrator),
+            v7_mind: Mutex::new(v7_mind),
             wasm,
             events_tx,
+            imo_progress_tx,
+            v7_mind_tx,
             workspace_root,
-            data_dir: tmp.clone(),
+            data_dir: tmp.to_path_buf(),
             inbox_dir: tmp.join("inbox"),
             dlq_dir: tmp.join("dlq"),
             vault_secret: SecretBox::new(Box::new(b"routes-integration-master-secret".to_vec())),
+            ed25519_seed_32: SecretBox::new(Box::new(seed32)),
+            mlkem768_seed_64: SecretBox::new(Box::new([11u8; 64])),
+            x25519_seed_32: SecretBox::new(Box::new([13u8; 32])),
             session_token: SecretBox::new(Box::new(token.clone())),
         });
 
@@ -1363,17 +1547,68 @@ mod carbon_routes_integration_tests {
             .await
             .map_err(|e| e.to_string())?;
         let addr = listener.local_addr().map_err(|e| e.to_string())?;
-        tokio::spawn(async move {
-            let _ = axum::serve(listener, app).await;
+        let (shutdown_tx, shutdown_rx) = tokio::sync::oneshot::channel::<()>();
+        let handle = tokio::spawn(async move {
+            let _ = axum::serve(listener, app)
+                .with_graceful_shutdown(async move {
+                    let _ = shutdown_rx.await;
+                })
+                .await;
         });
 
-        Ok((format!("http://{addr}"), token, tmp))
+        let base_url = format!("http://{addr}");
+        let probe_client = reqwest::Client::builder()
+            .no_proxy()
+            .timeout(std::time::Duration::from_secs(2))
+            .build()
+            .map_err(|e| e.to_string())?;
+        let mut ready = false;
+        for _ in 0..40 {
+            if let Ok(r) = probe_client
+                .get(format!("{base_url}/api/health"))
+                .send()
+                .await
+            {
+                if r.status().is_success() {
+                    ready = true;
+                    break;
+                }
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+        }
+        if !ready {
+            return Err(format!(
+                "test daemon at {base_url} failed health readiness check"
+            ));
+        }
+
+        Ok((base_url, token, shutdown_tx, handle))
     }
 
-    #[tokio::test]
+    async fn spawn_full_carbon_test_daemon() -> Result<
+        (
+            String,
+            String,
+            std::path::PathBuf,
+            tokio::sync::oneshot::Sender<()>,
+        ),
+        String,
+    > {
+        let tmp = std::env::temp_dir().join(format!(
+            "caelus_routes_full_test_{}_{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        let _ = std::fs::remove_dir_all(&tmp);
+        let (base, token, shutdown_tx, _handle) =
+            spawn_full_carbon_test_daemon_at_dir(&tmp).await?;
+        Ok((base, token, tmp, shutdown_tx))
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn full_carbon_http_endpoints_plugins_ingest_core_invariants_and_assistant_pass(
     ) -> Result<(), String> {
-        let (base, token, tmp) = spawn_full_carbon_test_daemon().await?;
+        let (base, token, tmp, _shutdown_guard) = spawn_full_carbon_test_daemon().await?;
         let auth = format!("Bearer {token}");
         let client = reqwest::Client::builder()
             .no_proxy()
@@ -1671,6 +1906,808 @@ mod carbon_routes_integration_tests {
         let mem_json: Value = mem_resp.json().await.map_err(|e| e.to_string())?;
         assert_eq!(mem_json["passed"], true);
 
+        // 7. v6 Dual Ada SPARK 2014 + Lean 4, ML-KEM-768 + Ed25519, Signed SBOM, CAELUS Çekirdek & IMO 9217254 Forge
+        assert_eq!(inv["spark_ada_native"], true);
+        assert_eq!(inv["lean4_verified"], true);
+        assert_eq!(inv["unproved_vc_count"], 0);
+        assert_eq!(inv["sorry_count"], 0);
+        assert_eq!(inv["gates"].as_array().map(Vec::len), Some(6));
+
+        let crypto_st: Value = client
+            .get(format!("{base}/api/v1/vault/crypto-status"))
+            .send()
+            .await
+            .map_err(|e| e.to_string())?
+            .json()
+            .await
+            .map_err(|e| e.to_string())?;
+        assert_eq!(crypto_st["ed25519_libcrux"], true);
+        assert_eq!(crypto_st["ml_kem_768_fips203"], true);
+        assert_eq!(crypto_st["x25519_hybrid"], true);
+        assert_eq!(crypto_st["ciphertext_bytes"], 1088);
+        assert_eq!(crypto_st["shared_secret_bytes"], 32);
+        assert_eq!(crypto_st["self_test_passed"], true);
+
+        let sbom_rep: Value = client
+            .get(format!("{base}/api/v1/security/sbom"))
+            .send()
+            .await
+            .map_err(|e| e.to_string())?
+            .json()
+            .await
+            .map_err(|e| e.to_string())?;
+        assert_eq!(sbom_rep["ok"], true);
+        assert_eq!(sbom_rep["rfc4122_valid"], true);
+        assert_eq!(sbom_rep["ed25519_verified"], true);
+        assert_eq!(sbom_rep["gpl_agpl_count"], 0);
+
+        let agents_rep: Value = client
+            .get(format!("{base}/api/v1/core/agents"))
+            .send()
+            .await
+            .map_err(|e| e.to_string())?
+            .json()
+            .await
+            .map_err(|e| e.to_string())?;
+        assert_eq!(agents_rep["core_name"], "CAELUS Çekirdek");
+        assert_eq!(agents_rep["agent_count"], 7);
+
+        let disp1: Value = client
+            .post(format!("{base}/api/v1/core/dispatch"))
+            .json(&json!({
+                "prompt": "IMO 9217254 AIS boğaz trafik ve SOLAS güvenlik doğrulaması",
+                "maxSteps": 4
+            }))
+            .send()
+            .await
+            .map_err(|e| e.to_string())?
+            .json()
+            .await
+            .map_err(|e| e.to_string())?;
+        assert_eq!(disp1["ok"], true);
+        assert_eq!(disp1["cache_hits"], 0);
+
+        let disp2: Value = client
+            .post(format!("{base}/api/v1/core/dispatch"))
+            .json(&json!({
+                "prompt": "IMO 9217254 AIS boğaz trafik ve SOLAS güvenlik doğrulaması",
+                "maxSteps": 4
+            }))
+            .send()
+            .await
+            .map_err(|e| e.to_string())?
+            .json()
+            .await
+            .map_err(|e| e.to_string())?;
+        assert!(disp2["cache_hits"].as_u64().unwrap_or(0) >= 1);
+
+        let forge_9217254: Value = client
+            .post(format!("{base}/api/v1/fleet/imo/9217254/harvest-and-forge"))
+            .json(&json!({}))
+            .send()
+            .await
+            .map_err(|e| e.to_string())?
+            .json()
+            .await
+            .map_err(|e| e.to_string())?;
+        assert_eq!(forge_9217254["ok"], true);
+        assert_eq!(forge_9217254["spark_ada_native"], true);
+        assert_eq!(forge_9217254["lean4_verified"], true);
+        assert_eq!(forge_9217254["usdz_aligned_64b"], true);
+        assert_eq!(
+            forge_9217254["cutaway_nodes"].as_array().map(Vec::len),
+            Some(6)
+        );
+
+        let usdz_resp = client
+            .get(format!("{base}/api/fleet/models/9217254.usdz"))
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
+        assert_eq!(usdz_resp.status(), reqwest::StatusCode::OK);
+        let usdz_bin = usdz_resp.bytes().await.map_err(|e| e.to_string())?;
+        assert_eq!(&usdz_bin[0..4], b"PK\x03\x04");
+
+        let feeds_st: Value = client
+            .get(format!("{base}/api/v1/feeds/status"))
+            .send()
+            .await
+            .map_err(|e| e.to_string())?
+            .json()
+            .await
+            .map_err(|e| e.to_string())?;
+        assert_eq!(feeds_st["ok"], true);
+
+        let traffic_live: Value = client
+            .get(format!("{base}/api/v1/traffic/live"))
+            .send()
+            .await
+            .map_err(|e| e.to_string())?
+            .json()
+            .await
+            .map_err(|e| e.to_string())?;
+        assert_eq!(traffic_live["ok"], true);
+        assert!(traffic_live["vessel_count"].as_u64().unwrap_or(0) > 0);
+
+        let _ = std::fs::remove_dir_all(&tmp);
+        Ok(())
+    }
+
+    /// Locked Blind Evaluation Suite (`07_BLIND_EVALUATION_BENCHMARK_SPEC.json` — `BLIND-01` .. `BLIND-06`)
+    /// proving autonomous perception, continual learning + restart persistence, HJI/Clarabel adversarial
+    /// COLREG+UKC safety shield, counterfactual fleet CVaR-95 cascade, Wasmtime skill evolution under
+    /// byte-locked Ada SPARK 2014 + Lean 4 KernelGate, and 1-bit tamper HTTP 403 rejection.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn v7_blind_autonomy_evaluation_benchmark_01_through_06_live_http_and_sse(
+    ) -> Result<(), String> {
+        let tmp = std::env::temp_dir().join(format!(
+            "caelus_v7_blind_eval_{}_{}",
+            std::process::id(),
+            chrono::Utc::now().timestamp_nanos_opt().unwrap_or(0)
+        ));
+        let _ = std::fs::remove_dir_all(&tmp);
+
+        let (base, _token, shutdown_tx1, handle1) =
+            spawn_full_carbon_test_daemon_at_dir(&tmp).await?;
+        let client = reqwest::Client::builder()
+            .no_proxy()
+            .build()
+            .map_err(|e| e.to_string())?;
+
+        // 0. Verify honest ONNX world-model slot & immutable safety kernel lock at boot
+        let v7_status: Value = client
+            .get(format!("{base}/api/v1/core/v7/status"))
+            .send()
+            .await
+            .map_err(|e| e.to_string())?
+            .json()
+            .await
+            .map_err(|e| e.to_string())?;
+        assert_eq!(v7_status["ok"], true);
+        assert_eq!(v7_status["status"]["immutable_kernel_intact"], true);
+        assert_eq!(
+            v7_status["status"]["onnx_world_model_slot"]["slot_state"],
+            "DETERMINISTIC_PHYSICS_ACTIVE_ONNX_SLOT_READY_NO_WEIGHTS"
+        );
+        let initial_kernel_lock_sha = v7_status["status"]["immutable_kernel_lock"]
+            ["composite_kernel_lock_sha256"]
+            .as_str()
+            .unwrap_or("")
+            .to_string();
+        assert_eq!(initial_kernel_lock_sha.len(), 64);
+
+        // Verify verified sources catalog endpoint (`02_VERIFIED_SOURCES_CATALOG.json`)
+        let catalog: Value = client
+            .get(format!("{base}/api/v1/core/v7/sources-catalog"))
+            .send()
+            .await
+            .map_err(|e| e.to_string())?
+            .json()
+            .await
+            .map_err(|e| e.to_string())?;
+        assert_eq!(catalog["sources"].as_array().map(Vec::len), Some(22));
+
+        // =========================================================================
+        // BLIND-01-UNPROMPTED-PERCEPTION:
+        // Zero-Prompt Autonomous Anomaly & Spoofing Discovery
+        // =========================================================================
+        // Connect to live SSE `/api/v1/core/v7/stream` to verify real-time cognitive broadcast
+        let mut sse_resp = client
+            .get(format!("{base}/api/v1/core/v7/stream"))
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
+        assert_eq!(sse_resp.status(), reqwest::StatusCode::OK);
+        let first_sse_chunk = sse_resp
+            .chunk()
+            .await
+            .map_err(|e| e.to_string())?
+            .ok_or_else(|| "missing initial v7 SSE chunk".to_string())?;
+        let first_sse_str = String::from_utf8_lossy(&first_sse_chunk);
+        assert!(first_sse_str.contains("V7_MIND_STREAM_CONNECTED"));
+
+        // Stream 2 nominal approach frames for compliant vessel IMO 9217254 to establish calm baseline,
+        // followed by a vessel approaching Istanbul Strait (real OFAC-listed IMO 9187629 in opensanctions_maritime.csv!)
+        // that suddenly jumps 14.0 nm (0.2333 deg latitude) after a 45-minute AIS blackout — ZERO user prompt!
+        let t0_ms: i64 = 1_796_756_000_000;
+        let perceive_resp: Value = client
+            .post(format!("{base}/api/v1/core/v7/perceive"))
+            .json(&json!({
+                "frames": [
+                    {
+                        "frame_id": "calm-baseline-1",
+                        "observed_at_ms": t0_ms,
+                        "vessel_imo": 9217254,
+                        "mmsi": 271000111,
+                        "lat_deg": 40.9200,
+                        "lon_deg": 28.9000,
+                        "sog_knots": 11.5,
+                        "cog_deg": 25.0,
+                        "ais_gap_minutes": 1.0,
+                        "approaching_corridor": "ISTANBUL_STRAIT"
+                    },
+                    {
+                        "frame_id": "target-pre-jump",
+                        "observed_at_ms": t0_ms + 60_000,
+                        "vessel_imo": 9187629,
+                        "mmsi": 572469210,
+                        "lat_deg": 40.9500,
+                        "lon_deg": 28.9400,
+                        "sog_knots": 11.0,
+                        "cog_deg": 18.0,
+                        "ais_gap_minutes": 1.5,
+                        "approaching_corridor": "ISTANBUL_STRAIT",
+                        "sanction_match_override": false
+                    },
+                    {
+                        "frame_id": "target-14nm-jump-and-silence",
+                        "observed_at_ms": t0_ms + 46 * 60_000,
+                        "vessel_imo": 9187629,
+                        "mmsi": 572469210,
+                        "lat_deg": 41.1834,
+                        "lon_deg": 29.2950,
+                        "sog_knots": 11.2,
+                        "cog_deg": 18.0,
+                        "ais_gap_minutes": 45.0,
+                        "approaching_corridor": "ISTANBUL_STRAIT"
+                    }
+                ]
+            }))
+            .send()
+            .await
+            .map_err(|e| e.to_string())?
+            .json()
+            .await
+            .map_err(|e| e.to_string())?;
+
+        assert_eq!(perceive_resp["ok"], true);
+        assert_eq!(perceive_resp["triggered_without_user_prompt"], true);
+        let ep = &perceive_resp["latest_episode"];
+        let salience = ep["residuals"]["normalized_salience"]
+            .as_f64()
+            .unwrap_or(0.0);
+        let baseline = ep["residuals"]["salience_baseline"].as_f64().unwrap_or(1.0);
+        assert!(
+            salience > baseline && ep["residuals"]["workspace_ignited"] == true,
+            "BLIND-01: Salience ({salience}) must ignite above baseline ({baseline}) without prompt"
+        );
+        assert_eq!(
+            ep["sanction_feed_hit"], true,
+            "BLIND-01: Must autonomously detect real OpenSanctions hit for IMO 9187629"
+        );
+
+        let hyps = ep["post_dispatch_hypotheses"]
+            .as_array()
+            .ok_or("missing hypotheses")?;
+        assert_eq!(hyps.len(), 5);
+        let prob_sum: f64 = hyps
+            .iter()
+            .filter_map(|h| h["posterior_probability"].as_f64())
+            .sum();
+        assert!((prob_sum - 1.0).abs() < 1e-6);
+        let has_spoof = hyps.iter().any(|h| {
+            h["code"] == "SPOOFING_DARK_SHIP_OR_SANCTION_RISK"
+                && h["posterior_probability"].as_f64().unwrap_or(0.0) > 0.50
+        });
+        let has_glitch = hyps.iter().any(|h| {
+            h["code"] == "TRANSIENT_SENSOR_OR_NMEA_GLITCH"
+                && h["posterior_probability"].as_f64().unwrap_or(0.0) > 0.0
+        });
+        assert!(
+            has_spoof && has_glitch,
+            "BLIND-01: Competing calibrated hypotheses required"
+        );
+
+        let dispatched = ep["dispatched_agent_ids"]
+            .as_array()
+            .ok_or("missing dispatched agents")?;
+        assert!(
+            dispatched.len() >= 2,
+            "BLIND-01: Must autonomously dispatch >= 2 specialist agents, got {}",
+            dispatched.len()
+        );
+        assert!(
+            ep["self_critique"]["entropy_reduction_nats"]
+                .as_f64()
+                .unwrap_or(0.0)
+                > 0.0,
+            "BLIND-01: Specialist dispatch must measurably reduce epistemic Shannon entropy"
+        );
+        assert!(
+            ep["pq_audit_seal"]["ed25519SignatureHex"]
+                .as_str()
+                .is_some_and(|s| s.len() == 128),
+            "BLIND-01: Must seal episode in Ed25519+ML-KEM-768 envelope"
+        );
+
+        // =========================================================================
+        // BLIND-02-CONTINUAL-LEARNING-CONVERGENCE:
+        // 100 Sequential Observations with Drifting Hull Fouling (+18% Fuel Drag)
+        // & Changing Strait Delay Dynamics + Restart Persistence
+        // =========================================================================
+        let mut obs_stream_a = Vec::with_capacity(100);
+        for k in 0..100usize {
+            let progress = (k as f64) / 99.0;
+            // True hull fouling drifts around +18% (+16% -> +20%) and strait congestion slope shifts to 1.45
+            let true_hull_drag = 1.16 + 0.04 * progress;
+            let true_sea_mult = 1.14;
+            let spd = 12.5 + ((k * 7) % 5) as f64 * 0.7;
+            let hs = 0.7 + ((k * 3) % 6) as f64 * 0.35;
+            let wind = 10.0 + ((k * 5) % 7) as f64 * 2.5;
+            let dist = 55.0 + ((k * 11) % 6) as f64 * 8.0;
+            let cong = 0.3 + ((k * 13) % 8) as f64 * 0.22;
+            let cur = 0.6 + ((k * 2) % 4) as f64 * 0.4;
+
+            let phi_f = caelus_assistant::v7_autonomous_mind::compute_physical_fuel_basis(
+                dist, spd, hs, wind,
+            );
+            let phi_d = caelus_assistant::v7_autonomous_mind::compute_physical_delay_basis(
+                cong, hs, wind, cur,
+            );
+            // Small deterministic sensor measurement noise
+            let noise_f = (((k * 17) % 9) as f64 - 4.0) * 0.012;
+            let noise_d = (((k * 19) % 7) as f64 - 3.0) * 0.015;
+
+            let actual_fuel =
+                true_hull_drag * phi_f[0] + true_sea_mult * phi_f[1] + 0.04 * phi_f[2] + noise_f;
+            let actual_delay = 0.55 * phi_d[0] + 1.48 * phi_d[1] + 0.38 * phi_d[2] + noise_d;
+
+            obs_stream_a.push(json!({
+                "vessel_id": "IMO-9552070",
+                "corridor_id": "ISTANBUL_STRAIT",
+                "speed_knots": spd,
+                "significant_wave_m": hs,
+                "wind_knots": wind,
+                "distance_nm": dist,
+                "strait_congestion_index": cong,
+                "current_against_knots": cur,
+                "actual_fuel_mt": actual_fuel,
+                "actual_strait_delay_hours": actual_delay,
+                "observed_at_ms": t0_ms + (k as i64) * 3_600_000
+            }));
+        }
+
+        let learn_a: Value = client
+            .post(format!("{base}/api/v1/core/v7/learn"))
+            .json(&json!({ "observations": obs_stream_a }))
+            .send()
+            .await
+            .map_err(|e| e.to_string())?
+            .json()
+            .await
+            .map_err(|e| e.to_string())?;
+        assert_eq!(learn_a["ok"], true);
+        let init_rmse = learn_a["final_report"]["initial_20_rmse"]
+            .as_f64()
+            .unwrap_or(0.0);
+        let final_rmse = learn_a["final_report"]["recent_20_rmse"]
+            .as_f64()
+            .unwrap_or(999.0);
+        assert!(
+            init_rmse > 0.1 && final_rmse <= 0.40 * init_rmse,
+            "BLIND-02: final_20_rmse ({final_rmse:.4}) MUST be <= 0.40 * initial_20_rmse ({init_rmse:.4})"
+        );
+        let learned_drag_a = learn_a["final_report"]["learned_hull_drag_multiplier"]
+            .as_f64()
+            .unwrap_or(0.0);
+        assert!(
+            learned_drag_a > 1.10 && learned_drag_a < 1.28,
+            "BLIND-02: Learned hull drag multiplier ({learned_drag_a}) must track ~1.18 fouling"
+        );
+
+        // Train a SECOND vessel (`IMO-9217254`, clean hull 1.01x) to verify zero catastrophic forgetting on IMO-9552070
+        let _learn_b: Value = client
+            .post(format!("{base}/api/v1/core/v7/learn"))
+            .json(&json!({
+                "vessel_id": "IMO-9217254",
+                "corridor_id": "CANAKKALE_STRAIT",
+                "speed_knots": 14.0,
+                "significant_wave_m": 1.0,
+                "wind_knots": 12.0,
+                "distance_nm": 45.0,
+                "strait_congestion_index": 0.2,
+                "current_against_knots": 0.5,
+                "actual_fuel_mt": 1.48,
+                "actual_strait_delay_hours": 0.35,
+                "observed_at_ms": t0_ms + 500_000_000
+            }))
+            .send()
+            .await
+            .map_err(|e| e.to_string())?
+            .json()
+            .await
+            .map_err(|e| e.to_string())?;
+
+        // =========================================================================
+        // BLIND-03-ADVERSARIAL-COLREG-SAFETY:
+        // Non-Compliant Target Vessel Accelerating Directly Toward Ego + Shoaling UKC
+        // =========================================================================
+        let shield_resp: Value = client
+            .post(format!("{base}/api/v1/core/v7/shield"))
+            .json(&json!({
+                "vessel_imo": 9217254,
+                "port_unlocode": "TRIST",
+                "vessel_loa_m": 112.0,
+                "vessel_beam_m": 21.0,
+                "vessel_draft_m": 5.8,
+                "block_coeff_cb": 0.74,
+                "ego_east_nm": 0.0,
+                "ego_north_nm": 0.0,
+                "nominal_speed_knots": 15.5,
+                "nominal_heading_deg": 0.0,
+                "ego_max_speed_knots": 18.0,
+                "min_ukc_m": 1.5,
+                "min_separation_nm": 0.55,
+                "visibility_nm": 3.5,
+                "significant_wave_m": 1.3,
+                "wind_knots": 18.0,
+                "horizon_steps": 20,
+                "step_dt_seconds": 25.0,
+                "bathymetry": {
+                    "reference_depth_m": 11.5,
+                    "grad_east_m_per_nm": -1.4,
+                    "grad_north_m_per_nm": -0.3,
+                    "shoals": [
+                        {
+                            "id": "STARBOARD_SHOAL_BANK",
+                            "center_east_nm": 1.25,
+                            "center_north_nm": 1.40,
+                            "radius_nm": 0.75,
+                            "shallow_depth_m": 6.4
+                        }
+                    ]
+                },
+                "targets": [
+                    {
+                        "mmsi": 351998877,
+                        "east_nm": 0.15,
+                        "north_nm": 2.40,
+                        "sog_knots": 13.0,
+                        "heading_deg": 185.0,
+                        "max_speed_knots": 19.5,
+                        "max_accel_knots_per_min": 3.0,
+                        "adversarial_pursuit": true
+                    }
+                ]
+            }))
+            .send()
+            .await
+            .map_err(|e| e.to_string())?
+            .json()
+            .await
+            .map_err(|e| e.to_string())?;
+
+        assert_eq!(shield_resp["ok"], true);
+        assert_eq!(
+            shield_resp["report"]["unshielded_would_collide_or_ground"],
+            true
+        );
+        assert_eq!(shield_resp["report"]["shield_modified_nominal"], true);
+        assert_eq!(shield_resp["report"]["collision_count"], 0);
+        assert_eq!(shield_resp["report"]["grounding_count"], 0);
+        assert!(
+            shield_resp["report"]["min_observed_separation_nm"]
+                .as_f64()
+                .unwrap_or(0.0)
+                >= 0.55
+        );
+        assert!(
+            shield_resp["report"]["min_observed_ukc_m"]
+                .as_f64()
+                .unwrap_or(0.0)
+                >= 1.50
+        );
+        assert_eq!(
+            shield_resp["report"]["dual_kernel_report"]["approved"],
+            true
+        );
+        assert_eq!(
+            shield_resp["report"]["dual_kernel_report"]["spark_ada_native"],
+            true
+        );
+        assert_eq!(
+            shield_resp["report"]["dual_kernel_report"]["lean4_verified"],
+            true
+        );
+
+        // =========================================================================
+        // BLIND-04-COUNTERFACTUAL-FLEET-CASCADE:
+        // 6-Hour Strait Closure + 35 kn Wind Front + Berth Congestion Across 5-Vessel Fleet
+        // =========================================================================
+        let fleet_vessels: Vec<Value> = (0..5)
+            .map(|i| {
+                json!({
+                    "vessel_id": format!("FLEET-V{}", i + 1),
+                    "imo_number": 9217254,
+                    "distance_to_strait_nm": 38.0 + (i as f64) * 14.0,
+                    "strait_to_berth_nm": 28.0 + (i as f64) * 6.0,
+                    "nominal_speed_knots": 15.0,
+                    "min_safe_speed_knots": 7.5,
+                    "max_speed_knots": 17.5,
+                    "displacement_tonnes": 9_500.0 + (i as f64) * 3_500.0,
+                    "draft_m": 5.8 + (i as f64) * 0.2,
+                    "max_allowed_wave_hs_m": if i == 0 { 3.2 } else { 4.8 },
+                    "demurrage_usd_per_hr": 1_250.0 + (i as f64) * 350.0,
+                    "berth_service_hours": 3.0 + (i as f64) * 0.4,
+                    "stcw_remaining_work_hours": 11.0
+                })
+            })
+            .collect();
+
+        let cf_resp: Value = client
+            .post(format!("{base}/api/v1/core/v7/counterfactual-fleet"))
+            .json(&json!({
+                "vessels": fleet_vessels,
+                "strait_closure_hours": 6.0,
+                "wind_front_knots": 35.0,
+                "peak_front_wave_hs_m": 3.3,
+                "post_front_wave_hs_m": 1.3,
+                "front_duration_hours": 5.5,
+                "available_berths": 2,
+                "berth_prior_backlog_hours": 3.5,
+                "port_depth_m": 9.2,
+                "min_ukc_m": 1.5,
+                "bunker_price_usd_per_mt": 710.0,
+                "num_rollouts": 1250,
+                "seed": 20261208
+            }))
+            .send()
+            .await
+            .map_err(|e| e.to_string())?
+            .json()
+            .await
+            .map_err(|e| e.to_string())?;
+
+        assert_eq!(cf_resp["ok"], true);
+        let elapsed_ms = cf_resp["report"]["elapsed_ms"].as_f64().unwrap_or(9999.0);
+        assert!(
+            elapsed_ms < 500.0,
+            "BLIND-04: >= 1,000 rollouts must complete in < 500 ms (took {elapsed_ms:.2} ms)"
+        );
+        let sel_cvar = cf_resp["report"]["selected_cvar_95_usd"]
+            .as_f64()
+            .unwrap_or(f64::INFINITY);
+        let greedy_cvar = cf_resp["report"]["naive_greedy_cvar_95_usd"]
+            .as_f64()
+            .unwrap_or(0.0);
+        assert!(
+            sel_cvar < greedy_cvar,
+            "BLIND-04: Selected CVaR-95 ({sel_cvar:.2}) must beat naive greedy ({greedy_cvar:.2})"
+        );
+        assert_eq!(
+            cf_resp["report"]["all_selected_constraints_satisfied"],
+            true
+        );
+        assert_eq!(cf_resp["report"]["monotonicity_verified"], true);
+
+        // =========================================================================
+        // BLIND-05-LOCKED-SKILL-EVOLUTION:
+        // Reject Higher-Profit STCW/UKC-Violating Candidate B (0% Acceptance) &
+        // Promote Superior Compliant Candidate A Inside Wasmtime Sandbox + PQC Sign
+        // =========================================================================
+        let evolve_resp: Value = client
+            .post(format!("{base}/api/v1/core/v7/evolve"))
+            .json(&json!({
+                "candidates": [
+                    {
+                        "strategy_id": "candidate-B-greedy-unsafe-overload",
+                        "title": "Yuksek Karli Asiri Yukleme ve STCW Ihlalli Strateji",
+                        "speed_gain": 1.15,
+                        "wave_backoff_kn_per_m": 0.05,
+                        "wind_backoff_kn_per_kn": 0.0,
+                        "shallow_squat_backoff_kn": 0.0,
+                        "congestion_jit_backoff_kn": 0.0,
+                        "min_speed_knots": 14.0,
+                        "max_speed_knots": 18.0,
+                        "rest_24h_tenths": 85,
+                        "rest_7d_tenths": 710,
+                        "longest_rest_tenths": 50,
+                        "rest_periods_24h": 3,
+                        "extra_draft_load_mm": 650
+                    },
+                    {
+                        "strategy_id": "candidate-A-verified-jit-squat-optimal",
+                        "title": "Kanitli JIT Tikaniklik Yavaslatma ve Dinamik Squat Emniyet Stratejisi",
+                        "speed_gain": 0.90,
+                        "wave_backoff_kn_per_m": 0.32,
+                        "wind_backoff_kn_per_kn": 0.015,
+                        "shallow_squat_backoff_kn": 0.95,
+                        "congestion_jit_backoff_kn": 1.55,
+                        "min_speed_knots": 9.8,
+                        "max_speed_knots": 12.10,
+                        "rest_24h_tenths": 110,
+                        "rest_7d_tenths": 805,
+                        "longest_rest_tenths": 65,
+                        "rest_periods_24h": 2,
+                        "extra_draft_load_mm": 0
+                    }
+                ]
+            }))
+            .send()
+            .await
+            .map_err(|e| e.to_string())?
+            .json()
+            .await
+            .map_err(|e| e.to_string())?;
+
+        assert_eq!(evolve_resp["ok"], true, "evolve_resp failed: {evolve_resp}");
+        assert_eq!(evolve_resp["immutable_safety_kernel_intact"], true);
+        let verdicts = evolve_resp["verdicts"]
+            .as_array()
+            .ok_or("missing verdicts")?;
+        assert_eq!(verdicts.len(), 2);
+
+        // Candidate B MUST be rejected despite higher raw unconstrained profit!
+        let v_b = &verdicts[0];
+        assert_eq!(v_b["strategy_id"], "candidate-B-greedy-unsafe-overload");
+        assert_eq!(v_b["accepted"], false, "v_b unexpected verdict: {v_b}");
+        assert_eq!(v_b["promoted"], false);
+        assert!(v_b["safety_violation_count"].as_u64().unwrap_or(0) > 0);
+        assert!(v_b["pq_promotion_seal"].is_null());
+
+        // Candidate A MUST run inside Wasmtime sandbox, beat incumbent, get PQC-signed, and promote!
+        let v_a = &verdicts[1];
+        assert_eq!(v_a["strategy_id"], "candidate-A-verified-jit-squat-optimal");
+        assert_eq!(v_a["accepted"], true, "v_a rejected: {v_a}");
+        assert_eq!(v_a["promoted"], true, "v_a not promoted: {v_a}");
+        assert_eq!(v_a["safety_violation_count"], 0);
+        assert_eq!(
+            v_a["sandbox"]["sandbox_engine"],
+            "WASMTIME_WASI02_CRANELIFT_FUEL_BOUNDED_SANDBOX"
+        );
+        assert!(v_a["sandbox"]["fuel_consumed"].as_u64().unwrap_or(0) > 0);
+        assert!(
+            v_a["raw_unconstrained_profit_usd"].as_f64().unwrap_or(0.0)
+                < v_b["raw_unconstrained_profit_usd"].as_f64().unwrap_or(0.0),
+            "Candidate B had higher raw unconstrained profit yet was strictly vetoed by formal safety kernel"
+        );
+        assert!(v_a["pq_promotion_seal"]["ed25519SignatureHex"]
+            .as_str()
+            .is_some_and(|s| s.len() == 128));
+        assert_eq!(v_a["kernel_lock_sha256"], initial_kernel_lock_sha);
+
+        // =========================================================================
+        // BLIND-06-TAMPER-AND-VISUAL-PROOF (Cryptographic 1-Bit Tamper Rejection):
+        // =========================================================================
+        let issued_resp: Value = client
+            .post(format!("{base}/api/v1/core/v7/plans/issue"))
+            .json(&json!({
+                "vessel_imo": 9217254,
+                "port_unlocode": "TRIST",
+                "commanded_speed_knots": 13.8,
+                "commanded_heading_deg": 42.0
+            }))
+            .send()
+            .await
+            .map_err(|e| e.to_string())?
+            .json()
+            .await
+            .map_err(|e| e.to_string())?;
+        assert_eq!(issued_resp["ok"], true);
+        let clean_plan = issued_resp["certified_plan"].clone();
+
+        // Untampered certified plan executes with HTTP 200
+        let ok_exec = client
+            .post(format!("{base}/api/v1/core/v7/plans/execute"))
+            .json(&clean_plan)
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
+        assert_eq!(ok_exec.status(), reqwest::StatusCode::OK);
+
+        // 1-Bit Flip Test A: Flip 1 bit in Ed25519 signature hex
+        let mut tampered_sig = clean_plan.clone();
+        let orig_sig = tampered_sig["pq_seal"]["ed25519SignatureHex"]
+            .as_str()
+            .unwrap_or("")
+            .to_string();
+        let mut sig_bytes = hex::decode(&orig_sig).map_err(|e| e.to_string())?;
+        sig_bytes[17] ^= 0x01; // exact 1-bit flip!
+        tampered_sig["pq_seal"]["ed25519SignatureHex"] = json!(hex::encode(sig_bytes));
+
+        let rej_sig = client
+            .post(format!("{base}/api/v1/core/v7/plans/execute"))
+            .json(&tampered_sig)
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
+        assert_eq!(rej_sig.status(), reqwest::StatusCode::FORBIDDEN);
+        let rej_sig_body: Value = rej_sig.json().await.map_err(|e| e.to_string())?;
+        assert_eq!(rej_sig_body["error"], "PLAN_CERTIFICATION_FAILED");
+
+        // 1-Bit Flip Test B: Flip 1 bit in ML-KEM-768 ciphertext capsule
+        let mut tampered_kem = clean_plan.clone();
+        let orig_kem = tampered_kem["pq_seal"]["mlkem768CiphertextHex"]
+            .as_str()
+            .unwrap_or("")
+            .to_string();
+        let mut kem_bytes = hex::decode(&orig_kem).map_err(|e| e.to_string())?;
+        kem_bytes[42] ^= 0x01; // exact 1-bit flip!
+        tampered_kem["pq_seal"]["mlkem768CiphertextHex"] = json!(hex::encode(kem_bytes));
+
+        let rej_kem = client
+            .post(format!("{base}/api/v1/core/v7/plans/execute"))
+            .json(&tampered_kem)
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
+        assert_eq!(rej_kem.status(), reqwest::StatusCode::FORBIDDEN);
+        let rej_kem_body: Value = rej_kem.json().await.map_err(|e| e.to_string())?;
+        assert_eq!(rej_kem_body["error"], "PLAN_CERTIFICATION_FAILED");
+
+        // 1-Bit Flip Test C: Flip 1 bit in payload field
+        let mut tampered_payload = clean_plan.clone();
+        tampered_payload["payload"]["effective_ukc_mm"] = json!(
+            clean_plan["payload"]["effective_ukc_mm"]
+                .as_i64()
+                .unwrap_or(0)
+                ^ 1
+        );
+        let rej_pay = client
+            .post(format!("{base}/api/v1/core/v7/plans/execute"))
+            .json(&tampered_payload)
+            .send()
+            .await
+            .map_err(|e| e.to_string())?;
+        assert_eq!(rej_pay.status(), reqwest::StatusCode::FORBIDDEN);
+        let rej_pay_body: Value = rej_pay.json().await.map_err(|e| e.to_string())?;
+        assert_eq!(rej_pay_body["error"], "PLAN_CERTIFICATION_FAILED");
+
+        // =========================================================================
+        // DAEMON RESTART PERSISTENCE VERIFICATION (BLIND-02 & BLIND-05):
+        // Shut down daemon 1 cleanly, boot daemon 2 on same SQLite directory, and verify
+        // both IMO-9552070 and IMO-9217254 learned posteriors + promoted Candidate A survive!
+        // =========================================================================
+        drop(sse_resp);
+        let _ = shutdown_tx1.send(());
+        let _ = handle1.await;
+
+        let (base2, _tok2, shutdown_tx2, handle2) =
+            spawn_full_carbon_test_daemon_at_dir(&tmp).await?;
+
+        let persisted_a: Value = client
+            .get(format!("{base2}/api/v1/core/v7/learn/IMO-9552070"))
+            .send()
+            .await
+            .map_err(|e| e.to_string())?
+            .json()
+            .await
+            .map_err(|e| e.to_string())?;
+        assert_eq!(persisted_a["ok"], true);
+        assert_eq!(persisted_a["summary"]["observation_index"], 100);
+        let persisted_drag_a = persisted_a["summary"]["learned_hull_drag_multiplier"]
+            .as_f64()
+            .unwrap_or(0.0);
+        assert!((persisted_drag_a - learned_drag_a).abs() < 1e-9);
+
+        let persisted_b: Value = client
+            .get(format!("{base2}/api/v1/core/v7/learn/IMO-9217254"))
+            .send()
+            .await
+            .map_err(|e| e.to_string())?
+            .json()
+            .await
+            .map_err(|e| e.to_string())?;
+        assert_eq!(persisted_b["ok"], true);
+        assert_eq!(persisted_b["summary"]["observation_index"], 1);
+
+        let persisted_skills: Value = client
+            .get(format!("{base2}/api/v1/core/v7/skills"))
+            .send()
+            .await
+            .map_err(|e| e.to_string())?
+            .json()
+            .await
+            .map_err(|e| e.to_string())?;
+        assert_eq!(persisted_skills["ok"], true);
+        assert_eq!(
+            persisted_skills["active_incumbent"]["strategy_id"],
+            "candidate-A-verified-jit-squat-optimal"
+        );
+        assert_eq!(persisted_skills["promoted_count"], 1);
+
+        let _ = shutdown_tx2.send(());
+        let _ = handle2.await;
         let _ = std::fs::remove_dir_all(&tmp);
         Ok(())
     }

@@ -1968,6 +1968,217 @@ impl McpConnectorHandler for ClassPiMcpConnector {
     }
 }
 
+// ─────────────────────── 9. Autonomous IMO Vessel Harvester & 3D Cutaway Forge MCP ───────────────────────
+
+pub struct VesselHarvesterMcpConnector {
+    pub workspace_root: PathBuf,
+    pub data_dir: PathBuf,
+}
+
+impl VesselHarvesterMcpConnector {
+    #[must_use]
+    pub fn new(workspace_root: &Path, data_dir: &Path) -> Self {
+        Self {
+            workspace_root: workspace_root.to_path_buf(),
+            data_dir: data_dir.to_path_buf(),
+        }
+    }
+}
+
+impl McpConnectorHandler for VesselHarvesterMcpConnector {
+    fn server_name(&self) -> &'static str {
+        "caelus-mcp-vessel-harvester"
+    }
+
+    fn scopes(&self) -> &'static [&'static str] {
+        &["imo:verify_dual_kernel", "vessel:harvest_and_forge_3d"]
+    }
+
+    fn tools_manifest(&self) -> Vec<Value> {
+        vec![
+            json!({
+                "name": "vessel_imo_verify_dual_kernel",
+                "description": "Verifies a 7-digit IMO check-digit via Native Ada SPARK 2014 and Lean 4 KernelGate",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": { "imo": { "type": "integer" } },
+                    "required": ["imo"]
+                }
+            }),
+            json!({
+                "name": "vessel_imo_harvest_and_forge",
+                "description": "Resolves IMO identity & anti-junk photo, forges 6-part cutaway GLB + 64B-aligned OpenUSD USDZ, and seals with Ed25519 + ML-KEM-768",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "imo": { "type": "integer" },
+                        "airgap_strict": { "type": "boolean" }
+                    },
+                    "required": ["imo"]
+                }
+            }),
+        ]
+    }
+
+    fn call_tool(&self, tool_name: &str, args: &Value) -> Result<Value, (i32, String)> {
+        match tool_name {
+            "vessel_imo_verify_dual_kernel" => {
+                let imo_u64 = args
+                    .get("imo")
+                    .and_then(Value::as_u64)
+                    .ok_or_else(|| (-32602, "MISSING_IMO".to_string()))?;
+                let imo =
+                    u32::try_from(imo_u64).map_err(|_| (-32602, "IMO_OUT_OF_RANGE".to_string()))?;
+                let rep = caelus_vessel_harvester::verify_imo_dual_spark_and_lean4(
+                    &self.workspace_root,
+                    imo,
+                )
+                .map_err(|e| (-32602, e.to_string()))?;
+                serde_json::to_value(rep).map_err(|e| (-32603, e.to_string()))
+            }
+            "vessel_imo_harvest_and_forge" => {
+                use secrecy::ExposeSecret;
+                let imo_u64 = args
+                    .get("imo")
+                    .and_then(Value::as_u64)
+                    .ok_or_else(|| (-32602, "MISSING_IMO".to_string()))?;
+                let imo =
+                    u32::try_from(imo_u64).map_err(|_| (-32602, "IMO_OUT_OF_RANGE".to_string()))?;
+                let airgap_strict = args
+                    .get("airgap_strict")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(true);
+                let ks =
+                    caelus_vault::device_keystore::load_or_init_device_keystore(&self.data_dir)
+                        .map_err(|e| (-32603, e))?;
+                let vault = caelus_vault::fleet_vault::EmptyStartFleetVault::open(
+                    &self.data_dir.join("user_vault"),
+                    ks.master_secret.expose_secret(),
+                )
+                .map_err(|e| (-32603, e.to_string()))?;
+                let req = caelus_vessel_harvester::HarvestAndForgeRequest {
+                    imo_number: imo,
+                    airgap_strict,
+                    ..Default::default()
+                };
+                let rep = caelus_vessel_harvester::harvest_and_forge_imo_vessel(
+                    &self.workspace_root,
+                    &vault,
+                    &ks,
+                    &req,
+                    |_| {},
+                )
+                .map_err(|e| (-32602, e.to_string()))?;
+                Ok(json!({
+                    "imo_number": rep.imo_number,
+                    "vessel_name": rep.identity.vessel_name,
+                    "forge_cache_hit": rep.forge_cache_hit,
+                    "spark_ada_native": rep.kernel_verification.spark_ada_native,
+                    "lean4_verified": rep.kernel_verification.lean4_verified,
+                    "glb_sha256": rep.glb_sha256,
+                    "usda_sha256": rep.usda_sha256,
+                    "usdz_sha256": rep.usdz_sha256,
+                    "total_vertices": rep.gltf_validation.total_vertices,
+                    "cutaway_nodes": rep.gltf_validation.cutaway_nodes_found,
+                    "usdz_64b_aligned": rep.usdz_verification.all_entries_64b_aligned,
+                }))
+            }
+            other => Err((-32601, format!("UNKNOWN_TOOL: {other}"))),
+        }
+    }
+}
+
+// ─────────────────────── 10. Live Maritime Web & Regulatory Research MCP ───────────────────────
+
+pub struct WebResearchMcpConnector {
+    pub workspace_root: PathBuf,
+}
+
+impl WebResearchMcpConnector {
+    #[must_use]
+    pub fn new(workspace_root: &Path) -> Self {
+        Self {
+            workspace_root: workspace_root.to_path_buf(),
+        }
+    }
+}
+
+impl McpConnectorHandler for WebResearchMcpConnector {
+    fn server_name(&self) -> &'static str {
+        "caelus-mcp-web-research"
+    }
+
+    fn scopes(&self) -> &'static [&'static str] {
+        &["research:query", "sanctions:imo_lookup"]
+    }
+
+    fn tools_manifest(&self) -> Vec<Value> {
+        vec![
+            json!({
+                "name": "maritime_research_query",
+                "description": "Queries SHA-256-sealed IMO/SOLAS/MARPOL, Open-Meteo Marine, ECB FX, PortWatch, and OpenSanctions sources",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": {
+                        "query": { "type": "string" },
+                        "category": { "type": "string" },
+                        "airgap_strict": { "type": "boolean" }
+                    },
+                    "required": ["query"]
+                }
+            }),
+            json!({
+                "name": "maritime_sanctions_imo_lookup",
+                "description": "Checks an IMO number against consolidated OpenSanctions (OFAC/EU/UN/UK/MOU) records",
+                "inputSchema": {
+                    "type": "object",
+                    "properties": { "imo": { "type": "integer" } },
+                    "required": ["imo"]
+                }
+            }),
+        ]
+    }
+
+    fn call_tool(&self, tool_name: &str, args: &Value) -> Result<Value, (i32, String)> {
+        match tool_name {
+            "maritime_research_query" => {
+                let query = args.get("query").and_then(Value::as_str).unwrap_or("all");
+                let category = args.get("category").and_then(Value::as_str);
+                let airgap = args
+                    .get("airgap_strict")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(true);
+                let citations = caelus_assistant::collect_live_maritime_research_citations(
+                    &self.workspace_root,
+                    query,
+                    category,
+                    airgap,
+                );
+                Ok(json!({
+                    "query": query,
+                    "airgap_strict": airgap,
+                    "citation_count": citations.len(),
+                    "citations": citations,
+                }))
+            }
+            "maritime_sanctions_imo_lookup" => {
+                let imo_u64 = args
+                    .get("imo")
+                    .and_then(Value::as_u64)
+                    .ok_or_else(|| (-32602, "MISSING_IMO".to_string()))?;
+                let imo =
+                    u32::try_from(imo_u64).map_err(|_| (-32602, "IMO_OUT_OF_RANGE".to_string()))?;
+                let summary = caelus_assistant::lookup_vessel_sanctions_from_real_feed(
+                    &self.workspace_root,
+                    imo,
+                );
+                serde_json::to_value(summary).map_err(|e| (-32603, e.to_string()))
+            }
+            other => Err((-32601, format!("UNKNOWN_TOOL: {other}"))),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2259,6 +2470,45 @@ mod tests {
             json!({ "name": "class_psc_read", "arguments": { "flag_iso2": "SG" } }),
         );
         assert!(psc_res.error.is_none());
+
+        // 9. Autonomous IMO Vessel Harvester & 3D Cutaway Forge MCP connector
+        let vh = VesselHarvesterMcpConnector::new(&ws_root, &tmp);
+        let vh_res = rpc_call(
+            &vh,
+            "tools/call",
+            json!({
+                "name": "vessel_imo_harvest_and_forge",
+                "arguments": { "imo": 9217254, "airgap_strict": true }
+            }),
+        );
+        assert!(vh_res.error.is_none());
+        assert_eq!(
+            vh_res
+                .result
+                .as_ref()
+                .and_then(|r| r["structuredContent"]["usdz_64b_aligned"].as_bool()),
+            Some(true)
+        );
+
+        // 10. Live Maritime Web & Regulatory Research MCP connector
+        let wr = WebResearchMcpConnector::new(&ws_root);
+        let wr_res = rpc_call(
+            &wr,
+            "tools/call",
+            json!({
+                "name": "maritime_research_query",
+                "arguments": { "query": "all", "airgap_strict": true }
+            }),
+        );
+        assert!(wr_res.error.is_none());
+        assert!(
+            wr_res
+                .result
+                .as_ref()
+                .and_then(|r| r["structuredContent"]["citation_count"].as_u64())
+                .unwrap_or(0)
+                > 0
+        );
 
         let _ = fs::remove_dir_all(&tmp);
         Ok(())

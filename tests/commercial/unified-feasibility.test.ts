@@ -107,13 +107,13 @@ describe('CARBON P0 — Unified Feasibility Engine: EMSR-b Z3 Invariant, Integer
       })
     ).toThrowError(PhysicalInvariantViolationError);
 
-    // Reference anchor mode explicitly labels "Referans Bilet"
+    // Reference anchor mode explicitly labels "Reference Fare"
     const refSnap = computeFeasibilitySnapshot(
       makeFreshInputs({ fareBasisMode: 'REFERENCE_ANCHOR' })
     );
     expect(refSnap.ok).toBe(true);
     if (refSnap.ok) {
-      expect(refSnap.value.fareAnchorLabelTr).toBe('Referans Bilet');
+      expect(refSnap.value.fareAnchorLabelTr).toBe('Reference Fare');
     }
 
     // Deterministic algebraic convex-combination proof: if all m_i >= 1 and sum(w_i) = 1 with w_i >= 0,

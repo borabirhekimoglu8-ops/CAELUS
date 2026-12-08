@@ -237,7 +237,7 @@ describe('Alternatif liman', () => {
     const r = evaluateDiversion(input);
     const affected = r.eliminated.find((e) => e.port.unlocode === dest.unlocode);
     expect(affected).toBeDefined();
-    expect(affected!.reasonsTr.join(' ')).toContain('Kriz');
+    expect(affected!.reasonsTr.join(' ')).toContain('Crisis');
     for (const e of r.eliminated) expect(e.reasonsTr.length).toBeGreaterThan(0);
     for (let i = 1; i < r.ranked.length; i++) {
       expect(r.ranked[i - 1].score.total).toBeGreaterThanOrEqual(r.ranked[i].score.total);
@@ -249,13 +249,13 @@ describe('Alternatif liman', () => {
   it('derinlik yetersizse "Derinlik" gerekçesiyle elenir; hepsi elenirse sıralama boş', () => {
     const r = evaluateDiversion({ ...input, vessel: { ...input.vessel, draftMeters: 60 } });
     expect(r.ranked).toHaveLength(0);
-    expect(r.eliminated.some((e) => e.reasonsTr.some((x) => x.startsWith('Derinlik')))).toBe(true);
+    expect(r.eliminated.some((e) => e.reasonsTr.some((x) => x.startsWith('Insufficient depth')))).toBe(true);
   });
 
   it('yakıt ikmali: yakıt yetmeyen liman elenir', () => {
     const r = evaluateDiversion({ ...input, crisis: 'bunkering', remainingFuelTon: 0.01 });
     expect(r.ranked).toHaveLength(0);
-    expect(r.eliminated.some((e) => e.reasonsTr.some((x) => x.startsWith('Yakıt yetmez')))).toBe(true);
+    expect(r.eliminated.some((e) => e.reasonsTr.some((x) => x.startsWith('Insufficient bunkers')))).toBe(true);
   });
 });
 
@@ -265,6 +265,6 @@ describe('Gemi çözümleme', () => {
     expect(v.isDefault).toBe(true);
     expect(v.vessel.imo).toBe('—');
     expect(v.vessel.hasVerifiedParticulars).toBe(false);
-    expect(v.labelTr).toContain('Gemi seçilmedi');
+    expect(v.labelTr).toContain('No vessel selected');
   });
 });

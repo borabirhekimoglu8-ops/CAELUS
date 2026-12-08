@@ -1,26 +1,38 @@
 import React, { useId, useState } from 'react';
 import '../styles/ui.css';
 import { useNow } from '../platform/CaelusContext';
-import { formatFreshnessTr, freshnessEvidence } from '../platform/freshness';
+import {
+  DECAY_PER_MINUTE,
+  ageMinutes,
+  computeConfidence,
+  formatFreshnessTr,
+  freshnessEvidence,
+} from '../platform/freshness';
 import type { CalcEvidence, Provenance } from '../platform/types';
-import { useI18n } from '../i18n';
+import { getActiveIntlLocale, getActiveLocale, pickLocaleText, useI18n } from '../i18n';
 
 /* -------------------------------------------------------------------------- */
-/*  Sayı biçimleri (tr-TR)                                                    */
+/*  Locale-aware numeric formatters                                           */
 /* -------------------------------------------------------------------------- */
 
 export const fmtInt = (n: number): string =>
-  Number.isFinite(n) ? Math.round(n).toLocaleString('tr-TR') : '—';
+  Number.isFinite(n) ? Math.round(n).toLocaleString(getActiveIntlLocale()) : '—';
 
 export const fmtNum = (n: number, digits = 1): string =>
   Number.isFinite(n)
-    ? n.toLocaleString('tr-TR', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+    ? n.toLocaleString(getActiveIntlLocale(), {
+        minimumFractionDigits: digits,
+        maximumFractionDigits: digits,
+      })
     : '—';
 
 export const fmtEur = (n: number): string => (Number.isFinite(n) ? `${fmtInt(n)} €` : '—');
 
-export const fmtPct = (n: number, digits = 1): string =>
-  Number.isFinite(n) ? `%${fmtNum(n, digits)}` : '—';
+export const fmtPct = (n: number, digits = 1): string => {
+  if (!Number.isFinite(n)) return '—';
+  const formatted = fmtNum(n, digits);
+  return getActiveLocale() === 'tr' ? `%${formatted}` : `${formatted}%`;
+};
 
 /** Parantezli negatif: (1.200 €) */
 export const fmtSignedEur = (n: number): string =>
@@ -74,15 +86,20 @@ export const Bar: React.FC<{ pct: number; tone?: 'ok' | 'warn' | 'risk' | 'neutr
   pct,
   tone = 'neutral',
   label,
-}) => (
-  <div
-    className={`cx-bar ${tone === 'neutral' ? '' : tone}`}
-    role="img"
-    aria-label={label ?? `%${Math.round(pct)}`}
-  >
-    <span style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
-  </div>
-);
+}) => {
+  const { locale } = useI18n();
+  const rounded = Math.round(pct);
+  const fallbackLabel = locale === 'tr' ? `%${rounded}` : `${rounded}%`;
+  return (
+    <div
+      className={`cx-bar ${tone === 'neutral' ? '' : tone}`}
+      role="img"
+      aria-label={label ?? fallbackLabel}
+    >
+      <span style={{ width: `${Math.max(0, Math.min(100, pct))}%` }} />
+    </div>
+  );
+};
 
 export interface KpiItem {
   labelTr: string;
@@ -107,7 +124,7 @@ export const Kpis: React.FC<{ items: readonly KpiItem[]; testId?: string }> = ({
 /* -------------------------------------------------------------------------- */
 
 export const ProofPanel: React.FC<{ evidence: CalcEvidence; id?: string }> = ({ evidence, id }) => {
-  const { t } = useI18n();
+  const { t, intlLocale } = useI18n();
   return (
   <div className="cx-proof" id={id} role="region" aria-label={evidence.titleTr}>
     <strong style={{ color: 'var(--cx-brass)' }}>{evidence.titleTr}</strong>
@@ -119,7 +136,7 @@ export const ProofPanel: React.FC<{ evidence: CalcEvidence; id?: string }> = ({ 
         <React.Fragment key={i.labelTr}>
           <dt>{i.labelTr}</dt>
           <dd>
-            {typeof i.value === 'number' ? i.value.toLocaleString('tr-TR') : i.value}
+            {typeof i.value === 'number' ? i.value.toLocaleString(intlLocale) : i.value}
             {i.unit ? ` ${i.unit}` : ''}
           </dd>
         </React.Fragment>
@@ -155,15 +172,125 @@ export const FreshnessBadge: React.FC<{
   /** Kanıt panelini rozetin altında açmak yerine dışarıya devret. */
   inline?: boolean;
 }> = ({ provenance, evidence }) => {
+  const { locale } = useI18n();
   const now = useNow()();
   const [open, setOpen] = useState(false);
   const panelId = useId();
-  const proof = evidence ?? freshnessEvidence(provenance, now);
+  const age = ageMinutes(provenance.asOfIso, now);
+  const conf = computeConfidence(provenance, now);
+
+  const kindLabel =
+    provenance.kind === 'live'
+      ? pickLocaleText({ tr: 'Canlı', en: 'Live', el: 'Ζωντανά', fr: 'En direct' }, locale)
+      : provenance.kind === 'cache'
+        ? pickLocaleText({ tr: 'Önbellek', en: 'Cache', el: 'Προσωρινή μνήμη', fr: 'Cache' }, locale)
+        : pickLocaleText({ tr: 'Hesap', en: 'Model', el: 'Μοντέλο', fr: 'Modèle' }, locale);
+
+  const ageLabel = !Number.isFinite(age)
+    ? pickLocaleText({ tr: 'zaman damgası yok', en: 'no timestamp', el: 'χωρίς χρονοσφραγίδα', fr: 'sans horodatage' }, locale)
+    : age < 1
+      ? pickLocaleText({ tr: 'az önce', en: 'just now', el: 'μόλις τώρα', fr: 'à l’instant' }, locale)
+      : age < 60
+        ? pickLocaleText({ tr: `${age} dk önce`, en: `${age}m ago`, el: `πριν ${age} λεπτά`, fr: `il y a ${age} min` }, locale)
+        : Math.floor(age / 60) < 48
+          ? pickLocaleText(
+              {
+                tr: `${Math.floor(age / 60)} sa önce`,
+                en: `${Math.floor(age / 60)}h ago`,
+                el: `πριν ${Math.floor(age / 60)} ώρες`,
+                fr: `il y a ${Math.floor(age / 60)} h`,
+              },
+              locale
+            )
+          : pickLocaleText(
+              {
+                tr: `${Math.floor(age / 1440)} gün önce`,
+                en: `${Math.floor(age / 1440)}d ago`,
+                el: `πριν ${Math.floor(age / 1440)} ημέρες`,
+                fr: `il y a ${Math.floor(age / 1440)} j`,
+              },
+              locale
+            );
+
+  const confidenceWord = pickLocaleText(
+    { tr: 'Güven', en: 'Confidence', el: 'Εμπιστοσύνη', fr: 'Confiance' },
+    locale
+  );
+  const freshnessText =
+    locale === 'tr'
+      ? formatFreshnessTr(provenance, now)
+      : `${kindLabel} · ${ageLabel} · ${conf}/100 ${confidenceWord}`;
+
+  const defaultEvidence: CalcEvidence =
+    locale === 'tr'
+      ? freshnessEvidence(provenance, now)
+      : {
+          titleTr: pickLocaleText(
+            {
+              tr: 'Güven puanı nasıl hesaplandı?',
+              en: 'How was the confidence score computed?',
+              el: 'Πώς υπολογίστηκε η βαθμολογία εμπιστοσύνης;',
+              fr: 'Comment le score de confiance a-t-il été calculé ?',
+            },
+            locale
+          ),
+          formulaTr: pickLocaleText(
+            {
+              tr: 'Güven = Kaynak güvenilirliği − (Yaş [dk] × Dakika başı kayıp)',
+              en: 'Confidence = Source reliability − (Age [min] × Decay per minute)',
+              el: 'Εμπιστοσύνη = Αξιοπιστία πηγής − (Ηλικία [λεπτά] × Απώλεια ανά λεπτό)',
+              fr: 'Confiance = Fiabilité source − (Âge [min] × Décroissance par minute)',
+            },
+            locale
+          ),
+          inputs: [
+            {
+              labelTr: pickLocaleText({ tr: 'Kaynak', en: 'Source', el: 'Πηγή', fr: 'Source' }, locale),
+              value: provenance.sourceTr,
+            },
+            {
+              labelTr: pickLocaleText({ tr: 'Kayıt türü', en: 'Record type', el: 'Τύπος εγγραφής', fr: 'Type d’enregistrement' }, locale),
+              value: kindLabel,
+            },
+            {
+              labelTr: pickLocaleText({ tr: 'Kaynak güvenilirliği', en: 'Source reliability', el: 'Αξιοπιστία πηγής', fr: 'Fiabilité source' }, locale),
+              value: provenance.reliability,
+              unit: '/100',
+            },
+            {
+              labelTr: pickLocaleText({ tr: 'Yaş', en: 'Age', el: 'Ηλικία', fr: 'Âge' }, locale),
+              value: Number.isFinite(age)
+                ? age
+                : pickLocaleText({ tr: 'bilinmiyor', en: 'unknown', el: 'άγνωστο', fr: 'inconnu' }, locale),
+              unit: pickLocaleText({ tr: 'dk', en: 'min', el: 'λεπτά', fr: 'min' }, locale),
+            },
+            {
+              labelTr: pickLocaleText({ tr: 'Dakika başı kayıp', en: 'Decay per minute', el: 'Απώλεια ανά λεπτό', fr: 'Décroissance / min' }, locale),
+              value: DECAY_PER_MINUTE[provenance.kind],
+              unit: pickLocaleText({ tr: 'puan', en: 'pts', el: 'μονάδες', fr: 'pts' }, locale),
+            },
+          ],
+          resultLabelTr: confidenceWord,
+          resultValue: `${conf}/100`,
+          basisTr: `${pickLocaleText({ tr: 'Zaman damgası', en: 'Timestamp', el: 'Χρονοσφραγίδα', fr: 'Horodatage' }, locale)}: ${provenance.asOfIso}`,
+        };
+
+  const proof = evidence ?? defaultEvidence;
+  const toggleLabel = open
+    ? pickLocaleText(
+        { tr: 'Hesabı gizle', en: 'Hide calculation', el: 'Απόκρυψη υπολογισμού', fr: 'Masquer le calcul' },
+        locale
+      )
+    : pickLocaleText(
+        { tr: 'Hesabı göster', en: 'Show calculation', el: 'Εμφάνιση υπολογισμού', fr: 'Afficher le calcul' },
+        locale
+      );
+
   return (
     <div style={{ minWidth: 0, maxWidth: '100%' }}>
       <span className="cx-fresh" data-testid="freshness-badge">
         <span className={`cx-dot ${provenance.kind}`} aria-hidden="true" />
-        <span>{formatFreshnessTr(provenance, now)}</span>
+        <span>{freshnessText}</span>
         <button
           type="button"
           className="cx-linkbtn"
@@ -171,7 +298,7 @@ export const FreshnessBadge: React.FC<{
           aria-controls={panelId}
           onClick={() => setOpen((v) => !v)}
         >
-          {open ? 'Hesabı gizle' : 'Hesabı göster'}
+          {toggleLabel}
         </button>
       </span>
       {open ? <ProofPanel evidence={proof} id={panelId} /> : null}
@@ -274,13 +401,14 @@ export const SliderField: React.FC<{
   format?: (v: number) => string;
   onChange: (v: number) => void;
 }> = ({ label, value, min, max, step = 1, unit, format, onChange }) => {
+  const { intlLocale } = useI18n();
   const id = useId();
   return (
     <div className="cx-field">
       <div className="cx-slider-head">
         <label htmlFor={id}>{label}</label>
         <output htmlFor={id}>
-          {format ? format(value) : value.toLocaleString('tr-TR')}
+          {format ? format(value) : value.toLocaleString(intlLocale)}
           {unit ? ` ${unit}` : ''}
         </output>
       </div>
@@ -382,8 +510,18 @@ export const ProofTooltip: React.FC<{
   evidence: CalcEvidence;
   children: React.ReactNode;
 }> = ({ evidence, children }) => {
+  const { locale } = useI18n();
   const [open, setOpen] = useState(false);
   const panelId = useId();
+  const toggleLabel = open
+    ? pickLocaleText(
+        { tr: 'Hesabı gizle', en: 'Hide calculation', el: 'Απόκρυψη υπολογισμού', fr: 'Masquer le calcul' },
+        locale
+      )
+    : pickLocaleText(
+        { tr: 'Hesabı göster', en: 'Show calculation', el: 'Εμφάνιση υπολογισμού', fr: 'Afficher le calcul' },
+        locale
+      );
   return (
     <span style={{ minWidth: 0 }}>
       <span className="cx-num">{children}</span>{' '}
@@ -394,7 +532,7 @@ export const ProofTooltip: React.FC<{
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
       >
-        {open ? 'Hesabı gizle' : 'Hesabı göster'}
+        {toggleLabel}
       </button>
       {open ? <ProofPanel evidence={evidence} id={panelId} /> : null}
     </span>

@@ -18,13 +18,37 @@ import {
 import {
   AUTOPSY_SAMPLE_NOTE_TR,
   computePostVoyageAutopsy,
+  type VarianceDriverId,
   type VarianceStep,
   type VoyageFinancialSnapshot,
 } from '../../engines/finance/variance';
-import { useI18n } from '../../i18n';
+import { pickLocaleText, useI18n } from '../../i18n';
+import type { ActiveLocaleCode } from '../../i18n/activeLocale';
+
+function localizeVarianceDriver(id: VarianceDriverId, fallbackTr: string, locale: ActiveLocaleCode): string {
+  if (locale === 'tr') return fallbackTr;
+  switch (id) {
+    case 'load_volume':
+      return pickLocaleText({ tr: fallbackTr, en: 'Load (pax volume)', el: 'Όγκος επιβατών', fr: 'Volume passagers' }, locale);
+    case 'fare_mix':
+      return pickLocaleText({ tr: fallbackTr, en: 'Fare / ticket mix', el: 'Ναύλος / μείγμα', fr: 'Tarif / mix billet' }, locale);
+    case 'fuel_volume':
+      return pickLocaleText({ tr: fallbackTr, en: 'Fuel volume (speed/sea)', el: 'Όγκος καυσίμων', fr: 'Volume carburant' }, locale);
+    case 'fuel_price':
+      return pickLocaleText({ tr: fallbackTr, en: 'Fuel unit price', el: 'Τιμή καυσίμου', fr: 'Prix unitaire carburant' }, locale);
+    case 'delay':
+      return pickLocaleText({ tr: fallbackTr, en: 'Delay / standby', el: 'Καθυστέρηση / αναμονή', fr: 'Retard / attente' }, locale);
+    case 'weather':
+      return pickLocaleText({ tr: fallbackTr, en: 'Weather / cancellation', el: 'Καιρός / ακυρώσεις', fr: 'Météo / annulation' }, locale);
+    case 'fx':
+      return pickLocaleText({ tr: fallbackTr, en: 'FX variance', el: 'Συναλλαγματική διαφορά', fr: 'Écart de change' }, locale);
+    case 'other':
+      return pickLocaleText({ tr: fallbackTr, en: 'Other voyage costs', el: 'Λοιπά έξοδα πλου', fr: 'Autres frais de voyage' }, locale);
+  }
+}
 
 export const PostVoyageAutopsy: React.FC = () => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const ctx = useCaelus();
   const now = ctx.now();
   const opt = ctx.evalBundle.optimization;
@@ -49,7 +73,6 @@ export const PostVoyageAutopsy: React.FC = () => {
     [planPax, ctx.commercial.weightedNetTicketYieldEur, planFuelTons, ctx.params.fuelPriceEurPerTon, planOther]
   );
 
-  // Örnek gerçekleşen girdileri (kullanıcı düzenler)
   const [actualPax, setActualPax] = useState<number>(Math.max(10, Math.round(planPax * 0.94)));
   const [actualFare, setActualFare] = useState<number>(
     Number((ctx.commercial.weightedNetTicketYieldEur * 1.03).toFixed(2))
@@ -75,33 +98,100 @@ export const PostVoyageAutopsy: React.FC = () => {
   );
 
   const result = useMemo(() => computePostVoyageAutopsy(plan, actual), [plan, actual]);
-  const prov = modelProvenance('Sefer Sonrası Kâr-Zarar Otopsisi', now, 78);
+  const noteText = pickLocaleText(
+    {
+      tr: AUTOPSY_SAMPLE_NOTE_TR,
+      en: 'Plan figures derive from the active voyage model; enter your realized voyage actuals below for cent-exact P&L reconciliation.',
+      el: 'Οι τιμές σχεδίου προέρχονται από το ενεργό μοντέλο δρομολογίου· εισαγάγετε τα πραγματικά στοιχεία παρακάτω.',
+      fr: 'Les valeurs planifiées proviennent du modèle de voyage actif ; saisissez vos réalisations ci-dessous pour un rapprochement au centime.',
+    },
+    locale
+  );
+
+  const prov = modelProvenance(
+    pickLocaleText(
+      {
+        tr: 'Sefer Sonrası Kâr-Zarar Otopsisi',
+        en: 'Post-Voyage P&L Variance Autopsy',
+        el: 'Μετα-Ταξιδιωτική Ανάλυση Αποκλίσεων Κερδών-Ζημιών',
+        fr: 'Autopsie d’écarts P&L post-voyage',
+      },
+      locale
+    ),
+    now,
+    78
+  );
 
   const summaryEvidence: CalcEvidence = {
-    titleTr: 'Kuruşu kuruşuna varyans uzlaşımı',
-    formulaTr: 'Plan kâr + Σ(8 varyans sürücüsü) = Gerçekleşen kâr (sapma = 0,00 €)',
+    titleTr: pickLocaleText(
+      {
+        tr: 'Kuruşu kuruşuna varyans uzlaşımı',
+        en: 'Cent-exact variance reconciliation',
+        el: 'Ακριβής συμφωνία αποκλίσεων έως το λεπτό',
+        fr: 'Rapprochement des écarts au centime près',
+      },
+      locale
+    ),
+    formulaTr: pickLocaleText(
+      {
+        tr: 'Plan kâr + Σ(8 varyans sürücüsü) = Gerçekleşen kâr (sapma = 0,00 €)',
+        en: 'Plan profit + Σ(8 variance drivers) = Actual profit (residual = 0.00 €)',
+        el: 'Κέρδος σχεδίου + Σ(8 παράγοντες απόκλισης) = Πραγματικό κέρδος (σφάλμα = 0,00 €)',
+        fr: 'Profit planifié + Σ(8 facteurs d’écart) = Profit réel (écart = 0,00 €)',
+      },
+      locale
+    ),
     inputs: [
-      { labelTr: 'Planlanan sefer kârı', value: `${fmtNum(result.planProfitEur, 2)} €` },
-      { labelTr: 'Gerçekleşen sefer kârı', value: `${fmtNum(result.actualProfitEur, 2)} €` },
-      { labelTr: 'Toplam varyans', value: `${result.totalVarianceEur >= 0 ? '+' : '−'}${fmtNum(Math.abs(result.totalVarianceEur), 2)} €` },
-      { labelTr: 'Uzlaşım farkı (sent)', value: result.reconciliationDiffCents },
+      {
+        labelTr: pickLocaleText({ tr: 'Planlanan sefer kârı', en: 'Planned voyage profit', el: 'Σχεδιασμένο κέρδος πλου', fr: 'Profit planifié' }, locale),
+        value: `${fmtNum(result.planProfitEur, 2)} €`,
+      },
+      {
+        labelTr: pickLocaleText({ tr: 'Gerçekleşen sefer kârı', en: 'Actual voyage profit', el: 'Πραγματικό κέρδος πλου', fr: 'Profit réalisé' }, locale),
+        value: `${fmtNum(result.actualProfitEur, 2)} €`,
+      },
+      {
+        labelTr: pickLocaleText({ tr: 'Toplam varyans', en: 'Total variance', el: 'Συνολική απόκλιση', fr: 'Écart total' }, locale),
+        value: `${result.totalVarianceEur >= 0 ? '+' : '−'}${fmtNum(Math.abs(result.totalVarianceEur), 2)} €`,
+      },
+      {
+        labelTr: pickLocaleText({ tr: 'Uzlaşım farkı (sent)', en: 'Reconciliation diff (cents)', el: 'Διαφορά συμφωνίας (λεπτά)', fr: 'Écart de rapprochement (centimes)' }, locale),
+        value: result.reconciliationDiffCents,
+      },
     ],
-    resultLabelTr: 'Doğrulama',
-    resultValue: result.reconciliationDiffCents === 0 ? 'Tam uzlaşım (0 sent)' : 'Sapma var',
-    basisTr: AUTOPSY_SAMPLE_NOTE_TR,
+    resultLabelTr: pickLocaleText({ tr: 'Doğrulama', en: 'Verification', el: 'Επαλήθευση', fr: 'Vérification' }, locale),
+    resultValue:
+      result.reconciliationDiffCents === 0
+        ? pickLocaleText(
+            { tr: 'Tam uzlaşım (0 sent)', en: 'Exact reconciliation (0 cents)', el: 'Πλήρης συμφωνία (0 λεπτά)', fr: 'Rapprochement exact (0 ct)' },
+            locale
+          )
+        : pickLocaleText({ tr: 'Sapma var', en: 'Residual detected', el: 'Υπάρχει απόκλιση', fr: 'Écart détecté' }, locale),
+    basisTr: noteText,
   };
 
-  // Basit şelale SVG (Plan → 8 sürücü → Gerçekleşen)
   const bars = [
-    { label: 'Plan', lo: 0, hi: result.planProfitEur, val: result.planProfitEur, kind: 'total' as const },
+    {
+      label: pickLocaleText({ tr: 'Plan', en: 'Plan', el: 'Σχέδ.', fr: 'Plan' }, locale),
+      lo: 0,
+      hi: result.planProfitEur,
+      val: result.planProfitEur,
+      kind: 'total' as const,
+    },
     ...result.steps.map((s) => ({
-      label: s.labelTr.split(' ')[0],
+      label: localizeVarianceDriver(s.id, s.labelTr, locale).split(' ')[0],
       lo: Math.min(s.startEur, s.endEur),
       hi: Math.max(s.startEur, s.endEur),
       val: s.deltaEur,
       kind: s.deltaEur >= 0 ? ('pos' as const) : ('neg' as const),
     })),
-    { label: 'Gerç.', lo: 0, hi: result.actualProfitEur, val: result.actualProfitEur, kind: 'total' as const },
+    {
+      label: pickLocaleText({ tr: 'Gerç.', en: 'Act.', el: 'Πραγμ.', fr: 'Réel' }, locale),
+      lo: 0,
+      hi: result.actualProfitEur,
+      val: result.actualProfitEur,
+      kind: 'total' as const,
+    },
   ];
   const minVal = Math.min(0, ...bars.map((b) => b.lo));
   const maxVal = Math.max(1, ...bars.map((b) => b.hi));
@@ -114,22 +204,72 @@ export const PostVoyageAutopsy: React.FC = () => {
     <ScreenRoot testId="screen-autopsy">
       <Section
         title={t('ui.postVoyageAutopsyTitle')}
-        subtitle="Bütçe ile gerçekleşen arasındaki her kuruşu sürücülerine ayırır"
+        subtitle={pickLocaleText(
+          {
+            tr: 'Bütçe ile gerçekleşen arasındaki her kuruşu sürücülerine ayırır',
+            en: 'Decomposes every cent between budget and actuals into explicit drivers',
+            el: 'Αναλύει κάθε λεπτό διαφοράς μεταξύ προϋπολογισμού και πραγματικού αποτελέσματος',
+            fr: 'Décompose chaque centime entre budget et réalisé selon ses facteurs',
+          },
+          locale
+        )}
         right={
           <Pill tone={result.reconciliationDiffCents === 0 ? 'ok' : 'risk'}>
-            {result.reconciliationDiffCents === 0 ? '0 sent sapma' : 'Fark var'}
+            {result.reconciliationDiffCents === 0
+              ? pickLocaleText({ tr: '0 sent sapma', en: '0 cent drift', el: '0 λεπτά απόκλιση', fr: '0 ct d’écart' }, locale)
+              : pickLocaleText({ tr: 'Fark var', en: 'Drift detected', el: 'Απόκλιση', fr: 'Écart détecté' }, locale)}
           </Pill>
         }
       >
-        <Note>{AUTOPSY_SAMPLE_NOTE_TR}</Note>
+        <Note>{noteText}</Note>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-          <NumberField label="Gerçekleşen yolcu (gidiş-dönüş)" value={actualPax} min={0} onChange={setActualPax} />
-          <NumberField label="Gerçekleşen net bilet (€)" value={actualFare} min={0} step={0.5} onChange={setActualFare} />
-          <NumberField label="Gerçekleşen yakıt (ton)" value={actualFuelTons} min={0} step={0.05} onChange={setActualFuelTons} />
-          <NumberField label="Gerçekleşen yakıt fiyatı (€/t)" value={actualFuelPrice} min={0} step={10} onChange={setActualFuelPrice} />
-          <NumberField label="Gecikme / bekleme (€)" value={delayCost} min={0} step={20} onChange={setDelayCost} />
-          <NumberField label="Hava / iptal maliyeti (€)" value={weatherCost} min={0} step={20} onChange={setWeatherCost} />
-          <NumberField label="Kur farkı maliyeti (€)" value={fxCost} step={10} onChange={setFxCost} />
+          <NumberField
+            label={pickLocaleText({ tr: 'Gerçekleşen yolcu (gidiş-dönüş)', en: 'Actual passengers (round-trip)', el: 'Πραγματικοί επιβάτες (μετ’ επιστρ.)', fr: 'Passagers réels (aller-retour)' }, locale)}
+            value={actualPax}
+            min={0}
+            onChange={setActualPax}
+          />
+          <NumberField
+            label={pickLocaleText({ tr: 'Gerçekleşen net bilet (€)', en: 'Actual net fare (€)', el: 'Πραγματικός καθαρός ναύλος (€)', fr: 'Tarif net réel (€)' }, locale)}
+            value={actualFare}
+            min={0}
+            step={0.5}
+            onChange={setActualFare}
+          />
+          <NumberField
+            label={pickLocaleText({ tr: 'Gerçekleşen yakıt (ton)', en: 'Actual fuel burn (t)', el: 'Πραγματική κατανάλωση (τόνοι)', fr: 'Carburant réel (t)' }, locale)}
+            value={actualFuelTons}
+            min={0}
+            step={0.05}
+            onChange={setActualFuelTons}
+          />
+          <NumberField
+            label={pickLocaleText({ tr: 'Gerçekleşen yakıt fiyatı (€/t)', en: 'Actual fuel price (€/t)', el: 'Πραγματική τιμή καυσίμου (€/t)', fr: 'Prix carburant réel (€/t)' }, locale)}
+            value={actualFuelPrice}
+            min={0}
+            step={10}
+            onChange={setActualFuelPrice}
+          />
+          <NumberField
+            label={pickLocaleText({ tr: 'Gecikme / bekleme (€)', en: 'Delay / standby (€)', el: 'Καθυστέρηση / αναμονή (€)', fr: 'Retard / attente (€)' }, locale)}
+            value={delayCost}
+            min={0}
+            step={20}
+            onChange={setDelayCost}
+          />
+          <NumberField
+            label={pickLocaleText({ tr: 'Hava / iptal maliyeti (€)', en: 'Weather / cancellation (€)', el: 'Κόστος καιρού / ακύρωσης (€)', fr: 'Coût météo / annulation (€)' }, locale)}
+            value={weatherCost}
+            min={0}
+            step={20}
+            onChange={setWeatherCost}
+          />
+          <NumberField
+            label={pickLocaleText({ tr: 'Kur farkı maliyeti (€)', en: 'FX variance cost (€)', el: 'Κόστος συναλλαγματικής διαφοράς (€)', fr: 'Coût d’écart de change (€)' }, locale)}
+            value={fxCost}
+            step={10}
+            onChange={setFxCost}
+          />
         </div>
       </Section>
 
@@ -137,13 +277,23 @@ export const PostVoyageAutopsy: React.FC = () => {
         <div aria-live="polite" className="cx-stack-sm">
           <Kpis
             items={[
-              { labelTr: 'Planlanan sefer kârı', value: `${fmtNum(result.planProfitEur, 2)} €` },
-              { labelTr: 'Gerçekleşen sefer kârı', value: `${fmtNum(result.actualProfitEur, 2)} €` },
               {
-                labelTr: 'Net sapma (Δ)',
+                labelTr: pickLocaleText({ tr: 'Planlanan sefer kârı', en: 'Planned voyage profit', el: 'Σχεδιασμένο κέρδος', fr: 'Profit planifié' }, locale),
+                value: `${fmtNum(result.planProfitEur, 2)} €`,
+              },
+              {
+                labelTr: pickLocaleText({ tr: 'Gerçekleşen sefer kârı', en: 'Actual voyage profit', el: 'Πραγματικό κέρδος', fr: 'Profit réalisé' }, locale),
+                value: `${fmtNum(result.actualProfitEur, 2)} €`,
+              },
+              {
+                labelTr: pickLocaleText({ tr: 'Net sapma (Δ)', en: 'Net variance (Δ)', el: 'Καθαρή απόκλιση (Δ)', fr: 'Écart net (Δ)' }, locale),
                 value: `${result.totalVarianceEur >= 0 ? '+' : '−'}${fmtNum(Math.abs(result.totalVarianceEur), 2)} €`,
               },
-              { labelTr: 'Gelir gerçekleşmesi', value: fmtEur(result.actualRevenueEur), sub: `Plan: ${fmtEur(result.planRevenueEur)}` },
+              {
+                labelTr: pickLocaleText({ tr: 'Gelir gerçekleşmesi', en: 'Realized revenue', el: 'Πραγματοποιηθέντα έσοδα', fr: 'Revenu réalisé' }, locale),
+                value: fmtEur(result.actualRevenueEur),
+                sub: `${pickLocaleText({ tr: 'Plan', en: 'Plan', el: 'Σχέδιο', fr: 'Plan' }, locale)}: ${fmtEur(result.planRevenueEur)}`,
+              },
             ]}
           />
           <svg
@@ -177,10 +327,15 @@ export const PostVoyageAutopsy: React.FC = () => {
         <DataTable<VarianceStep>
           testId="autopsy-steps-table"
           columns={[
-            { key: 'lbl', headerTr: 'Sürücü', widthPct: 44, render: (s) => s.labelTr },
+            {
+              key: 'lbl',
+              headerTr: pickLocaleText({ tr: 'Sürücü', en: 'Driver', el: 'Παράγοντας', fr: 'Facteur' }, locale),
+              widthPct: 44,
+              render: (s) => localizeVarianceDriver(s.id, s.labelTr, locale),
+            },
             {
               key: 'd',
-              headerTr: 'Etki (€)',
+              headerTr: pickLocaleText({ tr: 'Etki (€)', en: 'Impact (€)', el: 'Επίδραση (€)', fr: 'Impact (€)' }, locale),
               numeric: true,
               widthPct: 28,
               render: (s) => (
@@ -190,21 +345,36 @@ export const PostVoyageAutopsy: React.FC = () => {
                 </span>
               ),
             },
-            { key: 'end', headerTr: 'Kümülatif', numeric: true, widthPct: 28, render: (s) => fmtSignedEur(s.endEur) },
+            {
+              key: 'end',
+              headerTr: pickLocaleText({ tr: 'Kümülatif', en: 'Cumulative', el: 'Σωρευτικό', fr: 'Cumulé' }, locale),
+              numeric: true,
+              widthPct: 28,
+              render: (s) => fmtSignedEur(s.endEur),
+            },
           ]}
           rows={result.steps}
           rowKey={(s) => s.id}
           rowProvenance={() => prov}
-          rowEvidence={(s) => ({
-            titleTr: `${s.labelTr} — sapma hesabı`,
-            formulaTr: s.formulaTr,
-            inputs: [
-              { labelTr: 'Başlangıç kârı', value: `${fmtNum(s.startEur, 2)} €` },
-              { labelTr: 'Etki', value: `${s.deltaEur >= 0 ? '+' : '−'}${fmtNum(Math.abs(s.deltaEur), 2)} €` },
-            ],
-            resultLabelTr: 'Adım sonrası kümülatif',
-            resultValue: `${fmtNum(s.endEur, 2)} €`,
-          })}
+          rowEvidence={(s) => {
+            const drvLabel = localizeVarianceDriver(s.id, s.labelTr, locale);
+            return {
+              titleTr: `${drvLabel} — ${pickLocaleText({ tr: 'sapma hesabı', en: 'variance calculation', el: 'υπολογισμός απόκλισης', fr: 'calcul d’écart' }, locale)}`,
+              formulaTr: locale === 'tr' ? s.formulaTr : s.formulaTr.replace(/\bton\b/g, 't'),
+              inputs: [
+                {
+                  labelTr: pickLocaleText({ tr: 'Başlangıç kârı', en: 'Starting profit', el: 'Αρχικό κέρδος', fr: 'Profit initial' }, locale),
+                  value: `${fmtNum(s.startEur, 2)} €`,
+                },
+                {
+                  labelTr: pickLocaleText({ tr: 'Etki', en: 'Impact', el: 'Επίδραση', fr: 'Impact' }, locale),
+                  value: `${s.deltaEur >= 0 ? '+' : '−'}${fmtNum(Math.abs(s.deltaEur), 2)} €`,
+                },
+              ],
+              resultLabelTr: pickLocaleText({ tr: 'Adım sonrası kümülatif', en: 'Cumulative after step', el: 'Σωρευτικό μετά το βήμα', fr: 'Cumul après étape' }, locale),
+              resultValue: `${fmtNum(s.endEur, 2)} €`,
+            };
+          }}
         />
       </Section>
     </ScreenRoot>

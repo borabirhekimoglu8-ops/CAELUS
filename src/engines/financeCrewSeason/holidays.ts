@@ -1,4 +1,5 @@
 import { fromDayNumber, isoOfDay, toDayNumber } from './dateUtil';
+import { pickLocaleText } from '../../i18n/activeLocale';
 
 /**
  * Resmî tatil ve talep takvimi — deterministik.
@@ -40,10 +41,22 @@ export const HOLIDAY_MULTIPLIERS = {
 
 export const WEEKEND_MULTIPLIERS = { saturday: 1.12, sunday: 1.1 } as const;
 
-const SRC_TR_LAW = '2429 sayılı Ulusal Bayram ve Genel Tatiller Hakkında Kanun';
-const SRC_DIYANET = 'Diyanet İşleri Başkanlığı Dinî Günler Takvimi (tahmini)';
-const SRC_GR = 'Yunanistan resmî tatilleri (Ortodoks Paskalya: Meeus Jülyen algoritması)';
-const SRC_EU = 'Avrupa Birliği ve kaynak pazar resmî tatil takvimleri';
+const SRC_TR_LAW = {
+  tr: '2429 sayılı Ulusal Bayram ve Genel Tatiller Hakkında Kanun',
+  en: 'Turkish Law No. 2429 on National and Public Holidays',
+};
+const SRC_DIYANET = {
+  tr: 'Diyanet İşleri Başkanlığı Dinî Günler Takvimi (tahmini)',
+  en: 'Turkish Religious Holidays Calendar (estimated)',
+};
+const SRC_GR = {
+  tr: 'Yunanistan resmî tatilleri (Ortodoks Paskalya: Meeus Jülyen algoritması)',
+  en: 'Greece public holidays (Orthodox Easter: Meeus Julian algorithm)',
+};
+const SRC_EU = {
+  tr: 'Avrupa Birliği ve kaynak pazar resmî tatil takvimleri',
+  en: 'European Union and source-market public holiday calendars',
+};
 
 /** Jülyen → Miladi gün farkı (1900–2099: 13). Genel formül: ⌊y/100⌋ − ⌊y/400⌋ − 2. */
 export function julianToGregorianOffsetDays(year: number): number {
@@ -91,33 +104,64 @@ const fixed = (
   sourceTr: string
 ): Omit<HolidayEntry, 'kind' | 'estimated'> => ({ id, nameTr, scope, multiplier, sourceTr });
 
-const TR_FIXED: ReadonlyArray<[number, number, string, string]> = [
-  [1, 1, 'tr-yilbasi', 'Yılbaşı'],
-  [4, 23, 'tr-23nisan', '23 Nisan Ulusal Egemenlik ve Çocuk Bayramı'],
-  [5, 1, 'tr-1mayis', 'Emek ve Dayanışma Günü'],
-  [5, 19, 'tr-19mayis', "Atatürk'ü Anma, Gençlik ve Spor Bayramı"],
-  [7, 15, 'tr-15temmuz', 'Demokrasi ve Millî Birlik Günü'],
-  [8, 30, 'tr-30agustos', 'Zafer Bayramı'],
-  [10, 29, 'tr-29ekim', 'Cumhuriyet Bayramı'],
+const TR_FIXED: ReadonlyArray<[number, number, string, { tr: string; en: string }]> = [
+  [1, 1, 'tr-yilbasi', { tr: 'Yılbaşı', en: "New Year's Day (TR)" }],
+  [
+    4,
+    23,
+    'tr-23nisan',
+    { tr: '23 Nisan Ulusal Egemenlik ve Çocuk Bayramı', en: "National Sovereignty & Children's Day (TR)" },
+  ],
+  [5, 1, 'tr-1mayis', { tr: 'Emek ve Dayanışma Günü', en: 'Labour & Solidarity Day (TR)' }],
+  [
+    5,
+    19,
+    'tr-19mayis',
+    { tr: "Atatürk'ü Anma, Gençlik ve Spor Bayramı", en: 'Commemoration of Ataturk, Youth & Sports Day (TR)' },
+  ],
+  [7, 15, 'tr-15temmuz', { tr: 'Demokrasi ve Millî Birlik Günü', en: 'Democracy & National Unity Day (TR)' }],
+  [8, 30, 'tr-30agustos', { tr: 'Zafer Bayramı', en: 'Victory Day (TR)' }],
+  [10, 29, 'tr-29ekim', { tr: 'Cumhuriyet Bayramı', en: 'Republic Day (TR)' }],
 ];
 
-const GR_FIXED: ReadonlyArray<[number, number, string, string]> = [
-  [1, 1, 'gr-yilbasi', 'Yeni Yıl'],
-  [1, 6, 'gr-epifani', 'Epifani (Theofania)'],
-  [3, 25, 'gr-25mart', 'Bağımsızlık Günü (25 Mart)'],
-  [5, 1, 'gr-1mayis', 'İşçi Bayramı'],
-  [8, 15, 'gr-15agustos', 'Meryem Ana\u2019nın Göğe Kabulü'],
-  [10, 28, 'gr-28ekim', 'Ohi Günü (28 Ekim)'],
-  [12, 25, 'gr-noel', 'Noel'],
-  [12, 26, 'gr-noel2', 'Noel ertesi (Synaxis)'],
+const GR_FIXED: ReadonlyArray<[number, number, string, { tr: string; en: string }]> = [
+  [1, 1, 'gr-yilbasi', { tr: 'Yeni Yıl', en: "New Year's Day" }],
+  [1, 6, 'gr-epifani', { tr: 'Epifani (Theofania)', en: 'Epiphany (Theophania)' }],
+  [3, 25, 'gr-25mart', { tr: 'Bağımsızlık Günü (25 Mart)', en: 'Independence Day (25 March)' }],
+  [5, 1, 'gr-1mayis', { tr: 'İşçi Bayramı', en: 'Labour Day' }],
+  [8, 15, 'gr-15agustos', { tr: 'Meryem Ana\u2019nın Göğe Kabulü', en: 'Assumption of Mary (Dormition)' }],
+  [10, 28, 'gr-28ekim', { tr: 'Ohi Günü (28 Ekim)', en: 'Ohi Day (28 October)' }],
+  [12, 25, 'gr-noel', { tr: 'Noel', en: 'Christmas Day' }],
+  [12, 26, 'gr-noel2', { tr: 'Noel ertesi (Synaxis)', en: 'Synaxis of the Mother of God' }],
 ];
 
-const EU_FIXED: ReadonlyArray<[number, number, HolidayScope, string, string, number]> = [
-  [5, 9, 'EU', 'eu-avrupa-gunu', 'Avrupa Günü', HOLIDAY_MULTIPLIERS.euDay],
-  [10, 3, 'DE', 'de-birlik', 'Almanya Birlik Günü', HOLIDAY_MULTIPLIERS.sourceMarket],
-  [7, 14, 'FR', 'fr-14temmuz', 'Fransa Ulusal Günü (14 Temmuz)', HOLIDAY_MULTIPLIERS.sourceMarket],
-  [8, 15, 'FR', 'fr-15agustos', 'Fransa Assomption (15 Ağustos)', HOLIDAY_MULTIPLIERS.sourceMarket],
-  [6, 2, 'IT', 'it-2haziran', 'İtalya Cumhuriyet Bayramı', HOLIDAY_MULTIPLIERS.sourceMarket],
+const EU_FIXED: ReadonlyArray<[number, number, HolidayScope, string, { tr: string; en: string }, number]> = [
+  [5, 9, 'EU', 'eu-avrupa-gunu', { tr: 'Avrupa Günü', en: 'Europe Day' }, HOLIDAY_MULTIPLIERS.euDay],
+  [10, 3, 'DE', 'de-birlik', { tr: 'Almanya Birlik Günü', en: 'German Unity Day' }, HOLIDAY_MULTIPLIERS.sourceMarket],
+  [
+    7,
+    14,
+    'FR',
+    'fr-14temmuz',
+    { tr: 'Fransa Ulusal Günü (14 Temmuz)', en: 'Bastille Day (France, 14 July)' },
+    HOLIDAY_MULTIPLIERS.sourceMarket,
+  ],
+  [
+    8,
+    15,
+    'FR',
+    'fr-15agustos',
+    { tr: 'Fransa Assomption (15 Ağustos)', en: 'Assumption Day (France, 15 August)' },
+    HOLIDAY_MULTIPLIERS.sourceMarket,
+  ],
+  [
+    6,
+    2,
+    'IT',
+    'it-2haziran',
+    { tr: 'İtalya Cumhuriyet Bayramı', en: 'Republic Day (Italy, 2 June)' },
+    HOLIDAY_MULTIPLIERS.sourceMarket,
+  ],
 ];
 
 function push(map: Map<number, HolidayEntry[]>, dn: number, e: HolidayEntry): void {
@@ -126,12 +170,18 @@ function push(map: Map<number, HolidayEntry[]>, dn: number, e: HolidayEntry): vo
   else map.set(dn, [e]);
 }
 
-/** Bir takvim yılının tüm tatilleri (gün numarası → liste). */
+/** All holidays for a calendar year (day number → entries). */
 export function holidaysOfYear(year: number): Map<number, HolidayEntry[]> {
   const map = new Map<number, HolidayEntry[]>();
-  for (const [m, d, id, nameTr] of TR_FIXED) {
+  const srcTrLaw = pickLocaleText(SRC_TR_LAW);
+  const srcDiyanet = pickLocaleText(SRC_DIYANET);
+  const srcGr = pickLocaleText(SRC_GR);
+  const srcEu = pickLocaleText(SRC_EU);
+  const grSuffix = pickLocaleText({ tr: ' (Yunanistan)', en: ' (Greece)' });
+
+  for (const [m, d, id, name] of TR_FIXED) {
     push(map, toDayNumber(year, m, d), {
-      ...fixed(`${id}`, nameTr, 'TR', HOLIDAY_MULTIPLIERS.trNational, SRC_TR_LAW),
+      ...fixed(`${id}`, pickLocaleText(name), 'TR', HOLIDAY_MULTIPLIERS.trNational, srcTrLaw),
       kind: 'fixed',
       estimated: false,
     });
@@ -140,56 +190,90 @@ export function holidaysOfYear(year: number): Map<number, HolidayEntry[]> {
   if (rel) {
     const r0 = toDayNumber(...rel.ramazan);
     push(map, r0 - 1, {
-      ...fixed('tr-ramazan-arefe', 'Ramazan Bayramı arefesi (yarım gün)', 'TR', HOLIDAY_MULTIPLIERS.trArefe, SRC_DIYANET),
+      ...fixed(
+        'tr-ramazan-arefe',
+        pickLocaleText({ tr: 'Ramazan Bayramı arefesi (yarım gün)', en: 'Eid al-Fitr Eve (half day, TR)' }),
+        'TR',
+        HOLIDAY_MULTIPLIERS.trArefe,
+        srcDiyanet
+      ),
       kind: 'religious',
       estimated: true,
     });
     for (let i = 0; i < RAMAZAN_DAYS; i += 1) {
       push(map, r0 + i, {
-        ...fixed(`tr-ramazan-${i + 1}`, `Ramazan Bayramı ${i + 1}. gün`, 'TR', HOLIDAY_MULTIPLIERS.trReligious, SRC_DIYANET),
+        ...fixed(
+          `tr-ramazan-${i + 1}`,
+          pickLocaleText({
+            tr: `Ramazan Bayramı ${i + 1}. gün`,
+            en: `Eid al-Fitr Day ${i + 1} (TR)`,
+          }),
+          'TR',
+          HOLIDAY_MULTIPLIERS.trReligious,
+          srcDiyanet
+        ),
         kind: 'religious',
         estimated: true,
       });
     }
     const k0 = toDayNumber(...rel.kurban);
     push(map, k0 - 1, {
-      ...fixed('tr-kurban-arefe', 'Kurban Bayramı arefesi (yarım gün)', 'TR', HOLIDAY_MULTIPLIERS.trArefe, SRC_DIYANET),
+      ...fixed(
+        'tr-kurban-arefe',
+        pickLocaleText({ tr: 'Kurban Bayramı arefesi (yarım gün)', en: 'Eid al-Adha Eve (half day, TR)' }),
+        'TR',
+        HOLIDAY_MULTIPLIERS.trArefe,
+        srcDiyanet
+      ),
       kind: 'religious',
       estimated: true,
     });
     for (let i = 0; i < KURBAN_DAYS; i += 1) {
       push(map, k0 + i, {
-        ...fixed(`tr-kurban-${i + 1}`, `Kurban Bayramı ${i + 1}. gün`, 'TR', HOLIDAY_MULTIPLIERS.trReligious, SRC_DIYANET),
+        ...fixed(
+          `tr-kurban-${i + 1}`,
+          pickLocaleText({
+            tr: `Kurban Bayramı ${i + 1}. gün`,
+            en: `Eid al-Adha Day ${i + 1} (TR)`,
+          }),
+          'TR',
+          HOLIDAY_MULTIPLIERS.trReligious,
+          srcDiyanet
+        ),
         kind: 'religious',
         estimated: true,
       });
     }
   }
-  for (const [m, d, id, nameTr] of GR_FIXED) {
+  for (const [m, d, id, name] of GR_FIXED) {
     push(map, toDayNumber(year, m, d), {
-      ...fixed(id, `${nameTr} (Yunanistan)`, 'GR', HOLIDAY_MULTIPLIERS.grNational, SRC_GR),
+      ...fixed(id, `${pickLocaleText(name)}${grSuffix}`, 'GR', HOLIDAY_MULTIPLIERS.grNational, srcGr),
       kind: 'fixed',
       estimated: false,
     });
   }
   const easter = orthodoxEaster(year);
-  const movable: ReadonlyArray<[number, string, string]> = [
-    [-48, 'gr-temiz-pazartesi', 'Temiz Pazartesi (Kathari Deftera)'],
-    [-2, 'gr-buyuk-cuma', 'Büyük Cuma'],
-    [0, 'gr-paskalya', 'Ortodoks Paskalya'],
-    [1, 'gr-paskalya-pazartesi', 'Paskalya Pazartesi'],
-    [50, 'gr-agios-pnevmatos', 'Agios Pnevmatos Pazartesi (Pentikost Pazartesi)'],
+  const movable: ReadonlyArray<[number, string, { tr: string; en: string }]> = [
+    [-48, 'gr-temiz-pazartesi', { tr: 'Temiz Pazartesi (Kathari Deftera)', en: 'Clean Monday (Kathara Deftera)' }],
+    [-2, 'gr-buyuk-cuma', { tr: 'Büyük Cuma', en: 'Orthodox Good Friday' }],
+    [0, 'gr-paskalya', { tr: 'Ortodoks Paskalya', en: 'Orthodox Easter Sunday' }],
+    [1, 'gr-paskalya-pazartesi', { tr: 'Paskalya Pazartesi', en: 'Orthodox Easter Monday' }],
+    [
+      50,
+      'gr-agios-pnevmatos',
+      { tr: 'Agios Pnevmatos Pazartesi (Pentikost Pazartesi)', en: 'Whit Monday (Holy Spirit Day)' },
+    ],
   ];
-  for (const [off, id, nameTr] of movable) {
+  for (const [off, id, name] of movable) {
     push(map, easter.dayNumber + off, {
-      ...fixed(id, `${nameTr} (Yunanistan)`, 'GR', HOLIDAY_MULTIPLIERS.grEasterWeek, SRC_GR),
+      ...fixed(id, `${pickLocaleText(name)}${grSuffix}`, 'GR', HOLIDAY_MULTIPLIERS.grEasterWeek, srcGr),
       kind: 'movable',
       estimated: false,
     });
   }
-  for (const [m, d, scope, id, nameTr, mult] of EU_FIXED) {
+  for (const [m, d, scope, id, name, mult] of EU_FIXED) {
     push(map, toDayNumber(year, m, d), {
-      ...fixed(id, nameTr, scope, mult, SRC_EU),
+      ...fixed(id, pickLocaleText(name), scope, mult, srcEu),
       kind: scope === 'EU' ? 'observance' : 'fixed',
       estimated: false,
     });

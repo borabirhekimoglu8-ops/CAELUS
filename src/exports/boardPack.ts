@@ -1,6 +1,7 @@
 import type { BaseContext, BoardSection } from '../platform/types';
 import type { FontLoader } from './pdfKit';
 import { formatFreshnessTr } from '../platform/freshness';
+import { pickLocaleText } from '../i18n/activeLocale';
 import { buildBoardPackModel, boardPackFileName } from './boardPackModel';
 import { renderBoardPackHtml } from './boardPackHtml';
 import { renderBoardPackPdf } from './boardPackPdf';
@@ -36,8 +37,13 @@ async function collectExternalSections(ctx: BaseContext, warnings: string[]): Pr
     const out = collectBoardSections(ctx);
     return Array.isArray(out) ? out : [];
   } catch (err) {
-    warnings.push('Diğer ekran gruplarının bölümleri alınamadı; paket temel bölümlerle üretildi.');
-    if (typeof console !== 'undefined') console.warn('[kurul paketi] bölümler toplanamadı', err);
+    warnings.push(
+      pickLocaleText({
+        tr: 'Diğer ekran gruplarının bölümleri alınamadı; paket temel bölümlerle üretildi.',
+        en: 'Could not load sections from other screen groups; board pack generated with core sections only.',
+      })
+    );
+    if (typeof console !== 'undefined') console.warn('[board-pack] failed to collect external sections', err);
     return [];
   }
 }

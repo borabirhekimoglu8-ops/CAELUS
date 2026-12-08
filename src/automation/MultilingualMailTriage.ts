@@ -17,6 +17,7 @@ import {
   type TranslatedCorrespondenceResult,
 } from '../operations/correspondenceTranslator';
 import { persistMeetingActionItem } from '../corporate/gbrainPgliteStore';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 export type {
   CorrespondenceActionItem,
@@ -27,7 +28,15 @@ export type {
 export { detectCorrespondenceLanguage, SAMPLE_MARITIME_EMAILS };
 
 export interface MultilingualMailTriageResult extends TranslatedCorrespondenceResult {
-  legalRiskLevel: 'Kritik' | 'Yüksek' | 'Orta' | 'Düşük';
+  legalRiskLevel:
+    | 'Critical'
+    | 'High'
+    | 'Medium'
+    | 'Low'
+    | 'Kritik'
+    | 'Yüksek'
+    | 'Orta'
+    | 'Düşük';
   regulatoryTags: string[];
   persistedActionCount: number;
 }
@@ -35,23 +44,27 @@ export interface MultilingualMailTriageResult extends TranslatedCorrespondenceRe
 function inferRegulatoryTags(rawText: string): string[] {
   const lower = rawText.toLowerCase();
   const tags: string[] = [];
-  if (/(solas|hsc|mes|waterjet|survey|sörvey)/i.test(lower)) tags.push('SOLAS / HSC Kodu');
+  if (/(solas|hsc|mes|waterjet|survey|sörvey)/i.test(lower)) {
+    tags.push(pickLocaleText({ tr: 'SOLAS / HSC Kodu', en: 'SOLAS / HSC Code' }));
+  }
   if (/(schengen|biometric|manifest|βιομετρικ|καταλόγου)/i.test(lower)) {
-    tags.push('Schengen e-Manifesto');
+    tags.push(pickLocaleText({ tr: 'Schengen e-Manifesto', en: 'Schengen e-Manifest' }));
   }
   if (/(ets|emission|émissions|carbon|0\.1%|mgo|soufre)/i.test(lower)) {
-    tags.push('AB Emisyon & Yakıt Uyumu');
+    tags.push(pickLocaleText({ tr: 'AB Emisyon & Yakıt Uyumu', en: 'EU Emissions & Fuel Compliance' }));
   }
   if (/(blue card|p&i|liability|athens|sigorta|insurance)/i.test(lower)) {
-    tags.push('Atina Sözleşmesi & P&I');
+    tags.push(pickLocaleText({ tr: 'Atina Sözleşmesi & P&I', en: 'Athens Convention & P&I' }));
   }
   if (/(sanction|ofac|embargo|blacklist|restriction)/i.test(lower)) {
-    tags.push('Yaptırım & Uyum Denetimi');
+    tags.push(pickLocaleText({ tr: 'Yaptırım & Uyum Denetimi', en: 'Sanctions & Compliance Screening' }));
   }
   if (/(berth|quay|πρυμνοδέτ|rıhtım|slot)/i.test(lower)) {
-    tags.push('Liman Rıhtım Tahsisi');
+    tags.push(pickLocaleText({ tr: 'Liman Rıhtım Tahsisi', en: 'Port Berth Allocation' }));
   }
-  return tags.length > 0 ? tags : ['Genel Denizcilik Yazışması'];
+  return tags.length > 0
+    ? tags
+    : [pickLocaleText({ tr: 'Genel Denizcilik Yazışması', en: 'General Maritime Correspondence' })];
 }
 
 /**
@@ -73,17 +86,21 @@ export async function triageMultilingualMaritimeEmail(params: {
   });
 
   const regulatoryTags = inferRegulatoryTags(params.rawText);
-  const criticalCount = base.actionItems.filter((a) => a.priority === 'Kritik').length;
-  const highCount = base.actionItems.filter((a) => a.priority === 'Yüksek').length;
+  const criticalCount = base.actionItems.filter(
+    (a) => a.priority === 'Kritik' || a.priority === 'Critical'
+  ).length;
+  const highCount = base.actionItems.filter(
+    (a) => a.priority === 'Yüksek' || a.priority === 'High'
+  ).length;
 
   const legalRiskLevel: MultilingualMailTriageResult['legalRiskLevel'] =
     criticalCount >= 1 && /(suspension|réserve|penalty|fine|embargo|sanction|48)/i.test(params.rawText)
-      ? 'Kritik'
+      ? pickLocaleText({ tr: 'Kritik', en: 'Critical' })
       : criticalCount >= 1
-        ? 'Yüksek'
+        ? pickLocaleText({ tr: 'Yüksek', en: 'High' })
         : highCount >= 1
-          ? 'Orta'
-          : 'Düşük';
+          ? pickLocaleText({ tr: 'Orta', en: 'Medium' })
+          : pickLocaleText({ tr: 'Düşük', en: 'Low' });
 
   let persistedActionCount = 0;
   if (params.persistActionsToGBrain) {
@@ -91,9 +108,15 @@ export async function triageMultilingualMaritimeEmail(params: {
       try {
         await persistMeetingActionItem({
           id: `MAIL-${base.id}-${item.id}`,
-          sourceChannel: `Yazışma Triyajı (${base.detectedLanguage.toUpperCase()})`,
+          sourceChannel: pickLocaleText({
+            tr: `Yazışma Triyajı (${base.detectedLanguage.toUpperCase()})`,
+            en: `Correspondence Triage (${base.detectedLanguage.toUpperCase()})`,
+          }),
           taskTitle: item.actionTr,
-          portOrVessel: params.activeCorridorLabel || params.activeVesselLabel || 'Filo Genel',
+          portOrVessel:
+            params.activeCorridorLabel ||
+            params.activeVesselLabel ||
+            pickLocaleText({ tr: 'Filo Genel', en: 'Fleet General' }),
           ownerRole: item.ownerRoleTr,
           deadlineText: item.deadlineTr,
           priority: item.priority,

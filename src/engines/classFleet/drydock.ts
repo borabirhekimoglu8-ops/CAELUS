@@ -5,6 +5,7 @@ import {
   type MaintenanceScenarioId,
 } from '../../commercial/salesAndClassMaintenance';
 import type { ClassificationSocietyId, VerifiedImoVessel } from '../../data/imoVesselsRegistry';
+import { getActiveIntlLocale, pickLocaleText } from '../../i18n/activeLocale';
 
 /**
  * Havuzlama ve bakım bütçesi (saf TypeScript, deterministik).
@@ -25,11 +26,21 @@ export const DRYDOCK_SCENARIO_ORDER: readonly DrydockScenarioId[] = [
 ];
 
 export const DRYDOCK_SCENARIO_LABEL_TR: Record<DrydockScenarioId, string> = {
-  optimistic: 'İyimser',
-  baseline: 'Baz',
-  conservative_overhaul: 'Ağır Bakım',
-  defer: 'Havuzlamayı Ertele',
-  early: 'Erken Havuzla',
+  get optimistic() {
+    return pickLocaleText({ tr: 'İyimser', en: 'Optimistic', el: 'Αισιόδοξο', fr: 'Optimiste' });
+  },
+  get baseline() {
+    return pickLocaleText({ tr: 'Baz', en: 'Baseline', el: 'Βασικό', fr: 'Référence' });
+  },
+  get conservative_overhaul() {
+    return pickLocaleText({ tr: 'Ağır Bakım', en: 'Heavy Overhaul', el: 'Βαριά Συντήρηση', fr: 'Révision Majeure' });
+  },
+  get defer() {
+    return pickLocaleText({ tr: 'Havuzlamayı Ertele', en: 'Defer Dry-Dock', el: 'Αναβολή Δεξαμενισμού', fr: 'Reporter le Carénage' });
+  },
+  get early() {
+    return pickLocaleText({ tr: 'Erken Havuzla', en: 'Early Dry-Dock', el: 'Πρόωρος Δεξαμενισμός', fr: 'Carénage Anticipé' });
+  },
 };
 
 /** Motorla aynı senaryo çarpanları (salesAndClassMaintenance.ts). */
@@ -142,8 +153,9 @@ export function drydockScales(vessel: VerifiedImoVessel | null) {
   };
 }
 
-const fmt = (n: number) => Math.round(n).toLocaleString('tr-TR');
-const f2 = (n: number) => n.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const fmt = (n: number) => Math.round(n).toLocaleString(getActiveIntlLocale());
+const f2 = (n: number) =>
+  n.toLocaleString(getActiveIntlLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export function evaluateDrydockScenario(input: DrydockInput): DrydockResult {
   const horizon = input.horizonYears ?? DRYDOCK_ASSUMPTIONS.horizonYears;
@@ -158,37 +170,58 @@ export function evaluateDrydockScenario(input: DrydockInput): DrydockResult {
   const sc = drydockScales(input.vessel);
   const fee = FIVE_CLASS_SOCIETIES[input.societyId].feeFactor;
   const opHours = 1850;
+  const baseDryDock = sc.isCatamaran ? 44000 : 68000;
+  const baseWaterjet = sc.isCatamaran ? 31500 : 22000;
+  const hrRate = (24.5).toLocaleString(getActiveIntlLocale(), {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
 
   const lines: CostLine[] = [
     {
       id: 'class_survey',
-      labelTr: 'Klas sörvey ücreti',
+      labelTr: pickLocaleText({ tr: 'Klas sörvey ücreti', en: 'Class survey fee' }),
       eur: annual.annualClassSurveyEur,
-      formulaTr: `18.500 € × boyut ölçeği ${f2(sc.sizeScale)} × klas katsayısı ${f2(fee)} × senaryo ${f2(mult)}`,
+      formulaTr: pickLocaleText({
+        tr: `${fmt(18500)} € × boyut ölçeği ${f2(sc.sizeScale)} × klas katsayısı ${f2(fee)} × senaryo ${f2(mult)}`,
+        en: `${fmt(18500)} € × size scale ${f2(sc.sizeScale)} × class factor ${f2(fee)} × scenario ${f2(mult)}`,
+      }),
     },
     {
       id: 'dry_dock',
-      labelTr: 'Havuz, karina ve boya',
+      labelTr: pickLocaleText({ tr: 'Havuz, karina ve boya', en: 'Dry-dock, hull & coatings' }),
       eur: annual.annualDryDockHullCoatingsEur,
-      formulaTr: `${sc.isCatamaran ? '44.000' : '68.000'} € × boyut ölçeği ${f2(sc.sizeScale)} × senaryo ${f2(mult)}`,
+      formulaTr: pickLocaleText({
+        tr: `${fmt(baseDryDock)} € × boyut ölçeği ${f2(sc.sizeScale)} × senaryo ${f2(mult)}`,
+        en: `${fmt(baseDryDock)} € × size scale ${f2(sc.sizeScale)} × scenario ${f2(mult)}`,
+      }),
     },
     {
       id: 'engine_reserve',
-      labelTr: 'Ana makine revizyon karşılığı',
+      labelTr: pickLocaleText({ tr: 'Ana makine revizyon karşılığı', en: 'Main engine overhaul reserve' }),
       eur: annual.annualMainEngineOverhaulReserveEur,
-      formulaTr: `${fmt(opHours)} saat × 24,5 €/saat × güç ölçeği ${f2(sc.powerScale)} × senaryo ${f2(mult)}`,
+      formulaTr: pickLocaleText({
+        tr: `${fmt(opHours)} saat × ${hrRate} €/saat × güç ölçeği ${f2(sc.powerScale)} × senaryo ${f2(mult)}`,
+        en: `${fmt(opHours)} hrs × ${hrRate} €/hr × power scale ${f2(sc.powerScale)} × scenario ${f2(mult)}`,
+      }),
     },
     {
       id: 'waterjet',
-      labelTr: 'Su jeti tahrik bakımı',
+      labelTr: pickLocaleText({ tr: 'Su jeti tahrik bakımı', en: 'Waterjet propulsion maintenance' }),
       eur: annual.annualWaterjetPropulsionEur,
-      formulaTr: `${sc.isCatamaran ? '31.500' : '22.000'} € × güç ölçeği ${f2(sc.powerScale)} × senaryo ${f2(mult)}`,
+      formulaTr: pickLocaleText({
+        tr: `${fmt(baseWaterjet)} € × güç ölçeği ${f2(sc.powerScale)} × senaryo ${f2(mult)}`,
+        en: `${fmt(baseWaterjet)} € × power scale ${f2(sc.powerScale)} × scenario ${f2(mult)}`,
+      }),
     },
     {
       id: 'solas_cert',
-      labelTr: 'SOLAS güvenlik belgeleri',
+      labelTr: pickLocaleText({ tr: 'SOLAS güvenlik belgeleri', en: 'SOLAS safety certification' }),
       eur: annual.annualSolasSafetyCertEur,
-      formulaTr: `14.200 € × boyut ölçeği ${f2(sc.sizeScale)} × senaryo ${f2(mult)}`,
+      formulaTr: pickLocaleText({
+        tr: `${fmt(14200)} € × boyut ölçeği ${f2(sc.sizeScale)} × senaryo ${f2(mult)}`,
+        en: `${fmt(14200)} € × size scale ${f2(sc.sizeScale)} × scenario ${f2(mult)}`,
+      }),
     },
   ];
 
@@ -202,10 +235,13 @@ export function evaluateDrydockScenario(input: DrydockInput): DrydockResult {
       : dockDaysAuto;
   const dockDaysFormulaTr =
     override !== undefined && override !== null && Number.isFinite(override) && override > 0
-      ? `Kullanıcı girdisi: ${dockDays} gün`
+      ? pickLocaleText({ tr: `Kullanıcı girdisi: ${dockDays} gün`, en: `User input: ${dockDays} days` })
       : sc.unassigned
-        ? 'Gemi seçilmedi: 0 gün'
-        : `${DRYDOCK_ASSUMPTIONS.baseDockDays} gün × senaryo ${f2(mult)} = ${dockDaysAuto} gün`;
+        ? pickLocaleText({ tr: 'Gemi seçilmedi: 0 gün', en: 'No vessel selected: 0 days' })
+        : pickLocaleText({
+            tr: `${DRYDOCK_ASSUMPTIONS.baseDockDays} gün × senaryo ${f2(mult)} = ${dockDaysAuto} gün`,
+            en: `${DRYDOCK_ASSUMPTIONS.baseDockDays} days × scenario ${f2(mult)} = ${dockDaysAuto} days`,
+          });
 
   const revenueLossPerDockEur = Math.round(dockDays * input.dailyMarginEur);
 
@@ -223,42 +259,84 @@ export function evaluateDrydockScenario(input: DrydockInput): DrydockResult {
     const eur = Math.round((months * DRYDOCK_ASSUMPTIONS.deferRiskPctPerMonth * exposed) / 100);
     adjustment = {
       id: 'defer_risk',
-      labelTr: `Erteleme risk payı (${months} ay)`,
+      labelTr: pickLocaleText({
+        tr: `Erteleme risk payı (${months} ay)`,
+        en: `Deferral risk allowance (${months} mo)`,
+      }),
       eur,
-      formulaTr: `${months} ay × %${DRYDOCK_ASSUMPTIONS.deferRiskPctPerMonth} × (karina ${fmt(
-        annual.annualDryDockHullCoatingsEur
-      )} + su jeti ${fmt(annual.annualWaterjetPropulsionEur)} + makine ${fmt(
-        annual.annualMainEngineOverhaulReserveEur
-      )}) €`,
-      basisTr: `CAELUS varsayımı: aylık %${DRYDOCK_ASSUMPTIONS.deferRiskPctPerMonth} plansız arıza/acil onarım payı; gerçek duruma göre değiştirin.`,
+      formulaTr: pickLocaleText({
+        tr: `${months} ay × %${DRYDOCK_ASSUMPTIONS.deferRiskPctPerMonth} × (karina ${fmt(
+          annual.annualDryDockHullCoatingsEur
+        )} + su jeti ${fmt(annual.annualWaterjetPropulsionEur)} + makine ${fmt(
+          annual.annualMainEngineOverhaulReserveEur
+        )}) €`,
+        en: `${months} mo × ${DRYDOCK_ASSUMPTIONS.deferRiskPctPerMonth}% × (hull ${fmt(
+          annual.annualDryDockHullCoatingsEur
+        )} + waterjet ${fmt(annual.annualWaterjetPropulsionEur)} + engine ${fmt(
+          annual.annualMainEngineOverhaulReserveEur
+        )}) €`,
+      }),
+      basisTr: pickLocaleText({
+        tr: `CAELUS varsayımı: aylık %${DRYDOCK_ASSUMPTIONS.deferRiskPctPerMonth} plansız arıza/acil onarım payı; gerçek duruma göre değiştirin.`,
+        en: `CAELUS assumption: ${DRYDOCK_ASSUMPTIONS.deferRiskPctPerMonth}%/month unscheduled failure/repair allowance; adjust to actual condition.`,
+      }),
     };
     windowExceeded = months > win;
     riskNotesTr.push(
-      `Karina kirlenmesi ve su jeti aşınması ertelemeyle artar; plansız arıza hem onarım hem seferden kalma maliyeti doğurur.`
+      pickLocaleText({
+        tr: 'Karina kirlenmesi ve su jeti aşınması ertelemeyle artar; plansız arıza hem onarım hem seferden kalma maliyeti doğurur.',
+        en: 'Hull fouling and waterjet wear increase with deferral; unplanned failures incur both repair and off-hire losses.',
+      })
     );
     riskNotesTr.push(
       windowExceeded
-        ? `${months} ay erteleme, yıllık sörveyin ±${win} ay penceresini aşıyor: klas kuruluşundan yazılı süre uzatımı ya da şartlı izin gerekir; aksi halde klas ve HSC belgesi askıya alınabilir.`
-        : `${months} ay erteleme ±${win} ay sörvey penceresinin içinde kalıyor; yine de klas kuruluşuna önceden bildirin.`
+        ? pickLocaleText({
+            tr: `${months} ay erteleme, yıllık sörveyin ±${win} ay penceresini aşıyor: klas kuruluşundan yazılı süre uzatımı ya da şartlı izin gerekir; aksi halde klas ve HSC belgesi askıya alınabilir.`,
+            en: `Deferral of ${months} months exceeds the ±${win}-month annual survey window: written class extension or condition of class is required, otherwise class and HSC certificates may be suspended.`,
+          })
+        : pickLocaleText({
+            tr: `${months} ay erteleme ±${win} ay sörvey penceresinin içinde kalıyor; yine de klas kuruluşuna önceden bildirin.`,
+            en: `Deferral of ${months} months remains within the ±${win}-month survey window; notify the classification society in advance.`,
+          })
     );
   } else if (input.scenario === 'early') {
     const months = Math.max(0, Math.round(input.earlyMonths ?? DRYDOCK_ASSUMPTIONS.defaultEarlyMonths));
     const eur = Math.round((annual.annualDryDockHullCoatingsEur * months) / 12);
     adjustment = {
       id: 'early_cost',
-      labelTr: `Erken havuz bedeli (${months} ay)`,
+      labelTr: pickLocaleText({
+        tr: `Erken havuz bedeli (${months} ay)`,
+        en: `Early dry-dock cost (${months} mo)`,
+      }),
       eur,
-      formulaTr: `Havuz, karina ve boya ${fmt(annual.annualDryDockHullCoatingsEur)} € × ${months} / 12 ay`,
-      basisTr: 'CAELUS varsayımı: erken havuzlamayla kullanılmayan bakım aralığı bedeli doğrusal ödenir.',
+      formulaTr: pickLocaleText({
+        tr: `Havuz, karina ve boya ${fmt(annual.annualDryDockHullCoatingsEur)} € × ${months} / 12 ay`,
+        en: `Dry-dock, hull & coatings ${fmt(annual.annualDryDockHullCoatingsEur)} € × ${months} / 12 mo`,
+      }),
+      basisTr: pickLocaleText({
+        tr: 'CAELUS varsayımı: erken havuzlamayla kullanılmayan bakım aralığı bedeli doğrusal ödenir.',
+        en: 'CAELUS assumption: unused maintenance interval from early dry-docking is amortized linearly.',
+      }),
     };
     windowExceeded = months > win;
     riskNotesTr.push(
       windowExceeded
-        ? `${months} ay erken havuzlama ±${win} ay sörvey penceresinin dışında: sörvey yıldönümü kaydırılabilir veya ek ziyaret istenebilir.`
-        : `${months} ay erken havuzlama ±${win} ay penceresinin içinde: yıllık sörvey tarihi korunur, düşük sezonda havuzlamak gelir kaybını azaltabilir.`
+        ? pickLocaleText({
+            tr: `${months} ay erken havuzlama ±${win} ay sörvey penceresinin dışında: sörvey yıldönümü kaydırılabilir veya ek ziyaret istenebilir.`,
+            en: `Early dry-docking by ${months} months falls outside the ±${win}-month survey window: survey anniversary may shift or an additional attendance may be required.`,
+          })
+        : pickLocaleText({
+            tr: `${months} ay erken havuzlama ±${win} ay penceresinin içinde: yıllık sörvey tarihi korunur, düşük sezonda havuzlamak gelir kaybını azaltabilir.`,
+            en: `Early dry-docking by ${months} months stays within the ±${win}-month window: annual survey anniversary is preserved and off-season docking can reduce lost revenue.`,
+          })
     );
   } else {
-    riskNotesTr.push('Havuz zamanı sörvey penceresi içinde planlandığı varsayılır (±3 ay).');
+    riskNotesTr.push(
+      pickLocaleText({
+        tr: 'Havuz zamanı sörvey penceresi içinde planlandığı varsayılır (±3 ay).',
+        en: 'Dry-dock timing is assumed to fall within the ±3-month survey window.',
+      })
+    );
   }
 
   const adjEur = adjustment?.eur ?? 0;

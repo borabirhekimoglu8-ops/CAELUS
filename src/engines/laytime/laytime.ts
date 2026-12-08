@@ -7,10 +7,24 @@
  * - Referans hesaptır: charter-party hükümlerine göre doğrulanmalıdır.
  */
 
-export const LAYTIME_DISCLAIMER_TR =
-  'Referans hesap — charter-party hükümlerine göre doğrulanmalı. Hukuki/yönetsel tavsiye değildir.';
+import { getActiveIntlLocale, pickLocaleText } from '../../i18n/activeLocale';
 
-export const LAYTIME_ASSUMPTION_TR = 'Varsayım — kendi verinizle değiştirin';
+export const LAYTIME_DISCLAIMER_TR =
+  'Reference calculation — verify against charter-party terms. Not legal or operational advice.';
+
+export const LAYTIME_ASSUMPTION_TR = 'Assumption — replace with your own data';
+
+export const laytimeDisclaimerText = (): string =>
+  pickLocaleText({
+    tr: 'Referans hesap — charter-party hükümlerine göre doğrulanmalı. Hukuki/yönetsel tavsiye değildir.',
+    en: LAYTIME_DISCLAIMER_TR,
+  });
+
+export const laytimeAssumptionText = (): string =>
+  pickLocaleText({
+    tr: 'Varsayım — kendi verinizle değiştirin',
+    en: LAYTIME_ASSUMPTION_TR,
+  });
 
 export const MIN_PER_DAY = 1440;
 export const DEFAULT_NOTICE_HOURS = 6;
@@ -212,16 +226,21 @@ export function formatIsoTr(iso: string): string {
   return `${m[3]}.${m[2]}.${m[1]} ${m[4]}:${m[5]}`;
 }
 
-const WEEKDAYS_TR = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+const WEEKDAYS_BY_LOCALE: Record<'tr' | 'en' | 'el' | 'fr', readonly string[]> = {
+  tr: ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'],
+  en: ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'],
+  el: ['Κυριακή', 'Δευτέρα', 'Τρίτη', 'Τετάρτη', 'Πέμπτη', 'Παρασκευή', 'Σάββατο'],
+  fr: ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'],
+};
 
 export function weekdayTr(iso: string): string {
   const min = parseLocalIso(iso);
   if (!Number.isFinite(min)) return '—';
   const day = Math.floor(min / MIN_PER_DAY);
-  return WEEKDAYS_TR[(((day + 4) % 7) + 7) % 7];
+  return pickLocaleText(WEEKDAYS_BY_LOCALE)[(((day + 4) % 7) + 7) % 7];
 }
 
-/** Dakika → "12 gün 12 sa 00 dk". */
+/** Minutes → localized duration string. */
 export function formatDuration(min: number): string {
   if (!Number.isFinite(min)) return '—';
   const sign = min < 0 ? '−' : '';
@@ -229,27 +248,39 @@ export function formatDuration(min: number): string {
   const d = Math.floor(a / MIN_PER_DAY);
   const h = Math.floor((a % MIN_PER_DAY) / 60);
   const m = a % 60;
-  return `${sign}${d} gün ${h} sa ${String(m).padStart(2, '0')} dk`;
+  const mm = String(m).padStart(2, '0');
+  return pickLocaleText({
+    tr: `${sign}${d} gün ${h} sa ${mm} dk`,
+    en: `${sign}${d} d ${h} h ${mm} min`,
+    el: `${sign}${d} ημ. ${h} ω ${mm} λ`,
+    fr: `${sign}${d} j ${h} h ${mm} min`,
+  });
 }
 
-/** Dakika → pro-rata gün (4 hane, tr-TR). */
+/** Minutes → pro-rata days (4 decimals, active locale). */
 export function fmtDaysFromMin(min: number): string {
   if (!Number.isFinite(min)) return '—';
-  return (min / MIN_PER_DAY).toLocaleString('tr-TR', {
+  return (min / MIN_PER_DAY).toLocaleString(getActiveIntlLocale(), {
     minimumFractionDigits: 4,
     maximumFractionDigits: 4,
   });
 }
 
-/** Tam sayı ya da 2 hane ondalık, tr-TR, "$" son ek: 50.000 $ */
+/** Integer or 2-decimal USD amount formatted for the active locale. */
 export function fmtUsd(n: number): string {
   if (!Number.isFinite(n)) return '—';
   const isInt = Math.abs(n - Math.round(n)) < 0.005;
-  const body = Math.abs(n).toLocaleString('tr-TR', {
+  const body = Math.abs(n).toLocaleString(getActiveIntlLocale(), {
     minimumFractionDigits: isInt ? 0 : 2,
     maximumFractionDigits: isInt ? 0 : 2,
   });
-  return `${n < 0 ? '−' : ''}${body} $`;
+  const sign = n < 0 ? '−' : '';
+  return pickLocaleText({
+    tr: `${sign}${body} $`,
+    en: `${sign}$${body}`,
+    el: `${sign}$${body}`,
+    fr: `${sign}${body} $`,
+  });
 }
 
 export const round2 = (n: number): number => Math.round(n * 100) / 100;
@@ -332,28 +363,77 @@ export function computeLaytime(input: LaytimeInput): LaytimeResult {
   const warnings: string[] = [];
 
   const norMin = parseLocalIso(input.norIso);
-  if (!Number.isFinite(norMin)) errors.push('NOR zamanı geçersiz (GG.AA.YYYY SS:dd).');
+  if (!Number.isFinite(norMin)) {
+    errors.push(
+      pickLocaleText({
+        tr: 'NOR zamanı geçersiz (GG.AA.YYYY SS:dd).',
+        en: 'Invalid NOR timestamp (DD.MM.YYYY HH:mm).',
+      })
+    );
+  }
   const completionMin = parseLocalIso(input.completionIso);
-  if (!Number.isFinite(completionMin)) errors.push('İşlem bitiş zamanı geçersiz.');
+  if (!Number.isFinite(completionMin)) {
+    errors.push(
+      pickLocaleText({
+        tr: 'İşlem bitiş zamanı geçersiz.',
+        en: 'Invalid completion timestamp.',
+      })
+    );
+  }
   if (!(input.noticeHours >= 0) || !Number.isFinite(input.noticeHours)) {
-    errors.push('Bildirim süresi 0 veya daha büyük olmalı.');
+    errors.push(
+      pickLocaleText({
+        tr: 'Bildirim süresi 0 veya daha büyük olmalı.',
+        en: 'Notice turn time must be 0 or greater.',
+      })
+    );
   }
   let laytimeStartMin = Number.NaN;
   if (input.startMode === 'commencement') {
     laytimeStartMin = parseLocalIso(input.commencementIso ?? '');
-    if (!Number.isFinite(laytimeStartMin)) errors.push('İşlem başlangıç zamanı geçersiz.');
+    if (!Number.isFinite(laytimeStartMin)) {
+      errors.push(
+        pickLocaleText({
+          tr: 'İşlem başlangıç zamanı geçersiz.',
+          en: 'Invalid commencement timestamp.',
+        })
+      );
+    }
   } else if (Number.isFinite(norMin) && Number.isFinite(input.noticeHours)) {
     laytimeStartMin = norMin + Math.round(input.noticeHours * 60);
   }
   const allowedMin = allowedLaytimeMin(input.allowance);
-  if (!Number.isFinite(allowedMin)) errors.push('İzin verilen laytime hesaplanamadı (miktar/oran kontrol edin).');
+  if (!Number.isFinite(allowedMin)) {
+    errors.push(
+      pickLocaleText({
+        tr: 'İzin verilen laytime hesaplanamadı (miktar/oran kontrol edin).',
+        en: 'Could not compute allowed laytime (check quantity/rate).',
+      })
+    );
+  }
   if (!(input.demurrageRateUsdPerDay >= 0) || !Number.isFinite(input.demurrageRateUsdPerDay)) {
-    errors.push('Demurrage günlük oranı 0 veya daha büyük olmalı.');
+    errors.push(
+      pickLocaleText({
+        tr: 'Demurrage günlük oranı 0 veya daha büyük olmalı.',
+        en: 'Daily demurrage rate must be 0 or greater.',
+      })
+    );
   }
   if (Number.isFinite(laytimeStartMin) && Number.isFinite(completionMin)) {
-    if (completionMin < laytimeStartMin) errors.push('İşlem bitişi laytime başlangıcından önce olamaz.');
-    else if ((completionMin - laytimeStartMin) / MIN_PER_DAY > MAX_SPAN_DAYS) {
-      errors.push('Süre çok uzun (en fazla 10 yıl).');
+    if (completionMin < laytimeStartMin) {
+      errors.push(
+        pickLocaleText({
+          tr: 'İşlem bitişi laytime başlangıcından önce olamaz.',
+          en: 'Completion cannot precede laytime commencement.',
+        })
+      );
+    } else if ((completionMin - laytimeStartMin) / MIN_PER_DAY > MAX_SPAN_DAYS) {
+      errors.push(
+        pickLocaleText({
+          tr: 'Süre çok uzun (en fazla 10 yıl).',
+          en: 'Span exceeds maximum allowed duration (10 years).',
+        })
+      );
     }
   }
   if (errors.length > 0) return emptyResult(input, errors, warnings);
@@ -361,15 +441,22 @@ export function computeLaytime(input: LaytimeInput): LaytimeResult {
   const start = laytimeStartMin;
   const end = completionMin;
 
-  /* Tatiller */
+  /* Holidays */
   const holidayDays = new Set<number>();
   for (const h of input.holidaysIso) {
     const d = parseIsoDateToDay(h);
     if (Number.isFinite(d)) holidayDays.add(d);
-    else warnings.push(`Geçersiz tatil tarihi yok sayıldı: ${h || '(boş)'}`);
+    else {
+      warnings.push(
+        pickLocaleText({
+          tr: `Geçersiz tatil tarihi yok sayıldı: ${h || '(boş)'}`,
+          en: `Invalid holiday date ignored: ${h || '(empty)'}`,
+        })
+      );
+    }
   }
 
-  /* Olaylar */
+  /* Events */
   interface ParsedEvent {
     ev: SofEvent;
     a: number;
@@ -381,7 +468,12 @@ export function computeLaytime(input: LaytimeInput): LaytimeResult {
     const a = parseLocalIso(ev.startIso);
     const b = parseLocalIso(ev.endIso);
     if (!Number.isFinite(a) || !Number.isFinite(b) || b <= a) {
-      warnings.push(`Olay yok sayıldı (zaman geçersiz): ${ev.labelTr}`);
+      warnings.push(
+        pickLocaleText({
+          tr: `Olay yok sayıldı (zaman geçersiz): ${ev.labelTr}`,
+          en: `Event ignored (invalid time window): ${ev.labelTr}`,
+        })
+      );
       continue;
     }
     parsed.push({ ev, a, b });
@@ -501,11 +593,29 @@ export function computeLaytime(input: LaytimeInput): LaytimeResult {
     };
   });
 
-  /* Fatura satırları */
+  /* Invoice lines */
   const lines: InvoiceLine[] = [
-    { id: 'allowed', labelTr: 'İzin verilen laytime', durationMin: allowedMin, rateUsdPerDay: null, amountUsd: null },
-    { id: 'used', labelTr: 'Kullanılan laytime', durationMin: used, rateUsdPerDay: null, amountUsd: null },
-    { id: 'excluded', labelTr: 'Düşülen süre', durationMin: excluded, rateUsdPerDay: null, amountUsd: null },
+    {
+      id: 'allowed',
+      labelTr: pickLocaleText({ tr: 'İzin verilen laytime', en: 'Allowed laytime' }),
+      durationMin: allowedMin,
+      rateUsdPerDay: null,
+      amountUsd: null,
+    },
+    {
+      id: 'used',
+      labelTr: pickLocaleText({ tr: 'Kullanılan laytime', en: 'Laytime used' }),
+      durationMin: used,
+      rateUsdPerDay: null,
+      amountUsd: null,
+    },
+    {
+      id: 'excluded',
+      labelTr: pickLocaleText({ tr: 'Düşülen süre', en: 'Excluded time' }),
+      durationMin: excluded,
+      rateUsdPerDay: null,
+      amountUsd: null,
+    },
     {
       id: 'demurrage',
       labelTr: 'Demurrage',
@@ -523,9 +633,15 @@ export function computeLaytime(input: LaytimeInput): LaytimeResult {
       amountUsd: despatchAmount,
     });
   }
-  lines.push({ id: 'net', labelTr: 'Net tutar', durationMin: null, rateUsdPerDay: null, amountUsd: net });
+  lines.push({
+    id: 'net',
+    labelTr: pickLocaleText({ tr: 'Net tutar', en: 'Net balance' }),
+    durationMin: null,
+    rateUsdPerDay: null,
+    amountUsd: net,
+  });
 
-  /* Zaman aşımı */
+  /* Time-bar check */
   let timeBar: TimeBarStatus | null = null;
   if (input.claim && input.claim.deadlineDays > 0) {
     const evalMin = parseLocalIso(input.claim.evaluationIso);
@@ -536,12 +652,22 @@ export function computeLaytime(input: LaytimeInput): LaytimeResult {
       const state: TimeBarState =
         remaining < 0 ? 'expired' : remaining <= warn * MIN_PER_DAY ? 'warning' : 'ok';
       const remDays = Math.floor(Math.abs(remaining) / MIN_PER_DAY);
+      const deadlineStr = formatIsoTr(minutesToIso(deadlineMin));
       const messageTr =
         state === 'expired'
-          ? `Talep süresi ${remDays} gün önce doldu (${formatIsoTr(minutesToIso(deadlineMin))}).`
+          ? pickLocaleText({
+              tr: `Talep süresi ${remDays} gün önce doldu (${deadlineStr}).`,
+              en: `Claim time-bar expired ${remDays} days ago (${deadlineStr}).`,
+            })
           : state === 'warning'
-            ? `Talep süresi dolmak üzere: ${remDays} gün kaldı (${formatIsoTr(minutesToIso(deadlineMin))}).`
-            : `Talep için ${remDays} gün var (son gün ${formatIsoTr(minutesToIso(deadlineMin))}).`;
+            ? pickLocaleText({
+                tr: `Talep süresi dolmak üzere: ${remDays} gün kaldı (${deadlineStr}).`,
+                en: `Claim time-bar approaching: ${remDays} days remaining (${deadlineStr}).`,
+              })
+            : pickLocaleText({
+                tr: `Talep için ${remDays} gün var (son gün ${deadlineStr}).`,
+                en: `${remDays} days remaining to submit claim (deadline ${deadlineStr}).`,
+              });
       timeBar = {
         state,
         deadlineIso: minutesToIso(deadlineMin),
@@ -550,10 +676,18 @@ export function computeLaytime(input: LaytimeInput): LaytimeResult {
         deadlineDays: input.claim.deadlineDays,
         warnDays: warn,
         messageTr,
-        assumptionTr: `${LAYTIME_ASSUMPTION_TR}: talep süresi, son işlemden sonra ${input.claim.deadlineDays} gün.`,
+        assumptionTr: pickLocaleText({
+          tr: `${laytimeAssumptionText()}: talep süresi, son işlemden sonra ${input.claim.deadlineDays} gün.`,
+          en: `${laytimeAssumptionText()}: claim deadline is ${input.claim.deadlineDays} days after completion.`,
+        }),
       };
     } else {
-      warnings.push('Zaman aşımı değerlendirme tarihi geçersiz; kontrol yapılmadı.');
+      warnings.push(
+        pickLocaleText({
+          tr: 'Zaman aşımı değerlendirme tarihi geçersiz; kontrol yapılmadı.',
+          en: 'Invalid time-bar evaluation date; check skipped.',
+        })
+      );
     }
   }
 
@@ -589,23 +723,47 @@ export function computeLaytime(input: LaytimeInput): LaytimeResult {
   };
 }
 
-/** Etiketler (UI/PDF ortak). */
+/** Labels (shared by UI and PDF). */
 export const BASIS_LABEL_TR: Record<DayBasis, string> = {
-  SHINC: 'SHINC — Pazar ve tatil dahil',
-  SHEX: 'SHEX — Pazar ve tatil hariç',
+  get SHINC() {
+    return pickLocaleText({
+      tr: 'SHINC — Pazar ve tatil dahil',
+      en: 'SHINC — Sundays & holidays included',
+    });
+  },
+  get SHEX() {
+    return pickLocaleText({
+      tr: 'SHEX — Pazar ve tatil hariç',
+      en: 'SHEX — Sundays & holidays excluded',
+    });
+  },
 };
 
 export const EVENT_KIND_LABEL_TR: Record<EventKind, string> = {
-  working: 'Çalışma',
-  bad_weather: 'Kötü hava',
-  excluded: 'Sayılmayan olay',
+  get working() {
+    return pickLocaleText({ tr: 'Çalışma', en: 'Working' });
+  },
+  get bad_weather() {
+    return pickLocaleText({ tr: 'Kötü hava', en: 'Bad weather' });
+  },
+  get excluded() {
+    return pickLocaleText({ tr: 'Sayılmayan olay', en: 'Excluded event' });
+  },
 };
 
 export const EVENT_EFFECT_LABEL_TR: Record<EventEffect, string> = {
-  counts: 'Sayılır',
-  excluded: 'Sayılmaz',
-  partial: 'Kısmen',
-  outside: 'Pencere dışı',
+  get counts() {
+    return pickLocaleText({ tr: 'Sayılır', en: 'Counts' });
+  },
+  get excluded() {
+    return pickLocaleText({ tr: 'Sayılmaz', en: 'Excluded' });
+  },
+  get partial() {
+    return pickLocaleText({ tr: 'Kısmen', en: 'Partial' });
+  },
+  get outside() {
+    return pickLocaleText({ tr: 'Pencere dışı', en: 'Outside window' });
+  },
 };
 
 /* -------------------------------------------------------------------------- */

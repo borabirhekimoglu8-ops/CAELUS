@@ -12,7 +12,7 @@ export const GlbSourceEngineSchema = z.enum([
 
 export const GlbCalibrationSpecSchema = z.object({
   imo: z.string().refine(isValidImoCheckDigit, {
-    message: 'Geçersiz IMO numarası.',
+    message: 'Invalid IMO number.',
   }),
   targetLoaMeters: z.number().positive().max(460),
   targetDraftMeters: z.number().positive().max(30),

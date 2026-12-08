@@ -1,5 +1,6 @@
 import { PathLayer } from './mapLayerDescriptor';
 import { haversineNm } from '../routing/maritimeSeaRouter';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 export interface Iso15016Input {
   pathCoords: readonly [number, number][];
@@ -172,10 +173,19 @@ export function evaluateIso15016WaveWindLoss(input: Iso15016Input): Iso15016Rout
 
   const advisoryTr =
     maxSpeedLossKnots >= 1.8
-      ? `Pruva/omuzluk dalgası nedeniyle azami ${maxSpeedLossKnots} kn hız düşüşü ve +${Math.round(totalExtraFuelKg)} kg ek yakıt öngörülüyor.`
+      ? pickLocaleText({
+          tr: `Pruva/omuzluk dalgası nedeniyle azami ${maxSpeedLossKnots} kn hız düşüşü ve +${Math.round(totalExtraFuelKg)} kg ek yakıt öngörülüyor.`,
+          en: `Head/bow-quartering seas projected to cause up to ${maxSpeedLossKnots} kn speed loss and +${Math.round(totalExtraFuelKg)} kg extra fuel.`,
+        })
       : maxSpeedLossKnots >= 0.7
-        ? `Orta ölçekli deniz etkisi: ortalama hız ${avgEffSpeed} kn, sefer süresi farkı +${totalTimePenaltyMinutes} dk.`
-        : `Deniz ve rüzgâr direnci düşük: sefer hızı sakin su değerine (${avgEffSpeed} kn) çok yakın.`;
+        ? pickLocaleText({
+            tr: `Orta ölçekli deniz etkisi: ortalama hız ${avgEffSpeed} kn, sefer süresi farkı +${totalTimePenaltyMinutes} dk.`,
+            en: `Moderate sea impact: average speed ${avgEffSpeed} kn, transit time penalty +${totalTimePenaltyMinutes} min.`,
+          })
+        : pickLocaleText({
+            tr: `Deniz ve rüzgâr direnci düşük: sefer hızı sakin su değerine (${avgEffSpeed} kn) çok yakın.`,
+            en: `Low wind and wave resistance: passage speed close to calm-water rating (${avgEffSpeed} kn).`,
+          });
 
   return {
     segments,

@@ -17,6 +17,7 @@ import { carbonDaemonStore } from '../modules/carbonDaemonStore';
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import type { LockedSpatialEntity, SpatialViewportContext } from '../map/MaritimeMapScene';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 export interface SpatialContextLock {
   readonly locked: boolean;
@@ -90,7 +91,7 @@ function deterministicSha32(payload: string): Uint8Array {
 export function buildEphemeralCorridorBufferGeoJson(
   route: ComputedSeaRoute,
   bufferDeg = 0.045,
-  label = 'Emniyet Tampon Koridoru'
+  label = pickLocaleText({ tr: 'Emniyet Tampon Koridoru', en: 'Safety Buffer Corridor' })
 ): GeoJSON.FeatureCollection {
   const coords = route.pathCoords;
   if (coords.length < 2) {
@@ -181,46 +182,88 @@ export function evaluateNaturalLanguageSpatialQuery(params: {
   if (/(kriz|acil|crisis|triage|mayday|sopep|triyaj|çatma)/i.test(q)) {
     actionType = 'CRISIS_TRIAGE';
     toggleCrisisMode = true;
-    summaryText = 'Sıfır karmaşalı Kriz Triyaj Modu etkinleştirildi.';
+    summaryText = pickLocaleText({
+      tr: 'Sıfır karmaşalı Kriz Triyaj Modu etkinleştirildi.',
+      en: 'Low-clutter Crisis Triage Mode activated.',
+    });
     rationaleLines.push(
-      `Koridor ${params.route.origin.unlocode} → ${params.route.destination.unlocode} için acil durum odak görünümü açıldı.`,
+      pickLocaleText({
+        tr: `Koridor ${params.route.origin.unlocode} → ${params.route.destination.unlocode} için acil durum odak görünümü açıldı.`,
+        en: `Emergency focus view opened for corridor ${params.route.origin.unlocode} → ${params.route.destination.unlocode}.`,
+      }),
       ukcMeters !== null
-        ? `Asgari omurga altı su derinliği (UKC): ${ukcMeters} m (Kanal: ${minDepth} m).`
-        : `Kanal en düşük derinliği: ${minDepth} m.`
+        ? pickLocaleText({
+            tr: `Asgari omurga altı su derinliği (UKC): ${ukcMeters} m (Kanal: ${minDepth} m).`,
+            en: `Minimum under-keel clearance (UKC): ${ukcMeters} m (Channel: ${minDepth} m).`,
+          })
+        : pickLocaleText({
+            tr: `Kanal en düşük derinliği: ${minDepth} m.`,
+            en: `Minimum channel depth: ${minDepth} m.`,
+          })
     );
   } else if (/(cpa|tcpa|çarpışma|vektör|intercept|colreg|trafik)/i.test(q)) {
     actionType = 'CPA_VECTOR';
     activateCpaVectors = true;
-    summaryText = '3B CPA/TCPA kesişim vektör okları haritada vurgulandı.';
+    summaryText = pickLocaleText({
+      tr: '3B CPA/TCPA kesişim vektör okları haritada vurgulandı.',
+      en: '3D CPA/TCPA intercept vector arrows highlighted on the chart.',
+    });
     rationaleLines.push(
-      'COLREGs Kuralları 13–15 uyarınca yaklaşan hedefler için en yakın geçiş noktası (CPA) ve kalan süre (TCPA) vektörleri çizildi.',
-      `Bağlam kilidi: ${params.contextLock.locked ? 'KİLİTLİ' : 'SERBEST'} · İlerleme %${Math.round(curProgress * 100)}.`
+      pickLocaleText({
+        tr: 'COLREGs Kuralları 13–15 uyarınca yaklaşan hedefler için en yakın geçiş noktası (CPA) ve kalan süre (TCPA) vektörleri çizildi.',
+        en: 'Plotted closest point of approach (CPA) and time to CPA (TCPA) vectors for approaching targets under COLREGs Rules 13–15.',
+      }),
+      pickLocaleText({
+        tr: `Bağlam kilidi: ${params.contextLock.locked ? 'KİLİTLİ' : 'SERBEST'} · İlerleme %${Math.round(curProgress * 100)}.`,
+        en: `Context lock: ${params.contextLock.locked ? 'LOCKED' : 'FREE'} · Progress ${Math.round(curProgress * 100)}%.`,
+      })
     );
   } else if (/(brifing|briefing|export|png|çıktı|rapor al|snapshot)/i.test(q)) {
     actionType = 'BRIEFING';
     triggerBriefingExport = true;
-    summaryText = 'Ölçek çubuğu, kuzey oku ve UTC damgalı Yönetici Brifing görüntüsü hazırlanıyor.';
+    summaryText = pickLocaleText({
+      tr: 'Ölçek çubuğu, kuzey oku ve UTC damgalı Yönetici Brifing görüntüsü hazırlanıyor.',
+      en: 'Preparing Executive Briefing snapshot with scale bar, north arrow, and UTC stamp.',
+    });
     rationaleLines.push(
-      'Yüksek çözünürlüklü kurumsal brifing PNG çıktısı (ölçek çubuğu + kuzey oku + UTC) oluşturuldu.'
+      pickLocaleText({
+        tr: 'Yüksek çözünürlüklü kurumsal brifing PNG çıktısı (ölçek çubuğu + kuzey oku + UTC) oluşturuldu.',
+        en: 'Generated high-resolution executive briefing PNG export (scale bar + north arrow + UTC).',
+      })
     );
   } else if (/(koridor|katman|tampon|layer|buffer|ephemeral|geçici|fırtına|sığlık)/i.test(q)) {
     actionType = 'EPHEMERAL_LAYER';
     const geojson = buildEphemeralCorridorBufferGeoJson(
       params.route,
       0.045,
-      `Geçici Emniyet Tamponu (${params.route.origin.unlocode}–${params.route.destination.unlocode})`
+      pickLocaleText({
+        tr: `Geçici Emniyet Tamponu (${params.route.origin.unlocode}–${params.route.destination.unlocode})`,
+        en: `Ephemeral Safety Buffer (${params.route.origin.unlocode}–${params.route.destination.unlocode})`,
+      })
     );
     ephemeralLayer = {
       id: `eph-${sha256HexSync(raw + params.route.origin.unlocode).slice(0, 10)}`,
-      title: `Geçici Emniyet Koridoru (2.5 NM)`,
+      title: pickLocaleText({
+        tr: 'Geçici Emniyet Koridoru (2.5 NM)',
+        en: 'Ephemeral Safety Corridor (2.5 NM)',
+      }),
       createdAtMs: params.contextLock.activeUtcMs,
       ttlSeconds: 300,
       geojson,
     };
-    summaryText = 'Geçici 2.5 NM emniyet koridoru katmanı haritaya eklendi (TTL: 5 dk).';
+    summaryText = pickLocaleText({
+      tr: 'Geçici 2.5 NM emniyet koridoru katmanı haritaya eklendi (TTL: 5 dk).',
+      en: 'Added ephemeral 2.5 NM safety corridor layer to the chart (TTL: 5 min).',
+    });
     rationaleLines.push(
-      'Rota hattı çevresinde geçici mekânsal tampon poligonu oluşturuldu.',
-      'Tek tıkla kaldırılabilir veya 300 sn sonunda otomatik temizlenir.'
+      pickLocaleText({
+        tr: 'Rota hattı çevresinde geçici mekânsal tampon poligonu oluşturuldu.',
+        en: 'Constructed an ephemeral spatial buffer polygon around the active route track.',
+      }),
+      pickLocaleText({
+        tr: 'Tek tıkla kaldırılabilir veya 300 sn sonunda otomatik temizlenir.',
+        en: 'Can be dismissed in one click or auto-clears after 300 seconds.',
+      })
     );
   } else {
     // Item 56: Natural-Language 4D Time-Scrubbing Parser
@@ -277,21 +320,36 @@ export function evaluateNaturalLanguageSpatialQuery(params: {
     targetStartMs = startMs + Math.round(nextProgress * voyageDurationMs);
     targetEndMs = targetStartMs;
     const utcLabel = new Date(targetStartMs).toISOString().slice(11, 16);
-    summaryText = `4B sefer zamanı %${Math.round(nextProgress * 100)} (${utcLabel} UTC) noktasına sarıldı.`;
+    summaryText = pickLocaleText({
+      tr: `4B sefer zamanı %${Math.round(nextProgress * 100)} (${utcLabel} UTC) noktasına sarıldı.`,
+      en: `4D voyage timeline scrubbed to ${Math.round(nextProgress * 100)}% (${utcLabel} UTC).`,
+    });
     rationaleLines.push(
-      `Doğal dil zaman ifadesi "${raw || 'ileri sar'}" → %${Math.round(nextProgress * 100)} (${utcLabel} UTC).`,
-      `Güneş açısı ve SLERP gemi yönelimi yeni 4B zaman damgasına göre deterministik olarak güncellendi.`
+      pickLocaleText({
+        tr: `Doğal dil zaman ifadesi "${raw || 'ileri sar'}" → %${Math.round(nextProgress * 100)} (${utcLabel} UTC).`,
+        en: `Natural-language time expression "${raw || 'advance'}" → ${Math.round(nextProgress * 100)}% (${utcLabel} UTC).`,
+      }),
+      pickLocaleText({
+        tr: 'Güneş açısı ve SLERP gemi yönelimi yeni 4B zaman damgasına göre deterministik olarak güncellendi.',
+        en: 'Solar angle and SLERP vessel heading updated deterministically for the new 4D timestamp.',
+      })
     );
   }
 
   if (params.contextLock.locked && params.contextLock.viewport) {
     rationaleLines.push(
-      `Mekânsal bağlam kilidi aktif: Zoom ${params.contextLock.viewport.zoom.toFixed(1)} · Katman ${params.contextLock.viewport.semanticTier}.`
+      pickLocaleText({
+        tr: `Mekânsal bağlam kilidi aktif: Zoom ${params.contextLock.viewport.zoom.toFixed(1)} · Katman ${params.contextLock.viewport.semanticTier}.`,
+        en: `Spatial context lock active: Zoom ${params.contextLock.viewport.zoom.toFixed(1)} · Tier ${params.contextLock.viewport.semanticTier}.`,
+      })
     );
   }
   if (params.contextLock.lockedEntity) {
     rationaleLines.push(
-      `Kilitli grafik alt ağacı: ${params.contextLock.lockedEntity.label} (${params.contextLock.lockedEntity.subtreeNodes.join(' → ')}).`
+      pickLocaleText({
+        tr: `Kilitli grafik alt ağacı: ${params.contextLock.lockedEntity.label} (${params.contextLock.lockedEntity.subtreeNodes.join(' → ')}).`,
+        en: `Locked graph subtree: ${params.contextLock.lockedEntity.label} (${params.contextLock.lockedEntity.subtreeNodes.join(' → ')}).`,
+      })
     );
   }
 
@@ -299,30 +357,54 @@ export function evaluateNaturalLanguageSpatialQuery(params: {
   const entityScopeCode =
     params.contextLock.lockedEntity?.code ??
     (params.vessel ? `IMO_${params.vessel.imo}` : params.route.origin.unlocode);
-  const executedSqlQuery = `[Yerel Bellek Değerlendirmesi — SQL çalıştırılmadı; akış sözleşmesi: /api/v1/ipc/vessel_state_4d · koridor=${params.contextLock.corridorCode} · t=${targetStartMs ?? params.contextLock.activeUtcMs}]`;
-  const executedGraphQuery = `[Yerel Bellek Ontolojisi — Cypher çalıştırılmadı; düğüm: PortAuthority(${params.route.origin.unlocode}) → CoastalFacility · kapsam=${entityScopeCode}]`;
+  const executedSqlQuery = pickLocaleText({
+    tr: `[Yerel Bellek Değerlendirmesi — SQL çalıştırılmadı; akış sözleşmesi: /api/v1/ipc/vessel_state_4d · koridor=${params.contextLock.corridorCode} · t=${targetStartMs ?? params.contextLock.activeUtcMs}]`,
+    en: `[Local In-Memory Evaluation — no SQL executed; stream contract: /api/v1/ipc/vessel_state_4d · corridor=${params.contextLock.corridorCode} · t=${targetStartMs ?? params.contextLock.activeUtcMs}]`,
+  });
+  const executedGraphQuery = pickLocaleText({
+    tr: `[Yerel Bellek Ontolojisi — Cypher çalıştırılmadı; düğüm: PortAuthority(${params.route.origin.unlocode}) → CoastalFacility · kapsam=${entityScopeCode}]`,
+    en: `[Local In-Memory Ontology — no Cypher executed; node: PortAuthority(${params.route.origin.unlocode}) → CoastalFacility · scope=${entityScopeCode}]`,
+  });
 
   const ruleTree: EvidenceRuleTreeNode[] = [
     {
       ruleId: 'RULE_UKC_MIN_CLEARANCE_1M',
-      label: 'SOLAS Omurga Altı Su Derinliği (UKC >= 1.0 m)',
+      label: pickLocaleText({
+        tr: 'SOLAS Omurga Altı Su Derinliği (UKC >= 1.0 m)',
+        en: 'SOLAS Under-Keel Clearance (UKC >= 1.0 m)',
+      }),
       status: ukcUnsafe ? 'UNSAT' : 'SAT',
       metric:
         ukcMeters !== null
-          ? `UKC ${ukcMeters} m (Kanal ${minDepth} m − Draft ${vesselDraft} m)`
-          : `Kanal Derinliği ${minDepth} m`,
+          ? pickLocaleText({
+              tr: `UKC ${ukcMeters} m (Kanal ${minDepth} m − Draft ${vesselDraft} m)`,
+              en: `UKC ${ukcMeters} m (Channel ${minDepth} m − Draft ${vesselDraft} m)`,
+            })
+          : pickLocaleText({
+              tr: `Kanal Derinliği ${minDepth} m`,
+              en: `Channel Depth ${minDepth} m`,
+            }),
     },
     {
       ruleId: 'RULE_IPC_SCHEMA_DENY_UNKNOWN',
-      label: 'Arrow IPC Şema ve Birim Doğrulaması',
+      label: pickLocaleText({
+        tr: 'Arrow IPC Şema ve Birim Doğrulaması',
+        en: 'Arrow IPC Schema & Unit Validation',
+      }),
       status: 'SAT',
       metric: 'CAELUS_IPC_ARROW_CONTRACT_V1 (kn / NM / m / UTC ms)',
     },
     {
       ruleId: 'RULE_ZERO_INTERNET_OFFLINE',
-      label: 'Hava Boşluklu Yerel Veri Bütünlüğü',
+      label: pickLocaleText({
+        tr: 'Hava Boşluklu Yerel Veri Bütünlüğü',
+        en: 'Air-Gapped Local Data Integrity',
+      }),
       status: 'SAT',
-      metric: `${citedUids.length} doğrulanan düğüm · 0 harici çağrı`,
+      metric: pickLocaleText({
+        tr: `${citedUids.length} doğrulanan düğüm · 0 harici çağrı`,
+        en: `${citedUids.length} verified nodes · 0 external calls`,
+      }),
     },
   ];
 
@@ -447,17 +529,26 @@ export async function enrichSpatialIntentWithDaemon(
           ? data.summary
           : typeof data.sql_trace === 'string'
             ? data.sql_trace
-            : `CARBON ${endpoint} doğrulandı`;
+            : pickLocaleText({
+                tr: `CARBON ${endpoint} doğrulandı`,
+                en: `CARBON ${endpoint} verified`,
+              });
       daemonSqlTrace =
         typeof data.sql_trace === 'string'
           ? data.sql_trace
-          : `CARBON ${endpoint} · koridor=${params.corridorCode}`;
+          : pickLocaleText({
+              tr: `CARBON ${endpoint} · koridor=${params.corridorCode}`,
+              en: `CARBON ${endpoint} · corridor=${params.corridorCode}`,
+            });
       if (typeof data.graph_trace === 'string') {
         daemonGraphTrace = data.graph_trace;
       }
       extraRules.push({
         ruleId: 'RULE_CARBON_SPATIAL_QUERY',
-        label: `CARBON Mekânsal Sorgu (${endpoint})`,
+        label: pickLocaleText({
+          tr: `CARBON Mekânsal Sorgu (${endpoint})`,
+          en: `CARBON Spatial Query (${endpoint})`,
+        }),
         status: data.verdict === 'UNSAT' ? 'UNSAT' : 'SAT',
         metric: spatialSummary,
       });
@@ -501,11 +592,17 @@ export async function enrichSpatialIntentWithDaemon(
           sparkVerified: Boolean(inv.ada_spark_verified ?? allOk),
           z3Verified: Boolean(inv.z3_verified ?? allOk),
           leanOleanCount: leanCount,
-          summaryText: `${checks.length || 4} biçimsel değişmez doğrulandı (${allOk ? 'SAT' : 'UNSAT'})`,
+          summaryText: pickLocaleText({
+            tr: `${checks.length || 4} biçimsel değişmez doğrulandı (${allOk ? 'SAT' : 'UNSAT'})`,
+            en: `${checks.length || 4} formal invariants verified (${allOk ? 'SAT' : 'UNSAT'})`,
+          }),
         };
         extraRules.push({
           ruleId: 'RULE_CARBON_INVARIANTS',
-          label: 'CARBON Biçimsel Değişmezler (SPARK / Z3 / Lean 4)',
+          label: pickLocaleText({
+            tr: 'CARBON Biçimsel Değişmezler (SPARK / Z3 / Lean 4)',
+            en: 'CARBON Formal Invariants (SPARK / Z3 / Lean 4)',
+          }),
           status: allOk ? 'SAT' : 'UNSAT',
           metric: daemonInvariants.summaryText,
         });

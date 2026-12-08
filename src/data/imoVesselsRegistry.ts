@@ -12,6 +12,7 @@
 
 import photoCredits from './shipPhotoCredits.json';
 import { fetchJsonIfAvailable, isStaticProductionHost } from '../lib/safeJsonFetch';
+import { pickLocaleText } from '../i18n/activeLocale';
 import type {
   ClassificationSocietyCode,
   VesselHullCategory,
@@ -191,7 +192,7 @@ export function mapApiVesselToVerifiedImoVessel(
     name: String(item.name || '').trim() || `IMO ${cleanImo}`,
     operator: item.operator && item.operator.trim() ? item.operator.trim() : '—',
     flag: item.flag && String(item.flag).trim() ? String(item.flag).trim() : '—',
-    vesselClassLabel: 'IMO Sicilli Gemi',
+    vesselClassLabel: pickLocaleText({ tr: 'IMO Sicilli Gemi', en: 'IMO-Registered Vessel' }),
     hullType: inferHullCategoryFromRecord(String(item.name || ''), item.shipType),
     yearBuilt,
     builder: item.builder && item.builder.trim() ? item.builder.trim() : '—',

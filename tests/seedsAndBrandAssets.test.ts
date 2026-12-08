@@ -113,7 +113,7 @@ describe('KÜRESEL REFERANS VERİ PAKETLERİ (data/seeds/) & CAELUS MARKA OTOMAS
     // PDF / HTML Rapor Anteti SVG ve PNG
     const letterheadSvg = fs.readFileSync(path.join(brandDir, 'caelus-report-letterhead.svg'), 'utf8');
     expect(letterheadSvg).toContain('CAELUS');
-    expect(CAELUS_LETTERHEAD_SVG).toContain('KURUMSAL DENİZCİLİK ANTETİ');
+    expect(CAELUS_LETTERHEAD_SVG).toContain('CORPORATE MARITIME LETTERHEAD');
     expect(readPngDimensions(path.join(brandDir, 'caelus-report-letterhead.png'))).toEqual({
       width: 1680,
       height: 232,
@@ -124,6 +124,7 @@ describe('KÜRESEL REFERANS VERİ PAKETLERİ (data/seeds/) & CAELUS MARKA OTOMAS
       fs.readFileSync(path.join(root, 'public', 'manifest.webmanifest'), 'utf8')
     );
     expect(webmanifest.short_name).toBe('CAELUS');
+    expect(webmanifest.lang).toBe('en');
     expect(webmanifest.icons.some((i: any) => i.sizes === '192x192')).toBe(true);
     expect(webmanifest.icons.some((i: any) => i.sizes === '512x512' && i.purpose === 'maskable')).toBe(true);
   });

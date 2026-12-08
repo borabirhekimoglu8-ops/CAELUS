@@ -1,5 +1,6 @@
 import '../../styles/ui.css';
 import './commercial.css';
+import { pickLocaleText, type ActiveLocaleCode } from '../../i18n/activeLocale';
 import type { BaseContext, Provenance } from '../../platform/types';
 import { modelProvenance } from '../../platform/freshness';
 import {
@@ -8,12 +9,24 @@ import {
   type WhatIfInput,
 } from '../../engines/commercial/whatif';
 
-/** Referans/varsayım içeren hesaplar için kaynak güvenilirliği. */
+/** Reliability score for model / reference-assumption outputs. */
 export const REL_MODEL = 72;
 export const REL_REFERENCE = 55;
 
+export function getDefaultVesselNote(locale?: ActiveLocaleCode): string {
+  return pickLocaleText(
+    {
+      tr: 'Gemi seçilmedi — IMO sicilinden veya Filo Stüdyosundan gemi seçin.',
+      en: 'No vessel selected — select a vessel from the IMO registry or Fleet Studio.',
+      el: 'Δεν επιλέχθηκε πλοίο — επιλέξτε πλοίο από το μητρώο IMO ή το Στούντιο Στόλου.',
+      fr: 'Aucun navire sélectionné — choisissez un navire dans le registre IMO ou le Studio Flotte.',
+    },
+    locale
+  );
+}
+
 export const DEFAULT_VESSEL_NOTE_TR =
-  'Gemi seçilmedi — IMO sicilinden veya Filo Stüdyosundan gemi seçin.';
+  'No vessel selected — select a vessel from the IMO registry or Fleet Studio.';
 
 export interface CommercialBase {
   vesselKnown: boolean;
@@ -24,18 +37,18 @@ export interface CommercialBase {
   loadPct: number;
   roundTripsPerDay: number;
   operatingDays: number;
-  /** Yıllık tek yön sefer sayısı = günlük gidiş-dönüş × 2 × işletme günü */
+  /** Annual one-way sailings = daily round trips * 2 * operating days. */
   sailingsPerYear: number;
 }
 
-/** Bağlamdan ticari ekranların ortak temel değerleri (gemi uydurulmaz). */
-export function commercialBaseFrom(ctx: BaseContext): CommercialBase {
+/** Shared commercial base values derived from context (zero fabricated vessel data). */
+export function commercialBaseFrom(ctx: BaseContext, locale?: ActiveLocaleCode): CommercialBase {
   const v = ctx.vessel;
   const trips = ctx.evalBundle?.optimization?.recommendedDailyRoundTrips ?? 2;
   const days = ctx.commercial.operatingDaysPerYear;
   return {
     vesselKnown: Boolean(v),
-    vesselLabelTr: v ? v.name : DEFAULT_VESSEL_NOTE_TR,
+    vesselLabelTr: v ? v.name : getDefaultVesselNote(locale),
     paxCapacity: v ? v.paxCapacity : 0,
     carCapacity: v ? (v.carCapacity ?? 0) : 0,
     fareEur: ctx.params.avgTicketFareEur,
@@ -54,10 +67,10 @@ export function calcProv(
   return modelProvenance(sourceTr, ctx.now(), reliability);
 }
 
-/** Kanal adındaki sıra numarasını ("1. ") atar. */
+/** Strips leading numeric prefix ("1. ") from channel names. */
 export const stripChannelNo = (name: string): string => name.replace(/^\d+\.\s*/, '');
 
-/** Bağlamdan What-If / senaryo baz parametreleri (gemi yoksa 0 kapasite / 0 maliyet döner). */
+/** What-If baseline parameters from context (0 capacity / 0 cost when no vessel is selected). */
 export function whatIfBaseFrom(ctx: BaseContext): WhatIfBase {
   const opt = ctx.evalBundle?.optimization;
   if (!ctx.vessel) {
@@ -104,7 +117,11 @@ export function whatIfInputFrom(ctx: BaseContext): WhatIfInput {
   };
 }
 
-/** Sabit tarihli referans tablo için `model` türünde kayıt (gerçek tablo tarihiyle). */
-export function referenceProv(sourceTr: string, asOfIso: string, reliability = REL_REFERENCE): Provenance {
+/** Reference-table provenance with fixed as-of date. */
+export function referenceProv(
+  sourceTr: string,
+  asOfIso: string,
+  reliability = REL_REFERENCE
+): Provenance {
   return { kind: 'model', sourceTr, asOfIso, reliability };
 }

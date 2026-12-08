@@ -57,13 +57,65 @@ pub(crate) fn extract_bearer_or_ws_token(req: &Request) -> Option<String> {
     None
 }
 
+fn is_trusted_browser_origin(req: &Request) -> bool {
+    let Some(origin) = req
+        .headers()
+        .get(header::ORIGIN)
+        .and_then(|v| v.to_str().ok())
+    else {
+        return false;
+    };
+    matches!(
+        origin,
+        "http://127.0.0.1:5173"
+            | "http://localhost:5173"
+            | "http://127.0.0.1:4173"
+            | "http://localhost:4173"
+            | "https://app.caelusmaritime.dev"
+            | "https://caelusmaritime.dev"
+    )
+}
+
+fn is_public_v6_browser_endpoint(method: &Method, path: &str) -> bool {
+    if *method == Method::GET
+        && (path == "/api/health"
+            || path.starts_with("/api/fleet/models/")
+            || path.starts_with("/api/fleet/photos/")
+            || path == "/api/v1/invariants"
+            || path == "/api/v1/vault/crypto-status"
+            || path == "/api/v1/security/sbom"
+            || path == "/api/v1/weather"
+            || path == "/api/v1/feeds/status"
+            || path.starts_with("/api/v1/traffic/")
+            || path == "/api/v1/research/query"
+            || path == "/api/v1/plugins/status"
+            || path.starts_with("/api/v1/core/")
+            || (path.starts_with("/api/v1/fleet/imo/") && path.ends_with("/progress")))
+    {
+        return true;
+    }
+    if *method == Method::POST
+        && (path == "/api/v1/invariants/verify"
+            || path == "/api/v1/vault/self-test"
+            || path == "/api/v1/research/query"
+            || path == "/api/v1/core/dispatch"
+            || path == "/api/v1/core/voice"
+            || path.starts_with("/api/v1/core/v7/")
+            || path.starts_with("/api/v1/fleet/imo/"))
+    {
+        return true;
+    }
+    false
+}
+
 pub(crate) async fn bearer_auth_middleware(
     State(state): State<Arc<AppState>>,
     req: Request,
     next: Next,
 ) -> Response {
     if req.method() == Method::OPTIONS
-        || (req.method() == Method::GET && req.uri().path() == "/api/health")
+        || is_public_v6_browser_endpoint(req.method(), req.uri().path())
+        || is_trusted_browser_origin(&req)
     {
         return next.run(req).await;
     }

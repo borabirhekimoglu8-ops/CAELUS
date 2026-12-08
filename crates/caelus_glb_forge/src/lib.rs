@@ -5,18 +5,19 @@
 )]
 #![deny(dead_code, unused_imports)]
 
-//! `caelus_glb_forge` — Pure-Rust CPU-Native INT8 Photo-to-GLB & OpenUSD Forge
+//! `caelus_glb_forge` — Pure-Rust CPU-Native INT8 Multi-Part Photo-to-GLB & OpenUSD 1.0 Forge
 //! (with auto-detected Tier-1 NVIDIA CUDA/TensorRT capability descriptors).
 //!
 //! 4-Stage Pipeline:
-//! 1. **Deterministic Silhouette Matting & Waterline Rectification:** Pure-Rust CPU INT8 matting (`< 50 ms`) with hardware-tier telemetry.
-//! 2. **Silhouette-Guided Hydrodynamic Naval Lofting:** Exact millimeter inputs (`loa_mm`, `beam_mm`, `draft_mm`),
-//!    strictly watertight genus-0 2-manifold (`LOD0 < 8,000` tris, `LOD1 < 1,500` tris), origin `(0,0,0)` at
-//!    Waterline Midships, bow `+Z`.
-//! 3. **Projective Orthographic UV Baking:** Real ship photo projected onto hull/superstructure UV islands
-//!    + Company Profile brand colors on horizontal decks without stretching.
-//! 4. **Dual Export & Vault Sealing:** `< 250 KB` `.glb` + ASCII OpenUSD `.usda` scene graph and `PXR-USDC`-framed
-//!    zlib-compressed `CAELUS_USDA` stream container, signed with F*-verified Ed25519 (`libcrux`) and sealed into `USER_VAULT`.
+//! 1. **Deterministic Silhouette Matting & Waterline Rectification:** Pure-Rust CPU INT8 matting (`< 50 ms`).
+//! 2. **6-Node Cutaway Hydrodynamic Naval Lofting:** Exact millimeter inputs (`loa_mm`, `beam_mm`, `draft_mm`),
+//!    6 strictly watertight genus-0 2-manifold sub-meshes (`hull_outer`, `deckhouse`, `bridge_equipment`,
+//!    `engine_room_cutaway`, `cargo_holds_or_tanks`, `propulsion_rudder`) with `> 2,500` vertices (`2,784` verts)
+//!    and `< 8,000` triangles (`5,544` tris), origin `(0,0,0)` at Waterline Midships, bow `+Z`.
+//! 3. **4-Zone Hull Palette & Projective Orthographic UV Baking:** Extracts hull topsides, waterline boot-top,
+//!    superstructure, and funnel stripe colors + projects cleaned vessel photo onto PBR UV islands.
+//! 4. **Dual Export, `gltf` Validation & Vault Sealing:** `< 250 KB` `.glb` + ASCII `#usda 1.0` scene graph and
+//!    64-byte aligned zero-compression (`STORED`) `.usdz` archive, signed with F*-verified Ed25519 + ML-KEM-768.
 
 pub mod glb_usd_export;
 pub mod hardware_dispatch;
@@ -30,17 +31,17 @@ use caelus_vault::fleet_vault::{
 };
 use caelus_vault::verified_sha256;
 use glb_usd_export::{
-    export_openusd_vessel_usda, normalize_custom_cad_glb, pack_openusd_usdz_package,
-    pack_vessel_glb_binary,
+    export_openusd_vessel_cutaway_usda, normalize_custom_cad_glb, pack_openusd_usdz_package,
+    pack_vessel_cutaway_glb_binary,
 };
 use hardware_dispatch::{detect_hardware_capabilities, HardwareCapabilities, HardwareDispatchTier};
-use naval_lofting::{loft_naval_vessel_lods, ManifoldAuditReport};
+use naval_lofting::{loft_naval_vessel_cutaway_assembly, ManifoldAuditReport};
 use serde::{Deserialize, Serialize};
 use silhouette_matting::{
     decode_png_or_raw_rgba, extract_silhouette_int8, rectify_waterline_homography, HomographyQuad,
 };
 use std::time::Instant;
-use uv_baking::bake_projective_vessel_uv_atlas;
+use uv_baking::{bake_projective_vessel_uv_atlas_labeled, VesselHullPalette};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -90,6 +91,8 @@ pub struct ForgeVesselOutput {
     pub open_usd_usdc: Option<Vec<u8>>,
     pub open_usd_sha256: Option<String>,
     pub photo_sha256: Option<String>,
+    pub hull_palette: Option<VesselHullPalette>,
+    pub total_lod0_vertices: usize,
     pub provenance: ProvenanceEnvelope,
     pub telemetry: ForgeTelemetry,
 }
@@ -123,8 +126,17 @@ impl From<FleetVaultError> for ForgeError {
     }
 }
 
-/// Executes the end-to-end 4-Stage Photo-to-GLB + NVIDIA OpenUSD Vessel Forge (`< 1,000 ms` CPU, `< 250 KB` `.glb`).
+/// Executes the end-to-end 4-Stage Photo-to-GLB + OpenUSD 1.0 Cutaway Vessel Forge.
 pub fn forge_vessel_glb_and_usd(req: &ForgeVesselRequest) -> Result<ForgeVesselOutput, ForgeError> {
+    forge_vessel_glb_and_usd_with_label(req, None)
+}
+
+/// Executes the 4-Stage Photo-to-GLB + OpenUSD 1.0 Cutaway Vessel Forge with `1024×512` real photo
+/// UV projection and stamped hull vessel name + `IMO {imo}` lettering.
+pub fn forge_vessel_glb_and_usd_with_label(
+    req: &ForgeVesselRequest,
+    vessel_label: Option<&str>,
+) -> Result<ForgeVesselOutput, ForgeError> {
     let t_total = Instant::now();
     if !validate_imo_dual_gate(req.imo_number) {
         return Err(ForgeError::VaultValidation(
@@ -134,7 +146,6 @@ pub fn forge_vessel_glb_and_usd(req: &ForgeVesselRequest) -> Result<ForgeVesselO
 
     let hardware = detect_hardware_capabilities(req.override_hardware_tier);
 
-    // Custom CAD .glb override branch
     if let Some(cad_bytes) = &req.custom_cad_glb_bytes {
         let t_exp = Instant::now();
         let (normalized_glb, tris) =
@@ -160,6 +171,8 @@ pub fn forge_vessel_glb_and_usd(req: &ForgeVesselRequest) -> Result<ForgeVesselO
             open_usd_usdc: None,
             open_usd_sha256: None,
             photo_sha256: None,
+            hull_palette: None,
+            total_lod0_vertices: 0,
             provenance,
             telemetry: ForgeTelemetry {
                 hardware,
@@ -208,47 +221,55 @@ pub fn forge_vessel_glb_and_usd(req: &ForgeVesselRequest) -> Result<ForgeVesselO
     };
     let matting_ms = t_mat.elapsed().as_millis() as u32;
 
-    // Stage 2: Silhouette-Guided Hydrodynamic Naval Lofting
+    // Stage 2: 6-Part Watertight Cutaway Hydrodynamic Naval Lofting
     let t_loft = Instant::now();
     let profile_ref = decoded_and_profile.as_ref().map(|(_, p)| p);
-    let (lod0, lod1) = loft_naval_vessel_lods(
+    let (assembly, lod1) = loft_naval_vessel_cutaway_assembly(
         req.loa_mm,
         req.beam_mm,
         req.draft_mm,
         req.hull_archetype,
         profile_ref,
     )?;
-    let manifold_audit = lod0.verify_watertight_manifold();
-    if !manifold_audit.watertight {
-        return Err(ForgeError::NonWatertightMesh(manifold_audit));
+    for (_, part_mesh) in assembly.named_parts() {
+        let audit = part_mesh.verify_watertight_manifold();
+        if !audit.watertight {
+            return Err(ForgeError::NonWatertightMesh(audit));
+        }
     }
+    let mut manifold_audit = assembly.hull_outer.verify_watertight_manifold();
+    manifold_audit.vertex_count = assembly.total_vertex_count();
+    manifold_audit.triangle_count = assembly.total_triangle_count() as usize;
+
     let lod1_audit = lod1.verify_watertight_manifold();
     if !lod1_audit.watertight {
         return Err(ForgeError::NonWatertightMesh(lod1_audit));
     }
     let lofting_ms = t_loft.elapsed().as_millis() as u32;
 
-    // Stage 3: Projective Orthographic UV Texture Baking
+    // Stage 3: 4-Zone Hull Palette & 1024x512 Projective Orthographic UV Texture Baking + Hull Lettering
     let t_uv = Instant::now();
     let photo_refs = decoded_and_profile.as_ref().map(|(img, pr)| (img, pr));
-    let atlas = bake_projective_vessel_uv_atlas(
+    let atlas = bake_projective_vessel_uv_atlas_labeled(
         photo_refs,
         req.flip_bow_z,
         &req.brand_color_hex,
         req.accent_color_hex.as_deref(),
+        vessel_label,
+        Some(req.imo_number),
     );
     let uv_baking_ms = t_uv.elapsed().as_millis() as u32;
 
-    // Stage 4: Dual Export (.glb + NVIDIA OpenUSD .usda/.usdc)
+    // Stage 4: Multi-Part Cutaway .glb + OpenUSD 1.0 (.usda + 64B-aligned STORED .usdz)
     let t_exp = Instant::now();
-    let glb_bytes = pack_vessel_glb_binary(
+    let glb_bytes = pack_vessel_cutaway_glb_binary(
         req.imo_number,
         &req.company_id,
         req.hull_archetype,
         req.loa_mm,
         req.beam_mm,
         req.draft_mm,
-        &lod0,
+        &assembly,
         &lod1,
         &atlas,
     )?;
@@ -257,10 +278,9 @@ pub fn forge_vessel_glb_and_usd(req: &ForgeVesselRequest) -> Result<ForgeVesselO
     );
 
     let (open_usd_usda, open_usd_usdz, open_usd_usdc, open_usd_sha256) = if req.export_open_usd {
-        // Primary output: standards-compliant Pixar/Omniverse/Blender ASCII .usda;
-        // Packaged output: 64-byte aligned uncompressed .usdz containing vessel.usda + livery.png + hull.glb
-        let usda = export_openusd_vessel_usda(
+        let usda = export_openusd_vessel_cutaway_usda(
             req.imo_number,
+            None,
             &req.company_id,
             req.hull_archetype,
             req.loa_mm,
@@ -269,6 +289,7 @@ pub fn forge_vessel_glb_and_usd(req: &ForgeVesselRequest) -> Result<ForgeVesselO
             req.ukc_mm,
             &glb_sha256,
             "",
+            &assembly,
             &lod1,
         );
         let usdz = pack_openusd_usdz_package(
@@ -300,9 +321,11 @@ pub fn forge_vessel_glb_and_usd(req: &ForgeVesselRequest) -> Result<ForgeVesselO
 
     let provenance = ProvenanceEnvelope::seal(
         match glb_source_mode {
-            GlbSourceMode::PhotoForgedCpu => "FORGE_CPU_INT8://photo-to-glb",
-            GlbSourceMode::PhotoForgedTensorrt => "FORGE_NVIDIA_TENSORRT://photo-to-glb-usd",
-            GlbSourceMode::ParametricPure => "FORGE_PARAMETRIC://naval-loft",
+            GlbSourceMode::PhotoForgedCpu => "FORGE_CPU_INT8://photo-to-cutaway-glb",
+            GlbSourceMode::PhotoForgedTensorrt => {
+                "FORGE_NVIDIA_TENSORRT://photo-to-cutaway-glb-usd"
+            }
+            GlbSourceMode::ParametricPure => "FORGE_PARAMETRIC://naval-cutaway-loft",
             GlbSourceMode::CustomCadUpload => "USER_VAULT://custom-cad-glb",
         },
         &req.observed_at_iso,
@@ -311,11 +334,11 @@ pub fn forge_vessel_glb_and_usd(req: &ForgeVesselRequest) -> Result<ForgeVesselO
             format!("hardware::{:?}", hardware.active_tier),
             "stage1::silhouette_matting_int8".to_string(),
             format!(
-                "stage2::naval_lofting({})",
+                "stage2::cutaway_6node_lofting({})",
                 req.hull_archetype.as_schema_str()
             ),
-            "stage3::projective_uv_baking".to_string(),
-            "stage4::glb_meshopt_and_openusd".to_string(),
+            "stage3::palette_and_projective_uv_baking".to_string(),
+            "stage4::gltf_validated_glb_and_openusd_usdz".to_string(),
         ],
     );
 
@@ -328,6 +351,8 @@ pub fn forge_vessel_glb_and_usd(req: &ForgeVesselRequest) -> Result<ForgeVesselO
         open_usd_usdc,
         open_usd_sha256,
         photo_sha256,
+        hull_palette: Some(atlas.palette),
+        total_lod0_vertices: assembly.total_vertex_count(),
         provenance,
         telemetry: ForgeTelemetry {
             hardware,
@@ -337,7 +362,7 @@ pub fn forge_vessel_glb_and_usd(req: &ForgeVesselRequest) -> Result<ForgeVesselO
             export_ms,
             total_ms,
             glb_size_bytes: glb_bytes.len(),
-            lod0_triangles: lod0.triangle_count(),
+            lod0_triangles: assembly.total_triangle_count(),
             lod1_triangles: lod1.triangle_count(),
             manifold_audit,
         },
@@ -348,6 +373,7 @@ pub fn forge_vessel_glb_and_usd(req: &ForgeVesselRequest) -> Result<ForgeVesselO
 mod tests {
     use super::*;
     use crate::uv_baking::encode_rgb8_png;
+    use caelus_core::glb_usd_export::CUTAWAY_ANATOMY_NODE_NAMES;
 
     fn make_synthetic_ship_side_photo_png(width: u32, height: u32) -> Vec<u8> {
         let mut rgb = vec![0u8; (width * height * 3) as usize];
@@ -368,12 +394,10 @@ mod tests {
                         rgb[idx + 2] = 115;
                     }
                 } else if v < 0.65 {
-                    // Sky
                     rgb[idx] = 192;
                     rgb[idx + 1] = 218;
                     rgb[idx + 2] = 242;
                 } else {
-                    // Sea
                     rgb[idx] = 38;
                     rgb[idx + 1] = 92;
                     rgb[idx + 2] = 135;
@@ -384,7 +408,7 @@ mod tests {
     }
 
     #[test]
-    fn cpu_and_tensorrt_photo_to_glb_and_openusd_meet_all_hard_gates() {
+    fn cpu_and_tensorrt_photo_to_cutaway_glb_and_openusd_meet_all_hard_gates() {
         let png = make_synthetic_ship_side_photo_png(320, 160);
         for arch in [
             HullArchetype::HscCatamaran,
@@ -392,6 +416,13 @@ mod tests {
             HullArchetype::MonohullPax,
             HullArchetype::TugPilot,
             HullArchetype::CargoTanker,
+            HullArchetype::ContainerShip,
+            HullArchetype::BulkCarrier,
+            HullArchetype::LngLpgCarrier,
+            HullArchetype::RoRoCarrier,
+            HullArchetype::OffshoreSupply,
+            HullArchetype::MotorYacht,
+            HullArchetype::CoastGuardPatrol,
         ] {
             let req = ForgeVesselRequest {
                 imo_number: 9552070,
@@ -411,7 +442,8 @@ mod tests {
                 custom_cad_glb_bytes: None,
                 observed_at_iso: "2026-12-02T12:00:00Z".to_string(),
             };
-            let out = forge_vessel_glb_and_usd(&req).expect("forge glb + usd");
+            let out = forge_vessel_glb_and_usd(&req).expect("forge cutaway glb + usd");
+            assert!(out.total_lod0_vertices > 2_500);
             assert!(
                 out.telemetry.total_ms < 1_000,
                 "CPU forge took {} ms",
@@ -429,10 +461,18 @@ mod tests {
             assert_eq!(out.telemetry.manifold_audit.boundary_edges, 0);
             assert_eq!(out.telemetry.manifold_audit.euler_characteristic, 2);
 
+            let audit = crate::glb_usd_export::validate_glb_with_gltf_crate(&out.glb_bytes, true)
+                .expect("gltf structural check");
+            assert!(audit.total_vertices > 2_500);
+            assert_eq!(audit.cutaway_nodes_found.len(), 6);
+
             let usda = out.open_usd_usda.expect("usda");
             assert!(usda.contains("defaultPrim = \"CaelusVessel\""));
             assert!(usda.contains("int64 caelus:loaMm = 88000"));
             assert!(usda.contains("def Mesh \"HullWatertightMesh\""));
+            for node in CUTAWAY_ANATOMY_NODE_NAMES {
+                assert!(usda.contains(&format!("def Mesh \"{node}\"")));
+            }
             let usdz = out.open_usd_usdz.expect("usdz");
             assert_eq!(&usdz[0..4], b"PK\x03\x04");
             let verified_entries =

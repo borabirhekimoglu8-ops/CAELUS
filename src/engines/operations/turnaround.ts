@@ -3,6 +3,7 @@ import {
   type PassengerQueueInput,
   type PassengerQueueResult,
 } from './queueing';
+import { pickLocaleText } from '../../i18n/activeLocale';
 
 /**
  * Liman dönüş (turnaround) süresi motoru — saf, deterministik.
@@ -83,10 +84,10 @@ export function computeTurnaround(input: TurnaroundInput): TurnaroundResult {
   const parallelBlockMin = Math.max(passengerPathMin, vehiclePathMin, supplyPathMin);
   const parallelWinnerTr =
     parallelBlockMin === passengerPathMin
-      ? 'yolcu yolu'
+      ? pickLocaleText({ tr: 'yolcu yolu', en: 'passenger path' })
       : parallelBlockMin === vehiclePathMin
-        ? 'araç yolu'
-        : 'ikmal / atık yolu';
+        ? pickLocaleText({ tr: 'araç yolu', en: 'vehicle path' })
+        : pickLocaleText({ tr: 'ikmal / atık yolu', en: 'supply / waste path' });
   const criticalPathMin = a.berthingMin + parallelBlockMin + a.securityCheckMin + a.departurePrepMin;
   const turnaroundMin = Math.max(criticalPathMin, a.minSafeMin);
 
@@ -95,14 +96,54 @@ export function computeTurnaround(input: TurnaroundInput): TurnaroundResult {
   const supWins = !paxWins && !vehWins;
 
   const components: TurnaroundComponent[] = [
-    { id: 'berthing', labelTr: 'Yanaşma', minutes: a.berthingMin, onCriticalPath: true },
-    { id: 'disembark', labelTr: 'Yolcu indirme', minutes: a.disembarkMin, onCriticalPath: paxWins },
-    { id: 'boarding', labelTr: 'Yolcu bindirme', minutes: a.boardingMin, onCriticalPath: paxWins },
-    { id: 'queue', labelTr: 'Pasaport / vize kuyruğu', minutes: queueDelay, onCriticalPath: paxWins },
-    { id: 'vehicle', labelTr: 'Araç boşaltma-yükleme', minutes: vehiclePathMin, onCriticalPath: vehWins },
-    { id: 'supply', labelTr: 'İkmal ve atık', minutes: supplyPathMin, onCriticalPath: supWins },
-    { id: 'security', labelTr: 'Güvenlik kontrolü', minutes: a.securityCheckMin, onCriticalPath: true },
-    { id: 'departure', labelTr: 'Kalkış hazırlığı', minutes: a.departurePrepMin, onCriticalPath: true },
+    {
+      id: 'berthing',
+      labelTr: pickLocaleText({ tr: 'Yanaşma', en: 'Berthing & mooring' }),
+      minutes: a.berthingMin,
+      onCriticalPath: true,
+    },
+    {
+      id: 'disembark',
+      labelTr: pickLocaleText({ tr: 'Yolcu indirme', en: 'Passenger disembarkation' }),
+      minutes: a.disembarkMin,
+      onCriticalPath: paxWins,
+    },
+    {
+      id: 'boarding',
+      labelTr: pickLocaleText({ tr: 'Yolcu bindirme', en: 'Passenger embarkation' }),
+      minutes: a.boardingMin,
+      onCriticalPath: paxWins,
+    },
+    {
+      id: 'queue',
+      labelTr: pickLocaleText({ tr: 'Pasaport / vize kuyruğu', en: 'Passport / visa queue' }),
+      minutes: queueDelay,
+      onCriticalPath: paxWins,
+    },
+    {
+      id: 'vehicle',
+      labelTr: pickLocaleText({ tr: 'Araç boşaltma-yükleme', en: 'Vehicle discharge & loading' }),
+      minutes: vehiclePathMin,
+      onCriticalPath: vehWins,
+    },
+    {
+      id: 'supply',
+      labelTr: pickLocaleText({ tr: 'İkmal ve atık', en: 'Stores & waste reception' }),
+      minutes: supplyPathMin,
+      onCriticalPath: supWins,
+    },
+    {
+      id: 'security',
+      labelTr: pickLocaleText({ tr: 'Güvenlik kontrolü', en: 'Security & ISPS check' }),
+      minutes: a.securityCheckMin,
+      onCriticalPath: true,
+    },
+    {
+      id: 'departure',
+      labelTr: pickLocaleText({ tr: 'Kalkış hazırlığı', en: 'Departure readiness' }),
+      minutes: a.departurePrepMin,
+      onCriticalPath: true,
+    },
   ];
 
   const slotOverrunMin = Math.max(0, turnaroundMin - input.plannedSlotMin);

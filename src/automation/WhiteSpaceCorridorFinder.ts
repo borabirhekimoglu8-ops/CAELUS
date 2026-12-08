@@ -20,6 +20,7 @@ import {
 } from '../routing/maritimeSeaRouter';
 import { computeDeterministicWeatherFallback } from '../data/liveWeather';
 import { AEGEAN_COMPETITORS_2026 } from '../commercial/portAgentsAndCompetitors';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 export type WhiteSpaceRegionFilter =
   | 'all'
@@ -78,11 +79,11 @@ interface GlobalCandidateCorridorSeed {
   originCode: string;
   destCode: string;
   regionTag: Exclude<WhiteSpaceRegionFilter, 'all'>;
-  regionLabelTr: string;
+  regionLabel: { tr: string; en: string };
   aisTrafficDemandIndex: number; // 0-100 gerçek kıyı/ada/kısa-mesafe talep göstergesi
   globalCompetitorOperators: number; // koridordaki mevcut doğrudan hızlı/ro-pax rakip sayısı
   baseYieldEurPerPax: number;
-  strategicHookTr: string;
+  strategicHook: { tr: string; en: string };
 }
 
 /**
@@ -96,176 +97,241 @@ const GLOBAL_CORRIDOR_CANDIDATES: readonly GlobalCandidateCorridorSeed[] = [
     originCode: 'TRSEF',
     destCode: 'GRPTH',
     regionTag: 'mediterranean_aegean',
-    regionLabelTr: 'Doğu Akdeniz & Ege',
+    regionLabel: { tr: 'Doğu Akdeniz & Ege', en: 'Eastern Mediterranean & Aegean' },
     aisTrafficDemandIndex: 86,
     globalCompetitorOperators: 0,
     baseYieldEurPerPax: 42,
-    strategicHookTr: 'Sığacık–Pythagorion doğrudan hızlı katamaran bağlantısı yok; güney Samos turizm talebi aktarmasız yakalanır.',
+    strategicHook: {
+      tr: 'Sığacık–Pythagorion doğrudan hızlı katamaran bağlantısı yok; güney Samos turizm talebi aktarmasız yakalanır.',
+      en: 'No direct high-speed catamaran links Sigacik to Pythagorion; captures southern Samos tourism demand nonstop.',
+    },
   },
   {
     originCode: 'TRIZM',
     destCode: 'GRSMI',
     regionTag: 'mediterranean_aegean',
-    regionLabelTr: 'Doğu Akdeniz & Ege',
+    regionLabel: { tr: 'Doğu Akdeniz & Ege', en: 'Eastern Mediterranean & Aegean' },
     aisTrafficDemandIndex: 91,
     globalCompetitorOperators: 0,
     baseYieldEurPerPax: 49,
-    strategicHookTr: '4,4 milyonluk İzmir metropolünden doğrudan Samos hızlı bağlantısı bulunmuyor; hafta sonu yüksek doluluk potansiyeli.',
+    strategicHook: {
+      tr: '4,4 milyonluk İzmir metropolünden doğrudan Samos hızlı bağlantısı bulunmuyor; hafta sonu yüksek doluluk potansiyeli.',
+      en: 'No direct fast link serves the 4.4M Izmir metro area to Samos; strong weekend load-factor potential.',
+    },
   },
   {
     originCode: 'TRFET',
     destCode: 'GRKGS',
     regionTag: 'mediterranean_aegean',
-    regionLabelTr: 'Doğu Akdeniz & Ege',
+    regionLabel: { tr: 'Doğu Akdeniz & Ege', en: 'Eastern Mediterranean & Aegean' },
     aisTrafficDemandIndex: 82,
     globalCompetitorOperators: 0,
     baseYieldEurPerPax: 46,
-    strategicHookTr: 'Fethiye–Kos arasında tarifeli doğrudan hızlı sefer yok; Oniki Ada geçişinde bakir turizm koridoru.',
+    strategicHook: {
+      tr: 'Fethiye–Kos arasında tarifeli doğrudan hızlı sefer yok; Oniki Ada geçişinde bakir turizm koridoru.',
+      en: 'No scheduled fast crossing links Fethiye to Kos; underserved Dodecanese tourism corridor.',
+    },
   },
   {
     originCode: 'TRCES',
     destCode: 'GRMYT',
     regionTag: 'mediterranean_aegean',
-    regionLabelTr: 'Doğu Akdeniz & Ege',
+    regionLabel: { tr: 'Doğu Akdeniz & Ege', en: 'Eastern Mediterranean & Aegean' },
     aisTrafficDemandIndex: 79,
     globalCompetitorOperators: 0,
     baseYieldEurPerPax: 44,
-    strategicHookTr: 'Çeşme–Midilli doğrudan deniz bağlantısı kara transfer süresini 2,5 saat kısaltır.',
+    strategicHook: {
+      tr: 'Çeşme–Midilli doğrudan deniz bağlantısı kara transfer süresini 2,5 saat kısaltır.',
+      en: 'Direct Cesme–Lesvos sea link saves 2.5 hours compared with overland transfer.',
+    },
   },
   {
     originCode: 'TRKUS',
     destCode: 'GRKGS',
     regionTag: 'mediterranean_aegean',
-    regionLabelTr: 'Doğu Akdeniz & Ege',
+    regionLabel: { tr: 'Doğu Akdeniz & Ege', en: 'Eastern Mediterranean & Aegean' },
     aisTrafficDemandIndex: 84,
     globalCompetitorOperators: 1,
     baseYieldEurPerPax: 45,
-    strategicHookTr: 'Kuşadası kruvaziyer yolcusu için Kos günübirlik geçişinde rekabet düşük.',
+    strategicHook: {
+      tr: 'Kuşadası kruvaziyer yolcusu için Kos günübirlik geçişinde rekabet düşük.',
+      en: 'Low competition for same-day Kos crossings serving Kusadasi cruise passengers.',
+    },
   },
   {
     originCode: 'TRSEF',
     destCode: 'GRSMI',
     regionTag: 'mediterranean_aegean',
-    regionLabelTr: 'Doğu Akdeniz & Ege',
+    regionLabel: { tr: 'Doğu Akdeniz & Ege', en: 'Eastern Mediterranean & Aegean' },
     aisTrafficDemandIndex: 88,
     globalCompetitorOperators: 2,
     baseYieldEurPerPax: 38,
-    strategicHookTr: 'Mevcut talep güçlü ancak iki aktif rakip mevcut; erken rezervasyon ve hız avantajıyla pay alınabilir.',
+    strategicHook: {
+      tr: 'Mevcut talep güçlü ancak iki aktif rakip mevcut; erken rezervasyon ve hız avantajıyla pay alınabilir.',
+      en: 'Strong existing demand with two active competitors; share can be captured via early booking and speed advantage.',
+    },
   },
   {
     originCode: 'TRBXN',
     destCode: 'GRRHO',
     regionTag: 'mediterranean_aegean',
-    regionLabelTr: 'Doğu Akdeniz & Ege',
+    regionLabel: { tr: 'Doğu Akdeniz & Ege', en: 'Eastern Mediterranean & Aegean' },
     aisTrafficDemandIndex: 85,
     globalCompetitorOperators: 1,
     baseYieldEurPerPax: 52,
-    strategicHookTr: 'Bodrum–Rodos hattında sezonluk tek aktörlü yapı yüksek bilet getirisi sunuyor.',
+    strategicHook: {
+      tr: 'Bodrum–Rodos hattında sezonluk tek aktörlü yapı yüksek bilet getirisi sunuyor.',
+      en: 'Single-operator seasonal structure on Bodrum–Rhodes sustains high fare yields.',
+    },
   },
   {
     originCode: 'GRPIR',
     destCode: 'TRIZM',
     regionTag: 'mediterranean_aegean',
-    regionLabelTr: 'Doğu Akdeniz & Ege',
+    regionLabel: { tr: 'Doğu Akdeniz & Ege', en: 'Eastern Mediterranean & Aegean' },
     aisTrafficDemandIndex: 92,
     globalCompetitorOperators: 0,
     baseYieldEurPerPax: 74,
-    strategicHookTr: 'Atina (Pire) – İzmir doğrudan Ro-Pax ve hızlı yolcu koridorunda doğrudan rakip bulunmuyor.',
+    strategicHook: {
+      tr: 'Atina (Pire) – İzmir doğrudan Ro-Pax ve hızlı yolcu koridorunda doğrudan rakip bulunmuyor.',
+      en: 'No direct competitor operates on the Athens (Piraeus) – Izmir Ro-Pax and fast passenger corridor.',
+    },
   },
   // Avrupa & Kuzey Denizi / Cebelitarık
   {
     originCode: 'NLRTM',
     destCode: 'DEHAM',
     regionTag: 'europe_north_sea',
-    regionLabelTr: 'Kuzey Avrupa & Kuzey Denizi',
+    regionLabel: { tr: 'Kuzey Avrupa & Kuzey Denizi', en: 'Northern Europe & North Sea' },
     aisTrafficDemandIndex: 94,
     globalCompetitorOperators: 1,
     baseYieldEurPerPax: 68,
-    strategicHookTr: 'Rotterdam–Hamburg sıfır emisyonlu hızlı kıyı besleme (short-sea) hattında kara otoyol tıkanıklığına güçlü alternatif.',
+    strategicHook: {
+      tr: 'Rotterdam–Hamburg sıfır emisyonlu hızlı kıyı besleme (short-sea) hattında kara otoyol tıkanıklığına güçlü alternatif.',
+      en: 'Strong zero-emission short-sea alternative to highway congestion on Rotterdam–Hamburg.',
+    },
   },
   {
     originCode: 'MAPTM',
     destCode: 'GRPIR',
     regionTag: 'europe_north_sea',
-    regionLabelTr: 'Akdeniz – Atlantik Geçidi',
+    regionLabel: { tr: 'Akdeniz – Atlantik Geçidi', en: 'Mediterranean – Atlantic Gateway' },
     aisTrafficDemandIndex: 83,
     globalCompetitorOperators: 1,
     baseYieldEurPerPax: 95,
-    strategicHookTr: 'Tanger Med – Pire doğrudan ekspres besleme hattında yüksek aktarma verimliliği.',
+    strategicHook: {
+      tr: 'Tanger Med – Pire doğrudan ekspres besleme hattında yüksek aktarma verimliliği.',
+      en: 'High transshipment efficiency on the Tanger Med – Piraeus express feeder link.',
+    },
   },
   {
     originCode: 'TRIST',
     destCode: 'GRPIR',
     regionTag: 'mediterranean_aegean',
-    regionLabelTr: 'Marmara – Ege Koridoru',
+    regionLabel: { tr: 'Marmara – Ege Koridoru', en: 'Marmara – Aegean Corridor' },
     aisTrafficDemandIndex: 89,
     globalCompetitorOperators: 0,
     baseYieldEurPerPax: 82,
-    strategicHookTr: 'İstanbul – Pire arası kesintisiz hızlı deniz taşımacılığı ve kruvaziyer besleme boşluğu yüksek.',
+    strategicHook: {
+      tr: 'İstanbul – Pire arası kesintisiz hızlı deniz taşımacılığı ve kruvaziyer besleme boşluğu yüksek.',
+      en: 'Unmet gap for nonstop fast maritime transport and cruise feeder traffic between Istanbul and Piraeus.',
+    },
   },
   // Asya-Pasifik & Orta Doğu
   {
     originCode: 'KRPUS',
     destCode: 'JPYOK',
     regionTag: 'asia_pacific',
-    regionLabelTr: 'Asya-Pasifik & Doğu Çin Denizi',
+    regionLabel: { tr: 'Asya-Pasifik & Doğu Çin Denizi', en: 'Asia-Pacific & East China Sea' },
     aisTrafficDemandIndex: 90,
     globalCompetitorOperators: 1,
     baseYieldEurPerPax: 88,
-    strategicHookTr: 'Busan–Yokohama hızlı Ro-Pax ve ekspres kargo koridorunda yüksek AIS akışı, sınırlı hızlı yolcu rekabeti.',
+    strategicHook: {
+      tr: 'Busan–Yokohama hızlı Ro-Pax ve ekspres kargo koridorunda yüksek AIS akışı, sınırlı hızlı yolcu rekabeti.',
+      en: 'High AIS traffic on Busan–Yokohama fast Ro-Pax and express cargo corridor with limited fast passenger competition.',
+    },
   },
   {
     originCode: 'CNSHA',
     destCode: 'KRPUS',
     regionTag: 'asia_pacific',
-    regionLabelTr: 'Asya-Pasifik & Sarı Deniz',
+    regionLabel: { tr: 'Asya-Pasifik & Sarı Deniz', en: 'Asia-Pacific & Yellow Sea' },
     aisTrafficDemandIndex: 93,
     globalCompetitorOperators: 1,
     baseYieldEurPerPax: 79,
-    strategicHookTr: 'Şanghay–Busan koridorunda yüksek ticari yolcu/ekspres kargo potansiyeli.',
+    strategicHook: {
+      tr: 'Şanghay–Busan koridorunda yüksek ticari yolcu/ekspres kargo potansiyeli.',
+      en: 'High commercial passenger and express cargo potential on the Shanghai–Busan corridor.',
+    },
   },
   {
     originCode: 'SGSIN',
     destCode: 'CNSHA',
     regionTag: 'asia_pacific',
-    regionLabelTr: 'Güneydoğu Asya Ana Koridoru',
+    regionLabel: { tr: 'Güneydoğu Asya Ana Koridoru', en: 'Southeast Asia Trunk Corridor' },
     aisTrafficDemandIndex: 95,
     globalCompetitorOperators: 2,
     baseYieldEurPerPax: 112,
-    strategicHookTr: 'Singapur–Şanghay uzun menzilli besleme koridoru (büyük gemi sınıfı).',
+    strategicHook: {
+      tr: 'Singapur–Şanghay uzun menzilli besleme koridoru (büyük gemi sınıfı).',
+      en: 'Singapore–Shanghai long-range feeder corridor suited for large-vessel classes.',
+    },
   },
   // Amerika & Afrika & Süveyş
   {
     originCode: 'EGPSD',
     destCode: 'GRPIR',
     regionTag: 'americas_africa',
-    regionLabelTr: 'Doğu Akdeniz – Süveyş Kapısı',
+    regionLabel: { tr: 'Doğu Akdeniz – Süveyş Kapısı', en: 'Eastern Mediterranean – Suez Gateway' },
     aisTrafficDemandIndex: 87,
     globalCompetitorOperators: 0,
     baseYieldEurPerPax: 84,
-    strategicHookTr: 'Port Said – Pire doğrudan ekspres Ro-Pax hattında doğrudan tarifeli yolcu rakibi yok.',
+    strategicHook: {
+      tr: 'Port Said – Pire doğrudan ekspres Ro-Pax hattında doğrudan tarifeli yolcu rakibi yok.',
+      en: 'No direct scheduled passenger competitor operates on the Port Said – Piraeus express Ro-Pax corridor.',
+    },
   },
   {
     originCode: 'USNYC',
     destCode: 'PAONX',
     regionTag: 'americas_africa',
-    regionLabelTr: 'Kuzey – Orta Amerika Atlantik',
+    regionLabel: { tr: 'Kuzey – Orta Amerika Atlantik', en: 'North – Central America Atlantic' },
     aisTrafficDemandIndex: 84,
     globalCompetitorOperators: 1,
     baseYieldEurPerPax: 118,
-    strategicHookTr: 'New York – Colón (Panama) uzun menzilli ekspres besleme hattı.',
+    strategicHook: {
+      tr: 'New York – Colón (Panama) uzun menzilli ekspres besleme hattı.',
+      en: 'New York – Colon (Panama) long-range express feeder corridor.',
+    },
   },
   {
     originCode: 'AEJEA',
     destCode: 'EGPSD',
     regionTag: 'americas_africa',
-    regionLabelTr: 'Orta Doğu – Kızıldeniz',
+    regionLabel: { tr: 'Orta Doğu – Kızıldeniz', en: 'Middle East – Red Sea' },
     aisTrafficDemandIndex: 81,
     globalCompetitorOperators: 1,
     baseYieldEurPerPax: 108,
-    strategicHookTr: 'Cebel Ali – Port Said bölgesel ekspres ticaret koridoru.',
+    strategicHook: {
+      tr: 'Cebel Ali – Port Said bölgesel ekspres ticaret koridoru.',
+      en: 'Jebel Ali – Port Said regional express trade corridor.',
+    },
   },
 ];
+
+function localizeContinent(label: string): string {
+  const map: Record<string, { tr: string; en: string }> = {
+    Asya: { tr: 'Asya', en: 'Asia' },
+    Avrupa: { tr: 'Avrupa', en: 'Europe' },
+    Afrika: { tr: 'Afrika', en: 'Africa' },
+    Amerika: { tr: 'Amerika', en: 'Americas' },
+    'Kuzey Amerika': { tr: 'Kuzey Amerika', en: 'North America' },
+    'Güney Amerika': { tr: 'Güney Amerika', en: 'South America' },
+    Okyanusya: { tr: 'Okyanusya', en: 'Oceania' },
+    'Orta Doğu': { tr: 'Orta Doğu', en: 'Middle East' },
+  };
+  return map[label] ? pickLocaleText(map[label]) : label;
+}
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
@@ -346,16 +412,26 @@ export function scanWhiteSpaceCorridors(input: WhiteSpaceScanInput): WhiteSpaceS
             originCode: a.unlocode,
             destCode: b.unlocode,
             regionTag:
-              a.continentLabel === 'Asya' || b.continentLabel === 'Asya'
+              a.continentLabel === 'Asya' ||
+              b.continentLabel === 'Asya' ||
+              a.continentLabel === 'Asia' ||
+              b.continentLabel === 'Asia'
                 ? 'asia_pacific'
-                : a.continentLabel === 'Avrupa' && b.continentLabel === 'Avrupa'
+                : (a.continentLabel === 'Avrupa' || a.continentLabel === 'Europe') &&
+                    (b.continentLabel === 'Avrupa' || b.continentLabel === 'Europe')
                   ? 'europe_north_sea'
                   : 'americas_africa',
-            regionLabelTr: `${a.continentLabel} – ${b.continentLabel}`,
+            regionLabel: {
+              tr: `${a.continentLabel} – ${b.continentLabel}`,
+              en: `${localizeContinent(a.continentLabel)} – ${localizeContinent(b.continentLabel)}`,
+            },
             aisTrafficDemandIndex: 78,
             globalCompetitorOperators: 1,
             baseYieldEurPerPax: Math.round(clamp(approxNm * 0.12 + 32, 35, 130)),
-            strategicHookTr: `${a.name} – ${b.name} arası düşük rekabetli küresel bölgesel hat fırsatı.`,
+            strategicHook: {
+              tr: `${a.name} – ${b.name} arası düşük rekabetli küresel bölgesel hat fırsatı.`,
+              en: `Low-competition regional maritime corridor opportunity between ${a.name} and ${b.name}.`,
+            },
           });
         }
       }
@@ -451,10 +527,19 @@ export function scanWhiteSpaceCorridors(input: WhiteSpaceScanInput): WhiteSpaceS
 
     const competitorStatusTr =
       competitorCount === 0
-        ? 'Doğrudan Rakip Yok (Bakir Hat)'
+        ? pickLocaleText({
+            tr: 'Doğrudan Rakip Yok (Bakir Hat)',
+            en: 'No Direct Competitors (Underserved Corridor)',
+          })
         : competitorCount === 1
-          ? '1 Aktif Operatör (Düşük Rekabet)'
-          : `${competitorCount} Aktif Operatör (Orta/Yüksek Rekabet)`;
+          ? pickLocaleText({
+              tr: '1 Aktif Operatör (Düşük Rekabet)',
+              en: '1 Active Operator (Low Competition)',
+            })
+          : pickLocaleText({
+              tr: `${competitorCount} Aktif Operatör (Orta/Yüksek Rekabet)`,
+              en: `${competitorCount} Active Operators (Moderate/High Competition)`,
+            });
 
     opportunities.push({
       id: `ws-${origin.unlocode}-${dest.unlocode}`,
@@ -463,7 +548,7 @@ export function scanWhiteSpaceCorridors(input: WhiteSpaceScanInput): WhiteSpaceS
       destination: dest,
       seaRoute,
       regionTag: seed.regionTag,
-      regionLabelTr: seed.regionLabelTr,
+      regionLabelTr: pickLocaleText(seed.regionLabel),
       distanceNm: Number(seaRoute.totalDistanceNm.toFixed(1)),
       oneWayMinutes,
       competitorCount,
@@ -477,7 +562,7 @@ export function scanWhiteSpaceCorridors(input: WhiteSpaceScanInput): WhiteSpaceS
       avgWindKnots: weather.windSpeedKnots,
       recommendedFareEur,
       estimatedAnnualEbitdaEur,
-      rationaleTr: seed.strategicHookTr,
+      rationaleTr: pickLocaleText(seed.strategicHook),
     });
   }
 

@@ -1,5 +1,7 @@
+import { getActiveIntlLocale, pickLocaleText } from '../../i18n/activeLocale';
 import type { BaseContext, BoardSection, BriefingItem, ScreenGroup } from '../../platform/types';
 import { modelProvenance } from '../../platform/freshness';
+import { localizeScorecardStatus, makeLocalizedScreen } from '../screenLocale';
 import { QuotesScreen } from './QuotesScreen';
 import { AuthoritiesScreen } from './AuthoritiesScreen';
 import { LegalDeskScreen } from './LegalDeskScreen';
@@ -8,16 +10,22 @@ import {
   compareSupplierQuotes,
   defaultSampleQuotes,
   evaluateSupplierScorecard,
-  SCORECARD_LABEL_TR,
 } from '../../engines/suppliersLegal/quotes';
 
 const nf = (n: number, d = 0) =>
-  n.toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
+  n.toLocaleString(getActiveIntlLocale(), { minimumFractionDigits: d, maximumFractionDigits: d });
 
 function suppliersBoardSections(ctx: BaseContext): BoardSection[] {
   const now = ctx.now();
   const quotes = defaultSampleQuotes('bunkering');
-  const prov = modelProvenance('Yerel Tedarikçi Kasası (USER_VAULT)', now, quotes.length > 0 ? 90 : 40);
+  const prov = modelProvenance(
+    pickLocaleText({
+      tr: 'Yerel Tedarikçi Kasası (USER_VAULT)',
+      en: 'Local Supplier Vault (USER_VAULT)',
+    }),
+    now,
+    quotes.length > 0 ? 90 : 40
+  );
   const comp = compareSupplierQuotes({
     quotes,
     weights: { price: 45, leadTime: 20, quality: 25, terms: 10 },
@@ -28,17 +36,38 @@ function suppliersBoardSections(ctx: BaseContext): BoardSection[] {
   const lastR = Math.max(2, rows.length + 1);
   const quoteSection: BoardSection = {
     id: 'suppliers-quote-comparison',
-    titleTr: 'Tedarikçi teklif kıyaslama (yakıt)',
+    titleTr: pickLocaleText({
+      tr: 'Tedarikçi teklif kıyaslama (yakıt)',
+      en: 'Supplier quote comparison (bunkering)',
+    }),
     summaryTr:
       rows.length > 0
-        ? `En yüksek skorlu teklif: ${comp.bestQuote?.labelTr ?? '—'} (en pahalıya göre ${nf(comp.savingsVsHighestEur)} € tasarruf).`
-        : 'Yerel tedarikçi kasasında henüz yakıt teklifi kaydı bulunmuyor (MISSING_USER_DATA).',
+        ? pickLocaleText({
+            tr: `En yüksek skorlu teklif: ${comp.bestQuote?.labelTr ?? '—'} (en pahalıya göre ${nf(comp.savingsVsHighestEur)} € tasarruf).`,
+            en: `Top-ranked quote: ${comp.bestQuote?.labelTr ?? '—'} (${nf(comp.savingsVsHighestEur)} € savings vs. highest bid).`,
+          })
+        : pickLocaleText({
+            tr: 'Yerel tedarikçi kasasında henüz yakıt teklifi kaydı bulunmuyor (MISSING_USER_DATA).',
+            en: 'No bunkering quotes recorded in local supplier vault yet (MISSING_USER_DATA).',
+          }),
     kpis: [
-      { labelTr: 'En iyi teklif (€)', valueText: `${nf(comp.bestQuote?.amountEur ?? 0)} €` },
-      { labelTr: 'En pahalıya tasarruf', valueText: `${nf(comp.savingsVsHighestEur)} €` },
+      {
+        labelTr: pickLocaleText({ tr: 'En iyi teklif (€)', en: 'Best quote (€)' }),
+        valueText: `${nf(comp.bestQuote?.amountEur ?? 0)} €`,
+      },
+      {
+        labelTr: pickLocaleText({ tr: 'En pahalıya tasarruf', en: 'Savings vs. highest' }),
+        valueText: `${nf(comp.savingsVsHighestEur)} €`,
+      },
     ],
     table: {
-      headersTr: ['Teklif', 'Tutar (€)', 'Fiyat skoru', 'Kalite skoru', 'Ağırlıklı skor'],
+      headersTr: [
+        pickLocaleText({ tr: 'Teklif', en: 'Quote' }),
+        pickLocaleText({ tr: 'Tutar (€)', en: 'Amount (€)' }),
+        pickLocaleText({ tr: 'Fiyat skoru', en: 'Price score' }),
+        pickLocaleText({ tr: 'Kalite skoru', en: 'Quality score' }),
+        pickLocaleText({ tr: 'Ağırlıklı skor', en: 'Weighted score' }),
+      ],
       rows:
         rows.length > 0
           ? [
@@ -54,14 +83,28 @@ function suppliersBoardSections(ctx: BaseContext): BoardSection[] {
                 ];
               }),
               [
-                'En pahalı − En ucuz farkı',
-                { formula: `ROUND(MAX(B2:B${lastR})-MIN(B2:B${lastR}),2)`, result: Number((comp.highestEur - comp.lowestEur).toFixed(2)) },
+                pickLocaleText({
+                  tr: 'En pahalı − En ucuz farkı',
+                  en: 'Highest − Lowest spread',
+                }),
+                {
+                  formula: `ROUND(MAX(B2:B${lastR})-MIN(B2:B${lastR}),2)`,
+                  result: Number((comp.highestEur - comp.lowestEur).toFixed(2)),
+                },
                 '',
                 '',
                 '',
               ],
             ]
-          : [['Kasa kaydı bekleniyor', 0, 0, 0, { formula: 'ROUND(C2*0.55+D2*0.45,1)', result: 0 }]],
+          : [
+              [
+                pickLocaleText({ tr: 'Kasa kaydı bekleniyor', en: 'Awaiting vault record' }),
+                0,
+                0,
+                0,
+                { formula: 'ROUND(C2*0.55+D2*0.45,1)', result: 0 },
+              ],
+            ],
       numericColumns: [1, 2, 3, 4],
       columnFormats: { 1: '#,##0.00', 2: '0.0', 3: '0.0', 4: '0.0' },
     },
@@ -71,19 +114,49 @@ function suppliersBoardSections(ctx: BaseContext): BoardSection[] {
   const card = evaluateSupplierScorecard(DEFAULT_SAMPLE_SCORECARD);
   const cardSection: BoardSection = {
     id: 'suppliers-scorecard',
-    titleTr: 'Tedarikçi performans karnesi',
-    summaryTr: `${card.filter((c) => c.status === 'risky').length} riskli tedarikçi; ortalama karne ${nf(
-      card.reduce((a, c) => a + c.score, 0) / Math.max(1, card.length),
-      1
-    )}/100.`,
+    titleTr: pickLocaleText({
+      tr: 'Tedarikçi performans karnesi',
+      en: 'Supplier performance scorecard',
+    }),
+    summaryTr: pickLocaleText({
+      tr: `${card.filter((c) => c.status === 'risky').length} riskli tedarikçi; ortalama karne ${nf(
+        card.reduce((a, c) => a + c.score, 0) / Math.max(1, card.length),
+        1
+      )}/100.`,
+      en: `${card.filter((c) => c.status === 'risky').length} at-risk supplier(s); average score ${nf(
+        card.reduce((a, c) => a + c.score, 0) / Math.max(1, card.length),
+        1
+      )}/100.`,
+    }),
     kpis: [
-      { labelTr: 'Güçlü', valueText: String(card.filter((c) => c.status === 'strong').length) },
-      { labelTr: 'İzlemede', valueText: String(card.filter((c) => c.status === 'watch').length) },
-      { labelTr: 'Riskli', valueText: String(card.filter((c) => c.status === 'risky').length) },
+      {
+        labelTr: localizeScorecardStatus('strong'),
+        valueText: String(card.filter((c) => c.status === 'strong').length),
+      },
+      {
+        labelTr: localizeScorecardStatus('watch'),
+        valueText: String(card.filter((c) => c.status === 'watch').length),
+      },
+      {
+        labelTr: localizeScorecardStatus('risky'),
+        valueText: String(card.filter((c) => c.status === 'risky').length),
+      },
     ],
     table: {
-      headersTr: ['Tedarikçi', 'Zamanında (%)', 'Kalite (%)', 'Skor', 'Durum'],
-      rows: card.map((c) => [c.labelTr, c.onTimeDeliveryPct, c.qualityPct, c.score, SCORECARD_LABEL_TR[c.status]]),
+      headersTr: [
+        pickLocaleText({ tr: 'Tedarikçi', en: 'Supplier' }),
+        pickLocaleText({ tr: 'Zamanında (%)', en: 'On-time (%)' }),
+        pickLocaleText({ tr: 'Kalite (%)', en: 'Quality (%)' }),
+        pickLocaleText({ tr: 'Skor', en: 'Score' }),
+        pickLocaleText({ tr: 'Durum', en: 'Status' }),
+      ],
+      rows: card.map((c) => [
+        c.labelTr,
+        c.onTimeDeliveryPct,
+        c.qualityPct,
+        c.score,
+        localizeScorecardStatus(c.status),
+      ]),
       numericColumns: [1, 2, 3],
     },
     provenance: prov,
@@ -94,17 +167,32 @@ function suppliersBoardSections(ctx: BaseContext): BoardSection[] {
 
 function suppliersBriefingItems(ctx: BaseContext): BriefingItem[] {
   const now = ctx.now();
-  const risky = evaluateSupplierScorecard(DEFAULT_SAMPLE_SCORECARD).filter((s) => s.status === 'risky');
+  const risky = evaluateSupplierScorecard(DEFAULT_SAMPLE_SCORECARD).filter(
+    (s) => s.status === 'risky'
+  );
   if (risky.length === 0) return [];
   return [
     {
       id: 'suppliers-risky-vendor',
       severity: 'attention',
-      titleTr: `${risky.length} tedarikçi performans karnesinde riskli eşikte (<60)`,
-      detailTr: `${risky[0].labelTr}: ${risky[0].score}/100 puan (${risky[0].incidentCount} olay). Alternatif teklifleri gözden geçirin.`,
+      titleTr: pickLocaleText({
+        tr: `${risky.length} tedarikçi performans karnesinde riskli eşikte (<60)`,
+        en: `${risky.length} supplier(s) below risk threshold (<60) on scorecard`,
+      }),
+      detailTr: pickLocaleText({
+        tr: `${risky[0].labelTr}: ${risky[0].score}/100 puan (${risky[0].incidentCount} olay). Alternatif teklifleri gözden geçirin.`,
+        en: `${risky[0].labelTr}: ${risky[0].score}/100 score (${risky[0].incidentCount} incident(s)). Review alternate bids.`,
+      }),
       target: { moduleId: 'suppliers_legal', screenId: 'quotes' },
       roles: ['compliance_class', 'executive'],
-      provenance: modelProvenance('Yerel Tedarikçi Karne Kasası (USER_VAULT)', now, 90),
+      provenance: modelProvenance(
+        pickLocaleText({
+          tr: 'Yerel Tedarikçi Karne Kasası (USER_VAULT)',
+          en: 'Local Supplier Scorecard Vault (USER_VAULT)',
+        }),
+        now,
+        90
+      ),
     },
   ];
 }
@@ -114,27 +202,57 @@ export const SUPPLIERS_LEGAL_GROUP: ScreenGroup = {
     {
       moduleId: 'suppliers_legal',
       screens: [
-        {
+        makeLocalizedScreen({
           id: 'quotes',
-          titleTr: 'Tedarikçi Teklif Kıyaslama ve Performans Karnesi',
-          tabLabelTr: 'Teklif ve Karne',
+          title: {
+            tr: 'Tedarikçi Teklif Kıyaslama ve Performans Karnesi',
+            en: 'Vendor Quote Comparison & Performance Scorecard',
+            el: 'Σύγκριση Προσφορών Προμηθευτών & Κάρτα Απόδοσης',
+            fr: 'Comparaison des Devis & Score Fournisseurs',
+          },
+          tabLabel: {
+            tr: 'Teklif ve Karne',
+            en: 'Quotes & Score',
+            el: 'Προσφορές',
+            fr: 'Devis & Score',
+          },
           focusRoles: ['executive', 'compliance_class'],
           component: QuotesScreen,
-        },
-        {
+        }),
+        makeLocalizedScreen({
           id: 'authorities',
-          titleTr: 'Liman Otoriteleri Dizini (TR / GR)',
-          tabLabelTr: 'Otoriteler',
+          title: {
+            tr: 'Liman Otoriteleri Dizini (TR / GR)',
+            en: 'Port Authorities Directory (TR / GR)',
+            el: 'Κατάλογος Λιμενικών Αρχών (TR / GR)',
+            fr: 'Répertoire des Autorités Portuaires (TR / GR)',
+          },
+          tabLabel: {
+            tr: 'Otoriteler',
+            en: 'Authorities',
+            el: 'Αρχές',
+            fr: 'Autorités',
+          },
           focusRoles: ['compliance_class', 'operations_captain'],
           component: AuthoritiesScreen,
-        },
-        {
+        }),
+        makeLocalizedScreen({
           id: 'desk',
-          titleTr: '4 Dilde Resmi Yazışma ve Hukuki Yanıt Masası',
-          tabLabelTr: 'Yazışma Masası',
+          title: {
+            tr: '4 Dilde Resmi Yazışma ve Hukuki Yanıt Masası',
+            en: '4-Language Official Correspondence & Legal Desk',
+            el: 'Επίσημη Αλληλογραφία 4 Γλωσσών & Νομικό Γραφείο',
+            fr: 'Correspondance Officielle 4 Langues & Bureau Juridique',
+          },
+          tabLabel: {
+            tr: 'Yazışma Masası',
+            en: 'Legal Desk',
+            el: 'Νομικό Γραφείο',
+            fr: 'Bureau Juridique',
+          },
           focusRoles: ['compliance_class', 'executive'],
           component: LegalDeskScreen,
-        },
+        }),
       ],
     },
   ],

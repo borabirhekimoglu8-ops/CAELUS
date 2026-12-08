@@ -30,6 +30,7 @@ import {
 import type { KnowledgeSourceDocument } from '../notebook/knowledgeNotebook';
 import type { HomeHubTab, PassageDrawerId, SceneViewMode } from '../theme/caelusPalette';
 import type { AssistantLocale } from './whisperOfflineAssistant';
+import { getActiveIntlLocale, getActiveLocale, pickLocaleText } from '../i18n/activeLocale';
 
 export type DualBrainToolName =
   | 'open_route'
@@ -243,7 +244,115 @@ export async function probeLocalSlmTranslator(): Promise<{
   return { engine: 'deterministic_fallback', modelName: null };
 }
 
-export function buildContextSummaryTr(ctx: AssistantScreenContext): string {
+export function buildContextSummaryByLocale(
+  ctx: AssistantScreenContext,
+  locale: AssistantLocale = getActiveLocale()
+): string {
+  if (locale === 'tr') {
+    return buildContextSummaryTurkishInternal(ctx);
+  }
+  const copy = {
+    en: {
+      screenPassage: '3D Passage Scene',
+      screenHome: 'Main Hub',
+      drawers: {
+        route_safety: 'Route Safety',
+        notebook: 'Knowledge Vault',
+        agents_competitors: 'Agents & Competitors',
+        commercial_class: 'Sales & Class Maintenance',
+        executive_report: 'Executive Report',
+        deck_logbook: 'Deck Logbook',
+        correspondence: 'Correspondence Translator',
+      } as Record<string, string>,
+      ship360: '360° Ship Studio',
+      globe3d: '3D Globe',
+      map3d: '3D Map',
+      worldmonitor: 'Strait Monitor',
+      gbrain: 'Corporate Vault',
+      core: 'CAELUS Core',
+      planning: 'Corridor Planning',
+      noRoute: 'No corridor selected',
+      noVessel: 'No vessel selected',
+      offline: 'Air-Gap (Offline)',
+      online: 'Online',
+    },
+    el: {
+      screenPassage: 'Τρισδιάστατη Σκηνή Πλου',
+      screenHome: 'Κεντρικός Κόμβος',
+      drawers: {
+        route_safety: 'Ασφάλεια Διαδρομής',
+        notebook: 'Αποθετήριο Γνώσης',
+        agents_competitors: 'Πράκτορες & Ανταγωνισμός',
+        commercial_class: 'Πωλήσεις & Συντήρηση Κλάσης',
+        executive_report: 'Έκθεση Διοίκησης',
+        deck_logbook: 'Ημερολόγιο Γέφυρας',
+        correspondence: 'Μετάφραση Αλληλογραφίας',
+      } as Record<string, string>,
+      ship360: 'Στούντιο Πλοίου 360°',
+      globe3d: 'Τρισδιάστατη Υδρόγειος',
+      map3d: 'Τρισδιάστατος Χάρτης',
+      worldmonitor: 'Επιτήρηση Στενών',
+      gbrain: 'Εταιρική Μνήμη',
+      core: 'Πυρήνας CAELUS',
+      planning: 'Σχεδιασμός Γραμμής',
+      noRoute: 'Δεν επιλέχθηκε γραμμή',
+      noVessel: 'Δεν επιλέχθηκε πλοίο',
+      offline: 'Λειτουργία Εκτός Σύνδεσης',
+      online: 'Σε Σύνδεση',
+    },
+    fr: {
+      screenPassage: 'Scène de Traversée 3D',
+      screenHome: 'Centre Principal',
+      drawers: {
+        route_safety: 'Sécurité de Route',
+        notebook: 'Coffre Documentaire',
+        agents_competitors: 'Agents & Concurrents',
+        commercial_class: 'Ventes & Maintenance Classe',
+        executive_report: 'Rapport Exécutif',
+        deck_logbook: 'Journal de Bord',
+        correspondence: 'Traducteur Correspondance',
+      } as Record<string, string>,
+      ship360: 'Studio Navire 360°',
+      globe3d: 'Globe 3D',
+      map3d: 'Carte 3D',
+      worldmonitor: 'Surveillance Détroits',
+      gbrain: 'Mémoire d’Entreprise',
+      core: 'Noyau CAELUS',
+      planning: 'Planification de Ligne',
+      noRoute: 'Aucune ligne sélectionnée',
+      noVessel: 'Aucun navire sélectionné',
+      offline: 'Mode Hors Ligne',
+      online: 'En Ligne',
+    },
+  }[locale];
+
+  const screenLabel = ctx.screen === 'passage' ? copy.screenPassage : copy.screenHome;
+  const activeMod =
+    ctx.screen === 'passage'
+      ? ctx.activeDrawer
+        ? copy.drawers[ctx.activeDrawer] || ctx.activeDrawer
+        : ctx.viewMode === 'ship360'
+          ? copy.ship360
+          : ctx.viewMode === 'globe3d'
+            ? copy.globe3d
+            : copy.map3d
+      : ctx.homeTab === 'worldmonitor'
+        ? copy.worldmonitor
+        : ctx.homeTab === 'gbrain'
+          ? copy.gbrain
+          : ctx.homeTab === 'assistant'
+            ? copy.core
+            : copy.planning;
+
+  const routeStr = ctx.route
+    ? `${ctx.route.origin.unlocode}→${ctx.route.destination.unlocode}`
+    : copy.noRoute;
+  const vesselStr = ctx.vessel ? `${ctx.vessel.name} (IMO ${ctx.vessel.imo})` : copy.noVessel;
+  const modeStr = ctx.offlineMode ? copy.offline : copy.online;
+  return `${screenLabel} • ${activeMod} • ${routeStr} • ${vesselStr} • ${modeStr}`;
+}
+
+function buildContextSummaryTurkishInternal(ctx: AssistantScreenContext): string {
   const screenLabel = ctx.screen === 'passage' ? '3B Sefer Sahnesi' : 'Ana Merkez';
   const drawerLabels: Record<string, string> = {
     route_safety: 'Rota Emniyeti',
@@ -268,7 +377,7 @@ export function buildContextSummaryTr(ctx: AssistantScreenContext): string {
         : ctx.homeTab === 'gbrain'
           ? 'Kurumsal Hafıza'
           : ctx.homeTab === 'assistant'
-            ? 'Yönetici Asistanı'
+            ? 'CAELUS Çekirdek'
             : 'Hat Planlama';
 
   const routeStr = ctx.route
@@ -277,6 +386,10 @@ export function buildContextSummaryTr(ctx: AssistantScreenContext): string {
   const vesselStr = ctx.vessel ? `${ctx.vessel.name} (IMO ${ctx.vessel.imo})` : 'Gemi seçilmedi';
   const modeStr = ctx.offlineMode ? 'Uçak Modu (Çevrimdışı)' : 'Çevrimiçi';
   return `${screenLabel} • ${activeMod} • ${routeStr} • ${vesselStr} • ${modeStr}`;
+}
+
+export function buildContextSummaryTr(ctx: AssistantScreenContext): string {
+  return buildContextSummaryByLocale(ctx, getActiveLocale());
 }
 
 /**
@@ -299,7 +412,15 @@ export function resolveDeterministicToolCall(
     toolName,
     args,
     translatorEngine: 'deterministic_resolver',
-    translatorModelLabel: 'Yerel Deterministik Niyet Çözücü',
+    translatorModelLabel: pickLocaleText(
+      {
+        tr: 'Yerel Deterministik Niyet Çözücü',
+        en: 'Local Deterministic Intent Resolver',
+        el: 'Τοπικός Ντετερμινιστικός Επιλυτής Πρόθεσης',
+        fr: 'Résolveur d’Intention Déterministe Local',
+      },
+      language
+    ),
     confidence,
   });
 
@@ -425,7 +546,11 @@ export function resolveDeterministicToolCall(
   }
 
   // 14. Bilgi Defteri Araması
-  return make('query_notebook', { searchTerm: q || (ctx.route ? ctx.route.destination.name : 'vize') }, 0.88);
+  return make(
+    'query_notebook',
+    { searchTerm: q || (ctx.route ? ctx.route.destination.name : pickLocaleText({ tr: 'vize', en: 'visa' }, language)) },
+    0.88
+  );
 }
 
 const VALID_TOOL_NAMES = new Set<DualBrainToolName>([
@@ -475,7 +600,7 @@ export async function translateNaturalLanguageToToolCall(
           query,
           engine: probe.engine,
           model: probe.modelName,
-          contextSummary: buildContextSummaryTr(ctx),
+          contextSummary: buildContextSummaryByLocale(ctx, language),
         }),
       });
       if (resp.ok) {
@@ -493,7 +618,15 @@ export async function translateNaturalLanguageToToolCall(
             toolName: candidate.toolName as DualBrainToolName,
             args: typeof candidate.args === 'object' && candidate.args ? candidate.args : {},
             translatorEngine: resolvedEngine,
-            translatorModelLabel: `Dil Çevirmeni (${data.model || resolvedEngine})`,
+            translatorModelLabel: `${pickLocaleText(
+              {
+                tr: 'Dil Çevirmeni',
+                en: 'Language Translator',
+                el: 'Μεταφραστής Γλώσσας',
+                fr: 'Traducteur Linguistique',
+              },
+              language
+            )} (${data.model || resolvedEngine})`,
             confidence: 0.94,
           };
         }
@@ -522,7 +655,15 @@ export function build90SecondExecutiveBriefing(
     );
   const vesselLabel = ctx.vessel
     ? `${ctx.vessel.name} (IMO ${ctx.vessel.imo})`
-    : 'seçilecek hızlı yolcu katamaranı';
+    : pickLocaleText(
+        {
+          tr: 'seçilecek hızlı yolcu katamaranı',
+          en: 'the selected high-speed passenger catamaran',
+          el: 'το επιλεγμένο ταχύπλοο καταμαράν',
+          fr: 'le catamaran rapide sélectionné',
+        },
+        language
+      );
   const safety = ctx.evalBundle?.safety;
   const opt = ctx.evalBundle?.optimization;
   const maint = ctx.maintenance;
@@ -541,7 +682,9 @@ export function build90SecondExecutiveBriefing(
   const etsEur = opt ? opt.dailyEtsCarbonCostEur : 265;
   const annualRev = comm ? comm.annualTotalNetRevenueEur : 3100000;
   const annualMaint = maint ? maint.totalAnnualMaintenanceEur : 168000;
-  const className = maint ? maint.society.nameTr : FIVE_CLASS_SOCIETIES[ctx.selectedClassId].nameTr;
+  const rawClassName = maint ? maint.society.nameTr : FIVE_CLASS_SOCIETIES[ctx.selectedClassId].nameTr;
+  const className =
+    language !== 'tr' && rawClassName === 'Türk Loydu' ? 'Turk Loydu' : rawClassName;
 
   if (language === 'en') {
     const text =
@@ -593,8 +736,8 @@ export function build90SecondExecutiveBriefing(
     `Birinci bölüm, seyir ve derinlik emniyeti: Toplam deniz mesafesi ${route.totalDistanceNm} deniz mili, en düşük kanal derinliği ${route.minChannelDepthMeters} metredir. ` +
     `${vesselLabel} için deterministik emniyet doğrulaması "${verdictTr}" sonucunu vermiş, çökme ve dalga payı sonrası net karina altı açıklık ${ukc} metre olarak doğrulanmıştır. ` +
     `İkinci bölüm, hız ve sefer planı: ${speed} knot seyir hızında tek yön geçiş ${oneWayMin} dakika sürmekte, günde ${trips} gidiş-dönüş sefer planlanmaktadır. Tur başına yakıt tüketimi ${fuelKg} kilogram, günlük karbon karşılığı ${etsEur} Avrodur. ` +
-    `Üçüncü bölüm, ticari fizibilite ve klas bütçesi: Günlük net işletme katkısı ${dailyMargin.toLocaleString('tr-TR')} Avro, başabaş doluluk oranı yüzde ${breakevenPct} yani sefer başına ${breakevenPax} yolcudur. ` +
-    `Altı satış kanalı üzerinden yıllık net gelir ${annualRev.toLocaleString('tr-TR')} Avro, ${className} yıllık klas sörvey ve bakım bütçesi ise ${annualMaint.toLocaleString('tr-TR')} Avro olarak hesaplanmıştır. ` +
+    `Üçüncü bölüm, ticari fizibilite ve klas bütçesi: Günlük net işletme katkısı ${dailyMargin.toLocaleString(getActiveIntlLocale('tr'))} Avro, başabaş doluluk oranı yüzde ${breakevenPct} yani sefer başına ${breakevenPax} yolcudur. ` +
+    `Altı satış kanalı üzerinden yıllık net gelir ${annualRev.toLocaleString(getActiveIntlLocale('tr'))} Avro, ${className} yıllık klas sörvey ve bakım bütçesi ise ${annualMaint.toLocaleString(getActiveIntlLocale('tr'))} Avro olarak hesaplanmıştır. ` +
     `Son olarak operasyonel hazırlık: Yerel Bilgi Defterinde işaretli ${sourceCount} kurumsal kaynak doğrulanmış, koridor izleme motorunda ${ctx.watchlistAlertCount} aktif uyarı takibe alınmış ve sistem ${ctx.offlineMode ? 'tam çevrimdışı uçak modunda sıfır dış ağ bağımlılığıyla' : 'sıfır halüsinasyonlu deterministik çekirdekle'} kesintisiz çalışmaktadır.`;
 
   return {
@@ -616,7 +759,7 @@ export async function executeDualBrainCommand(params: {
 }): Promise<DualBrainExecutionResult> {
   const { query, language, context, dispatchers } = params;
   const toolCall = await translateNaturalLanguageToToolCall(query, language, context);
-  const contextSnapshotTr = buildContextSummaryTr(context);
+  const contextSnapshotTr = buildContextSummaryByLocale(context, language);
 
   const notebookHits = await searchCheckedNotebookDocsOrama(
     context.checkedSources.map((s) => ({
@@ -652,9 +795,27 @@ export async function executeDualBrainCommand(params: {
       language,
       answerText: answerMap[language],
       spokenText: answerMap[language],
-      citations: ['Deniz Rota ve Boğaz Çekirdeği'],
+      citations: [
+        pickLocaleText(
+          {
+            tr: 'Deniz Rota ve Boğaz Çekirdeği',
+            en: 'Maritime Sea Routing & Strait Kernel',
+            el: 'Πυρήνας Θαλάσσιας Δρομολόγησης & Στενών',
+            fr: 'Noyau de Routage Maritime & Détroits',
+          },
+          language
+        ),
+      ],
       toolCall,
-      actionSummaryTr: `Haritada rota açıldı: ${orig.unlocode} → ${dest.unlocode} (${computed.totalDistanceNm} NM)`,
+      actionSummaryTr: pickLocaleText(
+        {
+          tr: `Haritada rota açıldı: ${orig.unlocode} → ${dest.unlocode} (${computed.totalDistanceNm} NM)`,
+          en: `Opened route on chart: ${orig.unlocode} → ${dest.unlocode} (${computed.totalDistanceNm} NM)`,
+          el: `Άνοιξε διαδρομή στον χάρτη: ${orig.unlocode} → ${dest.unlocode} (${computed.totalDistanceNm} NM)`,
+          fr: `Route ouverte sur la carte : ${orig.unlocode} → ${dest.unlocode} (${computed.totalDistanceNm} NM)`,
+        },
+        language
+      ),
       is90sBriefing: false,
       estimatedSpeechSeconds: 12,
       contextSnapshotTr,
@@ -683,7 +844,7 @@ export async function executeDualBrainCommand(params: {
         shockScenario: 'nominal',
         speedOverrideKnots: speedKn,
       });
-      recalcNoteTr = ` Tek yön geçiş ${freshEval.optimization.oneWayDurationMinutes} dk, tur yakıtı ${freshEval.optimization.fuelPerRoundTripKg} kg, günlük net katkı ${freshEval.optimization.dailyNetOperatingMarginEur.toLocaleString('tr-TR')} € ve net karina açıklığı ${freshEval.safety.effectiveUkcMeters} m olarak yeniden hesaplandı.`;
+      recalcNoteTr = ` Tek yön geçiş ${freshEval.optimization.oneWayDurationMinutes} dk, tur yakıtı ${freshEval.optimization.fuelPerRoundTripKg} kg, günlük net katkı ${freshEval.optimization.dailyNetOperatingMarginEur.toLocaleString(getActiveIntlLocale('tr'))} € ve net karina açıklığı ${freshEval.safety.effectiveUkcMeters} m olarak yeniden hesaplandı.`;
       recalcNoteEn = ` Recalculated one-way duration is ${freshEval.optimization.oneWayDurationMinutes} min, round-trip fuel ${freshEval.optimization.fuelPerRoundTripKg} kg, daily net margin €${freshEval.optimization.dailyNetOperatingMarginEur.toLocaleString('en-US')}, and net UKC ${freshEval.safety.effectiveUkcMeters} m.`;
       recalcNoteEl = ` Νέα διάρκεια ${freshEval.optimization.oneWayDurationMinutes} λεπτά, καύσιμο ${freshEval.optimization.fuelPerRoundTripKg} kg, ημερήσιο περιθώριο ${freshEval.optimization.dailyNetOperatingMarginEur} €.`;
       recalcNoteFr = ` Traversée recalculée : ${freshEval.optimization.oneWayDurationMinutes} min, carburant ${freshEval.optimization.fuelPerRoundTripKg} kg, marge nette quotidienne ${freshEval.optimization.dailyNetOperatingMarginEur.toLocaleString('fr-FR')} €, pied de pilote net ${freshEval.safety.effectiveUkcMeters} m.`;
@@ -699,9 +860,27 @@ export async function executeDualBrainCommand(params: {
       language,
       answerText: answerMap[language],
       spokenText: answerMap[language],
-      citations: ['Hız, Yakıt ve Emniyet Optimizasyon Çekirdeği'],
+      citations: [
+        pickLocaleText(
+          {
+            tr: 'Hız, Yakıt ve Emniyet Optimizasyon Çekirdeği',
+            en: 'Speed, Fuel & Safety Optimization Kernel',
+            el: 'Πυρήνας Βελτιστοποίησης Ταχύτητας & Ασφάλειας',
+            fr: 'Noyau d’Optimisation Vitesse, Carburant & Sécurité',
+          },
+          language
+        ),
+      ],
       toolCall,
-      actionSummaryTr: `Seyir hızı ${speedKn} kn olarak uygulandı`,
+      actionSummaryTr: pickLocaleText(
+        {
+          tr: `Seyir hızı ${speedKn} kn olarak uygulandı`,
+          en: `Cruising speed set to ${speedKn} kn`,
+          el: `Η ταχύτητα ορίστηκε στους ${speedKn} kn`,
+          fr: `Vitesse de croisière appliquée : ${speedKn} kn`,
+        },
+        language
+      ),
       is90sBriefing: false,
       estimatedSpeechSeconds: 14,
       contextSnapshotTr,
@@ -717,20 +896,50 @@ export async function executeDualBrainCommand(params: {
       societyId: requestedClass,
       scenario: context.maintenanceScenario,
     });
-    const vesselTitle = context.vessel ? `${context.vessel.name} (IMO ${context.vessel.imo})` : 'aktif katamaran';
+    const vesselTitle = context.vessel
+      ? `${context.vessel.name} (IMO ${context.vessel.imo})`
+      : pickLocaleText(
+          {
+            tr: 'aktif katamaran',
+            en: 'active catamaran',
+            el: 'ενεργό καταμαράν',
+            fr: 'catamaran actif',
+          },
+          language
+        );
+    const societyName =
+      language !== 'tr' && calc.society.nameTr === 'Türk Loydu' ? 'Turk Loydu' : calc.society.nameTr;
     const answerMap: Record<AssistantLocale, string> = {
-      tr: `${calc.society.nameTr} klas ve yıllık bakım tablosu ekrana getirildi (${vesselTitle}). Toplam yıllık bütçe ${calc.totalAnnualMaintenanceEur.toLocaleString('tr-TR')} €: Klas sörvey ${calc.annualClassSurveyEur.toLocaleString('tr-TR')} €, havuzlama ${calc.annualDryDockHullCoatingsEur.toLocaleString('tr-TR')} €, ana makine revizyon fonu ${calc.annualMainEngineOverhaulReserveEur.toLocaleString('tr-TR')} € ve su jeti bakımı ${calc.annualWaterjetPropulsionEur.toLocaleString('tr-TR')} €.`,
-      en: `Displayed ${calc.society.nameTr} classification & maintenance budget for ${vesselTitle}: total €${calc.totalAnnualMaintenanceEur.toLocaleString('en-US')}/year (survey €${calc.annualClassSurveyEur.toLocaleString('en-US')}, dry-dock €${calc.annualDryDockHullCoatingsEur.toLocaleString('en-US')}, engine reserve €${calc.annualMainEngineOverhaulReserveEur.toLocaleString('en-US')}, waterjets €${calc.annualWaterjetPropulsionEur.toLocaleString('en-US')}).`,
-      el: `Εμφανίστηκε ο προϋπολογισμός κλάσης ${calc.society.nameTr} για το ${vesselTitle}: σύνολο ${calc.totalAnnualMaintenanceEur} €/έτος (επιθεωρήσεις ${calc.annualClassSurveyEur} €, δεξαμενισμός ${calc.annualDryDockHullCoatingsEur} €).`,
-      fr: `Budget annuel de classification et maintenance ${calc.society.nameTr} affiché pour ${vesselTitle} : ${calc.totalAnnualMaintenanceEur.toLocaleString('fr-FR')} €/an (visites ${calc.annualClassSurveyEur.toLocaleString('fr-FR')} €, carénage ${calc.annualDryDockHullCoatingsEur.toLocaleString('fr-FR')} €).`,
+      tr: `${calc.society.nameTr} klas ve yıllık bakım tablosu ekrana getirildi (${vesselTitle}). Toplam yıllık bütçe ${calc.totalAnnualMaintenanceEur.toLocaleString(getActiveIntlLocale('tr'))} €: Klas sörvey ${calc.annualClassSurveyEur.toLocaleString(getActiveIntlLocale('tr'))} €, havuzlama ${calc.annualDryDockHullCoatingsEur.toLocaleString(getActiveIntlLocale('tr'))} €, ana makine revizyon fonu ${calc.annualMainEngineOverhaulReserveEur.toLocaleString(getActiveIntlLocale('tr'))} € ve su jeti bakımı ${calc.annualWaterjetPropulsionEur.toLocaleString(getActiveIntlLocale('tr'))} €.`,
+      en: `Displayed ${societyName} classification & maintenance budget for ${vesselTitle}: total €${calc.totalAnnualMaintenanceEur.toLocaleString('en-US')}/year (survey €${calc.annualClassSurveyEur.toLocaleString('en-US')}, dry-dock €${calc.annualDryDockHullCoatingsEur.toLocaleString('en-US')}, engine reserve €${calc.annualMainEngineOverhaulReserveEur.toLocaleString('en-US')}, waterjets €${calc.annualWaterjetPropulsionEur.toLocaleString('en-US')}).`,
+      el: `Εμφανίστηκε ο προϋπολογισμός κλάσης ${societyName} για το ${vesselTitle}: σύνολο ${calc.totalAnnualMaintenanceEur} €/έτος (επιθεωρήσεις ${calc.annualClassSurveyEur} €, δεξαμενισμός ${calc.annualDryDockHullCoatingsEur} €).`,
+      fr: `Budget annuel de classification et maintenance ${societyName} affiché pour ${vesselTitle} : ${calc.totalAnnualMaintenanceEur.toLocaleString('fr-FR')} €/an (visites ${calc.annualClassSurveyEur.toLocaleString('fr-FR')} €, carénage ${calc.annualDryDockHullCoatingsEur.toLocaleString('fr-FR')} €).`,
     };
     return {
       language,
       answerText: answerMap[language],
       spokenText: answerMap[language],
-      citations: [`${calc.society.nameTr} Klas ve Bakım Modeli`],
+      citations: [
+        pickLocaleText(
+          {
+            tr: `${calc.society.nameTr} Klas ve Bakım Modeli`,
+            en: `${societyName} Classification & Maintenance Model`,
+            el: `Μοντέλο Κλάσης & Συντήρησης ${societyName}`,
+            fr: `Modèle de Classe & Maintenance ${societyName}`,
+          },
+          language
+        ),
+      ],
       toolCall,
-      actionSummaryTr: `Klas maliyeti paneli açıldı: ${calc.society.nameTr} (${calc.totalAnnualMaintenanceEur.toLocaleString('tr-TR')} €/yıl)`,
+      actionSummaryTr: pickLocaleText(
+        {
+          tr: `Klas maliyeti paneli açıldı: ${calc.society.nameTr} (${calc.totalAnnualMaintenanceEur.toLocaleString(getActiveIntlLocale('tr'))} €/yıl)`,
+          en: `Class cost panel opened: ${societyName} (€${calc.totalAnnualMaintenanceEur.toLocaleString('en-US')}/yr)`,
+          el: `Άνοιξε ο πίνακας κλάσης: ${societyName} (${calc.totalAnnualMaintenanceEur} €/έτος)`,
+          fr: `Panneau coûts de classe ouvert : ${societyName} (${calc.totalAnnualMaintenanceEur.toLocaleString('fr-FR')} €/an)`,
+        },
+        language
+      ),
       is90sBriefing: false,
       estimatedSpeechSeconds: 16,
       contextSnapshotTr,
@@ -758,9 +967,27 @@ export async function executeDualBrainCommand(params: {
         language,
         answerText: answerMap[language],
         spokenText: answerMap[language],
-        citations: [`IMO Sicil Kaydı ${vessel.imo}`],
+        citations: [
+          pickLocaleText(
+            {
+              tr: `IMO Sicil Kaydı ${vessel.imo}`,
+              en: `IMO Registry Record ${vessel.imo}`,
+              el: `Μητρώο IMO ${vessel.imo}`,
+              fr: `Registre IMO ${vessel.imo}`,
+            },
+            language
+          ),
+        ],
         toolCall,
-        actionSummaryTr: `Gemi seçildi: ${vessel.name} (IMO ${vessel.imo})`,
+        actionSummaryTr: pickLocaleText(
+          {
+            tr: `Gemi seçildi: ${vessel.name} (IMO ${vessel.imo})`,
+            en: `Vessel selected: ${vessel.name} (IMO ${vessel.imo})`,
+            el: `Επιλέχθηκε πλοίο: ${vessel.name} (IMO ${vessel.imo})`,
+            fr: `Navire sélectionné : ${vessel.name} (IMO ${vessel.imo})`,
+          },
+          language
+        ),
         is90sBriefing: false,
         estimatedSpeechSeconds: 11,
         contextSnapshotTr,
@@ -775,9 +1002,30 @@ export async function executeDualBrainCommand(params: {
       language,
       answerText: briefing.text,
       spokenText: briefing.text,
-      citations: briefing.citations.length > 0 ? briefing.citations : ['Deterministik Yönetici Karar Brifingi'],
+      citations:
+        briefing.citations.length > 0
+          ? briefing.citations
+          : [
+              pickLocaleText(
+                {
+                  tr: 'Deterministik Yönetici Karar Brifingi',
+                  en: 'Deterministic Executive Decision Briefing',
+                  el: 'Ντετερμινιστική Επιτελική Ενημέρωση',
+                  fr: 'Briefing Décisionnel Déterministe',
+                },
+                language
+              ),
+            ],
       toolCall,
-      actionSummaryTr: '90 saniyelik sesli yönetici brifingi üretildi',
+      actionSummaryTr: pickLocaleText(
+        {
+          tr: '90 saniyelik sesli yönetici brifingi üretildi',
+          en: 'Generated 90-second executive audio briefing',
+          el: 'Δημιουργήθηκε επιτελική ενημέρωση 90 δευτερολέπτων',
+          fr: 'Briefing audio exécutif de 90 secondes généré',
+        },
+        language
+      ),
       is90sBriefing: true,
       estimatedSpeechSeconds: briefing.estimatedSeconds,
       contextSnapshotTr,
@@ -789,7 +1037,11 @@ export async function executeDualBrainCommand(params: {
     const rawNote = String(toolCall.args.rawNote || query);
     const saved = dispatchers?.onRecordDeckLog ? await dispatchers.onRecordDeckLog(rawNote) : null;
     dispatchers?.onOpenDrawer?.('deck_logbook');
-    const hashLabel = saved ? ` (İmza: ${saved.shortHash})` : '';
+    const sigTag = pickLocaleText(
+      { tr: 'İmza', en: 'Signature', el: 'Υπογραφή', fr: 'Signature' },
+      language
+    );
+    const hashLabel = saved ? ` (${sigTag}: ${saved.shortHash})` : '';
     const answerMap: Record<AssistantLocale, string> = {
       tr: saved
         ? `Seyir ve olay defterine işlendi${hashLabel}: ${saved.summaryTr}. Kayıt SHA-256 hash zinciriyle imzalandı.`
@@ -808,9 +1060,37 @@ export async function executeDualBrainCommand(params: {
       language,
       answerText: answerMap[language],
       spokenText: answerMap[language],
-      citations: ['Çevrimdışı İmzalı Seyir Defteri'],
+      citations: [
+        pickLocaleText(
+          {
+            tr: 'Çevrimdışı İmzalı Seyir Defteri',
+            en: 'Offline Signed Deck Logbook',
+            el: 'Υπογεγραμμένο Ημερολόγιο Γέφυρας Εκτός Σύνδεσης',
+            fr: 'Journal de Passerelle Signé Hors Ligne',
+          },
+          language
+        ),
+      ],
       toolCall,
-      actionSummaryTr: saved ? `Seyir defterine imzalı kayıt eklendi (${saved.shortHash})` : 'Seyir defteri açıldı',
+      actionSummaryTr: saved
+        ? pickLocaleText(
+            {
+              tr: `Seyir defterine imzalı kayıt eklendi (${saved.shortHash})`,
+              en: `Signed deck log entry recorded (${saved.shortHash})`,
+              el: `Καταχωρήθηκε υπογεγραμμένη εγγραφή (${saved.shortHash})`,
+              fr: `Entrée signée ajoutée au journal (${saved.shortHash})`,
+            },
+            language
+          )
+        : pickLocaleText(
+            {
+              tr: 'Seyir defteri açıldı',
+              en: 'Deck logbook opened',
+              el: 'Άνοιξε το ημερολόγιο γέφυρας',
+              fr: 'Journal de passerelle ouvert',
+            },
+            language
+          ),
       is90sBriefing: false,
       estimatedSpeechSeconds: 10,
       contextSnapshotTr,
@@ -839,9 +1119,37 @@ export async function executeDualBrainCommand(params: {
       language,
       answerText: answerMap[language],
       spokenText: answerMap[language],
-      citations: ['Çevrimdışı Ağ Denetleyicisi'],
+      citations: [
+        pickLocaleText(
+          {
+            tr: 'Çevrimdışı Ağ Denetleyicisi',
+            en: 'Offline Network Controller',
+            el: 'Ελεγκτής Δικτύου Εκτός Σύνδεσης',
+            fr: 'Contrôleur Réseau Hors Ligne',
+          },
+          language
+        ),
+      ],
       toolCall,
-      actionSummaryTr: enabled ? 'Uçak Modu (Çevrimdışı) açıldı' : 'Çevrimiçi moda geçildi',
+      actionSummaryTr: enabled
+        ? pickLocaleText(
+            {
+              tr: 'Uçak Modu (Çevrimdışı) açıldı',
+              en: 'Airplane Mode (Offline) enabled',
+              el: 'Ενεργοποιήθηκε η Λειτουργία Πτήσης',
+              fr: 'Mode Avion (Hors Ligne) activé',
+            },
+            language
+          )
+        : pickLocaleText(
+            {
+              tr: 'Çevrimiçi moda geçildi',
+              en: 'Switched to Online mode',
+              el: 'Μετάβαση σε λειτουργία σύνδεσης',
+              fr: 'Passage en mode En Ligne',
+            },
+            language
+          ),
       is90sBriefing: false,
       estimatedSpeechSeconds: 9,
       contextSnapshotTr,
@@ -852,19 +1160,47 @@ export async function executeDualBrainCommand(params: {
   if (toolCall.toolName === 'switch_view_mode') {
     const mode = (toolCall.args.mode as SceneViewMode) || 'map3d';
     dispatchers?.onSwitchViewMode?.(mode);
-    const labels: Record<SceneViewMode, string> = {
-      map3d: '3B Harita',
-      globe3d: '3B Dünya Küresi',
-      ship360: '360° Gemi Stüdyosu',
+    const labelsByLocale: Record<AssistantLocale, Record<SceneViewMode, string>> = {
+      tr: { map3d: '3B Harita', globe3d: '3B Dünya Küresi', ship360: '360° Gemi Stüdyosu' },
+      en: { map3d: '3D Chart', globe3d: '3D Globe', ship360: '360° Ship Studio' },
+      el: { map3d: 'Χάρτης 3D', globe3d: 'Υδρόγειος 3D', ship360: 'Στούντιο Πλοίου 360°' },
+      fr: { map3d: 'Carte 3D', globe3d: 'Globe 3D', ship360: 'Studio Navire 360°' },
     };
-    const msg = `Görünüm modu "${labels[mode]}" olarak değiştirildi.`;
+    const modeLabel = (labelsByLocale[language] ?? labelsByLocale.en)[mode];
+    const msg = pickLocaleText(
+      {
+        tr: `Görünüm modu "${modeLabel}" olarak değiştirildi.`,
+        en: `View mode switched to "${modeLabel}".`,
+        el: `Η λειτουργία προβολής άλλαξε σε "${modeLabel}".`,
+        fr: `Mode d’affichage basculé vers « ${modeLabel} ».`,
+      },
+      language
+    );
     return {
       language,
       answerText: msg,
       spokenText: msg,
-      citations: ['Sahne Yöneticisi'],
+      citations: [
+        pickLocaleText(
+          {
+            tr: 'Sahne Yöneticisi',
+            en: 'Scene Manager',
+            el: 'Διαχειριστής Σκηνής',
+            fr: 'Gestionnaire de Scène',
+          },
+          language
+        ),
+      ],
       toolCall,
-      actionSummaryTr: `Görünüm değiştirildi: ${labels[mode]}`,
+      actionSummaryTr: pickLocaleText(
+        {
+          tr: `Görünüm değiştirildi: ${modeLabel}`,
+          en: `View switched: ${modeLabel}`,
+          el: `Αλλαγή προβολής: ${modeLabel}`,
+          fr: `Vue basculée : ${modeLabel}`,
+        },
+        language
+      ),
       is90sBriefing: false,
       estimatedSpeechSeconds: 6,
       contextSnapshotTr,
@@ -883,9 +1219,27 @@ export async function executeDualBrainCommand(params: {
       language,
       answerText: answerMap[language],
       spokenText: answerMap[language],
-      citations: ['Proaktif Anomali ve Rakip İzleme Motoru'],
+      citations: [
+        pickLocaleText(
+          {
+            tr: 'Proaktif Anomali ve Rakip İzleme Motoru',
+            en: 'Proactive Anomaly & Competitor Watchlist Engine',
+            el: 'Μηχανισμός Παρακολούθησης Ανωμαλιών & Ανταγωνισμού',
+            fr: 'Moteur Proactif de Veille & Anomalies',
+          },
+          language
+        ),
+      ],
       toolCall,
-      actionSummaryTr: `${context.watchlistAlertCount} koridor uyarısı sorgulandı`,
+      actionSummaryTr: pickLocaleText(
+        {
+          tr: `${context.watchlistAlertCount} koridor uyarısı sorgulandı`,
+          en: `Queried ${context.watchlistAlertCount} corridor alert(s)`,
+          el: `Ελέγχθηκαν ${context.watchlistAlertCount} ειδοποιήσεις γραμμής`,
+          fr: `${context.watchlistAlertCount} alerte(s) de corridor consultée(s)`,
+        },
+        language
+      ),
       is90sBriefing: false,
       estimatedSpeechSeconds: 10,
       contextSnapshotTr,
@@ -902,7 +1256,17 @@ export async function executeDualBrainCommand(params: {
         : language === 'fr'
           ? 'corridor sélectionné'
           : 'seçili deniz hattı';
-  const vesselName = context.vessel ? `${context.vessel.name} (IMO ${context.vessel.imo})` : 'planlanan gemi';
+  const vesselName = context.vessel
+    ? `${context.vessel.name} (IMO ${context.vessel.imo})`
+    : pickLocaleText(
+        {
+          tr: 'planlanan gemi',
+          en: 'planned vessel',
+          el: 'προτεινόμενο πλοίο',
+          fr: 'navire prévu',
+        },
+        language
+      );
 
   if (toolCall.toolName === 'query_safety_ukc' && context.evalBundle && context.route) {
     const s = context.evalBundle.safety;
@@ -916,7 +1280,19 @@ export async function executeDualBrainCommand(params: {
       language,
       answerText: textMap[language],
       spokenText: textMap[language],
-      citations: baseCitations.length ? baseCitations : ['Emniyet ve Kural Doğrulama Motoru'],
+      citations: baseCitations.length
+        ? baseCitations
+        : [
+            pickLocaleText(
+              {
+                tr: 'Emniyet ve Kural Doğrulama Motoru',
+                en: 'Safety & Invariant Verification Engine',
+                el: 'Μηχανή Επαλήθευσης Ασφάλειας',
+                fr: 'Moteur de Vérification Sécurité',
+              },
+              language
+            ),
+          ],
       toolCall,
       actionSummaryTr: null,
       is90sBriefing: false,
@@ -937,7 +1313,19 @@ export async function executeDualBrainCommand(params: {
       language,
       answerText: textMap[language],
       spokenText: textMap[language],
-      citations: baseCitations.length ? baseCitations : ['Hız ve Sefer Optimizasyon Motoru'],
+      citations: baseCitations.length
+        ? baseCitations
+        : [
+            pickLocaleText(
+              {
+                tr: 'Hız ve Sefer Optimizasyon Motoru',
+                en: 'Speed & Schedule Optimization Engine',
+                el: 'Μηχανή Βελτιστοποίησης Ταχύτητας & Δρομολογίων',
+                fr: 'Moteur d’Optimisation Vitesse & Rotations',
+              },
+              language
+            ),
+          ],
       toolCall,
       actionSummaryTr: null,
       is90sBriefing: false,
@@ -949,7 +1337,7 @@ export async function executeDualBrainCommand(params: {
   if (toolCall.toolName === 'query_breakeven_finance' && context.evalBundle) {
     const o = context.evalBundle.optimization;
     const textMap: Record<AssistantLocale, string> = {
-      tr: `Günlük brüt bilet geliri ${o.dailyGrossRevenueEur.toLocaleString('tr-TR')} €, günlük net işletme katkısı ${o.dailyNetOperatingMarginEur.toLocaleString('tr-TR')} € düzeyindedir. Başabaş noktası yüzde ${o.breakevenLoadFactorPct} doluluk (sefer başına ${o.breakevenPassengersPerLeg} yolcu) olarak hesaplanmıştır.`,
+      tr: `Günlük brüt bilet geliri ${o.dailyGrossRevenueEur.toLocaleString(getActiveIntlLocale('tr'))} €, günlük net işletme katkısı ${o.dailyNetOperatingMarginEur.toLocaleString(getActiveIntlLocale('tr'))} € düzeyindedir. Başabaş noktası yüzde ${o.breakevenLoadFactorPct} doluluk (sefer başına ${o.breakevenPassengersPerLeg} yolcu) olarak hesaplanmıştır.`,
       en: `Daily gross ticket revenue is €${o.dailyGrossRevenueEur.toLocaleString('en-US')} with €${o.dailyNetOperatingMarginEur.toLocaleString('en-US')} daily net margin. Breakeven load factor is ${o.breakevenLoadFactorPct}% (${o.breakevenPassengersPerLeg} passengers per leg).`,
       el: `Ημερήσια έσοδα ${o.dailyGrossRevenueEur} €, καθαρό περιθώριο ${o.dailyNetOperatingMarginEur} €, σημείο νεκρού ${o.breakevenLoadFactorPct}%.`,
       fr: `Revenu billetterie brut quotidien : ${o.dailyGrossRevenueEur.toLocaleString('fr-FR')} €, marge nette quotidienne : ${o.dailyNetOperatingMarginEur.toLocaleString('fr-FR')} €. Seuil de rentabilité : ${o.breakevenLoadFactorPct}% (${o.breakevenPassengersPerLeg} passagers/trajet).`,
@@ -958,7 +1346,19 @@ export async function executeDualBrainCommand(params: {
       language,
       answerText: textMap[language],
       spokenText: textMap[language],
-      citations: baseCitations.length ? baseCitations : ['Finansal Fizibilite Motoru'],
+      citations: baseCitations.length
+        ? baseCitations
+        : [
+            pickLocaleText(
+              {
+                tr: 'Finansal Fizibilite Motoru',
+                en: 'Financial Feasibility Engine',
+                el: 'Μηχανή Οικονομικής Βιωσιμότητας',
+                fr: 'Moteur de Faisabilité Financière',
+              },
+              language
+            ),
+          ],
       toolCall,
       actionSummaryTr: null,
       is90sBriefing: false,
@@ -980,7 +1380,17 @@ export async function executeDualBrainCommand(params: {
       spokenText: textMap[language],
       citations: baseCitations.length
         ? baseCitations
-        : ['Ege Adaları Kapıda Vize ve Biyometrik Hudut Geçiş Esasları (2026)'],
+        : [
+            pickLocaleText(
+              {
+                tr: 'Ege Adaları Kapıda Vize ve Biyometrik Hudut Geçiş Esasları (2026)',
+                en: 'Aegean Islands Express Gate-Visa & Biometric Border Rules (2026)',
+                el: 'Κανόνες Θεώρησης Εισόδου & Βιομετρικού Ελέγχου Νήσων Αιγαίου (2026)',
+                fr: 'Règles de Visa Express & Contrôle Biométrique des Îles Égéennes (2026)',
+              },
+              language
+            ),
+          ],
       toolCall,
       actionSummaryTr: null,
       is90sBriefing: false,
@@ -1008,24 +1418,36 @@ export async function executeDualBrainCommand(params: {
 
   const fallbackMap: Record<AssistantLocale, string> = {
     tr: context.evalBundle
-      ? `Aktif bağlam (${routeName}): Emniyet "${context.evalBundle.safety.verdictBadgeTr}", hız ${context.evalBundle.optimization.recommendedSpeedKnots} kn, günlük net katkı ${context.evalBundle.optimization.dailyNetOperatingMarginEur.toLocaleString('tr-TR')} €. "Sığacık'tan Samos'a rota aç", "Hızı 24 knot yap", "Klas maliyetini göster" veya "90 saniyelik brifingi oku" komutlarını kullanabilirsiniz.`
-      : `Çift beyinli asistan hazır. "Sığacık'tan Samos'a rota aç", "İDO EGE gemisini seç", "Klas maliyetini göster" veya "08:42 rıhtım 3 palamar verildi, rüzgar 22 kt KD" gibi komutları sesli ya da yazılı verebilirsiniz.`,
+      ? `Aktif bağlam (${routeName}): Emniyet "${context.evalBundle.safety.verdictBadgeTr}", hız ${context.evalBundle.optimization.recommendedSpeedKnots} kn, günlük net katkı ${context.evalBundle.optimization.dailyNetOperatingMarginEur.toLocaleString(getActiveIntlLocale('tr'))} €. "Sığacık'tan Samos'a rota aç", "Hızı 24 knot yap", "Klas maliyetini göster" veya "90 saniyelik brifingi oku" komutlarını kullanabilirsiniz.`
+      : `CAELUS Çekirdek hazır. "Sığacık'tan Samos'a rota aç", "İDO EGE gemisini seç", "Klas maliyetini göster" veya "08:42 rıhtım 3 palamar verildi, rüzgar 22 kt KD" gibi komutları sesli ya da yazılı verebilirsiniz.`,
     en: context.evalBundle
       ? `Active context (${routeName}): safety verified, speed ${context.evalBundle.optimization.recommendedSpeedKnots} kn, daily net margin €${context.evalBundle.optimization.dailyNetOperatingMarginEur}. Try "Open route Cesme to Chios", "Set speed to 24 knots", "Show class cost", or "Read 90 second briefing".`
-      : `Dual-brain maritime assistant ready. Say or type "Open route from Sigacik to Samos", "Set speed to 24 knots", or "Read 90 second executive briefing".`,
+      : `CAELUS Core ready. Say or type "Open route from Sigacik to Samos", "Set speed to 24 knots", or "Read 90 second executive briefing".`,
     el: context.evalBundle
       ? `Ενεργή γραμμή ${routeName}: ταχύτητα ${context.evalBundle.optimization.recommendedSpeedKnots} κόμβοι, καθαρό περιθώριο ${context.evalBundle.optimization.dailyNetOperatingMarginEur} €.`
-      : `Ο βοηθός είναι έτοιμος. Δοκιμάστε "Άνοιξε γραμμή Κουσάντασι προς Σάμο" ή "Δείξε κόστος κλάσης".`,
+      : `Ο Πυρήνας CAELUS είναι έτοιμος. Δοκιμάστε "Άνοιξε γραμμή Κουσάντασι προς Σάμο" ή "Δείξε κόστος κλάσης".`,
     fr: context.evalBundle
       ? `Contexte actif (${routeName}) : sécurité vérifiée, vitesse ${context.evalBundle.optimization.recommendedSpeedKnots} nœuds, marge nette ${context.evalBundle.optimization.dailyNetOperatingMarginEur} €. Essayez « Ouvrir la route » ou « Briefing 90 s ».`
-      : `Assistant maritime prêt. Dites ou saisissez une commande de route, vitesse, coût de classe ou journal de passerelle.`,
+      : `Noyau CAELUS prêt. Dites ou saisissez une commande de route, vitesse, coût de classe ou journal de passerelle.`,
   };
 
   return {
     language,
     answerText: fallbackMap[language],
     spokenText: fallbackMap[language],
-    citations: baseCitations.length ? baseCitations : ['Deterministik Çekirdek'],
+    citations: baseCitations.length
+      ? baseCitations
+      : [
+          pickLocaleText(
+            {
+              tr: 'Deterministik Çekirdek',
+              en: 'Deterministic Core',
+              el: 'Ντετερμινιστικός Πυρήνας',
+              fr: 'Noyau Déterministe',
+            },
+            language
+          ),
+        ],
     toolCall,
     actionSummaryTr: null,
     is90sBriefing: false,

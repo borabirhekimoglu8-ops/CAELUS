@@ -1,12 +1,14 @@
+import { getActiveIntlLocale, pickLocaleText } from '../../i18n/activeLocale';
 import type { BaseContext, BoardSection, ScreenGroup } from '../../platform/types';
 import { modelProvenance } from '../../platform/freshness';
 import { BuyCharterNewbuildStudio } from '../../ui/finance/BuyCharterNewbuildStudio';
 import { SpVesselValuation } from '../../ui/finance/SpVesselValuation';
 import { CompoundShockPanel } from '../../ui/finance/CompoundShockPanel';
 import { evaluateBuyCharterNewbuild } from '../../engines/finance/npvIrr';
+import { localizeNpvOption, makeLocalizedScreen } from '../screenLocale';
 
 const nf = (n: number, d = 0) =>
-  n.toLocaleString('tr-TR', { minimumFractionDigits: d, maximumFractionDigits: d });
+  n.toLocaleString(getActiveIntlLocale(), { minimumFractionDigits: d, maximumFractionDigits: d });
 
 function studioBoardSections(ctx: BaseContext): BoardSection[] {
   const now = ctx.now();
@@ -50,24 +52,48 @@ function studioBoardSections(ctx: BaseContext): BoardSection[] {
   });
 
   const best = res.options[res.bestByNpv];
-  // 10 yıllık nakit akışları ve formüllü iskonto (NPV() fonksiyonu yerine 1/(1+r)^t)
+  const bestLabel = localizeNpvOption(res.bestByNpv);
+  // 10-year cash flows with explicit 1/(1+r)^t Excel formulas
   const r = 0.1;
   const years = Array.from({ length: 11 }, (_, t) => t);
   const discBuy = years.map((t) => Number((res.options.buy.cashflows[t] / Math.pow(1 + r, t)).toFixed(2)));
-  const discCharter = years.map((t) => Number((res.options.charter.cashflows[t] / Math.pow(1 + r, t)).toFixed(2)));
+  const discCharter = years.map((t) =>
+    Number((res.options.charter.cashflows[t] / Math.pow(1 + r, t)).toFixed(2))
+  );
 
   return [
     {
       id: 'wave2-npv-studio',
-      titleTr: '10 yıllık Alım vs Kiralama NPV özeti',
-      summaryTr: `İskonto %10 altında en yüksek NPV: ${best.labelTr} (${nf(best.npvEur)} €).`,
+      titleTr: pickLocaleText({
+        tr: '10 yıllık Alım vs Kiralama NPV özeti',
+        en: '10-year Buy vs. Charter NPV summary',
+      }),
+      summaryTr: pickLocaleText({
+        tr: `İskonto %10 altında en yüksek NPV: ${bestLabel} (${nf(best.npvEur)} €).`,
+        en: `Highest NPV at 10% discount rate: ${bestLabel} (${nf(best.npvEur)} €).`,
+      }),
       kpis: [
-        { labelTr: 'İkinci El Alım NPV', valueText: `${nf(res.options.buy.npvEur)} €` },
-        { labelTr: 'Kiralama (TC) NPV', valueText: `${nf(res.options.charter.npvEur)} €` },
-        { labelTr: 'Yeni İnşa NPV', valueText: `${nf(res.options.newbuild.npvEur)} €` },
+        {
+          labelTr: pickLocaleText({ tr: 'İkinci El Alım NPV', en: 'Secondhand Purchase NPV' }),
+          valueText: `${nf(res.options.buy.npvEur)} €`,
+        },
+        {
+          labelTr: pickLocaleText({ tr: 'Kiralama (TC) NPV', en: 'Time Charter (TC) NPV' }),
+          valueText: `${nf(res.options.charter.npvEur)} €`,
+        },
+        {
+          labelTr: pickLocaleText({ tr: 'Yeni İnşa NPV', en: 'Newbuild NPV' }),
+          valueText: `${nf(res.options.newbuild.npvEur)} €`,
+        },
       ],
       table: {
-        headersTr: ['Yıl', 'Alım CF (€)', 'Alım İskontolu (€)', 'Kiralama CF (€)', 'Kiralama İskontolu (€)'],
+        headersTr: [
+          pickLocaleText({ tr: 'Yıl', en: 'Year' }),
+          pickLocaleText({ tr: 'Alım CF (€)', en: 'Buy CF (€)' }),
+          pickLocaleText({ tr: 'Alım İskontolu (€)', en: 'Buy Discounted (€)' }),
+          pickLocaleText({ tr: 'Kiralama CF (€)', en: 'Charter CF (€)' }),
+          pickLocaleText({ tr: 'Kiralama İskontolu (€)', en: 'Charter Discounted (€)' }),
+        ],
         rows: [
           ...years.map((t) => {
             const row = t + 2;
@@ -84,17 +110,27 @@ function studioBoardSections(ctx: BaseContext): BoardSection[] {
             ];
           }),
           [
-            'Toplam / NPV',
+            pickLocaleText({ tr: 'Toplam / NPV', en: 'Total / NPV' }),
             { formula: 'SUM(B2:B12)', result: res.options.buy.totalCashflowEur },
             { formula: 'SUM(C2:C12)', result: Number(discBuy.reduce((a, b) => a + b, 0).toFixed(2)) },
             { formula: 'SUM(D2:D12)', result: res.options.charter.totalCashflowEur },
-            { formula: 'SUM(E2:E12)', result: Number(discCharter.reduce((a, b) => a + b, 0).toFixed(2)) },
+            {
+              formula: 'SUM(E2:E12)',
+              result: Number(discCharter.reduce((a, b) => a + b, 0).toFixed(2)),
+            },
           ],
         ],
         numericColumns: [0, 1, 2, 3, 4],
         columnFormats: { 0: '0', 1: '#,##0', 2: '#,##0.00', 3: '#,##0', 4: '#,##0.00' },
       },
-      provenance: modelProvenance('10 Yıllık Alım / Kiralama / Yeni İnşa Modeli', now, 62),
+      provenance: modelProvenance(
+        pickLocaleText({
+          tr: '10 Yıllık Alım / Kiralama / Yeni İnşa Modeli',
+          en: '10-Year Buy / Charter / Newbuild Model',
+        }),
+        now,
+        62
+      ),
     },
   ];
 }
@@ -104,27 +140,52 @@ export const FINANCE_STUDIO_GROUP: ScreenGroup = {
     {
       moduleId: 'fleet_investment',
       screens: [
-        {
+        makeLocalizedScreen({
           id: 'studio',
-          titleTr: '10 Yıllık Alım / Kiralama / Yeni İnşa (NPV–IRR)',
-          tabLabelTr: 'NPV / IRR',
+          title: {
+            tr: '10 Yıllık Alım / Kiralama / Yeni İnşa (NPV–IRR)',
+            en: '10-Year Buy / Charter / Newbuild Studio (NPV–IRR)',
+            el: '10ετής Αγορά / Ναύλωση / Νεότευκτο (NPV–IRR)',
+            fr: 'Studio Achat / Affrètement / Construction Neuve 10 Ans (VAN–TRI)',
+          },
+          tabLabel: { tr: 'NPV / IRR', en: 'NPV / IRR', el: 'NPV / IRR', fr: 'VAN / TRI' },
           focusRoles: ['executive'],
           component: BuyCharterNewbuildStudio,
-        },
-        {
+        }),
+        makeLocalizedScreen({
           id: 'valuation',
-          titleTr: 'S&P İkinci El Değerleme (Charter-Free / Attached)',
-          tabLabelTr: 'S&P Değerleme',
+          title: {
+            tr: 'S&P İkinci El Değerleme (Charter-Free / Attached)',
+            en: 'S&P Secondhand Valuation (Charter-Free / Attached)',
+            el: 'Αποτίμηση S&P Μεταχειρισμένου (Charter-Free / Attached)',
+            fr: 'Valorisation S&P Occasion (Charter-Free / Attached)',
+          },
+          tabLabel: {
+            tr: 'S&P Değerleme',
+            en: 'S&P Valuation',
+            el: 'Αποτίμηση S&P',
+            fr: 'Valorisation S&P',
+          },
           focusRoles: ['executive'],
           component: SpVesselValuation,
-        },
-        {
+        }),
+        makeLocalizedScreen({
           id: 'shock',
-          titleTr: 'Bileşik Şok, Monte Carlo (P10/P50/P90) ve CII 2026–2035',
-          tabLabelTr: 'Şok ve CII',
+          title: {
+            tr: 'Bileşik Şok, Monte Carlo (P10/P50/P90) ve CII 2026–2035',
+            en: 'Compound Shock, Monte Carlo (P10/P50/P90) & CII 2026–2035',
+            el: 'Σύνθετο Σοκ, Monte Carlo (P10/P50/P90) & CII 2026–2035',
+            fr: 'Choc Composé, Monte Carlo (P10/P50/P90) & CII 2026–2035',
+          },
+          tabLabel: {
+            tr: 'Şok ve CII',
+            en: 'Shock & CII',
+            el: 'Σοκ & CII',
+            fr: 'Chocs & CII',
+          },
           focusRoles: ['executive', 'compliance_class'],
           component: CompoundShockPanel,
-        },
+        }),
       ],
     },
   ],

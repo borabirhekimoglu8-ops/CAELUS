@@ -16,9 +16,9 @@ describe('Yönetici Brifingi, Rol Görünümü, Kurul Paketi ve Veri Odası UI',
       </WithCaelus>
     );
     expect(screen.getByTestId('role-switch')).toBeInTheDocument();
-    fireEvent.click(screen.getByText('Operasyon / Kaptan'));
+    fireEvent.click(screen.getByText('Operations / Master'));
     expect(setRole).toHaveBeenCalledWith('operations_captain' as RoleId);
-    fireEvent.click(screen.getByText('Uyum / Klas'));
+    fireEvent.click(screen.getByText('Compliance / Class'));
     expect(setRole).toHaveBeenCalledWith('compliance_class' as RoleId);
   });
 
@@ -31,7 +31,7 @@ describe('Yönetici Brifingi, Rol Görünümü, Kurul Paketi ve Veri Odası UI',
     );
     expect(screen.getByTestId('morning-briefing')).toBeInTheDocument();
     expect(findForbiddenJargon(container.textContent || '')).toEqual([]);
-    const btns = screen.queryAllByText('Ekranı aç') as HTMLButtonElement[];
+    const btns = screen.queryAllByText('Open screen') as HTMLButtonElement[];
     for (const b of btns) expect(b.disabled).toBe(true);
   });
 
@@ -44,8 +44,8 @@ describe('Yönetici Brifingi, Rol Görünümü, Kurul Paketi ve Veri Odası UI',
       );
       expect(findForbiddenJargon(container.textContent || '')).toEqual([]);
       expect(screen.getAllByTestId('freshness-badge').length).toBeGreaterThanOrEqual(1);
-      fireEvent.click(screen.getAllByText('Hesabı göster')[0]);
-      expect(screen.getByText('Hesabı gizle')).toBeInTheDocument();
+      fireEvent.click(screen.getAllByText('Show calculation')[0]);
+      expect(screen.getByText('Hide calculation')).toBeInTheDocument();
       unmount();
     }
   });

@@ -4,6 +4,7 @@ import {
   type BerthingForceInput,
   type BerthingForceOutput,
 } from '../contracts/physics';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 const AIR_DENSITY_KG_M3 = 1.225;
 const SEAWATER_DENSITY_KG_M3 = 1025;
@@ -95,8 +96,14 @@ export function evaluateBerthingForcesAndTugs(
   }
 
   const advisoryTr = selfBerthingSufficient
-    ? `Kendi İticileri Yeterli: Çevresel yük ${totalEnvironmentalDemandTons} t, mevcut itici kapasitesi ${thrusterAvailableTons} t — Römorkörsüz emniyetli yanaşma yapılabilir.`
-    : `Römorkör Zorunlu: Yanal rüzgâr/akıntı yükü ${totalEnvironmentalDemandTons} t (itici açığı ${netDeficitTons} t) — En az ${requiredTugCount} adet × ${recommendedTugBollardPullTonsEach} ton çekişli (bollard pull) römorkör gereklidir.`;
+    ? pickLocaleText({
+        tr: `Kendi İticileri Yeterli: Çevresel yük ${totalEnvironmentalDemandTons} t, mevcut itici kapasitesi ${thrusterAvailableTons} t — Römorkörsüz emniyetli yanaşma yapılabilir.`,
+        en: `Own Thrusters Sufficient: Environmental load ${totalEnvironmentalDemandTons} t, available thruster capacity ${thrusterAvailableTons} t — Safe unassisted berthing possible.`,
+      })
+    : pickLocaleText({
+        tr: `Römorkör Zorunlu: Yanal rüzgâr/akıntı yükü ${totalEnvironmentalDemandTons} t (itici açığı ${netDeficitTons} t) — En az ${requiredTugCount} adet × ${recommendedTugBollardPullTonsEach} ton çekişli (bollard pull) römorkör gereklidir.`,
+        en: `Tug Assistance Mandatory: Lateral wind/current load ${totalEnvironmentalDemandTons} t (thruster deficit ${netDeficitTons} t) — At least ${requiredTugCount} × ${recommendedTugBollardPullTonsEach} t bollard pull tugs required.`,
+      });
 
   return {
     windLateralForceKn,

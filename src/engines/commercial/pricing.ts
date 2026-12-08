@@ -14,11 +14,12 @@
  * gerçek bir tarife ya da ölçülmüş talep değildir (bkz. PRICING_REFERENCE_NOTE_TR).
  */
 import { clamp, finiteOr, invNormCdf } from './mathUtil';
+import { pickLocaleText } from '../../i18n/activeLocale';
 
 export type TierCount = 3 | 4 | 5;
 
 export const PRICING_REFERENCE_NOTE_TR =
-  'Kademe çarpanları, talep payları ve duyarlılık katsayıları CAELUS referans varsayımıdır; ölçülmüş talep ya da yürürlükteki tarife değildir.';
+  'Tier multipliers, demand shares, and sensitivity factors are CAELUS reference assumptions, not measured demand or active tariffs.';
 
 export interface TierPreset {
   nameTr: string;
@@ -32,24 +33,42 @@ export interface TierPreset {
   fillCeiling: number;
 }
 
+function makeTierPreset(
+  name: { tr: string; en: string },
+  multiplier: number,
+  demandShare: number,
+  sensitivity: number,
+  fillCeiling: number
+): TierPreset {
+  return {
+    get nameTr() {
+      return pickLocaleText(name);
+    },
+    multiplier,
+    demandShare,
+    sensitivity,
+    fillCeiling,
+  };
+}
+
 export const TIER_PRESETS: Readonly<Record<TierCount, readonly TierPreset[]>> = {
   3: [
-    { nameTr: 'Erken rezervasyon', multiplier: 0.8, demandShare: 0.4, sensitivity: 1.2, fillCeiling: 0.35 },
-    { nameTr: 'Standart', multiplier: 1.0, demandShare: 0.4, sensitivity: 1.0, fillCeiling: 0.75 },
-    { nameTr: 'Son dakika', multiplier: 1.3, demandShare: 0.2, sensitivity: 0.7, fillCeiling: 1 },
+    makeTierPreset({ tr: 'Erken rezervasyon', en: 'Early booking' }, 0.8, 0.4, 1.2, 0.35),
+    makeTierPreset({ tr: 'Standart', en: 'Standard' }, 1.0, 0.4, 1.0, 0.75),
+    makeTierPreset({ tr: 'Son dakika', en: 'Last minute' }, 1.3, 0.2, 0.7, 1),
   ],
   4: [
-    { nameTr: 'Erken rezervasyon', multiplier: 0.75, demandShare: 0.3, sensitivity: 1.25, fillCeiling: 0.25 },
-    { nameTr: 'Önceden alınan', multiplier: 0.95, demandShare: 0.32, sensitivity: 1.05, fillCeiling: 0.55 },
-    { nameTr: 'Standart', multiplier: 1.15, demandShare: 0.23, sensitivity: 0.85, fillCeiling: 0.85 },
-    { nameTr: 'Son dakika', multiplier: 1.4, demandShare: 0.15, sensitivity: 0.65, fillCeiling: 1 },
+    makeTierPreset({ tr: 'Erken rezervasyon', en: 'Early booking' }, 0.75, 0.3, 1.25, 0.25),
+    makeTierPreset({ tr: 'Önceden alınan', en: 'Advance purchase' }, 0.95, 0.32, 1.05, 0.55),
+    makeTierPreset({ tr: 'Standart', en: 'Standard' }, 1.15, 0.23, 0.85, 0.85),
+    makeTierPreset({ tr: 'Son dakika', en: 'Last minute' }, 1.4, 0.15, 0.65, 1),
   ],
   5: [
-    { nameTr: 'Çok erken', multiplier: 0.7, demandShare: 0.24, sensitivity: 1.3, fillCeiling: 0.2 },
-    { nameTr: 'Erken rezervasyon', multiplier: 0.85, demandShare: 0.26, sensitivity: 1.15, fillCeiling: 0.45 },
-    { nameTr: 'Standart', multiplier: 1.0, demandShare: 0.22, sensitivity: 1.0, fillCeiling: 0.7 },
-    { nameTr: 'Geç alınan', multiplier: 1.2, demandShare: 0.17, sensitivity: 0.8, fillCeiling: 0.9 },
-    { nameTr: 'Son dakika', multiplier: 1.45, demandShare: 0.11, sensitivity: 0.6, fillCeiling: 1 },
+    makeTierPreset({ tr: 'Çok erken', en: 'Super early' }, 0.7, 0.24, 1.3, 0.2),
+    makeTierPreset({ tr: 'Erken rezervasyon', en: 'Early booking' }, 0.85, 0.26, 1.15, 0.45),
+    makeTierPreset({ tr: 'Standart', en: 'Standard' }, 1.0, 0.22, 1.0, 0.7),
+    makeTierPreset({ tr: 'Geç alınan', en: 'Late booking' }, 1.2, 0.17, 0.8, 0.9),
+    makeTierPreset({ tr: 'Son dakika', en: 'Last minute' }, 1.45, 0.11, 0.6, 1),
   ],
 };
 
@@ -235,9 +254,33 @@ export interface FreightClassSpec {
 
 /** Referans model katsayıları: gerçek navlun tarifesi değildir. */
 export const FREIGHT_CLASSES: readonly FreightClassSpec[] = [
-  { id: 'car', nameTr: 'Otomobil', carEquivalent: 1, deckShare: 0.7, fareFactor: 1 },
-  { id: 'minibus', nameTr: 'Minibüs', carEquivalent: 2, deckShare: 0.12, fareFactor: 1.8 },
-  { id: 'truck', nameTr: 'TIR', carEquivalent: 4, deckShare: 0.18, fareFactor: 3.5 },
+  {
+    id: 'car',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Otomobil', en: 'Passenger car' });
+    },
+    carEquivalent: 1,
+    deckShare: 0.7,
+    fareFactor: 1,
+  },
+  {
+    id: 'minibus',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Minibüs', en: 'Minibus / van' });
+    },
+    carEquivalent: 2,
+    deckShare: 0.12,
+    fareFactor: 1.8,
+  },
+  {
+    id: 'truck',
+    get nameTr() {
+      return pickLocaleText({ tr: 'TIR', en: 'HGV / Truck' });
+    },
+    carEquivalent: 4,
+    deckShare: 0.18,
+    fareFactor: 3.5,
+  },
 ];
 
 /** Otomobil taban navlunu = ortalama yolcu bileti × bu katsayı (referans model). */

@@ -33,7 +33,7 @@ describe('Dalga 2 · Modül 5: AIS Spoofing & GNSS Jamming Kinematik Tespit Moto
     const res = detectAisSpoofing(clean);
 
     expect(res.alerts).toHaveLength(0);
-    expect(res.vessels[0].verdictTr).toBe('Temiz');
+    expect(res.vessels[0].verdictTr).toBe('Clean');
     expect(res.vessels[0].riskScore).toBe(0);
   });
 
@@ -84,7 +84,7 @@ describe('Dalga 2 · Modül 5: AIS Spoofing & GNSS Jamming Kinematik Tespit Moto
     const res = detectAisSpoofing(fixes, { landMask });
     expect(res.alerts.some((a) => a.rule === 'POSITION_ON_LAND')).toBe(true);
     expect(res.alerts.some((a) => a.rule === 'IMPOSSIBLE_SPEED')).toBe(true);
-    expect(res.vessels[0].verdictTr).toBe('Sahte İz (Spoofing)');
+    expect(res.vessels[0].verdictTr).toBe('Spoofed Track');
   });
 
   it('Kåsa çember uydurma ile dairesel sahte GNSS izini (CIRCULAR_SPOOF_PATTERN) yakalar', () => {
@@ -105,7 +105,7 @@ describe('Dalga 2 · Modül 5: AIS Spoofing & GNSS Jamming Kinematik Tespit Moto
     }
     const res = detectAisSpoofing(circleFixes);
     expect(res.alerts.some((a) => a.rule === 'CIRCULAR_SPOOF_PATTERN')).toBe(true);
-    expect(res.vessels[0].verdictTr).toBe('Sahte İz (Spoofing)');
+    expect(res.vessels[0].verdictTr).toBe('Spoofed Track');
   });
 
   it('zamanda örtüşen iki ayrık iz yayınlayan MMSI klonlamasını ve çoklu gemi yakınsamasını tespit eder', () => {

@@ -21,20 +21,20 @@ export interface Photo3DEngineDescriptor {
 export const PHOTO_TO_3D_ENGINES: readonly Photo3DEngineDescriptor[] = [
   {
     id: 'trellis2',
-    titleTr: 'TRELLIS.2 (Birincil Üretim Motoru)',
-    roleTr: 'Yüksek ayrıntılı üstyapı ve katamaran gövde topolojisi',
+    titleTr: 'TRELLIS.2 (Primary Generation Engine)',
+    roleTr: 'High-detail superstructure and catamaran hull topology',
     defaultLocalEndpoint: 'http://127.0.0.1:7860/api/generate_glb',
   },
   {
     id: 'hunyuan3d2',
-    titleTr: 'Hunyuan3D-2 (Fiziksel Tabanlı Doku)',
-    roleTr: 'Metalik/mat boya ve cam yansımalı dokulu model üretimi',
+    titleTr: 'Hunyuan3D-2 (Physically Based Textures)',
+    roleTr: 'Textured model synthesis with metallic/matte paint and glass reflections',
     defaultLocalEndpoint: 'http://127.0.0.1:7861/generate',
   },
   {
     id: 'triposr',
-    titleTr: 'TripoSR (8 GB Ekran Kartı Hızlı Önizleme)',
-    roleTr: 'Düşük bellek bütçeli yerel iş istasyonlarında saniyeler içinde üretim',
+    titleTr: 'TripoSR (8 GB GPU Fast Preview)',
+    roleTr: 'Sub-minute generation on low-memory local workstations',
     defaultLocalEndpoint: 'http://127.0.0.1:7862/run',
   },
 ];
@@ -61,7 +61,7 @@ export async function compressGlbWithGltfpack(
           const wasmMod = await import('gltfpack/library.wasm?url');
           const res = await fetch(wasmMod.default);
           if (!res.ok) {
-            throw new Error(`gltfpack WASM yüklenemedi (${res.status})`);
+            throw new Error(`Failed to load gltfpack WASM (${res.status})`);
           }
           await Promise.resolve(gltfpackMod.init(await res.arrayBuffer()));
         } catch (err) {
@@ -81,7 +81,7 @@ export async function compressGlbWithGltfpack(
       const clean = p.replace(/^\/+/, '');
       const hit = vfs.get(clean) || vfs.get(p);
       if (!hit) {
-        throw new Error(`Sanal dosya bulunamadı: ${p}`);
+        throw new Error(`Virtual file not found: ${p}`);
       }
       return hit;
     },
@@ -95,7 +95,7 @@ export async function compressGlbWithGltfpack(
   const log = await gltfpackMod.pack(args, iface);
   const packed = vfs.get('ship_out.glb');
   if (!packed || packed.byteLength === 0) {
-    throw new Error('gltfpack çıktı üretmedi.');
+    throw new Error('gltfpack produced no output.');
   }
   return { packedGlb: packed, log: String(log || '') };
 }

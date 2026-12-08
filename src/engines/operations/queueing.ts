@@ -9,6 +9,8 @@
  *   P(W > t) = C · exp(−(c·μ − λ) · t)
  */
 
+import { pickLocaleText } from '../../i18n/activeLocale';
+
 export interface MmcResult {
   lambdaPerMin: number;
   muPerMin: number;
@@ -221,13 +223,25 @@ export function computePassengerQueue(input: PassengerQueueInput): PassengerQueu
     };
   };
 
-  const passport = build('passport', 'Pasaport kontrolü', lambdaPass, passportSec, input.passportDesks);
-  const visa = build('visa', 'Kapıda vize', lambdaVisa, input.visaServiceSec, input.visaDesks);
+  const passport = build(
+    'passport',
+    pickLocaleText({ tr: 'Pasaport kontrolü', en: 'Passport control' }),
+    lambdaPass,
+    passportSec,
+    input.passportDesks
+  );
+  const visa = build(
+    'visa',
+    pickLocaleText({ tr: 'Kapıda vize', en: 'Visa on arrival' }),
+    lambdaVisa,
+    input.visaServiceSec,
+    input.visaDesks
+  );
 
   const delayOf = (s: StationResult): number =>
     !s.active ? 0 : s.mmc.stable ? s.mmc.wqMin : s.clearAfterWindowMin;
 
-  // Beklenen gecikme: pasaport gecikmesi + (vize payı × vize gecikmesi)
+  // Expected delay: passport delay + (visa share × visa delay)
   const queueDelayMin = delayOf(passport) + visaShare * delayOf(visa);
   const anyUnstable = (passport.active && !passport.mmc.stable) || (visa.active && !visa.mmc.stable);
   return {
@@ -237,7 +251,13 @@ export function computePassengerQueue(input: PassengerQueueInput): PassengerQueu
     anyUnstable,
     queueDelayMin,
     delayBasisTr: anyUnstable
-      ? 'Kuyruk kararsız (ρ ≥ 1): ortalama bekleme tanımsız; birikme (akışkan model) ile boşalma süresi kullanıldı.'
-      : 'Kuyruk kararlı (ρ < 1): Erlang C ortalama bekleme süresi (Wq) kullanıldı.',
+      ? pickLocaleText({
+          tr: 'Kuyruk kararsız (ρ ≥ 1): ortalama bekleme tanımsız; birikme (akışkan model) ile boşalma süresi kullanıldı.',
+          en: 'Queue unstable (ρ ≥ 1): mean wait undefined; fluid-model backlog clearance time used.',
+        })
+      : pickLocaleText({
+          tr: 'Kuyruk kararlı (ρ < 1): Erlang C ortalama bekleme süresi (Wq) kullanıldı.',
+          en: 'Queue stable (ρ < 1): Erlang C mean wait time (Wq) used.',
+        }),
   };
 }

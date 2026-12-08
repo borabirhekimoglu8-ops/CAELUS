@@ -2,6 +2,7 @@
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import { rankSemanticDocumentsOffline } from '../ai/localBrowserFallback';
+import { getActiveIntlLocale, pickLocaleText } from '../i18n/activeLocale';
 
 export interface SafetyClauseResult {
   id: string;
@@ -14,7 +15,13 @@ export interface SafetyClauseResult {
 export interface SafetyProofReport {
   status?: 'UNCONFIGURED_NO_VESSEL' | 'OK';
   overallSafe: boolean;
-  verdictBadgeTr: 'Tam Emniyetli' | 'Hız Düşümü Önerilir' | 'Emniyet Sınırı Aşıldı';
+  verdictBadgeTr:
+    | 'Fully Safe'
+    | 'Speed Reduction Advised'
+    | 'Safety Limit Exceeded'
+    | 'Tam Emniyetli'
+    | 'Hız Düşümü Önerilir'
+    | 'Emniyet Sınırı Aşıldı';
   squatMeters: number;
   effectiveUkcMeters: number;
   requiredMinUkcMeters: number;
@@ -41,7 +48,15 @@ export interface SpeedCostOptimumReport {
 
 export interface ImpactGraphNodeEffect {
   nodeNameTr: string;
-  categoryTr: 'Hava & Deniz' | 'Gümrük & Liman' | 'Yakıt & Emisyon' | 'Gelir & Doluluk';
+  categoryTr:
+    | 'Weather & Sea'
+    | 'Customs & Port'
+    | 'Fuel & Emissions'
+    | 'Revenue & Load'
+    | 'Hava & Deniz'
+    | 'Gümrük & Liman'
+    | 'Yakıt & Emisyon'
+    | 'Gelir & Doluluk';
   deltaSummaryTr: string;
   severity: 'low' | 'medium' | 'high';
 }
@@ -108,7 +123,10 @@ export async function proveMaritimeSafetyRules(
     return {
       status: 'UNCONFIGURED_NO_VESSEL',
       overallSafe: false,
-      verdictBadgeTr: 'Emniyet Sınırı Aşıldı',
+      verdictBadgeTr: pickLocaleText({
+        tr: 'Emniyet Sınırı Aşıldı',
+        en: 'Safety Limit Exceeded',
+      } as const),
       squatMeters: 0,
       effectiveUkcMeters: 0,
       requiredMinUkcMeters: 0,
@@ -116,14 +134,19 @@ export async function proveMaritimeSafetyRules(
       clauses: [
         {
           id: 'vessel_unconfigured',
-          titleTr: 'Gemi Seçimi Zorunluluğu',
+          titleTr: pickLocaleText({ tr: 'Gemi Seçimi Zorunluluğu', en: 'Vessel Selection Required' }),
           passed: false,
-          measuredTextTr: 'Gemi seçilmedi',
-          thresholdTextTr: 'IMO sicilli gemi gerekli',
+          measuredTextTr: pickLocaleText({ tr: 'Gemi seçilmedi', en: 'No vessel selected' }),
+          thresholdTextTr: pickLocaleText({
+            tr: 'IMO sicilli gemi gerekli',
+            en: 'IMO-registered vessel required',
+          }),
         },
       ],
-      executiveSummaryTr:
-        'Gemi seçilmediği için karina altı açıklık ve çökme hesabı kilitlendi; lütfen IMO sicilli bir gemi seçin.',
+      executiveSummaryTr: pickLocaleText({
+        tr: 'Gemi seçilmediği için karina altı açıklık ve çökme hesabı kilitlendi; lütfen IMO sicilli bir gemi seçin.',
+        en: 'Under-keel clearance and squat calculations are locked because no vessel is selected; please choose an IMO-registered vessel.',
+      }),
     };
   }
   const draft = vessel.draftMeters;
@@ -155,47 +178,95 @@ export async function proveMaritimeSafetyRules(
   const waveOk = waveHeightMeters <= maxWaveLimitMeters;
   const customsOk = route.origin.customs24h && route.destination.customs24h;
 
+  const minBerthLoa = Math.min(route.origin.maxLoaMeters, route.destination.maxLoaMeters).toFixed(0);
   const clauses: SafetyClauseResult[] = [
     {
       id: 'ukc_clearance',
-      titleTr: 'Karina Altı Emniyet Payı (Çökme Dahil)',
+      titleTr: pickLocaleText({
+        tr: 'Karina Altı Emniyet Payı (Çökme Dahil)',
+        en: 'Under-Keel Clearance Margin (Squat Included)',
+      }),
       passed: ukcOk,
-      measuredTextTr: `${effectiveUkcMeters.toFixed(2)} m net açıklık`,
-      thresholdTextTr: `En az ${requiredMinUkcMeters.toFixed(2)} m gerekli`,
+      measuredTextTr: pickLocaleText({
+        tr: `${effectiveUkcMeters.toFixed(2)} m net açıklık`,
+        en: `${effectiveUkcMeters.toFixed(2)} m net clearance`,
+      }),
+      thresholdTextTr: pickLocaleText({
+        tr: `En az ${requiredMinUkcMeters.toFixed(2)} m gerekli`,
+        en: `Minimum ${requiredMinUkcMeters.toFixed(2)} m required`,
+      }),
     },
     {
       id: 'berth_loa',
-      titleTr: 'Kalkış ve Varış İskele Boy Uygunluğu',
+      titleTr: pickLocaleText({
+        tr: 'Kalkış ve Varış İskele Boy Uygunluğu',
+        en: 'Departure & Arrival Berth LOA Fit',
+      }),
       passed: originLoaOk && destLoaOk,
-      measuredTextTr: `Gemi boyu ${loa.toFixed(1)} m`,
-      thresholdTextTr: `İskele sınırı ${ Math.min(route.origin.maxLoaMeters, route.destination.maxLoaMeters).toFixed(0) } m`,
+      measuredTextTr: pickLocaleText({
+        tr: `Gemi boyu ${loa.toFixed(1)} m`,
+        en: `Vessel LOA ${loa.toFixed(1)} m`,
+      }),
+      thresholdTextTr: pickLocaleText({
+        tr: `İskele sınırı ${minBerthLoa} m`,
+        en: `Berth limit ${minBerthLoa} m`,
+      }),
     },
     {
       id: 'solas_wave_envelope',
-      titleTr: 'Yüksek Hızlı Tekne Dalga Yüksekliği Sınırı',
+      titleTr: pickLocaleText({
+        tr: 'Yüksek Hızlı Tekne Dalga Yüksekliği Sınırı',
+        en: 'High-Speed Craft Wave Height Envelope',
+      }),
       passed: waveOk,
-      measuredTextTr: `Anlık dalga ${waveHeightMeters.toFixed(2)} m`,
-      thresholdTextTr: `Azami emniyet sınırı ${maxWaveLimitMeters.toFixed(1)} m`,
+      measuredTextTr: pickLocaleText({
+        tr: `Anlık dalga ${waveHeightMeters.toFixed(2)} m`,
+        en: `Current wave ${waveHeightMeters.toFixed(2)} m`,
+      }),
+      thresholdTextTr: pickLocaleText({
+        tr: `Azami emniyet sınırı ${maxWaveLimitMeters.toFixed(1)} m`,
+        en: `Maximum safe limit ${maxWaveLimitMeters.toFixed(1)} m`,
+      }),
     },
     {
       id: 'border_customs_gate',
-      titleTr: 'Deniz Hudut Kapısı ve Gümrük Rejimi',
+      titleTr: pickLocaleText({
+        tr: 'Deniz Hudut Kapısı ve Gümrük Rejimi',
+        en: 'Maritime Border Gate & Customs Regime',
+      }),
       passed: customsOk,
-      measuredTextTr: customsOk ? 'Her iki limanda 24 saat gümrük aktif' : 'Gündüz kısıtlı hudut kapısı',
-      thresholdTextTr: 'Kesintisiz sınır geçiş yetkisi',
+      measuredTextTr: customsOk
+        ? pickLocaleText({
+            tr: 'Her iki limanda 24 saat gümrük aktif',
+            en: '24h customs active at both ports',
+          })
+        : pickLocaleText({
+            tr: 'Gündüz kısıtlı hudut kapısı',
+            en: 'Daylight-restricted border gate',
+          }),
+      thresholdTextTr: pickLocaleText({
+        tr: 'Kesintisiz sınır geçiş yetkisi',
+        en: 'Continuous border clearance authority',
+      }),
     },
   ];
 
   const hardSafe = ukcOk && originLoaOk && destLoaOk && waveOk;
   const verdictBadgeTr: SafetyProofReport['verdictBadgeTr'] = !hardSafe
-    ? 'Emniyet Sınırı Aşıldı'
+    ? pickLocaleText({ tr: 'Emniyet Sınırı Aşıldı', en: 'Safety Limit Exceeded' } as const)
     : !customsOk || effectiveUkcMeters < requiredMinUkcMeters + 0.6
-      ? 'Hız Düşümü Önerilir'
-      : 'Tam Emniyetli';
+      ? pickLocaleText({ tr: 'Hız Düşümü Önerilir', en: 'Speed Reduction Advised' } as const)
+      : pickLocaleText({ tr: 'Tam Emniyetli', en: 'Fully Safe' } as const);
 
   const executiveSummaryTr = hardSafe
-    ? `${route.origin.name} – ${route.destination.name} hattında ${effectiveUkcMeters.toFixed(2)} m net karina altı açıklık ve iskele boy sınırları tam emniyetlidir.`
-    : `Dikkat: Seçilen gemi için karina altı derinlik veya dalga yüksekliği sınırı aşılmaktadır; hız düşümü veya alternatif gemi seçimi gerekir.`;
+    ? pickLocaleText({
+        tr: `${route.origin.name} – ${route.destination.name} hattında ${effectiveUkcMeters.toFixed(2)} m net karina altı açıklık ve iskele boy sınırları tam emniyetlidir.`,
+        en: `On the ${route.origin.name} – ${route.destination.name} corridor, ${effectiveUkcMeters.toFixed(2)} m net UKC and berth LOA limits are fully within safety margins.`,
+      })
+    : pickLocaleText({
+        tr: 'Dikkat: Seçilen gemi için karina altı derinlik veya dalga yüksekliği sınırı aşılmaktadır; hız düşümü veya alternatif gemi seçimi gerekir.',
+        en: 'Attention: Under-keel clearance or wave height limit is exceeded for the selected vessel; speed reduction or an alternative vessel is required.',
+      });
 
   return {
     status: 'OK',
@@ -295,7 +366,7 @@ export async function optimizeSpeedAndScheduleHighs(
   const maxFeasibleTrips = Math.max(1, Math.min(5, Math.floor(15.5 / Math.max(0.8, roundTripHours))));
 
   let optimalTrips = netContributionPerRoundTrip > 0 ? Math.min(3, maxFeasibleTrips) : 1;
-  let solverStatus = 'Deterministik Optimum';
+  let solverStatus = pickLocaleText({ tr: 'Deterministik Optimum', en: 'Deterministic Optimum' });
 
   // Gerçek HiGHS çözücüsü üzerinden tam sayılı doğrusal programlama modeli
   const highs = await getHighsInstance();
@@ -319,7 +390,10 @@ export async function optimizeSpeedAndScheduleHighs(
       const sol = highs.solve(lpModel);
       if (sol?.Status === 'Optimal' && sol?.Columns?.trips?.Primal) {
         optimalTrips = Math.max(1, Math.round(sol.Columns.trips.Primal));
-        solverStatus = 'Tam Sayılı Doğrusal Optimum';
+        solverStatus = pickLocaleText({
+          tr: 'Tam Sayılı Doğrusal Optimum',
+          en: 'Mixed-Integer Linear Optimum',
+        });
       }
     } catch {
       // Güvenli deterministik yedek
@@ -367,10 +441,22 @@ export function evaluateOntologyImpactGraph(
   opt: SpeedCostOptimumReport
 ): OntologyImpactReport {
   const scenarioLabels: Record<QuadCoreEvaluationInput['shockScenario'], string> = {
-    nominal: 'Standart Ege İşletme Koşulları',
-    meltem_surge: 'Sert Meltem / Poyraz Dalga Şoku (+2 Bft)',
-    bunker_spike: 'Deniz Yakıtı Fiyat Artışı (+%15)',
-    border_queue: 'Yüksek Sezon Pasaport ve Biyometrik Kuyruk (+18 dk)',
+    nominal: pickLocaleText({
+      tr: 'Standart Ege İşletme Koşulları',
+      en: 'Standard Maritime Operating Conditions',
+    }),
+    meltem_surge: pickLocaleText({
+      tr: 'Sert Meltem / Poyraz Dalga Şoku (+2 Bft)',
+      en: 'Strong Meltemi / Head-Sea Surge (+2 Bft)',
+    }),
+    bunker_spike: pickLocaleText({
+      tr: 'Deniz Yakıtı Fiyat Artışı (+%15)',
+      en: 'Marine Bunker Price Spike (+15%)',
+    }),
+    border_queue: pickLocaleText({
+      tr: 'Yüksek Sezon Pasaport ve Biyometrik Kuyruk (+18 dk)',
+      en: 'Peak-Season Passport & Biometric Queue (+18 min)',
+    }),
   };
 
   let turnaroundDelta = 0;
@@ -382,15 +468,26 @@ export function evaluateOntologyImpactGraph(
     marginDelta = -Math.round(opt.dailyFuelCostEur * 0.11);
     effects.push(
       {
-        nodeNameTr: `${input.route.waypointsUsed[0]?.labelTr || 'Açık Deniz Geçidi'}`,
-        categoryTr: 'Hava & Deniz',
-        deltaSummaryTr: 'Baş-omuzluk dalga direnci nedeniyle seyir süresi +6 dk uzar.',
+        nodeNameTr:
+          input.route.waypointsUsed[0]?.labelTr ||
+          pickLocaleText({ tr: 'Açık Deniz Geçidi', en: 'Open Sea Waypoint' }),
+        categoryTr: pickLocaleText({ tr: 'Hava & Deniz', en: 'Weather & Sea' } as const),
+        deltaSummaryTr: pickLocaleText({
+          tr: 'Baş-omuzluk dalga direnci nedeniyle seyir süresi +6 dk uzar.',
+          en: 'Passage duration increases by +6 min due to bow-quartering wave resistance.',
+        }),
         severity: 'medium',
       },
       {
-        nodeNameTr: `${input.route.destination.name} Manevra Havuzu`,
-        categoryTr: 'Gümrük & Liman',
-        deltaSummaryTr: 'Rüzgâr altı yanaşma emniyeti için liman dönüşü +9 dk artar.',
+        nodeNameTr: pickLocaleText({
+          tr: `${input.route.destination.name} Manevra Havuzu`,
+          en: `${input.route.destination.name} Turning Basin`,
+        }),
+        categoryTr: pickLocaleText({ tr: 'Gümrük & Liman', en: 'Customs & Port' } as const),
+        deltaSummaryTr: pickLocaleText({
+          tr: 'Rüzgâr altı yanaşma emniyeti için liman dönüşü +9 dk artar.',
+          en: 'Port turnaround increases by +9 min for safe leeward berthing.',
+        }),
         severity: 'medium',
       }
     );
@@ -399,15 +496,27 @@ export function evaluateOntologyImpactGraph(
     marginDelta = -Math.round(opt.dailyFuelCostEur * 0.13);
     effects.push(
       {
-        nodeNameTr: 'Ekonomik Seyir Hız Kademesi',
-        categoryTr: 'Yakıt & Emisyon',
-        deltaSummaryTr: `Hız ${opt.recommendedSpeedKnots} deniz miline çekilerek yakıt artışı dengelenir.`,
+        nodeNameTr: pickLocaleText({
+          tr: 'Ekonomik Seyir Hız Kademesi',
+          en: 'Economic Service Speed Step',
+        }),
+        categoryTr: pickLocaleText({ tr: 'Yakıt & Emisyon', en: 'Fuel & Emissions' } as const),
+        deltaSummaryTr: pickLocaleText({
+          tr: `Hız ${opt.recommendedSpeedKnots} deniz miline çekilerek yakıt artışı dengelenir.`,
+          en: `Speed adjusted to ${opt.recommendedSpeedKnots} kn to offset bunker cost increase.`,
+        }),
         severity: 'high',
       },
       {
-        nodeNameTr: 'Günlük Net İşletme Kârı',
-        categoryTr: 'Gelir & Doluluk',
-        deltaSummaryTr: `Yakıt şoku günlük marjda ${marginDelta.toLocaleString('tr-TR')} € etki yaratır.`,
+        nodeNameTr: pickLocaleText({
+          tr: 'Günlük Net İşletme Kârı',
+          en: 'Daily Net Operating Margin',
+        }),
+        categoryTr: pickLocaleText({ tr: 'Gelir & Doluluk', en: 'Revenue & Load' } as const),
+        deltaSummaryTr: pickLocaleText({
+          tr: `Yakıt şoku günlük marjda ${marginDelta.toLocaleString(getActiveIntlLocale())} € etki yaratır.`,
+          en: `Fuel shock impacts daily operating margin by ${marginDelta.toLocaleString(getActiveIntlLocale())} €.`,
+        }),
         severity: 'medium',
       }
     );
@@ -416,15 +525,27 @@ export function evaluateOntologyImpactGraph(
     marginDelta = -420;
     effects.push(
       {
-        nodeNameTr: `${input.route.destination.name} Pasaport Kontrol Noktası`,
-        categoryTr: 'Gümrük & Liman',
-        deltaSummaryTr: 'Kapıda vize ve biyometrik kayıt kuyruğu gemi dönüşünü +18 dk uzatır.',
+        nodeNameTr: pickLocaleText({
+          tr: `${input.route.destination.name} Pasaport Kontrol Noktası`,
+          en: `${input.route.destination.name} Passport Control Gate`,
+        }),
+        categoryTr: pickLocaleText({ tr: 'Gümrük & Liman', en: 'Customs & Port' } as const),
+        deltaSummaryTr: pickLocaleText({
+          tr: 'Kapıda vize ve biyometrik kayıt kuyruğu gemi dönüşünü +18 dk uzatır.',
+          en: 'Visa-on-arrival and biometric clearance queue extends turnaround by +18 min.',
+        }),
         severity: 'high',
       },
       {
-        nodeNameTr: 'Acente Ön Kayıt ve Hızlı Geçiş Kanalı',
-        categoryTr: 'Gelir & Doluluk',
-        deltaSummaryTr: 'B2B acente ön manifestosu ile gecikmenin %45 oranında eritilmesi önerilir.',
+        nodeNameTr: pickLocaleText({
+          tr: 'Acente Ön Kayıt ve Hızlı Geçiş Kanalı',
+          en: 'Agency Pre-Clearance & Fast-Track Lane',
+        }),
+        categoryTr: pickLocaleText({ tr: 'Gelir & Doluluk', en: 'Revenue & Load' } as const),
+        deltaSummaryTr: pickLocaleText({
+          tr: 'B2B acente ön manifestosu ile gecikmenin %45 oranında eritilmesi önerilir.',
+          en: 'B2B agency pre-manifest submission recommended to absorb 45% of gate delay.',
+        }),
         severity: 'medium',
       }
     );
@@ -432,14 +553,23 @@ export function evaluateOntologyImpactGraph(
     effects.push(
       {
         nodeNameTr: `${input.route.origin.name} → ${input.route.destination.name}`,
-        categoryTr: 'Hava & Deniz',
-        deltaSummaryTr: `Planlanan ${opt.oneWayDurationMinutes} dk tek yön süresiyle tam zamanında tarife uyumu.`,
+        categoryTr: pickLocaleText({ tr: 'Hava & Deniz', en: 'Weather & Sea' } as const),
+        deltaSummaryTr: pickLocaleText({
+          tr: `Planlanan ${opt.oneWayDurationMinutes} dk tek yön süresiyle tam zamanında tarife uyumu.`,
+          en: `On-time schedule adherence with planned ${opt.oneWayDurationMinutes} min one-way transit.`,
+        }),
         severity: 'low',
       },
       {
-        nodeNameTr: 'Karbon ve Klas Uyum Halkası',
-        categoryTr: 'Yakıt & Emisyon',
-        deltaSummaryTr: `Günlük emisyon karşılığı (${opt.dailyEtsCarbonCostEur} €) bilet gelirleriyle tam karşılanır.`,
+        nodeNameTr: pickLocaleText({
+          tr: 'Karbon ve Klas Uyum Halkası',
+          en: 'Carbon & Class Compliance Loop',
+        }),
+        categoryTr: pickLocaleText({ tr: 'Yakıt & Emisyon', en: 'Fuel & Emissions' } as const),
+        deltaSummaryTr: pickLocaleText({
+          tr: `Günlük emisyon karşılığı (${opt.dailyEtsCarbonCostEur} €) bilet gelirleriyle tam karşılanır.`,
+          en: `Daily emissions allowance (${opt.dailyEtsCarbonCostEur} €) is fully covered by ticket revenues.`,
+        }),
         severity: 'low',
       }
     );

@@ -19,6 +19,7 @@
  */
 import { clamp, finiteOr } from './mathUtil';
 import type { SegmentRow } from './segments';
+import { pickLocaleText } from '../../i18n/activeLocale';
 
 export type OnboardItemId = 'duty_free' | 'cafe' | 'vip_lounge' | 'fast_track';
 
@@ -32,37 +33,45 @@ export interface OnboardItemSpec {
   defaults: { penetrationPct: number; basketEur: number; grossMarginPct: number };
 }
 
-export const ONBOARD_ASSUMPTION_LABEL_TR = 'Varsayım — kendi verinizle değiştirin';
+export const ONBOARD_ASSUMPTION_LABEL_TR = 'Assumption — replace with your own data';
 export const ONBOARD_ASSUMPTION_NOTE_TR =
-  'Penetrasyon, sepet, marj, esneklik ve alan sınırları CAELUS varsayımıdır; ölçülmüş satış verisi değildir.';
-/** Satış kanalları modelinin (6 kanal) kullandığı mevcut yolcu başı yan gelir varsayımı (€). */
+  'Penetration, basket, margin, elasticity, and space limits are CAELUS assumptions, not measured sales data.';
+/** Existing ancillary revenue per passenger assumption (€) used in the 6-channel model. */
 export const EXISTING_MODEL_ANCILLARY_PER_PAX_EUR = 3.4;
 
 export const ONBOARD_ITEMS: readonly OnboardItemSpec[] = [
   {
     id: 'duty_free',
-    nameTr: 'Duty-free (gümrüksüz satış)',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Duty-free (gümrüksüz satış)', en: 'Duty-free retail' });
+    },
     maxPenetrationPct: 35,
     elasticity: 1.3,
     defaults: { penetrationPct: 18, basketEur: 22, grossMarginPct: 35 },
   },
   {
     id: 'cafe',
-    nameTr: 'Kafe / büfe',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Kafe / büfe', en: 'Cafe / snack bar' });
+    },
     maxPenetrationPct: 70,
     elasticity: 0.8,
     defaults: { penetrationPct: 45, basketEur: 6, grossMarginPct: 55 },
   },
   {
     id: 'vip_lounge',
-    nameTr: 'VIP salon',
+    get nameTr() {
+      return pickLocaleText({ tr: 'VIP salon', en: 'VIP lounge' });
+    },
     maxPenetrationPct: 5,
     elasticity: 0.5,
     defaults: { penetrationPct: 3, basketEur: 25, grossMarginPct: 70 },
   },
   {
     id: 'fast_track',
-    nameTr: 'Fast-track (hızlı geçiş)',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Fast-track (hızlı geçiş)', en: 'Fast-track boarding' });
+    },
     maxPenetrationPct: 12,
     elasticity: 0.7,
     defaults: { penetrationPct: 6, basketEur: 8, grossMarginPct: 85 },

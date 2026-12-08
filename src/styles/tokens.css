@@ -34,50 +34,52 @@
 
 :root {
   /* ==========================================================================
-     CAELUS OS — Synchronized Deep Maritime Obsidian Palette (OKLCH, WCAG AAA)
+     CAELUS OS v6 — Official Sharp 0px Aerospace / Maritime Palette (WCAG AAA)
+     Palantir x Anduril x SpaceX x NATO DIANA Discipline
      ========================================================================== */
 
-  /* Base Abyssal Canvas & Unified Chrome Surfaces */
-  --caelus-canvas: #070D19;
-  --caelus-canvas-oklch: oklch(0.16 0.025 255);
-  --caelus-canvas-gradient: radial-gradient(ellipse 80% 70% at 50% 35%, #0B1528 0%, #070D19 58%, #060B14 100%);
-  --caelus-rail-bg: #091121;
-  --caelus-header-bg: #091121;
+  /* Base Pure Black Canvas & Unified Chrome Surfaces */
+  --caelus-canvas: #000000;
+  --caelus-canvas-oklch: oklch(0 0 0);
+  --caelus-canvas-gradient: none;
+  --caelus-rail-bg: #050505;
+  --caelus-header-bg: #000000;
 
-  /* Translucent Frosted Navy Surfaces & Solid Fallback */
-  --caelus-surface: rgba(15, 25, 45, 0.72);
-  --caelus-surface-solid: #0F192D;
-  --caelus-surface-muted: rgba(20, 33, 58, 0.65);
-  --caelus-surface-hover: rgba(30, 46, 78, 0.82);
+  /* Crisp Sharp 0px Surfaces (Zero Neon Glow / Zero Pill Blur) */
+  --caelus-surface: #0A0D12;
+  --caelus-surface-solid: #0A0D12;
+  --caelus-surface-muted: #11161F;
+  --caelus-surface-hover: #1A2230;
 
-  /* Luminous Hairline Borders */
-  --caelus-border-subtle: rgba(148, 179, 214, 0.14);
-  --caelus-border-strong: rgba(148, 179, 214, 0.28);
+  /* 1px Hairline Borders */
+  --caelus-border-subtle: #222222;
+  --caelus-border-strong: #3E4656;
 
-  /* Synchronized Deep Navy & Iridescent Cyan-Indigo Accents */
-  --caelus-indigo-950: #091121;
-  --caelus-indigo-900: #1E3A5F;
-  --caelus-indigo-800: #3730A3;
-  --caelus-indigo-tint: rgba(56, 189, 248, 0.12);
-  --caelus-indigo-border: rgba(56, 189, 248, 0.35);
+  /* NATO Maritime Navy (#00205B) & High-Contrast Monochrome Accents */
+  --caelus-nato-navy: #00205B;
+  --caelus-indigo-950: #000000;
+  --caelus-indigo-900: #00205B;
+  --caelus-indigo-800: #0C357A;
+  --caelus-indigo-tint: rgba(0, 32, 91, 0.36);
+  --caelus-indigo-border: #3B82F6;
 
-  --caelus-ink-primary: #F1F5F9;
-  --caelus-ink-secondary: #CBD5E1;
-  --caelus-ink-muted: #94A3B8;
-  --caelus-accent-cyan: #38BDF8;
-  --caelus-accent-indigo: #6366F1;
-  --caelus-accent-navy: #38BDF8;
-  --caelus-accent-gradient: linear-gradient(135deg, #38BDF8 0%, #6366F1 100%);
-  --caelus-accent-btn-gradient: linear-gradient(135deg, #075985 0%, #3730A3 100%);
+  --caelus-ink-primary: #FFFFFF;
+  --caelus-ink-secondary: #D4D8DF;
+  --caelus-ink-muted: #9BA3B0;
+  --caelus-accent-cyan: #60A5FA;
+  --caelus-accent-indigo: #00205B;
+  --caelus-accent-navy: #60A5FA;
+  --caelus-accent-gradient: linear-gradient(90deg, #00205B 0%, #1D4ED8 100%);
+  --caelus-accent-btn-gradient: #00205B;
 
-  /* Holographic Watermark Palette Tokens */
-  --caelus-holo-c1: #E2E8F0;
-  --caelus-holo-c2: #38BDF8;
-  --caelus-holo-c3: #6366F1;
-  --caelus-holo-c4: #818CF8;
-  --caelus-holo-opacity: 0.12;
+  /* Subtle Architectural Emblem Watermark Tokens */
+  --caelus-holo-c1: #FFFFFF;
+  --caelus-holo-c2: #C0A16B;
+  --caelus-holo-c3: #1D70BE;
+  --caelus-holo-c4: #64748B;
+  --caelus-holo-opacity: 0.05;
 
-  /* Semantic Operational Status Tokens (WCAG AAA on Dark Navy) */
+  /* Semantic Operational Status Tokens (WCAG AAA on Pure Black / #0A0D12) */
   --caelus-status-cleared-fg: #34D399;
   --caelus-status-cleared-bg: rgba(16, 185, 129, 0.14);
   --caelus-status-advisory-fg: #FBBF24;
@@ -85,13 +87,13 @@
   --caelus-status-halt-fg: #F87171;
   --caelus-status-halt-bg: rgba(239, 68, 68, 0.16);
 
-  /* Layout Geometry (CLS = 0) */
-  --caelus-header-h: 48px;
+  /* Layout Geometry (CLS = 0, Strict 0px Corner Discipline, 64px Pure Black Top Bar) */
+  --caelus-header-h: 64px;
   --caelus-rail-w-collapsed: 56px;
   --caelus-rail-w-expanded: 220px;
   --caelus-inspector-w: 380px;
-  --caelus-radius-sm: 4px;
-  --caelus-radius-md: 6px;
+  --caelus-radius-sm: 0px;
+  --caelus-radius-md: 0px;
 
   /* Precision Typography */
   --caelus-font-sans: "Inter Variable", "IBM Plex Sans", 'CAELUS Sans', system-ui, -apple-system, sans-serif;
@@ -138,6 +140,7 @@
 *::before,
 *::after {
   box-sizing: border-box;
+  border-radius: 0px !important;
 }
 
 /* Item 22: Full Keyboard Control & High-Contrast Focus-Visible States */
@@ -192,14 +195,12 @@ input[type="number"],
   white-space: nowrap;
 }
 
-/* Deep Frosted Navy Input Standard */
+/* Sharp 0px Technical Input Standard */
 .caelus-input {
-  background-color: rgba(15, 25, 45, 0.72);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background-color: #05070A;
   color: var(--caelus-ink-primary);
-  border: 1px solid rgba(148, 179, 214, 0.14);
-  border-radius: var(--caelus-radius-sm);
+  border: 1px solid var(--caelus-border-strong);
+  border-radius: 0px;
   font-family: var(--caelus-font-sans);
   padding: 6px 10px;
   transition: border-color 120ms ease, background-color 120ms ease;
@@ -210,24 +211,22 @@ input[type="number"],
 }
 
 .caelus-input:focus-visible {
-  outline: 2px solid var(--caelus-accent-cyan);
+  outline: 2px solid #FFFFFF;
   outline-offset: 1px;
-  border-color: var(--caelus-accent-cyan);
+  border-color: #FFFFFF;
 }
 
 .caelus-input:disabled {
-  background-color: rgba(15, 25, 45, 0.45);
+  background-color: #0D1015;
   color: var(--caelus-ink-muted);
   cursor: not-allowed;
 }
 
-/* Frosted Navy Glass Panel (1px luminous hairline border, strictly zero heavy shadow) */
+/* Sharp 0px Architectural Surface Panel (1px hairline border, strictly zero shadow/radius) */
 .caelus-frosted-panel {
   background: var(--caelus-surface);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--caelus-border-subtle);
-  border-radius: var(--radius-sharp);
+  border-radius: 0px;
   box-shadow: none;
   color: var(--caelus-ink-primary);
 }
@@ -238,7 +237,7 @@ input[type="number"],
   align-items: center;
   gap: 5px;
   padding: 2px 7px;
-  border-radius: 4px;
+  border-radius: 0px;
   border: 1px solid var(--caelus-border-subtle);
   background: var(--caelus-surface-muted);
   color: var(--caelus-ink-primary);
@@ -273,33 +272,34 @@ input[type="number"],
 }
 
 .caelus-btn-primary {
-  background: var(--caelus-accent-btn-gradient);
-  color: #F8FAFC;
-  border: 1px solid rgba(56, 189, 248, 0.45);
-  border-radius: var(--radius-sharp);
-  font-weight: 600;
+  background: #FFFFFF;
+  color: #000000;
+  border: 1px solid #FFFFFF;
+  border-radius: 0px;
+  font-weight: 700;
   letter-spacing: 0.04em;
   cursor: pointer;
-  transition: opacity var(--dur-fast) var(--ease-aerospace), filter var(--dur-fast) var(--ease-aerospace), border-color var(--dur-fast) var(--ease-aerospace);
+  transition: background-color var(--dur-fast) var(--ease-aerospace), color var(--dur-fast) var(--ease-aerospace), border-color var(--dur-fast) var(--ease-aerospace);
 }
 
 .caelus-btn-primary:hover:not(:disabled) {
-  filter: brightness(1.12);
-  border-color: var(--caelus-accent-cyan);
+  background: #00205B;
+  color: #FFFFFF;
+  border-color: #FFFFFF;
 }
 
 .caelus-btn-primary:disabled {
-  background: rgba(30, 41, 59, 0.55);
-  color: #94A3B8;
-  border-color: rgba(148, 163, 184, 0.22);
+  background: #1A1D24;
+  color: #9CA3AF;
+  border-color: #333842;
   cursor: not-allowed;
 }
 
 .caelus-btn-ghost {
-  background: rgba(15, 25, 45, 0.72);
+  background: #0A0D12;
   color: var(--caelus-ink-primary);
   border: 1px solid var(--caelus-border-strong);
-  border-radius: var(--radius-sharp);
+  border-radius: 0px;
   font-weight: 600;
   letter-spacing: 0.04em;
   cursor: pointer;
@@ -308,8 +308,8 @@ input[type="number"],
 
 .caelus-btn-ghost:hover:not(:disabled) {
   background: var(--caelus-surface-hover);
-  border-color: var(--caelus-accent-cyan);
-  color: #F8FAFC;
+  border-color: #FFFFFF;
+  color: #FFFFFF;
 }
 
 .caelus-btn-ghost:disabled {
@@ -319,18 +319,16 @@ input[type="number"],
 
 .caelus-panel {
   background: var(--caelus-surface);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
   border: 1px solid var(--caelus-border-subtle);
-  border-radius: var(--radius-sharp);
+  border-radius: 0px;
   color: var(--caelus-ink-primary);
 }
 
 .caelus-status-dot {
   display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
+  width: 6px;
+  height: 6px;
+  border-radius: 0px;
   flex: none;
 }
 
@@ -349,14 +347,12 @@ input[type="number"],
 .caelus-topbar {
   height: var(--topbar-height);
   min-height: var(--topbar-height);
-  background: var(--caelus-header-bg);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--caelus-border-subtle);
+  background: #000000;
+  border-bottom: 1px solid #222222;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 10px;
+  padding: 0 12px;
   gap: 8px;
   z-index: 40;
 }
@@ -503,15 +499,15 @@ html[data-theme-mode="mono-light"] {
 html[data-monochrome="true"] .caelus-btn-primary,
 html[data-theme-mode="mono-light"] .caelus-btn-primary,
 html[data-theme-mode="mono-dark"] .caelus-btn-primary {
-  background: var(--caelus-accent-btn-gradient);
-  color: #F8FAFC;
-  border-color: var(--caelus-border-strong);
+  background: #FFFFFF;
+  color: #000000;
+  border-color: #FFFFFF;
 }
 
 html[data-monochrome="true"] table th,
 html[data-theme-mode="mono-light"] table th,
 html[data-theme-mode="mono-dark"] table th {
-  background-color: rgba(15, 25, 45, 0.85);
+  background-color: #0A0D12;
   color: var(--caelus-ink-primary);
   border-color: var(--caelus-border-strong);
 }
@@ -522,16 +518,16 @@ html[data-theme-mode="mono-dark"] table td {
   border-color: var(--caelus-border-subtle);
 }
 
-/* Segmented Theme Selector */
+/* Segmented Theme Selector (Strict 0px Sharp) */
 .caelus-theme-segmented {
   display: inline-flex;
   align-items: center;
   height: 26px;
   padding: 2px;
   gap: 2px;
-  background: rgba(15, 25, 45, 0.72);
+  background: #0A0D12;
   border: 1px solid var(--caelus-border-subtle);
-  border-radius: var(--radius-sharp);
+  border-radius: 0px;
 }
 
 .caelus-theme-seg-btn {
@@ -542,7 +538,7 @@ html[data-theme-mode="mono-dark"] table td {
   height: 20px;
   padding: 0 6px;
   border: 1px solid transparent;
-  border-radius: 2px;
+  border-radius: 0px;
   background: transparent;
   color: var(--caelus-ink-secondary);
   font-size: 10px;
@@ -554,26 +550,26 @@ html[data-theme-mode="mono-dark"] table td {
 }
 
 .caelus-theme-seg-btn[aria-pressed="true"] {
-  background: var(--caelus-accent-btn-gradient);
-  color: #F8FAFC;
-  border-color: rgba(56, 189, 248, 0.45);
+  background: #00205B;
+  color: #FFFFFF;
+  border-color: #FFFFFF;
   font-weight: 700;
 }
 
 .caelus-theme-seg-btn:hover:not([aria-pressed="true"]) {
-  background: rgba(30, 46, 78, 0.72);
-  color: var(--caelus-ink-primary);
+  background: #1A2230;
+  color: #FFFFFF;
 }
 
-/* Topbar Role Switcher Pills (WCAG AA/AAA Contrast on Deep Maritime Obsidian) */
+/* Topbar Role Switcher (Strict 0px Sharp, WCAG AAA) */
 .caelus-role-seg {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   padding: 2px;
-  border-radius: 4px;
-  background: rgba(15, 25, 45, 0.72);
-  border: 1px solid rgba(148, 179, 214, 0.14);
+  border-radius: 0px;
+  background: #0A0D12;
+  border: 1px solid #222222;
 }
 
 .caelus-role-seg-btn {
@@ -581,11 +577,11 @@ html[data-theme-mode="mono-dark"] table td {
   align-items: center;
   justify-content: center;
   height: 20px;
-  padding: 0 5px;
-  border-radius: 3px;
-  border: 1px solid rgba(148, 163, 184, 0.2);
-  background: rgba(30, 41, 59, 0.65);
-  color: #CBD5E1;
+  padding: 0 6px;
+  border-radius: 0px;
+  border: 1px solid #2A303C;
+  background: #11161F;
+  color: #D4D8DF;
   font-size: 9px;
   font-weight: 600;
   text-transform: uppercase;
@@ -596,15 +592,15 @@ html[data-theme-mode="mono-dark"] table td {
 }
 
 .caelus-role-seg-btn:hover:not([aria-pressed="true"]) {
-  background: rgba(30, 41, 59, 0.90);
-  color: #F1F5F9;
-  border-color: rgba(56, 189, 248, 0.35);
+  background: #1A2230;
+  color: #FFFFFF;
+  border-color: #FFFFFF;
 }
 
 .caelus-role-seg-btn[aria-pressed="true"] {
-  background: var(--caelus-accent-btn-gradient);
-  color: #F8FAFC;
-  border-color: rgba(56, 189, 248, 0.45);
+  background: #00205B;
+  color: #FFFFFF;
+  border-color: #FFFFFF;
   font-weight: 700;
 }
 

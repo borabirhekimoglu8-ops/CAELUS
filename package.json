@@ -6,9 +6,12 @@
   "description": "CAELUS v25 — Deterministik Denizcilik Karar, 3B Harita/Gemi ve Kurumsal Fizibilite Platformu",
   "scripts": {
     "dev": "vite --port 5173",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint src",
     "gate:zero-fake": "tsx scripts/zero-fake-gate.ts",
     "audit:i18n": "node scripts/audit-i18n.mjs && tsx src/i18n/i18n_completeness_gate.ts",
-    "build": "npm run audit:i18n && tsx scripts/zero-fake-gate.ts && tsc --noEmit && vite build",
+    "sbom": "node scripts/generate-sbom.mjs",
+    "build": "npm run audit:i18n && tsx scripts/zero-fake-gate.ts && tsc --noEmit && vite build && node scripts/generate-sbom.mjs",
     "preview": "vite preview --port 4173",
     "test": "vitest run",
     "test:bench": "vitest run --config vitest.bench.config.ts",

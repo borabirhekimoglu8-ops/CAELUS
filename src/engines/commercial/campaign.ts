@@ -12,6 +12,7 @@
  * Tip katsayıları (talep eden oran, erişim) CAELUS referans varsayımıdır; ölçülmüş değildir.
  */
 import { clamp, finiteOr } from './mathUtil';
+import { pickLocaleText } from '../../i18n/activeLocale';
 
 export type CampaignTypeId = 'percent' | 'early' | 'group' | 'student_senior' | 'roundtrip';
 
@@ -30,8 +31,15 @@ export interface CampaignTypeSpec {
 export const CAMPAIGN_TYPES: readonly CampaignTypeSpec[] = [
   {
     id: 'percent',
-    nameTr: 'Yüzde indirim',
-    descriptionTr: 'Seçilen segmentteki herkese aynı yüzde indirim.',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Yüzde indirim', en: 'Percentage discount' });
+    },
+    get descriptionTr() {
+      return pickLocaleText({
+        tr: 'Seçilen segmentteki herkese aynı yüzde indirim.',
+        en: 'Same percentage discount applied to everyone in the selected segment.',
+      });
+    },
     claimRate: 1,
     reach: 1,
     defaultDiscountPct: 10,
@@ -39,8 +47,15 @@ export const CAMPAIGN_TYPES: readonly CampaignTypeSpec[] = [
   },
   {
     id: 'early',
-    nameTr: 'Erken rezervasyon',
-    descriptionTr: 'Seferden önce erken alan yolcuya indirim.',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Erken rezervasyon', en: 'Early booking' });
+    },
+    get descriptionTr() {
+      return pickLocaleText({
+        tr: 'Seferden önce erken alan yolcuya indirim.',
+        en: 'Discount for passengers booking ahead of departure.',
+      });
+    },
     claimRate: 0.45,
     reach: 0.8,
     defaultDiscountPct: 12,
@@ -48,8 +63,15 @@ export const CAMPAIGN_TYPES: readonly CampaignTypeSpec[] = [
   },
   {
     id: 'group',
-    nameTr: 'Grup',
-    descriptionTr: 'Belirli kişi sayısını aşan gruplara indirim.',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Grup', en: 'Group' });
+    },
+    get descriptionTr() {
+      return pickLocaleText({
+        tr: 'Belirli kişi sayısını aşan gruplara indirim.',
+        en: 'Discount for groups exceeding a minimum headcount.',
+      });
+    },
     claimRate: 0.3,
     reach: 0.9,
     defaultDiscountPct: 15,
@@ -57,8 +79,15 @@ export const CAMPAIGN_TYPES: readonly CampaignTypeSpec[] = [
   },
   {
     id: 'student_senior',
-    nameTr: 'Öğrenci / yaşlı',
-    descriptionTr: 'Belgeli öğrenci ve yaşlı yolcuya indirim.',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Öğrenci / yaşlı', en: 'Student / senior' });
+    },
+    get descriptionTr() {
+      return pickLocaleText({
+        tr: 'Belgeli öğrenci ve yaşlı yolcuya indirim.',
+        en: 'Discount for eligible students and senior passengers.',
+      });
+    },
     claimRate: 0.7,
     reach: 0.6,
     defaultDiscountPct: 25,
@@ -66,8 +95,15 @@ export const CAMPAIGN_TYPES: readonly CampaignTypeSpec[] = [
   },
   {
     id: 'roundtrip',
-    nameTr: 'Gidiş-dönüş',
-    descriptionTr: 'Gidiş-dönüş birlikte alana indirim.',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Gidiş-dönüş', en: 'Round-trip' });
+    },
+    get descriptionTr() {
+      return pickLocaleText({
+        tr: 'Gidiş-dönüş birlikte alana indirim.',
+        en: 'Discount for passengers booking outbound and return together.',
+      });
+    },
     claimRate: 0.55,
     reach: 0.7,
     defaultDiscountPct: 10,

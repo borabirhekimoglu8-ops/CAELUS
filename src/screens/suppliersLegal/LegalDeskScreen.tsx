@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useI18n } from '../../i18n';
+import { pickLocaleText, useI18n } from '../../i18n';
 import { useCaelus } from '../../platform/CaelusContext';
 import { modelProvenance } from '../../platform/freshness';
 import {
@@ -12,7 +12,6 @@ import {
   Section,
   Segmented,
   SelectField,
-  fmtEur,
 } from '../../ui/primitives';
 import {
   LANG_OPTIONS,
@@ -34,20 +33,33 @@ import {
   screenVessel,
   type SanctionsIndex,
 } from '../../domain/compliance/sanctions-darkfleet';
+import {
+  fmtLocaleEur,
+  fmtLocalePct,
+  localizeContractDiffSummary,
+  localizeContractFinding,
+  localizeCorrespondenceLang,
+  localizeEu1177Basis,
+  localizeLegalTemplate,
+  localizeSanctionsReasons,
+} from '../screenLocale';
 
 const EMPTY_SANCTIONS_CSV_HEADER =
   'type,caption,imo,risk,countries,flag,mmsi,id,url,datasets,aliases\n';
 const EMPTY_SANCTIONS_INDEX: SanctionsIndex = buildSanctionsIndex(EMPTY_SANCTIONS_CSV_HEADER);
 
 export const LegalDeskScreen: React.FC = () => {
-  const { t: tr } = useI18n();
+  const { t: tr, locale } = useI18n();
   const ctx = useCaelus();
   const now = ctx.now();
   const [templateId, setTemplateId] = useState<LegalTemplateId>('passenger_refund_1177');
-  const [lang, setLang] = useState<CorrespondenceLang>('tr');
+  const [lang, setLang] = useState<CorrespondenceLang>(() => locale);
+  const [langTouched, setLangTouched] = useState(false);
   const [vesselName, setVesselName] = useState<string>(ctx.vessel?.name ?? '');
   const [vesselImo, setVesselImo] = useState<string>(ctx.vessel?.imo ?? '');
-  const [portName, setPortName] = useState<string>(ctx.route?.destination?.name ?? ctx.destinationPort?.name ?? '');
+  const [portName, setPortName] = useState<string>(
+    ctx.route?.destination?.name ?? ctx.destinationPort?.name ?? ''
+  );
   const [referenceNo, setReferenceNo] = useState<string>(`CLS-${now.toISOString().slice(0, 10)}`);
   const [counterpartyName, setCounterpartyName] = useState<string>('');
   const [amountEur, setAmountEur] = useState<number>(ctx.params.avgTicketFareEur);
@@ -60,14 +72,30 @@ export const LegalDeskScreen: React.FC = () => {
   const [revisedContractText, setRevisedContractText] = useState<string>('');
 
   useEffect(() => {
+    if (!langTouched) setLang(locale);
+  }, [locale, langTouched]);
+
+  useEffect(() => {
     setVesselName(ctx.vessel?.name ?? '');
     setVesselImo(ctx.vessel?.imo ?? '');
     setPortName(ctx.route?.destination?.name ?? ctx.destinationPort?.name ?? '');
     setAmountEur(ctx.params.avgTicketFareEur);
-  }, [ctx.vessel?.imo, ctx.vessel?.name, ctx.route?.origin.unlocode, ctx.route?.destination.unlocode, ctx.route?.destination?.name, ctx.destinationPort?.name, ctx.params.avgTicketFareEur]);
+  }, [
+    ctx.vessel?.imo,
+    ctx.vessel?.name,
+    ctx.route?.origin.unlocode,
+    ctx.route?.destination.unlocode,
+    ctx.route?.destination?.name,
+    ctx.destinationPort?.name,
+    ctx.params.avgTicketFareEur,
+  ]);
 
-  const scheduledHours = Math.max(0.5, Number((((ctx.evalBundle?.optimization?.oneWayDurationMinutes ?? 45)) / 60).toFixed(2)));
+  const scheduledHours = Math.max(
+    0.5,
+    Number((((ctx.evalBundle?.optimization?.oneWayDurationMinutes ?? 45)) / 60).toFixed(2))
+  );
   const templateMeta = LEGAL_TEMPLATES.find((t) => t.id === templateId) ?? LEGAL_TEMPLATES[0];
+  const templateLoc = localizeLegalTemplate(templateMeta.id, locale);
 
   const rendered = useMemo(
     () =>
@@ -82,10 +110,32 @@ export const LegalDeskScreen: React.FC = () => {
         delayMinutes,
         voyageDurationHours: scheduledHours,
       }),
-    [templateId, lang, vesselName, vesselImo, portName, now, referenceNo, counterpartyName, amountEur, delayMinutes, scheduledHours]
+    [
+      templateId,
+      lang,
+      vesselName,
+      vesselImo,
+      portName,
+      now,
+      referenceNo,
+      counterpartyName,
+      amountEur,
+      delayMinutes,
+      scheduledHours,
+    ]
   );
 
-  const prov = modelProvenance(`Resmi Yazışma Şablonu · ${templateMeta.basisTr}`, now, 86);
+  const prov = modelProvenance(
+    pickLocaleText(
+      {
+        tr: `Resmi Yazışma Şablonu · ${templateLoc.basis}`,
+        en: `Official Correspondence Template · ${templateLoc.basis}`,
+      },
+      locale
+    ),
+    now,
+    86
+  );
 
   const sanctionsIndex = useMemo<SanctionsIndex>(() => {
     if (!sanctionsCsvText.trim()) return EMPTY_SANCTIONS_INDEX;
@@ -96,6 +146,7 @@ export const LegalDeskScreen: React.FC = () => {
     }
   }, [sanctionsCsvText]);
 
+  const hasSanctionsId = Boolean(vesselName.trim() || vesselImo.trim());
   const sanctionsScreening = useMemo(() => {
     const cleanName = vesselName.trim();
     const cleanImo = vesselImo.trim();
@@ -113,7 +164,17 @@ export const LegalDeskScreen: React.FC = () => {
         shadowFleetListed: false,
         darkFleetScore: darkOnly.score,
         darkFleetFactors: darkOnly.factors,
-        reasonsTr: cleanImo ? [] : ['Tarama için gemi adı veya 7 haneli IMO numarası girin.'],
+        reasonsTr: cleanImo
+          ? []
+          : [
+              pickLocaleText(
+                {
+                  tr: 'Tarama için gemi adı veya 7 haneli IMO numarası girin.',
+                  en: 'Enter a vessel name or 7-digit IMO number to run offline sanctions screening.',
+                },
+                locale
+              ),
+            ],
       };
     }
     return screenVessel(sanctionsIndex, {
@@ -124,7 +185,12 @@ export const LegalDeskScreen: React.FC = () => {
         flagChangesLast12m: flagChanges12m,
       },
     });
-  }, [sanctionsIndex, vesselName, vesselImo, aisGapHours, flagChanges12m]);
+  }, [sanctionsIndex, vesselName, vesselImo, aisGapHours, flagChanges12m, locale]);
+
+  const localizedSanctionsReasons = useMemo(
+    () => localizeSanctionsReasons(sanctionsScreening, hasSanctionsId, locale),
+    [sanctionsScreening, hasSanctionsId, locale]
+  );
 
   const contractFindings = useMemo<RiskFinding[]>(() => {
     const active = revisedContractText.trim() || baseContractText.trim();
@@ -151,53 +217,122 @@ export const LegalDeskScreen: React.FC = () => {
     downloadBytes(rendered.fullText, safeName, 'text/plain;charset=utf-8');
   };
 
+  const localizedLangOptions = LANG_OPTIONS.map((o) => ({
+    value: o.value,
+    labelTr: localizeCorrespondenceLang(o.value, locale),
+  }));
+
+  const hrShort = pickLocaleText({ tr: 's', en: 'h', el: 'ω', fr: 'h' }, locale);
+  const hrWord = pickLocaleText({ tr: 'saat', en: 'hours', el: 'ώρες', fr: 'heures' }, locale);
+  const minWord = pickLocaleText({ tr: 'dk', en: 'min', el: 'λεπτά', fr: 'min' }, locale);
+  const charUnit = pickLocaleText({ tr: 'karakter', en: 'chars' }, locale);
+
   return (
     <ScreenRoot testId="screen-desk">
       <Section
         title={tr('screens.legalDesk.title')}
-        subtitle="TR · EN · EL · FR — resmi şablonlar ve AB 1177/2010 yolcu iade/tazminat yanıtı"
+        subtitle={pickLocaleText(
+          {
+            tr: 'TR · EN · EL · FR — resmi şablonlar ve AB 1177/2010 yolcu iade/tazminat yanıtı',
+            en: 'TR · EN · EL · FR — official templates and EU 1177/2010 passenger refund/compensation response',
+          },
+          locale
+        )}
         right={<Pill tone="warn">{tr('screens.legalDesk.legalApprovalBadge')}</Pill>}
       >
         <SelectField
-          label="Yazışma şablonu"
+          label={pickLocaleText({ tr: 'Yazışma şablonu', en: 'Correspondence template' }, locale)}
           value={templateId}
-          options={LEGAL_TEMPLATES.map((t) => ({ value: t.id, labelTr: t.labelTr }))}
+          options={LEGAL_TEMPLATES.map((t) => ({
+            value: t.id,
+            labelTr: localizeLegalTemplate(t.id, locale).label,
+          }))}
           onChange={(v) => setTemplateId(v as LegalTemplateId)}
         />
         <Segmented<CorrespondenceLang>
-          label="Belge dili"
+          label={pickLocaleText({ tr: 'Belge dili', en: 'Document language' }, locale)}
           value={lang}
-          options={LANG_OPTIONS}
-          onChange={setLang}
+          options={localizedLangOptions}
+          onChange={(next) => {
+            setLangTouched(true);
+            setLang(next);
+          }}
         />
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           <div className="cx-field">
-            <label className="cx-label" htmlFor="ld-vessel">{tr('screens.legalDesk.vesselName')}</label>
-            <input id="ld-vessel" type="text" value={vesselName} onChange={(e) => setVesselName(e.target.value)} />
+            <label className="cx-label" htmlFor="ld-vessel">
+              {tr('screens.legalDesk.vesselName')}
+            </label>
+            <input
+              id="ld-vessel"
+              type="text"
+              value={vesselName}
+              onChange={(e) => setVesselName(e.target.value)}
+            />
           </div>
           <div className="cx-field">
-            <label className="cx-label" htmlFor="ld-imo">{tr('screens.legalDesk.imoNumber')}</label>
-            <input id="ld-imo" type="text" value={vesselImo} onChange={(e) => setVesselImo(e.target.value)} />
+            <label className="cx-label" htmlFor="ld-imo">
+              {tr('screens.legalDesk.imoNumber')}
+            </label>
+            <input
+              id="ld-imo"
+              type="text"
+              value={vesselImo}
+              onChange={(e) => setVesselImo(e.target.value)}
+            />
           </div>
           <div className="cx-field">
-            <label className="cx-label" htmlFor="ld-port">{tr('screens.legalDesk.port')}</label>
-            <input id="ld-port" type="text" value={portName} onChange={(e) => setPortName(e.target.value)} />
+            <label className="cx-label" htmlFor="ld-port">
+              {tr('screens.legalDesk.port')}
+            </label>
+            <input
+              id="ld-port"
+              type="text"
+              value={portName}
+              onChange={(e) => setPortName(e.target.value)}
+            />
           </div>
           <div className="cx-field">
-            <label className="cx-label" htmlFor="ld-ref">{tr('screens.legalDesk.refNo')}</label>
-            <input id="ld-ref" type="text" value={referenceNo} onChange={(e) => setReferenceNo(e.target.value)} />
+            <label className="cx-label" htmlFor="ld-ref">
+              {tr('screens.legalDesk.refNo')}
+            </label>
+            <input
+              id="ld-ref"
+              type="text"
+              value={referenceNo}
+              onChange={(e) => setReferenceNo(e.target.value)}
+            />
           </div>
           <div className="cx-field">
-            <label className="cx-label" htmlFor="ld-party">{tr('screens.legalDesk.recipientLabel')}</label>
-            <input id="ld-party" type="text" value={counterpartyName} onChange={(e) => setCounterpartyName(e.target.value)} />
+            <label className="cx-label" htmlFor="ld-party">
+              {tr('screens.legalDesk.recipientLabel')}
+            </label>
+            <input
+              id="ld-party"
+              type="text"
+              value={counterpartyName}
+              onChange={(e) => setCounterpartyName(e.target.value)}
+            />
           </div>
-          <NumberField label="Tutar / Bilet (€)" value={amountEur} min={0} step={1} onChange={setAmountEur} />
+          <NumberField
+            label={pickLocaleText({ tr: 'Tutar / Bilet (€)', en: 'Amount / Fare (€)' }, locale)}
+            value={amountEur}
+            min={0}
+            step={1}
+            onChange={setAmountEur}
+          />
         </div>
 
         {templateId === 'passenger_refund_1177' ? (
           <NumberField
-            label="Gecikme süresi (dk — AB 1177/2010 hesabı)"
+            label={pickLocaleText(
+              {
+                tr: 'Gecikme süresi (dk — AB 1177/2010 hesabı)',
+                en: 'Delay duration (min — EU 1177/2010 calc)',
+              },
+              locale
+            )}
             value={delayMinutes}
             min={0}
             max={1440}
@@ -213,29 +348,71 @@ export const LegalDeskScreen: React.FC = () => {
             <Kpis
               items={[
                 {
-                  labelTr: 'Md. 18 İade / yeniden yönlendirme',
-                  value: rendered.eu1177.refundEligible ? 'Uygun (>90 dk)' : 'Eşik altında',
+                  labelTr: pickLocaleText(
+                    { tr: 'Md. 18 İade / yeniden yönlendirme', en: 'Art. 18 Refund / re-routing' },
+                    locale
+                  ),
+                  value: rendered.eu1177.refundEligible
+                    ? pickLocaleText({ tr: 'Uygun (>90 dk)', en: 'Eligible (>90 min)' }, locale)
+                    : pickLocaleText({ tr: 'Eşik altında', en: 'Below threshold' }, locale),
                 },
                 {
-                  labelTr: 'Md. 19 Tazminat',
-                  value: `%${rendered.eu1177.compensationPct} · ${fmtEur(rendered.eu1177.compensationEur)}`,
-                  sub: `Eşikler: ${rendered.eu1177.thresholdHours25}s / ${rendered.eu1177.thresholdHours50}s`,
+                  labelTr: pickLocaleText({ tr: 'Md. 19 Tazminat', en: 'Art. 19 Compensation' }, locale),
+                  value: `${fmtLocalePct(rendered.eu1177.compensationPct, 0, locale)} · ${fmtLocaleEur(
+                    rendered.eu1177.compensationEur,
+                    locale
+                  )}`,
+                  sub: pickLocaleText(
+                    {
+                      tr: `Eşikler: ${rendered.eu1177.thresholdHours25}${hrShort} / ${rendered.eu1177.thresholdHours50}${hrShort}`,
+                      en: `Thresholds: ${rendered.eu1177.thresholdHours25}${hrShort} / ${rendered.eu1177.thresholdHours50}${hrShort}`,
+                    },
+                    locale
+                  ),
                 },
               ]}
             />
             <FreshnessBadge
               provenance={prov}
               evidence={{
-                titleTr: 'AB 1177/2010 tazminat hesabı',
-                formulaTr: 'Tazminat = Bilet × (%25 veya %50); ≤ 6 € muafiyet uygulanır',
+                titleTr: pickLocaleText(
+                  { tr: 'AB 1177/2010 tazminat hesabı', en: 'EU 1177/2010 compensation calculation' },
+                  locale
+                ),
+                formulaTr: pickLocaleText(
+                  {
+                    tr: 'Tazminat = Bilet × (%25 veya %50); ≤ 6 € muafiyet uygulanır',
+                    en: 'Compensation = Fare × (25% or 50%); ≤ 6 € minimum threshold exemption applies',
+                  },
+                  locale
+                ),
                 inputs: [
-                  { labelTr: 'Planlı sefer süresi', value: `${scheduledHours} saat` },
-                  { labelTr: 'Gecikme', value: `${delayMinutes} dk` },
-                  { labelTr: 'Bilet tutarı', value: fmtEur(amountEur) },
+                  {
+                    labelTr: pickLocaleText(
+                      { tr: 'Planlı sefer süresi', en: 'Scheduled sailing time' },
+                      locale
+                    ),
+                    value: `${scheduledHours} ${hrWord}`,
+                  },
+                  {
+                    labelTr: pickLocaleText({ tr: 'Gecikme', en: 'Delay' }, locale),
+                    value: `${delayMinutes} ${minWord}`,
+                  },
+                  {
+                    labelTr: pickLocaleText({ tr: 'Bilet tutarı', en: 'Ticket fare' }, locale),
+                    value: fmtLocaleEur(amountEur, locale),
+                  },
                 ],
-                resultLabelTr: 'Hesaplanan tazminat',
-                resultValue: `${rendered.eu1177.compensationEur.toFixed(2)} € (%${rendered.eu1177.compensationPct})`,
-                basisTr: rendered.eu1177.basisTr,
+                resultLabelTr: pickLocaleText(
+                  { tr: 'Hesaplanan tazminat', en: 'Calculated compensation' },
+                  locale
+                ),
+                resultValue: `${rendered.eu1177.compensationEur.toFixed(2)} € (${fmtLocalePct(
+                  rendered.eu1177.compensationPct,
+                  0,
+                  locale
+                )})`,
+                basisTr: localizeEu1177Basis(rendered.eu1177, locale),
               }}
             />
           </div>
@@ -244,14 +421,29 @@ export const LegalDeskScreen: React.FC = () => {
         <FreshnessBadge
           provenance={prov}
           evidence={{
-            titleTr: templateMeta.labelTr,
-            formulaTr: 'Deterministik çok dilli şablon (boş alanlar yer tutucu ile korunur)',
+            titleTr: templateLoc.label,
+            formulaTr: pickLocaleText(
+              {
+                tr: 'Deterministik çok dilli şablon (boş alanlar yer tutucu ile korunur)',
+                en: 'Deterministic multilingual template (blank inputs preserved as explicit placeholders)',
+              },
+              locale
+            ),
             inputs: [
-              { labelTr: 'Dil', value: lang.toUpperCase() },
-              { labelTr: 'Mevzuat / dayanak', value: templateMeta.basisTr },
+              { labelTr: pickLocaleText({ tr: 'Dil', en: 'Language' }, locale), value: lang.toUpperCase() },
+              {
+                labelTr: pickLocaleText({ tr: 'Mevzuat / dayanak', en: 'Legal basis' }, locale),
+                value: templateLoc.basis,
+              },
             ],
-            resultLabelTr: 'Onay durumu',
-            resultValue: 'Hukuk müşavirince onaylanmalıdır',
+            resultLabelTr: pickLocaleText({ tr: 'Onay durumu', en: 'Approval status' }, locale),
+            resultValue: pickLocaleText(
+              {
+                tr: 'Hukuk müşavirince onaylanmalıdır',
+                en: 'Must be approved by legal counsel',
+              },
+              locale
+            ),
           }}
         />
       )}
@@ -261,7 +453,9 @@ export const LegalDeskScreen: React.FC = () => {
         right={
           <div className="cx-row">
             <button type="button" className="cx-btn" onClick={handleCopy}>
-              {copied ? 'Kopyalandı' : 'Kopyala'}
+              {copied
+                ? pickLocaleText({ tr: 'Kopyalandı', en: 'Copied' }, locale)
+                : pickLocaleText({ tr: 'Kopyala', en: 'Copy' }, locale)}
             </button>
             <button type="button" className="cx-btn primary" onClick={handleDownload}>
               {tr('screens.legalDesk.downloadTxt')}
@@ -281,7 +475,13 @@ export const LegalDeskScreen: React.FC = () => {
 
       <Section
         title={tr('screens.legalDeskExtra.sanctionsTitle')}
-        subtitle="SOLAS XI-1/3 IMO kontrol hanesi, Jaro-Winkler isim taraması ve gölge filo davranış skoru"
+        subtitle={pickLocaleText(
+          {
+            tr: 'SOLAS XI-1/3 IMO kontrol hanesi, Jaro-Winkler isim taraması ve gölge filo davranış skoru',
+            en: 'SOLAS XI-1/3 IMO check-digit, Jaro-Winkler name match, and shadow-fleet behavioural score',
+          },
+          locale
+        )}
         right={
           <Pill
             tone={
@@ -293,16 +493,22 @@ export const LegalDeskScreen: React.FC = () => {
             }
           >
             {sanctionsScreening.verdict === 'LOCKED'
-              ? 'Uyum Kilidi (LOCKED)'
+              ? pickLocaleText({ tr: 'Uyum Kilidi (LOCKED)', en: 'Compliance Lock (LOCKED)' }, locale)
               : sanctionsScreening.verdict === 'REVIEW'
-                ? 'İnceleme (REVIEW)'
-                : 'Temiz (CLEAR)'}
+                ? pickLocaleText({ tr: 'İnceleme (REVIEW)', en: 'Review Required (REVIEW)' }, locale)
+                : pickLocaleText({ tr: 'Temiz (CLEAR)', en: 'Clear (CLEAR)' }, locale)}
           </Pill>
         }
       >
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           <NumberField
-            label="Son 90 günde en uzun AIS kesintisi (saat)"
+            label={pickLocaleText(
+              {
+                tr: 'Son 90 günde en uzun AIS kesintisi (saat)',
+                en: 'Longest AIS gap in last 90 days (h)',
+              },
+              locale
+            )}
             value={aisGapHours}
             min={0}
             max={720}
@@ -310,7 +516,13 @@ export const LegalDeskScreen: React.FC = () => {
             onChange={setAisGapHours}
           />
           <NumberField
-            label="Son 12 ayda bayrak değişikliği sayısı"
+            label={pickLocaleText(
+              {
+                tr: 'Son 12 ayda bayrak değişikliği sayısı',
+                en: 'Flag changes in last 12 months',
+              },
+              locale
+            )}
             value={flagChanges12m}
             min={0}
             max={12}
@@ -334,46 +546,123 @@ export const LegalDeskScreen: React.FC = () => {
         <Kpis
           items={[
             {
-              labelTr: 'IMO SOLAS XI-1/3 doğrulaması',
+              labelTr: pickLocaleText(
+                { tr: 'IMO SOLAS XI-1/3 doğrulaması', en: 'IMO SOLAS XI-1/3 check' },
+                locale
+              ),
               value:
                 vesselImo.trim() === ''
-                  ? 'Girilmedi'
+                  ? pickLocaleText({ tr: 'Girilmedi', en: 'Not entered' }, locale)
                   : isValidImo(vesselImo)
-                    ? 'Geçerli'
-                    : 'Geçersiz kontrol hanesi',
-              sub: `Yüklü kayıt: ${sanctionsIndex.rowCount}`,
+                    ? pickLocaleText({ tr: 'Geçerli', en: 'Valid' }, locale)
+                    : pickLocaleText({ tr: 'Geçersiz kontrol hanesi', en: 'Invalid check digit' }, locale),
+              sub: pickLocaleText(
+                {
+                  tr: `Yüklü kayıt: ${sanctionsIndex.rowCount}`,
+                  en: `Loaded rows: ${sanctionsIndex.rowCount}`,
+                },
+                locale
+              ),
             },
             {
-              labelTr: 'Gölge filo risk skoru',
+              labelTr: pickLocaleText(
+                { tr: 'Gölge filo risk skoru', en: 'Shadow-fleet risk score' },
+                locale
+              ),
               value: `${sanctionsScreening.darkFleetScore} / 100`,
-              sub: `${sanctionsScreening.hits.length} liste eşleşmesi`,
+              sub: pickLocaleText(
+                {
+                  tr: `${sanctionsScreening.hits.length} liste eşleşmesi`,
+                  en: `${sanctionsScreening.hits.length} list match(es)`,
+                },
+                locale
+              ),
             },
           ]}
         />
-        {sanctionsScreening.reasonsTr.map((reason) => (
+        {localizedSanctionsReasons.map((reason) => (
           <Note key={reason}>{reason}</Note>
         ))}
         <FreshnessBadge
-          provenance={modelProvenance('Çevrimdışı Yaptırım ve Gölge Filo Motoru', now, 88)}
+          provenance={modelProvenance(
+            pickLocaleText(
+              {
+                tr: 'Çevrimdışı Yaptırım ve Gölge Filo Motoru',
+                en: 'Offline Sanctions & Shadow-Fleet Screener',
+              },
+              locale
+            ),
+            now,
+            88
+          )}
           evidence={{
-            titleTr: 'Yaptırım ve gölge filo uyum kararı',
-            formulaTr: 'IMO/MMSI birebir eşleşmesi (OFAC/AB/BM/UK) → LOCKED; isim benzerliği ≥ 0,93 veya gölge filo skoru ≥ 50 → REVIEW',
+            titleTr: pickLocaleText(
+              {
+                tr: 'Yaptırım ve gölge filo uyum kararı',
+                en: 'Sanctions & shadow-fleet compliance verdict',
+              },
+              locale
+            ),
+            formulaTr: pickLocaleText(
+              {
+                tr: 'IMO/MMSI birebir eşleşmesi (OFAC/AB/BM/UK) → LOCKED; isim benzerliği ≥ 0,93 veya gölge filo skoru ≥ 50 → REVIEW',
+                en: 'Exact IMO/MMSI match (OFAC/EU/UN/UK) → LOCKED; name similarity ≥ 0.93 or shadow-fleet score ≥ 50 → REVIEW',
+              },
+              locale
+            ),
             inputs: [
-              { labelTr: 'Gemi adı', value: vesselName.trim() || 'Belirtilmedi' },
-              { labelTr: 'IMO', value: vesselImo.trim() || 'Belirtilmedi' },
-              { labelTr: 'AIS kesintisi', value: `${aisGapHours} saat` },
-              { labelTr: 'Bayrak değişimi (12 ay)', value: flagChanges12m },
+              {
+                labelTr: pickLocaleText({ tr: 'Gemi adı', en: 'Vessel name' }, locale),
+                value:
+                  vesselName.trim() ||
+                  pickLocaleText({ tr: 'Belirtilmedi', en: 'Not specified' }, locale),
+              },
+              {
+                labelTr: 'IMO',
+                value:
+                  vesselImo.trim() ||
+                  pickLocaleText({ tr: 'Belirtilmedi', en: 'Not specified' }, locale),
+              },
+              {
+                labelTr: pickLocaleText({ tr: 'AIS kesintisi', en: 'AIS gap' }, locale),
+                value: `${aisGapHours} ${hrWord}`,
+              },
+              {
+                labelTr: pickLocaleText(
+                  { tr: 'Bayrak değişimi (12 ay)', en: 'Flag changes (12m)' },
+                  locale
+                ),
+                value: flagChanges12m,
+              },
             ],
-            resultLabelTr: 'Tarama sonucu',
-            resultValue: `${sanctionsScreening.verdict} · Gölge skor ${sanctionsScreening.darkFleetScore}/100`,
-            basisTr: 'SOLAS XI-1/3 kontrol hanesi ve yerel OpenSanctions veri şeması; hukuki görüş yerine geçmez.',
+            resultLabelTr: pickLocaleText({ tr: 'Tarama sonucu', en: 'Screening result' }, locale),
+            resultValue: pickLocaleText(
+              {
+                tr: `${sanctionsScreening.verdict} · Gölge skor ${sanctionsScreening.darkFleetScore}/100`,
+                en: `${sanctionsScreening.verdict} · Shadow score ${sanctionsScreening.darkFleetScore}/100`,
+              },
+              locale
+            ),
+            basisTr: pickLocaleText(
+              {
+                tr: 'SOLAS XI-1/3 kontrol hanesi ve yerel OpenSanctions veri şeması; hukuki görüş yerine geçmez.',
+                en: 'SOLAS XI-1/3 check-digit validation and local OpenSanctions schema; does not constitute legal advice.',
+              },
+              locale
+            ),
           }}
         />
       </Section>
 
       <Section
         title={tr('screens.legalDeskExtra.contractTitle')}
-        subtitle="SHINC/SHEX EIU, WIBON, off-hire, zaman aşımı ve eksik savaş/yaptırım maddelerinin tespiti"
+        subtitle={pickLocaleText(
+          {
+            tr: 'SHINC/SHEX EIU, WIBON, off-hire, zaman aşımı ve eksik savaş/yaptırım maddelerinin tespiti',
+            en: 'Detection of SHINC/SHEX EIU, WIBON, off-hire, short time-bars, and missing war/sanctions clauses',
+          },
+          locale
+        )}
       >
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           <div className="cx-field">
@@ -406,36 +695,119 @@ export const LegalDeskScreen: React.FC = () => {
         <Kpis
           items={[
             {
-              labelTr: 'Tespit edilen risk bulgusu',
+              labelTr: pickLocaleText(
+                { tr: 'Tespit edilen risk bulgusu', en: 'Risk findings detected' },
+                locale
+              ),
               value: String(contractFindings.length),
-              sub: contractFindings.length > 0 ? `Yüksek risk: ${contractFindings.filter((f) => f.severity === 'high').length}` : 'Metin girildiğinde taranır',
+              sub:
+                contractFindings.length > 0
+                  ? pickLocaleText(
+                      {
+                        tr: `Yüksek risk: ${contractFindings.filter((f) => f.severity === 'high').length}`,
+                        en: `High severity: ${contractFindings.filter((f) => f.severity === 'high').length}`,
+                      },
+                      locale
+                    )
+                  : pickLocaleText(
+                      { tr: 'Metin girildiğinde taranır', en: 'Scans when text is entered' },
+                      locale
+                    ),
             },
             {
-              labelTr: 'Revizyon risk farkı',
-              value: contractDiff ? `${contractDiff.riskDelta >= 0 ? '+' : ''}${contractDiff.riskDelta}` : '—',
-              sub: contractDiff ? `+${contractDiff.introducedRisks.length} yeni / −${contractDiff.removedRisks.length} kaldırılan` : 'Karşılaştırma için iki metni doldurun',
+              labelTr: pickLocaleText({ tr: 'Revizyon risk farkı', en: 'Revision risk delta' }, locale),
+              value: contractDiff
+                ? `${contractDiff.riskDelta >= 0 ? '+' : ''}${contractDiff.riskDelta}`
+                : '—',
+              sub: contractDiff
+                ? pickLocaleText(
+                    {
+                      tr: `+${contractDiff.introducedRisks.length} yeni / −${contractDiff.removedRisks.length} kaldırılan`,
+                      en: `+${contractDiff.introducedRisks.length} added / −${contractDiff.removedRisks.length} removed`,
+                    },
+                    locale
+                  )
+                : pickLocaleText(
+                    {
+                      tr: 'Karşılaştırma için iki metni doldurun',
+                      en: 'Enter both texts to compare revisions',
+                    },
+                    locale
+                  ),
             },
           ]}
         />
-        {contractDiff ? <Note>{contractDiff.summaryTr}</Note> : null}
+        {contractDiff ? <Note>{localizeContractDiffSummary(contractDiff, locale)}</Note> : null}
         {contractFindings.slice(0, 6).map((f, idx) => (
           <Note key={`${f.ruleId}-${f.clauseNumber ?? 'doc'}-${idx}`}>
-            <strong>{`[${f.severity.toUpperCase()}] ${f.clauseNumber ? `Md. ${f.clauseNumber}` : 'Belge Geneli'}:`}</strong>{' '}
-            {f.explanationTr}
+            <strong>
+              {`[${f.severity.toUpperCase()}] ${
+                f.clauseNumber
+                  ? pickLocaleText(
+                      { tr: `Md. ${f.clauseNumber}`, en: `Cl. ${f.clauseNumber}` },
+                      locale
+                    )
+                  : pickLocaleText({ tr: 'Belge Geneli', en: 'Document-wide' }, locale)
+              }:`}
+            </strong>{' '}
+            {localizeContractFinding(f, locale)}
           </Note>
         ))}
         <FreshnessBadge
-          provenance={modelProvenance('Kural Tabanlı Sözleşme Risk ve Madde Farkı Motoru', now, 84)}
+          provenance={modelProvenance(
+            pickLocaleText(
+              {
+                tr: 'Kural Tabanlı Sözleşme Risk ve Madde Farkı Motoru',
+                en: 'Rule-Based Contract Risk & Clause Diff Engine',
+              },
+              locale
+            ),
+            now,
+            84
+          )}
           evidence={{
-            titleTr: 'Sözleşme risk taraması ve kelime düzeyi LCS madde farkı',
-            formulaTr: 'Ağırlıklı risk farkı = Σ w(eklenen risk) − Σ w(kaldırılan risk); yüksek=3, orta=2, bilgi=0',
+            titleTr: pickLocaleText(
+              {
+                tr: 'Sözleşme risk taraması ve kelime düzeyi LCS madde farkı',
+                en: 'Contract risk scan & word-level LCS clause diff',
+              },
+              locale
+            ),
+            formulaTr: pickLocaleText(
+              {
+                tr: 'Ağırlıklı risk farkı = Σ w(eklenen risk) − Σ w(kaldırılan risk); yüksek=3, orta=2, bilgi=0',
+                en: 'Weighted risk delta = Σ w(added) − Σ w(removed); high=3, medium=2, info=0',
+              },
+              locale
+            ),
             inputs: [
-              { labelTr: 'Baz metin uzunluğu', value: `${baseContractText.trim().length} karakter` },
-              { labelTr: 'Revize metin uzunluğu', value: `${revisedContractText.trim().length} karakter` },
+              {
+                labelTr: pickLocaleText({ tr: 'Baz metin uzunluğu', en: 'Base text length' }, locale),
+                value: `${baseContractText.trim().length} ${charUnit}`,
+              },
+              {
+                labelTr: pickLocaleText(
+                  { tr: 'Revize metin uzunluğu', en: 'Revised text length' },
+                  locale
+                ),
+                value: `${revisedContractText.trim().length} ${charUnit}`,
+              },
             ],
-            resultLabelTr: 'Aktif bulgu sayısı',
-            resultValue: `${contractFindings.length} bulgu`,
-            basisTr: 'BIMCO/FONASBA yerleşik çarter terim kalıpları; hukuki görüş yerine geçmez.',
+            resultLabelTr: pickLocaleText({ tr: 'Aktif bulgu sayısı', en: 'Active findings' }, locale),
+            resultValue: pickLocaleText(
+              {
+                tr: `${contractFindings.length} bulgu`,
+                en: `${contractFindings.length} finding(s)`,
+              },
+              locale
+            ),
+            basisTr: pickLocaleText(
+              {
+                tr: 'BIMCO/FONASBA yerleşik çarter terim kalıpları; hukuki görüş yerine geçmez.',
+                en: 'Established BIMCO/FONASBA chartering patterns; does not constitute legal advice.',
+              },
+              locale
+            ),
           }}
         />
       </Section>

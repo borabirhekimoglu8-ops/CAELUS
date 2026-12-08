@@ -40,6 +40,7 @@ import type {
   SixChannelCommercialSummary,
 } from '../commercial/salesAndClassMaintenance';
 import { getCompetitorsForRoute } from '../commercial/portAgentsAndCompetitors';
+import { getActiveIntlLocale, pickLocaleText } from '../i18n/activeLocale';
 
 export type RedTeamDomainId =
   | 'monte_carlo_tail'
@@ -48,7 +49,7 @@ export type RedTeamDomainId =
   | 'weather_ukc_operability'
   | 'capex_breakeven_fragility';
 
-export type RedTeamSeverity = 'Kritik' | 'Yüksek' | 'Orta';
+export type RedTeamSeverity = 'Critical' | 'High' | 'Medium' | 'Kritik' | 'Yüksek' | 'Orta';
 
 export interface RedTeamKeyMetric {
   labelTr: string;
@@ -93,6 +94,9 @@ export interface RedTeamAssessmentResult {
   seed: number;
   overallResilienceScore: number; // 0-100
   overallVerdictTr:
+    | 'High Fragility — Revision Required'
+    | 'Conditional Pass — Safeguards Required'
+    | 'Stress-Resilient Plan'
     | 'Yüksek Kırılganlık — Revizyon Şart'
     | 'Koşullu Geçer — Koruma Kalkanı Gerekli'
     | 'Strese Dayanıklı Plan';
@@ -113,7 +117,7 @@ export interface RedTeamAssessmentResult {
 
 function fmtEur(val: number): string {
   const rounded = Math.round(val);
-  const absStr = Math.abs(rounded).toLocaleString('tr-TR');
+  const absStr = Math.abs(rounded).toLocaleString(getActiveIntlLocale());
   return rounded < 0 ? `-${absStr} €` : `${absStr} €`;
 }
 
@@ -122,9 +126,13 @@ function clamp(v: number, lo: number, hi: number): number {
 }
 
 function severityFromImpact(impactEur: number, urgentFlag: boolean): RedTeamSeverity {
-  if (urgentFlag || Math.abs(impactEur) >= 450_000) return 'Kritik';
-  if (Math.abs(impactEur) >= 180_000) return 'Yüksek';
-  return 'Orta';
+  if (urgentFlag || Math.abs(impactEur) >= 450_000) {
+    return pickLocaleText({ tr: 'Kritik', en: 'Critical' });
+  }
+  if (Math.abs(impactEur) >= 180_000) {
+    return pickLocaleText({ tr: 'Yüksek', en: 'High' });
+  }
+  return pickLocaleText({ tr: 'Orta', en: 'Medium' });
 }
 
 /**
@@ -188,7 +196,9 @@ function prepareRedTeamContext(input: RedTeamPlanInput): PreparedRedTeamContext 
   const scenarios = clamp(Math.round(input.monteCarloScenarios ?? 2500), 200, 50_000);
   const corridorCode = `${route.origin.unlocode}-${route.destination.unlocode}`;
   const corridorLabelTr = `${route.origin.name} – ${route.destination.name}`;
-  const vesselLabelTr = vessel ? `${vessel.name} (IMO ${vessel.imo})` : 'Planlanan Hat Gemisi';
+  const vesselLabelTr = vessel
+    ? `${vessel.name} (IMO ${vessel.imo})`
+    : pickLocaleText({ tr: 'Planlanan Hat Gemisi', en: 'Planned Corridor Vessel' });
 
   const opt = evalBundle.optimization;
   const safety = evalBundle.safety;
@@ -270,7 +280,10 @@ function prepareRedTeamContext(input: RedTeamPlanInput): PreparedRedTeamContext 
     shocks: [
       {
         kind: 'strait_closure',
-        label: 'Sınır / Boğaz Kısıtlaması ve Gümrük Tıkanması (18 Gün)',
+        label: pickLocaleText({
+          tr: 'Sınır / Boğaz Kısıtlaması ve Gümrük Tıkanması (18 Gün)',
+          en: 'Border / Strait Restriction & Customs Bottleneck (18 Days)',
+        }),
         startDay: 18,
         durationDays: 18,
         affectedRouteIds: [corridorCode],
@@ -279,21 +292,30 @@ function prepareRedTeamContext(input: RedTeamPlanInput): PreparedRedTeamContext 
       },
       {
         kind: 'fuel_spike',
-        label: 'Küresel Yakıt Sıçraması (+%55, 45 Gün)',
+        label: pickLocaleText({
+          tr: 'Küresel Yakıt Sıçraması (+%55, 45 Gün)',
+          en: 'Global Fuel Price Spike (+55%, 45 Days)',
+        }),
         startDay: 15,
         durationDays: 45,
         priceMultiplier: 1.55,
       },
       {
         kind: 'storm',
-        label: 'Sert Fırtına / Meltem Blokajı (9 Gün)',
+        label: pickLocaleText({
+          tr: 'Sert Fırtına / Meltem Blokajı (9 Gün)',
+          en: 'Severe Storm / Gale Blockage (9 Days)',
+        }),
         startDay: 24,
         durationDays: 9,
         sustainedWindKnots: maxOpWindKnots + 4,
       },
       {
         kind: 'drydock',
-        label: 'Plansız Su Jeti / Havuz Arızası (14 Gün)',
+        label: pickLocaleText({
+          tr: 'Plansız Su Jeti / Havuz Arızası (14 Gün)',
+          en: 'Unplanned Waterjet / Dry-Dock Outage (14 Days)',
+        }),
         startDay: 52,
         durationDays: 14,
         vesselId,
@@ -304,7 +326,9 @@ function prepareRedTeamContext(input: RedTeamPlanInput): PreparedRedTeamContext 
 
   const competitors = getCompetitorsForRoute(route.origin.unlocode, route.destination.unlocode);
   const primaryRival = competitors[0];
-  const rivalName = primaryRival?.operatorName || 'Bölgesel Rakip Operatör';
+  const rivalName =
+    primaryRival?.operatorName ||
+    pickLocaleText({ tr: 'Bölgesel Rakip Operatör', en: 'Regional Competitor Operator' });
   const rivalBaselineFare = primaryRival?.oneWayAdultEur || Math.round(fare * 0.94);
   const rivalAggressiveCutFare = Math.max(16, Math.round(rivalBaselineFare * 0.78));
   const rivalSailingsCount = Math.min(3, Math.max(1, Math.round((primaryRival?.weeklyFrequency || 7) / 7) + 1));
@@ -458,26 +482,54 @@ function finalizeRedTeamAssessment(
   const ukcCritical = !safety.overallSafe || ukcMarginAboveReq < 0.65;
 
   // ── 5 KARŞI-ARGÜMANI OLUŞTUR VE ŞİDDETE GÖRE SIRALA ──
+  const scenariosStr = scenarios.toLocaleString(getActiveIntlLocale());
   const rawArgs: Array<Omit<RedTeamCounterArgument, 'rank'>> = [
     {
       id: 'rt-monte-carlo-tail',
       domain: 'monte_carlo_tail',
       severity: severityFromImpact(mcDownsideGapEur, mcLossPct >= 20 || monteCarloStressed.p10ProfitEur < 0),
-      titleTr: 'Kuyruk Riski ve Nakit Erimesi: Kötü Sezonda Kâr Marjı Çöküyor',
-      argumentTr:
-        `${scenarios.toLocaleString('tr-TR')} senaryoluk olasılıksal stres testinde yakıt +%28 artıp doluluk 14 puan gerilediğinde ` +
-        `P10 kâr seviyesi ${fmtEur(monteCarloStressed.p10ProfitEur)} düzeyine iniyor (baz P50: ${fmtEur(monteCarloBaseline.p50ProfitEur)}). ` +
-        `%95 güvendeki Risk Altındaki Nakit (CaR) ${fmtEur(monteCarloStressed.cashAtRiskEur)}, zarar olasılığı %${mcLossPct} ve ` +
-        `kuyruk ortalama sonucu ${fmtEur(monteCarloStressed.expectedShortfallEur)} olarak hesaplandı.`,
+      titleTr: pickLocaleText({
+        tr: 'Kuyruk Riski ve Nakit Erimesi: Kötü Sezonda Kâr Marjı Çöküyor',
+        en: 'Tail Risk & Cash Erosion: Profit Margin Collapses in a Weak Season',
+      }),
+      argumentTr: pickLocaleText({
+        tr:
+          `${scenariosStr} senaryoluk olasılıksal stres testinde yakıt +%28 artıp doluluk 14 puan gerilediğinde ` +
+          `P10 kâr seviyesi ${fmtEur(monteCarloStressed.p10ProfitEur)} düzeyine iniyor (baz P50: ${fmtEur(monteCarloBaseline.p50ProfitEur)}). ` +
+          `%95 güvendeki Risk Altındaki Nakit (CaR) ${fmtEur(monteCarloStressed.cashAtRiskEur)}, zarar olasılığı %${mcLossPct} ve ` +
+          `kuyruk ortalama sonucu ${fmtEur(monteCarloStressed.expectedShortfallEur)} olarak hesaplandı.`,
+        en:
+          `Across ${scenariosStr} probabilistic stress scenarios with fuel up +28% and load factor down 14 percentage points, ` +
+          `P10 profit drops to ${fmtEur(monteCarloStressed.p10ProfitEur)} (baseline P50: ${fmtEur(monteCarloBaseline.p50ProfitEur)}). ` +
+          `95% Cash-at-Risk (CaR) reaches ${fmtEur(monteCarloStressed.cashAtRiskEur)}, loss probability is ${mcLossPct}%, and ` +
+          `tail expected shortfall is ${fmtEur(monteCarloStressed.expectedShortfallEur)}.`,
+      }),
       quantifiedImpactEur: mcDownsideGapEur,
-      failureTriggerTr: `Yakıt > ${Math.round(fuelPriceEurPerTon * 1.28)} €/ton ve ortalama doluluk < %${Math.round(mcStressInput.loadFactorMean * 100)}`,
-      mitigationTr:
-        'Sezon öncesi yakıtın en az %45’ini sabit fiyatlı sözleşmeyle koruyun (bunker hedge) ve düşük sezon haftalarında frekansı dinamik olarak 1 sefere indirin.',
-      evidenceEngineLabelTr: 'Deterministik Monte Carlo Risk Motoru',
+      failureTriggerTr: pickLocaleText({
+        tr: `Yakıt > ${Math.round(fuelPriceEurPerTon * 1.28)} €/ton ve ortalama doluluk < %${Math.round(mcStressInput.loadFactorMean * 100)}`,
+        en: `Fuel > €${Math.round(fuelPriceEurPerTon * 1.28)}/t and average load factor < ${Math.round(mcStressInput.loadFactorMean * 100)}%`,
+      }),
+      mitigationTr: pickLocaleText({
+        tr: 'Sezon öncesi yakıtın en az %45’ini sabit fiyatlı sözleşmeyle koruyun (bunker hedge) ve düşük sezon haftalarında frekansı dinamik olarak 1 sefere indirin.',
+        en: 'Hedge at least 45% of pre-season fuel volume via fixed-price bunker contracts and dynamically scale frequency down to 1 round trip during shoulder weeks.',
+      }),
+      evidenceEngineLabelTr: pickLocaleText({
+        tr: 'Deterministik Monte Carlo Risk Motoru',
+        en: 'Deterministic Monte Carlo Risk Engine',
+      }),
       keyMetrics: [
-        { labelTr: 'Stresli P10 Kâr', value: fmtEur(monteCarloStressed.p10ProfitEur) },
-        { labelTr: 'Risk Altındaki Nakit (%95)', value: fmtEur(monteCarloStressed.cashAtRiskEur) },
-        { labelTr: 'Zarar Olasılığı', value: `%${mcLossPct}` },
+        {
+          labelTr: pickLocaleText({ tr: 'Stresli P10 Kâr', en: 'Stressed P10 Profit' }),
+          value: fmtEur(monteCarloStressed.p10ProfitEur),
+        },
+        {
+          labelTr: pickLocaleText({ tr: 'Risk Altındaki Nakit (%95)', en: 'Cash-at-Risk (95%)' }),
+          value: fmtEur(monteCarloStressed.cashAtRiskEur),
+        },
+        {
+          labelTr: pickLocaleText({ tr: 'Zarar Olasılığı', en: 'Probability of Loss' }),
+          value: pickLocaleText({ tr: `%${mcLossPct}`, en: `${mcLossPct}%` }),
+        },
       ],
     },
     {
@@ -488,50 +540,110 @@ function finalizeRedTeamAssessment(
         !compoundShock.compound.survivesHorizon || compoundShock.compound.minimumCashEur < 0
       ),
       titleTr: compoundShock.compound.survivesHorizon
-        ? 'Eşzamanlı Çoklu Krizde Likidite Tamponu Ağır Darbe Alıyor'
-        : `Eşzamanlı Çoklu Krizde Kasa ${compoundShock.compound.survivalDays}. Günde Tükeniyor`,
-      argumentTr:
-        `18 günlük sınır/boğaz tıkanması, +%55 yakıt şoku, 9 günlük fırtına blokajı ve 14 günlük plansız havuzlama (${fmtEur(drydockEmergencyCostEur)}) ` +
-        `aynı 6 aylık ufukta çakıştığında toplam kümülatif nakit kaybı ${fmtEur(shockImpactEur)} oluyor. ` +
-        `En düşük nakit ${compoundShock.compound.dayOfMinimum}. günde ${fmtEur(compoundShock.compound.minimumCashEur)}, ` +
-        `tepe günlük nakit yanması ${fmtEur(compoundShock.compound.peakDailyBurnEur)} ve doğrusal olmayan bileşik etkileşim cezası ${fmtEur(compoundShock.interactionEur)}.`,
+        ? pickLocaleText({
+            tr: 'Eşzamanlı Çoklu Krizde Likidite Tamponu Ağır Darbe Alıyor',
+            en: 'Liquidity Buffer Takes Heavy Hit Under Simultaneous Compound Shocks',
+          })
+        : pickLocaleText({
+            tr: `Eşzamanlı Çoklu Krizde Kasa ${compoundShock.compound.survivalDays}. Günde Tükeniyor`,
+            en: `Cash Depletes on Day ${compoundShock.compound.survivalDays} Under Simultaneous Compound Shocks`,
+          }),
+      argumentTr: pickLocaleText({
+        tr:
+          `18 günlük sınır/boğaz tıkanması, +%55 yakıt şoku, 9 günlük fırtına blokajı ve 14 günlük plansız havuzlama (${fmtEur(drydockEmergencyCostEur)}) ` +
+          `aynı 6 aylık ufukta çakıştığında toplam kümülatif nakit kaybı ${fmtEur(shockImpactEur)} oluyor. ` +
+          `En düşük nakit ${compoundShock.compound.dayOfMinimum}. günde ${fmtEur(compoundShock.compound.minimumCashEur)}, ` +
+          `tepe günlük nakit yanması ${fmtEur(compoundShock.compound.peakDailyBurnEur)} ve doğrusal olmayan bileşik etkileşim cezası ${fmtEur(compoundShock.interactionEur)}.`,
+        en:
+          `When an 18-day border/strait restriction, +55% fuel spike, 9-day gale stoppage, and 14-day unplanned dry-dock (${fmtEur(drydockEmergencyCostEur)}) ` +
+          `overlap within 6 months, cumulative cash impact reaches ${fmtEur(shockImpactEur)}. ` +
+          `Minimum cash hits ${fmtEur(compoundShock.compound.minimumCashEur)} on day ${compoundShock.compound.dayOfMinimum}, ` +
+          `peak daily burn is ${fmtEur(compoundShock.compound.peakDailyBurnEur)}, and nonlinear interaction penalty is ${fmtEur(compoundShock.interactionEur)}.`,
+      }),
       quantifiedImpactEur: shockImpactEur,
       failureTriggerTr: compoundShock.compound.survivesHorizon
-        ? `Nakit rezervi ${fmtEur(Math.max(0, cashReserveEur - compoundShock.compound.minimumCashEur))} altına inerse kredi limiti zorlanır`
-        : `Nakit + kredi limiti ${compoundShock.compound.survivalDays}. günde sıfırlanır`,
-      mitigationTr:
-        `En az ${fmtEur(Math.round(compoundShock.compound.peakDailyBurnEur * 30 + drydockEmergencyCostEur))} tutarında kullanılmamış rotatif kredi hattı ve yedek kiralık gemi opsiyon sözleşmesi bağlayın.`,
-      evidenceEngineLabelTr: 'Bileşik Şok ve Nakit Dayanma Motoru',
+        ? pickLocaleText({
+            tr: `Nakit rezervi ${fmtEur(Math.max(0, cashReserveEur - compoundShock.compound.minimumCashEur))} altına inerse kredi limiti zorlanır`,
+            en: `Credit line comes under strain if cash reserve falls below ${fmtEur(Math.max(0, cashReserveEur - compoundShock.compound.minimumCashEur))}`,
+          })
+        : pickLocaleText({
+            tr: `Nakit + kredi limiti ${compoundShock.compound.survivalDays}. günde sıfırlanır`,
+            en: `Cash + credit facility exhausts on day ${compoundShock.compound.survivalDays}`,
+          }),
+      mitigationTr: pickLocaleText({
+        tr: `En az ${fmtEur(Math.round(compoundShock.compound.peakDailyBurnEur * 30 + drydockEmergencyCostEur))} tutarında kullanılmamış rotatif kredi hattı ve yedek kiralık gemi opsiyon sözleşmesi bağlayın.`,
+        en: `Secure an undrawn revolving credit line of at least ${fmtEur(Math.round(compoundShock.compound.peakDailyBurnEur * 30 + drydockEmergencyCostEur))} plus a standby charter vessel option.`,
+      }),
+      evidenceEngineLabelTr: pickLocaleText({
+        tr: 'Bileşik Şok ve Nakit Dayanma Motoru',
+        en: 'Compound Shock & Cash Runway Engine',
+      }),
       keyMetrics: [
         {
-          labelTr: 'Nakit Dayanma',
+          labelTr: pickLocaleText({ tr: 'Nakit Dayanma', en: 'Cash Runway' }),
           value: compoundShock.compound.survivesHorizon
-            ? '180+ Gün (Dayanıyor)'
-            : `${compoundShock.compound.survivalDays} Gün`,
+            ? pickLocaleText({ tr: '180+ Gün (Dayanıyor)', en: '180+ Days (Survives)' })
+            : pickLocaleText({
+                tr: `${compoundShock.compound.survivalDays} Gün`,
+                en: `${compoundShock.compound.survivalDays} Days`,
+              }),
         },
-        { labelTr: 'Bileşik Kriz Etkisi', value: fmtEur(shockImpactEur) },
-        { labelTr: 'Tepe Günlük Yanma', value: fmtEur(compoundShock.compound.peakDailyBurnEur) },
+        {
+          labelTr: pickLocaleText({ tr: 'Bileşik Kriz Etkisi', en: 'Compound Shock Impact' }),
+          value: fmtEur(shockImpactEur),
+        },
+        {
+          labelTr: pickLocaleText({ tr: 'Tepe Günlük Yanma', en: 'Peak Daily Burn' }),
+          value: fmtEur(compoundShock.compound.peakDailyBurnEur),
+        },
       ],
     },
     {
       id: 'rt-price-war',
       domain: 'competitor_price_war',
       severity: severityFromImpact(seasonalPriceWarLossEur, Math.abs(seasonalPriceWarLossEur) >= 220_000),
-      titleTr: `${rivalName} %22 Fiyat Kırarsa Sezonluk Kârın Önemli Kısmı Silinir`,
-      argumentTr:
-        `Koridordaki ana rakip (${rivalName}) tek yön tarifeyi ${rivalBaselineFare} € düzeyinden ${rivalAggressiveCutFare} € seviyesine çekerse ` +
-        `oyun teorisi dengesine göre en iyi yanıt fiyatımız ${priceWar.bestResponsePriceEur.toFixed(1)} € (${priceWar.actionTr}) olmaktadır. ` +
-        `Fiyatı sabit tutmak günlük kârı ${fmtEur(priceWar.holdPriceProfitEur)} düzeyine, tam eşlemek ise ${fmtEur(priceWar.matchPriceProfitEur)} düzeyine düşürür; ` +
-        `optimal tepkide bile sezonluk marj kaybı ${fmtEur(seasonalPriceWarLossEur)} tutarındadır.`,
+      titleTr: pickLocaleText({
+        tr: `${rivalName} %22 Fiyat Kırarsa Sezonluk Kârın Önemli Kısmı Silinir`,
+        en: `A 22% Price Cut by ${rivalName} Erodes a Major Share of Seasonal Profit`,
+      }),
+      argumentTr: pickLocaleText({
+        tr:
+          `Koridordaki ana rakip (${rivalName}) tek yön tarifeyi ${rivalBaselineFare} € düzeyinden ${rivalAggressiveCutFare} € seviyesine çekerse ` +
+          `oyun teorisi dengesine göre en iyi yanıt fiyatımız ${priceWar.bestResponsePriceEur.toFixed(1)} € (${priceWar.actionTr}) olmaktadır. ` +
+          `Fiyatı sabit tutmak günlük kârı ${fmtEur(priceWar.holdPriceProfitEur)} düzeyine, tam eşlemek ise ${fmtEur(priceWar.matchPriceProfitEur)} düzeyine düşürür; ` +
+          `optimal tepkide bile sezonluk marj kaybı ${fmtEur(seasonalPriceWarLossEur)} tutarındadır.`,
+        en:
+          `If the primary corridor rival (${rivalName}) slashes one-way fares from €${rivalBaselineFare} to €${rivalAggressiveCutFare}, ` +
+          `game-theoretic equilibrium sets our optimal response at €${priceWar.bestResponsePriceEur.toFixed(1)} (${priceWar.actionTr}). ` +
+          `Holding price drops daily profit to ${fmtEur(priceWar.holdPriceProfitEur)}, while full matching drops it to ${fmtEur(priceWar.matchPriceProfitEur)}; ` +
+          `even at the optimal response, seasonal margin erosion totals ${fmtEur(seasonalPriceWarLossEur)}.`,
+      }),
       quantifiedImpactEur: seasonalPriceWarLossEur,
-      failureTriggerTr: `Rakip bilet fiyatı <= ${rivalAggressiveCutFare} € ve agresif frekans artışı`,
-      mitigationTr:
-        'Doğrudan web + erken rezervasyon + kapıda vize/transfer paketleriyle fiyat rekabetini pakete taşıyın; çıplak bilet indirimine yalnız düşük talep saatlerinde gidin.',
-      evidenceEngineLabelTr: 'Oyun Teorisi ve Nash Fiyat Dengesi Motoru',
+      failureTriggerTr: pickLocaleText({
+        tr: `Rakip bilet fiyatı <= ${rivalAggressiveCutFare} € ve agresif frekans artışı`,
+        en: `Competitor fare <= €${rivalAggressiveCutFare} combined with aggressive frequency expansion`,
+      }),
+      mitigationTr: pickLocaleText({
+        tr: 'Doğrudan web + erken rezervasyon + kapıda vize/transfer paketleriyle fiyat rekabetini pakete taşıyın; çıplak bilet indirimine yalnız düşük talep saatlerinde gidin.',
+        en: 'Shift competition to bundled direct-web, early-bird, and gate-visa/transfer packages; limit naked fare discounts strictly to off-peak sailings.',
+      }),
+      evidenceEngineLabelTr: pickLocaleText({
+        tr: 'Oyun Teorisi ve Nash Fiyat Dengesi Motoru',
+        en: 'Game Theory & Nash Price Equilibrium Engine',
+      }),
       keyMetrics: [
-        { labelTr: 'Rakip Şok Fiyatı', value: `${rivalAggressiveCutFare} €` },
-        { labelTr: 'Optimal Yanıtımız', value: `${priceWar.bestResponsePriceEur.toFixed(1)} € (${priceWar.actionTr})` },
-        { labelTr: 'Sezonluk Marj Erozyonu', value: fmtEur(seasonalPriceWarLossEur) },
+        {
+          labelTr: pickLocaleText({ tr: 'Rakip Şok Fiyatı', en: 'Rival Shock Fare' }),
+          value: `${rivalAggressiveCutFare} €`,
+        },
+        {
+          labelTr: pickLocaleText({ tr: 'Optimal Yanıtımız', en: 'Optimal Response' }),
+          value: `${priceWar.bestResponsePriceEur.toFixed(1)} € (${priceWar.actionTr})`,
+        },
+        {
+          labelTr: pickLocaleText({ tr: 'Sezonluk Marj Erozyonu', en: 'Seasonal Margin Erosion' }),
+          value: fmtEur(seasonalPriceWarLossEur),
+        },
       ],
     },
     {
@@ -539,49 +651,121 @@ function finalizeRedTeamAssessment(
       domain: 'weather_ukc_operability',
       severity: severityFromImpact(weatherCancelLossEur, ukcCritical || stressedCancelledDays >= 26),
       titleTr: ukcCritical
-        ? 'Sığ Kanal UKC Payı ve Sert Meltem İptalleri Sefer Sürekliliğini Tehdit Ediyor'
-        : 'Sert Meltem / Fırtına İptal Günleri Sabit Giderleri Ölü Kapasiteye Çeviriyor',
-      argumentTr:
-        `Stresli rüzgâr rejiminde (${mcStressInput.windWeibullScaleKnots.toFixed(1)} kn ölçek, sınır ${maxOpWindKnots} kn) yılda ortalama ` +
-        `${stressedCancelledDays} sefer günü iptale düşüyor ve iptal günlerinde gelir sıfırlanırken günlük ${fmtEur(fixedCostPerDay)} sabit gider devam ediyor ` +
-        `(toplam etki ${fmtEur(weatherCancelLossEur)}). Ayrıca hattın en sığ noktasındaki net omurga altı açıklığı ` +
-        `${safety.effectiveUkcMeters} m (gerekli min. ${safety.requiredMinUkcMeters} m, çökme ${safety.squatMeters} m) olup sert gelgit/dalga bindirmesinde hız düşümü zorunlu hale gelir.`,
+        ? pickLocaleText({
+            tr: 'Sığ Kanal UKC Payı ve Sert Meltem İptalleri Sefer Sürekliliğini Tehdit Ediyor',
+            en: 'Shallow-Channel UKC Margin and Severe Gale Cancellations Threaten Continuity',
+          })
+        : pickLocaleText({
+            tr: 'Sert Meltem / Fırtına İptal Günleri Sabit Giderleri Ölü Kapasiteye Çeviriyor',
+            en: 'Severe Gale / Storm Cancellations Turn Fixed Overhead Into Dead Capacity',
+          }),
+      argumentTr: pickLocaleText({
+        tr:
+          `Stresli rüzgâr rejiminde (${mcStressInput.windWeibullScaleKnots.toFixed(1)} kn ölçek, sınır ${maxOpWindKnots} kn) yılda ortalama ` +
+          `${stressedCancelledDays} sefer günü iptale düşüyor ve iptal günlerinde gelir sıfırlanırken günlük ${fmtEur(fixedCostPerDay)} sabit gider devam ediyor ` +
+          `(toplam etki ${fmtEur(weatherCancelLossEur)}). Ayrıca hattın en sığ noktasındaki net omurga altı açıklığı ` +
+          `${safety.effectiveUkcMeters} m (gerekli min. ${safety.requiredMinUkcMeters} m, çökme ${safety.squatMeters} m) olup sert gelgit/dalga bindirmesinde hız düşümü zorunlu hale gelir.`,
+        en:
+          `Under stressed wind conditions (${mcStressInput.windWeibullScaleKnots.toFixed(1)} kn scale, ${maxOpWindKnots} kn limit), an average of ` +
+          `${stressedCancelledDays} operating days per year cancel with zero revenue while ${fmtEur(fixedCostPerDay)}/day fixed costs continue ` +
+          `(total impact ${fmtEur(weatherCancelLossEur)}). Net under-keel clearance at the shallowest pinch point is ` +
+          `${safety.effectiveUkcMeters} m (min required ${safety.requiredMinUkcMeters} m, squat ${safety.squatMeters} m), forcing speed reduction in heavy swell.`,
+      }),
       quantifiedImpactEur: weatherCancelLossEur,
-      failureTriggerTr: `Sürekli rüzgâr >= ${maxOpWindKnots} kn veya dalga > ${safety.maxWaveLimitMeters} m`,
-      mitigationTr:
-        'Kuzeyli sert havalarda rüzgâr altı yedek yanaşma liman protokolü imzalayın, sefer saatlerini sabah sakin deniz penceresine (07:30–11:00) kaydırın ve sığ geçişlerde hızı 22 kn ile sınırlayın.',
-      evidenceEngineLabelTr: 'Hidrodinamik UKC ve Hava Operasyon Modeli',
+      failureTriggerTr: pickLocaleText({
+        tr: `Sürekli rüzgâr >= ${maxOpWindKnots} kn veya dalga > ${safety.maxWaveLimitMeters} m`,
+        en: `Sustained wind >= ${maxOpWindKnots} kn or wave height > ${safety.maxWaveLimitMeters} m`,
+      }),
+      mitigationTr: pickLocaleText({
+        tr: 'Kuzeyli sert havalarda rüzgâr altı yedek yanaşma liman protokolü imzalayın, sefer saatlerini sabah sakin deniz penceresine (07:30–11:00) kaydırın ve sığ geçişlerde hızı 22 kn ile sınırlayın.',
+        en: 'Execute a leeward alternate-berth protocol for northerly gales, shift departures into the calmer 07:30–11:00 sea window, and cap speed at 22 kn through shallow approaches.',
+      }),
+      evidenceEngineLabelTr: pickLocaleText({
+        tr: 'Hidrodinamik UKC ve Hava Operasyon Modeli',
+        en: 'Hydrodynamic UKC & Weather Operability Model',
+      }),
       keyMetrics: [
-        { labelTr: 'Stresli İptal Günü', value: `${stressedCancelledDays} gün/yıl` },
-        { labelTr: 'Net UKC / Sınır', value: `${safety.effectiveUkcMeters} m / ${safety.requiredMinUkcMeters} m` },
-        { labelTr: 'Hava Kaynaklı Kayıp', value: fmtEur(weatherCancelLossEur) },
+        {
+          labelTr: pickLocaleText({ tr: 'Stresli İptal Günü', en: 'Stressed Cancel Days' }),
+          value: pickLocaleText({
+            tr: `${stressedCancelledDays} gün/yıl`,
+            en: `${stressedCancelledDays} days/yr`,
+          }),
+        },
+        {
+          labelTr: pickLocaleText({ tr: 'Net UKC / Sınır', en: 'Net UKC / Limit' }),
+          value: `${safety.effectiveUkcMeters} m / ${safety.requiredMinUkcMeters} m`,
+        },
+        {
+          labelTr: pickLocaleText({ tr: 'Hava Kaynaklı Kayıp', en: 'Weather-Driven Loss' }),
+          value: fmtEur(weatherCancelLossEur),
+        },
       ],
     },
     {
       id: 'rt-capex-breakeven',
       domain: 'capex_breakeven_fragility',
       severity: severityFromImpact(ebitdaErosionEur, stressedPaybackYears > 7.5 || loadBufferPct < 15),
-      titleTr: 'Yatırım Geri Dönüşü ve Maliyet Enflasyonu Başabaş Tamponunu Daraltıyor',
-      argumentTr:
-        `Planlanan gelir %18 gerileyip işletme/liman/klas giderleri %12 arttığında yıllık net işletme kârı (FAVÖK) ` +
-        `${fmtEur(baseAnnualEbitdaEur)} seviyesinden ${fmtEur(stressedEbitdaEur)} seviyesine düşüyor (${fmtEur(ebitdaErosionEur)} daralma). ` +
-        `Tahmini ${fmtEur(capexEur)} gemi yatırımının geri dönüş süresi ${stressedPaybackYears >= 99 ? 'karşılanamaz' : `${stressedPaybackYears} yıl`} düzeyine uzarken, ` +
-        `başabaş doluluk (%${opt.breakevenLoadFactorPct}) ile planlanan doluluk (%${expectedLoadFactorPct}) arasındaki güvenlik payı hızla eriyor.`,
+      titleTr: pickLocaleText({
+        tr: 'Yatırım Geri Dönüşü ve Maliyet Enflasyonu Başabaş Tamponunu Daraltıyor',
+        en: 'CAPEX Payback Stretch and Cost Inflation Compress Breakeven Headroom',
+      }),
+      argumentTr: pickLocaleText({
+        tr:
+          `Planlanan gelir %18 gerileyip işletme/liman/klas giderleri %12 arttığında yıllık net işletme kârı (FAVÖK) ` +
+          `${fmtEur(baseAnnualEbitdaEur)} seviyesinden ${fmtEur(stressedEbitdaEur)} seviyesine düşüyor (${fmtEur(ebitdaErosionEur)} daralma). ` +
+          `Tahmini ${fmtEur(capexEur)} gemi yatırımının geri dönüş süresi ${stressedPaybackYears >= 99 ? 'karşılanamaz' : `${stressedPaybackYears} yıl`} düzeyine uzarken, ` +
+          `başabaş doluluk (%${opt.breakevenLoadFactorPct}) ile planlanan doluluk (%${expectedLoadFactorPct}) arasındaki güvenlik payı hızla eriyor.`,
+        en:
+          `If planned revenue drops 18% while operating, port, and class costs rise 12%, annual EBITDA compresses from ` +
+          `${fmtEur(baseAnnualEbitdaEur)} to ${fmtEur(stressedEbitdaEur)} (${fmtEur(ebitdaErosionEur)} contraction). ` +
+          `Payback on the estimated ${fmtEur(capexEur)} vessel CAPEX stretches to ${stressedPaybackYears >= 99 ? 'unrecoverable' : `${stressedPaybackYears} years`}, ` +
+          `rapidly eroding the safety buffer between breakeven load (${opt.breakevenLoadFactorPct}%) and planned load (${expectedLoadFactorPct}%).`,
+      }),
       quantifiedImpactEur: ebitdaErosionEur,
-      failureTriggerTr: `Doluluk %${opt.breakevenLoadFactorPct} başabaş eşiğine yaklaşır veya giderler +%12 aşarsa`,
-      mitigationTr:
-        'Doğrudan satın alma yerine ilk 2 sezon performans opsiyonlu çıplak gemi kiralama (bareboat charter) modeliyle başlangıç sermaye riskini %65 düşürün.',
-      evidenceEngineLabelTr: 'Sermaye Verimliliği ve Başabaş Duyarlılık Motoru',
+      failureTriggerTr: pickLocaleText({
+        tr: `Doluluk %${opt.breakevenLoadFactorPct} başabaş eşiğine yaklaşır veya giderler +%12 aşarsa`,
+        en: `Load factor nears the ${opt.breakevenLoadFactorPct}% breakeven floor or operating costs exceed +12%`,
+      }),
+      mitigationTr: pickLocaleText({
+        tr: 'Doğrudan satın alma yerine ilk 2 sezon performans opsiyonlu çıplak gemi kiralama (bareboat charter) modeliyle başlangıç sermaye riskini %65 düşürün.',
+        en: 'Replace upfront purchase with a 2-season bareboat charter with purchase option to cut initial capital exposure by 65%.',
+      }),
+      evidenceEngineLabelTr: pickLocaleText({
+        tr: 'Sermaye Verimliliği ve Başabaş Duyarlılık Motoru',
+        en: 'Capital Efficiency & Breakeven Sensitivity Engine',
+      }),
       keyMetrics: [
-        { labelTr: 'Stresli Yıllık FAVÖK', value: fmtEur(stressedEbitdaEur) },
-        { labelTr: 'Stresli Geri Dönüş', value: stressedPaybackYears >= 99 ? 'Zararda' : `${stressedPaybackYears} Yıl` },
-        { labelTr: 'Başabaş Tamponu', value: `${loadBufferPct >= 0 ? '+' : ''}${loadBufferPct} puan` },
+        {
+          labelTr: pickLocaleText({ tr: 'Stresli Yıllık FAVÖK', en: 'Stressed Annual EBITDA' }),
+          value: fmtEur(stressedEbitdaEur),
+        },
+        {
+          labelTr: pickLocaleText({ tr: 'Stresli Geri Dönüş', en: 'Stressed Payback' }),
+          value:
+            stressedPaybackYears >= 99
+              ? pickLocaleText({ tr: 'Zararda', en: 'Negative' })
+              : pickLocaleText({
+                  tr: `${stressedPaybackYears} Yıl`,
+                  en: `${stressedPaybackYears} Yrs`,
+                }),
+        },
+        {
+          labelTr: pickLocaleText({ tr: 'Başabaş Tamponu', en: 'Breakeven Buffer' }),
+          value: pickLocaleText({
+            tr: `${loadBufferPct >= 0 ? '+' : ''}${loadBufferPct} puan`,
+            en: `${loadBufferPct >= 0 ? '+' : ''}${loadBufferPct} pts`,
+          }),
+        },
       ],
     },
   ];
 
   // Şiddet ve parasal etkiye göre en sertten başlayarak 1..5 sırala
   const severityWeight: Record<RedTeamSeverity, number> = {
+    Critical: 3,
+    High: 2,
+    Medium: 1,
     Kritik: 3,
     Yüksek: 2,
     Orta: 1,
@@ -615,16 +799,33 @@ function finalizeRedTeamAssessment(
 
   const overallVerdictTr: RedTeamAssessmentResult['overallVerdictTr'] =
     overallResilienceScore < 48
-      ? 'Yüksek Kırılganlık — Revizyon Şart'
+      ? pickLocaleText({
+          tr: 'Yüksek Kırılganlık — Revizyon Şart',
+          en: 'High Fragility — Revision Required',
+        })
       : overallResilienceScore < 72
-        ? 'Koşullu Geçer — Koruma Kalkanı Gerekli'
-        : 'Strese Dayanıklı Plan';
+        ? pickLocaleText({
+            tr: 'Koşullu Geçer — Koruma Kalkanı Gerekli',
+            en: 'Conditional Pass — Safeguards Required',
+          })
+        : pickLocaleText({
+            tr: 'Strese Dayanıklı Plan',
+            en: 'Stress-Resilient Plan',
+          });
 
-  const criticalCount = counterArguments.filter((a) => a.severity === 'Kritik').length;
-  const executiveSummaryTr =
-    `${corridorLabelTr} hattında (${vesselLabelTr}) yürütülen Kırmızı Takım stres analizinde ` +
-    `${criticalCount} kritik kırılganlık tespit edildi. Genel dayanıklılık puanı ${overallResilienceScore}/100 (${overallVerdictTr}). ` +
-    `En büyük tekil tehdit: ${counterArguments[0].titleTr} (${fmtEur(counterArguments[0].quantifiedImpactEur)}).`;
+  const criticalCount = counterArguments.filter(
+    (a) => a.severity === 'Kritik' || a.severity === 'Critical'
+  ).length;
+  const executiveSummaryTr = pickLocaleText({
+    tr:
+      `${corridorLabelTr} hattında (${vesselLabelTr}) yürütülen Kırmızı Takım stres analizinde ` +
+      `${criticalCount} kritik kırılganlık tespit edildi. Genel dayanıklılık puanı ${overallResilienceScore}/100 (${overallVerdictTr}). ` +
+      `En büyük tekil tehdit: ${counterArguments[0].titleTr} (${fmtEur(counterArguments[0].quantifiedImpactEur)}).`,
+    en:
+      `Red Team stress analysis on ${corridorLabelTr} (${vesselLabelTr}) identified ` +
+      `${criticalCount} critical vulnerabilities. Overall resilience score is ${overallResilienceScore}/100 (${overallVerdictTr}). ` +
+      `Largest single threat: ${counterArguments[0].titleTr} (${fmtEur(counterArguments[0].quantifiedImpactEur)}).`,
+  });
 
   return {
     corridorCode,

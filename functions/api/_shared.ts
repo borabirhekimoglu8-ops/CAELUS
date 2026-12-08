@@ -4,6 +4,14 @@ export interface PagesAssetsFetcher {
 
 export interface PagesEnv {
   ASSETS?: PagesAssetsFetcher;
+  AISSTREAM_API_KEY?: string;
+  BARENTSWATCH_CLIENT_ID?: string;
+  MARINETRAFFIC_API_KEY?: string;
+  VESSELFINDER_API_KEY?: string;
+  TRELLIS2_SIDECAR_URL?: string;
+  TRIPO3D_API_KEY?: string;
+  MESHY_API_KEY?: string;
+  COMPANIES_HOUSE_API_KEY?: string;
 }
 
 export interface PagesContext<P extends Record<string, string> = Record<string, string>> {

@@ -17,6 +17,7 @@ pub mod diagnostics;
 pub mod domain;
 pub mod egraph;
 pub mod fixed_point;
+pub mod glb_usd_export;
 pub mod hal_sim;
 pub mod hydromech;
 pub mod i18n_seven;

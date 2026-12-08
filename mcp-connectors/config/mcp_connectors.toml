@@ -42,3 +42,15 @@ id = "nmea2000-ais-vhf"
 transport = "stdio"
 command = "caelus-mcp-nmea"
 endpoint = "127.0.0.1:10110"
+
+[[connector]]
+id = "vessel-harvester-3d"
+transport = "stdio"
+command = "caelus-mcp-vessel-harvester"
+scopes = ["imo:verify_dual_kernel", "vessel:harvest_and_forge_3d"]
+
+[[connector]]
+id = "maritime-web-research"
+transport = "stdio"
+command = "caelus-mcp-web-research"
+scopes = ["research:query", "sanctions:imo_lookup"]

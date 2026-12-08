@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useI18n } from '../../i18n';
+import { pickLocaleText, useI18n } from '../../i18n';
 import { useBaseCaelus } from '../../platform/CaelusContext';
 import { modelProvenance } from '../../platform/freshness';
 import {
@@ -9,8 +9,6 @@ import {
   Pill,
   ScreenRoot,
   Section,
-  fmtEur,
-  fmtPct,
 } from '../../ui/primitives';
 import {
   boardPackFileName,
@@ -20,9 +18,10 @@ import {
 } from '../../exports/boardPack';
 import type { FontLoader } from '../../exports/pdfKit';
 import { MIME, downloadBytes } from '../../exports/download';
+import { fmtLocaleEur, fmtLocalePct } from '../screenLocale';
 
 export const BoardPackScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoader }) => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const ctx = useBaseCaelus();
   const now = ctx.now();
   const [busy, setBusy] = useState<'pdf' | 'html' | 'xlsx' | null>(null);
@@ -34,17 +33,35 @@ export const BoardPackScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoa
   const [error, setError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string>('');
 
-  const originCode = ctx.route?.origin.unlocode ?? ctx.originPort?.unlocode ?? 'ROTA';
-  const destCode = ctx.route?.destination.unlocode ?? ctx.destinationPort?.unlocode ?? 'GENEL';
+  const originCode =
+    ctx.route?.origin.unlocode ??
+    ctx.originPort?.unlocode ??
+    pickLocaleText({ tr: 'ROTA', en: 'ROUTE', el: 'ΔΙΑΔΡΟΜΗ', fr: 'ROUTE' }, locale);
+  const destCode =
+    ctx.route?.destination.unlocode ??
+    ctx.destinationPort?.unlocode ??
+    pickLocaleText({ tr: 'GENEL', en: 'GENERAL', el: 'ΓΕΝΙΚΟ', fr: 'GÉNÉRAL' }, locale);
 
   const handleDownload = async (kind: 'pdf' | 'html' | 'xlsx') => {
     setBusy(kind);
     setError(null);
-    setStatusMsg(`${kind.toUpperCase()} dosyası hazırlanıyor…`);
+    setStatusMsg(
+      pickLocaleText(
+        {
+          tr: `${kind.toUpperCase()} dosyası hazırlanıyor…`,
+          en: `Preparing ${kind.toUpperCase()} file…`,
+        },
+        locale
+      )
+    );
     try {
       const stamp = ctx.now();
       const fileName = boardPackFileName(ctx, stamp, kind);
-      let summary: { sectionCount: number; sections: { id: string; titleTr: string; badgeTr: string }[]; warnings: string[] };
+      let summary: {
+        sectionCount: number;
+        sections: { id: string; titleTr: string; badgeTr: string }[];
+        warnings: string[];
+      };
       if (kind === 'pdf') {
         const res = await buildBoardPackPdf(ctx, { fontLoader, now: stamp });
         downloadBytes(res.pdf, fileName, MIME.pdf);
@@ -59,10 +76,26 @@ export const BoardPackScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoa
         summary = res;
       }
       setPack(summary);
-      setStatusMsg(`${fileName} indirildi (${summary.sectionCount} bölüm).`);
+      setStatusMsg(
+        pickLocaleText(
+          {
+            tr: `${fileName} indirildi (${summary.sectionCount} bölüm).`,
+            en: `Downloaded ${fileName} (${summary.sectionCount} sections).`,
+          },
+          locale
+        )
+      );
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err ?? '');
-      setError(`Kurul paketi (${kind.toUpperCase()}) oluşturulamadı${detail ? `: ${detail}` : '. Lütfen tekrar deneyin.'}`);
+      setError(
+        pickLocaleText(
+          {
+            tr: `Kurul paketi (${kind.toUpperCase()}) oluşturulamadı${detail ? `: ${detail}` : '. Lütfen tekrar deneyin.'}`,
+            en: `Could not generate board pack (${kind.toUpperCase()})${detail ? `: ${detail}` : '. Please retry.'}`,
+          },
+          locale
+        )
+      );
       setStatusMsg('');
     } finally {
       setBusy(null);
@@ -70,52 +103,118 @@ export const BoardPackScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoa
   };
 
   const opt = ctx.evalBundle?.optimization;
-  const prov = modelProvenance('CAELUS Kurul Sunumu Paketi', now, 92);
+  const prov = modelProvenance(
+    pickLocaleText(
+      { tr: 'CAELUS Kurul Sunumu Paketi', en: 'CAELUS Board Presentation Pack' },
+      locale
+    ),
+    now,
+    92
+  );
+  const preparingLabel = pickLocaleText(
+    { tr: 'Hazırlanıyor…', en: 'Preparing…', el: 'Προετοιμασία…', fr: 'Préparation…' },
+    locale
+  );
 
   return (
     <ScreenRoot testId="screen-board-pack">
       <Section
         title={t('screens.boardPack.title')}
-        subtitle={`${originCode} → ${destCode} · PDF, tek dosya HTML ve canlı formüllü Excel (.xlsx)`}
+        subtitle={pickLocaleText(
+          {
+            tr: `${originCode} → ${destCode} · PDF, tek dosya HTML ve canlı formüllü Excel (.xlsx)`,
+            en: `${originCode} → ${destCode} · PDF, standalone HTML, and live-formula Excel (.xlsx)`,
+          },
+          locale
+        )}
         right={<Pill tone="ok">{t('screens.boardPack.logoBadge')}</Pill>}
       >
         <Kpis
           items={[
             {
-              labelTr: 'Günlük net işletme marjı',
-              value: opt ? fmtEur(opt.dailyNetOperatingMarginEur) : '—',
+              labelTr: pickLocaleText(
+                { tr: 'Günlük net işletme marjı', en: 'Daily net operating margin' },
+                locale
+              ),
+              value: opt ? fmtLocaleEur(opt.dailyNetOperatingMarginEur, locale) : '—',
             },
             {
-              labelTr: 'Başa-baş doluluk',
-              value: opt ? fmtPct(opt.breakevenLoadFactorPct, 1) : '—',
+              labelTr: pickLocaleText({ tr: 'Başa-baş doluluk', en: 'Break-even load' }, locale),
+              value: opt ? fmtLocalePct(opt.breakevenLoadFactorPct, 1, locale) : '—',
             },
             {
-              labelTr: 'Yıllık net toplam gelir',
-              value: fmtEur(ctx.commercial.annualTotalNetRevenueEur),
+              labelTr: pickLocaleText(
+                { tr: 'Yıllık net toplam gelir', en: 'Annual total net revenue' },
+                locale
+              ),
+              value: fmtLocaleEur(ctx.commercial.annualTotalNetRevenueEur, locale),
             },
             {
-              labelTr: 'Yıllık klas ve bakım bütçesi',
-              value: fmtEur(ctx.maintenance.totalAnnualMaintenanceEur),
+              labelTr: pickLocaleText(
+                { tr: 'Yıllık klas ve bakım bütçesi', en: 'Annual class & maint. budget' },
+                locale
+              ),
+              value: fmtLocaleEur(ctx.maintenance.totalAnnualMaintenanceEur, locale),
             },
           ]}
         />
         <FreshnessBadge
           provenance={prov}
           evidence={{
-            titleTr: 'Kurul paketi içeriği ve canlı formüller',
-            formulaTr: 'Kapak + 6 Kanallı Satış + Klas Bakım + kayıtlı tüm modül bölümleri',
+            titleTr: pickLocaleText(
+              {
+                tr: 'Kurul paketi içeriği ve canlı formüller',
+                en: 'Board pack contents & live formulas',
+              },
+              locale
+            ),
+            formulaTr: pickLocaleText(
+              {
+                tr: 'Kapak + 6 Kanallı Satış + Klas Bakım + kayıtlı tüm modül bölümleri',
+                en: 'Cover + 6-Channel Sales + Class Maintenance + all registered module sections',
+              },
+              locale
+            ),
             inputs: [
-              { labelTr: 'Gemi', value: ctx.vessel ? `${ctx.vessel.name} (IMO ${ctx.vessel.imo})` : 'Gemi seçilmedi' },
-              { labelTr: 'Rota', value: ctx.route ? `${ctx.route.origin.name} → ${ctx.route.destination.name}` : 'Seçilmedi' },
-              { labelTr: 'Excel formülleri', value: 'SUM, ROUND, IF, çapraz sayfa Girdiler!' },
+              {
+                labelTr: pickLocaleText({ tr: 'Gemi', en: 'Vessel' }, locale),
+                value: ctx.vessel
+                  ? `${ctx.vessel.name} (IMO ${ctx.vessel.imo})`
+                  : pickLocaleText({ tr: 'Gemi seçilmedi', en: 'No vessel selected' }, locale),
+              },
+              {
+                labelTr: pickLocaleText({ tr: 'Rota', en: 'Route' }, locale),
+                value: ctx.route
+                  ? `${ctx.route.origin.name} → ${ctx.route.destination.name}`
+                  : pickLocaleText({ tr: 'Seçilmedi', en: 'Not selected' }, locale),
+              },
+              {
+                labelTr: pickLocaleText({ tr: 'Excel formülleri', en: 'Excel formulas' }, locale),
+                value: pickLocaleText(
+                  {
+                    tr: 'SUM, ROUND, IF, çapraz sayfa Girdiler!',
+                    en: 'SUM, ROUND, IF, cross-sheet Inputs!',
+                  },
+                  locale
+                ),
+              },
             ],
-            resultLabelTr: 'Çıktı formatları',
+            resultLabelTr: pickLocaleText({ tr: 'Çıktı formatları', en: 'Output formats' }, locale),
             resultValue: 'PDF + HTML + .xlsx',
           }}
         />
       </Section>
 
-      <Section title={t('screens.boardPack.downloadTitle')} subtitle="Her format güncel parametrelerinizle anında üretilir">
+      <Section
+        title={t('screens.boardPack.downloadTitle')}
+        subtitle={pickLocaleText(
+          {
+            tr: 'Her format güncel parametrelerinizle anında üretilir',
+            en: 'Each format is generated immediately from your active parameters',
+          },
+          locale
+        )}
+      >
         <div className="cx-row">
           <button
             type="button"
@@ -124,7 +223,12 @@ export const BoardPackScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoa
             disabled={busy !== null}
             onClick={() => handleDownload('pdf')}
           >
-            {busy === 'pdf' ? 'Hazırlanıyor…' : 'PDF İndir'}
+            {busy === 'pdf'
+              ? preparingLabel
+              : pickLocaleText(
+                  { tr: 'PDF İndir', en: 'Download PDF', el: 'Λήψη PDF', fr: 'Télécharger PDF' },
+                  locale
+                )}
           </button>
           <button
             type="button"
@@ -133,7 +237,12 @@ export const BoardPackScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoa
             disabled={busy !== null}
             onClick={() => handleDownload('html')}
           >
-            {busy === 'html' ? 'Hazırlanıyor…' : 'HTML İndir'}
+            {busy === 'html'
+              ? preparingLabel
+              : pickLocaleText(
+                  { tr: 'HTML İndir', en: 'Download HTML', el: 'Λήψη HTML', fr: 'Télécharger HTML' },
+                  locale
+                )}
           </button>
           <button
             type="button"
@@ -142,7 +251,17 @@ export const BoardPackScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoa
             disabled={busy !== null}
             onClick={() => handleDownload('xlsx')}
           >
-            {busy === 'xlsx' ? 'Hazırlanıyor…' : 'Formüllü .xlsx İndir'}
+            {busy === 'xlsx'
+              ? preparingLabel
+              : pickLocaleText(
+                  {
+                    tr: 'Formüllü .xlsx İndir',
+                    en: 'Download Formula .xlsx',
+                    el: 'Λήψη .xlsx με τύπους',
+                    fr: 'Télécharger .xlsx (formules)',
+                  },
+                  locale
+                )}
           </button>
         </div>
 
@@ -157,7 +276,15 @@ export const BoardPackScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoa
       </Section>
 
       {pack ? (
-        <Section title={`Paket içeriği (${pack.sectionCount} bölüm)`}>
+        <Section
+          title={pickLocaleText(
+            {
+              tr: `Paket içeriği (${pack.sectionCount} bölüm)`,
+              en: `Pack contents (${pack.sectionCount} sections)`,
+            },
+            locale
+          )}
+        >
           <ul style={{ listStyle: 'none', padding: 0, margin: 0 }} className="cx-stack-sm">
             {pack.sections.map((s) => (
               <li
@@ -172,9 +299,7 @@ export const BoardPackScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoa
           </ul>
         </Section>
       ) : (
-        <Note>
-          {t('screens.boardPack.footnote')}
-        </Note>
+        <Note>{t('screens.boardPack.footnote')}</Note>
       )}
     </ScreenRoot>
   );

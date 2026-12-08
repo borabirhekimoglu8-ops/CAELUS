@@ -256,6 +256,7 @@ const CORE_WORKSPACE_CRATES: &[&str] = &[
     "crates/caelus_core/src",
     "crates/caelus_vault/src",
     "crates/caelus_glb_forge/src",
+    "crates/caelus_vessel_harvester/src",
     "crates/caelus_mcp_fleet/src",
     "crates/caelus_mcp_connectors/src",
     "crates/caelus_ingest/src",

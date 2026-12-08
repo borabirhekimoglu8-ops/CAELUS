@@ -1,4 +1,5 @@
 import type { GlobalPort } from '../../contracts';
+import { getActiveIntlLocale, pickLocaleText } from '../../i18n/activeLocale';
 
 /**
  * Kriz / alternatif liman skorlama — saf, deterministik.
@@ -12,10 +13,18 @@ import type { GlobalPort } from '../../contracts';
 export type CrisisType = 'storm' | 'strike' | 'closure' | 'bunkering';
 
 export const CRISIS_LABELS_TR: Record<CrisisType, string> = {
-  storm: 'Fırtına',
-  strike: 'Grev',
-  closure: 'Liman kapanışı',
-  bunkering: 'Yakıt ikmali',
+  get storm() {
+    return pickLocaleText({ tr: 'Fırtına', en: 'Storm', el: 'Καταιγίδα', fr: 'Tempête' });
+  },
+  get strike() {
+    return pickLocaleText({ tr: 'Grev', en: 'Strike', el: 'Απεργία', fr: 'Grève' });
+  },
+  get closure() {
+    return pickLocaleText({ tr: 'Liman kapanışı', en: 'Port closure', el: 'Κλείσιμο λιμένα', fr: 'Fermeture portuaire' });
+  },
+  get bunkering() {
+    return pickLocaleText({ tr: 'Yakıt ikmali', en: 'Bunkering', el: 'Ανεφοδιασμός καυσίμων', fr: 'Soutage' });
+  },
 };
 
 const EARTH_RADIUS_NM = 6371008.8 / 1852;
@@ -101,8 +110,10 @@ export interface DiversionResult {
 
 export const SCORE_WEIGHTS = { distance: 60, depth: 15, size: 15, customs: 10 } as const;
 
-const f1 = (x: number) => x.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
-const f2 = (x: number) => x.toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const f1 = (x: number) =>
+  x.toLocaleString(getActiveIntlLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const f2 = (x: number) =>
+  x.toLocaleString(getActiveIntlLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export function scoreCandidate(args: {
   distanceNm: number;
@@ -137,31 +148,62 @@ export function evaluateDiversion(input: DiversionInput): DiversionResult {
     const dist = haversineNmLL(input.position, port);
     const reasons: string[] = [];
     if (input.affectedUnlocode && port.unlocode === input.affectedUnlocode) {
-      reasons.push(`Kriz yaşanan liman (${CRISIS_LABELS_TR[input.crisis]})`);
+      reasons.push(
+        pickLocaleText({
+          tr: `Kriz yaşanan liman (${CRISIS_LABELS_TR[input.crisis]})`,
+          en: `Crisis-affected port (${CRISIS_LABELS_TR[input.crisis]})`,
+        })
+      );
     }
     if (port.maxDepthMeters < requiredDepth) {
       reasons.push(
-        `Derinlik yetersiz: ${f1(port.maxDepthMeters)} m < gerekli ${f2(requiredDepth)} m (draft ${f2(input.vessel.draftMeters)} + emniyet payı ${f2(input.ukcMeters)})`
+        pickLocaleText({
+          tr: `Derinlik yetersiz: ${f1(port.maxDepthMeters)} m < gerekli ${f2(requiredDepth)} m (draft ${f2(input.vessel.draftMeters)} + emniyet payı ${f2(input.ukcMeters)})`,
+          en: `Insufficient depth: ${f1(port.maxDepthMeters)} m < required ${f2(requiredDepth)} m (draft ${f2(input.vessel.draftMeters)} + UKC ${f2(input.ukcMeters)})`,
+        })
       );
     }
     if (port.maxLoaMeters < input.vessel.loaMeters) {
-      reasons.push(`Azami gemi boyu yetersiz: ${f1(port.maxLoaMeters)} m < ${f1(input.vessel.loaMeters)} m`);
+      reasons.push(
+        pickLocaleText({
+          tr: `Azami gemi boyu yetersiz: ${f1(port.maxLoaMeters)} m < ${f1(input.vessel.loaMeters)} m`,
+          en: `Insufficient max LOA: ${f1(port.maxLoaMeters)} m < ${f1(input.vessel.loaMeters)} m`,
+        })
+      );
     }
     if (input.requireCustoms24h && !port.customs24h) {
-      reasons.push('Gümrük 24 saat hizmet vermiyor');
+      reasons.push(
+        pickLocaleText({
+          tr: 'Gümrük 24 saat hizmet vermiyor',
+          en: 'No 24-hour customs service',
+        })
+      );
     }
     if (input.requireSchengenGate && !port.schengenGate) {
-      reasons.push('Schengen kapısı değil');
+      reasons.push(
+        pickLocaleText({
+          tr: 'Schengen kapısı değil',
+          en: 'Not a Schengen border gate',
+        })
+      );
     }
     if (dist > input.maxRangeNm) {
-      reasons.push(`Menzil dışı: ${f1(dist)} NM > ${f1(input.maxRangeNm)} NM`);
+      reasons.push(
+        pickLocaleText({
+          tr: `Menzil dışı: ${f1(dist)} NM > ${f1(input.maxRangeNm)} NM`,
+          en: `Out of range: ${f1(dist)} NM > ${f1(input.maxRangeNm)} NM`,
+        })
+      );
     }
     if (input.crisis === 'bunkering') {
       const needTon = ((dist / speed) * input.vessel.fuelBurnKgPerHourAtService) / 1000;
       const usable = (input.remainingFuelTon * (100 - Math.max(0, Math.min(100, input.fuelReservePct)))) / 100;
       if (needTon > usable) {
         reasons.push(
-          `Yakıt yetmez: ${f2(needTon)} ton gerekli > kullanılabilir ${f2(usable)} ton (kalan ${f2(input.remainingFuelTon)} ton, %${f1(input.fuelReservePct)} yedek)`
+          pickLocaleText({
+            tr: `Yakıt yetmez: ${f2(needTon)} ton gerekli > kullanılabilir ${f2(usable)} ton (kalan ${f2(input.remainingFuelTon)} ton, %${f1(input.fuelReservePct)} yedek)`,
+            en: `Insufficient bunkers: ${f2(needTon)} t needed > usable ${f2(usable)} t (remaining ${f2(input.remainingFuelTon)} t, ${f1(input.fuelReservePct)}% reserve)`,
+          })
         );
       }
     }

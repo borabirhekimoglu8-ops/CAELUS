@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 export interface StabilityLoadingInput {
   loaMeters: number;
@@ -117,26 +118,35 @@ export function evaluateStabilityTrimAndGm(
     stabilityStatus = 'marginal';
   }
 
-  const heelSideTr =
+  const heelSide =
     Math.abs(heelAngleDeg) < 0.15
-      ? 'Düz (0.0°)'
+      ? pickLocaleText({ tr: 'Düz (0.0°)', en: 'Upright (0.0°)' })
       : heelAngleDeg > 0
-        ? `${heelAngleDeg}° Sancağa Meyil`
-        : `${Math.abs(heelAngleDeg)}° İskeleye Meyil`;
+        ? pickLocaleText({ tr: `${heelAngleDeg}° Sancağa Meyil`, en: `${heelAngleDeg}° Starboard Heel` })
+        : pickLocaleText({ tr: `${Math.abs(heelAngleDeg)}° İskeleye Meyil`, en: `${Math.abs(heelAngleDeg)}° Port Heel` });
 
-  const trimDirTr =
+  const trimDir =
     Math.abs(trimMeters) < 0.03
-      ? 'Düz Omurga'
+      ? pickLocaleText({ tr: 'Düz Omurga', en: 'Even Keel' })
       : trimMeters > 0
-        ? `${trimMeters} m Kıça Trim`
-        : `${Math.abs(trimMeters)} m Başa Trim`;
+        ? pickLocaleText({ tr: `${trimMeters} m Kıça Trim`, en: `${trimMeters} m Trim by Stern` })
+        : pickLocaleText({ tr: `${Math.abs(trimMeters)} m Başa Trim`, en: `${Math.abs(trimMeters)} m Trim by Bow` });
 
   const summaryTr =
     stabilityStatus === 'critical'
-      ? `KRİTİK STABİLİTE UYARISI: Net GM ${gmEffectiveMeters} m, ${heelSideTr}, ${trimDirTr} — Yük ve balast dağılımı derhâl düzeltilmelidir.`
+      ? pickLocaleText({
+          tr: `KRİTİK STABİLİTE UYARISI: Net GM ${gmEffectiveMeters} m, ${heelSide}, ${trimDir} — Yük ve balast dağılımı derhâl düzeltilmelidir.`,
+          en: `CRITICAL STABILITY WARNING: Net GM ${gmEffectiveMeters} m, ${heelSide}, ${trimDir} — Cargo and ballast distribution must be corrected immediately.`,
+        })
       : stabilityStatus === 'marginal'
-        ? `Sınırda Stabilite: Net GM ${gmEffectiveMeters} m, ${heelSideTr}, ${trimDirTr}.`
-        : `IMO Tam Uyumlu: Net GM ${gmEffectiveMeters} m (>= 0.15 m), ${heelSideTr}, ${trimDirTr}.`;
+        ? pickLocaleText({
+            tr: `Sınırda Stabilite: Net GM ${gmEffectiveMeters} m, ${heelSide}, ${trimDir}.`,
+            en: `Marginal Stability: Net GM ${gmEffectiveMeters} m, ${heelSide}, ${trimDir}.`,
+          })
+        : pickLocaleText({
+            tr: `IMO Tam Uyumlu: Net GM ${gmEffectiveMeters} m (>= 0.15 m), ${heelSide}, ${trimDir}.`,
+            en: `IMO Fully Compliant: Net GM ${gmEffectiveMeters} m (>= 0.15 m), ${heelSide}, ${trimDir}.`,
+          });
 
   return {
     totalDisplacementTons: totalDisp,

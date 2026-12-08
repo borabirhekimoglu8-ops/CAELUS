@@ -16,6 +16,8 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
+import { pickLocaleText, type ActiveLocaleCode } from '../i18n/activeLocale';
+import type { LocaleTextMap } from './screenLocale';
 import type {
   BoardSection,
   BaseContext,
@@ -39,7 +41,7 @@ import { COMMERCIAL_STRATEGY_GROUP } from './wave2Strategy';
 import { OPS_EMERGENCY_GROUP } from './wave2Emergency';
 import { EXPORTS_GROUP } from './wave2Exports';
 
-/** Çekmece gövdesinde render edilen mevcut (v25) ekranlar için köprü. */
+/** Bridge for legacy (v25) screens rendered inside the drawer body. */
 export const LegacyRenderContext = createContext<(moduleId: ModuleId) => React.ReactNode>(
   () => null
 );
@@ -55,108 +57,377 @@ interface ModuleMeta {
   railLabelTr: string;
   icon: ModuleDef['icon'];
   focusRoles: readonly RoleId[];
-  /** Mevcut v25 ekranı varsa ilk sekme. */
   legacy?: { id: string; titleTr: string; tabLabelTr: string };
 }
 
-/** Rayda görünme sırası = bu nesnenin anahtar sırası. */
-export const MODULE_META: Record<ModuleId, ModuleMeta> = {
+interface ModuleMetaTextSpec {
+  title: LocaleTextMap;
+  railLabel: LocaleTextMap;
+  icon: ModuleDef['icon'];
+  focusRoles: readonly RoleId[];
+  legacy?: { id: string; title: LocaleTextMap; tabLabel: LocaleTextMap };
+}
+
+const MODULE_META_SPEC: Record<ModuleId, ModuleMetaTextSpec> = {
   route_safety: {
-    titleTr: 'Rota, Emniyet ve What-If Senaryoları',
-    railLabelTr: 'Rota ve Senaryolar',
+    title: {
+      tr: 'Rota, Emniyet ve What-If Senaryoları',
+      en: 'Route, Safety & What-If Scenarios',
+      el: 'Διαδρομή, Ασφάλεια & Σενάρια What-If',
+      fr: 'Route, Sécurité & Scénarios What-If',
+    },
+    railLabel: {
+      tr: 'Rota ve Senaryolar',
+      en: 'Route & Scenarios',
+      el: 'Διαδρομή & Σενάρια',
+      fr: 'Route & Scénarios',
+    },
     icon: Compass,
     focusRoles: ['executive', 'operations_captain'],
-    legacy: { id: 'safety', titleTr: 'Rota Emniyeti ve Hız Optimizasyonu', tabLabelTr: 'Emniyet ve Hız' },
+    legacy: {
+      id: 'safety',
+      title: {
+        tr: 'Rota Emniyeti ve Hız Optimizasyonu',
+        en: 'Route Safety & Speed Optimization',
+        el: 'Ασφάλεια Διαδρομής & Βελτιστοποίηση Ταχύτητας',
+        fr: 'Sécurité de Route & Optimisation de Vitesse',
+      },
+      tabLabel: {
+        tr: 'Emniyet ve Hız',
+        en: 'Safety & Speed',
+        el: 'Ασφάλεια & Ταχύτητα',
+        fr: 'Sécurité & Vitesse',
+      },
+    },
   },
   commercial_class: {
-    titleTr: 'Ticari: Satış, Fiyatlama ve Kontenjan',
-    railLabelTr: 'Ticari Satış ve Fiyatlama',
+    title: {
+      tr: 'Ticari: Satış, Fiyatlama ve Kontenjan',
+      en: 'Commercial: Sales, Pricing & Allotment',
+      el: 'Εμπορικά: Πωλήσεις, Τιμολόγηση & Κατανομή',
+      fr: 'Commercial : Ventes, Tarification & Contingent',
+    },
+    railLabel: {
+      tr: 'Ticari Satış ve Fiyatlama',
+      en: 'Commercial Sales & Pricing',
+      el: 'Πωλήσεις & Τιμολόγηση',
+      fr: 'Ventes & Tarification',
+    },
     icon: TrendingUp,
     focusRoles: ['executive'],
-    legacy: { id: 'channels', titleTr: '6 Kanallı Satış ve Klas Bakım Maliyeti', tabLabelTr: '6 Kanal' },
+    legacy: {
+      id: 'channels',
+      title: {
+        tr: '6 Kanallı Satış ve Klas Bakım Maliyeti',
+        en: '6-Channel Sales & Class Maintenance Cost',
+        el: 'Πωλήσεις 6 Καναλιών & Κόστος Συντήρησης Κλάσης',
+        fr: 'Ventes 6 Canaux & Coût de Maintenance de Classe',
+      },
+      tabLabel: {
+        tr: '6 Kanal',
+        en: '6 Channels',
+        el: '6 Κανάλια',
+        fr: '6 Canaux',
+      },
+    },
   },
   agents_competitors: {
-    titleTr: 'Rakipler, Altın Slot ve Liman Acenteleri',
-    railLabelTr: 'Rakip ve Acenteler',
+    title: {
+      tr: 'Rakipler, Altın Slot ve Liman Acenteleri',
+      en: 'Competitors, Golden Slots & Port Agents',
+      el: 'Ανταγωνισμός, Χρυσές Θυρίδες & Λιμενικοί Πράκτορες',
+      fr: 'Concurrents, Créneaux d’Or & Agents Portuaires',
+    },
+    railLabel: {
+      tr: 'Rakip ve Acenteler',
+      en: 'Competitors & Agents',
+      el: 'Ανταγωνισμός & Πράκτορες',
+      fr: 'Concurrents & Agents',
+    },
     icon: Building2,
     focusRoles: ['executive', 'operations_captain'],
-    legacy: { id: 'agents', titleTr: 'Liman Acenteleri ve Ege Rakip Analizi', tabLabelTr: 'Acente ve Tarife' },
+    legacy: {
+      id: 'agents',
+      title: {
+        tr: 'Liman Acenteleri ve Ege Rakip Analizi',
+        en: 'Port Agents & Aegean Competitor Analysis',
+        el: 'Λιμενικοί Πράκτορες & Ανάλυση Ανταγωνισμού Αιγαίου',
+        fr: 'Agents Portuaires & Analyse Concurrentielle Égée',
+      },
+      tabLabel: {
+        tr: 'Acente ve Tarife',
+        en: 'Agents & Tariffs',
+        el: 'Πράκτορες & Τιμολόγια',
+        fr: 'Agents & Tarifs',
+      },
+    },
   },
   operations_ports: {
-    titleTr: 'Liman Operasyonu',
-    railLabelTr: 'Liman Operasyonu',
+    title: {
+      tr: 'Liman Operasyonu',
+      en: 'Port Operations',
+      el: 'Λιμενικές Επιχειρήσεις',
+      fr: 'Opérations Portuaires',
+    },
+    railLabel: {
+      tr: 'Liman Operasyonu',
+      en: 'Port Operations',
+      el: 'Λιμενικές Επιχειρήσεις',
+      fr: 'Opérations Portuaires',
+    },
     icon: Anchor,
     focusRoles: ['operations_captain', 'compliance_class'],
   },
   port_dossier: {
-    titleTr: 'Liman Ziyareti Dosyası',
-    railLabelTr: 'Liman Ziyareti Dosyası',
+    title: {
+      tr: 'Liman Ziyareti Dosyası',
+      en: 'Port Call Dossier',
+      el: 'Φάκελος Προσέγγισης Λιμένα',
+      fr: 'Dossier d’Escale Portuaire',
+    },
+    railLabel: {
+      tr: 'Liman Ziyareti Dosyası',
+      en: 'Port Call Dossier',
+      el: 'Φάκελος Προσέγγισης',
+      fr: 'Dossier d’Escale',
+    },
     icon: FolderArchive,
     focusRoles: ['operations_captain', 'compliance_class'],
   },
   class_fleet: {
-    titleTr: 'Klas, Sertifika ve Filo Uyumu',
-    railLabelTr: 'Klas ve Sertifikalar',
+    title: {
+      tr: 'Klas, Sertifika ve Filo Uyumu',
+      en: 'Class, Certificates & Fleet Fit',
+      el: 'Νηογνώμονας, Πιστοποιητικά & Συμβατότητα Στόλου',
+      fr: 'Classe, Certificats & Compatibilité Flotte',
+    },
+    railLabel: {
+      tr: 'Klas ve Sertifikalar',
+      en: 'Class & Certificates',
+      el: 'Νηογνώμονας & Πιστοποιητικά',
+      fr: 'Classe & Certificats',
+    },
     icon: ShieldCheck,
     focusRoles: ['compliance_class', 'executive', 'operations_captain'],
   },
   suppliers_legal: {
-    titleTr: 'Tedarikçi, Otorite ve Hukuk Masası',
-    railLabelTr: 'Tedarikçi ve Hukuk',
+    title: {
+      tr: 'Tedarikçi, Otorite ve Hukuk Masası',
+      en: 'Suppliers, Authorities & Legal Desk',
+      el: 'Προμηθευτές, Αρχές & Νομικό Γραφείο',
+      fr: 'Fournisseurs, Autorités & Bureau Juridique',
+    },
+    railLabel: {
+      tr: 'Tedarikçi ve Hukuk',
+      en: 'Suppliers & Legal',
+      el: 'Προμηθευτές & Νομικά',
+      fr: 'Fournisseurs & Juridique',
+    },
     icon: Scale,
     focusRoles: ['compliance_class', 'executive'],
   },
   finance_cash: {
-    titleTr: '52 Haftalık Nakit Akışı',
-    railLabelTr: 'Nakit Akışı',
+    title: {
+      tr: '52 Haftalık Nakit Akışı',
+      en: '52-Week Cash Flow',
+      el: 'Ταμειακές Ροές 52 Εβδομάδων',
+      fr: 'Flux de Trésorerie 52 Semaines',
+    },
+    railLabel: {
+      tr: 'Nakit Akışı',
+      en: 'Cash Flow',
+      el: 'Ταμειακές Ροές',
+      fr: 'Flux de Trésorerie',
+    },
     icon: Wallet,
     focusRoles: ['executive'],
   },
   crew_stcw: {
-    titleTr: 'Mürettebat STCW ve Denizde Hizmet',
-    railLabelTr: 'Mürettebat (STCW)',
+    title: {
+      tr: 'Mürettebat STCW ve Denizde Hizmet',
+      en: 'Crew STCW & Sea Service',
+      el: 'Πλήρωμα STCW & Θαλάσσια Υπηρεσία',
+      fr: 'Équipage STCW & Temps de Mer',
+    },
+    railLabel: {
+      tr: 'Mürettebat (STCW)',
+      en: 'Crew (STCW)',
+      el: 'Πλήρωμα (STCW)',
+      fr: 'Équipage (STCW)',
+    },
     icon: Users,
     focusRoles: ['operations_captain', 'compliance_class'],
   },
   season_calendar: {
-    titleTr: 'Sezonluk Doluluk ve Ek Sefer',
-    railLabelTr: 'Sezon Takvimi',
+    title: {
+      tr: 'Sezonluk Doluluk ve Ek Sefer',
+      en: 'Seasonal Occupancy & Extra Sailings',
+      el: 'Εποχική Πληρότητα & Έκτακτα Δρομολόγια',
+      fr: 'Taux Saisonnier & Rotations Supplémentaires',
+    },
+    railLabel: {
+      tr: 'Sezon Takvimi',
+      en: 'Season Calendar',
+      el: 'Εποχικό Ημερολόγιο',
+      fr: 'Calendrier Saisonnier',
+    },
     icon: CalendarDays,
     focusRoles: ['executive', 'operations_captain'],
   },
   fleet_investment: {
-    titleTr: 'Filo Yatırımı ve Dönüşüm Analizi',
-    railLabelTr: 'Filo Yatırımı',
+    title: {
+      tr: 'Filo Yatırımı ve Dönüşüm Analizi',
+      en: 'Fleet Investment & Valuation Studio',
+      el: 'Επένδυση Στόλου & Αποτίμηση',
+      fr: 'Investissement Flotte & Valorisation',
+    },
+    railLabel: {
+      tr: 'Filo Yatırımı',
+      en: 'Fleet Investment',
+      el: 'Επένδυση Στόλου',
+      fr: 'Investissement Flotte',
+    },
     icon: LineChart,
     focusRoles: ['executive'],
   },
   network_strategy: {
-    titleTr: 'Hat Ağı ve Filo Stratejisi',
-    railLabelTr: 'Ağ Stratejisi',
+    title: {
+      tr: 'Hat Ağı ve Filo Stratejisi',
+      en: 'Route Network & Fleet Strategy',
+      el: 'Δίκτυο Γραμμών & Στρατηγική Στόλου',
+      fr: 'Réseau de Lignes & Stratégie de Flotte',
+    },
+    railLabel: {
+      tr: 'Ağ Stratejisi',
+      en: 'Network Strategy',
+      el: 'Στρατηγική Δικτύου',
+      fr: 'Stratégie Réseau',
+    },
     icon: Handshake,
     focusRoles: ['executive', 'operations_captain'],
   },
   emergency_cards: {
-    titleTr: 'Köprüüstü Acil Durum Kartları',
-    railLabelTr: 'Acil Durum Kartları',
+    title: {
+      tr: 'Köprüüstü Acil Durum Kartları',
+      en: 'Bridge Emergency Action Cards',
+      el: 'Κάρτες Έκτακτης Ανάγκης Γέφυρας',
+      fr: 'Fiches d’Action d’Urgence Passerelle',
+    },
+    railLabel: {
+      tr: 'Acil Durum Kartları',
+      en: 'Emergency Cards',
+      el: 'Κάρτες Έκτακτης Ανάγκης',
+      fr: 'Fiches d’Urgence',
+    },
     icon: LifeBuoy,
     focusRoles: ['operations_captain', 'compliance_class'],
   },
   notebook: {
-    titleTr: 'Yerel Bilgi Defteri ve Kaynaklar',
-    railLabelTr: 'Bilgi Defteri',
+    title: {
+      tr: 'Yerel Bilgi Defteri ve Kaynaklar',
+      en: 'Local Knowledge Notebook & Sources',
+      el: 'Τοπικό Σημειωματάριο Γνώσης & Πηγές',
+      fr: 'Carnet Documentaire Local & Sources',
+    },
+    railLabel: {
+      tr: 'Bilgi Defteri',
+      en: 'Knowledge Vault',
+      el: 'Αποθετήριο Γνώσης',
+      fr: 'Coffre Documentaire',
+    },
     icon: BookOpen,
     focusRoles: ['executive', 'operations_captain', 'compliance_class'],
-    legacy: { id: 'notebook', titleTr: 'Yerel Bilgi Defteri ve Kaynaklar', tabLabelTr: 'Kaynaklar' },
+    legacy: {
+      id: 'notebook',
+      title: {
+        tr: 'Yerel Bilgi Defteri ve Kaynaklar',
+        en: 'Local Knowledge Notebook & Sources',
+        el: 'Τοπικό Σημειωματάριο Γνώσης & Πηγές',
+        fr: 'Carnet Documentaire Local & Sources',
+      },
+      tabLabel: {
+        tr: 'Kaynaklar',
+        en: 'Sources',
+        el: 'Πηγές',
+        fr: 'Sources',
+      },
+    },
   },
   executive_report: {
-    titleTr: 'Yönetici Raporu ve Kurul Paketi',
-    railLabelTr: 'Rapor ve Kurul Paketi',
+    title: {
+      tr: 'Yönetici Raporu ve Kurul Paketi',
+      en: 'Executive Report & Board Pack',
+      el: 'Έκθεση Διοίκησης & Φάκελος Δ.Σ.',
+      fr: 'Rapport Exécutif & Dossier Conseil',
+    },
+    railLabel: {
+      tr: 'Rapor ve Kurul Paketi',
+      en: 'Executive Report',
+      el: 'Έκθεση Διοίκησης',
+      fr: 'Rapport Exécutif',
+    },
     icon: FileSpreadsheet,
     focusRoles: ['executive', 'compliance_class'],
-    legacy: { id: 'report', titleTr: 'Yönetici Nihai Fizibilite Raporu', tabLabelTr: 'Fizibilite' },
+    legacy: {
+      id: 'report',
+      title: {
+        tr: 'Yönetici Nihai Fizibilite Raporu',
+        en: 'Executive Feasibility Report',
+        el: 'Τελική Έκθεση Σκοπιμότητας Διοίκησης',
+        fr: 'Rapport Exécutif de Faisabilité',
+      },
+      tabLabel: {
+        tr: 'Fizibilite',
+        en: 'Feasibility',
+        el: 'Σκοπιμότητα',
+        fr: 'Faisabilité',
+      },
+    },
   },
 };
+
+function createModuleMeta(spec: ModuleMetaTextSpec): ModuleMeta {
+  const legacySpec = spec.legacy;
+  return {
+    get titleTr() {
+      return pickLocaleText(spec.title);
+    },
+    get railLabelTr() {
+      return pickLocaleText(spec.railLabel);
+    },
+    icon: spec.icon,
+    focusRoles: spec.focusRoles,
+    legacy: legacySpec
+      ? {
+          id: legacySpec.id,
+          get titleTr() {
+            return pickLocaleText(legacySpec.title);
+          },
+          get tabLabelTr() {
+            return pickLocaleText(legacySpec.tabLabel);
+          },
+        }
+      : undefined,
+  };
+}
+
+/** Rail display order equals key order of this registry map. */
+export const MODULE_META: Record<ModuleId, ModuleMeta> = Object.fromEntries(
+  (Object.keys(MODULE_META_SPEC) as ModuleId[]).map((id) => [
+    id,
+    createModuleMeta(MODULE_META_SPEC[id]),
+  ])
+) as Record<ModuleId, ModuleMeta>;
+
+export function getModuleTitle(id: ModuleId, locale?: ActiveLocaleCode): string {
+  const spec = MODULE_META_SPEC[id];
+  return spec ? pickLocaleText(spec.title, locale) : id;
+}
+
+export function getModuleRailLabel(id: ModuleId, locale?: ActiveLocaleCode): string {
+  const spec = MODULE_META_SPEC[id];
+  return spec ? pickLocaleText(spec.railLabel, locale) : id;
+}
 
 export const SCREEN_GROUPS: readonly ScreenGroup[] = [
   COMMERCIAL_GROUP,
@@ -184,10 +455,15 @@ export function buildModules(groups: readonly ScreenGroup[] = SCREEN_GROUPS): Mo
     const meta = MODULE_META[id];
     const screens: ScreenDef[] = [];
     if (meta.legacy) {
+      const legacyRef = meta.legacy;
       screens.push({
-        id: meta.legacy.id,
-        titleTr: meta.legacy.titleTr,
-        tabLabelTr: meta.legacy.tabLabelTr,
+        id: legacyRef.id,
+        get titleTr() {
+          return legacyRef.titleTr;
+        },
+        get tabLabelTr() {
+          return legacyRef.tabLabelTr;
+        },
         focusRoles: meta.focusRoles,
         component: makeLegacyScreen(id),
       });
@@ -196,8 +472,12 @@ export function buildModules(groups: readonly ScreenGroup[] = SCREEN_GROUPS): Mo
     if (screens.length === 0) continue;
     out.push({
       id,
-      titleTr: meta.titleTr,
-      railLabelTr: meta.railLabelTr,
+      get titleTr() {
+        return meta.titleTr;
+      },
+      get railLabelTr() {
+        return meta.railLabelTr;
+      },
       icon: meta.icon,
       focusRoles: meta.focusRoles,
       screens,
@@ -206,7 +486,7 @@ export function buildModules(groups: readonly ScreenGroup[] = SCREEN_GROUPS): Mo
   return out;
 }
 
-/** Tüm modüller (tek sefer üretilir; ekran bileşen kimlikleri sabit kalır). */
+/** All modules (built once; screen component identities stay stable and labels resolve dynamically per active locale). */
 export const MODULES: readonly ModuleDef[] = buildModules();
 
 export function modulesForRole(modules: readonly ModuleDef[], role: RoleId): ModuleDef[] {

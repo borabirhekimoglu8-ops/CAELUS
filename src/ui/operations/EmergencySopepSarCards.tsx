@@ -13,25 +13,64 @@ import {
   filterCards,
   type EmergencyCard,
 } from '../../engines/emergency/cards';
-import { useI18n } from '../../i18n';
-
-const PROVENANCE: Provenance = {
-  kind: 'model',
-  sourceTr: EMERGENCY_TABLE_SOURCE_TR,
-  asOfIso: EMERGENCY_TABLE_AS_OF_ISO,
-  reliability: EMERGENCY_TABLE_RELIABILITY,
-};
-
-const KEY_HINT_TR = 'İpucu: kart odaktayken 1–5 tuşları ilgili adımı işaretler.';
+import { pickLocaleText, useI18n } from '../../i18n';
 
 export const EmergencySopepSarCards: React.FC = () => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [query, setQuery] = useState('');
   const [checked, setChecked] = useState<Record<string, readonly string[]>>({});
   const [openIds, setOpenIds] = useState<readonly string[]>([EMERGENCY_CARDS[0].id]);
   const [numbers, setNumbers] = useState<Record<string, string>>({});
   const [focusRequest, setFocusRequest] = useState<{ id: string; n: number } | null>(null);
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
+
+  const provenance = useMemo<Provenance>(
+    () => ({
+      kind: 'model',
+      sourceTr: pickLocaleText(
+        {
+          tr: EMERGENCY_TABLE_SOURCE_TR,
+          en: "Emergency action cards — reference checklist compiled from IMO / Lloyd's texts",
+          el: "Κάρτες έκτακτης ανάγκης — λίστα αναφοράς από κείμενα IMO / Lloyd's",
+          fr: "Fiches d’urgence — référentiel compilé à partir des textes IMO / Lloyd's",
+        },
+        locale
+      ),
+      asOfIso: EMERGENCY_TABLE_AS_OF_ISO,
+      reliability: EMERGENCY_TABLE_RELIABILITY,
+    }),
+    [locale]
+  );
+
+  const disclaimer = pickLocaleText(
+    {
+      tr: EMERGENCY_DISCLAIMER_TR,
+      en: 'Not legal or operational advice; the company’s approved SMS/SOPEP plan takes precedence.',
+      el: 'Δεν αποτελεί νομική ή επιχειρησιακή συμβουλή· υπερισχύει το εγκεκριμένο σχέδιο SMS/SOPEP της εταιρείας.',
+      fr: 'Ne constitue pas un avis juridique ou opérationnel ; le plan SMS/SOPEP approuvé fait foi.',
+    },
+    locale
+  );
+
+  const localNumberPlaceholder = pickLocaleText(
+    {
+      tr: LOCAL_NUMBER_PROMPT_TR,
+      en: 'Enter contact number from company emergency plan',
+      el: 'Εισαγάγετε αριθμό από το σχέδιο έκτακτης ανάγκης',
+      fr: 'Saisir le numéro du plan d’urgence compagnie',
+    },
+    locale
+  );
+
+  const keyHint = pickLocaleText(
+    {
+      tr: 'İpucu: kart odaktayken 1–5 tuşları ilgili adımı işaretler.',
+      en: 'Tip: when a card is focused, press keys 1–5 to toggle the corresponding step.',
+      el: 'Συμβουλή: με εστίαση στην κάρτα, τα πλήκτρα 1–5 σημειώνουν το αντίστοιχο βήμα.',
+      fr: 'Astuce : lorsqu’une fiche est sélectionnée, les touches 1–5 cochent l’étape correspondante.',
+    },
+    locale
+  );
 
   const visible = useMemo(() => filterCards(EMERGENCY_CARDS, query), [query]);
 
@@ -81,9 +120,17 @@ export const EmergencySopepSarCards: React.FC = () => {
     <ScreenRoot testId="screen-cards">
       <Section
         title={t('ui.emergencyCardsTitle')}
-        subtitle="İlk 5 dakikada yapılacaklar. Adımları işaretleyin; ilerleme anında güncellenir."
+        subtitle={pickLocaleText(
+          {
+            tr: 'İlk 5 dakikada yapılacaklar. Adımları işaretleyin; ilerleme anında güncellenir.',
+            en: 'First 5-minute action checklist. Tick off steps; progress updates immediately.',
+            el: 'Ενέργειες πρώτων 5 λεπτών. Σημειώστε τα βήματα· η πρόοδος ενημερώνεται άμεσα.',
+            fr: 'Actions des 5 premières minutes. Cochez chaque étape ; l’avancement se met à jour instantanément.',
+          },
+          locale
+        )}
       >
-        <Note>{EMERGENCY_DISCLAIMER_TR}</Note>
+        <Note>{disclaimer}</Note>
         <div className="cx-field">
           <label className="cx-label" htmlFor="emergency-search">
             {t('ui.searchCardsLabel')}
@@ -112,7 +159,15 @@ export const EmergencySopepSarCards: React.FC = () => {
                   className="cx-linkbtn"
                   data-testid={`goto-${c.id}`}
                   onClick={() => goTo(c.id)}
-                  aria-label={`Karta git: ${c.titleTr}`}
+                  aria-label={pickLocaleText(
+                    {
+                      tr: `Karta git: ${c.titleTr}`,
+                      en: `Jump to card: ${c.titleTr}`,
+                      el: `Μετάβαση στην κάρτα: ${c.titleTr}`,
+                      fr: `Aller à la fiche : ${c.titleTr}`,
+                    },
+                    locale
+                  )}
                 >
                   {c.titleTr} ({p.done}/{p.total})
                 </button>
@@ -120,7 +175,7 @@ export const EmergencySopepSarCards: React.FC = () => {
             })}
           </div>
         </nav>
-        <Note>{KEY_HINT_TR}</Note>
+        <Note>{keyHint}</Note>
       </Section>
 
       {visible.length === 0 ? (
@@ -132,6 +187,7 @@ export const EmergencySopepSarCards: React.FC = () => {
         const p = cardProgress(card, ids);
         const open = openIds.includes(card.id);
         const bodyId = `card-body-${card.id}`;
+        const pctLabel = locale === 'tr' ? `%${p.pct}` : `${p.pct}%`;
         return (
           <article
             key={card.id}
@@ -171,13 +227,21 @@ export const EmergencySopepSarCards: React.FC = () => {
               <Bar
                 pct={p.pct}
                 tone={p.complete ? 'ok' : 'neutral'}
-                label={`${card.titleTr}: %${p.pct} tamamlandı`}
+                label={pickLocaleText(
+                  {
+                    tr: `${card.titleTr}: %${p.pct} tamamlandı`,
+                    en: `${card.titleTr}: ${p.pct}% completed`,
+                    el: `${card.titleTr}: ${p.pct}% ολοκληρώθηκε`,
+                    fr: `${card.titleTr} : ${p.pct}% terminé`,
+                  },
+                  locale
+                )}
               />
               <span className="cx-note cx-num" data-testid={`card-pct-${card.id}`}>
-                %{p.pct} {t('ui.completedLower')}
+                {pctLabel} {t('ui.completedLower')}
               </span>
             </div>
-            <FreshnessBadge provenance={PROVENANCE} evidence={cardEvidence(card, ids)} />
+            <FreshnessBadge provenance={provenance} evidence={cardEvidence(card, ids)} />
 
             {open ? (
               <div id={bodyId} className="cx-stack-sm" data-testid={`card-body-${card.id}`}>
@@ -216,9 +280,7 @@ export const EmergencySopepSarCards: React.FC = () => {
                 <h4 className="cx-h" style={{ margin: 0 }}>
                   {t('ui.whoToCallTitle')}
                 </h4>
-                <Note>
-                  {t('ui.roleBasedNumbersNote')}
-                </Note>
+                <Note>{t('ui.roleBasedNumbersNote')}</Note>
                 <div className="cx-stack-sm">
                   {card.callRoles.map((r) => {
                     const fid = `num-${card.id}-${r.id}`;
@@ -233,7 +295,7 @@ export const EmergencySopepSarCards: React.FC = () => {
                           type="text"
                           inputMode="tel"
                           value={numbers[fid] ?? ''}
-                          placeholder={LOCAL_NUMBER_PROMPT_TR}
+                          placeholder={localNumberPlaceholder}
                           onChange={(e) => setNumbers((prev) => ({ ...prev, [fid]: e.target.value }))}
                           style={{ maxWidth: '100%' }}
                         />

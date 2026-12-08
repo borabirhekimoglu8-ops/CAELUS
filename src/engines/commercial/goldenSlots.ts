@@ -13,9 +13,10 @@
  *  - Fiyat farkı ise gerçek tarife verisinden gelir (rakip tek yön yetişkin bileti).
  */
 import { clamp, finiteOr } from './mathUtil';
+import { pickLocaleText } from '../../i18n/activeLocale';
 
 export const GOLDEN_REFERENCE_SOURCE_TR =
-  'CAELUS referans modeli: talep penceresi varsayımı + rakip tarife tablosu (2026). Gözlenmiş kalkış saati değildir.';
+  'CAELUS reference model: demand-window assumption + competitor fare table (2026). Not observed departure times.';
 
 export interface DemandBand {
   id: string;
@@ -27,14 +28,78 @@ export interface DemandBand {
 }
 
 export const DEMAND_BANDS: readonly DemandBand[] = [
-  { id: 'b0630', labelTr: 'Erken sabah', startMin: 390, endMin: 510, demandShare: 0.14 },
-  { id: 'b0830', labelTr: 'Sabah çıkış', startMin: 510, endMin: 630, demandShare: 0.24 },
-  { id: 'b1030', labelTr: 'Öğle öncesi', startMin: 630, endMin: 750, demandShare: 0.1 },
-  { id: 'b1230', labelTr: 'Öğle', startMin: 750, endMin: 870, demandShare: 0.07 },
-  { id: 'b1430', labelTr: 'Öğleden sonra', startMin: 870, endMin: 990, demandShare: 0.09 },
-  { id: 'b1630', labelTr: 'Akşam dönüş', startMin: 990, endMin: 1110, demandShare: 0.22 },
-  { id: 'b1830', labelTr: 'Akşam', startMin: 1110, endMin: 1230, demandShare: 0.1 },
-  { id: 'b2030', labelTr: 'Gece', startMin: 1230, endMin: 1350, demandShare: 0.04 },
+  {
+    id: 'b0630',
+    get labelTr() {
+      return pickLocaleText({ tr: 'Erken sabah', en: 'Early morning' });
+    },
+    startMin: 390,
+    endMin: 510,
+    demandShare: 0.14,
+  },
+  {
+    id: 'b0830',
+    get labelTr() {
+      return pickLocaleText({ tr: 'Sabah çıkış', en: 'Morning outbound' });
+    },
+    startMin: 510,
+    endMin: 630,
+    demandShare: 0.24,
+  },
+  {
+    id: 'b1030',
+    get labelTr() {
+      return pickLocaleText({ tr: 'Öğle öncesi', en: 'Late morning' });
+    },
+    startMin: 630,
+    endMin: 750,
+    demandShare: 0.1,
+  },
+  {
+    id: 'b1230',
+    get labelTr() {
+      return pickLocaleText({ tr: 'Öğle', en: 'Midday' });
+    },
+    startMin: 750,
+    endMin: 870,
+    demandShare: 0.07,
+  },
+  {
+    id: 'b1430',
+    get labelTr() {
+      return pickLocaleText({ tr: 'Öğleden sonra', en: 'Afternoon' });
+    },
+    startMin: 870,
+    endMin: 990,
+    demandShare: 0.09,
+  },
+  {
+    id: 'b1630',
+    get labelTr() {
+      return pickLocaleText({ tr: 'Akşam dönüş', en: 'Evening return' });
+    },
+    startMin: 990,
+    endMin: 1110,
+    demandShare: 0.22,
+  },
+  {
+    id: 'b1830',
+    get labelTr() {
+      return pickLocaleText({ tr: 'Akşam', en: 'Evening' });
+    },
+    startMin: 1110,
+    endMin: 1230,
+    demandShare: 0.1,
+  },
+  {
+    id: 'b2030',
+    get labelTr() {
+      return pickLocaleText({ tr: 'Gece', en: 'Night' });
+    },
+    startMin: 1230,
+    endMin: 1350,
+    demandShare: 0.04,
+  },
 ];
 
 /** Bu paydan büyük ya da eşit talep payı taşıyan pencere "altın" sayılır. */
@@ -164,21 +229,40 @@ export function computeGoldenSlots(params: {
 
   const recommendations: GoldenRecommendation[] = goldenRows.map((row, i) => {
     const names = comps.filter((_, idx) => row.cells[idx].present).map((c) => c.operatorName);
+    const sharePct = Math.round(row.band.demandShare * 100);
     const reasons: string[] = [
-      `Talep payı %${Math.round(row.band.demandShare * 100)} (günün en yoğun pencerelerinden biri).`,
+      pickLocaleText({
+        tr: `Talep payı %${sharePct} (günün en yoğun pencerelerinden biri).`,
+        en: `Demand share ${sharePct}% (one of the busiest departure windows of the day).`,
+      }),
       row.free
-        ? 'Modele göre bu pencerede rakip kalkışı yok.'
-        : `Modele göre ${names.join(', ')} bu pencerede kalkıyor olabilir.`,
+        ? pickLocaleText({
+            tr: 'Modele göre bu pencerede rakip kalkışı yok.',
+            en: 'Per model, no competitor departure in this window.',
+          })
+        : pickLocaleText({
+            tr: `Modele göre ${names.join(', ')} bu pencerede kalkıyor olabilir.`,
+            en: `Per model, ${names.join(', ')} may depart in this window.`,
+          }),
     ];
     if (row.presentCount > 0) {
       const avg =
         row.cells.filter((c) => c.present).reduce((a, c) => a + c.priceDeltaEur, 0) / row.presentCount;
       reasons.push(
         avg > 0
-          ? `Rakibe göre ortalama ${Math.round(avg)} € pahalıyız; fiyat avantajı yok.`
+          ? pickLocaleText({
+              tr: `Rakibe göre ortalama ${Math.round(avg)} € pahalıyız; fiyat avantajı yok.`,
+              en: `Averaging ${Math.round(avg)} € above competitors; no fare advantage.`,
+            })
           : avg < 0
-            ? `Rakibe göre ortalama ${Math.round(-avg)} € ucuzuz; fiyat avantajı var.`
-            : 'Rakiple aynı fiyattayız.'
+            ? pickLocaleText({
+                tr: `Rakibe göre ortalama ${Math.round(-avg)} € ucuzuz; fiyat avantajı var.`,
+                en: `Averaging ${Math.round(-avg)} € below competitors; fare advantage.`,
+              })
+            : pickLocaleText({
+                tr: 'Rakiple aynı fiyattayız.',
+                en: 'Priced at parity with competitors.',
+              })
       );
     }
     return { band: row, rank: i + 1, reasonsTr: reasons };

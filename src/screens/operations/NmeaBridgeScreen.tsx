@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { useI18n } from '../../i18n';
+import { pickLocaleText, useI18n } from '../../i18n';
 import { useCaelus } from '../../platform/CaelusContext';
 import { modelProvenance } from '../../platform/freshness';
 import {
@@ -10,7 +10,6 @@ import {
   Pill,
   ScreenRoot,
   Section,
-  fmtNum,
 } from '../../ui/primitives';
 import {
   buildNmeaSentence,
@@ -21,9 +20,10 @@ import {
   detectAisSpoofing,
   type VesselSpoofReport,
 } from '../../domain/sync/ais-spoofing-detector';
+import { fmtLocaleNum, localizeSpoofVerdict } from '../screenLocale';
 
 export const NmeaBridgeScreen: React.FC = () => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const ctx = useCaelus();
   const now = ctx.now();
   const [nmeaText, setNmeaText] = useState<string>('');
@@ -38,7 +38,17 @@ export const NmeaBridgeScreen: React.FC = () => {
     [replay.aisFixes]
   );
 
-  const prov = modelProvenance('IEC 61162 Köprüüstü Cümle Çözücü ve AIS Kinematik Denetçi', now, 90);
+  const prov = modelProvenance(
+    pickLocaleText(
+      {
+        tr: 'IEC 61162 Köprüüstü Cümle Çözücü ve AIS Kinematik Denetçi',
+        en: 'IEC 61162 Bridge Sentence Parser & AIS Kinematic Auditor',
+      },
+      locale
+    ),
+    now,
+    90
+  );
 
   const handleAppendValidRmc = () => {
     const port = ctx.originPort ?? ctx.destinationPort;
@@ -62,14 +72,26 @@ export const NmeaBridgeScreen: React.FC = () => {
     <ScreenRoot testId="screen-nmea-bridge">
       <Section
         title={t('screens.nmeaBridge.title')}
-        subtitle="IEC 61162-1 / -3 / -450 cümle doğrulaması (GGA, RMC, VHW, MWV, DBT, AIVDM, PGN) ve Kåsa kinematik AIS analizi"
+        subtitle={pickLocaleText(
+          {
+            tr: 'IEC 61162-1 / -3 / -450 cümle doğrulaması (GGA, RMC, VHW, MWV, DBT, AIVDM, PGN) ve Kåsa kinematik AIS analizi',
+            en: 'IEC 61162-1 / -3 / -450 sentence validation (GGA, RMC, VHW, MWV, DBT, AIVDM, PGN) & Kåsa kinematic AIS analysis',
+          },
+          locale
+        )}
         right={
           <Pill tone={spoof.alerts.length > 0 || replay.checksumErrors > 0 ? 'warn' : 'ok'}>
             {spoof.alerts.length > 0
-              ? `${spoof.alerts.length} kinematik uyarı`
+              ? pickLocaleText(
+                  {
+                    tr: `${spoof.alerts.length} kinematik uyarı`,
+                    en: `${spoof.alerts.length} kinematic alert(s)`,
+                  },
+                  locale
+                )
               : replay.parsedCount > 0
-                ? 'Akış Doğrulandı'
-                : 'Kayıt Bekleniyor'}
+                ? pickLocaleText({ tr: 'Akış Doğrulandı', en: 'Stream Verified' }, locale)
+                : pickLocaleText({ tr: 'Kayıt Bekleniyor', en: 'Awaiting Log' }, locale)}
           </Pill>
         }
       >
@@ -102,47 +124,122 @@ export const NmeaBridgeScreen: React.FC = () => {
         <Kpis
           items={[
             {
-              labelTr: 'Çözümlenen geçerli cümle',
+              labelTr: pickLocaleText(
+                { tr: 'Çözümlenen geçerli cümle', en: 'Valid sentences parsed' },
+                locale
+              ),
               value: `${replay.parsedCount} / ${replay.totalLines}`,
-              sub: `Sağlama hatası: ${replay.checksumErrors} · Biçim hatası: ${replay.malformedErrors}`,
+              sub: pickLocaleText(
+                {
+                  tr: `Sağlama hatası: ${replay.checksumErrors} · Biçim hatası: ${replay.malformedErrors}`,
+                  en: `Checksum errors: ${replay.checksumErrors} · Malformed: ${replay.malformedErrors}`,
+                },
+                locale
+              ),
             },
             {
-              labelTr: 'Kendi gemimiz SOG / Derinlik',
+              labelTr: pickLocaleText(
+                { tr: 'Kendi gemimiz SOG / Derinlik', en: 'Own-ship SOG / Depth' },
+                locale
+              ),
               value:
                 replay.ownShip.sogKnots !== null
-                  ? `${fmtNum(replay.ownShip.sogKnots, 1)} kn`
-                  : 'Veri yok',
+                  ? `${fmtLocaleNum(replay.ownShip.sogKnots, 1, locale)} kn`
+                  : pickLocaleText({ tr: 'Veri yok', en: 'No data' }, locale),
               sub:
                 replay.ownShip.depthBelowTransducerM !== null
-                  ? `Derinlik: ${fmtNum(replay.ownShip.depthBelowTransducerM, 1)} m`
-                  : 'Derinlik cümlesi yok',
+                  ? pickLocaleText(
+                      {
+                        tr: `Derinlik: ${fmtLocaleNum(replay.ownShip.depthBelowTransducerM, 1, 'tr')} m`,
+                        en: `Depth: ${fmtLocaleNum(replay.ownShip.depthBelowTransducerM, 1, 'en')} m`,
+                      },
+                      locale
+                    )
+                  : pickLocaleText({ tr: 'Derinlik cümlesi yok', en: 'No depth sentence' }, locale),
             },
             {
-              labelTr: 'AIS hedef ve konum sayısı',
-              value: `${Object.keys(replay.aisTargets).length} hedef`,
-              sub: `${replay.aisFixes.length} AIS konum raporu`,
+              labelTr: pickLocaleText(
+                { tr: 'AIS hedef ve konum sayısı', en: 'AIS targets & fixes' },
+                locale
+              ),
+              value: pickLocaleText(
+                {
+                  tr: `${Object.keys(replay.aisTargets).length} hedef`,
+                  en: `${Object.keys(replay.aisTargets).length} targets`,
+                },
+                locale
+              ),
+              sub: pickLocaleText(
+                {
+                  tr: `${replay.aisFixes.length} AIS konum raporu`,
+                  en: `${replay.aisFixes.length} AIS position fixes`,
+                },
+                locale
+              ),
             },
             {
-              labelTr: 'AIS sahte iz (spoofing) uyarısı',
+              labelTr: pickLocaleText(
+                { tr: 'AIS sahte iz (spoofing) uyarısı', en: 'AIS spoofing alerts' },
+                locale
+              ),
               value: String(spoof.alerts.length),
-              sub: spoof.alerts.length > 0 ? 'Kinematik anomali tespit edildi' : 'Anomali yok',
+              sub:
+                spoof.alerts.length > 0
+                  ? pickLocaleText(
+                      { tr: 'Kinematik anomali tespit edildi', en: 'Kinematic anomaly detected' },
+                      locale
+                    )
+                  : pickLocaleText({ tr: 'Anomali yok', en: 'No anomalies' }, locale),
             },
           ]}
         />
         <FreshnessBadge
           provenance={prov}
           evidence={{
-            titleTr: 'IEC 61162 XOR sağlama toplamı ve kinematik AIS sahte iz denetimi',
-            formulaTr: 'XOR(gövde) == *HH; ima edilen hız = Haversine(Δkonum) / Δt ≤ 60 kn ve Kåsa çember artığı kontrolü',
+            titleTr: pickLocaleText(
+              {
+                tr: 'IEC 61162 XOR sağlama toplamı ve kinematik AIS sahte iz denetimi',
+                en: 'IEC 61162 XOR checksum & kinematic AIS spoofing audit',
+              },
+              locale
+            ),
+            formulaTr: pickLocaleText(
+              {
+                tr: 'XOR(gövde) == *HH; ima edilen hız = Haversine(Δkonum) / Δt ≤ 60 kn ve Kåsa çember artığı kontrolü',
+                en: 'XOR(payload) == *HH; implied speed = Haversine(Δpos) / Δt ≤ 60 kn & Kåsa circle residual check',
+              },
+              locale
+            ),
             inputs: [
-              { labelTr: 'Toplam satır', value: replay.totalLines },
-              { labelTr: 'Geçerli çerçeve', value: replay.parsedCount },
-              { labelTr: 'XOR sağlama hatası', value: replay.checksumErrors },
-              { labelTr: 'AIS konum sayısı', value: replay.aisFixes.length },
+              { labelTr: pickLocaleText({ tr: 'Toplam satır', en: 'Total lines' }, locale), value: replay.totalLines },
+              { labelTr: pickLocaleText({ tr: 'Geçerli çerçeve', en: 'Valid frames' }, locale), value: replay.parsedCount },
+              {
+                labelTr: pickLocaleText({ tr: 'XOR sağlama hatası', en: 'XOR checksum errors' }, locale),
+                value: replay.checksumErrors,
+              },
+              {
+                labelTr: pickLocaleText({ tr: 'AIS konum sayısı', en: 'AIS position fixes' }, locale),
+                value: replay.aisFixes.length,
+              },
             ],
-            resultLabelTr: 'Kinematik risk özeti',
-            resultValue: `${spoof.vessels.length} MMSI incelendi · ${spoof.alerts.length} uyarı`,
-            basisTr: 'IEC 61162-1 v4.11, ITU-R M.1371-5 6-bit AIS ve ITU-R M.585 MMSI kuralları.',
+            resultLabelTr: pickLocaleText(
+              { tr: 'Kinematik risk özeti', en: 'Kinematic risk summary' },
+              locale
+            ),
+            resultValue: pickLocaleText(
+              {
+                tr: `${spoof.vessels.length} MMSI incelendi · ${spoof.alerts.length} uyarı`,
+                en: `${spoof.vessels.length} MMSI audited · ${spoof.alerts.length} alert(s)`,
+              },
+              locale
+            ),
+            basisTr: pickLocaleText(
+              {
+                tr: 'IEC 61162-1 v4.11, ITU-R M.1371-5 6-bit AIS ve ITU-R M.585 MMSI kuralları.',
+                en: 'IEC 61162-1 v4.11, ITU-R M.1371-5 6-bit AIS, and ITU-R M.585 MMSI standards.',
+              },
+              locale
+            ),
           }}
         />
       </Section>
@@ -155,29 +252,71 @@ export const NmeaBridgeScreen: React.FC = () => {
             rowKey={(v) => v.mmsi}
             rowProvenance={() => prov}
             rowEvidence={(v) => ({
-              titleTr: `MMSI ${v.mmsi} kinematik doğrulama`,
-              formulaTr: 'Risk skoru = min(100, Σ uyarı şiddet puanı); ≥ 50 Sahte İz, 15–49 Şüpheli',
+              titleTr: pickLocaleText(
+                {
+                  tr: `MMSI ${v.mmsi} kinematik doğrulama`,
+                  en: `MMSI ${v.mmsi} kinematic audit`,
+                },
+                locale
+              ),
+              formulaTr: pickLocaleText(
+                {
+                  tr: 'Risk skoru = min(100, Σ uyarı şiddet puanı); ≥ 50 Sahte İz, 15–49 Şüpheli',
+                  en: 'Risk score = min(100, Σ alert weights); ≥ 50 Spoofed, 15–49 Suspicious',
+                },
+                locale
+              ),
               inputs: [
-                { labelTr: 'MMSI sınıfı', value: classifyMmsi(v.mmsi).kind },
-                { labelTr: 'Konum adedi', value: v.fixCount },
-                { labelTr: 'Ayrık iz sayısı', value: v.trackCount },
+                {
+                  labelTr: pickLocaleText({ tr: 'MMSI sınıfı', en: 'MMSI class' }, locale),
+                  value: classifyMmsi(v.mmsi).kind,
+                },
+                {
+                  labelTr: pickLocaleText({ tr: 'Konum adedi', en: 'Fixes' }, locale),
+                  value: v.fixCount,
+                },
+                {
+                  labelTr: pickLocaleText({ tr: 'Ayrık iz sayısı', en: 'Distinct tracks' }, locale),
+                  value: v.trackCount,
+                },
               ],
-              resultLabelTr: 'Karar',
-              resultValue: `${v.verdictTr} (${v.riskScore}/100)`,
-              basisTr: 'Deterministik fiziksel hız, ivme, Kåsa çemberi ve MMSI klonlama kuralları.',
+              resultLabelTr: pickLocaleText({ tr: 'Karar', en: 'Verdict' }, locale),
+              resultValue: `${localizeSpoofVerdict(v.verdictTr, locale)} (${v.riskScore}/100)`,
+              basisTr: pickLocaleText(
+                {
+                  tr: 'Deterministik fiziksel hız, ivme, Kåsa çemberi ve MMSI klonlama kuralları.',
+                  en: 'Deterministic physical speed, acceleration, Kåsa circle, and MMSI cloning rules.',
+                },
+                locale
+              ),
             })}
             columns={[
               { key: 'mmsi', headerTr: 'MMSI', widthPct: 26, render: (v) => <strong>{v.mmsi}</strong> },
-              { key: 'fixes', headerTr: 'Konum', numeric: true, widthPct: 18, render: (v) => String(v.fixCount) },
-              { key: 'score', headerTr: 'Risk Skoru', numeric: true, widthPct: 22, render: (v) => `${v.riskScore} / 100` },
-              { key: 'verdict', headerTr: 'Durum', widthPct: 34, render: (v) => v.verdictTr },
+              {
+                key: 'fixes',
+                headerTr: pickLocaleText({ tr: 'Konum', en: 'Fixes' }, locale),
+                numeric: true,
+                widthPct: 18,
+                render: (v) => String(v.fixCount),
+              },
+              {
+                key: 'score',
+                headerTr: pickLocaleText({ tr: 'Risk Skoru', en: 'Risk Score' }, locale),
+                numeric: true,
+                widthPct: 22,
+                render: (v) => `${v.riskScore} / 100`,
+              },
+              {
+                key: 'verdict',
+                headerTr: pickLocaleText({ tr: 'Durum', en: 'Status' }, locale),
+                widthPct: 34,
+                render: (v) => localizeSpoofVerdict(v.verdictTr, locale),
+              },
             ]}
           />
         </Section>
       ) : (
-        <Note>
-          {t('screens.nmeaBridge.emptyNote')}
-        </Note>
+        <Note>{t('screens.nmeaBridge.emptyNote')}</Note>
       )}
     </ScreenRoot>
   );

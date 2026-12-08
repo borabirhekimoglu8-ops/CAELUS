@@ -1,13 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useI18n } from '../../i18n';
+import { pickLocaleText, useI18n, type CaelusLocale } from '../../i18n';
 import { useCaelus } from '../../platform/CaelusContext';
 import {
   DataTable,
   FreshnessBadge,
-  fmtEur,
-  fmtSignedEur,
   Kpis,
   Note,
+  NumberField,
   Pill,
   ScreenRoot,
   Section,
@@ -15,57 +14,107 @@ import {
 } from '../../ui/primitives';
 import {
   computeFinalAccount,
-  REFERENCE_TARIFF_LABEL_TR,
   type ChargeId,
   type ChargeLine,
   type FinalAccount,
   type VarianceLine,
 } from '../../engines/operations/portCharges';
 import type { CalcEvidence } from '../../platform/types';
+import {
+  fmtLocaleEur,
+  fmtLocalePct,
+  fmtLocaleSignedEur,
+  localizeChargeLine,
+  localizeOpsVesselLabel,
+  localizeReferenceTariffLabel,
+} from '../screenLocale';
 import { FormGrid, OptionalNumberField, referenceTariffProvenance } from './shared';
 import { defaultPdaParams, n0, n1, runPda, type PdaParams } from './scenarios';
-import { NumberField } from '../../ui/primitives';
 
 const parseAmount = (t: string | undefined): number | null => {
   if (t === undefined || t.trim() === '') return null;
   const n = Number(t.replace(/\./g, '').replace(',', '.'));
   const m = Number(t.replace(',', '.'));
-  // "1.250,50" (tr) ya da "1250.5" (nokta ondalık) biçimlerini kabul et.
   if (/,/.test(t)) return Number.isFinite(n) ? n : null;
   return Number.isFinite(m) ? m : null;
 };
 
-export function lineEvidence(l: ChargeLine, v: VarianceLine | undefined): CalcEvidence {
+export function lineEvidence(
+  l: ChargeLine,
+  v: VarianceLine | undefined,
+  locale?: CaelusLocale
+): CalcEvidence {
   const c = l.coefficients;
+  const loc = localizeChargeLine(l, locale);
+  const refLabel = localizeReferenceTariffLabel(locale);
   return {
-    titleTr: `${l.labelTr} — proforma hesabı`,
-    formulaTr: 'Tutar = Sabit + (GT × GT çarpanı × €/GT) + (Birim sayısı × €/birim)',
+    titleTr: pickLocaleText(
+      { tr: `${loc.label} — proforma hesabı`, en: `${loc.label} — proforma calculation` },
+      locale
+    ),
+    formulaTr: pickLocaleText(
+      {
+        tr: 'Tutar = Sabit + (GT × GT çarpanı × €/GT) + (Birim sayısı × €/birim)',
+        en: 'Amount = Fixed + (GT × GT factor × €/GT) + (Units × €/unit)',
+      },
+      locale
+    ),
     inputs: [
-      { labelTr: 'Gros tonaj (GT)', value: l.grossTonnage },
-      { labelTr: 'Sabit', value: c.fixedEur, unit: '€' },
-      { labelTr: 'GT çarpanı', value: c.gtFactor },
+      { labelTr: pickLocaleText({ tr: 'Gros tonaj (GT)', en: 'Gross tonnage (GT)' }, locale), value: l.grossTonnage },
+      { labelTr: pickLocaleText({ tr: 'Sabit', en: 'Fixed' }, locale), value: c.fixedEur, unit: '€' },
+      { labelTr: pickLocaleText({ tr: 'GT çarpanı', en: 'GT factor' }, locale), value: c.gtFactor },
       { labelTr: '€/GT', value: c.perGtEur, unit: '€' },
-      { labelTr: `Birim sayısı (${c.unitLabelTr})`, value: c.units },
-      { labelTr: '€/birim', value: c.perUnitEur, unit: '€' },
+      {
+        labelTr: pickLocaleText(
+          { tr: `Birim sayısı (${loc.unitLabel})`, en: `Units (${loc.unitLabel})` },
+          locale
+        ),
+        value: c.units,
+      },
+      {
+        labelTr: pickLocaleText({ tr: '€/birim', en: '€/unit' }, locale),
+        value: c.perUnitEur,
+        unit: '€',
+      },
     ],
     steps: [
-      { labelTr: 'GT payı', expression: 'GT × çarpan × €/GT', value: `${n1(l.gtPart)} €` },
-      { labelTr: 'Birim payı', expression: 'birim × €/birim', value: `${n1(l.unitPart)} €` },
+      {
+        labelTr: pickLocaleText({ tr: 'GT payı', en: 'GT component' }, locale),
+        expression: pickLocaleText({ tr: 'GT × çarpan × €/GT', en: 'GT × factor × €/GT' }, locale),
+        value: `${n1(l.gtPart, locale)} €`,
+      },
+      {
+        labelTr: pickLocaleText({ tr: 'Birim payı', en: 'Unit component' }, locale),
+        expression: pickLocaleText({ tr: 'birim × €/birim', en: 'units × €/unit' }, locale),
+        value: `${n1(l.unitPart, locale)} €`,
+      },
       ...(v && v.fdaEur !== null
-        ? [{ labelTr: 'Gerçekleşen (FDA)', expression: 'girilen', value: `${n1(v.fdaEur)} €` }]
+        ? [
+            {
+              labelTr: pickLocaleText({ tr: 'Gerçekleşen (FDA)', en: 'Actual (FDA)' }, locale),
+              expression: pickLocaleText({ tr: 'girilen', en: 'entered' }, locale),
+              value: `${n1(v.fdaEur, locale)} €`,
+            },
+          ]
         : []),
       ...(v && v.varianceEur !== null
-        ? [{ labelTr: 'Varyans', expression: 'FDA − PDA', value: `${n1(v.varianceEur)} €` }]
+        ? [
+            {
+              labelTr: pickLocaleText({ tr: 'Varyans', en: 'Variance' }, locale),
+              expression: 'FDA − PDA',
+              value: `${n1(v.varianceEur, locale)} €`,
+            },
+          ]
         : []),
     ],
-    resultLabelTr: 'Kalem tutarı (PDA)',
-    resultValue: `${n1(l.amountEur)} €`,
-    basisTr: `${REFERENCE_TARIFF_LABEL_TR}. ${c.noteTr}`,
+    resultLabelTr: pickLocaleText({ tr: 'Kalem tutarı (PDA)', en: 'Line amount (PDA)' }, locale),
+    resultValue: `${n1(l.amountEur, locale)} €`,
+    basisTr: `${refLabel}. ${loc.note}`,
   };
 }
 
 export const PdaFdaScreen: React.FC = () => {
-  const { t: tr } = useI18n();
+  const { t: tr, locale, intlLocale } = useI18n();
   const ctx = useCaelus();
   const [p, setP] = useState<PdaParams>(() => defaultPdaParams(ctx));
   const [actualText, setActualText] = useState<Partial<Record<ChargeId, string>>>({});
@@ -89,42 +138,82 @@ export const PdaFdaScreen: React.FC = () => {
   );
   const varOf = (id: ChargeId) => fa.lines.find((x) => x.id === id);
 
-  const refProv = referenceTariffProvenance();
+  const refProv = referenceTariffProvenance(locale);
+  const refLabel = localizeReferenceTariffLabel(locale);
+  const vesselLabel = localizeOpsVesselLabel(run.vessel, locale);
   const totalEvidence: CalcEvidence = {
-    titleTr: 'PDA toplamı ve varyans',
-    formulaTr: 'PDA = Σ kalem tutarları · Varyans = FDA − PDA (yalnızca FDA girilen kalemler)',
+    titleTr: pickLocaleText({ tr: 'PDA toplamı ve varyans', en: 'PDA total & variance' }, locale),
+    formulaTr: pickLocaleText(
+      {
+        tr: 'PDA = Σ kalem tutarları · Varyans = FDA − PDA (yalnızca FDA girilen kalemler)',
+        en: 'PDA = Σ line amounts · Variance = FDA − PDA (for lines with FDA entered)',
+      },
+      locale
+    ),
     inputs: [
-      { labelTr: 'Gros tonaj (GT)', value: run.proforma.grossTonnage },
-      { labelTr: 'Tarife ölçeği', value: p.tariffScalePct, unit: '%' },
-      { labelTr: 'FDA girilen kalem', value: `${fa.enteredCount} / ${fa.totalLines}` },
+      {
+        labelTr: pickLocaleText({ tr: 'Gros tonaj (GT)', en: 'Gross tonnage (GT)' }, locale),
+        value: run.proforma.grossTonnage,
+      },
+      {
+        labelTr: pickLocaleText({ tr: 'Tarife ölçeği', en: 'Tariff scale' }, locale),
+        value: p.tariffScalePct,
+        unit: '%',
+      },
+      {
+        labelTr: pickLocaleText({ tr: 'FDA girilen kalem', en: 'Lines with FDA entered' }, locale),
+        value: `${fa.enteredCount} / ${fa.totalLines}`,
+      },
     ],
     steps: [
-      { labelTr: 'PDA toplamı', expression: 'Σ kalem', value: `${n1(fa.pdaTotalEur)} €` },
-      { labelTr: 'Karşılaştırılan PDA', expression: 'girilen kalemlerin PDA toplamı', value: `${n1(fa.pdaComparableEur)} €` },
-      { labelTr: 'FDA toplamı', expression: 'Σ girilen FDA', value: `${n1(fa.fdaTotalEur)} €` },
+      {
+        labelTr: pickLocaleText({ tr: 'PDA toplamı', en: 'Total PDA' }, locale),
+        expression: pickLocaleText({ tr: 'Σ kalem', en: 'Σ lines' }, locale),
+        value: `${n1(fa.pdaTotalEur, locale)} €`,
+      },
+      {
+        labelTr: pickLocaleText({ tr: 'Karşılaştırılan PDA', en: 'Comparable PDA' }, locale),
+        expression: pickLocaleText(
+          { tr: 'girilen kalemlerin PDA toplamı', en: 'PDA sum of entered lines' },
+          locale
+        ),
+        value: `${n1(fa.pdaComparableEur, locale)} €`,
+      },
+      {
+        labelTr: pickLocaleText({ tr: 'FDA toplamı', en: 'Total FDA' }, locale),
+        expression: pickLocaleText({ tr: 'Σ girilen FDA', en: 'Σ entered FDA' }, locale),
+        value: `${n1(fa.fdaTotalEur, locale)} €`,
+      },
     ],
-    resultLabelTr: 'Varyans',
-    resultValue: fa.enteredCount === 0 ? 'FDA girilmedi' : `${n1(fa.varianceTotalEur)} €`,
-    basisTr: REFERENCE_TARIFF_LABEL_TR,
+    resultLabelTr: pickLocaleText({ tr: 'Varyans', en: 'Variance' }, locale),
+    resultValue:
+      fa.enteredCount === 0
+        ? pickLocaleText({ tr: 'FDA girilmedi', en: 'No FDA entered' }, locale)
+        : `${n1(fa.varianceTotalEur, locale)} €`,
+    basisTr: refLabel,
   };
 
-  const setActual = (id: ChargeId, t: string) => setActualText((prev) => ({ ...prev, [id]: t }));
+  const setActual = (id: ChargeId, val: string) => setActualText((prev) => ({ ...prev, [id]: val }));
 
   return (
     <ScreenRoot testId="screen-pda_fda">
       <Section
         title={tr('screens.pdaFda.title')}
-        subtitle={`${run.vessel.labelTr} · ${n0(run.proforma.grossTonnage)} GT · ${n0(run.paxOnBoard)} yolcu`}
+        subtitle={pickLocaleText(
+          {
+            tr: `${vesselLabel} · ${n0(run.proforma.grossTonnage, 'tr')} GT · ${n0(run.paxOnBoard, 'tr')} yolcu`,
+            en: `${vesselLabel} · ${n0(run.proforma.grossTonnage, 'en')} GT · ${n0(run.paxOnBoard, 'en')} pax`,
+          },
+          locale
+        )}
       >
         <div data-testid="tariff-label">
-          <Pill tone="warn">{REFERENCE_TARIFF_LABEL_TR}</Pill>
+          <Pill tone="warn">{refLabel}</Pill>
         </div>
-        <Note>
-          {tr('screens.pdaFda.tariffNote')}
-        </Note>
+        <Note>{tr('screens.pdaFda.tariffNote')}</Note>
         <FormGrid>
           <SliderField
-            label="Tarife ölçeği"
+            label={pickLocaleText({ tr: 'Tarife ölçeği', en: 'Tariff scale' }, locale)}
             value={p.tariffScalePct}
             min={50}
             max={250}
@@ -133,7 +222,7 @@ export const PdaFdaScreen: React.FC = () => {
             onChange={(v) => setP((s) => ({ ...s, tariffScalePct: v }))}
           />
           <SliderField
-            label="Doluluk"
+            label={pickLocaleText({ tr: 'Doluluk', en: 'Load factor' }, locale)}
             value={p.loadFactorPct}
             min={0}
             max={100}
@@ -141,14 +230,17 @@ export const PdaFdaScreen: React.FC = () => {
             onChange={(v) => setP((s) => ({ ...s, loadFactorPct: v }))}
           />
           <NumberField
-            label="Rıhtımda kalış (dk)"
+            label={pickLocaleText({ tr: 'Rıhtımda kalış (dk)', en: 'Berth stay (min)' }, locale)}
             value={p.stayMin}
             min={1}
             max={2880}
             onChange={(v) => setP((s) => ({ ...s, stayMin: v }))}
           />
           <OptionalNumberField
-            label="EUR/TRY kuru (kendi kurunuz)"
+            label={pickLocaleText(
+              { tr: 'EUR/TRY kuru (kendi kurunuz)', en: 'EUR/TRY FX rate (your rate)' },
+              locale
+            )}
             value={rate}
             onChange={setRate}
             placeholder={tr('screens.pdaFda.ratePlaceholder')}
@@ -161,16 +253,32 @@ export const PdaFdaScreen: React.FC = () => {
         <Kpis
           testId="pda-kpis"
           items={[
-            { labelTr: 'PDA toplamı', value: fmtEur(fa.pdaTotalEur), sub: fa.pdaTotalTry === null ? 'kur girilmedi' : `${n0(fa.pdaTotalTry)} ₺` },
             {
-              labelTr: 'FDA (girilen)',
-              value: fa.enteredCount === 0 ? '—' : fmtEur(fa.fdaTotalEur),
-              sub: `${fa.enteredCount}/${fa.totalLines} kalem`,
+              labelTr: pickLocaleText({ tr: 'PDA toplamı', en: 'Total PDA' }, locale),
+              value: fmtLocaleEur(fa.pdaTotalEur, locale),
+              sub:
+                fa.pdaTotalTry === null
+                  ? pickLocaleText({ tr: 'kur girilmedi', en: 'no FX rate entered' }, locale)
+                  : `${n0(fa.pdaTotalTry, locale)} ₺`,
             },
             {
-              labelTr: 'Varyans',
-              value: fa.enteredCount === 0 ? '—' : fmtSignedEur(fa.varianceTotalEur),
-              sub: fa.variancePctTotal === null ? 'FDA girilmedi' : `%${n1(fa.variancePctTotal)}`,
+              labelTr: pickLocaleText({ tr: 'FDA (girilen)', en: 'FDA (entered)' }, locale),
+              value: fa.enteredCount === 0 ? '—' : fmtLocaleEur(fa.fdaTotalEur, locale),
+              sub: pickLocaleText(
+                {
+                  tr: `${fa.enteredCount}/${fa.totalLines} kalem`,
+                  en: `${fa.enteredCount}/${fa.totalLines} items`,
+                },
+                locale
+              ),
+            },
+            {
+              labelTr: pickLocaleText({ tr: 'Varyans', en: 'Variance' }, locale),
+              value: fa.enteredCount === 0 ? '—' : fmtLocaleSignedEur(fa.varianceTotalEur, locale),
+              sub:
+                fa.variancePctTotal === null
+                  ? pickLocaleText({ tr: 'FDA girilmedi', en: 'No FDA entered' }, locale)
+                  : fmtLocalePct(fa.variancePctTotal, 1, locale),
             },
           ]}
         />
@@ -180,63 +288,88 @@ export const PdaFdaScreen: React.FC = () => {
         <FreshnessBadge provenance={refProv} evidence={totalEvidence} />
       </div>
 
-      <Section title={tr('screens.pdaFda.itemsTitle')} subtitle="Gerçekleşen (FDA) tutarı girin; varyans anında hesaplanır.">
+      <Section
+        title={tr('screens.pdaFda.itemsTitle')}
+        subtitle={pickLocaleText(
+          {
+            tr: 'Gerçekleşen (FDA) tutarı girin; varyans anında hesaplanır.',
+            en: 'Enter actual (FDA) disbursement figures to calculate live variances.',
+          },
+          locale
+        )}
+      >
         <DataTable<ChargeLine>
           testId="pda-table"
-          caption="PDA kalemleri"
+          caption={pickLocaleText({ tr: 'PDA kalemleri', en: 'PDA charge items' }, locale)}
           rows={run.proforma.lines}
           rowKey={(l) => l.id}
           rowProvenance={() => refProv}
-          rowEvidence={(l) => lineEvidence(l, varOf(l.id))}
+          rowEvidence={(l) => lineEvidence(l, varOf(l.id), locale)}
           columns={[
             {
               key: 'k',
-              headerTr: 'Kalem',
+              headerTr: pickLocaleText({ tr: 'Kalem', en: 'Item' }, locale),
               widthPct: 32,
-              render: (l) => (
-                <div style={{ overflowWrap: 'anywhere' }}>
-                  <strong>{l.labelTr}</strong>
-                  <div className="cx-note">{l.formulaTr}</div>
-                </div>
-              ),
+              render: (l) => {
+                const loc = localizeChargeLine(l, locale);
+                return (
+                  <div style={{ overflowWrap: 'anywhere' }}>
+                    <strong>{loc.label}</strong>
+                    <div className="cx-note">{loc.formula}</div>
+                  </div>
+                );
+              },
             },
             {
               key: 'pda',
               headerTr: 'PDA (€)',
               numeric: true,
               widthPct: 20,
-              render: (l) => <span className="cx-num" data-testid={`pda-${l.id}`}>{n0(l.amountEur)}</span>,
+              render: (l) => (
+                <span className="cx-num" data-testid={`pda-${l.id}`}>
+                  {n0(l.amountEur, locale)}
+                </span>
+              ),
             },
             {
               key: 'fda',
               headerTr: 'FDA (€)',
               numeric: true,
               widthPct: 26,
-              render: (l) => (
-                <input
-                  type="text"
-                  inputMode="decimal"
-                  data-testid={`fda-${l.id}`}
-                  aria-label={`${l.labelTr} — gerçekleşen tutar (€)`}
-                  value={actualText[l.id] ?? ''}
-                  placeholder="—"
-                  onChange={(e) => setActual(l.id, e.target.value)}
-                  style={{ width: '100%', minWidth: 0, textAlign: 'right' }}
-                />
-              ),
+              render: (l) => {
+                const loc = localizeChargeLine(l, locale);
+                return (
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    data-testid={`fda-${l.id}`}
+                    aria-label={pickLocaleText(
+                      {
+                        tr: `${loc.label} — gerçekleşen tutar (€)`,
+                        en: `${loc.label} — actual amount (€)`,
+                      },
+                      locale
+                    )}
+                    value={actualText[l.id] ?? ''}
+                    placeholder="—"
+                    onChange={(e) => setActual(l.id, e.target.value)}
+                    style={{ width: '100%', minWidth: 0, textAlign: 'right' }}
+                  />
+                );
+              },
             },
             {
               key: 'var',
-              headerTr: 'Fark (€)',
+              headerTr: pickLocaleText({ tr: 'Fark (€)', en: 'Diff (€)' }, locale),
               numeric: true,
               widthPct: 22,
               render: (l) => {
                 const v = varOf(l.id);
                 return (
                   <span className="cx-num" data-testid={`var-${l.id}`}>
-                    {v && v.varianceEur !== null ? fmtSignedEur(v.varianceEur) : '—'}
+                    {v && v.varianceEur !== null ? fmtLocaleSignedEur(v.varianceEur, locale) : '—'}
                     {v && v.variancePct !== null ? (
-                      <div className="cx-note">%{n1(v.variancePct)}</div>
+                      <div className="cx-note">{fmtLocalePct(v.variancePct, 1, locale)}</div>
                     ) : null}
                   </span>
                 );
@@ -249,10 +382,14 @@ export const PdaFdaScreen: React.FC = () => {
                 <strong>{tr('screens.pdaFda.totalPda')}</strong>
               </td>
               <td className="num cx-num" data-testid="pda-total">
-                <strong>{n0(fa.pdaTotalEur)}</strong>
+                <strong>{n0(fa.pdaTotalEur, locale)}</strong>
               </td>
-              <td className="num cx-num">{fa.enteredCount === 0 ? '—' : n0(fa.fdaTotalEur)}</td>
-              <td className="num cx-num">{fa.enteredCount === 0 ? '—' : fmtSignedEur(fa.varianceTotalEur)}</td>
+              <td className="num cx-num">
+                {fa.enteredCount === 0 ? '—' : n0(fa.fdaTotalEur, locale)}
+              </td>
+              <td className="num cx-num">
+                {fa.enteredCount === 0 ? '—' : fmtLocaleSignedEur(fa.varianceTotalEur, locale)}
+              </td>
             </tr>
           }
         />
@@ -265,12 +402,14 @@ export const PdaFdaScreen: React.FC = () => {
           <div className="cx-stack-sm" data-testid="try-block">
             <div className="cx-num">
               {tr('screens.pdaFda.pdaTryLine', {
-                amount: n0(fa.pdaTotalTry ?? 0),
-                rate: fa.eurTry.toLocaleString('tr-TR'),
+                amount: n0(fa.pdaTotalTry ?? 0, locale),
+                rate: fa.eurTry.toLocaleString(intlLocale),
               })}
             </div>
             {fa.enteredCount > 0 ? (
-              <div className="cx-num">{tr('screens.pdaFda.fdaTryLine', { amount: n0(fa.fdaTotalTry ?? 0) })}</div>
+              <div className="cx-num">
+                {tr('screens.pdaFda.fdaTryLine', { amount: n0(fa.fdaTotalTry ?? 0, locale) })}
+              </div>
             ) : null}
           </div>
         )}

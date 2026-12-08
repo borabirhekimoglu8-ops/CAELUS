@@ -3,15 +3,23 @@
  * Saf TypeScript, deterministik. Vergi hariç nakit akışı esastır (ekranda belirtilir).
  */
 
+import { pickLocaleText } from '../../i18n/activeLocale';
+
 export const STUDIO_ASSUMPTION_NOTE_TR =
-  'Gemi alım/yeni inşa bedelleri, kiralama oranı, kredi faizi ve hurda fiyatları CAELUS varsayımıdır — kendi tekliflerinizle değiştirin. Hesap vergi öncesi serbest nakit akışıdır.';
+  'Vessel acquisition/newbuild prices, time-charter rate, loan interest, and scrap values are CAELUS assumptions — replace with actual quotes. Cash flows are pre-tax free cash flows.';
 
 export type FinancingOptionId = 'buy' | 'charter' | 'newbuild';
 
 export const FINANCING_LABELS_TR: Record<FinancingOptionId, string> = {
-  buy: 'İkinci El Alım',
-  charter: 'Kiralama (TC)',
-  newbuild: 'Yeni İnşa',
+  get buy() {
+    return pickLocaleText({ tr: 'İkinci El Alım', en: 'Secondhand Purchase' });
+  },
+  get charter() {
+    return pickLocaleText({ tr: 'Kiralama (TC)', en: 'Time Charter (TC)' });
+  },
+  get newbuild() {
+    return pickLocaleText({ tr: 'Yeni İnşa', en: 'Newbuild' });
+  },
 };
 
 export interface StudioInputs {

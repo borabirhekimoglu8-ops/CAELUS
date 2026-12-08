@@ -17,6 +17,7 @@ import {
 import { addCompanyDocumentRecord } from '../corporate/gbrainPgliteStore';
 import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 export type IngestPipelineKind =
   | 'pdf_manifest'
@@ -65,15 +66,39 @@ export interface UniversalIngestOutcome {
   photoPreviewDataUrl?: string | null;
 }
 
-const PIPELINE_LABELS: Record<IngestPipelineKind, string> = {
-  pdf_manifest: 'PDF Manifesto & Sınır Boru Hattı',
-  excel_tariff: 'Excel / CSV Tarife Analiz Hattı',
-  competitor_tariff_screenshot: 'Rakip Tarife Ekran Görüntüsü / PDF Hattı',
-  contract_class_doc: 'Sözleşme & Kurumsal Kasa Hattı',
-  multilingual_correspondence: 'Çok Dilli Yazışma Çevirmeni Hattı',
-  ship_photo_3d: 'Gemi Fotoğrafı → 3B Stüdyo Hattı',
-  ship_glb_3d: '3B Gemi Modeli Ölçekleme & Kasa Hattı',
-  notebook_general: 'Bilgi Defteri Belge Dönüştürücü',
+const PIPELINE_LABELS: Record<IngestPipelineKind, { tr: string; en: string }> = {
+  pdf_manifest: {
+    tr: 'PDF Manifesto & Sınır Boru Hattı',
+    en: 'PDF Manifest & Border Pipeline',
+  },
+  excel_tariff: {
+    tr: 'Excel / CSV Tarife Analiz Hattı',
+    en: 'Excel / CSV Tariff Analysis Pipeline',
+  },
+  competitor_tariff_screenshot: {
+    tr: 'Rakip Tarife Ekran Görüntüsü / PDF Hattı',
+    en: 'Competitor Tariff Screenshot / PDF Pipeline',
+  },
+  contract_class_doc: {
+    tr: 'Sözleşme & Kurumsal Kasa Hattı',
+    en: 'Contract & Corporate Vault Pipeline',
+  },
+  multilingual_correspondence: {
+    tr: 'Çok Dilli Yazışma Çevirmeni Hattı',
+    en: 'Multilingual Correspondence Translator Pipeline',
+  },
+  ship_photo_3d: {
+    tr: 'Gemi Fotoğrafı → 3B Stüdyo Hattı',
+    en: 'Vessel Photo → 3D Studio Pipeline',
+  },
+  ship_glb_3d: {
+    tr: '3B Gemi Modeli Ölçekleme & Kasa Hattı',
+    en: '3D Vessel Model Scaling & Vault Pipeline',
+  },
+  notebook_general: {
+    tr: 'Bilgi Defteri Belge Dönüştürücü',
+    en: 'Knowledge Vault Document Converter',
+  },
 };
 
 export function classifyDroppedFile(file: File, textPreview = ''): IngestPipelineKind {
@@ -170,7 +195,7 @@ export async function ingestDroppedFileUniversal(params: {
 
   const preview = await readPreviewSafe(file);
   const pipeline = classifyDroppedFile(file, preview);
-  const pipelineLabelTr = PIPELINE_LABELS[pipeline];
+  const pipelineLabelTr = pickLocaleText(PIPELINE_LABELS[pipeline]);
 
   const emit = (
     progressPct: number,
@@ -190,19 +215,39 @@ export async function ingestDroppedFileUniversal(params: {
     });
   };
 
-  emit(18, 'processing', `${pipelineLabelTr} tanındı, dosya inceleniyor...`);
+  emit(
+    18,
+    'processing',
+    pickLocaleText({
+      tr: `${pipelineLabelTr} tanındı, dosya inceleniyor...`,
+      en: `${pipelineLabelTr} detected, inspecting file...`,
+    })
+  );
 
   const today = new Date().toISOString().slice(0, 10);
 
   // 0. Rakip Ekran Görüntüsü / PDF Tarife Broşürü -> Savaş Odası & Analitik Kasa
   if (pipeline === 'competitor_tariff_screenshot') {
-    emit(52, 'processing', 'Rakip sefer saatleri ve fiyatları ayrıştırılıp Savaş Odasına işleniyor...');
+    emit(
+      52,
+      'processing',
+      pickLocaleText({
+        tr: 'Rakip sefer saatleri ve fiyatları ayrıştırılıp Savaş Odasına işleniyor...',
+        en: 'Extracting competitor departure times and fares into the War Room vault...',
+      })
+    );
     const parsed = await parseCompetitorTariffFile(file, preview || undefined);
     const doc: KnowledgeSourceDocument = {
       id: `comp-doc-${Date.now()}`,
-      title: `Rakip Tarife: ${parsed.operatorName} (${parsed.corridorCode})`,
-      category: 'Ticari Tarife',
-      sourceOrigin: 'Rakip Tarife Ayrıştırıcı • Savaş Odası',
+      title: pickLocaleText({
+        tr: `Rakip Tarife: ${parsed.operatorName} (${parsed.corridorCode})`,
+        en: `Competitor Tariff: ${parsed.operatorName} (${parsed.corridorCode})`,
+      }),
+      category: pickLocaleText({ tr: 'Ticari Tarife', en: 'Commercial Tariff' }),
+      sourceOrigin: pickLocaleText({
+        tr: 'Rakip Tarife Ayrıştırıcı • Savaş Odası',
+        en: 'Competitor Tariff Parser • War Room',
+      }),
       capturedAt: today,
       checked: true,
       trustScore: 95,
@@ -223,7 +268,14 @@ export async function ingestDroppedFileUniversal(params: {
 
   // 1. Gemi Fotoğrafı -> 3B Stüdyo Boru Hattı
   if (pipeline === 'ship_photo_3d') {
-    emit(55, 'processing', 'Gemi fotoğrafı analiz ediliyor ve 3B stüdyo boru hattına aktarılıyor...');
+    emit(
+      55,
+      'processing',
+      pickLocaleText({
+        tr: 'Gemi fotoğrafı analiz ediliyor ve 3B stüdyo boru hattına aktarılıyor...',
+        en: 'Analyzing vessel photo and routing to the 3D studio pipeline...',
+      })
+    );
     let dataUrl: string | null = null;
     if (typeof FileReader !== 'undefined') {
       dataUrl = await new Promise<string | null>((resolve) => {
@@ -240,15 +292,27 @@ export async function ingestDroppedFileUniversal(params: {
     const targetImo = activeVessel?.imo || 'UNCONFIGURED_NO_VESSEL';
     const doc: KnowledgeSourceDocument = {
       id: `photo-${Date.now()}`,
-      title: `Gemi Fotoğrafı: ${file.name} (IMO ${targetImo})`,
-      category: 'Kullanıcı Belgesi',
-      sourceOrigin: 'Evrensel Belge Yutucu • Fotoğraf → 3B Stüdyo',
+      title: pickLocaleText({
+        tr: `Gemi Fotoğrafı: ${file.name} (IMO ${targetImo})`,
+        en: `Vessel Photo: ${file.name} (IMO ${targetImo})`,
+      }),
+      category: pickLocaleText({ tr: 'Kullanıcı Belgesi', en: 'User Document' }),
+      sourceOrigin: pickLocaleText({
+        tr: 'Evrensel Belge Yutucu • Fotoğraf → 3B Stüdyo',
+        en: 'Universal Document Ingestor • Photo → 3D Studio',
+      }),
       capturedAt: today,
       checked: true,
       trustScore: 93,
-      markdownContent: `# ${file.name}\n\n- Hedef Gemi: IMO ${targetImo}\n- Dosya Boyutu: ${Math.max(1, Math.round(file.size / 1024))} KB\n- Durum: 360° Gemi Stüdyosu fotoğraf→3B üretim kuyruğuna yönlendirildi.`,
+      markdownContent: pickLocaleText({
+        tr: `# ${file.name}\n\n- Hedef Gemi: IMO ${targetImo}\n- Dosya Boyutu: ${Math.max(1, Math.round(file.size / 1024))} KB\n- Durum: 360° Gemi Stüdyosu fotoğraf→3B üretim kuyruğuna yönlendirildi.`,
+        en: `# ${file.name}\n\n- Target Vessel: IMO ${targetImo}\n- File Size: ${Math.max(1, Math.round(file.size / 1024))} KB\n- Status: Routed to 360° Ship Studio photo-to-3D queue.`,
+      }),
     };
-    const summaryTr = `${file.name} gemi fotoğrafı olarak tanındı → 360° Gemi Stüdyosu üretim hattına aktarıldı.`;
+    const summaryTr = pickLocaleText({
+      tr: `${file.name} gemi fotoğrafı olarak tanındı → 360° Gemi Stüdyosu üretim hattına aktarıldı.`,
+      en: `${file.name} classified as vessel photo → routed to 360° Ship Studio pipeline.`,
+    });
     emit(100, 'done', summaryTr, 'ship360');
     return {
       jobId,
@@ -265,7 +329,10 @@ export async function ingestDroppedFileUniversal(params: {
   // 2. Hazır 3B Gemi Modeli (.glb)
   if (pipeline === 'ship_glb_3d') {
     if (!activeVessel) {
-      const summaryTr = `${file.name} yüklendi ancak UNCONFIGURED_NO_VESSEL: 3B ölçekleme için seçili gerçek IMO gemisi ve tescilli su çekimi (draft) verisi zorunludur.`;
+      const summaryTr = pickLocaleText({
+        tr: `${file.name} yüklendi ancak UNCONFIGURED_NO_VESSEL: 3B ölçekleme için seçili gerçek IMO gemisi ve tescilli su çekimi (draft) verisi zorunludur.`,
+        en: `${file.name} loaded, but UNCONFIGURED_NO_VESSEL: a verified IMO vessel with registered draft is required for 3D scaling.`,
+      });
       emit(100, 'done', summaryTr, 'ship360');
       return {
         jobId,
@@ -276,7 +343,14 @@ export async function ingestDroppedFileUniversal(params: {
         targetAction: 'ship360',
       };
     }
-    emit(55, 'processing', '3B gemi modeli su hattına (y=0) ve LOA ölçüsüne ölçekleniyor...');
+    emit(
+      55,
+      'processing',
+      pickLocaleText({
+        tr: '3B gemi modeli su hattına (y=0) ve LOA ölçüsüne ölçekleniyor...',
+        en: 'Normalizing 3D vessel model to waterline (y=0) and registered LOA...',
+      })
+    );
     const targetImo = activeVessel.imo;
     try {
       const raw = new Uint8Array(await file.arrayBuffer());
@@ -289,7 +363,10 @@ export async function ingestDroppedFileUniversal(params: {
     } catch {
       // Geçersiz/sentetik test dosyasında güvenli devam
     }
-    const summaryTr = `${file.name} IMO ${targetImo} yerel 3B kasasına ölçeklenerek işlendi.`;
+    const summaryTr = pickLocaleText({
+      tr: `${file.name} IMO ${targetImo} yerel 3B kasasına ölçeklenerek işlendi.`,
+      en: `${file.name} scaled and saved to local 3D vault for IMO ${targetImo}.`,
+    });
     emit(100, 'done', summaryTr, 'ship360');
     return {
       jobId,
@@ -303,7 +380,14 @@ export async function ingestDroppedFileUniversal(params: {
 
   // 3. Yabancı Dil Liman / Acente / Klas Yazışması (.eml / .txt)
   if (pipeline === 'multilingual_correspondence') {
-    emit(52, 'processing', 'Yazışma dili algılanıyor, Türkçe özet ve hukuki aksiyonlar çıkarılıyor...');
+    emit(
+      52,
+      'processing',
+      pickLocaleText({
+        tr: 'Yazışma dili algılanıyor, Türkçe özet ve hukuki aksiyonlar çıkarılıyor...',
+        en: 'Detecting correspondence language, generating executive summary and legal action items...',
+      })
+    );
     const fullText = preview || (await convertDocumentToMarkdown(file));
     const translated = translateAndExtractCorrespondence({
       rawText: fullText,
@@ -315,15 +399,27 @@ export async function ingestDroppedFileUniversal(params: {
     });
     const doc: KnowledgeSourceDocument = {
       id: `corr-doc-${Date.now()}`,
-      title: `Yazışma Özeti: ${translated.subjectLine}`,
-      category: 'Liman Duyurusu',
-      sourceOrigin: `Çok Dilli Çevirmen (${translated.detectedLanguageLabelTr})`,
+      title: pickLocaleText({
+        tr: `Yazışma Özeti: ${translated.subjectLine}`,
+        en: `Correspondence Summary: ${translated.subjectLine}`,
+      }),
+      category: pickLocaleText({ tr: 'Liman Duyurusu', en: 'Port Notice' }),
+      sourceOrigin: pickLocaleText({
+        tr: `Çok Dilli Çevirmen (${translated.detectedLanguageLabelTr})`,
+        en: `Multilingual Translator (${translated.detectedLanguageLabelTr})`,
+      }),
       capturedAt: today,
       checked: true,
       trustScore: 94,
-      markdownContent: `# ${translated.subjectLine}\n\n## Türkçe Özet\n${translated.turkishExecutiveSummary}\n\n## Aksiyon Maddeleri\n${translated.actionItems.map((a) => `- **[${a.priority}]** (${a.deadlineTr}) ${a.actionTr}`).join('\n')}`,
+      markdownContent: pickLocaleText({
+        tr: `# ${translated.subjectLine}\n\n## Yönetici Özeti\n${translated.turkishExecutiveSummary}\n\n## Aksiyon Maddeleri\n${translated.actionItems.map((a) => `- **[${a.priority}]** (${a.deadlineTr}) ${a.actionTr}`).join('\n')}`,
+        en: `# ${translated.subjectLine}\n\n## Executive Summary\n${translated.turkishExecutiveSummary}\n\n## Action Items\n${translated.actionItems.map((a) => `- **[${a.priority}]** (${a.deadlineTr}) ${a.actionTr}`).join('\n')}`,
+      }),
     };
-    const summaryTr = `${translated.detectedLanguageLabelTr} yazışma çözümlendi → ${translated.actionItems.length} kritik aksiyon ve diplomatik yanıt hazır.`;
+    const summaryTr = pickLocaleText({
+      tr: `${translated.detectedLanguageLabelTr} yazışma çözümlendi → ${translated.actionItems.length} kritik aksiyon ve diplomatik yanıt hazır.`,
+      en: `${translated.detectedLanguageLabelTr} correspondence analyzed → ${translated.actionItems.length} action item(s) and diplomatic reply ready.`,
+    });
     emit(100, 'done', summaryTr, 'correspondence');
     return {
       jobId,
@@ -339,21 +435,42 @@ export async function ingestDroppedFileUniversal(params: {
 
   // 4. Excel / CSV Tarife Tablosu -> MarkItDown + Tarife Güncellemesi
   if (pipeline === 'excel_tariff') {
-    emit(54, 'processing', 'Excel/CSV tarife tablosu temiz Markdown tablosuna dönüştürülüyor...');
+    emit(
+      54,
+      'processing',
+      pickLocaleText({
+        tr: 'Excel/CSV tarife tablosu temiz Markdown tablosuna dönüştürülüyor...',
+        en: 'Converting Excel/CSV tariff sheet into clean Markdown table...',
+      })
+    );
     const md = await convertDocumentToMarkdown(file);
     const extractedAvgFareEur = extractFirstFareEur(md);
     const doc: KnowledgeSourceDocument = {
       id: `tariff-${Date.now()}`,
-      title: `Tarife Tablosu: ${file.name}`,
-      category: 'Ticari Tarife',
-      sourceOrigin: 'Evrensel Belge Yutucu • Tarife Hattı',
+      title: pickLocaleText({
+        tr: `Tarife Tablosu: ${file.name}`,
+        en: `Tariff Table: ${file.name}`,
+      }),
+      category: pickLocaleText({ tr: 'Ticari Tarife', en: 'Commercial Tariff' }),
+      sourceOrigin: pickLocaleText({
+        tr: 'Evrensel Belge Yutucu • Tarife Hattı',
+        en: 'Universal Document Ingestor • Tariff Pipeline',
+      }),
       capturedAt: today,
       checked: true,
       trustScore: 95,
       markdownContent: md,
     };
-    const fareNote = extractedAvgFareEur ? ` (Ortalama bilet: ${extractedAvgFareEur} € algılandı)` : '';
-    const summaryTr = `${file.name} tarife tablosu Bilgi Defterine işlendi${fareNote}.`;
+    const fareNote = extractedAvgFareEur
+      ? pickLocaleText({
+          tr: ` (Ortalama bilet: ${extractedAvgFareEur} € algılandı)`,
+          en: ` (Average fare: €${extractedAvgFareEur} detected)`,
+        })
+      : '';
+    const summaryTr = pickLocaleText({
+      tr: `${file.name} tarife tablosu Bilgi Defterine işlendi${fareNote}.`,
+      en: `Tariff table ${file.name} indexed into Knowledge Vault${fareNote}.`,
+    });
     emit(100, 'done', summaryTr, 'notebook');
     return {
       jobId,
@@ -369,12 +486,22 @@ export async function ingestDroppedFileUniversal(params: {
 
   // 5. Sözleşme / Klas Sertifikası -> Kurumsal Hafıza (GBrain) + Bilgi Defteri
   if (pipeline === 'contract_class_doc') {
-    emit(60, 'processing', 'Sözleşme/sertifika Markdown biçimine çevrilip Kurumsal Kasaya işleniyor...');
+    emit(
+      60,
+      'processing',
+      pickLocaleText({
+        tr: 'Sözleşme/sertifika Markdown biçimine çevrilip Kurumsal Kasaya işleniyor...',
+        en: 'Converting contract/certificate to Markdown and archiving to Corporate Vault...',
+      })
+    );
     const md = await convertDocumentToMarkdown(file);
     try {
       await addCompanyDocumentRecord({
         docTitle: file.name.replace(/\.[^.]+$/, ''),
-        docType: 'Sözleşme / Kurumsal Belge',
+        docType: pickLocaleText({
+          tr: 'Sözleşme / Kurumsal Belge',
+          en: 'Contract / Corporate Document',
+        }),
         vesselImo: activeVessel?.imo || 'UNCONFIGURED_NO_VESSEL',
         validUntil: 'UNVERIFIED_EXPIRY',
       });
@@ -384,14 +511,20 @@ export async function ingestDroppedFileUniversal(params: {
     const doc: KnowledgeSourceDocument = {
       id: `contract-${Date.now()}`,
       title: file.name,
-      category: 'Klas & Bakım',
-      sourceOrigin: 'Evrensel Belge Yutucu • Sözleşme Kasası',
+      category: pickLocaleText({ tr: 'Klas & Bakım', en: 'Class & Maintenance' }),
+      sourceOrigin: pickLocaleText({
+        tr: 'Evrensel Belge Yutucu • Sözleşme Kasası',
+        en: 'Universal Document Ingestor • Contract Vault',
+      }),
       capturedAt: today,
       checked: true,
       trustScore: 96,
       markdownContent: md,
     };
-    const summaryTr = `${file.name} sözleşme/klas belgesi olarak tanındı → Kurumsal Hafıza ve Bilgi Defterine kaydedildi.`;
+    const summaryTr = pickLocaleText({
+      tr: `${file.name} sözleşme/klas belgesi olarak tanındı → Kurumsal Hafıza ve Bilgi Defterine kaydedildi.`,
+      en: `${file.name} classified as contract/class document → archived to Corporate Vault & Knowledge Vault.`,
+    });
     emit(100, 'done', summaryTr, 'notebook');
     return {
       jobId,
@@ -405,22 +538,47 @@ export async function ingestDroppedFileUniversal(params: {
   }
 
   // 6. PDF Manifesto veya Genel Belge -> MarkItDown -> Bilgi Defteri
-  emit(62, 'processing', 'Belge metni çıkarılıyor ve Bilgi Defteri arama dizinine ekleniyor...');
+  emit(
+    62,
+    'processing',
+    pickLocaleText({
+      tr: 'Belge metni çıkarılıyor ve Bilgi Defteri arama dizinine ekleniyor...',
+      en: 'Extracting document text and indexing into Knowledge Vault...',
+    })
+  );
   const md = await convertDocumentToMarkdown(file);
   const isManifest = pipeline === 'pdf_manifest';
   const doc: KnowledgeSourceDocument = {
     id: `doc-${Date.now()}`,
-    title: isManifest ? `Manifesto / Belge: ${file.name}` : file.name,
-    category: isManifest ? 'Liman Duyurusu' : 'Kullanıcı Belgesi',
-    sourceOrigin: isManifest ? 'Evrensel Belge Yutucu • Manifesto Hattı' : 'Yerel Belge Dönüştürücü',
+    title: isManifest
+      ? pickLocaleText({
+          tr: `Manifesto / Belge: ${file.name}`,
+          en: `Manifest / Document: ${file.name}`,
+        })
+      : file.name,
+    category: isManifest
+      ? pickLocaleText({ tr: 'Liman Duyurusu', en: 'Port Notice' })
+      : pickLocaleText({ tr: 'Kullanıcı Belgesi', en: 'User Document' }),
+    sourceOrigin: isManifest
+      ? pickLocaleText({
+          tr: 'Evrensel Belge Yutucu • Manifesto Hattı',
+          en: 'Universal Document Ingestor • Manifest Pipeline',
+        })
+      : pickLocaleText({ tr: 'Yerel Belge Dönüştürücü', en: 'Local Document Converter' }),
     capturedAt: today,
     checked: true,
     trustScore: 92,
     markdownContent: md,
   };
   const summaryTr = isManifest
-    ? `${file.name} PDF manifesto/duyuru hattında işlendi ve işaretli kaynaklara eklendi.`
-    : `${file.name} Markdown belgesine dönüştürülüp Bilgi Defterine eklendi.`;
+    ? pickLocaleText({
+        tr: `${file.name} PDF manifesto/duyuru hattında işlendi ve işaretli kaynaklara eklendi.`,
+        en: `${file.name} processed via PDF manifest/notice pipeline and added to active sources.`,
+      })
+    : pickLocaleText({
+        tr: `${file.name} Markdown belgesine dönüştürülüp Bilgi Defterine eklendi.`,
+        en: `${file.name} converted to Markdown and added to Knowledge Vault.`,
+      });
   emit(100, 'done', summaryTr, 'notebook');
   return {
     jobId,

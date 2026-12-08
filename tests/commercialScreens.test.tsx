@@ -103,10 +103,10 @@ describe('Ticari ve Strateji ekranları — sade dil, rozet, kanıt ve etkileşi
       );
       expect(findForbiddenJargon(container.textContent || '')).toEqual([]);
       expect(screen.getAllByTestId('freshness-badge').length).toBeGreaterThanOrEqual(1);
-      const proofButtons = screen.getAllByText('Hesabı göster');
+      const proofButtons = screen.getAllByText('Show calculation');
       expect(proofButtons.length).toBeGreaterThanOrEqual(1);
       fireEvent.click(proofButtons[0]);
-      expect(screen.getByText('Hesabı gizle')).toBeInTheDocument();
+      expect(screen.getByText('Hide calculation')).toBeInTheDocument();
     });
   }
 });

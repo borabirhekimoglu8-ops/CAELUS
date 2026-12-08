@@ -2,6 +2,7 @@
 name = "caelus_daemon"
 version.workspace = true
 edition.workspace = true
+publish = false
 description = "CAELUS OS Local Source-of-Truth & Deterministic Kernel Daemon (127.0.0.1:8787) — DuckDB + Cypher Property Graph + Linear Invariant Verifier + Apache Arrow IPC + SQLite WAL + Wasmtime Sandbox"
 
 [features]
@@ -11,8 +12,9 @@ debug-tools = ["dep:tracing-subscriber"]
 [dependencies]
 caelus_core = { path = "../caelus_core" }
 caelus_spark_gate = { path = "../caelus_spark_gate" }
-caelus_vault = { path = "../caelus_vault" }
+caelus_vault = { path = "../caelus_vault", features = ["core-bridge", "pq-hybrid"] }
 caelus_glb_forge = { path = "../caelus_glb_forge" }
+caelus_vessel_harvester = { path = "../caelus_vessel_harvester" }
 caelus_mcp_fleet = { path = "../caelus_mcp_fleet" }
 caelus_ingest = { path = "../caelus_ingest" }
 caelus_hybrid_db = { path = "../caelus_hybrid_db" }

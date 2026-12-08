@@ -1,5 +1,6 @@
 import { isoOfDay } from './dateUtil';
 import { seasonIndexAt } from './seasonCurve';
+import { pickLocaleText } from '../../i18n/activeLocale';
 
 /**
  * 52 haftalık nakit akışı ve işletme sermayesi şelalesi — saf, deterministik motor.
@@ -328,7 +329,9 @@ export const DEFAULT_CASH_ASSUMPTIONS = {
   monthlyPayrollEur: 38_000,
   guarantee: {
     id: 'g1',
-    labelTr: 'Liman teminat mektubu',
+    get labelTr() {
+      return pickLocaleText({ tr: 'Liman teminat mektubu', en: 'Port guarantee letter' });
+    },
     amountEur: 75_000,
     startWeek: 1,
     durationWeeks: 26,

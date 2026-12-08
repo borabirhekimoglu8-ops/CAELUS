@@ -1,4 +1,5 @@
 import { CaelusPdf, type FontLoader, type PdfTable } from './pdfKit';
+import { pickLocaleText } from '../i18n/activeLocale';
 import { formatFreshnessTr } from '../platform/freshness';
 import type { BoardTable } from '../platform/types';
 import { formatCellText } from './boardPackFormat';
@@ -39,11 +40,20 @@ function writeSection(pdf: CaelusPdf, s: PackSection, now: Date, opts?: { newPag
   if (s.summaryTr) pdf.paragraph(s.summaryTr);
   if (s.kpis.length > 0) pdf.kpis(s.kpis, Math.min(4, Math.max(2, s.kpis.length)));
   if (s.table && s.table.headersTr.length > 0) pdf.table(toPdfTable(s.table));
-  pdf.paragraph(`Veri tazeliği: ${formatFreshnessTr(s.provenance, now)} · Kaynak: ${s.provenance.sourceTr}`, {
-    size: 8.5,
-    muted: true,
-  });
-  pdf.paragraph(`Hesap dayanağı: ${basisNoteTr(s)}`, { size: 8.5, muted: true });
+  pdf.paragraph(
+    pickLocaleText({
+      tr: `Veri tazeliği: ${formatFreshnessTr(s.provenance, now)} · Kaynak: ${s.provenance.sourceTr}`,
+      en: `Data freshness: ${formatFreshnessTr(s.provenance, now)} · Source: ${s.provenance.sourceTr}`,
+    }),
+    { size: 8.5, muted: true }
+  );
+  pdf.paragraph(
+    pickLocaleText({
+      tr: `Hesap dayanağı: ${basisNoteTr(s)}`,
+      en: `Calculation basis: ${basisNoteTr(s)}`,
+    }),
+    { size: 8.5, muted: true }
+  );
 }
 
 export async function renderBoardPackPdf(
@@ -58,19 +68,39 @@ export async function renderBoardPackPdf(
     now,
   });
 
-  // Kapak
-  pdf.title('Kurul Sunumu Paketi', `${model.vesselTr} · ${model.dateLabelTr}`);
+  // Cover
+  pdf.title(
+    pickLocaleText({
+      tr: 'Kurul Sunumu Paketi',
+      en: 'Executive Board Pack',
+      el: 'Φάκελος Παρουσίασης ΔΣ',
+      fr: 'Dossier de Présentation Conseil',
+    }),
+    `${model.vesselTr} · ${model.dateLabelTr}`
+  );
   pdf.heading(model.cover.titleTr);
   pdf.paragraph(model.cover.summaryTr);
   pdf.kpis(model.cover.kpis, 2);
   pdf.keyValues(model.coverFacts);
   if (model.cover.table) pdf.table(toPdfTable(model.cover.table));
-  pdf.paragraph(`Hesap dayanağı: ${model.cover.basisTr ?? ''}`, { size: 8.5, muted: true });
+  pdf.paragraph(
+    pickLocaleText({
+      tr: `Hesap dayanağı: ${model.cover.basisTr ?? ''}`,
+      en: `Calculation basis: ${model.cover.basisTr ?? ''}`,
+    }),
+    { size: 8.5, muted: true }
+  );
   if (model.warnings.length > 0) {
-    pdf.paragraph(`Uyarı: ${model.warnings.join(' ')}`, { size: 8.5, muted: true });
+    pdf.paragraph(
+      pickLocaleText({
+        tr: `Uyarı: ${model.warnings.join(' ')}`,
+        en: `Warning: ${model.warnings.join(' ')}`,
+      }),
+      { size: 8.5, muted: true }
+    );
   }
 
-  // Bölümler
+  // Sections
   model.sections.forEach((s, i) => writeSection(pdf, s, now, { newPage: i === 0 }));
   return pdf.save();
 }

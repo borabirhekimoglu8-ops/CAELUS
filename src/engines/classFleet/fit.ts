@@ -1,4 +1,5 @@
 import type { MaritimePort } from '../../data/portsRegistry';
+import { getActiveIntlLocale, pickLocaleText } from '../../i18n/activeLocale';
 
 /**
  * Gemi–Liman uyum matrisi (saf TypeScript, deterministik).
@@ -23,10 +24,23 @@ export const FIT_THRESHOLDS = {
 export type FitVerdict = 'ok' | 'marginal' | 'incompatible' | 'unverified';
 
 export const FIT_VERDICT_LABEL_TR: Record<FitVerdict, string> = {
-  ok: 'Uyumlu',
-  marginal: 'Sınırda',
-  incompatible: 'Uyumsuz',
-  unverified: 'Gemi Özellikleri Eksik / Değerlendirilemez',
+  get ok() {
+    return pickLocaleText({ tr: 'Uyumlu', en: 'Compatible', el: 'Συμβατό', fr: 'Compatible' });
+  },
+  get marginal() {
+    return pickLocaleText({ tr: 'Sınırda', en: 'Marginal', el: 'Οριακό', fr: 'Limite' });
+  },
+  get incompatible() {
+    return pickLocaleText({ tr: 'Uyumsuz', en: 'Incompatible', el: 'Μη συμβατό', fr: 'Incompatible' });
+  },
+  get unverified() {
+    return pickLocaleText({
+      tr: 'Gemi Özellikleri Eksik / Değerlendirilemez',
+      en: 'Vessel Particulars Missing / Unverified',
+      el: 'Ελλιπή στοιχεία πλοίου / Μη επαληθευμένο',
+      fr: 'Caractéristiques navire manquantes / Non vérifié',
+    });
+  },
 };
 
 export interface FitShip {
@@ -61,22 +75,48 @@ export function classifyFit(loaMargin: number, depthMargin: number): FitVerdict 
 }
 
 const m = (n: number) =>
-  n.toLocaleString('tr-TR', { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+  n.toLocaleString(getActiveIntlLocale(), { minimumFractionDigits: 1, maximumFractionDigits: 2 });
 
 export function fitReasonTr(loaMargin: number, depthMargin: number, verdict: FitVerdict): string {
   const parts: string[] = [];
-  if (loaMargin < 0) parts.push(`Gemi limanın izin verdiği azami boydan ${m(-loaMargin)} m uzun`);
-  else if (loaMargin < FIT_THRESHOLDS.loaTightMeters) {
-    parts.push(`LOA marjı yalnızca ${m(loaMargin)} m (eşik ${FIT_THRESHOLDS.loaTightMeters} m)`);
+  if (loaMargin < 0) {
+    parts.push(
+      pickLocaleText({
+        tr: `Gemi limanın izin verdiği azami boydan ${m(-loaMargin)} m uzun`,
+        en: `Vessel exceeds port maximum LOA by ${m(-loaMargin)} m`,
+      })
+    );
+  } else if (loaMargin < FIT_THRESHOLDS.loaTightMeters) {
+    parts.push(
+      pickLocaleText({
+        tr: `LOA marjı yalnızca ${m(loaMargin)} m (eşik ${FIT_THRESHOLDS.loaTightMeters} m)`,
+        en: `LOA margin is only ${m(loaMargin)} m (threshold ${FIT_THRESHOLDS.loaTightMeters} m)`,
+      })
+    );
   }
   if (depthMargin < 0) {
-    parts.push(`derinlik emniyet payına göre ${m(-depthMargin)} m yetersiz`);
+    parts.push(
+      pickLocaleText({
+        tr: `derinlik emniyet payına göre ${m(-depthMargin)} m yetersiz`,
+        en: `depth is ${m(-depthMargin)} m short of required UKC`,
+      })
+    );
   } else if (depthMargin < FIT_THRESHOLDS.depthTightMeters) {
-    parts.push(`derinlik marjı yalnızca ${m(depthMargin)} m (eşik ${m(FIT_THRESHOLDS.depthTightMeters)} m)`);
+    parts.push(
+      pickLocaleText({
+        tr: `derinlik marjı yalnızca ${m(depthMargin)} m (eşik ${m(FIT_THRESHOLDS.depthTightMeters)} m)`,
+        en: `depth margin is only ${m(depthMargin)} m (threshold ${m(FIT_THRESHOLDS.depthTightMeters)} m)`,
+      })
+    );
   }
-  if (verdict === 'ok') return 'Boy ve derinlik marjları eşiklerin üzerinde.';
+  if (verdict === 'ok') {
+    return pickLocaleText({
+      tr: 'Boy ve derinlik marjları eşiklerin üzerinde.',
+      en: 'LOA and depth margins are above thresholds.',
+    });
+  }
   const text = parts.join('; ');
-  return text.charAt(0).toLocaleUpperCase('tr-TR') + text.slice(1) + '.';
+  return text.charAt(0).toLocaleUpperCase(getActiveIntlLocale()) + text.slice(1) + '.';
 }
 
 export function evaluatePortFit(
@@ -94,8 +134,10 @@ export function evaluatePortFit(
       loaMarginMeters: 0,
       depthMarginMeters: 0,
       verdict: 'unverified',
-      reasonTr:
-        'Gemi boyu (LOA) veya su çekimi (draft) eksik olduğundan liman uyumu değerlendirilemez.',
+      reasonTr: pickLocaleText({
+        tr: 'Gemi boyu (LOA) veya su çekimi (draft) eksik olduğundan liman uyumu değerlendirilemez.',
+        en: 'Vessel LOA or draft is missing; port compatibility cannot be evaluated.',
+      }),
     };
   }
   const loaMarginMeters = round2(port.maxLoaMeters - ship.loaMeters);
@@ -139,7 +181,7 @@ export function buildFitMatrix(
       if (ra !== rb) return ra - rb;
       const dv = VERDICT_RANK[a.verdict] - VERDICT_RANK[b.verdict];
       if (dv !== 0) return dv;
-      return a.port.name.localeCompare(b.port.name, 'tr-TR');
+      return a.port.name.localeCompare(b.port.name, getActiveIntlLocale());
     });
 }
 

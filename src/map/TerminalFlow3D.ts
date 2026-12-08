@@ -1,5 +1,6 @@
 import { PolygonLayer, TripsLayer } from './mapLayerDescriptor';
 import type { GlobalPort } from '../contracts';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 export interface TerminalFlowInput {
   port: GlobalPort;
@@ -114,10 +115,19 @@ export function evaluateTerminalBoardingFlow3D(
 
   const advisoryTr =
     bottleneckStage === 'passport_booths'
-      ? `Darboğaz: Pasaport Gişeleri (${passengerPassportMinutes} dk) — Ek biyometrik gişe açılması önerilir.`
+      ? pickLocaleText({
+          tr: `Darboğaz: Pasaport Gişeleri (${passengerPassportMinutes} dk) — Ek biyometrik gişe açılması önerilir.`,
+          en: `Bottleneck: Passport Control Booths (${passengerPassportMinutes} min) — Opening additional biometric lanes is advised.`,
+        })
       : bottleneckStage === 'vessel_ramp'
-        ? `Darboğaz: Gemi Rampa Geçişi (${carBoardingMinutes} dk) — Ağır vasıta ve binek şeritlerini ayırın.`
-        : `Terminal akışı dengeli: Tahmini toplam liman dönüş süresi ${totalTurnaroundMinutes} dk.`;
+        ? pickLocaleText({
+            tr: `Darboğaz: Gemi Rampa Geçişi (${carBoardingMinutes} dk) — Ağır vasıta ve binek şeritlerini ayırın.`,
+            en: `Bottleneck: Vessel Ramp Transit (${carBoardingMinutes} min) — Separate heavy commercial and passenger car lanes.`,
+          })
+        : pickLocaleText({
+            tr: `Terminal akışı dengeli: Tahmini toplam liman dönüş süresi ${totalTurnaroundMinutes} dk.`,
+            en: `Balanced terminal flow: Estimated total port turnaround ${totalTurnaroundMinutes} min.`,
+          });
 
   return {
     carBoardingMinutes,

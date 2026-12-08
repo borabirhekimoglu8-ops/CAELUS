@@ -1,0 +1,229 @@
+{
+  "catalog_id": "caelus-v7-live-maritime-3d-law-agencies-2026.12",
+  "license_policy": "deny.toml strict (MIT, Apache-2.0, BSD, ISC, CC0, Zlib, Public Government Open Data; 0 GPL/LGPL/AGPL, 0 geo-restricted core deps)",
+  "compliance_policy": "Respect robots.txt and official APIs; NEVER bypass CAPTCHA, Cloudflare Turnstile, WAF, or paywalls.",
+  "categories": {
+    "live_weather_and_ais": [
+      {
+        "id": "open-meteo-weather",
+        "name": "Open-Meteo Weather Forecast API",
+        "url": "https://api.open-meteo.com/v1/forecast",
+        "auth_required": false,
+        "spdx_license": "CC-BY-4.0 (API data)",
+        "deny_toml_compliant": true,
+        "caelus_role": "Real-time wind knots, direction, air temperature, visibility for any selected UN/LOCODE port coordinates via same-origin /api/v1/weather"
+      },
+      {
+        "id": "open-meteo-marine",
+        "name": "Open-Meteo Marine API",
+        "url": "https://marine-api.open-meteo.com/v1/marine",
+        "auth_required": false,
+        "spdx_license": "CC-BY-4.0 (API data)",
+        "deny_toml_compliant": true,
+        "caelus_role": "Real-time significant wave height (Hs), swell period, sea surface temp, ocean current velocity for ports & 8 global straits"
+      },
+      {
+        "id": "digitraffic-marine-ais",
+        "name": "Fintraffic Digitraffic Marine Open AIS API",
+        "url": "https://meri.digitraffic.fi/api/ais/v1/locations",
+        "vessels_url": "https://meri.digitraffic.fi/api/ais/v1/vessels",
+        "port_calls_url": "https://meri.digitraffic.fi/api/port-call/v1/port-calls",
+        "auth_required": false,
+        "spdx_license": "CC-BY-4.0",
+        "deny_toml_compliant": true,
+        "caelus_role": "Live Class-A AIS vessel positions, IMO/MMSI metadata, SOG/COG/heading, and port calls without API key"
+      },
+      {
+        "id": "aisstream-ws",
+        "name": "AISStream.io Global Live WebSocket",
+        "url": "wss://stream.aisstream.io/v0/stream",
+        "auth_required": true,
+        "env_key": "AISSTREAM_API_KEY",
+        "deny_toml_compliant": true,
+        "caelus_role": "Global real-time AIS stream (Turkish Straits, Mediterranean, Suez, worldwide) when AISSTREAM_API_KEY is configured"
+      },
+      {
+        "id": "barentswatch-ais",
+        "name": "BarentsWatch Norwegian Coastal AIS API",
+        "url": "https://live.ais.barentswatch.no/v1/latest/combined",
+        "auth_required": true,
+        "env_key": "BARENTSWATCH_CLIENT_ID",
+        "deny_toml_compliant": true,
+        "caelus_role": "High-frequency Nordic/North Sea official live AIS feed when configured"
+      }
+    ],
+    "vessel_harvester_and_3d_reconstruction": [
+      {
+        "id": "microsoft-trellis-2",
+        "name": "Microsoft TRELLIS / TRELLIS.2 (Structured Latents & O-Voxel)",
+        "url": "https://github.com/microsoft/TRELLIS",
+        "spdx_license": "MIT",
+        "deny_toml_compliant": true,
+        "maturity": "production_ready_gpu_sidecar",
+        "pbr_channels": [
+          "BaseColor",
+          "Roughness",
+          "Metallic",
+          "Opacity"
+        ],
+        "output_formats": [
+          "GLB",
+          "OBJ",
+          "PLY"
+        ],
+        "caelus_role": "PRIMARY Tier-2 1-to-1 photorealistic Image-to-3D & Multi-View-to-3D vessel mesh + PBR texture generator (100% MIT, zero geo-restrictions)"
+      },
+      {
+        "id": "tencent-hunyuan3d-warning",
+        "name": "Tencent Hunyuan3D 2.0 / 2.1 (DO NOT BUNDLE IN CORE)",
+        "url": "https://github.com/Tencent/Hunyuan3D-2",
+        "spdx_license": "Custom Tencent Community License (EXCLUDES EU, UK, South Korea)",
+        "deny_toml_compliant": false,
+        "maturity": "license_restricted_byo_only",
+        "caelus_role": "FORBIDDEN as bundled dependency due to EU/UK/KR geographic exclusion; only allowed if user explicitly points external BYO endpoint"
+      },
+      {
+        "id": "wikidata-imo-sparql",
+        "name": "Wikidata SPARQL Vessel Registry (Property P458 = IMO Number)",
+        "url": "https://query.wikidata.org/sparql",
+        "auth_required": false,
+        "spdx_license": "CC0-1.0",
+        "deny_toml_compliant": true,
+        "caelus_role": "Keyless live resolution of IMO -> vessel name, MMSI (P587), call sign (P2317), LOA (P2043), beam (P2261), draft (P2262), flag, builder, Wikimedia photo (P18)"
+      },
+      {
+        "id": "wikimedia-commons-mediawiki",
+        "name": "Wikimedia Commons MediaWiki JSON API",
+        "url": "https://commons.wikimedia.org/w/api.php",
+        "auth_required": false,
+        "spdx_license": "CC-BY-SA / CC-BY / CC0 (per-image metadata)",
+        "deny_toml_compliant": true,
+        "caelus_role": "Multi-angle real shipspotter vessel photographs (port, starboard, bow, stern, aerial) by IMO number & ship name"
+      },
+      {
+        "id": "marinetraffic-official-api",
+        "name": "MarineTraffic Official API (VD01/VD02/PS07/Photos)",
+        "url": "https://services.marinetraffic.com/api/",
+        "auth_required": true,
+        "env_key": "MARINETRAFFIC_API_KEY",
+        "deny_toml_compliant": true,
+        "caelus_role": "Official vessel particulars, live position & verified ship photo integration when MARINETRAFFIC_API_KEY is supplied (zero CAPTCHA bypass)"
+      },
+      {
+        "id": "vesselfinder-official-api",
+        "name": "VesselFinder Official API",
+        "url": "https://api.vesselfinder.com/",
+        "auth_required": true,
+        "env_key": "VESSELFINDER_API_KEY",
+        "deny_toml_compliant": true,
+        "caelus_role": "Official AIS/particulars/photo cross-match when VESSELFINDER_API_KEY is supplied (zero WAF bypass)"
+      }
+    ],
+    "country_maritime_regulations": [
+      {
+        "id": "us-ecfr-api",
+        "name": "US Electronic Code of Federal Regulations (eCFR) REST API",
+        "jurisdiction": "US",
+        "url": "https://www.ecfr.gov/api/versioner/v1",
+        "search_url": "https://www.ecfr.gov/api/search/v1/results",
+        "auth_required": false,
+        "spdx_license": "Public Domain (US Gov)",
+        "deny_toml_compliant": true,
+        "caelus_role": "Live Title 33 (Navigation & Navigable Waters) & Title 46 (Shipping / USCG) rules for US ports"
+      },
+      {
+        "id": "uk-legislation-api",
+        "name": "UK National Archives Legislation API",
+        "jurisdiction": "GB",
+        "url": "https://www.legislation.gov.uk/all/data.feed",
+        "auth_required": false,
+        "spdx_license": "Open Government Licence v3.0",
+        "deny_toml_compliant": true,
+        "caelus_role": "Live UK Merchant Shipping Acts & MCA Statutory Instruments for GB ports"
+      },
+      {
+        "id": "eu-eurlex-cellar-sparql",
+        "name": "EUR-Lex CELLAR Semantic SPARQL Endpoint (All 27 EU Member States)",
+        "jurisdiction": "EU (GR, NL, DE, FR, IT, ES, BE, PT, MT, CY, HR, BG, RO, SE, FI, DK, PL, IE, ...)",
+        "url": "https://publications.europa.eu/webapi/rdf/sparql",
+        "auth_required": false,
+        "spdx_license": "CC-BY-4.0 (EU Publications Office)",
+        "deny_toml_compliant": true,
+        "caelus_role": "Live EU ETS Maritime (2023/957), FuelEU Maritime (2023/1805), PSC (2009/16/EC), EMSWe (2019/1239), EU 1177/2010 for all EU ports"
+      },
+      {
+        "id": "tr-maritime-authorities",
+        "name": "Türkiye Resmi Denizcilik Mevzuat ve Otorite Kaynakları",
+        "jurisdiction": "TR",
+        "urls": [
+          "https://denizcilik.uab.gov.tr",
+          "https://acente.uab.gov.tr",
+          "https://www.kiyiemniyeti.gov.tr",
+          "https://www.mevzuat.gov.tr",
+          "https://www.resmigazete.gov.tr",
+          "https://www.denizticaretodasi.org.tr"
+        ],
+        "auth_required": false,
+        "spdx_license": "Official Public Government Sources",
+        "deny_toml_compliant": true,
+        "caelus_role": "618 Sayılı Limanlar Kanunu, 815 Sayılı Kabotaj Kanunu, 4922 Sayılı Kanun, Türk Boğazları Deniz Trafik Düzeni Yönetmeliği, Limanlar & Gemi Acenteleri Yönetmelikleri"
+      }
+    ],
+    "regional_ship_agency_registries": [
+      {
+        "id": "gleif-lei-api-v1",
+        "name": "GLEIF Global Legal Entity Identifier (ISO 17442) Official API v1",
+        "url": "https://api.gleif.org/api/v1/lei-records",
+        "auth_required": false,
+        "spdx_license": "CC0-1.0",
+        "deny_toml_compliant": true,
+        "caelus_role": "Official worldwide corporate registry returning legal name, LEI, national trade registry ID (MERSIS/Companies House/GEMI/KvK), founding/registration date, status, headquarters & parent-child ownership"
+      },
+      {
+        "id": "osm-overpass-maritime",
+        "name": "OpenStreetMap Overpass API (Port-Radius Physical Agencies)",
+        "url": "https://overpass-api.de/api/interpreter",
+        "auth_required": false,
+        "spdx_license": "ODbL-1.0 (Map/POI data)",
+        "deny_toml_compliant": true,
+        "caelus_role": "Live 25 km radius discovery of physically registered shipping agents, shipbrokers, customs brokers, chandlers & surveyors around exact selected port (lat, lon)"
+      },
+      {
+        "id": "tr-gabs-dto-vdad",
+        "name": "Türkiye Ulusal Acente Sicilleri (UAB GABS, İMEAK DTO, Mersin DTO, VDAD)",
+        "urls": [
+          "https://acente.uab.gov.tr",
+          "https://www.denizticaretodasi.org.tr",
+          "https://www.mdto.org.tr",
+          "https://www.vdad.org.tr"
+        ],
+        "auth_required": false,
+        "deny_toml_compliant": true,
+        "caelus_role": "Official Turkish national ship agency authorization & chamber registry coverage beyond FONASBA"
+      },
+      {
+        "id": "uk-companies-house-and-national-chambers",
+        "name": "National Corporate & Shipping Chambers (Companies House, GEMI, KvK, MPA, FMC, BIMCO, ICS, FONASBA)",
+        "urls": [
+          "https://api.company-information.service.gov.uk",
+          "https://www.nee.gr",
+          "https://www.mpa.gov.sg",
+          "https://www.bimco.org",
+          "https://www.fonasba.com"
+        ],
+        "deny_toml_compliant": true,
+        "caelus_role": "Multi-registry accreditation & historical verification across national chambers plus FONASBA"
+      },
+      {
+        "id": "wikidata-wikipedia-company-history",
+        "name": "Wikidata SPARQL + Wikipedia REST Corporate History Enrichment",
+        "url": "https://query.wikidata.org/sparql",
+        "rest_url": "https://en.wikipedia.org/api/rest_v1/page/summary/",
+        "auth_required": false,
+        "spdx_license": "CC0-1.0 / CC-BY-SA-4.0",
+        "deny_toml_compliant": true,
+        "caelus_role": "Enriches discovered regional agencies with founding year, historical timeline, parent group & operational activity history"
+      }
+    ]
+  }
+}

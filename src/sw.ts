@@ -102,7 +102,7 @@ swSelf.addEventListener('fetch', (event) => {
       const res = await networkFetch;
       if (res) return res;
       return new Response(
-        JSON.stringify({ offline: true, message: 'CAELUS yerel çevrimdışı önbellek aktif.' }),
+        JSON.stringify({ offline: true, message: 'CAELUS local offline cache active.' }),
         { status: 503, headers: { 'Content-Type': 'application/json; charset=utf-8' } }
       );
     })

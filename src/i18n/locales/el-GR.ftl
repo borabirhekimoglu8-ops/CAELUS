@@ -81,7 +81,7 @@ rail-domain-fleet = Στόλος & Επισκόπηση 360°
 rail-domain-ports-authorities = Λιμένες & Αρχές
 rail-domain-manifests-commercial = Δηλωτικά & Εμπορικά
 rail-domain-executive-finance = Διοίκηση & Οικονομικά
-rail-domain-local-vault = Τοπικό Αρχείο & Βοηθός
+rail-domain-local-vault = Τοπικό Αρχείο & Πυρήνας CAELUS
 
 # --- Role Profiles (M47) ---
 role-group-aria = Επιχειρησιακό Προφίλ Ρόλου
@@ -102,7 +102,7 @@ slot-manifests-title = Δηλωτικά, Επιβάτες και Εμπορικ�
 slot-manifests-subtitle = Άνεση επιβατών, πληρότητα, επιβίβαση και απόδοση ναύλων ενεργού πλου
 slot-executive-title = Διοίκηση, Οικονομικά και Βιωσιμότητα Στόλου
 slot-executive-subtitle = Εξυπηρέτηση δανείου, ρευστότητα 90 ημερών, αποκλίσεις CSV, γράφημα ευαισθησίας και σύγκριση A/B
-slot-vault-title = Εταιρική Μνήμη, Τοπικό Αρχείο και Βοηθός
+slot-vault-title = Εταιρική Μνήμη, Τοπικό Αρχείο & Πυρήνας CAELUS
 
 # --- Provenance Popover ---
 prov-dialog-aria = Επαλήθευση Πηγής και Γενεαλογία Δεδομένων

@@ -107,10 +107,10 @@ describe('CARBON GATE 1 — SingleWebGLContext (WebGLRenderer === 1), ContextLos
     );
 
     expect(screen.getByTestId('carbon-56px-rail')).toBeInTheDocument();
-    expect(screen.getByText('Gemi Seçin (IMO Sicilli)')).toBeInTheDocument();
+    expect(screen.getByText('Select Vessel (IMO Registry)')).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getByTestId('local-sync-status-badge').textContent).toContain(
-        'Yerel Servis Bekleniyor'
+        'Awaiting Local Service'
       );
     });
     expect(findForbiddenJargon(container.textContent || '')).toEqual([]);

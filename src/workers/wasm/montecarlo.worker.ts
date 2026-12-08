@@ -15,6 +15,7 @@
  */
 import { createSeededRng } from '../../domain/math/prng';
 import { mean, percentileSorted, roundTo, stdDev } from '../../domain/math/stats';
+import { pickLocaleText } from '../../i18n/activeLocale';
 import { installWorkerRpc } from './worker-rpc';
 
 export interface MonteCarloInput {
@@ -78,11 +79,15 @@ function validate(input: MonteCarloInput): void {
   const errs: string[] = [];
   const pos = (k: keyof MonteCarloInput) => {
     const v = input[k] as number;
-    if (!(typeof v === 'number' && Number.isFinite(v) && v > 0)) errs.push(`${String(k)} > 0 olmalı`);
+    if (!(typeof v === 'number' && Number.isFinite(v) && v > 0)) {
+      errs.push(pickLocaleText({ tr: `${String(k)} > 0 olmalı`, en: `${String(k)} must be > 0` }));
+    }
   };
   const nonneg = (k: keyof MonteCarloInput) => {
     const v = input[k] as number;
-    if (!(typeof v === 'number' && Number.isFinite(v) && v >= 0)) errs.push(`${String(k)} ≥ 0 olmalı`);
+    if (!(typeof v === 'number' && Number.isFinite(v) && v >= 0)) {
+      errs.push(pickLocaleText({ tr: `${String(k)} ≥ 0 olmalı`, en: `${String(k)} must be >= 0` }));
+    }
   };
   pos('horizonDays');
   nonneg('roundTripsPerDay');
@@ -98,13 +103,28 @@ function validate(input: MonteCarloInput): void {
   nonneg('fxAnnualVolatility');
   nonneg('fixedCostEurPerDay');
   nonneg('portCostEurPerRoundTrip');
-  if (!(input.loadFactorMean > 0 && input.loadFactorMean < 1)) errs.push('loadFactorMean (0,1) aralığında olmalı');
-  if (!(input.localCostShare >= 0 && input.localCostShare <= 1)) errs.push('localCostShare [0,1] aralığında olmalı');
+  if (!(input.loadFactorMean > 0 && input.loadFactorMean < 1)) {
+    errs.push(pickLocaleText({ tr: 'loadFactorMean (0,1) aralığında olmalı', en: 'loadFactorMean must be in (0, 1)' }));
+  }
+  if (!(input.localCostShare >= 0 && input.localCostShare <= 1)) {
+    errs.push(pickLocaleText({ tr: 'localCostShare [0,1] aralığında olmalı', en: 'localCostShare must be in [0, 1]' }));
+  }
   const sc = input.scenarios ?? 10_000;
-  if (!Number.isInteger(sc) || sc < 100 || sc > 1_000_000) errs.push('scenarios 100..1.000.000 tam sayı olmalı');
+  if (!Number.isInteger(sc) || sc < 100 || sc > 1_000_000) {
+    errs.push(pickLocaleText({ tr: 'scenarios 100..1.000.000 tam sayı olmalı', en: 'scenarios must be an integer in 100..1,000,000' }));
+  }
   const cc = input.carConfidence ?? 0.95;
-  if (!(cc > 0.5 && cc < 1)) errs.push('carConfidence (0,5 ; 1) aralığında olmalı');
-  if (errs.length) throw new RangeError(`Monte Carlo girdi hatası: ${errs.join('; ')}`);
+  if (!(cc > 0.5 && cc < 1)) {
+    errs.push(pickLocaleText({ tr: 'carConfidence (0,5 ; 1) aralığında olmalı', en: 'carConfidence must be in (0.5, 1)' }));
+  }
+  if (errs.length) {
+    throw new RangeError(
+      pickLocaleText({
+        tr: `Monte Carlo girdi hatası: ${errs.join('; ')}`,
+        en: `Monte Carlo input error: ${errs.join('; ')}`,
+      })
+    );
+  }
 }
 
 export function runMonteCarloRisk(input: MonteCarloInput): MonteCarloResult {

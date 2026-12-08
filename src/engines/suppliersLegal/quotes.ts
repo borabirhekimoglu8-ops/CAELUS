@@ -4,6 +4,7 @@
  * kasa boşken sabit uydurma firma veya teklif üretilmez (`[]`).
  */
 import { localEntityRegistry } from '../../data/localEntityRegistry';
+import { pickLocaleText } from '../../i18n/activeLocale';
 
 export type SupplierCategoryId =
   | 'bunkering'
@@ -16,18 +17,58 @@ export type SupplierCategoryId =
   | 'spares';
 
 export const SUPPLIER_CATEGORIES: readonly { id: SupplierCategoryId; labelTr: string }[] = [
-  { id: 'bunkering', labelTr: 'Yakıt / Bunkering' },
-  { id: 'towage', labelTr: 'Römorkör' },
-  { id: 'mooring', labelTr: 'Palamar' },
-  { id: 'provisions', labelTr: 'İkmal / Provizyon' },
-  { id: 'agency', labelTr: 'Liman Acentesi' },
-  { id: 'class_survey', labelTr: 'Klas Sörveyi' },
-  { id: 'shipyard', labelTr: 'Tersane / Havuz' },
-  { id: 'spares', labelTr: 'Yedek Parça' },
+  {
+    id: 'bunkering',
+    get labelTr() {
+      return pickLocaleText({ tr: 'Yakıt / Bunkering', en: 'Fuel / Bunkering' });
+    },
+  },
+  {
+    id: 'towage',
+    get labelTr() {
+      return pickLocaleText({ tr: 'Römorkör', en: 'Towage' });
+    },
+  },
+  {
+    id: 'mooring',
+    get labelTr() {
+      return pickLocaleText({ tr: 'Palamar', en: 'Mooring' });
+    },
+  },
+  {
+    id: 'provisions',
+    get labelTr() {
+      return pickLocaleText({ tr: 'İkmal / Provizyon', en: 'Stores / Provisions' });
+    },
+  },
+  {
+    id: 'agency',
+    get labelTr() {
+      return pickLocaleText({ tr: 'Liman Acentesi', en: 'Port Agency' });
+    },
+  },
+  {
+    id: 'class_survey',
+    get labelTr() {
+      return pickLocaleText({ tr: 'Klas Sörveyi', en: 'Class Survey' });
+    },
+  },
+  {
+    id: 'shipyard',
+    get labelTr() {
+      return pickLocaleText({ tr: 'Tersane / Havuz', en: 'Shipyard / Dry-Dock' });
+    },
+  },
+  {
+    id: 'spares',
+    get labelTr() {
+      return pickLocaleText({ tr: 'Yedek Parça', en: 'Spare Parts' });
+    },
+  },
 ];
 
 export const SUPPLIER_SAMPLE_NOTE_TR =
-  'Yerel kasa (USER_VAULT) tedarikçi teklif ve performans karnesi motoru.';
+  'Local vault (USER_VAULT) supplier quote comparison and performance scorecard engine.';
 
 export interface QuoteInput {
   id: string;
@@ -173,9 +214,15 @@ export function compareSupplierQuotes(params: {
 export type ScorecardStatus = 'strong' | 'watch' | 'risky';
 
 export const SCORECARD_LABEL_TR: Record<ScorecardStatus, string> = {
-  strong: 'Güçlü',
-  watch: 'İzlemede',
-  risky: 'Riskli',
+  get strong() {
+    return pickLocaleText({ tr: 'Güçlü', en: 'Strong' });
+  },
+  get watch() {
+    return pickLocaleText({ tr: 'İzlemede', en: 'Watch' });
+  },
+  get risky() {
+    return pickLocaleText({ tr: 'Riskli', en: 'At Risk' });
+  },
 };
 
 export interface SupplierPerformanceInput {

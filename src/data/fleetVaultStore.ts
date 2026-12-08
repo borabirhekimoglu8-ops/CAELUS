@@ -509,7 +509,8 @@ function createFleetVaultStore() {
     if (
       isRealBrowser &&
       daemonBase === 'http://127.0.0.1:8787' &&
-      !carbonDaemonStore.getState().connected
+      (!carbonDaemonStore.getState().connected ||
+        Object.keys(resolveDaemonAuthHeaders()).length === 0)
     ) {
       return { online: false, companiesSynced: 0, vesselsSynced: 0 };
     }

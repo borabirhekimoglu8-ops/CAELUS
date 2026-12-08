@@ -1,5 +1,5 @@
 import React, { useId, useMemo, useState } from 'react';
-import { useI18n } from '../../i18n';
+import { pickLocaleText, useI18n } from '../../i18n';
 import { useCaelus } from '../../platform/CaelusContext';
 import { modelProvenance } from '../../platform/freshness';
 import {
@@ -11,7 +11,6 @@ import {
   ScreenRoot,
   Section,
   Segmented,
-  fmtNum,
 } from '../../ui/primitives';
 import { evaluateClassAndMaintenanceCosts } from '../../commercial/salesAndClassMaintenance';
 import {
@@ -24,17 +23,19 @@ import {
   type IacsScope,
 } from '../../engines/classFleet/iacs';
 import { IACS_PROVENANCE, iacsMemberEvidence } from './shared';
-
-const SCOPE_OPTIONS: readonly { value: IacsScope; labelTr: string }[] = [
-  { value: 'current', labelTr: `Güncel üyeler (${IACS_CURRENT_MEMBERS.length})` },
-  { value: 'former', labelTr: `Eski üye (${IACS_FORMER_MEMBERS.length})` },
-  { value: 'all', labelTr: 'Tümü' },
-];
+import {
+  fmtLocaleInt,
+  fmtLocaleNum,
+  localizeClassSociety,
+  localizeIacsMember,
+} from '../screenLocale';
 
 function MemberDetail({ member }: { member: IacsMember }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const ctx = useCaelus();
   const profile = iacsFeeProfile(member);
+  const loc = localizeIacsMember(member, locale);
+  const societyLoc = profile ? localizeClassSociety(profile.id, locale) : null;
   const costs = profile
     ? evaluateClassAndMaintenanceCosts({
         vessel: ctx.vessel,
@@ -42,100 +43,212 @@ function MemberDetail({ member }: { member: IacsMember }) {
         scenario: 'baseline',
       })
     : null;
+  const formattedSurveyFee = costs ? `${fmtLocaleInt(costs.annualClassSurveyEur, locale)} €` : '—';
+  const baselineSuffix = ctx.vessel
+    ? pickLocaleText(
+        {
+          tr: ` (${ctx.vessel.name}, Baz plan)`,
+          en: ` (${ctx.vessel.name}, Baseline plan)`,
+        },
+        locale
+      )
+    : pickLocaleText(
+        {
+          tr: ' (varsayılan İDO EGE sınıfı, Baz plan)',
+          en: ' (default IDO EGE class, Baseline plan)',
+        },
+        locale
+      );
+
   return (
     <div className="cx-stack-sm" data-testid="iacs-detail" aria-live="polite">
       <div className="cx-between">
         <strong style={{ overflowWrap: 'anywhere' }}>
-          {member.abbr} — {member.nameEn}
+          {member.abbr} — {loc.name}
         </strong>
-        <Pill tone={member.status === 'member' ? 'ok' : 'warn'}>{member.statusTr}</Pill>
+        <Pill tone={member.status === 'member' ? 'ok' : 'warn'}>{loc.status}</Pill>
       </div>
-      <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'minmax(0,38%) minmax(0,1fr)', gap: '4px 10px' }}>
+      <dl
+        style={{
+          margin: 0,
+          display: 'grid',
+          gridTemplateColumns: 'minmax(0,38%) minmax(0,1fr)',
+          gap: '4px 10px',
+        }}
+      >
         <dt className="cx-muted">{t('screens.iacs.hq')}</dt>
         <dd style={{ margin: 0 }}>
-          {member.headquartersCity}, {member.countryTr}
+          {`${loc.city}, ${loc.country}`}
         </dd>
         <dt className="cx-muted">{t('screens.iacs.founded')}</dt>
         <dd style={{ margin: 0 }} className="cx-num">
           {member.foundedYear}
         </dd>
         <dt className="cx-muted">{t('screens.iacs.status')}</dt>
-        <dd style={{ margin: 0 }}>{member.statusNoteTr}</dd>
+        <dd style={{ margin: 0 }}>{loc.statusNote}</dd>
       </dl>
-      {profile && costs ? (
+      {profile && costs && societyLoc ? (
         <div className="cx-stack-sm" data-testid="iacs-fee-profile">
           <Pill tone="info">{t('screens.iacs.inCaelusFeeTable')}</Pill>
-          <dl style={{ margin: 0, display: 'grid', gridTemplateColumns: 'minmax(0,38%) minmax(0,1fr)', gap: '4px 10px' }}>
+          <dl
+            style={{
+              margin: 0,
+              display: 'grid',
+              gridTemplateColumns: 'minmax(0,38%) minmax(0,1fr)',
+              gap: '4px 10px',
+            }}
+          >
             <dt className="cx-muted">{t('screens.iacs.feeFactor')}</dt>
             <dd style={{ margin: 0 }} className="cx-num">
-              {fmtNum(profile.feeFactor, 2)} {t('screens.iacs.baseNote')}
+              {`${fmtLocaleNum(profile.feeFactor, 2, locale)} ${t('screens.iacs.baseNote')}`}
             </dd>
             <dt className="cx-muted">{t('screens.iacs.annualFee')}</dt>
             <dd style={{ margin: 0 }} className="cx-num">
-              {costs.annualClassSurveyEur.toLocaleString('tr-TR')} €
-              {ctx.vessel ? ` (${ctx.vessel.name}, Baz plan)` : ' (varsayılan İDO EGE sınıfı, Baz plan)'}
+              {`${formattedSurveyFee}${baselineSuffix}`}
             </dd>
             <dt className="cx-muted">{t('screens.iacs.hscHull')}</dt>
-            <dd style={{ margin: 0 }}>{profile.hscBottomInspectionCycle}</dd>
+            <dd style={{ margin: 0 }}>{societyLoc.hscCycle}</dd>
             <dt className="cx-muted">{t('screens.iacs.drydockInterval')}</dt>
-            <dd style={{ margin: 0 }}>{profile.dryDockIntervalTr}</dd>
+            <dd style={{ margin: 0 }}>{societyLoc.dryDock}</dd>
             <dt className="cx-muted">{t('screens.iacs.waterjetNote')}</dt>
-            <dd style={{ margin: 0 }}>{profile.waterjetRuleNoteTr}</dd>
+            <dd style={{ margin: 0 }}>{societyLoc.waterjet}</dd>
           </dl>
           <FreshnessBadge
-            provenance={modelProvenance('CAELUS klas ücret tablosu', ctx.now(), 80)}
+            provenance={modelProvenance(
+              pickLocaleText(
+                { tr: 'CAELUS klas ücret tablosu', en: 'CAELUS class fee table' },
+                locale
+              ),
+              ctx.now(),
+              80
+            )}
             evidence={{
-              titleTr: `${member.abbr} — ücret katsayısı`,
-              formulaTr:
-                'Yıllık klas sörvey ücreti = 18.500 € × boyut ölçeği × ücret katsayısı × senaryo çarpanı',
+              titleTr: pickLocaleText(
+                { tr: `${member.abbr} — ücret katsayısı`, en: `${member.abbr} — fee multiplier` },
+                locale
+              ),
+              formulaTr: pickLocaleText(
+                {
+                  tr: 'Yıllık klas sörvey ücreti = 18.500 € × boyut ölçeği × ücret katsayısı × senaryo çarpanı',
+                  en: 'Annual class survey fee = 18,500 € × size scale × fee factor × scenario multiplier',
+                },
+                locale
+              ),
               inputs: [
-                { labelTr: 'Ücret katsayısı', value: fmtNum(profile.feeFactor, 2) },
-                { labelTr: 'Senaryo', value: 'Baz (1,00)' },
+                {
+                  labelTr: pickLocaleText({ tr: 'Ücret katsayısı', en: 'Fee factor' }, locale),
+                  value: fmtLocaleNum(profile.feeFactor, 2, locale),
+                },
+                {
+                  labelTr: pickLocaleText({ tr: 'Senaryo', en: 'Scenario' }, locale),
+                  value: pickLocaleText({ tr: 'Baz (1,00)', en: 'Baseline (1.00)' }, locale),
+                },
               ],
-              resultLabelTr: 'Yıllık klas sörvey ücreti',
-              resultValue: `${costs.annualClassSurveyEur.toLocaleString('tr-TR')} €`,
-              basisTr: 'CAELUS klas ücret katsayısı tablosu (referans); gerçek teklifle değiştirin.',
+              resultLabelTr: pickLocaleText(
+                { tr: 'Yıllık klas sörvey ücreti', en: 'Annual class survey fee' },
+                locale
+              ),
+              resultValue: formattedSurveyFee,
+              basisTr: pickLocaleText(
+                {
+                  tr: 'CAELUS klas ücret katsayısı tablosu (referans); gerçek teklifle değiştirin.',
+                  en: 'CAELUS class fee multiplier table (reference); replace with official class quotations.',
+                },
+                locale
+              ),
             }}
           />
         </div>
       ) : (
         <Note>{t('screens.iacs.noFeeRecord')}</Note>
       )}
-      <Note>{t('screens.iacs.sources')} {member.sourcesTr.join(' · ')}</Note>
+      <Note>{`${t('screens.iacs.sources')} ${loc.sources.join(' · ')}`}</Note>
     </div>
   );
 }
 
 export const IacsScreen: React.FC = () => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [query, setQuery] = useState('');
   const [scope, setScope] = useState<IacsScope>('current');
   const [selectedId, setSelectedId] = useState<string>('TL');
   const searchId = useId();
 
-  const rows = useMemo(() => filterIacsMembers(IACS_MEMBERS, query, scope), [query, scope]);
+  const scopeOptions: readonly { value: IacsScope; labelTr: string }[] = [
+    {
+      value: 'current',
+      labelTr: pickLocaleText(
+        {
+          tr: `Güncel üyeler (${IACS_CURRENT_MEMBERS.length})`,
+          en: `Current members (${IACS_CURRENT_MEMBERS.length})`,
+        },
+        locale
+      ),
+    },
+    {
+      value: 'former',
+      labelTr: pickLocaleText(
+        {
+          tr: `Eski üye (${IACS_FORMER_MEMBERS.length})`,
+          en: `Former member (${IACS_FORMER_MEMBERS.length})`,
+        },
+        locale
+      ),
+    },
+    {
+      value: 'all',
+      labelTr: pickLocaleText({ tr: 'Tümü', en: 'All', el: 'Όλα', fr: 'Tous' }, locale),
+    },
+  ];
+
+  const rows = useMemo(() => {
+    const q = query.trim();
+    if (!q) return filterIacsMembers(IACS_MEMBERS, '', scope);
+    // Match both engine fields and localized country/city labels
+    const baseFiltered = filterIacsMembers(IACS_MEMBERS, '', scope);
+    const qNorm = q.toLowerCase();
+    return baseFiltered.filter((m) => {
+      if (filterIacsMembers([m], q, scope).length > 0) return true;
+      const loc = localizeIacsMember(m, locale);
+      return `${m.abbr} ${loc.name} ${loc.city} ${loc.country} ${m.countryCode}`
+        .toLowerCase()
+        .includes(qNorm);
+    });
+  }, [query, scope, locale]);
+
   const selected = IACS_MEMBERS.find((m) => m.id === selectedId) ?? IACS_MEMBERS[0];
 
   return (
     <ScreenRoot testId="screen-iacs">
       <Section
         title={t('screens.iacs.title')}
-        subtitle="Uluslararası Klas Kuruluşları Birliği'nin (IACS) güncel üyeleri"
+        subtitle={pickLocaleText(
+          {
+            tr: "Uluslararası Klas Kuruluşları Birliği'nin (IACS) güncel üyeleri",
+            en: 'Current members of the International Association of Classification Societies (IACS)',
+          },
+          locale
+        )}
       >
         <Kpis
           testId="iacs-kpis"
           items={[
-            { labelTr: 'Güncel üye', value: String(IACS_CURRENT_MEMBERS.length), sub: 'IACS' },
             {
-              labelTr: 'Ücret tablosunda',
+              labelTr: pickLocaleText({ tr: 'Güncel üye', en: 'Current members' }, locale),
+              value: String(IACS_CURRENT_MEMBERS.length),
+              sub: 'IACS',
+            },
+            {
+              labelTr: pickLocaleText({ tr: 'Ücret tablosunda', en: 'In fee table' }, locale),
               value: String(IACS_MEMBERS.filter((m) => m.caelusSocietyId).length),
-              sub: 'CAELUS karşılaştırması',
+              sub: pickLocaleText(
+                { tr: 'CAELUS karşılaştırması', en: 'CAELUS benchmark' },
+                locale
+              ),
             },
           ]}
         />
-        <Note>
-          {t('screens.iacs.turkLoyduNote')}
-        </Note>
+        <Note>{t('screens.iacs.turkLoyduNote')}</Note>
       </Section>
 
       <Section title={t('screens.iacs.orgsTitle')}>
@@ -152,13 +265,18 @@ export const IacsScreen: React.FC = () => {
             autoComplete="off"
           />
         </div>
-        <Segmented<IacsScope> label="Kapsam" value={scope} options={SCOPE_OPTIONS} onChange={setScope} />
+        <Segmented<IacsScope>
+          label={pickLocaleText({ tr: 'Kapsam', en: 'Scope' }, locale)}
+          value={scope}
+          options={scopeOptions}
+          onChange={setScope}
+        />
         <div aria-live="polite" className="cx-note" data-testid="iacs-count">
           {t('screens.iacs.orgsShown', { shown: rows.length, total: IACS_MEMBERS.length })}
         </div>
         <DataTable<IacsMember>
           testId="iacs-table"
-          caption="IACS üyeleri"
+          caption={pickLocaleText({ tr: 'IACS üyeleri', en: 'IACS members' }, locale)}
           rows={rows}
           rowKey={(m) => m.id}
           rowProvenance={() => IACS_PROVENANCE}
@@ -166,47 +284,61 @@ export const IacsScreen: React.FC = () => {
           columns={[
             {
               key: 'name',
-              headerTr: 'Kuruluş',
+              headerTr: pickLocaleText({ tr: 'Kuruluş', en: 'Society' }, locale),
               widthPct: 38,
-              render: (m) => (
-                <div style={{ overflowWrap: 'anywhere' }}>
-                  <button
-                    type="button"
-                    className="cx-linkbtn"
-                    aria-pressed={selected.id === m.id}
-                    aria-label={`${m.abbr} ayrıntısını göster`}
-                    onClick={() => setSelectedId(m.id)}
-                  >
-                    <strong>{m.abbr}</strong>
-                  </button>
-                  <div className="cx-note">{m.nameEn}</div>
-                </div>
-              ),
+              render: (m) => {
+                const loc = localizeIacsMember(m, locale);
+                return (
+                  <div style={{ overflowWrap: 'anywhere' }}>
+                    <button
+                      type="button"
+                      className="cx-linkbtn"
+                      aria-pressed={selected.id === m.id}
+                      aria-label={pickLocaleText(
+                        {
+                          tr: `${m.abbr} ayrıntısını göster`,
+                          en: `Show ${m.abbr} details`,
+                        },
+                        locale
+                      )}
+                      onClick={() => setSelectedId(m.id)}
+                    >
+                      <strong>{m.abbr}</strong>
+                    </button>
+                    <div className="cx-note">{loc.name}</div>
+                  </div>
+                );
+              },
             },
             {
               key: 'hq',
-              headerTr: 'Merkez',
+              headerTr: pickLocaleText({ tr: 'Merkez', en: 'HQ' }, locale),
               widthPct: 26,
-              render: (m) => (
-                <span style={{ overflowWrap: 'anywhere' }}>
-                  {m.headquartersCity}, {m.countryTr}
-                </span>
-              ),
+              render: (m) => {
+                const loc = localizeIacsMember(m, locale);
+                return (
+                  <span style={{ overflowWrap: 'anywhere' }}>
+                    {`${loc.city}, ${loc.country}`}
+                  </span>
+                );
+              },
             },
             {
               key: 'year',
-              headerTr: 'Kuruluş',
+              headerTr: pickLocaleText({ tr: 'Kuruluş', en: 'Founded' }, locale),
               numeric: true,
               widthPct: 14,
               render: (m) => <span className="cx-num">{m.foundedYear}</span>,
             },
             {
               key: 'status',
-              headerTr: 'Durum',
+              headerTr: pickLocaleText({ tr: 'Durum', en: 'Status' }, locale),
               widthPct: 22,
               render: (m) => (
                 <Pill tone={m.status === 'member' ? 'ok' : 'warn'}>
-                  {m.status === 'member' ? 'Üye' : 'Eski üye'}
+                  {m.status === 'member'
+                    ? pickLocaleText({ tr: 'Üye', en: 'Member' }, locale)
+                    : pickLocaleText({ tr: 'Eski üye', en: 'Former' }, locale)}
                 </Pill>
               ),
             },

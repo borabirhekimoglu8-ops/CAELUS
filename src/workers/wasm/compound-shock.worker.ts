@@ -16,6 +16,7 @@
  *   • Nakit iflası: nakit + kredi limiti < 0 olduğu ilk gün.
  */
 import { roundTo } from '../../domain/math/stats';
+import { getActiveIntlLocale, pickLocaleText } from '../../i18n/activeLocale';
 import {
   runCompoundShockMonteCarlo,
   type CompoundShockInput as FinanceCompoundShockInput,
@@ -73,7 +74,7 @@ export interface CompoundShockResult {
   sumOfIndividualImpactsEur: number;
   /** Negatif = şoklar birbirini büyütür (süper-toplamsal kayıp). */
   interactionEur: number;
-  verdictTr: 'Dayanıklı' | 'Uyarı' | 'Kritik';
+  verdictTr: 'Resilient' | 'Warning' | 'Critical' | 'Dayanıklı' | 'Uyarı' | 'Kritik';
   summaryTr: string;
 }
 
@@ -82,15 +83,30 @@ function active(s: CompoundShock, day: number): boolean {
 }
 
 function validate(input: CompoundShockInput): void {
-  if (!input.vessels.length) throw new RangeError('En az bir gemi gerekli');
+  if (!input.vessels.length) {
+    throw new RangeError(pickLocaleText({ tr: 'En az bir gemi gerekli', en: 'At least one vessel is required' }));
+  }
   const ids = new Set(input.vessels.map((v) => v.id));
-  if (ids.size !== input.vessels.length) throw new RangeError('Gemi kimlikleri benzersiz olmalı');
+  if (ids.size !== input.vessels.length) {
+    throw new RangeError(pickLocaleText({ tr: 'Gemi kimlikleri benzersiz olmalı', en: 'Vessel IDs must be unique' }));
+  }
   for (const s of input.shocks) {
-    if (!(s.durationDays >= 0 && s.startDay >= 0)) throw new RangeError('Şok başlangıç/süre ≥ 0 olmalı');
-    if (s.kind === 'drydock' && !ids.has(s.vesselId)) throw new RangeError(`Havuz şoku bilinmeyen gemi: ${s.vesselId}`);
-    if (s.kind === 'fuel_spike' && !(s.priceMultiplier > 0)) throw new RangeError('priceMultiplier > 0 olmalı');
+    if (!(s.durationDays >= 0 && s.startDay >= 0)) {
+      throw new RangeError(pickLocaleText({ tr: 'Şok başlangıç/süre ≥ 0 olmalı', en: 'Shock startDay/durationDays must be >= 0' }));
+    }
+    if (s.kind === 'drydock' && !ids.has(s.vesselId)) {
+      throw new RangeError(pickLocaleText({ tr: `Havuz şoku bilinmeyen gemi: ${s.vesselId}`, en: `Drydock shock references unknown vessel: ${s.vesselId}` }));
+    }
+    if (s.kind === 'fuel_spike' && !(s.priceMultiplier > 0)) {
+      throw new RangeError(pickLocaleText({ tr: 'priceMultiplier > 0 olmalı', en: 'priceMultiplier must be > 0' }));
+    }
     if (s.kind === 'strait_closure' && !(s.revenueLossFraction >= 0 && s.revenueLossFraction <= 1 && s.detourDistanceFactor >= 1)) {
-      throw new RangeError('Boğaz kapanması: 0 ≤ revenueLossFraction ≤ 1 ve detourDistanceFactor ≥ 1 olmalı');
+      throw new RangeError(
+        pickLocaleText({
+          tr: 'Boğaz kapanması: 0 ≤ revenueLossFraction ≤ 1 ve detourDistanceFactor ≥ 1 olmalı',
+          en: 'Strait closure requires 0 <= revenueLossFraction <= 1 and detourDistanceFactor >= 1',
+        })
+      );
     }
   }
 }
@@ -166,11 +182,11 @@ export function simulateRunway(input: CompoundShockInput, shocks: CompoundShock[
   };
 }
 
-const KIND_TR: Record<CompoundShock['kind'], string> = {
-  strait_closure: 'Boğaz kapanması',
-  fuel_spike: 'Yakıt fiyat şoku',
-  storm: 'Fırtına',
-  drydock: 'Gemi havuzda',
+const KIND_LABELS: Record<CompoundShock['kind'], { tr: string; en: string }> = {
+  strait_closure: { tr: 'Boğaz kapanması', en: 'Strait closure' },
+  fuel_spike: { tr: 'Yakıt fiyat şoku', en: 'Fuel price shock' },
+  storm: { tr: 'Fırtına', en: 'Storm' },
+  drydock: { tr: 'Gemi havuzda', en: 'Vessel in drydock' },
 };
 
 export function runCompoundShock(input: CompoundShockInput): CompoundShockResult {
@@ -181,7 +197,7 @@ export function runCompoundShock(input: CompoundShockInput): CompoundShockResult
   const perShock = input.shocks.map((s) => {
     const t = simulateRunway(input, [s]);
     return {
-      label: s.label ?? KIND_TR[s.kind],
+      label: s.label ?? pickLocaleText(KIND_LABELS[s.kind]),
       kind: s.kind,
       cumulativeImpactEur: roundTo(t.endingCashEur - baseline.endingCashEur, 2),
       survivalDays: t.survivalDays,
@@ -190,13 +206,22 @@ export function runCompoundShock(input: CompoundShockInput): CompoundShockResult
   const compoundImpact = roundTo(compound.endingCashEur - baseline.endingCashEur, 2);
   const sumInd = roundTo(perShock.reduce((a, p) => a + p.cumulativeImpactEur, 0), 2);
   const verdictTr: CompoundShockResult['verdictTr'] = compound.survivesHorizon
-    ? 'Dayanıklı'
+    ? pickLocaleText({ tr: 'Dayanıklı', en: 'Resilient' })
     : (compound.survivalDays ?? 0) < 90
-      ? 'Kritik'
-      : 'Uyarı';
+      ? pickLocaleText({ tr: 'Kritik', en: 'Critical' })
+      : pickLocaleText({ tr: 'Uyarı', en: 'Warning' });
+  const intlLocale = getActiveIntlLocale();
+  const minCashText = compound.minimumCashEur.toLocaleString(intlLocale);
+  const peakBurnText = compound.peakDailyBurnEur.toLocaleString(intlLocale);
   const summaryTr = compound.survivesHorizon
-    ? `Filo ${horizon} günlük ufukta bileşik şoku nakit + kredi limitiyle karşılıyor; en düşük nakit ${compound.minimumCashEur.toLocaleString('tr-TR')} € (gün ${compound.dayOfMinimum}).`
-    : `Bileşik şokta nakit + kredi limiti ${compound.survivalDays}. günde tükeniyor; tepe günlük yanma ${compound.peakDailyBurnEur.toLocaleString('tr-TR')} €.`;
+    ? pickLocaleText({
+        tr: `Filo ${horizon} günlük ufukta bileşik şoku nakit + kredi limitiyle karşılıyor; en düşük nakit ${minCashText} € (gün ${compound.dayOfMinimum}).`,
+        en: `Fleet withstands compound shock across the ${horizon}-day horizon with cash + credit line; minimum cash ${minCashText} EUR (day ${compound.dayOfMinimum}).`,
+      })
+    : pickLocaleText({
+        tr: `Bileşik şokta nakit + kredi limiti ${compound.survivalDays}. günde tükeniyor; tepe günlük yanma ${peakBurnText} €.`,
+        en: `Under compound shock, cash + credit line is exhausted on day ${compound.survivalDays}; peak daily burn ${peakBurnText} EUR.`,
+      });
   return {
     horizonDays: horizon,
     baseline,

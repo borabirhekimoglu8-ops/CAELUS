@@ -5,6 +5,7 @@ members = [
     "crates/caelus_core",
     "crates/caelus_vault",
     "crates/caelus_glb_forge",
+    "crates/caelus_vessel_harvester",
     "crates/caelus_mcp_fleet",
     "crates/caelus_mcp_connectors",
     "crates/caelus_ingest",
@@ -75,3 +76,16 @@ lto = false
 strip = true
 codegen-units = 1
 debug = false
+
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+[profile.dev.package.flate2]
+opt-level = 3
+[profile.dev.package.adler2]
+opt-level = 3
+[profile.dev.package.crc32fast]
+opt-level = 3
+[profile.dev.package.image]
+opt-level = 3
+[profile.dev.package.caelus_glb_forge]
+opt-level = 3

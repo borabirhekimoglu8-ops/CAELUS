@@ -13,6 +13,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { sha256HexSync } from '../core/provenance';
+import { resolveDaemonAuthHeaders } from '../core/daemonBridgeClient';
 import type {
   CorridorBottleneckSummaryRow,
   LakehouseExecutionBackend,
@@ -75,12 +76,26 @@ function createRapidsLakehouseStore() {
   async function syncFromCarbonDaemon(
     daemonBase = 'http://127.0.0.1:8787'
   ): Promise<RapidsLakehouseState> {
+    const isRealBrowser =
+      typeof window !== 'undefined' &&
+      typeof navigator !== 'undefined' &&
+      !/jsdom/i.test(navigator.userAgent || '');
+    const authHeaders = resolveDaemonAuthHeaders();
+    if (
+      isRealBrowser &&
+      daemonBase === 'http://127.0.0.1:8787' &&
+      Object.keys(authHeaders).length === 0
+    ) {
+      setState({ ...state, syncing: false, errorCode: null });
+      return state;
+    }
     setState({ ...state, syncing: true, errorCode: null });
     try {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 900);
       const res = await fetch(`${daemonBase}/api/lakehouse/rapids-status`, {
         cache: 'no-store',
+        headers: authHeaders,
         signal: ctrl.signal,
       });
       clearTimeout(timer);

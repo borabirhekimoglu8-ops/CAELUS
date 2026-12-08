@@ -1,5 +1,6 @@
 import { PathLayer, PolygonLayer, ScatterplotLayer } from './mapLayerDescriptor';
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 export interface OwnShipKinematicState {
   position: [number, number]; // [lon, lat]
@@ -145,17 +146,29 @@ export function evaluateColregsCpaTarget(
 
   let situation: ColregsEncounterSituation = 'safe_pass';
   let responsibility: ColregsResponsibility = 'monitor';
-  let ruleCitationTr = 'COLREGs Kural 7/8 — Rutin Gözcü Takibi';
-  let maneuverAdviceTr = 'Emniyetli geçiş mesafesi korunuyor; vardiyayı sürdürün.';
+  let ruleCitationTr = pickLocaleText({
+    tr: 'COLREGs Kural 7/8 — Rutin Gözcü Takibi',
+    en: 'COLREGs Rule 7/8 — Routine Lookout Monitoring',
+  });
+  let maneuverAdviceTr = pickLocaleText({
+    tr: 'Emniyetli geçiş mesafesi korunuyor; vardiyayı sürdürün.',
+    en: 'Safe passing distance maintained; continue watchkeeping.',
+  });
   let recommendedTurnHeadingDeg = own.cogDeg;
 
   if (tcpaMinutes > 0 && cpaNm <= 2.2) {
     if (targetAspectDeg >= 112.5 && targetAspectDeg <= 247.5 && own.sogKnots > target.sogKnots) {
       situation = 'overtaking';
       responsibility = 'give_way';
-      ruleCitationTr = 'COLREGs Kural 13 — Yetişen Gemi';
+      ruleCitationTr = pickLocaleText({
+        tr: 'COLREGs Kural 13 — Yetişen Gemi',
+        en: 'COLREGs Rule 13 — Overtaking Vessel',
+      });
       recommendedTurnHeadingDeg = normDeg(own.cogDeg + 20);
-      maneuverAdviceTr = 'Yetişen gemi konumundasınız; öndeki geminin yolundan net biçimde çıkın.';
+      maneuverAdviceTr = pickLocaleText({
+        tr: 'Yetişen gemi konumundasınız; öndeki geminin yolundan net biçimde çıkın.',
+        en: 'You are the overtaking vessel; keep well clear of the vessel being overtaken.',
+      });
     } else if (
       relativeBearingDeg >= 112.5 &&
       relativeBearingDeg <= 247.5 &&
@@ -163,29 +176,51 @@ export function evaluateColregsCpaTarget(
     ) {
       situation = 'overtaken';
       responsibility = 'stand_on';
-      ruleCitationTr = 'COLREGs Kural 13 & 17 — Yetişilen Yol Koruyan Gemi';
+      ruleCitationTr = pickLocaleText({
+        tr: 'COLREGs Kural 13 & 17 — Yetişilen Yol Koruyan Gemi',
+        en: 'COLREGs Rule 13 & 17 — Stand-On Vessel Being Overtaken',
+      });
       recommendedTurnHeadingDeg = own.cogDeg;
-      maneuverAdviceTr = 'Mevcut rota ve hızınızı koruyun; arkadan yetişen gemi yol vermekle yükümlüdür.';
+      maneuverAdviceTr = pickLocaleText({
+        tr: 'Mevcut rota ve hızınızı koruyun; arkadan yetişen gemi yol vermekle yükümlüdür.',
+        en: 'Maintain your course and speed; the overtaking vessel must keep clear.',
+      });
     } else if (isAhead && isReciprocal) {
       situation = 'head_on';
       responsibility = 'give_way';
-      ruleCitationTr = 'COLREGs Kural 14 — Pruva Pruvaya Karşılaşma';
+      ruleCitationTr = pickLocaleText({
+        tr: 'COLREGs Kural 14 — Pruva Pruvaya Karşılaşma',
+        en: 'COLREGs Rule 14 — Head-On Situation',
+      });
       recommendedTurnHeadingDeg = normDeg(own.cogDeg + 25);
-      maneuverAdviceTr = 'Her iki gemi sancağa dönüş yaparak iskele iskeleye emniyetli geçmelidir.';
+      maneuverAdviceTr = pickLocaleText({
+        tr: 'Her iki gemi sancağa dönüş yaparak iskele iskeleye emniyetli geçmelidir.',
+        en: 'Both vessels shall alter course to starboard to pass safely port-to-port.',
+      });
     } else if (relativeBearingDeg > 11 && relativeBearingDeg < 112.5) {
       situation = 'crossing_starboard';
       responsibility = 'give_way';
-      ruleCitationTr = 'COLREGs Kural 15 & 16 — Sancaktan Aykırı Kesişme';
+      ruleCitationTr = pickLocaleText({
+        tr: 'COLREGs Kural 15 & 16 — Sancaktan Aykırı Kesişme',
+        en: 'COLREGs Rule 15 & 16 — Starboard Crossing (Give-Way)',
+      });
       recommendedTurnHeadingDeg = normDeg(own.cogDeg + 28);
-      maneuverAdviceTr =
-        'Sancak bordanızdaki hedefe yol verin; sancağa belirgin dönüşle kıçından geçin.';
+      maneuverAdviceTr = pickLocaleText({
+        tr: 'Sancak bordanızdaki hedefe yol verin; sancağa belirgin dönüşle kıçından geçin.',
+        en: 'Give way to target on starboard bow; alter course substantially to starboard and pass astern.',
+      });
     } else if (relativeBearingDeg > 247.5 && relativeBearingDeg < 349) {
       situation = 'crossing_port';
       responsibility = 'stand_on';
-      ruleCitationTr = 'COLREGs Kural 15 & 17 — İskeleden Aykırı Kesişme';
+      ruleCitationTr = pickLocaleText({
+        tr: 'COLREGs Kural 15 & 17 — İskeleden Aykırı Kesişme',
+        en: 'COLREGs Rule 15 & 17 — Port Crossing (Stand-On)',
+      });
       recommendedTurnHeadingDeg = own.cogDeg;
-      maneuverAdviceTr =
-        'Yol koruyan gemisiniz; rota ve hızınızı koruyun, karşı geminin manevrasını izleyin.';
+      maneuverAdviceTr = pickLocaleText({
+        tr: 'Yol koruyan gemisiniz; rota ve hızınızı koruyun, karşı geminin manevrasını izleyin.',
+        en: 'You are the stand-on vessel; maintain course and speed and monitor the give-way vessel.',
+      });
     }
   }
 
@@ -291,7 +326,7 @@ export function synthesizeCorridorAisTraffic(
       cogDeg: normDeg(cogDeg - 85),
       sogKnots: 16.5,
       loaMeters: 165,
-      vesselTypeTr: 'Ro-Ro Yük Gemisi',
+      vesselTypeTr: pickLocaleText({ tr: 'Ro-Ro Yük Gemisi', en: 'Ro-Ro Cargo Vessel' }),
     },
     {
       mmsi: '271044210',

@@ -9,11 +9,16 @@ description = "CAELUS OS Neuro-Symbolic Assistant Reasoning Engine, Z3 Proof-Car
 caelus_core = { path = "../caelus_core" }
 caelus_ingest = { path = "../caelus_ingest" }
 caelus_hybrid_db = { path = "../caelus_hybrid_db" }
+caelus_spark_gate = { path = "../caelus_spark_gate" }
+caelus_vault = { path = "../caelus_vault", features = ["core-bridge", "pq-hybrid"] }
 blake3.workspace = true
 chrono.workspace = true
+clarabel = { version = "0.11", default-features = false }
 h3o.workspace = true
 hex.workspace = true
+reqwest.workspace = true
 rustc-hash.workspace = true
+secrecy.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true

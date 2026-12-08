@@ -4,8 +4,10 @@
  *   planProfitCents + Σ(bileşenler) === actualProfitCents  (hata = 0 sent).
  */
 
+import { pickLocaleText } from '../../i18n/activeLocale';
+
 export const AUTOPSY_SAMPLE_NOTE_TR =
-  'Plan değerleri aktif sefer modelinden, gerçekleşen değerler örnek girdiden gelir — kendi sefer gerçekleşmelerinizi girin.';
+  'Planned figures are sourced from the active voyage model; enter your actual post-voyage figures for variance reconciliation.';
 
 export interface VoyageFinancialSnapshot {
   /** Yolcu sayısı */
@@ -101,52 +103,53 @@ export function computePostVoyageAutopsy(
   const a = profitCents(actual);
   const totalVarCents = a.profit - p.profit;
 
+  const tonUnit = pickLocaleText({ tr: 'ton', en: 't' });
   const raw: { id: VarianceDriverId; labelTr: string; cents: number; formulaTr: string }[] = [
     {
       id: 'load_volume',
-      labelTr: 'Doluluk (yolcu hacmi)',
+      labelTr: pickLocaleText({ tr: 'Doluluk (yolcu hacmi)', en: 'Load factor (passenger volume)' }),
       cents: toCents((actual.passengers - plan.passengers) * plan.netFareEur),
       formulaTr: `(${actual.passengers} − ${plan.passengers}) × ${plan.netFareEur.toFixed(2)} €`,
     },
     {
       id: 'fare_mix',
-      labelTr: 'Bilet fiyatı / karışım',
+      labelTr: pickLocaleText({ tr: 'Bilet fiyatı / karışım', en: 'Ticket fare / mix' }),
       cents: toCents(actual.passengers * (actual.netFareEur - plan.netFareEur)),
       formulaTr: `${actual.passengers} × (${actual.netFareEur.toFixed(2)} − ${plan.netFareEur.toFixed(2)}) €`,
     },
     {
       id: 'fuel_volume',
-      labelTr: 'Yakıt miktarı (hız/deniz)',
+      labelTr: pickLocaleText({ tr: 'Yakıt miktarı (hız/deniz)', en: 'Fuel consumption (speed/sea state)' }),
       cents: -toCents((actual.fuelTons - plan.fuelTons) * plan.fuelPriceEurPerTon),
-      formulaTr: `−(${actual.fuelTons.toFixed(2)} − ${plan.fuelTons.toFixed(2)}) ton × ${plan.fuelPriceEurPerTon} €`,
+      formulaTr: `−(${actual.fuelTons.toFixed(2)} − ${plan.fuelTons.toFixed(2)}) ${tonUnit} × ${plan.fuelPriceEurPerTon} €`,
     },
     {
       id: 'fuel_price',
-      labelTr: 'Yakıt birim fiyatı',
+      labelTr: pickLocaleText({ tr: 'Yakıt birim fiyatı', en: 'Fuel unit price' }),
       cents: -toCents(actual.fuelTons * (actual.fuelPriceEurPerTon - plan.fuelPriceEurPerTon)),
-      formulaTr: `−${actual.fuelTons.toFixed(2)} ton × (${actual.fuelPriceEurPerTon} − ${plan.fuelPriceEurPerTon}) €`,
+      formulaTr: `−${actual.fuelTons.toFixed(2)} ${tonUnit} × (${actual.fuelPriceEurPerTon} − ${plan.fuelPriceEurPerTon}) €`,
     },
     {
       id: 'delay',
-      labelTr: 'Gecikme / bekleme',
+      labelTr: pickLocaleText({ tr: 'Gecikme / bekleme', en: 'Delay / waiting time' }),
       cents: -(toCents(actual.delayCostEur) - toCents(plan.delayCostEur)),
       formulaTr: `−(${actual.delayCostEur.toFixed(2)} − ${plan.delayCostEur.toFixed(2)}) €`,
     },
     {
       id: 'weather',
-      labelTr: 'Hava / iptal maliyeti',
+      labelTr: pickLocaleText({ tr: 'Hava / iptal maliyeti', en: 'Weather / cancellation cost' }),
       cents: -(toCents(actual.weatherCostEur) - toCents(plan.weatherCostEur)),
       formulaTr: `−(${actual.weatherCostEur.toFixed(2)} − ${plan.weatherCostEur.toFixed(2)}) €`,
     },
     {
       id: 'fx',
-      labelTr: 'Kur farkı',
+      labelTr: pickLocaleText({ tr: 'Kur farkı', en: 'FX variance' }),
       cents: -(toCents(actual.fxCostEur) - toCents(plan.fxCostEur)),
       formulaTr: `−(${actual.fxCostEur.toFixed(2)} − ${plan.fxCostEur.toFixed(2)}) €`,
     },
     {
       id: 'other',
-      labelTr: 'Diğer sefer giderleri',
+      labelTr: pickLocaleText({ tr: 'Diğer sefer giderleri', en: 'Other voyage expenses' }),
       cents: -(toCents(actual.otherCostEur) - toCents(plan.otherCostEur)),
       formulaTr: `−(${actual.otherCostEur.toFixed(2)} − ${plan.otherCostEur.toFixed(2)}) €`,
     },

@@ -72,24 +72,63 @@ const EDGE_OR_CHROME = [
 // Resmi CAELUS 3-Hilal Vektör Amblemi (public/brand/caelus-logo.svg kaynağından okunur)
 const OFFICIAL_SVG = fs.readFileSync(path.join(brandDir, 'caelus-logo.svg'), 'utf8');
 
-// Kaynak SVG içindeki resmi 3 hilal <path d="..."> dizilerini birebir çıkar
-const pathMatches = [...OFFICIAL_SVG.matchAll(/d="([^"]+)"/g)].map((m) => m[1]);
+// Kaynak SVG içindeki resmi 3 hilal <path ... d="..."> dizilerini birebir çıkar
+// NOT: `id="...` özniteliğiyle çakışmaması için yalnızca <path> etiketlerindeki bağımsız `d=` özniteliği okunur.
+const pathMatches = [...OFFICIAL_SVG.matchAll(/<path\b[^>]*\bd="([^"]+)"/g)].map((m) => m[1]);
 if (pathMatches.length < 3) {
   throw new Error('public/brand/caelus-logo.svg içinde resmi 3-hilal vektör yolları bulunamadı.');
 }
 const [CRESCENT_OUTER_D, CRESCENT_MIDDLE_D, CRESCENT_INNER_D] = pathMatches;
 
+const COMPASS_TICKS_FULL = `
+    <g stroke="__CARDINAL__" stroke-linecap="square">
+      <line x1="128" y1="6" x2="128" y2="17" stroke-width="1.8" />
+      <line x1="128" y1="239" x2="128" y2="250" stroke-width="1.8" />
+      <line x1="6" y1="128" x2="17" y2="128" stroke-width="1.8" />
+      <line x1="239" y1="128" x2="250" y2="128" stroke-width="1.8" />
+    </g>
+    <g stroke="__MINOR__" stroke-opacity="0.62" stroke-width="1.1" stroke-linecap="square">
+      <line x1="188.5" y1="23.2" x2="185.5" y2="28.4" />
+      <line x1="232.8" y1="67.5" x2="227.6" y2="70.5" />
+      <line x1="232.8" y1="188.5" x2="227.6" y2="185.5" />
+      <line x1="188.5" y1="232.8" x2="185.5" y2="227.6" />
+      <line x1="67.5" y1="232.8" x2="70.5" y2="227.6" />
+      <line x1="23.2" y1="188.5" x2="28.4" y2="185.5" />
+      <line x1="23.2" y1="67.5" x2="28.4" y2="70.5" />
+      <line x1="67.5" y1="23.2" x2="70.5" y2="28.4" />
+    </g>`;
+
+const COMPASS_TICKS_COMPACT = `
+    <g stroke="__CARDINAL__" stroke-linecap="square">
+      <line x1="128" y1="8" x2="128" y2="22" stroke-width="4" />
+      <line x1="128" y1="234" x2="128" y2="248" stroke-width="4" />
+      <line x1="8" y1="128" x2="22" y2="128" stroke-width="4" />
+      <line x1="234" y1="128" x2="248" y2="128" stroke-width="4" />
+    </g>`;
+
 function buildEmblemSvg({
   size = 256,
   gradId = 'caelusBg',
-  bgCenter = '#071622',
-  bgEdge = '#030A0E',
-  ringStroke = '#B4996F',
-  outerFill = '#0C539B',
-  middleFill = '#B4996F',
-  innerFill = '#E5CE9F',
-  ariaLabel = 'CAELUS Resmi Amblemi',
+  bgCenter = '#0F2B4C',
+  bgMid = '#071729',
+  bgEdge = '#040B14',
+  ringStart = '#F5E7C6',
+  ringMid = '#C4A66F',
+  ringEnd = '#83673D',
+  innerRingStroke = '#C4A66F',
+  cardinalTickColor = '#EBD8AC',
+  minorTickColor = '#C4A66F',
+  outerStart = '#2279CA',
+  outerMid = '#0E4E92',
+  outerEnd = '#00205B',
+  middleStart = '#F5E7C6',
+  middleMid = '#C4A66F',
+  middleEnd = '#83673D',
+  innerStart = '#FCF3DC',
+  innerEnd = '#BFA068',
+  ariaLabel = 'CAELUS Official Emblem',
   maskableSafePadding = false,
+  opticalSmall = false,
 }) {
   const innerTransform = maskableSafePadding
     ? ' transform="translate(28.16 28.16) scale(0.78)"'
@@ -97,81 +136,123 @@ function buildEmblemSvg({
   const fullBleedRect = maskableSafePadding
     ? `<rect width="256" height="256" fill="${bgEdge}" />\n  `
     : '';
+  const outerStrokeW = opticalSmall ? '5.5' : '2.2';
+  const ticksMarkup = (opticalSmall ? COMPASS_TICKS_COMPACT : COMPASS_TICKS_FULL)
+    .replace(/__CARDINAL__/g, cardinalTickColor)
+    .replace(/__MINOR__/g, minorTickColor);
 
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="${size}" height="${size}" role="img" aria-label="${ariaLabel}">
   <defs>
-    <radialGradient id="${gradId}" cx="50%" cy="45%" r="58%">
+    <radialGradient id="${gradId}" cx="46%" cy="38%" r="64%">
       <stop offset="0%" stop-color="${bgCenter}" />
+      <stop offset="58%" stop-color="${bgMid}" />
       <stop offset="100%" stop-color="${bgEdge}" />
     </radialGradient>
+    <linearGradient id="${gradId}Ring" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="${ringStart}" />
+      <stop offset="48%" stop-color="${ringMid}" />
+      <stop offset="100%" stop-color="${ringEnd}" />
+    </linearGradient>
+    <linearGradient id="${gradId}Outer" x1="20%" y1="10%" x2="80%" y2="90%">
+      <stop offset="0%" stop-color="${outerStart}" />
+      <stop offset="55%" stop-color="${outerMid}" />
+      <stop offset="100%" stop-color="${outerEnd}" />
+    </linearGradient>
+    <linearGradient id="${gradId}Mid" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="${middleStart}" />
+      <stop offset="48%" stop-color="${middleMid}" />
+      <stop offset="100%" stop-color="${middleEnd}" />
+    </linearGradient>
+    <linearGradient id="${gradId}Inner" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="${innerStart}" />
+      <stop offset="100%" stop-color="${innerEnd}" />
+    </linearGradient>
   </defs>
   ${fullBleedRect}<g${innerTransform}>
-    <circle cx="128" cy="128" r="122" fill="url(#${gradId})" />
-    <circle cx="128" cy="128" r="118" fill="none" stroke="${ringStroke}" stroke-opacity="0.76" stroke-width="6" />
-    <path d="${CRESCENT_OUTER_D}" fill="${outerFill}" />
-    <path d="${CRESCENT_MIDDLE_D}" fill="${middleFill}" />
-    <path d="${CRESCENT_INNER_D}" fill="${innerFill}" />
+    <circle cx="128" cy="128" r="124" fill="url(#${gradId})" />
+    <circle cx="128" cy="128" r="122" fill="none" stroke="url(#${gradId}Ring)" stroke-width="${outerStrokeW}" />
+    ${opticalSmall ? '' : `<circle cx="128" cy="128" r="113" fill="none" stroke="${innerRingStroke}" stroke-opacity="0.34" stroke-width="1" />`}${ticksMarkup}
+    <path d="${CRESCENT_OUTER_D}" fill="url(#${gradId}Outer)" />
+    <path d="${CRESCENT_MIDDLE_D}" fill="url(#${gradId}Mid)" />
+    <path d="${CRESCENT_INNER_D}" fill="url(#${gradId}Inner)" />
   </g>
 </svg>\n`;
 }
 
-// 1. Köprüüstü ECDIS Varyantları (Gündüz, Alacakaranlık, Kırmızı-Amber Gece Görüşü)
+// 1. Köprüüstü ECDIS Varyantları (Açık Zemin/Gündüz, Koyu/Alacakaranlık, Kırmızı-Amber Gece Görüşü)
 const SVG_DAY = buildEmblemSvg({
   gradId: 'caelusDayBg',
-  bgCenter: '#0D2231',
-  bgEdge: '#061520',
-  ringStroke: '#B4996F',
-  outerFill: '#0C539B',
-  middleFill: '#B4996F',
-  innerFill: '#E5CE9F',
-  ariaLabel: 'CAELUS Kurumsal Gündüz Amblemi',
+  bgCenter: '#FFFFFF',
+  bgMid: '#F4F7FB',
+  bgEdge: '#E6EDF5',
+  ringStart: '#00205B',
+  ringMid: '#0F2B4C',
+  ringEnd: '#040B14',
+  innerRingStroke: '#00205B',
+  cardinalTickColor: '#00205B',
+  minorTickColor: '#5B6D82',
+  outerStart: '#00205B',
+  outerMid: '#0C4685',
+  outerEnd: '#1B6BB8',
+  middleStart: '#B99252',
+  middleMid: '#9B753A',
+  middleEnd: '#6E5125',
+  innerStart: '#D8B67A',
+  innerEnd: '#A68042',
+  ariaLabel: 'CAELUS Corporate Light Emblem',
 });
 
 const SVG_DUSK = buildEmblemSvg({
   gradId: 'caelusDuskBg',
-  bgCenter: '#071622',
-  bgEdge: '#030A0E',
-  ringStroke: '#B4996F',
-  outerFill: '#0C539B',
-  middleFill: '#B4996F',
-  innerFill: '#E5CE9F',
-  ariaLabel: 'CAELUS Alacakaranlık Amblemi',
+  bgCenter: '#0F2B4C',
+  bgMid: '#071729',
+  bgEdge: '#040B14',
+  ariaLabel: 'CAELUS Corporate Dark Emblem',
 });
 
 const SVG_NIGHT = buildEmblemSvg({
   gradId: 'caelusNightBg',
-  bgCenter: '#160806',
+  bgCenter: '#1D0A07',
+  bgMid: '#100504',
   bgEdge: '#050202',
-  ringStroke: '#C87D4B',
-  outerFill: '#8F2916',
-  middleFill: '#C87D4B',
-  innerFill: '#E59F68',
-  ariaLabel: 'CAELUS Köprüüstü Gece Görüşü Amblemi',
+  ringStart: '#E8A571',
+  ringMid: '#C87D4B',
+  ringEnd: '#7B3E1D',
+  innerRingStroke: '#C87D4B',
+  cardinalTickColor: '#E8A571',
+  minorTickColor: '#9C562C',
+  outerStart: '#B5381E',
+  outerMid: '#8F2916',
+  outerEnd: '#4F140A',
+  middleStart: '#E8A571',
+  middleMid: '#C87D4B',
+  middleEnd: '#854B24',
+  innerStart: '#F5C498',
+  innerEnd: '#C98350',
+  ariaLabel: 'CAELUS Bridge Night-Vision Emblem',
 });
 
 const SVG_MASKABLE = buildEmblemSvg({
   size: 512,
   gradId: 'caelusMaskableBg',
-  bgCenter: '#071622',
-  bgEdge: '#030A0E',
-  ringStroke: '#B4996F',
-  outerFill: '#0C539B',
-  middleFill: '#B4996F',
-  innerFill: '#E5CE9F',
-  ariaLabel: 'CAELUS Uygulama Simgesi',
+  bgCenter: '#0F2B4C',
+  bgMid: '#071729',
+  bgEdge: '#040B14',
+  ariaLabel: 'CAELUS Application Icon',
   maskableSafePadding: true,
 });
 
 const SVG_FAVICON = buildEmblemSvg({
   size: 64,
   gradId: 'caelusFavBg',
-  bgCenter: '#081A28',
-  bgEdge: '#030A0E',
-  ringStroke: '#E5CE9F',
-  outerFill: '#0C539B',
-  middleFill: '#B4996F',
-  innerFill: '#E5CE9F',
-  ariaLabel: 'CAELUS Sekme Simgesi',
+  bgCenter: '#0F2B4C',
+  bgMid: '#071729',
+  bgEdge: '#040B14',
+  ringStart: '#FAF0D7',
+  ringMid: '#D4B57B',
+  ringEnd: '#987B49',
+  ariaLabel: 'CAELUS Tab Icon',
+  opticalSmall: true,
 });
 
 // 2. PDF / HTML Rapor Antet SVG'leri (Açık Kağıt Baskı ve Koyu Yönetici Görünümü)
@@ -179,21 +260,21 @@ function buildReportLetterheadSvg({ darkTheme = false }) {
   const titleColor = darkTheme ? '#E5CE9F' : '#0B1F33';
   const subColor = darkTheme ? '#ACACAC' : '#3C4F62';
   const metaColor = darkTheme ? '#B4996F' : '#7A623B';
-  const bgRect = darkTheme ? '<rect width="840" height="116" rx="10" fill="#030A0E" />' : '';
+  const bgRect = darkTheme ? '<rect width="840" height="116" rx="0" fill="#000000" />' : '';
   const innerEmblem = SVG_DUSK
     .replace(/<svg[^>]*>/, '')
     .replace('</svg>', '')
     .replace(/caelusDuskBg/g, darkTheme ? 'caelusLhDark' : 'caelusLhPrint');
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 116" width="840" height="116" role="img" aria-label="CAELUS Resmi Rapor Anteti">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 116" width="840" height="116" role="img" aria-label="CAELUS Official Report Letterhead">
   ${bgRect}
   <g transform="translate(14, 12) scale(0.328125)">
     ${innerEmblem}
   </g>
   <text x="114" y="54" font-family="'Cormorant Garamond', Georgia, 'Times New Roman', serif" font-size="38" font-weight="700" letter-spacing="6" fill="${titleColor}">CAELUS</text>
-  <text x="116" y="77" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="600" letter-spacing="1.4" fill="${subColor}">KÜRESEL DENİZCİLİK KARAR, ROTA VE FİLO FİZİBİLİTE SİSTEMİ</text>
-  <text x="824" y="52" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.1" fill="${metaColor}">KURUMSAL DENİZCİLİK ANTETİ</text>
-  <text x="824" y="74" text-anchor="end" font-family="'JetBrains Mono', Consolas, monospace" font-size="10.5" fill="${subColor}">IMO • IACS • UN/LOCODE • SOLAS DOĞRULAMALI</text>
+  <text x="116" y="77" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="600" letter-spacing="1.4" fill="${subColor}">GLOBAL MARITIME DECISION, ROUTING &amp; FLEET FEASIBILITY OS</text>
+  <text x="824" y="52" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.1" fill="${metaColor}">CORPORATE MARITIME LETTERHEAD</text>
+  <text x="824" y="74" text-anchor="end" font-family="'JetBrains Mono', Consolas, monospace" font-size="10.5" fill="${subColor}">IMO • IACS • UN/LOCODE • SOLAS VERIFIED</text>
   <line x1="14" y1="104" x2="826" y2="104" stroke="#0C539B" stroke-width="2.2" />
   <line x1="14" y1="109" x2="826" y2="109" stroke="#B4996F" stroke-width="1" stroke-opacity="0.85" />
 </svg>\n`;
@@ -205,8 +286,14 @@ const SVG_LETTERHEAD_DARK = buildReportLetterheadSvg({ darkTheme: true });
 // PDF Kit yatay kilitli logo (src/brand/caelusLogo.ts uyumluluğu korunur)
 const MARK_PDF = OFFICIAL_SVG
   .replace(/<svg[^>]*>/, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="96" height="96">')
-  .replace(/id="caelusCoreBg"/g, 'id="caelusCoreBgPdf"')
-  .replace(/url\(#caelusCoreBg\)/g, 'url(#caelusCoreBgPdf)');
+  .replace(/id="caelusSapphireDepth"/g, 'id="caelusSapphireDepthPdf"')
+  .replace(/url\(#caelusSapphireDepth\)/g, 'url(#caelusSapphireDepthPdf)')
+  .replace(/id="caelusGoldMetal"/g, 'id="caelusGoldMetalPdf"')
+  .replace(/url\(#caelusGoldMetal\)/g, 'url(#caelusGoldMetalPdf)')
+  .replace(/id="caelusGoldInner"/g, 'id="caelusGoldInnerPdf"')
+  .replace(/url\(#caelusGoldInner\)/g, 'url(#caelusGoldInnerPdf)')
+  .replace(/id="caelusSapphireArc"/g, 'id="caelusSapphireArcPdf"')
+  .replace(/url\(#caelusSapphireArc\)/g, 'url(#caelusSapphireArcPdf)');
 const INNER_PDF = MARK_PDF.replace(/<svg[^>]*>/, '').replace('</svg>', '');
 const LOCKUP_PDF = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 96" width="420" height="96">
   <g transform="scale(0.375)">${INNER_PDF}</g>
@@ -255,6 +342,8 @@ const svgWrites = [
 for (const [filename, content] of svgWrites) {
   fs.writeFileSync(path.join(brandDir, filename), content, 'utf8');
 }
+// Kök public/favicon.svg dosyasını da optik netlikli sekme simgesiyle eşitle
+fs.writeFileSync(path.join(root, 'public', 'favicon.svg'), SVG_FAVICON, 'utf8');
 
 if (!EDGE_OR_CHROME) {
   throw new Error('SVG -> PNG rasterizasyonu için yerel Edge veya Chrome tarayıcısı bulunamadı.');
@@ -323,16 +412,16 @@ for (const [filename, buf] of binaryWrites) {
 
 // PWA Web Uygulama Bildirgesi (public/manifest.webmanifest)
 const pwaManifest = {
-  name: 'CAELUS — Küresel Denizcilik Komuta, Harita ve Fizibilite Sistemi',
+  name: 'CAELUS — Global Maritime Passage, Fleet & Feasibility OS',
   short_name: 'CAELUS',
-  description: 'Deterministik denizcilik rota, emniyet, filo mühendisliği ve fizibilite platformu.',
-  lang: 'tr',
+  description: 'Deterministic maritime routing, safety verification, fleet engineering, and feasibility platform.',
+  lang: 'en',
   start_url: '/',
   scope: '/',
   display: 'standalone',
   orientation: 'any',
-  background_color: '#030A0E',
-  theme_color: '#030A0E',
+  background_color: '#000000',
+  theme_color: '#000000',
   icons: [
     {
       src: '/brand/caelus-pwa-192.png',

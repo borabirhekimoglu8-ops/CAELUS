@@ -9,6 +9,7 @@
 
 import type { AegeanCompetitorEntry } from '../commercial/portAgentsAndCompetitors';
 import { localEntityRegistry, type VaultTariffDocumentRecord } from '../data/localEntityRegistry';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 export interface ParsedCompetitorSailingRow {
   id: string;
@@ -92,15 +93,24 @@ function detectOperatorName(text: string, filename: string): string {
   const combined = `${text} ${filename}`;
   if (/turyol/i.test(combined)) return 'Turyol';
   if (/meander/i.test(combined)) return 'Meander Travel';
-  if (/ido|i̇do/i.test(combined)) return 'İDO (İstanbul Deniz Otobüsleri)';
-  if (/ertürk|erturk/i.test(combined)) return 'Ertürk Lines';
+  if (/ido|i̇do/i.test(combined)) {
+    return pickLocaleText({ tr: 'İDO (İstanbul Deniz Otobüsleri)', en: 'IDO (Istanbul Sea Buses)' });
+  }
+  if (/ertürk|erturk/i.test(combined)) {
+    return pickLocaleText({ tr: 'Ertürk Lines', en: 'Erturk Lines' });
+  }
   if (/sunrise/i.test(combined)) return 'Sunrise Lines';
   if (/dentur/i.test(combined)) return 'Dentur Avrasya';
   if (/dodekanisos|12ne/i.test(combined)) return 'Dodekanisos Seaways';
-  if (/makri|yeşil marmaris|yesil marmaris/i.test(combined)) return 'Yeşil Marmaris / Makri';
+  if (/makri|yeşil marmaris|yesil marmaris/i.test(combined)) {
+    return pickLocaleText({ tr: 'Yeşil Marmaris / Makri', en: 'Yesil Marmaris / Makri' });
+  }
   if (/seajets/i.test(combined)) return 'Seajets';
   if (/blue star/i.test(combined)) return 'Blue Star Ferries';
-  return filename.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 36) || 'Rakip Operatör';
+  return (
+    filename.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 36) ||
+    pickLocaleText({ tr: 'Rakip Operatör', en: 'Competitor Operator' })
+  );
 }
 
 function detectCorridor(text: string, filename: string): {
@@ -115,7 +125,10 @@ function detectCorridor(text: string, filename: string): {
       corridorCode: 'TRSEF-GRSMI',
       originCode: 'TRSEF',
       destCode: 'GRSMI',
-      routeLabelTr: 'Sığacık (Seferihisar) – Samos',
+      routeLabelTr: pickLocaleText({
+        tr: 'Sığacık (Seferihisar) – Samos',
+        en: 'Sigacik (Seferihisar) – Samos',
+      }),
     };
   }
   if (/(trkus|kuşadası|kusadasi)/i.test(combined) && /(grsmi|samos|vathy)/i.test(combined)) {
@@ -123,7 +136,7 @@ function detectCorridor(text: string, filename: string): {
       corridorCode: 'TRKUS-GRSMI',
       originCode: 'TRKUS',
       destCode: 'GRSMI',
-      routeLabelTr: 'Kuşadası – Samos',
+      routeLabelTr: pickLocaleText({ tr: 'Kuşadası – Samos', en: 'Kusadasi – Samos' }),
     };
   }
   if (/(trces|çeşme|cesme)/i.test(combined) && /(grjkh|sakız|sakiz|chios)/i.test(combined)) {
@@ -131,7 +144,7 @@ function detectCorridor(text: string, filename: string): {
       corridorCode: 'TRCES-GRJKH',
       originCode: 'TRCES',
       destCode: 'GRJKH',
-      routeLabelTr: 'Çeşme – Sakız (Chios)',
+      routeLabelTr: pickLocaleText({ tr: 'Çeşme – Sakız (Chios)', en: 'Cesme – Chios' }),
     };
   }
   if (/(trbxn|bodrum)/i.test(combined) && /(grkgs|kos|istanköy)/i.test(combined)) {
@@ -139,7 +152,7 @@ function detectCorridor(text: string, filename: string): {
       corridorCode: 'TRBXN-GRKGS',
       originCode: 'TRBXN',
       destCode: 'GRKGS',
-      routeLabelTr: 'Bodrum – İstanköy (Kos)',
+      routeLabelTr: pickLocaleText({ tr: 'Bodrum – İstanköy (Kos)', en: 'Bodrum – Kos' }),
     };
   }
   if (/(trmrm|marmaris|fethiye)/i.test(combined) && /(grrho|rodos|rhodes)/i.test(combined)) {
@@ -147,14 +160,17 @@ function detectCorridor(text: string, filename: string): {
       corridorCode: 'TRMRM-GRRHO',
       originCode: 'TRMRM',
       destCode: 'GRRHO',
-      routeLabelTr: 'Marmaris – Rodos',
+      routeLabelTr: pickLocaleText({ tr: 'Marmaris – Rodos', en: 'Marmaris – Rhodes' }),
     };
   }
   return {
     corridorCode: 'UNSPECIFIED-CORRIDOR',
     originCode: 'UNSPECIFIED',
     destCode: 'UNSPECIFIED',
-    routeLabelTr: 'Tanımlanmamış Deniz Koridoru',
+    routeLabelTr: pickLocaleText({
+      tr: 'Tanımlanmamış Deniz Koridoru',
+      en: 'Unspecified Maritime Corridor',
+    }),
   };
 }
 
@@ -212,7 +228,20 @@ export function parseCompetitorTariffSource(params: {
   const defaultDuration = durationMatch ? Number(durationMatch[1]) : 60;
 
   const vesselMatch = text.match(/(hızlı katamaran|fast catamaran|katamaran|ro-?pax|feribot|high-speed)/i);
-  const vesselTypeTr = vesselMatch ? vesselMatch[1] : 'Yüksek Hızlı Yolcu Gemisi';
+  const rawVessel = vesselMatch ? vesselMatch[1].toLowerCase() : '';
+  const vesselTypeTr =
+    rawVessel === 'hızlı katamaran' || rawVessel === 'fast catamaran'
+      ? pickLocaleText({ tr: 'Hızlı Katamaran', en: 'Fast Catamaran' })
+      : rawVessel === 'katamaran'
+        ? pickLocaleText({ tr: 'Katamaran', en: 'Catamaran' })
+        : rawVessel === 'feribot'
+          ? pickLocaleText({ tr: 'Feribot', en: 'Ferry' })
+          : vesselMatch
+            ? vesselMatch[1]
+            : pickLocaleText({
+                tr: 'Yüksek Hızlı Yolcu Gemisi',
+                en: 'High-Speed Passenger Vessel',
+              });
 
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
   const sailings: ParsedCompetitorSailingRow[] = [];
@@ -308,14 +337,17 @@ export function parseCompetitorTariffSource(params: {
     originUnlocode: corridor.originCode,
     destUnlocode: corridor.destCode,
     routeLabelTr: corridor.routeLabelTr,
-    operatorName: `${operatorName} (Tarife Yakalandı)`,
+    operatorName: `${operatorName} (${pickLocaleText({ tr: 'Tarife Yakalandı', en: 'Tariff Captured' })})`,
     vesselTypeTr: first.vesselTypeTr,
     durationMinutes: first.durationMinutes,
     oneWayAdultEur: lowestOneWayEur,
     sameDayReturnEur: first.sameDayReturnEur,
     openReturnEur: first.openReturnEur,
     weeklyFrequency: sailings.length * 7,
-    notesTr: `${params.filename} belgesinden otomatik ayrıştırıldı (${sailings.map((s) => s.departureTime).join(', ')}).`,
+    notesTr: pickLocaleText({
+      tr: `${params.filename} belgesinden otomatik ayrıştırıldı (${sailings.map((s) => s.departureTime).join(', ')}).`,
+      en: `Automatically parsed from ${params.filename} (${sailings.map((s) => s.departureTime).join(', ')}).`,
+    }),
   };
 
   const duckDbInsertStatements = buildDuckDbInsertSqlForTariffs(sailings);
@@ -330,16 +362,27 @@ export function parseCompetitorTariffSource(params: {
     notifyVaultListeners();
   }
 
-  const mdHeader = `| Operatör | Koridor | Kalkış | Varış | Tek Yön | Günübirlik | Açık Dönüş |\n|---|---|---|---|---|---|---|`;
+  const mdHeader = pickLocaleText({
+    tr: `| Operatör | Koridor | Kalkış | Varış | Tek Yön | Günübirlik | Açık Dönüş |\n|---|---|---|---|---|---|---|`,
+    en: `| Operator | Corridor | Departure | Arrival | One-Way | Same-Day Return | Open Return |\n|---|---|---|---|---|---|---|`,
+  });
   const mdRows = sailings.map(
     (s) =>
       `| ${s.operatorName} | ${s.corridorCode} | ${s.departureTime} | ${s.arrivalTime ?? '—'} | ${s.oneWayAdultEur} € | ${s.sameDayReturnEur} € | ${s.openReturnEur} € |`
   );
-  const markdownTable = `# Rakip Tarife Ayrıştırma: ${operatorName} (${corridor.corridorCode})\n\n${mdHeader}\n${mdRows.join('\n')}`;
+  const markdownTable = pickLocaleText({
+    tr: `# Rakip Tarife Ayrıştırma: ${operatorName} (${corridor.corridorCode})\n\n${mdHeader}\n${mdRows.join('\n')}`,
+    en: `# Competitor Tariff Extraction: ${operatorName} (${corridor.corridorCode})\n\n${mdHeader}\n${mdRows.join('\n')}`,
+  });
 
-  const summaryTr =
-    `${operatorName} (${corridor.routeLabelTr}) için ${sailings.length} sefer saati ayrıştırıldı ` +
-    `(en düşük tek yön ${lowestOneWayEur} €, günübirlik ${first.sameDayReturnEur} €) ve Savaş Odası kasasına işlendi.`;
+  const summaryTr = pickLocaleText({
+    tr:
+      `${operatorName} (${corridor.routeLabelTr}) için ${sailings.length} sefer saati ayrıştırıldı ` +
+      `(en düşük tek yön ${lowestOneWayEur} €, günübirlik ${first.sameDayReturnEur} €) ve Savaş Odası kasasına işlendi.`,
+    en:
+      `Parsed ${sailings.length} sailings for ${operatorName} (${corridor.routeLabelTr}) ` +
+      `(lowest one-way €${lowestOneWayEur}, same-day return €${first.sameDayReturnEur}) and saved to the War Room vault.`,
+  });
 
   return {
     jobId,

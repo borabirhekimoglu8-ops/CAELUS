@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, afterEach } from 'vitest';
 import ExcelJS from 'exceljs';
 // @ts-ignore — fast-formula-parser tip bildirimi içermez
 import FormulaParser from 'fast-formula-parser';
@@ -8,6 +8,7 @@ import { buildTestContext, TEST_NOW } from './helpers/caelusTestContext';
 import { buildBoardPack, boardPackFileName, type BoardPackResult } from '../src/exports/boardPack';
 import { nodeFontLoader } from '../src/exports/pdfFontsNode';
 import { modelProvenance } from '../src/platform/freshness';
+import { setActiveLocale } from '../src/i18n/activeLocale';
 import type { BoardSection } from '../src/platform/types';
 
 /* -------------------------------------------------------------------------- */
@@ -138,9 +139,14 @@ describe('Kurul sunumu paketi', () => {
   let wb: ExcelJS.Workbook;
 
   beforeAll(async () => {
+    setActiveLocale('en');
     pack = await buildBoardPack(ctx, { fontLoader: nodeFontLoader });
     wb = await loadWorkbook(pack.xlsx);
   }, 60000);
+
+  afterEach(() => {
+    setActiveLocale('en');
+  });
 
   it('paket üretilir: kapak + Satış + Bakım bölümleri ve rozet listesi', () => {
     expect(pack.pdf.byteLength).toBeGreaterThan(5000);
@@ -148,11 +154,11 @@ describe('Kurul sunumu paketi', () => {
     expect(pack.html.length).toBeGreaterThan(2000);
     expect(pack.sectionCount).toBeGreaterThanOrEqual(3);
     const titles = pack.sections.map((s) => s.titleTr);
-    expect(titles).toEqual(expect.arrayContaining(['Yönetici Özeti', '6 Kanallı Satış', 'Klas Bakım Bütçesi']));
-    for (const s of pack.sections) expect(s.badgeTr).toMatch(/^(Canlı|Önbellek|Hesap) · .+ · \d+\/100 Güven$/);
+    expect(titles).toEqual(expect.arrayContaining(['Executive Summary', '6-Channel Sales', 'Class Maintenance Budget']));
+    for (const s of pack.sections) expect(s.badgeTr).toMatch(/^(Live|Cache|Model) · .+ · \d+\/100 Confidence$/);
   });
 
-  it('(i) PDF: her sayfada logo görüntüsü, metinde CAELUS ve Türkçe başlıklar', async () => {
+  it('(i) PDF: her sayfada logo görüntüsü, metinde CAELUS ve başlıklar (EN varsayılan + TR karakter doğrulaması)', async () => {
     const doc = await PDFDocument.load(pack.pdf);
     expect(doc.getPageCount()).toBeGreaterThanOrEqual(2);
     for (const page of doc.getPages()) {
@@ -162,22 +168,41 @@ describe('Kurul sunumu paketi', () => {
     const pages = await pdfText(pack.pdf);
     const text = pages.join('\n');
     expect(text).toContain('CAELUS');
-    expect(text).toContain('Yönetici Özeti');
-    expect(text).toContain('Klas Bakım Bütçesi');
-    expect(text).toContain('6 Kanallı Satış');
-    expect(text).toContain('Güven');
-    expect(text).toContain('Hesap dayanağı');
+    expect(text).toContain('Executive Summary');
+    expect(text).toContain('Class Maintenance Budget');
+    expect(text).toContain('6-Channel Sales');
+    expect(text).toContain('Confidence');
+    expect(text).toContain('Calculation basis');
     expect(text).toContain('İDO');
     expect(pages.length).toBe(doc.getPageCount());
+
+    // Türkçe modda glif/başlık/HTML/Excel doğrulaması
+    try {
+      setActiveLocale('tr');
+      const trPack = await buildBoardPack(ctx, { fontLoader: nodeFontLoader, sections: [] });
+      const trText = (await pdfText(trPack.pdf)).join('\n');
+      expect(trText).toContain('Yönetici Özeti');
+      expect(trText).toContain('Klas Bakım Bütçesi');
+      expect(trText).toContain('6 Kanallı Satış');
+      expect(trText).toContain('Güven');
+      expect(trText).toContain('Hesap dayanağı');
+      expect(trPack.html).toContain('<html lang="tr">');
+      const trWb = await loadWorkbook(trPack.xlsx);
+      const trNames = trWb.worksheets.map((w) => w.name);
+      expect(trNames[0]).toBe('Özet');
+      expect(trNames).toContain('Girdiler');
+    } finally {
+      setActiveLocale('en');
+    }
   }, 60000);
 
   it('(ii) xlsx: logo medyası her sayfada, ≥15 formül, tümü fast-formula-parser ile ±0.01 eşleşir', () => {
     expect(wb.model.media?.length ?? 0).toBeGreaterThanOrEqual(1);
     const names = wb.worksheets.map((w) => w.name);
-    expect(names[0]).toBe('Özet');
-    expect(names).toContain('Girdiler');
-    expect(names).toContain('6 Kanallı Satış');
-    expect(names).toContain('Klas Bakım Bütçesi');
+    expect(names[0]).toBe('Summary');
+    expect(names).toContain('Inputs');
+    expect(names).toContain('6-Channel Sales');
+    expect(names).toContain('Class Maintenance Budget');
     for (const ws of wb.worksheets) {
       expect(ws.name.length).toBeLessThanOrEqual(31);
       expect(ws.name).not.toMatch(/[\\/?*[\]:]/);
@@ -197,13 +222,13 @@ describe('Kurul sunumu paketi', () => {
       }
     }
     // Çapraz sayfa başvuruları gerçekten var ve çözümlenmiş.
-    const cross = checks.filter((c) => /Girdiler!|'[^']+'!/.test(c.formula));
+    const cross = checks.filter((c) => /Inputs!|'[^']+'!/.test(c.formula));
     expect(cross.length).toBeGreaterThanOrEqual(10);
-    expect(cross.some((c) => c.sheet === 'Özet')).toBe(true);
+    expect(cross.some((c) => c.sheet === 'Summary')).toBe(true);
   });
 
   it('xlsx düzeni: tablo başlıkları A1 satırında, logo sağda, başlık kalın + dondurulmuş', () => {
-    for (const name of ['6 Kanallı Satış', 'Klas Bakım Bütçesi', 'Girdiler']) {
+    for (const name of ['6-Channel Sales', 'Class Maintenance Budget', 'Inputs']) {
       const ws = wb.getWorksheet(name)!;
       expect(ws.getCell('A1').font?.bold).toBe(true);
       expect(ws.views?.[0]?.state).toBe('frozen');
@@ -212,16 +237,16 @@ describe('Kurul sunumu paketi', () => {
       expect(img.range.tl.col, `${name} logo sütunu`).toBeGreaterThanOrEqual(nCols);
       expect(ws.headerFooter?.oddHeader).toContain('CAELUS');
     }
-    const sales = wb.getWorksheet('6 Kanallı Satış')!;
-    expect(sales.getCell('A1').value).toBe('Kanal');
+    const sales = wb.getWorksheet('6-Channel Sales')!;
+    expect(sales.getCell('A1').value).toBe('Channel');
     expect(String((sales.getCell('F2').value as any).formula)).toBe('ROUND(D2*E2,0)');
-    expect(String((sales.getCell('E2').value as any).formula)).toContain('Girdiler!$B$2');
+    expect(String((sales.getCell('E2').value as any).formula)).toContain('Inputs!$B$2');
     expect(sales.getCell('F2').numFmt).toBe('#,##0');
-    expect(wb.getWorksheet('Özet')!.getImages().length).toBeGreaterThanOrEqual(1);
+    expect(wb.getWorksheet('Summary')!.getImages().length).toBeGreaterThanOrEqual(1);
   });
 
   it('Excel değerleri motor çıktısıyla birebir aynı', () => {
-    const sales = wb.getWorksheet('6 Kanallı Satış')!;
+    const sales = wb.getWorksheet('6-Channel Sales')!;
     ctx.commercial.channels.forEach((ch, i) => {
       const r = i + 2;
       expect((sales.getCell(`D${r}`).value as any).result).toBe(ch.annualPassengers);
@@ -231,32 +256,32 @@ describe('Kurul sunumu paketi', () => {
       expect((sales.getCell(`I${r}`).value as any).result).toBe(ch.annualNetRevenueEur);
     });
     expect((sales.getCell('I10').value as any).result).toBe(ctx.commercial.annualTotalNetRevenueEur);
-    const maint = wb.getWorksheet('Klas Bakım Bütçesi')!;
+    const maint = wb.getWorksheet('Class Maintenance Budget')!;
     expect((maint.getCell('B7').value as any).result).toBe(ctx.maintenance.totalAnnualMaintenanceEur);
   });
 
-  it('(iii) HTML: gömülü SVG logo, tabular-nums, lang="tr", rozet metinleri, başlık yapısı', () => {
+  it('(iii) HTML: gömülü SVG logo, tabular-nums, lang="en", rozet metinleri, başlık yapısı', () => {
     const html = pack.html;
-    expect(html).toContain('<html lang="tr">');
+    expect(html).toContain('<html lang="en">');
     expect(html).toContain('<svg');
     expect(html).toContain('tabular-nums');
     expect(html).toContain('@media print');
-    expect(html).toContain('Yönetici Özeti');
-    expect(html).toContain('Klas Bakım Bütçesi');
+    expect(html).toContain('Executive Summary');
+    expect(html).toContain('Class Maintenance Budget');
     expect((html.match(/<h1[ >]/g) ?? []).length).toBe(1);
     expect((html.match(/<h2[ >]/g) ?? []).length).toBeGreaterThanOrEqual(3);
-    expect(html).toMatch(/Hesap · [^<]+ · \d+\/100 Güven/);
-    expect(html).toContain('Gemi');
+    expect(html).toMatch(/Model · [^<]+ · \d+\/100 Confidence/);
+    expect(html).toContain('Vessel');
     expect(html).not.toMatch(/<script/i);
     expect(html).not.toMatch(/box-shadow|gradient\(/);
   });
 
-  it('gemi seçilmediğinde "Gemi seçilmedi" etiketi yazılır', async () => {
+  it('gemi seçilmediğinde "No vessel selected" etiketi yazılır', async () => {
     const noVessel = buildTestContext({ vessel: null });
     const p = await buildBoardPack(noVessel, { fontLoader: nodeFontLoader, sections: [] });
-    expect(p.html).toContain('Gemi seçilmedi');
+    expect(p.html).toContain('No vessel selected');
     const text = (await pdfText(p.pdf)).join(' ');
-    expect(text).toContain('Gemi seçilmedi');
+    expect(text).toContain('No vessel selected');
   }, 60000);
 
   it('(iv) enjekte edilen formüllü bölüm: xlsx formülü korunur, adresler kaymaz', async () => {
@@ -312,10 +337,19 @@ describe('Kurul sunumu paketi', () => {
   }, 60000);
 
   it('dosya adı biçimi', () => {
-    expect(boardPackFileName(ctx, TEST_NOW, 'pdf')).toBe('CAELUS_Kurul_Paketi_TRSEF-GRSMI_2026-12-01.pdf');
+    expect(boardPackFileName(ctx, TEST_NOW, 'pdf')).toBe('CAELUS_Board_Pack_TRSEF-GRSMI_2026-12-01.pdf');
     expect(boardPackFileName({ originPort: null, destinationPort: null }, TEST_NOW, 'xlsx')).toBe(
-      'CAELUS_Kurul_Paketi_ROTASIZ_2026-12-01.xlsx'
+      'CAELUS_Board_Pack_NO-ROUTE_2026-12-01.xlsx'
     );
+    try {
+      setActiveLocale('tr');
+      expect(boardPackFileName(ctx, TEST_NOW, 'pdf')).toBe('CAELUS_Kurul_Paketi_TRSEF-GRSMI_2026-12-01.pdf');
+      expect(boardPackFileName({ originPort: null, destinationPort: null }, TEST_NOW, 'xlsx')).toBe(
+        'CAELUS_Kurul_Paketi_ROTASIZ_2026-12-01.xlsx'
+      );
+    } finally {
+      setActiveLocale('en');
+    }
   });
 
   it('aynı girdi → aynı paket (deterministik HTML)', async () => {

@@ -29,7 +29,7 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
   onChangeFuelPrice,
   onChangeShockScenario,
 }) => {
-  const { t } = useI18n();
+  const { locale, intlLocale, t } = useI18n();
   const { safety, optimization, impactGraph } = evalBundle;
 
   return (
@@ -136,7 +136,7 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
                 color: optimization.dailyNetOperatingMarginEur >= 0 ? '#34D399' : '#FCA5A5',
               }}
             >
-              {optimization.dailyNetOperatingMarginEur.toLocaleString('tr-TR')} €
+              {optimization.dailyNetOperatingMarginEur.toLocaleString(intlLocale)} €
             </div>
           </div>
           <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid var(--caelus-border-subtle)', padding: '9px 10px', borderRadius: '8px' }}>
@@ -217,10 +217,10 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', marginBottom: '10px' }}>
           {[
-            { id: 'nominal' as const, label: 'Standart Sezon' },
-            { id: 'meltem_surge' as const, label: 'Sert Meltem (+2 Bft)' },
-            { id: 'bunker_spike' as const, label: 'Yakıt Şoku (+%15)' },
-            { id: 'border_queue' as const, label: 'Gümrük Yoğunluğu' },
+            { id: 'nominal' as const, label: locale === 'tr' ? 'Standart Sezon' : 'Standard Season' },
+            { id: 'meltem_surge' as const, label: locale === 'tr' ? 'Sert Meltem (+2 Bft)' : 'Strong Meltemi (+2 Bft)' },
+            { id: 'bunker_spike' as const, label: locale === 'tr' ? 'Yakıt Şoku (+%15)' : 'Bunker Shock (+15%)' },
+            { id: 'border_queue' as const, label: locale === 'tr' ? 'Gümrük Yoğunluğu' : 'Customs Congestion' },
           ].map((sc) => (
             <button
               key={sc.id}

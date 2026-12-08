@@ -1,0 +1,253 @@
+{
+  "bundle_id": "caelus-v7-darpa-brain-bundle-2026.12",
+  "generated_at": "2026-12-08T20:32:00+03:00",
+  "curator_agent": "caelus-deep-research-integrator",
+  "license_policy": {
+    "allowed_spdx": ["MIT", "Apache-2.0", "BSD-2-Clause", "BSD-3-Clause", "ISC", "CC0-1.0", "Zlib"],
+    "forbidden_spdx": ["GPL", "LGPL", "AGPL"]
+  },
+  "sources": [
+    {
+      "id": "darpa-ansr",
+      "name": "DARPA ANSR (Assured Neuro Symbolic Learning and Reasoning)",
+      "institution": "DARPA",
+      "domain": "neuro_symbolic_autonomy",
+      "url": "https://www.darpa.mil/research/programs/assured-neuro-symbolic-learning-and-reasoning",
+      "spdx_license": "Public Research Program",
+      "deny_toml_compliant": true,
+      "maturity": "reference_architecture",
+      "caelus_role": "Blueprint for combining probabilistic/online learning with formal symbolic verification (Ada SPARK + Lean 4)."
+    },
+    {
+      "id": "darpa-tiamat",
+      "name": "DARPA TIAMAT (Transfer from Imprecise and Abstract Models to Autonomous Technologies)",
+      "institution": "DARPA",
+      "domain": "abstract_to_real_transfer",
+      "url": "https://www.darpa.mil/research/programs/transfer-from-imprecise-and-abstract-models-to-autonomous-technologies",
+      "spdx_license": "Public Research Program",
+      "deny_toml_compliant": true,
+      "maturity": "reference_architecture",
+      "caelus_role": "Fast adaptation from abstract physical/causal models to unseen maritime scenarios without massive high-fidelity retraining."
+    },
+    {
+      "id": "darpa-assured-autonomy",
+      "name": "DARPA Assured Autonomy",
+      "institution": "DARPA",
+      "domain": "runtime_assurance",
+      "url": "https://www.darpa.mil/research/programs/assured-autonomy",
+      "spdx_license": "Public Research Program",
+      "deny_toml_compliant": true,
+      "maturity": "reference_architecture",
+      "caelus_role": "Runtime Assurance (RTA) monitor and formal safety arbiter wrapping learning-enabled autonomy."
+    },
+    {
+      "id": "darpa-l2m",
+      "name": "DARPA L2M (Lifelong Learning Machines)",
+      "institution": "DARPA",
+      "domain": "continual_learning",
+      "url": "https://www.darpa.mil/research/programs/lifelong-learning-machines",
+      "spdx_license": "Public Research Program",
+      "deny_toml_compliant": true,
+      "maturity": "reference_architecture",
+      "caelus_role": "Online non-catastrophic adaptation to hull fouling, fuel drift, strait congestion, and novel crises."
+    },
+    {
+      "id": "darpa-nomars",
+      "name": "DARPA NOMARS (No Manning Required Ship / USX-1 Defiant)",
+      "institution": "DARPA / Serco",
+      "domain": "autonomous_maritime",
+      "url": "https://www.darpa.mil/research/programs/no-manning-required-ship",
+      "spdx_license": "Public Research Program",
+      "deny_toml_compliant": true,
+      "maturity": "reference_architecture",
+      "caelus_role": "Operational autonomy benchmark for long-endurance unmanned maritime decision systems (2025-2026 trials)."
+    },
+    {
+      "id": "deepmind-alphaproof",
+      "name": "DeepMind AlphaProof & AlphaProof Code",
+      "institution": "Google DeepMind",
+      "domain": "formal_proof_synthesis",
+      "url": "https://deepmind.google/discover/blog/ai-solves-imo-problems-at-silver-medal-level/",
+      "spdx_license": "Research Reference",
+      "deny_toml_compliant": true,
+      "maturity": "reference_architecture",
+      "caelus_role": "Formal proof verification pipeline inspiration linking autonomous plans to Lean 4 kernel checking."
+    },
+    {
+      "id": "deepmind-alphaevolve",
+      "name": "DeepMind AlphaEvolve",
+      "institution": "Google DeepMind",
+      "domain": "evolutionary_algorithm_discovery",
+      "url": "https://deepmind.google/discover/blog/alphaevolve-a-gemini-powered-coding-agent-for-designing-advanced-algorithms/",
+      "spdx_license": "Research Reference",
+      "deny_toml_compliant": true,
+      "maturity": "reference_architecture",
+      "caelus_role": "Locked-evaluator evolutionary loop for synthesizing, benchmarking, and promoting verified maritime strategies."
+    },
+    {
+      "id": "clarabel-rs",
+      "name": "Clarabel.rs",
+      "institution": "University of Oxford Control Group",
+      "domain": "rust_qp_conic_optimization",
+      "url": "https://github.com/oxfordcontrol/Clarabel.rs",
+      "spdx_license": "Apache-2.0",
+      "deny_toml_compliant": true,
+      "maturity": "production_ready",
+      "caelus_role": "Pure-Rust real-time Quadratic/Conic solver for CBF/HJI safety filtering and continuous trajectory optimization."
+    },
+    {
+      "id": "verus-lang",
+      "name": "Verus (Formal Verification for Rust)",
+      "institution": "CMU / VMware Research / Microsoft",
+      "domain": "rust_formal_verification",
+      "url": "https://github.com/verus-lang/verus",
+      "spdx_license": "MIT",
+      "deny_toml_compliant": true,
+      "maturity": "production_ready",
+      "caelus_role": "Optional Z3-backed static specification proofs directly inside Rust safety-critical modules."
+    },
+    {
+      "id": "kani-rust-verifier",
+      "name": "Kani Rust Verifier",
+      "institution": "AWS",
+      "domain": "rust_bounded_model_checking",
+      "url": "https://github.com/model-checking/kani",
+      "spdx_license": "MIT OR Apache-2.0",
+      "deny_toml_compliant": true,
+      "maturity": "production_ready",
+      "caelus_role": "Bit-precise bounded model checking for absence of panics, arithmetic overflows, and invariant breaches in Rust."
+    },
+    {
+      "id": "pykeio-ort",
+      "name": "ort (Rust ONNX Runtime)",
+      "institution": "pyke.io",
+      "domain": "rust_ml_inference",
+      "url": "https://github.com/pykeio/ort",
+      "spdx_license": "MIT OR Apache-2.0",
+      "deny_toml_compliant": true,
+      "maturity": "production_ready",
+      "caelus_role": "Safe Rust ONNX inference bridge for local vision/audio models and future GPU-trained FNO/PINN weights."
+    },
+    {
+      "id": "huggingface-candle",
+      "name": "Candle (Minimalist Rust ML Framework)",
+      "institution": "Hugging Face",
+      "domain": "rust_ml_runtime",
+      "url": "https://github.com/huggingface/candle",
+      "spdx_license": "MIT OR Apache-2.0",
+      "deny_toml_compliant": true,
+      "maturity": "production_ready",
+      "caelus_role": "Zero-Python local embedding, lightweight neural scoring, and CPU/GPU tensor operations in Rust."
+    },
+    {
+      "id": "mistral-rs",
+      "name": "mistral.rs",
+      "institution": "EricLBuehler / Open Source",
+      "domain": "rust_local_llm_engine",
+      "url": "https://github.com/EricLBuehler/mistral.rs",
+      "spdx_license": "MIT",
+      "deny_toml_compliant": true,
+      "maturity": "production_ready",
+      "caelus_role": "Optional embedded pure-Rust quantized SLM/LLM runtime alongside Ollama for strict air-gap deployments."
+    },
+    {
+      "id": "stanford-hj-reachability",
+      "name": "StanfordASL/hj_reachability",
+      "institution": "Stanford ASL / UC Berkeley Hybrid Systems Lab",
+      "domain": "hji_differential_games",
+      "url": "https://github.com/StanfordASL/hj_reachability",
+      "spdx_license": "MIT",
+      "deny_toml_compliant": true,
+      "maturity": "reference_architecture",
+      "caelus_role": "Mathematical reference for Hamilton-Jacobi-Isaacs backward reachable sets and adversarial collision-avoidance games."
+    },
+    {
+      "id": "rxinfer-jl",
+      "name": "ReactiveBayes/RxInfer.jl",
+      "institution": "BIASlab (TU Eindhoven) / ReactiveBayes",
+      "domain": "active_inference_factor_graphs",
+      "url": "https://github.com/ReactiveBayes/RxInfer.jl",
+      "spdx_license": "MIT",
+      "deny_toml_compliant": true,
+      "maturity": "reference_architecture",
+      "caelus_role": "Reference architecture for real-time reactive variational message passing and continuous Active Inference."
+    },
+    {
+      "id": "pymdp",
+      "name": "infer-actively/pymdp",
+      "institution": "Active Inference Community",
+      "domain": "active_inference_pomdp",
+      "url": "https://github.com/infer-actively/pymdp",
+      "spdx_license": "MIT",
+      "deny_toml_compliant": true,
+      "maturity": "reference_architecture",
+      "caelus_role": "Reference formulation for discrete Active Inference Expected Free Energy (EFE) epistemic vs pragmatic policy selection."
+    },
+    {
+      "id": "dowhy",
+      "name": "py-why/dowhy",
+      "institution": "PyWhy / Microsoft Research",
+      "domain": "causal_inference",
+      "url": "https://github.com/py-why/dowhy",
+      "spdx_license": "MIT",
+      "deny_toml_compliant": true,
+      "maturity": "reference_architecture",
+      "caelus_role": "Structural Causal Model (SCM) and Pearl do-calculus counterfactual reasoning design reference."
+    },
+    {
+      "id": "meta-vjepa2",
+      "name": "facebookresearch/vjepa2",
+      "institution": "Meta FAIR (Yann LeCun)",
+      "domain": "latent_world_models",
+      "url": "https://github.com/facebookresearch/vjepa2",
+      "spdx_license": "Apache-2.0",
+      "deny_toml_compliant": true,
+      "maturity": "future_gpu_phase",
+      "caelus_role": "Phase-2 GPU world-model reference for latent predictive maritime perception from camera/radar streams."
+    },
+    {
+      "id": "dreamerv3",
+      "name": "danijar/dreamerv3",
+      "institution": "Danijar Hafner / DeepMind",
+      "domain": "latent_world_models",
+      "url": "https://github.com/danijar/dreamerv3",
+      "spdx_license": "MIT",
+      "deny_toml_compliant": true,
+      "maturity": "future_gpu_phase",
+      "caelus_role": "Imagination-based latent world-model planning architecture reference for future GPU-trained agents."
+    },
+    {
+      "id": "nvidia-physicsnemo",
+      "name": "NVIDIA/physicsnemo",
+      "institution": "NVIDIA",
+      "domain": "physics_ai_neural_operators",
+      "url": "https://github.com/NVIDIA/physicsnemo",
+      "spdx_license": "Apache-2.0",
+      "deny_toml_compliant": true,
+      "maturity": "future_gpu_phase",
+      "caelus_role": "Physics-informed neural operator training pipeline for future GPU-trained hydrodynamic & sea-state surrogates (exported to ONNX for CAELUS ort)."
+    },
+    {
+      "id": "nvidia-earth2studio",
+      "name": "NVIDIA/earth2studio (FourCastNet 3)",
+      "institution": "NVIDIA",
+      "domain": "global_weather_sfno",
+      "url": "https://github.com/NVIDIA/earth2studio",
+      "spdx_license": "Apache-2.0",
+      "deny_toml_compliant": true,
+      "maturity": "future_gpu_phase",
+      "caelus_role": "Spherical Fourier Neural Operator global ensemble weather/marine forecasting reference for GPU server tiers."
+    },
+    {
+      "id": "ntnu-amos-colregs",
+      "name": "NTNU AMOS Maritime Collision Avoidance Research",
+      "institution": "Norwegian University of Science and Technology (NTNU)",
+      "domain": "maritime_colregs_autonomy",
+      "url": "https://www.ntnu.edu/amos",
+      "spdx_license": "Academic / Open Benchmarks",
+      "deny_toml_compliant": true,
+      "maturity": "reference_architecture",
+      "caelus_role": "Maritime COLREGS rules-of-the-road benchmark scenarios (head-on, crossing, overtaking, anti-grounding)."
+    }
+  ]
+}

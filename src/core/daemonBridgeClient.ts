@@ -139,6 +139,14 @@ export async function ingestDaemonVaultRecord(
   authToken?: string
 ): Promise<{ record_id: string; sha256_hex: string } | null> {
   if (typeof fetch !== 'function') return null;
+  const authHeaders = resolveDaemonAuthHeaders(authToken);
+  const isRealBrowser =
+    typeof window !== 'undefined' &&
+    typeof navigator !== 'undefined' &&
+    !/jsdom/i.test(navigator.userAgent || '');
+  if (isRealBrowser && Object.keys(authHeaders).length === 0) {
+    return null;
+  }
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -146,7 +154,7 @@ export async function ingestDaemonVaultRecord(
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...resolveDaemonAuthHeaders(authToken),
+        ...authHeaders,
       },
       body: JSON.stringify(payload),
       signal: ctrl.signal,
@@ -169,6 +177,14 @@ export async function searchDaemonFts(
   const q = query.trim();
   const mod = moduleCode?.trim() || '';
   if ((!q && !mod) || typeof fetch !== 'function') return [];
+  const authHeaders = resolveDaemonAuthHeaders(authToken);
+  const isRealBrowser =
+    typeof window !== 'undefined' &&
+    typeof navigator !== 'undefined' &&
+    !/jsdom/i.test(navigator.userAgent || '');
+  if (isRealBrowser && Object.keys(authHeaders).length === 0) {
+    return [];
+  }
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -176,7 +192,7 @@ export async function searchDaemonFts(
     if (q) qs.set('q', q);
     if (mod) qs.set('module', mod);
     const resp = await fetch(`${CAELUS_DAEMON_ORIGIN}/api/search?${qs.toString()}`, {
-      headers: resolveDaemonAuthHeaders(authToken),
+      headers: authHeaders,
       signal: ctrl.signal,
     });
     clearTimeout(timer);

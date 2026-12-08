@@ -1,6 +1,6 @@
 import React from 'react';
 import { Loader2 } from 'lucide-react';
-import { useI18n } from '../i18n';
+import { useI18n, pickLocaleText } from '../i18n';
 import { formatVesselMetric, type VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import { VesselTypeSilhouette } from './VesselTypeSilhouette';
 
@@ -12,7 +12,7 @@ interface VesselTechnicalGaCardProps {
 }
 
 const CLASS_LABELS: Record<VerifiedImoVessel['classificationSociety'], string> = {
-  TURK_LOYDU: 'Türk Loydu',
+  TURK_LOYDU: 'Turk Loydu (TL)',
   DNV: 'DNV Maritime',
   BUREAU_VERITAS: 'Bureau Veritas',
   LLOYDS_REGISTER: "Lloyd's Register",
@@ -29,20 +29,21 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
   building3d = false,
   compact = false,
 }) => {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const isCatamaran = vessel.hullType === 'catamaran_hsc';
   const loaStr = formatVesselMetric(vessel, vessel.loaMeters, 1, 'm');
   const beamStr = formatVesselMetric(vessel, vessel.beamMeters, 1, 'm');
   const draftStr = formatVesselMetric(vessel, vessel.draftMeters, 2, 'm');
   const gtStr = formatVesselMetric(vessel, vessel.grossTonnage, 0, 'GT');
   const speedStr = formatVesselMetric(vessel, vessel.serviceSpeedKnots, 1, 'kn');
+  const paxUnit = pickLocaleText({ tr: 'Yolcu', en: 'Pax', el: 'Επιβάτες', fr: 'Pax' }, locale);
   const capStr =
     vessel.hasVerifiedParticulars === false
       ? '—'
       : vessel.teuCapacity && vessel.teuCapacity > 0
         ? `${vessel.teuCapacity} TEU`
         : vessel.paxCapacity > 0
-          ? `${vessel.paxCapacity} Yolcu`
+          ? `${vessel.paxCapacity} ${paxUnit}`
           : '—';
 
   return (
@@ -224,7 +225,19 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
               padding: '10px',
             }}
           >
-            <svg viewBox="0 0 560 210" width="100%" height="176" role="img" aria-label={`${vessel.name} Teknik Profil Planı`}>
+            <svg
+              viewBox="0 0 560 210"
+              width="100%"
+              height="176"
+              role="img"
+              aria-label={pickLocaleText(
+                {
+                  tr: `${vessel.name} Teknik Profil Planı`,
+                  en: `${vessel.name} Technical Profile Plan`,
+                },
+                locale
+              )}
+            >
               <defs>
                 <pattern id="gaGridLight" width="28" height="28" patternUnits="userSpaceOnUse">
                   <path d="M 28 0 L 0 0 0 28" fill="none" stroke="rgba(148, 179, 214, 0.12)" strokeWidth="0.8" />
@@ -319,8 +332,19 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
               }}
             >
               {building3d
-                ? '3B Model Üretiliyor...'
-                : 'Fotoğraftan 3B Model Üret / Yükselt'}
+                ? pickLocaleText(
+                    { tr: '3B Model Üretiliyor...', en: 'Building 3D Model...', el: 'Κατασκευή 3D...', fr: 'Création Modèle 3D...' },
+                    locale
+                  )
+                : pickLocaleText(
+                    {
+                      tr: 'Fotoğraftan 3B Model Üret / Yükselt',
+                      en: 'Generate / Upgrade 3D Model from Photo',
+                      el: 'Δημιουργία / Αναβάθμιση 3D από Φωτογραφία',
+                      fr: 'Générer / Améliorer Modèle 3D depuis Photo',
+                    },
+                    locale
+                  )}
             </button>
           )}
         </div>

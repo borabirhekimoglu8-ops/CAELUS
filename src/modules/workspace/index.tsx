@@ -33,7 +33,7 @@ export const ModuleM41WrkFolder: React.FC<VisionModuleComponentProps> = ({ ctx, 
           value={ctx.scenarioName}
           disabled={ctx.planLocked}
           onChange={(e) => ctx.onChangeScenarioName(e.target.value)}
-          style={{ width: "54px", height: "24px", padding: "2px 4px", fontSize: "9.5px" }}
+          style={{ width: "128px", height: "24px", padding: "2px 6px", fontSize: "10px" }}
         />
       </label>
     );

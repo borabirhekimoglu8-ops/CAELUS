@@ -39,7 +39,86 @@ import {
 import { webglBudgetGuard } from '../../webgl/webglBudgetGuard';
 import { ProvenancePopover } from '../../components/ui/ProvenancePopover';
 import { useRapidsLakehouseStore, rapidsLakehouseStore } from '../../data/rapidsLakehouseStore';
-import { useI18n } from '../../i18n';
+import { useI18n, type CaelusLocale } from '../../i18n';
+import {
+  applyCutawayAndWireframeState,
+  ensureCutawayAnatomyNodes,
+} from '../../three/cutawayAnatomy';
+
+const STUDIO_V6_COPY: Record<
+  CaelusLocale,
+  {
+    cutawayBtn: string;
+    wireframeBtn: string;
+    deckLightsBtn: string;
+    measureBtn: string;
+    downloadUsdzBtn: string;
+    inspectUsdaBtn: string;
+    usdaModalTitle: string;
+    usdaDownloadBtn: string;
+    closeBtn: string;
+    cutawayLegend: string;
+    ed25519Verified: string;
+    ed25519Pending: string;
+  }
+> = {
+  tr: {
+    cutawayBtn: 'İç Kesit (Makine/Ambar)',
+    wireframeBtn: 'Tel Kafes',
+    deckLightsBtn: 'Güverte Işığı',
+    measureBtn: 'Ölçüm',
+    downloadUsdzBtn: '.USDZ (OpenUSD) İndir',
+    inspectUsdaBtn: '.USDA Kaynak İncele',
+    usdaModalTitle: 'OpenUSD (#usda 1.0) Sahne Kaynağı',
+    usdaDownloadBtn: '.USDA İndir',
+    closeBtn: 'Kapat',
+    cutawayLegend: 'İç Kesit Aktif: hull_outer (saydam) · engine_room_cutaway · cargo_holds_or_tanks · propulsion_rudder',
+    ed25519Verified: 'Ed25519 İmzalı & Doğrulandı',
+    ed25519Pending: 'Ed25519 Mühür Bekliyor',
+  },
+  en: {
+    cutawayBtn: 'Cutaway Anatomy',
+    wireframeBtn: 'Wireframe',
+    deckLightsBtn: 'Deck Lights',
+    measureBtn: 'Measure',
+    downloadUsdzBtn: 'Download .USDZ (OpenUSD)',
+    inspectUsdaBtn: 'Inspect .USDA Source',
+    usdaModalTitle: 'OpenUSD (#usda 1.0) Scene Source',
+    usdaDownloadBtn: 'Download .USDA',
+    closeBtn: 'Close',
+    cutawayLegend: 'Cutaway Active: hull_outer (translucent) · engine_room_cutaway · cargo_holds_or_tanks · propulsion_rudder',
+    ed25519Verified: 'Ed25519 Signed & Verified',
+    ed25519Pending: 'Ed25519 Seal Pending',
+  },
+  el: {
+    cutawayBtn: 'Εσωτερική Τομή',
+    wireframeBtn: 'Πλέγμα',
+    deckLightsBtn: 'Φώτα Καταστρώματος',
+    measureBtn: 'Μέτρηση',
+    downloadUsdzBtn: 'Λήψη .USDZ (OpenUSD)',
+    inspectUsdaBtn: 'Προβολή .USDA',
+    usdaModalTitle: 'Πηγή Σκηνής OpenUSD (#usda 1.0)',
+    usdaDownloadBtn: 'Λήψη .USDA',
+    closeBtn: 'Κλείσιμο',
+    cutawayLegend: 'Ενεργή Τομή: hull_outer · engine_room_cutaway · cargo_holds_or_tanks · propulsion_rudder',
+    ed25519Verified: 'Επαληθευμένο Ed25519',
+    ed25519Pending: 'Αναμονή Ed25519',
+  },
+  fr: {
+    cutawayBtn: 'Coupe Anatomie 3D',
+    wireframeBtn: 'Filaire',
+    deckLightsBtn: 'Feux Pont',
+    measureBtn: 'Mesure',
+    downloadUsdzBtn: 'Télécharger .USDZ (OpenUSD)',
+    inspectUsdaBtn: 'Inspecter .USDA',
+    usdaModalTitle: 'Source OpenUSD (#usda 1.0)',
+    usdaDownloadBtn: 'Télécharger .USDA',
+    closeBtn: 'Fermer',
+    cutawayLegend: 'Coupe Active : hull_outer · engine_room_cutaway · cargo_holds_or_tanks · propulsion_rudder',
+    ed25519Verified: 'Signé & Vérifié Ed25519',
+    ed25519Pending: 'Signature Ed25519 en attente',
+  },
+};
 
 export type StudioCameraPreset = 'iso' | 'port' | 'starboard' | 'bow';
 
@@ -60,10 +139,13 @@ interface FleetStudio3DRoomProps {
   executionTier: ExecutionTier;
   formalGate: AdaSparkFormalGateReport;
   hasOpenUsd: boolean;
+  openUsdUsdaText?: string;
+  ed25519Verified?: boolean;
   forging: boolean;
   onToggleFlipBow: () => void;
   onExportGlb: () => void;
   onExportOpenUsd: () => void;
+  onExportUsda?: () => void;
   onOpenOnGlobe?: () => void;
 }
 
@@ -117,13 +199,17 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
   executionTier,
   formalGate,
   hasOpenUsd,
+  openUsdUsdaText = '',
+  ed25519Verified = false,
   forging,
   onToggleFlipBow,
   onExportGlb,
   onExportOpenUsd,
+  onExportUsda,
   onOpenOnGlobe,
 }) => {
-  const { tf, tDiag, fmtMaritimeNum , t } = useI18n();
+  const { tf, tDiag, fmtMaritimeNum, t, locale } = useI18n();
+  const sCopy = STUDIO_V6_COPY[locale] ?? STUDIO_V6_COPY.en;
   const mountRef = useRef<HTMLDivElement | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
@@ -137,6 +223,11 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
   const parquetInputRef = useRef<HTMLInputElement | null>(null);
 
   const [activePreset, setActivePreset] = useState<StudioCameraPreset>('iso');
+  const [cutawayEnabled, setCutawayEnabled] = useState<boolean>(false);
+  const [wireframeEnabled, setWireframeEnabled] = useState<boolean>(false);
+  const [deckLightsBoost, setDeckLightsBoost] = useState<boolean>(false);
+  const [measureVisible, setMeasureVisible] = useState<boolean>(true);
+  const [usdaModalOpen, setUsdaModalOpen] = useState<boolean>(false);
   const [provenanceOpen, setProvenanceOpen] = useState<boolean>(false);
   const [bridgePanelOpen, setBridgePanelOpen] = useState<boolean>(false);
   const [selectedGpuEngine, setSelectedGpuEngine] = useState<Photo3DEngineId>('trellis2');
@@ -169,6 +260,23 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       renderCtrlRef.current.markDirty();
     }
   }, [flipBowZ]);
+
+  // Sync 3D Cutaway Anatomy, Wireframe, Deck Lights & Measurement overlays without rebuilding WebGL context
+  useEffect(() => {
+    if (hullPivotRef.current) {
+      applyCutawayAndWireframeState(hullPivotRef.current, {
+        cutawayEnabled,
+        wireframeEnabled,
+      });
+    }
+    if (dirLightRef.current) {
+      dirLightRef.current.intensity = deckLightsBoost ? 2.25 : 1.35;
+    }
+    if (stageGroupRef.current) {
+      stageGroupRef.current.visible = measureVisible;
+    }
+    renderCtrlRef.current.markDirty();
+  }, [cutawayEnabled, wireframeEnabled, deckLightsBoost, measureVisible]);
 
   // Single WebGL Architectural White Cyclorama Studio Scene (mounted once per room)
   useEffect(() => {
@@ -481,6 +589,11 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
             }
           });
           seatVesselAtWaterline(instance, effLoa, effDraft);
+          ensureCutawayAnatomyNodes(instance, effLoa, effBeam, effDraft);
+          applyCutawayAndWireframeState(instance, {
+            cutawayEnabled,
+            wireframeEnabled,
+          });
           hullPivot.add(instance);
           loadedGlbKeyRef.current = fullMeshKey;
           renderCtrlRef.current.markDirty();
@@ -498,8 +611,13 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
             effLoa,
             effBeam,
             effDraft,
-            'YEDEK SİLUET'
+            locale === 'tr' ? 'YEDEK SİLUET' : 'FALLBACK SILHOUETTE'
           );
+          ensureCutawayAnatomyNodes(fallback, effLoa, effBeam, effDraft);
+          applyCutawayAndWireframeState(fallback, {
+            cutawayEnabled,
+            wireframeEnabled,
+          });
           hullPivot.add(fallback);
           loadedGlbKeyRef.current = null;
           renderCtrlRef.current.markDirty();
@@ -565,7 +683,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
         `IMO ${imo || 'DRAFT'} • ${(out.finalGlbBytes.byteLength / 1024).toFixed(1)} KB • y=0.00 m`
       );
     } catch {
-      setBridgeStatusMsg('GLB işleme hatası');
+      setBridgeStatusMsg(locale === 'tr' ? 'GLB işleme hatası' : 'GLB processing error');
     } finally {
       setBridgeBusy(false);
     }
@@ -588,7 +706,9 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       setBridgeStatusMsg(
         res.status === 'generated_and_stored'
           ? `${res.engineUsed} OK (${((res.glbBytes?.byteLength ?? 0) / 1024).toFixed(1)} KB)`
-          : `${selectedGpuEngine.toUpperCase()} yerel GPU servisi yanıt vermedi`
+          : locale === 'tr'
+            ? `${selectedGpuEngine.toUpperCase()} yerel GPU servisi yanıt vermedi`
+            : `${selectedGpuEngine.toUpperCase()} local GPU service did not respond`
       );
     } finally {
       setBridgeBusy(false);
@@ -957,6 +1077,52 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
 
         <button
           type="button"
+          data-testid="studio-btn-cutaway-anatomy"
+          aria-pressed={cutawayEnabled}
+          className={cutawayEnabled ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
+          onClick={() => setCutawayEnabled((v) => !v)}
+          style={{ padding: '4px 9px', fontSize: '11px', borderRadius: '0px' }}
+        >
+          {sCopy.cutawayBtn}
+        </button>
+
+        <button
+          type="button"
+          data-testid="studio-btn-wireframe"
+          aria-pressed={wireframeEnabled}
+          className={wireframeEnabled ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
+          onClick={() => setWireframeEnabled((v) => !v)}
+          style={{ padding: '4px 8px', fontSize: '11px', borderRadius: '0px' }}
+        >
+          {sCopy.wireframeBtn}
+        </button>
+
+        <button
+          type="button"
+          data-testid="studio-btn-deck-lights"
+          aria-pressed={deckLightsBoost}
+          className={deckLightsBoost ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
+          onClick={() => setDeckLightsBoost((v) => !v)}
+          style={{ padding: '4px 8px', fontSize: '11px', borderRadius: '0px' }}
+        >
+          {sCopy.deckLightsBtn}
+        </button>
+
+        <button
+          type="button"
+          data-testid="studio-btn-measure"
+          aria-pressed={measureVisible}
+          className={measureVisible ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
+          onClick={() => setMeasureVisible((v) => !v)}
+          style={{ padding: '4px 8px', fontSize: '11px', borderRadius: '0px' }}
+        >
+          {sCopy.measureBtn}
+        </button>
+
+        <span style={{ width: '1px', height: '18px', background: 'var(--caelus-border-subtle)', margin: '0 2px' }} />
+
+        <button
+          type="button"
           data-testid="fleet-btn-flip-bow"
           aria-pressed={flipBowZ}
           className={flipBowZ ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
@@ -1003,10 +1169,30 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
             gap: '4px',
             padding: '4px 9px',
             fontSize: '11px',
+            borderRadius: '0px',
           }}
         >
           <FileBox size={12} />
-          <span>{tf('studio-btn-export-usd')}</span>
+          <span>{sCopy.downloadUsdzBtn}</span>
+        </button>
+
+        <button
+          type="button"
+          data-testid="studio-btn-inspect-usda"
+          className="caelus-btn-ghost"
+          disabled={!hasOpenUsd}
+          onClick={() => setUsdaModalOpen(true)}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '4px',
+            padding: '4px 9px',
+            fontSize: '11px',
+            borderRadius: '0px',
+          }}
+        >
+          <FileBox size={12} />
+          <span>{sCopy.inspectUsdaBtn}</span>
         </button>
 
         {onOpenOnGlobe && glbBuffer && (
@@ -1120,6 +1306,106 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
               {bridgeStatusMsg}
             </div>
           )}
+        </div>
+      )}
+
+      {cutawayEnabled && (
+        <div
+          data-testid="studio-cutaway-active-banner"
+          className="caelus-telemetry-num"
+          style={{
+            position: 'absolute',
+            top: '12px',
+            left: '12px',
+            zIndex: 11,
+            background: 'rgba(0, 0, 0, 0.92)',
+            border: '1px solid #D97706',
+            color: '#FDE68A',
+            padding: '5px 10px',
+            fontSize: '10.5px',
+            fontWeight: 700,
+          }}
+        >
+          {sCopy.cutawayLegend}
+        </div>
+      )}
+
+      {usdaModalOpen && (
+        <div
+          data-testid="studio-usda-inspector-modal"
+          role="dialog"
+          aria-label={sCopy.usdaModalTitle}
+          style={{
+            position: 'absolute',
+            inset: '20px',
+            zIndex: 30,
+            background: 'var(--caelus-canvas)',
+            border: '1px solid #FFFFFF',
+            display: 'flex',
+            flexDirection: 'column',
+            padding: '14px',
+            gap: '10px',
+            color: '#FFFFFF',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <span style={{ fontSize: '13px', fontWeight: 700 }}>{sCopy.usdaModalTitle}</span>
+              <span
+                className="caelus-telemetry-num"
+                style={{
+                  fontSize: '10px',
+                  padding: '2px 7px',
+                  border: '1px solid #34D399',
+                  color: ed25519Verified || formalGate.ed25519Status === 'VERIFIED' ? '#34D399' : '#94A3B8',
+                }}
+              >
+                {ed25519Verified || formalGate.ed25519Status === 'VERIFIED'
+                  ? sCopy.ed25519Verified
+                  : sCopy.ed25519Pending}
+              </span>
+            </div>
+            <div style={{ display: 'flex', gap: '6px' }}>
+              {onExportUsda && (
+                <button
+                  type="button"
+                  data-testid="studio-btn-download-usda-file"
+                  className="caelus-btn-primary"
+                  onClick={onExportUsda}
+                  style={{ padding: '4px 10px', fontSize: '11px', borderRadius: '0px' }}
+                >
+                  {sCopy.usdaDownloadBtn}
+                </button>
+              )}
+              <button
+                type="button"
+                data-testid="studio-btn-close-usda-modal"
+                className="caelus-btn-ghost"
+                onClick={() => setUsdaModalOpen(false)}
+                style={{ padding: '4px 10px', fontSize: '11px', borderRadius: '0px' }}
+              >
+                {sCopy.closeBtn}
+              </button>
+            </div>
+          </div>
+          <pre
+            data-testid="studio-usda-source-code"
+            className="caelus-telemetry-num"
+            style={{
+              flex: 1,
+              overflow: 'auto',
+              margin: 0,
+              padding: '12px',
+              background: '#05080F',
+              border: '1px solid #222222',
+              color: '#E2E8F0',
+              fontSize: '11px',
+              lineHeight: 1.45,
+              whiteSpace: 'pre-wrap',
+            }}
+          >
+            {openUsdUsdaText || '#usda 1.0'}
+          </pre>
         </div>
       )}
 

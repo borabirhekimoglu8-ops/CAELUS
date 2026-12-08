@@ -1,26 +1,35 @@
 import React, { useId, useState } from 'react';
+import type { ActiveLocaleCode } from '../../i18n/activeLocale';
 import type { BaseContext, Provenance } from '../../platform/types';
 import { modelProvenance } from '../../platform/freshness';
 import { REFERENCE_TARIFF_AS_OF_ISO } from '../../engines/operations/portCharges';
 import { resolveOpsVessel, type OpsVessel } from '../../engines/operations/vessel';
+import { localizeOpsVesselLabel, localizeReferenceTariffLabel } from '../screenLocale';
 
-/** Operasyon ekranlarında hesaplanan sonuçların tazelik kaydı (girdi değişince yeniden üretilir). */
+/** Provenance record for calculated operations outputs. */
 export const calcProvenance = (sourceTr: string, now: Date, reliability = 82): Provenance =>
   modelProvenance(sourceTr, now, reliability);
 
-/** Referans (resmî olmayan) tarife: tablonun tarihi + düşük güven. */
-export const referenceTariffProvenance = (): Provenance => ({
+/** Reference (non-official) tariff provenance with table date and lower reliability. */
+export const referenceTariffProvenance = (locale?: ActiveLocaleCode): Provenance => ({
   kind: 'model',
-  sourceTr: 'Referans tarife — resmi liman tarifesiyle değiştirin',
+  sourceTr: localizeReferenceTariffLabel(locale),
   asOfIso: REFERENCE_TARIFF_AS_OF_ISO,
   reliability: 45,
 });
 
-export function opsVesselOf(ctx: Pick<BaseContext, 'vessel'>): OpsVessel {
-  return resolveOpsVessel(ctx.vessel);
+export function opsVesselOf(
+  ctx: Pick<BaseContext, 'vessel'>,
+  locale?: ActiveLocaleCode
+): OpsVessel {
+  const resolved = resolveOpsVessel(ctx.vessel);
+  return {
+    ...resolved,
+    labelTr: localizeOpsVesselLabel(resolved, locale),
+  };
 }
 
-/** Tarayıcıda dosya indirme (Blob + a[download]). */
+/** Browser file download helper (Blob + a[download]). */
 export function downloadBytes(name: string, bytes: Uint8Array, mime: string): void {
   const blob = new Blob([bytes as BlobPart], { type: mime });
   const url = URL.createObjectURL(blob);
@@ -34,7 +43,7 @@ export function downloadBytes(name: string, bytes: Uint8Array, mime: string): vo
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
-/** Boş bırakılabilen sayı alanı: '' → null (veri uydurmak yerine "girilmedi"). */
+/** Nullable numeric input: '' -> null (never fabricates a default value). */
 export const OptionalNumberField: React.FC<{
   label: string;
   value: number | null;
@@ -69,7 +78,7 @@ export const OptionalNumberField: React.FC<{
   );
 };
 
-/** İki sütunlu, taşmayan form ızgarası (çekmece iç alanı ≈ 390 px). */
+/** Responsive non-overflowing form grid (drawer inner width ≈ 390 px). */
 export const FormGrid: React.FC<{ children: React.ReactNode; cols?: number }> = ({
   children,
   cols = 2,
@@ -157,7 +166,7 @@ export const CheckField: React.FC<{
   );
 };
 
-/** Saat dilimi: Türkiye (UTC+3, yaz saati yok). 'YYYY-MM-DDTHH:mm' yerel TSİ. */
+/** Local UTC+3 timestamp formatter ('YYYY-MM-DDTHH:mm'). */
 export function toLocalTsi(d: Date): string {
   const t = new Date(d.getTime() + 3 * 3600 * 1000);
   return t.toISOString().slice(0, 16);

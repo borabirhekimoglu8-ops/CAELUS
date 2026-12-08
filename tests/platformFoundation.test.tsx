@@ -20,9 +20,9 @@ describe('Platform temeli: tazelik, kanıt, tablo, PDF çatısı', () => {
       asOfIso: new Date(TEST_NOW.getTime() - 3 * 60000).toISOString(),
       reliability: 95,
     };
-    expect(formatFreshnessTr(p, TEST_NOW)).toBe('Canlı · 3 dk önce · 94/100 Güven');
+    expect(formatFreshnessTr(p, TEST_NOW)).toBe('Live · 3m ago · 94/100 Confidence');
     expect(computeConfidence({ ...p, asOfIso: 'bozuk' }, TEST_NOW)).toBe(0);
-    expect(formatAgeTr(125)).toBe('2 sa önce');
+    expect(formatAgeTr(125)).toBe('2h ago');
   });
 
   it('rozet tıklanınca hesaplama kanıtı açılır; sayısal sütunlar tabular-nums sınıfı taşır', () => {
@@ -40,10 +40,10 @@ describe('Platform temeli: tazelik, kanıt, tablo, PDF çatısı', () => {
         />
       </WithCaelus>
     );
-    expect(screen.getByTestId('freshness-badge').textContent).toMatch(/Hesap · az önce · 90\/100 Güven/);
+    expect(screen.getByTestId('freshness-badge').textContent).toMatch(/Model · just now · 90\/100 Confidence/);
     expect(document.querySelectorAll('td.num').length).toBe(1);
-    fireEvent.click(screen.getByText('Hesabı göster'));
-    expect(screen.getByText('Güven puanı nasıl hesaplandı?')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Show calculation'));
+    expect(screen.getByText('How was the confidence score computed?')).toBeInTheDocument();
   });
 
   it('FreshnessBadge bağlam olmadan da çalışır', () => {

@@ -15,7 +15,7 @@ export function useOptionalCaelus(): BaseContext | null {
 /** Rota seçilmeden de çalışan temel bağlam (Ana Menü brifingi vb.). */
 export function useBaseCaelus(): BaseContext {
   const ctx = useContext(CaelusContext);
-  if (!ctx) throw new Error('useBaseCaelus yalnızca CaelusProvider içinde kullanılabilir.');
+  if (!ctx) throw new Error('useBaseCaelus can only be used inside CaelusProvider.');
   return ctx;
 }
 
@@ -28,9 +28,9 @@ export function useNow(): () => Date {
 /** Çekmece ekranları için: rota ve emniyet/hız sonucu garantilidir. */
 export function useCaelus(): CaelusContextValue {
   const ctx = useContext(CaelusContext);
-  if (!ctx) throw new Error('useCaelus yalnızca CaelusProvider içinde kullanılabilir.');
+  if (!ctx) throw new Error('useCaelus can only be used inside CaelusProvider.');
   if (!ctx.route || !ctx.evalBundle) {
-    throw new Error('useCaelus: bu ekran yalnızca rota seçildikten sonra açılabilir.');
+    throw new Error('useCaelus: this screen can only be opened after selecting a route.');
   }
   return ctx as CaelusContextValue;
 }

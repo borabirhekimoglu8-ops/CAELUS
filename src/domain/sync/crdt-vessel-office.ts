@@ -17,6 +17,7 @@ import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 import { canonicalize, fromBase64, toBase64 } from '../compliance/crypto-pqc-vault';
 import { CAELUS_DAEMON_ORIGIN, resolveDaemonAuthHeaders } from '../../core/daemonBridgeClient';
 import { carbonDaemonStore } from '../../modules/carbonDaemonStore';
+import { pickLocaleText } from '../../i18n/activeLocale';
 
 // ───────────────────────── Hibrit Mantıksal Saat (HLC) ─────────────────────────
 
@@ -41,7 +42,7 @@ export function formatHlc(h: Hlc): string {
 
 export function parseHlc(raw: string): Hlc {
   const m = raw.match(/^(\d{15}):(\d{6}):(.+)$/);
-  if (!m) throw new RangeError(`Geçersiz HLC dizgesi: ${raw}`);
+  if (!m) throw new RangeError(pickLocaleText({ tr: `Geçersiz HLC dizgesi: ${raw}`, en: `Invalid HLC string: ${raw}` }));
   return { wallMs: Number(m[1]), logical: Number(m[2]), nodeId: m[3] };
 }
 
@@ -58,7 +59,10 @@ export function receiveHlc(
 ): Hlc {
   if (remote.wallMs - nowMs > maxDriftMs) {
     throw new RangeError(
-      `Uzak düğüm (${remote.nodeId}) saati yerel saatten ${remote.wallMs - nowMs} ms ileride (üst sınır ${maxDriftMs} ms)`
+      pickLocaleText({
+        tr: `Uzak düğüm (${remote.nodeId}) saati yerel saatten ${remote.wallMs - nowMs} ms ileride (üst sınır ${maxDriftMs} ms)`,
+        en: `Remote node (${remote.nodeId}) clock is ${remote.wallMs - nowMs} ms ahead of local clock (limit ${maxDriftMs} ms)`,
+      })
     );
   }
   const maxWall = Math.max(nowMs, local.wallMs, remote.wallMs);
@@ -88,9 +92,11 @@ export function dotKey(dot: CausalDot): string {
 
 export function parseDotKey(raw: string): CausalDot {
   const idx = raw.lastIndexOf('@');
-  if (idx <= 0) throw new RangeError(`Geçersiz dot: ${raw}`);
+  if (idx <= 0) throw new RangeError(pickLocaleText({ tr: `Geçersiz dot: ${raw}`, en: `Invalid dot: ${raw}` }));
   const seq = Number(raw.slice(idx + 1));
-  if (!Number.isInteger(seq) || seq < 1) throw new RangeError(`Geçersiz dot sıra no: ${raw}`);
+  if (!Number.isInteger(seq) || seq < 1) {
+    throw new RangeError(pickLocaleText({ tr: `Geçersiz dot sıra no: ${raw}`, en: `Invalid dot sequence number: ${raw}` }));
+  }
   return { nodeId: raw.slice(0, idx), seq };
 }
 
@@ -198,7 +204,12 @@ export class VesselOfficeReplica {
     options: { wallClock?: () => number; maxClockDriftMs?: number } = {}
   ) {
     if (!nodeId || /[@:\s]/.test(nodeId)) {
-      throw new RangeError('nodeId boş olamaz ve "@", ":" veya boşluk içeremez');
+      throw new RangeError(
+        pickLocaleText({
+          tr: 'nodeId boş olamaz ve "@", ":" veya boşluk içeremez',
+          en: 'nodeId cannot be empty or contain "@", ":", or whitespace',
+        })
+      );
     }
     this.nodeId = nodeId;
     this.wallClock = options.wallClock ?? (() => Date.now());
@@ -264,7 +275,9 @@ export class VesselOfficeReplica {
   // ── 2. PN-Counter ──
 
   addCounter(name: string, delta: number): number {
-    if (!Number.isFinite(delta)) throw new RangeError('Sayaç değişimi sonlu bir sayı olmalıdır');
+    if (!Number.isFinite(delta)) {
+      throw new RangeError(pickLocaleText({ tr: 'Sayaç değişimi sonlu bir sayı olmalıdır', en: 'Counter delta must be a finite number' }));
+    }
     if (delta === 0) return this.getCounter(name);
     const { dot } = this.nextMutation();
     const state = this.counters.get(name) ?? { inc: {}, dec: {} };
@@ -437,7 +450,14 @@ export class VesselOfficeReplica {
   }
 
   applyDelta(delta: CrdtDeltaPacket): MergeReport {
-    if (delta.v !== 1) throw new RangeError(`Desteklenmeyen CRDT delta sürümü: ${String((delta as any)?.v)}`);
+    if (delta.v !== 1) {
+      throw new RangeError(
+        pickLocaleText({
+          tr: `Desteklenmeyen CRDT delta sürümü: ${String((delta as any)?.v)}`,
+          en: `Unsupported CRDT delta version: ${String((delta as any)?.v)}`,
+        })
+      );
+    }
     this.hlc = receiveHlc(this.hlc, delta.senderHlc, this.wallClock(), this.maxClockDriftMs);
 
     const appliedRegisterKeys: string[] = [];

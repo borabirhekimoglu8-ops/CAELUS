@@ -30,7 +30,7 @@ mod tests {
         let z3 = run_z3_theorem_suite()?;
         assert!(z3.all_passed);
         assert_eq!(z3.total_theorems_verified, 9);
-        assert_eq!(z3.i18n_keys_verified, 13);
+        assert_eq!(z3.i18n_keys_verified, 17);
 
         let kani = run_exhaustive_kani_predicates()?;
         assert!(kani.all_passed);

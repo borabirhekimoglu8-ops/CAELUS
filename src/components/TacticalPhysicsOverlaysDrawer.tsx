@@ -56,7 +56,7 @@ export const TacticalPhysicsOverlaysDrawer: React.FC<TacticalPhysicsOverlaysDraw
   flags,
   onToggleFlag,
 }) => {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const loa = vessel?.loaMeters ?? 120;
   const draft = vessel?.draftMeters ?? 5.5;
   const speed = vessel?.serviceSpeedKnots ?? 20;
@@ -184,7 +184,7 @@ export const TacticalPhysicsOverlaysDrawer: React.FC<TacticalPhysicsOverlaysDraw
     },
     {
       key: 'convoyTactical',
-      titleTr: 'Çoklu Gemi Filo / Konvoy 3B Taktik Görünümü',
+      titleTr: 'Çoklu Gemi Filo / Konvoy 3B Operasyon Görünümü',
       detailTr: `4 gemili kademeli konvoy • Çizim yükü ${convoySnap.estimatedDrawCalls}/120 bütçe içinde`,
     },
   ];
@@ -249,7 +249,21 @@ export const TacticalPhysicsOverlaysDrawer: React.FC<TacticalPhysicsOverlaysDraw
                 whiteSpace: 'nowrap',
               }}
             >
-              {active ? 'Açık' : 'Kapalı'}
+              {active
+                ? locale === 'tr'
+                  ? 'Açık'
+                  : locale === 'el'
+                    ? 'Ενεργό'
+                    : locale === 'fr'
+                      ? 'Actif'
+                      : 'On'
+                : locale === 'tr'
+                  ? 'Kapalı'
+                  : locale === 'el'
+                    ? 'Ανενεργό'
+                    : locale === 'fr'
+                      ? 'Inactif'
+                      : 'Off'}
             </button>
           </div>
         );

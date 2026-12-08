@@ -24,7 +24,7 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
   onTogglePlay,
   onResetBentRoute,
 }) => {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const samples = route.bathymetryProfile;
   const maxDepth = Math.max(25, ...samples.map((s) => s.seabedDepthMeters));
   const currentIdx = Math.min(
@@ -100,7 +100,15 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
             type="button"
             data-testid="voyage-4d-play-btn"
             onClick={onTogglePlay}
-            aria-label={playing4d ? 'Sefer canlandırmasını duraklat' : '4B seferi oynat'}
+            aria-label={
+              playing4d
+                ? locale === 'tr'
+                  ? 'Sefer canlandırmasını duraklat'
+                  : 'Pause voyage animation'
+                : locale === 'tr'
+                  ? '4B seferi oynat'
+                  : 'Play 4D voyage'
+            }
             style={{
               width: '30px',
               height: '30px',

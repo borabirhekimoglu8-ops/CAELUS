@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { setLocalSyncDaemonMode } from '../core/offlineModeController';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 export const LOCAL_SYNC_DEFAULT_ENDPOINT = 'http://127.0.0.1:8787';
 
@@ -8,6 +9,8 @@ export const LocalSyncServiceStatusSchema = z.object({
   online: z.boolean(),
   syncMode: z.enum(['DISABLED_LOCAL_ONLY', 'CONNECTED_LOCAL_DAEMON']).optional(),
   statusLabelTr: z.enum([
+    'Live Local Data Connected',
+    'Awaiting Local Service',
     'Canlı Yerel Veri Bağlı',
     'Yerel Servis Bekleniyor',
   ]),
@@ -48,7 +51,10 @@ export async function probeLocalSyncService(
       endpoint,
       online: false,
       syncMode: 'DISABLED_LOCAL_ONLY',
-      statusLabelTr: 'Yerel Servis Bekleniyor',
+      statusLabelTr: pickLocaleText({
+        tr: 'Yerel Servis Bekleniyor',
+        en: 'Awaiting Local Service',
+      } as const),
       checkedAtIso,
       latencyMs: null,
     };
@@ -67,7 +73,10 @@ export async function probeLocalSyncService(
         endpoint,
         online: true,
         syncMode: 'CONNECTED_LOCAL_DAEMON',
-        statusLabelTr: 'Canlı Yerel Veri Bağlı',
+        statusLabelTr: pickLocaleText({
+          tr: 'Canlı Yerel Veri Bağlı',
+          en: 'Live Local Data Connected',
+        } as const),
         checkedAtIso,
         latencyMs: elapsed,
       };
@@ -81,7 +90,10 @@ export async function probeLocalSyncService(
     endpoint,
     online: false,
     syncMode: 'DISABLED_LOCAL_ONLY',
-    statusLabelTr: 'Yerel Servis Bekleniyor',
+    statusLabelTr: pickLocaleText({
+      tr: 'Yerel Servis Bekleniyor',
+      en: 'Awaiting Local Service',
+    } as const),
     checkedAtIso,
     latencyMs: null,
   };

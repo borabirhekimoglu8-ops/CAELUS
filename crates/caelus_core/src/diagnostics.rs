@@ -122,10 +122,36 @@ pub enum CaelusDiagnostic {
     },
     #[serde(rename = "diag-spark-imo-checkdigit-invalid")]
     SparkImoCheckdigitInvalid { imo_candidate: u32 },
+    #[serde(rename = "diag-spark-stcw-rest-rejected")]
+    SparkStcwRestRejected {
+        rest_24h_tenths: u32,
+        rest_7d_tenths: u32,
+        longest_rest_tenths: u32,
+        rest_periods_24h: u32,
+    },
+    #[serde(rename = "diag-spark-sanction-lock-active")]
+    SparkSanctionLockActive {
+        vessel_imo: u32,
+        sanction_flags_mask: u32,
+        ais_gap_minutes: u32,
+    },
+    #[serde(rename = "diag-spark-weather-wave-rejected")]
+    SparkWeatherWaveRejected {
+        hs_mm: u32,
+        max_hs_mm: u32,
+        wind_ckn: u32,
+        max_wind_ckn: u32,
+    },
+    #[serde(rename = "diag-dual-kernel-discrepancy")]
+    DualKernelDiscrepancy {
+        gate_name: String,
+        spark_verdict: bool,
+        lean4_verdict: bool,
+    },
 }
 
 impl CaelusDiagnostic {
-    pub const ALL_I18N_KEYS: [&'static str; 13] = [
+    pub const ALL_I18N_KEYS: [&'static str; 17] = [
         "diag-z3-berth-loa-exceeded",
         "diag-z3-ukc-below-minimum",
         "diag-colreg-rule19-visibility",
@@ -139,6 +165,10 @@ impl CaelusDiagnostic {
         "diag-spark-berth-ukc-rejected",
         "diag-spark-colreg19-rejected",
         "diag-spark-imo-checkdigit-invalid",
+        "diag-spark-stcw-rest-rejected",
+        "diag-spark-sanction-lock-active",
+        "diag-spark-weather-wave-rejected",
+        "diag-dual-kernel-discrepancy",
     ];
 
     #[must_use]
@@ -157,6 +187,10 @@ impl CaelusDiagnostic {
             Self::SparkBerthUkcRejected { .. } => "diag-spark-berth-ukc-rejected",
             Self::SparkColreg19Rejected { .. } => "diag-spark-colreg19-rejected",
             Self::SparkImoCheckdigitInvalid { .. } => "diag-spark-imo-checkdigit-invalid",
+            Self::SparkStcwRestRejected { .. } => "diag-spark-stcw-rest-rejected",
+            Self::SparkSanctionLockActive { .. } => "diag-spark-sanction-lock-active",
+            Self::SparkWeatherWaveRejected { .. } => "diag-spark-weather-wave-rejected",
+            Self::DualKernelDiscrepancy { .. } => "diag-dual-kernel-discrepancy",
         }
     }
 
@@ -175,7 +209,11 @@ impl CaelusDiagnostic {
             | Self::TlaTraceInvariantBreach { .. }
             | Self::SparkBerthUkcRejected { .. }
             | Self::SparkColreg19Rejected { .. }
-            | Self::SparkImoCheckdigitInvalid { .. } => Severity::FailClosedHalt,
+            | Self::SparkImoCheckdigitInvalid { .. }
+            | Self::SparkStcwRestRejected { .. }
+            | Self::SparkSanctionLockActive { .. }
+            | Self::SparkWeatherWaveRejected { .. }
+            | Self::DualKernelDiscrepancy { .. } => Severity::FailClosedHalt,
         }
     }
 }
@@ -244,7 +282,7 @@ mod tests {
     #[test]
     fn diagnostic_i18n_registry_covers_all_variants_and_four_locales() -> Result<(), &'static str> {
         let count = verify_diagnostic_i18n_registry()?;
-        assert_eq!(count, 13);
+        assert_eq!(count, 17);
 
         let prov = ProvenanceEnvelope::seal(
             "USER_VAULT://inbox/contracts",

@@ -4,7 +4,7 @@
  */
 
 export const FX_ASSUMPTION_NOTE_TR =
-  'EUR/TRY, USD/TRY ve EUR/USD kurları ile gelir-gider para birimi dağılımı kullanıcı varsayımıdır; anlık piyasa kuru değildir.';
+  'EUR/TRY, USD/TRY, and EUR/USD rates and revenue/cost currency splits are user assumptions, not live market FX quotes.';
 
 export type CurrencyCode = 'EUR' | 'USD' | 'TRY';
 

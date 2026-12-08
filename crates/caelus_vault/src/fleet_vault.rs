@@ -43,6 +43,13 @@ pub enum HullArchetype {
     MonohullPax,
     TugPilot,
     CargoTanker,
+    ContainerShip,
+    BulkCarrier,
+    LngLpgCarrier,
+    RoRoCarrier,
+    OffshoreSupply,
+    MotorYacht,
+    CoastGuardPatrol,
 }
 
 impl HullArchetype {
@@ -54,16 +61,40 @@ impl HullArchetype {
             Self::MonohullPax => "MONOHULL_PAX",
             Self::TugPilot => "TUG_PILOT",
             Self::CargoTanker => "CARGO_TANKER",
+            Self::ContainerShip => "CONTAINER_SHIP",
+            Self::BulkCarrier => "BULK_CARRIER",
+            Self::LngLpgCarrier => "LNG_LPG_CARRIER",
+            Self::RoRoCarrier => "RORO_CARRIER",
+            Self::OffshoreSupply => "OFFSHORE_SUPPLY",
+            Self::MotorYacht => "MOTOR_YACHT",
+            Self::CoastGuardPatrol => "COAST_GUARD_PATROL",
         }
     }
 
     pub fn parse_schema_str(raw: &str) -> Result<Self, FleetVaultError> {
-        match raw.trim() {
-            "HSC_CATAMARAN" | "hsc-catamaran" => Ok(Self::HscCatamaran),
-            "ROPAX_FERRY" | "ropax-ferry" => Ok(Self::RopaxFerry),
-            "MONOHULL_PAX" | "monohull-pax" => Ok(Self::MonohullPax),
-            "TUG_PILOT" | "tug-pilot" => Ok(Self::TugPilot),
-            "CARGO_TANKER" | "cargo-tanker" => Ok(Self::CargoTanker),
+        let norm = raw
+            .trim()
+            .to_ascii_uppercase()
+            .replace(['-', ' ', '/'], "_");
+        match norm.as_str() {
+            "HSC_CATAMARAN" | "CATAMARAN" => Ok(Self::HscCatamaran),
+            "ROPAX_FERRY" | "FERRY" | "FERRY_PASSENGER" => Ok(Self::RopaxFerry),
+            "MONOHULL_PAX" | "PASSENGER" | "CRUISE" => Ok(Self::MonohullPax),
+            "TUG_PILOT" | "TUG" | "PILOT" => Ok(Self::TugPilot),
+            "CARGO_TANKER" | "TANKER" | "OIL_TANKER" | "CHEMICAL_TANKER" => Ok(Self::CargoTanker),
+            "CONTAINER_SHIP" | "CONTAINER" | "CONTAINERSHIP" => Ok(Self::ContainerShip),
+            "BULK_CARRIER" | "BULKER" | "DRY_BULK" => Ok(Self::BulkCarrier),
+            "LNG_LPG_CARRIER" | "LNG_CARRIER" | "LPG_CARRIER" | "LNG" | "LPG" | "GAS_CARRIER" => {
+                Ok(Self::LngLpgCarrier)
+            }
+            "RORO_CARRIER" | "RORO" | "RO_RO" | "VEHICLE_CARRIER" => Ok(Self::RoRoCarrier),
+            "OFFSHORE_SUPPLY" | "OFFSHORE" | "TUG_OFFSHORE" | "AHTS" | "PSV" => {
+                Ok(Self::OffshoreSupply)
+            }
+            "MOTOR_YACHT" | "YACHT" | "SUPERYACHT" => Ok(Self::MotorYacht),
+            "COAST_GUARD_PATROL" | "COAST_GUARD" | "PATROL" | "SAR_PATROL" => {
+                Ok(Self::CoastGuardPatrol)
+            }
             _ => Err(FleetVaultError::InvalidHullArchetype(raw.to_string())),
         }
     }
@@ -77,6 +108,13 @@ impl HullArchetype {
             Self::MonohullPax => 0.54,
             Self::TugPilot => 0.52,
             Self::CargoTanker => 0.80,
+            Self::ContainerShip => 0.66,
+            Self::BulkCarrier => 0.82,
+            Self::LngLpgCarrier => 0.75,
+            Self::RoRoCarrier => 0.62,
+            Self::OffshoreSupply => 0.60,
+            Self::MotorYacht => 0.48,
+            Self::CoastGuardPatrol => 0.46,
         }
     }
 
@@ -89,6 +127,13 @@ impl HullArchetype {
             Self::MonohullPax => 1.85,
             Self::TugPilot => 1.65,
             Self::CargoTanker => 2.40,
+            Self::ContainerShip => 1.95,
+            Self::BulkCarrier => 2.80,
+            Self::LngLpgCarrier => 2.55,
+            Self::RoRoCarrier => 2.05,
+            Self::OffshoreSupply => 1.90,
+            Self::MotorYacht => 1.60,
+            Self::CoastGuardPatrol => 1.75,
         }
     }
 }
@@ -790,6 +835,53 @@ impl EmptyStartFleetVault {
         let usd_path = self.usd_dir.join(format!("{imo_number}.usda"));
         let bytes = fs::read(&usd_path).map_err(|e| FleetVaultError::StorageIo(e.to_string()))?;
         Ok(bytes)
+    }
+
+    pub fn write_sealed_usdz(
+        &self,
+        imo_number: u32,
+        usdz_bytes: &[u8],
+    ) -> Result<PathBuf, FleetVaultError> {
+        let usdz_path = self.usd_dir.join(format!("{imo_number}.usdz"));
+        fs::write(&usdz_path, usdz_bytes).map_err(|e| FleetVaultError::StorageIo(e.to_string()))?;
+        Ok(usdz_path)
+    }
+
+    pub fn read_sealed_usdz(&self, imo_number: u32) -> Result<Vec<u8>, FleetVaultError> {
+        let usdz_path = self.usd_dir.join(format!("{imo_number}.usdz"));
+        fs::read(&usdz_path).map_err(|e| FleetVaultError::StorageIo(e.to_string()))
+    }
+
+    pub fn write_sealed_photo_webp(
+        &self,
+        imo_number: u32,
+        webp_bytes: &[u8],
+    ) -> Result<PathBuf, FleetVaultError> {
+        let photos_dir = self.root_dir.join("photos");
+        fs::create_dir_all(&photos_dir).map_err(|e| FleetVaultError::StorageIo(e.to_string()))?;
+        let p = photos_dir.join(format!("IMO_{imo_number}.webp"));
+        fs::write(&p, webp_bytes).map_err(|e| FleetVaultError::StorageIo(e.to_string()))?;
+        Ok(p)
+    }
+
+    pub fn read_sealed_photo_webp(&self, imo_number: u32) -> Result<Vec<u8>, FleetVaultError> {
+        let p = self
+            .root_dir
+            .join("photos")
+            .join(format!("IMO_{imo_number}.webp"));
+        fs::read(&p).map_err(|e| FleetVaultError::StorageIo(e.to_string()))
+    }
+
+    pub fn write_pq_hybrid_seal_json(
+        &self,
+        imo_number: u32,
+        seal_json: &[u8],
+    ) -> Result<PathBuf, FleetVaultError> {
+        let seals_dir = self.root_dir.join("seals");
+        fs::create_dir_all(&seals_dir).map_err(|e| FleetVaultError::StorageIo(e.to_string()))?;
+        let p = seals_dir.join(format!("{imo_number}.pqseal.json"));
+        fs::write(&p, seal_json).map_err(|e| FleetVaultError::StorageIo(e.to_string()))?;
+        Ok(p)
     }
 }
 

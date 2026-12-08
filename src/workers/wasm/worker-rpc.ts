@@ -6,6 +6,8 @@
  * Böylece jsdom/node testlerinde `window.onmessage` kirletilmez.
  */
 
+import { pickLocaleText } from '../../i18n/activeLocale';
+
 export interface WorkerRequest<TType extends string, TPayload> {
   id: string;
   type: TType;
@@ -37,7 +39,14 @@ export function installWorkerRpc<TType extends string>(
     const t0 = performance.now();
     const handler = handlers[msg.type];
     try {
-      if (!handler) throw new Error(`Bilinmeyen istek türü: ${String(msg.type)}`);
+      if (!handler) {
+        throw new Error(
+          pickLocaleText({
+            tr: `Bilinmeyen istek türü: ${String(msg.type)}`,
+            en: `Unknown request type: ${String(msg.type)}`,
+          })
+        );
+      }
       const result = await handler(msg.payload);
       scope.postMessage({ id: msg.id, ok: true, result, elapsedMs: performance.now() - t0 });
     } catch (err: any) {

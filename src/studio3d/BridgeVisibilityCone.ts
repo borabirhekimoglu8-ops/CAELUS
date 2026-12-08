@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 export interface BridgeVisibilityInput {
   loaMeters: number;
@@ -73,10 +74,19 @@ export function evaluateSolasBridgeVisibility(
       : 'compliant';
 
   const summaryTr = !solasCompliant
-    ? `SOLAS V/22 İHLALİ: Pruva önü kör nokta ${blindZoneAheadOfBowMeters} m (yasal üst sınır ${solasMaxAllowedBlindMeters} m). Baş balast alarak trim düzeltin.`
+    ? pickLocaleText({
+        tr: `SOLAS V/22 İHLALİ: Pruva önü kör nokta ${blindZoneAheadOfBowMeters} m (yasal üst sınır ${solasMaxAllowedBlindMeters} m). Baş balast alarak trim düzeltin.`,
+        en: `SOLAS V/22 VIOLATION: Blind zone ahead of bow ${blindZoneAheadOfBowMeters} m (statutory limit ${solasMaxAllowedBlindMeters} m). Adjust trim with fore ballast.`,
+      })
     : status === 'warning'
-      ? `SOLAS V/22 Sınırına Yakın: Pruva kör noktası ${blindZoneAheadOfBowMeters} m / azami ${solasMaxAllowedBlindMeters} m.`
-      : `SOLAS V/22 Tam Uyumlu: Pruva kör noktası ${blindZoneAheadOfBowMeters} m (üst sınır ${solasMaxAllowedBlindMeters} m, yatay açı ${horizontalFieldOfViewDeg}°).`;
+      ? pickLocaleText({
+          tr: `SOLAS V/22 Sınırına Yakın: Pruva kör noktası ${blindZoneAheadOfBowMeters} m / azami ${solasMaxAllowedBlindMeters} m.`,
+          en: `Approaching SOLAS V/22 Limit: Bow blind zone ${blindZoneAheadOfBowMeters} m / max ${solasMaxAllowedBlindMeters} m.`,
+        })
+      : pickLocaleText({
+          tr: `SOLAS V/22 Tam Uyumlu: Pruva kör noktası ${blindZoneAheadOfBowMeters} m (üst sınır ${solasMaxAllowedBlindMeters} m, yatay açı ${horizontalFieldOfViewDeg}°).`,
+          en: `SOLAS V/22 Fully Compliant: Bow blind zone ${blindZoneAheadOfBowMeters} m (limit ${solasMaxAllowedBlindMeters} m, horizontal arc ${horizontalFieldOfViewDeg}°).`,
+        });
 
   return {
     solasMaxAllowedBlindMeters,

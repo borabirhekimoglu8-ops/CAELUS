@@ -3,7 +3,7 @@
 -x
 ada
 -gnatA
---RTS=C:\Users\Lenovo\AppData\Local\alire\cache\toolchains\gnat_native_16.1.0_bbd69633\lib\gcc\x86_64-w64-mingw32\16.1.0\
+--RTS=C:\Users\Lenovo\AppData\Local\alire\cache\releases\gnatprove_16.2.0_bf1401dd\libexec\spark\lib\gcc\x86_64-w64-mingw32\16.1.0\
 -gnat2012
 -O3
 -gnatwa

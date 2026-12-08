@@ -106,7 +106,7 @@ describe('Görev 17 & 18 — CampaignPosterBuilder & B2BProposalKit', () => {
 
     const html = buildB2BProposalHtml(input, econ);
     expect(html).toContain('tabular-nums');
-    expect(html).toContain('B2B ACENTE TEKLİF KİTİ');
+    expect(html).toContain('B2B AGENCY PROPOSAL KIT');
 
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { container } = render(<B2BProposalKit />);
@@ -248,13 +248,13 @@ describe('Görev 25 & 26 — ExecutiveStoryboard & RetentionLeakRadar', () => {
 
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { container } = render(<ExecutiveStoryboard />);
-    expect(screen.getAllByText(/1 \/ 5 • MEVCUT DURUM/i).length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText(/yüksek kârlı baz senaryoda ilerliyor/i)).toBeTruthy();
+    expect(screen.getAllByText(/1 \/ 5 • CURRENT SITUATION/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText(/corridor is tracking a high-margin baseline/i)).toBeTruthy();
 
-    const nextBtn = screen.getByRole('button', { name: /Sonraki/i });
+    const nextBtn = screen.getByRole('button', { name: /Next/i });
     fireEvent.click(nextBtn);
-    expect(screen.getAllByText(/2 \/ 5 • RAKİP HAMLESİ/i).length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText(/Rakip operatör tek yön tarifeyi/i)).toBeTruthy();
+    expect(screen.getAllByText(/2 \/ 5 • RIVAL MOVE/i).length).toBeGreaterThanOrEqual(2);
+    expect(screen.getByText(/Rival operator cut one-way fare/i)).toBeTruthy();
 
     expect(findForbiddenJargon(container.textContent ?? '')).toEqual([]);
     expect(errSpy).not.toHaveBeenCalled();
@@ -271,7 +271,7 @@ describe('Görev 25 & 26 — ExecutiveStoryboard & RetentionLeakRadar', () => {
 
     const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { container } = render(<RetentionLeakRadar />);
-    expect(screen.getByText(/Ege Güneşi Turizm/i)).toBeTruthy();
+    expect(screen.getByText(/Aegean Sun Travel/i)).toBeTruthy();
     expect(findForbiddenJargon(container.textContent ?? '')).toEqual([]);
     expect(errSpy).not.toHaveBeenCalled();
     errSpy.mockRestore();

@@ -36,7 +36,12 @@ export const CaelusEventSchemas = {
   }),
   'telemetry:local-sync': z.object({
     online: z.boolean(),
-    statusLabelTr: z.enum(['Canlı Yerel Veri Bağlı', 'Yerel Servis Bekleniyor']),
+    statusLabelTr: z.enum([
+      'Live Local Data Connected',
+      'Awaiting Local Service',
+      'Canlı Yerel Veri Bağlı',
+      'Yerel Servis Bekleniyor',
+    ]),
   }),
 } as const;
 

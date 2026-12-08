@@ -8,6 +8,11 @@
 
 import { useCallback, useState } from 'react';
 import type { RoleId } from '../../platform/types';
+import {
+  getActiveIntlLocale,
+  pickLocaleText,
+  type ActiveLocaleCode,
+} from '../../i18n/activeLocale';
 
 export type WorkspaceCurrency = 'EUR' | 'USD' | 'TRY';
 
@@ -25,19 +30,136 @@ export interface KpiSlotCatalogItem {
   id: ExecutiveKpiSlotId;
   labelTr: string;
   unitHint: string;
-  categoryTr: 'Finans' | 'Operasyon' | 'Emniyet';
+  categoryTr: 'Finance' | 'Operations' | 'Safety' | 'Finans' | 'Operasyon' | 'Emniyet' | (string & {});
 }
 
-export const EXECUTIVE_KPI_CATALOG: readonly KpiSlotCatalogItem[] = [
-  { id: 'annual_ebitda', labelTr: 'Yıllık Net İşletme Kârı (FAVÖK)', unitHint: 'Para Birimi', categoryTr: 'Finans' },
-  { id: 'breakeven_load', labelTr: 'Başabaş Doluluk Oranı', unitHint: '%', categoryTr: 'Finans' },
-  { id: 'five_year_npv', labelTr: '5 Yıllık Net Bugünkü Değer (NBD)', unitHint: 'Para Birimi', categoryTr: 'Finans' },
-  { id: 'ukc_safety_margin', labelTr: 'Net Omurga Altı Açıklık (UKC)', unitHint: 'm', categoryTr: 'Emniyet' },
-  { id: 'daily_net_margin', labelTr: 'Günlük Net İşletme Marjı', unitHint: 'Para Birimi', categoryTr: 'Finans' },
-  { id: 'fuel_ets_per_rt', labelTr: 'Sefer Başı Yakıt & Karbon Maliyeti', unitHint: 'Para Birimi', categoryTr: 'Operasyon' },
-  { id: 'weather_operability', labelTr: 'Yıllık Hava Operabilite Oranı', unitHint: '%', categoryTr: 'Operasyon' },
-  { id: 'cash_runway_days', labelTr: 'Bileşik Şok Nakit Dayanma Süresi', unitHint: 'Gün', categoryTr: 'Finans' },
-];
+export function getExecutiveKpiCatalog(locale?: ActiveLocaleCode): KpiSlotCatalogItem[] {
+  const unitCurrency = pickLocaleText(
+    { tr: 'Para Birimi', en: 'Currency', el: 'Νόμισμα', fr: 'Devise' },
+    locale
+  );
+  const unitDays = pickLocaleText({ tr: 'Gün', en: 'Days', el: 'Ημέρες', fr: 'Jours' }, locale);
+  const catFin = pickLocaleText({ tr: 'Finans', en: 'Finance', el: 'Οικονομικά', fr: 'Finance' }, locale);
+  const catOps = pickLocaleText({ tr: 'Operasyon', en: 'Operations', el: 'Επιχειρήσεις', fr: 'Opérations' }, locale);
+  const catSafe = pickLocaleText({ tr: 'Emniyet', en: 'Safety', el: 'Ασφάλεια', fr: 'Sécurité' }, locale);
+
+  return [
+    {
+      id: 'annual_ebitda',
+      labelTr: pickLocaleText(
+        {
+          tr: 'Yıllık Net İşletme Kârı (FAVÖK)',
+          en: 'Annual Net Operating Profit (EBITDA)',
+          el: 'Ετήσια Καθαρά Λειτουργικά Κέρδη (EBITDA)',
+          fr: 'Résultat net d’exploitation annuel (EBITDA)',
+        },
+        locale
+      ),
+      unitHint: unitCurrency,
+      categoryTr: catFin,
+    },
+    {
+      id: 'breakeven_load',
+      labelTr: pickLocaleText(
+        {
+          tr: 'Başabaş Doluluk Oranı',
+          en: 'Breakeven Load Factor',
+          el: 'Νεκρό Σημείο Πληρότητας',
+          fr: 'Taux de remplissage d’équilibre',
+        },
+        locale
+      ),
+      unitHint: '%',
+      categoryTr: catFin,
+    },
+    {
+      id: 'five_year_npv',
+      labelTr: pickLocaleText(
+        {
+          tr: '5 Yıllık Net Bugünkü Değer (NBD)',
+          en: '5-Year Net Present Value (NPV)',
+          el: '5-Ετής Καθαρή Παρούσα Αξία (NPV)',
+          fr: 'Valeur actuelle nette sur 5 ans (VAN)',
+        },
+        locale
+      ),
+      unitHint: unitCurrency,
+      categoryTr: catFin,
+    },
+    {
+      id: 'ukc_safety_margin',
+      labelTr: pickLocaleText(
+        {
+          tr: 'Net Omurga Altı Açıklık (UKC)',
+          en: 'Net Under-Keel Clearance (UKC)',
+          el: 'Καθαρό Βάθος Υπό Τρόπιδα (UKC)',
+          fr: 'Pied de pilote net (UKC)',
+        },
+        locale
+      ),
+      unitHint: 'm',
+      categoryTr: catSafe,
+    },
+    {
+      id: 'daily_net_margin',
+      labelTr: pickLocaleText(
+        {
+          tr: 'Günlük Net İşletme Marjı',
+          en: 'Daily Net Operating Margin',
+          el: 'Ημερήσιο Καθαρό Λειτουργικό Περιθώριο',
+          fr: 'Marge opérationnelle nette quotidienne',
+        },
+        locale
+      ),
+      unitHint: unitCurrency,
+      categoryTr: catFin,
+    },
+    {
+      id: 'fuel_ets_per_rt',
+      labelTr: pickLocaleText(
+        {
+          tr: 'Sefer Başı Yakıt & Karbon Maliyeti',
+          en: 'Fuel & Carbon Cost per Round Trip',
+          el: 'Κόστος Καυσίμων & Άνθρακα ανά Δρομολόγιο',
+          fr: 'Coût carburant & carbone par aller-retour',
+        },
+        locale
+      ),
+      unitHint: unitCurrency,
+      categoryTr: catOps,
+    },
+    {
+      id: 'weather_operability',
+      labelTr: pickLocaleText(
+        {
+          tr: 'Yıllık Hava Operabilite Oranı',
+          en: 'Annual Weather Operability Rate',
+          el: 'Ετήσιος Δείκτης Καιρικής Επιχειρησιακότητας',
+          fr: 'Taux d’opérabilité météo annuel',
+        },
+        locale
+      ),
+      unitHint: '%',
+      categoryTr: catOps,
+    },
+    {
+      id: 'cash_runway_days',
+      labelTr: pickLocaleText(
+        {
+          tr: 'Bileşik Şok Nakit Dayanma Süresi',
+          en: 'Compound Shock Cash Runway',
+          el: 'Διάρκεια Ρευστότητας σε Σύνθετο Σοκ',
+          fr: 'Autonomie de trésorerie en choc combiné',
+        },
+        locale
+      ),
+      unitHint: unitDays,
+      categoryTr: catFin,
+    },
+  ];
+}
+
+export const EXECUTIVE_KPI_CATALOG: readonly KpiSlotCatalogItem[] = getExecutiveKpiCatalog('en');
 
 export interface MyDeskWorkspacePreset {
   id: string;
@@ -60,10 +182,13 @@ export const FX_RATES_FROM_EUR: Record<WorkspaceCurrency, number> = {
   TRY: 38.5,
 };
 
-export function createDefaultWorkspacePreset(): MyDeskWorkspacePreset {
+export function createDefaultWorkspacePreset(locale?: ActiveLocaleCode): MyDeskWorkspacePreset {
   return {
     id: 'desk-default',
-    presetName: 'Benim Masam',
+    presetName: pickLocaleText(
+      { tr: 'Benim Masam', en: 'My Desk', el: 'Το Γραφείο Μου', fr: 'Mon Bureau' },
+      locale
+    ),
     favoritePorts: [],
     favoriteVesselImos: [],
     currency: 'EUR',
@@ -81,7 +206,7 @@ export function convertFromEur(amountEur: number, currency: WorkspaceCurrency): 
 export function formatWorkspaceCurrency(
   amountEur: number,
   currency: WorkspaceCurrency,
-  intlLocale = 'tr-TR'
+  intlLocale = getActiveIntlLocale()
 ): string {
   const converted = convertFromEur(amountEur, currency);
   const symbol = currency === 'EUR' ? '€' : currency === 'USD' ? '$' : '₺';

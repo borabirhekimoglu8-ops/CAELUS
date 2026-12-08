@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="64" height="64" role="img" aria-label="CAELUS Tab Icon">
+  <defs>
+    <radialGradient id="caelusFavBg" cx="46%" cy="38%" r="64%">
+      <stop offset="0%" stop-color="#0F2B4C" />
+      <stop offset="58%" stop-color="#071729" />
+      <stop offset="100%" stop-color="#040B14" />
+    </radialGradient>
+    <linearGradient id="caelusFavBgRing" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#FAF0D7" />
+      <stop offset="48%" stop-color="#D4B57B" />
+      <stop offset="100%" stop-color="#987B49" />
+    </linearGradient>
+    <linearGradient id="caelusFavBgOuter" x1="20%" y1="10%" x2="80%" y2="90%">
+      <stop offset="0%" stop-color="#2279CA" />
+      <stop offset="55%" stop-color="#0E4E92" />
+      <stop offset="100%" stop-color="#00205B" />
+    </linearGradient>
+    <linearGradient id="caelusFavBgMid" x1="15%" y1="10%" x2="85%" y2="90%">
+      <stop offset="0%" stop-color="#F5E7C6" />
+      <stop offset="48%" stop-color="#C4A66F" />
+      <stop offset="100%" stop-color="#83673D" />
+    </linearGradient>
+    <linearGradient id="caelusFavBgInner" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FCF3DC" />
+      <stop offset="100%" stop-color="#BFA068" />
+    </linearGradient>
+  </defs>
+  <g>
+    <circle cx="128" cy="128" r="124" fill="url(#caelusFavBg)" />
+    <circle cx="128" cy="128" r="122" fill="none" stroke="url(#caelusFavBgRing)" stroke-width="5.5" />
+    
+    <g stroke="#EBD8AC" stroke-linecap="square">
+      <line x1="128" y1="8" x2="128" y2="22" stroke-width="4" />
+      <line x1="128" y1="234" x2="128" y2="248" stroke-width="4" />
+      <line x1="8" y1="128" x2="22" y2="128" stroke-width="4" />
+      <line x1="234" y1="128" x2="248" y2="128" stroke-width="4" />
+    </g>
+    <path d="M 194 68 C 164 30, 108 22, 69 54 C 31 86, 29 146, 63 185 C 86 210, 122 221, 156 214 C 112 211, 77 183, 68 143 C 57 95, 89 52, 137 48 C 160 46, 179 55, 194 68 Z" fill="url(#caelusFavBgOuter)" />
+    <path d="M 173 182 C 196 157, 196 117, 171 92 C 146 67, 106 69, 83 96 C 68 115, 64 142, 74 165 C 72 138, 83 112, 106 100 C 133 87, 165 100, 174 129 C 180 148, 178 167, 173 182 Z" fill="url(#caelusFavBgMid)" />
+    <path d="M 106 160 C 95 145, 97 123, 112 112 C 127 100, 149 104, 158 121 C 147 114, 130 114, 119 123 C 108 133, 106 147, 106 160 Z" fill="url(#caelusFavBgInner)" />
+  </g>
+</svg>

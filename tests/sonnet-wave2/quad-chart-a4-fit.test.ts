@@ -62,11 +62,11 @@ describe('NATO DIANA Quad Chart (Tek A4 PDF) ve Lloyd\'s 5-Dk Pitch', () => {
     const [text] = await extractPdfText(bytes);
     expect(text).toContain('NATO DIANA QUAD CHART');
     expect(text).toContain('TRL 4');
-    expect(text).toContain('1. OPERASYONEL PROBLEM');
-    expect(text).toContain('2. TEKNİK ÇÖZÜM');
-    expect(text).toContain('3. TİCARİ ETKİ');
-    expect(text).toContain('4. 12 AYLIK YOL HARİTASI');
-    expect(text).toContain('Sayfa 1 / 1');
+    expect(text).toContain('1. OPERATIONAL PROBLEM');
+    expect(text).toContain('2. TECHNICAL SOLUTION');
+    expect(text).toContain('3. COMMERCIAL IMPACT');
+    expect(text).toContain('4. 12-MONTH ROADMAP');
+    expect(text).toContain('Page 1 / 1');
   }, 60000);
 
   it('Lloyd\'s 5-Dk Pitch tam 5 slayt A4 yatay, her sayfada CAELUS logolu üretilir', async () => {

@@ -162,7 +162,7 @@ describe('FAZ 1 — Modern Denizcilik SaaS Kabuğu, Harita & 360° Gemi Çekirde
 
     // Dinamik UN/LOCODE kalkış (TRSEF) ve varış (GRSMI) limanı seç
     fireEvent.click(screen.getByTestId('origin-port-trigger'));
-    fireEvent.click(screen.getByText('Seferihisar / Sığacık (Teos)'));
+    fireEvent.click(screen.getByText('Seferihisar / Sigacik (Teos)'));
 
     fireEvent.click(screen.getByTestId('dest-port-trigger'));
     fireEvent.click(screen.getByText('Samos (Vathy)'));
@@ -174,7 +174,7 @@ describe('FAZ 1 — Modern Denizcilik SaaS Kabuğu, Harita & 360° Gemi Çekirde
     expect(screen.getByTestId('passage-simulator-shell')).toBeInTheDocument();
     expect(screen.getByTestId('left-56px-rail')).toBeInTheDocument();
     expect(screen.queryByTestId('passage-single-drawer')).toBeNull();
-    expect(screen.getByText('Gemi Seçin (IMO Sicilli)')).toBeInTheDocument();
+    expect(screen.getByText('Select Vessel (IMO Registered)')).toBeInTheDocument();
 
     // 1920x1080 (ThinkPad X1 Yoga) çözünürlüğünde açık sahne oranı >= %85 (gerçekte ~%95.9)
     const openRatio = computeOpenSceneViewportRatio(1920, 1080, false);

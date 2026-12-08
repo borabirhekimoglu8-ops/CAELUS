@@ -92,9 +92,13 @@ export function buildStandaloneHtmlReport(params: {
   companyProfile?: CompanyProfile | null;
 }): string {
   const { route, vessel, evalBundle, commercial, maintenance, metrics, companyProfile } = params;
-  const loc = params.locale ?? 'tr';
+  const loc = params.locale ?? 'en';
   const lbl = getLocalizedReportStrings(loc, commercial.operatingDaysPerYear);
-  const vesselTitle = vessel ? `${vessel.name} (IMO ${vessel.imo})` : 'Planlanan Hat Gemisi';
+  const vesselTitle = vessel
+    ? `${vessel.name} (IMO ${vessel.imo})`
+    : loc === 'tr'
+      ? 'Planlanan Hat Gemisi'
+      : 'Planned Line Vessel';
   const brandAccent = companyProfile?.brandColorHex || '#312E81';
   const companyBannerHtml = companyProfile
     ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border:1px solid #e2e8f0;border-left:4px solid ${brandAccent};border-radius:6px;margin-bottom:14px;background:#fdfdfe;">
@@ -201,7 +205,7 @@ export const ExecutiveFeasibilityReportView: React.FC<ExecutiveFeasibilityReport
   commercial,
   maintenance,
 }) => {
-  const { locale, t } = useI18n();
+  const { locale, intlLocale, t } = useI18n();
   const fleetVault = useFleetVaultStore();
   const activeCompany =
     fleetVault.companies.find((c) => c.companyId === fleetVault.activeCompanyId) ??
@@ -245,18 +249,18 @@ export const ExecutiveFeasibilityReportView: React.FC<ExecutiveFeasibilityReport
   const kpiCards = [
     {
       title: t('report.kpiEbitda'),
-      value: `${metrics.annualEbitdaEur.toLocaleString('tr-TR')} €`,
-      sub: `EBITDA: %${metrics.ebitdaMarginPct}`,
+      value: `${metrics.annualEbitdaEur.toLocaleString(intlLocale)} €`,
+      sub: `EBITDA: ${metrics.ebitdaMarginPct}%`,
     },
     {
       title: t('report.kpiBreakeven'),
-      value: `%${evalBundle.optimization.breakevenLoadFactorPct}`,
+      value: `${evalBundle.optimization.breakevenLoadFactorPct}%`,
       sub: `${evalBundle.optimization.breakevenPassengersPerLeg} Pax / Leg`,
     },
     {
       title: t('report.kpiPaybackNpv'),
       value: `${metrics.paybackYears} yr`,
-      sub: `NPV: ${metrics.fiveYearNpvEur.toLocaleString('tr-TR')} €`,
+      sub: `NPV: ${metrics.fiveYearNpvEur.toLocaleString(intlLocale)} €`,
     },
     {
       title: t('report.kpiSafetyClass'),
@@ -284,7 +288,11 @@ export const ExecutiveFeasibilityReportView: React.FC<ExecutiveFeasibilityReport
       >
         <CaelusBrandMark
           variant="report"
-          subtitleTr={`${route.origin.unlocode} → ${route.destination.unlocode} Küresel Hat Fizibilite Anteti`}
+          subtitleTr={
+            locale === 'tr'
+              ? `${route.origin.unlocode} → ${route.destination.unlocode} Küresel Hat Fizibilite Anteti`
+              : `${route.origin.unlocode} → ${route.destination.unlocode} Global Corridor Feasibility Letterhead`
+          }
         />
         {activeCompany && (
           <div
@@ -441,21 +449,21 @@ export const ExecutiveFeasibilityReportView: React.FC<ExecutiveFeasibilityReport
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--caelus-border-subtle)' }}>
             <span style={{ color: '#CBD5E1' }}>{t('ui.sixChannelNetTicketRev')}</span>
-            <strong style={{ color: '#34D399' }}>+{metrics.annualNetRevenueEur.toLocaleString('tr-TR')} €</strong>
+            <strong style={{ color: '#34D399' }}>+{metrics.annualNetRevenueEur.toLocaleString(intlLocale)} €</strong>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--caelus-border-subtle)' }}>
             <span style={{ color: '#94A3B8' }}>{t('ui.fuelPortCarbonCrewExp')}</span>
-            <span style={{ color: '#CBD5E1' }}>-{metrics.annualOperatingFuelPortCrewEur.toLocaleString('tr-TR')} €</span>
+            <span style={{ color: '#CBD5E1' }}>-{metrics.annualOperatingFuelPortCrewEur.toLocaleString(intlLocale)} €</span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', padding: '6px 0', borderBottom: '1px solid var(--caelus-border-subtle)' }}>
             <span style={{ color: '#94A3B8' }}>
               {t('ui.classDrydockWaterjetOpen')}{maintenance.society.nameTr})
             </span>
-            <span style={{ color: '#CBD5E1' }}>-{metrics.annualClassMaintenanceEur.toLocaleString('tr-TR')} €</span>
+            <span style={{ color: '#CBD5E1' }}>-{metrics.annualClassMaintenanceEur.toLocaleString(intlLocale)} €</span>
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '8px', fontSize: '13.5px', fontWeight: 700, color: '#F1F5F9' }}>
             <span>{t('ui.annualNetOpProfit')}</span>
-            <span style={{ color: '#38BDF8' }}>{metrics.annualEbitdaEur.toLocaleString('tr-TR')} €</span>
+            <span style={{ color: '#38BDF8' }}>{metrics.annualEbitdaEur.toLocaleString(intlLocale)} €</span>
           </div>
         </div>
       </div>

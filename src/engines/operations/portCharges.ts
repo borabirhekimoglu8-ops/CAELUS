@@ -7,7 +7,9 @@
  * düzenlenebilir başlangıç değerleridir; gerçek liman tarifesiyle değiştirilmelidir.
  */
 
-export const REFERENCE_TARIFF_LABEL_TR = 'Referans tarife — resmi liman tarifesiyle değiştirin';
+import { getActiveIntlLocale, pickLocaleText } from '../../i18n/activeLocale';
+
+export const REFERENCE_TARIFF_LABEL_TR = 'Reference tariff — replace with official port tariff';
 /** Referans tablonun tarihi (kayıt tazeliği için). */
 export const REFERENCE_TARIFF_AS_OF_ISO = '2026-11-01T00:00:00Z';
 
@@ -52,102 +54,126 @@ export function defaultChargeCoefficients(ctx: ProformaContext): ChargeCoefficie
   return [
     {
       id: 'port_tonnage',
-      labelTr: 'Liman / tonaj resmi',
+      labelTr: pickLocaleText({ tr: 'Liman / tonaj resmi', en: 'Port & tonnage dues' }),
       fixedEur: 0,
       perGtEur: 0.1,
       gtFactor: 1,
       perUnitEur: 0,
       units: 0,
       unitLabelTr: '—',
-      noteTr: 'Gros tonaj üzerinden uğrak başına.',
+      noteTr: pickLocaleText({
+        tr: 'Gros tonaj üzerinden uğrak başına.',
+        en: 'Per port call based on gross tonnage.',
+      }),
     },
     {
       id: 'pilotage',
-      labelTr: 'Pilotaj',
+      labelTr: pickLocaleText({ tr: 'Pilotaj', en: 'Pilotage' }),
       fixedEur: 0,
       perGtEur: 0.02,
       gtFactor: 1,
       perUnitEur: 45,
       units: 2,
-      unitLabelTr: 'işlem (giriş + çıkış)',
-      noteTr: 'Giriş ve çıkış için iki pilotaj işlemi.',
+      unitLabelTr: pickLocaleText({ tr: 'işlem (giriş + çıkış)', en: 'moves (in + out)' }),
+      noteTr: pickLocaleText({
+        tr: 'Giriş ve çıkış için iki pilotaj işlemi.',
+        en: 'Two pilotage movements for arrival and departure.',
+      }),
     },
     {
       id: 'towage',
-      labelTr: 'Römorkör',
+      labelTr: pickLocaleText({ tr: 'Römorkör', en: 'Towage' }),
       fixedEur: 0,
       perGtEur: 0,
       gtFactor: 1,
       perUnitEur: 160,
       units: tugs,
-      unitLabelTr: 'römorkör',
-      noteTr: 'Varsayılan römorkör sayısı GT sınırına göre (<500: 0, <5.000: 1, diğer: 2) — düzenleyin.',
+      unitLabelTr: pickLocaleText({ tr: 'römorkör', en: 'tug(s)' }),
+      noteTr: pickLocaleText({
+        tr: 'Varsayılan römorkör sayısı GT sınırına göre (<500: 0, <5.000: 1, diğer: 2) — düzenleyin.',
+        en: 'Default tug count by GT band (<500: 0, <5,000: 1, else: 2) — edit as required.',
+      }),
     },
     {
       id: 'mooring',
-      labelTr: 'Palamar / halat',
+      labelTr: pickLocaleText({ tr: 'Palamar / halat', en: 'Mooring / linesmen' }),
       fixedEur: 0,
       perGtEur: 0.005,
       gtFactor: 1,
       perUnitEur: 30,
       units: 2,
-      unitLabelTr: 'işlem (alma + çözme)',
-      noteTr: 'Palamar alma ve çözme.',
+      unitLabelTr: pickLocaleText({ tr: 'işlem (alma + çözme)', en: 'ops (moor + unmoor)' }),
+      noteTr: pickLocaleText({ tr: 'Palamar alma ve çözme.', en: 'Mooring and unmooring.' }),
     },
     {
       id: 'berth',
-      labelTr: 'Rıhtım',
+      labelTr: pickLocaleText({ tr: 'Rıhtım', en: 'Berthage / wharfage' }),
       fixedEur: 0,
       perGtEur: 0.0035,
       gtFactor: billedHours,
       perUnitEur: 0,
       units: 0,
       unitLabelTr: '—',
-      noteTr: 'GT × faturalanan saat × €/GT-saat. Kalış yukarı yuvarlanır (en az 1 saat).',
+      noteTr: pickLocaleText({
+        tr: 'GT × faturalanan saat × €/GT-saat. Kalış yukarı yuvarlanır (en az 1 saat).',
+        en: 'GT × billed hours × €/GT-hr. Stay is rounded up (minimum 1 hour).',
+      }),
     },
     {
       id: 'agency',
-      labelTr: 'Acente',
+      labelTr: pickLocaleText({ tr: 'Acente', en: 'Agency fee' }),
       fixedEur: 120,
       perGtEur: 0.02,
       gtFactor: 1,
       perUnitEur: 0,
       units: 0,
       unitLabelTr: '—',
-      noteTr: 'Sabit hizmet bedeli + GT bazlı pay.',
+      noteTr: pickLocaleText({
+        tr: 'Sabit hizmet bedeli + GT bazlı pay.',
+        en: 'Fixed agency fee + GT-based component.',
+      }),
     },
     {
       id: 'passport_visa',
-      labelTr: 'Pasaport / vize hizmeti',
+      labelTr: pickLocaleText({ tr: 'Pasaport / vize hizmeti', en: 'Passport / visa clearance' }),
       fixedEur: 0,
       perGtEur: 0,
       gtFactor: 1,
       perUnitEur: 0.4,
       units: Math.max(0, Math.round(ctx.paxOnBoard)),
-      unitLabelTr: 'yolcu',
-      noteTr: 'Yolcu başına sınır kontrol hizmeti.',
+      unitLabelTr: pickLocaleText({ tr: 'yolcu', en: 'pax' }),
+      noteTr: pickLocaleText({
+        tr: 'Yolcu başına sınır kontrol hizmeti.',
+        en: 'Border clearance handling per passenger.',
+      }),
     },
     {
       id: 'waste',
-      labelTr: 'Atık',
+      labelTr: pickLocaleText({ tr: 'Atık', en: 'Waste reception' }),
       fixedEur: 40,
       perGtEur: 0,
       gtFactor: 1,
       perUnitEur: 0,
       units: 0,
       unitLabelTr: '—',
-      noteTr: 'Uğrak başına sabit atık teslim bedeli.',
+      noteTr: pickLocaleText({
+        tr: 'Uğrak başına sabit atık teslim bedeli.',
+        en: 'Fixed MARPOL waste reception fee per call.',
+      }),
     },
     {
       id: 'passenger_fee',
-      labelTr: 'Yolcu ücreti',
+      labelTr: pickLocaleText({ tr: 'Yolcu ücreti', en: 'Passenger terminal fee' }),
       fixedEur: 0,
       perGtEur: 0,
       gtFactor: 1,
       perUnitEur: 1.2,
       units: Math.max(0, Math.round(ctx.paxOnBoard)),
-      unitLabelTr: 'yolcu',
-      noteTr: 'Yolcu başına liman yolcu ücreti.',
+      unitLabelTr: pickLocaleText({ tr: 'yolcu', en: 'pax' }),
+      noteTr: pickLocaleText({
+        tr: 'Yolcu başına liman yolcu ücreti.',
+        en: 'Port passenger terminal fee per passenger.',
+      }),
     },
   ];
 }
@@ -174,7 +200,7 @@ export interface Proforma {
 }
 
 function n(x: number): string {
-  return x.toLocaleString('tr-TR', { maximumFractionDigits: 4 });
+  return x.toLocaleString(getActiveIntlLocale(), { maximumFractionDigits: 4 });
 }
 
 export function computeChargeLine(c: ChargeCoefficients, grossTonnage: number): ChargeLine {
@@ -182,10 +208,12 @@ export function computeChargeLine(c: ChargeCoefficients, grossTonnage: number): 
   const billedGt = gt * c.gtFactor;
   const gtPart = billedGt * c.perGtEur;
   const unitPart = c.units * c.perUnitEur;
-  // Sıra, kurul paketi Excel formülüyle (B + C*D*E + F*G) birebir aynıdır.
+  // Exact order matches Board Pack Excel formula (B + C*D*E + F*G).
   const amountEur = c.fixedEur + gt * c.gtFactor * c.perGtEur + c.units * c.perUnitEur;
   const parts: string[] = [];
-  if (c.fixedEur) parts.push(`${n(c.fixedEur)} sabit`);
+  if (c.fixedEur) {
+    parts.push(`${n(c.fixedEur)} ${pickLocaleText({ tr: 'sabit', en: 'fixed' })}`);
+  }
   if (c.perGtEur) parts.push(`${n(gt)} GT${c.gtFactor !== 1 ? ` × ${n(c.gtFactor)}` : ''} × ${n(c.perGtEur)} €/GT`);
   if (c.perUnitEur && c.units) parts.push(`${n(c.units)} ${c.unitLabelTr} × ${n(c.perUnitEur)} €`);
   return {
@@ -198,7 +226,9 @@ export function computeChargeLine(c: ChargeCoefficients, grossTonnage: number): 
     unitPart,
     fixedPart: c.fixedEur,
     amountEur,
-    formulaTr: parts.length ? `${parts.join(' + ')} = ${n(amountEur)} €` : `Tutar yok = 0 €`,
+    formulaTr: parts.length
+      ? `${parts.join(' + ')} = ${n(amountEur)} €`
+      : pickLocaleText({ tr: 'Tutar yok = 0 €', en: 'No charge = 0 €' }),
   };
 }
 

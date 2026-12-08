@@ -16,6 +16,7 @@ import {
 } from "../../webgl/vramTelemetryBus";
 import { TelemetryNumber } from "../motion/TelemetryNumber";
 import { useI18n, type CaelusLocale } from "../../i18n";
+import { SystemSecurityAuditPanel } from "../security/SystemSecurityAuditPanel";
 
 interface ForensicAuditHudProps {
   open: boolean;
@@ -57,12 +58,15 @@ interface PluginCatalogItem {
   lastRunResult?: string;
 }
 
-const DEFAULT_CORE_ENGINES: PluginCatalogItem[] = [
-  { id: "ukc-safety-verifier", name: "UKC & SOLAS Emniyet Doğrulayıcı (Z3)", kind: "core_engine", status: "READY" },
-  { id: "highs-milp-optimizer", name: "HiGHS Sefer & Yakıt Optimizasyonu", kind: "core_engine", status: "READY" },
-  { id: "glb-forge", name: "3B Gemi GLB & OpenUSD Üretici (WASI 0.2)", kind: "wasi_plugin", status: "READY" },
-  { id: "laytime-demurrage", name: "BIMCO Laytime & Sürastarya Motoru (WASI 0.2)", kind: "wasi_plugin", status: "READY" },
-];
+function buildDefaultCoreEngines(locale: CaelusLocale): PluginCatalogItem[] {
+  const isTr = locale === "tr";
+  return [
+    { id: "ukc-safety-verifier", name: isTr ? "UKC & SOLAS Emniyet Doğrulayıcı (Z3)" : "UKC & SOLAS Safety Verifier (Z3)", kind: "core_engine", status: "READY" },
+    { id: "highs-milp-optimizer", name: isTr ? "HiGHS Sefer & Yakıt Optimizasyonu" : "HiGHS Voyage & Fuel Optimization", kind: "core_engine", status: "READY" },
+    { id: "glb-forge", name: isTr ? "3B Gemi GLB & OpenUSD Üretici (WASI 0.2)" : "3D Vessel GLB & OpenUSD Forge (WASI 0.2)", kind: "wasi_plugin", status: "READY" },
+    { id: "laytime-demurrage", name: isTr ? "BIMCO Laytime & Sürastarya Motoru (WASI 0.2)" : "BIMCO Laytime & Demurrage Engine (WASI 0.2)", kind: "wasi_plugin", status: "READY" },
+  ];
+}
 
 const HUD_UI: Record<
   CaelusLocale,
@@ -221,14 +225,27 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
   externalRequestCount = 0,
 }) => {
   const { locale } = useI18n();
-  const ui = HUD_UI[locale] ?? HUD_UI.tr;
+  const ui = HUD_UI[locale] ?? HUD_UI.en;
   const daemonState = useCarbonDaemonStore();
 
   const [fps, setFps] = useState<number | null>(null);
   const [heapMb, setHeapMb] = useState<number | null>(null);
   const [canvasCount, setCanvasCount] = useState<number>(0);
   const [vram, setVram] = useState<VramTelemetrySnapshot>(() => getLatestVramTelemetry());
-  const [aiStatus, setAiStatus] = useState<string>("HAZIR (384D HİBRİT SEMANTİK)");
+  const defaultAiReadyLabel =
+    locale === "en"
+      ? "READY (384D HYBRID SEMANTIC)"
+      : locale === "el"
+        ? "ΕΤΟΙΜΟ (384D ΥΒΡΙΔΙΚΗ ΣΗΜΑΣΙΟΛΟΓΙΑ)"
+        : locale === "fr"
+          ? "PRÊT (SÉMANTIQUE HYBRIDE 384D)"
+          : "HAZIR (384D HİBRİT SEMANTİK)";
+  const [aiStatus, setAiStatus] = useState<string>(defaultAiReadyLabel);
+  useEffect(() => {
+    setAiStatus((prev) =>
+      prev.includes("384D") ? defaultAiReadyLabel : prev
+    );
+  }, [defaultAiReadyLabel]);
   const [tokenInput, setTokenInput] = useState<string>(() => getDaemonBearerToken() ?? "");
   const [tokenStatus, setTokenStatus] = useState<string>(() =>
     getDaemonBearerToken() ? ui.tokenSaved : ui.tokenUnset
@@ -238,7 +255,7 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
   const [memoryGate, setMemoryGate] = useState<MemoryGateSnapshot | null>(null);
   const [invariants, setInvariants] = useState<FormalInvariantsSnapshot | null>(null);
   const [pluginsOpen, setPluginsOpen] = useState<boolean>(false);
-  const [pluginsCatalog, setPluginsCatalog] = useState<PluginCatalogItem[]>(DEFAULT_CORE_ENGINES);
+  const [pluginsCatalog, setPluginsCatalog] = useState<PluginCatalogItem[]>(() => buildDefaultCoreEngines(locale));
   const [runningPluginId, setRunningPluginId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -418,12 +435,12 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
   const vramRatioPct = Math.min(100, Math.round((vram.estimatedGpuMiB / WDDM_VRAM_BUDGET_MIB) * 100));
 
   const handleTestLocalAiFallback = async () => {
-    setAiStatus("YEREL VEKTÖR HESAPLANIYOR...");
+    setAiStatus(locale === "tr" ? "YEREL VEKTÖR HESAPLANIYOR..." : "COMPUTING LOCAL VECTOR...");
     try {
       const res = await embedLocalOffline("UN/LOCODE corridor safety check");
       setAiStatus(`${res.backend.toUpperCase()} • ${res.durationMs}ms • ${res.vector.length}D`);
     } catch {
-      setAiStatus("YEREL VEKTÖR MOTORU HATASI");
+      setAiStatus(locale === "tr" ? "YEREL VEKTÖR MOTORU HATASI" : "LOCAL VECTOR ENGINE ERROR");
     }
   };
 
@@ -511,16 +528,17 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
       style={{
         position: "fixed",
         right: "16px",
-        top: "58px",
-        width: "372px",
+        top: "66px",
+        width: "460px",
         maxWidth: "calc(100vw - 32px)",
-        maxHeight: "calc(100vh - 80px)",
+        maxHeight: "calc(100vh - 84px)",
         overflowY: "auto",
         padding: "12px",
+        borderRadius: "0px",
+        background: "#000000",
+        border: "1px solid #333333",
         zIndex: 8000,
-        background: "rgba(15, 25, 45, 0.92)",
-        border: "1px solid var(--caelus-border-strong)",
-        color: "#F1F5F9",
+        color: "#FFFFFF",
       }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px" }}>
@@ -847,6 +865,11 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
           >
             {ui.evictRamBtn}
           </button>
+        </div>
+
+        {/* Live 6-Technology Formal Proof, Post-Quantum Vault & CycloneDX 1.5 SBOM Audit */}
+        <div style={{ marginTop: "10px" }}>
+          <SystemSecurityAuditPanel compact={true} />
         </div>
       </div>
     </aside>

@@ -416,12 +416,24 @@ export async function verifyAdaSparkViaCarbonDaemon(
   },
   daemonBase = 'http://127.0.0.1:8787'
 ): Promise<CarbonSparkGateVerdict | null> {
+  const authHeaders = resolveDaemonAuthHeaders();
+  const isRealBrowser =
+    typeof window !== 'undefined' &&
+    typeof navigator !== 'undefined' &&
+    !/jsdom/i.test(navigator.userAgent || '');
+  if (
+    isRealBrowser &&
+    daemonBase === 'http://127.0.0.1:8787' &&
+    Object.keys(authHeaders).length === 0
+  ) {
+    return null;
+  }
   try {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 900);
     const res = await fetch(`${daemonBase}/mcp`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeaders },
       signal: ctrl.signal,
       body: JSON.stringify({
         jsonrpc: '2.0',
@@ -461,8 +473,189 @@ export async function verifyAdaSparkViaCarbonDaemon(
   }
 }
 
+const USDZ_ALIGNMENT_EXTRA_ID = 0x1986;
+
+function crc32IeeeBytes(data: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (let i = 0; i < data.length; i++) {
+    crc ^= data[i];
+    for (let k = 0; k < 8; k++) {
+      crc = (crc & 1) !== 0 ? (crc >>> 1) ^ 0xedb88320 : crc >>> 1;
+    }
+  }
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
 /**
- * Generates an NVIDIA Omniverse & PhysicsNeMo compatible OpenUSD (`.usda` / `.usdc`) vessel package
+ * Packs a standards-compliant Pixar / NVIDIA Omniverse OpenUSD `.usdz` archive:
+ * - Uncompressed PKZIP (`STORED`, method `0`)
+ * - Strict 64-byte data payload alignment (`dataOffset % 64 === 0`) via `0x1986` extra field
+ * - First entry is ASCII `#usda 1.0` (`vessel.usda`)
+ */
+export function packOpenUsdUsdzPackage(
+  usdaText: string,
+  extraEntries: ReadonlyArray<{ path: string; bytes: Uint8Array }> = []
+): Uint8Array {
+  const enc = new TextEncoder();
+  const entries: Array<{ nameBytes: Uint8Array; payload: Uint8Array }> = [
+    { nameBytes: enc.encode('vessel.usda'), payload: enc.encode(usdaText) },
+    ...extraEntries.map((e) => ({ nameBytes: enc.encode(e.path), payload: e.bytes })),
+  ];
+
+  const dosTime = 0;
+  const dosDate = ((2026 - 1980) << 9) | (1 << 5) | 1;
+  const chunks: Uint8Array[] = [];
+  const cdRecords: Array<{ nameBytes: Uint8Array; crc: number; size: number; offset: number }> = [];
+  let cursor = 0;
+
+  for (const entry of entries) {
+    const localOffset = cursor;
+    const unalignedDataStart = cursor + 30 + entry.nameBytes.length;
+    const rem = unalignedDataStart % 64;
+    let extraLen = 0;
+    if (rem !== 0) {
+      const pad = 64 - rem;
+      extraLen = pad < 4 ? pad + 64 : pad;
+    }
+    const crc = crc32IeeeBytes(entry.payload);
+    const size = entry.payload.byteLength;
+
+    const header = new Uint8Array(30 + entry.nameBytes.length + extraLen);
+    const dv = new DataView(header.buffer);
+    dv.setUint32(0, 0x04034b50, true);
+    dv.setUint16(4, 20, true);
+    dv.setUint16(6, 0, true);
+    dv.setUint16(8, 0, true);
+    dv.setUint16(10, dosTime, true);
+    dv.setUint16(12, dosDate, true);
+    dv.setUint32(14, crc, true);
+    dv.setUint32(18, size, true);
+    dv.setUint32(22, size, true);
+    dv.setUint16(26, entry.nameBytes.length, true);
+    dv.setUint16(28, extraLen, true);
+    header.set(entry.nameBytes, 30);
+    if (extraLen >= 4) {
+      const extraPos = 30 + entry.nameBytes.length;
+      dv.setUint16(extraPos, USDZ_ALIGNMENT_EXTRA_ID, true);
+      dv.setUint16(extraPos + 2, extraLen - 4, true);
+    }
+
+    chunks.push(header, entry.payload);
+    cursor += header.byteLength + entry.payload.byteLength;
+    cdRecords.push({ nameBytes: entry.nameBytes, crc, size, offset: localOffset });
+  }
+
+  const cdStart = cursor;
+  for (const rec of cdRecords) {
+    const cd = new Uint8Array(46 + rec.nameBytes.length);
+    const dv = new DataView(cd.buffer);
+    dv.setUint32(0, 0x02014b50, true);
+    dv.setUint16(4, 20, true);
+    dv.setUint16(6, 20, true);
+    dv.setUint16(8, 0, true);
+    dv.setUint16(10, 0, true);
+    dv.setUint16(12, dosTime, true);
+    dv.setUint16(14, dosDate, true);
+    dv.setUint32(16, rec.crc, true);
+    dv.setUint32(20, rec.size, true);
+    dv.setUint32(24, rec.size, true);
+    dv.setUint16(28, rec.nameBytes.length, true);
+    dv.setUint16(30, 0, true);
+    dv.setUint16(32, 0, true);
+    dv.setUint16(34, 0, true);
+    dv.setUint16(36, 0, true);
+    dv.setUint32(38, 0, true);
+    dv.setUint32(42, rec.offset, true);
+    cd.set(rec.nameBytes, 46);
+    chunks.push(cd);
+    cursor += cd.byteLength;
+  }
+  const cdSize = cursor - cdStart;
+
+  const eocd = new Uint8Array(22);
+  const edv = new DataView(eocd.buffer);
+  edv.setUint32(0, 0x06054b50, true);
+  edv.setUint16(4, 0, true);
+  edv.setUint16(6, 0, true);
+  edv.setUint16(8, cdRecords.length, true);
+  edv.setUint16(10, cdRecords.length, true);
+  edv.setUint32(12, cdSize, true);
+  edv.setUint32(16, cdStart, true);
+  edv.setUint16(20, 0, true);
+  chunks.push(eocd);
+  cursor += 22;
+
+  const out = new Uint8Array(cursor);
+  let writePos = 0;
+  for (const ch of chunks) {
+    out.set(ch, writePos);
+    writePos += ch.byteLength;
+  }
+  return out;
+}
+
+/**
+ * Verifies Pixar OpenUSD `.usdz` specification conformance:
+ * PKZIP STORED (method 0), 64-byte aligned entry offsets, valid CRC-32, and `#usda 1.0` first entry.
+ */
+export function verifyOpenUsdUsdzPackage(usdzBytes: Uint8Array): {
+  valid: boolean;
+  entries: Array<{ path: string; dataOffset: number; sizeBytes: number; aligned64b: boolean }>;
+  error?: string;
+} {
+  if (usdzBytes.byteLength < 64) {
+    return { valid: false, entries: [], error: 'USDZ_TOO_SMALL' };
+  }
+  const dv = new DataView(usdzBytes.buffer, usdzBytes.byteOffset, usdzBytes.byteLength);
+  if (dv.getUint32(0, true) !== 0x04034b50) {
+    return { valid: false, entries: [], error: 'USDZ_INVALID_ZIP_MAGIC' };
+  }
+  if (dv.getUint32(usdzBytes.byteLength - 22, true) !== 0x06054b50) {
+    return { valid: false, entries: [], error: 'USDZ_MISSING_EOCD' };
+  }
+  const dec = new TextDecoder();
+  const entries: Array<{ path: string; dataOffset: number; sizeBytes: number; aligned64b: boolean }> = [];
+  let cursor = 0;
+  while (cursor + 4 <= usdzBytes.byteLength) {
+    const sig = dv.getUint32(cursor, true);
+    if (sig === 0x02014b50) break;
+    if (sig !== 0x04034b50) {
+      return { valid: false, entries, error: 'USDZ_BAD_LOCAL_HEADER' };
+    }
+    const method = dv.getUint16(cursor + 8, true);
+    if (method !== 0) {
+      return { valid: false, entries, error: 'USDZ_NOT_STORED' };
+    }
+    const expectedCrc = dv.getUint32(cursor + 14, true);
+    const size = dv.getUint32(cursor + 22, true);
+    const nameLen = dv.getUint16(cursor + 26, true);
+    const extraLen = dv.getUint16(cursor + 28, true);
+    const nameStart = cursor + 30;
+    const dataOffset = nameStart + nameLen + extraLen;
+    const dataEnd = dataOffset + size;
+    if (dataEnd > usdzBytes.byteLength) {
+      return { valid: false, entries, error: 'USDZ_TRUNCATED' };
+    }
+    const aligned64b = dataOffset % 64 === 0;
+    if (!aligned64b) {
+      return { valid: false, entries, error: `USDZ_UNALIGNED_${dataOffset}` };
+    }
+    const path = dec.decode(usdzBytes.subarray(nameStart, nameStart + nameLen));
+    const payload = usdzBytes.subarray(dataOffset, dataEnd);
+    if (crc32IeeeBytes(payload) !== expectedCrc) {
+      return { valid: false, entries, error: `USDZ_CRC_MISMATCH_${path}` };
+    }
+    if (entries.length === 0 && (!path.endsWith('.usda') || !dec.decode(payload).startsWith('#usda 1.0'))) {
+      return { valid: false, entries, error: 'USDZ_FIRST_ENTRY_NOT_USDA' };
+    }
+    entries.push({ path, dataOffset, sizeBytes: size, aligned64b });
+    cursor = dataEnd;
+  }
+  return { valid: entries.length > 0, entries };
+}
+
+/**
+ * Generates an NVIDIA Omniverse & PhysicsNeMo compatible OpenUSD (`.usda` + 64-byte aligned `.usdz`) vessel package
  * conforming 1:1 to `schemas/openusd_vessel_schema.usda` and `crates/caelus_glb_forge/src/glb_usd_export.rs`:
  *   - `defaultPrim = "CaelusVessel"`, `originConvention = "WaterlineMidships_BowPlusZ"`
  *   - Fixed-point millimeter attributes (`caelus:loaMm`, `caelus:beamMm`, `caelus:draftMm`, `caelus:ukcMm`)
@@ -485,9 +678,15 @@ export function buildOpenUsdVesselPackage(params: {
   glbSha256: string;
   ed25519SignatureHex?: string | null;
   adaSparkGateVerified: boolean;
+  glbBytes?: Uint8Array | null;
 }): {
   usdaText: string;
   bytes: Uint8Array;
+  usdzBytes: Uint8Array;
+  usdzFilename: string;
+  usdaFilename: string;
+  usdzAligned64b: boolean;
+  usdzSha256: string;
   sha256: string;
   filename: string;
   downloadUrl: string | null;
@@ -585,16 +784,36 @@ def Xform "CaelusVessel" (
 
   const bytes = new TextEncoder().encode(usdaText);
   const sha256 = sha256HexSync(bytes);
+  const extraEntries =
+    params.glbBytes && params.glbBytes.byteLength > 0
+      ? [{ path: 'geometry/hull.glb', bytes: params.glbBytes }]
+      : [];
+  const usdzBytes = packOpenUsdUsdzPackage(usdaText, extraEntries);
+  const usdzSha256 = sha256HexSync(usdzBytes);
+  const usdzAligned64b = verifyOpenUsdUsdzPackage(usdzBytes).valid;
   const filename = `IMO_${imoStr}_CAELUS_OpenUSD.usdc`;
+  const usdzFilename = `IMO_${imoStr}_CAELUS_OpenUSD.usdz`;
+  const usdaFilename = `IMO_${imoStr}_CAELUS_OpenUSD.usda`;
 
   let downloadUrl: string | null = null;
   if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function' && typeof Blob !== 'undefined') {
-    const copy = new Uint8Array(bytes.byteLength);
-    copy.set(bytes);
-    downloadUrl = URL.createObjectURL(new Blob([copy], { type: 'model/vnd.usd+zip' }));
+    const copy = new Uint8Array(usdzBytes.byteLength);
+    copy.set(usdzBytes);
+    downloadUrl = URL.createObjectURL(new Blob([copy], { type: 'model/vnd.usdz+zip' }));
   }
 
-  return { usdaText, bytes, sha256, filename, downloadUrl };
+  return {
+    usdaText,
+    bytes,
+    usdzBytes,
+    usdzFilename,
+    usdaFilename,
+    usdzAligned64b,
+    usdzSha256,
+    sha256,
+    filename,
+    downloadUrl,
+  };
 }
 
 export function triggerBinaryFileDownload(
@@ -837,7 +1056,16 @@ export async function forgeVesselAdaptive(
     }
   }
 
-  if (options.tryDaemon !== false) {
+  const isRealBrowser =
+    typeof window !== 'undefined' &&
+    typeof navigator !== 'undefined' &&
+    !/jsdom/i.test(navigator.userAgent || '');
+  const canTryDaemon =
+    options.tryDaemon !== false &&
+    (!isRealBrowser ||
+      daemonBase !== 'http://127.0.0.1:8787' ||
+      Object.keys(resolveDaemonAuthHeaders()).length > 0);
+  if (canTryDaemon) {
     try {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 900);

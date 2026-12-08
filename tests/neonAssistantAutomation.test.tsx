@@ -154,7 +154,7 @@ describe('NEON — Çift Beyinli Asistan, Cmd+K, Belge Yutucu, Seyir Defteri, Wa
     expect(second.eventTimeLocal).toBe('08:42');
     expect(second.berthOrPosition.toLowerCase()).toContain('rıhtım 3');
     expect(second.windSummary).toBe('22 kt KD');
-    expect(second.category).toBe('Palamar / Yanaşma');
+    expect(second.category).toBe('Mooring / Berthing');
     expect(second.signatureHex).toMatch(/^[0-9a-f]{64}$/);
 
     const validChain = verifyDeckLogChain([second, initial[0]]);
@@ -300,7 +300,7 @@ describe('NEON — Çift Beyinli Asistan, Cmd+K, Belge Yutucu, Seyir Defteri, Wa
     await waitFor(() => {
       expect(screen.getByTestId('active-speed-override-pill')).toBeInTheDocument();
     });
-    expect(screen.getByTestId('active-speed-override-pill').textContent).toContain('24 kn');
+    expect(screen.getByTestId('active-speed-override-pill').textContent).toContain('24 kt');
 
     // Seyir Defteri çekmecesini açıp sesli not imzala
     fireEvent.click(screen.getByTestId('rail-btn-deck_logbook'));

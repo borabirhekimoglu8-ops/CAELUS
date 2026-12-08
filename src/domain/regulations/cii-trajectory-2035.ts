@@ -14,6 +14,7 @@
  *   eğimiyle (+2,625 puan/yıl) doğrusal uzatılır ve her yıl `zSource: 'extrapolated'` ile işaretlenir.
  */
 import { roundTo } from '../math/stats';
+import { pickLocaleText } from '../../i18n/activeLocale';
 
 export type CiiShipType = 'bulk_carrier' | 'tanker' | 'container' | 'general_cargo' | 'ro_ro_passenger' | 'cruise_passenger';
 export type MarineFuel = 'HFO' | 'LFO' | 'MDO_MGO' | 'LNG' | 'LPG_PROPANE' | 'LPG_BUTANE' | 'METHANOL' | 'ETHANOL';
@@ -290,18 +291,40 @@ function simulate(input: CiiTrajectoryInput, measures: RetrofitMeasure[]): { row
 }
 
 export function projectCiiTrajectory(input: CiiTrajectoryInput): CiiTrajectoryResult {
-  if (!(input.capacity > 0 && input.annualDistanceNm > 0)) throw new RangeError('capacity ve annualDistanceNm > 0 olmalı');
-  if (!(input.euEtsCoverageShare >= 0 && input.euEtsCoverageShare <= 1)) throw new RangeError('euEtsCoverageShare 0..1 olmalı');
-  for (const m of input.retrofits) if (!(m.fuelSavingPct >= 0 && m.fuelSavingPct < 100)) throw new RangeError(`${m.id}: fuelSavingPct 0..100 olmalı`);
+  if (!(input.capacity > 0 && input.annualDistanceNm > 0)) {
+    throw new RangeError(pickLocaleText({ tr: 'capacity ve annualDistanceNm > 0 olmalı', en: 'capacity and annualDistanceNm must be > 0' }));
+  }
+  if (!(input.euEtsCoverageShare >= 0 && input.euEtsCoverageShare <= 1)) {
+    throw new RangeError(pickLocaleText({ tr: 'euEtsCoverageShare 0..1 olmalı', en: 'euEtsCoverageShare must be within 0..1' }));
+  }
+  for (const m of input.retrofits) {
+    if (!(m.fuelSavingPct >= 0 && m.fuelSavingPct < 100)) {
+      throw new RangeError(pickLocaleText({ tr: `${m.id}: fuelSavingPct 0..100 olmalı`, en: `${m.id}: fuelSavingPct must be within 0..100` }));
+    }
+  }
   const combined = simulate(input, input.retrofits);
   const per = input.retrofits.map((m) => ({ id: m.id, nameTr: m.nameTr, roi: simulate(input, [m]).roi }));
   const assumptions = [
-    'Elde edilen CII = Σ(yakıt × C_F) / (kapasite × mesafe); sefer düzeltme faktörleri (G1 düzeltmeleri) uygulanmadı.',
-    'Retrofit yakıt tasarrufları çarpımsal birleştirilir: Π(1 − s_i).',
-    'Yakıt ve AB ETS fiyatları ufuk boyunca sabit (reel) kabul edildi.',
+    pickLocaleText({
+      tr: 'Elde edilen CII = Σ(yakıt × C_F) / (kapasite × mesafe); sefer düzeltme faktörleri (G1 düzeltmeleri) uygulanmadı.',
+      en: 'Attained CII = Σ(fuel × C_F) / (capacity × distance); voyage correction factors (G1 adjustments) are not applied.',
+    }),
+    pickLocaleText({
+      tr: 'Retrofit yakıt tasarrufları çarpımsal birleştirilir: Π(1 − s_i).',
+      en: 'Retrofit fuel savings are combined multiplicatively: Π(1 − s_i).',
+    }),
+    pickLocaleText({
+      tr: 'Yakıt ve AB ETS fiyatları ufuk boyunca sabit (reel) kabul edildi.',
+      en: 'Fuel and EU ETS prices are assumed constant (real terms) across the horizon.',
+    }),
   ];
   if (combined.rows.some((r) => r.zSource === 'extrapolated')) {
-    assumptions.push('2031+ Z faktörleri IMO tarafından kabul edilmemiştir; 2027–2030 eğimiyle (+2,625 puan/yıl) doğrusal uzatıldı.');
+    assumptions.push(
+      pickLocaleText({
+        tr: '2031+ Z faktörleri IMO tarafından kabul edilmemiştir; 2027–2030 eğimiyle (+2,625 puan/yıl) doğrusal uzatıldı.',
+        en: '2031+ Z factors are not yet adopted by IMO; linearly extrapolated using the 2027–2030 slope (+2.625 pts/year).',
+      })
+    );
   }
   return {
     referenceCii: roundTo(ciiReference(input.shipType, input.capacity), 4),

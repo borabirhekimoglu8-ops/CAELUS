@@ -12,6 +12,7 @@
  *  - Karbon ve liman gideri çekirdek hesapla aynı katsayıları kullanır (3,206 t CO₂/t yakıt, 74 €/t).
  */
 import { clamp, finiteOr } from './mathUtil';
+import { pickLocaleText } from '../../i18n/activeLocale';
 
 export const OPERATING_WINDOW_HOURS = 15.5;
 export const CO2_TONS_PER_TON_FUEL = 3.206;
@@ -231,26 +232,48 @@ export interface ScenarioPreset {
 export const SCENARIO_PRESETS: readonly ScenarioPreset[] = [
   {
     id: 'base',
-    nameTr: 'Baz',
-    descriptionTr: 'Mevcut kaydırıcı değerleri.',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Baz', en: 'Baseline', el: 'Βασικό', fr: 'Référence' });
+    },
+    get descriptionTr() {
+      return pickLocaleText({ tr: 'Mevcut kaydırıcı değerleri.', en: 'Current slider values.' });
+    },
     apply: (b) => ({ ...b }),
   },
   {
     id: 'harsh_meltem',
-    nameTr: 'Sert Meltem',
-    descriptionTr: 'Rüzgâr 22 kn, hız %10 düşük.',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Sert Meltem', en: 'Strong Meltemi' });
+    },
+    get descriptionTr() {
+      return pickLocaleText({
+        tr: 'Rüzgâr 22 kn, hız %10 düşük.',
+        en: 'Wind 22 kn, speed reduced by 10%.',
+      });
+    },
     apply: (b) => ({ ...b, windKnots: 22, speedKnots: Math.round(b.speedKnots * 0.9 * 10) / 10 }),
   },
   {
     id: 'fuel_up',
-    nameTr: 'Yakıt +%20',
-    descriptionTr: 'Yakıt fiyatı %20 yüksek.',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Yakıt +%20', en: 'Fuel +20%' });
+    },
+    get descriptionTr() {
+      return pickLocaleText({ tr: 'Yakıt fiyatı %20 yüksek.', en: 'Fuel price 20% higher.' });
+    },
     apply: (b) => ({ ...b, fuelPriceEurPerTon: Math.round(b.fuelPriceEurPerTon * 1.2) }),
   },
   {
     id: 'high_season',
-    nameTr: 'Yüksek Sezon',
-    descriptionTr: 'Doluluk %92, rüzgâr zayıf.',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Yüksek Sezon', en: 'Peak Season' });
+    },
+    get descriptionTr() {
+      return pickLocaleText({
+        tr: 'Doluluk %92, rüzgâr zayıf.',
+        en: '92% load factor, light wind.',
+      });
+    },
     apply: (b) => ({ ...b, loadFactorPct: 92, windKnots: Math.min(b.windKnots, 10) }),
   },
 ];
@@ -275,10 +298,30 @@ export interface ScenarioComparison {
 
 export function compareScenarios(a: WhatIfResult, b: WhatIfResult): ScenarioComparison {
   const spec: Omit<CompareRow, 'a' | 'b' | 'delta' | 'better'>[] = [
-    { key: 'oneWayMinutes', labelTr: 'Sefer süresi', unitTr: 'dk', higherIsBetter: false },
-    { key: 'fuelPerTripKg', labelTr: 'Yakıt (sefer başı)', unitTr: 'kg', higherIsBetter: false },
-    { key: 'dailyNetMarginEur', labelTr: 'Günlük net marj', unitTr: '€', higherIsBetter: true },
-    { key: 'breakevenLoadFactorPct', labelTr: 'Başa-baş doluluk', unitTr: '%', higherIsBetter: false },
+    {
+      key: 'oneWayMinutes',
+      labelTr: pickLocaleText({ tr: 'Sefer süresi', en: 'Crossing time' }),
+      unitTr: pickLocaleText({ tr: 'dk', en: 'min' }),
+      higherIsBetter: false,
+    },
+    {
+      key: 'fuelPerTripKg',
+      labelTr: pickLocaleText({ tr: 'Yakıt (sefer başı)', en: 'Fuel (per trip)' }),
+      unitTr: 'kg',
+      higherIsBetter: false,
+    },
+    {
+      key: 'dailyNetMarginEur',
+      labelTr: pickLocaleText({ tr: 'Günlük net marj', en: 'Daily net margin' }),
+      unitTr: '€',
+      higherIsBetter: true,
+    },
+    {
+      key: 'breakevenLoadFactorPct',
+      labelTr: pickLocaleText({ tr: 'Başa-baş doluluk', en: 'Break-even load factor' }),
+      unitTr: '%',
+      higherIsBetter: false,
+    },
   ];
   const rows: CompareRow[] = spec.map((s) => {
     const av = a[s.key];

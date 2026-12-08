@@ -22,6 +22,9 @@ mod jcs;
 mod mcp;
 mod routes;
 mod state;
+mod v65_live_maritime;
+mod v6_api;
+mod v7_mind_api;
 mod wasm_host;
 
 pub(crate) use state::AppState;
@@ -80,12 +83,41 @@ pub(crate) fn resolve_daemon_port() -> u16 {
     resolve_daemon_port_from_vars(primary.as_deref(), fallback.as_deref())
 }
 
-#[tokio::main]
-async fn main() {
-    if let Err(err) = run_daemon_cli().await {
-        eprintln!("CAELUS_DAEMON_FATAL: {err}");
-        std::process::exit(1);
+const DAEMON_MAIN_STACK_BYTES: usize = 8 * 1024 * 1024;
+const DAEMON_WORKER_STACK_BYTES: usize = 4 * 1024 * 1024;
+
+fn main() -> std::process::ExitCode {
+    let builder = std::thread::Builder::new()
+        .name("caelus-daemon-main".to_string())
+        .stack_size(DAEMON_MAIN_STACK_BYTES);
+    let handle = match builder.spawn(run_daemon_runtime) {
+        Ok(h) => h,
+        Err(err) => {
+            eprintln!("CAELUS_DAEMON_FATAL: failed to spawn main thread: {err}");
+            return std::process::ExitCode::from(1);
+        }
+    };
+    match handle.join() {
+        Ok(Ok(())) => std::process::ExitCode::SUCCESS,
+        Ok(Err(err)) => {
+            eprintln!("CAELUS_DAEMON_FATAL: {err}");
+            std::process::ExitCode::from(1)
+        }
+        Err(_) => {
+            eprintln!("CAELUS_DAEMON_FATAL: main runtime thread terminated abnormally");
+            std::process::ExitCode::from(1)
+        }
     }
+}
+
+fn run_daemon_runtime() -> Result<(), String> {
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(4)
+        .thread_stack_size(DAEMON_WORKER_STACK_BYTES)
+        .enable_all()
+        .build()
+        .map_err(|e| format!("Failed to initialize Tokio multi-thread runtime: {e}"))?;
+    runtime.block_on(Box::pin(run_daemon_cli()))
 }
 
 async fn run_daemon_cli() -> Result<(), String> {
@@ -208,9 +240,13 @@ async fn run_daemon_cli() -> Result<(), String> {
     let dlq_dir = PathBuf::from(
         std::env::var("CAELUS_DLQ_DIR").unwrap_or_else(|_| "data/dead_letter".into()),
     );
-    let strict_default = std::env::var("CAELUS_AIRGAP_STRICT")
-        .map(|v| v != "0" && v.to_lowercase() != "false")
-        .unwrap_or(true);
+    let strict_default = if args.iter().any(|a| a == "--airgap") {
+        true
+    } else {
+        std::env::var("CAELUS_AIRGAP_STRICT")
+            .map(|v| v == "1" || v.eq_ignore_ascii_case("true"))
+            .unwrap_or(false)
+    };
 
     let db = WorldDb::open(&db_path)?;
     let hybrid_paths = HybridDbPaths::under_data_dir(&data_dir);
@@ -240,6 +276,42 @@ async fn run_daemon_cli() -> Result<(), String> {
     let ingest_orchestrator = IngestOrchestrator::bootstrap(&data_dir, &hybrid_kernel);
     let core_engines = CoreEnginesService::new();
     let workspace_root = resolve_workspace_root();
+    let core_orchestrator = caelus_assistant::CaelusCoreOrchestrator::new(workspace_root.clone());
+    let mut v7_mind =
+        caelus_assistant::v7_autonomous_mind::CaelusAutonomousBrainV7::new(workspace_root.clone())?;
+    v7_mind
+        .continual_learner
+        .hydrate_records(db.load_all_v7_continual_learning());
+    v7_mind
+        .skill_registry
+        .hydrate_promoted_skills(db.load_all_v7_promoted_skills());
+
+    // Fail-closed boot cross-verification of Native Ada SPARK 2014 + Lean 4 KernelGate
+    let boot_now_iso = chrono::Utc::now().to_rfc3339();
+    let boot_dual = caelus_core::spark_gate_bridge::evaluate_dual_spark_and_lean4_six_gates(
+        &workspace_root,
+        &caelus_core::spark_gate_bridge::DualKernelSixGateRequest::canonical_self_test(),
+        &boot_now_iso,
+    );
+    if !boot_dual.spark_ada_native
+        || !boot_dual.lean4_verified
+        || !boot_dual.cross_check_match
+        || !boot_dual.approved
+    {
+        return Err(format!(
+            "FAIL_CLOSED_DUAL_KERNEL_BOOT_GATE: spark_native={} lean4_verified={} match={} approved={} err={:?}",
+            boot_dual.spark_ada_native,
+            boot_dual.lean4_verified,
+            boot_dual.cross_check_match,
+            boot_dual.approved,
+            boot_dual.lean4_error
+        ));
+    }
+    info!(
+        "Dual Ada SPARK 2014 ({}) + Lean 4 KernelGate ({}) boot cross-check PASSED",
+        &boot_dual.spark_proof_sha256[..12.min(boot_dual.spark_proof_sha256.len())],
+        &boot_dual.lean4_proof_sha256[..12.min(boot_dual.lean4_proof_sha256.len())]
+    );
 
     let crypto_vault = HardenedCryptoVaultDag::new_argon2id(
         keystore.master_secret.expose_secret(),
@@ -258,6 +330,8 @@ async fn run_daemon_cli() -> Result<(), String> {
 
     let initial_scenarios = load_initial_m45_scenarios(&data_dir, &inbox_dir, &db);
     let (events_tx, _) = broadcast::channel::<String>(256);
+    let (imo_progress_tx, _) = broadcast::channel::<String>(256);
+    let (v7_mind_tx, _) = broadcast::channel::<String>(256);
 
     let state = Arc::new(AppState {
         db,
@@ -268,27 +342,37 @@ async fn run_daemon_cli() -> Result<(), String> {
         scenarios: Mutex::new(initial_scenarios),
         ingest_orchestrator: Mutex::new(ingest_orchestrator),
         core_engines: Mutex::new(core_engines),
+        core_orchestrator: Mutex::new(core_orchestrator),
+        v7_mind: Mutex::new(v7_mind),
         wasm,
         events_tx,
+        imo_progress_tx,
+        v7_mind_tx,
         workspace_root,
         data_dir,
         inbox_dir: inbox_dir.clone(),
         dlq_dir,
         vault_secret: keystore.master_secret,
+        ed25519_seed_32: keystore.ed25519_seed_32,
+        mlkem768_seed_64: keystore.mlkem768_seed_64,
+        x25519_seed_32: keystore.x25519_seed_32,
         session_token: keystore.session_bearer_token,
     });
 
     spawn_inbox_channel_worker(&state, inbox_dir);
+    v7_mind_api::spawn_v7_autonomous_mind_heartbeat(&state);
 
     let app = build_daemon_router(state);
 
     let port = resolve_daemon_port();
     let addr = SocketAddr::from(([127, 0, 0, 1], port));
-    info!("CAELUS Daemon listening strictly on http://{}", addr);
-
     let listener = tokio::net::TcpListener::bind(addr)
         .await
         .map_err(|e| format!("Failed to bind 127.0.0.1:{port} loopback socket: {e}"))?;
+    info!("CAELUS Daemon listening strictly on http://{}", addr);
+    eprintln!(
+        "CAELUS Daemon listening strictly on http://{addr} (Ada SPARK 2014 + Lean 4 KernelGate + ML-KEM-768 verified)"
+    );
     axum::serve(listener, app)
         .await
         .map_err(|e| format!("Axum server error: {e}"))

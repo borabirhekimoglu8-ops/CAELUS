@@ -123,7 +123,7 @@ export const UniversalDropOverlay: React.FC<UniversalDropOverlayProps> = ({
         </div>
       )}
 
-      {/* Sağ Altta Sessiz Arka Plan İlerleme Çubuğu (Asistan düğmesiyle sıfır çakışma) */}
+      {/* Sağ Altta Sessiz Arka Plan İlerleme Çubuğu (CAELUS Çekirdek düğmesiyle sıfır çakışma) */}
       {latestJob && (
         <div
           data-testid="universal-ingest-progress"

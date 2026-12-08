@@ -5,6 +5,7 @@ import {
   type ProvenanceEnvelope,
   type SimClock,
 } from '../core/provenance';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 export interface PortWeatherSnapshot {
   windSpeedKnots: number;
@@ -35,16 +36,16 @@ function knotsToBeaufort(kn: number): number {
   return 8;
 }
 
-function degToTurkishWindName(deg: number): string {
+function degToLocalizedWindName(deg: number): string {
   const d = ((deg % 360) + 360) % 360;
-  if (d >= 337.5 || d < 22.5) return 'Yıldız (K)';
-  if (d < 67.5) return 'Poyraz (KD)';
-  if (d < 112.5) return 'Gündoğusu (D)';
-  if (d < 157.5) return 'Keşişleme (GD)';
-  if (d < 202.5) return 'Kıble (G)';
-  if (d < 247.5) return 'Lodos (GB)';
-  if (d < 292.5) return 'Günbatısı (B)';
-  return 'Karayel (KB)';
+  if (d >= 337.5 || d < 22.5) return pickLocaleText({ tr: 'Yıldız (K)', en: 'North (N)', el: 'Βόρειος (Β)', fr: 'Nord (N)' });
+  if (d < 67.5) return pickLocaleText({ tr: 'Poyraz (KD)', en: 'Northeast (NE)', el: 'Βορειοανατολικός (ΒΑ)', fr: 'Nord-Est (NE)' });
+  if (d < 112.5) return pickLocaleText({ tr: 'Gündoğusu (D)', en: 'East (E)', el: 'Ανατολικός (Α)', fr: 'Est (E)' });
+  if (d < 157.5) return pickLocaleText({ tr: 'Keşişleme (GD)', en: 'Southeast (SE)', el: 'Νοτιοανατολικός (ΝΑ)', fr: 'Sud-Est (SE)' });
+  if (d < 202.5) return pickLocaleText({ tr: 'Kıble (G)', en: 'South (S)', el: 'Νότιος (Ν)', fr: 'Sud (S)' });
+  if (d < 247.5) return pickLocaleText({ tr: 'Lodos (GB)', en: 'Southwest (SW)', el: 'Νοτιοδυτικός (ΝΔ)', fr: 'Sud-Ouest (SO)' });
+  if (d < 292.5) return pickLocaleText({ tr: 'Günbatısı (B)', en: 'West (W)', el: 'Δυτικός (Δ)', fr: 'Ouest (O)' });
+  return pickLocaleText({ tr: 'Karayel (KB)', en: 'Northwest (NW)', el: 'Βορειοδυτικός (ΒΔ)', fr: 'Nord-Ouest (NO)' });
 }
 
 /**
@@ -89,15 +90,24 @@ export function computeDeterministicWeatherFallback(
 
   const advisoryTr =
     beaufortScale >= 6
-      ? 'Sert rüzgâr uyarısı: Yüksek hızlı teknelerde hız sınırı ve konfor takibi önerilir.'
+      ? pickLocaleText({
+          tr: 'Sert rüzgâr uyarısı: Yüksek hızlı teknelerde hız sınırı ve konfor takibi önerilir.',
+          en: 'Strong wind advisory: Speed restriction and passenger comfort monitoring advised for HSC.',
+        })
       : beaufortScale >= 4
-        ? 'Orta kuvvette deniz: Planlanan tarife hızında düzenli sefer koşulları.'
-        : 'Sakin deniz ve açık görüş: Optimum yakıt tüketimi ve tam zamanında yanaşma koşulu.';
+        ? pickLocaleText({
+            tr: 'Orta kuvvette deniz: Planlanan tarife hızında düzenli sefer koşulları.',
+            en: 'Moderate sea state: Normal passage conditions at scheduled service speed.',
+          })
+        : pickLocaleText({
+            tr: 'Sakin deniz ve açık görüş: Optimum yakıt tüketimi ve tam zamanında yanaşma koşulu.',
+            en: 'Calm sea and clear visibility: Optimal fuel burn and on-time berthing conditions.',
+          });
 
   return {
     windSpeedKnots,
     windDirectionDeg,
-    windLabelTr: degToTurkishWindName(windDirectionDeg),
+    windLabelTr: degToLocalizedWindName(windDirectionDeg),
     waveHeightMeters,
     airTempCelsius: Number((17.5 + (38.5 - lat) * 1.4).toFixed(1)),
     seaTempCelsius: Number((18.8 + (38.5 - lat) * 1.1).toFixed(1)),
@@ -154,7 +164,7 @@ export async function fetchPortLiveWeatherEnvelope(
       ...base,
       windSpeedKnots: Number(windKn.toFixed(1)),
       windDirectionDeg: Math.round(windDeg),
-      windLabelTr: degToTurkishWindName(windDeg),
+      windLabelTr: degToLocalizedWindName(windDeg),
       airTempCelsius: Number(tempC.toFixed(1)),
       beaufortScale: bft,
       waveHeightMeters: waveM,

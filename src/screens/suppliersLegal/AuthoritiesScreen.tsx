@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { useI18n } from '../../i18n';
+import { pickLocaleText, useI18n } from '../../i18n';
 import { useCaelus } from '../../platform/CaelusContext';
 import type { Provenance } from '../../platform/types';
 import {
@@ -11,21 +11,41 @@ import {
   Segmented,
 } from '../../ui/primitives';
 import {
+  PORT_AUTHORITIES,
   filterAuthorities,
   type PortAuthorityEntry,
 } from '../../engines/suppliersLegal/authorities';
+import { localizeAuthority } from '../screenLocale';
 
 export const AuthoritiesScreen: React.FC = () => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const ctx = useCaelus();
   const [country, setCountry] = useState<'ALL' | 'TR' | 'GR'>('ALL');
   const [query, setQuery] = useState('');
 
-  const rows = useMemo(() => filterAuthorities({ country, query }), [country, query]);
+  const rows = useMemo(() => {
+    const q = query.trim();
+    if (!q) return filterAuthorities({ country, query: '' });
+    const qLower = q.toLowerCase();
+    return PORT_AUTHORITIES.filter((a) => {
+      if (country !== 'ALL' && a.country !== country) return false;
+      if (filterAuthorities({ country, query: q }).some((m) => m.id === a.id)) return true;
+      const loc = localizeAuthority(a, locale);
+      return `${loc.name} ${loc.role} ${loc.trigger} ${a.officialDomain}`
+        .toLowerCase()
+        .includes(qLower);
+    });
+  }, [country, query, locale]);
 
   const toProv = (a: PortAuthorityEntry): Provenance => ({
     kind: 'cache',
-    sourceTr: `Resmi kurum kaydı (${a.officialDomain})`,
+    sourceTr: pickLocaleText(
+      {
+        tr: `Resmi kurum kaydı (${a.officialDomain})`,
+        en: `Official institution record (${a.officialDomain})`,
+      },
+      locale
+    ),
     asOfIso: a.asOfIso,
     reliability: a.reliability,
   });
@@ -45,18 +65,40 @@ export const AuthoritiesScreen: React.FC = () => {
     <ScreenRoot testId="screen-authorities">
       <Section
         title={t('screens.authorities.title')}
-        subtitle={`Aktif koridor: ${originLabel} → ${destLabel}`}
+        subtitle={pickLocaleText(
+          {
+            tr: `Aktif koridor: ${originLabel} → ${destLabel}`,
+            en: `Active corridor: ${originLabel} → ${destLabel}`,
+          },
+          locale
+        )}
       >
-        <Note>
-          {t('screens.authorities.disclaimer')}
-        </Note>
+        <Note>{t('screens.authorities.disclaimer')}</Note>
         <Segmented<'ALL' | 'TR' | 'GR'>
-          label="Ülke filtresi"
+          label={pickLocaleText({ tr: 'Ülke filtresi', en: 'Country filter' }, locale)}
           value={country}
           options={[
-            { value: 'ALL', labelTr: 'Tümü (TR + GR)' },
-            { value: 'TR', labelTr: 'Türkiye' },
-            { value: 'GR', labelTr: 'Yunanistan' },
+            {
+              value: 'ALL',
+              labelTr: pickLocaleText(
+                { tr: 'Tümü (TR + GR)', en: 'All (TR + GR)', el: 'Όλα (TR + GR)', fr: 'Tous (TR + GR)' },
+                locale
+              ),
+            },
+            {
+              value: 'TR',
+              labelTr: pickLocaleText(
+                { tr: 'Türkiye', en: 'Turkey', el: 'Τουρκία', fr: 'Turquie' },
+                locale
+              ),
+            },
+            {
+              value: 'GR',
+              labelTr: pickLocaleText(
+                { tr: 'Yunanistan', en: 'Greece', el: 'Ελλάδα', fr: 'Grèce' },
+                locale
+              ),
+            },
           ]}
           onChange={setCountry}
         />
@@ -74,58 +116,109 @@ export const AuthoritiesScreen: React.FC = () => {
         </div>
       </Section>
 
-      <Section title={`Kayıtlı otoriteler (${rows.length})`}>
+      <Section
+        title={pickLocaleText(
+          {
+            tr: `Kayıtlı otoriteler (${rows.length})`,
+            en: `Registered authorities (${rows.length})`,
+          },
+          locale
+        )}
+      >
         <DataTable<PortAuthorityEntry>
           testId="authorities-table"
           columns={[
             {
               key: 'name',
-              headerTr: 'Otorite',
+              headerTr: pickLocaleText({ tr: 'Otorite', en: 'Authority' }, locale),
               widthPct: 40,
-              render: (a) => (
-                <div>
-                  <strong style={{ fontSize: 12 }}>{a.nameTr}</strong>
-                  <div className="cx-muted" style={{ fontSize: 10.5 }}>
-                    {a.localName}
+              render: (a) => {
+                const loc = localizeAuthority(a, locale);
+                return (
+                  <div>
+                    <strong style={{ fontSize: 12 }}>{loc.name}</strong>
+                    <div className="cx-muted" style={{ fontSize: 10.5 }}>
+                      {locale === 'tr'
+                        ? a.localName
+                        : a.country === 'TR'
+                          ? loc.role
+                          : a.localName}
+                    </div>
                   </div>
-                </div>
-              ),
+                );
+              },
             },
             {
               key: 'country',
-              headerTr: 'Ülke',
+              headerTr: pickLocaleText({ tr: 'Ülke', en: 'Country' }, locale),
               widthPct: 14,
               render: (a) => <Pill tone="info">{a.country}</Pill>,
             },
             {
               key: 'trigger',
-              headerTr: 'Bildirim / Görev',
-              widthPct: 46,
-              render: (a) => (
-                <div style={{ fontSize: 11.5 }}>
-                  <div>{a.notificationTriggerTr}</div>
-                  <div className="cx-muted" style={{ fontSize: 10.5 }}>
-                    {a.officialDomain} · {a.contactNoteTr}
-                  </div>
-                </div>
+              headerTr: pickLocaleText(
+                { tr: 'Bildirim / Görev', en: 'Notice / Mandate' },
+                locale
               ),
+              widthPct: 46,
+              render: (a) => {
+                const loc = localizeAuthority(a, locale);
+                return (
+                  <div style={{ fontSize: 11.5 }}>
+                    <div>{loc.trigger}</div>
+                    <div className="cx-muted" style={{ fontSize: 10.5 }}>
+                      {`${a.officialDomain} · ${loc.contactNote}`}
+                    </div>
+                  </div>
+                );
+              },
             },
           ]}
           rows={rows}
           rowKey={(a) => a.id}
           rowProvenance={toProv}
-          rowEvidence={(a) => ({
-            titleTr: `${a.nameTr} — doğrulama bilgisi`,
-            formulaTr: 'Resmi kurum kaydı · yerel şube telefonu doğrulama gerektirir',
-            inputs: [
-              { labelTr: 'Resmi alan adı', value: a.officialDomain },
-              { labelTr: 'Görev alanı', value: a.roleTr },
-              { labelTr: 'İletişim durumu', value: a.contactNoteTr },
-            ],
-            resultLabelTr: 'Güvenilirlik',
-            resultValue: `${a.reliability}/100`,
-            basisTr: `Kayıt tarihi: ${a.asOfIso.slice(0, 10)}`,
-          })}
+          rowEvidence={(a) => {
+            const loc = localizeAuthority(a, locale);
+            return {
+              titleTr: pickLocaleText(
+                {
+                  tr: `${loc.name} — doğrulama bilgisi`,
+                  en: `${loc.name} — verification record`,
+                },
+                locale
+              ),
+              formulaTr: pickLocaleText(
+                {
+                  tr: 'Resmi kurum kaydı · yerel şube telefonu doğrulama gerektirir',
+                  en: 'Official institution record · local branch contact requires verification',
+                },
+                locale
+              ),
+              inputs: [
+                {
+                  labelTr: pickLocaleText({ tr: 'Resmi alan adı', en: 'Official domain' }, locale),
+                  value: a.officialDomain,
+                },
+                {
+                  labelTr: pickLocaleText({ tr: 'Görev alanı', en: 'Mandate' }, locale),
+                  value: loc.role,
+                },
+                {
+                  labelTr: pickLocaleText({ tr: 'İletişim durumu', en: 'Contact status' }, locale),
+                  value: loc.contactNote,
+                },
+              ],
+              resultLabelTr: pickLocaleText({ tr: 'Güvenilirlik', en: 'Reliability' }, locale),
+              resultValue: `${a.reliability}/100`,
+              basisTr: pickLocaleText(
+                {
+                  tr: `Kayıt tarihi: ${a.asOfIso.slice(0, 10)}`,
+                  en: `Record date: ${a.asOfIso.slice(0, 10)}`,
+                },
+                locale
+              ),
+            };
+          }}
         />
       </Section>
     </ScreenRoot>

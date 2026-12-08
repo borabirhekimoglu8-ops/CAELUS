@@ -12,11 +12,12 @@ import {
   type CiiGrade,
   type CiiShipType,
 } from '../../domain/regulations/cii-trajectory-2035';
+import { pickLocaleText } from '../../i18n/activeLocale';
 
 export type { CiiGrade, CiiShipType };
 
 export const SHOCK_ASSUMPTION_NOTE_TR =
-  'Monte Carlo dağılımı tohumlu deterministik benzetimdir; CII 2023–2030 Z azaltım oranları resmi MEPC.338(76) ve MEPC.400(83) kararlarıdır, 2031–2035 (+2,625 puan/yıl) doğrusal uzatım varsayımıdır.';
+  'Monte Carlo distribution is a seeded deterministic simulation; 2023–2030 CII Z reduction factors follow IMO MEPC.338(76) and MEPC.400(83), while 2031–2035 (+2.625 pts/yr) is a linear extrapolation assumption.';
 
 /* -------------------------------------------------------------------------- */
 /*  Tohumlu PRNG (mulberry32) & Box-Muller                                    */
@@ -251,7 +252,10 @@ export function evaluateCiiTrajectory(input: CiiInput): CiiTrajectoryResult {
         ? [
             {
               id: 'primary-retrofit',
-              nameTr: 'Filo Verimlilik Retrofiti',
+              nameTr: pickLocaleText({
+                tr: 'Filo Verimlilik Retrofiti',
+                en: 'Fleet Efficiency Retrofit',
+              }),
               capexEur: Math.max(0, input.retrofitCapexEur),
               fuelSavingPct: savingPct,
               startYear: input.retrofitYear,

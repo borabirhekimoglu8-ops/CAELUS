@@ -13,6 +13,7 @@
  *   COMMON_POINT_CONVERGENCE  ≥ 3 farklı seyir halindeki MMSI aynı dakikada < 100 m (spoofing kümesi)
  */
 import { haversineMeters, MPS_PER_KNOT, toLocalMeters } from '../math/geo';
+import { pickLocaleText } from '../../i18n/activeLocale';
 
 export interface AisFix {
   mmsi: string;
@@ -98,7 +99,7 @@ export interface VesselSpoofReport {
   fixCount: number;
   trackCount: number;
   riskScore: number;
-  verdictTr: 'Temiz' | 'Şüpheli' | 'Sahte İz (Spoofing)';
+  verdictTr: 'Clean' | 'Suspicious' | 'Spoofed Track' | 'Temiz' | 'Şüpheli' | 'Sahte İz (Spoofing)';
   alerts: SpoofAlert[];
 }
 
@@ -256,9 +257,31 @@ export function detectAisSpoofing(
 
     const cls = classifyMmsi(mmsi);
     if (!cls.valid) {
-      push({ rule: 'INVALID_MMSI', severity: 'high', atMs: seq[0].timestampMs, measured: mmsi.length, threshold: 9, unit: 'hane', detailTr: `MMSI "${mmsi}" ITU-R M.585 biçimine uymuyor.` });
+      push({
+        rule: 'INVALID_MMSI',
+        severity: 'high',
+        atMs: seq[0].timestampMs,
+        measured: mmsi.length,
+        threshold: 9,
+        unit: pickLocaleText({ tr: 'hane', en: 'digits' }),
+        detailTr: pickLocaleText({
+          tr: `MMSI "${mmsi}" ITU-R M.585 biçimine uymuyor.`,
+          en: `MMSI "${mmsi}" does not conform to ITU-R M.585 format.`,
+        }),
+      });
     } else if (cls.kind !== 'ship') {
-      push({ rule: 'INVALID_MMSI', severity: 'info', atMs: seq[0].timestampMs, measured: 0, threshold: 0, unit: '-', detailTr: `MMSI gemi istasyonu değil (${cls.kind}).` });
+      push({
+        rule: 'INVALID_MMSI',
+        severity: 'info',
+        atMs: seq[0].timestampMs,
+        measured: 0,
+        threshold: 0,
+        unit: '-',
+        detailTr: pickLocaleText({
+          tr: `MMSI gemi istasyonu değil (${cls.kind}).`,
+          en: `MMSI is not a ship station (${cls.kind}).`,
+        }),
+      });
     }
 
     // 1) Kinematik iz ayrıştırma (klon tespiti için)
@@ -294,7 +317,18 @@ export function detectAisSpoofing(
         if (Math.max(a0, b0) < Math.min(a1, b1)) {
           cloneConfirmed = true;
           const sep = haversineMeters(solid[i][0].lat, solid[i][0].lon, solid[j][0].lat, solid[j][0].lon);
-          push({ rule: 'MMSI_CLONE', severity: 'critical', atMs: Math.max(a0, b0), measured: sep / 1852, threshold: 0, unit: 'nm ayrım', detailTr: `Aynı MMSI zamanda örtüşen ${solid.length} ayrık iz yayınlıyor (≈${(sep / 1852).toFixed(1)} nm ayrım).` });
+          push({
+            rule: 'MMSI_CLONE',
+            severity: 'critical',
+            atMs: Math.max(a0, b0),
+            measured: sep / 1852,
+            threshold: 0,
+            unit: pickLocaleText({ tr: 'nm ayrım', en: 'nm sep' }),
+            detailTr: pickLocaleText({
+              tr: `Aynı MMSI zamanda örtüşen ${solid.length} ayrık iz yayınlıyor (≈${(sep / 1852).toFixed(1)} nm ayrım).`,
+              en: `Same MMSI broadcasting ${solid.length} time-overlapping distinct tracks (~${(sep / 1852).toFixed(1)} nm separation).`,
+            }),
+          });
         }
       }
     }
@@ -314,7 +348,18 @@ export function detectAisSpoofing(
           continue;
         }
         const kn = v / MPS_PER_KNOT;
-        push({ rule: 'IMPOSSIBLE_SPEED', severity: 'high', atMs: b.timestampMs, measured: Number.isFinite(kn) ? kn : 1e9, threshold: cfg.maxSpeedKnots, unit: 'kn', detailTr: `${(dist / 1852).toFixed(2)} nm sıçrama ${dt.toFixed(0)} s içinde (ima edilen ${Number.isFinite(kn) ? kn.toFixed(0) : '∞'} kn).` });
+        push({
+          rule: 'IMPOSSIBLE_SPEED',
+          severity: 'high',
+          atMs: b.timestampMs,
+          measured: Number.isFinite(kn) ? kn : 1e9,
+          threshold: cfg.maxSpeedKnots,
+          unit: 'kn',
+          detailTr: pickLocaleText({
+            tr: `${(dist / 1852).toFixed(2)} nm sıçrama ${dt.toFixed(0)} s içinde (ima edilen ${Number.isFinite(kn) ? kn.toFixed(0) : '∞'} kn).`,
+            en: `${(dist / 1852).toFixed(2)} nm jump in ${dt.toFixed(0)} s (implied ${Number.isFinite(kn) ? kn.toFixed(0) : '∞'} kn).`,
+          }),
+        });
       }
     }
 
@@ -328,7 +373,18 @@ export function detectAisSpoofing(
         if (dt >= cfg.minDtSeconds && a.sogKnots !== undefined && b.sogKnots !== undefined) {
           const acc = (Math.abs(b.sogKnots - a.sogKnots) * MPS_PER_KNOT) / dt;
           if (acc > cfg.maxAccelMps2) {
-            push({ rule: 'IMPOSSIBLE_ACCELERATION', severity: 'high', atMs: b.timestampMs, measured: acc, threshold: cfg.maxAccelMps2, unit: 'm/s²', detailTr: `SOG ${a.sogKnots}→${b.sogKnots} kn, ${dt.toFixed(0)} s içinde.` });
+            push({
+              rule: 'IMPOSSIBLE_ACCELERATION',
+              severity: 'high',
+              atMs: b.timestampMs,
+              measured: acc,
+              threshold: cfg.maxAccelMps2,
+              unit: 'm/s²',
+              detailTr: pickLocaleText({
+                tr: `SOG ${a.sogKnots}→${b.sogKnots} kn, ${dt.toFixed(0)} s içinde.`,
+                en: `SOG ${a.sogKnots}→${b.sogKnots} kn in ${dt.toFixed(0)} s.`,
+              }),
+            });
           }
         } else if (i >= 2 && a.sogKnots === undefined) {
           const p = t[i - 2];
@@ -339,7 +395,18 @@ export function detectAisSpoofing(
             const acc = Math.abs(v2 - v1) / ((dt1 + dt) / 2);
             const noiseFloor = (2 * cfg.positionNoiseMeters) / Math.min(dt1, dt);
             if (acc > cfg.maxAccelMps2 && Math.abs(v2 - v1) > noiseFloor) {
-              push({ rule: 'IMPOSSIBLE_ACCELERATION', severity: 'high', atMs: b.timestampMs, measured: acc, threshold: cfg.maxAccelMps2, unit: 'm/s²', detailTr: `Konumdan türetilen hız ${(v1 / MPS_PER_KNOT).toFixed(1)}→${(v2 / MPS_PER_KNOT).toFixed(1)} kn.` });
+              push({
+                rule: 'IMPOSSIBLE_ACCELERATION',
+                severity: 'high',
+                atMs: b.timestampMs,
+                measured: acc,
+                threshold: cfg.maxAccelMps2,
+                unit: 'm/s²',
+                detailTr: pickLocaleText({
+                  tr: `Konumdan türetilen hız ${(v1 / MPS_PER_KNOT).toFixed(1)}→${(v2 / MPS_PER_KNOT).toFixed(1)} kn.`,
+                  en: `Position-derived speed ${(v1 / MPS_PER_KNOT).toFixed(1)}→${(v2 / MPS_PER_KNOT).toFixed(1)} kn.`,
+                }),
+              });
             }
           }
         }
@@ -348,7 +415,18 @@ export function detectAisSpoofing(
           const reported = (a.sogKnots + b.sogKnots) / 2;
           const diff = Math.abs(implied - reported);
           if (diff > cfg.sogMismatchKnots && diff / Math.max(implied, reported, 1) > cfg.sogMismatchRatio) {
-            push({ rule: 'SOG_POSITION_MISMATCH', severity: 'medium', atMs: b.timestampMs, measured: diff, threshold: cfg.sogMismatchKnots, unit: 'kn', detailTr: `Beyan SOG ${reported.toFixed(1)} kn, konumdan türetilen ${implied.toFixed(1)} kn.` });
+            push({
+              rule: 'SOG_POSITION_MISMATCH',
+              severity: 'medium',
+              atMs: b.timestampMs,
+              measured: diff,
+              threshold: cfg.sogMismatchKnots,
+              unit: 'kn',
+              detailTr: pickLocaleText({
+                tr: `Beyan SOG ${reported.toFixed(1)} kn, konumdan türetilen ${implied.toFixed(1)} kn.`,
+                en: `Reported SOG ${reported.toFixed(1)} kn vs position-derived ${implied.toFixed(1)} kn.`,
+              }),
+            });
           }
         }
       }
@@ -362,7 +440,18 @@ export function detectAisSpoofing(
         if (!same) {
           const durMin = (t[i - 1].timestampMs - t[runStart].timestampMs) / 60000;
           if (i - 1 > runStart && durMin >= cfg.freezeMinMinutes && (t[runStart].sogKnots ?? 0) >= cfg.freezeMinSogKnots) {
-            push({ rule: 'POSITION_FREEZE', severity: 'medium', atMs: t[i - 1].timestampMs, measured: durMin, threshold: cfg.freezeMinMinutes, unit: 'dk', detailTr: `SOG ≥ ${cfg.freezeMinSogKnots} kn iken konum ${durMin.toFixed(1)} dk donuk (GNSS karıştırma/bayat çözüm).` });
+            push({
+              rule: 'POSITION_FREEZE',
+              severity: 'medium',
+              atMs: t[i - 1].timestampMs,
+              measured: durMin,
+              threshold: cfg.freezeMinMinutes,
+              unit: pickLocaleText({ tr: 'dk', en: 'min' }),
+              detailTr: pickLocaleText({
+                tr: `SOG ≥ ${cfg.freezeMinSogKnots} kn iken konum ${durMin.toFixed(1)} dk donuk (GNSS karıştırma/bayat çözüm).`,
+                en: `Position frozen for ${durMin.toFixed(1)} min while SOG >= ${cfg.freezeMinSogKnots} kn (GNSS jamming / stale fix).`,
+              }),
+            });
           }
           runStart = i;
         }
@@ -383,7 +472,18 @@ export function detectAisSpoofing(
             const fit = fitCircleKasa(pts);
             const swept = fit ? Math.abs(sweptCentralAngleRad(pts, fit.cx, fit.cy)) : 0;
             if (fit && fit.r <= cfg.circleMaxRadiusM && fit.r > cfg.positionNoiseMeters && fit.rms / fit.r <= cfg.circleMaxRelResidual && swept >= 1.8 * Math.PI) {
-              push({ rule: 'CIRCULAR_SPOOF_PATTERN', severity: 'critical', atMs: win[win.length - 1].timestampMs, measured: fit.r, threshold: cfg.circleMaxRadiusM, unit: 'm yarıçap', detailTr: `Düzenli dairesel iz: r=${fit.r.toFixed(0)} m, artık/r=${(fit.rms / fit.r).toFixed(3)}, süpürülen açı ${((swept / Math.PI) * 180).toFixed(0)}°.` });
+              push({
+                rule: 'CIRCULAR_SPOOF_PATTERN',
+                severity: 'critical',
+                atMs: win[win.length - 1].timestampMs,
+                measured: fit.r,
+                threshold: cfg.circleMaxRadiusM,
+                unit: pickLocaleText({ tr: 'm yarıçap', en: 'm radius' }),
+                detailTr: pickLocaleText({
+                  tr: `Düzenli dairesel iz: r=${fit.r.toFixed(0)} m, artık/r=${(fit.rms / fit.r).toFixed(3)}, süpürülen açı ${((swept / Math.PI) * 180).toFixed(0)}°.`,
+                  en: `Regular circular track: r=${fit.r.toFixed(0)} m, residual/r=${(fit.rms / fit.r).toFixed(3)}, swept angle ${((swept / Math.PI) * 180).toFixed(0)}°.`,
+                }),
+              });
               circleDetectedOnTrack = true;
               s += winLen;
             } else {
@@ -396,16 +496,32 @@ export function detectAisSpoofing(
     if (options.landMask) {
       for (const f of seq) {
         if (options.landMask.isLand(f.lat, f.lon)) {
-          push({ rule: 'POSITION_ON_LAND', severity: 'high', atMs: f.timestampMs, measured: 1, threshold: 0, unit: 'kara', detailTr: `Konum (${f.lat.toFixed(4)}, ${f.lon.toFixed(4)}) kara poligonu içinde.` });
+          push({
+            rule: 'POSITION_ON_LAND',
+            severity: 'high',
+            atMs: f.timestampMs,
+            measured: 1,
+            threshold: 0,
+            unit: pickLocaleText({ tr: 'kara', en: 'land' }),
+            detailTr: pickLocaleText({
+              tr: `Konum (${f.lat.toFixed(4)}, ${f.lon.toFixed(4)}) kara poligonu içinde.`,
+              en: `Position (${f.lat.toFixed(4)}, ${f.lon.toFixed(4)}) falls inside land polygon.`,
+            }),
+          });
         }
       }
     }
     if (suppressed > 0) {
       alerts.forEach((a) => {
-        if (a.rule === 'MMSI_CLONE') a.detailTr += ` (${suppressed} izler arası hız ihlali klonla açıklandı)`;
+        if (a.rule === 'MMSI_CLONE') {
+          a.detailTr += pickLocaleText({
+            tr: ` (${suppressed} izler arası hız ihlali klonla açıklandı)`,
+            en: ` (${suppressed} cross-track speed violation(s) explained by cloning)`,
+          });
+        }
       });
     }
-    reports.push({ mmsi, fixCount: seq.length, trackCount: tracks.length, riskScore: 0, verdictTr: 'Temiz', alerts });
+    reports.push({ mmsi, fixCount: seq.length, trackCount: tracks.length, riskScore: 0, verdictTr: pickLocaleText({ tr: 'Temiz', en: 'Clean' }), alerts });
   }
 
   // 4) Çapraz gemi yakınsama (ortak sahte nokta)
@@ -428,7 +544,19 @@ export function detectAisSpoofing(
           if (flagged.has(key)) continue;
           flagged.add(key);
           const rep = reports.find((r) => r.mmsi === m);
-          rep?.alerts.push({ rule: 'COMMON_POINT_CONVERGENCE', severity: 'high', mmsi: m, atMs: f.timestampMs, measured: near.size, threshold: cfg.convergenceMinVessels, unit: 'gemi', detailTr: `${near.size} seyir halindeki gemi aynı dakikada ${cfg.convergenceRadiusM} m içinde (ortak sahte GNSS noktası).` });
+          rep?.alerts.push({
+            rule: 'COMMON_POINT_CONVERGENCE',
+            severity: 'high',
+            mmsi: m,
+            atMs: f.timestampMs,
+            measured: near.size,
+            threshold: cfg.convergenceMinVessels,
+            unit: pickLocaleText({ tr: 'gemi', en: 'vessels' }),
+            detailTr: pickLocaleText({
+              tr: `${near.size} seyir halindeki gemi aynı dakikada ${cfg.convergenceRadiusM} m içinde (ortak sahte GNSS noktası).`,
+              en: `${near.size} underway vessels within ${cfg.convergenceRadiusM} m in the same minute (shared spoofed GNSS point).`,
+            }),
+          });
         }
       }
     }
@@ -445,7 +573,12 @@ export function detectAisSpoofing(
       score += SEVERITY_POINTS[sev] + Math.min(10, count - 1);
     }
     rep.riskScore = Math.min(100, score);
-    rep.verdictTr = rep.riskScore >= 40 ? 'Sahte İz (Spoofing)' : rep.riskScore >= 10 ? 'Şüpheli' : 'Temiz';
+    rep.verdictTr =
+      rep.riskScore >= 40
+        ? pickLocaleText({ tr: 'Sahte İz (Spoofing)', en: 'Spoofed Track' })
+        : rep.riskScore >= 10
+          ? pickLocaleText({ tr: 'Şüpheli', en: 'Suspicious' })
+          : pickLocaleText({ tr: 'Temiz', en: 'Clean' });
     all.push(...rep.alerts);
   }
   return { vessels: reports, alerts: all, evaluatedFixes: fixes.length };

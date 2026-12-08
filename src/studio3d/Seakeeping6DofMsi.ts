@@ -5,6 +5,7 @@ import {
   type Seakeeping6DofOutput,
 } from '../contracts/physics';
 import { caelusEventBus } from '../contracts/events';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 const GRAVITY = 9.80665;
 
@@ -61,7 +62,10 @@ export function evaluateSeakeeping6DofAndMsi(rawInput: Seakeeping6DofInput): Sea
       comfortBand: 'comfortable',
       recommendedHeadingAdjustmentDeg: 0,
       recommendedSpeedKnots: Math.max(6, input.shipSpeedKnots),
-      advisoryTr: 'Deniz sakin; 6-DOF salınım ve deniz tutması riski (%0) ihmal edilebilir düzeydedir.',
+      advisoryTr: pickLocaleText({
+        tr: 'Deniz sakin; 6-DOF salınım ve deniz tutması riski (%0) ihmal edilebilir düzeydedir.',
+        en: 'Calm sea; 6-DOF vessel motion and seasickness risk (0%) are negligible.',
+      }),
     };
   }
 
@@ -157,10 +161,19 @@ export function evaluateSeakeeping6DofAndMsi(rawInput: Seakeeping6DofInput): Sea
 
   const advisoryTr =
     comfortBand === 'severe_seasickness'
-      ? `Yüksek Deniz Tutması Riski (%${msiTwoHourPct} MSI): Düşey ivme ${verticalRmsAccelMs2} m/s² — Rotayı ${recommendedHeadingAdjustmentDeg}° omuzluğa alın ve hızı ${recommendedSpeedKnots} kn seviyesine düşürün.`
+      ? pickLocaleText({
+          tr: `Yüksek Deniz Tutması Riski (%${msiTwoHourPct} MSI): Düşey ivme ${verticalRmsAccelMs2} m/s² — Rotayı ${recommendedHeadingAdjustmentDeg}° omuzluğa alın ve hızı ${recommendedSpeedKnots} kn seviyesine düşürün.`,
+          en: `High Seasickness Risk (${msiTwoHourPct}% MSI): Vertical accel ${verticalRmsAccelMs2} m/s² — Alter course ${recommendedHeadingAdjustmentDeg}° off the bow and reduce speed to ${recommendedSpeedKnots} kn.`,
+        })
       : comfortBand === 'moderate_discomfort'
-        ? `Orta Düzey Yolcu Sarsıntısı (%${msiTwoHourPct} MSI): Yalpa ±${rollAmplitudeDeg}°, Baş-kıç ±${pitchAmplitudeDeg}° — Hız ${recommendedSpeedKnots} kn önerilir.`
-        : `Yolcu Konforu Yüksek (%${msiTwoHourPct} MSI): Düşey ivme ${verticalRmsAccelMs2} m/s² (ISO 2631 sınırları içinde).`;
+        ? pickLocaleText({
+            tr: `Orta Düzey Yolcu Sarsıntısı (%${msiTwoHourPct} MSI): Yalpa ±${rollAmplitudeDeg}°, Baş-kıç ±${pitchAmplitudeDeg}° — Hız ${recommendedSpeedKnots} kn önerilir.`,
+            en: `Moderate Passenger Discomfort (${msiTwoHourPct}% MSI): Roll ±${rollAmplitudeDeg}°, Pitch ±${pitchAmplitudeDeg}° — Recommended speed ${recommendedSpeedKnots} kn.`,
+          })
+        : pickLocaleText({
+            tr: `Yolcu Konforu Yüksek (%${msiTwoHourPct} MSI): Düşey ivme ${verticalRmsAccelMs2} m/s² (ISO 2631 sınırları içinde).`,
+            en: `High Passenger Comfort (${msiTwoHourPct}% MSI): Vertical accel ${verticalRmsAccelMs2} m/s² (within ISO 2631 limits).`,
+          });
 
   return {
     encounterFrequencyHz,

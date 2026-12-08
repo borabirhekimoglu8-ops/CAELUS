@@ -14,6 +14,7 @@
  */
 import { ml_kem768 } from '@noble/post-quantum/ml-kem.js';
 import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
+import { pickLocaleText } from '../../i18n/activeLocale';
 
 export const VAULT_ALG = 'ML-KEM-768+HKDF-SHA256+AES-256-GCM/ML-DSA-65' as const;
 export const HKDF_INFO = 'CAELUS-PQC-VAULT-v1';
@@ -27,7 +28,14 @@ export const PQC_SIZES = {
 
 function subtle(): SubtleCrypto {
   const s = (globalThis as any).crypto?.subtle as SubtleCrypto | undefined;
-  if (!s) throw new Error('WebCrypto (crypto.subtle) kullanılamıyor — güvenli bağlam (HTTPS/localhost) gerekli');
+  if (!s) {
+    throw new Error(
+      pickLocaleText({
+        tr: 'WebCrypto (crypto.subtle) kullanılamıyor — güvenli bağlam (HTTPS/localhost) gerekli',
+        en: 'WebCrypto (crypto.subtle) is unavailable — a secure context (HTTPS/localhost) is required',
+      })
+    );
+  }
   return s;
 }
 
@@ -198,8 +206,22 @@ export async function openRecord<T = unknown>(
   recipient: Pick<VaultIdentity, 'kemSecretKey'>,
   signerDsaPublicKey: Uint8Array
 ): Promise<T> {
-  if (record.v !== 1 || record.alg !== VAULT_ALG) throw new VaultIntegrityError('Desteklenmeyen kayıt sürümü/algoritması');
-  if (!verifyRecordSignature(record, signerDsaPublicKey)) throw new VaultIntegrityError('ML-DSA-65 imzası geçersiz — kayıt kurcalanmış veya imzalayan yanlış');
+  if (record.v !== 1 || record.alg !== VAULT_ALG) {
+    throw new VaultIntegrityError(
+      pickLocaleText({
+        tr: 'Desteklenmeyen kayıt sürümü/algoritması',
+        en: 'Unsupported record version/algorithm',
+      })
+    );
+  }
+  if (!verifyRecordSignature(record, signerDsaPublicKey)) {
+    throw new VaultIntegrityError(
+      pickLocaleText({
+        tr: 'ML-DSA-65 imzası geçersiz — kayıt kurcalanmış veya imzalayan yanlış',
+        en: 'Invalid ML-DSA-65 signature — record tampered or wrong signer',
+      })
+    );
+  }
   const sharedSecret = ml_kem768.decapsulate(fromBase64(record.kemCiphertext), recipient.kemSecretKey);
   const { signature: _s, ciphertext, ...header } = record;
   const key = await deriveAesKey(sharedSecret, fromBase64(record.salt), ['decrypt']);
@@ -208,7 +230,12 @@ export async function openRecord<T = unknown>(
   try {
     pt = await subtle().decrypt({ name: 'AES-GCM', iv: ab(fromBase64(record.iv)), additionalData: ab(aadOf(header)), tagLength: 128 }, key, ab(fromBase64(ciphertext)));
   } catch {
-    throw new VaultIntegrityError('AES-256-GCM kimlik doğrulaması başarısız — yanlış alıcı anahtarı veya bozulmuş şifreli metin');
+    throw new VaultIntegrityError(
+      pickLocaleText({
+        tr: 'AES-256-GCM kimlik doğrulaması başarısız — yanlış alıcı anahtarı veya bozulmuş şifreli metin',
+        en: 'AES-256-GCM authentication failed — wrong recipient key or corrupted ciphertext',
+      })
+    );
   }
   return JSON.parse(dec.decode(pt)) as T;
 }
@@ -228,10 +255,31 @@ export async function verifyChain(records: SealedRecord[], signers: Map<string, 
   let prev = GENESIS_HASH;
   for (let i = 0; i < records.length; i++) {
     const r = records[i];
-    if (r.prevHash !== prev) return { valid: false, checked: i, brokenAt: i, reasonTr: `Kayıt ${i}: prevHash zinciri kopuk` };
+    if (r.prevHash !== prev) {
+      return {
+        valid: false,
+        checked: i,
+        brokenAt: i,
+        reasonTr: pickLocaleText({ tr: `Kayıt ${i}: prevHash zinciri kopuk`, en: `Record ${i}: broken prevHash chain` }),
+      };
+    }
     const pk = signers.get(r.signerKeyId);
-    if (!pk) return { valid: false, checked: i, brokenAt: i, reasonTr: `Kayıt ${i}: bilinmeyen imzalayan ${r.signerKeyId}` };
-    if (!verifyRecordSignature(r, pk)) return { valid: false, checked: i, brokenAt: i, reasonTr: `Kayıt ${i}: imza geçersiz` };
+    if (!pk) {
+      return {
+        valid: false,
+        checked: i,
+        brokenAt: i,
+        reasonTr: pickLocaleText({ tr: `Kayıt ${i}: bilinmeyen imzalayan ${r.signerKeyId}`, en: `Record ${i}: unknown signer ${r.signerKeyId}` }),
+      };
+    }
+    if (!verifyRecordSignature(r, pk)) {
+      return {
+        valid: false,
+        checked: i,
+        brokenAt: i,
+        reasonTr: pickLocaleText({ tr: `Kayıt ${i}: imza geçersiz`, en: `Record ${i}: invalid signature` }),
+      };
+    }
     prev = await recordHash(r);
   }
   return { valid: true, checked: records.length, brokenAt: null, reasonTr: null };
@@ -254,7 +302,9 @@ async function passphraseKey(passphrase: string, salt: Uint8Array, iterations: n
 }
 
 export async function wrapIdentity(id: VaultIdentity, passphrase: string, iterations = 600_000): Promise<WrappedSecrets> {
-  if (passphrase.length < 12) throw new RangeError('Parola en az 12 karakter olmalı');
+  if (passphrase.length < 12) {
+    throw new RangeError(pickLocaleText({ tr: 'Parola en az 12 karakter olmalı', en: 'Passphrase must be at least 12 characters' }));
+  }
   const salt = randomBytes(16);
   const iv = randomBytes(12);
   const key = await passphraseKey(passphrase, salt, iterations, ['encrypt']);
@@ -269,7 +319,12 @@ export async function unwrapIdentity(w: WrappedSecrets, passphrase: string): Pro
   try {
     pt = await subtle().decrypt({ name: 'AES-GCM', iv: ab(fromBase64(w.iv)), additionalData: ab(enc.encode(w.keyId)) }, key, ab(fromBase64(w.ciphertext)));
   } catch {
-    throw new VaultIntegrityError('Parola yanlış veya sarılı anahtar bozulmuş');
+    throw new VaultIntegrityError(
+      pickLocaleText({
+        tr: 'Parola yanlış veya sarılı anahtar bozulmuş',
+        en: 'Invalid passphrase or corrupted wrapped key',
+      })
+    );
   }
   const o = JSON.parse(dec.decode(pt));
   return { keyId: w.keyId, kemSecretKey: fromBase64(o.kemSecretKey), dsaSecretKey: fromBase64(o.dsaSecretKey), kemPublicKey: fromBase64(o.kemPublicKey), dsaPublicKey: fromBase64(o.dsaPublicKey) };

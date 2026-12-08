@@ -1,30 +1,28 @@
 import React, { useEffect, useState } from 'react';
-import { ShieldAlert, Activity, Edit3, RotateCcw, CheckCircle2, Radio } from 'lucide-react';
+import { ShieldAlert, Activity, Edit3, RotateCcw, CheckCircle2, Radio, RefreshCw } from 'lucide-react';
 import { get as idbGet, set as idbSet } from 'idb-keyval';
-import { useI18n, type CaelusLocale } from '../i18n';
+import {
+  useI18n,
+  localizeFeedModeLabel,
+  localizeFeedName,
+  localizeResearchCitationText,
+  localizeStraitName,
+  localizeStraitTreaty,
+  type CaelusLocale,
+} from '../i18n';
 import { useCarbonDaemonStore } from '../modules/carbonDaemonStore';
-import { CAELUS_DAEMON_ORIGIN, resolveDaemonAuthHeaders } from '../core/daemonBridgeClient';
 import { sha256HexSync } from '../core/provenance';
-
-interface LocalizedText {
-  tr: string;
-  en: string;
-  el: string;
-  fr: string;
-}
-
-interface GlobalChokepointCard {
-  id: string;
-  name: LocalizedText;
-  region: LocalizedText;
-  trafficStatus: LocalizedText;
-  waitHoursNorthbound: number;
-  waitHoursSouthbound: number;
-  surfaceCurrentKnots: number;
-  dailyTransits: number;
-  riskLevel: 'normal' | 'elevated' | 'high';
-  note: LocalizedText;
-}
+import {
+  fetchLiveFeedsStatus,
+  fetchLiveResearchCitations,
+  fetchLiveStraitsSummary,
+  fetchLiveTrafficVessels,
+  type LiveFeedsStatusPayload,
+  type LiveResearchCitation,
+  type LiveStraitCorridorItem,
+  type LiveStraitsPayload,
+  type LiveTrafficPayload,
+} from '../services/liveMaritimeFeeds';
 
 export interface ChokepointOperatorOverride {
   id: string;
@@ -39,222 +37,21 @@ export interface ChokepointOperatorOverride {
   updatedAtIso: string;
 }
 
-interface LiveDaemonFeedOverlay {
-  sourceEndpoint: string;
-  fetchedAtIso: string;
-  vaultHeadBlake3?: string;
-  feedCount: number;
-  chokepointPatches: Record<
-    string,
-    Partial<{
-      waitHoursNorthbound: number;
-      waitHoursSouthbound: number;
-      surfaceCurrentKnots: number;
-      dailyTransits: number;
-      riskLevel: 'normal' | 'elevated' | 'high';
-      noteText: string;
-    }>
-  >;
-}
-
 const IDB_CHOKEPOINT_OVERRIDES_KEY = 'caelus:worldmonitor_chokepoint_overrides:v1';
-
-const pickText = (map: LocalizedText, locale: CaelusLocale): string => map[locale] ?? map.tr;
-
-const GLOBAL_CHOKEPOINTS_REFERENCE: readonly GlobalChokepointCard[] = [
-  {
-    id: 'panama',
-    name: {
-      tr: 'Panama Kanalı (Neopanamax & Gatun)',
-      en: 'Panama Canal (Neopanamax & Gatun)',
-      el: 'Διώρυγα Παναμά (Neopanamax & Gatun)',
-      fr: 'Canal de Panama (Neopanamax & Gatun)',
-    },
-    region: {
-      tr: 'Atlantik – Pasifik Kıtalararası Geçidi',
-      en: 'Atlantic – Pacific Intercontinental Corridor',
-      el: 'Διηπειρωτικός Διάδρομος Ατλαντικού – Ειρηνικού',
-      fr: 'Corridor intercontinental Atlantique – Pacifique',
-    },
-    trafficStatus: {
-      tr: 'Rezervasyonlu Düzenli Geçiş',
-      en: 'Booked Slot Normal Transit',
-      el: 'Κανονική Διέλευση με Κράτηση',
-      fr: 'Transit régulier sur créneau réservé',
-    },
-    waitHoursNorthbound: 6.4,
-    waitHoursSouthbound: 5.8,
-    surfaceCurrentKnots: 0.8,
-    dailyTransits: 36,
-    riskLevel: 'normal',
-    note: {
-      tr: 'Gatun Gölü su kotu mevsim normallerinde; azami 15.2 m su çekimi sınırı tam kapasite açık.',
-      en: 'Gatun Lake water level at seasonal baseline; maximum 15.2 m draft limit open at full capacity.',
-      el: 'Στάθμη λίμνης Gatun στα εποχικά επίπεδα· μέγιστο βύθισμα 15,2 m σε πλήρη λειτουργία.',
-      fr: 'Niveau du lac Gatun conforme aux normales saisonnières ; tirant d’eau max de 15,2 m pleinement ouvert.',
-    },
-  },
-  {
-    id: 'suez',
-    name: {
-      tr: 'Süveyş Kanalı ve Babülmendep Hattı',
-      en: 'Suez Canal & Bab el-Mandeb Corridor',
-      el: 'Διώρυγα Σουέζ & Στενά Μπαμπ ελ-Μαντέμπ',
-      fr: 'Canal de Suez & détroit de Bab-el-Mandeb',
-    },
-    region: {
-      tr: 'Kızıldeniz – Akdeniz Küresel Koridoru',
-      en: 'Red Sea – Mediterranean Global Corridor',
-      el: 'Παγκόσμιος Διάδρομος Ερυθράς Θάλασσας – Μεσογείου',
-      fr: 'Corridor mondial Mer Rouge – Méditerranée',
-    },
-    trafficStatus: {
-      tr: 'Yüksek Sigorta Primi & Ümit Burnu Kayması',
-      en: 'Elevated War-Risk Premium & Cape Rerouting',
-      el: 'Αυξημένα Ασφάλιστρα & Παράκαμψη Ακρωτηρίου Καλής Ελπίδας',
-      fr: 'Surprime assurance & déroutement par le Cap',
-    },
-    waitHoursNorthbound: 14.0,
-    waitHoursSouthbound: 16.5,
-    surfaceCurrentKnots: 1.4,
-    dailyTransits: 44,
-    riskLevel: 'high',
-    note: {
-      tr: 'Konteyner ve LNG hatlarının bir bölümü Ümit Burnu rotasına yönelerek +10 gün seyir süresi ekliyor.',
-      en: 'Portion of container and LNG liner services rerouting via Cape of Good Hope adding ~10 transit days.',
-      el: 'Μέρος των γραμμών εμπορευματοκιβωτίων και LNG εκτρέπεται μέσω Ακρωτηρίου προσθέτοντας ~10 ημέρες.',
-      fr: 'Une part des lignes conteneurs et GNL contourne par le Cap, ajoutant environ 10 jours de mer.',
-    },
-  },
-  {
-    id: 'malacca',
-    name: {
-      tr: 'Malakka ve Singapur Boğazları',
-      en: 'Malacca & Singapore Straits',
-      el: 'Στενά Μαλάκας & Σιγκαπούρης',
-      fr: 'Détroits de Malacca et de Singapour',
-    },
-    region: {
-      tr: 'Hint Okyanusu – Güney Çin Denizi',
-      en: 'Indian Ocean – South China Sea',
-      el: 'Ινδικός Ωκεανός – Θάλασσα Νότιας Κίνας',
-      fr: 'Océan Indien – Mer de Chine méridionale',
-    },
-    trafficStatus: {
-      tr: 'Yüksek Yoğunluklu Trafik Ayrım Düzeni',
-      en: 'High-Density TSS Congestion Watch',
-      el: 'Υψηλή Κυκλοφοριακή Πυκνότητα TSS',
-      fr: 'Trafic dense sous dispositif de séparation (TSS)',
-    },
-    waitHoursNorthbound: 1.8,
-    waitHoursSouthbound: 2.2,
-    surfaceCurrentKnots: 2.1,
-    dailyTransits: 235,
-    riskLevel: 'elevated',
-    note: {
-      tr: 'Derin su çekimli tanker ve konteyner gemileri için en az 3.5 m karina altı açıklık kuralı aktif.',
-      en: 'Minimum 3.5 m under-keel clearance rule strictly enforced for deep-draft tankers and boxships.',
-      el: 'Εφαρμόζεται αυστηρά ελάχιστο περιθώριο 3,5 m κάτω από την τρόπιδα για πλοία μεγάλου βυθίσματος.',
-      fr: 'Règle de pied de pilote minimal de 3,5 m strictement appliquée aux navires à fort tirant d’eau.',
-    },
-  },
-  {
-    id: 'mediterranean_gates',
-    name: {
-      tr: 'Cebelitarık, Dover ve Türk Boğazları',
-      en: 'Gibraltar, Dover & Turkish Straits',
-      el: 'Γιβραλτάρ, Ντόβερ & Τουρκικά Στενά',
-      fr: 'Gibraltar, Pas-de-Calais & détroits turcs',
-    },
-    region: {
-      tr: 'Avrupa – Atlantik – Karadeniz Kapıları',
-      en: 'Europe – Atlantic – Black Sea Gateways',
-      el: 'Πύλες Ευρώπης – Ατλαντικού – Μαύρης Θάλασσας',
-      fr: 'Portes Europe – Atlantique – Mer Noire',
-    },
-    trafficStatus: {
-      tr: 'Çift Yönlü Kesintisiz Akış',
-      en: 'Continuous Two-Way VTS Flow',
-      el: 'Συνεχής Διπλή Ροή VTS',
-      fr: 'Flux VTS bidirectionnel continu',
-    },
-    waitHoursNorthbound: 2.9,
-    waitHoursSouthbound: 2.4,
-    surfaceCurrentKnots: 3.1,
-    dailyTransits: 310,
-    riskLevel: 'normal',
-    note: {
-      tr: 'Kılavuzluk ve gemi trafik hizmetleri tam kapasitede; düşük kükürtlü yakıt denetimleri devrede.',
-      en: 'Pilotage and VTS operating at full capacity; SECA / Med ECA low-sulfur fuel checks active.',
-      el: 'Πλοήγηση και VTS σε πλήρη ετοιμότητα· έλεγχοι καυσίμων χαμηλού θείου σε ισχύ.',
-      fr: 'Pilotage et VTS à pleine capacité ; contrôles soufre ECA en vigueur.',
-    },
-  },
-];
-
-const GLOBAL_MARITIME_NOTICES: ReadonlyArray<{
-  code: string;
-  zone: LocalizedText;
-  summary: LocalizedText;
-  severity: LocalizedText;
-}> = [
-  {
-    code: 'CANAL-BULLETIN #PAN-2026/14',
-    zone: {
-      tr: 'Panama Kanalı – Balboa / Cristobal Havuzları',
-      en: 'Panama Canal – Balboa / Cristobal Locks',
-      el: 'Διώρυγα Παναμά – Δεξαμενές Balboa / Cristobal',
-      fr: 'Canal de Panama – Écluses Balboa / Cristobal',
-    },
-    summary: {
-      tr: 'Yüksek tonajlı gemiler için 14 gün önceden geçiş slotu bildirimiyle bekleme süresi 6 saatin altına düşürüldü.',
-      en: 'Advance 14-day transit slot reservation reduced high-tonnage anchorage waiting below 6 hours.',
-      el: 'Η προκράτηση 14 ημερών μείωσε την αναμονή μεγάλων πλοίων κάτω από 6 ώρες.',
-      fr: 'La réservation de créneau 14 jours à l’avance réduit l’attente sous les 6 heures.',
-    },
-    severity: { tr: 'Bilgi', en: 'Advisory', el: 'Ενημέρωση', fr: 'Information' },
-  },
-  {
-    code: 'METOC-ADVISORY #NATL-2026/29',
-    zone: {
-      tr: 'Kuzey Atlantik (Rotterdam – New York Büyük Daire Hattı)',
-      en: 'North Atlantic (Rotterdam – New York Great Circle)',
-      el: 'Βόρειος Ατλαντικός (Rotterdam – New York)',
-      fr: 'Atlantique Nord (orthodromie Rotterdam – New York)',
-    },
-    summary: {
-      tr: '48°K kuzeyinde 4.2 m soluğan dalga kuşağı; güney kademe rotasıyla yakıt tüketiminde %4.5 tasarruf sağlanıyor.',
-      en: '4.2 m swell belt north of 48°N; southern tactical deviation yields ~4.5% fuel savings.',
-      el: 'Ζώνη κύματος 4,2 m βόρεια των 48°N· νότια παράκαμψη εξοικονομεί ~4,5% καύσιμο.',
-      fr: 'Houle de 4,2 m au nord de 48°N ; la déviation sud économise environ 4,5 % de carburant.',
-    },
-    severity: { tr: 'Orta Öncelik', en: 'Medium Priority', el: 'Μέτρια Προτεραιότητα', fr: 'Priorité moyenne' },
-  },
-  {
-    code: 'BUNKER-BENCHMARK #SIN-RTM-08',
-    zone: {
-      tr: 'Singapur / Rotterdam / Fujairah Yakıt Merkezleri',
-      en: 'Singapore / Rotterdam / Fujairah Bunker Hubs',
-      el: 'Κόμβοι Καυσίμων Σιγκαπούρης / Ρότερνταμ / Φουτζέιρα',
-      fr: 'Hubs soutes Singapour / Rotterdam / Fujairah',
-    },
-    summary: {
-      tr: 'Referans düşük kükürtlü deniz yakıtı makası 785–825 €/ton aralığında izlenmektedir.',
-      en: 'Reference low-sulfur marine fuel spread stands within 785–825 EUR/ton range.',
-      el: 'Το εύρος αναφοράς καυσίμων χαμηλού θείου κυμαίνεται στα 785–825 €/τόνο.',
-      fr: 'La fourchette de référence des soutes bas soufre s’établit à 785–825 €/tonne.',
-    },
-    severity: { tr: 'Bilgi', en: 'Advisory', el: 'Ενημέρωση', fr: 'Information' },
-  },
-];
 
 const UI_COPY: Record<
   CaelusLocale,
   {
-    kpis: Array<{ label: string; val: string; sub: string }>;
+    kpiCorridorVessels: string;
+    kpiAisTargets: string;
+    kpiWaveHeight: string;
+    kpiFeedSync: string;
     chokepointHeading: string;
-    referenceBadge: string;
-    liveFeedBadge: string;
+    liveModeBadge: string;
+    offlineCachePrefix: string;
+    awaitingLiveBadge: string;
+    awaitingLiveDetail: string;
+    refreshBtn: string;
     operatorEditBadge: string;
     editBtn: string;
     resetBtn: string;
@@ -272,77 +69,91 @@ const UI_COPY: Record<
     hourUnit: string;
     knotsUnit: string;
     noticesHeading: string;
+    noticesEmpty: string;
     sourceRequiredError: string;
+    noLiveStraitsYet: string;
+    feedsStatusHeading: string;
   }
 > = {
   tr: {
-    kpis: [
-      { label: 'Küresel Stratejik Boğaz Geçişi', val: '625 Gemi/Gün', sub: 'Çevrimdışı Referans Tabanı' },
-      { label: 'Kıtalararası Ana Liman Durumu', val: 'Açık & Aktif', sub: '6 kıtada standart gümrük işleyişi' },
-      { label: 'Deniz Dizeli Referans Ortalaması', val: '812 €/ton', sub: 'Rotterdam / Singapur baz profili' },
-      { label: 'Uluslararası Liman Güvenliği', val: 'Seviye 1', sub: 'ISPS standart küresel liman emniyeti' },
-    ],
-    chokepointHeading: 'Küresel Stratejik Kanallar, Boğazlar ve Su Yolu İstatistikleri',
-    referenceBadge: 'Çevrimdışı Referans Tabanı',
-    liveFeedBadge: 'Canlı İstasyon Akışı Aktif',
+    kpiCorridorVessels: 'Boğaz Koridoru Canlı Gemi',
+    kpiAisTargets: 'Canlı AIS / NMEA Hedef',
+    kpiWaveHeight: 'Anlamlı Dalga Yüksekliği (Hs)',
+    kpiFeedSync: 'Canlı Veri Kaynağı Durumu',
+    chokepointHeading: 'Canlı Boğaz ve Stratejik Koridor İzleme (VTS / AIS)',
+    liveModeBadge: 'CANLI',
+    offlineCachePrefix: 'ÇEVRİMDIŞI ÖNBELLEK',
+    awaitingLiveBadge: 'CANLI VERİ BEKLENİYOR',
+    awaitingLiveDetail: 'Statik demo verisi gösterilmez — Yerel istasyon bağlandığında gerçek zamanlı akar.',
+    refreshBtn: 'Canlı Yenile',
     operatorEditBadge: 'Yerel Kasa Düzenlemesi',
     editBtn: 'Kaynaklı Düzenle',
-    resetBtn: 'Referansa Sıfırla',
+    resetBtn: 'Canlıya Sıfırla',
     saveProofBtn: 'SHA-256 Kanıtla Kaydet',
     cancelBtn: 'Vazgeç',
     sourceLabel: 'KAYNAK ADRESİ / BÜLTEN KODU (ZORUNLU)',
     sourcePlaceholder: 'Örn. navtex://TR-2026-041 veya https://...',
     noteLabel: 'OPERASYONEL NOT',
-    waitNbLabel: 'Giriş (sa)',
-    waitSbLabel: 'Çıkış (sa)',
-    waitLabel: 'Giriş / Çıkış Bekleme',
+    waitNbLabel: 'Kuzey Bekleme (sa)',
+    waitSbLabel: 'Güney Bekleme (sa)',
+    waitLabel: 'Kuzey / Güney Bekleme',
     currentLabel: 'Yüzey Akıntısı',
-    transitsLabel: 'Günlük Geçiş',
+    transitsLabel: '60 NM İçi Gemi',
     riskLabel: 'Risk',
     hourUnit: 'sa',
     knotsUnit: 'kn',
-    noticesHeading: 'Küresel Denizcilik Duyuruları ve Okyanus Hat Etkileri',
+    noticesHeading: 'Canlı Denizcilik Mevzuat, VTS & Metocean Kaynakları',
+    noticesEmpty: 'Canlı araştırma ajanı çıktısı henüz eşlenmedi — Yenile ile çekin.',
     sourceRequiredError: 'Kaynak adresi veya resmi bülten kodu zorunludur.',
+    noLiveStraitsYet:
+      'Henüz canlı boğaz verisi eşlenmedi. Yerel istasyon (caelus_daemon) çalıştırıldığında İstanbul, Çanakkale, Ege ve küresel boğaz verileri SHA-256 kanıtıyla otomatik dolar.',
+    feedsStatusHeading: 'Aktif Veri Akışları ve SHA-256 Kanıt Defteri',
   },
   en: {
-    kpis: [
-      { label: 'Global Chokepoint Transits', val: '625 Vessels/Day', sub: 'Offline Reference Baseline' },
-      { label: 'Intercontinental Port Status', val: 'Open & Active', sub: 'Continuous customs across 6 continents' },
-      { label: 'Marine Diesel Reference Avg', val: '812 €/ton', sub: 'Rotterdam / Singapore benchmark' },
-      { label: 'ISPS Maritime Security', val: 'Level 1', sub: 'Standard global port security posture' },
-    ],
-    chokepointHeading: 'Global Strategic Canals, Straits & Waterway Metrics',
-    referenceBadge: 'Offline Reference Baseline',
-    liveFeedBadge: 'Live Station Feed Active',
+    kpiCorridorVessels: 'Live Corridor Vessels',
+    kpiAisTargets: 'Live AIS / NMEA Targets',
+    kpiWaveHeight: 'Significant Wave Height (Hs)',
+    kpiFeedSync: 'Live Feed Synchronization',
+    chokepointHeading: 'Live Strait & Chokepoint Monitoring (VTS / AIS)',
+    liveModeBadge: 'LIVE',
+    offlineCachePrefix: 'OFFLINE CACHE',
+    awaitingLiveBadge: 'AWAITING LIVE FEED',
+    awaitingLiveDetail: 'Zero static demo metrics — streams live upon local station connection.',
+    refreshBtn: 'Refresh Live',
     operatorEditBadge: 'Local Vault Override',
     editBtn: 'Edit with Proof',
-    resetBtn: 'Reset to Baseline',
+    resetBtn: 'Reset to Live',
     saveProofBtn: 'Save with SHA-256 Proof',
     cancelBtn: 'Cancel',
     sourceLabel: 'SOURCE URI / BULLETIN CODE (REQUIRED)',
     sourcePlaceholder: 'e.g. navtex://TR-2026-041 or https://...',
     noteLabel: 'OPERATIONAL NOTE',
-    waitNbLabel: 'Inbound (h)',
-    waitSbLabel: 'Outbound (h)',
-    waitLabel: 'Inbound / Outbound Wait',
+    waitNbLabel: 'Northbound (h)',
+    waitSbLabel: 'Southbound (h)',
+    waitLabel: 'NB / SB Wait',
     currentLabel: 'Surface Current',
-    transitsLabel: 'Daily Transits',
+    transitsLabel: 'Vessels < 60 NM',
     riskLabel: 'Risk',
     hourUnit: 'h',
     knotsUnit: 'kn',
-    noticesHeading: 'Global Maritime Notices & Ocean Corridor Impacts',
+    noticesHeading: 'Live Maritime Regulatory, VTS & Metocean Sources',
+    noticesEmpty: 'No live research citations cached yet — click Refresh Live.',
     sourceRequiredError: 'Source URI or official bulletin reference is required.',
+    noLiveStraitsYet:
+      'No live strait feed synced yet. Start local station (caelus_daemon) to stream live Turkish Straits and global chokepoint metrics sealed with SHA-256.',
+    feedsStatusHeading: 'Active Data Feeds & SHA-256 Provenance Ledger',
   },
   el: {
-    kpis: [
-      { label: 'Διελεύσεις Στρατηγικών Στενών', val: '625 Πλοία/Ημ.', sub: 'Βάση Αναφοράς Εκτός Σύνδεσης' },
-      { label: 'Κατάσταση Κύριων Λιμένων', val: 'Ανοιχτοί & Ενεργοί', sub: 'Συνεχής τελωνειακή ροή' },
-      { label: 'Μέσος Όρος Ναυτικού Ντίζελ', val: '812 €/τόνο', sub: 'Βάση Ρότερνταμ / Σιγκαπούρης' },
-      { label: 'Διεθνής Ασφάλεια Λιμένων', val: 'Επίπεδο 1', sub: 'Πρότυπη ασφάλεια ISPS' },
-    ],
-    chokepointHeading: 'Παγκόσμιοι Στρατηγικοί Δίαυλοι, Στενά & Στατιστικά',
-    referenceBadge: 'Βάση Αναφοράς Εκτός Σύνδεσης',
-    liveFeedBadge: 'Ζωντανή Ροή Σταθμού',
+    kpiCorridorVessels: 'Ζωντανά Πλοία Στενών',
+    kpiAisTargets: 'Στόχοι AIS / NMEA',
+    kpiWaveHeight: 'Ύψος Κύματος (Hs)',
+    kpiFeedSync: 'Κατάσταση Ροής Δεδομένων',
+    chokepointHeading: 'Ζωντανή Παρακολούθηση Στενών & Διαύλων (VTS / AIS)',
+    liveModeBadge: 'ΖΩΝΤΑΝΑ',
+    offlineCachePrefix: 'ΠΡΟΣΩΡΙΝΗ ΜΝΗΜΗ ΕΚΤΟΣ ΣΥΝΔΕΣΗΣ',
+    awaitingLiveBadge: 'ΑΝΑΜΟΝΗ ΖΩΝΤΑΝΗΣ ΡΟΗΣ',
+    awaitingLiveDetail: 'Χωρίς στατικά δεδομένα — ενημερώνεται ζωντανά από τον τοπικό σταθμό.',
+    refreshBtn: 'Ανανέωση',
     operatorEditBadge: 'Τοπική Ενημέρωση Θυρίδας',
     editBtn: 'Επεξεργασία με Πηγή',
     resetBtn: 'Επαναφορά',
@@ -355,23 +166,27 @@ const UI_COPY: Record<
     waitSbLabel: 'Έξοδος (ω)',
     waitLabel: 'Αναμονή Εισόδου / Εξόδου',
     currentLabel: 'Επιφανειακό Ρεύμα',
-    transitsLabel: 'Ημερήσιες Διελεύσεις',
+    transitsLabel: 'Πλοία < 60 NM',
     riskLabel: 'Κίνδυνος',
     hourUnit: 'ω',
-    knotsUnit: 'κόμβοι',
-    noticesHeading: 'Παγκόσμιες Ναυτιλιακές Αγγελίες & Επιπτώσεις Γραμμών',
+    knotsUnit: 'kn',
+    noticesHeading: 'Ζωντανές Ναυτιλιακές Πηγές & Αγγελίες',
+    noticesEmpty: 'Δεν υπάρχουν ακόμη καταχωρήσεις — πατήστε Ανανέωση.',
     sourceRequiredError: 'Απαιτείται πηγή ή κωδικός αγγελίας.',
+    noLiveStraitsYet: 'Αναμονή ζωντανής ροής από τον τοπικό σταθμό (caelus_daemon).',
+    feedsStatusHeading: 'Ενεργές Ροές Δεδομένων & SHA-256',
   },
   fr: {
-    kpis: [
-      { label: 'Transits des détroits stratégiques', val: '625 Nav./Jour', sub: 'Base de référence hors ligne' },
-      { label: 'Statut des ports intercontinentaux', val: 'Ouverts & Actifs', sub: 'Flux douanier continu sur 6 continents' },
-      { label: 'Moyenne de référence gazole marin', val: '812 €/tonne', sub: 'Indice Rotterdam / Singapour' },
-      { label: 'Sûreté portuaire internationale', val: 'Niveau 1', sub: 'Posture ISPS standard' },
-    ],
-    chokepointHeading: 'Canaux stratégiques mondiaux, détroits et statistiques de trafic',
-    referenceBadge: 'Base de référence hors ligne',
-    liveFeedBadge: 'Flux station locale actif',
+    kpiCorridorVessels: 'Navires en Corridor (Direct)',
+    kpiAisTargets: 'Cibles AIS / NMEA',
+    kpiWaveHeight: 'Hauteur de Houle (Hs)',
+    kpiFeedSync: 'Synchronisation des Flux',
+    chokepointHeading: 'Surveillance en Direct des Détroits (VTS / AIS)',
+    liveModeBadge: 'EN DIRECT',
+    offlineCachePrefix: 'CACHE HORS LIGNE',
+    awaitingLiveBadge: 'EN ATTENTE DE FLUX DIRECT',
+    awaitingLiveDetail: 'Aucune donnée statique — flux alimenté en direct par la station locale.',
+    refreshBtn: 'Actualiser',
     operatorEditBadge: 'Mise à jour coffre local',
     editBtn: 'Modifier avec preuve',
     resetBtn: 'Réinitialiser',
@@ -380,16 +195,19 @@ const UI_COPY: Record<
     sourceLabel: 'URI SOURCE / CODE AVIS (OBLIGATOIRE)',
     sourcePlaceholder: 'ex. navtex://FR-2026-09',
     noteLabel: 'NOTE OPÉRATIONNELLE',
-    waitNbLabel: 'Entrée (h)',
-    waitSbLabel: 'Sortie (h)',
-    waitLabel: 'Attente entrée / sortie',
+    waitNbLabel: 'Nord (h)',
+    waitSbLabel: 'Sud (h)',
+    waitLabel: 'Attente Nord / Sud',
     currentLabel: 'Courant de surface',
-    transitsLabel: 'Transits quotidiens',
+    transitsLabel: 'Navires < 60 NM',
     riskLabel: 'Risque',
     hourUnit: 'h',
     knotsUnit: 'nd',
-    noticesHeading: 'Avis maritimes mondiaux et impacts océaniques',
+    noticesHeading: 'Sources Réglementaires, VTS & Météo-Océan en Direct',
+    noticesEmpty: 'Aucune citation en direct chargée — cliquez sur Actualiser.',
     sourceRequiredError: 'Une source officielle est obligatoire.',
+    noLiveStraitsYet: 'En attente des flux directs de la station locale (caelus_daemon).',
+    feedsStatusHeading: 'Flux Actifs & Registre SHA-256',
   },
 };
 
@@ -429,12 +247,17 @@ export function buildChokepointOverrideRecord(params: {
 }
 
 export const WorldMonitorTab: React.FC = () => {
-  const { locale , t } = useI18n();
+  const { locale, t } = useI18n();
   const daemonState = useCarbonDaemonStore();
-  const ui = UI_COPY[locale] ?? UI_COPY.tr;
+  const ui = UI_COPY[locale] ?? UI_COPY.en;
 
   const [overrides, setOverrides] = useState<Record<string, ChokepointOperatorOverride>>({});
-  const [liveFeed, setLiveFeed] = useState<LiveDaemonFeedOverlay | null>(null);
+  const [feedsStatus, setFeedsStatus] = useState<LiveFeedsStatusPayload | null>(null);
+  const [straitsPayload, setStraitsPayload] = useState<LiveStraitsPayload | null>(null);
+  const [trafficPayload, setTrafficPayload] = useState<LiveTrafficPayload | null>(null);
+  const [citations, setCitations] = useState<LiveResearchCitation[]>([]);
+  const [loading, setLoading] = useState<boolean>(false);
+
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draftNb, setDraftNb] = useState('');
   const [draftSb, setDraftSb] = useState('');
@@ -461,86 +284,38 @@ export const WorldMonitorTab: React.FC = () => {
     };
   }, []);
 
+  const refreshAllLiveFeeds = async () => {
+    setLoading(true);
+    try {
+      const [feeds, straits, traffic, research] = await Promise.all([
+        fetchLiveFeedsStatus(),
+        fetchLiveStraitsSummary(),
+        fetchLiveTrafficVessels(),
+        fetchLiveResearchCitations('', 'all'),
+      ]);
+      setFeedsStatus(feeds);
+      setStraitsPayload(straits);
+      setTrafficPayload(traffic);
+      setCitations(research.citations);
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    if (!daemonState.connected) {
-      setLiveFeed(null);
-      return;
-    }
-    let active = true;
-    const ctrl = new AbortController();
-
-    async function fetchDaemonFeeds(): Promise<void> {
-      const headers = resolveDaemonAuthHeaders();
-      const endpoints = [
-        `${CAELUS_DAEMON_ORIGIN}/api/v1/ingest/feeds/snapshot`,
-        `${CAELUS_DAEMON_ORIGIN}/api/v1/snapshot`,
-      ];
-      for (const ep of endpoints) {
-        try {
-          const resp = await fetch(ep, { headers, signal: ctrl.signal, cache: 'no-store' });
-          if (!resp.ok) continue;
-          const ct = (resp.headers.get('content-type') || '').toLowerCase();
-          if (!ct.includes('json')) continue;
-          const data = (await resp.json()) as Record<string, unknown>;
-          const patches: LiveDaemonFeedOverlay['chokepointPatches'] = {};
-          const rawChokepoints = Array.isArray(data.chokepoints)
-            ? (data.chokepoints as Array<Record<string, unknown>>)
-            : [];
-          for (const item of rawChokepoints) {
-            const id = typeof item.id === 'string' ? item.id : null;
-            if (!id) continue;
-            patches[id] = {
-              waitHoursNorthbound:
-                typeof item.waitHoursNorthbound === 'number' ? item.waitHoursNorthbound : undefined,
-              waitHoursSouthbound:
-                typeof item.waitHoursSouthbound === 'number' ? item.waitHoursSouthbound : undefined,
-              surfaceCurrentKnots:
-                typeof item.surfaceCurrentKnots === 'number' ? item.surfaceCurrentKnots : undefined,
-              dailyTransits:
-                typeof item.dailyTransits === 'number' ? item.dailyTransits : undefined,
-              noteText: typeof item.note === 'string' ? item.note : undefined,
-            };
-          }
-          if (active) {
-            setLiveFeed({
-              sourceEndpoint: ep.replace(CAELUS_DAEMON_ORIGIN, ''),
-              fetchedAtIso:
-                typeof data.timestamp_utc === 'string'
-                  ? data.timestamp_utc
-                  : new Date().toISOString(),
-              vaultHeadBlake3:
-                typeof data.vault_head_blake3 === 'string' ? data.vault_head_blake3 : undefined,
-              feedCount:
-                rawChokepoints.length ||
-                (typeof data.verified_records === 'number' ? data.verified_records : 0),
-              chokepointPatches: patches,
-            });
-          }
-          return;
-        } catch {
-          // Try next endpoint cleanly
-        }
-      }
-    }
-
-    void fetchDaemonFeeds();
-    return () => {
-      active = false;
-      ctrl.abort();
-    };
+    void refreshAllLiveFeeds();
   }, [daemonState.connected]);
 
-  const startEditing = (base: GlobalChokepointCard) => {
-    const ov = overrides[base.id];
-    const feedPatch = liveFeed?.chokepointPatches[base.id];
-    setEditingId(base.id);
-    setDraftNb(String(ov?.waitHoursNorthbound ?? feedPatch?.waitHoursNorthbound ?? base.waitHoursNorthbound));
-    setDraftSb(String(ov?.waitHoursSouthbound ?? feedPatch?.waitHoursSouthbound ?? base.waitHoursSouthbound));
-    setDraftCurrent(String(ov?.surfaceCurrentKnots ?? feedPatch?.surfaceCurrentKnots ?? base.surfaceCurrentKnots));
-    setDraftTransits(String(ov?.dailyTransits ?? feedPatch?.dailyTransits ?? base.dailyTransits));
-    setDraftRisk(ov?.riskLevel ?? feedPatch?.riskLevel ?? base.riskLevel);
-    setDraftNote(ov?.noteText ?? feedPatch?.noteText ?? pickText(base.note, locale));
-    setDraftSource(ov?.sourceUri ?? '');
+  const startEditing = (st: LiveStraitCorridorItem) => {
+    const ov = overrides[st.id];
+    setEditingId(st.id);
+    setDraftNb(String(ov?.waitHoursNorthbound ?? st.wait_hours_northbound));
+    setDraftSb(String(ov?.waitHoursSouthbound ?? st.wait_hours_southbound));
+    setDraftCurrent(String(ov?.surfaceCurrentKnots ?? st.surface_current_knots));
+    setDraftTransits(String(ov?.dailyTransits ?? st.vessels_within_60nm));
+    setDraftRisk(ov?.riskLevel ?? st.risk_level);
+    setDraftNote(ov?.noteText ?? st.governing_treaty);
+    setDraftSource(ov?.sourceUri ?? st.source_url);
     setFormError(null);
   };
 
@@ -577,36 +352,86 @@ export const WorldMonitorTab: React.FC = () => {
     }
   };
 
+  const isLive = Boolean(daemonState.connected && feedsStatus?.daemon_live && !feedsStatus?.isOfflineCache);
+  const lastLiveIso = straitsPayload?.lastLiveAt ?? feedsStatus?.lastLiveAt ?? null;
+  const lastLiveLabel =
+    locale === 'tr' ? 'Son Canlı' : locale === 'el' ? 'Τελευταία' : locale === 'fr' ? 'Dernier direct' : 'Last Live';
+  const syncStatusBadge = isLive
+    ? `${ui.liveModeBadge} · ${feedsStatus?.fetched_at ?? ''}`
+    : lastLiveIso
+      ? `${ui.offlineCachePrefix} (${lastLiveLabel}: ${lastLiveIso})`
+      : ui.awaitingLiveBadge;
+
+  const localizeFeedMode = (rawMode: string | undefined): string =>
+    localizeFeedModeLabel(rawMode, locale);
+
+  const localizeFeedTitle = (id: string, fallbackName: string): string =>
+    localizeFeedName(id, fallbackName, locale);
+
+  const liveKpis = [
+    {
+      label: ui.kpiCorridorVessels,
+      val: straitsPayload ? String(straitsPayload.total_vessels_in_corridors) : '—',
+      sub: straitsPayload?.source_url || ui.awaitingLiveBadge,
+    },
+    {
+      label: ui.kpiAisTargets,
+      val: trafficPayload ? `${trafficPayload.vessel_count} (${localizeFeedMode(trafficPayload.source_mode)})` : '—',
+      sub: trafficPayload?.fetched_at || ui.awaitingLiveBadge,
+    },
+    {
+      label: ui.kpiWaveHeight,
+      val:
+        typeof straitsPayload?.significant_wave_m === 'number'
+          ? `${straitsPayload.significant_wave_m.toFixed(2)} m`
+          : '—',
+      sub: 'CMEMS / NDBC',
+    },
+    {
+      label: ui.kpiFeedSync,
+      val: isLive ? ui.liveModeBadge : ui.offlineCachePrefix,
+      sub: lastLiveIso ? lastLiveIso.slice(0, 19).replace('T', ' ') + ' UTC' : ui.awaitingLiveBadge,
+    },
+  ];
+
+  const straitsList = straitsPayload?.straits ?? [];
+
   return (
     <div
       data-testid="worldmonitor-tab"
       style={{
         display: 'flex',
         flexDirection: 'column',
-        gap: '20px',
+        gap: '16px',
         paddingBottom: '28px',
       }}
     >
+      {/* Live KPI Grid (100% Daemon / Cached Live — Zero Hardcoded Demo Numbers) */}
       <div
+        data-testid="worldmonitor-live-kpis"
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(4, minmax(180px, 1fr))',
-          gap: '14px',
+          gap: '12px',
         }}
       >
-        {ui.kpis.map((kpi, idx) => (
+        {liveKpis.map((kpi, idx) => (
           <div
             key={idx}
             className="caelus-frosted-panel"
             style={{
-              borderRadius: '12px',
-              padding: '16px 18px',
+              borderRadius: '0px',
+              padding: '14px 16px',
+              border: '1px solid var(--caelus-border-subtle)',
             }}
           >
-            <div style={{ fontSize: '11.5px', color: 'var(--caelus-ink-muted)' }}>{kpi.label}</div>
+            <div style={{ fontSize: '11px', color: 'var(--caelus-ink-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              {kpi.label}
+            </div>
             <div
+              className="caelus-telemetry-num"
               style={{
-                fontSize: '22px',
+                fontSize: '20px',
                 fontWeight: 700,
                 color: 'var(--caelus-ink-primary)',
                 margin: '6px 0 4px',
@@ -614,16 +439,19 @@ export const WorldMonitorTab: React.FC = () => {
             >
               {kpi.val}
             </div>
-            <div style={{ fontSize: '11px', color: 'var(--caelus-accent-cyan)' }}>{kpi.sub}</div>
+            <div className="caelus-telemetry-num" style={{ fontSize: '10.5px', color: 'var(--caelus-accent-cyan)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              {kpi.sub}
+            </div>
           </div>
         ))}
       </div>
 
+      {/* Live Straits & Chokepoints Matrix */}
       <div
         className="caelus-frosted-panel"
         style={{
-          borderRadius: '14px',
-          padding: '20px',
+          borderRadius: '0px',
+          padding: '18px',
         }}
       >
         <div
@@ -637,8 +465,8 @@ export const WorldMonitorTab: React.FC = () => {
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
-            <Activity size={18} color="var(--caelus-accent-cyan)" />
-            <span style={{ fontSize: '16px', fontWeight: 700, color: 'var(--caelus-ink-primary)' }}>
+            <Activity size={17} color="var(--caelus-accent-cyan)" />
+            <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--caelus-ink-primary)' }}>
               {ui.chokepointHeading}
             </span>
           </div>
@@ -648,14 +476,15 @@ export const WorldMonitorTab: React.FC = () => {
               style={{
                 fontSize: '10.5px',
                 padding: '3px 9px',
-                borderRadius: '999px',
+                borderRadius: '0px',
                 border: '1px solid var(--caelus-border-subtle)',
-                color: 'var(--caelus-ink-muted)',
+                color: isLive ? '#34D399' : 'var(--caelus-ink-muted)',
+                fontWeight: 600,
               }}
             >
-              {ui.referenceBadge}
+              {syncStatusBadge}
             </span>
-            {liveFeed && (
+            {isLive && (
               <span
                 data-testid="worldmonitor-live-feed-badge"
                 style={{
@@ -664,76 +493,92 @@ export const WorldMonitorTab: React.FC = () => {
                   gap: '5px',
                   fontSize: '10.5px',
                   padding: '3px 9px',
-                  borderRadius: '999px',
-                  border: '1px solid rgba(52, 211, 153, 0.45)',
+                  borderRadius: '0px',
+                  border: '1px solid rgba(52, 211, 153, 0.55)',
                   background: 'rgba(16, 185, 129, 0.14)',
                   color: '#34D399',
-                  fontWeight: 600,
+                  fontWeight: 700,
                 }}
               >
                 <Radio size={11} />
-                <span>
-                  {`${ui.liveFeedBadge} (${liveFeed.sourceEndpoint}${liveFeed.vaultHeadBlake3 ? ` • ${liveFeed.vaultHeadBlake3.slice(0, 8)}` : ''})`}
-                </span>
+                <span>{`/api/v1/traffic/straits · ${straitsList.length}`}</span>
               </span>
             )}
+            <button
+              type="button"
+              data-testid="worldmonitor-refresh-btn"
+              onClick={() => void refreshAllLiveFeeds()}
+              className="caelus-btn-ghost"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                padding: '4px 10px',
+                fontSize: '11px',
+                borderRadius: '0px',
+              }}
+            >
+              <RefreshCw size={12} className={loading ? 'caelus-spin' : undefined} />
+              <span>{ui.refreshBtn}</span>
+            </button>
           </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '14px' }}>
-          {GLOBAL_CHOKEPOINTS_REFERENCE.map((st) => {
-            const feedPatch = liveFeed?.chokepointPatches[st.id];
-            const ov = overrides[st.id];
-            const waitNb = ov?.waitHoursNorthbound ?? feedPatch?.waitHoursNorthbound ?? st.waitHoursNorthbound;
-            const waitSb = ov?.waitHoursSouthbound ?? feedPatch?.waitHoursSouthbound ?? st.waitHoursSouthbound;
-            const currentKt = ov?.surfaceCurrentKnots ?? feedPatch?.surfaceCurrentKnots ?? st.surfaceCurrentKnots;
-            const transits = ov?.dailyTransits ?? feedPatch?.dailyTransits ?? st.dailyTransits;
-            const risk = ov?.riskLevel ?? feedPatch?.riskLevel ?? st.riskLevel;
-            const noteText = ov?.noteText ?? feedPatch?.noteText ?? pickText(st.note, locale);
-            const isEditing = editingId === st.id;
+        {straitsList.length === 0 ? (
+          <div
+            data-testid="worldmonitor-empty-live-state"
+            style={{
+              padding: '18px',
+              border: '1px solid var(--caelus-border-subtle)',
+              background: 'rgba(0, 0, 0, 0.45)',
+              color: 'var(--caelus-ink-secondary)',
+              fontSize: '12.5px',
+              lineHeight: 1.5,
+            }}
+          >
+            <div>{ui.noLiveStraitsYet}</div>
+            <div style={{ fontSize: '11px', color: 'var(--caelus-ink-muted)', marginTop: '6px' }}>
+              {ui.awaitingLiveDetail}
+            </div>
+          </div>
+        ) : (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px' }}>
+            {straitsList.map((st) => {
+              const ov = overrides[st.id];
+              const waitNb = ov?.waitHoursNorthbound ?? st.wait_hours_northbound;
+              const waitSb = ov?.waitHoursSouthbound ?? st.wait_hours_southbound;
+              const currentKt = ov?.surfaceCurrentKnots ?? st.surface_current_knots;
+              const transits = ov?.dailyTransits ?? st.vessels_within_60nm;
+              const risk = ov?.riskLevel ?? st.risk_level;
+              const noteText = ov?.noteText ?? localizeStraitTreaty(st.id, st.governing_treaty, locale);
+              const isEditing = editingId === st.id;
 
-            return (
-              <div
-                key={st.id}
-                data-testid={`chokepoint-card-${st.id}`}
-                style={{
-                  background: 'rgba(11, 20, 38, 0.78)',
-                  border: '1px solid var(--caelus-border-subtle)',
-                  borderLeft: `4px solid ${
-                    risk === 'high' ? '#F87171' : risk === 'elevated' ? '#FBBF24' : '#38BDF8'
-                  }`,
-                  borderRadius: '10px',
-                  padding: '14px 16px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '10px',
-                }}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
-                  <div>
-                    <div style={{ fontSize: '14.5px', fontWeight: 700, color: 'var(--caelus-ink-primary)' }}>
-                      {pickText(st.name, locale)}
+              return (
+                <div
+                  key={st.id}
+                  data-testid={`chokepoint-card-${st.id}`}
+                  style={{
+                    background: 'rgba(5, 10, 18, 0.85)',
+                    border: '1px solid var(--caelus-border-subtle)',
+                    borderLeft: `3px solid ${
+                      risk === 'high' ? '#F87171' : risk === 'elevated' ? '#FBBF24' : '#38BDF8'
+                    }`,
+                    borderRadius: '0px',
+                    padding: '14px 16px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '10px',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                    <div>
+                      <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--caelus-ink-primary)' }}>
+                        {localizeStraitName(st.id, st.name, locale)}
+                      </div>
+                      <div className="caelus-telemetry-num" style={{ fontSize: '10.5px', color: 'var(--caelus-ink-muted)' }}>
+                        {`${st.center_lat_deg.toFixed(2)}°N · ${st.center_lon_deg.toFixed(2)}°E · ${localizeFeedMode(st.mode)} · SHA-256:${st.sha256.slice(0, 10)}`}
+                      </div>
                     </div>
-                    <div style={{ fontSize: '11.5px', color: 'var(--caelus-ink-muted)' }}>
-                      {pickText(st.region, locale)}
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
-                    <span
-                      style={{
-                        fontSize: '11px',
-                        fontWeight: 600,
-                        padding: '4px 10px',
-                        borderRadius: '999px',
-                        background:
-                          risk === 'high'
-                            ? 'rgba(239, 68, 68, 0.16)'
-                            : 'rgba(56, 189, 248, 0.14)',
-                        color: risk === 'high' ? '#F87171' : '#7DD3FC',
-                      }}
-                    >
-                      {pickText(st.trafficStatus, locale)}
-                    </span>
                     <button
                       type="button"
                       data-testid={`chokepoint-edit-btn-${st.id}`}
@@ -744,10 +589,10 @@ export const WorldMonitorTab: React.FC = () => {
                         alignItems: 'center',
                         gap: '4px',
                         padding: '4px 8px',
-                        borderRadius: '6px',
+                        borderRadius: '0px',
                         border: '1px solid var(--caelus-border-strong)',
-                        background: 'rgba(15, 25, 45, 0.85)',
-                        color: '#CBD5E1',
+                        background: '#000000',
+                        color: '#E2E8F0',
                         fontSize: '10px',
                         cursor: 'pointer',
                       }}
@@ -756,298 +601,239 @@ export const WorldMonitorTab: React.FC = () => {
                       <span>{ui.editBtn}</span>
                     </button>
                   </div>
-                </div>
 
-                {ov && (
-                  <div
-                    data-testid={`chokepoint-provenance-${st.id}`}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '8px',
-                      flexWrap: 'wrap',
-                      background: 'rgba(16, 185, 129, 0.12)',
-                      border: '1px solid rgba(52, 211, 153, 0.35)',
-                      borderRadius: '6px',
-                      padding: '5px 8px',
-                      fontSize: '10px',
-                      color: '#6EE7B7',
-                    }}
-                  >
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                      <CheckCircle2 size={11} />
-                      <span>{`${ui.operatorEditBadge} • ${ov.sourceUri} • SHA-256: ${ov.sha256Hex.slice(0, 12)}…`}</span>
-                    </span>
-                    <button
-                      type="button"
-                      data-testid={`chokepoint-reset-btn-${st.id}`}
-                      onClick={() => void handleResetOverride(st.id)}
+                  {ov && (
+                    <div
+                      data-testid={`chokepoint-provenance-${st.id}`}
                       style={{
-                        display: 'inline-flex',
+                        display: 'flex',
                         alignItems: 'center',
-                        gap: '3px',
-                        background: 'transparent',
-                        border: 'none',
-                        color: '#FCD34D',
-                        fontSize: '10px',
-                        cursor: 'pointer',
-                        padding: 0,
-                      }}
-                    >
-                      <RotateCcw size={10} />
-                      <span>{ui.resetBtn}</span>
-                    </button>
-                  </div>
-                )}
-
-                {isEditing ? (
-                  <div
-                    data-testid={`chokepoint-edit-form-${st.id}`}
-                    style={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '8px',
-                      background: 'rgba(15, 25, 45, 0.9)',
-                      border: '1px solid var(--caelus-border-strong)',
-                      borderRadius: '8px',
-                      padding: '10px',
-                    }}
-                  >
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px' }}>
-                      <label style={{ fontSize: '10px', color: '#94A3B8' }}>
-                        {ui.waitNbLabel}
-                        <input
-                          type="number"
-                          step="0.1"
-                          value={draftNb}
-                          onChange={(e) => setDraftNb(e.target.value)}
-                          className="caelus-input"
-                          style={{ width: '100%', padding: '4px 6px', fontSize: '11px', marginTop: '2px' }}
-                        />
-                      </label>
-                      <label style={{ fontSize: '10px', color: '#94A3B8' }}>
-                        {ui.waitSbLabel}
-                        <input
-                          type="number"
-                          step="0.1"
-                          value={draftSb}
-                          onChange={(e) => setDraftSb(e.target.value)}
-                          className="caelus-input"
-                          style={{ width: '100%', padding: '4px 6px', fontSize: '11px', marginTop: '2px' }}
-                        />
-                      </label>
-                      <label style={{ fontSize: '10px', color: '#94A3B8' }}>
-                        {ui.currentLabel}
-                        <input
-                          type="number"
-                          step="0.1"
-                          value={draftCurrent}
-                          onChange={(e) => setDraftCurrent(e.target.value)}
-                          className="caelus-input"
-                          style={{ width: '100%', padding: '4px 6px', fontSize: '11px', marginTop: '2px' }}
-                        />
-                      </label>
-                      <label style={{ fontSize: '10px', color: '#94A3B8' }}>
-                        {ui.transitsLabel}
-                        <input
-                          type="number"
-                          value={draftTransits}
-                          onChange={(e) => setDraftTransits(e.target.value)}
-                          className="caelus-input"
-                          style={{ width: '100%', padding: '4px 6px', fontSize: '11px', marginTop: '2px' }}
-                        />
-                      </label>
-                    </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1.7fr 0.7fr', gap: '6px' }}>
-                      <label style={{ fontSize: '10px', color: '#94A3B8' }}>
-                        {ui.sourceLabel}
-                        <input
-                          type="text"
-                          data-testid={`chokepoint-source-input-${st.id}`}
-                          value={draftSource}
-                          onChange={(e) => setDraftSource(e.target.value)}
-                          placeholder={ui.sourcePlaceholder}
-                          className="caelus-input"
-                          style={{ width: '100%', padding: '5px 7px', fontSize: '11px', marginTop: '2px' }}
-                        />
-                      </label>
-                      <label style={{ fontSize: '10px', color: '#94A3B8' }}>
-                        {ui.riskLabel}
-                        <select
-                          value={draftRisk}
-                          onChange={(e) =>
-                            setDraftRisk(e.target.value as 'normal' | 'elevated' | 'high')
-                          }
-                          className="caelus-input"
-                          style={{ width: '100%', padding: '5px 7px', fontSize: '11px', marginTop: '2px' }}
-                        >
-                          <option value="normal">{t('ui.riskNormal')}</option>
-                          <option value="elevated">{t('ui.riskElevated')}</option>
-                          <option value="high">{t('ui.riskHigh')}</option>
-                        </select>
-                      </label>
-                    </div>
-                    <label style={{ fontSize: '10px', color: '#94A3B8' }}>
-                      {ui.noteLabel}
-                      <input
-                        type="text"
-                        value={draftNote}
-                        onChange={(e) => setDraftNote(e.target.value)}
-                        className="caelus-input"
-                        style={{ width: '100%', padding: '5px 7px', fontSize: '11px', marginTop: '2px' }}
-                      />
-                    </label>
-                    {formError && (
-                      <div style={{ fontSize: '10.5px', color: '#F87171' }}>{formError}</div>
-                    )}
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
-                      <button
-                        type="button"
-                        onClick={() => setEditingId(null)}
-                        className="caelus-btn-ghost"
-                        style={{ padding: '4px 9px', fontSize: '11px', cursor: 'pointer' }}
-                      >
-                        {ui.cancelBtn}
-                      </button>
-                      <button
-                        type="button"
-                        data-testid={`chokepoint-save-btn-${st.id}`}
-                        onClick={() => void handleSaveOverride(st.id)}
-                        className="caelus-btn-primary"
-                        style={{ padding: '4px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}
-                      >
-                        {ui.saveProofBtn}
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <div
-                      style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(3, 1fr)',
+                        justifyContent: 'space-between',
                         gap: '8px',
-                        fontSize: '12px',
+                        flexWrap: 'wrap',
+                        background: 'rgba(16, 185, 129, 0.12)',
+                        border: '1px solid rgba(52, 211, 153, 0.45)',
+                        borderRadius: '0px',
+                        padding: '5px 8px',
+                        fontSize: '10px',
+                        color: '#6EE7B7',
                       }}
                     >
-                      <div
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                        <CheckCircle2 size={11} />
+                        <span>{`${ui.operatorEditBadge} • ${ov.sourceUri} • SHA-256: ${ov.sha256Hex.slice(0, 12)}`}</span>
+                      </span>
+                      <button
+                        type="button"
+                        data-testid={`chokepoint-reset-btn-${st.id}`}
+                        onClick={() => void handleResetOverride(st.id)}
                         style={{
-                          background: 'rgba(15, 25, 45, 0.72)',
-                          border: '1px solid var(--caelus-border-subtle)',
-                          padding: '7px 9px',
-                          borderRadius: '7px',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '3px',
+                          background: 'transparent',
+                          border: 'none',
+                          color: '#FCD34D',
+                          fontSize: '10px',
+                          cursor: 'pointer',
+                          padding: 0,
                         }}
                       >
-                        <div style={{ fontSize: '10.5px', color: 'var(--caelus-ink-muted)' }}>
-                          {ui.waitLabel}
-                        </div>
-                        <div style={{ color: 'var(--caelus-ink-primary)', fontWeight: 600 }}>
-                          {`${waitNb} ${ui.hourUnit} / ${waitSb} ${ui.hourUnit}`}
-                        </div>
-                      </div>
-                      <div
-                        style={{
-                          background: 'rgba(15, 25, 45, 0.72)',
-                          border: '1px solid var(--caelus-border-subtle)',
-                          padding: '7px 9px',
-                          borderRadius: '7px',
-                        }}
-                      >
-                        <div style={{ fontSize: '10.5px', color: 'var(--caelus-ink-muted)' }}>
-                          {ui.currentLabel}
-                        </div>
-                        <div style={{ color: 'var(--caelus-ink-primary)', fontWeight: 600 }}>
-                          {`${currentKt} ${ui.knotsUnit}`}
-                        </div>
-                      </div>
-                      <div
-                        style={{
-                          background: 'rgba(15, 25, 45, 0.72)',
-                          border: '1px solid var(--caelus-border-subtle)',
-                          padding: '7px 9px',
-                          borderRadius: '7px',
-                        }}
-                      >
-                        <div style={{ fontSize: '10.5px', color: 'var(--caelus-ink-muted)' }}>
-                          {ui.transitsLabel}
-                        </div>
-                        <div style={{ color: 'var(--caelus-ink-primary)', fontWeight: 700 }}>
-                          {transits}
-                        </div>
-                      </div>
+                        <RotateCcw size={10} />
+                        <span>{ui.resetBtn}</span>
+                      </button>
                     </div>
+                  )}
 
+                  {isEditing ? (
                     <div
+                      data-testid={`chokepoint-edit-form-${st.id}`}
                       style={{
-                        fontSize: '12px',
-                        color: 'var(--caelus-ink-secondary)',
-                        lineHeight: 1.5,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '8px',
+                        background: '#0A0F18',
+                        border: '1px solid var(--caelus-border-strong)',
+                        borderRadius: '0px',
+                        padding: '10px',
                       }}
                     >
-                      {noteText}
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px' }}>
+                        <label style={{ fontSize: '10px', color: '#94A3B8' }}>
+                          {ui.waitNbLabel}
+                          <input type="number" step="0.1" value={draftNb} onChange={(e) => setDraftNb(e.target.value)} className="caelus-input" style={{ width: '100%', padding: '4px 6px', fontSize: '11px', marginTop: '2px' }} />
+                        </label>
+                        <label style={{ fontSize: '10px', color: '#94A3B8' }}>
+                          {ui.waitSbLabel}
+                          <input type="number" step="0.1" value={draftSb} onChange={(e) => setDraftSb(e.target.value)} className="caelus-input" style={{ width: '100%', padding: '4px 6px', fontSize: '11px', marginTop: '2px' }} />
+                        </label>
+                        <label style={{ fontSize: '10px', color: '#94A3B8' }}>
+                          {ui.currentLabel}
+                          <input type="number" step="0.1" value={draftCurrent} onChange={(e) => setDraftCurrent(e.target.value)} className="caelus-input" style={{ width: '100%', padding: '4px 6px', fontSize: '11px', marginTop: '2px' }} />
+                        </label>
+                        <label style={{ fontSize: '10px', color: '#94A3B8' }}>
+                          {ui.transitsLabel}
+                          <input type="number" value={draftTransits} onChange={(e) => setDraftTransits(e.target.value)} className="caelus-input" style={{ width: '100%', padding: '4px 6px', fontSize: '11px', marginTop: '2px' }} />
+                        </label>
+                      </div>
+                      <div style={{ display: 'grid', gridTemplateColumns: '1.7fr 0.7fr', gap: '6px' }}>
+                        <label style={{ fontSize: '10px', color: '#94A3B8' }}>
+                          {ui.sourceLabel}
+                          <input type="text" data-testid={`chokepoint-source-input-${st.id}`} value={draftSource} onChange={(e) => setDraftSource(e.target.value)} placeholder={ui.sourcePlaceholder} className="caelus-input" style={{ width: '100%', padding: '5px 7px', fontSize: '11px', marginTop: '2px' }} />
+                        </label>
+                        <label style={{ fontSize: '10px', color: '#94A3B8' }}>
+                          {ui.riskLabel}
+                          <select value={draftRisk} onChange={(e) => setDraftRisk(e.target.value as 'normal' | 'elevated' | 'high')} className="caelus-input" style={{ width: '100%', padding: '5px 7px', fontSize: '11px', marginTop: '2px' }}>
+                            <option value="normal">{t('ui.riskNormal')}</option>
+                            <option value="elevated">{t('ui.riskElevated')}</option>
+                            <option value="high">{t('ui.riskHigh')}</option>
+                          </select>
+                        </label>
+                      </div>
+                      <label style={{ fontSize: '10px', color: '#94A3B8' }}>
+                        {ui.noteLabel}
+                        <input type="text" value={draftNote} onChange={(e) => setDraftNote(e.target.value)} className="caelus-input" style={{ width: '100%', padding: '5px 7px', fontSize: '11px', marginTop: '2px' }} />
+                      </label>
+                      {formError && <div style={{ fontSize: '10.5px', color: '#F87171' }}>{formError}</div>}
+                      <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
+                        <button type="button" onClick={() => setEditingId(null)} className="caelus-btn-ghost" style={{ padding: '4px 9px', fontSize: '11px', cursor: 'pointer' }}>{ui.cancelBtn}</button>
+                        <button type="button" data-testid={`chokepoint-save-btn-${st.id}`} onClick={() => void handleSaveOverride(st.id)} className="caelus-btn-primary" style={{ padding: '4px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>{ui.saveProofBtn}</button>
+                      </div>
                     </div>
-                  </>
-                )}
-              </div>
-            );
-          })}
-        </div>
+                  ) : (
+                    <>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', fontSize: '12px' }}>
+                        <div style={{ background: '#000000', border: '1px solid #222222', padding: '7px 9px' }}>
+                          <div style={{ fontSize: '10px', color: 'var(--caelus-ink-muted)' }}>{ui.waitLabel}</div>
+                          <div className="caelus-telemetry-num" style={{ color: 'var(--caelus-ink-primary)', fontWeight: 600 }}>
+                            {`${waitNb} ${ui.hourUnit} / ${waitSb} ${ui.hourUnit}`}
+                          </div>
+                        </div>
+                        <div style={{ background: '#000000', border: '1px solid #222222', padding: '7px 9px' }}>
+                          <div style={{ fontSize: '10px', color: 'var(--caelus-ink-muted)' }}>{ui.currentLabel}</div>
+                          <div className="caelus-telemetry-num" style={{ color: 'var(--caelus-ink-primary)', fontWeight: 600 }}>
+                            {`${currentKt} ${ui.knotsUnit}`}
+                          </div>
+                        </div>
+                        <div style={{ background: '#000000', border: '1px solid #222222', padding: '7px 9px' }}>
+                          <div style={{ fontSize: '10px', color: 'var(--caelus-ink-muted)' }}>{ui.transitsLabel}</div>
+                          <div className="caelus-telemetry-num" style={{ color: 'var(--caelus-ink-primary)', fontWeight: 700 }}>
+                            {transits}
+                          </div>
+                        </div>
+                      </div>
+                      <div style={{ fontSize: '11.5px', color: 'var(--caelus-ink-secondary)', lineHeight: 1.45 }}>
+                        {noteText}
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
-      <div
-        className="caelus-frosted-panel"
-        style={{
-          borderRadius: '14px',
-          padding: '20px',
-        }}
-      >
+      {/* Live Feed Provenance Table */}
+      {feedsStatus && feedsStatus.feeds.length > 0 && (
+        <div className="caelus-frosted-panel" style={{ borderRadius: '0px', padding: '16px' }}>
+          <div style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--caelus-ink-primary)', marginBottom: '10px' }}>
+            {ui.feedsStatusHeading}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            {feedsStatus.feeds.map((f) => (
+              <div
+                key={f.id}
+                className="caelus-telemetry-num"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                  padding: '8px 10px',
+                  background: '#000000',
+                  border: '1px solid #222222',
+                  fontSize: '11px',
+                  flexWrap: 'wrap',
+                }}
+              >
+                <span style={{ fontWeight: 700, color: '#FFFFFF' }}>{localizeFeedTitle(f.id, f.name)}</span>
+                <span style={{ color: '#94A3B8' }}>{`${f.source_url} · ${f.fetched_at.slice(0, 19)}`}</span>
+                <span style={{ color: f.mode.includes('CANLI') || f.mode.toUpperCase().includes('LIVE') ? '#4ADE80' : '#FBBF24', fontWeight: 700 }}>
+                  {localizeFeedMode(f.mode)}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Live Research & Regulatory Notices */}
+      <div className="caelus-frosted-panel" style={{ borderRadius: '0px', padding: '18px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '9px', marginBottom: '12px' }}>
-          <ShieldAlert size={18} color="var(--caelus-accent-cyan)" />
-          <span style={{ fontSize: '15.5px', fontWeight: 700, color: 'var(--caelus-ink-primary)' }}>
+          <ShieldAlert size={17} color="var(--caelus-accent-cyan)" />
+          <span style={{ fontSize: '14.5px', fontWeight: 700, color: 'var(--caelus-ink-primary)' }}>
             {ui.noticesHeading}
           </span>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          {GLOBAL_MARITIME_NOTICES.map((al) => (
-            <div
-              key={al.code}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '16px',
-                background: 'rgba(11, 20, 38, 0.78)',
-                border: '1px solid var(--caelus-border-subtle)',
-                borderRadius: '9px',
-                padding: '12px 15px',
-              }}
-            >
-              <div>
-                <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--caelus-accent-cyan)' }}>
-                  {`${al.code} • `}
-                  <span style={{ color: 'var(--caelus-ink-primary)' }}>{pickText(al.zone, locale)}</span>
-                </div>
-                <div style={{ fontSize: '12.5px', color: 'var(--caelus-ink-secondary)', marginTop: '3px' }}>
-                  {pickText(al.summary, locale)}
-                </div>
-              </div>
-              <span
+        {citations.length === 0 ? (
+          <div style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)' }}>{ui.noticesEmpty}</div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            {citations.map((cit) => {
+              const locCit = localizeResearchCitationText(cit, locale);
+              return (
+              <div
+                key={cit.id}
                 style={{
-                  whiteSpace: 'nowrap',
-                  fontSize: '11px',
-                  padding: '4px 10px',
-                  borderRadius: '6px',
-                  background: 'rgba(56, 189, 248, 0.14)',
-                  color: '#7DD3FC',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '16px',
+                  background: '#000000',
+                  border: '1px solid #222222',
+                  borderRadius: '0px',
+                  padding: '10px 14px',
                 }}
               >
-                {pickText(al.severity, locale)}
-              </span>
-            </div>
-          ))}
-        </div>
+                <div>
+                  <div style={{ fontSize: '12px', fontWeight: 700, color: '#FFFFFF' }}>
+                    <a
+                      href={cit.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ color: '#7DD3FC', textDecoration: 'underline' }}
+                    >
+                      {locCit.title}
+                    </a>
+                  </div>
+                  <div style={{ fontSize: '12px', color: 'var(--caelus-ink-secondary)', marginTop: '3px' }}>
+                    {locCit.summary}
+                  </div>
+                  <div className="caelus-telemetry-num" style={{ fontSize: '10px', color: '#94A3B8', marginTop: '4px' }}>
+                    {`${cit.fetched_at.slice(0, 19)} UTC · SHA-256: ${cit.sha256.slice(0, 16)} · ${locCit.mode}`}
+                  </div>
+                </div>
+                <span
+                  style={{
+                    whiteSpace: 'nowrap',
+                    fontSize: '10.5px',
+                    padding: '3px 8px',
+                    borderRadius: '0px',
+                    border: '1px solid #333333',
+                    background: '#00205B',
+                    color: '#FFFFFF',
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  {cit.category}
+                </span>
+              </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

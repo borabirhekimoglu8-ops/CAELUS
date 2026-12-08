@@ -81,7 +81,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
   onOpenWhiteSpaceRoute,
   latestCompetitorParse = null,
 }) => {
-  const { locale, speechLang, t } = useI18n();
+  const { locale, intlLocale, speechLang, t } = useI18n();
 
   // 1. Red Team State
   const [redTeamResult, setRedTeamResult] = useState<RedTeamAssessmentResult | null>(null);
@@ -136,7 +136,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
     const base = buildSampleDailyVarianceInput({
       corridorCode: `${route.origin.unlocode}-${route.destination.unlocode}`,
       corridorLabelTr: `${route.origin.name} – ${route.destination.name}`,
-      vesselName: vessel?.name ?? 'Aktif Hat Gemisi',
+      vesselName: vessel?.name ?? (locale === 'tr' ? 'Aktif Hat Gemisi' : 'Active Line Vessel'),
       plannedAvgFareEur: avgTicketFareEur,
       plannedFuelPriceEurPerTon: fuelPriceEurPerTon,
     });
@@ -210,7 +210,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
   ]);
 
   const handleSpeakEod = () => {
-    const spoken = eodReport.spokenBriefingByLocale[locale] ?? eodReport.spokenBriefingByLocale.tr;
+    const spoken = eodReport.spokenBriefingByLocale[locale] ?? eodReport.spokenBriefingByLocale.en;
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
       try {
         window.speechSynthesis.cancel();
@@ -218,13 +218,21 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
         u.lang = speechLang;
         u.rate = 1.02;
         window.speechSynthesis.speak(u);
-        setEodSpeakStatus(`Sesli okuma başlatıldı (${speechLang} • ~${eodReport.estimatedSpeechSeconds} sn).`);
+        setEodSpeakStatus(
+          locale === 'tr'
+            ? `Sesli okuma başlatıldı (${speechLang} • ~${eodReport.estimatedSpeechSeconds} sn).`
+            : `Voice briefing started (${speechLang} • ~${eodReport.estimatedSpeechSeconds}s).`
+        );
         return;
       } catch {
         // Fallback metin bildirimi
       }
     }
-    setEodSpeakStatus(`60 sn brifing metni hazır (${locale.toUpperCase()}).`);
+    setEodSpeakStatus(
+      locale === 'tr'
+        ? `60 sn brifing metni hazır (${locale.toUpperCase()}).`
+        : `60s briefing script ready (${locale.toUpperCase()}).`
+    );
   };
 
   const handleExtractMeeting = async () => {
@@ -363,7 +371,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                 background: 'rgba(15, 25, 45, 0.72)',
                 border: '1px solid var(--caelus-border-subtle)',
                 borderLeft: `3px solid ${
-                  arg.severity === 'Kritik'
+                  arg.severity === 'Kritik' || arg.severity === 'Critical'
                     ? '#F87171'
                     : '#38BDF8'
                 }`,
@@ -382,8 +390,13 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                     padding: '2px 6px',
                     borderRadius: '999px',
                     background:
-                      arg.severity === 'Kritik' ? 'rgba(239, 68, 68, 0.22)' : 'rgba(56, 189, 248, 0.14)',
-                    color: arg.severity === 'Kritik' ? '#FCA5A5' : '#7DD3FC',
+                      arg.severity === 'Kritik' || arg.severity === 'Critical'
+                        ? 'rgba(239, 68, 68, 0.22)'
+                        : 'rgba(56, 189, 248, 0.14)',
+                    color:
+                      arg.severity === 'Kritik' || arg.severity === 'Critical'
+                        ? '#FCA5A5'
+                        : '#7DD3FC',
                     whiteSpace: 'nowrap',
                   }}
                 >
@@ -439,11 +452,11 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '8px' }}>
               {(
                 [
-                  { id: 'all', label: 'Küresel' },
-                  { id: 'mediterranean_aegean', label: 'Akdeniz & Ege' },
-                  { id: 'europe_north_sea', label: 'Avrupa' },
-                  { id: 'asia_pacific', label: 'Asya-Pasifik' },
-                  { id: 'americas_africa', label: 'Amerika & Afrika' },
+                  { id: 'all', label: locale === 'tr' ? 'Küresel' : 'Global' },
+                  { id: 'mediterranean_aegean', label: locale === 'tr' ? 'Akdeniz & Ege' : 'Mediterranean & Aegean' },
+                  { id: 'europe_north_sea', label: locale === 'tr' ? 'Avrupa' : 'Europe' },
+                  { id: 'asia_pacific', label: locale === 'tr' ? 'Asya-Pasifik' : 'Asia-Pacific' },
+                  { id: 'americas_africa', label: locale === 'tr' ? 'Amerika & Afrika' : 'Americas & Africa' },
                 ] as const
               ).map((r) => (
                 <button
@@ -519,7 +532,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                 <span style={{ fontSize: '10.5px', color: '#94A3B8' }}>
                   {t('ui.weatherLabel')} <strong style={{ color: '#F1F5F9' }}>%{op.operableDaysPct}</strong> {t('ui.estEbitdaBullet')}{' '}
                   <strong style={{ color: '#34D399' }}>
-                    {op.estimatedAnnualEbitdaEur.toLocaleString('tr-TR')} €
+                    {op.estimatedAnnualEbitdaEur.toLocaleString(intlLocale)} €
                   </strong>
                 </span>
                 <button
@@ -568,7 +581,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                 </div>
                 <div style={{ fontSize: '11px', color: eodReport.totalVarianceEur >= 0 ? '#34D399' : '#FCA5A5' }}>
                   {t('ui.netMarginVarLabel')} {eodReport.totalVarianceEur >= 0 ? '+' : ''}
-                  {eodReport.totalVarianceEur.toLocaleString('tr-TR')} € (%{eodReport.variancePct}) •{' '}
+                  {eodReport.totalVarianceEur.toLocaleString(intlLocale)} € ({eodReport.variancePct}%) •{' '}
                   {eodReport.statusBadgeTr}
                 </div>
               </div>
@@ -644,7 +657,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                 </span>
                 <span style={{ color: cause.impactEur < 0 ? '#FCA5A5' : '#34D399' }}>
                   {cause.impactEur >= 0 ? '+' : ''}
-                  {cause.impactEur.toLocaleString('tr-TR')} €
+                  {cause.impactEur.toLocaleString(intlLocale)} €
                 </span>
               </div>
               <div style={{ fontSize: '11px', color: '#CBD5E1', marginTop: '4px' }}>{cause.rootCauseTr}</div>
@@ -727,7 +740,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
               cursor: 'pointer',
             }}
           >
-            {meetingBusy ? 'İşleniyor...' : t('wave2.meetingExtractBtn')}
+            {meetingBusy ? (locale === 'tr' ? 'İşleniyor...' : 'Processing...') : t('wave2.meetingExtractBtn')}
           </button>
 
           {meetingResult && (

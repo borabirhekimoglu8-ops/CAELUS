@@ -1,13 +1,18 @@
 import type { VerifiedImoVessel } from '../../data/imoVesselsRegistry';
+import { pickLocaleText } from '../../i18n/activeLocale';
 
-/** Gemi seçilmediğinde dönen boş/atanmamış değerlendirme zarfı (sıfır sabit/örnek gemi). */
+/** Empty/unassigned evaluation envelope returned when no vessel is selected (zero hardcoded sample vessel). */
 const UNASSIGNED_VESSEL_ENVELOPE: VerifiedImoVessel = {
   imo: '—',
   mmsi: '—',
-  name: 'Gemi seçilmedi',
+  get name() {
+    return pickLocaleText({ tr: 'Gemi seçilmedi', en: 'No vessel selected' });
+  },
   operator: '—',
   flag: '—',
-  vesselClassLabel: 'Gemi seçilmedi',
+  get vesselClassLabel() {
+    return pickLocaleText({ tr: 'Gemi seçilmedi', en: 'No vessel selected' });
+  },
   hullType: 'monohull_ropax',
   yearBuilt: 0,
   builder: '—',
@@ -32,7 +37,7 @@ const UNASSIGNED_VESSEL_ENVELOPE: VerifiedImoVessel = {
 
 export interface OpsVessel {
   vessel: VerifiedImoVessel;
-  /** true: kullanıcı henüz küresel /api/vessels sicilinden gemi seçmedi. */
+  /** true: user has not yet selected a vessel from the global /api/vessels registry. */
   isDefault: boolean;
   labelTr: string;
 }
@@ -44,6 +49,9 @@ export function resolveOpsVessel(selected: VerifiedImoVessel | null | undefined)
   return {
     vessel: UNASSIGNED_VESSEL_ENVELOPE,
     isDefault: true,
-    labelTr: 'Gemi seçilmedi — küresel IMO sicilinden gemi seçin',
+    labelTr: pickLocaleText({
+      tr: 'Gemi seçilmedi — küresel IMO sicilinden gemi seçin',
+      en: 'No vessel selected — choose a vessel from the global IMO registry',
+    }),
   };
 }

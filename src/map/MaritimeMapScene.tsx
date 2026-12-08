@@ -84,6 +84,19 @@ import {
   DEFAULT_WAVE2_MAP_LAYERS,
   type Wave2MapLayerFlags,
 } from '../components/TacticalPhysicsOverlaysDrawer';
+import {
+  buildStraitTssCorridorsGeoJson,
+  computeSpeedVectorEndCoord,
+  MARITIME_CAMERA_PRESETS,
+  type MapBaseLayerMode,
+  type MaritimeCameraPresetId,
+} from './maritimeTssCorridors';
+import {
+  fetchLiveTrafficVessels,
+  type LiveAisVesselTarget,
+} from '../services/liveMaritimeFeeds';
+import { useCarbonDaemonStore } from '../modules/carbonDaemonStore';
+import { useI18n, localizeFeedModeLabel, type CaelusLocale } from '../i18n';
 
 export interface SpatialViewportContext {
   readonly center: [number, number];
@@ -128,7 +141,108 @@ interface MaritimeMapSceneProps {
   onLockSpatialEntity?: (entity: LockedSpatialEntity) => void;
   onSelectPortFromMap?: (port: MaritimePort) => void;
   onUpdateViaPoints?: (viaPoints: [number, number][]) => void;
+  onToggleGlobeProjection?: (nextGlobe: boolean) => void;
+  onOpenImoInFleetStudio?: (imo: string) => void;
 }
+
+const STRAIT_TSS_FC = getOrBuildStaticLayer('strait-tss-corridors', () =>
+  buildStraitTssCorridorsGeoJson()
+);
+
+const MAP_V5_HUD_COPY: Record<
+  CaelusLocale,
+  {
+    globeLabel: string;
+    mercatorLabel: string;
+    layerVector: string;
+    layerSatellite: string;
+    layerEcdis: string;
+    layerTss: string;
+    pmtilesActive: string;
+    aisTargetsLabel: string;
+    openInFleetStudio: string;
+    closeBtn: string;
+    imoLabel: string;
+    mmsiLabel: string;
+    sogCogLabel: string;
+    destLabel: string;
+    colregLabel: string;
+    sourceLabel: string;
+  }
+> = {
+  tr: {
+    globeLabel: '3B Küre (Globe)',
+    mercatorLabel: 'Düz Harita (Mercator)',
+    layerVector: 'Vektör (PMTiles)',
+    layerSatellite: 'Uydu',
+    layerEcdis: 'ECDIS / OpenSeaMap',
+    layerTss: 'Boğaz TSS Koridorları',
+    pmtilesActive: 'PMTiles v4.5',
+    aisTargetsLabel: 'AIS Hedef',
+    openInFleetStudio: 'Filo Stüdyosunda Aç (IMO)',
+    closeBtn: 'Kapat',
+    imoLabel: 'IMO',
+    mmsiLabel: 'MMSI',
+    sogCogLabel: 'SOG / COG',
+    destLabel: 'Varış Limanı',
+    colregLabel: 'COLREG Durumu',
+    sourceLabel: 'Kaynak',
+  },
+  en: {
+    globeLabel: '3D Globe',
+    mercatorLabel: 'Flat Mercator',
+    layerVector: 'Vector (PMTiles)',
+    layerSatellite: 'Satellite',
+    layerEcdis: 'ECDIS / OpenSeaMap',
+    layerTss: 'Strait TSS Lanes',
+    pmtilesActive: 'PMTiles v4.5',
+    aisTargetsLabel: 'AIS Targets',
+    openInFleetStudio: 'Open in Fleet Studio (IMO)',
+    closeBtn: 'Close',
+    imoLabel: 'IMO',
+    mmsiLabel: 'MMSI',
+    sogCogLabel: 'SOG / COG',
+    destLabel: 'Destination',
+    colregLabel: 'COLREG Status',
+    sourceLabel: 'Source',
+  },
+  el: {
+    globeLabel: '3D Υδρόγειος',
+    mercatorLabel: 'Mercator',
+    layerVector: 'Διανυσματικός (PMTiles)',
+    layerSatellite: 'Δορυφορικός',
+    layerEcdis: 'ECDIS / OpenSeaMap',
+    layerTss: 'Διάδρομοι TSS',
+    pmtilesActive: 'PMTiles v4.5',
+    aisTargetsLabel: 'Στόχοι AIS',
+    openInFleetStudio: 'Άνοιγμα στο Στούντιο Στόλου (IMO)',
+    closeBtn: 'Κλείσιμο',
+    imoLabel: 'IMO',
+    mmsiLabel: 'MMSI',
+    sogCogLabel: 'SOG / COG',
+    destLabel: 'Προορισμός',
+    colregLabel: 'Κατάσταση COLREG',
+    sourceLabel: 'Πηγή',
+  },
+  fr: {
+    globeLabel: 'Globe 3D',
+    mercatorLabel: 'Mercator',
+    layerVector: 'Vecteur (PMTiles)',
+    layerSatellite: 'Satellite',
+    layerEcdis: 'ECDIS / OpenSeaMap',
+    layerTss: 'Couloirs TSS',
+    pmtilesActive: 'PMTiles v4.5',
+    aisTargetsLabel: 'Cibles AIS',
+    openInFleetStudio: 'Ouvrir dans Studio Flotte (IMO)',
+    closeBtn: 'Fermer',
+    imoLabel: 'IMO',
+    mmsiLabel: 'MMSI',
+    sogCogLabel: 'SOG / COG',
+    destLabel: 'Destination',
+    colregLabel: 'Statut COLREG',
+    sourceLabel: 'Source',
+  },
+};
 
 const EMPTY_FC: GeoJSON.FeatureCollection = {
   type: 'FeatureCollection',
@@ -354,6 +468,9 @@ function buildMaritimeVectorStyle(
       'caelus-bend-handles': { type: 'geojson', data: EMPTY_FC },
       'caelus-ports': { type: 'geojson', data: EMPTY_FC },
       'caelus-vessel-cursor': { type: 'geojson', data: EMPTY_FC },
+      'caelus-tss-corridors': { type: 'geojson', data: STRAIT_TSS_FC },
+      'caelus-live-ais-vectors': { type: 'geojson', data: EMPTY_FC },
+      'caelus-live-ais-vessels': { type: 'geojson', data: EMPTY_FC },
     },
     layers: [
       {
@@ -721,6 +838,51 @@ function buildMaritimeVectorStyle(
           'icon-ignore-placement': true,
         },
       },
+      {
+        id: 'strait-tss-corridors-line',
+        type: 'line',
+        source: 'caelus-tss-corridors',
+        paint: {
+          'line-color': ['case', ['==', ['get', 'lane'], 'northbound'], '#22C55E', ['==', ['get', 'lane'], 'southbound'], '#F59E0B', '#38BDF8'],
+          'line-width': 2.2,
+          'line-dasharray': [5, 2],
+          'line-opacity': 0.85,
+        },
+      },
+      {
+        id: 'live-ais-speed-vectors',
+        type: 'line',
+        source: 'caelus-live-ais-vectors',
+        paint: {
+          'line-color': '#38BDF8',
+          'line-width': 1.4,
+          'line-opacity': 0.85,
+        },
+      },
+      {
+        id: 'live-ais-vessel-circle',
+        type: 'circle',
+        source: 'caelus-live-ais-vessels',
+        paint: {
+          'circle-radius': 5.5,
+          'circle-color': '#00205B',
+          'circle-stroke-width': 1.8,
+          'circle-stroke-color': '#FFFFFF',
+        },
+      },
+      {
+        id: 'live-ais-vessel-symbol',
+        type: 'symbol',
+        source: 'caelus-live-ais-vessels',
+        layout: {
+          'icon-image': 'cargo',
+          'icon-size': 0.42,
+          'icon-rotate': ['coalesce', ['get', 'heading_deg'], 0],
+          'icon-rotation-alignment': 'map',
+          'icon-allow-overlap': true,
+          'icon-ignore-placement': true,
+        },
+      },
     ],
   };
 }
@@ -747,7 +909,12 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   onLockSpatialEntity,
   onSelectPortFromMap,
   onUpdateViaPoints,
+  onToggleGlobeProjection,
+  onOpenImoInFleetStudio,
 }) => {
+  const { locale } = useI18n();
+  const hudCopy = MAP_V5_HUD_COPY[locale] ?? MAP_V5_HUD_COPY.en;
+  const daemonState = useCarbonDaemonStore();
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const styleReadyRef = useRef<boolean>(false);
@@ -795,6 +962,43 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   const [activeLodTier, setActiveLodTier] = useState<VesselLodTier>(2);
   const [semanticTier, setSemanticTier] = useState<string>('PORT_AUTHORITY');
   const [styleReadyVersion, setStyleReadyVersion] = useState<number>(0);
+  const [localGlobeOverride, setLocalGlobeOverride] = useState<boolean | null>(null);
+  const effectiveGlobeMode = localGlobeOverride ?? globeMode;
+  const [baseLayerMode, setBaseLayerMode] = useState<MapBaseLayerMode>('vector_pmtiles');
+  const [showTssCorridors, setShowTssCorridors] = useState<boolean>(true);
+  const [pmtilesReady, setPmtilesReady] = useState<boolean>(false);
+  const [activePresetId, setActivePresetId] = useState<MaritimeCameraPresetId | null>(null);
+  const [liveAisVessels, setLiveAisVessels] = useState<LiveAisVesselTarget[]>([]);
+  const [liveAisSourceMode, setLiveAisSourceMode] = useState<
+    'LIVE AIS' | 'LOCAL NMEA' | 'RECORDED REPLAY' | 'CANLI AIS' | 'YEREL NMEA' | 'KAYITLI TEKRAR'
+  >('RECORDED REPLAY');
+  const [liveAisFetchedAt, setLiveAisFetchedAt] = useState<string | null>(null);
+  const [selectedAisVessel, setSelectedAisVessel] = useState<LiveAisVesselTarget | null>(null);
+  const liveAisVesselsRef = useRef<LiveAisVesselTarget[]>([]);
+  liveAisVesselsRef.current = liveAisVessels;
+  globeModeRef.current = effectiveGlobeMode;
+
+  useEffect(() => {
+    setLocalGlobeOverride(null);
+  }, [globeMode]);
+
+  // Live AIS polling from `/api/v1/traffic/live` (zero static demo vessels when offline)
+  useEffect(() => {
+    let active = true;
+    const syncAis = async () => {
+      const payload = await fetchLiveTrafficVessels();
+      if (!active) return;
+      setLiveAisVessels(payload.vessels);
+      setLiveAisSourceMode(payload.source_mode);
+      setLiveAisFetchedAt(payload.lastLiveAt ?? payload.fetched_at);
+    };
+    void syncAis();
+    const timer = daemonState.connected ? window.setInterval(() => void syncAis(), 15_000) : null;
+    return () => {
+      active = false;
+      if (timer) window.clearInterval(timer);
+    };
+  }, [daemonState.connected, daemonState.lastHeartbeatIso]);
 
   // Keep Zero-Allocation 4D Timeline Buffer synchronized with active sea route (Items 6 & 7)
   useEffect(() => {
@@ -1060,7 +1264,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             parent_uid: cfUid,
             node_type: 'BERTH_PIER',
             un_locode: `${p.unlocode}-B04`,
-            canonical_name: `${p.name} Rıhtım B-04`,
+            canonical_name: `${p.name} ${locale === 'tr' ? 'Rıhtım' : 'Berth'} B-04`,
             h3_res9: 617700169958293505n,
             max_draft_m: Math.max(4, p.maxDepthMeters || 10),
             dem_elevation_m: 2.6,
@@ -1117,7 +1321,14 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         candidates.push({
           id: `cpa:${callout.id}`,
           text: callout.text,
-          subtext: 'CPA / TCPA UYARI',
+          subtext:
+            (typeof document !== 'undefined' ? document.documentElement.lang : '').startsWith('en')
+              ? 'CPA / TCPA ALERT'
+              : (typeof document !== 'undefined' ? document.documentElement.lang : '').startsWith('el')
+                ? 'ΕΙΔΟΠΟΙΗΣΗ CPA / TCPA'
+                : (typeof document !== 'undefined' ? document.documentElement.lang : '').startsWith('fr')
+                  ? 'ALERTE CPA / TCPA'
+                  : 'CPA / TCPA UYARI',
           anchorX: pt.x,
           anchorY: pt.y,
           widthPx: 152,
@@ -1128,9 +1339,24 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       }
 
       // Priority 90: Active Origin & Destination Ports (Zoom-based Port Authority -> Coastal Facility -> Berth Pier)
+      const activeHtmlLang = (typeof document !== 'undefined' ? document.documentElement.lang : 'en').toLowerCase();
+      const roleOriginLabel = activeHtmlLang.startsWith('en')
+        ? 'ORIGIN'
+        : activeHtmlLang.startsWith('el')
+          ? 'ΑΦΕΤΗΡΙΑ'
+          : activeHtmlLang.startsWith('fr')
+            ? 'DÉPART'
+            : 'KALKIŞ';
+      const roleDestLabel = activeHtmlLang.startsWith('en')
+        ? 'DEST'
+        : activeHtmlLang.startsWith('el')
+          ? 'ΠΡΟΟΡΙΣΜΟΣ'
+          : activeHtmlLang.startsWith('fr')
+            ? 'ARRIVÉE'
+            : 'VARIŞ';
       for (const { port, role } of [
-        { port: curRoute.origin, role: 'KALKIŞ' },
-        { port: curRoute.destination, role: 'VARIŞ' },
+        { port: curRoute.origin, role: roleOriginLabel },
+        { port: curRoute.destination, role: roleDestLabel },
       ]) {
         if (!withinHorizonAndFrustum([port.lon, port.lat])) continue;
         const matchingNodes = visibleHierarchy.filter((n) => n.un_locode.startsWith(port.unlocode));
@@ -1199,6 +1425,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
 
       detectLocalPmtilesArchive().then((desc) => {
         if (disposed || mapRef.current !== map || !desc.available || !desc.pmtilesUrl) return;
+        setPmtilesReady(true);
         try {
           if (!map.getSource('caelus-pmtiles-basemap')) {
             map.addSource('caelus-pmtiles-basemap', {
@@ -1352,6 +1579,21 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     map.on('click', 'active-vessel-cursor-circle', handleVesselClick);
     map.on('click', 'active-vessel-atlas-symbol', handleVesselClick);
 
+    const handleLiveAisClick = (ev: maplibregl.MapLayerMouseEvent) => {
+      lastInteractionMsRef.current = performance.now();
+      const props = ev.features?.[0]?.properties;
+      const imo = String(props?.imo ?? '');
+      const mmsi = String(props?.mmsi ?? '');
+      const hit = liveAisVesselsRef.current.find(
+        (v) => (imo && v.imo === imo) || (mmsi && v.mmsi === mmsi)
+      );
+      if (hit) {
+        setSelectedAisVessel(hit);
+      }
+    };
+    map.on('click', 'live-ais-vessel-circle', handleLiveAisClick);
+    map.on('click', 'live-ais-vessel-symbol', handleLiveAisClick);
+
     map.on('click', 'active-sea-route-base', (ev) => {
       if (onUpdateViaPointsRef.current) {
         const clicked: [number, number] = [
@@ -1472,14 +1714,22 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
 
             ctx.fillStyle = '#0F172A';
             ctx.font = '700 11px "CAELUS Sans", sans-serif';
-            ctx.fillText('LEJANT / LEGEND', lgX + 12, lgY + 20);
+            ctx.fillText(locale === 'tr' ? 'LEJANT' : 'LEGEND', lgX + 12, lgY + 20);
 
-            const legendItems: Array<{ color: string; label: string }> = [
-              { color: '#0369A1', label: 'Aktif Deniz Rotası & Gemi' },
-              { color: '#047857', label: 'Emniyetli Koridor / Yeşil Liman' },
-              { color: '#B45309', label: 'UKC / Demirleme Dikkat Bölgesi' },
-              { color: '#B91C1C', label: 'Kısıtlı Bölge / CPA Uyarı Vektörü' },
-            ];
+            const legendItems: Array<{ color: string; label: string }> =
+              locale === 'tr'
+                ? [
+                    { color: '#0369A1', label: 'Aktif Deniz Rotası & Gemi' },
+                    { color: '#047857', label: 'Emniyetli Koridor / Yeşil Liman' },
+                    { color: '#B45309', label: 'UKC / Demirleme Dikkat Bölgesi' },
+                    { color: '#B91C1C', label: 'Kısıtlı Bölge / CPA Uyarı Vektörü' },
+                  ]
+                : [
+                    { color: '#0369A1', label: 'Active Sea Route & Vessel' },
+                    { color: '#047857', label: 'Safe Corridor / Green Port' },
+                    { color: '#B45309', label: 'UKC / Anchorage Caution Zone' },
+                    { color: '#B91C1C', label: 'Restricted Area / CPA Alert Vector' },
+                  ];
             legendItems.forEach((item, idx) => {
               const rowY = lgY + 38 + idx * 18;
               ctx.fillStyle = item.color;
@@ -1611,10 +1861,10 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
 
     const applyProjection = () => {
       try {
-        map.setProjection({ type: globeMode ? 'globe' : 'mercator' } as any);
+        map.setProjection({ type: effectiveGlobeMode ? 'globe' : 'mercator' } as any);
         const midIdx = Math.floor(routeRef.current.pathCoords.length / 2);
         const center = routeRef.current.pathCoords[midIdx] || [18.0, 26.0];
-        if (globeMode) {
+        if (effectiveGlobeMode) {
           map.easeTo({
             center,
             zoom: 1.55,
@@ -1646,7 +1896,147 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     } else {
       map.once('style.load', applyProjection);
     }
-  }, [globeMode, blueprintCadMode, styleReadyVersion]);
+  }, [effectiveGlobeMode, blueprintCadMode, styleReadyVersion]);
+
+  // MapLibre v5 Layer Mode Switcher (Vector PMTiles / Satellite Relief / ECDIS OpenSeaMap) + Strait TSS Toggle
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || (!styleReadyRef.current && !map.isStyleLoaded())) return;
+    try {
+      const seaColor =
+        baseLayerMode === 'satellite'
+          ? '#031324'
+          : baseLayerMode === 'ecdis_openseamap'
+            ? '#CBE3F4'
+            : ECDIS_BRIDGE_PALETTES[bridgeLighting].seaBg;
+      const landColor =
+        baseLayerMode === 'satellite'
+          ? '#1A2B1F'
+          : baseLayerMode === 'ecdis_openseamap'
+            ? '#EFE9CF'
+            : ECDIS_BRIDGE_PALETTES[bridgeLighting].landFill;
+      const coastColor =
+        baseLayerMode === 'satellite'
+          ? '#6EE7B7'
+          : baseLayerMode === 'ecdis_openseamap'
+            ? '#00205B'
+            : ECDIS_BRIDGE_PALETTES[bridgeLighting].coastLine;
+      if (map.getLayer('abyssal-sea-bg')) {
+        map.setPaintProperty('abyssal-sea-bg', 'background-color', seaColor);
+      }
+      if (map.getLayer('continental-land-fill')) {
+        map.setPaintProperty('continental-land-fill', 'fill-color', landColor);
+      }
+      if (map.getLayer('pmtiles-land-fill')) {
+        map.setPaintProperty('pmtiles-land-fill', 'fill-color', landColor);
+      }
+      if (map.getLayer('coastline-crisp')) {
+        map.setPaintProperty('coastline-crisp', 'line-color', coastColor);
+      }
+      if (map.getLayer('pmtiles-coastline-crisp')) {
+        map.setPaintProperty('pmtiles-coastline-crisp', 'line-color', coastColor);
+      }
+      if (map.getLayer('pmtiles-eca-fill')) {
+        map.setLayoutProperty(
+          'pmtiles-eca-fill',
+          'visibility',
+          baseLayerMode === 'ecdis_openseamap' || baseLayerMode === 'vector_pmtiles' ? 'visible' : 'none'
+        );
+      }
+      if (map.getLayer('strait-tss-corridors-line')) {
+        map.setLayoutProperty(
+          'strait-tss-corridors-line',
+          'visibility',
+          showTssCorridors ? 'visible' : 'none'
+        );
+      }
+      map.triggerRepaint();
+    } catch {
+      // style transitioning
+    }
+  }, [baseLayerMode, showTssCorridors, bridgeLighting, styleReadyVersion]);
+
+  // Synchronize Live AIS Vessel Markers & Heading Velocity Vectors on MapLibre v5
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || (!styleReadyRef.current && !map.isStyleLoaded())) return;
+    try {
+      const pointFeatures: GeoJSON.Feature<GeoJSON.Point>[] = liveAisVessels.map((v) => ({
+        type: 'Feature',
+        properties: {
+          id: v.id,
+          imo: v.imo,
+          mmsi: v.mmsi,
+          name: v.name,
+          sog_knots: v.sog_knots,
+          heading_deg: v.heading_deg,
+          source_mode: v.source_mode,
+        },
+        geometry: { type: 'Point', coordinates: [v.lon, v.lat] },
+      }));
+      const vectorFeatures: GeoJSON.Feature<GeoJSON.LineString>[] = liveAisVessels.map((v) => ({
+        type: 'Feature',
+        properties: { imo: v.imo, sog_knots: v.sog_knots },
+        geometry: {
+          type: 'LineString',
+          coordinates: [
+            [v.lon, v.lat],
+            computeSpeedVectorEndCoord(v.lon, v.lat, v.heading_deg, v.sog_knots),
+          ],
+        },
+      }));
+      (map.getSource('caelus-live-ais-vessels') as maplibregl.GeoJSONSource | undefined)?.setData({
+        type: 'FeatureCollection',
+        features: pointFeatures,
+      });
+      (map.getSource('caelus-live-ais-vectors') as maplibregl.GeoJSONSource | undefined)?.setData({
+        type: 'FeatureCollection',
+        features: vectorFeatures,
+      });
+      map.triggerRepaint();
+    } catch {
+      // source transitioning
+    }
+  }, [liveAisVessels, styleReadyVersion]);
+
+  const handleToggleProjection = () => {
+    const next = !effectiveGlobeMode;
+    setLocalGlobeOverride(next);
+    onToggleGlobeProjection?.(next);
+  };
+
+  const handleFlyToPreset = (presetId: MaritimeCameraPresetId) => {
+    const preset = MARITIME_CAMERA_PRESETS.find((p) => p.id === presetId);
+    const map = mapRef.current;
+    if (!preset || !map) return;
+    setActivePresetId(presetId);
+    if (preset.forceGlobe) {
+      setLocalGlobeOverride(true);
+      onToggleGlobeProjection?.(true);
+    } else if (effectiveGlobeMode) {
+      setLocalGlobeOverride(false);
+      onToggleGlobeProjection?.(false);
+    }
+    try {
+      map.easeTo({
+        center: preset.center,
+        zoom: preset.zoom,
+        pitch: blueprintCadMode ? 0 : preset.pitch,
+        bearing: blueprintCadMode ? 0 : preset.bearing,
+        duration: 650,
+      });
+    } catch {
+      // safe easeTo guard
+    }
+  };
+
+  const handleOpenSelectedImoInStudio = (imo: string) => {
+    if (onOpenImoInFleetStudio) {
+      onOpenImoInFleetStudio(imo);
+    } else if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('caelus:open-imo-fleet-studio', { detail: { imo } }));
+    }
+  };
 
   // Fit bounds when origin/destination changes in Mercator mode
   useEffect(() => {
@@ -1766,7 +2156,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           vessel.loaMeters || 120,
           vessel.beamMeters || 20,
           vessel.draftMeters || 5.4,
-          'YEDEK SİLUET'
+          'FALLBACK SILHOUETTE'
         );
       }
 
@@ -2402,7 +2792,12 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       <div
         ref={containerRef}
         data-testid="passage-map-canvas"
-        data-projection={globeMode ? 'globe' : 'mercator'}
+        data-projection={effectiveGlobeMode ? 'globe' : 'mercator'}
+        data-base-layer={baseLayerMode}
+        data-pmtiles-ready={pmtilesReady ? 'true' : 'false'}
+        data-tss-visible={showTssCorridors ? 'true' : 'false'}
+        data-ais-source={liveAisSourceMode}
+        data-ais-count={liveAisVessels.length}
         data-lod-tier={activeLodTier}
         data-semantic-tier={semanticTier}
         style={{
@@ -2411,6 +2806,252 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           position: 'relative',
         }}
       />
+
+      {/* MapLibre v5 Projection, Layers, Camera Presets & Live AIS Source Strip (0px v6 Geometry, Zero Overlap with Spatial Bar) */}
+      <div
+        data-testid="map-v5-controls-bar"
+        style={{
+          position: 'absolute',
+          top: '112px',
+          left: '14px',
+          zIndex: 20,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '4px',
+          maxWidth: 'min(640px, calc(100% - 456px))',
+          pointerEvents: 'auto',
+        }}
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '4px',
+            background: 'rgba(0, 0, 0, 0.90)',
+            border: '1px solid #222222',
+            padding: '4px 6px',
+            borderRadius: '0px',
+          }}
+        >
+          <button
+            type="button"
+            data-testid="map-projection-toggle-btn"
+            aria-pressed={effectiveGlobeMode}
+            onClick={handleToggleProjection}
+            style={{
+              background: effectiveGlobeMode ? '#FFFFFF' : '#00205B',
+              color: effectiveGlobeMode ? '#000000' : '#FFFFFF',
+              border: '1px solid #FFFFFF',
+              borderRadius: '0px',
+              padding: '3px 8px',
+              fontSize: '10.5px',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            {effectiveGlobeMode ? hudCopy.globeLabel : hudCopy.mercatorLabel}
+          </button>
+
+          {(
+            [
+              { id: 'vector_pmtiles' as const, label: hudCopy.layerVector, tid: 'map-layer-vector' },
+              { id: 'satellite' as const, label: hudCopy.layerSatellite, tid: 'map-layer-satellite' },
+              { id: 'ecdis_openseamap' as const, label: hudCopy.layerEcdis, tid: 'map-layer-ecdis' },
+            ] as const
+          ).map((layerBtn) => (
+            <button
+              key={layerBtn.id}
+              type="button"
+              data-testid={layerBtn.tid}
+              aria-pressed={baseLayerMode === layerBtn.id}
+              onClick={() => setBaseLayerMode(layerBtn.id)}
+              style={{
+                background: baseLayerMode === layerBtn.id ? '#FFFFFF' : '#0A0A0A',
+                color: baseLayerMode === layerBtn.id ? '#000000' : '#E2E8F0',
+                border: '1px solid #333333',
+                borderRadius: '0px',
+                padding: '3px 7px',
+                fontSize: '10px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              {layerBtn.label}
+            </button>
+          ))}
+
+          <button
+            type="button"
+            data-testid="map-layer-tss-toggle"
+            aria-pressed={showTssCorridors}
+            onClick={() => setShowTssCorridors((prev) => !prev)}
+            style={{
+              background: showTssCorridors ? '#00205B' : '#0A0A0A',
+              color: '#FFFFFF',
+              border: showTssCorridors ? '1px solid #38BDF8' : '1px solid #333333',
+              borderRadius: '0px',
+              padding: '3px 7px',
+              fontSize: '10px',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            {hudCopy.layerTss}
+          </button>
+
+          <span
+            data-testid="map-ais-source-badge"
+            className="caelus-mono-num"
+            style={{
+              marginLeft: '4px',
+              padding: '3px 7px',
+              background: '#050505',
+              border: '1px solid #2A2A2A',
+              color:
+                liveAisSourceMode === 'CANLI AIS' || liveAisSourceMode === 'LIVE AIS'
+                  ? '#4ADE80'
+                  : '#E2E8F0',
+              fontSize: '10px',
+              fontWeight: 700,
+            }}
+          >
+            {`${localizeFeedModeLabel(liveAisSourceMode, locale)} · ${liveAisVessels.length} ${hudCopy.aisTargetsLabel} · ${hudCopy.pmtilesActive}`}
+          </span>
+        </div>
+
+        {/* 6 Maritime Camera Presets */}
+        <div
+          data-testid="map-camera-presets-bar"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: '4px',
+            background: 'rgba(0, 0, 0, 0.86)',
+            border: '1px solid #222222',
+            padding: '3px 6px',
+            borderRadius: '0px',
+          }}
+        >
+          {MARITIME_CAMERA_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              data-testid={`map-preset-${preset.id}`}
+              aria-pressed={activePresetId === preset.id}
+              onClick={() => handleFlyToPreset(preset.id)}
+              style={{
+                background: activePresetId === preset.id ? '#FFFFFF' : 'transparent',
+                color: activePresetId === preset.id ? '#000000' : '#CBD5E1',
+                border: '1px solid #333333',
+                borderRadius: '0px',
+                padding: '2px 7px',
+                fontSize: '10px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              {preset.labels[locale] ?? preset.labels.en}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Live AIS Vessel Detail Slide-In Panel (0px v6 Geometry) */}
+      {selectedAisVessel && (
+        <aside
+          data-testid="map-ais-vessel-drawer"
+          style={{
+            position: 'absolute',
+            top: '62px',
+            right: '14px',
+            width: '300px',
+            zIndex: 14,
+            background: '#000000',
+            border: '1px solid #333333',
+            borderRadius: '0px',
+            padding: '12px',
+            color: '#FFFFFF',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '8px',
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+            <div style={{ fontSize: '13px', fontWeight: 700, letterSpacing: '0.02em' }}>
+              {selectedAisVessel.name}
+            </div>
+            <button
+              type="button"
+              onClick={() => setSelectedAisVessel(null)}
+              style={{
+                background: 'transparent',
+                color: '#FFFFFF',
+                border: '1px solid #444444',
+                borderRadius: '0px',
+                padding: '2px 6px',
+                fontSize: '10px',
+                cursor: 'pointer',
+              }}
+            >
+              {hudCopy.closeBtn}
+            </button>
+          </div>
+          <img
+            src={selectedAisVessel.photo_url || '/brand/caelus-logo.svg'}
+            alt={selectedAisVessel.name}
+            style={{
+              width: '100%',
+              height: '110px',
+              objectFit: 'contain',
+              background: '#0A0F18',
+              border: '1px solid #222222',
+            }}
+          />
+          <div className="caelus-mono-num" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', fontSize: '11px' }}>
+            <div>
+              <div style={{ fontSize: '9.5px', color: '#94A3B8' }}>{hudCopy.imoLabel}</div>
+              <div>{selectedAisVessel.imo}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: '9.5px', color: '#94A3B8' }}>{hudCopy.mmsiLabel}</div>
+              <div>{selectedAisVessel.mmsi}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: '9.5px', color: '#94A3B8' }}>{hudCopy.sogCogLabel}</div>
+              <div>{`${selectedAisVessel.sog_knots} kn / ${Math.round(selectedAisVessel.cog_deg)}°`}</div>
+            </div>
+            <div>
+              <div style={{ fontSize: '9.5px', color: '#94A3B8' }}>{hudCopy.destLabel}</div>
+              <div>{selectedAisVessel.destination}</div>
+            </div>
+          </div>
+          <div style={{ fontSize: '10.5px', color: '#E2E8F0', borderTop: '1px solid #222222', paddingTop: '6px' }}>
+            <div>{`${hudCopy.colregLabel}: ${selectedAisVessel.colreg_status}`}</div>
+            <div className="caelus-mono-num" style={{ fontSize: '9.5px', color: '#94A3B8', marginTop: '3px' }}>
+              {`${hudCopy.sourceLabel}: ${localizeFeedModeLabel(selectedAisVessel.source_mode, locale)} · ${liveAisFetchedAt ?? selectedAisVessel.fetched_at}`}
+            </div>
+          </div>
+          <button
+            type="button"
+            data-testid="map-ais-open-fleet-studio-btn"
+            onClick={() => handleOpenSelectedImoInStudio(selectedAisVessel.imo)}
+            style={{
+              background: '#FFFFFF',
+              color: '#000000',
+              border: '1px solid #FFFFFF',
+              borderRadius: '0px',
+              padding: '7px 10px',
+              fontSize: '11px',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            {`${hudCopy.openInFleetStudio} (${selectedAisVessel.imo})`}
+          </button>
+        </aside>
+      )}
 
       {/* Items 15, 16, 52: Collision-Free Swiss Cartography Labels & 1px Hairline Vector Leader Lines */}
       <svg
@@ -2496,7 +3137,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
                   : isVessel
                     ? '1px solid #38BDF8'
                     : '1px solid rgba(148, 179, 214, 0.24)',
-                borderRadius: '4px',
+                borderRadius: '0px',
                 padding: '2px 6px',
                 fontSize: '10px',
                 lineHeight: 1.25,

@@ -428,7 +428,7 @@ export async function applySignedCorporateCrdtDelta(
   const { identity } = await ensurePqcLedger();
   const verifyKey = remoteDsaPublicKey ?? identity.dsaPublicKey;
   if (!verifyDeltaPacket(packet, verifyKey)) {
-    throw new Error('ML-DSA-65 CRDT delta paket imzası geçersiz');
+    throw new Error('Invalid ML-DSA-65 CRDT delta packet signature');
   }
   return officeReplica.applyDelta(packet);
 }

@@ -259,6 +259,14 @@ export function createCarbonDaemonStore(
       // origin (e.g. Cloudflare Pages `app.caelusmaritime.dev` or preview `:4173`), check same-origin
       // `/api/health` first so a stopped local loopback daemon (:8787) never logs
       // `net::ERR_CONNECTION_REFUSED` to the browser console.
+      let prefetchedDaemonData:
+        | (Partial<DaemonHealthContract> & {
+            working_set_mib?: number;
+            private_bytes_mib?: number;
+            vault_head_blake3?: string;
+            crdt_root_blake3?: string;
+          })
+        | null = null;
       if (
         !forceDirectProbe &&
         isBrowserRuntime() &&
@@ -273,6 +281,12 @@ export function createCarbonDaemonStore(
             if (ct.includes("json")) {
               const edgeData = (await edgeRes.json()) as {
                 local_daemon_available?: boolean;
+                daemon_health?: Partial<DaemonHealthContract> & {
+                  working_set_mib?: number;
+                  private_bytes_mib?: number;
+                  vault_head_blake3?: string;
+                  crdt_root_blake3?: string;
+                };
                 runtime?: string;
               };
               if (edgeData.local_daemon_available === false) {
@@ -285,6 +299,9 @@ export function createCarbonDaemonStore(
                 setState({ ...FAIL_CLOSED_INITIAL, airgapStrict: state.airgapStrict });
                 return state;
               }
+              if (edgeData.local_daemon_available === true && edgeData.daemon_health) {
+                prefetchedDaemonData = edgeData.daemon_health;
+              }
             }
           }
         } catch {
@@ -292,15 +309,25 @@ export function createCarbonDaemonStore(
         }
       }
 
-      const res = await fetch(endpoint, { cache: "no-store", signal });
-      if (!res.ok) throw new Error(`HTTP_${res.status}`);
-      probeFailed = false;
-      const data = (await res.json()) as Partial<DaemonHealthContract> & {
+      let data: Partial<DaemonHealthContract> & {
         working_set_mib?: number;
         private_bytes_mib?: number;
         vault_head_blake3?: string;
         crdt_root_blake3?: string;
       };
+      if (prefetchedDaemonData) {
+        data = prefetchedDaemonData;
+      } else {
+        const res = await fetch(endpoint, { cache: "no-store", signal });
+        if (!res.ok) throw new Error(`HTTP_${res.status}`);
+        data = (await res.json()) as Partial<DaemonHealthContract> & {
+          working_set_mib?: number;
+          private_bytes_mib?: number;
+          vault_head_blake3?: string;
+          crdt_root_blake3?: string;
+        };
+      }
+      probeFailed = false;
       const verified =
         typeof data.verified_records === "number" && Number.isFinite(data.verified_records)
           ? data.verified_records
@@ -342,10 +369,15 @@ export function createCarbonDaemonStore(
         health: normalizedHealth,
       });
       if (normalizedHealth.status === "OK") {
-        void fetchSnapshot(signal);
-        if (activeSyncRefs > 0) {
-          ensureWsConnected();
-          ensureSseConnected();
+        // Only invoke bearer-protected daemon endpoints (/api/v1/snapshot, /api/stream, /api/sse)
+        // when a session token is configured or running in unit tests, preventing browser 401 console spam.
+        const hasSessionToken = Boolean(getDaemonBearerToken()) || !isBrowserRuntime();
+        if (hasSessionToken) {
+          void fetchSnapshot(signal);
+          if (activeSyncRefs > 0) {
+            ensureWsConnected();
+            ensureSseConnected();
+          }
         }
       }
     } catch {

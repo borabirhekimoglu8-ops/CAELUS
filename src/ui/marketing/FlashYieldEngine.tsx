@@ -1,25 +1,25 @@
 /**
- * CAELUS OS — Görev 24: Otomatik "Boş Koltuk Kurtarma" (`FlashYieldEngine.tsx`)
+ * CAELUS OS — Task 24: Automated Empty-Seat Recovery (`FlashYieldEngine.tsx`)
  *
- * Kalkışa 6–24 saat kala doluluk hedefin altında kalırsa taban marj kilidini
- * (değişken yolcu maliyeti + asgari net katkı marjı) ASLA bozmadan seçili B2B
- * acentelere ve VIP listeye anlık kontenjan teklifi + hazır WhatsApp/e-posta üretir.
+ * When load factor falls below target 6–24h prior to departure, generates closed-loop
+ * B2B/VIP recovery allotments and WhatsApp/email copy without ever breaching the margin floor.
  */
 
 import React, { useMemo, useState } from 'react';
 import { Lock, Send, ShieldCheck } from 'lucide-react';
-import { useI18n } from '../../i18n';
+import { getActiveLocale, pickLocaleText, useI18n } from '../../i18n';
+import type { ActiveLocaleCode } from '../../i18n/activeLocale';
 
 export interface FlashYieldInput {
   corridorLabel: string;
   departureTimeLabel: string;
-  hoursToDeparture: number; // 6..24 arası aktif pencere
+  hoursToDeparture: number; // active window 6..24
   vesselCapacitySeats: number;
   currentBookedSeats: number;
   targetLoadPct: number;
   rackFareEur: number;
-  variableCostPerPaxEur: number; // liman ayakbastı + kart/komisyon + ikram
-  minNetMarginPerPaxEur: number; // taban marj kilidi
+  variableCostPerPaxEur: number;
+  minNetMarginPerPaxEur: number; // hard margin floor lock
 }
 
 export interface FlashYieldOfferPlan {
@@ -38,7 +38,11 @@ export interface FlashYieldOfferPlan {
   emailOfferBody: string;
 }
 
-export function evaluateFlashYieldRecovery(input: FlashYieldInput): FlashYieldOfferPlan {
+export function evaluateFlashYieldRecovery(
+  input: FlashYieldInput,
+  locale?: ActiveLocaleCode
+): FlashYieldOfferPlan {
+  const loc = locale ?? getActiveLocale();
   const cap = Math.max(1, input.vesselCapacitySeats);
   const booked = Math.min(cap, Math.max(0, input.currentBookedSeats));
   const currentLoadPct = Number(((booked / cap) * 100).toFixed(1));
@@ -46,14 +50,12 @@ export function evaluateFlashYieldRecovery(input: FlashYieldInput): FlashYieldOf
   const gapPct = input.targetLoadPct - currentLoadPct;
   const emptySeatsAvailable = cap - booked;
 
-  // Kesin taban marj kilidi: asla altına inilmez
   const hardFloorFareEur = Number(
     (input.variableCostPerPaxEur + input.minNetMarginPerPaxEur).toFixed(2)
   );
 
   const triggered = inFlashWindow && gapPct > 0 && emptySeatsAvailable >= 10;
 
-  // Kalan süre ve doluluk açığına göre indirim, ancak hardFloorFareEur kilidinin üstünde
   const rawDiscountFactor =
     input.hoursToDeparture <= 10 ? 0.74 : input.hoursToDeparture <= 16 ? 0.79 : 0.84;
   const candidateFare = Math.round(input.rackFareEur * rawDiscountFactor);
@@ -72,17 +74,72 @@ export function evaluateFlashYieldRecovery(input: FlashYieldInput): FlashYieldOf
   );
 
   const whatsappOfferText = triggered
-    ? `ACİL B2B & VIP KONTENJAN (${input.corridorLabel} • ${input.departureTimeLabel}): ` +
-      `Kalkışa ${input.hoursToDeparture} saat kala ${recommendedFlashAllotmentSeats} koltuk özel kapalı devre tarife açıldı: ` +
-      `Net ${proposedFlashFareEur.toFixed(2)} €/kişi (Liste ${input.rackFareEur} € yerine). Geçerlilik: 4 saat.`
-    : `${input.corridorLabel} (${input.departureTimeLabel}) seferi hedefte (%${currentLoadPct}); son dakika indirim gerekmiyor.`;
+    ? pickLocaleText(
+        {
+          tr:
+            `ACİL B2B & VIP KONTENJAN (${input.corridorLabel} • ${input.departureTimeLabel}): ` +
+            `Kalkışa ${input.hoursToDeparture} saat kala ${recommendedFlashAllotmentSeats} koltuk özel kapalı devre tarife açıldı: ` +
+            `Net ${proposedFlashFareEur.toFixed(2)} €/kişi (Liste ${input.rackFareEur} € yerine). Geçerlilik: 4 saat.`,
+          en:
+            `FLASH B2B & VIP ALLOTMENT (${input.corridorLabel} • ${input.departureTimeLabel}): ` +
+            `${input.hoursToDeparture}h prior to departure, ${recommendedFlashAllotmentSeats} seats released under closed-loop tariff: ` +
+            `Net ${proposedFlashFareEur.toFixed(2)} €/pax (rack ${input.rackFareEur} €). Valid for 4 hours.`,
+          el:
+            `ΕΠΕΙΓΟΥΣΑ ΔΙΑΘΕΣΗ B2B & VIP (${input.corridorLabel} • ${input.departureTimeLabel}): ` +
+            `${input.hoursToDeparture} ώρες πριν την αναχώρηση, ${recommendedFlashAllotmentSeats} θέσεις σε κλειστό ναύλο: ` +
+            `Καθαρά ${proposedFlashFareEur.toFixed(2)} €/επιβ. (αντί ${input.rackFareEur} €). Ισχύς: 4 ώρες.`,
+          fr:
+            `ALLOTEMENT FLASH B2B & VIP (${input.corridorLabel} • ${input.departureTimeLabel}) : ` +
+            `À ${input.hoursToDeparture}h du départ, ${recommendedFlashAllotmentSeats} sièges ouverts en tarif fermé : ` +
+            `Net ${proposedFlashFareEur.toFixed(2)} €/pax (public ${input.rackFareEur} €). Validité : 4 heures.`,
+        },
+        loc
+      )
+    : pickLocaleText(
+        {
+          tr: `${input.corridorLabel} (${input.departureTimeLabel}) seferi hedefte (%${currentLoadPct}); son dakika indirim gerekmiyor.`,
+          en: `${input.corridorLabel} (${input.departureTimeLabel}) sailing is on target (${currentLoadPct}%); no last-minute discount required.`,
+          el: `Το δρομολόγιο ${input.corridorLabel} (${input.departureTimeLabel}) βρίσκεται στον στόχο (${currentLoadPct}%)· δεν απαιτείται έκπτωση.`,
+          fr: `La traversée ${input.corridorLabel} (${input.departureTimeLabel}) est dans la cible (${currentLoadPct}%) ; aucune remise requise.`,
+        },
+        loc
+      );
 
-  const emailOfferSubject = `Kapalı Devre B2B Son Dakika Kontenjanı — ${input.corridorLabel} (${input.departureTimeLabel})`;
-  const emailOfferBody =
-    `Sayın İş Ortağımız,\n\n${input.corridorLabel} hattındaki ${input.departureTimeLabel} seferimiz için kalkışa ${input.hoursToDeparture} saat kala ` +
-    `yalnız seçili B2B acente ve VIP listemize özel ${recommendedFlashAllotmentSeats} koltukluk kapalı devre kontenjan açılmıştır.\n` +
-    `- Özel Net Tarife: ${proposedFlashFareEur.toFixed(2)} € (Liste fiyatı: ${input.rackFareEur} €)\n` +
-    `- Hızlı teyit ve e-Manifesto yüklemesi için portal üzerinden rezervasyon yapabilirsiniz.\n\nSaygılarımızla,\nGelir Yönetimi Masası`;
+  const emailOfferSubject = pickLocaleText(
+    {
+      tr: `Kapalı Devre B2B Son Dakika Kontenjanı — ${input.corridorLabel} (${input.departureTimeLabel})`,
+      en: `Closed-Loop B2B Last-Minute Allotment — ${input.corridorLabel} (${input.departureTimeLabel})`,
+      el: `Κλειστή Διάθεση B2B Τελευταίας Στιγμής — ${input.corridorLabel} (${input.departureTimeLabel})`,
+      fr: `Allotement B2B dernière minute en circuit fermé — ${input.corridorLabel} (${input.departureTimeLabel})`,
+    },
+    loc
+  );
+
+  const emailOfferBody = pickLocaleText(
+    {
+      tr:
+        `Sayın İş Ortağımız,\n\n${input.corridorLabel} hattındaki ${input.departureTimeLabel} seferimiz için kalkışa ${input.hoursToDeparture} saat kala ` +
+        `yalnız seçili B2B acente ve VIP listemize özel ${recommendedFlashAllotmentSeats} koltukluk kapalı devre kontenjan açılmıştır.\n` +
+        `- Özel Net Tarife: ${proposedFlashFareEur.toFixed(2)} € (Liste fiyatı: ${input.rackFareEur} €)\n` +
+        `- Hızlı teyit ve e-Manifesto yüklemesi için portal üzerinden rezervasyon yapabilirsiniz.\n\nSaygılarımızla,\nGelir Yönetimi Masası`,
+      en:
+        `Dear Partner,\n\nWith ${input.hoursToDeparture} hours remaining before our ${input.departureTimeLabel} departure on ${input.corridorLabel}, ` +
+        `a closed-loop allotment of ${recommendedFlashAllotmentSeats} seats has been unlocked exclusively for selected B2B agencies and VIP accounts.\n` +
+        `- Exclusive Net Rate: ${proposedFlashFareEur.toFixed(2)} € (Rack fare: ${input.rackFareEur} €)\n` +
+        `- Book directly via the partner portal for instant confirmation and e-Manifest upload.\n\nBest regards,\nRevenue Management Desk`,
+      el:
+        `Αγαπητέ Συνεργάτη,\n\n${input.hoursToDeparture} ώρες πριν το δρομολόγιο ${input.departureTimeLabel} στη γραμμή ${input.corridorLabel}, ` +
+        `ανοίξαμε κλειστή διάθεση ${recommendedFlashAllotmentSeats} θέσεων αποκλειστικά για επιλεγμένα πρακτορεία B2B και VIP.\n` +
+        `- Ειδικός Καθαρός Ναύλος: ${proposedFlashFareEur.toFixed(2)} € (Τιμή καταλόγου: ${input.rackFareEur} €)\n` +
+        `- Κάντε κράτηση μέσω της πύλης για άμεση επιβεβαίωση και e-Manifest.\n\nΜε εκτίμηση,\nΤμήμα Διαχείρισης Εσόδων`,
+      fr:
+        `Cher partenaire,\n\nÀ ${input.hoursToDeparture} heures de notre départ ${input.departureTimeLabel} sur ${input.corridorLabel}, ` +
+        `un allotement fermé de ${recommendedFlashAllotmentSeats} sièges est ouvert exclusivement pour nos agences B2B et comptes VIP.\n` +
+        `- Tarif net dédié : ${proposedFlashFareEur.toFixed(2)} € (Tarif public : ${input.rackFareEur} €)\n` +
+        `- Réservez via le portail partenaire pour confirmation immédiate et dépôt e-Manifest.\n\nCordialement,\nDirection Revenue Management`,
+    },
+    loc
+  );
 
   return {
     inFlashWindow,
@@ -102,7 +159,7 @@ export function evaluateFlashYieldRecovery(input: FlashYieldInput): FlashYieldOf
 }
 
 export const FlashYieldEngine: React.FC = () => {
-  const { t } = useI18n();
+  const { t, locale, intlLocale } = useI18n();
   const [hoursLeft, setHoursLeft] = useState(12);
   const [bookedSeats, setBookedSeats] = useState(205);
   const [rackFare, setRackFare] = useState(38);
@@ -111,18 +168,37 @@ export const FlashYieldEngine: React.FC = () => {
 
   const plan = useMemo(
     () =>
-      evaluateFlashYieldRecovery({
-        corridorLabel: 'Sığacık (TRSEF) – Samos (GRSMI)',
-        departureTimeLabel: 'Yarın 08:00',
-        hoursToDeparture: hoursLeft,
-        vesselCapacitySeats: 449,
-        currentBookedSeats: bookedSeats,
-        targetLoadPct: 68,
-        rackFareEur: rackFare,
-        variableCostPerPaxEur: 9.5,
-        minNetMarginPerPaxEur: minMargin,
-      }),
-    [hoursLeft, bookedSeats, rackFare, minMargin]
+      evaluateFlashYieldRecovery(
+        {
+          corridorLabel: pickLocaleText(
+            {
+              tr: 'Sığacık (TRSEF) – Samos (GRSMI)',
+              en: 'Sigacik (TRSEF) – Samos (GRSMI)',
+              el: 'Sigacik (TRSEF) – Samos (GRSMI)',
+              fr: 'Sigacik (TRSEF) – Samos (GRSMI)',
+            },
+            locale
+          ),
+          departureTimeLabel: pickLocaleText(
+            {
+              tr: 'Yarın 08:00',
+              en: 'Tomorrow 08:00',
+              el: 'Αύριο 08:00',
+              fr: 'Demain 08:00',
+            },
+            locale
+          ),
+          hoursToDeparture: hoursLeft,
+          vesselCapacitySeats: 449,
+          currentBookedSeats: bookedSeats,
+          targetLoadPct: 68,
+          rackFareEur: rackFare,
+          variableCostPerPaxEur: 9.5,
+          minNetMarginPerPaxEur: minMargin,
+        },
+        locale
+      ),
+    [hoursLeft, bookedSeats, rackFare, minMargin, locale]
   );
 
   return (
@@ -209,9 +285,19 @@ export const FlashYieldEngine: React.FC = () => {
         <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '10px', borderRadius: '7px', borderTop: '3px solid #34D399' }}>
           <div style={{ fontSize: '11px', color: '#94A3B8' }}>{t('ui.recoverableRevenue')}</div>
           <div style={{ fontSize: '19px', fontWeight: 700, color: '#34D399', marginTop: '3px' }}>
-            +{plan.expectedRecoveredRevenueEur.toLocaleString('tr-TR')} €
+            +{plan.expectedRecoveredRevenueEur.toLocaleString(intlLocale)} €
           </div>
-          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>{plan.triggered ? 'Kurtarma Penceresi Aktif' : 'Tetiklenmedi'}</div>
+          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>
+            {plan.triggered
+              ? pickLocaleText(
+                  { tr: 'Kurtarma Penceresi Aktif', en: 'Recovery Window Active', el: 'Παράθυρο Ανάκτησης Ενεργό', fr: 'Fenêtre de récupération active' },
+                  locale
+                )
+              : pickLocaleText(
+                  { tr: 'Tetiklenmedi', en: 'Not Triggered', el: 'Μη Ενεργοποιημένο', fr: 'Non déclenché' },
+                  locale
+                )}
+          </div>
         </div>
       </div>
 
@@ -223,7 +309,19 @@ export const FlashYieldEngine: React.FC = () => {
           type="button"
           data-testid="flash-dispatch-btn"
           disabled={!plan.triggered}
-          onClick={() => setSentNotice('B2B & VIP kapalı devre teklif metni gönderime hazırlandı.')}
+          onClick={() =>
+            setSentNotice(
+              pickLocaleText(
+                {
+                  tr: 'B2B & VIP kapalı devre teklif metni gönderime hazırlandı.',
+                  en: 'Closed-loop B2B & VIP recovery offer prepared for dispatch.',
+                  el: 'Η κλειστή προσφορά B2B & VIP ετοιμάστηκε για αποστολή.',
+                  fr: 'L’offre fermée B2B & VIP est prête pour diffusion.',
+                },
+                locale
+              )
+            )
+          }
           style={{
             display: 'inline-flex',
             alignItems: 'center',

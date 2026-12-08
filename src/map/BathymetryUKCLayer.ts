@@ -1,6 +1,7 @@
 import { PathLayer, PolygonLayer } from './mapLayerDescriptor';
 import type { BathymetrySample } from '../contracts';
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 export interface BathymetryUkcAudit {
   samples: BathymetrySample[];
@@ -73,10 +74,19 @@ export function evaluateBathymetryUkcCrossSection(params: {
 
   const summaryTr =
     overallStatus === 'critical'
-      ? `Sığ Su Uyarısı: En düşük omurga altı açıklık ${cleanMinUkc} m (asgari sınır ${requiredMinUkcMeters} m). Hız düşürme veya gelgit penceresi gerekli.`
+      ? pickLocaleText({
+          tr: `Sığ Su Uyarısı: En düşük omurga altı açıklık ${cleanMinUkc} m (asgari sınır ${requiredMinUkcMeters} m). Hız düşürme veya gelgit penceresi gerekli.`,
+          en: `Shallow Water Warning: Minimum under-keel clearance ${cleanMinUkc} m (required minimum ${requiredMinUkcMeters} m). Speed reduction or tidal window required.`,
+        })
       : overallStatus === 'caution'
-        ? `Yaklaşma kanalında dikkatli seyir: En düşük omurga altı açıklık ${cleanMinUkc} m (dinamik çökme ${maxSquatMeters} m).`
-        : `Omurga altı emniyeti tam: En düşük net açıklık ${cleanMinUkc} m.`;
+        ? pickLocaleText({
+            tr: `Yaklaşma kanalında dikkatli seyir: En düşük omurga altı açıklık ${cleanMinUkc} m (dinamik çökme ${maxSquatMeters} m).`,
+            en: `Approach channel caution: Minimum under-keel clearance ${cleanMinUkc} m (dynamic squat ${maxSquatMeters} m).`,
+          })
+        : pickLocaleText({
+            tr: `Omurga altı emniyeti tam: En düşük net açıklık ${cleanMinUkc} m.`,
+            en: `Under-keel clearance fully compliant: Minimum net clearance ${cleanMinUkc} m.`,
+          });
 
   return {
     samples,

@@ -157,7 +157,7 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
   onResultReady,
 }) => {
   const { locale } = useI18n();
-  const ui = CORR_UI[locale] ?? CORR_UI.tr;
+  const ui = CORR_UI[locale] ?? CORR_UI.en;
   const [rawEmail, setRawEmail] = useState('');
   const [copied, setCopied] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
@@ -166,7 +166,10 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
   const vesselLabel = vessel ? `${vessel.name} (IMO ${vessel.imo})` : undefined;
   const corridorLabel = `${route.origin.name} (${route.origin.unlocode}) – ${route.destination.name} (${route.destination.unlocode})`;
 
-  const runAnalysis = async (text: string, filename = 'yapıştırılan-yazışma.eml') => {
+  const runAnalysis = async (
+    text: string,
+    filename = locale === 'tr' ? 'yapıştırılan-yazışma.eml' : 'pasted-correspondence.eml'
+  ) => {
     if (!text.trim()) return;
     setAnalyzing(true);
     try {
@@ -480,7 +483,7 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
                   key={act.id}
                   style={{
                     background: 'rgba(11, 20, 38, 0.84)',
-                    borderLeft: `3px solid ${act.priority === 'Kritik' ? '#F87171' : '#38BDF8'}`,
+                    borderLeft: `3px solid ${act.priority === 'Kritik' || act.priority === 'Critical' ? '#F87171' : '#38BDF8'}`,
                     borderRadius: '7px',
                     padding: '8px 10px',
                     fontSize: '11px',

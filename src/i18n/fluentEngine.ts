@@ -50,7 +50,7 @@ const FLUENT_BUNDLES: Record<Bcp47Locale, FluentBundle> = {
 
 export function normalizeBcp47Locale(locale: ShortLocale | Bcp47Locale): Bcp47Locale {
   if (locale in FLUENT_BUNDLES) return locale as Bcp47Locale;
-  return SHORT_TO_BCP47[locale as ShortLocale] ?? 'tr-TR';
+  return SHORT_TO_BCP47[locale as ShortLocale] ?? 'en-US';
 }
 
 export function getFluentBundle(locale: ShortLocale | Bcp47Locale): FluentBundle {

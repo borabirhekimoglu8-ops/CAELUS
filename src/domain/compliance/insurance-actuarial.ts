@@ -11,6 +11,8 @@
  * dönük test (backtest) gerektirir. Uç nokta: POST /api/insurance/score (vite yerel köprüsü).
  */
 
+import { pickLocaleText } from '../../i18n/activeLocale';
+
 export const INSURANCE_MODEL_VERSION = 'caelus-uw-scorecard-2.0.0';
 
 export type VesselClass = 'passenger' | 'ro_pax' | 'hsc' | 'tanker' | 'bulk' | 'container' | 'general' | 'other';
@@ -63,7 +65,17 @@ export interface SubScore {
   factors: FactorContribution[];
 }
 
-export type UnderwritingTier = 'Tercihli' | 'Standart' | 'Yüklemeli' | 'Yüksek Risk – Referans' | 'Reddet';
+export type UnderwritingTier =
+  | 'Preferred'
+  | 'Standard'
+  | 'Rated'
+  | 'High Risk – Refer'
+  | 'Decline'
+  | 'Tercihli'
+  | 'Standart'
+  | 'Yüklemeli'
+  | 'Yüksek Risk – Referans'
+  | 'Reddet';
 
 export interface InsuranceScoreResult {
   modelVersion: string;
@@ -102,11 +114,11 @@ const HULL_KINDS: CasualtyKind[] = ['collision', 'grounding', 'fire', 'machinery
 const clamp01 = (x: number) => Math.min(1, Math.max(0, x));
 
 function tierOf(score: number): UnderwritingTier {
-  if (score < 200) return 'Tercihli';
-  if (score < 400) return 'Standart';
-  if (score < 600) return 'Yüklemeli';
-  if (score < 800) return 'Yüksek Risk – Referans';
-  return 'Reddet';
+  if (score < 200) return pickLocaleText({ tr: 'Tercihli', en: 'Preferred' });
+  if (score < 400) return pickLocaleText({ tr: 'Standart', en: 'Standard' });
+  if (score < 600) return pickLocaleText({ tr: 'Yüklemeli', en: 'Rated' });
+  if (score < 800) return pickLocaleText({ tr: 'Yüksek Risk – Referans', en: 'High Risk – Refer' });
+  return pickLocaleText({ tr: 'Reddet', en: 'Decline' });
 }
 
 /** FNV-1a 32 bit — denetim izi için girdi parmak izi (kriptografik değildir). */
@@ -137,20 +149,92 @@ export function scoreInsuranceRisk(input: InsuranceRiskInput): InsuranceScoreRes
   const casualtyFrac = (kinds: CasualtyKind[]) => clamp01(h.casualties5y.filter((x) => kinds.includes(x.kind)).reduce((s, x) => s + SEV_W[x.severity], 0));
 
   const fractions: Record<string, { pi: number; hull: number; labelTr: string; inputTr: string }> = {
-    age: { pi: clamp01((age - 5) / 25), hull: clamp01((age - 5) / 25), labelTr: 'Gemi yaşı', inputTr: `${age} yaş` },
-    flag: { pi: { white: 0, grey: 0.5, black: 1, unknown: 0.6 }[v.flagPerformance], hull: { white: 0, grey: 0.5, black: 1, unknown: 0.6 }[v.flagPerformance], labelTr: 'Bayrak performansı (Paris MoU)', inputTr: v.flagPerformance },
-    class: { pi: v.classSocietyIacsMember ? 0 : 1, hull: v.classSocietyIacsMember ? 0 : 1, labelTr: 'Klas kuruluşu', inputTr: v.classSocietyIacsMember ? 'IACS üyesi' : 'IACS dışı' },
-    psc_detention: { pi: detRate === null ? 0.5 : clamp01(detRate / 0.15), hull: detRate === null ? 0.5 : clamp01(detRate / 0.15), labelTr: 'PSC tutulma oranı (36 ay)', inputTr: detRate === null ? 'denetim kaydı yok' : `${(detRate * 100).toFixed(1)} %` },
-    psc_deficiency: { pi: defPer === null ? 0.5 : clamp01(defPer / 8), hull: defPer === null ? 0.5 : clamp01(defPer / 8), labelTr: 'Denetim başına eksiklik', inputTr: defPer === null ? 'denetim kaydı yok' : defPer.toFixed(2) },
-    casualty: { pi: casualtyFrac(PI_KINDS), hull: casualtyFrac(HULL_KINDS), labelTr: 'Kaza geçmişi (5 yıl)', inputTr: `${h.casualties5y.length} olay` },
-    trading_area: { pi: { sheltered: 0, coastal: 0.25, regional: 0.5, ocean: 0.75 }[o.tradingArea], hull: { sheltered: 0, coastal: 0.25, regional: 0.5, ocean: 0.75 }[o.tradingArea], labelTr: 'Seyir bölgesi', inputTr: o.tradingArea },
-    war_risk: { pi: o.warRiskAreaExposure ? 1 : 0, hull: o.warRiskAreaExposure ? 1 : 0, labelTr: 'Savaş riski bölgesi', inputTr: o.warRiskAreaExposure ? 'var' : 'yok' },
-    crew_stcw: { pi: clamp01((100 - o.crewStcwCompliancePct) / 20), hull: clamp01((100 - o.crewStcwCompliancePct) / 20), labelTr: 'Mürettebat STCW uyumu', inputTr: `${o.crewStcwCompliancePct} %` },
-    ism: { pi: clamp01(o.ismMajorNonConformities12m / 3), hull: clamp01(o.ismMajorNonConformities12m / 3), labelTr: 'ISM majör uygunsuzluk (12 ay)', inputTr: String(o.ismMajorNonConformities12m) },
-    sanctions: { pi: c.sanctionsVerdict === 'REVIEW' ? 1 : c.sanctionsVerdict === 'LOCKED' ? 1 : 0, hull: c.sanctionsVerdict === 'REVIEW' || c.sanctionsVerdict === 'LOCKED' ? 1 : 0, labelTr: 'Yaptırım taraması', inputTr: c.sanctionsVerdict ?? 'taranmadı' },
-    dark_fleet: { pi: clamp01((c.darkFleetScore ?? 0) / 100), hull: clamp01((c.darkFleetScore ?? 0) / 100), labelTr: 'Gölge filo skoru', inputTr: String(c.darkFleetScore ?? 0) },
-    ais_spoofing: { pi: clamp01((c.aisSpoofingRiskScore ?? 0) / 100), hull: clamp01((c.aisSpoofingRiskScore ?? 0) / 100), labelTr: 'AIS spoofing skoru', inputTr: String(c.aisSpoofingRiskScore ?? 0) },
-    cii: { pi: { A: 0, B: 0.1, C: 0.3, D: 0.6, E: 1 }[c.ciiRating ?? 'C'], hull: { A: 0, B: 0.1, C: 0.3, D: 0.6, E: 1 }[c.ciiRating ?? 'C'], labelTr: 'CII derecesi', inputTr: c.ciiRating ?? 'bilinmiyor (C varsayıldı)' },
+    age: {
+      pi: clamp01((age - 5) / 25),
+      hull: clamp01((age - 5) / 25),
+      labelTr: pickLocaleText({ tr: 'Gemi yaşı', en: 'Vessel age' }),
+      inputTr: pickLocaleText({ tr: `${age} yaş`, en: `${age} yr` }),
+    },
+    flag: {
+      pi: { white: 0, grey: 0.5, black: 1, unknown: 0.6 }[v.flagPerformance],
+      hull: { white: 0, grey: 0.5, black: 1, unknown: 0.6 }[v.flagPerformance],
+      labelTr: pickLocaleText({ tr: 'Bayrak performansı (Paris MoU)', en: 'Flag performance (Paris MoU)' }),
+      inputTr: v.flagPerformance,
+    },
+    class: {
+      pi: v.classSocietyIacsMember ? 0 : 1,
+      hull: v.classSocietyIacsMember ? 0 : 1,
+      labelTr: pickLocaleText({ tr: 'Klas kuruluşu', en: 'Classification society' }),
+      inputTr: v.classSocietyIacsMember
+        ? pickLocaleText({ tr: 'IACS üyesi', en: 'IACS member' })
+        : pickLocaleText({ tr: 'IACS dışı', en: 'Non-IACS' }),
+    },
+    psc_detention: {
+      pi: detRate === null ? 0.5 : clamp01(detRate / 0.15),
+      hull: detRate === null ? 0.5 : clamp01(detRate / 0.15),
+      labelTr: pickLocaleText({ tr: 'PSC tutulma oranı (36 ay)', en: 'PSC detention rate (36m)' }),
+      inputTr: detRate === null ? pickLocaleText({ tr: 'denetim kaydı yok', en: 'no inspection record' }) : `${(detRate * 100).toFixed(1)} %`,
+    },
+    psc_deficiency: {
+      pi: defPer === null ? 0.5 : clamp01(defPer / 8),
+      hull: defPer === null ? 0.5 : clamp01(defPer / 8),
+      labelTr: pickLocaleText({ tr: 'Denetim başına eksiklik', en: 'Deficiencies per inspection' }),
+      inputTr: defPer === null ? pickLocaleText({ tr: 'denetim kaydı yok', en: 'no inspection record' }) : defPer.toFixed(2),
+    },
+    casualty: {
+      pi: casualtyFrac(PI_KINDS),
+      hull: casualtyFrac(HULL_KINDS),
+      labelTr: pickLocaleText({ tr: 'Kaza geçmişi (5 yıl)', en: 'Casualty history (5y)' }),
+      inputTr: pickLocaleText({ tr: `${h.casualties5y.length} olay`, en: `${h.casualties5y.length} event(s)` }),
+    },
+    trading_area: {
+      pi: { sheltered: 0, coastal: 0.25, regional: 0.5, ocean: 0.75 }[o.tradingArea],
+      hull: { sheltered: 0, coastal: 0.25, regional: 0.5, ocean: 0.75 }[o.tradingArea],
+      labelTr: pickLocaleText({ tr: 'Seyir bölgesi', en: 'Trading area' }),
+      inputTr: o.tradingArea,
+    },
+    war_risk: {
+      pi: o.warRiskAreaExposure ? 1 : 0,
+      hull: o.warRiskAreaExposure ? 1 : 0,
+      labelTr: pickLocaleText({ tr: 'Savaş riski bölgesi', en: 'War-risk area exposure' }),
+      inputTr: o.warRiskAreaExposure ? pickLocaleText({ tr: 'var', en: 'yes' }) : pickLocaleText({ tr: 'yok', en: 'no' }),
+    },
+    crew_stcw: {
+      pi: clamp01((100 - o.crewStcwCompliancePct) / 20),
+      hull: clamp01((100 - o.crewStcwCompliancePct) / 20),
+      labelTr: pickLocaleText({ tr: 'Mürettebat STCW uyumu', en: 'Crew STCW compliance' }),
+      inputTr: `${o.crewStcwCompliancePct} %`,
+    },
+    ism: {
+      pi: clamp01(o.ismMajorNonConformities12m / 3),
+      hull: clamp01(o.ismMajorNonConformities12m / 3),
+      labelTr: pickLocaleText({ tr: 'ISM majör uygunsuzluk (12 ay)', en: 'ISM major non-conformities (12m)' }),
+      inputTr: String(o.ismMajorNonConformities12m),
+    },
+    sanctions: {
+      pi: c.sanctionsVerdict === 'REVIEW' ? 1 : c.sanctionsVerdict === 'LOCKED' ? 1 : 0,
+      hull: c.sanctionsVerdict === 'REVIEW' || c.sanctionsVerdict === 'LOCKED' ? 1 : 0,
+      labelTr: pickLocaleText({ tr: 'Yaptırım taraması', en: 'Sanctions screening' }),
+      inputTr: c.sanctionsVerdict ?? pickLocaleText({ tr: 'taranmadı', en: 'not screened' }),
+    },
+    dark_fleet: {
+      pi: clamp01((c.darkFleetScore ?? 0) / 100),
+      hull: clamp01((c.darkFleetScore ?? 0) / 100),
+      labelTr: pickLocaleText({ tr: 'Gölge filo skoru', en: 'Dark-fleet score' }),
+      inputTr: String(c.darkFleetScore ?? 0),
+    },
+    ais_spoofing: {
+      pi: clamp01((c.aisSpoofingRiskScore ?? 0) / 100),
+      hull: clamp01((c.aisSpoofingRiskScore ?? 0) / 100),
+      labelTr: pickLocaleText({ tr: 'AIS spoofing skoru', en: 'AIS spoofing score' }),
+      inputTr: String(c.aisSpoofingRiskScore ?? 0),
+    },
+    cii: {
+      pi: { A: 0, B: 0.1, C: 0.3, D: 0.6, E: 1 }[c.ciiRating ?? 'C'],
+      hull: { A: 0, B: 0.1, C: 0.3, D: 0.6, E: 1 }[c.ciiRating ?? 'C'],
+      labelTr: pickLocaleText({ tr: 'CII derecesi', en: 'CII rating' }),
+      inputTr: c.ciiRating ?? pickLocaleText({ tr: 'bilinmiyor (C varsayıldı)', en: 'unknown (assumed C)' }),
+    },
   };
 
   const build = (col: 0 | 1): SubScore => {
@@ -177,8 +261,20 @@ export function scoreInsuranceRisk(input: InsuranceRiskInput): InsuranceScoreRes
     }, [])
     .sort((a, b) => b.points - a.points)
     .slice(0, 3)
-    .map((f) => `${f.labelTr}: ${f.inputTr} (+${Math.round(f.points / 2)} bileşik puan)`);
-  if (declined) drivers.unshift('Yaptırım kilidi (LOCKED) — teminat verilemez.');
+    .map((f) =>
+      pickLocaleText({
+        tr: `${f.labelTr}: ${f.inputTr} (+${Math.round(f.points / 2)} bileşik puan)`,
+        en: `${f.labelTr}: ${f.inputTr} (+${Math.round(f.points / 2)} composite pts)`,
+      })
+    );
+  if (declined) {
+    drivers.unshift(
+      pickLocaleText({
+        tr: 'Yaptırım kilidi (LOCKED) — teminat verilemez.',
+        en: 'Sanctions lock (LOCKED) — uninsurable.',
+      })
+    );
+  }
 
   return {
     modelVersion: INSURANCE_MODEL_VERSION,
@@ -189,7 +285,10 @@ export function scoreInsuranceRisk(input: InsuranceRiskInput): InsuranceScoreRes
     topDriversTr: drivers,
     declined,
     inputFingerprint: fnv1a(canonicalJson(input)),
-    disclaimerTr: "Gösterge niteliğinde underwriting ön-eleme skoru; Lloyd's onaylı/sertifikalı değildir, prim teklifi değildir.",
+    disclaimerTr: pickLocaleText({
+      tr: "Gösterge niteliğinde underwriting ön-eleme skoru; Lloyd's onaylı/sertifikalı değildir, prim teklifi değildir.",
+      en: "Indicative underwriting pre-screening score; not endorsed or certified by Lloyd's and not a premium quotation.",
+    }),
   };
 }
 
@@ -198,42 +297,55 @@ export function scoreInsuranceRisk(input: InsuranceRiskInput): InsuranceScoreRes
 export function validateInsuranceInput(body: unknown): { ok: true; value: InsuranceRiskInput } | { ok: false; errors: string[] } {
   const e: string[] = [];
   const b = body as any;
-  if (!b || typeof b !== 'object') return { ok: false, errors: ['Gövde JSON nesnesi olmalı'] };
+  if (!b || typeof b !== 'object') {
+    return {
+      ok: false,
+      errors: [pickLocaleText({ tr: 'Gövde JSON nesnesi olmalı', en: 'Body must be a JSON object' })],
+    };
+  }
   const num = (path: string, v: any, lo = -Infinity, hi = Infinity) => {
-    if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi) e.push(`${path} ${lo}..${hi} aralığında sayı olmalı`);
+    if (typeof v !== 'number' || !Number.isFinite(v) || v < lo || v > hi) {
+      e.push(pickLocaleText({ tr: `${path} ${lo}..${hi} aralığında sayı olmalı`, en: `${path} must be a number in range ${lo}..${hi}` }));
+    }
   };
   const oneOf = (path: string, v: any, opts: readonly string[]) => {
-    if (!opts.includes(v)) e.push(`${path} şunlardan biri olmalı: ${opts.join(', ')}`);
+    if (!opts.includes(v)) {
+      e.push(pickLocaleText({ tr: `${path} şunlardan biri olmalı: ${opts.join(', ')}`, en: `${path} must be one of: ${opts.join(', ')}` }));
+    }
   };
   num('asOfYear', b.asOfYear, 1950, 2100);
-  if (!b.vessel || typeof b.vessel !== 'object') e.push('vessel gerekli');
+  if (!b.vessel || typeof b.vessel !== 'object') e.push(pickLocaleText({ tr: 'vessel gerekli', en: 'vessel is required' }));
   else {
-    if (typeof b.vessel.name !== 'string' || !b.vessel.name.trim()) e.push('vessel.name gerekli');
+    if (typeof b.vessel.name !== 'string' || !b.vessel.name.trim()) e.push(pickLocaleText({ tr: 'vessel.name gerekli', en: 'vessel.name is required' }));
     oneOf('vessel.type', b.vessel.type, ['passenger', 'ro_pax', 'hsc', 'tanker', 'bulk', 'container', 'general', 'other']);
     num('vessel.yearBuilt', b.vessel.yearBuilt, 1900, 2100);
     num('vessel.grossTonnage', b.vessel.grossTonnage, 1);
-    if (typeof b.vessel.classSocietyIacsMember !== 'boolean') e.push('vessel.classSocietyIacsMember boolean olmalı');
+    if (typeof b.vessel.classSocietyIacsMember !== 'boolean') {
+      e.push(pickLocaleText({ tr: 'vessel.classSocietyIacsMember boolean olmalı', en: 'vessel.classSocietyIacsMember must be a boolean' }));
+    }
     oneOf('vessel.flagPerformance', b.vessel.flagPerformance, ['white', 'grey', 'black', 'unknown']);
   }
-  if (!b.history || typeof b.history !== 'object') e.push('history gerekli');
+  if (!b.history || typeof b.history !== 'object') e.push(pickLocaleText({ tr: 'history gerekli', en: 'history is required' }));
   else {
     num('history.pscInspections36m', b.history.pscInspections36m, 0);
     num('history.pscDetentions36m', b.history.pscDetentions36m, 0);
     num('history.pscDeficiencies36m', b.history.pscDeficiencies36m, 0);
-    if (!Array.isArray(b.history.casualties5y)) e.push('history.casualties5y dizi olmalı');
+    if (!Array.isArray(b.history.casualties5y)) e.push(pickLocaleText({ tr: 'history.casualties5y dizi olmalı', en: 'history.casualties5y must be an array' }));
     else
       b.history.casualties5y.forEach((x: any, i: number) => {
         oneOf(`history.casualties5y[${i}].kind`, x?.kind, ['collision', 'grounding', 'fire', 'machinery', 'pollution', 'personal_injury', 'cargo']);
         oneOf(`history.casualties5y[${i}].severity`, x?.severity, ['minor', 'serious', 'very_serious']);
       });
     if (typeof b.history.pscDetentions36m === 'number' && typeof b.history.pscInspections36m === 'number' && b.history.pscDetentions36m > b.history.pscInspections36m) {
-      e.push('history.pscDetentions36m denetim sayısını aşamaz');
+      e.push(pickLocaleText({ tr: 'history.pscDetentions36m denetim sayısını aşamaz', en: 'history.pscDetentions36m cannot exceed inspection count' }));
     }
   }
-  if (!b.operations || typeof b.operations !== 'object') e.push('operations gerekli');
+  if (!b.operations || typeof b.operations !== 'object') e.push(pickLocaleText({ tr: 'operations gerekli', en: 'operations is required' }));
   else {
     oneOf('operations.tradingArea', b.operations.tradingArea, ['sheltered', 'coastal', 'regional', 'ocean']);
-    if (typeof b.operations.warRiskAreaExposure !== 'boolean') e.push('operations.warRiskAreaExposure boolean olmalı');
+    if (typeof b.operations.warRiskAreaExposure !== 'boolean') {
+      e.push(pickLocaleText({ tr: 'operations.warRiskAreaExposure boolean olmalı', en: 'operations.warRiskAreaExposure must be a boolean' }));
+    }
     num('operations.crewStcwCompliancePct', b.operations.crewStcwCompliancePct, 0, 100);
     num('operations.ismMajorNonConformities12m', b.operations.ismMajorNonConformities12m, 0);
   }
@@ -249,13 +361,17 @@ export function validateInsuranceInput(body: unknown): { ok: true; value: Insura
 
 /** Çerçeveden bağımsız HTTP işleyici — vite köprüsü ve testler aynı yolu kullanır. */
 export function handleInsuranceScoreRequest(method: string, rawBody: string): { status: number; body: Record<string, unknown> } {
-  if (method !== 'POST') return { status: 405, body: { ok: false, error: 'Yalnız POST desteklenir' } };
-  if (rawBody.length > 64 * 1024) return { status: 413, body: { ok: false, error: 'Gövde 64 KB sınırını aşıyor' } };
+  if (method !== 'POST') {
+    return { status: 405, body: { ok: false, error: pickLocaleText({ tr: 'Yalnız POST desteklenir', en: 'Only POST is supported' }) } };
+  }
+  if (rawBody.length > 64 * 1024) {
+    return { status: 413, body: { ok: false, error: pickLocaleText({ tr: 'Gövde 64 KB sınırını aşıyor', en: 'Body exceeds 64 KB limit' }) } };
+  }
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawBody);
   } catch {
-    return { status: 400, body: { ok: false, error: 'Geçersiz JSON' } };
+    return { status: 400, body: { ok: false, error: pickLocaleText({ tr: 'Geçersiz JSON', en: 'Invalid JSON' }) } };
   }
   const v = validateInsuranceInput(parsed);
   if (!v.ok) return { status: 400, body: { ok: false, errors: v.errors } };

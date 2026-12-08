@@ -1,21 +1,22 @@
 /**
- * CAELUS OS — Görev 23: "Yolcu Gözüyle" Tarife Tepki Simülatörü (`BuyerPersonaSimulator.tsx`)
+ * CAELUS OS — Task 23: "Passenger-Eye" Tariff Response Simulator (`BuyerPersonaSimulator.tsx`)
  *
- * Yeni bilet fiyatı ve sefer saatini yayına almadan önce 4 gerçek yolcu profilinin
- * (fiyat hassas günübirlikçi, zaman hassas iş yolcusu, araçlı aile, tur operatörü)
- * satın alma ve vazgeçme oranlarını deterministik olarak simüle eder.
+ * Deterministically simulates purchase conversion and drop-off rates across 4 passenger
+ * profiles (price-sensitive day-tripper, time-sensitive business traveler, car-boarding
+ * family, tour operator) before publishing new fares or sailing schedules.
  */
 
 import React, { useMemo, useState } from 'react';
 import { Users } from 'lucide-react';
-import { useI18n } from '../../i18n';
+import { getActiveLocale, pickLocaleText, useI18n } from '../../i18n';
+import type { ActiveLocaleCode } from '../../i18n/activeLocale';
 
 export type BuyerPersonaId = 'day_tripper' | 'business_traveler' | 'car_family' | 'tour_operator';
 
 export interface TariffProposalInput {
   proposedOneWayFareEur: number;
   competitorFareEur: number;
-  departureHour24: number; // 0..23 (örn. 8 = 08:00)
+  departureHour24: number; // 0..23 (e.g., 8 = 08:00)
   crossingMinutes: number;
   baseDemandPoolPax: number;
 }
@@ -49,8 +50,10 @@ function clamp(v: number, lo: number, hi: number): number {
 }
 
 export function simulateBuyerPersonaReactions(
-  input: TariffProposalInput
+  input: TariffProposalInput,
+  locale?: ActiveLocaleCode
 ): BuyerPersonaSimulationSummary {
+  const loc = locale ?? getActiveLocale();
   const priceGap = input.proposedOneWayFareEur - input.competitorFareEur;
   const isMorningPrime = input.departureHour24 >= 7 && input.departureHour24 <= 9;
   const isEveningPrime = input.departureHour24 >= 17 && input.departureHour24 <= 19;
@@ -68,7 +71,15 @@ export function simulateBuyerPersonaReactions(
   }> = [
     {
       id: 'day_tripper',
-      nameTr: 'Fiyat Hassas Günübirlikçi',
+      nameTr: pickLocaleText(
+        {
+          tr: 'Fiyat Hassas Günübirlikçi',
+          en: 'Price-Sensitive Day-Tripper',
+          el: 'Ευαίσθητος στην Τιμή Ημερήσιος Εκδρομέας',
+          fr: 'Excursionniste sensible au prix',
+        },
+        loc
+      ),
       share: 0.38,
       baseBuy: 72,
       priceSlope: 3.4,
@@ -76,12 +87,36 @@ export function simulateBuyerPersonaReactions(
       speedMult: 0.6,
       feedback: (p) =>
         p >= 60
-          ? 'Fiyat ve sabah kalkış saati günübirlik geçiş için cazip.'
-          : 'Rakibe göre fiyat farkı günübirlik yolcuda vazgeçmeyi hızlandırıyor.',
+          ? pickLocaleText(
+              {
+                tr: 'Fiyat ve sabah kalkış saati günübirlik geçiş için cazip.',
+                en: 'Fare and morning departure window are attractive for same-day crossings.',
+                el: 'Ο ναύλος και η πρωινή αναχώρηση είναι ελκυστικά για ημερήσια εκδρομή.',
+                fr: 'Le tarif et le départ matinal sont attractifs pour un aller-retour journée.',
+              },
+              loc
+            )
+          : pickLocaleText(
+              {
+                tr: 'Rakibe göre fiyat farkı günübirlik yolcuda vazgeçmeyi hızlandırıyor.',
+                en: 'Price premium over rival accelerates booking drop-off among day-trippers.',
+                el: 'Η διαφορά τιμής από τον ανταγωνιστή επιταχύνει την εγκατάλειψη κράτησης.',
+                fr: 'L’écart de prix face au concurrent accélère l’abandon chez les excursionnistes.',
+              },
+              loc
+            ),
     },
     {
       id: 'business_traveler',
-      nameTr: 'Zaman Hassas İş Yolcusu',
+      nameTr: pickLocaleText(
+        {
+          tr: 'Zaman Hassas İş Yolcusu',
+          en: 'Time-Sensitive Business Traveler',
+          el: 'Ευαίσθητος στον Χρόνο Επιχειρηματίας',
+          fr: 'Voyageur d’affaires sensible au temps',
+        },
+        loc
+      ),
       share: 0.16,
       baseBuy: 78,
       priceSlope: 1.1,
@@ -89,12 +124,36 @@ export function simulateBuyerPersonaReactions(
       speedMult: 1.5,
       feedback: (p) =>
         p >= 68
-          ? 'Hızlı geçiş ve iş saatine uygun kalkış nedeniyle fiyat artışı tolere ediliyor.'
-          : 'Geçiş süresi veya kalkış saati aynı gün toplantı penceresini bozuyor.',
+          ? pickLocaleText(
+              {
+                tr: 'Hızlı geçiş ve iş saatine uygun kalkış nedeniyle fiyat artışı tolere ediliyor.',
+                en: 'Fast crossing and prime business departure absorb moderate fare premiums.',
+                el: 'Η ταχεία διάπλευση και η κατάλληλη ώρα αναχώρησης απορροφούν την αύξηση ναύλου.',
+                fr: 'La traversée rapide et l’horaire affaires absorbent une hausse tarifaire modérée.',
+              },
+              loc
+            )
+          : pickLocaleText(
+              {
+                tr: 'Geçiş süresi veya kalkış saati aynı gün toplantı penceresini bozuyor.',
+                en: 'Transit duration or departure slot disrupts the same-day meeting window.',
+                el: 'Η διάρκεια ή η ώρα αναχώρησης δυσχεραίνει τις αυθημερόν συναντήσεις.',
+                fr: 'La durée ou l’horaire de départ perturbe la fenêtre de réunion sur la journée.',
+              },
+              loc
+            ),
     },
     {
       id: 'car_family',
-      nameTr: 'Araçlı Aile Yolcusu',
+      nameTr: pickLocaleText(
+        {
+          tr: 'Araçlı Aile Yolcusu',
+          en: 'Car-Boarding Family',
+          el: 'Οικογένεια με Όχημα',
+          fr: 'Famille avec véhicule',
+        },
+        loc
+      ),
       share: 0.24,
       baseBuy: 68,
       priceSlope: 2.3,
@@ -102,12 +161,36 @@ export function simulateBuyerPersonaReactions(
       speedMult: 0.8,
       feedback: (p) =>
         p >= 60
-          ? 'Sabah rahat biniş penceresi aile dönüşümünü destekliyor.'
-          : 'Toplam aile bileti eşiği aşıldığı için alternatif saat/gün aranıyor.',
+          ? pickLocaleText(
+              {
+                tr: 'Sabah rahat biniş penceresi aile dönüşümünü destekliyor.',
+                en: 'Comfortable morning boarding slot supports family booking conversion.',
+                el: 'Η άνετη πρωινή επιβίβαση ενισχύει τη μετατροπή οικογενειακών κρατήσεων.',
+                fr: 'L’embarquement matinal confortable soutient la conversion des familles.',
+              },
+              loc
+            )
+          : pickLocaleText(
+              {
+                tr: 'Toplam aile bileti eşiği aşıldığı için alternatif saat/gün aranıyor.',
+                en: 'Total family ticket outlay exceeds budget; families shop alternative days.',
+                el: 'Το συνολικό οικογενειακό κόστος υπερβαίνει το όριο· αναζητούν εναλλακτική ημέρα.',
+                fr: 'Le budget familial total est dépassé ; recherche de créneaux alternatifs.',
+              },
+              loc
+            ),
     },
     {
       id: 'tour_operator',
-      nameTr: 'Tur Operatörü & Grup Alıcısı',
+      nameTr: pickLocaleText(
+        {
+          tr: 'Tur Operatörü & Grup Alıcısı',
+          en: 'Tour Operator & Group Buyer',
+          el: 'Τουρ Οπερέιτορ & Αγοραστής Γκρουπ',
+          fr: 'Voyagiste & acheteur groupes',
+        },
+        loc
+      ),
       share: 0.22,
       baseBuy: 74,
       priceSlope: 2.8,
@@ -115,8 +198,24 @@ export function simulateBuyerPersonaReactions(
       speedMult: 0.9,
       feedback: (p) =>
         p >= 62
-          ? 'Grup kontenjan marjı korunuyor, haftalık blok rezervasyon güçlü.'
-          : 'B2B komisyon sonrası net tarife rakip paket fiyatının üzerinde kalıyor.',
+          ? pickLocaleText(
+              {
+                tr: 'Grup kontenjan marjı korunuyor, haftalık blok rezervasyon güçlü.',
+                en: 'Group allotment margin holds; weekly block bookings remain solid.',
+                el: 'Το περιθώριο διάθεσης γκρουπ διατηρείται· ισχυρές εβδομαδιαίες κρατήσεις.',
+                fr: 'La marge d’allotement groupe est préservée ; réservations hebdomadaires solides.',
+              },
+              loc
+            )
+          : pickLocaleText(
+              {
+                tr: 'B2B komisyon sonrası net tarife rakip paket fiyatının üzerinde kalıyor.',
+                en: 'Net rate after B2B commission sits above rival tour-package pricing.',
+                el: 'Ο καθαρός ναύλος μετά προμήθειας υπερβαίνει το πακέτο του ανταγωνιστή.',
+                fr: 'Le tarif net après commission B2B dépasse le prix forfaitaire concurrent.',
+              },
+              loc
+            ),
     },
   ];
 
@@ -154,10 +253,34 @@ export function simulateBuyerPersonaReactions(
 
   const verdictTr =
     weightedConversionPct >= 66
-      ? 'Yayına Hazır — Tüm ana yolcu segmentlerinde dengeli satın alma dönüşümü.'
+      ? pickLocaleText(
+          {
+            tr: 'Yayına Hazır — Tüm ana yolcu segmentlerinde dengeli satın alma dönüşümü.',
+            en: 'Ready to Publish — Balanced booking conversion across all core passenger segments.',
+            el: 'Έτοιμο για Δημοσίευση — Ισορροπημένη μετατροπή σε όλα τα βασικά τμήματα επιβατών.',
+            fr: 'Prêt à publier — Conversion équilibrée sur l’ensemble des segments passagers.',
+          },
+          loc
+        )
       : weightedConversionPct >= 50
-        ? 'Kısmi Direnç — Fiyat hassas segment için erken web/aile paketi ekleyin.'
-        : 'Yüksek Vazgeçme Riski — Tarifeyi rakip eşiğine yaklaştırın veya kalkışı sabah 08:00 bandına çekin.';
+        ? pickLocaleText(
+            {
+              tr: 'Kısmi Direnç — Fiyat hassas segment için erken web/aile paketi ekleyin.',
+              en: 'Partial Resistance — Add an early web or family bundle for price-sensitive segments.',
+              el: 'Μερική Αντίσταση — Προσθέστε πρόωρο web ή οικογενειακό πακέτο.',
+              fr: 'Résistance partielle — Ajoutez une offre web anticipée ou un forfait famille.',
+            },
+            loc
+          )
+        : pickLocaleText(
+            {
+              tr: 'Yüksek Vazgeçme Riski — Tarifeyi rakip eşiğine yaklaştırın veya kalkışı sabah 08:00 bandına çekin.',
+              en: 'High Drop-Off Risk — Narrow the fare gap to rivals or shift departure toward the 08:00 morning band.',
+              el: 'Υψηλός Κίνδυνος Εγκατάλειψης — Μειώστε τη διαφορά τιμής ή μετακινήστε την αναχώρηση στις 08:00.',
+              fr: 'Risque d’abandon élevé — Rapprochez le tarif du concurrent ou déplacez le départ vers 08:00.',
+            },
+            loc
+          );
 
   return {
     personas,
@@ -169,7 +292,7 @@ export function simulateBuyerPersonaReactions(
 }
 
 export const BuyerPersonaSimulator: React.FC = () => {
-  const { t } = useI18n();
+  const { t, locale, intlLocale } = useI18n();
   const [fare, setFare] = useState(38);
   const [rivalFare, setRivalFare] = useState(35);
   const [depHour, setDepHour] = useState(8);
@@ -177,14 +300,17 @@ export const BuyerPersonaSimulator: React.FC = () => {
 
   const sim = useMemo(
     () =>
-      simulateBuyerPersonaReactions({
-        proposedOneWayFareEur: fare,
-        competitorFareEur: rivalFare,
-        departureHour24: depHour,
-        crossingMinutes: crossingMin,
-        baseDemandPoolPax: 449,
-      }),
-    [fare, rivalFare, depHour, crossingMin]
+      simulateBuyerPersonaReactions(
+        {
+          proposedOneWayFareEur: fare,
+          competitorFareEur: rivalFare,
+          departureHour24: depHour,
+          crossingMinutes: crossingMin,
+          baseDemandPoolPax: 449,
+        },
+        locale
+      ),
+    [fare, rivalFare, depHour, crossingMin, locale]
   );
 
   return (
@@ -217,7 +343,7 @@ export const BuyerPersonaSimulator: React.FC = () => {
         </div>
         <div style={{ textAlign: 'right', fontSize: '11.5px' }}>
           <div data-testid="persona-revenue-total" style={{ color: '#34D399', fontWeight: 700 }}>
-            {t('ui.expectedRevenueLabel')} {sim.totalExpectedRevenueEur.toLocaleString('tr-TR')} €
+            {t('ui.expectedRevenueLabel')} {sim.totalExpectedRevenueEur.toLocaleString(intlLocale)} €
           </div>
           <div style={{ color: '#CBD5E1' }}>
             {t('ui.conversionPctLabel')}{sim.weightedConversionPct} ({sim.totalExpectedPassengers} {t('ui.paxCloseParen')}
@@ -262,7 +388,7 @@ export const BuyerPersonaSimulator: React.FC = () => {
               <span style={{ color: p.purchaseProbabilityPct >= 62 ? '#34D399' : '#FCA5A5' }}>{t('ui.purchasePctLabel')}{p.purchaseProbabilityPct}</span>
             </div>
             <div style={{ fontSize: '11px', color: '#94A3B8', marginTop: '4px' }}>
-              {t('ui.dropoffPctLabel')}{p.abandonmentRatePct} {t('ui.estBullet')} {p.expectedPassengers} {t('ui.paxBulletSuffix')} {p.expectedRevenueEur.toLocaleString('tr-TR')} €
+              {t('ui.dropoffPctLabel')}{p.abandonmentRatePct} {t('ui.estBullet')} {p.expectedPassengers} {t('ui.paxBulletSuffix')} {p.expectedRevenueEur.toLocaleString(intlLocale)} €
             </div>
             <div style={{ fontSize: '11px', color: '#CBD5E1', marginTop: '5px' }}>{p.reactionSummaryTr}</div>
           </div>

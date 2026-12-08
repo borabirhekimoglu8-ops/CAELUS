@@ -1,14 +1,14 @@
 {
-  "name": "CAELUS — Küresel Denizcilik Komuta, Harita ve Fizibilite Sistemi",
+  "name": "CAELUS — Global Maritime Passage, Fleet & Feasibility OS",
   "short_name": "CAELUS",
-  "description": "Deterministik denizcilik rota, emniyet, filo mühendisliği ve fizibilite platformu.",
-  "lang": "tr",
+  "description": "Deterministic maritime routing, safety verification, fleet engineering, and feasibility platform.",
+  "lang": "en",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
-  "background_color": "#070D19",
-  "theme_color": "#070D19",
+  "background_color": "#000000",
+  "theme_color": "#000000",
   "icons": [
     {
       "src": "/brand/caelus-pwa-192.png",

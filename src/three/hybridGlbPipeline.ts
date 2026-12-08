@@ -14,6 +14,7 @@ import { EXTMeshoptCompression } from '@gltf-transform/extensions';
 import type { VesselHullCategory } from '../contracts';
 import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import { createSimClock, sha256HexSync } from '../core/provenance';
+import { pickLocaleText } from '../i18n/activeLocale';
 import {
   synthesizeVesselGlbFromPhoto,
   type NavalHullClass,
@@ -381,7 +382,10 @@ export async function runHybridGlbBuildOrAiUpgrade(
           compressedMeshopt: glbContainsMeshoptExtension(bridged.glbBytes),
         },
         aiUpgraded: true,
-        message: `IMO ${vessel.imo} 3B modeli (${bridged.engineUsed}) su hattı y=0 hizalanarak kasaya işlendi.`,
+        message: pickLocaleText({
+          tr: `IMO ${vessel.imo} 3B modeli (${bridged.engineUsed}) su hattı y=0 hizalanarak kasaya işlendi.`,
+          en: `IMO ${vessel.imo} 3D model (${bridged.engineUsed}) aligned to waterline y=0 and sealed in vault.`,
+        }),
       };
     }
   } catch {
@@ -433,7 +437,10 @@ export async function runHybridGlbBuildOrAiUpgrade(
                   compressedMeshopt: glbContainsMeshoptExtension(processed.finalGlbBytes),
                 },
                 aiUpgraded: true,
-                message: `IMO ${vessel.imo} AI 3D modeli doğrulandı ve kasaya işlendi.`,
+                message: pickLocaleText({
+                  tr: `IMO ${vessel.imo} AI 3D modeli doğrulandı ve kasaya işlendi.`,
+                  en: `IMO ${vessel.imo} AI 3D model verified and sealed in vault.`,
+                }),
               };
             }
           }
@@ -448,6 +455,9 @@ export async function runHybridGlbBuildOrAiUpgrade(
   return {
     result: tier1,
     aiUpgraded: false,
-    message: `IMO ${vessel.imo} çevrimdışı parametrik 3B modeli (${(tier1.byteLength / 1024).toFixed(1)} KB, SHA-256: ${tier1.sha256.slice(0, 10)}) üretildi ve kasaya mühürlendi.`,
+    message: pickLocaleText({
+      tr: `IMO ${vessel.imo} çevrimdışı parametrik 3B modeli (${(tier1.byteLength / 1024).toFixed(1)} KB, SHA-256: ${tier1.sha256.slice(0, 10)}) üretildi ve kasaya mühürlendi.`,
+      en: `IMO ${vessel.imo} offline parametric 3D model (${(tier1.byteLength / 1024).toFixed(1)} KB, SHA-256: ${tier1.sha256.slice(0, 10)}) built and sealed in vault.`,
+    }),
   };
 }

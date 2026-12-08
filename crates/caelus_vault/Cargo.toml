@@ -6,7 +6,7 @@ publish = false
 description = "CAELUS OS F*-Verified Cryptographic Vault (Cryspen libcrux / Project Everest HACL* + NIST FIPS 203 ML-KEM-768 PQ-Hybrid Readiness)"
 
 [features]
-default = ["core-bridge"]
+default = ["core-bridge", "pq-hybrid"]
 core-bridge = [
     "dep:caelus_core",
     "dep:caelus_spark_gate",
@@ -21,6 +21,11 @@ hermetic-ffi = ["pq-hybrid", "dep:rusqlite"]
 name = "caelus_formal_daemon"
 path = "src/bin/caelus_formal_daemon.rs"
 required-features = ["hermetic-ffi"]
+
+[[bin]]
+name = "caelus_sbom_signer"
+path = "src/bin/caelus_sbom_signer.rs"
+required-features = ["pq-hybrid"]
 
 [dependencies]
 caelus_core = { path = "../caelus_core", optional = true }

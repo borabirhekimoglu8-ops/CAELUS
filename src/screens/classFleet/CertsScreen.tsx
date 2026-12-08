@@ -1,79 +1,163 @@
 import React, { useMemo, useState } from 'react';
-import { useI18n } from '../../i18n';
+import { pickLocaleText, useI18n, type CaelusLocale } from '../../i18n';
 import { useCaelus } from '../../platform/CaelusContext';
 import { modelProvenance } from '../../platform/freshness';
 import type { CalcEvidence, EvidenceInput, Provenance } from '../../platform/types';
 import { DataTable, Note, Pill, ScreenRoot, Section } from '../../ui/primitives';
 import {
-  BUCKET_LABEL_TR,
   CERT_BUCKETS,
-  SAMPLE_LABEL_TR,
   addMonthsIso,
   bucketCounts,
   buildCalendar,
   evaluateAllCertificates,
-  formatDateTr,
   isoToDay,
   type CertBucketId,
   type CertEvaluation,
 } from '../../engines/classFleet/certificates';
+import {
+  fmtCalendarMonthLabel,
+  fmtIsoDateLocale,
+  fmtMonthShortLocale,
+  localizeCertBucket,
+  localizeCertDef,
+  localizeCertSampleLabel,
+} from '../screenLocale';
 
 const TONE_OF: Record<CertBucketId, 'risk' | 'warn' | 'info' | 'ok'> = Object.fromEntries(
   CERT_BUCKETS.map((b) => [b.id, b.tone])
 ) as Record<CertBucketId, 'risk' | 'warn' | 'info' | 'ok'>;
 
-export function windowTextTr(e: CertEvaluation): string {
-  if (e.expiryIso === null) return 'Süresiz belge: tonaj değişmedikçe yenileme gerekmez.';
+export function windowTextTr(e: CertEvaluation, locale?: CaelusLocale): string {
+  if (e.expiryIso === null) {
+    return pickLocaleText(
+      {
+        tr: 'Süresiz belge: tonaj değişmedikçe yenileme gerekmez.',
+        en: 'Indefinite certificate: no renewal required unless tonnage changes.',
+      },
+      locale
+    );
+  }
   const w = e.window;
   if (w) {
     const label =
       w.kind === 'annual'
-        ? 'Yıllık sörvey penceresi (±3 ay)'
-        : 'Ara doğrulama penceresi (2.–3. yıldönümü)';
-    const state = w.status === 'open' ? 'açık' : `${w.daysToOpen} gün sonra açılır`;
-    return `${label}: ${formatDateTr(w.openIso)} – ${formatDateTr(w.closeIso)} (${state})`;
+        ? pickLocaleText(
+            {
+              tr: 'Yıllık sörvey penceresi (±3 ay)',
+              en: 'Annual survey window (±3 months)',
+            },
+            locale
+          )
+        : pickLocaleText(
+            {
+              tr: 'Ara doğrulama penceresi (2.–3. yıldönümü)',
+              en: 'Intermediate verification window (2nd–3rd anniversary)',
+            },
+            locale
+          );
+    const state =
+      w.status === 'open'
+        ? pickLocaleText({ tr: 'açık', en: 'open', el: 'ανοιχτό', fr: 'ouvert' }, locale)
+        : pickLocaleText(
+            {
+              tr: `${w.daysToOpen} gün sonra açılır`,
+              en: `opens in ${w.daysToOpen} days`,
+            },
+            locale
+          );
+    return `${label}: ${fmtIsoDateLocale(w.openIso, locale)} – ${fmtIsoDateLocale(w.closeIso, locale)} (${state})`;
   }
-  return `Yenileme sörveyi bitişten 3 ay önce açılır: ${formatDateTr(addMonthsIso(e.expiryIso, -3))}`;
+  return pickLocaleText(
+    {
+      tr: `Yenileme sörveyi bitişten 3 ay önce açılır: ${fmtIsoDateLocale(addMonthsIso(e.expiryIso, -3), locale)}`,
+      en: `Renewal survey opens 3 months before expiry: ${fmtIsoDateLocale(addMonthsIso(e.expiryIso, -3), locale)}`,
+    },
+    locale
+  );
 }
 
-export function certEvidence(e: CertEvaluation): CalcEvidence {
+export function certEvidence(e: CertEvaluation, locale?: CaelusLocale): CalcEvidence {
   const d = e.def;
+  const locDef = localizeCertDef(d, locale);
+  const sampleLabel = localizeCertSampleLabel(locale);
+  const indefiniteLabel = pickLocaleText(
+    { tr: 'Süresiz', en: 'Indefinite', el: 'Αορίστου', fr: 'Illimité' },
+    locale
+  );
+  const dayUnit = pickLocaleText({ tr: 'gün', en: 'days', el: 'ημ.', fr: 'j' }, locale);
   const inputs: EvidenceInput[] = [
-    { labelTr: 'Bugün (İstanbul)', value: formatDateTr(e.todayIso) },
-    { labelTr: 'Bitiş tarihi', value: e.expiryIso ? formatDateTr(e.expiryIso) : 'Süresiz' },
-    { labelTr: 'Geçerlilik', value: d.validityTr },
+    {
+      labelTr: pickLocaleText({ tr: 'Bugün (İstanbul)', en: 'Today (UTC+3)' }, locale),
+      value: fmtIsoDateLocale(e.todayIso, locale),
+    },
+    {
+      labelTr: pickLocaleText({ tr: 'Bitiş tarihi', en: 'Expiry date' }, locale),
+      value: e.expiryIso ? fmtIsoDateLocale(e.expiryIso, locale) : indefiniteLabel,
+    },
+    {
+      labelTr: pickLocaleText({ tr: 'Geçerlilik', en: 'Validity' }, locale),
+      value: locDef.validity,
+    },
   ];
-  if (e.issuedIso) inputs.push({ labelTr: 'Düzenlenme tarihi', value: formatDateTr(e.issuedIso) });
+  if (e.issuedIso) {
+    inputs.push({
+      labelTr: pickLocaleText({ tr: 'Düzenlenme tarihi', en: 'Issue date' }, locale),
+      value: fmtIsoDateLocale(e.issuedIso, locale),
+    });
+  }
   const steps: { labelTr: string; expression: string; value: string }[] = [];
   if (e.daysRemaining !== null && e.expiryIso) {
     steps.push({
-      labelTr: 'Kalan gün',
-      expression: `${formatDateTr(e.expiryIso)} − ${formatDateTr(e.todayIso)}`,
-      value: `${e.daysRemaining} gün`,
+      labelTr: pickLocaleText({ tr: 'Kalan gün', en: 'Days remaining' }, locale),
+      expression: `${fmtIsoDateLocale(e.expiryIso, locale)} − ${fmtIsoDateLocale(e.todayIso, locale)}`,
+      value: `${e.daysRemaining} ${dayUnit}`,
     });
     steps.push({
-      labelTr: 'Kova kuralı',
-      expression: '<0 Süresi doldu · 0–30 · 31–60 · 61–90 · >90 gün',
-      value: BUCKET_LABEL_TR[e.bucket],
+      labelTr: pickLocaleText({ tr: 'Kova kuralı', en: 'Bucket rule' }, locale),
+      expression: pickLocaleText(
+        {
+          tr: '<0 Süresi doldu · 0–30 · 31–60 · 61–90 · >90 gün',
+          en: '<0 Expired · 0–30 · 31–60 · 61–90 · >90 days',
+        },
+        locale
+      ),
+      value: localizeCertBucket(e.bucket, locale),
     });
   }
-  steps.push({ labelTr: 'Sörvey penceresi', expression: d.regimeTr, value: windowTextTr(e) });
+  steps.push({
+    labelTr: pickLocaleText({ tr: 'Sörvey penceresi', en: 'Survey window' }, locale),
+    expression: locDef.regime,
+    value: windowTextTr(e, locale),
+  });
   return {
-    titleTr: d.titleTr,
-    formulaTr: 'Kalan gün = Bitiş tarihi − Bugün; kova: 30 / 60 / 90 gün sınırları',
+    titleTr: locDef.title,
+    formulaTr: pickLocaleText(
+      {
+        tr: 'Kalan gün = Bitiş tarihi − Bugün; kova: 30 / 60 / 90 gün sınırları',
+        en: 'Days remaining = Expiry date − Today; buckets: 30 / 60 / 90 day thresholds',
+      },
+      locale
+    ),
     inputs,
     steps,
-    resultLabelTr: 'Durum',
+    resultLabelTr: pickLocaleText({ tr: 'Durum', en: 'Status' }, locale),
     resultValue:
       e.daysRemaining === null
-        ? 'Süresiz'
-        : `${BUCKET_LABEL_TR[e.bucket]} (${e.daysRemaining} gün)`,
-    basisTr: `${d.basisTr} ${e.edited ? 'Tarih kullanıcı tarafından girildi.' : SAMPLE_LABEL_TR + '.'}`,
+        ? indefiniteLabel
+        : `${localizeCertBucket(e.bucket, locale)} (${e.daysRemaining} ${dayUnit})`,
+    basisTr: `${locDef.basis} ${
+      e.edited
+        ? pickLocaleText(
+            { tr: 'Tarih kullanıcı tarafından girildi.', en: 'Date entered by user.' },
+            locale
+          )
+        : `${sampleLabel}.`
+    }`,
   };
 }
 
 export const CertsScreen: React.FC = () => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const ctx = useCaelus();
   const now = ctx.now();
   const [overrides, setOverrides] = useState<Record<string, string>>({});
@@ -82,27 +166,59 @@ export const CertsScreen: React.FC = () => {
   const counts = useMemo(() => bucketCounts(evals), [evals]);
   const calendar = useMemo(() => buildCalendar(evals, now, 12), [evals, now]);
   const maxCal = Math.max(1, ...calendar.map((c) => c.expiryIds.length));
+  const sampleLabel = localizeCertSampleLabel(locale);
+  const dayUnit = pickLocaleText({ tr: 'gün', en: 'd', el: 'ημ.', fr: 'j' }, locale);
+  const indefiniteLabel = pickLocaleText(
+    { tr: 'Süresiz', en: 'Indefinite', el: 'Αορίστου', fr: 'Illimité' },
+    locale
+  );
 
   const provenanceOf = (e: CertEvaluation): Provenance =>
     e.edited
-      ? modelProvenance('Kullanıcı girdisi — tarih doğrulanmalı', now, 65)
-      : modelProvenance(SAMPLE_LABEL_TR, now, e.def.reliability);
+      ? modelProvenance(
+          pickLocaleText(
+            {
+              tr: 'Kullanıcı girdisi — tarih doğrulanmalı',
+              en: 'User input — verify date against original certificate',
+            },
+            locale
+          ),
+          now,
+          65
+        )
+      : modelProvenance(sampleLabel, now, e.def.reliability);
 
-  const titleOf = (id: string) => evals.find((e) => e.def.id === id)?.def.titleTr ?? id;
+  const titleOf = (id: string) => {
+    const found = evals.find((e) => e.def.id === id);
+    return found ? localizeCertDef(found.def, locale).title : id;
+  };
+
+  const calStartLabel = fmtCalendarMonthLabel(calendar[0].year, calendar[0].month, locale);
+  const calEndLabel = fmtCalendarMonthLabel(
+    calendar[calendar.length - 1].year,
+    calendar[calendar.length - 1].month,
+    locale
+  );
 
   return (
     <ScreenRoot testId="screen-certs">
       <Section
         title={t('screens.certs.title')}
-        subtitle="Bitiş tarihlerini değiştirin; kovalar ve takvim anında yenilenir."
+        subtitle={pickLocaleText(
+          {
+            tr: 'Bitiş tarihlerini değiştirin; kovalar ve takvim anında yenilenir.',
+            en: 'Edit expiry dates; buckets and the 12-month calendar update immediately.',
+          },
+          locale
+        )}
       >
         <Note>
-          {SAMPLE_LABEL_TR}. {t('screens.certs.annualWindowLead')}
+          {`${sampleLabel}. ${t('screens.certs.annualWindowLead')}`}
         </Note>
         <div className="cx-kpis" data-testid="cert-buckets" aria-live="polite">
           {CERT_BUCKETS.map((b) => (
             <div className="cx-kpi" key={b.id} data-testid={`bucket-${b.id}`}>
-              <div className="cx-kpi-l">{b.labelTr}</div>
+              <div className="cx-kpi-l">{localizeCertBucket(b.id, locale)}</div>
               <div className="cx-kpi-v cx-num" data-testid={`bucket-count-${b.id}`}>
                 {counts[b.id]}
               </div>
@@ -112,10 +228,7 @@ export const CertsScreen: React.FC = () => {
         </div>
       </Section>
 
-      <Section
-        title={t('screens.certs.calendarTitle')}
-        subtitle={`${calendar[0].labelTr} – ${calendar[calendar.length - 1].labelTr}`}
-      >
+      <Section title={t('screens.certs.calendarTitle')} subtitle={`${calStartLabel} – ${calEndLabel}`}>
         <div
           data-testid="cert-calendar"
           role="list"
@@ -130,17 +243,30 @@ export const CertsScreen: React.FC = () => {
           {calendar.map((c) => {
             const n = c.expiryIds.length;
             const heightPct = n === 0 ? 4 : 12 + (n / maxCal) * 88;
+            const monthLabel = fmtCalendarMonthLabel(c.year, c.month, locale);
+            const monthShort = fmtMonthShortLocale(c.month, locale);
+            const expiresPrefix = pickLocaleText({ tr: 'Biter', en: 'Expires' }, locale);
+            const windowPrefix = pickLocaleText(
+              { tr: 'Sörvey penceresi', en: 'Survey window' },
+              locale
+            );
             return (
               <div
                 key={c.key}
                 role="listitem"
                 data-testid={`cal-${c.key}`}
-                aria-label={`${c.labelTr}: ${n} sertifika bitiyor, ${c.windowIds.length} sörvey penceresi açık`}
+                aria-label={pickLocaleText(
+                  {
+                    tr: `${monthLabel}: ${n} sertifika bitiyor, ${c.windowIds.length} sörvey penceresi açık`,
+                    en: `${monthLabel}: ${n} expiring, ${c.windowIds.length} open survey windows`,
+                  },
+                  locale
+                )}
                 title={
                   [
-                    ...c.expiryIds.map((id) => `Biter: ${titleOf(id)}`),
-                    ...c.windowIds.map((id) => `Sörvey penceresi: ${titleOf(id)}`),
-                  ].join('\n') || 'Kayıt yok'
+                    ...c.expiryIds.map((id) => `${expiresPrefix}: ${titleOf(id)}`),
+                    ...c.windowIds.map((id) => `${windowPrefix}: ${titleOf(id)}`),
+                  ].join('\n') || pickLocaleText({ tr: 'Kayıt yok', en: 'No records' }, locale)
                 }
                 style={{
                   display: 'flex',
@@ -169,82 +295,97 @@ export const CertsScreen: React.FC = () => {
                 <span className="cx-num cx-muted" data-testid={`cal-window-${c.key}`}>
                   {c.windowIds.length}
                 </span>
-                <span>{c.shortTr}</span>
+                <span>{monthShort}</span>
               </div>
             );
           })}
         </div>
-        <Note>
-          {t('screens.certs.calendarNote')}
-        </Note>
+        <Note>{t('screens.certs.calendarNote')}</Note>
       </Section>
 
       <Section title={t('screens.certs.listTitle')}>
         <DataTable<CertEvaluation>
           testId="cert-table"
-          caption="Sertifika listesi"
+          caption={pickLocaleText(
+            { tr: 'Sertifika listesi', en: 'Certificate list' },
+            locale
+          )}
           rows={evals}
           rowKey={(e) => e.def.id}
           rowProvenance={provenanceOf}
-          rowEvidence={certEvidence}
+          rowEvidence={(e) => certEvidence(e, locale)}
           columns={[
             {
               key: 'cert',
-              headerTr: 'Sertifika ve bitiş',
-              widthPct: 62,
-              render: (e) => (
-                <div className="cx-stack-sm" style={{ gap: 4, overflowWrap: 'anywhere' }}>
-                  <div>
-                    <strong>{e.def.titleTr}</strong>
-                    <div className="cx-note">
-                      {e.def.regimeTr} · {e.def.validityTr}
-                    </div>
-                  </div>
-                  {e.expiryIso !== null || e.def.validityYears !== null ? (
-                    <div className="cx-field" style={{ gap: 2 }}>
-                      <label className="cx-label" htmlFor={`cert-date-${e.def.id}`}>
-                        {t('screens.certs.expiryDate')}
-                      </label>
-                      <input
-                        id={`cert-date-${e.def.id}`}
-                        data-testid={`cert-date-${e.def.id}`}
-                        type="date"
-                        value={overrides[e.def.id] ?? e.def.sampleExpiryIso ?? ''}
-                        onChange={(ev) => {
-                          const v = ev.target.value;
-                          setOverrides((prev) => ({ ...prev, [e.def.id]: v }));
-                        }}
-                        aria-label={`${e.def.titleTr} — bitiş tarihi`}
-                        style={{ maxWidth: '100%' }}
-                      />
-                    </div>
-                  ) : (
-                    <div className="cx-note">{t('screens.certs.indefinite')}</div>
-                  )}
-                  <div className="cx-note">{windowTextTr(e)}</div>
-                  {!e.edited ? <div className="cx-note cx-muted">{SAMPLE_LABEL_TR}</div> : null}
-                </div>
+              headerTr: pickLocaleText(
+                { tr: 'Sertifika ve bitiş', en: 'Certificate & expiry' },
+                locale
               ),
+              widthPct: 62,
+              render: (e) => {
+                const locDef = localizeCertDef(e.def, locale);
+                return (
+                  <div className="cx-stack-sm" style={{ gap: 4, overflowWrap: 'anywhere' }}>
+                    <div>
+                      <strong>{locDef.title}</strong>
+                      <div className="cx-note">
+                        {locDef.regime} · {locDef.validity}
+                      </div>
+                    </div>
+                    {e.expiryIso !== null || e.def.validityYears !== null ? (
+                      <div className="cx-field" style={{ gap: 2 }}>
+                        <label className="cx-label" htmlFor={`cert-date-${e.def.id}`}>
+                          {t('screens.certs.expiryDate')}
+                        </label>
+                        <input
+                          id={`cert-date-${e.def.id}`}
+                          data-testid={`cert-date-${e.def.id}`}
+                          type="date"
+                          value={overrides[e.def.id] ?? e.def.sampleExpiryIso ?? ''}
+                          onChange={(ev) => {
+                            const v = ev.target.value;
+                            setOverrides((prev) => ({ ...prev, [e.def.id]: v }));
+                          }}
+                          aria-label={pickLocaleText(
+                            {
+                              tr: `${locDef.title} — bitiş tarihi`,
+                              en: `${locDef.title} — expiry date`,
+                            },
+                            locale
+                          )}
+                          style={{ maxWidth: '100%' }}
+                        />
+                      </div>
+                    ) : (
+                      <div className="cx-note">{t('screens.certs.indefinite')}</div>
+                    )}
+                    <div className="cx-note">{windowTextTr(e, locale)}</div>
+                    {!e.edited ? <div className="cx-note cx-muted">{sampleLabel}</div> : null}
+                  </div>
+                );
+              },
             },
             {
               key: 'days',
-              headerTr: 'Kalan',
+              headerTr: pickLocaleText({ tr: 'Kalan', en: 'Left' }, locale),
               numeric: true,
               widthPct: 16,
               render: (e) => (
                 <span className="cx-num" data-testid={`cert-days-${e.def.id}`}>
-                  {e.daysRemaining === null ? '—' : `${e.daysRemaining} gün`}
+                  {e.daysRemaining === null ? '—' : `${e.daysRemaining} ${dayUnit}`}
                 </span>
               ),
             },
             {
               key: 'bucket',
-              headerTr: 'Durum',
+              headerTr: pickLocaleText({ tr: 'Durum', en: 'Status' }, locale),
               widthPct: 22,
               render: (e) => (
                 <span data-testid={`cert-bucket-${e.def.id}`}>
                   <Pill tone={TONE_OF[e.bucket]}>
-                    {e.daysRemaining === null ? 'Süresiz' : BUCKET_LABEL_TR[e.bucket]}
+                    {e.daysRemaining === null
+                      ? indefiniteLabel
+                      : localizeCertBucket(e.bucket, locale)}
                   </Pill>
                 </span>
               ),
@@ -256,5 +397,5 @@ export const CertsScreen: React.FC = () => {
   );
 };
 
-/** Dışarıdan yeniden kullanım için: tarih girdisi doğrulaması. */
+/** Re-export for external date input validation. */
 export const isValidIsoDate = (s: string): boolean => Number.isFinite(isoToDay(s));

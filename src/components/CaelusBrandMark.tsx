@@ -1,6 +1,6 @@
 import React from 'react';
 import type { BridgeLightingMode } from '../theme/ecdisPalettes';
-import { useI18n } from '../i18n';
+import { useI18n, pickLocaleText } from '../i18n';
 
 export const CAELUS_LOGO_SVG_PATH = '/brand/caelus-logo.svg';
 
@@ -28,10 +28,21 @@ interface CaelusBrandMarkProps {
 export const CaelusBrandMark: React.FC<CaelusBrandMarkProps> = ({
   variant,
   lightingMode,
-  subtitleTr = 'Küresel Denizcilik Karar, Rota ve Filo Fizibilite Sistemi',
+  subtitleTr,
   onClick,
 }) => {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
+  const resolvedSubtitle =
+    subtitleTr ??
+    pickLocaleText(
+      {
+        tr: 'Küresel Denizcilik Karar, Rota ve Filo Fizibilite Sistemi',
+        en: 'Global Maritime Decision, Routing & Fleet Feasibility System',
+        el: 'Παγκόσμιο Ναυτιλιακό Σύστημα Αποφάσεων, Δρομολόγησης & Στόλου',
+        fr: 'Système Mondial de Décision, Routage & Faisabilité de Flotte',
+      },
+      locale
+    );
   const activeLogoSrc = lightingMode
     ? CAELUS_ECDIS_LOGO_SVG_PATHS[lightingMode]
     : CAELUS_LOGO_SVG_PATH;
@@ -101,7 +112,7 @@ export const CaelusBrandMark: React.FC<CaelusBrandMarkProps> = ({
           >
             {t('ui.brandCaelus')}
           </div>
-          <div style={{ fontSize: '11px', color: '#94A3B8' }}>{subtitleTr}</div>
+          <div style={{ fontSize: '11px', color: '#94A3B8' }}>{resolvedSubtitle}</div>
         </div>
       </div>
     );
@@ -153,7 +164,7 @@ export const CaelusBrandMark: React.FC<CaelusBrandMarkProps> = ({
             marginTop: '2px',
           }}
         >
-          {subtitleTr}
+          {resolvedSubtitle}
         </div>
       </div>
     </div>

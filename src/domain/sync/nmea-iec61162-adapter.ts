@@ -18,6 +18,7 @@
  */
 import { MPS_PER_KNOT } from '../math/geo';
 import { roundTo } from '../math/stats';
+import { pickLocaleText } from '../../i18n/activeLocale';
 import type { AisFix } from './ais-spoofing-detector';
 
 const RAD_TO_DEG = 180 / Math.PI;
@@ -48,12 +49,24 @@ export interface TagBlockMetadata {
 function parseTagBlock(block: string): { ok: true; meta: TagBlockMetadata } | { ok: false; error: string } {
   const star = block.lastIndexOf('*');
   if (star < 0 || star + 3 !== block.length) {
-    return { ok: false, error: 'IEC 61162-450 etiket bloğu sağlama toplamı eksik' };
+    return {
+      ok: false,
+      error: pickLocaleText({
+        tr: 'IEC 61162-450 etiket bloğu sağlama toplamı eksik',
+        en: 'Missing IEC 61162-450 tag block checksum',
+      }),
+    };
   }
   const body = block.slice(0, star);
   const expected = parseInt(block.slice(star + 1), 16);
   if (Number.isNaN(expected) || computeNmeaXorChecksum(body) !== expected) {
-    return { ok: false, error: 'IEC 61162-450 etiket bloğu sağlama toplamı hatalı' };
+    return {
+      ok: false,
+      error: pickLocaleText({
+        tr: 'IEC 61162-450 etiket bloğu sağlama toplamı hatalı',
+        en: 'Invalid IEC 61162-450 tag block checksum',
+      }),
+    };
   }
   const raw: Record<string, string> = {};
   for (const part of body.split(',')) {
@@ -572,14 +585,18 @@ export class NmeaBridgeParser {
   parseLine(rawLine: string): NmeaParseOutcome {
     let line = rawLine.trim();
     if (!line || line.startsWith('#')) {
-      return { ok: false, reason: 'EmptyOrComment', detail: 'Boş veya yorum satırı' };
+      return { ok: false, reason: 'EmptyOrComment', detail: pickLocaleText({ tr: 'Boş veya yorum satırı', en: 'Empty or comment line' }) };
     }
 
     let tag: TagBlockMetadata | undefined;
     if (line.startsWith('\\')) {
       const endSlash = line.indexOf('\\', 1);
       if (endSlash < 0) {
-        return { ok: false, reason: 'MalformedFrame', detail: 'Kapanmamış IEC 61162-450 etiket bloğu' };
+        return {
+          ok: false,
+          reason: 'MalformedFrame',
+          detail: pickLocaleText({ tr: 'Kapanmamış IEC 61162-450 etiket bloğu', en: 'Unclosed IEC 61162-450 tag block' }),
+        };
       }
       const tb = parseTagBlock(line.slice(1, endSlash));
       if (!tb.ok) return { ok: false, reason: 'ChecksumMismatch', detail: tb.error };
@@ -590,15 +607,27 @@ export class NmeaBridgeParser {
 
     const prefix = line[0];
     if (prefix !== '$' && prefix !== '!') {
-      return { ok: false, reason: 'MalformedFrame', detail: `Geçersiz başlangıç karakteri: "${prefix}"` };
+      return {
+        ok: false,
+        reason: 'MalformedFrame',
+        detail: pickLocaleText({ tr: `Geçersiz başlangıç karakteri: "${prefix}"`, en: `Invalid start character: "${prefix}"` }),
+      };
     }
     const starIdx = line.lastIndexOf('*');
     if (starIdx < 0 || starIdx + 3 > line.length) {
-      return { ok: false, reason: 'MalformedFrame', detail: 'Sağlama toplamı (*HH) eksik' };
+      return {
+        ok: false,
+        reason: 'MalformedFrame',
+        detail: pickLocaleText({ tr: 'Sağlama toplamı (*HH) eksik', en: 'Missing checksum (*HH)' }),
+      };
     }
     const hex = line.slice(starIdx + 1, starIdx + 3);
     if (!/^[0-9A-Fa-f]{2}$/.test(hex)) {
-      return { ok: false, reason: 'MalformedFrame', detail: `Geçersiz onaltılık sağlama toplamı: "${hex}"` };
+      return {
+        ok: false,
+        reason: 'MalformedFrame',
+        detail: pickLocaleText({ tr: `Geçersiz onaltılık sağlama toplamı: "${hex}"`, en: `Invalid hexadecimal checksum: "${hex}"` }),
+      };
     }
     const body = line.slice(1, starIdx);
     const actualXor = computeNmeaXorChecksum(body);
@@ -607,30 +636,41 @@ export class NmeaBridgeParser {
       return {
         ok: false,
         reason: 'ChecksumMismatch',
-        detail: `XOR uyuşmazlığı: beklenen ${formatNmeaChecksum(actualXor)}, gelen ${hex.toUpperCase()}`,
+        detail: pickLocaleText({
+          tr: `XOR uyuşmazlığı: beklenen ${formatNmeaChecksum(actualXor)}, gelen ${hex.toUpperCase()}`,
+          en: `XOR checksum mismatch: expected ${formatNmeaChecksum(actualXor)}, got ${hex.toUpperCase()}`,
+        }),
       };
     }
 
     const f = body.split(',');
     const header = f[0];
     if (header.length < 5) {
-      return { ok: false, reason: 'MalformedFrame', detail: `Kısa adres alanı: "${header}"` };
+      return {
+        ok: false,
+        reason: 'MalformedFrame',
+        detail: pickLocaleText({ tr: `Kısa adres alanı: "${header}"`, en: `Short address field: "${header}"` }),
+      };
     }
 
     // NMEA 2000 SeaSmart kapsülü: $PCDIN,pgnHex,tsHex,srcHex,dataHex*CC
     if (header === 'PCDIN') {
-      if (f.length < 5) return { ok: false, reason: 'InvalidPayload', detail: 'PCDIN alanları eksik' };
+      if (f.length < 5) {
+        return { ok: false, reason: 'InvalidPayload', detail: pickLocaleText({ tr: 'PCDIN alanları eksik', en: 'Missing PCDIN fields' }) };
+      }
       const pgn = parseInt(f[1], 16);
       const ts = parseInt(f[2], 16);
       const src = parseInt(f[3], 16);
       const hexData = f[4];
       if (Number.isNaN(pgn) || hexData.length % 2 !== 0 || !/^[0-9A-Fa-f]+$/.test(hexData)) {
-        return { ok: false, reason: 'InvalidPayload', detail: 'PCDIN ikili verisi geçersiz' };
+        return { ok: false, reason: 'InvalidPayload', detail: pickLocaleText({ tr: 'PCDIN ikili verisi geçersiz', en: 'Invalid PCDIN binary payload' }) };
       }
       const bytes = new Uint8Array(hexData.length / 2);
       for (let i = 0; i < bytes.length; i++) bytes[i] = parseInt(hexData.slice(i * 2, i * 2 + 2), 16);
       const decoded = decodeNmea2000Pgn(pgn, bytes);
-      if (!decoded) return { ok: false, reason: 'UnsupportedSentence', detail: `Desteklenmeyen PGN: ${pgn}` };
+      if (!decoded) {
+        return { ok: false, reason: 'UnsupportedSentence', detail: pickLocaleText({ tr: `Desteklenmeyen PGN: ${pgn}`, en: `Unsupported PGN: ${pgn}` }) };
+      }
       return { ok: true, message: { kind: 'N2K_PGN', sourceAddress: src, timestampRaw: ts, decoded }, tag };
     }
 
@@ -638,7 +678,9 @@ export class NmeaBridgeParser {
     const formatter = header.slice(2);
 
     if (prefix === '!' && (formatter === 'VDM' || formatter === 'VDO')) {
-      if (f.length < 7) return { ok: false, reason: 'InvalidPayload', detail: 'AIVDM alan sayısı yetersiz' };
+      if (f.length < 7) {
+        return { ok: false, reason: 'InvalidPayload', detail: pickLocaleText({ tr: 'AIVDM alan sayısı yetersiz', en: 'Insufficient AIVDM fields' }) };
+      }
       const fragCount = Number(f[1]);
       const fragNum = Number(f[2]);
       const seqId = f[3] || '0';
@@ -646,7 +688,7 @@ export class NmeaBridgeParser {
       const payload = f[5];
       const fillBits = Number(f[6]);
       if (!Number.isInteger(fragCount) || fragCount < 1 || fragCount > 9 || !Number.isInteger(fragNum) || fragNum < 1 || fragNum > fragCount) {
-        return { ok: false, reason: 'InvalidPayload', detail: 'AIVDM parça numarası geçersiz' };
+        return { ok: false, reason: 'InvalidPayload', detail: pickLocaleText({ tr: 'AIVDM parça numarası geçersiz', en: 'Invalid AIVDM fragment number' }) };
       }
       let combinedPayload = payload;
       let finalFill = fillBits;
@@ -669,21 +711,29 @@ export class NmeaBridgeParser {
         combinedPayload = '';
         for (let p = 1; p <= fragCount; p++) {
           const part = st.parts.get(p);
-          if (!part) return { ok: false, reason: 'InvalidPayload', detail: 'Eksik AIVDM parçası' };
+          if (!part) {
+            return { ok: false, reason: 'InvalidPayload', detail: pickLocaleText({ tr: 'Eksik AIVDM parçası', en: 'Missing AIVDM fragment' }) };
+          }
           combinedPayload += part.payload;
           if (p === fragCount) finalFill = part.fillBits;
         }
       }
       const bits = armorToSixBitStream(combinedPayload, finalFill);
-      if (!bits) return { ok: false, reason: 'InvalidPayload', detail: 'AIVDM 6-bit zırh çözümü başarısız' };
+      if (!bits) {
+        return { ok: false, reason: 'InvalidPayload', detail: pickLocaleText({ tr: 'AIVDM 6-bit zırh çözümü başarısız', en: 'AIVDM 6-bit armor decoding failed' }) };
+      }
       const ais = decodeAisBitStream(bits);
-      if (!ais) return { ok: false, reason: 'InvalidPayload', detail: 'AIS bit akışı çok kısa' };
+      if (!ais) {
+        return { ok: false, reason: 'InvalidPayload', detail: pickLocaleText({ tr: 'AIS bit akışı çok kısa', en: 'AIS bit stream too short' }) };
+      }
       return { ok: true, message: { kind: 'AIVDM', talker, ownVessel: formatter === 'VDO', channel, ais }, tag };
     }
 
     switch (formatter) {
       case 'GGA': {
-        if (f.length < 15) return { ok: false, reason: 'InvalidPayload', detail: 'GGA alan sayısı < 15' };
+        if (f.length < 15) {
+          return { ok: false, reason: 'InvalidPayload', detail: pickLocaleText({ tr: 'GGA alan sayısı < 15', en: 'GGA field count < 15' }) };
+        }
         const time = f[1] ? parseNmeaUtcTime(f[1], undefined, this.currentDateMs) : null;
         const fixQuality = optNum(f[6]) ?? 0;
         const lat = parseNmeaLatLon(f[2], f[3], true);
@@ -706,7 +756,9 @@ export class NmeaBridgeParser {
         };
       }
       case 'RMC': {
-        if (f.length < 12) return { ok: false, reason: 'InvalidPayload', detail: 'RMC alan sayısı < 12' };
+        if (f.length < 12) {
+          return { ok: false, reason: 'InvalidPayload', detail: pickLocaleText({ tr: 'RMC alan sayısı < 12', en: 'RMC field count < 12' }) };
+        }
         const status = f[2] === 'A' ? 'A' : 'V';
         const time = f[1] ? parseNmeaUtcTime(f[1], f[9] || undefined, this.currentDateMs) : null;
         if (time) this.currentDateMs = time.timestampMs;
@@ -730,7 +782,9 @@ export class NmeaBridgeParser {
         };
       }
       case 'VHW': {
-        if (f.length < 9) return { ok: false, reason: 'InvalidPayload', detail: 'VHW alan sayısı < 9' };
+        if (f.length < 9) {
+          return { ok: false, reason: 'InvalidPayload', detail: pickLocaleText({ tr: 'VHW alan sayısı < 9', en: 'VHW field count < 9' }) };
+        }
         const stwKn = optNum(f[5]);
         const stwKmh = optNum(f[7]);
         return {
@@ -747,7 +801,9 @@ export class NmeaBridgeParser {
         };
       }
       case 'MWV': {
-        if (f.length < 6) return { ok: false, reason: 'InvalidPayload', detail: 'MWV alan sayısı < 6' };
+        if (f.length < 6) {
+          return { ok: false, reason: 'InvalidPayload', detail: pickLocaleText({ tr: 'MWV alan sayısı < 6', en: 'MWV field count < 6' }) };
+        }
         const ref = f[2] === 'T' ? 'T' : 'R';
         const unit = (['K', 'M', 'N', 'S'].includes(f[4]) ? f[4] : 'N') as 'K' | 'M' | 'N' | 'S';
         const rawSpeed = optNum(f[3]);
@@ -767,7 +823,9 @@ export class NmeaBridgeParser {
         };
       }
       case 'DBT': {
-        if (f.length < 7) return { ok: false, reason: 'InvalidPayload', detail: 'DBT alan sayısı < 7' };
+        if (f.length < 7) {
+          return { ok: false, reason: 'InvalidPayload', detail: pickLocaleText({ tr: 'DBT alan sayısı < 7', en: 'DBT field count < 7' }) };
+        }
         const feet = optNum(f[1]);
         const meters = optNum(f[3]);
         const fathoms = optNum(f[5]);
@@ -786,7 +844,11 @@ export class NmeaBridgeParser {
         };
       }
       default:
-        return { ok: false, reason: 'UnsupportedSentence', detail: `Desteklenmeyen NMEA cümlesi: ${header}` };
+        return {
+          ok: false,
+          reason: 'UnsupportedSentence',
+          detail: pickLocaleText({ tr: `Desteklenmeyen NMEA cümlesi: ${header}`, en: `Unsupported NMEA sentence: ${header}` }),
+        };
     }
   }
 }

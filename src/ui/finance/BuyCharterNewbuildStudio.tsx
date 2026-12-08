@@ -22,10 +22,31 @@ import {
   evaluateBuyCharterNewbuild,
   type FinancingOptionId,
 } from '../../engines/finance/npvIrr';
-import { useI18n } from '../../i18n';
+import { pickLocaleText, useI18n } from '../../i18n';
+import type { ActiveLocaleCode } from '../../i18n/activeLocale';
+
+function localizeOptionLabel(id: FinancingOptionId, locale: ActiveLocaleCode): string {
+  switch (id) {
+    case 'buy':
+      return pickLocaleText(
+        { tr: 'İkinci El Alım', en: 'Secondhand Buy', el: 'Αγορά Μεταχειρισμένου', fr: 'Achat occasion' },
+        locale
+      );
+    case 'charter':
+      return pickLocaleText(
+        { tr: 'Kiralama (TC)', en: 'Time Charter (TC)', el: 'Χρονοναύλωση (TC)', fr: 'Affrètement (TC)' },
+        locale
+      );
+    case 'newbuild':
+      return pickLocaleText(
+        { tr: 'Yeni İnşa', en: 'Newbuild', el: 'Νεότευκτο', fr: 'Construction neuve' },
+        locale
+      );
+  }
+}
 
 export const BuyCharterNewbuildStudio: React.FC = () => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const ctx = useCaelus();
   const now = ctx.now();
   const opDays = ctx.commercial.operatingDaysPerYear;
@@ -77,31 +98,85 @@ export const BuyCharterNewbuildStudio: React.FC = () => {
     ]
   );
 
-  const prov = modelProvenance('10 Yıllık Alım / Kiralama / Yeni İnşa Modeli', now, 62);
+  const assumptionNote = pickLocaleText(
+    {
+      tr: STUDIO_ASSUMPTION_NOTE_TR,
+      en: 'Vessel acquisition/newbuild prices, charter hire, loan interest, and scrap values are CAELUS assumptions — replace with actual quotes. Calculations use pre-tax free cash flow.',
+      el: 'Οι τιμές αγοράς/νεότευκτου, ναύλωσης, επιτοκίου και διάλυσης είναι παραδοχές CAELUS — αντικαταστήστε με πραγματικές προσφορές. Ελεύθερες ταμειακές ροές προ φόρων.',
+      fr: 'Les prix d’acquisition/construction neuve, taux d’affrètement, intérêt et ferraille sont des hypothèses CAELUS — remplacez par vos devis. Flux libres avant impôt.',
+    },
+    locale
+  );
+
+  const prov = modelProvenance(
+    pickLocaleText(
+      {
+        tr: '10 Yıllık Alım / Kiralama / Yeni İnşa Modeli',
+        en: '10-Year Buy / Charter / Newbuild Model',
+        el: '10-Ετές Μοντέλο Αγοράς / Ναύλωσης / Νεότευκτου',
+        fr: 'Modèle 10 ans Achat / Affrètement / Construction neuve',
+      },
+      locale
+    ),
+    now,
+    62
+  );
   const order: FinancingOptionId[] = ['buy', 'charter', 'newbuild'];
   const best = result.options[result.bestByNpv];
+  const bestLabel = localizeOptionLabel(best.id, locale);
+  const undefinedLabel = pickLocaleText(
+    { tr: 'tanımsız', en: 'N/A', el: 'Μ/Δ', fr: 'N/D' },
+    locale
+  );
+  const yrUnit = pickLocaleText({ tr: 'yıl', en: 'yr', el: 'έτη', fr: 'ans' }, locale);
+  const over10Yr = pickLocaleText({ tr: '>10 yıl', en: '>10 yr', el: '>10 έτη', fr: '>10 ans' }, locale);
 
   const studioEvidence: CalcEvidence = {
-    titleTr: '10 yıllık NPV ve IRR hesabı (vergi öncesi)',
+    titleTr: pickLocaleText(
+      {
+        tr: '10 yıllık NPV ve IRR hesabı (vergi öncesi)',
+        en: '10-year NPV & IRR calculation (pre-tax)',
+        el: 'Υπολογισμός 10-ετούς NPV & IRR (προ φόρων)',
+        fr: 'Calcul VAN et TRI sur 10 ans (avant impôt)',
+      },
+      locale
+    ),
     formulaTr: 'NPV = Σ(t=0..10) CF_t / (1 + r)^t · IRR: NPV(IRR) = 0',
     inputs: [
-      { labelTr: 'Yıllık net gelir', value: fmtEur(annualRev) },
-      { labelTr: 'Yıllık işletme gideri', value: fmtEur(annualOpex) },
-      { labelTr: 'Yıllık klas/bakım', value: fmtEur(annualMaint) },
-      { labelTr: 'İskonto oranı (r)', value: fmtPct(discountRatePct, 1) },
-      { labelTr: 'Kredi faizi / LTV', value: `${fmtPct(loanInterestPct, 1)} / ${fmtPct(loanLtvPct, 0)}` },
+      {
+        labelTr: pickLocaleText({ tr: 'Yıllık net gelir', en: 'Annual net revenue', el: 'Ετήσια καθαρά έσοδα', fr: 'Revenu net annuel' }, locale),
+        value: fmtEur(annualRev),
+      },
+      {
+        labelTr: pickLocaleText({ tr: 'Yıllık işletme gideri', en: 'Annual operating cost', el: 'Ετήσιο λειτουργικό κόστος', fr: 'Coût d’exploitation annuel' }, locale),
+        value: fmtEur(annualOpex),
+      },
+      {
+        labelTr: pickLocaleText({ tr: 'Yıllık klas/bakım', en: 'Annual class/maintenance', el: 'Ετήσια κλάση/συντήρηση', fr: 'Classe / maintenance annuelle' }, locale),
+        value: fmtEur(annualMaint),
+      },
+      {
+        labelTr: pickLocaleText({ tr: 'İskonto oranı (r)', en: 'Discount rate (r)', el: 'Επιτόκιο προεξόφλησης (r)', fr: 'Taux d’actualisation (r)' }, locale),
+        value: fmtPct(discountRatePct, 1),
+      },
+      {
+        labelTr: pickLocaleText({ tr: 'Kredi faizi / LTV', en: 'Loan interest / LTV', el: 'Επιτόκιο δανείου / LTV', fr: 'Taux prêt / LTV' }, locale),
+        value: `${fmtPct(loanInterestPct, 1)} / ${fmtPct(loanLtvPct, 0)}`,
+      },
     ],
     steps: order.map((id) => ({
-      labelTr: result.options[id].labelTr,
-      expression: `IRR: ${result.options[id].irrPct !== null ? fmtPct(result.options[id].irrPct, 1) : 'tanımsız'}`,
+      labelTr: localizeOptionLabel(id, locale),
+      expression: `IRR: ${result.options[id].irrPct !== null ? fmtPct(result.options[id].irrPct, 1) : undefinedLabel}`,
       value: fmtEur(result.options[id].npvEur),
     })),
-    resultLabelTr: 'En yüksek NPV seçeneği',
-    resultValue: `${best.labelTr} (${fmtEur(best.npvEur)})`,
-    basisTr: STUDIO_ASSUMPTION_NOTE_TR,
+    resultLabelTr: pickLocaleText(
+      { tr: 'En yüksek NPV seçeneği', en: 'Highest NPV option', el: 'Επιλογή υψηλότερου NPV', fr: 'Option à VAN maximale' },
+      locale
+    ),
+    resultValue: `${bestLabel} (${fmtEur(best.npvEur)})`,
+    basisTr: assumptionNote,
   };
 
-  // Kümülatif nakit akışı SVG çizgi grafiği (Yıl 0..10)
   const cumSeries = order.map((id) => {
     let c = 0;
     return result.options[id].cashflows.map((v) => {
@@ -130,16 +205,29 @@ export const BuyCharterNewbuildStudio: React.FC = () => {
     newbuild: result.options.newbuild.cashflows[y],
   }));
 
+  const yearPrefix = pickLocaleText({ tr: 'Yıl', en: 'Yr', el: 'Έτος', fr: 'An' }, locale);
+
   return (
     <ScreenRoot testId="screen-studio">
       <Section
         title={t('ui.buyCharterStudioTitle')}
-        subtitle="Kredi annüitesi, havuz/retrofit ve hurda/kalıntı değeriyle NPV ve IRR kıyaslaması"
-        right={<Pill tone="ok">{t('ui.bestPrefix')} {best.labelTr}</Pill>}
+        subtitle={pickLocaleText(
+          {
+            tr: 'Kredi annüitesi, havuz/retrofit ve hurda/kalıntı değeriyle NPV ve IRR kıyaslaması',
+            en: 'NPV and IRR comparison including loan annuity, drydock/retrofit, and residual/scrap value',
+            el: 'Σύγκριση NPV και IRR με δόσεις δανείου, δεξαμενισμό/retrofit και υπολειμματική αξία',
+            fr: 'Comparaison VAN et TRI incluant annuité de prêt, cale sèche/retrofit et valeur résiduelle',
+          },
+          locale
+        )}
+        right={<Pill tone="ok">{t('ui.bestPrefix')} {bestLabel}</Pill>}
       >
-        <Note>{STUDIO_ASSUMPTION_NOTE_TR}</Note>
+        <Note>{assumptionNote}</Note>
         <SliderField
-          label="İskonto oranı (WACC)"
+          label={pickLocaleText(
+            { tr: 'İskonto oranı (WACC)', en: 'Discount rate (WACC)', el: 'Επιτόκιο προεξόφλησης (WACC)', fr: 'Taux d’actualisation (WACC)' },
+            locale
+          )}
           value={discountRatePct}
           min={4}
           max={20}
@@ -148,14 +236,55 @@ export const BuyCharterNewbuildStudio: React.FC = () => {
           onChange={setDiscountRatePct}
         />
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-          <SliderField label="Kredi faizi" value={loanInterestPct} min={2} max={14} step={0.5} unit="%" onChange={setLoanInterestPct} />
-          <SliderField label="Borçlanma (LTV)" value={loanLtvPct} min={0} max={85} step={5} unit="%" onChange={setLoanLtvPct} />
+          <SliderField
+            label={pickLocaleText({ tr: 'Kredi faizi', en: 'Loan interest', el: 'Επιτόκιο δανείου', fr: 'Taux d’intérêt' }, locale)}
+            value={loanInterestPct}
+            min={2}
+            max={14}
+            step={0.5}
+            unit="%"
+            onChange={setLoanInterestPct}
+          />
+          <SliderField
+            label={pickLocaleText({ tr: 'Borçlanma (LTV)', en: 'Leverage (LTV)', el: 'Μόχλευση (LTV)', fr: 'Financement (LTV)' }, locale)}
+            value={loanLtvPct}
+            min={0}
+            max={85}
+            step={5}
+            unit="%"
+            onChange={setLoanLtvPct}
+          />
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-          <NumberField label="İkinci el alım (€)" value={secondhandPriceEur} min={500000} step={100000} onChange={setSecondhandPriceEur} />
-          <NumberField label="Yıllık kiralama (€)" value={annualCharterHireEur} min={100000} step={50000} onChange={setAnnualCharterHireEur} />
-          <NumberField label="Yeni inşa bedeli (€)" value={newbuildPriceEur} min={1000000} step={250000} onChange={setNewbuildPriceEur} />
-          <NumberField label="Yeni inşa tasarruf (%)" value={newbuildSavingPct} min={0} max={35} step={1} onChange={setNewbuildSavingPct} />
+          <NumberField
+            label={pickLocaleText({ tr: 'İkinci el alım (€)', en: 'Secondhand purchase (€)', el: 'Αγορά μεταχειρισμένου (€)', fr: 'Achat occasion (€)' }, locale)}
+            value={secondhandPriceEur}
+            min={500000}
+            step={100000}
+            onChange={setSecondhandPriceEur}
+          />
+          <NumberField
+            label={pickLocaleText({ tr: 'Yıllık kiralama (€)', en: 'Annual charter hire (€)', el: 'Ετήσια χρονοναύλωση (€)', fr: 'Affrètement annuel (€)' }, locale)}
+            value={annualCharterHireEur}
+            min={100000}
+            step={50000}
+            onChange={setAnnualCharterHireEur}
+          />
+          <NumberField
+            label={pickLocaleText({ tr: 'Yeni inşa bedeli (€)', en: 'Newbuild price (€)', el: 'Κόστος νεότευκτου (€)', fr: 'Prix neuf (€)' }, locale)}
+            value={newbuildPriceEur}
+            min={1000000}
+            step={250000}
+            onChange={setNewbuildPriceEur}
+          />
+          <NumberField
+            label={pickLocaleText({ tr: 'Yeni inşa tasarruf (%)', en: 'Newbuild opex saving (%)', el: 'Εξοικονόμηση νεότευκτου (%)', fr: 'Économie neuf (%)' }, locale)}
+            value={newbuildSavingPct}
+            min={0}
+            max={35}
+            step={1}
+            onChange={setNewbuildSavingPct}
+          />
         </div>
       </Section>
 
@@ -164,30 +293,36 @@ export const BuyCharterNewbuildStudio: React.FC = () => {
           <Kpis
             items={[
               {
-                labelTr: 'İkinci El Alım NPV',
+                labelTr: `${localizeOptionLabel('buy', locale)} NPV`,
                 value: fmtEur(result.options.buy.npvEur),
-                sub: `IRR: ${result.options.buy.irrPct !== null ? fmtPct(result.options.buy.irrPct, 1) : 'tanımsız'}`,
+                sub: `IRR: ${result.options.buy.irrPct !== null ? fmtPct(result.options.buy.irrPct, 1) : undefinedLabel}`,
               },
               {
-                labelTr: 'Kiralama (TC) NPV',
+                labelTr: `${localizeOptionLabel('charter', locale)} NPV`,
                 value: fmtEur(result.options.charter.npvEur),
-                sub: 'Ön sermayesiz (IRR tanımsız)',
+                sub: pickLocaleText(
+                  { tr: 'Ön sermayesiz (IRR tanımsız)', en: 'No upfront CapEx (IRR N/A)', el: 'Χωρίς αρχικό κεφάλαιο (IRR Μ/Δ)', fr: 'Sans CapEx initial (TRI N/D)' },
+                  locale
+                ),
               },
               {
-                labelTr: 'Yeni İnşa NPV',
+                labelTr: `${localizeOptionLabel('newbuild', locale)} NPV`,
                 value: fmtEur(result.options.newbuild.npvEur),
-                sub: `IRR: ${result.options.newbuild.irrPct !== null ? fmtPct(result.options.newbuild.irrPct, 1) : 'tanımsız'}`,
+                sub: `IRR: ${result.options.newbuild.irrPct !== null ? fmtPct(result.options.newbuild.irrPct, 1) : undefinedLabel}`,
               },
               {
-                labelTr: 'Alım geri ödeme',
+                labelTr: pickLocaleText(
+                  { tr: 'Alım geri ödeme', en: 'Buy payback', el: 'Απόσβεση αγοράς', fr: 'Retour sur achat' },
+                  locale
+                ),
                 value:
                   result.options.buy.paybackYears !== null
-                    ? `${fmtNum(result.options.buy.paybackYears, 1)} yıl`
-                    : '>10 yıl',
-                sub: `Yeni inşa: ${
+                    ? `${fmtNum(result.options.buy.paybackYears, 1)} ${yrUnit}`
+                    : over10Yr,
+                sub: `${localizeOptionLabel('newbuild', locale)}: ${
                   result.options.newbuild.paybackYears !== null
-                    ? `${fmtNum(result.options.newbuild.paybackYears, 1)} yıl`
-                    : '>10 yıl'
+                    ? `${fmtNum(result.options.newbuild.paybackYears, 1)} ${yrUnit}`
+                    : over10Yr
                 }`,
               },
             ]}
@@ -215,14 +350,48 @@ export const BuyCharterNewbuildStudio: React.FC = () => {
         </div>
       </Section>
 
-      <Section title={t('ui.annualFcfTitle')} subtitle="Yıl 0: peşinat; Yıl 10: kalıntı / hurda değeri dahil">
+      <Section
+        title={t('ui.annualFcfTitle')}
+        subtitle={pickLocaleText(
+          {
+            tr: 'Yıl 0: peşinat; Yıl 10: kalıntı / hurda değeri dahil',
+            en: 'Year 0: down payment; Year 10: includes residual / scrap value',
+            el: 'Έτος 0: προκαταβολή· Έτος 10: περιλαμβάνει υπολειμματική αξία',
+            fr: 'An 0 : apport initial ; An 10 : valeur résiduelle / ferraille incluse',
+          },
+          locale
+        )}
+      >
         <DataTable
           testId="studio-cashflows-table"
           columns={[
-            { key: 'y', headerTr: 'Yıl', widthPct: 16, render: (r) => `Yıl ${r.year}` },
-            { key: 'b', headerTr: 'Alım', numeric: true, widthPct: 28, render: (r) => fmtSignedEur(r.buy) },
-            { key: 'c', headerTr: 'Kiralama', numeric: true, widthPct: 28, render: (r) => fmtSignedEur(r.charter) },
-            { key: 'n', headerTr: 'Yeni İnşa', numeric: true, widthPct: 28, render: (r) => fmtSignedEur(r.newbuild) },
+            {
+              key: 'y',
+              headerTr: pickLocaleText({ tr: 'Yıl', en: 'Year', el: 'Έτος', fr: 'Année' }, locale),
+              widthPct: 16,
+              render: (r) => `${yearPrefix} ${r.year}`,
+            },
+            {
+              key: 'b',
+              headerTr: pickLocaleText({ tr: 'Alım', en: 'Buy', el: 'Αγορά', fr: 'Achat' }, locale),
+              numeric: true,
+              widthPct: 28,
+              render: (r) => fmtSignedEur(r.buy),
+            },
+            {
+              key: 'c',
+              headerTr: pickLocaleText({ tr: 'Kiralama', en: 'Charter', el: 'Ναύλωση', fr: 'Affrèt.' }, locale),
+              numeric: true,
+              widthPct: 28,
+              render: (r) => fmtSignedEur(r.charter),
+            },
+            {
+              key: 'n',
+              headerTr: pickLocaleText({ tr: 'Yeni İnşa', en: 'Newbuild', el: 'Νεότευκτο', fr: 'Neuf' }, locale),
+              numeric: true,
+              widthPct: 28,
+              render: (r) => fmtSignedEur(r.newbuild),
+            },
           ]}
           rows={yearRows}
           rowKey={(r) => String(r.year)}

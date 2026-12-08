@@ -177,7 +177,7 @@ describe('Dalga 2 · Zero-Internet Killswitch & 10 Motor Tam Entegrasyon Kapıs�
     ].join('\n');
     const replay = replayNmeaLog(nmeaBatch);
     const spoofCheck = detectAisSpoofing(replay.aisFixes);
-    expect(spoofCheck.vessels[0].verdictTr).toBe('Temiz');
+    expect(spoofCheck.vessels[0].verdictTr).toBe('Clean');
 
     // 6a. Çevrimdışı OFAC / EU / UN Yaptırım & Gölge Filo Tarayıcısı (gerçek yerel CSV varsa 23.878 satır, yoksa sentetik kesit)
     const csvPath = path.resolve(process.cwd(), 'data/offline_cache/opensanctions_maritime.csv');
@@ -282,7 +282,7 @@ describe('Dalga 2 · Zero-Internet Killswitch & 10 Motor Tam Entegrasyon Kapıs�
     expect(httpUw.status).toBe(200);
     expect((httpUw.body.result as any).compositeScore).toBe(directUw.compositeScore);
     expect(directUw.compositeScore).toBeLessThan(200);
-    expect(directUw.tier).toBe('Tercihli');
+    expect(directUw.tier).toBe('Preferred');
 
     // 8b. 2026–2035 CII Yörünge & Retrofit ROI Motoru (MEPC.353(78), MEPC.354(78), MEPC.400(83))
     expect(ADOPTED_Z_FACTORS[2027]).toBe(13.625);

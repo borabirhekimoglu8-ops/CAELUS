@@ -21,6 +21,29 @@ export const ROLE_LABELS_TR: Record<RoleId, string> = {
   compliance_class: 'Uyum / Klas',
 };
 
+export const ROLE_LABELS_BY_LOCALE: Record<'tr' | 'en' | 'el' | 'fr', Record<RoleId, string>> = {
+  tr: ROLE_LABELS_TR,
+  en: {
+    executive: 'Executive',
+    operations_captain: 'Operations / Master',
+    compliance_class: 'Compliance / Class',
+  },
+  el: {
+    executive: 'Διοίκηση',
+    operations_captain: 'Επιχειρήσεις / Πλοίαρχος',
+    compliance_class: 'Συμμόρφωση / Νηογνώμονας',
+  },
+  fr: {
+    executive: 'Direction',
+    operations_captain: 'Opérations / Commandant',
+    compliance_class: 'Conformité / Classe',
+  },
+};
+
+export function getRoleLabel(locale: 'tr' | 'en' | 'el' | 'fr', role: RoleId): string {
+  return (ROLE_LABELS_BY_LOCALE[locale] ?? ROLE_LABELS_BY_LOCALE.en)[role];
+}
+
 export const ALL_ROLES: readonly RoleId[] = [
   'executive',
   'operations_captain',

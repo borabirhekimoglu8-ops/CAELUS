@@ -9,6 +9,8 @@
  * Bayrak devleti idaresinin tanıdığı istisnalar bu denetime dahil değildir.
  */
 
+import { pickLocaleText } from '../../i18n/activeLocale';
+
 export const REST_RULES = {
   minRestIn24h: 10,
   minRestIn7d: 77,
@@ -25,11 +27,36 @@ export type WorkPlan = readonly boolean[];
 export type RestRuleId = 'rest24' | 'rest7d' | 'periods' | 'minPeriod' | 'interval14';
 
 export const REST_RULE_LABEL_TR: Record<RestRuleId, string> = {
-  rest24: 'Her 24 saatte en az 10 saat dinlenme',
-  rest7d: 'Her 7 günde en az 77 saat dinlenme',
-  periods: 'Günlük dinlenme en çok 2 periyot',
-  minPeriod: 'Dinlenme periyotlarından biri en az 6 saat',
-  interval14: 'Dinlenmeler arası en çok 14 saat',
+  get rest24() {
+    return pickLocaleText({
+      tr: 'Her 24 saatte en az 10 saat dinlenme',
+      en: 'At least 10 hours of rest in any 24-hour period',
+    });
+  },
+  get rest7d() {
+    return pickLocaleText({
+      tr: 'Her 7 günde en az 77 saat dinlenme',
+      en: 'At least 77 hours of rest in any 7-day period',
+    });
+  },
+  get periods() {
+    return pickLocaleText({
+      tr: 'Günlük dinlenme en çok 2 periyot',
+      en: 'Daily rest divided into no more than 2 periods',
+    });
+  },
+  get minPeriod() {
+    return pickLocaleText({
+      tr: 'Dinlenme periyotlarından biri en az 6 saat',
+      en: 'At least one rest period of at least 6 hours',
+    });
+  },
+  get interval14() {
+    return pickLocaleText({
+      tr: 'Dinlenmeler arası en çok 14 saat',
+      en: 'Interval between consecutive rest periods ≤ 14 hours',
+    });
+  },
 };
 
 export interface RestViolation {
@@ -97,7 +124,12 @@ export function checkRestCompliance(
   opts: { cyclic?: boolean } = {}
 ): RestComplianceResult {
   if (plan.length !== PLAN_HOURS) {
-    throw new Error(`Vardiya planı ${PLAN_HOURS} saatlik olmalı (7 gün × 24 saat).`);
+    throw new Error(
+      pickLocaleText({
+        tr: `Vardiya planı ${PLAN_HOURS} saatlik olmalı (7 gün × 24 saat).`,
+        en: `Watch plan must contain ${PLAN_HOURS} hours (7 days × 24 hours).`,
+      })
+    );
   }
   const cyclic = opts.cyclic ?? false;
   const n = PLAN_HOURS;
@@ -120,7 +152,10 @@ export function checkRestCompliance(
         day: Math.floor(runStart / 24),
         measured: runMin,
         limit: REST_RULES.minRestIn24h,
-        detailTr: `Saat ${runStart}–${endExclusive + 24} arasındaki 24 saatlik pencerelerde dinlenme en az ${runMin} saat (alt sınır ${REST_RULES.minRestIn24h}).`,
+        detailTr: pickLocaleText({
+          tr: `Saat ${runStart}–${endExclusive + 24} arasındaki 24 saatlik pencerelerde dinlenme en az ${runMin} saat (alt sınır ${REST_RULES.minRestIn24h}).`,
+          en: `In 24-hour windows between hours ${runStart}–${endExclusive + 24}, minimum rest is ${runMin} h (minimum ${REST_RULES.minRestIn24h} h).`,
+        }),
       });
       runStart = -1;
       runMin = 24;
@@ -149,7 +184,10 @@ export function checkRestCompliance(
       day: 0,
       measured: totalRest,
       limit: REST_RULES.minRestIn7d,
-      detailTr: `7 günde toplam ${totalRest} saat dinlenme (alt sınır ${REST_RULES.minRestIn7d}).`,
+      detailTr: pickLocaleText({
+        tr: `7 günde toplam ${totalRest} saat dinlenme (alt sınır ${REST_RULES.minRestIn7d}).`,
+        en: `Total 7-day rest is ${totalRest} h (minimum ${REST_RULES.minRestIn7d} h).`,
+      }),
     });
   }
 
@@ -179,7 +217,10 @@ export function checkRestCompliance(
         day,
         measured: touching.length,
         limit: REST_RULES.maxRestPeriodsPerDay,
-        detailTr: `Gün ${day + 1}: dinlenme ${touching.length} periyoda bölünmüş (en çok ${REST_RULES.maxRestPeriodsPerDay}).`,
+        detailTr: pickLocaleText({
+          tr: `Gün ${day + 1}: dinlenme ${touching.length} periyoda bölünmüş (en çok ${REST_RULES.maxRestPeriodsPerDay}).`,
+          en: `Day ${day + 1}: rest split into ${touching.length} periods (maximum ${REST_RULES.maxRestPeriodsPerDay}).`,
+        }),
       });
     }
     if (restHours > 0 && longest < REST_RULES.minLongestRestPeriod) {
@@ -191,7 +232,10 @@ export function checkRestCompliance(
         day,
         measured: longest,
         limit: REST_RULES.minLongestRestPeriod,
-        detailTr: `Gün ${day + 1}: en uzun dinlenme periyodu ${longest} saat (alt sınır ${REST_RULES.minLongestRestPeriod}).`,
+        detailTr: pickLocaleText({
+          tr: `Gün ${day + 1}: en uzun dinlenme periyodu ${longest} saat (alt sınır ${REST_RULES.minLongestRestPeriod}).`,
+          en: `Day ${day + 1}: longest rest period is ${longest} h (minimum ${REST_RULES.minLongestRestPeriod} h).`,
+        }),
       });
     }
     days.push({ day, restHours, periodCount: touching.length, longestPeriodHours: longest, ok });
@@ -210,7 +254,10 @@ export function checkRestCompliance(
         day: Math.floor(w.startHour / 24),
         measured: w.length,
         limit: REST_RULES.maxIntervalBetweenRests,
-        detailTr: `Saat ${w.startHour}'den başlayan kesintisiz çalışma ${w.length} saat (üst sınır ${REST_RULES.maxIntervalBetweenRests}).`,
+        detailTr: pickLocaleText({
+          tr: `Saat ${w.startHour}'den başlayan kesintisiz çalışma ${w.length} saat (üst sınır ${REST_RULES.maxIntervalBetweenRests}).`,
+          en: `Continuous work starting at hour ${w.startHour} lasts ${w.length} h (maximum ${REST_RULES.maxIntervalBetweenRests} h).`,
+        }),
       });
     }
   }
@@ -248,11 +295,56 @@ const range = (from: number, to: number): number[] =>
   Array.from({ length: to - from }, (_, i) => from + i);
 
 export const REST_TEMPLATES: readonly RestTemplate[] = [
-  { id: 'on4off8', labelTr: '4 saat nöbet / 8 saat dinlenme (00–04, 12–16)', workHours: [...range(0, 4), ...range(12, 16)] },
-  { id: 'on6off6', labelTr: '6 saat nöbet / 6 saat dinlenme', workHours: [...range(0, 6), ...range(12, 18)] },
-  { id: 'on12off12', labelTr: '12 saat nöbet / 12 saat dinlenme', workHours: range(6, 18) },
-  { id: 'day8', labelTr: 'Gündüz çalışması (08–16)', workHours: range(8, 16) },
-  { id: 'long15', labelTr: 'Uzun çalışma (06–21) — ihlal örneği', workHours: range(6, 21) },
+  {
+    id: 'on4off8',
+    get labelTr() {
+      return pickLocaleText({
+        tr: '4 saat nöbet / 8 saat dinlenme (00–04, 12–16)',
+        en: '4 h watch / 8 h rest (00–04, 12–16)',
+      });
+    },
+    workHours: [...range(0, 4), ...range(12, 16)],
+  },
+  {
+    id: 'on6off6',
+    get labelTr() {
+      return pickLocaleText({
+        tr: '6 saat nöbet / 6 saat dinlenme',
+        en: '6 h watch / 6 h rest',
+      });
+    },
+    workHours: [...range(0, 6), ...range(12, 18)],
+  },
+  {
+    id: 'on12off12',
+    get labelTr() {
+      return pickLocaleText({
+        tr: '12 saat nöbet / 12 saat dinlenme',
+        en: '12 h watch / 12 h rest',
+      });
+    },
+    workHours: range(6, 18),
+  },
+  {
+    id: 'day8',
+    get labelTr() {
+      return pickLocaleText({
+        tr: 'Gündüz çalışması (08–16)',
+        en: 'Day work (08–16)',
+      });
+    },
+    workHours: range(8, 16),
+  },
+  {
+    id: 'long15',
+    get labelTr() {
+      return pickLocaleText({
+        tr: 'Uzun çalışma (06–21) — ihlal örneği',
+        en: 'Extended shift (06–21) — non-compliant case',
+      });
+    },
+    workHours: range(6, 21),
+  },
 ];
 
 export function planFromTemplate(id: RestTemplateId): boolean[] {

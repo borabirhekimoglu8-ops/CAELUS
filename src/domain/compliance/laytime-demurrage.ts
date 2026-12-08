@@ -23,6 +23,8 @@
  *   Para hesabı tam sayı kuruş (cent) üzerinden yapılır.
  */
 
+import { getActiveIntlLocale, pickLocaleText } from '../../i18n/activeLocale';
+
 export type LocalDateTime = string;
 
 export interface Interval {
@@ -110,10 +112,19 @@ const LDT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 
 export function toMinutes(ldt: LocalDateTime): number {
   const m = ldt.match(LDT);
-  if (!m) throw new RangeError(`Geçersiz yerel zaman (YYYY-MM-DDTHH:mm bekleniyor): ${ldt}`);
+  if (!m) {
+    throw new RangeError(
+      pickLocaleText({
+        tr: `Geçersiz yerel zaman (YYYY-MM-DDTHH:mm bekleniyor): ${ldt}`,
+        en: `Invalid local date-time (expected YYYY-MM-DDTHH:mm): ${ldt}`,
+      })
+    );
+  }
   const ms = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
   const back = new Date(ms);
-  if (back.getUTCDate() !== +m[3] || back.getUTCHours() !== +m[4]) throw new RangeError(`Takvimde olmayan zaman: ${ldt}`);
+  if (back.getUTCDate() !== +m[3] || back.getUTCHours() !== +m[4]) {
+    throw new RangeError(pickLocaleText({ tr: `Takvimde olmayan zaman: ${ldt}`, en: `Non-existent calendar date-time: ${ldt}` }));
+  }
   return ms / 60000;
 }
 
@@ -131,16 +142,21 @@ function dateKey(min: number): string {
 
 function hm(t: string): number {
   const m = t.match(/^(\d{2}):(\d{2})$/);
-  if (!m) throw new RangeError(`Geçersiz saat: ${t}`);
+  if (!m) throw new RangeError(pickLocaleText({ tr: `Geçersiz saat: ${t}`, en: `Invalid time: ${t}` }));
   return +m[1] * 60 + +m[2];
 }
 
-/** Dakika → "G gün SS sa DD dk" */
+/** Dakika → "G gün SS sa DD dk" / "Dd HHh MMm" */
 export function formatDuration(totalMin: number): string {
   const d = Math.floor(totalMin / 1440);
   const h = Math.floor((totalMin % 1440) / 60);
   const m = totalMin % 60;
-  return `${d} gün ${String(h).padStart(2, '0')} sa ${String(m).padStart(2, '0')} dk`;
+  const hh = String(h).padStart(2, '0');
+  const mm = String(m).padStart(2, '0');
+  return pickLocaleText({
+    tr: `${d} gün ${hh} sa ${mm} dk`,
+    en: `${d}d ${hh}h ${mm}m`,
+  });
 }
 
 const DEFAULT_WINDOWS: Record<'SHEX' | 'FHEX', WeeklyWindow[]> = {
@@ -163,7 +179,11 @@ function inWeeklyWindow(min: number, w: WeeklyWindow): boolean {
 
 function makeIntervalTest(list: Interval[] | undefined): (min: number) => boolean {
   const iv = (list ?? []).map((i) => [toMinutes(i.from), toMinutes(i.to)] as const);
-  for (const [a, b] of iv) if (b < a) throw new RangeError('Aralık bitişi başlangıçtan önce olamaz');
+  for (const [a, b] of iv) {
+    if (b < a) {
+      throw new RangeError(pickLocaleText({ tr: 'Aralık bitişi başlangıçtan önce olamaz', en: 'Interval end cannot precede start' }));
+    }
+  }
   return (min) => iv.some(([a, b]) => min >= a && min < b);
 }
 
@@ -182,7 +202,7 @@ export function computeLaytimeCommencement(input: Pick<LaytimeInput, 'norTendere
   const c = input.commencement;
   if (c.kind === 'immediate') return nor;
   if (c.kind === 'turn_time') {
-    if (!(c.hours >= 0)) throw new RangeError('turn_time saat ≥ 0 olmalı');
+    if (!(c.hours >= 0)) throw new RangeError(pickLocaleText({ tr: 'turn_time saat ≥ 0 olmalı', en: 'turn_time hours must be >= 0' }));
     return nor + Math.round(c.hours * 60);
   }
   const fam = family(input.terms);
@@ -197,13 +217,13 @@ export function computeLaytimeCommencement(input: Pick<LaytimeInput, 'norTendere
 }
 
 export function calculateLaytime(input: LaytimeInput): LaytimeResult {
-  if (!(input.cargoQuantityMt > 0)) throw new RangeError('cargoQuantityMt > 0 olmalı');
-  if (!(input.demurrageRatePerDay >= 0)) throw new RangeError('demurrageRatePerDay ≥ 0 olmalı');
+  if (!(input.cargoQuantityMt > 0)) throw new RangeError(pickLocaleText({ tr: 'cargoQuantityMt > 0 olmalı', en: 'cargoQuantityMt must be > 0' }));
+  if (!(input.demurrageRatePerDay >= 0)) throw new RangeError(pickLocaleText({ tr: 'demurrageRatePerDay ≥ 0 olmalı', en: 'demurrageRatePerDay must be >= 0' }));
   const allowed =
     input.allowance.kind === 'rate'
       ? Math.round((input.cargoQuantityMt / input.allowance.tonsPerDay) * 1440)
       : Math.round(input.allowance.hours * 60);
-  if (!(allowed > 0)) throw new RangeError('İzin verilen laytime > 0 olmalı');
+  if (!(allowed > 0)) throw new RangeError(pickLocaleText({ tr: 'İzin verilen laytime > 0 olmalı', en: 'Allowed laytime must be > 0' }));
 
   const fam = family(input.terms);
   const unlessUsed = input.terms.endsWith('_UU');
@@ -217,30 +237,38 @@ export function calculateLaytime(input: LaytimeInput): LaytimeResult {
   const nor = toMinutes(input.norTendered);
   const start = computeLaytimeCommencement(input);
   const end = toMinutes(input.completed);
-  if (end < nor) throw new RangeError('Tamamlanma NOR öncesi olamaz');
+  if (end < nor) throw new RangeError(pickLocaleText({ tr: 'Tamamlanma NOR öncesi olamaz', en: 'Completion time cannot precede NOR' }));
 
   /** Laytime fazında bir dakikanın sınıfı. */
   const classifyLaytime = (min: number): { status: MinuteStatus; note: string } => {
     const e = exc.find((x) => min >= x.a && min < x.b);
-    if (e) return { status: 'exception', note: `İstisna: ${e.reason}` };
-    if (weather(min)) return { status: 'weather', note: 'Hava nedeniyle çalışma yok (WWD)' };
+    if (e) return { status: 'exception', note: pickLocaleText({ tr: `İstisna: ${e.reason}`, en: `Exception: ${e.reason}` }) };
+    if (weather(min)) return { status: 'weather', note: pickLocaleText({ tr: 'Hava nedeniyle çalışma yok (WWD)', en: 'Weather interruption — non-working (WWD)' }) };
     if (holidays.has(dateKey(min))) {
-      if (unlessUsed && worked(min)) return { status: 'counting', note: 'Tatilde fiilen çalışıldı (UU)' };
-      return { status: 'holiday', note: 'Resmî tatil' };
+      if (unlessUsed && worked(min)) {
+        return { status: 'counting', note: pickLocaleText({ tr: 'Tatilde fiilen çalışıldı (UU)', en: 'Worked during holiday (UU)' }) };
+      }
+      return { status: 'holiday', note: pickLocaleText({ tr: 'Resmî tatil', en: 'Public holiday' }) };
     }
     if (windows.some((w) => inWeeklyWindow(min, w))) {
-      if (unlessUsed && worked(min)) return { status: 'counting', note: 'İstisna döneminde fiilen çalışıldı (UU)' };
-      return { status: 'excepted_period', note: `${fam} istisna dönemi` };
+      if (unlessUsed && worked(min)) {
+        return { status: 'counting', note: pickLocaleText({ tr: 'İstisna döneminde fiilen çalışıldı (UU)', en: 'Worked during excepted period (UU)' }) };
+      }
+      return { status: 'excepted_period', note: pickLocaleText({ tr: `${fam} istisna dönemi`, en: `${fam} excepted period` }) };
     }
-    return { status: 'counting', note: 'Laytime işliyor' };
+    return { status: 'counting', note: pickLocaleText({ tr: 'Laytime işliyor', en: 'Laytime counting' }) };
   };
   const classifyDemurrage = (min: number): { status: MinuteStatus; note: string } => {
     if (alwaysOnDem) {
       const e = exc.find((x) => min >= x.a && min < x.b && x.appliesOnDemurrage);
-      return e ? { status: 'demurrage_excepted', note: `Sürastaryada geçerli istisna: ${e.reason}` } : { status: 'demurrage', note: 'Sürastarya (once on demurrage, always on demurrage)' };
+      return e
+        ? { status: 'demurrage_excepted', note: pickLocaleText({ tr: `Sürastaryada geçerli istisna: ${e.reason}`, en: `Exception applicable on demurrage: ${e.reason}` }) }
+        : { status: 'demurrage', note: pickLocaleText({ tr: 'Sürastarya (once on demurrage, always on demurrage)', en: 'Demurrage (once on demurrage, always on demurrage)' }) };
     }
     const c = classifyLaytime(min);
-    return c.status === 'counting' ? { status: 'demurrage', note: 'Sürastarya' } : { status: 'demurrage_excepted', note: c.note };
+    return c.status === 'counting'
+      ? { status: 'demurrage', note: pickLocaleText({ tr: 'Sürastarya', en: 'Demurrage' }) }
+      : { status: 'demurrage_excepted', note: c.note };
   };
 
   const lines: StatementLine[] = [];
@@ -252,7 +280,8 @@ export function calculateLaytime(input: LaytimeInput): LaytimeResult {
     } else lines.push({ from: fromMinutes(min), to: fromMinutes(min + 1), minutes: 1, status, noteTr: note });
   };
 
-  for (let t = nor; t < Math.min(start, end); t++) pushMinute(t, 'notice_time', 'NOR bildirim süresi (laytime başlamadı)');
+  const noticeNote = pickLocaleText({ tr: 'NOR bildirim süresi (laytime başlamadı)', en: 'NOR notice time (laytime not yet commenced)' });
+  for (let t = nor; t < Math.min(start, end); t++) pushMinute(t, 'notice_time', noticeNote);
 
   let used = 0;
   let expiry: number | null = null;
@@ -297,20 +326,36 @@ export function calculateLaytime(input: LaytimeInput): LaytimeResult {
   const desAmount = money(saved, despatchRate);
   const net = Math.round((demAmount - desAmount) * 100) / 100;
 
-  const fmtMoney = (v: number) => `${v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${input.currency}`;
-  const invoiceTr = [
-    `LAYTIME HESAP ÖZETİ — ${input.vesselName} @ ${input.portName} (${input.operation === 'loading' ? 'Yükleme' : 'Tahliye'})`,
-    `NOR verildi           : ${input.norTendered}`,
-    `Laytime başladı       : ${fromMinutes(start)}`,
-    `Tamamlandı            : ${input.completed}`,
-    `İzin verilen laytime  : ${formatDuration(allowed)} (${input.terms})`,
-    `Kullanılan laytime    : ${formatDuration(used)}`,
-    expiry !== null ? `Laytime bitti         : ${fromMinutes(expiry)}` : `Laytime bitmedi — kazanılan süre (${despatchBasis}): ${formatDuration(saved)}`,
-    `Sürastarya süresi     : ${formatDuration(dem)} (${basis === 'pro_rata' ? 'pro rata' : 'gün veya kesri'})`,
-    `Sürastarya tutarı     : ${fmtMoney(demAmount)} @ ${fmtMoney(input.demurrageRatePerDay)}/gün`,
-    `Despatch tutarı       : ${fmtMoney(desAmount)} @ ${fmtMoney(despatchRate)}/gün`,
-    `NET ${net >= 0 ? 'ARMATÖRE ÖDENECEK' : 'KİRACIYA ÖDENECEK'}: ${fmtMoney(Math.abs(net))}`,
-  ].join('\n');
+  const intlLocale = getActiveIntlLocale();
+  const fmtMoney = (v: number) => `${v.toLocaleString(intlLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${input.currency}`;
+  const invoiceTr = pickLocaleText({
+    tr: [
+      `LAYTIME HESAP ÖZETİ — ${input.vesselName} @ ${input.portName} (${input.operation === 'loading' ? 'Yükleme' : 'Tahliye'})`,
+      `NOR verildi           : ${input.norTendered}`,
+      `Laytime başladı       : ${fromMinutes(start)}`,
+      `Tamamlandı            : ${input.completed}`,
+      `İzin verilen laytime  : ${formatDuration(allowed)} (${input.terms})`,
+      `Kullanılan laytime    : ${formatDuration(used)}`,
+      expiry !== null ? `Laytime bitti         : ${fromMinutes(expiry)}` : `Laytime bitmedi — kazanılan süre (${despatchBasis}): ${formatDuration(saved)}`,
+      `Sürastarya süresi     : ${formatDuration(dem)} (${basis === 'pro_rata' ? 'pro rata' : 'gün veya kesri'})`,
+      `Sürastarya tutarı     : ${fmtMoney(demAmount)} @ ${fmtMoney(input.demurrageRatePerDay)}/gün`,
+      `Despatch tutarı       : ${fmtMoney(desAmount)} @ ${fmtMoney(despatchRate)}/gün`,
+      `NET ${net >= 0 ? 'ARMATÖRE ÖDENECEK' : 'KİRACIYA ÖDENECEK'}: ${fmtMoney(Math.abs(net))}`,
+    ].join('\n'),
+    en: [
+      `LAYTIME STATEMENT SUMMARY — ${input.vesselName} @ ${input.portName} (${input.operation === 'loading' ? 'Loading' : 'Discharging'})`,
+      `NOR tendered          : ${input.norTendered}`,
+      `Laytime commenced     : ${fromMinutes(start)}`,
+      `Completed             : ${input.completed}`,
+      `Allowed laytime       : ${formatDuration(allowed)} (${input.terms})`,
+      `Laytime used          : ${formatDuration(used)}`,
+      expiry !== null ? `Laytime expired       : ${fromMinutes(expiry)}` : `Laytime not expired — time saved (${despatchBasis}): ${formatDuration(saved)}`,
+      `Demurrage duration    : ${formatDuration(dem)} (${basis === 'pro_rata' ? 'pro rata' : 'per day or part thereof'})`,
+      `Demurrage amount      : ${fmtMoney(demAmount)} @ ${fmtMoney(input.demurrageRatePerDay)}/day`,
+      `Despatch amount       : ${fmtMoney(desAmount)} @ ${fmtMoney(despatchRate)}/day`,
+      `NET ${net >= 0 ? 'DUE TO OWNER' : 'DUE TO CHARTERER'}: ${fmtMoney(Math.abs(net))}`,
+    ].join('\n'),
+  });
 
   return {
     laytimeCommenced: fromMinutes(start),

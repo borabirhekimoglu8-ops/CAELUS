@@ -133,9 +133,21 @@ pub fn decode_png_or_raw_rgba(bytes: &[u8]) -> Result<DecodedRgbaImage, Silhouet
             return Err(SilhouetteError::InvalidDimensions { width, height });
         }
         if bit_depth != 8 || (color_type != 2 && color_type != 6) {
-            return Err(SilhouetteError::UnsupportedOrCorruptImage(
-                "PNG_ONLY_8BIT_RGB_OR_RGBA".to_string(),
-            ));
+            let dyn_img = image::load_from_memory(bytes)
+                .map_err(|e| SilhouetteError::UnsupportedOrCorruptImage(e.to_string()))?;
+            let rgba_buf = dyn_img.to_rgba8();
+            let (dw, dh) = rgba_buf.dimensions();
+            if dw == 0 || dh == 0 || dw > 4096 || dh > 4096 {
+                return Err(SilhouetteError::InvalidDimensions {
+                    width: dw,
+                    height: dh,
+                });
+            }
+            return Ok(DecodedRgbaImage {
+                width: dw,
+                height: dh,
+                rgba: rgba_buf.into_raw(),
+            });
         }
 
         let bpp = if color_type == 6 { 4usize } else { 3usize };

@@ -104,8 +104,8 @@ describe('Tedarikçi, Otorite ve Hukuk ekranları', () => {
       );
       expect(findForbiddenJargon(container.textContent || '')).toEqual([]);
       expect(screen.getAllByTestId('freshness-badge').length).toBeGreaterThanOrEqual(1);
-      fireEvent.click(screen.getAllByText('Hesabı göster')[0]);
-      expect(screen.getByText('Hesabı gizle')).toBeInTheDocument();
+      fireEvent.click(screen.getAllByText('Show calculation')[0]);
+      expect(screen.getByText('Hide calculation')).toBeInTheDocument();
     });
   }
 
@@ -115,10 +115,10 @@ describe('Tedarikçi, Otorite ve Hukuk ekranları', () => {
         <LegalDeskScreen />
       </WithCaelus>
     );
-    fireEvent.click(screen.getByText('Fransızca (FR)'));
+    fireEvent.click(screen.getByText('French (FR)'));
     const ta = screen.getByTestId('legal-output-textarea') as HTMLTextAreaElement;
     expect(ta.value).toContain('Madame, Monsieur');
-    fireEvent.click(screen.getByText('Yunanca (EL)'));
+    fireEvent.click(screen.getByText('Greek (EL)'));
     expect(ta.value).toMatch(/[Α-Ωα-ω]{5,}/);
   });
 });

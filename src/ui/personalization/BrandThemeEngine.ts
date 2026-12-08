@@ -6,6 +6,8 @@
  * kontrast güvenceli tema motoru. Sıfır neon, sıfır parlayan efekt.
  */
 
+import { pickLocaleText, type ActiveLocaleCode } from '../../i18n/activeLocale';
+
 export interface BrandThemeSpec {
   id: string;
   nameTr: string;
@@ -124,9 +126,9 @@ export function enforceAaaContrastTheme(input: BrandThemeSpec): BrandThemeSpec {
 export const BUILTIN_BRAND_THEMES: readonly BrandThemeSpec[] = [
   enforceAaaContrastTheme({
     id: 'caelus-executive',
-    nameTr: 'CAELUS Derin Deniz Obsidyen (Varsayılan)',
+    nameTr: 'CAELUS Deep Sea Obsidian (Default)',
     companyName: 'CAELUS Maritime Systems',
-    taglineTr: 'Deterministik Denizcilik Karar ve Fizibilite Platformu',
+    taglineTr: 'Deterministic Maritime Decision & Feasibility Platform',
     logoUrl: '/brand/caelus-logo-day.svg',
     bgPrimary: '#070D19',
     bgSurface: '#0F192D',
@@ -141,9 +143,9 @@ export const BUILTIN_BRAND_THEMES: readonly BrandThemeSpec[] = [
   }),
   enforceAaaContrastTheme({
     id: 'aegean-ferry-white-label',
-    nameTr: 'Ege Denizcilik (Kurumsal Lacivert — White-Label)',
-    companyName: 'Ege Hızlı Deniz İşletmeleri A.Ş.',
-    taglineTr: 'Uluslararası Hızlı Yolcu ve Ro-Pax Hatları',
+    nameTr: 'Aegean Maritime (Corporate Navy — White-Label)',
+    companyName: 'Aegean Fast Ferries Ltd.',
+    taglineTr: 'International High-Speed Passenger & Ro-Pax Routes',
     logoUrl: '/brand/caelus-logo-day.svg',
     bgPrimary: '#091526',
     bgSurface: '#102038',
@@ -158,9 +160,9 @@ export const BUILTIN_BRAND_THEMES: readonly BrandThemeSpec[] = [
   }),
   enforceAaaContrastTheme({
     id: 'boardroom-paper-light',
-    nameTr: 'Yönetim Kurulu Baskı & Sunum (Obsidyen + White A4)',
+    nameTr: 'Boardroom Print & Presentation (Obsidian + White A4)',
     companyName: 'CAELUS Boardroom Edition',
-    taglineTr: 'Yatırımcı ve Sigorta Kurulu Sunum Modu',
+    taglineTr: 'Investor & Insurance Board Presentation Mode',
     logoUrl: '/brand/caelus-logo-day.svg',
     bgPrimary: '#0B1324',
     bgSurface: '#132038',
@@ -175,9 +177,9 @@ export const BUILTIN_BRAND_THEMES: readonly BrandThemeSpec[] = [
   }),
   enforceAaaContrastTheme({
     id: 'ecdis-night-bridge',
-    nameTr: 'Köprüüstü Gece Görüşü (Kırmızı-Amber ECDIS)',
+    nameTr: 'Bridge Night Vision (Red-Amber ECDIS)',
     companyName: 'CAELUS Bridge Watch',
-    taglineTr: 'Gece Seyri Kamaşmasız Kırmızı-Amber Modu',
+    taglineTr: 'Glare-Free Night Watch Red-Amber Mode',
     logoUrl: '/brand/caelus-logo-night.svg',
     bgPrimary: '#080302',
     bgSurface: '#140806',
@@ -192,6 +194,113 @@ export const BUILTIN_BRAND_THEMES: readonly BrandThemeSpec[] = [
   }),
 ];
 
+export function getBuiltinBrandThemes(locale?: ActiveLocaleCode): BrandThemeSpec[] {
+  return BUILTIN_BRAND_THEMES.map((th) => {
+    if (th.id === 'caelus-executive') {
+      return {
+        ...th,
+        nameTr: pickLocaleText(
+          {
+            tr: 'CAELUS Derin Deniz Obsidyen (Varsayılan)',
+            en: 'CAELUS Deep Sea Obsidian (Default)',
+            el: 'CAELUS Βαθύς Ωκεανός Οψιδιανός (Προεπιλογή)',
+            fr: 'CAELUS Obsidienne Haute Mer (Par défaut)',
+          },
+          locale
+        ),
+        taglineTr: pickLocaleText(
+          {
+            tr: 'Deterministik Denizcilik Karar ve Fizibilite Platformu',
+            en: 'Deterministic Maritime Decision & Feasibility Platform',
+            el: 'Ντετερμινιστική Πλατφόρμα Ναυτιλιακών Αποφάσεων & Σκοπιμότητας',
+            fr: 'Plateforme déterministe de décision et faisabilité maritime',
+          },
+          locale
+        ),
+      };
+    }
+    if (th.id === 'aegean-ferry-white-label') {
+      return {
+        ...th,
+        nameTr: pickLocaleText(
+          {
+            tr: 'Ege Denizcilik (Kurumsal Lacivert — White-Label)',
+            en: 'Aegean Maritime (Corporate Navy — White-Label)',
+            el: 'Αιγαίο Ναυτιλιακή (Εταιρικό Μπλε — White-Label)',
+            fr: 'Aegean Maritime (Bleu Marine — Marque Blanche)',
+          },
+          locale
+        ),
+        companyName: pickLocaleText(
+          {
+            tr: 'Ege Hızlı Deniz İşletmeleri A.Ş.',
+            en: 'Aegean Fast Ferries Ltd.',
+            el: 'Aegean Fast Ferries Ltd.',
+            fr: 'Aegean Fast Ferries SAS',
+          },
+          locale
+        ),
+        taglineTr: pickLocaleText(
+          {
+            tr: 'Uluslararası Hızlı Yolcu ve Ro-Pax Hatları',
+            en: 'International High-Speed Passenger & Ro-Pax Routes',
+            el: 'Διεθνείς Γραμμές Ταχύπλοων Επιβατηγών & Ro-Pax',
+            fr: 'Lignes internationales rapides passagers et Ro-Pax',
+          },
+          locale
+        ),
+      };
+    }
+    if (th.id === 'boardroom-paper-light') {
+      return {
+        ...th,
+        nameTr: pickLocaleText(
+          {
+            tr: 'Yönetim Kurulu Baskı & Sunum (Obsidyen + White A4)',
+            en: 'Boardroom Print & Presentation (Obsidian + White A4)',
+            el: 'Εκτύπωση & Παρουσίαση Δ.Σ. (Οψιδιανός + Λευκό A4)',
+            fr: 'Impression & Présentation Conseil (Obsidienne + A4 Blanc)',
+          },
+          locale
+        ),
+        taglineTr: pickLocaleText(
+          {
+            tr: 'Yatırımcı ve Sigorta Kurulu Sunum Modu',
+            en: 'Investor & Insurance Board Presentation Mode',
+            el: 'Λειτουργία Παρουσίασης Επενδυτών & Ασφαλιστών',
+            fr: 'Mode présentation investisseurs et assureurs',
+          },
+          locale
+        ),
+      };
+    }
+    if (th.id === 'ecdis-night-bridge') {
+      return {
+        ...th,
+        nameTr: pickLocaleText(
+          {
+            tr: 'Köprüüstü Gece Görüşü (Kırmızı-Amber ECDIS)',
+            en: 'Bridge Night Vision (Red-Amber ECDIS)',
+            el: 'Νυχτερινή Όραση Γέφυρας (Κόκκινο-Κεχριμπαρί ECDIS)',
+            fr: 'Vision de nuit passerelle (Rouge-Ambre ECDIS)',
+          },
+          locale
+        ),
+        taglineTr: pickLocaleText(
+          {
+            tr: 'Gece Seyri Kamaşmasız Kırmızı-Amber Modu',
+            en: 'Glare-Free Night Watch Red-Amber Mode',
+            el: 'Λειτουργία Νυχτερινής Βάρδιας Χωρίς Αντανάκλαση',
+            fr: 'Mode veille nocturne sans éblouissement rouge-ambre',
+          },
+          locale
+        ),
+      };
+    }
+    return th;
+  });
+}
+
 export function createCustomWhiteLabelTheme(params: {
   companyName: string;
   taglineTr: string;
@@ -204,8 +313,22 @@ export function createCustomWhiteLabelTheme(params: {
   return enforceAaaContrastTheme({
     id: `wl-${params.companyName.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24)}`,
     nameTr: `${params.companyName} (White-Label)`,
-    companyName: params.companyName.trim() || 'Kurumsal Operatör',
-    taglineTr: params.taglineTr.trim() || 'Denizcilik Operasyon ve Ticari Raporlama',
+    companyName:
+      params.companyName.trim() ||
+      pickLocaleText({
+        tr: 'Kurumsal Operatör',
+        en: 'Corporate Operator',
+        el: 'Εταιρικός Φορέας',
+        fr: 'Opérateur maritime',
+      }),
+    taglineTr:
+      params.taglineTr.trim() ||
+      pickLocaleText({
+        tr: 'Denizcilik Operasyon ve Ticari Raporlama',
+        en: 'Maritime Operations & Commercial Reporting',
+        el: 'Θαλάσσιες Επιχειρήσεις & Εμπορικές Αναφορές',
+        fr: 'Opérations maritimes et reporting commercial',
+      }),
     logoUrl: params.logoUrl?.trim() || '/brand/caelus-logo-day.svg',
     bgPrimary: params.bgPrimary || '#07111D',
     bgSurface: params.bgSurface || '#0E1D2F',

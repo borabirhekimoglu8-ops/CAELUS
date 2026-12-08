@@ -139,6 +139,9 @@ const GBrainCorporateTab = lazy(() =>
 const FloatingVoiceAssistant = lazy(() =>
   import('./components/FloatingVoiceAssistant').then((m) => ({ default: m.FloatingVoiceAssistant }))
 );
+const V7LivingMindHubLazy = lazy(() =>
+  import('./components/v7/V7LivingMindHub').then((m) => ({ default: m.V7LivingMindHub }))
+);
 const GuidedDemoOverlay = lazy(() =>
   import('./components/GuidedDemoOverlay').then((m) => ({ default: m.GuidedDemoOverlay }))
 );
@@ -198,19 +201,22 @@ const AutonomousOpsWave2Drawer = lazy(() =>
   }))
 );
 
-const SuspenseFallback: React.FC<{ label?: string }> = ({ label = 'MODÜL YÜKLENİYOR...' }) => (
-  <div
-    className="caelus-panel caelus-mono-num"
-    style={{
-      padding: '16px',
-      fontSize: '11px',
-      color: 'var(--text-secondary)',
-      letterSpacing: '0.08em',
-    }}
-  >
-    {label}
-  </div>
-);
+const SuspenseFallback: React.FC<{ label?: string }> = ({ label }) => {
+  const { tf } = useI18n();
+  return (
+    <div
+      className="caelus-panel caelus-mono-num"
+      style={{
+        padding: '16px',
+        fontSize: '11px',
+        color: 'var(--text-secondary)',
+        letterSpacing: '0.08em',
+      }}
+    >
+      {label ?? tf('status-loading-module')}
+    </div>
+  );
+};
 
 const PATH_TO_HOME_TAB: Record<string, HomeHubTab> = {
   '/': 'passage',
@@ -221,6 +227,8 @@ const PATH_TO_HOME_TAB: Record<string, HomeHubTab> = {
   '/worldmonitor': 'worldmonitor',
   '/vault': 'gbrain',
   '/assistant': 'assistant',
+  '/core': 'assistant',
+  '/v7': 'assistant',
 };
 
 const HOME_TAB_TO_PATH: Record<HomeHubTab, string> = {
@@ -366,8 +374,14 @@ function readInitialUrlBootState(): InitialUrlBootState {
   );
 }
 
+const SystemSecurityAuditPanel = lazy(() =>
+  import('./components/security/SystemSecurityAuditPanel').then((m) => ({
+    default: m.SystemSecurityAuditPanel,
+  }))
+);
+
 const AppInner: React.FC = () => {
-  const { cycleLocale, tf } = useI18n();
+  const { locale, cycleLocale, tf } = useI18n();
   const initialBoot = useMemo(readInitialUrlBootState, []);
 
   // Zero-Fake Constitution: No hardcoded default ship or route on initial boot
@@ -635,6 +649,25 @@ const AppInner: React.FC = () => {
   // Single Unified CARBON Daemon Store Subscription (127.0.0.1:8787 — atomic updates for Header + M15/M32/M36/M43)
   useEffect(() => carbonDaemonStore.startAutoSync(15_000), []);
 
+  // Deep-link from MapLibre v5 AIS Detail Drawer -> Fleet Studio IMO Harvester
+  useEffect(() => {
+    const onOpenImo = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ imo?: string; forwarded?: boolean }>).detail;
+      if (!detail?.imo || detail.forwarded) return;
+      setScreen('home');
+      setHomeTab('fleet_studio');
+      window.setTimeout(() => {
+        window.dispatchEvent(
+          new CustomEvent('caelus:open-imo-fleet-studio', {
+            detail: { imo: detail.imo, forwarded: true },
+          })
+        );
+      }, 150);
+    };
+    window.addEventListener('caelus:open-imo-fleet-studio', onOpenImo);
+    return () => window.removeEventListener('caelus:open-imo-fleet-studio', onOpenImo);
+  }, []);
+
   useEffect(() => {
     applyBridgePaletteToDocument(bridgeLighting);
   }, [bridgeLighting]);
@@ -811,7 +844,10 @@ const AppInner: React.FC = () => {
         requiredMinUkcMeters: 1.2,
         maxWaveLimitMeters: 2.5,
         clauses: [],
-        executiveSummaryTr: `${activeRoute.origin.name} – ${activeRoute.destination.name} hattı emniyet doğrulaması tamamlandı.`,
+        executiveSummaryTr:
+          locale === 'tr'
+            ? `${activeRoute.origin.name} – ${activeRoute.destination.name} hattı emniyet doğrulaması tamamlandı.`
+            : `${activeRoute.origin.name} – ${activeRoute.destination.name} corridor safety verification completed.`,
       },
       optimization: baseOpt,
       impactGraph: evaluateOntologyImpactGraph(
@@ -839,6 +875,7 @@ const AppInner: React.FC = () => {
     shockScenario,
     speedOverrideKnots,
     effectiveSpeedKnots,
+    locale,
   ]);
 
   const [evalBundle, setEvalBundle] = useState<QuadCoreEvaluationBundle | null>(null);
@@ -923,10 +960,18 @@ const AppInner: React.FC = () => {
       } else {
         setScreen('home');
         setHomeTab('passage');
-        notifyCalmSuccess('Lütfen önce kalkış ve varış limanlarını seçin.');
+        notifyCalmSuccess(
+          locale === 'tr'
+            ? 'Lütfen önce kalkış ve varış limanlarını seçin.'
+            : locale === 'el'
+              ? 'Επιλέξτε πρώτα λιμένα αναχώρησης και προορισμού.'
+              : locale === 'fr'
+                ? 'Veuillez d’abord sélectionner les ports de départ et de destination.'
+                : 'Please select origin and destination ports first.'
+        );
       }
     },
-    [originPort, destinationPort, notifyCalmSuccess]
+    [originPort, destinationPort, notifyCalmSuccess, locale]
   );
 
   const handleAddDeckLog = useCallback(
@@ -942,7 +987,7 @@ const AppInner: React.FC = () => {
         sequenceNumber: nextSeq,
         previousHash: prevHash,
         vesselImo: selectedVessel?.imo ?? '0000000',
-        vesselName: selectedVessel?.name ?? 'Seçilmemiş Gemi',
+        vesselName: selectedVessel?.name ?? (locale === 'tr' ? 'Seçilmemiş Gemi' : 'Unselected Vessel'),
         corridorCode,
         lat: activeRoute?.origin.lat ?? originPort?.lat ?? 0,
         lon: activeRoute?.origin.lon ?? originPort?.lon ?? 0,
@@ -1408,7 +1453,7 @@ const AppInner: React.FC = () => {
 
   const renderPassageDrawer = (drawerId: NonNullable<PassageDrawerId>) => (
     <CaelusErrorBoundary
-      fallbackTitle="Çekmece Yüklenemedi"
+      fallbackTitle={locale === 'tr' ? 'Çekmece Yüklenemedi' : 'Drawer Failed to Load'}
       onResetToHome={() => setActiveDrawer(null)}
     >
       <Suspense fallback={<SuspenseFallback label={tf('status-loading-drawer')} />}>
@@ -1425,7 +1470,7 @@ const AppInner: React.FC = () => {
 
   const renderHomeTabContent = (tab: Exclude<HomeHubTab, 'passage'>) => (
     <CaelusErrorBoundary
-      fallbackTitle="Modül Yüklenemedi"
+      fallbackTitle={locale === 'tr' ? 'Modül Yüklenemedi' : 'Module Failed to Load'}
       onResetToHome={() => {
         setScreen('home');
         setHomeTab('passage');
@@ -1474,17 +1519,33 @@ const AppInner: React.FC = () => {
       ) : tab === 'worldmonitor' ? (
         <WorldMonitorTab />
       ) : tab === 'gbrain' ? (
-        <GBrainCorporateTab />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%' }}>
+          <SystemSecurityAuditPanel />
+          <GBrainCorporateTab />
+        </div>
       ) : (
-        <FloatingVoiceAssistant
-          route={activeRoute}
-          vessel={selectedVessel}
-          evalBundle={resolvedBundle}
-          checkedSources={checkedSources}
-          embeddedFullPage={true}
-          screenContext={assistantContext}
-          dispatchers={assistantDispatchers}
-        />
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '18px', width: '100%' }}>
+          <V7LivingMindHubLazy
+            onJumpToConsole={() => {
+              if (typeof document !== 'undefined') {
+                document
+                  .getElementById('caelus-core-7agent-console')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }
+            }}
+          />
+          <div id="caelus-core-7agent-console" style={{ width: '100%' }}>
+            <FloatingVoiceAssistant
+              route={activeRoute}
+              vessel={selectedVessel}
+              evalBundle={resolvedBundle}
+              checkedSources={checkedSources}
+              embeddedFullPage={true}
+              screenContext={assistantContext}
+              dispatchers={assistantDispatchers}
+            />
+          </div>
+        </div>
       )}
       </Suspense>
     </CaelusErrorBoundary>
@@ -1615,7 +1676,7 @@ const AppInner: React.FC = () => {
           <div className="caelus-workspace-main">
             {screen === 'passage' && activeRoute ? (
               <CaelusErrorBoundary
-                fallbackTitle="3B Sefer Sahnesi Yüklenemedi"
+                fallbackTitle={locale === 'tr' ? '3B Sefer Sahnesi Yüklenemedi' : '3D Passage Scene Failed to Load'}
                 onResetToHome={() => {
                   setScreen('home');
                   setHomeTab('passage');
@@ -1785,6 +1846,10 @@ const AppInner: React.FC = () => {
                     ) : null
                   }
                   offlineMode={offlineMode}
+                  onSelectDomain={handleSelectPrimaryDomain}
+                  onOpenModule={(moduleId) => {
+                    ensureRouteAndEnterPassage(moduleId as PassageDrawerId);
+                  }}
                   onStartGuidedDemo={() => {
                     setGuidedDemoElapsedSec(0);
                     setGuidedDemoPaused(false);
@@ -1927,7 +1992,7 @@ const AppInner: React.FC = () => {
 };
 
 const App: React.FC = () => (
-  <I18nProvider initialLocale="tr">
+  <I18nProvider initialLocale="en">
     <AppInner />
   </I18nProvider>
 );

@@ -1,4 +1,5 @@
 import { addMonthsToDay, localDayNumber, isoOfDay, parseIsoDay } from './dateUtil';
+import { pickLocaleText } from '../../i18n/activeLocale';
 
 /**
  * Mürettebat belge geçerliliği ve denizde hizmet (sea-time) — saf motor.
@@ -32,13 +33,72 @@ export interface CrewDocDef {
 }
 
 export const CREW_DOCS: readonly CrewDocDef[] = [
-  { id: 'coc', nameTr: 'Yeterlik belgesi', regTr: 'STCW II/1–II/5, III/1–III/5' },
-  { id: 'gmdss', nameTr: 'GMDSS telsiz belgesi', regTr: 'STCW IV/2' },
-  { id: 'basic_safety', nameTr: 'Temel güvenlik eğitimi', regTr: 'STCW VI/1' },
-  { id: 'crowd_mgmt', nameTr: 'Kalabalık yönetimi', regTr: 'STCW V/2' },
-  { id: 'hsc_type', nameTr: 'Hızlı gemi tip eğitimi', regTr: 'HSC Kodu Bölüm 18' },
-  { id: 'medical', nameTr: 'Sağlık raporu', regTr: 'MLC 2006 Standart A1.2' },
-  { id: 'passport', nameTr: 'Pasaport / gemiadamı cüzdanı', regTr: 'Kimlik ve seyahat belgesi' },
+  {
+    id: 'coc',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Yeterlik belgesi', en: 'Certificate of Competency (CoC)' });
+    },
+    get regTr() {
+      return 'STCW II/1–II/5, III/1–III/5';
+    },
+  },
+  {
+    id: 'gmdss',
+    get nameTr() {
+      return pickLocaleText({ tr: 'GMDSS telsiz belgesi', en: 'GMDSS Radio Operator Certificate' });
+    },
+    get regTr() {
+      return 'STCW IV/2';
+    },
+  },
+  {
+    id: 'basic_safety',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Temel güvenlik eğitimi', en: 'Basic Safety Training (BST)' });
+    },
+    get regTr() {
+      return 'STCW VI/1';
+    },
+  },
+  {
+    id: 'crowd_mgmt',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Kalabalık yönetimi', en: 'Crowd Management' });
+    },
+    get regTr() {
+      return 'STCW V/2';
+    },
+  },
+  {
+    id: 'hsc_type',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Hızlı gemi tip eğitimi', en: 'High-Speed Craft Type Rating' });
+    },
+    get regTr() {
+      return pickLocaleText({ tr: 'HSC Kodu Bölüm 18', en: 'HSC Code Chapter 18' });
+    },
+  },
+  {
+    id: 'medical',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Sağlık raporu', en: 'Seafarer Medical Certificate' });
+    },
+    get regTr() {
+      return pickLocaleText({ tr: 'MLC 2006 Standart A1.2', en: 'MLC 2006 Standard A1.2' });
+    },
+  },
+  {
+    id: 'passport',
+    get nameTr() {
+      return pickLocaleText({
+        tr: 'Pasaport / gemiadamı cüzdanı',
+        en: "Passport / Seafarer's Identity Document",
+      });
+    },
+    get regTr() {
+      return pickLocaleText({ tr: 'Kimlik ve seyahat belgesi', en: 'Identity & travel document' });
+    },
+  },
 ];
 
 export interface CrewRoleDef {
@@ -51,13 +111,62 @@ export interface CrewRoleDef {
 const ALL_BUT_GMDSS_HSC: CrewDocId[] = ['coc', 'basic_safety', 'crowd_mgmt', 'medical', 'passport'];
 
 export const CREW_ROLES: readonly CrewRoleDef[] = [
-  { id: 'master', nameTr: 'Kaptan', code: 'KPT-01', docs: ['coc', 'gmdss', 'basic_safety', 'crowd_mgmt', 'hsc_type', 'medical', 'passport'] },
-  { id: 'chief_officer', nameTr: 'Birinci Zabit', code: 'BZ-01', docs: ['coc', 'gmdss', 'basic_safety', 'crowd_mgmt', 'hsc_type', 'medical', 'passport'] },
-  { id: 'oow', nameTr: 'Vardiya Zabiti', code: 'VZ-01', docs: ['coc', 'gmdss', 'basic_safety', 'crowd_mgmt', 'hsc_type', 'medical', 'passport'] },
-  { id: 'chief_engineer', nameTr: 'Başmühendis', code: 'BMH-01', docs: ['coc', 'basic_safety', 'crowd_mgmt', 'hsc_type', 'medical', 'passport'] },
-  { id: 'second_engineer', nameTr: 'İkinci Mühendis', code: 'IMH-01', docs: ['coc', 'basic_safety', 'crowd_mgmt', 'hsc_type', 'medical', 'passport'] },
-  { id: 'deck_rating', nameTr: 'Güverte Tayfası', code: 'GT-01', docs: ALL_BUT_GMDSS_HSC },
-  { id: 'engine_rating', nameTr: 'Makine Tayfası', code: 'MT-01', docs: ALL_BUT_GMDSS_HSC },
+  {
+    id: 'master',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Kaptan', en: 'Master' });
+    },
+    code: 'KPT-01',
+    docs: ['coc', 'gmdss', 'basic_safety', 'crowd_mgmt', 'hsc_type', 'medical', 'passport'],
+  },
+  {
+    id: 'chief_officer',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Birinci Zabit', en: 'Chief Officer' });
+    },
+    code: 'BZ-01',
+    docs: ['coc', 'gmdss', 'basic_safety', 'crowd_mgmt', 'hsc_type', 'medical', 'passport'],
+  },
+  {
+    id: 'oow',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Vardiya Zabiti', en: 'Officer of the Watch (OOW)' });
+    },
+    code: 'VZ-01',
+    docs: ['coc', 'gmdss', 'basic_safety', 'crowd_mgmt', 'hsc_type', 'medical', 'passport'],
+  },
+  {
+    id: 'chief_engineer',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Başmühendis', en: 'Chief Engineer' });
+    },
+    code: 'BMH-01',
+    docs: ['coc', 'basic_safety', 'crowd_mgmt', 'hsc_type', 'medical', 'passport'],
+  },
+  {
+    id: 'second_engineer',
+    get nameTr() {
+      return pickLocaleText({ tr: 'İkinci Mühendis', en: 'Second Engineer' });
+    },
+    code: 'IMH-01',
+    docs: ['coc', 'basic_safety', 'crowd_mgmt', 'hsc_type', 'medical', 'passport'],
+  },
+  {
+    id: 'deck_rating',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Güverte Tayfası', en: 'Deck Rating (AB/OS)' });
+    },
+    code: 'GT-01',
+    docs: ALL_BUT_GMDSS_HSC,
+  },
+  {
+    id: 'engine_rating',
+    get nameTr() {
+      return pickLocaleText({ tr: 'Makine Tayfası', en: 'Engine Rating (Motorman/Oiler)' });
+    },
+    code: 'MT-01',
+    docs: ALL_BUT_GMDSS_HSC,
+  },
 ];
 
 /* -------------------------------------------------------------------------- */
@@ -86,15 +195,15 @@ export function docStatus(daysLeft: number): DocStatus {
   const band = docBand(daysLeft);
   switch (band) {
     case 'expired':
-      return { band, labelTr: 'Süresi doldu', tone: 'risk' };
+      return { band, labelTr: pickLocaleText({ tr: 'Süresi doldu', en: 'Expired' }), tone: 'risk' };
     case 'd30':
-      return { band, labelTr: '30 gün içinde', tone: 'risk' };
+      return { band, labelTr: pickLocaleText({ tr: '30 gün içinde', en: 'Within 30 days' }), tone: 'risk' };
     case 'd60':
-      return { band, labelTr: '60 gün içinde', tone: 'warn' };
+      return { band, labelTr: pickLocaleText({ tr: '60 gün içinde', en: 'Within 60 days' }), tone: 'warn' };
     case 'd90':
-      return { band, labelTr: '90 gün içinde', tone: 'info' };
+      return { band, labelTr: pickLocaleText({ tr: '90 gün içinde', en: 'Within 90 days' }), tone: 'info' };
     default:
-      return { band, labelTr: 'Geçerli', tone: 'ok' };
+      return { band, labelTr: pickLocaleText({ tr: 'Geçerli', en: 'Valid' }), tone: 'ok' };
   }
 }
 
@@ -191,11 +300,20 @@ export function evaluateSeaTime(
       const req = m2d(12);
       return {
         ...base,
-        nextCertTr: 'Birinci zabit yeterliği (STCW II/2)',
+        nextCertTr: pickLocaleText({
+          tr: 'Birinci zabit yeterliği (STCW II/2)',
+          en: 'Chief Mate CoC (STCW II/2)',
+        }),
         requiredTotalDays: req,
         requiredRankDays: req,
-        ruleTr: 'Vardiya zabiti olarak en az 12 ay onaylı denizde hizmet.',
-        basisTr: 'STCW Kodu Tablo A-II/2 (≥3000 GT birinci zabit)',
+        ruleTr: pickLocaleText({
+          tr: 'Vardiya zabiti olarak en az 12 ay onaylı denizde hizmet.',
+          en: 'At least 12 months approved seagoing service as Officer of the Watch.',
+        }),
+        basisTr: pickLocaleText({
+          tr: 'STCW Kodu Tablo A-II/2 (≥3000 GT birinci zabit)',
+          en: 'STCW Code Table A-II/2 (Chief Mate ≥3000 GT)',
+        }),
         meets: rankSeaDays >= req,
         shortfallDays: Math.max(0, req - rankSeaDays),
       };
@@ -205,12 +323,20 @@ export function evaluateSeaTime(
       const req = reduced ? m2d(24) : m2d(36);
       return {
         ...base,
-        nextCertTr: 'Kaptan yeterliği (STCW II/2)',
+        nextCertTr: pickLocaleText({
+          tr: 'Kaptan yeterliği (STCW II/2)',
+          en: 'Master CoC (STCW II/2)',
+        }),
         requiredTotalDays: req,
         requiredRankDays: m2d(12),
-        ruleTr:
-          'Toplam en az 36 ay onaylı denizde hizmet; en az 12 ayı birinci zabit olarak yapılmışsa 24 aya iner.',
-        basisTr: 'STCW Kodu Tablo A-II/2 (≥3000 GT kaptan)',
+        ruleTr: pickLocaleText({
+          tr: 'Toplam en az 36 ay onaylı denizde hizmet; en az 12 ayı birinci zabit olarak yapılmışsa 24 aya iner.',
+          en: 'At least 36 months approved seagoing service; reduced to 24 months if at least 12 months served as Chief Mate.',
+        }),
+        basisTr: pickLocaleText({
+          tr: 'STCW Kodu Tablo A-II/2 (≥3000 GT kaptan)',
+          en: 'STCW Code Table A-II/2 (Master ≥3000 GT)',
+        }),
         meets: totalSeaDays >= req,
         shortfallDays: Math.max(0, req - totalSeaDays),
         reducedRuleApplied: reduced,
@@ -221,12 +347,20 @@ export function evaluateSeaTime(
       const req = reduced ? m2d(24) : m2d(36);
       return {
         ...base,
-        nextCertTr: 'Başmühendis yeterliği (STCW III/2)',
+        nextCertTr: pickLocaleText({
+          tr: 'Başmühendis yeterliği (STCW III/2)',
+          en: 'Chief Engineer CoC (STCW III/2)',
+        }),
         requiredTotalDays: req,
         requiredRankDays: m2d(12),
-        ruleTr:
-          'Toplam en az 36 ay onaylı denizde hizmet; en az 12 ayı ikinci mühendis olarak yapılmışsa 24 aya iner.',
-        basisTr: 'STCW Kodu Tablo A-III/2 (≥3000 kW başmühendis)',
+        ruleTr: pickLocaleText({
+          tr: 'Toplam en az 36 ay onaylı denizde hizmet; en az 12 ayı ikinci mühendis olarak yapılmışsa 24 aya iner.',
+          en: 'At least 36 months approved seagoing service; reduced to 24 months if at least 12 months served as Second Engineer.',
+        }),
+        basisTr: pickLocaleText({
+          tr: 'STCW Kodu Tablo A-III/2 (≥3000 kW başmühendis)',
+          en: 'STCW Code Table A-III/2 (Chief Engineer ≥3000 kW)',
+        }),
         meets: totalSeaDays >= req,
         shortfallDays: Math.max(0, req - totalSeaDays),
         reducedRuleApplied: reduced,
@@ -239,7 +373,10 @@ export function evaluateSeaTime(
         nextCertTr: null,
         requiredTotalDays: null,
         requiredRankDays: null,
-        ruleTr: 'Yönetim düzeyinde en üst yeterlik: bir üst yeterlik tanımlı değil.',
+        ruleTr: pickLocaleText({
+          tr: 'Yönetim düzeyinde en üst yeterlik: bir üst yeterlik tanımlı değil.',
+          en: 'Highest management-level certificate: no higher CoC tier defined.',
+        }),
         basisTr: 'STCW II/2, III/2',
         meets: null,
         shortfallDays: null,
@@ -250,8 +387,14 @@ export function evaluateSeaTime(
         nextCertTr: null,
         requiredTotalDays: null,
         requiredRankDays: null,
-        ruleTr: 'Tayfa için üst yeterlik süresi bu ekranda tanımlı değil; idare şartlarını kontrol edin.',
-        basisTr: 'STCW II/4–II/5, III/4–III/5 (bu ekranda hesaplanmaz)',
+        ruleTr: pickLocaleText({
+          tr: 'Tayfa için üst yeterlik süresi bu ekranda tanımlı değil; idare şartlarını kontrol edin.',
+          en: 'Higher CoC service time for ratings is not modeled here; verify flag administration requirements.',
+        }),
+        basisTr: pickLocaleText({
+          tr: 'STCW II/4–II/5, III/4–III/5 (bu ekranda hesaplanmaz)',
+          en: 'STCW II/4–II/5, III/4–III/5 (not computed in this view)',
+        }),
         meets: null,
         shortfallDays: null,
       };
@@ -287,7 +430,9 @@ export function evaluateMember(member: CrewMemberRecord, todayDay: number): Memb
       enteredExpiryIso: rec.expiryIso,
       effectiveExpiryIso: invalid ? rec.expiryIso : isoOfDay(effective as number),
       daysLeft,
-      status: invalid ? { band: 'expired', labelTr: 'Tarih geçersiz', tone: 'risk' } : docStatus(daysLeft),
+      status: invalid
+        ? { band: 'expired', labelTr: pickLocaleText({ tr: 'Tarih geçersiz', en: 'Invalid date' }), tone: 'risk' }
+        : docStatus(daysLeft),
       medicalOverMax: over,
       invalidDate: invalid,
     });

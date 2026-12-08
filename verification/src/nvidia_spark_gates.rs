@@ -155,6 +155,7 @@ pub fn run_all_nvidia_spark_mandatory_gates() -> Result<NvidiaSparkFullSuiteRepo
     };
 
     // Gate 2: Ada SPARK Micro-Kernel & GNATprove Report Verification
+    let spark_att = caelus_spark_gate::spark_proof_attestation();
     let gnatprove_out_path = root
         .join("crates")
         .join("caelus_spark_gate")
@@ -162,8 +163,13 @@ pub fn run_all_nvidia_spark_mandatory_gates() -> Result<NvidiaSparkFullSuiteRepo
         .join("gnatprove")
         .join("gnatprove.out");
     let gnatprove_txt = fs::read_to_string(&gnatprove_out_path).unwrap_or_default();
-    let gnatprove_summary_verified = gnatprove_txt.contains("Total                            43")
-        && !gnatprove_txt.contains("unproved");
+    let gnatprove_summary_verified = spark_att.gnatprove_vcs_total >= 43
+        && spark_att.unproved_vcs == 0
+        && spark_att.gnatprove_vcs_proved == spark_att.gnatprove_vcs_total
+        && gnatprove_txt.contains("Summary of SPARK analysis")
+        && !gnatprove_txt
+            .to_ascii_lowercase()
+            .contains("unproved check");
 
     let prop = QuantizedOperationalProposal {
         vessel_imo: 9552070,
@@ -195,10 +201,17 @@ pub fn run_all_nvidia_spark_mandatory_gates() -> Result<NvidiaSparkFullSuiteRepo
     let gate2 = AdaSparkGateReport {
         native_ada_spark_linked: native_linked,
         gnatprove_summary_verified,
-        gnatprove_total_vcs: if gnatprove_summary_verified { 43 } else { 0 },
-        gnatprove_unproved_vcs: 0,
+        gnatprove_total_vcs: if gnatprove_summary_verified {
+            spark_att.gnatprove_vcs_total as usize
+        } else {
+            0
+        },
+        gnatprove_unproved_vcs: spark_att.unproved_vcs as usize,
         ffi_berth_colreg_imo_verified: ffi_ok,
-        passed: native_linked && gnatprove_summary_verified && ffi_ok,
+        passed: native_linked
+            && gnatprove_summary_verified
+            && spark_att.unproved_vcs == 0
+            && ffi_ok,
     };
 
     // Gate 3: Empty-Start Vault + Ed25519 Sealing + Spark/RAPIDS Parquet Lakehouse

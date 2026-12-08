@@ -62,7 +62,7 @@ describe('NİHAİ DOĞRULAMA KAPISI (CAELUS v25 Uçtan Uca Denetim)', () => {
       const { container } = render(<App />);
 
     // 1. Ana Menü 3 Kurumsal Sekmeyi gez ve sıfır jargon doğrula
-    fireEvent.click(screen.getByText('Küresel Boğaz ve Deniz İzleme'));
+    fireEvent.click(screen.getByText('Global Straits & Maritime Monitor'));
     await waitFor(
       () => {
         expect(screen.getByTestId('worldmonitor-tab')).toBeInTheDocument();
@@ -71,7 +71,7 @@ describe('NİHAİ DOĞRULAMA KAPISI (CAELUS v25 Uçtan Uca Denetim)', () => {
     );
     expect(findForbiddenJargon(container.textContent || '')).toEqual([]);
 
-    fireEvent.click(screen.getByText('Kurumsal Hafıza ve Belgeler'));
+    fireEvent.click(screen.getByText('Corporate Memory & Documents'));
     await waitFor(
       () => {
         expect(screen.getByTestId('gbrain-corporate-tab')).toBeInTheDocument();
@@ -80,7 +80,7 @@ describe('NİHAİ DOĞRULAMA KAPISI (CAELUS v25 Uçtan Uca Denetim)', () => {
     );
     expect(findForbiddenJargon(container.textContent || '')).toEqual([]);
 
-    fireEvent.click(screen.getByText('Canlı Yönetici Asistanı'));
+    fireEvent.click(screen.getByText('CAELUS Core'));
     await waitFor(
       () => {
         expect(screen.getByTestId('voice-assistant-panel')).toBeInTheDocument();
@@ -90,9 +90,9 @@ describe('NİHAİ DOĞRULAMA KAPISI (CAELUS v25 Uçtan Uca Denetim)', () => {
     expect(findForbiddenJargon(container.textContent || '')).toEqual([]);
 
     // 2. Küresel Hat Planlama sekmesine dön, dinamik UN/LOCODE seç ve PASSAGE'a geç
-    fireEvent.click(screen.getByText('Küresel Hat Planlama'));
+    fireEvent.click(screen.getByText('Global Route Planning'));
     fireEvent.click(screen.getByTestId('origin-port-trigger'));
-    fireEvent.click(screen.getByText('Seferihisar / Sığacık (Teos)'));
+    fireEvent.click(screen.getByText('Seferihisar / Sigacik (Teos)'));
     fireEvent.click(screen.getByTestId('dest-port-trigger'));
     fireEvent.click(screen.getByText('Samos (Vathy)'));
     fireEvent.click(screen.getByTestId('launch-passage-btn'));
@@ -100,10 +100,10 @@ describe('NİHAİ DOĞRULAMA KAPISI (CAELUS v25 Uçtan Uca Denetim)', () => {
     // 3. >=%85 açık sahne, 56px sol çubuk, üstte sıfır çift hap bar, sıfır varsayılan gemi
     expect(screen.getByTestId('left-56px-rail')).toBeInTheDocument();
     expect(computeOpenSceneViewportRatio(1920, 1080, false)).toBeGreaterThanOrEqual(0.85);
-    expect(screen.getByText('Gemi Seçin (IMO Sicilli)')).toBeInTheDocument();
+    expect(screen.getByText('Select Vessel (IMO Registered)')).toBeInTheDocument();
 
     // 4. Sağ üstten gerçek /api/vessels aramasıyla IMO 8607933 (İDO EGE) seç
-    fireEvent.click(screen.getByText('Gemi Seçin (IMO Sicilli)'));
+    fireEvent.click(screen.getByText('Select Vessel (IMO Registered)'));
     fireEvent.change(screen.getByTestId('vessel-search-input'), {
       target: { value: '8607933' },
     });
@@ -117,7 +117,7 @@ describe('NİHAİ DOĞRULAMA KAPISI (CAELUS v25 Uçtan Uca Denetim)', () => {
     expect(screen.getByText(/İDO EGE [•·] IMO 8607933/)).toBeInTheDocument();
 
     // 5. 360° Gemi görünümüne geç: Çevrimdışı Kademe-1 .glb stüdyosu + Fotoğraf & GA planı
-    fireEvent.click(screen.getByText('360° Gemi'));
+    fireEvent.click(screen.getByText('360° Ship'));
     await waitFor(
       () => {
         expect(screen.getByTestId('ship-studio-360-stage')).toBeInTheDocument();
@@ -128,7 +128,7 @@ describe('NİHAİ DOĞRULAMA KAPISI (CAELUS v25 Uçtan Uca Denetim)', () => {
     fireEvent.click(screen.getByTestId('studio-tab-ga'));
     await waitFor(
       () => {
-        expect(screen.getByText('Genel Yerleşim (GA)')).toBeInTheDocument();
+        expect(screen.getByText('General Arrangement (GA)')).toBeInTheDocument();
       },
       { timeout: 6000 }
     );
@@ -136,7 +136,7 @@ describe('NİHAİ DOĞRULAMA KAPISI (CAELUS v25 Uçtan Uca Denetim)', () => {
     expect(webglBudgetGuard.getSnapshot().activeCount).toBeLessThanOrEqual(1);
 
     // 6. 56px sol çubuktaki 5 çekmeceyi sırayla aç ve 4 KPI Nihai Raporu doğrula
-    fireEvent.click(screen.getByText('3B Harita'));
+    fireEvent.click(screen.getByText('3D Map'));
 
     fireEvent.click(screen.getByTestId('rail-btn-route_safety'));
     await waitFor(() => {
@@ -146,19 +146,19 @@ describe('NİHAİ DOĞRULAMA KAPISI (CAELUS v25 Uçtan Uca Denetim)', () => {
 
     fireEvent.click(screen.getByTestId('rail-btn-notebook'));
     await waitFor(() => {
-      expect(screen.getByText(/Stüdyo Çıktısı ve Sesli Özet/)).toBeInTheDocument();
+      expect(screen.getByText(/Studio Output & Audio Summary/)).toBeInTheDocument();
     }, { timeout: 6000 });
     expect(findForbiddenJargon(container.textContent || '')).toEqual([]);
 
     fireEvent.click(screen.getByTestId('rail-btn-agents_competitors'));
     await waitFor(() => {
-      expect(screen.getByText(/2026 Hat ve Rakip Tarife Kıyaslaması/)).toBeInTheDocument();
+      expect(screen.getByText(/2026 Route & Competitor Tariff Benchmark/)).toBeInTheDocument();
     }, { timeout: 6000 });
     expect(findForbiddenJargon(container.textContent || '')).toEqual([]);
 
     fireEvent.click(screen.getByTestId('rail-btn-commercial_class'));
     await waitFor(() => {
-      expect(screen.getByText(/6 Kanallı Ticari Satış Modeli/)).toBeInTheDocument();
+      expect(screen.getByText(/6-Channel Commercial Sales Model/)).toBeInTheDocument();
     }, { timeout: 6000 });
     expect(findForbiddenJargon(container.textContent || '')).toEqual([]);
 

@@ -6,16 +6,16 @@ export type MaritimePort = GlobalPort;
 
 function inferContinentTr(country: string, lat: number, lon: number): string {
   if (['US', 'CA', 'MX', 'PA', 'CR', 'CU', 'JM', 'DO', 'BS'].includes(country)) {
-    return 'Kuzey ve Orta Amerika';
+    return 'North & Central America';
   }
   if (['BR', 'AR', 'CL', 'CO', 'PE', 'UY', 'EC', 'VE'].includes(country)) {
-    return 'Güney Amerika';
+    return 'South America';
   }
   if (['AU', 'NZ', 'FJ', 'PG'].includes(country)) {
-    return 'Okyanusya';
+    return 'Oceania';
   }
   if (['ZA', 'EG', 'MA', 'NG', 'KE', 'TZ', 'DJ', 'SN', 'DZ', 'TN'].includes(country)) {
-    return 'Afrika';
+    return 'Africa';
   }
   if (
     ['CN', 'SG', 'JP', 'KR', 'IN', 'AE', 'SA', 'QA', 'OM', 'MY', 'ID', 'VN', 'TH', 'TW', 'HK'].includes(
@@ -23,12 +23,12 @@ function inferContinentTr(country: string, lat: number, lon: number): string {
     ) ||
     lon > 42
   ) {
-    return 'Asya ve Orta Doğu';
+    return 'Asia & Middle East';
   }
   if (lat > 34 && lon >= -15 && lon <= 42) {
-    return 'Avrupa ve Akdeniz';
+    return 'Europe & Mediterranean';
   }
-  return 'Küresel Deniz Limanı';
+  return 'Global Seaport';
 }
 
 /**
@@ -40,8 +40,8 @@ export const VERIFIED_MARITIME_PORTS: readonly GlobalPort[] = [
     unlocode: 'NLRTM',
     name: 'Rotterdam (Europoort / Maasvlakte)',
     country: 'NL',
-    continentLabel: 'Avrupa',
-    regionLabel: 'Kuzey Denizi Ana Merkezi',
+    continentLabel: 'Europe',
+    regionLabel: 'North Sea Primary Hub',
     lat: 51.9525,
     lon: 4.1325,
     maxDepthMeters: 22.5,
@@ -53,10 +53,10 @@ export const VERIFIED_MARITIME_PORTS: readonly GlobalPort[] = [
   },
   {
     unlocode: 'SGSIN',
-    name: 'Singapur (Tuas / Keppel Terminali)',
+    name: 'Singapore (Tuas / Keppel Terminal)',
     country: 'SG',
-    continentLabel: 'Asya',
-    regionLabel: 'Malakka Boğazı Küresel Kavşağı',
+    continentLabel: 'Asia',
+    regionLabel: 'Strait of Malacca Global Hub',
     lat: 1.2644,
     lon: 103.8222,
     maxDepthMeters: 20.0,
@@ -68,10 +68,10 @@ export const VERIFIED_MARITIME_PORTS: readonly GlobalPort[] = [
   },
   {
     unlocode: 'CNSHA',
-    name: 'Şanghay (Yangshan Derin Su Limanı)',
+    name: 'Shanghai (Yangshan Deep-Water Port)',
     country: 'CN',
-    continentLabel: 'Asya',
-    regionLabel: 'Doğu Çin Denizi',
+    continentLabel: 'Asia',
+    regionLabel: 'East China Sea',
     lat: 30.6265,
     lon: 122.0645,
     maxDepthMeters: 18.5,
@@ -85,8 +85,8 @@ export const VERIFIED_MARITIME_PORTS: readonly GlobalPort[] = [
     unlocode: 'USLAX',
     name: 'Los Angeles / Long Beach',
     country: 'US',
-    continentLabel: 'Kuzey Amerika',
-    regionLabel: 'Kuzeydoğu Pasifik Kapısı',
+    continentLabel: 'North America',
+    regionLabel: 'Northeast Pacific Gateway',
     lat: 33.7288,
     lon: -118.262,
     maxDepthMeters: 17.5,
@@ -100,8 +100,8 @@ export const VERIFIED_MARITIME_PORTS: readonly GlobalPort[] = [
     unlocode: 'USNYC',
     name: 'New York / New Jersey',
     country: 'US',
-    continentLabel: 'Kuzey Amerika',
-    regionLabel: 'Kuzey Atlantik Doğu Kıyısı',
+    continentLabel: 'North America',
+    regionLabel: 'North Atlantic East Coast',
     lat: 40.6685,
     lon: -74.0455,
     maxDepthMeters: 15.8,
@@ -115,8 +115,8 @@ export const VERIFIED_MARITIME_PORTS: readonly GlobalPort[] = [
     unlocode: 'BRSSZ',
     name: 'Santos',
     country: 'BR',
-    continentLabel: 'Güney Amerika',
-    regionLabel: 'Güney Atlantik Ana Limanı',
+    continentLabel: 'South America',
+    regionLabel: 'South Atlantic Primary Port',
     lat: -23.9685,
     lon: -46.3055,
     maxDepthMeters: 15.0,
@@ -130,8 +130,8 @@ export const VERIFIED_MARITIME_PORTS: readonly GlobalPort[] = [
     unlocode: 'DEHAM',
     name: 'Hamburg',
     country: 'DE',
-    continentLabel: 'Avrupa',
-    regionLabel: 'Elbe / Kuzey Denizi',
+    continentLabel: 'Europe',
+    regionLabel: 'Elbe / North Sea',
     lat: 53.5395,
     lon: 9.9325,
     maxDepthMeters: 16.5,
@@ -143,10 +143,10 @@ export const VERIFIED_MARITIME_PORTS: readonly GlobalPort[] = [
   },
   {
     unlocode: 'JPYOK',
-    name: 'Yokohama / Tokyo Körfezi',
+    name: 'Yokohama / Tokyo Bay',
     country: 'JP',
-    continentLabel: 'Asya',
-    regionLabel: 'Batı Pasifik',
+    continentLabel: 'Asia',
+    regionLabel: 'Western Pacific',
     lat: 35.4437,
     lon: 139.668,
     maxDepthMeters: 18.0,
@@ -158,10 +158,10 @@ export const VERIFIED_MARITIME_PORTS: readonly GlobalPort[] = [
   },
   {
     unlocode: 'KRPUS',
-    name: 'Busan Yeni Limanı',
+    name: 'Busan New Port',
     country: 'KR',
-    continentLabel: 'Asya',
-    regionLabel: 'Kore Boğazı',
+    continentLabel: 'Asia',
+    regionLabel: 'Korea Strait',
     lat: 35.0785,
     lon: 128.8295,
     maxDepthMeters: 19.0,
@@ -173,10 +173,10 @@ export const VERIFIED_MARITIME_PORTS: readonly GlobalPort[] = [
   },
   {
     unlocode: 'AEJEA',
-    name: 'Cebel Ali / Dubai',
+    name: 'Jebel Ali / Dubai',
     country: 'AE',
-    continentLabel: 'Orta Doğu',
-    regionLabel: 'Basra Körfezi & Hürmüz Yaklaşması',
+    continentLabel: 'Middle East',
+    regionLabel: 'Persian Gulf & Hormuz Approach',
     lat: 25.0112,
     lon: 55.0615,
     maxDepthMeters: 17.5,
@@ -190,8 +190,8 @@ export const VERIFIED_MARITIME_PORTS: readonly GlobalPort[] = [
     unlocode: 'MAPTM',
     name: 'Tanger Med',
     country: 'MA',
-    continentLabel: 'Afrika',
-    regionLabel: 'Cebelitarık Boğazı Güney Yakası',
+    continentLabel: 'Africa',
+    regionLabel: 'Strait of Gibraltar South Approach',
     lat: 35.8895,
     lon: -5.5025,
     maxDepthMeters: 18.0,
@@ -205,8 +205,8 @@ export const VERIFIED_MARITIME_PORTS: readonly GlobalPort[] = [
     unlocode: 'ZACPT',
     name: 'Cape Town (Table Bay)',
     country: 'ZA',
-    continentLabel: 'Afrika',
-    regionLabel: 'Ümit Burnu Güney Okyanus Geçidi',
+    continentLabel: 'Africa',
+    regionLabel: 'Cape of Good Hope Southern Ocean Route',
     lat: -33.9055,
     lon: 18.4365,
     maxDepthMeters: 15.5,
@@ -218,10 +218,10 @@ export const VERIFIED_MARITIME_PORTS: readonly GlobalPort[] = [
   },
   {
     unlocode: 'AUSYD',
-    name: 'Sidney (Port Botany)',
+    name: 'Sydney (Port Botany)',
     country: 'AU',
-    continentLabel: 'Okyanusya',
-    regionLabel: 'Güneybatı Pasifik / Tasman Denizi',
+    continentLabel: 'Oceania',
+    regionLabel: 'Southwest Pacific / Tasman Sea',
     lat: -33.9725,
     lon: 151.2155,
     maxDepthMeters: 16.2,
@@ -233,10 +233,10 @@ export const VERIFIED_MARITIME_PORTS: readonly GlobalPort[] = [
   },
   {
     unlocode: 'PAONX',
-    name: 'Colón / Cristobal (Panama Kanalı)',
+    name: 'Colón / Cristobal (Panama Canal)',
     country: 'PA',
-    continentLabel: 'Orta Amerika',
-    regionLabel: 'Karayip – Pasifik Kanal Girişi',
+    continentLabel: 'Central America',
+    regionLabel: 'Caribbean – Pacific Canal Entrance',
     lat: 9.3555,
     lon: -79.9085,
     maxDepthMeters: 15.2,
@@ -248,10 +248,10 @@ export const VERIFIED_MARITIME_PORTS: readonly GlobalPort[] = [
   },
   {
     unlocode: 'EGPSD',
-    name: 'Port Said (Süveyş Kuzey Girişi)',
+    name: 'Port Said (Suez North Entrance)',
     country: 'EG',
-    continentLabel: 'Afrika',
-    regionLabel: 'Doğu Akdeniz – Kızıldeniz Kanalı',
+    continentLabel: 'Africa',
+    regionLabel: 'Eastern Mediterranean – Red Sea Canal',
     lat: 31.2655,
     lon: 32.3125,
     maxDepthMeters: 20.1,
@@ -263,10 +263,10 @@ export const VERIFIED_MARITIME_PORTS: readonly GlobalPort[] = [
   },
   {
     unlocode: 'TRIST',
-    name: 'İstanbul (Ambarlı / Sarayburnu)',
+    name: 'Istanbul (Ambarli / Sarayburnu)',
     country: 'TR',
-    continentLabel: 'Avrasya',
-    regionLabel: 'Türk Boğazları ve Marmara',
+    continentLabel: 'Eurasia',
+    regionLabel: 'Turkish Straits & Marmara',
     lat: 40.9785,
     lon: 28.6925,
     maxDepthMeters: 16.5,
@@ -278,10 +278,10 @@ export const VERIFIED_MARITIME_PORTS: readonly GlobalPort[] = [
   },
   {
     unlocode: 'GRPIR',
-    name: 'Pire / Piraeus',
+    name: 'Piraeus',
     country: 'GR',
-    continentLabel: 'Avrupa',
-    regionLabel: 'Doğu Akdeniz Ana Aktarma',
+    continentLabel: 'Europe',
+    regionLabel: 'Eastern Mediterranean Primary Transshipment',
     lat: 37.9422,
     lon: 23.6418,
     maxDepthMeters: 18.5,
@@ -293,10 +293,10 @@ export const VERIFIED_MARITIME_PORTS: readonly GlobalPort[] = [
   },
   {
     unlocode: 'TRIZM',
-    name: 'İzmir (Alsancak / Aliağa)',
+    name: 'Izmir (Alsancak / Aliaga)',
     country: 'TR',
-    continentLabel: 'Avrasya',
-    regionLabel: 'Doğu Akdeniz Endüstriyel Liman',
+    continentLabel: 'Eurasia',
+    regionLabel: 'Eastern Mediterranean Industrial Port',
     lat: 38.4388,
     lon: 27.1456,
     maxDepthMeters: 14.5,
@@ -308,10 +308,10 @@ export const VERIFIED_MARITIME_PORTS: readonly GlobalPort[] = [
   },
   {
     unlocode: 'TRSEF',
-    name: 'Seferihisar / Sığacık (Teos)',
+    name: 'Seferihisar / Sigacik (Teos)',
     country: 'TR',
-    continentLabel: 'Avrasya',
-    regionLabel: 'Bölgesel Hızlı Yolcu İskelesi',
+    continentLabel: 'Eurasia',
+    regionLabel: 'Regional High-Speed Passenger Pier',
     lat: 38.1956,
     lon: 26.7842,
     maxDepthMeters: 6.8,
@@ -325,8 +325,8 @@ export const VERIFIED_MARITIME_PORTS: readonly GlobalPort[] = [
     unlocode: 'GRSMI',
     name: 'Samos (Vathy)',
     country: 'GR',
-    continentLabel: 'Avrupa',
-    regionLabel: 'Ada Yolcu Terminali',
+    continentLabel: 'Europe',
+    regionLabel: 'Island Passenger Terminal',
     lat: 37.7548,
     lon: 26.9765,
     maxDepthMeters: 10.5,
@@ -484,8 +484,8 @@ const REGIONAL_AUXILIARY_PORTS: readonly GlobalPort[] = [
     unlocode: 'GRPTH',
     name: 'Samos (Pythagorion)',
     country: 'GR',
-    continentLabel: 'Avrupa',
-    regionLabel: 'Dilek Boğazı Kuzey Yakası',
+    continentLabel: 'Europe',
+    regionLabel: 'Mykale Strait North Shore',
     lat: 37.6892,
     lon: 26.9438,
     maxDepthMeters: 6.2,
@@ -497,10 +497,10 @@ const REGIONAL_AUXILIARY_PORTS: readonly GlobalPort[] = [
   },
   {
     unlocode: 'TRKUS',
-    name: 'Kuşadası (Ege Port)',
+    name: 'Kusadasi (Ege Port)',
     country: 'TR',
-    continentLabel: 'Avrasya',
-    regionLabel: 'Aydın Kıyı Hattı',
+    continentLabel: 'Eurasia',
+    regionLabel: 'Aydin Coastal Corridor',
     lat: 37.8624,
     lon: 27.2562,
     maxDepthMeters: 12.8,
@@ -512,10 +512,10 @@ const REGIONAL_AUXILIARY_PORTS: readonly GlobalPort[] = [
   },
   {
     unlocode: 'TRCES',
-    name: 'Çeşme (Ulusoy / Şehir İskelesi)',
+    name: 'Cesme (Ulusoy / City Pier)',
     country: 'TR',
-    continentLabel: 'Avrasya',
-    regionLabel: 'Çeşme Yarımadası',
+    continentLabel: 'Eurasia',
+    regionLabel: 'Cesme Peninsula',
     lat: 38.3228,
     lon: 26.3014,
     maxDepthMeters: 9.6,
@@ -527,10 +527,10 @@ const REGIONAL_AUXILIARY_PORTS: readonly GlobalPort[] = [
   },
   {
     unlocode: 'GRJKH',
-    name: 'Sakız / Chios',
+    name: 'Chios',
     country: 'GR',
-    continentLabel: 'Avrupa',
-    regionLabel: 'Sakız Boğazı',
+    continentLabel: 'Europe',
+    regionLabel: 'Chios Strait',
     lat: 38.3725,
     lon: 26.1394,
     maxDepthMeters: 8.8,
@@ -542,10 +542,10 @@ const REGIONAL_AUXILIARY_PORTS: readonly GlobalPort[] = [
   },
   {
     unlocode: 'TRAYV',
-    name: 'Ayvalık Deniz Hudut Kapısı',
+    name: 'Ayvalik Maritime Border Gate',
     country: 'TR',
-    continentLabel: 'Avrasya',
-    regionLabel: 'Kuzey Ege / Edremit',
+    continentLabel: 'Eurasia',
+    regionLabel: 'North Aegean / Edremit',
     lat: 39.3182,
     lon: 26.6912,
     maxDepthMeters: 6.4,
@@ -557,10 +557,10 @@ const REGIONAL_AUXILIARY_PORTS: readonly GlobalPort[] = [
   },
   {
     unlocode: 'GRMYT',
-    name: 'Midilli / Mytilene',
+    name: 'Mytilene (Lesbos)',
     country: 'GR',
-    continentLabel: 'Avrupa',
-    regionLabel: 'Midilli Adası',
+    continentLabel: 'Europe',
+    regionLabel: 'Lesbos Island',
     lat: 39.1045,
     lon: 26.5588,
     maxDepthMeters: 9.8,
@@ -572,10 +572,10 @@ const REGIONAL_AUXILIARY_PORTS: readonly GlobalPort[] = [
   },
   {
     unlocode: 'TRBXN',
-    name: 'Bodrum (Halikarnas / Kruvaziyer)',
+    name: 'Bodrum (Halicarnassus / Cruise)',
     country: 'TR',
-    continentLabel: 'Avrasya',
-    regionLabel: 'Gökova / Güney Ege',
+    continentLabel: 'Eurasia',
+    regionLabel: 'Gokova / South Aegean',
     lat: 37.0315,
     lon: 27.4342,
     maxDepthMeters: 10.2,
@@ -587,10 +587,10 @@ const REGIONAL_AUXILIARY_PORTS: readonly GlobalPort[] = [
   },
   {
     unlocode: 'GRKGS',
-    name: 'İstanköy / Kos',
+    name: 'Kos',
     country: 'GR',
-    continentLabel: 'Avrupa',
-    regionLabel: 'Oniki Ada Kuzey',
+    continentLabel: 'Europe',
+    regionLabel: 'Northern Dodecanese',
     lat: 36.8965,
     lon: 27.2896,
     maxDepthMeters: 8.5,
@@ -602,10 +602,10 @@ const REGIONAL_AUXILIARY_PORTS: readonly GlobalPort[] = [
   },
   {
     unlocode: 'TRMRM',
-    name: 'Marmaris Limanı',
+    name: 'Marmaris Port',
     country: 'TR',
-    continentLabel: 'Avrasya',
-    regionLabel: 'Muğla Güney Çıkışı',
+    continentLabel: 'Eurasia',
+    regionLabel: 'Mugla Southern Gateway',
     lat: 36.8505,
     lon: 28.2785,
     maxDepthMeters: 11.5,
@@ -617,10 +617,10 @@ const REGIONAL_AUXILIARY_PORTS: readonly GlobalPort[] = [
   },
   {
     unlocode: 'GRRHO',
-    name: 'Rodos (Mandraki / Akandia)',
+    name: 'Rhodes (Mandraki / Akandia)',
     country: 'GR',
-    continentLabel: 'Avrupa',
-    regionLabel: 'Oniki Ada Güney Merkezi',
+    continentLabel: 'Europe',
+    regionLabel: 'Southern Dodecanese Hub',
     lat: 36.4452,
     lon: 28.2325,
     maxDepthMeters: 11.8,
@@ -632,10 +632,10 @@ const REGIONAL_AUXILIARY_PORTS: readonly GlobalPort[] = [
   },
   {
     unlocode: 'TRFET',
-    name: 'Fethiye Limanı',
+    name: 'Fethiye Port',
     country: 'TR',
-    continentLabel: 'Avrasya',
-    regionLabel: 'Likya Deniz Kapısı',
+    continentLabel: 'Eurasia',
+    regionLabel: 'Lycian Maritime Gateway',
     lat: 36.6242,
     lon: 29.1078,
     maxDepthMeters: 7.8,

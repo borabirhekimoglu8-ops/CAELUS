@@ -36,7 +36,7 @@ export class AirGapViolationError extends Error {
   readonly mode: NetworkDisciplineMode;
 
   constructor(url: string, mode: NetworkDisciplineMode) {
-    super(`CAELUS Air-Gap Devre Kesici (${mode}): Harici bağlantı engellendi -> ${url}`);
+    super(`CAELUS Air-Gap Circuit Breaker (${mode}): External request blocked -> ${url}`);
     this.name = 'AirGapViolationError';
     this.blockedUrl = url;
     this.mode = mode;
@@ -355,7 +355,7 @@ export function installOfflineFetchGuard(): void {
           JSON.stringify({
             offlineBlocked: true,
             mode: st.mode,
-            reason: 'CAELUS Air-Gap Devre Kesici etkin: Harici ağ bağlantısı durduruldu.',
+            reason: 'CAELUS Air-Gap Circuit Breaker active: External network request blocked.',
           }),
           {
             status: 503,

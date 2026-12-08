@@ -1,13 +1,13 @@
 /* CAELUS OS — Synchronized Deep Maritime Obsidian Shell */
 :root {
-  --caelus-bg: var(--bg-canvas, #070D19);
-  --caelus-sapphire: #38BDF8;
+  --caelus-bg: var(--bg-canvas, #000000);
+  --caelus-sapphire: #60A5FA;
   --caelus-coral: #F87171;
-  --caelus-brass: #94A3B8;
-  --caelus-champagne: #F1F5F9;
-  --caelus-text-primary: #F1F5F9;
-  --caelus-text-secondary: #CBD5E1;
-  --caelus-studio-floor: #091121;
+  --caelus-brass: #C0A16B;
+  --caelus-champagne: #FFFFFF;
+  --caelus-text-primary: #FFFFFF;
+  --caelus-text-secondary: #D4D8DF;
+  --caelus-studio-floor: #050505;
   --caelus-rail-w: var(--sidebar-width, 56px);
 }
 
@@ -30,14 +30,14 @@ body,
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #070D19;
+  background: #000000;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 179, 214, 0.24);
-  border-radius: 3px;
+  background: #2C3340;
+  border-radius: 0px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #38BDF8;
+  background: #FFFFFF;
 }
 
 /* PASSAGE 56px Left Rail */
@@ -73,8 +73,8 @@ body,
 
 .caelus-primary-rail {
   height: 100%;
-  background: var(--caelus-rail-bg, #091121);
-  border-right: 1px solid rgba(148, 179, 214, 0.14);
+  background: var(--caelus-rail-bg, #050505);
+  border-right: 1px solid #222222;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -90,10 +90,10 @@ body,
   width: 100%;
   min-height: 36px;
   padding: 0 10px;
-  border-radius: var(--caelus-radius-sm);
+  border-radius: 0px;
   border: 1px solid transparent;
   background: transparent;
-  color: #94A3B8;
+  color: #9BA3B0;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -107,15 +107,15 @@ body,
 }
 
 .caelus-primary-rail-item:hover {
-  background: rgba(56, 189, 248, 0.10);
-  color: #F1F5F9;
-  border-color: rgba(148, 179, 214, 0.18);
+  background: #141922;
+  color: #FFFFFF;
+  border-color: #333333;
 }
 
 .caelus-primary-rail-item[aria-current="page"] {
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.20) 0%, rgba(99, 102, 241, 0.24) 100%);
-  color: #F1F5F9;
-  border-color: rgba(56, 189, 248, 0.42);
+  background: #00205B;
+  color: #FFFFFF;
+  border-color: #FFFFFF;
 }
 
 .caelus-primary-rail[data-expanded="false"] .caelus-primary-rail-item {
@@ -210,10 +210,8 @@ body,
   width: var(--caelus-inspector-w, 380px);
   max-width: min(560px, 85vw);
   min-width: 280px;
-  background: rgba(10, 18, 34, 0.90);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-left: 1px solid var(--caelus-border-subtle);
+  background: #05070A;
+  border-left: 1px solid #222222;
   display: flex;
   flex-direction: column;
   z-index: 28;
@@ -259,10 +257,8 @@ body,
   gap: 8px;
   padding: 12px;
   background: var(--caelus-surface);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--caelus-border-subtle);
-  border-radius: var(--caelus-radius-md);
+  border: 1px solid #222222;
+  border-radius: 0px;
   color: var(--caelus-ink-primary);
 }
 
@@ -277,33 +273,31 @@ body,
   gap: 8px;
   max-width: min(520px, calc(100vw - 32px));
   padding: 7px 12px;
-  background: rgba(15, 25, 45, 0.92);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: #0A0D12;
   color: var(--caelus-ink-primary);
-  border: 1px solid var(--caelus-border-strong);
+  border: 1px solid #333333;
   border-left: 3px solid var(--caelus-status-cleared-fg);
-  border-radius: var(--caelus-radius-sm);
+  border-radius: 0px;
   font-size: 11.5px;
   font-weight: 500;
   line-height: 1.3;
   box-shadow: none;
 }
 
-/* Persistent 48px Command Header Chrome — Unified Deep Maritime Obsidian */
+/* Persistent 64px Pure Black Command Header Chrome */
 .caelus-command-header {
   position: relative;
-  height: var(--caelus-header-h, 48px);
-  min-height: var(--caelus-header-h, 48px);
-  max-height: var(--caelus-header-h, 48px);
-  background: var(--caelus-header-bg, #091121);
+  height: var(--caelus-header-h, 64px);
+  min-height: var(--caelus-header-h, 64px);
+  max-height: var(--caelus-header-h, 64px);
+  background: #000000;
   border-top: none;
-  border-bottom: 1px solid rgba(148, 179, 214, 0.14);
+  border-bottom: 1px solid #222222;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 6px;
-  gap: 4px;
+  padding: 0 12px;
+  gap: 6px;
   z-index: 45;
   flex-shrink: 0;
   contain: layout style;
@@ -319,33 +313,92 @@ body,
   }
 }
 
-@media (max-width: 1380px) {
-  .caelus-command-header {
-    padding: 0 5px;
-    gap: 3px;
-  }
-  .caelus-topbar-corridor-idle {
+@media (max-width: 1180px) {
+  .caelus-topbar-wide-only {
     display: none !important;
   }
-  [data-testid="vision-module-M41"] svg {
-    display: none;
+}
+
+@media (max-width: 1020px) {
+  .caelus-topbar-med-only {
+    display: none !important;
   }
-  [data-testid="m41-scenario-input"] {
-    width: 44px !important;
+}
+
+@media (max-width: 860px) {
+  .caelus-topbar-desktop-only {
+    display: none !important;
   }
-  .caelus-role-seg-btn {
-    padding: 0 4px;
-    font-size: 8.8px;
+}
+
+@media (max-width: 640px) {
+  .caelus-topbar-sm-hide {
+    display: none !important;
   }
-  [data-testid="topbar-freshness-badge"] {
-    max-width: 78px;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .caelus-command-header {
+    padding: 0 10px !important;
+    gap: 8px !important;
   }
-  [data-testid="topbar-daemon-status-btn"] {
-    max-width: 92px;
-    overflow: hidden;
-    text-overflow: ellipsis;
+}
+
+/* v6 Home Hub Responsive Grids (Zero Label/Button Overlap) */
+.caelus-v6-port-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: stretch;
+}
+
+.caelus-v6-photo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.caelus-v6-domains-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  border-top: 1px solid #DCDCDC;
+  border-left: 1px solid #DCDCDC;
+}
+
+.caelus-v6-modules-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-top: 1px solid #DCDCDC;
+  border-left: 1px solid #DCDCDC;
+}
+
+.caelus-v6-tech-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 1080px) {
+  .caelus-v6-domains-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .caelus-v6-modules-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .caelus-v6-tech-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 860px) {
+  .caelus-v6-port-grid {
+    grid-template-columns: 1fr;
+    align-items: stretch;
+  }
+  .caelus-v6-photo-grid {
+    grid-template-columns: 1fr;
+  }
+  .caelus-v6-modules-grid,
+  .caelus-v6-domains-grid,
+  .caelus-v6-tech-grid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -445,9 +498,9 @@ body,
 }
 
 .caelus-rail-btn.active {
-  color: #F1F5F9;
-  background: linear-gradient(135deg, rgba(56, 189, 248, 0.22) 0%, rgba(99, 102, 241, 0.26) 100%);
-  border-color: rgba(56, 189, 248, 0.45);
+  color: #FFFFFF;
+  background: #00205B;
+  border-color: #FFFFFF;
 }
 
 .caelus-rail-badge {
@@ -469,10 +522,8 @@ body,
   width: 440px;
   max-width: calc(100% - var(--caelus-rail-w, 56px));
   height: 100%;
-  background: rgba(10, 18, 34, 0.90);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border-right: 1px solid var(--caelus-border-subtle);
+  background: #05070A;
+  border-right: 1px solid #222222;
   z-index: 25;
   display: flex;
   flex-direction: column;
@@ -548,7 +599,7 @@ body,
   position: absolute;
   top: 12px;
   right: 14px;
-  z-index: 22;
+  z-index: 45;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -557,11 +608,9 @@ body,
 .caelus-mode-switch {
   display: flex;
   align-items: center;
-  background: rgba(15, 25, 45, 0.82);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--caelus-border-subtle);
-  border-radius: var(--radius-sharp);
+  background: #0A0D12;
+  border: 1px solid #222222;
+  border-radius: 0px;
   padding: 2px;
   height: 36px;
   box-shadow: none;
@@ -569,8 +618,8 @@ body,
 .caelus-mode-switch button {
   height: 30px;
   padding: 0 10px;
-  border-radius: 4px;
-  border: none;
+  border-radius: 0px;
+  border: 1px solid transparent;
   background: transparent;
   color: var(--caelus-ink-secondary);
   font-size: 11px;
@@ -579,8 +628,9 @@ body,
   cursor: pointer;
 }
 .caelus-mode-switch button.active {
-  background: var(--caelus-accent-btn-gradient);
-  color: #F8FAFC;
+  background: #00205B;
+  color: #FFFFFF;
+  border-color: #FFFFFF;
   font-weight: 700;
 }
 
@@ -592,11 +642,9 @@ body,
   display: grid;
   grid-template-columns: 460px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  background: var(--caelus-surface);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid var(--caelus-border-subtle);
-  border-radius: var(--caelus-radius-md);
+  background: #0A0D12;
+  border: 1px solid #222222;
+  border-radius: 0px;
   overflow: hidden;
   contain: layout style;
 }
@@ -606,8 +654,8 @@ body,
   grid-template-rows: minmax(0, 1fr) auto;
   height: 100%;
   min-height: 0;
-  background: rgba(11, 20, 38, 0.78);
-  border-right: 1px solid var(--caelus-border-subtle);
+  background: #05070A;
+  border-right: 1px solid #222222;
   overflow: hidden;
 }
 

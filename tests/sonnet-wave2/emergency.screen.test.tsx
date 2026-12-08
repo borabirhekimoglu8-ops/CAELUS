@@ -15,17 +15,17 @@ describe('Acil Eylem Kartları ekranı', () => {
   it('render: kök, başlık, uyarı, jargon yok, rozet ve kanıt', () => {
     const { container } = mount();
     expect(screen.getByTestId('screen-cards')).toBeTruthy();
-    expect(screen.getByText('Acil Eylem Kartları (SOPEP / SAR)')).toBeTruthy();
-    expect(screen.getByText(/Hukuki\/yönetsel tavsiye değildir/)).toBeTruthy();
+    expect(screen.getByText('Emergency Action Cards (SOPEP / SAR)')).toBeTruthy();
+    expect(screen.getByText(/Not legal or operational advice/)).toBeTruthy();
     expect(findForbiddenJargon(container.textContent ?? '')).toEqual([]);
     expect(screen.getAllByTestId('freshness-badge').length).toBe(6);
-    expect(container.textContent).toContain('Hesap');
-    fireEvent.click(screen.getAllByRole('button', { name: 'Hesabı göster' })[0]);
-    expect(screen.getByText('İlerleme = tamamlanan ÷ toplam adım')).toBeTruthy();
-    expect(screen.getByText(/0\/5 adım \(%0\)/)).toBeTruthy();
+    expect(container.textContent).toContain('Model');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Show calculation' })[0]);
+    expect(screen.getByText('Progress = completed ÷ total steps')).toBeTruthy();
+    expect(screen.getByText(/0\/5 steps \(0%\)/)).toBeTruthy();
     // telefon / e-posta yok; yerel numara alanı düzenlenebilir
     expect(container.textContent).not.toMatch(/[\w.+-]+@[\w-]+\.[\w.]+/);
-    const input = screen.getAllByPlaceholderText('Şirket acil durum planındaki numarayı girin')[0] as HTMLInputElement;
+    const input = screen.getAllByPlaceholderText('Enter contact number from company emergency plan')[0] as HTMLInputElement;
     fireEvent.change(input, { target: { value: 'deneme' } });
     expect(input.value).toBe('deneme');
   });
@@ -38,8 +38,8 @@ describe('Acil Eylem Kartları ekranı', () => {
     fireEvent.click(screen.getByTestId('step-sopep-s2'));
     fireEvent.click(screen.getByTestId('step-sopep-s3'));
     expect(within(card).getByTestId('card-count-sopep').textContent).toBe('3/5');
-    expect(within(card).getByTestId('card-pct-sopep').textContent).toContain('%60');
-    expect(within(card).getByRole('img', { name: /%60 tamamlandı/ })).toBeTruthy();
+    expect(within(card).getByTestId('card-pct-sopep').textContent).toContain('60%');
+    expect(within(card).getByRole('img', { name: /60% completed/ })).toBeTruthy();
     fireEvent.click(screen.getByTestId('step-sopep-s3'));
     expect(within(card).getByTestId('card-count-sopep').textContent).toBe('2/5');
   });
@@ -52,7 +52,7 @@ describe('Acil Eylem Kartları ekranı', () => {
     expect(screen.queryByTestId('card-sopep')).toBeNull();
     expect(screen.getByTestId('emergency-count').textContent).toContain('1 / 6');
     fireEvent.change(search, { target: { value: 'zzzz' } });
-    expect(screen.getByText(/eşleşen kart yok/)).toBeTruthy();
+    expect(screen.getByText(/No cards matched/i)).toBeTruthy();
     fireEvent.change(search, { target: { value: '' } });
     expect(screen.getByTestId('emergency-count').textContent).toContain('6 / 6');
   });
@@ -72,7 +72,7 @@ describe('Acil Eylem Kartları ekranı', () => {
     const area = card.querySelector('textarea')!;
     fireEvent.keyDown(area, { key: '2' });
     expect(within(card).getByTestId('card-count-sopep').textContent).toBe('1/5');
-    expect(screen.getByText(/1–5 tuşları/)).toBeTruthy();
+    expect(screen.getByText(/keys 1–5/)).toBeTruthy();
   });
 
   it('"Karta git" kartı açar ve odaklar', () => {
@@ -83,7 +83,7 @@ describe('Acil Eylem Kartları ekranı', () => {
     expect(document.activeElement).toBe(screen.getByTestId('card-lof'));
     const body = within(screen.getByTestId('card-body-lof'));
     expect(body.getByText(/No Cure – No Pay/)).toBeTruthy();
-    expect(body.getByText(/acente sıfatıyla/)).toBeTruthy();
+    expect(body.getByText(/as agent for the owners/)).toBeTruthy();
   });
 
   it('sabit genişlik > 360px kullanmaz', () => {

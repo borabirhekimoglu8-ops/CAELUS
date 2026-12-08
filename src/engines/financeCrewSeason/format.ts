@@ -1,11 +1,12 @@
-/** Motor/kanıt katmanı için DOM'suz tr-TR sayı biçimleri (ui/primitives React'e bağlı olduğundan ayrı). */
+/** DOM-free locale-aware numeric formatters for engine/evidence layers. */
+import { getActiveIntlLocale, pickLocaleText } from '../../i18n/activeLocale';
 
 export const nInt = (n: number): string =>
-  Number.isFinite(n) ? Math.round(n).toLocaleString('tr-TR') : '—';
+  Number.isFinite(n) ? Math.round(n).toLocaleString(getActiveIntlLocale()) : '—';
 
 export const nDec = (n: number, digits = 1): string =>
   Number.isFinite(n)
-    ? n.toLocaleString('tr-TR', { minimumFractionDigits: digits, maximumFractionDigits: digits })
+    ? n.toLocaleString(getActiveIntlLocale(), { minimumFractionDigits: digits, maximumFractionDigits: digits })
     : '—';
 
 export const nEur = (n: number): string => (Number.isFinite(n) ? `${nInt(n)} €` : '—');
@@ -13,6 +14,10 @@ export const nEur = (n: number): string => (Number.isFinite(n) ? `${nInt(n)} €
 export const nSignedEur = (n: number): string =>
   !Number.isFinite(n) ? '—' : n < 0 ? `−${nInt(Math.abs(n))} €` : `${nInt(n)} €`;
 
-export const nPct = (n: number, digits = 1): string => (Number.isFinite(n) ? `%${nDec(n, digits)}` : '—');
+export const nPct = (n: number, digits = 1): string => {
+  if (!Number.isFinite(n)) return '—';
+  const body = nDec(n, digits);
+  return pickLocaleText({ tr: `%${body}`, en: `${body}%` });
+};
 
 export const round1 = (n: number): number => Math.round(n * 10) / 10;

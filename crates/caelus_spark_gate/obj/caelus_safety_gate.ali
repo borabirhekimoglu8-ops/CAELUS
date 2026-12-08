@@ -1,0 +1,127 @@
+V "GNAT Lib v16"
+A -O3
+A -gnatA
+A --RTS=C:\Users\Lenovo\AppData\Local\alire\cache\releases\gnatprove_16.2.0_bf1401dd\libexec\spark\lib\gcc\x86_64-w64-mingw32\16.1.0\
+A -gnat2012
+A -gnatwa
+A -gnatp
+A -mtune=generic
+A -march=x86-64
+P ZX
+
+RN
+RV NO_IMPLICIT_CONDITIONALS
+RV NO_IMPLEMENTATION_PRAGMAS
+
+U caelus_safety_gate%b	caelus_safety_gate.adb	b9d36045 NE OO PK
+
+U caelus_safety_gate%s	caelus_safety_gate.ads	cd67f74e EE NE OO PK
+W interfaces%s		interfac.ads		interfac.ali
+W interfaces.c%s	i-c.adb			i-c.ali
+
+D ada.ads		20260430083320 76789da1 ada%s
+D a-unccon.ads		20260430083320 0e9b276f ada.unchecked_conversion%s
+D caelus_safety_gate.ads  20261208135930 87ab3568 caelus_safety_gate%s
+D caelus_safety_gate.adb  20261208135930 3e78552d caelus_safety_gate%b
+D interfac.ads		20260430083320 9111f9c1 interfaces%s
+D i-c.ads		20260430083320 dbdd3be7 interfaces.c%s
+D system.ads		20260430083320 898beeee system%s
+D s-exctab.ads		20260430083320 91bef6ef system.exception_table%s
+D s-parame.ads		20260430083320 a1aeab5c system.parameters%s
+D s-stalib.ads		20260430083320 1c9580f6 system.standard_library%s
+G a e
+G c Z s b [verify_berth_ukc caelus_safety_gate 24 13 none]
+G c Z s b [verify_colreg_rule19 caelus_safety_gate 58 13 none]
+G c Z s b [verify_colreg_rule19_speed caelus_safety_gate 88 13 none]
+G c Z s b [verify_imo caelus_safety_gate 107 13 none]
+G c Z s b [verify_stcw_rest_hours caelus_safety_gate 128 13 none]
+G c Z s b [verify_sanction_lock caelus_safety_gate 152 13 none]
+G c Z s b [verify_weather_wave_limit caelus_safety_gate 182 13 none]
+X 3 caelus_safety_gate.ads
+8K9*Caelus_Safety_Gate 203l5 203e23 4|3b14 151l5 151t23
+10I12*Millimeters{5|68I9} 25r25 26r25 27r25 28r25 29r25 30r25 31r25 32r25
+. 33r25 4|6r25 7r25 8r25 9r25 10r25 11r25 12r25 13r25 14r25
+11I12*Signed_MM{5|68I9} 52r29 53r31 54r31 55r31 55r61 4|16r32 17r9 18r11
+. 19r11 20r11 24r35
+12M12*Centi_Knots{5|92M9} 60r26 61r26 90r24 91r24 4|34r26 35r26 57r24 58r24
+13M12*Wind_Centi_Knots{5|92M9} 185r22 186r22 4|136r22 137r22
+14M12*Milli_NM{5|92M9} 59r26 62r26 63r26 89r24 4|33r26 36r26 37r26 56r24
+15M12*Horizon_Seconds{5|92M9} 64r26 65r26 4|38r26 39r26
+16M12*Tenths_Hour_24h{5|92M9} 129r29 131r29 4|91r29 93r29
+17M12*Tenths_Hour_7d{5|92M9} 130r29 4|92r29
+18M12*Rest_Period_Count{5|92M9} 132r29 4|94r29
+19M12*Risk_Flag{5|92M9} 153r33 154r33 155r33 156r33 157r33 4|111r33 112r33
+. 113r33 114r33 115r33
+20M12*Minutes_Duration{5|92M9} 158r33 159r33 4|116r33 117r33
+21M12*Wave_Millimeters{5|92M9} 183r22 184r22 4|134r22 135r22
+24V13*Verify_Berth_UKC{6|96E9} 25>7 26>7 27>7 28>7 29>7 30>7 31>7 32>7 33>7
+. 49r9 4|5b13 30l8 30t24
+25i7 Vessel_LOA_MM{10I12} 39r9 50r19 4|6b7 22r10
+26i7 Vessel_Beam_MM{10I12} 40r18 51r28 4|7b7 23r18
+27i7 Vessel_Draft_MM{10I12} 41r18 53r42 4|8b7 18r22
+28i7 Squat_MM{10I12} 42r18 54r42 4|9b7 19r22
+29i7 Wave_Heave_MM{10I12} 43r18 55r42 4|10b7 20r22
+30i7 Berth_Max_LOA{10I12} 44r18 50r36 4|11b7 22r27
+31i7 Berth_Max_Beam{10I12} 45r18 51r46 4|12b7 23r36
+32i7 Port_Depth_MM{10I12} 46r18 52r40 4|13b7 17r20
+33i7 Min_UKC_MM{10I12} 47r18 55r72 4|14b7 24r46
+58V13*Verify_Colreg_Rule19{6|96E9} 59>7 60>7 61>7 62>7 63>7 64>7 65>7 79r9
+. 4|32b13 53l8 53t28
+59m7 Visibility_MNM{14M12} 71r9 82r25 4|33b7 46r10
+60m7 Rec_Speed_CKN{12M12} 72r18 83r76 4|34b7 48r64
+61m7 Safe_Speed_CKN{12M12} 73r18 83r38 4|35b7 48r26
+62m7 CPA_MNM{14M12} 74r18 80r19 4|36b7 42r10
+63m7 Min_CPA_MNM{14M12} 75r18 80r30 4|37b7 42r20
+64m7 TCPA_Seconds{15M12} 76r18 84r34 4|38b7 49r22
+65m7 Min_TCPA_Seconds{15M12} 77r18 84r50 4|39b7 49r38
+88V13*Verify_Colreg_Rule19_Speed{6|96E9} 89>7 90>7 91>7 101r9 4|55b13 66l8
+. 66t34
+89m7 Visibility_MNM{14M12} 97r9 102r15 4|56b7 61r10
+90m7 Rec_Speed_CKN{12M12} 98r18 103r73 4|57b7 62r76
+91m7 Safe_Speed_CKN{12M12} 99r18 103r35 4|58b7 62r38
+107V13*Verify_IMO{6|96E9} 108>7 115r9 4|68b13 88l8 88t18
+108m7 IMO_Candidate{5|92M9} 116r19 118r24 119r26 120r26 121r26 122r26 123r26
+. 124r24 4|69b7 74r10 74r44 78r14 79r14 80r14 81r14 82r14 83r14 84r13
+128V13*Verify_STCW_Rest_Hours{6|96E9} 129>7 130>7 131>7 132>7 143r9 4|90b13
+. 108l8 108t30
+129m7 Rest_24h_Tenths{16M12} 138r9 144r19 149r51 4|91b7 97r10 102r41
+130m7 Rest_7d_Tenths{17M12} 139r18 145r28 4|92b7 98r18
+131m7 Longest_Rest_Tenths{16M12} 140r18 148r28 149r28 4|93b7 101r18 102r18
+132m7 Rest_Periods_24h{18M12} 141r18 146r28 147r28 4|94b7 99r18 100r18
+152V13*Verify_Sanction_Lock{6|96E9} 153>7 154>7 155>7 156>7 157>7 158>7 159>7
+. 173r9 4|110b13 131l8 131t28
+153m7 Ofac_Hit{19M12} 165r9 174r19 4|111b7 120r10
+154m7 Eu_Hit{19M12} 166r18 175r28 4|112b7 121r18
+155m7 Un_Hit{19M12} 167r18 176r28 4|113b7 122r18
+156m7 Uk_Hit{19M12} 168r18 177r28 4|114b7 123r18
+157m7 Dark_Fleet_Sts_Hit{19M12} 169r18 178r28 4|115b7 124r18
+158m7 Ais_Gap_Minutes{20M12} 170r18 179r28 4|116b7 125r18
+159m7 Max_Allowed_Gap_Minutes{20M12} 171r18 179r47 4|117b7 125r37
+182V13*Verify_Weather_Wave_Limit{6|96E9} 183>7 184>7 185>7 186>7 197r9 4|133b13
+. 149l8 149t33
+183m7 Hs_MM{21M12} 192r9 200r28 4|134b7 142r18
+184m7 Max_Hs_MM{21M12} 193r18 198r19 200r37 4|135b7 140r10 142r27
+185m7 Wind_CKN{13M12} 194r18 201r28 4|136b7 143r18
+186m7 Max_Wind_CKN{13M12} 195r18 199r28 201r40 4|137b7 141r18 143r30
+X 4 caelus_safety_gate.adb
+16i7 Effective_UKC{3|11I12} 24r18
+71m7 D1{5|92M9} 78m7 86r23
+71m11 D2{5|92M9} 79m7 86r32
+71m15 D3{5|92M9} 80m7 86r41
+71m19 D4{5|92M9} 81m7 86r50
+71m23 D5{5|92M9} 82m7 86r59
+71m27 D6{5|92M9} 83m7 86r68
+71m31 D7{5|92M9} 84m7 87r46
+72m7 Weighted_Sum{5|92M9} 86m7 87r23
+X 5 interfac.ads
+47K9*Interfaces 3|5w6 5r24 6r6 6r24 5|247e15
+68I9*Integer_64<long_long_integer> 3|10r33 11r33
+92M9*Unsigned_32 3|12r33 13r33 14r33 15r33 16r33 17r33 18r33 19r33 20r33
+. 21r33 108r23 4|69r23 71r36 72r36
+95M9*Unsigned_64 3|83r25 83r63 103r22 103r60 4|48r13 48r51 62r25 62r63
+X 6 i-c.ads
+33K20*C 3|6w17 6r35 6|605e17
+96B9*C_bool<boolean> 3|33r45 50r11 65r50 80r11 91r44 103r14 104r17 108r43
+. 116r11 132r55 144r11 159r58 174r11 186r47 198r11 4|14r45 39r50 47r17 58r44
+. 62r17 69r43 87r14 94r55 117r58 137r47
+

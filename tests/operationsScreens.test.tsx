@@ -29,10 +29,10 @@ describe('Liman Operasyonu, Sürastarya ve Dosya ekranları', () => {
       );
       expect(findForbiddenJargon(container.textContent || '')).toEqual([]);
       expect(screen.getAllByTestId('freshness-badge').length).toBeGreaterThanOrEqual(1);
-      const btns = screen.getAllByText('Hesabı göster');
+      const btns = screen.getAllByText('Show calculation');
       expect(btns.length).toBeGreaterThanOrEqual(1);
       fireEvent.click(btns[0]);
-      expect(screen.getByText('Hesabı gizle')).toBeInTheDocument();
+      expect(screen.getByText('Hide calculation')).toBeInTheDocument();
     });
   }
 });

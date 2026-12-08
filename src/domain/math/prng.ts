@@ -9,6 +9,8 @@
  * için `crypto.getRandomValues` kullanılır (bkz. crypto-pqc-vault.ts).
  */
 
+import { pickLocaleText } from '../../i18n/activeLocale';
+
 const TWO_POW_32 = 4294967296;
 
 function rotl(x: number, k: number): number {
@@ -87,7 +89,7 @@ export function createSeededRng(seed: number): SeededRng {
   };
 
   const nextGamma = (shape: number): number => {
-    if (!(shape > 0)) throw new RangeError('Gamma shape > 0 olmalıdır');
+    if (!(shape > 0)) throw new RangeError(pickLocaleText({ tr: 'Gamma shape > 0 olmalıdır', en: 'Gamma shape must be > 0' }));
     if (shape < 1) {
       // Boost: Gamma(a) = Gamma(a+1) · U^(1/a)
       return nextGamma(shape + 1) * Math.pow(nextOpen(), 1 / shape);

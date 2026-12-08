@@ -35,6 +35,7 @@ import {
   type EventKind,
   type EventRow,
   type InvoiceLine,
+  type InvoiceLineId,
   type LaytimeInput,
   type LaytimeStartMode,
   type LaytimeTerms,
@@ -47,9 +48,9 @@ import {
   laytimeTimeBarEvidence,
 } from '../../engines/laytime/evidence';
 import { buildLaytimeInvoicePdf } from '../../engines/laytime/invoicePdf';
-import { useI18n } from '../../i18n';
+import { pickLocaleText, useI18n } from '../../i18n';
+import type { ActiveLocaleCode } from '../../i18n/activeLocale';
 
-const SOURCE_TR = `Laytime hesabı — ${LAYTIME_ASSUMPTION_TR}`;
 const RELIABILITY = 60;
 
 const EFFECT_TONE: Record<EventEffect, 'ok' | 'warn' | 'risk' | 'neutral'> = {
@@ -59,11 +60,66 @@ const EFFECT_TONE: Record<EventEffect, 'ok' | 'warn' | 'risk' | 'neutral'> = {
   outside: 'neutral',
 };
 
-const KIND_OPTIONS: readonly { value: EventKind; labelTr: string }[] = [
-  { value: 'working', labelTr: EVENT_KIND_LABEL_TR.working },
-  { value: 'bad_weather', labelTr: EVENT_KIND_LABEL_TR.bad_weather },
-  { value: 'excluded', labelTr: EVENT_KIND_LABEL_TR.excluded },
-];
+function localizeEventKind(kind: EventKind, locale: ActiveLocaleCode): string {
+  if (locale === 'tr') return EVENT_KIND_LABEL_TR[kind];
+  switch (kind) {
+    case 'working':
+      return pickLocaleText({ tr: EVENT_KIND_LABEL_TR.working, en: 'Cargo working', el: 'Εργασίες φορτίου', fr: 'Opérations cargaison' }, locale);
+    case 'bad_weather':
+      return pickLocaleText({ tr: EVENT_KIND_LABEL_TR.bad_weather, en: 'Bad weather (WWD)', el: 'Κακοκαιρία (WWD)', fr: 'Mauvais temps (WWD)' }, locale);
+    case 'excluded':
+      return pickLocaleText({ tr: EVENT_KIND_LABEL_TR.excluded, en: 'Excluded interruption', el: 'Εξαιρούμενη διακοπή', fr: 'Interruption exclue' }, locale);
+  }
+}
+
+function localizeEventEffect(effect: EventEffect, locale: ActiveLocaleCode): string {
+  if (locale === 'tr') return EVENT_EFFECT_LABEL_TR[effect];
+  switch (effect) {
+    case 'counts':
+      return pickLocaleText({ tr: EVENT_EFFECT_LABEL_TR.counts, en: 'Counts', el: 'Μετρά', fr: 'Compte' }, locale);
+    case 'excluded':
+      return pickLocaleText({ tr: EVENT_EFFECT_LABEL_TR.excluded, en: 'Excluded', el: 'Εξαιρείται', fr: 'Exclu' }, locale);
+    case 'partial':
+      return pickLocaleText({ tr: EVENT_EFFECT_LABEL_TR.partial, en: 'Partial', el: 'Μερικώς', fr: 'Partiel' }, locale);
+    case 'outside':
+      return pickLocaleText({ tr: EVENT_EFFECT_LABEL_TR.outside, en: 'Outside', el: 'Εκτός', fr: 'Hors fenêtre' }, locale);
+  }
+}
+
+function localizeInvoiceLineLabel(id: InvoiceLineId, fallbackTr: string, locale: ActiveLocaleCode): string {
+  if (locale === 'tr') return fallbackTr;
+  const map: Record<InvoiceLineId, { en: string; el: string; fr: string }> = {
+    allowed: { en: 'Allowed laytime', el: 'Επιτρεπόμενο laytime', fr: 'Staries allouées' },
+    used: { en: 'Net laytime used', el: 'Καθαρό laytime σε χρήση', fr: 'Staries nettes utilisées' },
+    excluded: { en: 'Excluded time', el: 'Εξαιρούμενος χρόνος', fr: 'Temps exclu' },
+    demurrage: { en: 'Demurrage', el: 'Επισταλία (Demurrage)', fr: 'Surestaries' },
+    despatch: { en: 'Despatch', el: 'Επίσπευση (Despatch)', fr: 'Prime de célérité' },
+    net: { en: 'Net balance', el: 'Καθαρό υπόλοιπο', fr: 'Solde net' },
+  };
+  return locale === 'el' ? map[id].el : locale === 'fr' ? map[id].fr : map[id].en;
+}
+
+function formatDurationLocalized(min: number, locale: ActiveLocaleCode): string {
+  if (locale === 'tr') return formatDuration(min);
+  const abs = Math.max(0, Math.round(Math.abs(min)));
+  const d = Math.floor(abs / 1440);
+  const h = Math.floor((abs % 1440) / 60);
+  const m = abs % 60;
+  const dU = locale === 'el' ? 'ημ' : locale === 'fr' ? 'j' : 'd';
+  const hU = locale === 'el' ? 'ω' : 'h';
+  const mU = locale === 'el' ? 'λ' : locale === 'fr' ? 'min' : 'm';
+  const sign = min < 0 ? '−' : '';
+  const parts: string[] = [];
+  if (d > 0) parts.push(`${d}${dU}`);
+  if (h > 0 || d > 0) parts.push(`${h}${hU}`);
+  parts.push(`${m}${mU}`);
+  return `${sign}${parts.join(' ')}`;
+}
+
+function formatIsoLocalized(iso: string, locale: ActiveLocaleCode): string {
+  if (locale === 'tr') return formatIsoTr(iso);
+  return iso.replace('T', ' ').slice(0, 16);
+}
 
 const DateTimeField: React.FC<{
   label: string;
@@ -139,12 +195,12 @@ const CheckField: React.FC<{
 };
 
 export interface LaytimeDeskProps {
-  /** Test için: PDF yazı tipi yükleyici. */
+  /** For testing: custom PDF font loader. */
   fontLoader?: FontLoader;
 }
 
 export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const ctx = useCaelus();
   const now = ctx.now();
   const nowIso = now.toISOString().slice(0, 16);
@@ -168,6 +224,35 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
   const [genconTerms, setGenconTerms] = useState<LaytimeTerms>('SHEX_UU');
   const [dischargeUsedHours, setDischargeUsedHours] = useState<number>(48);
   const [dischargeAllowedHours, setDischargeAllowedHours] = useState<number>(60);
+
+  const assumptionLabel = pickLocaleText(
+    {
+      tr: LAYTIME_ASSUMPTION_TR,
+      en: 'Assumption — replace with your own data',
+      el: 'Παραδοχή — αντικαταστήστε με δικά σας στοιχεία',
+      fr: 'Hypothèse — remplacez par vos données',
+    },
+    locale
+  );
+
+  const disclaimerText = pickLocaleText(
+    {
+      tr: LAYTIME_DISCLAIMER_TR,
+      en: 'Reference calculation — verify against actual charter-party terms. Not legal or commercial advice.',
+      el: 'Υπολογισμός αναφοράς — επαληθεύστε με τους όρους του ναυλοσυμφώνου. Δεν αποτελεί νομική συμβουλή.',
+      fr: 'Calcul de référence — à vérifier selon les clauses de la charte-partie. Ne constitue pas un avis juridique.',
+    },
+    locale
+  );
+
+  const kindOptions = useMemo<{ value: EventKind; labelTr: string }[]>(
+    () => [
+      { value: 'working', labelTr: localizeEventKind('working', locale) },
+      { value: 'bad_weather', labelTr: localizeEventKind('bad_weather', locale) },
+      { value: 'excluded', labelTr: localizeEventKind('excluded', locale) },
+    ],
+    [locale]
+  );
 
   const patch = (p: Partial<LaytimeInput>) => setInput((prev) => ({ ...prev, ...p }));
 
@@ -208,8 +293,18 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
         }));
 
       const loadRes = calculateLaytime({
-        vesselName: ctx.vessel?.name ?? 'Seçili Gemi Yok',
-        portName: ctx.route?.origin?.name ?? 'Yükleme Limanı',
+        vesselName:
+          ctx.vessel?.name ??
+          pickLocaleText(
+            { tr: 'Seçili Gemi Yok', en: 'No Vessel Selected', el: 'Χωρίς Επιλεγμένο Πλοίο', fr: 'Aucun navire sélectionné' },
+            locale
+          ),
+        portName:
+          ctx.route?.origin?.name ??
+          pickLocaleText(
+            { tr: 'Yükleme Limanı', en: 'Loading Port', el: 'Λιμένας Φόρτωσης', fr: 'Port de chargement' },
+            locale
+          ),
         operation: 'loading',
         cargoQuantityMt: cargoQty,
         allowance,
@@ -246,7 +341,18 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
     } catch (err) {
       return {
         ok: false as const,
-        errorTr: err instanceof Error ? err.message : 'GENCON 94 hesabı yapılamadı',
+        errorTr:
+          err instanceof Error
+            ? err.message
+            : pickLocaleText(
+                {
+                  tr: 'GENCON 94 hesabı yapılamadı',
+                  en: 'Unable to compute GENCON 94 laytime',
+                  el: 'Αδυναμία υπολογισμού GENCON 94',
+                  fr: 'Impossible de calculer le laytime GENCON 94',
+                },
+                locale
+              ),
       };
     }
   }, [
@@ -256,9 +362,14 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
     genconTerms,
     dischargeAllowedHours,
     dischargeUsedHours,
+    locale,
   ]);
 
-  const prov: Provenance = modelProvenance(SOURCE_TR, now, RELIABILITY);
+  const prov: Provenance = modelProvenance(
+    `${pickLocaleText({ tr: 'Laytime hesabı', en: 'Laytime calculation', el: 'Υπολογισμός laytime', fr: 'Calcul des staries' }, locale)} — ${assumptionLabel}`,
+    now,
+    RELIABILITY
+  );
 
   const setAllowanceMode = (mode: 'rate' | 'fixed_hours') => {
     patch({
@@ -312,7 +423,7 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
       if (mode === 'download') {
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'laytime-demurrage-hesabi.pdf';
+        a.download = locale === 'tr' ? 'laytime-demurrage-hesabi.pdf' : 'laytime-demurrage-statement.pdf';
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -320,9 +431,38 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
         window.open(url, '_blank', 'noopener');
       }
       setTimeout(() => URL.revokeObjectURL(url), 15000);
-      setPdfMsg(mode === 'download' ? 'PDF hazırlandı ve indirildi.' : 'PDF yeni sekmede açıldı; oradan yazdırabilirsiniz.');
+      setPdfMsg(
+        mode === 'download'
+          ? pickLocaleText(
+              {
+                tr: 'PDF hazırlandı ve indirildi.',
+                en: 'PDF prepared and downloaded.',
+                el: 'Το PDF δημιουργήθηκε και λήφθηκε.',
+                fr: 'PDF généré et téléchargé.',
+              },
+              locale
+            )
+          : pickLocaleText(
+              {
+                tr: 'PDF yeni sekmede açıldı; oradan yazdırabilirsiniz.',
+                en: 'PDF opened in a new tab; you can print from there.',
+                el: 'Το PDF άνοιξε σε νέα καρτέλα για εκτύπωση.',
+                fr: 'PDF ouvert dans un nouvel onglet pour impression.',
+              },
+              locale
+            )
+      );
     } catch (e) {
-      setPdfMsg(`PDF oluşturulamadı: ${e instanceof Error ? e.message : 'bilinmeyen hata'}`);
+      const unknownErr = pickLocaleText(
+        { tr: 'bilinmeyen hata', en: 'unknown error', el: 'άγνωστο σφάλμα', fr: 'erreur inconnue' },
+        locale
+      );
+      setPdfMsg(
+        `${pickLocaleText(
+          { tr: 'PDF oluşturulamadı', en: 'PDF generation failed', el: 'Αποτυχία δημιουργίας PDF', fr: 'Échec de génération du PDF' },
+          locale
+        )}: ${e instanceof Error ? e.message : unknownErr}`
+      );
     }
   };
 
@@ -331,51 +471,71 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
 
   const timeBar = result.timeBar;
   const timeBarEvidence = laytimeTimeBarEvidence(result);
+  const hrShort = pickLocaleText({ tr: 's', en: 'h', el: 'ω', fr: 'h' }, locale);
 
   return (
     <ScreenRoot testId="screen-laytime">
       <Section
         title={t('ui.laytimeDeskTitle')}
-        subtitle="Voyage charter: NOR → laytime → demurrage / despatch. Girdileri değiştirin, hesap anında yenilenir."
+        subtitle={pickLocaleText(
+          {
+            tr: 'Voyage charter: NOR → laytime → demurrage / despatch. Girdileri değiştirin, hesap anında yenilenir.',
+            en: 'Voyage charter: NOR → laytime → demurrage / despatch. Update any input to recalculate instantly.',
+            el: 'Ναύλωση ταξιδίου: NOR → laytime → demurrage / despatch. Κάθε αλλαγή ενημερώνει άμεσα τον υπολογισμό.',
+            fr: 'Affrètement au voyage : NOR → staries → surestaries / despatch. Calcul instantané à chaque modification.',
+          },
+          locale
+        )}
       >
         <Note>
-          <Pill tone="warn">{LAYTIME_ASSUMPTION_TR}</Pill> {t('ui.laytimeSampleNotice')}
+          <Pill tone="warn">{assumptionLabel}</Pill> {t('ui.laytimeSampleNotice')}
         </Note>
-        <Note>{LAYTIME_DISCLAIMER_TR}</Note>
+        <Note>{disclaimerText}</Note>
       </Section>
 
-      <Section title={t('ui.timesSectionTitle')} subtitle="Saatler zaman dilimsiz yerel saattir.">
+      <Section
+        title={t('ui.timesSectionTitle')}
+        subtitle={pickLocaleText(
+          {
+            tr: 'Saatler zaman dilimsiz yerel saattir.',
+            en: 'Timestamps are timezone-naive local port times.',
+            el: 'Οι ώρες είναι τοπικές ώρες λιμένα χωρίς ζώνη ώρας.',
+            fr: 'Les horaires sont exprimés en heure locale portuaire sans fuseau.',
+          },
+          locale
+        )}
+      >
         <DateTimeField
-          label="NOR verildiği an"
+          label={pickLocaleText({ tr: 'NOR verildiği an', en: 'NOR tendered timestamp', el: 'Ώρα επίδοσης NOR', fr: 'Date/heure dépôt NOR' }, locale)}
           value={input.norIso}
           onChange={(v) => patch({ norIso: v })}
           testId="laytime-nor"
         />
         <NumberField
-          label="Kabul / bildirim süresi (saat)"
+          label={pickLocaleText({ tr: 'Kabul / bildirim süresi (saat)', en: 'Turn time / notice period (hours)', el: 'Χρόνος ειδοποίησης (ώρες)', fr: 'Délai de préavis (heures)' }, locale)}
           value={input.noticeHours}
           min={0}
           step={0.5}
           onChange={(v) => patch({ noticeHours: v })}
         />
         <Segmented<LaytimeStartMode>
-          label="Laytime başlangıcı"
+          label={pickLocaleText({ tr: 'Laytime başlangıcı', en: 'Laytime commencement', el: 'Έναρξη laytime', fr: 'Début des staries' }, locale)}
           value={input.startMode}
           options={[
-            { value: 'nor_plus_notice', labelTr: 'NOR + süre' },
-            { value: 'commencement', labelTr: 'İşlem başlangıcı' },
+            { value: 'nor_plus_notice', labelTr: pickLocaleText({ tr: 'NOR + süre', en: 'NOR + turn time', el: 'NOR + χρόνος', fr: 'NOR + préavis' }, locale) },
+            { value: 'commencement', labelTr: pickLocaleText({ tr: 'İşlem başlangıcı', en: 'Ops commenced', el: 'Έναρξη εργασιών', fr: 'Début opérations' }, locale) },
           ]}
           onChange={(v) => patch({ startMode: v })}
         />
         {input.startMode === 'commencement' ? (
           <DateTimeField
-            label="Yükleme/boşaltma başlangıcı"
+            label={pickLocaleText({ tr: 'Yükleme/boşaltma başlangıcı', en: 'Loading/discharging commenced', el: 'Έναρξη φόρτωσης/εκφόρτωσης', fr: 'Début chargement/déchargement' }, locale)}
             value={commencement}
             onChange={setCommencement}
           />
         ) : null}
         <DateTimeField
-          label="İşlem bitişi"
+          label={pickLocaleText({ tr: 'İşlem bitişi', en: 'Operations completed', el: 'Ολοκλήρωση εργασιών', fr: 'Fin des opérations' }, locale)}
           value={input.completionIso}
           onChange={(v) => patch({ completionIso: v })}
           testId="laytime-completion"
@@ -384,25 +544,25 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
 
       <Section title={t('ui.allowedLaytimeTitle')}>
         <Segmented<'rate' | 'fixed_hours'>
-          label="Hesap yöntemi"
+          label={pickLocaleText({ tr: 'Hesap yöntemi', en: 'Allowance basis', el: 'Μέθοδος υπολογισμού', fr: 'Mode de calcul' }, locale)}
           value={allowance.mode}
           options={[
-            { value: 'rate', labelTr: 'Miktar ÷ oran' },
-            { value: 'fixed_hours', labelTr: 'Sabit saat' },
+            { value: 'rate', labelTr: pickLocaleText({ tr: 'Miktar ÷ oran', en: 'Quantity ÷ rate', el: 'Ποσότητα ÷ ρυθμός', fr: 'Quantité ÷ cadence' }, locale) },
+            { value: 'fixed_hours', labelTr: pickLocaleText({ tr: 'Sabit saat', en: 'Fixed hours', el: 'Σταθερές ώρες', fr: 'Heures fixes' }, locale) },
           ]}
           onChange={setAllowanceMode}
         />
         {allowance.mode === 'rate' ? (
           <>
             <NumberField
-              label="Miktar (MT)"
+              label={pickLocaleText({ tr: 'Miktar (MT)', en: 'Cargo quantity (MT)', el: 'Ποσότητα φορτίου (MT)', fr: 'Quantité cargaison (MT)' }, locale)}
               value={allowance.quantityMt}
               min={0}
               step={500}
               onChange={(v) => patch({ allowance: { ...allowance, quantityMt: v } })}
             />
             <NumberField
-              label="Günlük yükleme/boşaltma oranı (MT/gün)"
+              label={pickLocaleText({ tr: 'Günlük yükleme/boşaltma oranı (MT/gün)', en: 'Daily load/discharge rate (MT/day)', el: 'Ημερήσιος ρυθμός (MT/ημ.)', fr: 'Cadence journalière (MT/jour)' }, locale)}
               value={allowance.ratePerDayMt}
               min={0}
               step={100}
@@ -411,7 +571,7 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
           </>
         ) : (
           <NumberField
-            label="Sabit laytime (saat)"
+            label={pickLocaleText({ tr: 'Sabit laytime (saat)', en: 'Fixed laytime (hours)', el: 'Σταθερό laytime (ώρες)', fr: 'Staries fixes (heures)' }, locale)}
             value={allowance.hours}
             min={0}
             step={1}
@@ -422,7 +582,7 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
 
       <Section title={t('ui.dayBasisRatesTitle')}>
         <Segmented<DayBasis>
-          label="Gün esası"
+          label={pickLocaleText({ tr: 'Gün esası', en: 'Day basis', el: 'Βάση ημέρας', fr: 'Base journalière' }, locale)}
           value={input.basis}
           options={[
             { value: 'SHINC', labelTr: 'SHINC' },
@@ -432,14 +592,14 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
         />
         <Note>{t('ui.shincShexNote')}</Note>
         <TextField
-          label="Tatil günleri (YYYY-AA-GG, virgülle)"
+          label={pickLocaleText({ tr: 'Tatil günleri (YYYY-AA-GG, virgülle)', en: 'Public holidays (YYYY-MM-DD, comma-separated)', el: 'Αργίες (YYYY-MM-DD, με κόμμα)', fr: 'Jours fériés (AAAA-MM-JJ, séparés par virgule)' }, locale)}
           value={holidayText}
           placeholder="2026-11-26"
           onChange={onHolidays}
           testId="laytime-holidays"
         />
         <CheckField
-          label="WWD: kötü hava olayları sayılmaz"
+          label={pickLocaleText({ tr: 'WWD: kötü hava olayları sayılmaz', en: 'WWD: bad weather events excluded', el: 'WWD: εξαίρεση περιστατικών κακοκαιρίας', fr: 'WWD : intempéries exclues' }, locale)}
           checked={input.weatherWorking}
           onChange={(v) => patch({ weatherWorking: v })}
           testId="laytime-wwd"
@@ -451,7 +611,7 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
           testId="laytime-once"
         />
         <NumberField
-          label="Demurrage günlük oranı ($/gün)"
+          label={pickLocaleText({ tr: 'Demurrage günlük oranı ($/gün)', en: 'Demurrage daily rate ($/day)', el: 'Ημερήσιο demurrage ($/ημ.)', fr: 'Taux surestaries ($/jour)' }, locale)}
           value={input.demurrageRateUsdPerDay}
           min={0}
           step={500}
@@ -461,15 +621,15 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
           label="Despatch"
           value={input.despatchMode}
           options={[
-            { value: 'none', labelTr: 'Yok' },
-            { value: 'half', labelTr: 'Yarı oran' },
-            { value: 'custom', labelTr: 'Özel oran' },
+            { value: 'none', labelTr: pickLocaleText({ tr: 'Yok', en: 'None', el: 'Καμία', fr: 'Aucun' }, locale) },
+            { value: 'half', labelTr: pickLocaleText({ tr: 'Yarı oran', en: 'Half rate', el: 'Μισός ρυθμός', fr: 'Demi-taux' }, locale) },
+            { value: 'custom', labelTr: pickLocaleText({ tr: 'Özel oran', en: 'Custom rate', el: 'Ειδικός ρυθμός', fr: 'Taux libre' }, locale) },
           ]}
           onChange={(v) => patch({ despatchMode: v })}
         />
         {input.despatchMode === 'custom' ? (
           <NumberField
-            label="Despatch günlük oranı ($/gün)"
+            label={pickLocaleText({ tr: 'Despatch günlük oranı ($/gün)', en: 'Despatch daily rate ($/day)', el: 'Ημερήσιο despatch ($/ημ.)', fr: 'Taux despatch ($/jour)' }, locale)}
             value={input.despatchRateUsdPerDay ?? 0}
             min={0}
             step={500}
@@ -478,10 +638,21 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
         ) : null}
       </Section>
 
-      <Section title={t('ui.sofEventsTitle')} subtitle="Düşülen süre, seçili esasa göre hesaplanır.">
+      <Section
+        title={t('ui.sofEventsTitle')}
+        subtitle={pickLocaleText(
+          {
+            tr: 'Düşülen süre, seçili esasa göre hesaplanır.',
+            en: 'Excluded duration is computed according to the active charter basis.',
+            el: 'Ο εξαιρούμενος χρόνος υπολογίζεται βάσει του επιλεγμένου καθεστώτος.',
+            fr: 'La durée exclue est calculée selon le régime de charte sélectionné.',
+          },
+          locale
+        )}
+      >
         <DataTable<EventRow>
           testId="laytime-events"
-          caption="Statement of Facts olayları"
+          caption={pickLocaleText({ tr: 'Statement of Facts olayları', en: 'Statement of Facts events', el: 'Γεγονότα Statement of Facts', fr: 'Événements Statement of Facts' }, locale)}
           rows={result.eventRows}
           rowKey={(e) => e.id}
           rowProvenance={() => prov}
@@ -489,33 +660,33 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
           columns={[
             {
               key: 'event',
-              headerTr: 'Olay',
+              headerTr: pickLocaleText({ tr: 'Olay', en: 'Event', el: 'Γεγονός', fr: 'Événement' }, locale),
               widthPct: 44,
               render: (e) => (
                 <div style={{ overflowWrap: 'anywhere' }}>
                   <strong>{e.labelTr}</strong>
                   <div className="cx-note">
-                    {formatIsoTr(e.startIso)} – {formatIsoTr(e.endIso)} · {EVENT_KIND_LABEL_TR[e.kind]}
+                    {formatIsoLocalized(e.startIso, locale)} – {formatIsoLocalized(e.endIso, locale)} · {localizeEventKind(e.kind, locale)}
                   </div>
                 </div>
               ),
             },
             {
               key: 'ex',
-              headerTr: 'Düşülen',
+              headerTr: pickLocaleText({ tr: 'Düşülen', en: 'Excluded', el: 'Εξαιρέθηκε', fr: 'Exclu' }, locale),
               numeric: true,
               widthPct: 22,
               render: (e) => (
                 <span className="cx-num" data-testid={`laytime-event-excluded-${e.id}`}>
-                  {formatDuration(e.excludedMin)}
+                  {formatDurationLocalized(e.excludedMin, locale)}
                 </span>
               ),
             },
             {
               key: 'effect',
-              headerTr: 'Durum',
+              headerTr: pickLocaleText({ tr: 'Durum', en: 'Effect', el: 'Κατάσταση', fr: 'Effet' }, locale),
               widthPct: 20,
-              render: (e) => <Pill tone={EFFECT_TONE[e.effect]}>{EVENT_EFFECT_LABEL_TR[e.effect]}</Pill>,
+              render: (e) => <Pill tone={EFFECT_TONE[e.effect]}>{localizeEventEffect(e.effect, locale)}</Pill>,
             },
             {
               key: 'rm',
@@ -525,7 +696,15 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
                 <button
                   type="button"
                   className="cx-linkbtn"
-                  aria-label={`${e.labelTr} olayını sil`}
+                  aria-label={pickLocaleText(
+                    {
+                      tr: `${e.labelTr} olayını sil`,
+                      en: `Delete event ${e.labelTr}`,
+                      el: `Διαγραφή γεγονότος ${e.labelTr}`,
+                      fr: `Supprimer l’événement ${e.labelTr}`,
+                    },
+                    locale
+                  )}
                   onClick={() => removeEvent(e.id)}
                 >
                   {t('ui.deleteBtn')}
@@ -534,15 +713,30 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
             },
           ]}
         />
-        <TextField label="Yeni olay adı" value={newLabel} onChange={setNewLabel} testId="laytime-new-label" />
+        <TextField
+          label={pickLocaleText({ tr: 'Yeni olay adı', en: 'New event label', el: 'Όνομα νέου γεγονότος', fr: 'Nom du nouvel événement' }, locale)}
+          value={newLabel}
+          onChange={setNewLabel}
+          testId="laytime-new-label"
+        />
         <SelectField
-          label="Olay türü"
+          label={pickLocaleText({ tr: 'Olay türü', en: 'Event type', el: 'Τύπος γεγονότος', fr: 'Type d’événement' }, locale)}
           value={newKind}
-          options={KIND_OPTIONS}
+          options={kindOptions}
           onChange={(v) => setNewKind(v as EventKind)}
         />
-        <DateTimeField label="Olay başlangıcı" value={newStart} onChange={setNewStart} testId="laytime-new-start" />
-        <DateTimeField label="Olay bitişi" value={newEnd} onChange={setNewEnd} testId="laytime-new-end" />
+        <DateTimeField
+          label={pickLocaleText({ tr: 'Olay başlangıcı', en: 'Event start', el: 'Έναρξη γεγονότος', fr: 'Début événement' }, locale)}
+          value={newStart}
+          onChange={setNewStart}
+          testId="laytime-new-start"
+        />
+        <DateTimeField
+          label={pickLocaleText({ tr: 'Olay bitişi', en: 'Event end', el: 'Λήξη γεγονότος', fr: 'Fin événement' }, locale)}
+          value={newEnd}
+          onChange={setNewEnd}
+          testId="laytime-new-end"
+        />
         <div>
           <button type="button" className="cx-btn" disabled={!canAddEvent} onClick={addEvent} data-testid="laytime-add-event">
             {t('ui.addEventBtn')}
@@ -552,33 +746,59 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
 
       <Section title={t('ui.timeBarTitle')}>
         <Note>
-          <Pill tone="warn">{LAYTIME_ASSUMPTION_TR}</Pill> {t('ui.timeBarNote')}
+          <Pill tone="warn">{assumptionLabel}</Pill> {t('ui.timeBarNote')}
         </Note>
         <NumberField
-          label="Talep süresi (son işlemden sonra gün)"
+          label={pickLocaleText({ tr: 'Talep süresi (son işlemden sonra gün)', en: 'Claim deadline (days post-completion)', el: 'Προθεσμία απαίτησης (ημέρες)', fr: 'Délai de réclamation (jours)' }, locale)}
           value={claim.deadlineDays}
           min={0}
           step={1}
           onChange={(v) => setClaim({ deadlineDays: v })}
         />
         <NumberField
-          label="Uyarı eşiği (gün)"
+          label={pickLocaleText({ tr: 'Uyarı eşiği (gün)', en: 'Warning threshold (days)', el: 'Όριο προειδοποίησης (ημέρες)', fr: 'Seuil d’alerte (jours)' }, locale)}
           value={claim.warnDays}
           min={0}
           step={1}
           onChange={(v) => setClaim({ warnDays: v })}
         />
         <DateTimeField
-          label="Değerlendirme anı"
+          label={pickLocaleText({ tr: 'Değerlendirme anı', en: 'Evaluation timestamp', el: 'Ώρα αξιολόγησης', fr: 'Date d’évaluation' }, locale)}
           value={claim.evaluationIso}
           onChange={(v) => setClaim({ evaluationIso: v })}
         />
         {timeBar ? (
           <div className="cx-stack-sm" data-testid="laytime-timebar" aria-live="polite">
             <Pill tone={timeBar.state === 'ok' ? 'ok' : timeBar.state === 'warning' ? 'warn' : 'risk'}>
-              {timeBar.state === 'ok' ? 'Süre var' : timeBar.state === 'warning' ? 'Süre daralıyor' : 'Süre doldu'}
+              {timeBar.state === 'ok'
+                ? pickLocaleText({ tr: 'Süre var', en: 'Within deadline', el: 'Εντός προθεσμίας', fr: 'Dans les délais' }, locale)
+                : timeBar.state === 'warning'
+                  ? pickLocaleText({ tr: 'Süre daralıyor', en: 'Deadline approaching', el: 'Λήγει σύντομα', fr: 'Échéance proche' }, locale)
+                  : pickLocaleText({ tr: 'Süre doldu', en: 'Time-barred', el: 'Παραγεγραμμένο', fr: 'Forclos' }, locale)}
             </Pill>
-            <span style={{ overflowWrap: 'anywhere' }}>{timeBar.messageTr}</span>
+            <span style={{ overflowWrap: 'anywhere' }}>
+              {locale === 'tr'
+                ? timeBar.messageTr
+                : timeBar.state === 'expired'
+                  ? pickLocaleText(
+                      {
+                        tr: timeBar.messageTr,
+                        en: `Claim deadline expired on ${formatIsoLocalized(timeBar.deadlineIso, locale)} (${formatDurationLocalized(Math.abs(timeBar.remainingMin), locale)} overdue).`,
+                        el: `Η προθεσμία έληξε στις ${formatIsoLocalized(timeBar.deadlineIso, locale)}.`,
+                        fr: `Délai expiré le ${formatIsoLocalized(timeBar.deadlineIso, locale)}.`,
+                      },
+                      locale
+                    )
+                  : pickLocaleText(
+                      {
+                        tr: timeBar.messageTr,
+                        en: `Claim deadline: ${formatIsoLocalized(timeBar.deadlineIso, locale)} (${formatDurationLocalized(timeBar.remainingMin, locale)} remaining).`,
+                        el: `Προθεσμία απαίτησης: ${formatIsoLocalized(timeBar.deadlineIso, locale)} (απομένουν ${formatDurationLocalized(timeBar.remainingMin, locale)}).`,
+                        fr: `Échéance réclamation : ${formatIsoLocalized(timeBar.deadlineIso, locale)} (${formatDurationLocalized(timeBar.remainingMin, locale)} restants).`,
+                      },
+                      locale
+                    )}
+            </span>
             <FreshnessBadge provenance={prov} evidence={timeBarEvidence} />
           </div>
         ) : null}
@@ -596,16 +816,23 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
             <div aria-live="polite" data-testid="laytime-result">
               <Kpis
                 items={[
-                  { labelTr: 'Demurrage', value: fmtUsd(result.demurrageAmountUsd), sub: formatDuration(result.demurrageMin) },
-                  { labelTr: 'Despatch', value: fmtUsd(result.despatchAmountUsd), sub: formatDuration(result.savedMin) },
-                  { labelTr: 'Net tutar', value: fmtUsd(result.netUsd), sub: result.netUsd >= 0 ? 'Çarterer → armatör' : 'Armatör → çarterer' },
+                  { labelTr: 'Demurrage', value: fmtUsd(result.demurrageAmountUsd), sub: formatDurationLocalized(result.demurrageMin, locale) },
+                  { labelTr: 'Despatch', value: fmtUsd(result.despatchAmountUsd), sub: formatDurationLocalized(result.savedMin, locale) },
+                  {
+                    labelTr: pickLocaleText({ tr: 'Net tutar', en: 'Net amount', el: 'Καθαρό ποσό', fr: 'Montant net' }, locale),
+                    value: fmtUsd(result.netUsd),
+                    sub:
+                      result.netUsd >= 0
+                        ? pickLocaleText({ tr: 'Çarterer → armatör', en: 'Charterer → Owner', el: 'Ναυλωτής → Πλοιοκτήτης', fr: 'Affréteur → Armateur' }, locale)
+                        : pickLocaleText({ tr: 'Armatör → çarterer', en: 'Owner → Charterer', el: 'Πλοιοκτήτης → Ναυλωτής', fr: 'Armateur → Affréteur' }, locale),
+                  },
                 ]}
               />
               <FreshnessBadge provenance={prov} evidence={laytimeLineEvidence(result, 'net')} />
             </div>
             <DataTable<InvoiceLine>
               testId="laytime-invoice"
-              caption="Fatura özeti"
+              caption={pickLocaleText({ tr: 'Fatura özeti', en: 'Statement summary', el: 'Σύνοψη λογαριασμού', fr: 'Résumé du décompte' }, locale)}
               rows={result.lines}
               rowKey={(l) => l.id}
               rowProvenance={() => prov}
@@ -613,13 +840,13 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
               columns={[
                 {
                   key: 'item',
-                  headerTr: 'Kalem',
+                  headerTr: pickLocaleText({ tr: 'Kalem', en: 'Item', el: 'Κατηγορία', fr: 'Poste' }, locale),
                   widthPct: 28,
-                  render: (l) => <strong data-testid={`laytime-line-${l.id}`}>{l.labelTr}</strong>,
+                  render: (l) => <strong data-testid={`laytime-line-${l.id}`}>{localizeInvoiceLineLabel(l.id, l.labelTr, locale)}</strong>,
                 },
                 {
                   key: 'dur',
-                  headerTr: 'Süre',
+                  headerTr: pickLocaleText({ tr: 'Süre', en: 'Duration', el: 'Διάρκεια', fr: 'Durée' }, locale),
                   numeric: true,
                   widthPct: 34,
                   render: (l) =>
@@ -627,21 +854,21 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
                       '—'
                     ) : (
                       <span className="cx-num" data-testid={`laytime-dur-${l.id}`}>
-                        {formatDuration(l.durationMin)}
+                        {formatDurationLocalized(l.durationMin, locale)}
                         <div className="cx-note">{fmtDaysFromMin(l.durationMin)} {t('ui.daysLowerUnit')}</div>
                       </span>
                     ),
                 },
                 {
                   key: 'rate',
-                  headerTr: 'Oran',
+                  headerTr: pickLocaleText({ tr: 'Oran', en: 'Rate', el: 'Ρυθμός', fr: 'Taux' }, locale),
                   numeric: true,
                   widthPct: 18,
                   render: (l) => (l.rateUsdPerDay === null ? '—' : <span className="cx-num">{fmtUsd(l.rateUsdPerDay)}{t('ui.perDaySlash')}</span>),
                 },
                 {
                   key: 'amount',
-                  headerTr: 'Tutar',
+                  headerTr: pickLocaleText({ tr: 'Tutar', en: 'Amount', el: 'Ποσό', fr: 'Montant' }, locale),
                   numeric: true,
                   widthPct: 20,
                   render: (l) =>
@@ -656,7 +883,7 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
               ]}
             />
             {result.expiryIso ? (
-              <Note>{t('ui.laytimeExpiredLabel')} {formatIsoTr(result.expiryIso)}</Note>
+              <Note>{t('ui.laytimeExpiredLabel')} {formatIsoLocalized(result.expiryIso, locale)}</Note>
             ) : (
               <Note>{t('ui.laytimeDespatchNote')}</Note>
             )}
@@ -678,28 +905,77 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
             ) : null}
           </>
         )}
-        <Note>{LAYTIME_DISCLAIMER_TR}</Note>
+        <Note>{disclaimerText}</Note>
       </Section>
 
       <Section
         title={t('ui.genconReversibleTitle')}
-        subtitle="NOR ≤ 12:00 → 13:00 / NOR > 12:00 → ertesi iş günü 06:00 kuralı ve yükleme + tahliye ortak havuzu"
+        subtitle={pickLocaleText(
+          {
+            tr: 'NOR ≤ 12:00 → 13:00 / NOR > 12:00 → ertesi iş günü 06:00 kuralı ve yükleme + tahliye ortak havuzu',
+            en: 'NOR ≤ 12:00 → 13:00 / NOR > 12:00 → next working day 06:00 rule & combined load + discharge pool',
+            el: 'Κανόνας NOR ≤ 12:00 → 13:00 / NOR > 12:00 → επόμενη εργάσιμη 06:00 και κοινό ταμείο φόρτωσης + εκφόρτωσης',
+            fr: 'Règle NOR ≤ 12:00 → 13:00 / NOR > 12:00 → lendemain ouvré 06:00 et cumul chargement + déchargement',
+          },
+          locale
+        )}
       >
         <SelectField
-          label="İstisna rejimi (UU: çalışılırsa sayılır · EIU: çalışılsa da sayılmaz)"
+          label={pickLocaleText(
+            {
+              tr: 'İstisna rejimi (UU: çalışılırsa sayılır · EIU: çalışılsa da sayılmaz)',
+              en: 'Exception terms (UU: unless used · EIU: even if used)',
+              el: 'Καθεστώς εξαιρέσεων (UU: εάν χρησιμοποιηθεί · EIU: ακόμη και αν χρησιμοποιηθεί)',
+              fr: 'Régime d’exceptions (UU : sauf si utilisé · EIU : même si utilisé)',
+            },
+            locale
+          )}
           value={genconTerms}
           options={[
-            { value: 'SHINC', labelTr: 'SHINC — Pazar ve tatil dahil' },
-            { value: 'SHEX_UU', labelTr: 'SHEX UU — Hafta sonu hariç, çalışılırsa sayılır' },
-            { value: 'SHEX_EIU', labelTr: 'SHEX EIU — Hafta sonu hariç, çalışılsa bile sayılmaz' },
-            { value: 'FHEX_UU', labelTr: 'FHEX UU — Cuma hariç, çalışılırsa sayılır' },
-            { value: 'FHEX_EIU', labelTr: 'FHEX EIU — Cuma hariç, çalışılsa bile sayılmaz' },
+            {
+              value: 'SHINC',
+              labelTr: pickLocaleText(
+                { tr: 'SHINC — Pazar ve tatil dahil', en: 'SHINC — Sundays & holidays included', el: 'SHINC — Κυριακές & αργίες εντός', fr: 'SHINC — Dimanches et jours fériés inclus' },
+                locale
+              ),
+            },
+            {
+              value: 'SHEX_UU',
+              labelTr: pickLocaleText(
+                { tr: 'SHEX UU — Hafta sonu hariç, çalışılırsa sayılır', en: 'SHEX UU — Sundays/holidays excluded unless used', el: 'SHEX UU — Εκτός Κυριακών/αργιών εκτός αν εργαστούν', fr: 'SHEX UU — Hors dimanches/fériés sauf si utilisés' },
+                locale
+              ),
+            },
+            {
+              value: 'SHEX_EIU',
+              labelTr: pickLocaleText(
+                { tr: 'SHEX EIU — Hafta sonu hariç, çalışılsa bile sayılmaz', en: 'SHEX EIU — Sundays/holidays excluded even if used', el: 'SHEX EIU — Εκτός Κυριακών/αργιών ακόμη και αν εργαστούν', fr: 'SHEX EIU — Hors dimanches/fériés même si utilisés' },
+                locale
+              ),
+            },
+            {
+              value: 'FHEX_UU',
+              labelTr: pickLocaleText(
+                { tr: 'FHEX UU — Cuma hariç, çalışılırsa sayılır', en: 'FHEX UU — Fridays/holidays excluded unless used', el: 'FHEX UU — Εκτός Παρασκευών/αργιών εκτός αν εργαστούν', fr: 'FHEX UU — Hors vendredis/fériés sauf si utilisés' },
+                locale
+              ),
+            },
+            {
+              value: 'FHEX_EIU',
+              labelTr: pickLocaleText(
+                { tr: 'FHEX EIU — Cuma hariç, çalışılsa bile sayılmaz', en: 'FHEX EIU — Fridays/holidays excluded even if used', el: 'FHEX EIU — Εκτός Παρασκευών/αργιών ακόμη και αν εργαστούν', fr: 'FHEX EIU — Hors vendredis/fériés même si utilisés' },
+                locale
+              ),
+            },
           ]}
           onChange={(v) => setGenconTerms(v as LaytimeTerms)}
         />
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           <NumberField
-            label="Tahliye limanı izinli süre (saat — tersinir havuz)"
+            label={pickLocaleText(
+              { tr: 'Tahliye limanı izinli süre (saat — tersinir havuz)', en: 'Discharge port allowed hours (reversible pool)', el: 'Επιτρεπόμενες ώρες εκφόρτωσης (reversible)', fr: 'Heures allouées déchargement (réversible)' },
+              locale
+            )}
             value={dischargeAllowedHours}
             min={1}
             max={2400}
@@ -707,7 +983,10 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
             onChange={setDischargeAllowedHours}
           />
           <NumberField
-            label="Tahliye limanı kullanılan süre (saat — tersinir havuz)"
+            label={pickLocaleText(
+              { tr: 'Tahliye limanı kullanılan süre (saat — tersinir havuz)', en: 'Discharge port used hours (reversible pool)', el: 'Ώρες χρήσης εκφόρτωσης (reversible)', fr: 'Heures utilisées déchargement (réversible)' },
+              locale
+            )}
             value={dischargeUsedHours}
             min={0}
             max={2400}
@@ -720,39 +999,66 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
             <Kpis
               items={[
                 {
-                  labelTr: 'GENCON 94 laytime başlangıcı',
-                  value: formatIsoTr(genconAnalysis.loadRes.laytimeCommenced),
-                  sub: `Kullanılan: ${genconAnalysis.loadRes.formatted.used}`,
+                  labelTr: pickLocaleText({ tr: 'GENCON 94 laytime başlangıcı', en: 'GENCON 94 laytime commenced', el: 'Έναρξη laytime GENCON 94', fr: 'Début staries GENCON 94' }, locale),
+                  value: formatIsoLocalized(genconAnalysis.loadRes.laytimeCommenced, locale),
+                  sub: `${pickLocaleText({ tr: 'Kullanılan', en: 'Used', el: 'Σε χρήση', fr: 'Utilisé' }, locale)}: ${genconAnalysis.loadRes.formatted.used}`,
                 },
                 {
-                  labelTr: 'GENCON 94 net tutar',
+                  labelTr: pickLocaleText({ tr: 'GENCON 94 net tutar', en: 'GENCON 94 net amount', el: 'Καθαρό ποσό GENCON 94', fr: 'Montant net GENCON 94' }, locale),
                   value: fmtUsd(genconAnalysis.loadRes.netAmountDueToOwner),
-                  sub: genconAnalysis.loadRes.onDemurrage ? 'Sürastarya oluştu' : 'Despatch / süre içinde',
+                  sub: genconAnalysis.loadRes.onDemurrage
+                    ? pickLocaleText({ tr: 'Sürastarya oluştu', en: 'On demurrage', el: 'Εντός επισταλίας', fr: 'En surestaries' }, locale)
+                    : pickLocaleText({ tr: 'Despatch / süre içinde', en: 'Despatch / within laytime', el: 'Εντός laytime / despatch', fr: 'Despatch / dans les staries' }, locale),
                 },
                 {
-                  labelTr: 'Tersinir (Reversible) net bakiye',
+                  labelTr: pickLocaleText({ tr: 'Tersinir (Reversible) net bakiye', en: 'Reversible pool net balance', el: 'Καθαρό υπόλοιπο Reversible', fr: 'Solde net réversible' }, locale),
                   value: fmtUsd(
                     genconAnalysis.reversible.demurrageAmount - genconAnalysis.reversible.despatchAmount
                   ),
-                  sub: `Havuz sürastarya: ${formatDuration(genconAnalysis.reversible.demurrageMinutes)}`,
+                  sub: `${pickLocaleText({ tr: 'Havuz sürastarya', en: 'Pool demurrage', el: 'Επισταλία δεξαμενής', fr: 'Surestaries cumulées' }, locale)}: ${formatDurationLocalized(genconAnalysis.reversible.demurrageMinutes, locale)}`,
                 },
               ]}
             />
             <FreshnessBadge
               provenance={prov}
               evidence={{
-                titleTr: 'GENCON 1994 Kl. 6(c) ve tersinir (reversible) laytime hesabı',
-                formulaTr: 'Tersinir sürastarya = max(0, Σ kullanılan − Σ izin verilen) × (Günlük oran / 1440)',
+                titleTr: pickLocaleText(
+                  {
+                    tr: 'GENCON 1994 Kl. 6(c) ve tersinir (reversible) laytime hesabı',
+                    en: 'GENCON 1994 Cl. 6(c) & reversible laytime calculation',
+                    el: 'GENCON 1994 Ρήτρα 6(c) & υπολογισμός reversible laytime',
+                    fr: 'GENCON 1994 Cl. 6(c) et calcul staries réversibles',
+                  },
+                  locale
+                ),
+                formulaTr: pickLocaleText(
+                  {
+                    tr: 'Tersinir sürastarya = max(0, Σ kullanılan − Σ izin verilen) × (Günlük oran / 1440)',
+                    en: 'Reversible demurrage = max(0, Σ used − Σ allowed) × (Daily rate / 1440)',
+                    el: 'Reversible demurrage = max(0, Σ σε χρήση − Σ επιτρεπόμενο) × (Ημερήσιο / 1440)',
+                    fr: 'Surestaries réversibles = max(0, Σ utilisé − Σ alloué) × (Taux jour / 1440)',
+                  },
+                  locale
+                ),
                 inputs: [
-                  { labelTr: 'İstisna kuralı', value: genconTerms },
-                  { labelTr: 'GENCON başlangıç', value: genconAnalysis.loadRes.laytimeCommenced },
-                  { labelTr: 'Tahliye izinli / kullanılan', value: `${dischargeAllowedHours}s / ${dischargeUsedHours}s` },
+                  {
+                    labelTr: pickLocaleText({ tr: 'İstisna kuralı', en: 'Exception terms', el: 'Κανόνας εξαίρεσης', fr: 'Clause d’exception' }, locale),
+                    value: genconTerms,
+                  },
+                  {
+                    labelTr: pickLocaleText({ tr: 'GENCON başlangıç', en: 'GENCON commenced', el: 'Έναρξη GENCON', fr: 'Début GENCON' }, locale),
+                    value: genconAnalysis.loadRes.laytimeCommenced,
+                  },
+                  {
+                    labelTr: pickLocaleText({ tr: 'Tahliye izinli / kullanılan', en: 'Discharge allowed / used', el: 'Εκφόρτωση επιτρεπ. / χρήση', fr: 'Déchargement alloué / utilisé' }, locale),
+                    value: `${dischargeAllowedHours}${hrShort} / ${dischargeUsedHours}${hrShort}`,
+                  },
                 ],
-                resultLabelTr: 'Tersinir net tutar',
+                resultLabelTr: pickLocaleText({ tr: 'Tersinir net tutar', en: 'Reversible net balance', el: 'Καθαρό ποσό reversible', fr: 'Solde net réversible' }, locale),
                 resultValue: fmtUsd(
                   genconAnalysis.reversible.demurrageAmount - genconAnalysis.reversible.despatchAmount
                 ),
-                basisTr: LAYTIME_DISCLAIMER_TR,
+                basisTr: disclaimerText,
               }}
             />
           </>

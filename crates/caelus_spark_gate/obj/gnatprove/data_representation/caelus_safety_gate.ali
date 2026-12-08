@@ -1,7 +1,7 @@
 V "GNAT Lib v16"
 A -O3
 A -gnatA
-A --RTS=C:\Users\Lenovo\AppData\Local\alire\cache\toolchains\gnat_native_16.1.0_bbd69633\lib\gcc\x86_64-w64-mingw32\16.1.0\
+A --RTS=C:\Users\Lenovo\AppData\Local\alire\cache\releases\gnatprove_16.2.0_bf1401dd\libexec\spark\lib\gcc\x86_64-w64-mingw32\16.1.0\
 A -gnat2012
 A -gnatwa
 A -gnatp
@@ -17,16 +17,16 @@ RN
 RV NO_IMPLICIT_CONDITIONALS
 RV NO_IMPLEMENTATION_PRAGMAS
 
-U caelus_safety_gate%b	caelus_safety_gate.adb	23126bc7 NE OO PK
+U caelus_safety_gate%b	caelus_safety_gate.adb	b9d36045 NE OO PK
 
-U caelus_safety_gate%s	caelus_safety_gate.ads	567647d3 EE NE OO PK
+U caelus_safety_gate%s	caelus_safety_gate.ads	cd67f74e EE NE OO PK
 W interfaces%s		interfac.ads		interfac.ali
 W interfaces.c%s	i-c.adb			i-c.ali
 
 D ada.ads		20260430083320 76789da1 ada%s
 D a-unccon.ads		20260430083320 0e9b276f ada.unchecked_conversion%s
-D caelus_safety_gate.ads  20261202145932 1cba85f5 caelus_safety_gate%s
-D caelus_safety_gate.adb  20261202143846 3fa8ee32 caelus_safety_gate%b
+D caelus_safety_gate.ads  20261208135930 87ab3568 caelus_safety_gate%s
+D caelus_safety_gate.adb  20261208135930 3e78552d caelus_safety_gate%b
 D interfac.ads		20260430083320 9111f9c1 interfaces%s
 D i-c.ads		20260430083320 dbdd3be7 interfaces.c%s
 D system.ads		20260430083320 898beeee system%s
@@ -34,7 +34,11 @@ D s-exctab.ads		20260430083320 91bef6ef system.exception_table%s
 D s-parame.ads		20260430083320 a1aeab5c system.parameters%s
 D s-stalib.ads		20260430083320 1c9580f6 system.standard_library%s
 G a e
-G c Z s b [verify_berth_ukc caelus_safety_gate 16 13 none]
-G c Z s b [verify_colreg_rule19 caelus_safety_gate 41 13 none]
-G c Z s b [verify_imo caelus_safety_gate 56 13 none]
+G c Z s b [verify_berth_ukc caelus_safety_gate 24 13 none]
+G c Z s b [verify_colreg_rule19 caelus_safety_gate 58 13 none]
+G c Z s b [verify_colreg_rule19_speed caelus_safety_gate 88 13 none]
+G c Z s b [verify_imo caelus_safety_gate 107 13 none]
+G c Z s b [verify_stcw_rest_hours caelus_safety_gate 128 13 none]
+G c Z s b [verify_sanction_lock caelus_safety_gate 152 13 none]
+G c Z s b [verify_weather_wave_limit caelus_safety_gate 182 13 none]
 

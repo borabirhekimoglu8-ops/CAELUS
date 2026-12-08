@@ -1,20 +1,25 @@
 import React from 'react';
-import { useI18n } from '../../i18n';
+import { getIntlLocale, useI18n, type CaelusLocale } from '../../i18n';
 import { collectBriefingItems } from '../registry';
 import { useBaseCaelus } from '../../platform/CaelusContext';
-import { ALL_ROLES, ROLE_LABELS_TR, type BriefingItem, type ModuleId } from '../../platform/types';
+import { ALL_ROLES, getRoleLabel, type BriefingItem, type ModuleId } from '../../platform/types';
 import { FreshnessBadge, Pill } from '../../ui/primitives';
 
-/** Rol görünümü anahtarı: Yönetici / Operasyon-Kaptan / Uyum-Klas. */
+/** Role switcher: Executive / Operations-Master / Compliance-Class. */
 export const RoleSwitch: React.FC = () => {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const { role, setRole } = useBaseCaelus();
   return (
     <div className="cx" style={{ flex: 'none' }}>
-      <div className="cx-seg" role="group" aria-label={t('screens.homeWidgets.roleSwitchAria')} data-testid="role-switch">
+      <div
+        className="cx-seg"
+        role="group"
+        aria-label={t('screens.homeWidgets.roleSwitchAria')}
+        data-testid="role-switch"
+      >
         {ALL_ROLES.map((r) => (
           <button key={r} type="button" aria-pressed={role === r} onClick={() => setRole(r)}>
-            {ROLE_LABELS_TR[r]}
+            {getRoleLabel(locale, r)}
           </button>
         ))}
       </div>
@@ -28,10 +33,18 @@ const SEVERITY_RANK: Record<BriefingItem['severity'], number> = {
   info: 2,
 };
 
-const SEVERITY_LABEL: Record<BriefingItem['severity'], string> = {
-  critical: 'Kritik',
-  attention: 'Dikkat',
-  info: 'Bilgi',
+const SEVERITY_LABEL_BY_LOCALE: Record<CaelusLocale, Record<BriefingItem['severity'], string>> = {
+  tr: { critical: 'Kritik', attention: 'Dikkat', info: 'Bilgi' },
+  en: { critical: 'Critical', attention: 'Attention', info: 'Info' },
+  el: { critical: 'Κρίσιμο', attention: 'Προσοχή', info: 'Πληροφορία' },
+  fr: { critical: 'Critique', attention: 'Attention', info: 'Info' },
+};
+
+const SELECT_PORTS_FIRST_BY_LOCALE: Record<CaelusLocale, string> = {
+  tr: 'Önce kalkış ve varış limanı seçin',
+  en: 'Select origin and destination ports first',
+  el: 'Επιλέξτε πρώτα λιμάνια αφετηρίας και προορισμού',
+  fr: 'Sélectionnez d’abord les ports de départ et d’arrivée',
 };
 
 const SEVERITY_TONE: Record<BriefingItem['severity'], 'risk' | 'warn' | 'info'> = {
@@ -40,10 +53,18 @@ const SEVERITY_TONE: Record<BriefingItem['severity'], 'risk' | 'warn' | 'info'> 
   info: 'info',
 };
 
-export function greetingTr(now: Date): string {
+const GREETING_BY_LOCALE: Record<CaelusLocale, [string, string, string, string]> = {
+  tr: ['İyi geceler', 'Günaydın', 'İyi günler', 'İyi akşamlar'],
+  en: ['Good night', 'Good morning', 'Good afternoon', 'Good evening'],
+  el: ['Καλό βράδυ', 'Καλημέρα', 'Καλό απόγευμα', 'Καλησπέρα'],
+  fr: ['Bonne nuit', 'Bonjour', 'Bon après-midi', 'Bonsoir'],
+};
+
+export function greetingForLocale(locale: CaelusLocale, now: Date): string {
   const h = now.getHours();
-  const hello = h < 5 ? 'İyi geceler' : h < 12 ? 'Günaydın' : h < 18 ? 'İyi günler' : 'İyi akşamlar';
-  const date = now.toLocaleDateString('tr-TR', {
+  const tuple = GREETING_BY_LOCALE[locale] ?? GREETING_BY_LOCALE.en;
+  const hello = h < 5 ? tuple[0] : h < 12 ? tuple[1] : h < 18 ? tuple[2] : tuple[3];
+  const date = now.toLocaleDateString(getIntlLocale(locale), {
     day: 'numeric',
     month: 'long',
     year: 'numeric',
@@ -52,14 +73,19 @@ export function greetingTr(now: Date): string {
   return `${hello} · ${date}`;
 }
 
-/** Günlük sabah brifingi: ekran gruplarının katkıları, role göre süzülür ve önem sırasına dizilir. */
+export function greetingTr(now: Date): string {
+  return greetingForLocale('tr', now);
+}
+
+/** Daily morning briefing: screen group contributions filtered by role and sorted by severity. */
 export const MorningBriefing: React.FC<{
   canOpenTargets: boolean;
   onOpenTarget: (target: { moduleId: ModuleId; screenId?: string }) => void;
   maxItems?: number;
 }> = ({ canOpenTargets, onOpenTarget, maxItems = 6 }) => {
-  const { t } = useI18n();
+  const { locale, t } = useI18n();
   const ctx = useBaseCaelus();
+  const sevLabels = SEVERITY_LABEL_BY_LOCALE[locale] ?? SEVERITY_LABEL_BY_LOCALE.en;
   const items = collectBriefingItems(ctx)
     .filter((i) => !i.roles || i.roles.includes(ctx.role))
     .sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity])
@@ -80,7 +106,9 @@ export const MorningBriefing: React.FC<{
             {t('screens.homeWidgets.briefingTitle')}
           </h2>
           <p className="cx-sub">
-            {greetingTr(ctx.now())} · {t('screens.homeWidgets.viewSuffix', { role: ROLE_LABELS_TR[ctx.role] })}
+            {`${greetingForLocale(locale, ctx.now())} · ${t('screens.homeWidgets.viewSuffix', {
+              role: getRoleLabel(locale, ctx.role),
+            })}`}
           </p>
         </div>
       </div>
@@ -89,7 +117,16 @@ export const MorningBriefing: React.FC<{
           {t('screens.homeWidgets.noAttentionItems')}
         </p>
       ) : (
-        <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <ol
+          style={{
+            listStyle: 'none',
+            margin: 0,
+            padding: 0,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 12,
+          }}
+        >
           {items.map((it) => (
             <li
               key={it.id}
@@ -97,7 +134,7 @@ export const MorningBriefing: React.FC<{
               data-testid="briefing-item"
             >
               <div className="cx-row" style={{ gap: 8 }}>
-                <Pill tone={SEVERITY_TONE[it.severity]}>{SEVERITY_LABEL[it.severity]}</Pill>
+                <Pill tone={SEVERITY_TONE[it.severity]}>{sevLabels[it.severity]}</Pill>
                 <strong style={{ fontSize: 13 }}>{it.titleTr}</strong>
               </div>
               <p className="cx-note" style={{ margin: '4px 0 6px 0' }}>
@@ -110,8 +147,17 @@ export const MorningBriefing: React.FC<{
                     type="button"
                     className="cx-btn"
                     disabled={!canOpenTargets}
-                    title={canOpenTargets ? undefined : 'Önce kalkış ve varış limanı seçin'}
-                    onClick={() => onOpenTarget({ moduleId: it.target!.moduleId as ModuleId, screenId: it.target!.screenId })}
+                    title={
+                      canOpenTargets
+                        ? undefined
+                        : SELECT_PORTS_FIRST_BY_LOCALE[locale] ?? SELECT_PORTS_FIRST_BY_LOCALE.en
+                    }
+                    onClick={() =>
+                      onOpenTarget({
+                        moduleId: it.target!.moduleId as ModuleId,
+                        screenId: it.target!.screenId,
+                      })
+                    }
                   >
                     {t('screens.homeWidgets.openScreen')}
                   </button>

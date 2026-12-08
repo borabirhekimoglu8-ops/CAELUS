@@ -157,10 +157,10 @@ describe('FAZ 3 — OSINT Merkezi, GBrain Yerel Hafıza, Acenteler, 6 Kanal & Kl
       metrics,
     });
 
-    expect(html).toContain('1. Yıllık Net İşletme Kârı (FAVÖK)');
-    expect(html).toContain('2. Başabaş Doluluk Oranı');
-    expect(html).toContain('3. Geri Dönüş & 5 Yıllık NBD');
-    expect(html).toContain('4. Emniyet ve Klas Uyumu');
+    expect(html).toContain('1. Annual Net Operating Profit (EBITDA)');
+    expect(html).toContain('2. Break-Even Load Factor');
+    expect(html).toContain('3. Payback & 5-Year NPV');
+    expect(html).toContain('4. Safety & Class Compliance');
     expect(findForbiddenJargon(html)).toEqual([]);
   });
 });

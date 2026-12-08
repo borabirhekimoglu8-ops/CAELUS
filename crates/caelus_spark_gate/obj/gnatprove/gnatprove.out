@@ -11,12 +11,12 @@ Initialization                    8           8                       .         
 Non-Aliasing                      .           .                       .           .          .
 Run-time Checks                  29           .                 29 (Z3)           .          .
 Assertions                        .           .                       .           .          .
-Functional Contracts              3           .    3 (CVC5 67%, Z3 33%)           .          .
+Functional Contracts              7           .    7 (CVC5 43%, Z3 57%)           .          .
 LSP Verification                  .           .                       .           .          .
-Termination                       3           3                       .           .          .
+Termination                       7           7                       .           .          .
 Concurrency                       .           .                       .           .          .
 ----------------------------------------------------------------------------------------------
-Total                            43    11 (26%)                32 (74%)           .          .
+Total                            51    15 (29%)                36 (71%)           .          .
 
 
 max steps used for successful proof: 1
@@ -32,8 +32,12 @@ Detailed analysis report
 ========================
 
 Analyzed 1 unit
-in unit caelus_safety_gate, 4 subprograms and packages out of 4 analyzed
+in unit caelus_safety_gate, 8 subprograms and packages out of 8 analyzed
   Caelus_Safety_Gate at caelus_safety_gate.ads:8 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (0 checks)
-  Caelus_Safety_Gate.Verify_Berth_UKC at caelus_safety_gate.ads:16 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (2 checks)
-  Caelus_Safety_Gate.Verify_Colreg_Rule19 at caelus_safety_gate.ads:41 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (1 checks)
-  Caelus_Safety_Gate.Verify_IMO at caelus_safety_gate.ads:56 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (29 checks)
+  Caelus_Safety_Gate.Verify_Berth_UKC at caelus_safety_gate.ads:24 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (2 checks)
+  Caelus_Safety_Gate.Verify_Colreg_Rule19 at caelus_safety_gate.ads:58 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (1 checks)
+  Caelus_Safety_Gate.Verify_Colreg_Rule19_Speed at caelus_safety_gate.ads:88 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (1 checks)
+  Caelus_Safety_Gate.Verify_IMO at caelus_safety_gate.ads:107 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (29 checks)
+  Caelus_Safety_Gate.Verify_STCW_Rest_Hours at caelus_safety_gate.ads:128 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (1 checks)
+  Caelus_Safety_Gate.Verify_Sanction_Lock at caelus_safety_gate.ads:152 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (1 checks)
+  Caelus_Safety_Gate.Verify_Weather_Wave_Limit at caelus_safety_gate.ads:182 flow analyzed (0 errors, 0 checks, 0 warnings and 0 pragma Assume statements) and proved (1 checks)

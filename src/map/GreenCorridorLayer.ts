@@ -15,7 +15,7 @@ export interface GreenPortFacility {
 export const GLOBAL_GREEN_CORRIDOR_PORTS: readonly GreenPortFacility[] = [
   {
     unlocode: 'NLRTM',
-    portNameTr: 'Rotterdam (OPS + Biyo-LNG + Yeşil Metanol)',
+    portNameTr: 'Rotterdam (OPS + Bio-LNG + Green Methanol)',
     coord: [4.1325, 51.9525],
     hasOpsShorePower: true,
     opsCapacityMw: 35.0,
@@ -26,7 +26,7 @@ export const GLOBAL_GREEN_CORRIDOR_PORTS: readonly GreenPortFacility[] = [
   },
   {
     unlocode: 'SGSIN',
-    portNameTr: 'Singapur Tuas (LNG + Yeşil Metanol İkmal Merkezi)',
+    portNameTr: 'Singapore Tuas (LNG + Green Methanol Bunkering Hub)',
     coord: [103.8222, 1.2644],
     hasOpsShorePower: true,
     opsCapacityMw: 24.0,
@@ -37,7 +37,7 @@ export const GLOBAL_GREEN_CORRIDOR_PORTS: readonly GreenPortFacility[] = [
   },
   {
     unlocode: 'CNSHA',
-    portNameTr: 'Şanghay Yangshan (Kıyı Elektriği + LNG)',
+    portNameTr: 'Shanghai Yangshan (Shore Power + LNG)',
     coord: [122.0645, 30.6265],
     hasOpsShorePower: true,
     opsCapacityMw: 40.0,
@@ -48,7 +48,7 @@ export const GLOBAL_GREEN_CORRIDOR_PORTS: readonly GreenPortFacility[] = [
   },
   {
     unlocode: 'DEHAM',
-    portNameTr: 'Hamburg (Kıyı Elektriği + Yeşil Metanol)',
+    portNameTr: 'Hamburg (Shore Power + Green Methanol)',
     coord: [9.9325, 53.5395],
     hasOpsShorePower: true,
     opsCapacityMw: 28.0,
@@ -59,7 +59,7 @@ export const GLOBAL_GREEN_CORRIDOR_PORTS: readonly GreenPortFacility[] = [
   },
   {
     unlocode: 'USLAX',
-    portNameTr: 'Los Angeles AMP (Zorunlu Kıyı Elektriği + LNG)',
+    portNameTr: 'Los Angeles AMP (Mandatory Shore Power + LNG)',
     coord: [-118.262, 33.7288],
     hasOpsShorePower: true,
     opsCapacityMw: 45.0,
@@ -70,7 +70,7 @@ export const GLOBAL_GREEN_CORRIDOR_PORTS: readonly GreenPortFacility[] = [
   },
   {
     unlocode: 'KRPUS',
-    portNameTr: 'Busan Yeni Limanı (OPS + LNG + Metanol)',
+    portNameTr: 'Busan New Port (OPS + LNG + Methanol)',
     coord: [128.8295, 35.0785],
     hasOpsShorePower: true,
     opsCapacityMw: 22.0,
@@ -81,7 +81,7 @@ export const GLOBAL_GREEN_CORRIDOR_PORTS: readonly GreenPortFacility[] = [
   },
   {
     unlocode: 'GRPIR',
-    portNameTr: 'Pire (Yolcu/Kruvaziyer Kıyı Elektriği + LNG)',
+    portNameTr: 'Piraeus (Passenger/Cruise Shore Power + LNG)',
     coord: [23.6418, 37.9422],
     hasOpsShorePower: true,
     opsCapacityMw: 16.0,
@@ -92,7 +92,7 @@ export const GLOBAL_GREEN_CORRIDOR_PORTS: readonly GreenPortFacility[] = [
   },
   {
     unlocode: 'TRIST',
-    portNameTr: 'İstanbul (Yolcu Terminali Kıyı Elektriği)',
+    portNameTr: 'Istanbul (Passenger Terminal Shore Power)',
     coord: [28.6925, 40.9785],
     hasOpsShorePower: true,
     opsCapacityMw: 12.0,

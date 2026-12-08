@@ -1,0 +1,21 @@
+[package]
+name = "caelus_vessel_harvester"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "Autonomous IMO Vessel Identity, Compliant Multi-Registry Photo Harvester, Anti-Junk Gate, 6-Part Cutaway GLB & OpenUSD 1.0 USDZ Forge Agent"
+
+[dependencies]
+caelus_core = { path = "../caelus_core" }
+caelus_glb_forge = { path = "../caelus_glb_forge" }
+caelus_spark_gate = { path = "../caelus_spark_gate" }
+caelus_vault = { path = "../caelus_vault", features = ["core-bridge", "pq-hybrid"] }
+chrono.workspace = true
+hex.workspace = true
+image.workspace = true
+reqwest.workspace = true
+secrecy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true

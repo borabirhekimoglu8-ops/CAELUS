@@ -25,6 +25,7 @@ import {
   type ObservedCompetitorPriceChange,
   type WatchedCorridorRule,
 } from '../operations/watchlistEngine';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 export type Wave2WatchlistAlertKind =
   | 'competitor_price_drop'
@@ -113,7 +114,10 @@ export function scanProactiveWatchlistAlerts(params: WatchlistScanParams): Wave2
         operatorName: matchingIngested.operatorName,
         previousFareEur: matchingVaultBase.oneWayAdultEur,
         currentFareEur: matchingIngested.oneWayAdultEur,
-        sourceLabelTr: 'Sürükle-Bırak Tarife Ayrıştırıcı vs Yerel Kasa',
+        sourceLabelTr: pickLocaleText({
+          tr: 'Sürükle-Bırak Tarife Ayrıştırıcı vs Yerel Kasa',
+          en: 'Drag-and-Drop Tariff Parser vs Local Vault',
+        }),
       };
     }
 
@@ -127,15 +131,29 @@ export function scanProactiveWatchlistAlerts(params: WatchlistScanParams): Wave2
         corridorCode: focusCode,
         corridorLabelTr,
         kind: 'competitor_price_drop',
-        kindLabelTr: 'Rakip Fiyat Düşüşü',
+        kindLabelTr: pickLocaleText({ tr: 'Rakip Fiyat Düşüşü', en: 'Competitor Price Drop' }),
         severity: 'warning',
-        titleTr: `${realDrop.operatorName} tek yön tarifeyi ${realDrop.currentFareEur} € (-%${dropPct}) çekti`,
-        summaryTr: `${corridorLabelTr} hattında doğrulanmış rakip tek yön ücreti ${realDrop.previousFareEur} € → ${realDrop.currentFareEur} € olarak yakalandı. Kırmızı Takım fiyat dengesi yanıtı önerilir.`,
-        recommendedActionTr: 'Rakip & Savaş Odasını Aç',
+        titleTr: pickLocaleText({
+          tr: `${realDrop.operatorName} tek yön tarifeyi ${realDrop.currentFareEur} € (-%${dropPct}) çekti`,
+          en: `${realDrop.operatorName} cut one-way fare to €${realDrop.currentFareEur} (-${dropPct}%)`,
+        }),
+        summaryTr: pickLocaleText({
+          tr: `${corridorLabelTr} hattında doğrulanmış rakip tek yön ücreti ${realDrop.previousFareEur} € → ${realDrop.currentFareEur} € olarak yakalandı. Kırmızı Takım fiyat dengesi yanıtı önerilir.`,
+          en: `Verified competitor one-way fare on ${corridorLabelTr} dropped from €${realDrop.previousFareEur} to €${realDrop.currentFareEur}. Red Team price equilibrium response is recommended.`,
+        }),
+        recommendedActionTr: pickLocaleText({
+          tr: 'Rakip & Savaş Odasını Aç',
+          en: 'Open Competitors & War Room',
+        }),
         targetDrawer: 'agents_competitors',
         detectedAtLocal: nowTime,
         dismissed: false,
-        sourceEvidenceTr: realDrop.sourceLabelTr || 'Yerel Kasa Tarife Karşılaştırması',
+        sourceEvidenceTr:
+          realDrop.sourceLabelTr ||
+          pickLocaleText({
+            tr: 'Yerel Kasa Tarife Karşılaştırması',
+            en: 'Local Vault Tariff Comparison',
+          }),
       });
     }
   }
@@ -155,15 +173,26 @@ export function scanProactiveWatchlistAlerts(params: WatchlistScanParams): Wave2
         corridorCode: focusCode,
         corridorLabelTr,
         kind: 'new_ais_vessel',
-        kindLabelTr: 'Yeni Gemi AIS Girişi',
+        kindLabelTr: pickLocaleText({ tr: 'Yeni Gemi AIS Girişi', en: 'New AIS Vessel Entry' }),
         severity: 'info',
-        titleTr: `${aisTarget.vesselName}${imoSuffix} ${focusCode} koridoruna girdi`,
-        summaryTr: `${aisTarget.speedKnots} kn hızla gerçek AIS/NMEA izi algılandı. Rıhtım yanaşma penceresi ve sabah slot çakışması kontrol edilmeli.`,
-        recommendedActionTr: 'Acente & Slot Durumunu İncele',
+        titleTr: pickLocaleText({
+          tr: `${aisTarget.vesselName}${imoSuffix} ${focusCode} koridoruna girdi`,
+          en: `${aisTarget.vesselName}${imoSuffix} entered corridor ${focusCode}`,
+        }),
+        summaryTr: pickLocaleText({
+          tr: `${aisTarget.speedKnots} kn hızla gerçek AIS/NMEA izi algılandı. Rıhtım yanaşma penceresi ve sabah slot çakışması kontrol edilmeli.`,
+          en: `Live AIS/NMEA track detected at ${aisTarget.speedKnots} kn. Verify berth approach window and morning slot conflict.`,
+        }),
+        recommendedActionTr: pickLocaleText({
+          tr: 'Acente & Slot Durumunu İncele',
+          en: 'Inspect Agency & Slot Status',
+        }),
         targetDrawer: 'agents_competitors',
         detectedAtLocal: nowTime,
         dismissed: false,
-        sourceEvidenceTr: aisTarget.sourceLabelTr || 'Doğrudan AIS / NMEA Akışı',
+        sourceEvidenceTr:
+          aisTarget.sourceLabelTr ||
+          pickLocaleText({ tr: 'Doğrudan AIS / NMEA Akışı', en: 'Direct AIS / NMEA Stream' }),
       });
     }
   }
@@ -191,10 +220,10 @@ export function scanProactiveWatchlistAlerts(params: WatchlistScanParams): Wave2
     const isHit = screened.locked || screened.hits.length > 0;
     const dfBand = dfScore
       ? dfScore.score >= 50
-        ? 'Yüksek Risk'
+        ? pickLocaleText({ tr: 'Yüksek Risk', en: 'High Risk' })
         : dfScore.score >= 25
-          ? 'Orta Risk'
-          : 'Düşük Risk'
+          ? pickLocaleText({ tr: 'Orta Risk', en: 'Medium Risk' })
+          : pickLocaleText({ tr: 'Düşük Risk', en: 'Low Risk' })
       : '';
 
     alerts.push({
@@ -202,21 +231,45 @@ export function scanProactiveWatchlistAlerts(params: WatchlistScanParams): Wave2
       corridorCode: focusCode,
       corridorLabelTr,
       kind: 'sanctions_change',
-      kindLabelTr: 'Yaptırım & Uyum Uyarısı',
+      kindLabelTr: pickLocaleText({
+        tr: 'Yaptırım & Uyum Uyarısı',
+        en: 'Sanctions & Compliance Alert',
+      }),
       severity: isHit ? 'critical' : 'warning',
       titleTr: isHit
-        ? `AB/OFAC Yaptırım Eşleşmesi: ${screened.hits[0]?.entity.caption ?? 'Uyum Kilidi'}`
-        : `AB/OFAC Yakıt Tedarikçisi ve Bayrak Uyum Taraması (${focusCode})`,
+        ? pickLocaleText({
+            tr: `AB/OFAC Yaptırım Eşleşmesi: ${screened.hits[0]?.entity.caption ?? 'Uyum Kilidi'}`,
+            en: `EU/OFAC Sanctions Match: ${screened.hits[0]?.entity.caption ?? 'Compliance Lock'}`,
+          })
+        : pickLocaleText({
+            tr: `AB/OFAC Yakıt Tedarikçisi ve Bayrak Uyum Taraması (${focusCode})`,
+            en: `EU/OFAC Bunker Supplier & Flag Compliance Screening (${focusCode})`,
+          }),
       summaryTr: isHit
-        ? `${focusCode} hattında yaptırım taraması eşleşmesi saptandı (${screened.programsMatched.join(', ') || 'İnceleme'}). İşlem öncesi uyum onayı zorunludur.`
+        ? pickLocaleText({
+            tr: `${focusCode} hattında yaptırım taraması eşleşmesi saptandı (${screened.programsMatched.join(', ') || 'İnceleme'}). İşlem öncesi uyum onayı zorunludur.`,
+            en: `Sanctions match detected on ${focusCode} (${screened.programsMatched.join(', ') || 'Review'}). Compliance sign-off is required before operation.`,
+          })
         : dfScore
-          ? `Gölge filo risk puanı ${dfScore.score}/100 (${dfBand}). İkmal öncesi BDN ve P&I sigorta teyidi önerilir.`
-          : `${focusCode} hattındaki ikmal ve aktarma ortakları için çevrimdışı yaptırım/bayrak taraması etkin; ikmal öncesi BDN & P&I teyidi kontrol edilmeli.`,
-      recommendedActionTr: 'Klas & Uyum Panelini Aç',
+          ? pickLocaleText({
+              tr: `Gölge filo risk puanı ${dfScore.score}/100 (${dfBand}). İkmal öncesi BDN ve P&I sigorta teyidi önerilir.`,
+              en: `Dark fleet risk score ${dfScore.score}/100 (${dfBand}). Verify BDN and P&I coverage prior to bunkering.`,
+            })
+          : pickLocaleText({
+              tr: `${focusCode} hattındaki ikmal ve aktarma ortakları için çevrimdışı yaptırım/bayrak taraması etkin; ikmal öncesi BDN & P&I teyidi kontrol edilmeli.`,
+              en: `Offline sanctions and flag screening active for bunker and transfer counterparties on ${focusCode}; confirm BDN & P&I documentation prior to supply.`,
+            }),
+      recommendedActionTr: pickLocaleText({
+        tr: 'Klas & Uyum Panelini Aç',
+        en: 'Open Class & Compliance Panel',
+      }),
       targetDrawer: 'commercial_class',
       detectedAtLocal: nowTime,
       dismissed: false,
-      sourceEvidenceTr: 'Çevrimdışı OpenSanctions & Gölge Filo Tarama Motoru',
+      sourceEvidenceTr: pickLocaleText({
+        tr: 'Çevrimdışı OpenSanctions & Gölge Filo Tarama Motoru',
+        en: 'Offline OpenSanctions & Dark Fleet Screening Engine',
+      }),
     });
   }
 
@@ -238,16 +291,31 @@ export function scanProactiveWatchlistAlerts(params: WatchlistScanParams): Wave2
         corridorCode: focusCode,
         corridorLabelTr,
         kind: 'storm_squall',
-        kindLabelTr: 'Ani Fırtına / Meltem Uyarısı',
+        kindLabelTr: pickLocaleText({
+          tr: 'Ani Fırtına / Meltem Uyarısı',
+          en: 'Sudden Storm / Meltemi Alert',
+        }),
         severity: isSevere ? 'critical' : 'warning',
-        titleTr: `Meteoroloji eşiği aşıldı: ${Math.round(wind)} kn • Dalga ${wave.toFixed(1)} m`,
-        summaryTr: `Açık deniz geçişinde rüzgâr (${wind.toFixed(1)} kn) veya dalga (${wave.toFixed(2)} m) emniyet eşiğini aştı. Ekonomik seyir hızı ve rüzgâr altı rıhtım yaklaşması önerilir.`,
-        recommendedActionTr: 'Sert Meltem Stres Testini Aç',
+        titleTr: pickLocaleText({
+          tr: `Meteoroloji eşiği aşıldı: ${Math.round(wind)} kn • Dalga ${wave.toFixed(1)} m`,
+          en: `Weather threshold exceeded: ${Math.round(wind)} kn • Wave ${wave.toFixed(1)} m`,
+        }),
+        summaryTr: pickLocaleText({
+          tr: `Açık deniz geçişinde rüzgâr (${wind.toFixed(1)} kn) veya dalga (${wave.toFixed(2)} m) emniyet eşiğini aştı. Ekonomik seyir hızı ve rüzgâr altı rıhtım yaklaşması önerilir.`,
+          en: `Offshore wind (${wind.toFixed(1)} kn) or wave height (${wave.toFixed(2)} m) exceeded safety thresholds. Economic cruising speed and leeward berth approach are recommended.`,
+        }),
+        recommendedActionTr: pickLocaleText({
+          tr: 'Sert Meltem Stres Testini Aç',
+          en: 'Open Severe Gale Stress Test',
+        }),
         targetDrawer: 'route_safety',
         triggerShockScenario: 'meltem_surge',
         detectedAtLocal: nowTime,
         dismissed: false,
-        sourceEvidenceTr: 'Deterministik Deniz Meteoroloji Modeli',
+        sourceEvidenceTr: pickLocaleText({
+          tr: 'Deterministik Deniz Meteoroloji Modeli',
+          en: 'Deterministic Marine Meteorology Model',
+        }),
       });
     }
   }

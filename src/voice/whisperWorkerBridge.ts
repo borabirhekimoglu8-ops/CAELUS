@@ -8,6 +8,7 @@ import type { AssistantLocale } from './whisperOfflineAssistant';
 import { carbonDaemonStore } from '../modules/carbonDaemonStore';
 import { CAELUS_DAEMON_ORIGIN, resolveDaemonAuthHeaders } from '../core/daemonBridgeClient';
 import { sha256HexSync } from '../core/provenance';
+import { getActiveLocale } from '../i18n/activeLocale';
 
 const IDB_WHISPER_BUNDLE_KEY = 'caelus:user_whisper_wasm_bundle:v1';
 
@@ -220,7 +221,7 @@ export async function installUserWhisperWasmBundle(params: {
         wasmBytes: bundle.wasmBytes.slice(0),
         modelBytes: bundle.modelBytes ? bundle.modelBytes.slice(0) : undefined,
         modelName: bundle.modelName,
-        lang: params.lang ?? 'tr',
+        lang: params.lang ?? getActiveLocale(),
       },
       3000,
       () => ({ id, ok: false, error: 'WORKER_LOAD_TIMEOUT' })
@@ -376,23 +377,28 @@ async function tryCarbonDaemonVoiceTranscription(params: {
   const timer = setTimeout(() => ctrl.abort(), params.timeoutMs ?? 2500);
   try {
     const origin = params.daemonOrigin ?? CAELUS_DAEMON_ORIGIN;
-    const resp = await fetch(`${origin}/api/v1/assistant/voice`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...resolveDaemonAuthHeaders(),
-      },
-      body: JSON.stringify({
-        pcm_16khz: pcmArray,
-        local_wav_path: null,
-        local_dsp_transcript_hint: params.webSpeechTranscript?.trim() || null,
-      }),
-      signal: ctrl.signal,
+    const payloadStr = JSON.stringify({
+      pcm_16khz: pcmArray,
+      local_wav_path: null,
+      local_dsp_transcript_hint: params.webSpeechTranscript?.trim() || null,
     });
-    if (!resp.ok) return null;
-    const ct = (resp.headers.get('content-type') || '').toLowerCase();
-    if (!ct.includes('json')) return null;
-    return (await resp.json()) as DaemonVoiceApiResponse;
+    const reqHeaders = {
+      'Content-Type': 'application/json',
+      ...resolveDaemonAuthHeaders(),
+    };
+    for (const endpoint of [`${origin}/api/v1/core/voice`, `${origin}/api/v1/assistant/voice`]) {
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers: reqHeaders,
+        body: payloadStr,
+        signal: ctrl.signal,
+      });
+      if (!resp.ok) continue;
+      const ct = (resp.headers.get('content-type') || '').toLowerCase();
+      if (!ct.includes('json')) continue;
+      return (await resp.json()) as DaemonVoiceApiResponse;
+    }
+    return null;
   } catch {
     return null;
   } finally {

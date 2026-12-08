@@ -7,6 +7,7 @@ import {
   type VaultCompetitorRecord,
   type VaultPortAgentRecord,
 } from '../data/localEntityRegistry';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 export interface TrustScoreBreakdown {
   chamberRegistrationPts: number; // 0-30 (DTO / VDA / YNANP sicil)
@@ -22,6 +23,10 @@ export interface RegisteredPortAgent {
   unlocode: string;
   agencyName: string;
   registryBody:
+    | 'IMEAK DTO & VDA'
+    | 'IMEAK DTO'
+    | 'YNANP (Hellenic Ministry of Maritime Affairs)'
+    | 'Open Maritime Port Registry'
     | 'İMEAK DTO & VDA'
     | 'İMEAK DTO'
     | 'YNANP (Yunanistan Denizcilik Bakanlığı)'
@@ -36,6 +41,32 @@ export interface RegisteredPortAgent {
   hasVisaManifestAuth: boolean;
   yearsActive: number;
   trustBreakdown: TrustScoreBreakdown;
+}
+
+function localizeRegistryBody(
+  body: VaultPortAgentRecord['registryBody']
+): RegisteredPortAgent['registryBody'] {
+  switch (body) {
+    case 'İMEAK DTO & VDA':
+    case 'IMEAK DTO & VDA':
+      return pickLocaleText({ tr: 'İMEAK DTO & VDA', en: 'IMEAK DTO & VDA' });
+    case 'İMEAK DTO':
+    case 'IMEAK DTO':
+      return pickLocaleText({ tr: 'İMEAK DTO', en: 'IMEAK DTO' });
+    case 'YNANP (Yunanistan Denizcilik Bakanlığı)':
+    case 'YNANP (Hellenic Ministry of Maritime Affairs)':
+      return pickLocaleText({
+        tr: 'YNANP (Yunanistan Denizcilik Bakanlığı)',
+        en: 'YNANP (Hellenic Ministry of Maritime Affairs)',
+      });
+    case 'Açık Harita Deniz Sicili':
+    case 'Open Maritime Port Registry':
+    default:
+      return pickLocaleText({
+        tr: 'Açık Harita Deniz Sicili',
+        en: 'Open Maritime Port Registry',
+      });
+  }
 }
 
 export type AegeanCompetitorEntry = VaultCompetitorRecord;
@@ -81,9 +112,10 @@ export function computeCorporateTrustScore(params: {
 }
 
 export function toRegisteredPortAgent(raw: VaultPortAgentRecord): RegisteredPortAgent {
-  const { isOfficialChamberMember, ...rest } = raw;
+  const { isOfficialChamberMember, registryBody, ...rest } = raw;
   return {
     ...rest,
+    registryBody: localizeRegistryBody(registryBody),
     trustBreakdown: computeCorporateTrustScore({
       isOfficialChamberMember,
       corporateDomain: raw.corporateDomain,
@@ -188,12 +220,19 @@ export async function fetchRegisteredAgentsForPorts(
             id: String(hit.entity_id),
             unlocode: String(p.unlocode || destCode).toUpperCase(),
             agencyName: name,
-            registryBody: 'Açık Harita Deniz Sicili',
+            registryBody: pickLocaleText({
+              tr: 'Açık Harita Deniz Sicili',
+              en: 'Open Maritime Port Registry',
+            }),
             licenseCode: String(p.licenseCode || hit.entity_id),
             corporateDomain: String(p.corporateDomain || ''),
-            quayAddress: String(p.quayAddress || 'Liman Bölgesi'),
+            quayAddress: String(
+              p.quayAddress || pickLocaleText({ tr: 'Liman Bölgesi', en: 'Port Area' })
+            ),
             phone: String(p.phone || '—'),
-            servicesTr: Array.isArray(p.servicesTr) ? p.servicesTr.map(String) : ['Yerel Gemi Acenteliği'],
+            servicesTr: Array.isArray(p.servicesTr)
+              ? p.servicesTr.map(String)
+              : [pickLocaleText({ tr: 'Yerel Gemi Acenteliği', en: 'Local Ship Agency' })],
             isOfficialChamberMember: Boolean(p.isOfficialChamberMember),
             hasCorporateSslDomain: Boolean(p.hasCorporateSslDomain),
             hasPhysicalQuayOffice: Boolean(p.hasPhysicalQuayOffice ?? true),

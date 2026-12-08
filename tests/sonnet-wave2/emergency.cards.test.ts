@@ -32,8 +32,8 @@ describe('acil kart ilerlemesi', () => {
 
   it('kanıt formülü ve sonucu ilerlemeyle aynı', () => {
     const ev = cardEvidence(sopep, sopep.steps.slice(0, 3).map((s) => s.id));
-    expect(ev.formulaTr).toBe('İlerleme = tamamlanan ÷ toplam adım');
-    expect(ev.resultValue).toBe('3/5 adım (%60)');
+    expect(ev.formulaTr).toBe('Progress = completed ÷ total steps');
+    expect(ev.resultValue).toBe('3/5 steps (60%)');
     expect(ev.basisTr).toContain('MARPOL');
   });
 });
@@ -93,8 +93,8 @@ describe('acil kart verisi', () => {
     expect(t).toContain('No Cure – No Pay');
     expect(t).toContain('SCOPIC');
     expect(t).toContain('LOF 2020');
-    expect(t).toContain('acente sıfatıyla');
-    expect(JSON.stringify(sopep.legalBasis)).toContain('Kural 37');
+    expect(t).toContain('as agent for the owners');
+    expect(JSON.stringify(sopep.legalBasis)).toContain('Reg. 37');
     expect(EMERGENCY_TABLE_RELIABILITY).toBeLessThanOrEqual(85);
   });
 });

@@ -1,8 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { I18nProvider } from '../src/i18n';
+import { I18nProvider, setActiveLocale } from '../src/i18n';
 import { TopTelemetryBar } from '../src/components/hud/TopTelemetryBar';
 import { HolographicCaelusBackdrop } from '../src/components/HolographicCaelusBackdrop';
 import { ForensicAuditHud } from '../src/components/hud/ForensicAuditHud';
@@ -13,6 +13,10 @@ import { VERIFIED_MARITIME_PORTS } from '../src/data/portsRegistry';
 import { findForbiddenJargon } from '../src/utils/jargonGuard';
 
 describe('CAELUS NEON — Corporate Frosted Paper HUD, VRAM Pill & Section C Spatial Assistant UI', () => {
+  afterEach(() => {
+    setActiveLocale('en');
+  });
+
   it('TopTelemetryBar renders VRAM/FPS <371 MiB pill & freshness badge with zero forbidden jargon', () => {
     const onToggleForensicHud = vi.fn();
     const { container, rerender } = render(
@@ -184,7 +188,7 @@ describe('CAELUS NEON — Corporate Frosted Paper HUD, VRAM Pill & Section C Spa
     expect(screen.getByTestId('crisis-show-cpa-btn')).toBeInTheDocument();
     expect(screen.getByTestId('crisis-open-sopep-btn')).toBeInTheDocument();
     expect(screen.getByTestId('crisis-export-briefing-btn')).toBeInTheDocument();
-    expect(screen.getByTestId('crisis-draft-notice').textContent).toContain('VTS / KIYI EMNİYETİ');
+    expect(screen.getByTestId('crisis-draft-notice').textContent).toContain('VTS / COASTAL SAFETY');
     expect(findForbiddenJargon(container.textContent || '')).toEqual([]);
   });
 

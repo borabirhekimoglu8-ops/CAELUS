@@ -81,7 +81,7 @@ rail-domain-fleet = Flotte & Studio 360°
 rail-domain-ports-authorities = Ports & Autorités
 rail-domain-manifests-commercial = Manifestes & Commercial
 rail-domain-executive-finance = Direction & Finance
-rail-domain-local-vault = Coffre Local & Assistant
+rail-domain-local-vault = Coffre Local & Noyau CAELUS
 
 # --- Role Profiles (M47) ---
 role-group-aria = Profil de rôle opérationnel
@@ -102,7 +102,7 @@ slot-manifests-title = Manifestes, Passagers et Opérations Commerciales
 slot-manifests-subtitle = Confort à bord, remplissage, embarquement et rendement tarifaire de la traversée active
 slot-executive-title = Direction, Finance et Faisabilité de Flotte
 slot-executive-subtitle = Service de dette, trésorerie 90 j, écart CSV, sensibilité tornado et comparaison A/B
-slot-vault-title = Mémoire d'Entreprise, Coffre Local et Assistant
+slot-vault-title = Mémoire d'Entreprise, Coffre Local & Noyau CAELUS
 
 # --- Provenance Popover ---
 prov-dialog-aria = Vérification de source et traçabilité des données

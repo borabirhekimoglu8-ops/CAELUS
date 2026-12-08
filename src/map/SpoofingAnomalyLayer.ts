@@ -6,6 +6,7 @@ import {
   type AisFix,
   type SpoofDetectionResult,
 } from '../domain/sync/ais-spoofing-detector';
+import { pickLocaleText } from '../i18n/activeLocale';
 
 export interface AisPositionReport {
   mmsi: string;
@@ -51,48 +52,48 @@ function buildZonePolygon(center: [number, number], radiusNm: number): [number, 
 export const GLOBAL_GNSS_JAMMING_ZONES: readonly GnssJammingZone[] = [
   {
     id: 'gnss-eastmed',
-    regionNameTr: 'Doğu Akdeniz & Kıbrıs Açıkları Uydu Karıştırma Bölgesi',
+    regionNameTr: 'Eastern Mediterranean & Cyprus Offshore GNSS Jamming Zone',
     severity: 'severe',
     center: [33.8, 34.6],
     radiusNm: 95,
     polygonRing: buildZonePolygon([33.8, 34.6], 95),
-    guidanceTr: 'Ataletsel seyir, radar kerterizi ve derinlik iskandili çapraz doğrulaması zorunludur.',
+    guidanceTr: 'Cross-verification via inertial navigation, radar bearings, and echo sounder is mandatory.',
   },
   {
     id: 'gnss-blacksea',
-    regionNameTr: 'Karadeniz Yaklaşması Elektronik Karıştırma Kuşağı',
+    regionNameTr: 'Black Sea Approach Electronic Jamming Belt',
     severity: 'high',
     center: [31.6, 43.2],
     radiusNm: 85,
     polygonRing: buildZonePolygon([31.6, 43.2], 85),
-    guidanceTr: 'Sahte AIS sıçramalarına karşı optik/radar vardiya takviyesi uygulayın.',
+    guidanceTr: 'Reinforce optical and radar watchkeeping against false AIS position jumps.',
   },
   {
     id: 'gnss-redsea',
-    regionNameTr: 'Güney Kızıldeniz & Babülmendep Sinyal Anomalisi',
+    regionNameTr: 'Southern Red Sea & Bab el-Mandeb Signal Anomaly',
     severity: 'severe',
     center: [42.8, 13.9],
     radiusNm: 75,
     polygonRing: buildZonePolygon([42.8, 13.9], 75),
-    guidanceTr: 'Otopilot uydu beslemesini ayırıp cayro pusula ve radar mesafesine geçin.',
+    guidanceTr: 'Disconnect autopilot GNSS feed and switch to gyrocompass and radar ranging.',
   },
   {
     id: 'gnss-hormuz',
-    regionNameTr: 'Hürmüz Boğazı Uydu Kaydırma (Spoofing) Koridoru',
+    regionNameTr: 'Strait of Hormuz GNSS Spoofing Corridor',
     severity: 'high',
     center: [56.25, 26.55],
     radiusNm: 55,
     polygonRing: buildZonePolygon([56.25, 26.55], 55),
-    guidanceTr: 'Trafik ayrım düzeninde karasal radar fenerlerini (RACON) esas alın.',
+    guidanceTr: 'Rely on shore-based radar beacons (RACON) within the traffic separation scheme.',
   },
   {
     id: 'gnss-baltic',
-    regionNameTr: 'Güneydoğu Baltık Uydu Zayıflama Bölgesi',
+    regionNameTr: 'Southeastern Baltic GNSS Degradation Zone',
     severity: 'moderate',
     center: [19.8, 55.2],
     radiusNm: 65,
     polygonRing: buildZonePolygon([19.8, 55.2], 65),
-    guidanceTr: 'Çoklu uydu alıcısı tutarsızlık alarmlarını açık tutun.',
+    guidanceTr: 'Keep multi-constellation GNSS receiver discrepancy alarms active.',
   },
 ];
 
@@ -130,7 +131,10 @@ export function detectKinematicSpoofingJumps(
           impliedSpeedKnots: impliedKnots,
           jumpDistanceNm: Number(distNm.toFixed(2)),
           anomalyKind: 'teleport_jump',
-          advisoryTr: `${curr.vesselName} (${mmsi}): ${distNm.toFixed(1)} NM sahte konum sıçraması algılandı (görünür hız ${impliedKnots} kn).`,
+          advisoryTr: pickLocaleText({
+            tr: `${curr.vesselName} (${mmsi}): ${distNm.toFixed(1)} NM sahte konum sıçraması algılandı (görünür hız ${impliedKnots} kn).`,
+            en: `${curr.vesselName} (${mmsi}): ${distNm.toFixed(1)} NM spoofed position jump detected (implied speed ${impliedKnots} kn).`,
+          }),
         });
       }
     }
