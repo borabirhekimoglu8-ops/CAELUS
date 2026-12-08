@@ -55,6 +55,34 @@ async function waitForDaemonReady(origin: string, maxWaitMs = 8000): Promise<voi
   throw new Error(`Daemon at ${origin} did not become ready within ${maxWaitMs}ms.`);
 }
 
+function findDuckDbLibDirs(repoRoot: string): string[] {
+  const baseDir = path.join(repoRoot, 'target', 'duckdb-download');
+  const libNames = ['libduckdb.so', 'libduckdb.dylib', 'duckdb.dll'];
+  const matches: string[] = [];
+
+  const scan = (dir: string, depth: number): void => {
+    if (!fs.existsSync(dir)) return;
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    if (entries.some((ent) => ent.isFile() && libNames.includes(ent.name))) {
+      matches.push(dir);
+    }
+    if (depth >= 2) return;
+    for (const ent of entries) {
+      if (ent.isDirectory()) {
+        scan(path.join(dir, ent.name), depth + 1);
+      }
+    }
+  };
+
+  scan(baseDir, 0);
+  return matches;
+}
+
 describe('CARBON V1 — Global Maritime Agencies, Transparent Scorecards, BIMCO SOF & RFC 8785 JCS Kernel', () => {
   const daemonBinName = process.platform === 'win32' ? 'caelus_daemon.exe' : 'caelus_daemon';
   const daemonExe = path.join(process.cwd(), 'target', 'release', daemonBinName);
@@ -75,10 +103,21 @@ describe('CARBON V1 — Global Maritime Agencies, Transparent Scorecards, BIMCO 
     feedPort = await allocateFreePort();
     daemonOrigin = `http://127.0.0.1:${daemonPort}`;
 
+    const duckDbLibDirs = findDuckDbLibDirs(process.cwd());
+    const prependPath = (current: string | undefined): string =>
+      [...duckDbLibDirs, ...(current ? [current] : [])].join(path.delimiter);
+
     daemonProc = spawn(daemonExe, [], {
       cwd: process.cwd(),
       env: {
         ...process.env,
+        ...(duckDbLibDirs.length > 0
+          ? {
+              LD_LIBRARY_PATH: prependPath(process.env.LD_LIBRARY_PATH),
+              DYLD_LIBRARY_PATH: prependPath(process.env.DYLD_LIBRARY_PATH),
+              PATH: prependPath(process.env.PATH),
+            }
+          : {}),
         CAELUS_DAEMON_PORT: String(daemonPort),
         CAELUS_DATA_DIR: tempDir,
         CAELUS_DB_PATH: path.join(tempDir, 'test_world.db'),

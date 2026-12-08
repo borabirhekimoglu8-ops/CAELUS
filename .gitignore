@@ -68,3 +68,4 @@ __pycache__/
 verification/tla/*_TTrace_*
 verify-output/
 playwright-report/
+.wrangler-dist-app/

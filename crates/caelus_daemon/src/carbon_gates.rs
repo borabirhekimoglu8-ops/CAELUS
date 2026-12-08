@@ -152,6 +152,7 @@ mod win_mem {
         if let Ok(status) = std::fs::read_to_string("/proc/self/status") {
             let mut vm_rss_kib: Option<u64> = None;
             let mut rss_anon_kib: Option<u64> = None;
+            let mut rss_shmem_kib: Option<u64> = None;
             for line in status.lines() {
                 if vm_rss_kib.is_none() {
                     vm_rss_kib = parse_proc_status_kib(line, "VmRSS:");
@@ -159,10 +160,17 @@ mod win_mem {
                 if rss_anon_kib.is_none() {
                     rss_anon_kib = parse_proc_status_kib(line, "RssAnon:");
                 }
+                if rss_shmem_kib.is_none() {
+                    rss_shmem_kib = parse_proc_status_kib(line, "RssShmem:");
+                }
+            }
+            if let Some(anon_kib) = rss_anon_kib.filter(|&v| v > 0) {
+                let ws_kib = anon_kib.saturating_add(rss_shmem_kib.unwrap_or(0));
+                return Ok((ws_kib.saturating_mul(1024), anon_kib.saturating_mul(1024)));
             }
             if let Some(rss_kib) = vm_rss_kib.filter(|&v| v > 0) {
-                let priv_kib = rss_anon_kib.unwrap_or(rss_kib);
-                return Ok((rss_kib.saturating_mul(1024), priv_kib.saturating_mul(1024)));
+                let bytes = rss_kib.saturating_mul(1024);
+                return Ok((bytes, bytes));
             }
         }
         if let Ok(statm) = std::fs::read_to_string("/proc/self/statm") {
@@ -173,10 +181,13 @@ mod win_mem {
             let page = 4096u64;
             if rss_pages > 0 {
                 let priv_pages = rss_pages.saturating_sub(shared_pages);
-                return Ok((
-                    rss_pages.saturating_mul(page),
-                    priv_pages.saturating_mul(page),
-                ));
+                let effective_pages = if priv_pages > 0 {
+                    priv_pages
+                } else {
+                    rss_pages
+                };
+                let bytes = effective_pages.saturating_mul(page);
+                return Ok((bytes, bytes));
             }
         }
         let pid_str = std::process::id().to_string();

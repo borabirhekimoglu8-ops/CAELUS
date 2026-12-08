@@ -43,10 +43,24 @@ jobs:
         run: cargo clippy --workspace -- -D warnings
 
       - name: Rust Workspace Unit & Integration Tests
-        run: cargo test --workspace --exclude caelus_verification
+        run: |
+          set -o pipefail
+          cargo test --workspace --exclude caelus_verification 2>&1 | tee /tmp/cargo-test.log || {
+            grep -E "FAILED|panicked at|FAIL |Error:|AssertionError|error\[" /tmp/cargo-test.log | head -n 20 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit 1
+          }
 
       - name: Build Release caelus_daemon for Integration Tests
-        run: cargo build --release -p caelus_daemon
+        run: |
+          cargo build --release -p caelus_daemon
+          DUCKDB_LIB_FILE="$(find target/duckdb-download -name 'libduckdb.so' -print -quit 2>/dev/null || true)"
+          if [ -n "$DUCKDB_LIB_FILE" ]; then
+            DUCKDB_DIR="$(cd "$(dirname "$DUCKDB_LIB_FILE")" && pwd)"
+            echo "LD_LIBRARY_PATH=${DUCKDB_DIR}:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
+            echo "[CI] Exported LD_LIBRARY_PATH with ${DUCKDB_DIR}"
+          fi
 
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
@@ -110,10 +124,24 @@ jobs:
         run: npx knip
 
       - name: Full Vitest Suite (Deterministic Unit & Integration Tests)
-        run: npx vitest run
+        run: |
+          set -o pipefail
+          npx vitest run 2>&1 | tee /tmp/vitest.log || {
+            grep -E "FAILED|panicked at|FAIL |Error:|AssertionError|error\[" /tmp/vitest.log | head -n 20 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit 1
+          }
 
       - name: Isolated Single-Threaded Performance Benchmark Gate
-        run: npm run test:bench
+        run: |
+          set -o pipefail
+          npm run test:bench 2>&1 | tee /tmp/bench.log || {
+            grep -E "FAILED|panicked at|FAIL |Error:|AssertionError|error\[" /tmp/bench.log | head -n 20 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit 1
+          }
 
       - name: Production Vite Build
         run: npx vite build
@@ -122,7 +150,14 @@ jobs:
         run: npx playwright install --with-deps chromium
 
       - name: Mandatory Cloudflare _headers CSP & 3D Simulator Playwright E2E Gate
-        run: npx playwright test tests/e2e/simulator-csp-gate.spec.ts
+        run: |
+          set -o pipefail
+          npx playwright test tests/e2e/simulator-csp-gate.spec.ts 2>&1 | tee /tmp/playwright.log || {
+            grep -E "FAILED|panicked at|FAIL |Error:|AssertionError|error\[" /tmp/playwright.log | head -n 20 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+            exit 1
+          }
 
       - name: Upload Production App Bundle Artifact (dist/)
         uses: actions/upload-artifact@v4
@@ -138,26 +173,32 @@ jobs:
           path: site
           include-hidden-files: true
 
-  cloudflare-pages-deploy:
-    name: Dual-Domain Deploy & Smoke Test (caelusmaritime.dev + app.caelusmaritime.dev)
+  cloudflare-workers-deploy:
+    name: Dual-Domain Cloudflare Workers Deploy & Smoke Test (caelusmaritime.dev + app.caelusmaritime.dev)
     needs: caelus-full-verification
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-      CF_PAGES_SITE_PROJECT: ${{ vars.CF_PAGES_SITE_PROJECT || 'caelusmaritime-site' }}
-      CF_PAGES_APP_PROJECT: ${{ vars.CF_PAGES_APP_PROJECT || 'caelus-maritime' }}
+      CF_WORKER_SITE_NAME: ${{ vars.CF_WORKER_SITE_NAME || 'caelus-maritime' }}
+      CF_WORKER_APP_NAME: ${{ vars.CF_WORKER_APP_NAME || 'caelus' }}
     steps:
       - name: Check Cloudflare Credentials Availability
         id: cf_creds
         run: |
           if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
             echo "enabled=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Cloudflare secrets (CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID) are not configured; cleanly skipping Cloudflare Pages dual-domain deployment and live smoke tests."
+            echo "::notice::Cloudflare secrets (CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID) are not configured; cleanly skipping Cloudflare Workers dual-domain deployment and live smoke tests."
           else
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Checkout Cloudflare Workers Deployment Configs
+        if: steps.cf_creds.outputs.enabled == 'true'
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: deploy/cloudflare
 
       - name: Download Landing Site Artifact (site/)
         if: steps.cf_creds.outputs.enabled == 'true'
@@ -173,13 +214,20 @@ jobs:
           name: caelus-dist
           path: dist
 
-      - name: Deploy site/ to Cloudflare Pages (caelusmaritime.dev)
+      - name: Stage App Worker Assets (SPA mode without _redirects loop)
         if: steps.cf_creds.outputs.enabled == 'true'
-        run: npx --yes wrangler@3 pages deploy site --project-name="$CF_PAGES_SITE_PROJECT" --branch=main
+        run: |
+          rm -rf .wrangler-dist-app
+          cp -R dist .wrangler-dist-app
+          rm -f .wrangler-dist-app/_redirects
 
-      - name: Deploy dist/ to Cloudflare Pages (app.caelusmaritime.dev)
+      - name: Deploy site/ to Cloudflare Workers (caelus-maritime -> caelusmaritime.dev)
         if: steps.cf_creds.outputs.enabled == 'true'
-        run: npx --yes wrangler@3 pages deploy dist --project-name="$CF_PAGES_APP_PROJECT" --branch=main
+        run: npx --yes wrangler@4 deploy --config deploy/cloudflare/wrangler.site.jsonc --name "$CF_WORKER_SITE_NAME" --keep-vars --no-autoconfig
+
+      - name: Deploy dist/ to Cloudflare Workers (caelus -> app.caelusmaritime.dev)
+        if: steps.cf_creds.outputs.enabled == 'true'
+        run: npx --yes wrangler@4 deploy --config deploy/cloudflare/wrangler.app.jsonc --name "$CF_WORKER_APP_NAME" --keep-vars --no-autoconfig
 
       - name: Smoke Test caelusmaritime.dev (HTTP 200 & Security Headers)
         if: steps.cf_creds.outputs.enabled == 'true'
