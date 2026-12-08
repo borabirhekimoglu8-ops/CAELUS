@@ -41,7 +41,14 @@ jobs:
         run: cargo check --workspace
 
       - name: Rust Clippy Strict Lint (-D warnings)
-        run: cargo clippy --workspace -- -D warnings
+        run: |
+          set -o pipefail
+          cargo clippy --workspace -- -D warnings 2>&1 | tee /tmp/cargo-clippy.log || {
+            { grep -iE "^error|warning:|-->" /tmp/cargo-clippy.log | head -n 25; echo "--- TAIL ---"; tail -n 20 /tmp/cargo-clippy.log; } | while IFS= read -r line; do
+              [ -n "$line" ] && echo "::error::$line"
+            done
+            exit 1
+          }
 
       - name: Build WASI 0.2 Sandboxed Plugins (wasm32-wasip2)
         run: cargo build -p caelus_plugin_collector -p caelus_plugin_ingest -p caelus_plugin_glb_forge --target wasm32-wasip2 --release
