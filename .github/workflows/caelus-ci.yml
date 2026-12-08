@@ -26,6 +26,7 @@ jobs:
         with:
           toolchain: "1.95.0"
           components: rustfmt, clippy
+          targets: wasm32-wasip2
 
       - name: Rust Cargo Cache
         uses: Swatinem/rust-cache@v2
@@ -42,6 +43,9 @@ jobs:
       - name: Rust Clippy Strict Lint (-D warnings)
         run: cargo clippy --workspace -- -D warnings
 
+      - name: Build WASI 0.2 Sandboxed Plugins (wasm32-wasip2)
+        run: cargo build -p caelus_plugin_collector -p caelus_plugin_ingest -p caelus_plugin_glb_forge --target wasm32-wasip2 --release
+
       - name: Rust Workspace Unit & Integration Tests
         run: |
           set -o pipefail
@@ -52,7 +56,11 @@ jobs:
             echo "LD_LIBRARY_PATH=${LD_LIBRARY_PATH}" >> "$GITHUB_ENV"
             echo "[CI] Exported LD_LIBRARY_PATH=${LD_LIBRARY_PATH}"
           fi
-          cargo test --workspace --exclude caelus_verification 2>&1 | tee /tmp/cargo-test.log || {
+          cargo test --workspace \
+            --exclude caelus_verification \
+            --exclude caelus_plugin_collector \
+            --exclude caelus_plugin_ingest \
+            --exclude caelus_plugin_glb_forge 2>&1 | tee /tmp/cargo-test.log || {
             { grep -iE "error|failed|panicked|signal|caused by|cannot|undefined" /tmp/cargo-test.log | tail -n 15; echo "--- TAIL ---"; tail -n 25 /tmp/cargo-test.log; } | while IFS= read -r line; do
               [ -n "$line" ] && echo "::error::$line"
             done
