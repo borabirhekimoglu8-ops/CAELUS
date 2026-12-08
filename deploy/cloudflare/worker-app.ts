@@ -15,6 +15,10 @@ import * as v1Snapshot from '../../functions/api/v1/snapshot';
 import * as v1TrafficLive from '../../functions/api/v1/traffic/live';
 import * as v1TrafficStraits from '../../functions/api/v1/traffic/straits';
 import * as v1VaultCryptoStatus from '../../functions/api/v1/vault/crypto-status';
+import * as v1ImoHarvest from '../../functions/api/v1/fleet/imo/[imo]/harvest-and-forge';
+import * as v1PhotoProxy from '../../functions/api/v1/fleet/photo-proxy';
+import * as v1Regulations from '../../functions/api/v1/regulations/country';
+import * as v1Weather from '../../functions/api/v1/weather';
 import * as vessels from '../../functions/api/vessels';
 
 interface WorkerEnv extends Required<PagesEnv> {}
@@ -108,8 +112,8 @@ async function routeApiRequest(
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
 
-  if (pathname === '/api/v1/agencies') {
-    if (method === 'GET' || method === 'HEAD') {
+  if (pathname === '/api/v1/agencies' || pathname === '/api/v1/agencies/discover') {
+    if (method === 'GET' || method === 'HEAD' || method === 'POST') {
       return finishMethodResponse(method, await v1Agencies.onRequestGet(ctx));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
@@ -278,26 +282,39 @@ async function routeApiRequest(
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
 
-  const imoHarvestMatch = /^\/api\/v1\/fleet\/imo\/(\d{7})\/harvest-and-forge$/.exec(pathname);
-  if (imoHarvestMatch) {
-    if (method === 'POST') {
-      const imo = imoHarvestMatch[1];
-      const digits = imo.split('').map(Number);
-      const check =
-        (digits[0] * 7 + digits[1] * 6 + digits[2] * 5 + digits[3] * 4 + digits[4] * 3 + digits[5] * 2) % 10;
-      const validImo = check === digits[6];
-      return jsonResponse({
-        ok: false,
-        imo,
-        spark_imo_valid: validImo,
-        mode: 'browser_standalone_fallback',
-        message: 'Cloudflare Edge mode: browser pipeline will synthesize watertight .GLB + 64B .USDZ locally.',
-        timestamp_utc: new Date().toISOString(),
-      });
+  if (pathname === '/api/v1/weather') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1Weather.onRequestGet(ctx));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
 
+  if (pathname === '/api/v1/regulations/country') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1Regulations.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/fleet/photo-proxy') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1PhotoProxy.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  const imoHarvestMatch = /^\/api\/v1\/fleet\/imo\/(\d{7})\/harvest-and-forge$/.exec(pathname);
+  if (imoHarvestMatch) {
+    if (method === 'POST') {
+      const harvestCtx: PagesContext<{ imo: string }> = {
+        request,
+        env,
+        params: { imo: imoHarvestMatch[1] },
+      };
+      return v1ImoHarvest.onRequestPost(harvestCtx as unknown as PagesContext);
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
   return jsonResponse({ error: 'API_ROUTE_NOT_FOUND', path: pathname }, 404);
 }
 
