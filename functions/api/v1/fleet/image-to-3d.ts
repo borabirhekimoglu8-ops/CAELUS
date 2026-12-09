@@ -1,0 +1,306 @@
+import { jsonResponse, type PagesContext } from '../../_shared';
+import { validatePhotoProxyTargetUrl } from './photo-proxy';
+
+// ---------------------------------------------------------------------------
+// CAELUS Fleet Studio — MIT Open-Source Neural Image-to-3D Bridge
+// `POST /api/v1/fleet/image-to-3d`
+//
+// Tier 1: Self-hosted GPU Sidecar (`env.TRELLIS2_SIDECAR_URL`)
+// Tier 2: Live MIT Microsoft TRELLIS Space (`trellis-community-trellis.hf.space`)
+//         via Gradio v5 HTTP API (`/gradio_api/upload` -> `/call/generate_and_extract_glb`)
+//         with optional `env.HF_TOKEN` for priority ZeroGPU quota.
+// ---------------------------------------------------------------------------
+
+const TRELLIS_HF_SPACE_ORIGIN = 'https://trellis-community-trellis.hf.space';
+const CAELUS_UA = 'CAELUS-Maritime/7.0 (https://caelusmaritime.dev)';
+
+function hasGlbMagicHeader(buf: Uint8Array): boolean {
+  return buf.byteLength > 64 && buf[0] === 0x67 && buf[1] === 0x6c && buf[2] === 0x54 && buf[3] === 0x46;
+}
+
+function findGlbUrlInGradioPayload(node: unknown): string | null {
+  if (!node) return null;
+  if (typeof node === 'string') {
+    if (/\.glb(\?|$)/i.test(node)) return node;
+    return null;
+  }
+  if (Array.isArray(node)) {
+    for (const item of node) {
+      const hit = findGlbUrlInGradioPayload(item);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  if (typeof node === 'object') {
+    const obj = node as Record<string, unknown>;
+    if (typeof obj.url === 'string' && /\.glb(\?|$)/i.test(obj.url)) return obj.url;
+    if (typeof obj.path === 'string' && /\.glb(\?|$)/i.test(obj.path)) {
+      return obj.path.startsWith('http')
+        ? obj.path
+        : `${TRELLIS_HF_SPACE_ORIGIN}/gradio_api/file=${encodeURIComponent(obj.path)}`;
+    }
+    for (const val of Object.values(obj)) {
+      const hit = findGlbUrlInGradioPayload(val);
+      if (hit) return hit;
+    }
+  }
+  return null;
+}
+
+async function fetchShipImageBytes(
+  imageUrl: string,
+  reqOrigin: string
+): Promise<{ bytes: Uint8Array<ArrayBuffer>; contentType: string } | null> {
+  let targetUrl = imageUrl.trim();
+  if (targetUrl.startsWith('/api/v1/fleet/photo-proxy?url=')) {
+    const encoded = targetUrl.slice('/api/v1/fleet/photo-proxy?url='.length);
+    targetUrl = decodeURIComponent(encoded);
+  }
+  if (targetUrl.startsWith('/')) {
+    targetUrl = `${reqOrigin}${targetUrl}`;
+  }
+  const check = validatePhotoProxyTargetUrl(targetUrl);
+  if (!check.ok) return null;
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const res = await fetch(check.url.toString(), {
+      headers: { 'User-Agent': CAELUS_UA, Accept: 'image/webp,image/jpeg,image/png,image/*' },
+      signal: ctrl.signal,
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const ct = (res.headers.get('content-type') || 'image/jpeg').split(';')[0].trim();
+    if (!ct.startsWith('image/')) return null;
+    const bytes = new Uint8Array(await res.arrayBuffer());
+    if (bytes.byteLength < 128) return null;
+    return { bytes, contentType: ct };
+  } catch {
+    clearTimeout(timer);
+    return null;
+  }
+}
+
+export async function onRequestPost(context: PagesContext): Promise<Response> {
+  let body: Record<string, unknown>;
+  try {
+    body = (await context.request.json()) as Record<string, unknown>;
+  } catch {
+    return jsonResponse({ ok: false, error: 'INVALID_JSON_PAYLOAD' }, 400);
+  }
+
+  const imageUrl = String(body.imageUrl || '').trim();
+  const imo = String(body.imo || '0000000').replace(/\D/g, '').slice(0, 7);
+  if (!imageUrl) {
+    return jsonResponse({ ok: false, error: 'MISSING_IMAGE_URL' }, 400);
+  }
+
+  const reqOrigin = new URL(context.request.url).origin;
+  const img = await fetchShipImageBytes(imageUrl, reqOrigin);
+  if (!img) {
+    return jsonResponse({ ok: false, fallback: true, error: 'SHIP_IMAGE_UNREACHABLE' }, 422);
+  }
+
+  // -------------------------------------------------------------------------
+  // Tier 1: Self-hosted GPU Sidecar (`env.TRELLIS2_SIDECAR_URL`)
+  // -------------------------------------------------------------------------
+  const sidecarUrl = (context.env?.TRELLIS2_SIDECAR_URL || '').trim();
+  if (sidecarUrl && sidecarUrl.startsWith('https://')) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 25000);
+    try {
+      const fd = new FormData();
+      fd.append('image', new Blob([img.bytes], { type: img.contentType }), `imo_${imo}.jpg`);
+      fd.append('imo', imo);
+      const scRes = await fetch(sidecarUrl, { method: 'POST', body: fd, signal: ctrl.signal });
+      clearTimeout(timer);
+      if (scRes.ok) {
+        const glb = new Uint8Array(await scRes.arrayBuffer());
+        if (hasGlbMagicHeader(glb)) {
+          return new Response(glb, {
+            status: 200,
+            headers: {
+              'Content-Type': 'model/gltf-binary',
+              'Content-Length': String(glb.byteLength),
+              'Cache-Control': 'no-store',
+              'X-Caelus-3D-Engine': 'microsoft-trellis2-sidecar',
+              'X-Caelus-3D-License': 'MIT',
+            },
+          });
+        }
+      }
+    } catch {
+      clearTimeout(timer);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Tier 2: Live MIT Microsoft TRELLIS on Hugging Face Spaces (Gradio v5 API)
+  // -------------------------------------------------------------------------
+  const hfHeaders: Record<string, string> = { 'User-Agent': CAELUS_UA };
+  if (context.env?.HF_TOKEN) {
+    hfHeaders.Authorization = `Bearer ${context.env.HF_TOKEN.trim()}`;
+  }
+
+  try {
+    // Step 1: Upload real vessel photo to TRELLIS Space
+    const uploadFd = new FormData();
+    uploadFd.append('files', new Blob([img.bytes], { type: img.contentType }), `imo_${imo}.jpg`);
+    const upCtrl = new AbortController();
+    const upTimer = setTimeout(() => upCtrl.abort(), 10000);
+    const upRes = await fetch(`${TRELLIS_HF_SPACE_ORIGIN}/gradio_api/upload`, {
+      method: 'POST',
+      headers: hfHeaders,
+      body: uploadFd,
+      signal: upCtrl.signal,
+    });
+    clearTimeout(upTimer);
+    if (!upRes.ok) {
+      return jsonResponse(
+        {
+          ok: false,
+          fallback: true,
+          reason: 'TRELLIS_UPLOAD_FAILED',
+          upstream_status: upRes.status,
+          engine: 'microsoft-trellis-hf-space',
+        },
+        503
+      );
+    }
+    const uploadedPaths = (await upRes.json()) as string[];
+    const uploadedPath = Array.isArray(uploadedPaths) ? uploadedPaths[0] : null;
+    if (!uploadedPath) {
+      return jsonResponse({ ok: false, fallback: true, reason: 'TRELLIS_UPLOAD_EMPTY' }, 503);
+    }
+
+    // Step 2: Invoke `/generate_and_extract_glb`
+    const callCtrl = new AbortController();
+    const callTimer = setTimeout(() => callCtrl.abort(), 10000);
+    const callRes = await fetch(`${TRELLIS_HF_SPACE_ORIGIN}/gradio_api/call/generate_and_extract_glb`, {
+      method: 'POST',
+      headers: { ...hfHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        data: [
+          { path: uploadedPath, meta: { _type: 'gradio.FileData' } },
+          [],
+          0,
+          7.5,
+          12,
+          3,
+          12,
+          'stochastic',
+          0.95,
+          1024,
+        ],
+      }),
+      signal: callCtrl.signal,
+    });
+    clearTimeout(callTimer);
+    if (!callRes.ok) {
+      return jsonResponse(
+        {
+          ok: false,
+          fallback: true,
+          reason: 'TRELLIS_QUEUE_REJECTED',
+          upstream_status: callRes.status,
+        },
+        503
+      );
+    }
+    const callJson = (await callRes.json()) as { event_id?: string };
+    const eventId = callJson.event_id;
+    if (!eventId) {
+      return jsonResponse({ ok: false, fallback: true, reason: 'TRELLIS_NO_EVENT_ID' }, 503);
+    }
+
+    // Step 3: Poll Gradio SSE result stream for completed `.glb` URL (bounded 28s)
+    const sseCtrl = new AbortController();
+    const sseTimer = setTimeout(() => sseCtrl.abort(), 28000);
+    const sseRes = await fetch(
+      `${TRELLIS_HF_SPACE_ORIGIN}/gradio_api/call/generate_and_extract_glb/${encodeURIComponent(eventId)}`,
+      { headers: hfHeaders, signal: sseCtrl.signal }
+    );
+    if (!sseRes.ok || !sseRes.body) {
+      clearTimeout(sseTimer);
+      return jsonResponse(
+        { ok: false, fallback: true, reason: 'TRELLIS_SSE_UNAVAILABLE', upstream_status: sseRes.status },
+        503
+      );
+    }
+
+    const sseText = await sseRes.text();
+    clearTimeout(sseTimer);
+
+    if (/event:\s*error/i.test(sseText)) {
+      const errMatch = sseText.match(/event:\s*error[\s\S]*?data:\s*(.+)/i);
+      return jsonResponse(
+        {
+          ok: false,
+          fallback: true,
+          reason: 'HF_ZEROGPU_QUOTA_OR_BUSY',
+          detail: errMatch ? errMatch[1].slice(0, 220) : 'ZeroGPU queue busy',
+        },
+        503
+      );
+    }
+
+    const dataLines = sseText
+      .split(/\r?\n/)
+      .filter((l) => l.startsWith('data:'))
+      .map((l) => l.slice(5).trim());
+
+    let glbUrl: string | null = null;
+    for (let i = dataLines.length - 1; i >= 0; i--) {
+      try {
+        const parsed = JSON.parse(dataLines[i]);
+        const found = findGlbUrlInGradioPayload(parsed);
+        if (found) {
+          glbUrl = found;
+          break;
+        }
+      } catch {
+        // Ignore non-JSON heartbeat lines
+      }
+    }
+
+    if (!glbUrl) {
+      return jsonResponse({ ok: false, fallback: true, reason: 'TRELLIS_NO_GLB_IN_OUTPUT' }, 503);
+    }
+
+    // Step 4: Download generated `.glb` binary and return directly to 3D viewport
+    const dlCtrl = new AbortController();
+    const dlTimer = setTimeout(() => dlCtrl.abort(), 12000);
+    const dlRes = await fetch(glbUrl, { headers: hfHeaders, signal: dlCtrl.signal });
+    clearTimeout(dlTimer);
+    if (!dlRes.ok) {
+      return jsonResponse({ ok: false, fallback: true, reason: 'TRELLIS_GLB_DOWNLOAD_FAILED' }, 502);
+    }
+    const glbBytes = new Uint8Array(await dlRes.arrayBuffer());
+    if (!hasGlbMagicHeader(glbBytes)) {
+      return jsonResponse({ ok: false, fallback: true, reason: 'TRELLIS_INVALID_GLB_HEADER' }, 502);
+    }
+
+    return new Response(glbBytes, {
+      status: 200,
+      headers: {
+        'Content-Type': 'model/gltf-binary',
+        'Content-Length': String(glbBytes.byteLength),
+        'Cache-Control': 'no-store',
+        'Cross-Origin-Resource-Policy': 'same-origin',
+        'X-Caelus-3D-Engine': 'microsoft-trellis-hf-space',
+        'X-Caelus-3D-License': 'MIT',
+      },
+    });
+  } catch (err) {
+    return jsonResponse(
+      {
+        ok: false,
+        fallback: true,
+        reason: 'TRELLIS_TIMEOUT_OR_BUSY',
+        detail: err instanceof Error ? err.message : String(err),
+      },
+      503
+    );
+  }
+}
