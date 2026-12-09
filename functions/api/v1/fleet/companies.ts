@@ -279,7 +279,11 @@ async function fetchCompanyOfficialLogo(aliases: string[], rawCompany: string): 
         }>(iiUrl, { 'User-Agent': 'CAELUS-Maritime/7.0 (https://caelusmaritime.dev)' }, 3500);
         const pages = ii?.query?.pages ? Object.values(ii.query.pages) : [];
         const rasterUrl = pages[0]?.imageinfo?.[0]?.thumburl || pages[0]?.imageinfo?.[0]?.url;
-        if (rasterUrl && rasterUrl.startsWith('https://upload.wikimedia.org/')) {
+        if (
+          rasterUrl &&
+          (rasterUrl.startsWith('https://upload.wikimedia.org/') ||
+            rasterUrl.startsWith('https://thumb.wikimedia.org/'))
+        ) {
           return proxyWikimediaUrl(rasterUrl);
         }
       }

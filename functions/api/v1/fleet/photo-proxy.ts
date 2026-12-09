@@ -19,6 +19,7 @@ import { CAELUS_EDGE_UA, sha256Hex } from '../_live_maritime_edge';
 
 export const ALLOWED_VESSEL_PHOTO_HOSTS: ReadonlySet<string> = new Set([
   'upload.wikimedia.org',
+  'thumb.wikimedia.org',
   'commons.wikimedia.org',
   'photos.marinetraffic.com',
   'static.vesselfinder.net',
