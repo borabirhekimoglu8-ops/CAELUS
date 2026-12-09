@@ -1,9 +1,10 @@
 import { jsonResponse, type PagesContext } from '../../_shared';
 
 // ---------------------------------------------------------------------------
-// CAELUS Fleet Studio — Live Official Maritime Companies (GLEIF LEI) &
-// Real Vessel Fleet Discovery (Wikidata IMO SPARQL + Digitraffic Live AIS)
-// Zero hardcoded static demo companies or fake vessels.
+// CAELUS Fleet Studio — Live Official Maritime Companies (GLEIF LEI, 250+),
+// Strictly Matched Real Vessel Fleets (Wikidata IMO SPARQL + Strict AIS),
+// and Real Official Company Logos (Wikidata P154 via SSRF-safe photo-proxy).
+// ZERO unrelated ship mixing, ZERO hardcoded static demo data.
 // ---------------------------------------------------------------------------
 
 interface LiveCompanyRecord {
@@ -53,6 +54,14 @@ const COUNTRY_DEFAULT_PORT: Record<string, string> = {
   CY: 'CYLMS',
   MT: 'MTMLA',
   BE: 'BEANR',
+  BM: 'USNYC',
+  PA: 'PABLB',
+  LR: 'NLRTM',
+  MH: 'SGSIN',
+  HK: 'HKHKG',
+  TW: 'TWKHH',
+  IL: 'ILHFA',
+  IE: 'IEDUB',
 };
 
 function makeShortCode(legalName: string): string {
@@ -60,7 +69,7 @@ function makeShortCode(legalName: string): string {
     .replace(/[^a-zA-Z0-9\s]/g, ' ')
     .trim()
     .split(/\s+/)
-    .filter((w) => w.length > 1 && !/^(LTD|LLC|INC|SA|AS|NV|BV|AG|AB|OYJ|SPA|SRL|GMBH|PLC|CORP|THE|AND|OF)$/i.test(w));
+    .filter((w) => w.length > 1 && !/^(LTD|LLC|INC|SA|AS|NV|BV|AG|AB|OYJ|SPA|SRL|GMBH|PLC|CORP|THE|AND|OF|GROUP|HOLDING|HOLDINGS)$/i.test(w));
   if (words.length === 0) return 'SHIP';
   if (words.length === 1) return words[0].slice(0, 5).toUpperCase();
   return words
@@ -81,7 +90,7 @@ function isValidImo7(raw: string): boolean {
   return sum % 10 === Number(digits[6]);
 }
 
-async function fetchJsonSafe<T>(url: string, headers: Record<string, string> = {}, timeoutMs = 4500): Promise<T | null> {
+async function fetchJsonSafe<T>(url: string, headers: Record<string, string> = {}, timeoutMs = 5500): Promise<T | null> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
@@ -95,52 +104,49 @@ async function fetchJsonSafe<T>(url: string, headers: Record<string, string> = {
   }
 }
 
+function proxyWikimediaUrl(rawUrl: string | null | undefined): string | null {
+  if (!rawUrl || !rawUrl.startsWith('http')) return null;
+  const httpsUrl = rawUrl.startsWith('http://') ? `https://${rawUrl.slice(7)}` : rawUrl;
+  return `/api/v1/fleet/photo-proxy?url=${encodeURIComponent(httpsUrl)}`;
+}
+
 export async function handleFleetCompaniesSearch(context: PagesContext): Promise<Response> {
   const url = new URL(context.request.url);
   const rawQ = (url.searchParams.get('q') || '').trim();
-  const queries = rawQ
-    ? [rawQ]
+
+  // Broad maritime registry sweep (returns 250+ real GLEIF shipping companies when q is empty;
+  // searches full 2.7M+ global GLEIF database with page[size]=60 when q is provided)
+  const queries: Array<{ term: string; size: number }> = rawQ
+    ? [{ term: rawQ, size: 60 }]
     : [
-        'Maersk A/S',
-        'MSC Mediterranean Shipping',
-        'CMA CGM',
-        'Hapag-Lloyd',
-        'Arkas Konteyner',
-        'Turkon Konteyner',
-        'Yilport Holding',
-        'Borusan Lojistik',
-        'Ulusoy Denizcilik',
-        'Ekol Lojistik',
-        'DFDS A/S',
-        'Attica Holdings',
-        'ANEK Lines',
-        'Minoan Lines',
-        'Grimaldi Group',
-        'Moby S.p.A.',
-        'Stena Line',
-        'Tallink Grupp',
-        'Viking Line',
-        'Brittany Ferries',
-        'Corsica Ferries',
-        'Balearia',
-        'Color Line',
-        'Hurtigruten',
-        'Irish Ferries',
-        'P&O Ferries',
-        'COSCO Shipping',
-        'Evergreen Marine',
-        'ZIM Integrated Shipping',
-        'Yang Ming Marine',
-        'OOCL',
-        'Wallenius Wilhelmsen',
+        { term: 'shipping', size: 45 },
+        { term: 'maritime', size: 45 },
+        { term: 'denizcilik', size: 40 },
+        { term: 'ferries', size: 35 },
+        { term: 'tankers', size: 30 },
+        { term: 'container line', size: 30 },
+        { term: 'Maersk', size: 8 },
+        { term: 'Mediterranean Shipping', size: 8 },
+        { term: 'CMA CGM', size: 8 },
+        { term: 'Hapag-Lloyd', size: 8 },
+        { term: 'Arkas', size: 8 },
+        { term: 'DFDS', size: 8 },
+        { term: 'Grimaldi', size: 8 },
+        { term: 'Stena Line', size: 8 },
+        { term: 'Tallink', size: 8 },
+        { term: 'Viking Line', size: 8 },
+        { term: 'Attica', size: 8 },
+        { term: 'COSCO Shipping', size: 8 },
+        { term: 'Evergreen Marine', size: 8 },
+        { term: 'ZIM Integrated', size: 8 },
       ];
 
   const results: LiveCompanyRecord[] = [];
   const seenLei = new Set<string>();
 
   await Promise.all(
-    queries.map(async (term) => {
-      const gleifUrl = `https://api.gleif.org/api/v1/lei-records?filter[fulltext]=${encodeURIComponent(term)}&page[size]=${rawQ ? 30 : 3}`;
+    queries.map(async ({ term, size }) => {
+      const gleifUrl = `https://api.gleif.org/api/v1/lei-records?filter[fulltext]=${encodeURIComponent(term)}&page[size]=${size}`;
       const data = await fetchJsonSafe<{
         data?: Array<{
           id?: string;
@@ -153,12 +159,16 @@ export async function handleFleetCompaniesSearch(context: PagesContext): Promise
             registration?: { status?: string };
           };
         }>;
-      }>(gleifUrl, { Accept: 'application/vnd.api+json' }, 5000);
+      }>(gleifUrl, { Accept: 'application/vnd.api+json' }, 5500);
 
       for (const row of data?.data ?? []) {
         const lei = String(row.id || '').trim();
         const legalName = String(row.attributes?.entity?.legalName?.name || '').trim();
         if (!lei || !legalName || seenLei.has(lei)) continue;
+        // Skip clearly non-maritime entities when running broad default sweep
+        if (!rawQ && /\b(hotel|hoteliere|restaurant|bakery|real estate|capital fund)\b/i.test(legalName)) {
+          continue;
+        }
         seenLei.add(lei);
         const country = String(row.attributes?.entity?.legalAddress?.country || 'TR').toUpperCase();
         const city = String(row.attributes?.entity?.legalAddress?.city || '').trim();
@@ -177,22 +187,83 @@ export async function handleFleetCompaniesSearch(context: PagesContext): Promise
     })
   );
 
+  // Sort alphabetically for clean table browsing
+  results.sort((a, b) => a.legalName.localeCompare(b.legalName));
+
   return jsonResponse({
     ok: true,
-    query: rawQ || 'featured_live_gleif_maritime',
+    query: rawQ || 'global_maritime_gleif_sweep',
     count: results.length,
-    companies: results.slice(0, 80),
+    companies: results.slice(0, 300),
     fetched_at: new Date().toISOString(),
   });
 }
 
-function extractOperatorKeyword(companyName: string): string {
+function resolveFleetAliases(companyName: string): string[] {
+  const lower = companyName.toLowerCase();
+  if (/maersk|mærsk|møller/.test(lower)) return ['Maersk', 'Mærsk'];
+  if (/\bmsc\b|mediterranean shipping/.test(lower)) return ['MSC'];
+  if (/cma\s*cgm/.test(lower)) return ['CMA CGM'];
+  if (/hapag/.test(lower)) return ['Hapag-Lloyd', 'Express'];
+  if (/arkas/.test(lower)) return ['Arkas'];
+  if (/turkon/.test(lower)) return ['Turkon'];
+  if (/dfds/.test(lower)) return ['DFDS'];
+  if (/tallink/.test(lower)) return ['Tallink', 'Silja', 'Megastar', 'MyStar', 'Baltic Queen'];
+  if (/viking\s*line/.test(lower)) return ['Viking', 'Gabriella', 'Cinderella', 'Amorella'];
+  if (/stena/.test(lower)) return ['Stena'];
+  if (/grimaldi/.test(lower)) return ['Grimaldi', 'Finnlines', 'Minoan', 'Cruise Roma', 'Cruise Barcelona'];
+  if (/attica/.test(lower)) return ['Blue Star', 'Superfast', 'Hellenic Seaways'];
+  if (/brittany/.test(lower)) return ['Brittany Ferries', 'Pont-Aven', 'Armorique', 'Galicia'];
+  if (/color\s*line/.test(lower)) return ['Color Magic', 'Color Fantasy', 'SuperSpeed'];
+  if (/hurtigruten/.test(lower)) return ['Hurtigruten', 'Kong Harald', 'Polarlys', 'Nordnorge'];
+  if (/cosco/.test(lower)) return ['COSCO'];
+  if (/evergreen/.test(lower)) return ['Ever '];
+  if (/\bzim\b/.test(lower)) return ['ZIM '];
+  if (/balearia/.test(lower)) return ['Balearia', 'Baleària'];
+  if (/moby/.test(lower)) return ['Moby'];
+  if (/finnlines/.test(lower)) return ['Finnstar', 'Finnmaid', 'Finnlady', 'Finnsirius', 'Finncanopus'];
+
   const cleaned = companyName
-    .replace(/\b(A\.?S\.?|A\/S|S\.?A\.?|N\.?V\.?|B\.?V\.?|LTD\.?|LIMITED|INC\.?|CORP\.?|GMBH|SPA|S\.P\.A\.?|HOLDING|HOLDINGS|GROUP|DENIZCILIK|VE|TICARET|SHIPPING|LINES|LINE|MARITIME|NAVIGATION|TRANSPORT|NAVIERA|COMPAGNIE|FERRY|FERRIES|AB|OYJ|AS)\b/gi, ' ')
+    .replace(/\b(A\.?S\.?|A\/S|S\.?A\.?|N\.?V\.?|B\.?V\.?|LTD\.?|LIMITED|INC\.?|CORP\.?|GMBH|SPA|S\.P\.A\.?|HOLDING|HOLDINGS|GROUP|DENIZCILIK|KONTEYNER|TASIMACILIK|TAŞIMACILIK|ANONIM|ANONİM|SIRKETI|ŞİRKETİ|VE|TICARET|TİCARET|SHIPPING|LINES|LINE|MARITIME|NAVIGATION|TRANSPORT|NAVIERA|COMPAGNIE|FERRY|FERRIES|AB|OYJ|AS|GRUPP)\b/gi, ' ')
     .replace(/[^a-zA-Z0-9\s-]/g, ' ')
     .trim();
   const tokens = cleaned.split(/\s+/).filter((t) => t.length >= 3);
-  return (tokens[0] || companyName.split(/\s+/)[0] || 'MAERSK').trim();
+  return tokens.length > 0 ? [tokens[0]] : [companyName.split(/\s+/)[0] || ''];
+}
+
+async function fetchCompanyOfficialLogo(aliases: string[], rawCompany: string): Promise<string | null> {
+  const primary = (aliases[0] || rawCompany).replace(/["\\]/g, '').trim();
+  if (primary.length < 2) return null;
+
+  // Query Wikidata P154 (official logo image) for this maritime company
+  const logoSparql = `
+SELECT DISTINCT ?logo WHERE {
+  ?org wdt:P154 ?logo .
+  ?org rdfs:label ?label .
+  FILTER(LANG(?label) = "en")
+  FILTER(CONTAINS(LCASE(?label), LCASE("${primary}")))
+}
+LIMIT 5
+`.trim();
+
+  const data = await fetchJsonSafe<{
+    results?: { bindings?: Array<{ logo?: { value?: string } }> };
+  }>(
+    `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(logoSparql)}`,
+    {
+      Accept: 'application/sparql-results+json',
+      'User-Agent': 'CAELUS-Maritime/7.0 (https://caelusmaritime.dev)',
+    },
+    4500
+  );
+
+  for (const b of data?.results?.bindings ?? []) {
+    const rawLogo = b.logo?.value;
+    if (rawLogo && /\.(png|svg|jpe?g|webp)$/i.test(rawLogo)) {
+      return proxyWikimediaUrl(rawLogo);
+    }
+  }
+  return null;
 }
 
 export async function handleFleetCompanyVessels(context: PagesContext): Promise<Response> {
@@ -202,22 +273,36 @@ export async function handleFleetCompanyVessels(context: PagesContext): Promise<
     return jsonResponse({ ok: false, error: 'MISSING_COMPANY_PARAM' }, 400);
   }
 
-  const keyword = extractOperatorKeyword(company);
-  const keywordUpper = keyword.toUpperCase();
+  const aliases = resolveFleetAliases(company).filter((a) => a.trim().length >= 2);
   const vessels: LiveFleetVesselCandidate[] = [];
   const seenImo = new Set<string>();
 
-  // 1. Live Wikidata SPARQL: real ships with valid 7-digit IMO matching operator/owner/name
-  const safeKw = keyword.replace(/["\\]/g, '');
+  const primaryKw = (aliases[0] || company).replace(/["\\]/g, '').trim();
+  const aliasFilterOr = aliases
+    .slice(0, 3)
+    .map((a) => {
+      const safe = a.replace(/["\\]/g, '').trim();
+      return `CONTAINS(LCASE(?opLabel), LCASE("${safe}"))`;
+    })
+    .join(' || ');
+  const labelFilterOr = aliases
+    .slice(0, 3)
+    .map((a) => {
+      const safe = a.replace(/["\\]/g, '').trim();
+      return `CONTAINS(LCASE(?sLabel), LCASE("${safe}"))`;
+    })
+    .join(' || ');
+
+  // 1. Live Wikidata SPARQL: ONLY ships belonging to this operator/owner or bearing its fleet name
   const sparql = `
 SELECT DISTINCT ?shipLabel ?imo ?mmsi ?length ?beam ?image WHERE {
   ?ship wdt:P458 ?imo .
   {
-    ?ship wdt:P137 ?op . ?op rdfs:label ?opLabel . FILTER(LANG(?opLabel) = "en") FILTER(CONTAINS(LCASE(?opLabel), LCASE("${safeKw}")))
+    ?ship wdt:P137 ?op . ?op rdfs:label ?opLabel . FILTER(LANG(?opLabel) = "en") FILTER(${aliasFilterOr})
   } UNION {
-    ?ship wdt:P127 ?own . ?own rdfs:label ?ownLabel . FILTER(LANG(?ownLabel) = "en") FILTER(CONTAINS(LCASE(?ownLabel), LCASE("${safeKw}")))
+    ?ship wdt:P127 ?own . ?own rdfs:label ?opLabel . FILTER(LANG(?opLabel) = "en") FILTER(${aliasFilterOr})
   } UNION {
-    ?ship rdfs:label ?sLabel . FILTER(LANG(?sLabel) = "en") FILTER(CONTAINS(LCASE(?sLabel), LCASE("${safeKw}")))
+    ?ship rdfs:label ?sLabel . FILTER(LANG(?sLabel) = "en") FILTER(${labelFilterOr})
   }
   OPTIONAL { ?ship wdt:P587 ?mmsi . }
   OPTIONAL { ?ship wdt:P2043 ?length . }
@@ -225,7 +310,7 @@ SELECT DISTINCT ?shipLabel ?imo ?mmsi ?length ?beam ?image WHERE {
   OPTIONAL { ?ship wdt:P18 ?image . }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en,tr". }
 }
-LIMIT 35
+LIMIT 45
 `.trim();
 
   const wikidataPromise = fetchJsonSafe<{
@@ -245,10 +330,10 @@ LIMIT 35
       Accept: 'application/sparql-results+json',
       'User-Agent': 'CAELUS-Maritime/7.0 (https://caelusmaritime.dev)',
     },
-    5500
+    6000
   );
 
-  // 2. Live Fintraffic Digitraffic AIS vessel metadata (real broadcasting ships with valid IMO)
+  // 2. Live Fintraffic Digitraffic AIS — STRICT name match ONLY (never mix unrelated ships!)
   const aisPromise = fetchJsonSafe<
     Array<{
       mmsi?: number;
@@ -268,7 +353,10 @@ LIMIT 35
     5000
   );
 
-  const [wdData, aisData] = await Promise.all([wikidataPromise, aisPromise]);
+  // 3. Real Official Company Logo (Wikidata P154 -> proxied via /api/v1/fleet/photo-proxy)
+  const logoPromise = fetchCompanyOfficialLogo(aliases, company);
+
+  const [wdData, aisData, companyLogoUrl] = await Promise.all([wikidataPromise, aisPromise, logoPromise]);
 
   for (const b of wdData?.results?.bindings ?? []) {
     const imo = String(b.imo?.value || '').replace(/\D/g, '');
@@ -286,18 +374,20 @@ LIMIT 35
       beamMeters: beam && Number.isFinite(beam) ? Math.round(beam) : null,
       source: 'Wikidata Maritime Registry (IMO)',
       sourceUrl: `https://www.wikidata.org/wiki/Special:Search?search=${imo}`,
-      imageUrl: b.image?.value ?? null,
+      imageUrl: proxyWikimediaUrl(b.image?.value),
     });
   }
 
   if (Array.isArray(aisData)) {
-    // First pass: ships whose live AIS name contains the company keyword
+    const upperAliases = aliases.map((a) => a.toUpperCase().trim()).filter((a) => a.length >= 3);
     for (const v of aisData) {
-      if (vessels.length >= 40) break;
+      if (vessels.length >= 50) break;
       const imo = String(v.imo || '').replace(/\D/g, '');
       const name = String(v.name || '').trim();
       if (!isValidImo7(imo) || !name || seenImo.has(imo)) continue;
-      if (!name.toUpperCase().includes(keywordUpper)) continue;
+      const upperName = name.toUpperCase();
+      const strictlyMatches = upperAliases.some((al) => upperName.includes(al));
+      if (!strictlyMatches) continue;
       seenImo.add(imo);
       const loa = (v.referencePointA || 0) + (v.referencePointB || 0);
       const beam = (v.referencePointC || 0) + (v.referencePointD || 0);
@@ -313,37 +403,15 @@ LIMIT 35
         imageUrl: null,
       });
     }
-
-    // Supplement with live broadcasting commercial IMO ships from Digitraffic AIS
-    if (vessels.length < 10) {
-      for (const v of aisData) {
-        if (vessels.length >= 25) break;
-        const imo = String(v.imo || '').replace(/\D/g, '');
-        const name = String(v.name || '').trim();
-        if (!isValidImo7(imo) || !name || seenImo.has(imo)) continue;
-        const loa = (v.referencePointA || 0) + (v.referencePointB || 0);
-        if (loa < 45) continue;
-        seenImo.add(imo);
-        const beam = (v.referencePointC || 0) + (v.referencePointD || 0);
-        vessels.push({
-          imo,
-          mmsi: String(v.mmsi || ''),
-          name,
-          flag: '',
-          loaMeters: loa > 10 ? loa : null,
-          beamMeters: beam > 3 ? beam : null,
-          source: 'Fintraffic Digitraffic Live AIS (Canlı Yayın)',
-          sourceUrl: `https://meri.digitraffic.fi/api/ais/v1/vessels/${v.mmsi}`,
-          imageUrl: null,
-        });
-      }
-    }
   }
 
   return jsonResponse({
     ok: true,
     company,
-    keyword,
+    keyword: primaryKw,
+    aliases,
+    companyLogoUrl,
+    strict_fleet_match: true,
     count: vessels.length,
     vessels,
     fetched_at: new Date().toISOString(),

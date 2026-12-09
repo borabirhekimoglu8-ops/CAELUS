@@ -270,6 +270,7 @@ interface CompanyProfileBarProps {
     logoDataUrl?: string | null;
   }) => CompanyProfile;
   onSelectLiveVesselImo?: (imo: string, vesselName: string) => void;
+  onCompanyLogoResolved?: (companyId: string, logoUrl: string) => void;
   onNotify?: (msg: string) => void;
 }
 
@@ -279,6 +280,7 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
   onSelectCompany,
   onCreateCompany,
   onSelectLiveVesselImo,
+  onCompanyLogoResolved,
   onNotify,
 }) => {
   const { tf, t, locale } = useI18n();
@@ -329,7 +331,7 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
     }
   };
 
-  const fetchLiveFleet = async (companyName: string) => {
+  const fetchLiveFleet = async (companyName: string, targetCompanyId?: string) => {
     if (typeof fetch !== 'function' || !companyName.trim()) return;
     setFleetLoading(true);
     try {
@@ -337,9 +339,16 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
         `/api/v1/fleet/companies/vessels?company=${encodeURIComponent(companyName.trim())}`
       );
       if (resp.ok) {
-        const data = (await resp.json()) as { vessels?: LiveFleetVesselItem[] };
+        const data = (await resp.json()) as {
+          vessels?: LiveFleetVesselItem[];
+          companyLogoUrl?: string | null;
+        };
         if (Array.isArray(data.vessels)) {
           setLiveFleetVessels(data.vessels);
+        }
+        const resolvedCid = targetCompanyId ?? activeCompany?.companyId;
+        if (data.companyLogoUrl && resolvedCid) {
+          onCompanyLogoResolved?.(resolvedCid, data.companyLogoUrl);
         }
       }
     } catch {
@@ -409,7 +418,7 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
     );
     if (existing) {
       onSelectCompany(existing.companyId);
-      void fetchLiveFleet(existing.legalName);
+      void fetchLiveFleet(existing.legalName, existing.companyId);
       return;
     }
     const created = onCreateCompany({
@@ -422,7 +431,7 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
       logoDataUrl: null,
     });
     onNotify?.(tf('fleet-company-created-toast', { name: created.legalName }));
-    void fetchLiveFleet(created.legalName);
+    void fetchLiveFleet(created.legalName, created.companyId);
   };
 
   const handleLogoFile = async (file: File | null | undefined) => {
@@ -754,7 +763,7 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
                   {/* Table Body */}
                   <div style={{ flex: 1, overflowY: 'auto' }}>
                     {filteredCompanies.length > 0 ? (
-                      filteredCompanies.slice(0, 80).map((item) => {
+                      filteredCompanies.slice(0, 300).map((item) => {
                         const isSelected = activeCompany?.legalName.toLowerCase() === item.legalName.toLowerCase();
                         return (
                           <button
@@ -869,9 +878,26 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
                         }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                          <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#FFFFFF' }}>
-                            {activeCompany.legalName}
-                          </span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                            {activeCompany.logoDataUrl && (
+                              <img
+                                src={activeCompany.logoDataUrl}
+                                alt={activeCompany.legalName}
+                                style={{
+                                  width: '26px',
+                                  height: '26px',
+                                  objectFit: 'contain',
+                                  background: '#FFFFFF',
+                                  padding: '2px',
+                                  border: '1px solid #334155',
+                                  flexShrink: 0,
+                                }}
+                              />
+                            )}
+                            <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#FFFFFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                              {activeCompany.legalName}
+                            </span>
+                          </div>
                           <span className="caelus-telemetry-num" style={{ fontSize: '10.5px', color: '#38BDF8', flexShrink: 0 }}>
                             {`${filteredVessels.length} ${copy.vesselsUnit}`}
                           </span>

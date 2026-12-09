@@ -698,6 +698,17 @@ function createFleetVaultStore() {
     });
   }
 
+  function updateCompanyLogo(companyId: string, logoDataUrl: string): void {
+    const normId = normalizeCompanyId(companyId);
+    const updated = state.companies.map((c) =>
+      c.companyId === normId ? { ...c, logoDataUrl } : c
+    );
+    setState({
+      ...state,
+      companies: updated,
+    });
+  }
+
   async function sealVesselToVault(input: {
     company: CompanyProfile;
     imo: string;
@@ -979,6 +990,7 @@ function createFleetVaultStore() {
     syncFromCarbonDaemon,
     createCompanyProfile,
     setActiveCompany,
+    updateCompanyLogo,
     sealVesselToVault,
     getCachedGlbBytes,
     getSealedRecordByImo,

@@ -901,6 +901,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             activeCompany={activeCompany}
             onSelectCompany={(id) => fleetVaultStore.setActiveCompany(id)}
             onCreateCompany={(inp) => fleetVaultStore.createCompanyProfile(inp)}
+            onCompanyLogoResolved={(cid, logoUrl) => fleetVaultStore.updateCompanyLogo(cid, logoUrl)}
             onSelectLiveVesselImo={(imo) => {
               setImoSearchQuery(imo);
               setImoInput(imo);
