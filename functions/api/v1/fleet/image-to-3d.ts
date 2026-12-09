@@ -14,6 +14,15 @@ import { validatePhotoProxyTargetUrl } from './photo-proxy';
 const TRELLIS_HF_SPACE_ORIGIN = 'https://trellis-community-trellis.hf.space';
 const CAELUS_UA = 'CAELUS-Maritime/7.0 (https://caelusmaritime.dev)';
 
+function uint8ToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
 function hasGlbMagicHeader(buf: Uint8Array): boolean {
   return buf.byteLength > 64 && buf[0] === 0x67 && buf[1] === 0x6c && buf[2] === 0x54 && buf[3] === 0x46;
 }
@@ -132,6 +141,84 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       }
     } catch {
       clearTimeout(timer);
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // Tier 1.5: fal.ai Dedicated GPU Microsoft TRELLIS (`env.FAL_KEY`)
+  // -------------------------------------------------------------------------
+  const falKey = (context.env?.FAL_KEY || '').trim();
+  if (falKey) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 55000);
+    try {
+      const dataUri = `data:${img.contentType};base64,${uint8ToBase64(img.bytes)}`;
+      const falRes = await fetch('https://fal.run/fal-ai/trellis', {
+        method: 'POST',
+        headers: {
+          Authorization: `Key ${falKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          image_url: dataUri,
+          ss_guidance_strength: 7.5,
+          ss_sampling_steps: 12,
+          slat_guidance_strength: 3,
+          slat_sampling_steps: 12,
+          mesh_simplify: 0.95,
+          texture_size: 1024,
+        }),
+        signal: ctrl.signal,
+      });
+      clearTimeout(timer);
+      if (falRes.ok) {
+        const falJson = (await falRes.json()) as {
+          model_mesh?: { url?: string };
+        };
+        const glbUrl = falJson.model_mesh?.url;
+        if (glbUrl && glbUrl.startsWith('https://')) {
+          const dlRes = await fetch(glbUrl);
+          if (dlRes.ok) {
+            const glbBytes = new Uint8Array(await dlRes.arrayBuffer());
+            if (hasGlbMagicHeader(glbBytes)) {
+              return new Response(glbBytes, {
+                status: 200,
+                headers: {
+                  'Content-Type': 'model/gltf-binary',
+                  'Content-Length': String(glbBytes.byteLength),
+                  'Cache-Control': 'public, max-age=86400',
+                  'Cross-Origin-Resource-Policy': 'same-origin',
+                  'X-Caelus-3D-Engine': 'fal-ai-microsoft-trellis',
+                  'X-Caelus-3D-License': 'MIT',
+                },
+              });
+            }
+          }
+        }
+      } else {
+        const errText = await falRes.text().catch(() => '');
+        return jsonResponse(
+          {
+            ok: false,
+            fallback: true,
+            reason: 'FAL_TRELLIS_HTTP_ERROR',
+            upstream_status: falRes.status,
+            detail: errText.slice(0, 220),
+          },
+          502
+        );
+      }
+    } catch (err) {
+      clearTimeout(timer);
+      return jsonResponse(
+        {
+          ok: false,
+          fallback: true,
+          reason: 'FAL_TRELLIS_TIMEOUT',
+          detail: err instanceof Error ? err.message : String(err),
+        },
+        504
+      );
     }
   }
 

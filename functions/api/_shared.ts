@@ -14,6 +14,7 @@ export interface PagesEnv {
   MARINETRAFFIC_API_KEY?: string;
   VESSELFINDER_API_KEY?: string;
   TRELLIS2_SIDECAR_URL?: string;
+  FAL_KEY?: string;
   HF_TOKEN?: string;
   TRIPO3D_API_KEY?: string;
   MESHY_API_KEY?: string;
