@@ -862,17 +862,21 @@ LIMIT 60
   }
 
   // 3. 2026 Active VesselFinder-verified Regional Aegean/Marmara IMO Fleet Registry
-  const lowerComp = company.toLowerCase();
+  const lowerComp = company
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ı/g, 'i')
+    .toLowerCase();
   const regKey =
-    /(^|\W)(ido|i̇do|istanbul deniz otob)/i.test(lowerComp) ? 'ido'
+    /(^|\W)(ido|istanbul deniz otob)/i.test(lowerComp) ? 'ido'
     : /dodekanisos/.test(lowerComp) ? 'dodekanisos'
-    : /yeşil marmaris|yesil marmaris/.test(lowerComp) ? 'yesilmarmaris'
+    : /yesil marmaris/.test(lowerComp) ? 'yesilmarmaris'
     : /\bbudo\b|bursa deniz/.test(lowerComp) ? 'budo'
     : /turyol/.test(lowerComp) ? 'turyol'
-    : /gestaş|gestas/.test(lowerComp) ? 'gestas'
-    : /izdeniz|i̇zdeniz/.test(lowerComp) ? 'izdeniz'
-    : /şehir hatları|sehir hatlari/.test(lowerComp) ? 'sehirhatlari'
-    : /ertürk|erturk/.test(lowerComp) ? 'erturk'
+    : /gestas/.test(lowerComp) ? 'gestas'
+    : /izdeniz|izmir deniz/.test(lowerComp) ? 'izdeniz'
+    : /sehir hatlari/.test(lowerComp) ? 'sehirhatlari'
+    : /erturk/.test(lowerComp) ? 'erturk'
     : /seajet/.test(lowerComp) ? 'seajets'
     : /blue star/.test(lowerComp) ? 'bluestar'
     : /hellenic seaways/.test(lowerComp) ? 'hellenic'
