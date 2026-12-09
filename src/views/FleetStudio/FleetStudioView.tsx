@@ -792,6 +792,11 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             activeCompany={activeCompany}
             onSelectCompany={(id) => fleetVaultStore.setActiveCompany(id)}
             onCreateCompany={(inp) => fleetVaultStore.createCompanyProfile(inp)}
+            onSelectLiveVesselImo={(imo) => {
+              setImoSearchQuery(imo);
+              setImoInput(imo);
+              void handleHarvestAndForgeImo(imo);
+            }}
             onNotify={onNotifySuccess}
           />
 

@@ -1,9 +1,103 @@
-import React, { useRef, useState } from 'react';
-import { Building2, Plus, Upload, Check, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Building2, Plus, Upload, Check, X, Search, Ship, RefreshCw } from 'lucide-react';
 import type { CompanyProfile } from '../../contracts/fleetStudioIpc';
 import { VERIFIED_MARITIME_PORTS } from '../../data/portsRegistry';
 import { sha256HexSync } from '../../core/provenance';
 import { useI18n } from '../../i18n';
+
+interface LiveGleifCompanyItem {
+  lei: string;
+  legalName: string;
+  shortCode: string;
+  country: string;
+  city: string;
+  homePortUnLocode: string;
+  status: string;
+  source: string;
+  sourceUrl: string;
+}
+
+interface LiveFleetVesselItem {
+  imo: string;
+  mmsi: string;
+  name: string;
+  flag: string;
+  loaMeters: number | null;
+  beamMeters: number | null;
+  source: string;
+  sourceUrl: string;
+  imageUrl: string | null;
+}
+
+const LIVE_PICKER_COPY: Record<
+  'tr' | 'en' | 'el' | 'fr',
+  {
+    gleifTitle: string;
+    searchPlaceholder: string;
+    searchBtn: string;
+    searching: string;
+    selectCompanyBtn: string;
+    liveFleetTitle: string;
+    scanFleetBtn: string;
+    scanningFleet: string;
+    pickVesselBtn: string;
+    noCompanies: string;
+    noVessels: string;
+  }
+> = {
+  tr: {
+    gleifTitle: 'CANLI RESMİ DENİZCİLİK ŞİRKETLERİ (GLEIF LEI)',
+    searchPlaceholder: 'Şirket ara (Maersk, Arkas, DFDS, Grimaldi, Stena, Tallink...)',
+    searchBtn: 'GLEIF Ara',
+    searching: 'Taranıyor...',
+    selectCompanyBtn: 'Seç',
+    liveFleetTitle: 'GERÇEK FİLO GEMİLERİ (WİKİDATA IMO + CANLI AIS)',
+    scanFleetBtn: 'Filoyu Tara',
+    scanningFleet: 'Filo taranıyor...',
+    pickVesselBtn: 'Seç & 3B Üret',
+    noCompanies: 'Resmi GLEIF kaydı bulunamadı.',
+    noVessels: 'Bu şirket için canlı IMO gemisi bulunamadı.',
+  },
+  en: {
+    gleifTitle: 'LIVE OFFICIAL MARITIME COMPANIES (GLEIF LEI)',
+    searchPlaceholder: 'Search operator (Maersk, Arkas, DFDS, Grimaldi, Stena, Tallink...)',
+    searchBtn: 'Search GLEIF',
+    searching: 'Searching...',
+    selectCompanyBtn: 'Select',
+    liveFleetTitle: 'REAL FLEET VESSELS (WIKIDATA IMO + LIVE AIS)',
+    scanFleetBtn: 'Scan Fleet',
+    scanningFleet: 'Scanning fleet...',
+    pickVesselBtn: 'Pick & Forge 3D',
+    noCompanies: 'No official GLEIF records found.',
+    noVessels: 'No live IMO vessels found for this company.',
+  },
+  el: {
+    gleifTitle: 'ΖΩΝΤΑΝΕΣ ΕΠΙΣΗΜΕΣ ΝΑΥΤΙΛΙΑΚΕΣ ΕΤΑΙΡΕΙΕΣ (GLEIF LEI)',
+    searchPlaceholder: 'Αναζήτηση εταιρείας (Maersk, Attica, DFDS, Grimaldi, Stena...)',
+    searchBtn: 'Αναζήτηση GLEIF',
+    searching: 'Αναζήτηση...',
+    selectCompanyBtn: 'Επιλογή',
+    liveFleetTitle: 'ΠΡΑΓΜΑΤΙΚΑ ΠΛΟΙΑ ΣΤΟΛΟΥ (WIKIDATA IMO + LIVE AIS)',
+    scanFleetBtn: 'Σάρωση Στόλου',
+    scanningFleet: 'Σάρωση στόλου...',
+    pickVesselBtn: 'Επιλογή & 3D',
+    noCompanies: 'Δεν βρέθηκαν εγγραφές GLEIF.',
+    noVessels: 'Δεν βρέθηκαν ζωντανά πλοία IMO.',
+  },
+  fr: {
+    gleifTitle: 'COMPAGNIES MARITIMES OFFICIELLES EN DIRECT (GLEIF LEI)',
+    searchPlaceholder: 'Rechercher un armateur (Maersk, CMA, DFDS, Grimaldi, Stena...)',
+    searchBtn: 'Chercher GLEIF',
+    searching: 'Recherche...',
+    selectCompanyBtn: 'Choisir',
+    liveFleetTitle: 'NAVIRES RÉELS DE LA FLOTTE (WIKIDATA IMO + AIS)',
+    scanFleetBtn: 'Scanner la flotte',
+    scanningFleet: 'Scan en cours...',
+    pickVesselBtn: 'Choisir & 3D',
+    noCompanies: 'Aucun enregistrement GLEIF trouvé.',
+    noVessels: 'Aucun navire IMO en direct trouvé.',
+  },
+};
 
 interface CompanyProfileBarProps {
   companies: readonly CompanyProfile[];
@@ -18,6 +112,7 @@ interface CompanyProfileBarProps {
     logoAssetSha256?: string | null;
     logoDataUrl?: string | null;
   }) => CompanyProfile;
+  onSelectLiveVesselImo?: (imo: string, vesselName: string) => void;
   onNotify?: (msg: string) => void;
 }
 
@@ -30,10 +125,97 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
   activeCompany,
   onSelectCompany,
   onCreateCompany,
+  onSelectLiveVesselImo,
   onNotify,
 }) => {
-  const { tf , t } = useI18n();
+  const { tf, t, locale } = useI18n();
+  const pickerLocale: 'tr' | 'en' | 'el' | 'fr' =
+    locale.startsWith('en') ? 'en' : locale.startsWith('el') ? 'el' : locale.startsWith('fr') ? 'fr' : 'tr';
+  const copy = LIVE_PICKER_COPY[pickerLocale];
   const [creating, setCreating] = useState<boolean>(companies.length === 0);
+  const [gleifQuery, setGleifQuery] = useState<string>('');
+  const [gleifLoading, setGleifLoading] = useState<boolean>(false);
+  const [gleifCompanies, setGleifCompanies] = useState<LiveGleifCompanyItem[]>([]);
+  const [fleetLoading, setFleetLoading] = useState<boolean>(false);
+  const [liveFleetVessels, setLiveFleetVessels] = useState<LiveFleetVesselItem[]>([]);
+
+  const fetchLiveCompanies = async (q: string) => {
+    if (typeof fetch !== 'function') return;
+    setGleifLoading(true);
+    try {
+      const resp = await fetch(`/api/v1/fleet/companies/search?q=${encodeURIComponent(q.trim())}`);
+      if (resp.ok) {
+        const data = (await resp.json()) as { companies?: LiveGleifCompanyItem[] };
+        if (Array.isArray(data.companies)) {
+          setGleifCompanies(data.companies);
+        }
+      }
+    } catch {
+      // Ignore offline network errors cleanly
+    } finally {
+      setGleifLoading(false);
+    }
+  };
+
+  const fetchLiveFleet = async (companyName: string) => {
+    if (typeof fetch !== 'function' || !companyName.trim()) return;
+    setFleetLoading(true);
+    try {
+      const resp = await fetch(
+        `/api/v1/fleet/companies/vessels?company=${encodeURIComponent(companyName.trim())}`
+      );
+      if (resp.ok) {
+        const data = (await resp.json()) as { vessels?: LiveFleetVesselItem[] };
+        if (Array.isArray(data.vessels)) {
+          setLiveFleetVessels(data.vessels);
+        }
+      }
+    } catch {
+      // Ignore offline network errors cleanly
+    } finally {
+      setFleetLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const host = window.location?.hostname ?? '';
+    if (host && host !== 'localhost' && host !== '127.0.0.1') {
+      void fetchLiveCompanies('');
+    }
+  }, []);
+
+  useEffect(() => {
+    if (activeCompany?.legalName) {
+      void fetchLiveFleet(activeCompany.legalName);
+    } else {
+      setLiveFleetVessels([]);
+    }
+  }, [activeCompany?.legalName]);
+
+  const handleSelectGleifCompany = (item: LiveGleifCompanyItem) => {
+    const existing = companies.find(
+      (c) => c.legalName.toLowerCase() === item.legalName.toLowerCase()
+    );
+    if (existing) {
+      onSelectCompany(existing.companyId);
+      setCreating(false);
+      void fetchLiveFleet(existing.legalName);
+      return;
+    }
+    const created = onCreateCompany({
+      legalName: item.legalName,
+      shortCode: item.shortCode,
+      brandColorHex: '#0F172A',
+      accentColorHex: '#0284C7',
+      homePortUnLocode: item.homePortUnLocode,
+      logoAssetSha256: null,
+      logoDataUrl: null,
+    });
+    setCreating(false);
+    onNotify?.(tf('fleet-company-created-toast', { name: created.legalName }));
+    void fetchLiveFleet(created.legalName);
+  };
   const [legalName, setLegalName] = useState<string>('');
   const [shortCode, setShortCode] = useState<string>('');
   const [homePortUnLocode, setHomePortUnLocode] = useState<string>(
@@ -186,6 +368,201 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
           </span>
         )}
       </div>
+
+      {/* Live GLEIF Official Maritime Company Picker */}
+      <div
+        data-testid="fleet-gleif-company-picker"
+        style={{
+          border: '1px solid #222222',
+          background: '#05080F',
+          padding: '8px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '6px',
+        }}
+      >
+        <span className="caelus-label-xs">{copy.gleifTitle}</span>
+        <div style={{ display: 'flex', gap: '6px' }}>
+          <input
+            type="text"
+            data-testid="fleet-gleif-search-input"
+            className="caelus-input"
+            value={gleifQuery}
+            onChange={(e) => setGleifQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                void fetchLiveCompanies(gleifQuery);
+              }
+            }}
+            placeholder={copy.searchPlaceholder}
+            style={{ flex: 1, fontSize: '11.5px', height: '30px', borderRadius: '0px' }}
+          />
+          <button
+            type="button"
+            data-testid="fleet-gleif-search-btn"
+            className="caelus-btn-primary"
+            disabled={gleifLoading}
+            onClick={() => void fetchLiveCompanies(gleifQuery)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px',
+              padding: '0 10px',
+              height: '30px',
+              fontSize: '11px',
+              borderRadius: '0px',
+            }}
+          >
+            <Search size={11} />
+            <span>{gleifLoading ? copy.searching : copy.searchBtn}</span>
+          </button>
+        </div>
+
+        {gleifCompanies.length > 0 && (
+          <div
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '4px',
+              maxHeight: '140px',
+              overflowY: 'auto',
+            }}
+          >
+            {gleifCompanies.slice(0, 8).map((item) => (
+              <div
+                key={item.lei}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '6px',
+                  padding: '5px 7px',
+                  border: '1px solid #1E293B',
+                  background: '#0A101D',
+                  fontSize: '11px',
+                }}
+              >
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontWeight: 700, color: '#FFFFFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {item.legalName}
+                  </div>
+                  <div className="caelus-telemetry-num" style={{ fontSize: '10px', color: '#94A3B8' }}>
+                    {`${item.country} · ${item.homePortUnLocode} · LEI ${item.lei.slice(0, 12)}…`}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="caelus-btn-ghost"
+                  onClick={() => handleSelectGleifCompany(item)}
+                  style={{
+                    padding: '3px 8px',
+                    fontSize: '10.5px',
+                    borderRadius: '0px',
+                    border: '1px solid #334155',
+                    flexShrink: 0,
+                  }}
+                >
+                  {copy.selectCompanyBtn}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Live Real Fleet Vessels for Selected Company */}
+      {activeCompany && (
+        <div
+          data-testid="fleet-live-company-vessels"
+          style={{
+            border: '1px solid #222222',
+            background: '#05080F',
+            padding: '8px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '5px' }}>
+              <Ship size={12} color="var(--caelus-accent-cyan)" />
+              <span className="caelus-label-xs">{copy.liveFleetTitle}</span>
+            </div>
+            <button
+              type="button"
+              className="caelus-btn-ghost"
+              disabled={fleetLoading}
+              onClick={() => void fetchLiveFleet(activeCompany.legalName)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                padding: '2px 7px',
+                fontSize: '10.5px',
+                borderRadius: '0px',
+              }}
+            >
+              <RefreshCw size={10} />
+              <span>{fleetLoading ? copy.scanningFleet : copy.scanFleetBtn}</span>
+            </button>
+          </div>
+
+          {liveFleetVessels.length > 0 ? (
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '4px',
+                maxHeight: '150px',
+                overflowY: 'auto',
+              }}
+            >
+              {liveFleetVessels.slice(0, 10).map((v) => (
+                <div
+                  key={v.imo}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '6px',
+                    padding: '5px 7px',
+                    border: '1px solid #1E293B',
+                    background: '#0A101D',
+                    fontSize: '11px',
+                  }}
+                >
+                  <div style={{ minWidth: 0, flex: 1 }}>
+                    <div style={{ fontWeight: 700, color: '#FFFFFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {v.name}
+                    </div>
+                    <div className="caelus-telemetry-num" style={{ fontSize: '10px', color: '#94A3B8' }}>
+                      {`IMO ${v.imo}${v.mmsi ? ` · MMSI ${v.mmsi}` : ''}${v.loaMeters ? ` · ${v.loaMeters}m` : ''}`}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="caelus-btn-primary"
+                    onClick={() => onSelectLiveVesselImo?.(v.imo, v.name)}
+                    style={{
+                      padding: '3px 8px',
+                      fontSize: '10.5px',
+                      borderRadius: '0px',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {copy.pickVesselBtn}
+                  </button>
+                </div>
+              ))}
+            </div>
+          ) : (
+            !fleetLoading && (
+              <div style={{ fontSize: '11px', color: '#94A3B8' }}>{copy.noVessels}</div>
+            )
+          )}
+        </div>
+      )}
 
       {/* Inline Company Profile Creator */}
       {creating && (

@@ -17,6 +17,7 @@ import * as v1Snapshot from '../../functions/api/v1/snapshot';
 import * as v1TrafficLive from '../../functions/api/v1/traffic/live';
 import * as v1TrafficStraits from '../../functions/api/v1/traffic/straits';
 import * as v1VaultCryptoStatus from '../../functions/api/v1/vault/crypto-status';
+import * as v1FleetCompanies from '../../functions/api/v1/fleet/companies';
 import * as v1ImoHarvest from '../../functions/api/v1/fleet/imo/[imo]/harvest-and-forge';
 import * as v1PhotoProxy from '../../functions/api/v1/fleet/photo-proxy';
 import * as v1Regulations from '../../functions/api/v1/regulations/country';
@@ -322,6 +323,20 @@ async function routeApiRequest(
   if (pathname === '/api/v1/regulations/country') {
     if (method === 'GET' || method === 'HEAD') {
       return finishMethodResponse(method, await v1Regulations.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/fleet/companies/search') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1FleetCompanies.handleFleetCompaniesSearch(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/fleet/companies/vessels') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1FleetCompanies.handleFleetCompanyVessels(ctx));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
