@@ -157,6 +157,10 @@ async function routeApiRequest(
           online_api_configured: false,
           max_steps_cap: 8,
           max_tokens_cap: 4096,
+          tiers: {
+            fast_local: { provider: 'cloudflare_edge', model: 'caelus-edge-fast-slm', latency_ms: 2, role: 'fast_local' },
+            reasoning: { provider: 'cloudflare_edge', model: 'caelus-neuro-symbolic-v6', latency_ms: 4, role: 'reasoning' },
+          },
           timestamp_utc: new Date().toISOString(),
         })
       );
@@ -178,6 +182,7 @@ async function routeApiRequest(
           sha256_cache_misses: 0,
           sha256_cache_hit_rate_pct: 0,
           max_steps_cap: 8,
+          model_tiers: { fast_local_calls: 0, reasoning_calls: 0 },
           timestamp_utc: new Date().toISOString(),
         })
       );

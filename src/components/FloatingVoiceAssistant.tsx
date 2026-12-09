@@ -933,8 +933,8 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
           }}
         >
           <div data-testid="caelus-core-brain-status" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', color: '#7DD3FC' }}>
-            <span>{`FAST: ${brainStatus?.tiers.fast_local.model ?? 'caelus-local-slm'} (${brainStatus?.tiers.fast_local.latency_ms ?? 1}ms)`}</span>
-            <span>{`REASON: ${brainStatus?.tiers.reasoning.model ?? 'caelus-neuro-symbolic'} (${brainStatus?.tiers.reasoning.latency_ms ?? 2}ms)`}</span>
+            <span>{`FAST: ${brainStatus?.tiers?.fast_local?.model ?? 'caelus-local-slm'} (${brainStatus?.tiers?.fast_local?.latency_ms ?? 1}ms)`}</span>
+            <span>{`REASON: ${brainStatus?.tiers?.reasoning?.model ?? 'caelus-neuro-symbolic'} (${brainStatus?.tiers?.reasoning?.latency_ms ?? 2}ms)`}</span>
           </div>
 
           <div data-testid="caelus-core-metrics-bar" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', color: '#CBD5E1' }}>
