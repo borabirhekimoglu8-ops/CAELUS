@@ -177,7 +177,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
           ss_sampling_steps: 24,
           slat_guidance_strength: 3,
           slat_sampling_steps: 24,
-          mesh_simplify: 0.88,
+          mesh_simplify: 0.9,
           texture_size: 2048,
         }),
         signal: ctrl.signal,
