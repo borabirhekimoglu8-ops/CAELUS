@@ -8,6 +8,7 @@ import * as slmTranslate from '../../functions/api/slm-translate';
 import * as basemapPmtiles from '../../functions/api/tiles/basemap.pmtiles';
 import * as v1Agencies from '../../functions/api/v1/agencies';
 import * as v1CoreAgents from '../../functions/api/v1/core/agents';
+import { handleV7CoreEdgeRoute } from '../../functions/api/v1/core/v7_edge';
 import * as v1FeedsStatus from '../../functions/api/v1/feeds/status';
 import * as v1Invariants from '../../functions/api/v1/invariants';
 import * as v1SecuritySbom from '../../functions/api/v1/security/sbom';
@@ -131,6 +132,13 @@ async function routeApiRequest(
       return finishMethodResponse(method, await v1Snapshot.onRequestGet(ctx));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname.startsWith('/api/v1/core/v7/')) {
+    const v7Resp = await handleV7CoreEdgeRoute(request, pathname);
+    if (v7Resp) {
+      return finishMethodResponse(method, v7Resp);
+    }
   }
 
   if (pathname === '/api/v1/core/agents') {

@@ -621,6 +621,30 @@ export interface V7ApiResult<T> {
   error: string | null;
 }
 
+/**
+ * Resolves the active v7 Living Mind API origin:
+ * - On production HTTPS domains (e.g. `https://app.caelusmaritime.dev`), uses same-origin
+ *   Cloudflare Edge `/api/v1/core/v7/*` so the Living Mind Observatory runs live without
+ *   mixed-content / localhost errors.
+ * - On `localhost` / `127.0.0.1` / `jsdom` tests, connects directly to local `caelus_daemon` (`127.0.0.1:8787`).
+ */
+export function resolveV7ApiOrigin(): string {
+  if (typeof window !== 'undefined' && window.location) {
+    const host = window.location.hostname;
+    const proto = window.location.protocol;
+    const isLocal =
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === '::1' ||
+      host === '' ||
+      host.endsWith('.local');
+    if (!isLocal && (proto === 'https:' || proto === 'http:')) {
+      return '';
+    }
+  }
+  return CAELUS_DAEMON_ORIGIN;
+}
+
 async function v7Request<T>(
   path: string,
   init?: RequestInit & { timeoutMs?: number }
@@ -631,8 +655,9 @@ async function v7Request<T>(
   const timeoutMs = init?.timeoutMs ?? 6000;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  const origin = resolveV7ApiOrigin();
   try {
-    const resp = await fetch(`${CAELUS_DAEMON_ORIGIN}${path}`, {
+    const resp = await fetch(`${origin}${path}`, {
       ...init,
       headers: {
         ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
@@ -806,7 +831,7 @@ export function subscribeV7CognitiveStream(
   }
 
   onStatusChange?.('connecting');
-  const url = `${CAELUS_DAEMON_ORIGIN}/api/v1/core/v7/stream`;
+  const url = `${resolveV7ApiOrigin()}/api/v1/core/v7/stream`;
   const es = new EventSource(url);
 
   const handlePayload = (raw: string) => {
