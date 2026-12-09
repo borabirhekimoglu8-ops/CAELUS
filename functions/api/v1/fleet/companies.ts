@@ -232,35 +232,45 @@ function resolveFleetAliases(companyName: string): string[] {
 }
 
 async function fetchCompanyOfficialLogo(aliases: string[], rawCompany: string): Promise<string | null> {
-  const primary = (aliases[0] || rawCompany).replace(/["\\]/g, '').trim();
-  if (primary.length < 2) return null;
+  const candidates = [rawCompany, ...aliases]
+    .map((s) => s.trim())
+    .filter((s) => s.length >= 2);
+  const seen = new Set<string>();
+  const uniqueTerms = candidates.filter((t) => {
+    const k = t.toLowerCase();
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
 
-  // Query Wikidata P154 (official logo image) for this maritime company
-  const logoSparql = `
-SELECT DISTINCT ?logo WHERE {
-  ?org wdt:P154 ?logo .
-  ?org rdfs:label ?label .
-  FILTER(LANG(?label) = "en")
-  FILTER(CONTAINS(LCASE(?label), LCASE("${primary}")))
-}
-LIMIT 5
-`.trim();
+  for (const term of uniqueTerms.slice(0, 3)) {
+    const searchUrl = `https://www.wikidata.org/w/api.php?action=wbsearchentities&search=${encodeURIComponent(term)}&language=en&format=json&limit=5`;
+    const sr = await fetchJsonSafe<{
+      search?: Array<{ id?: string; description?: string }>;
+    }>(searchUrl, { 'User-Agent': 'CAELUS-Maritime/7.0 (https://caelusmaritime.dev)' }, 3500);
+    const ids = (sr?.search ?? [])
+      .map((item) => item.id)
+      .filter((id): id is string => Boolean(id));
+    if (ids.length === 0) continue;
 
-  const data = await fetchJsonSafe<{
-    results?: { bindings?: Array<{ logo?: { value?: string } }> };
-  }>(
-    `https://query.wikidata.org/sparql?format=json&query=${encodeURIComponent(logoSparql)}`,
-    {
-      Accept: 'application/sparql-results+json',
-      'User-Agent': 'CAELUS-Maritime/7.0 (https://caelusmaritime.dev)',
-    },
-    4500
-  );
+    const entUrl = `https://www.wikidata.org/w/api.php?action=wbgetentities&ids=${ids.join('|')}&props=claims&format=json`;
+    const er = await fetchJsonSafe<{
+      entities?: Record<
+        string,
+        {
+          claims?: {
+            P154?: Array<{ mainsnak?: { datavalue?: { value?: string } } }>;
+          };
+        }
+      >;
+    }>(entUrl, { 'User-Agent': 'CAELUS-Maritime/7.0 (https://caelusmaritime.dev)' }, 3500);
 
-  for (const b of data?.results?.bindings ?? []) {
-    const rawLogo = b.logo?.value;
-    if (rawLogo && /\.(png|svg|jpe?g|webp)$/i.test(rawLogo)) {
-      return proxyWikimediaUrl(rawLogo);
+    for (const id of ids) {
+      const logoFile = er?.entities?.[id]?.claims?.P154?.[0]?.mainsnak?.datavalue?.value;
+      if (logoFile && typeof logoFile === 'string') {
+        const directUrl = `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(logoFile)}?width=256`;
+        return proxyWikimediaUrl(directUrl);
+      }
     }
   }
   return null;
