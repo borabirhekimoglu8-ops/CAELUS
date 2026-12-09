@@ -140,14 +140,14 @@ export function inferHullArchetype12(
   vesselName: string
 ): EdgeHullArchetype {
   const s = `${classLabel || ''} ${vesselName}`.toUpperCase();
-  if (/(CATAMARAN|HIGH SPEED|HIGH-SPEED|HSC|HYDROFOIL)/.test(s)) return 'hsc_catamaran';
-  if (/(CONTAINER|FEEDER|BOXSHIP)/.test(s)) return 'container_ship';
+  if (/(CATAMARAN|HIGH SPEED|HIGH-SPEED|HSC|HYDROFOIL|FAST FERRY|JET\b|SEAJET|HIGHSPEED)/.test(s)) return 'hsc_catamaran';
+  if (/(CONTAINER|FEEDER|BOXSHIP|\bMSC\b|MAERSK|MÆRSK|CMA CGM|HAPAG|COSCO|EVER |ZIM |ARKAS|TURKON)/.test(s)) return 'container_ship';
   if (/(LNG|LPG|LIQUEFIED|GAS CARRIER)/.test(s)) return 'lng_lpg_carrier';
   if (/(BULK CARRIER|BULKER|ORE CARRIER)/.test(s)) return 'bulk_carrier';
   if (/(VEHICLE CARRIER|CAR CARRIER|PCTC|RO-RO CARGO)/.test(s)) return 'roro_carrier';
-  if (/(RO-PAX|ROPAX|FERRY|CAR FERRY)/.test(s)) return 'ropax_ferry';
-  if (/(CRUISE|OCEAN LINER|PASSENGER SHIP)/.test(s)) return 'monohull_pax';
-  if (/(TANKER|VLCC|SUEZMAX|AFRAMAX)/.test(s)) return 'cargo_tanker';
+  if (/(RO-PAX|ROPAX|FERRY|CRUISEFERRY|ROLL-ON|RO-RO|SEAWAYS|STENA|VIKING|TALLINK|SILJA|MEGASTAR|MYSTAR|FINNSTAR|FINNMAID|FINNLADY|BLUE STAR|SUPERFAST|JUTLANDICA|GABRIELLA|FLANDRES|BALTIC QUEEN|ISABELLE|ROMANTIKA|AMORELLA|GRACE|GLORY|COLOR MAGIC|COLOR FANTASY|PONT-AVEN|ARMORIQUE|MOBY|GRIMALDI|MINOAN|ANEK|BRITTANY|BALEARIA|HURTIGRUTEN)/.test(s)) return 'ropax_ferry';
+  if (/(CRUISE|OCEAN LINER|PASSENGER SHIP|PASSENGER VESSEL)/.test(s)) return 'monohull_pax';
+  if (/(TANKER|VLCC|SUEZMAX|AFRAMAX|CHEMICAL|PRODUCT CARRIER|CRUDE OIL)/.test(s)) return 'cargo_tanker';
   if (/(OFFSHORE|PLATFORM SUPPLY|AHTS|CABLE LAYER)/.test(s)) return 'offshore_supply';
   if (/(TUG|PILOT|ICEBREAKER)/.test(s)) return 'tug_pilot';
   if (/(PATROL|COAST GUARD|CUTTER)/.test(s)) return 'coast_guard_patrol';
@@ -165,7 +165,7 @@ export function inferHullArchetype12(
     if (shipTypeCode === 84) return 'lng_lpg_carrier';
     if (shipTypeCode >= 80 && shipTypeCode <= 89) return 'cargo_tanker';
   }
-  return 'cargo_tanker';
+  return 'ropax_ferry';
 }
 
 function defaultDimsMm(arch: EdgeHullArchetype): {
