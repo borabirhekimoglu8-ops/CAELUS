@@ -482,10 +482,11 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
     { id: 'plans', label: copy.tabPlans },
   ];
 
+  const isLiveConnected = sseState === 'connected' || (!daemonOffline && Boolean(statusReport?.ok));
   const sseBadgeColor =
-    sseState === 'connected' ? '#10B981' : sseState === 'connecting' ? '#F59E0B' : '#EF4444';
+    isLiveConnected ? '#10B981' : sseState === 'connecting' ? '#F59E0B' : '#EF4444';
   const sseBadgeText =
-    sseState === 'connected'
+    isLiveConnected
       ? copy.sseConnected
       : sseState === 'connecting'
         ? copy.sseConnecting
