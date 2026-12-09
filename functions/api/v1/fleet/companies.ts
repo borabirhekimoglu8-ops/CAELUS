@@ -189,57 +189,46 @@ LIMIT 180
 export async function handleFleetCompaniesSearch(context: PagesContext): Promise<Response> {
   const url = new URL(context.request.url);
   const rawQ = (url.searchParams.get('q') || '').trim();
+  const page = Math.max(1, Math.min(20, Number(url.searchParams.get('page') || 1) || 1));
 
-  // Broad maritime GLEIF sweep (400+ companies) + Wikidata active fleet operators (with real IMO counts)
+  // Broad maritime GLEIF sweep (1,800+ companies on page 1; unlimited pages via ?page=2,3,...)
   const gleifQueries: Array<{ term: string; size: number }> = rawQ
     ? [{ term: rawQ, size: 100 }]
     : [
-        { term: 'shipping', size: 60 },
-        { term: 'maritime', size: 60 },
-        { term: 'denizcilik', size: 60 },
-        { term: 'ferries', size: 50 },
-        { term: 'tankers', size: 50 },
-        { term: 'container', size: 50 },
-        { term: 'bulk carriers', size: 50 },
-        { term: 'offshore', size: 50 },
-        { term: 'cruises', size: 50 },
-        { term: 'navigation', size: 50 },
-        { term: 'shipmanagement', size: 50 },
-        { term: 'seaways', size: 50 },
-        { term: 'marine transport', size: 50 },
-        { term: 'freight lines', size: 50 },
-        { term: 'chartering', size: 50 },
-        { term: 'port logistics', size: 50 },
-        { term: 'vessel', size: 50 },
-        { term: 'fleet', size: 50 },
-        { term: 'bunker', size: 40 },
-        { term: 'tug', size: 40 },
-        { term: 'ro-ro', size: 40 },
-        { term: 'cargo lines', size: 50 },
-        { term: 'ocean lines', size: 50 },
-        { term: 'Maersk', size: 10 },
-        { term: 'Mediterranean Shipping', size: 10 },
-        { term: 'CMA CGM', size: 10 },
-        { term: 'Hapag-Lloyd', size: 10 },
-        { term: 'Arkas', size: 10 },
-        { term: 'DFDS', size: 10 },
-        { term: 'Grimaldi', size: 10 },
-        { term: 'Stena Line', size: 10 },
-        { term: 'Tallink', size: 10 },
-        { term: 'Viking Line', size: 10 },
-        { term: 'Attica', size: 10 },
-        { term: 'COSCO Shipping', size: 10 },
-        { term: 'Evergreen Marine', size: 10 },
-        { term: 'ZIM Integrated', size: 10 },
+        { term: 'shipping', size: 100 },
+        { term: 'maritime', size: 100 },
+        { term: 'denizcilik', size: 100 },
+        { term: 'ferries', size: 100 },
+        { term: 'tankers', size: 100 },
+        { term: 'container', size: 100 },
+        { term: 'bulk carriers', size: 100 },
+        { term: 'offshore', size: 100 },
+        { term: 'cruises', size: 100 },
+        { term: 'navigation', size: 100 },
+        { term: 'shipmanagement', size: 100 },
+        { term: 'seaways', size: 100 },
+        { term: 'marine transport', size: 100 },
+        { term: 'freight lines', size: 100 },
+        { term: 'chartering', size: 100 },
+        { term: 'port logistics', size: 100 },
+        { term: 'vessel', size: 100 },
+        { term: 'fleet', size: 100 },
+        { term: 'bunker', size: 80 },
+        { term: 'tug', size: 80 },
+        { term: 'ro-ro', size: 80 },
+        { term: 'cargo lines', size: 100 },
+        { term: 'ocean lines', size: 100 },
+        { term: 'shipyard', size: 100 },
+        { term: 'sea transport', size: 100 },
       ];
 
-  const wdPromise = fetchWikidataActiveFleetOperators();
+  const wdPromise = page === 1 ? fetchWikidataActiveFleetOperators() : Promise.resolve([]);
   const gleifResults: LiveCompanyRecord[] = [];
   const seenLei = new Set<string>();
 
   const gleifPromise = Promise.all(
     gleifQueries.map(async ({ term, size }) => {
-      const gleifUrl = `https://api.gleif.org/api/v1/lei-records?filter[fulltext]=${encodeURIComponent(term)}&page[size]=${size}`;
+      const gleifUrl = `https://api.gleif.org/api/v1/lei-records?filter[fulltext]=${encodeURIComponent(term)}&page[size]=${size}&page[number]=${page}`;
       const data = await fetchJsonSafe<{
         data?: Array<{
           id?: string;
@@ -308,9 +297,10 @@ export async function handleFleetCompaniesSearch(context: PagesContext): Promise
   return jsonResponse({
     ok: true,
     query: rawQ || 'global_maritime_wikidata_plus_gleif',
+    page,
     count: combined.length,
     verified_fleet_operators_count: filteredWd.length,
-    companies: combined.slice(0, 1500),
+    companies: combined.slice(0, 2500),
     fetched_at: new Date().toISOString(),
   });
 }

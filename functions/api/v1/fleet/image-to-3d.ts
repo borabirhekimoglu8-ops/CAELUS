@@ -105,9 +105,9 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     return jsonResponse({ ok: false, error: 'MISSING_IMAGE_URL' }, 400);
   }
 
-  // Edge Cache lookup by IMO (0ms & $0 cost on repeat loads of the same vessel!)
+  // Edge Cache lookup by IMO (0ms & $0 cost on repeat loads of the same 2K vessel!)
   const cacheStorage = typeof caches !== 'undefined' ? (caches as unknown as { default?: Cache }).default : undefined;
-  const cacheKey = new Request(`https://caelus-glb-cache.internal/v1/imo/${imo}.glb`, { method: 'GET' });
+  const cacheKey = new Request(`https://caelus-glb-cache.internal/v2-2k/imo/${imo}.glb`, { method: 'GET' });
   if (cacheStorage && imo.length === 7) {
     const cached = await cacheStorage.match(cacheKey);
     if (cached) {
@@ -174,11 +174,11 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
         body: JSON.stringify({
           image_url: dataUri,
           ss_guidance_strength: 7.5,
-          ss_sampling_steps: 12,
+          ss_sampling_steps: 24,
           slat_guidance_strength: 3,
-          slat_sampling_steps: 12,
-          mesh_simplify: 0.95,
-          texture_size: 1024,
+          slat_sampling_steps: 24,
+          mesh_simplify: 0.88,
+          texture_size: 2048,
         }),
         signal: ctrl.signal,
       });

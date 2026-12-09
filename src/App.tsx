@@ -1484,13 +1484,16 @@ const AppInner: React.FC = () => {
           onSelectVaultedVessel={(v) => setSelectedVessel(v)}
           onOpenOnGlobe={(v) => {
             setSelectedVessel(v);
-            if (activeRoute) {
-              setScreen('passage');
-              setViewMode('globe3d');
-            } else {
-              setScreen('home');
-              setHomeTab('passage');
+            if (!activeRoute) {
+              const fallbackOrigin = getPortByUnlocode('TRCES') ?? getPortByUnlocode('TRIST');
+              const fallbackDest = getPortByUnlocode('GRJKL') ?? getPortByUnlocode('GRPIR');
+              if (fallbackOrigin && fallbackDest) {
+                setOriginPort(fallbackOrigin);
+                setDestinationPort(fallbackDest);
+              }
             }
+            setScreen('passage');
+            setViewMode('globe3d');
           }}
           onNotifySuccess={notifyCalmSuccess}
         />

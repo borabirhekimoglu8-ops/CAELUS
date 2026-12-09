@@ -726,6 +726,24 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
               const mesh = obj as THREE.Mesh;
               mesh.castShadow = true;
               mesh.receiveShadow = true;
+              const maxAniso = Math.min(16, renderer.capabilities.getMaxAnisotropy?.() ?? 8);
+              const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+              for (const m of mats) {
+                const sm = m as THREE.MeshStandardMaterial | null;
+                if (!sm) continue;
+                if (sm.map) {
+                  sm.map.anisotropy = maxAniso;
+                  sm.map.minFilter = THREE.LinearMipmapLinearFilter;
+                  sm.map.magFilter = THREE.LinearFilter;
+                  sm.map.needsUpdate = true;
+                }
+                if (sm.normalMap) {
+                  sm.normalMap.anisotropy = maxAniso;
+                }
+                if (sm.roughnessMap) {
+                  sm.roughnessMap.anisotropy = maxAniso;
+                }
+              }
               if (
                 (obj.name.includes('FUNNEL') || obj.name.includes('HULL')) &&
                 mesh.material &&
