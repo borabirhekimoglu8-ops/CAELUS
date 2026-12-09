@@ -522,21 +522,32 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
           if (edgeResp.ok) {
             const edgeData = (await edgeResp.json()) as {
               ok?: boolean;
-              vessel?: {
-                name?: string;
+              vessel_name?: string;
+              photo_url?: string | null;
+              identity?: {
+                vesselName?: string;
+                mmsi?: number | null;
+                flagIso3166?: string | null;
                 hullArchetype?: string;
-                loaMeters?: number | null;
-                beamMeters?: number | null;
-                draftMeters?: number | null;
+                loaMm?: number | null;
+                beamMm?: number | null;
+                draftMm?: number | null;
+                serviceSpeedCkn?: number | null;
               };
               photos?: Array<{ proxiedUrl?: string; directUrl?: string }>;
             };
-            if (edgeData.ok && edgeData.vessel) {
-              if (edgeData.vessel.name) {
-                resolvedName = edgeData.vessel.name;
+            const id = edgeData.identity;
+            if (edgeData.ok && (id || edgeData.vessel_name)) {
+              const nameCandidate = id?.vesselName || edgeData.vessel_name;
+              if (nameCandidate) {
+                resolvedName = nameCandidate;
                 setVesselName(resolvedName);
               }
-              const rawArch = String(edgeData.vessel.hullArchetype || '').toLowerCase();
+              if (id?.serviceSpeedCkn && id.serviceSpeedCkn > 300) {
+                setServiceSpeedKnots(Math.round(id.serviceSpeedCkn / 100));
+              }
+
+              const rawArch = String(id?.hullArchetype || '').toLowerCase();
               if (rawArch.includes('catamaran')) resolvedArch = 'HSC_CATAMARAN';
               else if (rawArch.includes('ropax') || rawArch.includes('roro')) resolvedArch = 'ROPAX_FERRY';
               else if (rawArch.includes('tug') || rawArch.includes('patrol') || rawArch.includes('offshore')) resolvedArch = 'TUG_PILOT';
@@ -544,20 +555,20 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
               else if (rawArch.includes('pax') || rawArch.includes('yacht')) resolvedArch = 'MONOHULL_PAX';
               setHullArchetype(resolvedArch);
 
-              if (edgeData.vessel.loaMeters && edgeData.vessel.loaMeters > 10) {
-                resolvedLoa = Math.round(edgeData.vessel.loaMeters);
+              if (id?.loaMm && id.loaMm > 10_000) {
+                resolvedLoa = Math.round(id.loaMm / 1000);
                 setLoaMeters(resolvedLoa);
               }
-              if (edgeData.vessel.beamMeters && edgeData.vessel.beamMeters > 3) {
-                resolvedBeam = Math.round(edgeData.vessel.beamMeters * 10) / 10;
+              if (id?.beamMm && id.beamMm > 3_000) {
+                resolvedBeam = Math.round((id.beamMm / 1000) * 10) / 10;
                 setBeamMeters(resolvedBeam);
               }
-              if (edgeData.vessel.draftMeters && edgeData.vessel.draftMeters > 0.5) {
-                resolvedDraft = Math.round(edgeData.vessel.draftMeters * 10) / 10;
+              if (id?.draftMm && id.draftMm > 500) {
+                resolvedDraft = Math.round((id.draftMm / 1000) * 10) / 10;
                 setDraftMeters(resolvedDraft);
               }
 
-              const firstPhoto = edgeData.photos?.[0]?.proxiedUrl;
+              const firstPhoto = edgeData.photo_url || edgeData.photos?.[0]?.proxiedUrl;
               if (firstPhoto) {
                 fetchedPhotoUrl = firstPhoto;
                 setPhotoPreviewUrl(firstPhoto);
