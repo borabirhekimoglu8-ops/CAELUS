@@ -430,16 +430,25 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
     }
   };
 
-  const handleHarvestAndForgeImo = async (overrideImo?: string) => {
+  const handleHarvestAndForgeImo = async (overrideImo?: string, overrideVesselName?: string) => {
     const targetImo = (overrideImo ?? imoSearchQuery ?? imoInput).replace(/\D/g, '').slice(0, 7);
     setImoInput(targetImo);
     setImoSearchQuery(targetImo);
+    if (overrideVesselName && overrideVesselName.trim()) {
+      setVesselName(overrideVesselName.trim());
+    }
     if (targetImo.length !== 7 || !validateImoNumber(targetImo)) {
       setHarvestError(hCopy.invalidImoErr);
       return;
     }
+    const requestedName = overrideVesselName?.trim() || vesselName.trim() || `IMO ${targetImo}`;
     setHarvestingImo(true);
+    setForging(true);
+    setForgeError(null);
+    setForgeProgressPct(15);
     setHarvestError(null);
+    setForgeStatusMsg(`IMO ${targetImo} · ${requestedName} ...`);
+    onNotifySuccess?.(`${requestedName} (IMO ${targetImo}) 3B model hazırlanıyor...`);
     const nowIso = new Date().toISOString();
     setHarvestStages([
       { stage_index: 1, stage_id: 'spark_lean4_imo', label_tr: hCopy.stage1, status: 'RUNNING', detail: `IMO ${targetImo}`, timestamp_utc: nowIso },
@@ -449,16 +458,19 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
     ]);
 
     try {
-      const daemonRes = await harvestAndForgeImoOnDaemon(targetImo, {
-        vesselName: vesselName.trim() || `M/V CAELUS IMO ${targetImo}`,
-        companyId: activeCompany?.companyId ?? 'caelus-maritime',
-        hullArchetype,
-        loaMm: Math.round(loaMeters * 1000),
-        beamMm: Math.round(beamMeters * 1000),
-        draftMm: Math.round(draftMeters * 1000),
-        brandColorHex: activeCompany?.brandColorHex ?? '#00205B',
-        photoUrl: photoUrlFallback.trim() || undefined,
-      });
+      // Only contact local 127.0.0.1:8787 daemon when actively connected (avoids HTTPS timeout stall on app.caelusmaritime.dev)
+      const daemonRes = carbonDaemonStore.getState().connected
+        ? await harvestAndForgeImoOnDaemon(targetImo, {
+            vesselName: requestedName,
+            companyId: activeCompany?.companyId ?? 'caelus-maritime',
+            hullArchetype,
+            loaMm: Math.round(loaMeters * 1000),
+            beamMm: Math.round(beamMeters * 1000),
+            draftMm: Math.round(draftMeters * 1000),
+            brandColorHex: activeCompany?.brandColorHex ?? '#00205B',
+            photoUrl: photoUrlFallback.trim() || undefined,
+          })
+        : null;
 
       if (daemonRes && Array.isArray(daemonRes.stages)) {
         setHarvestReport(daemonRes);
@@ -510,15 +522,16 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         let resolvedLoa = loaMeters;
         let resolvedBeam = beamMeters;
         let resolvedDraft = draftMeters;
-        let resolvedName = vesselName.trim() || `IMO ${targetImo}`;
+        let resolvedName = requestedName;
         let fetchedPhotoFile: File | null = photoFile;
         let fetchedPhotoUrl: string | null = null;
 
         try {
+          setForgeProgressPct(28);
           const edgeResp = await fetch(`/api/v1/fleet/imo/${targetImo}/harvest-and-forge`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ imo: targetImo }),
+            body: JSON.stringify({ imo: targetImo, vesselName: requestedName }),
           });
           if (edgeResp.ok) {
             const edgeData = (await edgeResp.json()) as {
@@ -592,9 +605,23 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
           // Proceed with local adaptive forge if offline
         }
 
-        let neuralGlbLoaded = false;
+        // Instant preview: render accurate parametric + logo hull in the 3D Room immediately (~1-2s)
+        // before running the 20s Microsoft TRELLIS 2K neural image-to-3D upgrade so the user gets immediate visual feedback!
+        setForgeProgressPct(48);
+        await runAdaptiveForge(fetchedPhotoFile, !fetchedPhotoFile, {
+          imoNumber: Number(targetImo),
+          hullArchetype: resolvedArch,
+          loaMeters: resolvedLoa,
+          beamMeters: resolvedBeam,
+          draftMeters: resolvedDraft,
+          vesselName: resolvedName,
+        });
+
         let neuralEngineLabel = 'Watertight .GLB + 64B .USDZ Ready';
         if (fetchedPhotoUrl) {
+          setForging(true);
+          setForgeProgressPct(72);
+          setForgeStatusMsg(`Microsoft TRELLIS 2K Neural 3D · ${resolvedName}...`);
           try {
             const t0 = performance.now();
             const nResp = await fetch('/api/v1/fleet/image-to-3d', {
@@ -649,24 +676,15 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                   openUsdFilename: usd.filename,
                   openUsdDownloadUrl: usd.downloadUrl,
                 });
-                neuralGlbLoaded = true;
+                setForgeProgressPct(100);
                 neuralEngineLabel = `Microsoft TRELLIS Neural 3D (${Math.round(glbBuf.byteLength / 1024)} KB .GLB)`;
+                setForgeStatusMsg(neuralEngineLabel);
+                onNotifySuccess?.(`${resolvedName} · 2K Neural 3B model hazır!`);
               }
             }
           } catch {
-            // Fall through smoothly to accurate parametric hull + photo silhouette
+            // Instant parametric preview already loaded in the 3D Room
           }
-        }
-
-        if (!neuralGlbLoaded) {
-          await runAdaptiveForge(fetchedPhotoFile, !fetchedPhotoFile, {
-            imoNumber: Number(targetImo),
-            hullArchetype: resolvedArch,
-            loaMeters: resolvedLoa,
-            beamMeters: resolvedBeam,
-            draftMeters: resolvedDraft,
-            vesselName: resolvedName,
-          });
         }
         const doneIso = new Date().toISOString();
         setHarvestStages([
@@ -678,6 +696,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
       }
     } finally {
       setHarvestingImo(false);
+      setForging(false);
     }
   };
 
@@ -972,10 +991,11 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             onSelectCompany={(id) => fleetVaultStore.setActiveCompany(id)}
             onCreateCompany={(inp) => fleetVaultStore.createCompanyProfile(inp)}
             onCompanyLogoResolved={(cid, logoUrl) => fleetVaultStore.updateCompanyLogo(cid, logoUrl)}
-            onSelectLiveVesselImo={(imo) => {
+            onSelectLiveVesselImo={(imo, vName) => {
               setImoSearchQuery(imo);
               setImoInput(imo);
-              void handleHarvestAndForgeImo(imo);
+              if (vName) setVesselName(vName);
+              void handleHarvestAndForgeImo(imo, vName);
             }}
             onNotify={onNotifySuccess}
           />
