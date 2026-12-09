@@ -116,6 +116,7 @@ const MODAL_COPY: Record<
     pickCompanyHint: string;
     closeBtn: string;
     resetFilters: string;
+    loadMoreBtn: string;
     recordsUnit: string;
     vesselsUnit: string;
   }
@@ -151,6 +152,7 @@ const MODAL_COPY: Record<
     pickCompanyHint: 'Orta tablodan bir denizcilik şirketine tıklayın; gerçek filosu burada anında listelenecektir.',
     closeBtn: 'Kapat',
     resetFilters: 'Sıfırla',
+    loadMoreBtn: 'Daha Fazla Göster (+150)',
     recordsUnit: 'şirket',
     vesselsUnit: 'gemi',
   },
@@ -185,6 +187,7 @@ const MODAL_COPY: Record<
     pickCompanyHint: 'Click any maritime company in the center table to inspect its real fleet here.',
     closeBtn: 'Close',
     resetFilters: 'Reset',
+    loadMoreBtn: 'Show More (+150)',
     recordsUnit: 'companies',
     vesselsUnit: 'vessels',
   },
@@ -219,6 +222,7 @@ const MODAL_COPY: Record<
     pickCompanyHint: 'Επιλέξτε μια εταιρεία από τον κεντρικό πίνακα για να δείτε τον στόλο της.',
     closeBtn: 'Κλείσιμο',
     resetFilters: 'Επαναφορά',
+    loadMoreBtn: 'Εμφάνιση περισσότερων (+150)',
     recordsUnit: 'εταιρείες',
     vesselsUnit: 'πλοία',
   },
@@ -253,6 +257,7 @@ const MODAL_COPY: Record<
     pickCompanyHint: 'Cliquez sur une compagnie au centre pour afficher sa flotte réelle ici.',
     closeBtn: 'Fermer',
     resetFilters: 'Réinitialiser',
+    loadMoreBtn: 'Afficher plus (+150)',
     recordsUnit: 'compagnies',
     vesselsUnit: 'navires',
   },
@@ -295,6 +300,7 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
 
   const [gleifQuery, setGleifQuery] = useState<string>('');
   const [countryFilter, setCountryFilter] = useState<string>('ALL');
+  const [visibleCompaniesCount, setVisibleCompaniesCount] = useState<number>(150);
   const [gleifLoading, setGleifLoading] = useState<boolean>(false);
   const [gleifCompanies, setGleifCompanies] = useState<LiveGleifCompanyItem[]>([]);
 
@@ -770,52 +776,72 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
                   {/* Table Body */}
                   <div style={{ flex: 1, overflowY: 'auto' }}>
                     {filteredCompanies.length > 0 ? (
-                      filteredCompanies.slice(0, 550).map((item) => {
-                        const isSelected = activeCompany?.legalName.toLowerCase() === item.legalName.toLowerCase();
-                        return (
-                          <button
-                            key={item.lei}
-                            type="button"
-                            onClick={() => handleSelectGleifCompany(item)}
-                            style={{
-                              width: '100%',
-                              display: 'grid',
-                              gridTemplateColumns: 'minmax(0, 1fr) 56px 68px 110px',
-                              gap: '8px',
-                              alignItems: 'center',
-                              padding: '10px 14px',
-                              border: 'none',
-                              borderBottom: '1px solid #161E2E',
-                              borderLeft: isSelected ? '3px solid #38BDF8' : '3px solid transparent',
-                              background: isSelected ? '#0F1B2E' : '#000000',
-                              color: '#FFFFFF',
-                              cursor: 'pointer',
-                              textAlign: 'left',
-                              fontSize: '12px',
-                            }}
-                          >
-                            <span style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              {item.legalName}
-                            </span>
-                            <span className="caelus-telemetry-num" style={{ fontSize: '11px', color: '#CBD5E1' }}>
-                              {item.country}
-                            </span>
-                            <span className="caelus-telemetry-num" style={{ fontSize: '11px', color: '#38BDF8' }}>
-                              {item.homePortUnLocode}
-                            </span>
-                            <span
-                              className="caelus-telemetry-num"
+                      <>
+                        {filteredCompanies.slice(0, visibleCompaniesCount).map((item) => {
+                          const isSelected = activeCompany?.legalName.toLowerCase() === item.legalName.toLowerCase();
+                          return (
+                            <button
+                              key={item.lei}
+                              type="button"
+                              onClick={() => handleSelectGleifCompany(item)}
                               style={{
-                                fontSize: '10.5px',
-                                fontWeight: item.fleetCount ? 700 : 400,
-                                color: item.fleetCount ? '#10B981' : '#64748B',
+                                width: '100%',
+                                display: 'grid',
+                                gridTemplateColumns: 'minmax(0, 1fr) 56px 68px 110px',
+                                gap: '8px',
+                                alignItems: 'center',
+                                padding: '10px 14px',
+                                border: 'none',
+                                borderBottom: '1px solid #161E2E',
+                                borderLeft: isSelected ? '3px solid #38BDF8' : '3px solid transparent',
+                                background: isSelected ? '#0F1B2E' : '#000000',
+                                color: '#FFFFFF',
+                                cursor: 'pointer',
+                                textAlign: 'left',
+                                fontSize: '12px',
                               }}
                             >
-                              {item.fleetCount ? `${item.fleetCount} ${copy.vesselsUnit}` : `${item.lei.slice(0, 10)}…`}
-                            </span>
-                          </button>
-                        );
-                      })
+                              <span style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                {item.legalName}
+                              </span>
+                              <span className="caelus-telemetry-num" style={{ fontSize: '11px', color: '#CBD5E1' }}>
+                                {item.country}
+                              </span>
+                              <span className="caelus-telemetry-num" style={{ fontSize: '11px', color: '#38BDF8' }}>
+                                {item.homePortUnLocode}
+                              </span>
+                              <span
+                                className="caelus-telemetry-num"
+                                style={{
+                                  fontSize: '10.5px',
+                                  fontWeight: item.fleetCount ? 700 : 400,
+                                  color: item.fleetCount ? '#10B981' : '#64748B',
+                                }}
+                              >
+                                {item.fleetCount ? `${item.fleetCount} ${copy.vesselsUnit}` : `${item.lei.slice(0, 10)}…`}
+                              </span>
+                            </button>
+                          );
+                        })}
+                        {filteredCompanies.length > visibleCompaniesCount && (
+                          <div style={{ padding: '10px 14px', textAlign: 'center', background: '#05080F' }}>
+                            <button
+                              type="button"
+                              className="caelus-btn-ghost"
+                              onClick={() => setVisibleCompaniesCount((c) => c + 150)}
+                              style={{
+                                padding: '6px 14px',
+                                fontSize: '11.5px',
+                                fontWeight: 700,
+                                borderRadius: '0px',
+                                border: '1px solid #334155',
+                              }}
+                            >
+                              {`${copy.loadMoreBtn} (${filteredCompanies.length - visibleCompaniesCount})`}
+                            </button>
+                          </div>
+                        )}
+                      </>
                     ) : (
                       !gleifLoading && (
                         <div style={{ padding: '24px 14px', fontSize: '12px', color: '#94A3B8' }}>

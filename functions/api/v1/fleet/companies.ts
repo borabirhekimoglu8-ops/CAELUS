@@ -129,9 +129,9 @@ SELECT ?op ?opLabel ?iso (COUNT(DISTINCT ?ship) AS ?fleetCount) WHERE {
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
 }
 GROUP BY ?op ?opLabel ?iso
-HAVING (COUNT(DISTINCT ?ship) >= 3)
+HAVING (COUNT(DISTINCT ?ship) >= 2)
 ORDER BY DESC(?fleetCount)
-LIMIT 180
+LIMIT 300
 `.trim();
 
   const data = await fetchJsonSafe<{
@@ -192,32 +192,45 @@ export async function handleFleetCompaniesSearch(context: PagesContext): Promise
 
   // Broad maritime GLEIF sweep (400+ companies) + Wikidata active fleet operators (with real IMO counts)
   const gleifQueries: Array<{ term: string; size: number }> = rawQ
-    ? [{ term: rawQ, size: 75 }]
+    ? [{ term: rawQ, size: 100 }]
     : [
-        { term: 'shipping', size: 50 },
-        { term: 'maritime', size: 50 },
-        { term: 'denizcilik', size: 50 },
-        { term: 'ferries', size: 45 },
-        { term: 'tankers', size: 40 },
-        { term: 'container', size: 40 },
-        { term: 'bulk carriers', size: 35 },
-        { term: 'offshore', size: 35 },
-        { term: 'cruises', size: 35 },
-        { term: 'navigation', size: 35 },
-        { term: 'Maersk', size: 8 },
-        { term: 'Mediterranean Shipping', size: 8 },
-        { term: 'CMA CGM', size: 8 },
-        { term: 'Hapag-Lloyd', size: 8 },
-        { term: 'Arkas', size: 8 },
-        { term: 'DFDS', size: 8 },
-        { term: 'Grimaldi', size: 8 },
-        { term: 'Stena Line', size: 8 },
-        { term: 'Tallink', size: 8 },
-        { term: 'Viking Line', size: 8 },
-        { term: 'Attica', size: 8 },
-        { term: 'COSCO Shipping', size: 8 },
-        { term: 'Evergreen Marine', size: 8 },
-        { term: 'ZIM Integrated', size: 8 },
+        { term: 'shipping', size: 60 },
+        { term: 'maritime', size: 60 },
+        { term: 'denizcilik', size: 60 },
+        { term: 'ferries', size: 50 },
+        { term: 'tankers', size: 50 },
+        { term: 'container', size: 50 },
+        { term: 'bulk carriers', size: 50 },
+        { term: 'offshore', size: 50 },
+        { term: 'cruises', size: 50 },
+        { term: 'navigation', size: 50 },
+        { term: 'shipmanagement', size: 50 },
+        { term: 'seaways', size: 50 },
+        { term: 'marine transport', size: 50 },
+        { term: 'freight lines', size: 50 },
+        { term: 'chartering', size: 50 },
+        { term: 'port logistics', size: 50 },
+        { term: 'vessel', size: 50 },
+        { term: 'fleet', size: 50 },
+        { term: 'bunker', size: 40 },
+        { term: 'tug', size: 40 },
+        { term: 'ro-ro', size: 40 },
+        { term: 'cargo lines', size: 50 },
+        { term: 'ocean lines', size: 50 },
+        { term: 'Maersk', size: 10 },
+        { term: 'Mediterranean Shipping', size: 10 },
+        { term: 'CMA CGM', size: 10 },
+        { term: 'Hapag-Lloyd', size: 10 },
+        { term: 'Arkas', size: 10 },
+        { term: 'DFDS', size: 10 },
+        { term: 'Grimaldi', size: 10 },
+        { term: 'Stena Line', size: 10 },
+        { term: 'Tallink', size: 10 },
+        { term: 'Viking Line', size: 10 },
+        { term: 'Attica', size: 10 },
+        { term: 'COSCO Shipping', size: 10 },
+        { term: 'Evergreen Marine', size: 10 },
+        { term: 'ZIM Integrated', size: 10 },
       ];
 
   const wdPromise = fetchWikidataActiveFleetOperators();
@@ -297,7 +310,7 @@ export async function handleFleetCompaniesSearch(context: PagesContext): Promise
     query: rawQ || 'global_maritime_wikidata_plus_gleif',
     count: combined.length,
     verified_fleet_operators_count: filteredWd.length,
-    companies: combined.slice(0, 550),
+    companies: combined.slice(0, 1500),
     fetched_at: new Date().toISOString(),
   });
 }

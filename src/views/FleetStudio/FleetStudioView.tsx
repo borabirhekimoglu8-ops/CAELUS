@@ -748,10 +748,10 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
 
   const canSealVault = Boolean(activeCompany && imoIsValid && forgedOutcome && vesselName.trim().length >= 2);
 
-  const handleSealToVault = async () => {
+  const handleSealToVault = async (): Promise<VerifiedImoVessel | null> => {
     if (!activeCompany || !imoIsValid || !forgedOutcome || vesselName.trim().length < 2) {
       setForgeError(tf('fleet-seal-validation-err'));
-      return;
+      return null;
     }
     setForgeError(null);
     const { record, verifiedVessel } = await fleetVaultStore.sealVesselToVault({
@@ -786,6 +786,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
     onNotifySuccess?.(
       tf('fleet-vault-sealed-toast', { name: record.name, imo: record.imo })
     );
+    return verifiedVessel;
   };
 
   const handleLoadSealedVessel = (rec: SealedFleetVesselRecord) => {
@@ -1613,10 +1614,19 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         }}
         onExportUsda={handleExportUsda}
         onOpenOnGlobe={
-          onOpenOnGlobe && cleanImo && vault.vessels.some((v) => v.imo === cleanImo)
+          onOpenOnGlobe && cleanImo && (forgedOutcome || vault.vessels.some((v) => v.imo === cleanImo))
             ? () => {
-                const rec = vault.vessels.find((v) => v.imo === cleanImo);
-                if (rec) onOpenOnGlobe(sealedRecordToVerifiedImoVessel(rec));
+                void (async () => {
+                  const existing = vault.vessels.find((v) => v.imo === cleanImo);
+                  if (existing) {
+                    onOpenOnGlobe(sealedRecordToVerifiedImoVessel(existing));
+                    return;
+                  }
+                  const sealed = await handleSealToVault();
+                  if (sealed) {
+                    onOpenOnGlobe(sealed);
+                  }
+                })();
               }
             : undefined
         }

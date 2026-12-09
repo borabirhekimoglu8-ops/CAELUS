@@ -105,6 +105,18 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     return jsonResponse({ ok: false, error: 'MISSING_IMAGE_URL' }, 400);
   }
 
+  // Edge Cache lookup by IMO (0ms & $0 cost on repeat loads of the same vessel!)
+  const cacheStorage = typeof caches !== 'undefined' ? (caches as unknown as { default?: Cache }).default : undefined;
+  const cacheKey = new Request(`https://caelus-glb-cache.internal/v1/imo/${imo}.glb`, { method: 'GET' });
+  if (cacheStorage && imo.length === 7) {
+    const cached = await cacheStorage.match(cacheKey);
+    if (cached) {
+      const hitHeaders = new Headers(cached.headers);
+      hitHeaders.set('X-Caelus-3D-Cache', 'HIT');
+      return new Response(cached.body, { status: 200, headers: hitHeaders });
+    }
+  }
+
   const reqOrigin = new URL(context.request.url).origin;
   const img = await fetchShipImageBytes(imageUrl, reqOrigin);
   if (!img) {
@@ -181,17 +193,22 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
           if (dlRes.ok) {
             const glbBytes = new Uint8Array(await dlRes.arrayBuffer());
             if (hasGlbMagicHeader(glbBytes)) {
-              return new Response(glbBytes, {
+              const glbResp = new Response(glbBytes, {
                 status: 200,
                 headers: {
                   'Content-Type': 'model/gltf-binary',
                   'Content-Length': String(glbBytes.byteLength),
-                  'Cache-Control': 'public, max-age=86400',
+                  'Cache-Control': 'public, max-age=604800, s-maxage=604800',
                   'Cross-Origin-Resource-Policy': 'same-origin',
                   'X-Caelus-3D-Engine': 'fal-ai-microsoft-trellis',
                   'X-Caelus-3D-License': 'MIT',
+                  'X-Caelus-3D-Cache': 'MISS',
                 },
               });
+              if (cacheStorage && imo.length === 7) {
+                await cacheStorage.put(cacheKey, glbResp.clone()).catch(() => {});
+              }
+              return glbResp;
             }
           }
         }
