@@ -20,6 +20,8 @@ import { useI18n } from '../../i18n';
 
 interface LiveGleifCompanyItem {
   lei: string;
+  wikidataId?: string | null;
+  fleetCount?: number | null;
   legalName: string;
   shortCode: string;
   country: string;
@@ -331,12 +333,17 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
     }
   };
 
-  const fetchLiveFleet = async (companyName: string, targetCompanyId?: string) => {
+  const fetchLiveFleet = async (
+    companyName: string,
+    targetCompanyId?: string,
+    wikidataId?: string | null
+  ) => {
     if (typeof fetch !== 'function' || !companyName.trim()) return;
     setFleetLoading(true);
     try {
+      const qidParam = wikidataId ? `&qid=${encodeURIComponent(wikidataId)}` : '';
       const resp = await fetch(
-        `/api/v1/fleet/companies/vessels?company=${encodeURIComponent(companyName.trim())}`
+        `/api/v1/fleet/companies/vessels?company=${encodeURIComponent(companyName.trim())}${qidParam}`
       );
       if (resp.ok) {
         const data = (await resp.json()) as {
@@ -418,7 +425,7 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
     );
     if (existing) {
       onSelectCompany(existing.companyId);
-      void fetchLiveFleet(existing.legalName, existing.companyId);
+      void fetchLiveFleet(existing.legalName, existing.companyId, item.wikidataId);
       return;
     }
     const created = onCreateCompany({
@@ -431,7 +438,7 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
       logoDataUrl: null,
     });
     onNotify?.(tf('fleet-company-created-toast', { name: created.legalName }));
-    void fetchLiveFleet(created.legalName, created.companyId);
+    void fetchLiveFleet(created.legalName, created.companyId, item.wikidataId);
   };
 
   const handleLogoFile = async (file: File | null | undefined) => {
@@ -763,7 +770,7 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
                   {/* Table Body */}
                   <div style={{ flex: 1, overflowY: 'auto' }}>
                     {filteredCompanies.length > 0 ? (
-                      filteredCompanies.slice(0, 300).map((item) => {
+                      filteredCompanies.slice(0, 550).map((item) => {
                         const isSelected = activeCompany?.legalName.toLowerCase() === item.legalName.toLowerCase();
                         return (
                           <button
@@ -796,8 +803,15 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
                             <span className="caelus-telemetry-num" style={{ fontSize: '11px', color: '#38BDF8' }}>
                               {item.homePortUnLocode}
                             </span>
-                            <span className="caelus-telemetry-num" style={{ fontSize: '10.5px', color: '#64748B' }}>
-                              {`${item.lei.slice(0, 10)}…`}
+                            <span
+                              className="caelus-telemetry-num"
+                              style={{
+                                fontSize: '10.5px',
+                                fontWeight: item.fleetCount ? 700 : 400,
+                                color: item.fleetCount ? '#10B981' : '#64748B',
+                              }}
+                            >
+                              {item.fleetCount ? `${item.fleetCount} ${copy.vesselsUnit}` : `${item.lei.slice(0, 10)}…`}
                             </span>
                           </button>
                         );
