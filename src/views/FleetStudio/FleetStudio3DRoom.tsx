@@ -122,9 +122,159 @@ const STUDIO_V6_COPY: Record<
 
 export type StudioCameraPreset = 'iso' | 'port' | 'starboard' | 'bow';
 
+function attachCompanyLogoDecals(
+  root: THREE.Object3D,
+  opts: {
+    companyName: string;
+    companyShortCode: string;
+    brandColorHex: string;
+    companyLogoDataUrl: string | null;
+    onTextureReady?: () => void;
+  }
+): void {
+  const label = (opts.companyName || '').trim();
+  const code = (opts.companyShortCode || label.slice(0, 4) || 'CAELUS').toUpperCase().slice(0, 6);
+  if (!label && !opts.companyLogoDataUrl) return;
+  if (typeof document === 'undefined') return;
+
+  const existing = root.getObjectByName('CAELUS_COMPANY_LOGO_DECALS');
+  if (existing) root.remove(existing);
+
+  const box = new THREE.Box3().setFromObject(root);
+  if (box.isEmpty()) return;
+  const size = new THREE.Vector3();
+  const center = new THREE.Vector3();
+  box.getSize(size);
+  box.getCenter(center);
+
+  // Determine longitudinal axis (length) vs beam axis
+  const zIsLength = size.z >= size.x;
+  const shipLen = zIsLength ? size.z : size.x;
+  const shipBeam = zIsLength ? size.x : size.z;
+  const shipHeight = size.y;
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const brand = /^#[0-9a-fA-F]{6}$/.test(opts.brandColorHex) ? opts.brandColorHex : '#0F172A';
+
+  const drawBanner = (img?: HTMLImageElement) => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    // Sharp 0px naval livery plaque
+    ctx.fillStyle = 'rgba(5, 8, 15, 0.88)';
+    ctx.fillRect(0, 12, 512, 104);
+    ctx.fillStyle = brand;
+    ctx.fillRect(0, 12, 512, 8);
+    ctx.fillRect(0, 108, 512, 8);
+
+    // Left Emblem Box
+    ctx.fillStyle = brand;
+    ctx.fillRect(14, 26, 76, 76);
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(14, 26, 76, 76);
+
+    if (img) {
+      ctx.drawImage(img, 18, 30, 68, 68);
+    } else {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = 'bold 28px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(code.slice(0, 4), 52, 65);
+    }
+
+    // Operator Legal Name
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = 'bold 28px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    const displayText = (label || code).toUpperCase().slice(0, 24);
+    ctx.fillText(displayText, 106, 65);
+  };
+
+  drawBanner();
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.needsUpdate = true;
+
+  if (opts.companyLogoDataUrl) {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      drawBanner(img);
+      texture.needsUpdate = true;
+      opts.onTextureReady?.();
+    };
+    img.src = opts.companyLogoDataUrl;
+  }
+
+  const mat = new THREE.MeshBasicMaterial({
+    map: texture,
+    transparent: true,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+  });
+
+  const decalGroup = new THREE.Group();
+  decalGroup.name = 'CAELUS_COMPANY_LOGO_DECALS';
+
+  const plaqueLen = Math.max(2.5, shipLen * 0.34);
+  const plaqueH = Math.max(0.8, plaqueLen * 0.25);
+  const geo = new THREE.PlaneGeometry(plaqueLen, plaqueH);
+
+  const hullY = box.min.y + shipHeight * 0.36;
+  const sideOffset = shipBeam * 0.5 + Math.max(0.18, shipBeam * 0.025);
+
+  // Starboard (+side) and Port (-side) hull livery plaques
+  const starboard = new THREE.Mesh(geo, mat);
+  const port = new THREE.Mesh(geo, mat);
+
+  if (zIsLength) {
+    starboard.position.set(center.x + sideOffset, hullY, center.z);
+    starboard.rotation.y = Math.PI / 2;
+    port.position.set(center.x - sideOffset, hullY, center.z);
+    port.rotation.y = -Math.PI / 2;
+  } else {
+    starboard.position.set(center.x, hullY, center.z + sideOffset);
+    port.position.set(center.x, hullY, center.z - sideOffset);
+    port.rotation.y = Math.PI;
+  }
+
+  decalGroup.add(starboard, port);
+
+  // Upper Superstructure / Funnel Emblem
+  const funnelSize = Math.max(1.2, shipBeam * 0.24);
+  const funnelGeo = new THREE.PlaneGeometry(funnelSize * 1.8, funnelSize * 0.45);
+  const funnelY = box.min.y + shipHeight * 0.82;
+  const funnelSide = shipBeam * 0.32;
+  const f1 = new THREE.Mesh(funnelGeo, mat);
+  const f2 = new THREE.Mesh(funnelGeo, mat);
+  if (zIsLength) {
+    f1.position.set(center.x + funnelSide, funnelY, center.z - shipLen * 0.12);
+    f1.rotation.y = Math.PI / 2;
+    f2.position.set(center.x - funnelSide, funnelY, center.z - shipLen * 0.12);
+    f2.rotation.y = -Math.PI / 2;
+  } else {
+    f1.position.set(center.x - shipLen * 0.12, funnelY, center.z + funnelSide);
+    f2.position.set(center.x - shipLen * 0.12, funnelY, center.z - funnelSide);
+    f2.rotation.y = Math.PI;
+  }
+  decalGroup.add(f1, f2);
+
+  root.add(decalGroup);
+}
+
 interface FleetStudio3DRoomProps {
   imo: string;
   vesselName: string;
+  companyName?: string;
+  companyShortCode?: string;
+  companyLogoDataUrl?: string | null;
   hullArchetype: HullArchetype;
   loaMeters: number;
   beamMeters: number;
@@ -185,6 +335,9 @@ export function computeStudioCameraPresetPosition(
 export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
   imo,
   vesselName,
+  companyName,
+  companyShortCode,
+  companyLogoDataUrl,
   hullArchetype,
   loaMeters,
   beamMeters,
@@ -541,7 +694,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       const classId = vesselClassIdFromHullCategory(hullCat);
       const classKey = vesselClassKeyFromId(classId);
       const lruKey = `studio:${imo || 'draft'}:${glbSha256.slice(0, 12)}`;
-      const fullMeshKey = `${lruKey}:${classKey}:${brandColorHex}`;
+      const fullMeshKey = `${lruKey}:${classKey}:${brandColorHex}:${companyName || ''}:${companyLogoDataUrl ? companyLogoDataUrl.slice(0, 32) : ''}`;
 
       if (loadedGlbKeyRef.current === fullMeshKey && hullPivot.children.length > 0) {
         hullPivot.children.forEach((child) => {
@@ -590,6 +743,13 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
           });
           seatVesselAtWaterline(instance, effLoa, effDraft);
           ensureCutawayAnatomyNodes(instance, effLoa, effBeam, effDraft);
+          attachCompanyLogoDecals(instance, {
+            companyName: companyName || '',
+            companyShortCode: companyShortCode || '',
+            brandColorHex: brandColorHex || '#0F172A',
+            companyLogoDataUrl: companyLogoDataUrl || null,
+            onTextureReady: () => renderCtrlRef.current.markDirty(),
+          });
           applyCutawayAndWireframeState(instance, {
             cutawayEnabled,
             wireframeEnabled,
@@ -637,6 +797,9 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
     effBeam,
     effDraft,
     brandColorHex,
+    companyName,
+    companyShortCode,
+    companyLogoDataUrl,
     formalGate.status,
     formalGate.requiredUkcMeters,
   ]);

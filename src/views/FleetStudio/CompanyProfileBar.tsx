@@ -33,15 +33,23 @@ type CompanyPanelTab = 'gleif' | 'fleet' | 'manual';
 
 const QUICK_OPERATORS = [
   'Arkas',
+  'Turkon',
   'Maersk',
   'MSC',
   'CMA CGM',
+  'Hapag-Lloyd',
+  'COSCO',
+  'Evergreen',
+  'ZIM',
   'DFDS',
   'Attica',
   'Grimaldi',
   'Tallink',
   'Stena',
   'Viking Line',
+  'Brittany Ferries',
+  'Balearia',
+  'Hurtigruten',
 ] as const;
 
 const COUNTRY_FILTER_OPTIONS = [
@@ -628,7 +636,7 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
                 overflowY: 'auto',
               }}
             >
-              {filteredCompanies.slice(0, 35).map((item) => {
+              {filteredCompanies.slice(0, 80).map((item) => {
                 const isSelected = activeCompany?.legalName.toLowerCase() === item.legalName.toLowerCase();
                 return (
                   <div

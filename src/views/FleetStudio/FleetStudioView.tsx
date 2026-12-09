@@ -1516,6 +1516,9 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
       <FleetStudio3DRoom
         imo={cleanImo}
         vesselName={vesselName}
+        companyName={activeCompany?.legalName}
+        companyShortCode={activeCompany?.shortCode}
+        companyLogoDataUrl={activeCompany?.logoDataUrl ?? null}
         hullArchetype={hullArchetype}
         loaMeters={loaMeters}
         beamMeters={beamMeters}

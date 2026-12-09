@@ -106,19 +106,33 @@ export async function handleFleetCompaniesSearch(context: PagesContext): Promise
         'CMA CGM',
         'Hapag-Lloyd',
         'Arkas Konteyner',
+        'Turkon Konteyner',
+        'Yilport Holding',
+        'Borusan Lojistik',
+        'Ulusoy Denizcilik',
+        'Ekol Lojistik',
         'DFDS A/S',
         'Attica Holdings',
+        'ANEK Lines',
+        'Minoan Lines',
         'Grimaldi Group',
+        'Moby S.p.A.',
         'Stena Line',
         'Tallink Grupp',
         'Viking Line',
         'Brittany Ferries',
-        'Minoan Lines',
+        'Corsica Ferries',
+        'Balearia',
         'Color Line',
+        'Hurtigruten',
+        'Irish Ferries',
+        'P&O Ferries',
         'COSCO Shipping',
         'Evergreen Marine',
-        'Ulusoy Denizcilik',
-        'Ekol Lojistik',
+        'ZIM Integrated Shipping',
+        'Yang Ming Marine',
+        'OOCL',
+        'Wallenius Wilhelmsen',
       ];
 
   const results: LiveCompanyRecord[] = [];
@@ -126,7 +140,7 @@ export async function handleFleetCompaniesSearch(context: PagesContext): Promise
 
   await Promise.all(
     queries.map(async (term) => {
-      const gleifUrl = `https://api.gleif.org/api/v1/lei-records?filter[fulltext]=${encodeURIComponent(term)}&page[size]=${rawQ ? 25 : 3}`;
+      const gleifUrl = `https://api.gleif.org/api/v1/lei-records?filter[fulltext]=${encodeURIComponent(term)}&page[size]=${rawQ ? 30 : 3}`;
       const data = await fetchJsonSafe<{
         data?: Array<{
           id?: string;
@@ -167,7 +181,7 @@ export async function handleFleetCompaniesSearch(context: PagesContext): Promise
     ok: true,
     query: rawQ || 'featured_live_gleif_maritime',
     count: results.length,
-    companies: results.slice(0, 45),
+    companies: results.slice(0, 80),
     fetched_at: new Date().toISOString(),
   });
 }
