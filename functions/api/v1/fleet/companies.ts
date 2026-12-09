@@ -129,9 +129,9 @@ SELECT ?op ?opLabel ?iso (COUNT(DISTINCT ?ship) AS ?fleetCount) WHERE {
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en". }
 }
 GROUP BY ?op ?opLabel ?iso
-HAVING (COUNT(DISTINCT ?ship) >= 2)
+HAVING (COUNT(DISTINCT ?ship) >= 3)
 ORDER BY DESC(?fleetCount)
-LIMIT 300
+LIMIT 180
 `.trim();
 
   const data = await fetchJsonSafe<{
