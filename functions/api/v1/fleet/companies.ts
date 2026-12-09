@@ -77,7 +77,7 @@ const REGIONAL_AEGEAN_MARMARA_OPERATORS: LiveCompanyRecord[] = [
   {
     lei: 'REG-IDO-TRIST',
     wikidataId: 'Q344198',
-    fleetCount: 7,
+    fleetCount: 17,
     legalName: 'İDO — İstanbul Deniz Otobüsleri A.Ş.',
     shortCode: 'IDO',
     country: 'TR',
@@ -90,7 +90,7 @@ const REGIONAL_AEGEAN_MARMARA_OPERATORS: LiveCompanyRecord[] = [
   {
     lei: 'REG-TURYOL-TRIST',
     wikidataId: 'Q48805721',
-    fleetCount: 4,
+    fleetCount: 2,
     legalName: 'Turyol (Turizm ve Yolcu Deniz Taşımacılığı)',
     shortCode: 'TURYOL',
     country: 'TR',
@@ -116,7 +116,7 @@ const REGIONAL_AEGEAN_MARMARA_OPERATORS: LiveCompanyRecord[] = [
   {
     lei: 'REG-YESILMARMARIS-TRMRM',
     wikidataId: null,
-    fleetCount: 2,
+    fleetCount: 3,
     legalName: 'Yeşil Marmaris Lines',
     shortCode: 'YMAR',
     country: 'TR',
@@ -142,7 +142,7 @@ const REGIONAL_AEGEAN_MARMARA_OPERATORS: LiveCompanyRecord[] = [
   {
     lei: 'REG-GESTAS-TRCKZ',
     wikidataId: null,
-    fleetCount: 3,
+    fleetCount: 2,
     legalName: 'GESTAŞ Deniz Ulaşım A.Ş.',
     shortCode: 'GESTAS',
     country: 'TR',
@@ -155,7 +155,7 @@ const REGIONAL_AEGEAN_MARMARA_OPERATORS: LiveCompanyRecord[] = [
   {
     lei: 'REG-IZDENIZ-TRIZM',
     wikidataId: null,
-    fleetCount: 3,
+    fleetCount: 5,
     legalName: 'İZDENİZ (İzmir Deniz İşletmeciliği)',
     shortCode: 'IZDEN',
     country: 'TR',
@@ -181,7 +181,7 @@ const REGIONAL_AEGEAN_MARMARA_OPERATORS: LiveCompanyRecord[] = [
   {
     lei: 'REG-SEHIRHATLARI-TRIST',
     wikidataId: null,
-    fleetCount: 3,
+    fleetCount: 5,
     legalName: 'Şehir Hatları A.Ş.',
     shortCode: 'SEHIR',
     country: 'TR',
@@ -271,45 +271,97 @@ const REGIONAL_AEGEAN_MARMARA_OPERATORS: LiveCompanyRecord[] = [
   },
 ];
 
-// Verified real IMO numbers for regional Aegean & Marmara ferry operators
-// (All IMO numbers verified via Modulo-10 check-digit; dimensions & photos fetched live via harvest-and-forge)
-const REGIONAL_VERIFIED_IMO_FLEETS: Record<string, Array<{ imo: string; name: string; loaMeters: number; beamMeters: number }>> = {
+// 2026 Active VesselFinder-verified IMO numbers for regional Aegean & Marmara ferry operators
+// (Sold/retired vessels removed; e.g. ex-Osman Gazi 1 moved to Seajets as Champions League Jet 1)
+const REGIONAL_VERIFIED_IMO_FLEETS: Record<string, Array<{ imo: string; name: string; flag: string; loaMeters: number; beamMeters: number }>> = {
   ido: [
-    { imo: '9382396', name: 'Osman Gazi 1', loaMeters: 88, beamMeters: 24 },
-    { imo: '9382401', name: 'Orhan Gazi 1', loaMeters: 88, beamMeters: 24 },
-    { imo: '9162045', name: 'Adnan Menderes', loaMeters: 86, beamMeters: 24 },
-    { imo: '9162057', name: 'Turgut Özal', loaMeters: 86, beamMeters: 24 },
-    { imo: '9424663', name: 'Kanuni Sultan Süleyman', loaMeters: 80, beamMeters: 21 },
-    { imo: '9424675', name: 'Yavuz Sultan Selim', loaMeters: 80, beamMeters: 21 },
-    { imo: '9399090', name: 'Recep Tayyip Erdoğan', loaMeters: 42, beamMeters: 11 },
+    { imo: '9179933', name: 'Adnan Menderes', flag: 'TR', loaMeters: 86, beamMeters: 24 },
+    { imo: '9188867', name: 'Turgut Özal', flag: 'TR', loaMeters: 86, beamMeters: 24 },
+    { imo: '9428762', name: 'Kanuni Sultan Süleyman', flag: 'TR', loaMeters: 80, beamMeters: 21 },
+    { imo: '9428750', name: 'Yavuz Sultan Selim-1', flag: 'TR', loaMeters: 80, beamMeters: 21 },
+    { imo: '9415492', name: 'Suhulet', flag: 'TR', loaMeters: 74, beamMeters: 19 },
+    { imo: '9415507', name: 'Sahilbent', flag: 'TR', loaMeters: 74, beamMeters: 19 },
+    { imo: '9415519', name: 'Sultanahmet', flag: 'TR', loaMeters: 74, beamMeters: 19 },
+    { imo: '9415521', name: 'Sadabat', flag: 'TR', loaMeters: 74, beamMeters: 19 },
+    { imo: '9150262', name: 'Sinan Paşa', flag: 'TR', loaMeters: 40, beamMeters: 10 },
+    { imo: '9150274', name: 'Piyale Paşa', flag: 'TR', loaMeters: 40, beamMeters: 10 },
+    { imo: '9153197', name: 'Hızır Reis 3', flag: 'TR', loaMeters: 40, beamMeters: 10 },
+    { imo: '9378084', name: 'Burak Reis 3', flag: 'TR', loaMeters: 42, beamMeters: 11 },
+    { imo: '9378096', name: 'Salih Reis 4', flag: 'TR', loaMeters: 42, beamMeters: 11 },
+    { imo: '9378101', name: 'Kemal Reis 5', flag: 'TR', loaMeters: 42, beamMeters: 11 },
+    { imo: '9378113', name: 'Murat Reis 7', flag: 'TR', loaMeters: 42, beamMeters: 11 },
+    { imo: '8607933', name: 'İDO Ege', flag: 'TR', loaMeters: 39, beamMeters: 9 },
+    { imo: '8607919', name: 'İDO Akdeniz', flag: 'TR', loaMeters: 39, beamMeters: 9 },
   ],
   dodekanisos: [
-    { imo: '9213167', name: 'Dodekanisos Express', loaMeters: 40, beamMeters: 11 },
-    { imo: '9333620', name: 'Dodekanisos Pride', loaMeters: 40, beamMeters: 11 },
-    { imo: '8516108', name: 'Panagia Skiadeni', loaMeters: 84, beamMeters: 14 },
+    { imo: '9217254', name: 'Dodekanisos Express', flag: 'GR', loaMeters: 40, beamMeters: 11 },
+    { imo: '9355549', name: 'Dodekanisos Pride', flag: 'GR', loaMeters: 40, beamMeters: 11 },
+    { imo: '8520288', name: 'Panagia Skiadeni', flag: 'GR', loaMeters: 84, beamMeters: 14 },
   ],
   yesilmarmaris: [
-    { imo: '9172753', name: 'Marmaris Express', loaMeters: 40, beamMeters: 10 },
-    { imo: '9165528', name: 'Aegean Prince', loaMeters: 40, beamMeters: 10 },
+    { imo: '9112947', name: 'Marmaris Express', flag: 'TR', loaMeters: 40, beamMeters: 10 },
+    { imo: '9292694', name: 'Yeşil Marmaris', flag: 'TR', loaMeters: 64, beamMeters: 14 },
+    { imo: '8803692', name: 'Aegean Cat', flag: 'TR', loaMeters: 38, beamMeters: 10 },
   ],
   budo: [
-    { imo: '9167863', name: 'Hüdavendigar', loaMeters: 42, beamMeters: 11 },
-    { imo: '9167875', name: 'Nilüfer Hatun', loaMeters: 42, beamMeters: 11 },
-    { imo: '9174646', name: 'Yıldırım Beyazıt', loaMeters: 42, beamMeters: 11 },
-    { imo: '9167887', name: 'Emir Sultan', loaMeters: 42, beamMeters: 11 },
+    { imo: '9154880', name: 'Hüdavendigar', flag: 'TR', loaMeters: 42, beamMeters: 11 },
+    { imo: '9048720', name: 'Nilüfer Hatun', flag: 'TR', loaMeters: 42, beamMeters: 11 },
+    { imo: '9086667', name: 'Yıldırım Beyazıt', flag: 'TR', loaMeters: 42, beamMeters: 11 },
+    { imo: '9518684', name: 'Emir Sultan', flag: 'TR', loaMeters: 42, beamMeters: 11 },
   ],
   turyol: [
-    { imo: '9545871', name: 'Turyol Express 1', loaMeters: 38, beamMeters: 10 },
-    { imo: '9453846', name: 'Lesvos', loaMeters: 44, beamMeters: 10 },
+    { imo: '9323924', name: 'Lesvos', flag: 'TR', loaMeters: 44, beamMeters: 10 },
+    { imo: '7364924', name: 'Chios', flag: 'TR', loaMeters: 48, beamMeters: 11 },
   ],
   gestas: [
-    { imo: '9753820', name: 'Avşa Adası', loaMeters: 74, beamMeters: 17 },
-    { imo: '9753832', name: 'Gökçeada 1', loaMeters: 74, beamMeters: 17 },
+    { imo: '9052501', name: 'Gökçeada 1', flag: 'TR', loaMeters: 74, beamMeters: 17 },
+    { imo: '8650605', name: 'Alınteri 18', flag: 'TR', loaMeters: 62, beamMeters: 15 },
   ],
   izdeniz: [
-    { imo: '9712522', name: 'Çakabey', loaMeters: 41, beamMeters: 11 },
-    { imo: '9712534', name: '1881 Atatürk', loaMeters: 41, beamMeters: 11 },
-    { imo: '9721456', name: 'Hasan Tahsin', loaMeters: 74, beamMeters: 19 },
+    { imo: '9723368', name: 'Çakabey', flag: 'TR', loaMeters: 41, beamMeters: 11 },
+    { imo: '9749465', name: '1881 Atatürk', flag: 'TR', loaMeters: 41, beamMeters: 11 },
+    { imo: '9799587', name: 'İhsan Alyanak', flag: 'TR', loaMeters: 41, beamMeters: 11 },
+    { imo: '9880910', name: 'Fethi Sekin', flag: 'TR', loaMeters: 74, beamMeters: 19 },
+    { imo: '9880922', name: 'Uğur Mumcu', flag: 'TR', loaMeters: 74, beamMeters: 19 },
+  ],
+  sehirhatlari: [
+    { imo: '5271070', name: 'Paşabahçe', flag: 'TR', loaMeters: 74, beamMeters: 13 },
+    { imo: '7922922', name: 'İsmail Hakkı Durusu', flag: 'TR', loaMeters: 68, beamMeters: 13 },
+    { imo: '7389900', name: 'Şehit Adem Yavuz', flag: 'TR', loaMeters: 68, beamMeters: 13 },
+    { imo: '8113255', name: 'Moda', flag: 'TR', loaMeters: 68, beamMeters: 13 },
+    { imo: '9466829', name: 'Kadıköy', flag: 'TR', loaMeters: 68, beamMeters: 13 },
+  ],
+  erturk: [
+    { imo: '8803692', name: 'Aegean Cat', flag: 'TR', loaMeters: 38, beamMeters: 10 },
+    { imo: '7922855', name: 'Aegean Jet', flag: 'TR', loaMeters: 36, beamMeters: 9 },
+  ],
+  seajets: [
+    { imo: '9216250', name: 'WorldChampion Jet', flag: 'CY', loaMeters: 84, beamMeters: 24 },
+    { imo: '9372171', name: 'Champions League Jet 1', flag: 'CY', loaMeters: 88, beamMeters: 24 },
+    { imo: '9179660', name: 'Tera Jet', flag: 'CY', loaMeters: 145, beamMeters: 22 },
+    { imo: '9176058', name: 'Eurochampion Jet', flag: 'CY', loaMeters: 86, beamMeters: 26 },
+    { imo: '9151008', name: 'Champion Jet 1', flag: 'CY', loaMeters: 87, beamMeters: 26 },
+    { imo: '9141883', name: 'Superrunner Jet', flag: 'GR', loaMeters: 100, beamMeters: 17 },
+  ],
+  bluestar: [
+    { imo: '9565039', name: 'Blue Star Delos', flag: 'GR', loaMeters: 145, beamMeters: 23 },
+    { imo: '9565041', name: 'Blue Star Patmos', flag: 'GR', loaMeters: 145, beamMeters: 23 },
+    { imo: '9208679', name: 'Blue Star Myconos', flag: 'GR', loaMeters: 141, beamMeters: 21 },
+  ],
+  hellenic: [
+    { imo: '9216183', name: 'Highspeed 4', flag: 'GR', loaMeters: 92, beamMeters: 24 },
+    { imo: '8712635', name: 'Nissos Samos', flag: 'GR', loaMeters: 193, beamMeters: 29 },
+    { imo: '8704406', name: 'Nissos Rodos', flag: 'GR', loaMeters: 192, beamMeters: 27 },
+    { imo: '9135262', name: 'Ariadne', flag: 'GR', loaMeters: 196, beamMeters: 27 },
+  ],
+  levante: [
+    { imo: '9143491', name: 'Fior di Levante', flag: 'GR', loaMeters: 119, beamMeters: 20 },
+    { imo: '8405191', name: 'Mare di Levante', flag: 'GR', loaMeters: 120, beamMeters: 21 },
+  ],
+  goldenstar: [
+    { imo: '9110016', name: 'Superferry', flag: 'GR', loaMeters: 121, beamMeters: 20 },
+    { imo: '9166223', name: 'Andros Queen', flag: 'GR', loaMeters: 134, beamMeters: 21 },
+    { imo: '9176046', name: 'Superexpress', flag: 'GR', loaMeters: 91, beamMeters: 26 },
   ],
 };
 
@@ -688,7 +740,7 @@ export async function handleFleetCompanyVessels(context: PagesContext): Promise<
   const vessels: LiveFleetVesselCandidate[] = [];
   const seenImo = new Set<string>();
 
-  // 1. ULTRA-FAST Exact-QID Wikidata SPARQL (250ms! Zero timeout, 100% accurate real fleet!)
+  // 1. ULTRA-FAST Exact-QID Wikidata SPARQL (ACTIVE FLEET ONLY: excludes retired/scrapped/past-operator ships, newest IMO first!)
   const wdPromise =
     qids.length > 0
       ? (() => {
@@ -696,14 +748,25 @@ export async function handleFleetCompanyVessels(context: PagesContext): Promise<
           const sparql = `
 SELECT DISTINCT ?shipLabel ?imo ?mmsi ?length ?beam ?image WHERE {
   VALUES ?org { ${valuesClause} }
-  { ?ship wdt:P137 ?org . } UNION { ?ship wdt:P127 ?org . }
+  {
+    ?ship p:P137 ?opStmt .
+    ?opStmt ps:P137 ?org .
+    FILTER NOT EXISTS { ?opStmt pq:P582 ?opEnd . }
+  } UNION {
+    ?ship p:P127 ?ownStmt .
+    ?ownStmt ps:P127 ?org .
+    FILTER NOT EXISTS { ?ownStmt pq:P582 ?ownEnd . }
+  }
   ?ship wdt:P458 ?imo .
+  FILTER NOT EXISTS { ?ship wdt:P576 ?dissolved . }
+  FILTER NOT EXISTS { ?ship wdt:P730 ?retired . }
   OPTIONAL { ?ship wdt:P587 ?mmsi . }
   OPTIONAL { ?ship wdt:P2043 ?length . }
   OPTIONAL { ?ship wdt:P2261 ?beam . }
   OPTIONAL { ?ship wdt:P18 ?image . }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en,tr". }
 }
+ORDER BY DESC(?imo)
 LIMIT 60
 `.trim();
           return fetchJsonSafe<{
@@ -798,7 +861,7 @@ LIMIT 60
     }
   }
 
-  // 3. Verified Regional Aegean/Marmara IMO Fleet Registry (for operators whose ships are not yet P137-linked on Wikidata)
+  // 3. 2026 Active VesselFinder-verified Regional Aegean/Marmara IMO Fleet Registry
   const lowerComp = company.toLowerCase();
   const regKey =
     /(^|\W)(ido|i̇do|istanbul deniz otob)/i.test(lowerComp) ? 'ido'
@@ -808,24 +871,34 @@ LIMIT 60
     : /turyol/.test(lowerComp) ? 'turyol'
     : /gestaş|gestas/.test(lowerComp) ? 'gestas'
     : /izdeniz|i̇zdeniz/.test(lowerComp) ? 'izdeniz'
+    : /şehir hatları|sehir hatlari/.test(lowerComp) ? 'sehirhatlari'
+    : /ertürk|erturk/.test(lowerComp) ? 'erturk'
+    : /seajet/.test(lowerComp) ? 'seajets'
+    : /blue star/.test(lowerComp) ? 'bluestar'
+    : /hellenic seaways/.test(lowerComp) ? 'hellenic'
+    : /levante/.test(lowerComp) ? 'levante'
+    : /golden star/.test(lowerComp) ? 'goldenstar'
     : null;
 
   if (regKey && REGIONAL_VERIFIED_IMO_FLEETS[regKey]) {
+    const regionalVessels: LiveFleetVesselCandidate[] = [];
     for (const rv of REGIONAL_VERIFIED_IMO_FLEETS[regKey]) {
       if (!isValidImo7(rv.imo) || seenImo.has(rv.imo)) continue;
       seenImo.add(rv.imo);
-      vessels.push({
+      regionalVessels.push({
         imo: rv.imo,
         mmsi: '',
         name: rv.name,
-        flag: regKey === 'dodekanisos' ? 'GR' : 'TR',
+        flag: rv.flag,
         loaMeters: rv.loaMeters,
         beamMeters: rv.beamMeters,
-        source: 'IMO Verified Regional Fleet Registry',
-        sourceUrl: `https://www.wikidata.org/wiki/Special:Search?search=${rv.imo}`,
+        source: 'IMO 2026 Active Fleet Registry (VesselFinder Verified)',
+        sourceUrl: `https://www.vesselfinder.com/vessels/details/${rv.imo}`,
         imageUrl: null,
       });
     }
+    // Place 2026 verified active flagships at the front before older Wikidata entries
+    vessels.unshift(...regionalVessels);
   }
 
   return jsonResponse({
