@@ -2,8 +2,13 @@ export interface PagesAssetsFetcher {
   fetch(input: Request | string, init?: RequestInit): Promise<Response>;
 }
 
+export interface CloudflareAiBinding {
+  run(model: string, inputs: Record<string, unknown>): Promise<unknown>;
+}
+
 export interface PagesEnv {
   ASSETS?: PagesAssetsFetcher;
+  AI?: CloudflareAiBinding;
   AISSTREAM_API_KEY?: string;
   BARENTSWATCH_CLIENT_ID?: string;
   MARINETRAFFIC_API_KEY?: string;

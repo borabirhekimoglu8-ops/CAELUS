@@ -1246,6 +1246,66 @@ export async function executeDualBrainCommand(params: {
     };
   }
 
+  // 10–14. Canlı Cloudflare Workers AI + v7 Nöro-Sembolik Koridor & Sorgu Motoru
+  if (typeof window !== 'undefined' && typeof fetch === 'function') {
+    const host = window.location?.hostname ?? '';
+    const isLiveWebOrigin =
+      host !== '' && host !== 'localhost' && host !== '127.0.0.1' && host !== '::1';
+    const shouldQueryLiveEdgeChat =
+      isLiveWebOrigin &&
+      (toolCall.toolName === 'query_notebook' ||
+        (toolCall.toolName === 'query_breakeven_finance' && !context.evalBundle) ||
+        (toolCall.toolName === 'query_safety_ukc' && !context.evalBundle) ||
+        (toolCall.toolName === 'query_speed_schedule' && !context.evalBundle) ||
+        /(olmayan|dışında|hariç|en karl|en kârl|most profitable|outside|except)/i.test(query));
+
+    if (shouldQueryLiveEdgeChat) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 9000);
+      try {
+        const resp = await fetch('/api/v1/core/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            query,
+            language,
+            contextSummary: contextSnapshotTr,
+          }),
+          signal: ctrl.signal,
+        });
+        clearTimeout(timer);
+        if (resp.ok) {
+          const liveData = (await resp.json()) as {
+            ok?: boolean;
+            answerText?: string;
+            spokenText?: string;
+            citations?: string[];
+            engine?: string;
+            model?: string;
+          };
+          if (liveData.ok && liveData.answerText) {
+            return {
+              language,
+              answerText: liveData.answerText,
+              spokenText: liveData.spokenText || liveData.answerText,
+              citations:
+                Array.isArray(liveData.citations) && liveData.citations.length > 0
+                  ? liveData.citations
+                  : ['CAELUS Core Live Edge'],
+              toolCall,
+              actionSummaryTr: null,
+              is90sBriefing: false,
+              estimatedSpeechSeconds: 14,
+              contextSnapshotTr,
+            };
+          }
+        }
+      } catch {
+        clearTimeout(timer);
+      }
+    }
+  }
+
   // 10–14. Deterministik Bilgi / Emniyet / Hız / Finans / Vize / Defter Sorguları
   const routeName = context.route
     ? `${context.route.origin.name} – ${context.route.destination.name}`

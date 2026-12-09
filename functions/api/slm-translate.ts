@@ -90,12 +90,41 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
           ? `Madame, Monsieur,\n\nNous accusons réception de votre notification relative au navire ${vesselCtx} (${corridorCtx}). Nos équipes confirment la transmission des justificatifs requis${deadlines[0] ? ` avant ${deadlines[0]}` : ''}.\n\nCordialement,\nCAELUS Maritime Operations`
           : `Dear Sir / Madam,\n\nThank you for your notice regarding ${vesselCtx} on ${corridorCtx}. We confirm compliance with the required documentation and schedule${deadlines[0] ? ` (${deadlines[0]})` : ''}.\n\nKind regards,\nCAELUS Maritime Operations`;
 
+    let turkishExecutiveSummary = summaryParts.join(' ');
+    let engine = 'cloudflare_edge';
+    let model = 'caelus-edge-maritime-deterministic-v1';
+
+    if (context.env?.AI) {
+      try {
+        const aiRaw = await context.env.AI.run('@cf/meta/llama-3.1-8b-instruct-fast', {
+          messages: [
+            {
+              role: 'system',
+              content:
+                'Summarize the following maritime correspondence in concise, formal Turkish (max 3 sentences), highlighting deadlines, financial amounts, and required compliance actions.',
+            },
+            { role: 'user', content: rawText.slice(0, 2000) },
+          ],
+          max_tokens: 220,
+          temperature: 0.1,
+        });
+        const aiObj = aiRaw as { response?: string } | null;
+        if (aiObj && typeof aiObj.response === 'string' && aiObj.response.trim().length > 10) {
+          turkishExecutiveSummary = aiObj.response.trim();
+          engine = 'cloudflare_workers_ai';
+          model = '@cf/meta/llama-3.1-8b-instruct-fast';
+        }
+      } catch {
+        // Fall back to deterministic summary if Workers AI quota is exhausted
+      }
+    }
+
     return jsonResponse({
-      engine: 'cloudflare_edge',
-      model: 'caelus-edge-maritime-deterministic-v1',
+      engine,
+      model,
       correspondence: {
         detectedLanguage: lang,
-        turkishExecutiveSummary: summaryParts.join(' '),
+        turkishExecutiveSummary,
         extractedDeadlines: deadlines,
         extractedAmounts: amounts,
         diplomaticReplyLang: lang,

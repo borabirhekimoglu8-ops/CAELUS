@@ -8,6 +8,7 @@ import * as slmTranslate from '../../functions/api/slm-translate';
 import * as basemapPmtiles from '../../functions/api/tiles/basemap.pmtiles';
 import * as v1Agencies from '../../functions/api/v1/agencies';
 import * as v1CoreAgents from '../../functions/api/v1/core/agents';
+import * as v1CoreChat from '../../functions/api/v1/core/chat';
 import { handleV7CoreEdgeRoute } from '../../functions/api/v1/core/v7_edge';
 import * as v1FeedsStatus from '../../functions/api/v1/feeds/status';
 import * as v1Invariants from '../../functions/api/v1/invariants';
@@ -134,6 +135,11 @@ async function routeApiRequest(
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
 
+  if (pathname === '/api/v1/core/chat') {
+    if (method === 'POST') return v1CoreChat.onRequestPost(ctx);
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
   if (pathname.startsWith('/api/v1/core/v7/')) {
     const v7Resp = await handleV7CoreEdgeRoute(request, pathname);
     if (v7Resp) {
@@ -162,12 +168,23 @@ async function routeApiRequest(
           airgap_strict: true,
           ollama_detected: false,
           llamacpp_detected: false,
-          online_api_configured: false,
+          online_api_configured: Boolean(env.AI),
+          ai_binding_active: Boolean(env.AI),
           max_steps_cap: 8,
           max_tokens_cap: 4096,
           tiers: {
-            fast_local: { provider: 'cloudflare_edge', model: 'caelus-edge-fast-slm', latency_ms: 2, role: 'fast_local' },
-            reasoning: { provider: 'cloudflare_edge', model: 'caelus-neuro-symbolic-v6', latency_ms: 4, role: 'reasoning' },
+            fast_local: {
+              provider: env.AI ? 'cloudflare_workers_ai' : 'cloudflare_edge',
+              model: env.AI ? '@cf/meta/llama-3.1-8b-instruct-fast' : 'caelus-edge-fast-slm',
+              latency_ms: 2,
+              role: 'fast_local',
+            },
+            reasoning: {
+              provider: env.AI ? 'cloudflare_workers_ai+v7' : 'cloudflare_edge',
+              model: 'caelus-neuro-symbolic-v7',
+              latency_ms: 4,
+              role: 'reasoning',
+            },
           },
           timestamp_utc: new Date().toISOString(),
         })

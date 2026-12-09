@@ -8,6 +8,9 @@
       "enabled": true
     }
   },
+  "ai": {
+    "binding": "AI"
+  },
   "assets": {
     "binding": "ASSETS",
     "directory": "../../.wrangler-dist-app",
