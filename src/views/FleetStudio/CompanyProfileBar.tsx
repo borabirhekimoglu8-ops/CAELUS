@@ -40,22 +40,25 @@ interface LiveFleetVesselItem {
 }
 
 const QUICK_OPERATORS = [
+  'İDO',
+  'Turyol',
+  'Dodekanisos Seaways',
+  'Yeşil Marmaris',
+  'BUDO',
+  'GESTAŞ',
+  'İZDENİZ',
+  'Seajets',
+  'Blue Star Ferries',
+  'Hellenic Seaways',
   'MSC',
   'Maersk',
   'CMA CGM',
-  'Hapag-Lloyd',
   'Arkas',
   'DFDS',
   'Stena Line',
   'Tallink',
   'Viking Line',
   'Grimaldi',
-  'Attica',
-  'COSCO',
-  'Evergreen',
-  'ZIM',
-  'Brittany Ferries',
-  'Hurtigruten',
 ] as const;
 
 const COUNTRY_FILTER_OPTIONS = [
