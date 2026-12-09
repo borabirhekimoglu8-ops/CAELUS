@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ShieldAlert,
   Compass,
@@ -10,6 +10,9 @@ import {
   CheckCircle2,
   AlertTriangle,
   Sparkles,
+  Mic,
+  Square,
+  Upload,
 } from 'lucide-react';
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
@@ -147,23 +150,128 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
     });
   }, [route, vessel, avgTicketFareEur, fuelPriceEurPerTon, eodActualPax, eodActualFuelKg]);
 
-  // 4. Meeting / VHF Action Extractor State
+  // 4. Meeting / VHF Action Extractor State (zero static demo fallback — live mic, file upload, or direct input)
   const [meetingText, setMeetingText] = useState<string>(
-    SAMPLE_MEETING_VHF_TRANSCRIPTS[0].transcript
+    SAMPLE_MEETING_VHF_TRANSCRIPTS[0]?.transcript ?? ''
   );
   const [meetingResult, setMeetingResult] = useState<LiveMeetingExtractionResult | null>(null);
   const [meetingBusy, setMeetingBusy] = useState(false);
+  const [vhfListening, setVhfListening] = useState(false);
+  const [vhfMicNote, setVhfMicNote] = useState<string>('');
+  const vhfRecognitionRef = useRef<{ stop: () => void } | null>(null);
+  const meetingFileInputRef = useRef<HTMLInputElement | null>(null);
 
   // 5. Competitor Screenshot / PDF Tariff Parser State
   const [compInputText, setCompInputText] = useState<string>(
-    SAMPLE_COMPETITOR_BROCHURES[0].rawText
+    SAMPLE_COMPETITOR_BROCHURES[0]?.rawText ?? ''
   );
   const [compFilename, setCompFilename] = useState<string>(
-    SAMPLE_COMPETITOR_BROCHURES[0].filename
+    SAMPLE_COMPETITOR_BROCHURES[0]?.filename ?? ''
   );
   const [compResult, setCompResult] = useState<CompetitorTariffParseResult | null>(
     latestCompetitorParse
   );
+  const compFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    return () => {
+      try {
+        vhfRecognitionRef.current?.stop();
+      } catch {
+        // ignore stop errors on unmount
+      }
+    };
+  }, []);
+
+  const handleToggleVhfMic = () => {
+    if (vhfListening) {
+      try {
+        vhfRecognitionRef.current?.stop();
+      } catch {
+        // ignore
+      }
+      vhfRecognitionRef.current = null;
+      setVhfListening(false);
+      return;
+    }
+    const SpeechRec =
+      typeof window !== 'undefined'
+        ? ((window as unknown as Record<string, unknown>).SpeechRecognition ??
+            (window as unknown as Record<string, unknown>).webkitSpeechRecognition)
+        : undefined;
+    if (typeof SpeechRec !== 'function') {
+      setVhfMicNote(
+        locale === 'tr'
+          ? 'Bu tarayıcıda canlı mikrofon tanıma desteklenmiyor; metin yapıştırın veya dosya yükleyin.'
+          : locale === 'el'
+            ? 'Η ζωντανή αναγνώριση μικροφώνου δεν υποστηρίζεται· επικολλήστε κείμενο ή ανεβάστε αρχείο.'
+            : locale === 'fr'
+              ? 'Reconnaissance micro non prise en charge ; collez un texte ou importez un fichier.'
+              : 'Live browser speech recognition is unavailable; paste transcript text or upload a file.'
+      );
+      return;
+    }
+    try {
+      const rec = new (SpeechRec as new () => {
+        lang: string;
+        continuous: boolean;
+        interimResults: boolean;
+        onresult: ((ev: { results?: ArrayLike<ArrayLike<{ transcript?: string }>> }) => void) | null;
+        onerror: (() => void) | null;
+        onend: (() => void) | null;
+        start: () => void;
+        stop: () => void;
+      })();
+      rec.lang = speechLang;
+      rec.continuous = true;
+      rec.interimResults = false;
+      rec.onresult = (ev) => {
+        const results = ev?.results;
+        if (!results) return;
+        const chunks: string[] = [];
+        for (let i = 0; i < results.length; i++) {
+          const piece = results[i]?.[0]?.transcript?.trim();
+          if (piece) chunks.push(piece);
+        }
+        if (chunks.length > 0) {
+          setMeetingText((prev) => (prev.trim() ? `${prev.trim()}\n${chunks.join(' ')}` : chunks.join(' ')));
+        }
+      };
+      rec.onerror = () => {
+        setVhfListening(false);
+        vhfRecognitionRef.current = null;
+      };
+      rec.onend = () => {
+        setVhfListening(false);
+        vhfRecognitionRef.current = null;
+      };
+      vhfRecognitionRef.current = rec;
+      setVhfMicNote('');
+      setVhfListening(true);
+      rec.start();
+    } catch {
+      setVhfListening(false);
+    }
+  };
+
+  const handleUploadMeetingFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    setMeetingText(text);
+    setVhfMicNote(`${file.name} (${text.length} ch)`);
+    e.target.value = '';
+  };
+
+  const handleUploadCompetitorFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    setCompInputText(text);
+    setCompFilename(file.name);
+    handleParseCompetitor(text, file.name);
+    e.target.value = '';
+  };
 
   const handleRunRedTeamFresh = async () => {
     const res = await runRedTeamDevilsAdvocateAsync({
@@ -686,7 +794,82 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
       {/* 4. CANLI TOPLANTI / VHF DİNLEYİCİ & AKSİYON ÇIKARICI */}
       {activeTab === 'meeting_vhf' && (
         <div data-testid="wave2-panel-meeting" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
+            <button
+              type="button"
+              data-testid="meeting-vhf-mic-btn"
+              onClick={handleToggleVhfMic}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                background: vhfListening ? '#7F1D1D' : '#00205B',
+                border: vhfListening ? '1px solid #F87171' : '1px solid #38BDF8',
+                borderRadius: '0px',
+                padding: '6px 10px',
+                color: '#FFFFFF',
+                fontSize: '11px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {vhfListening ? <Square size={12} /> : <Mic size={12} />}
+              <span>
+                {vhfListening
+                  ? locale === 'tr'
+                    ? 'VHF / Mikrofonu Durdur'
+                    : locale === 'el'
+                      ? 'Διακοπή VHF / Μικροφώνου'
+                      : locale === 'fr'
+                        ? 'Arrêter VHF / Micro'
+                        : 'Stop VHF / Mic'
+                  : locale === 'tr'
+                    ? 'Canlı VHF / Mikrofon Dinle'
+                    : locale === 'el'
+                      ? 'Ζωντανή Ακρόαση VHF / Μικροφώνου'
+                      : locale === 'fr'
+                        ? 'Écoute VHF / Micro en Direct'
+                        : 'Listen Live VHF / Mic'}
+              </span>
+            </button>
+
+            <input
+              ref={meetingFileInputRef}
+              type="file"
+              accept=".txt,.md,.csv,.srt,.log"
+              onChange={(e) => void handleUploadMeetingFile(e)}
+              style={{ display: 'none' }}
+            />
+            <button
+              type="button"
+              data-testid="meeting-upload-file-btn"
+              onClick={() => meetingFileInputRef.current?.click()}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                background: 'rgba(11, 20, 38, 0.88)',
+                border: '1px solid var(--caelus-border-strong)',
+                borderRadius: '0px',
+                padding: '6px 10px',
+                color: '#E2E8F0',
+                fontSize: '11px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <Upload size={12} />
+              <span>
+                {locale === 'tr'
+                  ? 'Kayıt Dosyası Yükle (.txt/.srt)'
+                  : locale === 'el'
+                    ? 'Μεταφόρτωση Αρχείου (.txt/.srt)'
+                    : locale === 'fr'
+                      ? 'Importer Transcription (.txt/.srt)'
+                      : 'Upload Transcript (.txt/.srt)'}
+              </span>
+            </button>
+
             {SAMPLE_MEETING_VHF_TRANSCRIPTS.map((s) => (
               <button
                 key={s.id}
@@ -695,7 +878,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                 style={{
                   background: 'rgba(11, 20, 38, 0.84)',
                   border: '1px solid var(--caelus-border-subtle)',
-                  borderRadius: '6px',
+                  borderRadius: '0px',
                   padding: '5px 8px',
                   color: '#CBD5E1',
                   fontSize: '10px',
@@ -707,16 +890,29 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
             ))}
           </div>
 
+          {vhfMicNote && (
+            <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>{vhfMicNote}</div>
+          )}
+
           <textarea
             data-testid="meeting-transcript-input"
             value={meetingText}
             onChange={(e) => setMeetingText(e.target.value)}
+            placeholder={
+              locale === 'tr'
+                ? 'Canlı VHF kaydını, VTS anonsunu veya operasyon toplantı notunu buraya yapıştırın ya da yukarıdan mikrofon/dosya ile aktarın...'
+                : locale === 'el'
+                  ? 'Επικολλήστε ζωντανή απομαγνητοφώνηση VHF, ανακοίνωση VTS ή πρακτικά σύσκεψης...'
+                  : locale === 'fr'
+                    ? 'Collez ici une transcription VHF, une annonce VTS ou des notes de réunion opérationnelle...'
+                    : 'Paste live VHF transcript, VTS advisory, or operations meeting notes here, or capture via mic/file above...'
+            }
             rows={5}
             style={{
               width: '100%',
               background: 'rgba(7, 13, 25, 0.88)',
               border: '1px solid var(--caelus-border-strong)',
-              borderRadius: '9px',
+              borderRadius: '0px',
               padding: '9px',
               color: '#F1F5F9',
               fontSize: '11.5px',
@@ -727,17 +923,18 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
           <button
             type="button"
             data-testid="meeting-extract-btn"
-            disabled={meetingBusy}
+            disabled={meetingBusy || !meetingText.trim()}
             onClick={handleExtractMeeting}
             style={{
               background: 'var(--caelus-accent-btn-gradient)',
               color: '#F8FAFC',
               border: '1px solid rgba(56, 189, 248, 0.45)',
-              borderRadius: '8px',
+              borderRadius: '0px',
               padding: '8px 12px',
               fontSize: '11.5px',
               fontWeight: 700,
-              cursor: 'pointer',
+              cursor: meetingBusy || !meetingText.trim() ? 'not-allowed' : 'pointer',
+              opacity: meetingBusy || !meetingText.trim() ? 0.55 : 1,
             }}
           >
             {meetingBusy ? (locale === 'tr' ? 'İşleniyor...' : 'Processing...') : t('wave2.meetingExtractBtn')}
@@ -779,7 +976,48 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
       {/* 5. RAKİP EKRAN GÖRÜNTÜSÜ / PDF TARİFE AYRIŞTIRICI */}
       {activeTab === 'competitor_parser' && (
         <div data-testid="wave2-panel-competitor" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', alignItems: 'center' }}>
+            <input
+              ref={compFileInputRef}
+              type="file"
+              accept=".txt,.csv,.md,.json,.html"
+              onChange={(e) => void handleUploadCompetitorFile(e)}
+              style={{ display: 'none' }}
+            />
+            <button
+              type="button"
+              data-testid="competitor-upload-file-btn"
+              onClick={() => compFileInputRef.current?.click()}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '5px',
+                background: 'rgba(11, 20, 38, 0.88)',
+                border: '1px solid var(--caelus-border-strong)',
+                borderRadius: '0px',
+                padding: '6px 10px',
+                color: '#E2E8F0',
+                fontSize: '11px',
+                fontWeight: 600,
+                cursor: 'pointer',
+              }}
+            >
+              <Upload size={12} />
+              <span>
+                {locale === 'tr'
+                  ? 'Tarife Dosyası Yükle (.txt/.csv)'
+                  : locale === 'el'
+                    ? 'Μεταφόρτωση Τιμοκαταλόγου (.txt/.csv)'
+                    : locale === 'fr'
+                      ? 'Importer Tarif (.txt/.csv)'
+                      : 'Upload Tariff File (.txt/.csv)'}
+              </span>
+            </button>
+            {compFilename && (
+              <span className="caelus-mono-num" style={{ fontSize: '10.5px', color: '#94A3B8' }}>
+                {compFilename}
+              </span>
+            )}
             {SAMPLE_COMPETITOR_BROCHURES.map((b) => (
               <button
                 key={b.id}
@@ -792,7 +1030,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                 style={{
                   background: 'rgba(11, 20, 38, 0.84)',
                   border: '1px solid var(--caelus-border-subtle)',
-                  borderRadius: '6px',
+                  borderRadius: '0px',
                   padding: '5px 8px',
                   color: '#CBD5E1',
                   fontSize: '10px',
@@ -807,12 +1045,21 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
           <textarea
             value={compInputText}
             onChange={(e) => setCompInputText(e.target.value)}
+            placeholder={
+              locale === 'tr'
+                ? 'Rakip tarife metnini, sefer saatlerini veya broşür OCR çıktısını buraya yapıştırın (örn. 08:30 Tek Yön 35 EUR, Gidiş-Dönüş 55 EUR)...'
+                : locale === 'el'
+                  ? 'Επικολλήστε κείμενο τιμοκαταλόγου ή δρομολογίων ανταγωνιστή...'
+                  : locale === 'fr'
+                    ? 'Collez ici le tarif concurrent, les horaires ou le texte OCR de brochure...'
+                    : 'Paste competitor tariff text, timetable, or brochure OCR output here (e.g. 08:30 One-Way 35 EUR, Return 55 EUR)...'
+            }
             rows={4}
             style={{
               width: '100%',
               background: 'rgba(7, 13, 25, 0.88)',
               border: '1px solid var(--caelus-border-strong)',
-              borderRadius: '9px',
+              borderRadius: '0px',
               padding: '9px',
               color: '#F1F5F9',
               fontSize: '11px',
@@ -822,16 +1069,18 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
           <button
             type="button"
             data-testid="competitor-parse-btn"
+            disabled={!compInputText.trim()}
             onClick={() => handleParseCompetitor()}
             style={{
               background: 'var(--caelus-accent-btn-gradient)',
               color: '#F8FAFC',
               border: '1px solid rgba(56, 189, 248, 0.45)',
-              borderRadius: '8px',
+              borderRadius: '0px',
               padding: '8px 12px',
               fontSize: '11.5px',
               fontWeight: 700,
-              cursor: 'pointer',
+              cursor: !compInputText.trim() ? 'not-allowed' : 'pointer',
+              opacity: !compInputText.trim() ? 0.55 : 1,
             }}
           >
             {t('wave2.compParseBtn')} ({ingestedCount} {t('ui.recordsInVaultClose')}
