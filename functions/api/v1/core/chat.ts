@@ -172,11 +172,91 @@ const MULTI_BASIN_CORRIDORS: CorridorSpec[] = [
     midLat: 38.34,
     midLon: 26.22,
     typicalSpeedKn: 20,
-    avgLoadPax: 240,
+    avgLoadPax: 260,
     avgFareEur: 38,
     portFeePerCallEur: 680,
     dailyRoundTrips: 3,
+    demandStability: 0.88,
+  },
+  {
+    id: 'bodrum-kos',
+    name: 'Bodrum – Kos',
+    region: 'AEGEAN',
+    regionLabelTr: 'Ege Denizi',
+    regionLabelEn: 'Aegean Sea',
+    distanceNm: 11,
+    midLat: 36.96,
+    midLon: 27.36,
+    typicalSpeedKn: 22,
+    avgLoadPax: 310,
+    avgFareEur: 33,
+    portFeePerCallEur: 720,
+    dailyRoundTrips: 4,
+    demandStability: 0.91,
+  },
+  {
+    id: 'kusadasi-samos',
+    name: 'Kuşadası – Samos (Vathy)',
+    region: 'AEGEAN',
+    regionLabelTr: 'Ege Denizi',
+    regionLabelEn: 'Aegean Sea',
+    distanceNm: 21,
+    midLat: 37.81,
+    midLon: 27.11,
+    typicalSpeedKn: 21,
+    avgLoadPax: 240,
+    avgFareEur: 42,
+    portFeePerCallEur: 740,
+    dailyRoundTrips: 2,
+    demandStability: 0.86,
+  },
+  {
+    id: 'marmaris-rhodes',
+    name: 'Marmaris – Rodos',
+    region: 'AEGEAN',
+    regionLabelTr: 'Ege Denizi',
+    regionLabelEn: 'Aegean Sea',
+    distanceNm: 26,
+    midLat: 36.64,
+    midLon: 28.25,
+    typicalSpeedKn: 28,
+    avgLoadPax: 290,
+    avgFareEur: 46,
+    portFeePerCallEur: 860,
+    dailyRoundTrips: 2,
+    demandStability: 0.89,
+  },
+  {
+    id: 'sigacik-samos',
+    name: 'Sığacık – Samos (Karlovasi)',
+    region: 'AEGEAN',
+    regionLabelTr: 'Ege Denizi',
+    regionLabelEn: 'Aegean Sea',
+    distanceNm: 31,
+    midLat: 37.98,
+    midLon: 26.76,
+    typicalSpeedKn: 24,
+    avgLoadPax: 210,
+    avgFareEur: 40,
+    portFeePerCallEur: 620,
+    dailyRoundTrips: 2,
     demandStability: 0.84,
+  },
+  {
+    id: 'ayvalik-lesvos',
+    name: 'Ayvalık – Midilli (Lesvos)',
+    region: 'AEGEAN',
+    regionLabelTr: 'Ege Denizi',
+    regionLabelEn: 'Aegean Sea',
+    distanceNm: 18,
+    midLat: 39.2,
+    midLon: 26.62,
+    typicalSpeedKn: 20,
+    avgLoadPax: 230,
+    avgFareEur: 36,
+    portFeePerCallEur: 640,
+    dailyRoundTrips: 2,
+    demandStability: 0.85,
   },
 ];
 
@@ -230,6 +310,23 @@ function detectExcludedRegions(query: string): Set<CorridorSpec['region']> {
   return excluded;
 }
 
+function detectIncludedRegions(
+  query: string,
+  excluded: Set<CorridorSpec['region']>
+): Set<CorridorSpec['region']> {
+  const q = query.toLowerCase();
+  const included = new Set<CorridorSpec['region']>();
+  if (!excluded.has('AEGEAN') && /(ege|aegean|αιγαί|égée)/i.test(q)) included.add('AEGEAN');
+  if (!excluded.has('MARMARA') && /(marmara)/i.test(q)) included.add('MARMARA');
+  if (!excluded.has('BLACK_SEA') && /(karadeniz|black sea)/i.test(q)) included.add('BLACK_SEA');
+  if (!excluded.has('ADRIATIC') && /(adriyatik|adriatic)/i.test(q)) included.add('ADRIATIC');
+  if (!excluded.has('BALTIC') && /(baltık|baltik|baltic)/i.test(q)) included.add('BALTIC');
+  if (!excluded.has('WEST_MED') && /(batı akdeniz|cebelitarık|gibraltar|western med)/i.test(q)) included.add('WEST_MED');
+  if (!excluded.has('CHANNEL') && /(manş|english channel|dover|calais)/i.test(q)) included.add('CHANNEL');
+  if (!excluded.has('LEVANTE') && /(doğu akdeniz|kıbrıs|girne|cyprus|levant)/i.test(q)) included.add('LEVANTE');
+  return included;
+}
+
 function isCorridorProfitabilityQuery(query: string): boolean {
   return /(en\s*karl[ıi]|en\s*kârl[ıi]|karl[ıi]\s*hat|kârl[ıi]\s*hat|most\s*profitable|best\s*route|best\s*corridor|profitable\s*corridor|hangi\s*hat|neresi\s*karl|koridor\s*sırala|rank\s*corridor|route\s*profit)/i.test(
     query
@@ -277,7 +374,12 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   // -------------------------------------------------------------------------
   if (isCorridorProfitabilityQuery(query)) {
     const excluded = detectExcludedRegions(query);
-    const candidates = MULTI_BASIN_CORRIDORS.filter((c) => !excluded.has(c.region));
+    const included = detectIncludedRegions(query, excluded);
+    const candidates = MULTI_BASIN_CORRIDORS.filter((c) => {
+      if (excluded.has(c.region)) return false;
+      if (included.size > 0 && !included.has(c.region)) return false;
+      return true;
+    });
     const bunkerEurPerMt = 585; // MGO 0.1% benchmark EUR/MT
 
     const evaluated = await Promise.all(
@@ -318,12 +420,16 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     evaluated.sort((a, b) => b.cvar95RiskAdjustedEur - a.cvar95RiskAdjustedEur);
     const top3 = evaluated.slice(0, 3);
     const exclList = Array.from(excluded);
+    const inclList = Array.from(included);
 
     let answerText: string;
     if (language === 'en') {
-      const exclNote = exclList.length > 0 ? ` (excluding ${exclList.join(', ')})` : '';
+      const scopeParts: string[] = [];
+      if (inclList.length > 0) scopeParts.push(`region: ${inclList.join(', ')}`);
+      if (exclList.length > 0) scopeParts.push(`excluding ${exclList.join(', ')}`);
+      const scopeNote = scopeParts.length > 0 ? ` (${scopeParts.join('; ')})` : '';
       answerText =
-        `Live CAELUS v7 hydrodynamic & CVaR-95 corridor ranking${exclNote} using real-time Open-Meteo marine weather:\n` +
+        `Live CAELUS v7 hydrodynamic & CVaR-95 corridor ranking${scopeNote} using real-time Open-Meteo marine weather:\n` +
         top3
           .map(
             (r, idx) =>
@@ -331,9 +437,12 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
           )
           .join('\n');
     } else {
-      const exclNote = exclList.length > 0 ? ` (${exclList.join(', ')} hariç)` : '';
+      const scopeParts: string[] = [];
+      if (inclList.length > 0) scopeParts.push(`bölge: ${inclList.join(', ')}`);
+      if (exclList.length > 0) scopeParts.push(`${exclList.join(', ')} hariç`);
+      const scopeNote = scopeParts.length > 0 ? ` (${scopeParts.join('; ')})` : '';
       answerText =
-        `Canlı Open-Meteo deniz havası + CAELUS v7 hidrodinamik yakıt ve CVaR-95 risk modeliyle hesaplanan en kârlı hatlar${exclNote}:\n` +
+        `Canlı Open-Meteo deniz havası + CAELUS v7 hidrodinamik yakıt ve CVaR-95 risk modeliyle hesaplanan en kârlı hatlar${scopeNote}:\n` +
         top3
           .map(
             (r, idx) =>
