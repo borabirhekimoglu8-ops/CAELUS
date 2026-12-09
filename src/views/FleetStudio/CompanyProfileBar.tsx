@@ -425,11 +425,11 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
               display: 'flex',
               flexDirection: 'column',
               gap: '4px',
-              maxHeight: '140px',
+              maxHeight: '220px',
               overflowY: 'auto',
             }}
           >
-            {gleifCompanies.slice(0, 8).map((item) => (
+            {gleifCompanies.slice(0, 35).map((item) => (
               <div
                 key={item.lei}
                 style={{
@@ -514,11 +514,11 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
                 display: 'flex',
                 flexDirection: 'column',
                 gap: '4px',
-                maxHeight: '150px',
+                maxHeight: '220px',
                 overflowY: 'auto',
               }}
             >
-              {liveFleetVessels.slice(0, 10).map((v) => (
+              {liveFleetVessels.slice(0, 35).map((v) => (
                 <div
                   key={v.imo}
                   style={{

@@ -100,14 +100,33 @@ export async function handleFleetCompaniesSearch(context: PagesContext): Promise
   const rawQ = (url.searchParams.get('q') || '').trim();
   const queries = rawQ
     ? [rawQ]
-    : ['Maersk', 'Arkas Denizcilik', 'DFDS', 'Attica', 'Grimaldi', 'Stena Line', 'Tallink'];
+    : [
+        'Maersk A/S',
+        'MSC Mediterranean Shipping',
+        'CMA CGM',
+        'Hapag-Lloyd',
+        'Arkas Konteyner',
+        'DFDS A/S',
+        'Attica Holdings',
+        'Grimaldi Group',
+        'Stena Line',
+        'Tallink Grupp',
+        'Viking Line',
+        'Brittany Ferries',
+        'Minoan Lines',
+        'Color Line',
+        'COSCO Shipping',
+        'Evergreen Marine',
+        'Ulusoy Denizcilik',
+        'Ekol Lojistik',
+      ];
 
   const results: LiveCompanyRecord[] = [];
   const seenLei = new Set<string>();
 
   await Promise.all(
     queries.map(async (term) => {
-      const gleifUrl = `https://api.gleif.org/api/v1/lei-records?filter[fulltext]=${encodeURIComponent(term)}&page[size]=${rawQ ? 15 : 3}`;
+      const gleifUrl = `https://api.gleif.org/api/v1/lei-records?filter[fulltext]=${encodeURIComponent(term)}&page[size]=${rawQ ? 25 : 3}`;
       const data = await fetchJsonSafe<{
         data?: Array<{
           id?: string;
@@ -148,7 +167,7 @@ export async function handleFleetCompaniesSearch(context: PagesContext): Promise
     ok: true,
     query: rawQ || 'featured_live_gleif_maritime',
     count: results.length,
-    companies: results.slice(0, 20),
+    companies: results.slice(0, 45),
     fetched_at: new Date().toISOString(),
   });
 }
@@ -192,7 +211,7 @@ SELECT DISTINCT ?shipLabel ?imo ?mmsi ?length ?beam ?image WHERE {
   OPTIONAL { ?ship wdt:P18 ?image . }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en,tr". }
 }
-LIMIT 20
+LIMIT 35
 `.trim();
 
   const wikidataPromise = fetchJsonSafe<{
@@ -260,7 +279,7 @@ LIMIT 20
   if (Array.isArray(aisData)) {
     // First pass: ships whose live AIS name contains the company keyword
     for (const v of aisData) {
-      if (vessels.length >= 25) break;
+      if (vessels.length >= 40) break;
       const imo = String(v.imo || '').replace(/\D/g, '');
       const name = String(v.name || '').trim();
       if (!isValidImo7(imo) || !name || seenImo.has(imo)) continue;
@@ -281,12 +300,10 @@ LIMIT 20
       });
     }
 
-    // If neither Wikidata nor keyword AIS matched this specific legal name,
-    // also return live broadcasting commercial IMO ships from Digitraffic AIS so the user
-    // can immediately pick a real live vessel rather than hitting an empty wall.
-    if (vessels.length === 0) {
+    // Supplement with live broadcasting commercial IMO ships from Digitraffic AIS
+    if (vessels.length < 10) {
       for (const v of aisData) {
-        if (vessels.length >= 12) break;
+        if (vessels.length >= 25) break;
         const imo = String(v.imo || '').replace(/\D/g, '');
         const name = String(v.name || '').trim();
         if (!isValidImo7(imo) || !name || seenImo.has(imo)) continue;

@@ -284,8 +284,24 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   const activeExecutionTier: ExecutionTier =
     forgedOutcome?.executionTier ?? 'CPU_NATIVE_INT8';
 
-  const runAdaptiveForge = async (overridePhoto?: File | null, forceParametric = false) => {
-    const imoNum = imoIsValid ? Number(cleanImo) : 9000007; // transient preview IMO if form still incomplete
+  const runAdaptiveForge = async (
+    overridePhoto?: File | null,
+    forceParametric = false,
+    overrideSpec?: {
+      imoNumber?: number;
+      hullArchetype?: HullArchetype;
+      loaMeters?: number;
+      beamMeters?: number;
+      draftMeters?: number;
+      vesselName?: string;
+    }
+  ) => {
+    const imoNum = overrideSpec?.imoNumber ?? (imoIsValid ? Number(cleanImo) : 9000007);
+    const effArch = overrideSpec?.hullArchetype ?? hullArchetype;
+    const effLoa = overrideSpec?.loaMeters ?? loaMeters;
+    const effBeam = overrideSpec?.beamMeters ?? beamMeters;
+    const effDraft = overrideSpec?.draftMeters ?? draftMeters;
+    const effName = overrideSpec?.vesselName?.trim() || vesselName.trim() || `IMO ${imoNum}`;
     setForging(true);
     setForgeError(null);
     setForgeProgressPct(28);
@@ -296,17 +312,17 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         {
           companyId: activeCompany?.companyId ?? 'unassigned-draft',
           imoNumber: imoNum,
-          hullArchetype,
-          loaMm: Math.round(Math.max(10, loaMeters) * 1000),
-          beamMm: Math.round(Math.max(3, beamMeters) * 1000),
-          draftMm: Math.round(Math.max(0.5, draftMeters) * 1000),
+          hullArchetype: effArch,
+          loaMm: Math.round(Math.max(10, effLoa) * 1000),
+          beamMm: Math.round(Math.max(3, effBeam) * 1000),
+          draftMm: Math.round(Math.max(0.5, effDraft) * 1000),
           ukcMm: Math.round(Math.max(0.5, formalGate.effectiveUkcMeters) * 1000),
           flipBowZ,
           brandColorHex: activeCompany?.brandColorHex ?? '#312E81',
           accentColorHex: activeCompany?.accentColorHex ?? '#0369A1',
           photoFile: targetPhoto,
-          vesselName: vesselName.trim() || `IMO ${imoNum}`,
-          hasVehicleRamp: carCapacity > 0 || hullArchetype === 'ROPAX_FERRY',
+          vesselName: effName,
+          hasVehicleRamp: carCapacity > 0 || effArch === 'ROPAX_FERRY',
         },
         {
           companyName: activeCompany?.legalName ?? 'CAELUS',
@@ -488,12 +504,94 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
           await runAdaptiveForge(photoFile, !photoFile);
         }
       } else {
-        // Offline / Browser standalone 4-stage pipeline using photoToGlbBridge + buildOpenUsdVesselPackage
-        await runAdaptiveForge(photoFile, !photoFile);
+        // Live Cloudflare Edge IMO Harvester (Wikidata SPARQL + Wikimedia Commons + Digitraffic AIS)
+        let resolvedArch: HullArchetype = hullArchetype;
+        let resolvedLoa = loaMeters;
+        let resolvedBeam = beamMeters;
+        let resolvedDraft = draftMeters;
+        let resolvedName = vesselName.trim() || `IMO ${targetImo}`;
+        let fetchedPhotoFile: File | null = photoFile;
+        let fetchedPhotoUrl: string | null = null;
+
+        try {
+          const edgeResp = await fetch(`/api/v1/fleet/imo/${targetImo}/harvest-and-forge`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ imo: targetImo }),
+          });
+          if (edgeResp.ok) {
+            const edgeData = (await edgeResp.json()) as {
+              ok?: boolean;
+              vessel?: {
+                name?: string;
+                hullArchetype?: string;
+                loaMeters?: number | null;
+                beamMeters?: number | null;
+                draftMeters?: number | null;
+              };
+              photos?: Array<{ proxiedUrl?: string; directUrl?: string }>;
+            };
+            if (edgeData.ok && edgeData.vessel) {
+              if (edgeData.vessel.name) {
+                resolvedName = edgeData.vessel.name;
+                setVesselName(resolvedName);
+              }
+              const rawArch = String(edgeData.vessel.hullArchetype || '').toLowerCase();
+              if (rawArch.includes('catamaran')) resolvedArch = 'HSC_CATAMARAN';
+              else if (rawArch.includes('ropax') || rawArch.includes('roro')) resolvedArch = 'ROPAX_FERRY';
+              else if (rawArch.includes('tug') || rawArch.includes('patrol') || rawArch.includes('offshore')) resolvedArch = 'TUG_PILOT';
+              else if (rawArch.includes('container') || rawArch.includes('tanker') || rawArch.includes('bulk') || rawArch.includes('lng')) resolvedArch = 'CARGO_TANKER';
+              else if (rawArch.includes('pax') || rawArch.includes('yacht')) resolvedArch = 'MONOHULL_PAX';
+              setHullArchetype(resolvedArch);
+
+              if (edgeData.vessel.loaMeters && edgeData.vessel.loaMeters > 10) {
+                resolvedLoa = Math.round(edgeData.vessel.loaMeters);
+                setLoaMeters(resolvedLoa);
+              }
+              if (edgeData.vessel.beamMeters && edgeData.vessel.beamMeters > 3) {
+                resolvedBeam = Math.round(edgeData.vessel.beamMeters * 10) / 10;
+                setBeamMeters(resolvedBeam);
+              }
+              if (edgeData.vessel.draftMeters && edgeData.vessel.draftMeters > 0.5) {
+                resolvedDraft = Math.round(edgeData.vessel.draftMeters * 10) / 10;
+                setDraftMeters(resolvedDraft);
+              }
+
+              const firstPhoto = edgeData.photos?.[0]?.proxiedUrl;
+              if (firstPhoto) {
+                fetchedPhotoUrl = firstPhoto;
+                setPhotoPreviewUrl(firstPhoto);
+                try {
+                  const imgResp = await fetch(firstPhoto);
+                  if (imgResp.ok) {
+                    const blob = await imgResp.blob();
+                    fetchedPhotoFile = new File([blob], `imo_${targetImo}.jpg`, {
+                      type: blob.type || 'image/jpeg',
+                    });
+                    setPhotoFile(fetchedPhotoFile);
+                  }
+                } catch {
+                  // Keep preview URL even if blob conversion fails
+                }
+              }
+            }
+          }
+        } catch {
+          // Proceed with local adaptive forge if offline
+        }
+
+        await runAdaptiveForge(fetchedPhotoFile, !fetchedPhotoFile, {
+          imoNumber: Number(targetImo),
+          hullArchetype: resolvedArch,
+          loaMeters: resolvedLoa,
+          beamMeters: resolvedBeam,
+          draftMeters: resolvedDraft,
+          vesselName: resolvedName,
+        });
         const doneIso = new Date().toISOString();
         setHarvestStages([
-          { stage_index: 1, stage_id: 'spark_lean4_imo', label_tr: hCopy.stage1, status: 'DONE', detail: `IMO ${targetImo} Modulo-10 OK`, timestamp_utc: doneIso },
-          { stage_index: 2, stage_id: 'multi_source_photo', label_tr: hCopy.stage2, status: 'DONE', detail: photoUrlFallback.trim() || hCopy.wafHint, timestamp_utc: doneIso },
+          { stage_index: 1, stage_id: 'spark_lean4_imo', label_tr: hCopy.stage1, status: 'DONE', detail: `IMO ${targetImo} (${resolvedName})`, timestamp_utc: doneIso },
+          { stage_index: 2, stage_id: 'multi_source_photo', label_tr: hCopy.stage2, status: 'DONE', detail: fetchedPhotoUrl ? `${resolvedArch} · ${resolvedLoa}m × ${resolvedBeam}m` : photoUrlFallback.trim() || hCopy.wafHint, timestamp_utc: doneIso },
           { stage_index: 3, stage_id: 'antijunk_sha256', label_tr: hCopy.stage3, status: 'DONE', detail: 'SHA-256 Verified', timestamp_utc: doneIso },
           { stage_index: 4, stage_id: 'glb_openusd_forge', label_tr: hCopy.stage4, status: 'DONE', detail: 'Watertight .GLB + 64B .USDZ Ready', timestamp_utc: doneIso },
         ]);
