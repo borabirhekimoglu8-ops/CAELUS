@@ -1054,10 +1054,13 @@ async function handleShield(request: Request): Promise<Response> {
         const sepMargin = nearest - reqMinSep;
         // COLREG Rule 14/15 prefers starboard turn (dH > 0) when intervening
         const colregBonus = dH > 0 ? 0.08 : 0.0;
-        const deviationPenalty = Math.abs(dH) * 0.015 + Math.abs(candS - nomSpeed) * 0.06;
-        const safetyPenalty = (ukcMargin < 0 ? ukcMargin * 80 : 0) + (sepMargin < 0 ? sepMargin * 120 : 0);
-        const barrierMargin = Math.min(ukcMargin, sepMargin * 2.0);
-        const score = safetyPenalty + Math.min(2.5, barrierMargin) * 2.2 - deviationPenalty + colregBonus;
+        const deviationPenalty = Math.abs(dH) * 0.002 + Math.abs(candS - nomSpeed) * 0.02;
+        const safetyPenalty =
+          (ukcMargin < 0 ? ukcMargin * 120 : 0) +
+          (sepMargin < 0 ? sepMargin * 220 : 0) +
+          (sepMargin < reqMinSep ? (sepMargin - reqMinSep) * 45 : 0);
+        const barrierMargin = Math.min(ukcMargin, sepMargin * 3.0);
+        const score = safetyPenalty + Math.min(4.0, barrierMargin) * 4.5 - deviationPenalty + colregBonus;
 
         if (score > bestScore) {
           bestScore = score;
