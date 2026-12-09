@@ -1000,9 +1000,15 @@ async function handleShield(request: Request): Promise<Response> {
   const trajectory: Record<string, unknown>[] = [];
 
   for (let step = 0; step < totalSteps; step++) {
-    // Evaluate candidate (speed, heading) controls via HJI/CBF barrier score
-    const headingOffsets = [0, 15, 30, 45, 60, -15, -30, -45, 75, 90, -60, -90];
-    const speedCandidates = [nomSpeed, Math.max(5.0, nomSpeed * 0.72), Math.max(4.0, nomSpeed * 0.48), Math.min(maxSpeed, nomSpeed * 1.12)];
+    // Evaluate full 360-degree evasive (speed, heading) controls via HJI/CBF barrier score
+    const headingOffsets = [0, 15, 30, 45, 60, 75, 90, 120, 150, 180, -15, -30, -45, -60, -75, -90, -120, -150];
+    const speedCandidates = [
+      nomSpeed,
+      maxSpeed,
+      Math.max(5.0, nomSpeed * 0.72),
+      Math.max(4.0, nomSpeed * 0.48),
+      Math.min(maxSpeed, nomSpeed * 1.15),
+    ];
 
     let bestScore = -1e9;
     let chosenSpeed = nomSpeed;
