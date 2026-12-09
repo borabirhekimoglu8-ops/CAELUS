@@ -268,8 +268,20 @@ async function fetchCompanyOfficialLogo(aliases: string[], rawCompany: string): 
     for (const id of ids) {
       const logoFile = er?.entities?.[id]?.claims?.P154?.[0]?.mainsnak?.datavalue?.value;
       if (logoFile && typeof logoFile === 'string') {
-        const directUrl = `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(logoFile)}?width=256`;
-        return proxyWikimediaUrl(directUrl);
+        const iiUrl = `https://commons.wikimedia.org/w/api.php?action=query&titles=${encodeURIComponent(`File:${logoFile}`)}&prop=imageinfo&iiprop=url&iiurlwidth=256&format=json`;
+        const ii = await fetchJsonSafe<{
+          query?: {
+            pages?: Record<
+              string,
+              { imageinfo?: Array<{ thumburl?: string; url?: string }> }
+            >;
+          };
+        }>(iiUrl, { 'User-Agent': 'CAELUS-Maritime/7.0 (https://caelusmaritime.dev)' }, 3500);
+        const pages = ii?.query?.pages ? Object.values(ii.query.pages) : [];
+        const rasterUrl = pages[0]?.imageinfo?.[0]?.thumburl || pages[0]?.imageinfo?.[0]?.url;
+        if (rasterUrl && rasterUrl.startsWith('https://upload.wikimedia.org/')) {
+          return proxyWikimediaUrl(rasterUrl);
+        }
       }
     }
   }
