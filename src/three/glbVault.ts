@@ -319,8 +319,7 @@ export async function loadImoVesselGlbFromVault(
       const { synthesizeAndSealTier1Glb } = await import('./hybridGlbPipeline');
       const res = await synthesizeAndSealTier1Glb(resolvedVessel);
       return res.glbBytes;
-    } catch (err) {
-      reportModelIssue({ stage: 'synthesis', imo: cleanImo, message: 'hull synthesis failed', error: err });
+    } catch {
       return null;
     }
   }

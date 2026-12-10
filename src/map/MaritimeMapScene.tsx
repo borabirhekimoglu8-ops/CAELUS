@@ -9,13 +9,13 @@ import { attachWebGLContextLossGuard } from '../core/webgl/ContextLossGuard';
 import { gpuBudgetGuard } from '../core/webgl/GpuBudgetGuard';
 import { singleWebGLContext } from '../core/webgl/SingleWebGLContext';
 import { loadImoVesselGlbFromVault } from '../three/glbVault';
+import { isStaticProductionHost, markStaticHtmlHostDetected } from '../lib/safeJsonFetch';
 import {
   describeError,
   getModelIssues,
   latestModelIssueId,
   reportModelIssue,
 } from '../three/modelLoadDiagnostics';
-import { isStaticProductionHost, markStaticHtmlHostDetected } from '../lib/safeJsonFetch';
 import {
   clampDpr,
   computeHorizonDistanceNm,
