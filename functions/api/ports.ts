@@ -9,6 +9,18 @@ interface PortIndexRow {
   [key: string]: unknown;
 }
 
+/** Lower-case and strip diacritics so "Çeşme", "cesme" and "Çesme" all match. */
+export function foldPortText(v: string): string {
+  return v
+    .toLocaleLowerCase('tr')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ı/g, 'i')
+    .replace(/ø/g, 'o')
+    .replace(/æ/g, 'ae')
+    .replace(/ß/g, 'ss');
+}
+
 export async function onRequestGet(context: PagesContext): Promise<Response> {
   const url = new URL(context.request.url);
   const q = (url.searchParams.get('q') || '').trim().toLowerCase();
@@ -40,11 +52,18 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
       filtered = filtered.filter((p) => String(p.country || '').toUpperCase() === country);
     }
     if (q) {
+      const fq = foldPortText(q);
       filtered = filtered.filter(
         (p) =>
-          String(p.name || '').toLowerCase().includes(q) ||
+          foldPortText(String(p.name || '')).includes(fq) ||
           String(p.unlocode || '').toLowerCase().includes(q)
       );
+      // Exact and prefix name matches first, so "izmir" lists Izmir before Izmir-area towns.
+      const rank = (p: PortIndexRow) => {
+        const n = foldPortText(String(p.name || ''));
+        return n === fq ? 0 : n.startsWith(fq) ? 1 : 2;
+      };
+      filtered = [...filtered].sort((a, b) => rank(a) - rank(b));
     }
   }
 
