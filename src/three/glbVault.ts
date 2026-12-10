@@ -2,6 +2,7 @@ import { WebIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
 import { get as idbGet, set as idbSet } from 'idb-keyval';
+import { describeError, isNotFoundError, reportModelIssue } from './modelLoadDiagnostics';
 
 export interface GlbVaultRecord {
   imo: string;
@@ -45,7 +46,11 @@ async function readFromOpfs(imo: string): Promise<Uint8Array | null> {
     const file = await fileHandle.getFile();
     const buf = await file.arrayBuffer();
     return buf.byteLength > 0 ? new Uint8Array(buf) : null;
-  } catch {
+  } catch (err) {
+    // A missing vault folder/file is a normal cache miss; anything else is a real storage failure
+    if (!isNotFoundError(err)) {
+      reportModelIssue({ stage: 'opfs-read', imo, message: 'OPFS vault read failed', error: err });
+    }
     return null;
   }
 }
@@ -62,7 +67,8 @@ async function writeToOpfs(imo: string, bytes: Uint8Array): Promise<boolean> {
     await writable.write(bytes);
     await writable.close();
     return true;
-  } catch {
+  } catch (err) {
+    reportModelIssue({ stage: 'opfs-write', imo, message: 'OPFS vault write failed', error: err });
     return false;
   }
 }
@@ -191,8 +197,15 @@ async function readImoVaultCaches(cleanImo: string): Promise<Uint8Array | null> 
     if (memVaultBytes && memVaultBytes.byteLength > 28) {
       return memVaultBytes;
     }
-  } catch {
+  } catch (err) {
     // Vault store optional in isolated tests
+    reportModelIssue({
+      stage: 'memory-vault',
+      severity: 'info',
+      imo: cleanImo,
+      message: 'in-memory fleet vault unavailable',
+      error: err,
+    });
   }
 
   const opfsBytes = await readFromOpfs(cleanImo);
@@ -203,13 +216,20 @@ async function readImoVaultCaches(cleanImo: string): Promise<Uint8Array | null> 
     if (idbBytes && idbBytes.byteLength > 0) {
       return idbBytes;
     }
-  } catch {
-    // Sessiz geçiş
+  } catch (err) {
+    reportModelIssue({ stage: 'idb-read', imo: cleanImo, message: 'IndexedDB vault read failed', error: err });
   }
 
   try {
     const statusResp = await fetch(`/api/glb-vault-status/${cleanImo}`);
     const ct = (statusResp.headers?.get?.('content-type') || '').toLowerCase();
+    if (!statusResp.ok && statusResp.status !== 404) {
+      reportModelIssue({
+        stage: 'backend-vault',
+        imo: cleanImo,
+        message: `vault status endpoint returned HTTP ${statusResp.status}`,
+      });
+    }
     if (statusResp.ok && !ct.includes('text/html') && (!ct || ct.includes('json'))) {
       const info = await statusResp.json();
       if (info?.exists && info?.url) {
@@ -222,11 +242,26 @@ async function readImoVaultCaches(cleanImo: string): Promise<Uint8Array | null> 
             await saveImoVesselGlbToVault(cleanImo, arr);
             return arr;
           }
+          reportModelIssue({ stage: 'backend-vault', imo: cleanImo, message: `vault GLB at ${info.url} is empty` });
+        } else {
+          reportModelIssue({
+            stage: 'backend-vault',
+            imo: cleanImo,
+            message: binCt.includes('text/html')
+              ? `vault GLB at ${info.url} returned an HTML page instead of a model`
+              : `vault GLB at ${info.url} returned HTTP ${binResp.status}`,
+          });
         }
       }
     }
-  } catch {
+  } catch (err) {
     // Çevrimdışı modda yerel kasa kullanılır
+    reportModelIssue({
+      stage: 'backend-vault',
+      severity: 'info',
+      imo: cleanImo,
+      message: `backend vault unreachable (${describeError(err) || 'network error'})`,
+    });
   }
 
   return null;
@@ -254,7 +289,8 @@ export async function loadImoVesselGlbFromVault(
     try {
       const { getResolvedVesselByImo } = await import('../data/imoVesselsRegistry');
       resolvedVessel = getResolvedVesselByImo(cleanImo);
-    } catch {
+    } catch (err) {
+      reportModelIssue({ stage: 'registry-lookup', imo: cleanImo, message: 'IMO registry lookup failed', error: err });
       resolvedVessel = null;
     }
   }
@@ -273,8 +309,22 @@ export async function loadImoVesselGlbFromVault(
         if (ab.byteLength > 0) {
           return new Uint8Array(ab);
         }
+        reportModelIssue({ stage: 'class-glb', imo: cleanImo, message: `class model ${classKey}.glb is empty` });
+      } else {
+        reportModelIssue({
+          stage: 'class-glb',
+          imo: cleanImo,
+          message: contentType.includes('text/html')
+            ? `class model /assets/models/${classKey}.glb is missing (server returned an HTML page)`
+            : `class model /assets/models/${classKey}.glb returned HTTP ${classResp.status}`,
+        });
       }
-    } catch {
+    } catch (err) {
+      reportModelIssue({
+        stage: 'class-glb',
+        imo: cleanImo,
+        message: `class model fetch failed (${describeError(err) || 'network error'})`,
+      });
       // Fall through to deterministic synthesis when offline static server isn't mounted (e.g. jsdom unit tests)
     }
 
@@ -287,10 +337,7 @@ export async function loadImoVesselGlbFromVault(
       const res = await synthesizeAndSealTier1Glb(resolvedVessel);
       return res.glbBytes && res.glbBytes.byteLength > 0 ? res.glbBytes : null;
     } catch (err) {
-      console.warn(
-        `[glbVault] hull synthesis failed for IMO ${cleanImo}`,
-        err
-      );
+      reportModelIssue({ stage: 'synthesis', imo: cleanImo, message: 'hull synthesis failed', error: err });
       return null;
     }
   }
@@ -304,7 +351,8 @@ export async function saveImoVesselGlbToVault(imo: string, glbBytes: Uint8Array)
   await writeToOpfs(cleanImo, glbBytes);
   try {
     await idbSet(`${IDB_PREFIX}${cleanImo}`, glbBytes);
-  } catch {
+  } catch (err) {
     // Kapasite aşımında dosya kasası devrededir
+    reportModelIssue({ stage: 'idb-write', imo: cleanImo, message: 'IndexedDB vault write failed', error: err });
   }
 }
