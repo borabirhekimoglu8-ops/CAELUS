@@ -2,6 +2,9 @@
   "name": "caelus",
   "main": "./worker-app.ts",
   "compatibility_date": "2026-11-29",
+  "build": {
+    "command": "node scripts/cf-workers-build.mjs"
+  },
   "observability": {
     "enabled": true,
     "traces": {
