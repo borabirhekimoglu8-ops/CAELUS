@@ -2243,14 +2243,29 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         mapSceneRef.current.addObject(rtcGroup);
         shipGroupRef.current = [rtcGroup];
       } else {
+        const currentZoom = mapRef.current?.getZoom?.() ?? 10;
+        const visScale = currentZoom < 9.5 ? 10 : currentZoom < 11.5 ? 4.5 : currentZoom < 13 ? 2.2 : 1.0;
         const rtcGroup = Creator.createRTCGroup(
           [pose.lon || route.origin.lon, pose.lat || route.origin.lat, 0],
           [0, 0, headingRad],
-          [1, 1, 1]
+          [visScale, visScale, visScale]
         );
         rtcGroup.add(glbInstance);
         mapSceneRef.current.addObject(rtcGroup);
         shipGroupRef.current = [rtcGroup];
+        // Frame camera smoothly onto newly opened Fleet Studio vaulted 3D vessel so it is immediately visible
+        if (vaultedRec && mapRef.current && currentZoom < 12.2) {
+          try {
+            mapRef.current.easeTo({
+              center: [pose.lon || route.origin.lon, pose.lat || route.origin.lat],
+              zoom: 12.8,
+              pitch: 56,
+              duration: 750,
+            });
+          } catch {
+            // safe during map transition
+          }
+        }
       }
 
       neonGlbManager.updateTelemetry(

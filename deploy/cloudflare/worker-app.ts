@@ -15,6 +15,7 @@ import * as v1Invariants from '../../functions/api/v1/invariants';
 import * as v1SecuritySbom from '../../functions/api/v1/security/sbom';
 import * as v1Snapshot from '../../functions/api/v1/snapshot';
 import * as v1TrafficLive from '../../functions/api/v1/traffic/live';
+import * as v1AisAegeanMarmara from '../../functions/api/v1/ais/aegean-marmara';
 import * as v1TrafficStraits from '../../functions/api/v1/traffic/straits';
 import * as v1VaultCryptoStatus from '../../functions/api/v1/vault/crypto-status';
 import * as v1FleetCompanies from '../../functions/api/v1/fleet/companies';
@@ -234,6 +235,13 @@ async function routeApiRequest(
   if (pathname === '/api/v1/traffic/live') {
     if (method === 'GET' || method === 'HEAD') {
       return finishMethodResponse(method, await v1TrafficLive.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/ais/aegean-marmara') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1AisAegeanMarmara.onRequestGet(ctx));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
