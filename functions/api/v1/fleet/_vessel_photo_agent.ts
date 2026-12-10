@@ -400,10 +400,11 @@ export class VesselPhotoAgent {
     url: string,
     accept = 'application/json',
     edgeCacheTtlSec = 0,
-    extraHeaders: Record<string, string> = {}
+    extraHeaders: Record<string, string> = {},
+    timeoutMs = this.timeoutMs
   ): Promise<T | null> {
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), this.timeoutMs);
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
     try {
       const init: RequestInit & { cf?: Record<string, unknown> } = {
         headers: { 'User-Agent': this.ua, 'Api-User-Agent': this.ua, Accept: accept, ...extraHeaders },
@@ -521,7 +522,9 @@ export class VesselPhotoAgent {
       `${OPENVERSE_API}?q=${encodeURIComponent(query)}&page_size=${limit}&license_type=commercial,modification`,
       'application/json',
       86400,
-      await this.openverseAuthHeader()
+      await this.openverseAuthHeader(),
+      // Openverse answers slowly (often 5-10 s); searches run in parallel with the Commons steps.
+      15000
     );
     const out: AgentPhotoCandidate[] = [];
     for (const r of json?.results ?? []) {
