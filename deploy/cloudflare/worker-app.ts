@@ -27,6 +27,8 @@ import * as v1VesselPhotoAgent from '../../functions/api/v1/fleet/vessel-photo-a
 import * as v1Regulations from '../../functions/api/v1/regulations/country';
 import * as v1PortEntryRequirements from '../../functions/api/v1/port-entry/requirements';
 import * as v1Weather from '../../functions/api/v1/weather';
+import * as v1SeaState from '../../functions/api/v1/sea-state';
+import * as v1VoyageEta from '../../functions/api/v1/voyage/eta';
 import * as vessels from '../../functions/api/vessels';
 
 interface WorkerEnv extends Required<PagesEnv> {}
@@ -328,6 +330,20 @@ async function routeApiRequest(
   if (pathname === '/api/v1/weather') {
     if (method === 'GET' || method === 'HEAD') {
       return finishMethodResponse(method, await v1Weather.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/sea-state') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1SeaState.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/voyage/eta') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1VoyageEta.onRequestGet(ctx));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
