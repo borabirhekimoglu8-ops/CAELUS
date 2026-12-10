@@ -1,0 +1,61 @@
+{
+  "url": "http://127.0.0.1:5173",
+  "timestamp": "2026-12-10T14:19:41.348Z",
+  "allowOfflineDaemon": true,
+  "viewports": {
+    "desktop-1440x900": {
+      "screenshot": "/home/user/CAELUS/audit-artifacts/visual-proof/desktop-1440x900.png",
+      "passed": true,
+      "failures": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "title": "CAELUS — Global Maritime Passage, Fleet & Feasibility OS",
+      "horizontalOverflowPx": 0,
+      "clippedHeaderItems": [],
+      "overlaps": [],
+      "brokenImages": [],
+      "realPhotoCount": 5,
+      "requirePhotosFailed": false,
+      "roundedViolations": [],
+      "bannedHits": [],
+      "staticHits": []
+    },
+    "laptop-1024x768": {
+      "screenshot": "/home/user/CAELUS/audit-artifacts/visual-proof/laptop-1024x768.png",
+      "passed": true,
+      "failures": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "title": "CAELUS — Global Maritime Passage, Fleet & Feasibility OS",
+      "horizontalOverflowPx": 0,
+      "clippedHeaderItems": [],
+      "overlaps": [],
+      "brokenImages": [],
+      "realPhotoCount": 5,
+      "requirePhotosFailed": false,
+      "roundedViolations": [],
+      "bannedHits": [],
+      "staticHits": []
+    },
+    "tablet-768x900": {
+      "screenshot": "/home/user/CAELUS/audit-artifacts/visual-proof/tablet-768x900.png",
+      "passed": true,
+      "failures": [],
+      "consoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": [],
+      "title": "CAELUS — Global Maritime Passage, Fleet & Feasibility OS",
+      "horizontalOverflowPx": 0,
+      "clippedHeaderItems": [],
+      "overlaps": [],
+      "brokenImages": [],
+      "realPhotoCount": 5,
+      "requirePhotosFailed": false,
+      "roundedViolations": [],
+      "bannedHits": [],
+      "staticHits": []
+    }
+  }
+}
