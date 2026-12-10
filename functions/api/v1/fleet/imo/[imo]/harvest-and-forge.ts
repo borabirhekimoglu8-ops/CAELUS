@@ -208,7 +208,7 @@ function defaultDimsMm(arch: EdgeHullArchetype): {
   }
 }
 
-interface WikidataResult {
+export interface WikidataResult {
   entityUrl: string;
   vesselName: string | null;
   mmsi: number | null;
@@ -224,7 +224,7 @@ interface WikidataResult {
   imageUrl: string | null;
 }
 
-async function queryWikidataImo(imo: number): Promise<WikidataResult | null> {
+export async function queryWikidataImo(imo: number): Promise<WikidataResult | null> {
   const sparql =
     `SELECT ?item ?itemLabel ?mmsi ?callsign ?flagIso ?builderLabel ?inception ?loa ?beam ?draft ?gt ?classLabel ?image WHERE { ` +
     `?item wdt:P458 "${imo}". ` +
@@ -368,7 +368,7 @@ export async function queryWikimediaCommonsPhotos(query: string): Promise<EdgePh
   return out;
 }
 
-interface DigitrafficVesselMeta {
+export interface DigitrafficVesselMeta {
   name?: string;
   mmsi?: number;
   imo?: number;
@@ -381,7 +381,7 @@ interface DigitrafficVesselMeta {
   referencePointD?: number;
 }
 
-async function queryDigitrafficByMmsi(mmsi: number): Promise<DigitrafficVesselMeta | null> {
+export async function queryDigitrafficByMmsi(mmsi: number): Promise<DigitrafficVesselMeta | null> {
   const url = `https://meri.digitraffic.fi/api/ais/v1/vessels/${mmsi}`;
   const res = await fetchJsonWithTimeout<DigitrafficVesselMeta>(
     url,

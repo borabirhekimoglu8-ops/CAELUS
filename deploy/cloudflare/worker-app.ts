@@ -22,6 +22,7 @@ import * as v1FleetCompanies from '../../functions/api/v1/fleet/companies';
 import * as v1FleetImageTo3d from '../../functions/api/v1/fleet/image-to-3d';
 import * as v1ImoHarvest from '../../functions/api/v1/fleet/imo/[imo]/harvest-and-forge';
 import * as v1PhotoProxy from '../../functions/api/v1/fleet/photo-proxy';
+import * as v1ImoIdentity from '../../functions/api/v1/fleet/imo/[imo]/identity';
 import * as v1VesselPhotoAgent from '../../functions/api/v1/fleet/vessel-photo-agent';
 import * as v1Regulations from '../../functions/api/v1/regulations/country';
 import * as v1Weather from '../../functions/api/v1/weather';
@@ -366,6 +367,15 @@ async function routeApiRequest(
   if (pathname === '/api/v1/fleet/vessel-photo-agent') {
     if (method === 'GET' || method === 'HEAD' || method === 'POST') {
       return finishMethodResponse(method, await v1VesselPhotoAgent.onRequest(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  const imoIdentityMatch = /^\/api\/v1\/fleet\/imo\/(\d{7})\/identity$/.exec(pathname);
+  if (imoIdentityMatch) {
+    if (method === 'GET' || method === 'HEAD') {
+      const identityCtx: PagesContext<{ imo: string }> = { request, env, params: { imo: imoIdentityMatch[1] } };
+      return finishMethodResponse(method, await v1ImoIdentity.onRequestGet(identityCtx as unknown as PagesContext));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
