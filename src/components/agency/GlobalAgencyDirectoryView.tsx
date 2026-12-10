@@ -2,7 +2,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { RefreshCw, ExternalLink, ShieldCheck } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import {
+  isBrowserVaultMode,
   queryGlobalAgencies,
+  searchSeaports,
+  type SeaportHit,
   type GlobalAgencyRecord,
 } from '../../data/globalAgencySofClient';
 import {
@@ -61,6 +64,30 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [agencies, setAgencies] = useState<GlobalAgencyRecord[]>([]);
+  const [needPort, setNeedPort] = useState(false);
+  const [portQuery, setPortQuery] = useState('');
+  const [portHits, setPortHits] = useState<SeaportHit[]>([]);
+
+  // Port name search over the UN/LOCODE index (seaports only).
+  useEffect(() => {
+    const q = portQuery.trim();
+    if (q.length < 2 || /jsdom/i.test(typeof navigator !== 'undefined' ? navigator.userAgent || '' : '')) {
+      setPortHits([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(() => {
+      void searchSeaports(q)
+        .then((hits) => {
+          if (!cancelled) setPortHits(hits);
+        })
+        .catch(() => !cancelled && setPortHits([]));
+    }, 250);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [portQuery]);
 
   useEffect(() => {
     setUnlocode(initialUnlocode);
@@ -88,6 +115,18 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
       const cleanUnlocode = unlocode.trim().toUpperCase() || undefined;
       const cleanCountry = country.trim().toUpperCase() || undefined;
       const cleanQuery = debouncedQuery.trim() || undefined;
+      // The public registries are searched per port or country; ask for one instead of erroring.
+      if (!cleanUnlocode && !cleanCountry && isBrowserVaultMode()) {
+        setAgencies([]);
+        setNextCursor(null);
+        setTotalCount(0);
+        setStatus('EMPTY');
+        setErrorCode(null);
+        setNeedPort(true);
+        setLoading(false);
+        return;
+      }
+      setNeedPort(false);
       const filterKey = JSON.stringify({
         unlocode: cleanUnlocode,
         country: cleanCountry,
@@ -198,6 +237,54 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
           />
         </label>
 
+        <label style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11px', color: 'var(--caelus-ink-secondary)', fontWeight: 600 }}>
+          <span>{t('agency.portSearch')}</span>
+          <input
+            type="text"
+            data-testid="agency-filter-port"
+            value={portQuery}
+            onChange={(e) => setPortQuery(e.target.value)}
+            placeholder={t('agency.portSearchPlaceholder')}
+            aria-label={t('agency.portSearch')}
+            autoComplete="off"
+            style={{
+              height: '32px',
+              padding: '0 8px',
+              borderRadius: '4px',
+              border: '1px solid var(--caelus-border-strong)',
+              background: 'rgba(15, 25, 45, 0.84)',
+              color: 'var(--caelus-ink-primary)',
+              fontSize: '12px',
+            }}
+          />
+          {portHits.length > 0 && (
+            <ul
+              role="listbox"
+              data-testid="agency-port-hits"
+              style={{ position: 'absolute', top: '100%', left: 0, right: 0, zIndex: 20, listStyle: 'none', margin: '2px 0 0', padding: 0, background: '#0C1B28', border: '1px solid var(--caelus-border-strong)', maxHeight: '260px', overflowY: 'auto' }}
+            >
+              {portHits.map((p) => (
+                <li key={p.unlocode}>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={unlocode === p.unlocode}
+                    onClick={() => {
+                      setUnlocode(p.unlocode);
+                      setCountry('');
+                      setPortQuery(p.name);
+                      setPortHits([]);
+                    }}
+                    style={{ all: 'unset', boxSizing: 'border-box', display: 'flex', justifyContent: 'space-between', gap: '8px', width: '100%', padding: '7px 9px', cursor: 'pointer', fontSize: '12px', fontWeight: 500, color: 'var(--caelus-ink-primary)', borderBottom: '1px solid #15293A' }}
+                  >
+                    <span>{p.name}</span>
+                    <span className="caelus-mono-num" style={{ color: 'var(--caelus-ink-muted)' }}>{p.unlocode}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </label>
         <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '11px', color: 'var(--caelus-ink-secondary)', fontWeight: 600 }}>
           <span>{t('agency.filterUnlocode')}</span>
           <input
@@ -346,6 +433,18 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
         </div>
       )}
 
+      {(unlocode.trim().toUpperCase().startsWith('TR') || country.trim().toUpperCase() === 'TR') && (
+        <a
+          href="https://acente.uab.gov.tr"
+          target="_blank"
+          rel="noreferrer"
+          data-testid="agency-tr-registry-link"
+          style={{ fontSize: '12px', color: 'var(--caelus-accent-cyan)', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+        >
+          <ExternalLink size={12} />
+          {t('agency.trRegistryLink')}
+        </a>
+      )}
       {/* Results Table or Clean Institutional Empty State */}
       {agencies.length === 0 ? (
         <div
@@ -359,10 +458,10 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
           }}
         >
           <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--caelus-ink-primary)', marginBottom: '6px' }}>
-            {t('agency.emptyDirectoryTitle')}
+            {needPort ? t('agency.pickPortTitle') : t('agency.emptyDirectoryTitle')}
           </div>
           <div style={{ fontSize: '12.5px', color: 'var(--caelus-ink-secondary)', maxWidth: '540px', margin: '0 auto', lineHeight: 1.55 }}>
-            {t('agency.emptyDirectoryBody')}
+            {needPort ? t('agency.pickPortBody') : t('agency.emptyDirectoryBody')}
           </div>
         </div>
       ) : (
@@ -413,7 +512,37 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
               <tbody>
                 {agencies.map((ag) => (
                   <tr key={ag.agency_id} style={{ borderBottom: '1px solid var(--caelus-border-subtle)' }}>
-                    <td style={{ padding: '10px', fontWeight: 600 }}>{ag.legal_name}</td>
+                    <td style={{ padding: '10px', fontWeight: 600, minWidth: '220px' }}>
+                      <div>{ag.legal_name}</div>
+                      {ag.registry_sources && ag.registry_sources.length > 0 && (
+                        <div
+                          data-testid="agency-source-badge"
+                          style={{
+                            display: 'inline-block',
+                            marginTop: '4px',
+                            padding: '1px 6px',
+                            fontSize: '10.5px',
+                            fontWeight: 600,
+                            border: `1px solid ${ag.registry_sources.includes('OPENSTREETMAP_OVERPASS_25KM') ? 'rgba(74,222,154,0.5)' : 'var(--caelus-border-strong)'}`,
+                            color: ag.registry_sources.includes('OPENSTREETMAP_OVERPASS_25KM') ? '#9fe8c4' : 'var(--caelus-ink-secondary)',
+                          }}
+                        >
+                          {ag.registry_sources.includes('OPENSTREETMAP_OVERPASS_25KM') ? t('agency.srcOsm') : t('agency.srcGleif')}
+                        </div>
+                      )}
+                      {(ag.lei_code || ag.founded_year || ag.legal_status || ag.physical_address) && (
+                        <div style={{ marginTop: '3px', fontSize: '11px', fontWeight: 400, color: 'var(--caelus-ink-muted)', lineHeight: 1.45 }}>
+                          {[
+                            ag.lei_code ? `${t('agency.leiLabel')} ${ag.lei_code}` : null,
+                            ag.founded_year ? `${t('agency.foundedLabel')} ${ag.founded_year}` : null,
+                            ag.legal_status ? `${t('agency.registryStatusLabel')}: ${ag.legal_status}` : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                          {ag.physical_address ? <div>{ag.physical_address}</div> : null}
+                        </div>
+                      )}
+                    </td>
                     <td className="caelus-mono-num" style={{ padding: '10px' }}>
                       {ag.iso_country_code}
                     </td>
