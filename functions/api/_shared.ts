@@ -6,8 +6,29 @@ export interface CloudflareAiBinding {
   run(model: string, inputs: Record<string, unknown>): Promise<unknown>;
 }
 
+/** Minimal Cloudflare D1 surface used by the company ecosystem API. */
+export interface D1PreparedStatementLike {
+  bind(...values: unknown[]): D1PreparedStatementLike;
+  first<T = Record<string, unknown>>(): Promise<T | null>;
+  all<T = Record<string, unknown>>(): Promise<{ results: T[] }>;
+  run(): Promise<unknown>;
+}
+export interface D1DatabaseLike {
+  prepare(sql: string): D1PreparedStatementLike;
+  batch(statements: D1PreparedStatementLike[]): Promise<unknown[]>;
+}
+/** Minimal Workers KV surface (ship photos and company logos). */
+export interface KvNamespaceLike {
+  get(key: string, type: 'arrayBuffer'): Promise<ArrayBuffer | null>;
+  getWithMetadata?(key: string, type: 'arrayBuffer'): Promise<{ value: ArrayBuffer | null; metadata: unknown }>;
+  put(key: string, value: ArrayBuffer | Uint8Array, options?: { metadata?: Record<string, unknown> }): Promise<void>;
+  delete(key: string): Promise<void>;
+}
+
 export interface PagesEnv {
   ASSETS?: PagesAssetsFetcher;
+  DB?: D1DatabaseLike;
+  SHIP_PHOTOS?: KvNamespaceLike;
   AI?: CloudflareAiBinding;
   AISSTREAM_API_KEY?: string;
   BARENTSWATCH_CLIENT_ID?: string;

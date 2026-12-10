@@ -1,0 +1,128 @@
+// @vitest-environment node
+import fs from 'node:fs';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { handleCompanyApi } from '../../functions/api/v1/company/router';
+import { COMPANY_SCHEMA_SQL } from '../../functions/api/v1/company/_schema';
+import { isValidImo, validateShipInput } from '../../src/domain/company/shipFields';
+import { createD1, createKv } from '../helpers/d1Sqlite';
+
+const ORIGIN = 'https://app.caelusmaritime.dev';
+const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4, 5, 6, 7, 8]);
+
+function client(env: Record<string, unknown>) {
+  let cookie = '';
+  return async (method: string, p: string, body?: unknown, headers: Record<string, string> = {}) => {
+    const isBin = body instanceof Uint8Array;
+    const req = new Request(ORIGIN + p, {
+      method,
+      headers: {
+        ...(cookie ? { Cookie: cookie } : {}),
+        ...(body !== undefined && !isBin ? { 'Content-Type': 'application/json' } : {}),
+        ...headers,
+      },
+      body: body === undefined ? undefined : isBin ? (body as BodyInit) : JSON.stringify(body),
+    });
+    const res = (await handleCompanyApi(req, env as never, p.split('?')[0]))!;
+    const set = res.headers.get('Set-Cookie');
+    if (set) cookie = set.split(';')[0];
+    const ct = res.headers.get('Content-Type') ?? '';
+    return { status: res.status, body: ct.includes('json') ? ((await res.json()) as any) : new Uint8Array(await res.arrayBuffer()) };
+  };
+}
+
+describe('company ecosystem API', () => {
+  it('keeps the worker schema identical to the D1 migration file', () => {
+    const file = fs.readFileSync(path.join(__dirname, '../../db/d1/0001_company_ecosystem.sql'), 'utf8');
+    expect(COMPANY_SCHEMA_SQL).toBe(file);
+  });
+
+  it('answers 503 when D1 is not bound, never fake data', async () => {
+    const res = await handleCompanyApi(new Request(ORIGIN + '/api/v1/auth/me'), {} as never, '/api/v1/auth/me');
+    expect(res!.status).toBe(503);
+  });
+
+  it('owner creates a company, enters a ship by hand, uploads photos; roles gate every write', async () => {
+    const env = { DB: createD1(), SHIP_PHOTOS: createKv() };
+    const owner = client(env);
+    const crew = client(env);
+    const outsider = client(env);
+
+    expect((await owner('GET', '/api/v1/auth/me')).body.user).toBeNull();
+    expect((await owner('POST', '/api/v1/auth/register', { email: 'o@x.dev', password: 'short', display_name: 'O' })).status).toBe(422);
+    const reg = await owner('POST', '/api/v1/auth/register', { email: 'Owner@x.dev', password: 'correct horse battery', display_name: 'Owner One' });
+    expect(reg.status).toBe(201);
+    expect((await owner('POST', '/api/v1/auth/register', { email: 'owner@x.dev', password: 'correct horse battery', display_name: 'Dup' })).status).toBe(409);
+
+    const created = await owner('POST', '/api/v1/companies', { legal_name: 'Ege Denizcilik A.Ş.', country_iso2: 'tr', home_port_unlocode: 'trist', brand_color: '#1e3a5f' });
+    expect(created.status).toBe(201);
+    const cid = created.body.company.id as string;
+    expect(created.body.company.country_iso2).toBe('TR');
+    expect(created.body.role).toBe('owner');
+
+    // Manual ship entry: bad IMO rejected, good one stored with per-field sources.
+    expect((await owner('POST', `/api/v1/companies/${cid}/ships`, { imo: '9074720', name: 'X' })).status).toBe(422);
+    const ship = await owner('POST', `/api/v1/companies/${cid}/ships`, {
+      imo: '9074729', name: 'EGE KARA', loa_m: '50,5', beam_m: 11.2, gross_tonnage: 950, flag_iso2: 'tr',
+      field_sources: { name: 'official', loa_m: 'manual' },
+    });
+    expect(ship.status).toBe(201);
+    const sid = ship.body.ship.id as string;
+    expect(ship.body.ship.loa_m).toBe(50.5);
+    expect(ship.body.ship.field_sources).toMatchObject({ name: 'official', loa_m: 'manual', beam_m: 'manual' });
+    expect((await owner('POST', `/api/v1/companies/${cid}/ships`, { imo: '9074729', name: 'Dup' })).status).toBe(409);
+
+    // Photos: only real image bytes, stored in KV, first one primary, duplicates refused.
+    expect((await owner('POST', `/api/v1/companies/${cid}/ships/${sid}/photos?view=starboard`, new Uint8Array([1, 2, 3]))).status).toBe(415);
+    const up = await owner('POST', `/api/v1/companies/${cid}/ships/${sid}/photos?view=starboard&caption=Pendik`, JPEG);
+    expect(up.status).toBe(201);
+    expect(up.body.photos[0]).toMatchObject({ view: 'starboard', is_primary: 1, caption: 'Pendik' });
+    expect((await owner('POST', `/api/v1/companies/${cid}/ships/${sid}/photos?view=port`, JPEG)).status).toBe(409);
+    const img = await owner('GET', `/api/v1/companies/${cid}/ships/${sid}/photos/${up.body.photo_id}`);
+    expect(Array.from(img.body as Uint8Array)).toEqual(Array.from(JPEG));
+
+    // Invite a viewer; viewer can read but not write.
+    const inv = await owner('POST', `/api/v1/companies/${cid}/invites`, { role: 'viewer', note: 'Kaptan' });
+    expect(inv.status).toBe(201);
+    await crew('POST', '/api/v1/auth/register', { email: 'crew@x.dev', password: 'another long pass', display_name: 'Crew' });
+    const joined = await crew('POST', '/api/v1/invites/accept', { code: inv.body.invite.code });
+    expect(joined.body.role).toBe('viewer');
+    expect((await crew('POST', '/api/v1/invites/accept', { code: inv.body.invite.code })).status).toBe(404);
+    expect((await crew('GET', `/api/v1/companies/${cid}/ships`)).body.ships[0]).toMatchObject({ name: 'EGE KARA', photo_count: 1 });
+    expect((await crew('PATCH', `/api/v1/companies/${cid}/ships/${sid}`, { name: 'Y' })).status).toBe(403);
+    expect((await crew('POST', `/api/v1/companies/${cid}/invites`, { role: 'viewer' })).status).toBe(403);
+
+    // Promote to fleet manager: may edit ships, may not edit the company profile.
+    const members = (await owner('GET', `/api/v1/companies/${cid}/members`)).body.members;
+    const crewId = members.find((m: any) => m.email === 'crew@x.dev').user_id;
+    expect((await owner('PATCH', `/api/v1/companies/${cid}/members/${crewId}`, { role: 'fleet_manager' })).status).toBe(200);
+    expect((await crew('PATCH', `/api/v1/companies/${cid}/ships/${sid}`, { draft_m: 2.4 })).body.ship.draft_m).toBe(2.4);
+    expect((await crew('PATCH', `/api/v1/companies/${cid}`, { city: 'İzmir' })).status).toBe(403);
+
+    // The last owner cannot leave; an outsider sees nothing.
+    const ownerId = members.find((m: any) => m.role === 'owner').user_id;
+    expect((await owner('DELETE', `/api/v1/companies/${cid}/members/${ownerId}`)).status).toBe(409);
+    await outsider('POST', '/api/v1/auth/register', { email: 'out@x.dev', password: 'outsider password', display_name: 'Out' });
+    expect((await outsider('GET', `/api/v1/companies/${cid}/ships`)).status).toBe(404);
+
+    // Cross-origin writes refused; logout ends the session.
+    expect((await owner('PATCH', `/api/v1/companies/${cid}`, { city: 'x' }, { Origin: 'https://evil.example' })).status).toBe(403);
+    await owner('POST', '/api/v1/auth/logout', {});
+    expect((await owner('GET', `/api/v1/companies/${cid}`)).status).toBe(401);
+    const back = await owner('POST', '/api/v1/auth/login', { email: 'owner@x.dev', password: 'correct horse battery' });
+    expect(back.body.companies[0]).toMatchObject({ id: cid, role: 'owner', ship_count: 1 });
+    expect((await owner('POST', '/api/v1/auth/login', { email: 'owner@x.dev', password: 'wrong password!' })).status).toBe(401);
+
+    // Deleting the ship removes its photos from KV.
+    expect((await owner('DELETE', `/api/v1/companies/${cid}/ships/${sid}`)).status).toBe(200);
+    expect([...env.SHIP_PHOTOS.store.keys()].filter((k) => k.startsWith('ship-photo/'))).toHaveLength(0);
+  });
+
+  it('validates ship fields', () => {
+    expect(isValidImo('9074729')).toBe(true);
+    expect(isValidImo('9074720')).toBe(false);
+    const v = validateShipInput({ imo: 'IMO 9074729', name: 'A', mmsi: '12', build_year: 1700 }, false);
+    expect(v.ok).toBe(false);
+    if (!v.ok) expect(v.errors).toEqual({ mmsi: 'INVALID_MMSI', build_year: 'OUT_OF_RANGE' });
+  });
+});
