@@ -343,7 +343,7 @@ export class VesselPhotoAgent {
       return { Authorization: `Bearer ${openverseToken.token}` };
     }
     if (openverseTokenFailedAtMs && now - openverseTokenFailedAtMs < 60_000) {
-      this.lastHttpError.set('api.openverse.org', openverseTokenFailure);
+      this.tokenError = openverseTokenFailure;
       return {};
     }
     if (!openverseTokenInflight) {
@@ -360,7 +360,7 @@ export class VesselPhotoAgent {
     const fail = (why: string): Record<string, string> => {
       openverseTokenFailedAtMs = Date.now();
       openverseTokenFailure = why;
-      this.lastHttpError.set('api.openverse.org', why);
+      this.tokenError = why;
       return {};
     };
     try {
@@ -420,8 +420,7 @@ export class VesselPhotoAgent {
       const res = await this.fetchImpl(url, init);
       if (!res.ok) {
         const host = new URL(url).hostname;
-        // keep the more specific token error if the token request already failed
-        if (!this.lastHttpError.get(host)?.startsWith('token')) this.lastHttpError.set(host, `HTTP ${res.status}`);
+        this.lastHttpError.set(host, `HTTP ${res.status}`);
         return null;
       }
       return (await res.json()) as T;
@@ -439,6 +438,8 @@ export class VesselPhotoAgent {
 
   /** Last failure per host, surfaced in step details so an outage is not mistaken for "no photos". */
   readonly lastHttpError = new Map<string, string>();
+  /** Why the Openverse token request failed (searches then continue anonymously). */
+  tokenError: string | null = null;
 
   /** Wikidata item by IMO (P458), else by MMSI (P587). Cross-checks the other identifier. */
   async resolveWikidata(imo: string | null, mmsi: string | null): Promise<VesselPhotoAgentReport['wikidata']> {
@@ -881,19 +882,16 @@ export class VesselPhotoAgent {
       searches.push(this.searchOpenverse(query).then((r) => {
         addAll(r);
         const err = this.lastHttpError.get('api.openverse.org');
+        const tokenNote = this.tokenError ? ` [token: ${this.tokenError}; searched anonymously]` : '';
         steps.push({
           step,
           status: r.length ? 'ok' : err ? 'error' : 'empty',
           detail:
             r.length || !err
-              ? `${r.length} hit(s) with commercial+modification licence`
+              ? `${r.length} hit(s) with commercial+modification licence${tokenNote}`
               : `Openverse unavailable (${err})${
-                  /429/.test(err) && !this.ovClientId
-                    ? ': set OPENVERSE_CLIENT_ID / OPENVERSE_CLIENT_SECRET'
-                    : /429/.test(err)
-                      ? ': credentials loaded; if this persists confirm the Openverse verification e-mail'
-                      : ''
-                }`,
+                  /429/.test(err) && !this.ovClientId ? ' (shared anonymous limit; optional: OPENVERSE_CLIENT_ID / OPENVERSE_CLIENT_SECRET)' : ''
+                }${tokenNote}`,
         });
       }));
     }

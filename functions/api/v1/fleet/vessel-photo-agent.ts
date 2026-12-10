@@ -13,7 +13,7 @@ import { normalizeImo, normalizeMmsi, runVesselPhotoAgent } from './_vessel_phot
 async function readQuery(context: PagesContext): Promise<Record<string, string>> {
   const url = new URL(context.request.url);
   const out: Record<string, string> = {};
-  for (const k of ['imo', 'mmsi', 'name', 'type']) {
+  for (const k of ['imo', 'mmsi', 'name', 'type', 'openverse']) {
     const v = url.searchParams.get(k);
     if (v) out[k] = v;
   }
@@ -45,8 +45,9 @@ export async function onRequest(context: PagesContext): Promise<Response> {
     {
         ai: context.env.AI ?? null,
         userAgent: CAELUS_EDGE_UA,
-        openverseClientId: context.env.OPENVERSE_CLIENT_ID ?? null,
-        openverseClientSecret: context.env.OPENVERSE_CLIENT_SECRET ?? null,
+        // ?openverse=anon forces anonymous Openverse access (diagnostics)
+        openverseClientId: q.openverse === 'anon' ? null : (context.env.OPENVERSE_CLIENT_ID ?? null),
+        openverseClientSecret: q.openverse === 'anon' ? null : (context.env.OPENVERSE_CLIENT_SECRET ?? null),
       }
   );
   return jsonResponse({
