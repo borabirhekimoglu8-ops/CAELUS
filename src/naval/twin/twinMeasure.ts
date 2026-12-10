@@ -148,8 +148,8 @@ function paintMapper(plane: { rgba: Uint8ClampedArray }, bin: Uint8Array) {
         const b2 = base(c);
         if (b2.neutral) ls.push({ l: b2.c[0], w: weights?.[i] ?? 1 });
       });
-      ls.sort((a, b) => a.l - b.l);
-      const tot = ls.reduce((a, b) => a + b.w, 0);
+      ls.sort((x, y) => x.l - y.l);
+      const tot = ls.reduce((sum, item) => sum + item.w, 0);
       let acc = 0, ref = 0;
       for (const e of ls) {
         acc += e.w;

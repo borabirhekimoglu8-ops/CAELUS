@@ -80,6 +80,26 @@ function findDuckDbLibDirs(repoRoot: string): string[] {
   };
 
   scan(baseDir, 0);
+
+  // libduckdb-sys also copies libduckdb into its own OUT_DIR. That copy is the one that survives a
+  // restored Rust cache, because `target/duckdb-download` is not part of the cached build output.
+  for (const profile of ['release', 'debug']) {
+    const buildDir = path.join(repoRoot, 'target', profile, 'build');
+    if (!fs.existsSync(buildDir)) continue;
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(buildDir, { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const ent of entries) {
+      if (!ent.isDirectory() || !ent.name.startsWith('libduckdb-sys-')) continue;
+      const outDir = path.join(buildDir, ent.name, 'out');
+      if (libNames.some((name) => fs.existsSync(path.join(outDir, name)))) {
+        matches.push(outDir);
+      }
+    }
+  }
   return matches;
 }
 

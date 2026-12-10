@@ -613,11 +613,11 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
         const twin = twinLiveRef.current;
         const pivot = hullPivotRef.current;
         if (twin && pivot && !reducedMotion) {
-          const t = nowMs / 1000;
+          const tSec = nowMs / 1000;
           // One revolution every 2.5 s, the usual rate of a marine X-band scanner (24 rpm).
-          if (twin.radar) twin.radar.rotation.y = (t * 2 * Math.PI) / 2.5;
+          if (twin.radar) twin.radar.rotation.y = (tSec * 2 * Math.PI) / 2.5;
           const att = computeSeaStateAttitude({
-            timeSec: t,
+            timeSec: tSec,
             windSpeedKnots: 9,
             waveDirectionDeg: 60,
             vesselHeadingDeg: 0,
