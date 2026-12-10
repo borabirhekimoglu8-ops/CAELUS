@@ -157,6 +157,14 @@ export function buildTwinGeometry(m: TwinMeasurements): BuiltTwin {
   const antifouling: Rgb = reddish ? lowest : [128, 40, 36];
   provenance.push({ part: 'hull', source: 'official-record', detail: 'length, beam and draft' });
   provenance.push({ part: 'hull', source: 'photo-measured', detail: `stem and stern outline, main deck at ${D.toFixed(1)} m, ${bands.length} paint bands` });
+  if (m.heightCalibration) {
+    const hc = m.heightCalibration;
+    provenance.push({
+      part: 'heights',
+      source: 'naval-rule',
+      detail: `photo taken at an angle: heights scaled ×${hc.factor.toFixed(2)} so the ${hc.decks} window decks stand ${hc.standardPitchM.toFixed(1)} m apart (measured ${hc.measuredPitchM.toFixed(1)} m)`,
+    });
+  }
   provenance.push({ part: 'hull', source: 'naval-rule', detail: `underwater body (forefoot${hasBulb ? ', bulbous bow' : ''}, stern cut-up, bilge)${reddish ? '' : ', antifouling colour'}` });
   const rings: { h: number; c: Rgb }[] = [];
   for (let i = 8; i >= 1; i--) rings.push({ h: (-T * i) / 8, c: antifouling });

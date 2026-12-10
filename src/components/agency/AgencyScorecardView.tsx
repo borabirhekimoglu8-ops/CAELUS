@@ -5,6 +5,8 @@ import {
   fetchAgencyScorecard,
   type GlobalAgencyRecord,
   type GlobalAgencyScorecard,
+  isMappedSource,
+  isOfficialRegisterSource,
 } from '../../data/globalAgencySofClient';
 import {
   classifyCarbonClientError,
@@ -177,7 +179,7 @@ export const AgencyScorecardView: React.FC<AgencyScorecardViewProps> = ({ agency
         >
           <div style={{ gridColumn: '1 / -1', fontWeight: 700, fontSize: '12.5px' }}>{t('agency.evidenceTitle')}</div>
           {[
-            [t('agency.verifiedSource'), agency.registry_sources?.includes('OPENSTREETMAP_OVERPASS_25KM') ? t('agency.srcOsm') : agency.registry_sources?.length ? t('agency.srcGleif') : null],
+            [t('agency.verifiedSource'), isMappedSource(agency.registry_sources) ? t('agency.srcOsm') : isOfficialRegisterSource(agency.registry_sources) ? t('agency.srcRegistry') : agency.registry_sources?.length ? t('agency.srcGleif') : null],
             [t('agency.leiLabel'), agency.lei_code ?? null],
             [t('agency.registryStatusLabel'), agency.legal_status ?? null],
             [t('agency.foundedLabel'), agency.founded_year != null ? String(agency.founded_year) : null],

@@ -43,11 +43,15 @@ import {
 } from '../../data/imoVesselsRegistry';
 import { getPortByUnlocode } from '../../data/portsRegistry';
 import { useI18n, localizeImoStageLabel, type CaelusLocale } from '../../i18n';
-import { CompanyProfileBar } from './CompanyProfileBar';
+import { CompanyWorkspace, type ActiveCompanyContext } from './CompanyWorkspace';
+import { FleetRegistry, type RegistryShipSelection } from './FleetRegistry';
+import { companyApi } from '../../data/companyApi';
+import { roleAtLeast } from '../../domain/company/shipFields';
 import { StageCard, StagePlan, type StageStatus } from './StageCard';
 import { VesselPassport } from './VesselPassport';
 import { FleetStudio3DRoom } from './FleetStudio3DRoom';
 import { PortEntryPanel } from '../PortEntry/PortEntryPanel';
+import { buildVoyageEtaUrl, fetchVoyageEta, type TwinSeaContext } from '../../data/voyageClient';
 import {
   type ImoHarvestAndForgeResponse,
   type ImoHarvestStage,
@@ -79,10 +83,10 @@ const PORT_ENTRY_TITLE: Record<string, string> = {
 };
 
 const STAGE_COPY: Record<string, { engineLabel: string; engineTwin: string; enginePhoto: string; provOfficial: string; provMeasured: string; provRule: string; parts: Record<string, string>; t1: string; t2: string; t3: string; t4: string; modelReady: string; modelHint: string; modelling: string; modelFailed: string; otherSide: string; otherSideHint: string; noVesselInPhoto: string; photoUnreadable: string; noVessel: string; chipOfficial: string; chipPhoto: string; chipPhotoSaved: string; planLabel: string }> = {
-  tr: { engineLabel: "Model türü", engineTwin: "Dijital ikiz", enginePhoto: "Fotoğraf kaplama", provOfficial: "Resmi kayıt", provMeasured: "Fotoğraftan ölçüldü", provRule: "Kurala göre tahmin", parts: { hull: "Gövde", superstructure: "Üst yapı", funnel: "Baca", masts: "Direkler", windows: "Pencereler", lifeboats: "Filikalar", containers: "Konteynerler", radar: "Radar" }, otherSide: "Geminin öbür yüzü (isteğe bağlı)", otherSideHint: "Eklerseniz modelin öbür yüzü bu fotoğrafla kaplanır, yazılar doğru okunur.", noVesselInPhoto: "Fotoğrafta gemi seçilemedi. Gemiyi yandan ve tam gösteren bir fotoğraf yükleyin.", photoUnreadable: "Fotoğraf okunamadı. JPG, PNG veya WebP yükleyin.", modelling: "Fotoğraf bu cihazda 3B modele çevriliyor, birkaç saniye sürer...", modelFailed: "Fotoğraf modellenemedi, parametrik gövde gösteriliyor", t1: 'Şirket', t2: 'Gemi (IMO)', t3: 'Fotoğraf', t4: 'Model', modelReady: '3B model hazır', modelHint: 'IMO, resmi bilgi ve fotoğraf tamamlanınca "IMO ile 3B Üret" ile modelleyin. En iyi sonuç gemiyi yandan gösteren fotoğrafla alınır.', noVessel: "Gemi seçilmedi", chipOfficial: "Resmi kayıt", chipPhoto: "Fotoğraf elle yüklendi", chipPhotoSaved: "Fotoğraf elle yüklendi, kayıtlı", planLabel: "Gemi hazırlama adımları" },
-  en: { engineLabel: "Model type", engineTwin: "Digital twin", enginePhoto: "Photo wrap", provOfficial: "Official record", provMeasured: "Measured in the photo", provRule: "Estimated by rule", parts: { hull: "Hull", superstructure: "Superstructure", funnel: "Funnel", masts: "Masts", windows: "Windows", lifeboats: "Lifeboats", containers: "Containers", radar: "Radar" }, otherSide: "Other side of the ship (optional)", otherSideHint: "Adds the far side from this photo, so names on the hull read correctly.", noVesselInPhoto: "No ship could be picked out in the photo. Upload a photo showing the whole ship from the side.", photoUnreadable: "The photo could not be read. Upload a JPG, PNG or WebP.", modelling: "Turning your photo into a 3D model on this device, a few seconds...", modelFailed: "Photo could not be modelled, showing the parametric hull", t1: 'Company', t2: 'Vessel (IMO)', t3: 'Photo', t4: 'Model', modelReady: '3D model ready', modelHint: 'Once IMO, official details and photo are set, use "Forge 3D from IMO". A side-on photo of the ship gives the best model.', noVessel: "No vessel yet", chipOfficial: "Official record", chipPhoto: "Photo uploaded by you", chipPhotoSaved: "Photo uploaded and saved", planLabel: "Vessel preparation steps" },
-  el: { engineLabel: "Τύπος μοντέλου", engineTwin: "Ψηφιακό δίδυμο", enginePhoto: "Επένδυση φωτογραφίας", provOfficial: "Επίσημο αρχείο", provMeasured: "Μετρημένο στη φωτογραφία", provRule: "Εκτίμηση με κανόνα", parts: { hull: "Γάστρα", superstructure: "Υπερκατασκευή", funnel: "Φουγάρο", masts: "Ιστοί", windows: "Παράθυρα", lifeboats: "Σωσίβιες λέμβοι", containers: "Εμπορευματοκιβώτια", radar: "Ραντάρ" }, otherSide: "Η άλλη πλευρά του πλοίου (προαιρετικά)", otherSideHint: "Η άλλη πλευρά του μοντέλου παίρνει αυτή τη φωτογραφία, τα ονόματα διαβάζονται σωστά.", noVesselInPhoto: "Δεν εντοπίστηκε πλοίο στη φωτογραφία. Ανεβάστε πλάγια φωτογραφία ολόκληρου του πλοίου.", photoUnreadable: "Η φωτογραφία δεν διαβάστηκε. Ανεβάστε JPG, PNG ή WebP.", modelling: "Η φωτογραφία γίνεται 3D σε αυτή τη συσκευή, λίγα δευτερόλεπτα...", modelFailed: "Η φωτογραφία δεν μοντελοποιήθηκε, εμφανίζεται παραμετρικό σκάφος", t1: 'Εταιρεία', t2: 'Πλοίο (IMO)', t3: 'Φωτογραφία', t4: 'Μοντέλο', modelReady: 'Το 3D μοντέλο είναι έτοιμο', modelHint: 'Όταν ολοκληρωθούν IMO και φωτογραφία, δημιουργήστε το 3D. Μια πλάγια φωτογραφία δίνει το καλύτερο μοντέλο.', noVessel: "Δεν έχει επιλεγεί πλοίο", chipOfficial: "Επίσημο αρχείο", chipPhoto: "Φωτογραφία από εσάς", chipPhotoSaved: "Φωτογραφία αποθηκεύτηκε", planLabel: "Βήματα προετοιμασίας πλοίου" },
-  fr: { engineLabel: "Type de modèle", engineTwin: "Jumeau numérique", enginePhoto: "Habillage photo", provOfficial: "Registre officiel", provMeasured: "Mesuré sur la photo", provRule: "Estimé par règle", parts: { hull: "Coque", superstructure: "Superstructure", funnel: "Cheminée", masts: "Mâts", windows: "Fenêtres", lifeboats: "Canots de sauvetage", containers: "Conteneurs", radar: "Radar" }, otherSide: "Autre côté du navire (facultatif)", otherSideHint: "Habille l’autre flanc avec cette photo, les noms se lisent correctement.", noVesselInPhoto: "Aucun navire détecté sur la photo. Importez une photo du navire entier, de profil.", photoUnreadable: "La photo est illisible. Importez un JPG, PNG ou WebP.", modelling: "Votre photo devient un modèle 3D sur cet appareil, quelques secondes...", modelFailed: "Photo non modélisée, coque paramétrique affichée", t1: 'Compagnie', t2: 'Navire (IMO)', t3: 'Photo', t4: 'Modèle', modelReady: 'Modèle 3D prêt', modelHint: "Une fois l'IMO et la photo prêts, lancez « Forger 3D depuis l'IMO ». Une photo de profil donne le meilleur modèle.", noVessel: "Aucun navire", chipOfficial: "Registre officiel", chipPhoto: "Photo téléversée par vous", chipPhotoSaved: "Photo téléversée et enregistrée", planLabel: "Étapes de préparation du navire" },
+  tr: { engineLabel: "Model türü", engineTwin: "Dijital ikiz", enginePhoto: "Fotoğraf kaplama", provOfficial: "Resmi kayıt", provMeasured: "Fotoğraftan ölçüldü", provRule: "Kurala göre tahmin", parts: { hull: "Gövde", superstructure: "Üst yapı", funnel: "Baca", masts: "Direkler", windows: "Pencereler", lifeboats: "Filikalar", containers: "Konteynerler", radar: "Radar", heights: "Yükseklikler" }, otherSide: "Geminin öbür yüzü (isteğe bağlı)", otherSideHint: "Eklerseniz modelin öbür yüzü bu fotoğrafla kaplanır, yazılar doğru okunur.", noVesselInPhoto: "Fotoğrafta gemi seçilemedi. Gemiyi yandan ve tam gösteren bir fotoğraf yükleyin.", photoUnreadable: "Fotoğraf okunamadı. JPG, PNG veya WebP yükleyin.", modelling: "Fotoğraf bu cihazda 3B modele çevriliyor, birkaç saniye sürer...", modelFailed: "Fotoğraf modellenemedi, parametrik gövde gösteriliyor", t1: 'Şirket', t2: 'Gemi (IMO)', t3: 'Fotoğraf', t4: 'Model', modelReady: '3B model hazır', modelHint: 'IMO, resmi bilgi ve fotoğraf tamamlanınca "IMO ile 3B Üret" ile modelleyin. En iyi sonuç gemiyi yandan gösteren fotoğrafla alınır.', noVessel: "Gemi seçilmedi", chipOfficial: "Resmi kayıt", chipPhoto: "Fotoğraf elle yüklendi", chipPhotoSaved: "Fotoğraf elle yüklendi, kayıtlı", planLabel: "Gemi hazırlama adımları" },
+  en: { engineLabel: "Model type", engineTwin: "Digital twin", enginePhoto: "Photo wrap", provOfficial: "Official record", provMeasured: "Measured in the photo", provRule: "Estimated by rule", parts: { hull: "Hull", superstructure: "Superstructure", funnel: "Funnel", masts: "Masts", windows: "Windows", lifeboats: "Lifeboats", containers: "Containers", radar: "Radar", heights: "Heights" }, otherSide: "Other side of the ship (optional)", otherSideHint: "Adds the far side from this photo, so names on the hull read correctly.", noVesselInPhoto: "No ship could be picked out in the photo. Upload a photo showing the whole ship from the side.", photoUnreadable: "The photo could not be read. Upload a JPG, PNG or WebP.", modelling: "Turning your photo into a 3D model on this device, a few seconds...", modelFailed: "Photo could not be modelled, showing the parametric hull", t1: 'Company', t2: 'Vessel (IMO)', t3: 'Photo', t4: 'Model', modelReady: '3D model ready', modelHint: 'Once IMO, official details and photo are set, use "Forge 3D from IMO". A side-on photo of the ship gives the best model.', noVessel: "No vessel yet", chipOfficial: "Official record", chipPhoto: "Photo uploaded by you", chipPhotoSaved: "Photo uploaded and saved", planLabel: "Vessel preparation steps" },
+  el: { engineLabel: "Τύπος μοντέλου", engineTwin: "Ψηφιακό δίδυμο", enginePhoto: "Επένδυση φωτογραφίας", provOfficial: "Επίσημο αρχείο", provMeasured: "Μετρημένο στη φωτογραφία", provRule: "Εκτίμηση με κανόνα", parts: { hull: "Γάστρα", superstructure: "Υπερκατασκευή", funnel: "Φουγάρο", masts: "Ιστοί", windows: "Παράθυρα", lifeboats: "Σωσίβιες λέμβοι", containers: "Εμπορευματοκιβώτια", radar: "Ραντάρ", heights: "Ύψη" }, otherSide: "Η άλλη πλευρά του πλοίου (προαιρετικά)", otherSideHint: "Η άλλη πλευρά του μοντέλου παίρνει αυτή τη φωτογραφία, τα ονόματα διαβάζονται σωστά.", noVesselInPhoto: "Δεν εντοπίστηκε πλοίο στη φωτογραφία. Ανεβάστε πλάγια φωτογραφία ολόκληρου του πλοίου.", photoUnreadable: "Η φωτογραφία δεν διαβάστηκε. Ανεβάστε JPG, PNG ή WebP.", modelling: "Η φωτογραφία γίνεται 3D σε αυτή τη συσκευή, λίγα δευτερόλεπτα...", modelFailed: "Η φωτογραφία δεν μοντελοποιήθηκε, εμφανίζεται παραμετρικό σκάφος", t1: 'Εταιρεία', t2: 'Πλοίο (IMO)', t3: 'Φωτογραφία', t4: 'Μοντέλο', modelReady: 'Το 3D μοντέλο είναι έτοιμο', modelHint: 'Όταν ολοκληρωθούν IMO και φωτογραφία, δημιουργήστε το 3D. Μια πλάγια φωτογραφία δίνει το καλύτερο μοντέλο.', noVessel: "Δεν έχει επιλεγεί πλοίο", chipOfficial: "Επίσημο αρχείο", chipPhoto: "Φωτογραφία από εσάς", chipPhotoSaved: "Φωτογραφία αποθηκεύτηκε", planLabel: "Βήματα προετοιμασίας πλοίου" },
+  fr: { engineLabel: "Type de modèle", engineTwin: "Jumeau numérique", enginePhoto: "Habillage photo", provOfficial: "Registre officiel", provMeasured: "Mesuré sur la photo", provRule: "Estimé par règle", parts: { hull: "Coque", superstructure: "Superstructure", funnel: "Cheminée", masts: "Mâts", windows: "Fenêtres", lifeboats: "Canots de sauvetage", containers: "Conteneurs", radar: "Radar", heights: "Hauteurs" }, otherSide: "Autre côté du navire (facultatif)", otherSideHint: "Habille l’autre flanc avec cette photo, les noms se lisent correctement.", noVesselInPhoto: "Aucun navire détecté sur la photo. Importez une photo du navire entier, de profil.", photoUnreadable: "La photo est illisible. Importez un JPG, PNG ou WebP.", modelling: "Votre photo devient un modèle 3D sur cet appareil, quelques secondes...", modelFailed: "Photo non modélisée, coque paramétrique affichée", t1: 'Compagnie', t2: 'Navire (IMO)', t3: 'Photo', t4: 'Modèle', modelReady: 'Modèle 3D prêt', modelHint: "Une fois l'IMO et la photo prêts, lancez « Forger 3D depuis l'IMO ». Une photo de profil donne le meilleur modèle.", noVessel: "Aucun navire", chipOfficial: "Registre officiel", chipPhoto: "Photo téléversée par vous", chipPhotoSaved: "Photo téléversée et enregistrée", planLabel: "Étapes de préparation du navire" },
 };
 
 const IMO_HARVESTER_COPY: Record<
@@ -232,10 +236,34 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   const [openStage, setOpenStage] = useState<number>(1);
   const toggleStage = (n: number) => setOpenStage((cur) => (cur === n ? 0 : n));
   const vault = useFleetVaultStore();
-  const activeCompany =
-    vault.companies.find((c) => c.companyId === vault.activeCompanyId) ??
-    vault.companies[0] ??
-    null;
+  // The active company comes from the company ecosystem (server profile + the member's role),
+  // mirrored into the local vault so forge, studio and exports keep using CompanyProfile.
+  const [companyCtx, setCompanyCtx] = useState<ActiveCompanyContext | null>(null);
+  const [registryShip, setRegistryShip] = useState<RegistryShipSelection['ship'] | null>(null);
+  const registryImoRef = useRef<string | null>(null);
+  const activeCompany = companyCtx
+    ? vault.companies.find((c) => c.companyId === companyCtx.company.id) ?? null
+    : null;
+  const canEditFleet = companyCtx ? roleAtLeast(companyCtx.role, 'fleet_manager') : false;
+
+  const handleActiveCompanyChange = (ctx: ActiveCompanyContext | null) => {
+    setCompanyCtx(ctx);
+    setRegistryShip(null);
+    registryImoRef.current = null;
+    if (!ctx) return;
+    const c = ctx.company;
+    fleetVaultStore.upsertCompanyProfile({
+      companyId: c.id,
+      legalName: c.legal_name,
+      shortCode: (c.short_code || c.legal_name.slice(0, 4)).toUpperCase(),
+      brandColorHex: c.brand_color || '#1E3A5F',
+      accentColorHex: c.accent_color || '#0369A1',
+      homePortUnLocode: c.home_port_unlocode || '',
+      logoAssetSha256: null,
+      logoDataUrl: ctx.logoDataUrl,
+      createdAtIso: c.created_at,
+    });
+  };
 
   useEffect(() => {
     void fleetVaultStore.hydrateFromIdb();
@@ -307,6 +335,30 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   const homePort = activeCompany ? getPortByUnlocode(activeCompany.homePortUnLocode) : null;
   const effectiveBerthDepth = activeBerthDepthMeters ?? homePort?.maxDepthMeters ?? Math.max(10, draftMeters + 3.5);
   const activePortUnlocode = activeCompany?.homePortUnLocode ?? 'TRIST';
+
+  // Live sea state for the digital twin's motion: at the ship's last AIS position, or (from the
+  // port-entry step) at the chosen port. Without either the hull stays level; nothing is invented.
+  const [shipSeaCtx, setShipSeaCtx] = useState<TwinSeaContext | null>(null);
+  const [panelSeaCtx, setPanelSeaCtx] = useState<TwinSeaContext | null>(null);
+  useEffect(() => {
+    setShipSeaCtx(null);
+    setPanelSeaCtx(null);
+    const isJsdom = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
+    if (isJsdom || !imoIsValid) return;
+    const ctrl = new AbortController();
+    void fetchVoyageEta(buildVoyageEtaUrl({ imo: cleanImo }), ctrl.signal).then((j) => {
+      if (ctrl.signal.aborted || !j?.position || !j.seaAtShip) return;
+      setShipSeaCtx({
+        sample: j.seaAtShip,
+        where: 'ship',
+        placeLabel: `${j.position.lat.toFixed(2)}°, ${j.position.lon.toFixed(2)}°`,
+        headingDeg: j.position.headingDeg ?? j.position.cogDeg,
+        speedKn: j.speed.kn,
+      });
+    });
+    return () => ctrl.abort();
+  }, [cleanImo, imoIsValid]);
+  const twinSeaCtx = panelSeaCtx?.where === 'ship' ? panelSeaCtx : shipSeaCtx ?? panelSeaCtx;
 
   // Best-effort live Ada SPARK C-ABI verification via CARBON daemon when dimensions/IMO update
   useEffect(() => {
@@ -504,14 +556,16 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
           loadVesselOtherSidePhoto(imo),
         ]);
         if (cancelled) return;
-        if (savedOther) {
+        if (registryImoRef.current === imo) {
+          // photos of a company ship come from the company fleet, set when it was opened
+        } else if (savedOther) {
           setOtherSideFile(new File([savedOther.blob], savedOther.name, { type: savedOther.mime }));
           setOtherSidePreviewUrl(URL.createObjectURL(savedOther.blob));
         } else {
           setOtherSideFile(null);
           setOtherSidePreviewUrl(null);
         }
-        if (saved) {
+        if (saved && registryImoRef.current !== imo) {
           const f = new File([saved.blob], saved.name, { type: saved.mime });
           setPhotoFile(f);
           setPhotoPreviewUrl(URL.createObjectURL(saved.blob));
@@ -527,6 +581,8 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         }
         setOfficialIdentity(data);
         setIdentityState('found');
+        // A ship opened from the company fleet keeps the values its members entered.
+        if (registryImoRef.current === imo) return;
         if (data.name) setVesselName(data.name);
         if (data.loaMm && data.loaMm > 5_000) setLoaMeters(Math.round(data.loaMm / 100) / 10);
         if (data.beamMm && data.beamMm > 2_000) setBeamMeters(Math.round(data.beamMm / 100) / 10);
@@ -556,11 +612,65 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
     await runAdaptiveForge(photoFile, false, { imoNumber: Number(imo), vesselName: vesselName.trim() || undefined });
   };
 
+  const uploadToCompanyFleet = (file: File, view: 'starboard' | 'port') => {
+    if (!companyCtx || !registryShip || !canEditFleet || registryShip.imo !== cleanImo) return;
+    void companyApi.uploadPhoto(companyCtx.company.id, registryShip.id, file, view).catch(() => {
+      // already uploaded (same bytes) or no permission: the local model still works
+    });
+  };
+
+  const handleOpenRegistryShip = async (sel: RegistryShipSelection) => {
+    const s = sel.ship;
+    registryImoRef.current = s.imo;
+    setRegistryShip(s);
+    setImoInput(s.imo);
+    setImoSearchQuery(s.imo);
+    setVesselName(s.name);
+    setMmsiInput(s.mmsi ? String(s.mmsi) : '');
+    if (s.flag_iso2) setFlagInput(String(s.flag_iso2));
+    if (typeof s.loa_m === 'number') setLoaMeters(s.loa_m);
+    if (typeof s.beam_m === 'number') setBeamMeters(s.beam_m);
+    if (typeof s.draft_m === 'number') setDraftMeters(s.draft_m);
+    if (typeof s.service_speed_kn === 'number') setServiceSpeedKnots(s.service_speed_kn);
+    if (typeof s.passengers === 'number') setPaxCapacity(s.passengers);
+    if (typeof s.cars === 'number') setCarCapacity(s.cars);
+    setForgedOutcome(null);
+    if (sel.otherSidePhoto) {
+      setOtherSideFile(new File([sel.otherSidePhoto], `${s.name} · 2`, { type: sel.otherSidePhoto.type }));
+      setOtherSidePreviewUrl(URL.createObjectURL(sel.otherSidePhoto));
+    } else {
+      setOtherSideFile(null);
+      setOtherSidePreviewUrl(null);
+    }
+    if (sel.primaryPhoto) {
+      const f = new File([sel.primaryPhoto], s.name, { type: sel.primaryPhoto.type });
+      setPhotoFile(f);
+      setPhotoPreviewUrl(URL.createObjectURL(sel.primaryPhoto));
+      setPhotoSavedFor(s.imo);
+      setOpenStage(4);
+      // Build the model straight away from the company's own photo and the entered dimensions.
+      await runAdaptiveForge(f, false, {
+        imoNumber: Number(s.imo),
+        vesselName: s.name,
+        ...(typeof s.loa_m === 'number' ? { loaMeters: s.loa_m } : {}),
+        ...(typeof s.beam_m === 'number' ? { beamMeters: s.beam_m } : {}),
+        ...(typeof s.draft_m === 'number' ? { draftMeters: s.draft_m } : {}),
+        ...(sel.otherSidePhoto ? { otherSideFile: new File([sel.otherSidePhoto], `${s.name} · 2`, { type: sel.otherSidePhoto.type }) } : {}),
+      });
+    } else {
+      setPhotoFile(null);
+      setPhotoPreviewUrl(null);
+      setPhotoSavedFor(null);
+      setOpenStage(3);
+    }
+  };
+
   const handlePhotoSelected = async (file: File | null | undefined) => {
     if (!file) return;
     if (imoIsValid) {
       void saveVesselPhoto(cleanImo, file, file.name).then(() => setPhotoSavedFor(cleanImo));
     }
+    uploadToCompanyFleet(file, 'starboard');
     setPhotoFile(file);
     const reader = new FileReader();
     reader.onload = () => {
@@ -575,6 +685,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   const handleOtherSideSelected = async (file: File | null | undefined) => {
     if (!file) return;
     if (imoIsValid) void saveVesselOtherSidePhoto(cleanImo, file, file.name);
+    uploadToCompanyFleet(file, 'port');
     setOtherSideFile(file);
     setOtherSidePreviewUrl(URL.createObjectURL(file));
     if (photoFile) {
@@ -979,13 +1090,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             open={openStage === 1}
             onToggle={() => toggleStage(1)}
           >
-          <CompanyProfileBar
-            companies={vault.companies}
-            activeCompany={activeCompany}
-            onSelectCompany={(id) => fleetVaultStore.setActiveCompany(id)}
-            onCreateCompany={(inp) => fleetVaultStore.createCompanyProfile(inp)}
-            onNotify={onNotifySuccess}
-          />
+          <CompanyWorkspace onActiveCompanyChange={handleActiveCompanyChange} onNotify={onNotifySuccess} />
 
           </StageCard>
 
@@ -997,6 +1102,14 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             open={openStage === 2}
             onToggle={() => toggleStage(2)}
           >
+          {companyCtx && (
+            <FleetRegistry
+              companyId={companyCtx.company.id}
+              role={companyCtx.role}
+              selectedShipId={registryShip?.id ?? null}
+              onSelectShip={(sel) => void handleOpenRegistryShip(sel)}
+            />
+          )}
           <section
             data-testid="fleet-imo-search-bar"
             className="caelus-panel"
@@ -1705,6 +1818,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
               imo={imoIsValid ? cleanImo : ''}
               defaultUnlocode={activeCompany?.homePortUnLocode ?? null}
               locale={locale}
+              onSeaContext={setPanelSeaCtx}
             />
           </StageCard>
           </StagePlan>
@@ -1786,6 +1900,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         openUsdUsdaText={daemonUsdaText || forgedOutcome?.openUsdUsda || ''}
         ed25519Verified={Boolean(harvestReport?.ed25519_verified || sealedEd25519Hex)}
         forging={forging || harvestingImo}
+        seaContext={twinSeaCtx}
         onToggleFlipBow={handleToggleFlipBow}
         onExportGlb={handleExportGlb}
         onExportOpenUsd={() => {

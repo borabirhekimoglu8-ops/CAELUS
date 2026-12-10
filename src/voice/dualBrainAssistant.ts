@@ -101,6 +101,25 @@ export interface DualBrainExecutionResult {
   is90sBriefing: boolean;
   estimatedSpeechSeconds: number;
   contextSnapshotTr: string;
+  /** Source links returned by CAELUS Core's live tools (port index, registries, Open-Meteo...). */
+  sources?: Array<{ label: string; url: string }>;
+  /** False when the live answer used no tool data (general knowledge only). */
+  grounded?: boolean;
+}
+
+export interface DualBrainHistoryTurn {
+  role: 'user' | 'assistant';
+  text: string;
+}
+
+/**
+ * Questions about a real port, ship, certificate, agent, regulation or weather are answered by
+ * CAELUS Core's live tools rather than by the local scenario resolver.
+ */
+export function needsLiveCoreTools(query: string): boolean {
+  return /(\b\d{7}\b|\bimo\b|liman|port\b|harbou?r|belge|evrak|sertifika|certificat|document|izin|permit|acente|agent|hava durumu|hava nas|weather|mevzuat|regulation|kural|psc|giriş|entry|bayrak|flag|gros ton|gross ton|unlocode)/i.test(
+    query
+  );
 }
 
 const PORT_ALIAS_MAP: Array<{ code: string; aliases: string[] }> = [
@@ -756,8 +775,9 @@ export async function executeDualBrainCommand(params: {
   language: AssistantLocale;
   context: AssistantScreenContext;
   dispatchers?: AssistantActionDispatchers;
+  history?: DualBrainHistoryTurn[];
 }): Promise<DualBrainExecutionResult> {
-  const { query, language, context, dispatchers } = params;
+  const { query, language, context, dispatchers, history } = params;
   const toolCall = await translateNaturalLanguageToToolCall(query, language, context);
   const contextSnapshotTr = buildContextSummaryByLocale(context, language);
 
@@ -1254,14 +1274,17 @@ export async function executeDualBrainCommand(params: {
     const shouldQueryLiveEdgeChat =
       isLiveWebOrigin &&
       (toolCall.toolName === 'query_notebook' ||
+        toolCall.toolName === 'query_visa_border' ||
         (toolCall.toolName === 'query_breakeven_finance' && !context.evalBundle) ||
         (toolCall.toolName === 'query_safety_ukc' && !context.evalBundle) ||
         (toolCall.toolName === 'query_speed_schedule' && !context.evalBundle) ||
+        (toolCall.toolName.startsWith('query_') && needsLiveCoreTools(query)) ||
         /(olmayan|dışında|hariç|en karl|en kârl|most profitable|outside|except)/i.test(query));
 
     if (shouldQueryLiveEdgeChat) {
       const ctrl = new AbortController();
-      const timer = setTimeout(() => ctrl.abort(), 9000);
+      // Tool-calling answers can take several model rounds.
+      const timer = setTimeout(() => ctrl.abort(), 30000);
       try {
         const resp = await fetch('/api/v1/core/chat', {
           method: 'POST',
@@ -1270,6 +1293,7 @@ export async function executeDualBrainCommand(params: {
             query,
             language,
             contextSummary: contextSnapshotTr,
+            history: (history ?? []).slice(-8).map((h) => ({ role: h.role, text: h.text.slice(0, 800) })),
           }),
           signal: ctrl.signal,
         });
@@ -1282,6 +1306,8 @@ export async function executeDualBrainCommand(params: {
             citations?: string[];
             engine?: string;
             model?: string;
+            sources?: Array<{ label?: unknown; url?: unknown }>;
+            grounded?: boolean;
           };
           if (liveData.ok && liveData.answerText) {
             return {
@@ -1292,6 +1318,10 @@ export async function executeDualBrainCommand(params: {
                 Array.isArray(liveData.citations) && liveData.citations.length > 0
                   ? liveData.citations
                   : ['CAELUS Core Live Edge'],
+              sources: (Array.isArray(liveData.sources) ? liveData.sources : [])
+                .filter((x) => typeof x?.url === 'string' && (x.url as string).startsWith('https://'))
+                .map((x) => ({ label: String(x.label || x.url), url: String(x.url) })),
+              grounded: liveData.grounded !== false,
               toolCall,
               actionSummaryTr: null,
               is90sBriefing: false,

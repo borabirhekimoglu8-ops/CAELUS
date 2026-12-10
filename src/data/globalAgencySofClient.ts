@@ -49,6 +49,9 @@ export const AgencyRecordSchema = z.object({
   national_registry_id: z.string().nullable().optional(),
   registration_authority: z.string().nullable().optional(),
   registry_sources: z.array(z.string()).optional(),
+  distance_km: z.number().nullable().optional(),
+  in_port_area: z.boolean().optional(),
+  activity_label: z.string().nullable().optional(),
   founded_year: z.number().int().nullable().optional(),
   legal_status: z.string().nullable().optional(),
   physical_address: z.string().nullable().optional(),
@@ -474,4 +477,14 @@ export async function verifyDaemonCarbonInvariants(
   return CarbonInvariantsReportSchema.parse(
     await parseJsonFromDaemon(resp, 'GET /api/v1/invariants')
   );
+}
+
+/** Found on the map (OpenStreetMap) near the port. */
+export function isMappedSource(sources: readonly string[] | undefined | null): boolean {
+  return Boolean(sources?.some((s) => s.startsWith('OPENSTREETMAP')));
+}
+
+/** Found in an official national company register under a port-services activity code. */
+export function isOfficialRegisterSource(sources: readonly string[] | undefined | null): boolean {
+  return Boolean(sources?.some((s) => s.startsWith('FR_SIRENE') || s.startsWith('UK_COMPANIES_HOUSE')));
 }

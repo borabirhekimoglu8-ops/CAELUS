@@ -84,6 +84,12 @@ export interface TwinMeasurements {
   blocks: TwinBlock[];
   /** Windows and lifeboats on the photographed side (starboard, +Z) and, when given, the other side. */
   sides: { near: TwinSideMeasurements; far: TwinSideMeasurements | null };
+  /**
+   * Set when the photo was taken at an angle: the ship's length is foreshortened but its heights are
+   * not, so heights came out too tall. They are rescaled so the window decks sit a standard deck
+   * pitch apart.
+   */
+  heightCalibration?: { factor: number; measuredPitchM: number; standardPitchM: number; decks: number };
   /** Median colour of the photo inside a rectangle (m), on the near (+Z) or far (−Z) side. */
   sampleColor: (side: 'near' | 'far', r: TwinRect, excludeDark?: boolean) => Rgb | null;
 }
@@ -148,8 +154,8 @@ function paintMapper(plane: { rgba: Uint8ClampedArray }, bin: Uint8Array) {
         const b2 = base(c);
         if (b2.neutral) ls.push({ l: b2.c[0], w: weights?.[i] ?? 1 });
       });
-      ls.sort((x, y) => x.l - y.l);
-      const tot = ls.reduce((sum, item) => sum + item.w, 0);
+      ls.sort((p, q) => p.l - q.l);
+      const tot = ls.reduce((sum, e) => sum + e.w, 0);
       let acc = 0, ref = 0;
       for (const e of ls) {
         acc += e.w;
@@ -387,11 +393,59 @@ export interface TwinMeasureInput {
   vesselType?: string | null;
 }
 
+/** Deck-to-deck height of accommodation and passenger decks (naval architecture practice: 2.8–3.2 m). */
+export const STANDARD_DECK_PITCH_M = 3.0;
+
+/**
+ * Spacing of the window decks on the photographed side: rows of at least three windows, stacked one
+ * deck apart. Returns null unless at least three such rows stand at a regular spacing.
+ */
+export function windowDeckPitch(windows: TwinRect[]): { pitch: number; decks: number } | null {
+  const rows: { y: number; n: number; x0: number; x1: number }[] = [];
+  for (const w of [...windows].sort((a, b) => (a.y0 + a.y1) - (b.y0 + b.y1))) {
+    const y = (w.y0 + w.y1) / 2;
+    const last = rows[rows.length - 1];
+    if (last && Math.abs(y - last.y) < 0.6) {
+      last.y = (last.y * last.n + y) / (last.n + 1);
+      last.n++;
+      last.x0 = Math.min(last.x0, w.x0);
+      last.x1 = Math.max(last.x1, w.x1);
+    } else rows.push({ y, n: 1, x0: w.x0, x1: w.x1 });
+  }
+  const decks = rows.filter((r) => r.n >= 3).sort((a, b) => a.y - b.y);
+  if (decks.length < 3) return null;
+  const diffs = decks.slice(1).map((r, i) => r.y - decks[i].y).filter((d) => d > 1.2);
+  if (diffs.length < 2) return null;
+  const minD = Math.min(...diffs);
+  // a deck without windows shows up as a double gap: keep the single-deck gaps
+  const single = diffs.filter((d) => d < 1.6 * minD);
+  if (single.length < 2) return null;
+  const pitch = medianOf(single);
+  // regular stacking only: every single gap within 20 % of the median
+  if (single.some((d) => Math.abs(d - pitch) > 0.2 * pitch)) return null;
+  return { pitch, decks: single.length + 1 };
+}
+
 export function measureVesselFromPhoto(input: TwinMeasureInput): TwinMeasurements {
+  const first = measureOnce(input, 1);
+  const deck = windowDeckPitch(first.sides.near.windows);
+  // Only an evident distortion is corrected: window decks more than 20 % further apart than any real
+  // ship's deck pitch mean the length was foreshortened by the camera angle.
+  if (!deck || deck.pitch <= STANDARD_DECK_PITCH_M * 1.2) return first;
+  const factor = Math.max(0.55, STANDARD_DECK_PITCH_M / deck.pitch);
+  const second = measureOnce(input, factor);
+  return {
+    ...second,
+    heightCalibration: { factor, measuredPitchM: deck.pitch, standardPitchM: STANDARD_DECK_PITCH_M, decks: deck.decks },
+  };
+}
+
+function measureOnce(input: TwinMeasureInput, heightScale: number): TwinMeasurements {
   const L = Math.max(5, input.loaMeters);
   const B = Math.max(1, input.beamMeters);
   const T = Math.max(0.3, input.draftMeters);
-  const prof = prepareProfile(input.image, input.mask, input.bowSide ?? 'auto', 'right', L);
+  const prof0 = prepareProfile(input.image, input.mask, input.bowSide ?? 'auto', 'right', L);
+  const prof = heightScale === 1 ? prof0 : { ...prof0, mppY: prof0.mppY * heightScale };
   const f = frameOf(prof, L);
   const { plane, bin, xMin, xMax, yWL, yTop, mppX, mppY } = prof;
   const W = plane.width;
