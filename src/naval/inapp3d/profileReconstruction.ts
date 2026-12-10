@@ -10,12 +10,14 @@
  *     waterline is horizontal (handles slightly angled and 3/4 shots).
  *  3. Bow side: the end with the larger stem rake (and the lower freeboard) is the bow; the photo is
  *     mirrored so the bow is always at +X.
- *  4. Inflation: every masked cell of a ~320-column grid gets a half-width. Hull cells follow a ship
- *     waterplane (transom aft, fine entry forward) at the official beam; thin structures (masts, posts,
- *     booms) keep a cross-section no wider than they are in the photo; edges get a rounded bilge/deck
- *     radius. The underwater body is added down to the official draft.
- *  5. The front surface sits at +half-width, the back at −half-width; they meet on the silhouette edge,
- *     so the mesh is closed. UVs map each vertex to its pixel in the photo.
+ *  4. Cross-section: every masked cell of a ~256-column grid gets a half-width. Hull cells follow a ship
+ *     waterplane (transom aft, fine entry forward) at the official beam, down to the official draft;
+ *     structures above the main deck (found from the forecastle freeboard) are inset from the shell;
+ *     a structure much shorter than what it stands on (funnel, mast, radar post) keeps a cross-section
+ *     in proportion to its length in the photo.
+ *  5. Solid: photo-textured side sheets at ±half-width, crisp risers where a deck steps in, and walls along
+ *     the sub-pixel silhouette (decks, roofs, stem, transom) coloured from just inside the outline.
+ *     UVs map each vertex to its pixel in the photo (the far side uses the other-side photo when given).
  *
  * glTF frame: X = length (stern −LOA/2 … bow +LOA/2), Y = up (waterline y = 0), Z = beam.
  */
@@ -270,12 +272,6 @@ export function waterplaneFraction(s: number): number {
   return Math.max(0.035, 1 - 0.965 * Math.pow(u, 1.9));
 }
 
-/** Rounded edge profile: 0 on the silhouette edge, 1 once `u = distance / radius` reaches 1. */
-function edgeRounding(u: number): number {
-  const t = Math.min(1, Math.max(0, u));
-  return Math.sqrt(1 - (1 - t) * (1 - t));
-}
-
 export interface BowCues {
   /** Stem rake difference (right minus left end lean, px per px of height). */
   rake: number;
@@ -484,6 +480,8 @@ interface SideTexture {
   cropY0: number;
   aboveH: number;
   underH: number;
+  /** Row of the deck strip: per-column colour just inside the top outline, smoothed along the length. */
+  deckRow: number;
 }
 
 /** De-skewed crop of one side of the ship + an underwater strip derived from its boot-top colour. */
@@ -497,7 +495,8 @@ function buildSideTexture(prof: PreparedProfile, cropTopPx: number, draft: numbe
   const texW = cropX1 - cropX0;
   const aboveH = Math.max(1, cropY1 - cropY0);
   const underH = Math.max(6, Math.min(256, Math.round(draft / mppY)));
-  const texH = aboveH + underH;
+  const deckH = 4;
+  const texH = aboveH + underH + deckH;
   const tex = new Uint8ClampedArray(texW * texH * 4);
   const known = new Uint8Array(texW * texH);
   for (let y = 0; y < aboveH; y++) {
@@ -552,7 +551,43 @@ function buildSideTexture(prof: PreparedProfile, cropTopPx: number, draft: numbe
     }
   }
 
-  return { rgba: tex, width: texW, height: texH, cropX0, cropY0, aboveH, underH };
+  // Deck strip: what a deck or roof looks like from above is best guessed from the band just inside the
+  // top outline of the photo (white superstructure, red tanker deck, container tiers), smoothed along x.
+  const band = Math.max(3, Math.round(aboveH * 0.012));
+  const deckRgb = new Float32Array(texW * 3);
+  const have = new Uint8Array(texW);
+  for (let x = 0; x < texW; x++) {
+    let top = -1;
+    for (let y = 0; y < aboveH; y++) {
+      if (bin[(cropY0 + y) * plane.width + cropX0 + x]) { top = y; break; }
+    }
+    if (top < 0) continue;
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let y = top + 1; y < Math.min(aboveH, top + 1 + band); y++) {
+      const u = y * texW + x;
+      r += tex[u * 4]; g += tex[u * 4 + 1]; b += tex[u * 4 + 2]; n++;
+    }
+    if (!n) continue;
+    deckRgb[x * 3] = r / n; deckRgb[x * 3 + 1] = g / n; deckRgb[x * 3 + 2] = b / n;
+    have[x] = 1;
+  }
+  const rad = Math.max(2, Math.round(texW * 0.006));
+  const deckRow = aboveH + underH + 1;
+  for (let x = 0; x < texW; x++) {
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let k = -rad; k <= rad; k++) {
+      const xx = x + k;
+      if (xx < 0 || xx >= texW || !have[xx]) continue;
+      r += deckRgb[xx * 3]; g += deckRgb[xx * 3 + 1]; b += deckRgb[xx * 3 + 2]; n++;
+    }
+    if (!n) { r = 200; g = 200; b = 200; n = 1; }
+    for (let y = aboveH + underH; y < texH; y++) {
+      const d = (y * texW + x) * 4;
+      tex[d] = r / n; tex[d + 1] = g / n; tex[d + 2] = b / n; tex[d + 3] = 255;
+    }
+  }
+
+  return { rgba: tex, width: texW, height: texH, cropX0, cropY0, aboveH, underH, deckRow };
 }
 
 // ---------------------------------------------------------------- main
@@ -657,99 +692,69 @@ export function reconstructVesselFromProfile(input: ProfileReconstructionInput):
       j = e + 1;
     }
   }
-
-  // 6. vertices
-  const VW = cols + 1;
-  const VH = rows + 1;
-  const nv = VW * VH;
-  const adj = new Uint8Array(nv);
-  const capW = new Float32Array(nv).fill(Infinity);
-  for (let j = 0; j < rows; j++) {
-    for (let i = 0; i < cols; i++) {
-      const k = j * cols + i;
-      if (!cell[k]) continue;
-      const cap = 0.5 * Math.min(runH[k], 3 * runV[k]);
-      for (const v of [j * VW + i, j * VW + i + 1, (j + 1) * VW + i, (j + 1) * VW + i + 1]) {
-        adj[v]++;
-        if (cap < capW[v]) capW[v] = cap;
-      }
-    }
-  }
   const vy = (j: number) => (j <= rowsAbove ? (rowsAbove - j) * cyAbove : -(j - rowsAbove) * cyBelow);
 
-  // Distance (meters) from each vertex to the silhouette edge — two-pass chamfer transform.
-  const dist = new Float32Array(nv);
-  for (let v = 0; v < nv; v++) dist[v] = adj[v] === 4 ? Infinity : 0;
-  const diag = (dy: number) => Math.hypot(cx, dy);
-  for (let j = 0; j < VH; j++) {
-    for (let i = 0; i < VW; i++) {
-      const v = j * VW + i;
-      if (dist[v] === 0) continue;
-      let d = dist[v];
-      const dy = j > 0 ? Math.abs(vy(j - 1) - vy(j)) : 0;
-      if (i > 0) d = Math.min(d, dist[v - 1] + cx);
-      if (j > 0) {
-        d = Math.min(d, dist[v - VW] + dy);
-        if (i > 0) d = Math.min(d, dist[v - VW - 1] + diag(dy));
-        if (i < VW - 1) d = Math.min(d, dist[v - VW + 1] + diag(dy));
-      }
-      dist[v] = d;
+  // 6. hull depth: the freeboard at the forward shoulder (forecastle) is the main-deck height.
+  const colTop: number[] = [];
+  for (let i = Math.floor(cols * 0.84); i <= Math.floor(cols * 0.95); i++) {
+    for (let j = 0; j < rowsAbove; j++) {
+      if (cell[j * cols + i]) { colTop.push(vy(j)); break; }
     }
   }
-  for (let j = VH - 1; j >= 0; j--) {
-    for (let i = VW - 1; i >= 0; i--) {
-      const v = j * VW + i;
-      if (dist[v] === 0) continue;
-      let d = dist[v];
-      const dy = j < VH - 1 ? Math.abs(vy(j + 1) - vy(j)) : 0;
-      if (i < VW - 1) d = Math.min(d, dist[v + 1] + cx);
-      if (j < VH - 1) {
-        d = Math.min(d, dist[v + VW] + dy);
-        if (i < VW - 1) d = Math.min(d, dist[v + VW + 1] + diag(dy));
-        if (i > 0) d = Math.min(d, dist[v + VW - 1] + diag(dy));
-      }
-      dist[v] = d;
-    }
-  }
+  const maxHeight = rowsAbove * cyAbove;
+  const deckY = Math.max(Math.min(1.2, 0.5 * maxHeight), Math.min(colTop.length ? median(colTop) : 0.3 * maxHeight, 0.6 * maxHeight));
 
-  const edgeRadius = Math.max(1.25 * Math.max(cx, cyAbove), 0.11 * halfBeam);
-  let halfW = new Float32Array(nv);
-  for (let j = 0; j < VH; j++) {
-    const depthT = j > rowsAbove ? (j - rowsAbove) / rowsBelow : 0;
-    const section = 1 - 0.28 * Math.pow(depthT, 3);
-    for (let i = 0; i < VW; i++) {
-      const v = j * VW + i;
-      if (adj[v] < 4) continue;
-      const target = Math.min(halfBeam * waterplaneFraction(i / cols) * section, capW[v]);
-      const r = Math.max(1e-3, Math.min(edgeRadius, target));
-      halfW[v] = target * edgeRounding(dist[v] / r);
-    }
-  }
-  // Light smoothing of interior widths (the silhouette edge stays at zero).
-  for (let pass = 0; pass < 2; pass++) {
-    const next = new Float32Array(nv);
-    for (let j = 0; j < VH; j++) {
-      for (let i = 0; i < VW; i++) {
-        const v = j * VW + i;
-        if (adj[v] < 4) continue;
-        let s = 0, n = 0;
-        for (let dj = -1; dj <= 1; dj++) {
-          for (let di = -1; di <= 1; di++) {
-            const ii = i + di, jj = j + dj;
-            if (ii < 0 || jj < 0 || ii >= VW || jj >= VH) continue;
-            const u = jj * VW + ii;
-            if (!adj[u]) continue;
-            s += halfW[u];
-            n++;
+  // 7. cross-section per cell: hull cells follow the waterplane at the official beam; structures above the
+  // main deck are inset from the shell; a structure much shorter than what it stands on (funnel, mast,
+  // radar post) gets a cross-section proportional to its length in the photo, never wider than its base.
+  const SUPER_INSET = 0.93;
+  const isHull = new Uint8Array(cell.length);
+  const cap = new Float32Array(cell.length).fill(Infinity);
+  for (let j = rows - 1; j >= 0; j--) {
+    let i = 0;
+    while (i < cols) {
+      if (!cell[j * cols + i]) { i++; continue; }
+      let e = i;
+      while (e + 1 < cols && cell[j * cols + e + 1]) e++;
+      const runLen = (e - i + 1) * cx;
+      const yc = (vy(j) + vy(j + 1)) / 2;
+      if (j >= rowsAbove || yc <= deckY) {
+        for (let k = i; k <= e; k++) isHull[j * cols + k] = 1;
+      } else {
+        let parentCap = 0, parentRun = 0, parentHull = false, hasParent = false;
+        if (j + 1 < rows) {
+          for (let k = i; k <= e; k++) {
+            const b = (j + 1) * cols + k;
+            if (!cell[b]) continue;
+            hasParent = true;
+            parentCap = Math.max(parentCap, cap[b]);
+            parentRun = Math.max(parentRun, runH[b]);
+            if (isHull[b]) parentHull = true;
           }
         }
-        next[v] = Math.min(halfW[v] * 1.15 + 1e-3, s / Math.max(1, n));
+        if (!hasParent) { parentCap = Infinity; parentRun = runLen; }
+        // A run about as long as its base continues the same structure (a tapering funnel, a deckhouse
+        // tier): it keeps the base's cross-section, so sloped outlines stay smooth instead of terraced.
+        const continues = !parentHull && hasParent && runLen >= 0.6 * parentRun;
+        const runCap = continues ? parentCap : Math.min(parentCap, (parentHull ? 0.5 : 0.3) * runLen);
+        for (let k = i; k <= e; k++) {
+          cap[j * cols + k] = Math.max(0.25, Math.min(runCap, 1.5 * runV[j * cols + k]));
+        }
       }
+      i = e + 1;
     }
-    halfW = next;
   }
+  /** Half-width of cell `c` at grid vertex column `i`, height `y`. */
+  const cellHalfWidth = (c: number, i: number, y: number): number => {
+    const s = i / cols;
+    if (isHull[c]) {
+      const depthT = y < 0 ? Math.min(1, -y / draft) : 0;
+      return halfBeam * waterplaneFraction(s) * (1 - 0.28 * Math.pow(depthT, 3));
+    }
+    return Math.min(cap[c], halfBeam * SUPER_INSET * waterplaneFraction(s));
+  };
 
-  // 7. texture atlas: this side's photo on top, the other side's photo (when given) below it.
+  // 8. texture atlas: this side's photo on top, the other side's photo (when given) below it.
   const t1 = buildSideTexture(prof, gridTopPx, draft);
   let prof2: PreparedProfile | null = null;
   let t2: SideTexture | null = null;
@@ -778,92 +783,246 @@ export function reconstructVesselFromProfile(input: ProfileReconstructionInput):
   if (t2) blit(t2, t1.height);
   const texW = atlasW;
   const texH = atlasH;
+  const clamp01 = (v: number, hi: number) => Math.min(hi, Math.max(0, v));
+  /** Near-side (+Z) UV of a hull point given in metres. */
+  const uvNear = (x: number, y: number): [number, number] => {
+    const px = xMin + ((x + loa / 2) / loa) * lengthPx;
+    const tv = y >= 0
+      ? (yWL - y / mppY - t1.cropY0) / texH
+      : (t1.aboveH + Math.min(1, -y / draft) * (t1.underH - 1)) / texH;
+    return [clamp01((px - t1.cropX0) / texW, t1.width / texW), clamp01(tv, t1.height / texH)];
+  };
+  /** Far-side (−Z) UV: the other side's photo when given, else the mirror of the near side. */
+  const uvFar = (x: number, y: number): [number, number] => {
+    if (!prof2 || !t2) return uvNear(x, y);
+    const px2 = prof2.xMax + 1 - ((x + loa / 2) / loa) * prof2.lengthPx;
+    const row2 = y >= 0
+      ? Math.min(t2.aboveH - 1, Math.max(0, prof2.yWL - y / prof2.mppY - t2.cropY0))
+      : t2.aboveH + Math.min(1, -y / draft) * (t2.underH - 1);
+    return [Math.min(t2.width - 1, Math.max(0, px2 - t2.cropX0)) / texW, (t1.height + row2) / texH];
+  };
 
-  // 8. mesh
-  const index = new Int32Array(nv).fill(-1);
-  let count = 0;
-  for (let v = 0; v < nv; v++) if (adj[v]) index[v] = count++;
-  const positions = new Float32Array(count * 2 * 3);
-  const normals = new Float32Array(count * 2 * 3);
-  const uvs = new Float32Array(count * 2 * 2);
-  for (let j = 0; j < VH; j++) {
-    for (let i = 0; i < VW; i++) {
-      const v = j * VW + i;
-      const k = index[v];
-      if (k < 0) continue;
-      let px = xMin + i * cellPx;
-      let py = gridTopPx + j * cellPx;
-      let x = (i / cols) * loa - loa / 2;
-      let y = vy(j);
-      if (adj[v] < 4 && j < rowsAbove - 1) {
-        // Snap silhouette vertices onto the sub-pixel mask contour (removes grid stair-steps).
-        const ox = px, oy = py;
-        const lim = 0.75 * cellPx;
-        for (let it = 0; it < 4; it++) {
-          const f = sampleSoft(plane, px, py) - 0.6;
-          const gx = (sampleSoft(plane, px + 1, py) - sampleSoft(plane, px - 1, py)) / 2;
-          const gy = (sampleSoft(plane, px, py + 1) - sampleSoft(plane, px, py - 1)) / 2;
-          const g2 = gx * gx + gy * gy;
-          if (g2 < 1e-6 || Math.abs(f) < 0.02) break;
-          px = Math.max(ox - lim, Math.min(ox + lim, px - (f * gx) / g2));
-          py = Math.max(oy - lim, Math.min(oy + lim, py - (f * gy) / g2));
-        }
-        x = ((px - xMin) / lengthPx) * loa - loa / 2;
-        y = (yWL - py) * mppY;
-      }
-      const w = halfW[v];
-      const wl = i > 0 && adj[v - 1] ? halfW[v - 1] : w;
-      const wr = i < VW - 1 && adj[v + 1] ? halfW[v + 1] : w;
-      const wu = j > 0 && adj[v - VW] ? halfW[v - VW] : w;
-      const wd = j < VH - 1 && adj[v + VW] ? halfW[v + VW] : w;
-      const dwdx = (wr - wl) / (2 * cx);
-      const dwdy = (wu - wd) / (Math.abs(vy(Math.max(0, j - 1)) - vy(Math.min(VH - 1, j + 1))) || 1);
-      const len = Math.hypot(dwdx, dwdy, 1);
-      const u = (px - t1.cropX0) / texW;
-      const tv = j <= rowsAbove
-        ? (py - t1.cropY0) / texH
-        : (t1.aboveH + ((j - rowsAbove) / rowsBelow) * (t1.underH - 1)) / texH;
-      const vv = Math.min(t1.height / texH, Math.max(0, tv));
-      const uu = Math.min(t1.width / texW, Math.max(0, u));
-      let ub = uu;
-      let vb = vv;
-      if (prof2 && t2) {
-        const sAlong = (x + loa / 2) / loa;
-        const px2 = prof2.xMax + 1 - sAlong * prof2.lengthPx;
-        ub = Math.min(t2.width - 1, Math.max(0, px2 - t2.cropX0)) / texW;
-        const row2 = y >= 0
-          ? Math.min(t2.aboveH - 1, Math.max(0, prof2.yWL - y / prof2.mppY - t2.cropY0))
-          : t2.aboveH + Math.min(1, -y / draft) * (t2.underH - 1);
-        vb = (t1.height + row2) / texH;
-      }
-      // front (+Z)
-      positions.set([x, y, w], k * 3);
-      normals.set([-dwdx / len, -dwdy / len, 1 / len], k * 3);
-      uvs.set([uu, vv], k * 2);
-      // back (−Z)
-      const kb = k + count;
-      positions.set([x, y, -w], kb * 3);
-      normals.set([-dwdx / len, -dwdy / len, -1 / len], kb * 3);
-      uvs.set([ub, vb], kb * 2);
-    }
-  }
-  let solidCells = 0;
-  for (let k = 0; k < cell.length; k++) solidCells += cell[k];
-  const indices = new Uint32Array(solidCells * 12);
-  let t = 0;
+  const deckUvNear = (x: number): [number, number] => {
+    const px = xMin + ((x + loa / 2) / loa) * lengthPx;
+    return [clamp01((px - t1.cropX0) / texW, t1.width / texW), (t1.deckRow + 0.5) / texH];
+  };
+  const deckUvFar = (x: number): [number, number] => {
+    if (!prof2 || !t2) return deckUvNear(x);
+    const px2 = prof2.xMax + 1 - ((x + loa / 2) / loa) * prof2.lengthPx;
+    return [Math.min(t2.width - 1, Math.max(0, px2 - t2.cropX0)) / texW, (t1.height + t2.deckRow + 0.5) / texH];
+  };
+
+  // 9. grid vertex positions, silhouette vertices snapped onto the sub-pixel mask contour.
+  const VW = cols + 1;
+  const VH = rows + 1;
+  const nv = VW * VH;
+  const adj = new Uint8Array(nv);
   for (let j = 0; j < rows; j++) {
     for (let i = 0; i < cols; i++) {
       if (!cell[j * cols + i]) continue;
-      const a = index[j * VW + i];
-      const b = index[j * VW + i + 1];
-      const c = index[(j + 1) * VW + i];
-      const d = index[(j + 1) * VW + i + 1];
-      indices[t++] = a; indices[t++] = c; indices[t++] = d;
-      indices[t++] = a; indices[t++] = d; indices[t++] = b;
-      indices[t++] = a + count; indices[t++] = d + count; indices[t++] = c + count;
-      indices[t++] = a + count; indices[t++] = b + count; indices[t++] = d + count;
+      adj[j * VW + i]++; adj[j * VW + i + 1]++; adj[(j + 1) * VW + i]++; adj[(j + 1) * VW + i + 1]++;
     }
   }
+  const VX = new Float32Array(nv);
+  const VY = new Float32Array(nv);
+  for (let j = 0; j < VH; j++) {
+    for (let i = 0; i < VW; i++) {
+      VX[j * VW + i] = (i / cols) * loa - loa / 2;
+      VY[j * VW + i] = vy(j);
+    }
+  }
+  const solid = (i: number, j: number) => i >= 0 && j >= 0 && i < cols && j < rows && cell[j * cols + i] === 1;
+  // Silhouette edges of the cell grid: (va, vb) with the solid on one side.
+  const bEdges: number[] = [];
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      if (!solid(i, j)) continue;
+      const a = j * VW + i, b = a + 1, c = a + VW, d = c + 1;
+      if (!solid(i, j - 1)) bEdges.push(a, b);
+      if (!solid(i, j + 1)) bEdges.push(c, d);
+      if (!solid(i - 1, j)) bEdges.push(a, c);
+      if (!solid(i + 1, j)) bEdges.push(b, d);
+    }
+  }
+  /** Outward contour normal per silhouette vertex, in metres, from the current positions, smoothed along the outline. */
+  const contourNormals = (): Float32Array => {
+    const raw = new Float32Array(nv * 2);
+    for (let e = 0; e < bEdges.length; e += 2) {
+      const va = bEdges[e], vb = bEdges[e + 1];
+      // orient by the grid: the solid cell is left of a→b for top edges (a→b eastward), etc.
+      const ia = va % VW, ja = Math.floor(va / VW), ib = vb % VW, jb = Math.floor(vb / VW);
+      let gx = 0, gy = 0;
+      if (ja === jb) {
+        // horizontal edge: outward is up if the cell below it (row ja) is solid and the one above is not
+        const below = solid(Math.min(ia, ib), ja);
+        gy = below ? 1 : -1;
+      } else {
+        const right = solid(ia, Math.min(ja, jb));
+        gx = right ? -1 : 1;
+      }
+      const ex = VX[vb] - VX[va], ey = VY[vb] - VY[va];
+      let nx = -ey, ny = ex;
+      if (nx * gx + ny * gy < 0) { nx = -nx; ny = -ny; }
+      raw[va * 2] += nx; raw[va * 2 + 1] += ny; raw[vb * 2] += nx; raw[vb * 2 + 1] += ny;
+    }
+    const out = new Float32Array(raw);
+    for (let e = 0; e < bEdges.length; e += 2) {
+      const va = bEdges[e], vb = bEdges[e + 1];
+      out[va * 2] += raw[vb * 2]; out[va * 2 + 1] += raw[vb * 2 + 1];
+      out[vb * 2] += raw[va * 2]; out[vb * 2 + 1] += raw[va * 2 + 1];
+    }
+    for (let v = 0; v < nv; v++) {
+      const l = Math.hypot(out[v * 2], out[v * 2 + 1]);
+      if (l > 1e-9) { out[v * 2] /= l; out[v * 2 + 1] /= l; }
+    }
+    return out;
+  };
+  // Snap silhouette vertices onto the sub-pixel 0.6 contour of the soft mask: search along the smoothed
+  // outline normal for the nearest crossing (removes grid stair-steps on raked stems, funnels, sheer).
+  {
+    const n0 = contourNormals();
+    const lim = 0.8 * cellPx;
+    for (let v = 0; v < nv; v++) {
+      const j = Math.floor(v / VW);
+      if (!adj[v] || adj[v] === 4 || j >= rowsAbove - 1) continue;
+      const nx = n0[v * 2], ny = n0[v * 2 + 1];
+      if (nx === 0 && ny === 0) continue;
+      const i = v % VW;
+      const px0 = xMin + i * cellPx, py0 = gridTopPx + j * cellPx;
+      // photo y grows downward, so the outward normal is (nx, −ny) in photo pixels
+      const f = (t: number) => sampleSoft(plane, px0 + nx * t, py0 - ny * t) - 0.6;
+      let best = Infinity;
+      const step = 0.25;
+      let prevT = -lim, prevF = f(-lim);
+      for (let t = -lim + step; t <= lim + 1e-6; t += step) {
+        const ft = f(t);
+        if ((prevF >= 0) !== (ft >= 0)) {
+          const tc = prevT + (step * prevF) / (prevF - ft);
+          if (Math.abs(tc) < Math.abs(best)) best = tc;
+        }
+        prevT = t;
+        prevF = ft;
+      }
+      if (!Number.isFinite(best)) continue;
+      const px = px0 + nx * best, py = py0 - ny * best;
+      VX[v] = ((px - xMin) / lengthPx) * loa - loa / 2;
+      VY[v] = (yWL - py) * mppY;
+    }
+  }
+  // Outward contour normal per silhouette vertex: smooth deck, roof and end walls.
+  const CN = contourNormals();
+
+  // 10. mesh: the near (+Z) half is built, then mirrored to −Z with the far-side texture.
+  // Side sheets carry the photo; risers (steps between a wider and a narrower cell) and the silhouette
+  // walls (decks, roofs, stem, transom) close the solid with crisp edges.
+  const P: number[] = [];
+  const N: number[] = [];
+  const UVn: number[] = [];
+  const UVf: number[] = [];
+  const T: number[] = [];
+  const push = (x: number, y: number, z: number, nx: number, ny: number, nz: number, ux: number, uy: number, deck = false): number => {
+    P.push(x, y, z);
+    N.push(nx, ny, nz);
+    const a = deck ? deckUvNear(ux) : uvNear(ux, uy);
+    const b = deck ? deckUvFar(ux) : uvFar(ux, uy);
+    UVn.push(a[0], a[1]);
+    UVf.push(b[0], b[1]);
+    return P.length / 3 - 1;
+  };
+  const sheetKey = new Map<number, number>();
+  const sheetVertex = (v: number, w: number, dwdx: number, dwdy: number): number => {
+    const key = v * 65536 + Math.round(w * 256);
+    const hit = sheetKey.get(key);
+    if (hit !== undefined) return hit;
+    const l = Math.hypot(dwdx, dwdy, 1);
+    const k = push(VX[v], VY[v], w, -dwdx / l, -dwdy / l, 1 / l, VX[v], VY[v]);
+    sheetKey.set(key, k);
+    return k;
+  };
+  const dS = 0.5 / cols;
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      const c = j * cols + i;
+      if (!cell[c]) continue;
+      const corner = (ii: number, jj: number) => {
+        const v = jj * VW + ii;
+        const y = vy(jj);
+        const w = cellHalfWidth(c, ii, y);
+        let dwdx = 0, dwdy = 0;
+        if (isHull[c] || w < cap[c] - 1e-4) {
+          dwdx = (cellHalfWidth(c, ii + dS * cols, y) - cellHalfWidth(c, ii - dS * cols, y)) / (2 * dS * loa);
+          if (y < 0) dwdy = (cellHalfWidth(c, ii, y + 0.05) - cellHalfWidth(c, ii, y - 0.05)) / 0.1;
+        }
+        return sheetVertex(v, w, dwdx, dwdy);
+      };
+      const a = corner(i, j), b = corner(i + 1, j), cc = corner(i, j + 1), d = corner(i + 1, j + 1);
+      T.push(a, cc, d, a, d, b);
+    }
+  }
+  const inwardPx = Math.max(3, 0.6 * cellPx);
+  const edgeQuad = (cA: number, va: number, ia: number, vb: number, ib: number, nbr: number, gx: number, gy: number) => {
+    // Edge (va, vb) of solid cell cA, its neighbour cell nbr (−1 = empty), grid-outward direction (gx, gy).
+    const ya = vy(Math.floor(va / VW)), yb = vy(Math.floor(vb / VW));
+    const wa = cellHalfWidth(cA, ia, ya), wb = cellHalfWidth(cA, ib, yb);
+    if (nbr < 0) {
+      // silhouette wall from the centre plane out to the side sheet; coloured from just inside the outline
+      const cn = (v: number) => (Math.abs(CN[v * 2]) + Math.abs(CN[v * 2 + 1]) > 1e-6 ? [CN[v * 2], CN[v * 2 + 1]] : [gx, gy]);
+      const na = cn(va), nb = cn(vb);
+      const ina = inwardPx * mppX, inb = inwardPx * mppX;
+      const sa = [VX[va] - na[0] * ina, VY[va] - na[1] * ina], sb = [VX[vb] - nb[0] * inb, VY[vb] - nb[1] * inb];
+      // a deck or roof (facing up, above the waterline) takes the smoothed deck strip
+      const deck = na[1] > 0.55 && nb[1] > 0.55 && VY[va] > 0.3 && VY[vb] > 0.3;
+      const p0 = push(VX[va], VY[va], 0, na[0], na[1], 0, sa[0], sa[1], deck);
+      const p1 = push(VX[vb], VY[vb], 0, nb[0], nb[1], 0, sb[0], sb[1], deck);
+      const p2 = push(VX[vb], VY[vb], wb, nb[0], nb[1], 0, sb[0], sb[1], deck);
+      const p3 = push(VX[va], VY[va], wa, na[0], na[1], 0, sa[0], sa[1], deck);
+      T.push(p0, p1, p2, p0, p2, p3);
+      return;
+    }
+    const wna = cellHalfWidth(nbr, ia, ya), wnb = cellHalfWidth(nbr, ib, yb);
+    if (wa <= wna + 1e-3 && wb <= wnb + 1e-3) return; // the neighbour is as wide: no step
+    const p0 = push(VX[va], VY[va], Math.min(wa, wna), gx, gy, 0, VX[va], VY[va]);
+    const p1 = push(VX[vb], VY[vb], Math.min(wb, wnb), gx, gy, 0, VX[vb], VY[vb]);
+    const p2 = push(VX[vb], VY[vb], wb, gx, gy, 0, VX[vb], VY[vb]);
+    const p3 = push(VX[va], VY[va], wa, gx, gy, 0, VX[va], VY[va]);
+    T.push(p0, p1, p2, p0, p2, p3);
+  };
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < cols; i++) {
+      const c = j * cols + i;
+      if (!cell[c]) continue;
+      const a = j * VW + i, b = a + 1, cc = a + VW, d = cc + 1;
+      const nb = (ii: number, jj: number) => (solid(ii, jj) ? jj * cols + ii : -1);
+      // winding: each quad faces its outward direction when seen from outside
+      edgeQuad(c, b, i + 1, a, i, nb(i, j - 1), 0, 1); // top
+      edgeQuad(c, cc, i, d, i + 1, nb(i, j + 1), 0, -1); // bottom
+      edgeQuad(c, a, i, cc, i, nb(i - 1, j), -1, 0); // stern-ward
+      edgeQuad(c, d, i + 1, b, i + 1, nb(i + 1, j), 1, 0); // bow-ward
+    }
+  }
+
+  // mirror to −Z: same vertices with z, normal z negated, far-side UVs and reversed winding
+  const half = P.length / 3;
+  const positions = new Float32Array(half * 6);
+  const normals = new Float32Array(half * 6);
+  const uvs = new Float32Array(half * 4);
+  for (let k = 0; k < half; k++) {
+    positions[k * 3] = P[k * 3]; positions[k * 3 + 1] = P[k * 3 + 1]; positions[k * 3 + 2] = P[k * 3 + 2];
+    normals[k * 3] = N[k * 3]; normals[k * 3 + 1] = N[k * 3 + 1]; normals[k * 3 + 2] = N[k * 3 + 2];
+    const kb = k + half;
+    positions[kb * 3] = P[k * 3]; positions[kb * 3 + 1] = P[k * 3 + 1]; positions[kb * 3 + 2] = -P[k * 3 + 2];
+    normals[kb * 3] = N[k * 3]; normals[kb * 3 + 1] = N[k * 3 + 1]; normals[kb * 3 + 2] = -N[k * 3 + 2];
+    uvs[k * 2] = UVn[k * 2]; uvs[k * 2 + 1] = UVn[k * 2 + 1];
+    uvs[kb * 2] = UVf[k * 2]; uvs[kb * 2 + 1] = UVf[k * 2 + 1];
+  }
+  const indices = new Uint32Array(T.length * 2);
+  indices.set(T);
+  for (let t = 0; t < T.length; t += 3) {
+    indices[T.length + t] = T[t] + half;
+    indices[T.length + t + 1] = T[t + 2] + half;
+    indices[T.length + t + 2] = T[t + 1] + half;
+  }
+  const count = half;
 
   return {
     positions,
