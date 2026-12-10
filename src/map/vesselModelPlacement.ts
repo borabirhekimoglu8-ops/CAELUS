@@ -93,6 +93,6 @@ export function moveRtcGroupTo(
   } else {
     return false;
   }
-  group.userData = { ...(group.userData ?? {}), caelusLat: lat };
+  group.userData = { ...group.userData, caelusLat: lat };
   return true;
 }
