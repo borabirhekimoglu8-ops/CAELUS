@@ -143,7 +143,7 @@ pub fn classify_photo_angle_from_title(title: &str, index: usize) -> &'static st
         "port_profile"
     } else if lower.contains("starboard") || lower.contains("right") {
         "starboard_profile"
-    } else if index % 2 == 0 {
+    } else if index.is_multiple_of(2) {
         "broadside_profile"
     } else {
         "starboard_profile"
