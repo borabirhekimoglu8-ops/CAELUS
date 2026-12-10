@@ -27,6 +27,8 @@ export async function modelUploadedPhoto(params: {
   draftMeters: number;
   /** `auto` detects the bow from the photo; `left`/`right` is the user's correction. */
   bowSide?: 'auto' | 'left' | 'right';
+  /** Optional photo of the ship's other side. */
+  otherSideFile?: Blob | null;
 }): Promise<UploadedPhotoModelResult> {
   const res = await buildVesselGlbFromPhoto({
     photo: params.file,
@@ -38,6 +40,7 @@ export async function modelUploadedPhoto(params: {
     vesselName: params.vesselName,
     imo: params.imo,
     bowSide: params.bowSide,
+    otherSidePhoto: params.otherSideFile ?? null,
   });
   if (!res.ok) return res;
   await saveImoVesselGlbToVault(params.imo, res.glbBytes).catch(() => undefined);

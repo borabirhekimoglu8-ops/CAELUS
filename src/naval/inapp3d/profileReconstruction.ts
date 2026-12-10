@@ -32,6 +32,8 @@ export interface ProfileReconstructionInput {
   bowSide?: 'auto' | 'left' | 'right';
   /** Grid columns along the length (mesh resolution). */
   gridColumns?: number;
+  /** Optional photo of the ship's other side: textures the far (−Z) side instead of a mirror image. */
+  otherSide?: { image: RawRgbaImage; mask: Float32Array };
 }
 
 export interface ProfileReconstructionStats {
@@ -48,6 +50,8 @@ export interface ProfileReconstructionStats {
   gridColumns: number;
   gridRowsAboveWater: number;
   gridRowsBelowWater: number;
+  /** True when a photo of the other side textured the far side. */
+  otherSideUsed: boolean;
 }
 
 export interface ReconstructedVesselMesh {
@@ -129,6 +133,26 @@ function keepVesselComponents(bin: Uint8Array, w: number, h: number): Uint8Array
   const out = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) out[i] = labels[i] && keep[labels[i]] ? 1 : 0;
   return out;
+}
+
+/** Soft mask restricted to the kept components (sub-threshold fringe is kept for sub-pixel edges). */
+function softKept(soft: Float32Array, kept: Uint8Array, threshold = 0.6): Float32Array {
+  const out = new Float32Array(soft.length);
+  for (let i = 0; i < soft.length; i++) out[i] = kept[i] ? soft[i] : soft[i] >= threshold ? 0 : soft[i];
+  return out;
+}
+
+function sampleSoft(plane: { width: number; height: number; soft: Float32Array }, x: number, y: number): number {
+  const fx = Math.max(0, Math.min(plane.width - 1.001, x - 0.5));
+  const fy = Math.max(0, Math.min(plane.height - 1.001, y - 0.5));
+  const x0 = Math.floor(fx), y0 = Math.floor(fy);
+  const ax = fx - x0, ay = fy - y0;
+  const w = plane.width;
+  const s = plane.soft;
+  return (
+    (s[y0 * w + x0] * (1 - ax) + s[y0 * w + x0 + 1] * ax) * (1 - ay) +
+    (s[(y0 + 1) * w + x0] * (1 - ax) + s[(y0 + 1) * w + x0 + 1] * ax) * ay
+  );
 }
 
 function columnExtents(bin: Uint8Array, w: number, h: number): { top: Int32Array; bottom: Int32Array; count: Int32Array } {
@@ -343,17 +367,36 @@ export function detectBowCues(
   return { rake, mass, blunt, score };
 }
 
-// ---------------------------------------------------------------- main
+interface PreparedProfile {
+  plane: Plane;
+  bin: Uint8Array;
+  xMin: number;
+  xMax: number;
+  yTop: number;
+  yWL: number;
+  heightPx: number;
+  lengthPx: number;
+  mppX: number;
+  mppY: number;
+  shipPixels: number;
+  angleRad: number;
+  cues: BowCues;
+  bowSide: 'left' | 'right';
+}
 
-export function reconstructVesselFromProfile(input: ProfileReconstructionInput): ReconstructedVesselMesh {
-  const { image } = input;
-  const loa = Math.max(5, input.loaMeters);
-  const halfBeam = Math.max(1, input.beamMeters) / 2;
-  const draft = Math.max(0.3, input.draftMeters);
-  if (input.mask.length !== image.width * image.height) throw new VesselReconstructionError('MASK_SIZE_MISMATCH');
-
-  // 1. clean mask
-  let bin = keepVesselComponents(binarize(input.mask), image.width, image.height);
+/**
+ * Photo + mask → de-skewed plane with the waterline horizontal and the bow on `wantBow`,
+ * plus the vessel's pixel extents and the metres-per-pixel scale for the official LOA.
+ */
+function prepareProfile(
+  image: RawRgbaImage,
+  mask: Float32Array,
+  requested: 'auto' | 'left' | 'right',
+  wantBow: 'left' | 'right',
+  loa: number
+): PreparedProfile {
+  if (mask.length !== image.width * image.height) throw new VesselReconstructionError('MASK_SIZE_MISMATCH');
+  let bin = keepVesselComponents(binarize(mask), image.width, image.height);
   let shipPixels = 0;
   for (let i = 0; i < bin.length; i++) shipPixels += bin[i];
   if (shipPixels < image.width * image.height * 0.004) throw new VesselReconstructionError('NO_VESSEL_IN_PHOTO');
@@ -362,10 +405,10 @@ export function reconstructVesselFromProfile(input: ProfileReconstructionInput):
     width: image.width,
     height: image.height,
     rgba: new Uint8ClampedArray(image.rgba),
-    soft: Float32Array.from(bin),
+    soft: softKept(mask, bin),
   };
 
-  // 2. waterline fit and de-skew
+  // waterline fit and de-skew
   let ext = columnExtents(bin, plane.width, plane.height);
   let xMin = ext.top.findIndex((v) => v >= 0);
   let xMax = xMin;
@@ -388,6 +431,7 @@ export function reconstructVesselFromProfile(input: ProfileReconstructionInput):
   if (Math.abs(angle) > (0.3 * Math.PI) / 180) {
     plane = rotatePlane(plane, -angle);
     bin = keepVesselComponents(binarize(plane.soft), plane.width, plane.height);
+    plane.soft = softKept(plane.soft, bin);
   } else {
     angle = 0;
   }
@@ -410,13 +454,12 @@ export function reconstructVesselFromProfile(input: ProfileReconstructionInput):
   }
   const yWL = Math.round(median(bottoms)) + 1; // first row below the hull = waterline
 
-  // 3. bow side
+  // bow side
   const cues = detectBowCues(bin, plane.width, ext, xMin, xMax, yWL);
   const autoSide: 'left' | 'right' = cues.score >= 0 ? 'right' : 'left';
-  const requested = input.bowSide ?? 'auto';
   const bowSide = requested === 'auto' ? autoSide : requested;
-  if (bowSide === 'left') {
-    plane = mirrorPlane({ ...plane, soft: Float32Array.from(bin) });
+  if (bowSide !== wantBow) {
+    plane = mirrorPlane(plane);
     bin = binarize(plane.soft);
     ext = columnExtents(bin, plane.width, plane.height);
     const nMin = plane.width - 1 - xMax;
@@ -424,13 +467,107 @@ export function reconstructVesselFromProfile(input: ProfileReconstructionInput):
     xMin = nMin;
   }
 
-  // 4. scale
   let yTop = plane.height;
   for (let x = xMin; x <= xMax; x++) if (ext.top[x] >= 0 && ext.top[x] < yTop) yTop = ext.top[x];
   const heightPx = Math.max(1, yWL - yTop);
   const lengthPx = xMax + 1 - xMin;
   const mppX = loa / lengthPx;
   const mppY = Math.min(mppX, (0.5 * loa) / heightPx);
+  return { plane, bin, xMin, xMax, yTop, yWL, heightPx, lengthPx, mppX, mppY, shipPixels, angleRad: angle, cues, bowSide };
+}
+
+interface SideTexture {
+  rgba: Uint8ClampedArray;
+  width: number;
+  height: number;
+  cropX0: number;
+  cropY0: number;
+  aboveH: number;
+  underH: number;
+}
+
+/** De-skewed crop of one side of the ship + an underwater strip derived from its boot-top colour. */
+function buildSideTexture(prof: PreparedProfile, cropTopPx: number, draft: number): SideTexture {
+  const { plane, bin, xMin, xMax, yWL, mppY } = prof;
+  const pad = 2;
+  const cropX0 = Math.max(0, Math.floor(xMin) - pad);
+  const cropX1 = Math.min(plane.width, Math.ceil(xMax + 1) + pad);
+  const cropY0 = Math.max(0, Math.floor(cropTopPx) - pad);
+  const cropY1 = Math.min(plane.height, yWL);
+  const texW = cropX1 - cropX0;
+  const aboveH = Math.max(1, cropY1 - cropY0);
+  const underH = Math.max(6, Math.min(256, Math.round(draft / mppY)));
+  const texH = aboveH + underH;
+  const tex = new Uint8ClampedArray(texW * texH * 4);
+  const known = new Uint8Array(texW * texH);
+  for (let y = 0; y < aboveH; y++) {
+    for (let x = 0; x < texW; x++) {
+      const s = (cropY0 + y) * plane.width + (cropX0 + x);
+      const d = y * texW + x;
+      tex[d * 4] = plane.rgba[s * 4];
+      tex[d * 4 + 1] = plane.rgba[s * 4 + 1];
+      tex[d * 4 + 2] = plane.rgba[s * 4 + 2];
+      tex[d * 4 + 3] = 255;
+      known[d] = bin[s];
+    }
+  }
+  // Pull vessel colours outward over the background so the silhouette edge never shows sky or sea.
+  for (let iter = 0; iter < 24; iter++) {
+    const add: number[] = [];
+    for (let y = 0; y < aboveH; y++) {
+      for (let x = 0; x < texW; x++) {
+        const d = y * texW + x;
+        if (known[d]) continue;
+        let r = 0, g = 0, b = 0, n = 0;
+        for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) {
+          const xx = x + ox, yy = y + oy;
+          if (xx < 0 || yy < 0 || xx >= texW || yy >= aboveH) continue;
+          const u = yy * texW + xx;
+          if (known[u] !== 1) continue;
+          r += tex[u * 4]; g += tex[u * 4 + 1]; b += tex[u * 4 + 2]; n++;
+        }
+        if (n) add.push(d, r / n, g / n, b / n);
+      }
+    }
+    if (add.length === 0) break;
+    for (let k = 0; k < add.length; k += 4) {
+      const d = add[k];
+      tex[d * 4] = add[k + 1]; tex[d * 4 + 1] = add[k + 2]; tex[d * 4 + 2] = add[k + 3];
+      known[d] = 2;
+    }
+    for (let k = 0; k < add.length; k += 4) known[add[k]] = 1;
+  }
+  // Underwater: the hull colour just above the waterline, darkened with depth.
+  for (let x = 0; x < texW; x++) {
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let y = Math.max(0, aboveH - 6); y < aboveH; y++) {
+      const u = y * texW + x;
+      r += tex[u * 4]; g += tex[u * 4 + 1]; b += tex[u * 4 + 2]; n++;
+    }
+    r /= Math.max(1, n); g /= Math.max(1, n); b /= Math.max(1, n);
+    for (let y = 0; y < underH; y++) {
+      const k = 0.5 - 0.22 * (y / underH);
+      const d = (aboveH + y) * texW + x;
+      tex[d * 4] = r * k; tex[d * 4 + 1] = g * k; tex[d * 4 + 2] = b * k; tex[d * 4 + 3] = 255;
+    }
+  }
+
+  return { rgba: tex, width: texW, height: texH, cropX0, cropY0, aboveH, underH };
+}
+
+// ---------------------------------------------------------------- main
+
+export function reconstructVesselFromProfile(input: ProfileReconstructionInput): ReconstructedVesselMesh {
+  const { image } = input;
+  const loa = Math.max(5, input.loaMeters);
+  const halfBeam = Math.max(1, input.beamMeters) / 2;
+  const draft = Math.max(0.3, input.draftMeters);
+
+  // 1–4. clean mask, waterline, de-skew, bow to the right, scale
+  const prof = prepareProfile(image, input.mask, input.bowSide ?? 'auto', 'right', loa);
+  const { plane, bin, xMin, yWL, heightPx, lengthPx, mppX, mppY, shipPixels, cues, bowSide } = prof;
+  const angle = prof.angleRad;
+  const requested = input.bowSide ?? 'auto';
 
   // 5. grid
   const cols = Math.max(24, Math.min(input.gridColumns ?? 256, Math.floor(lengthPx / 1.5)));
@@ -612,69 +749,35 @@ export function reconstructVesselFromProfile(input: ProfileReconstructionInput):
     halfW = next;
   }
 
-  // 7. texture: de-skewed, bow-right crop of the photo + underwater strip derived from the boot-top.
-  const pad = 2;
-  const cropX0 = Math.max(0, Math.floor(xMin) - pad);
-  const cropX1 = Math.min(plane.width, Math.ceil(xMax + 1) + pad);
-  const cropY0 = Math.max(0, Math.floor(gridTopPx) - pad);
-  const cropY1 = Math.min(plane.height, yWL);
-  const texW = cropX1 - cropX0;
-  const aboveH = Math.max(1, cropY1 - cropY0);
-  const underH = Math.max(6, Math.min(256, Math.round(draft / mppY)));
-  const texH = aboveH + underH;
-  const tex = new Uint8ClampedArray(texW * texH * 4);
-  const known = new Uint8Array(texW * texH);
-  for (let y = 0; y < aboveH; y++) {
-    for (let x = 0; x < texW; x++) {
-      const s = (cropY0 + y) * plane.width + (cropX0 + x);
-      const d = y * texW + x;
-      tex[d * 4] = plane.rgba[s * 4];
-      tex[d * 4 + 1] = plane.rgba[s * 4 + 1];
-      tex[d * 4 + 2] = plane.rgba[s * 4 + 2];
-      tex[d * 4 + 3] = 255;
-      known[d] = bin[s];
+  // 7. texture atlas: this side's photo on top, the other side's photo (when given) below it.
+  const t1 = buildSideTexture(prof, gridTopPx, draft);
+  let prof2: PreparedProfile | null = null;
+  let t2: SideTexture | null = null;
+  if (input.otherSide) {
+    try {
+      // Seen from −Z the bow is on the left, so the other side's photo is used bow-left.
+      prof2 = prepareProfile(input.otherSide.image, input.otherSide.mask, 'auto', 'left', loa);
+      t2 = buildSideTexture(prof2, prof2.yTop, draft);
+    } catch {
+      prof2 = null;
+      t2 = null;
     }
   }
-  // Pull vessel colours outward over the background so the silhouette edge never shows sky or sea.
-  for (let iter = 0; iter < 24; iter++) {
-    const add: number[] = [];
-    for (let y = 0; y < aboveH; y++) {
-      for (let x = 0; x < texW; x++) {
-        const d = y * texW + x;
-        if (known[d]) continue;
-        let r = 0, g = 0, b = 0, n = 0;
-        for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) {
-          const xx = x + ox, yy = y + oy;
-          if (xx < 0 || yy < 0 || xx >= texW || yy >= aboveH) continue;
-          const u = yy * texW + xx;
-          if (known[u] !== 1) continue;
-          r += tex[u * 4]; g += tex[u * 4 + 1]; b += tex[u * 4 + 2]; n++;
-        }
-        if (n) add.push(d, r / n, g / n, b / n);
-      }
+  const atlasW = Math.max(t1.width, t2?.width ?? 0);
+  const atlasH = t1.height + (t2?.height ?? 0);
+  const tex = new Uint8ClampedArray(atlasW * atlasH * 4);
+  const blit = (t: SideTexture, oy: number) => {
+    for (let y = 0; y < t.height; y++) {
+      tex.set(t.rgba.subarray(y * t.width * 4, (y + 1) * t.width * 4), ((oy + y) * atlasW) * 4);
+      // pad the right edge with the last column so mip-mapping never pulls in black
+      const last = t.rgba.subarray(((y + 1) * t.width - 1) * 4, (y + 1) * t.width * 4);
+      for (let x = t.width; x < atlasW; x++) tex.set(last, ((oy + y) * atlasW + x) * 4);
     }
-    if (add.length === 0) break;
-    for (let k = 0; k < add.length; k += 4) {
-      const d = add[k];
-      tex[d * 4] = add[k + 1]; tex[d * 4 + 1] = add[k + 2]; tex[d * 4 + 2] = add[k + 3];
-      known[d] = 2;
-    }
-    for (let k = 0; k < add.length; k += 4) known[add[k]] = 1;
-  }
-  // Underwater: the hull colour just above the waterline, darkened with depth.
-  for (let x = 0; x < texW; x++) {
-    let r = 0, g = 0, b = 0, n = 0;
-    for (let y = Math.max(0, aboveH - 6); y < aboveH; y++) {
-      const u = y * texW + x;
-      r += tex[u * 4]; g += tex[u * 4 + 1]; b += tex[u * 4 + 2]; n++;
-    }
-    r /= Math.max(1, n); g /= Math.max(1, n); b /= Math.max(1, n);
-    for (let y = 0; y < underH; y++) {
-      const k = 0.5 - 0.22 * (y / underH);
-      const d = (aboveH + y) * texW + x;
-      tex[d * 4] = r * k; tex[d * 4 + 1] = g * k; tex[d * 4 + 2] = b * k; tex[d * 4 + 3] = 255;
-    }
-  }
+  };
+  blit(t1, 0);
+  if (t2) blit(t2, t1.height);
+  const texW = atlasW;
+  const texH = atlasH;
 
   // 8. mesh
   const index = new Int32Array(nv).fill(-1);
@@ -688,8 +791,26 @@ export function reconstructVesselFromProfile(input: ProfileReconstructionInput):
       const v = j * VW + i;
       const k = index[v];
       if (k < 0) continue;
-      const x = (i / cols) * loa - loa / 2;
-      const y = vy(j);
+      let px = xMin + i * cellPx;
+      let py = gridTopPx + j * cellPx;
+      let x = (i / cols) * loa - loa / 2;
+      let y = vy(j);
+      if (adj[v] < 4 && j < rowsAbove - 1) {
+        // Snap silhouette vertices onto the sub-pixel mask contour (removes grid stair-steps).
+        const ox = px, oy = py;
+        const lim = 0.75 * cellPx;
+        for (let it = 0; it < 4; it++) {
+          const f = sampleSoft(plane, px, py) - 0.6;
+          const gx = (sampleSoft(plane, px + 1, py) - sampleSoft(plane, px - 1, py)) / 2;
+          const gy = (sampleSoft(plane, px, py + 1) - sampleSoft(plane, px, py - 1)) / 2;
+          const g2 = gx * gx + gy * gy;
+          if (g2 < 1e-6 || Math.abs(f) < 0.02) break;
+          px = Math.max(ox - lim, Math.min(ox + lim, px - (f * gx) / g2));
+          py = Math.max(oy - lim, Math.min(oy + lim, py - (f * gy) / g2));
+        }
+        x = ((px - xMin) / lengthPx) * loa - loa / 2;
+        y = (yWL - py) * mppY;
+      }
       const w = halfW[v];
       const wl = i > 0 && adj[v - 1] ? halfW[v - 1] : w;
       const wr = i < VW - 1 && adj[v + 1] ? halfW[v + 1] : w;
@@ -698,12 +819,23 @@ export function reconstructVesselFromProfile(input: ProfileReconstructionInput):
       const dwdx = (wr - wl) / (2 * cx);
       const dwdy = (wu - wd) / (Math.abs(vy(Math.max(0, j - 1)) - vy(Math.min(VH - 1, j + 1))) || 1);
       const len = Math.hypot(dwdx, dwdy, 1);
-      const u = (xMin + i * cellPx - cropX0) / texW;
+      const u = (px - t1.cropX0) / texW;
       const tv = j <= rowsAbove
-        ? (gridTopPx + j * cellPx - cropY0) / texH
-        : (aboveH + ((j - rowsAbove) / rowsBelow) * (underH - 1)) / texH;
-      const vv = Math.min(1, Math.max(0, tv));
-      const uu = Math.min(1, Math.max(0, u));
+        ? (py - t1.cropY0) / texH
+        : (t1.aboveH + ((j - rowsAbove) / rowsBelow) * (t1.underH - 1)) / texH;
+      const vv = Math.min(t1.height / texH, Math.max(0, tv));
+      const uu = Math.min(t1.width / texW, Math.max(0, u));
+      let ub = uu;
+      let vb = vv;
+      if (prof2 && t2) {
+        const sAlong = (x + loa / 2) / loa;
+        const px2 = prof2.xMax + 1 - sAlong * prof2.lengthPx;
+        ub = Math.min(t2.width - 1, Math.max(0, px2 - t2.cropX0)) / texW;
+        const row2 = y >= 0
+          ? Math.min(t2.aboveH - 1, Math.max(0, prof2.yWL - y / prof2.mppY - t2.cropY0))
+          : t2.aboveH + Math.min(1, -y / draft) * (t2.underH - 1);
+        vb = (t1.height + row2) / texH;
+      }
       // front (+Z)
       positions.set([x, y, w], k * 3);
       normals.set([-dwdx / len, -dwdy / len, 1 / len], k * 3);
@@ -712,7 +844,7 @@ export function reconstructVesselFromProfile(input: ProfileReconstructionInput):
       const kb = k + count;
       positions.set([x, y, -w], kb * 3);
       normals.set([-dwdx / len, -dwdy / len, -1 / len], kb * 3);
-      uvs.set([uu, vv], kb * 2);
+      uvs.set([ub, vb], kb * 2);
     }
   }
   let solidCells = 0;
@@ -753,6 +885,7 @@ export function reconstructVesselFromProfile(input: ProfileReconstructionInput):
       gridColumns: cols,
       gridRowsAboveWater: rowsAbove,
       gridRowsBelowWater: rowsBelow,
+      otherSideUsed: Boolean(t2),
     },
   };
 }

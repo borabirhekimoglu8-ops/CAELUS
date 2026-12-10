@@ -31,6 +31,12 @@ import {
 } from '../../three/neonGlbManager';
 import { sharedWebGLRenderer } from '../../three/sharedWebGLRenderer';
 import {
+  createCompanyHologram,
+  createStudioSea,
+  createStudioSky,
+  type CompanyHologram,
+} from '../../three/studioHarbourScene';
+import {
   checkVaultOrRunPhotoPipeline,
   PHOTO_TO_3D_ENGINES,
   processAndStoreShipGlbPipeline,
@@ -382,6 +388,9 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
   const loadedGlbKeyRef = useRef<string | null>(null);
   const renderCtrlRef = useRef<OnDemandRenderController>(new OnDemandRenderController(550));
   const parquetInputRef = useRef<HTMLInputElement | null>(null);
+  const hologramRef = useRef<CompanyHologram | null>(null);
+  const camTweenRef = useRef<{ from: THREE.Vector3; to: THREE.Vector3; startMs: number; durMs: number } | null>(null);
+  const effLoaRef = useRef<number>(72);
 
   const [activePreset, setActivePreset] = useState<StudioCameraPreset>('iso');
   const [cutawayEnabled, setCutawayEnabled] = useState<boolean>(false);
@@ -400,6 +409,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
   const effLoa = Math.max(12, Number.isFinite(loaMeters) ? loaMeters : 72);
   const effBeam = Math.max(4, Number.isFinite(beamMeters) ? beamMeters : 16);
   const effDraft = Math.max(0.8, Number.isFinite(draftMeters) ? draftMeters : 3.2);
+  effLoaRef.current = effLoa;
 
   // Camera quick-preset switch without rebuilding WebGL context
   const applyCameraPreset = (preset: StudioCameraPreset) => {
@@ -486,9 +496,12 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.06;
 
-      // Synchronized Deep Maritime Obsidian Studio Stage (#091121)
-      scene.background = new THREE.Color('#091121');
+      // Night-harbour stage: gradient sky dome, live reflective sea, horizon haze.
+      scene.background = new THREE.Color('#02060C');
+      scene.fog = new THREE.Fog('#0C2735', 420, 1500);
       sceneRef.current = scene;
+      const sky = createStudioSky(1700);
+      scene.add(sky);
 
       const pmrem = new THREE.PMREMGenerator(renderer);
       const roomEnv = new RoomEnvironment();
@@ -501,7 +514,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       const hemi = new THREE.HemisphereLight('#E2E8F0', '#0F172A', 1.15);
       scene.add(hemi);
 
-      const dirLight = new THREE.DirectionalLight('#F8FAFC', 1.35);
+      const dirLight = new THREE.DirectionalLight('#FFF1DE', 1.35);
       dirLight.position.set(65, 80, 48);
       dirLight.castShadow = true;
       dirLight.shadow.mapSize.set(1024, 1024);
@@ -511,6 +524,10 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       dirLight.shadow.camera.bottom = -60;
       scene.add(dirLight);
       dirLightRef.current = dirLight;
+
+      const sea = createStudioSea(3200, new THREE.Vector3(-40, 60, -70));
+      scene.add(sea);
+      const seaUniforms = (sea.material as THREE.ShaderMaterial).uniforms;
 
       const stageGroup = new THREE.Group();
       stageGroup.name = 'STUDIO_STAGE_OVERLAYS';
@@ -530,6 +547,9 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       controls.maxDistance = 375;
       controls.target.set(initCam.target[0], initCam.target[1], initCam.target[2]);
       controls.addEventListener('change', () => renderCtrlRef.current.markDirty());
+      controls.addEventListener('start', () => {
+        camTweenRef.current = null;
+      });
       controlsRef.current = controls;
 
       const hullPivot = new THREE.Group();
@@ -550,13 +570,31 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       };
       window.addEventListener('resize', onResize);
 
-      renderCtrlRef.current.setContinuous(false);
+      // The sea and the hologram move, so the stage renders continuously (30 fps) unless the user
+      // asked the system for reduced motion; then it renders on demand as before.
+      const reducedMotion =
+        typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      renderCtrlRef.current.setContinuous(!reducedMotion);
       renderCtrlRef.current.markDirty();
 
+      let lastFrameMs = 0;
       const loop = (nowMs: number) => {
         rafId = requestAnimationFrame(loop);
         if (!renderCtrlRef.current.shouldRender(nowMs)) return;
+        if (!reducedMotion && nowMs - lastFrameMs < 32) return;
+        lastFrameMs = nowMs;
+        if (typeof document !== 'undefined' && document.hidden) return;
+        const tween = camTweenRef.current;
+        if (tween) {
+          const k = Math.min(1, (nowMs - tween.startMs) / tween.durMs);
+          const e = 1 - Math.pow(1 - k, 3);
+          cam.position.lerpVectors(tween.from, tween.to, e);
+          if (k >= 1) camTweenRef.current = null;
+        }
         controls?.update();
+        sky.position.copy(cam.position);
+        if (!reducedMotion) seaUniforms.time.value = nowMs / 1000 * 0.45;
+        hologramRef.current?.update(nowMs / 1000, cam, controls?.target ?? new THREE.Vector3(), effLoaRef.current, !reducedMotion);
         renderer?.render(scene, cam);
       };
       rafId = requestAnimationFrame(loop);
@@ -570,6 +608,39 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       return;
     }
   }, []);
+
+  // Holographic company logo behind the vessel once a company is selected.
+  useEffect(() => {
+    const scene = sceneRef.current;
+    const label = (companyName || '').trim();
+    if (!scene || (!label && !companyLogoDataUrl)) return;
+    let disposed = false;
+    let holo: CompanyHologram | null = null;
+    void createCompanyHologram({
+      logoDataUrl: companyLogoDataUrl || null,
+      label: label || companyShortCode || '',
+      brandColorHex,
+    }).then((h) => {
+      if (!h) return;
+      if (disposed || sceneRef.current !== scene) {
+        h.dispose();
+        return;
+      }
+      holo = h;
+      scene.add(h.group);
+      hologramRef.current = h;
+      renderCtrlRef.current.markDirty();
+    });
+    return () => {
+      disposed = true;
+      if (holo) {
+        scene.remove(holo.group);
+        holo.dispose();
+        if (hologramRef.current === holo) hologramRef.current = null;
+      }
+      renderCtrlRef.current.markDirty();
+    };
+  }, [companyName, companyShortCode, companyLogoDataUrl, brandColorHex]);
 
   // Debounced stage overlay & vessel mesh synchronization without destroying renderer/PMREM
   useEffect(() => {
@@ -695,8 +766,19 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       ctrl.minDistance = Math.max(12, effLoa * 0.38);
       ctrl.maxDistance = Math.max(140, effLoa * 5.2);
       const nextCam = computeStudioCameraPresetPosition(activePreset, effLoa, effDraft);
-      // Frame the whole vessel at its real length (the first frame was set up for a 72 m default).
-      cam.position.set(nextCam.pos[0], nextCam.pos[1], nextCam.pos[2]);
+      // Frame the whole vessel at its real length (the first frame was set up for a 72 m default):
+      // one slow arrival sweep from a wide, high angle onto the preset (skipped for reduced motion).
+      const camTo = new THREE.Vector3(nextCam.pos[0], nextCam.pos[1], nextCam.pos[2]);
+      const prefersReduced =
+        typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (prefersReduced) {
+        cam.position.copy(camTo);
+      } else {
+        const camFrom = camTo.clone().multiplyScalar(1.9).applyAxisAngle(new THREE.Vector3(0, 1, 0), -0.6);
+        camFrom.y = camTo.y * 2.4;
+        cam.position.copy(camFrom);
+        camTweenRef.current = { from: camFrom, to: camTo, startMs: performance.now(), durMs: 2200 };
+      }
       ctrl.target.set(nextCam.target[0], nextCam.target[1], nextCam.target[2]);
       ctrl.update();
 
@@ -771,7 +853,14 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
           });
           seatVesselAtWaterline(instance, effLoa, effDraft);
           ensureCutawayAnatomyNodes(instance, effLoa, effBeam, effDraft);
-          attachCompanyLogoDecals(instance, {
+          // A model built from the ship's own photo already wears its real livery; the operator's logo
+          // is shown as the hologram behind it instead of a plaque over the photo.
+          let isPhotoModel = false;
+          instance.traverse((o) => {
+            const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+            if (m && !Array.isArray(m) && m.name === 'vessel-photo') isPhotoModel = true;
+          });
+          if (!isPhotoModel) attachCompanyLogoDecals(instance, {
             companyName: companyName || '',
             companyShortCode: companyShortCode || '',
             brandColorHex: brandColorHex || '#0F172A',

@@ -49,6 +49,7 @@ export async function buildVesselGlbFromMask(params: {
   bowSide?: 'auto' | 'left' | 'right';
   encodeTexture?: TextureEncoder;
   segmentation: 'u2netp' | 'heuristic';
+  otherSide?: { image: RawRgbaImage; mask: Float32Array };
 }): Promise<{ glbBytes: Uint8Array<ArrayBuffer>; stats: ProfileReconstructionStats }> {
   const mesh = reconstructVesselFromProfile({
     image: params.image,
@@ -57,6 +58,7 @@ export async function buildVesselGlbFromMask(params: {
     beamMeters: params.dims.beamMeters,
     draftMeters: params.dims.draftMeters,
     bowSide: params.bowSide ?? 'auto',
+    otherSide: params.otherSide,
   });
   const encode: TextureEncoder =
     params.encodeTexture ?? (async (img) => ({ bytes: encodeRgbPngStored(img), mimeType: 'image/png' }));
@@ -77,6 +79,7 @@ export async function buildVesselGlbFromMask(params: {
         beamMeters: params.dims.beamMeters,
         draftMeters: params.dims.draftMeters,
         bowSide: mesh.stats.bowSide,
+        otherSidePhoto: mesh.stats.otherSideUsed,
         deskewDegrees: Number(mesh.stats.deskewDegrees.toFixed(2)),
         heightAboveWaterlineMeters: Number(mesh.stats.heightAboveWaterlineMeters.toFixed(2)),
       },
@@ -156,12 +159,19 @@ export async function buildVesselGlbFromPhoto(params: {
   vesselName: string;
   imo: string;
   bowSide?: 'auto' | 'left' | 'right';
+  /** Optional photo of the other side of the same ship. */
+  otherSidePhoto?: Blob | null;
 }): Promise<InAppPhoto3dResult> {
   const t0 = performance.now();
   const image = await decodePhotoToRgba(params.photo);
   if (!image) return { ok: false, reason: 'PHOTO_NOT_READABLE' };
   try {
     const seg = await segment(image);
+    let otherSide: { image: RawRgbaImage; mask: Float32Array } | undefined;
+    if (params.otherSidePhoto) {
+      const img2 = await decodePhotoToRgba(params.otherSidePhoto);
+      if (img2) otherSide = { image: img2, mask: (await segment(img2)).mask };
+    }
     const { glbBytes, stats } = await buildVesselGlbFromMask({
       image,
       mask: seg.mask,
@@ -171,6 +181,7 @@ export async function buildVesselGlbFromPhoto(params: {
       bowSide: params.bowSide,
       encodeTexture: encodeTextureWithCanvas,
       segmentation: seg.kind,
+      otherSide,
     });
     const t1 = performance.now();
     return {
