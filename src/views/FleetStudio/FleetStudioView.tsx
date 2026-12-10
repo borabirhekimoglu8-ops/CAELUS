@@ -139,7 +139,7 @@ const IMO_HARVESTER_COPY: Record<
     forgeBtn: "3D από IMO",
   },
   fr: {
-    heading: 'Saisir l'IMO, infos officielles, photo & 3D (.GLB / .USDA / .USDZ)',
+    heading: "Saisir l'IMO, infos officielles, photo & 3D (.GLB / .USDA / .USDZ)",
     placeholder: 'IMO 7 chiffres (ex. 9074729)',
     searchBtn: 'Rechercher & Forger',
     searchingBtn: 'Génération...',
