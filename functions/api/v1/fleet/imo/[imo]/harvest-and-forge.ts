@@ -467,7 +467,12 @@ export async function handleEdgeImoHarvestAndForge(
   const [agentReport, dtMeta] = await Promise.all([
     runVesselPhotoAgent(
       { imo, mmsi: candidateMmsi, name: candidateName, shipType: candidateShipType },
-      { ai: context.env.AI ?? null, userAgent: CAELUS_EDGE_UA }
+      {
+        ai: context.env.AI ?? null,
+        userAgent: CAELUS_EDGE_UA,
+        openverseClientId: context.env.OPENVERSE_CLIENT_ID ?? null,
+        openverseClientSecret: context.env.OPENVERSE_CLIENT_SECRET ?? null,
+      }
     ).catch(() => null),
     candidateMmsi ? queryDigitrafficByMmsi(candidateMmsi) : Promise.resolve(null),
   ]);

@@ -249,6 +249,34 @@ describe('vessel photo agent', () => {
     expect(reused.rejected.find((r) => r.title === 'Mein Schiff 6 leaving Palma')?.reason).toBe('NAME_ONLY_NOT_PROOF_OF_IDENTITY');
   });
 
+  it('authenticates to Openverse with client credentials when configured, and reports 429 otherwise', async () => {
+    const base = buildFetch();
+    const seenAuth: Array<string | null> = [];
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const u = new URL(String(input));
+      if (u.hostname === 'api.openverse.org' && u.pathname.endsWith('/auth_tokens/token/')) {
+        expect(String(init?.body)).toContain('grant_type=client_credentials');
+        return json({ access_token: 'tok123', expires_in: 3600 });
+      }
+      if (u.hostname === 'api.openverse.org') {
+        const h = new Headers(init?.headers);
+        seenAuth.push(h.get('Authorization'));
+        return h.get('Authorization') ? json({ results: [] }) : new Response('slow down', { status: 429 });
+      }
+      return base(input, init);
+    }) as unknown as typeof fetch;
+    const anon = await runVesselPhotoAgent({ imo: IMO }, { fetchImpl });
+    const anonStep = anon.steps.find((st) => st.step === 'openverse_search_imo')!;
+    expect(anonStep.status).toBe('error');
+    expect(anonStep.detail).toMatch(/HTTP 429.*OPENVERSE_CLIENT_ID/);
+    const authed = await runVesselPhotoAgent(
+      { imo: IMO },
+      { fetchImpl, openverseClientId: 'id', openverseClientSecret: 'secret' }
+    );
+    expect(authed.steps.find((st) => st.step === 'openverse_search_imo')!.status).toBe('empty');
+    expect(seenAuth).toContain('Bearer tok123');
+  });
+
   it('ignores a Wikidata item found by MMSI that belongs to a different IMO', async () => {
     const agent = new VesselPhotoAgent({
       fetchImpl: buildFetch({
