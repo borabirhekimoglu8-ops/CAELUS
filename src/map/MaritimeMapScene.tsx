@@ -107,6 +107,8 @@ import {
   type LiveAisVesselTarget,
 } from '../services/liveMaritimeFeeds';
 import { useCarbonDaemonStore } from '../modules/carbonDaemonStore';
+import { fetchSeaState } from '../data/voyageClient';
+import { computeWaveMotion, waveMotionAttitude, type SeaStateSample, type WaveMotion } from '../domain/seaState/seaState';
 import { useI18n, localizeFeedModeLabel, type CaelusLocale } from '../i18n';
 
 export interface SpatialViewportContext {
@@ -2249,6 +2251,33 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     return { lon: p.lon, lat: p.lat, headingDeg: p.headingDeg, sogKn: p.sogKn };
   };
 
+  // Live sea state at the selected ship (Open-Meteo, refreshed every 20 minutes). Its waves drive the
+  // model's roll, pitch and heave; with no answer the hull stays level instead of moving to a made-up sea.
+  const mapSeaRef = useRef<{ subjectKey: string; sample: SeaStateSample } | null>(null);
+  const [mapSeaVersion, setMapSeaVersion] = useState(0);
+  useEffect(() => {
+    mapSeaRef.current = null;
+    const key = modelSubject?.key;
+    if (!key || typeof window === 'undefined' || /jsdom/i.test(navigator.userAgent || '')) return;
+    const ctrl = new AbortController();
+    const load = () => {
+      const pose = sampleSubjectPose();
+      if (!Number.isFinite(pose.lat) || !Number.isFinite(pose.lon)) return;
+      void fetchSeaState(pose.lat, pose.lon, ctrl.signal).then((r) => {
+        if (ctrl.signal.aborted || modelSubjectRef.current?.key !== key) return;
+        mapSeaRef.current = r?.current ? { subjectKey: key, sample: r.current } : null;
+        setMapSeaVersion((v) => v + 1);
+      });
+    };
+    load();
+    const timer = window.setInterval(load, 20 * 60 * 1000);
+    return () => {
+      ctrl.abort();
+      window.clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modelSubject?.key]);
+
   // Decode & cache verified 3D `.glb` ONCE per vessel change (await MeshoptDecoder.ready + KTX2Loader!)
   // ZERO re-fetch or re-parse when scrubbing 4D voyageProgress!
   useEffect(() => {
@@ -2711,10 +2740,28 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           typeof parsedGlbTemplateRef.current.userData?.caelusBaseWaterlineY === 'number'
             ? parsedGlbTemplateRef.current.userData.caelusBaseWaterlineY
             : 0;
-        parsedGlbTemplateRef.current.rotation.x = sixDof.rollRad;
-        parsedGlbTemplateRef.current.rotation.z = sixDof.pitchRad;
+        // Roll, pitch and heave come from the measured waves at the ship (mapSeaRef); squat from speed.
+        const seaRec = mapSeaRef.current;
+        const sea = seaRec && seaRec.subjectKey === subj?.key ? seaRec.sample : null;
+        const seaMotion: WaveMotion | null =
+          sea && sea.waveHeightM != null && sea.wavePeriodS != null && sea.waveFromDeg != null
+            ? computeWaveMotion({
+                waveHeightM: sea.waveHeightM,
+                wavePeriodS: sea.wavePeriodS,
+                waveFromDeg: sea.waveFromDeg,
+                headingDeg: pose.headingDeg,
+                loaMeters: subj?.loa || 120,
+                beamMeters: subj?.beam || 20,
+                speedKn: pose.sogKn,
+              })
+            : null;
+        const att = seaMotion ? waveMotionAttitude(seaMotion, performance.now() / 1000) : { rollRad: 0, pitchRad: 0, heaveMeters: 0 };
+        parsedGlbTemplateRef.current.userData.caelusSeaMotion = seaMotion;
+        parsedGlbTemplateRef.current.userData.caelusSquatBaseY = baseWaterlineY - sixDof.squatMeters;
+        parsedGlbTemplateRef.current.rotation.x = att.rollRad;
+        parsedGlbTemplateRef.current.rotation.z = att.pitchRad;
         parsedGlbTemplateRef.current.rotation.y = sixDof.yawFlipRad;
-        parsedGlbTemplateRef.current.position.y = baseWaterlineY + sixDof.waterlineYOffsetMeters;
+        parsedGlbTemplateRef.current.position.y = baseWaterlineY - sixDof.squatMeters + att.heaveMeters;
       }
       // Item 4: 3-Tier Distance LOD switching (<2.5 NM full .GLB -> 2.5-12 NM LOD1/mid-zoom -> >12 NM vector atlas icon)
       parsedGlbTemplateRef.current.visible = activeLodTier < 2;
@@ -2731,10 +2778,11 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
 
     // Re-validate VesselState4D IPC frame & refresh leader-line labels on vessel selection / 4D scrub
     recomputeScreenLabelsRef.current?.();
-  }, [voyageProgress, modelSubject?.key, liveAisVessels, orbitLock, blueprintCadMode, activeLodTier, wave2Layers.convoyTactical]);
+  }, [voyageProgress, modelSubject?.key, liveAisVessels, orbitLock, blueprintCadMode, activeLodTier, wave2Layers.convoyTactical, mapSeaVersion]);
 
-  // Digital twin radar: while the selected ship's twin is close enough to see (zoom >= 13), turn its
-  // scanner at 24 rpm, redrawing at most 15 times a second. Nothing runs for other models or when the
+  // Digital twin radar and sea motion: while the selected ship's model is close enough to see
+  // (zoom >= 13), turn a twin's scanner at 24 rpm and move the hull with the measured waves,
+  // redrawing at most 15 times a second. Nothing runs for other models or when the
   // user asked the system for reduced motion.
   useEffect(() => {
     if (typeof window === 'undefined' || typeof requestAnimationFrame !== 'function') return;
@@ -2746,12 +2794,21 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     const tick = (nowMs: number) => {
       raf = requestAnimationFrame(tick);
       if (nowMs - last < 66) return;
-      const radar = parsedGlbTemplateRef.current?.userData?.caelusTwinRadar as ThreeObject3D | null | undefined;
+      const holder = parsedGlbTemplateRef.current;
+      const radar = holder?.userData?.caelusTwinRadar as ThreeObject3D | null | undefined;
+      const motion = holder?.userData?.caelusSeaMotion as WaveMotion | null | undefined;
       const map = mapRef.current;
-      if (!radar || !map || (typeof document !== 'undefined' && document.hidden)) return;
-      if (!parsedGlbTemplateRef.current?.visible || (map.getZoom?.() ?? 0) < 13) return;
+      if (!holder || (!radar && !motion) || !map || (typeof document !== 'undefined' && document.hidden)) return;
+      if (!holder.visible || (map.getZoom?.() ?? 0) < 13) return;
       last = nowMs;
-      radar.rotation.y = ((nowMs / 1000) * 2 * Math.PI) / 2.5;
+      if (radar) radar.rotation.y = ((nowMs / 1000) * 2 * Math.PI) / 2.5;
+      if (motion) {
+        const att = waveMotionAttitude(motion, nowMs / 1000);
+        holder.rotation.x = att.rollRad;
+        holder.rotation.z = att.pitchRad;
+        const baseY = typeof holder.userData.caelusSquatBaseY === 'number' ? holder.userData.caelusSquatBaseY : 0;
+        holder.position.y = baseY + att.heaveMeters;
+      }
       map.triggerRepaint();
     };
     raf = requestAnimationFrame(tick);

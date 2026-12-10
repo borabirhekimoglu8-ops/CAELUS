@@ -48,6 +48,7 @@ import { StageCard, StagePlan, type StageStatus } from './StageCard';
 import { VesselPassport } from './VesselPassport';
 import { FleetStudio3DRoom } from './FleetStudio3DRoom';
 import { PortEntryPanel } from '../PortEntry/PortEntryPanel';
+import { buildVoyageEtaUrl, fetchVoyageEta, type TwinSeaContext } from '../../data/voyageClient';
 import {
   type ImoHarvestAndForgeResponse,
   type ImoHarvestStage,
@@ -307,6 +308,30 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   const homePort = activeCompany ? getPortByUnlocode(activeCompany.homePortUnLocode) : null;
   const effectiveBerthDepth = activeBerthDepthMeters ?? homePort?.maxDepthMeters ?? Math.max(10, draftMeters + 3.5);
   const activePortUnlocode = activeCompany?.homePortUnLocode ?? 'TRIST';
+
+  // Live sea state for the digital twin's motion: at the ship's last AIS position, or (from the
+  // port-entry step) at the chosen port. Without either the hull stays level; nothing is invented.
+  const [shipSeaCtx, setShipSeaCtx] = useState<TwinSeaContext | null>(null);
+  const [panelSeaCtx, setPanelSeaCtx] = useState<TwinSeaContext | null>(null);
+  useEffect(() => {
+    setShipSeaCtx(null);
+    setPanelSeaCtx(null);
+    const isJsdom = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
+    if (isJsdom || !imoIsValid) return;
+    const ctrl = new AbortController();
+    void fetchVoyageEta(buildVoyageEtaUrl({ imo: cleanImo }), ctrl.signal).then((j) => {
+      if (ctrl.signal.aborted || !j?.position || !j.seaAtShip) return;
+      setShipSeaCtx({
+        sample: j.seaAtShip,
+        where: 'ship',
+        placeLabel: `${j.position.lat.toFixed(2)}°, ${j.position.lon.toFixed(2)}°`,
+        headingDeg: j.position.headingDeg ?? j.position.cogDeg,
+        speedKn: j.speed.kn,
+      });
+    });
+    return () => ctrl.abort();
+  }, [cleanImo, imoIsValid]);
+  const twinSeaCtx = panelSeaCtx?.where === 'ship' ? panelSeaCtx : shipSeaCtx ?? panelSeaCtx;
 
   // Best-effort live Ada SPARK C-ABI verification via CARBON daemon when dimensions/IMO update
   useEffect(() => {
@@ -1705,6 +1730,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
               imo={imoIsValid ? cleanImo : ''}
               defaultUnlocode={activeCompany?.homePortUnLocode ?? null}
               locale={locale}
+              onSeaContext={setPanelSeaCtx}
             />
           </StageCard>
           </StagePlan>
@@ -1786,6 +1812,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         openUsdUsdaText={daemonUsdaText || forgedOutcome?.openUsdUsda || ''}
         ed25519Verified={Boolean(harvestReport?.ed25519_verified || sealedEd25519Hex)}
         forging={forging || harvestingImo}
+        seaContext={twinSeaCtx}
         onToggleFlipBow={handleToggleFlipBow}
         onExportGlb={handleExportGlb}
         onExportOpenUsd={() => {
