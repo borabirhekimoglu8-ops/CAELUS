@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { WebIO } from '@gltf-transform/core';
 import type { RawRgbaImage } from '../../src/naval/silhouetteExtractor';
-import { measureVesselFromPhoto } from '../../src/naval/twin/twinMeasure';
+import { measureVesselFromPhoto, STANDARD_DECK_PITCH_M, windowDeckPitch } from '../../src/naval/twin/twinMeasure';
 import { buildDigitalTwinGlbFromMask, DIGITAL_TWIN_ENGINE } from '../../src/naval/twin/digitalTwinEngine';
 
 type Rgb = [number, number, number];
@@ -20,7 +20,7 @@ const MAST: Rgb = [70, 70, 70];
  * accommodation block aft with two rows of windows, a yellow funnel and a thin mast on top.
  * 600 px long, so 160 / 600 m per pixel.
  */
-function drawShip(mirror = false): { image: RawRgbaImage; mask: Float32Array } {
+function drawShip(mirror = false, windowRows: number[] = [200, 222]): { image: RawRgbaImage; mask: Float32Array } {
   const W = 800, H = 400, WL = 300;
   const rgba = new Uint8ClampedArray(W * H * 4);
   const mask = new Float32Array(W * H);
@@ -28,7 +28,7 @@ function drawShip(mirror = false): { image: RawRgbaImage; mask: Float32Array } {
     const stemX = 670 + ((WL - y) / 44) * 30; // raked stem
     if (y >= 256 && y < WL && x >= 100 && x <= stemX) return y >= 290 ? BOOT : HULL;
     if (y >= 186 && y < 256 && x >= 140 && x <= 300) {
-      const inWinRow = (y >= 200 && y < 207) || (y >= 222 && y < 229);
+      const inWinRow = windowRows.some((r) => y >= r && y < r + 7);
       if (inWinRow && x >= 150 && x <= 290 && (x - 150) % 10 < 6) return WINDOW;
       return WHITE;
     }
@@ -159,6 +159,34 @@ describe('digital twin engine', () => {
     const extras = root.listScenes()[0].listChildren()[0].getExtras() as { caelus?: { engine?: string; provenance?: unknown[] } };
     const caelus = extras.caelus ?? (doc.getRoot().getExtras() as { caelus?: { engine?: string } }).caelus;
     expect(caelus?.engine).toBe(DIGITAL_TWIN_ENGINE);
+  });
+
+  it('rescales heights when the window decks stand further apart than any real deck pitch', () => {
+    // four window decks 16 px apart: 4.3 m at the length scale, so the photo was taken at an angle
+    const rows = [190, 206, 222, 238];
+    const plain = measureVesselFromPhoto({ ...drawShip(false, rows), ...DIMS });
+    expect(plain.heightCalibration).toBeDefined();
+    const hc = plain.heightCalibration!;
+    expect(hc.decks).toBe(4);
+    expect(hc.measuredPitchM).toBeCloseTo(16 * MPP, 1);
+    expect(hc.factor).toBeCloseTo(STANDARD_DECK_PITCH_M / (16 * MPP), 1);
+    // every height shrinks by the same factor; the length stays the official LOA
+    expect(plain.deckHeight).toBeCloseTo(44 * MPP * hc.factor, 0);
+    expect(plain.topHeight).toBeCloseTo(164 * MPP * hc.factor, 0);
+    expect(plain.metersPerPixel).toBeCloseTo(MPP, 3);
+    const { twin } = buildDigitalTwinGlbFromMask({ ...drawShip(false, rows), dims: DIMS, vesselName: 'x', imo: '1234567', segmentation: 'u2netp' });
+    expect(twin.provenance.some((p) => p.part === 'heights' && p.source === 'naval-rule')).toBe(true);
+  });
+
+  it('leaves heights alone without regular window decks or when they are a normal deck apart', () => {
+    expect(measureVesselFromPhoto({ ...drawShip(), ...DIMS }).heightCalibration).toBeUndefined();
+    const deck = (y: number, n = 5) => Array.from({ length: n }, (_, i) => ({ x0: i * 3, x1: i * 3 + 1.5, y0: y - 0.5, y1: y + 0.5 }));
+    expect(windowDeckPitch([...deck(10), ...deck(13), ...deck(16)])!.pitch).toBeCloseTo(3, 5);
+    // a deck without windows (double gap) is skipped, irregular stacks are not trusted
+    expect(windowDeckPitch([...deck(10), ...deck(14), ...deck(22), ...deck(26)])!.pitch).toBeCloseTo(4, 5);
+    expect(windowDeckPitch([...deck(10), ...deck(13), ...deck(17.5)])).toBeNull();
+    expect(windowDeckPitch([...deck(10), ...deck(14)])).toBeNull();
+    expect(windowDeckPitch([...deck(10, 2), ...deck(14, 2), ...deck(18, 2)])).toBeNull();
   });
 
   it('labels every part with where it came from', () => {
