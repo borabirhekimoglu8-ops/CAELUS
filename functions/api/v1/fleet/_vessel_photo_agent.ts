@@ -17,8 +17,16 @@
  *   models, maps), landscape, >= 640x360, and no other IMO named in its text.
  *   When the Workers AI binding is present, ResNet-50 must also see a ship in it.
  *
- * Sources are official APIs that allow automated access (Wikidata Query Service and the
- * MediaWiki API, with an identifying User-Agent). No scraping, no WAF/CAPTCHA bypass.
+ * Sources are official APIs that allow automated access, with an identifying User-Agent:
+ *   - Wikidata Query Service + Wikimedia Commons MediaWiki API
+ *   - Openverse API (openverse.org: Flickr and other open collections), only licences that allow
+ *     commercial use AND modification (a 3D model is a derivative work); Wikimedia hits are skipped
+ *     there because Commons is queried directly.
+ * No scraping, no WAF/CAPTCHA bypass.
+ *
+ * A photo whose only link to the ship is its exact NAME is accepted only when Wikidata knows exactly
+ * one IMO-numbered ship by that name (current, alternative or historic name) AND the vision check
+ * sees a ship; reused names ("Mein Schiff 1" old/new) are never accepted on name alone.
  * The module only uses `fetch`, so it runs on Cloudflare Workers and in Node (CLI / tests).
  */
 
@@ -30,6 +38,8 @@ export type PhotoEvidence =
   | 'text_mmsi'
   | 'official_api_imo'
   | 'name_match'
+  /** Exact vessel name, and Wikidata knows exactly one IMO-numbered ship with that name (needs vision too). */
+  | 'unique_name_match'
   | 'type_match'
   | 'vision_ship';
 
@@ -90,6 +100,8 @@ export interface VesselPhotoAgentReport {
   rejected: RejectedVesselPhoto[];
   steps: AgentStep[];
   visionChecked: boolean;
+  /** Attribution notices the photo sources ask for (e.g. Openverse terms). */
+  notices: string[];
   generatedAtUtc: string;
 }
 
@@ -112,6 +124,11 @@ const DEFAULT_UA =
   'CAELUS-Maritime-PhotoAgent/1.0 (+https://caelusmaritime.dev; vessel identity photo matching)';
 const COMMONS_API = 'https://commons.wikimedia.org/w/api.php';
 const WDQS = 'https://query.wikidata.org/sparql';
+const OPENVERSE_API = 'https://api.openverse.org/v1/images/';
+/** Openverse terms ask products using the API to say so. */
+export const OPENVERSE_NOTICE = 'Photos from Openverse (openverse.org); CAELUS is not endorsed or certified by Openverse.';
+/** Licences that allow commercial use and derivatives (a reconstructed 3D model). */
+const OPENVERSE_OK_LICENSES = new Set(['cc0', 'pdm', 'by', 'by-sa']);
 export const VISION_MODEL = '@cf/microsoft/resnet-50';
 
 /** ImageNet classes that mean "a vessel is in the picture". */
@@ -274,6 +291,16 @@ interface CommonsQueryJson {
   continue?: Record<string, string>;
 }
 
+/** Evidence that ties a photo to the vessel on its own (unique_name_match additionally needs vision). */
+const STRONG_IDENTITY: PhotoEvidence[] = [
+  'wikidata_p18',
+  'commons_imo_category',
+  'commons_ship_category',
+  'text_imo',
+  'text_mmsi',
+  'official_api_imo',
+];
+
 export class VesselPhotoAgent {
   private readonly fetchImpl: typeof fetch;
   private readonly ai: AiBindingLike | null;
@@ -291,14 +318,17 @@ export class VesselPhotoAgent {
     this.timeoutMs = opts.timeoutMs ?? 6000;
   }
 
-  private async getJson<T>(url: string, accept = 'application/json'): Promise<T | null> {
+  private async getJson<T>(url: string, accept = 'application/json', edgeCacheTtlSec = 0): Promise<T | null> {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), this.timeoutMs);
     try {
-      const res = await this.fetchImpl(url, {
+      const init: RequestInit & { cf?: Record<string, unknown> } = {
         headers: { 'User-Agent': this.ua, 'Api-User-Agent': this.ua, Accept: accept },
         signal: ctrl.signal,
-      });
+      };
+      // Cloudflare edge cache (ignored outside Workers): keeps us far inside anonymous API rate limits.
+      if (edgeCacheTtlSec > 0) init.cf = { cacheTtl: edgeCacheTtlSec, cacheEverything: true };
+      const res = await this.fetchImpl(url, init);
       if (!res.ok) return null;
       return (await res.json()) as T;
     } catch {
@@ -341,6 +371,79 @@ export class VesselPhotoAgent {
       commonsCategory: first('commonsCat'),
       imageUrls: images.map((u) => u.replace(/^http:\/\//, 'https://')),
     };
+  }
+
+  /**
+   * True when Wikidata knows exactly one IMO-numbered ship (and, if given, that it is `entityUrl`)
+   * whose label, alternative label or historic name (P2561) is exactly `name`.
+   */
+  async isUniqueVesselName(name: string | null, entityUrl: string | null): Promise<boolean> {
+    const raw = String(name ?? '').replace(/\s+/g, ' ').trim();
+    if (normalizeVesselName(raw).length < 4) return false;
+    const original = String(name ?? '').trim();
+    const variants = [...new Set([original, raw, raw.toUpperCase(), raw.replace(/\b\w/g, (ch) => ch.toUpperCase())])]
+      .map((v) => `"${v.replace(/["\\]/g, '')}"@en`)
+      .join(' ');
+    const sparql =
+      `SELECT DISTINCT ?item WHERE { VALUES ?n { ${variants} } ` +
+      `{ ?item rdfs:label ?n } UNION { ?item skos:altLabel ?n } UNION { ?item wdt:P2561 ?n } ` +
+      `?item wdt:P458 ?imo. } LIMIT 5`;
+    const json = await this.getJson<{ results?: { bindings?: Array<{ item?: { value?: string } }> } }>(
+      `${WDQS}?format=json&query=${encodeURIComponent(sparql)}`,
+      'application/sparql-results+json',
+      86400
+    );
+    const items = [...new Set((json?.results?.bindings ?? []).map((b) => b.item?.value).filter(Boolean))];
+    return items.length === 1 && (!entityUrl || items[0] === entityUrl);
+  }
+
+  /** Openverse image search, restricted to licences that allow commercial use and modification. */
+  async searchOpenverse(query: string, limit = 20): Promise<AgentPhotoCandidate[]> {
+    const json = await this.getJson<{
+      results?: Array<{
+        title?: string;
+        url?: string;
+        foreign_landing_url?: string;
+        width?: number;
+        height?: number;
+        license?: string;
+        license_version?: string;
+        creator?: string;
+        source?: string;
+        provider?: string;
+        filetype?: string;
+        tags?: Array<{ name?: string }>;
+      }>;
+    }>(
+      `${OPENVERSE_API}?q=${encodeURIComponent(query)}&page_size=${limit}&license_type=commercial,modification`,
+      'application/json',
+      86400
+    );
+    const out: AgentPhotoCandidate[] = [];
+    for (const r of json?.results ?? []) {
+      const url = String(r.url || '');
+      const source = String(r.source || r.provider || 'openverse').toLowerCase();
+      if (!url.startsWith('https://') || source.includes('wikimedia')) continue;
+      const license = String(r.license || '').toLowerCase();
+      if (!OPENVERSE_OK_LICENSES.has(license)) continue;
+      const tags = (r.tags ?? []).map((t) => String(t.name || '')).filter(Boolean).slice(0, 40);
+      out.push({
+        title: String(r.title || 'Untitled'),
+        directUrl: url,
+        visionUrl: url,
+        pageUrl: r.foreign_landing_url ?? null,
+        width: Number(r.width || 0),
+        height: Number(r.height || 0),
+        licenseHint: `${license.toUpperCase()}${r.license_version ? ` ${r.license_version}` : ''} (${source}, via Openverse)`,
+        artist: r.creator ? String(r.creator).slice(0, 160) : null,
+        sourceRegistry: `Openverse:${source}`,
+        categories: [],
+        description: tags.join(' | '),
+        evidence: [],
+        ...(r.filetype ? { _mime: `image/${r.filetype === 'jpg' ? 'jpeg' : r.filetype}` } : {}),
+      } as AgentPhotoCandidate);
+    }
+    return out;
   }
 
   private buildFileQuery(extra: string): string {
@@ -453,7 +556,8 @@ export class VesselPhotoAgent {
   screenCandidate(
     c: AgentPhotoCandidate & { _mime?: string },
     q: { imo: string | null; mmsi: string | null; name: string | null; shipType: string | null },
-    shipCategories: string[]
+    shipCategories: string[],
+    uniqueName = false
   ): string | null {
     const text = `${c.title} ${c.description} ${c.categories.join(' | ')}`;
     const add = (e: PhotoEvidence) => {
@@ -467,7 +571,10 @@ export class VesselPhotoAgent {
     if (shipCategories.length > 0 && c.categories.some((cat) => shipCategories.includes(cat))) {
       add('commons_ship_category');
     }
-    if (nameMatches(text, q.name)) add('name_match');
+    if (nameMatches(text, q.name)) {
+      add('name_match');
+      if (uniqueName) add('unique_name_match');
+    }
     if (q.shipType) {
       const hint = SHIP_TYPE_HINTS.find(([rx]) => rx.test(q.shipType!));
       if (hint && hint[1].test(text)) add('type_match');
@@ -488,6 +595,7 @@ export class VesselPhotoAgent {
       'text_imo',
       'text_mmsi',
       'official_api_imo',
+      'unique_name_match',
     ];
     if (!c.evidence.some((e) => identity.includes(e))) {
       return c.evidence.includes('name_match') ? 'NAME_ONLY_NOT_PROOF_OF_IDENTITY' : 'NO_IDENTITY_EVIDENCE';
@@ -510,6 +618,7 @@ export class VesselPhotoAgent {
       text_mmsi: 24,
       official_api_imo: 38,
       name_match: 6,
+      unique_name_match: 14,
       type_match: 4,
       vision_ship: 10,
     };
@@ -660,12 +769,32 @@ export class VesselPhotoAgent {
         steps.push({ step: 'commons_search_name', status: r.length ? 'ok' : 'empty', detail: `${r.length} hit(s), identity evidence required` });
       }));
     }
+    // Openverse (Flickr and other open collections): by IMO / MMSI, and by exact name.
+    const ovQueries: Array<[string, string]> = [];
+    if (imo) ovQueries.push(['openverse_search_imo', imo]);
+    if (mmsi) ovQueries.push(['openverse_search_mmsi', mmsi]);
+    if (name && normalizeVesselName(name).length >= 4) ovQueries.push(['openverse_search_name', `"${name.replace(/\s+/g, ' ').trim()}"`]);
+    for (const [step, query] of ovQueries) {
+      searches.push(this.searchOpenverse(query).then((r) => {
+        addAll(r);
+        steps.push({ step, status: r.length ? 'ok' : 'empty', detail: `${r.length} hit(s) with commercial+modification licence` });
+      }));
+    }
+    const uniqueNameJob = name ? this.isUniqueVesselName(name, wd?.entityUrl ?? null) : Promise.resolve(false);
     await Promise.all(searches);
+    const uniqueName = await uniqueNameJob;
+    steps.push({
+      step: 'unique_name_check',
+      status: uniqueName ? 'ok' : 'empty',
+      detail: uniqueName
+        ? `"${name}" belongs to exactly one IMO ship on Wikidata: exact-name photos allowed with vision confirmation`
+        : 'Name not proven unique: name-only photos rejected',
+    });
 
     // 5. Screening: identity evidence + exterior / resolution / aspect
     const accepted: Array<AgentPhotoCandidate & { _mime?: string }> = [];
     for (const c of pool) {
-      const reason = this.screenCandidate(c, q, shipCategories);
+      const reason = this.screenCandidate(c, q, shipCategories, uniqueName);
       if (reason) {
         rejected.push({ title: c.title, directUrl: c.directUrl, sourceRegistry: c.sourceRegistry, reason });
       } else {
@@ -683,7 +812,12 @@ export class VesselPhotoAgent {
     const visionByUrl = new Map<string, { score: number; labels: Array<{ label: string; score: number }> } | null>();
     let visionChecked = false;
     if (this.ai && accepted.length > 0) {
-      const toCheck = accepted.slice(0, this.maxVisionChecks);
+      // Strong-evidence photos first; name-only photos always get their own (small) vision budget.
+      const nameOnly = (c: AgentPhotoCandidate) => !c.evidence.some((e) => STRONG_IDENTITY.includes(e));
+      const toCheck = [
+        ...accepted.filter((c) => !nameOnly(c)).slice(0, this.maxVisionChecks),
+        ...accepted.filter(nameOnly).slice(0, 3),
+      ];
       const results = await Promise.all(toCheck.map((c) => this.visionCheck(c.visionUrl, c.directUrl)));
       toCheck.forEach((c, i) => visionByUrl.set(c.directUrl, results[i]));
       visionChecked = results.some((r) => r !== null);
@@ -712,6 +846,11 @@ export class VesselPhotoAgent {
       }
       // Beyond the vision budget we only keep photos when no check ran at all.
       if (visionChecked && !visionByUrl.has(c.directUrl)) continue;
+      // A name-only match is never enough without a vision confirmation that it shows a ship.
+      if (!c.evidence.some((e) => STRONG_IDENTITY.includes(e)) && !(v && v.score >= 0.08)) {
+        rejected.push({ title: c.title, directUrl: c.directUrl, sourceRegistry: c.sourceRegistry, reason: 'UNIQUE_NAME_NEEDS_VISION_CONFIRMATION' });
+        continue;
+      }
       if (v && v.score >= 0.08 && !c.evidence.includes('vision_ship')) c.evidence.push('vision_ship');
       const { _mime, ...clean } = c;
       void _mime;
@@ -731,6 +870,9 @@ export class VesselPhotoAgent {
       rejected,
       steps,
       visionChecked,
+      notices: verified.slice(0, this.maxVerified).some((v) => v.sourceRegistry.startsWith('Openverse'))
+        ? [OPENVERSE_NOTICE]
+        : [],
       generatedAtUtc: new Date().toISOString(),
     };
   }

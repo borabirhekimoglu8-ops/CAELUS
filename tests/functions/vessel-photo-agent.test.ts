@@ -52,9 +52,21 @@ function pages(list: unknown[]) {
 
 const SHIP_CAT = 'Mein Schiff 6 (ship, 2017)';
 
-function buildFetch(overrides: { wikidataRows?: unknown[] } = {}) {
+function buildFetch(
+  overrides: { wikidataRows?: unknown[]; uniqueNameItems?: string[]; openverse?: unknown[] } = {}
+) {
   return vi.fn(async (input: RequestInfo | URL) => {
     const url = new URL(String(input));
+    if (url.hostname === 'query.wikidata.org' && (url.searchParams.get('query') || '').includes('P2561')) {
+      const items = overrides.uniqueNameItems ?? [
+        'http://www.wikidata.org/entity/Q30000001',
+        'http://www.wikidata.org/entity/Q99999999',
+      ];
+      return json({ results: { bindings: items.map((value) => ({ item: { value } })) } });
+    }
+    if (url.hostname === 'api.openverse.org') {
+      return json({ results: overrides.openverse ?? [] });
+    }
     if (url.hostname === 'query.wikidata.org') {
       return json({
         results: {
@@ -112,7 +124,7 @@ function buildFetch(overrides: { wikidataRows?: unknown[] } = {}) {
       }
       return json(pages([]));
     }
-    if (url.hostname === 'upload.wikimedia.org') {
+    if (url.hostname === 'upload.wikimedia.org' || url.hostname === 'live.staticflickr.com') {
       return new Response(new Uint8Array(4096).fill(7), { status: 200, headers: { 'content-type': 'image/jpeg' } });
     }
     return new Response('not found', { status: 404 });
@@ -201,6 +213,40 @@ describe('vessel photo agent', () => {
     const report = await new VesselPhotoAgent({ fetchImpl, ai, maxVisionChecks: 1 }).run({ imo: IMO });
     expect(report.visionChecked).toBe(true);
     expect(seen.some((u) => u.includes('/1280px-'))).toBe(true);
+  });
+
+  it('adds Openverse photos that carry the IMO, and skips non-commercial licences and Wikimedia copies', async () => {
+    const openverse = [
+      { title: `Mein Schiff 6 IMO ${IMO} off Mallorca`, url: 'https://live.staticflickr.com/1/a_b.jpg', width: 1024, height: 683, license: 'by-sa', license_version: '2.0', creator: 'shipfan', source: 'flickr', foreign_landing_url: 'https://www.flickr.com/photos/x/1' },
+      { title: `Mein Schiff 6 IMO ${IMO} NC`, url: 'https://live.staticflickr.com/1/c_d.jpg', width: 1024, height: 683, license: 'by-nc', source: 'flickr' },
+      { title: `Mein Schiff 6 IMO ${IMO} commons`, url: 'https://upload.wikimedia.org/x.jpg', width: 1024, height: 683, license: 'by', source: 'wikimedia' },
+    ];
+    const report = await runVesselPhotoAgent({ imo: IMO, name: 'Mein Schiff 6' }, { fetchImpl: buildFetch({ openverse }) });
+    const ov = report.verified.filter((v) => v.sourceRegistry.startsWith('Openverse'));
+    expect(ov.map((v) => v.title)).toEqual([`Mein Schiff 6 IMO ${IMO} off Mallorca`]);
+    expect(ov[0].evidence).toContain('text_imo');
+    expect(ov[0].licenseHint).toMatch(/BY-SA 2\.0 \(flickr, via Openverse\)/);
+    expect(report.notices.join(' ')).toMatch(/Openverse/);
+  });
+
+  it('accepts an exact-name photo only when the name is unique on Wikidata AND vision sees a ship', async () => {
+    const openverse = [
+      { title: 'Mein Schiff 6 leaving Palma', url: 'https://live.staticflickr.com/2/e_f.jpg', width: 1024, height: 640, license: 'cc0', source: 'flickr' },
+    ];
+    const unique = { uniqueNameItems: ['http://www.wikidata.org/entity/Q30000001'], openverse };
+    // unique name but no vision available -> rejected
+    const noVision = await runVesselPhotoAgent({ imo: IMO, name: 'Mein Schiff 6' }, { fetchImpl: buildFetch(unique) });
+    expect(noVision.rejected.find((r) => r.title === 'Mein Schiff 6 leaving Palma')?.reason).toBe(
+      'UNIQUE_NAME_NEEDS_VISION_CONFIRMATION'
+    );
+    // unique name + vision confirms a ship -> accepted
+    const ai = { run: vi.fn(async () => [{ label: 'liner, ocean liner', score: 0.9 }]) };
+    const withVision = await new VesselPhotoAgent({ fetchImpl: buildFetch(unique), ai, maxVerified: 10 }).run({ imo: IMO, name: 'Mein Schiff 6' });
+    const hit = withVision.verified.find((v) => v.title === 'Mein Schiff 6 leaving Palma');
+    expect(hit?.evidence).toEqual(expect.arrayContaining(['unique_name_match', 'vision_ship']));
+    // reused name (two IMO ships on Wikidata) -> name alone never counts
+    const reused = await new VesselPhotoAgent({ fetchImpl: buildFetch({ openverse }), ai, maxVerified: 10 }).run({ imo: IMO, name: 'Mein Schiff 6' });
+    expect(reused.rejected.find((r) => r.title === 'Mein Schiff 6 leaving Palma')?.reason).toBe('NAME_ONLY_NOT_PROOF_OF_IDENTITY');
   });
 
   it('ignores a Wikidata item found by MMSI that belongs to a different IMO', async () => {
