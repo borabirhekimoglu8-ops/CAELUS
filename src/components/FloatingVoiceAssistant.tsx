@@ -63,6 +63,8 @@ interface ChatTurn {
   role: 'user' | 'assistant';
   text: string;
   citations?: string[];
+  sources?: Array<{ label: string; url: string }>;
+  grounded?: boolean;
   toolCall?: DualBrainToolCall;
   actionSummaryTr?: string | null;
   viaVoice?: boolean;
@@ -129,6 +131,7 @@ const VOICE_UI_TEXT: Record<
     toolLabel: string;
     sourceLabel: string;
     detCore: string;
+    ungrounded: string;
     readAloudTitle: string;
     inputPlaceholder: string;
     sendAria: string;
@@ -154,6 +157,7 @@ const VOICE_UI_TEXT: Record<
     voiceCmdLabel: 'Sesli Komut (16 kHz',
     toolLabel: 'Araç:',
     sourceLabel: 'Kaynak:',
+    ungrounded: 'Doğrulanmış veri yok, genel bilgi',
     detCore: 'CAELUS Çekirdek',
     readAloudTitle: 'Yanıtı sesli oku',
     inputPlaceholder: 'CAELUS Çekirdek talimatı veya soru yazın (örn. Boğaz trafiği ve SPARK kontrolü)...',
@@ -180,6 +184,7 @@ const VOICE_UI_TEXT: Record<
     voiceCmdLabel: 'Voice Command (16 kHz',
     toolLabel: 'Tool:',
     sourceLabel: 'Source:',
+    ungrounded: 'No verified data, general knowledge',
     detCore: 'CAELUS Core',
     readAloudTitle: 'Read response aloud',
     inputPlaceholder: 'Enter CAELUS Core instruction or query (e.g. Set speed to 24 knots)...',
@@ -206,6 +211,7 @@ const VOICE_UI_TEXT: Record<
     voiceCmdLabel: 'Φωνητική εντολή (16 kHz',
     toolLabel: 'Εργαλείο:',
     sourceLabel: 'Πηγή:',
+    ungrounded: 'Χωρίς επαληθευμένα δεδομένα',
     detCore: 'Πυρήνας CAELUS',
     readAloudTitle: 'Ανάγνωση απάντησης',
     inputPlaceholder: 'Γράψτε εντολή για τον Πυρήνα CAELUS...',
@@ -232,6 +238,7 @@ const VOICE_UI_TEXT: Record<
     voiceCmdLabel: 'Commande vocale (16 kHz',
     toolLabel: 'Outil :',
     sourceLabel: 'Source :',
+    ungrounded: 'Aucune donnée vérifiée',
     detCore: 'Noyau CAELUS',
     readAloudTitle: 'Lire la réponse à voix haute',
     inputPlaceholder: 'Saisissez une instruction pour le Noyau CAELUS...',
@@ -432,6 +439,8 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
       language: lang,
       context: resolvedContext,
       dispatchers,
+      // The first turn is the static welcome line, not part of the conversation.
+      history: turns.slice(1).slice(-8).map((t) => ({ role: t.role, text: t.text })),
     });
 
     // Also dispatch multi-agent run & research citations to live CAELUS Core bus when available
@@ -462,6 +471,8 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
               ]
             : []),
         ],
+        sources: reply.sources,
+        grounded: reply.grounded,
         toolCall: reply.toolCall,
         actionSummaryTr: reply.actionSummaryTr,
         is90sBriefing: reply.is90sBriefing,
@@ -1159,11 +1170,33 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
                   gap: '8px',
                 }}
               >
-                <span style={{ fontSize: '10px', color: 'var(--caelus-accent-cyan)' }}>
-                  {t.citations && t.citations.length > 0
-                    ? `${ui.sourceLabel} ${t.citations[0]}`
-                    : ui.detCore}
-                </span>
+                {t.sources && t.sources.length > 0 ? (
+                  <span
+                    data-testid="caelus-core-answer-sources"
+                    style={{ fontSize: '10px', color: 'var(--caelus-accent-cyan)', display: 'flex', flexWrap: 'wrap', gap: '4px 8px' }}
+                  >
+                    <span>{ui.sourceLabel}</span>
+                    {t.sources.slice(0, 6).map((src) => (
+                      <a
+                        key={src.url}
+                        href={src.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ color: 'var(--caelus-accent-cyan)', textDecoration: 'underline' }}
+                      >
+                        {src.label.length > 42 ? `${src.label.slice(0, 41)}…` : src.label}
+                      </a>
+                    ))}
+                  </span>
+                ) : (
+                  <span style={{ fontSize: '10px', color: t.grounded === false ? 'var(--caelus-ink-muted)' : 'var(--caelus-accent-cyan)' }}>
+                    {t.grounded === false
+                      ? ui.ungrounded
+                      : t.citations && t.citations.length > 0
+                        ? `${ui.sourceLabel} ${t.citations[0]}`
+                        : ui.detCore}
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={() => {
