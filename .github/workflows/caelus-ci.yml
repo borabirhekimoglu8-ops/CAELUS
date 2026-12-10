@@ -291,6 +291,21 @@ jobs:
             echo "::endgroup::"
           done
           echo "::group::caelus_daemon log tail"; tail -n 60 /tmp/caelus-daemon.log || true; echo "::endgroup::"
+          # The v7 sanctions badge reads data/offline_cache/opensanctions_maritime.csv (seeded by the Rust v7 benchmark test).
+          echo "::group::OpenSanctions offline cache"
+          ls -la data/offline_cache 2>&1 || true
+          head -n 3 data/offline_cache/opensanctions_maritime.csv 2>&1 || true
+          grep -c 'IMO9187629' data/offline_cache/opensanctions_maritime.csv 2>&1 || true
+          echo "::endgroup::"
+
+      - name: Upload Playwright Report & Traces (only when E2E failed)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload Production App Bundle Artifact (dist/)
         uses: actions/upload-artifact@v4
