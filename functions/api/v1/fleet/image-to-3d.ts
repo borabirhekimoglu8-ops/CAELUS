@@ -104,13 +104,36 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     : [];
   const imageUrl = String(body.imageUrl || extraImageUrls[0] || '').trim();
   const imo = String(body.imo || '0000000').replace(/\D/g, '').slice(0, 7);
-  if (!imageUrl) {
+
+  // A photo the user uploaded themselves (data URL). It is modelled as sent, and cached by the
+  // photo's own hash so a new upload never gets an older photo's model back.
+  let uploaded: { bytes: Uint8Array<ArrayBuffer>; contentType: string; sha: string } | null = null;
+  const rawDataUrl = typeof body.imageDataUrl === 'string' ? body.imageDataUrl.trim() : '';
+  if (rawDataUrl) {
+    const m = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(rawDataUrl);
+    if (!m) return jsonResponse({ ok: false, error: 'INVALID_IMAGE_DATA_URL' }, 400);
+    const bin = atob(m[2]);
+    if (bin.length < 128 || bin.length > 8 * 1024 * 1024) {
+      return jsonResponse({ ok: false, error: 'IMAGE_SIZE_OUT_OF_RANGE' }, 413);
+    }
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+    const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+    const sha = Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
+    uploaded = { bytes, contentType: m[1], sha };
+  }
+  if (!imageUrl && !uploaded) {
     return jsonResponse({ ok: false, error: 'MISSING_IMAGE_URL' }, 400);
   }
 
   // Edge Cache lookup by IMO (0ms & $0 cost on repeat loads of the same 2K vessel!)
   const cacheStorage = typeof caches !== 'undefined' ? (caches as unknown as { default?: Cache }).default : undefined;
-  const cacheKey = new Request(`https://caelus-glb-cache.internal/v3-verified-photo/imo/${imo}.glb`, { method: 'GET' });
+  const cacheKey = new Request(
+    uploaded
+      ? `https://caelus-glb-cache.internal/v3-user-photo/imo/${imo}/${uploaded.sha}.glb`
+      : `https://caelus-glb-cache.internal/v3-verified-photo/imo/${imo}.glb`,
+    { method: 'GET' }
+  );
   if (cacheStorage && imo.length === 7) {
     const cached = await cacheStorage.match(cacheKey);
     if (cached) {
@@ -121,7 +144,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   }
 
   const reqOrigin = new URL(context.request.url).origin;
-  const img = await fetchShipImageBytes(imageUrl, reqOrigin);
+  const img = uploaded ?? (await fetchShipImageBytes(imageUrl, reqOrigin));
   if (!img) {
     return jsonResponse({ ok: false, fallback: true, error: 'SHIP_IMAGE_UNREACHABLE' }, 422);
   }
