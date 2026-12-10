@@ -79,7 +79,7 @@ test.describe("CAELUS NEON — Phase A (CARBON-Independent Zero-Fake, Air-Gap & 
     for (const banned of BANNED_STRINGS) {
       expect(portsText, `Forbidden string detected in Ports & Authorities slot: ${banned}`).not.toContain(banned);
     }
-    expect(portsText).toContain("VERİ YOK");
+    expect(portsText).toMatch(/VERİ YOK|NO DATA/);
 
     await page.getByTestId("primary-rail-executive_finance").click();
     await page.waitForSelector('[data-testid="module-slot-executive_finance"]');

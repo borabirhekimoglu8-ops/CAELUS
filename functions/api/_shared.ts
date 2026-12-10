@@ -14,11 +14,12 @@ export interface PagesEnv {
   MARINETRAFFIC_API_KEY?: string;
   VESSELFINDER_API_KEY?: string;
   TRELLIS2_SIDECAR_URL?: string;
-  FAL_KEY?: string;
   HF_TOKEN?: string;
   TRIPO3D_API_KEY?: string;
   MESHY_API_KEY?: string;
   COMPANIES_HOUSE_API_KEY?: string;
+  OPENVERSE_CLIENT_ID?: string;
+  OPENVERSE_CLIENT_SECRET?: string;
 }
 
 export interface PagesContext<P extends Record<string, string> = Record<string, string>> {

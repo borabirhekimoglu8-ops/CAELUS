@@ -14,6 +14,7 @@ export type HullArchetype =
 export type GlbSourceMode =
   | 'PHOTO_FORGED_CPU'
   | 'PHOTO_FORGED_TENSORRT'
+  | 'PHOTO_FORGED_NEURAL'
   | 'PARAMETRIC_PURE'
   | 'CUSTOM_CAD_UPLOAD';
 

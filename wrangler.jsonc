@@ -1,0 +1,25 @@
+// Root config for Cloudflare Workers Builds (Git integration, worker "caelus" -> app.caelusmaritime.dev).
+// Mirrors deploy/cloudflare/wrangler.app.jsonc; the GitHub Actions deploy job keeps using that file.
+{
+  "name": "caelus",
+  "main": "./deploy/cloudflare/worker-app.ts",
+  "compatibility_date": "2026-11-29",
+  "build": {
+    "command": "node scripts/cf-workers-build.mjs"
+  },
+  "observability": {
+    "enabled": true,
+    "traces": {
+      "enabled": true
+    }
+  },
+  "ai": {
+    "binding": "AI"
+  },
+  "assets": {
+    "binding": "ASSETS",
+    "directory": "./.wrangler-dist-app",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  }
+}

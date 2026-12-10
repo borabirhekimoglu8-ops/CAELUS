@@ -41,7 +41,7 @@ use silhouette_matting::{
     decode_png_or_raw_rgba, extract_silhouette_int8, rectify_waterline_homography, HomographyQuad,
 };
 use std::time::Instant;
-use uv_baking::{bake_projective_vessel_uv_atlas_labeled, VesselHullPalette};
+use uv_baking::{bake_projective_vessel_uv_atlas_budgeted, VesselHullPalette};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -248,31 +248,45 @@ pub fn forge_vessel_glb_and_usd_with_label(
     let lofting_ms = t_loft.elapsed().as_millis() as u32;
 
     // Stage 3: 4-Zone Hull Palette & 1024x512 Projective Orthographic UV Texture Baking + Hull Lettering
-    let t_uv = Instant::now();
     let photo_refs = decoded_and_profile.as_ref().map(|(img, pr)| (img, pr));
-    let atlas = bake_projective_vessel_uv_atlas_labeled(
-        photo_refs,
-        req.flip_bow_z,
-        &req.brand_color_hex,
-        req.accent_color_hex.as_deref(),
-        vessel_label,
-        Some(req.imo_number),
-    );
-    let uv_baking_ms = t_uv.elapsed().as_millis() as u32;
-
-    // Stage 4: Multi-Part Cutaway .glb + OpenUSD 1.0 (.usda + 64B-aligned STORED .usdz)
-    let t_exp = Instant::now();
-    let glb_bytes = pack_vessel_cutaway_glb_binary(
-        req.imo_number,
-        &req.company_id,
-        req.hull_archetype,
-        req.loa_mm,
-        req.beam_mm,
-        req.draft_mm,
-        &assembly,
-        &lod1,
-        &atlas,
-    )?;
+    // The 256 KB GLB budget is fixed. Photo-textured hulls with dense meshes leave less room for the
+    // embedded atlas, so tighten the PNG budget step by step instead of rejecting the vessel.
+    const PNG_BUDGETS: [usize; 4] = [138_000, 96_000, 64_000, 40_000];
+    let mut uv_baking_ms = 0u32;
+    let mut budget_idx = 0usize;
+    let (atlas, glb_bytes, t_exp) = loop {
+        let t_uv = Instant::now();
+        let atlas = bake_projective_vessel_uv_atlas_budgeted(
+            photo_refs,
+            req.flip_bow_z,
+            &req.brand_color_hex,
+            req.accent_color_hex.as_deref(),
+            vessel_label,
+            Some(req.imo_number),
+            PNG_BUDGETS[budget_idx],
+        );
+        uv_baking_ms = uv_baking_ms.saturating_add(t_uv.elapsed().as_millis() as u32);
+        let t_exp = Instant::now();
+        match pack_vessel_cutaway_glb_binary(
+            req.imo_number,
+            &req.company_id,
+            req.hull_archetype,
+            req.loa_mm,
+            req.beam_mm,
+            req.draft_mm,
+            &assembly,
+            &lod1,
+            &atlas,
+        ) {
+            Ok(bytes) => break (atlas, bytes, t_exp),
+            Err(FleetVaultError::GlbBudgetExceeded { .. })
+                if budget_idx + 1 < PNG_BUDGETS.len() =>
+            {
+                budget_idx += 1;
+            }
+            Err(e) => return Err(e.into()),
+        }
+    };
     let glb_sha256 = hex::encode(
         verified_sha256(&glb_bytes).map_err(|e| FleetVaultError::CryptoFailure(e.to_string()))?,
     );
@@ -478,7 +492,9 @@ mod tests {
             let verified_entries =
                 crate::glb_usd_export::verify_openusd_usdz_package(&usdz).expect("valid usdz");
             assert_eq!(verified_entries.len(), 3);
-            assert!(verified_entries.iter().all(|e| e.data_offset % 64 == 0));
+            assert!(verified_entries
+                .iter()
+                .all(|e| e.data_offset.is_multiple_of(64)));
         }
     }
 }

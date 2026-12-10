@@ -1,0 +1,9 @@
+u2netp.onnx — U^2-Net (small, "U2-Netp") salient object detection network
+Authors: Xuebin Qin, Zichen Zhang, Chenyang Huang, Masood Dehghan, Osmar R. Zaiane, Martin Jagersand
+Paper: "U^2-Net: Going Deeper with Nested U-Structure for Salient Object Detection", Pattern Recognition 2020
+Source code and weights: https://github.com/xuebinqin/U-2-Net (Apache License 2.0)
+ONNX export used here: https://github.com/danielgatis/rembg/releases/tag/v0.0.0 (u2netp.onnx)
+SHA-256 is recorded in MANIFEST.sha256 by the SBOM step.
+
+Used by src/naval/inapp3d/u2netSegmenter.ts to separate the ship from sky and sea in a photo,
+inside the user's browser with onnxruntime-web (MIT).

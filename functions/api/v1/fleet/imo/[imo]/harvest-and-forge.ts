@@ -18,6 +18,7 @@
 
 import { jsonResponse, type PagesContext } from '../../../../_shared';
 import { CAELUS_EDGE_UA, fetchJsonWithTimeout, sha256Hex } from '../../../_live_maritime_edge';
+import { runVesselPhotoAgent, type VesselPhotoAgentReport } from '../../_vessel_photo_agent';
 
 export type EdgeHullArchetype =
   | 'hsc_catamaran'
@@ -52,6 +53,10 @@ export interface EdgePhotoCandidate {
   height: number;
   qualityScore: number;
   licenseHint: string | null;
+  /** Why this photo is known to show THIS vessel (photo agent evidence codes). */
+  evidence?: string[];
+  pageUrl?: string | null;
+  artist?: string | null;
 }
 
 export interface EdgeSourceDiagnostic {
@@ -203,7 +208,7 @@ function defaultDimsMm(arch: EdgeHullArchetype): {
   }
 }
 
-interface WikidataResult {
+export interface WikidataResult {
   entityUrl: string;
   vesselName: string | null;
   mmsi: number | null;
@@ -219,7 +224,7 @@ interface WikidataResult {
   imageUrl: string | null;
 }
 
-async function queryWikidataImo(imo: number): Promise<WikidataResult | null> {
+export async function queryWikidataImo(imo: number): Promise<WikidataResult | null> {
   const sparql =
     `SELECT ?item ?itemLabel ?mmsi ?callsign ?flagIso ?builderLabel ?inception ?loa ?beam ?draft ?gt ?classLabel ?image WHERE { ` +
     `?item wdt:P458 "${imo}". ` +
@@ -301,7 +306,12 @@ async function queryWikidataImo(imo: number): Promise<WikidataResult | null> {
   };
 }
 
-async function queryWikimediaCommonsPhotos(query: string): Promise<EdgePhotoCandidate[]> {
+/**
+ * Unscreened Commons full-text search. Results are NOT proof that a file shows a given ship
+ * (it was the source of unrelated photos); the harvester now uses the Vessel Photo Agent instead.
+ * Kept for callers that only need loose visual references.
+ */
+export async function queryWikimediaCommonsPhotos(query: string): Promise<EdgePhotoCandidate[]> {
   const url =
     `https://commons.wikimedia.org/w/api.php?action=query&generator=search` +
     `&gsrsearch=${encodeURIComponent(query)}&gsrnamespace=6&gsrlimit=8` +
@@ -358,7 +368,7 @@ async function queryWikimediaCommonsPhotos(query: string): Promise<EdgePhotoCand
   return out;
 }
 
-interface DigitrafficVesselMeta {
+export interface DigitrafficVesselMeta {
   name?: string;
   mmsi?: number;
   imo?: number;
@@ -371,7 +381,7 @@ interface DigitrafficVesselMeta {
   referencePointD?: number;
 }
 
-async function queryDigitrafficByMmsi(mmsi: number): Promise<DigitrafficVesselMeta | null> {
+export async function queryDigitrafficByMmsi(mmsi: number): Promise<DigitrafficVesselMeta | null> {
   const url = `https://meri.digitraffic.fi/api/ais/v1/vessels/${mmsi}`;
   const res = await fetchJsonWithTimeout<DigitrafficVesselMeta>(
     url,
@@ -411,16 +421,12 @@ export async function handleEdgeImoHarvestAndForge(
 
   const nowIso = new Date().toISOString();
 
-  // Parallel primary scan: Wikidata SPARQL (P458) + Wikimedia Commons `"IMO {imo}"`
-  const [wd, commonsImoPhotos] = await Promise.all([
-    queryWikidataImo(imo),
-    queryWikimediaCommonsPhotos(`IMO ${imo}`),
-  ]);
-
   const diagnostics: EdgeSourceDiagnostic[] = [];
   const sourcesMatched: string[] = [];
   const photos: EdgePhotoCandidate[] = [];
 
+  // Identity first: Wikidata SPARQL (P458) gives name / MMSI / dimensions / class.
+  const wd = await queryWikidataImo(imo);
   if (wd) {
     sourcesMatched.push('wikidata-imo-sparql');
     diagnostics.push({
@@ -432,19 +438,6 @@ export async function handleEdgeImoHarvestAndForge(
       detail: `Resolved ${wd.entityUrl}`,
       checkedAtUtc: nowIso,
     });
-    if (wd.imageUrl && !isJunkPhotoUrl(wd.imageUrl)) {
-      photos.push({
-        angleTag: 'broadside_profile',
-        title: `${wd.vesselName || `IMO ${imo}`} (Wikidata P18)`,
-        directUrl: wd.imageUrl,
-        proxiedUrl: buildPhotoProxyUrl(wd.imageUrl),
-        sourceRegistry: 'WikidataSPARQL_P18',
-        width: 1280,
-        height: 720,
-        qualityScore: 93.0,
-        licenseHint: 'Wikimedia Commons Open License',
-      });
-    }
   } else {
     diagnostics.push({
       sourceId: 'wikidata-imo-sparql',
@@ -457,58 +450,69 @@ export async function handleEdgeImoHarvestAndForge(
     });
   }
 
-  for (const p of commonsImoPhotos) {
-    if (!photos.some((existing) => existing.directUrl === p.directUrl)) {
-      photos.push(p);
-    }
-  }
-
   const candidateMmsi =
     (typeof reqBody.mmsi === 'number' ? reqBody.mmsi : null) ?? wd?.mmsi ?? null;
   const candidateName =
     (typeof reqBody.vesselName === 'string' && reqBody.vesselName.trim()
       ? reqBody.vesselName.trim()
       : null) ?? wd?.vesselName ?? null;
+  const candidateShipType =
+    (typeof reqBody.shipType === 'string' && reqBody.shipType.trim() ? reqBody.shipType.trim() : null) ??
+    wd?.classLabel ??
+    null;
 
-  // Secondary parallel enrichment: Commons by vessel name (if < 6 photos) + Digitraffic AIS static metadata
-  const [commonsNamePhotos, dtMeta] = await Promise.all([
-    photos.length < 6 && candidateName
-      ? queryWikimediaCommonsPhotos(`"${candidateName}" ship`)
-      : Promise.resolve([]),
+  // Photos: the Vessel Photo Agent only returns pictures tied to THIS ship (Wikidata P18, Commons
+  // "IMO <imo>" / ship categories, IMO/MMSI in the file text) and screened for an exterior hull,
+  // plus a Workers AI ResNet-50 ship check. Name-only search hits are rejected, never used.
+  const [agentReport, dtMeta] = await Promise.all([
+    runVesselPhotoAgent(
+      { imo, mmsi: candidateMmsi, name: candidateName, shipType: candidateShipType },
+      {
+        ai: context.env.AI ?? null,
+        userAgent: CAELUS_EDGE_UA,
+        openverseClientId: context.env.OPENVERSE_CLIENT_ID ?? null,
+        openverseClientSecret: context.env.OPENVERSE_CLIENT_SECRET ?? null,
+      }
+    ).catch(() => null),
     candidateMmsi ? queryDigitrafficByMmsi(candidateMmsi) : Promise.resolve(null),
   ]);
 
-  for (const p of commonsNamePhotos) {
-    if (!photos.some((existing) => existing.directUrl === p.directUrl)) {
-      photos.push(p);
-    }
+  for (const v of agentReport?.verified ?? []) {
+    if (photos.some((existing) => existing.directUrl === v.directUrl)) continue;
+    photos.push({
+      angleTag: v.angleTag,
+      title: v.title,
+      directUrl: v.directUrl,
+      proxiedUrl: buildPhotoProxyUrl(v.directUrl),
+      sourceRegistry: v.evidence.includes('wikidata_p18')
+        ? 'WikidataSPARQL_P18'
+        : v.sourceRegistry.startsWith('Openverse')
+          ? v.sourceRegistry
+          : 'WikimediaCommonsAPI',
+      width: v.width,
+      height: v.height,
+      qualityScore: v.matchScore,
+      licenseHint: v.licenseHint || 'Wikimedia Commons Open License',
+      evidence: v.evidence,
+      pageUrl: v.pageUrl,
+      artist: v.artist,
+    });
   }
 
-  // Tertiary enrichment for Turkish/Greek regional ferries & vessels without exact `"name" ship` titles
-  if (photos.length === 0 && candidateName) {
-    const cleanName = candidateName.replace(/^(M\/V|MV|MS|HSC|SS|MF|S\/S)\s+/i, '').trim();
-    const [broadCommons, ferryCommons] = await Promise.all([
-      queryWikimediaCommonsPhotos(`${cleanName} ferry`),
-      queryWikimediaCommonsPhotos(`${cleanName} vapur OR catamaran OR vessel`),
-    ]);
-    for (const p of [...broadCommons, ...ferryCommons]) {
-      if (!photos.some((existing) => existing.directUrl === p.directUrl)) {
-        photos.push(p);
-      }
-    }
-  }
-
-  const commonsCount = photos.filter((p) => p.sourceRegistry === 'WikimediaCommonsAPI').length;
-  if (commonsCount > 0) {
-    sourcesMatched.push('wikimedia-commons-mediawiki');
+  const agentCount = photos.length;
+  if (agentCount > 0) {
+    sourcesMatched.push('vessel-photo-agent');
   }
   diagnostics.push({
-    sourceId: 'wikimedia-commons-mediawiki',
-    sourceName: 'Wikimedia Commons MediaWiki JSON API',
-    status: commonsCount > 0 ? 'MATCHED' : 'NO_COMMONS_PHOTOS',
-    matched: commonsCount > 0,
-    recordsFound: commonsCount,
-    detail: `Collected ${commonsCount} verified multi-angle Commons photographs`,
+    sourceId: 'vessel-photo-agent',
+    sourceName: 'CAELUS Vessel Photo Agent (Wikidata + Wikimedia Commons + Openverse, identity-verified)',
+    status: agentReport ? (agentCount > 0 ? 'MATCHED' : 'NO_VERIFIED_PHOTO') : 'AGENT_ERROR',
+    matched: agentCount > 0,
+    recordsFound: agentCount,
+    detail: agentReport
+      ? `${agentCount} verified photo(s), ${agentReport.rejected.length} rejected (unrelated or unusable)` +
+        (agentReport.visionChecked ? ', vision-checked' : '')
+      : 'Photo agent failed',
     checkedAtUtc: nowIso,
   });
 
@@ -556,6 +560,7 @@ export async function handleEdgeImoHarvestAndForge(
         height: 800,
         qualityScore: 96.5,
         licenseHint: 'MarineTraffic Official API',
+        evidence: ['official_api_imo'],
       });
     }
     diagnostics.push({
@@ -724,9 +729,10 @@ export async function handleEdgeImoHarvestAndForge(
       freshness: primaryPhoto ? 'live' : 'cached_offline',
       fallbackReason: primaryPhoto
         ? null
-        : 'NO_OPEN_COMMONS_OR_OFFICIAL_API_PHOTO_AVAILABLE',
+        : 'NO_IDENTITY_VERIFIED_PHOTO_FOR_THIS_VESSEL',
     },
     photos: topPhotos,
+    photo_agent: summarizeAgentReport(agentReport),
     sources_matched: sourcesMatched,
     source_diagnostics: diagnostics,
     confidence_score: confidenceScore,
@@ -755,6 +761,21 @@ export async function handleEdgeImoHarvestAndForge(
     userAgent: CAELUS_EDGE_UA,
     updated_at_utc: nowIso,
   });
+}
+
+function summarizeAgentReport(report: VesselPhotoAgentReport | null) {
+  if (!report) return null;
+  return {
+    query: report.query,
+    wikidata_entity: report.wikidata?.entityUrl ?? null,
+    commons_category: report.wikidata?.commonsCategory ?? null,
+    verified_count: report.verified.length,
+    rejected_count: report.rejected.length,
+    vision_checked: report.visionChecked,
+    notices: report.notices,
+    steps: report.steps,
+    rejected: report.rejected.slice(0, 20),
+  };
 }
 
 export async function onRequestPost(context: PagesContext): Promise<Response> {

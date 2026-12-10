@@ -213,6 +213,16 @@ test.describe("CAELUS v6 — Complete Live Verification & Visual Proof Gate (144
       }
     });
     page.on("pageerror", (err) => pageErrors.push(err.message));
+    const failedResponses: string[] = [];
+    page.on("response", (res) => {
+      if (res.status() >= 400) {
+        const head = `${res.status()} ${res.request().method()} ${res.url()}`;
+        void res
+          .text()
+          .then((body) => failedResponses.push(`${head} body=${body.slice(0, 400)}`))
+          .catch(() => failedResponses.push(head));
+      }
+    });
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/#/passage", { waitUntil: "domcontentloaded" });
@@ -342,7 +352,7 @@ test.describe("CAELUS v6 — Complete Live Verification & Visual Proof Gate (144
     expect(sbomJson.ed25519_verified).toBe(true);
     expect(sbomJson.gpl_agpl_count).toBe(0);
 
-    expect(consoleErrors, `Console errors: ${consoleErrors.join(" | ")}`).toEqual([]);
+    expect(consoleErrors, `Console errors: ${consoleErrors.join(" | ")} || HTTP failures: ${failedResponses.join(" ; ")}`).toEqual([]);
     expect(pageErrors, `Page errors: ${pageErrors.join(" | ")}`).toEqual([]);
   });
 });

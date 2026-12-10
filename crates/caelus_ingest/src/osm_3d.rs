@@ -1070,7 +1070,7 @@ fn merge_cached_hydrography_and_seamarks(cache_dir: &Path, tile: &mut Osm3dTile)
             });
             let t_lat = b_lat - 0.00025;
             let t_lon = b_lon + 0.00075;
-            if idx % 2 == 0
+            if idx.is_multiple_of(2)
                 && !has_facility_near(&tile.facilities, t_lat, t_lon, 0.001, |k| {
                     matches!(k, Osm3dFacilityKind::StorageTank { .. })
                 })

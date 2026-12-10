@@ -1,15 +1,24 @@
-import React, { useEffect, useRef, useState } from 'react';
+import type { Object3D as ThreeObject3D } from 'three';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
-import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
+import { getResolvedVesselByImo, type VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import { VERIFIED_MARITIME_PORTS, type MaritimePort } from '../data/portsRegistry';
 import { webglBudgetGuard } from '../webgl/webglBudgetGuard';
 import { attachWebGLContextLossGuard } from '../core/webgl/ContextLossGuard';
 import { gpuBudgetGuard } from '../core/webgl/GpuBudgetGuard';
 import { singleWebGLContext } from '../core/webgl/SingleWebGLContext';
-import { loadImoVesselGlbFromVault } from '../three/glbVault';
+import { loadImoVesselGlbWithSource, type VesselGlbSource } from '../three/glbVault';
+import { forgePhotoMatchedVesselGlb } from '../three/photoMatchedVesselGlb';
+import { computeVesselRtcScale, moveRtcGroupTo } from './vesselModelPlacement';
 import { isStaticProductionHost, markStaticHtmlHostDetected } from '../lib/safeJsonFetch';
+import {
+  describeError,
+  getModelIssues,
+  latestModelIssueId,
+  reportModelIssue,
+} from '../three/modelLoadDiagnostics';
 import {
   clampDpr,
   computeHorizonDistanceNm,
@@ -26,7 +35,9 @@ import {
 } from '../three/neonGlbManager';
 import {
   computePhysicalSolarAngle,
-  createSilhouetteOutlineOverlay,
+  createWaterlineSelectionRing,
+  installMapSceneVesselLights,
+  makeHullMaterialsDoubleSided,
 } from '../three/vesselMotionAndLights';
 import {
   classifyFreshnessState,
@@ -96,6 +107,8 @@ import {
   type LiveAisVesselTarget,
 } from '../services/liveMaritimeFeeds';
 import { useCarbonDaemonStore } from '../modules/carbonDaemonStore';
+import { fetchSeaState } from '../data/voyageClient';
+import { computeWaveMotion, waveMotionAttitude, type SeaStateSample, type WaveMotion } from '../domain/seaState/seaState';
 import { useI18n, localizeFeedModeLabel, type CaelusLocale } from '../i18n';
 
 export interface SpatialViewportContext {
@@ -168,6 +181,8 @@ const MAP_V5_HUD_COPY: Record<
     destLabel: string;
     colregLabel: string;
     sourceLabel: string;
+    modelFallbackLabel: string;
+    modelFailedLabel: string;
   }
 > = {
   tr: {
@@ -187,6 +202,8 @@ const MAP_V5_HUD_COPY: Record<
     destLabel: 'Varış Limanı',
     colregLabel: 'COLREG Durumu',
     sourceLabel: 'Kaynak',
+    modelFallbackLabel: '3B model yüklenemedi, yedek siluet çiziliyor',
+    modelFailedLabel: '3B gemi çizilemedi',
   },
   en: {
     globeLabel: '3D Globe',
@@ -205,6 +222,8 @@ const MAP_V5_HUD_COPY: Record<
     destLabel: 'Destination',
     colregLabel: 'COLREG Status',
     sourceLabel: 'Source',
+    modelFallbackLabel: '3D model unavailable, drawing fallback silhouette',
+    modelFailedLabel: '3D ship could not be drawn',
   },
   el: {
     globeLabel: '3D Υδρόγειος',
@@ -223,6 +242,8 @@ const MAP_V5_HUD_COPY: Record<
     destLabel: 'Προορισμός',
     colregLabel: 'Κατάσταση COLREG',
     sourceLabel: 'Πηγή',
+    modelFallbackLabel: 'Το τρισδιάστατο μοντέλο δεν φορτώθηκε, εμφανίζεται εφεδρική σιλουέτα',
+    modelFailedLabel: 'Το τρισδιάστατο πλοίο δεν σχεδιάστηκε',
   },
   fr: {
     globeLabel: 'Globe 3D',
@@ -241,6 +262,8 @@ const MAP_V5_HUD_COPY: Record<
     destLabel: 'Destination',
     colregLabel: 'Statut COLREG',
     sourceLabel: 'Source',
+    modelFallbackLabel: 'Modèle 3D indisponible, silhouette de secours affichée',
+    modelFailedLabel: 'Le navire 3D n’a pas pu être affiché',
   },
 };
 
@@ -368,7 +391,8 @@ function getCachedBaseGeo(): Promise<{
 }> {
   if (!cachedBaseGeoPromise) {
     cachedBaseGeoPromise = Promise.all([
-      fetchGeoJsonOrFallback('/api/geo/land', '/geo/ne_110m_land.geojson'),
+      // 50m land matches the 50m coastline: the coarse 110m land drew dark wedges over open sea
+      fetchGeoJsonOrFallback('/api/geo/land', '/geo/ne_50m_land.geojson'),
       fetchGeoJsonOrFallback('/api/geo/coastline', '/geo/ne_50m_coastline.geojson'),
     ]).then(([land, coastline]) => ({
       land: getOrBuildStaticLayer('base-land-geo', () => land),
@@ -887,6 +911,99 @@ function buildMaritimeVectorStyle(
   };
 }
 
+interface MapModelSubject {
+  key: string;
+  imo: string;
+  name: string;
+  hullType: string;
+  loa: number;
+  beam: number;
+  draft: number;
+  speedKn: number;
+  isAis: boolean;
+  vesselLike: VerifiedImoVessel | null;
+  ais: { id: string; mmsi: string; imo: string } | null;
+}
+
+const CLASS_DEFAULT_DIMS: Record<number, { loa: number; beam: number; draft: number }> = {
+  0: { loa: 145, beam: 23, draft: 5.6 },
+  1: { loa: 72, beam: 17.5, draft: 2.4 },
+  2: { loa: 118, beam: 18.2, draft: 6.8 },
+  3: { loa: 158, beam: 26, draft: 9.2 },
+  4: { loa: 168, beam: 25.4, draft: 8.8 },
+  5: { loa: 34, beam: 11.4, draft: 4.6 },
+};
+
+/**
+ * Keeps the selected hull readable at every zoom: grows to a minimum on-screen length, true scale once close.
+ * The result is in plugin world units per model metre: `Creator.createRTCGroup()` uses an explicit scale
+ * verbatim (1 unit ~ 39 m), so a raw `>= 1` scale drew a 120 m ship kilometres long.
+ */
+function computeSubjectVisualScale(zoom: number, latDeg: number, loaMeters: number): number {
+  return computeVesselRtcScale(latDeg, zoom, loaMeters);
+}
+
+async function fetchClassGlbBytes(classKey: string, subjectKey?: string): Promise<Uint8Array | null> {
+  const url = `/assets/models/${classKey}.glb`;
+  try {
+    const resp = await fetch(url, { cache: 'force-cache' });
+    const ct = (resp.headers?.get?.('content-type') || '').toLowerCase();
+    if (!resp.ok || ct.includes('text/html')) {
+      reportModelIssue({
+        stage: 'class-glb',
+        subjectKey,
+        message: ct.includes('text/html')
+          ? `class model ${url} is missing (server returned an HTML page)`
+          : `class model ${url} returned HTTP ${resp.status}`,
+      });
+      return null;
+    }
+    const bytes = new Uint8Array(await resp.arrayBuffer());
+    // glTF binary magic "glTF"
+    if (bytes.byteLength < 28 || bytes[0] !== 0x67 || bytes[1] !== 0x6c || bytes[2] !== 0x54 || bytes[3] !== 0x46) {
+      reportModelIssue({
+        stage: 'class-glb',
+        subjectKey,
+        message: `class model ${url} is not a valid GLB (${bytes.byteLength} bytes, missing glTF header)`,
+      });
+      return null;
+    }
+    return bytes;
+  } catch (err) {
+    reportModelIssue({
+      stage: 'class-glb',
+      subjectKey,
+      message: `class model ${url} fetch failed (${describeError(err) || 'network error'})`,
+    });
+    return null;
+  }
+}
+
+/** Visible outcome of the selected ship's 3D model load (null = drawn from a real model, or nothing selected). */
+interface ModelLoadStatus {
+  subjectKey: string;
+  state: 'fallback' | 'failed';
+  /** Most relevant reasons, newest last (already one-line). */
+  reasons: string[];
+}
+
+/** Collects the reasons recorded during one subject load (vault + map stages), newest last, de-duplicated. */
+function collectModelLoadReasons(sinceId: number, imo: string | undefined, subjectKey: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const issue of getModelIssues({ sinceId })) {
+    if (issue.severity === 'info') continue;
+    if (issue.subjectKey !== subjectKey && (!imo || issue.imo !== imo)) continue;
+    const text = issue.detail && !issue.message.includes(issue.detail)
+      ? `${issue.message}: ${issue.detail}`
+      : issue.message;
+    if (seen.has(text)) continue;
+    seen.add(text);
+    out.push(text);
+  }
+  return out.slice(-3);
+}
+
 export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   route,
   vessel,
@@ -962,6 +1079,8 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   const [activeLodTier, setActiveLodTier] = useState<VesselLodTier>(2);
   const [semanticTier, setSemanticTier] = useState<string>('PORT_AUTHORITY');
   const [styleReadyVersion, setStyleReadyVersion] = useState<number>(0);
+  // Bumped when a photo-matched GLB has been forged & vaulted for the selected ship, to redraw it
+  const [photoGlbVersion, setPhotoGlbVersion] = useState<number>(0);
   const [localGlobeOverride, setLocalGlobeOverride] = useState<boolean | null>(null);
   const effectiveGlobeMode = localGlobeOverride ?? globeMode;
   const [baseLayerMode, setBaseLayerMode] = useState<MapBaseLayerMode>('vector_pmtiles');
@@ -974,6 +1093,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   >('RECORDED REPLAY');
   const [liveAisFetchedAt, setLiveAisFetchedAt] = useState<string | null>(null);
   const [selectedAisVessel, setSelectedAisVessel] = useState<LiveAisVesselTarget | null>(null);
+  const [modelLoadStatus, setModelLoadStatus] = useState<ModelLoadStatus | null>(null);
   const liveAisVesselsRef = useRef<LiveAisVesselTarget[]>([]);
   liveAisVesselsRef.current = liveAisVessels;
   globeModeRef.current = effectiveGlobeMode;
@@ -1106,6 +1226,11 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     });
 
     mapRef.current = map;
+    if (import.meta.env.DEV && typeof window !== 'undefined') {
+      // Dev-only handles for visual verification scripts (Playwright): never shipped in production builds
+      (window as any).__caelusMap = map;
+      (window as any).__caelusMapSceneRef = mapSceneRef;
+    }
 
     const onMapResize = () => {
       mapSceneRef.current?._renderer?.setPixelRatio?.(clampDpr());
@@ -1500,7 +1625,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             );
           }
         } catch {
-          // optional vector archive — GeoJSON ne_110m_land & ne_50m_coastline fallback remains active
+          // optional vector archive — GeoJSON ne_50m_land & ne_50m_coastline fallback remains active
         }
       });
 
@@ -2057,6 +2182,102 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     }
   }, [route.origin.unlocode, route.destination.unlocode, globeMode, blueprintCadMode]);
 
+  // Every selected ship (route vessel OR a live AIS target) gets its own 3D hull model.
+  const modelSubject = useMemo<MapModelSubject | null>(() => {
+    if (selectedAisVessel) {
+      const a = selectedAisVessel;
+      const cleanImo = (a.imo || '').replace(/\D/g, '');
+      const resolved = cleanImo.length === 7 ? getResolvedVesselByImo(cleanImo) : null;
+      const hull = resolved?.hullType || a.vessel_type || '';
+      const dims = CLASS_DEFAULT_DIMS[vesselClassIdFromHullCategory(hull)] ?? CLASS_DEFAULT_DIMS[0];
+      return {
+        key: `ais:${a.mmsi || a.imo || a.id}`,
+        imo: cleanImo.length === 7 ? cleanImo : '',
+        name: a.name,
+        hullType: hull,
+        loa: resolved?.loaMeters || dims.loa,
+        beam: resolved?.beamMeters || dims.beam,
+        draft: resolved?.draftMeters || dims.draft,
+        speedKn: a.sog_knots,
+        isAis: true,
+        vesselLike: resolved,
+        ais: { id: a.id, mmsi: a.mmsi, imo: a.imo },
+      };
+    }
+    if (vessel) {
+      return {
+        key: `route:${vessel.imo}`,
+        imo: vessel.imo,
+        name: vessel.name,
+        hullType: vessel.hullType,
+        loa: vessel.loaMeters || 120,
+        beam: vessel.beamMeters || 20,
+        draft: vessel.draftMeters || 5.4,
+        speedKn: vessel.serviceSpeedKnots ?? 16,
+        isAis: false,
+        vesselLike: vessel,
+        ais: null,
+      };
+    }
+    return null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    selectedAisVessel?.mmsi,
+    selectedAisVessel?.imo,
+    selectedAisVessel?.id,
+    selectedAisVessel?.vessel_type,
+    vessel?.imo,
+  ]);
+  const modelSubjectRef = useRef(modelSubject);
+  modelSubjectRef.current = modelSubject;
+
+  const sampleSubjectPose = (): { lon: number; lat: number; headingDeg: number; sogKn: number } => {
+    const subj = modelSubjectRef.current;
+    if (subj?.isAis && subj.ais) {
+      const live =
+        liveAisVesselsRef.current.find(
+          (v) =>
+            (subj.ais!.mmsi && v.mmsi === subj.ais!.mmsi) ||
+            (subj.ais!.imo && v.imo === subj.ais!.imo) ||
+            v.id === subj.ais!.id
+        ) ?? null;
+      const a = live ?? selectedAisVessel;
+      if (a && Number.isFinite(a.lon) && Number.isFinite(a.lat)) {
+        const hdg = Number.isFinite(a.heading_deg) && a.heading_deg >= 0 && a.heading_deg < 360 ? a.heading_deg : a.cog_deg;
+        return { lon: a.lon, lat: a.lat, headingDeg: Number.isFinite(hdg) ? hdg : 0, sogKn: a.sog_knots };
+      }
+    }
+    const p = timeline4dRef.current.sampleAtProgress(voyageProgressRef.current);
+    return { lon: p.lon, lat: p.lat, headingDeg: p.headingDeg, sogKn: p.sogKn };
+  };
+
+  // Live sea state at the selected ship (Open-Meteo, refreshed every 20 minutes). Its waves drive the
+  // model's roll, pitch and heave; with no answer the hull stays level instead of moving to a made-up sea.
+  const mapSeaRef = useRef<{ subjectKey: string; sample: SeaStateSample } | null>(null);
+  const [mapSeaVersion, setMapSeaVersion] = useState(0);
+  useEffect(() => {
+    mapSeaRef.current = null;
+    const key = modelSubject?.key;
+    if (!key || typeof window === 'undefined' || /jsdom/i.test(navigator.userAgent || '')) return;
+    const ctrl = new AbortController();
+    const load = () => {
+      const pose = sampleSubjectPose();
+      if (!Number.isFinite(pose.lat) || !Number.isFinite(pose.lon)) return;
+      void fetchSeaState(pose.lat, pose.lon, ctrl.signal).then((r) => {
+        if (ctrl.signal.aborted || modelSubjectRef.current?.key !== key) return;
+        mapSeaRef.current = r?.current ? { subjectKey: key, sample: r.current } : null;
+        setMapSeaVersion((v) => v + 1);
+      });
+    };
+    load();
+    const timer = window.setInterval(load, 20 * 60 * 1000);
+    return () => {
+      ctrl.abort();
+      window.clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modelSubject?.key]);
+
   // Decode & cache verified 3D `.glb` ONCE per vessel change (await MeshoptDecoder.ready + KTX2Loader!)
   // ZERO re-fetch or re-parse when scrubbing 4D voyageProgress!
   useEffect(() => {
@@ -2101,10 +2322,55 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     };
 
     cleanupGroups();
-    if (!vessel || !mapRef.current) return;
+    setModelLoadStatus(null);
+    if (!modelSubject || !mapRef.current) return;
+    const subj = modelSubject;
+    let detachZoomListener: (() => void) | null = null;
+    const loadStartIssueId = latestModelIssueId();
+    const subjImoDigits = subj.imo ? String(subj.imo).replace(/\D/g, '') : undefined;
+    const publishModelStatus = (state: ModelLoadStatus['state']) => {
+      if (!active) return;
+      setModelLoadStatus({
+        subjectKey: subj.key,
+        state,
+        reasons: collectModelLoadReasons(loadStartIssueId, subjImoDigits, subj.key),
+      });
+    };
 
-    loadImoVesselGlbFromVault(vessel.imo, vessel).then(async (bytes) => {
-      if (!active || !bytes || !mapRef.current) return;
+    let loadedSource: VesselGlbSource | null = null;
+    const loadSubjectBytes = async (): Promise<Uint8Array | null> => {
+      if (subj.imo) {
+        try {
+          const res = await loadImoVesselGlbWithSource(subj.imo, subj.vesselLike);
+          const b = res?.bytes ?? null;
+          if (b && b.byteLength > 28) {
+            loadedSource = res?.source ?? null;
+            return b;
+          }
+          reportModelIssue({
+            stage: 'render',
+            severity: 'info',
+            imo: subjImoDigits,
+            subjectKey: subj.key,
+            message: 'no vault/class/synthesized GLB for this IMO, trying the class model',
+          });
+        } catch (err) {
+          // fall through to class model
+          reportModelIssue({
+            stage: 'render',
+            imo: subjImoDigits,
+            subjectKey: subj.key,
+            message: 'IMO model lookup threw, trying the class model',
+            error: err,
+          });
+        }
+      }
+      const ck = vesselClassKeyFromId(vesselClassIdFromHullCategory(subj.hullType));
+      return fetchClassGlbBytes(ck, subj.key);
+    };
+
+    loadSubjectBytes().then(async (bytes) => {
+      if (!active || !mapRef.current) return;
       const [{ Creator, MapScene }, THREE] = await Promise.all([
         import('@dvt3d/maplibre-three-plugin'),
         import('three'),
@@ -2118,16 +2384,31 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             preserveDrawingBuffer: false,
           });
           mapSceneRef.current?._renderer?.setPixelRatio?.(clampDpr());
-        } catch {
+          // The plugin's scene has no lights: without these every PBR hull renders black
+          installMapSceneVesselLights(mapSceneRef.current);
+        } catch (err) {
           mapSceneRef.current = null;
+          reportModelIssue({
+            stage: 'map-scene',
+            severity: 'error',
+            subjectKey: subj.key,
+            message: '3D map layer (WebGL scene) could not be created',
+            error: err,
+          });
         }
       }
-      if (!mapSceneRef.current) return;
+      if (!mapSceneRef.current) {
+        // Retried when the map style finishes loading (styleReadyVersion re-runs this effect)
+        if (styleReadyRef.current || mapRef.current.isStyleLoaded()) {
+          publishModelStatus('failed');
+        }
+        return;
+      }
 
       const internalRenderer = mapSceneRef.current?._renderer ?? null;
-      const classId = vesselClassIdFromHullCategory(vessel.hullType);
+      const classId = vesselClassIdFromHullCategory(subj.hullType);
       const classKey = vesselClassKeyFromId(classId);
-      const lruKey = `map:imo:${vessel.imo}:${classKey}:${bytes.byteLength}`;
+      const lruKey = `map:${subj.key}:${classKey}:${bytes?.byteLength ?? 0}`;
 
       let glbInstance: any;
       let lod1Geo: any = null;
@@ -2135,6 +2416,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       let isLruManagedInstance = false;
 
       try {
+        if (!bytes) throw new Error('no-glb-bytes');
         const cachedEntry = await neonGlbManager.decodeAndCacheGlbBuffer(
           lruKey,
           classKey,
@@ -2148,14 +2430,23 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         isLruManagedInstance = true;
         lod1Geo = cachedEntry.lod1Geometry;
         lod1Mat = cachedEntry.lod1Material;
-      } catch {
+      } catch (err) {
         if (!active || !mapSceneRef.current) return;
+        if (!(err instanceof Error && err.message === 'no-glb-bytes')) {
+          reportModelIssue({
+            stage: 'decode',
+            subjectKey: subj.key,
+            message: `GLB (${bytes?.byteLength ?? 0} bytes) could not be decoded`,
+            error: err,
+          });
+        }
+        publishModelStatus('fallback');
         // Item 8: Safe Missing-Model Fallback (lofted naval silhouette, NEVER raw cube)
         glbInstance = createSafeSilhouetteFallbackGroup(
           classKey,
-          vessel.loaMeters || 120,
-          vessel.beamMeters || 20,
-          vessel.draftMeters || 5.4,
+          subj.loa,
+          subj.beam,
+          subj.draft,
           'FALLBACK SILHOUETTE'
         );
       }
@@ -2173,10 +2464,17 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         });
       }
 
-      seatVesselAtWaterline(glbInstance, vessel.loaMeters || 120, vessel.draftMeters || 5.4);
+      seatVesselAtWaterline(glbInstance, subj.loa, subj.draft);
+      // Centre the hull footprint on the AIS/route position so the ship sits exactly on its coordinate
+      glbInstance.updateMatrixWorld(true);
+      const hullBox = new THREE.Box3().setFromObject(glbInstance);
+      if (!hullBox.isEmpty()) {
+        const hullCenter = hullBox.getCenter(new THREE.Vector3());
+        glbInstance.position.x -= hullCenter.x;
+        glbInstance.position.z -= hullCenter.z;
+      }
       glbInstance.userData = {
         ...glbInstance.userData,
-        caelusBaseWaterlineY: glbInstance.position.y,
         caelusLruManaged: isLruManagedInstance,
       };
       if (isLruManagedInstance) {
@@ -2187,12 +2485,9 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           };
         });
       }
-      // Apply sealed USER_VAULT bow flip (+Z) and company brand livery tint when present
-      const vaultedRec = fleetVaultStore.getSealedRecordByImo(vessel.imo);
+      // Sealed USER_VAULT bow flip is applied through the holder yaw (6-DoF yawFlipRad); brand livery tint here
+      const vaultedRec = subj.imo ? fleetVaultStore.getSealedRecordByImo(subj.imo) : null;
       if (vaultedRec) {
-        if (vaultedRec.flipBowZ) {
-          glbInstance.rotation.y = Math.PI;
-        }
         glbInstance.traverse((obj: any) => {
           if (obj.isMesh && obj.name?.includes('FUNNEL') && obj.material?.color && !obj.material.map) {
             obj.material = obj.material.clone();
@@ -2200,11 +2495,27 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           }
         });
       }
-      // Item 53: Crisp #0369A1 silhouette outline on selected 3D .GLB vessel
-      glbInstance.add(createSilhouetteOutlineOverlay(glbInstance, '#0369A1', 1.018));
-      parsedGlbTemplateRef.current = glbInstance;
+      // Item 53: #0369A1 selection marker on the selected 3D .GLB vessel. On the map it is a waterline
+      // ring (added below): the inverted-hull outline needs a watertight mesh and showed through
+      // hollow class hulls as a solid blue blob. Fleet Studio 360 keeps the inverted-hull outline.
+      makeHullMaterialsDoubleSided(glbInstance);
+      // Holder rotates/heaves about the waterline centre (roll/pitch/yaw never swing the hull off its position)
+      const hullHolder = new THREE.Group();
+      hullHolder.name = 'CAELUS_HULL_CENTER_HOLDER';
+      // A digital twin carries its radar scanner as its own node: the map turns it (see the radar loop).
+      let twinRadar: ThreeObject3D | null = null;
+      glbInstance.traverse((obj: ThreeObject3D) => {
+        if (!twinRadar && obj.name === 'TWIN_RADAR_SCANNER') twinRadar = obj;
+      });
+      hullHolder.userData = {
+        caelusBaseWaterlineY: 0,
+        caelusLruManaged: isLruManagedInstance,
+        caelusTwinRadar: twinRadar,
+      };
+      hullHolder.add(glbInstance);
+      parsedGlbTemplateRef.current = hullHolder;
 
-      const pose = timeline4dRef.current.sampleAtProgress(voyageProgressRef.current);
+      const pose = sampleSubjectPose();
       const headingRad = ((-pose.headingDeg + 90) * Math.PI) / 180;
 
       if (wave2Layers.convoyTactical && lod1Geo && lod1Mat) {
@@ -2238,13 +2549,20 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           })
         );
         instancedPoolRef.current = pool;
-        const rtcGroup = Creator.createRTCGroup([leadPos[0], leadPos[1], 0], [0, 0, 0], [1, 1, 1]);
+        // Instance offsets are metres in a Y-up frame: metric scale + Y-up -> Z-up (not raw [1,1,1])
+        const convoyScale = computeSubjectVisualScale(mapRef.current?.getZoom?.() ?? 10, leadPos[1], subj.loa);
+        const rtcGroup = Creator.createRTCGroup(
+          [leadPos[0], leadPos[1], 0],
+          [Math.PI / 2, 0, 0],
+          [convoyScale, convoyScale, convoyScale]
+        );
         rtcGroup.add(instMesh);
         mapSceneRef.current.addObject(rtcGroup);
         shipGroupRef.current = [rtcGroup];
       } else {
         const currentZoom = mapRef.current?.getZoom?.() ?? 10;
-        const visScale = currentZoom < 9.5 ? 10 : currentZoom < 11.5 ? 4.5 : currentZoom < 13 ? 2.2 : 1.0;
+        const poseLat = pose.lat || route.origin.lat;
+        const visScale = computeSubjectVisualScale(currentZoom, poseLat, subj.loa);
         const rtcGroup = Creator.createRTCGroup(
           [pose.lon || route.origin.lon, pose.lat || route.origin.lat, 0],
           [0, 0, headingRad],
@@ -2254,12 +2572,26 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         const uprightPivot = new THREE.Group();
         uprightPivot.name = 'CAELUS_ZUP_UPRIGHT_PIVOT';
         uprightPivot.rotation.x = Math.PI / 2;
-        uprightPivot.add(glbInstance);
+        uprightPivot.add(hullHolder);
+        uprightPivot.add(createWaterlineSelectionRing(subj.loa, subj.beam, '#0369A1'));
         rtcGroup.add(uprightPivot);
         mapSceneRef.current.addObject(rtcGroup);
         shipGroupRef.current = [rtcGroup];
-        // Frame camera smoothly onto newly opened Fleet Studio vaulted 3D vessel so it is immediately visible
-        if (vaultedRec && mapRef.current && currentZoom < 12.2) {
+        // Re-fit the hull scale on every zoom change so the selected ship stays visible and seated
+        const zoomMap = mapRef.current;
+        const onZoomRescale = () => {
+          const g = shipGroupRef.current?.[0];
+          const m = mapRef.current;
+          if (!g || !m) return;
+          const latNow = sampleSubjectPose().lat || route.origin.lat;
+          const sc = computeSubjectVisualScale(m.getZoom(), latNow, subj.loa);
+          g.scale?.set?.(sc, sc, sc);
+          m.triggerRepaint();
+        };
+        zoomMap?.on('zoom', onZoomRescale);
+        detachZoomListener = () => zoomMap?.off('zoom', onZoomRescale);
+        // Frame camera smoothly onto the newly selected vessel so it is immediately visible
+        if ((vaultedRec || subj.isAis) && mapRef.current && currentZoom < 12.2) {
           try {
             mapRef.current.easeTo({
               center: [pose.lon || route.origin.lon, pose.lat || route.origin.lat],
@@ -2284,18 +2616,60 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         internalRenderer
       );
       mapRef.current?.triggerRepaint();
+
+      // Every selected ship with an IMO gets its OWN photo-matched hull: when only the shared
+      // hull-class model (or a local synthesis) was available, forge one from the ship's real photo
+      // in the background, seal it into the IMO vault and redraw with it.
+      if (subjImoDigits && subjImoDigits.length === 7 && loadedSource !== 'imo_vault') {
+        void forgePhotoMatchedVesselGlb({
+          imo: subjImoDigits,
+          vesselName: subj.name,
+          photoUrl: subj.vesselLike?.photoUrl ?? null,
+          loaMeters: subj.loa,
+          beamMeters: subj.beam,
+          draftMeters: subj.draft,
+          vesselType: subj.vesselLike?.hullType ?? null,
+        }).then((forged) => {
+          if (!forged) {
+            reportModelIssue({
+              stage: 'render',
+              severity: 'info',
+              imo: subjImoDigits,
+              subjectKey: subj.key,
+              message: 'no photo-matched model yet (no verified photo of this ship), keeping the hull-class model',
+            });
+            return;
+          }
+          if (active && modelSubjectRef.current?.key === subj.key) {
+            setPhotoGlbVersion((v) => v + 1);
+          }
+        });
+      }
+    }).catch((err) => {
+      // Any unexpected failure while building/placing the hull used to vanish as an unhandled rejection
+      reportModelIssue({
+        stage: 'render',
+        severity: 'error',
+        imo: subjImoDigits,
+        subjectKey: subj.key,
+        message: 'ship model could not be placed on the map',
+        error: err,
+      });
+      publishModelStatus('failed');
     });
 
     return () => {
       active = false;
+      detachZoomListener?.();
       cleanupGroups();
     };
-  }, [vessel?.imo, wave2Layers.convoyTactical, globeMode, styleReadyVersion]);
+  }, [modelSubject?.key, wave2Layers.convoyTactical, globeMode, styleReadyVersion, photoGlbVersion]);
 
   // Zero-Allocation 4D SLERP Position & Heading Update + 4D Physical Solar Angle + Orbit-Lock Camera (Items 6, 7, 44, 49)
   useEffect(() => {
     lastInteractionMsRef.current = performance.now();
-    const pose = timeline4dRef.current.sampleAtProgress(voyageProgress);
+    const pose = sampleSubjectPose();
+    const subj = modelSubjectRef.current;
     const map = mapRef.current;
 
     // Item 44: Drive MapLibre directional light from 4D UTC timestamp
@@ -2338,15 +2712,15 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       parsedGlbTemplateRef.current
     ) {
       const grp = shipGroupRef.current[0];
-      if (grp && typeof grp.setPosition === 'function') {
-        try {
-          grp.setPosition([pose.lon, pose.lat, 0]);
-        } catch {
-          // noop
-        }
+      // createRTCGroup returns a plain THREE.Group (no setPosition): move it via its world position,
+      // so the route ship follows 4D scrubbing and a selected AIS ship follows its live reports
+      try {
+        moveRtcGroupTo(grp, pose.lon, pose.lat);
+      } catch {
+        // noop
       }
       if (grp?.rotation) {
-        const vaultedRec = vessel ? fleetVaultStore.getSealedRecordByImo(vessel.imo) : null;
+        const vaultedRec = subj?.imo ? fleetVaultStore.getSealedRecordByImo(subj.imo) : null;
         const derivedHsM = Number(Math.max(0.25, Math.min(4.5, windSpeedKnots * 0.085)).toFixed(2));
         const sixDof = computeVessel6DoFPhysicsPose({
           timeSec: voyageProgress * 120,
@@ -2354,10 +2728,10 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           windSpeedKnots,
           windDirectionDeg,
           vesselHeadingDeg: pose.headingDeg,
-          speedKnots: pose.sogKn || vessel?.serviceSpeedKnots || 16,
-          loaMeters: vessel?.loaMeters || 120,
-          beamMeters: vessel?.beamMeters || 20,
-          draftMeters: vessel?.draftMeters || 5.4,
+          speedKnots: pose.sogKn || subj?.speedKn || 16,
+          loaMeters: subj?.loa || 120,
+          beamMeters: subj?.beam || 20,
+          draftMeters: subj?.draft || 5.4,
           channelDepthMeters: route.minChannelDepthMeters,
           flipBowZ: vaultedRec?.flipBowZ ?? false,
         });
@@ -2366,10 +2740,28 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           typeof parsedGlbTemplateRef.current.userData?.caelusBaseWaterlineY === 'number'
             ? parsedGlbTemplateRef.current.userData.caelusBaseWaterlineY
             : 0;
-        parsedGlbTemplateRef.current.rotation.x = sixDof.rollRad;
-        parsedGlbTemplateRef.current.rotation.z = sixDof.pitchRad;
+        // Roll, pitch and heave come from the measured waves at the ship (mapSeaRef); squat from speed.
+        const seaRec = mapSeaRef.current;
+        const sea = seaRec && seaRec.subjectKey === subj?.key ? seaRec.sample : null;
+        const seaMotion: WaveMotion | null =
+          sea && sea.waveHeightM != null && sea.wavePeriodS != null && sea.waveFromDeg != null
+            ? computeWaveMotion({
+                waveHeightM: sea.waveHeightM,
+                wavePeriodS: sea.wavePeriodS,
+                waveFromDeg: sea.waveFromDeg,
+                headingDeg: pose.headingDeg,
+                loaMeters: subj?.loa || 120,
+                beamMeters: subj?.beam || 20,
+                speedKn: pose.sogKn,
+              })
+            : null;
+        const att = seaMotion ? waveMotionAttitude(seaMotion, performance.now() / 1000) : { rollRad: 0, pitchRad: 0, heaveMeters: 0 };
+        parsedGlbTemplateRef.current.userData.caelusSeaMotion = seaMotion;
+        parsedGlbTemplateRef.current.userData.caelusSquatBaseY = baseWaterlineY - sixDof.squatMeters;
+        parsedGlbTemplateRef.current.rotation.x = att.rollRad;
+        parsedGlbTemplateRef.current.rotation.z = att.pitchRad;
         parsedGlbTemplateRef.current.rotation.y = sixDof.yawFlipRad;
-        parsedGlbTemplateRef.current.position.y = baseWaterlineY + sixDof.waterlineYOffsetMeters;
+        parsedGlbTemplateRef.current.position.y = baseWaterlineY - sixDof.squatMeters + att.heaveMeters;
       }
       // Item 4: 3-Tier Distance LOD switching (<2.5 NM full .GLB -> 2.5-12 NM LOD1/mid-zoom -> >12 NM vector atlas icon)
       parsedGlbTemplateRef.current.visible = activeLodTier < 2;
@@ -2386,7 +2778,42 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
 
     // Re-validate VesselState4D IPC frame & refresh leader-line labels on vessel selection / 4D scrub
     recomputeScreenLabelsRef.current?.();
-  }, [voyageProgress, vessel?.imo, orbitLock, blueprintCadMode, activeLodTier, wave2Layers.convoyTactical]);
+  }, [voyageProgress, modelSubject?.key, liveAisVessels, orbitLock, blueprintCadMode, activeLodTier, wave2Layers.convoyTactical, mapSeaVersion]);
+
+  // Digital twin radar and sea motion: while the selected ship's model is close enough to see
+  // (zoom >= 13), turn a twin's scanner at 24 rpm and move the hull with the measured waves,
+  // redrawing at most 15 times a second. Nothing runs for other models or when the
+  // user asked the system for reduced motion.
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof requestAnimationFrame !== 'function') return;
+    const reduced =
+      typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) return;
+    let raf = 0;
+    let last = 0;
+    const tick = (nowMs: number) => {
+      raf = requestAnimationFrame(tick);
+      if (nowMs - last < 66) return;
+      const holder = parsedGlbTemplateRef.current;
+      const radar = holder?.userData?.caelusTwinRadar as ThreeObject3D | null | undefined;
+      const motion = holder?.userData?.caelusSeaMotion as WaveMotion | null | undefined;
+      const map = mapRef.current;
+      if (!holder || (!radar && !motion) || !map || (typeof document !== 'undefined' && document.hidden)) return;
+      if (!holder.visible || (map.getZoom?.() ?? 0) < 13) return;
+      last = nowMs;
+      if (radar) radar.rotation.y = ((nowMs / 1000) * 2 * Math.PI) / 2.5;
+      if (motion) {
+        const att = waveMotionAttitude(motion, nowMs / 1000);
+        holder.rotation.x = att.rollRad;
+        holder.rotation.z = att.pitchRad;
+        const baseY = typeof holder.userData.caelusSquatBaseY === 'number' ? holder.userData.caelusSquatBaseY : 0;
+        holder.position.y = baseY + att.heaveMeters;
+      }
+      map.triggerRepaint();
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
 
   // Synchronize all native MapLibre GeoJSON sources & On-Demand Wind/Wave Particles
   useEffect(() => {
@@ -2938,6 +3365,34 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           >
             {`${localizeFeedModeLabel(liveAisSourceMode, locale)} · ${liveAisVessels.length} ${hudCopy.aisTargetsLabel} · ${hudCopy.pmtilesActive}`}
           </span>
+
+          {modelLoadStatus && modelLoadStatus.subjectKey === modelSubject?.key && (
+            <span
+              data-testid="map-3d-model-status"
+              data-model-state={modelLoadStatus.state}
+              role="status"
+              aria-live="polite"
+              title={modelLoadStatus.reasons.join('\n') || undefined}
+              style={{
+                marginLeft: '4px',
+                padding: '3px 7px',
+                background: '#050505',
+                border: `1px solid ${modelLoadStatus.state === 'failed' ? '#B91C1C' : '#A16207'}`,
+                color: modelLoadStatus.state === 'failed' ? '#FCA5A5' : '#FCD34D',
+                fontSize: '10px',
+                fontWeight: 700,
+                maxWidth: '440px',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {modelLoadStatus.state === 'failed' ? hudCopy.modelFailedLabel : hudCopy.modelFallbackLabel}
+              {modelLoadStatus.reasons.length > 0
+                ? ` · ${modelLoadStatus.reasons[modelLoadStatus.reasons.length - 1]}`
+                : ''}
+            </span>
+          )}
         </div>
 
         {/* 6 Maritime Camera Presets */}

@@ -1,9 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../../i18n';
 import {
+  isBrowserVaultMode,
   fetchAgencyScorecard,
   type GlobalAgencyRecord,
   type GlobalAgencyScorecard,
+  isMappedSource,
+  isOfficialRegisterSource,
 } from '../../data/globalAgencySofClient';
 import {
   classifyCarbonClientError,
@@ -168,6 +171,36 @@ export const AgencyScorecardView: React.FC<AgencyScorecardViewProps> = ({ agency
           </span>
         </div>
       </div>
+
+      {(agency.registry_sources?.length || agency.lei_code || agency.physical_address) && (
+        <section
+          data-testid="agency-registry-evidence"
+          style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '8px 16px', padding: '12px', background: 'rgba(15, 25, 45, 0.72)', border: '1px solid var(--caelus-border-subtle)', borderRadius: '6px', fontSize: '12px' }}
+        >
+          <div style={{ gridColumn: '1 / -1', fontWeight: 700, fontSize: '12.5px' }}>{t('agency.evidenceTitle')}</div>
+          {[
+            [t('agency.verifiedSource'), isMappedSource(agency.registry_sources) ? t('agency.srcOsm') : isOfficialRegisterSource(agency.registry_sources) ? t('agency.srcRegistry') : agency.registry_sources?.length ? t('agency.srcGleif') : null],
+            [t('agency.leiLabel'), agency.lei_code ?? null],
+            [t('agency.registryStatusLabel'), agency.legal_status ?? null],
+            [t('agency.foundedLabel'), agency.founded_year != null ? String(agency.founded_year) : null],
+            [t('agency.addressLabel'), agency.physical_address ?? null],
+          ].map(([label, value]) => (
+            <div key={String(label)} style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
+              <span style={{ color: 'var(--caelus-ink-muted)', fontSize: '11px' }}>{label}</span>
+              <span style={{ color: value ? 'var(--caelus-ink-primary)' : 'var(--caelus-ink-muted)', overflowWrap: 'anywhere' }}>{value ?? t('agency.unknownValue')}</span>
+            </div>
+          ))}
+          <a href={agency.source_url} target="_blank" rel="noreferrer" style={{ gridColumn: '1 / -1', color: 'var(--caelus-accent-cyan)', fontSize: '11.5px', overflowWrap: 'anywhere' }}>
+            {agency.source_url}
+          </a>
+        </section>
+      )}
+
+      {isBrowserVaultMode() && (
+        <div data-testid="agency-browser-vault-note" style={{ fontSize: '11.5px', color: 'var(--caelus-ink-secondary)' }}>
+          {t('agency.browserVaultNote')}
+        </div>
+      )}
 
       {!scorecard ? (
         <div style={{ padding: '14px', background: 'rgba(15, 25, 45, 0.72)', border: '1px solid var(--caelus-border-subtle)', borderRadius: '6px' }}>

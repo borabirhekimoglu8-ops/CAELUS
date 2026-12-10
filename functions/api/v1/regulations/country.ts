@@ -40,14 +40,14 @@ const EU27_SET = new Set([
   'IT', 'LV', 'LT', 'LU', 'MT', 'NL', 'PL', 'PT', 'RO', 'SK', 'SI', 'ES', 'SE',
 ]);
 
-interface CountryAuthorityMeta {
+export interface CountryAuthorityMeta {
   countryName: string;
   authorityName: string;
   portalUrl: string;
   pscMou: string;
 }
 
-const COUNTRY_AUTHORITIES: Record<string, CountryAuthorityMeta> = {
+export const COUNTRY_AUTHORITIES: Record<string, CountryAuthorityMeta> = {
   TR: {
     countryName: 'Türkiye',
     authorityName: 'T.C. Ulaştırma ve Altyapı Bakanlığı Denizcilik Genel Müdürlüğü & KEGM',

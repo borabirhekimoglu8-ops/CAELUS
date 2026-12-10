@@ -3,6 +3,7 @@ import { Download, FileJson, Plus, Printer, RefreshCw, Trash2 } from 'lucide-rea
 import { useI18n } from '../../i18n';
 import {
   createBimcoSof,
+  isBrowserVaultMode,
   exportBimcoSof,
   listBimcoSof,
   type BimcoSofRecord,
@@ -752,6 +753,12 @@ export const BimcoSofTallyView: React.FC<BimcoSofTallyViewProps> = ({
           }}
         >
           {t('sof.exportErrorBanner', { code: tCode(exportError) })}
+        </div>
+      )}
+
+      {isBrowserVaultMode() && (
+        <div data-testid="sof-browser-vault-note" style={{ fontSize: '11.5px', color: 'var(--caelus-ink-secondary)' }}>
+          {t('sof.browserVaultNote')}
         </div>
       )}
 

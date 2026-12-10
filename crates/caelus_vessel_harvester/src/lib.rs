@@ -1936,6 +1936,21 @@ mod tests {
     #[test]
     fn imo_9217254_harvest_and_forge_produces_verified_6part_glb_openusd_usdz_and_pq_seal() {
         let ws = workspace_root();
+        // Flag/MMSI come from the git-ignored `data/offline_cache/wikidata_vessels.tsv` runtime cache, which is
+        // absent on a clean CI checkout. Seed a single-row cache only when none exists; never overwrite a real one.
+        let wikidata_cache = ws
+            .join("data")
+            .join("offline_cache")
+            .join("wikidata_vessels.tsv");
+        if !wikidata_cache.exists() {
+            fs::create_dir_all(wikidata_cache.parent().expect("cache dir parent"))
+                .expect("mkdir offline_cache");
+            fs::write(
+                &wikidata_cache,
+                "<https://www.wikidata.org/wiki/Special:Search?search=9217254>\t\"9217254\"\t\"\"\t\"GR\"\t\"237176400\"\t\"\"\n",
+            )
+            .expect("seed wikidata cache");
+        }
         let tmp = std::env::temp_dir().join(format!(
             "caelus_vessel_harvester_test_{}",
             std::process::id()

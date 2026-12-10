@@ -1,3 +1,4 @@
+#![recursion_limit = "256"]
 #![deny(unsafe_code)]
 #![cfg_attr(
     not(test),

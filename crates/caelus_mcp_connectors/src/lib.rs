@@ -2491,7 +2491,17 @@ mod tests {
         );
 
         // 10. Live Maritime Web & Regulatory Research MCP connector
-        let wr = WebResearchMcpConnector::new(&ws_root);
+        // Airgap mode serves only previously fetched feeds from `data/offline_cache/` (git-ignored, so absent
+        // on a clean CI checkout). Seed an isolated workspace with a real Open-Meteo response shape.
+        let wr_root = tmp.join("research_ws");
+        let wr_weather_dir = wr_root.join("data").join("offline_cache").join("weather");
+        fs::create_dir_all(&wr_weather_dir).map_err(|e| e.to_string())?;
+        fs::write(
+            wr_weather_dir.join("open_meteo_bosphorus.json"),
+            r#"{"latitude":41.0,"longitude":29.0,"current":{"wave_height":0.65,"wave_period":4.5,"ocean_current_velocity":1.4}}"#,
+        )
+        .map_err(|e| e.to_string())?;
+        let wr = WebResearchMcpConnector::new(&wr_root);
         let wr_res = rpc_call(
             &wr,
             "tools/call",

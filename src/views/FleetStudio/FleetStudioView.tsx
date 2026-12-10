@@ -1,3 +1,11 @@
+import {
+  loadVesselOtherSidePhoto,
+  loadVesselPhoto,
+  saveVesselOtherSidePhoto,
+  saveVesselPhoto,
+} from '../../core/vesselPhotoStore';
+import { modelUploadedPhoto, type VesselModelEngine } from '../../three/uploadedPhotoModel';
+import type { TwinPartProvenance } from '../../naval/twin/twinBuilder';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Ship,
@@ -16,6 +24,7 @@ import {
   ingestCustomCadGlb,
   triggerBinaryFileDownload,
   verifyAdaSparkViaCarbonDaemon,
+  withNeuralPhotoMesh,
   type AdaptiveForgeOutcome,
   type CarbonSparkGateVerdict,
   type ExecutionTier,
@@ -35,16 +44,47 @@ import {
 import { getPortByUnlocode } from '../../data/portsRegistry';
 import { useI18n, localizeImoStageLabel, type CaelusLocale } from '../../i18n';
 import { CompanyProfileBar } from './CompanyProfileBar';
-import { sha256HexSync } from '../../core/provenance';
+import { StageCard, StagePlan, type StageStatus } from './StageCard';
+import { VesselPassport } from './VesselPassport';
 import { FleetStudio3DRoom } from './FleetStudio3DRoom';
+import { PortEntryPanel } from '../PortEntry/PortEntryPanel';
+import { buildVoyageEtaUrl, fetchVoyageEta, type TwinSeaContext } from '../../data/voyageClient';
 import {
-  harvestAndForgeImoOnDaemon,
   type ImoHarvestAndForgeResponse,
   type ImoHarvestStage,
 } from '../../services/liveMaritimeFeeds';
 import { CAELUS_DAEMON_ORIGIN, resolveDaemonAuthHeaders } from '../../core/daemonBridgeClient';
 import { carbonDaemonStore } from '../../modules/carbonDaemonStore';
 import { packOpenUsdUsdzPackage } from '../../contracts/fleetStudioIpc';
+
+interface OfficialImoIdentity {
+  imo: number;
+  found: boolean;
+  name: string | null;
+  mmsi: number | null;
+  flagIso2: string | null;
+  builder: string | null;
+  buildYear: number | null;
+  loaMm: number | null;
+  beamMm: number | null;
+  draftMm: number | null;
+  shipClass?: string | null;
+  sources: Array<{ id: string; url: string }>;
+}
+
+const PORT_ENTRY_TITLE: Record<string, string> = {
+  tr: 'Liman girişi: izin ve sertifikalar',
+  en: 'Port entry: permits and certificates',
+  el: 'Είσοδος σε λιμάνι: άδειες και πιστοποιητικά',
+  fr: "Entrée au port : autorisations et certificats",
+};
+
+const STAGE_COPY: Record<string, { engineLabel: string; engineTwin: string; enginePhoto: string; provOfficial: string; provMeasured: string; provRule: string; parts: Record<string, string>; t1: string; t2: string; t3: string; t4: string; modelReady: string; modelHint: string; modelling: string; modelFailed: string; otherSide: string; otherSideHint: string; noVesselInPhoto: string; photoUnreadable: string; noVessel: string; chipOfficial: string; chipPhoto: string; chipPhotoSaved: string; planLabel: string }> = {
+  tr: { engineLabel: "Model türü", engineTwin: "Dijital ikiz", enginePhoto: "Fotoğraf kaplama", provOfficial: "Resmi kayıt", provMeasured: "Fotoğraftan ölçüldü", provRule: "Kurala göre tahmin", parts: { hull: "Gövde", superstructure: "Üst yapı", funnel: "Baca", masts: "Direkler", windows: "Pencereler", lifeboats: "Filikalar", containers: "Konteynerler", radar: "Radar", heights: "Yükseklikler" }, otherSide: "Geminin öbür yüzü (isteğe bağlı)", otherSideHint: "Eklerseniz modelin öbür yüzü bu fotoğrafla kaplanır, yazılar doğru okunur.", noVesselInPhoto: "Fotoğrafta gemi seçilemedi. Gemiyi yandan ve tam gösteren bir fotoğraf yükleyin.", photoUnreadable: "Fotoğraf okunamadı. JPG, PNG veya WebP yükleyin.", modelling: "Fotoğraf bu cihazda 3B modele çevriliyor, birkaç saniye sürer...", modelFailed: "Fotoğraf modellenemedi, parametrik gövde gösteriliyor", t1: 'Şirket', t2: 'Gemi (IMO)', t3: 'Fotoğraf', t4: 'Model', modelReady: '3B model hazır', modelHint: 'IMO, resmi bilgi ve fotoğraf tamamlanınca "IMO ile 3B Üret" ile modelleyin. En iyi sonuç gemiyi yandan gösteren fotoğrafla alınır.', noVessel: "Gemi seçilmedi", chipOfficial: "Resmi kayıt", chipPhoto: "Fotoğraf elle yüklendi", chipPhotoSaved: "Fotoğraf elle yüklendi, kayıtlı", planLabel: "Gemi hazırlama adımları" },
+  en: { engineLabel: "Model type", engineTwin: "Digital twin", enginePhoto: "Photo wrap", provOfficial: "Official record", provMeasured: "Measured in the photo", provRule: "Estimated by rule", parts: { hull: "Hull", superstructure: "Superstructure", funnel: "Funnel", masts: "Masts", windows: "Windows", lifeboats: "Lifeboats", containers: "Containers", radar: "Radar", heights: "Heights" }, otherSide: "Other side of the ship (optional)", otherSideHint: "Adds the far side from this photo, so names on the hull read correctly.", noVesselInPhoto: "No ship could be picked out in the photo. Upload a photo showing the whole ship from the side.", photoUnreadable: "The photo could not be read. Upload a JPG, PNG or WebP.", modelling: "Turning your photo into a 3D model on this device, a few seconds...", modelFailed: "Photo could not be modelled, showing the parametric hull", t1: 'Company', t2: 'Vessel (IMO)', t3: 'Photo', t4: 'Model', modelReady: '3D model ready', modelHint: 'Once IMO, official details and photo are set, use "Forge 3D from IMO". A side-on photo of the ship gives the best model.', noVessel: "No vessel yet", chipOfficial: "Official record", chipPhoto: "Photo uploaded by you", chipPhotoSaved: "Photo uploaded and saved", planLabel: "Vessel preparation steps" },
+  el: { engineLabel: "Τύπος μοντέλου", engineTwin: "Ψηφιακό δίδυμο", enginePhoto: "Επένδυση φωτογραφίας", provOfficial: "Επίσημο αρχείο", provMeasured: "Μετρημένο στη φωτογραφία", provRule: "Εκτίμηση με κανόνα", parts: { hull: "Γάστρα", superstructure: "Υπερκατασκευή", funnel: "Φουγάρο", masts: "Ιστοί", windows: "Παράθυρα", lifeboats: "Σωσίβιες λέμβοι", containers: "Εμπορευματοκιβώτια", radar: "Ραντάρ", heights: "Ύψη" }, otherSide: "Η άλλη πλευρά του πλοίου (προαιρετικά)", otherSideHint: "Η άλλη πλευρά του μοντέλου παίρνει αυτή τη φωτογραφία, τα ονόματα διαβάζονται σωστά.", noVesselInPhoto: "Δεν εντοπίστηκε πλοίο στη φωτογραφία. Ανεβάστε πλάγια φωτογραφία ολόκληρου του πλοίου.", photoUnreadable: "Η φωτογραφία δεν διαβάστηκε. Ανεβάστε JPG, PNG ή WebP.", modelling: "Η φωτογραφία γίνεται 3D σε αυτή τη συσκευή, λίγα δευτερόλεπτα...", modelFailed: "Η φωτογραφία δεν μοντελοποιήθηκε, εμφανίζεται παραμετρικό σκάφος", t1: 'Εταιρεία', t2: 'Πλοίο (IMO)', t3: 'Φωτογραφία', t4: 'Μοντέλο', modelReady: 'Το 3D μοντέλο είναι έτοιμο', modelHint: 'Όταν ολοκληρωθούν IMO και φωτογραφία, δημιουργήστε το 3D. Μια πλάγια φωτογραφία δίνει το καλύτερο μοντέλο.', noVessel: "Δεν έχει επιλεγεί πλοίο", chipOfficial: "Επίσημο αρχείο", chipPhoto: "Φωτογραφία από εσάς", chipPhotoSaved: "Φωτογραφία αποθηκεύτηκε", planLabel: "Βήματα προετοιμασίας πλοίου" },
+  fr: { engineLabel: "Type de modèle", engineTwin: "Jumeau numérique", enginePhoto: "Habillage photo", provOfficial: "Registre officiel", provMeasured: "Mesuré sur la photo", provRule: "Estimé par règle", parts: { hull: "Coque", superstructure: "Superstructure", funnel: "Cheminée", masts: "Mâts", windows: "Fenêtres", lifeboats: "Canots de sauvetage", containers: "Conteneurs", radar: "Radar", heights: "Hauteurs" }, otherSide: "Autre côté du navire (facultatif)", otherSideHint: "Habille l’autre flanc avec cette photo, les noms se lisent correctement.", noVesselInPhoto: "Aucun navire détecté sur la photo. Importez une photo du navire entier, de profil.", photoUnreadable: "La photo est illisible. Importez un JPG, PNG ou WebP.", modelling: "Votre photo devient un modèle 3D sur cet appareil, quelques secondes...", modelFailed: "Photo non modélisée, coque paramétrique affichée", t1: 'Compagnie', t2: 'Navire (IMO)', t3: 'Photo', t4: 'Modèle', modelReady: 'Modèle 3D prêt', modelHint: "Une fois l'IMO et la photo prêts, lancez « Forger 3D depuis l'IMO ». Une photo de profil donne le meilleur modèle.", noVessel: "Aucun navire", chipOfficial: "Registre officiel", chipPhoto: "Photo téléversée par vous", chipPhotoSaved: "Photo téléversée et enregistrée", planLabel: "Étapes de préparation du navire" },
+};
 
 const IMO_HARVESTER_COPY: Record<
   CaelusLocale,
@@ -61,10 +101,15 @@ const IMO_HARVESTER_COPY: Record<
     wafHint: string;
     invalidImoErr: string;
     ed25519Ok: string;
+    identityTitle: string;
+    identityNone: string;
+    photoSaved: string;
+    needPhoto: string;
+    forgeBtn: string;
   }
 > = {
   tr: {
-    heading: 'Anlık IMO Arama, Fotoğraf Tarama & OpenUSD (.GLB / .USDA / .USDZ) Üretim Hattı',
+    heading: 'IMO Gir, Resmi Bilgi Eşlensin, Fotoğrafı Yükle & 3B (.GLB / .USDA / .USDZ) Üret',
     placeholder: '7 haneli IMO (örn. 9074729)',
     searchBtn: 'IMO Tara & Üret',
     searchingBtn: 'Üretiliyor...',
@@ -76,9 +121,14 @@ const IMO_HARVESTER_COPY: Record<
     wafHint: 'Dış kaynak WAF/CAPTCHA engelinde fotoğraf sürükleyip bırakabilir veya URL girebilirsiniz.',
     invalidImoErr: 'Geçersiz 7 haneli IMO numarası (Ada SPARK Modulo-10 reddetti).',
     ed25519Ok: 'Ed25519 Doğrulandı · 64B Hizalı .USDZ',
+    identityTitle: 'Resmi kayıt',
+    identityNone: "Bu IMO için açık resmi kayıt bulunamadı. Bilgileri elle girin.",
+    photoSaved: 'Fotoğraf bu IMO için kaydedildi.',
+    needPhoto: "Önce geminin fotoğrafını yükleyin.",
+    forgeBtn: "IMO ile 3B Üret",
   },
   en: {
-    heading: 'Instant IMO Search, Multi-Source Photo & OpenUSD (.GLB / .USDA / .USDZ) Pipeline',
+    heading: 'Enter IMO, Match Official Details, Upload Photo & Forge 3D (.GLB / .USDA / .USDZ)',
     placeholder: '7-digit IMO (e.g. 9074729)',
     searchBtn: 'Harvest & Forge',
     searchingBtn: 'Forging...',
@@ -90,9 +140,14 @@ const IMO_HARVESTER_COPY: Record<
     wafHint: 'If external source returns WAF/CAPTCHA, drag-drop a vessel photo or paste a URL.',
     invalidImoErr: 'Invalid 7-digit IMO number (Ada SPARK Modulo-10 rejected).',
     ed25519Ok: 'Ed25519 Verified · 64B Aligned .USDZ',
+    identityTitle: 'Official record',
+    identityNone: "No public official record for this IMO. Enter the details by hand.",
+    photoSaved: 'Photo saved for this IMO.',
+    needPhoto: "Upload the ship's photo first.",
+    forgeBtn: "Forge 3D from IMO",
   },
   el: {
-    heading: 'Άμεση Αναζήτηση IMO, Φωτογραφία & Παραγωγή OpenUSD (.GLB / .USDA / .USDZ)',
+    heading: 'Εισάγετε IMO, επίσημα στοιχεία, φωτογραφία & 3D (.GLB / .USDA / .USDZ)',
     placeholder: '7-ψήφιο IMO (π.χ. 9074729)',
     searchBtn: 'Αναζήτηση & Παραγωγή',
     searchingBtn: 'Εκτέλεση...',
@@ -104,9 +159,14 @@ const IMO_HARVESTER_COPY: Record<
     wafHint: 'Σε αποκλεισμό WAF/CAPTCHA, σύρετε φωτογραφία ή επικολλήστε URL.',
     invalidImoErr: 'Μη έγκυρος 7-ψήφιος αριθμός IMO.',
     ed25519Ok: 'Ed25519 Επαληθευμένο · 64B .USDZ',
+    identityTitle: 'Επίσημο αρχείο',
+    identityNone: "Δεν βρέθηκε επίσημο αρχείο για αυτό το IMO. Εισάγετε χειροκίνητα.",
+    photoSaved: 'Η φωτογραφία αποθηκεύτηκε.',
+    needPhoto: "Ανεβάστε πρώτα φωτογραφία.",
+    forgeBtn: "3D από IMO",
   },
   fr: {
-    heading: 'Recherche IMO Instantanée, Photo & Pipeline OpenUSD (.GLB / .USDA / .USDZ)',
+    heading: "Saisir l'IMO, infos officielles, photo & 3D (.GLB / .USDA / .USDZ)",
     placeholder: 'IMO 7 chiffres (ex. 9074729)',
     searchBtn: 'Rechercher & Forger',
     searchingBtn: 'Génération...',
@@ -118,6 +178,11 @@ const IMO_HARVESTER_COPY: Record<
     wafHint: 'En cas de WAF/CAPTCHA externe, déposez une photo ou indiquez une URL.',
     invalidImoErr: 'Numéro IMO à 7 chiffres invalide (rejeté par Ada SPARK).',
     ed25519Ok: 'Ed25519 Vérifié · .USDZ aligné 64o',
+    identityTitle: 'Registre officiel',
+    identityNone: "Aucun registre officiel public pour cet IMO. Saisissez à la main.",
+    photoSaved: 'Photo enregistrée pour cet IMO.',
+    needPhoto: "Téléversez d'abord la photo.",
+    forgeBtn: "Forger 3D depuis l'IMO",
   },
 };
 
@@ -164,6 +229,9 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
 }) => {
   const { tf, t, locale } = useI18n();
   const hCopy = IMO_HARVESTER_COPY[locale] ?? IMO_HARVESTER_COPY.en;
+  const stageCopy = STAGE_COPY[locale] ?? STAGE_COPY.en;
+  const [openStage, setOpenStage] = useState<number>(1);
+  const toggleStage = (n: number) => setOpenStage((cur) => (cur === n ? 0 : n));
   const vault = useFleetVaultStore();
   const activeCompany =
     vault.companies.find((c) => c.companyId === vault.activeCompanyId) ??
@@ -192,12 +260,19 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   const [paxCapacity, setPaxCapacity] = useState<number>(380);
   const [carCapacity, setCarCapacity] = useState<number>(0);
   const [flipBowZ, setFlipBowZ] = useState<boolean>(false);
+  const [photoBowSide, setPhotoBowSide] = useState<'left' | 'right' | null>(null);
 
   // Dropzone & 3D Forge State
   const [dropMode, setDropMode] = useState<'photo' | 'cad'>('photo');
   const [dragOver, setDragOver] = useState<boolean>(false);
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [otherSideFile, setOtherSideFile] = useState<File | null>(null);
+  // Digital twin (built from measured parts) is the default; the photo-wrapped model stays available.
+  const [modelEngine, setModelEngine] = useState<VesselModelEngine>('twin');
+  const [modelProvenance, setModelProvenance] = useState<TwinPartProvenance[]>([]);
+  const [otherSidePreviewUrl, setOtherSidePreviewUrl] = useState<string | null>(null);
+  const otherSideInputRef = useRef<HTMLInputElement | null>(null);
   const [forging, setForging] = useState<boolean>(false);
   const [forgeProgressPct, setForgeProgressPct] = useState<number>(0);
   const [forgeStatusMsg, setForgeStatusMsg] = useState<string | null>(null);
@@ -207,21 +282,56 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   const [daemonSparkVerdict, setDaemonSparkVerdict] = useState<CarbonSparkGateVerdict | null>(null);
   const [imoSearchQuery, setImoSearchQuery] = useState<string>('');
   const [photoUrlFallback, setPhotoUrlFallback] = useState<string>('');
-  const [harvestingImo, setHarvestingImo] = useState<boolean>(false);
-  const [harvestStages, setHarvestStages] = useState<ImoHarvestStage[]>([]);
-  const [harvestReport, setHarvestReport] = useState<ImoHarvestAndForgeResponse | null>(null);
+  const [harvestingImo] = useState<boolean>(false);
+  const [harvestStages] = useState<ImoHarvestStage[]>([]);
+  const [harvestReport] = useState<ImoHarvestAndForgeResponse | null>(null);
   const [harvestError, setHarvestError] = useState<string | null>(null);
-  const [daemonUsdaText, setDaemonUsdaText] = useState<string>('');
+  const [daemonUsdaText] = useState<string>('');
+
+  const [officialIdentity, setOfficialIdentity] = useState<OfficialImoIdentity | null>(null);
+  const [identityState, setIdentityState] = useState<'idle' | 'loading' | 'found' | 'none'>('idle');
+  const [photoSavedFor, setPhotoSavedFor] = useState<string | null>(null);
 
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const cadInputRef = useRef<HTMLInputElement | null>(null);
 
   const cleanImo = imoInput.replace(/\D/g, '').slice(0, 7);
   const imoIsValid = cleanImo.length === 7 && validateImoNumber(cleanImo);
+  const stageDone = [Boolean(activeCompany), imoIsValid && vesselName.trim().length > 0, Boolean(photoFile), Boolean(forgedOutcome)];
+  const firstOpen = stageDone.findIndex((d) => !d);
+  const stageStatus: StageStatus[] = stageDone.map((d, i) => (d ? 'done' : i === firstOpen ? 'active' : 'todo'));
+  // The step that becomes current opens by itself; earlier steps stay as the user left them.
+  useEffect(() => {
+    setOpenStage(firstOpen === -1 ? 4 : firstOpen + 1);
+  }, [firstOpen]);
 
   const homePort = activeCompany ? getPortByUnlocode(activeCompany.homePortUnLocode) : null;
   const effectiveBerthDepth = activeBerthDepthMeters ?? homePort?.maxDepthMeters ?? Math.max(10, draftMeters + 3.5);
   const activePortUnlocode = activeCompany?.homePortUnLocode ?? 'TRIST';
+
+  // Live sea state for the digital twin's motion: at the ship's last AIS position, or (from the
+  // port-entry step) at the chosen port. Without either the hull stays level; nothing is invented.
+  const [shipSeaCtx, setShipSeaCtx] = useState<TwinSeaContext | null>(null);
+  const [panelSeaCtx, setPanelSeaCtx] = useState<TwinSeaContext | null>(null);
+  useEffect(() => {
+    setShipSeaCtx(null);
+    setPanelSeaCtx(null);
+    const isJsdom = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
+    if (isJsdom || !imoIsValid) return;
+    const ctrl = new AbortController();
+    void fetchVoyageEta(buildVoyageEtaUrl({ imo: cleanImo }), ctrl.signal).then((j) => {
+      if (ctrl.signal.aborted || !j?.position || !j.seaAtShip) return;
+      setShipSeaCtx({
+        sample: j.seaAtShip,
+        where: 'ship',
+        placeLabel: `${j.position.lat.toFixed(2)}°, ${j.position.lon.toFixed(2)}°`,
+        headingDeg: j.position.headingDeg ?? j.position.cogDeg,
+        speedKn: j.speed.kn,
+      });
+    });
+    return () => ctrl.abort();
+  }, [cleanImo, imoIsValid]);
+  const twinSeaCtx = panelSeaCtx?.where === 'ship' ? panelSeaCtx : shipSeaCtx ?? panelSeaCtx;
 
   // Best-effort live Ada SPARK C-ABI verification via CARBON daemon when dimensions/IMO update
   useEffect(() => {
@@ -295,6 +405,9 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
       beamMeters?: number;
       draftMeters?: number;
       vesselName?: string;
+      bowSide?: 'auto' | 'left' | 'right';
+      otherSideFile?: File | null;
+      engine?: VesselModelEngine;
     }
   ) => {
     const imoNum = overrideSpec?.imoNumber ?? (imoIsValid ? Number(cleanImo) : 9000007);
@@ -330,13 +443,63 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
           berthDepthMeters: effectiveBerthDepth,
         }
       );
+      let finalResult = result;
+      if (targetPhoto && imoNum >= 1_000_000 && validateImoNumber(String(imoNum))) {
+        // The user's own photo is turned into a 3D model inside the app (vessel segmentation, a
+        // silhouette-true hull at the official dimensions, the photo wrapped on it). The parametric
+        // hull above only supplies the safety gate and is replaced by the photo model.
+        setForgeProgressPct(45);
+        setForgeStatusMsg(stageCopy.modelling);
+        const neural = await modelUploadedPhoto({
+          file: targetPhoto,
+          imo: String(imoNum),
+          vesselName: effName,
+          loaMeters: effLoa,
+          beamMeters: effBeam,
+          draftMeters: effDraft,
+          bowSide: overrideSpec?.bowSide ?? 'auto',
+          otherSideFile: overrideSpec?.otherSideFile !== undefined ? overrideSpec.otherSideFile : otherSideFile,
+          vesselType: officialIdentity?.shipClass ?? effArch,
+          engine: overrideSpec?.engine ?? modelEngine,
+        });
+        if (neural.ok) {
+          setPhotoBowSide(neural.stats.bowSide);
+          setModelProvenance(neural.provenance);
+          finalResult = withNeuralPhotoMesh(
+            result,
+            neural.glbBytes,
+            {
+              companyId: activeCompany?.companyId ?? 'unassigned-draft',
+              imoNumber: imoNum,
+              hullArchetype: effArch,
+              loaMm: Math.round(Math.max(10, effLoa) * 1000),
+              beamMm: Math.round(Math.max(3, effBeam) * 1000),
+              draftMm: Math.round(Math.max(0.5, effDraft) * 1000),
+              flipBowZ,
+              brandColorHex: activeCompany?.brandColorHex ?? '#312E81',
+              accentColorHex: activeCompany?.accentColorHex ?? '#0369A1',
+              photoFile: targetPhoto,
+              vesselName: effName,
+            } as Parameters<typeof withNeuralPhotoMesh>[2],
+            { companyName: activeCompany?.legalName ?? 'CAELUS', berthDepthMeters: effectiveBerthDepth, generationMs: neural.generationMs }
+          );
+        } else {
+          const why =
+            neural.reason === 'NO_VESSEL_IN_PHOTO' || neural.reason === 'HULL_TOO_SMALL'
+              ? stageCopy.noVesselInPhoto
+              : neural.reason === 'PHOTO_NOT_READABLE'
+                ? stageCopy.photoUnreadable
+                : neural.reason;
+          setForgeError(`${stageCopy.modelFailed}. ${why}`);
+        }
+      }
       setForgeProgressPct(100);
-      setForgedOutcome(result);
+      setForgedOutcome(finalResult);
       setForgeStatusMsg(
         tf('studio-forge-ready', {
-          tris: result.triangleCount,
-          kb: Math.max(1, Math.round(result.sizeBytes / 1024)),
-          ms: result.generationMs,
+          tris: finalResult.triangleCount,
+          kb: Math.max(1, Math.round(finalResult.sizeBytes / 1024)),
+          ms: finalResult.generationMs,
         })
       );
     } catch {
@@ -346,8 +509,83 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
     }
   };
 
+  // Official particulars for a typed IMO (Wikidata + Digitraffic). No scanning; unknown fields stay empty.
+  useEffect(() => {
+    const imo = imoSearchQuery.replace(/\D/g, '').slice(0, 7);
+    setOfficialIdentity(null);
+    if (imo.length !== 7 || !validateImoNumber(imo) || typeof fetch !== 'function') {
+      setIdentityState('idle');
+      return;
+    }
+    if (/jsdom/i.test(typeof navigator !== 'undefined' ? navigator.userAgent || '' : '')) return;
+    let cancelled = false;
+    setIdentityState('loading');
+    setImoInput(imo);
+    void (async () => {
+      try {
+        const [res, saved, savedOther] = await Promise.all([
+          fetch(`/api/v1/fleet/imo/${imo}/identity`),
+          loadVesselPhoto(imo),
+          loadVesselOtherSidePhoto(imo),
+        ]);
+        if (cancelled) return;
+        if (savedOther) {
+          setOtherSideFile(new File([savedOther.blob], savedOther.name, { type: savedOther.mime }));
+          setOtherSidePreviewUrl(URL.createObjectURL(savedOther.blob));
+        } else {
+          setOtherSideFile(null);
+          setOtherSidePreviewUrl(null);
+        }
+        if (saved) {
+          const f = new File([saved.blob], saved.name, { type: saved.mime });
+          setPhotoFile(f);
+          setPhotoPreviewUrl(URL.createObjectURL(saved.blob));
+          setPhotoSavedFor(imo);
+        } else {
+          setPhotoSavedFor(null);
+        }
+        const data = res.ok ? ((await res.json()) as OfficialImoIdentity & { ok?: boolean }) : null;
+        if (cancelled) return;
+        if (!data || !data.ok || !data.found) {
+          setIdentityState('none');
+          return;
+        }
+        setOfficialIdentity(data);
+        setIdentityState('found');
+        if (data.name) setVesselName(data.name);
+        if (data.loaMm && data.loaMm > 5_000) setLoaMeters(Math.round(data.loaMm / 100) / 10);
+        if (data.beamMm && data.beamMm > 2_000) setBeamMeters(Math.round(data.beamMm / 100) / 10);
+        if (data.draftMm && data.draftMm > 500) setDraftMeters(Math.round(data.draftMm / 100) / 10);
+      } catch {
+        if (!cancelled) setIdentityState('none');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [imoSearchQuery]);
+
+  // Forge from the official identity plus the photo the user uploaded (no photo scanning).
+  const handleManualImoForge = async () => {
+    const imo = imoSearchQuery.replace(/\D/g, '').slice(0, 7);
+    if (imo.length !== 7 || !validateImoNumber(imo)) {
+      setHarvestError(hCopy.invalidImoErr);
+      return;
+    }
+    if (!photoFile) {
+      setHarvestError(hCopy.needPhoto);
+      return;
+    }
+    setHarvestError(null);
+    setImoInput(imo);
+    await runAdaptiveForge(photoFile, false, { imoNumber: Number(imo), vesselName: vesselName.trim() || undefined });
+  };
+
   const handlePhotoSelected = async (file: File | null | undefined) => {
     if (!file) return;
+    if (imoIsValid) {
+      void saveVesselPhoto(cleanImo, file, file.name).then(() => setPhotoSavedFor(cleanImo));
+    }
     setPhotoFile(file);
     const reader = new FileReader();
     reader.onload = () => {
@@ -357,6 +595,27 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
     };
     reader.readAsDataURL(file);
     await runAdaptiveForge(file, false);
+  };
+
+  const handleOtherSideSelected = async (file: File | null | undefined) => {
+    if (!file) return;
+    if (imoIsValid) void saveVesselOtherSidePhoto(cleanImo, file, file.name);
+    setOtherSideFile(file);
+    setOtherSidePreviewUrl(URL.createObjectURL(file));
+    if (photoFile) {
+      await runAdaptiveForge(photoFile, false, {
+        otherSideFile: file,
+        ...(photoBowSide ? { bowSide: photoBowSide } : {}),
+      });
+    }
+  };
+
+  const handleModelEngine = async (engine: VesselModelEngine) => {
+    if (engine === modelEngine) return;
+    setModelEngine(engine);
+    if (photoFile) {
+      await runAdaptiveForge(photoFile, false, { engine, ...(photoBowSide ? { bowSide: photoBowSide } : {}) });
+    }
   };
 
   const handleCustomCadSelected = async (file: File | null | undefined) => {
@@ -397,6 +656,12 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   };
 
   const handleToggleFlipBow = () => {
+    // A photo model is rebuilt with the bow at the other end of the photo (shape and texture both
+    // follow), instead of spinning a hull whose stem and transom would then be swapped.
+    if (forgedOutcome?.mode === 'PHOTO_FORGED_NEURAL' && photoFile && photoBowSide && !forging) {
+      void runAdaptiveForge(photoFile, false, { bowSide: photoBowSide === 'left' ? 'right' : 'left' });
+      return;
+    }
     const nextFlip = !flipBowZ;
     setFlipBowZ(nextFlip);
     if (forgedOutcome) {
@@ -430,282 +695,12 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
     }
   };
 
-  const handleHarvestAndForgeImo = async (overrideImo?: string, overrideVesselName?: string) => {
-    const targetImo = (overrideImo ?? imoSearchQuery ?? imoInput).replace(/\D/g, '').slice(0, 7);
-    setImoInput(targetImo);
-    setImoSearchQuery(targetImo);
-    if (overrideVesselName && overrideVesselName.trim()) {
-      setVesselName(overrideVesselName.trim());
-    }
-    if (targetImo.length !== 7 || !validateImoNumber(targetImo)) {
-      setHarvestError(hCopy.invalidImoErr);
-      return;
-    }
-    const requestedName = overrideVesselName?.trim() || vesselName.trim() || `IMO ${targetImo}`;
-    setHarvestingImo(true);
-    setForging(true);
-    setForgeError(null);
-    setForgeProgressPct(15);
-    setHarvestError(null);
-    setForgeStatusMsg(`IMO ${targetImo} · ${requestedName} ...`);
-    onNotifySuccess?.(`${requestedName} (IMO ${targetImo}) 3B model hazırlanıyor...`);
-    const nowIso = new Date().toISOString();
-    setHarvestStages([
-      { stage_index: 1, stage_id: 'spark_lean4_imo', label_tr: hCopy.stage1, status: 'RUNNING', detail: `IMO ${targetImo}`, timestamp_utc: nowIso },
-      { stage_index: 2, stage_id: 'multi_source_photo', label_tr: hCopy.stage2, status: 'PENDING', detail: '...', timestamp_utc: nowIso },
-      { stage_index: 3, stage_id: 'antijunk_sha256', label_tr: hCopy.stage3, status: 'PENDING', detail: '...', timestamp_utc: nowIso },
-      { stage_index: 4, stage_id: 'glb_openusd_forge', label_tr: hCopy.stage4, status: 'PENDING', detail: '...', timestamp_utc: nowIso },
-    ]);
-
-    try {
-      // Only contact local 127.0.0.1:8787 daemon when actively connected (avoids HTTPS timeout stall on app.caelusmaritime.dev)
-      const daemonRes = carbonDaemonStore.getState().connected
-        ? await harvestAndForgeImoOnDaemon(targetImo, {
-            vesselName: requestedName,
-            companyId: activeCompany?.companyId ?? 'caelus-maritime',
-            hullArchetype,
-            loaMm: Math.round(loaMeters * 1000),
-            beamMm: Math.round(beamMeters * 1000),
-            draftMm: Math.round(draftMeters * 1000),
-            brandColorHex: activeCompany?.brandColorHex ?? '#00205B',
-            photoUrl: photoUrlFallback.trim() || undefined,
-          })
-        : null;
-
-      if (daemonRes && Array.isArray(daemonRes.stages)) {
-        setHarvestReport(daemonRes);
-        setHarvestStages(daemonRes.stages);
-        if (!vesselName.trim()) setVesselName(daemonRes.vessel_name);
-        if (daemonRes.photo_url) setPhotoPreviewUrl(daemonRes.photo_url);
-        if (daemonRes.ed25519_signature_hex) setSealedEd25519Hex(daemonRes.ed25519_signature_hex);
-
-        // Fetch forged .glb and .usda live from daemon endpoints
-        const headers = resolveDaemonAuthHeaders();
-        const [glbResp, usdaResp] = await Promise.all([
-          fetch(`${CAELUS_DAEMON_ORIGIN}${daemonRes.glb_url}`, { headers, cache: 'no-store' }).catch(() => null),
-          fetch(`${CAELUS_DAEMON_ORIGIN}${daemonRes.usda_url}`, { headers, cache: 'no-store' }).catch(() => null),
-        ]);
-        let fetchedUsdaText = daemonUsdaText;
-        if (usdaResp && usdaResp.ok) {
-          fetchedUsdaText = await usdaResp.text();
-          setDaemonUsdaText(fetchedUsdaText);
-        }
-        if (glbResp && glbResp.ok) {
-          const glbBuf = await glbResp.arrayBuffer();
-          const usdaStr = fetchedUsdaText || '#usda 1.0\n';
-          const usdzBytes = packOpenUsdUsdzPackage(usdaStr, [{ path: 'geometry/hull.glb', bytes: new Uint8Array(glbBuf) }]);
-          setForgedOutcome({
-            glbArrayBuffer: glbBuf,
-            sha256: daemonRes.glb_sha256,
-            sizeBytes: glbBuf.byteLength,
-            triangleCount: daemonRes.triangle_count,
-            generationMs: 42,
-            executionTier: 'CPU_NATIVE_INT8',
-            source: 'CARBON_DAEMON',
-            mode: daemonRes.photo_url || photoFile ? 'PHOTO_FORGED_CPU' : 'PARAMETRIC_PURE',
-            photoAssetSha256: daemonRes.photo_sha256 ?? null,
-            adaSparkGateVerified: daemonRes.spark_imo_valid,
-            nativeAdaSparkLinked: true,
-            flipBowZ,
-            openUsdUsda: usdaStr,
-            openUsdBytes: usdzBytes,
-            openUsdSha256: daemonRes.usdz_sha256,
-            openUsdFilename: `IMO_${targetImo}_CAELUS_OpenUSD.usdz`,
-            openUsdDownloadUrl: null,
-          });
-        } else {
-          await runAdaptiveForge(photoFile, !photoFile);
-        }
-      } else {
-        // Live Cloudflare Edge IMO Harvester (Wikidata SPARQL + Wikimedia Commons + Digitraffic AIS)
-        let resolvedArch: HullArchetype = hullArchetype;
-        let resolvedLoa = loaMeters;
-        let resolvedBeam = beamMeters;
-        let resolvedDraft = draftMeters;
-        let resolvedName = requestedName;
-        let fetchedPhotoFile: File | null = photoFile;
-        let fetchedPhotoUrl: string | null = null;
-
-        try {
-          setForgeProgressPct(28);
-          const edgeResp = await fetch(`/api/v1/fleet/imo/${targetImo}/harvest-and-forge`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ imo: targetImo, vesselName: requestedName }),
-          });
-          if (edgeResp.ok) {
-            const edgeData = (await edgeResp.json()) as {
-              ok?: boolean;
-              vessel_name?: string;
-              photo_url?: string | null;
-              identity?: {
-                vesselName?: string;
-                mmsi?: number | null;
-                flagIso3166?: string | null;
-                hullArchetype?: string;
-                loaMm?: number | null;
-                beamMm?: number | null;
-                draftMm?: number | null;
-                serviceSpeedCkn?: number | null;
-              };
-              photos?: Array<{ proxiedUrl?: string; directUrl?: string }>;
-            };
-            const id = edgeData.identity;
-            if (edgeData.ok && (id || edgeData.vessel_name)) {
-              const nameCandidate = id?.vesselName || edgeData.vessel_name;
-              if (nameCandidate) {
-                resolvedName = nameCandidate;
-                setVesselName(resolvedName);
-              }
-              if (id?.serviceSpeedCkn && id.serviceSpeedCkn > 300) {
-                setServiceSpeedKnots(Math.round(id.serviceSpeedCkn / 100));
-              }
-
-              const rawArch = String(id?.hullArchetype || '').toLowerCase();
-              if (rawArch.includes('catamaran')) resolvedArch = 'HSC_CATAMARAN';
-              else if (rawArch.includes('ropax') || rawArch.includes('roro')) resolvedArch = 'ROPAX_FERRY';
-              else if (rawArch.includes('tug') || rawArch.includes('patrol') || rawArch.includes('offshore')) resolvedArch = 'TUG_PILOT';
-              else if (rawArch.includes('container') || rawArch.includes('tanker') || rawArch.includes('bulk') || rawArch.includes('lng')) resolvedArch = 'CARGO_TANKER';
-              else if (rawArch.includes('pax') || rawArch.includes('yacht')) resolvedArch = 'MONOHULL_PAX';
-              setHullArchetype(resolvedArch);
-
-              if (id?.loaMm && id.loaMm > 10_000) {
-                resolvedLoa = Math.round(id.loaMm / 1000);
-                setLoaMeters(resolvedLoa);
-              }
-              if (id?.beamMm && id.beamMm > 3_000) {
-                resolvedBeam = Math.round((id.beamMm / 1000) * 10) / 10;
-                setBeamMeters(resolvedBeam);
-              }
-              if (id?.draftMm && id.draftMm > 500) {
-                resolvedDraft = Math.round((id.draftMm / 1000) * 10) / 10;
-                setDraftMeters(resolvedDraft);
-              }
-
-              const firstPhoto = edgeData.photo_url || edgeData.photos?.[0]?.proxiedUrl;
-              if (firstPhoto) {
-                fetchedPhotoUrl = firstPhoto;
-                setPhotoPreviewUrl(firstPhoto);
-                try {
-                  const imgResp = await fetch(firstPhoto);
-                  if (imgResp.ok) {
-                    const blob = await imgResp.blob();
-                    fetchedPhotoFile = new File([blob], `imo_${targetImo}.jpg`, {
-                      type: blob.type || 'image/jpeg',
-                    });
-                    setPhotoFile(fetchedPhotoFile);
-                  }
-                } catch {
-                  // Keep preview URL even if blob conversion fails
-                }
-              }
-            }
-          }
-        } catch {
-          // Proceed with local adaptive forge if offline
-        }
-
-        // Instant preview: render accurate parametric + logo hull in the 3D Room immediately (~1-2s)
-        // before running the 20s Microsoft TRELLIS 2K neural image-to-3D upgrade so the user gets immediate visual feedback!
-        setForgeProgressPct(48);
-        await runAdaptiveForge(fetchedPhotoFile, !fetchedPhotoFile, {
-          imoNumber: Number(targetImo),
-          hullArchetype: resolvedArch,
-          loaMeters: resolvedLoa,
-          beamMeters: resolvedBeam,
-          draftMeters: resolvedDraft,
-          vesselName: resolvedName,
-        });
-
-        let neuralEngineLabel = 'Watertight .GLB + 64B .USDZ Ready';
-        if (fetchedPhotoUrl) {
-          setForging(true);
-          setForgeProgressPct(72);
-          setForgeStatusMsg(`Microsoft TRELLIS 2K Neural 3D · ${resolvedName}...`);
-          try {
-            const t0 = performance.now();
-            const nResp = await fetch('/api/v1/fleet/image-to-3d', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                imageUrl: fetchedPhotoUrl,
-                imo: targetImo,
-                vesselName: resolvedName,
-              }),
-            });
-            const nCt = (nResp.headers.get('content-type') || '').toLowerCase();
-            if (nResp.ok && nCt.includes('model/gltf-binary')) {
-              const glbBuf = await nResp.arrayBuffer();
-              if (glbBuf.byteLength > 256) {
-                const glbBytes = new Uint8Array(glbBuf);
-                const glbSha = sha256HexSync(glbBytes);
-                const usd = buildOpenUsdVesselPackage({
-                  imoNumber: targetImo,
-                  vesselName: resolvedName,
-                  companyId: activeCompany?.companyId ?? 'unassigned-draft',
-                  companyName: activeCompany?.legalName ?? 'CAELUS',
-                  hullArchetype: resolvedArch,
-                  loaMeters: resolvedLoa,
-                  beamMeters: resolvedBeam,
-                  draftMeters: resolvedDraft,
-                  ukcMeters: formalGate.effectiveUkcMeters,
-                  flipBowZ,
-                  brandColorHex: activeCompany?.brandColorHex ?? '#0F172A',
-                  executionTier: 'CPU_NATIVE_INT8',
-                  triangleCount: Math.max(4000, Math.round(glbBuf.byteLength / 96)),
-                  glbSha256: glbSha,
-                  ed25519SignatureHex: sealedEd25519Hex,
-                  adaSparkGateVerified: formalGate.adaSparkGateVerified,
-                });
-                setForgedOutcome({
-                  glbArrayBuffer: glbBuf,
-                  sha256: glbSha,
-                  sizeBytes: glbBuf.byteLength,
-                  triangleCount: Math.max(4000, Math.round(glbBuf.byteLength / 96)),
-                  generationMs: Math.round(performance.now() - t0),
-                  executionTier: 'CPU_NATIVE_INT8',
-                  source: 'CARBON_DAEMON',
-                  mode: 'PHOTO_FORGED_CPU',
-                  photoAssetSha256: null,
-                  adaSparkGateVerified: formalGate.adaSparkGateVerified,
-                  nativeAdaSparkLinked: false,
-                  flipBowZ,
-                  openUsdUsda: usd.usdaText,
-                  openUsdBytes: usd.bytes,
-                  openUsdSha256: usd.sha256,
-                  openUsdFilename: usd.filename,
-                  openUsdDownloadUrl: usd.downloadUrl,
-                });
-                setForgeProgressPct(100);
-                neuralEngineLabel = `Microsoft TRELLIS Neural 3D (${Math.round(glbBuf.byteLength / 1024)} KB .GLB)`;
-                setForgeStatusMsg(neuralEngineLabel);
-                onNotifySuccess?.(`${resolvedName} · 2K Neural 3B model hazır!`);
-              }
-            }
-          } catch {
-            // Instant parametric preview already loaded in the 3D Room
-          }
-        }
-        const doneIso = new Date().toISOString();
-        setHarvestStages([
-          { stage_index: 1, stage_id: 'spark_lean4_imo', label_tr: hCopy.stage1, status: 'DONE', detail: `IMO ${targetImo} (${resolvedName})`, timestamp_utc: doneIso },
-          { stage_index: 2, stage_id: 'multi_source_photo', label_tr: hCopy.stage2, status: 'DONE', detail: fetchedPhotoUrl ? `${resolvedArch} · ${resolvedLoa}m × ${resolvedBeam}m` : photoUrlFallback.trim() || hCopy.wafHint, timestamp_utc: doneIso },
-          { stage_index: 3, stage_id: 'antijunk_sha256', label_tr: hCopy.stage3, status: 'DONE', detail: 'SHA-256 Verified', timestamp_utc: doneIso },
-          { stage_index: 4, stage_id: 'glb_openusd_forge', label_tr: hCopy.stage4, status: 'DONE', detail: neuralEngineLabel, timestamp_utc: doneIso },
-        ]);
-      }
-    } finally {
-      setHarvestingImo(false);
-      setForging(false);
-    }
-  };
-
   // Listen to MapLibre AIS Drawer "Open in Fleet Studio (IMO)" deep-link events
   useEffect(() => {
     const onOpenImo = (ev: Event) => {
       const detail = (ev as CustomEvent<{ imo?: string }>).detail;
       if (detail?.imo) {
-        void handleHarvestAndForgeImo(detail.imo);
+        setImoSearchQuery(detail.imo.replace(/\D/g, '').slice(0, 7));
       }
     };
     window.addEventListener('caelus:open-imo-fleet-studio', onOpenImo);
@@ -984,23 +979,49 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             </div>
           )}
 
-          {/* 1. Company Profile Strip */}
+          <VesselPassport
+            name={vesselName}
+            empty={stageCopy.noVessel}
+            imo={imoIsValid ? cleanImo : ''}
+            facts={[
+              officialIdentity?.flagIso2 ?? '',
+              loaMeters && imoIsValid ? `${loaMeters} × ${beamMeters} m` : '',
+              officialIdentity?.buildYear ? String(officialIdentity.buildYear) : '',
+            ].filter(Boolean)}
+            photoUrl={photoPreviewUrl}
+            chips={[
+              ...(officialIdentity ? [{ text: `${stageCopy.chipOfficial}: ${officialIdentity.sources.map((x) => x.id).join(' + ')}`, tone: 'verified' as const }] : []),
+              ...(photoFile ? [{ text: photoSavedFor ? stageCopy.chipPhotoSaved : stageCopy.chipPhoto, tone: 'verified' as const }] : []),
+            ]}
+          />
+          <StagePlan label={stageCopy.planLabel}>
+
+          <StageCard
+            index={1}
+            title={stageCopy.t1}
+            summary={activeCompany?.legalName ?? null}
+            status={stageStatus[0]}
+            open={openStage === 1}
+            onToggle={() => toggleStage(1)}
+          >
           <CompanyProfileBar
             companies={vault.companies}
             activeCompany={activeCompany}
             onSelectCompany={(id) => fleetVaultStore.setActiveCompany(id)}
             onCreateCompany={(inp) => fleetVaultStore.createCompanyProfile(inp)}
-            onCompanyLogoResolved={(cid, logoUrl) => fleetVaultStore.updateCompanyLogo(cid, logoUrl)}
-            onSelectLiveVesselImo={(imo, vName) => {
-              setImoSearchQuery(imo);
-              setImoInput(imo);
-              if (vName) setVesselName(vName);
-              void handleHarvestAndForgeImo(imo, vName);
-            }}
             onNotify={onNotifySuccess}
           />
 
-          {/* 1b. Sharp 0px IMO Instant Harvester & 4-Stage OpenUSD Pipeline */}
+          </StageCard>
+
+          <StageCard
+            index={2}
+            title={stageCopy.t2}
+            summary={imoIsValid ? `IMO ${cleanImo} · ${vesselName}` : null}
+            status={stageStatus[1]}
+            open={openStage === 2}
+            onToggle={() => toggleStage(2)}
+          >
           <section
             data-testid="fleet-imo-search-bar"
             className="caelus-panel"
@@ -1030,12 +1051,12 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
               <button
                 type="button"
                 data-testid="fleet-imo-harvest-btn"
-                disabled={harvestingImo}
-                onClick={() => void handleHarvestAndForgeImo()}
+                disabled={forging || !imoIsValid}
+                onClick={() => void handleManualImoForge()}
                 className="caelus-btn-primary"
                 style={{ padding: '6px 12px', fontSize: '11px', fontWeight: 700, borderRadius: '0px', whiteSpace: 'nowrap' }}
               >
-                {harvestingImo ? hCopy.searchingBtn : hCopy.searchBtn}
+                {forging ? hCopy.searchingBtn : hCopy.forgeBtn}
               </button>
             </div>
             <input
@@ -1047,6 +1068,40 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
               placeholder={hCopy.photoUrlPlaceholder}
               style={{ fontSize: '11px', borderRadius: '0px' }}
             />
+            {identityState === 'found' && officialIdentity && (
+              <div
+                data-testid="fleet-imo-official-identity"
+                className="caelus-telemetry-num"
+                style={{ fontSize: '11px', color: '#D4D4D4', border: '1px solid #262626', padding: '6px 8px' }}
+              >
+                <div style={{ color: '#34D399', fontWeight: 700 }}>
+                  {hCopy.identityTitle} · {officialIdentity.sources.map((x) => x.id).join(' + ')}
+                </div>
+                <div>
+                  {[
+                    officialIdentity.name,
+                    officialIdentity.flagIso2,
+                    officialIdentity.mmsi ? `MMSI ${officialIdentity.mmsi}` : null,
+                    officialIdentity.loaMm ? `${Math.round(officialIdentity.loaMm / 100) / 10} m` : null,
+                    officialIdentity.beamMm ? `${Math.round(officialIdentity.beamMm / 100) / 10} m` : null,
+                    officialIdentity.buildYear,
+                    officialIdentity.builder,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </div>
+              </div>
+            )}
+            {identityState === 'none' && (
+              <div data-testid="fleet-imo-identity-none" style={{ fontSize: '11px', color: '#A3A3A3' }}>
+                {hCopy.identityNone}
+              </div>
+            )}
+            {photoSavedFor && photoSavedFor === imoSearchQuery && (
+              <div data-testid="fleet-photo-saved" style={{ fontSize: '11px', color: '#34D399' }}>
+                {hCopy.photoSaved}
+              </div>
+            )}
             {harvestError && (
               <div data-testid="fleet-imo-harvest-error" style={{ fontSize: '11px', color: '#F87171' }}>
                 {harvestError}
@@ -1105,233 +1160,6 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             )}
           </section>
 
-          {/* 2. Adaptive Photo-to-GLB / Custom CAD Dropzone */}
-          <section
-            data-testid="fleet-photo-dropzone-section"
-            className="caelus-panel"
-            style={{
-              padding: '12px',
-              background: 'var(--caelus-surface)',
-              borderColor: 'var(--caelus-border-subtle)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '8px',
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <button
-                type="button"
-                data-testid="studio-tab-photo-forge"
-                className={dropMode === 'photo' ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
-                onClick={() => setDropMode('photo')}
-                style={{ padding: '4px 10px', fontSize: '11px' }}
-              >
-                {tf('studio-tab-photo-forge')}
-              </button>
-              <button
-                type="button"
-                data-testid="studio-tab-custom-cad"
-                className={dropMode === 'cad' ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
-                onClick={() => setDropMode('cad')}
-                style={{ padding: '4px 10px', fontSize: '11px' }}
-              >
-                {tf('studio-tab-custom-cad')}
-              </button>
-            </div>
-
-            {dropMode === 'photo' ? (
-              <div
-                data-testid="fleet-photo-dropzone"
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDragOver(true);
-                }}
-                onDragLeave={() => setDragOver(false)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setDragOver(false);
-                  void handlePhotoSelected(e.dataTransfer.files?.[0]);
-                }}
-                onClick={() => photoInputRef.current?.click()}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    photoInputRef.current?.click();
-                  }
-                }}
-                style={{
-                  border: `1px dashed ${dragOver ? '#38BDF8' : 'var(--caelus-border-strong)'}`,
-                  borderRadius: '6px',
-                  background: dragOver ? 'rgba(56, 189, 248, 0.14)' : 'rgba(11, 20, 38, 0.78)',
-                  padding: '12px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '10px',
-                  cursor: 'pointer',
-                }}
-              >
-                <input
-                  ref={photoInputRef}
-                  type="file"
-                  data-testid="fleet-photo-file-input"
-                  accept="image/png,image/jpeg,image/webp"
-                  aria-label={tf('fleet-photo-dropzone')}
-                  style={{ display: 'none' }}
-                  onChange={(e) => {
-                    void handlePhotoSelected(e.target.files?.[0]);
-                    e.target.value = '';
-                  }}
-                />
-                {photoPreviewUrl ? (
-                  <img
-                    src={photoPreviewUrl}
-                    alt={vesselName || 'Vessel profile'}
-                    style={{
-                      width: '72px',
-                      height: '48px',
-                      objectFit: 'cover',
-                      borderRadius: '4px',
-                      border: '1px solid var(--caelus-border-strong)',
-                      flexShrink: 0,
-                    }}
-                  />
-                ) : (
-                  <div
-                    style={{
-                      width: '40px',
-                      height: '40px',
-                      borderRadius: '6px',
-                      border: '1px solid var(--caelus-border-subtle)',
-                      background: 'rgba(15, 25, 45, 0.85)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {forging ? (
-                      <Loader2 size={16} color="#38BDF8" className="caelus-spin" />
-                    ) : (
-                      <Upload size={16} color="#38BDF8" />
-                    )}
-                  </div>
-                )}
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--caelus-ink-primary)', lineHeight: 1.35 }}>
-                    {tf('fleet-photo-dropzone')}
-                  </div>
-                  {forgeStatusMsg && (
-                    <div
-                      data-testid="fleet-forge-status-line"
-                      className="caelus-telemetry-num"
-                      style={{ fontSize: '10.5px', color: '#34D399', marginTop: '3px' }}
-                    >
-                      {forgeStatusMsg}
-                    </div>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div
-                data-testid="fleet-cad-dropzone"
-                onDragOver={(e) => {
-                  e.preventDefault();
-                  setDragOver(true);
-                }}
-                onDragLeave={() => setDragOver(false)}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  setDragOver(false);
-                  void handleCustomCadSelected(e.dataTransfer.files?.[0]);
-                }}
-                onClick={() => cadInputRef.current?.click()}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    cadInputRef.current?.click();
-                  }
-                }}
-                style={{
-                  border: `1px dashed ${dragOver ? '#38BDF8' : 'var(--caelus-border-strong)'}`,
-                  borderRadius: '6px',
-                  background: dragOver ? 'rgba(56, 189, 248, 0.14)' : 'rgba(11, 20, 38, 0.78)',
-                  padding: '12px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '10px',
-                  cursor: 'pointer',
-                }}
-              >
-                <input
-                  ref={cadInputRef}
-                  type="file"
-                  data-testid="fleet-cad-file-input"
-                  accept=".glb,model/gltf-binary"
-                  aria-label={tf('studio-cad-dropzone')}
-                  style={{ display: 'none' }}
-                  onChange={(e) => {
-                    void handleCustomCadSelected(e.target.files?.[0]);
-                    e.target.value = '';
-                  }}
-                />
-                <Box size={18} color="#38BDF8" />
-                <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--caelus-ink-primary)' }}>
-                  {tf('studio-cad-dropzone')}
-                </span>
-              </div>
-            )}
-
-            {/* Calm Corporate Progress Bar */}
-            {forging && (
-              <div
-                role="progressbar"
-                aria-valuenow={forgeProgressPct}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                style={{
-                  width: '100%',
-                  height: '4px',
-                  background: 'rgba(148, 179, 214, 0.16)',
-                  borderRadius: '2px',
-                  overflow: 'hidden',
-                }}
-              >
-                <div
-                  style={{
-                    width: `${forgeProgressPct}%`,
-                    height: '100%',
-                    background: '#38BDF8',
-                    transition: 'width 160ms ease',
-                  }}
-                />
-              </div>
-            )}
-
-            {forgeError && (
-              <div
-                data-testid="fleet-forge-error"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  fontSize: '11px',
-                  color: '#F87171',
-                  background: 'rgba(239, 68, 68, 0.14)',
-                  border: '1px solid rgba(248, 113, 113, 0.4)',
-                  borderRadius: '4px',
-                  padding: '6px 8px',
-                }}
-              >
-                <AlertCircle size={13} />
-                <span>{forgeError}</span>
-              </div>
-            )}
-          </section>
-
           {/* 3. Structured 2-Column Vessel Technical Form */}
           <section
             data-testid="fleet-vessel-form-section"
@@ -1347,7 +1175,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
           >
             <span className="caelus-label-xs">{tf('fleet-form-heading')}</span>
 
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '8px' }}>
               <label style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                 <span className="caelus-label-xs">{tf('fleet-field-vessel-name')}</span>
                 <input
@@ -1550,6 +1378,363 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
               </label>
             </div>
           </section>
+          </StageCard>
+
+          <StageCard
+            index={3}
+            title={stageCopy.t3}
+            summary={photoFile ? photoFile.name : null}
+            status={stageStatus[2]}
+            open={openStage === 3}
+            onToggle={() => toggleStage(3)}
+          >
+          {/* 2. Adaptive Photo-to-GLB / Custom CAD Dropzone */}
+          <section
+            data-testid="fleet-photo-dropzone-section"
+            className="caelus-panel"
+            style={{
+              padding: '12px',
+              background: 'var(--caelus-surface)',
+              borderColor: 'var(--caelus-border-subtle)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '8px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <button
+                type="button"
+                data-testid="studio-tab-photo-forge"
+                className={dropMode === 'photo' ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
+                onClick={() => setDropMode('photo')}
+                style={{ padding: '4px 10px', fontSize: '11px' }}
+              >
+                {tf('studio-tab-photo-forge')}
+              </button>
+              <button
+                type="button"
+                data-testid="studio-tab-custom-cad"
+                className={dropMode === 'cad' ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
+                onClick={() => setDropMode('cad')}
+                style={{ padding: '4px 10px', fontSize: '11px' }}
+              >
+                {tf('studio-tab-custom-cad')}
+              </button>
+            </div>
+
+            {dropMode === 'photo' ? (
+              <>
+              <div
+                data-testid="fleet-photo-dropzone"
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragOver(true);
+                }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragOver(false);
+                  void handlePhotoSelected(e.dataTransfer.files?.[0]);
+                }}
+                onClick={() => photoInputRef.current?.click()}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    photoInputRef.current?.click();
+                  }
+                }}
+                style={{
+                  border: `1px dashed ${dragOver ? '#38BDF8' : 'var(--caelus-border-strong)'}`,
+                  borderRadius: '6px',
+                  background: dragOver ? 'rgba(56, 189, 248, 0.14)' : 'rgba(11, 20, 38, 0.78)',
+                  padding: '12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  cursor: 'pointer',
+                }}
+              >
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  data-testid="fleet-photo-file-input"
+                  accept="image/png,image/jpeg,image/webp"
+                  aria-label={tf('fleet-photo-dropzone')}
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    void handlePhotoSelected(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+                {photoPreviewUrl ? (
+                  <img
+                    src={photoPreviewUrl}
+                    alt={vesselName || 'Vessel profile'}
+                    style={{
+                      width: '72px',
+                      height: '48px',
+                      objectFit: 'cover',
+                      borderRadius: '4px',
+                      border: '1px solid var(--caelus-border-strong)',
+                      flexShrink: 0,
+                    }}
+                  />
+                ) : (
+                  <div
+                    style={{
+                      width: '40px',
+                      height: '40px',
+                      borderRadius: '6px',
+                      border: '1px solid var(--caelus-border-subtle)',
+                      background: 'rgba(15, 25, 45, 0.85)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {forging ? (
+                      <Loader2 size={16} color="#38BDF8" className="caelus-spin" />
+                    ) : (
+                      <Upload size={16} color="#38BDF8" />
+                    )}
+                  </div>
+                )}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--caelus-ink-primary)', lineHeight: 1.35 }}>
+                    {tf('fleet-photo-dropzone')}
+                  </div>
+                  {forgeStatusMsg && (
+                    <div
+                      data-testid="fleet-forge-status-line"
+                      className="caelus-telemetry-num"
+                      style={{ fontSize: '10.5px', color: '#34D399', marginTop: '3px' }}
+                    >
+                      {forgeStatusMsg}
+                    </div>
+                  )}
+                </div>
+              </div>
+              <div
+                data-testid="fleet-photo-other-side"
+                className="fleet-other-side"
+                role="button"
+                tabIndex={0}
+                onClick={() => otherSideInputRef.current?.click()}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    otherSideInputRef.current?.click();
+                  }
+                }}
+              >
+                <input
+                  ref={otherSideInputRef}
+                  type="file"
+                  data-testid="fleet-photo-other-side-input"
+                  accept="image/png,image/jpeg,image/webp"
+                  aria-label={stageCopy.otherSide}
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    void handleOtherSideSelected(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+                {otherSidePreviewUrl ? (
+                  <img src={otherSidePreviewUrl} alt={stageCopy.otherSide} className="fleet-other-side-thumb" />
+                ) : (
+                  <span className="fleet-other-side-thumb fleet-other-side-empty" aria-hidden="true">
+                    <Upload size={13} color="#38BDF8" />
+                  </span>
+                )}
+                <span className="fleet-other-side-text">
+                  <span className="fleet-other-side-title">{stageCopy.otherSide}</span>
+                  <span className="fleet-other-side-hint">{stageCopy.otherSideHint}</span>
+                </span>
+              </div>
+              </>
+            ) : (
+              <div
+                data-testid="fleet-cad-dropzone"
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragOver(true);
+                }}
+                onDragLeave={() => setDragOver(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDragOver(false);
+                  void handleCustomCadSelected(e.dataTransfer.files?.[0]);
+                }}
+                onClick={() => cadInputRef.current?.click()}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    cadInputRef.current?.click();
+                  }
+                }}
+                style={{
+                  border: `1px dashed ${dragOver ? '#38BDF8' : 'var(--caelus-border-strong)'}`,
+                  borderRadius: '6px',
+                  background: dragOver ? 'rgba(56, 189, 248, 0.14)' : 'rgba(11, 20, 38, 0.78)',
+                  padding: '12px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '10px',
+                  cursor: 'pointer',
+                }}
+              >
+                <input
+                  ref={cadInputRef}
+                  type="file"
+                  data-testid="fleet-cad-file-input"
+                  accept=".glb,model/gltf-binary"
+                  aria-label={tf('studio-cad-dropzone')}
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    void handleCustomCadSelected(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+                <Box size={18} color="#38BDF8" />
+                <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--caelus-ink-primary)' }}>
+                  {tf('studio-cad-dropzone')}
+                </span>
+              </div>
+            )}
+
+            {/* Calm Corporate Progress Bar */}
+            {forging && (
+              <div
+                role="progressbar"
+                aria-valuenow={forgeProgressPct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                style={{
+                  width: '100%',
+                  height: '4px',
+                  background: 'rgba(148, 179, 214, 0.16)',
+                  borderRadius: '2px',
+                  overflow: 'hidden',
+                }}
+              >
+                <div
+                  style={{
+                    width: `${forgeProgressPct}%`,
+                    height: '100%',
+                    background: '#38BDF8',
+                    transition: 'width 160ms ease',
+                  }}
+                />
+              </div>
+            )}
+
+            {forgeError && (
+              <div
+                data-testid="fleet-forge-error"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  fontSize: '11px',
+                  color: '#F87171',
+                  background: 'rgba(239, 68, 68, 0.14)',
+                  border: '1px solid rgba(248, 113, 113, 0.4)',
+                  borderRadius: '4px',
+                  padding: '6px 8px',
+                }}
+              >
+                <AlertCircle size={13} />
+                <span>{forgeError}</span>
+              </div>
+            )}
+          </section>
+
+          </StageCard>
+
+          <StageCard
+            index={4}
+            title={stageCopy.t4}
+            summary={forgedOutcome ? `${forgedOutcome.triangleCount} △` : null}
+            status={stageStatus[3]}
+            open={openStage === 4}
+            onToggle={() => toggleStage(4)}
+          >
+            <div className="fleet-model-engine" role="group" aria-label={stageCopy.engineLabel} data-testid="fleet-model-engine">
+              <span className="fleet-model-engine-label">{stageCopy.engineLabel}</span>
+              {(['twin', 'photo'] as const).map((eng) => (
+                <button
+                  key={eng}
+                  type="button"
+                  data-testid={`fleet-model-engine-${eng}`}
+                  aria-pressed={modelEngine === eng}
+                  className={`fleet-model-engine-btn${modelEngine === eng ? ' is-active' : ''}`}
+                  disabled={forging}
+                  onClick={() => void handleModelEngine(eng)}
+                >
+                  {eng === 'twin' ? stageCopy.engineTwin : stageCopy.enginePhoto}
+                </button>
+              ))}
+            </div>
+            <div data-testid="fleet-stage-model-status" className="caelus-telemetry-num" style={{ fontSize: '11px', color: '#D4D4D4', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              {forging ? (
+                <span>{`${forgeProgressPct}%`}</span>
+              ) : forgedOutcome ? (
+                <>
+                  <span style={{ color: '#34D399', fontWeight: 700 }}>{stageCopy.modelReady}</span>
+                  <span>{`${forgedOutcome.triangleCount} △ · ${Math.max(1, Math.round(forgedOutcome.sizeBytes / 1024))} KB · ${forgedOutcome.mode}`}</span>
+                  {modelEngine === 'twin' && modelProvenance.length > 0 && (
+                    <ul data-testid="fleet-twin-provenance" className="fleet-twin-provenance">
+                      {Object.keys(stageCopy.parts)
+                        .filter((part) => modelProvenance.some((pv) => pv.part === part))
+                        .map((part) => (
+                          <li key={part}>
+                            <span className="fleet-twin-provenance-part">{stageCopy.parts[part]}</span>
+                            <span className="fleet-twin-provenance-sources">
+                              {(['official-record', 'photo-measured', 'naval-rule'] as const)
+                                .filter((src) => modelProvenance.some((pv) => pv.part === part && pv.source === src))
+                                .map((src) => (
+                                  <span
+                                    key={src}
+                                    className={`fleet-twin-source fleet-twin-source--${src}`}
+                                    title={modelProvenance.filter((pv) => pv.part === part && pv.source === src).map((pv) => pv.detail).join('; ')}
+                                  >
+                                    {src === 'official-record' ? stageCopy.provOfficial : src === 'photo-measured' ? stageCopy.provMeasured : stageCopy.provRule}
+                                  </span>
+                                ))}
+                            </span>
+                          </li>
+                        ))}
+                    </ul>
+                  )}
+                </>
+              ) : (
+                <span style={{ color: '#A3A3A3' }}>{stageCopy.modelHint}</span>
+              )}
+            </div>
+          </StageCard>
+
+          <StageCard
+            index={5}
+            title={PORT_ENTRY_TITLE[locale] ?? PORT_ENTRY_TITLE.en}
+            summary={null}
+            status={imoIsValid ? 'active' : 'todo'}
+            open={openStage === 5}
+            onToggle={() => toggleStage(5)}
+          >
+            <PortEntryPanel
+              imo={imoIsValid ? cleanImo : ''}
+              defaultUnlocode={activeCompany?.homePortUnLocode ?? null}
+              locale={locale}
+              onSeaContext={setPanelSeaCtx}
+            />
+          </StageCard>
+          </StagePlan>
+
         </div>
 
         {/* 4. Sticky Footer Action Bar */}
@@ -1627,6 +1812,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         openUsdUsdaText={daemonUsdaText || forgedOutcome?.openUsdUsda || ''}
         ed25519Verified={Boolean(harvestReport?.ed25519_verified || sealedEd25519Hex)}
         forging={forging || harvestingImo}
+        seaContext={twinSeaCtx}
         onToggleFlipBow={handleToggleFlipBow}
         onExportGlb={handleExportGlb}
         onExportOpenUsd={() => {

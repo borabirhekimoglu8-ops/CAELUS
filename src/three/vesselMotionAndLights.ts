@@ -375,23 +375,38 @@ export function createSilhouetteOutlineOverlay(
   const outlineGroup = new THREE.Group();
   outlineGroup.name = 'CAELUS_SILHOUETTE_OUTLINE';
 
+  // Opaque inverted-hull outline. The previous transparent, depth-less overlay painted over the
+  // whole hull and showed up on the map as a flat blue blob.
   const outlineMat = new THREE.MeshBasicMaterial({
     color: outlineColorHex,
     side: THREE.BackSide,
-    depthWrite: false,
-    transparent: true,
-    opacity: 0.85,
+    depthWrite: true,
+    transparent: false,
   });
 
+  sourceRoot.updateMatrixWorld(true);
+  const rootInverse = new THREE.Matrix4().copy(sourceRoot.matrixWorld).invert();
   sourceRoot.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
     if (!mesh.isMesh || !mesh.visible || obj.name.includes('ContactAO') || obj.name.includes('LOD1')) {
       return;
     }
-    const clone = new THREE.Mesh(mesh.geometry, outlineMat);
-    clone.position.copy(mesh.position);
-    clone.quaternion.copy(mesh.quaternion);
-    clone.scale.copy(mesh.scale).multiplyScalar(thicknessScale);
+    if (!mesh.geometry?.attributes?.position) return;
+    // Grow the shell around the mesh's own bounding-box centre (not its pivot, which for GLB parts
+    // is often far off-centre) so the outline hugs the hull instead of sliding off to one side.
+    const geom = mesh.geometry;
+    if (!geom.boundingBox) geom.computeBoundingBox();
+    const centre = geom.boundingBox ? geom.boundingBox.getCenter(new THREE.Vector3()) : new THREE.Vector3();
+    const local = new THREE.Matrix4()
+      .makeTranslation(centre.x, centre.y, centre.z)
+      .multiply(new THREE.Matrix4().makeScale(thicknessScale, thicknessScale, thicknessScale))
+      .multiply(new THREE.Matrix4().makeTranslation(-centre.x, -centre.y, -centre.z));
+    const toRoot = new THREE.Matrix4().multiplyMatrices(rootInverse, mesh.matrixWorld).multiply(local);
+    const clone = new THREE.Mesh(geom, outlineMat);
+    clone.name = `${mesh.name || 'mesh'}_OUTLINE`;
+    clone.matrixAutoUpdate = false;
+    clone.matrix.copy(toRoot);
+    clone.renderOrder = -1;
     outlineGroup.add(clone);
   });
 
@@ -486,4 +501,105 @@ export function createOrthographicCadCamera(
   ortho.position.set(0, spanMeters * 1.4, spanMeters * 0.001);
   ortho.lookAt(0, 0, 0);
   return ortho;
+}
+
+// ---------------------------------------------------------------------------
+// MapLibre <-> Three.js (maplibre-three-plugin) map scene lighting.
+// The plugin's MapScene starts with an EMPTY lights group, so every PBR
+// (MeshStandardMaterial) hull from a GLB rendered pure black on the map.
+// The map scene is Z-up, so lights point down the -Z axis.
+// ---------------------------------------------------------------------------
+export function installMapSceneVesselLights(mapScene: {
+  lights?: THREE.Object3D;
+  addLight?: (l: THREE.Object3D) => unknown;
+  renderer?: THREE.WebGLRenderer;
+  _renderer?: THREE.WebGLRenderer;
+} | null): boolean {
+  if (!mapScene) return false;
+  const lightsGroup = mapScene.lights;
+  if (lightsGroup?.getObjectByName?.('CAELUS_MAP_VESSEL_LIGHTS')) return false;
+
+  const rig = new THREE.Group();
+  rig.name = 'CAELUS_MAP_VESSEL_LIGHTS';
+
+  const hemi = new THREE.HemisphereLight('#F8FAFC', '#475569', 1.35);
+  hemi.position.set(0, 0, 1); // sky = +Z (map up)
+  rig.add(hemi);
+
+  const sun = new THREE.DirectionalLight('#FFFDF8', 2.1);
+  sun.position.set(0.45, -0.6, 1);
+  sun.target.position.set(0, 0, 0);
+  rig.add(sun);
+  rig.add(sun.target);
+
+  const fill = new THREE.DirectionalLight('#CBD5E1', 0.7);
+  fill.position.set(-0.6, 0.5, 0.6);
+  fill.target.position.set(0, 0, 0);
+  rig.add(fill);
+  rig.add(fill.target);
+
+  if (typeof mapScene.addLight === 'function') {
+    mapScene.addLight(rig);
+  } else if (lightsGroup) {
+    lightsGroup.add(rig);
+  } else {
+    return false;
+  }
+
+  const renderer = mapScene.renderer ?? mapScene._renderer;
+  if (renderer) {
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+  }
+  return true;
+}
+
+/**
+ * Selection marker for a ship on the map: a flat elliptical band on the waterline (y = 0, Y-up)
+ * around the hull footprint. Replaces the inverted-hull outline on the map, which needs a
+ * watertight mesh: on open/hollow class hulls its back faces showed through as a blue blob.
+ */
+export function createWaterlineSelectionRing(
+  loaMeters: number,
+  beamMeters: number,
+  colorHex = '#0369A1'
+): THREE.Mesh {
+  const a = Math.max(8, loaMeters) * 0.62; // semi-major (along the hull, X)
+  const b = Math.max(4, beamMeters) * 1.35; // semi-minor (across the hull, Z)
+  const band = Math.max(1.2, Math.min(a, b) * 0.09);
+  const outer = new THREE.Shape();
+  outer.absellipse(0, 0, a, b, 0, Math.PI * 2, false, 0);
+  const hole = new THREE.Path();
+  hole.absellipse(0, 0, a - band, b - band, 0, Math.PI * 2, true, 0);
+  outer.holes.push(hole);
+  const geo = new THREE.ShapeGeometry(outer, 48);
+  geo.rotateX(-Math.PI / 2); // XY shape -> XZ waterline plane
+  const mat = new THREE.MeshBasicMaterial({
+    color: colorHex,
+    transparent: true,
+    opacity: 0.9,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const ring = new THREE.Mesh(geo, mat);
+  ring.name = 'CAELUS_WATERLINE_SELECTION_RING';
+  ring.position.y = 0.05;
+  ring.renderOrder = 2;
+  return ring;
+}
+
+/** Hollow class hulls (no deck) must render both faces or the inside reads as holes/black. */
+export function makeHullMaterialsDoubleSided(root: THREE.Object3D): void {
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+    for (const m of mats) {
+      if (m && (m as THREE.Material).side !== THREE.DoubleSide) {
+        (m as THREE.Material).side = THREE.DoubleSide;
+        (m as THREE.Material).needsUpdate = true;
+      }
+    }
+  });
 }

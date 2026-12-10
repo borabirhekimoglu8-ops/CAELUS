@@ -397,7 +397,19 @@ describe('CAELUS NEON — Final Integration & Zero-Fake Suite', () => {
     expect(glbRes.status).toBe(200);
     expect(glbRes.headers.get('content-type')).toContain('application/json');
 
-    const agRes = await agenciesGet(makeCfContext('https://app.caelusmaritime.dev/api/v1/agencies'));
+    // The agencies endpoint requires ?unlocode= or ?country= (400 otherwise); keep the registry calls hermetic.
+    const agFetch = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const target = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      const body = target.includes('overpass') ? { elements: [] } : { data: [] };
+      return new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+    const agRes = await agenciesGet(
+      makeCfContext('https://app.caelusmaritime.dev/api/v1/agencies?unlocode=TRIST')
+    );
+    agFetch.mockRestore();
     expect(agRes.status).toBe(200);
     expect(agRes.headers.get('content-type')).toContain('application/json');
 

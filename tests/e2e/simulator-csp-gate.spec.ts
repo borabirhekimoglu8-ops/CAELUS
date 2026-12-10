@@ -53,7 +53,7 @@ test.describe("CAELUS OS — Cloudflare _headers CSP, 3D Simulator Viewport & KT
 
     const launchBtn = page.getByTestId("launch-passage-btn");
     await expect(launchBtn).toBeEnabled();
-    await expect(launchBtn).toContainText(/3B (Sefer Sahnesini Aç|Harita ve Simülatöre Geç)|Open 3D/i);
+    await expect(launchBtn).toContainText(/3B (Sefer Sahnesini Aç|Harita ve Simülatöre Geç)|Open 3D|Launch 3D Map/i);
     await launchBtn.click();
 
     // 2. Verify `[data-testid="passage-map-canvas"]` boundingBox (> 800 x > 400) & visible WebGL `<canvas>`

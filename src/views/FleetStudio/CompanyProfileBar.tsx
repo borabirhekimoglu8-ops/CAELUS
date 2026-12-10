@@ -1,16 +1,18 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Building2,
   X,
   Search,
   Ship,
-  RefreshCw,
   Filter,
   Globe,
-  ArrowRight,
+  Upload,
+  Check,
 } from 'lucide-react';
 import type { CompanyProfile } from '../../contracts/fleetStudioIpc';
+import { VERIFIED_MARITIME_PORTS } from '../../data/portsRegistry';
+import { sha256HexSync } from '../../core/provenance';
 import { useI18n } from '../../i18n';
 
 interface LiveGleifCompanyItem {
@@ -27,17 +29,6 @@ interface LiveGleifCompanyItem {
   sourceUrl: string;
 }
 
-interface LiveFleetVesselItem {
-  imo: string;
-  mmsi: string;
-  name: string;
-  flag: string;
-  loaMeters: number | null;
-  beamMeters: number | null;
-  source: string;
-  sourceUrl: string;
-  imageUrl: string | null;
-}
 
 const QUICK_OPERATORS = [
   'İDO',
@@ -107,6 +98,9 @@ const MODAL_COPY: Record<
     refreshBtn: string;
     scanning: string;
     forge3dBtn: string;
+    photoChecking: string;
+    photoNone: string;
+    photoVerified: string;
     noCompanies: string;
     noVessels: string;
     pickCompanyHint: string;
@@ -143,8 +137,11 @@ const MODAL_COPY: Record<
     refreshBtn: 'YENİLE',
     scanning: 'TARANIYOR...',
     forge3dBtn: '3B ÜRET',
+    photoChecking: 'Fotoğraf aranıyor…',
+    photoNone: 'Doğrulanmış fotoğraf yok',
+    photoVerified: 'IMO ile doğrulandı',
     noCompanies: 'Bu filtrede resmi GLEIF şirketi bulunamadı.',
-    noVessels: 'Bu şirket için kamuya açık IMO filo kaydı bulunamadı.',
+    noVessels: "Filoyu siz kurarsınız: şirket profilini oluşturun, IMO numarasını girin; geminin resmi bilgileri eşleşir, fotoğrafı elle yüklersiniz.",
     pickCompanyHint: 'Orta tablodan bir denizcilik şirketine tıklayın. Gerçek logosu ve IMO gemileri burada listelenir.',
     closeBtn: 'KAPAT',
     resetFilters: 'SIFIRLA',
@@ -178,8 +175,11 @@ const MODAL_COPY: Record<
     refreshBtn: 'REFRESH',
     scanning: 'SCANNING...',
     forge3dBtn: 'FORGE 3D',
+    photoChecking: 'Finding photo…',
+    photoNone: 'No verified photo',
+    photoVerified: 'Verified by IMO',
     noCompanies: 'No matching official GLEIF companies found.',
-    noVessels: 'No public IMO fleet records found for this entity.',
+    noVessels: "You build the fleet yourself: create the company profile, enter an IMO number to match the official particulars, then upload the photo by hand.",
     pickCompanyHint: 'Select any shipping company from the center table to inspect its official logo and real IMO fleet.',
     closeBtn: 'CLOSE',
     resetFilters: 'RESET',
@@ -213,8 +213,11 @@ const MODAL_COPY: Record<
     refreshBtn: 'ΑΝΑΝΕΩΣΗ',
     scanning: 'ΣΑΡΩΣΗ...',
     forge3dBtn: '3D ΜΟΝΤΕΛΟ',
+    photoChecking: 'Αναζήτηση φωτογραφίας…',
+    photoNone: 'Χωρίς επαληθευμένη φωτογραφία',
+    photoVerified: 'Επαληθεύτηκε με IMO',
     noCompanies: 'Δεν βρέθηκαν εταιρείες.',
-    noVessels: 'Δεν βρέθηκαν πλοία IMO.',
+    noVessels: "Φτιάξτε τον στόλο μόνοι σας: δημιουργήστε προφίλ εταιρείας, εισάγετε IMO και ανεβάστε φωτογραφία.",
     pickCompanyHint: 'Επιλέξτε εταιρεία από τον κεντρικό πίνακα για να δείτε τον στόλο της.',
     closeBtn: 'ΚΛΕΙΣΙΜΟ',
     resetFilters: 'ΕΠΑΝΑΦΟΡΑ',
@@ -248,8 +251,11 @@ const MODAL_COPY: Record<
     refreshBtn: 'ACTUALISER',
     scanning: 'SCAN...',
     forge3dBtn: 'FORGER 3D',
+    photoChecking: 'Recherche photo…',
+    photoNone: 'Aucune photo vérifiée',
+    photoVerified: 'Vérifié par IMO',
     noCompanies: 'Aucune compagnie trouvée.',
-    noVessels: 'Aucun navire IMO trouvé.',
+    noVessels: "Constituez la flotte vous-même : créez le profil, saisissez un IMO, puis téléversez la photo.",
     pickCompanyHint: 'Cliquez sur une compagnie au centre pour afficher sa flotte réelle ici.',
     closeBtn: 'FERMER',
     resetFilters: 'RÉINITIALISER',
@@ -273,8 +279,6 @@ interface CompanyProfileBarProps {
     logoAssetSha256?: string | null;
     logoDataUrl?: string | null;
   }) => CompanyProfile;
-  onSelectLiveVesselImo?: (imo: string, vesselName: string) => void;
-  onCompanyLogoResolved?: (companyId: string, logoUrl: string) => void;
   onNotify?: (msg: string) => void;
 }
 
@@ -283,28 +287,31 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
   activeCompany,
   onSelectCompany,
   onCreateCompany,
-  onSelectLiveVesselImo,
-  onCompanyLogoResolved,
   onNotify,
 }) => {
-  const { tf, locale } = useI18n();
+  const { t, tf, locale } = useI18n();
   const pickerLocale: 'tr' | 'en' | 'el' | 'fr' =
     locale.startsWith('en') ? 'en' : locale.startsWith('el') ? 'el' : locale.startsWith('fr') ? 'fr' : 'tr';
   const copy = MODAL_COPY[pickerLocale];
 
   const [pickerOpen, setPickerOpen] = useState<boolean>(false);
+  const [manualOpen, setManualOpen] = useState<boolean>(companies.length === 0);
+  const [legalName, setLegalName] = useState<string>('');
+  const [shortCode, setShortCode] = useState<string>('');
+  const [homePortUnLocode, setHomePortUnLocode] = useState<string>(
+    VERIFIED_MARITIME_PORTS[0]?.unlocode ?? ''
+  );
+  const [brandColorHex, setBrandColorHex] = useState<string>('#1E3A5F');
+  const [accentColorHex, setAccentColorHex] = useState<string>('#0369A1');
+  const [logoDataUrl, setLogoDataUrl] = useState<string | null>(null);
+  const [logoSha, setLogoSha] = useState<string | null>(null);
+  const logoInputRef = useRef<HTMLInputElement | null>(null);
   const [gleifQuery, setGleifQuery] = useState<string>('');
   const [countryFilter, setCountryFilter] = useState<string>('ALL');
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [visibleCompaniesCount, setVisibleCompaniesCount] = useState<number>(150);
   const [gleifLoading, setGleifLoading] = useState<boolean>(false);
   const [gleifCompanies, setGleifCompanies] = useState<LiveGleifCompanyItem[]>([]);
-
-  const [fleetLoading, setFleetLoading] = useState<boolean>(false);
-  const [liveFleetVessels, setLiveFleetVessels] = useState<LiveFleetVesselItem[]>([]);
-  const [vesselQuery, setVesselQuery] = useState<string>('');
-  const [minLoaFilter, setMinLoaFilter] = useState<number>(0);
-  const [sourceFilter, setSourceFilter] = useState<'ALL' | 'WIKIDATA' | 'AIS'>('ALL');
 
   const fetchLiveCompanies = async (q: string, page = 1, append = false) => {
     if (typeof fetch !== 'function') return;
@@ -343,43 +350,9 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
     }
   };
 
-  const fetchLiveFleet = async (
-    companyName: string,
-    targetCompanyId?: string,
-    wikidataId?: string | null
-  ) => {
-    if (typeof fetch !== 'function' || !companyName.trim()) return;
-    setFleetLoading(true);
-    try {
-      const qidParam = wikidataId ? `&qid=${encodeURIComponent(wikidataId)}` : '';
-      const resp = await fetch(
-        `/api/v1/fleet/companies/vessels?company=${encodeURIComponent(companyName.trim())}${qidParam}`
-      );
-      if (resp.ok) {
-        const data = (await resp.json()) as {
-          vessels?: LiveFleetVesselItem[];
-          companyLogoUrl?: string | null;
-        };
-        if (Array.isArray(data.vessels)) {
-          setLiveFleetVessels(data.vessels);
-        }
-        const resolvedCid = targetCompanyId ?? activeCompany?.companyId;
-        if (data.companyLogoUrl && resolvedCid) {
-          onCompanyLogoResolved?.(resolvedCid, data.companyLogoUrl);
-        }
-      }
-    } catch {
-      // Offline safe fallback
-    } finally {
-      setFleetLoading(false);
-    }
-  };
 
   useEffect(() => {
     if (!pickerOpen) return;
-    if (gleifCompanies.length === 0) {
-      void fetchLiveCompanies(gleifQuery, 1, false);
-    }
     const onKeyDown = (ev: KeyboardEvent) => {
       if (ev.key === 'Escape') setPickerOpen(false);
     };
@@ -387,13 +360,6 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [pickerOpen]);
 
-  useEffect(() => {
-    if (activeCompany?.legalName) {
-      void fetchLiveFleet(activeCompany.legalName, activeCompany.companyId);
-    } else {
-      setLiveFleetVessels([]);
-    }
-  }, [activeCompany?.legalName]);
 
   const countryCounts = useMemo(() => {
     const map = new Map<string, number>();
@@ -410,24 +376,6 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
     });
   }, [gleifCompanies, countryFilter]);
 
-  const filteredVessels = useMemo(() => {
-    const q = vesselQuery.trim().toLowerCase();
-    return liveFleetVessels.filter((v) => {
-      if (q && !v.name.toLowerCase().includes(q) && !v.imo.includes(q) && !v.mmsi.includes(q)) {
-        return false;
-      }
-      if (minLoaFilter > 0 && (v.loaMeters ?? 0) < minLoaFilter) {
-        return false;
-      }
-      if (sourceFilter === 'WIKIDATA' && !v.source.toLowerCase().includes('wikidata')) {
-        return false;
-      }
-      if (sourceFilter === 'AIS' && !v.source.toLowerCase().includes('ais')) {
-        return false;
-      }
-      return true;
-    });
-  }, [liveFleetVessels, vesselQuery, minLoaFilter, sourceFilter]);
 
   const handleSelectGleifCompany = (item: LiveGleifCompanyItem) => {
     const existing = companies.find(
@@ -435,20 +383,51 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
     );
     if (existing) {
       onSelectCompany(existing.companyId);
-      void fetchLiveFleet(existing.legalName, existing.companyId, item.wikidataId);
       return;
     }
     const created = onCreateCompany({
       legalName: item.legalName,
       shortCode: item.shortCode,
-      brandColorHex: '#000000',
+      brandColorHex: '#262626',
       accentColorHex: '#FFFFFF',
       homePortUnLocode: item.homePortUnLocode,
       logoAssetSha256: null,
       logoDataUrl: null,
     });
     onNotify?.(tf('fleet-company-created-toast', { name: created.legalName }));
-    void fetchLiveFleet(created.legalName, created.companyId, item.wikidataId);
+  };
+
+  const handleLogoFile = async (file: File | null | undefined) => {
+    if (!file) return;
+    const buf = await file.arrayBuffer();
+    setLogoSha(sha256HexSync(new Uint8Array(buf)));
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setLogoDataUrl(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleManualSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (legalName.trim().length < 2) return;
+    const created = onCreateCompany({
+      legalName: legalName.trim(),
+      shortCode: shortCode.trim() || undefined,
+      brandColorHex,
+      accentColorHex,
+      homePortUnLocode,
+      logoAssetSha256: logoSha,
+      logoDataUrl,
+    });
+    setLegalName('');
+    setShortCode('');
+    setLogoDataUrl(null);
+    setLogoSha(null);
+    setManualOpen(false);
+    onNotify?.(tf('fleet-company-created-toast', { name: created.legalName }));
   };
 
   const modalNode =
@@ -477,7 +456,7 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
               style={{
                 width: 'min(1400px, 95vw)',
                 height: 'min(840px, 88vh)',
-                background: '#000000',
+                background: '#050505',
                 border: '1px solid #FFFFFF',
                 borderRadius: '0px',
                 display: 'flex',
@@ -491,7 +470,7 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
                 style={{
                   padding: '16px 20px',
                   borderBottom: '1px solid #262626',
-                  background: '#000000',
+                  background: '#050505',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
@@ -522,7 +501,7 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
                     letterSpacing: '0.1em',
                     borderRadius: '0px',
                     border: '1px solid #FFFFFF',
-                    background: '#000000',
+                    background: '#050505',
                     color: '#FFFFFF',
                     cursor: 'pointer',
                   }}
@@ -564,7 +543,7 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
                     padding: '0 12px',
                     borderRadius: '0px',
                     border: '1px solid #333333',
-                    background: '#000000',
+                    background: '#050505',
                     color: '#FFFFFF',
                     outline: 'none',
                   }}
@@ -583,7 +562,7 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
                     borderRadius: '0px',
                     border: '1px solid #FFFFFF',
                     background: '#FFFFFF',
-                    color: '#000000',
+                    color: '#0A0A0A',
                     cursor: 'pointer',
                   }}
                 >
@@ -605,7 +584,7 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
                       letterSpacing: '0.1em',
                       borderRadius: '0px',
                       border: '1px solid #404040',
-                      background: '#000000',
+                      background: '#050505',
                       color: '#D4D4D4',
                       cursor: 'pointer',
                     }}
@@ -628,7 +607,7 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
                 <aside
                   style={{
                     borderRight: '1px solid #262626',
-                    background: '#000000',
+                    background: '#050505',
                     padding: '14px',
                     overflowY: 'auto',
                     display: 'flex',
@@ -666,13 +645,13 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
                               fontWeight: active ? 700 : 500,
                               border: 'none',
                               background: active ? '#FFFFFF' : 'transparent',
-                              color: active ? '#000000' : '#A3A3A3',
+                              color: active ? '#0A0A0A' : '#A3A3A3',
                               cursor: 'pointer',
                               textAlign: 'left',
                             }}
                           >
                             <span>{code === 'ALL' ? copy.allCountries : code}</span>
-                            <span className="caelus-telemetry-num" style={{ fontSize: '10px', color: active ? '#000000' : '#525252' }}>
+                            <span className="caelus-telemetry-num" style={{ fontSize: '10px', color: active ? '#0A0A0A' : '#525252' }}>
                               {String(count)}
                             </span>
                           </button>
@@ -704,7 +683,7 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
                               fontWeight: active ? 700 : 500,
                               border: 'none',
                               background: active ? '#FFFFFF' : 'transparent',
-                              color: active ? '#000000' : '#D4D4D4',
+                              color: active ? '#0A0A0A' : '#D4D4D4',
                               cursor: 'pointer',
                               textAlign: 'left',
                             }}
@@ -725,7 +704,7 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
                     display: 'flex',
                     flexDirection: 'column',
                     minHeight: 0,
-                    background: '#000000',
+                    background: '#050505',
                   }}
                 >
                   <div
@@ -786,8 +765,8 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
                                 padding: '10px 16px',
                                 border: 'none',
                                 borderBottom: '1px solid #171717',
-                                background: isSelected ? '#FFFFFF' : '#000000',
-                                color: isSelected ? '#000000' : '#FFFFFF',
+                                background: isSelected ? '#FFFFFF' : '#050505',
+                                color: isSelected ? '#0A0A0A' : '#FFFFFF',
                                 cursor: 'pointer',
                                 textAlign: 'left',
                                 fontSize: '12px',
@@ -796,10 +775,10 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
                               <span style={{ fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                 {item.legalName}
                               </span>
-                              <span className="caelus-telemetry-num" style={{ fontSize: '11px', color: isSelected ? '#000000' : '#A3A3A3' }}>
+                              <span className="caelus-telemetry-num" style={{ fontSize: '11px', color: isSelected ? '#0A0A0A' : '#A3A3A3' }}>
                                 {item.country}
                               </span>
-                              <span className="caelus-telemetry-num" style={{ fontSize: '11px', color: isSelected ? '#000000' : '#D4D4D4' }}>
+                              <span className="caelus-telemetry-num" style={{ fontSize: '11px', color: isSelected ? '#0A0A0A' : '#D4D4D4' }}>
                                 {item.homePortUnLocode}
                               </span>
                               <span
@@ -807,7 +786,7 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
                                 style={{
                                   fontSize: '10.5px',
                                   fontWeight: item.fleetCount ? 700 : 400,
-                                  color: isSelected ? '#000000' : item.fleetCount ? '#10B981' : '#737373',
+                                  color: isSelected ? '#0A0A0A' : item.fleetCount ? '#10B981' : '#737373',
                                 }}
                               >
                                 {item.fleetCount ? `${item.fleetCount} ${copy.vesselsUnit}` : `${item.lei.slice(0, 10)}…`}
@@ -838,7 +817,7 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
                                 letterSpacing: '0.08em',
                                 borderRadius: '0px',
                                 border: '1px solid #FFFFFF',
-                                background: '#000000',
+                                background: '#050505',
                                 color: '#FFFFFF',
                                 cursor: 'pointer',
                               }}
@@ -902,196 +881,11 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
                         {copy.fleetHeading}
                       </span>
                     </div>
-                    {activeCompany && (
-                      <button
-                        type="button"
-                        disabled={fleetLoading}
-                        onClick={() => void fetchLiveFleet(activeCompany.legalName, activeCompany.companyId)}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '4px',
-                          padding: '4px 9px',
-                          fontSize: '10px',
-                          fontWeight: 700,
-                          letterSpacing: '0.08em',
-                          borderRadius: '0px',
-                          border: '1px solid #404040',
-                          background: '#000000',
-                          color: '#FFFFFF',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <RefreshCw size={10} />
-                        <span>{fleetLoading ? copy.scanning : copy.refreshBtn}</span>
-                      </button>
-                    )}
                   </div>
 
-                  {!activeCompany ? (
-                    <div style={{ padding: '28px 18px', fontSize: '12.5px', color: '#A3A3A3', lineHeight: 1.6 }}>
-                      {copy.pickCompanyHint}
-                    </div>
-                  ) : (
-                    <>
-                      {/* Selected Company Header + Fleet Filters */}
-                      <div
-                        style={{
-                          padding: '12px 16px',
-                          borderBottom: '1px solid #262626',
-                          background: '#000000',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '8px',
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                            {activeCompany.logoDataUrl && (
-                              <img
-                                src={activeCompany.logoDataUrl}
-                                alt={activeCompany.legalName}
-                                style={{
-                                  width: '28px',
-                                  height: '28px',
-                                  objectFit: 'contain',
-                                  background: '#FFFFFF',
-                                  padding: '2px',
-                                  border: '1px solid #262626',
-                                  flexShrink: 0,
-                                }}
-                              />
-                            )}
-                            <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#FFFFFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              {activeCompany.legalName}
-                            </span>
-                          </div>
-                          <span className="caelus-telemetry-num" style={{ fontSize: '10.5px', fontWeight: 700, color: '#10B981', flexShrink: 0 }}>
-                            {`${filteredVessels.length} ${copy.vesselsUnit}`}
-                          </span>
-                        </div>
-
-                        <input
-                          type="text"
-                          value={vesselQuery}
-                          onChange={(e) => setVesselQuery(e.target.value)}
-                          placeholder={copy.vesselFilterPlaceholder}
-                          style={{
-                            fontSize: '11.5px',
-                            height: '30px',
-                            padding: '0 10px',
-                            borderRadius: '0px',
-                            border: '1px solid #333333',
-                            background: '#050505',
-                            color: '#FFFFFF',
-                            outline: 'none',
-                          }}
-                        />
-
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
-                          <select
-                            aria-label={copy.allLengths}
-                            className="caelus-telemetry-num"
-                            value={String(minLoaFilter)}
-                            onChange={(e) => setMinLoaFilter(Number(e.target.value))}
-                            style={{
-                              fontSize: '11px',
-                              height: '28px',
-                              padding: '0 6px',
-                              borderRadius: '0px',
-                              border: '1px solid #333333',
-                              background: '#000000',
-                              color: '#FFFFFF',
-                            }}
-                          >
-                            <option value="0">{copy.allLengths}</option>
-                            <option value="50">{'50m+'}</option>
-                            <option value="120">{'120m+'}</option>
-                            <option value="200">{'200m+'}</option>
-                          </select>
-
-                          <select
-                            aria-label={copy.allSources}
-                            value={sourceFilter}
-                            onChange={(e) => setSourceFilter(e.target.value as 'ALL' | 'WIKIDATA' | 'AIS')}
-                            style={{
-                              fontSize: '11px',
-                              height: '28px',
-                              padding: '0 6px',
-                              borderRadius: '0px',
-                              border: '1px solid #333333',
-                              background: '#000000',
-                              color: '#FFFFFF',
-                            }}
-                          >
-                            <option value="ALL">{copy.allSources}</option>
-                            <option value="WIKIDATA">{copy.sourceWikidata}</option>
-                            <option value="AIS">{copy.sourceAis}</option>
-                          </select>
-                        </div>
-                      </div>
-
-                      {/* Real Fleet List */}
-                      <div style={{ flex: 1, overflowY: 'auto' }}>
-                        {filteredVessels.length > 0 ? (
-                          filteredVessels.slice(0, 60).map((v) => (
-                            <div
-                              key={v.imo}
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                gap: '10px',
-                                padding: '10px 16px',
-                                borderBottom: '1px solid #171717',
-                                background: '#050505',
-                              }}
-                            >
-                              <div style={{ minWidth: 0, flex: 1 }}>
-                                <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#FFFFFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                  {v.name}
-                                </div>
-                                <div className="caelus-telemetry-num" style={{ fontSize: '10.5px', color: '#A3A3A3', marginTop: '2px' }}>
-                                  {`IMO ${v.imo}${v.mmsi ? ` · MMSI ${v.mmsi}` : ''}${v.loaMeters ? ` · ${v.loaMeters}m` : ''}`}
-                                </div>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  onSelectLiveVesselImo?.(v.imo, v.name);
-                                  setPickerOpen(false);
-                                }}
-                                style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '5px',
-                                  padding: '6px 12px',
-                                  fontSize: '10.5px',
-                                  fontWeight: 800,
-                                  letterSpacing: '0.08em',
-                                  borderRadius: '0px',
-                                  border: '1px solid #FFFFFF',
-                                  background: '#FFFFFF',
-                                  color: '#000000',
-                                  cursor: 'pointer',
-                                  flexShrink: 0,
-                                }}
-                              >
-                                <span>{copy.forge3dBtn}</span>
-                                <ArrowRight size={11} />
-                              </button>
-                            </div>
-                          ))
-                        ) : (
-                          !fleetLoading && (
-                            <div style={{ padding: '20px 16px', fontSize: '12px', color: '#737373' }}>
-                              {copy.noVessels}
-                            </div>
-                          )
-                        )}
-                      </div>
-                    </>
-                  )}
+                  <div style={{ padding: '28px 18px', fontSize: '12.5px', color: '#A3A3A3', lineHeight: 1.6 }}>
+                    {copy.noVessels}
+                  </div>
                 </div>
               </div>
             </div>
@@ -1107,7 +901,7 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
         className="caelus-panel"
         style={{
           padding: '12px',
-          background: '#000000',
+          background: '#050505',
           border: '1px solid #262626',
           borderRadius: '0px',
           display: 'flex',
@@ -1212,13 +1006,210 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
             borderRadius: '0px',
             border: '1px solid #FFFFFF',
             background: '#FFFFFF',
-            color: '#000000',
+            color: '#0A0A0A',
             cursor: 'pointer',
           }}
         >
           <Globe size={13} />
           <span>{copy.openPickerBtn}</span>
         </button>
+        <button
+          type="button"
+          data-testid="fleet-company-new-btn"
+          aria-expanded={manualOpen}
+          onClick={() => setManualOpen((v) => !v)}
+          className="caelus-btn-ghost"
+          style={{ width: '100%', padding: '8px 12px', fontSize: '11px', borderRadius: '0px' }}
+        >
+          {tf('fleet-company-new-btn')}
+        </button>
+
+        {/* Optional Manual Company Creator (only shown when "+ Yeni Şirket" clicked) */}
+        {manualOpen && (
+          <form
+            onSubmit={handleManualSubmit}
+            data-testid="fleet-company-create-form"
+            style={{
+              paddingTop: '10px',
+              borderTop: '1px solid #262626',
+              display: 'grid',
+              gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)',
+              gap: '8px',
+            }}
+          >
+            <label style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+              <span className="caelus-label-xs">{tf('fleet-company-legal-name')}</span>
+              <input
+                type="text"
+                required
+                data-testid="company-legal-name-input"
+                className="caelus-input"
+                value={legalName}
+                onChange={(e) => setLegalName(e.target.value)}
+                placeholder={t('ui.sampleCompanyPh')}
+                style={{ fontSize: '12px', width: '100%', minWidth: 0, boxSizing: 'border-box', borderRadius: '0px' }}
+              />
+            </label>
+
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+              <span className="caelus-label-xs">{tf('fleet-company-short-code')}</span>
+              <input
+                type="text"
+                data-testid="company-short-code-input"
+                className="caelus-input caelus-telemetry-num"
+                maxLength={8}
+                value={shortCode}
+                onChange={(e) => setShortCode(e.target.value.toUpperCase())}
+                placeholder={t('ui.sampleShortCodePh')}
+                style={{ fontSize: '12px', width: '100%', minWidth: 0, boxSizing: 'border-box', borderRadius: '0px' }}
+              />
+            </label>
+
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+              <span className="caelus-label-xs">{tf('fleet-company-home-port')}</span>
+              <select
+                data-testid="company-home-port-select"
+                className="caelus-input caelus-telemetry-num"
+                value={homePortUnLocode}
+                onChange={(e) => setHomePortUnLocode(e.target.value)}
+                style={{ fontSize: '12px', height: '32px', padding: '0 8px', width: '100%', minWidth: 0, boxSizing: 'border-box', borderRadius: '0px' }}
+              >
+                {VERIFIED_MARITIME_PORTS.slice(0, 40).map((p) => (
+                  <option key={p.unlocode} value={p.unlocode}>
+                    {`${p.unlocode} — ${p.name}`}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+              <span className="caelus-label-xs">{tf('fleet-company-brand-color')}</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <input
+                  type="color"
+                  aria-label={tf('fleet-company-brand-color')}
+                  data-testid="company-brand-color-input"
+                  value={brandColorHex}
+                  onChange={(e) => setBrandColorHex(e.target.value.toUpperCase())}
+                  style={{
+                    width: '32px',
+                    flexShrink: 0,
+                    height: '30px',
+                    border: '1px solid #334155',
+                    borderRadius: '0px',
+                    background: '#0B1426',
+                    padding: '2px',
+                    cursor: 'pointer',
+                  }}
+                />
+                <input
+                  type="text"
+                  aria-label={tf('fleet-company-brand-color')}
+                  className="caelus-input caelus-telemetry-num"
+                  value={brandColorHex}
+                  onChange={(e) => setBrandColorHex(e.target.value.toUpperCase())}
+                  style={{ flex: 1, minWidth: 0, fontSize: '11.5px', height: '30px', borderRadius: '0px' }}
+                />
+              </div>
+            </label>
+
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+              <span className="caelus-label-xs">{tf('fleet-company-accent-color')}</span>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <input
+                  type="color"
+                  aria-label={tf('fleet-company-accent-color')}
+                  value={accentColorHex}
+                  onChange={(e) => setAccentColorHex(e.target.value.toUpperCase())}
+                  style={{
+                    width: '32px',
+                    flexShrink: 0,
+                    height: '30px',
+                    border: '1px solid #334155',
+                    borderRadius: '0px',
+                    background: '#0B1426',
+                    padding: '2px',
+                    cursor: 'pointer',
+                  }}
+                />
+                <input
+                  type="text"
+                  aria-label={tf('fleet-company-accent-color')}
+                  className="caelus-input caelus-telemetry-num"
+                  value={accentColorHex}
+                  onChange={(e) => setAccentColorHex(e.target.value.toUpperCase())}
+                  style={{ flex: 1, minWidth: 0, fontSize: '11.5px', height: '30px', borderRadius: '0px' }}
+                />
+              </div>
+            </label>
+
+            <div
+              style={{
+                gridColumn: '1 / -1',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '8px',
+                paddingTop: '4px',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <input
+                  ref={logoInputRef}
+                  type="file"
+                  data-testid="company-logo-file-input"
+                  accept="image/png,image/svg+xml,image/webp,image/jpeg"
+                  aria-label={tf('fleet-company-logo')}
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    void handleLogoFile(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+                <button
+                  type="button"
+                  className="caelus-btn-ghost"
+                  onClick={() => logoInputRef.current?.click()}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '5px',
+                    padding: '5px 9px',
+                    fontSize: '11px',
+                    borderRadius: '0px',
+                  }}
+                >
+                  <Upload size={12} />
+                  <span>{tf('fleet-company-logo-upload')}</span>
+                </button>
+                {logoSha && (
+                  <span className="caelus-telemetry-num" style={{ fontSize: '10px', color: '#94A3B8' }}>
+                    {`${t('ui.labelSha')} ${logoSha.slice(0, 10)}`}
+                  </span>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                data-testid="company-save-submit-btn"
+                className="caelus-btn-primary"
+                disabled={legalName.trim().length < 2}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  padding: '6px 12px',
+                  fontSize: '11.5px',
+                  borderRadius: '0px',
+                }}
+              >
+                <Check size={12} />
+                <span>{tf('fleet-company-save-btn')}</span>
+              </button>
+            </div>
+          </form>
+        )}
       </section>
       {modalNode}
     </>

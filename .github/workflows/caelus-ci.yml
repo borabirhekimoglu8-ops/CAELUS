@@ -40,7 +40,10 @@ jobs:
         run: |
           curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          if grep -rn '\bsorry\b' verification/lean4/CaelusMaritime/*.lean; then
+          # Strip block comments, line comments and string literals so only real `sorry` terms fail the gate
+          if perl -0777 -ne 'BEGIN{$f=0} (my $c=$_) =~ s{/-.*?-/}{}gs; $c =~ s{--[^\n]*}{}g; $c =~ s{"(?:[^"\\]|\\.)*"}{""}gs; if ($c =~ /\bsorry\b/) { print "$ARGV\n"; $f=1 } END{exit $f}' verification/lean4/CaelusMaritime/*.lean; then
+            :
+          else
             echo "::error::Forbidden Lean 4 sorry detected in CaelusMaritime"
             exit 1
           fi
@@ -92,7 +95,8 @@ jobs:
             --exclude caelus_verification \
             --exclude caelus_plugin_collector \
             --exclude caelus_plugin_ingest \
-            --exclude caelus_plugin_glb_forge 2>&1 | tee /tmp/cargo-test.log || {
+            --exclude caelus_plugin_glb_forge \
+            -- --test-threads=1 2>&1 | tee /tmp/cargo-test.log || {
             { grep -iE "error|failed|panicked|signal|caused by|cannot|undefined" /tmp/cargo-test.log | tail -n 15; echo "--- TAIL ---"; tail -n 25 /tmp/cargo-test.log; } | while IFS= read -r line; do
               [ -n "$line" ] && echo "::error::$line"
             done
@@ -106,7 +110,7 @@ jobs:
 
       - name: Build Release caelus_daemon & Generate Ed25519 + ML-KEM-768 Signed CycloneDX 1.5 SBOM
         run: |
-          CAELUS_REQUIRE_NATIVE_SPARK=1 cargo build --release -p caelus_daemon -p caelus_vault --bin caelus_sbom_signer
+          CAELUS_REQUIRE_NATIVE_SPARK=1 cargo build --release -p caelus_daemon -p caelus_vault --bin caelus_daemon --bin caelus_sbom_signer
           node scripts/generate-sbom.mjs
           DUCKDB_LIB_FILE="$(find target/duckdb-download -name 'libduckdb.so' -print -quit 2>/dev/null || true)"
           if [ -n "$DUCKDB_LIB_FILE" ]; then
@@ -240,7 +244,30 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
+      - name: Start Live caelus_daemon (127.0.0.1:8787) for Live-Daemon Playwright E2E
+        run: |
+          DAEMON_DATA="$RUNNER_TEMP/caelus-e2e-data"
+          mkdir -p "$DAEMON_DATA/inbox"
+          CAELUS_DATA_DIR="$DAEMON_DATA" CAELUS_INBOX_DIR="$DAEMON_DATA/inbox" CAELUS_DB_PATH="$DAEMON_DATA/world.db" \
+            setsid nohup ./target/release/caelus_daemon > /tmp/caelus-daemon.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8787/api/v1/core/v7/status > /dev/null 2>&1; then
+              echo "[CI] caelus_daemon ready on 127.0.0.1:8787 after ${i}s"
+              if [ -s "$DAEMON_DATA/daemon_session.token" ]; then
+                echo "CAELUS_SESSION_TOKEN=$(tr -d '\r\n' < "$DAEMON_DATA/daemon_session.token")" >> "$GITHUB_ENV"
+              fi
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::caelus_daemon did not become ready on 127.0.0.1:8787"
+          tail -n 40 /tmp/caelus-daemon.log || true
+          exit 1
+
       - name: Mandatory Full Playwright E2E Gate (CSP, Zero-Fake, 1280x720 & 390x844, WebGL=1, Site Deep-Links & Axe Contrast)
+        env:
+          CAELUS_E2E_URL: http://127.0.0.1:4173
+          CAELUS_REQUIRE_LIVE_CARBON: "1"
         run: |
           set -o pipefail
           npx playwright test 2>&1 | tee /tmp/playwright.log || {
@@ -249,6 +276,19 @@ jobs:
             done
             exit 1
           }
+
+      - name: Live Daemon Diagnostics (only when E2E failed)
+        if: failure()
+        run: |
+          AUTH=()
+          [ -n "${CAELUS_SESSION_TOKEN:-}" ] && AUTH=(-H "Authorization: Bearer ${CAELUS_SESSION_TOKEN}")
+          for ep in /api/v1/invariants /api/v1/vault/crypto-status /api/v1/security/sbom /api/v1/core/agents; do
+            echo "::group::GET $ep"
+            curl -sS -o /tmp/ep.body -w "HTTP %{http_code}\n" "${AUTH[@]}" "http://127.0.0.1:8787$ep" || true
+            head -c 1500 /tmp/ep.body || true; echo
+            echo "::endgroup::"
+          done
+          echo "::group::caelus_daemon log tail"; tail -n 60 /tmp/caelus-daemon.log || true; echo "::endgroup::"
 
       - name: Upload Production App Bundle Artifact (dist/)
         uses: actions/upload-artifact@v4
@@ -292,6 +332,7 @@ jobs:
           sparse-checkout: |
             deploy/cloudflare
             functions
+            scripts/cf-workers-build.mjs
 
       - name: Download Landing Site Artifact (site/)
         if: steps.cf_creds.outputs.enabled == 'true'

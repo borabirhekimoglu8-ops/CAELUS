@@ -1,9 +1,10 @@
 import { fetchAssetFromContext, jsonResponse, type PagesContext } from '../_shared';
 
 const GEO_ASSET_MAP: Record<string, string> = {
-  land: '/geo/ne_110m_land.geojson',
+  land: '/geo/ne_50m_land.geojson',
   coastline: '/geo/ne_50m_coastline.geojson',
   'ne_110m_land.geojson': '/geo/ne_110m_land.geojson',
+  'ne_50m_land.geojson': '/geo/ne_50m_land.geojson',
   'ne_50m_coastline.geojson': '/geo/ne_50m_coastline.geojson',
 };
 
