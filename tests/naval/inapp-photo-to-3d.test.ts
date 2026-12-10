@@ -105,6 +105,36 @@ describe('in-app photo → 3D engine', () => {
     expect(mastX(mc.positions)).toBeGreaterThan(0);
   });
 
+  it("textures the far side from a photo of the ship's other side", () => {
+    const side = drawShip(false);
+    const other = drawShip(true); // the other side: bow on the left
+    const m = reconstructVesselFromProfile({ ...side, loaMeters: 200, beamMeters: 30, draftMeters: 8, otherSide: other });
+    expect(m.stats.otherSideUsed).toBe(true);
+    const half = m.positions.length / 3 / 2;
+    // the atlas holds both photos; far-side UVs land in the lower half
+    let farInLower = 0;
+    for (let k = half; k < half * 2; k++) if (m.uvs[k * 2 + 1] >= 0.5) farInLower++;
+    expect(farInLower / half).toBeGreaterThan(0.95);
+    // a far-side vertex samples the same ship point: compare colours of mast-top front vs back
+    const tex = m.texture;
+    const colourAt = (u: number, v: number) => {
+      const x = Math.min(tex.width - 1, Math.floor(u * tex.width));
+      const y = Math.min(tex.height - 1, Math.floor(v * tex.height));
+      const o = (y * tex.width + x) * 4;
+      return [tex.rgba[o], tex.rgba[o + 1], tex.rgba[o + 2]];
+    };
+    let checked = 0;
+    for (let k = 0; k < half; k += 97) {
+      const y = m.positions[k * 3 + 1];
+      if (y < 1 || y > 60) continue;
+      const a = colourAt(m.uvs[k * 2], m.uvs[k * 2 + 1]);
+      const b = colourAt(m.uvs[(k + half) * 2], m.uvs[(k + half) * 2 + 1]);
+      expect(Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) + Math.abs(a[2] - b[2])).toBeLessThan(120);
+      checked++;
+    }
+    expect(checked).toBeGreaterThan(20);
+  });
+
   it('refuses a photo with no vessel in it', () => {
     const { image } = drawShip();
     expect(() =>

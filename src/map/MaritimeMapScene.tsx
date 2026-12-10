@@ -1,3 +1,4 @@
+import type { Object3D as ThreeObject3D } from 'three';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
@@ -2472,7 +2473,16 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       // Holder rotates/heaves about the waterline centre (roll/pitch/yaw never swing the hull off its position)
       const hullHolder = new THREE.Group();
       hullHolder.name = 'CAELUS_HULL_CENTER_HOLDER';
-      hullHolder.userData = { caelusBaseWaterlineY: 0, caelusLruManaged: isLruManagedInstance };
+      // A digital twin carries its radar scanner as its own node: the map turns it (see the radar loop).
+      let twinRadar: ThreeObject3D | null = null;
+      glbInstance.traverse((obj: ThreeObject3D) => {
+        if (!twinRadar && obj.name === 'TWIN_RADAR_SCANNER') twinRadar = obj;
+      });
+      hullHolder.userData = {
+        caelusBaseWaterlineY: 0,
+        caelusLruManaged: isLruManagedInstance,
+        caelusTwinRadar: twinRadar,
+      };
       hullHolder.add(glbInstance);
       parsedGlbTemplateRef.current = hullHolder;
 
@@ -2589,6 +2599,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           loaMeters: subj.loa,
           beamMeters: subj.beam,
           draftMeters: subj.draft,
+          vesselType: subj.vesselLike?.hullType ?? null,
         }).then((forged) => {
           if (!forged) {
             reportModelIssue({
@@ -2721,6 +2732,31 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     // Re-validate VesselState4D IPC frame & refresh leader-line labels on vessel selection / 4D scrub
     recomputeScreenLabelsRef.current?.();
   }, [voyageProgress, modelSubject?.key, liveAisVessels, orbitLock, blueprintCadMode, activeLodTier, wave2Layers.convoyTactical]);
+
+  // Digital twin radar: while the selected ship's twin is close enough to see (zoom >= 13), turn its
+  // scanner at 24 rpm, redrawing at most 15 times a second. Nothing runs for other models or when the
+  // user asked the system for reduced motion.
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof requestAnimationFrame !== 'function') return;
+    const reduced =
+      typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) return;
+    let raf = 0;
+    let last = 0;
+    const tick = (nowMs: number) => {
+      raf = requestAnimationFrame(tick);
+      if (nowMs - last < 66) return;
+      const radar = parsedGlbTemplateRef.current?.userData?.caelusTwinRadar as ThreeObject3D | null | undefined;
+      const map = mapRef.current;
+      if (!radar || !map || (typeof document !== 'undefined' && document.hidden)) return;
+      if (!parsedGlbTemplateRef.current?.visible || (map.getZoom?.() ?? 0) < 13) return;
+      last = nowMs;
+      radar.rotation.y = ((nowMs / 1000) * 2 * Math.PI) / 2.5;
+      map.triggerRepaint();
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
 
   // Synchronize all native MapLibre GeoJSON sources & On-Demand Wind/Wave Particles
   useEffect(() => {

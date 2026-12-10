@@ -5,6 +5,7 @@
 import { del, get, set } from 'idb-keyval';
 
 const key = (imo: string) => `caelus:vessel-photo:${imo}`;
+const otherKey = (imo: string) => `caelus:vessel-photo-other-side:${imo}`;
 
 export interface StoredVesselPhoto {
   imo: string;
@@ -35,4 +36,24 @@ export async function loadVesselPhoto(imo: string): Promise<StoredVesselPhoto | 
 
 export async function removeVesselPhoto(imo: string): Promise<void> {
   await del(key(imo));
+}
+
+/** Optional photo of the ship's other side (textures the far side of the 3D model). */
+export async function saveVesselOtherSidePhoto(imo: string, file: Blob, name = `imo_${imo}_other.jpg`): Promise<void> {
+  const rec: StoredVesselPhoto = {
+    imo,
+    blob: file,
+    name,
+    mime: file.type || 'image/jpeg',
+    savedAtUtc: new Date().toISOString(),
+  };
+  await set(otherKey(imo), rec);
+}
+
+export async function loadVesselOtherSidePhoto(imo: string): Promise<StoredVesselPhoto | null> {
+  try {
+    return ((await get(otherKey(imo))) as StoredVesselPhoto | undefined) ?? null;
+  } catch {
+    return null;
+  }
 }

@@ -65,6 +65,10 @@ export function writeTexturedMeshGlb(input: TexturedMeshGlbInput): Uint8Array<Ar
           metallicFactor: 0.05,
           roughnessFactor: 0.68,
         },
+        // The photo already carries daylight: a little self-illumination keeps it reading like the photo
+        // under dim scene lighting (night map, studio harbour) instead of turning grey.
+        emissiveTexture: { index: 0 },
+        emissiveFactor: [0.26, 0.26, 0.26],
         doubleSided: true,
       },
     ],
