@@ -6,6 +6,7 @@ import type {
   RequirementStatus,
   ShipCategory,
 } from '../../domain/portEntry/requirementsEngine';
+import { CertificateTracker } from './CertificateTracker';
 import { PortAgentList, type PortAgentRow } from './PortAgentList';
 
 /**
@@ -443,6 +444,8 @@ export function PortEntryPanel(props: { imo: string; defaultUnlocode: string | n
           {data.notes.map((n) => (
             <p key={n.en} style={{ margin: 0, fontSize: 12, color: '#F5D58A' }}>{n[lang]}</p>
           ))}
+
+          <CertificateTracker imo={imo} requirements={data.requirements} lang={lang} />
 
           {GROUP_ORDER.map((grp) => {
             const rows = visible.filter((r) => r.group === grp);
