@@ -479,7 +479,11 @@ export async function handleEdgeImoHarvestAndForge(
       title: v.title,
       directUrl: v.directUrl,
       proxiedUrl: buildPhotoProxyUrl(v.directUrl),
-      sourceRegistry: v.evidence.includes('wikidata_p18') ? 'WikidataSPARQL_P18' : 'WikimediaCommonsAPI',
+      sourceRegistry: v.evidence.includes('wikidata_p18')
+        ? 'WikidataSPARQL_P18'
+        : v.sourceRegistry.startsWith('Openverse')
+          ? v.sourceRegistry
+          : 'WikimediaCommonsAPI',
       width: v.width,
       height: v.height,
       qualityScore: v.matchScore,
@@ -496,7 +500,7 @@ export async function handleEdgeImoHarvestAndForge(
   }
   diagnostics.push({
     sourceId: 'vessel-photo-agent',
-    sourceName: 'CAELUS Vessel Photo Agent (Wikidata + Wikimedia Commons, identity-verified)',
+    sourceName: 'CAELUS Vessel Photo Agent (Wikidata + Wikimedia Commons + Openverse, identity-verified)',
     status: agentReport ? (agentCount > 0 ? 'MATCHED' : 'NO_VERIFIED_PHOTO') : 'AGENT_ERROR',
     matched: agentCount > 0,
     recordsFound: agentCount,
@@ -763,6 +767,7 @@ function summarizeAgentReport(report: VesselPhotoAgentReport | null) {
     verified_count: report.verified.length,
     rejected_count: report.rejected.length,
     vision_checked: report.visionChecked,
+    notices: report.notices,
     steps: report.steps,
     rejected: report.rejected.slice(0, 20),
   };

@@ -25,6 +25,8 @@ export const ALLOWED_VESSEL_PHOTO_HOSTS: ReadonlySet<string> = new Set([
   'static.vesselfinder.net',
   'images.shipspotting.com',
   'www.shipspotting.com',
+  // Flickr static CDN: open-licence photos found through the Openverse API by the Vessel Photo Agent
+  'live.staticflickr.com',
 ]);
 
 const MAX_PHOTO_BYTES = 12 * 1024 * 1024;
