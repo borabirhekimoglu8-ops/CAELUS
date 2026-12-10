@@ -253,6 +253,9 @@ jobs:
           for i in $(seq 1 60); do
             if curl -fsS http://127.0.0.1:8787/api/v1/core/v7/status > /dev/null 2>&1; then
               echo "[CI] caelus_daemon ready on 127.0.0.1:8787 after ${i}s"
+              if [ -s "$DAEMON_DATA/daemon_session.token" ]; then
+                echo "CAELUS_SESSION_TOKEN=$(tr -d '\r\n' < "$DAEMON_DATA/daemon_session.token")" >> "$GITHUB_ENV"
+              fi
               exit 0
             fi
             sleep 1
@@ -264,6 +267,7 @@ jobs:
       - name: Mandatory Full Playwright E2E Gate (CSP, Zero-Fake, 1280x720 & 390x844, WebGL=1, Site Deep-Links & Axe Contrast)
         env:
           CAELUS_E2E_URL: http://127.0.0.1:4173
+          CAELUS_REQUIRE_LIVE_CARBON: "1"
         run: |
           set -o pipefail
           npx playwright test 2>&1 | tee /tmp/playwright.log || {
@@ -272,6 +276,19 @@ jobs:
             done
             exit 1
           }
+
+      - name: Live Daemon Diagnostics (only when E2E failed)
+        if: failure()
+        run: |
+          AUTH=()
+          [ -n "${CAELUS_SESSION_TOKEN:-}" ] && AUTH=(-H "Authorization: Bearer ${CAELUS_SESSION_TOKEN}")
+          for ep in /api/v1/invariants /api/v1/vault/crypto-status /api/v1/security/sbom /api/v1/core/agents; do
+            echo "::group::GET $ep"
+            curl -sS -o /tmp/ep.body -w "HTTP %{http_code}\n" "${AUTH[@]}" "http://127.0.0.1:8787$ep" || true
+            head -c 1500 /tmp/ep.body || true; echo
+            echo "::endgroup::"
+          done
+          echo "::group::caelus_daemon log tail"; tail -n 60 /tmp/caelus-daemon.log || true; echo "::endgroup::"
 
       - name: Upload Production App Bundle Artifact (dist/)
         uses: actions/upload-artifact@v4
