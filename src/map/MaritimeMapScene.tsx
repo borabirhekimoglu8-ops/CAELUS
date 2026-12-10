@@ -8,7 +8,8 @@ import { webglBudgetGuard } from '../webgl/webglBudgetGuard';
 import { attachWebGLContextLossGuard } from '../core/webgl/ContextLossGuard';
 import { gpuBudgetGuard } from '../core/webgl/GpuBudgetGuard';
 import { singleWebGLContext } from '../core/webgl/SingleWebGLContext';
-import { loadImoVesselGlbFromVault } from '../three/glbVault';
+import { loadImoVesselGlbWithSource, type VesselGlbSource } from '../three/glbVault';
+import { forgePhotoMatchedVesselGlb } from '../three/photoMatchedVesselGlb';
 import { computeVesselRtcScale, moveRtcGroupTo } from './vesselModelPlacement';
 import { isStaticProductionHost, markStaticHtmlHostDetected } from '../lib/safeJsonFetch';
 import {
@@ -33,7 +34,9 @@ import {
 } from '../three/neonGlbManager';
 import {
   computePhysicalSolarAngle,
-  createSilhouetteOutlineOverlay,
+  createWaterlineSelectionRing,
+  installMapSceneVesselLights,
+  makeHullMaterialsDoubleSided,
 } from '../three/vesselMotionAndLights';
 import {
   classifyFreshnessState,
@@ -385,7 +388,8 @@ function getCachedBaseGeo(): Promise<{
 }> {
   if (!cachedBaseGeoPromise) {
     cachedBaseGeoPromise = Promise.all([
-      fetchGeoJsonOrFallback('/api/geo/land', '/geo/ne_110m_land.geojson'),
+      // 50m land matches the 50m coastline: the coarse 110m land drew dark wedges over open sea
+      fetchGeoJsonOrFallback('/api/geo/land', '/geo/ne_50m_land.geojson'),
       fetchGeoJsonOrFallback('/api/geo/coastline', '/geo/ne_50m_coastline.geojson'),
     ]).then(([land, coastline]) => ({
       land: getOrBuildStaticLayer('base-land-geo', () => land),
@@ -1072,6 +1076,8 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   const [activeLodTier, setActiveLodTier] = useState<VesselLodTier>(2);
   const [semanticTier, setSemanticTier] = useState<string>('PORT_AUTHORITY');
   const [styleReadyVersion, setStyleReadyVersion] = useState<number>(0);
+  // Bumped when a photo-matched GLB has been forged & vaulted for the selected ship, to redraw it
+  const [photoGlbVersion, setPhotoGlbVersion] = useState<number>(0);
   const [localGlobeOverride, setLocalGlobeOverride] = useState<boolean | null>(null);
   const effectiveGlobeMode = localGlobeOverride ?? globeMode;
   const [baseLayerMode, setBaseLayerMode] = useState<MapBaseLayerMode>('vector_pmtiles');
@@ -1217,6 +1223,11 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     });
 
     mapRef.current = map;
+    if (import.meta.env.DEV && typeof window !== 'undefined') {
+      // Dev-only handles for visual verification scripts (Playwright): never shipped in production builds
+      (window as any).__caelusMap = map;
+      (window as any).__caelusMapSceneRef = mapSceneRef;
+    }
 
     const onMapResize = () => {
       mapSceneRef.current?._renderer?.setPixelRatio?.(clampDpr());
@@ -1611,7 +1622,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             );
           }
         } catch {
-          // optional vector archive — GeoJSON ne_110m_land & ne_50m_coastline fallback remains active
+          // optional vector archive — GeoJSON ne_50m_land & ne_50m_coastline fallback remains active
         }
       });
 
@@ -2296,11 +2307,16 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       });
     };
 
+    let loadedSource: VesselGlbSource | null = null;
     const loadSubjectBytes = async (): Promise<Uint8Array | null> => {
       if (subj.imo) {
         try {
-          const b = await loadImoVesselGlbFromVault(subj.imo, subj.vesselLike);
-          if (b && b.byteLength > 28) return b;
+          const res = await loadImoVesselGlbWithSource(subj.imo, subj.vesselLike);
+          const b = res?.bytes ?? null;
+          if (b && b.byteLength > 28) {
+            loadedSource = res?.source ?? null;
+            return b;
+          }
           reportModelIssue({
             stage: 'render',
             severity: 'info',
@@ -2338,6 +2354,8 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             preserveDrawingBuffer: false,
           });
           mapSceneRef.current?._renderer?.setPixelRatio?.(clampDpr());
+          // The plugin's scene has no lights: without these every PBR hull renders black
+          installMapSceneVesselLights(mapSceneRef.current);
         } catch (err) {
           mapSceneRef.current = null;
           reportModelIssue({
@@ -2447,8 +2465,10 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           }
         });
       }
-      // Item 53: Crisp #0369A1 silhouette outline on selected 3D .GLB vessel
-      glbInstance.add(createSilhouetteOutlineOverlay(glbInstance, '#0369A1', 1.018));
+      // Item 53: #0369A1 selection marker on the selected 3D .GLB vessel. On the map it is a waterline
+      // ring (added below): the inverted-hull outline needs a watertight mesh and showed through
+      // hollow class hulls as a solid blue blob. Fleet Studio 360 keeps the inverted-hull outline.
+      makeHullMaterialsDoubleSided(glbInstance);
       // Holder rotates/heaves about the waterline centre (roll/pitch/yaw never swing the hull off its position)
       const hullHolder = new THREE.Group();
       hullHolder.name = 'CAELUS_HULL_CENTER_HOLDER';
@@ -2514,6 +2534,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         uprightPivot.name = 'CAELUS_ZUP_UPRIGHT_PIVOT';
         uprightPivot.rotation.x = Math.PI / 2;
         uprightPivot.add(hullHolder);
+        uprightPivot.add(createWaterlineSelectionRing(subj.loa, subj.beam, '#0369A1'));
         rtcGroup.add(uprightPivot);
         mapSceneRef.current.addObject(rtcGroup);
         shipGroupRef.current = [rtcGroup];
@@ -2556,6 +2577,33 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         internalRenderer
       );
       mapRef.current?.triggerRepaint();
+
+      // Every selected ship with an IMO gets its OWN photo-matched hull: when only the shared
+      // hull-class model (or a local synthesis) was available, forge one from the ship's real photo
+      // in the background, seal it into the IMO vault and redraw with it.
+      if (subjImoDigits && subjImoDigits.length === 7 && loadedSource !== 'imo_vault') {
+        void forgePhotoMatchedVesselGlb({
+          imo: subjImoDigits,
+          vesselName: subj.name,
+          photoUrl: subj.vesselLike?.photoUrl ?? null,
+          loaMeters: subj.loa,
+          draftMeters: subj.draft,
+        }).then((forged) => {
+          if (!forged) {
+            reportModelIssue({
+              stage: 'render',
+              severity: 'info',
+              imo: subjImoDigits,
+              subjectKey: subj.key,
+              message: 'no photo-matched model yet (no photo or image-to-3D engine), keeping the hull-class model',
+            });
+            return;
+          }
+          if (active && modelSubjectRef.current?.key === subj.key) {
+            setPhotoGlbVersion((v) => v + 1);
+          }
+        });
+      }
     }).catch((err) => {
       // Any unexpected failure while building/placing the hull used to vanish as an unhandled rejection
       reportModelIssue({
@@ -2574,7 +2622,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       detachZoomListener?.();
       cleanupGroups();
     };
-  }, [modelSubject?.key, wave2Layers.convoyTactical, globeMode, styleReadyVersion]);
+  }, [modelSubject?.key, wave2Layers.convoyTactical, globeMode, styleReadyVersion, photoGlbVersion]);
 
   // Zero-Allocation 4D SLERP Position & Heading Update + 4D Physical Solar Angle + Orbit-Lock Camera (Items 6, 7, 44, 49)
   useEffect(() => {

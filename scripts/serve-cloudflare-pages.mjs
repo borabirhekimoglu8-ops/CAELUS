@@ -406,9 +406,10 @@ async function handleApiRoute(req, res, reqUrl, distDir) {
   if (pathname.startsWith('/api/geo/')) {
     const name = pathname.slice('/api/geo/'.length).toLowerCase();
     const map = {
-      land: 'ne_110m_land.geojson',
+      land: 'ne_50m_land.geojson',
       coastline: 'ne_50m_coastline.geojson',
       'ne_110m_land.geojson': 'ne_110m_land.geojson',
+      'ne_50m_land.geojson': 'ne_50m_land.geojson',
       'ne_50m_coastline.geojson': 'ne_50m_coastline.geojson',
     };
     const file = map[name];

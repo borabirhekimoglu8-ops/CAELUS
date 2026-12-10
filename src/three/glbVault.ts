@@ -80,7 +80,8 @@ async function writeToOpfs(imo: string, bytes: Uint8Array): Promise<boolean> {
 export async function normalizeShipGlbWaterlineAndLoa(
   rawGlb: Uint8Array,
   targetLoaMeters: number,
-  draftMeters = 2.05
+  draftMeters = 2.05,
+  options: { alignLengthToX?: boolean } = {}
 ): Promise<NormalizedGlbOutput> {
   const io = await createConfiguredWebIO();
   const doc = await io.readBinary(rawGlb);
@@ -148,6 +149,9 @@ export async function normalizeShipGlbWaterlineAndLoa(
   const scale = targetLoaMeters / horizontalMax;
   const centerX = (minX + maxX) * 0.5;
   const centerZ = (minZ + maxZ) * 0.5;
+  // Photo->3D meshes (e.g. TRELLIS) may come out with the hull length along Z. The map and studio
+  // expect the length along +X, so rotate 90 deg about Y (x' = z, z' = -x) when asked to.
+  const swapXZ = options.alignLengthToX === true && spanZ > spanX;
 
   // Omurga tabanını -draftMeters'e indirerek y = 0.00 m düzlemini tam su hattı yap
   const clampedDraft = Math.min(draftMeters, spanY * scale * 0.48);
@@ -163,12 +167,33 @@ export async function normalizeShipGlbWaterlineAndLoa(
       const v: [number, number, number] = [0, 0, 0];
       for (let i = 0; i < count; i++) {
         pos.getElement(i, v);
-        const nx = (v[0] - centerX) * scale;
+        const cx = (v[0] - centerX) * scale;
         const ny = (v[1] - minY) * scale - clampedDraft;
-        const nz = (v[2] - centerZ) * scale;
+        const cz = (v[2] - centerZ) * scale;
+        const nx = swapXZ ? cz : cx;
+        const nz = swapXZ ? -cx : cz;
         if (ny < postMinY) postMinY = ny;
         if (ny > postMaxY) postMaxY = ny;
         pos.setElement(i, [nx, ny, nz]);
+      }
+    }
+  }
+
+  if (swapXZ) {
+    for (const mesh of root.listMeshes()) {
+      for (const prim of mesh.listPrimitives()) {
+        for (const semantic of ['NORMAL', 'TANGENT']) {
+          const attr = prim.getAttribute(semantic);
+          if (!attr) continue;
+          const el = new Array(attr.getElementSize()).fill(0) as number[];
+          for (let i = 0; i < attr.getCount(); i++) {
+            attr.getElement(i, el);
+            const x = el[0];
+            el[0] = el[2];
+            el[2] = -x;
+            attr.setElement(i, el);
+          }
+        }
       }
     }
   }
@@ -190,7 +215,13 @@ export async function normalizeShipGlbWaterlineAndLoa(
   };
 }
 
+/** Session copy of every GLB sealed this session, so a model is reused even when OPFS/IndexedDB are unavailable. */
+const sessionSealedGlbs = new Map<string, Uint8Array>();
+const SESSION_SEALED_MAX = 24;
+
 async function readImoVaultCaches(cleanImo: string): Promise<Uint8Array | null> {
+  const sessionBytes = sessionSealedGlbs.get(cleanImo);
+  if (sessionBytes && sessionBytes.byteLength > 0) return sessionBytes;
   try {
     const { fleetVaultStore } = await import('../data/fleetVaultStore');
     const memVaultBytes = fleetVaultStore.getCachedGlbBytes(cleanImo);
@@ -267,10 +298,25 @@ async function readImoVaultCaches(cleanImo: string): Promise<Uint8Array | null> 
   return null;
 }
 
+/** Where a vessel GLB came from: its own sealed per-IMO model, the shared hull-class model, or local synthesis. */
+export type VesselGlbSource = 'imo_vault' | 'hull_class' | 'synthesized';
+
 export async function loadImoVesselGlbFromVault(
   imo: string,
   fallbackVessel?: import('../data/imoVesselsRegistry').VerifiedImoVessel | null
 ): Promise<Uint8Array | null> {
+  const res = await loadImoVesselGlbWithSource(imo, fallbackVessel);
+  return res?.bytes ?? null;
+}
+
+/**
+ * Same lookup as {@link loadImoVesselGlbFromVault}, but also says where the bytes came from, so the
+ * map can upgrade a shared hull-class model to a photo-matched per-IMO model in the background.
+ */
+export async function loadImoVesselGlbWithSource(
+  imo: string,
+  fallbackVessel?: import('../data/imoVesselsRegistry').VerifiedImoVessel | null
+): Promise<{ bytes: Uint8Array; source: VesselGlbSource } | null> {
   const cleanImo = String(imo ?? '').replace(/\D/g, '');
   const hasValidImo = cleanImo.length === 7;
   // Ships without a 7-digit IMO (most live AIS targets, unassigned envelopes) have no
@@ -280,7 +326,7 @@ export async function loadImoVesselGlbFromVault(
 
   if (hasValidImo) {
     const cached = await readImoVaultCaches(cleanImo);
-    if (cached) return cached;
+    if (cached) return { bytes: cached, source: 'imo_vault' };
   }
 
   // Pre-baked Offline Meshopt + KTX2 Class GLB Lookup (deterministic, zero dummy cubes)
@@ -307,7 +353,7 @@ export async function loadImoVesselGlbFromVault(
       if (classResp.ok && !contentType.includes('text/html')) {
         const ab = await classResp.arrayBuffer();
         if (ab.byteLength > 0) {
-          return new Uint8Array(ab);
+          return { bytes: new Uint8Array(ab), source: 'hull_class' };
         }
         reportModelIssue({ stage: 'class-glb', imo: cleanImo, message: `class model ${classKey}.glb is empty` });
       } else {
@@ -335,7 +381,9 @@ export async function loadImoVesselGlbFromVault(
     try {
       const { synthesizeAndSealTier1Glb } = await import('./hybridGlbPipeline');
       const res = await synthesizeAndSealTier1Glb(resolvedVessel);
-      return res.glbBytes && res.glbBytes.byteLength > 0 ? res.glbBytes : null;
+      return res.glbBytes && res.glbBytes.byteLength > 0
+        ? { bytes: res.glbBytes, source: 'synthesized' }
+        : null;
     } catch (err) {
       reportModelIssue({ stage: 'synthesis', imo: cleanImo, message: 'hull synthesis failed', error: err });
       return null;
@@ -346,6 +394,18 @@ export async function loadImoVesselGlbFromVault(
 }
 
 export async function saveImoVesselGlbToVault(imo: string, glbBytes: Uint8Array): Promise<void> {
+  {
+    const sealedImo = String(imo ?? '').replace(/\D/g, '');
+    if (sealedImo.length === 7 && glbBytes && glbBytes.byteLength > 0) {
+      sessionSealedGlbs.delete(sealedImo);
+      sessionSealedGlbs.set(sealedImo, glbBytes);
+      while (sessionSealedGlbs.size > SESSION_SEALED_MAX) {
+        const oldest = sessionSealedGlbs.keys().next().value;
+        if (oldest === undefined) break;
+        sessionSealedGlbs.delete(oldest);
+      }
+    }
+  }
   const cleanImo = imo.replace(/\D/g, '');
   if (cleanImo.length !== 7) return;
   await writeToOpfs(cleanImo, glbBytes);
