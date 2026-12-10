@@ -12,7 +12,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import os from 'node:os';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -276,8 +277,61 @@ function tryProxyToLocalDaemon(req, res, reqUrl, rawBodyBuf) {
   });
 }
 
+/**
+ * Yeni edge uçları (`functions/api/v1/*`) üretimdeki Pages Function koduyla birebir çalışsın diye
+ * esbuild ile paketlenip yüklenir; bu dosyada ikinci bir kopya tutulmaz.
+ */
+const EDGE_ROUTES = new Map([
+  ['/api/v1/market/gazette', 'functions/api/v1/market/gazette.ts'],
+  ['/api/v1/market/img', 'functions/api/v1/market/img.ts'],
+  ['/api/v1/traffic/strait-watch', 'functions/api/v1/traffic/strait-watch.ts'],
+]);
+const edgeModuleCache = new Map();
+
+async function loadEdgeModule(relFile) {
+  if (edgeModuleCache.has(relFile)) return edgeModuleCache.get(relFile);
+  const { build } = await import('esbuild');
+  const result = await build({
+    entryPoints: [path.join(REPO_ROOT, relFile)],
+    bundle: true,
+    write: false,
+    format: 'esm',
+    platform: 'node',
+    target: 'node20',
+    logLevel: 'silent',
+  });
+  const outFile = path.join(os.tmpdir(), `caelus-edge-${crypto.randomBytes(6).toString('hex')}.mjs`);
+  fs.writeFileSync(outFile, result.outputFiles[0].text);
+  const mod = await import(pathToFileURL(outFile).href);
+  edgeModuleCache.set(relFile, mod);
+  return mod;
+}
+
+async function handleEdgeRoute(req, res, reqUrl) {
+  const rel = EDGE_ROUTES.get(reqUrl.pathname);
+  if (!rel || req.method !== 'GET') return false;
+  try {
+    const mod = await loadEdgeModule(rel);
+    const response = await mod.onRequestGet({
+      request: new Request(reqUrl.toString(), { method: 'GET' }),
+      env: {},
+      params: {},
+    });
+    res.statusCode = response.status;
+    response.headers.forEach((value, key) => res.setHeader(key, value));
+    res.end(Buffer.from(await response.arrayBuffer()));
+  } catch (e) {
+    sendJson(res, { ok: false, error: e instanceof Error ? e.message : 'edge hatası' }, 502);
+  }
+  return true;
+}
+
 async function handleApiRoute(req, res, reqUrl, distDir) {
   const pathname = reqUrl.pathname;
+
+  if (EDGE_ROUTES.has(pathname) && (await handleEdgeRoute(req, res, reqUrl))) {
+    return true;
+  }
 
   // Reverse-proxy `/api/v1/*` and `/api/fleet/*` to live `caelus_daemon` (`127.0.0.1:8787`) when running
   if (pathname.startsWith('/api/v1/') || pathname.startsWith('/api/fleet/')) {

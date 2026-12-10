@@ -130,8 +130,11 @@ const ExecutiveFinanceOperationalView = lazy(() =>
 const ModuleSlotSectionLazy = lazy(() =>
   import('./modules/ModuleSlotSection').then((m) => ({ default: m.ModuleSlotSection }))
 );
-const WorldMonitorTab = lazy(() =>
-  import('./components/WorldMonitorTab').then((m) => ({ default: m.WorldMonitorTab }))
+const StraitsTrafficView = lazy(() =>
+  import('./views/Straits/StraitsTrafficView').then((m) => ({ default: m.StraitsTrafficView }))
+);
+const MarketWatchView = lazy(() =>
+  import('./views/MarketWatch/MarketWatchView').then((m) => ({ default: m.MarketWatchView }))
 );
 const GBrainCorporateTab = lazy(() =>
   import('./components/GBrainCorporateTab').then((m) => ({ default: m.GBrainCorporateTab }))
@@ -225,6 +228,8 @@ const PATH_TO_HOME_TAB: Record<string, HomeHubTab> = {
   '/manifests': 'manifests',
   '/executive': 'executive',
   '/worldmonitor': 'worldmonitor',
+  '/straits': 'worldmonitor',
+  '/market': 'market_watch',
   '/vault': 'gbrain',
   '/assistant': 'assistant',
   '/core': 'assistant',
@@ -238,6 +243,7 @@ const HOME_TAB_TO_PATH: Record<HomeHubTab, string> = {
   manifests: '/manifests',
   executive: '/executive',
   worldmonitor: '/worldmonitor',
+  market_watch: '/market',
   gbrain: '/vault',
   assistant: '/assistant',
 };
@@ -1288,6 +1294,8 @@ const AppInner: React.FC = () => {
             ? 'manifests_commercial'
             : homeTab === 'executive'
               ? 'executive_finance'
+              : homeTab === 'market_watch'
+                ? 'market_watch'
               : homeTab === 'worldmonitor'
                 ? 'worldmonitor'
                 : homeTab === 'assistant'
@@ -1316,6 +1324,9 @@ const AppInner: React.FC = () => {
       } else if (domain === 'worldmonitor') {
         setScreen('home');
         setHomeTab('worldmonitor');
+      } else if (domain === 'market_watch') {
+        setScreen('home');
+        setHomeTab('market_watch');
       } else if (domain === 'assistant') {
         setScreen('home');
         setHomeTab('assistant');
@@ -1519,8 +1530,10 @@ const AppInner: React.FC = () => {
           commercial={commercialSummary}
           maintenance={maintenanceSummary}
         />
+      ) : tab === 'market_watch' ? (
+        <MarketWatchView onOpenStraits={() => handleSelectPrimaryDomain('worldmonitor')} />
       ) : tab === 'worldmonitor' ? (
-        <WorldMonitorTab />
+        <StraitsTrafficView />
       ) : tab === 'gbrain' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%' }}>
           <SystemSecurityAuditPanel />

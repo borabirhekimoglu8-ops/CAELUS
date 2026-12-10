@@ -351,7 +351,7 @@ body,
 
 .caelus-v6-photo-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
 }
 
@@ -703,5 +703,11 @@ body,
   }
   .no-print, .caelus-no-print, .caelus-holographic-backdrop {
     display: none !important;
+  }
+}
+
+@media (max-width: 820px) {
+  .caelus-v6-domain-row {
+    grid-template-columns: 1fr !important;
   }
 }

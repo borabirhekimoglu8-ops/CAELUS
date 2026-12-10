@@ -68,6 +68,41 @@ function validateImoCheckDigit(imo: string): boolean {
   return sum % 10 === digits[6];
 }
 
+/**
+ * Geliştirme sunucusunda yeni edge uçlarını (`functions/api/v1/*`) üretimle aynı kodla sunar;
+ * böylece `npm run dev` ile gazete ve boğaz izleme canlı çalışır (daemon beklemeden).
+ */
+function caelusEdgeFunctionsPlugin(): Plugin {
+  const routes: Record<string, string> = {
+    '/api/v1/market/gazette': '/functions/api/v1/market/gazette.ts',
+    '/api/v1/market/img': '/functions/api/v1/market/img.ts',
+    '/api/v1/traffic/strait-watch': '/functions/api/v1/traffic/strait-watch.ts',
+  };
+  return {
+    name: 'caelus-edge-functions',
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        const url = new URL(req.url || '/', 'http://localhost');
+        const modPath = routes[url.pathname];
+        if (!modPath || req.method !== 'GET') return next();
+        try {
+          const mod = (await server.ssrLoadModule(modPath)) as {
+            onRequestGet: (ctx: { request: Request; env: object; params: object }) => Promise<Response>;
+          };
+          const response = await mod.onRequestGet({ request: new Request(url.toString()), env: {}, params: {} });
+          res.statusCode = response.status;
+          response.headers.forEach((value, key) => res.setHeader(key, value));
+          res.end(Buffer.from(await response.arrayBuffer()));
+        } catch (e) {
+          res.statusCode = 502;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify({ ok: false, error: e instanceof Error ? e.message : 'edge hatası' }));
+        }
+      });
+    },
+  };
+}
+
 function caelusLocalBridgePlugin(): Plugin {
   const repoRoot = process.cwd();
   const unlocodePath = path.join(repoRoot, 'data', 'offline_cache', 'un-locode.csv');
@@ -953,7 +988,7 @@ function buildOfflineV1ProxyFallback(repoRoot: string) {
 }
 
 export default defineConfig({
-  plugins: [react(), caelusLocalBridgePlugin(), caelusZeroEvalVendorPlugin()],
+  plugins: [react(), caelusEdgeFunctionsPlugin(), caelusLocalBridgePlugin(), caelusZeroEvalVendorPlugin()],
   server: {
     port: 5173,
     proxy: {

@@ -47,6 +47,7 @@ export type HomeHubTab =
   | 'manifests'
   | 'executive'
   | 'worldmonitor'
+  | 'market_watch'
   | 'gbrain'
   | 'assistant';
 export type PassageDrawerId =

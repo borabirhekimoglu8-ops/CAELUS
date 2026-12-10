@@ -749,8 +749,8 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
           </span>
         </div>
         <div className="caelus-telemetry-num" style={{ color: '#E2E8F0', wordBreak: 'break-word' }}>
-          {latestSseEvent
-            ? `${latestSseEvent.event_type} · ${String(latestSseEvent.timestamp_utc ?? '').slice(0, 19)}`
+          {latestSseEvent && latestSseEvent.event_type
+            ? [latestSseEvent.event_type, String(latestSseEvent.timestamp_utc ?? '').slice(0, 19)].filter(Boolean).join(' · ')
             : copy.sseAwaitingEvent}
         </div>
       </div>

@@ -6,6 +6,7 @@ import {
   ClipboardCheck,
   TrendingUp,
   Compass,
+  Newspaper,
   Database,
   Mic,
   PanelLeftOpen,
@@ -20,6 +21,7 @@ export type PrimaryDomainId =
   | "manifests_commercial"
   | "executive_finance"
   | "worldmonitor"
+  | "market_watch"
   | "local_vault"
   | "assistant";
 
@@ -53,6 +55,7 @@ export const PrimaryNavigationRail: React.FC<PrimaryNavigationRailProps> = ({
     { id: "manifests_commercial", label: t("nav.manifests"), icon: ClipboardCheck },
     { id: "executive_finance", label: t("nav.executive"), icon: TrendingUp },
     { id: "worldmonitor", label: t("nav.worldmonitor"), icon: Compass },
+    { id: "market_watch", label: t("nav.market_watch"), icon: Newspaper },
     { id: "local_vault", label: t("nav.gbrain"), icon: Database },
     { id: "assistant", label: t("nav.assistant"), icon: Mic },
   ];
