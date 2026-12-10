@@ -4,43 +4,28 @@ import path from 'node:path';
 import {
   MAX_VESSEL_EXAGGERATION,
   MIN_VESSEL_SCREEN_LENGTH_PX,
-  aisTargetModelKey,
-  buildRenderableVesselFromAisTarget,
   computeVesselRtcScale,
   computeVesselVisualExaggeration,
-  hullCategoryFromAisLabel,
   metersPerPixelAtZoom,
   moveRtcGroupTo,
   pluginLngLatToWorld,
   pluginUnitsPerMeter,
 } from '../../src/map/vesselModelPlacement';
 import { loadImoVesselGlbFromVault } from '../../src/three/glbVault';
-import type { LiveAisVesselTarget } from '../../src/services/liveMaritimeFeeds';
 import type { VerifiedImoVessel } from '../../src/data/imoVesselsRegistry';
 
 // Same constants the @dvt3d/maplibre-three-plugin uses for its world frame
 const PLUGIN_EARTH_CIRCUMFERENCE = 2 * Math.PI * 6_371_008.8;
 
-function aisTarget(overrides: Partial<LiveAisVesselTarget> = {}): LiveAisVesselTarget {
+/** No-IMO envelope with zero fabricated particulars, as for most live AIS targets. */
+function noImoEnvelope(hullType: VerifiedImoVessel['hullType']): VerifiedImoVessel {
   return {
-    id: 'ais-271000001',
-    imo: '',
-    mmsi: '271000001',
-    name: 'AIS TARGET',
-    vessel_type: 'ROPAX_FERRY',
-    lat: 40.98,
-    lon: 28.97,
-    sog_knots: 12,
-    cog_deg: 45,
-    heading_deg: 44,
-    destination: 'ISTANBUL',
-    colreg_status: 'CLEAR',
-    source_mode: 'LIVE AIS',
-    source_name: 'test',
-    source_url: 'https://example.invalid',
-    fetched_at: '2026-12-10T12:00:00Z',
-    sha256: 'x',
-    ...overrides,
+    imo: '', mmsi: '271000001', name: 'AIS TARGET', operator: '—', flag: '—',
+    vesselClassLabel: 'AIS', hullType, yearBuilt: 0, builder: '—', loaMeters: 0, beamMeters: 0,
+    draftMeters: 0, airDraftMeters: 0, grossTonnage: 0, serviceSpeedKnots: 0, maxSpeedKnots: 0,
+    paxCapacity: 0, carCapacity: 0, propulsionSummary: '—', mainEngineKw: 0,
+    fuelBurnKgPerHourAtService: 0, classificationSociety: 'DNV', hasVerifiedParticulars: false,
+    photoUrl: '', photoAttribution: 'MMSI 271000001',
   };
 }
 
@@ -94,39 +79,6 @@ describe('3D vessel placement on MapLibre (metric RTC scale)', () => {
   });
 });
 
-describe('Selected live AIS targets get a renderable 3D vessel', () => {
-  it('maps edge AIS labels to hull classes', () => {
-    expect(hullCategoryFromAisLabel('CONTAINER_SHIP')).toBe('container_ulcv');
-    expect(hullCategoryFromAisLabel('CARGO_TANKER')).toBe('product_tanker');
-    expect(hullCategoryFromAisLabel('HSC_CATAMARAN')).toBe('catamaran_hsc');
-    expect(hullCategoryFromAisLabel('ROPAX_FERRY')).toBe('monohull_ropax');
-    expect(hullCategoryFromAisLabel('BULK_CARRIER')).toBe('bulk_carrier');
-    expect(hullCategoryFromAisLabel('CARGO_TANKER', 'GASLOG LNG')).toBe('lng_carrier');
-  });
-
-  it('builds an envelope with zero fabricated particulars for an AIS target without IMO', () => {
-    const v = buildRenderableVesselFromAisTarget(aisTarget({ vessel_type: 'CONTAINER_SHIP' }));
-    expect(v.imo).toBe('');
-    expect(v.mmsi).toBe('271000001');
-    expect(v.hullType).toBe('container_ulcv');
-    expect(v.loaMeters).toBe(0);
-    expect(v.hasVerifiedParticulars).toBe(false);
-  });
-
-  it('prefers the resolved registry record when the AIS target carries a known IMO', () => {
-    const registered = { imo: '9811000', name: 'REGISTERED' } as VerifiedImoVessel;
-    const v = buildRenderableVesselFromAisTarget(aisTarget({ imo: '9811000' }), (imo) =>
-      imo === '9811000' ? registered : null
-    );
-    expect(v).toBe(registered);
-  });
-
-  it('uses IMO, then MMSI, as the model identity', () => {
-    expect(aisTargetModelKey(aisTarget({ imo: '9811000' }))).toBe('imo:9811000');
-    expect(aisTargetModelKey(aisTarget())).toBe('mmsi:271000001');
-  });
-});
-
 describe('glbVault returns a hull for every selected ship', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -151,7 +103,7 @@ describe('glbVault returns a hull for every selected ship', () => {
         return new Response('<html></html>', { status: 404, headers: { 'content-type': 'text/html' } });
       })
     );
-    const envelope = buildRenderableVesselFromAisTarget(aisTarget({ vessel_type: 'CARGO_TANKER' }));
+    const envelope = noImoEnvelope('product_tanker');
     const bytes = await loadImoVesselGlbFromVault(envelope.imo, envelope);
     expect(requested).toContain('/assets/models/tanker.glb');
     expect(bytes).not.toBeNull();
@@ -161,7 +113,7 @@ describe('glbVault returns a hull for every selected ship', () => {
 
   it('returns null without throwing when no class GLB is reachable (map then draws the silhouette)', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline'); }));
-    const envelope = buildRenderableVesselFromAisTarget(aisTarget());
+    const envelope = noImoEnvelope('monohull_ropax');
     await expect(loadImoVesselGlbFromVault(envelope.imo, envelope)).resolves.toBeNull();
   });
 

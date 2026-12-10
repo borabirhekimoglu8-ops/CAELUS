@@ -9,9 +9,6 @@
  * made a 120 m ship render roughly 4.7 km to 47 km long. Every scale handed to the
  * plugin must go through {@link computeVesselRtcScale}.
  */
-import type { VesselHullCategory } from '../contracts';
-import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
-import type { LiveAisVesselTarget } from '../services/liveMaritimeFeeds';
 
 const EARTH_RADIUS_M = 6_371_008.8;
 const EARTH_CIRCUMFERENCE_M = 2 * Math.PI * EARTH_RADIUS_M;
@@ -22,7 +19,7 @@ const MAX_LAT = 85.051129;
 /** Smallest on-screen hull length (px) we allow before exaggerating the model. */
 export const MIN_VESSEL_SCREEN_LENGTH_PX = 34;
 /** Upper bound of the visibility exaggeration so ships never cover whole seas. */
-export const MAX_VESSEL_EXAGGERATION = 60;
+export const MAX_VESSEL_EXAGGERATION = 200;
 
 function clampLat(lat: number): number {
   if (!Number.isFinite(lat)) return 0;
@@ -57,68 +54,6 @@ export function computeVesselVisualExaggeration(lat: number, zoom: number, loaMe
 /** Uniform RTC group scale (plugin units per model metre, incl. visibility exaggeration). */
 export function computeVesselRtcScale(lat: number, zoom: number, loaMeters: number): number {
   return pluginUnitsPerMeter(lat) * computeVesselVisualExaggeration(lat, zoom, loaMeters);
-}
-
-/** Maps the edge AIS `vessel_type` label (see `aisShipTypeToLabel`) to a hull silhouette class. */
-export function hullCategoryFromAisLabel(label: string, name = ''): VesselHullCategory {
-  const up = `${label || ''} ${name || ''}`.toUpperCase();
-  if (/(LNG|LPG|GAS|METHANE)/.test(up)) return 'lng_carrier';
-  if (/(HSC|CATAMARAN|YACHT|PATROL|COAST_GUARD|TUG|PILOT|OFFSHORE)/.test(up)) return 'catamaran_hsc';
-  if (/(ROPAX|FERRY|PASSENGER|CRUISE)/.test(up)) return 'monohull_ropax';
-  if (/CONTAINER/.test(up)) return 'container_ulcv';
-  if (/(TANKER|CHEM|OIL|PRODUCT)/.test(up)) return 'product_tanker';
-  if (/(BULK|ORE|GRAIN)/.test(up)) return 'bulk_carrier';
-  return 'monohull_ropax';
-}
-
-/**
- * Builds a renderable vessel envelope for a selected live AIS target. Prefers the
- * registry record when its IMO has already been resolved; otherwise keeps every
- * particular at 0 (never fabricated) so the 3D pipeline uses the hull-class envelope.
- */
-export function buildRenderableVesselFromAisTarget(
-  target: LiveAisVesselTarget,
-  registryLookup?: (imo: string) => VerifiedImoVessel | null
-): VerifiedImoVessel {
-  const cleanImo = String(target.imo || '').replace(/\D/g, '');
-  const registered = cleanImo.length === 7 && registryLookup ? registryLookup(cleanImo) : null;
-  if (registered) return registered;
-
-  return {
-    imo: cleanImo.length === 7 ? cleanImo : '',
-    mmsi: String(target.mmsi || '—'),
-    name: String(target.name || '').trim() || `MMSI ${target.mmsi}`,
-    operator: '—',
-    flag: '—',
-    vesselClassLabel: String(target.vessel_type || 'AIS'),
-    hullType: hullCategoryFromAisLabel(target.vessel_type, target.name),
-    yearBuilt: 0,
-    builder: '—',
-    loaMeters: 0,
-    beamMeters: 0,
-    draftMeters: 0,
-    airDraftMeters: 0,
-    grossTonnage: 0,
-    serviceSpeedKnots: 0,
-    maxSpeedKnots: 0,
-    paxCapacity: 0,
-    carCapacity: 0,
-    propulsionSummary: '—',
-    mainEngineKw: 0,
-    fuelBurnKgPerHourAtService: 0,
-    classificationSociety: 'DNV',
-    hasVerifiedParticulars: false,
-    photoUrl: '',
-    photoAttribution: `MMSI ${target.mmsi}`,
-  };
-}
-
-/** Stable identity for a selected AIS target (IMO when present, otherwise MMSI). */
-export function aisTargetModelKey(target: Pick<LiveAisVesselTarget, 'imo' | 'mmsi' | 'id'>): string {
-  const imo = String(target.imo || '').replace(/\D/g, '');
-  if (imo.length === 7) return `imo:${imo}`;
-  if (target.mmsi) return `mmsi:${target.mmsi}`;
-  return `id:${target.id}`;
 }
 
 /** MapLibre heading (deg, clockwise from north) -> RTC group Z rotation for a +X-bow model. */
