@@ -42,7 +42,12 @@ export async function onRequest(context: PagesContext): Promise<Response> {
   }
   const report = await runVesselPhotoAgent(
     { imo, mmsi, name: q.name ?? null, shipType: q.type ?? null },
-    { ai: context.env.AI ?? null, userAgent: CAELUS_EDGE_UA }
+    {
+        ai: context.env.AI ?? null,
+        userAgent: CAELUS_EDGE_UA,
+        openverseClientId: context.env.OPENVERSE_CLIENT_ID ?? null,
+        openverseClientSecret: context.env.OPENVERSE_CLIENT_SECRET ?? null,
+      }
   );
   return jsonResponse({
     ok: true,

@@ -118,7 +118,16 @@ export interface VesselPhotoAgentOptions {
   /** Max photos sent to the vision model (each is one cheap ResNet-50 call). */
   maxVisionChecks?: number;
   timeoutMs?: number;
+  /**
+   * Openverse API client credentials (free registration at api.openverse.org). Anonymous requests
+   * from shared Cloudflare egress IPs hit HTTP 429; an authenticated client gets its own limit.
+   */
+  openverseClientId?: string | null;
+  openverseClientSecret?: string | null;
 }
+
+/** Openverse bearer token, shared by all agent runs in this isolate until shortly before it expires. */
+let openverseToken: { token: string; clientId: string; expiresAtMs: number } | null = null;
 
 const DEFAULT_UA =
   'CAELUS-Maritime-PhotoAgent/1.0 (+https://caelusmaritime.dev; vessel identity photo matching)';
@@ -308,6 +317,8 @@ export class VesselPhotoAgent {
   private readonly maxVerified: number;
   private readonly maxVisionChecks: number;
   private readonly timeoutMs: number;
+  private readonly ovClientId: string | null;
+  private readonly ovClientSecret: string | null;
 
   constructor(opts: VesselPhotoAgentOptions = {}) {
     this.fetchImpl = opts.fetchImpl ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
@@ -316,14 +327,60 @@ export class VesselPhotoAgent {
     this.maxVerified = opts.maxVerified ?? 6;
     this.maxVisionChecks = opts.maxVisionChecks ?? 6;
     this.timeoutMs = opts.timeoutMs ?? 6000;
+    this.ovClientId = opts.openverseClientId?.trim() || null;
+    this.ovClientSecret = opts.openverseClientSecret?.trim() || null;
   }
 
-  private async getJson<T>(url: string, accept = 'application/json', edgeCacheTtlSec = 0): Promise<T | null> {
+  /** client_credentials token for Openverse, or null to go anonymous. */
+  private async openverseAuthHeader(): Promise<Record<string, string>> {
+    if (!this.ovClientId || !this.ovClientSecret) return {};
+    const now = Date.now();
+    if (openverseToken && openverseToken.clientId === this.ovClientId && openverseToken.expiresAtMs > now + 60_000) {
+      return { Authorization: `Bearer ${openverseToken.token}` };
+    }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), this.timeoutMs);
+    try {
+      const res = await this.fetchImpl(`${OPENVERSE_API.replace(/images\/$/, '')}auth_tokens/token/`, {
+        method: 'POST',
+        headers: { 'User-Agent': this.ua, 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
+        body: new URLSearchParams({
+          grant_type: 'client_credentials',
+          client_id: this.ovClientId,
+          client_secret: this.ovClientSecret,
+        }).toString(),
+        signal: ctrl.signal,
+      });
+      if (!res.ok) {
+        this.lastHttpError.set('api.openverse.org', `token HTTP ${res.status}`);
+        return {};
+      }
+      const j = (await res.json()) as { access_token?: string; expires_in?: number };
+      if (!j.access_token) return {};
+      openverseToken = {
+        token: j.access_token,
+        clientId: this.ovClientId,
+        expiresAtMs: now + Math.max(300, Number(j.expires_in || 3600)) * 1000,
+      };
+      return { Authorization: `Bearer ${j.access_token}` };
+    } catch {
+      return {};
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  private async getJson<T>(
+    url: string,
+    accept = 'application/json',
+    edgeCacheTtlSec = 0,
+    extraHeaders: Record<string, string> = {}
+  ): Promise<T | null> {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), this.timeoutMs);
     try {
       const init: RequestInit & { cf?: Record<string, unknown> } = {
-        headers: { 'User-Agent': this.ua, 'Api-User-Agent': this.ua, Accept: accept },
+        headers: { 'User-Agent': this.ua, 'Api-User-Agent': this.ua, Accept: accept, ...extraHeaders },
         signal: ctrl.signal,
       };
       // Cloudflare edge cache (ignored outside Workers): keeps us far inside anonymous API rate limits.
@@ -428,7 +485,8 @@ export class VesselPhotoAgent {
     }>(
       `${OPENVERSE_API}?q=${encodeURIComponent(query)}&page_size=${limit}&license_type=commercial,modification`,
       'application/json',
-      86400
+      86400,
+      await this.openverseAuthHeader()
     );
     const out: AgentPhotoCandidate[] = [];
     for (const r of json?.results ?? []) {
@@ -792,7 +850,12 @@ export class VesselPhotoAgent {
         steps.push({
           step,
           status: r.length ? 'ok' : err ? 'error' : 'empty',
-          detail: r.length || !err ? `${r.length} hit(s) with commercial+modification licence` : `Openverse unavailable (${err})`,
+          detail:
+            r.length || !err
+              ? `${r.length} hit(s) with commercial+modification licence`
+              : `Openverse unavailable (${err})${
+                  /429/.test(err) && !this.ovClientId ? ': set OPENVERSE_CLIENT_ID / OPENVERSE_CLIENT_SECRET' : ''
+                }`,
         });
       }));
     }
