@@ -5,7 +5,7 @@
   "main": "./deploy/cloudflare/worker-app.ts",
   "compatibility_date": "2026-11-29",
   "build": {
-    "command": "npx vite build && rm -rf .wrangler-dist-app && cp -R dist .wrangler-dist-app && rm -f .wrangler-dist-app/_redirects"
+    "command": "node scripts/cf-workers-build.mjs"
   },
   "observability": {
     "enabled": true,
