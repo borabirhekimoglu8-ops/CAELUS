@@ -40,7 +40,10 @@ jobs:
         run: |
           curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          if grep -rn '\bsorry\b' verification/lean4/CaelusMaritime/*.lean; then
+          # Strip block comments, line comments and string literals so only real `sorry` terms fail the gate
+          if perl -0777 -ne 'BEGIN{$f=0} (my $c=$_) =~ s{/-.*?-/}{}gs; $c =~ s{--[^\n]*}{}g; $c =~ s{"(?:[^"\\]|\\.)*"}{""}gs; if ($c =~ /\bsorry\b/) { print "$ARGV\n"; $f=1 } END{exit $f}' verification/lean4/CaelusMaritime/*.lean; then
+            :
+          else
             echo "::error::Forbidden Lean 4 sorry detected in CaelusMaritime"
             exit 1
           fi
