@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { VesselPhotoThumb } from './VesselPhotoThumb';
 import { createPortal } from 'react-dom';
 import {
   Building2,
@@ -111,6 +112,9 @@ const MODAL_COPY: Record<
     refreshBtn: string;
     scanning: string;
     forge3dBtn: string;
+    photoChecking: string;
+    photoNone: string;
+    photoVerified: string;
     noCompanies: string;
     noVessels: string;
     pickCompanyHint: string;
@@ -147,6 +151,9 @@ const MODAL_COPY: Record<
     refreshBtn: 'YENİLE',
     scanning: 'TARANIYOR...',
     forge3dBtn: '3B ÜRET',
+    photoChecking: 'Fotoğraf aranıyor…',
+    photoNone: 'Doğrulanmış fotoğraf yok',
+    photoVerified: 'IMO ile doğrulandı',
     noCompanies: 'Bu filtrede resmi GLEIF şirketi bulunamadı.',
     noVessels: 'Bu şirket için kamuya açık IMO filo kaydı bulunamadı.',
     pickCompanyHint: 'Orta tablodan bir denizcilik şirketine tıklayın. Gerçek logosu ve IMO gemileri burada listelenir.',
@@ -182,6 +189,9 @@ const MODAL_COPY: Record<
     refreshBtn: 'REFRESH',
     scanning: 'SCANNING...',
     forge3dBtn: 'FORGE 3D',
+    photoChecking: 'Finding photo…',
+    photoNone: 'No verified photo',
+    photoVerified: 'Verified by IMO',
     noCompanies: 'No matching official GLEIF companies found.',
     noVessels: 'No public IMO fleet records found for this entity.',
     pickCompanyHint: 'Select any shipping company from the center table to inspect its official logo and real IMO fleet.',
@@ -217,6 +227,9 @@ const MODAL_COPY: Record<
     refreshBtn: 'ΑΝΑΝΕΩΣΗ',
     scanning: 'ΣΑΡΩΣΗ...',
     forge3dBtn: '3D ΜΟΝΤΕΛΟ',
+    photoChecking: 'Αναζήτηση φωτογραφίας…',
+    photoNone: 'Χωρίς επαληθευμένη φωτογραφία',
+    photoVerified: 'Επαληθεύτηκε με IMO',
     noCompanies: 'Δεν βρέθηκαν εταιρείες.',
     noVessels: 'Δεν βρέθηκαν πλοία IMO.',
     pickCompanyHint: 'Επιλέξτε εταιρεία από τον κεντρικό πίνακα για να δείτε τον στόλο της.',
@@ -252,6 +265,9 @@ const MODAL_COPY: Record<
     refreshBtn: 'ACTUALISER',
     scanning: 'SCAN...',
     forge3dBtn: 'FORGER 3D',
+    photoChecking: 'Recherche photo…',
+    photoNone: 'Aucune photo vérifiée',
+    photoVerified: 'Vérifié par IMO',
     noCompanies: 'Aucune compagnie trouvée.',
     noVessels: 'Aucun navire IMO trouvé.',
     pickCompanyHint: 'Cliquez sur une compagnie au centre pour afficher sa flotte réelle ici.',
@@ -1095,6 +1111,11 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
                                 background: '#050505',
                               }}
                             >
+                              <VesselPhotoThumb
+                                imo={v.imo}
+                                name={v.name}
+                                labels={{ checking: copy.photoChecking, none: copy.photoNone, verified: copy.photoVerified }}
+                              />
                               <div style={{ minWidth: 0, flex: 1 }}>
                                 <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#FFFFFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                   {v.name}
