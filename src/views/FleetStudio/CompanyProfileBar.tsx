@@ -1,15 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { VesselPhotoThumb } from './VesselPhotoThumb';
 import { createPortal } from 'react-dom';
 import {
   Building2,
   X,
   Search,
   Ship,
-  RefreshCw,
   Filter,
   Globe,
-  ArrowRight,
   Upload,
   Check,
 } from 'lucide-react';
@@ -32,17 +29,6 @@ interface LiveGleifCompanyItem {
   sourceUrl: string;
 }
 
-interface LiveFleetVesselItem {
-  imo: string;
-  mmsi: string;
-  name: string;
-  flag: string;
-  loaMeters: number | null;
-  beamMeters: number | null;
-  source: string;
-  sourceUrl: string;
-  imageUrl: string | null;
-}
 
 const QUICK_OPERATORS = [
   'İDO',
@@ -155,7 +141,7 @@ const MODAL_COPY: Record<
     photoNone: 'Doğrulanmış fotoğraf yok',
     photoVerified: 'IMO ile doğrulandı',
     noCompanies: 'Bu filtrede resmi GLEIF şirketi bulunamadı.',
-    noVessels: 'Bu şirket için kamuya açık IMO filo kaydı bulunamadı.',
+    noVessels: "Filoyu siz kurarsınız: şirket profilini oluşturun, IMO numarasını girin; geminin resmi bilgileri eşleşir, fotoğrafı elle yüklersiniz.",
     pickCompanyHint: 'Orta tablodan bir denizcilik şirketine tıklayın. Gerçek logosu ve IMO gemileri burada listelenir.',
     closeBtn: 'KAPAT',
     resetFilters: 'SIFIRLA',
@@ -193,7 +179,7 @@ const MODAL_COPY: Record<
     photoNone: 'No verified photo',
     photoVerified: 'Verified by IMO',
     noCompanies: 'No matching official GLEIF companies found.',
-    noVessels: 'No public IMO fleet records found for this entity.',
+    noVessels: "You build the fleet yourself: create the company profile, enter an IMO number to match the official particulars, then upload the photo by hand.",
     pickCompanyHint: 'Select any shipping company from the center table to inspect its official logo and real IMO fleet.',
     closeBtn: 'CLOSE',
     resetFilters: 'RESET',
@@ -231,7 +217,7 @@ const MODAL_COPY: Record<
     photoNone: 'Χωρίς επαληθευμένη φωτογραφία',
     photoVerified: 'Επαληθεύτηκε με IMO',
     noCompanies: 'Δεν βρέθηκαν εταιρείες.',
-    noVessels: 'Δεν βρέθηκαν πλοία IMO.',
+    noVessels: "Φτιάξτε τον στόλο μόνοι σας: δημιουργήστε προφίλ εταιρείας, εισάγετε IMO και ανεβάστε φωτογραφία.",
     pickCompanyHint: 'Επιλέξτε εταιρεία από τον κεντρικό πίνακα για να δείτε τον στόλο της.',
     closeBtn: 'ΚΛΕΙΣΙΜΟ',
     resetFilters: 'ΕΠΑΝΑΦΟΡΑ',
@@ -269,7 +255,7 @@ const MODAL_COPY: Record<
     photoNone: 'Aucune photo vérifiée',
     photoVerified: 'Vérifié par IMO',
     noCompanies: 'Aucune compagnie trouvée.',
-    noVessels: 'Aucun navire IMO trouvé.',
+    noVessels: "Constituez la flotte vous-même : créez le profil, saisissez un IMO, puis téléversez la photo.",
     pickCompanyHint: 'Cliquez sur une compagnie au centre pour afficher sa flotte réelle ici.',
     closeBtn: 'FERMER',
     resetFilters: 'RÉINITIALISER',
@@ -293,8 +279,6 @@ interface CompanyProfileBarProps {
     logoAssetSha256?: string | null;
     logoDataUrl?: string | null;
   }) => CompanyProfile;
-  onSelectLiveVesselImo?: (imo: string, vesselName: string) => void;
-  onCompanyLogoResolved?: (companyId: string, logoUrl: string) => void;
   onNotify?: (msg: string) => void;
 }
 
@@ -303,8 +287,6 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
   activeCompany,
   onSelectCompany,
   onCreateCompany,
-  onSelectLiveVesselImo,
-  onCompanyLogoResolved,
   onNotify,
 }) => {
   const { t, tf, locale } = useI18n();
@@ -330,12 +312,6 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
   const [visibleCompaniesCount, setVisibleCompaniesCount] = useState<number>(150);
   const [gleifLoading, setGleifLoading] = useState<boolean>(false);
   const [gleifCompanies, setGleifCompanies] = useState<LiveGleifCompanyItem[]>([]);
-
-  const [fleetLoading, setFleetLoading] = useState<boolean>(false);
-  const [liveFleetVessels, setLiveFleetVessels] = useState<LiveFleetVesselItem[]>([]);
-  const [vesselQuery, setVesselQuery] = useState<string>('');
-  const [minLoaFilter, setMinLoaFilter] = useState<number>(0);
-  const [sourceFilter, setSourceFilter] = useState<'ALL' | 'WIKIDATA' | 'AIS'>('ALL');
 
   const fetchLiveCompanies = async (q: string, page = 1, append = false) => {
     if (typeof fetch !== 'function') return;
@@ -374,43 +350,9 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
     }
   };
 
-  const fetchLiveFleet = async (
-    companyName: string,
-    targetCompanyId?: string,
-    wikidataId?: string | null
-  ) => {
-    if (typeof fetch !== 'function' || !companyName.trim()) return;
-    setFleetLoading(true);
-    try {
-      const qidParam = wikidataId ? `&qid=${encodeURIComponent(wikidataId)}` : '';
-      const resp = await fetch(
-        `/api/v1/fleet/companies/vessels?company=${encodeURIComponent(companyName.trim())}${qidParam}`
-      );
-      if (resp.ok) {
-        const data = (await resp.json()) as {
-          vessels?: LiveFleetVesselItem[];
-          companyLogoUrl?: string | null;
-        };
-        if (Array.isArray(data.vessels)) {
-          setLiveFleetVessels(data.vessels);
-        }
-        const resolvedCid = targetCompanyId ?? activeCompany?.companyId;
-        if (data.companyLogoUrl && resolvedCid) {
-          onCompanyLogoResolved?.(resolvedCid, data.companyLogoUrl);
-        }
-      }
-    } catch {
-      // Offline safe fallback
-    } finally {
-      setFleetLoading(false);
-    }
-  };
 
   useEffect(() => {
     if (!pickerOpen) return;
-    if (gleifCompanies.length === 0) {
-      void fetchLiveCompanies(gleifQuery, 1, false);
-    }
     const onKeyDown = (ev: KeyboardEvent) => {
       if (ev.key === 'Escape') setPickerOpen(false);
     };
@@ -418,13 +360,6 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [pickerOpen]);
 
-  useEffect(() => {
-    if (activeCompany?.legalName) {
-      void fetchLiveFleet(activeCompany.legalName, activeCompany.companyId);
-    } else {
-      setLiveFleetVessels([]);
-    }
-  }, [activeCompany?.legalName]);
 
   const countryCounts = useMemo(() => {
     const map = new Map<string, number>();
@@ -441,24 +376,6 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
     });
   }, [gleifCompanies, countryFilter]);
 
-  const filteredVessels = useMemo(() => {
-    const q = vesselQuery.trim().toLowerCase();
-    return liveFleetVessels.filter((v) => {
-      if (q && !v.name.toLowerCase().includes(q) && !v.imo.includes(q) && !v.mmsi.includes(q)) {
-        return false;
-      }
-      if (minLoaFilter > 0 && (v.loaMeters ?? 0) < minLoaFilter) {
-        return false;
-      }
-      if (sourceFilter === 'WIKIDATA' && !v.source.toLowerCase().includes('wikidata')) {
-        return false;
-      }
-      if (sourceFilter === 'AIS' && !v.source.toLowerCase().includes('ais')) {
-        return false;
-      }
-      return true;
-    });
-  }, [liveFleetVessels, vesselQuery, minLoaFilter, sourceFilter]);
 
   const handleSelectGleifCompany = (item: LiveGleifCompanyItem) => {
     const existing = companies.find(
@@ -466,7 +383,6 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
     );
     if (existing) {
       onSelectCompany(existing.companyId);
-      void fetchLiveFleet(existing.legalName, existing.companyId, item.wikidataId);
       return;
     }
     const created = onCreateCompany({
@@ -479,7 +395,6 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
       logoDataUrl: null,
     });
     onNotify?.(tf('fleet-company-created-toast', { name: created.legalName }));
-    void fetchLiveFleet(created.legalName, created.companyId, item.wikidataId);
   };
 
   const handleLogoFile = async (file: File | null | undefined) => {
@@ -966,201 +881,11 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
                         {copy.fleetHeading}
                       </span>
                     </div>
-                    {activeCompany && (
-                      <button
-                        type="button"
-                        disabled={fleetLoading}
-                        onClick={() => void fetchLiveFleet(activeCompany.legalName, activeCompany.companyId)}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '4px',
-                          padding: '4px 9px',
-                          fontSize: '10px',
-                          fontWeight: 700,
-                          letterSpacing: '0.08em',
-                          borderRadius: '0px',
-                          border: '1px solid #404040',
-                          background: '#050505',
-                          color: '#FFFFFF',
-                          cursor: 'pointer',
-                        }}
-                      >
-                        <RefreshCw size={10} />
-                        <span>{fleetLoading ? copy.scanning : copy.refreshBtn}</span>
-                      </button>
-                    )}
                   </div>
 
-                  {!activeCompany ? (
-                    <div style={{ padding: '28px 18px', fontSize: '12.5px', color: '#A3A3A3', lineHeight: 1.6 }}>
-                      {copy.pickCompanyHint}
-                    </div>
-                  ) : (
-                    <>
-                      {/* Selected Company Header + Fleet Filters */}
-                      <div
-                        style={{
-                          padding: '12px 16px',
-                          borderBottom: '1px solid #262626',
-                          background: '#050505',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '8px',
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
-                            {activeCompany.logoDataUrl && (
-                              <img
-                                src={activeCompany.logoDataUrl}
-                                alt={activeCompany.legalName}
-                                style={{
-                                  width: '28px',
-                                  height: '28px',
-                                  objectFit: 'contain',
-                                  background: '#FFFFFF',
-                                  padding: '2px',
-                                  border: '1px solid #262626',
-                                  flexShrink: 0,
-                                }}
-                              />
-                            )}
-                            <span style={{ fontSize: '12.5px', fontWeight: 800, color: '#FFFFFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                              {activeCompany.legalName}
-                            </span>
-                          </div>
-                          <span className="caelus-telemetry-num" style={{ fontSize: '10.5px', fontWeight: 700, color: '#10B981', flexShrink: 0 }}>
-                            {`${filteredVessels.length} ${copy.vesselsUnit}`}
-                          </span>
-                        </div>
-
-                        <input
-                          type="text"
-                          value={vesselQuery}
-                          onChange={(e) => setVesselQuery(e.target.value)}
-                          placeholder={copy.vesselFilterPlaceholder}
-                          style={{
-                            fontSize: '11.5px',
-                            height: '30px',
-                            padding: '0 10px',
-                            borderRadius: '0px',
-                            border: '1px solid #333333',
-                            background: '#050505',
-                            color: '#FFFFFF',
-                            outline: 'none',
-                          }}
-                        />
-
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
-                          <select
-                            aria-label={copy.allLengths}
-                            className="caelus-telemetry-num"
-                            value={String(minLoaFilter)}
-                            onChange={(e) => setMinLoaFilter(Number(e.target.value))}
-                            style={{
-                              fontSize: '11px',
-                              height: '28px',
-                              padding: '0 6px',
-                              borderRadius: '0px',
-                              border: '1px solid #333333',
-                              background: '#050505',
-                              color: '#FFFFFF',
-                            }}
-                          >
-                            <option value="0">{copy.allLengths}</option>
-                            <option value="50">{'50m+'}</option>
-                            <option value="120">{'120m+'}</option>
-                            <option value="200">{'200m+'}</option>
-                          </select>
-
-                          <select
-                            aria-label={copy.allSources}
-                            value={sourceFilter}
-                            onChange={(e) => setSourceFilter(e.target.value as 'ALL' | 'WIKIDATA' | 'AIS')}
-                            style={{
-                              fontSize: '11px',
-                              height: '28px',
-                              padding: '0 6px',
-                              borderRadius: '0px',
-                              border: '1px solid #333333',
-                              background: '#050505',
-                              color: '#FFFFFF',
-                            }}
-                          >
-                            <option value="ALL">{copy.allSources}</option>
-                            <option value="WIKIDATA">{copy.sourceWikidata}</option>
-                            <option value="AIS">{copy.sourceAis}</option>
-                          </select>
-                        </div>
-                      </div>
-
-                      {/* Real Fleet List */}
-                      <div style={{ flex: 1, overflowY: 'auto' }}>
-                        {filteredVessels.length > 0 ? (
-                          filteredVessels.slice(0, 60).map((v) => (
-                            <div
-                              key={v.imo}
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                gap: '10px',
-                                padding: '10px 16px',
-                                borderBottom: '1px solid #171717',
-                                background: '#050505',
-                              }}
-                            >
-                              <VesselPhotoThumb
-                                imo={v.imo}
-                                name={v.name}
-                                labels={{ checking: copy.photoChecking, none: copy.photoNone, verified: copy.photoVerified }}
-                              />
-                              <div style={{ minWidth: 0, flex: 1 }}>
-                                <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#FFFFFF', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                                  {v.name}
-                                </div>
-                                <div className="caelus-telemetry-num" style={{ fontSize: '10.5px', color: '#A3A3A3', marginTop: '2px' }}>
-                                  {`IMO ${v.imo}${v.mmsi ? ` · MMSI ${v.mmsi}` : ''}${v.loaMeters ? ` · ${v.loaMeters}m` : ''}`}
-                                </div>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  onSelectLiveVesselImo?.(v.imo, v.name);
-                                  setPickerOpen(false);
-                                }}
-                                style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '5px',
-                                  padding: '6px 12px',
-                                  fontSize: '10.5px',
-                                  fontWeight: 800,
-                                  letterSpacing: '0.08em',
-                                  borderRadius: '0px',
-                                  border: '1px solid #FFFFFF',
-                                  background: '#FFFFFF',
-                                  color: '#0A0A0A',
-                                  cursor: 'pointer',
-                                  flexShrink: 0,
-                                }}
-                              >
-                                <span>{copy.forge3dBtn}</span>
-                                <ArrowRight size={11} />
-                              </button>
-                            </div>
-                          ))
-                        ) : (
-                          !fleetLoading && (
-                            <div style={{ padding: '20px 16px', fontSize: '12px', color: '#737373' }}>
-                              {copy.noVessels}
-                            </div>
-                          )
-                        )}
-                      </div>
-                    </>
-                  )}
+                  <div style={{ padding: '28px 18px', fontSize: '12.5px', color: '#A3A3A3', lineHeight: 1.6 }}>
+                    {copy.noVessels}
+                  </div>
                 </div>
               </div>
             </div>

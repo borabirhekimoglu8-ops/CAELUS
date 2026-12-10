@@ -1,3 +1,4 @@
+import { loadVesselPhoto, saveVesselPhoto } from '../../core/vesselPhotoStore';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Ship,
@@ -35,16 +36,36 @@ import {
 import { getPortByUnlocode } from '../../data/portsRegistry';
 import { useI18n, localizeImoStageLabel, type CaelusLocale } from '../../i18n';
 import { CompanyProfileBar } from './CompanyProfileBar';
-import { sha256HexSync } from '../../core/provenance';
+import { StageCard, StageStepper, type StageStatus } from './StageCard';
 import { FleetStudio3DRoom } from './FleetStudio3DRoom';
 import {
-  harvestAndForgeImoOnDaemon,
   type ImoHarvestAndForgeResponse,
   type ImoHarvestStage,
 } from '../../services/liveMaritimeFeeds';
 import { CAELUS_DAEMON_ORIGIN, resolveDaemonAuthHeaders } from '../../core/daemonBridgeClient';
 import { carbonDaemonStore } from '../../modules/carbonDaemonStore';
 import { packOpenUsdUsdzPackage } from '../../contracts/fleetStudioIpc';
+
+interface OfficialImoIdentity {
+  imo: number;
+  found: boolean;
+  name: string | null;
+  mmsi: number | null;
+  flagIso2: string | null;
+  builder: string | null;
+  buildYear: number | null;
+  loaMm: number | null;
+  beamMm: number | null;
+  draftMm: number | null;
+  sources: Array<{ id: string; url: string }>;
+}
+
+const STAGE_COPY: Record<string, { t1: string; t2: string; t3: string; t4: string; modelReady: string; modelHint: string }> = {
+  tr: { t1: 'Şirket', t2: 'Gemi (IMO)', t3: 'Fotoğraf', t4: 'Model', modelReady: '3B model hazır', modelHint: 'IMO, resmi bilgi ve fotoğraf tamamlanınca "IMO ile 3B Üret" ile modelleyin.' },
+  en: { t1: 'Company', t2: 'Vessel (IMO)', t3: 'Photo', t4: 'Model', modelReady: '3D model ready', modelHint: 'Once IMO, official details and photo are set, use "Forge 3D from IMO".' },
+  el: { t1: 'Εταιρεία', t2: 'Πλοίο (IMO)', t3: 'Φωτογραφία', t4: 'Μοντέλο', modelReady: 'Το 3D μοντέλο είναι έτοιμο', modelHint: 'Όταν ολοκληρωθούν IMO και φωτογραφία, δημιουργήστε το 3D.' },
+  fr: { t1: 'Compagnie', t2: 'Navire (IMO)', t3: 'Photo', t4: 'Modèle', modelReady: 'Modèle 3D prêt', modelHint: "Une fois l'IMO et la photo prêts, lancez « Forger 3D depuis l'IMO »." },
+};
 
 const IMO_HARVESTER_COPY: Record<
   CaelusLocale,
@@ -61,10 +82,15 @@ const IMO_HARVESTER_COPY: Record<
     wafHint: string;
     invalidImoErr: string;
     ed25519Ok: string;
+    identityTitle: string;
+    identityNone: string;
+    photoSaved: string;
+    needPhoto: string;
+    forgeBtn: string;
   }
 > = {
   tr: {
-    heading: 'Anlık IMO Arama, Fotoğraf Tarama & OpenUSD (.GLB / .USDA / .USDZ) Üretim Hattı',
+    heading: 'IMO Gir, Resmi Bilgi Eşlensin, Fotoğrafı Yükle & 3B (.GLB / .USDA / .USDZ) Üret',
     placeholder: '7 haneli IMO (örn. 9074729)',
     searchBtn: 'IMO Tara & Üret',
     searchingBtn: 'Üretiliyor...',
@@ -76,9 +102,14 @@ const IMO_HARVESTER_COPY: Record<
     wafHint: 'Dış kaynak WAF/CAPTCHA engelinde fotoğraf sürükleyip bırakabilir veya URL girebilirsiniz.',
     invalidImoErr: 'Geçersiz 7 haneli IMO numarası (Ada SPARK Modulo-10 reddetti).',
     ed25519Ok: 'Ed25519 Doğrulandı · 64B Hizalı .USDZ',
+    identityTitle: 'Resmi kayıt',
+    identityNone: "Bu IMO için açık resmi kayıt bulunamadı. Bilgileri elle girin.",
+    photoSaved: 'Fotoğraf bu IMO için kaydedildi.',
+    needPhoto: "Önce geminin fotoğrafını yükleyin.",
+    forgeBtn: "IMO ile 3B Üret",
   },
   en: {
-    heading: 'Instant IMO Search, Multi-Source Photo & OpenUSD (.GLB / .USDA / .USDZ) Pipeline',
+    heading: 'Enter IMO, Match Official Details, Upload Photo & Forge 3D (.GLB / .USDA / .USDZ)',
     placeholder: '7-digit IMO (e.g. 9074729)',
     searchBtn: 'Harvest & Forge',
     searchingBtn: 'Forging...',
@@ -90,9 +121,14 @@ const IMO_HARVESTER_COPY: Record<
     wafHint: 'If external source returns WAF/CAPTCHA, drag-drop a vessel photo or paste a URL.',
     invalidImoErr: 'Invalid 7-digit IMO number (Ada SPARK Modulo-10 rejected).',
     ed25519Ok: 'Ed25519 Verified · 64B Aligned .USDZ',
+    identityTitle: 'Official record',
+    identityNone: "No public official record for this IMO. Enter the details by hand.",
+    photoSaved: 'Photo saved for this IMO.',
+    needPhoto: "Upload the ship's photo first.",
+    forgeBtn: "Forge 3D from IMO",
   },
   el: {
-    heading: 'Άμεση Αναζήτηση IMO, Φωτογραφία & Παραγωγή OpenUSD (.GLB / .USDA / .USDZ)',
+    heading: 'Εισάγετε IMO, επίσημα στοιχεία, φωτογραφία & 3D (.GLB / .USDA / .USDZ)',
     placeholder: '7-ψήφιο IMO (π.χ. 9074729)',
     searchBtn: 'Αναζήτηση & Παραγωγή',
     searchingBtn: 'Εκτέλεση...',
@@ -104,9 +140,14 @@ const IMO_HARVESTER_COPY: Record<
     wafHint: 'Σε αποκλεισμό WAF/CAPTCHA, σύρετε φωτογραφία ή επικολλήστε URL.',
     invalidImoErr: 'Μη έγκυρος 7-ψήφιος αριθμός IMO.',
     ed25519Ok: 'Ed25519 Επαληθευμένο · 64B .USDZ',
+    identityTitle: 'Επίσημο αρχείο',
+    identityNone: "Δεν βρέθηκε επίσημο αρχείο για αυτό το IMO. Εισάγετε χειροκίνητα.",
+    photoSaved: 'Η φωτογραφία αποθηκεύτηκε.',
+    needPhoto: "Ανεβάστε πρώτα φωτογραφία.",
+    forgeBtn: "3D από IMO",
   },
   fr: {
-    heading: 'Recherche IMO Instantanée, Photo & Pipeline OpenUSD (.GLB / .USDA / .USDZ)',
+    heading: "Saisir l'IMO, infos officielles, photo & 3D (.GLB / .USDA / .USDZ)",
     placeholder: 'IMO 7 chiffres (ex. 9074729)',
     searchBtn: 'Rechercher & Forger',
     searchingBtn: 'Génération...',
@@ -118,6 +159,11 @@ const IMO_HARVESTER_COPY: Record<
     wafHint: 'En cas de WAF/CAPTCHA externe, déposez une photo ou indiquez une URL.',
     invalidImoErr: 'Numéro IMO à 7 chiffres invalide (rejeté par Ada SPARK).',
     ed25519Ok: 'Ed25519 Vérifié · .USDZ aligné 64o',
+    identityTitle: 'Registre officiel',
+    identityNone: "Aucun registre officiel public pour cet IMO. Saisissez à la main.",
+    photoSaved: 'Photo enregistrée pour cet IMO.',
+    needPhoto: "Téléversez d'abord la photo.",
+    forgeBtn: "Forger 3D depuis l'IMO",
   },
 };
 
@@ -164,6 +210,13 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
 }) => {
   const { tf, t, locale } = useI18n();
   const hCopy = IMO_HARVESTER_COPY[locale] ?? IMO_HARVESTER_COPY.en;
+  const stageCopy = STAGE_COPY[locale] ?? STAGE_COPY.en;
+  const [openStages, setOpenStages] = useState<Record<number, boolean>>({ 1: true, 2: true, 3: false, 4: false });
+  const toggleStage = (n: number) => setOpenStages((p) => ({ ...p, [n]: !p[n] }));
+  const jumpToStage = (n: number) => {
+    setOpenStages((p) => ({ ...p, [n]: true }));
+    requestAnimationFrame(() => document.getElementById(`fleet-stage-${n}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
   const vault = useFleetVaultStore();
   const activeCompany =
     vault.companies.find((c) => c.companyId === vault.activeCompanyId) ??
@@ -207,17 +260,29 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   const [daemonSparkVerdict, setDaemonSparkVerdict] = useState<CarbonSparkGateVerdict | null>(null);
   const [imoSearchQuery, setImoSearchQuery] = useState<string>('');
   const [photoUrlFallback, setPhotoUrlFallback] = useState<string>('');
-  const [harvestingImo, setHarvestingImo] = useState<boolean>(false);
-  const [harvestStages, setHarvestStages] = useState<ImoHarvestStage[]>([]);
-  const [harvestReport, setHarvestReport] = useState<ImoHarvestAndForgeResponse | null>(null);
+  const [harvestingImo] = useState<boolean>(false);
+  const [harvestStages] = useState<ImoHarvestStage[]>([]);
+  const [harvestReport] = useState<ImoHarvestAndForgeResponse | null>(null);
   const [harvestError, setHarvestError] = useState<string | null>(null);
-  const [daemonUsdaText, setDaemonUsdaText] = useState<string>('');
+  const [daemonUsdaText] = useState<string>('');
+
+  const [officialIdentity, setOfficialIdentity] = useState<OfficialImoIdentity | null>(null);
+  const [identityState, setIdentityState] = useState<'idle' | 'loading' | 'found' | 'none'>('idle');
+  const [photoSavedFor, setPhotoSavedFor] = useState<string | null>(null);
 
   const photoInputRef = useRef<HTMLInputElement | null>(null);
   const cadInputRef = useRef<HTMLInputElement | null>(null);
 
   const cleanImo = imoInput.replace(/\D/g, '').slice(0, 7);
   const imoIsValid = cleanImo.length === 7 && validateImoNumber(cleanImo);
+  const stageDone = [Boolean(activeCompany), imoIsValid && vesselName.trim().length > 0, Boolean(photoFile), Boolean(forgedOutcome)];
+  const firstOpen = stageDone.findIndex((d) => !d);
+  const stageStatus: StageStatus[] = stageDone.map((d, i) => (d ? 'done' : i === firstOpen ? 'active' : 'todo'));
+  // The step that becomes current opens by itself; earlier steps stay as the user left them.
+  useEffect(() => {
+    const cur = firstOpen === -1 ? 4 : firstOpen + 1;
+    setOpenStages((p) => (p[cur] ? p : { ...p, [cur]: true }));
+  }, [firstOpen]);
 
   const homePort = activeCompany ? getPortByUnlocode(activeCompany.homePortUnLocode) : null;
   const effectiveBerthDepth = activeBerthDepthMeters ?? homePort?.maxDepthMeters ?? Math.max(10, draftMeters + 3.5);
@@ -346,8 +411,75 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
     }
   };
 
+  // Official particulars for a typed IMO (Wikidata + Digitraffic). No scanning; unknown fields stay empty.
+  useEffect(() => {
+    const imo = imoSearchQuery.replace(/\D/g, '').slice(0, 7);
+    setOfficialIdentity(null);
+    if (imo.length !== 7 || !validateImoNumber(imo) || typeof fetch !== 'function') {
+      setIdentityState('idle');
+      return;
+    }
+    if (/jsdom/i.test(typeof navigator !== 'undefined' ? navigator.userAgent || '' : '')) return;
+    let cancelled = false;
+    setIdentityState('loading');
+    setImoInput(imo);
+    void (async () => {
+      try {
+        const [res, saved] = await Promise.all([
+          fetch(`/api/v1/fleet/imo/${imo}/identity`),
+          loadVesselPhoto(imo),
+        ]);
+        if (cancelled) return;
+        if (saved) {
+          const f = new File([saved.blob], saved.name, { type: saved.mime });
+          setPhotoFile(f);
+          setPhotoPreviewUrl(URL.createObjectURL(saved.blob));
+          setPhotoSavedFor(imo);
+        } else {
+          setPhotoSavedFor(null);
+        }
+        const data = res.ok ? ((await res.json()) as OfficialImoIdentity & { ok?: boolean }) : null;
+        if (cancelled) return;
+        if (!data || !data.ok || !data.found) {
+          setIdentityState('none');
+          return;
+        }
+        setOfficialIdentity(data);
+        setIdentityState('found');
+        if (data.name) setVesselName(data.name);
+        if (data.loaMm && data.loaMm > 5_000) setLoaMeters(Math.round(data.loaMm / 100) / 10);
+        if (data.beamMm && data.beamMm > 2_000) setBeamMeters(Math.round(data.beamMm / 100) / 10);
+        if (data.draftMm && data.draftMm > 500) setDraftMeters(Math.round(data.draftMm / 100) / 10);
+      } catch {
+        if (!cancelled) setIdentityState('none');
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [imoSearchQuery]);
+
+  // Forge from the official identity plus the photo the user uploaded (no photo scanning).
+  const handleManualImoForge = async () => {
+    const imo = imoSearchQuery.replace(/\D/g, '').slice(0, 7);
+    if (imo.length !== 7 || !validateImoNumber(imo)) {
+      setHarvestError(hCopy.invalidImoErr);
+      return;
+    }
+    if (!photoFile) {
+      setHarvestError(hCopy.needPhoto);
+      return;
+    }
+    setHarvestError(null);
+    setImoInput(imo);
+    await runAdaptiveForge(photoFile, false, { imoNumber: Number(imo), vesselName: vesselName.trim() || undefined });
+  };
+
   const handlePhotoSelected = async (file: File | null | undefined) => {
     if (!file) return;
+    if (imoIsValid) {
+      void saveVesselPhoto(cleanImo, file, file.name).then(() => setPhotoSavedFor(cleanImo));
+    }
     setPhotoFile(file);
     const reader = new FileReader();
     reader.onload = () => {
@@ -430,282 +562,12 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
     }
   };
 
-  const handleHarvestAndForgeImo = async (overrideImo?: string, overrideVesselName?: string) => {
-    const targetImo = (overrideImo ?? imoSearchQuery ?? imoInput).replace(/\D/g, '').slice(0, 7);
-    setImoInput(targetImo);
-    setImoSearchQuery(targetImo);
-    if (overrideVesselName && overrideVesselName.trim()) {
-      setVesselName(overrideVesselName.trim());
-    }
-    if (targetImo.length !== 7 || !validateImoNumber(targetImo)) {
-      setHarvestError(hCopy.invalidImoErr);
-      return;
-    }
-    const requestedName = overrideVesselName?.trim() || vesselName.trim() || `IMO ${targetImo}`;
-    setHarvestingImo(true);
-    setForging(true);
-    setForgeError(null);
-    setForgeProgressPct(15);
-    setHarvestError(null);
-    setForgeStatusMsg(`IMO ${targetImo} · ${requestedName} ...`);
-    onNotifySuccess?.(`${requestedName} (IMO ${targetImo}) 3B model hazırlanıyor...`);
-    const nowIso = new Date().toISOString();
-    setHarvestStages([
-      { stage_index: 1, stage_id: 'spark_lean4_imo', label_tr: hCopy.stage1, status: 'RUNNING', detail: `IMO ${targetImo}`, timestamp_utc: nowIso },
-      { stage_index: 2, stage_id: 'multi_source_photo', label_tr: hCopy.stage2, status: 'PENDING', detail: '...', timestamp_utc: nowIso },
-      { stage_index: 3, stage_id: 'antijunk_sha256', label_tr: hCopy.stage3, status: 'PENDING', detail: '...', timestamp_utc: nowIso },
-      { stage_index: 4, stage_id: 'glb_openusd_forge', label_tr: hCopy.stage4, status: 'PENDING', detail: '...', timestamp_utc: nowIso },
-    ]);
-
-    try {
-      // Only contact local 127.0.0.1:8787 daemon when actively connected (avoids HTTPS timeout stall on app.caelusmaritime.dev)
-      const daemonRes = carbonDaemonStore.getState().connected
-        ? await harvestAndForgeImoOnDaemon(targetImo, {
-            vesselName: requestedName,
-            companyId: activeCompany?.companyId ?? 'caelus-maritime',
-            hullArchetype,
-            loaMm: Math.round(loaMeters * 1000),
-            beamMm: Math.round(beamMeters * 1000),
-            draftMm: Math.round(draftMeters * 1000),
-            brandColorHex: activeCompany?.brandColorHex ?? '#00205B',
-            photoUrl: photoUrlFallback.trim() || undefined,
-          })
-        : null;
-
-      if (daemonRes && Array.isArray(daemonRes.stages)) {
-        setHarvestReport(daemonRes);
-        setHarvestStages(daemonRes.stages);
-        if (!vesselName.trim()) setVesselName(daemonRes.vessel_name);
-        if (daemonRes.photo_url) setPhotoPreviewUrl(daemonRes.photo_url);
-        if (daemonRes.ed25519_signature_hex) setSealedEd25519Hex(daemonRes.ed25519_signature_hex);
-
-        // Fetch forged .glb and .usda live from daemon endpoints
-        const headers = resolveDaemonAuthHeaders();
-        const [glbResp, usdaResp] = await Promise.all([
-          fetch(`${CAELUS_DAEMON_ORIGIN}${daemonRes.glb_url}`, { headers, cache: 'no-store' }).catch(() => null),
-          fetch(`${CAELUS_DAEMON_ORIGIN}${daemonRes.usda_url}`, { headers, cache: 'no-store' }).catch(() => null),
-        ]);
-        let fetchedUsdaText = daemonUsdaText;
-        if (usdaResp && usdaResp.ok) {
-          fetchedUsdaText = await usdaResp.text();
-          setDaemonUsdaText(fetchedUsdaText);
-        }
-        if (glbResp && glbResp.ok) {
-          const glbBuf = await glbResp.arrayBuffer();
-          const usdaStr = fetchedUsdaText || '#usda 1.0\n';
-          const usdzBytes = packOpenUsdUsdzPackage(usdaStr, [{ path: 'geometry/hull.glb', bytes: new Uint8Array(glbBuf) }]);
-          setForgedOutcome({
-            glbArrayBuffer: glbBuf,
-            sha256: daemonRes.glb_sha256,
-            sizeBytes: glbBuf.byteLength,
-            triangleCount: daemonRes.triangle_count,
-            generationMs: 42,
-            executionTier: 'CPU_NATIVE_INT8',
-            source: 'CARBON_DAEMON',
-            mode: daemonRes.photo_url || photoFile ? 'PHOTO_FORGED_CPU' : 'PARAMETRIC_PURE',
-            photoAssetSha256: daemonRes.photo_sha256 ?? null,
-            adaSparkGateVerified: daemonRes.spark_imo_valid,
-            nativeAdaSparkLinked: true,
-            flipBowZ,
-            openUsdUsda: usdaStr,
-            openUsdBytes: usdzBytes,
-            openUsdSha256: daemonRes.usdz_sha256,
-            openUsdFilename: `IMO_${targetImo}_CAELUS_OpenUSD.usdz`,
-            openUsdDownloadUrl: null,
-          });
-        } else {
-          await runAdaptiveForge(photoFile, !photoFile);
-        }
-      } else {
-        // Live Cloudflare Edge IMO Harvester (Wikidata SPARQL + Wikimedia Commons + Digitraffic AIS)
-        let resolvedArch: HullArchetype = hullArchetype;
-        let resolvedLoa = loaMeters;
-        let resolvedBeam = beamMeters;
-        let resolvedDraft = draftMeters;
-        let resolvedName = requestedName;
-        let fetchedPhotoFile: File | null = photoFile;
-        let fetchedPhotoUrl: string | null = null;
-
-        try {
-          setForgeProgressPct(28);
-          const edgeResp = await fetch(`/api/v1/fleet/imo/${targetImo}/harvest-and-forge`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ imo: targetImo, vesselName: requestedName }),
-          });
-          if (edgeResp.ok) {
-            const edgeData = (await edgeResp.json()) as {
-              ok?: boolean;
-              vessel_name?: string;
-              photo_url?: string | null;
-              identity?: {
-                vesselName?: string;
-                mmsi?: number | null;
-                flagIso3166?: string | null;
-                hullArchetype?: string;
-                loaMm?: number | null;
-                beamMm?: number | null;
-                draftMm?: number | null;
-                serviceSpeedCkn?: number | null;
-              };
-              photos?: Array<{ proxiedUrl?: string; directUrl?: string }>;
-            };
-            const id = edgeData.identity;
-            if (edgeData.ok && (id || edgeData.vessel_name)) {
-              const nameCandidate = id?.vesselName || edgeData.vessel_name;
-              if (nameCandidate) {
-                resolvedName = nameCandidate;
-                setVesselName(resolvedName);
-              }
-              if (id?.serviceSpeedCkn && id.serviceSpeedCkn > 300) {
-                setServiceSpeedKnots(Math.round(id.serviceSpeedCkn / 100));
-              }
-
-              const rawArch = String(id?.hullArchetype || '').toLowerCase();
-              if (rawArch.includes('catamaran')) resolvedArch = 'HSC_CATAMARAN';
-              else if (rawArch.includes('ropax') || rawArch.includes('roro')) resolvedArch = 'ROPAX_FERRY';
-              else if (rawArch.includes('tug') || rawArch.includes('patrol') || rawArch.includes('offshore')) resolvedArch = 'TUG_PILOT';
-              else if (rawArch.includes('container') || rawArch.includes('tanker') || rawArch.includes('bulk') || rawArch.includes('lng')) resolvedArch = 'CARGO_TANKER';
-              else if (rawArch.includes('pax') || rawArch.includes('yacht')) resolvedArch = 'MONOHULL_PAX';
-              setHullArchetype(resolvedArch);
-
-              if (id?.loaMm && id.loaMm > 10_000) {
-                resolvedLoa = Math.round(id.loaMm / 1000);
-                setLoaMeters(resolvedLoa);
-              }
-              if (id?.beamMm && id.beamMm > 3_000) {
-                resolvedBeam = Math.round((id.beamMm / 1000) * 10) / 10;
-                setBeamMeters(resolvedBeam);
-              }
-              if (id?.draftMm && id.draftMm > 500) {
-                resolvedDraft = Math.round((id.draftMm / 1000) * 10) / 10;
-                setDraftMeters(resolvedDraft);
-              }
-
-              const firstPhoto = edgeData.photo_url || edgeData.photos?.[0]?.proxiedUrl;
-              if (firstPhoto) {
-                fetchedPhotoUrl = firstPhoto;
-                setPhotoPreviewUrl(firstPhoto);
-                try {
-                  const imgResp = await fetch(firstPhoto);
-                  if (imgResp.ok) {
-                    const blob = await imgResp.blob();
-                    fetchedPhotoFile = new File([blob], `imo_${targetImo}.jpg`, {
-                      type: blob.type || 'image/jpeg',
-                    });
-                    setPhotoFile(fetchedPhotoFile);
-                  }
-                } catch {
-                  // Keep preview URL even if blob conversion fails
-                }
-              }
-            }
-          }
-        } catch {
-          // Proceed with local adaptive forge if offline
-        }
-
-        // Instant preview: render accurate parametric + logo hull in the 3D Room immediately (~1-2s)
-        // before running the 20s Microsoft TRELLIS 2K neural image-to-3D upgrade so the user gets immediate visual feedback!
-        setForgeProgressPct(48);
-        await runAdaptiveForge(fetchedPhotoFile, !fetchedPhotoFile, {
-          imoNumber: Number(targetImo),
-          hullArchetype: resolvedArch,
-          loaMeters: resolvedLoa,
-          beamMeters: resolvedBeam,
-          draftMeters: resolvedDraft,
-          vesselName: resolvedName,
-        });
-
-        let neuralEngineLabel = 'Watertight .GLB + 64B .USDZ Ready';
-        if (fetchedPhotoUrl) {
-          setForging(true);
-          setForgeProgressPct(72);
-          setForgeStatusMsg(`Microsoft TRELLIS 2K Neural 3D · ${resolvedName}...`);
-          try {
-            const t0 = performance.now();
-            const nResp = await fetch('/api/v1/fleet/image-to-3d', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                imageUrl: fetchedPhotoUrl,
-                imo: targetImo,
-                vesselName: resolvedName,
-              }),
-            });
-            const nCt = (nResp.headers.get('content-type') || '').toLowerCase();
-            if (nResp.ok && nCt.includes('model/gltf-binary')) {
-              const glbBuf = await nResp.arrayBuffer();
-              if (glbBuf.byteLength > 256) {
-                const glbBytes = new Uint8Array(glbBuf);
-                const glbSha = sha256HexSync(glbBytes);
-                const usd = buildOpenUsdVesselPackage({
-                  imoNumber: targetImo,
-                  vesselName: resolvedName,
-                  companyId: activeCompany?.companyId ?? 'unassigned-draft',
-                  companyName: activeCompany?.legalName ?? 'CAELUS',
-                  hullArchetype: resolvedArch,
-                  loaMeters: resolvedLoa,
-                  beamMeters: resolvedBeam,
-                  draftMeters: resolvedDraft,
-                  ukcMeters: formalGate.effectiveUkcMeters,
-                  flipBowZ,
-                  brandColorHex: activeCompany?.brandColorHex ?? '#0F172A',
-                  executionTier: 'CPU_NATIVE_INT8',
-                  triangleCount: Math.max(4000, Math.round(glbBuf.byteLength / 96)),
-                  glbSha256: glbSha,
-                  ed25519SignatureHex: sealedEd25519Hex,
-                  adaSparkGateVerified: formalGate.adaSparkGateVerified,
-                });
-                setForgedOutcome({
-                  glbArrayBuffer: glbBuf,
-                  sha256: glbSha,
-                  sizeBytes: glbBuf.byteLength,
-                  triangleCount: Math.max(4000, Math.round(glbBuf.byteLength / 96)),
-                  generationMs: Math.round(performance.now() - t0),
-                  executionTier: 'CPU_NATIVE_INT8',
-                  source: 'CARBON_DAEMON',
-                  mode: 'PHOTO_FORGED_CPU',
-                  photoAssetSha256: null,
-                  adaSparkGateVerified: formalGate.adaSparkGateVerified,
-                  nativeAdaSparkLinked: false,
-                  flipBowZ,
-                  openUsdUsda: usd.usdaText,
-                  openUsdBytes: usd.bytes,
-                  openUsdSha256: usd.sha256,
-                  openUsdFilename: usd.filename,
-                  openUsdDownloadUrl: usd.downloadUrl,
-                });
-                setForgeProgressPct(100);
-                neuralEngineLabel = `Microsoft TRELLIS Neural 3D (${Math.round(glbBuf.byteLength / 1024)} KB .GLB)`;
-                setForgeStatusMsg(neuralEngineLabel);
-                onNotifySuccess?.(`${resolvedName} · 2K Neural 3B model hazır!`);
-              }
-            }
-          } catch {
-            // Instant parametric preview already loaded in the 3D Room
-          }
-        }
-        const doneIso = new Date().toISOString();
-        setHarvestStages([
-          { stage_index: 1, stage_id: 'spark_lean4_imo', label_tr: hCopy.stage1, status: 'DONE', detail: `IMO ${targetImo} (${resolvedName})`, timestamp_utc: doneIso },
-          { stage_index: 2, stage_id: 'multi_source_photo', label_tr: hCopy.stage2, status: 'DONE', detail: fetchedPhotoUrl ? `${resolvedArch} · ${resolvedLoa}m × ${resolvedBeam}m` : photoUrlFallback.trim() || hCopy.wafHint, timestamp_utc: doneIso },
-          { stage_index: 3, stage_id: 'antijunk_sha256', label_tr: hCopy.stage3, status: 'DONE', detail: 'SHA-256 Verified', timestamp_utc: doneIso },
-          { stage_index: 4, stage_id: 'glb_openusd_forge', label_tr: hCopy.stage4, status: 'DONE', detail: neuralEngineLabel, timestamp_utc: doneIso },
-        ]);
-      }
-    } finally {
-      setHarvestingImo(false);
-      setForging(false);
-    }
-  };
-
   // Listen to MapLibre AIS Drawer "Open in Fleet Studio (IMO)" deep-link events
   useEffect(() => {
     const onOpenImo = (ev: Event) => {
       const detail = (ev as CustomEvent<{ imo?: string }>).detail;
       if (detail?.imo) {
-        void handleHarvestAndForgeImo(detail.imo);
+        setImoSearchQuery(detail.imo.replace(/\D/g, '').slice(0, 7));
       }
     };
     window.addEventListener('caelus:open-imo-fleet-studio', onOpenImo);
@@ -984,23 +846,37 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             </div>
           )}
 
-          {/* 1. Company Profile Strip */}
+          <StageStepper
+            stages={[1, 2, 3, 4].map((n) => ({ index: n, title: stageCopy[`t${n}` as 't1'], status: stageStatus[n - 1] }))}
+            onJump={jumpToStage}
+          />
+
+          <StageCard
+            index={1}
+            title={stageCopy.t1}
+            summary={activeCompany?.legalName ?? null}
+            status={stageStatus[0]}
+            open={openStages[1]}
+            onToggle={() => toggleStage(1)}
+          >
           <CompanyProfileBar
             companies={vault.companies}
             activeCompany={activeCompany}
             onSelectCompany={(id) => fleetVaultStore.setActiveCompany(id)}
             onCreateCompany={(inp) => fleetVaultStore.createCompanyProfile(inp)}
-            onCompanyLogoResolved={(cid, logoUrl) => fleetVaultStore.updateCompanyLogo(cid, logoUrl)}
-            onSelectLiveVesselImo={(imo, vName) => {
-              setImoSearchQuery(imo);
-              setImoInput(imo);
-              if (vName) setVesselName(vName);
-              void handleHarvestAndForgeImo(imo, vName);
-            }}
             onNotify={onNotifySuccess}
           />
 
-          {/* 1b. Sharp 0px IMO Instant Harvester & 4-Stage OpenUSD Pipeline */}
+          </StageCard>
+
+          <StageCard
+            index={2}
+            title={stageCopy.t2}
+            summary={imoIsValid ? `IMO ${cleanImo} · ${vesselName}` : null}
+            status={stageStatus[1]}
+            open={openStages[2]}
+            onToggle={() => toggleStage(2)}
+          >
           <section
             data-testid="fleet-imo-search-bar"
             className="caelus-panel"
@@ -1030,12 +906,12 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
               <button
                 type="button"
                 data-testid="fleet-imo-harvest-btn"
-                disabled={harvestingImo}
-                onClick={() => void handleHarvestAndForgeImo()}
+                disabled={forging || !imoIsValid}
+                onClick={() => void handleManualImoForge()}
                 className="caelus-btn-primary"
                 style={{ padding: '6px 12px', fontSize: '11px', fontWeight: 700, borderRadius: '0px', whiteSpace: 'nowrap' }}
               >
-                {harvestingImo ? hCopy.searchingBtn : hCopy.searchBtn}
+                {forging ? hCopy.searchingBtn : hCopy.forgeBtn}
               </button>
             </div>
             <input
@@ -1047,6 +923,40 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
               placeholder={hCopy.photoUrlPlaceholder}
               style={{ fontSize: '11px', borderRadius: '0px' }}
             />
+            {identityState === 'found' && officialIdentity && (
+              <div
+                data-testid="fleet-imo-official-identity"
+                className="caelus-telemetry-num"
+                style={{ fontSize: '11px', color: '#D4D4D4', border: '1px solid #262626', padding: '6px 8px' }}
+              >
+                <div style={{ color: '#34D399', fontWeight: 700 }}>
+                  {hCopy.identityTitle} · {officialIdentity.sources.map((x) => x.id).join(' + ')}
+                </div>
+                <div>
+                  {[
+                    officialIdentity.name,
+                    officialIdentity.flagIso2,
+                    officialIdentity.mmsi ? `MMSI ${officialIdentity.mmsi}` : null,
+                    officialIdentity.loaMm ? `${Math.round(officialIdentity.loaMm / 100) / 10} m` : null,
+                    officialIdentity.beamMm ? `${Math.round(officialIdentity.beamMm / 100) / 10} m` : null,
+                    officialIdentity.buildYear,
+                    officialIdentity.builder,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </div>
+              </div>
+            )}
+            {identityState === 'none' && (
+              <div data-testid="fleet-imo-identity-none" style={{ fontSize: '11px', color: '#A3A3A3' }}>
+                {hCopy.identityNone}
+              </div>
+            )}
+            {photoSavedFor && photoSavedFor === imoSearchQuery && (
+              <div data-testid="fleet-photo-saved" style={{ fontSize: '11px', color: '#34D399' }}>
+                {hCopy.photoSaved}
+              </div>
+            )}
             {harvestError && (
               <div data-testid="fleet-imo-harvest-error" style={{ fontSize: '11px', color: '#F87171' }}>
                 {harvestError}
@@ -1105,6 +1015,234 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             )}
           </section>
 
+          {/* 3. Structured 2-Column Vessel Technical Form */}
+          <section
+            data-testid="fleet-vessel-form-section"
+            className="caelus-panel"
+            style={{
+              padding: '12px',
+              background: 'var(--caelus-surface)',
+              borderColor: 'var(--caelus-border-subtle)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+            }}
+          >
+            <span className="caelus-label-xs">{tf('fleet-form-heading')}</span>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '8px' }}>
+              <label style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span className="caelus-label-xs">{tf('fleet-field-vessel-name')}</span>
+                <input
+                  type="text"
+                  data-testid="fleet-vessel-name-input"
+                  className="caelus-input"
+                  value={vesselName}
+                  onChange={(e) => setVesselName(e.target.value)}
+                  placeholder={t('ui.sampleVesselNamePh')}
+                  style={{ fontSize: '12px' }}
+                />
+              </label>
+
+              {/* IMO with Live Modulo-10 Check-Digit Indicator */}
+              <label style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                  <span className="caelus-label-xs">{tf('fleet-field-imo')}</span>
+                  {cleanImo.length > 0 && (
+                    <span
+                      data-testid="fleet-imo-mod10-badge"
+                      data-valid={imoIsValid ? 'true' : 'false'}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        fontSize: '10px',
+                        fontWeight: 700,
+                        color: imoIsValid ? '#34D399' : '#F87171',
+                      }}
+                    >
+                      {imoIsValid ? <CheckCircle2 size={11} /> : <AlertCircle size={11} />}
+                      <span>{imoIsValid ? tf('fleet-imo-valid') : tf('fleet-imo-invalid')}</span>
+                    </span>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={7}
+                  data-testid="fleet-imo-input"
+                  className="caelus-input caelus-telemetry-num"
+                  value={imoInput}
+                  onChange={(e) => setImoInput(e.target.value.replace(/\D/g, '').slice(0, 7))}
+                  placeholder="9074729"
+                  style={{ fontSize: '12.5px', fontWeight: 600 }}
+                />
+              </label>
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span className="caelus-label-xs">{tf('fleet-field-mmsi')}</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={9}
+                  data-testid="fleet-mmsi-input"
+                  className="caelus-input caelus-telemetry-num"
+                  value={mmsiInput}
+                  onChange={(e) => setMmsiInput(e.target.value.replace(/\D/g, '').slice(0, 9))}
+                  placeholder="271044510"
+                  style={{ fontSize: '12px' }}
+                />
+              </label>
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span className="caelus-label-xs">{tf('fleet-field-flag')}</span>
+                <input
+                  type="text"
+                  maxLength={3}
+                  data-testid="fleet-flag-input"
+                  className="caelus-input caelus-telemetry-num"
+                  value={flagInput}
+                  onChange={(e) => setFlagInput(e.target.value.toUpperCase().slice(0, 3))}
+                  placeholder={t('ui.sampleFlagPh')}
+                  style={{ fontSize: '12px' }}
+                />
+              </label>
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span className="caelus-label-xs">{tf('fleet-field-class-society')}</span>
+                <select
+                  data-testid="fleet-class-select"
+                  className="caelus-input"
+                  value={classSociety}
+                  onChange={(e) => setClassSociety(e.target.value as ClassificationSocietyId)}
+                  style={{ fontSize: '12px', height: '32px', padding: '0 8px' }}
+                >
+                  {CLASS_SOCIETIES.map((soc) => (
+                    <option key={soc} value={soc}>
+                      {soc.replace(/_/g, ' ')}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span className="caelus-label-xs">{tf('fleet-field-archetype')}</span>
+                <select
+                  data-testid="fleet-archetype-select"
+                  className="caelus-input"
+                  value={hullArchetype}
+                  onChange={(e) => setHullArchetype(e.target.value as HullArchetype)}
+                  style={{ fontSize: '12px', height: '32px', padding: '0 8px' }}
+                >
+                  {ARCHETYPE_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {tf(opt.key)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span className="caelus-label-xs">{tf('fleet-field-loa')}</span>
+                <input
+                  type="number"
+                  step="0.1"
+                  min={10}
+                  max={460}
+                  data-testid="fleet-loa-input"
+                  className="caelus-input caelus-telemetry-num"
+                  value={loaMeters}
+                  onChange={(e) => setLoaMeters(Number(e.target.value) || 0)}
+                  style={{ fontSize: '12px' }}
+                />
+              </label>
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span className="caelus-label-xs">{tf('fleet-field-beam')}</span>
+                <input
+                  type="number"
+                  step="0.1"
+                  min={3}
+                  max={75}
+                  data-testid="fleet-beam-input"
+                  className="caelus-input caelus-telemetry-num"
+                  value={beamMeters}
+                  onChange={(e) => setBeamMeters(Number(e.target.value) || 0)}
+                  style={{ fontSize: '12px' }}
+                />
+              </label>
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span className="caelus-label-xs">{tf('fleet-field-draft')}</span>
+                <input
+                  type="number"
+                  step="0.05"
+                  min={0.5}
+                  max={30}
+                  data-testid="fleet-draft-input"
+                  className="caelus-input caelus-telemetry-num"
+                  value={draftMeters}
+                  onChange={(e) => setDraftMeters(Number(e.target.value) || 0)}
+                  style={{ fontSize: '12px' }}
+                />
+              </label>
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span className="caelus-label-xs">{tf('fleet-field-speed')}</span>
+                <input
+                  type="number"
+                  step="0.5"
+                  min={4}
+                  max={60}
+                  data-testid="fleet-speed-input"
+                  className="caelus-input caelus-telemetry-num"
+                  value={serviceSpeedKnots}
+                  onChange={(e) => setServiceSpeedKnots(Number(e.target.value) || 0)}
+                  style={{ fontSize: '12px' }}
+                />
+              </label>
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span className="caelus-label-xs">{tf('fleet-field-pax')}</span>
+                <input
+                  type="number"
+                  step="10"
+                  min={0}
+                  max={5000}
+                  data-testid="fleet-pax-input"
+                  className="caelus-input caelus-telemetry-num"
+                  value={paxCapacity}
+                  onChange={(e) => setPaxCapacity(Math.max(0, Number(e.target.value) || 0))}
+                  style={{ fontSize: '12px' }}
+                />
+              </label>
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span className="caelus-label-xs">{tf('fleet-field-cars')}</span>
+                <input
+                  type="number"
+                  step="5"
+                  min={0}
+                  max={1200}
+                  data-testid="fleet-cars-input"
+                  className="caelus-input caelus-telemetry-num"
+                  value={carCapacity}
+                  onChange={(e) => setCarCapacity(Math.max(0, Number(e.target.value) || 0))}
+                  style={{ fontSize: '12px' }}
+                />
+              </label>
+            </div>
+          </section>
+          </StageCard>
+
+          <StageCard
+            index={3}
+            title={stageCopy.t3}
+            summary={photoFile ? photoFile.name : null}
+            status={stageStatus[2]}
+            open={openStages[3]}
+            onToggle={() => toggleStage(3)}
+          >
           {/* 2. Adaptive Photo-to-GLB / Custom CAD Dropzone */}
           <section
             data-testid="fleet-photo-dropzone-section"
@@ -1332,224 +1470,30 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             )}
           </section>
 
-          {/* 3. Structured 2-Column Vessel Technical Form */}
-          <section
-            data-testid="fleet-vessel-form-section"
-            className="caelus-panel"
-            style={{
-              padding: '12px',
-              background: 'var(--caelus-surface)',
-              borderColor: 'var(--caelus-border-subtle)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '10px',
-            }}
+          </StageCard>
+
+          <StageCard
+            index={4}
+            title={stageCopy.t4}
+            summary={forgedOutcome ? `${forgedOutcome.triangleCount} △` : null}
+            status={stageStatus[3]}
+            open={openStages[4]}
+            onToggle={() => toggleStage(4)}
           >
-            <span className="caelus-label-xs">{tf('fleet-form-heading')}</span>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-              <label style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span className="caelus-label-xs">{tf('fleet-field-vessel-name')}</span>
-                <input
-                  type="text"
-                  data-testid="fleet-vessel-name-input"
-                  className="caelus-input"
-                  value={vesselName}
-                  onChange={(e) => setVesselName(e.target.value)}
-                  placeholder={t('ui.sampleVesselNamePh')}
-                  style={{ fontSize: '12px' }}
-                />
-              </label>
-
-              {/* IMO with Live Modulo-10 Check-Digit Indicator */}
-              <label style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
-                  <span className="caelus-label-xs">{tf('fleet-field-imo')}</span>
-                  {cleanImo.length > 0 && (
-                    <span
-                      data-testid="fleet-imo-mod10-badge"
-                      data-valid={imoIsValid ? 'true' : 'false'}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        fontSize: '10px',
-                        fontWeight: 700,
-                        color: imoIsValid ? '#34D399' : '#F87171',
-                      }}
-                    >
-                      {imoIsValid ? <CheckCircle2 size={11} /> : <AlertCircle size={11} />}
-                      <span>{imoIsValid ? tf('fleet-imo-valid') : tf('fleet-imo-invalid')}</span>
-                    </span>
-                  )}
-                </div>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={7}
-                  data-testid="fleet-imo-input"
-                  className="caelus-input caelus-telemetry-num"
-                  value={imoInput}
-                  onChange={(e) => setImoInput(e.target.value.replace(/\D/g, '').slice(0, 7))}
-                  placeholder="9074729"
-                  style={{ fontSize: '12.5px', fontWeight: 600 }}
-                />
-              </label>
-
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span className="caelus-label-xs">{tf('fleet-field-mmsi')}</span>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={9}
-                  data-testid="fleet-mmsi-input"
-                  className="caelus-input caelus-telemetry-num"
-                  value={mmsiInput}
-                  onChange={(e) => setMmsiInput(e.target.value.replace(/\D/g, '').slice(0, 9))}
-                  placeholder="271044510"
-                  style={{ fontSize: '12px' }}
-                />
-              </label>
-
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span className="caelus-label-xs">{tf('fleet-field-flag')}</span>
-                <input
-                  type="text"
-                  maxLength={3}
-                  data-testid="fleet-flag-input"
-                  className="caelus-input caelus-telemetry-num"
-                  value={flagInput}
-                  onChange={(e) => setFlagInput(e.target.value.toUpperCase().slice(0, 3))}
-                  placeholder={t('ui.sampleFlagPh')}
-                  style={{ fontSize: '12px' }}
-                />
-              </label>
-
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span className="caelus-label-xs">{tf('fleet-field-class-society')}</span>
-                <select
-                  data-testid="fleet-class-select"
-                  className="caelus-input"
-                  value={classSociety}
-                  onChange={(e) => setClassSociety(e.target.value as ClassificationSocietyId)}
-                  style={{ fontSize: '12px', height: '32px', padding: '0 8px' }}
-                >
-                  {CLASS_SOCIETIES.map((soc) => (
-                    <option key={soc} value={soc}>
-                      {soc.replace(/_/g, ' ')}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span className="caelus-label-xs">{tf('fleet-field-archetype')}</span>
-                <select
-                  data-testid="fleet-archetype-select"
-                  className="caelus-input"
-                  value={hullArchetype}
-                  onChange={(e) => setHullArchetype(e.target.value as HullArchetype)}
-                  style={{ fontSize: '12px', height: '32px', padding: '0 8px' }}
-                >
-                  {ARCHETYPE_OPTIONS.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {tf(opt.key)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span className="caelus-label-xs">{tf('fleet-field-loa')}</span>
-                <input
-                  type="number"
-                  step="0.1"
-                  min={10}
-                  max={460}
-                  data-testid="fleet-loa-input"
-                  className="caelus-input caelus-telemetry-num"
-                  value={loaMeters}
-                  onChange={(e) => setLoaMeters(Number(e.target.value) || 0)}
-                  style={{ fontSize: '12px' }}
-                />
-              </label>
-
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span className="caelus-label-xs">{tf('fleet-field-beam')}</span>
-                <input
-                  type="number"
-                  step="0.1"
-                  min={3}
-                  max={75}
-                  data-testid="fleet-beam-input"
-                  className="caelus-input caelus-telemetry-num"
-                  value={beamMeters}
-                  onChange={(e) => setBeamMeters(Number(e.target.value) || 0)}
-                  style={{ fontSize: '12px' }}
-                />
-              </label>
-
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span className="caelus-label-xs">{tf('fleet-field-draft')}</span>
-                <input
-                  type="number"
-                  step="0.05"
-                  min={0.5}
-                  max={30}
-                  data-testid="fleet-draft-input"
-                  className="caelus-input caelus-telemetry-num"
-                  value={draftMeters}
-                  onChange={(e) => setDraftMeters(Number(e.target.value) || 0)}
-                  style={{ fontSize: '12px' }}
-                />
-              </label>
-
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span className="caelus-label-xs">{tf('fleet-field-speed')}</span>
-                <input
-                  type="number"
-                  step="0.5"
-                  min={4}
-                  max={60}
-                  data-testid="fleet-speed-input"
-                  className="caelus-input caelus-telemetry-num"
-                  value={serviceSpeedKnots}
-                  onChange={(e) => setServiceSpeedKnots(Number(e.target.value) || 0)}
-                  style={{ fontSize: '12px' }}
-                />
-              </label>
-
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span className="caelus-label-xs">{tf('fleet-field-pax')}</span>
-                <input
-                  type="number"
-                  step="10"
-                  min={0}
-                  max={5000}
-                  data-testid="fleet-pax-input"
-                  className="caelus-input caelus-telemetry-num"
-                  value={paxCapacity}
-                  onChange={(e) => setPaxCapacity(Math.max(0, Number(e.target.value) || 0))}
-                  style={{ fontSize: '12px' }}
-                />
-              </label>
-
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span className="caelus-label-xs">{tf('fleet-field-cars')}</span>
-                <input
-                  type="number"
-                  step="5"
-                  min={0}
-                  max={1200}
-                  data-testid="fleet-cars-input"
-                  className="caelus-input caelus-telemetry-num"
-                  value={carCapacity}
-                  onChange={(e) => setCarCapacity(Math.max(0, Number(e.target.value) || 0))}
-                  style={{ fontSize: '12px' }}
-                />
-              </label>
+            <div data-testid="fleet-stage-model-status" className="caelus-telemetry-num" style={{ fontSize: '11px', color: '#D4D4D4', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              {forging ? (
+                <span>{`${forgeProgressPct}%`}</span>
+              ) : forgedOutcome ? (
+                <>
+                  <span style={{ color: '#34D399', fontWeight: 700 }}>{stageCopy.modelReady}</span>
+                  <span>{`${forgedOutcome.triangleCount} △ · ${Math.max(1, Math.round(forgedOutcome.sizeBytes / 1024))} KB · ${forgedOutcome.mode}`}</span>
+                </>
+              ) : (
+                <span style={{ color: '#A3A3A3' }}>{stageCopy.modelHint}</span>
+              )}
             </div>
-          </section>
+          </StageCard>
+
         </div>
 
         {/* 4. Sticky Footer Action Bar */}
