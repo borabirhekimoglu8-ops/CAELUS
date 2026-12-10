@@ -4,7 +4,7 @@
  *
  * Generates `public/tiles/basemap.pmtiles` (< 15 MiB, Cloudflare Pages 25 MiB safe)
  * directly from local verified GeoJSON & UN/LOCODE sources:
- *   - `public/geo/ne_110m_land.geojson`        -> vector layer `land`
+ *   - `public/geo/ne_50m_land.geojson`         -> vector layer `land` (matches the 50m coastline)
  *   - `public/geo/ne_50m_coastline.geojson`    -> vector layer `coastline`
  *   - `data/geo/eca_seca_zones.geojson`        -> vector layer `eca_zones`
  *   - `data/geo/chokepoints_straits.geojson`   -> vector layer `chokepoints`
@@ -612,7 +612,7 @@ function enumerateTargetTiles() {
 async function main() {
   const t0 = Date.now();
   const landGeo = JSON.parse(
-    fs.readFileSync(path.join(REPO_ROOT, 'public', 'geo', 'ne_110m_land.geojson'), 'utf8')
+    fs.readFileSync(path.join(REPO_ROOT, 'public', 'geo', 'ne_50m_land.geojson'), 'utf8')
   );
   const coastGeo = JSON.parse(
     fs.readFileSync(path.join(REPO_ROOT, 'public', 'geo', 'ne_50m_coastline.geojson'), 'utf8')
