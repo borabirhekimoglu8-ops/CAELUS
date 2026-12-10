@@ -184,13 +184,7 @@ export async function normalizeShipGlbWaterlineAndLoa(
   };
 }
 
-export async function loadImoVesselGlbFromVault(
-  imo: string,
-  fallbackVessel?: import('../data/imoVesselsRegistry').VerifiedImoVessel | null
-): Promise<Uint8Array | null> {
-  const cleanImo = imo.replace(/\D/g, '');
-  if (cleanImo.length !== 7) return null;
-
+async function readImoVaultCaches(cleanImo: string): Promise<Uint8Array | null> {
   try {
     const { fleetVaultStore } = await import('../data/fleetVaultStore');
     const memVaultBytes = fleetVaultStore.getCachedGlbBytes(cleanImo);
@@ -235,9 +229,28 @@ export async function loadImoVesselGlbFromVault(
     // Çevrimdışı modda yerel kasa kullanılır
   }
 
+  return null;
+}
+
+export async function loadImoVesselGlbFromVault(
+  imo: string,
+  fallbackVessel?: import('../data/imoVesselsRegistry').VerifiedImoVessel | null
+): Promise<Uint8Array | null> {
+  const cleanImo = String(imo ?? '').replace(/\D/g, '');
+  const hasValidImo = cleanImo.length === 7;
+  // Ships without a 7-digit IMO (most live AIS targets, unassigned envelopes) have no
+  // per-IMO vault entry, but must still get a class GLB / synthesized hull when the caller
+  // hands us a vessel envelope. Previously they returned null and nothing was drawn.
+  if (!hasValidImo && !fallbackVessel) return null;
+
+  if (hasValidImo) {
+    const cached = await readImoVaultCaches(cleanImo);
+    if (cached) return cached;
+  }
+
   // Pre-baked Offline Meshopt + KTX2 Class GLB Lookup (deterministic, zero dummy cubes)
   let resolvedVessel = fallbackVessel ?? null;
-  if (!resolvedVessel && fallbackVessel !== null) {
+  if (!resolvedVessel && fallbackVessel !== null && hasValidImo) {
     try {
       const { getResolvedVesselByImo } = await import('../data/imoVesselsRegistry');
       resolvedVessel = getResolvedVesselByImo(cleanImo);
@@ -265,11 +278,19 @@ export async function loadImoVesselGlbFromVault(
       // Fall through to deterministic synthesis when offline static server isn't mounted (e.g. jsdom unit tests)
     }
 
+    // The naval photo->GLB engine seals by IMO and rejects anything that is not 7 digits, so a
+    // no-IMO AIS target stops here; the map then draws its lofted class silhouette instead.
+    if (!hasValidImo) return null;
+
     try {
       const { synthesizeAndSealTier1Glb } = await import('./hybridGlbPipeline');
       const res = await synthesizeAndSealTier1Glb(resolvedVessel);
-      return res.glbBytes;
-    } catch {
+      return res.glbBytes && res.glbBytes.byteLength > 0 ? res.glbBytes : null;
+    } catch (err) {
+      console.warn(
+        `[glbVault] hull synthesis failed for IMO ${cleanImo}`,
+        err
+      );
       return null;
     }
   }

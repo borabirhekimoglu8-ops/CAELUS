@@ -9,6 +9,13 @@ import { attachWebGLContextLossGuard } from '../core/webgl/ContextLossGuard';
 import { gpuBudgetGuard } from '../core/webgl/GpuBudgetGuard';
 import { singleWebGLContext } from '../core/webgl/SingleWebGLContext';
 import { loadImoVesselGlbFromVault } from '../three/glbVault';
+import {
+  aisTargetModelKey,
+  buildRenderableVesselFromAisTarget,
+  computeVesselRtcScale,
+  headingDegToRtcRotationZ,
+  moveRtcGroupTo,
+} from './vesselModelPlacement';
 import { isStaticProductionHost, markStaticHtmlHostDetected } from '../lib/safeJsonFetch';
 import {
   clampDpr,
@@ -923,6 +930,9 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   const parsedGlbTemplateRef = useRef<any>(null);
   const instancedPoolRef = useRef<InstancedHullPool | null>(null);
   const shipGroupRef = useRef<any>(null);
+  // 3D model of the live AIS target the user clicked (independent of the voyage vessel)
+  const aisShipGroupRef = useRef<any>(null);
+  const aisShipModelRef = useRef<any>(null);
   const animTimerRef = useRef<number>(0);
   const lastInteractionMsRef = useRef<number>(performance.now());
   const timeline4dRef = useRef<Timeline4DBuffer>(new Timeline4DBuffer(512));
@@ -1062,6 +1072,11 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         mapSceneRef.current = null;
       }
       shipGroupRef.current = null;
+      aisShipGroupRef.current = null;
+      if (aisShipModelRef.current && !aisShipModelRef.current.userData?.caelusLruManaged) {
+        disposeObject3DRecursive(aisShipModelRef.current);
+      }
+      aisShipModelRef.current = null;
 
       if (mapRef.current) {
         try {
@@ -2057,36 +2072,173 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     }
   }, [route.origin.unlocode, route.destination.unlocode, globeMode, blueprintCadMode]);
 
+  // Shared: create the MapLibre <-> Three.js scene once the style is ready.
+  const ensureMapScene = (MapSceneCtor: any): any => {
+    if (!mapRef.current) return null;
+    if (!mapSceneRef.current && (styleReadyRef.current || mapRef.current.isStyleLoaded())) {
+      try {
+        mapSceneRef.current = new MapSceneCtor(mapRef.current as any, {
+          enablePostProcessing: false,
+          preserveDrawingBuffer: false,
+        });
+        mapSceneRef.current?._renderer?.setPixelRatio?.(clampDpr());
+      } catch (err) {
+        console.warn('[MaritimeMapScene] could not create 3D map scene', err);
+        mapSceneRef.current = null;
+      }
+    }
+    return mapSceneRef.current;
+  };
+
+  // Shared: decode GLB bytes into a seated, outlined vessel Object3D. Never returns null:
+  // missing or undecodable bytes fall back to the lofted naval silhouette so EVERY selected
+  // ship gets a 3D hull on the map.
+  const buildVesselModelInstance = async (
+    modelVessel: VerifiedImoVessel,
+    bytes: Uint8Array | null,
+    lruScope: string,
+    isActive: () => boolean
+  ): Promise<{
+    glbInstance: any;
+    lod1Geo: any;
+    lod1Mat: any;
+    isLruManagedInstance: boolean;
+    classKey: ReturnType<typeof vesselClassKeyFromId>;
+    loaMeters: number;
+  } | null> => {
+    const internalRenderer = mapSceneRef.current?._renderer ?? null;
+    const classId = vesselClassIdFromHullCategory(modelVessel.hullType);
+    const classKey = vesselClassKeyFromId(classId);
+    const loaMeters = modelVessel.loaMeters > 5 ? modelVessel.loaMeters : 120;
+    const beamMeters = modelVessel.beamMeters > 3 ? modelVessel.beamMeters : 20;
+    const draftMeters = modelVessel.draftMeters > 0.5 ? modelVessel.draftMeters : 5.4;
+
+    let glbInstance: any = null;
+    let lod1Geo: any = null;
+    let lod1Mat: any = null;
+    let isLruManagedInstance = false;
+
+    if (bytes && bytes.byteLength > 0) {
+      try {
+        const lruKey = `map:${lruScope}:${classKey}:${bytes.byteLength}`;
+        const cachedEntry = await neonGlbManager.decodeAndCacheGlbBuffer(
+          lruKey,
+          classKey,
+          classId,
+          `/assets/models/${classKey}.glb`,
+          bytes.slice().buffer,
+          internalRenderer
+        );
+        if (!isActive()) return null;
+        glbInstance = neonGlbManager.instantiateCachedScene(cachedEntry);
+        isLruManagedInstance = true;
+        lod1Geo = cachedEntry.lod1Geometry;
+        lod1Mat = cachedEntry.lod1Material;
+      } catch (err) {
+        console.warn(`[MaritimeMapScene] GLB decode failed for ${lruScope}, using silhouette`, err);
+        glbInstance = null;
+      }
+    }
+    if (!isActive()) return null;
+    if (!glbInstance) {
+      // Item 8: Safe Missing-Model Fallback (lofted naval silhouette, NEVER raw cube)
+      glbInstance = createSafeSilhouetteFallbackGroup(
+        classKey,
+        loaMeters,
+        beamMeters,
+        draftMeters,
+        'FALLBACK SILHOUETTE'
+      );
+    }
+
+    // Enforce clean single-tier visibility (LOD0 visible, LOD1/LOD2 hidden by default)
+    let hasLod0 = false;
+    glbInstance.traverse((obj: any) => {
+      if (obj.name === 'LOD0' || obj.name?.startsWith('LOD0')) hasLod0 = true;
+    });
+    if (hasLod0) {
+      glbInstance.traverse((obj: any) => {
+        if (obj.name === 'LOD1' || obj.name === 'LOD2' || obj.name?.includes('LOD2')) {
+          obj.visible = false;
+        }
+      });
+    }
+
+    seatVesselAtWaterline(glbInstance, loaMeters, draftMeters);
+    glbInstance.userData = {
+      ...glbInstance.userData,
+      caelusBaseWaterlineY: glbInstance.position.y,
+      caelusLruManaged: isLruManagedInstance,
+    };
+    if (isLruManagedInstance) {
+      glbInstance.traverse((obj: any) => {
+        obj.userData = {
+          ...obj.userData,
+          caelusLruManaged: true,
+        };
+      });
+    }
+    return { glbInstance, lod1Geo, lod1Mat, isLruManagedInstance, classKey, loaMeters };
+  };
+
+  // Shared: wrap a Y-up glTF vessel in a MapLibre Z-up RTC group with a true metric scale.
+  const createVesselRtcGroup = (
+    Creator: any,
+    THREE: any,
+    glbInstance: any,
+    lon: number,
+    lat: number,
+    headingDeg: number,
+    loaMeters: number
+  ): any => {
+    const zoom = mapRef.current?.getZoom?.() ?? 10;
+    const s = computeVesselRtcScale(lat, zoom, loaMeters);
+    const rtcGroup = Creator.createRTCGroup([lon, lat, 0], [0, 0, headingDegToRtcRotationZ(headingDeg)], [s, s, s]);
+    rtcGroup.userData = { ...rtcGroup.userData, caelusLoaMeters: loaMeters, caelusLat: lat };
+    // Convert Three.js Y-up glTF/TRELLIS vessel to MapLibre Z-up surface frame so the ship sits upright on its keel
+    const uprightPivot = new THREE.Group();
+    uprightPivot.name = 'CAELUS_ZUP_UPRIGHT_PIVOT';
+    uprightPivot.rotation.x = Math.PI / 2;
+    uprightPivot.add(glbInstance);
+    rtcGroup.add(uprightPivot);
+    return rtcGroup;
+  };
+
+  const detachLruManagedChildren = (root: any) => {
+    if (!root || typeof root.traverse !== 'function') return;
+    const toDetach: Array<{ parent: any; child: any }> = [];
+    root.traverse((obj: any) => {
+      if (obj !== root && obj?.userData?.caelusLruManaged && obj.parent) {
+        toDetach.push({ parent: obj.parent, child: obj });
+      }
+    });
+    for (const { parent, child } of toDetach) {
+      parent.remove(child);
+    }
+  };
+
+  const removeRtcGroups = (groups: any) => {
+    if (!groups) return;
+    const list = Array.isArray(groups) ? groups : [groups];
+    for (const grp of list) {
+      try {
+        detachLruManagedChildren(grp);
+        mapSceneRef.current?.removeObject(grp);
+      } catch {
+        // safe cleanup
+      }
+    }
+  };
+
   // Decode & cache verified 3D `.glb` ONCE per vessel change (await MeshoptDecoder.ready + KTX2Loader!)
   // ZERO re-fetch or re-parse when scrubbing 4D voyageProgress!
   useEffect(() => {
     let active = true;
-    const detachLruManagedChildren = (root: any) => {
-      if (!root || typeof root.traverse !== 'function') return;
-      const toDetach: Array<{ parent: any; child: any }> = [];
-      root.traverse((obj: any) => {
-        if (obj !== root && obj?.userData?.caelusLruManaged && obj.parent) {
-          toDetach.push({ parent: obj.parent, child: obj });
-        }
-      });
-      for (const { parent, child } of toDetach) {
-        parent.remove(child);
-      }
-    };
+    const isActive = () => active && !!mapRef.current && !!mapSceneRef.current;
 
     const cleanupGroups = () => {
       if (mapSceneRef.current && shipGroupRef.current) {
-        const list = Array.isArray(shipGroupRef.current)
-          ? shipGroupRef.current
-          : [shipGroupRef.current];
-        for (const grp of list) {
-          try {
-            detachLruManagedChildren(grp);
-            mapSceneRef.current.removeObject(grp);
-          } catch {
-            // safe cleanup
-          }
-        }
+        removeRtcGroups(shipGroupRef.current);
       }
       shipGroupRef.current = null;
       if (instancedPoolRef.current) {
@@ -2103,90 +2255,32 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     cleanupGroups();
     if (!vessel || !mapRef.current) return;
 
-    loadImoVesselGlbFromVault(vessel.imo, vessel).then(async (bytes) => {
-      if (!active || !bytes || !mapRef.current) return;
+    loadImoVesselGlbFromVault(vessel.imo, vessel)
+      .catch((err) => {
+        console.warn(`[MaritimeMapScene] GLB load failed for IMO ${vessel.imo}`, err);
+        return null;
+      })
+      .then(async (bytes) => {
+      // A null result is NOT a reason to skip the ship: buildVesselModelInstance falls back
+      // to a lofted silhouette so the selected vessel is always drawn.
+      if (!active || !mapRef.current) return;
       const [{ Creator, MapScene }, THREE] = await Promise.all([
         import('@dvt3d/maplibre-three-plugin'),
         import('three'),
       ]);
       if (!active || !mapRef.current) return;
-
-      if (!mapSceneRef.current && (styleReadyRef.current || mapRef.current.isStyleLoaded())) {
-        try {
-          mapSceneRef.current = new MapScene(mapRef.current as any, {
-            enablePostProcessing: false,
-            preserveDrawingBuffer: false,
-          });
-          mapSceneRef.current?._renderer?.setPixelRatio?.(clampDpr());
-        } catch {
-          mapSceneRef.current = null;
-        }
-      }
-      if (!mapSceneRef.current) return;
+      if (!ensureMapScene(MapScene)) return;
 
       const internalRenderer = mapSceneRef.current?._renderer ?? null;
-      const classId = vesselClassIdFromHullCategory(vessel.hullType);
-      const classKey = vesselClassKeyFromId(classId);
-      const lruKey = `map:imo:${vessel.imo}:${classKey}:${bytes.byteLength}`;
+      const built = await buildVesselModelInstance(
+        vessel,
+        bytes,
+        `imo:${vessel.imo || vessel.mmsi || vessel.name}`,
+        isActive
+      );
+      if (!built || !isActive()) return;
+      const { glbInstance, lod1Geo, lod1Mat, classKey, loaMeters } = built;
 
-      let glbInstance: any;
-      let lod1Geo: any = null;
-      let lod1Mat: any = null;
-      let isLruManagedInstance = false;
-
-      try {
-        const cachedEntry = await neonGlbManager.decodeAndCacheGlbBuffer(
-          lruKey,
-          classKey,
-          classId,
-          `/assets/models/${classKey}.glb`,
-          bytes.slice().buffer,
-          internalRenderer
-        );
-        if (!active || !mapSceneRef.current) return;
-        glbInstance = neonGlbManager.instantiateCachedScene(cachedEntry);
-        isLruManagedInstance = true;
-        lod1Geo = cachedEntry.lod1Geometry;
-        lod1Mat = cachedEntry.lod1Material;
-      } catch {
-        if (!active || !mapSceneRef.current) return;
-        // Item 8: Safe Missing-Model Fallback (lofted naval silhouette, NEVER raw cube)
-        glbInstance = createSafeSilhouetteFallbackGroup(
-          classKey,
-          vessel.loaMeters || 120,
-          vessel.beamMeters || 20,
-          vessel.draftMeters || 5.4,
-          'FALLBACK SILHOUETTE'
-        );
-      }
-
-      // Enforce clean single-tier visibility (LOD0 visible, LOD1/LOD2 hidden by default)
-      let hasLod0 = false;
-      glbInstance.traverse((obj: any) => {
-        if (obj.name === 'LOD0' || obj.name.startsWith('LOD0')) hasLod0 = true;
-      });
-      if (hasLod0) {
-        glbInstance.traverse((obj: any) => {
-          if (obj.name === 'LOD1' || obj.name === 'LOD2' || obj.name.includes('LOD2')) {
-            obj.visible = false;
-          }
-        });
-      }
-
-      seatVesselAtWaterline(glbInstance, vessel.loaMeters || 120, vessel.draftMeters || 5.4);
-      glbInstance.userData = {
-        ...glbInstance.userData,
-        caelusBaseWaterlineY: glbInstance.position.y,
-        caelusLruManaged: isLruManagedInstance,
-      };
-      if (isLruManagedInstance) {
-        glbInstance.traverse((obj: any) => {
-          obj.userData = {
-            ...obj.userData,
-            caelusLruManaged: true,
-          };
-        });
-      }
       // Apply sealed USER_VAULT bow flip (+Z) and company brand livery tint when present
       const vaultedRec = fleetVaultStore.getSealedRecordByImo(vessel.imo);
       if (vaultedRec) {
@@ -2205,7 +2299,8 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       parsedGlbTemplateRef.current = glbInstance;
 
       const pose = timeline4dRef.current.sampleAtProgress(voyageProgressRef.current);
-      const headingRad = ((-pose.headingDeg + 90) * Math.PI) / 180;
+      const poseLon = pose.lon || route.origin.lon;
+      const poseLat = pose.lat || route.origin.lat;
 
       if (wave2Layers.convoyTactical && lod1Geo && lod1Mat) {
         // Item 3: Render all same-class convoy hulls in ONE single InstancedMesh draw call!
@@ -2214,7 +2309,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           voyageProgress: voyageProgressRef.current,
           leadVessel: vessel,
         });
-        const leadPos = snap.members[0]?.position ?? [pose.lon || route.origin.lon, pose.lat || route.origin.lat];
+        const leadPos = snap.members[0]?.position ?? [poseLon, poseLat];
         const pool = new InstancedHullPool(Math.max(16, snap.members.length));
         const instMesh = pool.registerClassPrototype(classKey, lod1Geo.clone(), lod1Mat.clone());
         const upAxis = new THREE.Vector3(0, 1, 0);
@@ -2238,31 +2333,31 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           })
         );
         instancedPoolRef.current = pool;
-        const rtcGroup = Creator.createRTCGroup([leadPos[0], leadPos[1], 0], [0, 0, 0], [1, 1, 1]);
+        // Instance offsets are in metres: scale by plugin units-per-metre (NOT [1,1,1], which is ~39 m/unit)
+        const s = computeVesselRtcScale(leadPos[1], mapRef.current?.getZoom?.() ?? 10, loaMeters);
+        const rtcGroup = Creator.createRTCGroup([leadPos[0], leadPos[1], 0], [Math.PI / 2, 0, 0], [s, s, s]);
+        rtcGroup.userData = { ...rtcGroup.userData, caelusLoaMeters: loaMeters, caelusLat: leadPos[1] };
         rtcGroup.add(instMesh);
         mapSceneRef.current.addObject(rtcGroup);
         shipGroupRef.current = [rtcGroup];
       } else {
         const currentZoom = mapRef.current?.getZoom?.() ?? 10;
-        const visScale = currentZoom < 9.5 ? 10 : currentZoom < 11.5 ? 4.5 : currentZoom < 13 ? 2.2 : 1.0;
-        const rtcGroup = Creator.createRTCGroup(
-          [pose.lon || route.origin.lon, pose.lat || route.origin.lat, 0],
-          [0, 0, headingRad],
-          [visScale, visScale, visScale]
+        const rtcGroup = createVesselRtcGroup(
+          Creator,
+          THREE,
+          glbInstance,
+          poseLon,
+          poseLat,
+          pose.headingDeg,
+          loaMeters
         );
-        // Convert Three.js Y-up glTF/TRELLIS vessel to MapLibre Z-up surface frame so the ship sits upright on its keel
-        const uprightPivot = new THREE.Group();
-        uprightPivot.name = 'CAELUS_ZUP_UPRIGHT_PIVOT';
-        uprightPivot.rotation.x = Math.PI / 2;
-        uprightPivot.add(glbInstance);
-        rtcGroup.add(uprightPivot);
         mapSceneRef.current.addObject(rtcGroup);
         shipGroupRef.current = [rtcGroup];
         // Frame camera smoothly onto newly opened Fleet Studio vaulted 3D vessel so it is immediately visible
         if (vaultedRec && mapRef.current && currentZoom < 12.2) {
           try {
             mapRef.current.easeTo({
-              center: [pose.lon || route.origin.lon, pose.lat || route.origin.lat],
+              center: [poseLon, poseLat],
               zoom: 12.8,
               pitch: 56,
               duration: 750,
@@ -2291,6 +2386,116 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       cleanupGroups();
     };
   }, [vessel?.imo, wave2Layers.convoyTactical, globeMode, styleReadyVersion]);
+
+  // 3D model for the live AIS target the user clicked: every selected ship gets its own hull,
+  // including AIS targets without an IMO (class GLB / synthesized hull / silhouette).
+  const selectedAisModelKey = selectedAisVessel ? aisTargetModelKey(selectedAisVessel) : null;
+  useEffect(() => {
+    let active = true;
+    const isActive = () => active && !!mapRef.current && !!mapSceneRef.current;
+
+    const cleanupAisGroup = () => {
+      if (mapSceneRef.current && aisShipGroupRef.current) {
+        removeRtcGroups(aisShipGroupRef.current);
+      }
+      aisShipGroupRef.current = null;
+      if (aisShipModelRef.current && !aisShipModelRef.current.userData?.caelusLruManaged) {
+        disposeObject3DRecursive(aisShipModelRef.current);
+      }
+      aisShipModelRef.current = null;
+    };
+
+    cleanupAisGroup();
+    const target = selectedAisVessel;
+    if (!target || !mapRef.current) return;
+    if (!Number.isFinite(target.lat) || !Number.isFinite(target.lon)) return;
+    // The voyage vessel already has its own model; do not draw it twice.
+    if (vessel && target.imo && vessel.imo === target.imo) return;
+
+    void (async () => {
+      const { getResolvedVesselByImo } = await import('../data/imoVesselsRegistry');
+      const aisVessel = buildRenderableVesselFromAisTarget(target, getResolvedVesselByImo);
+      const bytes = await loadImoVesselGlbFromVault(aisVessel.imo, aisVessel).catch((err) => {
+        console.warn(`[MaritimeMapScene] GLB load failed for AIS ${target.mmsi}`, err);
+        return null;
+      });
+      if (!active || !mapRef.current) return;
+      const [{ Creator, MapScene }, THREE] = await Promise.all([
+        import('@dvt3d/maplibre-three-plugin'),
+        import('three'),
+      ]);
+      if (!active || !mapRef.current) return;
+      if (!ensureMapScene(MapScene)) return;
+
+      const built = await buildVesselModelInstance(aisVessel, bytes, `ais:${aisTargetModelKey(target)}`, isActive);
+      if (!built || !isActive()) return;
+      const { glbInstance, loaMeters } = built;
+      glbInstance.add(createSilhouetteOutlineOverlay(glbInstance, '#0369A1', 1.018));
+      const headingDeg = Number.isFinite(target.heading_deg) ? target.heading_deg : target.cog_deg;
+      const rtcGroup = createVesselRtcGroup(
+        Creator,
+        THREE,
+        glbInstance,
+        target.lon,
+        target.lat,
+        headingDeg,
+        loaMeters
+      );
+      rtcGroup.name = `CAELUS_AIS_${aisTargetModelKey(target)}`;
+      mapSceneRef.current.addObject(rtcGroup);
+      aisShipGroupRef.current = [rtcGroup];
+      aisShipModelRef.current = glbInstance;
+      mapRef.current?.triggerRepaint();
+    })().catch((err) => {
+      console.warn('[MaritimeMapScene] AIS vessel 3D model failed', err);
+    });
+
+    return () => {
+      active = false;
+      cleanupAisGroup();
+    };
+  }, [selectedAisModelKey, vessel?.imo, globeMode, styleReadyVersion]);
+
+  // Keep the live AIS model on the target's latest reported position/heading.
+  useEffect(() => {
+    if (!selectedAisVessel || !aisShipGroupRef.current) return;
+    const fresh =
+      liveAisVessels.find((v) => aisTargetModelKey(v) === aisTargetModelKey(selectedAisVessel)) ??
+      selectedAisVessel;
+    const grp = aisShipGroupRef.current[0];
+    if (!grp || !Number.isFinite(fresh.lat) || !Number.isFinite(fresh.lon)) return;
+    try {
+      moveRtcGroupTo(grp, fresh.lon, fresh.lat);
+      const hdg = Number.isFinite(fresh.heading_deg) ? fresh.heading_deg : fresh.cog_deg;
+      grp.rotation.z = headingDegToRtcRotationZ(hdg);
+      mapRef.current?.triggerRepaint();
+    } catch {
+      // safe during map transition
+    }
+  }, [liveAisVessels, selectedAisModelKey]);
+
+  // Re-derive the metric RTC scale on every zoom so hulls stay true-size up close and
+  // remain visible (bounded exaggeration) when zoomed out.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const rescale = () => {
+      const zoom = map.getZoom();
+      for (const ref of [shipGroupRef, aisShipGroupRef]) {
+        const list = ref.current ? (Array.isArray(ref.current) ? ref.current : [ref.current]) : [];
+        for (const grp of list) {
+          const loa = grp?.userData?.caelusLoaMeters;
+          const lat = grp?.userData?.caelusLat;
+          if (typeof loa !== 'number' || typeof lat !== 'number' || !grp.scale) continue;
+          grp.scale.setScalar(computeVesselRtcScale(lat, zoom, loa));
+        }
+      }
+    };
+    map.on('zoom', rescale);
+    return () => {
+      map.off('zoom', rescale);
+    };
+  }, [styleReadyVersion]);
 
   // Zero-Allocation 4D SLERP Position & Heading Update + 4D Physical Solar Angle + Orbit-Lock Camera (Items 6, 7, 44, 49)
   useEffect(() => {
@@ -2338,12 +2543,17 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       parsedGlbTemplateRef.current
     ) {
       const grp = shipGroupRef.current[0];
-      if (grp && typeof grp.setPosition === 'function') {
-        try {
-          grp.setPosition([pose.lon, pose.lat, 0]);
-        } catch {
-          // noop
+      // createRTCGroup returns a plain THREE.Group (no setPosition): move it via its world position
+      try {
+        const lon = Number.isFinite(pose.lon) && pose.lon !== 0 ? pose.lon : route.origin.lon;
+        const lat = Number.isFinite(pose.lat) && pose.lat !== 0 ? pose.lat : route.origin.lat;
+        if (moveRtcGroupTo(grp, lon, lat) && typeof grp.userData?.caelusLoaMeters === 'number') {
+          grp.scale?.setScalar?.(
+            computeVesselRtcScale(lat, map?.getZoom?.() ?? 10, grp.userData.caelusLoaMeters)
+          );
         }
+      } catch {
+        // noop
       }
       if (grp?.rotation) {
         const vaultedRec = vessel ? fleetVaultStore.getSealedRecordByImo(vessel.imo) : null;
