@@ -262,16 +262,16 @@ test.describe("CAELUS v6 — Complete Live Verification & Visual Proof Gate (144
     assertNoForbiddenPhrases(wmText, "WorldMonitorTab");
     assertNoTurkishLeakInEnglish(wmText, "WorldMonitorTab");
 
-    // 3. Fleet Studio — 4-stage plan (company -> IMO & name), 3D Cutaway Anatomy & Real OpenUSD (.USDA/.USDZ)
-    // Since #36 each stage opens only once the one before it is done, and the photo-free path is the
-    // parametric forge, so the test walks the stages the way a user does.
+    // 3. Fleet Studio — 4-stage plan (company account -> IMO & name), 3D Cutaway Anatomy & Real OpenUSD (.USDA/.USDZ)
+    // Since #50 the first stage is a company account, which needs the D1 database that the preview server
+    // lacks, so a visitor with no session sees the sign-in form. They can still open the IMO stage
+    // themselves, and the photo-free path is the parametric forge.
     await page.getByTestId("primary-rail-fleet").click();
     await expect(page.getByTestId("fleet-studio-view")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("fleet-stage-card-1")).toHaveAttribute("data-status", "active");
+    await expect(page.getByTestId("company-auth")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("fleet-imo-search-bar")).toBeHidden();
-    await page.getByTestId("company-legal-name-input").fill("Aegean Maritime Holdings");
-    await page.getByTestId("company-save-submit-btn").click();
-    await expect(page.getByTestId("fleet-stage-card-1")).toHaveAttribute("data-status", "done");
+    await page.getByTestId("fleet-stage-card-2").locator(".fleet-wp-head").click();
 
     await expect(page.getByTestId("fleet-imo-search-bar")).toBeVisible();
     await page.getByTestId("fleet-vessel-name-input").fill("M/V AEGEAN ARROW");

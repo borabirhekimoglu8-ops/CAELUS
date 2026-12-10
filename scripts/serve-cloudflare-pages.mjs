@@ -280,6 +280,8 @@ function tryProxyToLocalDaemon(req, res, reqUrl, rawBodyBuf) {
 // with the esbuild that Vite ships. `dist/` stands in for the ASSETS binding.
 const PAGES_FUNCTION_ROUTES = {
   '/api/v1/port-entry/requirements': 'functions/api/v1/port-entry/requirements.ts',
+  '/api/v1/sea-state': 'functions/api/v1/sea-state.ts',
+  '/api/v1/voyage/eta': 'functions/api/v1/voyage/eta.ts',
 };
 const pagesFunctionModules = new Map();
 
@@ -347,6 +349,13 @@ async function handleApiRoute(req, res, reqUrl, distDir) {
   const pathname = reqUrl.pathname;
 
   if (await tryPagesFunction(req, res, reqUrl, distDir)) {
+    return true;
+  }
+
+  // The company ecosystem needs the D1 binding, which this server has none of. A visitor with no session
+  // gets the same answer the real router gives an anonymous request: no user and no companies.
+  if (reqUrl.pathname === '/api/v1/auth/me' && req.method === 'GET') {
+    sendJson(res, { ok: true, user: null, companies: [] });
     return true;
   }
 
