@@ -1,0 +1,157 @@
+/**
+ * Browser client for the company ecosystem API (functions/api/v1/company/router.ts).
+ * Session is an HttpOnly cookie, so requests only need same-origin credentials.
+ */
+import type { CompanyRole, FieldSource, ShipPhotoView } from '../domain/company/shipFields';
+
+export interface ApiUser {
+  id: string;
+  email: string;
+  display_name: string;
+}
+
+export interface MyCompany {
+  id: string;
+  legal_name: string;
+  short_code: string | null;
+  brand_color: string | null;
+  home_port_unlocode: string | null;
+  role: CompanyRole;
+  ship_count: number;
+}
+
+export interface CompanyDetail {
+  id: string;
+  legal_name: string;
+  short_code: string | null;
+  country_iso2: string | null;
+  city: string | null;
+  address: string | null;
+  home_port_unlocode: string | null;
+  imo_company_number: string | null;
+  tax_number: string | null;
+  website: string | null;
+  email: string | null;
+  phone: string | null;
+  brand_color: string | null;
+  accent_color: string | null;
+  has_logo: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CompanyMember {
+  user_id: string;
+  email: string;
+  display_name: string;
+  role: CompanyRole;
+  created_at: string;
+}
+
+export interface CompanyInvite {
+  id: string;
+  code?: string;
+  role: CompanyRole;
+  note: string | null;
+  expires_at: string;
+}
+
+export type ApiShip = Record<string, string | number | null> & {
+  id: string;
+  company_id: string;
+  imo: string;
+  name: string;
+  photo_count?: number;
+  primary_photo_id?: string | null;
+  field_sources: Record<string, FieldSource>;
+};
+
+export interface ApiShipPhoto {
+  id: string;
+  view: ShipPhotoView;
+  caption: string | null;
+  content_type: string;
+  bytes: number;
+  sha256: string;
+  is_primary: number;
+  created_at: string;
+}
+
+export class CompanyApiError extends Error {
+  constructor(
+    public status: number,
+    public code: string,
+    public body: Record<string, unknown>
+  ) {
+    super(code);
+  }
+}
+
+async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const isBlob = typeof Blob !== 'undefined' && body instanceof Blob;
+  const res = await fetch(path, {
+    method,
+    credentials: 'same-origin',
+    headers: body === undefined ? undefined : isBlob ? { 'Content-Type': (body as Blob).type || 'application/octet-stream' } : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : isBlob ? (body as Blob) : JSON.stringify(body),
+  });
+  let data: Record<string, unknown> = {};
+  try {
+    data = (await res.json()) as Record<string, unknown>;
+  } catch {
+    data = {};
+  }
+  if (!res.ok || data.ok === false) throw new CompanyApiError(res.status, String(data.error ?? `HTTP_${res.status}`), data);
+  return data as T;
+}
+
+const c = (cid: string) => `/api/v1/companies/${encodeURIComponent(cid)}`;
+
+export const companyApi = {
+  me: () => call<{ user: ApiUser | null; companies: MyCompany[] }>('GET', '/api/v1/auth/me'),
+  register: (email: string, password: string, display_name: string) =>
+    call<{ user: ApiUser; companies: MyCompany[] }>('POST', '/api/v1/auth/register', { email, password, display_name }),
+  login: (email: string, password: string) =>
+    call<{ user: ApiUser; companies: MyCompany[] }>('POST', '/api/v1/auth/login', { email, password }),
+  logout: () => call<{ ok: true }>('POST', '/api/v1/auth/logout', {}),
+
+  createCompany: (fields: Record<string, string>) =>
+    call<{ company: CompanyDetail; role: CompanyRole }>('POST', '/api/v1/companies', fields),
+  getCompany: (cid: string) => call<{ company: CompanyDetail; role: CompanyRole }>('GET', c(cid)),
+  updateCompany: (cid: string, fields: Record<string, string | null>) =>
+    call<{ company: CompanyDetail }>('PATCH', c(cid), fields),
+  uploadLogo: (cid: string, file: Blob) => call<{ company: CompanyDetail }>('PUT', `${c(cid)}/logo`, file),
+  logoUrl: (cid: string, version: string) => `${c(cid)}/logo?v=${encodeURIComponent(version)}`,
+
+  members: (cid: string) => call<{ members: CompanyMember[] }>('GET', `${c(cid)}/members`),
+  setRole: (cid: string, uid: string, role: CompanyRole) =>
+    call<{ members: CompanyMember[] }>('PATCH', `${c(cid)}/members/${encodeURIComponent(uid)}`, { role }),
+  removeMember: (cid: string, uid: string) => call<{ ok: true }>('DELETE', `${c(cid)}/members/${encodeURIComponent(uid)}`),
+  invites: (cid: string) => call<{ invites: CompanyInvite[] }>('GET', `${c(cid)}/invites`),
+  createInvite: (cid: string, role: CompanyRole, note: string) =>
+    call<{ invite: CompanyInvite }>('POST', `${c(cid)}/invites`, { role, note }),
+  revokeInvite: (cid: string, id: string) => call<{ invites: CompanyInvite[] }>('DELETE', `${c(cid)}/invites/${id}`),
+  acceptInvite: (code: string) => call<{ company: CompanyDetail; role: CompanyRole }>('POST', '/api/v1/invites/accept', { code }),
+
+  ships: (cid: string) => call<{ ships: ApiShip[] }>('GET', `${c(cid)}/ships`),
+  ship: (cid: string, sid: string) => call<{ ship: ApiShip; photos: ApiShipPhoto[] }>('GET', `${c(cid)}/ships/${sid}`),
+  createShip: (cid: string, fields: Record<string, unknown>) => call<{ ship: ApiShip }>('POST', `${c(cid)}/ships`, fields),
+  updateShip: (cid: string, sid: string, fields: Record<string, unknown>) =>
+    call<{ ship: ApiShip }>('PATCH', `${c(cid)}/ships/${sid}`, fields),
+  deleteShip: (cid: string, sid: string) => call<{ ok: true }>('DELETE', `${c(cid)}/ships/${sid}`),
+  uploadPhoto: (cid: string, sid: string, file: Blob, view: ShipPhotoView, caption = '') =>
+    call<{ photos: ApiShipPhoto[]; photo_id: string }>(
+      'POST',
+      `${c(cid)}/ships/${sid}/photos?view=${view}${caption ? `&caption=${encodeURIComponent(caption)}` : ''}`,
+      file
+    ),
+  updatePhoto: (cid: string, sid: string, pid: string, fields: { view?: ShipPhotoView; caption?: string; is_primary?: boolean }) =>
+    call<{ photos: ApiShipPhoto[] }>('PATCH', `${c(cid)}/ships/${sid}/photos/${pid}`, fields),
+  deletePhoto: (cid: string, sid: string, pid: string) =>
+    call<{ photos: ApiShipPhoto[] }>('DELETE', `${c(cid)}/ships/${sid}/photos/${pid}`),
+  photoUrl: (cid: string, sid: string, pid: string) => `${c(cid)}/ships/${sid}/photos/${pid}`,
+  async photoBlob(cid: string, sid: string, pid: string): Promise<Blob | null> {
+    const res = await fetch(`${c(cid)}/ships/${sid}/photos/${pid}`, { credentials: 'same-origin' });
+    return res.ok ? res.blob() : null;
+  },
+};

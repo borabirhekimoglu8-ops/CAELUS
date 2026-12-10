@@ -18,7 +18,7 @@ import * as v1TrafficLive from '../../functions/api/v1/traffic/live';
 import * as v1AisAegeanMarmara from '../../functions/api/v1/ais/aegean-marmara';
 import * as v1TrafficStraits from '../../functions/api/v1/traffic/straits';
 import * as v1VaultCryptoStatus from '../../functions/api/v1/vault/crypto-status';
-import * as v1FleetCompanies from '../../functions/api/v1/fleet/companies';
+import { handleCompanyApi } from '../../functions/api/v1/company/router';
 import * as v1FleetImageTo3d from '../../functions/api/v1/fleet/image-to-3d';
 import * as v1ImoHarvest from '../../functions/api/v1/fleet/imo/[imo]/harvest-and-forge';
 import * as v1PhotoProxy from '../../functions/api/v1/fleet/photo-proxy';
@@ -53,7 +53,7 @@ async function routeApiRequest(
     return new Response(null, {
       status: 204,
       headers: {
-        Allow: 'GET, HEAD, POST, OPTIONS',
+        Allow: 'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS',
         'Cache-Control': 'no-store',
         'Cross-Origin-Resource-Policy': 'same-origin',
       },
@@ -61,6 +61,10 @@ async function routeApiRequest(
   }
 
   const ctx: PagesContext = { request, env, params: {} };
+
+  // Company ecosystem: accounts, company profile, roles, manually entered fleet and photos.
+  const companyResponse = await handleCompanyApi(request, env, pathname);
+  if (companyResponse) return finishMethodResponse(method, companyResponse);
 
   if (pathname === '/api/health') {
     if (method === 'GET' || method === 'HEAD') {
@@ -358,20 +362,6 @@ async function routeApiRequest(
   if (pathname === '/api/v1/regulations/country') {
     if (method === 'GET' || method === 'HEAD') {
       return finishMethodResponse(method, await v1Regulations.onRequestGet(ctx));
-    }
-    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
-  }
-
-  if (pathname === '/api/v1/fleet/companies/search') {
-    if (method === 'GET' || method === 'HEAD') {
-      return finishMethodResponse(method, await v1FleetCompanies.handleFleetCompaniesSearch(ctx));
-    }
-    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
-  }
-
-  if (pathname === '/api/v1/fleet/companies/vessels') {
-    if (method === 'GET' || method === 'HEAD') {
-      return finishMethodResponse(method, await v1FleetCompanies.handleFleetCompanyVessels(ctx));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }

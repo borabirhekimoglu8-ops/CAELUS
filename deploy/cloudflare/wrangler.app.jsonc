@@ -14,6 +14,21 @@
   "ai": {
     "binding": "AI"
   },
+  // Company ecosystem (company profiles, roles, manually entered fleet): D1 + KV for ship photos.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "caelus-db",
+      "database_id": "40b8c129-6404-4a84-a403-7a7b6b7a42b7",
+      "migrations_dir": "../../db/d1"
+    }
+  ],
+  "kv_namespaces": [
+    {
+      "binding": "SHIP_PHOTOS",
+      "id": "c9aaa113b9934433885fa848c2d7bbe8"
+    }
+  ],
   "assets": {
     "binding": "ASSETS",
     "directory": "../../.wrangler-dist-app",
