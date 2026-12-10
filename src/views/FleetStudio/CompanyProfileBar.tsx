@@ -279,8 +279,6 @@ interface CompanyProfileBarProps {
     logoAssetSha256?: string | null;
     logoDataUrl?: string | null;
   }) => CompanyProfile;
-  onSelectLiveVesselImo?: (imo: string, vesselName: string) => void;
-  onCompanyLogoResolved?: (companyId: string, logoUrl: string) => void;
   onNotify?: (msg: string) => void;
 }
 
@@ -289,8 +287,6 @@ export const CompanyProfileBar: React.FC<CompanyProfileBarProps> = ({
   activeCompany,
   onSelectCompany,
   onCreateCompany,
-  onSelectLiveVesselImo,
-  onCompanyLogoResolved,
   onNotify,
 }) => {
   const { t, tf, locale } = useI18n();

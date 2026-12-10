@@ -36,6 +36,7 @@ import {
 import { getPortByUnlocode } from '../../data/portsRegistry';
 import { useI18n, localizeImoStageLabel, type CaelusLocale } from '../../i18n';
 import { CompanyProfileBar } from './CompanyProfileBar';
+import { StageCard, StageStepper, type StageStatus } from './StageCard';
 import { FleetStudio3DRoom } from './FleetStudio3DRoom';
 import {
   type ImoHarvestAndForgeResponse,
@@ -58,6 +59,13 @@ interface OfficialImoIdentity {
   draftMm: number | null;
   sources: Array<{ id: string; url: string }>;
 }
+
+const STAGE_COPY: Record<string, { t1: string; t2: string; t3: string; t4: string; modelReady: string; modelHint: string }> = {
+  tr: { t1: 'Şirket', t2: 'Gemi (IMO)', t3: 'Fotoğraf', t4: 'Model', modelReady: '3B model hazır', modelHint: 'IMO, resmi bilgi ve fotoğraf tamamlanınca "IMO ile 3B Üret" ile modelleyin.' },
+  en: { t1: 'Company', t2: 'Vessel (IMO)', t3: 'Photo', t4: 'Model', modelReady: '3D model ready', modelHint: 'Once IMO, official details and photo are set, use "Forge 3D from IMO".' },
+  el: { t1: 'Εταιρεία', t2: 'Πλοίο (IMO)', t3: 'Φωτογραφία', t4: 'Μοντέλο', modelReady: 'Το 3D μοντέλο είναι έτοιμο', modelHint: 'Όταν ολοκληρωθούν IMO και φωτογραφία, δημιουργήστε το 3D.' },
+  fr: { t1: 'Compagnie', t2: 'Navire (IMO)', t3: 'Photo', t4: 'Modèle', modelReady: 'Modèle 3D prêt', modelHint: "Une fois l'IMO et la photo prêts, lancez « Forger 3D depuis l'IMO »." },
+};
 
 const IMO_HARVESTER_COPY: Record<
   CaelusLocale,
@@ -202,6 +210,13 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
 }) => {
   const { tf, t, locale } = useI18n();
   const hCopy = IMO_HARVESTER_COPY[locale] ?? IMO_HARVESTER_COPY.en;
+  const stageCopy = STAGE_COPY[locale] ?? STAGE_COPY.en;
+  const [openStages, setOpenStages] = useState<Record<number, boolean>>({ 1: true, 2: true, 3: false, 4: false });
+  const toggleStage = (n: number) => setOpenStages((p) => ({ ...p, [n]: !p[n] }));
+  const jumpToStage = (n: number) => {
+    setOpenStages((p) => ({ ...p, [n]: true }));
+    requestAnimationFrame(() => document.getElementById(`fleet-stage-${n}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
   const vault = useFleetVaultStore();
   const activeCompany =
     vault.companies.find((c) => c.companyId === vault.activeCompanyId) ??
@@ -260,6 +275,14 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
 
   const cleanImo = imoInput.replace(/\D/g, '').slice(0, 7);
   const imoIsValid = cleanImo.length === 7 && validateImoNumber(cleanImo);
+  const stageDone = [Boolean(activeCompany), imoIsValid && vesselName.trim().length > 0, Boolean(photoFile), Boolean(forgedOutcome)];
+  const firstOpen = stageDone.findIndex((d) => !d);
+  const stageStatus: StageStatus[] = stageDone.map((d, i) => (d ? 'done' : i === firstOpen ? 'active' : 'todo'));
+  // The step that becomes current opens by itself; earlier steps stay as the user left them.
+  useEffect(() => {
+    const cur = firstOpen === -1 ? 4 : firstOpen + 1;
+    setOpenStages((p) => (p[cur] ? p : { ...p, [cur]: true }));
+  }, [firstOpen]);
 
   const homePort = activeCompany ? getPortByUnlocode(activeCompany.homePortUnLocode) : null;
   const effectiveBerthDepth = activeBerthDepthMeters ?? homePort?.maxDepthMeters ?? Math.max(10, draftMeters + 3.5);
@@ -823,22 +846,37 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             </div>
           )}
 
-          {/* 1. Company Profile Strip */}
+          <StageStepper
+            stages={[1, 2, 3, 4].map((n) => ({ index: n, title: stageCopy[`t${n}` as 't1'], status: stageStatus[n - 1] }))}
+            onJump={jumpToStage}
+          />
+
+          <StageCard
+            index={1}
+            title={stageCopy.t1}
+            summary={activeCompany?.legalName ?? null}
+            status={stageStatus[0]}
+            open={openStages[1]}
+            onToggle={() => toggleStage(1)}
+          >
           <CompanyProfileBar
             companies={vault.companies}
             activeCompany={activeCompany}
             onSelectCompany={(id) => fleetVaultStore.setActiveCompany(id)}
             onCreateCompany={(inp) => fleetVaultStore.createCompanyProfile(inp)}
-            onCompanyLogoResolved={(cid, logoUrl) => fleetVaultStore.updateCompanyLogo(cid, logoUrl)}
-            onSelectLiveVesselImo={(imo, vName) => {
-              setImoSearchQuery(imo);
-              setImoInput(imo);
-              if (vName) setVesselName(vName);
-            }}
             onNotify={onNotifySuccess}
           />
 
-          {/* 1b. Sharp 0px IMO Instant Harvester & 4-Stage OpenUSD Pipeline */}
+          </StageCard>
+
+          <StageCard
+            index={2}
+            title={stageCopy.t2}
+            summary={imoIsValid ? `IMO ${cleanImo} · ${vesselName}` : null}
+            status={stageStatus[1]}
+            open={openStages[2]}
+            onToggle={() => toggleStage(2)}
+          >
           <section
             data-testid="fleet-imo-search-bar"
             className="caelus-panel"
@@ -977,6 +1015,234 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             )}
           </section>
 
+          {/* 3. Structured 2-Column Vessel Technical Form */}
+          <section
+            data-testid="fleet-vessel-form-section"
+            className="caelus-panel"
+            style={{
+              padding: '12px',
+              background: 'var(--caelus-surface)',
+              borderColor: 'var(--caelus-border-subtle)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+            }}
+          >
+            <span className="caelus-label-xs">{tf('fleet-form-heading')}</span>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: '8px' }}>
+              <label style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span className="caelus-label-xs">{tf('fleet-field-vessel-name')}</span>
+                <input
+                  type="text"
+                  data-testid="fleet-vessel-name-input"
+                  className="caelus-input"
+                  value={vesselName}
+                  onChange={(e) => setVesselName(e.target.value)}
+                  placeholder={t('ui.sampleVesselNamePh')}
+                  style={{ fontSize: '12px' }}
+                />
+              </label>
+
+              {/* IMO with Live Modulo-10 Check-Digit Indicator */}
+              <label style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
+                  <span className="caelus-label-xs">{tf('fleet-field-imo')}</span>
+                  {cleanImo.length > 0 && (
+                    <span
+                      data-testid="fleet-imo-mod10-badge"
+                      data-valid={imoIsValid ? 'true' : 'false'}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px',
+                        fontSize: '10px',
+                        fontWeight: 700,
+                        color: imoIsValid ? '#34D399' : '#F87171',
+                      }}
+                    >
+                      {imoIsValid ? <CheckCircle2 size={11} /> : <AlertCircle size={11} />}
+                      <span>{imoIsValid ? tf('fleet-imo-valid') : tf('fleet-imo-invalid')}</span>
+                    </span>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={7}
+                  data-testid="fleet-imo-input"
+                  className="caelus-input caelus-telemetry-num"
+                  value={imoInput}
+                  onChange={(e) => setImoInput(e.target.value.replace(/\D/g, '').slice(0, 7))}
+                  placeholder="9074729"
+                  style={{ fontSize: '12.5px', fontWeight: 600 }}
+                />
+              </label>
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span className="caelus-label-xs">{tf('fleet-field-mmsi')}</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={9}
+                  data-testid="fleet-mmsi-input"
+                  className="caelus-input caelus-telemetry-num"
+                  value={mmsiInput}
+                  onChange={(e) => setMmsiInput(e.target.value.replace(/\D/g, '').slice(0, 9))}
+                  placeholder="271044510"
+                  style={{ fontSize: '12px' }}
+                />
+              </label>
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span className="caelus-label-xs">{tf('fleet-field-flag')}</span>
+                <input
+                  type="text"
+                  maxLength={3}
+                  data-testid="fleet-flag-input"
+                  className="caelus-input caelus-telemetry-num"
+                  value={flagInput}
+                  onChange={(e) => setFlagInput(e.target.value.toUpperCase().slice(0, 3))}
+                  placeholder={t('ui.sampleFlagPh')}
+                  style={{ fontSize: '12px' }}
+                />
+              </label>
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span className="caelus-label-xs">{tf('fleet-field-class-society')}</span>
+                <select
+                  data-testid="fleet-class-select"
+                  className="caelus-input"
+                  value={classSociety}
+                  onChange={(e) => setClassSociety(e.target.value as ClassificationSocietyId)}
+                  style={{ fontSize: '12px', height: '32px', padding: '0 8px' }}
+                >
+                  {CLASS_SOCIETIES.map((soc) => (
+                    <option key={soc} value={soc}>
+                      {soc.replace(/_/g, ' ')}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span className="caelus-label-xs">{tf('fleet-field-archetype')}</span>
+                <select
+                  data-testid="fleet-archetype-select"
+                  className="caelus-input"
+                  value={hullArchetype}
+                  onChange={(e) => setHullArchetype(e.target.value as HullArchetype)}
+                  style={{ fontSize: '12px', height: '32px', padding: '0 8px' }}
+                >
+                  {ARCHETYPE_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {tf(opt.key)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span className="caelus-label-xs">{tf('fleet-field-loa')}</span>
+                <input
+                  type="number"
+                  step="0.1"
+                  min={10}
+                  max={460}
+                  data-testid="fleet-loa-input"
+                  className="caelus-input caelus-telemetry-num"
+                  value={loaMeters}
+                  onChange={(e) => setLoaMeters(Number(e.target.value) || 0)}
+                  style={{ fontSize: '12px' }}
+                />
+              </label>
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span className="caelus-label-xs">{tf('fleet-field-beam')}</span>
+                <input
+                  type="number"
+                  step="0.1"
+                  min={3}
+                  max={75}
+                  data-testid="fleet-beam-input"
+                  className="caelus-input caelus-telemetry-num"
+                  value={beamMeters}
+                  onChange={(e) => setBeamMeters(Number(e.target.value) || 0)}
+                  style={{ fontSize: '12px' }}
+                />
+              </label>
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span className="caelus-label-xs">{tf('fleet-field-draft')}</span>
+                <input
+                  type="number"
+                  step="0.05"
+                  min={0.5}
+                  max={30}
+                  data-testid="fleet-draft-input"
+                  className="caelus-input caelus-telemetry-num"
+                  value={draftMeters}
+                  onChange={(e) => setDraftMeters(Number(e.target.value) || 0)}
+                  style={{ fontSize: '12px' }}
+                />
+              </label>
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span className="caelus-label-xs">{tf('fleet-field-speed')}</span>
+                <input
+                  type="number"
+                  step="0.5"
+                  min={4}
+                  max={60}
+                  data-testid="fleet-speed-input"
+                  className="caelus-input caelus-telemetry-num"
+                  value={serviceSpeedKnots}
+                  onChange={(e) => setServiceSpeedKnots(Number(e.target.value) || 0)}
+                  style={{ fontSize: '12px' }}
+                />
+              </label>
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span className="caelus-label-xs">{tf('fleet-field-pax')}</span>
+                <input
+                  type="number"
+                  step="10"
+                  min={0}
+                  max={5000}
+                  data-testid="fleet-pax-input"
+                  className="caelus-input caelus-telemetry-num"
+                  value={paxCapacity}
+                  onChange={(e) => setPaxCapacity(Math.max(0, Number(e.target.value) || 0))}
+                  style={{ fontSize: '12px' }}
+                />
+              </label>
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                <span className="caelus-label-xs">{tf('fleet-field-cars')}</span>
+                <input
+                  type="number"
+                  step="5"
+                  min={0}
+                  max={1200}
+                  data-testid="fleet-cars-input"
+                  className="caelus-input caelus-telemetry-num"
+                  value={carCapacity}
+                  onChange={(e) => setCarCapacity(Math.max(0, Number(e.target.value) || 0))}
+                  style={{ fontSize: '12px' }}
+                />
+              </label>
+            </div>
+          </section>
+          </StageCard>
+
+          <StageCard
+            index={3}
+            title={stageCopy.t3}
+            summary={photoFile ? photoFile.name : null}
+            status={stageStatus[2]}
+            open={openStages[3]}
+            onToggle={() => toggleStage(3)}
+          >
           {/* 2. Adaptive Photo-to-GLB / Custom CAD Dropzone */}
           <section
             data-testid="fleet-photo-dropzone-section"
@@ -1204,224 +1470,30 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             )}
           </section>
 
-          {/* 3. Structured 2-Column Vessel Technical Form */}
-          <section
-            data-testid="fleet-vessel-form-section"
-            className="caelus-panel"
-            style={{
-              padding: '12px',
-              background: 'var(--caelus-surface)',
-              borderColor: 'var(--caelus-border-subtle)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '10px',
-            }}
+          </StageCard>
+
+          <StageCard
+            index={4}
+            title={stageCopy.t4}
+            summary={forgedOutcome ? `${forgedOutcome.triangleCount} △` : null}
+            status={stageStatus[3]}
+            open={openStages[4]}
+            onToggle={() => toggleStage(4)}
           >
-            <span className="caelus-label-xs">{tf('fleet-form-heading')}</span>
-
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
-              <label style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span className="caelus-label-xs">{tf('fleet-field-vessel-name')}</span>
-                <input
-                  type="text"
-                  data-testid="fleet-vessel-name-input"
-                  className="caelus-input"
-                  value={vesselName}
-                  onChange={(e) => setVesselName(e.target.value)}
-                  placeholder={t('ui.sampleVesselNamePh')}
-                  style={{ fontSize: '12px' }}
-                />
-              </label>
-
-              {/* IMO with Live Modulo-10 Check-Digit Indicator */}
-              <label style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '6px' }}>
-                  <span className="caelus-label-xs">{tf('fleet-field-imo')}</span>
-                  {cleanImo.length > 0 && (
-                    <span
-                      data-testid="fleet-imo-mod10-badge"
-                      data-valid={imoIsValid ? 'true' : 'false'}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '4px',
-                        fontSize: '10px',
-                        fontWeight: 700,
-                        color: imoIsValid ? '#34D399' : '#F87171',
-                      }}
-                    >
-                      {imoIsValid ? <CheckCircle2 size={11} /> : <AlertCircle size={11} />}
-                      <span>{imoIsValid ? tf('fleet-imo-valid') : tf('fleet-imo-invalid')}</span>
-                    </span>
-                  )}
-                </div>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={7}
-                  data-testid="fleet-imo-input"
-                  className="caelus-input caelus-telemetry-num"
-                  value={imoInput}
-                  onChange={(e) => setImoInput(e.target.value.replace(/\D/g, '').slice(0, 7))}
-                  placeholder="9074729"
-                  style={{ fontSize: '12.5px', fontWeight: 600 }}
-                />
-              </label>
-
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span className="caelus-label-xs">{tf('fleet-field-mmsi')}</span>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={9}
-                  data-testid="fleet-mmsi-input"
-                  className="caelus-input caelus-telemetry-num"
-                  value={mmsiInput}
-                  onChange={(e) => setMmsiInput(e.target.value.replace(/\D/g, '').slice(0, 9))}
-                  placeholder="271044510"
-                  style={{ fontSize: '12px' }}
-                />
-              </label>
-
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span className="caelus-label-xs">{tf('fleet-field-flag')}</span>
-                <input
-                  type="text"
-                  maxLength={3}
-                  data-testid="fleet-flag-input"
-                  className="caelus-input caelus-telemetry-num"
-                  value={flagInput}
-                  onChange={(e) => setFlagInput(e.target.value.toUpperCase().slice(0, 3))}
-                  placeholder={t('ui.sampleFlagPh')}
-                  style={{ fontSize: '12px' }}
-                />
-              </label>
-
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span className="caelus-label-xs">{tf('fleet-field-class-society')}</span>
-                <select
-                  data-testid="fleet-class-select"
-                  className="caelus-input"
-                  value={classSociety}
-                  onChange={(e) => setClassSociety(e.target.value as ClassificationSocietyId)}
-                  style={{ fontSize: '12px', height: '32px', padding: '0 8px' }}
-                >
-                  {CLASS_SOCIETIES.map((soc) => (
-                    <option key={soc} value={soc}>
-                      {soc.replace(/_/g, ' ')}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span className="caelus-label-xs">{tf('fleet-field-archetype')}</span>
-                <select
-                  data-testid="fleet-archetype-select"
-                  className="caelus-input"
-                  value={hullArchetype}
-                  onChange={(e) => setHullArchetype(e.target.value as HullArchetype)}
-                  style={{ fontSize: '12px', height: '32px', padding: '0 8px' }}
-                >
-                  {ARCHETYPE_OPTIONS.map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {tf(opt.key)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span className="caelus-label-xs">{tf('fleet-field-loa')}</span>
-                <input
-                  type="number"
-                  step="0.1"
-                  min={10}
-                  max={460}
-                  data-testid="fleet-loa-input"
-                  className="caelus-input caelus-telemetry-num"
-                  value={loaMeters}
-                  onChange={(e) => setLoaMeters(Number(e.target.value) || 0)}
-                  style={{ fontSize: '12px' }}
-                />
-              </label>
-
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span className="caelus-label-xs">{tf('fleet-field-beam')}</span>
-                <input
-                  type="number"
-                  step="0.1"
-                  min={3}
-                  max={75}
-                  data-testid="fleet-beam-input"
-                  className="caelus-input caelus-telemetry-num"
-                  value={beamMeters}
-                  onChange={(e) => setBeamMeters(Number(e.target.value) || 0)}
-                  style={{ fontSize: '12px' }}
-                />
-              </label>
-
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span className="caelus-label-xs">{tf('fleet-field-draft')}</span>
-                <input
-                  type="number"
-                  step="0.05"
-                  min={0.5}
-                  max={30}
-                  data-testid="fleet-draft-input"
-                  className="caelus-input caelus-telemetry-num"
-                  value={draftMeters}
-                  onChange={(e) => setDraftMeters(Number(e.target.value) || 0)}
-                  style={{ fontSize: '12px' }}
-                />
-              </label>
-
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span className="caelus-label-xs">{tf('fleet-field-speed')}</span>
-                <input
-                  type="number"
-                  step="0.5"
-                  min={4}
-                  max={60}
-                  data-testid="fleet-speed-input"
-                  className="caelus-input caelus-telemetry-num"
-                  value={serviceSpeedKnots}
-                  onChange={(e) => setServiceSpeedKnots(Number(e.target.value) || 0)}
-                  style={{ fontSize: '12px' }}
-                />
-              </label>
-
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span className="caelus-label-xs">{tf('fleet-field-pax')}</span>
-                <input
-                  type="number"
-                  step="10"
-                  min={0}
-                  max={5000}
-                  data-testid="fleet-pax-input"
-                  className="caelus-input caelus-telemetry-num"
-                  value={paxCapacity}
-                  onChange={(e) => setPaxCapacity(Math.max(0, Number(e.target.value) || 0))}
-                  style={{ fontSize: '12px' }}
-                />
-              </label>
-
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                <span className="caelus-label-xs">{tf('fleet-field-cars')}</span>
-                <input
-                  type="number"
-                  step="5"
-                  min={0}
-                  max={1200}
-                  data-testid="fleet-cars-input"
-                  className="caelus-input caelus-telemetry-num"
-                  value={carCapacity}
-                  onChange={(e) => setCarCapacity(Math.max(0, Number(e.target.value) || 0))}
-                  style={{ fontSize: '12px' }}
-                />
-              </label>
+            <div data-testid="fleet-stage-model-status" className="caelus-telemetry-num" style={{ fontSize: '11px', color: '#D4D4D4', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+              {forging ? (
+                <span>{`${forgeProgressPct}%`}</span>
+              ) : forgedOutcome ? (
+                <>
+                  <span style={{ color: '#34D399', fontWeight: 700 }}>{stageCopy.modelReady}</span>
+                  <span>{`${forgedOutcome.triangleCount} △ · ${Math.max(1, Math.round(forgedOutcome.sizeBytes / 1024))} KB · ${forgedOutcome.mode}`}</span>
+                </>
+              ) : (
+                <span style={{ color: '#A3A3A3' }}>{stageCopy.modelHint}</span>
+              )}
             </div>
-          </section>
+          </StageCard>
+
         </div>
 
         {/* 4. Sticky Footer Action Bar */}
