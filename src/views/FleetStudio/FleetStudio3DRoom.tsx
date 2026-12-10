@@ -363,6 +363,14 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
 }) => {
   const { tf, tDiag, fmtMaritimeNum, t, locale } = useI18n();
   const sCopy = STUDIO_V6_COPY[locale] ?? STUDIO_V6_COPY.en;
+  const dimLabels =
+    locale === 'tr'
+      ? ['Boy', 'Genişlik', 'Su çekimi', 'Rıhtım payı']
+      : locale === 'el'
+        ? ['Μήκος', 'Πλάτος', 'Βύθισμα', 'UKC']
+        : locale === 'fr'
+          ? ['Longueur', 'Largeur', 'Tirant d’eau', 'UKC']
+          : ['Length', 'Beam', 'Draft', 'Under keel'];
   const mountRef = useRef<HTMLDivElement | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
@@ -986,52 +994,28 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
           gap: '4px',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <span
-            className="caelus-telemetry-num"
-            style={{ fontSize: '12px', fontWeight: 700, color: '#F1F5F9' }}
-          >
+        <div className="fleet-metrics" data-testid="studio-metrics-readout">
+          {[
+            { k: dimLabels[0], v: fmtMaritimeNum(effLoa, 1) },
+            { k: dimLabels[1], v: fmtMaritimeNum(effBeam, 1) },
+            { k: dimLabels[2], v: fmtMaritimeNum(effDraft, 2) },
+            { k: dimLabels[3], v: fmtMaritimeNum(formalGate.effectiveUkcMeters, 2) },
+          ].map((m) => (
+            <div key={m.k} className="fleet-metric">
+              <span className="fleet-metric-v caelus-telemetry-num">
+                {m.v}
+                <small>{t('ui.unitMeter')}</small>
+              </span>
+              <span className="fleet-metric-k">{m.k}</span>
+            </div>
+          ))}
+        </div>
+        <div className="fleet-metrics-id caelus-telemetry-num">
+          <span>
             {t('ui.labelImo')} {imo || '—'}
           </span>
-          <span style={{ color: 'rgba(148, 179, 214, 0.35)' }}>|</span>
-          <span className="caelus-telemetry-num" style={{ fontSize: '11.5px', color: '#CBD5E1' }}>
-            {fmtMaritimeNum(effLoa, 1)} × {fmtMaritimeNum(effBeam, 1)} × {fmtMaritimeNum(effDraft, 2)} {t('ui.unitMeter')}
-          </span>
-          <span style={{ color: 'rgba(148, 179, 214, 0.35)' }}>|</span>
-          <span
-            data-testid="studio-sha256-short"
-            className="caelus-telemetry-num"
-            style={{ fontSize: '11px', color: '#38BDF8', fontWeight: 600 }}
-          >
+          <span data-testid="studio-sha256-short">
             {t('ui.labelSha')} {glbSha256 ? glbSha256.slice(0, 12) : '—'}
-          </span>
-        </div>
-
-        {/* Crisp Dimension & Waterline Callout Strip */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            flexWrap: 'wrap',
-            fontSize: '10.5px',
-            color: '#94A3B8',
-          }}
-        >
-          <span className="caelus-telemetry-num">
-            {tf('studio-dim-loa', { val: fmtMaritimeNum(effLoa, 1) })}
-          </span>
-          <span>·</span>
-          <span className="caelus-telemetry-num">
-            {tf('studio-dim-beam', { val: fmtMaritimeNum(effBeam, 1) })}
-          </span>
-          <span>·</span>
-          <span className="caelus-telemetry-num">
-            {tf('studio-dim-draft', { val: fmtMaritimeNum(effDraft, 2) })}
-          </span>
-          <span>·</span>
-          <span className="caelus-telemetry-num" style={{ color: '#38BDF8', fontWeight: 600 }}>
-            {tf('studio-waterline-label', { ukc: fmtMaritimeNum(formalGate.effectiveUkcMeters, 2) })}
           </span>
         </div>
       </div>
