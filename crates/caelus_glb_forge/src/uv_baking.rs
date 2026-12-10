@@ -398,7 +398,21 @@ fn encode_indexed8_plte_png(
 /// Pure-Rust RFC 2083 PNG encoder (`1024×512` UV Atlas) that fits within the locked `< 256 KB` GLB
 /// vault budget (`<= 138 KB` PNG texture budget) without ever downscaling `1024×512` resolution.
 pub fn encode_rgb8_png(width: u32, height: u32, rgb: &[u8]) -> Vec<u8> {
-    const MAX_GLB_EMBEDDED_PNG_BYTES: usize = 138_000;
+    encode_rgb8_png_budgeted(width, height, rgb, DEFAULT_GLB_EMBEDDED_PNG_BYTES)
+}
+
+/// Default embedded-texture budget; the forge tightens it when a hull mesh leaves less GLB headroom.
+pub const DEFAULT_GLB_EMBEDDED_PNG_BYTES: usize = 138_000;
+
+/// Encodes the atlas as the highest-fidelity PNG that fits `max_png_bytes`, stepping down the
+/// palette (256 → 128 → 64 → 32 → 16 colors) until it does. The size budget is never relaxed.
+pub fn encode_rgb8_png_budgeted(
+    width: u32,
+    height: u32,
+    rgb: &[u8],
+    max_png_bytes: usize,
+) -> Vec<u8> {
+    let max_embedded = max_png_bytes;
 
     if (width as usize) * (height as usize) <= 384 * 256 {
         let compressed_rgb = compress_filtered_scanlines(
@@ -422,18 +436,26 @@ pub fn encode_rgb8_png(width: u32, height: u32, rgb: &[u8]) -> Vec<u8> {
     }
 
     let p256_fast = encode_indexed8_plte_png(width, height, rgb, 256, Compression::fast());
-    if p256_fast.len() <= MAX_GLB_EMBEDDED_PNG_BYTES {
+    if p256_fast.len() <= max_embedded {
         return p256_fast;
     }
     let p256_best = encode_indexed8_plte_png(width, height, rgb, 256, Compression::best());
-    if p256_best.len() <= MAX_GLB_EMBEDDED_PNG_BYTES {
+    if p256_best.len() <= max_embedded {
         return p256_best;
     }
     let p128_best = encode_indexed8_plte_png(width, height, rgb, 128, Compression::best());
-    if p128_best.len() <= MAX_GLB_EMBEDDED_PNG_BYTES {
+    if p128_best.len() <= max_embedded {
         return p128_best;
     }
-    encode_indexed8_plte_png(width, height, rgb, 64, Compression::best())
+    let p64_best = encode_indexed8_plte_png(width, height, rgb, 64, Compression::best());
+    if p64_best.len() <= max_embedded {
+        return p64_best;
+    }
+    let p32_best = encode_indexed8_plte_png(width, height, rgb, 32, Compression::best());
+    if p32_best.len() <= max_embedded {
+        return p32_best;
+    }
+    encode_indexed8_plte_png(width, height, rgb, 16, Compression::best())
 }
 
 /// 5×7 uppercase naval stencil glyph bitmap (`A-Z`, `0-9`, `-`, `.`, space).
@@ -698,6 +720,27 @@ pub fn bake_projective_vessel_uv_atlas_labeled(
     vessel_name: Option<&str>,
     imo_number: Option<u32>,
 ) -> BakedVesselAtlas {
+    bake_projective_vessel_uv_atlas_budgeted(
+        photo,
+        flip_bow_z,
+        brand_color_hex,
+        accent_color_hex,
+        vessel_name,
+        imo_number,
+        DEFAULT_GLB_EMBEDDED_PNG_BYTES,
+    )
+}
+
+/// Same as `bake_projective_vessel_uv_atlas_labeled` with an explicit embedded-PNG byte budget.
+pub fn bake_projective_vessel_uv_atlas_budgeted(
+    photo: Option<(&DecodedRgbaImage, &VesselSilhouetteProfile)>,
+    flip_bow_z: bool,
+    brand_color_hex: &str,
+    accent_color_hex: Option<&str>,
+    vessel_name: Option<&str>,
+    imo_number: Option<u32>,
+    max_png_bytes: usize,
+) -> BakedVesselAtlas {
     let (hull_rgb, waterline_rgb, super_rgb, funnel_rgb, palette) =
         extract_four_zone_hull_palette(photo, brand_color_hex, accent_color_hex);
 
@@ -826,7 +869,7 @@ pub fn bake_projective_vessel_uv_atlas_labeled(
         );
     }
 
-    let png_bytes = encode_rgb8_png(ATLAS_WIDTH, ATLAS_HEIGHT, &rgb);
+    let png_bytes = encode_rgb8_png_budgeted(ATLAS_WIDTH, ATLAS_HEIGHT, &rgb, max_png_bytes);
     BakedVesselAtlas {
         width: ATLAS_WIDTH,
         height: ATLAS_HEIGHT,
