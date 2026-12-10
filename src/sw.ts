@@ -11,7 +11,7 @@
 
 const swSelf = self as unknown as ServiceWorkerGlobalScope;
 
-export const CAELUS_SW_CACHE_VERSION = 'caelus-os-offline-v26.2';
+export const CAELUS_SW_CACHE_VERSION = 'caelus-os-offline-v27.0';
 
 export const CAELUS_PRECACHE_URLS: readonly string[] = [
   '/',
@@ -82,6 +82,32 @@ swSelf.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   if (!isCacheableLocalAsset(url, swSelf.location.origin)) return;
+
+  const isHtmlNavigation =
+    req.mode === 'navigate' || url.pathname === '/' || url.pathname === '/index.html';
+
+  // HTML giriş noktaları için Önce-Ağ (her yayında yeni bundle anında gelir; çevrimdışında önbellek devralır)
+  if (isHtmlNavigation) {
+    event.respondWith(
+      caches.open(CAELUS_SW_CACHE_VERSION).then(async (cache) => {
+        try {
+          const fresh = await fetch(req, { cache: 'no-cache' });
+          if (fresh && fresh.ok && fresh.status === 200) {
+            cache.put(req, fresh.clone());
+          }
+          return fresh;
+        } catch {
+          const cached = await cache.match(req);
+          if (cached) return cached;
+          return new Response(
+            JSON.stringify({ offline: true, message: 'CAELUS local offline cache active.' }),
+            { status: 503, headers: { 'Content-Type': 'application/json; charset=utf-8' } }
+          );
+        }
+      })
+    );
+    return;
+  }
 
   // Statik tohumlar, marka varlıkları ve çekirdek ikilileri için Önce-Önbellek + Arka Plan Güncelleme
   event.respondWith(
