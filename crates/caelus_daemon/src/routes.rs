@@ -2048,7 +2048,8 @@ mod carbon_routes_integration_tests {
         let _ = std::fs::remove_dir_all(&tmp);
 
         // The OpenSanctions maritime feed is a git-ignored runtime cache (`data/offline_cache/`), absent on a
-        // clean CI checkout. Seed a real-shaped row only when no cached feed exists; never overwrite a live cache.
+        // clean CI checkout. Seed a row in the real OpenSanctions CSV schema (also read by the Vitest sanctions index)
+        // only when no cached feed exists; never overwrite a live cache.
         let sanctions_cache = crate::core_engines::resolve_workspace_root()
             .join("data")
             .join("offline_cache")
@@ -2060,8 +2061,8 @@ mod carbon_routes_integration_tests {
             std::fs::write(
                 &sanctions_cache,
                 concat!(
-                    "\"id\",\"caption\",\"schema\",\"imo\",\"flag\",\"datasets\",\"topics\",\"first_seen\",\"url\"\n",
-                    "\"ofac-9187629\",\"Sanctioned maritime entity (IMO9187629)\",\"Vessel\",\"IMO9187629\",\"\",\"us_ofac\",\"sanction\",\"2022-01-01\",\"https://www.opensanctions.org/datasets/us_ofac_sdn/\"\n"
+                    "\"type\",\"caption\",\"imo\",\"risk\",\"countries\",\"flag\",\"mmsi\",\"id\",\"url\",\"datasets\",\"aliases\"\n",
+                    "\"VESSEL\",\"Sanctioned maritime entity (IMO9187629)\",\"IMO9187629\",\"sanction\",\"\",\"\",\"\",\"ofac-9187629\",\"https://www.opensanctions.org/datasets/us_ofac_sdn/\",\"us_ofac_sdn\",\"\"\n"
                 ),
             )
             .map_err(|e| e.to_string())?;
