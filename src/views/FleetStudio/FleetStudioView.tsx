@@ -36,7 +36,8 @@ import {
 import { getPortByUnlocode } from '../../data/portsRegistry';
 import { useI18n, localizeImoStageLabel, type CaelusLocale } from '../../i18n';
 import { CompanyProfileBar } from './CompanyProfileBar';
-import { StageCard, StageStepper, type StageStatus } from './StageCard';
+import { StageCard, StagePlan, type StageStatus } from './StageCard';
+import { VesselPassport } from './VesselPassport';
 import { FleetStudio3DRoom } from './FleetStudio3DRoom';
 import {
   type ImoHarvestAndForgeResponse,
@@ -60,11 +61,11 @@ interface OfficialImoIdentity {
   sources: Array<{ id: string; url: string }>;
 }
 
-const STAGE_COPY: Record<string, { t1: string; t2: string; t3: string; t4: string; modelReady: string; modelHint: string }> = {
-  tr: { t1: 'Şirket', t2: 'Gemi (IMO)', t3: 'Fotoğraf', t4: 'Model', modelReady: '3B model hazır', modelHint: 'IMO, resmi bilgi ve fotoğraf tamamlanınca "IMO ile 3B Üret" ile modelleyin.' },
-  en: { t1: 'Company', t2: 'Vessel (IMO)', t3: 'Photo', t4: 'Model', modelReady: '3D model ready', modelHint: 'Once IMO, official details and photo are set, use "Forge 3D from IMO".' },
-  el: { t1: 'Εταιρεία', t2: 'Πλοίο (IMO)', t3: 'Φωτογραφία', t4: 'Μοντέλο', modelReady: 'Το 3D μοντέλο είναι έτοιμο', modelHint: 'Όταν ολοκληρωθούν IMO και φωτογραφία, δημιουργήστε το 3D.' },
-  fr: { t1: 'Compagnie', t2: 'Navire (IMO)', t3: 'Photo', t4: 'Modèle', modelReady: 'Modèle 3D prêt', modelHint: "Une fois l'IMO et la photo prêts, lancez « Forger 3D depuis l'IMO »." },
+const STAGE_COPY: Record<string, { t1: string; t2: string; t3: string; t4: string; modelReady: string; modelHint: string; noVessel: string; chipOfficial: string; chipPhoto: string; chipPhotoSaved: string; planLabel: string }> = {
+  tr: { t1: 'Şirket', t2: 'Gemi (IMO)', t3: 'Fotoğraf', t4: 'Model', modelReady: '3B model hazır', modelHint: 'IMO, resmi bilgi ve fotoğraf tamamlanınca "IMO ile 3B Üret" ile modelleyin.', noVessel: "Gemi seçilmedi", chipOfficial: "Resmi kayıt", chipPhoto: "Fotoğraf elle yüklendi", chipPhotoSaved: "Fotoğraf elle yüklendi, kayıtlı", planLabel: "Gemi hazırlama adımları" },
+  en: { t1: 'Company', t2: 'Vessel (IMO)', t3: 'Photo', t4: 'Model', modelReady: '3D model ready', modelHint: 'Once IMO, official details and photo are set, use "Forge 3D from IMO".', noVessel: "No vessel yet", chipOfficial: "Official record", chipPhoto: "Photo uploaded by you", chipPhotoSaved: "Photo uploaded and saved", planLabel: "Vessel preparation steps" },
+  el: { t1: 'Εταιρεία', t2: 'Πλοίο (IMO)', t3: 'Φωτογραφία', t4: 'Μοντέλο', modelReady: 'Το 3D μοντέλο είναι έτοιμο', modelHint: 'Όταν ολοκληρωθούν IMO και φωτογραφία, δημιουργήστε το 3D.', noVessel: "Δεν έχει επιλεγεί πλοίο", chipOfficial: "Επίσημο αρχείο", chipPhoto: "Φωτογραφία από εσάς", chipPhotoSaved: "Φωτογραφία αποθηκεύτηκε", planLabel: "Βήματα προετοιμασίας πλοίου" },
+  fr: { t1: 'Compagnie', t2: 'Navire (IMO)', t3: 'Photo', t4: 'Modèle', modelReady: 'Modèle 3D prêt', modelHint: "Une fois l'IMO et la photo prêts, lancez « Forger 3D depuis l'IMO ».", noVessel: "Aucun navire", chipOfficial: "Registre officiel", chipPhoto: "Photo téléversée par vous", chipPhotoSaved: "Photo téléversée et enregistrée", planLabel: "Étapes de préparation du navire" },
 };
 
 const IMO_HARVESTER_COPY: Record<
@@ -211,12 +212,8 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   const { tf, t, locale } = useI18n();
   const hCopy = IMO_HARVESTER_COPY[locale] ?? IMO_HARVESTER_COPY.en;
   const stageCopy = STAGE_COPY[locale] ?? STAGE_COPY.en;
-  const [openStages, setOpenStages] = useState<Record<number, boolean>>({ 1: true, 2: true, 3: false, 4: false });
-  const toggleStage = (n: number) => setOpenStages((p) => ({ ...p, [n]: !p[n] }));
-  const jumpToStage = (n: number) => {
-    setOpenStages((p) => ({ ...p, [n]: true }));
-    requestAnimationFrame(() => document.getElementById(`fleet-stage-${n}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-  };
+  const [openStage, setOpenStage] = useState<number>(1);
+  const toggleStage = (n: number) => setOpenStage((cur) => (cur === n ? 0 : n));
   const vault = useFleetVaultStore();
   const activeCompany =
     vault.companies.find((c) => c.companyId === vault.activeCompanyId) ??
@@ -280,8 +277,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   const stageStatus: StageStatus[] = stageDone.map((d, i) => (d ? 'done' : i === firstOpen ? 'active' : 'todo'));
   // The step that becomes current opens by itself; earlier steps stay as the user left them.
   useEffect(() => {
-    const cur = firstOpen === -1 ? 4 : firstOpen + 1;
-    setOpenStages((p) => (p[cur] ? p : { ...p, [cur]: true }));
+    setOpenStage(firstOpen === -1 ? 4 : firstOpen + 1);
   }, [firstOpen]);
 
   const homePort = activeCompany ? getPortByUnlocode(activeCompany.homePortUnLocode) : null;
@@ -846,17 +842,29 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             </div>
           )}
 
-          <StageStepper
-            stages={[1, 2, 3, 4].map((n) => ({ index: n, title: stageCopy[`t${n}` as 't1'], status: stageStatus[n - 1] }))}
-            onJump={jumpToStage}
+          <VesselPassport
+            name={vesselName}
+            empty={stageCopy.noVessel}
+            imo={imoIsValid ? cleanImo : ''}
+            facts={[
+              officialIdentity?.flagIso2 ?? '',
+              loaMeters && imoIsValid ? `${loaMeters} × ${beamMeters} m` : '',
+              officialIdentity?.buildYear ? String(officialIdentity.buildYear) : '',
+            ].filter(Boolean)}
+            photoUrl={photoPreviewUrl}
+            chips={[
+              ...(officialIdentity ? [{ text: `${stageCopy.chipOfficial}: ${officialIdentity.sources.map((x) => x.id).join(' + ')}`, tone: 'verified' as const }] : []),
+              ...(photoFile ? [{ text: photoSavedFor ? stageCopy.chipPhotoSaved : stageCopy.chipPhoto, tone: 'verified' as const }] : []),
+            ]}
           />
+          <StagePlan label={stageCopy.planLabel}>
 
           <StageCard
             index={1}
             title={stageCopy.t1}
             summary={activeCompany?.legalName ?? null}
             status={stageStatus[0]}
-            open={openStages[1]}
+            open={openStage === 1}
             onToggle={() => toggleStage(1)}
           >
           <CompanyProfileBar
@@ -874,7 +882,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             title={stageCopy.t2}
             summary={imoIsValid ? `IMO ${cleanImo} · ${vesselName}` : null}
             status={stageStatus[1]}
-            open={openStages[2]}
+            open={openStage === 2}
             onToggle={() => toggleStage(2)}
           >
           <section
@@ -1240,7 +1248,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             title={stageCopy.t3}
             summary={photoFile ? photoFile.name : null}
             status={stageStatus[2]}
-            open={openStages[3]}
+            open={openStage === 3}
             onToggle={() => toggleStage(3)}
           >
           {/* 2. Adaptive Photo-to-GLB / Custom CAD Dropzone */}
@@ -1477,7 +1485,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             title={stageCopy.t4}
             summary={forgedOutcome ? `${forgedOutcome.triangleCount} △` : null}
             status={stageStatus[3]}
-            open={openStages[4]}
+            open={openStage === 4}
             onToggle={() => toggleStage(4)}
           >
             <div data-testid="fleet-stage-model-status" className="caelus-telemetry-num" style={{ fontSize: '11px', color: '#D4D4D4', display: 'flex', flexDirection: 'column', gap: '4px' }}>
@@ -1493,6 +1501,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
               )}
             </div>
           </StageCard>
+          </StagePlan>
 
         </div>
 

@@ -640,9 +640,9 @@ body,
   height: 100%;
   min-height: 0;
   display: grid;
-  grid-template-columns: 460px minmax(0, 1fr);
+  grid-template-columns: 440px minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  background: #0A0D12;
+  background: #07121B;
   border: 1px solid #222222;
   border-radius: 0px;
   overflow: hidden;
@@ -654,24 +654,26 @@ body,
   grid-template-rows: minmax(0, 1fr) auto;
   height: 100%;
   min-height: 0;
-  background: #05070A;
-  border-right: 1px solid #222222;
+  background: linear-gradient(180deg, #0A1824 0%, #07121B 60%);
+  border-right: 1px solid #1B3144;
   overflow: hidden;
 }
 
 .caelus-fleet-studio-left-scroll {
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 12px;
+  padding: 20px 20px 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 16px;
+  scrollbar-width: thin;
+  scrollbar-color: #22394D transparent;
 }
 
 .caelus-fleet-studio-footer {
-  padding: 10px 12px;
-  background: rgba(9, 17, 33, 0.88);
-  border-top: 1px solid var(--caelus-border-subtle);
+  padding: 12px 20px;
+  background: #07121B;
+  border-top: 1px solid #1B3144;
   display: flex;
   align-items: center;
   gap: 8px;
