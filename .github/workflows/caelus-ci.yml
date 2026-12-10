@@ -95,7 +95,8 @@ jobs:
             --exclude caelus_verification \
             --exclude caelus_plugin_collector \
             --exclude caelus_plugin_ingest \
-            --exclude caelus_plugin_glb_forge 2>&1 | tee /tmp/cargo-test.log || {
+            --exclude caelus_plugin_glb_forge \
+            -- --test-threads=1 2>&1 | tee /tmp/cargo-test.log || {
             { grep -iE "error|failed|panicked|signal|caused by|cannot|undefined" /tmp/cargo-test.log | tail -n 15; echo "--- TAIL ---"; tail -n 25 /tmp/cargo-test.log; } | while IFS= read -r line; do
               [ -n "$line" ] && echo "::error::$line"
             done

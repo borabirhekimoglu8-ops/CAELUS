@@ -9,6 +9,7 @@ import { attachWebGLContextLossGuard } from '../core/webgl/ContextLossGuard';
 import { gpuBudgetGuard } from '../core/webgl/GpuBudgetGuard';
 import { singleWebGLContext } from '../core/webgl/SingleWebGLContext';
 import { loadImoVesselGlbFromVault } from '../three/glbVault';
+import { computeVesselRtcScale, moveRtcGroupTo } from './vesselModelPlacement';
 import { isStaticProductionHost, markStaticHtmlHostDetected } from '../lib/safeJsonFetch';
 import {
   describeError,
@@ -926,12 +927,13 @@ const CLASS_DEFAULT_DIMS: Record<number, { loa: number; beam: number; draft: num
   5: { loa: 34, beam: 11.4, draft: 4.6 },
 };
 
-/** Keeps the selected hull readable at every zoom: grows to a minimum on-screen length, true scale once close. */
+/**
+ * Keeps the selected hull readable at every zoom: grows to a minimum on-screen length, true scale once close.
+ * The result is in plugin world units per model metre: `Creator.createRTCGroup()` uses an explicit scale
+ * verbatim (1 unit ~ 39 m), so a raw `>= 1` scale drew a 120 m ship kilometres long.
+ */
 function computeSubjectVisualScale(zoom: number, latDeg: number, loaMeters: number): number {
-  const metersPerPx = (78271.517 * Math.cos((latDeg * Math.PI) / 180)) / Math.pow(2, zoom);
-  const targetPx = 46;
-  const s = (targetPx * Math.max(1, metersPerPx)) / Math.max(12, loaMeters);
-  return Math.max(1, Math.min(600, s));
+  return computeVesselRtcScale(latDeg, zoom, loaMeters);
 }
 
 async function fetchClassGlbBytes(classKey: string, subjectKey?: string): Promise<Uint8Array | null> {
@@ -2488,7 +2490,13 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           })
         );
         instancedPoolRef.current = pool;
-        const rtcGroup = Creator.createRTCGroup([leadPos[0], leadPos[1], 0], [0, 0, 0], [1, 1, 1]);
+        // Instance offsets are metres in a Y-up frame: metric scale + Y-up -> Z-up (not raw [1,1,1])
+        const convoyScale = computeSubjectVisualScale(mapRef.current?.getZoom?.() ?? 10, leadPos[1], subj.loa);
+        const rtcGroup = Creator.createRTCGroup(
+          [leadPos[0], leadPos[1], 0],
+          [Math.PI / 2, 0, 0],
+          [convoyScale, convoyScale, convoyScale]
+        );
         rtcGroup.add(instMesh);
         mapSceneRef.current.addObject(rtcGroup);
         shipGroupRef.current = [rtcGroup];
@@ -2615,12 +2623,12 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       parsedGlbTemplateRef.current
     ) {
       const grp = shipGroupRef.current[0];
-      if (grp && typeof grp.setPosition === 'function') {
-        try {
-          grp.setPosition([pose.lon, pose.lat, 0]);
-        } catch {
-          // noop
-        }
+      // createRTCGroup returns a plain THREE.Group (no setPosition): move it via its world position,
+      // so the route ship follows 4D scrubbing and a selected AIS ship follows its live reports
+      try {
+        moveRtcGroupTo(grp, pose.lon, pose.lat);
+      } catch {
+        // noop
       }
       if (grp?.rotation) {
         const vaultedRec = subj?.imo ? fleetVaultStore.getSealedRecordByImo(subj.imo) : null;
