@@ -2047,6 +2047,26 @@ mod carbon_routes_integration_tests {
         ));
         let _ = std::fs::remove_dir_all(&tmp);
 
+        // The OpenSanctions maritime feed is a git-ignored runtime cache (`data/offline_cache/`), absent on a
+        // clean CI checkout. Seed a real-shaped row only when no cached feed exists; never overwrite a live cache.
+        let sanctions_cache = crate::core_engines::resolve_workspace_root()
+            .join("data")
+            .join("offline_cache")
+            .join("opensanctions_maritime.csv");
+        if !sanctions_cache.exists() {
+            if let Some(parent) = sanctions_cache.parent() {
+                std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            }
+            std::fs::write(
+                &sanctions_cache,
+                concat!(
+                    "\"id\",\"caption\",\"schema\",\"imo\",\"flag\",\"datasets\",\"topics\",\"first_seen\",\"url\"\n",
+                    "\"ofac-9187629\",\"Sanctioned maritime entity (IMO9187629)\",\"Vessel\",\"IMO9187629\",\"\",\"us_ofac\",\"sanction\",\"2022-01-01\",\"https://www.opensanctions.org/datasets/us_ofac_sdn/\"\n"
+                ),
+            )
+            .map_err(|e| e.to_string())?;
+        }
+
         let (base, _token, shutdown_tx1, handle1) =
             spawn_full_carbon_test_daemon_at_dir(&tmp).await?;
         let client = reqwest::Client::builder()
