@@ -216,7 +216,11 @@ test.describe("CAELUS v6 — Complete Live Verification & Visual Proof Gate (144
     const failedResponses: string[] = [];
     page.on("response", (res) => {
       if (res.status() >= 400) {
-        failedResponses.push(`${res.status()} ${res.request().method()} ${res.url()}`);
+        const head = `${res.status()} ${res.request().method()} ${res.url()}`;
+        void res
+          .text()
+          .then((body) => failedResponses.push(`${head} body=${body.slice(0, 400)}`))
+          .catch(() => failedResponses.push(head));
       }
     });
 
