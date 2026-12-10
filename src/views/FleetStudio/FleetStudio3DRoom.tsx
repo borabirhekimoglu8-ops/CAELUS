@@ -43,6 +43,11 @@ import {
   type Photo3DEngineId,
 } from '../../three/photoToGlbBridge';
 import { webglBudgetGuard } from '../../webgl/webglBudgetGuard';
+import {
+  computeSeaStateAttitude,
+  createColregsNavigationLights,
+  type ColregsNavLightsHandle,
+} from '../../three/vesselMotionAndLights';
 import { ProvenancePopover } from '../../components/ui/ProvenancePopover';
 import { useRapidsLakehouseStore, rapidsLakehouseStore } from '../../data/rapidsLakehouseStore';
 import { useI18n, type CaelusLocale } from '../../i18n';
@@ -391,6 +396,15 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
   const hologramRef = useRef<CompanyHologram | null>(null);
   const camTweenRef = useRef<{ from: THREE.Vector3; to: THREE.Vector3; startMs: number; durMs: number } | null>(null);
   const effLoaRef = useRef<number>(72);
+  // Live parts of a digital twin: the radar scanner turns, the hull rides the swell and the
+  // COLREGS navigation lights follow the deck-lights switch.
+  const twinLiveRef = useRef<{
+    radar: THREE.Object3D | null;
+    lights: ColregsNavLightsHandle | null;
+    loa: number;
+    beam: number;
+  } | null>(null);
+  const deckLightsRef = useRef<boolean>(false);
 
   const [activePreset, setActivePreset] = useState<StudioCameraPreset>('iso');
   const [cutawayEnabled, setCutawayEnabled] = useState<boolean>(false);
@@ -443,6 +457,8 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
     if (dirLightRef.current) {
       dirLightRef.current.intensity = deckLightsBoost ? 2.25 : 1.35;
     }
+    deckLightsRef.current = deckLightsBoost;
+    twinLiveRef.current?.lights?.setNightActive(deckLightsBoost);
     if (stageGroupRef.current) {
       stageGroupRef.current.visible = measureVisible;
     }
@@ -594,6 +610,28 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
         controls?.update();
         sky.position.copy(cam.position);
         if (!reducedMotion) seaUniforms.time.value = nowMs / 1000 * 0.45;
+        const twin = twinLiveRef.current;
+        const pivot = hullPivotRef.current;
+        if (twin && pivot && !reducedMotion) {
+          const t = nowMs / 1000;
+          // One revolution every 2.5 s, the usual rate of a marine X-band scanner (24 rpm).
+          if (twin.radar) twin.radar.rotation.y = (t * 2 * Math.PI) / 2.5;
+          const att = computeSeaStateAttitude({
+            timeSec: t,
+            windSpeedKnots: 9,
+            waveDirectionDeg: 60,
+            vesselHeadingDeg: 0,
+            loaMeters: twin.loa,
+            beamMeters: twin.beam,
+          });
+          pivot.rotation.x = att.rollRad;
+          pivot.rotation.z = att.pitchRad;
+          pivot.position.y = att.heaveMeters;
+        } else if (pivot && (pivot.rotation.x !== 0 || pivot.rotation.z !== 0 || pivot.position.y !== 0)) {
+          pivot.rotation.x = 0;
+          pivot.rotation.z = 0;
+          pivot.position.y = 0;
+        }
         hologramRef.current?.update(nowMs / 1000, cam, controls?.target ?? new THREE.Vector3(), effLoaRef.current, !reducedMotion);
         renderer?.render(scene, cam);
       };
@@ -809,6 +847,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
           if (cancelled) return;
           disposeObject3DRecursive(hullPivot);
           hullPivot.clear();
+          twinLiveRef.current = null;
           const instance = neonGlbManager.instantiateCachedScene(entry);
           instance.traverse((obj) => {
             if (obj.name === 'LOD1' || obj.name === 'LOD2' || obj.name.includes('LOD2')) {
@@ -837,6 +876,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
                 }
               }
               if (
+                !obj.name.startsWith('TWIN_') &&
                 (obj.name.includes('FUNNEL') || obj.name.includes('HULL')) &&
                 mesh.material &&
                 !Array.isArray(mesh.material) &&
@@ -856,9 +896,13 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
           // A model built from the ship's own photo already wears its real livery; the operator's logo
           // is shown as the hologram behind it instead of a plaque over the photo.
           let isPhotoModel = false;
+          let radarNode: THREE.Object3D | null = null;
+          let isTwin = false;
           instance.traverse((o) => {
             const m = (o as THREE.Mesh).material as THREE.Material | undefined;
-            if (m && !Array.isArray(m) && m.name === 'vessel-photo') isPhotoModel = true;
+            if (m && !Array.isArray(m) && (m.name === 'vessel-photo' || m.name.startsWith('twin-'))) isPhotoModel = true;
+            if (o.name === 'TWIN_RADAR_SCANNER') radarNode = o;
+            if (o.name === 'TWIN_HULL') isTwin = true;
           });
           if (!isPhotoModel) attachCompanyLogoDecals(instance, {
             companyName: companyName || '',
@@ -872,6 +916,13 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
             wireframeEnabled,
           });
           hullPivot.add(instance);
+          if (isTwin) {
+            const top = new THREE.Box3().setFromObject(instance).max.y;
+            const lights = createColregsNavigationLights(effLoa, effBeam, Math.max(6, top));
+            lights.setNightActive(deckLightsRef.current);
+            hullPivot.add(lights.group);
+            twinLiveRef.current = { radar: radarNode, lights, loa: effLoa, beam: effBeam };
+          }
           loadedGlbKeyRef.current = fullMeshKey;
           renderCtrlRef.current.markDirty();
           neonGlbManager.updateTelemetry(
@@ -882,6 +933,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
         .catch(() => {
           if (cancelled) return;
           disposeObject3DRecursive(hullPivot);
+          twinLiveRef.current = null;
           hullPivot.clear();
           const fallback = createSafeSilhouetteFallbackGroup(
             classKey,

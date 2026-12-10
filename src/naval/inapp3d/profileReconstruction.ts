@@ -207,7 +207,7 @@ function robustLineFit(xs: number[], ys: number[]): { a: number; b: number } {
 
 // ---------------------------------------------------------------- image transforms
 
-interface Plane {
+export interface Plane {
   width: number;
   height: number;
   rgba: Uint8ClampedArray;
@@ -363,7 +363,7 @@ export function detectBowCues(
   return { rake, mass, blunt, score };
 }
 
-interface PreparedProfile {
+export interface PreparedProfile {
   plane: Plane;
   bin: Uint8Array;
   xMin: number;
@@ -384,7 +384,7 @@ interface PreparedProfile {
  * Photo + mask → de-skewed plane with the waterline horizontal and the bow on `wantBow`,
  * plus the vessel's pixel extents and the metres-per-pixel scale for the official LOA.
  */
-function prepareProfile(
+export function prepareProfile(
   image: RawRgbaImage,
   mask: Float32Array,
   requested: 'auto' | 'left' | 'right',

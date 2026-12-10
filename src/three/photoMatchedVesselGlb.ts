@@ -5,15 +5,26 @@
  *    edge harvester `POST /api/v1/fleet/imo/:imo/harvest-and-forge`, whose Vessel Photo Agent returns
  *    only photos tied to this exact ship (Wikidata P18, Commons `IMO <imo>` category, IMO/MMSI in the
  *    file text) and screened for an exterior hull. Photos without identity evidence are never used.
- * 2. Model: the in-app engine (src/naval/inapp3d) builds the ship from THAT photo in the browser:
- *    vessel segmentation, silhouette-true hull at the ship's LOA/beam/draft, the photo as texture.
+ * 2. Model: the in-app digital twin engine (src/naval/twin) measures THAT photo in the browser (deck
+ *    line, paint bands, superstructure tiers, funnel, masts, windows, lifeboats) and builds a
+ *    multi-part ship at the official LOA/beam/draft, with a radar scanner node the map can turn.
  * 3. The model (bow +X, waterline y = 0) is sealed into the IMO vault (OPFS + IndexedDB) so every later
  *    load of this IMO is instant and offline.
  *
  * Without a verified photo it returns null and the caller keeps the hull-class model.
  */
 import { saveImoVesselGlbToVault } from './glbVault';
-import { buildVesselGlbFromPhoto, type InAppPhoto3dResult } from '../naval/inapp3d/photoTo3dEngine';
+import { buildDigitalTwinGlbFromPhoto } from '../naval/twin/digitalTwinEngine';
+import type { VesselDimensions } from '../naval/inapp3d/photoTo3dEngine';
+
+/** Any in-app photo → GLB engine (digital twin by default; the photo-textured engine fits too). */
+export type PhotoModelBuilder = (params: {
+  photo: Blob;
+  dims: VesselDimensions;
+  vesselName: string;
+  imo: string;
+  vesselType?: string | null;
+}) => Promise<{ ok: true; glbBytes: Uint8Array; engine: string } | { ok: false; reason: string }>;
 
 export interface PhotoMatchedGlbRequest {
   imo: string;
@@ -22,10 +33,12 @@ export interface PhotoMatchedGlbRequest {
   loaMeters?: number;
   beamMeters?: number;
   draftMeters?: number;
+  /** Registry hull category or AIS type text, e.g. container_ulcv (helps read container stacks). */
+  vesselType?: string | null;
   /** Injected in tests; defaults to global fetch. */
   fetchImpl?: typeof fetch;
-  /** Injected in tests; defaults to the in-app photo → 3D engine. */
-  buildFromPhoto?: typeof buildVesselGlbFromPhoto;
+  /** Injected in tests; defaults to the in-app digital twin engine. */
+  buildFromPhoto?: PhotoModelBuilder;
 }
 
 export interface PhotoMatchedGlbResult {
@@ -135,12 +148,13 @@ async function forgeOnce(req: PhotoMatchedGlbRequest, imo: string): Promise<Phot
     Number.isFinite(req.beamMeters) && (req.beamMeters as number) > 1 ? (req.beamMeters as number) : loa / 6.5;
   const draft =
     Number.isFinite(req.draftMeters) && (req.draftMeters as number) > 0.3 ? (req.draftMeters as number) : 2.05;
-  const build = req.buildFromPhoto ?? buildVesselGlbFromPhoto;
-  const res: InAppPhoto3dResult = await build({
+  const build: PhotoModelBuilder = req.buildFromPhoto ?? buildDigitalTwinGlbFromPhoto;
+  const res = await build({
     photo,
     dims: { loaMeters: loa, beamMeters: beam, draftMeters: draft },
     vesselName,
     imo,
+    vesselType: req.vesselType ?? null,
   });
   if (!res.ok || !hasGlbMagic(res.glbBytes)) return null;
 

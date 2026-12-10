@@ -4,7 +4,8 @@ import {
   saveVesselOtherSidePhoto,
   saveVesselPhoto,
 } from '../../core/vesselPhotoStore';
-import { modelUploadedPhoto } from '../../three/uploadedPhotoModel';
+import { modelUploadedPhoto, type VesselModelEngine } from '../../three/uploadedPhotoModel';
+import type { TwinPartProvenance } from '../../naval/twin/twinBuilder';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Ship,
@@ -66,6 +67,7 @@ interface OfficialImoIdentity {
   loaMm: number | null;
   beamMm: number | null;
   draftMm: number | null;
+  shipClass?: string | null;
   sources: Array<{ id: string; url: string }>;
 }
 
@@ -76,11 +78,11 @@ const PORT_ENTRY_TITLE: Record<string, string> = {
   fr: "Entrée au port : autorisations et certificats",
 };
 
-const STAGE_COPY: Record<string, { t1: string; t2: string; t3: string; t4: string; modelReady: string; modelHint: string; modelling: string; modelFailed: string; otherSide: string; otherSideHint: string; noVesselInPhoto: string; photoUnreadable: string; noVessel: string; chipOfficial: string; chipPhoto: string; chipPhotoSaved: string; planLabel: string }> = {
-  tr: { otherSide: "Geminin öbür yüzü (isteğe bağlı)", otherSideHint: "Eklerseniz modelin öbür yüzü bu fotoğrafla kaplanır, yazılar doğru okunur.", noVesselInPhoto: "Fotoğrafta gemi seçilemedi. Gemiyi yandan ve tam gösteren bir fotoğraf yükleyin.", photoUnreadable: "Fotoğraf okunamadı. JPG, PNG veya WebP yükleyin.", modelling: "Fotoğraf bu cihazda 3B modele çevriliyor, birkaç saniye sürer...", modelFailed: "Fotoğraf modellenemedi, parametrik gövde gösteriliyor", t1: 'Şirket', t2: 'Gemi (IMO)', t3: 'Fotoğraf', t4: 'Model', modelReady: '3B model hazır', modelHint: 'IMO, resmi bilgi ve fotoğraf tamamlanınca "IMO ile 3B Üret" ile modelleyin. En iyi sonuç gemiyi yandan gösteren fotoğrafla alınır.', noVessel: "Gemi seçilmedi", chipOfficial: "Resmi kayıt", chipPhoto: "Fotoğraf elle yüklendi", chipPhotoSaved: "Fotoğraf elle yüklendi, kayıtlı", planLabel: "Gemi hazırlama adımları" },
-  en: { otherSide: "Other side of the ship (optional)", otherSideHint: "Adds the far side from this photo, so names on the hull read correctly.", noVesselInPhoto: "No ship could be picked out in the photo. Upload a photo showing the whole ship from the side.", photoUnreadable: "The photo could not be read. Upload a JPG, PNG or WebP.", modelling: "Turning your photo into a 3D model on this device, a few seconds...", modelFailed: "Photo could not be modelled, showing the parametric hull", t1: 'Company', t2: 'Vessel (IMO)', t3: 'Photo', t4: 'Model', modelReady: '3D model ready', modelHint: 'Once IMO, official details and photo are set, use "Forge 3D from IMO". A side-on photo of the ship gives the best model.', noVessel: "No vessel yet", chipOfficial: "Official record", chipPhoto: "Photo uploaded by you", chipPhotoSaved: "Photo uploaded and saved", planLabel: "Vessel preparation steps" },
-  el: { otherSide: "Η άλλη πλευρά του πλοίου (προαιρετικά)", otherSideHint: "Η άλλη πλευρά του μοντέλου παίρνει αυτή τη φωτογραφία, τα ονόματα διαβάζονται σωστά.", noVesselInPhoto: "Δεν εντοπίστηκε πλοίο στη φωτογραφία. Ανεβάστε πλάγια φωτογραφία ολόκληρου του πλοίου.", photoUnreadable: "Η φωτογραφία δεν διαβάστηκε. Ανεβάστε JPG, PNG ή WebP.", modelling: "Η φωτογραφία γίνεται 3D σε αυτή τη συσκευή, λίγα δευτερόλεπτα...", modelFailed: "Η φωτογραφία δεν μοντελοποιήθηκε, εμφανίζεται παραμετρικό σκάφος", t1: 'Εταιρεία', t2: 'Πλοίο (IMO)', t3: 'Φωτογραφία', t4: 'Μοντέλο', modelReady: 'Το 3D μοντέλο είναι έτοιμο', modelHint: 'Όταν ολοκληρωθούν IMO και φωτογραφία, δημιουργήστε το 3D. Μια πλάγια φωτογραφία δίνει το καλύτερο μοντέλο.', noVessel: "Δεν έχει επιλεγεί πλοίο", chipOfficial: "Επίσημο αρχείο", chipPhoto: "Φωτογραφία από εσάς", chipPhotoSaved: "Φωτογραφία αποθηκεύτηκε", planLabel: "Βήματα προετοιμασίας πλοίου" },
-  fr: { otherSide: "Autre côté du navire (facultatif)", otherSideHint: "Habille l’autre flanc avec cette photo, les noms se lisent correctement.", noVesselInPhoto: "Aucun navire détecté sur la photo. Importez une photo du navire entier, de profil.", photoUnreadable: "La photo est illisible. Importez un JPG, PNG ou WebP.", modelling: "Votre photo devient un modèle 3D sur cet appareil, quelques secondes...", modelFailed: "Photo non modélisée, coque paramétrique affichée", t1: 'Compagnie', t2: 'Navire (IMO)', t3: 'Photo', t4: 'Modèle', modelReady: 'Modèle 3D prêt', modelHint: "Une fois l'IMO et la photo prêts, lancez « Forger 3D depuis l'IMO ». Une photo de profil donne le meilleur modèle.", noVessel: "Aucun navire", chipOfficial: "Registre officiel", chipPhoto: "Photo téléversée par vous", chipPhotoSaved: "Photo téléversée et enregistrée", planLabel: "Étapes de préparation du navire" },
+const STAGE_COPY: Record<string, { engineLabel: string; engineTwin: string; enginePhoto: string; provOfficial: string; provMeasured: string; provRule: string; parts: Record<string, string>; t1: string; t2: string; t3: string; t4: string; modelReady: string; modelHint: string; modelling: string; modelFailed: string; otherSide: string; otherSideHint: string; noVesselInPhoto: string; photoUnreadable: string; noVessel: string; chipOfficial: string; chipPhoto: string; chipPhotoSaved: string; planLabel: string }> = {
+  tr: { engineLabel: "Model türü", engineTwin: "Dijital ikiz", enginePhoto: "Fotoğraf kaplama", provOfficial: "Resmi kayıt", provMeasured: "Fotoğraftan ölçüldü", provRule: "Kurala göre tahmin", parts: { hull: "Gövde", superstructure: "Üst yapı", funnel: "Baca", masts: "Direkler", windows: "Pencereler", lifeboats: "Filikalar", containers: "Konteynerler", radar: "Radar" }, otherSide: "Geminin öbür yüzü (isteğe bağlı)", otherSideHint: "Eklerseniz modelin öbür yüzü bu fotoğrafla kaplanır, yazılar doğru okunur.", noVesselInPhoto: "Fotoğrafta gemi seçilemedi. Gemiyi yandan ve tam gösteren bir fotoğraf yükleyin.", photoUnreadable: "Fotoğraf okunamadı. JPG, PNG veya WebP yükleyin.", modelling: "Fotoğraf bu cihazda 3B modele çevriliyor, birkaç saniye sürer...", modelFailed: "Fotoğraf modellenemedi, parametrik gövde gösteriliyor", t1: 'Şirket', t2: 'Gemi (IMO)', t3: 'Fotoğraf', t4: 'Model', modelReady: '3B model hazır', modelHint: 'IMO, resmi bilgi ve fotoğraf tamamlanınca "IMO ile 3B Üret" ile modelleyin. En iyi sonuç gemiyi yandan gösteren fotoğrafla alınır.', noVessel: "Gemi seçilmedi", chipOfficial: "Resmi kayıt", chipPhoto: "Fotoğraf elle yüklendi", chipPhotoSaved: "Fotoğraf elle yüklendi, kayıtlı", planLabel: "Gemi hazırlama adımları" },
+  en: { engineLabel: "Model type", engineTwin: "Digital twin", enginePhoto: "Photo wrap", provOfficial: "Official record", provMeasured: "Measured in the photo", provRule: "Estimated by rule", parts: { hull: "Hull", superstructure: "Superstructure", funnel: "Funnel", masts: "Masts", windows: "Windows", lifeboats: "Lifeboats", containers: "Containers", radar: "Radar" }, otherSide: "Other side of the ship (optional)", otherSideHint: "Adds the far side from this photo, so names on the hull read correctly.", noVesselInPhoto: "No ship could be picked out in the photo. Upload a photo showing the whole ship from the side.", photoUnreadable: "The photo could not be read. Upload a JPG, PNG or WebP.", modelling: "Turning your photo into a 3D model on this device, a few seconds...", modelFailed: "Photo could not be modelled, showing the parametric hull", t1: 'Company', t2: 'Vessel (IMO)', t3: 'Photo', t4: 'Model', modelReady: '3D model ready', modelHint: 'Once IMO, official details and photo are set, use "Forge 3D from IMO". A side-on photo of the ship gives the best model.', noVessel: "No vessel yet", chipOfficial: "Official record", chipPhoto: "Photo uploaded by you", chipPhotoSaved: "Photo uploaded and saved", planLabel: "Vessel preparation steps" },
+  el: { engineLabel: "Τύπος μοντέλου", engineTwin: "Ψηφιακό δίδυμο", enginePhoto: "Επένδυση φωτογραφίας", provOfficial: "Επίσημο αρχείο", provMeasured: "Μετρημένο στη φωτογραφία", provRule: "Εκτίμηση με κανόνα", parts: { hull: "Γάστρα", superstructure: "Υπερκατασκευή", funnel: "Φουγάρο", masts: "Ιστοί", windows: "Παράθυρα", lifeboats: "Σωσίβιες λέμβοι", containers: "Εμπορευματοκιβώτια", radar: "Ραντάρ" }, otherSide: "Η άλλη πλευρά του πλοίου (προαιρετικά)", otherSideHint: "Η άλλη πλευρά του μοντέλου παίρνει αυτή τη φωτογραφία, τα ονόματα διαβάζονται σωστά.", noVesselInPhoto: "Δεν εντοπίστηκε πλοίο στη φωτογραφία. Ανεβάστε πλάγια φωτογραφία ολόκληρου του πλοίου.", photoUnreadable: "Η φωτογραφία δεν διαβάστηκε. Ανεβάστε JPG, PNG ή WebP.", modelling: "Η φωτογραφία γίνεται 3D σε αυτή τη συσκευή, λίγα δευτερόλεπτα...", modelFailed: "Η φωτογραφία δεν μοντελοποιήθηκε, εμφανίζεται παραμετρικό σκάφος", t1: 'Εταιρεία', t2: 'Πλοίο (IMO)', t3: 'Φωτογραφία', t4: 'Μοντέλο', modelReady: 'Το 3D μοντέλο είναι έτοιμο', modelHint: 'Όταν ολοκληρωθούν IMO και φωτογραφία, δημιουργήστε το 3D. Μια πλάγια φωτογραφία δίνει το καλύτερο μοντέλο.', noVessel: "Δεν έχει επιλεγεί πλοίο", chipOfficial: "Επίσημο αρχείο", chipPhoto: "Φωτογραφία από εσάς", chipPhotoSaved: "Φωτογραφία αποθηκεύτηκε", planLabel: "Βήματα προετοιμασίας πλοίου" },
+  fr: { engineLabel: "Type de modèle", engineTwin: "Jumeau numérique", enginePhoto: "Habillage photo", provOfficial: "Registre officiel", provMeasured: "Mesuré sur la photo", provRule: "Estimé par règle", parts: { hull: "Coque", superstructure: "Superstructure", funnel: "Cheminée", masts: "Mâts", windows: "Fenêtres", lifeboats: "Canots de sauvetage", containers: "Conteneurs", radar: "Radar" }, otherSide: "Autre côté du navire (facultatif)", otherSideHint: "Habille l’autre flanc avec cette photo, les noms se lisent correctement.", noVesselInPhoto: "Aucun navire détecté sur la photo. Importez une photo du navire entier, de profil.", photoUnreadable: "La photo est illisible. Importez un JPG, PNG ou WebP.", modelling: "Votre photo devient un modèle 3D sur cet appareil, quelques secondes...", modelFailed: "Photo non modélisée, coque paramétrique affichée", t1: 'Compagnie', t2: 'Navire (IMO)', t3: 'Photo', t4: 'Modèle', modelReady: 'Modèle 3D prêt', modelHint: "Une fois l'IMO et la photo prêts, lancez « Forger 3D depuis l'IMO ». Une photo de profil donne le meilleur modèle.", noVessel: "Aucun navire", chipOfficial: "Registre officiel", chipPhoto: "Photo téléversée par vous", chipPhotoSaved: "Photo téléversée et enregistrée", planLabel: "Étapes de préparation du navire" },
 };
 
 const IMO_HARVESTER_COPY: Record<
@@ -265,6 +267,9 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   const [photoPreviewUrl, setPhotoPreviewUrl] = useState<string | null>(null);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [otherSideFile, setOtherSideFile] = useState<File | null>(null);
+  // Digital twin (built from measured parts) is the default; the photo-wrapped model stays available.
+  const [modelEngine, setModelEngine] = useState<VesselModelEngine>('twin');
+  const [modelProvenance, setModelProvenance] = useState<TwinPartProvenance[]>([]);
   const [otherSidePreviewUrl, setOtherSidePreviewUrl] = useState<string | null>(null);
   const otherSideInputRef = useRef<HTMLInputElement | null>(null);
   const [forging, setForging] = useState<boolean>(false);
@@ -377,6 +382,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
       vesselName?: string;
       bowSide?: 'auto' | 'left' | 'right';
       otherSideFile?: File | null;
+      engine?: VesselModelEngine;
     }
   ) => {
     const imoNum = overrideSpec?.imoNumber ?? (imoIsValid ? Number(cleanImo) : 9000007);
@@ -428,9 +434,12 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
           draftMeters: effDraft,
           bowSide: overrideSpec?.bowSide ?? 'auto',
           otherSideFile: overrideSpec?.otherSideFile !== undefined ? overrideSpec.otherSideFile : otherSideFile,
+          vesselType: officialIdentity?.shipClass ?? effArch,
+          engine: overrideSpec?.engine ?? modelEngine,
         });
         if (neural.ok) {
           setPhotoBowSide(neural.stats.bowSide);
+          setModelProvenance(neural.provenance);
           finalResult = withNeuralPhotoMesh(
             result,
             neural.glbBytes,
@@ -573,6 +582,14 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         otherSideFile: file,
         ...(photoBowSide ? { bowSide: photoBowSide } : {}),
       });
+    }
+  };
+
+  const handleModelEngine = async (engine: VesselModelEngine) => {
+    if (engine === modelEngine) return;
+    setModelEngine(engine);
+    if (photoFile) {
+      await runAdaptiveForge(photoFile, false, { engine, ...(photoBowSide ? { bowSide: photoBowSide } : {}) });
     }
   };
 
@@ -1622,6 +1639,22 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             open={openStage === 4}
             onToggle={() => toggleStage(4)}
           >
+            <div className="fleet-model-engine" role="group" aria-label={stageCopy.engineLabel} data-testid="fleet-model-engine">
+              <span className="fleet-model-engine-label">{stageCopy.engineLabel}</span>
+              {(['twin', 'photo'] as const).map((eng) => (
+                <button
+                  key={eng}
+                  type="button"
+                  data-testid={`fleet-model-engine-${eng}`}
+                  aria-pressed={modelEngine === eng}
+                  className={`fleet-model-engine-btn${modelEngine === eng ? ' is-active' : ''}`}
+                  disabled={forging}
+                  onClick={() => void handleModelEngine(eng)}
+                >
+                  {eng === 'twin' ? stageCopy.engineTwin : stageCopy.enginePhoto}
+                </button>
+              ))}
+            </div>
             <div data-testid="fleet-stage-model-status" className="caelus-telemetry-num" style={{ fontSize: '11px', color: '#D4D4D4', display: 'flex', flexDirection: 'column', gap: '4px' }}>
               {forging ? (
                 <span>{`${forgeProgressPct}%`}</span>
@@ -1629,6 +1662,30 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                 <>
                   <span style={{ color: '#34D399', fontWeight: 700 }}>{stageCopy.modelReady}</span>
                   <span>{`${forgedOutcome.triangleCount} △ · ${Math.max(1, Math.round(forgedOutcome.sizeBytes / 1024))} KB · ${forgedOutcome.mode}`}</span>
+                  {modelEngine === 'twin' && modelProvenance.length > 0 && (
+                    <ul data-testid="fleet-twin-provenance" className="fleet-twin-provenance">
+                      {Object.keys(stageCopy.parts)
+                        .filter((part) => modelProvenance.some((pv) => pv.part === part))
+                        .map((part) => (
+                          <li key={part}>
+                            <span className="fleet-twin-provenance-part">{stageCopy.parts[part]}</span>
+                            <span className="fleet-twin-provenance-sources">
+                              {(['official-record', 'photo-measured', 'naval-rule'] as const)
+                                .filter((src) => modelProvenance.some((pv) => pv.part === part && pv.source === src))
+                                .map((src) => (
+                                  <span
+                                    key={src}
+                                    className={`fleet-twin-source fleet-twin-source--${src}`}
+                                    title={modelProvenance.filter((pv) => pv.part === part && pv.source === src).map((pv) => pv.detail).join('; ')}
+                                  >
+                                    {src === 'official-record' ? stageCopy.provOfficial : src === 'photo-measured' ? stageCopy.provMeasured : stageCopy.provRule}
+                                  </span>
+                                ))}
+                            </span>
+                          </li>
+                        ))}
+                    </ul>
+                  )}
                 </>
               ) : (
                 <span style={{ color: '#A3A3A3' }}>{stageCopy.modelHint}</span>
