@@ -478,7 +478,9 @@ mod tests {
             let verified_entries =
                 crate::glb_usd_export::verify_openusd_usdz_package(&usdz).expect("valid usdz");
             assert_eq!(verified_entries.len(), 3);
-            assert!(verified_entries.iter().all(|e| e.data_offset % 64 == 0));
+            assert!(verified_entries
+                .iter()
+                .all(|e| e.data_offset.is_multiple_of(64)));
         }
     }
 }

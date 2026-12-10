@@ -345,7 +345,7 @@ pub fn verify_standard_usdz_and_usda_schema(
         anatomy_nodes_present,
         all_six_anatomy_nodes_present: all_six,
         all_entries_stored_uncompressed: entries.iter().all(|e| e.compression_method == 0),
-        all_entries_64b_aligned: entries.iter().all(|e| e.data_offset % 64 == 0),
+        all_entries_64b_aligned: entries.iter().all(|e| e.data_offset.is_multiple_of(64)),
         entries,
         usdchecker_executed,
         usdchecker_passed,
