@@ -6,6 +6,7 @@ import type {
   RequirementStatus,
   ShipCategory,
 } from '../../domain/portEntry/requirementsEngine';
+import { PortAgentList, type PortAgentRow } from './PortAgentList';
 
 /**
  * Port-entry dossier: pick a port of call for the IMO in the studio and see the certificates,
@@ -51,16 +52,7 @@ export interface PortEntryResponse {
   fetchedAtUtc: string;
 }
 
-interface AgencyRow {
-  agency_id: string;
-  legal_name: string;
-  website_url: string | null;
-  ops_phone_24_7: string | null;
-  ops_email: string | null;
-  physical_address: string | null;
-  source_url: string;
-  registry_sources: string[];
-}
+type AgencyRow = PortAgentRow;
 
 interface PortHit {
   unlocode: string;
@@ -109,8 +101,6 @@ const COPY: Record<Lang, Record<string, string>> = {
     agents: 'Limandaki acenteler',
     agentsLoading: 'Acente kayıtları aranıyor...',
     agentsNone: 'Açık kayıtlarda bu liman için acente bulunamadı.',
-    agentOsm: 'Haritada gemi acentesi olarak kayıtlı (25 km)',
-    agentGleif: 'Kayıtlı denizcilik şirketi, acentelik doğrulanmadı',
     agentsRegistryTr: 'Yetkili acente listesi: UAB Gemi Acenteleri Bilgi Sistemi',
     eca: 'Emisyon kontrol alanı',
     ecaIn: 'içinde',
@@ -155,8 +145,6 @@ const COPY: Record<Lang, Record<string, string>> = {
     agents: 'Agents at this port',
     agentsLoading: 'Searching agent records...',
     agentsNone: 'No agents found for this port in open registries.',
-    agentOsm: 'Mapped as a shipping agent (25 km)',
-    agentGleif: 'Registered maritime company, agency not verified',
     agentsRegistryTr: 'Licensed agents: Turkish Ministry ship agency registry',
     eca: 'Emission Control Area',
     ecaIn: 'inside',
@@ -295,7 +283,7 @@ export function PortEntryPanel(props: { imo: string; defaultUnlocode: string | n
     }
     let cancelled = false;
     setAgents(null);
-    const p = new URLSearchParams({ unlocode: agentPort, limit: '25' });
+    const p = new URLSearchParams({ unlocode: agentPort, limit: '100' });
     if (lat != null && lon != null) {
       p.set('lat', String(lat));
       p.set('lon', String(lon));
@@ -501,24 +489,7 @@ export function PortEntryPanel(props: { imo: string; defaultUnlocode: string | n
             )}
             {agents === null && <span style={{ fontSize: 12, color: '#8CA2B3' }}>{c.agentsLoading}</span>}
             {agents && agents.length === 0 && <span style={{ fontSize: 12, color: '#8CA2B3' }}>{c.agentsNone}</span>}
-            {agents &&
-              [...agents]
-                .sort((a, b) => Number(b.registry_sources.includes('OPENSTREETMAP_OVERPASS_25KM')) - Number(a.registry_sources.includes('OPENSTREETMAP_OVERPASS_25KM')))
-                .slice(0, 12)
-                .map((a) => {
-                  const osm = a.registry_sources.includes('OPENSTREETMAP_OVERPASS_25KM');
-                  return (
-                    <div key={a.agency_id} style={{ display: 'flex', flexDirection: 'column', gap: 1, fontSize: 12 }}>
-                      <a href={a.website_url ?? a.source_url} target="_blank" rel="noreferrer" style={{ color: '#E9F0F5', fontWeight: 600 }}>{a.legal_name}</a>
-                      <span style={{ color: osm ? '#9fe8c4' : '#8CA2B3', fontSize: 11 }}>{osm ? c.agentOsm : c.agentGleif}</span>
-                      {(a.ops_phone_24_7 || a.ops_email || a.physical_address) && (
-                        <span style={{ color: '#8CA2B3', fontSize: 11 }}>
-                          {[a.ops_phone_24_7, a.ops_email, a.physical_address].filter(Boolean).join(' · ')}
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
+            {agents && agents.length > 0 && <PortAgentList agents={agents} lang={lang} />}
           </section>
         </>
       )}
