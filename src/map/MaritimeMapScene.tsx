@@ -2587,6 +2587,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           vesselName: subj.name,
           photoUrl: subj.vesselLike?.photoUrl ?? null,
           loaMeters: subj.loa,
+          beamMeters: subj.beam,
           draftMeters: subj.draft,
         }).then((forged) => {
           if (!forged) {
@@ -2595,7 +2596,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
               severity: 'info',
               imo: subjImoDigits,
               subjectKey: subj.key,
-              message: 'no photo-matched model yet (no photo or image-to-3D engine), keeping the hull-class model',
+              message: 'no photo-matched model yet (no verified photo of this ship), keeping the hull-class model',
             });
             return;
           }

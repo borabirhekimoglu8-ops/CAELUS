@@ -49,13 +49,13 @@ describe('photo-matched 3D hull for every selected ship', () => {
   beforeEach(() => resetPhotoMatchedForgeState());
   afterEach(() => vi.unstubAllGlobals());
 
-  it('harvests the ship photo, forges a GLB from it, normalises it and seals it into the IMO vault', async () => {
-    const forged = await buildZLongHullGlb();
-    const calls: Array<{ url: string; body: any }> = [];
-    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+  it('harvests the ship photo, builds the model from it in the app and seals it into the IMO vault', async () => {
+    const forged = new Uint8Array(await buildZLongHullGlb());
+    const calls: string[] = [];
+    const photoBytes = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
-      const body = init?.body ? JSON.parse(String(init.body)) : null;
-      calls.push({ url, body });
+      calls.push(url);
       if (url === '/api/v1/fleet/imo/9208679/harvest-and-forge') {
         return jsonResp({
           ok: true,
@@ -65,41 +65,44 @@ describe('photo-matched 3D hull for every selected ship', () => {
               proxiedUrl: '/api/v1/fleet/photo-proxy?url=https%3A%2F%2Fupload.wikimedia.org%2Fship.jpg',
               evidence: ['commons_imo_category', 'vision_ship'],
             },
-            {
-              proxiedUrl: '/api/v1/fleet/photo-proxy?url=https%3A%2F%2Fupload.wikimedia.org%2Fstern.jpg',
-              evidence: ['text_imo', 'vision_ship'],
-            },
           ],
         });
       }
-      if (url === '/api/v1/fleet/image-to-3d') {
-        return new Response(new Uint8Array(forged), {
-          status: 200,
-          headers: { 'content-type': 'model/gltf-binary', 'x-caelus-3d-engine': 'fal-ai-microsoft-trellis' },
-        });
+      if (url.includes('upload.wikimedia.org%2Fship.jpg')) {
+        return new Response(photoBytes, { status: 200, headers: { 'content-type': 'image/jpeg' } });
       }
       return new Response('nope', { status: 404 });
     }) as unknown as typeof fetch;
+    const built: Array<{ size: number; loa: number; beam: number; draft: number }> = [];
+    const buildFromPhoto = vi.fn(async (p: { photo: Blob; dims: { loaMeters: number; beamMeters: number; draftMeters: number } }) => {
+      built.push({ size: p.photo.size, loa: p.dims.loaMeters, beam: p.dims.beamMeters, draft: p.dims.draftMeters });
+      return {
+        ok: true as const,
+        glbBytes: forged,
+        engine: 'caelus-inapp-u2net-profile-v1',
+        segmentation: 'u2netp' as const,
+        stats: {} as never,
+        generationMs: 5,
+      };
+    });
 
     const res = await forgePhotoMatchedVesselGlb({
       imo: '9208679',
       vesselName: 'Blue Star Myconos',
       loaMeters: 141,
+      beamMeters: 21.5,
       draftMeters: 5.6,
       fetchImpl,
+      buildFromPhoto: buildFromPhoto as never,
     });
     expect(res).not.toBeNull();
-    expect(res!.engine).toBe('fal-ai-microsoft-trellis');
-    expect(res!.normalized).toBe(true);
-    expect(calls.map((c) => c.url)).toEqual([
+    expect(res!.engine).toBe('caelus-inapp-u2net-profile-v1');
+    // no server-side 3D engine is called: only the harvester and THIS ship's photo
+    expect(calls).toEqual([
       '/api/v1/fleet/imo/9208679/harvest-and-forge',
-      '/api/v1/fleet/image-to-3d',
+      '/api/v1/fleet/photo-proxy?url=https%3A%2F%2Fupload.wikimedia.org%2Fship.jpg',
     ]);
-    // the 3D engine is fed THIS ship's photo
-    expect(calls[1].body.imageUrl).toContain('upload.wikimedia.org');
-    // the second verified angle of the same ship goes along for multi-view reconstruction
-    expect(calls[1].body.imageUrls).toHaveLength(2);
-    expect(calls[1].body.imageUrls[1]).toContain('stern.jpg');
+    expect(built).toEqual([{ size: photoBytes.byteLength, loa: 141, beam: 21.5, draft: 5.6 }]);
 
     // Next load of this IMO comes from its own sealed model, not the shared hull-class model
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline'); }));
@@ -109,21 +112,31 @@ describe('photo-matched 3D hull for every selected ship', () => {
   });
 
   it("uses the ship's own verified photo without calling the harvester", async () => {
-    const forged = await buildZLongHullGlb();
+    const forged = new Uint8Array(await buildZLongHullGlb());
     const urls: string[] = [];
-    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) => {
       urls.push(String(input));
-      expect(JSON.parse(String(init?.body)).imageUrl).toBe('/assets/ships/IMO_9161560.webp');
-      return new Response(new Uint8Array(forged), { status: 200, headers: { 'content-type': 'model/gltf-binary' } });
+      return new Response(new Uint8Array([1, 2, 3]), { status: 200, headers: { 'content-type': 'image/webp' } });
     }) as unknown as typeof fetch;
+    const buildFromPhoto = vi.fn(async () => ({
+      ok: true as const,
+      glbBytes: forged,
+      engine: 'caelus-inapp-u2net-profile-v1',
+      segmentation: 'u2netp' as const,
+      stats: {} as never,
+      generationMs: 5,
+    }));
     const res = await forgePhotoMatchedVesselGlb({
       imo: '9161560',
       photoUrl: '/assets/ships/IMO_9161560.webp',
       loaMeters: 60,
       fetchImpl,
+      buildFromPhoto: buildFromPhoto as never,
     });
     expect(res).not.toBeNull();
-    expect(urls).toEqual(['/api/v1/fleet/image-to-3d']);
+    expect(urls).toEqual(['/assets/ships/IMO_9161560.webp']);
+    // beam unknown on the map: a ship-like LOA/6.5 is used, never an unscaled mesh
+    expect((buildFromPhoto.mock.calls[0] as unknown as [{ dims: { beamMeters: number } }])[0].dims.beamMeters).toBeCloseTo(60 / 6.5, 5);
   });
 
   it('returns null (keeps the class model) when no photo exists, and does not retry right away', async () => {
@@ -150,28 +163,60 @@ describe('photo-matched 3D hull for every selected ship', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
-  it('rejects a non-GLB answer from the 3D engine', async () => {
+  it('rejects a photo URL that does not return an image', async () => {
+    const buildFromPhoto = vi.fn();
     const fetchImpl = vi.fn(async (input: RequestInfo | URL) =>
       String(input).includes('harvest')
         ? jsonResp({ ok: true, photos: [{ proxiedUrl: '/api/v1/fleet/photo-proxy?url=x', evidence: ['wikidata_p18'] }] })
-        : new Response('<html>', { status: 200, headers: { 'content-type': 'model/gltf-binary' } })
+        : new Response('<html>', { status: 200, headers: { 'content-type': 'text/html' } })
     ) as unknown as typeof fetch;
-    expect(await forgePhotoMatchedVesselGlb({ imo: '9035266', loaMeters: 100, fetchImpl })).toBeNull();
+    expect(
+      await forgePhotoMatchedVesselGlb({ imo: '9035266', loaMeters: 100, fetchImpl, buildFromPhoto: buildFromPhoto as never })
+    ).toBeNull();
+    expect(buildFromPhoto).not.toHaveBeenCalled();
+  });
+
+  it('rejects a non-GLB answer from the in-app engine', async () => {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) =>
+      String(input).includes('harvest')
+        ? jsonResp({ ok: true, photos: [{ proxiedUrl: '/api/v1/fleet/photo-proxy?url=x', evidence: ['wikidata_p18'] }] })
+        : new Response(new Uint8Array([1, 2]), { status: 200, headers: { 'content-type': 'image/jpeg' } })
+    ) as unknown as typeof fetch;
+    const buildFromPhoto = vi.fn(async () => ({
+      ok: true as const,
+      glbBytes: new Uint8Array(new ArrayBuffer(10)),
+      engine: 'x',
+      segmentation: 'u2netp' as const,
+      stats: {} as never,
+      generationMs: 1,
+    }));
+    expect(
+      await forgePhotoMatchedVesselGlb({ imo: '9035267', loaMeters: 100, fetchImpl, buildFromPhoto: buildFromPhoto as never })
+    ).toBeNull();
   });
 
   it('de-duplicates concurrent forges of the same IMO', async () => {
-    const forged = await buildZLongHullGlb();
+    const forged = new Uint8Array(await buildZLongHullGlb());
     const fetchImpl = vi.fn(async (input: RequestInfo | URL) =>
       String(input).includes('harvest')
         ? jsonResp({ ok: true, photos: [{ proxiedUrl: '/api/v1/fleet/photo-proxy?url=x', evidence: ['wikidata_p18'] }] })
-        : new Response(new Uint8Array(forged), { status: 200, headers: { 'content-type': 'model/gltf-binary' } })
+        : new Response(new Uint8Array([1, 2]), { status: 200, headers: { 'content-type': 'image/jpeg' } })
     ) as unknown as typeof fetch;
+    const buildFromPhoto = vi.fn(async () => ({
+      ok: true as const,
+      glbBytes: forged,
+      engine: 'caelus-inapp-u2net-profile-v1',
+      segmentation: 'u2netp' as const,
+      stats: {} as never,
+      generationMs: 1,
+    }));
     const [a, b] = await Promise.all([
-      forgePhotoMatchedVesselGlb({ imo: '9053701', loaMeters: 90, fetchImpl }),
-      forgePhotoMatchedVesselGlb({ imo: '9053701', loaMeters: 90, fetchImpl }),
+      forgePhotoMatchedVesselGlb({ imo: '9053701', loaMeters: 90, fetchImpl, buildFromPhoto: buildFromPhoto as never }),
+      forgePhotoMatchedVesselGlb({ imo: '9053701', loaMeters: 90, fetchImpl, buildFromPhoto: buildFromPhoto as never }),
     ]);
     expect(a).toBe(b);
-    expect(fetchImpl).toHaveBeenCalledTimes(2); // one harvest + one image-to-3d
+    expect(fetchImpl).toHaveBeenCalledTimes(2); // one harvest + one photo download
+    expect(buildFromPhoto).toHaveBeenCalledTimes(1);
   });
 });
 
