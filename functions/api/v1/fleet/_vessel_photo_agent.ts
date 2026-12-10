@@ -128,6 +128,10 @@ export interface VesselPhotoAgentOptions {
 
 /** Openverse bearer token, shared by all agent runs in this isolate until shortly before it expires. */
 let openverseToken: { token: string; clientId: string; expiresAtMs: number } | null = null;
+/** One token request at a time per isolate; after a failure, do not retry for a minute (token endpoint is rate limited). */
+let openverseTokenInflight: Promise<Record<string, string>> | null = null;
+let openverseTokenFailedAtMs = 0;
+let openverseTokenFailure = '';
 
 const DEFAULT_UA =
   'CAELUS-Maritime-PhotoAgent/1.0 (+https://caelusmaritime.dev; vessel identity photo matching)';
@@ -338,33 +342,55 @@ export class VesselPhotoAgent {
     if (openverseToken && openverseToken.clientId === this.ovClientId && openverseToken.expiresAtMs > now + 60_000) {
       return { Authorization: `Bearer ${openverseToken.token}` };
     }
+    if (openverseTokenFailedAtMs && now - openverseTokenFailedAtMs < 60_000) {
+      this.lastHttpError.set('api.openverse.org', openverseTokenFailure);
+      return {};
+    }
+    if (!openverseTokenInflight) {
+      openverseTokenInflight = this.requestOpenverseToken(now).finally(() => {
+        openverseTokenInflight = null;
+      });
+    }
+    return openverseTokenInflight;
+  }
+
+  private async requestOpenverseToken(now: number): Promise<Record<string, string>> {
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), this.timeoutMs);
+    const fail = (why: string): Record<string, string> => {
+      openverseTokenFailedAtMs = Date.now();
+      openverseTokenFailure = why;
+      this.lastHttpError.set('api.openverse.org', why);
+      return {};
+    };
     try {
       const res = await this.fetchImpl(`${OPENVERSE_API.replace(/images\/$/, '')}auth_tokens/token/`, {
         method: 'POST',
         headers: { 'User-Agent': this.ua, 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
         body: new URLSearchParams({
           grant_type: 'client_credentials',
-          client_id: this.ovClientId,
-          client_secret: this.ovClientSecret,
+          client_id: this.ovClientId ?? '',
+          client_secret: this.ovClientSecret ?? '',
         }).toString(),
         signal: ctrl.signal,
       });
       if (!res.ok) {
-        this.lastHttpError.set('api.openverse.org', `token request HTTP ${res.status}: check OPENVERSE_CLIENT_ID/SECRET and that the verification e-mail was confirmed`);
-        return {};
+        return fail(
+          res.status === 401 || res.status === 400
+            ? `token request HTTP ${res.status}: Openverse rejected the client id/secret (re-copy both in full; the secret is shown only once)`
+            : `token request HTTP ${res.status}`
+        );
       }
       const j = (await res.json()) as { access_token?: string; expires_in?: number };
-      if (!j.access_token) return {};
+      if (!j.access_token) return fail('token response without access_token');
       openverseToken = {
         token: j.access_token,
-        clientId: this.ovClientId,
+        clientId: this.ovClientId ?? '',
         expiresAtMs: now + Math.max(300, Number(j.expires_in || 3600)) * 1000,
       };
       return { Authorization: `Bearer ${j.access_token}` };
-    } catch {
-      return {};
+    } catch (err) {
+      return fail(`token request failed (${err instanceof Error ? err.name : 'error'})`);
     } finally {
       clearTimeout(timer);
     }
