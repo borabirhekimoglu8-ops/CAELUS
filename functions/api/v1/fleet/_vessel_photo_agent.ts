@@ -352,7 +352,7 @@ export class VesselPhotoAgent {
         signal: ctrl.signal,
       });
       if (!res.ok) {
-        this.lastHttpError.set('api.openverse.org', `token HTTP ${res.status}`);
+        this.lastHttpError.set('api.openverse.org', `token request HTTP ${res.status}: check OPENVERSE_CLIENT_ID/SECRET and that the verification e-mail was confirmed`);
         return {};
       }
       const j = (await res.json()) as { access_token?: string; expires_in?: number };
@@ -384,10 +384,18 @@ export class VesselPhotoAgent {
         signal: ctrl.signal,
       };
       // Cloudflare edge cache (ignored outside Workers): keeps us far inside anonymous API rate limits.
-      if (edgeCacheTtlSec > 0) init.cf = { cacheTtl: edgeCacheTtlSec, cacheEverything: true };
+      // Only successful answers are cached: a cached 429/5xx would keep a source "down" for the whole TTL.
+      if (edgeCacheTtlSec > 0) {
+        init.cf = {
+          cacheEverything: true,
+          cacheTtlByStatus: { '200-299': edgeCacheTtlSec, '300-599': -1 },
+        };
+      }
       const res = await this.fetchImpl(url, init);
       if (!res.ok) {
-        this.lastHttpError.set(new URL(url).hostname, `HTTP ${res.status}`);
+        const host = new URL(url).hostname;
+        // keep the more specific token error if the token request already failed
+        if (!this.lastHttpError.get(host)?.startsWith('token')) this.lastHttpError.set(host, `HTTP ${res.status}`);
         return null;
       }
       return (await res.json()) as T;
@@ -854,7 +862,11 @@ export class VesselPhotoAgent {
             r.length || !err
               ? `${r.length} hit(s) with commercial+modification licence`
               : `Openverse unavailable (${err})${
-                  /429/.test(err) && !this.ovClientId ? ': set OPENVERSE_CLIENT_ID / OPENVERSE_CLIENT_SECRET' : ''
+                  /429/.test(err) && !this.ovClientId
+                    ? ': set OPENVERSE_CLIENT_ID / OPENVERSE_CLIENT_SECRET'
+                    : /429/.test(err)
+                      ? ': credentials loaded; if this persists confirm the Openverse verification e-mail'
+                      : ''
                 }`,
         });
       }));
