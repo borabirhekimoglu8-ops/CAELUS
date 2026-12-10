@@ -329,14 +329,25 @@ export class VesselPhotoAgent {
       // Cloudflare edge cache (ignored outside Workers): keeps us far inside anonymous API rate limits.
       if (edgeCacheTtlSec > 0) init.cf = { cacheTtl: edgeCacheTtlSec, cacheEverything: true };
       const res = await this.fetchImpl(url, init);
-      if (!res.ok) return null;
+      if (!res.ok) {
+        this.lastHttpError.set(new URL(url).hostname, `HTTP ${res.status}`);
+        return null;
+      }
       return (await res.json()) as T;
-    } catch {
+    } catch (err) {
+      try {
+        this.lastHttpError.set(new URL(url).hostname, err instanceof Error ? err.name : 'fetch error');
+      } catch {
+        // malformed URL
+      }
       return null;
     } finally {
       clearTimeout(timer);
     }
   }
+
+  /** Last failure per host, surfaced in step details so an outage is not mistaken for "no photos". */
+  readonly lastHttpError = new Map<string, string>();
 
   /** Wikidata item by IMO (P458), else by MMSI (P587). Cross-checks the other identifier. */
   async resolveWikidata(imo: string | null, mmsi: string | null): Promise<VesselPhotoAgentReport['wikidata']> {
@@ -777,7 +788,12 @@ export class VesselPhotoAgent {
     for (const [step, query] of ovQueries) {
       searches.push(this.searchOpenverse(query).then((r) => {
         addAll(r);
-        steps.push({ step, status: r.length ? 'ok' : 'empty', detail: `${r.length} hit(s) with commercial+modification licence` });
+        const err = this.lastHttpError.get('api.openverse.org');
+        steps.push({
+          step,
+          status: r.length ? 'ok' : err ? 'error' : 'empty',
+          detail: r.length || !err ? `${r.length} hit(s) with commercial+modification licence` : `Openverse unavailable (${err})`,
+        });
       }));
     }
     const uniqueNameJob = name ? this.isUniqueVesselName(name, wd?.entityUrl ?? null) : Promise.resolve(false);
