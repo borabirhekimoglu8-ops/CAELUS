@@ -2,8 +2,9 @@
  * Photo-matched 3D hull for ANY selected ship (map and Fleet Studio share the same edge endpoints).
  *
  * 1. Photo: the vessel's own verified photo (`/assets/ships/IMO_<imo>.webp`) when present, otherwise the
- *    edge harvester `POST /api/v1/fleet/imo/:imo/harvest-and-forge` (Wikidata P18 + Wikimedia Commons +
- *    registry APIs, via the SSRF-hardened photo proxy).
+ *    edge harvester `POST /api/v1/fleet/imo/:imo/harvest-and-forge`, whose Vessel Photo Agent returns
+ *    only photos tied to this exact ship (Wikidata P18, Commons `IMO <imo>` category, IMO/MMSI in the
+ *    file text) and screened for an exterior hull. Photos without identity evidence are never used.
  * 2. Mesh: `POST /api/v1/fleet/image-to-3d` (Microsoft TRELLIS via sidecar / fal.ai / HF Space, edge-cached
  *    per IMO) returns a textured `.glb` reconstructed from THAT ship's photo.
  * 3. Normalise to the ship's real LOA, bow along +X and waterline at y = 0, then seal into the IMO vault
@@ -50,15 +51,43 @@ function cleanImoDigits(imo: string): string {
   return String(imo ?? '').replace(/^IMO\s*/i, '').replace(/\D/g, '');
 }
 
-async function resolveShipPhotoUrl(
+interface ResolvedShipPhotos {
+  primary: string;
+  /** Further identity-verified, vision-confirmed angles of the same ship (multi-view TRELLIS). */
+  extras: string[];
+}
+
+interface HarvestPhotoEntry {
+  proxiedUrl?: string;
+  directUrl?: string;
+  evidence?: string[];
+}
+
+/** Evidence codes that tie a photo to THIS vessel (see functions/api/v1/fleet/_vessel_photo_agent.ts). */
+const IDENTITY_EVIDENCE = new Set([
+  'wikidata_p18',
+  'commons_imo_category',
+  'commons_ship_category',
+  'text_imo',
+  'text_mmsi',
+  'official_api_imo',
+]);
+
+export function isIdentityVerifiedPhoto(p: HarvestPhotoEntry | null | undefined): boolean {
+  return Boolean(p?.proxiedUrl && Array.isArray(p.evidence) && p.evidence.some((e) => IDENTITY_EVIDENCE.has(e)));
+}
+
+async function resolveShipPhotos(
   imo: string,
   vesselName: string,
   ownPhotoUrl: string | null | undefined,
   fetchImpl: typeof fetch
-): Promise<string | null> {
-  if (ownPhotoUrl && /^\/assets\/ships\/IMO_\d{7}\.(webp|jpe?g|png)$/i.test(ownPhotoUrl)) {
-    return ownPhotoUrl;
-  }
+): Promise<ResolvedShipPhotos | null> {
+  const own =
+    ownPhotoUrl && /^\/assets\/ships\/IMO_\d{7}\.(webp|jpe?g|png)$/i.test(ownPhotoUrl) ? ownPhotoUrl : null;
+  // The ship's own vaulted photo (harvested by IMO) needs no lookup.
+  if (own) return { primary: own, extras: [] };
+  let verified: HarvestPhotoEntry[] = [];
   try {
     const resp = await fetchImpl(`/api/v1/fleet/imo/${imo}/harvest-and-forge`, {
       method: 'POST',
@@ -66,24 +95,39 @@ async function resolveShipPhotoUrl(
       body: JSON.stringify({ imo, vesselName }),
     });
     const ct = (resp.headers?.get?.('content-type') || '').toLowerCase();
-    if (!resp.ok || !ct.includes('json')) return null;
-    const data = (await resp.json()) as {
-      ok?: boolean;
-      photo_url?: string | null;
-      photos?: Array<{ proxiedUrl?: string; directUrl?: string }>;
-    };
-    if (data?.ok === false) return null;
-    return data?.photo_url || data?.photos?.[0]?.proxiedUrl || null;
+    if (resp.ok && ct.includes('json')) {
+      const data = (await resp.json()) as { ok?: boolean; photos?: HarvestPhotoEntry[] };
+      if (data?.ok !== false && Array.isArray(data?.photos)) {
+        // Only photos the photo agent tied to this exact ship. Anything without identity evidence
+        // (e.g. an older edge build doing name searches) is ignored: no model beats a wrong model.
+        verified = data.photos.filter(isIdentityVerifiedPhoto);
+      }
+    }
   } catch {
-    return null;
+    verified = [];
   }
+  const primary = verified[0]?.proxiedUrl || null;
+  if (!primary) return null;
+  // Renamed ships change livery: when photos under the CURRENT name exist, only mix those angles.
+  const preferCurrentName = verified.some((p) => p.evidence?.includes('name_match'));
+  const extras = verified
+    .filter(
+      (p) =>
+        p.proxiedUrl !== primary &&
+        p.evidence?.includes('vision_ship') &&
+        (!preferCurrentName || p.evidence?.includes('name_match'))
+    )
+    .map((p) => p.proxiedUrl as string)
+    .slice(0, 2);
+  return { primary, extras };
 }
 
 async function forgeOnce(req: PhotoMatchedGlbRequest, imo: string): Promise<PhotoMatchedGlbResult | null> {
   const fetchImpl = req.fetchImpl ?? fetch;
   const vesselName = String(req.vesselName || `IMO ${imo}`);
-  const photoUrl = await resolveShipPhotoUrl(imo, vesselName, req.photoUrl, fetchImpl);
-  if (!photoUrl) return null;
+  const photos = await resolveShipPhotos(imo, vesselName, req.photoUrl, fetchImpl);
+  if (!photos) return null;
+  const photoUrl = photos.primary;
 
   let raw: Uint8Array;
   let engine = 'image-to-3d';
@@ -91,7 +135,7 @@ async function forgeOnce(req: PhotoMatchedGlbRequest, imo: string): Promise<Phot
     const resp = await fetchImpl('/api/v1/fleet/image-to-3d', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ imageUrl: photoUrl, imo, vesselName }),
+      body: JSON.stringify({ imageUrl: photoUrl, imageUrls: [photoUrl, ...photos.extras], imo, vesselName }),
     });
     const ct = (resp.headers?.get?.('content-type') || '').toLowerCase();
     if (!resp.ok || !ct.includes('model/gltf-binary')) return null;

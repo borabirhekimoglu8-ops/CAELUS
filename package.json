@@ -20,7 +20,8 @@
     "seeds:build": "node scripts/build-reference-seeds.mjs",
     "brand:build": "node scripts/build-brand-assets.mjs",
     "audit:video": "node scripts/audit-video.mjs",
-    "audit:perf": "tsx tests/e2e/audit-perf-irisxe.spec.ts"
+    "audit:perf": "tsx tests/e2e/audit-perf-irisxe.spec.ts",
+    "photos:agent": "tsx scripts/vessel-photo-agent.ts"
   },
   "dependencies": {
     "@dvt3d/maplibre-three-plugin": "^1.7.1",

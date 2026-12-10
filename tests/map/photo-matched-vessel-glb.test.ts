@@ -57,7 +57,20 @@ describe('photo-matched 3D hull for every selected ship', () => {
       const body = init?.body ? JSON.parse(String(init.body)) : null;
       calls.push({ url, body });
       if (url === '/api/v1/fleet/imo/9208679/harvest-and-forge') {
-        return jsonResp({ ok: true, photo_url: '/api/v1/fleet/photo-proxy?url=https%3A%2F%2Fupload.wikimedia.org%2Fship.jpg' });
+        return jsonResp({
+          ok: true,
+          photo_url: '/api/v1/fleet/photo-proxy?url=https%3A%2F%2Fupload.wikimedia.org%2Fship.jpg',
+          photos: [
+            {
+              proxiedUrl: '/api/v1/fleet/photo-proxy?url=https%3A%2F%2Fupload.wikimedia.org%2Fship.jpg',
+              evidence: ['commons_imo_category', 'vision_ship'],
+            },
+            {
+              proxiedUrl: '/api/v1/fleet/photo-proxy?url=https%3A%2F%2Fupload.wikimedia.org%2Fstern.jpg',
+              evidence: ['text_imo', 'vision_ship'],
+            },
+          ],
+        });
       }
       if (url === '/api/v1/fleet/image-to-3d') {
         return new Response(new Uint8Array(forged), {
@@ -84,6 +97,9 @@ describe('photo-matched 3D hull for every selected ship', () => {
     ]);
     // the 3D engine is fed THIS ship's photo
     expect(calls[1].body.imageUrl).toContain('upload.wikimedia.org');
+    // the second verified angle of the same ship goes along for multi-view reconstruction
+    expect(calls[1].body.imageUrls).toHaveLength(2);
+    expect(calls[1].body.imageUrls[1]).toContain('stern.jpg');
 
     // Next load of this IMO comes from its own sealed model, not the shared hull-class model
     vi.stubGlobal('fetch', vi.fn(async () => { throw new TypeError('offline'); }));
@@ -117,10 +133,27 @@ describe('photo-matched 3D hull for every selected ship', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 
+  it('never models from a photo that has no identity evidence for this ship', async () => {
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL) =>
+      String(input).includes('harvest')
+        ? jsonResp({
+            ok: true,
+            photo_url: '/api/v1/fleet/photo-proxy?url=unrelated',
+            photos: [
+              { proxiedUrl: '/api/v1/fleet/photo-proxy?url=unrelated' },
+              { proxiedUrl: '/api/v1/fleet/photo-proxy?url=name-only', evidence: ['name_match'] },
+            ],
+          })
+        : new Response('should not be called', { status: 500 })
+    ) as unknown as typeof fetch;
+    expect(await forgePhotoMatchedVesselGlb({ imo: '9074389', loaMeters: 100, fetchImpl })).toBeNull();
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects a non-GLB answer from the 3D engine', async () => {
     const fetchImpl = vi.fn(async (input: RequestInfo | URL) =>
       String(input).includes('harvest')
-        ? jsonResp({ ok: true, photo_url: '/api/v1/fleet/photo-proxy?url=x' })
+        ? jsonResp({ ok: true, photos: [{ proxiedUrl: '/api/v1/fleet/photo-proxy?url=x', evidence: ['wikidata_p18'] }] })
         : new Response('<html>', { status: 200, headers: { 'content-type': 'model/gltf-binary' } })
     ) as unknown as typeof fetch;
     expect(await forgePhotoMatchedVesselGlb({ imo: '9035266', loaMeters: 100, fetchImpl })).toBeNull();
@@ -130,7 +163,7 @@ describe('photo-matched 3D hull for every selected ship', () => {
     const forged = await buildZLongHullGlb();
     const fetchImpl = vi.fn(async (input: RequestInfo | URL) =>
       String(input).includes('harvest')
-        ? jsonResp({ ok: true, photo_url: '/api/v1/fleet/photo-proxy?url=x' })
+        ? jsonResp({ ok: true, photos: [{ proxiedUrl: '/api/v1/fleet/photo-proxy?url=x', evidence: ['wikidata_p18'] }] })
         : new Response(new Uint8Array(forged), { status: 200, headers: { 'content-type': 'model/gltf-binary' } })
     ) as unknown as typeof fetch;
     const [a, b] = await Promise.all([
