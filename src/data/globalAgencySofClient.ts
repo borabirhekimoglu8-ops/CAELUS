@@ -44,6 +44,14 @@ export const AgencyRecordSchema = z.object({
   source_url: z.string().min(1),
   verified_at_utc: z.string().min(20),
   sha256_provenance: z.string().regex(/^[a-f0-9]{64}$/),
+  // Registry evidence returned by the edge agency agent (GLEIF / OpenStreetMap); absent from the daemon.
+  lei_code: z.string().nullable().optional(),
+  national_registry_id: z.string().nullable().optional(),
+  registration_authority: z.string().nullable().optional(),
+  registry_sources: z.array(z.string()).optional(),
+  founded_year: z.number().int().nullable().optional(),
+  legal_status: z.string().nullable().optional(),
+  physical_address: z.string().nullable().optional(),
 });
 
 export const AgencyListResponseSchema = z.object({
@@ -178,6 +186,37 @@ export interface CreateBimcoSofPayload {
   }>;
 }
 
+/**
+ * True when no CARBON daemon is reachable from this page (e.g. the public web app): SOF records and
+ * scorecards are then kept and computed in this browser (see browserAgencySofStore.ts).
+ */
+export function isBrowserVaultMode(): boolean {
+  const isRealBrowser =
+    typeof window !== 'undefined' &&
+    typeof navigator !== 'undefined' &&
+    !/jsdom/i.test(navigator.userAgent || '') &&
+    /^https?:$/i.test(window.location?.protocol || '');
+  return isRealBrowser && !carbonDaemonStore.getState().connected;
+}
+
+export interface SeaportHit {
+  unlocode: string;
+  name: string;
+  country: string;
+  functionCode?: string;
+}
+
+/** Port name / code search over the UN/LOCODE index, seaports only (function code position 1). */
+export async function searchSeaports(q: string, limit = 8): Promise<SeaportHit[]> {
+  const resp = await fetch(`/api/ports?q=${encodeURIComponent(q)}&limit=40`, { headers: { Accept: 'application/json' } });
+  if (!resp.ok) return [];
+  const j = (await parseJsonFromDaemon<{ ports?: SeaportHit[] }>(resp, 'GET /api/ports').catch(() => null)) ?? {};
+  return (j.ports ?? []).filter((p) => !p.functionCode || p.functionCode.startsWith('1')).slice(0, limit);
+}
+
+/** Agency records last listed on this page, so a browser-side scorecard can use them. */
+const seenAgencies = new Map<string, GlobalAgencyRecord>();
+
 function resolveDaemonBaseUrl(baseOrigin?: string): string {
   if (baseOrigin !== undefined) {
     return baseOrigin.replace(/\/+$/, '');
@@ -250,6 +289,7 @@ export async function queryGlobalAgencies(
   const parsed = AgencyListResponseSchema.parse(
     await parseJsonFromDaemon(resp, 'GET /api/v1/agencies')
   );
+  for (const a of parsed.items) seenAgencies.set(a.agency_id, a);
   return { status: 200, etag, data: parsed };
 }
 
@@ -261,6 +301,11 @@ export async function fetchAgencyScorecard(
   unlocode?: string,
   options: { daemonOrigin?: string; authToken?: string } = {}
 ): Promise<GlobalAgencyScorecard> {
+  const known = seenAgencies.get(agencyId);
+  if (options.daemonOrigin === undefined && known && isBrowserVaultMode()) {
+    const { computeAgencyScorecard, loadBrowserSofs } = await import('./browserAgencySofStore');
+    return computeAgencyScorecard(known, unlocode, loadBrowserSofs(), new Date().toISOString());
+  }
   const base = resolveDaemonBaseUrl(options.daemonOrigin);
   const qs = unlocode ? `?unlocode=${encodeURIComponent(unlocode)}` : '';
   const resp = await fetch(
@@ -335,6 +380,10 @@ export async function createBimcoSof(
   payload: CreateBimcoSofPayload,
   options: { daemonOrigin?: string; authToken?: string } = {}
 ): Promise<BimcoSofRecord> {
+  if (options.daemonOrigin === undefined && isBrowserVaultMode()) {
+    const { createBrowserSof } = await import('./browserAgencySofStore');
+    return createBrowserSof(payload);
+  }
   const base = resolveDaemonBaseUrl(options.daemonOrigin);
   const resp = await fetch(`${base}/api/v1/sof`, {
     method: 'POST',
@@ -358,6 +407,11 @@ export async function listBimcoSof(
   filter: { vessel_imo?: string; unlocode?: string } = {},
   options: { daemonOrigin?: string; authToken?: string } = {}
 ): Promise<{ items: BimcoSofRecord[]; count: number }> {
+  if (options.daemonOrigin === undefined && isBrowserVaultMode()) {
+    const { listBrowserSofs } = await import('./browserAgencySofStore');
+    const items = listBrowserSofs(filter);
+    return { items, count: items.length };
+  }
   const base = resolveDaemonBaseUrl(options.daemonOrigin);
   const qs = new URLSearchParams();
   if (filter.vessel_imo) qs.set('vessel_imo', filter.vessel_imo);
@@ -384,6 +438,10 @@ export async function exportBimcoSof(
   format: 'csv' | 'json',
   options: { daemonOrigin?: string; authToken?: string } = {}
 ): Promise<{ contentType: string; body: string }> {
+  if (options.daemonOrigin === undefined && isBrowserVaultMode()) {
+    const { exportBrowserSof } = await import('./browserAgencySofStore');
+    return exportBrowserSof(sofId, format);
+  }
   const base = resolveDaemonBaseUrl(options.daemonOrigin);
   const resp = await fetch(
     `${base}/api/v1/sof/${encodeURIComponent(sofId)}/export?format=${format}`,
