@@ -695,6 +695,8 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       ctrl.minDistance = Math.max(12, effLoa * 0.38);
       ctrl.maxDistance = Math.max(140, effLoa * 5.2);
       const nextCam = computeStudioCameraPresetPosition(activePreset, effLoa, effDraft);
+      // Frame the whole vessel at its real length (the first frame was set up for a 72 m default).
+      cam.position.set(nextCam.pos[0], nextCam.pos[1], nextCam.pos[2]);
       ctrl.target.set(nextCam.target[0], nextCam.target[1], nextCam.target[2]);
       ctrl.update();
 
