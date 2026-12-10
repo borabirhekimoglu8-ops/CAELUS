@@ -18,7 +18,7 @@ const STAGE_CSS = `
   font-size: 12px; font-weight: 700; background: #07121B; border: 2px solid var(--plan-line); color: var(--plan-muted);
   font-variant-numeric: tabular-nums; }
 .fleet-wp[data-status='done'] .fleet-wp-node { background: var(--plan-done); border-color: var(--plan-done); color: #04251a; }
-.fleet-wp[data-status='active'] .fleet-wp-node { border-color: var(--plan-now); color: var(--plan-now); box-shadow: 0 0 0 4px rgba(77, 208, 225, 0.14); }
+.fleet-wp[data-status='active'] .fleet-wp-node { border-color: var(--plan-now); color: var(--plan-now); outline: 3px solid rgba(77, 208, 225, 0.16); outline-offset: 1px; }
 .fleet-wp-head { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; min-width: 0; cursor: pointer; padding: 3px 0 18px; }
 .fleet-wp-head:focus-visible { outline: 2px solid var(--plan-now); outline-offset: 3px; border-radius: 0; }
 .fleet-wp-title { font-size: 15px; font-weight: 650; letter-spacing: -0.005em; color: var(--plan-ink); }
