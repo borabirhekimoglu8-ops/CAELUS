@@ -1,27 +1,31 @@
 /**
- * Photo-matched 3D hull for ANY selected ship (map and Fleet Studio share the same edge endpoints).
+ * Photo-matched 3D model for ANY selected ship on the map (same engine as Fleet Studio).
  *
  * 1. Photo: the vessel's own verified photo (`/assets/ships/IMO_<imo>.webp`) when present, otherwise the
  *    edge harvester `POST /api/v1/fleet/imo/:imo/harvest-and-forge`, whose Vessel Photo Agent returns
  *    only photos tied to this exact ship (Wikidata P18, Commons `IMO <imo>` category, IMO/MMSI in the
  *    file text) and screened for an exterior hull. Photos without identity evidence are never used.
- * 2. Mesh: `POST /api/v1/fleet/image-to-3d` (Microsoft TRELLIS via sidecar / fal.ai / HF Space, edge-cached
- *    per IMO) returns a textured `.glb` reconstructed from THAT ship's photo.
- * 3. Normalise to the ship's real LOA, bow along +X and waterline at y = 0, then seal into the IMO vault
- *    (OPFS + IndexedDB) so every later load of this IMO is instant and offline.
+ * 2. Model: the in-app engine (src/naval/inapp3d) builds the ship from THAT photo in the browser:
+ *    vessel segmentation, silhouette-true hull at the ship's LOA/beam/draft, the photo as texture.
+ * 3. The model (bow +X, waterline y = 0) is sealed into the IMO vault (OPFS + IndexedDB) so every later
+ *    load of this IMO is instant and offline.
  *
- * Without a photo or an image-to-3D engine it returns null and the caller keeps the hull-class model.
+ * Without a verified photo it returns null and the caller keeps the hull-class model.
  */
-import { normalizeShipGlbWaterlineAndLoa, saveImoVesselGlbToVault } from './glbVault';
+import { saveImoVesselGlbToVault } from './glbVault';
+import { buildVesselGlbFromPhoto, type InAppPhoto3dResult } from '../naval/inapp3d/photoTo3dEngine';
 
 export interface PhotoMatchedGlbRequest {
   imo: string;
   vesselName?: string;
   photoUrl?: string | null;
   loaMeters?: number;
+  beamMeters?: number;
   draftMeters?: number;
   /** Injected in tests; defaults to global fetch. */
   fetchImpl?: typeof fetch;
+  /** Injected in tests; defaults to the in-app photo → 3D engine. */
+  buildFromPhoto?: typeof buildVesselGlbFromPhoto;
 }
 
 export interface PhotoMatchedGlbResult {
@@ -53,8 +57,6 @@ function cleanImoDigits(imo: string): string {
 
 interface ResolvedShipPhotos {
   primary: string;
-  /** Further identity-verified, vision-confirmed angles of the same ship (multi-view TRELLIS). */
-  extras: string[];
 }
 
 interface HarvestPhotoEntry {
@@ -86,7 +88,7 @@ async function resolveShipPhotos(
   const own =
     ownPhotoUrl && /^\/assets\/ships\/IMO_\d{7}\.(webp|jpe?g|png)$/i.test(ownPhotoUrl) ? ownPhotoUrl : null;
   // The ship's own vaulted photo (harvested by IMO) needs no lookup.
-  if (own) return { primary: own, extras: [] };
+  if (own) return { primary: own };
   let verified: HarvestPhotoEntry[] = [];
   try {
     const resp = await fetchImpl(`/api/v1/fleet/imo/${imo}/harvest-and-forge`, {
@@ -107,19 +109,7 @@ async function resolveShipPhotos(
     verified = [];
   }
   const primary = verified[0]?.proxiedUrl || null;
-  if (!primary) return null;
-  // Renamed ships change livery: when photos under the CURRENT name exist, only mix those angles.
-  const preferCurrentName = verified.some((p) => p.evidence?.includes('name_match'));
-  const extras = verified
-    .filter(
-      (p) =>
-        p.proxiedUrl !== primary &&
-        p.evidence?.includes('vision_ship') &&
-        (!preferCurrentName || p.evidence?.includes('name_match'))
-    )
-    .map((p) => p.proxiedUrl as string)
-    .slice(0, 2);
-  return { primary, extras };
+  return primary ? { primary } : null;
 }
 
 async function forgeOnce(req: PhotoMatchedGlbRequest, imo: string): Promise<PhotoMatchedGlbResult | null> {
@@ -129,45 +119,33 @@ async function forgeOnce(req: PhotoMatchedGlbRequest, imo: string): Promise<Phot
   if (!photos) return null;
   const photoUrl = photos.primary;
 
-  let raw: Uint8Array;
-  let engine = 'image-to-3d';
+  let photo: Blob;
   try {
-    const resp = await fetchImpl('/api/v1/fleet/image-to-3d', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ imageUrl: photoUrl, imageUrls: [photoUrl, ...photos.extras], imo, vesselName }),
-    });
+    const resp = await fetchImpl(photoUrl);
     const ct = (resp.headers?.get?.('content-type') || '').toLowerCase();
-    if (!resp.ok || !ct.includes('model/gltf-binary')) return null;
-    raw = new Uint8Array(await resp.arrayBuffer());
-    engine = resp.headers?.get?.('x-caelus-3d-engine') || engine;
+    if (!resp.ok || !ct.startsWith('image/')) return null;
+    photo = await resp.blob();
   } catch {
     return null;
   }
-  if (!hasGlbMagic(raw)) return null;
 
-  let glbBytes = raw;
-  let normalized = false;
   const loa = Number.isFinite(req.loaMeters) && (req.loaMeters as number) > 5 ? (req.loaMeters as number) : 0;
-  if (loa > 0) {
-    try {
-      const norm = await normalizeShipGlbWaterlineAndLoa(
-        raw,
-        loa,
-        Number.isFinite(req.draftMeters) && (req.draftMeters as number) > 0.5 ? (req.draftMeters as number) : 2.05,
-        { alignLengthToX: true }
-      );
-      if (hasGlbMagic(norm.glbBytes)) {
-        glbBytes = norm.glbBytes;
-        normalized = true;
-      }
-    } catch (err) {
-      console.warn(`[photoMatchedVesselGlb] normalisation failed for IMO ${imo}, keeping raw mesh`, err);
-    }
-  }
+  if (loa <= 0) return null; // without the official length the model cannot be scaled truthfully
+  const beam =
+    Number.isFinite(req.beamMeters) && (req.beamMeters as number) > 1 ? (req.beamMeters as number) : loa / 6.5;
+  const draft =
+    Number.isFinite(req.draftMeters) && (req.draftMeters as number) > 0.3 ? (req.draftMeters as number) : 2.05;
+  const build = req.buildFromPhoto ?? buildVesselGlbFromPhoto;
+  const res: InAppPhoto3dResult = await build({
+    photo,
+    dims: { loaMeters: loa, beamMeters: beam, draftMeters: draft },
+    vesselName,
+    imo,
+  });
+  if (!res.ok || !hasGlbMagic(res.glbBytes)) return null;
 
-  await saveImoVesselGlbToVault(imo, glbBytes);
-  return { imo, glbBytes, photoUrl, engine, normalized };
+  await saveImoVesselGlbToVault(imo, res.glbBytes);
+  return { imo, glbBytes: res.glbBytes, photoUrl, engine: res.engine, normalized: true };
 }
 
 /**

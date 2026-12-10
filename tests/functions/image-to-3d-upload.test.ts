@@ -19,22 +19,29 @@ describe('image-to-3d with a user-uploaded photo', () => {
     expect(res.status).toBe(413);
   });
 
-  it('sends the uploaded bytes (not a looked-up photo) to fal.ai and returns the mesh', async () => {
+  it('never calls fal.ai, even when an old FAL_KEY is still configured', async () => {
     const photo = new Uint8Array(400).fill(7);
     const b64 = btoa(String.fromCharCode(...photo));
     const glb = new Uint8Array(200);
     glb.set([0x67, 0x6c, 0x54, 0x46]);
-    let sentDataUri = '';
+    const urls: string[] = [];
+    let sidecarBytes = 0;
     vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
-      if (String(url).includes('fal.run') || String(url).includes('fal.ai')) {
-        if (init?.body) sentDataUri = String(init.body);
-        return new Response(JSON.stringify({ model_mesh: { url: 'https://fal.media/m.glb' } }), { status: 200 });
+      urls.push(String(url));
+      if (String(url).startsWith('https://sidecar.example/')) {
+        const file = (init!.body as FormData).get('image') as Blob;
+        sidecarBytes = file.size;
+        return new Response(glb, { status: 200 });
       }
-      return new Response(glb, { status: 200 });
+      return new Response('nope', { status: 404 });
     });
-    const res = await post({ imageDataUrl: `data:image/jpeg;base64,${b64}`, imo: '9753193' }, { FAL_KEY: 'k' });
+    const res = await post(
+      { imageDataUrl: `data:image/jpeg;base64,${b64}`, imo: '9753193' },
+      { FAL_KEY: 'k', TRELLIS2_SIDECAR_URL: 'https://sidecar.example/forge' }
+    );
     vi.unstubAllGlobals();
-    expect(sentDataUri).toContain(b64);
+    expect(urls.some((u) => u.includes('fal.run') || u.includes('fal.ai'))).toBe(false);
+    expect(sidecarBytes).toBe(400);
     expect(res.status).toBe(200);
   });
 });
