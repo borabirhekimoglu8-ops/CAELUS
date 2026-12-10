@@ -41,6 +41,7 @@ import { CompanyProfileBar } from './CompanyProfileBar';
 import { StageCard, StagePlan, type StageStatus } from './StageCard';
 import { VesselPassport } from './VesselPassport';
 import { FleetStudio3DRoom } from './FleetStudio3DRoom';
+import { PortEntryPanel } from '../PortEntry/PortEntryPanel';
 import {
   type ImoHarvestAndForgeResponse,
   type ImoHarvestStage,
@@ -62,6 +63,13 @@ interface OfficialImoIdentity {
   draftMm: number | null;
   sources: Array<{ id: string; url: string }>;
 }
+
+const PORT_ENTRY_TITLE: Record<string, string> = {
+  tr: 'Liman girişi: izin ve sertifikalar',
+  en: 'Port entry: permits and certificates',
+  el: 'Είσοδος σε λιμάνι: άδειες και πιστοποιητικά',
+  fr: "Entrée au port : autorisations et certificats",
+};
 
 const STAGE_COPY: Record<string, { t1: string; t2: string; t3: string; t4: string; modelReady: string; modelHint: string; modelling: string; modelFailed: string; noVessel: string; chipOfficial: string; chipPhoto: string; chipPhotoSaved: string; planLabel: string }> = {
   tr: { modelling: "Fotoğraf 3B modele çevriliyor, yaklaşık 30 saniye sürer...", modelFailed: "Fotoğraf modellenemedi, parametrik gövde gösteriliyor", t1: 'Şirket', t2: 'Gemi (IMO)', t3: 'Fotoğraf', t4: 'Model', modelReady: '3B model hazır', modelHint: 'IMO, resmi bilgi ve fotoğraf tamamlanınca "IMO ile 3B Üret" ile modelleyin.', noVessel: "Gemi seçilmedi", chipOfficial: "Resmi kayıt", chipPhoto: "Fotoğraf elle yüklendi", chipPhotoSaved: "Fotoğraf elle yüklendi, kayıtlı", planLabel: "Gemi hazırlama adımları" },
@@ -1539,6 +1547,21 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                 <span style={{ color: '#A3A3A3' }}>{stageCopy.modelHint}</span>
               )}
             </div>
+          </StageCard>
+
+          <StageCard
+            index={5}
+            title={PORT_ENTRY_TITLE[locale] ?? PORT_ENTRY_TITLE.en}
+            summary={null}
+            status={imoIsValid ? 'active' : 'todo'}
+            open={openStage === 5}
+            onToggle={() => toggleStage(5)}
+          >
+            <PortEntryPanel
+              imo={imoIsValid ? cleanImo : ''}
+              defaultUnlocode={activeCompany?.homePortUnLocode ?? null}
+              locale={locale}
+            />
           </StageCard>
           </StagePlan>
 
