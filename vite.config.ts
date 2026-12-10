@@ -77,6 +77,8 @@ function caelusLocalBridgePlugin(): Plugin {
   const shipCreditsPath = path.join(repoRoot, 'src', 'data', 'shipPhotoCredits.json');
   const coast50mPath = path.join(repoRoot, 'data', 'offline_cache', 'geo', 'ne_50m_coastline.geojson');
   const land110mPath = path.join(repoRoot, 'data', 'offline_cache', 'geo', 'ne_110m_land.geojson');
+  // 50m land matches the 50m coastline (the coarse 110m land drew dark wedges over open sea)
+  const land50mPath = path.join(repoRoot, 'public', 'geo', 'ne_50m_land.geojson');
   const glbVaultDir = path.join(repoRoot, 'data', 'glb_vault');
 
   interface DigitrafficEnrichment {
@@ -381,8 +383,9 @@ function caelusLocalBridgePlugin(): Plugin {
         }
         if (pathname === '/api/geo/land' && req.method === 'GET') {
           res.setHeader('Content-Type', 'application/json; charset=utf-8');
-          if (fs.existsSync(land110mPath)) {
-            fs.createReadStream(land110mPath).pipe(res);
+          const landPath = fs.existsSync(land50mPath) ? land50mPath : land110mPath;
+          if (fs.existsSync(landPath)) {
+            fs.createReadStream(landPath).pipe(res);
           } else {
             res.end(JSON.stringify({ type: 'FeatureCollection', features: [] }));
           }
