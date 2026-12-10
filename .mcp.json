@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "caelus": {
+      "type": "http",
+      "url": "http://127.0.0.1:${CAELUS_DAEMON_PORT:-8787}/mcp",
+      "headers": {
+        "Authorization": "Bearer ${CAELUS_SESSION_TOKEN}"
+      }
+    }
+  }
+}
