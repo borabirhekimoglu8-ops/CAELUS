@@ -9,6 +9,12 @@ import { attachWebGLContextLossGuard } from '../core/webgl/ContextLossGuard';
 import { gpuBudgetGuard } from '../core/webgl/GpuBudgetGuard';
 import { singleWebGLContext } from '../core/webgl/SingleWebGLContext';
 import { loadImoVesselGlbFromVault } from '../three/glbVault';
+import {
+  describeError,
+  getModelIssues,
+  latestModelIssueId,
+  reportModelIssue,
+} from '../three/modelLoadDiagnostics';
 import { isStaticProductionHost, markStaticHtmlHostDetected } from '../lib/safeJsonFetch';
 import {
   clampDpr,
@@ -168,6 +174,8 @@ const MAP_V5_HUD_COPY: Record<
     destLabel: string;
     colregLabel: string;
     sourceLabel: string;
+    modelFallbackLabel: string;
+    modelFailedLabel: string;
   }
 > = {
   tr: {
@@ -187,6 +195,8 @@ const MAP_V5_HUD_COPY: Record<
     destLabel: 'Varış Limanı',
     colregLabel: 'COLREG Durumu',
     sourceLabel: 'Kaynak',
+    modelFallbackLabel: '3B model yüklenemedi, yedek siluet çiziliyor',
+    modelFailedLabel: '3B gemi çizilemedi',
   },
   en: {
     globeLabel: '3D Globe',
@@ -205,6 +215,8 @@ const MAP_V5_HUD_COPY: Record<
     destLabel: 'Destination',
     colregLabel: 'COLREG Status',
     sourceLabel: 'Source',
+    modelFallbackLabel: '3D model unavailable, drawing fallback silhouette',
+    modelFailedLabel: '3D ship could not be drawn',
   },
   el: {
     globeLabel: '3D Υδρόγειος',
@@ -223,6 +235,8 @@ const MAP_V5_HUD_COPY: Record<
     destLabel: 'Προορισμός',
     colregLabel: 'Κατάσταση COLREG',
     sourceLabel: 'Πηγή',
+    modelFallbackLabel: 'Το τρισδιάστατο μοντέλο δεν φορτώθηκε, εμφανίζεται εφεδρική σιλουέτα',
+    modelFailedLabel: 'Το τρισδιάστατο πλοίο δεν σχεδιάστηκε',
   },
   fr: {
     globeLabel: 'Globe 3D',
@@ -241,6 +255,8 @@ const MAP_V5_HUD_COPY: Record<
     destLabel: 'Destination',
     colregLabel: 'Statut COLREG',
     sourceLabel: 'Source',
+    modelFallbackLabel: 'Modèle 3D indisponible, silhouette de secours affichée',
+    modelFailedLabel: 'Le navire 3D n’a pas pu être affiché',
   },
 };
 
@@ -918,20 +934,65 @@ function computeSubjectVisualScale(zoom: number, latDeg: number, loaMeters: numb
   return Math.max(1, Math.min(600, s));
 }
 
-async function fetchClassGlbBytes(classKey: string): Promise<Uint8Array | null> {
+async function fetchClassGlbBytes(classKey: string, subjectKey?: string): Promise<Uint8Array | null> {
+  const url = `/assets/models/${classKey}.glb`;
   try {
-    const resp = await fetch(`/assets/models/${classKey}.glb`, { cache: 'force-cache' });
+    const resp = await fetch(url, { cache: 'force-cache' });
     const ct = (resp.headers?.get?.('content-type') || '').toLowerCase();
-    if (!resp.ok || ct.includes('text/html')) return null;
+    if (!resp.ok || ct.includes('text/html')) {
+      reportModelIssue({
+        stage: 'class-glb',
+        subjectKey,
+        message: ct.includes('text/html')
+          ? `class model ${url} is missing (server returned an HTML page)`
+          : `class model ${url} returned HTTP ${resp.status}`,
+      });
+      return null;
+    }
     const bytes = new Uint8Array(await resp.arrayBuffer());
     // glTF binary magic "glTF"
     if (bytes.byteLength < 28 || bytes[0] !== 0x67 || bytes[1] !== 0x6c || bytes[2] !== 0x54 || bytes[3] !== 0x46) {
+      reportModelIssue({
+        stage: 'class-glb',
+        subjectKey,
+        message: `class model ${url} is not a valid GLB (${bytes.byteLength} bytes, missing glTF header)`,
+      });
       return null;
     }
     return bytes;
-  } catch {
+  } catch (err) {
+    reportModelIssue({
+      stage: 'class-glb',
+      subjectKey,
+      message: `class model ${url} fetch failed (${describeError(err) || 'network error'})`,
+    });
     return null;
   }
+}
+
+/** Visible outcome of the selected ship's 3D model load (null = drawn from a real model, or nothing selected). */
+interface ModelLoadStatus {
+  subjectKey: string;
+  state: 'fallback' | 'failed';
+  /** Most relevant reasons, newest last (already one-line). */
+  reasons: string[];
+}
+
+/** Collects the reasons recorded during one subject load (vault + map stages), newest last, de-duplicated. */
+function collectModelLoadReasons(sinceId: number, imo: string | undefined, subjectKey: string): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const issue of getModelIssues({ sinceId })) {
+    if (issue.severity === 'info') continue;
+    if (issue.subjectKey !== subjectKey && (!imo || issue.imo !== imo)) continue;
+    const text = issue.detail && !issue.message.includes(issue.detail)
+      ? `${issue.message}: ${issue.detail}`
+      : issue.message;
+    if (seen.has(text)) continue;
+    seen.add(text);
+    out.push(text);
+  }
+  return out.slice(-3);
 }
 
 export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
@@ -1021,6 +1082,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   >('RECORDED REPLAY');
   const [liveAisFetchedAt, setLiveAisFetchedAt] = useState<string | null>(null);
   const [selectedAisVessel, setSelectedAisVessel] = useState<LiveAisVesselTarget | null>(null);
+  const [modelLoadStatus, setModelLoadStatus] = useState<ModelLoadStatus | null>(null);
   const liveAisVesselsRef = useRef<LiveAisVesselTarget[]>([]);
   liveAisVesselsRef.current = liveAisVessels;
   globeModeRef.current = effectiveGlobeMode;
@@ -2217,21 +2279,46 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     };
 
     cleanupGroups();
+    setModelLoadStatus(null);
     if (!modelSubject || !mapRef.current) return;
     const subj = modelSubject;
     let detachZoomListener: (() => void) | null = null;
+    const loadStartIssueId = latestModelIssueId();
+    const subjImoDigits = subj.imo ? String(subj.imo).replace(/\D/g, '') : undefined;
+    const publishModelStatus = (state: ModelLoadStatus['state']) => {
+      if (!active) return;
+      setModelLoadStatus({
+        subjectKey: subj.key,
+        state,
+        reasons: collectModelLoadReasons(loadStartIssueId, subjImoDigits, subj.key),
+      });
+    };
 
     const loadSubjectBytes = async (): Promise<Uint8Array | null> => {
       if (subj.imo) {
         try {
           const b = await loadImoVesselGlbFromVault(subj.imo, subj.vesselLike);
           if (b && b.byteLength > 28) return b;
-        } catch {
+          reportModelIssue({
+            stage: 'render',
+            severity: 'info',
+            imo: subjImoDigits,
+            subjectKey: subj.key,
+            message: 'no vault/class/synthesized GLB for this IMO, trying the class model',
+          });
+        } catch (err) {
           // fall through to class model
+          reportModelIssue({
+            stage: 'render',
+            imo: subjImoDigits,
+            subjectKey: subj.key,
+            message: 'IMO model lookup threw, trying the class model',
+            error: err,
+          });
         }
       }
       const ck = vesselClassKeyFromId(vesselClassIdFromHullCategory(subj.hullType));
-      return fetchClassGlbBytes(ck);
+      return fetchClassGlbBytes(ck, subj.key);
     };
 
     loadSubjectBytes().then(async (bytes) => {
@@ -2249,11 +2336,24 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             preserveDrawingBuffer: false,
           });
           mapSceneRef.current?._renderer?.setPixelRatio?.(clampDpr());
-        } catch {
+        } catch (err) {
           mapSceneRef.current = null;
+          reportModelIssue({
+            stage: 'map-scene',
+            severity: 'error',
+            subjectKey: subj.key,
+            message: '3D map layer (WebGL scene) could not be created',
+            error: err,
+          });
         }
       }
-      if (!mapSceneRef.current) return;
+      if (!mapSceneRef.current) {
+        // Retried when the map style finishes loading (styleReadyVersion re-runs this effect)
+        if (styleReadyRef.current || mapRef.current.isStyleLoaded()) {
+          publishModelStatus('failed');
+        }
+        return;
+      }
 
       const internalRenderer = mapSceneRef.current?._renderer ?? null;
       const classId = vesselClassIdFromHullCategory(subj.hullType);
@@ -2280,8 +2380,17 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         isLruManagedInstance = true;
         lod1Geo = cachedEntry.lod1Geometry;
         lod1Mat = cachedEntry.lod1Material;
-      } catch {
+      } catch (err) {
         if (!active || !mapSceneRef.current) return;
+        if (!(err instanceof Error && err.message === 'no-glb-bytes')) {
+          reportModelIssue({
+            stage: 'decode',
+            subjectKey: subj.key,
+            message: `GLB (${bytes?.byteLength ?? 0} bytes) could not be decoded`,
+            error: err,
+          });
+        }
+        publishModelStatus('fallback');
         // Item 8: Safe Missing-Model Fallback (lofted naval silhouette, NEVER raw cube)
         glbInstance = createSafeSilhouetteFallbackGroup(
           classKey,
@@ -2439,6 +2548,17 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         internalRenderer
       );
       mapRef.current?.triggerRepaint();
+    }).catch((err) => {
+      // Any unexpected failure while building/placing the hull used to vanish as an unhandled rejection
+      reportModelIssue({
+        stage: 'render',
+        severity: 'error',
+        imo: subjImoDigits,
+        subjectKey: subj.key,
+        message: 'ship model could not be placed on the map',
+        error: err,
+      });
+      publishModelStatus('failed');
     });
 
     return () => {
@@ -3095,6 +3215,34 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           >
             {`${localizeFeedModeLabel(liveAisSourceMode, locale)} · ${liveAisVessels.length} ${hudCopy.aisTargetsLabel} · ${hudCopy.pmtilesActive}`}
           </span>
+
+          {modelLoadStatus && modelLoadStatus.subjectKey === modelSubject?.key && (
+            <span
+              data-testid="map-3d-model-status"
+              data-model-state={modelLoadStatus.state}
+              role="status"
+              aria-live="polite"
+              title={modelLoadStatus.reasons.join('\n') || undefined}
+              style={{
+                marginLeft: '4px',
+                padding: '3px 7px',
+                background: '#050505',
+                border: `1px solid ${modelLoadStatus.state === 'failed' ? '#B91C1C' : '#A16207'}`,
+                color: modelLoadStatus.state === 'failed' ? '#FCA5A5' : '#FCD34D',
+                fontSize: '10px',
+                fontWeight: 700,
+                maxWidth: '440px',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {modelLoadStatus.state === 'failed' ? hudCopy.modelFailedLabel : hudCopy.modelFallbackLabel}
+              {modelLoadStatus.reasons.length > 0
+                ? ` · ${modelLoadStatus.reasons[modelLoadStatus.reasons.length - 1]}`
+                : ''}
+            </span>
+          )}
         </div>
 
         {/* 6 Maritime Camera Presets */}
