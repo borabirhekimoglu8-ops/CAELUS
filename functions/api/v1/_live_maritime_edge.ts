@@ -376,6 +376,93 @@ export interface LiveAisVesselTarget {
   sha256: string;
 }
 
+interface OpenWatersFeature {
+  id?: number | string;
+  geometry?: { coordinates?: [number, number] };
+  properties?: {
+    mmsi?: number | string;
+    imo?: number | string;
+    name?: string;
+    type?: number;
+    sog?: number;
+    cog?: number;
+    heading?: number;
+    destination?: string;
+    seen?: string;
+  };
+}
+
+interface OpenWatersFeatureCollection {
+  type?: string;
+  features?: OpenWatersFeature[];
+}
+
+export async function fetchOpenWatersAegeanMarmaraAis(
+  maxVessels = 320
+): Promise<LiveAisVesselTarget[]> {
+  const owUrl = 'https://ais.openwaters.io/v1/vessels?bbox=35.0,23.0,41.6,30.0';
+  const fc = await fetchJsonWithTimeout<OpenWatersFeatureCollection>(owUrl, 7000, {
+    'User-Agent': 'CAELUS-Maritime/7.0 (bora@caelusmaritime.dev)',
+    Accept: 'application/json',
+  });
+  if (!Array.isArray(fc?.features) || fc.features.length === 0) return [];
+
+  // Prioritize active underway vessels & IMO-identified ships for crisp 60 FPS map display
+  const ranked = [...fc.features].sort((a, b) => {
+    const aScore = (Number(a.properties?.imo || 0) >= 1_000_000 ? 4 : 0) + (Number(a.properties?.sog || 0) > 0.5 ? 2 : 0);
+    const bScore = (Number(b.properties?.imo || 0) >= 1_000_000 ? 4 : 0) + (Number(b.properties?.sog || 0) > 0.5 ? 2 : 0);
+    return bScore - aScore;
+  });
+
+  const out: LiveAisVesselTarget[] = [];
+  const seenMmsi = new Set<string>();
+  const nowIso = new Date().toISOString();
+
+  for (const f of ranked) {
+    if (out.length >= maxVessels) break;
+    const coords = f.geometry?.coordinates;
+    const mmsi = String(f.properties?.mmsi ?? f.id ?? '').replace(/\D/g, '');
+    if (!mmsi || seenMmsi.has(mmsi) || !Array.isArray(coords) || coords.length < 2) continue;
+    const lon = Number(coords[0]);
+    const lat = Number(coords[1]);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    seenMmsi.add(mmsi);
+
+    const imoNum = Number(f.properties?.imo ?? 0);
+    const imoStr = Number.isFinite(imoNum) && imoNum >= 1_000_000 ? String(Math.round(imoNum)) : '';
+    const nameStr = String(f.properties?.name || `MMSI ${mmsi}`).trim();
+    const sog = Number.isFinite(Number(f.properties?.sog)) ? Number(f.properties?.sog) : 0;
+    const cog = Number.isFinite(Number(f.properties?.cog)) ? Number(f.properties?.cog) : 0;
+    const rawHdg = Number(f.properties?.heading ?? cog);
+    const hdg = Number.isFinite(rawHdg) && rawHdg >= 0 && rawHdg <= 360 ? rawHdg : cog;
+    const destStr = String(f.properties?.destination || 'AEGEAN / MARMARA').trim() || 'AEGEAN / MARMARA';
+    const vType = aisShipTypeToLabel(Number(f.properties?.type ?? 70));
+    const seenIso = f.properties?.seen || nowIso;
+
+    out.push({
+      id: `ow-ais-${mmsi}`,
+      imo: imoStr,
+      mmsi,
+      name: nameStr,
+      vessel_type: vType,
+      lat,
+      lon,
+      sog_knots: sog,
+      cog_deg: cog,
+      heading_deg: hdg,
+      destination: destStr,
+      colreg_status: sog > 0.5 ? 'UNDERWAY_USING_ENGINE' : 'AT_ANCHOR_OR_MOORED',
+      source_mode: 'CANLI AIS',
+      freshness: 'live',
+      source_name: 'Open Waters Live AIS (Aegean & Marmara)',
+      source_url: 'https://ais.openwaters.io/v1/vessels?bbox=35.0,23.0,41.6,30.0',
+      fetched_at: seenIso,
+      sha256: `ow-${mmsi}-${Math.round(lat * 1000)}-${Math.round(lon * 1000)}`,
+    });
+  }
+  return out;
+}
+
 export async function fetchLiveAisTrafficPayload(env?: PagesEnv): Promise<{
   ok: boolean;
   source_mode: string;
@@ -392,13 +479,14 @@ export async function fetchLiveAisTrafficPayload(env?: PagesEnv): Promise<{
   const locUrl = `https://meri.digitraffic.fi/api/ais/v1/locations?from=${fromMs}`;
   const metaUrl = `https://meri.digitraffic.fi/api/ais/v1/vessels?from=${Date.now() - 60 * 60 * 1000}`;
 
-  const [fc, metaArr] = await Promise.all([
+  const [fc, metaArr, openWatersVessels] = await Promise.all([
     fetchJsonWithTimeout<DigitrafficFeatureCollection>(locUrl, 6000, {
       'Digitraffic-User': 'CAELUS-Maritime-OS/6.5',
     }),
     fetchJsonWithTimeout<DigitrafficVesselMeta[]>(metaUrl, 5000, {
       'Digitraffic-User': 'CAELUS-Maritime-OS/6.5',
     }),
+    fetchOpenWatersAegeanMarmaraAis(280),
   ]);
 
   const metaByMmsi = new Map<number, DigitrafficVesselMeta>();
@@ -411,11 +499,13 @@ export async function fetchLiveAisTrafficPayload(env?: PagesEnv): Promise<{
   }
 
   const fetchedAt = fc?.dataUpdatedTime || new Date().toISOString();
-  const vessels: LiveAisVesselTarget[] = [];
+  const vessels: LiveAisVesselTarget[] = [...openWatersVessels];
+  const seenMmsiSet = new Set<string>(openWatersVessels.map((v) => v.mmsi));
 
   if (Array.isArray(fc?.features)) {
-    for (const f of fc.features.slice(0, 160)) {
+    for (const f of fc.features.slice(0, 140)) {
       const mmsi = f.mmsi ?? f.properties?.mmsi ?? 0;
+      if (!mmsi || seenMmsiSet.has(String(mmsi))) continue;
       const coords = f.geometry?.coordinates;
       if (!mmsi || !Array.isArray(coords) || coords.length < 2) continue;
       const lon = Number(coords[0]);

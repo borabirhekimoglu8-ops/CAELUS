@@ -12,6 +12,7 @@
 import { jsonResponse, type PagesContext } from '../../_shared';
 import {
   fetchLiveAisTrafficPayload,
+  fetchOpenWatersAegeanMarmaraAis,
   sha256Hex,
   type LiveAisVesselTarget,
 } from '../_live_maritime_edge';
@@ -174,16 +175,22 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
   const aisStreamKey = (env?.AISSTREAM_API_KEY || '').trim();
   const aistreamConfigured = Boolean(aisStreamKey);
 
-  // Fetch Digitraffic AIS and (when configured) live AISStream.io Aegean/Marmara WebSocket in parallel
-  const [basePayload, aisStreamVessels] = await Promise.all([
+  // Fetch Open Waters Aegean/Marmara live GeoJSON (zero API key!), Digitraffic, and optional AISStream WS in parallel
+  const [openWatersVessels, basePayload, aisStreamVessels] = await Promise.all([
+    fetchOpenWatersAegeanMarmaraAis(400),
     fetchLiveAisTrafficPayload(env),
     aistreamConfigured ? sampleAisStreamAegeanMarmara(aisStreamKey, 2500) : Promise.resolve([]),
   ]);
 
-  // Filter Digitraffic to Aegean/Marmara bbox and merge with AISStream.io by MMSI
+  // Merge Open Waters + Digitraffic (bbox-filtered) + AISStream by MMSI
   const mergedByMmsi = new Map<string, LiveAisVesselTarget>();
-  for (const v of basePayload.vessels) {
+  for (const v of openWatersVessels) {
     if (isVesselInBbox(v.lat, v.lon)) {
+      mergedByMmsi.set(String(v.mmsi), v);
+    }
+  }
+  for (const v of basePayload.vessels) {
+    if (isVesselInBbox(v.lat, v.lon) && !mergedByMmsi.has(String(v.mmsi))) {
       mergedByMmsi.set(String(v.mmsi), v);
     }
   }
@@ -193,12 +200,12 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
   const regionalVessels = Array.from(mergedByMmsi.values());
 
   const nowIso = new Date().toISOString();
-  const anyLiveOk = basePayload.ok || aisStreamVessels.length > 0;
+  const anyLiveOk = openWatersVessels.length > 0 || basePayload.ok || aisStreamVessels.length > 0;
 
   let sourceStatus: string;
   if (!anyLiveOk) {
     sourceStatus = 'OFFLINE';
-  } else if (aistreamConfigured && aisStreamVessels.length > 0) {
+  } else if (openWatersVessels.length > 0 || (aistreamConfigured && aisStreamVessels.length > 0)) {
     sourceStatus = 'LIVE_MERGED';
   } else {
     sourceStatus = 'DIGITRAFFIC_ONLY';
@@ -211,12 +218,18 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
   const response = {
     ok: anyLiveOk,
     source_status: sourceStatus,
-    source_url: aisStreamVessels.length > 0 ? 'https://aisstream.io' : basePayload.source_url,
-    fetched_at: aisStreamVessels.length > 0 ? nowIso : basePayload.fetched_at,
+    source_url:
+      openWatersVessels.length > 0
+        ? 'https://ais.openwaters.io/v1/vessels?bbox=35.0,23.0,41.6,30.0'
+        : aisStreamVessels.length > 0
+        ? 'https://aisstream.io'
+        : basePayload.source_url,
+    fetched_at: nowIso,
     sha256: payloadSha,
     vessel_count: regionalVessels.length,
     aegean_marmara_count: regionalVessels.length,
     optional_streams: {
+      openwaters_live_count: openWatersVessels.length,
       aisstream_configured: aistreamConfigured,
       aisstream_live_count: aisStreamVessels.length,
       digitraffic_active: basePayload.ok,
