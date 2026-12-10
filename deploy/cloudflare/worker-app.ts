@@ -22,6 +22,7 @@ import * as v1FleetCompanies from '../../functions/api/v1/fleet/companies';
 import * as v1FleetImageTo3d from '../../functions/api/v1/fleet/image-to-3d';
 import * as v1ImoHarvest from '../../functions/api/v1/fleet/imo/[imo]/harvest-and-forge';
 import * as v1PhotoProxy from '../../functions/api/v1/fleet/photo-proxy';
+import * as v1VesselPhotoAgent from '../../functions/api/v1/fleet/vessel-photo-agent';
 import * as v1Regulations from '../../functions/api/v1/regulations/country';
 import * as v1Weather from '../../functions/api/v1/weather';
 import * as vessels from '../../functions/api/vessels';
@@ -358,6 +359,13 @@ async function routeApiRequest(
   if (pathname === '/api/v1/fleet/photo-proxy') {
     if (method === 'GET' || method === 'HEAD') {
       return finishMethodResponse(method, await v1PhotoProxy.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/fleet/vessel-photo-agent') {
+    if (method === 'GET' || method === 'HEAD' || method === 'POST') {
+      return finishMethodResponse(method, await v1VesselPhotoAgent.onRequest(ctx));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
