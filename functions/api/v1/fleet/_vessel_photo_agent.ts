@@ -371,7 +371,8 @@ export class VesselPhotoAgent {
       out.push({
         title: p.title,
         directUrl,
-        visionUrl: commonsThumbAtWidth(directUrl, 480),
+        // Commons only serves standard thumbnail steps (e.g. 500px); other widths answer HTTP 400.
+        visionUrl: commonsThumbAtWidth(directUrl, 500),
         pageUrl: info.descriptionurl ?? null,
         width: Number(info.thumbwidth || info.width || 0),
         height: Number(info.thumbheight || info.height || 0),
@@ -521,18 +522,25 @@ export class VesselPhotoAgent {
   }
 
   /** ResNet-50 on Workers AI: returns maritime confidence (0..1) and top labels, or null when unavailable. */
-  async visionCheck(url: string): Promise<{ score: number; labels: Array<{ label: string; score: number }> } | null> {
+  async visionCheck(url: string, fallbackUrl?: string): Promise<{ score: number; labels: Array<{ label: string; score: number }> } | null> {
     if (!this.ai) return null;
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), this.timeoutMs);
     try {
-      const res = await this.fetchImpl(url, {
-        headers: { 'User-Agent': this.ua, Accept: 'image/jpeg,image/png,image/webp' },
-        signal: ctrl.signal,
-      });
-      if (!res.ok) return null;
-      const bytes = new Uint8Array(await res.arrayBuffer());
-      if (bytes.byteLength < 1024) return null;
+      let bytes: Uint8Array | null = null;
+      for (const candidate of [url, fallbackUrl].filter((u, i, a): u is string => Boolean(u) && a.indexOf(u) === i)) {
+        const res = await this.fetchImpl(candidate, {
+          headers: { 'User-Agent': this.ua, Accept: 'image/jpeg,image/png,image/webp' },
+          signal: ctrl.signal,
+        });
+        if (!res.ok) continue;
+        const buf = new Uint8Array(await res.arrayBuffer());
+        if (buf.byteLength >= 1024) {
+          bytes = buf;
+          break;
+        }
+      }
+      if (!bytes) return null;
       const out = (await this.ai.run(VISION_MODEL, { image: [...bytes] })) as
         | Array<{ label?: string; score?: number }>
         | { result?: Array<{ label?: string; score?: number }> };
@@ -676,13 +684,15 @@ export class VesselPhotoAgent {
     let visionChecked = false;
     if (this.ai && accepted.length > 0) {
       const toCheck = accepted.slice(0, this.maxVisionChecks);
-      const results = await Promise.all(toCheck.map((c) => this.visionCheck(c.visionUrl)));
+      const results = await Promise.all(toCheck.map((c) => this.visionCheck(c.visionUrl, c.directUrl)));
       toCheck.forEach((c, i) => visionByUrl.set(c.directUrl, results[i]));
       visionChecked = results.some((r) => r !== null);
       steps.push({
         step: 'vision_resnet50',
         status: visionChecked ? 'ok' : 'error',
-        detail: visionChecked ? `${results.filter((r) => r && r.score >= 0.08).length}/${toCheck.length} look like ships` : 'Workers AI unavailable',
+        detail: visionChecked
+          ? `${results.filter((r) => r && r.score >= 0.08).length}/${toCheck.length} look like ships`
+          : 'No vision result (image fetch or Workers AI failed)',
       });
     } else {
       steps.push({ step: 'vision_resnet50', status: 'skipped', detail: this.ai ? 'nothing to check' : 'no AI binding' });
