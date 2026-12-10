@@ -1693,7 +1693,6 @@ where
     let mut forged = forge_vessel_glb_and_usd_with_label(&forge_req, Some(&identity.vessel_name))
         .map_err(|e| VesselHarvesterError::ForgeFailed(e.to_string()))?;
 
-    let mut neural_replaced = false;
     if let Some(raw_neural) = neural_glb_opt {
         if let Ok((norm_neural, _)) = normalize_custom_cad_glb(
             &raw_neural,
@@ -1706,7 +1705,6 @@ where
                     forged.glb_bytes = norm_neural;
                     forged.glb_sha256 = hex::encode(digest);
                     forged.glb_source_mode = GlbSourceMode::CustomCadUpload;
-                    neural_replaced = true;
                 }
             }
         }
@@ -1788,7 +1786,7 @@ where
             _ => 0,
         },
         photo_asset_sha256: photo_meta.sha256.clone(),
-        glb_source_mode: if photo_meta.available || neural_replaced {
+        glb_source_mode: if photo_meta.available {
             forged.glb_source_mode
         } else {
             GlbSourceMode::ParametricPure
