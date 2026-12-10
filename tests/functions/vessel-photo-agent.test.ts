@@ -157,6 +157,8 @@ describe('vessel photo agent', () => {
     const broadside = report.verified.find((v) => v.title.includes('broadside'))!;
     expect(broadside.evidence).toEqual(expect.arrayContaining(['commons_imo_category']));
     expect(broadside.angleTag).toBe('starboard_profile');
+    // vision thumbnails must use a standard Commons step (non-standard widths return HTTP 400)
+    expect(broadside.visionUrl).toMatch(/\/500px-/);
 
     const reasons = Object.fromEntries(report.rejected.map((r) => [r.title, r.reason]));
     expect(reasons['File:Atlantic ocean sunset.jpg']).toBe('NO_IDENTITY_EVIDENCE');
@@ -184,6 +186,21 @@ describe('vessel photo agent', () => {
     expect(report.verified).toHaveLength(1);
     expect(report.verified[0].evidence).toContain('vision_ship');
     expect(report.rejected.some((r) => r.reason === 'VISION_NO_SHIP_PALACE')).toBe(true);
+  });
+
+  it('falls back to the full thumbnail when the small vision rendition cannot be fetched', async () => {
+    const base = buildFetch();
+    const seen: string[] = [];
+    const fetchImpl = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const u = String(input);
+      if (u.includes('upload.wikimedia.org')) seen.push(u);
+      if (u.includes('/500px-')) return new Response('bad width', { status: 400 });
+      return base(input, init);
+    }) as unknown as typeof fetch;
+    const ai = { run: vi.fn(async () => [{ label: 'container ship', score: 0.9 }]) };
+    const report = await new VesselPhotoAgent({ fetchImpl, ai, maxVisionChecks: 1 }).run({ imo: IMO });
+    expect(report.visionChecked).toBe(true);
+    expect(seen.some((u) => u.includes('/1280px-'))).toBe(true);
   });
 
   it('ignores a Wikidata item found by MMSI that belongs to a different IMO', async () => {
