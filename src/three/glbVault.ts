@@ -337,10 +337,7 @@ export async function loadImoVesselGlbFromVault(
       const res = await synthesizeAndSealTier1Glb(resolvedVessel);
       return res.glbBytes && res.glbBytes.byteLength > 0 ? res.glbBytes : null;
     } catch (err) {
-      console.warn(
-        `[glbVault] hull synthesis failed for IMO ${cleanImo}`,
-        err
-      );
+      reportModelIssue({ stage: 'synthesis', imo: cleanImo, message: 'hull synthesis failed', error: err });
       return null;
     }
   }
