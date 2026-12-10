@@ -298,7 +298,7 @@ fn encode_indexed8_plte_png(
     }
     let mut active_bins: Vec<(u32, [u8; 3])> =
         hist.into_iter().filter(|(cnt, _)| *cnt > 0).collect();
-    active_bins.sort_unstable_by(|a, b| b.0.cmp(&a.0));
+    active_bins.sort_unstable_by_key(|b| std::cmp::Reverse(b.0));
 
     let mut palette = Vec::with_capacity(target_colors);
     for (_, col) in active_bins.into_iter().take(top_n) {
@@ -564,6 +564,7 @@ fn put_px(rgb: &mut [u8], w: usize, h: usize, x: usize, y: usize, color: [u8; 3]
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn stamp_stencil_text(
     rgb: &mut [u8],
     w: usize,
