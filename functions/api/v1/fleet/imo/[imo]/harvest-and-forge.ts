@@ -484,6 +484,20 @@ export async function handleEdgeImoHarvestAndForge(
     }
   }
 
+  // Tertiary enrichment for Turkish/Greek regional ferries & vessels without exact `"name" ship` titles
+  if (photos.length === 0 && candidateName) {
+    const cleanName = candidateName.replace(/^(M\/V|MV|MS|HSC|SS|MF|S\/S)\s+/i, '').trim();
+    const [broadCommons, ferryCommons] = await Promise.all([
+      queryWikimediaCommonsPhotos(`${cleanName} ferry`),
+      queryWikimediaCommonsPhotos(`${cleanName} vapur OR catamaran OR vessel`),
+    ]);
+    for (const p of [...broadCommons, ...ferryCommons]) {
+      if (!photos.some((existing) => existing.directUrl === p.directUrl)) {
+        photos.push(p);
+      }
+    }
+  }
+
   const commonsCount = photos.filter((p) => p.sourceRegistry === 'WikimediaCommonsAPI').length;
   if (commonsCount > 0) {
     sourcesMatched.push('wikimedia-commons-mediawiki');

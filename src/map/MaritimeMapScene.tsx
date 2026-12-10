@@ -2127,7 +2127,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       const internalRenderer = mapSceneRef.current?._renderer ?? null;
       const classId = vesselClassIdFromHullCategory(vessel.hullType);
       const classKey = vesselClassKeyFromId(classId);
-      const lruKey = `map:imo:${vessel.imo}:${classKey}`;
+      const lruKey = `map:imo:${vessel.imo}:${classKey}:${bytes.byteLength}`;
 
       let glbInstance: any;
       let lod1Geo: any = null;
@@ -2250,7 +2250,12 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           [0, 0, headingRad],
           [visScale, visScale, visScale]
         );
-        rtcGroup.add(glbInstance);
+        // Convert Three.js Y-up glTF/TRELLIS vessel to MapLibre Z-up surface frame so the ship sits upright on its keel
+        const uprightPivot = new THREE.Group();
+        uprightPivot.name = 'CAELUS_ZUP_UPRIGHT_PIVOT';
+        uprightPivot.rotation.x = Math.PI / 2;
+        uprightPivot.add(glbInstance);
+        rtcGroup.add(uprightPivot);
         mapSceneRef.current.addObject(rtcGroup);
         shipGroupRef.current = [rtcGroup];
         // Frame camera smoothly onto newly opened Fleet Studio vaulted 3D vessel so it is immediately visible
