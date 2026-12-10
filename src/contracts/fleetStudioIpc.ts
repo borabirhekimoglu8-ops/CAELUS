@@ -1307,6 +1307,67 @@ export async function forgeVesselAdaptive(
 }
 
 /**
+ * Replaces the parametric hull of a forge outcome with a mesh modelled from the user's own photo,
+ * rebuilding hash, triangle count, safety gate and the OpenUSD package so they describe that mesh.
+ */
+export function withNeuralPhotoMesh(
+  base: AdaptiveForgeOutcome,
+  glbBytes: Uint8Array,
+  req: ForgeGlbRequest,
+  options: { companyName?: string; berthDepthMeters?: number; generationMs: number }
+): AdaptiveForgeOutcome {
+  const imoStr = String(req.imoNumber).padStart(7, '0').slice(0, 7);
+  const loaMeters = Math.max(5, req.loaMm / 1000);
+  const beamMeters = Math.max(2, req.beamMm / 1000);
+  const draftMeters = Math.max(0.5, req.draftMm / 1000);
+  const glbArrayBuffer = glbBytes.slice().buffer as ArrayBuffer;
+  const sha256 = sha256HexSync(glbBytes);
+  const triangleCount = inspectGlbTriangleCount(glbArrayBuffer);
+  const gate = evaluateFormalVesselSafetyGate({
+    imoNumber: imoStr,
+    loaMeters,
+    beamMeters,
+    draftMeters,
+    berthDepthMeters: options.berthDepthMeters,
+    triangleCount,
+    sizeBytes: glbBytes.byteLength,
+    glbSha256: sha256,
+  });
+  const usd = buildOpenUsdVesselPackage({
+    imoNumber: imoStr,
+    vesselName: req.vesselName || `IMO ${imoStr}`,
+    companyId: req.companyId,
+    companyName: options.companyName || req.companyId,
+    hullArchetype: req.hullArchetype,
+    loaMeters,
+    beamMeters,
+    draftMeters,
+    ukcMeters: gate.effectiveUkcMeters,
+    flipBowZ: req.flipBowZ,
+    brandColorHex: req.brandColorHex,
+    executionTier: base.executionTier,
+    triangleCount,
+    glbSha256: sha256,
+    adaSparkGateVerified: gate.adaSparkGateVerified,
+  });
+  return {
+    ...base,
+    glbArrayBuffer,
+    sha256,
+    triangleCount,
+    sizeBytes: glbBytes.byteLength,
+    generationMs: options.generationMs,
+    mode: 'PHOTO_FORGED_NEURAL',
+    adaSparkGateVerified: gate.adaSparkGateVerified,
+    openUsdDownloadUrl: usd.downloadUrl,
+    openUsdBytes: usd.bytes,
+    openUsdUsda: usd.usdaText,
+    openUsdSha256: usd.sha256,
+    openUsdFilename: usd.filename,
+  };
+}
+
+/**
  * Ingests a user-uploaded custom CAD `.glb` binary, normalizes its LOA & waterline (Z=0 / y=0),
  * computes SHA-256 & triangle count, and generates an interoperable NVIDIA OpenUSD (`.usdc`) package.
  */

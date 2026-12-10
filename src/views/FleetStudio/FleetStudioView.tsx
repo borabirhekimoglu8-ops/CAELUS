@@ -1,4 +1,5 @@
 import { loadVesselPhoto, saveVesselPhoto } from '../../core/vesselPhotoStore';
+import { modelUploadedPhoto } from '../../three/uploadedPhotoModel';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Ship,
@@ -17,6 +18,7 @@ import {
   ingestCustomCadGlb,
   triggerBinaryFileDownload,
   verifyAdaSparkViaCarbonDaemon,
+  withNeuralPhotoMesh,
   type AdaptiveForgeOutcome,
   type CarbonSparkGateVerdict,
   type ExecutionTier,
@@ -61,11 +63,11 @@ interface OfficialImoIdentity {
   sources: Array<{ id: string; url: string }>;
 }
 
-const STAGE_COPY: Record<string, { t1: string; t2: string; t3: string; t4: string; modelReady: string; modelHint: string; noVessel: string; chipOfficial: string; chipPhoto: string; chipPhotoSaved: string; planLabel: string }> = {
-  tr: { t1: 'Şirket', t2: 'Gemi (IMO)', t3: 'Fotoğraf', t4: 'Model', modelReady: '3B model hazır', modelHint: 'IMO, resmi bilgi ve fotoğraf tamamlanınca "IMO ile 3B Üret" ile modelleyin.', noVessel: "Gemi seçilmedi", chipOfficial: "Resmi kayıt", chipPhoto: "Fotoğraf elle yüklendi", chipPhotoSaved: "Fotoğraf elle yüklendi, kayıtlı", planLabel: "Gemi hazırlama adımları" },
-  en: { t1: 'Company', t2: 'Vessel (IMO)', t3: 'Photo', t4: 'Model', modelReady: '3D model ready', modelHint: 'Once IMO, official details and photo are set, use "Forge 3D from IMO".', noVessel: "No vessel yet", chipOfficial: "Official record", chipPhoto: "Photo uploaded by you", chipPhotoSaved: "Photo uploaded and saved", planLabel: "Vessel preparation steps" },
-  el: { t1: 'Εταιρεία', t2: 'Πλοίο (IMO)', t3: 'Φωτογραφία', t4: 'Μοντέλο', modelReady: 'Το 3D μοντέλο είναι έτοιμο', modelHint: 'Όταν ολοκληρωθούν IMO και φωτογραφία, δημιουργήστε το 3D.', noVessel: "Δεν έχει επιλεγεί πλοίο", chipOfficial: "Επίσημο αρχείο", chipPhoto: "Φωτογραφία από εσάς", chipPhotoSaved: "Φωτογραφία αποθηκεύτηκε", planLabel: "Βήματα προετοιμασίας πλοίου" },
-  fr: { t1: 'Compagnie', t2: 'Navire (IMO)', t3: 'Photo', t4: 'Modèle', modelReady: 'Modèle 3D prêt', modelHint: "Une fois l'IMO et la photo prêts, lancez « Forger 3D depuis l'IMO ».", noVessel: "Aucun navire", chipOfficial: "Registre officiel", chipPhoto: "Photo téléversée par vous", chipPhotoSaved: "Photo téléversée et enregistrée", planLabel: "Étapes de préparation du navire" },
+const STAGE_COPY: Record<string, { t1: string; t2: string; t3: string; t4: string; modelReady: string; modelHint: string; modelling: string; modelFailed: string; noVessel: string; chipOfficial: string; chipPhoto: string; chipPhotoSaved: string; planLabel: string }> = {
+  tr: { modelling: "Fotoğraf 3B modele çevriliyor, yaklaşık 30 saniye sürer...", modelFailed: "Fotoğraf modellenemedi, parametrik gövde gösteriliyor", t1: 'Şirket', t2: 'Gemi (IMO)', t3: 'Fotoğraf', t4: 'Model', modelReady: '3B model hazır', modelHint: 'IMO, resmi bilgi ve fotoğraf tamamlanınca "IMO ile 3B Üret" ile modelleyin.', noVessel: "Gemi seçilmedi", chipOfficial: "Resmi kayıt", chipPhoto: "Fotoğraf elle yüklendi", chipPhotoSaved: "Fotoğraf elle yüklendi, kayıtlı", planLabel: "Gemi hazırlama adımları" },
+  en: { modelling: "Turning your photo into a 3D model, about 30 seconds...", modelFailed: "Photo could not be modelled, showing the parametric hull", t1: 'Company', t2: 'Vessel (IMO)', t3: 'Photo', t4: 'Model', modelReady: '3D model ready', modelHint: 'Once IMO, official details and photo are set, use "Forge 3D from IMO".', noVessel: "No vessel yet", chipOfficial: "Official record", chipPhoto: "Photo uploaded by you", chipPhotoSaved: "Photo uploaded and saved", planLabel: "Vessel preparation steps" },
+  el: { modelling: "Η φωτογραφία μετατρέπεται σε 3D, περίπου 30 δευτερόλεπτα...", modelFailed: "Η φωτογραφία δεν μοντελοποιήθηκε, εμφανίζεται παραμετρικό σκάφος", t1: 'Εταιρεία', t2: 'Πλοίο (IMO)', t3: 'Φωτογραφία', t4: 'Μοντέλο', modelReady: 'Το 3D μοντέλο είναι έτοιμο', modelHint: 'Όταν ολοκληρωθούν IMO και φωτογραφία, δημιουργήστε το 3D.', noVessel: "Δεν έχει επιλεγεί πλοίο", chipOfficial: "Επίσημο αρχείο", chipPhoto: "Φωτογραφία από εσάς", chipPhotoSaved: "Φωτογραφία αποθηκεύτηκε", planLabel: "Βήματα προετοιμασίας πλοίου" },
+  fr: { modelling: "Votre photo devient un modèle 3D, environ 30 secondes...", modelFailed: "Photo non modélisée, coque paramétrique affichée", t1: 'Compagnie', t2: 'Navire (IMO)', t3: 'Photo', t4: 'Modèle', modelReady: 'Modèle 3D prêt', modelHint: "Une fois l'IMO et la photo prêts, lancez « Forger 3D depuis l'IMO ».", noVessel: "Aucun navire", chipOfficial: "Registre officiel", chipPhoto: "Photo téléversée par vous", chipPhotoSaved: "Photo téléversée et enregistrée", planLabel: "Étapes de préparation du navire" },
 };
 
 const IMO_HARVESTER_COPY: Record<
@@ -391,13 +393,50 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
           berthDepthMeters: effectiveBerthDepth,
         }
       );
+      let finalResult = result;
+      if (targetPhoto && imoNum >= 1_000_000 && validateImoNumber(String(imoNum))) {
+        // The user's own photo is turned into a mesh (TRELLIS); the parametric hull above only
+        // supplies the safety gate and is replaced when the model comes back.
+        setForgeProgressPct(45);
+        setForgeStatusMsg(stageCopy.modelling);
+        const t0 = Date.now();
+        const neural = await modelUploadedPhoto({
+          file: targetPhoto,
+          imo: String(imoNum),
+          vesselName: effName,
+          loaMeters: effLoa,
+          draftMeters: effDraft,
+        });
+        if (neural.ok) {
+          finalResult = withNeuralPhotoMesh(
+            result,
+            neural.glbBytes,
+            {
+              companyId: activeCompany?.companyId ?? 'unassigned-draft',
+              imoNumber: imoNum,
+              hullArchetype: effArch,
+              loaMm: Math.round(Math.max(10, effLoa) * 1000),
+              beamMm: Math.round(Math.max(3, effBeam) * 1000),
+              draftMm: Math.round(Math.max(0.5, effDraft) * 1000),
+              flipBowZ,
+              brandColorHex: activeCompany?.brandColorHex ?? '#312E81',
+              accentColorHex: activeCompany?.accentColorHex ?? '#0369A1',
+              photoFile: targetPhoto,
+              vesselName: effName,
+            } as Parameters<typeof withNeuralPhotoMesh>[2],
+            { companyName: activeCompany?.legalName ?? 'CAELUS', berthDepthMeters: effectiveBerthDepth, generationMs: Date.now() - t0 }
+          );
+        } else {
+          setForgeError(`${stageCopy.modelFailed} (${neural.reason})`);
+        }
+      }
       setForgeProgressPct(100);
-      setForgedOutcome(result);
+      setForgedOutcome(finalResult);
       setForgeStatusMsg(
         tf('studio-forge-ready', {
-          tris: result.triangleCount,
-          kb: Math.max(1, Math.round(result.sizeBytes / 1024)),
-          ms: result.generationMs,
+          tris: finalResult.triangleCount,
+          kb: Math.max(1, Math.round(finalResult.sizeBytes / 1024)),
+          ms: finalResult.generationMs,
         })
       );
     } catch {
