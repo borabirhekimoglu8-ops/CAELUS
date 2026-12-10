@@ -7,6 +7,8 @@ import {
   searchSeaports,
   type SeaportHit,
   type GlobalAgencyRecord,
+  isMappedSource,
+  isOfficialRegisterSource,
 } from '../../data/globalAgencySofClient';
 import {
   classifyCarbonClientError,
@@ -523,11 +525,16 @@ export const GlobalAgencyDirectoryView: React.FC<GlobalAgencyDirectoryViewProps>
                             padding: '1px 6px',
                             fontSize: '10.5px',
                             fontWeight: 600,
-                            border: `1px solid ${ag.registry_sources.includes('OPENSTREETMAP_OVERPASS_25KM') ? 'rgba(74,222,154,0.5)' : 'var(--caelus-border-strong)'}`,
-                            color: ag.registry_sources.includes('OPENSTREETMAP_OVERPASS_25KM') ? '#9fe8c4' : 'var(--caelus-ink-secondary)',
+                            border: `1px solid ${isMappedSource(ag.registry_sources) ? 'rgba(74,222,154,0.5)' : 'var(--caelus-border-strong)'}`,
+                            color: isMappedSource(ag.registry_sources) ? '#9fe8c4' : 'var(--caelus-ink-secondary)',
                           }}
                         >
-                          {ag.registry_sources.includes('OPENSTREETMAP_OVERPASS_25KM') ? t('agency.srcOsm') : t('agency.srcGleif')}
+                          {isMappedSource(ag.registry_sources)
+                            ? t('agency.srcOsm')
+                            : isOfficialRegisterSource(ag.registry_sources)
+                              ? t('agency.srcRegistry')
+                              : t('agency.srcGleif')}
+                          {typeof ag.distance_km === 'number' ? ` · ${ag.distance_km.toFixed(1)} km` : ''}
                         </div>
                       )}
                       {(ag.lei_code || ag.founded_year || ag.legal_status || ag.physical_address) && (
