@@ -9,14 +9,18 @@
  *            (starboard from a bow-right shot, port from a bow-left one), otherwise mirrored
  *
  * Nothing is drawn from a template: the outline comes from the mask, the setbacks of decks, the
- * superstructure, funnel, masts and bow flare from the depth, the skin from the photo. Only what no
- * photo shows (a side nobody photographed, the hull under water) follows naval rules, and is labelled so.
+ * superstructure, funnel and masts from the depth, the skin from the photo. By default the depth is
+ * read as a ship is built (src/naval/depth/structuredRelief.ts): the side shell on clean waterlines at
+ * the official beam, houses and funnel as a few flat-sided blocks with sharp steps between them, masts
+ * as slim posts. Only what no photo shows (a side nobody photographed, the hull under water, the
+ * shell's lines) follows naval rules, and is labelled so.
  */
 import type { RawRgbaImage } from '../silhouetteExtractor';
 import { isCatamaranType, prepareProfile, type PreparedProfile } from '../inapp3d/profileReconstruction';
 import { deckBreadthFraction, estimatePhotoView, rectifyProfile, type PhotoView } from '../inapp3d/photoView';
 import type { GlbMaterialSpec, GlbPartSpec } from '../twin/multiPartGlbWriter';
 import type { TwinPartProvenance } from '../twin/twinBuilder';
+import { structureHalfBreadths } from './structuredRelief';
 
 export interface DepthPhoto {
   image: RawRgbaImage;
@@ -38,6 +42,9 @@ export interface DepthReliefInput extends DepthPhoto {
   vesselType?: string | null;
   /** More photos of the SAME ship (other side, other angle): each side is skinned from its own photo. */
   extraPhotos?: DepthPhoto[];
+  /** Build the ship from clean waterlines, flat-sided blocks and posts (default), or keep the raw
+   * per-cell depth relief (`false`). */
+  structured?: boolean;
 }
 
 export interface DepthRelief {
@@ -61,6 +68,10 @@ export interface DepthRelief {
     sidesPhotographed: number;
     /** Share of the far side's surface skinned from its own photo, 0..1. */
     farSideFromPhoto: number;
+    /** Flat superstructure levels the near side was built from (0 for the raw relief). */
+    structureLevels: number;
+    /** Masts and posts found on the near side. */
+    posts: number;
   };
 }
 
@@ -384,6 +395,19 @@ export function buildDepthRelief(input: DepthReliefInput): DepthRelief {
   }
   const deckHeight = deckRows * cy;
 
+  // clean waterlines, flat-sided blocks and posts in place of the raw per-cell depth
+  const structured = input.structured !== false;
+  const groupBySide: Record<1 | -1, Int16Array> | null = structured ? ({} as Record<1 | -1, Int16Array>) : null;
+  let structureLevels = 0, posts = 0;
+  if (groupBySide) {
+    for (const z of [1, -1] as const) {
+      const st = structureHalfBreadths({ occ, hb: hbBySide[z], nx, ny, cx, beam: B, deckRows });
+      hbBySide[z] = st.hb;
+      groupBySide[z] = st.group;
+      if (z === lead.zSign) { structureLevels = st.levels.length; posts = st.posts; }
+    }
+  }
+
   // 3. under water (naval rule): each side's waterline breadth carried down to the draft, finer towards the keel
   const nu = Math.max(2, Math.ceil(T / cy));
   const occU = new Uint8Array(nx * nu);
@@ -416,7 +440,7 @@ export function buildDepthRelief(input: DepthReliefInput): DepthRelief {
     materials.push({ name: u === 0 ? 'depth-far-side' : `depth-far-side-${u + 1}`, baseColor: [1, 1, 1, 1], metallic: 0.05, roughness: 0.7, texture: 2 * u + 1 });
   });
   const edgesMat = materials.length;
-  materials.push({ name: 'depth-edges', baseColor: [1, 1, 1, 1], metallic: 0.05, roughness: 0.7, texture: 0 });
+  materials.push({ name: 'depth-edges', baseColor: [1, 1, 1, 1], metallic: 0.05, roughness: 0.7, texture: 0, doubleSided: true });
   const underwaterMat = materials.length;
   materials.push({ name: 'depth-underwater', baseColor: [1, 1, 1, 1], metallic: 0.02, roughness: 0.85 });
 
@@ -437,7 +461,8 @@ export function buildDepthRelief(input: DepthReliefInput): DepthRelief {
     hbA: Record<1 | -1, Float32Array>,
     yOf: (j: number) => number,
     textured: boolean,
-    color: [number, number, number]
+    color: [number, number, number],
+    groups: Record<1 | -1, Int16Array> | null = null
   ) => {
     const vzOf = (z: 1 | -1) => {
       const vz = new Float32Array((cols + 1) * (rows + 1));
@@ -462,11 +487,24 @@ export function buildDepthRelief(input: DepthReliefInput): DepthRelief {
       if (!b) { b = { geo: { pos: [], uv: [], idx: [] }, material }; buckets.set(partName, b); }
       return b.geo;
     };
-    const vert = (g: Geo, i: number, j: number, z: 1 | -1, uv: number[]) => {
-      g.pos.push(i * cx - L / 2, yOf(j), vz[z][j * (cols + 1) + i] * z);
+    // a corner's half-breadth for a cell of group gc: the mean over the cells at that corner in the same
+    // group, so a block stays flat and two groups meet at a sharp step (raw relief: every cell at the corner)
+    const cornerHb = (z: 1 | -1, i: number, j: number, gc: number) => {
+      if (!groups) return vz[z][j * (cols + 1) + i];
+      let s = 0, n = 0;
+      for (const [di, dj] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) {
+        const ii = i + di, jj = j + dj;
+        if (ii >= 0 && ii < cols && jj >= 0 && jj < rows && occA[jj * cols + ii] && groups[z][jj * cols + ii] === gc) { s += hbA[z][jj * cols + ii]; n++; }
+      }
+      return n ? s / n : vz[z][j * (cols + 1) + i];
+    };
+    const groupOf = (z: 1 | -1, k: number) => (groups ? groups[z][k] : 0);
+    const vertAt = (g: Geo, i: number, j: number, zv: number, uv: number[]) => {
+      g.pos.push(i * cx - L / 2, yOf(j), zv);
       g.uv.push(uv[0], uv[1]);
       return g.pos.length / 3 - 1;
     };
+    const vert = (g: Geo, i: number, j: number, z: 1 | -1, uv: number[], gc = 0) => vertAt(g, i, j, cornerHb(z, i, j, gc) * z, uv);
     const quad = (g: Geo, a: number, b: number, c: number, d: number, flip: boolean) => {
       if (flip) g.idx.push(a, c, b, a, d, c);
       else g.idx.push(a, b, c, a, c, d);
@@ -490,9 +528,31 @@ export function buildDepthRelief(input: DepthReliefInput): DepthRelief {
           const partName = !textured || plain ? `${name}_${side}` : `${name}_${side}_P${u + 1}${fromOwn ? '' : 'M'}`;
           const g = bucket(partName, material);
           const uv = (fi: number, fj: number) => uvAt(m, fi, yOf(fj));
-          const v0 = vert(g, i, j, z, uv(i, j)), v1 = vert(g, i + 1, j, z, uv(i + 1, j));
-          const v2 = vert(g, i + 1, j + 1, z, uv(i + 1, j + 1)), v3 = vert(g, i, j + 1, z, uv(i, j + 1));
+          const gc = groupOf(z, k);
+          const v0 = vert(g, i, j, z, uv(i, j), gc), v1 = vert(g, i + 1, j, z, uv(i + 1, j), gc);
+          const v2 = vert(g, i + 1, j + 1, z, uv(i + 1, j + 1), gc), v3 = vert(g, i, j + 1, z, uv(i, j + 1), gc);
           quad(g, v0, v1, v2, v3, z < 0);
+          // a sharp step where this cell's group meets its right or upper neighbour's (deck edges,
+          // house fronts, the funnel's sides): a face from one group's surface to the other's
+          if (groups) {
+            const steps = bucket(`${name}_STEPS`, edgesMat);
+            const stepUv = uvAt(lead, i + 0.5, yOf(j + 0.5));
+            for (const [ni, nj, ea, eb] of [
+              [i + 1, j, [i + 1, j], [i + 1, j + 1]],
+              [i, j + 1, [i, j + 1], [i + 1, j + 1]],
+            ] as [number, number, [number, number], [number, number]][]) {
+              if (ni >= cols || nj >= rows) continue;
+              const kn = nj * cols + ni;
+              if (!occA[kn]) continue;
+              const gn = groupOf(z, kn);
+              if (gn === gc) continue;
+              const a = vertAt(steps, ea[0], ea[1], cornerHb(z, ea[0], ea[1], gc) * z, stepUv);
+              const b = vertAt(steps, eb[0], eb[1], cornerHb(z, eb[0], eb[1], gc) * z, stepUv);
+              const c = vertAt(steps, eb[0], eb[1], cornerHb(z, eb[0], eb[1], gn) * z, stepUv);
+              const d = vertAt(steps, ea[0], ea[1], cornerHb(z, ea[0], ea[1], gn) * z, stepUv);
+              quad(steps, a, b, c, d, z < 0);
+            }
+          }
         }
         // walls where a neighbour is empty: from the starboard skin to the port skin
         const wall = bucket(`${name}_EDGES`, textured ? edgesMat : underwaterMat);
@@ -504,7 +564,8 @@ export function buildDepthRelief(input: DepthReliefInput): DepthRelief {
         // walls take the colour of the cell they close (the silhouette edge itself is sky or water)
         const cellUv = uvAt(lead, i + 0.5, yOf(j + 0.5));
         for (const [ia, ja, ib, jb, f] of edges) {
-          const a = vert(wall, ia, ja, 1, cellUv), b = vert(wall, ib, jb, 1, cellUv), c = vert(wall, ib, jb, -1, cellUv), d = vert(wall, ia, ja, -1, cellUv);
+          const a = vert(wall, ia, ja, 1, cellUv, groupOf(1, k)), b = vert(wall, ib, jb, 1, cellUv, groupOf(1, k));
+          const c = vert(wall, ib, jb, -1, cellUv, groupOf(-1, k)), d = vert(wall, ia, ja, -1, cellUv, groupOf(-1, k));
           quad(wall, a, b, c, d, f);
         }
       }
@@ -530,7 +591,7 @@ export function buildDepthRelief(input: DepthReliefInput): DepthRelief {
     };
     for (const [partName, b] of buckets) parts.push(toPart(b.geo, partName, b.material));
   };
-  buildSolid('DEPTH_SHIP', nx, ny, occ, hbBySide, (j) => j * cy, true, [255, 255, 255]);
+  buildSolid('DEPTH_SHIP', nx, ny, occ, hbBySide, (j) => j * cy, true, [255, 255, 255], groupBySide);
   buildSolid('DEPTH_UNDERWATER', nx, nu, occU, hbU, (u) => -u * (T / nu), false, [122, 42, 36]);
 
   const triangleCount = parts.reduce((n, p) => n + p.indices.length / 3, 0);
@@ -539,8 +600,15 @@ export function buildDepthRelief(input: DepthReliefInput): DepthRelief {
   const sideName = (z: number) => (z > 0 ? 'starboard' : 'port');
   const provenance: TwinPartProvenance[] = [
     { part: 'hull', source: 'official-record', detail: 'length, beam and draft' },
-    { part: 'hull', source: 'photo-measured', detail: `outline from the vessel mask (U²-Net-p, checked against the depth map); side shell and bow flare from the Depth Anything depth map (${lead.scaleFrom === 'hull-slope' ? 'scale from the hull’s slope along the ship' : 'scale from the centreline structures'})` },
-    { part: 'superstructure', source: 'photo-measured', detail: 'every deck, house, funnel and mast at its own distance inboard, read from the depth map' },
+    structured
+      ? { part: 'hull', source: 'photo-measured', detail: 'outline from the vessel mask (U²-Net-p, checked against the depth map)' }
+      : { part: 'hull', source: 'photo-measured', detail: `outline from the vessel mask (U²-Net-p, checked against the depth map); side shell and bow flare from the Depth Anything depth map (${lead.scaleFrom === 'hull-slope' ? 'scale from the hull’s slope along the ship' : 'scale from the centreline structures'})` },
+    ...(structured
+      ? [
+          { part: 'hull', source: 'naval-rule', detail: 'side shell: clean waterlines at the official beam (the depth map is too noisy for the shell itself)' } as TwinPartProvenance,
+          { part: 'superstructure', source: 'photo-measured', detail: `houses, bridge and funnel as ${structureLevels} flat-sided block level${structureLevels === 1 ? '' : 's'} at the distances inboard read from the depth map (${lead.scaleFrom === 'hull-slope' ? 'scale from the hull’s slope along the ship' : 'scale from the centreline structures'})${posts ? `; ${posts} mast${posts === 1 ? '' : 's'} or post${posts === 1 ? '' : 's'} as slim posts` : ''}` } as TwinPartProvenance,
+        ]
+      : [{ part: 'superstructure', source: 'photo-measured', detail: 'every deck, house, funnel and mast at its own distance inboard, read from the depth map' } as TwinPartProvenance]),
     { part: 'livery', source: 'photo-measured', detail: `${sideName(nearZ)} side: the photo itself` },
   ];
   if (farSideFromPhoto > 0) {
@@ -572,6 +640,8 @@ export function buildDepthRelief(input: DepthReliefInput): DepthRelief {
       photosUsed: used.length,
       sidesPhotographed,
       farSideFromPhoto,
+      structureLevels,
+      posts,
     },
   };
 }
