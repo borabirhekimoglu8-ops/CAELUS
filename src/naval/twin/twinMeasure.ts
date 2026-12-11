@@ -11,7 +11,7 @@
  * Frame: x = metres along the length (stern −LOA/2 … bow +LOA/2), y = metres above the waterline.
  */
 import type { RawRgbaImage } from '../silhouetteExtractor';
-import { prepareProfile, type PreparedProfile } from '../inapp3d/profileReconstruction';
+import { isCatamaranType, prepareProfile, type PreparedProfile } from '../inapp3d/profileReconstruction';
 
 export type Rgb = [number, number, number];
 
@@ -70,6 +70,8 @@ export interface TwinMeasurements {
   beam: number;
   draft: number;
   bowSide: 'left' | 'right';
+  /** Catamaran / high-speed craft per the official ship type: two demi-hulls under a wet-deck. */
+  catamaran: boolean;
   metersPerPixel: number;
   /** Main deck at the side, measured at the forecastle (m above WL). */
   deckHeight: number;
@@ -266,8 +268,11 @@ function measureWindows(f: Frame, regions: { rect: TwinRect; color: Rgb }[]): Tw
         const k = py * plane.width + px;
         if (!bin[k]) continue;
         n++;
-        const l = lum(plane.rgba[k * 4], plane.rgba[k * 4 + 1], plane.rgba[k * 4 + 2]);
-        if (l < refL * 0.68) { d++; dark[(py - py0) * W + (px - px0)] = 1; }
+        const R = plane.rgba[k * 4], G = plane.rgba[k * 4 + 1], Bc = plane.rgba[k * 4 + 2];
+        const l = lum(R, G, Bc);
+        // glass reads dark and nearly neutral; livery lettering and stripes are saturated paint
+        const chroma = Math.max(R, G, Bc) - Math.min(R, G, Bc);
+        if (l < refL * 0.68 && chroma < 70) { d++; dark[(py - py0) * W + (px - px0)] = 1; }
       }
       rowFrac.push(n ? d / n : 0);
     }
@@ -444,7 +449,8 @@ function measureOnce(input: TwinMeasureInput, heightScale: number): TwinMeasurem
   const L = Math.max(5, input.loaMeters);
   const B = Math.max(1, input.beamMeters);
   const T = Math.max(0.3, input.draftMeters);
-  const prof0 = prepareProfile(input.image, input.mask, input.bowSide ?? 'auto', 'right', L);
+  const catamaran = isCatamaranType(input.vesselType);
+  const prof0 = prepareProfile(input.image, input.mask, input.bowSide ?? 'auto', 'right', L, { catamaran });
   const prof = heightScale === 1 ? prof0 : { ...prof0, mppY: prof0.mppY * heightScale };
   const f = frameOf(prof, L);
   const { plane, bin, xMin, xMax, yWL, yTop, mppX, mppY } = prof;
@@ -868,7 +874,7 @@ function measureOnce(input: TwinMeasureInput, heightScale: number): TwinMeasurem
   let sampleFar: ((r: TwinRect, ex?: boolean) => Rgb | null) | null = null;
   if (input.otherSide) {
     try {
-      const prof2 = prepareProfile(input.otherSide.image, input.otherSide.mask, 'auto', 'right', L);
+      const prof2 = prepareProfile(input.otherSide.image, input.otherSide.mask, 'auto', 'right', L, { catamaran });
       const f2 = frameOf(prof2, L);
       const raw2 = rectSampler(f2);
       const paint2 = paintMapper(prof2.plane, prof2.bin);
@@ -890,6 +896,7 @@ function measureOnce(input: TwinMeasureInput, heightScale: number): TwinMeasurem
     beam: B,
     draft: T,
     bowSide: prof.bowSide,
+    catamaran,
     metersPerPixel: mppX,
     deckHeight,
     topHeight,

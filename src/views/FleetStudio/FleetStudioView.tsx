@@ -490,7 +490,8 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
           draftMeters: effDraft,
           bowSide: overrideSpec?.bowSide ?? 'auto',
           otherSideFile: overrideSpec?.otherSideFile !== undefined ? overrideSpec.otherSideFile : otherSideFile,
-          vesselType: officialIdentity?.shipClass ?? effArch,
+          // both the official ship class and the chosen hull type: either can say catamaran or container ship
+          vesselType: [officialIdentity?.shipClass, effArch].filter(Boolean).join(' / '),
           engine: overrideSpec?.engine ?? modelEngine,
         });
         if (neural.ok) {
