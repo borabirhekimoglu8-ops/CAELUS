@@ -72,7 +72,7 @@ export async function modelUploadedPhoto(params: {
       photo: params.file,
       dims,
       vesselType: params.vesselType ?? null,
-      flipBow: params.bowSide === 'left',
+      bowSide: params.bowSide ?? 'auto',
       ...(params.onProgress ? { onProgress: params.onProgress } : {}),
     });
     if (gen.ok) {
