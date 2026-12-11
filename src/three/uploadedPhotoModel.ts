@@ -60,7 +60,7 @@ export async function modelUploadedPhoto(params: {
       vesselType: params.vesselType ?? null,
     });
     if (!res.ok) return res;
-    await saveImoVesselGlbToVault(params.imo, res.glbBytes).catch(() => undefined);
+    if (/^\d{7}$/.test(params.imo)) await saveImoVesselGlbToVault(params.imo, res.glbBytes).catch(() => undefined);
     return { ...res, kind: 'twin', stats: res.stats };
   }
   const res = await buildVesselGlbFromPhoto({
@@ -72,6 +72,6 @@ export async function modelUploadedPhoto(params: {
     otherSidePhoto: params.otherSideFile ?? null,
   });
   if (!res.ok) return res;
-  await saveImoVesselGlbToVault(params.imo, res.glbBytes).catch(() => undefined);
+  if (/^\d{7}$/.test(params.imo)) await saveImoVesselGlbToVault(params.imo, res.glbBytes).catch(() => undefined);
   return { ...res, kind: 'photo', stats: res.stats as unknown as { bowSide: 'left' | 'right' } & Record<string, unknown>, provenance: [] };
 }

@@ -64,6 +64,20 @@ export interface RegistryShipSelection {
   otherSidePhoto: Blob | null;
 }
 
+const SIDE_VIEWS: readonly ShipPhotoView[] = ['starboard', 'port'];
+
+/**
+ * Whether a photo just uploaded should become the ship's main photo, the one its 3D model is built
+ * from: a side photo becomes main when the ship has no main side photo yet, or when it is a newer
+ * photo of the same side. A photo of the other side stays the "other side" of the model.
+ */
+export function shouldBecomeMainPhoto(photos: readonly ApiShipPhoto[], newPhotoId: string): boolean {
+  const fresh = photos.find((p) => p.id === newPhotoId);
+  if (!fresh || fresh.is_primary || !SIDE_VIEWS.includes(fresh.view)) return false;
+  const main = photos.find((p) => p.is_primary);
+  return !main || !SIDE_VIEWS.includes(main.view) || main.view === fresh.view;
+}
+
 /** A company ship with its primary photo and, when there is one, the photo of its other side. */
 export async function loadRegistryShipSelection(companyId: string, ship: ApiShip): Promise<RegistryShipSelection> {
   let primary: Blob | null = null;
@@ -273,7 +287,20 @@ function ShipForm({
   );
 }
 
-function PhotoManager({ companyId, ship, canEdit, onChanged }: { companyId: string; ship: ApiShip; canEdit: boolean; onChanged: () => void }) {
+function PhotoManager({
+  companyId,
+  ship,
+  canEdit,
+  onChanged,
+  onMainPhotoChanged,
+}: {
+  companyId: string;
+  ship: ApiShip;
+  canEdit: boolean;
+  onChanged: () => void;
+  /** The photo the ship's model is built from changed: rebuild the model from it. */
+  onMainPhotoChanged: () => void;
+}) {
   const { locale } = useI18n();
   const t = locale.startsWith('tr') ? L.tr : L.en;
   const copy = useCompanyCopy();
@@ -322,7 +349,13 @@ function PhotoManager({ companyId, ship, canEdit, onChanged }: { companyId: stri
             {canEdit && (
               <div style={{ display: 'flex', gap: '4px' }}>
                 {!p.is_primary && (
-                  <button type="button" className="caelus-btn-ghost" disabled={busy} onClick={() => void act(() => companyApi.updatePhoto(companyId, ship.id, p.id, { is_primary: true }))} style={{ ...btn, padding: '3px 6px' }}>
+                  <button type="button" className="caelus-btn-ghost" disabled={busy} onClick={() =>
+                      void act(async () => {
+                        const r = await companyApi.updatePhoto(companyId, ship.id, p.id, { is_primary: true });
+                        onMainPhotoChanged();
+                        return r;
+                      })
+                    } style={{ ...btn, padding: '3px 6px' }}>
                     <Star size={10} /> {t.makePrimary}
                   </button>
                 )}
@@ -357,8 +390,20 @@ function PhotoManager({ companyId, ship, canEdit, onChanged }: { companyId: stri
                 e.target.value = '';
                 void act(async () => {
                   let last: { photos: ApiShipPhoto[] } = { photos };
-                  for (const f of files) last = await companyApi.uploadPhoto(companyId, ship.id, f, view, caption);
+                  let sidePhotoId: string | null = null;
+                  for (const f of files) {
+                    const up = await companyApi.uploadPhoto(companyId, ship.id, f, view, caption);
+                    last = up;
+                    if (SIDE_VIEWS.includes(view)) sidePhotoId = up.photo_id;
+                  }
                   setCaption('');
+                  if (sidePhotoId) {
+                    if (shouldBecomeMainPhoto(last.photos, sidePhotoId)) {
+                      last = await companyApi.updatePhoto(companyId, ship.id, sidePhotoId, { is_primary: true });
+                    }
+                    // a new side photo is modelled straight away, in the studio
+                    onMainPhotoChanged();
+                  }
                   return last;
                 });
               }}
@@ -489,7 +534,7 @@ export const FleetRegistry: React.FC<{
               )}
             </div>
           </div>
-          {expanded === s.id && <PhotoManager companyId={companyId} ship={s} canEdit={canEdit} onChanged={() => void reload()} />}
+          {expanded === s.id && <PhotoManager companyId={companyId} ship={s} canEdit={canEdit} onChanged={() => void reload()} onMainPhotoChanged={() => void open(s)} />}
         </div>
       ))}
       {error && <div role="alert" style={{ fontSize: '11px', color: '#F87171' }}>{error}</div>}

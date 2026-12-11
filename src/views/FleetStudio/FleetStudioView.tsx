@@ -45,7 +45,7 @@ import { getPortByUnlocode } from '../../data/portsRegistry';
 import { useI18n, localizeImoStageLabel, type CaelusLocale } from '../../i18n';
 import { CompanyWorkspace, type ActiveCompanyContext } from './CompanyWorkspace';
 import { FleetRegistry, loadRegistryShipSelection, type RegistryShipSelection } from './FleetRegistry';
-import { companyApi } from '../../data/companyApi';
+import { CompanyApiError, companyApi } from '../../data/companyApi';
 import { roleAtLeast } from '../../domain/company/shipFields';
 import { StageCard, StagePlan, type StageStatus } from './StageCard';
 import { VesselPassport } from './VesselPassport';
@@ -247,7 +247,13 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
     : null;
   const canEditFleet = companyCtx ? roleAtLeast(companyCtx.role, 'fleet_manager') : false;
   const vaultRoster = useStudioFleetRoster(vault.vessels, companyCtx?.company.id ?? vault.activeCompanyId);
-  const companyRoster = useCompanyFleetShips(companyCtx?.company.id ?? null, activeCompany?.brandColorHex ?? '#38BDF8', registryShip);
+  // bumped when a photo upload changes a company ship's main photo, so the fleet strip shows it
+  const [fleetPhotoRev, setFleetPhotoRev] = useState(0);
+  const companyRoster = useCompanyFleetShips(
+    companyCtx?.company.id ?? null,
+    activeCompany?.brandColorHex ?? '#38BDF8',
+    useMemo(() => ({ registryShip, fleetPhotoRev }), [registryShip, fleetPhotoRev])
+  );
   const fleetRoster = mergeStudioFleet(companyRoster, vaultRoster);
 
   const handleActiveCompanyChange = (ctx: ActiveCompanyContext | null) => {
@@ -475,15 +481,16 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         }
       );
       let finalResult = result;
-      if (targetPhoto && imoNum >= 1_000_000 && validateImoNumber(String(imoNum))) {
+      if (targetPhoto) {
         // The user's own photo is turned into a 3D model inside the app (vessel segmentation, a
         // silhouette-true hull at the official dimensions, the photo wrapped on it). The parametric
         // hull above only supplies the safety gate and is replaced by the photo model.
         setForgeProgressPct(45);
         setForgeStatusMsg(stageCopy.modelling);
+        // The photo is modelled even before a valid IMO is entered; only a valid IMO keys the model vault.
         const neural = await modelUploadedPhoto({
           file: targetPhoto,
-          imo: String(imoNum),
+          imo: imoNum >= 1_000_000 && validateImoNumber(String(imoNum)) ? String(imoNum) : 'DRAFT',
           vesselName: effName,
           loaMeters: effLoa,
           beamMeters: effBeam,
@@ -619,9 +626,22 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
 
   const uploadToCompanyFleet = (file: File, view: 'starboard' | 'port') => {
     if (!companyCtx || !registryShip || !canEditFleet || registryShip.imo !== cleanImo) return;
-    void companyApi.uploadPhoto(companyCtx.company.id, registryShip.id, file, view).catch(() => {
-      // already uploaded (same bytes) or no permission: the local model still works
-    });
+    const cid = companyCtx.company.id;
+    const sid = registryShip.id;
+    void companyApi
+      .uploadPhoto(cid, sid, file, view)
+      .then((r) => r.photo_id)
+      // the same bytes were uploaded before: use that photo
+      .catch((e: unknown) => (e instanceof CompanyApiError && typeof e.body.photo_id === 'string' ? e.body.photo_id : null))
+      .then(async (photoId) => {
+        // The photo put on the studio's main photo step is the one the model is built from: it becomes
+        // the ship's main photo, so the fleet card and the next opening show and model it too.
+        if (photoId && view === 'starboard') await companyApi.updatePhoto(cid, sid, photoId, { is_primary: true });
+        setFleetPhotoRev((n) => n + 1);
+      })
+      .catch(() => {
+        // no permission: the local model still works
+      });
   };
 
   const handleOpenRegistryShip = async (sel: RegistryShipSelection) => {
