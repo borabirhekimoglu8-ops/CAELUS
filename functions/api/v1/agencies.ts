@@ -16,6 +16,9 @@ import { fetchJsonWithTimeout, resolvePortCoordinate, sha256Hex } from './_live_
  *  4. GLEIF LEI index: maritime legal entities of the port's country; those registered in the port's
  *     city are flagged `in_port_city`, the rest are country-wide.
  * Every item carries its source and, where the source gives a position, its distance to the port.
+ * Firms with only a registered address are geocoded (France: Base Adresse Nationale; UK: postcodes.io;
+ * elsewhere: Photon/OSM), accepted only at street or building level and within 30 km of the port;
+ * `geo_source` says how each position was obtained. Pass `geocode=0` to skip this step.
  * Unknown fields stay null; nothing is fabricated.
  */
 
@@ -113,6 +116,14 @@ export interface AgencyItem {
   in_port_area: boolean;
   /** What the source says the firm does, in its own terms (OSM tag, NAF/SIC code). */
   activity_label: string | null;
+  /** Position of the firm: from the source itself, or from geocoding its registered address. */
+  lat: number | null;
+  lon: number | null;
+  /** `source_position` (map object / register coordinates) or `address_geocoded`; null when unplaced. */
+  geo_source: 'source_position' | 'address_geocoded' | null;
+  /** For geocoded firms: the geocoder used and its match level (house, street...). */
+  geo_provider: string | null;
+  geo_precision: string | null;
 }
 
 function uuidFromHex(hex: string): string {
@@ -276,6 +287,106 @@ async function lookupPort(context: PagesContext, unlocode: string): Promise<Port
   }
 }
 
+function placed(lat: number | null, lon: number | null) {
+  const ok = lat != null && lon != null && Number.isFinite(lat) && Number.isFinite(lon);
+  return {
+    lat: ok ? lat : null,
+    lon: ok ? lon : null,
+    geo_source: ok ? ('source_position' as const) : null,
+    geo_provider: null,
+    geo_precision: null,
+  };
+}
+
+/** Radius around the port inside which a geocoded office counts as being at the port. */
+export const PORT_AREA_KM = 30;
+const MAX_GEOCODES = 20;
+/** Photon match levels precise enough to put a marker on the map (not a city or region centroid). */
+const PRECISE_PHOTON_TYPES = new Set(['house', 'street', 'building', 'other']);
+
+export interface GeocodeHit {
+  lat: number;
+  lon: number;
+  provider: string;
+  precision: string;
+}
+
+/**
+ * Geocodes one registered address with an open geocoder that suits the country:
+ * France — Base Adresse Nationale (api-adresse.data.gouv.fr, official); UK — postcodes.io (ONS
+ * postcode centroids); elsewhere — Photon (OpenStreetMap data). City-level matches are rejected:
+ * a firm is only placed when the address resolves to a street or building.
+ */
+export async function geocodeAddress(address: string, iso2: string, near: { lat: number; lon: number }): Promise<GeocodeHit | null> {
+  const q = address.trim();
+  if (q.length < 6) return null;
+  if (iso2 === 'FR') {
+    const u = `https://api-adresse.data.gouv.fr/search/?q=${encodeURIComponent(q)}&limit=1&lat=${near.lat}&lon=${near.lon}`;
+    const r = await fetchJsonWithTimeout<{ features?: Array<{ geometry?: { coordinates?: number[] }; properties?: { score?: number; type?: string } }> }>(u, 6000, {}, 2592000);
+    const f = r?.features?.[0];
+    const c = f?.geometry?.coordinates;
+    const type = f?.properties?.type ?? '';
+    if (!c || c.length < 2 || (f?.properties?.score ?? 0) < 0.5 || !['housenumber', 'street'].includes(type)) return null;
+    return { lat: c[1], lon: c[0], provider: 'BAN api-adresse.data.gouv.fr', precision: type };
+  }
+  if (iso2 === 'GB') {
+    const pc = q.toUpperCase().match(/\b([A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2})\b/)?.[1];
+    if (!pc) return null;
+    const r = await fetchJsonWithTimeout<{ result?: { latitude?: number; longitude?: number } }>(
+      `https://api.postcodes.io/postcodes/${encodeURIComponent(pc.replace(/\s+/g, ''))}`,
+      6000,
+      {},
+      2592000
+    );
+    if (typeof r?.result?.latitude !== 'number' || typeof r?.result?.longitude !== 'number') return null;
+    return { lat: r.result.latitude, lon: r.result.longitude, provider: 'postcodes.io', precision: 'postcode' };
+  }
+  const u = `https://photon.komoot.io/api/?q=${encodeURIComponent(q)}&limit=1&lat=${near.lat}&lon=${near.lon}`;
+  const r = await fetchJsonWithTimeout<{ features?: Array<{ geometry?: { coordinates?: number[] }; properties?: { type?: string; countrycode?: string } }> }>(u, 6000, {}, 2592000);
+  const f = r?.features?.[0];
+  const c = f?.geometry?.coordinates;
+  const type = f?.properties?.type ?? '';
+  if (!c || c.length < 2 || !PRECISE_PHOTON_TYPES.has(type)) return null;
+  if (f?.properties?.countrycode && f.properties.countrycode.toUpperCase() !== iso2) return null;
+  return { lat: c[1], lon: c[0], provider: 'Photon (OpenStreetMap)', precision: type };
+}
+
+/**
+ * Places firms that have a registered address but no position. A firm geocoded within
+ * PORT_AREA_KM of the port is at the port; one geocoded further away keeps no marker near the port.
+ */
+async function geocodeUnplaced(items: AgencyItem[], port: { lat: number; lon: number }, iso2: string): Promise<void> {
+  const todo = items
+    .filter((i) => i.lat == null && i.physical_address)
+    .sort((a, b) => Number(b.in_port_area) - Number(a.in_port_area))
+    .slice(0, MAX_GEOCODES);
+  const run = async (it: AgencyItem) => {
+    try {
+      const hit = await geocodeAddress(it.physical_address as string, it.iso_country_code || iso2, port);
+      if (!hit) return;
+      const d = haversineKm(port.lat, port.lon, hit.lat, hit.lon);
+      if (d > PORT_AREA_KM) {
+        // Registered elsewhere: keep it country-wide, unplaced near this port.
+        if (it.in_port_area && it.registry_sources.includes('GLEIF_LEI_API_V1')) it.in_port_area = false;
+        return;
+      }
+      it.lat = hit.lat;
+      it.lon = hit.lon;
+      it.geo_source = 'address_geocoded';
+      it.geo_provider = hit.provider;
+      it.geo_precision = hit.precision;
+      it.distance_km = d;
+      it.in_port_area = true;
+    } catch {
+      /* geocoder unreachable: firm stays unplaced */
+    }
+  };
+  for (let i = 0; i < todo.length; i += 5) {
+    // eslint-disable-next-line no-await-in-loop -- small batches keep the open geocoders' fair-use limits
+    await Promise.all(todo.slice(i, i + 5).map(run));
+  }
+}
+
 function osmActivity(tags: Record<string, string>): string {
   if (tags.office === 'shipping_agent' || tags.shipping_agent) return 'office=shipping_agent';
   if (tags.shop === 'ship_chandler') return 'shop=ship_chandler';
@@ -369,6 +480,11 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
       distance_km: coords && lat != null && lon != null ? haversineKm(coords.lat, coords.lon, lat, lon) : null,
       in_port_area: true,
       activity_label: osmActivity(tags),
+      lat: lat ?? null,
+      lon: lon ?? null,
+      geo_source: lat != null && lon != null ? 'source_position' : null,
+      geo_provider: null,
+      geo_precision: null,
     });
   }
 
@@ -406,6 +522,7 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
       distance_km: coords && lat != null && lon != null && Number.isFinite(lat) && Number.isFinite(lon) ? haversineKm(coords.lat, coords.lon, lat, lon) : null,
       in_port_area: true,
       activity_label: 'NAF 52.22Z',
+      ...placed(lat, lon),
     });
   }
 
@@ -441,6 +558,7 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
       distance_km: null,
       in_port_area: true,
       activity_label: 'SIC 52220',
+      ...placed(null, null),
     });
   }
 
@@ -489,8 +607,13 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
         distance_km: null,
         in_port_area: inCity,
         activity_label: null,
+        ...placed(null, null),
       });
     }
+  }
+
+  if (coords && url.searchParams.get('geocode') !== '0') {
+    await geocodeUnplaced(items, coords, iso2);
   }
 
   // Port-area firms first, nearest first; then country-wide registrations by name.
@@ -512,6 +635,7 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
     next_cursor: offset + limit < filtered.length ? String(offset + limit) : null,
     count: filtered.length,
     in_port_area_count: filtered.filter((i) => i.in_port_area).length,
+    placed_count: filtered.filter((i) => i.lat != null).length,
     total: filtered.length,
     limit,
     offset,
