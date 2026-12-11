@@ -150,7 +150,7 @@ describe('digital twin engine', () => {
 
   it('writes a multi-part GLB at the official dimensions with real colours and a turnable radar', async () => {
     const { image, mask } = drawShip();
-    const out = buildDigitalTwinGlbFromMask({ image, mask, dims: DIMS, vesselName: 'TEST TWIN', imo: '1234567', segmentation: 'u2netp' });
+    const out = await buildDigitalTwinGlbFromMask({ image, mask, dims: DIMS, vesselName: 'TEST TWIN', imo: '1234567', segmentation: 'u2netp' });
     expect(out.bowSide).toBe('right');
     const doc = await new WebIO().readBinary(out.glbBytes);
     const root = doc.getRoot();
@@ -200,7 +200,7 @@ describe('digital twin engine', () => {
     expect(caelus?.engine).toBe(DIGITAL_TWIN_ENGINE);
   });
 
-  it('rescales heights when the window decks stand further apart than any real deck pitch', () => {
+  it('rescales heights when the window decks stand further apart than any real deck pitch', async () => {
     // four window decks 16 px apart: 4.3 m at the length scale, so the photo was taken at an angle
     const rows = [190, 206, 222, 238];
     const plain = measureVesselFromPhoto({ ...drawShip(false, rows), ...DIMS });
@@ -213,7 +213,7 @@ describe('digital twin engine', () => {
     expect(plain.deckHeight).toBeCloseTo(44 * MPP * hc.factor, 0);
     expect(plain.topHeight).toBeCloseTo(164 * MPP * hc.factor, 0);
     expect(plain.metersPerPixel).toBeCloseTo(MPP, 3);
-    const { twin } = buildDigitalTwinGlbFromMask({ ...drawShip(false, rows), dims: DIMS, vesselName: 'x', imo: '1234567', segmentation: 'u2netp' });
+    const { twin } = await buildDigitalTwinGlbFromMask({ ...drawShip(false, rows), dims: DIMS, vesselName: 'x', imo: '1234567', segmentation: 'u2netp' });
     expect(twin.provenance.some((p) => p.part === 'heights' && p.source === 'naval-rule')).toBe(true);
   });
 
@@ -244,7 +244,7 @@ describe('digital twin engine', () => {
     // the navy lettering on the hull side is paint, not glass
     for (const w of m.sides.near.windows) expect(w.y0).toBeGreaterThan(m.deckHeight - 0.5);
 
-    const out = buildDigitalTwinGlbFromMask({ ...cat, dims, vesselName: 'CAT', imo: '1234567', segmentation: 'u2netp', vesselType: 'catamaran_hsc' });
+    const out = await buildDigitalTwinGlbFromMask({ ...cat, dims, vesselName: 'CAT', imo: '1234567', segmentation: 'u2netp', vesselType: 'catamaran_hsc' });
     const hullDetail = out.twin.provenance.filter((p) => p.part === 'hull' && p.source === 'naval-rule').map((p) => p.detail).join(' ');
     expect(hullDetail).toMatch(/catamaran: two demi-hulls/);
     const wet = Number(/wet-deck ([\d.]+) m/.exec(hullDetail)![1]);
@@ -274,9 +274,40 @@ describe('digital twin engine', () => {
     expect(mono.catamaran).toBe(false);
   });
 
-  it('labels every part with where it came from', () => {
+  it('wears the photo itself on the photographed side, with glass and guard rails', async () => {
+    for (const [mirror, sign] of [[false, 1], [true, -1]] as const) {
+      const out = await buildDigitalTwinGlbFromMask({ ...drawShip(mirror), dims: DIMS, vesselName: 'x', imo: '1234567', segmentation: 'u2netp' });
+      expect(out.twin.stats.liverySides).toBe(1);
+      expect(out.twin.provenance.some((p) => p.part === 'livery' && p.source === 'photo-measured')).toBe(true);
+      expect(out.twin.provenance.some((p) => p.part === 'railings' && p.source === 'naval-rule')).toBe(true);
+      const doc = await new WebIO().readBinary(out.glbBytes);
+      const root = doc.getRoot();
+      expect(root.listTextures().length).toBe(1);
+      const livery = root.listNodes().filter((n) => /^TWIN_(HULL|SUPERSTRUCTURE)_LIVERY/.test(n.getName()));
+      expect(livery.length).toBeGreaterThan(0);
+      let tris = 0;
+      for (const n of livery) {
+        const prim = n.getMesh()!.listPrimitives()[0];
+        expect(prim.getMaterial()!.getBaseColorTexture()).toBeTruthy();
+        const uv = prim.getAttribute('TEXCOORD_0')!.getArray()!;
+        for (const v of uv) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual(1); }
+        const nrm = prim.getAttribute('NORMAL')!.getArray()!;
+        // every livery face looks out of the side the camera stood on (+Z bow-right, −Z bow-left)
+        for (let i = 2; i < nrm.length; i += 3) expect(nrm[i] * sign).toBeGreaterThan(0);
+        tris += prim.getAttribute('POSITION')!.getCount() / 3;
+      }
+      expect(tris).toBeGreaterThan(20);
+      const rail = root.listNodes().find((n) => n.getName() === 'TWIN_RAILINGS');
+      expect(rail?.getMesh()).toBeTruthy();
+      const glass = root.listMaterials().find((m) => m.getName() === 'twin-glass')!;
+      expect(glass.getMetallicFactor()).toBeGreaterThan(0.8);
+      expect(glass.getRoughnessFactor()).toBeLessThan(0.1);
+    }
+  });
+
+  it('labels every part with where it came from', async () => {
     const { image, mask } = drawShip();
-    const { twin } = buildDigitalTwinGlbFromMask({ image, mask, dims: DIMS, vesselName: 'x', imo: '1234567', segmentation: 'u2netp' });
+    const { twin } = await buildDigitalTwinGlbFromMask({ image, mask, dims: DIMS, vesselName: 'x', imo: '1234567', segmentation: 'u2netp' });
     const sources = new Set(twin.provenance.map((p) => p.source));
     expect(sources.has('official-record')).toBe(true);
     expect(sources.has('photo-measured')).toBe(true);
