@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { TelemetryNumber } from './motion/TelemetryNumber';
 import { homeLiveCopy, useHomeLive } from './home/homeLive';
-import { formatAgeSeconds } from '../services/marketIntel';
+import { formatAgeSeconds, straitDisplayName } from '../services/marketIntel';
 import { haversineNm } from '../domain/math/geo';
 import {
   useI18n,
@@ -621,8 +621,8 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
     if (!straitsPayload) return { tag: liveCopy.straitsKickerWait, sub: liveCopy.straitsWaiting };
     const rows = straitsPayload.straits.map((st) =>
       st.coverage === 'strait'
-        ? liveCopy.straitsRow(st.name, st.in_transit, st.queue_total)
-        : `${st.name}: ${liveCopy.straitsNoCoverage}`
+        ? liveCopy.straitsRow(straitDisplayName(st, locale), st.in_transit, st.queue_total)
+        : `${straitDisplayName(st, locale)}: ${liveCopy.straitsNoCoverage}`
     );
     const newest = Math.min(...straitsPayload.straits.map((st) => st.newest_report_age_s ?? Number.POSITIVE_INFINITY));
     const age = Number.isFinite(newest)
@@ -638,7 +638,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
     if (!gazettePayload) {
       return { tag: liveCopy.marketKickerWait, title: liveCopy.marketTitleFallback, sub: liveCopy.marketWaiting };
     }
-    const lead = gazettePayload.items[0];
+    const lead = (isTr ? gazettePayload.items[0] : gazettePayload.items.find((it) => it.lang === 'en')) ?? gazettePayload.items[0];
     return {
       tag: live.gazette?.fromCache ? liveCopy.marketKickerCached : liveCopy.marketKickerLive,
       title: lead ? lead.title : liveCopy.marketTitleFallback,
@@ -1248,7 +1248,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                           <span className="caelus-telemetry-num">
                             {`${liveCopy.routeStraitsLive}: ${straitsPayload.straits
                               .filter((st) => st.coverage === 'strait')
-                              .map((st) => liveCopy.straitsRow(st.name, st.in_transit, st.queue_total))
+                              .map((st) => liveCopy.straitsRow(straitDisplayName(st, locale), st.in_transit, st.queue_total))
                               .join(' | ')}`}
                           </span>
                         ) : null}

@@ -399,3 +399,15 @@ export function createBulletinPlayer(
     },
   };
 }
+
+/** Boğaz adı arayüz diliyle gösterilir; kaynak veri Türkçe adı taşır. */
+export function straitDisplayName(s: { id: string; name: string }, locale: string): string {
+  if (locale === 'tr') return s.name;
+  if (s.id === 'istanbul') return 'Bosphorus';
+  if (s.id === 'canakkale') return 'Dardanelles';
+  return s.name;
+}
+
+export function straitTreatyLabel(s: { treaty: string }, locale: string): string {
+  return locale === 'tr' ? s.treaty : s.treaty.replace('Montrö Boğazlar Sözleşmesi', 'Montreux Convention').replace('KEGM Boğaz VTS', 'KEGM strait VTS');
+}

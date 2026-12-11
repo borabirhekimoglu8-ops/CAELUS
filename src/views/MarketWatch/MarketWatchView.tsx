@@ -6,6 +6,7 @@ import {
   createBulletinPlayer,
   formatAge,
   loadGazette,
+  straitDisplayName,
   peekGazette,
   peekStraitWatch,
   loadStraitWatch,
@@ -225,7 +226,7 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
               <span className="mw-strip-label">{c.straitsHeading}</span>
               {strait.map((s) => (
                 <span key={s.id} className="mw-quote">
-                  <b>{s.name.replace(' Boğazı', '')}</b>
+                  <b>{locale === 'tr' ? s.name.replace(' Boğazı', '') : straitDisplayName(s, locale)}</b>
                   {s.coverage === 'none' || s.coverage === 'region_only' ? (
                     <span className="mw-muted">{c.straitsNoCoverage}</span>
                   ) : (
@@ -431,7 +432,7 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
             {payload.sources.map((s) => (
               <li key={s.id} className={s.ok ? 'is-ok' : 'is-fail'} title={s.error ?? ''}>
                 <i />
-                <span>{s.name}</span>
+                <span>{straitDisplayName(s, locale)}</span>
                 <em>{s.ok ? `${s.count} · ${s.ms} ms` : c.sourceFail}</em>
               </li>
             ))}

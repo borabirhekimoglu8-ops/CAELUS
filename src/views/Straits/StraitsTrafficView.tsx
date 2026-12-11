@@ -5,6 +5,8 @@ import { WorldMonitorTab } from '../../components/WorldMonitorTab';
 import {
   formatAgeSeconds,
   loadStraitWatch,
+  straitDisplayName,
+  straitTreatyLabel,
   peekStraitWatch,
   type LoadResult,
   type StraitVesselRole,
@@ -155,7 +157,7 @@ export const StraitsTrafficView: React.FC = () => {
             data-testid={`straits-chip-${s.id}`}
           >
             <i className={`st-risk st-risk-${s.risk_level}`} />
-            <span className="st-chip-name">{s.name}</span>
+            <span className="st-chip-name">{straitDisplayName(s, locale)}</span>
             <span className="st-chip-stats">
               {s.coverage === 'strait' ? `${s.in_transit} ${c.inTransit.toLowerCase()} · ${s.queue_total} ${c.atAnchor.split(' ')[0].toLowerCase()}` : c.coverageNote}
             </span>
@@ -247,7 +249,7 @@ export const StraitsTrafficView: React.FC = () => {
               <div><dt>{c.avgSpeed}</dt><dd>{strait.avg_transit_sog_knots === null ? '—' : `${strait.avg_transit_sog_knots} ${c.units.kn}`}</dd></div>
               <div><dt>{c.largest}</dt><dd>{strait.largest_loa_m === null ? '—' : `${strait.largest_loa_m} ${c.units.m}`}</dd></div>
               <div><dt>{c.deepest}</dt><dd>{strait.deepest_draught_m === null ? '—' : `${strait.deepest_draught_m} ${c.units.m}`}</dd></div>
-              <div><dt>{c.treaty}</dt><dd>{strait.treaty}</dd></div>
+              <div><dt>{c.treaty}</dt><dd>{straitTreatyLabel(strait, locale)}</dd></div>
               <div><dt>{c.dataAge}</dt><dd>{formatAgeSeconds(strait.newest_report_age_s, ageUnits)}</dd></div>
             </dl>
           </section>
