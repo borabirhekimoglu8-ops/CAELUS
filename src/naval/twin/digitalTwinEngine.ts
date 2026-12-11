@@ -11,7 +11,13 @@
 import type { RawRgbaImage } from '../silhouetteExtractor';
 import { getNavalSegmentationProvider } from '../silhouetteExtractor';
 import { segmentVesselInBrowser } from '../inapp3d/u2netSegmenter';
-import { decodePhotoToRgba, type VesselDimensions } from '../inapp3d/photoTo3dEngine';
+import {
+  decodePhotoToRgba,
+  encodeTextureWithCanvas,
+  type TextureEncoder,
+  type VesselDimensions,
+} from '../inapp3d/photoTo3dEngine';
+import { encodeRgbPngStored } from '../inapp3d/glbWriter';
 import { measureVesselFromPhoto } from './twinMeasure';
 import { buildTwinGeometry, type BuiltTwin, type TwinPartProvenance } from './twinBuilder';
 import { writeMultiPartGlb } from './multiPartGlbWriter';
@@ -31,7 +37,7 @@ export type DigitalTwinResult =
   | { ok: false; reason: string };
 
 /** Pure: pixels + masks + official dimensions → digital twin GLB (used by the browser path and tests). */
-export function buildDigitalTwinGlbFromMask(params: {
+export async function buildDigitalTwinGlbFromMask(params: {
   image: RawRgbaImage;
   mask: Float32Array;
   dims: VesselDimensions;
@@ -41,7 +47,9 @@ export function buildDigitalTwinGlbFromMask(params: {
   otherSide?: { image: RawRgbaImage; mask: Float32Array };
   segmentation: 'u2netp' | 'heuristic';
   vesselType?: string | null;
-}): { glbBytes: Uint8Array<ArrayBuffer>; twin: BuiltTwin; bowSide: 'left' | 'right' } {
+  /** Encodes the livery photo textures (default: stored PNG, so it works without a canvas). */
+  encodeTexture?: TextureEncoder;
+}): Promise<{ glbBytes: Uint8Array<ArrayBuffer>; twin: BuiltTwin; bowSide: 'left' | 'right' }> {
   const m = measureVesselFromPhoto({
     image: params.image,
     mask: params.mask,
@@ -53,10 +61,14 @@ export function buildDigitalTwinGlbFromMask(params: {
     vesselType: params.vesselType,
   });
   const twin = buildTwinGeometry(m);
+  const encode: TextureEncoder =
+    params.encodeTexture ?? (async (img) => ({ bytes: encodeRgbPngStored(img), mimeType: 'image/png' }));
+  const images = await Promise.all(twin.images.map((img) => encode(img)));
   const glbBytes = writeMultiPartGlb({
     name: params.vesselName || `IMO ${params.imo}`,
     parts: twin.parts,
     materials: twin.materials,
+    images,
     extras: {
       caelus: {
         engine: DIGITAL_TWIN_ENGINE,
@@ -104,7 +116,7 @@ export async function buildDigitalTwinGlbFromPhoto(params: {
       const img2 = await decodePhotoToRgba(params.otherSidePhoto);
       if (img2) otherSide = { image: img2, mask: (await segment(img2)).mask };
     }
-    const { glbBytes, twin, bowSide } = buildDigitalTwinGlbFromMask({
+    const { glbBytes, twin, bowSide } = await buildDigitalTwinGlbFromMask({
       image,
       mask: seg.mask,
       dims: params.dims,
@@ -114,6 +126,7 @@ export async function buildDigitalTwinGlbFromPhoto(params: {
       otherSide,
       segmentation: seg.kind,
       vesselType: params.vesselType,
+      encodeTexture: encodeTextureWithCanvas,
     });
     return {
       ok: true,

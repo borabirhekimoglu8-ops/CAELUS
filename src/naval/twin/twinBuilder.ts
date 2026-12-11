@@ -18,6 +18,8 @@
 import { waterplaneFraction } from '../inapp3d/profileReconstruction';
 import type { Rgb, TwinBlock, TwinMeasurements, TwinRect } from './twinMeasure';
 import type { GlbMaterialSpec, GlbPartSpec } from './multiPartGlbWriter';
+import { splitForLivery } from './twinLivery';
+import type { RawRgbaImage } from '../silhouetteExtractor';
 
 export type TwinProvenance = 'official-record' | 'photo-measured' | 'naval-rule';
 
@@ -30,6 +32,8 @@ export interface TwinPartProvenance {
 export interface BuiltTwin {
   parts: GlbPartSpec[];
   materials: GlbMaterialSpec[];
+  /** Livery textures (the ship's photo per photographed side), referenced by the livery materials. */
+  images: RawRgbaImage[];
   provenance: TwinPartProvenance[];
   stats: {
     blocks: number;
@@ -42,6 +46,8 @@ export interface BuiltTwin {
     deckHeight: number;
     topHeight: number;
     otherSideMeasured: boolean;
+    liverySides: number;
+    railingPosts: number;
     triangleCount: number;
   };
 }
@@ -572,9 +578,56 @@ export function buildTwinGeometry(m: TwinMeasurements): BuiltTwin {
   radar.box(-0.16, 0.15, -rl, 0.16, 0.42, rl, lin([228, 230, 232]));
   provenance.push({ part: 'radar', source: 'naval-rule', detail: 'SOLAS navigation radar on the highest mast' });
 
+  // ------------------------------------------------------------------ guard rails
+  // Exposed deck edges carry 1 m guard rails (ICLL Reg. 25 / SOLAS): main deck along the shell and
+  // the roof edges of each superstructure tier. Posts every 1.5 m, a top rail and a mid rail.
+  const rails = new PartMesh();
+  const railC: Rgb = lin([232, 234, 236]);
+  let railingPosts = 0;
+  const railRun = (pts: [number, number][], y: number) => {
+    if (pts.length < 2) return;
+    for (const [x, z] of pts) {
+      rails.box(x - 0.03, y, z - 0.03, x + 0.03, y + 1.0, z + 0.03, railC);
+      railingPosts++;
+    }
+    for (const yr of [y + 0.5, y + 0.97]) {
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const [xa, za] = pts[i], [xb, zb] = pts[i + 1];
+        const dx = xb - xa, dz = zb - za, l = Math.hypot(dx, dz) || 1;
+        const nx = -dz / l, nz = dx / l;
+        for (const sgn of [1, -1]) {
+          const a = rails.vert(xa, yr - 0.03, za, sgn * nx, 0, sgn * nz, railC);
+          const b = rails.vert(xb, yr - 0.03, zb, sgn * nx, 0, sgn * nz, railC);
+          const c = rails.vert(xb, yr + 0.03, zb, sgn * nx, 0, sgn * nz, railC);
+          const d = rails.vert(xa, yr + 0.03, za, sgn * nx, 0, sgn * nz, railC);
+          rails.quad(a, b, c, d, sgn < 0);
+        }
+      }
+    }
+  };
+  const stations = (x0: number, x1: number) => {
+    const n = Math.max(1, Math.round((x1 - x0) / 1.5));
+    return Array.from({ length: n + 1 }, (_, i) => x0 + ((x1 - x0) * i) / n);
+  };
+  {
+    const xs = stations(sternAt(D) + 0.6, stemAt(D) - Math.max(1.5, 0.02 * L));
+    for (const side of [1, -1] as const) railRun(xs.map((x) => [x, side * Math.max(0.2, hullHalfAt(x, D) - 0.08)] as [number, number]), D);
+  }
+  for (const [b, g] of blockGeom) {
+    if (b.kind !== 'superstructure' || b.length < 4) continue;
+    const top = g.levels[g.levels.length - 1];
+    if (top.x1 - top.x0 < 4) continue;
+    const xs = stations(top.x0 + 0.3, top.x1 - 0.3);
+    for (const side of [1, -1] as const) {
+      railRun(xs.map((x) => [x, side * Math.max(0.2, blockHalfAt(b, g.shape, top.x0, top.x1, x) - 0.08)] as [number, number]), top.y);
+    }
+  }
+  if (railingPosts) provenance.push({ part: 'railings', source: 'naval-rule', detail: `${railingPosts} posts: 1 m guard rails on the main deck and superstructure roofs (ICLL Reg. 25)` });
+
   const parts: GlbPartSpec[] = [
     hull.part('TWIN_HULL', MAT_PAINT, { provenance: 'official-record+photo-measured+naval-rule' }),
     superMesh.part('TWIN_SUPERSTRUCTURE', MAT_PAINT, { provenance: 'photo-measured+naval-rule' }),
+    rails.part('TWIN_RAILINGS', MAT_METAL, { provenance: 'naval-rule' }),
     boxes.part('TWIN_CONTAINERS', MAT_PAINT, { provenance: 'photo-measured' }),
     lifeboats.part('TWIN_LIFEBOATS', MAT_PAINT, { provenance: 'photo-measured' }),
     glass.part('TWIN_GLASS', MAT_GLASS, { provenance: 'photo-measured' }),
@@ -582,14 +635,39 @@ export function buildTwinGeometry(m: TwinMeasurements): BuiltTwin {
   ];
   const materials: GlbMaterialSpec[] = [
     { name: 'twin-paint', baseColor: [1, 1, 1, 1], metallic: 0.08, roughness: 0.55 },
-    { name: 'twin-glass', baseColor: [1, 1, 1, 1], metallic: 0.55, roughness: 0.12 },
+    // glass: dark, smooth and metallic enough to mirror the sky and the harbour around it
+    { name: 'twin-glass', baseColor: [1, 1, 1, 1], metallic: 0.9, roughness: 0.06 },
     { name: 'twin-metal', baseColor: [1, 1, 1, 1], metallic: 0.5, roughness: 0.35 },
   ];
+  // Livery: hull and superstructure faces that look towards a photographed side wear that photo.
+  const images: RawRgbaImage[] = [];
+  for (const liv of m.livery) {
+    const texture = images.length;
+    images.push(liv.image);
+    const mat = materials.length;
+    materials.push({ name: texture === 0 ? 'twin-livery' : `twin-livery-${texture}`, baseColor: [1, 1, 1, 1], metallic: 0.08, roughness: 0.5, texture });
+    for (const name of ['TWIN_HULL', 'TWIN_SUPERSTRUCTURE']) {
+      const idx = parts.findIndex((p) => p.name === name);
+      if (idx < 0) continue;
+      const { rest, livery } = splitForLivery(parts[idx], liv);
+      if (livery.indices.length === 0) continue;
+      parts[idx] = { ...parts[idx], indices: rest.indices };
+      parts.push({ name: `${name}_LIVERY${texture ? `_${texture}` : ''}`, ...livery, material: mat, extras: { provenance: 'photo-measured' } });
+    }
+  }
+  if (images.length) {
+    provenance.push({
+      part: 'livery',
+      source: 'photo-measured',
+      detail: `the ship's own photo on the photographed side${images.length > 1 ? 's' : ''}: names, logos, stripes and window bands`,
+    });
+  }
   let triangleCount = 0;
   for (const p of parts) triangleCount += p.indices.length / 3;
   return {
     parts,
     materials,
+    images,
     provenance,
     stats: {
       blocks: supers.length,
@@ -602,6 +680,8 @@ export function buildTwinGeometry(m: TwinMeasurements): BuiltTwin {
       deckHeight: D,
       topHeight: m.topHeight,
       otherSideMeasured: otherMeasured,
+      liverySides: images.length,
+      railingPosts,
       triangleCount,
     },
   };

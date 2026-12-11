@@ -12,6 +12,7 @@
  */
 import type { RawRgbaImage } from '../silhouetteExtractor';
 import { isCatamaranType, prepareProfile, type PreparedProfile } from '../inapp3d/profileReconstruction';
+import { liveryFromProfile, type LiveryPhoto } from './twinLivery';
 
 export type Rgb = [number, number, number];
 
@@ -92,6 +93,8 @@ export interface TwinMeasurements {
    * pitch apart.
    */
   heightCalibration?: { factor: number; measuredPitchM: number; standardPitchM: number; decks: number };
+  /** The photo(s) as livery textures, one per photographed side. */
+  livery: LiveryPhoto[];
   /** Median colour of the photo inside a rectangle (m), on the near (+Z) or far (−Z) side. */
   sampleColor: (side: 'near' | 'far', r: TwinRect, excludeDark?: boolean) => Rgb | null;
 }
@@ -868,6 +871,9 @@ function measureOnce(input: TwinMeasureInput, heightScale: number): TwinMeasurem
   }
   for (const lb of near.lifeboats) lb.color = paint.map(lb.color);
   const deckPaint = paint.map(deckColor);
+  const livery: LiveryPhoto[] = [];
+  const nearLivery = liveryFromProfile(prof, L, (c) => paint.map(c));
+  if (nearLivery) livery.push(nearLivery);
 
   // --- the other side, when photographed: measured in the same bow-right frame
   let far: TwinSideMeasurements | null = null;
@@ -885,6 +891,12 @@ function measureOnce(input: TwinMeasureInput, heightScale: number): TwinMeasurem
       };
       far = measureSide(f2, deckHeight, blocks, hullBands.map((b) => ({ ...b, color: raw2({ x0: -L * 0.35, x1: L * 0.35, y0: b.y0, y1: b.y1 }, false) ?? b.color })), raw2);
       for (const lb of far.lifeboats) lb.color = paint2.map(lb.color);
+      // the second photo dresses the other side only if it really shows the other side
+      const farSide: 1 | -1 = prof2.bowSide === 'right' ? 1 : -1;
+      if (!nearLivery || farSide !== nearLivery.zSign) {
+        const farLivery = liveryFromProfile({ ...prof2, mppY: prof2.mppY * heightScale }, L, (c) => paint2.map(c));
+        if (farLivery) livery.push(farLivery);
+      }
     } catch {
       far = null;
       sampleFar = null;
@@ -907,6 +919,7 @@ function measureOnce(input: TwinMeasureInput, heightScale: number): TwinMeasurem
     deckColor: deckPaint,
     blocks,
     sides: { near, far },
+    livery,
     sampleColor: (side, r, ex = true) => {
       if (side === 'far' && sampleFar) return sampleFar(r, ex);
       const c = sampleNear(r, ex);
