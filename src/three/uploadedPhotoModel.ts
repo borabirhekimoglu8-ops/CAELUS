@@ -12,6 +12,7 @@ import { buildVesselGlbFromPhoto } from '../naval/inapp3d/photoTo3dEngine';
 import { buildDigitalTwinGlbFromPhoto } from '../naval/twin/digitalTwinEngine';
 import type { TwinPartProvenance } from '../naval/twin/twinBuilder';
 import { saveImoVesselGlbToVault } from './glbVault';
+import { readPhotoWithCoreVision } from '../data/photoViewAgentClient';
 
 export type VesselModelEngine = 'twin' | 'photo';
 
@@ -58,6 +59,8 @@ export async function modelUploadedPhoto(params: {
       bowSide: params.bowSide,
       otherSidePhoto: params.otherSideFile ?? null,
       vesselType: params.vesselType ?? null,
+      // CAELUS Core vision agent reads the camera angle and bow while the photo is segmented
+      coreReading: readPhotoWithCoreVision(params.file),
     });
     if (!res.ok) return res;
     if (/^\d{7}$/.test(params.imo)) await saveImoVesselGlbToVault(params.imo, res.glbBytes).catch(() => undefined);

@@ -24,6 +24,7 @@ import * as v1ImoHarvest from '../../functions/api/v1/fleet/imo/[imo]/harvest-an
 import * as v1PhotoProxy from '../../functions/api/v1/fleet/photo-proxy';
 import * as v1ImoIdentity from '../../functions/api/v1/fleet/imo/[imo]/identity';
 import * as v1VesselPhotoAgent from '../../functions/api/v1/fleet/vessel-photo-agent';
+import * as v1PhotoView from '../../functions/api/v1/fleet/photo-view';
 import * as v1Regulations from '../../functions/api/v1/regulations/country';
 import * as v1PortEntryRequirements from '../../functions/api/v1/port-entry/requirements';
 import * as v1Weather from '../../functions/api/v1/weather';
@@ -375,6 +376,11 @@ async function routeApiRequest(
     if (method === 'GET' || method === 'HEAD') {
       return finishMethodResponse(method, await v1PhotoProxy.onRequestGet(ctx));
     }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/fleet/photo-view') {
+    if (method === 'POST') return v1PhotoView.onRequestPost(ctx);
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
 

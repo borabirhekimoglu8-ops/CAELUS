@@ -184,6 +184,20 @@ export function buildTwinGeometry(m: TwinMeasurements): BuiltTwin {
   const antifouling: Rgb = reddish ? lowest : [128, 40, 36];
   provenance.push({ part: 'hull', source: 'official-record', detail: 'length, beam and draft' });
   provenance.push({ part: 'hull', source: 'photo-measured', detail: `stem and stern outline, main deck at ${D.toFixed(1)} m, ${bands.length} paint bands` });
+  if (m.outlineWarning) {
+    provenance.push({
+      part: 'hull',
+      source: 'photo-measured',
+      detail: `hull outline uncertain: the hull merges with the water in this photo (${Math.round(m.outlineWarning.hullCover * 100)} % of the length at the waterline, ${Math.round(m.outlineWarning.upperCover * 100)} % higher up)`,
+    });
+  }
+  if (m.deckRule) {
+    provenance.push({
+      part: 'hull',
+      source: 'naval-rule',
+      detail: `main deck held at ${m.deckRule.capM.toFixed(1)} m, the highest freeboard of a ${m.deckRule.kind} of this length (photo read ${m.deckRule.measuredM.toFixed(1)} m)`,
+    });
+  }
   if (m.heightCalibration) {
     const hc = m.heightCalibration;
     provenance.push({
@@ -511,7 +525,9 @@ export function buildTwinGeometry(m: TwinMeasurements): BuiltTwin {
   let boatCount = 0;
   for (const side of [1, -1] as const) {
     const meas = side > 0 ? m.sides.near : (m.sides.far ?? m.sides.near);
-    for (const w of meas.windows) {
+    // a side that wears its photo already shows its real windows: glass panes would cover them
+    const photographed = m.livery.some((l) => l.zSign === side);
+    for (const w of photographed ? [] : meas.windows) {
       // under a catamaran's wet-deck the dark patch is the sea seen through the tunnel, not glass
       if (cat && w.y0 < wetDeck + 0.3) continue;
       const za = surfaceHalfAt(w.x0, (w.y0 + w.y1) / 2);
@@ -639,14 +655,15 @@ export function buildTwinGeometry(m: TwinMeasurements): BuiltTwin {
     { name: 'twin-glass', baseColor: [1, 1, 1, 1], metallic: 0.9, roughness: 0.06 },
     { name: 'twin-metal', baseColor: [1, 1, 1, 1], metallic: 0.5, roughness: 0.35 },
   ];
-  // Livery: hull and superstructure faces that look towards a photographed side wear that photo.
+  // Livery: every face that looks towards a photographed side wears that photo (hull, superstructure,
+  // funnel, masts, cargo, lifeboats).
   const images: RawRgbaImage[] = [];
   for (const liv of m.livery) {
     const texture = images.length;
     images.push(liv.image);
     const mat = materials.length;
     materials.push({ name: texture === 0 ? 'twin-livery' : `twin-livery-${texture}`, baseColor: [1, 1, 1, 1], metallic: 0.08, roughness: 0.5, texture });
-    for (const name of ['TWIN_HULL', 'TWIN_SUPERSTRUCTURE']) {
+    for (const name of ['TWIN_HULL', 'TWIN_SUPERSTRUCTURE', 'TWIN_CONTAINERS', 'TWIN_LIFEBOATS']) {
       const idx = parts.findIndex((p) => p.name === name);
       if (idx < 0) continue;
       const { rest, livery } = splitForLivery(parts[idx], liv);
@@ -660,6 +677,13 @@ export function buildTwinGeometry(m: TwinMeasurements): BuiltTwin {
       part: 'livery',
       source: 'photo-measured',
       detail: `the ship's own photo on the photographed side${images.length > 1 ? 's' : ''}: names, logos, stripes and window bands`,
+    });
+  }
+  if (m.view) {
+    provenance.push({
+      part: 'camera',
+      source: m.view.source === 'ship-proportions' ? 'naval-rule' : 'photo-measured',
+      detail: m.view.detail,
     });
   }
   let triangleCount = 0;
