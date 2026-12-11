@@ -262,14 +262,25 @@ test.describe("CAELUS v6 — Complete Live Verification & Visual Proof Gate (144
     assertNoForbiddenPhrases(wmText, "WorldMonitorTab");
     assertNoTurkishLeakInEnglish(wmText, "WorldMonitorTab");
 
-    // 3. Fleet Studio — Instant IMO Harvester, 3D Cutaway Anatomy & Real OpenUSD (.USDA/.USDZ)
+    // 3. Fleet Studio — 4-stage plan (company account -> IMO & name), 3D Cutaway Anatomy & Real OpenUSD (.USDA/.USDZ)
+    // Since #50 the first stage is a company account, which needs the D1 database that the preview server
+    // lacks, so a visitor with no session sees the sign-in form. They can still open the IMO stage
+    // themselves, and the photo-free path is the parametric forge.
     await page.getByTestId("primary-rail-fleet").click();
     await expect(page.getByTestId("fleet-studio-view")).toBeVisible({ timeout: 15_000 });
-    await expect(page.getByTestId("fleet-imo-search-bar")).toBeVisible();
-    await page.getByTestId("fleet-imo-search-input").fill("9074729");
-    await page.getByTestId("fleet-imo-harvest-btn").click();
+    await expect(page.getByTestId("fleet-stage-card-1")).toHaveAttribute("data-status", "active");
+    await expect(page.getByTestId("company-auth")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("fleet-imo-search-bar")).toBeHidden();
+    await page.getByTestId("fleet-stage-card-2").locator(".fleet-wp-head").click();
 
-    await expect(page.getByTestId("fleet-imo-pipeline-stages")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId("fleet-imo-search-bar")).toBeVisible();
+    await page.getByTestId("fleet-vessel-name-input").fill("M/V AEGEAN ARROW");
+    await page.getByTestId("fleet-imo-input").fill("9074729");
+    await expect(page.getByTestId("fleet-imo-mod10-badge")).toHaveAttribute("data-valid", "true");
+    await expect(page.getByTestId("fleet-stage-card-2")).toHaveAttribute("data-status", "done");
+
+    await page.getByTestId("fleet-btn-parametric-fallback").click();
+    await expect(page.getByTestId("fleet-forge-status-line")).toBeAttached({ timeout: 15_000 });
     await expect(page.getByTestId("studio-btn-cutaway-anatomy")).toBeVisible({ timeout: 15_000 });
     await page.getByTestId("studio-btn-cutaway-anatomy").click();
     await expect(page.getByTestId("studio-cutaway-active-banner")).toBeVisible();

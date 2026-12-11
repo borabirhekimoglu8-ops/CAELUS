@@ -447,7 +447,7 @@ export const FleetRegistry: React.FC<{
               </div>
             )}
             <div style={{ flex: '1 1 160px', fontSize: '11px', color: '#A3A3A3', lineHeight: 1.5 }}>
-              <strong style={{ color: '#FFFFFF', fontSize: '12px' }}>{s.name}</strong> <span className="caelus-telemetry-num">IMO {s.imo}</span>
+              <strong style={{ color: '#FFFFFF', fontSize: '12px' }}>{s.name}</strong> <span className="caelus-telemetry-num">{`IMO ${s.imo}`}</span>
               <div>
                 {[s.ship_type, s.flag_iso2, s.loa_m ? `${s.loa_m} × ${s.beam_m ?? '?'} m` : null, s.gross_tonnage ? `${s.gross_tonnage} GT` : null, s.build_year, `${s.photo_count ?? 0} ${t.photoCount}`]
                   .filter(Boolean)

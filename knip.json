@@ -18,7 +18,8 @@
     "deploy/cloudflare/**/*.ts"
   ],
   "ignoreDependencies": [
-    "sharp"
+    "sharp",
+    "esbuild"
   ],
   "rules": {
     "exports": "off",

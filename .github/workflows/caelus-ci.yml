@@ -71,7 +71,8 @@ jobs:
 
       - name: Export libduckdb LD_LIBRARY_PATH for Native Binaries
         run: |
-          DUCKDB_LIB_FILE="$(find target/duckdb-download -name 'libduckdb.so*' -print -quit 2>/dev/null || true)"
+          # A restored Rust cache keeps libduckdb-sys's OUT_DIR copy but not target/duckdb-download.
+          DUCKDB_LIB_FILE="$(find target/duckdb-download target/debug/build target/release/build -path '*duckdb*' -name 'libduckdb.so*' -print -quit 2>/dev/null || true)"
           if [ -n "$DUCKDB_LIB_FILE" ]; then
             DUCKDB_DIR="$(cd "$(dirname "$DUCKDB_LIB_FILE")" && pwd)"
             echo "LD_LIBRARY_PATH=${DUCKDB_DIR}:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
@@ -112,7 +113,8 @@ jobs:
         run: |
           CAELUS_REQUIRE_NATIVE_SPARK=1 cargo build --release -p caelus_daemon -p caelus_vault --bin caelus_daemon --bin caelus_sbom_signer
           node scripts/generate-sbom.mjs
-          DUCKDB_LIB_FILE="$(find target/duckdb-download -name 'libduckdb.so' -print -quit 2>/dev/null || true)"
+          # Prefer the copy staged for the release build; fall back to the shared download directory.
+          DUCKDB_LIB_FILE="$(find target/release/build target/duckdb-download -path '*duckdb*' -name 'libduckdb.so' -print -quit 2>/dev/null || true)"
           if [ -n "$DUCKDB_LIB_FILE" ]; then
             DUCKDB_DIR="$(cd "$(dirname "$DUCKDB_LIB_FILE")" && pwd)"
             echo "LD_LIBRARY_PATH=${DUCKDB_DIR}:${LD_LIBRARY_PATH:-}" >> "$GITHUB_ENV"
@@ -289,6 +291,21 @@ jobs:
             echo "::endgroup::"
           done
           echo "::group::caelus_daemon log tail"; tail -n 60 /tmp/caelus-daemon.log || true; echo "::endgroup::"
+          # The v7 sanctions badge reads data/offline_cache/opensanctions_maritime.csv (seeded by the Rust v7 benchmark test).
+          echo "::group::OpenSanctions offline cache"
+          ls -la data/offline_cache 2>&1 || true
+          head -n 3 data/offline_cache/opensanctions_maritime.csv 2>&1 || true
+          grep -c 'IMO9187629' data/offline_cache/opensanctions_maritime.csv 2>&1 || true
+          echo "::endgroup::"
+
+      - name: Upload Playwright Report & Traces (only when E2E failed)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-test-results
+          path: test-results
+          if-no-files-found: ignore
+          retention-days: 7
 
       - name: Upload Production App Bundle Artifact (dist/)
         uses: actions/upload-artifact@v4
