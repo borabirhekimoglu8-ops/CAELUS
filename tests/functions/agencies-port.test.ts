@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { buildOverpassQuery, foldName, haversineKm, onRequestGet } from '../../functions/api/v1/agencies';
+import { buildOverpassQuery, foldName, geocodeAddress, haversineKm, onRequestGet } from '../../functions/api/v1/agencies';
+import { agentsToGeoJson, sortAgents } from '../../src/map/PortAgentsMapLayer';
 
 const ports = {
   ports: [
@@ -107,5 +108,76 @@ describe('port agency agent', () => {
 
   it('needs a port or country', async () => {
     expect((await onRequestGet(ctx(''))).status).toBe(400);
+  });
+
+  it('places a registered address on the map only at street level and within 30 km of the port', async () => {
+    const gleif = {
+      data: [
+        { id: 'LEI1', attributes: { lei: 'LEI1', entity: { legalName: { name: 'Akdeniz Denizcilik A.S.' }, legalAddress: { addressLines: ['Liman Cad. 5'], city: 'Akdeniz', country: 'TR' } } } },
+        { id: 'LEI2', attributes: { lei: 'LEI2', entity: { legalName: { name: 'Uzak Gemicilik A.S.' }, legalAddress: { addressLines: ['Bagdat Cad. 1'], city: 'Istanbul', country: 'TR' } } } },
+        { id: 'LEI3', attributes: { lei: 'LEI3', entity: { legalName: { name: 'Sehir Denizcilik' }, legalAddress: { addressLines: ['Bilinmeyen'], city: 'Mersin', country: 'TR' } } } },
+      ],
+    };
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      const u = decodeURIComponent(String(input instanceof Request ? input.url : input));
+      if (u.includes('api.gleif.org')) return new Response(JSON.stringify(u.includes('fulltext]=denizcilik') ? gleif : { data: [] }), { status: 200 });
+      if (u.includes('photon.komoot.io')) {
+        if (u.includes('Liman Cad')) return new Response(JSON.stringify({ features: [{ geometry: { coordinates: [34.64, 36.79] }, properties: { type: 'street', countrycode: 'TR' } }] }), { status: 200 });
+        if (u.includes('Bagdat')) return new Response(JSON.stringify({ features: [{ geometry: { coordinates: [29.06, 40.97] }, properties: { type: 'street', countrycode: 'TR' } }] }), { status: 200 });
+        // only a city centroid: must not become a marker
+        return new Response(JSON.stringify({ features: [{ geometry: { coordinates: [34.63, 36.8] }, properties: { type: 'city', countrycode: 'TR' } }] }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ elements: [] }), { status: 200 });
+    });
+    const res = await onRequestGet(ctx('unlocode=TRMER&limit=100'));
+    const body = (await res.json()) as {
+      items: Array<{ legal_name: string; lat: number | null; in_port_area: boolean; geo_source: string | null; distance_km: number | null }>;
+      placed_count: number;
+    };
+    const by = (n: string) => body.items.find((i) => i.legal_name === n)!;
+    expect(by('Akdeniz Denizcilik A.S.').geo_source).toBe('address_geocoded');
+    expect(by('Akdeniz Denizcilik A.S.').in_port_area).toBe(true);
+    expect(by('Akdeniz Denizcilik A.S.').distance_km).toBeLessThan(2);
+    expect(by('Uzak Gemicilik A.S.').lat).toBeNull();
+    expect(by('Uzak Gemicilik A.S.').in_port_area).toBe(false);
+    expect(by('Sehir Denizcilik').lat).toBeNull();
+    expect(by('Sehir Denizcilik').in_port_area).toBe(true); // registered in the port city, but no precise position
+    expect(body.placed_count).toBe(1);
+    expect(body.items[0].legal_name).toBe('Akdeniz Denizcilik A.S.');
+  });
+
+  it('uses the official French address base and rejects weak matches', async () => {
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      const u = String(input);
+      expect(u).toContain('api-adresse.data.gouv.fr');
+      return new Response(
+        JSON.stringify({ features: [{ geometry: { coordinates: [5.36, 43.3] }, properties: { score: u.includes('QUAI') ? 0.9 : 0.3, type: 'housenumber' } }] }),
+        { status: 200 }
+      );
+    });
+    expect(await geocodeAddress('1 QUAI DU PORT 13002 MARSEILLE', 'FR', { lat: 43.3, lon: 5.37 })).toMatchObject({ lat: 43.3, lon: 5.36 });
+    expect(await geocodeAddress('quelque part en France', 'FR', { lat: 43.3, lon: 5.37 })).toBeNull();
+  });
+});
+
+describe('port agents on the map', () => {
+  const row = (id: string, o: Record<string, unknown>) =>
+    ({ agency_id: id, legal_name: id, website_url: null, ops_phone_24_7: null, ops_email: null, physical_address: null, source_url: 'https://x', registry_sources: [], ...o }) as never;
+
+  it('draws only firms with a position', () => {
+    const fc = agentsToGeoJson([row('a', { lat: 36.8, lon: 34.6, geo_source: 'source_position' }), row('b', { lat: null, lon: null })]);
+    expect(fc.features).toHaveLength(1);
+    expect(fc.features[0].geometry).toEqual({ type: 'Point', coordinates: [34.6, 36.8] });
+  });
+
+  it('compares competitors by distance, founding year or published contacts', () => {
+    const rows = [
+      row('near', { distance_km: 1, founded_year: 2015 }),
+      row('old', { distance_km: 5, founded_year: 1972, ops_phone_24_7: '+90', ops_email: 'a@b', website_url: 'x.com' }),
+      row('none', { distance_km: null }),
+    ];
+    expect(sortAgents(rows, 'distance').map((r: { agency_id: string }) => r.agency_id)).toEqual(['near', 'old', 'none']);
+    expect(sortAgents(rows, 'founded').map((r: { agency_id: string }) => r.agency_id)).toEqual(['old', 'near', 'none']);
+    expect(sortAgents(rows, 'contacts')[0]).toMatchObject({ agency_id: 'old' });
   });
 });
