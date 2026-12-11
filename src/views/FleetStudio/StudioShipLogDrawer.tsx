@@ -128,7 +128,7 @@ export const StudioShipLogDrawer: React.FC<{
           <span className="fs-eyebrow">{copy.title}</span>
           <DecodeText as="h3" className="fs-log-name" text={ship.name} />
           <span className="fs-log-meta">
-            IMO {ship.imo}
+            {`IMO ${ship.imo}`}
             {ship.flag ? ` · ${ship.flag}` : ''}
             {entries ? ` · ${copy.count(entries.length)}` : ''}
           </span>

@@ -12,8 +12,8 @@ import { createSeaNormalTexture } from './studioHarbourScene';
 
 export const STAGE_VOID_HEX = '#03060A';
 /** Centre of the mark on the backdrop: right of centre and high, clear of the headline at the left. */
-const LOGO_CX = 0.62;
-const LOGO_CY = 0.44;
+const LOGO_CX = 0.66;
+const LOGO_CY = 0.36;
 
 export interface LogoBackdropOptions {
   logoDataUrl: string | null;
@@ -118,9 +118,9 @@ export async function paintLogoBackdrop(canvas: HTMLCanvasElement, opts: LogoBac
 
   const img = opts.logoDataUrl ? await loadImage(opts.logoDataUrl) : null;
   if (img && img.width > 0) {
-    const mark = logoSilhouette(img, W * 0.66, H * 0.56);
+    const mark = logoSilhouette(img, W * 0.56, H * 0.38);
     g.save();
-    g.globalAlpha = 0.36;
+    g.globalAlpha = 0.4;
     g.drawImage(mark, W * LOGO_CX - mark.width / 2, H * LOGO_CY - mark.height / 2);
     g.restore();
   } else if (opts.label.trim()) {

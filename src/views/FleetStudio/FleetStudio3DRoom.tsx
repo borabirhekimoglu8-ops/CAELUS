@@ -356,7 +356,7 @@ export function computeStudioCameraPresetPosition(
     case 'iso':
     default:
       // Low three-quarter view: the ship sits in the lower half and the company mark rises behind it.
-      return { pos: [d * 0.8, d * 0.17, d * 0.76], target: [0, ty + L * 0.1, 0] };
+      return { pos: [d * 0.8, d * 0.17, d * 0.76], target: [0, ty + L * 0.16, 0] };
   }
 }
 

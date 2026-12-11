@@ -75,9 +75,9 @@ export const StudioFleetStrip: React.FC<{
                 <span className="fs-card-body">
                   <span className="fs-card-name">{s.name}</span>
                   <span className="fs-card-meta">
-                    <span>IMO {s.imo}</span>
+                    <span>{`IMO ${s.imo}`}</span>
                     {s.flag && <span>{s.flag}</span>}
-                    {s.loaMeters && <span>{Math.round(s.loaMeters)} m</span>}
+                    {s.loaMeters && <span>{`${Math.round(s.loaMeters)} m`}</span>}
                   </span>
                 </span>
                 <span className="fs-card-log">{copy.logs}</span>
