@@ -187,6 +187,9 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
   // Panel 1: Perception
   const [perceiving, setPerceiving] = useState(false);
   const [focusedEpisodeId, setFocusedEpisodeId] = useState<string | null>(null);
+  // Episodes returned by the user's own probe. The daemon only keeps ignited episodes once its
+  // workspace holds 8, so a later workspace refresh can drop the focused probe episode.
+  const [probeEpisodes, setProbeEpisodes] = useState<AutonomousCognitiveEpisode[]>([]);
 
   // Panel 2: Continual Learning
   const [learningBusy, setLearningBusy] = useState(false);
@@ -300,6 +303,7 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
         const sb = b.residuals.normalized_salience + (b.sanction_feed_hit ? 1 : 0);
         return sb - sa;
       })[0] ?? res.data.latest_episode;
+      setProbeEpisodes(probeEpisodes);
       if (focus) setFocusedEpisodeId(focus.episode_id);
       const ws = await fetchV7Workspace();
       if (ws.ok && ws.data) {
@@ -466,7 +470,10 @@ export const V7LivingMindHub: React.FC<V7LivingMindHubProps> = ({
   };
 
   const latestEpisode =
-    (focusedEpisodeId ? episodes.find((e) => e.episode_id === focusedEpisodeId) : null) ??
+    (focusedEpisodeId
+      ? episodes.find((e) => e.episode_id === focusedEpisodeId) ??
+        probeEpisodes.find((e) => e.episode_id === focusedEpisodeId)
+      : null) ??
     (episodes.length > 0 ? episodes[episodes.length - 1] : null);
   const filteredSources = useMemo(() => {
     if (sourceFilter === 'all') return sourcesCatalog;

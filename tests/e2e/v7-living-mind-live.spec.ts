@@ -46,7 +46,7 @@ test.describe('CAELUS Core v7 — Live Daemon Living Mind E2E (BLIND-01..06)', (
     // 1. BLIND-01: Live Zero-Prompt Anomaly & Spoofing Perception
     await page.getByTestId('v7-run-perceive-probe-btn').click();
     await expect(page.getByTestId('v7-zero-prompt-badge')).toBeVisible({ timeout: 15000 });
-    await expect(page.getByTestId('v7-sanction-hit-badge')).toContainText('OPENSANCTIONS MATCH');
+    await expect(page.getByTestId('v7-sanction-hit-badge')).toContainText('OPENSANCTIONS MATCH', { timeout: 15000 });
     await expect(page.getByTestId('v7-bayesian-hypotheses-box')).toContainText('1.000000');
 
     // Verify zero Turkish characters in English Living Mind UI
