@@ -1,0 +1,182 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  DAILY_CAPS,
+  checkPaidCall,
+  countDailyCall,
+  guardPaidEndpoint,
+  isCrossSiteBrowserRequest,
+} from '../../functions/api/_paid_guard';
+import { onRequestPost as chatPost } from '../../functions/api/v1/core/chat';
+import { onRequestPost as translatePost } from '../../functions/api/slm-translate';
+import type { D1DatabaseLike, D1PreparedStatementLike, PagesContext, PagesEnv, RateLimiterLike } from '../../functions/api/_shared';
+
+const APP = 'https://app.caelusmaritime.dev';
+
+function req(path: string, headers: Record<string, string> = {}, body: unknown = {}): Request {
+  return new Request(`${APP}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  });
+}
+
+function ctx(request: Request, env: PagesEnv = {}): PagesContext {
+  return { request, env, params: {} };
+}
+
+function limiter(success: boolean): RateLimiterLike & { keys: string[] } {
+  const keys: string[] = [];
+  return {
+    keys,
+    async limit({ key }) {
+      keys.push(key);
+      return { success };
+    },
+  };
+}
+
+/** Just enough of D1 for the usage counter: CREATE, INSERT ... RETURNING, DELETE. */
+function fakeDb(): D1DatabaseLike & { rows: Map<string, number>; deletes: string[] } {
+  const rows = new Map<string, number>();
+  const deletes: string[] = [];
+  const db = {
+    rows,
+    deletes,
+    prepare(sql: string): D1PreparedStatementLike {
+      let bound: unknown[] = [];
+      const stmt: D1PreparedStatementLike = {
+        bind(...values: unknown[]) {
+          bound = values;
+          return stmt;
+        },
+        async first<T>() {
+          if (sql.startsWith('INSERT INTO paid_api_usage')) {
+            const key = `${bound[0]}|${bound[1]}`;
+            const calls = (rows.get(key) ?? 0) + 1;
+            rows.set(key, calls);
+            return { calls } as T;
+          }
+          return null;
+        },
+        async all<T>() {
+          return { results: [] as T[] };
+        },
+        async run() {
+          if (sql.startsWith('DELETE FROM paid_api_usage')) deletes.push(String(bound[0]));
+          return {};
+        },
+      };
+      return stmt;
+    },
+    async batch() {
+      return [];
+    },
+  };
+  return db;
+}
+
+describe('same-origin check', () => {
+  it('lets our own pages and non-browser clients through', () => {
+    expect(isCrossSiteBrowserRequest(req('/api/x'))).toBe(false);
+    expect(isCrossSiteBrowserRequest(req('/api/x', { Origin: APP, 'Sec-Fetch-Site': 'same-origin' }))).toBe(false);
+  });
+
+  it('refuses a browser request sent from another website', () => {
+    expect(isCrossSiteBrowserRequest(req('/api/x', { Origin: 'https://evil.example' }))).toBe(true);
+    expect(isCrossSiteBrowserRequest(req('/api/x', { Origin: 'null' }))).toBe(true);
+    expect(isCrossSiteBrowserRequest(req('/api/x', { 'Sec-Fetch-Site': 'cross-site' }))).toBe(true);
+    expect(isCrossSiteBrowserRequest(req('/api/x', { 'Sec-Fetch-Site': 'same-site' }))).toBe(true);
+  });
+});
+
+describe('paid call guard', () => {
+  it('passes when no limiter or database is bound (local dev and tests)', async () => {
+    expect(await checkPaidCall(ctx(req('/api/x')), 'chat')).toEqual({ ok: true });
+  });
+
+  it('answers 403 for a cross-site request before touching the limiter', async () => {
+    const rl = limiter(true);
+    const res = await guardPaidEndpoint(ctx(req('/api/x', { Origin: 'https://evil.example' }), { RL_CHAT: rl }), 'chat');
+    expect(res?.status).toBe(403);
+    expect(rl.keys).toEqual([]);
+  });
+
+  it('keys the per-IP limit by endpoint group and caller IP', async () => {
+    const rl = limiter(true);
+    await checkPaidCall(ctx(req('/api/x', { 'CF-Connecting-IP': '203.0.113.7' }), { RL_FLEET: rl }), 'fleet');
+    expect(rl.keys).toEqual(['fleet:203.0.113.7']);
+  });
+
+  it('answers 429 with Retry-After when the per-IP limit is hit', async () => {
+    const res = await guardPaidEndpoint(ctx(req('/api/x'), { RL_IMAGE3D: limiter(false) }), 'image3d');
+    expect(res?.status).toBe(429);
+    expect(res?.headers.get('Retry-After')).toBe('60');
+    expect(await res?.json()).toMatchObject({ ok: false, error: 'RATE_LIMITED', scope: 'image3d' });
+  });
+
+  it('stops the whole site at the daily cap until midnight UTC', async () => {
+    const db = fakeDb();
+    const now = new Date('2026-12-11T22:00:00Z');
+    db.rows.set('2026-12-11|image3d', DAILY_CAPS.image3d - 1);
+    expect(await checkPaidCall(ctx(req('/api/x'), { DB: db }), 'image3d', now)).toEqual({ ok: true });
+    const over = await checkPaidCall(ctx(req('/api/x'), { DB: db }), 'image3d', now);
+    expect(over).toMatchObject({ ok: false, status: 429, error: 'DAILY_BUDGET_REACHED', retryAfterSeconds: 7200 });
+  });
+
+  it('counts each UTC day separately and clears old days on the first call', async () => {
+    const db = fakeDb();
+    expect(await countDailyCall(db, 'chat', new Date('2026-12-11T10:00:00Z'))).toBe(1);
+    expect(await countDailyCall(db, 'chat', new Date('2026-12-11T11:00:00Z'))).toBe(2);
+    expect(await countDailyCall(db, 'chat', new Date('2026-12-12T00:01:00Z'))).toBe(1);
+    expect(db.deletes).toEqual(['2026-12-04', '2026-12-05']);
+  });
+
+  it('keeps working if the usage table cannot be written', async () => {
+    const broken: D1DatabaseLike = {
+      prepare() {
+        throw new Error('D1 down');
+      },
+      async batch() {
+        return [];
+      },
+    };
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(await checkPaidCall(ctx(req('/api/x'), { DB: broken }), 'chat')).toEqual({ ok: true });
+  });
+});
+
+describe('endpoints use the guard', () => {
+  it('chat refuses before calling the model when the visitor is over the limit', async () => {
+    const run = vi.fn();
+    const res = await chatPost(
+      ctx(req('/api/v1/core/chat', {}, { query: 'SOLAS nedir?' }), { AI: { run }, RL_CHAT: limiter(false) })
+    );
+    expect(res.status).toBe(429);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('translation falls back to the deterministic summary instead of failing', async () => {
+    const run = vi.fn();
+    const res = await translatePost(
+      ctx(
+        req('/api/slm-translate', {}, { mode: 'correspondence', rawText: 'Subject: Berth\nDear Sir, please send the manifest by 2026-12-20.' }),
+        { AI: { run }, RL_TRANSLATE: limiter(false) }
+      )
+    );
+    expect(res.status).toBe(200);
+    expect(run).not.toHaveBeenCalled();
+    expect(await res.json()).toMatchObject({ engine: 'cloudflare_edge' });
+  });
+
+  it('translation still uses the model when the visitor is within the limit', async () => {
+    const run = vi.fn().mockResolvedValue({ response: 'Rıhtım için manifest 20 Aralık 2026’ya kadar gönderilmeli.' });
+    const res = await translatePost(
+      ctx(
+        req('/api/slm-translate', {}, { mode: 'correspondence', rawText: 'Subject: Berth\nDear Sir, please send the manifest by 2026-12-20.' }),
+        { AI: { run }, RL_TRANSLATE: limiter(true) }
+      )
+    );
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(await res.json()).toMatchObject({ engine: 'cloudflare_workers_ai' });
+  });
+});

@@ -1,5 +1,6 @@
 import { jsonResponse, type PagesContext, type PagesEnv } from '../../functions/api/_shared';
 import { guardAiRequest } from '../../functions/api/_ai_guard';
+import { guardPaidEndpoint } from '../../functions/api/_paid_guard';
 import * as geoByName from '../../functions/api/geo/[name]';
 import * as glbPipeline from '../../functions/api/glb-pipeline';
 import * as health from '../../functions/api/health';
@@ -403,7 +404,11 @@ async function routeApiRequest(
   }
 
   if (pathname === '/api/v1/fleet/image-to-3d') {
-    if (method === 'POST') return v1FleetImageTo3d.onRequestPost(ctx);
+    if (method === 'POST') {
+      const blocked = await guardPaidEndpoint(ctx, 'image3d');
+      if (blocked) return blocked;
+      return v1FleetImageTo3d.onRequestPost(ctx);
+    }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
 
@@ -432,6 +437,8 @@ async function routeApiRequest(
 
   if (pathname === '/api/v1/fleet/vessel-photo-agent') {
     if (method === 'GET' || method === 'HEAD' || method === 'POST') {
+      const blocked = await guardPaidEndpoint(ctx, 'fleet');
+      if (blocked) return finishMethodResponse(method, blocked);
       return finishMethodResponse(method, await v1VesselPhotoAgent.onRequest(ctx));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
@@ -449,6 +456,8 @@ async function routeApiRequest(
   const imoHarvestMatch = /^\/api\/v1\/fleet\/imo\/(\d{7})\/harvest-and-forge$/.exec(pathname);
   if (imoHarvestMatch) {
     if (method === 'POST') {
+      const blocked = await guardPaidEndpoint(ctx, 'fleet');
+      if (blocked) return blocked;
       const harvestCtx: PagesContext<{ imo: string }> = {
         request,
         env,

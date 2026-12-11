@@ -20,6 +20,10 @@ const ONLY = arg('--only', '')
   .map((s) => Number(s.trim()))
   .filter((n) => n > 0);
 const AS_JSON = args.includes('--json');
+// The live chat allows about 6 questions per minute per IP (functions/api/_paid_guard.ts),
+// so the check waits between questions and retries once after a 429.
+const DELAY_MS = Math.max(0, Number(arg('--delay-ms', '11000')) || 0);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** @type {Array<{q: string, history?: Array<{role: string, text: string}>, tools?: string[], grounded?: boolean, match?: RegExp, notMatch?: RegExp, minSources?: number, uiAction?: string}>} */
 export const CASES = [
@@ -53,13 +57,21 @@ export const CASES = [
   },
 ];
 
-async function ask(c) {
+async function ask(c, retried = false) {
   const t0 = Date.now();
   const res = await fetch(`${BASE}/api/v1/core/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Origin: new URL(BASE).origin },
     body: JSON.stringify({ query: c.q, language: 'tr', history: c.history ?? [] }),
   });
+  if (res.status === 429 && !retried) {
+    // A per-minute limit says wait about 60 s; the daily budget says wait until midnight UTC (no retry).
+    const wait = Number(res.headers.get('Retry-After')) || 60;
+    if (wait <= 65) {
+      await sleep(wait * 1000);
+      return ask(c, true);
+    }
+  }
   let body = null;
   try {
     body = await res.json();
@@ -88,7 +100,9 @@ function check(c, r) {
 async function main() {
   const picked = CASES.map((c, i) => ({ c, n: i + 1 })).filter(({ n }) => ONLY.length === 0 || ONLY.includes(n));
   const results = [];
-  for (const { c, n } of picked) {
+  for (const [i, { c, n }] of picked.entries()) {
+    // eslint-disable-next-line no-await-in-loop
+    if (i > 0 && DELAY_MS > 0) await sleep(DELAY_MS);
     let r;
     try {
       // Sequential on purpose: keeps the Workers AI usage gentle and the log readable.

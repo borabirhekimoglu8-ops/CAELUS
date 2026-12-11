@@ -1,4 +1,5 @@
 import { jsonResponse, type PagesContext } from './_shared';
+import { checkPaidCall } from './_paid_guard';
 
 function detectLang(text: string): 'en' | 'el' | 'fr' {
   if (/[\u0370-\u03ff]{3,}/.test(text)) return 'el';
@@ -94,7 +95,9 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     let engine = 'cloudflare_edge';
     let model = 'caelus-edge-maritime-deterministic-v1';
 
-    if (context.env?.AI) {
+    // Over the limit (or called from another site): keep the deterministic summary, skip the model.
+    const aiAllowed = context.env?.AI ? (await checkPaidCall(context, 'translate')).ok : false;
+    if (context.env?.AI && aiAllowed) {
       try {
         const aiRaw = await context.env.AI.run('@cf/meta/llama-3.1-8b-instruct-fast', {
           messages: [
