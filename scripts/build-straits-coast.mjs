@@ -185,7 +185,7 @@ function buildLandPolygons(chains, bbox) {
       }
       if (!best) break;
       for (const k of corners
-        .map((k) => ({ k, d: (k.s - curEnd + P) % P }))
+        .map((corner) => ({ k: corner, d: (corner.s - curEnd + P) % P }))
         .filter((x) => x.d > EPS && x.d < bestD - EPS)
         .sort((x, y) => x.d - y.d)) {
         ring.push(k.k.p);
