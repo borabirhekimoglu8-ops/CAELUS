@@ -443,4 +443,3 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
   );
 };
 
-export default MarketWatchView;

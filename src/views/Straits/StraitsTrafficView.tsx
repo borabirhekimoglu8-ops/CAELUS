@@ -306,4 +306,3 @@ export const StraitsTrafficView: React.FC = () => {
   );
 };
 
-export default StraitsTrafficView;

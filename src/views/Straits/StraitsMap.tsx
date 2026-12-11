@@ -307,4 +307,3 @@ export const StraitsMap: React.FC<StraitsMapProps> = ({ payload, strait, selecte
   return <div ref={hostRef} className="st-map" data-testid="straits-map" />;
 };
 
-export default StraitsMap;
