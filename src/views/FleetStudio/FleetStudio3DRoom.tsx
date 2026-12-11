@@ -344,7 +344,9 @@ interface FleetStudio3DRoomProps {
 export function computeStudioCameraPresetPosition(
   preset: StudioCameraPreset,
   loaMeters: number,
-  draftMeters: number
+  draftMeters: number,
+  /** Side the ship's photo was taken from (+1 starboard, −1 port): the three-quarter view looks at it. */
+  photoSide: 1 | -1 = 1
 ): { pos: [number, number, number]; target: [number, number, number] } {
   const L = Math.max(20, loaMeters);
   const d = Math.max(34, L * 2.05);
@@ -359,7 +361,7 @@ export function computeStudioCameraPresetPosition(
     case 'iso':
     default:
       // Low three-quarter view: the ship sits in the lower half and the company mark rises behind it.
-      return { pos: [d * 0.8, d * 0.17, d * 0.76], target: [0, ty + L * 0.16, 0] };
+      return { pos: [d * 0.8, d * 0.17, d * 0.76 * photoSide], target: [0, ty + L * 0.16, 0] };
   }
 }
 
@@ -449,6 +451,10 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
   const seaMotionRef = useRef<WaveMotion | null>(null);
 
   const [activePreset, setActivePreset] = useState<StudioCameraPreset>('iso');
+  const activePresetRef = useRef<StudioCameraPreset>('iso');
+  activePresetRef.current = activePreset;
+  // The side a photo model wears the ship's own livery on (the side the photo was taken from).
+  const photoSideRef = useRef<1 | -1>(1);
   const [cutawayEnabled, setCutawayEnabled] = useState<boolean>(false);
   const [wireframeEnabled, setWireframeEnabled] = useState<boolean>(false);
   const [deckLightsBoost, setDeckLightsBoost] = useState<boolean>(false);
@@ -507,7 +513,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
     const cam = cameraRef.current;
     const ctrl = controlsRef.current;
     if (!cam || !ctrl) return;
-    const { pos, target } = computeStudioCameraPresetPosition(preset, effLoa, effDraft);
+    const { pos, target } = computeStudioCameraPresetPosition(preset, effLoa, effDraft, photoSideRef.current);
     cam.position.set(pos[0], pos[1], pos[2]);
     ctrl.target.set(target[0], target[1], target[2]);
     ctrl.update();
@@ -928,7 +934,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       cam.updateProjectionMatrix();
       ctrl.minDistance = Math.max(12, effLoa * 0.38);
       ctrl.maxDistance = Math.max(140, effLoa * 5.2);
-      const nextCam = computeStudioCameraPresetPosition(activePreset, effLoa, effDraft);
+      const nextCam = computeStudioCameraPresetPosition(activePreset, effLoa, effDraft, photoSideRef.current);
       // Frame the whole vessel at its real length (the first frame was set up for a 72 m default):
       // one slow arrival sweep from a wide, high angle onto the preset (skipped for reduced motion).
       const camTo = new THREE.Vector3(nextCam.pos[0], nextCam.pos[1], nextCam.pos[2]);
@@ -1041,6 +1047,27 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
             wireframeEnabled,
           });
           hullPivot.add(instance);
+          // Open on the side the photo was taken from, where the model wears the ship's real livery;
+          // the other side only has the measured colours unless a photo of it was added.
+          hullPivot.updateMatrixWorld(true);
+          const liveryBox = new THREE.Box3();
+          instance.traverse((o) => {
+            const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+            if ((o as THREE.Mesh).isMesh && m && !Array.isArray(m) && m.name.startsWith('twin-livery')) liveryBox.expandByObject(o);
+          });
+          if (!liveryBox.isEmpty()) {
+            const liveryZ = liveryBox.getCenter(new THREE.Vector3()).z;
+            const side: 1 | -1 = liveryZ < 0 ? -1 : 1;
+            if (side !== photoSideRef.current) {
+              photoSideRef.current = side;
+              const stageCam = cameraRef.current;
+              if (stageCam && activePresetRef.current === 'iso') {
+                const iso = computeStudioCameraPresetPosition('iso', effLoa, effDraft, side);
+                const to = new THREE.Vector3(iso.pos[0], iso.pos[1], iso.pos[2]);
+                camTweenRef.current = { from: stageCam.position.clone(), to, startMs: performance.now(), durMs: 1400 };
+              }
+            }
+          }
           if (isTwin) {
             const top = new THREE.Box3().setFromObject(instance).max.y;
             const lights = createColregsNavigationLights(effLoa, effBeam, Math.max(6, top));
