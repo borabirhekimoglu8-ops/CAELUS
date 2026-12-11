@@ -43,7 +43,7 @@ export const CHAT_TOOLS: ChatToolDefinition[] = [
   {
     name: 'find_port',
     description:
-      'Find seaports by name (English or local spelling, e.g. "Piraeus", "Izmir", "Rotterdam") in the UN/LOCODE index. Returns UN/LOCODE, country and coordinates. Use it first whenever the user names a port.',
+      'Find seaports by name in the UN/LOCODE index. Use the local or English town name (e.g. "Piraeus" for Pire, "Chios" for Sakız, "Cesme", "Rotterdam"); accents do not matter. Returns UN/LOCODE, country and coordinates. Use it first whenever the user names a port.',
     parameters: {
       type: 'object',
       properties: {
@@ -168,6 +168,12 @@ async function callHandler(
   return { status: res.status, body };
 }
 
+const STATUS_ORDER = ['required', 'conditional', 'upcoming', 'unknown'];
+const statusRank = (v: unknown): number => {
+  const i = STATUS_ORDER.indexOf(String(v));
+  return i === -1 ? STATUS_ORDER.length : i;
+};
+
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : typeof v === 'number' ? String(v) : '');
 const unloc = (v: unknown): string => str(v).toUpperCase().replace(/\s+/g, '');
 const digits = (v: unknown): string => str(v).replace(/\D/g, '');
@@ -259,13 +265,18 @@ export async function runChatTool(base: PagesContext, name: string, args: Record
           port: { unlocode: port?.unlocode, name: port?.name, authority: authority?.name ?? null, pscRegime: (port?.pscRegime as { name?: string } | null)?.name ?? null },
           eca: body.eca,
           summary: body.summary,
-          requirements: items.slice(0, 40).map((it) => ({
-            title: (it.title as { en?: string; tr?: string } | undefined)?.en,
-            title_tr: (it.title as { en?: string; tr?: string } | undefined)?.tr,
-            status: it.status,
-            basis: it.basis,
-            missing: Array.isArray(it.missing) && it.missing.length > 0 ? it.missing : undefined,
-          })),
+          // Required first, then conditional/upcoming/unknown; items that do not apply are left out.
+          requirements: items
+            .filter((it) => it.status !== 'not_required')
+            .sort((a, b) => statusRank(a.status) - statusRank(b.status))
+            .slice(0, 45)
+            .map((it) => ({
+              title: (it.title as { en?: string; tr?: string } | undefined)?.en,
+              title_tr: (it.title as { en?: string; tr?: string } | undefined)?.tr,
+              status: it.status,
+              basis: it.basis,
+              missing: Array.isArray(it.missing) && it.missing.length > 0 ? it.missing : undefined,
+            })),
           notes: body.notes,
         },
         sources,

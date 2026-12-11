@@ -152,3 +152,11 @@ describe('helpers', () => {
     expect(on.modelName).toBe(CORE_CHAT_MODEL);
   });
 });
+
+describe('port search', () => {
+  it('matches Turkish spellings without exact accents', async () => {
+    const r = await runChatTool(ctx({}), 'find_port', { name: 'Çeşme' });
+    expect(r.ok).toBe(true);
+    expect(JSON.stringify(r.data)).toContain('TRCES');
+  });
+});
