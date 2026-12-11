@@ -64,6 +64,23 @@ export interface RegistryShipSelection {
   otherSidePhoto: Blob | null;
 }
 
+/** A company ship with its primary photo and, when there is one, the photo of its other side. */
+export async function loadRegistryShipSelection(companyId: string, ship: ApiShip): Promise<RegistryShipSelection> {
+  let primary: Blob | null = null;
+  let other: Blob | null = null;
+  try {
+    const { photos } = await companyApi.ship(companyId, ship.id);
+    const main = photos.find((p) => p.is_primary) ?? photos[0];
+    if (main) primary = await companyApi.photoBlob(companyId, ship.id, main.id);
+    const opposite = main?.view === 'starboard' ? 'port' : main?.view === 'port' ? 'starboard' : null;
+    const o = opposite ? photos.find((p) => p.view === opposite) : undefined;
+    if (o) other = await companyApi.photoBlob(companyId, ship.id, o.id);
+  } catch {
+    // photos are optional for opening a ship
+  }
+  return { ship, primaryPhoto: primary, otherSidePhoto: other };
+}
+
 type Draft = Record<string, string>;
 
 function shipToDraft(ship: ApiShip | null): Draft {
@@ -389,19 +406,7 @@ export const FleetRegistry: React.FC<{
   }, [reload]);
 
   const open = async (ship: ApiShip) => {
-    let primary: Blob | null = null;
-    let other: Blob | null = null;
-    try {
-      const { photos } = await companyApi.ship(companyId, ship.id);
-      const main = photos.find((p) => p.is_primary) ?? photos[0];
-      if (main) primary = await companyApi.photoBlob(companyId, ship.id, main.id);
-      const opposite = main?.view === 'starboard' ? 'port' : main?.view === 'port' ? 'starboard' : null;
-      const o = opposite ? photos.find((p) => p.view === opposite) : undefined;
-      if (o) other = await companyApi.photoBlob(companyId, ship.id, o.id);
-    } catch {
-      // photos are optional for opening a ship
-    }
-    onSelectShip({ ship, primaryPhoto: primary, otherSidePhoto: other });
+    onSelectShip(await loadRegistryShipSelection(companyId, ship));
   };
 
   const sorted = useMemo(() => [...ships].sort((a, b) => a.name.localeCompare(b.name)), [ships]);

@@ -30,12 +30,19 @@ import {
   seatVesselAtWaterline,
 } from '../../three/neonGlbManager';
 import { sharedWebGLRenderer } from '../../three/sharedWebGLRenderer';
+import { createCompanyHologram, type CompanyHologram } from '../../three/studioHarbourScene';
 import {
-  createCompanyHologram,
-  createStudioSea,
-  createStudioSky,
-  type CompanyHologram,
-} from '../../three/studioHarbourScene';
+  createLogoBackdropTexture,
+  createStageSea,
+  createStageSeaFade,
+  STAGE_VOID_HEX,
+} from '../../three/studioBackdrop';
+import type { SealedFleetVesselRecord } from '../../data/fleetVaultStore';
+import type { StudioFleetShip } from './studioFleet';
+import { StudioFleetStrip } from './StudioFleetStrip';
+import { StudioShipLogDrawer } from './StudioShipLogDrawer';
+import { DecodeText } from './DecodeText';
+import './fleetStudioStage.css';
 import {
   checkVaultOrRunPhotoPipeline,
   PHOTO_TO_3D_ENGINES,
@@ -130,6 +137,18 @@ const STUDIO_V6_COPY: Record<
     ed25519Verified: 'Signé & Vérifié Ed25519',
     ed25519Pending: 'Signature Ed25519 en attente',
   },
+};
+
+/** Radius of the reflective sea plinth for a ship of the given length (m). */
+export function stageSeaRadius(loaMeters: number): number {
+  return Math.max(48, Math.max(12, loaMeters) * 1.25);
+}
+
+const STAGE_V7_COPY: Record<CaelusLocale, { noShip: string; hologram: string }> = {
+  tr: { noShip: 'Gemi seçilmedi', hologram: 'Hologram' },
+  en: { noShip: 'No ship selected', hologram: 'Hologram' },
+  el: { noShip: 'Δεν επιλέχθηκε πλοίο', hologram: 'Ολόγραμμα' },
+  fr: { noShip: 'Aucun navire', hologram: 'Hologramme' },
 };
 
 export type StudioCameraPreset = 'iso' | 'port' | 'starboard' | 'bow';
@@ -311,6 +330,12 @@ interface FleetStudio3DRoomProps {
   onExportOpenUsd: () => void;
   onExportUsda?: () => void;
   onOpenOnGlobe?: () => void;
+  /** Ships of the active company, shown as photo cards across the top of the stage. */
+  fleetShips?: readonly StudioFleetShip[];
+  /** Sealed vault records, used to read each ship's log. */
+  vaultRecords?: readonly SealedFleetVesselRecord[];
+  /** Puts a ship from the strip on the stage. */
+  onOpenFleetShip?: (ship: StudioFleetShip) => void;
 }
 
 /**
@@ -322,7 +347,7 @@ export function computeStudioCameraPresetPosition(
   draftMeters: number
 ): { pos: [number, number, number]; target: [number, number, number] } {
   const L = Math.max(20, loaMeters);
-  const d = Math.max(28, L * 1.45);
+  const d = Math.max(34, L * 2.05);
   const ty = Math.max(1.0, draftMeters * 0.35);
   switch (preset) {
     case 'port':
@@ -333,7 +358,8 @@ export function computeStudioCameraPresetPosition(
       return { pos: [d, d * 0.24, 0], target: [0, ty, 0] };
     case 'iso':
     default:
-      return { pos: [d * 0.78, d * 0.36, d * 0.74], target: [0, ty, 0] };
+      // Low three-quarter view: the ship sits in the lower half and the company mark rises behind it.
+      return { pos: [d * 0.8, d * 0.17, d * 0.76], target: [0, ty + L * 0.16, 0] };
   }
 }
 
@@ -375,8 +401,17 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
   onExportOpenUsd,
   onExportUsda,
   onOpenOnGlobe,
+  fleetShips = [],
+  vaultRecords = [],
+  onOpenFleetShip,
 }) => {
   const { tf, tDiag, fmtMaritimeNum, t, locale } = useI18n();
+  const stageCopy = STAGE_V7_COPY[locale] ?? STAGE_V7_COPY.en;
+  const [logShipImo, setLogShipImo] = useState<string | null>(null);
+  const [hologramOn, setHologramOn] = useState<boolean>(false);
+  const [stageSize, setStageSize] = useState<{ w: number; h: number }>({ w: 1280, h: 720 });
+  const logShip = logShipImo ? fleetShips.find((s) => s.imo === logShipImo) ?? null : null;
+  const logVaultRecord = logShip ? vaultRecords.find((r) => r.imo === logShip.imo) ?? null : null;
   const sCopy = STUDIO_V6_COPY[locale] ?? STUDIO_V6_COPY.en;
   const dimLabels =
     locale === 'tr'
@@ -400,6 +435,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
   const hologramRef = useRef<CompanyHologram | null>(null);
   const camTweenRef = useRef<{ from: THREE.Vector3; to: THREE.Vector3; startMs: number; durMs: number } | null>(null);
   const effLoaRef = useRef<number>(72);
+  const seaGroupRef = useRef<THREE.Group | null>(null);
   // Live parts of a digital twin: the radar scanner turns, the hull rides the swell and the
   // COLREGS navigation lights follow the deck-lights switch.
   const twinLiveRef = useRef<{
@@ -478,6 +514,15 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
     renderCtrlRef.current.markDirty();
   };
 
+  // Keep the reflective plinth sized to the ship on stage.
+  useEffect(() => {
+    const g = seaGroupRef.current;
+    if (!g) return;
+    const r = stageSeaRadius(effLoa);
+    g.scale.set(r, 1, r);
+    renderCtrlRef.current.markDirty();
+  }, [effLoa]);
+
   // Sync bow flip (+Z 180° yaw) smoothly in-place
   useEffect(() => {
     if (hullPivotRef.current) {
@@ -528,6 +573,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       stageGroupRef.current = null;
       dirLightRef.current = null;
       sceneRef.current = null;
+      seaGroupRef.current = null;
       rendererRef.current = null;
       loadedGlbKeyRef.current = null;
       controls?.dispose();
@@ -552,12 +598,11 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.06;
 
-      // Night-harbour stage: gradient sky dome, live reflective sea, horizon haze.
-      scene.background = new THREE.Color('#02060C');
-      scene.fog = new THREE.Fog('#0C2735', 420, 1500);
+      // Launch stage: void field (the company mark is painted into it by the backdrop effect) and a
+      // reflective sea disc that fades into the void.
+      scene.background = new THREE.Color(STAGE_VOID_HEX);
       sceneRef.current = scene;
-      const sky = createStudioSky(1700);
-      scene.add(sky);
+      setStageSize({ w: width, h: height });
 
       const pmrem = new THREE.PMREMGenerator(renderer);
       const roomEnv = new RoomEnvironment();
@@ -581,8 +626,17 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       scene.add(dirLight);
       dirLightRef.current = dirLight;
 
-      const sea = createStudioSea(3200, new THREE.Vector3(-40, 60, -70));
-      scene.add(sea);
+      // Unit sea disc scaled to the ship (see the vessel effect): a reflective plinth a little longer
+      // than the ship, so the company mark stays in view behind it.
+      const sea = createStageSea(1, new THREE.Vector3(-40, 60, -70));
+      const seaGroup = new THREE.Group();
+      seaGroup.name = 'STUDIO_STAGE_SEA_GROUP';
+      seaGroup.add(sea);
+      seaGroup.add(createStageSeaFade(0.42, 1.002));
+      const seaR = stageSeaRadius(72);
+      seaGroup.scale.set(seaR, 1, seaR);
+      scene.add(seaGroup);
+      seaGroupRef.current = seaGroup;
       const seaUniforms = (sea.material as THREE.ShaderMaterial).uniforms;
 
       const stageGroup = new THREE.Group();
@@ -622,6 +676,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
         cam.updateProjectionMatrix();
         renderer.setPixelRatio(clampDpr());
         renderer.setSize(nw, nh, false);
+        setStageSize({ w: nw, h: nh });
         renderCtrlRef.current.markDirty();
       };
       window.addEventListener('resize', onResize);
@@ -648,7 +703,6 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
           if (k >= 1) camTweenRef.current = null;
         }
         controls?.update();
-        sky.position.copy(cam.position);
         if (!reducedMotion) seaUniforms.time.value = nowMs / 1000 * 0.45;
         const twin = twinLiveRef.current;
         const pivot = hullPivotRef.current;
@@ -686,7 +740,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
   useEffect(() => {
     const scene = sceneRef.current;
     const label = (companyName || '').trim();
-    if (!scene || (!label && !companyLogoDataUrl)) return;
+    if (!scene || !hologramOn || (!label && !companyLogoDataUrl)) return;
     let disposed = false;
     let holo: CompanyHologram | null = null;
     void createCompanyHologram({
@@ -713,7 +767,43 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       }
       renderCtrlRef.current.markDirty();
     };
-  }, [companyName, companyShortCode, companyLogoDataUrl, brandColorHex]);
+  }, [companyName, companyShortCode, companyLogoDataUrl, brandColorHex, hologramOn]);
+
+  // The company mark as the stage backdrop, repainted at the canvas' aspect so it is never stretched.
+  useEffect(() => {
+    const scene = sceneRef.current;
+    if (!scene) return;
+    let disposed = false;
+    let tex: THREE.Texture | null = null;
+    const timer = window.setTimeout(() => {
+      void createLogoBackdropTexture({
+        logoDataUrl: companyLogoDataUrl || null,
+        label: (companyName || companyShortCode || '').trim(),
+        brandColorHex,
+        width: stageSize.w,
+        height: stageSize.h,
+      }).then((nextTex) => {
+        if (!nextTex) return;
+        if (disposed || sceneRef.current !== scene) {
+          nextTex.dispose();
+          return;
+        }
+        const prev = scene.background;
+        scene.background = nextTex;
+        tex = nextTex;
+        if (prev instanceof THREE.Texture) prev.dispose();
+        renderCtrlRef.current.markDirty();
+      });
+    }, 120);
+    return () => {
+      disposed = true;
+      window.clearTimeout(timer);
+      if (tex && scene.background === tex) {
+        scene.background = new THREE.Color(STAGE_VOID_HEX);
+        tex.dispose();
+      }
+    };
+  }, [companyName, companyShortCode, companyLogoDataUrl, brandColorHex, stageSize.w, stageSize.h]);
 
   // Debounced stage overlay & vessel mesh synchronization without destroying renderer/PMREM
   useEffect(() => {
@@ -1084,604 +1174,377 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
 
   const sizeKb = Math.max(0, Math.round(sizeBytes / 1024));
 
+  const govTone = formalGate.status === 'CLEARED' ? '#34D399' : '#F87171';
+  const headName = vesselName || (imo ? `IMO ${imo}` : stageCopy.noShip);
+  const openFleetShip = (ship: StudioFleetShip) => {
+    setLogShipImo((cur) => (cur === ship.imo && ship.imo === imo ? null : ship.imo));
+    if (ship.imo !== imo) onOpenFleetShip?.(ship);
+  };
+
   return (
     <section
       data-testid="fleet-studio-3d-room"
-      className="caelus-fleet-studio-room"
-      style={{
-        position: 'relative',
-        width: '100%',
-        height: '100%',
-        minHeight: '520px',
-        background: '#091121',
-        display: 'flex',
-        flexDirection: 'column',
-        overflow: 'hidden',
-      }}
+      className="caelus-fleet-studio-room fs-room"
+      style={{ ['--fs-brand' as string]: brandColorHex || '#38BDF8' } as React.CSSProperties}
     >
-      {/* WebGL Deep Maritime Obsidian Canvas Host */}
-      <div
-        ref={mountRef}
-        data-testid="fleet-studio-webgl-canvas-host"
-        style={{
-          position: 'absolute',
-          inset: 0,
-          width: '100%',
-          height: '100%',
-          background: '#091121',
-        }}
-      />
+      {/* WebGL stage: company mark as backdrop, reflective sea, the ship */}
+      <div ref={mountRef} data-testid="fleet-studio-webgl-canvas-host" className="fs-canvas" />
 
-      {/* Empty-State / Subtle Waterline Technical Blueprint Grid Backdrop when no GLB forged yet */}
-      {!glbBuffer && (
-        <div
-          data-testid="fleet-studio-room-empty"
-          style={{
-            position: 'absolute',
-            inset: 0,
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '12px',
-            padding: '32px',
-            background: 'radial-gradient(ellipse 75% 70% at 50% 45%, #0F1D36 0%, #091121 100%)',
-            zIndex: 2,
-            textAlign: 'center',
-          }}
-        >
-          <svg
-            width="280"
-            height="110"
-            viewBox="0 0 280 110"
-            aria-hidden="true"
-            style={{ opacity: 0.72 }}
-          >
-            <line x1="12" y1="78" x2="268" y2="78" stroke="#38BDF8" strokeWidth="1" strokeDasharray="4 4" />
-            <line x1="12" y1="96" x2="268" y2="96" stroke="#334155" strokeWidth="1" />
-            <path
-              d="M 38 78 L 52 90 L 218 90 L 244 72 L 230 62 L 194 62 L 182 40 L 82 40 L 68 62 L 42 62 Z"
-              fill="rgba(15, 25, 45, 0.85)"
-              stroke={brandColorHex || '#38BDF8'}
-              strokeWidth="1.5"
-            />
-            <line x1="42" y1="70" x2="236" y2="70" stroke={brandColorHex || '#38BDF8'} strokeWidth="2.5" />
-          </svg>
-          <div style={{ fontSize: '13px', fontWeight: 700, color: '#F1F5F9' }}>
-            {tf('fleet-studio-title')}
-          </div>
-          <div style={{ maxWidth: '420px', fontSize: '12px', color: '#94A3B8', lineHeight: 1.5 }}>
-            {tf('studio-room-empty-hint')}
-          </div>
-        </div>
-      )}
+      <div className={`fs-hud${logShip ? ' has-log' : ''}`}>
+        {/* Row 1 — fleet strip: one card per ship, with its own photo */}
+        <StudioFleetStrip
+          ships={fleetShips}
+          activeImo={imo}
+          openLogImo={logShipImo}
+          locale={locale}
+          onOpenShip={openFleetShip}
+        />
 
-      {/* Top-Left Minimal Floating Pill: IMO + LOA × Beam × Draft + SHA-256 (short) */}
-      <div
-        data-testid="studio-top-left-telemetry-pill"
-        className="caelus-frosted-panel"
-        style={{
-          position: 'absolute',
-          top: '12px',
-          left: '12px',
-          maxWidth: 'calc(100% - 392px)',
-          zIndex: 10,
-          padding: '7px 11px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '4px',
-        }}
-      >
-        <div className="fleet-metrics" data-testid="studio-metrics-readout">
-          {[
-            { k: dimLabels[0], v: fmtMaritimeNum(effLoa, 1) },
-            { k: dimLabels[1], v: fmtMaritimeNum(effBeam, 1) },
-            { k: dimLabels[2], v: fmtMaritimeNum(effDraft, 2) },
-            { k: dimLabels[3], v: fmtMaritimeNum(formalGate.effectiveUkcMeters, 2) },
-          ].map((m) => (
-            <div key={m.k} className="fleet-metric">
-              <span className="fleet-metric-v caelus-telemetry-num">
-                {m.v}
-                <small>{t('ui.unitMeter')}</small>
-              </span>
-              <span className="fleet-metric-k">{m.k}</span>
+        {/* Row 2 — headline: company, ship name, dimensions */}
+        <div className="fs-head">
+          <div data-testid="studio-top-left-telemetry-pill" className="fs-title">
+            {companyName && <DecodeText className="fs-title-company" text={companyName} testId="studio-head-company" />}
+            <DecodeText as="h2" className="fs-title-name" text={headName} testId="studio-head-ship" />
+            <div className="fs-readout">
+              <div className="fleet-metrics" data-testid="studio-metrics-readout">
+                {[
+                  { k: dimLabels[0], v: fmtMaritimeNum(effLoa, 1) },
+                  { k: dimLabels[1], v: fmtMaritimeNum(effBeam, 1) },
+                  { k: dimLabels[2], v: fmtMaritimeNum(effDraft, 2) },
+                  { k: dimLabels[3], v: fmtMaritimeNum(formalGate.effectiveUkcMeters, 2) },
+                ].map((m) => (
+                  <div key={m.k} className="fleet-metric">
+                    <span className="fleet-metric-v caelus-telemetry-num">
+                      {m.v}
+                      <small>{t('ui.unitMeter')}</small>
+                    </span>
+                    <span className="fleet-metric-k">{m.k}</span>
+                  </div>
+                ))}
+              </div>
+              <div
+                data-testid="studio-sea-state-line"
+                className="caelus-telemetry-num fs-sea-line"
+                title={seaLine}
+                style={{ color: seaSample ? '#9CD8F0' : 'var(--fs-ink-3)' }}
+              >
+                {seaLine.split('\n').map((l) => (
+                  <div key={l}>{l}</div>
+                ))}
+              </div>
+              <div className="fleet-metrics-id caelus-telemetry-num">
+                <span>
+                  {t('ui.labelImo')} {imo || '—'}
+                </span>
+                <span data-testid="studio-sha256-short">
+                  {t('ui.labelSha')} {glbSha256 ? glbSha256.slice(0, 12) : '—'}
+                </span>
+              </div>
             </div>
-          ))}
-        </div>
-        <div
-          data-testid="studio-sea-state-line"
-          className="caelus-telemetry-num"
-          title={seaLine}
-          style={{ fontSize: '10.5px', lineHeight: 1.45, color: seaSample ? '#9CD8F0' : '#8CA2B3', width: 0, minWidth: '100%', whiteSpace: 'normal' }}
-        >
-          {seaLine.split('\n').map((l) => (
-            <div key={l}>{l}</div>
-          ))}
-        </div>
-        <div className="fleet-metrics-id caelus-telemetry-num">
-          <span>
-            {t('ui.labelImo')} {imo || '—'}
-          </span>
-          <span data-testid="studio-sha256-short">
-            {t('ui.labelSha')} {glbSha256 ? glbSha256.slice(0, 12) : '—'}
-          </span>
-        </div>
-      </div>
+          </div>
 
-      {/* Top-Right Governance Stack: Ada SPARK + Z3/Lean 4 Safety Gate + RAPIDS Parquet Lakehouse */}
-      <div
-        style={{
-          position: 'absolute',
-          top: '12px',
-          right: '12px',
-          zIndex: 12,
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'flex-end',
-          gap: '6px',
-        }}
-      >
-        {/* Formally Verified Safety Badge (Ada SPARK + Z3 / Lean 4 + KANIT ProvenancePopover) */}
-        <div
-          data-testid="studio-ada-spark-badge"
-          data-gate-status={formalGate.status}
-          className="caelus-frosted-panel"
-          style={{
-            padding: '6px 10px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            borderColor:
-              formalGate.status === 'CLEARED'
-                ? 'var(--caelus-status-cleared-fg)'
-                : 'var(--caelus-status-halt-fg)',
-          }}
-        >
-          {formalGate.status === 'CLEARED' ? (
-            <ShieldCheck size={14} color="#34D399" />
+        </div>
+
+        {/* Row 3 — the stage itself stays clear; only state banners and the GPU bridge panel sit here */}
+        <div className="fs-stage">
+          {cutawayEnabled ? (
+            <div data-testid="studio-cutaway-active-banner" className="fs-banner caelus-telemetry-num">
+              {sCopy.cutawayLegend}
+            </div>
           ) : (
-            <ShieldAlert size={14} color="#F87171" />
+            <span />
           )}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
-            <span
-              style={{
-                fontSize: '11px',
-                fontWeight: 700,
-                color: formalGate.status === 'CLEARED' ? '#34D399' : '#F87171',
-              }}
-            >
-              {formalGate.status === 'CLEARED'
-                ? tf('studio-badge-ada-spark-ok')
-                : tf('studio-badge-ada-spark-halt')}
-            </span>
-            <span className="caelus-telemetry-num" style={{ fontSize: '10px', color: '#94A3B8' }}>
-              {tf('studio-formal-gate-label')} ·{' '}
-              {formalGate.ed25519Status === 'VERIFIED'
-                ? tf('studio-ed25519-verified')
-                : tf('studio-ed25519-pending')}
-            </span>
-          </div>
-          <button
-            type="button"
-            data-testid="studio-ada-spark-proof-btn"
-            className="caelus-btn-ghost"
-            onClick={() => setProvenanceOpen((v) => !v)}
-            style={{ padding: '2px 8px', fontSize: '10px' }}
-          >
-            {tf('btn-provenance')}
-          </button>
-        </div>
 
-        {formalGate.status === 'FAIL_CLOSED_HALT' && formalGate.diagnostics.length > 0 && (
-          <div
-            data-testid="studio-ada-spark-diagnostic-line"
-            className="caelus-frosted-panel"
-            style={{
-              maxWidth: '340px',
-              padding: '5px 9px',
-              borderColor: 'var(--caelus-status-halt-fg)',
-              color: '#F87171',
-              fontSize: '10px',
-              lineHeight: 1.35,
-              textAlign: 'right',
-            }}
-          >
-            {tDiag(formalGate.diagnostics[0])}
-          </div>
-        )}
-
-        {/* Apache Spark + NVIDIA RAPIDS Lakehouse Parquet Sync Indicator (M07, M33, M45) */}
-        <div
-          data-testid="studio-rapids-lakehouse-badge"
-          data-rapids-synced={rapids.synced ? 'true' : 'false'}
-          className="caelus-frosted-panel"
-          style={{
-            padding: '5px 10px',
-            display: 'flex',
-            alignItems: 'center',
-            gap: '7px',
-            borderColor: rapids.synced ? 'rgba(52, 211, 153, 0.45)' : 'var(--caelus-border-subtle)',
-          }}
-        >
-          <Database size={13} color={rapids.synced ? '#34D399' : '#94A3B8'} />
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
-            <span
-              style={{
-                fontSize: '10.5px',
-                fontWeight: 700,
-                color: rapids.synced ? '#34D399' : '#CBD5E1',
-              }}
-            >
-              {rapids.synced
-                ? tf('studio-badge-rapids-synced')
-                : tf('studio-badge-rapids-pending')}
-            </span>
-            {rapids.summary && (
-              <span className="caelus-telemetry-num" style={{ fontSize: '9.5px', color: '#94A3B8' }}>
-                {tf('studio-badge-rapids-detail', {
-                  rows: rapids.summary.rowCount,
-                  sizeKb: Math.max(1, Math.round(rapids.summary.sizeBytes / 1024)),
-                })}
-              </span>
-            )}
-          </div>
-          <input
-            ref={parquetInputRef}
-            type="file"
-            accept=".parquet"
-            data-testid="studio-rapids-parquet-input"
-            aria-label={tf('studio-badge-rapids-sync-btn')}
-            style={{ display: 'none' }}
-            onChange={(e) => {
-              void handleParquetFileUpload(e.target.files?.[0]);
-              e.target.value = '';
-            }}
-          />
-          <button
-            type="button"
-            data-testid="studio-rapids-sync-btn"
-            className="caelus-btn-ghost"
-            onClick={() => {
-              void rapidsLakehouseStore.syncFromCarbonDaemon();
-            }}
-            title={tf('studio-badge-rapids-sync-btn')}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '3px',
-              padding: '2px 7px',
-              fontSize: '10px',
-            }}
-          >
-            <RefreshCw size={10} className={rapids.syncing ? 'caelus-spin' : undefined} />
-            <span>{tf('studio-badge-rapids-sync-btn')}</span>
-          </button>
-          <button
-            type="button"
-            data-testid="studio-rapids-upload-btn"
-            className="caelus-btn-ghost"
-            onClick={() => parquetInputRef.current?.click()}
-            title={tf('btn-upload')}
-            aria-label={tf('btn-upload')}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              padding: '2px 6px',
-              fontSize: '10px',
-            }}
-          >
-            <Upload size={10} />
-          </button>
-        </div>
-
-        {/* Clickable Provenance Popover (SHA-256 + Ed25519 + Ada SPARK/Z3/Lean4) */}
-        {provenanceOpen && (
-          <div style={{ marginTop: '4px' }}>
-            <ProvenancePopover
-              provenance={provenanceEnvelope}
-              lineageSteps={lineageSteps}
-              ed25519SignatureHex={formalGate.ed25519SignatureHex}
-              formalGateStatus={formalGate.status}
-              onClose={() => setProvenanceOpen(false)}
-            />
-          </div>
-        )}
-      </div>
-
-      {/* Bottom-Center Compact Studio Toolbar: [Iso | Port | Starboard | Bow] | [Flip Bow +Z] | [.GLB] | [.usdc] */}
-      <div
-        data-testid="studio-bottom-toolbar"
-        className="caelus-frosted-panel"
-        style={{
-          position: 'absolute',
-          bottom: '12px',
-          left: '12px',
-          maxWidth: 'calc(100% - 268px)',
-          zIndex: 10,
-          padding: '5px 8px',
-          display: 'flex',
-          alignItems: 'center',
-          flexWrap: 'wrap',
-          gap: '5px',
-        }}
-      >
-        {(
-          [
-            { id: 'iso' as const, label: tf('studio-cam-iso') },
-            { id: 'port' as const, label: tf('studio-cam-port') },
-            { id: 'starboard' as const, label: tf('studio-cam-starboard') },
-            { id: 'bow' as const, label: tf('studio-cam-bow') },
-          ]
-        ).map((camBtn) => (
-          <button
-            key={camBtn.id}
-            type="button"
-            data-testid={`studio-cam-${camBtn.id}`}
-            aria-pressed={activePreset === camBtn.id}
-            className={activePreset === camBtn.id ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
-            onClick={() => applyCameraPreset(camBtn.id)}
-            style={{ padding: '4px 8px', fontSize: '11px' }}
-          >
-            {camBtn.label}
-          </button>
-        ))}
-
-        <span style={{ width: '1px', height: '18px', background: 'var(--caelus-border-subtle)', margin: '0 2px' }} />
-
-        <button
-          type="button"
-          data-testid="studio-btn-cutaway-anatomy"
-          aria-pressed={cutawayEnabled}
-          className={cutawayEnabled ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
-          onClick={() => setCutawayEnabled((v) => !v)}
-          style={{ padding: '4px 9px', fontSize: '11px', borderRadius: '0px' }}
-        >
-          {sCopy.cutawayBtn}
-        </button>
-
-        <button
-          type="button"
-          data-testid="studio-btn-wireframe"
-          aria-pressed={wireframeEnabled}
-          className={wireframeEnabled ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
-          onClick={() => setWireframeEnabled((v) => !v)}
-          style={{ padding: '4px 8px', fontSize: '11px', borderRadius: '0px' }}
-        >
-          {sCopy.wireframeBtn}
-        </button>
-
-        <button
-          type="button"
-          data-testid="studio-btn-deck-lights"
-          aria-pressed={deckLightsBoost}
-          className={deckLightsBoost ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
-          onClick={() => setDeckLightsBoost((v) => !v)}
-          style={{ padding: '4px 8px', fontSize: '11px', borderRadius: '0px' }}
-        >
-          {sCopy.deckLightsBtn}
-        </button>
-
-        <button
-          type="button"
-          data-testid="studio-btn-measure"
-          aria-pressed={measureVisible}
-          className={measureVisible ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
-          onClick={() => setMeasureVisible((v) => !v)}
-          style={{ padding: '4px 8px', fontSize: '11px', borderRadius: '0px' }}
-        >
-          {sCopy.measureBtn}
-        </button>
-
-        <span style={{ width: '1px', height: '18px', background: 'var(--caelus-border-subtle)', margin: '0 2px' }} />
-
-        <button
-          type="button"
-          data-testid="fleet-btn-flip-bow"
-          aria-pressed={flipBowZ}
-          className={flipBowZ ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
-          onClick={onToggleFlipBow}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '4px',
-            padding: '4px 9px',
-            fontSize: '11px',
-          }}
-        >
-          <FlipHorizontal2 size={12} />
-          <span>{tf('fleet-btn-flip-bow')}</span>
-        </button>
-
-        <button
-          type="button"
-          data-testid="studio-btn-export-glb"
-          className="caelus-btn-ghost"
-          disabled={!glbBuffer}
-          onClick={onExportGlb}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '4px',
-            padding: '4px 9px',
-            fontSize: '11px',
-          }}
-        >
-          <Download size={12} />
-          <span>{tf('studio-btn-export-glb')}</span>
-        </button>
-
-        <button
-          type="button"
-          data-testid="studio-btn-export-usd"
-          className="caelus-btn-ghost"
-          disabled={!hasOpenUsd}
-          onClick={onExportOpenUsd}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '4px',
-            padding: '4px 9px',
-            fontSize: '11px',
-            borderRadius: '0px',
-          }}
-        >
-          <FileBox size={12} />
-          <span>{sCopy.downloadUsdzBtn}</span>
-        </button>
-
-        <button
-          type="button"
-          data-testid="studio-btn-inspect-usda"
-          className="caelus-btn-ghost"
-          disabled={!hasOpenUsd}
-          onClick={() => setUsdaModalOpen(true)}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '4px',
-            padding: '4px 9px',
-            fontSize: '11px',
-            borderRadius: '0px',
-          }}
-        >
-          <FileBox size={12} />
-          <span>{sCopy.inspectUsdaBtn}</span>
-        </button>
-
-        {onOpenOnGlobe && glbBuffer && (
-          <button
-            type="button"
-            data-testid="studio-btn-open-globe"
-            className="caelus-btn-ghost"
-            onClick={onOpenOnGlobe}
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: '4px',
-              padding: '4px 9px',
-              fontSize: '11px',
-            }}
-          >
-            <Compass size={12} />
-            <span>{tf('studio-btn-open-globe')}</span>
-          </button>
-        )}
-
-        <button
-          type="button"
-          data-testid="studio-btn-photo-glb-bridge"
-          aria-pressed={bridgePanelOpen}
-          className={bridgePanelOpen ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
-          onClick={() => setBridgePanelOpen((v) => !v)}
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '4px',
-            padding: '4px 9px',
-            fontSize: '11px',
-          }}
-        >
-          <Upload size={12} />
-          <span>{t('ui.gpuGlbBadge')}</span>
-        </button>
-      </div>
-
-      {/* İsteğe Bağlı Manuel Yerel GPU (TRELLIS.2 / Hunyuan3D-2 / TripoSR) & Tarayıcı GLB Su Hattı y=0 Köprüsü */}
-      {bridgePanelOpen && (
-        <div
-          data-testid="studio-photo-glb-bridge-panel"
-          className="caelus-frosted-panel"
-          style={{
-            position: 'absolute',
-            bottom: '56px',
-            left: '12px',
-            width: '320px',
-            maxWidth: 'calc(100% - 24px)',
-            zIndex: 14,
-            padding: '10px',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '7px',
-            fontSize: '11px',
-          }}
-        >
-          <div style={{ fontWeight: 700, color: '#F1F5F9' }}>
-            {t('ui.gpuProvidersLabel')}
-          </div>
-          <select
-            data-testid="studio-gpu-engine-select"
-            value={selectedGpuEngine}
-            onChange={(e) => setSelectedGpuEngine(e.target.value as Photo3DEngineId)}
-            className="caelus-input"
-            style={{ padding: '4px 7px', fontSize: '11px' }}
-          >
-            {PHOTO_TO_3D_ENGINES.map((eng) => (
-              <option key={eng.id} value={eng.id}>
-                {eng.titleTr}
-              </option>
-            ))}
-          </select>
-          <div style={{ display: 'flex', gap: '6px' }}>
-            <button
-              type="button"
-              data-testid="studio-gpu-run-btn"
-              disabled={bridgeBusy}
-              onClick={() => void handleBridgeManualGpuRun()}
-              className="caelus-btn-primary"
-              style={{ flex: 1, padding: '4px 8px', fontSize: '10.5px' }}
-            >
-              {t('ui.daemonGpuBtn')}
-            </button>
-            <input
-              ref={glbBridgeInputRef}
-              type="file"
-              accept=".glb"
-              data-testid="studio-glb-pack-input"
-              style={{ display: 'none' }}
-              onChange={(e) => {
-                void handleBridgeLocalGlbImport(e.target.files?.[0]);
-                e.target.value = '';
-              }}
-            />
-            <button
-              type="button"
-              data-testid="studio-glb-pack-btn"
-              disabled={bridgeBusy}
-              onClick={() => glbBridgeInputRef.current?.click()}
-              className="caelus-btn-ghost"
-              style={{ flex: 1, padding: '4px 8px', fontSize: '10.5px' }}
-            >
-              {t('ui.glbWaterlineBtn')}
-            </button>
-          </div>
-          {bridgeStatusMsg && (
-            <div data-testid="studio-glb-bridge-status" className="caelus-telemetry-num" style={{ fontSize: '10px', color: '#7DD3FC' }}>
-              {bridgeStatusMsg}
+          {!glbBuffer && (
+            <div data-testid="fleet-studio-room-empty" className="fs-empty">
+              <span className="fs-eyebrow">{tf('fleet-studio-title')}</span>
+              <span className="fs-empty-hint">{tf('studio-room-empty-hint')}</span>
             </div>
           )}
-        </div>
-      )}
 
-      {cutawayEnabled && (
-        <div
-          data-testid="studio-cutaway-active-banner"
-          className="caelus-telemetry-num"
-          style={{
-            position: 'absolute',
-            top: '12px',
-            left: '12px',
-            zIndex: 11,
-            background: 'rgba(0, 0, 0, 0.92)',
-            border: '1px solid #D97706',
-            color: '#FDE68A',
-            padding: '5px 10px',
-            fontSize: '10.5px',
-            fontWeight: 700,
-          }}
-        >
-          {sCopy.cutawayLegend}
+          {bridgePanelOpen ? (
+            <div data-testid="studio-photo-glb-bridge-panel" className="fs-panel">
+              <div style={{ fontWeight: 700, color: '#F1F5F9' }}>{t('ui.gpuProvidersLabel')}</div>
+              <select
+                data-testid="studio-gpu-engine-select"
+                value={selectedGpuEngine}
+                onChange={(e) => setSelectedGpuEngine(e.target.value as Photo3DEngineId)}
+                className="caelus-input"
+                style={{ padding: '4px 7px', fontSize: '11px', borderRadius: 0 }}
+              >
+                {PHOTO_TO_3D_ENGINES.map((eng) => (
+                  <option key={eng.id} value={eng.id}>
+                    {eng.titleTr}
+                  </option>
+                ))}
+              </select>
+              <div style={{ display: 'flex', gap: '6px' }}>
+                <button
+                  type="button"
+                  data-testid="studio-gpu-run-btn"
+                  disabled={bridgeBusy}
+                  onClick={() => void handleBridgeManualGpuRun()}
+                  className="fs-btn"
+                  style={{ flex: 1 }}
+                >
+                  {t('ui.daemonGpuBtn')}
+                </button>
+                <input
+                  ref={glbBridgeInputRef}
+                  type="file"
+                  accept=".glb"
+                  data-testid="studio-glb-pack-input"
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    void handleBridgeLocalGlbImport(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+                <button
+                  type="button"
+                  data-testid="studio-glb-pack-btn"
+                  disabled={bridgeBusy}
+                  onClick={() => glbBridgeInputRef.current?.click()}
+                  className="fs-btn"
+                  style={{ flex: 1 }}
+                >
+                  {t('ui.glbWaterlineBtn')}
+                </button>
+              </div>
+              {bridgeStatusMsg && (
+                <div data-testid="studio-glb-bridge-status" className="caelus-telemetry-num" style={{ fontSize: '10px', color: '#7DD3FC' }}>
+                  {bridgeStatusMsg}
+                </div>
+              )}
+            </div>
+          ) : (
+            <span />
+          )}
         </div>
-      )}
+
+        {/* Rows 2–3, right — logs of the ship whose card was pressed */}
+        {logShip && (
+          <StudioShipLogDrawer
+            ship={logShip}
+            vaultRecord={logVaultRecord}
+            locale={locale}
+            onClose={() => setLogShipImo(null)}
+          />
+        )}
+
+        {/* Row 4 — dock: camera, view, ship and export controls; governance badges and engine budget at the right */}
+        <div className="fs-dock">
+          <div data-testid="studio-bottom-toolbar" className="fs-toolbar">
+            {(
+              [
+                { id: 'iso' as const, label: tf('studio-cam-iso') },
+                { id: 'port' as const, label: tf('studio-cam-port') },
+                { id: 'starboard' as const, label: tf('studio-cam-starboard') },
+                { id: 'bow' as const, label: tf('studio-cam-bow') },
+              ]
+            ).map((camBtn) => (
+              <button
+                key={camBtn.id}
+                type="button"
+                data-testid={`studio-cam-${camBtn.id}`}
+                aria-pressed={activePreset === camBtn.id}
+                className="fs-btn"
+                onClick={() => applyCameraPreset(camBtn.id)}
+              >
+                {camBtn.label}
+              </button>
+            ))}
+
+            <span className="fs-toolbar-sep" />
+
+            <button type="button" data-testid="studio-btn-cutaway-anatomy" aria-pressed={cutawayEnabled} className="fs-btn" onClick={() => setCutawayEnabled((v) => !v)}>
+              {sCopy.cutawayBtn}
+            </button>
+            <button type="button" data-testid="studio-btn-wireframe" aria-pressed={wireframeEnabled} className="fs-btn" onClick={() => setWireframeEnabled((v) => !v)}>
+              {sCopy.wireframeBtn}
+            </button>
+            <button type="button" data-testid="studio-btn-deck-lights" aria-pressed={deckLightsBoost} className="fs-btn" onClick={() => setDeckLightsBoost((v) => !v)}>
+              {sCopy.deckLightsBtn}
+            </button>
+            <button type="button" data-testid="studio-btn-measure" aria-pressed={measureVisible} className="fs-btn" onClick={() => setMeasureVisible((v) => !v)}>
+              {sCopy.measureBtn}
+            </button>
+            <button
+              type="button"
+              data-testid="studio-btn-hologram"
+              aria-pressed={hologramOn}
+              className="fs-btn"
+              disabled={!companyName && !companyLogoDataUrl}
+              onClick={() => setHologramOn((v) => !v)}
+            >
+              {stageCopy.hologram}
+            </button>
+
+            <span className="fs-toolbar-sep" />
+
+            <button type="button" data-testid="fleet-btn-flip-bow" aria-pressed={flipBowZ} className="fs-btn" onClick={onToggleFlipBow}>
+              <FlipHorizontal2 size={12} />
+              <span>{tf('fleet-btn-flip-bow')}</span>
+            </button>
+            <button type="button" data-testid="studio-btn-export-glb" className="fs-btn" disabled={!glbBuffer} onClick={onExportGlb}>
+              <Download size={12} />
+              <span>{tf('studio-btn-export-glb')}</span>
+            </button>
+            <button type="button" data-testid="studio-btn-export-usd" className="fs-btn" disabled={!hasOpenUsd} onClick={onExportOpenUsd}>
+              <FileBox size={12} />
+              <span>{sCopy.downloadUsdzBtn}</span>
+            </button>
+            <button type="button" data-testid="studio-btn-inspect-usda" className="fs-btn" disabled={!hasOpenUsd} onClick={() => setUsdaModalOpen(true)}>
+              <FileBox size={12} />
+              <span>{sCopy.inspectUsdaBtn}</span>
+            </button>
+            {onOpenOnGlobe && glbBuffer && (
+              <button type="button" data-testid="studio-btn-open-globe" className="fs-btn" onClick={onOpenOnGlobe}>
+                <Compass size={12} />
+                <span>{tf('studio-btn-open-globe')}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              data-testid="studio-btn-photo-glb-bridge"
+              aria-pressed={bridgePanelOpen}
+              className="fs-btn"
+              onClick={() => setBridgePanelOpen((v) => !v)}
+            >
+              <Upload size={12} />
+              <span>{t('ui.gpuGlbBadge')}</span>
+            </button>
+          </div>
+
+          <div className="fs-dock-side">
+            <div className="fs-gov">
+              {/* Formally verified safety badge (Ada SPARK + Z3 / Lean 4) with its provenance */}
+              <div
+                data-testid="studio-ada-spark-badge"
+                data-gate-status={formalGate.status}
+                className="fs-gov-row"
+                style={{ ['--fs-gov-tone' as string]: govTone } as React.CSSProperties}
+              >
+                {formalGate.status === 'CLEARED' ? <ShieldCheck size={14} color="#34D399" /> : <ShieldAlert size={14} color="#F87171" />}
+                <div className="fs-gov-text">
+                  <span style={{ fontSize: '11px', fontWeight: 700, color: govTone }}>
+                    {formalGate.status === 'CLEARED' ? tf('studio-badge-ada-spark-ok') : tf('studio-badge-ada-spark-halt')}
+                  </span>
+                  <span className="caelus-telemetry-num" style={{ fontSize: '10px', color: '#94A3B8' }}>
+                    {tf('studio-formal-gate-label')} ·{' '}
+                    {formalGate.ed25519Status === 'VERIFIED' ? tf('studio-ed25519-verified') : tf('studio-ed25519-pending')}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  data-testid="studio-ada-spark-proof-btn"
+                  className="fs-btn"
+                  aria-pressed={provenanceOpen}
+                  onClick={() => setProvenanceOpen((v) => !v)}
+                  style={{ height: '22px', padding: '0 8px' }}
+                >
+                  {tf('btn-provenance')}
+                </button>
+              </div>
+
+              {formalGate.status === 'FAIL_CLOSED_HALT' && formalGate.diagnostics.length > 0 && (
+                <div data-testid="studio-ada-spark-diagnostic-line" className="fs-gov-diag">
+                  {tDiag(formalGate.diagnostics[0])}
+                </div>
+              )}
+
+              {/* Apache Spark + NVIDIA RAPIDS lakehouse Parquet sync (M07, M33, M45) */}
+              <div
+                data-testid="studio-rapids-lakehouse-badge"
+                data-rapids-synced={rapids.synced ? 'true' : 'false'}
+                className="fs-gov-row"
+                style={{ ['--fs-gov-tone' as string]: rapids.synced ? '#34D399' : 'rgba(236,241,247,0.22)' } as React.CSSProperties}
+              >
+                <Database size={13} color={rapids.synced ? '#34D399' : '#94A3B8'} />
+                <div className="fs-gov-text">
+                  <span style={{ fontSize: '10.5px', fontWeight: 700, color: rapids.synced ? '#34D399' : '#CBD5E1' }}>
+                    {rapids.synced ? tf('studio-badge-rapids-synced') : tf('studio-badge-rapids-pending')}
+                  </span>
+                  {rapids.summary && (
+                    <span className="caelus-telemetry-num" style={{ fontSize: '9.5px', color: '#94A3B8' }}>
+                      {tf('studio-badge-rapids-detail', {
+                        rows: rapids.summary.rowCount,
+                        sizeKb: Math.max(1, Math.round(rapids.summary.sizeBytes / 1024)),
+                      })}
+                    </span>
+                  )}
+                </div>
+                <input
+                  ref={parquetInputRef}
+                  type="file"
+                  accept=".parquet"
+                  data-testid="studio-rapids-parquet-input"
+                  aria-label={tf('studio-badge-rapids-sync-btn')}
+                  style={{ display: 'none' }}
+                  onChange={(e) => {
+                    void handleParquetFileUpload(e.target.files?.[0]);
+                    e.target.value = '';
+                  }}
+                />
+                <button
+                  type="button"
+                  data-testid="studio-rapids-sync-btn"
+                  className="fs-icon-btn"
+                  onClick={() => {
+                    void rapidsLakehouseStore.syncFromCarbonDaemon();
+                  }}
+                  title={tf('studio-badge-rapids-sync-btn')}
+                  aria-label={tf('studio-badge-rapids-sync-btn')}
+                  style={{ width: '22px', height: '22px' }}
+                >
+                  <RefreshCw size={10} className={rapids.syncing ? 'caelus-spin' : undefined} />
+                </button>
+                <button
+                  type="button"
+                  data-testid="studio-rapids-upload-btn"
+                  className="fs-icon-btn"
+                  onClick={() => parquetInputRef.current?.click()}
+                  title={tf('btn-upload')}
+                  aria-label={tf('btn-upload')}
+                  style={{ width: '22px', height: '22px' }}
+                >
+                  <Upload size={10} />
+                </button>
+              </div>
+
+              {provenanceOpen && (
+                <div className="fs-gov-popover">
+                  <ProvenancePopover
+                    provenance={provenanceEnvelope}
+                    lineageSteps={lineageSteps}
+                    ed25519SignatureHex={formalGate.ed25519SignatureHex}
+                    formalGateStatus={formalGate.status}
+                    onClose={() => setProvenanceOpen(false)}
+                  />
+                </div>
+              )}
+            </div>
+            {/* Engineering budget (tabular numbers + active execution tier) */}
+          <div data-testid="studio-engineering-budget-badge" className="fs-budget">
+            <span
+              data-testid="studio-execution-tier-pill"
+              style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: executionTier === 'NVIDIA_TENSORRT_FP16' ? '#34D399' : '#7DD3FC' }}
+            >
+              {executionTier === 'NVIDIA_TENSORRT_FP16' ? tf('studio-tier-tensorrt') : tf('studio-tier-cpu')}
+            </span>
+            <span className="caelus-telemetry-num" style={{ fontSize: '11px', color: '#ECF1F7' }}>
+              {forging
+                ? tf('studio-forging-progress', {
+                    tier: executionTier === 'NVIDIA_TENSORRT_FP16' ? 'TensorRT' : 'CPU INT8',
+                  })
+                : glbBuffer
+                  ? `${fmtMaritimeNum(triangleCount, 0)} tris · ${fmtMaritimeNum(sizeKb, 0)} KB · ${fmtMaritimeNum(generationMs, 0)} ms ${executionTier === 'NVIDIA_TENSORRT_FP16' ? 'TensorRT' : 'CPU'}`
+                  : `${vesselName || tf('status-no-data')} · ${flipBowZ ? tf('studio-bow-flipped') : tf('studio-bow-standard')}`}
+            </span>
+          </div>
+          </div>
+        </div>
+      </div>
 
       {usdaModalOpen && (
         <div
@@ -1713,30 +1576,16 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
                   color: ed25519Verified || formalGate.ed25519Status === 'VERIFIED' ? '#34D399' : '#94A3B8',
                 }}
               >
-                {ed25519Verified || formalGate.ed25519Status === 'VERIFIED'
-                  ? sCopy.ed25519Verified
-                  : sCopy.ed25519Pending}
+                {ed25519Verified || formalGate.ed25519Status === 'VERIFIED' ? sCopy.ed25519Verified : sCopy.ed25519Pending}
               </span>
             </div>
             <div style={{ display: 'flex', gap: '6px' }}>
               {onExportUsda && (
-                <button
-                  type="button"
-                  data-testid="studio-btn-download-usda-file"
-                  className="caelus-btn-primary"
-                  onClick={onExportUsda}
-                  style={{ padding: '4px 10px', fontSize: '11px', borderRadius: '0px' }}
-                >
+                <button type="button" data-testid="studio-btn-download-usda-file" className="fs-btn" onClick={onExportUsda}>
                   {sCopy.usdaDownloadBtn}
                 </button>
               )}
-              <button
-                type="button"
-                data-testid="studio-btn-close-usda-modal"
-                className="caelus-btn-ghost"
-                onClick={() => setUsdaModalOpen(false)}
-                style={{ padding: '4px 10px', fontSize: '11px', borderRadius: '0px' }}
-              >
+              <button type="button" data-testid="studio-btn-close-usda-modal" className="fs-btn" onClick={() => setUsdaModalOpen(false)}>
                 {sCopy.closeBtn}
               </button>
             </div>
@@ -1761,45 +1610,6 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
           </pre>
         </div>
       )}
-
-      {/* Bottom-Right Engineering Budget Badge (Tabular Nums + Active Execution Tier) */}
-      <div
-        data-testid="studio-engineering-budget-badge"
-        className="caelus-frosted-panel"
-        style={{
-          position: 'absolute',
-          bottom: '12px',
-          right: '12px',
-          zIndex: 10,
-          padding: '6px 10px',
-          display: 'flex',
-          flexDirection: 'column',
-          alignItems: 'flex-end',
-          gap: '2px',
-        }}
-      >
-        <span
-          data-testid="studio-execution-tier-pill"
-          style={{
-            fontSize: '10.5px',
-            fontWeight: 700,
-            color: executionTier === 'NVIDIA_TENSORRT_FP16' ? '#34D399' : '#38BDF8',
-          }}
-        >
-          {executionTier === 'NVIDIA_TENSORRT_FP16'
-            ? tf('studio-tier-tensorrt')
-            : tf('studio-tier-cpu')}
-        </span>
-        <span className="caelus-telemetry-num" style={{ fontSize: '11px', color: '#F1F5F9' }}>
-          {forging
-            ? tf('studio-forging-progress', {
-                tier: executionTier === 'NVIDIA_TENSORRT_FP16' ? 'TensorRT' : 'CPU INT8',
-              })
-            : glbBuffer
-              ? `${fmtMaritimeNum(triangleCount, 0)} tris · ${fmtMaritimeNum(sizeKb, 0)} KB · ${fmtMaritimeNum(generationMs, 0)} ms ${executionTier === 'NVIDIA_TENSORRT_FP16' ? 'TensorRT' : 'CPU'}`
-              : `${vesselName || tf('status-no-data')} · ${flipBowZ ? tf('studio-bow-flipped') : tf('studio-bow-standard')}`}
-        </span>
-      </div>
     </section>
   );
 };

@@ -44,12 +44,13 @@ import {
 import { getPortByUnlocode } from '../../data/portsRegistry';
 import { useI18n, localizeImoStageLabel, type CaelusLocale } from '../../i18n';
 import { CompanyWorkspace, type ActiveCompanyContext } from './CompanyWorkspace';
-import { FleetRegistry, type RegistryShipSelection } from './FleetRegistry';
+import { FleetRegistry, loadRegistryShipSelection, type RegistryShipSelection } from './FleetRegistry';
 import { companyApi } from '../../data/companyApi';
 import { roleAtLeast } from '../../domain/company/shipFields';
 import { StageCard, StagePlan, type StageStatus } from './StageCard';
 import { VesselPassport } from './VesselPassport';
 import { FleetStudio3DRoom } from './FleetStudio3DRoom';
+import { mergeStudioFleet, useCompanyFleetShips, useStudioFleetRoster } from './studioFleet';
 import { PortEntryPanel } from '../PortEntry/PortEntryPanel';
 import { buildVoyageEtaUrl, fetchVoyageEta, type TwinSeaContext } from '../../data/voyageClient';
 import {
@@ -245,6 +246,9 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
     ? vault.companies.find((c) => c.companyId === companyCtx.company.id) ?? null
     : null;
   const canEditFleet = companyCtx ? roleAtLeast(companyCtx.role, 'fleet_manager') : false;
+  const vaultRoster = useStudioFleetRoster(vault.vessels, companyCtx?.company.id ?? vault.activeCompanyId);
+  const companyRoster = useCompanyFleetShips(companyCtx?.company.id ?? null, activeCompany?.brandColorHex ?? '#38BDF8', registryShip);
+  const fleetRoster = mergeStudioFleet(companyRoster, vaultRoster);
 
   const handleActiveCompanyChange = (ctx: ActiveCompanyContext | null) => {
     setCompanyCtx(ctx);
@@ -1907,6 +1911,21 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
           void handleExportOpenUsd();
         }}
         onExportUsda={handleExportUsda}
+        fleetShips={fleetRoster}
+        vaultRecords={vault.vessels}
+        onOpenFleetShip={(ship) => {
+          if (ship.companyRef && companyCtx) {
+            const { companyId, shipId } = ship.companyRef;
+            void companyApi
+              .ship(companyId, shipId)
+              .then(({ ship: row }) => loadRegistryShipSelection(companyId, row))
+              .then((sel) => handleOpenRegistryShip(sel))
+              .catch(() => undefined);
+            return;
+          }
+          const rec = vault.vessels.find((v) => v.imo === ship.imo);
+          if (rec) handleLoadSealedVessel(rec);
+        }}
         onOpenOnGlobe={
           onOpenOnGlobe && cleanImo && (forgedOutcome || vault.vessels.some((v) => v.imo === cleanImo))
             ? () => {
