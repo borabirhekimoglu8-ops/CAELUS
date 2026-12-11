@@ -431,7 +431,11 @@ async function routeApiRequest(
   }
 
   if (pathname === '/api/v1/fleet/photo-view') {
-    if (method === 'POST') return v1PhotoView.onRequestPost(ctx);
+    if (method === 'POST') {
+      const blocked = await guardPaidEndpoint(ctx, 'vision');
+      if (blocked) return blocked;
+      return v1PhotoView.onRequestPost(ctx);
+    }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
 

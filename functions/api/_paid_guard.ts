@@ -15,24 +15,26 @@ import { jsonResponse, type D1DatabaseLike, type PagesContext, type RateLimiterL
 // When a binding is missing (local dev, Vitest, the E2E preview server) its check is skipped.
 // ---------------------------------------------------------------------------
 
-export type PaidKind = 'chat' | 'translate' | 'fleet' | 'image3d';
+export type PaidKind = 'chat' | 'translate' | 'fleet' | 'vision' | 'image3d';
 
 /** Site-wide calls allowed per UTC day for each group. */
 export const DAILY_CAPS: Record<PaidKind, number> = {
   chat: 300,
   translate: 600,
   fleet: 1500,
+  vision: 300,
   image3d: 60,
 };
 
 /**
  * Per-IP limits are set in the `ratelimits` blocks of wrangler.jsonc and
- * deploy/cloudflare/wrangler.app.jsonc (per minute): chat 6, translate 12, fleet 20, image3d 3.
+ * deploy/cloudflare/wrangler.app.jsonc (per minute): chat 6, translate 12, fleet 20, vision 6, image3d 3.
  */
 const LIMITER_BINDING: Record<PaidKind, keyof NonNullable<PagesContext['env']>> = {
   chat: 'RL_CHAT',
   translate: 'RL_TRANSLATE',
   fleet: 'RL_FLEET',
+  vision: 'RL_VISION',
   image3d: 'RL_IMAGE3D',
 };
 

@@ -107,6 +107,13 @@ describe('paid call guard', () => {
     expect(rl.keys).toEqual(['fleet:203.0.113.7']);
   });
 
+  it('limits the ship photo vision reading separately', async () => {
+    const rl = limiter(false);
+    const res = await guardPaidEndpoint(ctx(req('/api/v1/fleet/photo-view'), { RL_VISION: rl, RL_FLEET: limiter(true) }), 'vision');
+    expect(res?.status).toBe(429);
+    expect(rl.keys).toEqual(['vision:unknown']);
+  });
+
   it('answers 429 with Retry-After when the per-IP limit is hit', async () => {
     const res = await guardPaidEndpoint(ctx(req('/api/x'), { RL_IMAGE3D: limiter(false) }), 'image3d');
     expect(res?.status).toBe(429);

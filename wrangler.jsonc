@@ -46,6 +46,7 @@
     { "name": "RL_CHAT", "namespace_id": "7101", "simple": { "limit": 6, "period": 60 } },
     { "name": "RL_TRANSLATE", "namespace_id": "7102", "simple": { "limit": 12, "period": 60 } },
     { "name": "RL_FLEET", "namespace_id": "7103", "simple": { "limit": 20, "period": 60 } },
+    { "name": "RL_VISION", "namespace_id": "7105", "simple": { "limit": 6, "period": 60 } },
     { "name": "RL_IMAGE3D", "namespace_id": "7104", "simple": { "limit": 3, "period": 60 } }
   ],
   "assets": {

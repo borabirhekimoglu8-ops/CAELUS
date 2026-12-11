@@ -54,6 +54,7 @@ export interface PagesEnv {
   RL_CHAT?: RateLimiterLike;
   RL_TRANSLATE?: RateLimiterLike;
   RL_FLEET?: RateLimiterLike;
+  RL_VISION?: RateLimiterLike;
   RL_IMAGE3D?: RateLimiterLike;
 }
 
