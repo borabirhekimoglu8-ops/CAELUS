@@ -1,8 +1,10 @@
 /**
- * Turns a photo the user uploaded into a 3D model of THAT ship, inside the app. Nothing is sent to a server
- * or a third-party 3D service.
+ * Turns a photo the user uploaded into a 3D model of THAT ship, inside the app. No third-party 3D service is
+ * used; the photo is only shown (downsized, not stored) to the CAELUS Core vision agent on this app's server.
  *
- *  - `twin` (default): the digital twin engine (src/naval/twin) measures the ship in the photo and builds it
+ *  - `depth` (default): the depth twin (src/naval/depth): open AI models in the browser cut the ship out and
+ *    read the depth of every pixel; the ship is rebuilt as a solid at the official dimensions, wearing the photo.
+ *  - `twin`: the digital twin engine (src/naval/twin) measures the ship in the photo and builds it
  *    from real parts — hull at the official dimensions, superstructure blocks, funnel, masts, windows,
  *    lifeboats, containers and an animated radar scanner — coloured from the photo.
  *  - `photo`: the photo-wrapped model (src/naval/inapp3d): the silhouette extruded at the official beam with
@@ -10,11 +12,12 @@
  */
 import { buildVesselGlbFromPhoto } from '../naval/inapp3d/photoTo3dEngine';
 import { buildDigitalTwinGlbFromPhoto } from '../naval/twin/digitalTwinEngine';
+import { buildDepthTwinGlbFromPhoto } from '../naval/depth/depthTwinEngine';
 import type { TwinPartProvenance } from '../naval/twin/twinBuilder';
 import { saveImoVesselGlbToVault } from './glbVault';
 import { readPhotoWithCoreVision } from '../data/photoViewAgentClient';
 
-export type VesselModelEngine = 'twin' | 'photo';
+export type VesselModelEngine = 'depth' | 'twin' | 'photo';
 
 export type UploadedPhotoModelResult =
   | {
@@ -44,14 +47,18 @@ export async function modelUploadedPhoto(params: {
   /** Ship type from the official record, e.g. "container ship". */
   vesselType?: string | null;
   engine?: VesselModelEngine;
+  /** Depth twin: model download / inference progress. */
+  onProgress?: (stage: 'segmenting' | 'depth' | 'building', fraction: number) => void;
 }): Promise<UploadedPhotoModelResult> {
   const dims = {
     loaMeters: Math.max(5, params.loaMeters),
     beamMeters: Math.max(1, params.beamMeters),
     draftMeters: params.draftMeters > 0.3 ? params.draftMeters : 2.05,
   };
-  if ((params.engine ?? 'twin') === 'twin') {
-    const res = await buildDigitalTwinGlbFromPhoto({
+  const engine = params.engine ?? 'depth';
+  if (engine === 'depth' || engine === 'twin') {
+    const build = engine === 'depth' ? buildDepthTwinGlbFromPhoto : buildDigitalTwinGlbFromPhoto;
+    const res = await build({
       photo: params.file,
       dims,
       vesselName: params.vesselName,
@@ -61,10 +68,11 @@ export async function modelUploadedPhoto(params: {
       vesselType: params.vesselType ?? null,
       // CAELUS Core vision agent reads the camera angle and bow while the photo is segmented
       coreReading: readPhotoWithCoreVision(params.file),
+      ...(engine === 'depth' && params.onProgress ? { onProgress: params.onProgress } : {}),
     });
     if (!res.ok) return res;
     if (/^\d{7}$/.test(params.imo)) await saveImoVesselGlbToVault(params.imo, res.glbBytes).catch(() => undefined);
-    return { ...res, kind: 'twin', stats: res.stats };
+    return { ...res, kind: engine, stats: res.stats };
   }
   const res = await buildVesselGlbFromPhoto({
     photo: params.file,
