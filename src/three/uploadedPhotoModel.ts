@@ -4,6 +4,8 @@
  *
  *  - `depth` (default): the depth twin (src/naval/depth): open AI models in the browser cut the ship out and
  *    read the depth of every pixel; the ship is rebuilt as a solid at the official dimensions, wearing the photo.
+ *    The side the photo does not show comes from the user's other-side photo or another verified photo of the
+ *    same ship (Vessel Photo Agent), when its outline agrees; otherwise it is mirrored.
  *  - `twin`: the digital twin engine (src/naval/twin) measures the ship in the photo and builds it
  *    from real parts — hull at the official dimensions, superstructure blocks, funnel, masts, windows,
  *    lifeboats, containers and an animated radar scanner — coloured from the photo.
@@ -16,6 +18,7 @@ import { buildDepthTwinGlbFromPhoto } from '../naval/depth/depthTwinEngine';
 import type { TwinPartProvenance } from '../naval/twin/twinBuilder';
 import { saveImoVesselGlbToVault } from './glbVault';
 import { readPhotoWithCoreVision } from '../data/photoViewAgentClient';
+import { fetchAgentShipPhotos } from '../data/vesselPhotoAgentClient';
 
 export type VesselModelEngine = 'depth' | 'twin' | 'photo';
 
@@ -47,6 +50,8 @@ export async function modelUploadedPhoto(params: {
   /** Ship type from the official record, e.g. "container ship". */
   vesselType?: string | null;
   engine?: VesselModelEngine;
+  /** Depth twin: also use the Vessel Photo Agent's verified photos of this ship (default true). */
+  useAgentPhotos?: boolean;
   /** Depth twin: model download / inference progress. */
   onProgress?: (stage: 'segmenting' | 'depth' | 'building', fraction: number) => void;
 }): Promise<UploadedPhotoModelResult> {
@@ -69,6 +74,10 @@ export async function modelUploadedPhoto(params: {
       // CAELUS Core vision agent reads the camera angle and bow while the photo is segmented
       coreReading: readPhotoWithCoreVision(params.file),
       ...(engine === 'depth' && params.onProgress ? { onProgress: params.onProgress } : {}),
+      // depth twin: other verified photos of this ship skin the side the uploaded photo does not show
+      ...(engine === 'depth' && params.useAgentPhotos !== false
+        ? { extraPhotos: fetchAgentShipPhotos({ imo: params.imo, vesselName: params.vesselName, vesselType: params.vesselType ?? null }) }
+        : {}),
     });
     if (!res.ok) return res;
     if (/^\d{7}$/.test(params.imo)) await saveImoVesselGlbToVault(params.imo, res.glbBytes).catch(() => undefined);

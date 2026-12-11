@@ -105,6 +105,40 @@ describe('depth twin', () => {
     }
   });
 
+  it('skins each side from its own photo when the other side was photographed too', () => {
+    const star = drawShip(false);
+    const port = drawShip(true, [204]); // the port side has one window row: it must show, not a mirror
+    const r = buildDepthRelief({
+      ...star, depth: drawDepth(star), loaMeters: 160, beamMeters: 24, draftMeters: 8,
+      extraPhotos: [{ ...port, depth: drawDepth(port) }],
+    });
+    expect(r.stats.photosUsed).toBe(2);
+    expect(r.stats.sidesPhotographed).toBe(2);
+    expect(r.stats.farSideFromPhoto).toBeGreaterThan(0.9);
+    const portSkin = r.parts.filter((p) => p.name.startsWith('DEPTH_SHIP_FAR_P2') && !p.name.endsWith('M'));
+    expect(portSkin.length).toBe(1);
+    expect(r.materials[portSkin[0].material].name).toBe('twin-livery-depth-2');
+    let zs = 0;
+    for (let v = 2; v < portSkin[0].positions.length; v += 3) zs += portSkin[0].positions[v];
+    expect(zs).toBeLessThan(0);
+    expect(r.images.length).toBe(4);
+    expect(r.provenance.some((p) => p.source === 'photo-measured' && /port side: its own photo/.test(p.detail))).toBe(true);
+    expect(r.provenance.some((p) => /mirrored/.test(p.detail))).toBe(false);
+    // one photo only: the far side is mirrored and says so
+    const single = buildDepthRelief({ ...star, depth: drawDepth(star), loaMeters: 160, beamMeters: 24, draftMeters: 8 });
+    expect(single.stats.sidesPhotographed).toBe(1);
+    expect(single.provenance.some((p) => p.source === 'naval-rule' && /mirrored/.test(p.detail))).toBe(true);
+    // a photo whose outline does not match the main photo's (another ship, a crop) is not used
+    const other = drawShip(true);
+    const shortDepth = drawDepth(other);
+    const cropped = { image: other.image, mask: other.mask.map((v, i) => ((i % 800) > 400 ? 0 : v)) };
+    const guarded = buildDepthRelief({
+      ...star, depth: drawDepth(star), loaMeters: 160, beamMeters: 24, draftMeters: 8,
+      extraPhotos: [{ ...cropped, depth: shortDepth, bowSide: 'left' }],
+    });
+    expect(guarded.stats.photosUsed).toBe(1);
+  });
+
   it('writes a GLB that wears the photo, labelled as the depth twin', async () => {
     const ship = drawShip();
     const { glbBytes } = await buildDepthTwinGlb({

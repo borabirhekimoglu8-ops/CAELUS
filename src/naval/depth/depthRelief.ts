@@ -1,15 +1,16 @@
 /**
- * Depth twin: a ship rebuilt from ONE photo with per-pixel depth.
+ * Depth twin: a ship rebuilt from its photos with per-pixel depth.
  *
- *   photo ─► BiRefNet vessel mask + Depth Anything V2 relative depth (both run in the browser)
+ *   photo(s) ─► U²-Net-p vessel mask + Depth Anything V2 relative depth (both run in the browser)
  *         ─► camera angle (which end is nearer comes from the depth itself)
  *         ─► photographed side unfolded to a true side elevation (src/naval/inapp3d/photoView.ts)
  *         ─► for every point of the ship: how far inboard of the side shell it stands, from its depth
- *         ─► solid ship: half-breadth map mirrored about the centreline, at the official LOA / beam / draft
+ *         ─► solid ship at the official LOA / beam / draft: each side from its own photo when one exists
+ *            (starboard from a bow-right shot, port from a bow-left one), otherwise mirrored
  *
  * Nothing is drawn from a template: the outline comes from the mask, the setbacks of decks, the
  * superstructure, funnel, masts and bow flare from the depth, the skin from the photo. Only what no
- * photo can show (the far side's livery, the hull under water) follows naval rules, and is labelled so.
+ * photo shows (a side nobody photographed, the hull under water) follows naval rules, and is labelled so.
  */
 import type { RawRgbaImage } from '../silhouetteExtractor';
 import { isCatamaranType, prepareProfile, type PreparedProfile } from '../inapp3d/profileReconstruction';
@@ -17,33 +18,58 @@ import { deckBreadthFraction, estimatePhotoView, rectifyProfile, type PhotoView 
 import type { GlbMaterialSpec, GlbPartSpec } from '../twin/multiPartGlbWriter';
 import type { TwinPartProvenance } from '../twin/twinBuilder';
 
-export interface DepthReliefInput {
+export interface DepthPhoto {
   image: RawRgbaImage;
   /** Vessel mask, 0..1 per pixel. */
   mask: Float32Array;
   /** Relative inverse depth per pixel (larger = nearer), as Depth Anything returns it. */
   depth: Float32Array;
+  bowSide?: 'auto' | 'left' | 'right';
+  /** CAELUS Core vision agent's reading of the camera, when it ran. */
+  viewHint?: { yawDeg: number; confidence: number } | null;
+  /** Who took the photo and its licence, shown with the part it skins (photos found by the agent). */
+  credit?: string;
+}
+
+export interface DepthReliefInput extends DepthPhoto {
   loaMeters: number;
   beamMeters: number;
   draftMeters: number;
   vesselType?: string | null;
-  bowSide?: 'auto' | 'left' | 'right';
-  /** CAELUS Core vision agent's reading of the camera, when it ran. */
-  viewHint?: { yawDeg: number; confidence: number } | null;
+  /** More photos of the SAME ship (other side, other angle): each side is skinned from its own photo. */
+  extraPhotos?: DepthPhoto[];
 }
 
 export interface DepthRelief {
   parts: GlbPartSpec[];
   materials: GlbMaterialSpec[];
-  /** Textures: the unfolded photo (near side) and a softened copy for the far side. */
+  /** Textures: per photo used, the unfolded photo and a softened copy (for a mirrored side). */
   images: RawRgbaImage[];
   provenance: TwinPartProvenance[];
+  /** Camera of the lead photo (the one closest to a true side view). */
   view: PhotoView;
   bowSide: 'left' | 'right';
-  stats: { triangleCount: number; topHeight: number; deckHeight: number; metresPerDisparity: number; scaleFrom: 'hull-slope' | 'centreline-structures' };
+  stats: {
+    triangleCount: number;
+    topHeight: number;
+    deckHeight: number;
+    metresPerDisparity: number;
+    scaleFrom: 'hull-slope' | 'centreline-structures';
+    /** Photos that shaped or skinned the model. */
+    photosUsed: number;
+    /** Sides (starboard, port) skinned from a photo of that side; 1 means the other side is mirrored. */
+    sidesPhotographed: number;
+    /** Share of the far side's surface skinned from its own photo, 0..1. */
+    farSideFromPhoto: number;
+  };
 }
 
 const MIN_HALF_BREADTH = 0.2;
+/** Another photo must match the main photo this well: superstructure overlap (cells in both / either) and
+ * station-by-station height (MAX_PROFILE_ERROR of the ship's height brings it down to the threshold). On the
+ * 13-photo corpus, other ships score at most 0.51; a simulated other-side view of the same ship 0.53 to 0.87. */
+const MIN_OUTLINE_AGREEMENT = 0.55;
+const MAX_PROFILE_ERROR = 0.08;
 
 function quantile(values: number[], q: number): number {
   if (!values.length) return 0;
@@ -116,19 +142,38 @@ const srgbToLinear = (c: number) => {
   return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
 };
 
-export function buildDepthRelief(input: DepthReliefInput): DepthRelief {
-  const L = Math.max(5, input.loaMeters);
-  const B = Math.max(1, input.beamMeters);
-  const T = Math.max(0.3, input.draftMeters);
-  const catamaran = isCatamaranType(input.vesselType);
-  const { width: W0, height: H0 } = input.image;
-  if (input.depth.length !== W0 * H0) throw new Error('DEPTH_SIZE_MISMATCH');
+interface Grid { nx: number; ny: number; cx: number; cy: number }
+
+/** One photo measured on the ship's own grid (x from the stern, y from the waterline, metres). */
+interface SideMeasure {
+  bowSide: 'left' | 'right';
+  /** Sign of z the photographed side lies on: +1 starboard (bow right in the photo), -1 port. */
+  zSign: 1 | -1;
+  view: PhotoView;
+  plane: RawRgbaImage;
+  xMin: number;
+  yWL: number;
+  mppX: number;
+  mppY: number;
+  occ: Uint8Array;
+  hb: Float32Array;
+  topHeight: number;
+  hullRows: number;
+  alpha: number;
+  scaleFrom: 'hull-slope' | 'centreline-structures';
+  grid: Grid;
+}
+
+function measureSide(photo: DepthPhoto, L: number, B: number, vesselType: string | null | undefined, gridIn?: Grid): SideMeasure {
+  const catamaran = isCatamaranType(vesselType);
+  const { width: W0, height: H0 } = photo.image;
+  if (photo.depth.length !== W0 * H0) throw new Error('DEPTH_SIZE_MISMATCH');
 
   // 1. the photo and its depth through the same un-skew / bow-right mirror
-  const dImg = depthAsImage(input.depth, input.mask, W0, H0);
+  const dImg = depthAsImage(photo.depth, photo.mask, W0, H0);
   const prepare = (side: 'auto' | 'left' | 'right') => {
-    const p = prepareProfile(input.image, input.mask, side, 'right', L, { catamaran });
-    return { p, d: prepareProfile(dImg.img, input.mask, p.bowSide, 'right', L, { catamaran }) };
+    const p = prepareProfile(photo.image, photo.mask, side, 'right', L, { catamaran });
+    return { p, d: prepareProfile(dImg.img, photo.mask, p.bowSide, 'right', L, { catamaran }) };
   };
   const dAt = (p: PreparedProfile, x: number, y: number) =>
     dImg.lo + (p.plane.rgba[(y * p.plane.width + x) * 4] / 255) * (dImg.hi - dImg.lo);
@@ -147,45 +192,49 @@ export function buildDepthRelief(input: DepthReliefInput): DepthRelief {
     const b = robustLine(xsS, dsS).b; // disparity change from stern to bow
     return Math.abs(b) > 0.06 * (dImg.hi - dImg.lo) ? Math.sign(b) : 0;
   };
-  let { p: prof0, d: dprof0 } = prepare(input.bowSide ?? 'auto');
+  let { p: prof0, d: dprof0 } = prepare(photo.bowSide ?? 'auto');
   let nearerEndSign = endSlope(prof0, dprof0);
   let bowFromDepth = false;
   const steep = (pp: PreparedProfile) =>
-    Math.abs(estimatePhotoView({ prof: pp, L, B, vesselType: input.vesselType, hint: input.viewHint ?? null }).yawRad) >= (35 * Math.PI) / 180;
-  if ((input.bowSide ?? 'auto') === 'auto' && nearerEndSign < 0 && !(input.viewHint && input.viewHint.yawDeg < 0) && steep(prof0)) {
+    Math.abs(estimatePhotoView({ prof: pp, L, B, vesselType, hint: photo.viewHint ?? null }).yawRad) >= (35 * Math.PI) / 180;
+  if ((photo.bowSide ?? 'auto') === 'auto' && nearerEndSign < 0 && !(photo.viewHint && photo.viewHint.yawDeg < 0) && steep(prof0)) {
     // A steep shot with the far end of the silhouette nearer: ship photos are taken of the bow
     // coming on, so the nearer end is the bow (the CAELUS Core reading or the user can say otherwise).
     ({ p: prof0, d: dprof0 } = prepare(prof0.bowSide === 'right' ? 'left' : 'right'));
     nearerEndSign = endSlope(prof0, dprof0);
     bowFromDepth = true;
   }
-  const hint = input.viewHint ?? (nearerEndSign !== 0 ? { yawDeg: 30 * nearerEndSign, confidence: 0.3 } : null);
-  let view = estimatePhotoView({ prof: prof0, L, B, vesselType: input.vesselType, hint });
+  const hint = photo.viewHint ?? (nearerEndSign !== 0 ? { yawDeg: 30 * nearerEndSign, confidence: 0.3 } : null);
+  let view = estimatePhotoView({ prof: prof0, L, B, vesselType, hint });
   if (view.yawRad !== 0 && nearerEndSign !== 0 && Math.sign(view.yawRad) !== nearerEndSign) {
     // the depth says which end is nearer; it outranks a default
     view = { ...view, yawRad: -view.yawRad, detail: view.detail.replace(/from the (bow|stern) quarter/, `from the ${nearerEndSign > 0 ? 'bow' : 'stern'} quarter`) };
   }
   view = { ...view, detail: `${view.detail}; nearer end read from the depth map${bowFromDepth ? ', bow taken as the nearer end' : ''}` };
 
-  // 3. unfold to a true side elevation
+  // 2. unfold to a true side elevation
   const prof = view.yawRad !== 0 ? rectifyProfile(prof0, view.yawRad, L, B, view.heightScale ?? 1) : prof0;
   const dprof = view.yawRad !== 0 ? rectifyProfile(dprof0, view.yawRad, L, B, view.heightScale ?? 1) : dprof0;
   const { plane, xMin, yWL, mppX, mppY } = prof;
   const PW = plane.width;
   const topHeight = (yWL - prof.yTop) * mppY;
 
-  // 4. grid over the ship: x from the stern (0) to the bow (L), y from the waterline up
-  const nx = Math.max(60, Math.min(360, prof.lengthPx));
-  const cx = L / nx;
-  const cy = Math.max(cx * 0.75, mppY);
-  const ny = Math.max(4, Math.ceil(topHeight / cy));
+  // 3. grid over the ship: x from the stern (0) to the bow (L), y from the waterline up
+  const nxOwn = Math.max(60, Math.min(360, prof.lengthPx));
+  const grid: Grid = gridIn ?? (() => {
+    const cx = L / nxOwn;
+    const cy = Math.max(cx * 0.75, mppY);
+    return { nx: nxOwn, cx, cy, ny: Math.max(4, Math.ceil(topHeight / cy)) };
+  })();
+  const { nx, ny, cx, cy } = grid;
   const pxOf = (xm: number) => Math.max(0, Math.min(PW - 1, Math.round(xMin + xm / mppX)));
-  const pyOf = (ym: number) => Math.max(0, Math.min(plane.height - 1, Math.round(yWL - ym / mppY)));
+  const pyOf = (ym: number) => Math.round(yWL - ym / mppY);
   const occ = new Uint8Array(nx * ny);
   const disp = new Float32Array(nx * ny);
   for (let i = 0; i < nx; i++) {
     for (let j = 0; j < ny; j++) {
       const px = pxOf((i + 0.5) * cx), py = pyOf((j + 0.5) * cy);
+      if (py < 0 || py >= plane.height) continue;
       const k = py * PW + px;
       if (plane.soft[k] >= 0.5) {
         occ[j * nx + i] = 1;
@@ -194,23 +243,19 @@ export function buildDepthRelief(input: DepthReliefInput): DepthRelief {
     }
   }
 
-  // 5. the side shell's depth per station (nearest surface in the hull band), smoothed along the ship
+  // 4. the side shell's depth per station (nearest surface in the hull band), as a line along the ship
   const hullRows = Math.max(2, Math.round((0.22 * topHeight) / cy));
   const shellX: number[] = [], shellD: number[] = [];
-  const shellRaw = new Float32Array(nx).fill(Number.NaN);
   for (let i = 0; i < nx; i++) {
     let best = -Infinity;
     for (let j = 0; j < Math.min(ny, hullRows); j++) if (occ[j * nx + i]) best = Math.max(best, disp[j * nx + i]);
-    if (best > -Infinity) {
-      shellRaw[i] = best;
-      const s = (i + 0.5) / nx;
-      if (s > 0.15 && s < 0.75) { shellX.push(s * L); shellD.push(best); }
-    }
+    const s = (i + 0.5) / nx;
+    if (best > -Infinity && s > 0.15 && s < 0.75) { shellX.push(s * L); shellD.push(best); }
   }
   const shellLine = robustLine(shellX, shellD);
   const shellAt = (i: number) => shellLine.a + shellLine.b * (i + 0.5) * cx;
 
-  // 6. metres per disparity unit: from the hull's slope along the ship when the photo is angled,
+  // 5. metres per disparity unit: from the hull's slope along the ship when the photo is angled,
   // otherwise from the centreline structures (masts, funnel, bridge top stand about half a beam in)
   const yawAbs = Math.abs(view.yawRad);
   const inboardRaw: number[] = [];
@@ -224,7 +269,7 @@ export function buildDepthRelief(input: DepthReliefInput): DepthRelief {
   }
   const cosYaw = Math.max(0.35, Math.cos(yawAbs));
 
-  // 7. half-breadth of every cell: the hull's half-breadth at that station less how far inboard it stands
+  // 6. half-breadth of every cell: the hull's half-breadth at that station less how far inboard it stands
   const hb = new Float32Array(nx * ny);
   for (let j = 0; j < ny; j++) {
     for (let i = 0; i < nx; i++) {
@@ -250,19 +295,99 @@ export function buildDepthRelief(input: DepthReliefInput): DepthRelief {
       hbs[j * nx + i] = quantile(v, 0.5);
     }
   }
+  return {
+    bowSide: prof0.bowSide,
+    zSign: prof0.bowSide === 'left' ? -1 : 1,
+    view,
+    plane: { width: PW, height: plane.height, rgba: plane.rgba },
+    xMin,
+    yWL,
+    mppX,
+    mppY,
+    occ,
+    hb: hbs,
+    topHeight,
+    hullRows,
+    alpha,
+    scaleFrom,
+    grid,
+  };
+}
+
+export function buildDepthRelief(input: DepthReliefInput): DepthRelief {
+  const L = Math.max(5, input.loaMeters);
+  const B = Math.max(1, input.beamMeters);
+  const T = Math.max(0.3, input.draftMeters);
+
+  // 1. the main photo leads (outline, grid, deck, its own side); more photos of the ship only skin and
+  // shape the side the main photo cannot see, and only when their outline agrees with it
+  const lead = measureSide(input, L, B, input.vesselType);
+  const { nx, ny, cx, cy } = lead.grid;
+  const occ = lead.occ;
+  // agreement of two outlines: the superstructure above the hull band (the hull itself looks alike on
+  // most ships) and the height of the ship station by station
+  const agreement = (m: SideMeasure) => {
+    let both = 0, either = 0, err = 0, n = 0;
+    for (let i = 0; i < nx; i++) {
+      let ta = 0, tb = 0;
+      for (let j = 0; j < ny; j++) {
+        const k = j * nx + i;
+        if (occ[k]) ta = j + 1;
+        if (m.occ[k]) tb = j + 1;
+        if (j < lead.hullRows) continue;
+        if (occ[k] && m.occ[k]) both++;
+        if (occ[k] || m.occ[k]) either++;
+      }
+      if (ta || tb) { err += Math.abs(ta - tb); n++; }
+    }
+    const upperIoU = either ? both / either : 0;
+    const profileErr = n ? (err / n) * cy / Math.max(1, lead.topHeight) : 1;
+    return Math.min(upperIoU, 1 - profileErr / MAX_PROFILE_ERROR * (1 - MIN_OUTLINE_AGREEMENT));
+  };
+  let other: SideMeasure | null = null, otherAgreement = 0, otherCredit: string | undefined;
+  for (const extra of input.extraPhotos ?? []) {
+    let m: SideMeasure;
+    try {
+      m = measureSide(extra, L, B, input.vesselType, lead.grid);
+    } catch {
+      continue; // a photo that cannot be measured (no ship found, size mismatch) adds nothing
+    }
+    if (m.zSign === lead.zSign) continue; // the same side as the main photo: the main photo wins
+    const a = agreement(m);
+    if (a >= MIN_OUTLINE_AGREEMENT && a > otherAgreement) { other = m; otherAgreement = a; otherCredit = extra.credit; }
+  }
+  // 2. per side (z > 0 starboard, z < 0 port): the photo of that side, when there is one
+  const src: Record<1 | -1, SideMeasure | null> = { 1: null, [-1]: null } as Record<1 | -1, SideMeasure | null>;
+  src[lead.zSign] = lead;
+  if (other) src[other.zSign] = other;
+  const covers = (m: SideMeasure | null, k: number): m is SideMeasure => Boolean(m && m.occ[k]);
+  // half-breadth per side: its own photo where it sees the cell, else the other side's (mirrored)
+  const hbSide = (z: 1 | -1) => {
+    const out = new Float32Array(nx * ny);
+    for (let k = 0; k < nx * ny; k++) {
+      if (!occ[k]) continue;
+      const own = src[z], opp = src[(-z) as 1 | -1];
+      out[k] = covers(own, k) ? own.hb[k] : covers(opp, k) ? opp.hb[k] : lead.hb[k];
+    }
+    return out;
+  };
+  const hbBySide: Record<1 | -1, Float32Array> = { 1: hbSide(1), [-1]: hbSide(-1) } as Record<1 | -1, Float32Array>;
+  const topHeight = lead.topHeight;
+  const hullRows = lead.hullRows;
+
   // deck: first row amidships where the half-breadth steps in from the hull
   let deckRows = hullRows;
   for (let j = 1; j < ny; j++) {
     const mids: number[] = [];
-    for (let i = Math.round(nx * 0.3); i < Math.round(nx * 0.7); i++) if (occ[j * nx + i]) mids.push(hbs[j * nx + i]);
+    for (let i = Math.round(nx * 0.3); i < Math.round(nx * 0.7); i++) if (occ[j * nx + i]) mids.push(lead.hb[j * nx + i]);
     if (mids.length < nx * 0.2 || quantile(mids, 0.5) < 0.8 * (B / 2)) { deckRows = j; break; }
   }
   const deckHeight = deckRows * cy;
 
-  // 8. under water (naval rule): the waterline row carried down to the draft, finer towards the keel
+  // 3. under water (naval rule): each side's waterline breadth carried down to the draft, finer towards the keel
   const nu = Math.max(2, Math.ceil(T / cy));
   const occU = new Uint8Array(nx * nu);
-  const hbU = new Float32Array(nx * nu);
+  const hbU: Record<1 | -1, Float32Array> = { 1: new Float32Array(nx * nu), [-1]: new Float32Array(nx * nu) } as Record<1 | -1, Float32Array>;
   for (let i = 0; i < nx; i++) {
     // the hull at the waterline: the lowest occupied cell in the bottom rows (the mask edge is ragged at the water)
     let j0 = -1;
@@ -273,81 +398,118 @@ export function buildDepthRelief(input: DepthReliefInput): DepthRelief {
       const depthFrac = (u + 0.5) / nu;
       if (s < 0.03 + 0.04 * depthFrac || s > 0.995 - 0.05 * depthFrac * depthFrac) continue; // stern cut-up, forefoot
       occU[u * nx + i] = 1;
-      hbU[u * nx + i] = Math.max(MIN_HALF_BREADTH, hbs[j0 * nx + i] * (1 - 0.35 * depthFrac * depthFrac));
+      for (const z of [1, -1] as const) hbU[z][u * nx + i] = Math.max(MIN_HALF_BREADTH, hbBySide[z][j0 * nx + i] * (1 - 0.35 * depthFrac * depthFrac));
     }
   }
 
-  // 9. mesh: near skin, far skin (mirrored), and walls where the ship ends
-  const zSign = prof0.bowSide === 'left' ? -1 : 1; // the photographed side: starboard when the bow points right
-  const texW = PW, texH = plane.height;
+  // 4. textures and materials: per photo used, the photo and a softened copy for a mirrored side
+  const used: SideMeasure[] = [lead];
+  for (const z of [1, -1] as const) if (src[z] && !used.includes(src[z]!)) used.push(src[z]!);
+  const images: RawRgbaImage[] = [];
+  const materials: GlbMaterialSpec[] = [];
+  const sharpMat = new Map<SideMeasure, number>(), softMat = new Map<SideMeasure, number>();
+  used.forEach((m, u) => {
+    images.push(m.plane, boxBlur(m.plane, Math.max(4, Math.round(m.plane.width / 120))));
+    sharpMat.set(m, materials.length);
+    materials.push({ name: u === 0 ? 'twin-livery-depth' : `twin-livery-depth-${u + 1}`, baseColor: [1, 1, 1, 1], metallic: 0.05, roughness: 0.62, texture: 2 * u });
+    softMat.set(m, materials.length);
+    materials.push({ name: u === 0 ? 'depth-far-side' : `depth-far-side-${u + 1}`, baseColor: [1, 1, 1, 1], metallic: 0.05, roughness: 0.7, texture: 2 * u + 1 });
+  });
+  const edgesMat = materials.length;
+  materials.push({ name: 'depth-edges', baseColor: [1, 1, 1, 1], metallic: 0.05, roughness: 0.7, texture: 0 });
+  const underwaterMat = materials.length;
+  materials.push({ name: 'depth-underwater', baseColor: [1, 1, 1, 1], metallic: 0.02, roughness: 0.85 });
+
+  // 5. mesh: a skin on each side and walls where the ship ends
   const parts: GlbPartSpec[] = [];
+  const nearZ = lead.zSign;
+  const uvAt = (m: SideMeasure, fi: number, y: number) => [
+    Math.max(0, Math.min(1, (m.xMin + (fi * cx) / m.mppX) / m.plane.width)),
+    Math.max(0, Math.min(1, (m.yWL - Math.max(0, y) / m.mppY) / m.plane.height)),
+  ];
+  type Geo = { pos: number[]; uv: number[]; idx: number[] };
+  let farCells = 0, farPhotoCells = 0;
   const buildSolid = (
     name: string,
     cols: number,
     rows: number,
     occA: Uint8Array,
-    hbA: Float32Array,
+    hbA: Record<1 | -1, Float32Array>,
     yOf: (j: number) => number,
-    nearMat: number,
-    farMat: number,
-    wallMat: number,
     textured: boolean,
     color: [number, number, number]
   ) => {
-    const vz = new Float32Array((cols + 1) * (rows + 1));
-    for (let j = 0; j <= rows; j++) {
-      for (let i = 0; i <= cols; i++) {
-        let s = 0, n = 0;
-        for (const [di, dj] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) {
-          const ii = i + di, jj = j + dj;
-          if (ii >= 0 && ii < cols && jj >= 0 && jj < rows && occA[jj * cols + ii]) { s += hbA[jj * cols + ii]; n++; }
+    const vzOf = (z: 1 | -1) => {
+      const vz = new Float32Array((cols + 1) * (rows + 1));
+      for (let j = 0; j <= rows; j++) {
+        for (let i = 0; i <= cols; i++) {
+          let s = 0, n = 0;
+          for (const [di, dj] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) {
+            const ii = i + di, jj = j + dj;
+            if (ii >= 0 && ii < cols && jj >= 0 && jj < rows && occA[jj * cols + ii]) { s += hbA[z][jj * cols + ii]; n++; }
+          }
+          vz[j * (cols + 1) + i] = n ? s / n : 0;
         }
-        vz[j * (cols + 1) + i] = n ? s / n : 0;
       }
-    }
-    const lin = color.map(srgbToLinear) as [number, number, number];
-    const mk = () => ({ pos: [] as number[], uv: [] as number[], idx: [] as number[] });
-    const near = mk(), far = mk(), wall = mk();
-    const uvAt = (fi: number, fj: number) => {
-      const y = yOf(fj);
-      return [Math.max(0, Math.min(1, (xMin + (fi * cx) / mppX) / texW)), Math.max(0, Math.min(1, (yWL - Math.max(0, y) / mppY) / texH))];
+      return vz;
     };
-    /** `cell`: walls take the colour of the cell they close (the silhouette edge itself is sky or water). */
-    const vert = (g: ReturnType<typeof mk>, i: number, j: number, side: 1 | -1, cell?: [number, number]) => {
-      const x = i * cx - L / 2;
-      const y = yOf(j);
-      const z = vz[j * (cols + 1) + i] * side * zSign;
-      g.pos.push(x, y, z);
-      g.uv.push(...(cell ? uvAt(cell[0] + 0.5, cell[1] + 0.5) : uvAt(i, j)));
+    const vz: Record<1 | -1, Float32Array> = { 1: vzOf(1), [-1]: vzOf(-1) } as Record<1 | -1, Float32Array>;
+    const lin = color.map(srgbToLinear) as [number, number, number];
+    // one geometry bucket per (part name, material)
+    const buckets = new Map<string, { geo: Geo; material: number }>();
+    const bucket = (partName: string, material: number) => {
+      let b = buckets.get(partName);
+      if (!b) { b = { geo: { pos: [], uv: [], idx: [] }, material }; buckets.set(partName, b); }
+      return b.geo;
+    };
+    const vert = (g: Geo, i: number, j: number, z: 1 | -1, uv: number[]) => {
+      g.pos.push(i * cx - L / 2, yOf(j), vz[z][j * (cols + 1) + i] * z);
+      g.uv.push(uv[0], uv[1]);
       return g.pos.length / 3 - 1;
     };
-    const quad = (g: ReturnType<typeof mk>, a: number, b: number, c: number, d: number, flip: boolean) => {
+    const quad = (g: Geo, a: number, b: number, c: number, d: number, flip: boolean) => {
       if (flip) g.idx.push(a, c, b, a, d, c);
       else g.idx.push(a, b, c, a, c, d);
     };
-    const mirror = zSign < 0;
     for (let j = 0; j < rows; j++) {
       for (let i = 0; i < cols; i++) {
-        if (!occA[j * cols + i]) continue;
-        // near skin faces +z·zSign
-        const n0 = vert(near, i, j, 1), n1 = vert(near, i + 1, j, 1), n2 = vert(near, i + 1, j + 1, 1), n3 = vert(near, i, j + 1, 1);
-        quad(near, n0, n1, n2, n3, mirror);
-        const f0 = vert(far, i, j, -1), f1 = vert(far, i + 1, j, -1), f2 = vert(far, i + 1, j + 1, -1), f3 = vert(far, i, j + 1, -1);
-        quad(far, f0, f1, f2, f3, !mirror);
-        // walls where a neighbour is empty: from the near skin to the far skin
+        const k = j * cols + i;
+        if (!occA[k]) continue;
+        for (const z of [1, -1] as const) {
+          // which photo skins this cell on this side: its own photo where it sees the cell, else the
+          // other side's photo mirrored (softened), else the lead photo mirrored
+          const own = src[z], opp = src[(-z) as 1 | -1];
+          const fromOwn = textured && covers(own, k);
+          const m: SideMeasure = fromOwn ? own! : textured && covers(opp, k) ? opp! : lead;
+          const material = !textured ? underwaterMat : fromOwn ? sharpMat.get(m)! : softMat.get(m) ?? softMat.get(lead)!;
+          const side = z === nearZ ? 'NEAR' : 'FAR';
+          if (textured && z !== nearZ) { farCells++; if (fromOwn) farPhotoCells++; }
+          const u = used.indexOf(m);
+          // the lead photo on its own side, and mirrored on the other, keep the plain part names
+          const plain = m === lead && fromOwn === (z === nearZ);
+          const partName = !textured || plain ? `${name}_${side}` : `${name}_${side}_P${u + 1}${fromOwn ? '' : 'M'}`;
+          const g = bucket(partName, material);
+          const uv = (fi: number, fj: number) => uvAt(m, fi, yOf(fj));
+          const v0 = vert(g, i, j, z, uv(i, j)), v1 = vert(g, i + 1, j, z, uv(i + 1, j));
+          const v2 = vert(g, i + 1, j + 1, z, uv(i + 1, j + 1)), v3 = vert(g, i, j + 1, z, uv(i, j + 1));
+          quad(g, v0, v1, v2, v3, z < 0);
+        }
+        // walls where a neighbour is empty: from the starboard skin to the port skin
+        const wall = bucket(`${name}_EDGES`, textured ? edgesMat : underwaterMat);
         const edges: [number, number, number, number, boolean][] = [];
         if (j === 0 || !occA[(j - 1) * cols + i]) edges.push([i, j, i + 1, j, true]);
         if (j === rows - 1 || !occA[(j + 1) * cols + i]) edges.push([i, j + 1, i + 1, j + 1, false]);
         if (i === 0 || !occA[j * cols + i - 1]) edges.push([i, j, i, j + 1, false]);
         if (i === cols - 1 || !occA[j * cols + i + 1]) edges.push([i + 1, j, i + 1, j + 1, true]);
+        // walls take the colour of the cell they close (the silhouette edge itself is sky or water)
+        const cellUv = uvAt(lead, i + 0.5, yOf(j + 0.5));
         for (const [ia, ja, ib, jb, f] of edges) {
-          const cell: [number, number] = [i, j];
-          const a = vert(wall, ia, ja, 1, cell), b = vert(wall, ib, jb, 1, cell), c = vert(wall, ib, jb, -1, cell), d = vert(wall, ia, ja, -1, cell);
-          quad(wall, a, b, c, d, f !== mirror);
+          const a = vert(wall, ia, ja, 1, cellUv), b = vert(wall, ib, jb, 1, cellUv), c = vert(wall, ib, jb, -1, cellUv), d = vert(wall, ia, ja, -1, cellUv);
+          quad(wall, a, b, c, d, f);
         }
       }
     }
-    const toPart = (g: ReturnType<typeof mk>, partName: string, material: number): GlbPartSpec => {
+    const toPart = (g: Geo, partName: string, material: number): GlbPartSpec => {
       const positions = new Float32Array(g.pos);
       const indices = new Uint32Array(g.idx);
       const normals = new Float32Array(positions.length);
@@ -366,37 +528,50 @@ export function buildDepthRelief(input: DepthReliefInput): DepthRelief {
       for (let v = 0; v < colors.length; v += 3) { colors[v] = lin[0]; colors[v + 1] = lin[1]; colors[v + 2] = lin[2]; }
       return { name: partName, positions, normals, colors, indices, ...(textured ? { uvs: new Float32Array(g.uv) } : {}), material };
     };
-    parts.push(toPart(near, `${name}_NEAR`, nearMat), toPart(far, `${name}_FAR`, farMat), toPart(wall, `${name}_EDGES`, wallMat));
+    for (const [partName, b] of buckets) parts.push(toPart(b.geo, partName, b.material));
   };
+  buildSolid('DEPTH_SHIP', nx, ny, occ, hbBySide, (j) => j * cy, true, [255, 255, 255]);
+  buildSolid('DEPTH_UNDERWATER', nx, nu, occU, hbU, (u) => -u * (T / nu), false, [122, 42, 36]);
 
-  const materials: GlbMaterialSpec[] = [
-    { name: 'twin-livery-depth', baseColor: [1, 1, 1, 1], metallic: 0.05, roughness: 0.62, texture: 0 },
-    { name: 'depth-far-side', baseColor: [1, 1, 1, 1], metallic: 0.05, roughness: 0.7, texture: 1 },
-    { name: 'depth-edges', baseColor: [1, 1, 1, 1], metallic: 0.05, roughness: 0.7, texture: 0 },
-    { name: 'depth-underwater', baseColor: [1, 1, 1, 1], metallic: 0.02, roughness: 0.85 },
-  ];
-  buildSolid('DEPTH_SHIP', nx, ny, occ, hbs, (j) => j * cy, 0, 1, 2, true, [255, 255, 255]);
-  buildSolid('DEPTH_UNDERWATER', nx, nu, occU, hbU, (u) => -u * (T / nu), 3, 3, 3, false, [122, 42, 36]);
-
-  const near = { width: PW, height: plane.height, rgba: plane.rgba };
-  const far = boxBlur(near, Math.max(4, Math.round(PW / 120)));
   const triangleCount = parts.reduce((n, p) => n + p.indices.length / 3, 0);
+  const farSideFromPhoto = farCells ? farPhotoCells / farCells : 0;
+  const sidesPhotographed = 1 + (farSideFromPhoto > 0 ? 1 : 0);
+  const sideName = (z: number) => (z > 0 ? 'starboard' : 'port');
   const provenance: TwinPartProvenance[] = [
     { part: 'hull', source: 'official-record', detail: 'length, beam and draft' },
-    { part: 'hull', source: 'photo-measured', detail: `outline from the vessel mask (U²-Net-p, checked against the depth map); side shell and bow flare from the Depth Anything depth map (${scaleFrom === 'hull-slope' ? 'scale from the hull’s slope along the ship' : 'scale from the centreline structures'})` },
+    { part: 'hull', source: 'photo-measured', detail: `outline from the vessel mask (U²-Net-p, checked against the depth map); side shell and bow flare from the Depth Anything depth map (${lead.scaleFrom === 'hull-slope' ? 'scale from the hull’s slope along the ship' : 'scale from the centreline structures'})` },
     { part: 'superstructure', source: 'photo-measured', detail: 'every deck, house, funnel and mast at its own distance inboard, read from the depth map' },
-    { part: 'livery', source: 'photo-measured', detail: 'the photo itself on the photographed side' },
-    { part: 'livery', source: 'naval-rule', detail: 'far side: the photographed side mirrored (ships are symmetric), lettering softened' },
-    { part: 'hull', source: 'naval-rule', detail: 'underwater body: waterline breadth carried to the draft, forefoot and stern cut-up, antifouling colour' },
-    { part: 'camera', source: view.source === 'ship-proportions' ? 'naval-rule' : 'photo-measured', detail: view.detail },
+    { part: 'livery', source: 'photo-measured', detail: `${sideName(nearZ)} side: the photo itself` },
   ];
+  if (farSideFromPhoto > 0) {
+    provenance.push({ part: 'livery', source: 'photo-measured', detail: `${sideName(-nearZ)} side: its own photo and depth (${Math.round(farSideFromPhoto * 100)}% of that side${otherCredit ? `; ${otherCredit}` : ''})` });
+  }
+  if (farSideFromPhoto < 0.999) {
+    provenance.push({ part: 'livery', source: 'naval-rule', detail: `${sideName(-nearZ)} side${farSideFromPhoto > 0 ? ', where no photo of it shows' : ''}: the photographed side mirrored (ships are symmetric), lettering softened` });
+  }
+  if (other) {
+    provenance.push({ part: 'camera', source: 'photo-measured', detail: `${used.length} photos of the ship combined; the main photo sets the outline, the other photo's outline agrees with it (${Math.round(otherAgreement * 100)}%)` });
+  }
+  provenance.push(
+    { part: 'hull', source: 'naval-rule', detail: 'underwater body: waterline breadth carried to the draft, forefoot and stern cut-up, antifouling colour' },
+    { part: 'camera', source: lead.view.source === 'ship-proportions' ? 'naval-rule' : 'photo-measured', detail: lead.view.detail }
+  );
   return {
     parts,
     materials,
-    images: [near, far],
+    images,
     provenance,
-    view,
-    bowSide: prof0.bowSide,
-    stats: { triangleCount, topHeight, deckHeight, metresPerDisparity: alpha, scaleFrom },
+    view: lead.view,
+    bowSide: lead.bowSide,
+    stats: {
+      triangleCount,
+      topHeight,
+      deckHeight,
+      metresPerDisparity: lead.alpha,
+      scaleFrom: lead.scaleFrom,
+      photosUsed: used.length,
+      sidesPhotographed,
+      farSideFromPhoto,
+    },
   };
 }
