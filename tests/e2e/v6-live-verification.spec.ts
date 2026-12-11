@@ -255,6 +255,9 @@ test.describe("CAELUS v6 — Complete Live Verification & Visual Proof Gate (144
     await page.getByTestId("header-caelus-logo").click();
     await expect(page.getByTestId("primary-rail-worldmonitor")).toBeVisible({ timeout: 10_000 });
     await page.getByTestId("primary-rail-worldmonitor").click();
+    // The Straits page keeps the operator records (WorldMonitorTab) in a collapsible section.
+    await expect(page.getByTestId("straits-view")).toBeVisible({ timeout: 10_000 });
+    await page.getByTestId("straits-operator-details").locator("summary").click();
     await expect(page.getByTestId("worldmonitor-tab")).toBeVisible({ timeout: 10_000 });
     const wmText = await page.getByTestId("worldmonitor-tab").innerText();
     expect(wmText).not.toContain("625 Gemi/Gün");

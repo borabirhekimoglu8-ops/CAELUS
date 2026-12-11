@@ -30,6 +30,9 @@ import * as v1Regulations from '../../functions/api/v1/regulations/country';
 import * as v1PortEntryRequirements from '../../functions/api/v1/port-entry/requirements';
 import * as v1Weather from '../../functions/api/v1/weather';
 import * as v1SeaState from '../../functions/api/v1/sea-state';
+import * as v1MarketGazette from '../../functions/api/v1/market/gazette';
+import * as v1MarketImg from '../../functions/api/v1/market/img';
+import * as v1StraitWatch from '../../functions/api/v1/traffic/strait-watch';
 import * as v1VoyageEta from '../../functions/api/v1/voyage/eta';
 import * as vessels from '../../functions/api/vessels';
 
@@ -336,6 +339,27 @@ async function routeApiRequest(
   if (pathname === '/api/v1/weather') {
     if (method === 'GET' || method === 'HEAD') {
       return finishMethodResponse(method, await v1Weather.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/market/gazette') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1MarketGazette.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/market/img') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1MarketImg.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/traffic/strait-watch') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1StraitWatch.onRequestGet(ctx));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }

@@ -296,7 +296,7 @@ export const WorldMonitorTab: React.FC = () => {
       setFeedsStatus(feeds);
       setStraitsPayload(straits);
       setTrafficPayload(traffic);
-      setCitations(research.citations);
+      setCitations(Array.isArray(research?.citations) ? research.citations : []);
     } finally {
       setLoading(false);
     }
@@ -394,7 +394,7 @@ export const WorldMonitorTab: React.FC = () => {
     },
   ];
 
-  const straitsList = straitsPayload?.straits ?? [];
+  const straitsList = Array.isArray(straitsPayload?.straits) ? straitsPayload.straits : [];
 
   return (
     <div
@@ -735,7 +735,7 @@ export const WorldMonitorTab: React.FC = () => {
       </div>
 
       {/* Live Feed Provenance Table */}
-      {feedsStatus && feedsStatus.feeds.length > 0 && (
+      {feedsStatus && Array.isArray(feedsStatus.feeds) && feedsStatus.feeds.length > 0 && (
         <div className="caelus-frosted-panel" style={{ borderRadius: '0px', padding: '16px' }}>
           <div style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--caelus-ink-primary)', marginBottom: '10px' }}>
             {ui.feedsStatusHeading}

@@ -14,8 +14,12 @@ import {
   Database,
   Cpu,
   ShieldCheck,
+  Newspaper,
 } from 'lucide-react';
 import { TelemetryNumber } from './motion/TelemetryNumber';
+import { homeLiveCopy, useHomeLive } from './home/homeLive';
+import { formatAgeSeconds, straitDisplayName } from '../services/marketIntel';
+import { haversineNm } from '../domain/math/geo';
 import {
   useI18n,
   localizePortRegionLabel,
@@ -196,10 +200,10 @@ const V6_HOME_COPY: Record<
     cardStudioTag: 'THREE.JS · OPENUSD 1.0',
     cardStudioAction: 'IMO ile Gemi Ara →',
     dirKicker: '02 · KURUMSAL SİSTEM DİZİNİ',
-    dirTitle: '8 Bölüm, 15 Operasyon Modülü.',
+    dirTitle: '9 Çalışma Alanı, 15 Operasyon Modülü.',
     dirDesc:
       'Uygulamadaki tüm aktif bölümler, operasyonel modüller ve 6 canlı çekirdek teknoloji aşağıda kırpılmadan listelenir. Herhangi bir karta tıklayarak doğrudan ilgili ekrana geçebilirsiniz.',
-    domainsHeading: '8 ANA OPERASYON BÖLÜMÜ',
+    domainsHeading: 'ÇALIŞMA ALANLARI VE GERÇEK FONKSİYONLARI',
     modulesHeading: '15 OPERASYON MODÜLÜ (M01–M15)',
     filterAll: 'Tümü (15)',
     filterNav: 'Seyir ve Köprüüstü',
@@ -254,10 +258,10 @@ const V6_HOME_COPY: Record<
     cardStudioTag: 'THREE.JS · OPENUSD 1.0',
     cardStudioAction: 'Search Vessel by IMO →',
     dirKicker: '02 · ENTERPRISE SYSTEM DIRECTORY',
-    dirTitle: '8 Domains, 15 Operational Modules.',
+    dirTitle: '9 Workspaces, 15 Operational Modules.',
     dirDesc:
       'Every active domain, operational module, and core verification technology is listed below with zero omissions. Click any card to launch directly.',
-    domainsHeading: '8 PRIMARY OPERATIONAL DOMAINS',
+    domainsHeading: 'WORKSPACES AND THEIR REAL FUNCTIONS',
     modulesHeading: '15 OPERATIONAL MODULES (M01–M15)',
     filterAll: 'All (15)',
     filterNav: 'Navigation & Bridge',
@@ -312,9 +316,9 @@ const V6_HOME_COPY: Record<
     cardStudioTag: 'THREE.JS · OPENUSD 1.0',
     cardStudioAction: 'Αναζήτηση IMO →',
     dirKicker: '02 · ΕΤΑΙΡΙΚΟΣ ΚΑΤΑΛΟΓΟΣ ΣΥΣΤΗΜΑΤΟΣ',
-    dirTitle: '8 Τομείς, 15 Επιχειρησιακές Ενότητες.',
+    dirTitle: '9 Τομείς, 15 Επιχειρησιακές Ενότητες.',
     dirDesc: 'Όλες οι ενεργές ενότητες και τεχνολογίες επαλήθευσης παρατίθενται παρακάτω.',
-    domainsHeading: '8 ΒΑΣΙΚΟΙ ΤΟΜΕΙΣ',
+    domainsHeading: 'ΧΩΡΟΙ ΕΡΓΑΣΙΑΣ ΚΑΙ ΟΙ ΛΕΙΤΟΥΡΓΙΕΣ ΤΟΥΣ',
     modulesHeading: '15 ΕΠΙΧΕΙΡΗΣΙΑΚΕΣ ΕΝΟΤΗΤΕΣ (M01–M15)',
     filterAll: 'Όλα (15)',
     filterNav: 'Ναυσιπλοΐα & Γέφυρα',
@@ -369,9 +373,9 @@ const V6_HOME_COPY: Record<
     cardStudioTag: 'THREE.JS · OPENUSD 1.0',
     cardStudioAction: 'Chercher par IMO →',
     dirKicker: '02 · RÉPERTOIRE SYSTÈME ENTREPRISE',
-    dirTitle: '8 Domaines, 15 Modules Opérationnels.',
+    dirTitle: '9 Domaines, 15 Modules Opérationnels.',
     dirDesc: 'Tous les domaines actifs, modules opérationnels et 6 technologies clés vérifiées en direct.',
-    domainsHeading: '8 DOMAINES OPÉRATIONNELS',
+    domainsHeading: 'ESPACES DE TRAVAIL ET LEURS FONCTIONS',
     modulesHeading: '15 MODULES OPÉRATIONNELS (M01–M15)',
     filterAll: 'Tous (15)',
     filterNav: 'Navigation & Passerelle',
@@ -418,6 +422,28 @@ const OPERATIONAL_MODULES_15: ReadonlyArray<{
   { code: 'M15', id: 'executive_report', group: 'vault', titleTr: 'Yönetici Raporu ve Kurul Paketi', titleEn: 'Executive Report & Board Pack', summaryTr: 'A4 PDF, formüllü .xlsx ve NATO DIANA Quad Chart dışa aktarımı', summaryEn: 'A4 PDF, live-formula .xlsx & NATO DIANA Quad Chart' },
 ];
 
+/** Filo Stüdyosu kapak fotoğrafı: Wikimedia Commons, CC BY 4.0 (atıf zorunlu). */
+const STUDIO_PHOTO_CREDIT = 'Christian Ferrer · CC BY 4.0 · Wikimedia Commons';
+
+/** Her operasyon modülünün (M01–M15) ait olduğu çalışma alanı. */
+const MODULE_DOMAIN: Record<ModuleId, PrimaryDomainId> = {
+  route_safety: 'globe',
+  emergency_cards: 'globe',
+  class_fleet: 'fleet',
+  crew_stcw: 'fleet',
+  agents_competitors: 'ports_authorities',
+  operations_ports: 'ports_authorities',
+  suppliers_legal: 'ports_authorities',
+  commercial_class: 'manifests_commercial',
+  port_dossier: 'manifests_commercial',
+  season_calendar: 'manifests_commercial',
+  finance_cash: 'executive_finance',
+  fleet_investment: 'executive_finance',
+  network_strategy: 'executive_finance',
+  executive_report: 'executive_finance',
+  notebook: 'local_vault',
+};
+
 export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
   originPort,
   destinationPort,
@@ -454,7 +480,8 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
   const daemonState = useCarbonDaemonStore();
   const v7Copy = V7_COPY[locale] ?? V7_COPY.en;
 
-  const [moduleFilter, setModuleFilter] = useState<ModuleGroupFilter>('all');
+  const live = useHomeLive();
+  const liveCopy = homeLiveCopy(locale);
   const [originSearch, setOriginSearch] = useState('');
   const [destSearch, setDestSearch] = useState('');
   const [originOptions, setOriginOptions] = useState<MaritimePort[]>([...VERIFIED_MARITIME_PORTS]);
@@ -572,11 +599,6 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
     Boolean(destinationPort) &&
     originPort?.unlocode !== destinationPort?.unlocode;
 
-  const filteredModules =
-    moduleFilter === 'all'
-      ? OPERATIONAL_MODULES_15
-      : OPERATIONAL_MODULES_15.filter((m) => m.group === moduleFilter);
-
   const domainsList: Array<{
     id: PrimaryDomainId;
     code: string;
@@ -589,9 +611,40 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
     { id: 'manifests_commercial', code: 'D04', label: t('nav.manifests'), icon: ClipboardCheck },
     { id: 'executive_finance', code: 'D05', label: t('nav.executive'), icon: TrendingUp },
     { id: 'worldmonitor', code: 'D06', label: t('nav.worldmonitor'), icon: Compass },
+    { id: 'market_watch', code: 'D09', label: t('nav.market_watch'), icon: Newspaper },
     { id: 'local_vault', code: 'D07', label: t('nav.gbrain'), icon: Database },
     { id: 'assistant', code: 'D08', label: t('nav.assistant'), icon: Cpu },
   ];
+
+  const straitsPayload = live.straits?.data ?? null;
+  const straitsCard = (() => {
+    if (!straitsPayload) return { tag: liveCopy.straitsKickerWait, sub: liveCopy.straitsWaiting };
+    const rows = straitsPayload.straits.map((st) =>
+      st.coverage === 'strait'
+        ? liveCopy.straitsRow(straitDisplayName(st, locale), st.in_transit, st.queue_total)
+        : `${straitDisplayName(st, locale)}: ${liveCopy.straitsNoCoverage}`
+    );
+    const newest = Math.min(...straitsPayload.straits.map((st) => st.newest_report_age_s ?? Number.POSITIVE_INFINITY));
+    const age = Number.isFinite(newest)
+      ? ` · ${formatAgeSeconds(newest, { sec: isTr ? 'sn' : 's', min: isTr ? 'dk' : 'min', none: '—' })}`
+      : '';
+    return {
+      tag: (live.straits?.fromCache ? liveCopy.straitsKickerCached : liveCopy.straitsKickerLive) + age,
+      sub: rows.join(' | '),
+    };
+  })();
+  const gazettePayload = live.gazette?.data ?? null;
+  const marketCard = (() => {
+    if (!gazettePayload) {
+      return { tag: liveCopy.marketKickerWait, title: liveCopy.marketTitleFallback, sub: liveCopy.marketWaiting };
+    }
+    const lead = (isTr ? gazettePayload.items[0] : gazettePayload.items.find((it) => it.lang === 'en')) ?? gazettePayload.items[0];
+    return {
+      tag: live.gazette?.fromCache ? liveCopy.marketKickerCached : liveCopy.marketKickerLive,
+      title: lead ? lead.title : liveCopy.marketTitleFallback,
+      sub: liveCopy.marketCounts(gazettePayload.counts),
+    };
+  })();
 
   const handleDomainJump = (domain: PrimaryDomainId) => {
     if (onSelectDomain) {
@@ -1178,6 +1231,33 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     </button>
                   </div>
 
+                  {/* Seçilen koridor için canlı ön izleme: gerçek mesafe + boğazlardaki anlık AIS durumu */}
+                  <div
+                    data-testid="v6-route-live-preview"
+                    style={{ marginTop: '12px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 20px', fontSize: '12.5px', color: '#B4BCC6' }}
+                  >
+                    {originPort && destinationPort && canLaunch ? (
+                      <>
+                        <span className="caelus-telemetry-num" style={{ color: '#FFFFFF', fontWeight: 700 }}>
+                          {`${originPort.name} → ${destinationPort.name}`}
+                        </span>
+                        <span className="caelus-telemetry-num">
+                          {liveCopy.routeDistance(Math.round(haversineNm(originPort.lat, originPort.lon, destinationPort.lat, destinationPort.lon)))}
+                        </span>
+                        {straitsPayload ? (
+                          <span className="caelus-telemetry-num">
+                            {`${liveCopy.routeStraitsLive}: ${straitsPayload.straits
+                              .filter((st) => st.coverage === 'strait')
+                              .map((st) => liveCopy.straitsRow(straitDisplayName(st, locale), st.in_transit, st.queue_total))
+                              .join(' | ')}`}
+                          </span>
+                        ) : null}
+                      </>
+                    ) : (
+                      <span>{liveCopy.routeNeedPorts}</span>
+                    )}
+                  </div>
+
                   {/* Quick Transitions Row (Fleet Studio / Live Straits / CAELUS Çekirdek / Verification) */}
                   <div
                     style={{
@@ -1331,35 +1411,27 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                 <div className="caelus-v6-photo-grid">
                   {[
                     {
-                      tid: 'v6-photo-card-bosporus',
+                      tid: 'v6-photo-card-straits',
                       img: '/assets/v6/bosporus-traffic.jpg',
-                      tag: copy.cardBosporusTag,
-                      title: copy.cardBosporusTitle,
-                      sub: copy.cardBosporusSub,
-                      action: copy.cardBosporusAction,
+                      tag: straitsCard.tag,
+                      title: liveCopy.straitsTitle,
+                      sub: straitsCard.sub,
+                      action: liveCopy.straitsAction,
                       domain: 'worldmonitor' as PrimaryDomainId,
                     },
                     {
-                      tid: 'v6-photo-card-eastmed',
-                      img: '/assets/v6/eastmed-nasa.jpg',
-                      tag: copy.cardEastmedTag,
-                      title: copy.cardEastmedTitle,
-                      sub: copy.cardEastmedSub,
-                      action: copy.cardEastmedAction,
-                      domain: 'worldmonitor' as PrimaryDomainId,
-                    },
-                    {
-                      tid: 'v6-photo-card-suez',
-                      img: '/assets/v6/suez-iss.jpg',
-                      tag: copy.cardSuezTag,
-                      title: copy.cardSuezTitle,
-                      sub: copy.cardSuezSub,
-                      action: copy.cardSuezAction,
-                      domain: 'worldmonitor' as PrimaryDomainId,
+                      tid: 'v6-photo-card-market',
+                      img: '/assets/v6/hero-container-ship.jpg',
+                      tag: marketCard.tag,
+                      title: marketCard.title,
+                      sub: marketCard.sub,
+                      action: liveCopy.marketAction,
+                      domain: 'market_watch' as PrimaryDomainId,
                     },
                     {
                       tid: 'v6-photo-card-studio',
-                      img: '/assets/v6/fleet-studio-twin.jpg',
+                      img: '/assets/v6/fleet-studio-passenger.jpg',
+                      credit: STUDIO_PHOTO_CREDIT,
                       tag: copy.cardStudioTag,
                       title: copy.cardStudioTitle,
                       sub: copy.cardStudioSub,
@@ -1377,12 +1449,20 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                         flexDirection: 'column',
                       }}
                     >
-                      <div style={{ width: '100%', height: '210px', overflow: 'hidden', background: '#000000' }}>
+                      <div style={{ position: 'relative', width: '100%', height: '210px', overflow: 'hidden', background: '#000000' }}>
                         <img
                           src={card.img}
                           alt={card.title}
-                          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 55%', display: 'block' }}
                         />
+                        {'credit' in card && card.credit ? (
+                          <span
+                            data-testid="v6-photo-credit"
+                            style={{ position: 'absolute', right: 0, bottom: 0, padding: '2px 8px', fontSize: '10px', background: 'rgba(0,0,0,0.72)', color: '#D5DAE1' }}
+                          >
+                            {card.credit}
+                          </span>
+                        ) : null}
                       </div>
                       <div
                         style={{
@@ -1472,20 +1552,25 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                   </p>
                 </div>
 
-                {/* 8 Primary Domains Grid on Pure White Surface */}
-                <div>
+                {/* Çalışma alanları: her alan kendi gerçek fonksiyonlarını taşır (M01–M15 tek yerde, alana göre) */}
+                <div data-testid="v6-modules-15-grid" style={{ display: 'flex', flexDirection: 'column', border: '1px solid #DCDCDC' }}>
                   <div
                     className="caelus-telemetry-num"
-                    style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.14em', color: '#00205B', marginBottom: '12px' }}
+                    style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.14em', color: '#00205B', padding: '12px 18px', borderBottom: '1px solid #DCDCDC', background: '#F8FAFC' }}
                   >
                     {copy.domainsHeading}
                   </div>
-                  <div className="caelus-v6-domains-grid">
-                    {domainsList.map((dom) => {
-                      const Icon = dom.icon;
-                      return (
+                  {domainsList.map((dom) => {
+                    const Icon = dom.icon;
+                    const mods = OPERATIONAL_MODULES_15.filter((m) => MODULE_DOMAIN[m.id] === dom.id);
+                    return (
+                      <div
+                        key={dom.id}
+                        data-testid={`v6-domain-row-${dom.id}`}
+                        style={{ display: 'grid', gridTemplateColumns: 'minmax(190px, 240px) 1fr', borderBottom: '1px solid #DCDCDC' }}
+                        className="caelus-v6-domain-row"
+                      >
                         <button
-                          key={dom.id}
                           type="button"
                           data-testid={`v6-domain-card-${dom.id}`}
                           onClick={() => handleDomainJump(dom.id)}
@@ -1494,125 +1579,57 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                             color: '#0B1220',
                             border: 'none',
                             borderRight: '1px solid #DCDCDC',
-                            borderBottom: '1px solid #DCDCDC',
                             padding: '16px 18px',
                             textAlign: 'left',
                             cursor: 'pointer',
                             display: 'flex',
-                            flexDirection: 'column',
+                            alignItems: 'center',
                             gap: '10px',
                           }}
                         >
-                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-                            <span className="caelus-telemetry-num" style={{ fontSize: '11px', fontWeight: 700, color: '#00205B' }}>
-                              {dom.code}
-                            </span>
-                            <Icon size={16} />
-                          </div>
-                          <div style={{ fontSize: '14px', fontWeight: 600, color: '#0B1220', lineHeight: 1.3 }}>
-                            {`${dom.code} · ${dom.label}`}
-                          </div>
-                          <span className="caelus-telemetry-num" style={{ fontSize: '11px', fontWeight: 700, color: '#00205B' }}>
-                            {copy.openDomainAction}
-                          </span>
+                          <Icon size={17} />
+                          <span style={{ fontSize: '14.5px', fontWeight: 700, lineHeight: 1.3 }}>{dom.label}</span>
                         </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* 15 Operational Modules (M01–M15) Filterable White Directory */}
-                <div>
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '12px',
-                      marginBottom: '14px',
-                    }}
-                  >
-                    <div
-                      className="caelus-telemetry-num"
-                      style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.14em', color: '#00205B' }}
-                    >
-                      {copy.modulesHeading}
-                    </div>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
-                      {(
-                        [
-                          { id: 'all', label: copy.filterAll },
-                          { id: 'nav', label: copy.filterNav },
-                          { id: 'fleet', label: copy.filterFleet },
-                          { id: 'comm', label: copy.filterComm },
-                          { id: 'vault', label: copy.filterVault },
-                        ] as Array<{ id: ModuleGroupFilter; label: string }>
-                      ).map((flt) => {
-                        const active = moduleFilter === flt.id;
-                        return (
-                          <button
-                            key={flt.id}
-                            type="button"
-                            data-testid={`v6-mod-filter-${flt.id}`}
-                            aria-pressed={active}
-                            onClick={() => setModuleFilter(flt.id)}
-                            style={{
-                              height: '34px',
-                              padding: '0 14px',
-                              fontSize: '12px',
-                              fontWeight: 600,
-                              border: active ? '1px solid #00205B' : '1px solid #DCDCDC',
-                              background: active ? '#00205B' : '#FFFFFF',
-                              color: active ? '#FFFFFF' : '#0B1220',
-                              cursor: 'pointer',
-                            }}
-                          >
-                            {flt.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="caelus-v6-modules-grid" data-testid="v6-modules-15-grid">
-                    {filteredModules.map((mod) => (
-                      <button
-                        key={mod.code}
-                        type="button"
-                        data-testid={`v6-module-card-${mod.code}`}
-                        onClick={() => handleModuleJump(mod.id)}
-                        style={{
-                          background: '#FFFFFF',
-                          color: '#0B1220',
-                          border: 'none',
-                          borderRight: '1px solid #DCDCDC',
-                          borderBottom: '1px solid #DCDCDC',
-                          padding: '18px 20px',
-                          textAlign: 'left',
-                          cursor: 'pointer',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: '8px',
-                        }}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
-                          <span className="caelus-telemetry-num" style={{ fontSize: '11px', fontWeight: 700, color: '#00205B' }}>
-                            {mod.code}
-                          </span>
-                          <span className="caelus-telemetry-num" style={{ fontSize: '10.5px', fontWeight: 600, color: '#374151' }}>
-                            {copy.openModuleAction}
-                          </span>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 0 }}>
+                          {mods.length === 0 ? (
+                            <button
+                              type="button"
+                              onClick={() => handleDomainJump(dom.id)}
+                              style={{ background: '#FFFFFF', color: '#00205B', border: 'none', padding: '16px 18px', fontSize: '12.5px', fontWeight: 700, cursor: 'pointer', textAlign: 'left' }}
+                            >
+                              {copy.openDomainAction}
+                            </button>
+                          ) : (
+                            mods.map((mod) => (
+                              <button
+                                key={mod.code}
+                                type="button"
+                                data-testid={`v6-module-card-${mod.code}`}
+                                onClick={() => handleModuleJump(mod.id)}
+                                title={isTr ? mod.summaryTr : mod.summaryEn}
+                                style={{
+                                  flex: '1 1 260px',
+                                  background: '#FFFFFF',
+                                  color: '#0B1220',
+                                  border: 'none',
+                                  borderRight: '1px solid #EBEBEB',
+                                  padding: '14px 18px',
+                                  textAlign: 'left',
+                                  cursor: 'pointer',
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  gap: '4px',
+                                }}
+                              >
+                                <span style={{ fontSize: '14px', fontWeight: 600, lineHeight: 1.3 }}>{isTr ? mod.titleTr : mod.titleEn}</span>
+                                <span style={{ fontSize: '12.5px', color: '#4A5260', lineHeight: 1.45 }}>{isTr ? mod.summaryTr : mod.summaryEn}</span>
+                              </button>
+                            ))
+                          )}
                         </div>
-                        <div style={{ fontSize: '14.5px', fontWeight: 600, color: '#0B1220', lineHeight: 1.3 }}>
-                          {isTr ? mod.titleTr : mod.titleEn}
-                        </div>
-                        <div style={{ fontSize: '12.5px', color: '#4A5260', lineHeight: 1.5 }}>
-                          {isTr ? mod.summaryTr : mod.summaryEn}
-                        </div>
-                      </button>
-                    ))}
-                  </div>
+                      </div>
+                    );
+                  })}
                 </div>
 
                 {/* Live 6-Core-Technology Verification Bar on White Corporate Surface */}

@@ -1,0 +1,310 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { ChevronDown, RefreshCw, Search } from 'lucide-react';
+import { useI18n } from '../../i18n';
+import { WorldMonitorTab } from '../../components/WorldMonitorTab';
+import {
+  formatAgeSeconds,
+  loadStraitWatch,
+  straitDisplayName,
+  straitTreatyLabel,
+  peekStraitWatch,
+  type LoadResult,
+  type StraitVesselRole,
+  type StraitWatchPayload,
+  type StraitWatchSummary,
+  type StraitWatchVessel,
+} from '../../services/marketIntel';
+import { StraitsMap } from './StraitsMap';
+import { ROLE_COLORS, STRAITS_COPY } from './straitsCopy';
+import './straits.css';
+
+const REFRESH_MS = 30_000;
+const ROLE_ORDER: Record<StraitVesselRole, number> = {
+  transit_forward: 0,
+  transit_backward: 1,
+  anchored_queue: 2,
+  moored_or_other: 3,
+};
+
+type RoleFilter = 'all' | 'transit' | 'queue';
+
+function formatClock(iso: string | null, locale: string): string {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleTimeString(locale === 'tr' ? 'tr-TR' : 'en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+function num(v: number | null, digits = 1): string {
+  return v === null ? '—' : v.toFixed(digits);
+}
+
+export const StraitsTrafficView: React.FC = () => {
+  const { locale } = useI18n();
+  const c = STRAITS_COPY[locale === 'tr' ? 'tr' : 'en'];
+
+  const [res, setRes] = useState<LoadResult<StraitWatchPayload> | null>(() => peekStraitWatch());
+  const [busy, setBusy] = useState(true);
+  const [straitId, setStraitId] = useState('istanbul');
+  const [selected, setSelected] = useState<string | null>(null);
+  const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
+  const [query, setQuery] = useState('');
+
+  const refresh = useCallback(async () => {
+    setBusy(true);
+    setRes(await loadStraitWatch());
+    setBusy(false);
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+    const t = window.setInterval(() => void refresh(), REFRESH_MS);
+    return () => window.clearInterval(t);
+  }, [refresh]);
+
+  const payload = res?.data ?? null;
+  const strait: StraitWatchSummary | null = payload?.straits.find((s) => s.id === straitId) ?? payload?.straits[0] ?? null;
+
+  const rows = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase('tr');
+    return (payload?.vessels ?? [])
+      .filter((v) => (strait ? v.strait_id === strait.id : true))
+      .filter((v) => {
+        if (roleFilter === 'transit') return v.role === 'transit_forward' || v.role === 'transit_backward';
+        if (roleFilter === 'queue') return v.role === 'anchored_queue';
+        return true;
+      })
+      .filter((v) => !q || `${v.name} ${v.mmsi} ${v.destination} ${v.category}`.toLocaleLowerCase('tr').includes(q))
+      .sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role] || b.sog_knots - a.sog_knots || a.name.localeCompare(b.name));
+  }, [payload, strait, roleFilter, query]);
+
+  const roleLabel = (v: StraitWatchVessel): string => {
+    if (!strait) return c.roles[v.role];
+    if (v.role === 'transit_forward') return strait.forward_label;
+    if (v.role === 'transit_backward') return strait.backward_label;
+    return c.roles[v.role];
+  };
+
+  const operator = (
+    <details className="st-operator" data-testid="straits-operator-details">
+      <summary>
+        <ChevronDown size={14} />
+        <span>{c.operatorTitle}</span>
+        <em>{c.operatorHint}</em>
+      </summary>
+      <div className="st-operator-body">
+        <WorldMonitorTab />
+      </div>
+    </details>
+  );
+
+  if (!payload || !strait) {
+    return (
+      <section className="st-root" data-testid="straits-view">
+        <div className="st-state">
+          <h2 className="st-title">{c.title}</h2>
+          <p>{busy ? c.loading : c.loadFailed}</p>
+          {!busy ? (
+            <button type="button" className="st-btn" onClick={() => void refresh()}>
+              <RefreshCw size={14} />
+              <span>{c.retry}</span>
+            </button>
+          ) : null}
+        </div>
+        {operator}
+      </section>
+    );
+  }
+
+  const fwd = strait.transit_forward;
+  const bwd = strait.transit_backward;
+  const split = fwd + bwd > 0 ? (fwd / (fwd + bwd)) * 100 : 50;
+  const w = strait.weather;
+  const ageUnits = { sec: c.units.sec, min: c.units.min, none: c.units.none };
+
+  return (
+    <section className="st-root" data-testid="straits-view">
+      <header className="st-head">
+        <div>
+          <h2 className="st-title">{c.title}</h2>
+          <p className="st-sub">{c.subtitle}</p>
+        </div>
+        <div className="st-head-right">
+          <span className={`st-live ${res?.fromCache ? 'st-live-cached' : ''}`} data-testid="straits-live-badge">
+            <i />
+            {res?.fromCache ? c.cachedLive : c.live}
+          </span>
+          <span className="st-muted">{`${c.updated} ${formatClock(res?.asOf ?? payload.fetched_at, locale)}`}</span>
+          <button type="button" className="st-btn" onClick={() => void refresh()} disabled={busy} data-testid="straits-refresh">
+            <RefreshCw size={13} className={busy ? 'st-spin' : ''} />
+            <span>{c.refresh}</span>
+          </button>
+        </div>
+      </header>
+
+      <div className="st-chips" role="tablist">
+        {payload.straits.map((s) => (
+          <button
+            key={s.id}
+            type="button"
+            role="tab"
+            aria-selected={s.id === strait.id}
+            className={`st-chip ${s.id === strait.id ? 'is-on' : ''}`}
+            onClick={() => {
+              setStraitId(s.id);
+              setSelected(null);
+            }}
+            data-testid={`straits-chip-${s.id}`}
+          >
+            <i className={`st-risk st-risk-${s.risk_level}`} />
+            <span className="st-chip-name">{straitDisplayName(s, locale)}</span>
+            <span className="st-chip-stats">
+              {s.coverage === 'strait' ? `${s.in_transit} ${c.inTransit.toLowerCase()} · ${s.queue_total} ${c.atAnchor.split(' ')[0].toLowerCase()}` : c.coverageNote}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      {strait.coverage !== 'strait' ? (
+        <div className="st-banner" data-testid="straits-coverage-banner">
+          {strait.coverage === 'region_only' ? c.coverageRegion : c.coverageNone}
+        </div>
+      ) : null}
+
+      <div className="st-main">
+        <div className="st-map-wrap">
+          <StraitsMap payload={payload} strait={strait} selectedMmsi={selected} onSelectVessel={setSelected} c={c} />
+          <ul className="st-legend" aria-label={c.mapLegend}>
+            <li><i style={{ background: ROLE_COLORS.transit_forward }} />{strait.forward_label}</li>
+            <li><i style={{ background: ROLE_COLORS.transit_backward }} />{strait.backward_label}</li>
+            <li><i style={{ background: ROLE_COLORS.anchored_queue }} />{c.roles.anchored_queue}</li>
+            <li><i style={{ background: ROLE_COLORS.moored_or_other }} />{c.roles.moored_or_other}</li>
+          </ul>
+          <div className="st-credit">{c.osmCredit}</div>
+        </div>
+
+        <aside className="st-panel">
+          <div className="st-kpis">
+            <div className="st-kpi" data-testid="straits-kpi-transit">
+              <span className="st-kpi-label">{c.inTransit}</span>
+              <b>{strait.in_transit}</b>
+              <div className="st-split" aria-hidden="true">
+                <i style={{ width: `${split}%`, background: ROLE_COLORS.transit_forward }} />
+                <i style={{ width: `${100 - split}%`, background: ROLE_COLORS.transit_backward }} />
+              </div>
+              <span className="st-kpi-foot">{`${fwd} ${strait.forward_label} · ${bwd} ${strait.backward_label}`}</span>
+            </div>
+            <div className="st-kpi" data-testid="straits-kpi-queue">
+              <span className="st-kpi-label">{c.atAnchor}</span>
+              <b className={strait.queue_total >= 40 ? 'st-warn' : ''}>{strait.queue_total}</b>
+              <span className="st-kpi-foot">
+                {strait.anchorages.map((a) => `${a.waiting} · ${a.label.split(' (')[0]}`).join('  |  ')}
+              </span>
+            </div>
+          </div>
+
+          <div className={`st-status st-status-${strait.risk_level}`} data-testid="straits-risk">
+            <span className="st-kpi-label">{c.risk}</span>
+            <strong>{c.riskLabels[strait.risk_level]}</strong>
+            <span>{strait.risk_reasons.length > 0 ? strait.risk_reasons.join(' · ') : c.riskClear}</span>
+          </div>
+
+          <section>
+            <h3 className="st-h3">{c.weather}</h3>
+            <dl className="st-dl">
+              <div><dt>{c.wind}</dt><dd>{`${num(w.wind_kn)} ${c.units.kn}${w.wind_dir_deg !== null ? ` · ${Math.round(w.wind_dir_deg)}°` : ''}`}</dd></div>
+              <div><dt>{c.waves}</dt><dd>{`${num(w.wave_height_m, 2)} ${c.units.m}`}</dd></div>
+              <div><dt>{c.visibility}</dt><dd>{w.visibility_m === null ? '—' : `${(w.visibility_m / 1000).toFixed(1)} km`}</dd></div>
+              <div><dt>{c.current}</dt><dd>{`${num(w.current_kn, 2)} ${c.units.kn}`}</dd></div>
+              <div><dt>{c.seaTemp}</dt><dd>{`${num(w.sea_temp_c)} °C`}</dd></div>
+            </dl>
+          </section>
+
+          <section>
+            <h3 className="st-h3">{c.declaredBound}</h3>
+            <p className="st-muted st-hint">{c.declaredHint}</p>
+            {strait.declared_bound.length === 0 ? (
+              <p className="st-muted">{c.noneDeclared}</p>
+            ) : (
+              <ul className="st-bound">
+                {strait.declared_bound.slice(0, 7).map((d) => (
+                  <li key={d.mmsi}>
+                    <button type="button" onClick={() => setSelected(d.mmsi)} disabled={!payload.vessels.some((v) => v.mmsi === d.mmsi)}>
+                      <span className="st-bound-name">{d.name}</span>
+                      <span className="st-muted">{`${d.distance_nm} ${c.units.nm} ${c.distance} · ${d.sog_knots} ${c.units.kn}`}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {strait.declared_bound_total > 7 ? <p className="st-muted">{`+${strait.declared_bound_total - 7}`}</p> : null}
+          </section>
+
+          <section>
+            <h3 className="st-h3">{c.rules}</h3>
+            <dl className="st-dl">
+              <div><dt>{c.pilotage}</dt><dd>{strait.pilotage_mandatory ? c.pilotageYes : c.pilotageNo}</dd></div>
+              <div><dt>{c.width}</dt><dd>{`${strait.min_width_nm} ${c.units.nm}`}</dd></div>
+              <div><dt>{c.depth}</dt><dd>{`${strait.min_depth_m} ${c.units.m}`}</dd></div>
+              <div><dt>{c.avgSpeed}</dt><dd>{strait.avg_transit_sog_knots === null ? '—' : `${strait.avg_transit_sog_knots} ${c.units.kn}`}</dd></div>
+              <div><dt>{c.largest}</dt><dd>{strait.largest_loa_m === null ? '—' : `${strait.largest_loa_m} ${c.units.m}`}</dd></div>
+              <div><dt>{c.deepest}</dt><dd>{strait.deepest_draught_m === null ? '—' : `${strait.deepest_draught_m} ${c.units.m}`}</dd></div>
+              <div><dt>{c.treaty}</dt><dd>{straitTreatyLabel(strait, locale)}</dd></div>
+              <div><dt>{c.dataAge}</dt><dd>{formatAgeSeconds(strait.newest_report_age_s, ageUnits)}</dd></div>
+            </dl>
+          </section>
+        </aside>
+      </div>
+
+      <section className="st-table-wrap" data-testid="straits-vessel-table">
+        <div className="st-table-head">
+          <h3 className="st-h3">{`${c.tableTitle} · ${rows.length}`}</h3>
+          <div className="st-filters">
+            {(['all', 'transit', 'queue'] as RoleFilter[]).map((f) => (
+              <button key={f} type="button" className={roleFilter === f ? 'is-on' : ''} onClick={() => setRoleFilter(f)}>
+                {f === 'all' ? c.filterAll : f === 'transit' ? c.filterTransit : c.filterQueue}
+              </button>
+            ))}
+            <label className="st-search">
+              <Search size={13} />
+              <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={c.searchPlaceholder} aria-label={c.searchPlaceholder} />
+            </label>
+          </div>
+        </div>
+        {rows.length === 0 ? (
+          <p className="st-muted st-empty">{c.noVessels}</p>
+        ) : (
+          <div className="st-scroll">
+            <table className="st-table">
+              <thead>
+                <tr>
+                  <th>{c.colName}</th><th>{c.colType}</th><th>{c.colState}</th><th>{c.colSpeed}</th><th>{c.colCourse}</th>
+                  <th>{c.colSize}</th><th>{c.colDest}</th><th>{c.colEta}</th><th>{c.colAge}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.slice(0, 120).map((v) => (
+                  <tr key={v.mmsi} className={selected === v.mmsi ? 'is-sel' : ''} onClick={() => setSelected(selected === v.mmsi ? null : v.mmsi)}>
+                    <td><i className="st-dot" style={{ background: ROLE_COLORS[v.role] }} />{v.name}</td>
+                    <td>{v.category}</td>
+                    <td>{roleLabel(v)}</td>
+                    <td className="st-num">{`${v.sog_knots} ${c.units.kn}`}</td>
+                    <td className="st-num">{`${Math.round(v.cog_deg)}°`}</td>
+                    <td className="st-num">{`${v.length_m ?? '—'} / ${v.draught_m ?? '—'}`}</td>
+                    <td>{v.destination || '—'}</td>
+                    <td>{v.eta || '—'}</td>
+                    <td className="st-num">{formatAgeSeconds(v.age_s, ageUnits)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <p className="st-muted st-note">{payload.coverage_note}</p>
+      </section>
+
+      {operator}
+    </section>
+  );
+};
+
