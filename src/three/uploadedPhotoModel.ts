@@ -11,6 +11,10 @@
  *    lifeboats, containers and an animated radar scanner — coloured from the photo.
  *  - `photo`: the photo-wrapped model (src/naval/inapp3d): the silhouette extruded at the official beam with
  *    the photo itself as its skin.
+ *  - `generative`: the ship cut out in the browser goes through this app's server to its own GPU service
+ *    (Microsoft TRELLIS.2, MIT), which generates the whole ship, every side included; the browser fits it
+ *    to the official length and beam. When the service is not set up, busy or out of today's quota, the
+ *    depth twin is built instead and the result says why (`generativeFallback`).
  */
 import { buildVesselGlbFromPhoto } from '../naval/inapp3d/photoTo3dEngine';
 import { buildDigitalTwinGlbFromPhoto } from '../naval/twin/digitalTwinEngine';
@@ -19,8 +23,9 @@ import type { TwinPartProvenance } from '../naval/twin/twinBuilder';
 import { saveImoVesselGlbToVault } from './glbVault';
 import { readPhotoWithCoreVision } from '../data/photoViewAgentClient';
 import { fetchAgentShipPhotos } from '../data/vesselPhotoAgentClient';
+import { buildGenerativeShipGlbFromPhoto } from '../naval/gen3d/generativeShipEngine';
 
-export type VesselModelEngine = 'depth' | 'twin' | 'photo';
+export type VesselModelEngine = 'generative' | 'depth' | 'twin' | 'photo';
 
 export type UploadedPhotoModelResult =
   | {
@@ -53,7 +58,7 @@ export async function modelUploadedPhoto(params: {
   /** Depth twin: also use the Vessel Photo Agent's verified photos of this ship (default true). */
   useAgentPhotos?: boolean;
   /** Depth twin: model download / inference progress. */
-  onProgress?: (stage: 'segmenting' | 'depth' | 'building', fraction: number) => void;
+  onProgress?: (stage: 'segmenting' | 'depth' | 'generating' | 'building', fraction: number) => void;
 }): Promise<UploadedPhotoModelResult> {
   const dims = {
     loaMeters: Math.max(5, params.loaMeters),
@@ -61,8 +66,24 @@ export async function modelUploadedPhoto(params: {
     draftMeters: params.draftMeters > 0.3 ? params.draftMeters : 2.05,
   };
   const engine = params.engine ?? 'depth';
-  if (engine === 'depth' || engine === 'twin') {
-    const build = engine === 'depth' ? buildDepthTwinGlbFromPhoto : buildDigitalTwinGlbFromPhoto;
+  let generativeFallback: string | null = null;
+  if (engine === 'generative') {
+    const gen = await buildGenerativeShipGlbFromPhoto({
+      photo: params.file,
+      dims,
+      vesselType: params.vesselType ?? null,
+      flipBow: params.bowSide === 'left',
+      ...(params.onProgress ? { onProgress: params.onProgress } : {}),
+    });
+    if (gen.ok) {
+      if (/^\d{7}$/.test(params.imo)) await saveImoVesselGlbToVault(params.imo, gen.glbBytes).catch(() => undefined);
+      return { ...gen, kind: 'generative', stats: { ...gen.stats } };
+    }
+    if (gen.reason === 'PHOTO_NOT_READABLE' || gen.reason === 'NO_VESSEL_IN_PHOTO') return gen;
+    generativeFallback = gen.reason;
+  }
+  if (engine === 'generative' || engine === 'depth' || engine === 'twin') {
+    const build = engine === 'twin' ? buildDigitalTwinGlbFromPhoto : buildDepthTwinGlbFromPhoto;
     const res = await build({
       photo: params.file,
       dims,
@@ -73,15 +94,16 @@ export async function modelUploadedPhoto(params: {
       vesselType: params.vesselType ?? null,
       // CAELUS Core vision agent reads the camera angle and bow while the photo is segmented
       coreReading: readPhotoWithCoreVision(params.file),
-      ...(engine === 'depth' && params.onProgress ? { onProgress: params.onProgress } : {}),
+      ...(engine !== 'twin' && params.onProgress ? { onProgress: params.onProgress } : {}),
       // depth twin: other verified photos of this ship skin the side the uploaded photo does not show
-      ...(engine === 'depth' && params.useAgentPhotos !== false
+      ...(engine !== 'twin' && params.useAgentPhotos !== false
         ? { extraPhotos: fetchAgentShipPhotos({ imo: params.imo, vesselName: params.vesselName, vesselType: params.vesselType ?? null }) }
         : {}),
     });
     if (!res.ok) return res;
     if (/^\d{7}$/.test(params.imo)) await saveImoVesselGlbToVault(params.imo, res.glbBytes).catch(() => undefined);
-    return { ...res, kind: engine, stats: res.stats };
+    const kind: VesselModelEngine = engine === 'twin' ? 'twin' : 'depth';
+    return { ...res, kind, stats: { ...res.stats, ...(generativeFallback ? { generativeFallback } : {}) } };
   }
   const res = await buildVesselGlbFromPhoto({
     photo: params.file,

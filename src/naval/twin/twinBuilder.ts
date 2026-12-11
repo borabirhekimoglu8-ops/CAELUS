@@ -21,7 +21,8 @@ import type { GlbMaterialSpec, GlbPartSpec } from './multiPartGlbWriter';
 import { splitForLivery } from './twinLivery';
 import type { RawRgbaImage } from '../silhouetteExtractor';
 
-export type TwinProvenance = 'official-record' | 'photo-measured' | 'naval-rule';
+/** Where a part of a ship model came from. `ai-generated`: a generative model's estimate from the photo (TRELLIS.2). */
+export type TwinProvenance = 'official-record' | 'photo-measured' | 'naval-rule' | 'ai-generated';
 
 export interface TwinPartProvenance {
   part: string;
