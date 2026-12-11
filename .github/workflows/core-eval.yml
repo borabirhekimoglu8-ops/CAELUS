@@ -1,0 +1,26 @@
+name: CAELUS Core answer check
+
+# Runs the 20-question check (scripts/core-eval.mjs) against the live app. Manual only, so it
+# spends Workers AI quota only when someone asks for it.
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 'Deployment to test'
+        required: false
+        default: 'https://app.caelusmaritime.dev'
+
+permissions:
+  contents: read
+
+jobs:
+  core-eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Ask CAELUS Core 20 questions
+        run: node scripts/core-eval.mjs --url "${{ inputs.url }}"

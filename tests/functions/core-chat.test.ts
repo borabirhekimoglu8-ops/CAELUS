@@ -3,7 +3,8 @@ import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { extractToolCalls, onRequestPost, parseHistory, CORE_CHAT_MODEL } from '../../functions/api/v1/core/chat';
 import { CORRIDORS, formatCorridorAnswer, rankCorridors } from '../../functions/api/v1/core/_corridor_ranking';
-import { runChatTool } from '../../functions/api/v1/core/_chat_tools';
+import { emptyExtras, parseClientCertificates, runChatTool } from '../../functions/api/v1/core/_chat_tools';
+import { runCoreUiActions } from '../../src/voice/dualBrainAssistant';
 import { onRequestGet as slmStatusGet } from '../../functions/api/slm-status';
 import type { PagesContext } from '../../functions/api/_shared';
 
@@ -117,7 +118,7 @@ describe('CAELUS Core chat tool loop', () => {
     const res = await onRequestPost(ctx({ query: 'İzmir limanı' }, ai));
     const json = (await res.json()) as Record<string, unknown>;
     expect(json.answerText).toBe('İzmir: TRIZM.');
-    expect(n).toBe(5);
+    expect(n).toBe(6);
   });
 
   it('returns 503 without the AI binding for general questions', async () => {
@@ -158,5 +159,77 @@ describe('port search', () => {
     const r = await runChatTool(ctx({}), 'find_port', { name: 'Çeşme' });
     expect(r.ok).toBe(true);
     expect(JSON.stringify(r.data)).toContain('TRCES');
+  });
+});
+
+describe('second-round tools', () => {
+  it('returns app actions the model asked for', async () => {
+    let n = 0;
+    const ai = {
+      run: vi.fn(async () => {
+        n++;
+        if (n === 1)
+          return { tool_calls: [{ name: 'app_action', arguments: { action: 'open_route', origin_unlocode: 'trces', destination_unlocode: 'GRJKH' } }] };
+        return { response: 'Çeşme → Sakız rotası açıldı.' };
+      }),
+    };
+    const json = (await (await onRequestPost(ctx({ query: 'Çeşme Sakız rotasını aç' }, ai))).json()) as Record<string, unknown>;
+    expect(json.ui_actions).toEqual([{ type: 'open_route', origin: 'TRCES', destination: 'GRJKH' }]);
+  });
+
+  it('rejects an app action without port codes', async () => {
+    const extras = emptyExtras();
+    const r = await runChatTool(ctx({}), 'app_action', { action: 'open_route', origin_unlocode: 'x' }, extras);
+    expect(r.ok).toBe(false);
+    expect(extras.uiActions).toHaveLength(0);
+  });
+
+  it('checks browser certificates for expiry', async () => {
+    const extras = emptyExtras();
+    extras.certificates = parseClientCertificates([
+      { imo: '9074729', kind: 'issc', expiresOn: '2020-01-01' },
+      { imo: '9074729', kind: 'iopp', expiresOn: '2099-01-01' },
+      { imo: 'bad', kind: 'x' },
+    ]);
+    expect(extras.certificates).toHaveLength(2);
+    const r = await runChatTool(ctx({}), 'certificate_status', { imo: '9074729' }, extras);
+    expect(r.ok).toBe(true);
+    const states = (r.data as { certificates: Array<{ state: string }> }).certificates.map((c) => c.state);
+    expect(states).toContain('expired');
+    expect(states).toContain('valid');
+  });
+
+  it('says so when no certificates were entered', async () => {
+    const r = await runChatTool(ctx({}), 'certificate_status', { imo: '9074729' });
+    expect(r.ok).toBe(false);
+  });
+
+  it('my_fleet needs a signed-in user', async () => {
+    const r = await runChatTool(ctx({}), 'my_fleet', {});
+    expect(r.ok).toBe(false);
+    expect(JSON.stringify(r.data)).toMatch(/not signed in/);
+  });
+
+  it('voyage_eta needs a known port', async () => {
+    const r = await runChatTool(ctx({}), 'voyage_eta', { imo: '9074729', unlocode: 'ZZZZZ' });
+    expect(r.ok).toBe(false);
+  });
+});
+
+describe('client side app actions', () => {
+  it('opens a route and a screen through the dispatchers', async () => {
+    const onOpenRoute = vi.fn();
+    const onOpenDrawer = vi.fn();
+    const summary = await runCoreUiActions(
+      [
+        { type: 'open_route', origin: 'TRCES', destination: 'GRJKH' },
+        { type: 'open_screen', screen: 'port_dossier' },
+        { type: 'open_screen', screen: 'not_a_screen' },
+      ],
+      { onOpenRoute, onOpenDrawer }
+    );
+    expect(onOpenRoute).toHaveBeenCalledTimes(1);
+    expect(onOpenDrawer).toHaveBeenCalledWith('port_dossier');
+    expect(summary).toContain('port_dossier');
   });
 });

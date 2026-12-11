@@ -14,7 +14,73 @@ import { onRequestGet as weatherGet } from '../weather';
 import { onRequestGet as agenciesGet } from '../agencies';
 import { onRequestGet as countryRulesGet } from '../regulations/country';
 import { onRequestGet as identityGet } from '../fleet/imo/[imo]/identity';
+import { onRequestGet as etaGet } from '../voyage/eta';
+import { handleCompanyApi } from '../company/router';
+import {
+  assessCertificates,
+  certificateKind,
+  certificateState,
+  isIsoDate,
+  type ShipCertificate,
+} from '../../../../src/domain/portEntry/certificateTracker';
+import type { RequirementItem } from '../../../../src/domain/portEntry/requirementsEngine';
 import { CORRIDOR_REGIONS, rankCorridors, type CorridorRegion } from './_corridor_ranking';
+
+/** Screens CAELUS Core may open in the app (passage drawers). */
+export const APP_SCREENS = [
+  'operations_ports',
+  'port_dossier',
+  'class_fleet',
+  'route_safety',
+  'finance_cash',
+  'crew_stcw',
+  'season_calendar',
+  'emergency_cards',
+  'deck_logbook',
+  'correspondence',
+  'executive_report',
+  'commercial_class',
+] as const;
+
+export type UiAction =
+  | { type: 'open_route'; origin: string; destination: string }
+  | { type: 'select_vessel'; imo: string }
+  | { type: 'open_screen'; screen: (typeof APP_SCREENS)[number] };
+
+/** Per-request data the tools can use besides the env: browser-held certificates and UI actions to return. */
+export interface ChatToolExtras {
+  certificates: ShipCertificate[];
+  uiActions: UiAction[];
+}
+
+export function emptyExtras(): ChatToolExtras {
+  return { certificates: [], uiActions: [] };
+}
+
+/** Certificates come from the user's browser (localStorage); keep only well-formed records. */
+export function parseClientCertificates(raw: unknown): ShipCertificate[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ShipCertificate[] = [];
+  for (const c of raw.slice(0, 300) as Array<Record<string, unknown>>) {
+    if (!c || typeof c !== 'object') continue;
+    const imo = String(c.imo ?? '').replace(/\D/g, '');
+    const kind = typeof c.kind === 'string' ? c.kind.slice(0, 40) : '';
+    if (imo.length !== 7 || !kind) continue;
+    const s = (v: unknown, n: number) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, n) : null);
+    out.push({
+      id: s(c.id, 60) ?? `${imo}-${kind}-${out.length}`,
+      imo,
+      kind,
+      customTitle: s(c.customTitle, 80),
+      number: s(c.number, 60),
+      issuedBy: s(c.issuedBy, 80),
+      issuedOn: isIsoDate(s(c.issuedOn, 10)) ? s(c.issuedOn, 10) : null,
+      expiresOn: isIsoDate(s(c.expiresOn, 10)) ? s(c.expiresOn, 10) : null,
+      createdAtUtc: s(c.createdAtUtc, 30) ?? '',
+    });
+  }
+  return out;
+}
 
 export interface ToolSource {
   label: string;
@@ -119,6 +185,55 @@ export const CHAT_TOOLS: ChatToolDefinition[] = [
     },
   },
   {
+    name: 'my_fleet',
+    description:
+      "Ships the signed-in user's company entered in CAELUS (name, IMO, type, flag, tonnage, status). Use for questions about 'my ships', 'our fleet' or a ship the company owns.",
+    parameters: { type: 'object', properties: {}, required: [] },
+  },
+  {
+    name: 'certificate_status',
+    description:
+      'Expiry state of the certificates the user entered for a ship (expired, expires before arrival, expires soon, valid, missing). With a port UN/LOCODE and an optional arrival date it checks them against that port\'s requirements.',
+    parameters: {
+      type: 'object',
+      properties: {
+        imo: { type: 'string', description: '7-digit IMO number.' },
+        unlocode: { type: 'string', description: 'Optional UN/LOCODE of the port of call.' },
+        arrival_date: { type: 'string', description: 'Optional arrival date, YYYY-MM-DD.' },
+      },
+      required: ['imo'],
+    },
+  },
+  {
+    name: 'voyage_eta',
+    description:
+      "A ship's last AIS position, speed, sea-lane distance and ETA to a port, with the sea state at the ship and the forecast at the port for the arrival hour.",
+    parameters: {
+      type: 'object',
+      properties: {
+        imo: { type: 'string', description: '7-digit IMO number.' },
+        unlocode: { type: 'string', description: 'UN/LOCODE of the destination port.' },
+      },
+      required: ['imo', 'unlocode'],
+    },
+  },
+  {
+    name: 'app_action',
+    description:
+      'Do something in the CAELUS app for the user when they ask for it: open a route between two ports on the map, select a ship by IMO, or open a screen. Only call it when the user asks to open, show or select something.',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', description: 'What to do.', enum: ['open_route', 'select_vessel', 'open_screen'] },
+        origin_unlocode: { type: 'string', description: 'open_route: UN/LOCODE of the departure port.' },
+        destination_unlocode: { type: 'string', description: 'open_route: UN/LOCODE of the arrival port.' },
+        imo: { type: 'string', description: 'select_vessel: 7-digit IMO number.' },
+        screen: { type: 'string', description: 'open_screen: which screen.', enum: [...APP_SCREENS] },
+      },
+      required: ['action'],
+    },
+  },
+  {
     name: 'rank_ferry_corridors',
     description:
       'Ranks the ferry corridors CAELUS models by estimated daily margin, using live wave and wind. Fares, load and costs are planning assumptions, not live data.',
@@ -185,7 +300,12 @@ async function portCoordinates(base: PagesContext, code: string): Promise<{ lat:
   return null;
 }
 
-export async function runChatTool(base: PagesContext, name: string, args: Record<string, unknown>): Promise<ToolResult> {
+export async function runChatTool(
+  base: PagesContext,
+  name: string,
+  args: Record<string, unknown>,
+  extras: ChatToolExtras = emptyExtras()
+): Promise<ToolResult> {
   switch (name) {
     case 'find_port': {
       const q = str(args.name).toLowerCase();
@@ -357,6 +477,151 @@ export async function runChatTool(base: PagesContext, name: string, args: Record
         },
         sources,
       };
+    }
+
+    case 'my_fleet': {
+      const cookie = base.request.headers.get('cookie');
+      if (!cookie) return { ok: false, data: { error: 'The user is not signed in, so no company fleet is available.' }, sources: [] };
+      const origin = new URL(base.request.url).origin;
+      const get = async (path: string) => {
+        const res = await handleCompanyApi(new Request(`${origin}${path}`, { headers: { cookie } }), base.env, path);
+        if (!res) return { status: 404, body: null as Record<string, unknown> | null };
+        let body: Record<string, unknown> | null = null;
+        try {
+          body = (await res.json()) as Record<string, unknown>;
+        } catch {
+          body = null;
+        }
+        return { status: res.status, body };
+      };
+      const list = await get('/api/v1/companies');
+      if (list.status === 401) return { ok: false, data: { error: 'The user is not signed in, so no company fleet is available.' }, sources: [] };
+      if (list.status !== 200 || !list.body) return { ok: false, data: { error: `Company data unavailable (HTTP ${list.status}).` }, sources: [] };
+      const companies = ((list.body.companies as Array<Record<string, unknown>> | undefined) ?? []).slice(0, 3);
+      if (companies.length === 0) return { ok: false, data: { error: 'The user belongs to no company in CAELUS yet.' }, sources: [] };
+      const fleets = await Promise.all(
+        companies.map(async (c) => {
+          const id = str(c.id ?? c.company_id);
+          const r = id ? await get(`/api/v1/companies/${id}/ships`) : { status: 400, body: null };
+          const ships = ((r.body?.ships as Array<Record<string, unknown>> | undefined) ?? []).slice(0, 40).map((sh) => ({
+            name: sh.name,
+            imo: sh.imo,
+            type: sh.ship_type,
+            flag: sh.flag_iso2,
+            gross_tonnage: sh.gross_tonnage,
+            build_year: sh.build_year,
+            loa_m: sh.loa_m,
+            status: sh.status,
+            class_society: sh.class_society,
+          }));
+          return { company: c.legal_name ?? c.name ?? id, role: c.role, ships };
+        })
+      );
+      return { ok: true, data: { fleets }, sources: [] };
+    }
+
+    case 'certificate_status': {
+      const imo = digits(args.imo);
+      if (imo.length !== 7) return { ok: false, data: { error: 'imo is required' }, sources: [] };
+      const certs = extras.certificates.filter((c) => c.imo === imo);
+      if (certs.length === 0) {
+        return { ok: false, data: { error: `No certificates entered in this browser for IMO ${imo}. They are added under Port entry > Certificates.` }, sources: [] };
+      }
+      const today = new Date().toISOString().slice(0, 10);
+      const arrival = isIsoDate(str(args.arrival_date)) ? str(args.arrival_date) : null;
+      const code = unloc(args.unlocode);
+      const kindTitle = (k: string, custom: string | null) => custom ?? certificateKind(k)?.title.tr ?? k;
+      if (code && /^[A-Z]{2}[A-Z0-9]{3}$/.test(code)) {
+        const { status, body } = await callHandler(base, portEntryGet, '/api/v1/port-entry/requirements', { imo, unlocode: code });
+        if (status === 200 && body?.ok) {
+          const a = assessCertificates({ requirements: (body.requirements as RequirementItem[]) ?? [], certificates: certs, today, arrival });
+          return {
+            ok: true,
+            data: {
+              port: code,
+              referenceDate: a.referenceDate,
+              counts: a.counts,
+              checks: a.checks
+                .filter((c) => c.state !== 'valid')
+                .map((c) => ({
+                  requirement: c.requirementId,
+                  state: c.state,
+                  certificates: c.kinds.map((k) => ({ title: k.kind.title.tr, state: k.state, expiresOn: k.certificate?.expiresOn ?? null, daysLeft: k.daysLeft })),
+                })),
+              valid: a.checks.filter((c) => c.state === 'valid').map((c) => c.requirementId),
+              other: a.other.map((o) => ({ title: kindTitle(o.certificate.kind, o.certificate.customTitle), state: o.state, expiresOn: o.certificate.expiresOn, daysLeft: o.daysLeft })),
+            },
+            sources: [],
+          };
+        }
+      }
+      return {
+        ok: true,
+        data: {
+          referenceDate: arrival && arrival > today ? arrival : today,
+          certificates: certs.map((c) => {
+            const st = certificateState(c, certificateKind(c.kind), today, arrival);
+            return { title: kindTitle(c.kind, c.customTitle), number: c.number, expiresOn: c.expiresOn, state: st.state, daysLeft: st.daysLeft };
+          }),
+        },
+        sources: [],
+      };
+    }
+
+    case 'voyage_eta': {
+      const imo = digits(args.imo);
+      const code = unloc(args.unlocode);
+      const port = code ? await portCoordinates(base, code) : null;
+      if (!port) return { ok: false, data: { error: 'Unknown port. Call find_port first to get the UN/LOCODE.' }, sources: [] };
+      const { status, body } = await callHandler(base, etaGet, '/api/v1/voyage/eta', { imo, unlocode: code, toLat: port.lat, toLon: port.lon });
+      if (status !== 200 || !body?.ok) return { ok: false, data: { error: body?.error ?? `HTTP ${status}` }, sources: [] };
+      const route = body.route as Record<string, unknown> | null;
+      const sources: ToolSource[] = [];
+      for (const s of (body.sources as Array<{ id: string; url: string }> | undefined) ?? []) {
+        if (!sources.some((x) => x.url === s.url)) sources.push({ label: s.id, url: s.url });
+      }
+      return {
+        ok: Boolean(body.position),
+        data: {
+          port: port.name,
+          position: body.position,
+          positionAgeMinutes: body.positionAgeMinutes,
+          aisVoyage: body.voyage,
+          distanceNm: route?.distanceNm ?? null,
+          routeMethod: route?.method ?? null,
+          speed: body.speed,
+          eta: body.eta,
+          seaAtShip: body.seaAtShip,
+          arrival: body.arrival,
+        },
+        sources,
+      };
+    }
+
+    case 'app_action': {
+      const action = str(args.action);
+      if (action === 'open_route') {
+        const o = unloc(args.origin_unlocode);
+        const d = unloc(args.destination_unlocode);
+        if (!/^[A-Z]{2}[A-Z0-9]{3}$/.test(o) || !/^[A-Z]{2}[A-Z0-9]{3}$/.test(d)) {
+          return { ok: false, data: { error: 'Both origin_unlocode and destination_unlocode are needed; call find_port first.' }, sources: [] };
+        }
+        extras.uiActions.push({ type: 'open_route', origin: o, destination: d });
+        return { ok: true, data: { done: `The app will open the route ${o} → ${d} on the map.` }, sources: [] };
+      }
+      if (action === 'select_vessel') {
+        const imo = digits(args.imo);
+        if (imo.length !== 7) return { ok: false, data: { error: 'A 7-digit IMO is needed.' }, sources: [] };
+        extras.uiActions.push({ type: 'select_vessel', imo });
+        return { ok: true, data: { done: `The app will select IMO ${imo}.` }, sources: [] };
+      }
+      if (action === 'open_screen') {
+        const screen = str(args.screen) as (typeof APP_SCREENS)[number];
+        if (!(APP_SCREENS as readonly string[]).includes(screen)) return { ok: false, data: { error: `screen must be one of ${APP_SCREENS.join(', ')}` }, sources: [] };
+        extras.uiActions.push({ type: 'open_screen', screen });
+        return { ok: true, data: { done: `The app will open ${screen}.` }, sources: [] };
+      }
+      return { ok: false, data: { error: 'action must be open_route, select_vessel or open_screen' }, sources: [] };
     }
 
     case 'rank_ferry_corridors': {
