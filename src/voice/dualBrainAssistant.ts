@@ -9,7 +9,9 @@ import {
   VERIFIED_MARITIME_PORTS,
   type MaritimePort,
 } from '../data/portsRegistry';
+import { loadAllShipCertificates } from '../data/browserCertificateStore';
 import {
+  fetchVerifiedVesselByImo,
   formatVesselMetric,
   getResolvedVesselByImo,
   validateImoNumber,
@@ -117,7 +119,7 @@ export interface DualBrainHistoryTurn {
  * CAELUS Core's live tools rather than by the local scenario resolver.
  */
 export function needsLiveCoreTools(query: string): boolean {
-  return /(\b\d{7}\b|\bimo\b|liman|port\b|harbou?r|belge|evrak|sertifika|certificat|document|izin|permit|acente|agent|hava durumu|hava nas|weather|mevzuat|regulation|kural|psc|giriş|entry|bayrak|flag|gros ton|gross ton|unlocode)/i.test(
+  return /(\b\d{7}\b|\bimo\b|filo|gemilerim|my ships|fleet|eta\b|varış|nerede|where is|brifing|briefing|(?:^|\s)aç(?:\s|$)|göster|open|show|liman|port\b|harbou?r|belge|evrak|sertifika|certificat|document|izin|permit|acente|agent|hava durumu|hava nas|weather|mevzuat|regulation|kural|psc|giriş|entry|bayrak|flag|gros ton|gross ton|unlocode)/i.test(
     query
   );
 }
@@ -770,6 +772,54 @@ export function build90SecondExecutiveBriefing(
  * Çift Beyin Katman B: Doğrulanan JSON araç çağrısını deterministik motorlarda ve canlı haritada çalıştırır;
  * üretilen kesin sayıları doğal insan dilinde açıklar.
  */
+const CORE_SCREENS = new Set<string>([
+  'operations_ports',
+  'port_dossier',
+  'class_fleet',
+  'route_safety',
+  'finance_cash',
+  'crew_stcw',
+  'season_calendar',
+  'emergency_cards',
+  'deck_logbook',
+  'correspondence',
+  'executive_report',
+  'commercial_class',
+]);
+
+/**
+ * Runs the app actions CAELUS Core asked for (open a route, select a ship, open a screen) through
+ * the same dispatchers the local commands use. Returns a one-line summary of what was done.
+ */
+export async function runCoreUiActions(
+  actions: Array<Record<string, unknown>> | undefined,
+  dispatchers: AssistantActionDispatchers | undefined
+): Promise<string | null> {
+  if (!Array.isArray(actions) || actions.length === 0 || !dispatchers) return null;
+  const done: string[] = [];
+  for (const a of actions.slice(0, 3)) {
+    if (a.type === 'open_route' && typeof a.origin === 'string' && typeof a.destination === 'string') {
+      const o = getPortByUnlocode(a.origin);
+      const d = getPortByUnlocode(a.destination);
+      if (o && d && dispatchers.onOpenRoute) {
+        dispatchers.onOpenRoute(o, d);
+        done.push(`${o.name} → ${d.name}`);
+      }
+    } else if (a.type === 'select_vessel' && typeof a.imo === 'string' && dispatchers.onSelectVessel) {
+      // eslint-disable-next-line no-await-in-loop -- at most three actions, run in the order asked
+      const v = getResolvedVesselByImo(a.imo) ?? (await fetchVerifiedVesselByImo(a.imo).catch(() => null));
+      if (v) {
+        dispatchers.onSelectVessel(v);
+        done.push(`${v.name} (IMO ${v.imo})`);
+      }
+    } else if (a.type === 'open_screen' && typeof a.screen === 'string' && CORE_SCREENS.has(a.screen) && dispatchers.onOpenDrawer) {
+      dispatchers.onOpenDrawer(a.screen as NonNullable<PassageDrawerId>);
+      done.push(a.screen);
+    }
+  }
+  return done.length > 0 ? done.join(' · ') : null;
+}
+
 export async function executeDualBrainCommand(params: {
   query: string;
   language: AssistantLocale;
@@ -1294,6 +1344,16 @@ export async function executeDualBrainCommand(params: {
             language,
             contextSummary: contextSnapshotTr,
             history: (history ?? []).slice(-8).map((h) => ({ role: h.role, text: h.text.slice(0, 800) })),
+            clientData: {
+              certificates: loadAllShipCertificates().map((c) => ({
+                imo: c.imo,
+                kind: c.kind,
+                customTitle: c.customTitle,
+                number: c.number,
+                issuedOn: c.issuedOn,
+                expiresOn: c.expiresOn,
+              })),
+            },
           }),
           signal: ctrl.signal,
         });
@@ -1308,8 +1368,10 @@ export async function executeDualBrainCommand(params: {
             model?: string;
             sources?: Array<{ label?: unknown; url?: unknown }>;
             grounded?: boolean;
+            ui_actions?: Array<Record<string, unknown>>;
           };
           if (liveData.ok && liveData.answerText) {
+            const actionSummaryTr = await runCoreUiActions(liveData.ui_actions, dispatchers);
             return {
               language,
               answerText: liveData.answerText,
@@ -1323,7 +1385,7 @@ export async function executeDualBrainCommand(params: {
                 .map((x) => ({ label: String(x.label || x.url), url: String(x.url) })),
               grounded: liveData.grounded !== false,
               toolCall,
-              actionSummaryTr: null,
+              actionSummaryTr,
               is90sBriefing: false,
               estimatedSpeechSeconds: 14,
               contextSnapshotTr,

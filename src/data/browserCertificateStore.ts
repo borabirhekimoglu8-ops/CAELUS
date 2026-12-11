@@ -39,6 +39,11 @@ function newId(): string {
   return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
 }
 
+/** Every certificate in this browser, for CAELUS Core's certificate questions. */
+export function loadAllShipCertificates(store: Store | null = storage()): ShipCertificate[] {
+  return loadAll(store);
+}
+
 export function loadShipCertificates(imo: string, store: Store | null = storage()): ShipCertificate[] {
   return loadAll(store)
     .filter((c) => c.imo === imo)

@@ -6,12 +6,22 @@ import {
   isCorridorProfitabilityQuery,
   rankCorridors,
 } from './_corridor_ranking';
-import { CHAT_TOOLS, compactToolResult, isKnownTool, runChatTool, type ToolSource } from './_chat_tools';
+import {
+  CHAT_TOOLS,
+  compactToolResult,
+  emptyExtras,
+  isKnownTool,
+  parseClientCertificates,
+  runChatTool,
+  type ToolSource,
+} from './_chat_tools';
 
 // ---------------------------------------------------------------------------
 // CAELUS Core chat (`POST /api/v1/core/chat`)
 //
-//   body: { query, language?, contextSummary?, history?: [{ role: 'user'|'assistant', text }] }
+//   body: { query, language?, contextSummary?, history?: [{ role: 'user'|'assistant', text }],
+//           clientData?: { certificates?: ShipCertificate[] } }   (certificates live in the browser)
+//   reply: { answerText, sources, grounded, tools_used, ui_actions }
 //
 // 1. Corridor-profitability questions go straight to the corridor ranking (live Open-Meteo sea
 //    state, planning assumptions labelled as such); no language model is involved.
@@ -22,7 +32,7 @@ import { CHAT_TOOLS, compactToolResult, isKnownTool, runChatTool, type ToolSourc
 // ---------------------------------------------------------------------------
 
 export const CORE_CHAT_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
-const MAX_TOOL_ROUNDS = 4;
+const MAX_TOOL_ROUNDS = 5;
 const MAX_HISTORY_TURNS = 8;
 
 type ChatLocale = 'tr' | 'en' | 'el' | 'fr';
@@ -112,6 +122,9 @@ function systemPrompt(language: ChatLocale, contextSummary: string, today: strin
     'Answer only from tool results and from what the user said. If the tools return nothing useful, say plainly that you do not have verified data and suggest what the user can give (for example the ship IMO). Never invent certificates, prices, positions, names or numbers.',
     'For port-entry documents you need the ship IMO; if it is missing, ask for it, and meanwhile you may give the country rules from country_maritime_rules. When port_entry_requirements answers, list every item whose status is required (use title_tr in Turkish), then give the number of conditional and unknown items and what data would settle them.',
     'Definitions of well-known conventions or terms (SOLAS, MARPOL, ISPS...) need no tool; give the standard meaning briefly.',
+    'For "my ships" or "our fleet" use my_fleet. For certificate expiry use certificate_status. For where a ship is or when it arrives use voyage_eta.',
+    'For a briefing on one ship, combine vessel_lookup, voyage_eta (if a destination is known) and certificate_status, and summarise position, ETA, weather on arrival and certificate problems.',
+    'When the user asks to open, show or select something in the app, call app_action and say in one line what was opened.',
     'Mark estimates and planning assumptions as such. Be concise: short lines or a list, at most about 15 lines. No buzzwords, no filler, never say you are "checking" something.',
     `Screen context (may be empty): ${contextSummary}`,
   ].join('\n');
@@ -181,6 +194,10 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     { role: 'user', content: query },
   ];
 
+  const extras = emptyExtras();
+  const clientData = body.clientData && typeof body.clientData === 'object' ? (body.clientData as Record<string, unknown>) : {};
+  extras.certificates = parseClientCertificates(clientData.certificates);
+
   const sources: ToolSource[] = [];
   const toolsUsed: string[] = [];
   let groundedData = false;
@@ -206,7 +223,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       });
       const results = await Promise.all(
         calls.map((c) =>
-          runChatTool(context, c.name, c.arguments).catch((err) => ({
+          runChatTool(context, c.name, c.arguments, extras).catch((err) => ({
             ok: false,
             data: { error: err instanceof Error ? err.message : String(err) },
             sources: [] as ToolSource[],
@@ -247,6 +264,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     citations: sources.length > 0 ? sources.map((s) => s.label) : [],
     sources: sources.slice(0, 12),
     tools_used: toolsUsed,
+    ui_actions: extras.uiActions,
     timestamp_utc: nowUtc,
   });
 }
