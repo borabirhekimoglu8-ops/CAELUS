@@ -306,6 +306,8 @@ interface FleetStudio3DRoomProps {
   companyName?: string;
   companyShortCode?: string;
   companyLogoDataUrl?: string | null;
+  /** Camera yaw off the beam the photo was taken at (+ bow quarter, − stern quarter); the studio opens there. */
+  photoYawDeg?: number;
   hullArchetype: HullArchetype;
   loaMeters: number;
   beamMeters: number;
@@ -346,11 +348,19 @@ export function computeStudioCameraPresetPosition(
   loaMeters: number,
   draftMeters: number,
   /** Side the ship's photo was taken from (+1 starboard, −1 port): the three-quarter view looks at it. */
-  photoSide: 1 | -1 = 1
+  photoSide: 1 | -1 = 1,
+  /** Yaw off the beam the photo was taken at (+ bow quarter, − stern quarter); 0 keeps the studio angle. */
+  photoYawDeg = 0
 ): { pos: [number, number, number]; target: [number, number, number] } {
   const L = Math.max(20, loaMeters);
   const d = Math.max(34, L * 2.05);
   const ty = Math.max(1.0, draftMeters * 0.35);
+  if (preset === 'iso' && Math.abs(photoYawDeg) >= 7) {
+    // Stand where the photographer stood, so the first view matches the photo.
+    const a = (Math.sign(photoYawDeg) * Math.min(70, Math.max(15, Math.abs(photoYawDeg))) * Math.PI) / 180;
+    const r = d * 1.1;
+    return { pos: [r * Math.sin(a), d * 0.17, r * Math.cos(a) * photoSide], target: [0, ty + L * 0.16, 0] };
+  }
   switch (preset) {
     case 'port':
       return { pos: [0, d * 0.22, -d], target: [0, ty, 0] };
@@ -375,6 +385,7 @@ export function computeStudioCameraPresetPosition(
  *   - Strictly single WebGL context (`sharedWebGLRenderer` + `webglBudgetGuard`), DPR <= 2.0
  */
 export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
+  photoYawDeg = 0,
   imo,
   vesselName,
   companyName,
@@ -455,6 +466,10 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
   activePresetRef.current = activePreset;
   // The side a photo model wears the ship's own livery on (the side the photo was taken from).
   const photoSideRef = useRef<1 | -1>(1);
+  const photoYawRef = useRef(0);
+  // latest photo yaw from the props, read when a model loads (the model and its yaw arrive together)
+  const photoYawPropRef = useRef(photoYawDeg);
+  photoYawPropRef.current = photoYawDeg;
   const [cutawayEnabled, setCutawayEnabled] = useState<boolean>(false);
   const [wireframeEnabled, setWireframeEnabled] = useState<boolean>(false);
   const [deckLightsBoost, setDeckLightsBoost] = useState<boolean>(false);
@@ -513,7 +528,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
     const cam = cameraRef.current;
     const ctrl = controlsRef.current;
     if (!cam || !ctrl) return;
-    const { pos, target } = computeStudioCameraPresetPosition(preset, effLoa, effDraft, photoSideRef.current);
+    const { pos, target } = computeStudioCameraPresetPosition(preset, effLoa, effDraft, photoSideRef.current, photoYawRef.current);
     cam.position.set(pos[0], pos[1], pos[2]);
     ctrl.target.set(target[0], target[1], target[2]);
     ctrl.update();
@@ -934,7 +949,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       cam.updateProjectionMatrix();
       ctrl.minDistance = Math.max(12, effLoa * 0.38);
       ctrl.maxDistance = Math.max(140, effLoa * 5.2);
-      const nextCam = computeStudioCameraPresetPosition(activePreset, effLoa, effDraft, photoSideRef.current);
+      const nextCam = computeStudioCameraPresetPosition(activePreset, effLoa, effDraft, photoSideRef.current, photoYawRef.current);
       // Frame the whole vessel at its real length (the first frame was set up for a 72 m default):
       // one slow arrival sweep from a wide, high angle onto the preset (skipped for reduced motion).
       const camTo = new THREE.Vector3(nextCam.pos[0], nextCam.pos[1], nextCam.pos[2]);
@@ -1058,11 +1073,13 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
           if (!liveryBox.isEmpty()) {
             const liveryZ = liveryBox.getCenter(new THREE.Vector3()).z;
             const side: 1 | -1 = liveryZ < 0 ? -1 : 1;
-            if (side !== photoSideRef.current) {
+            const yawDeg = photoYawPropRef.current;
+            if (side !== photoSideRef.current || yawDeg !== photoYawRef.current) {
               photoSideRef.current = side;
+              photoYawRef.current = yawDeg;
               const stageCam = cameraRef.current;
               if (stageCam && activePresetRef.current === 'iso') {
-                const iso = computeStudioCameraPresetPosition('iso', effLoa, effDraft, side);
+                const iso = computeStudioCameraPresetPosition('iso', effLoa, effDraft, side, yawDeg);
                 const to = new THREE.Vector3(iso.pos[0], iso.pos[1], iso.pos[2]);
                 camTweenRef.current = { from: stageCam.position.clone(), to, startMs: performance.now(), durMs: 1400 };
               }

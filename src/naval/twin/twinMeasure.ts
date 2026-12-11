@@ -13,6 +13,7 @@
 import type { RawRgbaImage } from '../silhouetteExtractor';
 import { isCatamaranType, prepareProfile, type PreparedProfile } from '../inapp3d/profileReconstruction';
 import { liveryFromProfile, type LiveryPhoto } from './twinLivery';
+import { estimatePhotoView, rectifyProfile, type PhotoView } from '../inapp3d/photoView';
 
 export type Rgb = [number, number, number];
 
@@ -93,6 +94,19 @@ export interface TwinMeasurements {
    * pitch apart.
    */
   heightCalibration?: { factor: number; measuredPitchM: number; standardPitchM: number; decks: number };
+  /** Where the camera stood (yaw off the beam) and what fixed it. */
+  view?: PhotoView;
+  /**
+   * Set when the deck edge read from the photo stood above any freeboard a ship of this type and size
+   * can have (moulded depth ≈ L/11 for cargo hulls): the deck is held at the rule's ceiling.
+   */
+  deckRule?: { measuredM: number; capM: number; kind: string };
+  /**
+   * Set when the outline just above the waterline covers clearly less of the ship's length than the
+   * outline higher up: the hull, the longest part of any ship in profile, merged with the water in the
+   * photo and the hull shape is uncertain.
+   */
+  outlineWarning?: { hullCover: number; upperCover: number };
   /** The photo(s) as livery textures, one per photographed side. */
   livery: LiveryPhoto[];
   /** Median colour of the photo inside a rectangle (m), on the near (+Z) or far (−Z) side. */
@@ -399,6 +413,10 @@ export interface TwinMeasureInput {
   otherSide?: { image: RawRgbaImage; mask: Float32Array };
   /** Ship type from the official record (e.g. "container ship"); used only to read the photo. */
   vesselType?: string | null;
+  /** Camera yaw known beforehand (skips the estimate). */
+  view?: PhotoView;
+  /** CAELUS Core vision agent's reading of the camera yaw, when it ran. */
+  viewHint?: { yawDeg: number; confidence: number } | null;
 }
 
 /** Deck-to-deck height of accommodation and passenger decks (naval architecture practice: 2.8–3.2 m). */
@@ -434,27 +452,75 @@ export function windowDeckPitch(windows: TwinRect[]): { pitch: number; decks: nu
   return { pitch, decks: single.length + 1 };
 }
 
+/**
+ * Highest main deck (m above the waterline) a hull of this type and size has: moulded depth by the
+ * usual length-to-depth ratios (cargo ≈ L/11, high-speed craft ≈ L/10), less the lightest draft (about
+ * 45 % of the design draft), plus 1 m. Ships whose hull side runs up through vehicle or passenger
+ * decks (ferries, cruise ships) and unknown types get no ceiling.
+ */
+export function maxFreeboard(L: number, T: number, vesselType: string | null | undefined): { capM: number; kind: string } | null {
+  const t = String(vesselType ?? '').toLowerCase();
+  if (!t || /ferry|ro-?pax|passenger|cruise|ro-?ro|car carrier/.test(t) && !/catamaran|hsc|high[\s_-]?speed/.test(t)) return null;
+  if (/catamaran|\bhsc\b|high[\s_-]?speed|wave[\s_-]?pierc/.test(t)) return { capM: L / 10 + 1, kind: 'high-speed craft' };
+  if (/tanker|chemical|bulk|container|feeder|cargo|lng|lpg|gas|reefer/.test(t)) return { capM: L / 11 - 0.45 * T + 1, kind: 'cargo hull' };
+  if (/offshore|supply|psv|ahts|construction|tug/.test(t)) return { capM: L / 9 - 0.45 * T + 1, kind: 'offshore hull' };
+  return null;
+}
+
+/** Share of the ship's length the outline covers at a height of `frac` × the photo height above the waterline. */
+function outlineCover(prof: PreparedProfile, frac: number): number {
+  const W = prof.plane.width;
+  const y = Math.round(prof.yWL - frac * prof.heightPx);
+  if (y < 0 || y >= prof.plane.height) return 0;
+  let c = 0, t = 0;
+  for (let x = prof.xMin; x <= prof.xMax; x++) { t++; if (prof.bin[y * W + x]) c++; }
+  return t ? c / t : 0;
+}
+
+/** Hull lost against the water: the band just above the waterline is much shorter than the ship higher up. */
+export function hullOutlineCheck(prof: PreparedProfile): { hullCover: number; upperCover: number } | null {
+  const hullCover = Math.max(outlineCover(prof, 0.08), outlineCover(prof, 0.12));
+  const upperCover = Math.max(outlineCover(prof, 0.25), outlineCover(prof, 0.3));
+  return hullCover < 0.7 && upperCover - hullCover > 0.2 ? { hullCover, upperCover } : null;
+}
+
 export function measureVesselFromPhoto(input: TwinMeasureInput): TwinMeasurements {
-  const first = measureOnce(input, 1);
+  const first = measureOnce(input, null);
+  const L = Math.max(5, input.loaMeters);
+  const B = Math.max(1, input.beamMeters);
   const deck = windowDeckPitch(first.sides.near.windows);
-  // Only an evident distortion is corrected: window decks more than 20 % further apart than any real
-  // ship's deck pitch mean the length was foreshortened by the camera angle.
-  if (!deck || deck.pitch <= STANDARD_DECK_PITCH_M * 1.2) return first;
-  const factor = Math.max(0.55, STANDARD_DECK_PITCH_M / deck.pitch);
-  const second = measureOnce(input, factor);
+  const prof = prepareProfile(input.image, input.mask, input.bowSide ?? 'auto', 'right', L, { catamaran: isCatamaranType(input.vesselType) });
+  // Window decks read as if side-on: between a real deck pitch and what a ~60° angle would show.
+  const pitchSideOn = deck && deck.pitch >= 2.4 && deck.pitch <= 6.5 ? deck.pitch : null;
+  const view =
+    input.view ??
+    estimatePhotoView({
+      prof,
+      L,
+      B,
+      vesselType: input.vesselType,
+      windowPitchSideOnM: pitchSideOn,
+      hint: input.viewHint ?? null,
+    });
+  if (view.yawRad === 0) return { ...first, view };
+  const second = measureOnce(input, view);
   return {
     ...second,
-    heightCalibration: { factor, measuredPitchM: deck.pitch, standardPitchM: STANDARD_DECK_PITCH_M, decks: deck.decks },
+    view,
+    ...(deck && pitchSideOn && view.source === 'window-decks'
+      ? { heightCalibration: { factor: view.foreshortening, measuredPitchM: deck.pitch, standardPitchM: STANDARD_DECK_PITCH_M, decks: deck.decks } }
+      : {}),
   };
 }
 
-function measureOnce(input: TwinMeasureInput, heightScale: number): TwinMeasurements {
+function measureOnce(input: TwinMeasureInput, view: PhotoView | null): TwinMeasurements {
   const L = Math.max(5, input.loaMeters);
   const B = Math.max(1, input.beamMeters);
   const T = Math.max(0.3, input.draftMeters);
   const catamaran = isCatamaranType(input.vesselType);
   const prof0 = prepareProfile(input.image, input.mask, input.bowSide ?? 'auto', 'right', L, { catamaran });
-  const prof = heightScale === 1 ? prof0 : { ...prof0, mppY: prof0.mppY * heightScale };
+  const outlineWarning = hullOutlineCheck(prof0);
+  const prof = view && view.yawRad !== 0 ? rectifyProfile(prof0, view.yawRad, L, B, view.heightScale ?? 1) : prof0;
   const f = frameOf(prof, L);
   const { plane, bin, xMin, xMax, yWL, yTop, mppX, mppY } = prof;
   const W = plane.width;
@@ -510,7 +576,10 @@ function measureOnce(input: TwinMeasureInput, heightScale: number): TwinMeasurem
       if (bad >= 3 && f.H(py + 2) > 0.8) { sideTop = f.H(py + 2) + mppY / 2; break; }
     }
   }
-  const deckHeight = Math.max(Math.min(1.2, 0.5 * topHeight), Math.min(foreDeck, sideTop, 0.6 * topHeight));
+  const deckRead = Math.max(Math.min(1.2, 0.5 * topHeight), Math.min(foreDeck, sideTop, 0.6 * topHeight));
+  const fbCap = maxFreeboard(L, T, input.vesselType);
+  const deckHeight = fbCap && deckRead > fbCap.capM ? fbCap.capM : deckRead;
+  const deckRule = fbCap && deckRead > fbCap.capM ? { measuredM: deckRead, capM: fbCap.capM, kind: fbCap.kind } : undefined;
   const deckPy = Math.round(yWL - deckHeight / mppY);
 
   // --- stem and stern outline from the waterline to the deck
@@ -683,7 +752,10 @@ function measureOnce(input: TwinMeasureInput, heightScale: number): TwinMeasurem
 
   // --- container stacks, column by column: above the deck, many saturated colours changing every tier
   const cargoCol = new Uint8Array(W);
-  {
+  // Container stacks only on ships that carry containers: on any other type the same colourful
+  // clutter is cranes, piping or deck cargo, which the photo shows as it is.
+  const carriesContainers = !input.vesselType || /container|feeder|teu|multi-?purpose|general cargo/i.test(input.vesselType);
+  if (carriesContainers) {
     const raw = new Uint8Array(W);
     for (let px = xMin; px <= xMax; px++) {
       const t = topPy[px];
@@ -816,7 +888,7 @@ function measureOnce(input: TwinMeasureInput, heightScale: number): TwinMeasurem
     }
     const distinctHues = new Set(hues).size;
     const satFrac = n ? sat / n : 0;
-    if (b.y0 <= deckHeight + 1.6 && b.length > 0.12 * L && satFrac > 0.3 && distinctHues >= 3) {
+    if (carriesContainers && b.y0 <= deckHeight + 1.6 && b.length > 0.12 * L && satFrac > 0.3 && distinctHues >= 3) {
       b.kind = 'cargo';
       continue;
     }
@@ -880,7 +952,9 @@ function measureOnce(input: TwinMeasureInput, heightScale: number): TwinMeasurem
   let sampleFar: ((r: TwinRect, ex?: boolean) => Rgb | null) | null = null;
   if (input.otherSide) {
     try {
-      const prof2 = prepareProfile(input.otherSide.image, input.otherSide.mask, 'auto', 'right', L, { catamaran });
+      const prof2raw = prepareProfile(input.otherSide.image, input.otherSide.mask, 'auto', 'right', L, { catamaran });
+      const view2 = estimatePhotoView({ prof: prof2raw, L, B, vesselType: input.vesselType });
+      const prof2 = view2.yawRad !== 0 ? rectifyProfile(prof2raw, view2.yawRad, L, B, view2.heightScale ?? 1) : prof2raw;
       const f2 = frameOf(prof2, L);
       const raw2 = rectSampler(f2);
       const paint2 = paintMapper(prof2.plane, prof2.bin);
@@ -894,7 +968,7 @@ function measureOnce(input: TwinMeasureInput, heightScale: number): TwinMeasurem
       // the second photo dresses the other side only if it really shows the other side
       const farSide: 1 | -1 = prof2.bowSide === 'right' ? 1 : -1;
       if (!nearLivery || farSide !== nearLivery.zSign) {
-        const farLivery = liveryFromProfile({ ...prof2, mppY: prof2.mppY * heightScale }, L, (c) => paint2.map(c));
+        const farLivery = liveryFromProfile(prof2, L, (c) => paint2.map(c));
         if (farLivery) livery.push(farLivery);
       }
     } catch {
@@ -920,6 +994,8 @@ function measureOnce(input: TwinMeasureInput, heightScale: number): TwinMeasurem
     blocks,
     sides: { near, far },
     livery,
+    ...(deckRule ? { deckRule } : {}),
+    ...(outlineWarning ? { outlineWarning } : {}),
     sampleColor: (side, r, ex = true) => {
       if (side === 'far' && sampleFar) return sampleFar(r, ex);
       const c = sampleNear(r, ex);
