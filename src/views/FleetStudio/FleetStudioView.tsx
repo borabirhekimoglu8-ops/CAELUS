@@ -43,12 +43,16 @@ import {
 } from '../../data/imoVesselsRegistry';
 import { getPortByUnlocode } from '../../data/portsRegistry';
 import { useI18n, localizeImoStageLabel, type CaelusLocale } from '../../i18n';
-import { CompanyProfileBar } from './CompanyProfileBar';
+import { CompanyWorkspace, type ActiveCompanyContext } from './CompanyWorkspace';
+import { FleetRegistry, loadRegistryShipSelection, type RegistryShipSelection } from './FleetRegistry';
+import { companyApi } from '../../data/companyApi';
+import { roleAtLeast } from '../../domain/company/shipFields';
 import { StageCard, StagePlan, type StageStatus } from './StageCard';
 import { VesselPassport } from './VesselPassport';
 import { FleetStudio3DRoom } from './FleetStudio3DRoom';
-import { useStudioFleetRoster } from './studioFleet';
+import { mergeStudioFleet, useCompanyFleetShips, useStudioFleetRoster } from './studioFleet';
 import { PortEntryPanel } from '../PortEntry/PortEntryPanel';
+import { buildVoyageEtaUrl, fetchVoyageEta, type TwinSeaContext } from '../../data/voyageClient';
 import {
   type ImoHarvestAndForgeResponse,
   type ImoHarvestStage,
@@ -233,11 +237,37 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   const [openStage, setOpenStage] = useState<number>(1);
   const toggleStage = (n: number) => setOpenStage((cur) => (cur === n ? 0 : n));
   const vault = useFleetVaultStore();
-  const fleetRoster = useStudioFleetRoster(vault.vessels, vault.activeCompanyId);
-  const activeCompany =
-    vault.companies.find((c) => c.companyId === vault.activeCompanyId) ??
-    vault.companies[0] ??
-    null;
+  // The active company comes from the company ecosystem (server profile + the member's role),
+  // mirrored into the local vault so forge, studio and exports keep using CompanyProfile.
+  const [companyCtx, setCompanyCtx] = useState<ActiveCompanyContext | null>(null);
+  const [registryShip, setRegistryShip] = useState<RegistryShipSelection['ship'] | null>(null);
+  const registryImoRef = useRef<string | null>(null);
+  const activeCompany = companyCtx
+    ? vault.companies.find((c) => c.companyId === companyCtx.company.id) ?? null
+    : null;
+  const canEditFleet = companyCtx ? roleAtLeast(companyCtx.role, 'fleet_manager') : false;
+  const vaultRoster = useStudioFleetRoster(vault.vessels, companyCtx?.company.id ?? vault.activeCompanyId);
+  const companyRoster = useCompanyFleetShips(companyCtx?.company.id ?? null, activeCompany?.brandColorHex ?? '#38BDF8', registryShip);
+  const fleetRoster = mergeStudioFleet(companyRoster, vaultRoster);
+
+  const handleActiveCompanyChange = (ctx: ActiveCompanyContext | null) => {
+    setCompanyCtx(ctx);
+    setRegistryShip(null);
+    registryImoRef.current = null;
+    if (!ctx) return;
+    const c = ctx.company;
+    fleetVaultStore.upsertCompanyProfile({
+      companyId: c.id,
+      legalName: c.legal_name,
+      shortCode: (c.short_code || c.legal_name.slice(0, 4)).toUpperCase(),
+      brandColorHex: c.brand_color || '#1E3A5F',
+      accentColorHex: c.accent_color || '#0369A1',
+      homePortUnLocode: c.home_port_unlocode || '',
+      logoAssetSha256: null,
+      logoDataUrl: ctx.logoDataUrl,
+      createdAtIso: c.created_at,
+    });
+  };
 
   useEffect(() => {
     void fleetVaultStore.hydrateFromIdb();
@@ -309,6 +339,30 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   const homePort = activeCompany ? getPortByUnlocode(activeCompany.homePortUnLocode) : null;
   const effectiveBerthDepth = activeBerthDepthMeters ?? homePort?.maxDepthMeters ?? Math.max(10, draftMeters + 3.5);
   const activePortUnlocode = activeCompany?.homePortUnLocode ?? 'TRIST';
+
+  // Live sea state for the digital twin's motion: at the ship's last AIS position, or (from the
+  // port-entry step) at the chosen port. Without either the hull stays level; nothing is invented.
+  const [shipSeaCtx, setShipSeaCtx] = useState<TwinSeaContext | null>(null);
+  const [panelSeaCtx, setPanelSeaCtx] = useState<TwinSeaContext | null>(null);
+  useEffect(() => {
+    setShipSeaCtx(null);
+    setPanelSeaCtx(null);
+    const isJsdom = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
+    if (isJsdom || !imoIsValid) return;
+    const ctrl = new AbortController();
+    void fetchVoyageEta(buildVoyageEtaUrl({ imo: cleanImo }), ctrl.signal).then((j) => {
+      if (ctrl.signal.aborted || !j?.position || !j.seaAtShip) return;
+      setShipSeaCtx({
+        sample: j.seaAtShip,
+        where: 'ship',
+        placeLabel: `${j.position.lat.toFixed(2)}°, ${j.position.lon.toFixed(2)}°`,
+        headingDeg: j.position.headingDeg ?? j.position.cogDeg,
+        speedKn: j.speed.kn,
+      });
+    });
+    return () => ctrl.abort();
+  }, [cleanImo, imoIsValid]);
+  const twinSeaCtx = panelSeaCtx?.where === 'ship' ? panelSeaCtx : shipSeaCtx ?? panelSeaCtx;
 
   // Best-effort live Ada SPARK C-ABI verification via CARBON daemon when dimensions/IMO update
   useEffect(() => {
@@ -506,14 +560,16 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
           loadVesselOtherSidePhoto(imo),
         ]);
         if (cancelled) return;
-        if (savedOther) {
+        if (registryImoRef.current === imo) {
+          // photos of a company ship come from the company fleet, set when it was opened
+        } else if (savedOther) {
           setOtherSideFile(new File([savedOther.blob], savedOther.name, { type: savedOther.mime }));
           setOtherSidePreviewUrl(URL.createObjectURL(savedOther.blob));
         } else {
           setOtherSideFile(null);
           setOtherSidePreviewUrl(null);
         }
-        if (saved) {
+        if (saved && registryImoRef.current !== imo) {
           const f = new File([saved.blob], saved.name, { type: saved.mime });
           setPhotoFile(f);
           setPhotoPreviewUrl(URL.createObjectURL(saved.blob));
@@ -529,6 +585,8 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         }
         setOfficialIdentity(data);
         setIdentityState('found');
+        // A ship opened from the company fleet keeps the values its members entered.
+        if (registryImoRef.current === imo) return;
         if (data.name) setVesselName(data.name);
         if (data.loaMm && data.loaMm > 5_000) setLoaMeters(Math.round(data.loaMm / 100) / 10);
         if (data.beamMm && data.beamMm > 2_000) setBeamMeters(Math.round(data.beamMm / 100) / 10);
@@ -558,11 +616,65 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
     await runAdaptiveForge(photoFile, false, { imoNumber: Number(imo), vesselName: vesselName.trim() || undefined });
   };
 
+  const uploadToCompanyFleet = (file: File, view: 'starboard' | 'port') => {
+    if (!companyCtx || !registryShip || !canEditFleet || registryShip.imo !== cleanImo) return;
+    void companyApi.uploadPhoto(companyCtx.company.id, registryShip.id, file, view).catch(() => {
+      // already uploaded (same bytes) or no permission: the local model still works
+    });
+  };
+
+  const handleOpenRegistryShip = async (sel: RegistryShipSelection) => {
+    const s = sel.ship;
+    registryImoRef.current = s.imo;
+    setRegistryShip(s);
+    setImoInput(s.imo);
+    setImoSearchQuery(s.imo);
+    setVesselName(s.name);
+    setMmsiInput(s.mmsi ? String(s.mmsi) : '');
+    if (s.flag_iso2) setFlagInput(String(s.flag_iso2));
+    if (typeof s.loa_m === 'number') setLoaMeters(s.loa_m);
+    if (typeof s.beam_m === 'number') setBeamMeters(s.beam_m);
+    if (typeof s.draft_m === 'number') setDraftMeters(s.draft_m);
+    if (typeof s.service_speed_kn === 'number') setServiceSpeedKnots(s.service_speed_kn);
+    if (typeof s.passengers === 'number') setPaxCapacity(s.passengers);
+    if (typeof s.cars === 'number') setCarCapacity(s.cars);
+    setForgedOutcome(null);
+    if (sel.otherSidePhoto) {
+      setOtherSideFile(new File([sel.otherSidePhoto], `${s.name} · 2`, { type: sel.otherSidePhoto.type }));
+      setOtherSidePreviewUrl(URL.createObjectURL(sel.otherSidePhoto));
+    } else {
+      setOtherSideFile(null);
+      setOtherSidePreviewUrl(null);
+    }
+    if (sel.primaryPhoto) {
+      const f = new File([sel.primaryPhoto], s.name, { type: sel.primaryPhoto.type });
+      setPhotoFile(f);
+      setPhotoPreviewUrl(URL.createObjectURL(sel.primaryPhoto));
+      setPhotoSavedFor(s.imo);
+      setOpenStage(4);
+      // Build the model straight away from the company's own photo and the entered dimensions.
+      await runAdaptiveForge(f, false, {
+        imoNumber: Number(s.imo),
+        vesselName: s.name,
+        ...(typeof s.loa_m === 'number' ? { loaMeters: s.loa_m } : {}),
+        ...(typeof s.beam_m === 'number' ? { beamMeters: s.beam_m } : {}),
+        ...(typeof s.draft_m === 'number' ? { draftMeters: s.draft_m } : {}),
+        ...(sel.otherSidePhoto ? { otherSideFile: new File([sel.otherSidePhoto], `${s.name} · 2`, { type: sel.otherSidePhoto.type }) } : {}),
+      });
+    } else {
+      setPhotoFile(null);
+      setPhotoPreviewUrl(null);
+      setPhotoSavedFor(null);
+      setOpenStage(3);
+    }
+  };
+
   const handlePhotoSelected = async (file: File | null | undefined) => {
     if (!file) return;
     if (imoIsValid) {
       void saveVesselPhoto(cleanImo, file, file.name).then(() => setPhotoSavedFor(cleanImo));
     }
+    uploadToCompanyFleet(file, 'starboard');
     setPhotoFile(file);
     const reader = new FileReader();
     reader.onload = () => {
@@ -577,6 +689,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   const handleOtherSideSelected = async (file: File | null | undefined) => {
     if (!file) return;
     if (imoIsValid) void saveVesselOtherSidePhoto(cleanImo, file, file.name);
+    uploadToCompanyFleet(file, 'port');
     setOtherSideFile(file);
     setOtherSidePreviewUrl(URL.createObjectURL(file));
     if (photoFile) {
@@ -981,13 +1094,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             open={openStage === 1}
             onToggle={() => toggleStage(1)}
           >
-          <CompanyProfileBar
-            companies={vault.companies}
-            activeCompany={activeCompany}
-            onSelectCompany={(id) => fleetVaultStore.setActiveCompany(id)}
-            onCreateCompany={(inp) => fleetVaultStore.createCompanyProfile(inp)}
-            onNotify={onNotifySuccess}
-          />
+          <CompanyWorkspace onActiveCompanyChange={handleActiveCompanyChange} onNotify={onNotifySuccess} />
 
           </StageCard>
 
@@ -999,6 +1106,14 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             open={openStage === 2}
             onToggle={() => toggleStage(2)}
           >
+          {companyCtx && (
+            <FleetRegistry
+              companyId={companyCtx.company.id}
+              role={companyCtx.role}
+              selectedShipId={registryShip?.id ?? null}
+              onSelectShip={(sel) => void handleOpenRegistryShip(sel)}
+            />
+          )}
           <section
             data-testid="fleet-imo-search-bar"
             className="caelus-panel"
@@ -1707,6 +1822,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
               imo={imoIsValid ? cleanImo : ''}
               defaultUnlocode={activeCompany?.homePortUnLocode ?? null}
               locale={locale}
+              onSeaContext={setPanelSeaCtx}
             />
           </StageCard>
           </StagePlan>
@@ -1788,6 +1904,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         openUsdUsdaText={daemonUsdaText || forgedOutcome?.openUsdUsda || ''}
         ed25519Verified={Boolean(harvestReport?.ed25519_verified || sealedEd25519Hex)}
         forging={forging || harvestingImo}
+        seaContext={twinSeaCtx}
         onToggleFlipBow={handleToggleFlipBow}
         onExportGlb={handleExportGlb}
         onExportOpenUsd={() => {
@@ -1797,6 +1914,15 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         fleetShips={fleetRoster}
         vaultRecords={vault.vessels}
         onOpenFleetShip={(ship) => {
+          if (ship.companyRef && companyCtx) {
+            const { companyId, shipId } = ship.companyRef;
+            void companyApi
+              .ship(companyId, shipId)
+              .then(({ ship: row }) => loadRegistryShipSelection(companyId, row))
+              .then((sel) => handleOpenRegistryShip(sel))
+              .catch(() => undefined);
+            return;
+          }
           const rec = vault.vessels.find((v) => v.imo === ship.imo);
           if (rec) handleLoadSealedVessel(rec);
         }}

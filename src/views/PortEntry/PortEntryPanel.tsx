@@ -6,7 +6,10 @@ import type {
   RequirementStatus,
   ShipCategory,
 } from '../../domain/portEntry/requirementsEngine';
+import { CertificateTracker } from './CertificateTracker';
 import { PortAgentList, type PortAgentRow } from './PortAgentList';
+import { PortEtaCard } from './PortEtaCard';
+import type { TwinSeaContext } from '../../data/voyageClient';
 
 /**
  * Port-entry dossier: pick a port of call for the IMO in the studio and see the certificates,
@@ -200,8 +203,14 @@ export function buildRequirementsUrl(
 
 const isJsdom = () => typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
 
-export function PortEntryPanel(props: { imo: string; defaultUnlocode: string | null; locale: string }) {
-  const { imo, defaultUnlocode, locale } = props;
+export function PortEntryPanel(props: {
+  imo: string;
+  defaultUnlocode: string | null;
+  locale: string;
+  /** Receives the live sea state (at the ship, else at the port) for the 3D twin's motion. */
+  onSeaContext?: (ctx: TwinSeaContext | null) => void;
+}) {
+  const { imo, defaultUnlocode, locale, onSeaContext } = props;
   const lang: Lang = locale === 'tr' ? 'tr' : 'en';
   const c = COPY[lang];
   const [unlocode, setUnlocode] = useState<string>(defaultUnlocode ?? '');
@@ -444,6 +453,8 @@ export function PortEntryPanel(props: { imo: string; defaultUnlocode: string | n
             <p key={n.en} style={{ margin: 0, fontSize: 12, color: '#F5D58A' }}>{n[lang]}</p>
           ))}
 
+          <CertificateTracker imo={imo} requirements={data.requirements} lang={lang} />
+
           {GROUP_ORDER.map((grp) => {
             const rows = visible.filter((r) => r.group === grp);
             if (rows.length === 0) return null;
@@ -481,6 +492,8 @@ export function PortEntryPanel(props: { imo: string; defaultUnlocode: string | n
               </a>
             ))}
           </section>
+
+          <PortEtaCard imo={String(data.imo)} port={data.port} lang={lang} onSeaContext={onSeaContext} />
 
           <section data-testid="port-entry-agents" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <h4 style={{ margin: 0, fontSize: 12, fontWeight: 650, color: '#B6C6D2' }}>{c.agents}</h4>

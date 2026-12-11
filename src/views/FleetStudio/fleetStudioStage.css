@@ -347,3 +347,4 @@
 @media (prefers-reduced-motion: reduce) {
   .fs-card, .fs-log-row, .fs-log { animation: none; opacity: 1; transform: none; }
 }
+.fs-sea-line { font-size: 10.5px; line-height: 1.45; max-width: 520px; }

@@ -5,20 +5,25 @@
  * Sources today:
  *   - fleet vault: when the ship was sealed into the fleet, its 3D model and Ed25519 seal;
  *   - photo store: when the ship's own photos were uploaded;
- *   - deck logbook: signed deck log rows recorded for this IMO.
+ *   - deck logbook: signed deck log rows recorded for this IMO;
+ *   - certificates: certificates entered for this IMO in port entry;
+ *   - company registry: when the ship was entered in the company fleet and its uploaded photos.
  */
 import { loadVesselOtherSidePhoto, loadVesselPhoto } from '../../core/vesselPhotoStore';
 import { listDeckLogbookRecordsForImo } from '../../corporate/gbrainPgliteStore';
 import type { SealedFleetVesselRecord } from '../../data/fleetVaultStore';
+import { loadShipCertificates } from '../../data/browserCertificateStore';
+import { certificateKind } from '../../domain/portEntry/certificateTracker';
+import { companyApi } from '../../data/companyApi';
 
-export type StudioShipLogKind = 'fleet' | 'model' | 'photo' | 'deck';
+export type StudioShipLogKind = 'fleet' | 'model' | 'photo' | 'deck' | 'certificate';
 
 export interface StudioShipLogEntry {
   id: string;
   atIso: string;
   kind: StudioShipLogKind;
   /** Locale-neutral key of the event, turned into words by the panel. */
-  event: 'sealed' | 'model' | 'photo' | 'photo-other' | 'deck';
+  event: 'sealed' | 'model' | 'photo' | 'photo-other' | 'deck' | 'certificate' | 'registered';
   /** Free text recorded with the event (deck log row) or measured values. */
   detail: string;
   /** Short signature or hash recorded with the event, when there is one. */
@@ -64,15 +69,24 @@ export function sortShipLog(entries: StudioShipLogEntry[]): StudioShipLogEntry[]
     .sort((a, b) => Date.parse(b.atIso) - Date.parse(a.atIso));
 }
 
+export interface StudioShipLogOptions {
+  /** Ship row in the company fleet, when the ship came from the company registry. */
+  company?: { companyId: string; shipId: string } | null;
+  locale?: 'tr' | 'en' | 'el' | 'fr';
+}
+
 export async function loadStudioShipLog(
   imo: string,
   vaultRecord: SealedFleetVesselRecord | null | undefined,
+  opts: StudioShipLogOptions = {},
 ): Promise<StudioShipLogEntry[]> {
   const entries: StudioShipLogEntry[] = [...vaultLogEntries(vaultRecord)];
-  const [photo, other, deck] = await Promise.all([
+  const lang = opts.locale === 'tr' ? 'tr' : 'en';
+  const [photo, other, deck, registry] = await Promise.all([
     loadVesselPhoto(imo).catch(() => null),
     loadVesselOtherSidePhoto(imo).catch(() => null),
     listDeckLogbookRecordsForImo(imo).catch(() => []),
+    opts.company ? companyApi.ship(opts.company.companyId, opts.company.shipId).catch(() => null) : Promise.resolve(null),
   ]);
   if (photo?.savedAtUtc) {
     entries.push({ id: `photo-${imo}`, atIso: photo.savedAtUtc, kind: 'photo', event: 'photo', detail: photo.name, signature: null });
@@ -89,6 +103,40 @@ export async function loadStudioShipLog(
       detail: [row.event_time, row.official_row].filter(Boolean).join(' · '),
       signature: row.signature_hex ? row.signature_hex.slice(0, 16) : null,
     });
+  }
+  for (const cert of loadShipCertificates(imo)) {
+    const title = certificateKind(cert.kind)?.title[lang] ?? cert.customTitle ?? cert.kind;
+    entries.push({
+      id: `cert-${cert.id}`,
+      atIso: cert.createdAtUtc,
+      kind: 'certificate',
+      event: 'certificate',
+      detail: [title, cert.number, cert.issuedBy, cert.expiresOn ? `→ ${cert.expiresOn}` : ''].filter(Boolean).join(' · '),
+      signature: null,
+    });
+  }
+  if (registry) {
+    const created = typeof registry.ship.created_at === 'string' ? registry.ship.created_at : null;
+    if (created) {
+      entries.push({
+        id: `registered-${registry.ship.id}`,
+        atIso: created,
+        kind: 'fleet',
+        event: 'registered',
+        detail: [registry.ship.ship_type, registry.ship.flag_iso2, registry.ship.class_society].filter(Boolean).join(' · '),
+        signature: null,
+      });
+    }
+    for (const p of registry.photos) {
+      entries.push({
+        id: `api-photo-${p.id}`,
+        atIso: p.created_at,
+        kind: 'photo',
+        event: 'photo',
+        detail: [p.view, p.caption].filter(Boolean).join(' · '),
+        signature: p.sha256 ? p.sha256.slice(0, 16) : null,
+      });
+    }
   }
   return sortShipLog(entries);
 }

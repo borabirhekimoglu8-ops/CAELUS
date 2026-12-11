@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { X, Anchor, Box, Camera, NotebookPen } from 'lucide-react';
+import { X, Anchor, Box, Camera, NotebookPen, FileBadge } from 'lucide-react';
 import type { StudioFleetShip } from './studioFleet';
 import { loadStudioShipLog, type StudioShipLogEntry, type StudioShipLogKind } from './studioShipLogs';
 import type { SealedFleetVesselRecord } from '../../data/fleetVaultStore';
@@ -24,8 +24,8 @@ const LOG_COPY: Record<
     title: 'Gemi kayıtları',
     close: 'Kapat',
     all: 'Tümü',
-    kinds: { fleet: 'Filo', model: 'Model', photo: 'Fotoğraf', deck: 'Seyir defteri' },
-    events: { sealed: 'Filoya eklendi ve mühürlendi', model: '3B model kaydedildi', photo: 'Gemi fotoğrafı yüklendi', 'photo-other': 'Öbür yüz fotoğrafı yüklendi', deck: 'Seyir defterine yazıldı' },
+    kinds: { fleet: 'Filo', model: 'Model', photo: 'Fotoğraf', deck: 'Seyir defteri', certificate: 'Sertifika' },
+    events: { sealed: 'Filoya eklendi ve mühürlendi', model: '3B model kaydedildi', photo: 'Gemi fotoğrafı yüklendi', 'photo-other': 'Öbür yüz fotoğrafı yüklendi', deck: 'Seyir defterine yazıldı', certificate: 'Sertifika kaydedildi', registered: 'Şirket filosuna girildi' },
     empty: 'Bu gemi için henüz kayıt yok. Seyir defterine yazılanlar, fotoğraflar ve model kayıtları burada görünür.',
     loading: 'Kayıtlar okunuyor',
     sig: 'İmza',
@@ -35,8 +35,8 @@ const LOG_COPY: Record<
     title: 'Ship logs',
     close: 'Close',
     all: 'All',
-    kinds: { fleet: 'Fleet', model: 'Model', photo: 'Photo', deck: 'Deck log' },
-    events: { sealed: 'Added to the fleet and sealed', model: '3D model saved', photo: 'Ship photo uploaded', 'photo-other': 'Other-side photo uploaded', deck: 'Deck log entry' },
+    kinds: { fleet: 'Fleet', model: 'Model', photo: 'Photo', deck: 'Deck log', certificate: 'Certificate' },
+    events: { sealed: 'Added to the fleet and sealed', model: '3D model saved', photo: 'Ship photo uploaded', 'photo-other': 'Other-side photo uploaded', deck: 'Deck log entry', certificate: 'Certificate recorded', registered: 'Entered in the company fleet' },
     empty: 'No records for this ship yet. Deck log entries, photos and model records appear here.',
     loading: 'Reading logs',
     sig: 'Sig',
@@ -46,8 +46,8 @@ const LOG_COPY: Record<
     title: 'Αρχεία πλοίου',
     close: 'Κλείσιμο',
     all: 'Όλα',
-    kinds: { fleet: 'Στόλος', model: 'Μοντέλο', photo: 'Φωτογραφία', deck: 'Ημερολόγιο' },
-    events: { sealed: 'Προστέθηκε στον στόλο και σφραγίστηκε', model: 'Αποθηκεύτηκε 3D μοντέλο', photo: 'Ανέβηκε φωτογραφία πλοίου', 'photo-other': 'Ανέβηκε φωτογραφία άλλης πλευράς', deck: 'Εγγραφή ημερολογίου' },
+    kinds: { fleet: 'Στόλος', model: 'Μοντέλο', photo: 'Φωτογραφία', deck: 'Ημερολόγιο', certificate: 'Πιστοποιητικό' },
+    events: { sealed: 'Προστέθηκε στον στόλο και σφραγίστηκε', model: 'Αποθηκεύτηκε 3D μοντέλο', photo: 'Ανέβηκε φωτογραφία πλοίου', 'photo-other': 'Ανέβηκε φωτογραφία άλλης πλευράς', deck: 'Εγγραφή ημερολογίου', certificate: 'Καταχωρήθηκε πιστοποιητικό', registered: 'Καταχωρήθηκε στον στόλο της εταιρείας' },
     empty: 'Δεν υπάρχουν ακόμη εγγραφές για αυτό το πλοίο.',
     loading: 'Ανάγνωση αρχείων',
     sig: 'Υπογρ.',
@@ -57,8 +57,8 @@ const LOG_COPY: Record<
     title: 'Journal du navire',
     close: 'Fermer',
     all: 'Tout',
-    kinds: { fleet: 'Flotte', model: 'Modèle', photo: 'Photo', deck: 'Journal de bord' },
-    events: { sealed: 'Ajouté à la flotte et scellé', model: 'Modèle 3D enregistré', photo: 'Photo du navire téléversée', 'photo-other': 'Photo de l’autre flanc téléversée', deck: 'Entrée au journal de bord' },
+    kinds: { fleet: 'Flotte', model: 'Modèle', photo: 'Photo', deck: 'Journal de bord', certificate: 'Certificat' },
+    events: { sealed: 'Ajouté à la flotte et scellé', model: 'Modèle 3D enregistré', photo: 'Photo du navire téléversée', 'photo-other': 'Photo de l’autre flanc téléversée', deck: 'Entrée au journal de bord', certificate: 'Certificat enregistré', registered: 'Inscrit dans la flotte de la compagnie' },
     empty: 'Aucun enregistrement pour ce navire pour l’instant.',
     loading: 'Lecture du journal',
     sig: 'Sig',
@@ -71,6 +71,7 @@ const KIND_ICON: Record<StudioShipLogKind, React.ReactNode> = {
   model: <Box size={12} />,
   photo: <Camera size={12} />,
   deck: <NotebookPen size={12} />,
+  certificate: <FileBadge size={12} />,
 };
 
 function fmtWhen(iso: string, locale: CaelusLocale): { date: string; time: string } {
@@ -97,13 +98,14 @@ export const StudioShipLogDrawer: React.FC<{
     let cancelled = false;
     setEntries(null);
     setFilter('all');
-    void loadStudioShipLog(ship.imo, vaultRecord).then((e) => {
+    const company = ship.companyRef ?? null;
+    void loadStudioShipLog(ship.imo, vaultRecord, { company, locale }).then((e) => {
       if (!cancelled) setEntries(e);
     });
     return () => {
       cancelled = true;
     };
-  }, [ship.imo, vaultRecord]);
+  }, [ship.imo, ship.companyRef, vaultRecord, locale]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

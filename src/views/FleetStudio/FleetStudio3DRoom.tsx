@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
@@ -51,11 +51,12 @@ import {
 } from '../../three/photoToGlbBridge';
 import { webglBudgetGuard } from '../../webgl/webglBudgetGuard';
 import {
-  computeSeaStateAttitude,
   createColregsNavigationLights,
   type ColregsNavLightsHandle,
 } from '../../three/vesselMotionAndLights';
 import { ProvenancePopover } from '../../components/ui/ProvenancePopover';
+import { computeWaveMotion, waveMotionAttitude, type WaveMotion } from '../../domain/seaState/seaState';
+import type { TwinSeaContext } from '../../data/voyageClient';
 import { useRapidsLakehouseStore, rapidsLakehouseStore } from '../../data/rapidsLakehouseStore';
 import { useI18n, type CaelusLocale } from '../../i18n';
 import {
@@ -322,6 +323,8 @@ interface FleetStudio3DRoomProps {
   openUsdUsdaText?: string;
   ed25519Verified?: boolean;
   forging: boolean;
+  /** Live sea state driving the twin's roll, pitch and heave; null keeps the hull level. */
+  seaContext?: TwinSeaContext | null;
   onToggleFlipBow: () => void;
   onExportGlb: () => void;
   onExportOpenUsd: () => void;
@@ -392,6 +395,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
   openUsdUsdaText = '',
   ed25519Verified = false,
   forging,
+  seaContext = null,
   onToggleFlipBow,
   onExportGlb,
   onExportOpenUsd,
@@ -441,6 +445,8 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
     beam: number;
   } | null>(null);
   const deckLightsRef = useRef<boolean>(false);
+  // Wave-driven motion from the measured sea state (see src/domain/seaState/seaState.ts).
+  const seaMotionRef = useRef<WaveMotion | null>(null);
 
   const [activePreset, setActivePreset] = useState<StudioCameraPreset>('iso');
   const [cutawayEnabled, setCutawayEnabled] = useState<boolean>(false);
@@ -460,6 +466,40 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
   const effBeam = Math.max(4, Number.isFinite(beamMeters) ? beamMeters : 16);
   const effDraft = Math.max(0.8, Number.isFinite(draftMeters) ? draftMeters : 3.2);
   effLoaRef.current = effLoa;
+
+  const seaSample = seaContext?.sample ?? null;
+  const seaMotion = useMemo<WaveMotion | null>(() => {
+    if (!seaSample || seaSample.waveHeightM == null || seaSample.wavePeriodS == null || seaSample.waveFromDeg == null) return null;
+    return computeWaveMotion({
+      waveHeightM: seaSample.waveHeightM,
+      wavePeriodS: seaSample.wavePeriodS,
+      waveFromDeg: seaSample.waveFromDeg,
+      headingDeg: seaContext?.headingDeg ?? null,
+      loaMeters: effLoa,
+      beamMeters: effBeam,
+      speedKn: seaContext?.speedKn ?? null,
+    });
+  }, [seaSample, seaContext?.headingDeg, seaContext?.speedKn, effLoa, effBeam]);
+  seaMotionRef.current = seaMotion;
+  useEffect(() => {
+    renderCtrlRef.current.markDirty();
+  }, [seaMotion]);
+  const seaLine = (() => {
+    const tr = locale === 'tr';
+    const nf = (v: number, d = 1) => v.toLocaleString(tr ? 'tr-TR' : 'en-GB', { maximumFractionDigits: d });
+    if (!seaSample) return tr ? 'Deniz: veri yok (konum bilinmiyor; 5. adımda liman seçin)' : 'Sea: no data (position unknown; pick a port in step 5)';
+    const where = seaContext?.where === 'ship' ? (tr ? 'gemi konumu' : 'ship position') : `${tr ? 'liman' : 'port'} ${seaContext?.placeLabel ?? ''}`;
+    const parts = [
+      seaSample.waveHeightM != null ? `Hs ${nf(seaSample.waveHeightM)} m` : null,
+      seaSample.wavePeriodS != null ? `${nf(seaSample.wavePeriodS)} s` : null,
+      seaSample.waveFromDeg != null ? `${seaSample.waveFromDeg}°` : null,
+      seaSample.windKn != null ? `${nf(seaSample.windKn, 0)} kn` : null,
+    ].filter(Boolean);
+    const mot = seaMotion
+      ? `\n${tr ? 'yalpa' : 'roll'} ±${nf((seaMotion.rollAmpRad * 180) / Math.PI)}° ${tr ? 'baş-kıç' : 'pitch'} ±${nf((seaMotion.pitchAmpRad * 180) / Math.PI)}°${seaMotion.headingKnown ? '' : tr ? ' (rota bilinmiyor, dalga 45°)' : ' (heading unknown, waves at 45°)'}`
+      : '';
+    return `${tr ? 'Deniz' : 'Sea'}: ${parts.join(' · ') || (tr ? 'bilinmiyor' : 'unknown')} · ${where} (Open-Meteo)${mot}`;
+  })();
 
   // Camera quick-preset switch without rebuilding WebGL context
   const applyCameraPreset = (preset: StudioCameraPreset) => {
@@ -670,14 +710,9 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
           const tSec = nowMs / 1000;
           // One revolution every 2.5 s, the usual rate of a marine X-band scanner (24 rpm).
           if (twin.radar) twin.radar.rotation.y = (tSec * 2 * Math.PI) / 2.5;
-          const att = computeSeaStateAttitude({
-            timeSec: tSec,
-            windSpeedKnots: 9,
-            waveDirectionDeg: 60,
-            vesselHeadingDeg: 0,
-            loaMeters: twin.loa,
-            beamMeters: twin.beam,
-          });
+          // The hull moves only with a measured sea state; without one it stays level.
+          const motion = seaMotionRef.current;
+          const att = motion ? waveMotionAttitude(motion, tSec) : { rollRad: 0, pitchRad: 0, heaveMeters: 0 };
           pivot.rotation.x = att.rollRad;
           pivot.rotation.z = att.pitchRad;
           pivot.position.y = att.heaveMeters;
@@ -1185,6 +1220,16 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
                     </span>
                     <span className="fleet-metric-k">{m.k}</span>
                   </div>
+                ))}
+              </div>
+              <div
+                data-testid="studio-sea-state-line"
+                className="caelus-telemetry-num fs-sea-line"
+                title={seaLine}
+                style={{ color: seaSample ? '#9CD8F0' : 'var(--fs-ink-3)' }}
+              >
+                {seaLine.split('\n').map((l) => (
+                  <div key={l}>{l}</div>
                 ))}
               </div>
               <div className="fleet-metrics-id caelus-telemetry-num">

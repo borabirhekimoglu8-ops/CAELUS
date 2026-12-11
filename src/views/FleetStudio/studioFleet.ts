@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { loadVesselPhoto } from '../../core/vesselPhotoStore';
 import type { SealedFleetVesselRecord } from '../../data/fleetVaultStore';
+import { companyApi, type ApiShip } from '../../data/companyApi';
 
 export interface StudioFleetShip {
   /** Stable key: the IMO for vault ships, the ship row id for company ships. */
@@ -26,6 +27,8 @@ export interface StudioFleetShip {
   /** When the ship joined the fleet. */
   addedAtIso: string | null;
   source: 'vault' | 'company';
+  /** Ship row in the company fleet, for company ships. */
+  companyRef?: { companyId: string; shipId: string } | null;
 }
 
 const finiteOrNull = (n: unknown): number | null =>
@@ -45,6 +48,61 @@ export function vaultRecordToStudioShip(rec: SealedFleetVesselRecord, photoUrl: 
     addedAtIso: rec.sealedAtIso || null,
     source: 'vault',
   };
+}
+
+const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null);
+
+export function companyShipToStudioShip(ship: ApiShip, companyId: string, brandColorHex: string): StudioFleetShip {
+  return {
+    id: `company:${ship.id}`,
+    imo: ship.imo,
+    name: ship.name || `IMO ${ship.imo}`,
+    flag: String(ship.flag_iso2 ?? '').toUpperCase().slice(0, 2),
+    loaMeters: num(ship.loa_m),
+    beamMeters: num(ship.beam_m),
+    buildYear: num(ship.build_year),
+    photoUrl: ship.primary_photo_id ? companyApi.photoUrl(companyId, ship.id, String(ship.primary_photo_id)) : null,
+    brandColorHex,
+    addedAtIso: typeof ship.created_at === 'string' ? ship.created_at : null,
+    source: 'company',
+    companyRef: { companyId, shipId: ship.id },
+  };
+}
+
+/**
+ * The company fleet (manually entered ships with their uploaded photos) for the active company.
+ * `refreshKey` lets the caller re-read the list after the registry changed it.
+ */
+export function useCompanyFleetShips(companyId: string | null, brandColorHex: string, refreshKey: unknown): StudioFleetShip[] {
+  const [ships, setShips] = useState<ApiShip[]>([]);
+  useEffect(() => {
+    if (!companyId) {
+      setShips([]);
+      return;
+    }
+    let cancelled = false;
+    void companyApi
+      .ships(companyId)
+      .then((r) => {
+        if (!cancelled) setShips(r.ships);
+      })
+      .catch(() => {
+        if (!cancelled) setShips([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [companyId, refreshKey]);
+  return useMemo(
+    () => (companyId ? ships.map((s) => companyShipToStudioShip(s, companyId, brandColorHex)) : []),
+    [ships, companyId, brandColorHex],
+  );
+}
+
+/** Company ships first, then sealed vault ships of the same company that the registry does not list. */
+export function mergeStudioFleet(company: readonly StudioFleetShip[], vault: readonly StudioFleetShip[]): StudioFleetShip[] {
+  const seen = new Set(company.map((s) => s.imo));
+  return [...company, ...vault.filter((s) => !seen.has(s.imo))];
 }
 
 /**

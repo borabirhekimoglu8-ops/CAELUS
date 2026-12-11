@@ -276,8 +276,88 @@ function tryProxyToLocalDaemon(req, res, reqUrl, rawBodyBuf) {
   });
 }
 
+// Pages functions that the local daemon does not serve run here as the real handler, bundled on first use
+// with the esbuild that Vite ships. `dist/` stands in for the ASSETS binding.
+const PAGES_FUNCTION_ROUTES = {
+  '/api/v1/port-entry/requirements': 'functions/api/v1/port-entry/requirements.ts',
+  '/api/v1/sea-state': 'functions/api/v1/sea-state.ts',
+  '/api/v1/voyage/eta': 'functions/api/v1/voyage/eta.ts',
+};
+const pagesFunctionModules = new Map();
+
+function loadPagesFunction(entry) {
+  if (!pagesFunctionModules.has(entry)) {
+    pagesFunctionModules.set(
+      entry,
+      (async () => {
+        const { build } = await import('esbuild');
+        const out = await build({
+          entryPoints: [path.join(REPO_ROOT, entry)],
+          bundle: true,
+          format: 'esm',
+          platform: 'node',
+          target: 'node20',
+          write: false,
+          logLevel: 'silent',
+        });
+        const code = out.outputFiles[0].text;
+        return import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+      })()
+    );
+  }
+  return pagesFunctionModules.get(entry);
+}
+
+function staticAssetFetcher(distDir) {
+  return async (input) => {
+    const pathname = decodeURIComponent(new URL(typeof input === 'string' ? input : input.url).pathname);
+    const file = path.resolve(distDir, '.' + pathname);
+    if (!file.startsWith(distDir + path.sep)) return new Response('Not Found', { status: 404 });
+    try {
+      const body = await fs.promises.readFile(file);
+      const type = file.endsWith('.json') ? 'application/json; charset=utf-8' : 'application/octet-stream';
+      return new Response(body, { status: 200, headers: { 'Content-Type': type } });
+    } catch {
+      return new Response('Not Found', { status: 404 });
+    }
+  };
+}
+
+async function tryPagesFunction(req, res, reqUrl, distDir) {
+  const entry = PAGES_FUNCTION_ROUTES[reqUrl.pathname];
+  if (!entry || req.method !== 'GET') return false;
+  let mod;
+  try {
+    mod = await loadPagesFunction(entry);
+  } catch (err) {
+    process.stderr.write(`[serve-cloudflare-pages] could not bundle ${entry}: ${err?.message || err}\n`);
+    pagesFunctionModules.delete(entry);
+    return false;
+  }
+  const response = await mod.onRequestGet({
+    request: new Request(reqUrl.toString()),
+    env: { ASSETS: { fetch: staticAssetFetcher(distDir) } },
+    params: {},
+  });
+  res.statusCode = response.status;
+  response.headers.forEach((value, key) => res.setHeader(key, value));
+  res.end(Buffer.from(await response.arrayBuffer()));
+  return true;
+}
+
 async function handleApiRoute(req, res, reqUrl, distDir) {
   const pathname = reqUrl.pathname;
+
+  if (await tryPagesFunction(req, res, reqUrl, distDir)) {
+    return true;
+  }
+
+  // The company ecosystem needs the D1 binding, which this server has none of. A visitor with no session
+  // gets the same answer the real router gives an anonymous request: no user and no companies.
+  if (reqUrl.pathname === '/api/v1/auth/me' && req.method === 'GET') {
+    sendJson(res, { ok: true, user: null, companies: [] });
+    return true;
+  }
 
   // Reverse-proxy `/api/v1/*` and `/api/fleet/*` to live `caelus_daemon` (`127.0.0.1:8787`) when running
   if (pathname.startsWith('/api/v1/') || pathname.startsWith('/api/fleet/')) {
