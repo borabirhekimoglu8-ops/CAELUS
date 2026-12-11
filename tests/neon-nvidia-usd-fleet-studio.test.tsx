@@ -28,6 +28,26 @@ import { ModuleM33AuthBorder } from '../src/modules/authorities';
 import { ModuleM25ExecA4, ModuleM45WrkDiff, ModuleChartAbSplit } from '../src/modules/executive';
 import { computeMaritimeSeaRoute } from '../src/routing/maritimeSeaRouter';
 import { VERIFIED_MARITIME_PORTS } from '../src/data/portsRegistry';
+import { handleCompanyApi } from '../functions/api/v1/company/router';
+import { createD1, createKv } from './helpers/d1Sqlite';
+
+/** Routes the page's company-ecosystem calls to the real worker handler on an in-memory D1. */
+function stubCompanyBackend() {
+  const env = { DB: createD1(), SHIP_PHOTOS: createKv() };
+  let cookie = '';
+  const realFetch = globalThis.fetch;
+  vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = new URL(String(input instanceof Request ? input.url : input), 'https://app.caelusmaritime.dev');
+    if (!/^\/api\/v1\/(auth|companies|invites)/.test(url.pathname)) return realFetch(input, init);
+    const headers = new Headers(init?.headers);
+    if (cookie) headers.set('Cookie', cookie);
+    const res = (await handleCompanyApi(new Request(url, { ...init, headers }), env as never, url.pathname))!;
+    const set = res.headers.get('Set-Cookie');
+    if (set) cookie = set.split(';')[0];
+    return res;
+  });
+  return env;
+}
 import { evaluateClassAndMaintenanceCosts, evaluateSixChannelCommercialModel } from '../src/commercial/salesAndClassMaintenance';
 import { findForbiddenJargon } from '../src/utils/jargonGuard';
 import type { VisionModulesContextData } from '../src/modules/types';
@@ -95,6 +115,7 @@ describe('CAELUS NEON — Fleet Studio, Adaptive Photo-to-GLB/OpenUSD, Ada SPARK
   });
 
   it('2. Empty-Start Fleet Studio renders zero demo ships, creates company, validates IMO mod-10, forges GLB + OpenUSD, flips bow & seals to USER_VAULT', async () => {
+    stubCompanyBackend();
     const onVesselSealed = vi.fn();
     const { container } = render(
       <I18nProvider initialLocale="en">
@@ -109,16 +130,31 @@ describe('CAELUS NEON — Fleet Studio, Adaptive Photo-to-GLB/OpenUSD, Ada SPARK
     expect(fleetVaultStore.getState().vessels).toHaveLength(0);
     expect(findForbiddenJargon(container.textContent || '')).toEqual([]);
 
-    // Create a Company Profile
-    fireEvent.change(screen.getByTestId('company-legal-name-input'), {
+    // Company ecosystem: create an account, then set up the company profile (no preset list).
+    fireEvent.click(await screen.findByTestId('company-auth-tab-register'));
+    fireEvent.change(screen.getByTestId('company-auth-name'), { target: { value: 'Deniz Kaya' } });
+    fireEvent.change(screen.getByTestId('company-auth-email'), { target: { value: 'deniz@aegean.example' } });
+    fireEvent.change(screen.getByTestId('company-auth-password'), { target: { value: 'long enough password' } });
+    fireEvent.submit(screen.getByTestId('company-auth-form'));
+    fireEvent.change(await screen.findByTestId('company-field-legal_name'), {
       target: { value: 'Aegean Maritime Holdings' },
     });
-    fireEvent.change(screen.getByTestId('company-brand-color-input'), {
-      target: { value: '#1E3A5F' },
+    fireEvent.change(screen.getByTestId('company-field-brand_color'), {
+      target: { value: '#1e3a5f' },
     });
-    fireEvent.click(screen.getByTestId('company-save-submit-btn'));
-    expect(fleetVaultStore.getState().companies).toHaveLength(1);
+    fireEvent.submit(screen.getByTestId('company-create-form'));
+    await waitFor(() => expect(fleetVaultStore.getState().companies).toHaveLength(1));
     expect(fleetVaultStore.getState().companies[0].brandColorHex).toBe('#1E3A5F');
+    expect(await screen.findByTestId('company-my-role')).toHaveTextContent('Owner');
+
+    // Manually entered fleet: add a ship with its particulars.
+    fireEvent.click(screen.getByText('Vessel (IMO)'));
+    fireEvent.click(await screen.findByTestId('fleet-ship-add'));
+    fireEvent.change(screen.getByTestId('fleet-ship-field-imo'), { target: { value: '9074729' } });
+    fireEvent.change(screen.getByTestId('fleet-ship-field-name'), { target: { value: 'AEGEAN ARROW' } });
+    fireEvent.change(screen.getByTestId('fleet-ship-field-loa_m'), { target: { value: '42' } });
+    fireEvent.submit(screen.getByTestId('fleet-ship-form'));
+    expect(await screen.findByTestId('fleet-registry-ship-9074729')).toHaveTextContent('AEGEAN ARROW');
 
     // Fill Vessel Technical Form & check live IMO modulo-10 check digit
     fireEvent.change(screen.getByTestId('fleet-vessel-name-input'), {
@@ -171,6 +207,7 @@ describe('CAELUS NEON — Fleet Studio, Adaptive Photo-to-GLB/OpenUSD, Ada SPARK
     expect(screen.getByTestId('provenance-popover')).toBeInTheDocument();
     expect(screen.getByTestId('provenance-formal-gate-row').textContent).toContain('CLEARED');
     expect(screen.getByTestId('provenance-ed25519-row').textContent).toContain('Ed25519');
+    vi.unstubAllGlobals();
   });
 
   it('3. Adaptive IPC handles NVIDIA TensorRT (<50ms) daemon response & builds valid OpenUSD (.usdc) package', async () => {

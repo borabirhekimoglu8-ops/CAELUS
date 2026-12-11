@@ -691,6 +691,23 @@ function createFleetVaultStore() {
     return profile;
   }
 
+  /**
+   * Mirror a server-side company profile (company ecosystem, D1) into the local vault so the
+   * forge, studio scene and exports use the same company id, name, colours and logo.
+   */
+  function upsertCompanyProfile(profile: CompanyProfile): CompanyProfile {
+    const normalized: CompanyProfile = { ...profile, companyId: normalizeCompanyId(profile.companyId) };
+    const exists = state.companies.some((c) => c.companyId === normalized.companyId);
+    setState({
+      ...state,
+      companies: exists
+        ? state.companies.map((c) => (c.companyId === normalized.companyId ? { ...c, ...normalized } : c))
+        : [...state.companies, normalized],
+      activeCompanyId: normalized.companyId,
+    });
+    return normalized;
+  }
+
   function setActiveCompany(companyId: string | null): void {
     setState({
       ...state,
@@ -989,6 +1006,7 @@ function createFleetVaultStore() {
     hydrateFromIdb,
     syncFromCarbonDaemon,
     createCompanyProfile,
+    upsertCompanyProfile,
     setActiveCompany,
     updateCompanyLogo,
     sealVesselToVault,

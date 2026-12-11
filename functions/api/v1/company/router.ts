@@ -1,0 +1,719 @@
+import { jsonResponse, type D1DatabaseLike, type KvNamespaceLike, type PagesEnv } from '../../_shared';
+import {
+  COMPANY_FIELDS,
+  SHIP_FIELDS,
+  SHIP_PHOTO_VIEWS,
+  isCompanyRole,
+  roleAtLeast,
+  validateCompanyInput,
+  validateShipInput,
+  type CompanyRole,
+  type FieldSource,
+} from '../../../../src/domain/company/shipFields';
+import {
+  HttpError,
+  assertSameOrigin,
+  audit,
+  createSession,
+  currentUser,
+  hashPassword,
+  newId,
+  randomToken,
+  requireDb,
+  requireMember,
+  requireUser,
+  sessionCookie,
+  sha256Hex,
+  timingSafeEqual,
+  SESSION_COOKIE,
+  readCookie,
+  type SessionUser,
+} from './_auth';
+
+// ---------------------------------------------------------------------------
+// CAELUS company ecosystem API (Cloudflare D1 + Workers KV).
+//   /api/v1/auth/*                      accounts and sessions
+//   /api/v1/companies[/:cid]            company profile
+//   /api/v1/companies/:cid/members      roles inside the company
+//   /api/v1/companies/:cid/invites      invite codes (admin+)
+//   /api/v1/invites/accept              join a company with a code
+//   /api/v1/companies/:cid/ships[/:sid] manually entered fleet
+//   /api/v1/companies/:cid/ships/:sid/photos[/:pid]  ship photos (KV)
+// Roles: owner > admin > fleet_manager > viewer.
+// ---------------------------------------------------------------------------
+
+export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
+export const MAX_LOGO_BYTES = 1024 * 1024;
+export const INVITE_DAYS = 14;
+
+const SHIP_COLUMNS = SHIP_FIELDS.map((f) => f.key);
+const COMPANY_COLUMNS = COMPANY_FIELDS.map((f) => f.key);
+
+async function readJson(request: Request): Promise<Record<string, unknown>> {
+  try {
+    const body = (await request.json()) as unknown;
+    if (body && typeof body === 'object' && !Array.isArray(body)) return body as Record<string, unknown>;
+  } catch {
+    // fall through
+  }
+  throw new HttpError(400, 'JSON_OBJECT_BODY_REQUIRED');
+}
+
+export function sniffImage(bytes: Uint8Array): 'image/jpeg' | 'image/png' | 'image/webp' | null {
+  if (bytes.length > 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+  if (bytes.length > 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return 'image/png';
+  if (
+    bytes.length > 12 &&
+    String.fromCharCode(...bytes.slice(0, 4)) === 'RIFF' &&
+    String.fromCharCode(...bytes.slice(8, 12)) === 'WEBP'
+  )
+    return 'image/webp';
+  return null;
+}
+
+function requireKv(env: PagesEnv): KvNamespaceLike {
+  if (!env.SHIP_PHOTOS) throw new HttpError(503, 'PHOTO_STORAGE_NOT_CONFIGURED');
+  return env.SHIP_PHOTOS;
+}
+
+async function readImageBody(request: Request, maxBytes: number) {
+  const len = Number(request.headers.get('Content-Length') ?? '0');
+  if (len > maxBytes) throw new HttpError(413, 'IMAGE_TOO_LARGE', { maxBytes });
+  const buf = new Uint8Array(await request.arrayBuffer());
+  if (buf.byteLength === 0) throw new HttpError(400, 'IMAGE_BODY_REQUIRED');
+  if (buf.byteLength > maxBytes) throw new HttpError(413, 'IMAGE_TOO_LARGE', { maxBytes });
+  const type = sniffImage(buf);
+  if (!type) throw new HttpError(415, 'IMAGE_MUST_BE_JPEG_PNG_OR_WEBP');
+  return { buf, type };
+}
+
+function imageResponse(value: ArrayBuffer, contentType: string): Response {
+  return new Response(value, {
+    headers: {
+      'Content-Type': contentType,
+      'Cache-Control': 'private, max-age=300',
+      'X-Content-Type-Options': 'nosniff',
+      'Cross-Origin-Resource-Policy': 'same-origin',
+    },
+  });
+}
+
+// ---------------------------------------------------------------- auth
+
+async function register(db: D1DatabaseLike, request: Request): Promise<Response> {
+  const body = await readJson(request);
+  const email = String(body.email ?? '').trim().toLowerCase();
+  const password = String(body.password ?? '');
+  const displayName = String(body.display_name ?? '').trim();
+  const errors: Record<string, string> = {};
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 160) errors.email = 'INVALID_EMAIL';
+  if (password.length < 10 || password.length > 200) errors.password = 'PASSWORD_MIN_10_CHARS';
+  if (displayName.length < 2 || displayName.length > 80) errors.display_name = 'NAME_REQUIRED';
+  if (Object.keys(errors).length) throw new HttpError(422, 'VALIDATION_FAILED', { errors });
+  const exists = await db.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
+  if (exists) throw new HttpError(409, 'EMAIL_ALREADY_REGISTERED');
+  const pw = await hashPassword(password);
+  const id = newId('usr');
+  await db
+    .prepare('INSERT INTO users (id, email, display_name, pw_hash, pw_salt, pw_iter, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, email, displayName, pw.hash, pw.salt, pw.iterations, new Date().toISOString())
+    .run();
+  const token = await createSession(db, id);
+  return jsonResponse({ ok: true, user: { id, email, display_name: displayName }, companies: [] }, 201, {
+    'Set-Cookie': sessionCookie(token, request),
+  });
+}
+
+async function login(db: D1DatabaseLike, request: Request): Promise<Response> {
+  const body = await readJson(request);
+  const email = String(body.email ?? '').trim().toLowerCase();
+  const password = String(body.password ?? '');
+  const row = await db
+    .prepare('SELECT id, email, display_name, pw_hash, pw_salt, pw_iter FROM users WHERE email = ?')
+    .bind(email)
+    .first<{ id: string; email: string; display_name: string; pw_hash: string; pw_salt: string; pw_iter: number }>();
+  // Hash even for unknown emails so response time does not reveal which emails exist.
+  const pw = await hashPassword(password, row?.pw_salt ?? 'no-such-user-salt', row?.pw_iter ?? 100_000);
+  if (!row || !timingSafeEqual(pw.hash, row.pw_hash)) throw new HttpError(401, 'WRONG_EMAIL_OR_PASSWORD');
+  const token = await createSession(db, row.id);
+  const user = { id: row.id, email: row.email, display_name: row.display_name };
+  return jsonResponse({ ok: true, user, companies: await myCompanies(db, user) }, 200, {
+    'Set-Cookie': sessionCookie(token, request),
+  });
+}
+
+async function logout(db: D1DatabaseLike, request: Request): Promise<Response> {
+  const token = readCookie(request, SESSION_COOKIE);
+  if (token) await db.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256Hex(token)).run();
+  return jsonResponse({ ok: true }, 200, { 'Set-Cookie': sessionCookie('', request, 0) });
+}
+
+async function myCompanies(db: D1DatabaseLike, user: SessionUser) {
+  const { results } = await db
+    .prepare(
+      `SELECT c.id, c.legal_name, c.short_code, c.brand_color, c.home_port_unlocode, m.role,
+              (SELECT COUNT(*) FROM ships s WHERE s.company_id = c.id) AS ship_count
+         FROM memberships m JOIN companies c ON c.id = m.company_id
+        WHERE m.user_id = ? ORDER BY c.legal_name`
+    )
+    .bind(user.id)
+    .all();
+  return results;
+}
+
+// ---------------------------------------------------------------- companies
+
+async function createCompany(db: D1DatabaseLike, user: SessionUser, request: Request): Promise<Response> {
+  const v = validateCompanyInput(await readJson(request), false);
+  if (!v.ok) throw new HttpError(422, 'VALIDATION_FAILED', { errors: v.errors });
+  const id = newId('cmp').toLowerCase().replace(/_/g, '-');
+  const now = new Date().toISOString();
+  const cols = COMPANY_COLUMNS.filter((k) => k in v.values);
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO companies (id, ${cols.join(', ')}, created_by, created_at, updated_at) VALUES (?, ${cols
+          .map(() => '?')
+          .join(', ')}, ?, ?, ?)`
+      )
+      .bind(id, ...cols.map((k) => v.values[k]), user.id, now, now),
+    db
+      .prepare('INSERT INTO memberships (company_id, user_id, role, created_at) VALUES (?, ?, ?, ?)')
+      .bind(id, user.id, 'owner', now),
+  ]);
+  await audit(db, id, user.id, 'company.create', id);
+  return jsonResponse({ ok: true, company: await getCompany(db, id), role: 'owner' }, 201);
+}
+
+async function getCompany(db: D1DatabaseLike, id: string) {
+  const row = await db
+    .prepare(`SELECT id, ${COMPANY_COLUMNS.join(', ')}, logo_key, created_at, updated_at FROM companies WHERE id = ?`)
+    .bind(id)
+    .first<Record<string, unknown>>();
+  if (!row) throw new HttpError(404, 'COMPANY_NOT_FOUND');
+  const { logo_key, ...rest } = row;
+  return { ...rest, has_logo: Boolean(logo_key) };
+}
+
+async function patchCompany(db: D1DatabaseLike, user: SessionUser, cid: string, request: Request) {
+  const v = validateCompanyInput(await readJson(request), true);
+  if (!v.ok) throw new HttpError(422, 'VALIDATION_FAILED', { errors: v.errors });
+  const cols = COMPANY_COLUMNS.filter((k) => k in v.values);
+  if (cols.length) {
+    await db
+      .prepare(`UPDATE companies SET ${cols.map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ?`)
+      .bind(...cols.map((k) => v.values[k]), new Date().toISOString(), cid)
+      .run();
+    await audit(db, cid, user.id, 'company.update', cols.join(','));
+  }
+  return jsonResponse({ ok: true, company: await getCompany(db, cid) });
+}
+
+// ---------------------------------------------------------------- members & invites
+
+async function listMembers(db: D1DatabaseLike, cid: string) {
+  const { results } = await db
+    .prepare(
+      `SELECT u.id AS user_id, u.email, u.display_name, m.role, m.created_at
+         FROM memberships m JOIN users u ON u.id = m.user_id
+        WHERE m.company_id = ? ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'fleet_manager' THEN 2 ELSE 3 END, u.display_name`
+    )
+    .bind(cid)
+    .all();
+  return results;
+}
+
+async function ownerCount(db: D1DatabaseLike, cid: string): Promise<number> {
+  const r = await db
+    .prepare("SELECT COUNT(*) AS n FROM memberships WHERE company_id = ? AND role = 'owner'")
+    .bind(cid)
+    .first<{ n: number }>();
+  return Number(r?.n ?? 0);
+}
+
+async function changeMemberRole(
+  db: D1DatabaseLike,
+  user: SessionUser,
+  myRole: CompanyRole,
+  cid: string,
+  uid: string,
+  request: Request
+) {
+  const body = await readJson(request);
+  const role = body.role;
+  if (!isCompanyRole(role)) throw new HttpError(422, 'INVALID_ROLE');
+  const target = await db
+    .prepare('SELECT role FROM memberships WHERE company_id = ? AND user_id = ?')
+    .bind(cid, uid)
+    .first<{ role: CompanyRole }>();
+  if (!target) throw new HttpError(404, 'MEMBER_NOT_FOUND');
+  // Only an owner may touch owners/admins or hand out admin/owner.
+  const touchesTop = roleAtLeast(target.role, 'admin') || roleAtLeast(role, 'admin');
+  if (touchesTop && myRole !== 'owner') throw new HttpError(403, 'ONLY_OWNER_CAN_CHANGE_ADMINS');
+  if (target.role === 'owner' && role !== 'owner' && (await ownerCount(db, cid)) <= 1)
+    throw new HttpError(409, 'COMPANY_NEEDS_AN_OWNER');
+  await db.prepare('UPDATE memberships SET role = ? WHERE company_id = ? AND user_id = ?').bind(role, cid, uid).run();
+  await audit(db, cid, user.id, `member.role.${role}`, uid);
+  return jsonResponse({ ok: true, members: await listMembers(db, cid) });
+}
+
+async function removeMember(db: D1DatabaseLike, user: SessionUser, myRole: CompanyRole, cid: string, uid: string) {
+  const target = await db
+    .prepare('SELECT role FROM memberships WHERE company_id = ? AND user_id = ?')
+    .bind(cid, uid)
+    .first<{ role: CompanyRole }>();
+  if (!target) throw new HttpError(404, 'MEMBER_NOT_FOUND');
+  const self = uid === user.id;
+  if (!self) {
+    if (!roleAtLeast(myRole, 'admin')) throw new HttpError(403, 'ROLE_TOO_LOW', { required: 'admin' });
+    if (roleAtLeast(target.role, 'admin') && myRole !== 'owner') throw new HttpError(403, 'ONLY_OWNER_CAN_CHANGE_ADMINS');
+  }
+  if (target.role === 'owner' && (await ownerCount(db, cid)) <= 1) throw new HttpError(409, 'COMPANY_NEEDS_AN_OWNER');
+  await db.prepare('DELETE FROM memberships WHERE company_id = ? AND user_id = ?').bind(cid, uid).run();
+  await audit(db, cid, user.id, self ? 'member.leave' : 'member.remove', uid);
+  return jsonResponse({ ok: true });
+}
+
+async function createInvite(db: D1DatabaseLike, user: SessionUser, myRole: CompanyRole, cid: string, request: Request) {
+  const body = await readJson(request);
+  const role = body.role;
+  if (!isCompanyRole(role) || role === 'owner') throw new HttpError(422, 'INVALID_ROLE');
+  if (role === 'admin' && myRole !== 'owner') throw new HttpError(403, 'ONLY_OWNER_CAN_INVITE_ADMINS');
+  const note = body.note ? String(body.note).trim().slice(0, 120) : null;
+  const code = `CAE-${randomToken(9)}`;
+  const now = new Date();
+  const expires = new Date(now.getTime() + INVITE_DAYS * 86400_000).toISOString();
+  const codeHash = await sha256Hex(code);
+  await db
+    .prepare(
+      'INSERT INTO invites (code_hash, company_id, role, note, created_by, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+    )
+    .bind(codeHash, cid, role, note, user.id, now.toISOString(), expires)
+    .run();
+  await audit(db, cid, user.id, `invite.create.${role}`, codeHash.slice(0, 12));
+  // The plain code is shown once; only its hash is stored.
+  return jsonResponse({ ok: true, invite: { id: codeHash.slice(0, 16), code, role, note, expires_at: expires } }, 201);
+}
+
+async function listInvites(db: D1DatabaseLike, cid: string) {
+  const { results } = await db
+    .prepare(
+      `SELECT substr(code_hash, 1, 16) AS id, role, note, created_at, expires_at FROM invites
+        WHERE company_id = ? AND used_by IS NULL AND expires_at > ? ORDER BY created_at DESC`
+    )
+    .bind(cid, new Date().toISOString())
+    .all();
+  return results;
+}
+
+async function acceptInvite(db: D1DatabaseLike, user: SessionUser, request: Request) {
+  const body = await readJson(request);
+  const code = String(body.code ?? '').trim();
+  if (!/^CAE-[A-Za-z0-9_-]{8,}$/.test(code)) throw new HttpError(422, 'INVALID_INVITE_CODE');
+  const codeHash = await sha256Hex(code);
+  const inv = await db
+    .prepare('SELECT company_id, role, expires_at, used_by FROM invites WHERE code_hash = ?')
+    .bind(codeHash)
+    .first<{ company_id: string; role: CompanyRole; expires_at: string; used_by: string | null }>();
+  if (!inv || inv.used_by || inv.expires_at < new Date().toISOString()) throw new HttpError(404, 'INVITE_NOT_VALID');
+  const existing = await db
+    .prepare('SELECT role FROM memberships WHERE company_id = ? AND user_id = ?')
+    .bind(inv.company_id, user.id)
+    .first();
+  if (existing) throw new HttpError(409, 'ALREADY_A_MEMBER');
+  const now = new Date().toISOString();
+  await db.batch([
+    db
+      .prepare('INSERT INTO memberships (company_id, user_id, role, created_at) VALUES (?, ?, ?, ?)')
+      .bind(inv.company_id, user.id, inv.role, now),
+    db.prepare('UPDATE invites SET used_by = ?, used_at = ? WHERE code_hash = ?').bind(user.id, now, codeHash),
+  ]);
+  await audit(db, inv.company_id, user.id, 'invite.accept', inv.role);
+  return jsonResponse({ ok: true, company: await getCompany(db, inv.company_id), role: inv.role });
+}
+
+// ---------------------------------------------------------------- ships
+
+function parseSources(raw: unknown, keys: string[]): Record<string, FieldSource> {
+  const out: Record<string, FieldSource> = {};
+  if (raw && typeof raw === 'object') {
+    for (const k of keys) {
+      const v = (raw as Record<string, unknown>)[k];
+      out[k] = v === 'official' ? 'official' : 'manual';
+    }
+  } else {
+    for (const k of keys) out[k] = 'manual';
+  }
+  return out;
+}
+
+function shipRowOut(row: Record<string, unknown>): Record<string, unknown> & { field_sources: Record<string, string> } {
+  let sources: Record<string, string> = {};
+  try {
+    sources = JSON.parse(String(row.field_sources ?? '{}'));
+  } catch {
+    sources = {};
+  }
+  return { ...row, field_sources: sources };
+}
+
+async function listShips(db: D1DatabaseLike, cid: string) {
+  const { results } = await db
+    .prepare(
+      `SELECT s.*, (SELECT COUNT(*) FROM ship_photos p WHERE p.ship_id = s.id) AS photo_count,
+              (SELECT p.id FROM ship_photos p WHERE p.ship_id = s.id ORDER BY p.is_primary DESC, p.created_at LIMIT 1) AS primary_photo_id
+         FROM ships s WHERE s.company_id = ? ORDER BY s.name`
+    )
+    .bind(cid)
+    .all<Record<string, unknown>>();
+  return results.map(shipRowOut);
+}
+
+async function getShip(db: D1DatabaseLike, cid: string, sid: string) {
+  const row = await db
+    .prepare('SELECT * FROM ships WHERE id = ? AND company_id = ?')
+    .bind(sid, cid)
+    .first<Record<string, unknown>>();
+  if (!row) throw new HttpError(404, 'SHIP_NOT_FOUND');
+  return shipRowOut(row);
+}
+
+async function createShip(db: D1DatabaseLike, user: SessionUser, cid: string, request: Request) {
+  const body = await readJson(request);
+  const v = validateShipInput(body, false);
+  if (!v.ok) throw new HttpError(422, 'VALIDATION_FAILED', { errors: v.errors });
+  const dup = await db.prepare('SELECT id FROM ships WHERE company_id = ? AND imo = ?').bind(cid, v.values.imo).first();
+  if (dup) throw new HttpError(409, 'SHIP_WITH_THIS_IMO_ALREADY_IN_FLEET');
+  const cols = SHIP_COLUMNS.filter((k) => k in v.values);
+  const sources = parseSources(body.field_sources, cols);
+  const id = newId('shp');
+  const now = new Date().toISOString();
+  await db
+    .prepare(
+      `INSERT INTO ships (id, company_id, ${cols.join(', ')}, field_sources, created_by, created_at, updated_at)
+       VALUES (?, ?, ${cols.map(() => '?').join(', ')}, ?, ?, ?, ?)`
+    )
+    .bind(id, cid, ...cols.map((k) => v.values[k]), JSON.stringify(sources), user.id, now, now)
+    .run();
+  await audit(db, cid, user.id, 'ship.create', id);
+  return jsonResponse({ ok: true, ship: await getShip(db, cid, id) }, 201);
+}
+
+async function patchShip(db: D1DatabaseLike, user: SessionUser, cid: string, sid: string, request: Request) {
+  const current = await getShip(db, cid, sid);
+  const body = await readJson(request);
+  const v = validateShipInput(body, true);
+  if (!v.ok) throw new HttpError(422, 'VALIDATION_FAILED', { errors: v.errors });
+  const cols = SHIP_COLUMNS.filter((k) => k in v.values);
+  if (!cols.length) return jsonResponse({ ok: true, ship: current });
+  if (v.values.imo && v.values.imo !== current.imo) {
+    const dup = await db
+      .prepare('SELECT id FROM ships WHERE company_id = ? AND imo = ? AND id != ?')
+      .bind(cid, v.values.imo, sid)
+      .first();
+    if (dup) throw new HttpError(409, 'SHIP_WITH_THIS_IMO_ALREADY_IN_FLEET');
+  }
+  const sources = { ...(current.field_sources as Record<string, FieldSource>), ...parseSources(body.field_sources, cols) };
+  await db
+    .prepare(`UPDATE ships SET ${cols.map((k) => `${k} = ?`).join(', ')}, field_sources = ?, updated_at = ? WHERE id = ? AND company_id = ?`)
+    .bind(...cols.map((k) => v.values[k]), JSON.stringify(sources), new Date().toISOString(), sid, cid)
+    .run();
+  await audit(db, cid, user.id, 'ship.update', sid);
+  return jsonResponse({ ok: true, ship: await getShip(db, cid, sid) });
+}
+
+async function deleteShip(db: D1DatabaseLike, env: PagesEnv, user: SessionUser, cid: string, sid: string) {
+  await getShip(db, cid, sid);
+  const { results } = await db
+    .prepare('SELECT storage_key FROM ship_photos WHERE ship_id = ?')
+    .bind(sid)
+    .all<{ storage_key: string }>();
+  if (env.SHIP_PHOTOS) for (const r of results) await env.SHIP_PHOTOS.delete(r.storage_key);
+  await db.batch([
+    db.prepare('DELETE FROM ship_photos WHERE ship_id = ?').bind(sid),
+    db.prepare('DELETE FROM ships WHERE id = ? AND company_id = ?').bind(sid, cid),
+  ]);
+  await audit(db, cid, user.id, 'ship.delete', sid);
+  return jsonResponse({ ok: true });
+}
+
+// ---------------------------------------------------------------- photos
+
+async function listPhotos(db: D1DatabaseLike, sid: string) {
+  const { results } = await db
+    .prepare(
+      'SELECT id, view, caption, content_type, bytes, sha256, is_primary, created_at FROM ship_photos WHERE ship_id = ? ORDER BY is_primary DESC, created_at'
+    )
+    .bind(sid)
+    .all();
+  return results;
+}
+
+async function uploadPhoto(
+  db: D1DatabaseLike,
+  env: PagesEnv,
+  user: SessionUser,
+  cid: string,
+  sid: string,
+  request: Request
+) {
+  await getShip(db, cid, sid);
+  const kv = requireKv(env);
+  const url = new URL(request.url);
+  const view = url.searchParams.get('view') ?? 'other';
+  if (!(SHIP_PHOTO_VIEWS as readonly string[]).includes(view)) throw new HttpError(422, 'INVALID_PHOTO_VIEW');
+  const caption = (url.searchParams.get('caption') ?? '').trim().slice(0, 200) || null;
+  const { buf, type } = await readImageBody(request, MAX_PHOTO_BYTES);
+  const sha = await sha256Hex(buf);
+  const same = await db
+    .prepare('SELECT id FROM ship_photos WHERE ship_id = ? AND sha256 = ?')
+    .bind(sid, sha)
+    .first<{ id: string }>();
+  if (same) throw new HttpError(409, 'PHOTO_ALREADY_UPLOADED', { photo_id: same.id });
+  const count = await db.prepare('SELECT COUNT(*) AS n FROM ship_photos WHERE ship_id = ?').bind(sid).first<{ n: number }>();
+  const id = newId('pho');
+  const key = `ship-photo/${cid}/${sid}/${id}`;
+  await kv.put(key, buf, { metadata: { contentType: type } });
+  await db
+    .prepare(
+      `INSERT INTO ship_photos (id, ship_id, company_id, view, caption, content_type, bytes, sha256, storage_key, is_primary, uploaded_by, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(id, sid, cid, view, caption, type, buf.byteLength, sha, key, Number(count?.n ?? 0) === 0 ? 1 : 0, user.id, new Date().toISOString())
+    .run();
+  await audit(db, cid, user.id, 'photo.upload', id);
+  return jsonResponse({ ok: true, photos: await listPhotos(db, sid), photo_id: id }, 201);
+}
+
+async function getPhotoRow(db: D1DatabaseLike, sid: string, pid: string) {
+  const row = await db
+    .prepare('SELECT id, storage_key, content_type FROM ship_photos WHERE id = ? AND ship_id = ?')
+    .bind(pid, sid)
+    .first<{ id: string; storage_key: string; content_type: string }>();
+  if (!row) throw new HttpError(404, 'PHOTO_NOT_FOUND');
+  return row;
+}
+
+async function patchPhoto(db: D1DatabaseLike, user: SessionUser, cid: string, sid: string, pid: string, request: Request) {
+  await getPhotoRow(db, sid, pid);
+  const body = await readJson(request);
+  const stmts = [];
+  if ('view' in body) {
+    if (!(SHIP_PHOTO_VIEWS as readonly string[]).includes(String(body.view))) throw new HttpError(422, 'INVALID_PHOTO_VIEW');
+    stmts.push(db.prepare('UPDATE ship_photos SET view = ? WHERE id = ?').bind(String(body.view), pid));
+  }
+  if ('caption' in body) {
+    const c = body.caption ? String(body.caption).trim().slice(0, 200) : null;
+    stmts.push(db.prepare('UPDATE ship_photos SET caption = ? WHERE id = ?').bind(c, pid));
+  }
+  if (body.is_primary === true) {
+    stmts.push(db.prepare('UPDATE ship_photos SET is_primary = 0 WHERE ship_id = ?').bind(sid));
+    stmts.push(db.prepare('UPDATE ship_photos SET is_primary = 1 WHERE id = ?').bind(pid));
+  }
+  if (stmts.length) {
+    await db.batch(stmts);
+    await audit(db, cid, user.id, 'photo.update', pid);
+  }
+  return jsonResponse({ ok: true, photos: await listPhotos(db, sid) });
+}
+
+async function deletePhoto(db: D1DatabaseLike, env: PagesEnv, user: SessionUser, cid: string, sid: string, pid: string) {
+  const row = await getPhotoRow(db, sid, pid);
+  if (env.SHIP_PHOTOS) await env.SHIP_PHOTOS.delete(row.storage_key);
+  await db.prepare('DELETE FROM ship_photos WHERE id = ?').bind(pid).run();
+  await audit(db, cid, user.id, 'photo.delete', pid);
+  return jsonResponse({ ok: true, photos: await listPhotos(db, sid) });
+}
+
+// ---------------------------------------------------------------- router
+
+const ID = '([A-Za-z0-9_-]{4,64})';
+
+export async function handleCompanyApi(request: Request, env: PagesEnv, pathname: string): Promise<Response | null> {
+  const isAuth = pathname.startsWith('/api/v1/auth/');
+  const isCompany = pathname === '/api/v1/companies' || pathname.startsWith('/api/v1/companies/');
+  const isInvite = pathname === '/api/v1/invites/accept';
+  if (!isAuth && !isCompany && !isInvite) return null;
+  const method = request.method.toUpperCase();
+  try {
+    if (method !== 'GET' && method !== 'HEAD') assertSameOrigin(request);
+    const db = await requireDb(env);
+
+    if (pathname === '/api/v1/auth/register' && method === 'POST') return await register(db, request);
+    if (pathname === '/api/v1/auth/login' && method === 'POST') return await login(db, request);
+    if (pathname === '/api/v1/auth/logout' && method === 'POST') return await logout(db, request);
+    if (pathname === '/api/v1/auth/me' && method === 'GET') {
+      const user = await currentUser(db, request);
+      if (!user) return jsonResponse({ ok: true, user: null, companies: [] });
+      return jsonResponse({ ok: true, user, companies: await myCompanies(db, user) });
+    }
+
+    const user = await requireUser(db, request);
+
+    if (isInvite && method === 'POST') return await acceptInvite(db, user, request);
+    if (pathname === '/api/v1/companies') {
+      if (method === 'GET') return jsonResponse({ ok: true, companies: await myCompanies(db, user) });
+      if (method === 'POST') return await createCompany(db, user, request);
+    }
+
+    let m = new RegExp(`^/api/v1/companies/${ID}$`).exec(pathname);
+    if (m) {
+      const cid = m[1];
+      if (method === 'GET') {
+        const role = await requireMember(db, user, cid);
+        return jsonResponse({ ok: true, company: await getCompany(db, cid), role });
+      }
+      if (method === 'PATCH') {
+        await requireMember(db, user, cid, 'admin');
+        return await patchCompany(db, user, cid, request);
+      }
+      if (method === 'DELETE') {
+        await requireMember(db, user, cid, 'owner');
+        const { results } = await db
+          .prepare('SELECT storage_key FROM ship_photos WHERE company_id = ?')
+          .bind(cid)
+          .all<{ storage_key: string }>();
+        if (env.SHIP_PHOTOS) {
+          for (const r of results) await env.SHIP_PHOTOS.delete(r.storage_key);
+          await env.SHIP_PHOTOS.delete(`company-logo/${cid}`);
+        }
+        await db.batch([
+          db.prepare('DELETE FROM ship_photos WHERE company_id = ?').bind(cid),
+          db.prepare('DELETE FROM ships WHERE company_id = ?').bind(cid),
+          db.prepare('DELETE FROM invites WHERE company_id = ?').bind(cid),
+          db.prepare('DELETE FROM memberships WHERE company_id = ?').bind(cid),
+          db.prepare('DELETE FROM companies WHERE id = ?').bind(cid),
+        ]);
+        return jsonResponse({ ok: true });
+      }
+    }
+
+    m = new RegExp(`^/api/v1/companies/${ID}/logo$`).exec(pathname);
+    if (m) {
+      const cid = m[1];
+      if (method === 'GET') {
+        await requireMember(db, user, cid);
+        const kv = requireKv(env);
+        const v = await kv.get(`company-logo/${cid}`, 'arrayBuffer');
+        if (!v) throw new HttpError(404, 'LOGO_NOT_FOUND');
+        return imageResponse(v, sniffImage(new Uint8Array(v)) ?? 'application/octet-stream');
+      }
+      if (method === 'PUT') {
+        await requireMember(db, user, cid, 'admin');
+        const kv = requireKv(env);
+        const { buf } = await readImageBody(request, MAX_LOGO_BYTES);
+        await kv.put(`company-logo/${cid}`, buf);
+        await db.prepare('UPDATE companies SET logo_key = ?, updated_at = ? WHERE id = ?').bind(`company-logo/${cid}`, new Date().toISOString(), cid).run();
+        await audit(db, cid, user.id, 'company.logo', null);
+        return jsonResponse({ ok: true, company: await getCompany(db, cid) });
+      }
+    }
+
+    m = new RegExp(`^/api/v1/companies/${ID}/members$`).exec(pathname);
+    if (m && method === 'GET') {
+      await requireMember(db, user, m[1]);
+      return jsonResponse({ ok: true, members: await listMembers(db, m[1]) });
+    }
+    m = new RegExp(`^/api/v1/companies/${ID}/members/${ID}$`).exec(pathname);
+    if (m) {
+      const myRole = await requireMember(db, user, m[1]);
+      if (method === 'PATCH') {
+        if (!roleAtLeast(myRole, 'admin')) throw new HttpError(403, 'ROLE_TOO_LOW', { required: 'admin' });
+        return await changeMemberRole(db, user, myRole, m[1], m[2], request);
+      }
+      if (method === 'DELETE') return await removeMember(db, user, myRole, m[1], m[2]);
+    }
+
+    m = new RegExp(`^/api/v1/companies/${ID}/invites$`).exec(pathname);
+    if (m) {
+      const myRole = await requireMember(db, user, m[1], 'admin');
+      if (method === 'GET') return jsonResponse({ ok: true, invites: await listInvites(db, m[1]) });
+      if (method === 'POST') return await createInvite(db, user, myRole, m[1], request);
+    }
+    m = new RegExp(`^/api/v1/companies/${ID}/invites/([0-9a-f]{16})$`).exec(pathname);
+    if (m && method === 'DELETE') {
+      await requireMember(db, user, m[1], 'admin');
+      await db
+        .prepare("DELETE FROM invites WHERE company_id = ? AND substr(code_hash, 1, 16) = ? AND used_by IS NULL")
+        .bind(m[1], m[2])
+        .run();
+      await audit(db, m[1], user.id, 'invite.revoke', m[2]);
+      return jsonResponse({ ok: true, invites: await listInvites(db, m[1]) });
+    }
+
+    m = new RegExp(`^/api/v1/companies/${ID}/audit$`).exec(pathname);
+    if (m && method === 'GET') {
+      await requireMember(db, user, m[1], 'admin');
+      const { results } = await db
+        .prepare(
+          `SELECT a.action, a.target, a.at, u.display_name FROM company_audit a LEFT JOIN users u ON u.id = a.user_id
+            WHERE a.company_id = ? ORDER BY a.at DESC LIMIT 100`
+        )
+        .bind(m[1])
+        .all();
+      return jsonResponse({ ok: true, entries: results });
+    }
+
+    m = new RegExp(`^/api/v1/companies/${ID}/ships$`).exec(pathname);
+    if (m) {
+      if (method === 'GET') {
+        await requireMember(db, user, m[1]);
+        return jsonResponse({ ok: true, ships: await listShips(db, m[1]) });
+      }
+      if (method === 'POST') {
+        await requireMember(db, user, m[1], 'fleet_manager');
+        return await createShip(db, user, m[1], request);
+      }
+    }
+    m = new RegExp(`^/api/v1/companies/${ID}/ships/${ID}$`).exec(pathname);
+    if (m) {
+      const [, cid, sid] = m;
+      if (method === 'GET') {
+        await requireMember(db, user, cid);
+        return jsonResponse({ ok: true, ship: await getShip(db, cid, sid), photos: await listPhotos(db, sid) });
+      }
+      if (method === 'PATCH') {
+        await requireMember(db, user, cid, 'fleet_manager');
+        return await patchShip(db, user, cid, sid, request);
+      }
+      if (method === 'DELETE') {
+        await requireMember(db, user, cid, 'admin');
+        return await deleteShip(db, env, user, cid, sid);
+      }
+    }
+    m = new RegExp(`^/api/v1/companies/${ID}/ships/${ID}/photos$`).exec(pathname);
+    if (m) {
+      const [, cid, sid] = m;
+      if (method === 'GET') {
+        await requireMember(db, user, cid);
+        await getShip(db, cid, sid);
+        return jsonResponse({ ok: true, photos: await listPhotos(db, sid) });
+      }
+      if (method === 'POST') {
+        await requireMember(db, user, cid, 'fleet_manager');
+        return await uploadPhoto(db, env, user, cid, sid, request);
+      }
+    }
+    m = new RegExp(`^/api/v1/companies/${ID}/ships/${ID}/photos/${ID}$`).exec(pathname);
+    if (m) {
+      const [, cid, sid, pid] = m;
+      if (method === 'GET') {
+        await requireMember(db, user, cid);
+        await getShip(db, cid, sid);
+        const row = await getPhotoRow(db, sid, pid);
+        const v = await requireKv(env).get(row.storage_key, 'arrayBuffer');
+        if (!v) throw new HttpError(404, 'PHOTO_NOT_FOUND');
+        return imageResponse(v, row.content_type);
+      }
+      await requireMember(db, user, cid, 'fleet_manager');
+      await getShip(db, cid, sid);
+      if (method === 'PATCH') return await patchPhoto(db, user, cid, sid, pid, request);
+      if (method === 'DELETE') return await deletePhoto(db, env, user, cid, sid, pid);
+    }
+
+    return jsonResponse({ ok: false, error: 'METHOD_OR_ROUTE_NOT_ALLOWED', method, path: pathname }, 405);
+  } catch (err) {
+    if (err instanceof HttpError) return jsonResponse({ ok: false, error: err.code, ...(err.details ?? {}) }, err.status);
+    throw err;
+  }
+}

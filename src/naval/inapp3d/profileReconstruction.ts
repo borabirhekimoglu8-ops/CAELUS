@@ -279,7 +279,49 @@ export interface BowCues {
   mass: number;
   /** End bluntness difference (positive = the left end is the blunter one, i.e. the transom). */
   blunt: number;
+  /**
+   * Catamarans only: tunnel notch difference (left minus right, fraction of the length). Under a
+   * catamaran's bow the far demi-hull and the sea under the wet-deck show as a recess in the end
+   * contour, between the demi-hull bow below and the deck bow above; the stern has none.
+   */
+  tunnel?: number;
   score: number;
+}
+
+/**
+ * Depth of the tunnel recess at one end of a catamaran: how far the contour at mid height (45–80 %
+ * of the side) is set back from both the demi-hull bow below (15–40 %) and the deck bow above
+ * (85–100 %). Zero when there is no recess.
+ */
+function tunnelRecess(
+  bin: Uint8Array,
+  width: number,
+  xMin: number,
+  xMax: number,
+  yWL: number,
+  sideH: number,
+  fromLeft: boolean
+): number {
+  const extentAt = (f: number): number => {
+    const y = Math.round(yWL - f * sideH);
+    if (y < 0) return fromLeft ? xMax : xMin;
+    const row = y * width;
+    if (fromLeft) {
+      for (let x = xMin; x <= xMax; x++) if (bin[row + x]) return xMax - x; // reach towards the left end
+      return 0;
+    }
+    for (let x = xMax; x >= xMin; x--) if (bin[row + x]) return x - xMin;
+    return 0;
+  };
+  const range = (a: number, b: number) => {
+    const out: number[] = [];
+    for (let f = a; f <= b + 1e-9; f += 0.05) out.push(extentAt(f));
+    return out;
+  };
+  const low = Math.max(...range(0.15, 0.4));
+  const mid = Math.min(...range(0.45, 0.8));
+  const top = Math.max(...range(0.85, 1.0));
+  return Math.max(0, Math.min(low - mid, top - mid));
 }
 
 /**
@@ -293,7 +335,8 @@ export function detectBowCues(
   ext: { top: Int32Array; bottom: Int32Array; count: Int32Array },
   xMin: number,
   xMax: number,
-  yWL: number
+  yWL: number,
+  opts: { catamaran?: boolean } = {}
 ): BowCues {
   const span = Math.max(1, xMax - xMin);
   const heights: number[] = [];
@@ -359,6 +402,16 @@ export function detectBowCues(
   };
   const blunt = bluntness(true) - bluntness(false);
   // Bluntness is reported but not scored: wave-piercers and wakes make it unreliable.
+  if (opts.catamaran) {
+    // The far demi-hull and the tunnel distort the low end contour, so the rake is unreliable; the
+    // tunnel recess marks the bow instead.
+    let yTop = yWL;
+    for (let x = xMin; x <= xMax; x++) if (ext.top[x] >= 0 && ext.top[x] < yTop) yTop = ext.top[x];
+    const sideH = 0.6 * (yWL - yTop);
+    const tunnel = (tunnelRecess(bin, width, xMin, xMax, yWL, sideH, true) - tunnelRecess(bin, width, xMin, xMax, yWL, sideH, false)) / span;
+    const score = -40 * tunnel + 2.2 * mass + 0.25 * Math.max(-1.5, Math.min(1.5, rake));
+    return { rake, mass, blunt, tunnel, score };
+  }
   const score = Math.max(-1.5, Math.min(1.5, rake)) + 2.2 * mass;
   return { rake, mass, blunt, score };
 }
@@ -384,12 +437,18 @@ export interface PreparedProfile {
  * Photo + mask → de-skewed plane with the waterline horizontal and the bow on `wantBow`,
  * plus the vessel's pixel extents and the metres-per-pixel scale for the official LOA.
  */
+/** Catamaran / high-speed craft from a ship type text or hull category (e.g. "catamaran_hsc"). */
+export function isCatamaranType(vesselType: string | null | undefined): boolean {
+  return /catamaran|\bhsc\b|_hsc|high[\s_-]?speed|wave[\s_-]?pierc|fast[\s_-]?craft/i.test(String(vesselType ?? ''));
+}
+
 export function prepareProfile(
   image: RawRgbaImage,
   mask: Float32Array,
   requested: 'auto' | 'left' | 'right',
   wantBow: 'left' | 'right',
-  loa: number
+  loa: number,
+  opts: { catamaran?: boolean } = {}
 ): PreparedProfile {
   if (mask.length !== image.width * image.height) throw new VesselReconstructionError('MASK_SIZE_MISMATCH');
   let bin = keepVesselComponents(binarize(mask), image.width, image.height);
@@ -451,7 +510,7 @@ export function prepareProfile(
   const yWL = Math.round(median(bottoms)) + 1; // first row below the hull = waterline
 
   // bow side
-  const cues = detectBowCues(bin, plane.width, ext, xMin, xMax, yWL);
+  const cues = detectBowCues(bin, plane.width, ext, xMin, xMax, yWL, opts);
   const autoSide: 'left' | 'right' = cues.score >= 0 ? 'right' : 'left';
   const bowSide = requested === 'auto' ? autoSide : requested;
   if (bowSide !== wantBow) {

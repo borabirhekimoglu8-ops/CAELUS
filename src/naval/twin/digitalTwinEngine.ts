@@ -11,10 +11,29 @@
 import type { RawRgbaImage } from '../silhouetteExtractor';
 import { getNavalSegmentationProvider } from '../silhouetteExtractor';
 import { segmentVesselInBrowser } from '../inapp3d/u2netSegmenter';
-import { decodePhotoToRgba, type VesselDimensions } from '../inapp3d/photoTo3dEngine';
+import {
+  decodePhotoToRgba,
+  encodeTextureWithCanvas,
+  type TextureEncoder,
+  type VesselDimensions,
+} from '../inapp3d/photoTo3dEngine';
+import { encodeRgbPngStored } from '../inapp3d/glbWriter';
 import { measureVesselFromPhoto } from './twinMeasure';
 import { buildTwinGeometry, type BuiltTwin, type TwinPartProvenance } from './twinBuilder';
 import { writeMultiPartGlb } from './multiPartGlbWriter';
+import type { PhotoView } from '../inapp3d/photoView';
+import { prepareProfile, isCatamaranType } from '../inapp3d/profileReconstruction';
+
+/** CAELUS Core vision agent's reading of the photo (see src/data/photoViewAgentClient.ts). */
+export interface CoreVisionReading {
+  bowSide: 'left' | 'right' | null;
+  /** Degrees off the beam: + bow quarter, − stern quarter, 0 side-on; null when not read. */
+  yawDeg: number | null;
+  confidence: number;
+}
+
+/** Silhouette bow cues weaker than this leave the bow direction to a confident vision reading. */
+export const WEAK_BOW_CUE = 0.45;
 
 export const DIGITAL_TWIN_ENGINE = 'caelus-digital-twin-v1';
 
@@ -24,14 +43,14 @@ export type DigitalTwinResult =
       glbBytes: Uint8Array<ArrayBuffer>;
       engine: string;
       segmentation: 'u2netp' | 'heuristic';
-      stats: BuiltTwin['stats'] & { bowSide: 'left' | 'right' };
+      stats: BuiltTwin['stats'] & { bowSide: 'left' | 'right'; cameraYawDeg: number; outlineUncertain: boolean };
       provenance: TwinPartProvenance[];
       generationMs: number;
     }
   | { ok: false; reason: string };
 
 /** Pure: pixels + masks + official dimensions → digital twin GLB (used by the browser path and tests). */
-export function buildDigitalTwinGlbFromMask(params: {
+export async function buildDigitalTwinGlbFromMask(params: {
   image: RawRgbaImage;
   mask: Float32Array;
   dims: VesselDimensions;
@@ -41,22 +60,51 @@ export function buildDigitalTwinGlbFromMask(params: {
   otherSide?: { image: RawRgbaImage; mask: Float32Array };
   segmentation: 'u2netp' | 'heuristic';
   vesselType?: string | null;
-}): { glbBytes: Uint8Array<ArrayBuffer>; twin: BuiltTwin; bowSide: 'left' | 'right' } {
+  /** Encodes the livery photo textures (default: stored PNG, so it works without a canvas). */
+  encodeTexture?: TextureEncoder;
+  /** CAELUS Core vision agent's reading, when it ran: a hint for the camera angle and the bow. */
+  coreReading?: CoreVisionReading | null;
+}): Promise<{ glbBytes: Uint8Array<ArrayBuffer>; twin: BuiltTwin; bowSide: 'left' | 'right'; view: PhotoView | null; outlineUncertain: boolean }> {
+  const core = params.coreReading && params.coreReading.confidence > 0 ? params.coreReading : null;
+  let bowSide = params.bowSide ?? 'auto';
+  let bowFromCore = false;
+  if (bowSide === 'auto' && core?.bowSide && core.confidence >= 0.7) {
+    // the silhouette decides unless its cues are weak; then the vision reading does
+    const prof = prepareProfile(params.image, params.mask, 'auto', 'right', Math.max(5, params.dims.loaMeters), {
+      catamaran: isCatamaranType(params.vesselType),
+    });
+    if (Math.abs(prof.cues.score) < WEAK_BOW_CUE) {
+      bowSide = core.bowSide;
+      bowFromCore = core.bowSide !== prof.bowSide;
+    }
+  }
   const m = measureVesselFromPhoto({
     image: params.image,
     mask: params.mask,
     loaMeters: params.dims.loaMeters,
     beamMeters: params.dims.beamMeters,
     draftMeters: params.dims.draftMeters,
-    bowSide: params.bowSide,
+    bowSide,
     otherSide: params.otherSide,
     vesselType: params.vesselType,
+    viewHint: core && core.yawDeg !== null ? { yawDeg: core.yawDeg, confidence: core.confidence } : null,
   });
   const twin = buildTwinGeometry(m);
+  if (bowFromCore) {
+    twin.provenance.push({
+      part: 'camera',
+      source: 'photo-measured',
+      detail: `bow direction read by the CAELUS Core vision agent (the silhouette cues were too weak to decide)`,
+    });
+  }
+  const encode: TextureEncoder =
+    params.encodeTexture ?? (async (img) => ({ bytes: encodeRgbPngStored(img), mimeType: 'image/png' }));
+  const images = await Promise.all(twin.images.map((img) => encode(img)));
   const glbBytes = writeMultiPartGlb({
     name: params.vesselName || `IMO ${params.imo}`,
     parts: twin.parts,
     materials: twin.materials,
+    images,
     extras: {
       caelus: {
         engine: DIGITAL_TWIN_ENGINE,
@@ -66,12 +114,13 @@ export function buildDigitalTwinGlbFromMask(params: {
         beamMeters: params.dims.beamMeters,
         draftMeters: params.dims.draftMeters,
         bowSide: m.bowSide,
+        cameraYawDeg: m.view ? Math.round((m.view.yawRad * 180) / Math.PI) : 0,
         provenance: twin.provenance,
         stats: twin.stats,
       },
     },
   });
-  return { glbBytes, twin, bowSide: m.bowSide };
+  return { glbBytes, twin, bowSide: m.bowSide, view: m.view ?? null, outlineUncertain: Boolean(m.outlineWarning) };
 }
 
 async function segment(image: RawRgbaImage): Promise<{ mask: Float32Array; kind: 'u2netp' | 'heuristic' }> {
@@ -93,6 +142,8 @@ export async function buildDigitalTwinGlbFromPhoto(params: {
   bowSide?: 'auto' | 'left' | 'right';
   otherSidePhoto?: Blob | null;
   vesselType?: string | null;
+  /** CAELUS Core vision agent's reading, started in parallel with segmentation. */
+  coreReading?: Promise<CoreVisionReading | null> | null;
 }): Promise<DigitalTwinResult> {
   const t0 = performance.now();
   const image = await decodePhotoToRgba(params.photo);
@@ -104,7 +155,9 @@ export async function buildDigitalTwinGlbFromPhoto(params: {
       const img2 = await decodePhotoToRgba(params.otherSidePhoto);
       if (img2) otherSide = { image: img2, mask: (await segment(img2)).mask };
     }
-    const { glbBytes, twin, bowSide } = buildDigitalTwinGlbFromMask({
+    const coreReading = params.coreReading ? await params.coreReading.catch(() => null) : null;
+    const { glbBytes, twin, bowSide, view, outlineUncertain } = await buildDigitalTwinGlbFromMask({
+      coreReading,
       image,
       mask: seg.mask,
       dims: params.dims,
@@ -114,13 +167,14 @@ export async function buildDigitalTwinGlbFromPhoto(params: {
       otherSide,
       segmentation: seg.kind,
       vesselType: params.vesselType,
+      encodeTexture: encodeTextureWithCanvas,
     });
     return {
       ok: true,
       glbBytes,
       engine: DIGITAL_TWIN_ENGINE,
       segmentation: seg.kind,
-      stats: { ...twin.stats, bowSide },
+      stats: { ...twin.stats, bowSide, cameraYawDeg: view ? Math.round((view.yawRad * 180) / Math.PI) : 0, outlineUncertain },
       provenance: twin.provenance,
       generationMs: Math.round(performance.now() - t0),
     };

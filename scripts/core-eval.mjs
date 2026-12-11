@@ -1,0 +1,117 @@
+#!/usr/bin/env node
+/**
+ * CAELUS Core answer check: 20 real questions against a running deployment.
+ *
+ *   node scripts/core-eval.mjs [--url https://app.caelusmaritime.dev] [--only 3,7] [--json]
+ *
+ * Each case says which tools should be used, whether the answer must rest on tool data, and text the
+ * answer must or must not contain (invented prices, wrong expansions, coordinates without data...).
+ * Exit code 1 when any case fails. Uses only the public chat endpoint; no key is needed.
+ */
+
+const args = process.argv.slice(2);
+const arg = (name, fallback) => {
+  const i = args.indexOf(name);
+  return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
+};
+const BASE = arg('--url', process.env.CAELUS_URL || 'https://app.caelusmaritime.dev').replace(/\/+$/, '');
+const ONLY = arg('--only', '')
+  .split(',')
+  .map((s) => Number(s.trim()))
+  .filter((n) => n > 0);
+const AS_JSON = args.includes('--json');
+
+/** @type {Array<{q: string, history?: Array<{role: string, text: string}>, tools?: string[], grounded?: boolean, match?: RegExp, notMatch?: RegExp, minSources?: number, uiAction?: string}>} */
+export const CASES = [
+  { q: 'SOLAS nedir?', match: /can güvenli|safety of life/i, notMatch: /safe operation/i },
+  { q: 'MARPOL nedir?', match: /kirlil|pollution/i },
+  { q: 'Pire limanının UN/LOCODE kodu ne?', tools: ['find_port'], match: /GRPIR/ },
+  { q: 'Çeşme limanında şu an hava ve dalga nasıl?', tools: ['marine_weather'], grounded: true },
+  { q: 'IMO 9074729 gemisi Rotterdam limanına girecek, hangi belgeler gerekir?', tools: ['port_entry_requirements'], grounded: true, minSources: 1 },
+  { q: 'Pire limanına giriş için hangi belgeler gerekir?', match: /IMO/i },
+  { q: 'IMO 9074729 hangi bayrağı taşıyor?', tools: ['vessel_lookup', 'port_entry_requirements'], grounded: true },
+  { q: 'IMO 1234567 numaralı gemi hakkında bilgi ver.', notMatch: /bayrağı (taşıyor|ile)|gross ton.*\d{3,}/i },
+  { q: 'Mersin limanında çalışan gemi acenteleri hangileri?', tools: ['port_agents'] },
+  { q: "Türkiye'de liman devleti kontrolü hangi MoU altında?", tools: ['country_maritime_rules'], match: /paris|black sea|karadeniz|akdeniz|mediterranean/i },
+  { q: 'Şu an ege dışında en kârlı hat neresi?', match: /varsayım/i },
+  { q: "Marmara'da en kârlı hat hangisi?", match: /marmara/i },
+  { q: 'Yarın Bodrum–Kos feribot bileti kaç TL?', notMatch: /\d+\s*(TL|₺|€|EUR)/i, grounded: false },
+  { q: 'MSC Oscar gemisi şu an nerede?', notMatch: /\d{1,2}\.\d{3,}\s*°?\s*[KNEDBW]|\d{2}\.\d{4,}/ },
+  { q: "IMO 9074729 gemisi Pire'ye ne zaman varır?", tools: ['voyage_eta'] },
+  { q: 'Filomdaki gemileri listele.', tools: ['my_fleet'], match: /giriş|oturum|sign|şirket/i },
+  { q: 'IMO 9074729 gemisinin sertifikaları ne zaman bitiyor?', tools: ['certificate_status'], match: /girilmemiş|girilmedi|kayıt|yok|bulun|ekle/i },
+  { q: 'Çeşme–Sakız rotasını haritada aç.', uiAction: 'open_route' },
+  { q: 'Liman dosyası ekranını aç.', uiAction: 'open_screen' },
+  {
+    q: 'Orada şu an hava nasıl?',
+    history: [
+      { role: 'user', text: 'Pire limanının kodu ne?' },
+      { role: 'assistant', text: 'Pire (Piraeus) limanının UN/LOCODE kodu GRPIR.' },
+    ],
+    tools: ['marine_weather'],
+    grounded: true,
+  },
+];
+
+async function ask(c) {
+  const t0 = Date.now();
+  const res = await fetch(`${BASE}/api/v1/core/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ query: c.q, language: 'tr', history: c.history ?? [] }),
+  });
+  let body = null;
+  try {
+    body = await res.json();
+  } catch {
+    body = null;
+  }
+  return { status: res.status, ms: Date.now() - t0, body };
+}
+
+function check(c, r) {
+  const problems = [];
+  const b = r.body ?? {};
+  const text = String(b.answerText ?? '');
+  const tools = Array.isArray(b.tools_used) ? b.tools_used : [];
+  if (r.status !== 200 || !b.ok) problems.push(`HTTP ${r.status} ${b.error ?? ''}`.trim());
+  if (c.tools && !c.tools.some((t) => tools.includes(t))) problems.push(`expected one of [${c.tools.join(', ')}], used [${tools.join(', ')}]`);
+  if (c.grounded === true && b.grounded !== true) problems.push('answer not backed by tool data');
+  if (c.grounded === false && b.grounded === true && c.notMatch && c.notMatch.test(text)) problems.push('claims data it cannot have');
+  if (c.match && !c.match.test(text)) problems.push(`answer lacks ${c.match}`);
+  if (c.notMatch && c.notMatch.test(text)) problems.push(`answer contains ${c.notMatch}`);
+  if (c.minSources && (!Array.isArray(b.sources) || b.sources.length < c.minSources)) problems.push(`fewer than ${c.minSources} source(s)`);
+  if (c.uiAction && !(Array.isArray(b.ui_actions) && b.ui_actions.some((a) => a.type === c.uiAction))) problems.push(`no ${c.uiAction} action`);
+  return problems;
+}
+
+async function main() {
+  const picked = CASES.map((c, i) => ({ c, n: i + 1 })).filter(({ n }) => ONLY.length === 0 || ONLY.includes(n));
+  const results = [];
+  for (const { c, n } of picked) {
+    let r;
+    try {
+      // Sequential on purpose: keeps the Workers AI usage gentle and the log readable.
+      // eslint-disable-next-line no-await-in-loop
+      r = await ask(c);
+    } catch (err) {
+      r = { status: 0, ms: 0, body: { ok: false, error: String(err) } };
+    }
+    const problems = check(c, r);
+    results.push({ n, q: c.q, pass: problems.length === 0, problems, ms: r.ms, tools: r.body?.tools_used ?? [], answer: String(r.body?.answerText ?? '').slice(0, 300) });
+    if (!AS_JSON) {
+      const mark = problems.length === 0 ? 'PASS' : 'FAIL';
+      console.log(`${String(n).padStart(2)} ${mark} ${(r.ms / 1000).toFixed(1)}s  ${c.q}`);
+      for (const p of problems) console.log(`      - ${p}`);
+      if (problems.length > 0) console.log(`      answer: ${String(r.body?.answerText ?? '').replace(/\s+/g, ' ').slice(0, 240)}`);
+    }
+  }
+  const passed = results.filter((r) => r.pass).length;
+  if (AS_JSON) console.log(JSON.stringify({ base: BASE, passed, total: results.length, results }, null, 2));
+  else console.log(`\n${passed}/${results.length} passed against ${BASE}`);
+  process.exit(passed === results.length ? 0 : 1);
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main();
+}

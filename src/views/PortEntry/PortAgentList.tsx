@@ -22,11 +22,16 @@ export interface PortAgentRow {
   distance_km?: number | null;
   in_port_area?: boolean;
   activity_label?: string | null;
+  lat?: number | null;
+  lon?: number | null;
+  geo_source?: 'source_position' | 'address_geocoded' | null;
+  geo_provider?: string | null;
+  geo_precision?: string | null;
 }
 
-type Lang = 'tr' | 'en';
+export type Lang = 'tr' | 'en';
 
-const T: Record<Lang, Record<string, string>> = {
+export const AGENT_COPY: Record<Lang, Record<string, string>> = {
   tr: {
     atPort: 'Limanda',
     countryWide: 'Ülke genelinde kayıtlı denizcilik şirketleri',
@@ -46,6 +51,9 @@ const T: Record<Lang, Record<string, string>> = {
     call: 'Ara',
     web: 'Web',
     mail: 'E-posta',
+    geoSource: 'Konum: kaynaktaki koordinat',
+    geoAddress: 'Konum: adresten eşlendi',
+    geoNone: 'Konum yok: adres sokak düzeyinde eşlenemedi',
   },
   en: {
     atPort: 'At the port',
@@ -66,10 +74,13 @@ const T: Record<Lang, Record<string, string>> = {
     call: 'Call',
     web: 'Web',
     mail: 'Email',
+    geoSource: 'Position: coordinates from the source',
+    geoAddress: 'Position: geocoded from the address',
+    geoNone: 'No position: address could not be matched to a street',
   },
 };
 
-function kind(a: PortAgentRow, c: Record<string, string>): { label: string; strong: boolean } {
+export function agentKind(a: PortAgentRow, c: Record<string, string>): { label: string; strong: boolean } {
   const src = a.registry_sources ?? [];
   if (src.some((s) => s.startsWith('OPENSTREETMAP'))) {
     if (a.activity_label === 'office=shipping_agent') return { label: c.shipAgent, strong: true };
@@ -83,7 +94,7 @@ function kind(a: PortAgentRow, c: Record<string, string>): { label: string; stro
 }
 
 function Card({ a, c, lang }: { a: PortAgentRow; c: Record<string, string>; lang: Lang }) {
-  const k = kind(a, c);
+  const k = agentKind(a, c);
   const meta = [
     a.founded_year ? `${c.founded} ${a.founded_year}` : null,
     a.lei_code ? `LEI ${a.lei_code}` : null,
@@ -107,6 +118,15 @@ function Card({ a, c, lang }: { a: PortAgentRow; c: Record<string, string>; lang
       <span style={{ fontSize: 11, color: k.strong ? '#9fe8c4' : '#8CA2B3' }}>{k.label}</span>
       {a.physical_address && <span style={{ fontSize: 11.5, color: '#8CA2B3' }}>{a.physical_address}</span>}
       {meta.length > 0 && <span style={{ fontSize: 11, color: '#5E7587' }}>{meta.join(' · ')}</span>}
+      {a.geo_source !== undefined && (
+        <span data-testid="port-agent-geo" style={{ fontSize: 10.5, color: '#5E7587' }}>
+          {a.geo_source === 'source_position'
+            ? c.geoSource
+            : a.geo_source === 'address_geocoded'
+              ? `${c.geoAddress} (${a.geo_provider ?? ''}${a.geo_precision ? `, ${a.geo_precision}` : ''})`
+              : c.geoNone}
+        </span>
+      )}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginTop: 1 }}>
         {a.ops_phone_24_7 && (
           <a href={`tel:${a.ops_phone_24_7.replace(/[^\d+]/g, '')}`} style={link}>{`${c.call} ${a.ops_phone_24_7}`}</a>
@@ -124,7 +144,7 @@ function Card({ a, c, lang }: { a: PortAgentRow; c: Record<string, string>; lang
 }
 
 export function PortAgentList({ agents, lang }: { agents: PortAgentRow[]; lang: Lang }) {
-  const c = T[lang];
+  const c = AGENT_COPY[lang];
   const [showAll, setShowAll] = useState(false);
   const atPort = agents.filter((a) => a.in_port_area !== false);
   const elsewhere = agents.filter((a) => a.in_port_area === false);

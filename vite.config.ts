@@ -6,6 +6,8 @@ import readline from 'node:readline';
 import { spawn } from 'node:child_process';
 import { handleInsuranceScoreRequest } from './src/domain/compliance/insurance-actuarial';
 import { resolveAndCacheVesselPhoto } from './src/server/imoPhotoHarvester';
+import { onRequestGet as portEntryRequirementsGet } from './functions/api/v1/port-entry/requirements';
+import type { PagesContext } from './functions/api/_shared';
 
 function parseUnlocodeCoordToken(tok: string, isLat: boolean): number | null {
   const minLen = isLat ? 5 : 6;
@@ -179,11 +181,47 @@ function caelusLocalBridgePlugin(): Plugin {
     return {};
   };
 
+  // Stands in for the Workers ASSETS binding: built assets first (preview), then public/ (dev).
+  const serveStaticAsset = async (input: Request | string): Promise<Response> => {
+    const pathname = decodeURIComponent(new URL(typeof input === 'string' ? input : input.url).pathname);
+    for (const base of [path.join(repoRoot, 'dist'), path.join(repoRoot, 'public')]) {
+      const file = path.resolve(base, '.' + pathname);
+      if (!file.startsWith(base + path.sep)) continue;
+      try {
+        const body = await fs.promises.readFile(file);
+        const type = file.endsWith('.json') ? 'application/json; charset=utf-8' : 'application/octet-stream';
+        return new Response(body, { status: 200, headers: { 'Content-Type': type } });
+      } catch {
+        // try the next base
+      }
+    }
+    return new Response('Not Found', { status: 404 });
+  };
+
   const attachMiddlewares = (middlewares: {
     use: (fn: (req: any, res: any, next: () => void) => void) => void;
   }) => {
     middlewares.use(async (req, res, next) => {
       const rawUrl = req.url || '';
+      // Port-entry dossier (#40) is a Cloudflare function the local daemon does not serve; without this the
+      // Fleet Studio port-entry panel gets a 404 from the /api/v1 proxy on `vite dev` and `vite preview`.
+      if (rawUrl.startsWith('/api/v1/port-entry/requirements') && req.method === 'GET') {
+        try {
+          const response = await portEntryRequirementsGet({
+            request: new Request(new URL(rawUrl, 'http://127.0.0.1')),
+            env: { ASSETS: { fetch: serveStaticAsset } } as unknown as PagesContext['env'],
+            params: {},
+          });
+          res.statusCode = response.status;
+          response.headers.forEach((value, key) => res.setHeader(key, value));
+          res.end(Buffer.from(await response.arrayBuffer()));
+        } catch (err) {
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify({ ok: false, message: err instanceof Error ? err.message : String(err) }));
+        }
+        return;
+      }
       if (
         !rawUrl.startsWith('/api/') ||
         rawUrl.startsWith('/api/v1') ||
