@@ -210,7 +210,7 @@ describe('generative engine with the photo check', () => {
     (async (_u: string, init?: RequestInit) =>
       init?.method === 'POST'
         ? new Response(JSON.stringify({ ok: true, job: 'fc-PHOTOCHECK01' }), { status: 202 })
-        : new Response(glb, { status: 200, headers: { 'content-type': 'model/gltf-binary' } })) as unknown as typeof fetch;
+        : new Response(new Uint8Array(glb), { status: 200, headers: { 'content-type': 'model/gltf-binary' } })) as unknown as typeof fetch;
 
   it('keeps a model that matches the photo, with the bow on the photo’s side', async () => {
     const { buildGenerativeShipGlbFromPhoto } = await import('../../src/naval/gen3d/generativeShipEngine');
