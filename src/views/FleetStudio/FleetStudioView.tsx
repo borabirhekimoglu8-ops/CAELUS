@@ -47,6 +47,7 @@ import { CompanyProfileBar } from './CompanyProfileBar';
 import { StageCard, StagePlan, type StageStatus } from './StageCard';
 import { VesselPassport } from './VesselPassport';
 import { FleetStudio3DRoom } from './FleetStudio3DRoom';
+import { useStudioFleetRoster } from './studioFleet';
 import { PortEntryPanel } from '../PortEntry/PortEntryPanel';
 import {
   type ImoHarvestAndForgeResponse,
@@ -232,6 +233,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   const [openStage, setOpenStage] = useState<number>(1);
   const toggleStage = (n: number) => setOpenStage((cur) => (cur === n ? 0 : n));
   const vault = useFleetVaultStore();
+  const fleetRoster = useStudioFleetRoster(vault.vessels, vault.activeCompanyId);
   const activeCompany =
     vault.companies.find((c) => c.companyId === vault.activeCompanyId) ??
     vault.companies[0] ??
@@ -1792,6 +1794,12 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
           void handleExportOpenUsd();
         }}
         onExportUsda={handleExportUsda}
+        fleetShips={fleetRoster}
+        vaultRecords={vault.vessels}
+        onOpenFleetShip={(ship) => {
+          const rec = vault.vessels.find((v) => v.imo === ship.imo);
+          if (rec) handleLoadSealedVessel(rec);
+        }}
         onOpenOnGlobe={
           onOpenOnGlobe && cleanImo && (forgedOutcome || vault.vessels.some((v) => v.imo === cleanImo))
             ? () => {

@@ -1,0 +1,233 @@
+/**
+ * Fleet Studio stage: the company logo as the scene's backdrop and a dark reflective sea disc that
+ * fades into it, in the manner of a product launch stage (black field, one light, the object).
+ *
+ * The backdrop is a screen-space background texture, so the logo always sits behind the ship whatever
+ * the camera does, and the sea reflects it. It is rebuilt at the canvas' aspect ratio, so the logo is
+ * never stretched.
+ */
+import * as THREE from 'three';
+import { Water } from 'three/examples/jsm/objects/Water.js';
+import { createSeaNormalTexture } from './studioHarbourScene';
+
+export const STAGE_VOID_HEX = '#03060A';
+/** Centre of the mark on the backdrop: right of centre and high, clear of the headline at the left. */
+const LOGO_CX = 0.62;
+const LOGO_CY = 0.44;
+
+export interface LogoBackdropOptions {
+  logoDataUrl: string | null;
+  /** Company name; drawn as large outlined type when there is no logo image. */
+  label: string;
+  brandColorHex: string;
+  width: number;
+  height: number;
+}
+
+function loadImage(src: string): Promise<HTMLImageElement | null> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+const safeHex = (hex: string) => (/^#[0-9a-fA-F]{6}$/.test(hex) ? hex : '#38BDF8');
+
+/**
+ * The logo as a light silhouette: an opaque backdrop colour in the image (white or coloured box
+ * around the mark) is keyed out by sampling the corners, and the mark keeps its own shape and alpha.
+ */
+export function logoSilhouette(img: CanvasImageSource & { width: number; height: number }, maxW: number, maxH: number): HTMLCanvasElement {
+  const scale = Math.min(maxW / img.width, maxH / img.height);
+  const w = Math.max(1, Math.round(img.width * scale));
+  const h = Math.max(1, Math.round(img.height * scale));
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  if (!g) return c;
+  g.drawImage(img, 0, 0, w, h);
+  const data = g.getImageData(0, 0, w, h);
+  const px = data.data;
+  const corner = (x: number, y: number) => {
+    const i = (y * w + x) * 4;
+    return [px[i], px[i + 1], px[i + 2], px[i + 3]];
+  };
+  const corners = [corner(0, 0), corner(w - 1, 0), corner(0, h - 1), corner(w - 1, h - 1)];
+  const opaqueBg = corners.every((k) => k[3] > 240);
+  const bg = corners.reduce((acc, k) => [acc[0] + k[0] / 4, acc[1] + k[1] / 4, acc[2] + k[2] / 4], [0, 0, 0]);
+  for (let i = 0; i < px.length; i += 4) {
+    let a = px[i + 3] / 255;
+    if (opaqueBg) {
+      const d = Math.hypot(px[i] - bg[0], px[i + 1] - bg[1], px[i + 2] - bg[2]) / 441;
+      a *= Math.min(1, Math.max(0, (d - 0.08) / 0.22));
+    }
+    px[i] = 236;
+    px[i + 1] = 241;
+    px[i + 2] = 247;
+    px[i + 3] = Math.round(a * 255);
+  }
+  g.putImageData(data, 0, 0);
+  return c;
+}
+
+/** Paints the backdrop: void field, hairline grid, brand glow, and the logo (or name) large and quiet. */
+export async function paintLogoBackdrop(canvas: HTMLCanvasElement, opts: LogoBackdropOptions): Promise<void> {
+  const W = canvas.width;
+  const H = canvas.height;
+  const g = canvas.getContext('2d');
+  if (!g) return;
+  const brand = safeHex(opts.brandColorHex);
+
+  const base = g.createRadialGradient(W * 0.5, H * 0.4, 0, W * 0.5, H * 0.4, Math.max(W, H) * 0.75);
+  base.addColorStop(0, '#0B121B');
+  base.addColorStop(0.55, '#060A10');
+  base.addColorStop(1, '#020305');
+  g.fillStyle = base;
+  g.fillRect(0, 0, W, H);
+
+  // Hairline survey grid, fading out towards the floor.
+  const step = Math.max(32, Math.round(Math.min(W, H) / 18));
+  g.lineWidth = 1;
+  for (let x = (W / 2) % step; x < W; x += step) {
+    g.strokeStyle = 'rgba(148, 163, 184, 0.045)';
+    g.beginPath();
+    g.moveTo(x + 0.5, 0);
+    g.lineTo(x + 0.5, H * 0.72);
+    g.stroke();
+  }
+  for (let y = step; y < H * 0.72; y += step) {
+    g.strokeStyle = `rgba(148, 163, 184, ${0.05 * (1 - y / (H * 0.72))})`;
+    g.beginPath();
+    g.moveTo(0, y + 0.5);
+    g.lineTo(W, y + 0.5);
+    g.stroke();
+  }
+
+  // Brand light behind the mark.
+  const glow = g.createRadialGradient(W * LOGO_CX, H * LOGO_CY, 0, W * LOGO_CX, H * LOGO_CY, Math.min(W, H) * 0.62);
+  const c = new THREE.Color(brand);
+  const rgb = `${Math.round(c.r * 255)}, ${Math.round(c.g * 255)}, ${Math.round(c.b * 255)}`;
+  glow.addColorStop(0, `rgba(${rgb}, 0.20)`);
+  glow.addColorStop(1, `rgba(${rgb}, 0)`);
+  g.fillStyle = glow;
+  g.fillRect(0, 0, W, H);
+
+  const img = opts.logoDataUrl ? await loadImage(opts.logoDataUrl) : null;
+  if (img && img.width > 0) {
+    const mark = logoSilhouette(img, W * 0.66, H * 0.56);
+    g.save();
+    g.globalAlpha = 0.36;
+    g.drawImage(mark, W * LOGO_CX - mark.width / 2, H * LOGO_CY - mark.height / 2);
+    g.restore();
+  } else if (opts.label.trim()) {
+    const text = opts.label.trim().toUpperCase();
+    let size = Math.round(H * 0.24);
+    g.font = `700 ${size}px "Inter Variable", "IBM Plex Sans", system-ui, sans-serif`;
+    const track = size * 0.08;
+    const measure = () => g.measureText(text).width + track * (text.length - 1);
+    while (measure() > W * 0.62 && size > 24) {
+      size -= 4;
+      g.font = `700 ${size}px "Inter Variable", "IBM Plex Sans", system-ui, sans-serif`;
+    }
+    const total = g.measureText(text).width + size * 0.08 * (text.length - 1);
+    let x = W * LOGO_CX - total / 2;
+    g.textBaseline = 'middle';
+    g.lineWidth = Math.max(1, size / 70);
+    g.strokeStyle = 'rgba(236, 241, 247, 0.26)';
+    g.fillStyle = 'rgba(236, 241, 247, 0.06)';
+    for (const ch of text) {
+      g.fillText(ch, x, H * LOGO_CY);
+      g.strokeText(ch, x, H * LOGO_CY);
+      x += g.measureText(ch).width + size * 0.08;
+    }
+  }
+
+  // Vignette to the void at the edges.
+  const vig = g.createLinearGradient(0, 0, 0, H);
+  vig.addColorStop(0, 'rgba(2, 3, 5, 0.55)');
+  vig.addColorStop(0.22, 'rgba(2, 3, 5, 0)');
+  vig.addColorStop(0.78, 'rgba(2, 3, 5, 0)');
+  vig.addColorStop(1, 'rgba(2, 3, 5, 0.7)');
+  g.fillStyle = vig;
+  g.fillRect(0, 0, W, H);
+}
+
+export async function createLogoBackdropTexture(opts: LogoBackdropOptions): Promise<THREE.CanvasTexture | null> {
+  if (typeof document === 'undefined') return null;
+  const aspect = Math.max(0.3, opts.width / Math.max(1, opts.height));
+  const W = Math.min(2048, Math.max(512, Math.round(opts.width)));
+  const H = Math.max(256, Math.round(W / aspect));
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  await paintLogoBackdrop(canvas, opts);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Reflective sea on a disc around the ship; it mirrors the backdrop and the ship. */
+export function createStageSea(radius: number, sunDirection: THREE.Vector3): Water {
+  const geo = new THREE.CircleGeometry(radius, 96);
+  const water = new Water(geo, {
+    textureWidth: 512,
+    textureHeight: 512,
+    waterNormals: createSeaNormalTexture(),
+    sunDirection: sunDirection.clone().normalize(),
+    sunColor: 0xdbeafe,
+    waterColor: 0x02080d,
+    distortionScale: 1.2,
+    alpha: 0.92,
+    fog: false,
+  });
+  const mat = water.material as THREE.ShaderMaterial;
+  mat.transparent = true;
+  mat.depthWrite = false;
+  mat.uniforms.size.value = 3.2;
+  water.rotation.x = -Math.PI / 2;
+  water.renderOrder = 1;
+  water.name = 'STUDIO_STAGE_SEA';
+  return water;
+}
+
+/** Ring over the edge of the sea disc that fades it into the void, so the disc has no hard rim. */
+export function createStageSeaFade(innerRadius: number, outerRadius: number): THREE.Mesh {
+  const geo = new THREE.RingGeometry(innerRadius, outerRadius, 96, 1);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      inner: { value: innerRadius },
+      outer: { value: outerRadius },
+      voidColor: { value: new THREE.Color(STAGE_VOID_HEX) },
+    },
+    vertexShader: `
+      varying vec2 vXY;
+      void main() {
+        vXY = position.xy;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      uniform float inner;
+      uniform float outer;
+      uniform vec3 voidColor;
+      varying vec2 vXY;
+      void main() {
+        float r = length(vXY);
+        float a = smoothstep(inner, outer, r);
+        gl_FragColor = vec4(voidColor, a);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const ring = new THREE.Mesh(geo, mat);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.02;
+  ring.renderOrder = 2;
+  ring.name = 'STUDIO_STAGE_SEA_FADE';
+  return ring;
+}

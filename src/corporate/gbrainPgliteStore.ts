@@ -330,6 +330,16 @@ export async function persistDeckLogbookRecord(input: {
   }
 }
 
+/** Deck logbook rows recorded for one ship (newest first), for the Fleet Studio ship log panel. */
+export async function listDeckLogbookRecordsForImo(imo: string): Promise<DeckLogbookPersistedRecord[]> {
+  await ensureHydrated();
+  const key = String(imo).trim();
+  if (!key) return [];
+  return memoryState.deckLogs
+    .filter((r) => String(r.vessel_imo).trim() === key)
+    .sort((a, b) => (a.recorded_at < b.recorded_at ? 1 : a.recorded_at > b.recorded_at ? -1 : b.seq_no - a.seq_no));
+}
+
 export async function persistMeetingActionItem(input: {
   id: string;
   sourceChannel: string;
