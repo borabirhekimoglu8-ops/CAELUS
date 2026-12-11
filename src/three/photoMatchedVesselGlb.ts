@@ -5,25 +5,29 @@
  *    edge harvester `POST /api/v1/fleet/imo/:imo/harvest-and-forge`, whose Vessel Photo Agent returns
  *    only photos tied to this exact ship (Wikidata P18, Commons `IMO <imo>` category, IMO/MMSI in the
  *    file text) and screened for an exterior hull. Photos without identity evidence are never used.
- * 2. Model: the in-app digital twin engine (src/naval/twin) measures THAT photo in the browser (deck
- *    line, paint bands, superstructure tiers, funnel, masts, windows, lifeboats) and builds a
- *    multi-part ship at the official LOA/beam/draft, with a radar scanner node the map can turn.
+ * 2. Model: the depth twin (src/naval/depth, same default as Fleet Studio) reads THAT photo's depth in
+ *    the browser and builds a solid ship at the official LOA/beam/draft wearing the photo; the agent's
+ *    other verified photos of the ship skin the side the first photo does not show (when their outline
+ *    agrees). Without the AI models it falls back to the measured digital twin (src/naval/twin).
  * 3. The model (bow +X, waterline y = 0) is sealed into the IMO vault (OPFS + IndexedDB) so every later
  *    load of this IMO is instant and offline.
  *
  * Without a verified photo it returns null and the caller keeps the hull-class model.
  */
 import { saveImoVesselGlbToVault } from './glbVault';
-import { buildDigitalTwinGlbFromPhoto } from '../naval/twin/digitalTwinEngine';
+import { agentPhotoCredit, isIdentityVerifiedPhoto } from '../data/vesselPhotoAgentClient';
+import { buildDepthTwinGlbFromPhoto, type ExtraShipPhoto } from '../naval/depth/depthTwinEngine';
 import type { VesselDimensions } from '../naval/inapp3d/photoTo3dEngine';
 
-/** Any in-app photo → GLB engine (digital twin by default; the photo-textured engine fits too). */
+/** Any in-app photo → GLB engine (depth twin by default; the digital twin and photo engines fit too). */
 export type PhotoModelBuilder = (params: {
   photo: Blob;
   dims: VesselDimensions;
   vesselName: string;
   imo: string;
   vesselType?: string | null;
+  /** Other verified photos of the same ship. */
+  extraPhotos?: ExtraShipPhoto[] | Promise<ExtraShipPhoto[]>;
 }) => Promise<{ ok: true; glbBytes: Uint8Array; engine: string } | { ok: false; reason: string }>;
 
 export interface PhotoMatchedGlbRequest {
@@ -37,7 +41,7 @@ export interface PhotoMatchedGlbRequest {
   vesselType?: string | null;
   /** Injected in tests; defaults to global fetch. */
   fetchImpl?: typeof fetch;
-  /** Injected in tests; defaults to the in-app digital twin engine. */
+  /** Injected in tests; defaults to the in-app depth twin engine. */
   buildFromPhoto?: PhotoModelBuilder;
 }
 
@@ -70,27 +74,23 @@ function cleanImoDigits(imo: string): string {
 
 interface ResolvedShipPhotos {
   primary: string;
+  /** Further identity-verified photos of the same ship, with credits. */
+  others: Array<{ url: string; credit: string }>;
 }
 
 interface HarvestPhotoEntry {
   proxiedUrl?: string;
   directUrl?: string;
   evidence?: string[];
+  artist?: string | null;
+  licenseHint?: string | null;
+  sourceRegistry?: string;
 }
 
-/** Evidence codes that tie a photo to THIS vessel (see functions/api/v1/fleet/_vessel_photo_agent.ts). */
-const IDENTITY_EVIDENCE = new Set([
-  'wikidata_p18',
-  'commons_imo_category',
-  'commons_ship_category',
-  'text_imo',
-  'text_mmsi',
-  'official_api_imo',
-]);
+/** Further photos read per model (each costs a mask and a depth run in the browser). */
+const MAX_OTHER_PHOTOS = 2;
 
-export function isIdentityVerifiedPhoto(p: HarvestPhotoEntry | null | undefined): boolean {
-  return Boolean(p?.proxiedUrl && Array.isArray(p.evidence) && p.evidence.some((e) => IDENTITY_EVIDENCE.has(e)));
-}
+export { isIdentityVerifiedPhoto };
 
 async function resolveShipPhotos(
   imo: string,
@@ -101,7 +101,7 @@ async function resolveShipPhotos(
   const own =
     ownPhotoUrl && /^\/assets\/ships\/IMO_\d{7}\.(webp|jpe?g|png)$/i.test(ownPhotoUrl) ? ownPhotoUrl : null;
   // The ship's own vaulted photo (harvested by IMO) needs no lookup.
-  if (own) return { primary: own };
+  if (own) return { primary: own, others: [] };
   let verified: HarvestPhotoEntry[] = [];
   try {
     const resp = await fetchImpl(`/api/v1/fleet/imo/${imo}/harvest-and-forge`, {
@@ -122,7 +122,8 @@ async function resolveShipPhotos(
     verified = [];
   }
   const primary = verified[0]?.proxiedUrl || null;
-  return primary ? { primary } : null;
+  const others = verified.slice(1, 1 + MAX_OTHER_PHOTOS).map((v) => ({ url: v.proxiedUrl!, credit: agentPhotoCredit(v) }));
+  return primary ? { primary, others } : null;
 }
 
 async function forgeOnce(req: PhotoMatchedGlbRequest, imo: string): Promise<PhotoMatchedGlbResult | null> {
@@ -148,8 +149,22 @@ async function forgeOnce(req: PhotoMatchedGlbRequest, imo: string): Promise<Phot
     Number.isFinite(req.beamMeters) && (req.beamMeters as number) > 1 ? (req.beamMeters as number) : loa / 6.5;
   const draft =
     Number.isFinite(req.draftMeters) && (req.draftMeters as number) > 0.3 ? (req.draftMeters as number) : 2.05;
-  const build: PhotoModelBuilder = req.buildFromPhoto ?? buildDigitalTwinGlbFromPhoto;
+  const build: PhotoModelBuilder = req.buildFromPhoto ?? buildDepthTwinGlbFromPhoto;
+  const extraPhotos = (async () => {
+    const out: ExtraShipPhoto[] = [];
+    for (const o of photos.others) {
+      try {
+        const r = await fetchImpl(o.url);
+        const ct = (r.headers?.get?.('content-type') || '').toLowerCase();
+        if (r.ok && ct.startsWith('image/')) out.push({ blob: await r.blob(), credit: o.credit });
+      } catch {
+        // an unreachable photo only means that side stays mirrored
+      }
+    }
+    return out;
+  })();
   const res = await build({
+    extraPhotos,
     photo,
     dims: { loaMeters: loa, beamMeters: beam, draftMeters: draft },
     vesselName,
