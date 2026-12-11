@@ -118,7 +118,13 @@ export function buildTwinGeometry(m: TwinMeasurements): BuiltTwin {
   const otherMeasured = Boolean(m.sides.far);
 
   // ------------------------------------------------------------------ hull form
-  const hasBulb = L >= 70;
+  const cat = m.catamaran;
+  const hasBulb = L >= 70 && !cat;
+  // Catamaran: two demi-hulls under a wet-deck. Wet-deck clearance and demi-hull breadth are naval
+  // rules of thumb for high-speed craft (clearance ≈ 4.5 % of length, each demi-hull ≈ 18 % of beam).
+  const wetDeck = cat ? Math.max(1.2, Math.min(D - 0.4, Math.max(1.8, 0.045 * L))) : -Infinity;
+  const demiW = 0.18 * B;
+  const demiZ = B / 2 - demiW / 2;
   const stemAt = (h: number): number => {
     const s0 = m.profileHeights.length ? interp(m.profileHeights, m.stemX, Math.max(0, h)) : L / 2;
     if (h >= 0) return s0;
@@ -147,8 +153,23 @@ export function buildTwinGeometry(m: TwinMeasurements): BuiltTwin {
     }
     return (B / 2) * frac;
   };
+  /** Half-breadth of one demi-hull about its own centreline: slender, fine-ended, round bilge. */
+  const demiHalf = (s: number, h: number): number => {
+    const sc = Math.min(1, Math.max(0, s));
+    // fine, knife-like entry over the forward 15 %; square transom aft
+    const wp = Math.pow(waterplaneFraction(sc), 1.6) * Math.pow(Math.min(1, (1 - sc) / 0.15), 0.7);
+    let frac: number;
+    if (h >= 0) frac = wp;
+    else {
+      const t = Math.min(1, -h / T);
+      frac = wp * Math.sqrt(Math.max(0, 1 - t * t * 0.85));
+    }
+    return Math.max(0.05, (demiW / 2) * frac);
+  };
   const sOf = (x: number, h: number) => (x - sternAt(h)) / Math.max(1e-6, stemAt(h) - sternAt(h));
-  const hullHalfAt = (x: number, h: number) => halfBreadth(sOf(x, h), h);
+  /** Outer half-breadth of the shell at (x, h): the outboard face of a demi-hull below the wet-deck. */
+  const hullHalfAt = (x: number, h: number) =>
+    cat && h < wetDeck ? demiZ + demiHalf(sOf(x, Math.max(h, wetDeck)), h) : halfBreadth(sOf(x, h), h);
 
   // rings: underwater levels, then above-water levels with sharp paint-band boundaries
   const bands = m.hullBands;
@@ -165,7 +186,15 @@ export function buildTwinGeometry(m: TwinMeasurements): BuiltTwin {
       detail: `photo taken at an angle: heights scaled ×${hc.factor.toFixed(2)} so the ${hc.decks} window decks stand ${hc.standardPitchM.toFixed(1)} m apart (measured ${hc.measuredPitchM.toFixed(1)} m)`,
     });
   }
-  provenance.push({ part: 'hull', source: 'naval-rule', detail: `underwater body (forefoot${hasBulb ? ', bulbous bow' : ''}, stern cut-up, bilge)${reddish ? '' : ', antifouling colour'}` });
+  if (cat) {
+    provenance.push({
+      part: 'hull',
+      source: 'naval-rule',
+      detail: `catamaran: two demi-hulls ${demiW.toFixed(1)} m wide under a wet-deck ${wetDeck.toFixed(1)} m above the waterline${reddish ? '' : ', antifouling colour'}`,
+    });
+  } else {
+    provenance.push({ part: 'hull', source: 'naval-rule', detail: `underwater body (forefoot${hasBulb ? ', bulbous bow' : ''}, stern cut-up, bilge)${reddish ? '' : ', antifouling colour'}` });
+  }
   const rings: { h: number; c: Rgb }[] = [];
   for (let i = 8; i >= 1; i--) rings.push({ h: (-T * i) / 8, c: antifouling });
   rings.push({ h: 0, c: antifouling });
@@ -177,6 +206,18 @@ export function buildTwinGeometry(m: TwinMeasurements): BuiltTwin {
     for (let k = 0; k <= n; k++) rings.push({ h: y0 + ((y1 - y0) * k) / n, c: band.color });
   }
   if (rings[rings.length - 1].h < D - 1e-3) rings.push({ h: D, c: bands[bands.length - 1]?.color ?? [200, 200, 200] });
+  const colorAtH = (h: number): Rgb => {
+    let c = rings[0].c;
+    for (const r of rings) if (r.h <= h + 1e-6) c = r.c;
+    return c;
+  };
+  // Catamaran: the full-breadth hull starts at the wet-deck; the demi-hulls carry the rings below it.
+  const demiRings = cat ? [...rings.filter((r) => r.h < wetDeck - 1e-3), { h: wetDeck, c: colorAtH(wetDeck) }] : [];
+  if (cat) {
+    const upper = [{ h: wetDeck, c: colorAtH(wetDeck) }, ...rings.filter((r) => r.h > wetDeck + 1e-3)];
+    rings.length = 0;
+    rings.push(...upper);
+  }
 
   const NS = 150;
   const sj = Array.from({ length: NS }, (_, j) => (1 - Math.cos((Math.PI * j) / (NS - 1))) / 2);
@@ -219,7 +260,8 @@ export function buildTwinGeometry(m: TwinMeasurements): BuiltTwin {
     }
     for (let j = 0; j + 1 < NS; j++) hull.quad(a[j], a[j + 1], b[j + 1], b[j], ny < 0);
   };
-  strip(-T, antifouling, -1);
+  if (cat) strip(wetDeck, colorAtH(wetDeck), -1); // wet-deck underside
+  else strip(-T, antifouling, -1);
   strip(D, m.deckColor, 1);
   for (const [j, nx] of [[0, -1], [NS - 1, 1]] as const) {
     for (let k = 0; k + 1 < rings.length; k++) {
@@ -231,6 +273,68 @@ export function buildTwinGeometry(m: TwinMeasurements): BuiltTwin {
       const c = hull.vert(p1[0], p1[1], -p1[2], nx, 0, 0, cl);
       const d = hull.vert(p1[0], p1[1], p1[2], nx, 0, 0, cl);
       hull.quad(a, b, c, d, nx < 0);
+    }
+  }
+  if (cat) {
+    // two demi-hulls, each lofted about its own centreline z = ±demiZ
+    // Demi-hull ends follow the hull ends at the wet-deck: in an angled photo the far demi-hull's bow
+    // shows well ahead of the near one, which is perspective, not the ship. A wave-piercing bow leans
+    // forward to the waterline (rule: 1.5 % of length) and cuts back below it; the transoms are upright.
+    const stemTop = stemAt(wetDeck), sternTop = sternAt(wetDeck);
+    const demiStem = (h: number) => {
+      if (h >= 0) return stemTop + 0.015 * L * (1 - h / wetDeck);
+      const t = Math.min(1, -h / T);
+      return stemTop + 0.015 * L - 0.03 * L * t * t;
+    };
+    const demiStern = (h: number) => (h >= 0 ? sternTop : sternTop + 0.02 * L * Math.pow(Math.min(1, -h / T), 1.6));
+    const posDemi = (s: number, h: number): [number, number, number] => {
+      const x = demiStern(h) + s * (demiStem(h) - demiStern(h));
+      return [x, h, demiHalf(s, h)];
+    };
+    for (const zc of [demiZ, -demiZ]) {
+      for (const side of [1, -1] as const) {
+        const ids: number[][] = [];
+        for (const ring of demiRings) {
+          const row: number[] = [];
+          const cl = lin(ring.c);
+          for (let j = 0; j < NS; j++) {
+            const sv = sj[j];
+            const p = posDemi(sv, ring.h);
+            const pa = posDemi(Math.max(0, sv - 0.004), ring.h), pb = posDemi(Math.min(1, sv + 0.004), ring.h);
+            const ha = posDemi(sv, ring.h - 0.05), hb = posDemi(sv, ring.h + 0.05);
+            const t1 = [pb[0] - pa[0], pb[1] - pa[1], pb[2] - pa[2]];
+            const t2 = [hb[0] - ha[0], hb[1] - ha[1], hb[2] - ha[2]];
+            const n = [t1[1] * t2[2] - t1[2] * t2[1], t1[2] * t2[0] - t1[0] * t2[2], t1[0] * t2[1] - t1[1] * t2[0]];
+            row.push(hull.vert(p[0], p[1], zc + side * p[2], n[0], n[1], side * n[2], cl));
+          }
+          ids.push(row);
+        }
+        for (let k = 0; k + 1 < ids.length; k++) {
+          if (Math.abs(demiRings[k + 1].h - demiRings[k].h) < 1e-6) continue;
+          for (let j = 0; j + 1 < NS; j++) hull.quad(ids[k][j], ids[k][j + 1], ids[k + 1][j + 1], ids[k + 1][j], side < 0);
+        }
+      }
+      // keel and end closures of this demi-hull
+      const ka: number[] = [], kb: number[] = [];
+      const kc = lin(antifouling);
+      for (let j = 0; j < NS; j++) {
+        const p = posDemi(sj[j], -T);
+        ka.push(hull.vert(p[0], -T, zc + p[2], 0, -1, 0, kc));
+        kb.push(hull.vert(p[0], -T, zc - p[2], 0, -1, 0, kc));
+      }
+      for (let j = 0; j + 1 < NS; j++) hull.quad(ka[j], ka[j + 1], kb[j + 1], kb[j], true);
+      for (const [j, nx] of [[0, -1], [NS - 1, 1]] as const) {
+        for (let k = 0; k + 1 < demiRings.length; k++) {
+          if (Math.abs(demiRings[k + 1].h - demiRings[k].h) < 1e-6) continue;
+          const cl = lin(demiRings[k].c);
+          const p0 = posDemi(sj[j], demiRings[k].h), p1 = posDemi(sj[j], demiRings[k + 1].h);
+          const a = hull.vert(p0[0], p0[1], zc + p0[2], nx, 0, 0, cl);
+          const b = hull.vert(p0[0], p0[1], zc - p0[2], nx, 0, 0, cl);
+          const c = hull.vert(p1[0], p1[1], zc - p1[2], nx, 0, 0, cl);
+          const d = hull.vert(p1[0], p1[1], zc + p1[2], nx, 0, 0, cl);
+          hull.quad(a, b, c, d, nx < 0);
+        }
+      }
     }
   }
 
@@ -402,6 +506,8 @@ export function buildTwinGeometry(m: TwinMeasurements): BuiltTwin {
   for (const side of [1, -1] as const) {
     const meas = side > 0 ? m.sides.near : (m.sides.far ?? m.sides.near);
     for (const w of meas.windows) {
+      // under a catamaran's wet-deck the dark patch is the sea seen through the tunnel, not glass
+      if (cat && w.y0 < wetDeck + 0.3) continue;
       const za = surfaceHalfAt(w.x0, (w.y0 + w.y1) / 2);
       const zb = surfaceHalfAt(w.x1, (w.y0 + w.y1) / 2);
       if (za === null || zb === null) continue;

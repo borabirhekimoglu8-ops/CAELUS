@@ -4,6 +4,7 @@ import { WebIO } from '@gltf-transform/core';
 import type { RawRgbaImage } from '../../src/naval/silhouetteExtractor';
 import { measureVesselFromPhoto, STANDARD_DECK_PITCH_M, windowDeckPitch } from '../../src/naval/twin/twinMeasure';
 import { buildDigitalTwinGlbFromMask, DIGITAL_TWIN_ENGINE } from '../../src/naval/twin/digitalTwinEngine';
+import { isCatamaranType } from '../../src/naval/inapp3d/profileReconstruction';
 
 type Rgb = [number, number, number];
 const SKY: Rgb = [150, 190, 230];
@@ -44,6 +45,44 @@ function drawShip(mirror = false, windowRows: number[] = [200, 222]): { image: R
       const col = c ?? (y < WL ? SKY : SEA);
       rgba[o] = col[0]; rgba[o + 1] = col[1]; rgba[o + 2] = col[2]; rgba[o + 3] = 255;
       mask[y * W + xx] = c ? 1 : 0;
+    }
+  }
+  return { image: { width: W, height: H, rgba }, mask };
+}
+
+/**
+ * An angled "photo" of an 86 m wave-piercing catamaran, bow LEFT: white hull with a blue boot-top,
+ * a forward wheelhouse with a dark window band, dark-blue livery lettering on the hull side, and
+ * under the bow the tunnel: the far demi-hull's bow at the waterline, the sea above it, then the
+ * deck bow. 600 px long.
+ */
+function drawCatamaran(): { image: RawRgbaImage; mask: Float32Array } {
+  const W = 800, H = 400, WL = 300;
+  const rgba = new Uint8ClampedArray(W * H * 4);
+  const mask = new Float32Array(W * H);
+  const NAVY: Rgb = [20, 40, 150];
+  const pick = (x: number, y: number): Rgb | null => {
+    if (y >= WL) return null;
+    // far demi-hull bow: a low wedge reaching to x = 100 at the waterline
+    if (y >= 285 && x >= 100 + (WL - y) * 2 && x < 200) return y >= 294 ? NAVY : WHITE;
+    // near hull: bow face raked from (200, 300) up to (130, 240); the tunnel recess is the sky
+    // between the far demi-hull and this face
+    const bowX = 200 - ((WL - y) / 60) * 70;
+    if (y >= 240 && x >= bowX && x <= 700) {
+      if (y >= 292) return NAVY;
+      if (y >= 262 && y < 272 && x >= 400 && x <= 520 && (x - 400) % 16 < 10) return NAVY; // lettering
+      return WHITE;
+    }
+    if (y >= 222 && y < 240 && x >= 180 && x <= 560) return y < 230 && x <= 320 ? WINDOW : WHITE; // wheelhouse fwd
+    return null;
+  };
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const c = pick(x, y);
+      const o = (y * W + x) * 4;
+      const col = c ?? (y < WL ? SKY : SEA);
+      rgba[o] = col[0]; rgba[o + 1] = col[1]; rgba[o + 2] = col[2]; rgba[o + 3] = 255;
+      mask[y * W + x] = c ? 1 : 0;
     }
   }
   return { image: { width: W, height: H, rgba }, mask };
@@ -187,6 +226,52 @@ describe('digital twin engine', () => {
     expect(windowDeckPitch([...deck(10), ...deck(13), ...deck(17.5)])).toBeNull();
     expect(windowDeckPitch([...deck(10), ...deck(14)])).toBeNull();
     expect(windowDeckPitch([...deck(10, 2), ...deck(14, 2), ...deck(18, 2)])).toBeNull();
+  });
+
+  it('recognises catamarans and high-speed craft from the ship type', () => {
+    for (const t of ['catamaran_hsc', 'HSC_CATAMARAN', 'High-speed craft', 'wave-piercing catamaran', 'ROPAX_FERRY / HSC']) {
+      expect(isCatamaranType(t), t).toBe(true);
+    }
+    for (const t of ['passenger ship', 'ROPAX_FERRY', 'container ship', '', null]) expect(isCatamaranType(t), String(t)).toBe(false);
+  });
+
+  it('finds a catamaran bow by its tunnel and builds two demi-hulls under a wet-deck', async () => {
+    const cat = drawCatamaran();
+    const dims = { loaMeters: 86, beamMeters: 26, draftMeters: 3.6 };
+    const m = measureVesselFromPhoto({ ...cat, ...dims, vesselType: 'catamaran_hsc' });
+    expect(m.catamaran).toBe(true);
+    expect(m.bowSide).toBe('left');
+    // the navy lettering on the hull side is paint, not glass
+    for (const w of m.sides.near.windows) expect(w.y0).toBeGreaterThan(m.deckHeight - 0.5);
+
+    const out = buildDigitalTwinGlbFromMask({ ...cat, dims, vesselName: 'CAT', imo: '1234567', segmentation: 'u2netp', vesselType: 'catamaran_hsc' });
+    const hullDetail = out.twin.provenance.filter((p) => p.part === 'hull' && p.source === 'naval-rule').map((p) => p.detail).join(' ');
+    expect(hullDetail).toMatch(/catamaran: two demi-hulls/);
+    const wet = Number(/wet-deck ([\d.]+) m/.exec(hullDetail)![1]);
+    expect(wet).toBeCloseTo(0.045 * 86, 1);
+
+    const doc = await new WebIO().readBinary(out.glbBytes);
+    const hullNode = doc.getRoot().listNodes().find((n) => n.getName() === 'TWIN_HULL')!;
+    const pos = hullNode.getMesh()!.listPrimitives()[0].getAttribute('POSITION')!.getArray()!;
+    // amidships below the wet-deck there is open water between the demi-hulls; above it, one hull
+    let centreBelow = 0, below = 0, maxZ = 0, minY = Infinity;
+    for (let i = 0; i < pos.length; i += 3) {
+      const [x, y, z] = [pos[i], pos[i + 1], pos[i + 2]];
+      maxZ = Math.max(maxZ, Math.abs(z));
+      minY = Math.min(minY, y);
+      if (Math.abs(x) < 20 && y < wet - 0.2) {
+        below++;
+        if (Math.abs(z) < 26 / 2 - 0.18 * 26 - 0.05) centreBelow++;
+      }
+    }
+    expect(below).toBeGreaterThan(100);
+    expect(centreBelow).toBe(0);
+    expect(maxZ).toBeLessThanOrEqual(13.0001);
+    expect(minY).toBeCloseTo(-3.6, 1);
+
+    // the same photo read as a monohull keeps one hull
+    const mono = measureVesselFromPhoto({ ...cat, ...dims, vesselType: 'ROPAX_FERRY' });
+    expect(mono.catamaran).toBe(false);
   });
 
   it('labels every part with where it came from', () => {
