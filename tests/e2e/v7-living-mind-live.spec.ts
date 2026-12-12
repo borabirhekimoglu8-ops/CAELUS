@@ -29,7 +29,8 @@ test.describe('CAELUS Core v7 — Live Daemon Living Mind E2E (BLIND-01..06)', (
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(BASE_URL, { waitUntil: 'networkidle' });
 
-    // 0. Home v7 Living Mind Strip navigates directly to CAELUS Core v7 Observatory
+    // 0. Home v7 Living Mind Strip navigates directly to CAELUS Core v7 Observatory (inside the home disclosure)
+    await page.getByTestId('home-more-toggle').click();
     const homeStrip = page.getByTestId('v7-home-living-mind-strip');
     await expect(homeStrip).toBeVisible({ timeout: 10000 });
     await page.getByTestId('v7-home-open-living-mind-btn').click();
@@ -46,7 +47,7 @@ test.describe('CAELUS Core v7 — Live Daemon Living Mind E2E (BLIND-01..06)', (
     // 1. BLIND-01: Live Zero-Prompt Anomaly & Spoofing Perception
     await page.getByTestId('v7-run-perceive-probe-btn').click();
     await expect(page.getByTestId('v7-zero-prompt-badge')).toBeVisible({ timeout: 15000 });
-    await expect(page.getByTestId('v7-sanction-hit-badge')).toContainText('OPENSANCTIONS MATCH');
+    await expect(page.getByTestId('v7-sanction-hit-badge')).toContainText('OPENSANCTIONS MATCH', { timeout: 15000 });
     await expect(page.getByTestId('v7-bayesian-hypotheses-box')).toContainText('1.000000');
 
     // Verify zero Turkish characters in English Living Mind UI
