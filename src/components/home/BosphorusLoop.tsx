@@ -6,7 +6,10 @@ import React, { useEffect, useRef, useState } from 'react';
  * Hareket azaltma tercih edilmişse ya da video yüklenemezse yalnız poster gösterilir.
  */
 export const BOSPHORUS_LOOP_POSTER = '/assets/v7/bosphorus-sculpt-poster.jpg';
-export const BOSPHORUS_LOOP_CREDIT = 'Sururi Ballıdağ · Pexels';
+/** Görünen kısa kredi: İngilizce arayüzde Türkçe harf kalmasın diye ASCII. */
+export const BOSPHORUS_LOOP_CREDIT = 'Video · Pexels';
+/** Tam kredi (title olarak gösterilir; ayrıntı public/assets/v7/CREDITS.md). */
+export const BOSPHORUS_LOOP_CREDIT_FULL = 'Sururi Ballıdağ · Pexels';
 
 function prefersReducedMotion(): boolean {
   return (
