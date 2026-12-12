@@ -1,7 +1,10 @@
-//! Deterministic Pure-Rust SMT-LIB2-Compatible Linear Constraint & Invariant Verifier (`schemas/z3_invariants.md`).
+//! Z3 SMT Invariant Verifier (`schemas/z3_invariants.md`).
 //!
-//! Architecture Note: Implements an embedded pure-Rust incremental constraint solver with
-//! SMT-LIB2-aligned `SAT` / `UNSAT` / `UNKNOWN_REJECTED` verdicts (zero external C++ `libz3` FFI dependency).
+//! Every named constraint is an SMT-LIB2 Boolean term. `check()` loads those terms into a real
+//! Z3 solver (the `z3` crate, statically linked `libz3`), guards each one with a tracking literal
+//! and asks Z3 for `SAT` / `UNSAT` / `UNKNOWN`. The verdict and the unsat core come from Z3.
+//! The Rust-side `satisfied` flag is kept as an independent second evaluation: if it disagrees
+//! with Z3, the check fails closed (`UNKNOWN_REJECTED`).
 //!
 //! Enforces:
 //! - Incremental solver context (`push()` / `pop()` per transaction) (Item 14).
@@ -14,12 +17,91 @@
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
+use std::collections::{BTreeSet, HashMap};
 use std::time::{Duration, Instant};
 use uuid::Uuid;
+use z3::ast::Bool;
+use z3::{Params, SatResult, Solver};
 
 pub const DEFAULT_Z3_HARD_TIMEOUT_MS: u64 = 250;
 pub const CRITICAL_SANCTION_THRESHOLD: u8 = 3;
-pub const Z3_VERIFIER_BACKEND_ID: &str = "PURE_RUST_SMTLIB2_LINEAR_VERIFIER";
+pub const Z3_VERIFIER_BACKEND_ID: &str = "Z3_SMT_SOLVER";
+pub const Z3_CROSSCHECK_MISMATCH_ID: &str = "Z3_RUST_CROSSCHECK_MISMATCH";
+pub const Z3_TIMEOUT_ID: &str = "Z3_TIMEOUT_FAIL_CLOSED";
+/// Tolerance used by the Rust-side pre-check for IEEE-754 comparisons, asserted to Z3 as the exact rational 1/1000000.
+pub const FLOAT_COMPARISON_TOLERANCE_SMT: &str = "(/ 1 1000000)";
+
+/// Version string of the linked Z3 library (for example `5.4.1.0`).
+#[must_use]
+pub fn z3_solver_version() -> String {
+    z3::full_version().to_string()
+}
+
+/// Exact SMT-LIB2 rational literal for a finite `f64` (`None` for NaN / infinity).
+///
+/// Every finite `f64` is `mantissa * 2^exponent`, so the literal is exact: Z3 sees the same
+/// number Rust holds, not a rounded decimal.
+#[must_use]
+pub fn smt_real(value: f64) -> Option<String> {
+    if !value.is_finite() {
+        return None;
+    }
+    if value == 0.0 {
+        return Some("0.0".to_string());
+    }
+    let bits = value.to_bits();
+    let negative = (bits >> 63) != 0;
+    let raw_exp = ((bits >> 52) & 0x7ff) as i32;
+    let frac = bits & 0x000f_ffff_ffff_ffff;
+    let (mut mantissa, mut exp) = if raw_exp == 0 {
+        (frac, -1074)
+    } else {
+        (frac | (1u64 << 52), raw_exp - 1075)
+    };
+    while mantissa % 2 == 0 && exp < 0 {
+        mantissa /= 2;
+        exp += 1;
+    }
+    let shift = exp.unsigned_abs();
+    let magnitude = if exp >= 0 {
+        format!("{}.0", decimal_mul_pow2(mantissa, shift))
+    } else {
+        format!("(/ {mantissa}.0 {}.0)", decimal_mul_pow2(1, shift))
+    };
+    Some(if negative {
+        format!("(- {magnitude})")
+    } else {
+        magnitude
+    })
+}
+
+/// Decimal string of `value * 2^shift` (arbitrary size).
+fn decimal_mul_pow2(value: u64, shift: u32) -> String {
+    // Little-endian base-10 digits.
+    let mut digits: Vec<u8> = value.to_string().bytes().rev().map(|b| b - b'0').collect();
+    for _ in 0..shift {
+        let mut carry = 0u8;
+        for d in &mut digits {
+            let v = *d * 2 + carry;
+            *d = v % 10;
+            carry = v / 10;
+        }
+        if carry > 0 {
+            digits.push(carry);
+        }
+    }
+    digits.iter().rev().map(|d| char::from(b'0' + d)).collect()
+}
+
+/// SMT-LIB2 integer literal (negative numbers are written as `(- n)`).
+#[must_use]
+pub fn smt_int(value: i128) -> String {
+    if value < 0 {
+        format!("(- {})", value.unsigned_abs())
+    } else {
+        value.to_string()
+    }
+}
 
 pub const RULE_INV_BERTH_DRAFT: &str = "INV_BERTH_DRAFT";
 pub const RULE_INV_PAX_CAP: &str = "INV_PAX_CAP";
@@ -303,12 +385,19 @@ impl Z3IncrementalSolver {
             && p.berth_max_draft_m.is_finite()
             && p.vessel_draft_m >= 0.0
             && p.under_keel_clearance_m >= 0.0;
+        let draft_smt = match (
+            smt_real(f64::from(p.vessel_draft_m)),
+            smt_real(f64::from(p.under_keel_clearance_m)),
+            smt_real(max_draft),
+        ) {
+            (Some(d), Some(u), Some(m)) => format!(
+                "(and (>= {d} 0.0) (>= {u} 0.0) (<= (+ {d} {u}) (+ {m} {FLOAT_COMPARISON_TOLERANCE_SMT})))"
+            ),
+            _ => "false".to_string(),
+        };
         self.assert_named(NamedSmtConstraint {
             rule_id: RULE_INV_BERTH_DRAFT.to_string(),
-            smt2_expr: format!(
-                "(<= (+ {:.4} {:.4}) {:.4})",
-                p.vessel_draft_m, p.under_keel_clearance_m, p.berth_max_draft_m
-            ),
+            smt2_expr: draft_smt,
             satisfied: draft_finite && req_depth <= max_draft + 1e-6,
             parameter_name: "vessel.draft_m".to_string(),
             observed_value: req_depth,
@@ -337,7 +426,7 @@ impl Z3IncrementalSolver {
             .count();
         self.assert_named(NamedSmtConstraint {
             rule_id: RULE_INV_PORT_DAG.to_string(),
-            smt2_expr: format!("(= port_dag_orphan_or_multi_parent_count {bad_count} 0)"),
+            smt2_expr: format!("(= {bad_count} 0)"),
             satisfied: dag_ok,
             parameter_name: "facility.governing_authority_count".to_string(),
             observed_value: bad_count as f64,
@@ -363,12 +452,18 @@ impl Z3IncrementalSolver {
         let wave_finite = p.forecast_wave_height_m.is_finite()
             && p.vessel_class_max_sig_wave_m.is_finite()
             && p.forecast_wave_height_m >= 0.0;
+        let wave_smt = match (
+            smt_real(f64::from(p.forecast_wave_height_m)),
+            smt_real(f64::from(p.vessel_class_max_sig_wave_m)),
+        ) {
+            (Some(w), Some(m)) => {
+                format!("(and (>= {w} 0.0) (<= {w} (+ {m} {FLOAT_COMPARISON_TOLERANCE_SMT})))")
+            }
+            _ => "false".to_string(),
+        };
         self.assert_named(NamedSmtConstraint {
             rule_id: RULE_INV_WEATHER_LIMIT.to_string(),
-            smt2_expr: format!(
-                "(<= {:.4} {:.4})",
-                p.forecast_wave_height_m, p.vessel_class_max_sig_wave_m
-            ),
+            smt2_expr: wave_smt,
             satisfied: wave_finite
                 && f64::from(p.forecast_wave_height_m)
                     <= f64::from(p.vessel_class_max_sig_wave_m) + 1e-6,
@@ -380,7 +475,11 @@ impl Z3IncrementalSolver {
         // 6. INV_CERT_VALIDITY: cert.expiry_ms > voyage.eta_ms
         self.assert_named(NamedSmtConstraint {
             rule_id: RULE_INV_CERT_VALIDITY.to_string(),
-            smt2_expr: format!("(> {} {})", p.cert_expiry_ms, p.voyage_eta_ms),
+            smt2_expr: format!(
+                "(> {} {})",
+                smt_int(i128::from(p.cert_expiry_ms)),
+                smt_int(i128::from(p.voyage_eta_ms))
+            ),
             satisfied: p.cert_expiry_ms > p.voyage_eta_ms,
             parameter_name: "voyage.eta_ms".to_string(),
             observed_value: p.voyage_eta_ms as f64,
@@ -388,79 +487,162 @@ impl Z3IncrementalSolver {
         });
     }
 
-    /// Executes `check()` across all active stacked frames under the `250ms` fail-closed deadline.
+    /// Runs Z3 over every constraint in all stacked frames under the hard deadline.
+    ///
+    /// Each constraint `c_i` is loaded as `(assert (=> trk_i c_i))` and checked with
+    /// `(check-sat-assuming (trk_0 ... trk_n))`. While Z3 answers `unsat`, the rules in its
+    /// unsat core are recorded and dropped from the assumptions, so the result lists every
+    /// rule that cannot hold, not only the first one Z3 finds. `unknown` (including the Z3
+    /// timeout) is fail-closed.
     #[must_use]
     pub fn check(&self) -> Z3CheckResult {
         let start = Instant::now();
         let deadline = start + self.hard_timeout;
 
-        let mut smt2 = String::with_capacity(512);
-        smt2.push_str("(set-option :produce-unsat-cores true)\n(set-logic QF_LRA)\n");
+        let mut smt2 = String::with_capacity(1024);
+        smt2.push_str("; CAELUS invariant check, reproducible with `z3 <file>.smt2`\n");
+        smt2.push_str("(set-option :produce-unsat-cores true)\n");
 
         if !self.simulated_delay.is_zero() && self.simulated_delay >= self.hard_timeout {
             smt2.push_str("; solver_timeout_exceeded=true\n");
-            let digest = hex::encode(Sha256::digest(smt2.as_bytes()));
-            return Z3CheckResult {
-                verdict: Z3FormalVerdict::UnknownRejected,
-                mutation_allowed: false,
-                unsat_core_ids: vec!["Z3_TIMEOUT_FAIL_CLOSED".to_string()],
-                witnesses: Vec::new(),
-                elapsed_micros: self.simulated_delay.as_micros() as u64,
-                smt2_proof_script: smt2,
-                proof_sha256: digest,
-            };
+            return fail_closed_result(
+                smt2,
+                Z3_TIMEOUT_ID,
+                self.simulated_delay.as_micros() as u64,
+            );
         }
 
-        let mut witnesses = Vec::new();
+        let constraints: Vec<&NamedSmtConstraint> = self
+            .frames
+            .iter()
+            .flat_map(|f| f.constraints.iter())
+            .collect();
 
-        for (frame_idx, frame) in self.frames.iter().enumerate() {
-            if frame_idx > 0 {
-                smt2.push_str("(push 1)\n");
-            }
-            for c in &frame.constraints {
-                if Instant::now() >= deadline {
-                    smt2.push_str("; hard_deadline_reached=true\n");
-                    let digest = hex::encode(Sha256::digest(smt2.as_bytes()));
-                    return Z3CheckResult {
-                        verdict: Z3FormalVerdict::UnknownRejected,
-                        mutation_allowed: false,
-                        unsat_core_ids: vec!["Z3_TIMEOUT_FAIL_CLOSED".to_string()],
-                        witnesses: Vec::new(),
-                        elapsed_micros: start.elapsed().as_micros() as u64,
-                        smt2_proof_script: smt2,
-                        proof_sha256: digest,
-                    };
+        let solver = Solver::new();
+        let mut params = Params::new();
+        let timeout_ms = u32::try_from(self.hard_timeout.as_millis()).unwrap_or(u32::MAX);
+        params.set_u32("timeout", timeout_ms.max(1));
+        if solver.set_params(&params).is_err() {
+            smt2.push_str("; set_params_failed=true\n");
+            return fail_closed_result(smt2, "Z3_PARAMS_REJECTED", elapsed_us(start));
+        }
+
+        let mut trackers: Vec<Bool> = Vec::with_capacity(constraints.len());
+        let mut tracker_index: HashMap<String, usize> = HashMap::with_capacity(constraints.len());
+        for (idx, c) in constraints.iter().enumerate() {
+            let trk = format!("trk_{idx}_{}", smt_symbol(&c.rule_id));
+            let script = format!(
+                "(declare-const {trk} Bool)\n(assert (=> {trk} {}))\n",
+                c.smt2_expr
+            );
+            if solver.load_smtlib2(script.as_str()).is_ok() {
+                smt2.push_str(&script);
+            } else {
+                // Unparseable term: the rule cannot be shown to hold, so it is asserted as false.
+                let fallback = format!(
+                    "(declare-const {trk} Bool)\n; parse_error rule={} expr={}\n(assert (=> {trk} false))\n",
+                    c.rule_id,
+                    c.smt2_expr.replace('\n', " ")
+                );
+                if solver.load_smtlib2(fallback.as_str()).is_err() {
+                    return fail_closed_result(smt2, "Z3_SCRIPT_REJECTED", elapsed_us(start));
                 }
+                smt2.push_str(&fallback);
+            }
+            tracker_index.insert(trk.clone(), idx);
+            trackers.push(Bool::new_const(trk));
+        }
 
-                let named = format!("(assert (! {} :named {}))", c.smt2_expr, c.rule_id);
-                smt2.push_str(&named);
-                smt2.push('\n');
+        smt2.push_str("(check-sat-assuming (");
+        let names: Vec<String> = trackers.iter().map(ToString::to_string).collect();
+        smt2.push_str(&names.join(" "));
+        smt2.push_str("))\n(get-unsat-core)\n");
 
-                if !c.satisfied || !c.observed_value.is_finite() || !c.limit_value.is_finite() {
-                    let delta = if c.observed_value.is_finite() && c.limit_value.is_finite() {
-                        c.limit_value - c.observed_value
+        let mut active: Vec<usize> = (0..trackers.len()).collect();
+        let mut z3_violated: BTreeSet<usize> = BTreeSet::new();
+        loop {
+            if Instant::now() >= deadline {
+                smt2.push_str("; hard_deadline_reached=true\n");
+                return fail_closed_result(smt2, Z3_TIMEOUT_ID, elapsed_us(start));
+            }
+            let assumptions: Vec<Bool> = active.iter().map(|&i| trackers[i].clone()).collect();
+            match solver.check_assumptions(&assumptions) {
+                SatResult::Sat => break,
+                SatResult::Unsat => {
+                    let core: Vec<usize> = solver
+                        .get_unsat_core()
+                        .iter()
+                        .filter_map(|b| tracker_index.get(&b.to_string()).copied())
+                        .collect();
+                    if core.is_empty() {
+                        smt2.push_str("; empty_unsat_core=true\n");
+                        return fail_closed_result(smt2, "Z3_EMPTY_UNSAT_CORE", elapsed_us(start));
+                    }
+                    z3_violated.extend(core.iter().copied());
+                    active.retain(|i| !core.contains(i));
+                }
+                SatResult::Unknown => {
+                    let reason = solver
+                        .get_reason_unknown()
+                        .unwrap_or_else(|| "unknown".to_string());
+                    smt2.push_str(&format!(
+                        "; z3_unknown_reason={}\n",
+                        reason.replace('\n', " ")
+                    ));
+                    let id = if reason.contains("timeout") || reason.contains("canceled") {
+                        Z3_TIMEOUT_ID
                     } else {
-                        f64::NAN
+                        "Z3_UNKNOWN_FAIL_CLOSED"
                     };
-                    witnesses.push(UnsatRuleWitness {
-                        rule_id: c.rule_id.clone(),
-                        parameter: c.parameter_name.clone(),
-                        observed: if c.observed_value.is_finite() {
-                            c.observed_value
-                        } else {
-                            0.0
-                        },
-                        required_bound: if c.limit_value.is_finite() {
-                            c.limit_value
-                        } else {
-                            0.0
-                        },
-                        minimal_delta: if delta.is_finite() { delta } else { 0.0 },
-                        smt2_named_assertion: named,
-                    });
+                    return fail_closed_result(smt2, id, elapsed_us(start));
                 }
             }
         }
+
+        // Independent Rust-side evaluation of the same rules; disagreement fails closed.
+        let rust_violated: BTreeSet<usize> = constraints
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| {
+                !c.satisfied || !c.observed_value.is_finite() || !c.limit_value.is_finite()
+            })
+            .map(|(i, _)| i)
+            .collect();
+        if rust_violated != z3_violated {
+            let differing: Vec<String> = rust_violated
+                .symmetric_difference(&z3_violated)
+                .map(|&i| constraints[i].rule_id.clone())
+                .collect();
+            smt2.push_str(&format!(
+                "; crosscheck_mismatch rules={}\n",
+                differing.join(",")
+            ));
+            return fail_closed_result(smt2, Z3_CROSSCHECK_MISMATCH_ID, elapsed_us(start));
+        }
+
+        let mut witnesses: Vec<UnsatRuleWitness> = z3_violated
+            .iter()
+            .map(|&i| {
+                let c = constraints[i];
+                let delta = c.limit_value - c.observed_value;
+                UnsatRuleWitness {
+                    rule_id: c.rule_id.clone(),
+                    parameter: c.parameter_name.clone(),
+                    observed: if c.observed_value.is_finite() {
+                        c.observed_value
+                    } else {
+                        0.0
+                    },
+                    required_bound: if c.limit_value.is_finite() {
+                        c.limit_value
+                    } else {
+                        0.0
+                    },
+                    minimal_delta: if delta.is_finite() { delta } else { 0.0 },
+                    smt2_named_assertion: format!("(assert (=> {} {}))", names[i], c.smt2_expr),
+                }
+            })
+            .collect();
 
         // Canonical deterministic ordering of unsat_core IDs & witnesses (Item 10 & 16)
         witnesses.sort_by(|a, b| a.rule_id.cmp(&b.rule_id));
@@ -473,21 +655,17 @@ impl Z3IncrementalSolver {
             Z3FormalVerdict::Unsat
         };
 
-        smt2.push_str("(check-sat)\n");
-        if verdict == Z3FormalVerdict::Unsat {
-            smt2.push_str("(get-unsat-core)\n");
-        }
+        // The solver version is reported separately (`z3_solver_version()`) so the script and its
+        // hash stay identical across Z3 releases for the same inputs.
         smt2.push_str(&format!("; verdict={}\n", verdict.as_str()));
 
         let proof_sha256 = hex::encode(Sha256::digest(smt2.as_bytes()));
-        let elapsed_micros = start.elapsed().as_micros() as u64;
-
         Z3CheckResult {
             verdict,
             mutation_allowed: verdict.allows_mutation(),
             unsat_core_ids,
             witnesses,
-            elapsed_micros,
+            elapsed_micros: elapsed_us(start),
             smt2_proof_script: smt2,
             proof_sha256,
         }
@@ -504,6 +682,37 @@ impl Z3IncrementalSolver {
         let _ = self.pop();
         result
     }
+}
+
+fn elapsed_us(start: Instant) -> u64 {
+    u64::try_from(start.elapsed().as_micros()).unwrap_or(u64::MAX)
+}
+
+fn fail_closed_result(mut smt2: String, reason_id: &str, elapsed_micros: u64) -> Z3CheckResult {
+    smt2.push_str(&format!("; verdict=UNKNOWN_REJECTED reason={reason_id}\n"));
+    let digest = hex::encode(Sha256::digest(smt2.as_bytes()));
+    Z3CheckResult {
+        verdict: Z3FormalVerdict::UnknownRejected,
+        mutation_allowed: false,
+        unsat_core_ids: vec![reason_id.to_string()],
+        witnesses: Vec::new(),
+        elapsed_micros,
+        smt2_proof_script: smt2,
+        proof_sha256: digest,
+    }
+}
+
+/// Keeps only characters that are safe in an SMT-LIB2 simple symbol.
+fn smt_symbol(raw: &str) -> String {
+    raw.chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect()
 }
 
 #[cfg(test)]

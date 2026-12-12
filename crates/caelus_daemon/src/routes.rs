@@ -1625,10 +1625,7 @@ mod carbon_routes_integration_tests {
             .await
             .map_err(|e| e.to_string())?;
         assert_eq!(health["airgap_strict"], true);
-        assert_eq!(
-            health["z3_verifier_backend"],
-            "PURE_RUST_SMTLIB2_LINEAR_VERIFIER"
-        );
+        assert_eq!(health["z3_verifier_backend"], "Z3_SMT_SOLVER");
         assert_eq!(
             health["ontology_backend"],
             "PURE_RUST_IN_MEMORY_CYPHER_DDL_JSON_SNAPSHOT"
@@ -1648,6 +1645,16 @@ mod carbon_routes_integration_tests {
             .json()
             .await
             .map_err(|e| e.to_string())?;
+        // Z3 is linked into the daemon: the reference route cases are decided live.
+        assert_eq!(inv["z3_mode"], "live");
+        assert_eq!(
+            inv["z3_verified"], true,
+            "live Z3 cases: {}",
+            inv["z3_cases"]
+        );
+        assert!(inv["z3_cases"]
+            .as_array()
+            .is_some_and(|c| c.iter().any(|x| x["verdict"] == "UNSAT")));
         assert_eq!(inv["ok"], true);
         assert!(matches!(
             inv["spark_gate_mode"].as_str(),
