@@ -139,6 +139,9 @@ const MarketWatchView = lazy(() =>
 const GBrainCorporateTab = lazy(() =>
   import('./components/GBrainCorporateTab').then((m) => ({ default: m.GBrainCorporateTab }))
 );
+const HomeAskCardLazy = lazy(() =>
+  import('./components/home/HomeAskCard').then((m) => ({ default: m.HomeAskCard }))
+);
 const FloatingVoiceAssistant = lazy(() =>
   import('./components/FloatingVoiceAssistant').then((m) => ({ default: m.FloatingVoiceAssistant }))
 );
@@ -1857,6 +1860,17 @@ const AppInner: React.FC = () => {
                             setActiveDrawer(target.moduleId as PassageDrawerId);
                             setScreen('passage');
                           }}
+                        />
+                      </Suspense>
+                    ) : null
+                  }
+                  homeAsk={
+                    !boardMode ? (
+                      <Suspense fallback={null}>
+                        <HomeAskCardLazy
+                          context={assistantContext}
+                          dispatchers={assistantDispatchers}
+                          onOpenFull={() => setHomeTab('assistant')}
                         />
                       </Suspense>
                     ) : null

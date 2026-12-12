@@ -69,6 +69,8 @@ interface HomeHubScreenProps {
   passageExtra?: React.ReactNode;
   onSelectDomain?: (domain: PrimaryDomainId) => void;
   onOpenModule?: (moduleId: ModuleId) => void;
+  /** "CAELUS'a sor" box shown beside the route form on the home screen (rendered by App). */
+  homeAsk?: React.ReactNode;
 }
 
 type ModuleGroupFilter = 'all' | 'nav' | 'fleet' | 'comm' | 'vault';
@@ -458,6 +460,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
   passageExtra,
   onSelectDomain,
   onOpenModule,
+  homeAsk,
 }) => {
   const { t, tf, locale } = useI18n();
   const copy = V6_HOME_COPY[locale] ?? V6_HOME_COPY.en;
@@ -705,15 +708,11 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                 ================================================================ */}
             <section
               data-testid="v6-hero-band"
-              style={{
-                position: 'relative',
-                width: '100%',
-                minHeight: '520px',
-                background: '#000000',
-                borderBottom: '1px solid #222222',
-              }}
+              className="caelus-home-hero"
             >
-              {/* Clipped photographic background layer (keeps dropdowns above unclipped) */}
+              {/* Fotoğraf yalnız başlık bandında; form ve soru kutusu fotoğrafın üstünde değil, düz zeminde */}
+              <div data-testid="home-hero-photo-header" className="caelus-home-photo-header">
+              {/* Clipped photographic background layer */}
               <div
                 aria-hidden="true"
                 style={{
@@ -740,25 +739,13 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     position: 'absolute',
                     inset: 0,
                     background:
-                      'linear-gradient(90deg, rgba(0,0,0,0.92) 0%, rgba(0,0,0,0.78) 54%, rgba(0,0,0,0.42) 100%)',
+                      'linear-gradient(180deg, rgba(5,10,18,0.05) 0%, rgba(5,10,18,0.25) 45%, rgba(5,10,18,0.88) 100%)',
                   }}
                 />
               </div>
 
               {/* Hero Foreground Content */}
-              <div
-                style={{
-                  position: 'relative',
-                  zIndex: 10,
-                  maxWidth: '1240px',
-                  width: '100%',
-                  margin: '0 auto',
-                  padding: '38px 28px 40px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '22px',
-                }}
-              >
+              <div className="caelus-home-photo-foreground">
                 {/* Eyebrow + Guided Tour */}
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' }}>
                   <span
@@ -808,7 +795,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                   <h1
                     style={{
                       fontFamily: 'var(--font-sans)',
-                      fontSize: 'clamp(28px, 3.6vw, 46px)',
+                      fontSize: 'clamp(28px, 3vw, 40px)',
                       fontWeight: 600,
                       letterSpacing: '-0.025em',
                       color: '#FFFFFF',
@@ -831,6 +818,11 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                   </p>
                 </div>
 
+              </div>
+              </div>
+
+              <div data-testid="home-launcher-surface" className="caelus-home-launcher-surface">
+              <div className="caelus-home-work-grid">
                 {/* Zero-Overlap Dynamic UN/LOCODE Origin & Destination Port Launcher */}
                 <div
                   ref={portCardRef}
@@ -839,8 +831,8 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     position: 'relative',
                     zIndex: openDropdown ? 60 : 12,
                     padding: '20px',
-                    background: 'rgba(0, 0, 0, 0.88)',
-                    border: '1px solid #2A303B',
+                    background: 'var(--caelus-home-card-bg, #0A0D12)',
+                    border: '1px solid var(--caelus-home-card-border, #334155)',
                   }}
                 >
                   <div className="caelus-v6-port-grid">
@@ -1211,6 +1203,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                       type="button"
                       data-testid="launch-passage-btn"
                       disabled={!canLaunch}
+                      aria-describedby={canLaunch ? undefined : 'home-launch-help'}
                       onClick={onLaunchPassage}
                       className="caelus-btn-primary"
                       style={{
@@ -1255,7 +1248,9 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                         ) : null}
                       </>
                     ) : (
-                      <span>{liveCopy.routeNeedPorts}</span>
+                      <span id="home-launch-help" data-testid="home-launch-help">
+                        {originPort && destinationPort ? tf('home-route-same-port') : liveCopy.routeNeedPorts}
+                      </span>
                     )}
                   </div>
 
@@ -1376,6 +1371,12 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     </div>
                   </div>
                 </div>
+                {homeAsk ? (
+                  <div data-testid="home-ask-card" className="caelus-home-ask-card">
+                    {homeAsk}
+                  </div>
+                ) : null}
+              </div>
               </div>
             </section>
 

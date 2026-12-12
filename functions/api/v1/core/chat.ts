@@ -185,7 +185,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
 
   const contextSummary =
     typeof body.contextSummary === 'string' && body.contextSummary.trim()
-      ? body.contextSummary.trim().slice(0, 600)
+      ? body.contextSummary.trim().slice(0, 900)
       : 'none';
 
   const messages: ChatMessage[] = [

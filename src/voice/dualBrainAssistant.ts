@@ -32,6 +32,7 @@ import {
 import type { KnowledgeSourceDocument } from '../notebook/knowledgeNotebook';
 import type { HomeHubTab, PassageDrawerId, SceneViewMode } from '../theme/caelusPalette';
 import type { AssistantLocale } from './whisperOfflineAssistant';
+import { summarizeRoute } from '../components/route/routeSummary';
 import { getActiveIntlLocale, getActiveLocale, pickLocaleText } from '../i18n/activeLocale';
 
 export type DualBrainToolName =
@@ -407,6 +408,28 @@ function buildContextSummaryTurkishInternal(ctx: AssistantScreenContext): string
   const vesselStr = ctx.vessel ? `${ctx.vessel.name} (IMO ${ctx.vessel.imo})` : 'Gemi seçilmedi';
   const modeStr = ctx.offlineMode ? 'Uçak Modu (Çevrimdışı)' : 'Çevrimiçi';
   return `${screenLabel} • ${activeMod} • ${routeStr} • ${vesselStr} • ${modeStr}`;
+}
+
+/**
+ * Short fact line about the open route, sent with each question so CAELUS Core can answer
+ * "this route" questions. Depth figures are the router's modelled curve, so they are labelled as such.
+ */
+export function buildRouteFactsLine(ctx: AssistantScreenContext): string {
+  const route = ctx.route;
+  if (!route) return '';
+  const s = summarizeRoute(route);
+  const parts = [
+    `Route ${route.origin.name} (${route.origin.unlocode}) to ${route.destination.name} (${route.destination.unlocode})`,
+    `${Math.round(s.distanceNm)} NM by sea (${Math.round(s.directNm)} NM straight line)`,
+    `about ${s.estimatedHours.toFixed(1)} h at ${ctx.vessel ? 'the ship\'s service speed' : 'an assumed 20 kn'}`,
+    s.straits.length > 0 ? `straits: ${s.straits.join(', ')}` : 'no straits',
+  ];
+  if (ctx.vessel && s.lowestMargin) {
+    parts.push(
+      `lowest under-keel margin ${s.lowestMargin.meters.toFixed(1)} m at ${Math.round(s.lowestMargin.distanceNm)} NM (model estimate, not a surveyed chart)`
+    );
+  }
+  return parts.join('; ');
 }
 
 export function buildContextSummaryTr(ctx: AssistantScreenContext): string {
@@ -1342,7 +1365,7 @@ export async function executeDualBrainCommand(params: {
           body: JSON.stringify({
             query,
             language,
-            contextSummary: contextSnapshotTr,
+            contextSummary: [contextSnapshotTr, buildRouteFactsLine(context)].filter(Boolean).join(' • '),
             history: (history ?? []).slice(-8).map((h) => ({ role: h.role, text: h.text.slice(0, 800) })),
             clientData: {
               certificates: loadAllShipCertificates().map((c) => ({
@@ -1391,6 +1414,30 @@ export async function executeDualBrainCommand(params: {
               contextSnapshotTr,
             };
           }
+        } else if (resp.status === 429) {
+          // The chat endpoint's per-person limit (functions/api/_ai_guard.ts): say so plainly instead of a canned answer.
+          const busyText = pickLocaleText(
+            {
+              tr: 'Kısa sürede çok soru geldi. Bir dakika sonra yeniden sorabilirsin.',
+              en: 'Too many questions in a short time. You can ask again in a minute.',
+              el: 'Πάρα πολλές ερωτήσεις σε σύντομο χρόνο. Δοκιμάστε ξανά σε ένα λεπτό.',
+              fr: 'Trop de questions en peu de temps. Vous pourrez redemander dans une minute.',
+            },
+            language
+          );
+          return {
+            language,
+            answerText: busyText,
+            spokenText: busyText,
+            citations: [],
+            sources: [],
+            grounded: false,
+            toolCall,
+            actionSummaryTr: null,
+            is90sBriefing: false,
+            estimatedSpeechSeconds: 4,
+            contextSnapshotTr,
+          };
         }
       } catch {
         clearTimeout(timer);

@@ -1,4 +1,5 @@
 import { jsonResponse, type PagesContext, type PagesEnv } from '../../functions/api/_shared';
+import { guardAiRequest } from '../../functions/api/_ai_guard';
 import * as geoByName from '../../functions/api/geo/[name]';
 import * as glbPipeline from '../../functions/api/glb-pipeline';
 import * as health from '../../functions/api/health';
@@ -120,7 +121,11 @@ async function routeApiRequest(
   }
 
   if (pathname === '/api/slm-translate') {
-    if (method === 'POST') return slmTranslate.onRequestPost(ctx);
+    if (method === 'POST') {
+      const refusal = await guardAiRequest(request, env.AI_RATE_LIMITER, 'translate');
+      if (refusal) return refusal;
+      return slmTranslate.onRequestPost(ctx);
+    }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
 
@@ -154,7 +159,11 @@ async function routeApiRequest(
   }
 
   if (pathname === '/api/v1/core/chat') {
-    if (method === 'POST') return v1CoreChat.onRequestPost(ctx);
+    if (method === 'POST') {
+      const refusal = await guardAiRequest(request, env.AI_RATE_LIMITER, 'chat');
+      if (refusal) return refusal;
+      return v1CoreChat.onRequestPost(ctx);
+    }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
 
