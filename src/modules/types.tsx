@@ -126,6 +126,8 @@ export const VisionModuleCard: React.FC<{
   });
 
   const resolvedStatus = card.status ?? (card.metricValue != null ? "fresh" : "stale");
+  // Verisi olmayan kartlar ızgaranın sonuna, "Veri bekleyenler" başlığının altına iner (bkz. simplify.css)
+  const awaitingData = card.metricValue == null && resolvedStatus !== "fresh";
 
   return (
     <article
@@ -133,11 +135,12 @@ export const VisionModuleCard: React.FC<{
       data-module-id={card.id}
       data-module-code={card.code}
       data-commercial-secret={card.commercialSecret ? "true" : undefined}
+      data-awaiting-data={awaitingData ? "true" : undefined}
       className={`caelus-module-card ${card.commercialSecret ? "caelus-redacted-print" : ""}`}
     >
       <div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
-          <span className="caelus-telemetry-num caelus-label-xs">
+          <span className="caelus-telemetry-num caelus-label-xs caelus-module-code">
             {card.id} • {card.code}
           </span>
           <span className={`caelus-status-dot ${resolvedStatus}`} />
@@ -176,7 +179,7 @@ export const VisionModuleCard: React.FC<{
           onClick={() => onShowProvenance(buildEnvelope(), card.lineage)}
           style={{ padding: "2px 7px", fontSize: "10px", borderColor: "var(--caelus-border-subtle)" }}
         >
-          {tf("btn-provenance")}
+          {tf("btn-why")}
         </button>
       </div>
 

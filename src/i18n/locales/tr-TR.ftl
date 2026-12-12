@@ -76,6 +76,7 @@ breadcrumb-unassigned-vessel = IMO Bekleniyor
 rail-aria = Ana Çalışma Alanı Gezinmesi
 rail-expand = Kenar Çubuğunu Genişlet
 rail-collapse = Kenar Çubuğunu Daralt
+rail-more = Diğer
 rail-domain-globe = 3B/4B Küre & Köprüüstü
 rail-domain-fleet = Filo & 360° İnceleme
 rail-domain-ports-authorities = Liman & Otoriteler
@@ -118,7 +119,7 @@ prov-lineage-heading = FORMÜL SOY AĞACI
 # --- Command Palette OS (Ctrl+K Fuzzy Search) ---
 cmd-dialog-aria = CAELUS Komut Paleti
 cmd-search-aria = Liman, gemi, modül veya eylem ara
-cmd-search-placeholder = UN/LOCODE, IMO, modül kodu (M01–M50) veya komut ara (Ctrl+K)...
+cmd-search-placeholder = Liman, gemi (IMO) ya da ekran ara (Ctrl+K)
 cmd-airgap-btn = HAVA BOŞLUĞU: { $state }
 cmd-airgap-locked = KİLİTLİ
 cmd-airgap-open = AÇIK
@@ -569,3 +570,11 @@ fleet-usd-exported-toast = IMO { $imo } NVIDIA OpenUSD (.usdc) paketi dışa akt
 fleet-glb-exported-toast = IMO { $imo } ikili .GLB modeli dışa aktarıldı.
 fleet-seal-validation-err = Mühürleme için geçerli şirket profili, 7 haneli IMO ve doğrulanmış 3B model gerekir.
 fleet-m25-brand-badge = Kurumsal Antet: { $company } ({ $port })
+
+# --- Sadeleştirme: aşamalı gösterim ---
+home-more-sections = Tüm çalışma alanları ve doğrulama
+route-shoal-where = Sığ su: { $nm } NM'de, en düşük UKC { $ukc } m
+route-shoal-jump = Kaydırıcıyı en sığ noktaya götür
+btn-why = Neden?
+slot-awaiting-data = Veri bekleyenler ({ $count })
+cmd-slot-global-chrome = Araç tepsisi

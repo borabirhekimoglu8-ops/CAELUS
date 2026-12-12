@@ -40,7 +40,7 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
   vessels = [],
   externalOpenTrigger = 0,
 }) => {
-  const { tf } = useI18n();
+  const { t, tf } = useI18n();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [vaultHits, setVaultHits] = useState<HybridSearchHit[]>([]);
@@ -91,13 +91,31 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
       });
     }
 
+    // Ham yuva adı (ör. "global_chrome") yerine kullanıcının gördüğü çalışma alanı adı gösterilir
+    const slotLabel = (slot: string): string => {
+      switch (slot) {
+        case "global_chrome":
+          return tf("cmd-slot-global-chrome");
+        case "globe_bridge_inspector":
+          return t("nav.passage");
+        case "ports_authorities":
+          return t("nav.agencies");
+        case "manifests_commercial":
+          return t("nav.manifests");
+        case "executive_finance":
+          return t("nav.executive");
+        default:
+          return tf("cmd-section-modules");
+      }
+    };
+
     for (const mod of MODULE_REGISTRY) {
       docs.push({
         id: `mod:${mod.id}`,
         category: "module",
         code: `${mod.id} · ${mod.code}`,
         title: tf(mod.i18nTitleKey),
-        subtitle: mod.slot,
+        subtitle: slotLabel(mod.slot),
         keywords: `${mod.id} ${mod.code} ${mod.slot} ${mod.defaultRoles.join(" ")}`,
         payload: mod,
       });
@@ -147,14 +165,30 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
     }
 
     return docs;
-  }, [tf, vessels]);
+  }, [t, tf, vessels]);
 
   const localHits = useMemo(() => {
     if (!query.trim()) {
-      return localIndexDocs.slice(0, 10).map((doc) => ({ doc, score: 1 }));
+      // Boş aramada önce eylemler (rota açma dahil), sonra birkaç liman ve ekran: her grup kendi başlığıyla
+      const pick = (category: FuzzySearchDoc["category"], n: number) =>
+        localIndexDocs.filter((d) => d.category === category).slice(0, n);
+      return [...pick("action", 6), ...pick("port", 4), ...pick("module", 4)].map((doc) => ({ doc, score: 1 }));
     }
     return searchLocalFuzzyIndex(localIndexDocs, query, 16);
   }, [localIndexDocs, query]);
+
+  // Sonuçları türüne göre gruplar (eylemler, limanlar, gemiler, ekranlar); sıralama grup içinde korunur
+  const groupedHits = useMemo(() => {
+    const order: Array<{ category: FuzzySearchDoc["category"]; labelKey: string }> = [
+      { category: "action", labelKey: "cmd-section-actions" },
+      { category: "port", labelKey: "cmd-section-ports" },
+      { category: "vessel", labelKey: "cmd-section-vessels" },
+      { category: "module", labelKey: "cmd-section-modules" },
+    ];
+    return order
+      .map((g) => ({ ...g, hits: localHits.filter(({ doc }) => doc.category === g.category) }))
+      .filter((g) => g.hits.length > 0);
+  }, [localHits]);
 
   useEffect(() => {
     if (!open || !query.trim()) {
@@ -285,38 +319,46 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
             gap: "6px",
           }}
         >
-          {localHits.length === 0 && vaultHits.length === 0 && (
+          {groupedHits.length === 0 && vaultHits.length === 0 && (
             <div style={{ fontSize: "12px", color: "var(--caelus-ink-muted)", padding: "8px" }}>
               {tf("cmd-no-results")}
             </div>
           )}
 
-          {localHits.map(({ doc }) => (
-            <button
-              key={doc.id}
-              type="button"
-              data-testid={doc.id === "cmd-open-trsef-grsmi" ? "cmd-item-cmd-open-trsef-grsmi" : `cmd-hit-${doc.id}`}
-              onClick={() => handleSelectLocal(doc)}
-              style={{
-                textAlign: "left",
-                background: "var(--caelus-surface-muted)",
-                color: "var(--caelus-ink-primary)",
-                border: "1px solid var(--caelus-border-subtle)",
-                borderRadius: "var(--caelus-radius-sm)",
-                padding: "8px 10px",
-                cursor: "pointer",
-              }}
-            >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", fontSize: "12px" }}>
-                <span>
-                  <strong className="caelus-telemetry-num" style={{ color: "var(--caelus-accent-navy)", marginRight: "8px" }}>
-                    {doc.code}
-                  </strong>
-                  <span>{doc.title}</span>
-                </span>
-                <span className="caelus-label-xs">{doc.subtitle}</span>
+          {groupedHits.map((group) => (
+            <div key={group.category} role="group" aria-label={tf(group.labelKey)} style={{ display: "grid", gap: "6px" }}>
+              <div className="caelus-label-xs" data-testid={`cmd-group-${group.category}`} style={{ padding: "6px 2px 0" }}>
+                {tf(group.labelKey)}
               </div>
-            </button>
+              {group.hits.map(({ doc }) => (
+                <button
+                  key={doc.id}
+                  type="button"
+                  data-testid={doc.id === "cmd-open-trsef-grsmi" ? "cmd-item-cmd-open-trsef-grsmi" : `cmd-hit-${doc.id}`}
+                  onClick={() => handleSelectLocal(doc)}
+                  style={{
+                    textAlign: "left",
+                    background: "var(--caelus-surface-muted)",
+                    color: "var(--caelus-ink-primary)",
+                    border: "1px solid var(--caelus-border-subtle)",
+                    borderRadius: "var(--caelus-radius-sm)",
+                    padding: "8px 10px",
+                    cursor: "pointer",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px", fontSize: "12px" }}>
+                    <span>
+                      <span style={{ fontWeight: 600 }}>{doc.title}</span>
+                      {/* İç kod ikinci planda: aranabilir kalır ama başlığın önüne geçmez */}
+                      <span className="caelus-telemetry-num caelus-module-code" style={{ color: "var(--caelus-ink-secondary)", marginLeft: "8px" }}>
+                        {doc.code}
+                      </span>
+                    </span>
+                    <span className="caelus-label-xs">{doc.subtitle}</span>
+                  </div>
+                </button>
+              ))}
+            </div>
           ))}
 
           {vaultHits.map((hit) => (

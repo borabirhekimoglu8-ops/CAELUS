@@ -67,7 +67,8 @@ test.describe("CAELUS NEON — Phase A (CARBON-Independent Zero-Fake, Air-Gap & 
     expect(await page.locator('[data-testid="topbar-vision-50-btn"]').count()).toBe(0);
     expect(await page.locator('[data-testid="vision-modules-hub"]').count()).toBe(0);
 
-    // Verify Slot A (global_chrome) is mounted in persistent 48px Command Header
+    // Slot A (global_chrome) lives in the tools tray, which starts closed in a real browser: open it first
+    await page.getByTestId("topbar-tools-drawer-btn").click();
     await page.waitForSelector('[data-testid="module-slot-global_chrome"]');
     await page.waitForSelector('[data-testid="header-caelus-logo"]');
     await page.waitForSelector('[data-testid="header-hierarchy-breadcrumb"]');
