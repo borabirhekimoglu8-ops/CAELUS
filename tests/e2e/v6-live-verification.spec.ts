@@ -65,6 +65,9 @@ test.describe("CAELUS v6 — Complete Live Verification & Visual Proof Gate (144
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await page.goto("/#/passage", { waitUntil: "domcontentloaded" });
       await page.waitForTimeout(550);
+      // Lower home sections live behind the "All workspaces and verification" disclosure: open it before auditing them
+      await page.getByTestId("home-more-toggle").click();
+      await page.waitForTimeout(150);
 
       // 1. Horizontal overflow check + TopTelemetryBar clipping/overlap + Port label-button overlap + Image integrity
       const audit = await page.evaluate(() => {

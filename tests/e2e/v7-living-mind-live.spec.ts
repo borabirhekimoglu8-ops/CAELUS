@@ -29,7 +29,8 @@ test.describe('CAELUS Core v7 — Live Daemon Living Mind E2E (BLIND-01..06)', (
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(BASE_URL, { waitUntil: 'networkidle' });
 
-    // 0. Home v7 Living Mind Strip navigates directly to CAELUS Core v7 Observatory
+    // 0. Home v7 Living Mind Strip navigates directly to CAELUS Core v7 Observatory (inside the home disclosure)
+    await page.getByTestId('home-more-toggle').click();
     const homeStrip = page.getByTestId('v7-home-living-mind-strip');
     await expect(homeStrip).toBeVisible({ timeout: 10000 });
     await page.getByTestId('v7-home-open-living-mind-btn').click();
