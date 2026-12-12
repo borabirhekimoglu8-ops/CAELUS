@@ -20,6 +20,7 @@ clarabel = { version = "0.11", default-features = false }
 good_lp = { version = "1.15", default-features = false, features = ["clarabel", "microlp"] }
 h3o.workspace = true
 vrp-core = "1.25"
+z3 = { version = "0.25", features = ["gh-release"] }
 
 [dev-dependencies]
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }

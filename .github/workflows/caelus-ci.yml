@@ -14,6 +14,10 @@ jobs:
   caelus-full-verification:
     name: Rust Kernel, Clippy, Manifest, TypeScript, Vitest, Bench & Playwright CSP Gate
     runs-on: ubuntu-latest
+    env:
+      # z3-sys (feature gh-release) downloads the prebuilt static Z3 library from the
+      # Z3Prover/z3 GitHub releases at build time; the token avoids anonymous API rate limits.
+      READ_ONLY_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4

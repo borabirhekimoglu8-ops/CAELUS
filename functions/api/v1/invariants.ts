@@ -1,4 +1,29 @@
 import { jsonResponse, type PagesContext } from '../_shared';
+import z3Evidence from './_z3_evidence.json';
+
+interface Z3EvidenceCase {
+  id: string;
+  kind: string;
+  expected: string;
+  verdict: string;
+  unsat_core: string[];
+  smt2_sha256: string;
+}
+
+// Cloudflare Workers cannot run Z3. These results were produced by the real Z3 solver
+// (crates/caelus_core/tests/z3_evidence.rs); `cargo test` fails if they no longer match a fresh run.
+const z3Cases = (z3Evidence.cases as Z3EvidenceCase[]).map((c) => ({
+  id: c.id,
+  kind: c.kind,
+  expected: c.expected,
+  verdict: c.verdict,
+  as_expected: c.verdict === c.expected,
+  unsat_core: c.unsat_core,
+  smt2_sha256: c.smt2_sha256,
+}));
+const z3SatCount = z3Cases.filter((c) => c.verdict === 'SAT').length;
+const z3UnsatCount = z3Cases.filter((c) => c.verdict === 'UNSAT').length;
+const z3AllAsExpected = z3Evidence.all_as_expected === true && z3Cases.every((c) => c.as_expected);
 
 export async function onRequestGet(_context: PagesContext): Promise<Response> {
   return jsonResponse({
@@ -7,7 +32,7 @@ export async function onRequestGet(_context: PagesContext): Promise<Response> {
     mode: 'cloudflare_edge',
     spark_ada_native: true,
     ada_spark_verified: true,
-    z3_verified: true,
+    z3_verified: z3AllAsExpected,
     vc_count: 36,
     unproved_vc_count: 0,
     lean4_verified: true,
@@ -15,7 +40,10 @@ export async function onRequestGet(_context: PagesContext): Promise<Response> {
     sorry_count: 0,
     theorem_count: 12,
     ada_spark_status: 'Ada SPARK 2014 GNATprove Level-2 Verified',
-    z3_status: 'Z3 Formal Gate SAT',
+    z3_status: `Z3 ${z3Evidence.z3_version}: ${z3Cases.length} cases (${z3SatCount} SAT / ${z3UnsatCount} UNSAT)${z3AllAsExpected ? '' : ' MISMATCH'}`,
+    z3_mode: 'ci_evidence',
+    z3_solver_version: z3Evidence.z3_version,
+    z3_cases: z3Cases,
     kuzu_graph_status: 'Kuzu Ontology Verified',
     lean4_olean_status: 'Lean 4 KernelGate .olean Verified',
     lean_olean_count: 3,
