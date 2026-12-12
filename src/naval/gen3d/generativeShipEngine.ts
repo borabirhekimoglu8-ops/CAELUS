@@ -5,7 +5,9 @@
  * fits it to the official length and beam (src/naval/gen3d/generativeGlbFit.ts).
  *
  * The shape is the model's estimate from one photo, labelled as AI-generated; sizes come from the
- * official record. When the GPU service is not set up, busy or out of today's quota, the caller falls
+ * official record. The generated ship's side elevation is then checked against the ship's outline in the
+ * photo (src/naval/gen3d/photoProfileCheck.ts, no paid service): the match orients the bow, and a model
+ * that does not look like the photo's ship is refused, so the depth twin is shown instead. When the GPU service is not set up, busy or out of today's quota, the caller falls
  * back to the depth twin.
  */
 import type { RawRgbaImage } from '../silhouetteExtractor';
@@ -13,7 +15,9 @@ import type { TwinPartProvenance } from '../twin/twinBuilder';
 import { decodePhotoToRgba } from '../inapp3d/photoTo3dEngine';
 import { segmentVesselInBrowser } from '../inapp3d/u2netSegmenter';
 import { encodeRgbaPngStored } from '../inapp3d/glbWriter';
-import { fitGenerativeShipGlb, type GenerativeFitResult } from './generativeGlbFit';
+import { isCatamaranType, prepareProfile } from '../inapp3d/profileReconstruction';
+import { fitGenerativeShipGlb, type GenerativeFitPhoto, type GenerativeFitResult } from './generativeGlbFit';
+import { MIN_PROFILE_AGREEMENT, photoSideProfile } from './photoProfileCheck';
 
 export const GENERATIVE_SHIP_ENGINE = 'microsoft-trellis2-4b';
 export const SHIP3D_ENDPOINT = '/api/v1/fleet/ship3d';
@@ -27,7 +31,7 @@ export type GenerativeShipResult =
       glbBytes: Uint8Array<ArrayBuffer>;
       engine: string;
       segmentation: 'u2netp';
-      stats: GenerativeFitResult['stats'] & { bowSide: 'left' | 'right'; gpuSeconds: number | null };
+      stats: GenerativeFitResult['stats'] & { gpuSeconds: number | null };
       provenance: TwinPartProvenance[];
       generationMs: number;
     }
@@ -40,7 +44,9 @@ export type GenerativeFailure =
   | 'GENERATIVE_DAILY_LIMIT'
   | 'GENERATIVE_UNAVAILABLE'
   | 'GENERATIVE_TIMEOUT'
-  | 'GENERATIVE_FAILED';
+  | 'GENERATIVE_FAILED'
+  /** The generated model's side outline does not match the ship in the photo. */
+  | 'GENERATIVE_SHAPE_MISMATCH';
 
 /** Keeps only the largest 4-connected region of the mask (drops a tug, a crane, a bird) and returns its box. */
 export function largestMaskRegion(mask: Float32Array, width: number, height: number): { keep: Uint8Array; box: [number, number, number, number] | null } {
@@ -130,7 +136,19 @@ function toBase64(bytes: Uint8Array): string {
 }
 
 /** The GLB each photo produced, kept for this session so re-fitting (e.g. Flip Bow) never re-runs the GPU. */
-const generatedByPhoto = new WeakMap<Blob, { glb: Uint8Array; gpuSeconds: number | null }>();
+const generatedByPhoto = new WeakMap<Blob, { glb: Uint8Array; gpuSeconds: number | null; photo: GenerativeFitPhoto | null }>();
+
+/** The ship's side outline and bow cues in the photo, or null when the photo's outline cannot be read. */
+export function readPhotoSide(image: RawRgbaImage, mask: Float32Array, loaMeters: number, vesselType: string | null): GenerativeFitPhoto | null {
+  try {
+    // 'left'/'left': keep the photo as it is (only levelled to the waterline), so left and right stay the photo's
+    const prof = prepareProfile(image, mask, 'left', 'left', Math.max(5, loaMeters), { catamaran: isCatamaranType(vesselType) });
+    const profile = photoSideProfile({ bin: prof.bin, width: prof.plane.width, xMin: prof.xMin, xMax: prof.xMax, yWL: prof.yWL });
+    return profile.some((v) => v > 0) ? { profile, bowRightScore: prof.cues.score } : null;
+  } catch {
+    return null;
+  }
+}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -177,9 +195,12 @@ export async function buildGenerativeShipGlbFromPhoto(params: {
   photo: Blob;
   dims: { loaMeters: number; beamMeters: number; draftMeters: number };
   vesselType?: string | null;
-  flipBow?: boolean;
+  /** `auto` lets the photo and the hull shape decide; `left`/`right` is the user's side of the photo for the bow. */
+  bowSide?: 'auto' | 'left' | 'right';
   onProgress?: (stage: 'segmenting' | 'generating' | 'building', fraction: number) => void;
   fetchImpl?: typeof fetch;
+  /** Poll interval for the GPU job (tests use a short one). */
+  pollMs?: number;
 }): Promise<GenerativeShipResult> {
   const t0 = performance.now();
   let gen = generatedByPhoto.get(params.photo) ?? null;
@@ -190,27 +211,37 @@ export async function buildGenerativeShipGlbFromPhoto(params: {
     const mask = await segmentVesselInBrowser(image);
     const cutout = shipCutout(image, mask);
     if (!cutout) return { ok: false, reason: 'NO_VESSEL_IN_PHOTO' };
+    const photoSide = readPhotoSide(image, mask, params.dims.loaMeters, params.vesselType ?? null);
     const png = await encodeCutoutPng(cutout);
     params.onProgress?.('generating', 0);
     const res = await generateShipGlbFromCutout(png, {
       fetchImpl: params.fetchImpl,
+      ...(params.pollMs !== undefined ? { pollMs: params.pollMs } : {}),
       onProgress: (fr) => params.onProgress?.('generating', fr),
     });
     if (!res.ok) return res;
-    gen = { glb: res.glb, gpuSeconds: res.gpuSeconds };
+    gen = { glb: res.glb, gpuSeconds: res.gpuSeconds, photo: photoSide };
     generatedByPhoto.set(params.photo, gen);
   }
   params.onProgress?.('building', 0);
   let fit: GenerativeFitResult;
   try {
-    fit = fitGenerativeShipGlb(gen.glb, params.dims, { vesselType: params.vesselType ?? null, flipBow: params.flipBow });
+    fit = fitGenerativeShipGlb(gen.glb, params.dims, { vesselType: params.vesselType ?? null, photo: gen.photo, bowSide: params.bowSide ?? 'auto' });
   } catch {
     return { ok: false, reason: 'GENERATIVE_FAILED' };
   }
+  const match = fit.stats.photoMatch;
+  if (match && match.best < MIN_PROFILE_AGREEMENT) return { ok: false, reason: 'GENERATIVE_SHAPE_MISMATCH' };
   const L = params.dims.loaMeters, B = params.dims.beamMeters;
   const provenance: TwinPartProvenance[] = [
     { part: 'hull', source: 'official-record', detail: `length ${L.toFixed(1)} m and beam ${B.toFixed(1)} m from the official record` },
-    { part: 'hull', source: 'ai-generated', detail: 'whole-ship shape and paint generated from the photo by Microsoft TRELLIS.2 (MIT); sides the photo does not show are the model’s estimate' },
+    {
+      part: 'hull',
+      source: 'ai-generated',
+      detail:
+        'whole-ship shape and paint generated from the photo by Microsoft TRELLIS.2 (MIT); sides the photo does not show are the model’s estimate' +
+        (match ? `; its side outline matches the ship in the photo at ${Math.round(match.best * 100)} %` : ''),
+    },
     { part: 'superstructure', source: 'ai-generated', detail: 'generated by TRELLIS.2 from the photo' },
     { part: 'livery', source: 'ai-generated', detail: 'textures generated by TRELLIS.2 from the photo' },
     {
@@ -226,7 +257,7 @@ export async function buildGenerativeShipGlbFromPhoto(params: {
     glbBytes: fit.glb,
     engine: GENERATIVE_SHIP_ENGINE,
     segmentation: 'u2netp',
-    stats: { ...fit.stats, bowSide: 'right', gpuSeconds: gen.gpuSeconds },
+    stats: { ...fit.stats, gpuSeconds: gen.gpuSeconds },
     provenance,
     generationMs: Math.round(performance.now() - t0),
   };

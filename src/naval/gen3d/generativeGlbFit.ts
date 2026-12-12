@@ -7,8 +7,24 @@
  * are kept byte for byte. Heights follow the generated shape at the length's scale, unless that puts the
  * top far above the naval-architecture rule for the ship's type (a perspective-inflated photo), in which
  * case the heights are scaled to the rule and labelled so.
+ *
+ * Bow: the hull's plan shape gives a first guess (the narrower end). When the photo's side profile is
+ * given, the generated side elevation is matched to it both ways round; that tells which end of the model
+ * is which end of the photo, and with the photo's own bow cues it decides the bow. The match score is
+ * returned so the caller can refuse a model that does not look like the photo's ship.
  */
 import { typicalTopHeight } from '../inapp3d/photoView';
+import { matchProfiles, meshSideProfile, type ProfileMatch } from './photoProfileCheck';
+
+/** What the photo says about the ship, for orienting and checking the generated model. */
+export interface GenerativeFitPhoto {
+  /** Side profile of the ship in the photo, left → right (see photoSideProfile). */
+  profile: ArrayLike<number>;
+  /** The photo's bow cues: ≥ 0 means the bow is on the photo's right. */
+  bowRightScore: number;
+}
+
+export type GenerativeBowFrom = 'narrower-end' | 'photo-profile' | 'plan-and-photo' | 'user-flip';
 
 export interface GenerativeFitDims {
   loaMeters: number;
@@ -18,8 +34,15 @@ export interface GenerativeFitDims {
 export interface GenerativeFitResult {
   glb: Uint8Array<ArrayBuffer>;
   stats: {
-    /** Bow end chosen from the hull's plan shape (the narrower end), or flipped by the user. */
-    bowFrom: 'narrower-end' | 'user-flip';
+    /**
+     * Where the bow end came from: the hull's plan shape (narrower end), the photo's side profile and bow
+     * cues, both agreeing, or the user's flip.
+     */
+    bowFrom: GenerativeBowFrom;
+    /** Side of the photo the bow is taken to be on; the user's flip asks for the other side. */
+    bowSide: 'left' | 'right';
+    /** Side-profile match with the photo (null when no photo profile was given). */
+    photoMatch: ProfileMatch | null;
     heightsFrom: 'generated-shape' | 'naval-rule';
     generatedProportions: { beamToLength: number; heightToLength: number };
     topHeightMeters: number;
@@ -176,7 +199,14 @@ function quantile(sorted: number[], q: number): number {
 export function fitGenerativeShipGlb(
   glb: Uint8Array,
   dims: GenerativeFitDims,
-  opts: { vesselType?: string | null; flipBow?: boolean } = {}
+  opts: {
+    vesselType?: string | null;
+    /** Flips the automatically chosen bow (kept for callers without a photo side). */
+    flipBow?: boolean;
+    photo?: GenerativeFitPhoto | null;
+    /** The user's choice of which side of the photo the bow is on; overrides the automatic choice. */
+    bowSide?: 'auto' | 'left' | 'right';
+  } = {}
 ): GenerativeFitResult {
   const { json, bin } = parseGlb(glb);
   const pos = scenePositions(json, bin);
@@ -221,9 +251,16 @@ export function fitGenerativeShipGlb(
     return vals.length > 10 ? quantile(vals, 0.98) - quantile(vals, 0.02) : wid;
   };
   const widthLowEnd = band(0.04, 0.12), widthHighEnd = band(0.88, 0.96);
-  let bowAtHigh = widthHighEnd <= widthLowEnd;
-  if (opts.flipBow) bowAtHigh = !bowAtHigh;
-  const dir = bowAtHigh ? 1 : -1;
+  const planBowAtHigh = widthHighEnd <= widthLowEnd;
+  const bow = chooseBow({
+    planBowAtHigh,
+    planStrength: (widthLowEnd - widthHighEnd) / Math.max(1e-9, widthLowEnd, widthHighEnd),
+    match: opts.photo ? matchProfiles(meshSideProfile(along, up), opts.photo.profile) : null,
+    bowRightScore: opts.photo?.bowRightScore ?? 0,
+    requestedSide: opts.bowSide ?? 'auto',
+    flipBow: opts.flipBow === true,
+  });
+  const dir = bow.atHigh ? 1 : -1;
 
   // 3. scales: length and beam from the official record; heights at the length's scale unless far above the rule
   const L = Math.max(5, dims.loaMeters), B = Math.max(1, dims.beamMeters);
@@ -253,7 +290,9 @@ export function fitGenerativeShipGlb(
   json.nodes.push({ name: 'CAELUS_GENERATED_SHIP', matrix: m, children: roots });
   json.scenes[sceneIdx] = { ...json.scenes[sceneIdx], nodes: [json.nodes.length - 1] };
   const stats: GenerativeFitResult['stats'] = {
-    bowFrom: opts.flipBow ? 'user-flip' : 'narrower-end',
+    bowFrom: bow.from,
+    bowSide: bow.side,
+    photoMatch: bow.match,
     heightsFrom,
     generatedProportions: { beamToLength: +(wid / len).toFixed(3), heightToLength: +(hgt / len).toFixed(3) },
     topHeightMeters: +(hgt * ky).toFixed(1),
@@ -261,4 +300,50 @@ export function fitGenerativeShipGlb(
   };
   json.asset = { ...json.asset, extras: { ...json.asset?.extras, caelusGenerativeFit: stats } };
   return { glb: writeGlb(json, bin), stats };
+}
+
+/**
+ * Picks the bow end of the generated model.
+ *
+ * - Plan shape: the narrower end, with a strength from how much narrower it is.
+ * - Photo: when the side profile matches one way round clearly better than the other, the model's ends
+ *   map to the photo's ends; the photo's bow cues then say which end is the bow. Its weight grows with
+ *   both the match margin and the cue strength, so a clear photo outvotes a doubtful plan shape and a
+ *   doubtful photo leaves the plan shape in charge.
+ * - The user's side (or flip) turns the automatic choice round; every choice maps one-to-one onto a
+ *   photo side, so flipping always gives the other end.
+ */
+export function chooseBow(p: {
+  planBowAtHigh: boolean;
+  planStrength: number;
+  match: ProfileMatch | null;
+  bowRightScore: number;
+  requestedSide: 'auto' | 'left' | 'right';
+  flipBow: boolean;
+}): { atHigh: boolean; from: GenerativeBowFrom; side: 'left' | 'right'; match: ProfileMatch | null } {
+  const m = p.match;
+  let atHigh = p.planBowAtHigh;
+  let from: GenerativeBowFrom = 'narrower-end';
+  if (m && m.direction !== 0 && Math.abs(p.bowRightScore) >= 0.25) {
+    // photo vote for "bow at the high end": the high end is the photo's right (direction +1) or left (−1)
+    const photoSaysHigh = (m.direction === 1) === (p.bowRightScore >= 0);
+    const weight = Math.min(1, Math.abs(p.bowRightScore) / 1.5) * Math.min(1, Math.abs(m.forward - m.reversed) / 0.1);
+    const total = p.planStrength + (photoSaysHigh ? weight : -weight);
+    if (total !== 0) atHigh = total > 0;
+    from = atHigh === photoSaysHigh ? (atHigh === p.planBowAtHigh ? 'plan-and-photo' : 'photo-profile') : 'narrower-end';
+  }
+  // photo side of the automatic bow; without a clear profile direction the high end stands for the right
+  const highIsRight = !m || m.direction >= 0;
+  const autoSide: 'left' | 'right' = atHigh === highIsRight ? 'right' : 'left';
+  let side = autoSide;
+  if (p.requestedSide !== 'auto' && p.requestedSide !== autoSide) {
+    atHigh = !atHigh;
+    side = p.requestedSide;
+    from = 'user-flip';
+  } else if (p.requestedSide === 'auto' && p.flipBow) {
+    atHigh = !atHigh;
+    side = autoSide === 'right' ? 'left' : 'right';
+    from = 'user-flip';
+  }
+  return { atHigh, from, side, match: m };
 }
