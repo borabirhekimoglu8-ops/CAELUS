@@ -25,6 +25,7 @@ import * as v1PhotoProxy from '../../functions/api/v1/fleet/photo-proxy';
 import * as v1ImoIdentity from '../../functions/api/v1/fleet/imo/[imo]/identity';
 import * as v1VesselPhotoAgent from '../../functions/api/v1/fleet/vessel-photo-agent';
 import * as v1PhotoView from '../../functions/api/v1/fleet/photo-view';
+import * as v1Ship3d from '../../functions/api/v1/fleet/ship3d';
 import * as v1AiModels from '../../functions/api/v1/ai-models';
 import * as v1Regulations from '../../functions/api/v1/regulations/country';
 import * as v1PortEntryRequirements from '../../functions/api/v1/port-entry/requirements';
@@ -406,6 +407,12 @@ async function routeApiRequest(
 
   if (pathname.startsWith('/api/v1/ai-models/')) {
     if (method === 'GET' || method === 'HEAD') return finishMethodResponse(method, await v1AiModels.onRequestGet(ctx));
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/fleet/ship3d') {
+    if (method === 'POST') return v1Ship3d.onRequestPost(ctx);
+    if (method === 'GET') return v1Ship3d.onRequestGet(ctx);
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
 

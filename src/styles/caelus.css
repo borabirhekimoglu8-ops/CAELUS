@@ -768,6 +768,7 @@ body,
 .fleet-model-engine-btn { border: 1px solid #334155; background: transparent; color: #D4D4D4; font-size: 11px; padding: 4px 10px; border-radius: 0; cursor: pointer; }
 .fleet-model-engine-btn.is-active { border-color: #38BDF8; color: #E0F2FE; background: rgba(56, 189, 248, 0.12); }
 .fleet-model-engine-btn:focus-visible { outline: 2px solid #38BDF8; outline-offset: 1px; }
+.fleet-model-engine-note { font-size: 11px; line-height: 1.45; color: #A3A3A3; margin: 0 0 8px; max-width: 62ch; }
 .fleet-model-engine-btn:disabled { opacity: 0.55; cursor: default; }
 .fleet-twin-provenance { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-family: inherit; }
 .fleet-twin-provenance li { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; border-top: 1px solid #1F2937; padding-top: 4px; }
@@ -777,3 +778,4 @@ body,
 .fleet-twin-source--official-record { color: #93C5FD; border-color: #1E3A8A; }
 .fleet-twin-source--photo-measured { color: #6EE7B7; border-color: #065F46; }
 .fleet-twin-source--naval-rule { color: #FCD34D; border-color: #78350F; }
+.fleet-twin-source--ai-generated { color: #C4B5FD; border-color: #4C1D95; }
