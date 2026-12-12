@@ -130,7 +130,8 @@ export interface ProfileMatch {
 
 /** Compares a generated profile (low → high `along`) with the photo's (left → right), both ways round. */
 export function matchProfiles(generated: ArrayLike<number>, photo: ArrayLike<number>): ProfileMatch {
-  const rev = Array.from(generated).reverse();
+  const n = generated.length;
+  const rev = Array.from({ length: n }, (_, i) => generated[n - 1 - i]);
   const forward = profileAgreement(generated, photo);
   const reversed = profileAgreement(rev, photo);
   const margin = forward - reversed;
