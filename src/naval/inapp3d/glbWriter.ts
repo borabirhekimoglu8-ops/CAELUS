@@ -130,17 +130,24 @@ function crc32(bytes: Uint8Array, start: number, end: number): number {
 
 /** Uncompressed (stored-deflate) RGB PNG, top row first. Used where no canvas encoder exists. */
 export function encodeRgbPngStored(image: RawRgbaImage): Uint8Array<ArrayBuffer> {
+  return encodePngStored(image, 3);
+}
+
+/** Uncompressed (stored-deflate) RGBA PNG, top row first: keeps the alpha channel (e.g. a ship cutout). */
+export function encodeRgbaPngStored(image: RawRgbaImage): Uint8Array<ArrayBuffer> {
+  return encodePngStored(image, 4);
+}
+
+function encodePngStored(image: RawRgbaImage, channels: 3 | 4): Uint8Array<ArrayBuffer> {
   const { width, height, rgba } = image;
-  const rowLen = width * 3 + 1;
+  const rowLen = width * channels + 1;
   const raw = new Uint8Array(rowLen * height);
   for (let y = 0; y < height; y++) {
     raw[y * rowLen] = 0;
     for (let x = 0; x < width; x++) {
       const s = (y * width + x) * 4;
-      const d = y * rowLen + 1 + x * 3;
-      raw[d] = rgba[s];
-      raw[d + 1] = rgba[s + 1];
-      raw[d + 2] = rgba[s + 2];
+      const d = y * rowLen + 1 + x * channels;
+      for (let c = 0; c < channels; c++) raw[d + c] = rgba[s + c];
     }
   }
   const blocks = Math.max(1, Math.ceil(raw.length / 65535));
@@ -176,7 +183,7 @@ export function encodeRgbPngStored(image: RawRgbaImage): Uint8Array<ArrayBuffer>
   idv.setUint32(0, width);
   idv.setUint32(4, height);
   ihdr[8] = 8;
-  ihdr[9] = 2;
+  ihdr[9] = channels === 4 ? 6 : 2;
   chunks.push(['IHDR', ihdr], ['IDAT', zlib.subarray(0, p)], ['IEND', new Uint8Array(0)]);
   const size = 8 + chunks.reduce((s, [, d]) => s + 12 + d.byteLength, 0);
   const out = new Uint8Array(new ArrayBuffer(size));

@@ -35,6 +35,8 @@ export interface PagesEnv {
   MARINETRAFFIC_API_KEY?: string;
   VESSELFINDER_API_KEY?: string;
   TRELLIS2_SIDECAR_URL?: string;
+  /** Base URL of this app's own TRELLIS.2 GPU service (services/ship3d-modal), e.g. https://<workspace>--caelus-ship3d.modal.run */
+  CAELUS_SHIP3D_URL?: string;
   HF_TOKEN?: string;
   TRIPO3D_API_KEY?: string;
   MESHY_API_KEY?: string;
