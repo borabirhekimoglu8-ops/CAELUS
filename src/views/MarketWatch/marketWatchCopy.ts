@@ -198,7 +198,7 @@ export const MARKET_WATCH_COPY: Record<'tr' | 'en', MarketWatchCopy> = { tr, en 
 
 /** Haber öğesi görseli yoksa kullanılan gerçek arşiv fotoğrafları (yerel, `public/assets/v6`). */
 export const ARCHIVE_PHOTOS: Record<GazetteSection, string> = {
-  bogaz: '/assets/v6/turkish-straits-aerial.jpg',
+  bogaz: '/assets/v7/bosphorus-sculpt-poster.jpg',
   piyasa: '/assets/v6/hero-container-ship.jpg',
   mevzuat: '/assets/v6/vessel-bridge.jpg',
   sosyal: '/assets/v6/bosporus-traffic.jpg',
