@@ -57,7 +57,7 @@ async function ask(c) {
   const t0 = Date.now();
   const res = await fetch(`${BASE}/api/v1/core/chat`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Origin: new URL(BASE).origin },
     body: JSON.stringify({ query: c.q, language: 'tr', history: c.history ?? [] }),
   });
   let body = null;

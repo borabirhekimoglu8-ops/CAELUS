@@ -30,6 +30,8 @@ export interface PagesEnv {
   DB?: D1DatabaseLike;
   SHIP_PHOTOS?: KvNamespaceLike;
   AI?: CloudflareAiBinding;
+  /** Cloudflare rate limiter binding for the AI endpoints (see functions/api/_ai_guard.ts). */
+  AI_RATE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   AISSTREAM_API_KEY?: string;
   BARENTSWATCH_CLIENT_ID?: string;
   MARINETRAFFIC_API_KEY?: string;

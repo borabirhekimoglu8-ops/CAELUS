@@ -13,6 +13,8 @@ interface CaelusErrorBoundaryProps {
   children: React.ReactNode;
   fallbackTitle?: string;
   onResetToHome?: () => void;
+  /** Optional replacement view (e.g. a flat route drawing when the 3D map can't start). Gets a retry handle. */
+  renderFallback?: (ctx: { errorMessage: string; retry: () => void }) => React.ReactNode;
 }
 
 interface CaelusErrorBoundaryState {
@@ -63,9 +65,17 @@ export class CaelusErrorBoundary extends React.Component<
     this.props.onResetToHome?.();
   };
 
+  private handleRetry = () => {
+    this.setState({ hasError: false, errorMessage: '', isChunkError: false });
+  };
+
   render(): React.ReactNode {
     if (!this.state.hasError) {
       return this.props.children;
+    }
+
+    if (this.props.renderFallback && !this.state.isChunkError) {
+      return this.props.renderFallback({ errorMessage: this.state.errorMessage, retry: this.handleRetry });
     }
 
     const activeLoc = detectActiveLocale();
