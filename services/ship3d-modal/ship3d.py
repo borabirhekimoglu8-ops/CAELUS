@@ -1,7 +1,7 @@
 """CAELUS ship photo -> 3D (TRELLIS.2, MIT) on Modal serverless GPU.
 
 Deploy:   modal deploy services/ship3d-modal/ship3d.py
-Needs:    a Modal secret named "huggingface" with HF_TOKEN (read token of an
+Needs:    a Modal secret named "huggingface-secret" with HF_TOKEN (read token of an
           account that accepted the DINOv3 licence, which TRELLIS.2 uses as
           its image encoder).
 
@@ -109,10 +109,14 @@ def _square_premultiplied(img):
     return Image.fromarray((rgb * 255).astype(np.uint8))
 
 
+# Modal's "Hugging Face" secret template is named "huggingface-secret".
+HF_SECRET = os.environ.get("CAELUS_SHIP3D_HF_SECRET", "huggingface-secret")
+
+
 @app.cls(
     gpu=GPU,
     volumes={"/models": models},
-    secrets=[modal.Secret.from_name("huggingface")],
+    secrets=[modal.Secret.from_name(HF_SECRET)],
     timeout=600,
     scaledown_window=60,
     max_containers=2,
@@ -123,6 +127,10 @@ class Ship3D:
         import torch
         from trellis2.pipelines import Trellis2ImageTo3DPipeline
 
+        # The template stores HF_TOKEN; accept the other common key names too.
+        for key in ("HUGGINGFACE_TOKEN", "HUGGING_FACE_HUB_TOKEN", "HF_API_TOKEN"):
+            if not os.environ.get("HF_TOKEN") and os.environ.get(key):
+                os.environ["HF_TOKEN"] = os.environ[key]
         t = time.time()
         self.pipeline = Trellis2ImageTo3DPipeline.from_pretrained("microsoft/TRELLIS.2-4B")
         self.pipeline.low_vram = False

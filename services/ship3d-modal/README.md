@@ -29,7 +29,7 @@ workspace with no payment method, work stops when the monthly free credit is use
 
 1. Modal account (Starter, no card). `pip install modal` then `modal token new` (approve in the browser).
 2. Accept the DINOv3 licence on Hugging Face with the account whose read token you use, then create the Modal
-   secret `huggingface` with `HF_TOKEN` (Modal dashboard, Secrets, "Hugging Face" template).
+   secret `huggingface-secret` with `HF_TOKEN` (another name: set `CAELUS_SHIP3D_HF_SECRET` when deploying) (Modal dashboard, Secrets, "Hugging Face" template).
 3. `modal deploy services/ship3d-modal/ship3d.py`. The first image build compiles CuMesh, FlexGEMM and o-voxel
    (CUDA 12.4, sm 80/86/89/90). The first job downloads the weights into the `caelus-ship3d-models` volume.
 4. Set the Worker variable `CAELUS_SHIP3D_URL` to the printed `web` URL (`https://<workspace>--caelus-ship3d.modal.run`).
