@@ -137,6 +137,54 @@ const STRAIT_META_BY_ID: Record<
       fr: 'CNUDM Partie III Passage en Transit',
     },
   },
+  hormuz_strait: {
+    name: {
+      en: 'Strait of Hormuz',
+      el: 'Στενό του Ορμούζ',
+      fr: "Détroit d'Ormuz",
+    },
+    treaty: {
+      en: 'UNCLOS Part III / IMO TSS Strait of Hormuz',
+      el: 'UNCLOS Μέρος III / IMO TSS Στενό του Ορμούζ',
+      fr: "CNUDM Partie III / DST OMI du détroit d'Ormuz",
+    },
+  },
+  bab_el_mandeb: {
+    name: {
+      en: 'Bab el-Mandeb Strait',
+      el: 'Στενό Μπαμπ ελ-Μαντέμπ',
+      fr: 'Détroit de Bab el-Mandeb',
+    },
+    treaty: {
+      en: 'UNCLOS Part III / IMO Red Sea Corridor TSS',
+      el: 'UNCLOS Μέρος III / IMO TSS Διαδρόμου Ερυθράς Θάλασσας',
+      fr: 'CNUDM Partie III / DST OMI du couloir de la mer Rouge',
+    },
+  },
+  malacca_strait: {
+    name: {
+      en: 'Strait of Malacca (STRAITREP)',
+      el: 'Στενό της Μαλάκκας (STRAITREP)',
+      fr: 'Détroit de Malacca (STRAITREP)',
+    },
+    treaty: {
+      en: 'IMO STRAITREP Mandatory Ship Reporting (MPA/Marine Dept)',
+      el: 'IMO STRAITREP Υποχρεωτική Αναφορά Πλοίων (MPA/Marine Dept)',
+      fr: 'OMI STRAITREP Compte rendu obligatoire des navires (MPA/Marine Dept)',
+    },
+  },
+  panama_canal: {
+    name: {
+      en: 'Panama Canal (ACP)',
+      el: 'Διώρυγα του Παναμά (ACP)',
+      fr: 'Canal de Panama (ACP)',
+    },
+    treaty: {
+      en: 'ACP Panama Canal Maritime Regulations',
+      el: 'Ναυτιλιακοί Κανονισμοί Διώρυγας Παναμά (ACP)',
+      fr: 'Règlement maritime du canal de Panama (ACP)',
+    },
+  },
 };
 
 export function localizeStraitName(id: string, fallbackName: string, locale?: ActiveLocaleCode): string {
