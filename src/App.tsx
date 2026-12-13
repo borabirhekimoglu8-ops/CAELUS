@@ -188,6 +188,11 @@ const CommercialAndClassDrawer = lazy(() =>
     default: m.CommercialAndClassDrawer,
   }))
 );
+const ManifestCheckPanel = lazy(() =>
+  import('./components/ManifestCheckPanel').then((m) => ({
+    default: m.ManifestCheckPanel,
+  }))
+);
 const ExecutiveFeasibilityReportView = lazy(() =>
   import('./components/ExecutiveFeasibilityReportView').then((m) => ({
     default: m.ExecutiveFeasibilityReportView,
@@ -1420,6 +1425,7 @@ const AppInner: React.FC = () => {
               titleKey="slot-manifests-title"
               defaultShowAllRoles={true}
             />
+            <ManifestCheckPanel />
           </div>
         );
       case 'executive_report':

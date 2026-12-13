@@ -61,8 +61,10 @@ import { VoyageDialog, VoyagesStrip, useVoyages, voyagesCopy } from './home/Voya
 import { DesignSystemDialog, designSystemCopy } from './home/DesignSystem';
 import { DataStatusDialog, dataStatusCopy, type DataSourceRow, type DataSourceState } from './home/DataStatus';
 import { FieldModeScreen, fieldModeCopy } from './home/FieldMode';
+import { DayPlanBand } from './home/DayPlan';
 import {
   addVoyageDecision,
+  type VoyageEvidence,
   addVoyageEvent,
   createVoyage,
   findOpenVoyage,
@@ -588,6 +590,19 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
     onLaunchPassage();
   };
   // Veri durumu merkezi: yalnız ana ekranın zaten okuduğu gerçek durumdan kurulur.
+  /** Kaynak damgası: karar yazıldığı andaki hava değerleri, kaynağı ve alındığı zamanla. Veri yoksa damga yok. */
+  const decisionEvidence = (): VoyageEvidence | null =>
+    liveWeatherRec
+      ? {
+          source: liveWeatherRec.sourceLabel,
+          asOf: liveWeatherRec.fetchedAtIso,
+          state: liveWeatherFresh ? 'live' : 'cached',
+          windKnots: liveWeatherRec.snapshot.windSpeedKnots,
+          waveMeters: liveWeatherRec.snapshot.waveHeightMeters,
+          visibilityNm: liveWeatherRec.snapshot.visibilityNm,
+        }
+      : null;
+
   const dataStatusRows = (): DataSourceRow[] => {
     const tr = locale === 'tr';
     const fromLoad = (r: { data: unknown; fromCache: boolean; asOf: string | null; error: string | null } | null): DataSourceState =>
@@ -1683,7 +1698,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                 }
                 sources={dataStatusRows()}
                 onAdvance={(id, next) => applyVoyages((prev) => setVoyageStatus(prev, id, next, new Date().toISOString()))}
-                onAddDecision={(id, text) => applyVoyages((prev) => addVoyageDecision(prev, id, text, new Date().toISOString()))}
+                onAddDecision={(id, text) => applyVoyages((prev) => addVoyageDecision(prev, id, text, new Date().toISOString(), decisionEvidence()))}
                 onClose={() => setFieldOpen(false)}
               />
             ) : null}
@@ -1711,10 +1726,31 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                 onClose={() => setOpenVoyageId(null)}
                 onAddDecision={(text) => {
                   const id = openVoyage.id;
-                  applyVoyages((prev) => addVoyageDecision(prev, id, text, new Date().toISOString()));
+                  applyVoyages((prev) => addVoyageDecision(prev, id, text, new Date().toISOString(), decisionEvidence()));
                 }}
               />
             ) : null}
+
+            {/* Gün planı: bugünkü açık seferler, sıradaki adımları ve o anki hava uyarıları tek bantta. */}
+            <DayPlanBand
+              locale={locale}
+              voyages={voyages}
+              portName={voyagePortName}
+              weather={
+                liveWeatherRec
+                  ? {
+                      windKnots: liveWeatherRec.snapshot.windSpeedKnots,
+                      waveMeters: liveWeatherRec.snapshot.waveHeightMeters,
+                      visibilityNm: liveWeatherRec.snapshot.visibilityNm,
+                      asOf: liveWeatherRec.fetchedAtIso,
+                      fresh: liveWeatherFresh,
+                      source: liveWeatherRec.sourceLabel,
+                    }
+                  : null
+              }
+              onOpen={setOpenVoyageId}
+              onAdvance={(id, next) => applyVoyages((prev) => setVoyageStatus(prev, id, next, new Date().toISOString()))}
+            />
 
             {/* Sabah özeti: kapalı bölümden ana ekrana, rota bandının hemen altına taşındı (silme yok). */}
             {passageExtra ? (
