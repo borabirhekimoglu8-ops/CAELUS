@@ -67,10 +67,10 @@ breadcrumb-port-authority = Liman Başkanlığı
 breadcrumb-coastal-facility = Kıyı Tesisi
 breadcrumb-berth = Rıhtım
 breadcrumb-vessel = Gemi
-breadcrumb-unassigned-authority = Liman Seçilmedi
+breadcrumb-unassigned-authority = Henüz liman seçilmedi
 breadcrumb-unassigned-facility = Terminal Bekleniyor
 breadcrumb-unassigned-berth = Rıhtım Bekleniyor
-breadcrumb-unassigned-vessel = IMO Bekleniyor
+breadcrumb-unassigned-vessel = Gemi seçilmedi
 
 # --- Left Collapsible Navigation Rail (56px <-> 240px) ---
 rail-aria = Ana Çalışma Alanı Gezinmesi

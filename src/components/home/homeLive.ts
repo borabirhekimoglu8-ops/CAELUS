@@ -63,6 +63,8 @@ export interface HomeLiveCopy {
   routeDistance: (nm: number) => string;
   routeStraitsLive: string;
   routeNeedPorts: string;
+  /** Boş formda tek dokunuşla doldurulan örnek rota düğmesi. */
+  routeExample: string;
 }
 
 const tr: HomeLiveCopy = {
@@ -84,6 +86,7 @@ const tr: HomeLiveCopy = {
   routeDistance: (nm) => `Büyük daire mesafesi ${nm.toLocaleString('tr-TR')} NM`,
   routeStraitsLive: 'Boğazlarda şu an',
   routeNeedPorts: 'Çıkış ve varış limanını seçin',
+  routeExample: 'Örnek rota: Çeşme → Sakız',
 };
 
 const en: HomeLiveCopy = {
@@ -105,6 +108,7 @@ const en: HomeLiveCopy = {
   routeDistance: (nm) => `Great-circle distance ${nm.toLocaleString('en-GB')} NM`,
   routeStraitsLive: 'Straits right now',
   routeNeedPorts: 'Select origin and destination ports',
+  routeExample: 'Try an example: Cesme → Chios',
 };
 
 export function homeLiveCopy(locale: string): HomeLiveCopy {

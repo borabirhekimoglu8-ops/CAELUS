@@ -422,3 +422,20 @@
     animation: none !important;
   }
 }
+
+/* ---------- Boğaz çizimi: hareketli katman (CAELUS'un kendi çizimi) ---------- */
+.caelus-bosphorus-motion { pointer-events: none; }
+.caelus-bosphorus-motion .cxb-clouds { animation: cxbClouds 90s ease-in-out infinite alternate; }
+.caelus-bosphorus-motion .cxb-glints-a { animation: cxbGlintA 14s ease-in-out infinite alternate; }
+.caelus-bosphorus-motion .cxb-glints-b { animation: cxbGlintB 19s ease-in-out infinite alternate; }
+.caelus-bosphorus-motion .cxb-twinkle { animation: cxbTwinkle 4.5s ease-in-out infinite; }
+.caelus-bosphorus-motion .cxb-ferry { animation: cxbFerry 80s linear infinite; }
+.caelus-bosphorus-motion[data-paused='true'] * { animation-play-state: paused; }
+@keyframes cxbClouds { from { transform: translateX(-50px); } to { transform: translateX(50px); } }
+@keyframes cxbGlintA { from { transform: translateX(0); opacity: 1; } to { transform: translateX(-26px); opacity: 0.55; } }
+@keyframes cxbGlintB { from { transform: translateX(0); opacity: 0.6; } to { transform: translateX(22px); opacity: 1; } }
+@keyframes cxbTwinkle { 0%, 100% { opacity: 0.9; } 50% { opacity: 0.25; } }
+@keyframes cxbFerry { from { transform: translateX(-260px); } to { transform: translateX(1860px); } }
+@media (prefers-reduced-motion: reduce) {
+  .caelus-bosphorus-motion { display: none; }
+}

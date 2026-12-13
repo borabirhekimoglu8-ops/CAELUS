@@ -160,6 +160,8 @@ const V6_HOME_COPY: Record<
     techTitle: string;
     openAuditAction: string;
     statusLive: string;
+    /** Canlı kontrolü olmayan, yalnız kullanılan teknoloji rozeti. */
+    statusInUse: string;
     statusWaiting: string;
     /** Doğrulama tamamlanmadığında gösterilir; "yerel doğrulandı" demez, çünkü doğrulanmadı. */
     statusOfflineCache: string;
@@ -176,7 +178,7 @@ const V6_HOME_COPY: Record<
     nationalGate: 'Ulusal Kapı',
     codePlaceholder: 'KOD',
     depthPrefix: 'Su derinliği',
-    waitingLiveWeather: 'Canlı deniz verisi bekleniyor (Daemon :8787)',
+    waitingLiveWeather: 'Canlı deniz verisi bağlanınca burada görünür',
     offlineCachePrefix: 'ÇEVRİMDIŞI ÖNBELLEK (Son Canlı:',
     liveWeatherTag: 'CANLI DENİZ VERİSİ',
     quickFleet: 'Filo Stüdyosu (IMO)',
@@ -216,14 +218,15 @@ const V6_HOME_COPY: Record<
     filterVault: 'Kasa ve Raporlama',
     openDomainAction: 'Aç →',
     openModuleAction: 'Modüle Geç →',
-    techKicker: '03 · CANLI DOĞRULAMA & GÜVENLİK OMURGASI',
-    techTitle: '6 Temel Teknoloji — Canlı API Durumu',
+    techKicker: '03 · ALTYAPI VE KONTROLLER',
+    techTitle: 'Kullanılan teknolojiler ve son kontrol sonucu',
     openAuditAction: 'Tam Güvenlik & SBOM Denetimi →',
-    statusLive: 'CANLI DOĞRULANDI',
-    statusWaiting: 'DAEMON BEKLENİYOR',
-    statusOfflineCache: 'DOĞRULANMADI',
+    statusLive: 'KONTROL GEÇTİ',
+    statusInUse: 'KULLANIMDA',
+    statusWaiting: 'Yerel motor bağlı değil',
+    statusOfflineCache: 'KONTROL EDİLMEDİ',
     footerBrand: 'CAELUS MARITIME OS',
-    footerTech: 'Ada SPARK 2014 · Lean 4 · Ed25519 + ML-KEM-768 · MapLibre v5 · OpenUSD · CycloneDX 1.5 SBOM',
+    footerTech: 'Deniz operasyonları için rota, liman ve fizibilite aracı',
     footerContact: 'contact@caelusmaritime.dev',
   },
   en: {
@@ -234,7 +237,7 @@ const V6_HOME_COPY: Record<
     nationalGate: 'National Gate',
     codePlaceholder: 'CODE',
     depthPrefix: 'Depth',
-    waitingLiveWeather: 'Awaiting live marine feed (Daemon :8787)',
+    waitingLiveWeather: 'Live sea data appears here once connected',
     offlineCachePrefix: 'OFFLINE CACHE (Last Live:',
     liveWeatherTag: 'LIVE MARINE FEED',
     quickFleet: 'Fleet Studio (IMO)',
@@ -274,14 +277,15 @@ const V6_HOME_COPY: Record<
     filterVault: 'Vault & Reporting',
     openDomainAction: 'Open →',
     openModuleAction: 'Launch Module →',
-    techKicker: '03 · LIVE VERIFICATION & SECURITY SPINE',
-    techTitle: '6 Core Technologies — Live API Status',
+    techKicker: '03 · FOUNDATIONS AND CHECKS',
+    techTitle: 'Technologies in use and their last check',
     openAuditAction: 'Open Full Security & SBOM Audit →',
-    statusLive: 'LIVE VERIFIED',
-    statusWaiting: 'AWAITING DAEMON',
-    statusOfflineCache: 'NOT VERIFIED',
+    statusLive: 'CHECK PASSED',
+    statusInUse: 'IN USE',
+    statusWaiting: 'Local engine not connected',
+    statusOfflineCache: 'NOT CHECKED',
     footerBrand: 'CAELUS MARITIME OS',
-    footerTech: 'Ada SPARK 2014 · Lean 4 · Ed25519 + ML-KEM-768 · MapLibre v5 · OpenUSD · CycloneDX 1.5 SBOM',
+    footerTech: 'Route, port and feasibility tool for maritime operations',
     footerContact: 'contact@caelusmaritime.dev',
   },
   el: {
@@ -292,7 +296,7 @@ const V6_HOME_COPY: Record<
     nationalGate: 'Εθνική Πύλη',
     codePlaceholder: 'ΚΩΔ',
     depthPrefix: 'Βάθος',
-    waitingLiveWeather: 'Αναμονή ζωντανών θαλάσσιων δεδομένων (Daemon :8787)',
+    waitingLiveWeather: 'Τα ζωντανά θαλάσσια δεδομένα εμφανίζονται εδώ μόλις συνδεθεί',
     offlineCachePrefix: 'ΠΡΟΣΩΡΙΝΗ ΜΝΗΜΗ ΕΚΤΟΣ ΣΥΝΔΕΣΗΣ (Τελευταία:',
     liveWeatherTag: 'ΖΩΝΤΑΝΑ ΔΕΔΟΜΕΝΑ',
     quickFleet: 'Στούντιο Στόλου (IMO)',
@@ -331,14 +335,15 @@ const V6_HOME_COPY: Record<
     filterVault: 'Αρχείο & Αναφορές',
     openDomainAction: 'Άνοιγμα →',
     openModuleAction: 'Μετάβαση →',
-    techKicker: '03 · ΖΩΝΤΑΝΗ ΕΠΑΛΗΘΕΥΣΗ & ΑΣΦΑΛΕΙΑ',
-    techTitle: '6 Βασικές Τεχνολογίες — Ζωντανή Κατάσταση API',
+    techKicker: '03 · ΥΠΟΔΟΜΗ ΚΑΙ ΕΛΕΓΧΟΙ',
+    techTitle: 'Τεχνολογίες σε χρήση και ο τελευταίος έλεγχος',
     openAuditAction: 'Πλήρης Έλεγχος Ασφαλείας & SBOM →',
-    statusLive: 'ΕΠΑΛΗΘΕΥΜΕΝΟ',
-    statusWaiting: 'ΑΝΑΜΟΝΗ DAEMON',
-    statusOfflineCache: 'ΜΗ ΕΠΑΛΗΘΕΥΜΕΝΟ',
+    statusLive: 'ΕΛΕΓΧΟΣ ΟΚ',
+    statusInUse: 'ΣΕ ΧΡΗΣΗ',
+    statusWaiting: 'Η τοπική μηχανή δεν είναι συνδεδεμένη',
+    statusOfflineCache: 'ΧΩΡΙΣ ΕΛΕΓΧΟ',
     footerBrand: 'CAELUS MARITIME OS',
-    footerTech: 'Ada SPARK 2014 · Lean 4 · Ed25519 + ML-KEM-768 · MapLibre v5 · OpenUSD · CycloneDX 1.5 SBOM',
+    footerTech: 'Εργαλείο διαδρομών, λιμένων και σκοπιμότητας για ναυτιλιακές εργασίες',
     footerContact: 'contact@caelusmaritime.dev',
   },
   fr: {
@@ -349,7 +354,7 @@ const V6_HOME_COPY: Record<
     nationalGate: 'Porte Nationale',
     codePlaceholder: 'CODE',
     depthPrefix: 'Profondeur',
-    waitingLiveWeather: 'En attente des données maritimes en direct (Daemon :8787)',
+    waitingLiveWeather: 'Les données marines en direct apparaissent ici une fois connecté',
     offlineCachePrefix: 'CACHE HORS LIGNE (Dernier direct :',
     liveWeatherTag: 'DONNÉES MARITIMES DIRECT',
     quickFleet: 'Studio Flotte (IMO)',
@@ -388,14 +393,15 @@ const V6_HOME_COPY: Record<
     filterVault: 'Coffre & Rapports',
     openDomainAction: 'Ouvrir →',
     openModuleAction: 'Accéder →',
-    techKicker: '03 · VÉRIFICATION EN DIRECT & SÉCURITÉ',
-    techTitle: '6 Technologies Clés — État API en Direct',
+    techKicker: '03 · FONDATIONS ET CONTRÔLES',
+    techTitle: 'Technologies utilisées et dernier contrôle',
     openAuditAction: 'Audit Sécurité & SBOM Complet →',
-    statusLive: 'VÉRIFIÉ EN DIRECT',
-    statusWaiting: 'ATTENTE DAEMON',
-    statusOfflineCache: 'NON VÉRIFIÉ',
+    statusLive: 'CONTRÔLE RÉUSSI',
+    statusInUse: 'EN SERVICE',
+    statusWaiting: 'Moteur local non connecté',
+    statusOfflineCache: 'NON CONTRÔLÉ',
     footerBrand: 'CAELUS MARITIME OS',
-    footerTech: 'Ada SPARK 2014 · Lean 4 · Ed25519 + ML-KEM-768 · MapLibre v5 · OpenUSD · CycloneDX 1.5 SBOM',
+    footerTech: 'Outil de route, de port et de faisabilité pour les opérations maritimes',
     footerContact: 'contact@caelusmaritime.dev',
   },
 };
@@ -490,6 +496,9 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
   const [originSearch, setOriginSearch] = useState('');
   const [destSearch, setDestSearch] = useState('');
   const [originOptions, setOriginOptions] = useState<MaritimePort[]>([...VERIFIED_MARITIME_PORTS]);
+  // Boş formda önerilen örnek rota (Çeşme → Sakız); kayıtta yoksa düğme hiç görünmez.
+  const exampleOrigin = VERIFIED_MARITIME_PORTS.find((p) => p.unlocode === 'TRCES');
+  const exampleDestination = VERIFIED_MARITIME_PORTS.find((p) => p.unlocode === 'GRJKH');
   const [destOptions, setDestOptions] = useState<MaritimePort[]>([...VERIFIED_MARITIME_PORTS]);
   const [openDropdown, setOpenDropdown] = useState<'origin' | 'dest' | null>(null);
   const portCardRef = useRef<HTMLDivElement | null>(null);
@@ -723,24 +732,14 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                   pointerEvents: 'none',
                 }}
               >
-                <img
-                  src="/assets/v6/hero-container-ship.jpg"
-                  alt=""
-                  data-testid="v6-hero-photo"
-                  style={{
-                    width: '100%',
-                    height: '100%',
-                    objectFit: 'cover',
-                    objectPosition: 'center',
-                    display: 'block',
-                  }}
-                />
+                {/* CAELUS'un kendi Boğaz çizimi: telifsiz, yavaş hareketli */}
+                <BosphorusLoop alt="" imgTestId="v6-hero-photo" />
                 <div
                   style={{
                     position: 'absolute',
                     inset: 0,
                     background:
-                      'linear-gradient(180deg, rgba(5,10,18,0.05) 0%, rgba(5,10,18,0.25) 45%, rgba(5,10,18,0.88) 100%)',
+                      'linear-gradient(90deg, rgba(5,10,18,0.72) 0%, rgba(5,10,18,0.35) 42%, rgba(5,10,18,0) 70%), linear-gradient(180deg, rgba(5,10,18,0) 55%, rgba(5,10,18,0.85) 100%)',
                   }}
                 />
               </div>
@@ -1018,6 +1017,11 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                       )}
                     </div>
 
+                    {/* Kalkış → varış tek satırda okunsun diye ara ok */}
+                    <span aria-hidden="true" className="caelus-v6-port-arrow">
+                      <ArrowRight size={16} />
+                    </span>
+
                     {/* Destination Port Selector Column (Dedicated label above auto-height button — 0px overlap) */}
                     <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 }}>
                       <span
@@ -1206,9 +1210,9 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                       disabled={!canLaunch}
                       aria-describedby={canLaunch ? undefined : 'home-launch-help'}
                       onClick={onLaunchPassage}
-                      className="caelus-btn-primary"
+                      className="caelus-btn-primary caelus-v6-launch-btn"
                       style={{
-                        minHeight: '62px',
+                        minHeight: '48px',
                         alignSelf: 'end',
                         padding: '0 24px',
                         fontSize: '12px',
@@ -1249,9 +1253,25 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                         ) : null}
                       </>
                     ) : (
-                      <span id="home-launch-help" data-testid="home-launch-help">
-                        {originPort && destinationPort ? tf('home-route-same-port') : liveCopy.routeNeedPorts}
-                      </span>
+                      <>
+                        <span id="home-launch-help" data-testid="home-launch-help">
+                          {originPort && destinationPort ? tf('home-route-same-port') : liveCopy.routeNeedPorts}
+                        </span>
+                        {!originPort && !destinationPort && exampleOrigin && exampleDestination ? (
+                          <button
+                            type="button"
+                            data-testid="home-route-example-btn"
+                            className="caelus-btn-ghost"
+                            onClick={() => {
+                              onSelectOrigin(exampleOrigin);
+                              onSelectDestination(exampleDestination);
+                            }}
+                            style={{ height: '32px', padding: '0 12px', fontSize: '12px', background: '#000000' }}
+                          >
+                            {liveCopy.routeExample}
+                          </button>
+                        ) : null}
+                      </>
                     )}
                   </div>
 
@@ -1364,9 +1384,6 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                           >
                             {copy.waitingLiveWeather}
                           </span>
-                          <span style={{ color: '#9BA3B0' }}>
-                            {'— kn · — °C · — NM'}
-                          </span>
                         </>
                       )}
                     </div>
@@ -1478,7 +1495,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                           <span
                             data-testid="v6-video-credit"
                             title={BOSPHORUS_LOOP_CREDIT_FULL}
-                            style={{ position: 'absolute', right: 0, bottom: 0, padding: '2px 8px', fontSize: '10px', background: 'rgba(0,0,0,0.72)', color: '#D5DAE1' }}
+                            style={{ position: 'absolute', right: 0, bottom: 0, padding: '2px 8px', fontSize: '12px', background: 'rgba(0,0,0,0.72)', color: '#D5DAE1' }}
                           >
                             {BOSPHORUS_LOOP_CREDIT}
                           </span>
@@ -1730,11 +1747,13 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                       {
                         name: 'MapLibre v5 + PMTiles',
                         ok: true,
+                        inUse: true,
                         detail: 'basemap.pmtiles · Globe ↔ Mercator · TSS',
                       },
                       {
                         name: 'OpenUSD (.USDA / .USDZ)',
                         ok: true,
+                        inUse: true,
                         detail: '#usda 1.0 · 64B STORED .usdz + .glb',
                       },
                       {
@@ -1770,7 +1789,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                               border: `1px solid ${tech.ok ? '#10B981' : '#CBD5E1'}`,
                             }}
                           >
-                            {tech.ok ? copy.statusLive : copy.statusOfflineCache}
+                            {'inUse' in tech && tech.inUse ? copy.statusInUse : tech.ok ? copy.statusLive : copy.statusOfflineCache}
                           </span>
                         </div>
                         <div className="caelus-telemetry-num" style={{ fontSize: '11.5px', color: '#374151' }}>

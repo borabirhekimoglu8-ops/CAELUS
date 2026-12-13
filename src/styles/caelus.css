@@ -344,9 +344,21 @@ body,
 /* v6 Home Hub Responsive Grids (Zero Label/Button Overlap) */
 .caelus-v6-port-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-  gap: 14px;
+  /* Kalkış → varış tek satır; başlat düğmesi altta tam genişlik */
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 12px;
   align-items: stretch;
+}
+.caelus-v6-port-arrow {
+  align-self: end;
+  height: 62px;
+  display: inline-flex;
+  align-items: center;
+  color: #9ba3b0;
+}
+.caelus-v6-port-grid > .caelus-v6-launch-btn {
+  grid-column: 1 / -1;
+  width: 100%;
 }
 
 .caelus-v6-photo-grid {
@@ -391,6 +403,9 @@ body,
   .caelus-v6-port-grid {
     grid-template-columns: 1fr;
     align-items: stretch;
+  }
+  .caelus-v6-port-arrow {
+    display: none;
   }
   .caelus-v6-photo-grid {
     grid-template-columns: 1fr;

@@ -376,8 +376,8 @@ export const V7_COPY: Record<CaelusLocale, V7LivingMindCopy> = {
     passLabel: 'VERIFIED',
     failLabel: 'BLOCKED',
     jumpToDispatchBtn: '7-Agent Voice & Dispatch Console ↓',
-    homeStripEyebrow: 'CAELUS CORE v7 · AUTONOMOUS LIVING MIND',
-    homeStripTitle: 'Continuous Perception · DARPA L2M Calibration · HJI/CBF Shield · Wasmtime Evolution',
+    homeStripEyebrow: 'CAELUS CORE · LEARNING ENGINE (EXPERIMENTAL)',
+    homeStripTitle: 'Runs on the local engine. When connected, it shows its heartbeat and whether its safety lock is intact.',
     homeStripOpenBtn: 'Open Living Mind v7 →',
   },
   tr: {
@@ -563,8 +563,8 @@ export const V7_COPY: Record<CaelusLocale, V7LivingMindCopy> = {
     passLabel: 'DOĞRULANDI',
     failLabel: 'ENGELLENDİ',
     jumpToDispatchBtn: '7 Ajanlı Ses ve Sevk Konsolu ↓',
-    homeStripEyebrow: 'CAELUS ÇEKİRDEK v7 · OTONOM YAŞAYAN ZİHİN',
-    homeStripTitle: 'Sürekli Algı · DARPA L2M Kalibrasyon · HJI/CBF Kalkanı · Wasmtime Evrimi',
+    homeStripEyebrow: 'CAELUS ÇEKİRDEK · ÖĞRENEN MOTOR (DENEYSEL)',
+    homeStripTitle: 'Yerel motorda çalışır. Bağlıyken çalışma sinyalini ve güvenlik kilidinin sağlam olup olmadığını gösterir.',
     homeStripOpenBtn: 'Yaşayan Zihin v7’yi Aç →',
   },
   el: {
@@ -750,8 +750,8 @@ export const V7_COPY: Record<CaelusLocale, V7LivingMindCopy> = {
     passLabel: 'ΕΠΑΛΗΘΕΥΜΕΝΟ',
     failLabel: 'ΑΠΟΚΛΕΙΣΜΕΝΟ',
     jumpToDispatchBtn: 'Κονσόλα 7 Πρακτόρων & Φωνής ↓',
-    homeStripEyebrow: 'ΠΥΡΗΝΑΣ CAELUS v7 · ΑΥΤΟΝΟΜΟΣ ΝΟΥΣ',
-    homeStripTitle: 'Συνεχής Αντίληψη · Βαθμονόμηση DARPA L2M · Ασπίδα HJI/CBF · Εξέλιξη Wasmtime',
+    homeStripEyebrow: 'ΠΥΡΗΝΑΣ CAELUS · ΜΗΧΑΝΗ ΜΑΘΗΣΗΣ (ΠΕΙΡΑΜΑΤΙΚΗ)',
+    homeStripTitle: 'Τρέχει στην τοπική μηχανή. Όταν συνδεθεί, δείχνει τον παλμό λειτουργίας και αν η κλειδαριά ασφαλείας είναι άθικτη.',
     homeStripOpenBtn: 'Άνοιγμα Living Mind v7 →',
   },
   fr: {
@@ -937,8 +937,8 @@ export const V7_COPY: Record<CaelusLocale, V7LivingMindCopy> = {
     passLabel: 'VÉRIFIÉ',
     failLabel: 'BLOQUÉ',
     jumpToDispatchBtn: 'Console 7 Agents & Voix ↓',
-    homeStripEyebrow: 'NOYAU CAELUS v7 · ESPRIT AUTONOME',
-    homeStripTitle: 'Perception Continue · Calibration DARPA L2M · Bouclier HJI/CBF · Évolution Wasmtime',
+    homeStripEyebrow: 'NOYAU CAELUS · MOTEUR D’APPRENTISSAGE (EXPÉRIMENTAL)',
+    homeStripTitle: 'Fonctionne sur le moteur local. Une fois connecté, il affiche son signal d’activité et l’état de son verrou de sécurité.',
     homeStripOpenBtn: 'Ouvrir Living Mind v7 →',
   },
 };
