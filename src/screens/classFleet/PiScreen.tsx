@@ -6,6 +6,7 @@ import type { CalcEvidence, Provenance } from '../../platform/types';
 import { DataTable, Kpis, Note, Pill, ScreenRoot, Section } from '../../ui/primitives';
 import {
   CERTIFICATE_KINDS,
+  latestOfKind,
   type CertificateState,
   type ShipCertificate,
 } from '../../domain/portEntry/certificateTracker';
@@ -20,6 +21,7 @@ import { todayIstanbulIso } from '../../engines/classFleet/certificates';
 import { readPdfTextLayer } from '../../ingestion/pdfTextLayer';
 import { fmtIsoDateLocale } from '../screenLocale';
 import { PiRiskSection } from './PiRiskSection';
+import { PiIncidentSection } from './PiIncidentSection';
 
 type Tri = 'unknown' | 'yes' | 'no';
 const triToBool = (t: Tri): boolean | null => (t === 'unknown' ? null : t === 'yes');
@@ -494,6 +496,18 @@ export const PiScreen: React.FC = () => {
             </div>
           </div>
         </Section>
+      ) : null}
+
+      {imoOk ? (
+        <PiIncidentSection
+          imo={imo}
+          now={now}
+          cover={{
+            shipName: ctx.vessel && ctx.vessel.imo === imo ? ctx.vessel.name : null,
+            club: latestOfKind(certs, 'pi-coe')?.issuedBy ?? null,
+            coeNumber: latestOfKind(certs, 'pi-coe')?.number ?? null,
+          }}
+        />
       ) : null}
 
       <PiRiskSection />

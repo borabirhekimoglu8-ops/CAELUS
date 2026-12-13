@@ -6,6 +6,9 @@ import { buildPiCoverBoard, nextIgRenewalIso } from '../src/engines/classFleet/p
 import { buildCertificate, type ShipCertificate } from '../src/domain/portEntry/certificateTracker';
 import { loadShipCertificates } from '../src/data/browserCertificateStore';
 import { PiScreen } from '../src/screens/classFleet/PiScreen';
+import { CertsScreen } from '../src/screens/classFleet/CertsScreen';
+import { vaultExpiryOverrides } from '../src/engines/classFleet/classVault';
+import { buildFirstNotice, evidenceChecklist } from '../src/engines/classFleet/incidentLog';
 import { CLASS_FLEET_GROUP } from '../src/screens/classFleet';
 import { findForbiddenJargon } from '../src/utils/jargonGuard';
 import { WithCaelus } from './helpers/caelusTestContext';
@@ -162,5 +165,103 @@ describe('P&I ekranı', () => {
     fireEvent.click(button);
     expect(screen.getByTestId('pi-risk-result')).toBeInTheDocument();
     expect(screen.getByTestId('pi-risk-drivers').children.length).toBeGreaterThan(0);
+  });
+});
+
+describe('Klas takvimi ile belge kasası', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('kasadaki en güncel bitiş tarihini klas satırına eşler', () => {
+    const certs: ShipCertificate[] = [
+      buildCertificate('8607933', { kind: 'class-hull', expiresOn: '2027-03-01' }, 'a', '2026-12-01T00:00:00Z'),
+      buildCertificate('8607933', { kind: 'class-hull', expiresOn: '2028-03-01' }, 'b', '2026-12-01T00:00:00Z'),
+      buildCertificate('8607933', { kind: 'bwm', expiresOn: '2029-01-01' }, 'c', '2026-12-01T00:00:00Z'),
+    ];
+    expect(vaultExpiryOverrides(certs)).toEqual({ class: '2028-03-01' });
+  });
+
+  it('takvimde değiştirilen tarih kasaya kaydedilir ve yeniden açılınca kalır', () => {
+    const first = render(
+      <WithCaelus>
+        <CertsScreen />
+      </WithCaelus>
+    );
+    expect(screen.getByTestId('cert-vault-note').textContent).toContain('IMO 8607933');
+    expect(screen.queryByTestId('cert-save-class')).toBeNull();
+    fireEvent.change(screen.getByTestId('cert-date-class'), { target: { value: '2027-05-15' } });
+    fireEvent.click(screen.getByTestId('cert-save-class'));
+    const saved = loadShipCertificates('8607933').filter((c) => c.kind === 'class-hull');
+    expect(saved.map((c) => c.expiresOn)).toEqual(['2027-05-15']);
+    first.unmount();
+
+    render(
+      <WithCaelus>
+        <CertsScreen />
+      </WithCaelus>
+    );
+    expect((screen.getByTestId('cert-date-class') as HTMLInputElement).value).toBe('2027-05-15');
+    expect(screen.queryByTestId('cert-save-class')).toBeNull();
+  });
+});
+
+describe('P&I olay defteri', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('ilk bildirim taslağı yalnızca girilen bilgiyi kullanır, boş alanı uydurmaz', () => {
+    const n = buildFirstNotice(
+      {
+        imo: '8607933',
+        category: 'contact',
+        occurredAt: '2026-11-30T22:00',
+        place: '',
+        description: 'Kurgusal test olayı',
+        peopleInvolved: '',
+        actionsTaken: '',
+      },
+      { shipName: null, club: null, coeNumber: null },
+      'en'
+    );
+    expect(n.subject).toContain('IMO 8607933');
+    expect(n.body).toContain('Certificate of entry no: not stated');
+    expect(n.body).toContain('Place / position: not stated');
+    expect(n.body).toContain('Kurgusal test olayı');
+    expect(evidenceChecklist('contact').length).toBe(8);
+    expect(evidenceChecklist('other').length).toBe(5);
+  });
+
+  it('olay deftere yazılır, kanıt işaretlenir, kulüp bilgisi kasadan gelir', () => {
+    localStorage.setItem(
+      'caelus.ship-certificates.v1',
+      JSON.stringify([
+        buildCertificate(
+          '8607933',
+          { kind: 'pi-coe', issuedBy: 'Test Club', number: 'TC-1', expiresOn: '2027-02-20' },
+          'coe',
+          '2026-12-01T00:00:00Z'
+        ),
+      ])
+    );
+    render(
+      <WithCaelus>
+        <PiScreen />
+      </WithCaelus>
+    );
+    expect(screen.getByTestId('pi-inc-empty')).toBeInTheDocument();
+    expect((screen.getByTestId('pi-inc-add') as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByTestId('pi-inc-category'), { target: { value: 'collision' } });
+    fireEvent.change(screen.getByTestId('pi-inc-occurredAt'), { target: { value: '2026-11-30T22:00' } });
+    fireEvent.change(screen.getByTestId('pi-inc-description'), { target: { value: 'Kurgusal test olayı' } });
+    fireEvent.click(screen.getByTestId('pi-inc-add'));
+
+    const progress = screen.getAllByTestId(/^pi-inc-progress-/)[0];
+    expect(progress.textContent).toBe('Evidence 0/8');
+    const id = progress.getAttribute('data-testid')!.replace('pi-inc-progress-', '');
+    fireEvent.click(screen.getByTestId(`pi-inc-ev-${id}-0`));
+    expect(screen.getByTestId(`pi-inc-progress-${id}`).textContent).toBe('Evidence 1/8');
+
+    const notice = screen.getByTestId(`pi-inc-notice-${id}`).textContent ?? '';
+    expect(notice).toContain('Dear Test Club');
+    expect(notice).toContain('Certificate of entry no: TC-1');
+    expect(notice).toContain('IMO 8607933');
   });
 });
