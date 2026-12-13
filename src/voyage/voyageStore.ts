@@ -5,13 +5,15 @@
  */
 
 export type VoyageStatus = 'plan' | 'monitor' | 'report';
-export type VoyageEventKind = 'created' | 'launched' | 'shared' | 'status';
+export type VoyageEventKind = 'created' | 'launched' | 'shared' | 'status' | 'decision';
 
 export interface VoyageEvent {
   at: string;
   kind: VoyageEventKind;
   /** Yalnız 'status' olayında: geçilen yeni durum. */
   status?: VoyageStatus;
+  /** Yalnız 'decision' olayında: kullanıcının yazdığı karar ya da not. */
+  text?: string;
 }
 
 export interface Voyage {
@@ -28,7 +30,9 @@ export const VOYAGES_STORAGE_KEY = 'caelus.voyages';
 /** Tarayıcıda tutulan en fazla sefer; en eski raporlanmış sefer önce düşer. */
 export const MAX_VOYAGES = 24;
 const STATUSES: readonly VoyageStatus[] = ['plan', 'monitor', 'report'];
-const KINDS: readonly VoyageEventKind[] = ['created', 'launched', 'shared', 'status'];
+const KINDS: readonly VoyageEventKind[] = ['created', 'launched', 'shared', 'status', 'decision'];
+/** Bir karar notunun en fazla uzunluğu. */
+export const MAX_DECISION_CHARS = 500;
 
 type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -42,6 +46,8 @@ function parseEvent(x: unknown): VoyageEvent | null {
   if (typeof e.at !== 'string' || typeof e.kind !== 'string' || !(KINDS as readonly string[]).includes(e.kind)) return null;
   const ev: VoyageEvent = { at: e.at, kind: e.kind as VoyageEventKind };
   if (isStatus(e.status)) ev.status = e.status;
+  if (typeof e.text === 'string') ev.text = e.text.slice(0, MAX_DECISION_CHARS);
+  if (ev.kind === 'decision' && !ev.text) return null;
   return ev;
 }
 
@@ -140,7 +146,7 @@ function touch(list: Voyage[], id: string, update: (v: Voyage) => Voyage): Voyag
   return list.map((v) => (v.id === id ? update(v) : v));
 }
 
-export function addVoyageEvent(list: Voyage[], id: string, kind: Exclude<VoyageEventKind, 'status'>, now: string): Voyage[] {
+export function addVoyageEvent(list: Voyage[], id: string, kind: Exclude<VoyageEventKind, 'status' | 'decision'>, now: string): Voyage[] {
   return touch(list, id, (v) => ({ ...v, updatedAt: now, events: [...v.events, { at: now, kind }] }));
 }
 
@@ -148,6 +154,16 @@ export function setVoyageStatus(list: Voyage[], id: string, status: VoyageStatus
   return touch(list, id, (v) =>
     v.status === status ? v : { ...v, status, updatedAt: now, events: [...v.events, { at: now, kind: 'status', status }] },
   );
+}
+
+/**
+ * Karar günlüğü: seferin zaman çizelgesine kullanıcının yazdığı bir karar ya da not ekler.
+ * Boş metin eklenmez; uzun metin kısaltılır.
+ */
+export function addVoyageDecision(list: Voyage[], id: string, text: string, now: string): Voyage[] {
+  const clean = text.trim().slice(0, MAX_DECISION_CHARS);
+  if (!clean) return list;
+  return touch(list, id, (v) => ({ ...v, updatedAt: now, events: [...v.events, { at: now, kind: 'decision', text: clean }] }));
 }
 
 /** Planla → İzle → Rapor. Raporlanmış seferin sonraki durumu yoktur. */

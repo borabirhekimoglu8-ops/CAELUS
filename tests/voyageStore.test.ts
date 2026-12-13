@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_VOYAGES,
   VOYAGES_STORAGE_KEY,
+  addVoyageDecision,
   addVoyageEvent,
   createVoyage,
   loadVoyages,
@@ -60,6 +61,16 @@ describe('voyage store', () => {
     expect(list).toHaveLength(MAX_VOYAGES);
     expect(list.some((v) => v.originCode === 'AAAAA')).toBe(false);
     expect(list.some((v) => v.originCode === 'O0')).toBe(true);
+  });
+
+  it('logs decisions as trimmed text and ignores empty ones', () => {
+    const { list, voyage } = createVoyage([], 'TRCES', 'GRJKH', T0);
+    const next = addVoyageDecision(list, voyage.id, '  Wait 2 h if wind is above force 6  ', T1);
+    expect(next[0].events[1]).toEqual({ at: T1, kind: 'decision', text: 'Wait 2 h if wind is above force 6' });
+    expect(addVoyageDecision(next, voyage.id, '   ', T1)).toBe(next);
+    const store = memoryStorage();
+    persistVoyages(store, next);
+    expect(loadVoyages(store)[0].events[1].text).toBe('Wait 2 h if wind is above force 6');
   });
 
   it('round-trips through storage and skips broken records', () => {

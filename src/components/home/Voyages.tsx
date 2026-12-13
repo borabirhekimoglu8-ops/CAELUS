@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import {
+  MAX_DECISION_CHARS,
   loadVoyages,
   nextVoyageStatus,
   persistVoyages,
@@ -26,6 +27,9 @@ interface VoyagesCopy {
   remove: string;
   close: string;
   more: (n: number) => string;
+  decisionLabel: string;
+  decisionPlaceholder: string;
+  decisionAdd: string;
 }
 
 const TR: VoyagesCopy = {
@@ -40,7 +44,9 @@ const TR: VoyagesCopy = {
         ? 'Rota açıldı'
         : e.kind === 'shared'
           ? 'Bağlantı paylaşıldı'
-          : `Durum: ${e.status ? TR.status[e.status] : ''}`,
+          : e.kind === 'decision'
+            ? `Karar: ${e.text ?? ''}`
+            : `Durum: ${e.status ? TR.status[e.status] : ''}`,
   dialogTitle: 'Sefer',
   timeline: 'Zaman çizelgesi',
   load: 'Rotayı yükle',
@@ -48,6 +54,9 @@ const TR: VoyagesCopy = {
   remove: 'Seferi kaldır',
   close: 'Kapat',
   more: (n) => `+${n} sefer daha`,
+  decisionLabel: 'Karar ya da not ekle',
+  decisionPlaceholder: 'Örnek: Rüzgâr 6 kuvvetin üstündeyse 2 saat bekle',
+  decisionAdd: 'Ekle',
 };
 
 const EN: VoyagesCopy = {
@@ -62,7 +71,9 @@ const EN: VoyagesCopy = {
         ? 'Route opened'
         : e.kind === 'shared'
           ? 'Link shared'
-          : `Status: ${e.status ? EN.status[e.status] : ''}`,
+          : e.kind === 'decision'
+            ? `Decision: ${e.text ?? ''}`
+            : `Status: ${e.status ? EN.status[e.status] : ''}`,
   dialogTitle: 'Voyage',
   timeline: 'Timeline',
   load: 'Load route',
@@ -70,6 +81,9 @@ const EN: VoyagesCopy = {
   remove: 'Remove voyage',
   close: 'Close',
   more: (n) => `+${n} more`,
+  decisionLabel: 'Add a decision or note',
+  decisionPlaceholder: 'Example: wait 2 hours if wind is above force 6',
+  decisionAdd: 'Add',
 };
 
 export function voyagesCopy(locale: string): VoyagesCopy {
@@ -142,8 +156,10 @@ export const VoyageDialog: React.FC<{
   onAdvance: (next: VoyageStatus) => void;
   onRemove: () => void;
   onClose: () => void;
-}> = ({ locale, voyage, portName, onLoad, onAdvance, onRemove, onClose }) => {
+  onAddDecision: (text: string) => void;
+}> = ({ locale, voyage, portName, onLoad, onAdvance, onRemove, onClose, onAddDecision }) => {
   const copy = voyagesCopy(locale);
+  const [draft, setDraft] = useState('');
   const closeRef = useRef<HTMLButtonElement>(null);
   const next = nextVoyageStatus(voyage.status);
   const fmt = (iso: string) => {
@@ -207,6 +223,36 @@ export const VoyageDialog: React.FC<{
             </li>
           ))}
         </ol>
+
+        <form
+          data-testid="voyage-decision-form"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!draft.trim()) return;
+            onAddDecision(draft);
+            setDraft('');
+          }}
+          style={{ marginTop: '16px', display: 'grid', gap: '6px' }}
+        >
+          <label htmlFor="voyage-decision-input" style={{ fontSize: '13px', fontWeight: 700, color: '#D8DDE4' }}>
+            {copy.decisionLabel}
+          </label>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <input
+              id="voyage-decision-input"
+              data-testid="voyage-decision-input"
+              value={draft}
+              maxLength={MAX_DECISION_CHARS}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder={copy.decisionPlaceholder}
+              className="caelus-input"
+              style={{ flex: 1, height: '40px', padding: '0 12px', fontSize: '14px', background: '#000000', color: '#FFFFFF', border: '1px solid #333842' }}
+            />
+            <button type="submit" data-testid="voyage-decision-add" className="caelus-btn-ghost" disabled={!draft.trim()} style={{ height: '40px', padding: '0 16px', fontSize: '13px' }}>
+              {copy.decisionAdd}
+            </button>
+          </div>
+        </form>
 
         <div style={{ marginTop: '20px', display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
           <button type="button" data-testid="voyage-load-btn" className="caelus-btn-primary" onClick={onLoad} style={{ height: '40px', padding: '0 16px', fontSize: '13px' }}>

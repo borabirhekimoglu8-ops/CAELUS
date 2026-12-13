@@ -60,6 +60,7 @@ import { HowItWorksDialog } from './home/HowItWorks';
 import { VoyageDialog, VoyagesStrip, useVoyages, voyagesCopy } from './home/Voyages';
 import { DataStatusDialog, dataStatusCopy, type DataSourceRow, type DataSourceState } from './home/DataStatus';
 import {
+  addVoyageDecision,
   addVoyageEvent,
   createVoyage,
   findOpenVoyage,
@@ -1643,6 +1644,10 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                   setOpenVoyageId(null);
                 }}
                 onClose={() => setOpenVoyageId(null)}
+                onAddDecision={(text) => {
+                  const id = openVoyage.id;
+                  applyVoyages((prev) => addVoyageDecision(prev, id, text, new Date().toISOString()));
+                }}
               />
             ) : null}
 
