@@ -429,49 +429,6 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
             </span>
           </button>
 
-          {onToggleOfflineMode && (
-            <button
-              type="button"
-              data-testid="offline-mode-toggle"
-              aria-pressed={offlineMode}
-              onClick={onToggleOfflineMode}
-              title={offlineMode ? t("app.offlineActive") : t("app.airplaneMode")}
-              aria-label={offlineMode ? t("app.offlineActive") : t("app.airplaneMode")}
-              className={offlineMode ? "caelus-btn-primary" : "caelus-btn-ghost"}
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                justifyContent: "center",
-                width: "32px",
-                height: "32px",
-                padding: 0,
-                flexShrink: 0,
-              }}
-            >
-              {offlineMode ? <Plane size={14} /> : <Wifi size={14} />}
-            </button>
-          )}
-
-          <button
-            type="button"
-            data-testid="topbar-redaction-btn"
-            onClick={onToggleRedaction}
-            aria-pressed={redacted}
-            aria-label={tf("header-redaction-title")}
-            className={redacted ? "caelus-btn-primary" : "caelus-btn-ghost"}
-            title={tf("header-redaction-title")}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              justifyContent: "center",
-              width: "32px",
-              height: "32px",
-              padding: 0,
-              flexShrink: 0,
-            }}
-          >
-            {redacted ? <EyeOff size={14} /> : <Eye size={14} />}
-          </button>
 
           <button
             type="button"
@@ -602,6 +559,50 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
             >
               {copy.viewGroup}
             </span>
+            {/* Uçak modu ve gizleme perdesi Araçlar tepsisine taşındı (silme yok). */}
+            {onToggleOfflineMode && (
+              <button
+                type="button"
+                data-testid="offline-mode-toggle"
+                aria-pressed={offlineMode}
+                onClick={onToggleOfflineMode}
+                title={offlineMode ? t("app.offlineActive") : t("app.airplaneMode")}
+                aria-label={offlineMode ? t("app.offlineActive") : t("app.airplaneMode")}
+                className={offlineMode ? "caelus-btn-primary" : "caelus-btn-ghost"}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  width: "32px",
+                  height: "32px",
+                  padding: 0,
+                  flexShrink: 0,
+                }}
+              >
+                {offlineMode ? <Plane size={14} /> : <Wifi size={14} />}
+              </button>
+            )}
+
+            <button
+              type="button"
+              data-testid="topbar-redaction-btn"
+              onClick={onToggleRedaction}
+              aria-pressed={redacted}
+              aria-label={tf("header-redaction-title")}
+              className={redacted ? "caelus-btn-primary" : "caelus-btn-ghost"}
+              title={tf("header-redaction-title")}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: "32px",
+                height: "32px",
+                padding: 0,
+                flexShrink: 0,
+              }}
+            >
+              {redacted ? <EyeOff size={14} /> : <Eye size={14} />}
+            </button>
 
             {/* Geliştirici ölçümleri (GPU belleği / FPS) ve veri tazeliği: üst bardan araç tepsisine taşındı */}
             <button

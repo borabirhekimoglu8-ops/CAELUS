@@ -67,10 +67,10 @@ breadcrumb-port-authority = Autorité Portuaire
 breadcrumb-coastal-facility = Installation Côtière
 breadcrumb-berth = Poste à Quai
 breadcrumb-vessel = Navire
-breadcrumb-unassigned-authority = Aucun Port Sélectionné
+breadcrumb-unassigned-authority = Aucun port choisi
 breadcrumb-unassigned-facility = Terminal en Attente
 breadcrumb-unassigned-berth = Quai en Attente
-breadcrumb-unassigned-vessel = IMO en Attente
+breadcrumb-unassigned-vessel = Aucun navire choisi
 
 # --- Left Collapsible Navigation Rail (56px <-> 240px) ---
 rail-aria = Navigation Principale de l'Espace de Travail

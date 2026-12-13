@@ -67,10 +67,10 @@ breadcrumb-port-authority = Λιμενική Αρχή
 breadcrumb-coastal-facility = Παράκτια Εγκατάσταση
 breadcrumb-berth = Προβλήτα
 breadcrumb-vessel = Πλοίο
-breadcrumb-unassigned-authority = Χωρίς Επιλογή Λιμένα
+breadcrumb-unassigned-authority = Δεν επιλέχθηκε λιμάνι
 breadcrumb-unassigned-facility = Αναμονή Τερματικού
 breadcrumb-unassigned-berth = Αναμονή Προβλήτας
-breadcrumb-unassigned-vessel = Αναμονή IMO
+breadcrumb-unassigned-vessel = Δεν επιλέχθηκε πλοίο
 
 # --- Left Collapsible Navigation Rail (56px <-> 240px) ---
 rail-aria = Κύρια Πλοήγηση Χώρου Εργασίας

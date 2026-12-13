@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, Maximize2 } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import {
@@ -33,6 +33,21 @@ export const HomeAskCard: React.FC<HomeAskCardProps> = ({ context, dispatchers, 
   const [answer, setAnswer] = useState<DualBrainExecutionResult | null>(null);
   const [failed, setFailed] = useState(false);
   const historyRef = useRef<DualBrainHistoryTurn[]>([]);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  // "/" tuşu: başka bir alana yazılmıyorsa soru kutusuna odaklanır.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey) return;
+      const el = document.activeElement as HTMLElement | null;
+      const tag = el?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable) return;
+      e.preventDefault();
+      inputRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   const route = context.route;
   const chips = useMemo(() => {
@@ -104,8 +119,10 @@ export const HomeAskCard: React.FC<HomeAskCardProps> = ({ context, dispatchers, 
         }}
       >
         <textarea
+          ref={inputRef}
           data-testid="home-ask-input"
           className="caelus-home-ask-input"
+          aria-keyshortcuts="/"
           rows={2}
           value={query}
           aria-label={tf('home-ask-input-label')}

@@ -12,7 +12,7 @@ status-loading-module = MODÜL YÜKLENİYOR...
 status-loading-drawer = ÇEKMECE YÜKLENİYOR...
 
 # --- CARBON Typed Diagnostics (CaelusDiagnostic) ---
-diag-fail-closed-data-missing = Doğrulanmış yerel veri bekleniyor (Fail-Closed).
+diag-fail-closed-data-missing = Henüz kontrol edilmiş yerel veri yok. Veri gelene kadar bir şey gösterilmez.
 diag-z3-berth-loa-exceeded = Rıhtım boy limiti aşıldı ({ $port_unlocode }): IMO { $vessel_imo } ({ $vessel_loa_m } m > { $berth_max_loa_m } m).
 diag-colreg-rule19-visibility = COLREG Kural 19 Sis Uyarısı: Görüş { $visibility_nm } NM (< { $threshold_nm } NM). Önerilen emniyet hızı: { $recommended_safe_speed_kn } kn.
 diag-z3-ukc-insufficient = Karina altı açıklık (UKC) yetersiz ({ $corridor }): { $effective_ukc_m } m < { $required_ukc_m } m.
@@ -29,7 +29,7 @@ diag-tla-trace-invariant-breach = TLA+ İZ DEĞİŞMEZ İHLALİ ({ $invariant_na
 diag-spark-berth-ukc-rejected = ADA SPARK RIHTIM EMNİYET REDDİ (IMO { $vessel_imo }, { $port_unlocode }): Etkin UKC ({ $effective_ukc_mm } mm) veya boyutlar asgari sınırları ({ $min_ukc_mm } mm) sağlamıyor.
 diag-spark-colreg19-rejected = ADA SPARK COLREG KURAL 19 REDDİ ({ $visibility_mnm } mNM): Sürat ({ $safe_speed_ckn } ckn), kısıtlı görüş sınırını (0.85 × { $rec_speed_ckn } ckn) aşıyor.
 diag-spark-imo-checkdigit-invalid = ADA SPARK IMO KONTROL BASAMAĞI REDDİ ({ $imo_candidate }): Modulo-10 doğrulaması başarısız oldu.
-diag-daemon-disconnected = DAEMON BEKLENİYOR
+diag-daemon-disconnected = YEREL MOTOR KAPALI
 diag-daemon-connected = 127.0.0.1:8787 • { $transport } • { $count ->
     [one] 1 KAYIT
    *[other] { $count } KAYIT
@@ -67,10 +67,10 @@ breadcrumb-port-authority = Liman Başkanlığı
 breadcrumb-coastal-facility = Kıyı Tesisi
 breadcrumb-berth = Rıhtım
 breadcrumb-vessel = Gemi
-breadcrumb-unassigned-authority = Liman Seçilmedi
+breadcrumb-unassigned-authority = Henüz liman seçilmedi
 breadcrumb-unassigned-facility = Terminal Bekleniyor
 breadcrumb-unassigned-berth = Rıhtım Bekleniyor
-breadcrumb-unassigned-vessel = IMO Bekleniyor
+breadcrumb-unassigned-vessel = Gemi seçilmedi
 
 # --- Left Collapsible Navigation Rail (56px <-> 240px) ---
 rail-aria = Ana Çalışma Alanı Gezinmesi
@@ -213,7 +213,7 @@ unit-open = AÇIK
 mod-m01-title = Gemi İçi Yolcu Konfor Endeksi
 mod-m01-sub = Anlık dalga yüksekliği ve tekne boyuna bağlı konfor puanı
 mod-m01-detail = Dalga { $wave } m • LOA { $loa } m
-mod-m01-wait = Rota ve IMO gemisi bekleniyor
+mod-m01-wait = Görmek için rota ve gemi seçin
 
 mod-m02-title = Aile ve Yaşlı Yolcu Konfor Notu
 mod-m02-sub = Hareket kısıtlı yolcular için ivme ve soluğan (-12p) değerlendirmesi
@@ -239,7 +239,7 @@ mod-m05-wait = Liman verisi bekleniyor
 mod-m06-title = Grup ve Tur Operatörü Teklif Kartı
 mod-m06-sub = 30 kişilik tur grubu için %12 hacim indirimli referans kotasyon
 mod-m06-detail = 30 PAX tek yön grup kotasyonu
-mod-m06-wait = Rota ve gemi bekleniyor
+mod-m06-wait = Görmek için rota ve gemi seçin
 
 mod-m07-title = Koltuk Doluluk Isı Haritası
 mod-m07-sub = Planlanan hedef doluluk ve başabaş eşik farkı
@@ -260,7 +260,7 @@ mod-m09-wait = Gemi seçilmedi
 mod-m10-title = Sezon Açılış ve Kapanış Geri Sayımı
 mod-m10-sub = Yıllık 215 operasyon günü üzerinden sezon yoğunluğu
 mod-m10-detail = { $origin }-{ $dest } yıllık sefer takvimi
-mod-m10-wait = Aktif koridor bekleniyor
+mod-m10-wait = Görmek için rota seçin
 
 mod-m11-title = STCW Mürettebat Yorgunluk ve Vardiya Dengesi
 mod-m11-sub = Günlük azami çalışma sınırına (>11 sa çift vardiya) göre seyir yükü
@@ -277,7 +277,7 @@ mod-m13-title = Görüş Mesafesi ve COLREG Kural 19 Şeridi
 mod-m13-sub = Kısıtlı görüş eşiği (<2.0 NM) ve sis uyarısı takibi
 mod-m13-detail-clear = Açık görüş — normal radar nöbeti
 mod-m13-detail-fog = Kısıtlı görüş — radar + sis düdüğü
-mod-m13-wait = Rota bekleniyor
+mod-m13-wait = Görmek için rota seçin
 
 mod-m14-title = Yakıt İkmal Zamanlayıcısı
 mod-m14-sub = Günlük yakıt tüketimine göre tahmini ikmal aralığı
@@ -287,7 +287,7 @@ mod-m14-wait = Yakıt profili yok
 mod-m15-title = Kaptan Liman Hafıza Defteri
 mod-m15-sub = Yerel kasaya bağlı doğrulanmış rıhtım ve yaklaşma notları
 mod-m15-detail-ok = Kasa dizini: { $inbox }
-mod-m15-wait = DAEMON BEKLENİYOR (127.0.0.1:8787)
+mod-m15-wait = Yerel motor bağlı değil
 
 mod-m16-title = Dinamik MRCC & VHF Kanal 16 Acil Kartı
 mod-m16-sub = Kalkış/varış ülke çifti MRCC ve VHF Ch 16 hazırlığı
@@ -312,12 +312,12 @@ mod-m19-wait = Batimetri profili bekleniyor
 mod-m20-title = Liman Başkanlığı IMO FAL 1–7 Evrak Paketi
 mod-m20-sub = IMO FAL 1–7 bildirgesi ve giriş/çıkış gümrük hazırlık listesi
 mod-m20-detail = { $origin } → { $dest } (IMO { $imo })
-mod-m20-wait = Rota ve IMO gemisi bekleniyor
+mod-m20-wait = Görmek için rota ve gemi seçin
 
 mod-m21-title = Banka Kredisi ve Yatırım Ödeme Planı
 mod-m21-sub = Yıllık net işletme fazlasına göre borç servis kapasitesi
 mod-m21-detail = 215 işletme günü − yıllık klas/bakım
-mod-m21-wait = Rota ve gemi bekleniyor
+mod-m21-wait = Görmek için rota ve gemi seçin
 
 mod-m22-title = Ortaklık Paylaşım Simülatörü
 mod-m22-sub = %{ $share } ortaklık payı için yıllık net dağıtım tahmini
@@ -333,7 +333,7 @@ mod-m23-wait = Girdi eksik
 mod-m24-title = Kira vs Satın Alma Başabaş Noktası
 mod-m24-sub = Bacak başı günlük başabaş yolcu eşiği
 mod-m24-detail = Başabaş doluluk: %{ $bep }
-mod-m24-wait = Rota bekleniyor
+mod-m24-wait = Görmek için rota seçin
 
 mod-m25-title = Yatırımcı Tek Sayfalık Özet (White A4)
 mod-m25-sub = Beyaz A4 kurumsal baskı ve SHA-256 doğrulama mührü
@@ -369,7 +369,7 @@ mod-m30-wait = Gelir modeli bekleniyor
 mod-m31-title = Liman Paylaşım Dosyası (Gizlenmiş Çıktı)
 mod-m31-sub = Ticari sırlar gizlenmiş saf teknik liman başvuru paketi
 mod-m31-detail = Shift+P perdesiyle yalnızca teknik veriler (Draft { $draft } m)
-mod-m31-wait = Koridor ve gemi bekleniyor
+mod-m31-wait = Görmek için rota ve gemi seçin
 mod-m31-action = TEKNİK ÇIKTI
 mod-m31-toast = Ticari sırlardan arındırılmış teknik liman dosyası baskıya hazır.
 
@@ -401,7 +401,7 @@ mod-m36-detail = Yerel CSV/ICS takvimini kasaya ekleyin
 mod-m37-title = Belediye ve Yerel Yönetim PAX Brifingi
 mod-m37-sub = Günlük tahmini yolcu hareketi ve kıyı ekonomik etki özeti
 mod-m37-detail = { $originName } ↔ { $destName }
-mod-m37-wait = Rota bekleniyor
+mod-m37-wait = Görmek için rota seçin
 
 mod-m38-title = Acente Sözleşme Bitiş Takipçisi
 mod-m38-sub = Sözleşme yenileme ve SLA ihbar takibi (Fail-Closed yerel dosya)
