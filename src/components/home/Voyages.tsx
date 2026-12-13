@@ -9,6 +9,7 @@ import {
   type VoyageEvent,
   type VoyageStatus,
 } from '../../voyage/voyageStore';
+import { SourceStamp } from './SourceStamp';
 
 /**
  * Seferlerim: kaydedilen rotalar ana ekranda bir şerit olarak görünür.
@@ -219,7 +220,10 @@ export const VoyageDialog: React.FC<{
           {voyage.events.map((e, i) => (
             <li key={`${e.at}-${i}`} style={{ borderLeft: '2px solid #333842', paddingLeft: '12px', display: 'flex', gap: '12px', fontSize: '14px' }}>
               <span className="caelus-telemetry-num" style={{ color: '#8A94A3', minWidth: '112px' }}>{fmt(e.at)}</span>
-              <span>{copy.event(e)}</span>
+              <span>
+                {copy.event(e)}
+                {e.kind === 'decision' && e.evidence ? <SourceStamp locale={locale} evidence={e.evidence} /> : null}
+              </span>
             </li>
           ))}
         </ol>

@@ -63,6 +63,7 @@ import { DataStatusDialog, dataStatusCopy, type DataSourceRow, type DataSourceSt
 import { FieldModeScreen, fieldModeCopy } from './home/FieldMode';
 import {
   addVoyageDecision,
+  type VoyageEvidence,
   addVoyageEvent,
   createVoyage,
   findOpenVoyage,
@@ -588,6 +589,19 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
     onLaunchPassage();
   };
   // Veri durumu merkezi: yalnız ana ekranın zaten okuduğu gerçek durumdan kurulur.
+  /** Kaynak damgası: karar yazıldığı andaki hava değerleri, kaynağı ve alındığı zamanla. Veri yoksa damga yok. */
+  const decisionEvidence = (): VoyageEvidence | null =>
+    liveWeatherRec
+      ? {
+          source: liveWeatherRec.sourceLabel,
+          asOf: liveWeatherRec.fetchedAtIso,
+          state: liveWeatherFresh ? 'live' : 'cached',
+          windKnots: liveWeatherRec.snapshot.windSpeedKnots,
+          waveMeters: liveWeatherRec.snapshot.waveHeightMeters,
+          visibilityNm: liveWeatherRec.snapshot.visibilityNm,
+        }
+      : null;
+
   const dataStatusRows = (): DataSourceRow[] => {
     const tr = locale === 'tr';
     const fromLoad = (r: { data: unknown; fromCache: boolean; asOf: string | null; error: string | null } | null): DataSourceState =>
@@ -1683,7 +1697,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                 }
                 sources={dataStatusRows()}
                 onAdvance={(id, next) => applyVoyages((prev) => setVoyageStatus(prev, id, next, new Date().toISOString()))}
-                onAddDecision={(id, text) => applyVoyages((prev) => addVoyageDecision(prev, id, text, new Date().toISOString()))}
+                onAddDecision={(id, text) => applyVoyages((prev) => addVoyageDecision(prev, id, text, new Date().toISOString(), decisionEvidence()))}
                 onClose={() => setFieldOpen(false)}
               />
             ) : null}
@@ -1711,7 +1725,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                 onClose={() => setOpenVoyageId(null)}
                 onAddDecision={(text) => {
                   const id = openVoyage.id;
-                  applyVoyages((prev) => addVoyageDecision(prev, id, text, new Date().toISOString()));
+                  applyVoyages((prev) => addVoyageDecision(prev, id, text, new Date().toISOString(), decisionEvidence()));
                 }}
               />
             ) : null}

@@ -14,6 +14,47 @@ export interface VoyageEvent {
   status?: VoyageStatus;
   /** Yalnız 'decision' olayında: kullanıcının yazdığı karar ya da not. */
   text?: string;
+  /** Yalnız 'decision' olayında: kararın verildiği andaki koşullar ve kaynağı (kaynak damgası). */
+  evidence?: VoyageEvidence;
+}
+
+/**
+ * Kaynak damgası: bir kararın dayandığı değerler, hangi kaynaktan ve ne zaman alındığıyla birlikte saklanır.
+ * Değer yoksa damga hiç yazılmaz; hiçbir alan tahminle doldurulmaz.
+ */
+export type EvidenceState = 'live' | 'cached';
+
+export interface VoyageEvidence {
+  source: string;
+  asOf: string;
+  state: EvidenceState;
+  windKnots?: number;
+  waveMeters?: number;
+  visibilityNm?: number;
+}
+
+const MAX_SOURCE_CHARS = 80;
+
+function finiteOrUndefined(x: unknown): number | undefined {
+  return typeof x === 'number' && Number.isFinite(x) ? x : undefined;
+}
+
+/** Damgayı doğrular: kaynak adı, geçerli zaman ve en az bir sayısal değer yoksa damga atılır. */
+export function sanitizeEvidence(x: unknown): VoyageEvidence | undefined {
+  if (!x || typeof x !== 'object') return undefined;
+  const e = x as Record<string, unknown>;
+  if (typeof e.source !== 'string' || !e.source.trim()) return undefined;
+  if (typeof e.asOf !== 'string' || Number.isNaN(Date.parse(e.asOf))) return undefined;
+  if (e.state !== 'live' && e.state !== 'cached') return undefined;
+  const out: VoyageEvidence = { source: e.source.trim().slice(0, MAX_SOURCE_CHARS), asOf: e.asOf, state: e.state };
+  const wind = finiteOrUndefined(e.windKnots);
+  const wave = finiteOrUndefined(e.waveMeters);
+  const vis = finiteOrUndefined(e.visibilityNm);
+  if (wind !== undefined) out.windKnots = wind;
+  if (wave !== undefined) out.waveMeters = wave;
+  if (vis !== undefined) out.visibilityNm = vis;
+  if (out.windKnots === undefined && out.waveMeters === undefined && out.visibilityNm === undefined) return undefined;
+  return out;
 }
 
 export interface Voyage {
@@ -48,6 +89,10 @@ function parseEvent(x: unknown): VoyageEvent | null {
   if (isStatus(e.status)) ev.status = e.status;
   if (typeof e.text === 'string') ev.text = e.text.slice(0, MAX_DECISION_CHARS);
   if (ev.kind === 'decision' && !ev.text) return null;
+  if (ev.kind === 'decision') {
+    const evidence = sanitizeEvidence(e.evidence);
+    if (evidence) ev.evidence = evidence;
+  }
   return ev;
 }
 
@@ -158,12 +203,21 @@ export function setVoyageStatus(list: Voyage[], id: string, status: VoyageStatus
 
 /**
  * Karar günlüğü: seferin zaman çizelgesine kullanıcının yazdığı bir karar ya da not ekler.
- * Boş metin eklenmez; uzun metin kısaltılır.
+ * Boş metin eklenmez; uzun metin kısaltılır. O anki koşullar verilirse kaynak damgasıyla birlikte saklanır.
  */
-export function addVoyageDecision(list: Voyage[], id: string, text: string, now: string): Voyage[] {
+export function addVoyageDecision(
+  list: Voyage[],
+  id: string,
+  text: string,
+  now: string,
+  evidence?: VoyageEvidence | null,
+): Voyage[] {
   const clean = text.trim().slice(0, MAX_DECISION_CHARS);
   if (!clean) return list;
-  return touch(list, id, (v) => ({ ...v, updatedAt: now, events: [...v.events, { at: now, kind: 'decision', text: clean }] }));
+  const stamp = sanitizeEvidence(evidence);
+  const ev: VoyageEvent = { at: now, kind: 'decision', text: clean };
+  if (stamp) ev.evidence = stamp;
+  return touch(list, id, (v) => ({ ...v, updatedAt: now, events: [...v.events, ev] }));
 }
 
 /** Planla → İzle → Rapor. Raporlanmış seferin sonraki durumu yoktur. */
