@@ -20,6 +20,9 @@ import type { FontLoader } from '../../exports/pdfKit';
 import { MIME, downloadBytes } from '../../exports/download';
 import { fmtLocaleEur, fmtLocalePct } from '../screenLocale';
 
+// Brand wordmark on the cover preview; a proper name, not translated.
+const THUMB_BRAND = 'CAELUS';
+
 export const BoardPackScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoader }) => {
   const { t, locale } = useI18n();
   const ctx = useBaseCaelus();
@@ -235,7 +238,7 @@ export const BoardPackScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoa
           }}
         >
           <div style={{ height: '4px', background: '#00205B' }} />
-          <strong style={{ fontSize: '12px', letterSpacing: '0.08em' }}>CAELUS</strong>
+          <strong style={{ fontSize: '12px', letterSpacing: '0.08em' }}>{THUMB_BRAND}</strong>
           <span>{`${originCode} → ${destCode}`}</span>
           <span style={{ color: '#4A5260' }}>
             {opt ? fmtLocaleEur(opt.dailyNetOperatingMarginEur, locale) : '—'}
