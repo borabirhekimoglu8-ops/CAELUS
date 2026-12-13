@@ -439,3 +439,16 @@
 @media (prefers-reduced-motion: reduce) {
   .caelus-bosphorus-motion { display: none; }
 }
+
+/* Telefon (390px civarı): hero kısalır, kenar boşlukları daralır, sabah özeti tam genişlik */
+@media (max-width: 480px) {
+  .caelus-home-photo-header {
+    height: 220px;
+  }
+  .caelus-home-brief-inner {
+    padding: 16px 12px !important;
+  }
+  .caelus-home-ask-card {
+    padding: 14px;
+  }
+}

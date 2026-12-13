@@ -63,6 +63,10 @@ export interface HomeLiveCopy {
   routeDistance: (nm: number) => string;
   routeStraitsLive: string;
   routeNeedPorts: string;
+  /** Yalnız kalkış seçiliyken pasif düğmenin nedeni. */
+  routeNeedDestination: string;
+  /** Yalnız varış seçiliyken pasif düğmenin nedeni. */
+  routeNeedOrigin: string;
   /** Boş formda tek dokunuşla doldurulan örnek rota düğmesi. */
   routeExample: string;
 }
@@ -85,7 +89,9 @@ const tr: HomeLiveCopy = {
   marketAction: 'Gazeteyi Aç ve Dinle →',
   routeDistance: (nm) => `Büyük daire mesafesi ${nm.toLocaleString('tr-TR')} NM`,
   routeStraitsLive: 'Boğazlarda şu an',
-  routeNeedPorts: 'Çıkış ve varış limanını seçin',
+  routeNeedPorts: 'Başlamak için çıkış ve varış limanını seçin',
+  routeNeedDestination: 'Şimdi varış limanını seçin',
+  routeNeedOrigin: 'Şimdi çıkış limanını seçin',
   routeExample: 'Örnek rota: Çeşme → Sakız',
 };
 
@@ -107,7 +113,9 @@ const en: HomeLiveCopy = {
   marketAction: 'Open and Listen →',
   routeDistance: (nm) => `Great-circle distance ${nm.toLocaleString('en-GB')} NM`,
   routeStraitsLive: 'Straits right now',
-  routeNeedPorts: 'Select origin and destination ports',
+  routeNeedPorts: 'Pick an origin and a destination port to start',
+  routeNeedDestination: 'Now pick the destination port',
+  routeNeedOrigin: 'Now pick the origin port',
   routeExample: 'Try an example: Cesme → Chios',
 };
 

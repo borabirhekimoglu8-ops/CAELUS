@@ -56,6 +56,7 @@ import type { HomeHubTab } from '../theme/caelusPalette';
 import type { PrimaryDomainId } from './layout/PrimaryNavigationRail';
 import type { ModuleId } from '../platform/types';
 import { BosphorusLoop, BOSPHORUS_LOOP_CREDIT, BOSPHORUS_LOOP_CREDIT_FULL } from './home/BosphorusLoop';
+import { HowItWorksDialog } from './home/HowItWorks';
 
 interface HomeHubScreenProps {
   originPort: MaritimePort | null;
@@ -147,6 +148,8 @@ const V6_HOME_COPY: Record<
     dirKicker: string;
     dirTitle: string;
     dirDesc: string;
+    dirSearchPlaceholder: string;
+    dirSearchEmpty: string;
     domainsHeading: string;
     modulesHeading: string;
     filterAll: string;
@@ -207,6 +210,8 @@ const V6_HOME_COPY: Record<
     cardStudioAction: 'IMO ile Gemi Ara →',
     dirKicker: '02 · KURUMSAL SİSTEM DİZİNİ',
     dirTitle: '9 Çalışma Alanı, 15 Operasyon Modülü.',
+    dirSearchPlaceholder: 'Çalışma alanı ara (ör. hava, liman, rapor)',
+    dirSearchEmpty: 'Bu aramaya uyan çalışma alanı yok',
     dirDesc:
       'Uygulamadaki tüm aktif bölümler, operasyonel modüller ve 6 canlı çekirdek teknoloji aşağıda kırpılmadan listelenir. Herhangi bir karta tıklayarak doğrudan ilgili ekrana geçebilirsiniz.',
     domainsHeading: 'ÇALIŞMA ALANLARI VE GERÇEK FONKSİYONLARI',
@@ -266,6 +271,8 @@ const V6_HOME_COPY: Record<
     cardStudioAction: 'Search Vessel by IMO →',
     dirKicker: '02 · ENTERPRISE SYSTEM DIRECTORY',
     dirTitle: '9 Workspaces, 15 Operational Modules.',
+    dirSearchPlaceholder: 'Search workspaces (e.g. weather, port, report)',
+    dirSearchEmpty: 'No workspace matches this search',
     dirDesc:
       'Every active domain, operational module, and core verification technology is listed below with zero omissions. Click any card to launch directly.',
     domainsHeading: 'WORKSPACES AND THEIR REAL FUNCTIONS',
@@ -325,6 +332,8 @@ const V6_HOME_COPY: Record<
     cardStudioAction: 'Αναζήτηση IMO →',
     dirKicker: '02 · ΕΤΑΙΡΙΚΟΣ ΚΑΤΑΛΟΓΟΣ ΣΥΣΤΗΜΑΤΟΣ',
     dirTitle: '9 Τομείς, 15 Επιχειρησιακές Ενότητες.',
+    dirSearchPlaceholder: 'Αναζήτηση χώρων εργασίας (π.χ. καιρός, λιμάνι, αναφορά)',
+    dirSearchEmpty: 'Κανένας χώρος εργασίας δεν ταιριάζει',
     dirDesc: 'Όλες οι ενεργές ενότητες και τεχνολογίες επαλήθευσης παρατίθενται παρακάτω.',
     domainsHeading: 'ΧΩΡΟΙ ΕΡΓΑΣΙΑΣ ΚΑΙ ΟΙ ΛΕΙΤΟΥΡΓΙΕΣ ΤΟΥΣ',
     modulesHeading: '15 ΕΠΙΧΕΙΡΗΣΙΑΚΕΣ ΕΝΟΤΗΤΕΣ (M01–M15)',
@@ -383,6 +392,8 @@ const V6_HOME_COPY: Record<
     cardStudioAction: 'Chercher par IMO →',
     dirKicker: '02 · RÉPERTOIRE SYSTÈME ENTREPRISE',
     dirTitle: '9 Domaines, 15 Modules Opérationnels.',
+    dirSearchPlaceholder: 'Rechercher un espace (ex. météo, port, rapport)',
+    dirSearchEmpty: 'Aucun espace ne correspond à cette recherche',
     dirDesc: 'Tous les domaines actifs, modules opérationnels et 6 technologies clés vérifiées en direct.',
     domainsHeading: 'ESPACES DE TRAVAIL ET LEURS FONCTIONS',
     modulesHeading: '15 MODULES OPÉRATIONNELS (M01–M15)',
@@ -481,6 +492,8 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
     readCachedLiveWeather()
   );
   const [liveWeatherFresh, setLiveWeatherFresh] = useState<boolean>(false);
+  const [dirQuery, setDirQuery] = useState<string>('');
+  const [howOpen, setHowOpen] = useState<boolean>(false);
 
   // Live 6-technology telemetry (populated from live local/daemon APIs — zero static badges)
   const [feedsStatus, setFeedsStatus] = useState<LiveFeedsStatusPayload | null>(null);
@@ -759,7 +772,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                       background: 'rgba(0, 0, 0, 0.84)',
                       border: '1px solid #333842',
                       color: '#E5CE9F',
-                      fontSize: '11px',
+                      fontSize: '12px',
                       fontWeight: 700,
                       letterSpacing: '0.14em',
                       textTransform: 'uppercase',
@@ -780,7 +793,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                         alignItems: 'center',
                         gap: '6px',
                         padding: '5px 12px',
-                        fontSize: '11px',
+                        fontSize: '12px',
                         background: 'rgba(0, 0, 0, 0.78)',
                       }}
                     >
@@ -788,6 +801,22 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                       <span>{t('app.juryDemoBtn')}</span>
                     </button>
                   )}
+                  <button
+                    type="button"
+                    data-testid="how-it-works-btn"
+                    onClick={() => setHowOpen(true)}
+                    className="caelus-btn-ghost"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '5px 12px',
+                      fontSize: '12px',
+                      background: 'rgba(0, 0, 0, 0.78)',
+                    }}
+                  >
+                    <span>{isTr ? 'Nasıl çalışır' : 'How it works'}</span>
+                  </button>
                 </div>
 
                 {/* Display Heading & Operational Lead (Immediate Frame-0 Render — Zero Fade Lag) */}
@@ -882,7 +911,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                           </div>
                           <div
                             style={{
-                              fontSize: '11px',
+                              fontSize: '12px',
                               color: '#9BA3B0',
                               lineHeight: 1.35,
                               marginTop: '2px',
@@ -898,7 +927,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                           className="caelus-mono-num"
                           style={{
                             flexShrink: 0,
-                            fontSize: '11.5px',
+                            fontSize: '12px',
                             color: '#E5CE9F',
                             fontWeight: 700,
                             padding: '3px 7px',
@@ -1000,13 +1029,13 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                                   <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#FFFFFF' }}>
                                     {p.name}
                                   </div>
-                                  <div style={{ fontSize: '11px', color: '#B4BCC6' }}>
+                                  <div style={{ fontSize: '12px', color: '#B4BCC6' }}>
                                     {localizePortRegionLabel(p.regionLabel, locale)} {t('ui.maxBullet')} {p.maxDepthMeters} {t('ui.unitMeter')}
                                   </div>
                                 </div>
                                 <span
                                   className="caelus-mono-num"
-                                  style={{ flexShrink: 0, fontSize: '11.5px', color: '#E5CE9F', fontWeight: 700 }}
+                                  style={{ flexShrink: 0, fontSize: '12px', color: '#E5CE9F', fontWeight: 700 }}
                                 >
                                   {p.unlocode}
                                 </span>
@@ -1068,7 +1097,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                           </div>
                           <div
                             style={{
-                              fontSize: '11px',
+                              fontSize: '12px',
                               color: '#9BA3B0',
                               lineHeight: 1.35,
                               marginTop: '2px',
@@ -1084,7 +1113,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                           className="caelus-mono-num"
                           style={{
                             flexShrink: 0,
-                            fontSize: '11.5px',
+                            fontSize: '12px',
                             color: '#E5CE9F',
                             fontWeight: 700,
                             padding: '3px 7px',
@@ -1186,13 +1215,13 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                                   <div style={{ fontSize: '12.5px', fontWeight: 600, color: '#FFFFFF' }}>
                                     {p.name}
                                   </div>
-                                  <div style={{ fontSize: '11px', color: '#B4BCC6' }}>
+                                  <div style={{ fontSize: '12px', color: '#B4BCC6' }}>
                                     {localizePortRegionLabel(p.regionLabel, locale)} {t('ui.maxBullet')} {p.maxDepthMeters} {t('ui.unitMeter')}
                                   </div>
                                 </div>
                                 <span
                                   className="caelus-mono-num"
-                                  style={{ flexShrink: 0, fontSize: '11.5px', color: '#E5CE9F', fontWeight: 700 }}
+                                  style={{ flexShrink: 0, fontSize: '12px', color: '#E5CE9F', fontWeight: 700 }}
                                 >
                                   {p.unlocode}
                                 </span>
@@ -1209,6 +1238,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                       data-testid="launch-passage-btn"
                       disabled={!canLaunch}
                       aria-describedby={canLaunch ? undefined : 'home-launch-help'}
+                      title={canLaunch ? undefined : originPort && destinationPort ? tf('home-route-same-port') : originPort ? liveCopy.routeNeedDestination : destinationPort ? liveCopy.routeNeedOrigin : liveCopy.routeNeedPorts}
                       onClick={onLaunchPassage}
                       className="caelus-btn-primary caelus-v6-launch-btn"
                       style={{
@@ -1255,7 +1285,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     ) : (
                       <>
                         <span id="home-launch-help" data-testid="home-launch-help">
-                          {originPort && destinationPort ? tf('home-route-same-port') : liveCopy.routeNeedPorts}
+                          {originPort && destinationPort ? tf('home-route-same-port') : originPort ? liveCopy.routeNeedDestination : destinationPort ? liveCopy.routeNeedOrigin : liveCopy.routeNeedPorts}
                         </span>
                         {!originPort && !destinationPort && exampleOrigin && exampleDestination ? (
                           <button
@@ -1294,7 +1324,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                         data-testid="v6-quick-fleet-btn"
                         className="caelus-btn-ghost"
                         onClick={() => handleDomainJump('fleet')}
-                        style={{ height: '32px', padding: '0 12px', fontSize: '11px', background: '#000000' }}
+                        style={{ height: '32px', padding: '0 12px', fontSize: '12px', background: '#000000' }}
                       >
                         {copy.quickFleet}
                       </button>
@@ -1303,7 +1333,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                         data-testid="v6-quick-straits-btn"
                         className="caelus-btn-ghost"
                         onClick={() => handleDomainJump('worldmonitor')}
-                        style={{ height: '32px', padding: '0 12px', fontSize: '11px', background: '#000000' }}
+                        style={{ height: '32px', padding: '0 12px', fontSize: '12px', background: '#000000' }}
                       >
                         {copy.quickStraits}
                       </button>
@@ -1312,7 +1342,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                         data-testid="v6-quick-core-btn"
                         className="caelus-btn-ghost"
                         onClick={() => handleDomainJump('assistant')}
-                        style={{ height: '32px', padding: '0 12px', fontSize: '11px', background: '#000000' }}
+                        style={{ height: '32px', padding: '0 12px', fontSize: '12px', background: '#000000' }}
                       >
                         {copy.quickCore}
                       </button>
@@ -1321,7 +1351,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                         data-testid="v6-quick-security-btn"
                         className="caelus-btn-ghost"
                         onClick={() => handleDomainJump('local_vault')}
-                        style={{ height: '32px', padding: '0 12px', fontSize: '11px', background: '#000000' }}
+                        style={{ height: '32px', padding: '0 12px', fontSize: '12px', background: '#000000' }}
                       >
                         {copy.quickSecurity}
                       </button>
@@ -1336,7 +1366,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                         flexWrap: 'wrap',
                         alignItems: 'center',
                         gap: '10px',
-                        fontSize: '11px',
+                        fontSize: '12px',
                         color: '#D8DDE4',
                       }}
                     >
@@ -1347,7 +1377,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                               padding: '2px 7px',
                               border: `1px solid ${liveWeatherFresh ? '#10B981' : '#F59E0B'}`,
                               color: liveWeatherFresh ? '#34D399' : '#FBBF24',
-                              fontSize: '10px',
+                              fontSize: '12px',
                               fontWeight: 700,
                             }}
                           >
@@ -1378,7 +1408,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                               padding: '2px 7px',
                               border: `1px solid ${daemonConnected ? '#10B981' : '#3E4656'}`,
                               color: daemonConnected ? '#34D399' : '#E5CE9F',
-                              fontSize: '10px',
+                              fontSize: '12px',
                               fontWeight: 700,
                             }}
                           >
@@ -1397,6 +1427,29 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
               </div>
               </div>
             </section>
+
+            {howOpen ? <HowItWorksDialog locale={locale} onClose={() => setHowOpen(false)} /> : null}
+
+            {/* Sabah özeti: kapalı bölümden ana ekrana, rota bandının hemen altına taşındı (silme yok). */}
+            {passageExtra ? (
+              <section
+                data-testid="home-morning-brief-band"
+                style={{ background: '#000000', borderTop: '1px solid #222222', color: '#FFFFFF' }}
+              >
+                <div className="caelus-home-brief-inner" style={{ maxWidth: '1240px', margin: '0 auto', padding: '20px 28px' }}>
+                  <div
+                    style={{
+                      background: '#0A0D12',
+                      border: '1px solid #222222',
+                      padding: '16px',
+                      color: '#FFFFFF',
+                    }}
+                  >
+                    {passageExtra}
+                  </div>
+                </div>
+              </section>
+            ) : null}
 
             {/* Aşamalı gösterim: ana ekranın tek işi rota fizibilitesi. Fotoğraflı kartlar, 15 modül dizini ve
                 doğrulama bandı silinmedi; tek tıkla açılan "Tüm çalışma alanları ve doğrulama" bölümünde duruyor. */}
@@ -1426,7 +1479,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                   <div style={{ maxWidth: '640px' }}>
                     <div
                       className="caelus-telemetry-num"
-                      style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.18em', color: '#E5CE9F', marginBottom: '6px' }}
+                      style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '0.18em', color: '#E5CE9F', marginBottom: '6px' }}
                     >
                       {copy.opsKicker}
                     </div>
@@ -1503,7 +1556,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                         {'credit' in card && card.credit ? (
                           <span
                             data-testid="v6-photo-credit"
-                            style={{ position: 'absolute', right: 0, bottom: 0, padding: '2px 8px', fontSize: '10px', background: 'rgba(0,0,0,0.72)', color: '#D5DAE1' }}
+                            style={{ position: 'absolute', right: 0, bottom: 0, padding: '2px 8px', fontSize: '12px', background: 'rgba(0,0,0,0.72)', color: '#D5DAE1' }}
                           >
                             {card.credit}
                           </span>
@@ -1519,7 +1572,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                           flex: 1,
                         }}
                       >
-                        <div className="caelus-telemetry-num" style={{ fontSize: '10.5px', color: '#E5CE9F', letterSpacing: '0.12em' }}>
+                        <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#E5CE9F', letterSpacing: '0.12em' }}>
                           {card.tag}
                         </div>
                         <div style={{ fontSize: '16px', fontWeight: 600, color: '#FFFFFF', lineHeight: 1.25 }}>
@@ -1538,7 +1591,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                               padding: 0,
                               color: '#FFFFFF',
                               fontFamily: 'var(--font-mono)',
-                              fontSize: '11.5px',
+                              fontSize: '12px',
                               fontWeight: 700,
                               letterSpacing: '0.06em',
                               cursor: 'pointer',
@@ -1584,7 +1637,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                   <div style={{ maxWidth: '620px' }}>
                     <div
                       className="caelus-telemetry-num"
-                      style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.18em', color: '#00205B', marginBottom: '6px' }}
+                      style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '0.18em', color: '#00205B', marginBottom: '6px' }}
                     >
                       {copy.dirKicker}
                     </div>
@@ -1601,13 +1654,54 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                 <div data-testid="v6-modules-15-grid" style={{ display: 'flex', flexDirection: 'column', border: '1px solid #DCDCDC' }}>
                   <div
                     className="caelus-telemetry-num"
-                    style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.14em', color: '#00205B', padding: '12px 18px', borderBottom: '1px solid #DCDCDC', background: '#F8FAFC' }}
+                    style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '0.14em', color: '#00205B', padding: '12px 18px', borderBottom: '1px solid #DCDCDC', background: '#F8FAFC' }}
                   >
                     {copy.domainsHeading}
                   </div>
+                  <div style={{ padding: '12px 18px', borderBottom: '1px solid #DCDCDC', background: '#FFFFFF' }}>
+                    <input
+                      type="search"
+                      data-testid="home-dir-search"
+                      value={dirQuery}
+                      onChange={(e) => setDirQuery(e.target.value)}
+                      placeholder={copy.dirSearchPlaceholder}
+                      aria-label={copy.dirSearchPlaceholder}
+                      style={{
+                        width: '100%',
+                        height: '40px',
+                        padding: '0 12px',
+                        border: '1px solid #C9CED6',
+                        background: '#FFFFFF',
+                        color: '#0B1220',
+                        fontSize: '14px',
+                      }}
+                    />
+                  </div>
+                  {(() => {
+                    const q = dirQuery.trim().toLocaleLowerCase(locale);
+                    if (!q) return null;
+                    const any = OPERATIONAL_MODULES_15.some((m) =>
+                      `${m.code} ${m.titleTr} ${m.titleEn} ${m.summaryTr} ${m.summaryEn}`.toLocaleLowerCase(locale).includes(q),
+                    );
+                    return any ? null : (
+                      <div data-testid="home-dir-search-empty" style={{ padding: '16px 18px', fontSize: '14px', color: '#374151' }}>
+                        {copy.dirSearchEmpty}
+                      </div>
+                    );
+                  })()}
                   {domainsList.map((dom) => {
                     const Icon = dom.icon;
-                    const mods = OPERATIONAL_MODULES_15.filter((m) => MODULE_DOMAIN[m.id] === dom.id);
+                    const q = dirQuery.trim().toLocaleLowerCase(locale);
+                    const mods = OPERATIONAL_MODULES_15.filter(
+                      (m) =>
+                        MODULE_DOMAIN[m.id] === dom.id &&
+                        (!q ||
+                          `${m.code} ${m.titleTr} ${m.titleEn} ${m.summaryTr} ${m.summaryEn}`
+                            .toLocaleLowerCase(locale)
+                            .includes(q) ||
+                          dom.label.toLocaleLowerCase(locale).includes(q)),
+                    );
+                    if (q && mods.length === 0 && !dom.label.toLocaleLowerCase(locale).includes(q)) return null;
                     return (
                       <div
                         key={dom.id}
@@ -1691,7 +1785,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                 >
                   <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
                     <div>
-                      <div className="caelus-telemetry-num" style={{ fontSize: '11px', fontWeight: 700, letterSpacing: '0.14em', color: '#00205B' }}>
+                      <div className="caelus-telemetry-num" style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '0.14em', color: '#00205B' }}>
                         {copy.techKicker}
                       </div>
                       <div style={{ fontSize: '18px', fontWeight: 600, color: '#0B1220', marginTop: '2px' }}>
@@ -1781,7 +1875,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                           <span
                             className="caelus-telemetry-num"
                             style={{
-                              fontSize: '10px',
+                              fontSize: '12px',
                               fontWeight: 700,
                               padding: '2px 6px',
                               background: tech.ok ? '#ECFDF5' : '#F1F5F9',
@@ -1792,7 +1886,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                             {'inUse' in tech && tech.inUse ? copy.statusInUse : tech.ok ? copy.statusLive : copy.statusOfflineCache}
                           </span>
                         </div>
-                        <div className="caelus-telemetry-num" style={{ fontSize: '11.5px', color: '#374151' }}>
+                        <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#374151' }}>
                           {tech.detail}
                         </div>
                       </div>
@@ -1817,14 +1911,14 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', maxWidth: '760px' }}>
                       <div
                         className="caelus-telemetry-num"
-                        style={{ fontSize: '10.5px', fontWeight: 700, letterSpacing: '0.14em', color: '#38BDF8' }}
+                        style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '0.14em', color: '#38BDF8' }}
                       >
                         {v7Copy.homeStripEyebrow}
                       </div>
                       <div style={{ fontSize: '14px', fontWeight: 600, color: '#FFFFFF' }}>
                         {v7Copy.homeStripTitle}
                       </div>
-                      <div className="caelus-telemetry-num" style={{ fontSize: '11px', color: '#9BA3B0' }}>
+                      <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#9BA3B0' }}>
                         {v7Status
                           ? `${v7Copy.metricHeartbeat}: ${v7Status.autonomous_heartbeat_ticks} · ${v7Copy.metricKernelLock}: ${v7Status.immutable_kernel_intact ? v7Copy.metricKernelIntact : v7Copy.metricKernelUnverified} · ${localizeV7OnnxSlotState(v7Status.onnx_world_model_slot.slot_state, locale)}`
                           : copy.statusWaiting}
@@ -1854,19 +1948,6 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                   </div>
                 </div>
 
-                {/* Preserved Morning Briefing Widget (Zero Deletions) */}
-                {passageExtra ? (
-                  <div
-                    style={{
-                      background: '#0A0D12',
-                      border: '1px solid #222222',
-                      padding: '16px',
-                      color: '#FFFFFF',
-                    }}
-                  >
-                    {passageExtra}
-                  </div>
-                ) : null}
               </div>
             </section>
 
@@ -1909,7 +1990,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     >
                       {copy.footerBrand}
                     </div>
-                    <div style={{ fontSize: '11.5px', color: '#9BA3B0', marginTop: '2px' }}>
+                    <div style={{ fontSize: '12px', color: '#9BA3B0', marginTop: '2px' }}>
                       {copy.footerTech}
                     </div>
                   </div>

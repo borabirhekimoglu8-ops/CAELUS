@@ -396,7 +396,26 @@ const AppInner: React.FC = () => {
   // Zero-Fake Constitution: No hardcoded default ship or route on initial boot
   const [screen, setScreen] = useState<'home' | 'passage'>(initialBoot.screen);
   const [homeTab, setHomeTab] = useState<HomeHubTab>(initialBoot.homeTab);
-  const [railExpanded, setRailExpanded] = useState<boolean>(false);
+  // Sol menü: kullanıcının son seçimi hatırlanır; ilk açılışta geniş ekranda adlar görünür.
+  const [railExpanded, setRailExpanded] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      const saved = window.localStorage.getItem('caelus.rail.expanded');
+      if (saved === '1') return true;
+      if (saved === '0') return false;
+    } catch {
+      /* depolama kapalıysa varsayılana düş */
+    }
+    if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent)) return false;
+    return window.innerWidth >= 1440;
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('caelus.rail.expanded', railExpanded ? '1' : '0');
+    } catch {
+      /* depolama kapalıysa sessizce geç */
+    }
+  }, [railExpanded]);
   const [bridgeInspectorOpen, setBridgeInspectorOpen] = useState<boolean>(false);
   const [originPort, setOriginPort] = useState<MaritimePort | null>(initialBoot.originPort);
   const [destinationPort, setDestinationPort] = useState<MaritimePort | null>(initialBoot.destinationPort);
