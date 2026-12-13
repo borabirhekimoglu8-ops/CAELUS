@@ -61,6 +61,7 @@ import { VoyageDialog, VoyagesStrip, useVoyages, voyagesCopy } from './home/Voya
 import { DesignSystemDialog, designSystemCopy } from './home/DesignSystem';
 import { DataStatusDialog, dataStatusCopy, type DataSourceRow, type DataSourceState } from './home/DataStatus';
 import { FieldModeScreen, fieldModeCopy } from './home/FieldMode';
+import { DayPlanBand } from './home/DayPlan';
 import {
   addVoyageDecision,
   type VoyageEvidence,
@@ -1729,6 +1730,27 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                 }}
               />
             ) : null}
+
+            {/* Gün planı: bugünkü açık seferler, sıradaki adımları ve o anki hava uyarıları tek bantta. */}
+            <DayPlanBand
+              locale={locale}
+              voyages={voyages}
+              portName={voyagePortName}
+              weather={
+                liveWeatherRec
+                  ? {
+                      windKnots: liveWeatherRec.snapshot.windSpeedKnots,
+                      waveMeters: liveWeatherRec.snapshot.waveHeightMeters,
+                      visibilityNm: liveWeatherRec.snapshot.visibilityNm,
+                      asOf: liveWeatherRec.fetchedAtIso,
+                      fresh: liveWeatherFresh,
+                      source: liveWeatherRec.sourceLabel,
+                    }
+                  : null
+              }
+              onOpen={setOpenVoyageId}
+              onAdvance={(id, next) => applyVoyages((prev) => setVoyageStatus(prev, id, next, new Date().toISOString()))}
+            />
 
             {/* Sabah özeti: kapalı bölümden ana ekrana, rota bandının hemen altına taşındı (silme yok). */}
             {passageExtra ? (
