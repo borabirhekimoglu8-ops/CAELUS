@@ -452,8 +452,8 @@ const OPERATIONAL_MODULES_15: ReadonlyArray<{
   { code: 'M15', id: 'executive_report', group: 'vault', titleTr: 'Yönetici Raporu ve Kurul Paketi', titleEn: 'Executive Report & Board Pack', summaryTr: 'A4 PDF, formüllü .xlsx ve NATO DIANA Quad Chart dışa aktarımı', summaryEn: 'A4 PDF, live-formula .xlsx & NATO DIANA Quad Chart' },
 ];
 
-/** Filo Stüdyosu kapak fotoğrafı: Wikimedia Commons, CC BY 4.0 (atıf zorunlu). */
-const STUDIO_PHOTO_CREDIT = 'Original illustration · CAELUS';
+/** Filo Stüdyosu kapak görseli: hızlı feribot burnu, CAELUS paletine makyajlanmış fotoğraf. */
+const STUDIO_PHOTO_CREDIT = 'Photo retouched for CAELUS';
 
 /** Her operasyon modülünün (M01–M15) ait olduğu çalışma alanı. */
 const MODULE_DOMAIN: Record<ModuleId, PrimaryDomainId> = {
@@ -1662,7 +1662,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     },
                     {
                       tid: 'v6-photo-card-studio',
-                      img: '/assets/v7/fleet-studio-art.svg',
+                      img: '/assets/v7/fleet-studio-photo-art.webp',
                       credit: STUDIO_PHOTO_CREDIT,
                       tag: copy.cardStudioTag,
                       title: copy.cardStudioTitle,

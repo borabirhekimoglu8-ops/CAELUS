@@ -436,8 +436,13 @@
 @keyframes cxbGlintB { from { transform: translateX(0); opacity: 0.6; } to { transform: translateX(22px); opacity: 1; } }
 @keyframes cxbTwinkle { 0%, 100% { opacity: 0.9; } 50% { opacity: 0.25; } }
 @keyframes cxbFerry { from { transform: translateX(-260px); } to { transform: translateX(1860px); } }
+/* Makyajlı Boğaz fotoğrafı: köprülere doğru çok yavaş yakınlaşma */
+.caelus-bosphorus-photo { transform-origin: 72% 55%; animation: cxbPhotoDrift 70s ease-in-out infinite alternate; }
+.caelus-bosphorus-photo[data-paused='true'] { animation-play-state: paused; }
+@keyframes cxbPhotoDrift { from { transform: scale(1); } to { transform: scale(1.06); } }
 @media (prefers-reduced-motion: reduce) {
   .caelus-bosphorus-motion { display: none; }
+  .caelus-bosphorus-photo { animation: none; }
 }
 
 /* Telefon (390px civarı): hero kısalır, kenar boşlukları daralır, sabah özeti tam genişlik */

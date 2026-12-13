@@ -2,19 +2,22 @@ import React, { useEffect, useRef, useState } from 'react';
 import { BOSPHORUS_ART_MOTION } from './bosphorusArtMotion.generated';
 
 /**
- * Boğaz görseli: CAELUS için sıfırdan çizilmiş, telifsiz sahne.
- * Durağan katman public/assets/v7/bosphorus-art.svg; üstündeki hareketli katman
- * (ince bulutlar, su ışıltısı, köprü ışıkları, geçen feribot) aynı görüş kutusunu kullanır.
- * İkisi de scripts/art/build_bosphorus_art.py ile üretilir.
- * "Hareketi azalt" tercihinde yalnız durağan çizim görünür; ekran dışındayken hareket durur.
+ * Boğaz görseli: gece havadan üç köprü. Kullanıcının verdiği fotoğraf
+ * scripts/art/build_photo_art.py ile CAELUS paletine taşındı (lacivert gölge, altın ışık, ışık parlaması),
+ * sol tarafı yazı için karartıldı: public/assets/v7/bosphorus-photo-art.webp.
+ * Üstünde çok hafif bir pus katmanı ve yavaş bir yakınlaşma var.
+ * "Hareketi azalt" tercihinde yalnız durağan görsel görünür; ekran dışındayken hareket durur.
+ * Eski özgün çizim (bosphorus-art.svg) dosyada duruyor.
  */
-const BOSPHORUS_ART_SRC = '/assets/v7/bosphorus-art.svg';
-/** Eski ad korunuyor: artık özgün çizimi gösterir. */
+const BOSPHORUS_ART_SRC = '/assets/v7/bosphorus-photo-art.webp';
+/** Eski ad korunuyor: artık makyajlı fotoğrafı gösterir. */
 export const BOSPHORUS_LOOP_POSTER = BOSPHORUS_ART_SRC;
 /** Görünen kısa kredi (ASCII). */
-export const BOSPHORUS_LOOP_CREDIT = 'Original illustration · CAELUS';
+export const BOSPHORUS_LOOP_CREDIT = 'Photo retouched for CAELUS';
 /** Ayrıntılı kredi, title olarak gösterilir. */
-export const BOSPHORUS_LOOP_CREDIT_FULL = 'Drawn from scratch for CAELUS. No photo or footage used.';
+export const BOSPHORUS_LOOP_CREDIT_FULL = 'Night aerial photo of the Bosphorus, colour-graded and retouched for CAELUS.';
+/** Fotoğrafın odak noktası: köprüler sağda, yazı solda. */
+const PHOTO_POSITION = '72% 50%';
 
 function prefersReducedMotion(): boolean {
   return (
@@ -28,18 +31,6 @@ const M = BOSPHORUS_ART_MOTION;
 
 const MotionLayer = React.forwardRef<SVGSVGElement, { paused: boolean; style: React.CSSProperties }>(
   ({ paused, style }, ref) => {
-    const glint = (g: readonly (readonly number[])[]) =>
-      g.map(([x, y, l, o], i) => (
-        <line
-          key={i}
-          x1={x}
-          y1={y}
-          x2={x + l}
-          y2={y}
-          strokeWidth={0.6 + (y - 400) / 200}
-          opacity={o}
-        />
-      ));
     return (
       <svg
         ref={ref}
@@ -56,43 +47,6 @@ const MotionLayer = React.forwardRef<SVGSVGElement, { paused: boolean; style: Re
           {M.clouds.map((c, i) => (
             <path key={i} d={c.d} fill={c.fill} opacity={c.opacity} />
           ))}
-        </g>
-        <g className="cxb-glints-a" stroke="#B4C5D8" strokeLinecap="round">
-          {glint(M.glintsA)}
-        </g>
-        <g className="cxb-glints-b" stroke="#B4C5D8" strokeLinecap="round">
-          {glint(M.glintsB)}
-        </g>
-        <g fill="#F4DFAE">
-          {M.twinkles.map(([x, y], i) => (
-            <circle
-              key={i}
-              className="cxb-twinkle"
-              style={{ animationDelay: `-${((i * 0.73) % 5).toFixed(2)}s` }}
-              cx={x}
-              cy={y}
-              r={1.7}
-            />
-          ))}
-        </g>
-        <g transform={`translate(0 ${M.ferry.y})`}>
-          <g className="cxb-ferry">
-            <path d={M.ferry.wake} fill="#9FB3C9" opacity={0.2} />
-            <path d={M.ferry.hull} fill="#04080E" />
-            <path d={M.ferry.deck} fill="#0B1320" />
-            <path d={M.ferry.cabin} fill="#0E1828" />
-            <path d={M.ferry.mast} fill="#0E1828" />
-            <g fill="#EFD49A">
-              {M.ferry.windows.map(([x, y], i) => (
-                <rect key={i} x={x} y={y} width={3.6} height={2.2} opacity={0.85} />
-              ))}
-            </g>
-            <g fill="#EFD49A" opacity={0.16}>
-              {M.ferry.windows.slice(0, 12).map(([x, y], i) => (
-                <rect key={i} x={x} y={-y + 12} width={3.6} height={5} />
-              ))}
-            </g>
-          </g>
         </g>
       </svg>
     );
@@ -119,13 +73,20 @@ export const BosphorusLoop: React.FC<{ alt: string; imgTestId?: string }> = ({ a
     width: '100%',
     height: '100%',
     objectFit: 'cover',
-    objectPosition: 'center',
+    objectPosition: PHOTO_POSITION,
     display: 'block',
   };
 
   return (
     <>
-      <img src={BOSPHORUS_ART_SRC} alt={alt} data-testid={imgTestId} style={fill} />
+      <img
+        src={BOSPHORUS_ART_SRC}
+        alt={alt}
+        data-testid={imgTestId}
+        className={motion ? 'caelus-bosphorus-photo' : undefined}
+        data-paused={paused ? 'true' : 'false'}
+        style={fill}
+      />
       {motion ? <MotionLayer ref={motionRef} paused={paused} style={fill} /> : null}
     </>
   );
