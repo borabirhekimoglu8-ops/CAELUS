@@ -5,7 +5,7 @@
  * harita, gemi fotoğrafları ve 3B sahne renkli kalır (bkz. tokens.css).
  */
 
-/* --- Sol menü: dört ana alan + "Diğer" --- */
+/* --- Sol menü: beş bölüm (Planla, İzle, Limanlar, Raporlar, Laboratuvar) --- */
 .caelus-primary-rail-divider {
   display: flex;
   align-items: center;
