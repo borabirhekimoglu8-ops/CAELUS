@@ -1372,7 +1372,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                           data-testid="home-route-save-voyage-btn"
                           className="caelus-btn-ghost"
                           onClick={saveCurrentVoyage}
-                          aria-pressed={currentVoyage ? true : false}
+                          aria-pressed={Boolean(currentVoyage)}
                           style={{ height: '32px', padding: '0 12px', fontSize: '12px', background: '#000000' }}
                         >
                           {currentVoyage ? voyCopy.saved : voyCopy.save}
