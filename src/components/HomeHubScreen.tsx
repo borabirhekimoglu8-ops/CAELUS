@@ -58,6 +58,7 @@ import type { ModuleId } from '../platform/types';
 import { BosphorusLoop, BOSPHORUS_LOOP_CREDIT, BOSPHORUS_LOOP_CREDIT_FULL } from './home/BosphorusLoop';
 import { HowItWorksDialog } from './home/HowItWorks';
 import { VoyageDialog, VoyagesStrip, useVoyages, voyagesCopy } from './home/Voyages';
+import { DesignSystemDialog, designSystemCopy } from './home/DesignSystem';
 import { DataStatusDialog, dataStatusCopy, type DataSourceRow, type DataSourceState } from './home/DataStatus';
 import {
   addVoyageDecision,
@@ -509,6 +510,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
   const [dirQuery, setDirQuery] = useState<string>('');
   const [howOpen, setHowOpen] = useState<boolean>(false);
   const [dataStatusOpen, setDataStatusOpen] = useState<boolean>(false);
+  const [designOpen, setDesignOpen] = useState<boolean>(false);
 
   // Live 6-technology telemetry (populated from live local/daemon APIs — zero static badges)
   const [feedsStatus, setFeedsStatus] = useState<LiveFeedsStatusPayload | null>(null);
@@ -2237,9 +2239,21 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     </div>
                   </div>
                 </div>
-                <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#FFFFFF' }}>
-                  {copy.footerContact}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    data-testid="design-system-btn"
+                    className="caelus-btn-ghost"
+                    onClick={() => setDesignOpen(true)}
+                    style={{ height: '30px', padding: '0 10px', fontSize: '12px', background: '#000000' }}
+                  >
+                    {designSystemCopy(locale).open}
+                  </button>
+                  <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#FFFFFF' }}>
+                    {copy.footerContact}
+                  </div>
                 </div>
+                {designOpen ? <DesignSystemDialog locale={locale} onClose={() => setDesignOpen(false)} /> : null}
               </div>
             </footer>
           </div>
