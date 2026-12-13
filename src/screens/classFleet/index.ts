@@ -4,9 +4,10 @@ import { IacsScreen } from './IacsScreen';
 import { CertsScreen } from './CertsScreen';
 import { DrydockScreen } from './DrydockScreen';
 import { FitScreen } from './FitScreen';
+import { PiScreen } from './PiScreen';
 import { classFleetBoardSections, classFleetBriefingItems } from './board';
 
-/** Class & Fleet Fit: IACS, certificate calendar, drydock budget, vessel–port compatibility. */
+/** Class & Fleet Fit: IACS, certificate calendar, P&I cover, drydock budget, vessel–port compatibility. */
 export const CLASS_FLEET_GROUP: ScreenGroup = {
   modules: [
     {
@@ -40,6 +41,18 @@ export const CLASS_FLEET_GROUP: ScreenGroup = {
           },
           focusRoles: ['compliance_class'],
           component: CertsScreen,
+        }),
+        makeLocalizedScreen({
+          id: 'pi',
+          title: {
+            tr: 'P&I Teminat Panosu',
+            en: 'P&I Cover Board',
+            el: 'Πίνακας Κάλυψης P&I',
+            fr: 'Tableau de Couverture P&I',
+          },
+          tabLabel: { tr: 'P&I', en: 'P&I', el: 'P&I', fr: 'P&I' },
+          focusRoles: ['compliance_class', 'executive'],
+          component: PiScreen,
         }),
         makeLocalizedScreen({
           id: 'drydock',

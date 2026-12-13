@@ -22,6 +22,9 @@ import {
   localizeCertDef,
   localizeCertSampleLabel,
 } from '../screenLocale';
+import { addShipCertificate, loadShipCertificates } from '../../data/browserCertificateStore';
+import { CLASS_CERT_TO_VAULT_KIND, vaultExpiryOverrides } from '../../engines/classFleet/classVault';
+import { validateImoNumber } from '../../data/imoVesselsRegistry';
 
 const TONE_OF: Record<CertBucketId, 'risk' | 'warn' | 'info' | 'ok'> = Object.fromEntries(
   CERT_BUCKETS.map((b) => [b.id, b.tone])
@@ -161,8 +164,32 @@ export const CertsScreen: React.FC = () => {
   const ctx = useCaelus();
   const now = ctx.now();
   const [overrides, setOverrides] = useState<Record<string, string>>({});
+  const [, bumpVault] = useState(0);
+  const imoRaw = ctx.vessel?.imo ? String(ctx.vessel.imo) : '';
+  const imo = imoRaw && validateImoNumber(imoRaw) ? imoRaw : null;
+  // Kasa her çizimde okunur: P&I panosu ya da Liman Girişi aynı kasaya yazmış olabilir.
+  const vaultDates = imo ? vaultExpiryOverrides(loadShipCertificates(imo)) : {};
+  const vaultKey = JSON.stringify(vaultDates);
+  const merged = useMemo(
+    () => ({ ...(JSON.parse(vaultKey) as Record<string, string>), ...overrides }),
+    [vaultKey, overrides]
+  );
+  const vaultCount = Object.keys(vaultDates).length;
 
-  const evals = useMemo(() => evaluateAllCertificates(now, overrides), [now, overrides]);
+  const saveToVault = (defId: string) => {
+    const kind = CLASS_CERT_TO_VAULT_KIND[defId];
+    const date = overrides[defId];
+    if (!imo || !kind || !date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    addShipCertificate(imo, { kind, expiresOn: date });
+    setOverrides((prev) => {
+      const next = { ...prev };
+      delete next[defId];
+      return next;
+    });
+    bumpVault((n) => n + 1);
+  };
+
+  const evals = useMemo(() => evaluateAllCertificates(now, merged), [now, merged]);
   const counts = useMemo(() => bucketCounts(evals), [evals]);
   const calendar = useMemo(() => buildCalendar(evals, now, 12), [evals, now]);
   const maxCal = Math.max(1, ...calendar.map((c) => c.expiryIds.length));
@@ -214,6 +241,25 @@ export const CertsScreen: React.FC = () => {
       >
         <Note>
           {`${sampleLabel}. ${t('screens.certs.annualWindowLead')}`}
+        </Note>
+        <Note>
+          <span data-testid="cert-vault-note">
+            {imo
+              ? pickLocaleText(
+                  {
+                    tr: `IMO ${imo} için gemi belge kasasından ${vaultCount} tarih kullanılıyor. Değiştirdiğiniz tarihi satırdaki düğmeyle kasaya kaydedin; P&I panosu ve Liman Girişi de aynı kaydı görür.`,
+                    en: `Using ${vaultCount} dates from the ship certificate vault for IMO ${imo}. Save a changed date with the button on its row; the P&I board and Port Entry read the same record.`,
+                  },
+                  locale
+                )
+              : pickLocaleText(
+                  {
+                    tr: 'Gemi seçilmedi: değiştirdiğiniz tarihler yalnızca bu oturumda kalır.',
+                    en: 'No ship selected: changed dates stay for this session only.',
+                  },
+                  locale
+                )}
+          </span>
         </Note>
         <div className="cx-kpis" data-testid="cert-buckets" aria-live="polite">
           {CERT_BUCKETS.map((b) => (
@@ -341,7 +387,7 @@ export const CertsScreen: React.FC = () => {
                           id={`cert-date-${e.def.id}`}
                           data-testid={`cert-date-${e.def.id}`}
                           type="date"
-                          value={overrides[e.def.id] ?? e.def.sampleExpiryIso ?? ''}
+                          value={merged[e.def.id] ?? e.def.sampleExpiryIso ?? ''}
                           onChange={(ev) => {
                             const v = ev.target.value;
                             setOverrides((prev) => ({ ...prev, [e.def.id]: v }));
@@ -355,6 +401,19 @@ export const CertsScreen: React.FC = () => {
                           )}
                           style={{ maxWidth: '100%' }}
                         />
+                        {imo && CLASS_CERT_TO_VAULT_KIND[e.def.id] && overrides[e.def.id] ? (
+                          <button
+                            type="button"
+                            className="cx-btn"
+                            data-testid={`cert-save-${e.def.id}`}
+                            onClick={() => saveToVault(e.def.id)}
+                          >
+                            {pickLocaleText(
+                              { tr: 'Kasaya kaydet', en: 'Save to vault', el: 'Αποθήκευση', fr: 'Enregistrer' },
+                              locale
+                            )}
+                          </button>
+                        ) : null}
                       </div>
                     ) : (
                       <div className="cx-note">{t('screens.certs.indefinite')}</div>
