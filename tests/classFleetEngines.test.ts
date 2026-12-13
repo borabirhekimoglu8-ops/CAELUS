@@ -231,10 +231,10 @@ describe('Klas ve filo — IACS kaydı', () => {
 
 describe('Klas ve filo — kurul bölümleri ve brifing', () => {
   const ctx = buildTestContext();
-  it('grup 4 ekran, tek modül', () => {
+  it('grup 5 ekran (P&I panosu dahil), tek modül', () => {
     expect(CLASS_FLEET_GROUP.modules).toHaveLength(1);
     expect(CLASS_FLEET_GROUP.modules[0].moduleId).toBe('class_fleet');
-    expect(CLASS_FLEET_GROUP.modules[0].screens.map((s) => s.id)).toEqual(['iacs', 'certs', 'drydock', 'fit']);
+    expect(CLASS_FLEET_GROUP.modules[0].screens.map((s) => s.id)).toEqual(['iacs', 'certs', 'pi', 'drydock', 'fit']);
     for (const s of CLASS_FLEET_GROUP.modules[0].screens) expect(s.tabLabelTr.length).toBeLessThanOrEqual(18);
   });
   it('tüm formüller fast-formula-parser ile sonuçla eşleşir', () => {
