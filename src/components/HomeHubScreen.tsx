@@ -55,6 +55,7 @@ import {
 import type { HomeHubTab } from '../theme/caelusPalette';
 import type { PrimaryDomainId } from './layout/PrimaryNavigationRail';
 import type { ModuleId } from '../platform/types';
+import { BosphorusLoop, BOSPHORUS_LOOP_CREDIT, BOSPHORUS_LOOP_CREDIT_FULL } from './home/BosphorusLoop';
 
 interface HomeHubScreenProps {
   originPort: MaritimePort | null;
@@ -1426,6 +1427,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     {
                       tid: 'v6-photo-card-straits',
                       img: '/assets/v6/bosporus-traffic.jpg',
+                      loop: true,
                       tag: straitsCard.tag,
                       title: liveCopy.straitsTitle,
                       sub: straitsCard.sub,
@@ -1463,11 +1465,24 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                       }}
                     >
                       <div style={{ position: 'relative', width: '100%', height: '210px', overflow: 'hidden', background: '#000000' }}>
-                        <img
-                          src={card.img}
-                          alt={card.title}
-                          style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 55%', display: 'block' }}
-                        />
+                        {'loop' in card && card.loop ? (
+                          <BosphorusLoop alt={card.title} />
+                        ) : (
+                          <img
+                            src={card.img}
+                            alt={card.title}
+                            style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 55%', display: 'block' }}
+                          />
+                        )}
+                        {'loop' in card && card.loop ? (
+                          <span
+                            data-testid="v6-video-credit"
+                            title={BOSPHORUS_LOOP_CREDIT_FULL}
+                            style={{ position: 'absolute', right: 0, bottom: 0, padding: '2px 8px', fontSize: '10px', background: 'rgba(0,0,0,0.72)', color: '#D5DAE1' }}
+                          >
+                            {BOSPHORUS_LOOP_CREDIT}
+                          </span>
+                        ) : null}
                         {'credit' in card && card.credit ? (
                           <span
                             data-testid="v6-photo-credit"
