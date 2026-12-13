@@ -58,6 +58,7 @@ import type { ModuleId } from '../platform/types';
 import { BosphorusLoop, BOSPHORUS_LOOP_CREDIT, BOSPHORUS_LOOP_CREDIT_FULL } from './home/BosphorusLoop';
 import { HowItWorksDialog } from './home/HowItWorks';
 import { VoyageDialog, VoyagesStrip, useVoyages, voyagesCopy } from './home/Voyages';
+import { DataStatusDialog, dataStatusCopy, type DataSourceRow, type DataSourceState } from './home/DataStatus';
 import {
   addVoyageEvent,
   createVoyage,
@@ -503,6 +504,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
   const [liveWeatherFresh, setLiveWeatherFresh] = useState<boolean>(false);
   const [dirQuery, setDirQuery] = useState<string>('');
   const [howOpen, setHowOpen] = useState<boolean>(false);
+  const [dataStatusOpen, setDataStatusOpen] = useState<boolean>(false);
 
   // Live 6-technology telemetry (populated from live local/daemon APIs — zero static badges)
   const [feedsStatus, setFeedsStatus] = useState<LiveFeedsStatusPayload | null>(null);
@@ -574,6 +576,54 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
       applyVoyages((prev) => markVoyageLaunched(prev, id, new Date().toISOString()));
     }
     onLaunchPassage();
+  };
+  // Veri durumu merkezi: yalnız ana ekranın zaten okuduğu gerçek durumdan kurulur.
+  const dataStatusRows = (): DataSourceRow[] => {
+    const tr = locale === 'tr';
+    const fromLoad = (r: { data: unknown; fromCache: boolean; asOf: string | null; error: string | null } | null): DataSourceState =>
+      !r ? 'waiting' : r.data ? (r.fromCache ? 'cached' : 'live') : r.error ? 'off' : 'waiting';
+    const feeds = feedsStatus;
+    return [
+      {
+        id: 'straits-ais',
+        name: tr ? 'Boğaz trafiği (AIS)' : 'Strait traffic (AIS)',
+        state: fromLoad(live.straits),
+        asOf: live.straits?.asOf ?? null,
+      },
+      {
+        id: 'market-gazette',
+        name: tr ? 'Piyasa gazetesi' : 'Market gazette',
+        state: fromLoad(live.gazette),
+        asOf: live.gazette?.asOf ?? null,
+      },
+      {
+        id: 'port-weather',
+        name: tr ? 'Liman havası' : 'Port weather',
+        state: liveWeatherRec ? (liveWeatherFresh ? 'live' : 'cached') : 'off',
+        asOf: liveWeatherRec?.fetchedAtIso ?? null,
+        detail: liveWeatherRec?.sourceLabel,
+      },
+      {
+        id: 'local-engine',
+        name: tr ? 'Yerel motor' : 'Local engine',
+        state: daemonState.connected ? 'live' : 'off',
+        asOf: null,
+      },
+      {
+        id: 'sea-feeds',
+        name: tr ? 'Deniz verisi akışları' : 'Sea data feeds',
+        state: feeds ? (feeds.isOfflineCache ? 'cached' : 'live') : 'off',
+        asOf: feeds ? (feeds.isOfflineCache ? feeds.lastLiveAt ?? null : feeds.fetched_at) : null,
+        detail: feeds ? (tr ? `${feeds.feeds.length} akış` : `${feeds.feeds.length} feeds`) : undefined,
+      },
+      {
+        id: 'voyages',
+        name: tr ? 'Seferlerim' : 'My voyages',
+        state: 'local',
+        asOf: null,
+        detail: tr ? `${voyages.length} sefer` : `${voyages.length} voyages`,
+      },
+    ];
   };
   const copyShareLink = () => {
     if (!originPort || !destinationPort || typeof window === 'undefined') return;
@@ -893,6 +943,22 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     }}
                   >
                     <span>{isTr ? 'Nasıl çalışır' : 'How it works'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="data-status-btn"
+                    onClick={() => setDataStatusOpen(true)}
+                    className="caelus-btn-ghost"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '5px 12px',
+                      fontSize: '12px',
+                      background: 'rgba(0, 0, 0, 0.78)',
+                    }}
+                  >
+                    <span>{dataStatusCopy(locale).open}</span>
                   </button>
                 </div>
 
@@ -1552,6 +1618,9 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
             </section>
 
             {howOpen ? <HowItWorksDialog locale={locale} onClose={() => setHowOpen(false)} /> : null}
+            {dataStatusOpen ? (
+              <DataStatusDialog locale={locale} rows={dataStatusRows()} onClose={() => setDataStatusOpen(false)} />
+            ) : null}
             {openVoyage ? (
               <VoyageDialog
                 locale={locale}
