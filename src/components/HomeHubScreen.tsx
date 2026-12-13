@@ -444,7 +444,7 @@ const OPERATIONAL_MODULES_15: ReadonlyArray<{
 ];
 
 /** Filo Stüdyosu kapak fotoğrafı: Wikimedia Commons, CC BY 4.0 (atıf zorunlu). */
-const STUDIO_PHOTO_CREDIT = 'Christian Ferrer · CC BY 4.0 · Wikimedia Commons';
+const STUDIO_PHOTO_CREDIT = 'Original illustration · CAELUS';
 
 /** Her operasyon modülünün (M01–M15) ait olduğu çalışma alanı. */
 const MODULE_DOMAIN: Record<ModuleId, PrimaryDomainId> = {
@@ -1589,7 +1589,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     },
                     {
                       tid: 'v6-photo-card-studio',
-                      img: '/assets/v6/fleet-studio-passenger.jpg',
+                      img: '/assets/v7/fleet-studio-art.svg',
                       credit: STUDIO_PHOTO_CREDIT,
                       tag: copy.cardStudioTag,
                       title: copy.cardStudioTitle,
