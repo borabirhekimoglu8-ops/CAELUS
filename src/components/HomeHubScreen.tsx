@@ -57,6 +57,15 @@ import type { PrimaryDomainId } from './layout/PrimaryNavigationRail';
 import type { ModuleId } from '../platform/types';
 import { BosphorusLoop, BOSPHORUS_LOOP_CREDIT, BOSPHORUS_LOOP_CREDIT_FULL } from './home/BosphorusLoop';
 import { HowItWorksDialog } from './home/HowItWorks';
+import { VoyageDialog, VoyagesStrip, useVoyages, voyagesCopy } from './home/Voyages';
+import {
+  addVoyageEvent,
+  createVoyage,
+  findOpenVoyage,
+  markVoyageLaunched,
+  removeVoyage,
+  setVoyageStatus,
+} from '../voyage/voyageStore';
 
 interface HomeHubScreenProps {
   originPort: MaritimePort | null;
@@ -542,8 +551,36 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
     .map((c) => VERIFIED_MARITIME_PORTS.find((p) => p.unlocode === c))
     .filter((p): p is MaritimePort => Boolean(p))
     .filter((p) => p.unlocode !== originPort?.unlocode && p.unlocode !== destinationPort?.unlocode);
+  // Sefer nesnesi: kaydedilen rota, plandan rapora tek kayıtta izlenir.
+  const [voyages, applyVoyages] = useVoyages();
+  const [openVoyageId, setOpenVoyageId] = useState<string | null>(null);
+  const voyCopy = voyagesCopy(locale);
+  const voyagePortName = (code: string) => VERIFIED_MARITIME_PORTS.find((p) => p.unlocode === code)?.name ?? code;
+  const currentVoyage =
+    originPort && destinationPort ? findOpenVoyage(voyages, originPort.unlocode, destinationPort.unlocode) : undefined;
+  const openVoyage = openVoyageId ? voyages.find((v) => v.id === openVoyageId) : undefined;
+  const saveCurrentVoyage = () => {
+    if (!originPort || !destinationPort) return;
+    if (currentVoyage) {
+      setOpenVoyageId(currentVoyage.id);
+      return;
+    }
+    const now = new Date().toISOString();
+    applyVoyages((prev) => createVoyage(prev, originPort.unlocode, destinationPort.unlocode, now).list);
+  };
+  const launchPassage = () => {
+    if (currentVoyage) {
+      const id = currentVoyage.id;
+      applyVoyages((prev) => markVoyageLaunched(prev, id, new Date().toISOString()));
+    }
+    onLaunchPassage();
+  };
   const copyShareLink = () => {
     if (!originPort || !destinationPort || typeof window === 'undefined') return;
+    if (currentVoyage) {
+      const id = currentVoyage.id;
+      applyVoyages((prev) => addVoyageEvent(prev, id, 'shared', new Date().toISOString()));
+    }
     const qs = new URLSearchParams({ origin: originPort.unlocode, dest: destinationPort.unlocode });
     const url = `${window.location.origin}/#/passage?${qs.toString()}`;
     void navigator.clipboard
@@ -1279,7 +1316,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                       disabled={!canLaunch}
                       aria-describedby={canLaunch ? undefined : 'home-launch-help'}
                       title={canLaunch ? undefined : originPort && destinationPort ? tf('home-route-same-port') : originPort ? liveCopy.routeNeedDestination : destinationPort ? liveCopy.routeNeedOrigin : liveCopy.routeNeedPorts}
-                      onClick={onLaunchPassage}
+                      onClick={launchPassage}
                       className="caelus-btn-primary caelus-v6-launch-btn"
                       style={{
                         minHeight: '48px',
@@ -1330,6 +1367,16 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                         >
                           {shareCopied ? liveCopy.routeShareCopied : liveCopy.routeShare}
                         </button>
+                        <button
+                          type="button"
+                          data-testid="home-route-save-voyage-btn"
+                          className="caelus-btn-ghost"
+                          onClick={saveCurrentVoyage}
+                          aria-pressed={currentVoyage ? true : false}
+                          style={{ height: '32px', padding: '0 12px', fontSize: '12px', background: '#000000' }}
+                        >
+                          {currentVoyage ? voyCopy.saved : voyCopy.save}
+                        </button>
                         {straitsPayload ? (
                           <span className="caelus-telemetry-num">
                             {`${liveCopy.routeStraitsLive}: ${straitsPayload.straits
@@ -1378,6 +1425,8 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                       </>
                     )}
                   </div>
+
+                  <VoyagesStrip locale={locale} voyages={voyages} portName={voyagePortName} onOpen={setOpenVoyageId} />
 
                   {/* Quick Transitions Row (Fleet Studio / Live Straits / CAELUS Çekirdek / Verification) */}
                   <div
@@ -1503,6 +1552,30 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
             </section>
 
             {howOpen ? <HowItWorksDialog locale={locale} onClose={() => setHowOpen(false)} /> : null}
+            {openVoyage ? (
+              <VoyageDialog
+                locale={locale}
+                voyage={openVoyage}
+                portName={voyagePortName}
+                onLoad={() => {
+                  const o = VERIFIED_MARITIME_PORTS.find((p) => p.unlocode === openVoyage.originCode);
+                  const d = VERIFIED_MARITIME_PORTS.find((p) => p.unlocode === openVoyage.destCode);
+                  if (o) onSelectOrigin(o);
+                  if (d) onSelectDestination(d);
+                  setOpenVoyageId(null);
+                }}
+                onAdvance={(next) => {
+                  const id = openVoyage.id;
+                  applyVoyages((prev) => setVoyageStatus(prev, id, next, new Date().toISOString()));
+                }}
+                onRemove={() => {
+                  const id = openVoyage.id;
+                  applyVoyages((prev) => removeVoyage(prev, id));
+                  setOpenVoyageId(null);
+                }}
+                onClose={() => setOpenVoyageId(null)}
+              />
+            ) : null}
 
             {/* Sabah özeti: kapalı bölümden ana ekrana, rota bandının hemen altına taşındı (silme yok). */}
             {passageExtra ? (
