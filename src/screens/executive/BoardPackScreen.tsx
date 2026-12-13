@@ -215,6 +215,37 @@ export const BoardPackScreen: React.FC<{ fontLoader?: FontLoader }> = ({ fontLoa
           locale
         )}
       >
+        {/* PDF'in ilk sayfasının küçük önizlemesi: indirmeden önce ne alacağını gösterir */}
+        <figure
+          data-testid="board-pack-thumbnail"
+          aria-label={pickLocaleText({ tr: 'PDF kapak önizlemesi', en: 'PDF cover preview' }, locale)}
+          style={{
+            margin: '0 0 14px 0',
+            width: '150px',
+            aspectRatio: '1 / 1.414',
+            background: '#FFFFFF',
+            color: '#0B1220',
+            border: '1px solid #C9CED6',
+            padding: '12px 10px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '6px',
+            fontSize: '12px',
+            lineHeight: 1.25,
+          }}
+        >
+          <div style={{ height: '4px', background: '#00205B' }} />
+          <strong style={{ fontSize: '12px', letterSpacing: '0.08em' }}>CAELUS</strong>
+          <span>{`${originCode} → ${destCode}`}</span>
+          <span style={{ color: '#4A5260' }}>
+            {opt ? fmtLocaleEur(opt.dailyNetOperatingMarginEur, locale) : '—'}
+          </span>
+          <div style={{ marginTop: 'auto', display: 'grid', gap: '3px' }}>
+            <div style={{ height: '3px', background: '#DCDCDC' }} />
+            <div style={{ height: '3px', background: '#DCDCDC', width: '80%' }} />
+            <div style={{ height: '3px', background: '#DCDCDC', width: '60%' }} />
+          </div>
+        </figure>
         <div className="cx-row">
           <button
             type="button"

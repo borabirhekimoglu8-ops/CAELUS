@@ -452,3 +452,19 @@
     padding: 14px;
   }
 }
+
+/* Yükleme yer tutucusu: içerik gelene kadar sakin, gri bir blok */
+.caelus-skeleton {
+  min-height: 120px;
+  width: 100%;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.09) 50%, rgba(255, 255, 255, 0.04) 100%);
+  background-size: 200% 100%;
+  animation: cxSkeleton 1.6s ease-in-out infinite;
+}
+@keyframes cxSkeleton {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .caelus-skeleton { animation: none; }
+}

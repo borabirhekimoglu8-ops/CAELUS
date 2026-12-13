@@ -514,6 +514,46 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
   const exampleDestination = VERIFIED_MARITIME_PORTS.find((p) => p.unlocode === 'GRJKH');
   const [destOptions, setDestOptions] = useState<MaritimePort[]>([...VERIFIED_MARITIME_PORTS]);
   const [openDropdown, setOpenDropdown] = useState<'origin' | 'dest' | null>(null);
+  // Son kullanılan limanlar (en fazla 4) ve paylaşım bağlantısı durumu
+  const [recentCodes, setRecentCodes] = useState<string[]>(() => {
+    try {
+      const raw = typeof window !== 'undefined' ? window.localStorage.getItem('caelus.recentPorts') : null;
+      const parsed: unknown = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string').slice(0, 4) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [shareCopied, setShareCopied] = useState<boolean>(false);
+  useEffect(() => {
+    const picked = [originPort?.unlocode, destinationPort?.unlocode].filter((x): x is string => Boolean(x));
+    if (picked.length === 0) return;
+    setRecentCodes((prev) => {
+      const next = [...picked, ...prev.filter((c) => !picked.includes(c))].slice(0, 4);
+      try {
+        window.localStorage.setItem('caelus.recentPorts', JSON.stringify(next));
+      } catch {
+        /* depolama kapalıysa yalnız bu oturumda tut */
+      }
+      return next;
+    });
+  }, [originPort?.unlocode, destinationPort?.unlocode]);
+  const recentPorts = recentCodes
+    .map((c) => VERIFIED_MARITIME_PORTS.find((p) => p.unlocode === c))
+    .filter((p): p is MaritimePort => Boolean(p))
+    .filter((p) => p.unlocode !== originPort?.unlocode && p.unlocode !== destinationPort?.unlocode);
+  const copyShareLink = () => {
+    if (!originPort || !destinationPort || typeof window === 'undefined') return;
+    const qs = new URLSearchParams({ origin: originPort.unlocode, dest: destinationPort.unlocode });
+    const url = `${window.location.origin}/#/passage?${qs.toString()}`;
+    void navigator.clipboard
+      ?.writeText(url)
+      .then(() => {
+        setShareCopied(true);
+        window.setTimeout(() => setShareCopied(false), 2000);
+      })
+      .catch(() => {});
+  };
   const portCardRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -1263,6 +1303,8 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                   {/* Seçilen koridor için canlı ön izleme: gerçek mesafe + boğazlardaki anlık AIS durumu */}
                   <div
                     data-testid="v6-route-live-preview"
+                    data-ready={canLaunch ? 'true' : 'false'}
+                    className="caelus-route-summary"
                     style={{ marginTop: '12px', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px 20px', fontSize: '12.5px', color: '#B4BCC6' }}
                   >
                     {originPort && destinationPort && canLaunch ? (
@@ -1273,6 +1315,21 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                         <span className="caelus-telemetry-num">
                           {liveCopy.routeDistance(Math.round(haversineNm(originPort.lat, originPort.lon, destinationPort.lat, destinationPort.lon)))}
                         </span>
+                        <span className="caelus-telemetry-num" data-testid="home-route-eta">
+                          {liveCopy.routeEtaAt14(
+                            Math.max(1, Math.round(haversineNm(originPort.lat, originPort.lon, destinationPort.lat, destinationPort.lon) / 14)),
+                          )}
+                        </span>
+                        <button
+                          type="button"
+                          data-testid="home-route-share-btn"
+                          className="caelus-btn-ghost"
+                          onClick={copyShareLink}
+                          aria-live="polite"
+                          style={{ height: '32px', padding: '0 12px', fontSize: '12px', background: '#000000' }}
+                        >
+                          {shareCopied ? liveCopy.routeShareCopied : liveCopy.routeShare}
+                        </button>
                         {straitsPayload ? (
                           <span className="caelus-telemetry-num">
                             {`${liveCopy.routeStraitsLive}: ${straitsPayload.straits
@@ -1300,6 +1357,23 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                           >
                             {liveCopy.routeExample}
                           </button>
+                        ) : null}
+                        {recentPorts.length > 0 ? (
+                          <span data-testid="home-recent-ports" style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
+                            <span>{liveCopy.recentPorts}</span>
+                            {recentPorts.map((p) => (
+                              <button
+                                key={p.unlocode}
+                                type="button"
+                                data-testid={`home-recent-port-${p.unlocode}`}
+                                className="caelus-btn-ghost"
+                                onClick={() => (originPort ? onSelectDestination(p) : onSelectOrigin(p))}
+                                style={{ height: '32px', padding: '0 10px', fontSize: '12px', background: '#000000' }}
+                              >
+                                {p.name}
+                              </button>
+                            ))}
+                          </span>
                         ) : null}
                       </>
                     )}

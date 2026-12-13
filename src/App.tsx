@@ -1869,7 +1869,7 @@ const AppInner: React.FC = () => {
                   tabContentRenderer={renderHomeTabContent}
                   passageExtra={
                     !boardMode ? (
-                      <Suspense fallback={null}>
+                      <Suspense fallback={<div className="caelus-skeleton" data-testid="home-skeleton" aria-hidden="true" />}>
                         <MorningBriefingLazy
                           canOpenTargets={Boolean(
                             originPort && destinationPort && originPort.unlocode !== destinationPort.unlocode
@@ -1885,7 +1885,7 @@ const AppInner: React.FC = () => {
                   }
                   homeAsk={
                     !boardMode ? (
-                      <Suspense fallback={null}>
+                      <Suspense fallback={<div className="caelus-skeleton" data-testid="home-skeleton" aria-hidden="true" />}>
                         <HomeAskCardLazy
                           context={assistantContext}
                           dispatchers={assistantDispatchers}

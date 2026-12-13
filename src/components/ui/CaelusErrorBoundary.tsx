@@ -113,10 +113,10 @@ export class CaelusErrorBoundary extends React.Component<
             {this.props.fallbackTitle ??
               pickLocaleText(
                 {
-                  tr: 'Modül Yüklenirken Bir Sorun Oluştu',
-                  en: 'An Error Occurred Loading Module',
-                  el: 'Σφάλμα φόρτωσης ενότητας',
-                  fr: 'Erreur lors du chargement du module',
+                  tr: 'Bu bölüm şu an açılamadı',
+                  en: 'This section could not open right now',
+                  el: 'Αυτή η ενότητα δεν άνοιξε αυτή τη στιγμή',
+                  fr: "Cette section n'a pas pu s'ouvrir pour le moment",
                 },
                 activeLoc
               )}
@@ -125,15 +125,15 @@ export class CaelusErrorBoundary extends React.Component<
             {this.state.isChunkError
               ? pickLocaleText(
                   {
-                    tr: 'Yeni sürüm yayınlanmış olabilir veya modül paketi yüklenemedi. Sayfayı yenileyerek güncel paketi yükleyebilirsiniz.',
-                    en: 'A new version may have been deployed or the module bundle failed to load. Reload the page to fetch the latest bundle.',
+                    tr: 'CAELUS büyük olasılıkla güncellendi. Sayfayı yenilediğinde yeni sürüm açılır; verilerin kaybolmaz.',
+                    en: 'CAELUS was most likely updated. Reload the page to open the new version; your data stays as it was.',
                   },
                   activeLoc
                 )
               : pickLocaleText(
                   {
-                    tr: 'Bu görünüm güvenli şekilde izole edildi. Ana ekrana dönebilir veya sayfayı yenileyebilirsiniz.',
-                    en: 'This view was safely isolated. You can return to the home screen or reload the page.',
+                    tr: 'Sorun yalnızca bu bölümde, uygulamanın geri kalanı çalışıyor. Ana ekrana dönebilir ya da sayfayı yenileyebilirsin.',
+                    en: 'The problem is only in this section; the rest of the app still works. You can go back home or reload the page.',
                   },
                   activeLoc
                 )}
@@ -169,7 +169,7 @@ export class CaelusErrorBoundary extends React.Component<
                   background: 'rgba(7, 13, 25, 0.85)',
                   border: '1px solid rgba(148, 163, 184, 0.2)',
                   color: '#94A3B8',
-                  fontSize: '11px',
+                  fontSize: '12px',
                   whiteSpace: 'pre-wrap',
                   wordBreak: 'break-word',
                   maxHeight: '110px',

@@ -69,6 +69,11 @@ export interface HomeLiveCopy {
   routeNeedOrigin: string;
   /** Boş formda tek dokunuşla doldurulan örnek rota düğmesi. */
   routeExample: string;
+  /** 14 knot sabit hızla kaba süre; varsayım açıkça yazılır. */
+  routeEtaAt14: (hours: number) => string;
+  routeShare: string;
+  routeShareCopied: string;
+  recentPorts: string;
 }
 
 const tr: HomeLiveCopy = {
@@ -93,6 +98,10 @@ const tr: HomeLiveCopy = {
   routeNeedDestination: 'Şimdi varış limanını seçin',
   routeNeedOrigin: 'Şimdi çıkış limanını seçin',
   routeExample: 'Örnek rota: Çeşme → Sakız',
+  routeEtaAt14: (h) => `14 knotta yaklaşık ${h} sa`,
+  routeShare: 'Rotayı paylaş',
+  routeShareCopied: 'Bağlantı kopyalandı',
+  recentPorts: 'Son kullanılan:',
 };
 
 const en: HomeLiveCopy = {
@@ -117,6 +126,10 @@ const en: HomeLiveCopy = {
   routeNeedDestination: 'Now pick the destination port',
   routeNeedOrigin: 'Now pick the origin port',
   routeExample: 'Try an example: Cesme → Chios',
+  routeEtaAt14: (h) => `About ${h} h at 14 kn`,
+  routeShare: 'Share route',
+  routeShareCopied: 'Link copied',
+  recentPorts: 'Recent:',
 };
 
 export function homeLiveCopy(locale: string): HomeLiveCopy {
