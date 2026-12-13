@@ -57,6 +57,19 @@ import type { PrimaryDomainId } from './layout/PrimaryNavigationRail';
 import type { ModuleId } from '../platform/types';
 import { BosphorusLoop, BOSPHORUS_LOOP_CREDIT, BOSPHORUS_LOOP_CREDIT_FULL } from './home/BosphorusLoop';
 import { HowItWorksDialog } from './home/HowItWorks';
+import { VoyageDialog, VoyagesStrip, useVoyages, voyagesCopy } from './home/Voyages';
+import { DesignSystemDialog, designSystemCopy } from './home/DesignSystem';
+import { DataStatusDialog, dataStatusCopy, type DataSourceRow, type DataSourceState } from './home/DataStatus';
+import { FieldModeScreen, fieldModeCopy } from './home/FieldMode';
+import {
+  addVoyageDecision,
+  addVoyageEvent,
+  createVoyage,
+  findOpenVoyage,
+  markVoyageLaunched,
+  removeVoyage,
+  setVoyageStatus,
+} from '../voyage/voyageStore';
 
 interface HomeHubScreenProps {
   originPort: MaritimePort | null;
@@ -443,8 +456,11 @@ const OPERATIONAL_MODULES_15: ReadonlyArray<{
   { code: 'M15', id: 'executive_report', group: 'vault', titleTr: 'Yönetici Raporu ve Kurul Paketi', titleEn: 'Executive Report & Board Pack', summaryTr: 'A4 PDF, formüllü .xlsx ve NATO DIANA Quad Chart dışa aktarımı', summaryEn: 'A4 PDF, live-formula .xlsx & NATO DIANA Quad Chart' },
 ];
 
-/** Filo Stüdyosu kapak fotoğrafı: Wikimedia Commons, CC BY 4.0 (atıf zorunlu). */
-const STUDIO_PHOTO_CREDIT = 'Original illustration · CAELUS';
+/** Ne olursa tezgâhı için hız seçenekleri (knot): yavaş yük gemisinden hızlı feribota. */
+const ETA_SPEED_OPTIONS: readonly number[] = [10, 14, 18, 24, 30, 36];
+
+/** Filo Stüdyosu kapak görseli: hızlı feribot burnu, CAELUS paletine makyajlanmış fotoğraf. */
+const STUDIO_PHOTO_CREDIT = 'Photo retouched for CAELUS';
 
 /** Her operasyon modülünün (M01–M15) ait olduğu çalışma alanı. */
 const MODULE_DOMAIN: Record<ModuleId, PrimaryDomainId> = {
@@ -494,6 +510,9 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
   const [liveWeatherFresh, setLiveWeatherFresh] = useState<boolean>(false);
   const [dirQuery, setDirQuery] = useState<string>('');
   const [howOpen, setHowOpen] = useState<boolean>(false);
+  const [dataStatusOpen, setDataStatusOpen] = useState<boolean>(false);
+  const [designOpen, setDesignOpen] = useState<boolean>(false);
+  const [fieldOpen, setFieldOpen] = useState<boolean>(false);
 
   // Live 6-technology telemetry (populated from live local/daemon APIs — zero static badges)
   const [feedsStatus, setFeedsStatus] = useState<LiveFeedsStatusPayload | null>(null);
@@ -525,6 +544,8 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
     }
   });
   const [shareCopied, setShareCopied] = useState<boolean>(false);
+  // Ne olursa tezgâhı: kaba süre için sabit hız seçimi (varsayılan 14 knot).
+  const [etaKnots, setEtaKnots] = useState<number>(14);
   useEffect(() => {
     const picked = [originPort?.unlocode, destinationPort?.unlocode].filter((x): x is string => Boolean(x));
     if (picked.length === 0) return;
@@ -542,8 +563,84 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
     .map((c) => VERIFIED_MARITIME_PORTS.find((p) => p.unlocode === c))
     .filter((p): p is MaritimePort => Boolean(p))
     .filter((p) => p.unlocode !== originPort?.unlocode && p.unlocode !== destinationPort?.unlocode);
+  // Sefer nesnesi: kaydedilen rota, plandan rapora tek kayıtta izlenir.
+  const [voyages, applyVoyages] = useVoyages();
+  const [openVoyageId, setOpenVoyageId] = useState<string | null>(null);
+  const voyCopy = voyagesCopy(locale);
+  const voyagePortName = (code: string) => VERIFIED_MARITIME_PORTS.find((p) => p.unlocode === code)?.name ?? code;
+  const currentVoyage =
+    originPort && destinationPort ? findOpenVoyage(voyages, originPort.unlocode, destinationPort.unlocode) : undefined;
+  const openVoyage = openVoyageId ? voyages.find((v) => v.id === openVoyageId) : undefined;
+  const saveCurrentVoyage = () => {
+    if (!originPort || !destinationPort) return;
+    if (currentVoyage) {
+      setOpenVoyageId(currentVoyage.id);
+      return;
+    }
+    const now = new Date().toISOString();
+    applyVoyages((prev) => createVoyage(prev, originPort.unlocode, destinationPort.unlocode, now).list);
+  };
+  const launchPassage = () => {
+    if (currentVoyage) {
+      const id = currentVoyage.id;
+      applyVoyages((prev) => markVoyageLaunched(prev, id, new Date().toISOString()));
+    }
+    onLaunchPassage();
+  };
+  // Veri durumu merkezi: yalnız ana ekranın zaten okuduğu gerçek durumdan kurulur.
+  const dataStatusRows = (): DataSourceRow[] => {
+    const tr = locale === 'tr';
+    const fromLoad = (r: { data: unknown; fromCache: boolean; asOf: string | null; error: string | null } | null): DataSourceState =>
+      !r ? 'waiting' : r.data ? (r.fromCache ? 'cached' : 'live') : r.error ? 'off' : 'waiting';
+    const feeds = feedsStatus;
+    return [
+      {
+        id: 'straits-ais',
+        name: tr ? 'Boğaz trafiği (AIS)' : 'Strait traffic (AIS)',
+        state: fromLoad(live.straits),
+        asOf: live.straits?.asOf ?? null,
+      },
+      {
+        id: 'market-gazette',
+        name: tr ? 'Piyasa gazetesi' : 'Market gazette',
+        state: fromLoad(live.gazette),
+        asOf: live.gazette?.asOf ?? null,
+      },
+      {
+        id: 'port-weather',
+        name: tr ? 'Liman havası' : 'Port weather',
+        state: liveWeatherRec ? (liveWeatherFresh ? 'live' : 'cached') : 'off',
+        asOf: liveWeatherRec?.fetchedAtIso ?? null,
+        detail: liveWeatherRec?.sourceLabel,
+      },
+      {
+        id: 'local-engine',
+        name: tr ? 'Yerel motor' : 'Local engine',
+        state: daemonState.connected ? 'live' : 'off',
+        asOf: null,
+      },
+      {
+        id: 'sea-feeds',
+        name: tr ? 'Deniz verisi akışları' : 'Sea data feeds',
+        state: feeds ? (feeds.isOfflineCache ? 'cached' : 'live') : 'off',
+        asOf: feeds ? (feeds.isOfflineCache ? feeds.lastLiveAt ?? null : feeds.fetched_at) : null,
+        detail: feeds ? (tr ? `${feeds.feeds.length} akış` : `${feeds.feeds.length} feeds`) : undefined,
+      },
+      {
+        id: 'voyages',
+        name: tr ? 'Seferlerim' : 'My voyages',
+        state: 'local',
+        asOf: null,
+        detail: tr ? `${voyages.length} sefer` : `${voyages.length} voyages`,
+      },
+    ];
+  };
   const copyShareLink = () => {
     if (!originPort || !destinationPort || typeof window === 'undefined') return;
+    if (currentVoyage) {
+      const id = currentVoyage.id;
+      applyVoyages((prev) => addVoyageEvent(prev, id, 'shared', new Date().toISOString()));
+    }
     const qs = new URLSearchParams({ origin: originPort.unlocode, dest: destinationPort.unlocode });
     const url = `${window.location.origin}/#/passage?${qs.toString()}`;
     void navigator.clipboard
@@ -856,6 +953,38 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     }}
                   >
                     <span>{isTr ? 'Nasıl çalışır' : 'How it works'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="data-status-btn"
+                    onClick={() => setDataStatusOpen(true)}
+                    className="caelus-btn-ghost"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '5px 12px',
+                      fontSize: '12px',
+                      background: 'rgba(0, 0, 0, 0.78)',
+                    }}
+                  >
+                    <span>{dataStatusCopy(locale).open}</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="field-mode-btn"
+                    onClick={() => setFieldOpen(true)}
+                    className="caelus-btn-ghost"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '5px 12px',
+                      fontSize: '12px',
+                      background: 'rgba(0, 0, 0, 0.78)',
+                    }}
+                  >
+                    <span>{fieldModeCopy(locale).open}</span>
                   </button>
                 </div>
 
@@ -1279,7 +1408,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                       disabled={!canLaunch}
                       aria-describedby={canLaunch ? undefined : 'home-launch-help'}
                       title={canLaunch ? undefined : originPort && destinationPort ? tf('home-route-same-port') : originPort ? liveCopy.routeNeedDestination : destinationPort ? liveCopy.routeNeedOrigin : liveCopy.routeNeedPorts}
-                      onClick={onLaunchPassage}
+                      onClick={launchPassage}
                       className="caelus-btn-primary caelus-v6-launch-btn"
                       style={{
                         minHeight: '48px',
@@ -1316,10 +1445,26 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                           {liveCopy.routeDistance(Math.round(haversineNm(originPort.lat, originPort.lon, destinationPort.lat, destinationPort.lon)))}
                         </span>
                         <span className="caelus-telemetry-num" data-testid="home-route-eta">
-                          {liveCopy.routeEtaAt14(
-                            Math.max(1, Math.round(haversineNm(originPort.lat, originPort.lon, destinationPort.lat, destinationPort.lon) / 14)),
+                          {liveCopy.routeEtaAt(
+                            Math.max(1, Math.round(haversineNm(originPort.lat, originPort.lon, destinationPort.lat, destinationPort.lon) / etaKnots)),
+                            etaKnots,
                           )}
                         </span>
+                        <select
+                          data-testid="home-route-speed"
+                          aria-label={liveCopy.routeSpeedLabel}
+                          title={liveCopy.routeSpeedLabel}
+                          value={etaKnots}
+                          onChange={(e) => setEtaKnots(Number(e.target.value))}
+                          className="caelus-input"
+                          style={{ height: '32px', padding: '0 8px', fontSize: '12px', background: '#000000', color: '#FFFFFF', border: '1px solid #333842' }}
+                        >
+                          {ETA_SPEED_OPTIONS.map((kn) => (
+                            <option key={kn} value={kn}>
+                              {`${kn} kn`}
+                            </option>
+                          ))}
+                        </select>
                         <button
                           type="button"
                           data-testid="home-route-share-btn"
@@ -1329,6 +1474,16 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                           style={{ height: '32px', padding: '0 12px', fontSize: '12px', background: '#000000' }}
                         >
                           {shareCopied ? liveCopy.routeShareCopied : liveCopy.routeShare}
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="home-route-save-voyage-btn"
+                          className="caelus-btn-ghost"
+                          onClick={saveCurrentVoyage}
+                          aria-pressed={Boolean(currentVoyage)}
+                          style={{ height: '32px', padding: '0 12px', fontSize: '12px', background: '#000000' }}
+                        >
+                          {currentVoyage ? voyCopy.saved : voyCopy.save}
                         </button>
                         {straitsPayload ? (
                           <span className="caelus-telemetry-num">
@@ -1378,6 +1533,8 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                       </>
                     )}
                   </div>
+
+                  <VoyagesStrip locale={locale} voyages={voyages} portName={voyagePortName} onOpen={setOpenVoyageId} />
 
                   {/* Quick Transitions Row (Fleet Studio / Live Straits / CAELUS Çekirdek / Verification) */}
                   <div
@@ -1503,6 +1660,61 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
             </section>
 
             {howOpen ? <HowItWorksDialog locale={locale} onClose={() => setHowOpen(false)} /> : null}
+            {dataStatusOpen ? (
+              <DataStatusDialog locale={locale} rows={dataStatusRows()} onClose={() => setDataStatusOpen(false)} />
+            ) : null}
+            {fieldOpen ? (
+              <FieldModeScreen
+                locale={locale}
+                voyages={voyages}
+                initialVoyageId={currentVoyage?.id}
+                portName={voyagePortName}
+                weather={
+                  liveWeatherRec
+                    ? {
+                        windKnots: liveWeatherRec.snapshot.windSpeedKnots,
+                        waveMeters: liveWeatherRec.snapshot.waveHeightMeters,
+                        visibilityNm: liveWeatherRec.snapshot.visibilityNm,
+                        asOf: liveWeatherRec.fetchedAtIso,
+                        fresh: liveWeatherFresh,
+                        source: liveWeatherRec.sourceLabel,
+                      }
+                    : null
+                }
+                sources={dataStatusRows()}
+                onAdvance={(id, next) => applyVoyages((prev) => setVoyageStatus(prev, id, next, new Date().toISOString()))}
+                onAddDecision={(id, text) => applyVoyages((prev) => addVoyageDecision(prev, id, text, new Date().toISOString()))}
+                onClose={() => setFieldOpen(false)}
+              />
+            ) : null}
+            {openVoyage ? (
+              <VoyageDialog
+                locale={locale}
+                voyage={openVoyage}
+                portName={voyagePortName}
+                onLoad={() => {
+                  const o = VERIFIED_MARITIME_PORTS.find((p) => p.unlocode === openVoyage.originCode);
+                  const d = VERIFIED_MARITIME_PORTS.find((p) => p.unlocode === openVoyage.destCode);
+                  if (o) onSelectOrigin(o);
+                  if (d) onSelectDestination(d);
+                  setOpenVoyageId(null);
+                }}
+                onAdvance={(next) => {
+                  const id = openVoyage.id;
+                  applyVoyages((prev) => setVoyageStatus(prev, id, next, new Date().toISOString()));
+                }}
+                onRemove={() => {
+                  const id = openVoyage.id;
+                  applyVoyages((prev) => removeVoyage(prev, id));
+                  setOpenVoyageId(null);
+                }}
+                onClose={() => setOpenVoyageId(null)}
+                onAddDecision={(text) => {
+                  const id = openVoyage.id;
+                  applyVoyages((prev) => addVoyageDecision(prev, id, text, new Date().toISOString()));
+                }}
+              />
+            ) : null}
 
             {/* Sabah özeti: kapalı bölümden ana ekrana, rota bandının hemen altına taşındı (silme yok). */}
             {passageExtra ? (
@@ -1589,7 +1801,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     },
                     {
                       tid: 'v6-photo-card-studio',
-                      img: '/assets/v7/fleet-studio-art.svg',
+                      img: '/assets/v7/fleet-studio-photo-art.webp',
                       credit: STUDIO_PHOTO_CREDIT,
                       tag: copy.cardStudioTag,
                       title: copy.cardStudioTitle,
@@ -2069,9 +2281,21 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     </div>
                   </div>
                 </div>
-                <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#FFFFFF' }}>
-                  {copy.footerContact}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    data-testid="design-system-btn"
+                    className="caelus-btn-ghost"
+                    onClick={() => setDesignOpen(true)}
+                    style={{ height: '30px', padding: '0 10px', fontSize: '12px', background: '#000000' }}
+                  >
+                    {designSystemCopy(locale).open}
+                  </button>
+                  <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#FFFFFF' }}>
+                    {copy.footerContact}
+                  </div>
                 </div>
+                {designOpen ? <DesignSystemDialog locale={locale} onClose={() => setDesignOpen(false)} /> : null}
               </div>
             </footer>
           </div>
