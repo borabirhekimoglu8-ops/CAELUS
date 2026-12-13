@@ -71,6 +71,9 @@ export interface HomeLiveCopy {
   routeExample: string;
   /** 14 knot sabit hızla kaba süre; varsayım açıkça yazılır. */
   routeEtaAt14: (hours: number) => string;
+  /** Ne olursa tezgâhı: seçilen sabit hızla kaba süre. */
+  routeEtaAt: (hours: number, knots: number) => string;
+  routeSpeedLabel: string;
   routeShare: string;
   routeShareCopied: string;
   recentPorts: string;
@@ -99,6 +102,8 @@ const tr: HomeLiveCopy = {
   routeNeedOrigin: 'Şimdi çıkış limanını seçin',
   routeExample: 'Örnek rota: Çeşme → Sakız',
   routeEtaAt14: (h) => `14 knotta yaklaşık ${h} sa`,
+  routeEtaAt: (h, kn) => `${kn} knotta yaklaşık ${h} sa`,
+  routeSpeedLabel: 'Hız (knot)',
   routeShare: 'Rotayı paylaş',
   routeShareCopied: 'Bağlantı kopyalandı',
   recentPorts: 'Son kullanılan:',
@@ -127,6 +132,8 @@ const en: HomeLiveCopy = {
   routeNeedOrigin: 'Now pick the origin port',
   routeExample: 'Try an example: Cesme → Chios',
   routeEtaAt14: (h) => `About ${h} h at 14 kn`,
+  routeEtaAt: (h, kn) => `About ${h} h at ${kn} kn`,
+  routeSpeedLabel: 'Speed (knots)',
   routeShare: 'Share route',
   routeShareCopied: 'Link copied',
   recentPorts: 'Recent:',

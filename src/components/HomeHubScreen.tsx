@@ -454,6 +454,9 @@ const OPERATIONAL_MODULES_15: ReadonlyArray<{
   { code: 'M15', id: 'executive_report', group: 'vault', titleTr: 'Yönetici Raporu ve Kurul Paketi', titleEn: 'Executive Report & Board Pack', summaryTr: 'A4 PDF, formüllü .xlsx ve NATO DIANA Quad Chart dışa aktarımı', summaryEn: 'A4 PDF, live-formula .xlsx & NATO DIANA Quad Chart' },
 ];
 
+/** Ne olursa tezgâhı için hız seçenekleri (knot): yavaş yük gemisinden hızlı feribota. */
+const ETA_SPEED_OPTIONS: readonly number[] = [10, 14, 18, 24, 30, 36];
+
 /** Filo Stüdyosu kapak görseli: hızlı feribot burnu, CAELUS paletine makyajlanmış fotoğraf. */
 const STUDIO_PHOTO_CREDIT = 'Photo retouched for CAELUS';
 
@@ -537,6 +540,8 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
     }
   });
   const [shareCopied, setShareCopied] = useState<boolean>(false);
+  // Ne olursa tezgâhı: kaba süre için sabit hız seçimi (varsayılan 14 knot).
+  const [etaKnots, setEtaKnots] = useState<number>(14);
   useEffect(() => {
     const picked = [originPort?.unlocode, destinationPort?.unlocode].filter((x): x is string => Boolean(x));
     if (picked.length === 0) return;
@@ -1420,10 +1425,26 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                           {liveCopy.routeDistance(Math.round(haversineNm(originPort.lat, originPort.lon, destinationPort.lat, destinationPort.lon)))}
                         </span>
                         <span className="caelus-telemetry-num" data-testid="home-route-eta">
-                          {liveCopy.routeEtaAt14(
-                            Math.max(1, Math.round(haversineNm(originPort.lat, originPort.lon, destinationPort.lat, destinationPort.lon) / 14)),
+                          {liveCopy.routeEtaAt(
+                            Math.max(1, Math.round(haversineNm(originPort.lat, originPort.lon, destinationPort.lat, destinationPort.lon) / etaKnots)),
+                            etaKnots,
                           )}
                         </span>
+                        <select
+                          data-testid="home-route-speed"
+                          aria-label={liveCopy.routeSpeedLabel}
+                          title={liveCopy.routeSpeedLabel}
+                          value={etaKnots}
+                          onChange={(e) => setEtaKnots(Number(e.target.value))}
+                          className="caelus-input"
+                          style={{ height: '32px', padding: '0 8px', fontSize: '12px', background: '#000000', color: '#FFFFFF', border: '1px solid #333842' }}
+                        >
+                          {ETA_SPEED_OPTIONS.map((kn) => (
+                            <option key={kn} value={kn}>
+                              {`${kn} kn`}
+                            </option>
+                          ))}
+                        </select>
                         <button
                           type="button"
                           data-testid="home-route-share-btn"
