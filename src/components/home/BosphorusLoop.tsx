@@ -8,7 +8,7 @@ import { BOSPHORUS_ART_MOTION } from './bosphorusArtMotion.generated';
  * İkisi de scripts/art/build_bosphorus_art.py ile üretilir.
  * "Hareketi azalt" tercihinde yalnız durağan çizim görünür; ekran dışındayken hareket durur.
  */
-export const BOSPHORUS_ART_SRC = '/assets/v7/bosphorus-art.svg';
+const BOSPHORUS_ART_SRC = '/assets/v7/bosphorus-art.svg';
 /** Eski ad korunuyor: artık özgün çizimi gösterir. */
 export const BOSPHORUS_LOOP_POSTER = BOSPHORUS_ART_SRC;
 /** Görünen kısa kredi (ASCII). */
