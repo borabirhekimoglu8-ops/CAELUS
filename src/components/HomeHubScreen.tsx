@@ -60,6 +60,7 @@ import { HowItWorksDialog } from './home/HowItWorks';
 import { VoyageDialog, VoyagesStrip, useVoyages, voyagesCopy } from './home/Voyages';
 import { DesignSystemDialog, designSystemCopy } from './home/DesignSystem';
 import { DataStatusDialog, dataStatusCopy, type DataSourceRow, type DataSourceState } from './home/DataStatus';
+import { FieldModeScreen, fieldModeCopy } from './home/FieldMode';
 import {
   addVoyageDecision,
   addVoyageEvent,
@@ -511,6 +512,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
   const [howOpen, setHowOpen] = useState<boolean>(false);
   const [dataStatusOpen, setDataStatusOpen] = useState<boolean>(false);
   const [designOpen, setDesignOpen] = useState<boolean>(false);
+  const [fieldOpen, setFieldOpen] = useState<boolean>(false);
 
   // Live 6-technology telemetry (populated from live local/daemon APIs — zero static badges)
   const [feedsStatus, setFeedsStatus] = useState<LiveFeedsStatusPayload | null>(null);
@@ -967,6 +969,22 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     }}
                   >
                     <span>{dataStatusCopy(locale).open}</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="field-mode-btn"
+                    onClick={() => setFieldOpen(true)}
+                    className="caelus-btn-ghost"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '6px',
+                      padding: '5px 12px',
+                      fontSize: '12px',
+                      background: 'rgba(0, 0, 0, 0.78)',
+                    }}
+                  >
+                    <span>{fieldModeCopy(locale).open}</span>
                   </button>
                 </div>
 
@@ -1644,6 +1662,30 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
             {howOpen ? <HowItWorksDialog locale={locale} onClose={() => setHowOpen(false)} /> : null}
             {dataStatusOpen ? (
               <DataStatusDialog locale={locale} rows={dataStatusRows()} onClose={() => setDataStatusOpen(false)} />
+            ) : null}
+            {fieldOpen ? (
+              <FieldModeScreen
+                locale={locale}
+                voyages={voyages}
+                initialVoyageId={currentVoyage?.id}
+                portName={voyagePortName}
+                weather={
+                  liveWeatherRec
+                    ? {
+                        windKnots: liveWeatherRec.snapshot.windSpeedKnots,
+                        waveMeters: liveWeatherRec.snapshot.waveHeightMeters,
+                        visibilityNm: liveWeatherRec.snapshot.visibilityNm,
+                        asOf: liveWeatherRec.fetchedAtIso,
+                        fresh: liveWeatherFresh,
+                        source: liveWeatherRec.sourceLabel,
+                      }
+                    : null
+                }
+                sources={dataStatusRows()}
+                onAdvance={(id, next) => applyVoyages((prev) => setVoyageStatus(prev, id, next, new Date().toISOString()))}
+                onAddDecision={(id, text) => applyVoyages((prev) => addVoyageDecision(prev, id, text, new Date().toISOString()))}
+                onClose={() => setFieldOpen(false)}
+              />
             ) : null}
             {openVoyage ? (
               <VoyageDialog
