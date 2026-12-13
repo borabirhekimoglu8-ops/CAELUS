@@ -11,8 +11,9 @@ export async function readPdfTextLayer(data: ArrayBuffer, maxPages = 6): Promise
     import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
   ]);
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(data) }).promise;
+  const task = pdfjs.getDocument({ data: new Uint8Array(data) });
   try {
+    const doc = await task.promise;
     const pages = Math.min(doc.numPages, maxPages);
     const out: string[] = [];
     for (let i = 1; i <= pages; i += 1) {
@@ -33,6 +34,6 @@ export async function readPdfTextLayer(data: ArrayBuffer, maxPages = 6): Promise
     }
     return out.join('\n');
   } finally {
-    await doc.destroy();
+    await task.destroy();
   }
 }
