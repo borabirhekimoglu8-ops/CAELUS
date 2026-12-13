@@ -256,7 +256,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
           overflow: "hidden",
         }}
       >
-        {/* Left: Non-shrinking Great-Circle Emblem + CAELUS + Optional Wide Context */}
+        {/* Left: Non-shrinking Corporate 3-Crescent Emblem + CAELUS + Optional Wide Context */}
         <div
           style={{
             display: "flex",
@@ -301,9 +301,8 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                 className="caelus-telemetry-num"
                 style={{
                   fontSize: "13.5px",
-                  fontFamily: "var(--caelus-font-sans)",
-                  fontWeight: 600,
-                  letterSpacing: "0.22em",
+                  fontWeight: 700,
+                  letterSpacing: "0.24em",
                   color: "#FFFFFF",
                   whiteSpace: "nowrap",
                   flexShrink: 0,

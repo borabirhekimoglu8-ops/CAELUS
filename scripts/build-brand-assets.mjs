@@ -1,16 +1,14 @@
 #!/usr/bin/env node
 /**
  * CAELUS OS — Logo & Marka Varlık Otomasyonu (public/brand/ + src/brand/caelusLogo.ts)
- * Tek kaynaklı "Büyük Daire" amblemini (pusula çerçevesi içinde küre ve iki liman arası büyük daire rotası)
- * bu dosyadaki geometriden üretir; public/brand/caelus-logo.svg de buradan yazılır:
+ * Tek kaynaklı resmi 3-hilal vektör ambleminden (public/brand/caelus-logo.svg) otomatik üretir:
  *  - Favicon paketi: favicon.svg, favicon-16x16.png, favicon-32x32.png, favicon-48x48.png, favicon.ico, apple-touch-icon.png
  *  - PWA ikon paketi: caelus-pwa-192.png, caelus-pwa-512.png, caelus-pwa-maskable-512.png + public/manifest.webmanifest
  *  - ECDIS Köprüüstü varyantları: caelus-logo-day.{svg,png}, caelus-logo-dusk.{svg,png}, caelus-logo-night.{svg,png}
  *  - PDF / HTML Rapor Anteti: caelus-report-letterhead.{svg,png}, caelus-report-letterhead-dark.svg
  *  - PDF gömülü modül: src/brand/caelusLogo.ts + src/brand/caelus-logo.png
  */
-import { execFileSync } from 'node:child_process';
-import os from 'node:os';
+import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -71,12 +69,16 @@ const EDGE_OR_CHROME = [
   .filter(Boolean)
   .find((p) => fs.existsSync(p));
 
-// CAELUS "Büyük Daire" amblemi (256×256 viewBox, merkez 128):
-// küre çemberi, meridyen elipsi, ekvator ve iki liman arasında pirinç büyük daire rotası.
-const GLOBE_R = 80;
-const ROUTE_D = 'M 68 170 Q 123.6 50.2 192.4 88';
-const ROUTE_ORIGIN = { x: 68, y: 170 };
-const ROUTE_DEST = { x: 192.4, y: 88 };
+// Resmi CAELUS 3-Hilal Vektör Amblemi (public/brand/caelus-logo.svg kaynağından okunur)
+const OFFICIAL_SVG = fs.readFileSync(path.join(brandDir, 'caelus-logo.svg'), 'utf8');
+
+// Kaynak SVG içindeki resmi 3 hilal <path ... d="..."> dizilerini birebir çıkar
+// NOT: `id="...` özniteliğiyle çakışmaması için yalnızca <path> etiketlerindeki bağımsız `d=` özniteliği okunur.
+const pathMatches = [...OFFICIAL_SVG.matchAll(/<path\b[^>]*\bd="([^"]+)"/g)].map((m) => m[1]);
+if (pathMatches.length < 3) {
+  throw new Error('public/brand/caelus-logo.svg içinde resmi 3-hilal vektör yolları bulunamadı.');
+}
+const [CRESCENT_OUTER_D, CRESCENT_MIDDLE_D, CRESCENT_INNER_D] = pathMatches;
 
 const COMPASS_TICKS_FULL = `
     <g stroke="__CARDINAL__" stroke-linecap="square">
@@ -116,9 +118,9 @@ function buildEmblemSvg({
   innerRingStroke = '#C4A66F',
   cardinalTickColor = '#EBD8AC',
   minorTickColor = '#C4A66F',
-  outerStart = '#F2F5FA',
-  outerMid = '#D5DEEA',
-  outerEnd = '#A9B8CC',
+  outerStart = '#2279CA',
+  outerMid = '#0E4E92',
+  outerEnd = '#00205B',
   middleStart = '#F5E7C6',
   middleMid = '#C4A66F',
   middleEnd = '#83673D',
@@ -135,20 +137,6 @@ function buildEmblemSvg({
     ? `<rect width="256" height="256" fill="${bgEdge}" />\n  `
     : '';
   const outerStrokeW = opticalSmall ? '5.5' : '2.2';
-  const globeW = opticalSmall ? 13 : 7;
-  const routeW = opticalSmall ? 18 : 11;
-  const globeMarkup = [
-    `<circle class="caelus-globe" cx="128" cy="128" r="${GLOBE_R}" fill="none" stroke="url(#${gradId}Outer)" stroke-width="${globeW}" />`,
-    opticalSmall
-      ? ''
-      : `<ellipse cx="128" cy="128" rx="34" ry="${GLOBE_R}" fill="none" stroke="url(#${gradId}Outer)" stroke-width="3.5" stroke-opacity="0.55" />
-    <line x1="${128 - GLOBE_R}" y1="128" x2="${128 + GLOBE_R}" y2="128" stroke="url(#${gradId}Outer)" stroke-width="3.5" stroke-opacity="0.55" />`,
-    `<path class="caelus-route" d="${ROUTE_D}" fill="none" stroke="url(#${gradId}Mid)" stroke-width="${routeW}" stroke-linecap="round" />`,
-    `<circle cx="${ROUTE_ORIGIN.x}" cy="${ROUTE_ORIGIN.y}" r="${opticalSmall ? 15 : 10}" fill="url(#${gradId}Inner)" />`,
-    `<circle cx="${ROUTE_DEST.x}" cy="${ROUTE_DEST.y}" r="${opticalSmall ? 17 : 13}" fill="${bgMid}" stroke="url(#${gradId}Inner)" stroke-width="${opticalSmall ? 9 : 6.5}" />`,
-  ]
-    .filter(Boolean)
-    .join('\n    ');
   const ticksMarkup = (opticalSmall ? COMPASS_TICKS_COMPACT : COMPASS_TICKS_FULL)
     .replace(/__CARDINAL__/g, cardinalTickColor)
     .replace(/__MINOR__/g, minorTickColor);
@@ -184,7 +172,9 @@ function buildEmblemSvg({
     <circle cx="128" cy="128" r="124" fill="url(#${gradId})" />
     <circle cx="128" cy="128" r="122" fill="none" stroke="url(#${gradId}Ring)" stroke-width="${outerStrokeW}" />
     ${opticalSmall ? '' : `<circle cx="128" cy="128" r="113" fill="none" stroke="${innerRingStroke}" stroke-opacity="0.34" stroke-width="1" />`}${ticksMarkup}
-    ${globeMarkup}
+    <path d="${CRESCENT_OUTER_D}" fill="url(#${gradId}Outer)" />
+    <path d="${CRESCENT_MIDDLE_D}" fill="url(#${gradId}Mid)" />
+    <path d="${CRESCENT_INNER_D}" fill="url(#${gradId}Inner)" />
   </g>
 </svg>\n`;
 }
@@ -281,8 +271,8 @@ function buildReportLetterheadSvg({ darkTheme = false }) {
   <g transform="translate(14, 12) scale(0.328125)">
     ${innerEmblem}
   </g>
-  <text x="114" y="54" font-family="'Inter Display', Inter, 'Segoe UI', Arial, sans-serif" font-size="36" font-weight="600" letter-spacing="7" fill="${titleColor}">CAELUS</text>
-  <text x="116" y="77" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12" font-weight="500" letter-spacing="3.6" fill="${subColor}">MARITIME INTELLIGENCE</text>
+  <text x="114" y="54" font-family="'Cormorant Garamond', Georgia, 'Times New Roman', serif" font-size="38" font-weight="700" letter-spacing="6" fill="${titleColor}">CAELUS</text>
+  <text x="116" y="77" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="600" letter-spacing="1.4" fill="${subColor}">GLOBAL MARITIME DECISION, ROUTING &amp; FLEET FEASIBILITY OS</text>
   <text x="824" y="52" text-anchor="end" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="11" font-weight="700" letter-spacing="1.1" fill="${metaColor}">CORPORATE MARITIME LETTERHEAD</text>
   <text x="824" y="74" text-anchor="end" font-family="'JetBrains Mono', Consolas, monospace" font-size="10.5" fill="${subColor}">IMO • IACS • UN/LOCODE • SOLAS VERIFIED</text>
   <line x1="14" y1="104" x2="826" y2="104" stroke="#0C539B" stroke-width="2.2" />
@@ -293,19 +283,21 @@ function buildReportLetterheadSvg({ darkTheme = false }) {
 const SVG_LETTERHEAD_PRINT = buildReportLetterheadSvg({ darkTheme: false });
 const SVG_LETTERHEAD_DARK = buildReportLetterheadSvg({ darkTheme: true });
 
-// Resmi amblem (public/brand/caelus-logo.svg) artık bu geometriden yazılır
-const SVG_OFFICIAL = buildEmblemSvg({ gradId: 'caelusLogo', ariaLabel: 'CAELUS Official Emblem' });
-
 // PDF Kit yatay kilitli logo (src/brand/caelusLogo.ts uyumluluğu korunur)
-const MARK_PDF = buildEmblemSvg({ size: 96, gradId: 'caelusPdf', ariaLabel: 'CAELUS Emblem' }).replace(
-  /<svg[^>]*>/,
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="96" height="96">'
-);
+const MARK_PDF = OFFICIAL_SVG
+  .replace(/<svg[^>]*>/, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="96" height="96">')
+  .replace(/id="caelusSapphireDepth"/g, 'id="caelusSapphireDepthPdf"')
+  .replace(/url\(#caelusSapphireDepth\)/g, 'url(#caelusSapphireDepthPdf)')
+  .replace(/id="caelusGoldMetal"/g, 'id="caelusGoldMetalPdf"')
+  .replace(/url\(#caelusGoldMetal\)/g, 'url(#caelusGoldMetalPdf)')
+  .replace(/id="caelusGoldInner"/g, 'id="caelusGoldInnerPdf"')
+  .replace(/url\(#caelusGoldInner\)/g, 'url(#caelusGoldInnerPdf)')
+  .replace(/id="caelusSapphireArc"/g, 'id="caelusSapphireArcPdf"')
+  .replace(/url\(#caelusSapphireArc\)/g, 'url(#caelusSapphireArcPdf)');
 const INNER_PDF = MARK_PDF.replace(/<svg[^>]*>/, '').replace('</svg>', '');
 const LOCKUP_PDF = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 96" width="420" height="96">
   <g transform="scale(0.375)">${INNER_PDF}</g>
-  <text x="116" y="56" font-family="'Inter Display', Inter, 'Segoe UI', Arial, sans-serif" font-size="44" font-weight="600" letter-spacing="8" fill="#0B1F33">CAELUS</text>
-  <text x="118" y="80" font-family="Inter, 'Segoe UI', Arial, sans-serif" font-size="12.5" font-weight="500" letter-spacing="4" fill="#3C4F62">MARITIME INTELLIGENCE</text>
+  <text x="116" y="62" font-family="Georgia, 'Times New Roman', serif" font-size="46" font-weight="700" letter-spacing="7" fill="#0B1F33">CAELUS</text>
 </svg>`;
 
 /**
@@ -339,7 +331,6 @@ function packMultiSizeIco(pngFrames) {
 
 // SVG dosyalarını diske yaz
 const svgWrites = [
-  ['caelus-logo.svg', SVG_OFFICIAL],
   ['favicon.svg', SVG_FAVICON],
   ['caelus-logo-day.svg', SVG_DAY],
   ['caelus-logo-dusk.svg', SVG_DUSK],
@@ -354,35 +345,14 @@ for (const [filename, content] of svgWrites) {
 // Kök public/favicon.svg dosyasını da optik netlikli sekme simgesiyle eşitle
 fs.writeFileSync(path.join(root, 'public', 'favicon.svg'), SVG_FAVICON, 'utf8');
 
-// SVG -> PNG: yerel Edge/Chrome varsa puppeteer, yoksa ffmpeg (librsvg) kullanılır.
-let browser = null;
-let page = null;
-if (EDGE_OR_CHROME) {
-  const { default: puppeteer } = await import('puppeteer-core');
-  browser = await puppeteer.launch({ executablePath: EDGE_OR_CHROME, headless: true });
-  page = await browser.newPage();
-} else {
-  try {
-    execFileSync('ffmpeg', ['-version'], { stdio: 'ignore' });
-  } catch {
-    throw new Error('SVG -> PNG için yerel Edge/Chrome ya da ffmpeg bulunamadı.');
-  }
+if (!EDGE_OR_CHROME) {
+  throw new Error('SVG -> PNG rasterizasyonu için yerel Edge veya Chrome tarayıcısı bulunamadı.');
 }
-const rasterTmp = browser ? null : fs.mkdtempSync(path.join(os.tmpdir(), 'caelus-brand-'));
+
+const browser = await puppeteer.launch({ executablePath: EDGE_OR_CHROME, headless: true });
+const page = await browser.newPage();
 
 async function renderSvgToPngBuffer(svgMarkup, width, height, scale = 1) {
-  if (!browser) {
-    const outW = Math.round(width * scale);
-    const outH = Math.round(height * scale);
-    const sized = svgMarkup
-      .replace(/width="[^"]*"/, `width="${outW}"`)
-      .replace(/height="[^"]*"/, `height="${outH}"`);
-    const inFile = path.join(rasterTmp, 'in.svg');
-    const outFile = path.join(rasterTmp, 'out.png');
-    fs.writeFileSync(inFile, sized, 'utf8');
-    execFileSync('ffmpeg', ['-y', '-v', 'error', '-i', inFile, '-pix_fmt', 'rgba', outFile]);
-    return fs.readFileSync(outFile);
-  }
   await page.setViewport({ width, height, deviceScaleFactor: scale });
   const scaledSvg = svgMarkup
     .replace(/width="[^"]*"/, `width="${width}"`)
@@ -412,8 +382,7 @@ const pngNight256 = await renderSvgToPngBuffer(SVG_NIGHT, 256, 256, 1);
 const pngLetterhead = await renderSvgToPngBuffer(SVG_LETTERHEAD_PRINT, 840, 116, 2);
 const pngPdfLockup = await renderSvgToPngBuffer(LOCKUP_PDF, 420, 96, 3);
 
-if (browser) await browser.close();
-if (rasterTmp) fs.rmSync(rasterTmp, { recursive: true, force: true });
+await browser.close();
 
 const icoBuffer = packMultiSizeIco([
   { size: 16, bytes: png16 },
@@ -443,7 +412,7 @@ for (const [filename, buf] of binaryWrites) {
 
 // PWA Web Uygulama Bildirgesi (public/manifest.webmanifest)
 const pwaManifest = {
-  name: 'CAELUS Maritime Intelligence',
+  name: 'CAELUS — Global Maritime Passage, Fleet & Feasibility OS',
   short_name: 'CAELUS',
   description: 'Deterministic maritime routing, safety verification, fleet engineering, and feasibility platform.',
   lang: 'en',

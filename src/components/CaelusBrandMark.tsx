@@ -36,10 +36,10 @@ export const CaelusBrandMark: React.FC<CaelusBrandMarkProps> = ({
     subtitleTr ??
     pickLocaleText(
       {
-        tr: 'Denizcilik Zekâsı',
-        en: 'Maritime Intelligence',
-        el: 'Ναυτιλιακή Νοημοσύνη',
-        fr: 'Intelligence Maritime',
+        tr: 'Küresel Denizcilik Karar, Rota ve Filo Fizibilite Sistemi',
+        en: 'Global Maritime Decision, Routing & Fleet Feasibility System',
+        el: 'Παγκόσμιο Ναυτιλιακό Σύστημα Αποφάσεων, Δρομολόγησης & Στόλου',
+        fr: 'Système Mondial de Décision, Routage & Faisabilité de Flotte',
       },
       locale
     );

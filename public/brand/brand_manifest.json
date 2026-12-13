@@ -5,103 +5,103 @@
   "assets": [
     {
       "file": "public/brand/apple-touch-icon.png",
-      "bytes": 25685,
-      "sha256": "e05de652592590bf1d359834990be8ea987963fa25b9a8871065742de53deba8"
+      "bytes": 29335,
+      "sha256": "02014a467383e0bff0ee0eb313d28c1531b49c48279cc18af465ec7b343a404f"
     },
     {
       "file": "public/brand/caelus-logo-day.png",
-      "bytes": 36750,
-      "sha256": "f454919cfd246b67ab7612e7850e3f923c1681bc4bc1cb84737c6af4c5665d5e"
+      "bytes": 49539,
+      "sha256": "f58037b451063f0273f2ae06c9ef4569c5af7e8f796dd07f2036b2067b443b2e"
     },
     {
       "file": "public/brand/caelus-logo-day.svg",
-      "bytes": 3225,
-      "sha256": "3e0ba8889eede7c8d23483540779ce354b7b69804bb89e1d5ed4aaa34374c828"
+      "bytes": 3109,
+      "sha256": "c5fcbcd772965d48f26eb1209572e7237ca0183c5fe17e864be35eca6ca537a7"
     },
     {
       "file": "public/brand/caelus-logo-dusk.png",
-      "bytes": 40496,
-      "sha256": "d148e47554d7d5b35b8070e454c34a0a7581d8893a2b698c0e71cd93ccc50d61"
+      "bytes": 51224,
+      "sha256": "25342c847121aa46525300a03a435813c3673f2bfc47c40aaf7e5ce5ea2cc058"
     },
     {
       "file": "public/brand/caelus-logo-dusk.svg",
-      "bytes": 3237,
-      "sha256": "ef7e351ccce0deba2b98e2220593def6fec5cd88d93d218e81ffddcc0dc2c0d9"
+      "bytes": 3118,
+      "sha256": "af9e5d09289a019e53282e2eac18f76afcf9331bb55603cf62f17885193b49ad"
     },
     {
       "file": "public/brand/caelus-logo-night.png",
-      "bytes": 33760,
-      "sha256": "3cfbc6cff05b57371d95f7fd1b8fbf7030564327b1385961e86327f7b9a9de10"
+      "bytes": 48833,
+      "sha256": "15abb928b5e451006c81b17f55ff2bfba4ea02a90bf3031f5ce8a5c846658ff9"
     },
     {
       "file": "public/brand/caelus-logo-night.svg",
-      "bytes": 3255,
-      "sha256": "3d66f122cfb9682197ffe83ba5f99cdfa071a4885f532609037a08bcf6bf5fe2"
+      "bytes": 3133,
+      "sha256": "5b59ec478a4e703a9d2e5839c3acb309dbab89cee4e18ff2d1c2662a3386c11b"
     },
     {
       "file": "public/brand/caelus-logo.png",
-      "bytes": 40496,
-      "sha256": "d148e47554d7d5b35b8070e454c34a0a7581d8893a2b698c0e71cd93ccc50d61"
+      "bytes": 51224,
+      "sha256": "25342c847121aa46525300a03a435813c3673f2bfc47c40aaf7e5ce5ea2cc058"
     },
     {
       "file": "public/brand/caelus-logo.svg",
-      "bytes": 3205,
-      "sha256": "ff1ec58434f880286302b891ff709c88dc55486d403bbcddb25802128a655313"
+      "bytes": 2954,
+      "sha256": "fa306955bd197c650ff1a8714579b8866f62b961c21b9998db68f629b378c416"
     },
     {
       "file": "public/brand/caelus-pwa-192.png",
-      "bytes": 28060,
-      "sha256": "19fa4a790f4b62f166120a878b239312b56845fb320ffbf3250effd82da26576"
+      "bytes": 32198,
+      "sha256": "55694a067ca51f6745235ee0d7d5dff51a59ef0eac72661c2a393274eb612049"
     },
     {
       "file": "public/brand/caelus-pwa-512.png",
-      "bytes": 90633,
-      "sha256": "75a98fa10ddb5788fe27a1018e360eefb1c95e3e7087d042b6c4169a8d6cc7a7"
+      "bytes": 152303,
+      "sha256": "6a70be4732a2f6284256fd437477cc6ab2bc7da0f3e0318d5c5a48ccb69c58f1"
     },
     {
       "file": "public/brand/caelus-pwa-maskable-512.png",
-      "bytes": 68631,
-      "sha256": "666cb28c242f23f70fa004e493eab52b322187ae3a8558786911b64333ca0482"
+      "bytes": 92441,
+      "sha256": "0836ce131e70129d9a8fda86693369abc9db3138a308f1ea83eae8ffa54fb5fb"
     },
     {
       "file": "public/brand/caelus-report-letterhead-dark.svg",
-      "bytes": 4270,
-      "sha256": "dd42df3c495d4b28bc6a52ad9fcde76e88e18bedea65f516ac8e2eaffdc2c6ec"
+      "bytes": 4194,
+      "sha256": "b50b1b53a069d518c0c0d1c31f5d8cba716772ff24d582bbcd63332c99dd16d1"
     },
     {
       "file": "public/brand/caelus-report-letterhead.png",
-      "bytes": 49070,
-      "sha256": "d31f0e6ca62f13efa393d0f36aaf7ba4a3df62548feed84e4d8125cce6af4868"
+      "bytes": 60609,
+      "sha256": "21cdd178bfdbff3a47653ef58234bf6e697efb9c59620a9057ed8e5ec4152166"
     },
     {
       "file": "public/brand/caelus-report-letterhead.svg",
-      "bytes": 4228,
-      "sha256": "d0ba1431bf153b0567328aff63c3bb25b15f3890610ac9ceb7cb8356f11316e3"
+      "bytes": 4149,
+      "sha256": "d890d85b2f9d3ca5fe82323da75e016a33ecd05094ac60c19239caa713bd84fe"
     },
     {
       "file": "public/brand/favicon-16x16.png",
-      "bytes": 898,
-      "sha256": "fb243c742adca7620b775c3eca56e290b657ea5dc9058b9ab037b6bde5e16b6c"
+      "bytes": 913,
+      "sha256": "4166522920cb828774fde45028ba9e166e0d6c019c57666c12affdffde40d269"
     },
     {
       "file": "public/brand/favicon-32x32.png",
-      "bytes": 2394,
-      "sha256": "f7064fc0598a8490ad243315322767a49193fca99047f56ec98f349d82d55170"
+      "bytes": 2304,
+      "sha256": "562ab827f4b9ea5e0f88cbfbfde6f1b5f1de56d36b36bbc3bc9e6ad4618f3cca"
     },
     {
       "file": "public/brand/favicon-48x48.png",
-      "bytes": 4201,
-      "sha256": "e5d2cb989346bf14ce5c64cd41c0237b5994bfd54a24f0e6ca1481a8cb7dbc22"
+      "bytes": 4070,
+      "sha256": "2fb3e3ca506f2ce88d98b1b027164ef51dfebaeb3e251172fcee92df66fc163c"
     },
     {
       "file": "public/brand/favicon.ico",
-      "bytes": 7547,
-      "sha256": "98d3124e011fd3bd3dac5f1e58a0e4c7fa54d1027f46a272f0d8889ac9759228"
+      "bytes": 7341,
+      "sha256": "bcc94cbc9cacb12c9bda2846eee1e587cd9190593b6894a1dfcea81d8bbe3da8"
     },
     {
       "file": "public/brand/favicon.svg",
-      "bytes": 2285,
-      "sha256": "326dd367b41a9af10f83f7b5fbc6c0941808ba3e36a4f2d410cd71f7367be64b"
+      "bytes": 2426,
+      "sha256": "b310e80a08bf78b479d82cbe1ceb10f4a32a32395d1981b113fbe637b1e9f45f"
     }
   ]
 }
