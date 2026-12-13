@@ -39,7 +39,7 @@ describe('CAELUS v6 — NEON Mandatory Verification Suite (Logo, MapLibre/TSS, C
     window.localStorage.clear();
   });
 
-  it('1. Corporate 3-crescent SVG logos and favicon are clean (zero broken caelusCoreBg path, 12 compass ticks)', () => {
+  it('1. Corporate great-circle SVG logos and favicon are clean (zero broken caelusCoreBg path, 12 compass ticks)', () => {
     const logoDark = fs.readFileSync(path.join(REPO_ROOT, 'public/brand/caelus-logo.svg'), 'utf8');
     const logoDay = fs.readFileSync(path.join(REPO_ROOT, 'public/brand/caelus-logo-day.svg'), 'utf8');
     const favicon = fs.readFileSync(path.join(REPO_ROOT, 'public/favicon.svg'), 'utf8');
@@ -48,7 +48,7 @@ describe('CAELUS v6 — NEON Mandatory Verification Suite (Logo, MapLibre/TSS, C
     expect(logoDark).toContain('#0F2B4C');
     expect(logoDark).not.toContain('d="caelusCoreBg"');
     expect(logoDay).not.toContain('d="caelusCoreBg"');
-    expect(logoDay).toContain('M 194 68');
+    expect(logoDay).toContain('class="caelus-route"');
     expect(favicon).toContain('viewBox="0 0 256 256"');
 
     // Verify 12 compass ticks exist on the master emblem
