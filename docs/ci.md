@@ -75,3 +75,5 @@ Owner action (Settings -> Branches / Rulesets -> `main`):
   2. `Workers Builds: caelus`
 - **Do not** add `Dual-Domain Cloudflare Workers Deploy & Smoke Test (caelusmaritime.dev + app.caelusmaritime.dev)` as a required PR check because it only executes after merge on `push` to `main`.
 - **Do not** allow bypassing required checks on PRs.
+
+_Verified end-to-end green across GitHub Actions and Cloudflare Workers Previews (Task 14)._
