@@ -13,7 +13,7 @@ bağımlılık kontrolü, lisans (GPL/LGPL/AGPL yasak, `scripts/generate-sbom.mj
 |---|---|---|
 | Claude Code Action (`anthropics/claude-code-action`, MIT) | `.github/workflows/claude.yml` | PR ve issue'larda `@claude` yazınca inceleme veya düzeltme yapar. Yalnızca depo sahibi tetikleyebilir. |
 | Playwright MCP (`microsoft/playwright-mcp`, Apache-2.0) | `.mcp.json` | Claude Code yerel arayüzü (`localhost:5173`) kendisi açıp bakabilir; görsel kanıt kapısına yardımcı olur. |
-| Context7 (`upstash/context7`, MIT) | `.mcp.json` | MapLibre, React, Vite, three.js için güncel belgeleri getirir; eski API önerilerini azaltır. Yalnızca kütüphane adı ve soru gider, kod gitmez. |
+| CAELUS proje skill'leri (kendi yazdıklarımız) | `.claude/skills/` (10 skill) ve `CLAUDE.md` | Claude Code ve `@claude` iş akışı CAELUS kurallarını (`AGENTS.md`), derleme/test kapısını, sahte veri ve çevrimdışı denetimlerini, tasarım sistemini ve Gemini alt ajanını otomatik kullanır. |
 
 Uygulamanın kendisine (package.json) **yeni bağımlılık eklenmedi**. Gerekçeler aşağıda.
 
@@ -86,6 +86,14 @@ claude plugin marketplace add "$PWD/TokenEconomizer"
 claude plugin install tokeneconomizer@tokeneconomizer
 ```
 Python 3.10+ gerekir. Sonra Claude Code içinde `/tokeneconomizer:status`.
+
+### Context7 (`upstash/context7`, MIT)
+MapLibre, React, Vite ve three.js için güncel belgeleri getirir. Sorgular Upstash'in sunucusuna gittiği için
+`caelus-mcp` skill'indeki "internete veri gönderen MCP önerme" kuralı gereği depoya konmadı. İstersen yalnızca
+kendi bilgisayarında, kullanıcı düzeyinde ekleyebilirsin:
+```
+claude mcp add --scope user --transport http context7 https://mcp.context7.com/mcp
+```
 
 ### Küçük yardımcılar
 - **ccusage** (`ccusage/ccusage`, MIT): token ve maliyet takibi. `npx ccusage@latest`
