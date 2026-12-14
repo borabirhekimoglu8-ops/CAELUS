@@ -20,6 +20,7 @@ if (!inWorkersCi && fs.existsSync(path.join(staged, 'index.html'))) {
 
 const dist = path.join(root, 'dist');
 if (inWorkersCi || !fs.existsSync(path.join(dist, 'index.html'))) {
+  execSync('node scripts/stage-z3-wasm.mjs', { cwd: root, stdio: 'inherit' });
   execSync('npx vite build', { cwd: root, stdio: 'inherit' });
 }
 

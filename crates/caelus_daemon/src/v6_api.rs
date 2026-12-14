@@ -23,7 +23,9 @@ use caelus_core::spark_gate_bridge::{
     evaluate_dual_spark_and_lean4_six_gates, DualKernelSixGateRequest,
 };
 use caelus_core::z3_formal::{z3_solver_version, Z3_VERIFIER_BACKEND_ID};
-use caelus_core::z3_route_feasibility::{check_route_feasibility, reference_route_cases};
+use caelus_core::z3_route_feasibility::{
+    check_route_feasibility, reference_route_cases, RouteFeasibilityInput,
+};
 use caelus_glb_forge::glb_usd_export::{OPENUSD_PACKAGE_FORMAT_ID, OPENUSD_PRIMARY_FORMAT_ID};
 use caelus_hybrid_db::kuzu_ontology::ONTOLOGY_BACKEND_ID;
 use caelus_spark_gate::{
@@ -208,12 +210,14 @@ pub(crate) async fn v6_invariants_get_handler(State(state): State<Arc<AppState>>
                 .map(|l| l.lean4_toolchain.clone())
                 .unwrap_or_else(|| "leanprover/lean4:v4.15.0".to_string());
 
+            let z3_ok = z3_live["z3_verified"] == json!(true);
             let all_ok = report.ok
                 && olean_ok
                 && dual.spark_ada_native
                 && dual.lean4_verified
                 && dual.cross_check_match
-                && dual.approved;
+                && dual.approved
+                && z3_ok;
 
             let status = if all_ok {
                 StatusCode::OK
@@ -264,6 +268,30 @@ pub(crate) async fn v6_invariants_get_handler(State(state): State<Arc<AppState>>
             (status, Json(payload)).into_response()
         }
         Err(e) => err_json(StatusCode::INTERNAL_SERVER_ERROR, e),
+    }
+}
+
+/// Evaluates an arbitrary maritime route feasibility problem through the linked Z3 solver (`QF_NRA`).
+/// Fail-closed: invalid inputs, solver timeouts, `unknown`, or blocking-task failures never return `SAT`.
+pub(crate) async fn v6_route_feasibility_handler(
+    Json(input): Json<RouteFeasibilityInput>,
+) -> Response {
+    match tokio::task::spawn_blocking(move || check_route_feasibility(&input)).await {
+        Ok(res) => (StatusCode::OK, Json(res)).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({
+                "verdict": "UNKNOWN_REJECTED",
+                "solver": z3_solver_version(),
+                "unsat_core_ids": ["Z3_SOLVER_TASK_FAILED"],
+                "plan": null,
+                "reason_unknown": format!("solver task failed: {e}"),
+                "elapsed_micros": 0,
+                "smt2_script": "",
+                "smt2_sha256": ""
+            })),
+        )
+            .into_response(),
     }
 }
 
