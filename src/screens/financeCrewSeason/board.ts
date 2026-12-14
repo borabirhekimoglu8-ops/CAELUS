@@ -1,7 +1,7 @@
 import { pickLocaleText } from '../../i18n/activeLocale';
 import type { BaseContext, BoardSection, BriefingItem, CalcEvidence } from '../../platform/types';
 import { modelProvenance } from '../../platform/freshness';
-import { compareOtaTerms } from '../../engines/financeCrewSeason/cashflow';
+import { compareOtaTerms, DEFAULT_CASH_ASSUMPTIONS, type CashflowInputs } from '../../engines/financeCrewSeason/cashflow';
 import { buildCashflowInputs } from '../../engines/financeCrewSeason/cashflowInputs';
 import { computeSeasonHeatmap } from '../../engines/financeCrewSeason/heatmap';
 import { localDayNumber } from '../../engines/financeCrewSeason/dateUtil';
@@ -257,10 +257,23 @@ export function wave1BoardSections(ctx: BaseContext): BoardSection[] {
   return out;
 }
 
+/** Nakit girdileri hâlâ örnek varsayımlar mı (açılış nakdi, aylık maaş ve tampon kullanıcıdan gelmedi)? */
+export function usesSampleCashAssumptions(
+  inp: Pick<CashflowInputs, 'openingCashEur' | 'monthlyPayrollEur' | 'bufferEur'>
+): boolean {
+  return (
+    inp.openingCashEur === DEFAULT_CASH_ASSUMPTIONS.openingCashEur &&
+    inp.monthlyPayrollEur === DEFAULT_CASH_ASSUMPTIONS.monthlyPayrollEur &&
+    inp.bufferEur === DEFAULT_CASH_ASSUMPTIONS.bufferEur
+  );
+}
+
 export function wave1BriefingItems(ctx: BaseContext): BriefingItem[] {
   const items: BriefingItem[] = [];
   const inp = buildCashflowInputs(ctx);
-  if (inp) {
+  // Açılış nakdi, maaş ve teminat henüz kullanıcıdan alınmıyor; hepsi örnek varsayım. Sabah özetinde
+  // örnek rakamlarla nakit uyarısı göstermiyoruz. Nakit ekranı varsayımları ayrıca etiketliyor.
+  if (inp && !usesSampleCashAssumptions(inp)) {
     const r = compareOtaTerms(inp).t30;
     if (r.crunchWeeks.length > 0) {
       items.push({

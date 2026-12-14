@@ -945,6 +945,7 @@ const AppInner: React.FC = () => {
     expectedLoadFactorPct,
     shockScenario,
     speedOverrideKnots,
+    locale,
   ]);
 
   const resolvedBundle = evalBundle ?? fallbackEvalBundle;
