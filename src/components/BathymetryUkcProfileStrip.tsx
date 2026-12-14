@@ -10,6 +10,11 @@ interface BathymetryUkcProfileStripProps {
   onChangeProgress: (val: number) => void;
   onTogglePlay: () => void;
   onResetBentRoute?: () => void;
+  /**
+   * Gemi seçili değilken rota motoru varsayılan bir su çekimiyle hesap yapar; bu
+   * varsayılan gemiye göre sığ su uyarısı ve UKC değeri gösterilmez.
+   */
+  vesselSelected?: boolean;
 }
 
 /**
@@ -23,6 +28,7 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
   onChangeProgress,
   onTogglePlay,
   onResetBentRoute,
+  vesselSelected = true,
 }) => {
   const { locale, t, tf } = useI18n();
   const samples = route.bathymetryProfile;
@@ -33,7 +39,8 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
   );
   const activeSample = samples[currentIdx] || samples[0];
   const elapsedHours = Number((route.estimatedHours * voyageProgress).toFixed(1));
-  const hasCriticalShoal = samples.some((s) => s.shoalingRisk === 'critical');
+  const hasCriticalShoal = vesselSelected && samples.some((s) => s.shoalingRisk === 'critical');
+  const activeIsCritical = vesselSelected && activeSample?.shoalingRisk === 'critical';
   // Uyarı nerede olduğunu söylemeli: rotadaki en düşük UKC'li kritik nokta (tıklayınca kaydırıcı oraya gider)
   const worstShoalIdx = samples.reduce<number>((best, s, idx) => {
     if (s.shoalingRisk !== 'critical') return best;
@@ -80,7 +87,7 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
         background: 'rgba(15, 25, 45, 0.84)',
         backdropFilter: 'blur(12px)',
         border: `1px solid ${
-          activeSample?.shoalingRisk === 'critical' ? '#F87171' : 'rgba(148, 179, 214, 0.18)'
+          activeIsCritical ? '#F87171' : 'rgba(148, 179, 214, 0.18)'
         }`,
         borderRadius: '6px',
         padding: '10px 14px',
@@ -171,13 +178,19 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
 
           <span className="caelus-mono-num" style={{ color: '#CBD5E1' }}>
             {t('ui.seabedLabel')} <strong style={{ color: '#F1F5F9' }}>{activeSample?.seabedDepthMeters ?? '—'} {t('ui.unitMeter')}</strong> {t('ui.netUkcBullet')}{' '}
-            <strong
-              style={{
-                color: activeSample?.shoalingRisk === 'critical' ? '#F87171' : '#38BDF8',
-              }}
-            >
-              {activeSample?.netUkcMeters ?? '—'} {t('ui.unitMeter')}
-            </strong>
+            {vesselSelected ? (
+              <strong
+                style={{
+                  color: activeIsCritical ? '#F87171' : '#38BDF8',
+                }}
+              >
+                {activeSample?.netUkcMeters ?? '—'} {t('ui.unitMeter')}
+              </strong>
+            ) : (
+              <span data-testid="ukc-needs-vessel" style={{ color: '#94A3B8' }}>
+                {tf('route-panel-need-vessel')}
+              </span>
+            )}
           </span>
 
           {route.viaPoints.length > 0 && onResetBentRoute && (
@@ -221,19 +234,23 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
           }}
         >
           <line x1={0} y1={5} x2={W} y2={5} stroke="#38BDF8" strokeWidth="1.2" />
-          <line
-            x1={0}
-            y1={keelY}
-            x2={W}
-            y2={keelY}
-            stroke="#F87171"
-            strokeWidth="1.2"
-            strokeDasharray="4 3"
-          />
+          {vesselSelected && (
+            <line
+              x1={0}
+              y1={keelY}
+              x2={W}
+              y2={keelY}
+              stroke="#F87171"
+              strokeWidth="1.2"
+              strokeDasharray="4 3"
+            />
+          )}
           <polygon points={seabedPolygonPoints} fill="rgba(56, 189, 248, 0.18)" />
           <polyline points={seabedLinePoints} fill="none" stroke="#94A3B8" strokeWidth="1.5" />
           <line x1={cursorX} y1={0} x2={cursorX} y2={H} stroke="#38BDF8" strokeWidth="2" />
-          <circle cx={cursorX} cy={keelY} r={3.5} fill="#38BDF8" stroke="#070D19" strokeWidth="1.2" />
+          {vesselSelected && (
+            <circle cx={cursorX} cy={keelY} r={3.5} fill="#38BDF8" stroke="#070D19" strokeWidth="1.2" />
+          )}
         </svg>
 
         <input
