@@ -220,7 +220,7 @@ const COMMAND_SEEDS: readonly LocalizedCommandSeed[] = [
     id: 'w2-guided-demo',
     group: 'wave2_ai',
     groupLabel: { tr: 'Otonom Zekâ (Dalga 2)', en: 'Autonomous Intelligence (Wave 2)' },
-    title: { tr: '3-Dk Sinematik Jüri Sunum Modu (NATO DIANA / Lloyd’s)', en: '3-Min Guided Jury Presentation Mode (NATO DIANA / Lloyd’s)' },
+    title: { tr: '3-Dk Rehberli Sunum Turu', en: '3-Min Guided Presentation Tour' },
     description: {
       tr: 'Otomatik kamera, çekmece, Uçak Modu ve 360° Gemi geçişli canlı sunum',
       en: 'Automated camera, drawer, Airplane Mode, and 360° Ship Studio presentation flow',
