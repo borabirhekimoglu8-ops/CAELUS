@@ -599,6 +599,7 @@ route-panel-straits-why-none = La route ne passe par aucun détroit.
 route-panel-margin = Marge d'eau la plus faible
 route-panel-margin-value = { $m } m à { $nm } NM
 route-panel-need-vessel = Choisissez un navire
+route-panel-need-draft = Tirant d'eau manquant
 route-panel-margin-why = Eau restant sous la quille. Avec un navire choisi, son tirant d'eau et l'enfoncement dû à la vitesse sont pris en compte. La courbe de profondeur est une estimation de modèle, pas une carte levée.
 route-panel-margin-jump = Aller à ce point
 route-panel-warnings = Alertes

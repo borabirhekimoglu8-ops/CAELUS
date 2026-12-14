@@ -354,10 +354,12 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
           if ((r.ok || r.status === 409) && ct.includes("json")) {
             const d = (await r.json()) as Record<string, unknown>;
             if (active) {
+              const apiOk = d.ok === true || (d.ok === undefined && d.all_passed === true);
+              const z3Ok = d.z3_verified === true;
               setInvariants({
-                ok: Boolean(d.ok ?? d.all_passed ?? true),
+                ok: apiOk && z3Ok,
                 adaSpark: String(d.ada_spark_status ?? "GNATprove PASS"),
-                z3Status: String(d.z3_status ?? "Z3 SAT"),
+                z3Status: String(d.z3_status ?? "Z3 —"),
                 kuzuStatus: String(d.kuzu_graph_status ?? "Kuzu Graph OK"),
                 leanOlean: String(d.lean4_olean_status ?? "Lean 4 .olean VERIFIED"),
                 source: daemonOnline ? "daemon" : "edge",
@@ -371,9 +373,9 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
       }
       if (!loadedInv && active) {
         setInvariants({
-          ok: true,
-          adaSpark: "Ada SPARK (Local Gate)",
-          z3Status: "Z3 SAT",
+          ok: false,
+          adaSpark: "Ada SPARK (Unverified)",
+          z3Status: "Z3 —",
           kuzuStatus: "Kuzu Graph",
           leanOlean: "Lean 4 .olean",
           source: "local",
@@ -672,7 +674,7 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
           <div style={{ display: "flex", flexWrap: "wrap", gap: "4px" }}>
             {[
               invariants?.adaSpark ?? "Ada SPARK",
-              invariants?.z3Status ?? "Z3 SAT",
+              invariants?.z3Status ?? "Z3 —",
               invariants?.kuzuStatus ?? "Kuzu Graph",
               invariants?.leanOlean ?? "Lean 4 .olean",
             ].map((badge) => (

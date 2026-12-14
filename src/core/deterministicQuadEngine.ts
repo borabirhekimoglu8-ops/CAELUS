@@ -3,6 +3,7 @@ import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import { rankSemanticDocumentsOffline } from '../ai/localBrowserFallback';
 import { getActiveIntlLocale, pickLocaleText } from '../i18n/activeLocale';
+import { solveRouteSafetyWithZ3, type RouteZ3Verdict } from './z3RouteSolver';
 
 export interface SafetyClauseResult {
   id: string;
@@ -13,7 +14,7 @@ export interface SafetyClauseResult {
 }
 
 export interface SafetyProofReport {
-  status?: 'UNCONFIGURED_NO_VESSEL' | 'OK';
+  status?: 'UNCONFIGURED_NO_VESSEL' | 'BLOCKED_MISSING_DATA' | 'Z3_SOLVER_FAILED' | 'OK';
   overallSafe: boolean;
   verdictBadgeTr:
     | 'Fully Safe'
@@ -21,13 +22,20 @@ export interface SafetyProofReport {
     | 'Safety Limit Exceeded'
     | 'Tam Emniyetli'
     | 'Hız Düşümü Önerilir'
-    | 'Emniyet Sınırı Aşıldı';
+    | 'Emniyet Sınırı Aşıldı'
+    | 'Vessel Data Missing'
+    | 'Gemi Verisi Eksik';
   squatMeters: number;
   effectiveUkcMeters: number;
   requiredMinUkcMeters: number;
   maxWaveLimitMeters: number;
   clauses: SafetyClauseResult[];
   executiveSummaryTr: string;
+  z3Verdict?: RouteZ3Verdict;
+  z3SolverVersion?: string;
+  z3UnsatCore?: string[];
+  z3Smt2Sha256?: string;
+  z3Backend?: string;
 }
 
 export interface SpeedCostOptimumReport {
@@ -44,6 +52,47 @@ export interface SpeedCostOptimumReport {
   dailyNetOperatingMarginEur: number;
   breakevenLoadFactorPct: number;
   breakevenPassengersPerLeg: number;
+}
+
+/** Sonlu ve sıfırdan büyük bir sayı mı? (Canlı sicilde boş gelen alanlar 0 veya NaN olabilir.) */
+function isPositiveFinite(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+/**
+ * Hız/maliyet hesabı için geminin hız, yolcu kapasitesi ve yakıt tüketimi kaydı var mı?
+ * Yoksa hiçbir bölme yapılmaz; ekran "Veri eksik" boş durumunu gösterir.
+ */
+export function hasSpeedCostProfile(vessel: VerifiedImoVessel | null | undefined): boolean {
+  return Boolean(
+    vessel &&
+      isPositiveFinite(vessel.serviceSpeedKnots) &&
+      isPositiveFinite(vessel.paxCapacity) &&
+      isPositiveFinite(vessel.fuelBurnKgPerHourAtService)
+  );
+}
+
+/** Optimizasyon raporu gemi ya da gemi verisi eksik olduğu için hesaplanmadıysa true döner. */
+export function isOptimizationUnconfigured(opt: Pick<SpeedCostOptimumReport, 'solverStatus'>): boolean {
+  return opt.solverStatus === 'UNCONFIGURED_NO_VESSEL' || opt.solverStatus === 'UNCONFIGURED_NO_SPEED';
+}
+
+function emptySpeedCostReport(solverStatus: string): SpeedCostOptimumReport {
+  return {
+    solverStatus,
+    recommendedSpeedKnots: 0,
+    recommendedDailyRoundTrips: 0,
+    oneWayDurationMinutes: 0,
+    turnaroundMinutes: 0,
+    fuelPerRoundTripKg: 0,
+    dailyFuelCostEur: 0,
+    dailyEtsCarbonCostEur: 0,
+    dailyPortDuesEur: 0,
+    dailyGrossRevenueEur: 0,
+    dailyNetOperatingMarginEur: 0,
+    breakevenLoadFactorPct: 0,
+    breakevenPassengersPerLeg: 0,
+  };
 }
 
 export interface ImpactGraphNodeEffect {
@@ -155,6 +204,65 @@ export async function proveMaritimeSafetyRules(
     typeof speedOverrideKnots === 'number' && speedOverrideKnots >= 10 && speedOverrideKnots <= 45
       ? speedOverrideKnots
       : vessel.serviceSpeedKnots;
+  // Canlı sicilde boy, su çekimi veya hız kaydı boşsa "0.0 m" ile sahte bir uygunluk gösterme.
+  const missingFields: Array<{ tr: string; en: string; el: string; fr: string }> = [];
+  if (!(Number.isFinite(draft) && draft > 0)) {
+    missingFields.push({ tr: 'su çekimi', en: 'draft', el: 'βύθισμα', fr: "tirant d'eau" });
+  }
+  if (!(Number.isFinite(loa) && loa > 0)) {
+    missingFields.push({ tr: 'gemi boyu', en: 'length overall', el: 'ολικό μήκος', fr: 'longueur hors tout' });
+  }
+  if (!(Number.isFinite(speed) && speed > 0)) {
+    missingFields.push({ tr: 'servis hızı', en: 'service speed', el: 'ταχύτητα υπηρεσίας', fr: 'vitesse de service' });
+  }
+  if (missingFields.length > 0) {
+    const listTr = missingFields.map((f) => f.tr).join(', ');
+    const listEn = missingFields.map((f) => f.en).join(', ');
+    const listEl = missingFields.map((f) => f.el).join(', ');
+    const listFr = missingFields.map((f) => f.fr).join(', ');
+    return {
+      status: 'BLOCKED_MISSING_DATA',
+      overallSafe: false,
+      verdictBadgeTr: pickLocaleText({
+        tr: 'Gemi Verisi Eksik',
+        en: 'Vessel Data Missing',
+      } as const),
+      squatMeters: 0,
+      effectiveUkcMeters: 0,
+      requiredMinUkcMeters: 0,
+      maxWaveLimitMeters: 0,
+      clauses: [
+        {
+          id: 'vessel_data_missing',
+          titleTr: pickLocaleText({
+            tr: 'Gemi Kaydı Eksik',
+            en: 'Vessel Record Incomplete',
+            el: 'Ελλιπής Καταγραφή Πλοίου',
+            fr: 'Fiche du Navire Incomplète',
+          }),
+          passed: false,
+          measuredTextTr: pickLocaleText({
+            tr: `Kayıt yok: ${listTr}`,
+            en: `No record: ${listEn}`,
+            el: `Χωρίς καταγραφή: ${listEl}`,
+            fr: `Aucune donnée : ${listFr}`,
+          }),
+          thresholdTextTr: pickLocaleText({
+            tr: 'Hesap için sicil verisi gerekli',
+            en: 'Registry data required for the calculation',
+            el: 'Απαιτούνται στοιχεία νηολογίου για τον υπολογισμό',
+            fr: 'Données du registre requises pour le calcul',
+          }),
+        },
+      ],
+      executiveSummaryTr: pickLocaleText({
+        tr: `Seçilen geminin sicil kaydında ${listTr} yok. Karina altı açıklık ve iskele uygunluğu bu veriler olmadan hesaplanmadı.`,
+        en: `The selected vessel's registry record has no ${listEn}. Under-keel clearance and berth fit were not calculated without this data.`,
+        el: `Η καταγραφή νηολογίου του επιλεγμένου πλοίου δεν έχει: ${listEl}. Η καθαρή απόσταση τρόπιδας και η καταλληλότητα προβλήτας δεν υπολογίστηκαν χωρίς αυτά τα στοιχεία.`,
+        fr: `La fiche du registre du navire sélectionné ne contient pas : ${listFr}. Le pied de pilote et la compatibilité du poste n'ont pas été calculés sans ces données.`,
+      }),
+    };
+  }
   const blockCoeff = vessel.hullType === 'catamaran_hsc' ? 0.44 : 0.62;
 
   // Barrass sığ su çökme (squat) hesabı: (Cb * V^2) / 100
@@ -172,11 +280,69 @@ export async function proveMaritimeSafetyRules(
         : 2.5
       : 4.2;
 
-  const ukcOk = effectiveUkcMeters >= requiredMinUkcMeters;
-  const originLoaOk = loa <= route.origin.maxLoaMeters;
-  const destLoaOk = loa <= route.destination.maxLoaMeters;
-  const waveOk = waveHeightMeters <= maxWaveLimitMeters;
-  const customsOk = route.origin.customs24h && route.destination.customs24h;
+  const z3Proof = await solveRouteSafetyWithZ3({
+    minChannelDepthMeters: route.minChannelDepthMeters,
+    draftMeters: draft,
+    blockCoeff,
+    speedKnots: speed,
+    waveHeightMeters,
+    requiredMinUkcMeters,
+    loaMeters: loa,
+    originMaxLoaMeters: route.origin.maxLoaMeters,
+    destMaxLoaMeters: route.destination.maxLoaMeters,
+    maxWaveLimitMeters,
+    originCustoms24h: Boolean(route.origin.customs24h),
+    destCustoms24h: Boolean(route.destination.customs24h),
+  });
+
+  // Fail-closed: if Z3 fails to load, times out, errors, or returns UNKNOWN, NEVER fall back
+  // to hand-written arithmetic and NEVER report the route as safe.
+  if (z3Proof.verdict !== 'SAT' && z3Proof.verdict !== 'UNSAT') {
+    const failCode = z3Proof.reason ?? z3Proof.unsatCore[0] ?? 'Z3_UNKNOWN_FAIL_CLOSED';
+    return {
+      status: 'Z3_SOLVER_FAILED',
+      overallSafe: false,
+      verdictBadgeTr: pickLocaleText({
+        tr: 'Emniyet Sınırı Aşıldı',
+        en: 'Safety Limit Exceeded',
+      } as const),
+      squatMeters,
+      effectiveUkcMeters,
+      requiredMinUkcMeters,
+      maxWaveLimitMeters,
+      z3Verdict: 'UNKNOWN_REJECTED',
+      z3SolverVersion: z3Proof.solverVersion ?? undefined,
+      z3UnsatCore: z3Proof.unsatCore,
+      z3Smt2Sha256: z3Proof.smt2Sha256,
+      z3Backend: z3Proof.backend,
+      clauses: [
+        {
+          id: 'z3_solver_gate',
+          titleTr: pickLocaleText({
+            tr: 'Z3 Biçimsel Emniyet Çözücüsü',
+            en: 'Z3 Formal Safety Solver',
+          }),
+          passed: false,
+          measuredTextTr: failCode,
+          thresholdTextTr: pickLocaleText({
+            tr: 'Z3 SAT ispatı zorunlu (fail-closed)',
+            en: 'Z3 SAT proof required (fail-closed)',
+          }),
+        },
+      ],
+      executiveSummaryTr: pickLocaleText({
+        tr: `Z3 çözücüsü doğrulama üretemedi (${failCode}); emniyet kapısı fail-closed olarak kilitlendi.`,
+        en: `Z3 solver could not produce a verification verdict (${failCode}); safety gate locked fail-closed.`,
+      }),
+    };
+  }
+
+  // Every clause verdict is read strictly from Z3's SAT / UNSAT core (no hand-written fallback).
+  const ukcOk = !z3Proof.unsatCore.includes('ukc_clearance');
+  const berthLoaOk = !z3Proof.unsatCore.includes('berth_loa');
+  const waveOk = !z3Proof.unsatCore.includes('solas_wave_envelope');
+  const customsOk = !z3Proof.advisoryUnsatCore.includes('border_customs_gate');
+  const ukcBufferOk = !z3Proof.advisoryUnsatCore.includes('ukc_advisory_buffer');
 
   const minBerthLoa = Math.min(route.origin.maxLoaMeters, route.destination.maxLoaMeters).toFixed(0);
   const clauses: SafetyClauseResult[] = [
@@ -202,7 +368,7 @@ export async function proveMaritimeSafetyRules(
         tr: 'Kalkış ve Varış İskele Boy Uygunluğu',
         en: 'Departure & Arrival Berth LOA Fit',
       }),
-      passed: originLoaOk && destLoaOk,
+      passed: berthLoaOk,
       measuredTextTr: pickLocaleText({
         tr: `Gemi boyu ${loa.toFixed(1)} m`,
         en: `Vessel LOA ${loa.toFixed(1)} m`,
@@ -251,10 +417,10 @@ export async function proveMaritimeSafetyRules(
     },
   ];
 
-  const hardSafe = ukcOk && originLoaOk && destLoaOk && waveOk;
+  const hardSafe = z3Proof.verdict === 'SAT' && z3Proof.hardSafe;
   const verdictBadgeTr: SafetyProofReport['verdictBadgeTr'] = !hardSafe
     ? pickLocaleText({ tr: 'Emniyet Sınırı Aşıldı', en: 'Safety Limit Exceeded' } as const)
-    : !customsOk || effectiveUkcMeters < requiredMinUkcMeters + 0.6
+    : !customsOk || !ukcBufferOk
       ? pickLocaleText({ tr: 'Hız Düşümü Önerilir', en: 'Speed Reduction Advised' } as const)
       : pickLocaleText({ tr: 'Tam Emniyetli', en: 'Fully Safe' } as const);
 
@@ -278,6 +444,11 @@ export async function proveMaritimeSafetyRules(
     maxWaveLimitMeters,
     clauses,
     executiveSummaryTr,
+    z3Verdict: z3Proof.verdict,
+    z3SolverVersion: z3Proof.solverVersion ?? undefined,
+    z3UnsatCore: z3Proof.unsatCore,
+    z3Smt2Sha256: z3Proof.smt2Sha256,
+    z3Backend: z3Proof.backend,
   };
 }
 
@@ -298,21 +469,11 @@ export async function optimizeSpeedAndScheduleHighs(
   } = input;
 
   if (!vessel) {
-    return {
-      solverStatus: 'UNCONFIGURED_NO_VESSEL',
-      recommendedSpeedKnots: 0,
-      recommendedDailyRoundTrips: 0,
-      oneWayDurationMinutes: 0,
-      turnaroundMinutes: 0,
-      fuelPerRoundTripKg: 0,
-      dailyFuelCostEur: 0,
-      dailyEtsCarbonCostEur: 0,
-      dailyPortDuesEur: 0,
-      dailyGrossRevenueEur: 0,
-      dailyNetOperatingMarginEur: 0,
-      breakevenLoadFactorPct: 0,
-      breakevenPassengersPerLeg: 0,
-    };
+    return emptySpeedCostReport('UNCONFIGURED_NO_VESSEL');
+  }
+  // Canlı sicilden gelen gemide hız, kapasite veya yakıt kaydı yoksa bölme yapma (0 kn → Infinity, NaN €).
+  if (!hasSpeedCostProfile(vessel)) {
+    return emptySpeedCostReport('UNCONFIGURED_NO_SPEED');
   }
 
   const paxCap = vessel.paxCapacity;
@@ -458,6 +619,37 @@ export function evaluateOntologyImpactGraph(
       en: 'Peak-Season Passport & Biometric Queue (+18 min)',
     }),
   };
+
+  // Hız/maliyet hesaplanmadıysa senaryo etkisi de hesaplanmaz (Infinity dk, NaN € gösterilmez).
+  if (isOptimizationUnconfigured(opt)) {
+    return {
+      activeScenarioTr: scenarioLabels[input.shockScenario],
+      totalNodesEvaluated: 0,
+      totalEdgesTraversed: 0,
+      turnaroundDeltaMinutes: 0,
+      marginImpactEurPerDay: 0,
+      effects: [
+        {
+          nodeNameTr: `${input.route.origin.name} → ${input.route.destination.name}`,
+          categoryTr: pickLocaleText({ tr: 'Gelir & Doluluk', en: 'Revenue & Load' } as const),
+          deltaSummaryTr: input.vessel
+            ? pickLocaleText({
+                tr: 'Geminin hız, kapasite veya yakıt kaydı olmadığı için senaryo etkisi hesaplanmadı.',
+                en: 'Scenario impact was not calculated because the vessel has no speed, capacity or fuel record.',
+                el: 'Η επίδραση του σεναρίου δεν υπολογίστηκε επειδή το πλοίο δεν έχει καταγραφή ταχύτητας, χωρητικότητας ή καυσίμου.',
+                fr: "L'impact du scénario n'a pas été calculé car le navire n'a pas de données de vitesse, de capacité ou de carburant.",
+              })
+            : pickLocaleText({
+                tr: 'Gemi seçilmediği için senaryo etkisi hesaplanmadı.',
+                en: 'Scenario impact was not calculated because no vessel is selected.',
+                el: 'Η επίδραση του σεναρίου δεν υπολογίστηκε επειδή δεν έχει επιλεγεί πλοίο.',
+                fr: "L'impact du scénario n'a pas été calculé car aucun navire n'est sélectionné.",
+              }),
+          severity: 'low',
+        },
+      ],
+    };
+  }
 
   let turnaroundDelta = 0;
   let marginDelta = 0;

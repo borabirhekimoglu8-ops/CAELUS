@@ -239,17 +239,28 @@ export function formatAgeSeconds(seconds: number | null, units: { sec: string; m
 
 /* ------------------------------- sesli bülten ------------------------------- */
 
+export type SpeechLang = 'tr-TR' | 'en-US' | 'el-GR' | 'fr-FR';
+
+/** Arayüz dilinin konuşma ve tarih biçimi etiketleri. */
+export function speechLangFor(locale: string): SpeechLang {
+  return locale === 'tr' ? 'tr-TR' : locale === 'el' ? 'el-GR' : locale === 'fr' ? 'fr-FR' : 'en-US';
+}
+
+export function dateLocaleFor(locale: string): string {
+  return locale === 'tr' ? 'tr-TR' : locale === 'el' ? 'el-GR' : locale === 'fr' ? 'fr-FR' : 'en-GB';
+}
+
 export interface BulletinSegment {
   id: string;
   text: string;
-  lang: 'tr-TR' | 'en-US';
+  lang: SpeechLang;
   /** Gazete öğesi kimliği; giriş/kapanış parçalarında boştur. */
   itemId: string | null;
 }
 
 export interface BulletinLabels {
   /** Giriş ve kapanış cümlelerinin dili (arayüz dili). */
-  chromeLang: 'tr-TR' | 'en-US';
+  chromeLang: SpeechLang;
   intro: string;
   sectionTitles: Record<GazetteSection, string>;
   sourcePrefix: string;
@@ -403,11 +414,62 @@ export function createBulletinPlayer(
 /** Boğaz adı arayüz diliyle gösterilir; kaynak veri Türkçe adı taşır. */
 export function straitDisplayName(s: { id: string; name: string }, locale: string): string {
   if (locale === 'tr') return s.name;
-  if (s.id === 'istanbul') return 'Bosphorus';
-  if (s.id === 'canakkale') return 'Dardanelles';
-  return s.name;
+  const names: Record<string, Record<string, string>> = {
+    istanbul: { el: 'Βόσπορος', fr: 'Bosphore', en: 'Bosphorus' },
+    canakkale: { el: 'Δαρδανέλια', fr: 'Dardanelles', en: 'Dardanelles' },
+  };
+  return names[s.id]?.[locale === 'el' || locale === 'fr' ? locale : 'en'] ?? s.name;
 }
 
 export function straitTreatyLabel(s: { treaty: string }, locale: string): string {
-  return locale === 'tr' ? s.treaty : s.treaty.replace('Montrö Boğazlar Sözleşmesi', 'Montreux Convention').replace('KEGM Boğaz VTS', 'KEGM strait VTS');
+  if (locale === 'tr') return s.treaty;
+  const montreux = locale === 'el' ? 'Σύμβαση του Μοντρέ' : locale === 'fr' ? 'Convention de Montreux' : 'Montreux Convention';
+  const vts = locale === 'el' ? 'VTS στενών KEGM' : locale === 'fr' ? 'VTS des détroits KEGM' : 'KEGM strait VTS';
+  return s.treaty.replace('Montrö Boğazlar Sözleşmesi', montreux).replace('KEGM Boğaz VTS', vts);
+}
+
+const STRAIT_TEXT_RULES: Record<'en' | 'el' | 'fr', Array<[RegExp, string]>> = {
+  en: [
+    [/(\d+) gemi demirde bekliyor/g, '$1 ships waiting at anchor'],
+    [/Rüzgâr ([\d.,]+) kn/g, 'Wind $1 kn'],
+    [/Görüş ([\d.,]+) m/g, 'Visibility $1 m'],
+    [/Dalga ([\d.,]+) m/g, 'Waves $1 m'],
+    [/Karadeniz yönü/g, 'Black Sea-bound'],
+    [/Marmara yönü/g, 'Marmara-bound'],
+    [/Ege yönü/g, 'Aegean-bound'],
+    [/Karadeniz demirleme/g, 'Black Sea anchorage'],
+    [/Marmara demirleme/g, 'Marmara anchorage'],
+    [/Ege demirleme/g, 'Aegean anchorage'],
+  ],
+  el: [
+    [/(\d+) gemi demirde bekliyor/g, '$1 πλοία σε αναμονή στο αγκυροβόλιο'],
+    [/Rüzgâr ([\d.,]+) kn/g, 'Άνεμος $1 kn'],
+    [/Görüş ([\d.,]+) m/g, 'Ορατότητα $1 m'],
+    [/Dalga ([\d.,]+) m/g, 'Κύματα $1 m'],
+    [/Karadeniz yönü/g, 'Προς Εύξεινο Πόντο'],
+    [/Marmara yönü/g, 'Προς Προποντίδα'],
+    [/Ege yönü/g, 'Προς Αιγαίο'],
+    [/Karadeniz demirleme/g, 'Αγκυροβόλιο Εύξεινου Πόντου'],
+    [/Marmara demirleme/g, 'Αγκυροβόλιο Προποντίδας'],
+    [/Ege demirleme/g, 'Αγκυροβόλιο Αιγαίου'],
+  ],
+  fr: [
+    [/(\d+) gemi demirde bekliyor/g, '$1 navires en attente au mouillage'],
+    [/Rüzgâr ([\d.,]+) kn/g, 'Vent $1 kn'],
+    [/Görüş ([\d.,]+) m/g, 'Visibilité $1 m'],
+    [/Dalga ([\d.,]+) m/g, 'Vagues $1 m'],
+    [/Karadeniz yönü/g, 'Vers la mer Noire'],
+    [/Marmara yönü/g, 'Vers Marmara'],
+    [/Ege yönü/g, 'Vers la mer Égée'],
+    [/Karadeniz demirleme/g, 'Mouillage mer Noire'],
+    [/Marmara demirleme/g, 'Mouillage Marmara'],
+    [/Ege demirleme/g, 'Mouillage mer Égée'],
+  ],
+};
+
+/** Kaynak veri Türkçe yön, demirleme ve uyarı metni taşır; arayüz diline çevirir. */
+export function localizeStraitText(text: string, locale: string): string {
+  if (locale === 'tr') return text;
+  const rules = STRAIT_TEXT_RULES[locale === 'el' || locale === 'fr' ? locale : 'en'];
+  return rules.reduce((out, [re, to]) => out.replace(re, to), text);
 }

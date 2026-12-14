@@ -8,6 +8,8 @@ interface RouteResultPanelProps {
   route: ComputedSeaRoute;
   /** Water margin and shoal warnings depend on the ship's draft, so they wait for a selected ship. */
   vesselSelected: boolean;
+  /** A selected ship whose record has no draft: margin and warnings would rest on a guessed draft, so they wait for it. */
+  draftKnown?: boolean;
   onJumpToProgress: (ratio: number) => void;
 }
 
@@ -34,7 +36,7 @@ const ResultRow: React.FC<RowProps> = ({ testId, label, value, why, tone = 'norm
  * Route screen's fixed result panel: the five answers a planner looks for first, each with its reason.
  * Hidden while a drawer, the bridge inspector or zen mode takes the right side.
  */
-export const RouteResultPanel: React.FC<RouteResultPanelProps> = ({ route, vesselSelected, onJumpToProgress }) => {
+export const RouteResultPanel: React.FC<RouteResultPanelProps> = ({ route, vesselSelected, draftKnown = true, onJumpToProgress }) => {
   const { locale, tf } = useI18n();
   const [open, setOpen] = useState(true);
   const summary = useMemo(() => summarizeRoute(route), [route]);
@@ -45,6 +47,8 @@ export const RouteResultPanel: React.FC<RouteResultPanelProps> = ({ route, vesse
     });
 
   const margin = summary.lowestMargin;
+  const ukcReliable = vesselSelected && draftKnown;
+  const needText = vesselSelected ? tf('route-panel-need-draft') : tf('route-panel-need-vessel');
   const hasWarnings = summary.criticalZones + summary.cautionZones > 0;
 
   return (
@@ -86,15 +90,15 @@ export const RouteResultPanel: React.FC<RouteResultPanelProps> = ({ route, vesse
           <ResultRow
             testId="route-result-margin"
             label={tf('route-panel-margin')}
-            tone={!vesselSelected || !margin ? 'muted' : margin.meters < 1.3 ? 'warn' : 'normal'}
+            tone={!ukcReliable || !margin ? 'muted' : margin.meters < 1.3 ? 'warn' : 'normal'}
             value={
-              !vesselSelected || !margin
-                ? tf('route-panel-need-vessel')
+              !ukcReliable || !margin
+                ? needText
                 : tf('route-panel-margin-value', { m: nf(margin.meters, 1), nm: nf(margin.distanceNm, 0) })
             }
             why={tf('route-panel-margin-why')}
           />
-          {vesselSelected && margin && (
+          {ukcReliable && margin && (
             <button
               type="button"
               className="caelus-route-result-jump"
@@ -107,10 +111,10 @@ export const RouteResultPanel: React.FC<RouteResultPanelProps> = ({ route, vesse
           <ResultRow
             testId="route-result-warnings"
             label={tf('route-panel-warnings')}
-            tone={!vesselSelected ? 'muted' : summary.criticalZones > 0 ? 'warn' : 'normal'}
+            tone={!ukcReliable ? 'muted' : summary.criticalZones > 0 ? 'warn' : 'normal'}
             value={
-              !vesselSelected
-                ? tf('route-panel-need-vessel')
+              !ukcReliable
+                ? needText
                 : hasWarnings
                   ? tf('route-panel-warnings-value', {
                       critical: String(summary.criticalZones),

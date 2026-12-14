@@ -8,6 +8,7 @@ import { handleInsuranceScoreRequest } from './src/domain/compliance/insurance-a
 import { resolveAndCacheVesselPhoto } from './src/server/imoPhotoHarvester';
 import { onRequestGet as portEntryRequirementsGet } from './functions/api/v1/port-entry/requirements';
 import type { PagesContext } from './functions/api/_shared';
+import { stageZ3WasmAssets } from './scripts/stage-z3-wasm.mjs';
 
 function parseUnlocodeCoordToken(tok: string, isLat: boolean): number | null {
   const minLen = isLat ? 5 : 6;
@@ -1028,8 +1029,20 @@ function buildOfflineV1ProxyFallback(repoRoot: string) {
   };
 }
 
+function caelusZ3WasmStagePlugin(): Plugin {
+  return {
+    name: 'caelus-z3-wasm-stage',
+    buildStart() {
+      stageZ3WasmAssets(process.cwd());
+    },
+    configureServer() {
+      stageZ3WasmAssets(process.cwd());
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), caelusEdgeFunctionsPlugin(), caelusLocalBridgePlugin(), caelusZeroEvalVendorPlugin()],
+  plugins: [react(), caelusZ3WasmStagePlugin(), caelusEdgeFunctionsPlugin(), caelusLocalBridgePlugin(), caelusZeroEvalVendorPlugin()],
   server: {
     port: 5173,
     proxy: {
@@ -1127,6 +1140,7 @@ export default defineConfig({
             if (norm.includes('@noble/')) return 'vendor-crypto';
             if (norm.includes('@fluent/bundle')) return 'vendor-i18n';
             if (norm.includes('highs')) return 'wasm-highs';
+            if (norm.includes('z3-solver')) return 'wasm-z3';
             if (norm.includes('searoute-ts')) return 'vendor-searoute';
             if (norm.includes('three') || norm.includes('@gltf-transform') || norm.includes('meshoptimizer')) {
               return 'vendor-three-gltf';

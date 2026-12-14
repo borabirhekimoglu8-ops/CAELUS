@@ -1,8 +1,14 @@
 import {
   evaluateDeterministicQuadCore,
+  evaluateOntologyImpactGraph,
+  optimizeSpeedAndScheduleHighs,
+  proveMaritimeSafetyRules,
+  type OntologyImpactReport,
   type QuadCoreEvaluationBundle,
   type QuadCoreEvaluationInput,
+  type SpeedCostOptimumReport,
 } from './deterministicQuadEngine';
+import { getActiveLocale } from '../i18n/activeLocale';
 
 let workerInstance: Worker | null = null;
 const pendingCallbacks = new Map<
@@ -35,20 +41,21 @@ function ensureWorker(): Worker | null {
   return workerInstance;
 }
 
-export async function runQuadCoreViaWorker(
+function runOptAndImpactViaWorker(
+  w: Worker,
   input: QuadCoreEvaluationInput
-): Promise<QuadCoreEvaluationBundle> {
-  const w = ensureWorker();
-  if (!w) {
-    return evaluateDeterministicQuadCore(input);
-  }
-
+): Promise<{ optimization: SpeedCostOptimumReport; impactGraph: OntologyImpactReport }> {
   return new Promise((resolve) => {
     const id = `req-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const timeout = window.setTimeout(async () => {
+    const fallbackMain = async () => {
+      const optimization = await optimizeSpeedAndScheduleHighs(input);
+      const impactGraph = evaluateOntologyImpactGraph(input, optimization);
+      resolve({ optimization, impactGraph });
+    };
+    const timeout = window.setTimeout(() => {
       if (pendingCallbacks.has(id)) {
         pendingCallbacks.delete(id);
-        resolve(await evaluateDeterministicQuadCore(input));
+        void fallbackMain();
       }
     }, 3200);
 
@@ -57,12 +64,34 @@ export async function runQuadCoreViaWorker(
         window.clearTimeout(timeout);
         resolve(res);
       },
-      reject: async () => {
+      reject: () => {
         window.clearTimeout(timeout);
-        resolve(await evaluateDeterministicQuadCore(input));
+        void fallbackMain();
       },
     });
 
-    w.postMessage({ id, type: 'EVALUATE_QUAD_CORE', payload: input });
+    // Web Worker kendi modül kopyasını kullanır; arayüz dilini iletmezsek metinler İngilizce kalır.
+    w.postMessage({ id, type: 'EVALUATE_OPT_AND_IMPACT', payload: input, locale: getActiveLocale() });
   });
+}
+
+export async function runQuadCoreViaWorker(
+  input: QuadCoreEvaluationInput
+): Promise<QuadCoreEvaluationBundle> {
+  const w = ensureWorker();
+  if (!w) {
+    return evaluateDeterministicQuadCore(input);
+  }
+
+  // Z3 WASM loads via `<script src="/wasm/z3-built.js">` on the window context under strict 'self' CSP
+  // and executes SMT-LIB2 asynchronously on its own Emscripten pthread worker; run HiGHS in the core worker in parallel.
+  const [safety, optAndImpact] = await Promise.all([
+    proveMaritimeSafetyRules(input),
+    runOptAndImpactViaWorker(w, input),
+  ]);
+  return {
+    safety,
+    optimization: optAndImpact.optimization,
+    impactGraph: optAndImpact.impactGraph,
+  };
 }

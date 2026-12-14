@@ -145,3 +145,80 @@ html[data-theme-mode="mono-dark"] .cx-iconbtn:hover {
   color: #FFFFFF;
   border-color: #FFFFFF;
 }
+
+/* --- Ana ekran sadeleştirme (Impeccable distill, Aralık 2026) --- */
+
+/* Uzun menü adları simgeyi sıkıştırıp kaybettiriyordu: simge sabit, ad sığmazsa üç noktayla biter (tam ad title'da). */
+.caelus-primary-rail-item > svg {
+  flex-shrink: 0;
+}
+
+.caelus-primary-rail-item .caelus-primary-rail-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Dar ekranda açık sol menü içeriği itmez, üstüne açılır; form ve harita tam genişlikte kalır. */
+@media (max-width: 760px) {
+  .caelus-workspace-shell:not([data-rail-hidden="true"]) {
+    grid-template-columns: var(--caelus-rail-w-collapsed) minmax(0, 1fr);
+  }
+
+  .caelus-primary-rail[data-expanded="true"] {
+    position: relative;
+    z-index: 40;
+    width: var(--caelus-rail-w-expanded);
+    border-right: 1px solid rgba(255, 255, 255, 0.14);
+  }
+}
+
+/* Başlık altındaki ikincil bağlantılar: kutusuz, sakin metin bağlantısı. */
+.caelus-home-secondary-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 18px;
+  margin-top: 14px;
+}
+
+.caelus-home-secondary-links button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid transparent;
+  color: #D8DDE4;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.caelus-home-secondary-links button:hover,
+.caelus-home-secondary-links button:focus-visible {
+  color: #FFFFFF;
+  border-bottom-color: #D8DDE4;
+}
+
+/* Etiketler cümle düzeninde; büyük harf ve harf aralığı yok. */
+.caelus-home-field-label {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.caelus-v6-launch-btn {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 14px;
+}
+
+/* Canlı veri beklenirken sakin bilgi satırı (neon çerçeve yok). */
+.caelus-home-quiet-note {
+  font-size: 12.5px;
+  color: #9BA3B0;
+}

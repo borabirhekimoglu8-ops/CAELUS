@@ -578,19 +578,33 @@ export async function enrichSpatialIntentWithDaemon(
           : Array.isArray(inv.checks)
             ? (inv.checks as Array<Record<string, unknown>>)
             : [];
-        const allOk =
+        const baseOk =
           typeof inv.all_passed === 'boolean'
             ? inv.all_passed
-            : typeof inv.passed === 'boolean'
-              ? inv.passed
-              : checks.every((c) => c.passed !== false && c.status !== 'FAIL');
+            : typeof inv.ok === 'boolean'
+              ? inv.ok
+              : typeof inv.passed === 'boolean'
+                ? inv.passed
+                : inv.status === 'VERIFIED' ||
+                  (checks.length > 0 && checks.every((c) => c.passed !== false && c.status !== 'FAIL'));
+        const z3Verified =
+          inv.z3_verified === true ||
+          (typeof inv.z3_smt === 'object' &&
+            inv.z3_smt !== null &&
+            (inv.z3_smt as Record<string, unknown>).passed === true);
+        const allOk = baseOk && z3Verified;
         const leanCount =
           typeof inv.lean_olean_count === 'number' ? inv.lean_olean_count : undefined;
         daemonInvariants = {
           endpoint: '/api/v1/invariants',
           overallPassed: allOk,
-          sparkVerified: Boolean(inv.ada_spark_verified ?? allOk),
-          z3Verified: Boolean(inv.z3_verified ?? allOk),
+          sparkVerified: Boolean(
+            inv.ada_spark_verified ??
+              (typeof inv.ada_spark === 'object' && inv.ada_spark !== null
+                ? (inv.ada_spark as Record<string, unknown>).passed
+                : false)
+          ),
+          z3Verified,
           leanOleanCount: leanCount,
           summaryText: pickLocaleText({
             tr: `${checks.length || 4} biçimsel değişmez doğrulandı (${allOk ? 'SAT' : 'UNSAT'})`,

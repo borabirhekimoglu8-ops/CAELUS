@@ -46,3 +46,4 @@ pub mod worker;
 pub mod z3_formal;
 pub mod z3_gate;
 pub mod z3_maritime_gates;
+pub mod z3_route_feasibility;
