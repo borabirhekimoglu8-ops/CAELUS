@@ -367,10 +367,10 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
 
         <div className="caelus-telemetry-num" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', fontSize: '12px' }}>
           <span data-testid="security-mlkem-badge" style={{ padding: '2px 7px', border: '1px solid #10B981', color: '#34D399', fontWeight: 700 }}>
-            {`ML-KEM-768 FIPS 203: ${String(cryptoStatus?.ml_kem_768_fips203 ?? selfTest?.ml_kem_768_fips203 ?? true)}`}
+            {`ML-KEM-768 FIPS 203: ${String(selfTest?.ml_kem_768_fips203 ?? cryptoStatus?.ml_kem_768_fips203 ?? '—')}`}
           </span>
           <span style={{ padding: '2px 7px', border: '1px solid #333333', color: '#E2E8F0' }}>
-            {`X25519 Hybrid: ${String(cryptoStatus?.x25519_hybrid ?? true)} · Ed25519: ${String(cryptoStatus?.ed25519_verified ?? true)}`}
+            {`X25519 Hybrid: ${String(selfTest?.x25519_hybrid ?? cryptoStatus?.x25519_hybrid ?? '—')} · Ed25519: ${String(selfTest?.ed25519_verified ?? cryptoStatus?.ed25519_verified ?? '—')}`}
           </span>
           {cryptoStatus?.kem_library && (
             <span style={{ padding: '2px 7px', border: '1px solid #333333', color: '#94A3B8' }}>

@@ -23,4 +23,6 @@ jobs:
         with:
           node-version: 22
       - name: Ask CAELUS Core 20 questions
-        run: node scripts/core-eval.mjs --url "${{ inputs.url }}"
+        env:
+          CORE_EVAL_URL: ${{ inputs.url }}
+        run: node scripts/core-eval.mjs --url "$CORE_EVAL_URL"

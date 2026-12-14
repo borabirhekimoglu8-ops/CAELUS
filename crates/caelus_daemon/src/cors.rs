@@ -3,9 +3,9 @@
 
 use axum::{
     extract::Request,
-    http::{header, HeaderValue, Method},
+    http::{header, HeaderValue, Method, StatusCode},
     middleware::{self, Next},
-    response::Response,
+    response::{IntoResponse, Response},
     Router,
 };
 use tower_http::cors::CorsLayer;
@@ -81,8 +81,74 @@ pub(crate) async fn pna_header_middleware(req: Request, next: Next) -> Response 
     resp
 }
 
+/// The daemon only listens on loopback, so every legitimate request names a
+/// loopback host. Any other `Host` value means a browser resolved some other
+/// name to 127.0.0.1, and those requests are refused.
+pub(crate) fn is_loopback_host_header(host: &str) -> bool {
+    let host = host.trim().to_ascii_lowercase();
+    let name = if let Some(rest) = host.strip_prefix('[') {
+        match rest.split_once(']') {
+            Some((inner, tail)) if tail.is_empty() || tail.starts_with(':') => inner,
+            _ => return false,
+        }
+    } else {
+        host.split_once(':')
+            .map_or(host.as_str(), |(name, _port)| name)
+    };
+    matches!(name, "127.0.0.1" | "localhost" | "::1")
+}
+
+pub(crate) async fn loopback_host_middleware(req: Request, next: Next) -> Response {
+    let host_ok = match req.headers().get(header::HOST) {
+        None => true,
+        Some(value) => value.to_str().is_ok_and(is_loopback_host_header),
+    };
+    if !host_ok {
+        return (
+            StatusCode::MISDIRECTED_REQUEST,
+            "host not allowed for the local daemon",
+        )
+            .into_response();
+    }
+    next.run(req).await
+}
+
 pub(crate) fn attach_pna_and_cors(router: Router) -> Router {
     router
         .layer(build_cors_layer())
         .layer(middleware::from_fn(pna_header_middleware))
+        .layer(middleware::from_fn(loopback_host_middleware))
+}
+
+#[cfg(test)]
+mod loopback_host_tests {
+    use super::is_loopback_host_header;
+
+    #[test]
+    fn loopback_hosts_are_accepted() {
+        for host in [
+            "127.0.0.1",
+            "127.0.0.1:8787",
+            "localhost",
+            "LOCALHOST:5173",
+            "[::1]",
+            "[::1]:8787",
+        ] {
+            assert!(is_loopback_host_header(host), "{host}");
+        }
+    }
+
+    #[test]
+    fn other_hosts_are_refused() {
+        for host in [
+            "example.com",
+            "example.com:8787",
+            "127.0.0.1.example.com:8787",
+            "localhost.example.com",
+            "[::1].example.com",
+            "",
+        ] {
+            assert!(!is_loopback_host_header(host), "{host}");
+        }
+    }
 }

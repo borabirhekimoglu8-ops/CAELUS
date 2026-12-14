@@ -10,7 +10,7 @@ const GEO_ASSET_MAP: Record<string, string> = {
 
 export async function onRequestGet(context: PagesContext<{ name: string }>): Promise<Response> {
   const rawName = String(context.params?.name || '').trim().toLowerCase();
-  const assetPath = GEO_ASSET_MAP[rawName];
+  const assetPath = Object.prototype.hasOwnProperty.call(GEO_ASSET_MAP, rawName) ? GEO_ASSET_MAP[rawName] : undefined;
   if (!assetPath) {
     return jsonResponse({ error: 'GEO_LAYER_NOT_FOUND', requested: rawName }, 404);
   }
