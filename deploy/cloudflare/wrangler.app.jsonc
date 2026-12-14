@@ -21,8 +21,16 @@
       "name": "AI_RATE_LIMITER",
       "namespace_id": "1001",
       "simple": { "limit": 10, "period": 60 }
+    },
+    {
+      "name": "RL_TRAFFIC_HISTORY",
+      "namespace_id": "7107",
+      "simple": { "limit": 30, "period": 60 }
     }
   ],
+  "triggers": {
+    "crons": ["*/5 * * * *"]
+  },
   // Company ecosystem (company profiles, roles, manually entered fleet): D1 + KV for ship photos.
   "d1_databases": [
     {
@@ -54,6 +62,11 @@
         "name": "AI_RATE_LIMITER",
         "namespace_id": "1002",
         "simple": { "limit": 10, "period": 60 }
+      },
+      {
+        "name": "RL_TRAFFIC_HISTORY",
+        "namespace_id": "7207",
+        "simple": { "limit": 30, "period": 60 }
       }
     ],
     "d1_databases": [

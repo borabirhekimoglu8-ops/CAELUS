@@ -32,6 +32,8 @@ export interface PagesEnv {
   AI?: CloudflareAiBinding;
   /** Cloudflare rate limiter binding for the AI endpoints (see functions/api/_ai_guard.ts). */
   AI_RATE_LIMITER?: { limit(options: { key: string }): Promise<{ success: boolean }> };
+  /** Cloudflare rate limiter binding for strait history queries (30 req/min per IP). */
+  RL_TRAFFIC_HISTORY?: { limit(options: { key: string }): Promise<{ success: boolean }> };
   AISSTREAM_API_KEY?: string;
   BARENTSWATCH_CLIENT_ID?: string;
   MARINETRAFFIC_API_KEY?: string;

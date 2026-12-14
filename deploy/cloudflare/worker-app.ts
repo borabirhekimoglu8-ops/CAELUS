@@ -37,6 +37,8 @@ import * as v1SeaState from '../../functions/api/v1/sea-state';
 import * as v1MarketGazette from '../../functions/api/v1/market/gazette';
 import * as v1MarketImg from '../../functions/api/v1/market/img';
 import * as v1StraitWatch from '../../functions/api/v1/traffic/strait-watch';
+import * as v1StraitHistory from '../../functions/api/v1/traffic/strait-history';
+import { recordStraitWatchCronTick } from '../../functions/api/v1/_strait_history_store';
 import * as v1Chokepoints from '../../functions/api/v1/traffic/chokepoints';
 import * as v1PortActivity from '../../functions/api/v1/ports/activity';
 import * as v1NavWarnings from '../../functions/api/v1/navwarnings';
@@ -383,6 +385,13 @@ async function routeApiRequest(
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
 
+  if (pathname === '/api/v1/traffic/strait-history') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1StraitHistory.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
   if (pathname === '/api/v1/traffic/chokepoints') {
     if (method === 'GET' || method === 'HEAD') {
       return finishMethodResponse(method, await v1Chokepoints.onRequestGet(ctx));
@@ -524,5 +533,26 @@ export default {
     }
 
     return env.ASSETS.fetch(request);
+  },
+
+  async scheduled(
+    _controller: { cron?: string; scheduledTime?: number },
+    env: WorkerEnv,
+    executionCtx?: { waitUntil(promise: Promise<unknown>): void }
+  ): Promise<void> {
+    const task = recordStraitWatchCronTick(env).catch((err) => {
+      console.error(
+        JSON.stringify({
+          level: 'error',
+          event: 'caelus_strait_history_cron_error',
+          message: err instanceof Error ? err.message : String(err),
+        })
+      );
+    });
+    if (executionCtx?.waitUntil) {
+      executionCtx.waitUntil(task);
+    } else {
+      await task;
+    }
   },
 };
