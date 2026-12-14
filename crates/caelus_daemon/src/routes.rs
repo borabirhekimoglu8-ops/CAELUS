@@ -1516,6 +1516,15 @@ mod carbon_routes_integration_tests {
             .skill_registry
             .hydrate_promoted_skills(db.load_all_v7_promoted_skills());
 
+        let (v7_status_watch_tx, v7_status_watch_rx) = tokio::sync::watch::channel((
+            Arc::new(json!({ "ok": true })),
+            std::time::Instant::now(),
+        ));
+        let (v7_workspace_watch_tx, v7_workspace_watch_rx) = tokio::sync::watch::channel((
+            Arc::new(json!({ "ok": true, "episodes": [] })),
+            std::time::Instant::now(),
+        ));
+
         let state = Arc::new(AppState {
             db,
             hybrid: Mutex::new(hybrid),
@@ -1527,6 +1536,11 @@ mod carbon_routes_integration_tests {
             core_engines: Mutex::new(core_engines),
             core_orchestrator: Mutex::new(core_orchestrator),
             v7_mind: Mutex::new(v7_mind),
+            v7_status_watch_tx,
+            v7_status_watch_rx,
+            v7_workspace_watch_tx,
+            v7_workspace_watch_rx,
+            v7_heartbeat_inflight: std::sync::atomic::AtomicBool::new(false),
             wasm,
             events_tx,
             imo_progress_tx,
@@ -1541,6 +1555,7 @@ mod carbon_routes_integration_tests {
             x25519_seed_32: SecretBox::new(Box::new([13u8; 32])),
             session_token: SecretBox::new(Box::new(token.clone())),
         });
+        crate::v7_mind_api::prime_v7_read_cache(&state);
 
         let app = build_daemon_router(state);
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0")

@@ -227,6 +227,423 @@ struct CachedStepEntry {
     citations: Vec<LiveResearchCitationItem>,
 }
 
+#[derive(Debug, Clone)]
+enum PreparedAgentStep {
+    Cached {
+        agent_id: String,
+        model_tier: String,
+        cached: CachedStepEntry,
+    },
+    Compute {
+        agent_meta: CoreAgentDescriptor,
+        step_key_sha: String,
+    },
+}
+
+/// Lock-free execution plan captured under a brief orchestrator read lock (`prepare_dispatch`),
+/// executed completely outside any mutex (`execute_unlocked`), and committed back via `commit_dispatch`.
+#[derive(Debug, Clone)]
+pub struct PreparedCoreDispatch {
+    workspace_root: PathBuf,
+    prompt: String,
+    airgap_strict: bool,
+    run_id: String,
+    now_iso: String,
+    started_at: Instant,
+    max_steps: usize,
+    max_tokens: usize,
+    target_imo: u32,
+    planned_steps: Vec<PreparedAgentStep>,
+}
+
+/// Result of lock-free orchestrator execution ready for sub-millisecond commit.
+#[derive(Debug, Clone)]
+pub struct ComputedCoreDispatch {
+    report: CoreDispatchRunReport,
+    cache_hits_delta: u64,
+    cache_misses_delta: u64,
+    fast_local_calls_delta: u64,
+    reasoning_calls_delta: u64,
+    tokens_in_delta: u64,
+    tokens_out_delta: u64,
+    total_latency_ms: u64,
+    updated_agent_runs: Vec<(String, String)>,
+    new_cache_entries: Vec<(String, CachedStepEntry)>,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn build_agent_domain_evidence_at_root(
+    workspace_root: &Path,
+    agent_id: &str,
+    prompt: &str,
+    imo_number: u32,
+    sanction_info: &SanctionLookupSummary,
+    verdict_label: &str,
+    kernel_approved: bool,
+    spark_sha: &str,
+    lean_sha: &str,
+    airgap_strict: bool,
+) -> (String, Vec<LiveResearchCitationItem>) {
+    match agent_id {
+        "caelus-spark-verifier" => {
+            let spark_short = spark_sha.get(..12).unwrap_or(spark_sha);
+            let lean_short = lean_sha.get(..12).unwrap_or(lean_sha);
+            (
+                format!(
+                    "Ada SPARK 2014 (native, proof={spark_short}) ve Lean 4 KernelGate (proof={lean_short}) 6 güvenlik kapısı sonucu: {verdict_label} (IMO {imo_number}, onay={kernel_approved})."
+                ),
+                Vec::new(),
+            )
+        }
+        "caelus-web-research-agent" => {
+            let cits =
+                collect_live_maritime_research_citations(workspace_root, prompt, None, airgap_strict);
+            let top = cits
+                .iter()
+                .take(3)
+                .map(|c| format!("{} ({})", c.title, c.mode))
+                .collect::<Vec<_>>()
+                .join("; ");
+            (
+                format!(
+                    "Doğrulanmış canlı/önbellek denizcilik kaynakları ({} kayıt): {top}",
+                    cits.len()
+                ),
+                cits,
+            )
+        }
+        "caelus-vessel-harvester" => (
+            format!(
+                "IMO {imo_number} teknik kimlik, anti-junk fotoğraf kapısı, 6 kesit düğümlü su geçirmez .glb (>2,500 vertex) ve 64-byte hizalı OpenUSD 1.0 (.usda/.usdz) hattı hazır."
+            ),
+            Vec::new(),
+        ),
+        "caelus-traffic-agent" => {
+            let loc_path = workspace_root
+                .join("data")
+                .join("offline_cache")
+                .join("digitraffic_locations.json");
+            let mtime = fs::metadata(&loc_path)
+                .and_then(|m| m.modified())
+                .ok()
+                .map_or_else(
+                    || Utc::now().to_rfc3339(),
+                    |st| chrono::DateTime::<Utc>::from(st).to_rfc3339(),
+                );
+            (
+                format!(
+                    "Digitraffic Marine AIS + Türk Boğazları koridor izleme etkin (son gerçek telemetri zaman damgası: {mtime})."
+                ),
+                Vec::new(),
+            )
+        }
+        "caelus-port-docs-agent" => (
+            format!(
+                "UN/LOCODE rıhtım matrisi, acente puan kartı, BIMCO SOF ve M38/M45 gelen kutusu evrak denetimi IMO {imo_number} için doğrulandı."
+            ),
+            Vec::new(),
+        ),
+        "caelus-finance-class-agent" => {
+            let cits = collect_live_maritime_research_citations(
+                workspace_root,
+                "finance eurlex",
+                None,
+                airgap_strict,
+            );
+            (
+                format!(
+                    "EU ETS 2026 (%100 kapsam), FuelEU Maritime (EU 2023/1805), ECB döviz akışı ve 5 IACS klas sörvey takvimi IMO {imo_number} için hesaplandı (yaptırım kaydı: ofac={}, eu={}).",
+                    sanction_info.ofac_hit, sanction_info.eu_hit
+                ),
+                cits,
+            )
+        }
+        "caelus-vault-voice-agent" => (
+            "4-dil (TR/EN/EL/FR) yerel DSP/Whisper ses motoru, NIST FIPS 203 ML-KEM-768 + X25519 + libcrux-ed25519 Yerel Kasa ve Automerge CRDT mühürlemesi aktif.".to_string(),
+            Vec::new(),
+        ),
+        _ => ("CAELUS Çekirdek adımı tamamlandı.".to_string(), Vec::new()),
+    }
+}
+
+impl PreparedCoreDispatch {
+    /// Executes all slow/blocking work (sanction CSV scan, Ada SPARK + Lean 4 dual kernel check,
+    /// Ollama HTTP inference up to 4.5s/step, live research fetch, and PQ-hybrid audit sealing)
+    /// completely outside any mutex.
+    #[must_use]
+    pub fn execute_unlocked(
+        self,
+        keystore: Option<&DeviceKeystoreMaterial>,
+    ) -> ComputedCoreDispatch {
+        let sanction_info =
+            lookup_vessel_sanctions_from_real_feed(&self.workspace_root, self.target_imo);
+        let mut gate_req = DualKernelSixGateRequest::canonical_self_test();
+        gate_req.imo_candidate = self.target_imo;
+        gate_req.sanction_lock = SparkSanctionLockInput {
+            ofac_hit: sanction_info.ofac_hit,
+            eu_hit: sanction_info.eu_hit,
+            un_hit: sanction_info.un_hit,
+            uk_hit: sanction_info.uk_hit,
+            dark_fleet_sts_hit: sanction_info.detention_or_dark_fleet_hit,
+            ais_gap_minutes: 15,
+            max_allowed_gap_minutes: 360,
+        };
+        let dual_report =
+            evaluate_dual_spark_and_lean4_six_gates(&self.workspace_root, &gate_req, &self.now_iso);
+
+        let needs_compute = self
+            .planned_steps
+            .iter()
+            .any(|s| matches!(s, PreparedAgentStep::Compute { .. }));
+        let brain_status = if needs_compute {
+            Some(probe_core_brain_status(self.airgap_strict))
+        } else {
+            None
+        };
+
+        let mut steps = Vec::new();
+        let mut all_citations = Vec::new();
+        let mut total_tokens_in = 0usize;
+        let mut total_tokens_out = 0usize;
+        let mut cache_hits = 0usize;
+        let mut cache_hits_delta = 0u64;
+        let mut cache_misses_delta = 0u64;
+        let mut fast_local_calls_delta = 0u64;
+        let mut reasoning_calls_delta = 0u64;
+        let mut updated_agent_runs = Vec::new();
+        let mut new_cache_entries = Vec::new();
+
+        for (idx, planned) in self.planned_steps.into_iter().enumerate() {
+            if total_tokens_in + total_tokens_out >= self.max_tokens {
+                break;
+            }
+            let t_step = Instant::now();
+            match planned {
+                PreparedAgentStep::Cached {
+                    agent_id,
+                    model_tier,
+                    cached,
+                } => {
+                    cache_hits_delta = cache_hits_delta.saturating_add(1);
+                    cache_hits = cache_hits.saturating_add(1);
+                    for cit in &cached.citations {
+                        if !all_citations
+                            .iter()
+                            .any(|c: &LiveResearchCitationItem| c.id == cit.id)
+                        {
+                            let mut c_hit = cit.clone();
+                            c_hit.cache_hit = true;
+                            all_citations.push(c_hit);
+                        }
+                    }
+                    steps.push(CoreAgentStepTrace {
+                        step_index: idx + 1,
+                        agent_id,
+                        model_tier,
+                        provider_used: cached.provider_used,
+                        model_used: cached.model_used,
+                        status: "CACHE_HIT".to_string(),
+                        cache_hit: true,
+                        tokens_in: 0,
+                        tokens_out: 0,
+                        latency_ms: t_step.elapsed().as_millis() as u64,
+                        summary: cached.summary,
+                        sha256: cached.output_sha256,
+                        timestamp_utc: Utc::now().to_rfc3339(),
+                    });
+                }
+                PreparedAgentStep::Compute {
+                    agent_meta,
+                    step_key_sha,
+                } => {
+                    cache_misses_delta = cache_misses_delta.saturating_add(1);
+                    let is_reasoning = agent_meta.model_tier == CoreModelTier::Reasoning.as_str();
+                    if is_reasoning {
+                        reasoning_calls_delta = reasoning_calls_delta.saturating_add(1);
+                    } else {
+                        fast_local_calls_delta = fast_local_calls_delta.saturating_add(1);
+                    }
+
+                    let (domain_context, step_citations) = build_agent_domain_evidence_at_root(
+                        &self.workspace_root,
+                        &agent_meta.id,
+                        &self.prompt,
+                        self.target_imo,
+                        &sanction_info,
+                        &dual_report.verdict,
+                        dual_report.approved,
+                        &dual_report.spark_proof_sha256,
+                        &dual_report.lean4_proof_sha256,
+                        self.airgap_strict,
+                    );
+
+                    for cit in &step_citations {
+                        if !all_citations.iter().any(|c| c.id == cit.id) {
+                            all_citations.push(cit.clone());
+                        }
+                    }
+
+                    let narrow_user_input = format!(
+                        "Görev: {}\nKanıt Verisi: {}",
+                        self.prompt.trim(),
+                        domain_context
+                    );
+                    let tok_in = estimate_tokens(&agent_meta.narrow_system_prompt)
+                        + estimate_tokens(&narrow_user_input);
+
+                    let (provider_used, model_used, raw_summary) =
+                        if let Some(ref status) = brain_status {
+                            let tier_desc = if is_reasoning {
+                                &status.tiers.reasoning
+                            } else {
+                                &status.tiers.fast_local
+                            };
+                            if status.ollama_detected {
+                                try_invoke_ollama_narrow(
+                                    &tier_desc.model,
+                                    &agent_meta.narrow_system_prompt,
+                                    &narrow_user_input,
+                                    agent_meta.max_tokens.min(240),
+                                )
+                                .unwrap_or_else(|| {
+                                    (
+                                        tier_desc.provider.clone(),
+                                        tier_desc.model.clone(),
+                                        domain_context.clone(),
+                                    )
+                                })
+                            } else {
+                                (
+                                    tier_desc.provider.clone(),
+                                    tier_desc.model.clone(),
+                                    domain_context.clone(),
+                                )
+                            }
+                        } else {
+                            (
+                                "CAELUS Deterministic Local SLM Engine".to_string(),
+                                fast_local_model_name(),
+                                domain_context.clone(),
+                            )
+                        };
+
+                    let clean_summary = sanitize_forbidden_jargon(&raw_summary);
+                    let tok_out = estimate_tokens(&clean_summary).min(agent_meta.max_tokens);
+                    let out_sha = sha256_hex_str(clean_summary.as_bytes());
+                    let elapsed_ms = (t_step.elapsed().as_millis() as u64).max(1);
+                    let step_ts = Utc::now().to_rfc3339();
+
+                    total_tokens_in = total_tokens_in.saturating_add(tok_in);
+                    total_tokens_out = total_tokens_out.saturating_add(tok_out);
+                    updated_agent_runs.push((agent_meta.id.clone(), step_ts.clone()));
+
+                    new_cache_entries.push((
+                        step_key_sha,
+                        CachedStepEntry {
+                            summary: clean_summary.clone(),
+                            provider_used: provider_used.clone(),
+                            model_used: model_used.clone(),
+                            output_sha256: out_sha.clone(),
+                            citations: step_citations,
+                        },
+                    ));
+
+                    steps.push(CoreAgentStepTrace {
+                        step_index: idx + 1,
+                        agent_id: agent_meta.id,
+                        model_tier: agent_meta.model_tier,
+                        provider_used,
+                        model_used,
+                        status: "VERIFIED".to_string(),
+                        cache_hit: false,
+                        tokens_in: tok_in,
+                        tokens_out: tok_out,
+                        latency_ms: elapsed_ms,
+                        summary: clean_summary,
+                        sha256: out_sha,
+                        timestamp_utc: step_ts,
+                    });
+                }
+            }
+        }
+
+        let answer = steps
+            .iter()
+            .map(|s| format!("[{}] {}", s.agent_id, s.summary))
+            .collect::<Vec<_>>()
+            .join("\n");
+
+        let total_latency_ms = (self.started_at.elapsed().as_millis() as u64).max(1);
+
+        let pq_audit_seal = keystore.and_then(|ks| {
+            let pq_kp = PqHybridArchiveKeyPair::generate_deterministic(
+                *ks.mlkem768_seed_64.expose_secret(),
+                *ks.x25519_seed_32.expose_secret(),
+            )
+            .ok()?;
+            let audit_bytes = serde_json::to_vec(&json!({
+                "run_id": self.run_id,
+                "core_name": CAELUS_CORE_NAME_TR,
+                "steps_executed": steps.len(),
+                "cache_hits": cache_hits,
+                "dual_kernel_approved": dual_report.approved,
+                "spark_proof_sha256": dual_report.spark_proof_sha256,
+                "lean4_proof_sha256": dual_report.lean4_proof_sha256,
+                "created_at_utc": self.now_iso,
+            }))
+            .ok()?;
+            seal_hybrid_envelope(
+                &pq_kp.public_key_bundle(),
+                ks.ed25519_seed_32.expose_secret(),
+                VaultAeadAlgorithm::LibcruxChaCha20Poly1305,
+                b"CAELUS_CORE_ORCHESTRATOR_AUDIT_V6",
+                &audit_bytes,
+            )
+            .ok()
+        });
+
+        let report = CoreDispatchRunReport {
+            ok: true,
+            core_name: CAELUS_CORE_NAME_TR.to_string(),
+            run_id: self.run_id,
+            prompt: self.prompt,
+            status: if dual_report.approved {
+                "COMPLETED_VERIFIED".to_string()
+            } else {
+                "BLOCKED_BY_FORMAL_KERNEL".to_string()
+            },
+            max_steps: self.max_steps,
+            max_tokens: self.max_tokens,
+            steps_executed: steps.len(),
+            total_tokens_in,
+            total_tokens_out,
+            cache_hits,
+            total_latency_ms,
+            dual_kernel_approved: dual_report.approved,
+            spark_proof_sha256: dual_report.spark_proof_sha256,
+            lean4_proof_sha256: dual_report.lean4_proof_sha256,
+            steps,
+            citations: all_citations,
+            answer,
+            pq_audit_seal,
+            created_at_utc: self.now_iso,
+        };
+
+        ComputedCoreDispatch {
+            report,
+            cache_hits_delta,
+            cache_misses_delta,
+            fast_local_calls_delta,
+            reasoning_calls_delta,
+            tokens_in_delta: total_tokens_in as u64,
+            tokens_out_delta: total_tokens_out as u64,
+            total_latency_ms,
+            updated_agent_runs,
+            new_cache_entries,
+        }
+    }
+}
+
 /// Central `CAELUS Çekirdek` Orchestrator maintaining isolated narrow agent contexts,
 /// `SHA-256` content cache, bounded run history (ring of 64 runs), and live cost/latency metrics.
 pub struct CaelusCoreOrchestrator {
@@ -1245,6 +1662,111 @@ impl CaelusCoreOrchestrator {
         res
     }
 
+    /// Phase 1 (Snapshot): captures agent descriptors and SHA-256 step cache hits under a brief
+    /// lock (`< 1 ms`) with zero disk I/O, zero subprocesses, and zero SLM network calls.
+    #[must_use]
+    pub fn prepare_dispatch(
+        &self,
+        req: &CoreDispatchRequest,
+        airgap_strict: bool,
+    ) -> PreparedCoreDispatch {
+        let started_at = Instant::now();
+        let now_iso = Utc::now().to_rfc3339();
+        let run_id = format!("core-run-{}", Uuid::new_v4());
+        let max_steps = req.max_steps.unwrap_or(4).clamp(1, HARD_MAX_STEPS_CAP);
+        let max_tokens = req
+            .max_tokens
+            .unwrap_or(1_536)
+            .clamp(128, HARD_MAX_TOKENS_CAP);
+        let target_imo = req.imo_number.unwrap_or(9_217_254);
+        let selected_agents = route_prompt_to_agents(&req.prompt, &req.agents);
+
+        let mut planned_steps = Vec::with_capacity(max_steps);
+        for agent_id in selected_agents.into_iter().take(max_steps) {
+            let Some(agent_meta) = self.agents.iter().find(|a| a.id == agent_id).cloned() else {
+                continue;
+            };
+            let cache_input = format!(
+                "CAELUS_CORE_STEP_V6|agent={}|prompt={}|imo={target_imo}|airgap={airgap_strict}",
+                agent_meta.id,
+                req.prompt.trim()
+            );
+            let step_key_sha = sha256_hex_str(cache_input.as_bytes());
+            if let Some(cached) = self.step_cache.get(&step_key_sha).cloned() {
+                planned_steps.push(PreparedAgentStep::Cached {
+                    agent_id: agent_meta.id,
+                    model_tier: agent_meta.model_tier,
+                    cached,
+                });
+            } else {
+                planned_steps.push(PreparedAgentStep::Compute {
+                    agent_meta,
+                    step_key_sha,
+                });
+            }
+        }
+
+        PreparedCoreDispatch {
+            workspace_root: self.workspace_root.clone(),
+            prompt: req.prompt.clone(),
+            airgap_strict,
+            run_id,
+            now_iso,
+            started_at,
+            max_steps,
+            max_tokens,
+            target_imo,
+            planned_steps,
+        }
+    }
+
+    /// Phase 3 (Commit): records metrics, step cache entries, and run history under a brief lock.
+    pub fn commit_dispatch(&mut self, computed: ComputedCoreDispatch) -> CoreDispatchRunReport {
+        self.sha256_cache_hits = self
+            .sha256_cache_hits
+            .saturating_add(computed.cache_hits_delta);
+        self.sha256_cache_misses = self
+            .sha256_cache_misses
+            .saturating_add(computed.cache_misses_delta);
+        self.fast_local_calls = self
+            .fast_local_calls
+            .saturating_add(computed.fast_local_calls_delta);
+        self.reasoning_calls = self
+            .reasoning_calls
+            .saturating_add(computed.reasoning_calls_delta);
+        self.total_tokens_in = self
+            .total_tokens_in
+            .saturating_add(computed.tokens_in_delta);
+        self.total_tokens_out = self
+            .total_tokens_out
+            .saturating_add(computed.tokens_out_delta);
+        self.completed_runs = self.completed_runs.saturating_add(1);
+        self.cumulative_latency_ms = self
+            .cumulative_latency_ms
+            .saturating_add(computed.total_latency_ms);
+
+        for (agent_id, ts) in computed.updated_agent_runs {
+            if let Some(slot) = self.agents.iter_mut().find(|a| a.id == agent_id) {
+                slot.last_run_utc = Some(ts);
+            }
+        }
+        for (key, entry) in computed.new_cache_entries {
+            if self.step_cache.len() >= 256 {
+                self.step_cache.clear();
+            }
+            self.step_cache.insert(key, entry);
+        }
+
+        let run_id = computed.report.run_id.clone();
+        if self.run_order.len() >= 64 {
+            let oldest = self.run_order.remove(0);
+            self.runs_by_id.remove(&oldest);
+        }
+        self.run_order.push(run_id.clone());
+        self.runs_by_id.insert(run_id, computed.report.clone());
+        computed.report
+    }
+
     /// Dispatches a multi-agent workflow through `CAELUS Çekirdek` with:
     /// - Isolated narrow agent system prompts & tool schemas,
     /// - Tiered model routing (`fast_local` vs `reasoning`),
@@ -1258,269 +1780,12 @@ impl CaelusCoreOrchestrator {
         airgap_strict: bool,
         keystore: Option<&DeviceKeystoreMaterial>,
     ) -> CoreDispatchRunReport {
-        let t_run = Instant::now();
-        let now_iso = Utc::now().to_rfc3339();
-        let run_id = format!("core-run-{}", Uuid::new_v4());
-        let max_steps = req.max_steps.unwrap_or(4).clamp(1, HARD_MAX_STEPS_CAP);
-        let max_tokens = req
-            .max_tokens
-            .unwrap_or(1_536)
-            .clamp(128, HARD_MAX_TOKENS_CAP);
-
-        let target_imo = req.imo_number.unwrap_or(9_217_254);
-        let sanction_info =
-            lookup_vessel_sanctions_from_real_feed(&self.workspace_root, target_imo);
-        let mut gate_req = DualKernelSixGateRequest::canonical_self_test();
-        gate_req.imo_candidate = target_imo;
-        gate_req.sanction_lock = SparkSanctionLockInput {
-            ofac_hit: sanction_info.ofac_hit,
-            eu_hit: sanction_info.eu_hit,
-            un_hit: sanction_info.un_hit,
-            uk_hit: sanction_info.uk_hit,
-            dark_fleet_sts_hit: sanction_info.detention_or_dark_fleet_hit,
-            ais_gap_minutes: 15,
-            max_allowed_gap_minutes: 360,
-        };
-        let dual_report =
-            evaluate_dual_spark_and_lean4_six_gates(&self.workspace_root, &gate_req, &now_iso);
-
-        let brain_status = probe_core_brain_status(airgap_strict);
-        let selected_agents = route_prompt_to_agents(&req.prompt, &req.agents);
-
-        let mut steps = Vec::new();
-        let mut all_citations = Vec::new();
-        let mut total_tokens_in = 0usize;
-        let mut total_tokens_out = 0usize;
-        let mut cache_hits = 0usize;
-
-        for (idx, agent_id) in selected_agents.into_iter().take(max_steps).enumerate() {
-            if total_tokens_in + total_tokens_out >= max_tokens {
-                break;
-            }
-            let Some(agent_meta) = self.agents.iter().find(|a| a.id == agent_id).cloned() else {
-                continue;
-            };
-            let t_step = Instant::now();
-            let cache_input = format!(
-                "CAELUS_CORE_STEP_V6|agent={}|prompt={}|imo={target_imo}|airgap={airgap_strict}",
-                agent_meta.id,
-                req.prompt.trim()
-            );
-            let step_key_sha = sha256_hex_str(cache_input.as_bytes());
-
-            if let Some(cached) = self.step_cache.get(&step_key_sha).cloned() {
-                self.sha256_cache_hits = self.sha256_cache_hits.saturating_add(1);
-                cache_hits = cache_hits.saturating_add(1);
-                for cit in &cached.citations {
-                    if !all_citations
-                        .iter()
-                        .any(|c: &LiveResearchCitationItem| c.id == cit.id)
-                    {
-                        let mut c_hit = cit.clone();
-                        c_hit.cache_hit = true;
-                        all_citations.push(c_hit);
-                    }
-                }
-                steps.push(CoreAgentStepTrace {
-                    step_index: idx + 1,
-                    agent_id: agent_meta.id.clone(),
-                    model_tier: agent_meta.model_tier.clone(),
-                    provider_used: cached.provider_used,
-                    model_used: cached.model_used,
-                    status: "CACHE_HIT".to_string(),
-                    cache_hit: true,
-                    tokens_in: 0,
-                    tokens_out: 0,
-                    latency_ms: t_step.elapsed().as_millis() as u64,
-                    summary: cached.summary,
-                    sha256: cached.output_sha256,
-                    timestamp_utc: Utc::now().to_rfc3339(),
-                });
-                continue;
-            }
-
-            self.sha256_cache_misses = self.sha256_cache_misses.saturating_add(1);
-            let is_reasoning = agent_meta.model_tier == CoreModelTier::Reasoning.as_str();
-            if is_reasoning {
-                self.reasoning_calls = self.reasoning_calls.saturating_add(1);
-            } else {
-                self.fast_local_calls = self.fast_local_calls.saturating_add(1);
-            }
-
-            let (domain_context, step_citations) = self.build_agent_domain_evidence(
-                &agent_meta.id,
-                &req.prompt,
-                target_imo,
-                &sanction_info,
-                &dual_report.verdict,
-                dual_report.approved,
-                &dual_report.spark_proof_sha256,
-                &dual_report.lean4_proof_sha256,
-                airgap_strict,
-            );
-
-            for cit in &step_citations {
-                if !all_citations.iter().any(|c| c.id == cit.id) {
-                    all_citations.push(cit.clone());
-                }
-            }
-
-            let narrow_user_input = format!(
-                "Görev: {}\nKanıt Verisi: {}",
-                req.prompt.trim(),
-                domain_context
-            );
-            let tok_in = estimate_tokens(&agent_meta.narrow_system_prompt)
-                + estimate_tokens(&narrow_user_input);
-
-            let tier_desc = if is_reasoning {
-                &brain_status.tiers.reasoning
-            } else {
-                &brain_status.tiers.fast_local
-            };
-
-            let (provider_used, model_used, raw_summary) = if brain_status.ollama_detected {
-                try_invoke_ollama_narrow(
-                    &tier_desc.model,
-                    &agent_meta.narrow_system_prompt,
-                    &narrow_user_input,
-                    agent_meta.max_tokens.min(240),
-                )
-                .unwrap_or_else(|| {
-                    (
-                        tier_desc.provider.clone(),
-                        tier_desc.model.clone(),
-                        domain_context.clone(),
-                    )
-                })
-            } else {
-                (
-                    tier_desc.provider.clone(),
-                    tier_desc.model.clone(),
-                    domain_context.clone(),
-                )
-            };
-
-            let clean_summary = sanitize_forbidden_jargon(&raw_summary);
-            let tok_out = estimate_tokens(&clean_summary).min(agent_meta.max_tokens);
-            let out_sha = sha256_hex_str(clean_summary.as_bytes());
-            let elapsed_ms = (t_step.elapsed().as_millis() as u64).max(1);
-
-            total_tokens_in = total_tokens_in.saturating_add(tok_in);
-            total_tokens_out = total_tokens_out.saturating_add(tok_out);
-            self.total_tokens_in = self.total_tokens_in.saturating_add(tok_in as u64);
-            self.total_tokens_out = self.total_tokens_out.saturating_add(tok_out as u64);
-
-            if let Some(slot) = self.agents.iter_mut().find(|a| a.id == agent_meta.id) {
-                slot.last_run_utc = Some(Utc::now().to_rfc3339());
-            }
-
-            if self.step_cache.len() >= 256 {
-                self.step_cache.clear();
-            }
-            self.step_cache.insert(
-                step_key_sha,
-                CachedStepEntry {
-                    summary: clean_summary.clone(),
-                    provider_used: provider_used.clone(),
-                    model_used: model_used.clone(),
-                    output_sha256: out_sha.clone(),
-                    citations: step_citations,
-                },
-            );
-
-            steps.push(CoreAgentStepTrace {
-                step_index: idx + 1,
-                agent_id: agent_meta.id,
-                model_tier: agent_meta.model_tier,
-                provider_used,
-                model_used,
-                status: "VERIFIED".to_string(),
-                cache_hit: false,
-                tokens_in: tok_in,
-                tokens_out: tok_out,
-                latency_ms: elapsed_ms,
-                summary: clean_summary,
-                sha256: out_sha,
-                timestamp_utc: Utc::now().to_rfc3339(),
-            });
-        }
-
-        let answer = steps
-            .iter()
-            .map(|s| format!("[{}] {}", s.agent_id, s.summary))
-            .collect::<Vec<_>>()
-            .join("\n");
-
-        let total_latency_ms = (t_run.elapsed().as_millis() as u64).max(1);
-        self.completed_runs = self.completed_runs.saturating_add(1);
-        self.cumulative_latency_ms = self.cumulative_latency_ms.saturating_add(total_latency_ms);
-
-        let pq_audit_seal = keystore.and_then(|ks| {
-            let pq_kp = PqHybridArchiveKeyPair::generate_deterministic(
-                *ks.mlkem768_seed_64.expose_secret(),
-                *ks.x25519_seed_32.expose_secret(),
-            )
-            .ok()?;
-            let audit_bytes = serde_json::to_vec(&json!({
-                "run_id": run_id,
-                "core_name": CAELUS_CORE_NAME_TR,
-                "steps_executed": steps.len(),
-                "cache_hits": cache_hits,
-                "dual_kernel_approved": dual_report.approved,
-                "spark_proof_sha256": dual_report.spark_proof_sha256,
-                "lean4_proof_sha256": dual_report.lean4_proof_sha256,
-                "created_at_utc": now_iso,
-            }))
-            .ok()?;
-            seal_hybrid_envelope(
-                &pq_kp.public_key_bundle(),
-                ks.ed25519_seed_32.expose_secret(),
-                VaultAeadAlgorithm::LibcruxChaCha20Poly1305,
-                b"CAELUS_CORE_ORCHESTRATOR_AUDIT_V6",
-                &audit_bytes,
-            )
-            .ok()
-        });
-
-        let report = CoreDispatchRunReport {
-            ok: true,
-            core_name: CAELUS_CORE_NAME_TR.to_string(),
-            run_id: run_id.clone(),
-            prompt: req.prompt.clone(),
-            status: if dual_report.approved {
-                "COMPLETED_VERIFIED".to_string()
-            } else {
-                "BLOCKED_BY_FORMAL_KERNEL".to_string()
-            },
-            max_steps,
-            max_tokens,
-            steps_executed: steps.len(),
-            total_tokens_in,
-            total_tokens_out,
-            cache_hits,
-            total_latency_ms,
-            dual_kernel_approved: dual_report.approved,
-            spark_proof_sha256: dual_report.spark_proof_sha256,
-            lean4_proof_sha256: dual_report.lean4_proof_sha256,
-            steps,
-            citations: all_citations,
-            answer,
-            pq_audit_seal,
-            created_at_utc: now_iso,
-        };
-
-        if self.run_order.len() >= 64 {
-            let oldest = self.run_order.remove(0);
-            self.runs_by_id.remove(&oldest);
-        }
-        self.run_order.push(run_id.clone());
-        self.runs_by_id.insert(run_id, report.clone());
-
-        report
+        let prepared = self.prepare_dispatch(req, airgap_strict);
+        let computed = prepared.execute_unlocked(keystore);
+        self.commit_dispatch(computed)
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments, dead_code)]
     fn build_agent_domain_evidence(
         &self,
         agent_id: &str,
@@ -1533,88 +1798,18 @@ impl CaelusCoreOrchestrator {
         lean_sha: &str,
         airgap_strict: bool,
     ) -> (String, Vec<LiveResearchCitationItem>) {
-        match agent_id {
-            "caelus-spark-verifier" => {
-                let spark_short = spark_sha.get(..12).unwrap_or(spark_sha);
-                let lean_short = lean_sha.get(..12).unwrap_or(lean_sha);
-                (
-                    format!(
-                        "Ada SPARK 2014 (native, proof={spark_short}) ve Lean 4 KernelGate (proof={lean_short}) 6 güvenlik kapısı sonucu: {verdict_label} (IMO {imo_number}, onay={kernel_approved})."
-                    ),
-                    Vec::new(),
-                )
-            }
-            "caelus-web-research-agent" => {
-                let cits = collect_live_maritime_research_citations(
-                    &self.workspace_root,
-                    prompt,
-                    None,
-                    airgap_strict,
-                );
-                let top = cits
-                    .iter()
-                    .take(3)
-                    .map(|c| format!("{} ({})", c.title, c.mode))
-                    .collect::<Vec<_>>()
-                    .join("; ");
-                (
-                    format!("Doğrulanmış canlı/önbellek denizcilik kaynakları ({} kayıt): {top}", cits.len()),
-                    cits,
-                )
-            }
-            "caelus-vessel-harvester" => (
-                format!(
-                    "IMO {imo_number} teknik kimlik, anti-junk fotoğraf kapısı, 6 kesit düğümlü su geçirmez .glb (>2,500 vertex) ve 64-byte hizalı OpenUSD 1.0 (.usda/.usdz) hattı hazır."
-                ),
-                Vec::new(),
-            ),
-            "caelus-traffic-agent" => {
-                let loc_path = self
-                    .workspace_root
-                    .join("data")
-                    .join("offline_cache")
-                    .join("digitraffic_locations.json");
-                let mtime = fs::metadata(&loc_path)
-                    .and_then(|m| m.modified())
-                    .ok()
-                    .map_or_else(
-                        || Utc::now().to_rfc3339(),
-                        |st| chrono::DateTime::<Utc>::from(st).to_rfc3339(),
-                    );
-                (
-                    format!(
-                        "Digitraffic Marine AIS + Türk Boğazları koridor izleme etkin (son gerçek telemetri zaman damgası: {mtime})."
-                    ),
-                    Vec::new(),
-                )
-            }
-            "caelus-port-docs-agent" => (
-                format!(
-                    "UN/LOCODE rıhtım matrisi, acente puan kartı, BIMCO SOF ve M38/M45 gelen kutusu evrak denetimi IMO {imo_number} için doğrulandı."
-                ),
-                Vec::new(),
-            ),
-            "caelus-finance-class-agent" => {
-                let cits = collect_live_maritime_research_citations(
-                    &self.workspace_root,
-                    "finance eurlex",
-                    None,
-                    airgap_strict,
-                );
-                (
-                    format!(
-                        "EU ETS 2026 (%100 kapsam), FuelEU Maritime (EU 2023/1805), ECB döviz akışı ve 5 IACS klas sörvey takvimi IMO {imo_number} için hesaplandı (yaptırım kaydı: ofac={}, eu={}).",
-                        sanction_info.ofac_hit, sanction_info.eu_hit
-                    ),
-                    cits,
-                )
-            }
-            "caelus-vault-voice-agent" => (
-                "4-dil (TR/EN/EL/FR) yerel DSP/Whisper ses motoru, NIST FIPS 203 ML-KEM-768 + X25519 + libcrux-ed25519 Yerel Kasa ve Automerge CRDT mühürlemesi aktif.".to_string(),
-                Vec::new(),
-            ),
-            _ => ("CAELUS Çekirdek adımı tamamlandı.".to_string(), Vec::new()),
-        }
+        build_agent_domain_evidence_at_root(
+            &self.workspace_root,
+            agent_id,
+            prompt,
+            imo_number,
+            sanction_info,
+            verdict_label,
+            kernel_approved,
+            spark_sha,
+            lean_sha,
+            airgap_strict,
+        )
     }
 }
 
