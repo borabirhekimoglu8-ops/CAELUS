@@ -20,9 +20,9 @@ const ONLY = arg('--only', '')
   .map((s) => Number(s.trim()))
   .filter((n) => n > 0);
 const AS_JSON = args.includes('--json');
-// The live chat allows about 6 questions per minute per IP (functions/api/_paid_guard.ts),
+// The live chat allows 10 questions per minute per IP (functions/api/_ai_guard.ts),
 // so the check waits between questions and retries once after a 429.
-const DELAY_MS = Math.max(0, Number(arg('--delay-ms', '11000')) || 0);
+const DELAY_MS = Math.max(0, Number(arg('--delay-ms', '7000')) || 0);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** @type {Array<{q: string, history?: Array<{role: string, text: string}>, tools?: string[], grounded?: boolean, match?: RegExp, notMatch?: RegExp, minSources?: number, uiAction?: string}>} */

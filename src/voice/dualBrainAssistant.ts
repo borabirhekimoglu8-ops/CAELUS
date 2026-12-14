@@ -1415,16 +1415,29 @@ export async function executeDualBrainCommand(params: {
             };
           }
         } else if (resp.status === 429) {
-          // The chat endpoint's per-person limit (functions/api/_ai_guard.ts): say so plainly instead of a canned answer.
-          const busyText = pickLocaleText(
-            {
-              tr: 'Kısa sürede çok soru geldi. Bir dakika sonra yeniden sorabilirsin.',
-              en: 'Too many questions in a short time. You can ask again in a minute.',
-              el: 'Πάρα πολλές ερωτήσεις σε σύντομο χρόνο. Δοκιμάστε ξανά σε ένα λεπτό.',
-              fr: 'Trop de questions en peu de temps. Vous pourrez redemander dans une minute.',
-            },
-            language
-          );
+          // The chat endpoint's per-person limit (functions/api/_ai_guard.ts) or the site's daily budget
+          // (functions/api/_paid_guard.ts): say so plainly instead of a canned answer.
+          const refusal = (await resp.json().catch(() => null)) as { error?: string } | null;
+          const busyText =
+            refusal?.error === 'DAILY_BUDGET_REACHED'
+              ? pickLocaleText(
+                  {
+                    tr: 'CAELUS Core bugünkü soru hakkını doldurdu. Yarın yeniden sorabilirsin.',
+                    en: 'CAELUS Core has used up today’s questions. You can ask again tomorrow.',
+                    el: 'Το CAELUS Core εξάντλησε τις σημερινές ερωτήσεις. Δοκιμάστε ξανά αύριο.',
+                    fr: 'CAELUS Core a épuisé les questions du jour. Vous pourrez redemander demain.',
+                  },
+                  language
+                )
+              : pickLocaleText(
+                  {
+                    tr: 'Kısa sürede çok soru geldi. Bir dakika sonra yeniden sorabilirsin.',
+                    en: 'Too many questions in a short time. You can ask again in a minute.',
+                    el: 'Πάρα πολλές ερωτήσεις σε σύντομο χρόνο. Δοκιμάστε ξανά σε ένα λεπτό.',
+                    fr: 'Trop de questions en peu de temps. Vous pourrez redemander dans une minute.',
+                  },
+                  language
+                );
           return {
             language,
             answerText: busyText,

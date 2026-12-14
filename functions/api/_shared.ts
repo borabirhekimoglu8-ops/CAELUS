@@ -51,11 +51,10 @@ export interface PagesEnv {
   OPENVERSE_CLIENT_ID?: string;
   OPENVERSE_CLIENT_SECRET?: string;
   /** Per-IP limits for the endpoints that spend paid quota (see functions/api/_paid_guard.ts). */
-  RL_CHAT?: RateLimiterLike;
-  RL_TRANSLATE?: RateLimiterLike;
   RL_FLEET?: RateLimiterLike;
   RL_VISION?: RateLimiterLike;
   RL_IMAGE3D?: RateLimiterLike;
+  RL_SHIP3D?: RateLimiterLike;
 }
 
 export interface PagesContext<P extends Record<string, string> = Record<string, string>> {

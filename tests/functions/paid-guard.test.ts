@@ -96,7 +96,7 @@ describe('paid call guard', () => {
 
   it('answers 403 for a cross-site request before touching the limiter', async () => {
     const rl = limiter(true);
-    const res = await guardPaidEndpoint(ctx(req('/api/x', { Origin: 'https://evil.example' }), { RL_CHAT: rl }), 'chat');
+    const res = await guardPaidEndpoint(ctx(req('/api/x', { Origin: 'https://evil.example' }), { RL_FLEET: rl }), 'fleet');
     expect(res?.status).toBe(403);
     expect(rl.keys).toEqual([]);
   });
@@ -112,6 +112,21 @@ describe('paid call guard', () => {
     const res = await guardPaidEndpoint(ctx(req('/api/v1/fleet/photo-view'), { RL_VISION: rl, RL_FLEET: limiter(true) }), 'vision');
     expect(res?.status).toBe(429);
     expect(rl.keys).toEqual(['vision:unknown']);
+  });
+
+  it('starting a ship 3D job has its own per-IP limit', async () => {
+    const rl = limiter(false);
+    const res = await guardPaidEndpoint(ctx(req('/api/v1/fleet/ship3d'), { RL_SHIP3D: rl, RL_IMAGE3D: limiter(true) }), 'ship3d');
+    expect(res?.status).toBe(429);
+    expect(rl.keys).toEqual(['ship3d:unknown']);
+  });
+
+  it('leaves the per-IP limit of chat and translation to the AI guard', async () => {
+    const rl = limiter(false);
+    // AI_RATE_LIMITER belongs to functions/api/_ai_guard.ts; this guard only counts the daily budget there.
+    expect(await checkPaidCall(ctx(req('/api/x'), { AI_RATE_LIMITER: rl }), 'chat')).toEqual({ ok: true });
+    expect(await checkPaidCall(ctx(req('/api/x'), { AI_RATE_LIMITER: rl }), 'translate')).toEqual({ ok: true });
+    expect(rl.keys).toEqual([]);
   });
 
   it('answers 429 with Retry-After when the per-IP limit is hit', async () => {
@@ -152,13 +167,20 @@ describe('paid call guard', () => {
   });
 });
 
+function fullTranslateBudget() {
+  const db = fakeDb();
+  db.rows.set(`${new Date().toISOString().slice(0, 10)}|translate`, DAILY_CAPS.translate);
+  return db;
+}
+
 describe('endpoints use the guard', () => {
-  it('chat refuses before calling the model when the visitor is over the limit', async () => {
+  it('chat refuses before calling the model once the daily budget is used', async () => {
     const run = vi.fn();
-    const res = await chatPost(
-      ctx(req('/api/v1/core/chat', {}, { query: 'SOLAS nedir?' }), { AI: { run }, RL_CHAT: limiter(false) })
-    );
+    const db = fakeDb();
+    db.rows.set(`${new Date().toISOString().slice(0, 10)}|chat`, DAILY_CAPS.chat);
+    const res = await chatPost(ctx(req('/api/v1/core/chat', {}, { query: 'SOLAS nedir?' }), { AI: { run }, DB: db }));
     expect(res.status).toBe(429);
+    expect(await res.json()).toMatchObject({ error: 'DAILY_BUDGET_REACHED' });
     expect(run).not.toHaveBeenCalled();
   });
 
@@ -167,7 +189,7 @@ describe('endpoints use the guard', () => {
     const res = await translatePost(
       ctx(
         req('/api/slm-translate', {}, { mode: 'correspondence', rawText: 'Subject: Berth\nDear Sir, please send the manifest by 2026-12-20.' }),
-        { AI: { run }, RL_TRANSLATE: limiter(false) }
+        { AI: { run }, DB: fullTranslateBudget() }
       )
     );
     expect(res.status).toBe(200);
@@ -175,12 +197,12 @@ describe('endpoints use the guard', () => {
     expect(await res.json()).toMatchObject({ engine: 'cloudflare_edge' });
   });
 
-  it('translation still uses the model when the visitor is within the limit', async () => {
+  it('translation still uses the model while the budget lasts', async () => {
     const run = vi.fn().mockResolvedValue({ response: 'Rıhtım için manifest 20 Aralık 2026’ya kadar gönderilmeli.' });
     const res = await translatePost(
       ctx(
         req('/api/slm-translate', {}, { mode: 'correspondence', rawText: 'Subject: Berth\nDear Sir, please send the manifest by 2026-12-20.' }),
-        { AI: { run }, RL_TRANSLATE: limiter(true) }
+        { AI: { run }, DB: fakeDb() }
       )
     );
     expect(run).toHaveBeenCalledTimes(1);

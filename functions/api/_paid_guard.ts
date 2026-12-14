@@ -7,7 +7,9 @@ import { jsonResponse, type D1DatabaseLike, type PagesContext, type RateLimiterL
 //   1. Same-origin: a browser request sent from another website is refused. Requests with no
 //      Origin / Sec-Fetch-Site header (CLI tools, scripts, tests) pass this check.
 //   2. Per-IP burst limit: Cloudflare Workers Rate Limiting binding, one per endpoint group,
-//      keyed by the caller's IP (CF-Connecting-IP). Limits live in wrangler.jsonc.
+//      keyed by the caller's IP (CF-Connecting-IP). Limits live in wrangler.jsonc. Chat and
+//      translation have no binding here: their per-IP limit and origin allowlist already run in
+//      functions/api/_ai_guard.ts (AI_RATE_LIMITER), so this guard only adds the daily budget.
 //   3. Daily budget for the whole site: one D1 row per endpoint group per UTC day. Once the cap
 //      is reached the endpoint answers 429 until midnight UTC, so a flood of requests from many
 //      IPs can cost at most one day's cap.
@@ -15,7 +17,7 @@ import { jsonResponse, type D1DatabaseLike, type PagesContext, type RateLimiterL
 // When a binding is missing (local dev, Vitest, the E2E preview server) its check is skipped.
 // ---------------------------------------------------------------------------
 
-export type PaidKind = 'chat' | 'translate' | 'fleet' | 'vision' | 'image3d';
+export type PaidKind = 'chat' | 'translate' | 'fleet' | 'vision' | 'image3d' | 'ship3d';
 
 /** Site-wide calls allowed per UTC day for each group. */
 export const DAILY_CAPS: Record<PaidKind, number> = {
@@ -24,18 +26,20 @@ export const DAILY_CAPS: Record<PaidKind, number> = {
   fleet: 1500,
   vision: 300,
   image3d: 60,
+  // The GPU service itself stops at 40 jobs a day; counting here keeps one visitor from using them all.
+  ship3d: 40,
 };
 
 /**
- * Per-IP limits are set in the `ratelimits` blocks of wrangler.jsonc and
- * deploy/cloudflare/wrangler.app.jsonc (per minute): chat 6, translate 12, fleet 20, vision 6, image3d 3.
+ * Per-IP limits are set in the `ratelimits` list of wrangler.jsonc and
+ * deploy/cloudflare/wrangler.app.jsonc (per minute): fleet 20, vision 6, image3d 3, ship3d 2.
+ * Chat and translate use AI_RATE_LIMITER through functions/api/_ai_guard.ts instead.
  */
-const LIMITER_BINDING: Record<PaidKind, keyof NonNullable<PagesContext['env']>> = {
-  chat: 'RL_CHAT',
-  translate: 'RL_TRANSLATE',
+const LIMITER_BINDING: Partial<Record<PaidKind, 'RL_FLEET' | 'RL_VISION' | 'RL_IMAGE3D' | 'RL_SHIP3D'>> = {
   fleet: 'RL_FLEET',
   vision: 'RL_VISION',
   image3d: 'RL_IMAGE3D',
+  ship3d: 'RL_SHIP3D',
 };
 
 export type GuardVerdict =
@@ -102,7 +106,8 @@ export async function checkPaidCall(context: PagesContext, kind: PaidKind, now =
     return { ok: false, status: 403, error: 'CROSS_ORIGIN_REJECTED' };
   }
 
-  const limiter = env?.[LIMITER_BINDING[kind]] as RateLimiterLike | undefined;
+  const binding = LIMITER_BINDING[kind];
+  const limiter = binding ? (env?.[binding] as RateLimiterLike | undefined) : undefined;
   if (limiter && typeof limiter.limit === 'function') {
     try {
       const { success } = await limiter.limit({ key: `${kind}:${clientIp(request)}` });

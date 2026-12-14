@@ -425,7 +425,12 @@ async function routeApiRequest(
   }
 
   if (pathname === '/api/v1/fleet/ship3d') {
-    if (method === 'POST') return v1Ship3d.onRequestPost(ctx);
+    if (method === 'POST') {
+      // Starting a job uses the GPU service; polling an existing job (GET) stays open.
+      const blocked = await guardPaidEndpoint(ctx, 'ship3d');
+      if (blocked) return blocked;
+      return v1Ship3d.onRequestPost(ctx);
+    }
     if (method === 'GET') return v1Ship3d.onRequestGet(ctx);
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
