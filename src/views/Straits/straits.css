@@ -29,8 +29,8 @@
 
 .st-banner { padding: 10px 14px; border: 1px solid #7a5a12; background: rgba(251, 191, 36, 0.08); color: #fcd34d; font-size: 13.5px; line-height: 1.5; }
 
-.st-main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 14px; align-items: stretch; }
-.st-map-wrap { position: relative; min-height: 600px; border: 1px solid #222; background: #071624; }
+.st-main { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 14px; align-items: stretch; height: clamp(560px, 74vh, 780px); }
+.st-map-wrap { position: relative; min-height: 0; border: 1px solid #222; background: #071624; }
 .st-map { position: absolute; inset: 0; }
 .st-legend { position: absolute; right: 10px; top: 10px; margin: 0; padding: 8px 10px; list-style: none; background: rgba(0, 0, 0, 0.78); border: 1px solid #3e4656; display: flex; flex-direction: column; gap: 4px; font-size: 12px; z-index: 2; }
 .st-legend li { display: flex; align-items: center; gap: 8px; }
@@ -44,7 +44,7 @@
 .st-popup div { display: flex; justify-content: space-between; gap: 14px; }
 .st-popup span { color: #9ba3b0; }
 
-.st-panel { display: flex; flex-direction: column; gap: 16px; padding: 14px; background: #0a0d12; border: 1px solid #222; overflow-y: auto; max-height: 700px; }
+.st-panel { display: flex; flex-direction: column; gap: 16px; padding: 14px; background: #0a0d12; border: 1px solid #222; overflow-y: auto; min-height: 0; overscroll-behavior: contain; }
 .st-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .st-kpi { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid #222; background: #000; }
 .st-kpi b { font-size: 36px; line-height: 1; color: #fff; font-variant-numeric: tabular-nums; }
@@ -99,10 +99,28 @@
 .st-root button:focus-visible, .st-root input:focus-visible, .st-root summary:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
 
 @media (max-width: 1100px) {
-  .st-main { grid-template-columns: 1fr; }
-  .st-map-wrap { min-height: 460px; }
+  .st-main { grid-template-columns: 1fr; height: auto; }
+  .st-map-wrap { min-height: 460px; height: 460px; }
   .st-panel { max-height: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .st-live i, .st-spin { animation: none; }
 }
+
+/* Harita görünüm düğmeleri */
+.st-viewbar { position: absolute; left: 10px; bottom: 34px; z-index: 2; display: flex; border: 1px solid #3e4656; background: rgba(0, 0, 0, 0.78); }
+.st-viewbar button { padding: 7px 12px; background: transparent; color: #e8edf3; border: 0; border-right: 1px solid #3e4656; font-size: 12px; font-weight: 600; cursor: pointer; }
+.st-viewbar button:last-child { border-right: 0; }
+.st-viewbar button:hover { background: #151b23; color: #fff; }
+
+/* Açılır panel bölümleri */
+.st-fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; }
+.st-fold > summary::-webkit-details-marker { display: none; }
+.st-fold > summary h3 { margin: 0 0 8px; }
+.st-fold > summary::after { content: '+'; color: #9ba3b0; font-size: 16px; line-height: 1; margin-bottom: 8px; }
+.st-fold[open] > summary::after { content: '\2212'; }
+
+/* Oturum eğilimi */
+.st-trend { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.st-trend svg { width: 100%; height: 64px; background: #000; border: 1px solid #222; }
+.st-trend figcaption { display: flex; flex-direction: column; gap: 2px; font-size: 12px; }

@@ -20,6 +20,7 @@ import { TelemetryNumber } from './motion/TelemetryNumber';
 import { homeLiveCopy, useHomeLive } from './home/homeLive';
 import { formatAgeSeconds, straitDisplayName } from '../services/marketIntel';
 import { haversineNm } from '../domain/math/geo';
+import { homeStatCopy } from './home/homeStats';
 import {
   useI18n,
   localizePortRegionLabel,
@@ -483,6 +484,15 @@ const MODULE_DOMAIN: Record<ModuleId, PrimaryDomainId> = {
   notebook: 'local_vault',
 };
 
+/** Çalışma alanı sekmesinin hangi alana ait olduğu; fonksiyon çubuğu bu alanın M-modüllerini listeler. */
+const TAB_DOMAIN: Partial<Record<HomeHubTab, PrimaryDomainId>> = {
+  fleet_studio: 'fleet',
+  agencies: 'ports_authorities',
+  manifests: 'manifests_commercial',
+  executive: 'executive_finance',
+  gbrain: 'local_vault',
+};
+
 export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
   originPort,
   destinationPort,
@@ -796,6 +806,27 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
   ];
 
   const straitsPayload = live.straits?.data ?? null;
+  const statCopy = homeStatCopy(locale);
+  // Only values that come from a real source are shown; a row without a live source shows no counter.
+  const domainStat = (id: PrimaryDomainId): string | null => {
+    if (id === 'worldmonitor') {
+      const covered = straitsPayload?.straits.filter((st) => st.coverage === 'strait') ?? [];
+      if (covered.length === 0) return null;
+      return statCopy.straits(
+        covered.reduce((a, st) => a + st.in_transit, 0),
+        covered.reduce((a, st) => a + st.queue_total, 0)
+      );
+    }
+    if (id === 'market_watch') {
+      const counts = live.gazette?.data?.counts;
+      if (!counts) return null;
+      return statCopy.market(Object.values(counts).reduce((a, n) => a + n, 0));
+    }
+    if (id === 'globe' && originPort && destinationPort && canLaunch) {
+      return statCopy.route(Math.round(haversineNm(originPort.lat, originPort.lon, destinationPort.lat, destinationPort.lon)));
+    }
+    return null;
+  };
   const straitsCard = (() => {
     if (!straitsPayload) return { tag: liveCopy.straitsKickerWait, sub: liveCopy.straitsWaiting };
     const rows = straitsPayload.straits.map((st) =>
@@ -1788,6 +1819,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                 BAND 2: PURE #000000 REAL MARITIME OPERATIONS & STRAITS PHOTOGRAPHY
                 ================================================================ */}
             <section
+              className="caelus-v6-offscreen"
               data-testid="v6-photo-operations-band"
               style={{
                 width: '100%',
@@ -1934,6 +1966,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                 (#0B1220 ink · #DCDCDC 1px hairlines · #00205B NATO Navy)
                 ================================================================ */}
             <section
+              className="caelus-v6-offscreen"
               data-testid="v6-white-corporate-band"
               style={{
                 width: '100%',
@@ -2049,7 +2082,14 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                           }}
                         >
                           <Icon size={17} />
-                          <span style={{ fontSize: '14.5px', fontWeight: 700, lineHeight: 1.3 }}>{dom.label}</span>
+                          <span style={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0 }}>
+                            <span style={{ fontSize: '14.5px', fontWeight: 700, lineHeight: 1.3 }}>{dom.label}</span>
+                            {domainStat(dom.id) ? (
+                              <span data-testid={`v6-domain-stat-${dom.id}`} className="caelus-telemetry-num" style={{ fontSize: '11px', fontWeight: 600, color: '#00205B' }}>
+                                {domainStat(dom.id)}
+                              </span>
+                            ) : null}
+                          </span>
                         </button>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 0 }}>
                           {mods.length === 0 ? (
@@ -2345,7 +2385,31 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
               minHeight: 0,
             }}
           >
-            {tabContentRenderer ? tabContentRenderer(activeTab) : null}
+            {(() => {
+              const barDomain = TAB_DOMAIN[activeTab];
+              const barMods = barDomain ? OPERATIONAL_MODULES_15.filter((m) => MODULE_DOMAIN[m.id] === barDomain) : [];
+              const content = tabContentRenderer ? tabContentRenderer(activeTab) : null;
+              if (barMods.length === 0) return content;
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', height: activeTab === 'fleet_studio' ? '100%' : undefined, minHeight: 0 }}>
+                  <nav className="caelus-v6-funcbar" data-testid="v6-domain-funcbar" aria-label={copy.domainsHeading}>
+                    {barMods.map((mod) => (
+                      <button
+                        key={mod.code}
+                        type="button"
+                        data-testid={`v6-funcbar-${mod.code}`}
+                        onClick={() => handleModuleJump(mod.id)}
+                        title={isTr ? mod.summaryTr : mod.summaryEn}
+                      >
+                        <span className="caelus-v6-funcbar-code">{mod.code}</span>
+                        <span>{isTr ? mod.titleTr : mod.titleEn}</span>
+                      </button>
+                    ))}
+                  </nav>
+                  <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>{content}</div>
+                </div>
+              );
+            })()}
           </div>
         )}
       </main>

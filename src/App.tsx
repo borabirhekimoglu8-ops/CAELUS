@@ -17,6 +17,7 @@ import { ProvenancePopover } from './components/ui/ProvenancePopover';
 import { CaelusErrorBoundary } from './components/ui/CaelusErrorBoundary';
 import { UniversalDropOverlay } from './components/UniversalDropOverlay';
 import { WatchlistNotificationCard } from './components/WatchlistNotificationCard';
+import { BulletinMiniPlayer } from './components/BulletinMiniPlayer';
 import { getPortByUnlocode, type MaritimePort } from './data/portsRegistry';
 import {
   fetchVerifiedVesselByImo,
@@ -1923,6 +1924,15 @@ const AppInner: React.FC = () => {
             )}
           </div>
         </div>
+
+        <BulletinMiniPlayer
+          locale={locale}
+          hidden={screen === 'home' && homeTab === 'market_watch'}
+          onOpen={() => {
+            setScreen('home');
+            setHomeTab('market_watch');
+          }}
+        />
 
         <WatchlistNotificationCard
           alerts={watchlistAlerts}
