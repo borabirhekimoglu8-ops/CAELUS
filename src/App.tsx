@@ -17,6 +17,7 @@ import { ProvenancePopover } from './components/ui/ProvenancePopover';
 import { CaelusErrorBoundary } from './components/ui/CaelusErrorBoundary';
 import { UniversalDropOverlay } from './components/UniversalDropOverlay';
 import { WatchlistNotificationCard } from './components/WatchlistNotificationCard';
+import { BulletinMiniPlayer } from './components/BulletinMiniPlayer';
 import { getPortByUnlocode, type MaritimePort } from './data/portsRegistry';
 import {
   fetchVerifiedVesselByImo,
@@ -50,7 +51,6 @@ import {
   type MaintenanceScenarioId,
 } from './commercial/salesAndClassMaintenance';
 import {
-  buildInitialEd25519DeckLogEntries,
   createEd25519DeckLogEntry,
   type Ed25519DeckLogEntry,
 } from './voice/OfflineVoiceDeckLogbook';
@@ -661,9 +661,8 @@ const AppInner: React.FC = () => {
   const [sources, setSources] = useState<KnowledgeSourceDocument[]>(INITIAL_KNOWLEDGE_SOURCES);
 
   // Çevrimdışı Sesli Seyir & Olay Defteri (Ed25519 İmzalı)
-  const [deckLogEntries, setDeckLogEntries] = useState<Ed25519DeckLogEntry[]>(() =>
-    buildInitialEd25519DeckLogEntries()
-  );
+  // Defter boş açılır; kodda yazılı örnek kayıt gösterilmez.
+  const [deckLogEntries, setDeckLogEntries] = useState<Ed25519DeckLogEntry[]>([]);
   const deckLogEntriesRef = useRef<Ed25519DeckLogEntry[]>(deckLogEntries);
   deckLogEntriesRef.current = deckLogEntries;
 
@@ -1925,6 +1924,15 @@ const AppInner: React.FC = () => {
             )}
           </div>
         </div>
+
+        <BulletinMiniPlayer
+          locale={locale}
+          hidden={screen === 'home' && homeTab === 'market_watch'}
+          onOpen={() => {
+            setScreen('home');
+            setHomeTab('market_watch');
+          }}
+        />
 
         <WatchlistNotificationCard
           alerts={watchlistAlerts}

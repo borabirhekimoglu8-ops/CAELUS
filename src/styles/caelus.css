@@ -794,3 +794,105 @@ body,
 .fleet-twin-source--photo-measured { color: #6EE7B7; border-color: #065F46; }
 .fleet-twin-source--naval-rule { color: #FCD34D; border-color: #78350F; }
 .fleet-twin-source--ai-generated { color: #C4B5FD; border-color: #4C1D95; }
+
+/* Ana sayfanın ekran dışındaki bölümleri ilk boyamayı yavaşlatmasın */
+.caelus-v6-offscreen {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 900px;
+}
+
+/* Alan sekmelerinin üstündeki fonksiyon çubuğu: M-modüllerine tek tıkla geçiş */
+.caelus-v6-funcbar {
+  display: flex;
+  gap: 0;
+  overflow-x: auto;
+  margin-bottom: 12px;
+  border: 1px solid #2a3038;
+  background: #0b0f14;
+  flex: 0 0 auto;
+}
+.caelus-v6-funcbar button {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex: 0 0 auto;
+  padding: 10px 16px;
+  background: transparent;
+  color: #d5dbe3;
+  border: 0;
+  border-right: 1px solid #2a3038;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.caelus-v6-funcbar button:last-child {
+  border-right: 0;
+}
+.caelus-v6-funcbar button:hover,
+.caelus-v6-funcbar button:focus-visible {
+  background: #151b23;
+  color: #ffffff;
+  outline: none;
+}
+.caelus-v6-funcbar-code {
+  font-family: var(--caelus-font-mono, ui-monospace, monospace);
+  font-size: 10.5px;
+  color: #e5ce9f;
+}
+
+/* Sesli bülten mini oynatıcısı: gazete dışındaki ekranlarda da çalmaya devam eder */
+.caelus-mini-player {
+  position: fixed;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  z-index: 60;
+  display: flex;
+  align-items: stretch;
+  width: min(560px, calc(100vw - 24px));
+  background: #0b0f14;
+  border: 1px solid #3e4656;
+  color: #e8edf3;
+}
+.caelus-mini-player button {
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-left: 1px solid #2a3038;
+  padding: 0 12px;
+  min-height: 40px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+}
+.caelus-mini-player button:hover,
+.caelus-mini-player button:focus-visible {
+  background: #151b23;
+  outline: none;
+}
+.caelus-mini-player .caelus-mini-text {
+  flex: 1;
+  min-width: 0;
+  border-left: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 12px;
+  text-align: left;
+}
+.caelus-mini-label {
+  font-family: var(--caelus-font-mono, monospace);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #e5ce9f;
+}
+.caelus-mini-now {
+  width: 100%;
+  font-size: 12.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

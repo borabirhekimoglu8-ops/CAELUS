@@ -238,3 +238,13 @@
   .mw-ticker-run, .mw-eq-on i, .mw-live i, .mw-spin { animation: none; }
   .mw-eq-on i { height: 50%; }
 }
+
+/* Görseli olmayan haber: arşiv fotoğrafı yerine tipografik kart */
+.mw-thumb-type { display: flex; flex-direction: column; justify-content: space-between; padding: 12px 14px; background: var(--mw-navy, #00205b); color: #fff; }
+.mw-thumb-type[data-section='mevzuat'] { background: #3a1d1d; }
+.mw-thumb-type[data-section='sosyal'] { background: #1f2937; }
+.mw-thumb-type[data-section='piyasa'] { background: #14301f; }
+.mw-type-section { font-family: var(--caelus-font-mono, monospace); font-size: 10.5px; letter-spacing: 0.14em; text-transform: uppercase; opacity: 0.8; }
+.mw-type-source { font-family: var(--mw-serif, Georgia, serif); font-size: clamp(18px, 2vw, 24px); line-height: 1.15; font-weight: 700; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.mw-listen { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; background: transparent; color: var(--mw-navy, #00205b); border: 1px solid currentColor; font-size: 12px; font-weight: 600; cursor: pointer; }
+.mw-listen:hover { background: var(--mw-navy, #00205b); color: #fff; }

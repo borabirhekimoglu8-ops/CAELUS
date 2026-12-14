@@ -73,6 +73,7 @@
                   "compTitle":  "Competitor Screenshot / PDF Tariff Parser",
                   "ed25519Badge":  "Ed25519 Signed",
                   "ed25519Verified":  "Ed25519 + Hash Chain Verified",
+                  "deckLogbookEmptyState":  "No entries yet. Type the first note above or dictate it with the microphone.",
                   "demoBannerTitle":  "3-Min Guided Presentation Tour",
                   "demoPause":  "Pause",
                   "demoResume":  "Resume",

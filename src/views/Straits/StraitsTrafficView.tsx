@@ -5,6 +5,8 @@ import { WorldMonitorTab } from '../../components/WorldMonitorTab';
 import {
   formatAgeSeconds,
   loadStraitWatch,
+  dateLocaleFor,
+  localizeStraitText,
   straitDisplayName,
   straitTreatyLabel,
   peekStraitWatch,
@@ -14,8 +16,10 @@ import {
   type StraitWatchSummary,
   type StraitWatchVessel,
 } from '../../services/marketIntel';
+import { keepIfSame, usePolling } from '../../services/usePolling';
+import { recordStraitTrend, type TrendPoint } from '../../services/straitTrend';
 import { StraitsMap } from './StraitsMap';
-import { ROLE_COLORS, STRAITS_COPY } from './straitsCopy';
+import { ROLE_COLORS, straitsCopyFor, type StraitsCopy } from './straitsCopy';
 import './straits.css';
 
 const REFRESH_MS = 30_000;
@@ -32,16 +36,45 @@ function formatClock(iso: string | null, locale: string): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleTimeString(locale === 'tr' ? 'tr-TR' : 'en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  return d.toLocaleTimeString(dateLocaleFor(locale), { hour: '2-digit', minute: '2-digit', second: '2-digit' });
 }
 
 function num(v: number | null, digits = 1): string {
   return v === null ? '—' : v.toFixed(digits);
 }
 
+const TrendChart: React.FC<{ points: TrendPoint[]; c: StraitsCopy }> = ({ points, c }) => {
+  if (points.length < 2) return <p className="st-muted st-hint">{c.trendBuilding}</p>;
+  const w = 320;
+  const h = 64;
+  const pad = 4;
+  const t0 = points[0].t;
+  const t1 = points[points.length - 1].t;
+  const maxQ = Math.max(1, ...points.map((p) => p.queue));
+  const maxT = Math.max(1, ...points.map((p) => p.transit));
+  const x = (t: number) => pad + ((t - t0) / Math.max(1, t1 - t0)) * (w - 2 * pad);
+  const y = (v: number, max: number) => h - pad - (v / max) * (h - 2 * pad);
+  const path = (key: 'queue' | 'transit', max: number) =>
+    points.map((p, i) => `${i ? 'L' : 'M'}${x(p.t).toFixed(1)} ${y(p[key], max).toFixed(1)}`).join(' ');
+  return (
+    <figure className="st-trend" data-testid="straits-trend">
+      <svg viewBox={`0 0 ${w} ${h}`} role="img" aria-label={c.trendTitle} preserveAspectRatio="none">
+        <path d={path('queue', maxQ)} fill="none" stroke="#f87171" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
+        <path d={path('transit', maxT)} fill="none" stroke="#60a5fa" strokeWidth="1.6" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <figcaption>
+        <span style={{ color: '#f87171' }}>{`${c.trendQueue} · ${points[points.length - 1].queue} (max ${maxQ})`}</span>
+        <span style={{ color: '#60a5fa' }}>{`${c.trendTransit} · ${points[points.length - 1].transit} (max ${maxT})`}</span>
+        <span className="st-muted">{c.trendCaption(points.length, Math.max(1, Math.round((t1 - t0) / 60000)))}</span>
+      </figcaption>
+    </figure>
+  );
+};
+
 export const StraitsTrafficView: React.FC = () => {
   const { locale } = useI18n();
-  const c = STRAITS_COPY[locale === 'tr' ? 'tr' : 'en'];
+  const c = straitsCopyFor(locale);
+  const loc = useCallback((text: string) => localizeStraitText(text, locale), [locale]);
 
   const [res, setRes] = useState<LoadResult<StraitWatchPayload> | null>(() => peekStraitWatch());
   const [busy, setBusy] = useState(true);
@@ -49,20 +82,23 @@ export const StraitsTrafficView: React.FC = () => {
   const [selected, setSelected] = useState<string | null>(null);
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [query, setQuery] = useState('');
+  const [viewRequest, setViewRequest] = useState<{ kind: 'all' | 'anchorage' | 'strait'; n: number } | null>(null);
+  const [trend, setTrend] = useState<Record<string, TrendPoint[]>>({});
 
   const refresh = useCallback(async () => {
     setBusy(true);
-    setRes(await loadStraitWatch());
+    const next = await loadStraitWatch();
+    setRes((prev) => keepIfSame(prev, next));
     setBusy(false);
   }, []);
 
-  useEffect(() => {
-    void refresh();
-    const t = window.setInterval(() => void refresh(), REFRESH_MS);
-    return () => window.clearInterval(t);
-  }, [refresh]);
+  usePolling(refresh, REFRESH_MS);
 
   const payload = res?.data ?? null;
+
+  useEffect(() => {
+    if (payload) setTrend(recordStraitTrend(payload));
+  }, [payload]);
   const strait: StraitWatchSummary | null = payload?.straits.find((s) => s.id === straitId) ?? payload?.straits[0] ?? null;
 
   const rows = useMemo(() => {
@@ -80,8 +116,8 @@ export const StraitsTrafficView: React.FC = () => {
 
   const roleLabel = (v: StraitWatchVessel): string => {
     if (!strait) return c.roles[v.role];
-    if (v.role === 'transit_forward') return strait.forward_label;
-    if (v.role === 'transit_backward') return strait.backward_label;
+    if (v.role === 'transit_forward') return loc(strait.forward_label);
+    if (v.role === 'transit_backward') return loc(strait.backward_label);
     return c.roles[v.role];
   };
 
@@ -173,10 +209,22 @@ export const StraitsTrafficView: React.FC = () => {
 
       <div className="st-main">
         <div className="st-map-wrap">
-          <StraitsMap payload={payload} strait={strait} selectedMmsi={selected} onSelectVessel={setSelected} c={c} />
+          <StraitsMap payload={payload} strait={strait} selectedMmsi={selected} viewRequest={viewRequest} labelOf={loc} onSelectVessel={setSelected} c={c} />
+          <div className="st-viewbar" role="group" aria-label={c.mapViewLabel}>
+            {(['strait', 'all', 'anchorage'] as const).map((kind) => (
+              <button
+                key={kind}
+                type="button"
+                data-testid={`straits-view-${kind}`}
+                onClick={() => setViewRequest((r) => ({ kind, n: (r?.n ?? 0) + 1 }))}
+              >
+                {kind === 'all' ? c.viewAll : kind === 'anchorage' ? c.viewAnchorage : c.viewStrait}
+              </button>
+            ))}
+          </div>
           <ul className="st-legend" aria-label={c.mapLegend}>
-            <li><i style={{ background: ROLE_COLORS.transit_forward }} />{strait.forward_label}</li>
-            <li><i style={{ background: ROLE_COLORS.transit_backward }} />{strait.backward_label}</li>
+            <li><i style={{ background: ROLE_COLORS.transit_forward }} />{loc(strait.forward_label)}</li>
+            <li><i style={{ background: ROLE_COLORS.transit_backward }} />{loc(strait.backward_label)}</li>
             <li><i style={{ background: ROLE_COLORS.anchored_queue }} />{c.roles.anchored_queue}</li>
             <li><i style={{ background: ROLE_COLORS.moored_or_other }} />{c.roles.moored_or_other}</li>
           </ul>
@@ -192,13 +240,13 @@ export const StraitsTrafficView: React.FC = () => {
                 <i style={{ width: `${split}%`, background: ROLE_COLORS.transit_forward }} />
                 <i style={{ width: `${100 - split}%`, background: ROLE_COLORS.transit_backward }} />
               </div>
-              <span className="st-kpi-foot">{`${fwd} ${strait.forward_label} · ${bwd} ${strait.backward_label}`}</span>
+              <span className="st-kpi-foot">{`${fwd} ${loc(strait.forward_label)} · ${bwd} ${loc(strait.backward_label)}`}</span>
             </div>
             <div className="st-kpi" data-testid="straits-kpi-queue">
               <span className="st-kpi-label">{c.atAnchor}</span>
               <b className={strait.queue_total >= 40 ? 'st-warn' : ''}>{strait.queue_total}</b>
               <span className="st-kpi-foot">
-                {strait.anchorages.map((a) => `${a.waiting} · ${a.label.split(' (')[0]}`).join('  |  ')}
+                {strait.anchorages.map((a) => `${a.waiting} · ${loc(a.label.split(' (')[0])}`).join('  |  ')}
               </span>
             </div>
           </div>
@@ -206,11 +254,16 @@ export const StraitsTrafficView: React.FC = () => {
           <div className={`st-status st-status-${strait.risk_level}`} data-testid="straits-risk">
             <span className="st-kpi-label">{c.risk}</span>
             <strong>{c.riskLabels[strait.risk_level]}</strong>
-            <span>{strait.risk_reasons.length > 0 ? strait.risk_reasons.join(' · ') : c.riskClear}</span>
+            <span>{strait.risk_reasons.length > 0 ? strait.risk_reasons.map(loc).join(' · ') : c.riskClear}</span>
           </div>
 
           <section>
-            <h3 className="st-h3">{c.weather}</h3>
+            <h3 className="st-h3">{c.trendTitle}</h3>
+            <TrendChart points={trend[strait.id] ?? []} c={c} />
+          </section>
+
+          <details className="st-fold" open>
+            <summary><h3 className="st-h3">{c.weather}</h3></summary>
             <dl className="st-dl">
               <div><dt>{c.wind}</dt><dd>{`${num(w.wind_kn)} ${c.units.kn}${w.wind_dir_deg !== null ? ` · ${Math.round(w.wind_dir_deg)}°` : ''}`}</dd></div>
               <div><dt>{c.waves}</dt><dd>{`${num(w.wave_height_m, 2)} ${c.units.m}`}</dd></div>
@@ -218,10 +271,10 @@ export const StraitsTrafficView: React.FC = () => {
               <div><dt>{c.current}</dt><dd>{`${num(w.current_kn, 2)} ${c.units.kn}`}</dd></div>
               <div><dt>{c.seaTemp}</dt><dd>{`${num(w.sea_temp_c)} °C`}</dd></div>
             </dl>
-          </section>
+          </details>
 
-          <section>
-            <h3 className="st-h3">{c.declaredBound}</h3>
+          <details className="st-fold" open>
+            <summary><h3 className="st-h3">{c.declaredBound}</h3></summary>
             <p className="st-muted st-hint">{c.declaredHint}</p>
             {strait.declared_bound.length === 0 ? (
               <p className="st-muted">{c.noneDeclared}</p>
@@ -238,10 +291,10 @@ export const StraitsTrafficView: React.FC = () => {
               </ul>
             )}
             {strait.declared_bound_total > 7 ? <p className="st-muted">{`+${strait.declared_bound_total - 7}`}</p> : null}
-          </section>
+          </details>
 
-          <section>
-            <h3 className="st-h3">{c.rules}</h3>
+          <details className="st-fold">
+            <summary><h3 className="st-h3">{c.rules}</h3></summary>
             <dl className="st-dl">
               <div><dt>{c.pilotage}</dt><dd>{strait.pilotage_mandatory ? c.pilotageYes : c.pilotageNo}</dd></div>
               <div><dt>{c.width}</dt><dd>{`${strait.min_width_nm} ${c.units.nm}`}</dd></div>
@@ -252,7 +305,7 @@ export const StraitsTrafficView: React.FC = () => {
               <div><dt>{c.treaty}</dt><dd>{straitTreatyLabel(strait, locale)}</dd></div>
               <div><dt>{c.dataAge}</dt><dd>{formatAgeSeconds(strait.newest_report_age_s, ageUnits)}</dd></div>
             </dl>
-          </section>
+          </details>
         </aside>
       </div>
 
