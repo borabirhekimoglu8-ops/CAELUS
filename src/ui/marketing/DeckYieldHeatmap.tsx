@@ -197,12 +197,12 @@ export const DeckYieldHeatmap: React.FC<{
             <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
               {t('ui.deckYieldTitle')}
             </h3>
-            <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
+            <div style={{ fontSize: '12px', color: '#94A3B8' }}>
               {t('ui.deckYieldSubtitle')}
             </div>
           </div>
         </div>
-        <div style={{ textAlign: 'right', fontSize: '11.5px' }}>
+        <div style={{ textAlign: 'right', fontSize: '12px' }}>
           <div data-testid="deck-upsell-total" style={{ color: '#34D399', fontWeight: 700 }}>
             {t('ui.upsellRevPrefix')}{summary.upsellRevenuePerSailingEur.toLocaleString(intlLocale)} {t('ui.eurPerSailing')}
           </div>
@@ -228,7 +228,7 @@ export const DeckYieldHeatmap: React.FC<{
                 padding: '10px',
               }}
             >
-              <div style={{ fontSize: '10px', color: '#94A3B8' }}>{z.deckNameTr}</div>
+              <div style={{ fontSize: '12px', color: '#94A3B8' }}>{z.deckNameTr}</div>
               <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#F1F5F9', marginTop: '2px' }}>
                 {z.zoneNameTr}
               </div>
@@ -240,7 +240,7 @@ export const DeckYieldHeatmap: React.FC<{
                   {occCount}/{z.capacityUnits} {z.unitLabel}
                 </span>
               </div>
-              <label style={{ display: 'block', marginTop: '8px', fontSize: '10.5px', color: '#94A3B8' }}>
+              <label style={{ display: 'block', marginTop: '8px', fontSize: '12px', color: '#94A3B8' }}>
                 {t('ui.upsellLabel')} <strong style={{ color: '#F1F5F9' }}>+{z.upsellFeeEur} €</strong> (+{upsellRev.toLocaleString(intlLocale)} €)
                 <input
                   type="range"

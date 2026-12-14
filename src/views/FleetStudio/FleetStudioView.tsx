@@ -1034,7 +1034,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
               data-testid="fleet-left-tier-badge"
               className="caelus-telemetry-num"
               style={{
-                fontSize: '10px',
+                fontSize: '12px',
                 fontWeight: 700,
                 padding: '3px 7px',
                 borderRadius: '4px',
@@ -1094,7 +1094,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                       alignItems: 'center',
                       gap: '6px',
                       padding: '4px 9px',
-                      fontSize: '11px',
+                      fontSize: '12px',
                       borderLeft: `3px solid ${v.brandColorHex}`,
                     }}
                   >
@@ -1186,7 +1186,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                 disabled={forging || !imoIsValid}
                 onClick={() => void handleManualImoForge()}
                 className="caelus-btn-primary"
-                style={{ padding: '6px 12px', fontSize: '11px', fontWeight: 700, borderRadius: '0px', whiteSpace: 'nowrap' }}
+                style={{ padding: '6px 12px', fontSize: '12px', fontWeight: 700, borderRadius: '0px', whiteSpace: 'nowrap' }}
               >
                 {forging ? hCopy.searchingBtn : hCopy.forgeBtn}
               </button>
@@ -1198,13 +1198,13 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
               value={photoUrlFallback}
               onChange={(e) => setPhotoUrlFallback(e.target.value)}
               placeholder={hCopy.photoUrlPlaceholder}
-              style={{ fontSize: '11px', borderRadius: '0px' }}
+              style={{ fontSize: '12px', borderRadius: '0px' }}
             />
             {identityState === 'found' && officialIdentity && (
               <div
                 data-testid="fleet-imo-official-identity"
                 className="caelus-telemetry-num"
-                style={{ fontSize: '11px', color: '#D4D4D4', border: '1px solid #262626', padding: '6px 8px' }}
+                style={{ fontSize: '12px', color: '#D4D4D4', border: '1px solid #262626', padding: '6px 8px' }}
               >
                 <div style={{ color: '#34D399', fontWeight: 700 }}>
                   {hCopy.identityTitle} · {officialIdentity.sources.map((x) => x.id).join(' + ')}
@@ -1225,17 +1225,17 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
               </div>
             )}
             {identityState === 'none' && (
-              <div data-testid="fleet-imo-identity-none" style={{ fontSize: '11px', color: '#A3A3A3' }}>
+              <div data-testid="fleet-imo-identity-none" style={{ fontSize: '12px', color: '#A3A3A3' }}>
                 {hCopy.identityNone}
               </div>
             )}
             {photoSavedFor && photoSavedFor === imoSearchQuery && (
-              <div data-testid="fleet-photo-saved" style={{ fontSize: '11px', color: '#34D399' }}>
+              <div data-testid="fleet-photo-saved" style={{ fontSize: '12px', color: '#34D399' }}>
                 {hCopy.photoSaved}
               </div>
             )}
             {harvestError && (
-              <div data-testid="fleet-imo-harvest-error" style={{ fontSize: '11px', color: '#F87171' }}>
+              <div data-testid="fleet-imo-harvest-error" style={{ fontSize: '12px', color: '#F87171' }}>
                 {harvestError}
               </div>
             )}
@@ -1256,14 +1256,14 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                       padding: '5px 8px',
                       background: 'var(--caelus-canvas)',
                       border: `1px solid ${st.status === 'DONE' ? '#10B981' : '#333333'}`,
-                      fontSize: '10.5px',
+                      fontSize: '12px',
                     }}
                   >
                     <div style={{ display: 'flex', justifyContent: 'space-between', color: '#FFFFFF', fontWeight: 700 }}>
                       <span>{localizeImoStageLabel(st.stage_id, st.label_tr, locale)}</span>
                       <span style={{ color: st.status === 'DONE' ? '#34D399' : '#FBBF24' }}>{st.status}</span>
                     </div>
-                    <div style={{ fontSize: '9.5px', color: '#94A3B8' }}>
+                    <div style={{ fontSize: '12px', color: '#94A3B8' }}>
                       {`${localizeImoStageLabel(st.stage_id, st.detail, locale)}${st.sha256 ? ` · SHA-256:${st.sha256.slice(0, 12)}` : ''}`}
                     </div>
                   </div>
@@ -1279,7 +1279,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                   background: '#00205B',
                   border: '1px solid #38BDF8',
                   color: '#FFFFFF',
-                  fontSize: '10px',
+                  fontSize: '12px',
                   display: 'flex',
                   flexDirection: 'column',
                   gap: '2px',
@@ -1333,7 +1333,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: '4px',
-                        fontSize: '10px',
+                        fontSize: '12px',
                         fontWeight: 700,
                         color: imoIsValid ? '#34D399' : '#F87171',
                       }}
@@ -1539,7 +1539,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                 data-testid="studio-tab-photo-forge"
                 className={dropMode === 'photo' ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
                 onClick={() => setDropMode('photo')}
-                style={{ padding: '4px 10px', fontSize: '11px' }}
+                style={{ padding: '4px 10px', fontSize: '12px' }}
               >
                 {tf('studio-tab-photo-forge')}
               </button>
@@ -1548,7 +1548,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                 data-testid="studio-tab-custom-cad"
                 className={dropMode === 'cad' ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
                 onClick={() => setDropMode('cad')}
-                style={{ padding: '4px 10px', fontSize: '11px' }}
+                style={{ padding: '4px 10px', fontSize: '12px' }}
               >
                 {tf('studio-tab-custom-cad')}
               </button>
@@ -1642,7 +1642,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                     <div
                       data-testid="fleet-forge-status-line"
                       className="caelus-telemetry-num"
-                      style={{ fontSize: '10.5px', color: '#34D399', marginTop: '3px' }}
+                      style={{ fontSize: '12px', color: '#34D399', marginTop: '3px' }}
                     >
                       {forgeStatusMsg}
                     </div>
@@ -1772,7 +1772,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                   display: 'flex',
                   alignItems: 'center',
                   gap: '6px',
-                  fontSize: '11px',
+                  fontSize: '12px',
                   color: '#F87171',
                   background: 'rgba(239, 68, 68, 0.14)',
                   border: '1px solid rgba(248, 113, 113, 0.4)',
@@ -1820,7 +1820,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                 {stageCopy.generativeFallback.replace('{why}', stageCopy.fallbackReasons[generativeFallback] ?? generativeFallback)}
               </p>
             )}
-            <div data-testid="fleet-stage-model-status" className="caelus-telemetry-num" style={{ fontSize: '11px', color: '#D4D4D4', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <div data-testid="fleet-stage-model-status" className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#D4D4D4', display: 'flex', flexDirection: 'column', gap: '4px' }}>
               {forging ? (
                 <span>{`${forgeProgressPct}%`}</span>
               ) : forgedOutcome ? (
@@ -1912,7 +1912,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
               justifyContent: 'center',
               gap: '5px',
               padding: '8px 11px',
-              fontSize: '11.5px',
+              fontSize: '12px',
               flex: '1 1 0',
             }}
           >
@@ -1934,7 +1934,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
               justifyContent: 'center',
               gap: '5px',
               padding: '8px 12px',
-              fontSize: '11.5px',
+              fontSize: '12px',
               flex: '1.2 1 0',
             }}
           >

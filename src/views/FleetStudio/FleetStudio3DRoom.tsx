@@ -1314,7 +1314,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
                 value={selectedGpuEngine}
                 onChange={(e) => setSelectedGpuEngine(e.target.value as Photo3DEngineId)}
                 className="caelus-input"
-                style={{ padding: '4px 7px', fontSize: '11px', borderRadius: 0 }}
+                style={{ padding: '4px 7px', fontSize: '12px', borderRadius: 0 }}
               >
                 {PHOTO_TO_3D_ENGINES.map((eng) => (
                   <option key={eng.id} value={eng.id}>
@@ -1356,7 +1356,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
                 </button>
               </div>
               {bridgeStatusMsg && (
-                <div data-testid="studio-glb-bridge-status" className="caelus-telemetry-num" style={{ fontSize: '10px', color: '#7DD3FC' }}>
+                <div data-testid="studio-glb-bridge-status" className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#7DD3FC' }}>
                   {bridgeStatusMsg}
                 </div>
               )}
@@ -1471,10 +1471,10 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
               >
                 {formalGate.status === 'CLEARED' ? <ShieldCheck size={14} color="#34D399" /> : <ShieldAlert size={14} color="#F87171" />}
                 <div className="fs-gov-text">
-                  <span style={{ fontSize: '11px', fontWeight: 700, color: govTone }}>
+                  <span style={{ fontSize: '12px', fontWeight: 700, color: govTone }}>
                     {formalGate.status === 'CLEARED' ? tf('studio-badge-ada-spark-ok') : tf('studio-badge-ada-spark-halt')}
                   </span>
-                  <span className="caelus-telemetry-num" style={{ fontSize: '10px', color: '#94A3B8' }}>
+                  <span className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#94A3B8' }}>
                     {tf('studio-formal-gate-label')} ·{' '}
                     {formalGate.ed25519Status === 'VERIFIED' ? tf('studio-ed25519-verified') : tf('studio-ed25519-pending')}
                   </span>
@@ -1506,11 +1506,11 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
               >
                 <Database size={13} color={rapids.synced ? '#34D399' : '#94A3B8'} />
                 <div className="fs-gov-text">
-                  <span style={{ fontSize: '10.5px', fontWeight: 700, color: rapids.synced ? '#34D399' : '#CBD5E1' }}>
+                  <span style={{ fontSize: '12px', fontWeight: 700, color: rapids.synced ? '#34D399' : '#CBD5E1' }}>
                     {rapids.synced ? tf('studio-badge-rapids-synced') : tf('studio-badge-rapids-pending')}
                   </span>
                   {rapids.summary && (
-                    <span className="caelus-telemetry-num" style={{ fontSize: '9.5px', color: '#94A3B8' }}>
+                    <span className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#94A3B8' }}>
                       {tf('studio-badge-rapids-detail', {
                         rows: rapids.summary.rowCount,
                         sizeKb: Math.max(1, Math.round(rapids.summary.sizeBytes / 1024)),
@@ -1572,11 +1572,11 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
           <div data-testid="studio-engineering-budget-badge" className="fs-budget">
             <span
               data-testid="studio-execution-tier-pill"
-              style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: executionTier === 'NVIDIA_TENSORRT_FP16' ? '#34D399' : '#7DD3FC' }}
+              style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: executionTier === 'NVIDIA_TENSORRT_FP16' ? '#34D399' : '#7DD3FC' }}
             >
               {executionTier === 'NVIDIA_TENSORRT_FP16' ? tf('studio-tier-tensorrt') : tf('studio-tier-cpu')}
             </span>
-            <span className="caelus-telemetry-num" style={{ fontSize: '11px', color: '#ECF1F7' }}>
+            <span className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#ECF1F7' }}>
               {forging
                 ? tf('studio-forging-progress', {
                     tier: executionTier === 'NVIDIA_TENSORRT_FP16' ? 'TensorRT' : 'CPU INT8',
@@ -1614,7 +1614,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
               <span
                 className="caelus-telemetry-num"
                 style={{
-                  fontSize: '10px',
+                  fontSize: '12px',
                   padding: '2px 7px',
                   border: '1px solid #34D399',
                   color: ed25519Verified || formalGate.ed25519Status === 'VERIFIED' ? '#34D399' : '#94A3B8',
@@ -1645,7 +1645,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
               background: '#05080F',
               border: '1px solid #222222',
               color: '#E2E8F0',
-              fontSize: '11px',
+              fontSize: '12px',
               lineHeight: 1.45,
               whiteSpace: 'pre-wrap',
             }}

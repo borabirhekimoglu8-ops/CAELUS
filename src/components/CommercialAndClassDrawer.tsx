@@ -157,20 +157,20 @@ export const CommercialAndClassDrawer: React.FC<CommercialAndClassDrawerProps> =
           <span style={{ fontSize: '13px', fontWeight: 700, color: '#F1F5F9' }}>
             {t('ui.sixChannelModelTitle')}
           </span>
-          <span style={{ fontSize: '11px', color: '#38BDF8', fontWeight: 600 }}>
+          <span style={{ fontSize: '12px', color: '#38BDF8', fontWeight: 600 }}>
             {t('ui.netAvgLabel')} {commercial.weightedNetTicketYieldEur} {t('ui.eurPerPax')}
           </span>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
           <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid var(--caelus-border-subtle)', padding: '8px 10px', borderRadius: '8px' }}>
-            <div style={{ fontSize: '10px', color: '#94A3B8' }}>{t('ui.annualTotalPax')}</div>
+            <div style={{ fontSize: '12px', color: '#94A3B8' }}>{t('ui.annualTotalPax')}</div>
             <div style={{ fontSize: '14px', fontWeight: 700, color: '#F1F5F9' }}>
               {commercial.totalAnnualPassengers.toLocaleString(intlLocale)}
             </div>
           </div>
           <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid var(--caelus-border-subtle)', padding: '8px 10px', borderRadius: '8px' }}>
-            <div style={{ fontSize: '10px', color: '#94A3B8' }}>{t('ui.annualNetTotalRev')}</div>
+            <div style={{ fontSize: '12px', color: '#94A3B8' }}>{t('ui.annualNetTotalRev')}</div>
             <div style={{ fontSize: '14px', fontWeight: 700, color: '#34D399' }}>
               {commercial.annualTotalNetRevenueEur.toLocaleString(intlLocale)} €
             </div>
@@ -186,7 +186,7 @@ export const CommercialAndClassDrawer: React.FC<CommercialAndClassDrawerProps> =
                 border: '1px solid var(--caelus-border-subtle)',
                 borderRadius: '8px',
                 padding: '8px 10px',
-                fontSize: '11px',
+                fontSize: '12px',
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', color: '#F1F5F9', fontWeight: 600 }}>
@@ -235,7 +235,7 @@ export const CommercialAndClassDrawer: React.FC<CommercialAndClassDrawerProps> =
                     : '1px solid var(--caelus-border-subtle)',
                   background: active ? 'var(--caelus-accent-btn-gradient)' : 'rgba(11, 20, 38, 0.78)',
                   color: active ? '#F8FAFC' : '#CBD5E1',
-                  fontSize: '11px',
+                  fontSize: '12px',
                   fontWeight: 600,
                   cursor: 'pointer',
                 }}
@@ -263,7 +263,7 @@ export const CommercialAndClassDrawer: React.FC<CommercialAndClassDrawerProps> =
                 border: selectedScenario === sc.id ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid var(--caelus-border-subtle)',
                 background: selectedScenario === sc.id ? 'var(--caelus-accent-btn-gradient)' : 'rgba(11, 20, 38, 0.78)',
                 color: selectedScenario === sc.id ? '#F8FAFC' : '#CBD5E1',
-                fontSize: '11px',
+                fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer',
               }}
@@ -273,12 +273,12 @@ export const CommercialAndClassDrawer: React.FC<CommercialAndClassDrawerProps> =
           ))}
         </div>
 
-        <div style={{ fontSize: '11px', color: '#94A3B8', marginBottom: '10px', lineHeight: 1.45 }}>
+        <div style={{ fontSize: '12px', color: '#94A3B8', marginBottom: '10px', lineHeight: 1.45 }}>
           <div>• {activeClassCopy.cycle}</div>
           <div>• {activeClassCopy.note}</div>
         </div>
 
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '11.5px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', fontSize: '12px' }}>
           {[
             { label: maintLines[0], val: maintenance.annualClassSurveyEur },
             { label: maintLines[1], val: maintenance.annualDryDockHullCoatingsEur },

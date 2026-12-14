@@ -22,7 +22,7 @@ export const ModuleM41WrkFolder: React.FC<VisionModuleComponentProps> = ({ ctx, 
         data-module-id="M41"
         data-module-code="WRK-FOLDER"
         title={tf("mod-m41-title")}
-        style={{ display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "10.5px" }}
+        style={{ display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "12px" }}
       >
         <Folder size={12} color="var(--caelus-accent-navy)" />
         <input
@@ -33,7 +33,7 @@ export const ModuleM41WrkFolder: React.FC<VisionModuleComponentProps> = ({ ctx, 
           value={ctx.scenarioName}
           disabled={ctx.planLocked}
           onChange={(e) => ctx.onChangeScenarioName(e.target.value)}
-          style={{ width: "128px", height: "24px", padding: "2px 6px", fontSize: "10px" }}
+          style={{ width: "128px", height: "24px", padding: "2px 6px", fontSize: "12px" }}
         />
       </label>
     );
@@ -59,7 +59,7 @@ export const ModuleM41WrkFolder: React.FC<VisionModuleComponentProps> = ({ ctx, 
             value={ctx.scenarioName}
             disabled={ctx.planLocked}
             onChange={(e) => ctx.onChangeScenarioName(e.target.value)}
-            style={{ width: "100%", fontSize: "11px" }}
+            style={{ width: "100%", fontSize: "12px" }}
           />
         ),
       }}
@@ -95,7 +95,7 @@ export const ModuleM42WrkNotes: React.FC<VisionModuleComponentProps> = ({ ctx, c
           className={open ? "caelus-btn-primary" : "caelus-btn-ghost"}
           onClick={() => setOpen((v) => !v)}
           title={tf("mod-m42-title")}
-          style={{ display: "inline-flex", alignItems: "center", gap: "2px", height: "24px", padding: "0 5px", fontSize: "9.5px" }}
+          style={{ display: "inline-flex", alignItems: "center", gap: "2px", height: "24px", padding: "0 5px", fontSize: "12px" }}
         >
           <FileText size={11} />
           <span className="caelus-telemetry-num">{ctx.decisionNotes.length}</span>
@@ -123,7 +123,7 @@ export const ModuleM42WrkNotes: React.FC<VisionModuleComponentProps> = ({ ctx, c
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                     <span className="caelus-label-xs">{tf("mod-m42-title")}</span>
-                    <button type="button" className="caelus-btn-ghost" onClick={() => setOpen(false)} style={{ padding: "2px 6px", fontSize: "10px" }}>
+                    <button type="button" className="caelus-btn-ghost" onClick={() => setOpen(false)} style={{ padding: "2px 6px", fontSize: "12px" }}>
                       {tf("btn-close")}
                     </button>
                   </div>
@@ -140,7 +140,7 @@ export const ModuleM42WrkNotes: React.FC<VisionModuleComponentProps> = ({ ctx, c
                       }}
                       placeholder={tf("mod-m42-placeholder")}
                       aria-label={tf("mod-m42-aria")}
-                      style={{ flex: 1, fontSize: "11.5px" }}
+                      style={{ flex: 1, fontSize: "12px" }}
                     />
                     <button
                       type="button"
@@ -148,14 +148,14 @@ export const ModuleM42WrkNotes: React.FC<VisionModuleComponentProps> = ({ ctx, c
                       className="caelus-btn-primary"
                       disabled={ctx.planLocked || !draft.trim()}
                       onClick={handleSeal}
-                      style={{ padding: "4px 8px", fontSize: "10px" }}
+                      style={{ padding: "4px 8px", fontSize: "12px" }}
                     >
                       {tf("mod-m42-seal-btn")}
                     </button>
                   </div>
                   <div style={{ maxHeight: "160px", overflowY: "auto", display: "flex", flexDirection: "column", gap: "4px" }}>
                     {ctx.decisionNotes.length === 0 ? (
-                      <div style={{ fontSize: "11px", color: "var(--caelus-ink-muted)" }}>{tf("mod-m42-empty")}</div>
+                      <div style={{ fontSize: "12px", color: "var(--caelus-ink-muted)" }}>{tf("mod-m42-empty")}</div>
                     ) : (
                       ctx.decisionNotes.map((n) => (
                         <div
@@ -165,11 +165,11 @@ export const ModuleM42WrkNotes: React.FC<VisionModuleComponentProps> = ({ ctx, c
                             background: "var(--caelus-surface-muted)",
                             border: "1px solid var(--caelus-border-subtle)",
                             borderRadius: "var(--caelus-radius-sm)",
-                            fontSize: "11px",
+                            fontSize: "12px",
                           }}
                         >
                           <div style={{ color: "var(--caelus-ink-primary)" }}>{n.text}</div>
-                          <div className="caelus-telemetry-num" style={{ fontSize: "9.5px", color: "var(--caelus-ink-muted)", marginTop: "2px" }}>
+                          <div className="caelus-telemetry-num" style={{ fontSize: "12px", color: "var(--caelus-ink-muted)", marginTop: "2px" }}>
                             {n.scenarioName} • {n.sha256Short}
                           </div>
                         </div>
@@ -206,14 +206,14 @@ export const ModuleM42WrkNotes: React.FC<VisionModuleComponentProps> = ({ ctx, c
               onChange={(e) => setDraft(e.target.value)}
               placeholder={tf("mod-m42-placeholder")}
               aria-label={tf("mod-m42-aria")}
-              style={{ flex: 1, fontSize: "11.5px" }}
+              style={{ flex: 1, fontSize: "12px" }}
             />
             <button
               type="button"
               className="caelus-btn-ghost"
               disabled={ctx.planLocked || !draft.trim()}
               onClick={handleSeal}
-              style={{ padding: "4px 8px", fontSize: "10px" }}
+              style={{ padding: "4px 8px", fontSize: "12px" }}
             >
               {tf("mod-m42-seal-btn")}
             </button>
@@ -276,12 +276,12 @@ export const ModuleM43Wrk60s: React.FC<VisionModuleComponentProps> = ({ ctx, com
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
                     <span className="caelus-label-xs">{tf("mod-m43-title")}</span>
-                    <button type="button" className="caelus-btn-ghost" onClick={() => setOpen(false)} style={{ padding: "2px 6px", fontSize: "10px" }}>
+                    <button type="button" className="caelus-btn-ghost" onClick={() => setOpen(false)} style={{ padding: "2px 6px", fontSize: "12px" }}>
                       {tf("btn-close")}
                     </button>
                   </div>
-                  <div style={{ fontSize: "11.5px", color: "var(--caelus-ink-primary)", marginBottom: "6px" }}>{briefLine}</div>
-                  <div className="caelus-telemetry-num" style={{ fontSize: "11px", color: "var(--caelus-ink-secondary)" }}>
+                  <div style={{ fontSize: "12px", color: "var(--caelus-ink-primary)", marginBottom: "6px" }}>{briefLine}</div>
+                  <div className="caelus-telemetry-num" style={{ fontSize: "12px", color: "var(--caelus-ink-secondary)" }}>
                     {daemon.connected
                       ? tf("diag-daemon-connected", {
                           transport: daemon.wsConnected ? "WS" : "HTTP",
@@ -568,11 +568,11 @@ export const ModuleM49WrkGuide: React.FC<VisionModuleComponentProps> = ({ ctx, c
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
                     <span className="caelus-label-xs">{tf("mod-m49-title")}</span>
-                    <button type="button" className="caelus-btn-ghost" onClick={() => setOpen(false)} style={{ padding: "2px 6px", fontSize: "10px" }}>
+                    <button type="button" className="caelus-btn-ghost" onClick={() => setOpen(false)} style={{ padding: "2px 6px", fontSize: "12px" }}>
                       {tf("btn-close")}
                     </button>
                   </div>
-                  <ol style={{ margin: 0, paddingLeft: "16px", fontSize: "11.5px", color: "var(--caelus-ink-primary)", display: "grid", gap: "5px" }}>
+                  <ol style={{ margin: 0, paddingLeft: "16px", fontSize: "12px", color: "var(--caelus-ink-primary)", display: "grid", gap: "5px" }}>
                     <li>{tf("mod-m49-step1")}</li>
                     <li>{tf("mod-m49-step2")}</li>
                     <li>{tf("mod-m49-step3")}</li>

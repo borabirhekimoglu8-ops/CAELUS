@@ -392,7 +392,7 @@ export const NashGameMatrix: React.FC = () => {
             <tbody>
               {rowLabels.map((rowLabel, ri) => (
                 <tr key={ri}>
-                  <td style={{ fontWeight: 600, fontSize: 11 }}>{rowLabel}</td>
+                  <td style={{ fontWeight: 600, fontSize: 12 }}>{rowLabel}</td>
                   {game.cells[ri].map((cell, ci) => {
                     const isNash = analysis.pureEquilibria.some((e) => e.row === ri && e.col === ci);
                     const isOurBest = analysis.bestRowForCol[ci]?.includes(ri);
@@ -408,7 +408,7 @@ export const NashGameMatrix: React.FC = () => {
                         <div style={{ fontWeight: isOurBest ? 700 : 400, color: isOurBest ? 'var(--cx-brass)' : undefined }}>
                           {fmtInt(cell.rowPayoff)} €
                         </div>
-                        <div className="cx-muted" style={{ fontSize: 10 }}>
+                        <div className="cx-muted" style={{ fontSize: 12 }}>
                           {t('ui.rivalShortPrefix')} {fmtInt(cell.colPayoff)} €
                         </div>
                         {isNash ? <Pill tone="ok">{t('ui.starNash')}</Pill> : null}

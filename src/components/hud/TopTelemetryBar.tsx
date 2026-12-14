@@ -324,7 +324,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
               paddingLeft: "14px",
               borderLeft: "1px solid #222222",
               gap: "6px",
-              fontSize: "11.5px",
+              fontSize: "12px",
               color: "#B4BCC6",
             }}
           >
@@ -417,7 +417,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
               gap: "6px",
               height: "32px",
               padding: "0 10px",
-              fontSize: "11px",
+              fontSize: "12px",
               borderColor: daemonOnline ? "#10B981" : "#333842",
               whiteSpace: "nowrap",
               flexShrink: 0,
@@ -443,7 +443,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
               gap: "5px",
               height: "32px",
               padding: "0 10px",
-              fontSize: "11px",
+              fontSize: "12px",
               flexShrink: 0,
             }}
           >
@@ -464,7 +464,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
               gap: "5px",
               height: "32px",
               padding: "0 10px",
-              fontSize: "11px",
+              fontSize: "12px",
               flexShrink: 0,
             }}
           >
@@ -486,7 +486,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
               gap: "6px",
               height: "32px",
               padding: "0 12px",
-              fontSize: "11px",
+              fontSize: "12px",
               fontWeight: 700,
               letterSpacing: "0.06em",
               flexShrink: 0,
@@ -520,7 +520,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
             <span
               className="caelus-telemetry-num"
               style={{
-                fontSize: "9.5px",
+                fontSize: "12px",
                 fontWeight: 700,
                 letterSpacing: "0.14em",
                 color: "#9BA3B0",
@@ -549,7 +549,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
             <span
               className="caelus-telemetry-num"
               style={{
-                fontSize: "9.5px",
+                fontSize: "12px",
                 fontWeight: 700,
                 letterSpacing: "0.14em",
                 color: "#9BA3B0",
@@ -618,7 +618,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                 gap: "6px",
                 height: "26px",
                 padding: "0 10px",
-                fontSize: "11px",
+                fontSize: "12px",
                 fontWeight: 700,
                 border: `1px solid ${vramSnap.withinBudget ? (forensicOpen ? "#FFFFFF" : "#2A303C") : "#F87171"}`,
                 borderRadius: "0px",
@@ -650,7 +650,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
               style={{
                 height: "26px",
                 padding: "0 10px",
-                fontSize: "10.5px",
+                fontSize: "12px",
                 display: "inline-flex",
                 alignItems: "center",
                 whiteSpace: "nowrap",

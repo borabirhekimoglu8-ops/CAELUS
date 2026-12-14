@@ -194,12 +194,12 @@ export const PassengerJourneyMap: React.FC<{
             <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
               {t('ui.paxJourneyTitle')}
             </h3>
-            <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
+            <div style={{ fontSize: '12px', color: '#94A3B8' }}>
               {t('ui.paxJourneySubtitle')}
             </div>
           </div>
         </div>
-        <div style={{ textAlign: 'right', fontSize: '11.5px' }}>
+        <div style={{ textAlign: 'right', fontSize: '12px' }}>
           <div style={{ color: '#F1F5F9', fontWeight: 700 }}>
             {t('ui.totalWaitLabel')} {audit.totalWaitMinutes} {t('ui.minRecoverableOpen')}{audit.recoverableWaitMinutes} {t('ui.minCloseParen')}
           </div>
@@ -231,9 +231,9 @@ export const PassengerJourneyMap: React.FC<{
                 position: 'relative',
               }}
             >
-              <div style={{ fontSize: '10.5px', fontWeight: 700, color: isSelected ? '#F8FAFC' : '#CBD5E1' }}>{st.labelTr}</div>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: isSelected ? '#F8FAFC' : '#CBD5E1' }}>{st.labelTr}</div>
               <div style={{ fontSize: '16px', fontWeight: 700, marginTop: '4px' }}>{st.avgWaitMinutes} {t('ui.unitDk')}</div>
-              <div style={{ fontSize: '10px', color: isSelected ? '#E2E8F0' : '#94A3B8' }}>{t('ui.satisfactionLabel')} {st.satisfactionScore}/100</div>
+              <div style={{ fontSize: '12px', color: isSelected ? '#E2E8F0' : '#94A3B8' }}>{t('ui.satisfactionLabel')} {st.satisfactionScore}/100</div>
               {idx < localizedStages.length - 1 && (
                 <ArrowRight size={10} color={isSelected ? '#F8FAFC' : '#38BDF8'} style={{ position: 'absolute', right: '4px', top: '8px' }} />
               )}
@@ -274,7 +274,7 @@ export const PassengerJourneyMap: React.FC<{
                 : ''}
             </span>
           </div>
-          <div style={{ fontSize: '11.5px', color: '#CBD5E1', marginTop: '4px' }}>
+          <div style={{ fontSize: '12px', color: '#CBD5E1', marginTop: '4px' }}>
             {selected.improvementActionTr}
           </div>
         </div>
@@ -300,7 +300,7 @@ export const PassengerJourneyMap: React.FC<{
             border: '1px solid rgba(56, 189, 248, 0.45)',
             borderRadius: '6px',
             padding: '7px 10px',
-            fontSize: '11px',
+            fontSize: '12px',
             fontWeight: 700,
             cursor: 'pointer',
             whiteSpace: 'nowrap',

@@ -252,7 +252,7 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                   borderRadius: '6px',
                   padding: '6px 10px',
                   color: '#F87171',
-                  fontSize: '11.5px',
+                  fontSize: '12px',
                   fontWeight: 600,
                   cursor: 'pointer',
                   textAlign: 'left',
@@ -304,7 +304,7 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                         <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--caelus-ink-primary)' }}>
                           {rec.name}
                         </div>
-                        <div className="caelus-telemetry-num" style={{ fontSize: '10.5px', color: 'var(--caelus-ink-muted)' }}>
+                        <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)' }}>
                           {t('ui.labelImo')} {rec.imo} · {rec.loaMeters}×{rec.beamMeters}×{rec.draftMeters} {t('ui.unitMeterDot')} {rec.companyLegalName}
                         </div>
                       </div>
@@ -324,7 +324,7 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                   border: '1px dashed var(--caelus-border-strong)',
                   background: 'rgba(11, 20, 38, 0.72)',
                   color: 'var(--caelus-ink-muted)',
-                  fontSize: '11.5px',
+                  fontSize: '12px',
                   lineHeight: 1.5,
                   textAlign: 'center',
                 }}
@@ -336,7 +336,7 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                 style={{
                   padding: '16px 12px',
                   color: 'var(--caelus-ink-muted)',
-                  fontSize: '11.5px',
+                  fontSize: '12px',
                   textAlign: 'center',
                 }}
               >
@@ -351,7 +351,7 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                   border: '1px solid var(--caelus-border-subtle)',
                   background: 'rgba(11, 20, 38, 0.72)',
                   color: 'var(--caelus-ink-muted)',
-                  fontSize: '11.5px',
+                  fontSize: '12px',
                   textAlign: 'center',
                 }}
               >
@@ -424,14 +424,14 @@ export const CompactVesselSelector: React.FC<CompactVesselSelectorProps> = ({
                       </span>
                       <span
                         className="caelus-mono-num"
-                        style={{ color: '#38BDF8', fontSize: '11px', fontWeight: 600 }}
+                        style={{ color: '#38BDF8', fontSize: '12px', fontWeight: 600 }}
                       >
                         {t('ui.labelImo')} {v.imo}
                       </span>
                     </div>
                     <div
                       className="caelus-mono-num"
-                      style={{ color: 'var(--caelus-ink-muted)', fontSize: '11px', marginTop: '2px' }}
+                      style={{ color: 'var(--caelus-ink-muted)', fontSize: '12px', marginTop: '2px' }}
                     >
                       {v.flag} {t('ui.dotLoa')} {loaText} {t('ui.dotBeam')} {beamText} {t('ui.dotDraft')} {draftText} · {gtText}
                     </div>

@@ -228,7 +228,7 @@ export const TacticalPhysicsOverlaysDrawer: React.FC<TacticalPhysicsOverlaysDraw
               <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#F1F5F9' }}>
                 {item.titleTr}
               </div>
-              <div style={{ fontSize: '11px', color: '#CBD5E1', marginTop: '3px', lineHeight: 1.45 }}>
+              <div style={{ fontSize: '12px', color: '#CBD5E1', marginTop: '3px', lineHeight: 1.45 }}>
                 {item.detailTr}
               </div>
             </div>
@@ -243,7 +243,7 @@ export const TacticalPhysicsOverlaysDrawer: React.FC<TacticalPhysicsOverlaysDraw
                 border: active ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid var(--caelus-border-strong)',
                 background: active ? 'var(--caelus-accent-btn-gradient)' : 'rgba(11, 20, 38, 0.84)',
                 color: active ? '#F8FAFC' : '#CBD5E1',
-                fontSize: '11px',
+                fontSize: '12px',
                 fontWeight: 700,
                 cursor: 'pointer',
                 whiteSpace: 'nowrap',

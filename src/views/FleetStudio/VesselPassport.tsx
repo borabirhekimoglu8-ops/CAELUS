@@ -61,7 +61,7 @@ export function VesselPassport(props: {
               <span
                 key={c.text}
                 style={{
-                  fontSize: 11.5,
+                  fontSize: 12,
                   padding: '3px 8px',
                   borderRadius: 0,
                   border: `1px solid ${c.tone === 'verified' ? 'rgba(74,222,154,0.5)' : '#2A4358'}`,

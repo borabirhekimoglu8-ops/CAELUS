@@ -85,7 +85,7 @@ export const ContinualRmseChart: React.FC<ContinualRmseChartProps> = ({
       <div
         className="caelus-telemetry-num"
         style={{
-          fontSize: '11px',
+          fontSize: '12px',
           fontWeight: 700,
           letterSpacing: '0.08em',
           color: '#E2E8F0',
@@ -221,7 +221,7 @@ export const HjiTrajectoryChart: React.FC<HjiTrajectoryChartProps> = ({
       <div
         className="caelus-telemetry-num"
         style={{
-          fontSize: '11px',
+          fontSize: '12px',
           fontWeight: 700,
           letterSpacing: '0.08em',
           color: '#E2E8F0',
@@ -309,7 +309,7 @@ export const HjiTrajectoryChart: React.FC<HjiTrajectoryChartProps> = ({
           fill="#38BDF8"
         />
       </svg>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', fontSize: '11px', color: '#CBD5E1' }}>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '14px', fontSize: '12px', color: '#CBD5E1' }}>
         <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
           <span style={{ width: '10px', height: '3px', background: '#10B981', display: 'inline-block' }} />
           <span>{legendEgo}</span>

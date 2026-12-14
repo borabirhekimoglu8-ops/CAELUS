@@ -200,7 +200,7 @@ function popupNode(a: PortAgentRow, lang: Lang): HTMLElement {
   if (a.distance_km != null) add(`${a.distance_km.toFixed(1)} km`, 'color: #335;');
   if (a.physical_address) add(a.physical_address, 'color: #445;');
   if (a.ops_phone_24_7) add(a.ops_phone_24_7, '');
-  add(a.geo_source === 'address_geocoded' ? `${c.geoAddress} (${a.geo_provider ?? ''})` : c.geoSource, 'color: #667; font-size: 11px;');
+  add(a.geo_source === 'address_geocoded' ? `${c.geoAddress} (${a.geo_provider ?? ''})` : c.geoSource, 'color: #667; font-size: 12px;');
   const link = document.createElement('a');
   link.href = a.source_url;
   link.target = '_blank';
@@ -335,7 +335,7 @@ export function PortAgentsMapLayer(props: {
   if (!port) return null;
 
   const cell = { padding: '4px 6px', borderBottom: '1px solid #16283A', verticalAlign: 'top' } as const;
-  const head = { ...cell, color: '#7F98AB', fontWeight: 600, fontSize: 10.5, textAlign: 'left' as const, position: 'sticky' as const, top: 0, background: '#08121C' };
+  const head = { ...cell, color: '#7F98AB', fontWeight: 600, fontSize: 12, textAlign: 'left' as const, position: 'sticky' as const, top: 0, background: '#08121C' };
 
   if (!open) {
     return (
@@ -374,27 +374,27 @@ export function PortAgentsMapLayer(props: {
       <header style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', borderBottom: '1px solid #16283A' }}>
         <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
           <span style={{ fontSize: 12.5, fontWeight: 700 }}>{`${t.title} · ${port.name} (${port.unlocode})`}</span>
-          <span style={{ fontSize: 11, color: '#8CA2B3' }}>
+          <span style={{ fontSize: 12, color: '#8CA2B3' }}>
             {loading ? t.loading : `${atPort.length} ${t.firms} · ${atPort.filter((a) => typeof a.lat === 'number').length} ${t.onMap} · ${t.radius}`}
           </span>
         </div>
-        <label style={{ fontSize: 11, color: '#8CA2B3', display: 'flex', gap: 4, alignItems: 'center' }}>
+        <label style={{ fontSize: 12, color: '#8CA2B3', display: 'flex', gap: 4, alignItems: 'center' }}>
           {t.sortBy}
           <select
             data-testid="port-agents-sort"
             value={sortKey}
             onChange={(e) => setSortKey(e.target.value as SortKey)}
-            style={{ background: '#0B1620', color: '#E9F0F5', border: '1px solid #2A4358', borderRadius: 0, fontSize: 11 }}
+            style={{ background: '#0B1620', color: '#E9F0F5', border: '1px solid #2A4358', borderRadius: 0, fontSize: 12 }}
           >
             <option value="distance">{t.sortDistance}</option>
             <option value="founded">{t.sortFounded}</option>
             <option value="contacts">{t.sortContacts}</option>
           </select>
         </label>
-        <button type="button" onClick={fit} disabled={!atPort.length} style={{ background: '#00205B', color: '#E9F0F5', border: '1px solid #2A4358', borderRadius: 0, fontSize: 11, padding: '3px 8px', cursor: 'pointer' }}>
+        <button type="button" onClick={fit} disabled={!atPort.length} style={{ background: '#00205B', color: '#E9F0F5', border: '1px solid #2A4358', borderRadius: 0, fontSize: 12, padding: '3px 8px', cursor: 'pointer' }}>
           {t.fit}
         </button>
-        <button type="button" onClick={() => setOpen(false)} style={{ background: 'transparent', color: '#8CA2B3', border: '1px solid #2A4358', borderRadius: 0, fontSize: 11, padding: '3px 8px', cursor: 'pointer' }}>
+        <button type="button" onClick={() => setOpen(false)} style={{ background: 'transparent', color: '#8CA2B3', border: '1px solid #2A4358', borderRadius: 0, fontSize: 12, padding: '3px 8px', cursor: 'pointer' }}>
           {t.hide}
         </button>
       </header>
@@ -403,7 +403,7 @@ export function PortAgentsMapLayer(props: {
 
       {atPort.length > 0 && (
         <div style={{ overflow: 'auto', flex: 1 }}>
-          <table data-testid="port-agents-compare" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11.5 }}>
+          <table data-testid="port-agents-compare" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
             <thead>
               <tr>
                 <th style={head}>{t.firm}</th>
@@ -430,9 +430,9 @@ export function PortAgentsMapLayer(props: {
                       <a href={a.source_url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} style={{ color: '#E9F0F5', fontWeight: 600, textDecoration: 'none' }}>
                         {a.legal_name}
                       </a>
-                      {a.physical_address && <div style={{ fontSize: 10.5, color: '#6F8698' }}>{a.physical_address}</div>}
+                      {a.physical_address && <div style={{ fontSize: 12, color: '#6F8698' }}>{a.physical_address}</div>}
                     </td>
-                    <td style={{ ...cell, color: '#9FB3C3', fontSize: 10.5 }}>{agentKind(a, c).label}</td>
+                    <td style={{ ...cell, color: '#9FB3C3', fontSize: 12 }}>{agentKind(a, c).label}</td>
                     <td style={{ ...cell, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{a.distance_km != null ? `${a.distance_km.toFixed(1)} km` : '—'}</td>
                     <td style={{ ...cell, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{a.founded_year ?? '—'}</td>
                     <td style={{ ...cell, whiteSpace: 'nowrap' }}>
@@ -453,7 +453,7 @@ export function PortAgentsMapLayer(props: {
                       )}
                       {contactCount(a) === 0 && <span style={{ color: '#5E7587' }}>—</span>}
                     </td>
-                    <td style={{ ...cell, color: '#8CA2B3', fontSize: 10.5 }}>
+                    <td style={{ ...cell, color: '#8CA2B3', fontSize: 12 }}>
                       {a.geo_source === 'source_position' ? t.posSource : a.geo_source === 'address_geocoded' ? t.posAddress : t.posNone}
                     </td>
                   </tr>
@@ -464,7 +464,7 @@ export function PortAgentsMapLayer(props: {
         </div>
       )}
 
-      <footer style={{ padding: '6px 10px', borderTop: '1px solid #16283A', fontSize: 10.5, color: '#6F8698', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+      <footer style={{ padding: '6px 10px', borderTop: '1px solid #16283A', fontSize: 12, color: '#6F8698', display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         <span>{t.note}</span>
         {result?.sources.map((s) =>
           s.url ? (

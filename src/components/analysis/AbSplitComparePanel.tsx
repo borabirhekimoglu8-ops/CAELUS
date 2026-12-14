@@ -53,7 +53,7 @@ export const AbSplitComparePanel: React.FC<AbSplitComparePanelProps> = ({
           className="caelus-input caelus-telemetry-num"
           style={{
             padding: "4px 8px",
-            fontSize: "11px",
+            fontSize: "12px",
           }}
         >
           <option value="">{tf("chart-ab-select-placeholder")}</option>

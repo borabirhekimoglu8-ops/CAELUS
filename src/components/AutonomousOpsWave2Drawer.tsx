@@ -413,7 +413,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                 border: active ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid transparent',
                 background: active ? 'var(--caelus-accent-btn-gradient)' : 'transparent',
                 color: active ? '#F8FAFC' : '#CBD5E1',
-                fontSize: '9.5px',
+                fontSize: '12px',
                 fontWeight: active ? 700 : 500,
                 cursor: 'pointer',
                 textAlign: 'center',
@@ -443,7 +443,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                 <div style={{ fontSize: '12px', fontWeight: 700, color: '#F1F5F9' }}>
                   {t('wave2.redTeamResilience', { score: effectiveRedTeam.overallResilienceScore })}
                 </div>
-                <div style={{ fontSize: '11px', color: '#FCA5A5', marginTop: '2px' }}>
+                <div style={{ fontSize: '12px', color: '#FCA5A5', marginTop: '2px' }}>
                   {effectiveRedTeam.overallVerdictTr}
                 </div>
               </div>
@@ -457,7 +457,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                   border: '1px solid rgba(248, 113, 113, 0.5)',
                   borderRadius: '7px',
                   padding: '6px 10px',
-                  fontSize: '10.5px',
+                  fontSize: '12px',
                   fontWeight: 700,
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
@@ -466,7 +466,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                 {t('wave2.redTeamRunBtn')}
               </button>
             </div>
-            <div style={{ fontSize: '11px', color: '#CBD5E1', marginTop: '8px', lineHeight: 1.45 }}>
+            <div style={{ fontSize: '12px', color: '#CBD5E1', marginTop: '8px', lineHeight: 1.45 }}>
               {effectiveRedTeam.executiveSummaryTr}
             </div>
           </div>
@@ -488,12 +488,12 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
               }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
-                <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#F1F5F9' }}>
+                <span style={{ fontSize: '12px', fontWeight: 700, color: '#F1F5F9' }}>
                   #{arg.rank} {arg.titleTr}
                 </span>
                 <span
                   style={{
-                    fontSize: '9.5px',
+                    fontSize: '12px',
                     fontWeight: 700,
                     padding: '2px 6px',
                     borderRadius: '999px',
@@ -511,7 +511,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                   {arg.severity}
                 </span>
               </div>
-              <div style={{ fontSize: '11px', color: '#CBD5E1', marginTop: '5px', lineHeight: 1.45 }}>
+              <div style={{ fontSize: '12px', color: '#CBD5E1', marginTop: '5px', lineHeight: 1.45 }}>
                 {arg.argumentTr}
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '7px' }}>
@@ -519,7 +519,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                   <span
                     key={km.labelTr}
                     style={{
-                      fontSize: '10px',
+                      fontSize: '12px',
                       background: 'rgba(11, 20, 38, 0.84)',
                       border: '1px solid var(--caelus-border-subtle)',
                       borderRadius: '5px',
@@ -531,7 +531,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                   </span>
                 ))}
               </div>
-              <div style={{ fontSize: '10.5px', color: '#38BDF8', marginTop: '6px', lineHeight: 1.4 }}>
+              <div style={{ fontSize: '12px', color: '#38BDF8', marginTop: '6px', lineHeight: 1.4 }}>
                 <strong>{t('ui.counterMoveLabel')}</strong> {arg.mitigationTr}
               </div>
             </div>
@@ -553,7 +553,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
             <div style={{ fontSize: '12px', fontWeight: 700, color: '#F1F5F9' }}>
               {t('wave2.whiteSpaceTitle')}
             </div>
-            <div style={{ fontSize: '10.5px', color: '#94A3B8', marginTop: '3px' }}>
+            <div style={{ fontSize: '12px', color: '#94A3B8', marginTop: '3px' }}>
               {whiteSpaceReport.vesselLabelTr} {t('ui.draftBullet')} {whiteSpaceReport.vesselDraftMeters} {t('ui.rangeBullet')}{' '}
               {whiteSpaceReport.rangeWindowNm[0]}–{whiteSpaceReport.rangeWindowNm[1]} {t('ui.unitNm')}
             </div>
@@ -577,7 +577,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                     border: wsRegion === r.id ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid var(--caelus-border-subtle)',
                     background: wsRegion === r.id ? 'var(--caelus-accent-btn-gradient)' : 'rgba(11, 20, 38, 0.84)',
                     color: wsRegion === r.id ? '#F8FAFC' : '#CBD5E1',
-                    fontSize: '10px',
+                    fontSize: '12px',
                     fontWeight: 600,
                     cursor: 'pointer',
                   }}
@@ -605,14 +605,14 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                   <div style={{ fontSize: '12px', fontWeight: 700, color: '#F1F5F9' }}>
                     {op.origin.name} → {op.destination.name}
                   </div>
-                  <div style={{ fontSize: '10px', color: '#38BDF8' }}>
+                  <div style={{ fontSize: '12px', color: '#38BDF8' }}>
                     {op.corridorCode} • {op.distanceNm} {t('ui.unitNmOpenParen')}{op.oneWayMinutes} {t('ui.unitMinCloseBullet')} {op.competitorStatusTr}
                   </div>
                 </div>
                 <span
                   style={{
                     fontFamily: 'JetBrains Mono, monospace',
-                    fontSize: '11.5px',
+                    fontSize: '12px',
                     fontWeight: 700,
                     padding: '3px 7px',
                     borderRadius: '7px',
@@ -624,7 +624,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                 </span>
               </div>
 
-              <div style={{ fontSize: '11px', color: '#CBD5E1', marginTop: '5px', lineHeight: 1.4 }}>
+              <div style={{ fontSize: '12px', color: '#CBD5E1', marginTop: '5px', lineHeight: 1.4 }}>
                 {op.rationaleTr}
               </div>
 
@@ -637,7 +637,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                   gap: '8px',
                 }}
               >
-                <span style={{ fontSize: '10.5px', color: '#94A3B8' }}>
+                <span style={{ fontSize: '12px', color: '#94A3B8' }}>
                   {t('ui.weatherLabel')} <strong style={{ color: '#F1F5F9' }}>%{op.operableDaysPct}</strong> {t('ui.estEbitdaBullet')}{' '}
                   <strong style={{ color: '#34D399' }}>
                     {op.estimatedAnnualEbitdaEur.toLocaleString(intlLocale)} €
@@ -656,7 +656,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                     border: '1px solid rgba(56, 189, 248, 0.45)',
                     borderRadius: '6px',
                     padding: '4px 8px',
-                    fontSize: '10.5px',
+                    fontSize: '12px',
                     fontWeight: 600,
                     cursor: 'pointer',
                     whiteSpace: 'nowrap',
@@ -687,7 +687,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                 <div style={{ fontSize: '12px', fontWeight: 700, color: '#F1F5F9' }}>
                   {t('wave2.eodTitle')}
                 </div>
-                <div style={{ fontSize: '11px', color: eodReport.totalVarianceEur >= 0 ? '#34D399' : '#FCA5A5' }}>
+                <div style={{ fontSize: '12px', color: eodReport.totalVarianceEur >= 0 ? '#34D399' : '#FCA5A5' }}>
                   {t('ui.netMarginVarLabel')} {eodReport.totalVarianceEur >= 0 ? '+' : ''}
                   {eodReport.totalVarianceEur.toLocaleString(intlLocale)} € ({eodReport.variancePct}%) •{' '}
                   {eodReport.statusBadgeTr}
@@ -706,7 +706,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                   border: '1px solid rgba(56, 189, 248, 0.45)',
                   borderRadius: '7px',
                   padding: '6px 9px',
-                  fontSize: '10.5px',
+                  fontSize: '12px',
                   fontWeight: 700,
                   cursor: 'pointer',
                 }}
@@ -717,7 +717,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginTop: '10px' }}>
-              <label style={{ fontSize: '10.5px', color: '#94A3B8' }}>
+              <label style={{ fontSize: '12px', color: '#94A3B8' }}>
                 {t('ui.actualPaxLabel')} <strong style={{ color: '#F1F5F9' }}>{eodActualPax}</strong>
                 <input
                   type="range"
@@ -729,7 +729,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                   style={{ width: '100%', accentColor: '#38BDF8' }}
                 />
               </label>
-              <label style={{ fontSize: '10.5px', color: '#94A3B8' }}>
+              <label style={{ fontSize: '12px', color: '#94A3B8' }}>
                 {t('ui.actualFuelLabel')} <strong style={{ color: '#F1F5F9' }}>{eodActualFuelKg} {t('ui.unitKg')}</strong>
                 <input
                   type="range"
@@ -744,7 +744,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
             </div>
 
             {eodSpeakStatus && (
-              <div style={{ fontSize: '10.5px', color: '#38BDF8', marginTop: '6px' }}>{eodSpeakStatus}</div>
+              <div style={{ fontSize: '12px', color: '#38BDF8', marginTop: '6px' }}>{eodSpeakStatus}</div>
             )}
           </div>
 
@@ -759,7 +759,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                 padding: '9px 11px',
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', fontWeight: 700 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', fontWeight: 700 }}>
                 <span style={{ color: '#F1F5F9' }}>
                   #{cause.rank} {cause.labelTr}
                 </span>
@@ -768,7 +768,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                   {cause.impactEur.toLocaleString(intlLocale)} €
                 </span>
               </div>
-              <div style={{ fontSize: '11px', color: '#CBD5E1', marginTop: '4px' }}>{cause.rootCauseTr}</div>
+              <div style={{ fontSize: '12px', color: '#CBD5E1', marginTop: '4px' }}>{cause.rootCauseTr}</div>
             </div>
           ))}
 
@@ -780,11 +780,11 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
               padding: '10px 11px',
             }}
           >
-            <div style={{ fontSize: '11px', fontWeight: 700, color: '#F1F5F9', display: 'flex', alignItems: 'center', gap: '5px' }}>
+            <div style={{ fontSize: '12px', fontWeight: 700, color: '#F1F5F9', display: 'flex', alignItems: 'center', gap: '5px' }}>
               <Sparkles size={13} color="#38BDF8" />
               <span>{t('wave2.eodTomorrowAction')}</span>
             </div>
-            <div style={{ fontSize: '11.5px', color: '#E2E8F0', marginTop: '4px', lineHeight: 1.45 }}>
+            <div style={{ fontSize: '12px', color: '#E2E8F0', marginTop: '4px', lineHeight: 1.45 }}>
               {eodReport.tomorrowSingleActionTr}
             </div>
           </div>
@@ -808,7 +808,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                 borderRadius: '0px',
                 padding: '6px 10px',
                 color: '#FFFFFF',
-                fontSize: '11px',
+                fontSize: '12px',
                 fontWeight: 700,
                 cursor: 'pointer',
               }}
@@ -853,7 +853,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                 borderRadius: '0px',
                 padding: '6px 10px',
                 color: '#E2E8F0',
-                fontSize: '11px',
+                fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer',
               }}
@@ -881,7 +881,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                   borderRadius: '0px',
                   padding: '5px 8px',
                   color: '#CBD5E1',
-                  fontSize: '10px',
+                  fontSize: '12px',
                   cursor: 'pointer',
                 }}
               >
@@ -891,7 +891,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
           </div>
 
           {vhfMicNote && (
-            <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>{vhfMicNote}</div>
+            <div style={{ fontSize: '12px', color: '#94A3B8' }}>{vhfMicNote}</div>
           )}
 
           <textarea
@@ -915,7 +915,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
               borderRadius: '0px',
               padding: '9px',
               color: '#F1F5F9',
-              fontSize: '11.5px',
+              fontSize: '12px',
               resize: 'vertical',
             }}
           />
@@ -931,7 +931,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
               border: '1px solid rgba(56, 189, 248, 0.45)',
               borderRadius: '0px',
               padding: '8px 12px',
-              fontSize: '11.5px',
+              fontSize: '12px',
               fontWeight: 700,
               cursor: meetingBusy || !meetingText.trim() ? 'not-allowed' : 'pointer',
               opacity: meetingBusy || !meetingText.trim() ? 0.55 : 1,
@@ -953,17 +953,17 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                 gap: '8px',
               }}
             >
-              <div style={{ fontSize: '11px', color: '#F1F5F9', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '5px' }}>
+              <div style={{ fontSize: '12px', color: '#F1F5F9', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '5px' }}>
                 <CheckCircle2 size={13} color="#34D399" />
                 <span>{meetingResult.executiveDigestTr}</span>
               </div>
               {meetingResult.decisions.map((d) => (
-                <div key={d.id} style={{ fontSize: '11px', color: '#E2E8F0', borderLeft: '2px solid #38BDF8', paddingLeft: '7px' }}>
+                <div key={d.id} style={{ fontSize: '12px', color: '#E2E8F0', borderLeft: '2px solid #38BDF8', paddingLeft: '7px' }}>
                   <strong style={{ color: '#F1F5F9' }}>{t('ui.decisionCapsLabel')}</strong> {d.decisionTitle}
                 </div>
               ))}
               {meetingResult.tasks.map((tk) => (
-                <div key={tk.id} style={{ fontSize: '10.5px', color: '#94A3B8', borderLeft: '2px solid #38BDF8', paddingLeft: '7px' }}>
+                <div key={tk.id} style={{ fontSize: '12px', color: '#94A3B8', borderLeft: '2px solid #38BDF8', paddingLeft: '7px' }}>
                   <strong style={{ color: '#F1F5F9' }}>[{tk.priority}] {tk.portOrVesselRef}:</strong> {tk.titleTr} —{' '}
                   <em>{tk.ownerRoleTr} ({tk.deadlineTr})</em>
                 </div>
@@ -997,7 +997,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                 borderRadius: '0px',
                 padding: '6px 10px',
                 color: '#E2E8F0',
-                fontSize: '11px',
+                fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer',
               }}
@@ -1014,7 +1014,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
               </span>
             </button>
             {compFilename && (
-              <span className="caelus-mono-num" style={{ fontSize: '10.5px', color: '#94A3B8' }}>
+              <span className="caelus-mono-num" style={{ fontSize: '12px', color: '#94A3B8' }}>
                 {compFilename}
               </span>
             )}
@@ -1033,7 +1033,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                   borderRadius: '0px',
                   padding: '5px 8px',
                   color: '#CBD5E1',
-                  fontSize: '10px',
+                  fontSize: '12px',
                   cursor: 'pointer',
                 }}
               >
@@ -1062,7 +1062,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
               borderRadius: '0px',
               padding: '9px',
               color: '#F1F5F9',
-              fontSize: '11px',
+              fontSize: '12px',
             }}
           />
 
@@ -1077,7 +1077,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
               border: '1px solid rgba(56, 189, 248, 0.45)',
               borderRadius: '0px',
               padding: '8px 12px',
-              fontSize: '11.5px',
+              fontSize: '12px',
               fontWeight: 700,
               cursor: !compInputText.trim() ? 'not-allowed' : 'pointer',
               opacity: !compInputText.trim() ? 0.55 : 1,
@@ -1096,11 +1096,11 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                 padding: '10px',
               }}
             >
-              <div style={{ fontSize: '11px', fontWeight: 700, color: '#F1F5F9', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '5px' }}>
+              <div style={{ fontSize: '12px', fontWeight: 700, color: '#F1F5F9', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '5px' }}>
                 <AlertTriangle size={13} color="#38BDF8" />
                 <span>{compResult.summaryTr}</span>
               </div>
-              <table style={{ width: '100%', fontSize: '10.5px', borderCollapse: 'collapse', color: '#E2E8F0' }}>
+              <table style={{ width: '100%', fontSize: '12px', borderCollapse: 'collapse', color: '#E2E8F0' }}>
                 <thead>
                   <tr style={{ color: '#38BDF8', borderBottom: '1px solid var(--caelus-border-subtle)' }}>
                     <th style={{ textAlign: 'left', padding: '4px' }}>{t('ui.departureHeader')}</th>

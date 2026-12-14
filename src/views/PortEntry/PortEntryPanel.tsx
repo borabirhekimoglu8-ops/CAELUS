@@ -443,7 +443,7 @@ export function PortEntryPanel(props: {
 
           <div data-testid="port-entry-summary" style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
             {(['required', 'conditional', 'upcoming', 'unknown'] as const).map((s) => (
-              <span key={s} style={{ fontSize: 11.5, padding: '3px 8px', border: `1px solid ${STATUS_TONE[s].border}`, color: STATUS_TONE[s].fg, background: STATUS_TONE[s].bg }}>
+              <span key={s} style={{ fontSize: 12, padding: '3px 8px', border: `1px solid ${STATUS_TONE[s].border}`, color: STATUS_TONE[s].fg, background: STATUS_TONE[s].bg }}>
                 {`${c[s]} ${data.summary[s]}`}
               </span>
             ))}
@@ -466,28 +466,28 @@ export function PortEntryPanel(props: {
                     style={{ borderLeft: `2px solid ${STATUS_TONE[r.status].border}`, padding: '4px 0 4px 10px', display: 'flex', flexDirection: 'column', gap: 2 }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
                       <span style={{ fontSize: 12.5, color: '#E9F0F5', fontWeight: 600 }}>{r.title[lang]}</span>
-                      <span style={{ fontSize: 11, color: STATUS_TONE[r.status].fg, whiteSpace: 'nowrap' }}>
+                      <span style={{ fontSize: 12, color: STATUS_TONE[r.status].fg, whiteSpace: 'nowrap' }}>
                         {c[r.status]}
                         {r.status === 'upcoming' && r.effectiveFrom ? ` · ${c.from} ${r.effectiveFrom}` : ''}
                       </span>
                     </div>
-                    <span style={{ fontSize: 11.5, color: '#8CA2B3' }}>{r.reason[lang]}</span>
+                    <span style={{ fontSize: 12, color: '#8CA2B3' }}>{r.reason[lang]}</span>
                     {r.status === 'unknown' && r.missing.length > 0 && (
-                      <span style={{ fontSize: 11.5, color: '#F2A3A3' }}>{`${c.missing}: ${r.missing.map((m) => MISSING_LABEL[m]?.[lang] ?? m).join(', ')}`}</span>
+                      <span style={{ fontSize: 12, color: '#F2A3A3' }}>{`${c.missing}: ${r.missing.map((m) => MISSING_LABEL[m]?.[lang] ?? m).join(', ')}`}</span>
                     )}
-                    <a href={r.sourceUrl} target="_blank" rel="noreferrer" style={{ fontSize: 11, color: '#5FA9C9' }}>{r.basis}</a>
+                    <a href={r.sourceUrl} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: '#5FA9C9' }}>{r.basis}</a>
                   </article>
                 ))}
               </section>
             );
           })}
 
-          <p style={{ margin: 0, fontSize: 11.5, color: '#8CA2B3' }}>{c.national}</p>
+          <p style={{ margin: 0, fontSize: 12, color: '#8CA2B3' }}>{c.national}</p>
 
           <section style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
             <h4 style={{ margin: 0, fontSize: 12, fontWeight: 650, color: '#B6C6D2' }}>{c.verify}</h4>
             {data.verifyAt.map((l) => (
-              <a key={l.id} href={l.url} target="_blank" rel="noreferrer" style={{ fontSize: 11.5, color: '#9CD8F0' }}>
+              <a key={l.id} href={l.url} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: '#9CD8F0' }}>
                 {`${l.label}${l.loginRequired ? ` (${c.login})` : ''}`}
               </a>
             ))}
@@ -498,7 +498,7 @@ export function PortEntryPanel(props: {
           <section data-testid="port-entry-agents" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <h4 style={{ margin: 0, fontSize: 12, fontWeight: 650, color: '#B6C6D2' }}>{c.agents}</h4>
             {data.port.countryIso2 === 'TR' && (
-              <a href="https://acente.uab.gov.tr" target="_blank" rel="noreferrer" style={{ fontSize: 11.5, color: '#9CD8F0' }}>{c.agentsRegistryTr}</a>
+              <a href="https://acente.uab.gov.tr" target="_blank" rel="noreferrer" style={{ fontSize: 12, color: '#9CD8F0' }}>{c.agentsRegistryTr}</a>
             )}
             {agents === null && <span style={{ fontSize: 12, color: '#8CA2B3' }}>{c.agentsLoading}</span>}
             {agents && agents.length === 0 && <span style={{ fontSize: 12, color: '#8CA2B3' }}>{c.agentsNone}</span>}

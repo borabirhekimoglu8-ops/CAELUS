@@ -319,7 +319,7 @@ export const CertsScreen: React.FC = () => {
                   flexDirection: 'column',
                   alignItems: 'center',
                   gap: 2,
-                  fontSize: 10.5,
+                  fontSize: 12,
                   border: '1px solid var(--cx-line)',
                   borderRadius: 4,
                   padding: '4px 0',

@@ -425,7 +425,7 @@ export const WorldMonitorTab: React.FC = () => {
               border: '1px solid var(--caelus-border-subtle)',
             }}
           >
-            <div style={{ fontSize: '11px', color: 'var(--caelus-ink-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+            <div style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
               {kpi.label}
             </div>
             <div
@@ -439,7 +439,7 @@ export const WorldMonitorTab: React.FC = () => {
             >
               {kpi.val}
             </div>
-            <div className="caelus-telemetry-num" style={{ fontSize: '10.5px', color: 'var(--caelus-accent-cyan)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: 'var(--caelus-accent-cyan)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
               {kpi.sub}
             </div>
           </div>
@@ -474,7 +474,7 @@ export const WorldMonitorTab: React.FC = () => {
             <span
               data-testid="worldmonitor-reference-badge"
               style={{
-                fontSize: '10.5px',
+                fontSize: '12px',
                 padding: '3px 9px',
                 borderRadius: '0px',
                 border: '1px solid var(--caelus-border-subtle)',
@@ -491,7 +491,7 @@ export const WorldMonitorTab: React.FC = () => {
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '5px',
-                  fontSize: '10.5px',
+                  fontSize: '12px',
                   padding: '3px 9px',
                   borderRadius: '0px',
                   border: '1px solid rgba(52, 211, 153, 0.55)',
@@ -514,7 +514,7 @@ export const WorldMonitorTab: React.FC = () => {
                 alignItems: 'center',
                 gap: '5px',
                 padding: '4px 10px',
-                fontSize: '11px',
+                fontSize: '12px',
                 borderRadius: '0px',
               }}
             >
@@ -537,7 +537,7 @@ export const WorldMonitorTab: React.FC = () => {
             }}
           >
             <div>{ui.noLiveStraitsYet}</div>
-            <div style={{ fontSize: '11px', color: 'var(--caelus-ink-muted)', marginTop: '6px' }}>
+            <div style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)', marginTop: '6px' }}>
               {ui.awaitingLiveDetail}
             </div>
           </div>
@@ -575,7 +575,7 @@ export const WorldMonitorTab: React.FC = () => {
                       <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--caelus-ink-primary)' }}>
                         {localizeStraitName(st.id, st.name, locale)}
                       </div>
-                      <div className="caelus-telemetry-num" style={{ fontSize: '10.5px', color: 'var(--caelus-ink-muted)' }}>
+                      <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)' }}>
                         {`${st.center_lat_deg.toFixed(2)}°N · ${st.center_lon_deg.toFixed(2)}°E · ${localizeFeedMode(st.mode)} · SHA-256:${st.sha256.slice(0, 10)}`}
                       </div>
                     </div>
@@ -593,7 +593,7 @@ export const WorldMonitorTab: React.FC = () => {
                         border: '1px solid var(--caelus-border-strong)',
                         background: '#000000',
                         color: '#E2E8F0',
-                        fontSize: '10px',
+                        fontSize: '12px',
                         cursor: 'pointer',
                       }}
                     >
@@ -615,7 +615,7 @@ export const WorldMonitorTab: React.FC = () => {
                         border: '1px solid rgba(52, 211, 153, 0.45)',
                         borderRadius: '0px',
                         padding: '5px 8px',
-                        fontSize: '10px',
+                        fontSize: '12px',
                         color: '#6EE7B7',
                       }}
                     >
@@ -634,7 +634,7 @@ export const WorldMonitorTab: React.FC = () => {
                           background: 'transparent',
                           border: 'none',
                           color: '#FCD34D',
-                          fontSize: '10px',
+                          fontSize: '12px',
                           cursor: 'pointer',
                           padding: 0,
                         }}
@@ -659,70 +659,70 @@ export const WorldMonitorTab: React.FC = () => {
                       }}
                     >
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px' }}>
-                        <label style={{ fontSize: '10px', color: '#94A3B8' }}>
+                        <label style={{ fontSize: '12px', color: '#94A3B8' }}>
                           {ui.waitNbLabel}
-                          <input type="number" step="0.1" value={draftNb} onChange={(e) => setDraftNb(e.target.value)} className="caelus-input" style={{ width: '100%', padding: '4px 6px', fontSize: '11px', marginTop: '2px' }} />
+                          <input type="number" step="0.1" value={draftNb} onChange={(e) => setDraftNb(e.target.value)} className="caelus-input" style={{ width: '100%', padding: '4px 6px', fontSize: '12px', marginTop: '2px' }} />
                         </label>
-                        <label style={{ fontSize: '10px', color: '#94A3B8' }}>
+                        <label style={{ fontSize: '12px', color: '#94A3B8' }}>
                           {ui.waitSbLabel}
-                          <input type="number" step="0.1" value={draftSb} onChange={(e) => setDraftSb(e.target.value)} className="caelus-input" style={{ width: '100%', padding: '4px 6px', fontSize: '11px', marginTop: '2px' }} />
+                          <input type="number" step="0.1" value={draftSb} onChange={(e) => setDraftSb(e.target.value)} className="caelus-input" style={{ width: '100%', padding: '4px 6px', fontSize: '12px', marginTop: '2px' }} />
                         </label>
-                        <label style={{ fontSize: '10px', color: '#94A3B8' }}>
+                        <label style={{ fontSize: '12px', color: '#94A3B8' }}>
                           {ui.currentLabel}
-                          <input type="number" step="0.1" value={draftCurrent} onChange={(e) => setDraftCurrent(e.target.value)} className="caelus-input" style={{ width: '100%', padding: '4px 6px', fontSize: '11px', marginTop: '2px' }} />
+                          <input type="number" step="0.1" value={draftCurrent} onChange={(e) => setDraftCurrent(e.target.value)} className="caelus-input" style={{ width: '100%', padding: '4px 6px', fontSize: '12px', marginTop: '2px' }} />
                         </label>
-                        <label style={{ fontSize: '10px', color: '#94A3B8' }}>
+                        <label style={{ fontSize: '12px', color: '#94A3B8' }}>
                           {ui.transitsLabel}
-                          <input type="number" value={draftTransits} onChange={(e) => setDraftTransits(e.target.value)} className="caelus-input" style={{ width: '100%', padding: '4px 6px', fontSize: '11px', marginTop: '2px' }} />
+                          <input type="number" value={draftTransits} onChange={(e) => setDraftTransits(e.target.value)} className="caelus-input" style={{ width: '100%', padding: '4px 6px', fontSize: '12px', marginTop: '2px' }} />
                         </label>
                       </div>
                       <div style={{ display: 'grid', gridTemplateColumns: '1.7fr 0.7fr', gap: '6px' }}>
-                        <label style={{ fontSize: '10px', color: '#94A3B8' }}>
+                        <label style={{ fontSize: '12px', color: '#94A3B8' }}>
                           {ui.sourceLabel}
-                          <input type="text" data-testid={`chokepoint-source-input-${st.id}`} value={draftSource} onChange={(e) => setDraftSource(e.target.value)} placeholder={ui.sourcePlaceholder} className="caelus-input" style={{ width: '100%', padding: '5px 7px', fontSize: '11px', marginTop: '2px' }} />
+                          <input type="text" data-testid={`chokepoint-source-input-${st.id}`} value={draftSource} onChange={(e) => setDraftSource(e.target.value)} placeholder={ui.sourcePlaceholder} className="caelus-input" style={{ width: '100%', padding: '5px 7px', fontSize: '12px', marginTop: '2px' }} />
                         </label>
-                        <label style={{ fontSize: '10px', color: '#94A3B8' }}>
+                        <label style={{ fontSize: '12px', color: '#94A3B8' }}>
                           {ui.riskLabel}
-                          <select value={draftRisk} onChange={(e) => setDraftRisk(e.target.value as 'normal' | 'elevated' | 'high')} className="caelus-input" style={{ width: '100%', padding: '5px 7px', fontSize: '11px', marginTop: '2px' }}>
+                          <select value={draftRisk} onChange={(e) => setDraftRisk(e.target.value as 'normal' | 'elevated' | 'high')} className="caelus-input" style={{ width: '100%', padding: '5px 7px', fontSize: '12px', marginTop: '2px' }}>
                             <option value="normal">{t('ui.riskNormal')}</option>
                             <option value="elevated">{t('ui.riskElevated')}</option>
                             <option value="high">{t('ui.riskHigh')}</option>
                           </select>
                         </label>
                       </div>
-                      <label style={{ fontSize: '10px', color: '#94A3B8' }}>
+                      <label style={{ fontSize: '12px', color: '#94A3B8' }}>
                         {ui.noteLabel}
-                        <input type="text" value={draftNote} onChange={(e) => setDraftNote(e.target.value)} className="caelus-input" style={{ width: '100%', padding: '5px 7px', fontSize: '11px', marginTop: '2px' }} />
+                        <input type="text" value={draftNote} onChange={(e) => setDraftNote(e.target.value)} className="caelus-input" style={{ width: '100%', padding: '5px 7px', fontSize: '12px', marginTop: '2px' }} />
                       </label>
-                      {formError && <div style={{ fontSize: '10.5px', color: '#F87171' }}>{formError}</div>}
+                      {formError && <div style={{ fontSize: '12px', color: '#F87171' }}>{formError}</div>}
                       <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '6px' }}>
-                        <button type="button" onClick={() => setEditingId(null)} className="caelus-btn-ghost" style={{ padding: '4px 9px', fontSize: '11px', cursor: 'pointer' }}>{ui.cancelBtn}</button>
-                        <button type="button" data-testid={`chokepoint-save-btn-${st.id}`} onClick={() => void handleSaveOverride(st.id)} className="caelus-btn-primary" style={{ padding: '4px 10px', fontSize: '11px', fontWeight: 600, cursor: 'pointer' }}>{ui.saveProofBtn}</button>
+                        <button type="button" onClick={() => setEditingId(null)} className="caelus-btn-ghost" style={{ padding: '4px 9px', fontSize: '12px', cursor: 'pointer' }}>{ui.cancelBtn}</button>
+                        <button type="button" data-testid={`chokepoint-save-btn-${st.id}`} onClick={() => void handleSaveOverride(st.id)} className="caelus-btn-primary" style={{ padding: '4px 10px', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}>{ui.saveProofBtn}</button>
                       </div>
                     </div>
                   ) : (
                     <>
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px', fontSize: '12px' }}>
                         <div style={{ background: '#000000', border: '1px solid #222222', padding: '7px 9px' }}>
-                          <div style={{ fontSize: '10px', color: 'var(--caelus-ink-muted)' }}>{ui.waitLabel}</div>
+                          <div style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)' }}>{ui.waitLabel}</div>
                           <div className="caelus-telemetry-num" style={{ color: 'var(--caelus-ink-primary)', fontWeight: 600 }}>
                             {`${waitNb} ${ui.hourUnit} / ${waitSb} ${ui.hourUnit}`}
                           </div>
                         </div>
                         <div style={{ background: '#000000', border: '1px solid #222222', padding: '7px 9px' }}>
-                          <div style={{ fontSize: '10px', color: 'var(--caelus-ink-muted)' }}>{ui.currentLabel}</div>
+                          <div style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)' }}>{ui.currentLabel}</div>
                           <div className="caelus-telemetry-num" style={{ color: 'var(--caelus-ink-primary)', fontWeight: 600 }}>
                             {`${currentKt} ${ui.knotsUnit}`}
                           </div>
                         </div>
                         <div style={{ background: '#000000', border: '1px solid #222222', padding: '7px 9px' }}>
-                          <div style={{ fontSize: '10px', color: 'var(--caelus-ink-muted)' }}>{ui.transitsLabel}</div>
+                          <div style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)' }}>{ui.transitsLabel}</div>
                           <div className="caelus-telemetry-num" style={{ color: 'var(--caelus-ink-primary)', fontWeight: 700 }}>
                             {transits}
                           </div>
                         </div>
                       </div>
-                      <div style={{ fontSize: '11.5px', color: 'var(--caelus-ink-secondary)', lineHeight: 1.45 }}>
+                      <div style={{ fontSize: '12px', color: 'var(--caelus-ink-secondary)', lineHeight: 1.45 }}>
                         {noteText}
                       </div>
                     </>
@@ -753,7 +753,7 @@ export const WorldMonitorTab: React.FC = () => {
                   padding: '8px 10px',
                   background: '#000000',
                   border: '1px solid #222222',
-                  fontSize: '11px',
+                  fontSize: '12px',
                   flexWrap: 'wrap',
                 }}
               >
@@ -811,14 +811,14 @@ export const WorldMonitorTab: React.FC = () => {
                   <div style={{ fontSize: '12px', color: 'var(--caelus-ink-secondary)', marginTop: '3px' }}>
                     {locCit.summary}
                   </div>
-                  <div className="caelus-telemetry-num" style={{ fontSize: '10px', color: '#94A3B8', marginTop: '4px' }}>
+                  <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#94A3B8', marginTop: '4px' }}>
                     {`${cit.fetched_at.slice(0, 19)} UTC · SHA-256: ${cit.sha256.slice(0, 16)} · ${locCit.mode}`}
                   </div>
                 </div>
                 <span
                   style={{
                     whiteSpace: 'nowrap',
-                    fontSize: '10.5px',
+                    fontSize: '12px',
                     padding: '3px 8px',
                     borderRadius: '0px',
                     border: '1px solid #333333',

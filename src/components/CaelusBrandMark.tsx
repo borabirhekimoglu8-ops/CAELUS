@@ -112,7 +112,7 @@ export const CaelusBrandMark: React.FC<CaelusBrandMarkProps> = ({
           >
             {t('ui.brandCaelus')}
           </div>
-          <div style={{ fontSize: '11px', color: '#94A3B8' }}>{resolvedSubtitle}</div>
+          <div style={{ fontSize: '12px', color: '#94A3B8' }}>{resolvedSubtitle}</div>
         </div>
       </div>
     );
@@ -157,7 +157,7 @@ export const CaelusBrandMark: React.FC<CaelusBrandMarkProps> = ({
         </div>
         <div
           style={{
-            fontSize: '10px',
+            fontSize: '12px',
             color: '#94A3B8',
             letterSpacing: '0.06em',
             textTransform: 'uppercase',

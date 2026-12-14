@@ -380,11 +380,11 @@ export const GBrainCorporateTab: React.FC = () => {
             padding: '16px 18px',
           }}
         >
-          <div style={{ fontSize: '11.5px', color: 'var(--caelus-ink-muted)' }}>{ui.decisionCountLabel}</div>
+          <div style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)' }}>{ui.decisionCountLabel}</div>
           <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--caelus-ink-primary)', marginTop: '6px' }}>
             {decisions.length} {ui.recordsUnit}
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--caelus-accent-cyan)', marginTop: '3px' }}>
+          <div style={{ fontSize: '12px', color: 'var(--caelus-accent-cyan)', marginTop: '3px' }}>
             {ui.dbActiveSub}
           </div>
         </div>
@@ -396,11 +396,11 @@ export const GBrainCorporateTab: React.FC = () => {
             padding: '16px 18px',
           }}
         >
-          <div style={{ fontSize: '11.5px', color: 'var(--caelus-ink-muted)' }}>{ui.annualProfitLabel}</div>
+          <div style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)' }}>{ui.annualProfitLabel}</div>
           <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--caelus-ink-primary)', marginTop: '6px' }}>
             {totalEbitda.toLocaleString(locale === 'tr' ? 'tr-TR' : 'en-US')} €
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--caelus-accent-cyan)', marginTop: '3px' }}>
+          <div style={{ fontSize: '12px', color: 'var(--caelus-accent-cyan)', marginTop: '3px' }}>
             {ui.annualContributionSub}
           </div>
         </div>
@@ -412,11 +412,11 @@ export const GBrainCorporateTab: React.FC = () => {
             padding: '16px 18px',
           }}
         >
-          <div style={{ fontSize: '11.5px', color: 'var(--caelus-ink-muted)' }}>{ui.validDocsLabel}</div>
+          <div style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)' }}>{ui.validDocsLabel}</div>
           <div style={{ fontSize: '24px', fontWeight: 700, color: 'var(--caelus-ink-primary)', marginTop: '6px' }}>
             {documents.length} {ui.docsUnit}
           </div>
-          <div style={{ fontSize: '11px', color: 'var(--caelus-accent-cyan)', marginTop: '3px' }}>
+          <div style={{ fontSize: '12px', color: 'var(--caelus-accent-cyan)', marginTop: '3px' }}>
             {ui.docsSub}
           </div>
         </div>
@@ -433,7 +433,7 @@ export const GBrainCorporateTab: React.FC = () => {
             flexWrap: 'wrap',
             justifyContent: 'space-between',
             gap: '8px',
-            fontSize: '11.5px',
+            fontSize: '12px',
             color: 'var(--caelus-ink-secondary)',
           }}
         >
@@ -451,7 +451,7 @@ export const GBrainCorporateTab: React.FC = () => {
           </span>
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             {lastCrdtSync && (
-              <span data-testid="gbrain-crdt-sync-status" style={{ fontSize: '10.5px', color: '#34D399', fontWeight: 600 }}>
+              <span data-testid="gbrain-crdt-sync-status" style={{ fontSize: '12px', color: '#34D399', fontWeight: 600 }}>
                 {`${lastCrdtSync.mode === 'carbon_daemon' ? ui.crdtDaemonSynced : ui.crdtLocalSynced} (${lastCrdtSync.updatedEntries})${lastCrdtSync.crdtRootBlake3 ? ` • ${lastCrdtSync.crdtRootBlake3.slice(0, 10)}` : ''}`}
               </span>
             )}
@@ -466,7 +466,7 @@ export const GBrainCorporateTab: React.FC = () => {
                 alignItems: 'center',
                 gap: '5px',
                 padding: '3px 9px',
-                fontSize: '10.5px',
+                fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer',
               }}
@@ -509,11 +509,11 @@ export const GBrainCorporateTab: React.FC = () => {
         </div>
         {vaultQuery.trim().length > 0 && (
           <div data-testid="gbrain-semantic-search-results" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-            <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--caelus-accent-cyan)' }}>
+            <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--caelus-accent-cyan)' }}>
               {`${ui.vaultSearchResultsLabel} (${semanticVaultHits.length})`}
             </div>
             {semanticVaultHits.length === 0 ? (
-              <div style={{ fontSize: '11.5px', color: 'var(--caelus-ink-muted)' }}>{ui.vaultSearchEmpty}</div>
+              <div style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)' }}>{ui.vaultSearchEmpty}</div>
             ) : (
               semanticVaultHits.map((hit) => (
                 <div
@@ -533,11 +533,11 @@ export const GBrainCorporateTab: React.FC = () => {
                     <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--caelus-ink-primary)' }}>
                       {hit.doc.title}
                     </div>
-                    <div style={{ fontSize: '10.5px', color: 'var(--caelus-ink-muted)' }}>
+                    <div style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)' }}>
                       {`${hit.doc.category || ''} • ${hit.doc.sourceOrigin || ''}`}
                     </div>
                   </div>
-                  <span style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--caelus-accent-cyan)', whiteSpace: 'nowrap' }}>
+                  <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--caelus-accent-cyan)', whiteSpace: 'nowrap' }}>
                     {`BM25+Sem ${hit.score.toFixed(2)}`}
                   </span>
                 </div>
@@ -561,7 +561,7 @@ export const GBrainCorporateTab: React.FC = () => {
         }}
       >
         <div>
-          <label htmlFor="gbrain-decision-title" style={{ display: 'block', fontSize: '11px', color: 'var(--caelus-ink-secondary)', marginBottom: '5px' }}>
+          <label htmlFor="gbrain-decision-title" style={{ display: 'block', fontSize: '12px', color: 'var(--caelus-ink-secondary)', marginBottom: '5px' }}>
             {ui.decisionTitleLabel}
           </label>
           <input
@@ -580,7 +580,7 @@ export const GBrainCorporateTab: React.FC = () => {
           />
         </div>
         <div>
-          <label htmlFor="gbrain-corridor-code" style={{ display: 'block', fontSize: '11px', color: 'var(--caelus-ink-secondary)', marginBottom: '5px' }}>
+          <label htmlFor="gbrain-corridor-code" style={{ display: 'block', fontSize: '12px', color: 'var(--caelus-ink-secondary)', marginBottom: '5px' }}>
             {ui.corridorCodeLabel}
           </label>
           <input
@@ -598,7 +598,7 @@ export const GBrainCorporateTab: React.FC = () => {
           />
         </div>
         <div>
-          <label htmlFor="gbrain-citation-src" style={{ display: 'block', fontSize: '11px', color: 'var(--caelus-ink-secondary)', marginBottom: '5px' }}>
+          <label htmlFor="gbrain-citation-src" style={{ display: 'block', fontSize: '12px', color: 'var(--caelus-ink-secondary)', marginBottom: '5px' }}>
             {ui.citationLabel}
           </label>
           <input
@@ -617,7 +617,7 @@ export const GBrainCorporateTab: React.FC = () => {
           />
         </div>
         <div>
-          <label htmlFor="gbrain-annual-target" style={{ display: 'block', fontSize: '11px', color: 'var(--caelus-ink-secondary)', marginBottom: '5px' }}>
+          <label htmlFor="gbrain-annual-target" style={{ display: 'block', fontSize: '12px', color: 'var(--caelus-ink-secondary)', marginBottom: '5px' }}>
             {ui.annualTargetLabel}
           </label>
           <input
@@ -691,7 +691,7 @@ export const GBrainCorporateTab: React.FC = () => {
                       +{d.expected_annual_ebitda_eur.toLocaleString(locale === 'tr' ? 'tr-TR' : 'en-US')} €
                     </span>
                   </div>
-                  <div style={{ fontSize: '11.5px', color: 'var(--caelus-ink-muted)', marginTop: '4px' }}>
+                  <div style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)', marginTop: '4px' }}>
                     {ui.corridorWord}: {d.corridor_code} • {ui.sourceWord}: {d.citation_source} • {ui.dateWord}: {d.created_at}
                   </div>
                 </div>
@@ -729,12 +729,12 @@ export const GBrainCorporateTab: React.FC = () => {
               gap: '8px',
             }}
           >
-            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--caelus-accent-cyan)' }}>
+            <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--caelus-accent-cyan)' }}>
               {ui.addDocTitle}
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: '8px' }}>
               <div>
-                <label htmlFor="gbrain-doc-title" style={{ display: 'block', fontSize: '10px', color: 'var(--caelus-ink-secondary)', marginBottom: '3px' }}>
+                <label htmlFor="gbrain-doc-title" style={{ display: 'block', fontSize: '12px', color: 'var(--caelus-ink-secondary)', marginBottom: '3px' }}>
                   {ui.docNameLabel}
                 </label>
                 <input
@@ -749,7 +749,7 @@ export const GBrainCorporateTab: React.FC = () => {
                 />
               </div>
               <div>
-                <label htmlFor="gbrain-doc-type" style={{ display: 'block', fontSize: '10px', color: 'var(--caelus-ink-secondary)', marginBottom: '3px' }}>
+                <label htmlFor="gbrain-doc-type" style={{ display: 'block', fontSize: '12px', color: 'var(--caelus-ink-secondary)', marginBottom: '3px' }}>
                   {ui.docTypeLabel}
                 </label>
                 <select
@@ -768,7 +768,7 @@ export const GBrainCorporateTab: React.FC = () => {
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr auto', gap: '8px', alignItems: 'end' }}>
               <div>
-                <label htmlFor="gbrain-doc-imo" style={{ display: 'block', fontSize: '10px', color: 'var(--caelus-ink-secondary)', marginBottom: '3px' }}>
+                <label htmlFor="gbrain-doc-imo" style={{ display: 'block', fontSize: '12px', color: 'var(--caelus-ink-secondary)', marginBottom: '3px' }}>
                   {ui.vesselImoLabel}
                 </label>
                 <input
@@ -781,7 +781,7 @@ export const GBrainCorporateTab: React.FC = () => {
                 />
               </div>
               <div>
-                <label htmlFor="gbrain-doc-valid" style={{ display: 'block', fontSize: '10px', color: 'var(--caelus-ink-secondary)', marginBottom: '3px' }}>
+                <label htmlFor="gbrain-doc-valid" style={{ display: 'block', fontSize: '12px', color: 'var(--caelus-ink-secondary)', marginBottom: '3px' }}>
                   {ui.validUntilLabel}
                 </label>
                 <input
@@ -802,7 +802,7 @@ export const GBrainCorporateTab: React.FC = () => {
                   height: '32px',
                   padding: '0 12px',
                   borderRadius: '6px',
-                  fontSize: '11.5px',
+                  fontSize: '12px',
                   fontWeight: 600,
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
@@ -827,7 +827,7 @@ export const GBrainCorporateTab: React.FC = () => {
                 <div style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--caelus-ink-primary)' }}>
                   {doc.doc_title}
                 </div>
-                <div style={{ fontSize: '11px', color: 'var(--caelus-ink-muted)', marginTop: '4px' }}>
+                <div style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)', marginTop: '4px' }}>
                   {`${doc.doc_type} • IMO ${doc.vessel_imo} • ${ui.validityWord}: ${doc.valid_until}`}
                 </div>
               </div>

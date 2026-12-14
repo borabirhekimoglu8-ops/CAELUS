@@ -164,7 +164,7 @@ export const ModuleM25ExecA4: React.FC<VisionModuleComponentProps> = ({ ctx }) =
               display: "flex",
               alignItems: "center",
               gap: "6px",
-              fontSize: "10.5px",
+              fontSize: "12px",
               color: "#F1F5F9",
               background: "var(--caelus-surface)",
               border: "1px solid var(--caelus-border-subtle)",
@@ -399,7 +399,7 @@ export const ModuleM45WrkDiff: React.FC<VisionModuleComponentProps> = ({ ctx }) 
                 data-testid="m45-rapids-parquet-badge"
                 className="caelus-telemetry-num"
                 style={{
-                  fontSize: "10px",
+                  fontSize: "12px",
                   fontWeight: 700,
                   color: "var(--caelus-status-cleared-fg)",
                   background: "var(--caelus-status-cleared-bg)",
@@ -432,7 +432,7 @@ export const ModuleM45WrkDiff: React.FC<VisionModuleComponentProps> = ({ ctx }) 
               alignItems: "center",
               justifyContent: "space-between",
               gap: "8px",
-              fontSize: "10.5px",
+              fontSize: "12px",
               color: "var(--caelus-ink-secondary)",
             }}
           >
@@ -453,7 +453,7 @@ export const ModuleM45WrkDiff: React.FC<VisionModuleComponentProps> = ({ ctx }) 
               <button
                 type="button"
                 className="caelus-btn-ghost"
-                style={{ padding: "3px 7px", fontSize: "10px" }}
+                style={{ padding: "3px 7px", fontSize: "12px" }}
                 onClick={() => fileInputRef.current?.click()}
               >
                 {tf("btn-upload")}
@@ -463,7 +463,7 @@ export const ModuleM45WrkDiff: React.FC<VisionModuleComponentProps> = ({ ctx }) 
                   type="button"
                   data-testid="m45-csv-clear-btn"
                   className="caelus-btn-ghost"
-                  style={{ padding: "3px 7px", fontSize: "10px" }}
+                  style={{ padding: "3px 7px", fontSize: "12px" }}
                   onClick={() => offlineInboxStore.clearM45VoyageCsv()}
                 >
                   {tf("dropzone-clear")}

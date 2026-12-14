@@ -141,7 +141,7 @@ export const DesignSystemDialog: React.FC<{ locale: string; onClose: () => void 
           {tokens.map((t) => (
             <li key={t.name} style={{ border: '1px solid #222222' }}>
               <div style={{ height: '44px', background: `var(${t.name})` }} />
-              <div className="caelus-telemetry-num" style={{ padding: '6px 8px', fontSize: '11px', color: '#B4BCC6', lineHeight: 1.4 }}>
+              <div className="caelus-telemetry-num" style={{ padding: '6px 8px', fontSize: '12px', color: '#B4BCC6', lineHeight: 1.4 }}>
                 <div>{t.name.replace('--caelus-', '')}</div>
                 <div style={{ color: '#8A94A3' }}>{t.value}</div>
               </div>
