@@ -61,6 +61,7 @@ export const CERTIFICATE_KINDS: readonly CertificateKind[] = [
   K('wreck', 'wreck', 'Batık Kaldırma Sorumluluk Belgesi (Nairobi)', 'Wreck Removal Liability Certificate'),
   K('clc', 'clc', 'Petrol Kirliliği Sorumluluk Belgesi (CLC)', 'CLC Certificate'),
   K('athens', 'athens', 'Yolcu Sorumluluk Sigorta Belgesi (Atina)', 'Athens Passenger Liability Certificate'),
+  K('pi-coe', null, 'P&I Kulübü Giriş Belgesi (Certificate of Entry)', 'P&I Club Certificate of Entry'),
   K('mlc', 'mlc', 'Denizcilik Çalışma Belgesi (MLC)', 'Maritime Labour Certificate (MLC)'),
   K('ssc', 'ihr', 'Gemi Sağlık Kontrol (Muafiyet) Belgesi', 'Ship Sanitation Control (Exemption) Certificate'),
   K('polar', 'polar', 'Kutup Gemisi Belgesi', 'Polar Ship Certificate'),
@@ -158,7 +159,7 @@ export function certificateState(
 }
 
 /** Picks the entered certificate of one kind with the latest expiry (a renewed one replaces the old). */
-function latestOfKind(certs: ShipCertificate[], kind: string): ShipCertificate | null {
+export function latestOfKind(certs: ShipCertificate[], kind: string): ShipCertificate | null {
   const list = certs.filter((c) => c.kind === kind);
   if (list.length === 0) return null;
   return list.reduce((best, c) => {

@@ -1,0 +1,475 @@
+/*
+ * Deniz atmosferi görsel yönü (12 Aralık 2026).
+ * - Ölçüler: boşluk 8/16/24/40, yazı 12/14/16/20/28/40; 12 px'in altına inilmez.
+ * - Fotoğraf yalnız başlık bandında; form ve soru kutusu düz zeminde.
+ * - Tek vurgu rengi; durum renkleri yalnız durum için.
+ * - Hareket yavaş ve kısa; "hareketi azalt" tercihine uyulur.
+ */
+:root {
+  --cx-space-1: 8px;
+  --cx-space-2: 16px;
+  --cx-space-3: 24px;
+  --cx-space-4: 40px;
+  --cx-text-xs: 12px;
+  --cx-text-sm: 14px;
+  --cx-text-md: 16px;
+  --cx-text-lg: 20px;
+  --cx-text-xl: 28px;
+  --cx-text-2xl: 40px;
+  --cx-sea-deep: #0f172a;
+  --cx-sea-panel: #0a0d12;
+  --cx-sea-line: #334155;
+  --cx-sea-ink: #f8fafc;
+  --cx-sea-ink-2: #cbd5e1;
+  --cx-sea-accent: #38bdf8;
+  --cx-status-warn: #f59e0b;
+  --caelus-home-surface: #05080f;
+  --caelus-home-card-bg: var(--cx-sea-panel);
+  --caelus-home-card-border: var(--cx-sea-line);
+}
+
+/* ---------- Ana ekran ---------- */
+.caelus-home-hero {
+  position: relative;
+  width: 100%;
+  background: var(--caelus-home-surface);
+  border-bottom: 1px solid #1e293b;
+}
+
+.caelus-home-photo-header {
+  position: relative;
+  height: 340px;
+  overflow: hidden;
+}
+
+.caelus-home-photo-foreground {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 0 28px var(--cx-space-3);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--cx-space-2);
+}
+
+.caelus-home-launcher-surface {
+  position: relative;
+  z-index: 10;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: var(--cx-space-3) 28px var(--cx-space-4);
+}
+
+.caelus-home-work-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: var(--cx-space-3);
+  align-items: start;
+}
+
+.caelus-home-ask-card {
+  background: var(--caelus-home-card-bg);
+  border: 1px solid var(--caelus-home-card-border);
+  padding: 20px;
+  color: var(--cx-sea-ink);
+  min-width: 0;
+}
+
+@media (max-width: 1080px) {
+  .caelus-home-work-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 720px) {
+  .caelus-home-photo-header {
+    height: 260px;
+  }
+  .caelus-home-photo-foreground,
+  .caelus-home-launcher-surface {
+    padding-left: var(--cx-space-2);
+    padding-right: var(--cx-space-2);
+  }
+}
+
+#home-launch-help {
+  color: var(--cx-sea-ink-2);
+  font-size: var(--cx-text-sm);
+}
+
+/* ---------- CAELUS'a sor ---------- */
+.caelus-home-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.caelus-home-ask-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cx-space-1);
+}
+
+.caelus-home-ask-title {
+  margin: 0;
+  font-size: var(--cx-text-lg);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.caelus-home-ask-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  border: 1px solid var(--cx-sea-line);
+  color: var(--cx-sea-ink-2);
+  font-size: var(--cx-text-xs);
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+.caelus-home-ask-open:hover {
+  color: var(--cx-sea-ink);
+  border-color: var(--cx-sea-ink-2);
+}
+
+.caelus-home-ask-lead {
+  margin: 0;
+  color: var(--cx-sea-ink-2);
+  font-size: var(--cx-text-sm);
+  line-height: 1.5;
+}
+
+.caelus-home-ask-form {
+  display: flex;
+  gap: var(--cx-space-1);
+  align-items: stretch;
+}
+
+.caelus-home-ask-input {
+  flex: 1;
+  min-width: 0;
+  resize: vertical;
+  background: #000000;
+  border: 1px solid var(--cx-sea-line);
+  color: var(--cx-sea-ink);
+  font: inherit;
+  font-size: var(--cx-text-sm);
+  line-height: 1.5;
+  padding: 10px 12px;
+}
+
+.caelus-home-ask-input:focus-visible {
+  outline: 2px solid var(--cx-sea-accent);
+  outline-offset: 1px;
+}
+
+.caelus-home-ask-submit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 var(--cx-space-2);
+  font-size: var(--cx-text-sm);
+  white-space: nowrap;
+}
+
+.caelus-home-ask-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--cx-space-1);
+}
+
+.caelus-home-ask-chip {
+  background: transparent;
+  border: 1px solid var(--cx-sea-line);
+  color: var(--cx-sea-ink-2);
+  font-size: var(--cx-text-xs);
+  line-height: 1.4;
+  padding: 6px 10px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.caelus-home-ask-chip:hover:not(:disabled) {
+  color: var(--cx-sea-ink);
+  border-color: var(--cx-sea-ink-2);
+}
+
+.caelus-home-ask-answer:empty {
+  display: none;
+}
+
+.caelus-home-ask-answer {
+  border-top: 1px solid #1e293b;
+  padding-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--cx-space-1);
+}
+
+.caelus-home-ask-text {
+  margin: 0;
+  font-size: var(--cx-text-sm);
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+.caelus-home-ask-error {
+  margin: 0;
+  color: var(--cx-status-warn);
+  font-size: var(--cx-text-sm);
+}
+
+.caelus-home-ask-source {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px var(--cx-space-1);
+  font-size: var(--cx-text-xs);
+  color: var(--cx-sea-ink-2);
+}
+
+.caelus-home-ask-source a {
+  color: var(--cx-sea-accent);
+  text-decoration: underline;
+}
+
+.caelus-home-ask-why summary,
+.caelus-route-result-row summary {
+  cursor: pointer;
+}
+
+.caelus-home-ask-why summary {
+  font-size: var(--cx-text-xs);
+  color: var(--cx-sea-ink-2);
+}
+
+.caelus-home-ask-why p {
+  margin: 6px 0 0;
+  font-size: var(--cx-text-xs);
+  color: var(--cx-sea-ink-2);
+  line-height: 1.5;
+}
+
+/* ---------- Rota özeti paneli ---------- */
+.caelus-route-result-panel {
+  position: absolute;
+  top: 64px;
+  right: 14px;
+  z-index: 12;
+  width: 320px;
+  max-width: calc(100% - 28px);
+  max-height: calc(100% - 64px - 170px);
+  min-height: 48px;
+  overflow-y: auto;
+  background: var(--cx-sea-panel);
+  border: 1px solid var(--cx-sea-line);
+  color: var(--cx-sea-ink);
+  font-size: var(--cx-text-sm);
+}
+
+.caelus-route-result-head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--cx-space-1);
+  padding: 12px var(--cx-space-2);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #1e293b;
+  color: var(--cx-sea-ink);
+  font-size: var(--cx-text-md);
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.caelus-route-result-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.caelus-route-result-row {
+  border-bottom: 1px solid #1e293b;
+  padding: 10px var(--cx-space-2);
+}
+
+.caelus-route-result-row summary {
+  list-style: none;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--cx-space-1);
+}
+
+.caelus-route-result-row summary::-webkit-details-marker {
+  display: none;
+}
+
+.caelus-route-result-label {
+  color: var(--cx-sea-ink-2);
+  font-size: var(--cx-text-sm);
+}
+
+.caelus-route-result-value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: right;
+}
+
+.caelus-route-result-value.tone-warn {
+  color: var(--cx-status-warn);
+}
+
+.caelus-route-result-value.tone-muted {
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.caelus-route-result-why {
+  margin: var(--cx-space-1) 0 0;
+  font-size: var(--cx-text-xs);
+  line-height: 1.5;
+  color: var(--cx-sea-ink-2);
+}
+
+.caelus-route-result-jump {
+  margin: 0 var(--cx-space-2) 10px;
+  align-self: flex-start;
+  background: transparent;
+  border: 1px solid var(--cx-sea-line);
+  color: var(--cx-sea-accent);
+  font-size: var(--cx-text-xs);
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+@media (max-width: 720px) {
+  .caelus-route-result-panel {
+    width: auto;
+    left: 14px;
+    max-height: 45%;
+  }
+}
+
+/* ---------- 3B harita açılamazsa düz çizim ---------- */
+.caelus-route-flat {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 320px;
+  background: var(--cx-sea-deep);
+  color: var(--cx-sea-accent);
+}
+
+.caelus-route-flat-note {
+  position: absolute;
+  top: 64px;
+  left: 14px;
+  z-index: 2;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px var(--cx-space-2);
+  background: var(--cx-sea-panel);
+  border: 1px solid var(--cx-sea-line);
+  color: var(--cx-sea-ink);
+  font-size: var(--cx-text-sm);
+  line-height: 1.5;
+}
+
+.caelus-route-flat-note span {
+  color: var(--cx-sea-ink-2);
+}
+
+.caelus-route-flat-note .cx-btn {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.caelus-route-flat-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.caelus-route-flat-start {
+  fill: var(--cx-sea-ink);
+}
+
+.caelus-route-flat-end {
+  fill: var(--cx-sea-accent);
+}
+
+.caelus-route-flat-label {
+  fill: var(--cx-sea-ink);
+  font-size: 18px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caelus-home-ask *,
+  .caelus-route-result-panel *,
+  .caelus-route-flat * {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* ---------- Boğaz çizimi: hareketli katman (CAELUS'un kendi çizimi) ---------- */
+.caelus-bosphorus-motion { pointer-events: none; }
+.caelus-bosphorus-motion .cxb-clouds { animation: cxbClouds 90s ease-in-out infinite alternate; }
+.caelus-bosphorus-motion .cxb-glints-a { animation: cxbGlintA 14s ease-in-out infinite alternate; }
+.caelus-bosphorus-motion .cxb-glints-b { animation: cxbGlintB 19s ease-in-out infinite alternate; }
+.caelus-bosphorus-motion .cxb-twinkle { animation: cxbTwinkle 4.5s ease-in-out infinite; }
+.caelus-bosphorus-motion .cxb-ferry { animation: cxbFerry 80s linear infinite; }
+.caelus-bosphorus-motion[data-paused='true'] * { animation-play-state: paused; }
+@keyframes cxbClouds { from { transform: translateX(-50px); } to { transform: translateX(50px); } }
+@keyframes cxbGlintA { from { transform: translateX(0); opacity: 1; } to { transform: translateX(-26px); opacity: 0.55; } }
+@keyframes cxbGlintB { from { transform: translateX(0); opacity: 0.6; } to { transform: translateX(22px); opacity: 1; } }
+@keyframes cxbTwinkle { 0%, 100% { opacity: 0.9; } 50% { opacity: 0.25; } }
+@keyframes cxbFerry { from { transform: translateX(-260px); } to { transform: translateX(1860px); } }
+/* Makyajlı Boğaz fotoğrafı: köprülere doğru çok yavaş yakınlaşma */
+.caelus-bosphorus-photo { transform-origin: 72% 55%; animation: cxbPhotoDrift 70s ease-in-out infinite alternate; }
+.caelus-bosphorus-photo[data-paused='true'] { animation-play-state: paused; }
+@keyframes cxbPhotoDrift { from { transform: scale(1); } to { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) {
+  .caelus-bosphorus-motion { display: none; }
+  .caelus-bosphorus-photo { animation: none; }
+}
+
+/* Telefon (390px civarı): hero kısalır, kenar boşlukları daralır, sabah özeti tam genişlik */
+@media (max-width: 480px) {
+  .caelus-home-photo-header {
+    height: 220px;
+  }
+  .caelus-home-brief-inner {
+    padding: 16px 12px !important;
+  }
+  .caelus-home-ask-card {
+    padding: 14px;
+  }
+}
+
+/* Yükleme yer tutucusu: içerik gelene kadar sakin, gri bir blok */
+.caelus-skeleton {
+  min-height: 120px;
+  width: 100%;
+  background: linear-gradient(90deg, rgba(255, 255, 255, 0.04) 0%, rgba(255, 255, 255, 0.09) 50%, rgba(255, 255, 255, 0.04) 100%);
+  background-size: 200% 100%;
+  animation: cxSkeleton 1.6s ease-in-out infinite;
+}
+@keyframes cxSkeleton {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .caelus-skeleton { animation: none; }
+}

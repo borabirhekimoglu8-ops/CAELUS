@@ -34,7 +34,7 @@ interface PrimaryNavigationRailProps {
 
 /**
  * CAELUS OS — Single-Level Left Collapsible Primary Navigation Rail (56px <-> 220px, CLS = 0)
- * Dört ana alan üstte; ikincil beş alan "Diğer" başlığı altında, sakin görünümde.
+ * Dokuz alan beş bölümde: Planla, İzle, Limanlar, Raporlar, Laboratuvar.
  */
 export const PrimaryNavigationRail: React.FC<PrimaryNavigationRailProps> = ({
   activeDomain,
@@ -60,28 +60,31 @@ export const PrimaryNavigationRail: React.FC<PrimaryNavigationRailProps> = ({
     { id: "assistant", label: t("nav.assistant"), icon: Mic },
   ];
 
-  // İlk dört alan günlük işin tamamıdır; diğerleri "Diğer" altında, her zaman tek tıkla erişilebilir.
-  const PRIMARY_IDS: PrimaryDomainId[] = ["globe", "fleet", "ports_authorities", "executive_finance"];
-  const primaryDomains = domains.filter((d) => PRIMARY_IDS.includes(d.id));
-  const secondaryDomains = domains.filter((d) => !PRIMARY_IDS.includes(d.id));
+  // Beş bölüm: her alan tek bir işe bağlı. Hiçbir alan silinmedi, yalnız gruplandı.
+  const SECTIONS: Array<{ key: "plan" | "watch" | "ports" | "reports" | "lab"; ids: PrimaryDomainId[] }> = [
+    { key: "plan", ids: ["globe", "fleet"] },
+    { key: "watch", ids: ["worldmonitor", "market_watch"] },
+    { key: "ports", ids: ["ports_authorities", "manifests_commercial"] },
+    { key: "reports", ids: ["executive_finance", "local_vault"] },
+    { key: "lab", ids: ["assistant"] },
+  ];
 
   const renderItem = (item: (typeof domains)[number]) => {
     const Icon = item.icon;
     const active = activeDomain === item.id;
-    const secondary = !PRIMARY_IDS.includes(item.id);
     return (
       <button
         key={item.id}
         type="button"
         data-testid={`primary-rail-${item.id}`}
-        data-rail-tier={secondary ? "secondary" : "primary"}
+        data-rail-tier="primary"
         aria-current={active ? "page" : undefined}
         title={item.label}
         aria-label={item.label}
         className="caelus-primary-rail-item"
         onClick={() => onSelectDomain(item.id)}
       >
-        <Icon size={secondary ? 15 : 17} />
+        <Icon size={17} />
         <span className="caelus-primary-rail-label">{item.label}</span>
       </button>
     );
@@ -95,13 +98,21 @@ export const PrimaryNavigationRail: React.FC<PrimaryNavigationRailProps> = ({
       className="caelus-primary-rail caelus-rail caelus-no-print"
     >
       <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-        {primaryDomains.map(renderItem)}
-
-        {/* Aşamalı gösterim: ikincil alanlar silinmedi, "Diğer" başlığı altında sakin görünümde duruyor */}
-        <div className="caelus-primary-rail-divider" data-testid="primary-rail-more-divider">
-          <span className="caelus-primary-rail-label caelus-primary-rail-more-label">{tf("rail-more")}</span>
-        </div>
-        {secondaryDomains.map(renderItem)}
+        {SECTIONS.map((section, i) => (
+          <div key={section.key} role="group" aria-label={tf(`rail-section-${section.key}`)} data-testid={`primary-rail-section-${section.key}`} style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+            <div
+              className="caelus-primary-rail-divider"
+              data-testid={i === 1 ? "primary-rail-more-divider" : undefined}
+              style={i === 0 ? { borderTop: "none", marginTop: 0, paddingTop: 0 } : undefined}
+            >
+              <span className="caelus-primary-rail-label caelus-primary-rail-more-label">{tf(`rail-section-${section.key}`)}</span>
+            </div>
+            {section.ids
+              .map((id) => domains.find((d) => d.id === id))
+              .filter((d): d is (typeof domains)[number] => Boolean(d))
+              .map(renderItem)}
+          </div>
+        ))}
       </div>
 
       <button

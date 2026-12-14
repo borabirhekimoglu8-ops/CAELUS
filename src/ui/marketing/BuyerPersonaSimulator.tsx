@@ -336,12 +336,12 @@ export const BuyerPersonaSimulator: React.FC = () => {
             <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
               {t('ui.buyerPersonaTitle')}
             </h3>
-            <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
+            <div style={{ fontSize: '12px', color: '#94A3B8' }}>
               {t('ui.buyerPersonaSubtitle')}
             </div>
           </div>
         </div>
-        <div style={{ textAlign: 'right', fontSize: '11.5px' }}>
+        <div style={{ textAlign: 'right', fontSize: '12px' }}>
           <div data-testid="persona-revenue-total" style={{ color: '#34D399', fontWeight: 700 }}>
             {t('ui.expectedRevenueLabel')} {sim.totalExpectedRevenueEur.toLocaleString(intlLocale)} €
           </div>
@@ -351,7 +351,7 @@ export const BuyerPersonaSimulator: React.FC = () => {
         </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', fontSize: '11px', color: '#CBD5E1' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', fontSize: '12px', color: '#CBD5E1' }}>
         <label>
           {t('ui.newTicketLabel')} <strong style={{ color: '#F1F5F9' }}>{fare} €</strong>
           <input type="range" min={24} max={58} value={fare} onChange={(e) => setFare(Number(e.target.value))} style={{ width: '100%', accentColor: '#38BDF8' }} />
@@ -387,10 +387,10 @@ export const BuyerPersonaSimulator: React.FC = () => {
               <span style={{ color: '#F1F5F9' }}>{p.nameTr}</span>
               <span style={{ color: p.purchaseProbabilityPct >= 62 ? '#34D399' : '#FCA5A5' }}>{t('ui.purchasePctLabel')}{p.purchaseProbabilityPct}</span>
             </div>
-            <div style={{ fontSize: '11px', color: '#94A3B8', marginTop: '4px' }}>
+            <div style={{ fontSize: '12px', color: '#94A3B8', marginTop: '4px' }}>
               {t('ui.dropoffPctLabel')}{p.abandonmentRatePct} {t('ui.estBullet')} {p.expectedPassengers} {t('ui.paxBulletSuffix')} {p.expectedRevenueEur.toLocaleString(intlLocale)} €
             </div>
-            <div style={{ fontSize: '11px', color: '#CBD5E1', marginTop: '5px' }}>{p.reactionSummaryTr}</div>
+            <div style={{ fontSize: '12px', color: '#CBD5E1', marginTop: '5px' }}>{p.reactionSummaryTr}</div>
           </div>
         ))}
       </div>

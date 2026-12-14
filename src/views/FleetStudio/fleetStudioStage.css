@@ -38,7 +38,7 @@
 .fs-hud > * { pointer-events: auto; min-width: 0; }
 
 .fs-eyebrow {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.22em;
   text-transform: uppercase;
@@ -75,7 +75,7 @@
   border-bottom: 1px solid var(--fs-line);
 }
 .fs-strip-head { display: flex; align-items: center; gap: 12px; min-height: 26px; }
-.fs-strip-count { font-size: 11px; color: var(--fs-ink-2); font-variant-numeric: tabular-nums; letter-spacing: 0.06em; }
+.fs-strip-count { font-size: 12px; color: var(--fs-ink-2); font-variant-numeric: tabular-nums; letter-spacing: 0.06em; }
 .fs-strip-arrows { margin-left: auto; display: inline-flex; gap: 4px; }
 .fs-strip-empty { font-size: 12px; color: var(--fs-ink-2); padding: 14px 0 6px; border-top: 1px dashed var(--fs-line); }
 .fs-strip-rail {
@@ -130,17 +130,17 @@
 .fs-card-photo img { width: 100%; height: 100%; object-fit: cover; display: block; filter: saturate(0.9) contrast(1.05); transition: transform 600ms var(--fs-ease); }
 .fs-card:hover .fs-card-photo img { transform: scale(1.04); }
 .fs-card-photo::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(3, 6, 10, 0) 55%, rgba(3, 6, 10, 0.55) 100%); }
-.fs-card-nophoto { display: flex; height: 100%; align-items: center; justify-content: center; gap: 6px; font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--fs-ink-3); }
+.fs-card-nophoto { display: flex; height: 100%; align-items: center; justify-content: center; gap: 6px; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--fs-ink-3); }
 .fs-card-body { display: flex; flex-direction: column; gap: 3px; padding: 8px 10px 9px; min-width: 0; }
 .fs-card-name { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fs-card-meta { display: flex; gap: 8px; font-size: 10px; color: var(--fs-ink-2); font-family: var(--caelus-font-mono); white-space: nowrap; overflow: hidden; }
+.fs-card-meta { display: flex; gap: 8px; font-size: 12px; color: var(--fs-ink-2); font-family: var(--caelus-font-mono); white-space: nowrap; overflow: hidden; }
 .fs-card-log {
   position: absolute;
   top: 6px;
   right: 6px;
   z-index: 2;
   padding: 2px 6px;
-  font-size: 9px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -170,15 +170,15 @@
 .fs-title { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1 1 auto; }
 .fs-title-name { margin: 0; font-size: clamp(22px, 2.4vw, 36px); font-weight: 700; line-height: 1.04; letter-spacing: 0.04em; text-transform: uppercase; color: var(--fs-ink); }
 .fs-title-name.fs-decode { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
-.fs-title-company { font-size: 11px; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; color: var(--fs-ink-2); }
+.fs-title-company { font-size: 12px; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; color: var(--fs-ink-2); }
 .fs-title-company::before { content: ''; display: inline-block; width: 18px; height: 2px; margin-right: 10px; vertical-align: middle; background: var(--fs-brand); }
 .fs-readout { display: flex; flex-direction: column; gap: 8px; margin-top: 4px; }
 .fs-room .fleet-metrics { display: flex; gap: 22px; align-items: flex-end; flex-wrap: wrap; }
 .fs-room .fleet-metric { display: flex; flex-direction: column; gap: 3px; padding-left: 10px; border-left: 1px solid var(--fs-line); }
 .fs-room .fleet-metric-v { font-size: 20px; font-weight: 600; color: var(--fs-ink); line-height: 1; letter-spacing: -0.01em; }
-.fs-room .fleet-metric-v small { font-size: 11px; font-weight: 500; color: var(--fs-ink-3); margin-left: 3px; }
-.fs-room .fleet-metric-k { font-size: 9.5px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--fs-ink-3); white-space: nowrap; }
-.fs-room .fleet-metrics-id { display: flex; gap: 14px; flex-wrap: wrap; font-size: 10.5px; color: var(--fs-ink-3); letter-spacing: 0.06em; }
+.fs-room .fleet-metric-v small { font-size: 12px; font-weight: 500; color: var(--fs-ink-3); margin-left: 3px; }
+.fs-room .fleet-metric-k { font-size: 12px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--fs-ink-3); white-space: nowrap; }
+.fs-room .fleet-metrics-id { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--fs-ink-3); letter-spacing: 0.06em; }
 
 .fs-dock-side { display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; }
 .fs-dock-side .fs-gov { align-items: stretch; }
@@ -198,7 +198,7 @@
 }
 .fs-gov-row .fs-gov-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; flex: 1 1 auto; }
 .fs-gov-row .fs-gov-text > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.fs-gov-diag { max-width: 100%; padding: 5px 9px; border: 1px solid rgba(248, 113, 113, 0.4); background: var(--fs-glass); color: #f87171; font-size: 10px; line-height: 1.35; text-align: right; }
+.fs-gov-diag { max-width: 100%; padding: 5px 9px; border: 1px solid rgba(248, 113, 113, 0.4); background: var(--fs-glass); color: #f87171; font-size: 12px; line-height: 1.35; text-align: right; }
 .fs-gov-popover { position: absolute; bottom: calc(100% + 6px); right: 0; z-index: 20; }
 
 /* ---------------------------------------------------------------- stage cell */
@@ -228,8 +228,8 @@
   pointer-events: none;
 }
 .fs-empty-hint { font-size: 12px; color: var(--fs-ink-2); line-height: 1.55; }
-.fs-banner { padding: 5px 10px; border: 1px solid #d97706; background: rgba(3, 6, 10, 0.9); color: #fde68a; font-size: 10.5px; font-weight: 700; max-width: 100%; }
-.fs-panel { width: 320px; max-width: 100%; padding: 10px; display: flex; flex-direction: column; gap: 7px; font-size: 11px; background: var(--fs-glass); border: 1px solid var(--fs-line); backdrop-filter: blur(10px); }
+.fs-banner { padding: 5px 10px; border: 1px solid #d97706; background: rgba(3, 6, 10, 0.9); color: #fde68a; font-size: 12px; font-weight: 700; max-width: 100%; }
+.fs-panel { width: 320px; max-width: 100%; padding: 10px; display: flex; flex-direction: column; gap: 7px; font-size: 12px; background: var(--fs-glass); border: 1px solid var(--fs-line); backdrop-filter: blur(10px); }
 
 /* ---------------------------------------------------------------- dock */
 .fs-dock {
@@ -255,7 +255,7 @@
   border-radius: 0;
   background: rgba(4, 8, 13, 0.6);
   color: var(--fs-ink-2);
-  font-size: 10.5px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -289,9 +289,9 @@
 .fs-log-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .fs-log-id { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
 .fs-log-name { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
-.fs-log-meta { font-size: 10.5px; color: var(--fs-ink-2); font-family: var(--caelus-font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fs-log-meta { font-size: 12px; color: var(--fs-ink-2); font-family: var(--caelus-font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fs-log-filters { display: flex; flex-wrap: wrap; gap: 4px; padding: 10px 14px; border-bottom: 1px solid var(--fs-line); }
-.fs-chip { height: 24px; padding: 0 9px; border: 1px solid var(--fs-line); border-radius: 0; background: transparent; color: var(--fs-ink-2); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; }
+.fs-chip { height: 24px; padding: 0 9px; border: 1px solid var(--fs-line); border-radius: 0; background: transparent; color: var(--fs-ink-2); font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; cursor: pointer; }
 .fs-chip.is-on { background: var(--fs-ink); color: #03060a; border-color: var(--fs-ink); }
 .fs-log-list { list-style: none; margin: 0; padding: 6px 0; overflow-y: auto; min-height: 0; flex: 1; }
 .fs-log-empty { padding: 14px; font-size: 12px; color: var(--fs-ink-2); line-height: 1.55; }
@@ -305,16 +305,16 @@
   animation: fs-rise 420ms var(--fs-ease) forwards;
   animation-delay: calc(var(--fs-row-i, 0) * 45ms);
 }
-.fs-log-when { display: flex; flex-direction: column; gap: 2px; font-family: var(--caelus-font-mono); font-size: 10px; color: var(--fs-ink-3); white-space: nowrap; }
+.fs-log-when { display: flex; flex-direction: column; gap: 2px; font-family: var(--caelus-font-mono); font-size: 12px; color: var(--fs-ink-3); white-space: nowrap; }
 .fs-log-when > span:first-child { color: var(--fs-ink-2); }
 .fs-log-what { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.fs-log-kind { display: inline-flex; align-items: center; gap: 5px; font-size: 9.5px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--fs-ink-3); }
+.fs-log-kind { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--fs-ink-3); }
 .fs-log-row--deck .fs-log-kind { color: #7dd3fc; }
 .fs-log-row--fleet .fs-log-kind { color: #34d399; }
 .fs-log-row--photo .fs-log-kind { color: #fcd34d; }
 .fs-log-event { font-size: 12.5px; color: var(--fs-ink); font-weight: 600; }
-.fs-log-detail { font-size: 11.5px; color: var(--fs-ink-2); line-height: 1.45; overflow-wrap: anywhere; }
-.fs-log-sig { font-family: var(--caelus-font-mono); font-size: 10px; color: var(--fs-ink-3); }
+.fs-log-detail { font-size: 12px; color: var(--fs-ink-2); line-height: 1.45; overflow-wrap: anywhere; }
+.fs-log-sig { font-family: var(--caelus-font-mono); font-size: 12px; color: var(--fs-ink-3); }
 
 @keyframes fs-rise { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
 @keyframes fs-slide { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
@@ -347,4 +347,4 @@
 @media (prefers-reduced-motion: reduce) {
   .fs-card, .fs-log-row, .fs-log { animation: none; opacity: 1; transform: none; }
 }
-.fs-sea-line { font-size: 10.5px; line-height: 1.45; max-width: 520px; }
+.fs-sea-line { font-size: 12px; line-height: 1.45; max-width: 520px; }

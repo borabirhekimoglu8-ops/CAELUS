@@ -42,7 +42,7 @@ export const PortAgentsCompetitorsDrawer: React.FC<PortAgentsCompetitorsDrawerPr
           {t('ui.routeCompTariff2026')}
         </div>
         {competitors.length === 0 ? (
-          <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
+          <div style={{ fontSize: '12px', color: '#94A3B8' }}>
             {t('ui.noVerifiedCompTariff')}
           </div>
         ) : (
@@ -55,7 +55,7 @@ export const PortAgentsCompetitorsDrawer: React.FC<PortAgentsCompetitorsDrawerPr
                   border: '1px solid var(--caelus-border-subtle)',
                   borderRadius: '6px',
                   padding: '10px 12px',
-                  fontSize: '11.5px',
+                  fontSize: '12px',
                 }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -64,7 +64,7 @@ export const PortAgentsCompetitorsDrawer: React.FC<PortAgentsCompetitorsDrawerPr
                     {comp.durationMinutes} {t('ui.unitDk')}
                   </span>
                 </div>
-                <div style={{ color: '#94A3B8', fontSize: '11px', margin: '2px 0 7px' }}>
+                <div style={{ color: '#94A3B8', fontSize: '12px', margin: '2px 0 7px' }}>
                   {comp.routeLabelTr} • {comp.vesselTypeTr}
                 </div>
                 <div
@@ -79,25 +79,25 @@ export const PortAgentsCompetitorsDrawer: React.FC<PortAgentsCompetitorsDrawerPr
                   }}
                 >
                   <div>
-                    <div style={{ fontSize: '9.5px', color: '#94A3B8' }}>{t('ui.oneWayHeader')}</div>
+                    <div style={{ fontSize: '12px', color: '#94A3B8' }}>{t('ui.oneWayHeader')}</div>
                     <div className="caelus-mono-num" style={{ fontWeight: 700, color: '#F1F5F9' }}>
                       {comp.oneWayAdultEur} €
                     </div>
                   </div>
                   <div>
-                    <div style={{ fontSize: '9.5px', color: '#94A3B8' }}>{t('ui.sameDayRt')}</div>
+                    <div style={{ fontSize: '12px', color: '#94A3B8' }}>{t('ui.sameDayRt')}</div>
                     <div className="caelus-mono-num" style={{ fontWeight: 700, color: '#F1F5F9' }}>
                       {comp.sameDayReturnEur} €
                     </div>
                   </div>
                   <div>
-                    <div style={{ fontSize: '9.5px', color: '#94A3B8' }}>{t('ui.diffDayRt')}</div>
+                    <div style={{ fontSize: '12px', color: '#94A3B8' }}>{t('ui.diffDayRt')}</div>
                     <div className="caelus-mono-num" style={{ fontWeight: 700, color: '#F1F5F9' }}>
                       {comp.openReturnEur} €
                     </div>
                   </div>
                 </div>
-                <div style={{ color: '#94A3B8', fontSize: '10.5px', marginTop: '6px' }}>{comp.notesTr}</div>
+                <div style={{ color: '#94A3B8', fontSize: '12px', marginTop: '6px' }}>{comp.notesTr}</div>
               </div>
             ))}
           </div>

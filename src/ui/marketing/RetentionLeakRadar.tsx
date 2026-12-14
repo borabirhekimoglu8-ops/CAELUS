@@ -280,12 +280,12 @@ export const RetentionLeakRadar: React.FC<{
             <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
               {t('ui.retentionLeakTitle')}
             </h3>
-            <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
+            <div style={{ fontSize: '12px', color: '#94A3B8' }}>
               {t('ui.retentionLeakSubtitle')}
             </div>
           </div>
         </div>
-        <div style={{ textAlign: 'right', fontSize: '11.5px' }}>
+        <div style={{ textAlign: 'right', fontSize: '12px' }}>
           <div data-testid="retention-at-risk-total" style={{ color: '#FCA5A5', fontWeight: 700 }}>
             {t('ui.monthlyRevenueAtRisk')} {summary.totalMonthlyAtRiskEur.toLocaleString(intlLocale)} €
           </div>
@@ -324,7 +324,7 @@ export const RetentionLeakRadar: React.FC<{
               border: filter === tab.id ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid rgba(148, 179, 214, 0.22)',
               background: filter === tab.id ? 'var(--caelus-accent-btn-gradient)' : 'rgba(11, 20, 38, 0.84)',
               color: filter === tab.id ? '#F8FAFC' : '#CBD5E1',
-              fontSize: '11px',
+              fontSize: '12px',
               fontWeight: 600,
               cursor: 'pointer',
             }}
@@ -359,11 +359,11 @@ export const RetentionLeakRadar: React.FC<{
                   -{sig.monthlyRevenueAtRiskEur.toLocaleString(intlLocale)} {t('ui.eurPerMonth')}
                 </span>
               </div>
-              <div style={{ fontSize: '11px', color: '#CBD5E1', marginTop: '3px' }}>
+              <div style={{ fontSize: '12px', color: '#CBD5E1', marginTop: '3px' }}>
                 <strong>{sig.categoryLabelTr}:</strong> {sig.metricDropTr} — {sig.rootCauseTr}
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '7px', gap: '8px' }}>
-                <span style={{ fontSize: '11px', color: '#94A3B8' }}>
+                <span style={{ fontSize: '12px', color: '#94A3B8' }}>
                   <strong style={{ color: '#38BDF8' }}>{t('ui.winbackLabel')}</strong> {sig.winBackActionTr}
                 </span>
                 <button
@@ -375,7 +375,7 @@ export const RetentionLeakRadar: React.FC<{
                     border: done ? '1px solid rgba(52, 211, 153, 0.4)' : '1px solid rgba(56, 189, 248, 0.45)',
                     borderRadius: '6px',
                     padding: '5px 9px',
-                    fontSize: '10.5px',
+                    fontSize: '12px',
                     fontWeight: 700,
                     cursor: 'pointer',
                     whiteSpace: 'nowrap',

@@ -101,7 +101,7 @@ function Card({ a, c, lang }: { a: PortAgentRow; c: Record<string, string>; lang
     a.national_registry_id ? `${a.registry_sources.some((s) => s.startsWith('FR_SIRENE')) ? 'SIREN' : a.registry_sources.some((s) => s.startsWith('UK_')) ? 'Company No' : 'ID'} ${a.national_registry_id}` : null,
     a.legal_status ?? null,
   ].filter(Boolean);
-  const link = { color: '#9CD8F0', fontSize: 11.5, textDecoration: 'none' } as const;
+  const link = { color: '#9CD8F0', fontSize: 12, textDecoration: 'none' } as const;
   return (
     <article
       data-testid="port-agent-card"
@@ -110,16 +110,16 @@ function Card({ a, c, lang }: { a: PortAgentRow; c: Record<string, string>; lang
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' }}>
         <span style={{ fontSize: 13, fontWeight: 650, color: '#E9F0F5' }}>{a.legal_name}</span>
         {a.distance_km != null && (
-          <span style={{ fontSize: 11.5, color: '#B6C6D2', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
+          <span style={{ fontSize: 12, color: '#B6C6D2', whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
             {`${a.distance_km.toLocaleString(lang === 'tr' ? 'tr-TR' : 'en-GB', { maximumFractionDigits: 1 })} ${c.km}`}
           </span>
         )}
       </div>
-      <span style={{ fontSize: 11, color: k.strong ? '#9fe8c4' : '#8CA2B3' }}>{k.label}</span>
-      {a.physical_address && <span style={{ fontSize: 11.5, color: '#8CA2B3' }}>{a.physical_address}</span>}
-      {meta.length > 0 && <span style={{ fontSize: 11, color: '#5E7587' }}>{meta.join(' · ')}</span>}
+      <span style={{ fontSize: 12, color: k.strong ? '#9fe8c4' : '#8CA2B3' }}>{k.label}</span>
+      {a.physical_address && <span style={{ fontSize: 12, color: '#8CA2B3' }}>{a.physical_address}</span>}
+      {meta.length > 0 && <span style={{ fontSize: 12, color: '#5E7587' }}>{meta.join(' · ')}</span>}
       {a.geo_source !== undefined && (
-        <span data-testid="port-agent-geo" style={{ fontSize: 10.5, color: '#5E7587' }}>
+        <span data-testid="port-agent-geo" style={{ fontSize: 12, color: '#5E7587' }}>
           {a.geo_source === 'source_position'
             ? c.geoSource
             : a.geo_source === 'address_geocoded'
@@ -152,7 +152,7 @@ export function PortAgentList({ agents, lang }: { agents: PortAgentRow[]; lang: 
   if (agents.length === 0) return <span style={{ fontSize: 12, color: '#8CA2B3' }}>{c.none}</span>;
   return (
     <div data-testid="port-agent-list" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <span style={{ fontSize: 11.5, color: '#B6C6D2', fontWeight: 600 }}>{`${c.atPort} · ${atPort.length}`}</span>
+      <span style={{ fontSize: 12, color: '#B6C6D2', fontWeight: 600 }}>{`${c.atPort} · ${atPort.length}`}</span>
       {atPort.length === 0 && <span style={{ fontSize: 12, color: '#8CA2B3' }}>{c.none}</span>}
       {shown.map((a) => (
         <Card key={a.agency_id} a={a} c={c} lang={lang} />
@@ -164,7 +164,7 @@ export function PortAgentList({ agents, lang }: { agents: PortAgentRow[]; lang: 
       )}
       {elsewhere.length > 0 && (
         <details>
-          <summary style={{ cursor: 'pointer', fontSize: 11.5, color: '#8CA2B3' }}>{`${c.countryWide} · ${elsewhere.length}`}</summary>
+          <summary style={{ cursor: 'pointer', fontSize: 12, color: '#8CA2B3' }}>{`${c.countryWide} · ${elsewhere.length}`}</summary>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
             {elsewhere.map((a) => (
               <Card key={a.agency_id} a={a} c={c} lang={lang} />

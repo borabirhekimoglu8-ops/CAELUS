@@ -139,6 +139,9 @@ const MarketWatchView = lazy(() =>
 const GBrainCorporateTab = lazy(() =>
   import('./components/GBrainCorporateTab').then((m) => ({ default: m.GBrainCorporateTab }))
 );
+const HomeAskCardLazy = lazy(() =>
+  import('./components/home/HomeAskCard').then((m) => ({ default: m.HomeAskCard }))
+);
 const FloatingVoiceAssistant = lazy(() =>
   import('./components/FloatingVoiceAssistant').then((m) => ({ default: m.FloatingVoiceAssistant }))
 );
@@ -185,6 +188,11 @@ const CommercialAndClassDrawer = lazy(() =>
     default: m.CommercialAndClassDrawer,
   }))
 );
+const ManifestCheckPanel = lazy(() =>
+  import('./components/ManifestCheckPanel').then((m) => ({
+    default: m.ManifestCheckPanel,
+  }))
+);
 const ExecutiveFeasibilityReportView = lazy(() =>
   import('./components/ExecutiveFeasibilityReportView').then((m) => ({
     default: m.ExecutiveFeasibilityReportView,
@@ -211,7 +219,7 @@ const SuspenseFallback: React.FC<{ label?: string }> = ({ label }) => {
       className="caelus-panel caelus-mono-num"
       style={{
         padding: '16px',
-        fontSize: '11px',
+        fontSize: '12px',
         color: 'var(--text-secondary)',
         letterSpacing: '0.08em',
       }}
@@ -393,7 +401,26 @@ const AppInner: React.FC = () => {
   // Zero-Fake Constitution: No hardcoded default ship or route on initial boot
   const [screen, setScreen] = useState<'home' | 'passage'>(initialBoot.screen);
   const [homeTab, setHomeTab] = useState<HomeHubTab>(initialBoot.homeTab);
-  const [railExpanded, setRailExpanded] = useState<boolean>(false);
+  // Sol menü: kullanıcının son seçimi hatırlanır; ilk açılışta geniş ekranda adlar görünür.
+  const [railExpanded, setRailExpanded] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      const saved = window.localStorage.getItem('caelus.rail.expanded');
+      if (saved === '1') return true;
+      if (saved === '0') return false;
+    } catch {
+      /* depolama kapalıysa varsayılana düş */
+    }
+    if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent)) return false;
+    return window.innerWidth >= 1440;
+  });
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('caelus.rail.expanded', railExpanded ? '1' : '0');
+    } catch {
+      /* depolama kapalıysa sessizce geç */
+    }
+  }, [railExpanded]);
   const [bridgeInspectorOpen, setBridgeInspectorOpen] = useState<boolean>(false);
   const [originPort, setOriginPort] = useState<MaritimePort | null>(initialBoot.originPort);
   const [destinationPort, setDestinationPort] = useState<MaritimePort | null>(initialBoot.destinationPort);
@@ -1398,6 +1425,7 @@ const AppInner: React.FC = () => {
               titleKey="slot-manifests-title"
               defaultShowAllRoles={true}
             />
+            <ManifestCheckPanel />
           </div>
         );
       case 'executive_report':
@@ -1712,7 +1740,7 @@ const AppInner: React.FC = () => {
                           right: '16px',
                           zIndex: 45,
                           padding: '6px 10px',
-                          fontSize: '11px',
+                          fontSize: '12px',
                           fontWeight: 600,
                         }}
                       >
@@ -1847,7 +1875,7 @@ const AppInner: React.FC = () => {
                   tabContentRenderer={renderHomeTabContent}
                   passageExtra={
                     !boardMode ? (
-                      <Suspense fallback={null}>
+                      <Suspense fallback={<div className="caelus-skeleton" data-testid="home-skeleton" aria-hidden="true" />}>
                         <MorningBriefingLazy
                           canOpenTargets={Boolean(
                             originPort && destinationPort && originPort.unlocode !== destinationPort.unlocode
@@ -1857,6 +1885,17 @@ const AppInner: React.FC = () => {
                             setActiveDrawer(target.moduleId as PassageDrawerId);
                             setScreen('passage');
                           }}
+                        />
+                      </Suspense>
+                    ) : null
+                  }
+                  homeAsk={
+                    !boardMode ? (
+                      <Suspense fallback={<div className="caelus-skeleton" data-testid="home-skeleton" aria-hidden="true" />}>
+                        <HomeAskCardLazy
+                          context={assistantContext}
+                          dispatchers={assistantDispatchers}
+                          onOpenFull={() => setHomeTab('assistant')}
                         />
                       </Suspense>
                     ) : null

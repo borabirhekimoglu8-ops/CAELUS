@@ -395,7 +395,7 @@ export const DecisionAccuracyCard: React.FC<DecisionAccuracyCardProps> = ({
             <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
               {t('ui.decisionAccuracyTitle')}
             </h3>
-            <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
+            <div style={{ fontSize: '12px', color: '#94A3B8' }}>
               {t('ui.decisionAccuracySub')}
             </div>
           </div>
@@ -408,7 +408,7 @@ export const DecisionAccuracyCard: React.FC<DecisionAccuracyCardProps> = ({
             background: 'rgba(56, 189, 248, 0.14)',
             border: '1px solid rgba(56, 189, 248, 0.35)',
             color: '#7DD3FC',
-            fontSize: '11.5px',
+            fontSize: '12px',
             fontWeight: 700,
           }}
         >
@@ -418,27 +418,27 @@ export const DecisionAccuracyCard: React.FC<DecisionAccuracyCardProps> = ({
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
         <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '11px', borderRadius: '8px', borderTop: '3px solid #38BDF8' }}>
-          <div style={{ fontSize: '11px', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '4px' }}>
+          <div style={{ fontSize: '12px', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '4px' }}>
             <Target size={12} color="#38BDF8" /> {t('ui.personalHitRateTitle')}
           </div>
           <div data-testid="decision-hit-rate" style={{ fontSize: '20px', fontWeight: 700, color: '#F1F5F9', marginTop: '4px' }}>
             {fmtPctDisplay(metrics.hitRatePct)}
           </div>
-          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>
+          <div style={{ fontSize: '12px', color: '#CBD5E1' }}>
             {metrics.hitCount} / {metrics.totalDecisions} {t('ui.decisionsAccurateSuffix')}
           </div>
         </div>
 
         <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '11px', borderRadius: '8px', borderTop: '3px solid #6366F1' }}>
-          <div style={{ fontSize: '11px', color: '#94A3B8' }}>{t('ui.meanAbsErrorTitle')}</div>
+          <div style={{ fontSize: '12px', color: '#94A3B8' }}>{t('ui.meanAbsErrorTitle')}</div>
           <div style={{ fontSize: '20px', fontWeight: 700, color: '#F1F5F9', marginTop: '4px' }}>
             {fmtPctDisplay(metrics.meanAbsoluteErrorPct)}
           </div>
-          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>{t('ui.allEvaluatedDecisions')}</div>
+          <div style={{ fontSize: '12px', color: '#CBD5E1' }}>{t('ui.allEvaluatedDecisions')}</div>
         </div>
 
         <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '11px', borderRadius: '8px', borderTop: '3px solid #34D399' }}>
-          <div style={{ fontSize: '11px', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '4px' }}>
+          <div style={{ fontSize: '12px', color: '#94A3B8', display: 'flex', alignItems: 'center', gap: '4px' }}>
             {metrics.meanSignedBiasEur >= 0 ? <TrendingUp size={12} color="#34D399" /> : <TrendingDown size={12} color="#F87171" />}
             {t('ui.meanSignedBiasTitle')}
           </div>
@@ -446,7 +446,7 @@ export const DecisionAccuracyCard: React.FC<DecisionAccuracyCardProps> = ({
             {metrics.meanSignedBiasEur >= 0 ? '+' : ''}
             {metrics.meanSignedBiasEur.toLocaleString(intlLocale)} €
           </div>
-          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>{t('ui.actualMinusForecast')}</div>
+          <div style={{ fontSize: '12px', color: '#CBD5E1' }}>{t('ui.actualMinusForecast')}</div>
         </div>
       </div>
 
@@ -470,7 +470,7 @@ export const DecisionAccuracyCard: React.FC<DecisionAccuracyCardProps> = ({
               <tr key={r.id} style={{ borderBottom: '1px solid rgba(148, 179, 214, 0.12)' }}>
                 <td style={{ padding: '6px', color: '#F1F5F9' }}>
                   <div>{r.titleTr}</div>
-                  <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>{r.dateIso} • {r.category} • {r.corridorCode}</div>
+                  <div style={{ fontSize: '12px', color: '#94A3B8' }}>{r.dateIso} • {r.category} • {r.corridorCode}</div>
                 </td>
                 <td style={{ padding: '6px', textAlign: 'right', color: '#CBD5E1' }}>
                   {r.predictedNetImpactEur.toLocaleString(intlLocale)} €

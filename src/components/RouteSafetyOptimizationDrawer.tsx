@@ -54,7 +54,7 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
           </div>
           <span
             style={{
-              fontSize: '11px',
+              fontSize: '12px',
               fontWeight: 700,
               padding: '3px 9px',
               borderRadius: '999px',
@@ -78,7 +78,7 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
                 display: 'flex',
                 justifyContent: 'space-between',
                 alignItems: 'center',
-                fontSize: '11.5px',
+                fontSize: '12px',
                 padding: '6px 9px',
                 borderRadius: '7px',
                 background: 'rgba(11, 20, 38, 0.84)',
@@ -87,7 +87,7 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
             >
               <div>
                 <div style={{ color: '#F1F5F9', fontWeight: 600 }}>{cl.titleTr}</div>
-                <div style={{ color: '#94A3B8', fontSize: '10.5px' }}>{cl.thresholdTextTr}</div>
+                <div style={{ color: '#94A3B8', fontSize: '12px' }}>{cl.thresholdTextTr}</div>
               </div>
               <span style={{ color: cl.passed ? '#34D399' : '#FCA5A5', fontWeight: 600 }}>
                 {cl.measuredTextTr}
@@ -111,24 +111,24 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
             <Gauge size={16} color="#38BDF8" />
             <span>{t('ui.speedVoyageOptTitle')}</span>
           </div>
-          <span style={{ fontSize: '10.5px', color: '#38BDF8' }}>{optimization.solverStatus}</span>
+          <span style={{ fontSize: '12px', color: '#38BDF8' }}>{optimization.solverStatus}</span>
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '12px' }}>
           <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid var(--caelus-border-subtle)', padding: '9px 10px', borderRadius: '8px' }}>
-            <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>{t('ui.recommendedSpeedDur')}</div>
+            <div style={{ fontSize: '12px', color: '#94A3B8' }}>{t('ui.recommendedSpeedDur')}</div>
             <div style={{ fontSize: '14px', fontWeight: 700, color: '#F1F5F9' }}>
               {optimization.recommendedSpeedKnots} {t('ui.unitKnBullet')} {optimization.oneWayDurationMinutes} {t('ui.unitDk')}
             </div>
           </div>
           <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid var(--caelus-border-subtle)', padding: '9px 10px', borderRadius: '8px' }}>
-            <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>{t('ui.dailySailingFreq')}</div>
+            <div style={{ fontSize: '12px', color: '#94A3B8' }}>{t('ui.dailySailingFreq')}</div>
             <div style={{ fontSize: '14px', fontWeight: 700, color: '#F1F5F9' }}>
               {optimization.recommendedDailyRoundTrips} {t('ui.roundTripLabel')}
             </div>
           </div>
           <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid var(--caelus-border-subtle)', padding: '9px 10px', borderRadius: '8px' }}>
-            <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>{t('ui.dailyNetContrib')}</div>
+            <div style={{ fontSize: '12px', color: '#94A3B8' }}>{t('ui.dailyNetContrib')}</div>
             <div
               style={{
                 fontSize: '14px',
@@ -140,7 +140,7 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
             </div>
           </div>
           <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid var(--caelus-border-subtle)', padding: '9px 10px', borderRadius: '8px' }}>
-            <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>{t('ui.breakevenLoad')}</div>
+            <div style={{ fontSize: '12px', color: '#94A3B8' }}>{t('ui.breakevenLoad')}</div>
             <div style={{ fontSize: '14px', fontWeight: 700, color: '#F1F5F9' }}>
               %{optimization.breakevenLoadFactorPct} ({optimization.breakevenPassengersPerLeg} {t('ui.paxCloseParen')}
             </div>
@@ -148,7 +148,7 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
         </div>
 
         {/* Karşı-Olgusal Sürgüler */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '9px', fontSize: '11.5px' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '9px', fontSize: '12px' }}>
           <label style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', color: '#CBD5E1' }}>
               <span>{t('ui.avgOneWayFare')}</span>
@@ -235,7 +235,7 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
                     : '1px solid var(--caelus-border-subtle)',
                 background: shockScenario === sc.id ? 'var(--caelus-accent-btn-gradient)' : 'rgba(11, 20, 38, 0.78)',
                 color: shockScenario === sc.id ? '#F8FAFC' : '#CBD5E1',
-                fontSize: '11.5px',
+                fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer',
               }}
@@ -253,7 +253,7 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
                 background: 'rgba(11, 20, 38, 0.84)',
                 padding: '8px 10px',
                 borderRadius: '8px',
-                fontSize: '11.5px',
+                fontSize: '12px',
                 borderLeft: `3px solid ${eff.severity === 'high' ? '#F87171' : '#38BDF8'}`,
               }}
             >

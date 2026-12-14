@@ -156,7 +156,7 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
                 border: '1px solid rgba(248, 113, 113, 0.45)',
                 padding: '2px 8px',
                 borderRadius: '4px',
-                fontSize: '11px',
+                fontSize: '12px',
                 fontWeight: 700,
                 cursor: 'pointer',
               }}
@@ -194,7 +194,7 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
                 color: '#F1F5F9',
                 borderRadius: '6px',
                 padding: '4px 8px',
-                fontSize: '11px',
+                fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer',
               }}

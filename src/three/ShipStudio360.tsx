@@ -1258,7 +1258,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
           zIndex: 12,
           maxWidth: '372px',
           padding: '10px 12px',
-          fontSize: '11.5px',
+          fontSize: '12px',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
@@ -1273,7 +1273,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
             style={{
               borderRadius: '4px',
               padding: '3px 8px',
-              fontSize: '11px',
+              fontSize: '12px',
               fontWeight: 600,
               cursor: 'pointer',
             }}
@@ -1303,7 +1303,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
                 border: inspectorLayer === m.id ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid rgba(148, 179, 214, 0.2)',
                 background: inspectorLayer === m.id ? 'var(--caelus-accent-btn-gradient)' : 'rgba(15, 25, 45, 0.72)',
                 color: inspectorLayer === m.id ? '#F8FAFC' : '#CBD5E1',
-                fontSize: '10.5px',
+                fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer',
               }}
@@ -1338,7 +1338,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
                 border: `1px solid ${item.active ? 'rgba(56, 189, 248, 0.45)' : 'rgba(148, 179, 214, 0.2)'}`,
                 background: item.active ? 'rgba(56, 189, 248, 0.18)' : 'rgba(15, 25, 45, 0.65)',
                 color: item.active ? '#F1F5F9' : '#94A3B8',
-                fontSize: '10px',
+                fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer',
               }}
@@ -1359,7 +1359,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
                 border: '1px solid rgba(52, 211, 153, 0.45)',
                 background: 'rgba(16, 185, 129, 0.14)',
                 color: '#34D399',
-                fontSize: '10px',
+                fontSize: '12px',
                 fontWeight: 700,
               }}
             >
@@ -1376,7 +1376,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
                 border: '1px solid rgba(251, 191, 36, 0.45)',
                 background: 'rgba(245, 158, 11, 0.14)',
                 color: '#FBBF24',
-                fontSize: '10px',
+                fontSize: '12px',
                 fontWeight: 700,
               }}
             >
@@ -1391,7 +1391,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
               border: '1px solid rgba(148, 179, 214, 0.2)',
               background: 'rgba(11, 20, 38, 0.78)',
               color: solarState.isColregsNight ? '#F1F5F9' : '#CBD5E1',
-              fontSize: '10px',
+              fontSize: '12px',
             }}
           >
             {`${sCopy.sunLabel} ${solarState.elevationDeg}° · ${utcFormatted}${solarState.isColregsNight ? sCopy.colregsLightsOn : ''}`}
@@ -1406,7 +1406,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
             justifyContent: 'space-between',
             gap: '8px',
             marginTop: '6px',
-            fontSize: '10.5px',
+            fontSize: '12px',
             color: '#CBD5E1',
           }}
         >
@@ -1427,7 +1427,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
         {stabilityResult && visibilityResult && (
           <div
             className="caelus-mono-num"
-            style={{ marginTop: '6px', display: 'flex', flexWrap: 'wrap', gap: '10px', fontSize: '11px', color: '#CBD5E1' }}
+            style={{ marginTop: '6px', display: 'flex', flexWrap: 'wrap', gap: '10px', fontSize: '12px', color: '#CBD5E1' }}
           >
             <span>
               {'GM: '}
@@ -1510,7 +1510,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
                   flex: 1,
                   padding: '5px 6px',
                   borderRadius: '4px',
-                  fontSize: '10.5px',
+                  fontSize: '12px',
                   fontWeight: 600,
                   cursor: 'pointer',
                 }}
@@ -1526,7 +1526,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
                     flex: 1,
                     padding: '5px 6px',
                     borderRadius: '4px',
-                    fontSize: '10.5px',
+                    fontSize: '12px',
                     fontWeight: 600,
                     cursor: 'pointer',
                   }}
@@ -1543,7 +1543,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
                   flex: 1,
                   padding: '5px 6px',
                   borderRadius: '4px',
-                  fontSize: '10.5px',
+                  fontSize: '12px',
                   fontWeight: 600,
                   cursor: 'pointer',
                 }}
@@ -1551,7 +1551,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
                 {sCopy.cadOrthoBtn}
               </button>
             </div>
-            <div style={{ fontSize: '10.5px', color: '#94A3B8', lineHeight: 1.45 }}>
+            <div style={{ fontSize: '12px', color: '#94A3B8', lineHeight: 1.45 }}>
               <div className="caelus-mono-num" style={{ color: '#F1F5F9', fontWeight: 600, marginBottom: '2px' }}>
                 LOA {formatVesselMetric(vessel, vessel.loaMeters, 1, 'm')} × BEAM {formatVesselMetric(vessel, vessel.beamMeters, 1, 'm')} × DRAFT {formatVesselMetric(vessel, vessel.draftMeters, 2, 'm')} (y=0)
               </div>
@@ -1597,7 +1597,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
           justifyContent: 'center',
           gap: '6px',
           padding: '6px 10px',
-          fontSize: '11px',
+          fontSize: '12px',
         }}
       >
         <button
@@ -1766,7 +1766,7 @@ export const ShipStudio360: React.FC<ShipStudio360Props> = ({
         <span
           className="caelus-mono-num"
           data-testid="studio-glb-provenance"
-          style={{ color: '#94A3B8', padding: '0 6px', fontSize: '10.5px' }}
+          style={{ color: '#94A3B8', padding: '0 6px', fontSize: '12px' }}
           title={pipelineNote || tierLabels[glbTier]}
         >
           {`${vessel.name} · ${glbSha256 ? `SHA256 ${glbSha256.slice(0, 8)}` : tierLabels[glbTier]}`}

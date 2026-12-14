@@ -266,7 +266,7 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
                 borderRadius: '6px',
                 padding: '4px 8px',
                 color: '#CBD5E1',
-                fontSize: '10.5px',
+                fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer',
               }}
@@ -284,7 +284,7 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
                 borderRadius: '6px',
                 padding: '4px 8px',
                 color: '#7DD3FC',
-                fontSize: '10.5px',
+                fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer',
               }}
@@ -325,7 +325,7 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
                   borderRadius: '7px',
                   padding: '7px 10px',
                   color: '#F1F5F9',
-                  fontSize: '11px',
+                  fontSize: '12px',
                   cursor: 'pointer',
                   textAlign: 'left',
                 }}
@@ -352,7 +352,7 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
             borderRadius: '8px',
             padding: '8px 10px',
             color: '#F1F5F9',
-            fontSize: '11.5px',
+            fontSize: '12px',
             resize: 'vertical',
           }}
         />
@@ -406,11 +406,11 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
               <span style={{ fontSize: '12px', fontWeight: 700, color: '#F1F5F9' }}>
                 {ui.summaryTitle}
               </span>
-              <span style={{ fontSize: '10px', color: '#38BDF8', fontWeight: 600 }}>
+              <span style={{ fontSize: '12px', color: '#38BDF8', fontWeight: 600 }}>
                 {`${latestResult.detectedLanguageLabelTr} • ${latestResult.senderRoleTr} • ${activeEngineLabel}`}
               </span>
             </div>
-            <p style={{ fontSize: '11.5px', color: '#CBD5E1', margin: 0, lineHeight: 1.55 }}>
+            <p style={{ fontSize: '12px', color: '#CBD5E1', margin: 0, lineHeight: 1.55 }}>
               {latestResult.turkishExecutiveSummary}
             </p>
             {(latestResult.extractedDeadlines.length > 0 ||
@@ -421,7 +421,7 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
                   flexWrap: 'wrap',
                   gap: '6px',
                   marginTop: '8px',
-                  fontSize: '10px',
+                  fontSize: '12px',
                 }}
               >
                 {latestResult.extractedDeadlines.length > 0 && (
@@ -486,7 +486,7 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
                     borderLeft: `3px solid ${act.priority === 'Kritik' || act.priority === 'Critical' ? '#F87171' : '#38BDF8'}`,
                     borderRadius: '7px',
                     padding: '8px 10px',
-                    fontSize: '11px',
+                    fontSize: '12px',
                   }}
                 >
                   <div
@@ -503,7 +503,7 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
                   <div style={{ color: '#CBD5E1', marginTop: '3px', lineHeight: 1.45 }}>
                     {act.actionTr}
                   </div>
-                  <div style={{ color: '#94A3B8', fontSize: '10px', marginTop: '3px' }}>
+                  <div style={{ color: '#94A3B8', fontSize: '12px', marginTop: '3px' }}>
                     {`${ui.ownerPrefix} ${act.ownerRoleTr}`}
                   </div>
                 </div>
@@ -543,7 +543,7 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
                   border: '1px solid rgba(56, 189, 248, 0.45)',
                   borderRadius: '6px',
                   padding: '4px 8px',
-                  fontSize: '10.5px',
+                  fontSize: '12px',
                   fontWeight: 600,
                   cursor: 'pointer',
                 }}
@@ -554,7 +554,7 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
             </div>
             <div
               style={{
-                fontSize: '11px',
+                fontSize: '12px',
                 color: '#38BDF8',
                 marginBottom: '6px',
                 fontWeight: 600,
@@ -567,7 +567,7 @@ export const CorrespondenceTranslatorDrawer: React.FC<CorrespondenceTranslatorDr
                 margin: 0,
                 whiteSpace: 'pre-wrap',
                 fontFamily: "'Inter', sans-serif",
-                fontSize: '11px',
+                fontSize: '12px',
                 lineHeight: 1.5,
                 color: '#E2E8F0',
                 background: 'rgba(11, 20, 38, 0.84)',

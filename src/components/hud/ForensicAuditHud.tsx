@@ -549,7 +549,7 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
           type="button"
           className="caelus-btn-ghost"
           onClick={onClose}
-          style={{ padding: "2px 6px", fontSize: "10px" }}
+          style={{ padding: "2px 6px", fontSize: "12px" }}
         >
           {ui.closeBtn}
         </button>
@@ -627,7 +627,7 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
           style={{
             display: "flex",
             justifyContent: "space-between",
-            fontSize: "10px",
+            fontSize: "12px",
             color: "#94A3B8",
             marginTop: "4px",
           }}
@@ -649,7 +649,7 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
           display: "flex",
           flexDirection: "column",
           gap: "6px",
-          fontSize: "10.5px",
+          fontSize: "12px",
         }}
       >
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -680,7 +680,7 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
                 key={badge}
                 className="caelus-mono-num"
                 style={{
-                  fontSize: "9.5px",
+                  fontSize: "12px",
                   padding: "2px 6px",
                   borderRadius: "4px",
                   background: invariants?.ok !== false ? "rgba(16, 185, 129, 0.14)" : "rgba(239, 68, 68, 0.18)",
@@ -717,7 +717,7 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
             justifyContent: "space-between",
             alignItems: "center",
             padding: "4px 6px",
-            fontSize: "10.5px",
+            fontSize: "12px",
             fontWeight: 700,
           }}
         >
@@ -738,12 +738,12 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
                   padding: "5px 6px",
                   borderRadius: "4px",
                   background: "rgba(15, 25, 45, 0.85)",
-                  fontSize: "10px",
+                  fontSize: "12px",
                 }}
               >
                 <div style={{ minWidth: 0 }}>
                   <div style={{ color: "#F1F5F9", fontWeight: 600 }}>{item.name}</div>
-                  <div className="caelus-mono-num" style={{ fontSize: "9px", color: "#94A3B8" }}>
+                  <div className="caelus-mono-num" style={{ fontSize: "12px", color: "#94A3B8" }}>
                     {item.lastRunResult ? `${item.status} • ${item.lastRunResult}` : item.status}
                   </div>
                 </div>
@@ -753,7 +753,7 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
                   disabled={runningPluginId === item.id}
                   onClick={() => void handleRunPluginVerification(item)}
                   className="caelus-btn-ghost"
-                  style={{ padding: "2px 7px", fontSize: "9.5px", flexShrink: 0 }}
+                  style={{ padding: "2px 7px", fontSize: "12px", flexShrink: 0 }}
                 >
                   {ui.runVerifyBtn}
                 </button>
@@ -763,7 +763,7 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
         )}
       </div>
 
-      <div style={{ marginTop: "10px", paddingTop: "8px", borderTop: "1px solid var(--caelus-border-subtle)", fontSize: "11px" }}>
+      <div style={{ marginTop: "10px", paddingTop: "8px", borderTop: "1px solid var(--caelus-border-subtle)", fontSize: "12px" }}>
         <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
           <span className="caelus-label-xs">{ui.daemonLabel}</span>
           <span className="caelus-mono-num" style={{ color: daemonOnline ? "#34D399" : "#FBBF24", fontWeight: 600 }}>
@@ -790,7 +790,7 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
               data-testid="daemon-token-status"
               className="caelus-mono-num"
               style={{
-                fontSize: "9.5px",
+                fontSize: "12px",
                 color: tokenStatus === "OK" ? "#34D399" : tokenStatus.includes("401") ? "#F87171" : "#94A3B8",
               }}
             >
@@ -809,7 +809,7 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
               width: "100%",
               boxSizing: "border-box",
               padding: "5px 8px",
-              fontSize: "11px",
+              fontSize: "12px",
               borderRadius: "4px",
               border: "1px solid var(--caelus-border-strong)",
               background: "rgba(15, 25, 45, 0.9)",
@@ -824,7 +824,7 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
               className="caelus-btn-primary"
               disabled={testingToken}
               onClick={() => void handleSaveAndVerifyToken()}
-              style={{ flex: 1, padding: "4px 8px", fontSize: "10px" }}
+              style={{ flex: 1, padding: "4px 8px", fontSize: "12px" }}
             >
               {testingToken ? ui.testingBtn : ui.saveVerifyBtn}
             </button>
@@ -833,7 +833,7 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
               data-testid="daemon-token-clear-btn"
               className="caelus-btn-ghost"
               onClick={handleClearToken}
-              style={{ padding: "4px 8px", fontSize: "10px" }}
+              style={{ padding: "4px 8px", fontSize: "12px" }}
             >
               {ui.clearBtn}
             </button>
@@ -841,7 +841,7 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "8px" }}>
           <span className="caelus-label-xs">{ui.localAiLabel}</span>
-          <span className="caelus-mono-num" style={{ color: "#CBD5E1", fontSize: "10px" }}>
+          <span className="caelus-mono-num" style={{ color: "#CBD5E1", fontSize: "12px" }}>
             {aiStatus}
           </span>
         </div>
@@ -850,7 +850,7 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
             type="button"
             className="caelus-btn-ghost"
             onClick={() => void handleTestLocalAiFallback()}
-            style={{ flex: 1, padding: "4px 6px", fontSize: "10px" }}
+            style={{ flex: 1, padding: "4px 6px", fontSize: "12px" }}
           >
             {ui.testVecBtn}
           </button>
@@ -861,7 +861,7 @@ export const ForensicAuditHud: React.FC<ForensicAuditHudProps> = ({
               evictLocalAiImmediately();
               setAiStatus("RAM OK");
             }}
-            style={{ padding: "4px 6px", fontSize: "10px" }}
+            style={{ padding: "4px 6px", fontSize: "12px" }}
           >
             {ui.evictRamBtn}
           </button>

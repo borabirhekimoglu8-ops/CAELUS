@@ -106,7 +106,7 @@ export function buildStandaloneHtmlReport(params: {
           ${companyProfile.logoDataUrl ? `<img src="${companyProfile.logoDataUrl}" alt="${companyProfile.legalName}" style="height:28px;max-width:96px;object-fit:contain;" />` : ''}
           <div>
             <div style="font-size:13px;font-weight:700;color:#0f172a;">${companyProfile.legalName}</div>
-            <div style="font-size:11px;color:#475569;">UN/LOCODE ${companyProfile.homePortUnLocode} · ${brandAccent}</div>
+            <div style="font-size:12px;color:#475569;">UN/LOCODE ${companyProfile.homePortUnLocode} · ${brandAccent}</div>
           </div>
         </div>
       </div>`
@@ -130,9 +130,9 @@ export function buildStandaloneHtmlReport(params: {
   .sub { color: #475569; font-size: 13.5px; margin-bottom: 26px; }
   .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 28px; }
   .kpi { background: #F8FAFC; color: #0F172A; padding: 18px; border-radius: 12px; border-top: 4px solid ${brandAccent}; }
-  .kpi-title { font-size: 11px; color: #475569; text-transform: uppercase; letter-spacing: 0.04em; }
+  .kpi-title { font-size: 12px; color: #475569; text-transform: uppercase; letter-spacing: 0.04em; }
   .kpi-val { font-size: 22px; font-weight: 700; color: #0F172A; margin: 8px 0 4px; }
-  .kpi-sub { font-size: 11.5px; color: ${brandAccent}; }
+  .kpi-sub { font-size: 12px; color: ${brandAccent}; }
   h2 { font-size: 16px; color: ${brandAccent}; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; margin-top: 26px; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
   th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid #e2e8f0; }
@@ -316,10 +316,10 @@ export const ExecutiveFeasibilityReportView: React.FC<ExecutiveFeasibilityReport
               />
             )}
             <div style={{ display: 'flex', flexDirection: 'column' }}>
-              <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#F1F5F9' }}>
+              <span style={{ fontSize: '12px', fontWeight: 700, color: '#F1F5F9' }}>
                 {activeCompany.legalName}
               </span>
-              <span className="caelus-telemetry-num" style={{ fontSize: '10px', color: '#94A3B8' }}>
+              <span className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#94A3B8' }}>
                 {activeCompany.homePortUnLocode} · {activeCompany.brandColorHex}
               </span>
             </div>
@@ -417,7 +417,7 @@ export const ExecutiveFeasibilityReportView: React.FC<ExecutiveFeasibilityReport
               padding: spacious ? '18px' : '12px',
             }}
           >
-            <div style={{ fontSize: '10.5px', color: '#94A3B8', fontWeight: 600 }}>{card.title}</div>
+            <div style={{ fontSize: '12px', color: '#94A3B8', fontWeight: 600 }}>{card.title}</div>
             <div
               style={{
                 fontSize: spacious ? '23px' : '16px',
@@ -428,7 +428,7 @@ export const ExecutiveFeasibilityReportView: React.FC<ExecutiveFeasibilityReport
             >
               {card.value}
             </div>
-            <div style={{ fontSize: '11px', color: '#38BDF8' }}>{card.sub}</div>
+            <div style={{ fontSize: '12px', color: '#38BDF8' }}>{card.sub}</div>
           </div>
         ))}
       </div>

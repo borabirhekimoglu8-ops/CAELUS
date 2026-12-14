@@ -137,7 +137,7 @@ export const AuthoritiesScreen: React.FC = () => {
                 return (
                   <div>
                     <strong style={{ fontSize: 12 }}>{loc.name}</strong>
-                    <div className="cx-muted" style={{ fontSize: 10.5 }}>
+                    <div className="cx-muted" style={{ fontSize: 12 }}>
                       {locale === 'tr'
                         ? a.localName
                         : a.country === 'TR'
@@ -164,9 +164,9 @@ export const AuthoritiesScreen: React.FC = () => {
               render: (a) => {
                 const loc = localizeAuthority(a, locale);
                 return (
-                  <div style={{ fontSize: 11.5 }}>
+                  <div style={{ fontSize: 12 }}>
                     <div>{loc.trigger}</div>
-                    <div className="cx-muted" style={{ fontSize: 10.5 }}>
+                    <div className="cx-muted" style={{ fontSize: 12 }}>
                       {`${a.officialDomain} · ${loc.contactNote}`}
                     </div>
                   </div>

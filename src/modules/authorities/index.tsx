@@ -88,7 +88,7 @@ export const ModuleM33AuthBorder: React.FC<VisionModuleComponentProps> = ({ ctx 
       data-testid="m33-rapids-parquet-badge"
       className="caelus-telemetry-num"
       style={{
-        fontSize: "10px",
+        fontSize: "12px",
         fontWeight: 700,
         color: "var(--caelus-status-cleared-fg)",
         background: "var(--caelus-status-cleared-bg)",
@@ -319,7 +319,7 @@ export const ModuleM38AuthContract: React.FC<VisionModuleComponentProps> = ({ ct
               alignItems: "center",
               justifyContent: "space-between",
               gap: "8px",
-              fontSize: "10.5px",
+              fontSize: "12px",
               color: "var(--caelus-ink-secondary)",
             }}
           >
@@ -340,7 +340,7 @@ export const ModuleM38AuthContract: React.FC<VisionModuleComponentProps> = ({ ct
               <button
                 type="button"
                 className="caelus-btn-ghost"
-                style={{ padding: "3px 7px", fontSize: "10px" }}
+                style={{ padding: "3px 7px", fontSize: "12px" }}
                 onClick={() => fileInputRef.current?.click()}
               >
                 {tf("btn-upload")}
@@ -350,7 +350,7 @@ export const ModuleM38AuthContract: React.FC<VisionModuleComponentProps> = ({ ct
                   type="button"
                   data-testid="m38-contract-clear-btn"
                   className="caelus-btn-ghost"
-                  style={{ padding: "3px 7px", fontSize: "10px" }}
+                  style={{ padding: "3px 7px", fontSize: "12px" }}
                   onClick={() => offlineInboxStore.clearM38Contract()}
                 >
                   {tf("dropzone-clear")}

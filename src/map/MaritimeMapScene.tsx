@@ -3293,7 +3293,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
               border: '1px solid #FFFFFF',
               borderRadius: '0px',
               padding: '3px 8px',
-              fontSize: '10.5px',
+              fontSize: '12px',
               fontWeight: 700,
               cursor: 'pointer',
             }}
@@ -3320,7 +3320,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
                 border: '1px solid #333333',
                 borderRadius: '0px',
                 padding: '3px 7px',
-                fontSize: '10px',
+                fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer',
               }}
@@ -3340,7 +3340,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
               border: showTssCorridors ? '1px solid #38BDF8' : '1px solid #333333',
               borderRadius: '0px',
               padding: '3px 7px',
-              fontSize: '10px',
+              fontSize: '12px',
               fontWeight: 600,
               cursor: 'pointer',
             }}
@@ -3360,7 +3360,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
                 liveAisSourceMode === 'CANLI AIS' || liveAisSourceMode === 'LIVE AIS'
                   ? '#4ADE80'
                   : '#E2E8F0',
-              fontSize: '10px',
+              fontSize: '12px',
               fontWeight: 700,
             }}
           >
@@ -3380,7 +3380,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
                 background: '#050505',
                 border: `1px solid ${modelLoadStatus.state === 'failed' ? '#B91C1C' : '#A16207'}`,
                 color: modelLoadStatus.state === 'failed' ? '#FCA5A5' : '#FCD34D',
-                fontSize: '10px',
+                fontSize: '12px',
                 fontWeight: 700,
                 maxWidth: '440px',
                 overflow: 'hidden',
@@ -3423,7 +3423,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
                 border: '1px solid #333333',
                 borderRadius: '0px',
                 padding: '2px 7px',
-                fontSize: '10px',
+                fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer',
               }}
@@ -3467,7 +3467,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
                 border: '1px solid #444444',
                 borderRadius: '0px',
                 padding: '2px 6px',
-                fontSize: '10px',
+                fontSize: '12px',
                 cursor: 'pointer',
               }}
             >
@@ -3485,27 +3485,27 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
               border: '1px solid #222222',
             }}
           />
-          <div className="caelus-mono-num" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', fontSize: '11px' }}>
+          <div className="caelus-mono-num" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', fontSize: '12px' }}>
             <div>
-              <div style={{ fontSize: '9.5px', color: '#94A3B8' }}>{hudCopy.imoLabel}</div>
+              <div style={{ fontSize: '12px', color: '#94A3B8' }}>{hudCopy.imoLabel}</div>
               <div>{selectedAisVessel.imo}</div>
             </div>
             <div>
-              <div style={{ fontSize: '9.5px', color: '#94A3B8' }}>{hudCopy.mmsiLabel}</div>
+              <div style={{ fontSize: '12px', color: '#94A3B8' }}>{hudCopy.mmsiLabel}</div>
               <div>{selectedAisVessel.mmsi}</div>
             </div>
             <div>
-              <div style={{ fontSize: '9.5px', color: '#94A3B8' }}>{hudCopy.sogCogLabel}</div>
+              <div style={{ fontSize: '12px', color: '#94A3B8' }}>{hudCopy.sogCogLabel}</div>
               <div>{`${selectedAisVessel.sog_knots} kn / ${Math.round(selectedAisVessel.cog_deg)}°`}</div>
             </div>
             <div>
-              <div style={{ fontSize: '9.5px', color: '#94A3B8' }}>{hudCopy.destLabel}</div>
+              <div style={{ fontSize: '12px', color: '#94A3B8' }}>{hudCopy.destLabel}</div>
               <div>{selectedAisVessel.destination}</div>
             </div>
           </div>
-          <div style={{ fontSize: '10.5px', color: '#E2E8F0', borderTop: '1px solid #222222', paddingTop: '6px' }}>
+          <div style={{ fontSize: '12px', color: '#E2E8F0', borderTop: '1px solid #222222', paddingTop: '6px' }}>
             <div>{`${hudCopy.colregLabel}: ${selectedAisVessel.colreg_status}`}</div>
-            <div className="caelus-mono-num" style={{ fontSize: '9.5px', color: '#94A3B8', marginTop: '3px' }}>
+            <div className="caelus-mono-num" style={{ fontSize: '12px', color: '#94A3B8', marginTop: '3px' }}>
               {`${hudCopy.sourceLabel}: ${localizeFeedModeLabel(selectedAisVessel.source_mode, locale)} · ${liveAisFetchedAt ?? selectedAisVessel.fetched_at}`}
             </div>
           </div>
@@ -3519,7 +3519,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
               border: '1px solid #FFFFFF',
               borderRadius: '0px',
               padding: '7px 10px',
-              fontSize: '11px',
+              fontSize: '12px',
               fontWeight: 700,
               cursor: 'pointer',
             }}
@@ -3582,7 +3582,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
                   top: 0,
                   transform: `translate3d(${lbl.x}px, ${lbl.y}px, 0)`,
                   willChange: 'transform',
-                  fontSize: '9.5px',
+                  fontSize: '12px',
                   fontWeight: 600,
                   letterSpacing: '0.14em',
                   color: '#94A3B8',
@@ -3615,7 +3615,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
                     : '1px solid rgba(148, 179, 214, 0.24)',
                 borderRadius: '0px',
                 padding: '2px 6px',
-                fontSize: '10px',
+                fontSize: '12px',
                 lineHeight: 1.25,
                 color: isCpa ? '#F87171' : '#F1F5F9',
                 whiteSpace: 'nowrap',
@@ -3623,7 +3623,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             >
               <div style={{ fontWeight: 700 }}>{lbl.text}</div>
               {lbl.subtext && (
-                <div style={{ fontSize: '9px', color: '#CBD5E1', letterSpacing: '0.04em' }}>
+                <div style={{ fontSize: '12px', color: '#CBD5E1', letterSpacing: '0.04em' }}>
                   {lbl.subtext}
                 </div>
               )}

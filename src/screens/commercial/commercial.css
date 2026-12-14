@@ -51,7 +51,7 @@
 
 .cx .cm-sub-line {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--cx-text-2);
   font-variant-numeric: tabular-nums;
 }
@@ -67,7 +67,7 @@
   overflow-x: hidden;
 }
 .cx .cm-matrix table {
-  font-size: 11px;
+  font-size: 12px;
 }
 .cx .cm-matrix th,
 .cx .cm-matrix td {

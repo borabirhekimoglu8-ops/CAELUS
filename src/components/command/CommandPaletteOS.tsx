@@ -272,7 +272,7 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
           <button
             type="button"
             className="caelus-btn-ghost"
-            style={{ padding: "5px 10px", fontSize: "11px" }}
+            style={{ padding: "5px 10px", fontSize: "12px" }}
             onClick={async () => {
               try {
                 const res = await setDaemonAirgap(!airgapStrict);
@@ -289,7 +289,7 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
           <button
             type="button"
             className="caelus-btn-ghost"
-            style={{ padding: "5px 10px", fontSize: "11px" }}
+            style={{ padding: "5px 10px", fontSize: "12px" }}
             onClick={onToggleRedaction}
           >
             {tf("cmd-privacy-btn")}
@@ -297,7 +297,7 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
           <button
             type="button"
             className="caelus-btn-ghost"
-            style={{ padding: "5px 10px", fontSize: "11px", marginLeft: "auto" }}
+            style={{ padding: "5px 10px", fontSize: "12px", marginLeft: "auto" }}
             onClick={() => setOpen(false)}
           >
             {tf("cmd-close-btn")}
@@ -305,7 +305,7 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
         </div>
 
         {daemonWarning && (
-          <div style={{ marginTop: "10px", color: "var(--caelus-status-advisory-fg)", fontSize: "11.5px" }}>
+          <div style={{ marginTop: "10px", color: "var(--caelus-status-advisory-fg)", fontSize: "12px" }}>
             {daemonWarning}
           </div>
         )}

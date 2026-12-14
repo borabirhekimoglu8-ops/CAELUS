@@ -145,7 +145,7 @@ const STRAIT_META_BY_ID: Record<
     },
     treaty: {
       en: 'UNCLOS Part III / IMO TSS Strait of Hormuz',
-      el: 'UNCLOS Μέρος III / IMO TSS Στενού του Ορμούζ',
+      el: 'UNCLOS Μέρος III / IMO TSS Στενό του Ορμούζ',
       fr: "CNUDM Partie III / DST OMI du détroit d'Ormuz",
     },
   },
@@ -158,19 +158,19 @@ const STRAIT_META_BY_ID: Record<
     treaty: {
       en: 'UNCLOS Part III / IMO Red Sea Corridor TSS',
       el: 'UNCLOS Μέρος III / IMO TSS Διαδρόμου Ερυθράς Θάλασσας',
-      fr: 'CNUDM Partie III / DST OMI du corridor de la mer Rouge',
+      fr: 'CNUDM Partie III / DST OMI du couloir de la mer Rouge',
     },
   },
   malacca_strait: {
     name: {
       en: 'Strait of Malacca (STRAITREP)',
-      el: 'Στενό της Μαλάκας (STRAITREP)',
+      el: 'Στενό της Μαλάκκας (STRAITREP)',
       fr: 'Détroit de Malacca (STRAITREP)',
     },
     treaty: {
       en: 'IMO STRAITREP Mandatory Ship Reporting (MPA/Marine Dept)',
       el: 'IMO STRAITREP Υποχρεωτική Αναφορά Πλοίων (MPA/Marine Dept)',
-      fr: 'Système de compte rendu obligatoire OMI STRAITREP (MPA/Marine Dept)',
+      fr: 'OMI STRAITREP Compte rendu obligatoire des navires (MPA/Marine Dept)',
     },
   },
   panama_canal: {
@@ -181,7 +181,7 @@ const STRAIT_META_BY_ID: Record<
     },
     treaty: {
       en: 'ACP Panama Canal Maritime Regulations',
-      el: 'Θαλάσσιοι Κανονισμοί Διώρυγας Παναμά (ACP)',
+      el: 'Ναυτιλιακοί Κανονισμοί Διώρυγας Παναμά (ACP)',
       fr: 'Règlement maritime du canal de Panama (ACP)',
     },
   },
@@ -316,61 +316,67 @@ export function localizeResearchCitationText(
             ? `Hauteur significative de houle Hs=${hs} m, période Tp=${tp} s, courant de surface=${cur} m/s.`
             : `Significant wave height Hs=${hs} m, period Tp=${tp} s, surface current velocity=${cur} m/s.`;
     }
-  } else if (cit.id === 'ecb-fx-daily' || title.includes('Merkez Bankası')) {
-    const cached = title.includes('Önbelleği');
-    title = cached
+  } else if (cit.id === 'ecb-fx-daily' || title.includes('(ECB)')) {
+    const isCache = cit.id === 'ecb-fx-daily' && title.includes('Önbelle');
+    title = isCache
       ? loc === 'el'
-        ? 'Ευρωπαϊκή Κεντρική Τράπεζα (ECB) — Αποθηκευμένες Συναλλαγματικές Ισοτιμίες'
+        ? 'Ευρωπαϊκή Κεντρική Τράπεζα (ECB) — Αποθηκευμένες Ισοτιμίες'
         : loc === 'fr'
           ? 'Banque centrale européenne (BCE) — Taux de change en cache'
-          : 'European Central Bank (ECB) — Cached Exchange Rates'
+          : 'European Central Bank (ECB) — Cached FX Rates'
       : loc === 'el'
-        ? 'Ευρωπαϊκή Κεντρική Τράπεζα (ECB) — Ημερήσιες Ναυτιλιακές Συναλλαγματικές Ισοτιμίες'
+        ? 'Ευρωπαϊκή Κεντρική Τράπεζα (ECB) — Ημερήσιες Ισοτιμίες'
         : loc === 'fr'
-          ? 'Banque centrale européenne (BCE) — Taux de change maritimes quotidiens'
-          : 'European Central Bank (ECB) — Daily Maritime Exchange Rates';
-    const rates = summary.match(/EUR\/USD=(?:\d+(?:\.\d+)?|N\/A),\s*EUR\/TRY=(?:\d+(?:\.\d+)?|N\/A)/);
-    if (rates) {
-      const suffix =
-        cached
-          ? ''
-          : loc === 'el'
-            ? ' (επίσημη ροή XML της ECB)'
-            : loc === 'fr'
-              ? ' (flux XML officiel de la BCE)'
-              : ' (official ECB XML feed)';
-      summary = `${rates[0]}${suffix}.`;
+          ? 'Banque centrale européenne (BCE) — Taux de change quotidiens'
+          : 'European Central Bank (ECB) — Daily FX Rates';
+    const usdMatch = summary.match(/EUR\/USD=(N\/A|\d+(?:[.,]\d+)?)/);
+    const tryMatch = summary.match(/EUR\/TRY=(N\/A|\d+(?:[.,]\d+)?)/);
+    if (usdMatch || tryMatch) {
+      const usd = usdMatch ? usdMatch[1] : '—';
+      const tryRate = tryMatch ? tryMatch[1] : '—';
+      const feed = summary.includes('ECB XML')
+        ? loc === 'el'
+          ? ' (επίσημη ροή XML της ECB)'
+          : loc === 'fr'
+            ? ' (flux XML officiel de la BCE)'
+            : ' (official ECB XML feed)'
+        : '';
+      summary = `EUR/USD=${usd}, EUR/TRY=${tryRate}${feed}.`;
     }
   } else if (cit.id === 'usgs-marine-seismic' || title.includes('USGS')) {
     title =
       loc === 'el'
-        ? 'USGS / UNESCO NEAMTWS — Παρακολούθηση Θαλάσσιας Σεισμικότητας & Τσουνάμι'
+        ? 'USGS / UNESCO NEAMTWS — Θαλάσσια Σεισμική & Παρακολούθηση Τσουνάμι'
         : loc === 'fr'
-          ? 'USGS / UNESCO NEAMTWS — Surveillance sismique marine et tsunamis'
-          : 'USGS / UNESCO NEAMTWS — Marine Seismic & Tsunami Monitoring';
-    const count = summary.match(/\((\d+)/)?.[1] ?? '—';
-    summary =
-      loc === 'el'
-        ? `Παγκόσμια ροή σεισμών GeoJSON των τελευταίων 24 ωρών (${count} εγγραφές).`
-        : loc === 'fr'
-          ? `Flux GeoJSON sismique mondial des dernières 24 heures (${count} entrées).`
-          : `Global seismic GeoJSON feed for the last 24 hours (${count} records).`;
+          ? 'USGS / UNESCO NEAMTWS — Surveillance sismique marine & tsunamis'
+          : 'USGS / UNESCO NEAMTWS — Marine Seismic & Tsunami Watch';
+    const countMatch = summary.match(/\((\d+)\s*kay[ıi]t\)/i);
+    if (countMatch) {
+      const n = countMatch[1];
+      summary =
+        loc === 'el'
+          ? `Παγκόσμια σεισμική ροή GeoJSON τελευταίου 24ώρου (${n} εγγραφές).`
+          : loc === 'fr'
+            ? `Flux GeoJSON sismique mondial des dernières 24 h (${n} entrées).`
+            : `Global seismic GeoJSON feed for the last 24 hours (${n} records).`;
+    }
   } else if (title.includes('OpenSanctions')) {
+    const sanctionBytes = summary.match(/\((\d+)\s*bayt/i);
+    if (sanctionBytes) {
+      const b = sanctionBytes[1];
+      summary =
+        loc === 'el'
+          ? `Επαληθευμένη βάση ναυτιλιακών κυρώσεων και ελέγχων λιμένα (${b} bytes, συνδεδεμένη με την πύλη Verify_Sanction_Lock).`
+          : loc === 'fr'
+            ? `Base vérifiée de sanctions maritimes et de contrôle par l'État du port (${b} octets, liée à la porte Verify_Sanction_Lock).`
+            : `Verified maritime sanctions and port state control database (${b} bytes, linked to the Verify_Sanction_Lock gate).`;
+    }
     title =
       loc === 'el'
         ? 'OpenSanctions — Μητρώο Ναυτιλιακών Κυρώσεων (OFAC/EU/UN)'
         : loc === 'fr'
           ? 'OpenSanctions — Registre Sanctions Maritimes (OFAC/UE/ONU)'
           : 'OpenSanctions — Maritime Sanctions Registry (OFAC/EU/UN)';
-    const bytes = summary.match(/\((\d+)\s*bayt/)?.[1];
-    if (bytes) {
-      summary =
-        loc === 'el'
-          ? `Επαληθευμένη βάση ναυτιλιακών κυρώσεων και ελέγχων κράτους λιμένα (${bytes} byte, συνδεδεμένη με την πύλη Verify_Sanction_Lock).`
-          : loc === 'fr'
-            ? `Base vérifiée des sanctions maritimes et des contrôles par l'État du port (${bytes} octets, liée à la porte Verify_Sanction_Lock).`
-            : `Verified maritime sanctions and port state control database (${bytes} bytes, wired to the Verify_Sanction_Lock gate).`;
-    }
   } else if (title.includes('EUR-Lex')) {
     title =
       loc === 'el'
@@ -379,21 +385,22 @@ export function localizeResearchCitationText(
           ? 'EUR-Lex — Règlements EU ETS & FuelEU Maritime'
           : 'EUR-Lex — EU ETS & FuelEU Maritime Regulations';
   } else if (title.includes('PortWatch')) {
+    const portwatchBytes = summary.match(/\((\d+)\s*bayt/i);
+    if (portwatchBytes) {
+      const b = portwatchBytes[1];
+      summary =
+        loc === 'el'
+          ? `Πακέτο πραγματικών παρατηρήσεων για τα Τουρκικά Στενά, το Σουέζ και τα παγκόσμια θαλάσσια περάσματα (${b} bytes).`
+          : loc === 'fr'
+            ? `Paquet d'observations réelles des détroits turcs, de Suez et des passages maritimes mondiaux (${b} octets).`
+            : `Real observation package for the Turkish Straits, Suez and global sea passages (${b} bytes).`;
+    }
     title =
       loc === 'el'
         ? 'IMF PortWatch — Παρακολούθηση Παγκόσμιων Στενών'
         : loc === 'fr'
           ? 'IMF PortWatch — Surveillance des Détroits Mondiaux'
           : 'IMF PortWatch — Global Chokepoints & Port Monitor';
-    const bytes = summary.match(/\((\d+)\s*bayt/)?.[1];
-    if (bytes) {
-      summary =
-        loc === 'el'
-          ? `Πακέτο πραγματικών παρατηρήσεων για τα Τουρκικά Στενά, το Σουέζ και τα παγκόσμια θαλάσσια περάσματα (${bytes} byte).`
-          : loc === 'fr'
-            ? `Paquet d'observations réelles des détroits turcs, de Suez et des passages maritimes mondiaux (${bytes} octets).`
-            : `Real observation package for the Turkish Straits, Suez and global maritime chokepoints (${bytes} bytes).`;
-    }
   } else if (title.includes('NOAA')) {
     title =
       loc === 'el'

@@ -6,6 +6,7 @@ import './styles/tokens.css';
 import './styles/caelus.css';
 import './styles/ui.css';
 import './styles/simplify.css';
+import './styles/atmosphere.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

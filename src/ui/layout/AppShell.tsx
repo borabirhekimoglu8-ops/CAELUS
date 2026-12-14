@@ -447,7 +447,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 display: 'inline-flex',
                 alignItems: 'center',
                 gap: '6px',
-                fontSize: '11px',
+                fontSize: '12px',
                 color: syncStatus.online ? '#34D399' : '#CBD5E1',
               }}
             >
@@ -514,7 +514,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                     padding: '0 9px',
                     background: sceneMode === m.id ? pal.primaryAccent : 'transparent',
                     color: sceneMode === m.id ? pal.headingGold : pal.textSecondary,
-                    fontSize: '11.5px',
+                    fontSize: '12px',
                     fontWeight: 600,
                     cursor: 'pointer',
                   }}
@@ -537,7 +537,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   background: 'rgba(15, 25, 45, 0.88)',
                   border: '1px solid rgba(148, 179, 214, 0.22)',
                   color: pal.headingGold,
-                  fontSize: '11.5px',
+                  fontSize: '12px',
                   fontWeight: 700,
                   cursor: 'pointer',
                 }}
@@ -574,12 +574,12 @@ export const AppShell: React.FC<AppShellProps> = ({
                       border: '1px solid rgba(148, 179, 214, 0.22)',
                       background: 'rgba(7, 13, 25, 0.88)',
                       color: '#F1F5F9',
-                      fontSize: '11.5px',
+                      fontSize: '12px',
                       outline: 'none',
                     }}
                   />
                   {vesselOptions.length === 0 ? (
-                    <div style={{ padding: '8px', color: '#94A3B8', fontSize: '11px' }}>
+                    <div style={{ padding: '8px', color: '#94A3B8', fontSize: '12px' }}>
                       {t('ui.min2CharsImoHint')}
                     </div>
                   ) : (
@@ -638,7 +638,7 @@ export const AppShell: React.FC<AppShellProps> = ({
               alignItems: 'center',
               gap: '10px',
               zIndex: 20,
-              fontSize: '11.5px',
+              fontSize: '12px',
             }}
           >
             <button

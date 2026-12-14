@@ -153,7 +153,7 @@ export const UniversalDropOverlay: React.FC<UniversalDropOverlayProps> = ({
               <div style={{ minWidth: 0 }}>
                 <div
                   style={{
-                    fontSize: '11.5px',
+                    fontSize: '12px',
                     fontWeight: 700,
                     color: '#F1F5F9',
                     whiteSpace: 'nowrap',
@@ -163,7 +163,7 @@ export const UniversalDropOverlay: React.FC<UniversalDropOverlayProps> = ({
                 >
                   {latestJob.filename}
                 </div>
-                <div style={{ fontSize: '10px', color: '#94A3B8' }}>
+                <div style={{ fontSize: '12px', color: '#94A3B8' }}>
                   {latestJob.pipelineLabelTr}
                 </div>
               </div>
@@ -211,7 +211,7 @@ export const UniversalDropOverlay: React.FC<UniversalDropOverlayProps> = ({
               alignItems: 'center',
               justifyContent: 'space-between',
               gap: '8px',
-              fontSize: '10.5px',
+              fontSize: '12px',
               color: '#CBD5E1',
             }}
           >
@@ -231,7 +231,7 @@ export const UniversalDropOverlay: React.FC<UniversalDropOverlayProps> = ({
                   border: '1px solid rgba(56, 189, 248, 0.4)',
                   borderRadius: '6px',
                   padding: '4px 8px',
-                  fontSize: '10.5px',
+                  fontSize: '12px',
                   fontWeight: 600,
                   cursor: 'pointer',
                   flexShrink: 0,

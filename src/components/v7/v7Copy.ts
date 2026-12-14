@@ -245,7 +245,7 @@ export const V7_COPY: Record<CaelusLocale, V7LivingMindCopy> = {
     p1CritiqueHeading: 'Dialectical Red/Blue Self-Critique',
     p1EntropyReductionLabel: 'Entropy Drop',
     p1PqSealHeading: 'Post-Quantum Episode Audit Seal (Ed25519 + ML-KEM-768)',
-    p2Title: 'DARPA L2M Lifelong Continual Online Calibration (Joseph EW-RLS)',
+    p2Title: 'Continuous Online Calibration (Joseph EW-RLS)',
     p2Desc:
       'Tracks drifting vessel hull bio-fouling drag and strait queue delay online using out-of-sample one-step-ahead prediction before update, persisted atomically to SQLite WAL with zero catastrophic forgetting across vessels.',
     p2RunBatchBtn: 'Stream 100 Fouling-Drift Observations (IMO-9552070)',
@@ -376,8 +376,8 @@ export const V7_COPY: Record<CaelusLocale, V7LivingMindCopy> = {
     passLabel: 'VERIFIED',
     failLabel: 'BLOCKED',
     jumpToDispatchBtn: '7-Agent Voice & Dispatch Console ↓',
-    homeStripEyebrow: 'CAELUS CORE v7 · AUTONOMOUS LIVING MIND',
-    homeStripTitle: 'Continuous Perception · DARPA L2M Calibration · HJI/CBF Shield · Wasmtime Evolution',
+    homeStripEyebrow: 'CAELUS CORE · LEARNING ENGINE (EXPERIMENTAL)',
+    homeStripTitle: 'Runs on the local engine. When connected, it shows its heartbeat and whether its safety lock is intact.',
     homeStripOpenBtn: 'Open Living Mind v7 →',
   },
   tr: {
@@ -432,7 +432,7 @@ export const V7_COPY: Record<CaelusLocale, V7LivingMindCopy> = {
     p1CritiqueHeading: 'Diyalektik Kırmızı/Mavi Öz-Eleştiri',
     p1EntropyReductionLabel: 'Entropi Düşüşü',
     p1PqSealHeading: 'Kuantum Sonrası Olay Denetim Mührü (Ed25519 + ML-KEM-768)',
-    p2Title: 'DARPA L2M Yaşam Boyu Çevrimiçi Kalibrasyon (Joseph EW-RLS)',
+    p2Title: 'Sürekli Çevrimiçi Kalibrasyon (Joseph EW-RLS)',
     p2Desc:
       'Sürüklenen gövde kirlenmesi sürtünmesini ve boğaz bekleme dinamiğini güncelleme öncesi bir adım ileri öngörüyle çevrimiçi öğrenir; gemiler arası unutmadan SQLite WAL üzerine kalıcı yazar.',
     p2RunBatchBtn: '100 Gövde Kirlenmesi Gözlemi Akıt (IMO-9552070)',
@@ -563,8 +563,8 @@ export const V7_COPY: Record<CaelusLocale, V7LivingMindCopy> = {
     passLabel: 'DOĞRULANDI',
     failLabel: 'ENGELLENDİ',
     jumpToDispatchBtn: '7 Ajanlı Ses ve Sevk Konsolu ↓',
-    homeStripEyebrow: 'CAELUS ÇEKİRDEK v7 · OTONOM YAŞAYAN ZİHİN',
-    homeStripTitle: 'Sürekli Algı · DARPA L2M Kalibrasyon · HJI/CBF Kalkanı · Wasmtime Evrimi',
+    homeStripEyebrow: 'CAELUS ÇEKİRDEK · ÖĞRENEN MOTOR (DENEYSEL)',
+    homeStripTitle: 'Yerel motorda çalışır. Bağlıyken çalışma sinyalini ve güvenlik kilidinin sağlam olup olmadığını gösterir.',
     homeStripOpenBtn: 'Yaşayan Zihin v7’yi Aç →',
   },
   el: {
@@ -619,7 +619,7 @@ export const V7_COPY: Record<CaelusLocale, V7LivingMindCopy> = {
     p1CritiqueHeading: 'Διαλεκτική Αυτοκριτική Red/Blue Team',
     p1EntropyReductionLabel: 'Μείωση Εντροπίας',
     p1PqSealHeading: 'Μετα-Κβαντική Σφραγίδα Ελέγχου (Ed25519 + ML-KEM-768)',
-    p2Title: 'DARPA L2M Δια Βίου Βαθμονόμηση (Joseph EW-RLS)',
+    p2Title: 'Συνεχής Διαδικτυακή Βαθμονόμηση (Joseph EW-RLS)',
     p2Desc:
       'Παρακολουθεί τη ρύπανση κύτους και τις καθυστερήσεις στενών σε πραγματικό χρόνο με πρόβλεψη εκτός δείγματος και αποθήκευση SQLite WAL.',
     p2RunBatchBtn: 'Ροή 100 Παρατηρήσεων Ρύπανσης (IMO-9552070)',
@@ -750,8 +750,8 @@ export const V7_COPY: Record<CaelusLocale, V7LivingMindCopy> = {
     passLabel: 'ΕΠΑΛΗΘΕΥΜΕΝΟ',
     failLabel: 'ΑΠΟΚΛΕΙΣΜΕΝΟ',
     jumpToDispatchBtn: 'Κονσόλα 7 Πρακτόρων & Φωνής ↓',
-    homeStripEyebrow: 'ΠΥΡΗΝΑΣ CAELUS v7 · ΑΥΤΟΝΟΜΟΣ ΝΟΥΣ',
-    homeStripTitle: 'Συνεχής Αντίληψη · Βαθμονόμηση DARPA L2M · Ασπίδα HJI/CBF · Εξέλιξη Wasmtime',
+    homeStripEyebrow: 'ΠΥΡΗΝΑΣ CAELUS · ΜΗΧΑΝΗ ΜΑΘΗΣΗΣ (ΠΕΙΡΑΜΑΤΙΚΗ)',
+    homeStripTitle: 'Τρέχει στην τοπική μηχανή. Όταν συνδεθεί, δείχνει τον παλμό λειτουργίας και αν η κλειδαριά ασφαλείας είναι άθικτη.',
     homeStripOpenBtn: 'Άνοιγμα Living Mind v7 →',
   },
   fr: {
@@ -806,7 +806,7 @@ export const V7_COPY: Record<CaelusLocale, V7LivingMindCopy> = {
     p1CritiqueHeading: 'Autocritique Dialectique Red/Blue Team',
     p1EntropyReductionLabel: 'Baisse Entropie',
     p1PqSealHeading: 'Sceau d’Audit Post-Quantique (Ed25519 + ML-KEM-768)',
-    p2Title: 'Calibration Continue DARPA L2M (Joseph EW-RLS)',
+    p2Title: 'Calibration continue en ligne (Joseph EW-RLS)',
     p2Desc:
       'Suit la dérive d’encrassement de coque et les délais de détroit par prédiction hors échantillon avant mise à jour, avec persistance atomique SQLite WAL.',
     p2RunBatchBtn: 'Flux 100 Observations Encrassement (IMO-9552070)',
@@ -937,8 +937,8 @@ export const V7_COPY: Record<CaelusLocale, V7LivingMindCopy> = {
     passLabel: 'VÉRIFIÉ',
     failLabel: 'BLOQUÉ',
     jumpToDispatchBtn: 'Console 7 Agents & Voix ↓',
-    homeStripEyebrow: 'NOYAU CAELUS v7 · ESPRIT AUTONOME',
-    homeStripTitle: 'Perception Continue · Calibration DARPA L2M · Bouclier HJI/CBF · Évolution Wasmtime',
+    homeStripEyebrow: 'NOYAU CAELUS · MOTEUR D’APPRENTISSAGE (EXPÉRIMENTAL)',
+    homeStripTitle: 'Fonctionne sur le moteur local. Une fois connecté, il affiche son signal d’activité et l’état de son verrou de sécurité.',
     homeStripOpenBtn: 'Ouvrir Living Mind v7 →',
   },
 };

@@ -336,7 +336,7 @@ export const CrewStcwSeaTime: React.FC = () => {
             <tbody>
               {evals.map((e) => (
                 <tr key={e.member.roleId}>
-                  <td style={{ fontSize: 11 }}>{e.member.code}</td>
+                  <td style={{ fontSize: 12 }}>{e.member.code}</td>
                   {CREW_DOCS.map((d) => {
                     const ev = e.docs.find((x) => x.docId === d.id);
                     const band = ev?.status.band;

@@ -12,7 +12,7 @@ status-loading-module = LOADING MODULE...
 status-loading-drawer = LOADING DRAWER...
 
 # --- CARBON Typed Diagnostics (CaelusDiagnostic) ---
-diag-fail-closed-data-missing = Awaiting verified local telemetry (Fail-Closed).
+diag-fail-closed-data-missing = No checked local data yet. Nothing is shown until it arrives.
 diag-z3-berth-loa-exceeded = Berth LOA limit exceeded ({ $port_unlocode }): IMO { $vessel_imo } ({ $vessel_loa_m } m > { $berth_max_loa_m } m).
 diag-colreg-rule19-visibility = COLREG Rule 19 Restricted Visibility: { $visibility_nm } NM (< { $threshold_nm } NM). Recommended safe speed: { $recommended_safe_speed_kn } kn.
 diag-z3-ukc-insufficient = Under-keel clearance (UKC) insufficient ({ $corridor }): { $effective_ukc_m } m < { $required_ukc_m } m.
@@ -29,7 +29,7 @@ diag-tla-trace-invariant-breach = TLA+ TRACE INVARIANT BREACH ({ $invariant_name
 diag-spark-berth-ukc-rejected = ADA SPARK BERTH SAFETY REJECTED (IMO { $vessel_imo }, { $port_unlocode }): Effective UKC ({ $effective_ukc_mm } mm) or hull envelope violates minimum limits ({ $min_ukc_mm } mm).
 diag-spark-colreg19-rejected = ADA SPARK COLREG RULE 19 REJECTED ({ $visibility_mnm } mNM): Speed ({ $safe_speed_ckn } ckn) exceeds restricted-visibility cap (0.85 × { $rec_speed_ckn } ckn).
 diag-spark-imo-checkdigit-invalid = ADA SPARK IMO CHECK-DIGIT REJECTED ({ $imo_candidate }): Modulo-10 verification failed.
-diag-daemon-disconnected = DAEMON PENDING
+diag-daemon-disconnected = LOCAL ENGINE OFF
 diag-daemon-connected = 127.0.0.1:8787 • { $transport } • { $count ->
     [one] 1 RECORD
    *[other] { $count } RECORDS
@@ -67,16 +67,21 @@ breadcrumb-port-authority = Port Authority
 breadcrumb-coastal-facility = Coastal Facility
 breadcrumb-berth = Berth
 breadcrumb-vessel = Vessel
-breadcrumb-unassigned-authority = No Port Selected
+breadcrumb-unassigned-authority = No port chosen yet
 breadcrumb-unassigned-facility = Terminal Pending
 breadcrumb-unassigned-berth = Berth Pending
-breadcrumb-unassigned-vessel = IMO Pending
+breadcrumb-unassigned-vessel = No vessel chosen
 
 # --- Left Collapsible Navigation Rail (56px <-> 240px) ---
 rail-aria = Primary Workspace Navigation
 rail-expand = Expand Navigation Rail
 rail-collapse = Collapse Navigation Rail
 rail-more = More
+rail-section-plan = Plan
+rail-section-watch = Monitor
+rail-section-ports = Ports
+rail-section-reports = Reports
+rail-section-lab = Lab
 rail-domain-globe = 3D/4D Globe & Bridge
 rail-domain-fleet = Fleet & 360° Studio
 rail-domain-ports-authorities = Ports & Authorities
@@ -213,7 +218,7 @@ unit-open = OPEN
 mod-m01-title = Onboard Passenger Comfort Index
 mod-m01-sub = Real-time comfort index driven by wave height (Hs) and LOA
 mod-m01-detail = Wave { $wave } m • LOA { $loa } m
-mod-m01-wait = Awaiting corridor and IMO vessel
+mod-m01-wait = Choose a route and a vessel to see this
 
 mod-m02-title = Family & Senior Comfort Score
 mod-m02-sub = Motion sensitivity & gangway accessibility (-12pt swell penalty)
@@ -239,7 +244,7 @@ mod-m05-wait = Awaiting port pair data
 mod-m06-title = Tour Operator 30-PAX Group Quote
 mod-m06-sub = Reference 30-passenger group fare with 12% volume discount
 mod-m06-detail = 30 PAX one-way group quotation
-mod-m06-wait = Awaiting route and vessel
+mod-m06-wait = Choose a route and a vessel to see this
 
 mod-m07-title = Seat Occupancy Heatmap vs Break-Even
 mod-m07-sub = Target load factor compared against operational break-even threshold
@@ -260,7 +265,7 @@ mod-m09-wait = No vessel selected
 mod-m10-title = Season Opening & Closing Countdown
 mod-m10-sub = Annual operational density across 215 scheduled operating days
 mod-m10-detail = { $origin }-{ $dest } seasonal schedule
-mod-m10-wait = Awaiting active corridor
+mod-m10-wait = Choose a route to see this
 
 mod-m11-title = STCW Crew Fatigue & Double-Watch Balance
 mod-m11-sub = Daily bridge watchload against STCW rest limits (>11h double-watch)
@@ -277,7 +282,7 @@ mod-m13-title = Visibility & COLREG Rule 19 Fog Strip
 mod-m13-sub = Restricted visibility monitoring (<2.0 NM threshold)
 mod-m13-detail-clear = Clear visibility — standard radar watch
 mod-m13-detail-fog = Restricted visibility — radar + fog signals
-mod-m13-wait = Awaiting route
+mod-m13-wait = Choose a route to see this
 
 mod-m14-title = Fuel Bunkering Interval Timer
 mod-m14-sub = Estimated days between bunker calls from daily consumption
@@ -287,7 +292,7 @@ mod-m14-wait = No fuel profile
 mod-m15-title = Captain Port Memory Notebook
 mod-m15-sub = Berth and approach notes synced to local vault records
 mod-m15-detail-ok = Vault inbox: { $inbox }
-mod-m15-wait = DAEMON PENDING (127.0.0.1:8787)
+mod-m15-wait = Local engine not connected
 
 mod-m16-title = Dynamic MRCC & VHF Ch 16 Emergency Card
 mod-m16-sub = Country-pair MRCC readiness and VHF Channel 16 guard
@@ -312,12 +317,12 @@ mod-m19-wait = Awaiting bathymetry profile
 mod-m20-title = Port Authority IMO FAL 1–7 Readiness Pack
 mod-m20-sub = IMO FAL Convention Forms 1–7 clearance checklist
 mod-m20-detail = { $origin } → { $dest } (IMO { $imo })
-mod-m20-wait = Awaiting route and IMO vessel
+mod-m20-wait = Choose a route and a vessel to see this
 
 mod-m21-title = Bank Loan & Net Operating Surplus Plan
 mod-m21-sub = Annual net debt service capacity after class & drydock reserves
 mod-m21-detail = 215 operating days − annual class/maintenance
-mod-m21-wait = Awaiting route and vessel
+mod-m21-wait = Choose a route and a vessel to see this
 
 mod-m22-title = Equity Partnership Split Simulator
 mod-m22-sub = Annual net distribution estimate for { $share }% equity share
@@ -333,7 +338,7 @@ mod-m23-wait = Missing financial inputs
 mod-m24-title = Charter vs Purchase Break-Even Point
 mod-m24-sub = Required daily break-even passengers per leg
 mod-m24-detail = Break-even load factor: { $bep }%
-mod-m24-wait = Awaiting route
+mod-m24-wait = Choose a route to see this
 
 mod-m25-title = Investor 1-Page Summary (White A4)
 mod-m25-sub = Clean White A4 executive print layout with SHA-256 verification seal
@@ -369,7 +374,7 @@ mod-m30-wait = Awaiting commercial model
 mod-m31-title = Redacted Technical Authority File
 mod-m31-sub = Pure technical port filing with EBITDA, profit, and commissions redacted
 mod-m31-detail = Technical particulars only under Shift+P (Draft { $draft } m)
-mod-m31-wait = Awaiting corridor and vessel
+mod-m31-wait = Choose a route and a vessel to see this
 mod-m31-action = PRINT TECHNICAL
 mod-m31-toast = Redacted technical authority file prepared for print.
 
@@ -401,7 +406,7 @@ mod-m36-detail = Drop local CSV/ICS calendar files into vault inbox
 mod-m37-title = Municipality & Local Authority Briefing
 mod-m37-sub = Estimated daily passenger throughput and coastal economic footprint
 mod-m37-detail = { $originName } ↔ { $destName }
-mod-m37-wait = Awaiting route
+mod-m37-wait = Choose a route to see this
 
 mod-m38-title = Agency Contract Expiry Tracker
 mod-m38-sub = Contract renewal & SLA notice countdown (Fail-Closed local inbox)
@@ -578,3 +583,53 @@ route-shoal-jump = Move the slider to the shallowest point
 btn-why = Why?
 slot-awaiting-data = Waiting for data ({ $count })
 cmd-slot-global-chrome = Tools tray
+
+# --- Route summary panel and flat fallback map ---
+route-panel-title = Route summary
+route-panel-distance = Distance
+route-panel-distance-value = { $nm } NM
+route-panel-distance-why = Route length measured along the sea-lane network. Straight-line distance is { $direct } NM.
+route-panel-duration = Estimated time
+route-panel-duration-value = { $hours } h
+route-panel-duration-why = Distance divided by the ship's service speed. Without a selected ship, 20 knots is assumed. Port and waiting time are not included.
+route-panel-straits = Straits
+route-panel-straits-none = None
+route-panel-straits-why = The route passes through: { $names }.
+route-panel-straits-why-none = The route does not pass through a strait.
+route-panel-margin = Lowest water margin
+route-panel-margin-value = { $m } m at { $nm } NM
+route-panel-need-vessel = Select a ship
+route-panel-margin-why = Water left under the keel. With a ship selected, its draft and speed-related squat are included. The depth curve is a model estimate, not a surveyed chart.
+route-panel-margin-jump = Go to this point
+route-panel-warnings = Warnings
+route-panel-warnings-value = { $critical } critical, { $caution } caution
+route-panel-warnings-none = No warnings
+route-panel-warnings-why = Critical: margin below 1.3 m. Caution: below 3 m. Based on a model estimate; check an official chart for navigation decisions.
+route-flat-title = The 3D map could not open
+route-flat-note = The route is shown as a flat drawing. Coastline and depth are not in this view.
+route-flat-retry = Try the 3D map again
+route-flat-aria = Flat drawing of the route from { $from } to { $to }
+
+# --- Home: route form and Ask CAELUS ---
+home-route-same-port = Departure and arrival port can't be the same
+home-ask-title = Ask CAELUS
+home-ask-open-full = Full view
+home-ask-lead = Answers questions on ports, ships, weather and routes, and shows where each answer came from.
+home-ask-lead-route = The { $from } → { $to } route is sent with your question.
+home-ask-input-label = Your question
+home-ask-placeholder = For example: Which documents are needed to enter this port?
+home-ask-submit = Ask
+home-ask-busy = Answering
+home-ask-chips-label = Ready questions
+home-ask-chip-straits = Which straits does this route pass through?
+home-ask-chip-entry = What is needed to enter { $port }?
+home-ask-chip-weather = How is the sea around { $port }?
+home-ask-chip-entry-generic = Which documents are needed to enter a port?
+home-ask-chip-weather-generic = How is the sea in the Aegean today?
+home-ask-chip-agents-generic = Which ship agents are in Izmir?
+home-ask-failed = No answer right now. Please try again shortly.
+home-ask-source = Source:
+home-ask-ungrounded = No verified data used, based on general knowledge
+home-ask-from-app = CAELUS's own calculation
+home-ask-why = Why this answer?
+home-ask-why-body = This screen information was sent with your question: { $context }

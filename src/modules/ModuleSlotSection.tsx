@@ -62,7 +62,7 @@ export const ModuleSlotSection: React.FC<{
             </h2>
           )}
           {subtitleKey && (
-            <p style={{ margin: "2px 0 0", fontSize: "11.5px", color: "var(--caelus-ink-secondary)" }}>
+            <p style={{ margin: "2px 0 0", fontSize: "12px", color: "var(--caelus-ink-secondary)" }}>
               {tf(subtitleKey)}
             </p>
           )}
@@ -72,7 +72,7 @@ export const ModuleSlotSection: React.FC<{
           data-testid={`slot-role-filter-toggle-${slot}`}
           className={showAllRoles ? "caelus-btn-primary" : "caelus-btn-ghost"}
           onClick={() => setShowAllRoles((v) => !v)}
-          style={{ padding: "4px 9px", fontSize: "10.5px" }}
+          style={{ padding: "4px 9px", fontSize: "12px" }}
         >
           {showAllRoles
             ? tf("slot-show-all-roles", { visible: effectiveModules.length, total: allInSlot.length })
