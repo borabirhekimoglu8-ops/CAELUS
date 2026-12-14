@@ -11,6 +11,7 @@
  */
 import * as THREE from 'three';
 import { Water } from 'three/examples/jsm/objects/Water.js';
+import { detectGpuClass } from '../webgl/renderQuality';
 
 // ---------------------------------------------------------------- sky
 
@@ -56,47 +57,55 @@ export function createStudioSky(radius: number): THREE.Mesh {
 
 // ---------------------------------------------------------------- sea
 
-/** Tileable ripple normal map (sum of integer-frequency waves), generated on the CPU. */
-export function createSeaNormalTexture(size = 256): THREE.DataTexture {
-  const h = new Float32Array(size * size);
+const seaNormalCache = new Map<number, THREE.DataTexture>();
+
+/** Tileable ripple normal map (sum of integer-frequency waves), generated once and cached. */
+export function createSeaNormalTexture(size?: number): THREE.DataTexture {
+  const dim = size ?? (detectGpuClass() === 'integrated' ? 128 : 256);
+  const cached = seaNormalCache.get(dim);
+  if (cached) return cached;
+
+  const h = new Float32Array(dim * dim);
   const waves: Array<[number, number, number, number]> = [
     [3, 1, 0.9, 0.3], [1, 4, 0.7, 1.7], [5, -2, 0.45, 2.4], [-4, 3, 0.4, 0.8],
     [7, 5, 0.22, 4.1], [-9, 2, 0.18, 5.3], [11, -7, 0.12, 0.6], [2, 13, 0.1, 3.2],
   ];
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const u = (x / size) * Math.PI * 2;
-      const v = (y / size) * Math.PI * 2;
+  for (let y = 0; y < dim; y++) {
+    for (let x = 0; x < dim; x++) {
+      const u = (x / dim) * Math.PI * 2;
+      const v = (y / dim) * Math.PI * 2;
       let s = 0;
       for (const [fx, fy, a, p] of waves) s += a * Math.sin(fx * u + fy * v + p);
-      h[y * size + x] = s;
+      h[y * dim + x] = s;
     }
   }
-  const data = new Uint8Array(size * size * 4);
+  const data = new Uint8Array(dim * dim * 4);
   const k = 2.2;
-  for (let y = 0; y < size; y++) {
-    for (let x = 0; x < size; x++) {
-      const l = h[y * size + ((x - 1 + size) % size)];
-      const r = h[y * size + ((x + 1) % size)];
-      const d = h[((y - 1 + size) % size) * size + x];
-      const u = h[((y + 1) % size) * size + x];
+  for (let y = 0; y < dim; y++) {
+    for (let x = 0; x < dim; x++) {
+      const l = h[y * dim + ((x - 1 + dim) % dim)];
+      const r = h[y * dim + ((x + 1) % dim)];
+      const d = h[((y - 1 + dim) % dim) * dim + x];
+      const u = h[((y + 1) % dim) * dim + x];
       const nx = (l - r) * k;
       const ny = (d - u) * k;
       const len = Math.hypot(nx, ny, 1);
-      const o = (y * size + x) * 4;
+      const o = (y * dim + x) * 4;
       data[o] = Math.round(((nx / len) * 0.5 + 0.5) * 255);
       data[o + 1] = Math.round(((ny / len) * 0.5 + 0.5) * 255);
       data[o + 2] = Math.round(((1 / len) * 0.5 + 0.5) * 255);
       data[o + 3] = 255;
     }
   }
-  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  const tex = new THREE.DataTexture(data, dim, dim, THREE.RGBAFormat);
   tex.wrapS = THREE.RepeatWrapping;
   tex.wrapT = THREE.RepeatWrapping;
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.generateMipmaps = true;
   tex.needsUpdate = true;
+  tex.userData.caelusLruManaged = true;
+  seaNormalCache.set(dim, tex);
   return tex;
 }
 

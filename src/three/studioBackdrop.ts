@@ -7,8 +7,7 @@
  * never stretched.
  */
 import * as THREE from 'three';
-import { Water } from 'three/examples/jsm/objects/Water.js';
-import { createSeaNormalTexture } from './studioHarbourScene';
+import { detectGpuClass } from '../webgl/renderQuality';
 
 export const STAGE_VOID_HEX = '#03060A';
 /** Centre of the mark on the backdrop: right of centre and high, clear of the headline at the left. */
@@ -171,8 +170,68 @@ export async function createLogoBackdropTexture(opts: LogoBackdropOptions): Prom
   return tex;
 }
 
-/** Reflective sea on a disc around the ship; it mirrors the backdrop and the ship. */
-export function createStageSea(radius: number, sunDirection: THREE.Vector3): Water {
+export interface StageSeaHandle {
+  mesh: THREE.Object3D;
+  updateTime: (elapsedSec: number) => void;
+}
+
+/**
+ * Lightweight single-pass studio sea disc for integrated GPUs (zero planar reflection FBO,
+ * zero double scene draw, < 3 ms shader compile on ANGLE D3D11).
+ */
+function createLightweightStageSea(radius: number): StageSeaHandle {
+  const geo = new THREE.CircleGeometry(radius, 64);
+  const mat = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: {
+      time: { value: 0 },
+      deepColor: { value: new THREE.Color('#02080d') },
+      sheenColor: { value: new THREE.Color('#0f2740') },
+    },
+    vertexShader: `
+      varying vec2 vUv;
+      void main() {
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      uniform float time;
+      uniform vec3 deepColor;
+      uniform vec3 sheenColor;
+      varying vec2 vUv;
+      void main() {
+        vec2 p = (vUv - 0.5) * 14.0;
+        float w1 = sin(p.x * 1.4 + time * 1.1) * cos(p.y * 1.2 - time * 0.8);
+        float w2 = sin((p.x + p.y) * 2.1 - time * 1.35) * 0.5;
+        float ripple = smoothstep(-0.2, 1.1, (w1 + w2) * 0.5 + 0.35);
+        float radial = 1.0 - smoothstep(0.15, 0.5, length(vUv - 0.5));
+        vec3 col = mix(deepColor, sheenColor, ripple * 0.34 * radial);
+        gl_FragColor = vec4(col, 0.92);
+        #include <colorspace_fragment>
+      }`,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.renderOrder = 1;
+  mesh.name = 'STUDIO_STAGE_SEA';
+  return {
+    mesh,
+    updateTime: (elapsedSec: number) => {
+      mat.uniforms.time.value = elapsedSec * 0.45;
+    },
+  };
+}
+
+/** Reflective sea on a disc around the ship; uses single-pass shader on integrated GPUs. */
+export async function createStageSea(radius: number, sunDirection: THREE.Vector3): Promise<StageSeaHandle> {
+  if (detectGpuClass() === 'integrated') {
+    return createLightweightStageSea(radius);
+  }
+  const [{ Water }, { createSeaNormalTexture }] = await Promise.all([
+    import('three/examples/jsm/objects/Water.js'),
+    import('./studioHarbourScene'),
+  ]);
   const geo = new THREE.CircleGeometry(radius, 96);
   const water = new Water(geo, {
     textureWidth: 512,
@@ -192,7 +251,12 @@ export function createStageSea(radius: number, sunDirection: THREE.Vector3): Wat
   water.rotation.x = -Math.PI / 2;
   water.renderOrder = 1;
   water.name = 'STUDIO_STAGE_SEA';
-  return water;
+  return {
+    mesh: water,
+    updateTime: (elapsedSec: number) => {
+      mat.uniforms.time.value = elapsedSec * 0.45;
+    },
+  };
 }
 
 /** Ring over the edge of the sea disc that fades it into the void, so the disc has no hard rim. */

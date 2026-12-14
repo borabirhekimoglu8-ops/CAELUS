@@ -51,7 +51,6 @@ import {
   type ParsedSpatialIntentOutcome,
 } from '../assistant/spatialIntentEngine';
 import { SpatialAssistantOverlay } from './hud/SpatialAssistantOverlay';
-import { RightInspectorDrawer } from './layout/RightInspectorDrawer';
 import { CaelusErrorBoundary } from './ui/CaelusErrorBoundary';
 import { RouteResultPanel } from './route/RouteResultPanel';
 import { RouteFlatFallback } from './route/RouteFlatFallback';
@@ -61,6 +60,10 @@ import type {
   LockedSpatialEntity,
   SpatialViewportContext,
 } from '../map/MaritimeMapScene';
+
+const RightInspectorDrawer = lazy(() =>
+  import('./layout/RightInspectorDrawer').then((m) => ({ default: m.RightInspectorDrawer }))
+);
 
 const ModuleRailButtons = lazy(() =>
   import('../screens/ModuleRailButtons').then((m) => ({ default: m.ModuleRailButtons }))
@@ -959,12 +962,14 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
             />
           )}
         {/* Right Resizable Contextual Bridge Inspector Drawer — Slot B (M11–M20) */}
-        {visionCtx && !zenMode && (
-          <RightInspectorDrawer
-            open={bridgeInspectorOpen}
-            onClose={toggleBridgeInspector}
-            ctx={visionCtx}
-          />
+        {visionCtx && !zenMode && bridgeInspectorOpen && (
+          <Suspense fallback={null}>
+            <RightInspectorDrawer
+              open={bridgeInspectorOpen}
+              onClose={toggleBridgeInspector}
+              ctx={visionCtx}
+            />
+          </Suspense>
         )}
       </main>
     </div>

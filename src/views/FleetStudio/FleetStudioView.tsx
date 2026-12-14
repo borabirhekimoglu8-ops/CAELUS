@@ -4,9 +4,9 @@ import {
   saveVesselOtherSidePhoto,
   saveVesselPhoto,
 } from '../../core/vesselPhotoStore';
-import { modelUploadedPhoto, type VesselModelEngine } from '../../three/uploadedPhotoModel';
+import type { VesselModelEngine } from '../../three/uploadedPhotoModel';
 import type { TwinPartProvenance } from '../../naval/twin/twinBuilder';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Ship,
   Upload,
@@ -49,8 +49,11 @@ import { CompanyApiError, companyApi } from '../../data/companyApi';
 import { roleAtLeast } from '../../domain/company/shipFields';
 import { StageCard, StagePlan, type StageStatus } from './StageCard';
 import { VesselPassport } from './VesselPassport';
-import { FleetStudio3DRoom } from './FleetStudio3DRoom';
 import { mergeStudioFleet, useCompanyFleetShips, useStudioFleetRoster } from './studioFleet';
+
+const FleetStudio3DRoomLazy = lazy(() =>
+  import('./FleetStudio3DRoom').then((m) => ({ default: m.FleetStudio3DRoom }))
+);
 import { PortEntryPanel } from '../PortEntry/PortEntryPanel';
 import { buildVoyageEtaUrl, fetchVoyageEta, type TwinSeaContext } from '../../data/voyageClient';
 import {
@@ -491,6 +494,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         setForgeStatusMsg(stageCopy.modelling);
         setPhotoReading(null);
         // The photo is modelled even before a valid IMO is entered; only a valid IMO keys the model vault.
+        const { modelUploadedPhoto } = await import('../../three/uploadedPhotoModel');
         const neural = await modelUploadedPhoto({
           file: targetPhoto,
           imo: imoNum >= 1_000_000 && validateImoNumber(String(imoNum)) ? String(imoNum) : 'DRAFT',
@@ -1945,7 +1949,25 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
       </aside>
 
       {/* Right Panel: Fluid 1fr Architectural White 3D `.GLB` / NVIDIA OpenUSD Preview Room */}
-      <FleetStudio3DRoom
+      <Suspense
+        fallback={
+          <section
+            data-testid="fleet-studio-3d-room-loading"
+            className="caelus-fleet-studio-room fs-room"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'var(--text-secondary)',
+              fontSize: '12px',
+              letterSpacing: '0.08em',
+            }}
+          >
+            {tf('status-loading-module')}
+          </section>
+        }
+      >
+      <FleetStudio3DRoomLazy
         photoYawDeg={modelEngine !== 'photo' ? photoReading?.yawDeg ?? 0 : 0}
         imo={cleanImo}
         vesselName={vesselName}
@@ -2009,6 +2031,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             : undefined
         }
       />
+      </Suspense>
     </div>
   );
 };

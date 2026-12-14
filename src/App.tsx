@@ -32,7 +32,11 @@ import {
   type BridgeLightingMode,
 } from './theme/ecdisPalettes';
 import { computeDeterministicWeatherFallback } from './data/liveWeather';
-import { computeMaritimeSeaRoute } from './routing/maritimeSeaRouter';
+import type { ComputedSeaRoute } from './routing/maritimeSeaRouter';
+import {
+  buildPreliminaryRouteSnapshot,
+  computeMaritimeSeaRouteAsync,
+} from './routing/seaRouteWorkerBridge';
 import {
   evaluateOntologyImpactGraph,
   type QuadCoreEvaluationBundle,
@@ -96,7 +100,7 @@ import {
 
 // Lazy-loaded heavy modules to strictly enforce <= 250 KB gzip initial JS bundle budget
 const FleetStudioView = lazy(() =>
-  import('./views/FleetStudio').then((m) => ({ default: m.FleetStudioView }))
+  import('./views/FleetStudio/FleetStudioView').then((m) => ({ default: m.FleetStudioView }))
 );
 const CarbonAppShell = lazy(() =>
   import('./ui/layout/AppShell').then((m) => ({ default: m.AppShell }))
@@ -153,15 +157,14 @@ const GuidedDemoOverlay = lazy(() =>
   import('./components/GuidedDemoOverlay').then((m) => ({ default: m.GuidedDemoOverlay }))
 );
 const DrawerHostBridge = lazy(() =>
-  import('./screens/DrawerHost').then(async (dh) => {
-    const reg = await import('./screens/registry');
+  Promise.all([import('./screens/DrawerHost'), import('./screens/legacyContext')]).then(([dh, lc]) => {
     const Wrapped: React.FC<{
       moduleId: NonNullable<PassageDrawerId>;
       renderLegacy: (id: NonNullable<PassageDrawerId>) => React.ReactNode;
     }> = ({ moduleId, renderLegacy }) => (
-      <reg.LegacyRenderContext.Provider value={(m) => renderLegacy(m as NonNullable<PassageDrawerId>)}>
+      <lc.LegacyRenderContext.Provider value={(m) => renderLegacy(m as NonNullable<PassageDrawerId>)}>
         <dh.DrawerHost moduleId={moduleId} />
-      </reg.LegacyRenderContext.Provider>
+      </lc.LegacyRenderContext.Provider>
     );
     return { default: Wrapped };
   })
@@ -771,9 +774,8 @@ const AppInner: React.FC = () => {
       ? selectedVessel.serviceSpeedKnots
       : 20.0);
 
-  const activeRoute = useMemo(() => {
-    if (!originPort || !destinationPort) return null;
-    return computeMaritimeSeaRoute(originPort, destinationPort, effectiveSpeedKnots, {
+  const routeOptions = useMemo(
+    () => ({
       viaPoints,
       vesselLoaMeters:
         selectedVessel?.loaMeters && selectedVessel.loaMeters > 5
@@ -785,8 +787,41 @@ const AppInner: React.FC = () => {
           : 5.5,
       windSpeedKnots: effectiveWindKnots,
       windDirectionDeg: liveWeather.windDirectionDeg,
-    });
-  }, [originPort, destinationPort, effectiveSpeedKnots, viaPoints, selectedVessel, effectiveWindKnots, liveWeather.windDirectionDeg]);
+    }),
+    [viaPoints, selectedVessel?.loaMeters, selectedVessel?.draftMeters, effectiveWindKnots, liveWeather.windDirectionDeg]
+  );
+
+  const preliminaryRoute = useMemo<ComputedSeaRoute | null>(() => {
+    if (!originPort || !destinationPort) return null;
+    return buildPreliminaryRouteSnapshot(originPort, destinationPort, effectiveSpeedKnots, routeOptions);
+  }, [originPort, destinationPort, effectiveSpeedKnots, routeOptions]);
+
+  const [computedRoute, setComputedRoute] = useState<ComputedSeaRoute | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!originPort || !destinationPort) {
+      setComputedRoute(null);
+      return;
+    }
+    void computeMaritimeSeaRouteAsync(originPort, destinationPort, effectiveSpeedKnots, routeOptions).then(
+      (res) => {
+        if (active) setComputedRoute(res);
+      }
+    );
+    return () => {
+      active = false;
+    };
+  }, [originPort, destinationPort, effectiveSpeedKnots, routeOptions, locale]);
+
+  const activeRoute =
+    computedRoute &&
+    originPort &&
+    destinationPort &&
+    computedRoute.origin.unlocode === originPort.unlocode &&
+    computedRoute.destination.unlocode === destinationPort.unlocode
+      ? computedRoute
+      : preliminaryRoute;
 
   useEffect(() => {
     if (!activeRoute) return;
@@ -1498,7 +1533,8 @@ const AppInner: React.FC = () => {
       onResetToHome={() => setActiveDrawer(null)}
     >
       <Suspense fallback={<SuspenseFallback label={tf('status-loading-drawer')} />}>
-        {drawerId === 'deck_logbook' ||
+        {drawerId === 'notebook' ||
+        drawerId === 'deck_logbook' ||
         drawerId === 'correspondence' ||
         drawerId === 'autonomous_wave2' ? (
           renderLegacyDrawer(drawerId)

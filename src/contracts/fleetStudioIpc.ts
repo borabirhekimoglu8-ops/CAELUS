@@ -3,7 +3,6 @@
  * OpenUSD (.usdc) Interoperability & Ada SPARK Formal Gate IPC Contract (NEON <-> CARBON)
  */
 
-import { EXTMeshoptCompression } from '@gltf-transform/extensions';
 import { isValidImoCheckDigit } from './vessel';
 import {
   hullArchetypeHydrodynamics,
@@ -21,15 +20,8 @@ import {
 import type { CaelusDiagnosticPayload } from '../i18n/fluentEngine';
 import { createSimClock, sha256HexSync } from '../core/provenance';
 import { resolveDaemonAuthHeaders } from '../core/daemonBridgeClient';
-import {
-  synthesizeVesselGlbFromPhoto,
-  type NavalHullClass,
-  type RawRgbaImage,
-} from '../naval';
-import {
-  createConfiguredWebIO,
-  normalizeShipGlbWaterlineAndLoa,
-} from '../three/glbVault';
+import { yieldToMainFrame } from '../webgl/frameSlice';
+import type { NavalHullClass, RawRgbaImage } from '../naval';
 
 export {
   hullArchetypeHydrodynamics,
@@ -963,6 +955,11 @@ async function finalizeGlbWithMeshoptAndBow(
   flipBowZ: boolean
 ): Promise<Uint8Array> {
   try {
+    const [{ createConfiguredWebIO }, { EXTMeshoptCompression }] = await Promise.all([
+      import('../three/glbVault'),
+      import('@gltf-transform/extensions'),
+    ]);
+    await yieldToMainFrame();
     const io = await createConfiguredWebIO();
     const doc = await io.readBinary(rawGlb);
     if (flipBowZ) {
@@ -976,6 +973,7 @@ async function finalizeGlbWithMeshoptAndBow(
       .createExtension(EXTMeshoptCompression)
       .setRequired(true)
       .setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
+    await yieldToMainFrame();
     const out = await io.writeBinary(doc);
     if (out.byteLength > 28) return out;
   } catch {
@@ -1228,9 +1226,12 @@ export async function forgeVesselAdaptive(
     }
   }
 
-  // Local CPU-Native INT8 Deterministic Synthesis (< 1s)
+  // Local CPU-Native INT8 Deterministic Synthesis (< 1s), sliced across frames
+  await yieldToMainFrame();
   const photoRgba = await decodePhotoFileToRgba(req.photoFile, req.hullArchetype, req.brandColorHex);
   const clock = createSimClock(new Date().toISOString());
+  const { synthesizeVesselGlbFromPhoto } = await import('../naval');
+  await yieldToMainFrame();
   const synthesisEnv = await synthesizeVesselGlbFromPhoto({
     imo: imoStr,
     vesselName: req.vesselName?.trim() || `IMO ${imoStr}`,
@@ -1244,10 +1245,12 @@ export async function forgeVesselAdaptive(
     clock,
   });
 
+  await yieldToMainFrame();
   const finalizedBytes = await finalizeGlbWithMeshoptAndBow(
     synthesisEnv.value.glbBytes,
     req.flipBowZ
   );
+  await yieldToMainFrame();
   const glbArrayBuffer = finalizedBytes.slice().buffer;
   const sha256 = sha256HexSync(finalizedBytes);
   const triangleCount = synthesisEnv.value.verification.lod0Triangles;
@@ -1396,6 +1399,7 @@ export async function ingestCustomCadGlb(params: {
 
   let processedBytes: Uint8Array = new Uint8Array(rawBuf);
   try {
+    const { normalizeShipGlbWaterlineAndLoa } = await import('../three/glbVault');
     const normalized = await normalizeShipGlbWaterlineAndLoa(
       processedBytes,
       Math.max(10, params.loaMeters),

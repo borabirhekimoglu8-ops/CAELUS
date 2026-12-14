@@ -872,7 +872,17 @@ function caelusZeroEvalVendorPlugin(): Plugin {
     enforce: 'post',
     generateBundle(_options, bundle) {
       for (const item of Object.values(bundle)) {
-        if (item.type !== 'chunk' || !item.fileName.includes('vendor-docs')) continue;
+        if (
+          item.type !== 'chunk' ||
+          !(
+            item.fileName.includes('vendor-docs') ||
+            item.fileName.includes('vendor-exceljs') ||
+            item.fileName.includes('vendor-mammoth') ||
+            item.fileName.includes('vendor-pdf-lib')
+          )
+        ) {
+          continue;
+        }
         let next = item.code;
         next = next.replace(/Function\(\s*["']return this["']\s*\)\(\)/g, 'globalThis');
         next = next.replace(/new Function\(\s*["']["']\s*\+\s*([A-Za-z_$][\w$]*)\s*\)/g, '(function(){})');
@@ -1128,15 +1138,16 @@ export default defineConfig({
             if (norm.includes('@fluent/bundle')) return 'vendor-i18n';
             if (norm.includes('highs')) return 'wasm-highs';
             if (norm.includes('searoute-ts')) return 'vendor-searoute';
-            if (norm.includes('three') || norm.includes('@gltf-transform') || norm.includes('meshoptimizer')) {
-              return 'vendor-three-gltf';
-            }
-            if (norm.includes('maplibre-gl') || norm.includes('pmtiles')) {
-              return 'vendor-map-deck';
-            }
-            if (norm.includes('exceljs') || norm.includes('pdf-lib') || norm.includes('mammoth')) {
-              return 'vendor-docs';
-            }
+            if (norm.includes('/three/examples/')) return 'vendor-three-addons';
+            if (norm.includes('/three/')) return 'vendor-three-core';
+            if (norm.includes('@gltf-transform')) return 'vendor-gltf-transform';
+            if (norm.includes('meshoptimizer')) return 'vendor-meshopt';
+            if (norm.includes('maplibre-gl')) return 'vendor-maplibre';
+            if (norm.includes('pmtiles')) return 'vendor-pmtiles';
+            if (norm.includes('pdfjs-dist')) return 'vendor-pdfjs';
+            if (norm.includes('exceljs')) return 'vendor-exceljs';
+            if (norm.includes('pdf-lib')) return 'vendor-pdf-lib';
+            if (norm.includes('mammoth') || norm.includes('jszip')) return 'vendor-mammoth';
           }
           return undefined;
         },
