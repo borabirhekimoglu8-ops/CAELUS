@@ -51,6 +51,7 @@ export interface PagesContext<P extends Record<string, string> = Record<string, 
   request: Request;
   env: PagesEnv;
   params: P;
+  waitUntil?: (promise: Promise<unknown>) => void;
 }
 
 export function jsonResponse(
