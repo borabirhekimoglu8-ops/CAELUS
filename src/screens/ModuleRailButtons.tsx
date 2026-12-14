@@ -76,7 +76,7 @@ export const ModuleRailButtons: React.FC<{
             position: 'absolute',
             right: 3,
             bottom: 3,
-            fontSize: 9,
+            fontSize: 12,
             fontWeight: 700,
             lineHeight: 1,
             color: 'var(--caelus-champagne, #e5ce9f)',

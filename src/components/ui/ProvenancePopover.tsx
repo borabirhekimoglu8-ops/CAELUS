@@ -39,7 +39,7 @@ export const ProvenancePopover: React.FC<ProvenancePopoverProps> = ({
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px", gap: "8px" }}>
         <span className="caelus-label-xs">{tf("prov-seal-heading", { tier: provenance.sourceTier })}</span>
-        <button type="button" className="caelus-btn-ghost" onClick={onClose} style={{ padding: "2px 8px", fontSize: "11px" }}>
+        <button type="button" className="caelus-btn-ghost" onClick={onClose} style={{ padding: "2px 8px", fontSize: "12px" }}>
           {tf("btn-close")}
         </button>
       </div>

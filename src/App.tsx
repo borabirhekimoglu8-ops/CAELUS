@@ -219,7 +219,7 @@ const SuspenseFallback: React.FC<{ label?: string }> = ({ label }) => {
       className="caelus-panel caelus-mono-num"
       style={{
         padding: '16px',
-        fontSize: '11px',
+        fontSize: '12px',
         color: 'var(--text-secondary)',
         letterSpacing: '0.08em',
       }}
@@ -1740,7 +1740,7 @@ const AppInner: React.FC = () => {
                           right: '16px',
                           zIndex: 45,
                           padding: '6px 10px',
-                          fontSize: '11px',
+                          fontSize: '12px',
                           fontWeight: 600,
                         }}
                       >

@@ -97,7 +97,7 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
                     background: 'rgba(11, 20, 38, 0.90)',
                     border: '1px solid rgba(148, 179, 214, 0.22)',
                     color: '#F1F5F9',
-                    fontSize: '11px',
+                    fontSize: '12px',
                     fontWeight: 600,
                   }}
                 >
@@ -116,7 +116,7 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
                     background: 'rgba(11, 20, 38, 0.90)',
                     border: '1px solid rgba(148, 179, 214, 0.22)',
                     color: '#CBD5E1',
-                    fontSize: '10.5px',
+                    fontSize: '12px',
                     fontWeight: 600,
                   }}
                 >
@@ -136,7 +136,7 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
               color: '#F1F5F9',
               padding: '3px 9px',
               borderRadius: '4px',
-              fontSize: '11px',
+              fontSize: '12px',
               fontWeight: 600,
               letterSpacing: '0.04em',
             }}
@@ -153,7 +153,7 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
                 padding: '6px 10px',
                 background: 'rgba(9, 17, 33, 0.88)',
                 borderTop: '1px solid rgba(148, 179, 214, 0.16)',
-                fontSize: '11px',
+                fontSize: '12px',
                 color: '#CBD5E1',
               }}
             >
@@ -171,19 +171,19 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
           }}
         >
           <div style={{ background: 'rgba(11, 20, 38, 0.78)', padding: '8px 10px', borderRadius: '6px', border: '1px solid rgba(148, 179, 214, 0.14)' }}>
-            <div style={{ color: '#94A3B8', fontSize: '10.5px', fontWeight: 500 }}>{t('ui.loaFullLabel')}</div>
+            <div style={{ color: '#94A3B8', fontSize: '12px', fontWeight: 500 }}>{t('ui.loaFullLabel')}</div>
             <div className="caelus-mono-num" style={{ color: '#F1F5F9', fontWeight: 700, marginTop: '2px' }}>
               {loaStr}
             </div>
           </div>
           <div style={{ background: 'rgba(11, 20, 38, 0.78)', padding: '8px 10px', borderRadius: '6px', border: '1px solid rgba(148, 179, 214, 0.14)' }}>
-            <div style={{ color: '#94A3B8', fontSize: '10.5px', fontWeight: 500 }}>{t('ui.beamDraftLabel')}</div>
+            <div style={{ color: '#94A3B8', fontSize: '12px', fontWeight: 500 }}>{t('ui.beamDraftLabel')}</div>
             <div className="caelus-mono-num" style={{ color: '#F1F5F9', fontWeight: 600, marginTop: '2px' }}>
               {beamStr} / {draftStr}
             </div>
           </div>
           <div style={{ background: 'rgba(11, 20, 38, 0.78)', padding: '8px 10px', borderRadius: '6px', border: '1px solid rgba(148, 179, 214, 0.14)' }}>
-            <div style={{ color: '#94A3B8', fontSize: '10.5px', fontWeight: 500 }}>{t('ui.gtCapSpeedLabel')}</div>
+            <div style={{ color: '#94A3B8', fontSize: '12px', fontWeight: 500 }}>{t('ui.gtCapSpeedLabel')}</div>
             <div className="caelus-mono-num" style={{ color: '#F1F5F9', fontWeight: 600, marginTop: '2px' }}>
               {gtStr} · {capStr} · {speedStr}
             </div>
@@ -204,7 +204,7 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
             </div>
             <span
               style={{
-                fontSize: '11px',
+                fontSize: '12px',
                 fontWeight: 600,
                 padding: '4px 9px',
                 borderRadius: '4px',

@@ -373,7 +373,7 @@ export const ExecutiveStoryboard: React.FC<{
             <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
               {t('ui.execStoryboardTitle')}
             </h3>
-            <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
+            <div style={{ fontSize: '12px', color: '#94A3B8' }}>
               {t('ui.execStoryboardSubtitle')}
             </div>
           </div>
@@ -392,7 +392,7 @@ export const ExecutiveStoryboard: React.FC<{
             type="button"
             data-testid="story-play-btn"
             onClick={() => setAutoPlay((v) => !v)}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'var(--caelus-accent-btn-gradient)', color: '#F8FAFC', border: '1px solid rgba(56, 189, 248, 0.45)', borderRadius: '6px', padding: '6px 10px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'var(--caelus-accent-btn-gradient)', color: '#F8FAFC', border: '1px solid rgba(56, 189, 248, 0.45)', borderRadius: '6px', padding: '6px 10px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
           >
             {autoPlay ? <Pause size={12} /> : <Play size={12} />}
             <span>
@@ -426,7 +426,7 @@ export const ExecutiveStoryboard: React.FC<{
               border: idx === index ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid rgba(148, 179, 214, 0.16)',
               background: idx === index ? 'var(--caelus-accent-btn-gradient)' : 'rgba(11, 20, 38, 0.84)',
               color: idx === index ? '#F8FAFC' : '#CBD5E1',
-              fontSize: '10.5px',
+              fontSize: '12px',
               fontWeight: idx === index ? 700 : 500,
               cursor: 'pointer',
               textAlign: 'center',
@@ -452,14 +452,14 @@ export const ExecutiveStoryboard: React.FC<{
         }}
       >
         <div>
-          <div style={{ fontSize: '11px', fontWeight: 700, color: '#38BDF8', letterSpacing: '0.04em' }}>
+          <div style={{ fontSize: '12px', fontWeight: 700, color: '#38BDF8', letterSpacing: '0.04em' }}>
             {current.stageLabelTr}
           </div>
           <h4 style={{ margin: '6px 0 8px', fontSize: '17px', color: '#F1F5F9' }}>{current.headlineTr}</h4>
           <p style={{ margin: 0, fontSize: '12.5px', color: '#CBD5E1', lineHeight: 1.55 }}>{current.narrativeTr}</p>
         </div>
         <div style={{ background: 'rgba(15, 25, 45, 0.88)', border: '1px solid rgba(56, 189, 248, 0.35)', borderRadius: '8px', padding: '12px 16px', textAlign: 'right', minWidth: '170px' }}>
-          <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>{current.primaryMetricLabelTr}</div>
+          <div style={{ fontSize: '12px', color: '#94A3B8' }}>{current.primaryMetricLabelTr}</div>
           <div style={{ fontSize: '21px', fontWeight: 700, color: '#F1F5F9', marginTop: '4px' }}>
             {current.primaryMetricValue}
           </div>

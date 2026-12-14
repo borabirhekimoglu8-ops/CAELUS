@@ -341,7 +341,7 @@ export const B2BProposalKit: React.FC<{ theme?: BrandThemeSpec }> = ({
             <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
               {t('ui.b2bProposalKitTitle')}
             </h3>
-            <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
+            <div style={{ fontSize: '12px', color: '#94A3B8' }}>
               {t('ui.b2bProposalSubtitle')}
             </div>
           </div>
@@ -350,7 +350,7 @@ export const B2BProposalKit: React.FC<{ theme?: BrandThemeSpec }> = ({
           type="button"
           data-testid="b2b-export-btn"
           onClick={handleDownloadHtml}
-          style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'var(--caelus-accent-btn-gradient)', color: '#F8FAFC', border: '1px solid rgba(56, 189, 248, 0.45)', borderRadius: '6px', padding: '7px 11px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'var(--caelus-accent-btn-gradient)', color: '#F8FAFC', border: '1px solid rgba(56, 189, 248, 0.45)', borderRadius: '6px', padding: '7px 11px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
         >
           <Download size={13} /> {t('ui.proposalPdfHtmlBtn')}
         </button>
@@ -366,31 +366,31 @@ export const B2BProposalKit: React.FC<{ theme?: BrandThemeSpec }> = ({
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '10px' }}>
         <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '10px', borderRadius: '7px', borderTop: '3px solid #38BDF8' }}>
-          <div style={{ fontSize: '11px', color: '#94A3B8' }}>{t('ui.agencyNetSeatPrice')}</div>
+          <div style={{ fontSize: '12px', color: '#94A3B8' }}>{t('ui.agencyNetSeatPrice')}</div>
           <div data-testid="b2b-net-rate" style={{ fontSize: '18px', fontWeight: 700, color: '#F1F5F9', marginTop: '3px' }}>
             {econ.netRatePerSeatEur.toFixed(2)} €
           </div>
-          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>{t('ui.totalDiscountPctLabel')}{econ.effectiveDiscountPct}</div>
+          <div style={{ fontSize: '12px', color: '#CBD5E1' }}>{t('ui.totalDiscountPctLabel')}{econ.effectiveDiscountPct}</div>
         </div>
         <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '10px', borderRadius: '7px', borderTop: '3px solid #6366F1' }}>
-          <div style={{ fontSize: '11px', color: '#94A3B8' }}>{t('ui.agencySeasonEarnings')}</div>
+          <div style={{ fontSize: '12px', color: '#94A3B8' }}>{t('ui.agencySeasonEarnings')}</div>
           <div style={{ fontSize: '18px', fontWeight: 700, color: '#38BDF8', marginTop: '3px' }}>
             {econ.agencyCommissionTotalEur.toLocaleString(intlLocale)} €
           </div>
-          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>{econ.totalSeasonSeats.toLocaleString(intlLocale)} {t('ui.seatsLowerUnit')}</div>
+          <div style={{ fontSize: '12px', color: '#CBD5E1' }}>{econ.totalSeasonSeats.toLocaleString(intlLocale)} {t('ui.seatsLowerUnit')}</div>
         </div>
         <div style={{ background: 'rgba(11, 20, 38, 0.84)', padding: '10px', borderRadius: '7px', borderTop: '3px solid #34D399' }}>
-          <div style={{ fontSize: '11px', color: '#94A3B8' }}>{t('ui.operatorNetRevenue')}</div>
+          <div style={{ fontSize: '12px', color: '#94A3B8' }}>{t('ui.operatorNetRevenue')}</div>
           <div style={{ fontSize: '18px', fontWeight: 700, color: '#34D399', marginTop: '3px' }}>
             {econ.operatorNetRevenueEur.toLocaleString(intlLocale)} €
           </div>
-          <div style={{ fontSize: '10.5px', color: '#CBD5E1' }}>{t('ui.grossLabel')} {econ.grossTicketVolumeEur.toLocaleString(intlLocale)} €</div>
+          <div style={{ fontSize: '12px', color: '#CBD5E1' }}>{t('ui.grossLabel')} {econ.grossTicketVolumeEur.toLocaleString(intlLocale)} €</div>
         </div>
       </div>
 
       <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid rgba(148, 179, 214, 0.16)', borderRadius: '8px', padding: '10px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-          <strong style={{ fontSize: '11.5px', color: '#38BDF8' }}>{t('ui.readyWhatsappEmailText')}</strong>
+          <strong style={{ fontSize: '12px', color: '#38BDF8' }}>{t('ui.readyWhatsappEmailText')}</strong>
           <button
             type="button"
             onClick={() => {
@@ -407,16 +407,16 @@ export const B2BProposalKit: React.FC<{ theme?: BrandThemeSpec }> = ({
                 )
               );
             }}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'rgba(15, 25, 45, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '5px', padding: '4px 8px', fontSize: '10.5px', cursor: 'pointer' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '4px', background: 'rgba(15, 25, 45, 0.88)', color: '#F1F5F9', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '5px', padding: '4px 8px', fontSize: '12px', cursor: 'pointer' }}
           >
             <Copy size={11} /> {t('ui.copyBtn')}
           </button>
         </div>
-        <div data-testid="b2b-whatsapp-preview" style={{ fontSize: '11.5px', color: '#CBD5E1', lineHeight: 1.45 }}>
+        <div data-testid="b2b-whatsapp-preview" style={{ fontSize: '12px', color: '#CBD5E1', lineHeight: 1.45 }}>
           {copy.whatsappText}
         </div>
       </div>
-      {copyMsg && <div style={{ fontSize: '11px', color: '#34D399' }}>{copyMsg}</div>}
+      {copyMsg && <div style={{ fontSize: '12px', color: '#34D399' }}>{copyMsg}</div>}
     </section>
   );
 };

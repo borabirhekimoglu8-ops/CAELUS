@@ -232,7 +232,7 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
             <div style={{ fontSize: '12.5px', fontWeight: 700, color: '#F1F5F9' }}>
               {chainCheck.allValid ? t('wave2.ed25519Verified') : ui.integrityWarning}
             </div>
-            <div style={{ fontSize: '10.5px', color: '#94A3B8' }}>
+            <div style={{ fontSize: '12px', color: '#94A3B8' }}>
               {`${chainCheck.checkedCount} ${t('wave2.ed25519Badge')} • ${ui.offlineBadge}`}
             </div>
           </div>
@@ -251,7 +251,7 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
             color: '#F1F5F9',
             borderRadius: '7px',
             padding: '6px 10px',
-            fontSize: '11px',
+            fontSize: '12px',
             fontWeight: 600,
             cursor: 'pointer',
             whiteSpace: 'nowrap',
@@ -276,10 +276,10 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
         }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' }}>
-          <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#38BDF8' }}>
+          <span style={{ fontSize: '12px', fontWeight: 700, color: '#38BDF8' }}>
             {ui.addSectionTitle}
           </span>
-          <span style={{ fontSize: '10px', color: '#94A3B8' }}>
+          <span style={{ fontSize: '12px', color: '#94A3B8' }}>
             {`${ui.enginePrefix} ${engineLabel}`}
           </span>
         </div>
@@ -331,7 +331,7 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
               border: '1px solid rgba(56, 189, 248, 0.45)',
               background: 'var(--caelus-accent-btn-gradient)',
               color: '#F8FAFC',
-              fontSize: '11.5px',
+              fontSize: '12px',
               fontWeight: 600,
               cursor: 'pointer',
               display: 'flex',
@@ -352,7 +352,7 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
               background: 'transparent',
               border: 'none',
               color: '#7DD3FC',
-              fontSize: '10.5px',
+              fontSize: '12px',
               cursor: 'pointer',
               padding: 0,
               textDecoration: 'underline',
@@ -373,7 +373,7 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
                     borderRadius: '6px',
                     padding: '4px 8px',
                     color: '#CBD5E1',
-                    fontSize: '10.5px',
+                    fontSize: '12px',
                     cursor: 'pointer',
                     textAlign: 'left',
                   }}
@@ -386,7 +386,7 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
         </div>
 
         {statusMsg && (
-          <div style={{ fontSize: '10.5px', color: '#34D399' }}>{statusMsg}</div>
+          <div style={{ fontSize: '12px', color: '#34D399' }}>{statusMsg}</div>
         )}
       </form>
 
@@ -411,7 +411,7 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
               </span>
               <span
                 style={{
-                  fontSize: '9.5px',
+                  fontSize: '12px',
                   fontFamily: 'JetBrains Mono, monospace',
                   color: '#38BDF8',
                   display: 'flex',
@@ -434,7 +434,7 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
                 flexWrap: 'wrap',
                 gap: '8px',
                 marginTop: '7px',
-                fontSize: '10.5px',
+                fontSize: '12px',
                 color: '#94A3B8',
               }}
             >

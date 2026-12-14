@@ -17,7 +17,7 @@
 }
 
 .caelus-primary-rail-more-label {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -26,7 +26,7 @@
 
 .caelus-primary-rail-item[data-rail-tier="secondary"] {
   min-height: 32px;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   color: #8A93A0;
 }
@@ -82,7 +82,7 @@ html[data-theme-mode="mono-dark"] .caelus-primary-rail-item[data-rail-tier="seco
 
 /* --- Modül kartları: iç kodlar ikinci planda --- */
 .caelus-module-code {
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.02em;
   opacity: 0.85;
@@ -100,7 +100,7 @@ html[data-theme-mode="mono-dark"] .caelus-primary-rail-item[data-rail-tier="seco
   overflow: auto;
   white-space: pre-wrap;
   word-break: break-word;
-  font-size: 11px;
+  font-size: 12px;
 }
 
 /* --- Modül ızgarası: veri bekleyen kartlar sona, sade görünümde --- */
@@ -110,7 +110,7 @@ html[data-theme-mode="mono-dark"] .caelus-primary-rail-item[data-rail-tier="seco
   margin-top: 8px;
   padding-top: 12px;
   border-top: 1px solid var(--caelus-border-subtle, #2A303C);
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   color: var(--caelus-ink-secondary);
 }

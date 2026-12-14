@@ -179,7 +179,7 @@ export const ModuleM07PaxHeat: React.FC<VisionModuleComponentProps> = ({ ctx }) 
       data-testid="m07-rapids-parquet-badge"
       className="caelus-telemetry-num"
       style={{
-        fontSize: "10px",
+        fontSize: "12px",
         fontWeight: 700,
         color: "var(--caelus-status-cleared-fg)",
         background: "var(--caelus-status-cleared-bg)",

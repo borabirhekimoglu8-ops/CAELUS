@@ -141,7 +141,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
               data-testid="crisis-mode-exit-btn"
               onClick={onToggleCrisisMode}
               className="caelus-btn-ghost"
-              style={{ padding: '2px 7px', fontSize: '10.5px' }}
+              style={{ padding: '2px 7px', fontSize: '12px' }}
             >
               {t('ui.exitCaps')}
             </button>
@@ -154,17 +154,17 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
               gridTemplateColumns: '1fr 1fr',
               gap: '8px',
               marginTop: '10px',
-              fontSize: '11px',
+              fontSize: '12px',
             }}
           >
             <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid rgba(148, 179, 214, 0.16)', borderRadius: '4px', padding: '7px' }}>
-              <div style={{ fontSize: '9.5px', color: '#94A3B8' }}>{t('ui.activeCorridorCaps')}</div>
+              <div style={{ fontSize: '12px', color: '#94A3B8' }}>{t('ui.activeCorridorCaps')}</div>
               <div style={{ fontWeight: 700, color: '#F1F5F9', marginTop: '2px' }}>
                 {route.origin.unlocode} → {route.destination.unlocode}
               </div>
             </div>
             <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid rgba(148, 179, 214, 0.16)', borderRadius: '4px', padding: '7px' }}>
-              <div style={{ fontSize: '9.5px', color: '#94A3B8' }}>{t('ui.minUkcCaps')}</div>
+              <div style={{ fontSize: '12px', color: '#94A3B8' }}>{t('ui.minUkcCaps')}</div>
               <div
                 style={{
                   fontWeight: 700,
@@ -178,7 +178,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
           </div>
 
           {/* Item 60: Top 3 Prioritized Crisis Actions */}
-          <div style={{ fontSize: '9.5px', fontWeight: 700, color: '#94A3B8', marginTop: '10px', letterSpacing: '0.06em' }}>
+          <div style={{ fontSize: '12px', fontWeight: 700, color: '#94A3B8', marginTop: '10px', letterSpacing: '0.06em' }}>
             {t('ui.top3ActionsCaps')}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', marginTop: '5px' }}>
@@ -194,7 +194,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                   border: '1px solid rgba(248, 113, 113, 0.5)',
                   background: '#991B1B',
                   color: '#F8FAFC',
-                  fontSize: '11px',
+                  fontSize: '12px',
                   fontWeight: 600,
                   cursor: 'pointer',
                 }}
@@ -210,7 +210,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                   flex: 1,
                   padding: '6px 8px',
                   borderRadius: '4px',
-                  fontSize: '11px',
+                  fontSize: '12px',
                   fontWeight: 600,
                   cursor: 'pointer',
                 }}
@@ -229,7 +229,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                 borderRadius: '4px',
                 borderColor: 'rgba(56, 189, 248, 0.4)',
                 color: '#7DD3FC',
-                fontSize: '11px',
+                fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer',
               }}
@@ -250,7 +250,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-              <span style={{ fontSize: '9.5px', fontWeight: 700, color: '#F1F5F9', letterSpacing: '0.05em' }}>
+              <span style={{ fontSize: '12px', fontWeight: 700, color: '#F1F5F9', letterSpacing: '0.05em' }}>
                 {t('ui.draftVtsNavtexCaps')}
               </span>
               <button
@@ -260,7 +260,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                 className="caelus-btn-ghost"
                 style={{
                   padding: '1px 6px',
-                  fontSize: '9.5px',
+                  fontSize: '12px',
                   fontWeight: 600,
                   borderRadius: '3px',
                   color: '#38BDF8',
@@ -272,7 +272,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
             </div>
             <div
               className="caelus-mono-num"
-              style={{ fontSize: '10px', color: '#CBD5E1', lineHeight: 1.4, whiteSpace: 'normal' }}
+              style={{ fontSize: '12px', color: '#CBD5E1', lineHeight: 1.4, whiteSpace: 'normal' }}
             >
               {draftNoticeText}
             </div>
@@ -313,7 +313,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                 flex: 1,
                 minWidth: 0,
                 padding: '4px 7px',
-                fontSize: '11px',
+                fontSize: '12px',
               }}
             />
             <button
@@ -323,7 +323,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
               style={{
                 borderRadius: '4px',
                 padding: '4px 8px',
-                fontSize: '10.5px',
+                fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer',
                 whiteSpace: 'nowrap',
@@ -350,7 +350,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                 border: `1px solid ${contextLock.locked ? 'rgba(56, 189, 248, 0.45)' : 'rgba(148, 179, 214, 0.2)'}`,
                 background: contextLock.locked ? 'var(--caelus-accent-btn-gradient)' : 'rgba(15, 25, 45, 0.72)',
                 color: contextLock.locked ? '#F8FAFC' : '#CBD5E1',
-                fontSize: '10px',
+                fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer',
               }}
@@ -389,7 +389,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                 border: `1px solid ${orbitLock ? 'rgba(52, 211, 153, 0.45)' : 'rgba(148, 179, 214, 0.2)'}`,
                 background: orbitLock ? 'rgba(16, 185, 129, 0.22)' : 'rgba(15, 25, 45, 0.72)',
                 color: orbitLock ? '#34D399' : '#CBD5E1',
-                fontSize: '10px',
+                fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer',
               }}
@@ -409,7 +409,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                 border: `1px solid ${blueprintCadMode ? 'rgba(56, 189, 248, 0.45)' : 'rgba(148, 179, 214, 0.2)'}`,
                 background: blueprintCadMode ? 'var(--caelus-accent-btn-gradient)' : 'rgba(15, 25, 45, 0.72)',
                 color: blueprintCadMode ? '#F8FAFC' : '#CBD5E1',
-                fontSize: '10px',
+                fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer',
               }}
@@ -434,7 +434,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                 border: `1px solid ${activeEphemeralLayer ? 'rgba(56, 189, 248, 0.45)' : 'rgba(148, 179, 214, 0.2)'}`,
                 background: activeEphemeralLayer ? 'var(--caelus-accent-btn-gradient)' : 'rgba(15, 25, 45, 0.72)',
                 color: activeEphemeralLayer ? '#F8FAFC' : '#CBD5E1',
-                fontSize: '10px',
+                fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer',
               }}
@@ -472,7 +472,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                 border: '1px solid rgba(248, 113, 113, 0.45)',
                 background: 'rgba(239, 68, 68, 0.14)',
                 color: '#F87171',
-                fontSize: '10px',
+                fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer',
               }}
@@ -493,7 +493,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                 gap: '3px',
                 padding: '2px 6px',
                 borderRadius: '4px',
-                fontSize: '10px',
+                fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer',
               }}
@@ -515,7 +515,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                   gap: '3px',
                   padding: '2px 6px',
                   borderRadius: '4px',
-                  fontSize: '10px',
+                  fontSize: '12px',
                   fontWeight: 600,
                   cursor: 'pointer',
                 }}
@@ -537,7 +537,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                 border: `1px solid ${whyOpen ? 'rgba(56, 189, 248, 0.5)' : 'rgba(148, 179, 214, 0.24)'}`,
                 background: whyOpen ? 'var(--caelus-accent-btn-gradient)' : 'rgba(15, 25, 45, 0.72)',
                 color: whyOpen ? '#F8FAFC' : '#7DD3FC',
-                fontSize: '10px',
+                fontSize: '12px',
                 fontWeight: 700,
                 cursor: 'pointer',
                 marginLeft: 'auto',
@@ -558,7 +558,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: '6px',
-                fontSize: '10px',
+                fontSize: '12px',
                 background: 'rgba(11, 20, 38, 0.84)',
                 border: '1px solid rgba(56, 189, 248, 0.40)',
                 borderRadius: '4px',
@@ -596,7 +596,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: '6px',
-                fontSize: '10.5px',
+                fontSize: '12px',
                 color: '#CBD5E1',
                 borderTop: '1px solid rgba(148, 179, 214, 0.14)',
                 paddingTop: '4px',
@@ -608,7 +608,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
               <span
                 className="caelus-mono-num"
                 style={{
-                  fontSize: '9.5px',
+                  fontSize: '12px',
                   fontWeight: 700,
                   color: lastOutcome.intent.z3_verdict === 'SAT' ? '#34D399' : '#F87171',
                 }}
@@ -656,7 +656,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
           </div>
 
           {lastOutcome ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '11.5px' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', fontSize: '12px' }}>
               <div
                 data-testid="why-evaluation-mode-badge"
                 className="caelus-mono-num"
@@ -676,7 +676,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                       : 'rgba(56, 189, 248, 0.35)'
                   }`,
                   borderRadius: '4px',
-                  fontSize: '10px',
+                  fontSize: '12px',
                   color:
                     lastOutcome.evidence.evaluationMode === 'daemon_verified'
                       ? '#6EE7B7'
@@ -702,7 +702,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                   background: 'rgba(11, 20, 38, 0.84)',
                   border: '1px solid rgba(148, 179, 214, 0.16)',
                   borderRadius: '4px',
-                  fontSize: '10.5px',
+                  fontSize: '12px',
                 }}
               >
                 <span>{t('ui.constraintVerdictCaps')} <strong>{lastOutcome.intent.z3_verdict}</strong></span>
@@ -719,10 +719,10 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
 
               {lastOutcome.intent.unsat_core_rule_ids.length > 0 && (
                 <div style={{ background: 'rgba(239, 68, 68, 0.14)', border: '1px solid rgba(248, 113, 113, 0.45)', borderRadius: '4px', padding: '7px' }}>
-                  <div style={{ fontSize: '10px', fontWeight: 700, color: '#F87171', marginBottom: '3px' }}>
+                  <div style={{ fontSize: '12px', fontWeight: 700, color: '#F87171', marginBottom: '3px' }}>
                     {t('ui.violatedRuleCoreCaps')}
                   </div>
-                  <div className="caelus-mono-num" style={{ fontSize: '10px', color: '#F1F5F9' }}>
+                  <div className="caelus-mono-num" style={{ fontSize: '12px', color: '#F1F5F9' }}>
                     {lastOutcome.intent.unsat_core_rule_ids.join(', ')}
                   </div>
                 </div>
@@ -741,7 +741,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                   gap: '4px',
                 }}
               >
-                <div style={{ fontSize: '9.5px', fontWeight: 700, color: '#94A3B8', letterSpacing: '0.05em' }}>
+                <div style={{ fontSize: '12px', fontWeight: 700, color: '#94A3B8', letterSpacing: '0.05em' }}>
                   {t('ui.ruleVerificationTreeZ3')}
                 </div>
                 {lastOutcome.evidence.ruleTree.map((node) => (
@@ -752,14 +752,14 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                       justifyContent: 'space-between',
                       alignItems: 'flex-start',
                       gap: '6px',
-                      fontSize: '10px',
+                      fontSize: '12px',
                       borderLeft: `2px solid ${node.status === 'SAT' ? '#34D399' : '#F87171'}`,
                       paddingLeft: '6px',
                     }}
                   >
                     <div>
                       <div style={{ fontWeight: 600, color: '#F1F5F9' }}>{node.label}</div>
-                      <div className="caelus-mono-num" style={{ fontSize: '9.5px', color: '#CBD5E1', whiteSpace: 'normal' }}>
+                      <div className="caelus-mono-num" style={{ fontSize: '12px', color: '#CBD5E1', whiteSpace: 'normal' }}>
                         {node.metric}
                       </div>
                     </div>
@@ -767,7 +767,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                       className="caelus-mono-num"
                       style={{
                         fontWeight: 700,
-                        fontSize: '9.5px',
+                        fontSize: '12px',
                         color: node.status === 'SAT' ? '#34D399' : '#F87171',
                       }}
                     >
@@ -786,7 +786,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
                   border: '1px solid rgba(148, 179, 214, 0.16)',
                   borderRadius: '4px',
                   padding: '7px',
-                  fontSize: '9.5px',
+                  fontSize: '12px',
                   color: '#CBD5E1',
                   display: 'flex',
                   flexDirection: 'column',
@@ -804,7 +804,7 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
               </div>
             </div>
           ) : (
-            <div style={{ fontSize: '11.5px', color: '#CBD5E1', lineHeight: 1.5 }}>
+            <div style={{ fontSize: '12px', color: '#CBD5E1', lineHeight: 1.5 }}>
               {t('ui.noSpatialCommandYet')}
             </div>
           )}

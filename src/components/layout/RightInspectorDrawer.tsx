@@ -91,7 +91,7 @@ export const RightInspectorDrawer: React.FC<RightInspectorDrawerProps> = ({
             <div style={{ fontSize: "12.5px", fontWeight: 700, color: "var(--caelus-ink-primary)" }}>
               {tf("slot-bridge-inspector-title")}
             </div>
-            <div className="caelus-telemetry-num" style={{ fontSize: "10.5px", color: "var(--caelus-ink-secondary)" }}>
+            <div className="caelus-telemetry-num" style={{ fontSize: "12px", color: "var(--caelus-ink-secondary)" }}>
               {ctx.route
                 ? `${ctx.route.origin.unlocode} → ${ctx.route.destination.unlocode}`
                 : tf("status-unselected")}

@@ -339,7 +339,7 @@ export const CampaignPosterBuilder: React.FC<CampaignPosterBuilderProps> = ({
             <h3 style={{ margin: 0, fontSize: '15px', color: '#F1F5F9' }}>
               {t('ui.campaignPosterTitle')}
             </h3>
-            <div style={{ fontSize: '11.5px', color: '#94A3B8' }}>
+            <div style={{ fontSize: '12px', color: '#94A3B8' }}>
               {t('ui.campaignPosterSubtitle')}
             </div>
           </div>
@@ -349,7 +349,7 @@ export const CampaignPosterBuilder: React.FC<CampaignPosterBuilderProps> = ({
             type="button"
             data-testid="poster-export-svg-btn"
             onClick={handleDownloadSvg}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'var(--caelus-accent-btn-gradient)', color: '#F8FAFC', border: '1px solid rgba(56, 189, 248, 0.45)', borderRadius: '6px', padding: '7px 10px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'var(--caelus-accent-btn-gradient)', color: '#F8FAFC', border: '1px solid rgba(56, 189, 248, 0.45)', borderRadius: '6px', padding: '7px 10px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
           >
             <Download size={13} /> {t('ui.visualSvgBtn')}
           </button>
@@ -357,7 +357,7 @@ export const CampaignPosterBuilder: React.FC<CampaignPosterBuilderProps> = ({
             type="button"
             data-testid="poster-export-pdf-btn"
             onClick={handleDownloadPrintHtml}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'rgba(11, 20, 38, 0.84)', color: '#CBD5E1', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '7px 10px', fontSize: '11.5px', fontWeight: 700, cursor: 'pointer' }}
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', background: 'rgba(11, 20, 38, 0.84)', color: '#CBD5E1', border: '1px solid rgba(148, 179, 214, 0.22)', borderRadius: '6px', padding: '7px 10px', fontSize: '12px', fontWeight: 700, cursor: 'pointer' }}
           >
             <Printer size={13} /> {t('ui.printPdfBtn')}
           </button>
@@ -377,7 +377,7 @@ export const CampaignPosterBuilder: React.FC<CampaignPosterBuilderProps> = ({
               border: format === f ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid rgba(148, 179, 214, 0.22)',
               background: format === f ? 'var(--caelus-accent-btn-gradient)' : 'rgba(11, 20, 38, 0.84)',
               color: format === f ? '#F8FAFC' : '#CBD5E1',
-              fontSize: '11px',
+              fontSize: '12px',
               fontWeight: 600,
               cursor: 'pointer',
             }}
@@ -424,7 +424,7 @@ export const CampaignPosterBuilder: React.FC<CampaignPosterBuilderProps> = ({
         dangerouslySetInnerHTML={{ __html: svgMarkup }}
       />
 
-      {exportStatus && <div style={{ fontSize: '11.5px', color: '#34D399' }}>{exportStatus}</div>}
+      {exportStatus && <div style={{ fontSize: '12px', color: '#34D399' }}>{exportStatus}</div>}
     </section>
   );
 };

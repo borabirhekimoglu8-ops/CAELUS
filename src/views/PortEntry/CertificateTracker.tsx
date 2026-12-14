@@ -171,20 +171,20 @@ export function CertificateTracker(props: { imo: string; requirements: Requireme
       style={{ display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline', borderLeft: `2px solid ${TONE[state]}`, padding: '3px 0 3px 10px' }}>
       <span style={{ display: 'flex', flexDirection: 'column', gap: 1, minWidth: 0 }}>
         <span style={{ fontSize: 12.5, color: '#E9F0F5' }}>{title}</span>
-        {sub && <span style={{ fontSize: 11, color: '#8CA2B3' }}>{sub}</span>}
+        {sub && <span style={{ fontSize: 12, color: '#8CA2B3' }}>{sub}</span>}
       </span>
       <span style={{ display: 'flex', gap: 8, alignItems: 'baseline', whiteSpace: 'nowrap' }}>
-        <span style={{ fontSize: 11.5, color: TONE[state] }}>{`${c[`st_${state}`]}${extra ? ` · ${extra}` : ''}`}</span>
+        <span style={{ fontSize: 12, color: TONE[state] }}>{`${c[`st_${state}`]}${extra ? ` · ${extra}` : ''}`}</span>
         {cert && (
           <button type="button" onClick={() => remove(cert.id)} aria-label={`${c.remove} ${title}`}
-            style={{ all: 'unset', cursor: 'pointer', fontSize: 11, color: '#5FA9C9' }}>{c.remove}</button>
+            style={{ all: 'unset', cursor: 'pointer', fontSize: 12, color: '#5FA9C9' }}>{c.remove}</button>
         )}
       </span>
     </div>
   );
 
   const input = (key: keyof typeof EMPTY, label: string, type = 'text') => (
-    <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11.5, color: '#8CA2B3' }}>
+    <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 12, color: '#8CA2B3' }}>
       {label}
       <input type={type} aria-label={label} value={form[key]} onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))} style={{ padding: '6px 8px' }} />
     </label>
@@ -193,13 +193,13 @@ export function CertificateTracker(props: { imo: string; requirements: Requireme
   return (
     <section data-testid="port-entry-certificates" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <h4 style={{ margin: '4px 0 0', fontSize: 12, fontWeight: 650, color: '#B6C6D2' }}>{c.title}</h4>
-      <span style={{ fontSize: 11.5, color: '#8CA2B3' }}>{c.intro}</span>
+      <span style={{ fontSize: 12, color: '#8CA2B3' }}>{c.intro}</span>
 
       <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12, color: '#B6C6D2' }}>
         {c.arrival}
         <input type="date" aria-label={c.arrival} data-testid="cert-arrival" value={arrival} min={today} onChange={(e) => setArrival(e.target.value)} style={{ padding: '5px 8px' }} />
       </label>
-      <span style={{ fontSize: 11, color: '#5E7587' }}>{`${c.ref}: ${fmtDate(result.referenceDate, lang)}`}</span>
+      <span style={{ fontSize: 12, color: '#5E7587' }}>{`${c.ref}: ${fmtDate(result.referenceDate, lang)}`}</span>
 
       <div data-testid="cert-warnings" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
         {certs.length === 0 && <span style={{ fontSize: 12, color: '#8CA2B3' }}>{c.nothingEntered}</span>}
@@ -218,7 +218,7 @@ export function CertificateTracker(props: { imo: string; requirements: Requireme
 
       {result.checks.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span style={{ fontSize: 11.5, fontWeight: 650, color: '#B6C6D2' }}>{c.required}</span>
+          <span style={{ fontSize: 12, fontWeight: 650, color: '#B6C6D2' }}>{c.required}</span>
           {result.checks.flatMap((ch) =>
             ch.kinds.map((k) => {
               const qual = ch.requirementStatus === 'conditional' ? c.conditional : ch.requirementStatus === 'unknown' ? c.unknownReq : ch.requirementStatus === 'upcoming' ? c.upcoming : null;
@@ -231,7 +231,7 @@ export function CertificateTracker(props: { imo: string; requirements: Requireme
 
       {result.other.length > 0 && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-          <span style={{ fontSize: 11.5, fontWeight: 650, color: '#B6C6D2' }}>{c.others}</span>
+          <span style={{ fontSize: 12, fontWeight: 650, color: '#B6C6D2' }}>{c.others}</span>
           {result.other.map((o) =>
             row(o.certificate.id, o.kind?.title[lang] ?? o.certificate.customTitle ?? o.certificate.kind, o.state, expiryText(o.certificate, o.daysLeft, o.kind?.noExpiry), o.certificate.number, o.certificate)
           )}
@@ -246,7 +246,7 @@ export function CertificateTracker(props: { imo: string; requirements: Requireme
       )}
       {open && (
         <div data-testid="cert-form" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6, border: '1px solid #22394D', padding: 8 }}>
-          <label style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11.5, color: '#8CA2B3' }}>
+          <label style={{ gridColumn: '1 / -1', display: 'flex', flexDirection: 'column', gap: 3, fontSize: 12, color: '#8CA2B3' }}>
             {c.kind}
             <select aria-label={c.kind} value={form.kind} onChange={(e) => setForm((f) => ({ ...f, kind: e.target.value }))} style={{ padding: '6px 8px' }}>
               <option value="">{c.pickKind}</option>

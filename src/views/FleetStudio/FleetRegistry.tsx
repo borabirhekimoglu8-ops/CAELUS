@@ -55,7 +55,7 @@ const L: Record<'tr' | 'en', { title: string; add: string; empty: string; save: 
 };
 
 const GROUPS: ShipFieldSpec['group'][] = ['identity', 'dimensions', 'capacity', 'machinery', 'commercial'];
-const btn: React.CSSProperties = { padding: '5px 10px', fontSize: '11px', fontWeight: 700, borderRadius: '0px', whiteSpace: 'nowrap' };
+const btn: React.CSSProperties = { padding: '5px 10px', fontSize: '12px', fontWeight: 700, borderRadius: '0px', whiteSpace: 'nowrap' };
 const inputStyle: React.CSSProperties = { fontSize: '12px', borderRadius: '0px', width: '100%', minWidth: 0 };
 
 export interface RegistryShipSelection {
@@ -213,11 +213,11 @@ function ShipForm({
           </button>
         )}
         {official && (
-          <span style={{ fontSize: '10px', color: '#34D399' }}>
+          <span style={{ fontSize: '12px', color: '#34D399' }}>
             {((official.sources as Array<{ id: string }>) ?? []).map((s) => s.id).join(' + ')}
           </span>
         )}
-        {lookup === 'none' && <span style={{ fontSize: '10px', color: '#A3A3A3' }}>{t.noOfficial}</span>}
+        {lookup === 'none' && <span style={{ fontSize: '12px', color: '#A3A3A3' }}>{t.noOfficial}</span>}
       </div>
       {GROUPS.map((g) => (
         <fieldset key={g} style={{ border: '1px solid #1F1F1F', padding: '8px', margin: 0 }}>
@@ -229,7 +229,7 @@ function ShipForm({
               const src = draft[f.key] ? sources[f.key] ?? 'manual' : null;
               const offer = officialValue(f);
               return (
-                <label key={f.key} style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '10px', color: '#A3A3A3', gridColumn: f.key === 'notes' ? '1 / -1' : undefined }}>
+                <label key={f.key} style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '12px', color: '#A3A3A3', gridColumn: f.key === 'notes' ? '1 / -1' : undefined }}>
                   <span style={{ display: 'flex', justifyContent: 'space-between', gap: '4px' }}>
                     <span>
                       {t.fields[f.key] ?? f.key}
@@ -271,7 +271,7 @@ function ShipForm({
         </fieldset>
       ))}
       {error && (
-        <div role="alert" data-testid="fleet-ship-form-error" style={{ fontSize: '11px', color: '#F87171' }}>
+        <div role="alert" data-testid="fleet-ship-form-error" style={{ fontSize: '12px', color: '#F87171' }}>
           {error}
         </div>
       )}
@@ -341,7 +341,7 @@ function PhotoManager({
         {photos.map((p) => (
           <figure key={p.id} style={{ margin: 0, border: `1px solid ${p.is_primary ? '#34D399' : '#262626'}`, padding: '4px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
             <img src={companyApi.photoUrl(companyId, ship.id, p.id)} alt={`${ship.name} · ${t.views[p.view]}`} loading="lazy" style={{ width: '100%', aspectRatio: '4 / 3', objectFit: 'cover' }} />
-            <figcaption style={{ fontSize: '10px', color: '#D4D4D4' }}>
+            <figcaption style={{ fontSize: '12px', color: '#D4D4D4' }}>
               {t.views[p.view]}
               {p.is_primary ? ` · ${t.primary}` : ''}
               {p.caption ? ` · ${p.caption}` : ''}
@@ -411,7 +411,7 @@ function PhotoManager({
           </label>
         </div>
       )}
-      {error && <div role="alert" style={{ fontSize: '11px', color: '#F87171' }}>{error}</div>}
+      {error && <div role="alert" style={{ fontSize: '12px', color: '#F87171' }}>{error}</div>}
     </div>
   );
 }
@@ -468,7 +468,7 @@ export const FleetRegistry: React.FC<{
           </button>
         )}
       </div>
-      {!canEdit && <div style={{ fontSize: '11px', color: '#A3A3A3' }}>{t.readOnly}</div>}
+      {!canEdit && <div style={{ fontSize: '12px', color: '#A3A3A3' }}>{t.readOnly}</div>}
       {editing !== null && (
         <ShipForm
           companyId={companyId}
@@ -496,7 +496,7 @@ export const FleetRegistry: React.FC<{
                 <Ship size={16} color="#525252" />
               </div>
             )}
-            <div style={{ flex: '1 1 160px', fontSize: '11px', color: '#A3A3A3', lineHeight: 1.5 }}>
+            <div style={{ flex: '1 1 160px', fontSize: '12px', color: '#A3A3A3', lineHeight: 1.5 }}>
               <strong style={{ color: '#FFFFFF', fontSize: '12px' }}>{s.name}</strong> <span className="caelus-telemetry-num">{`IMO ${s.imo}`}</span>
               <div>
                 {[s.ship_type, s.flag_iso2, s.loa_m ? `${s.loa_m} × ${s.beam_m ?? '?'} m` : null, s.gross_tonnage ? `${s.gross_tonnage} GT` : null, s.build_year, `${s.photo_count ?? 0} ${t.photoCount}`]
@@ -537,7 +537,7 @@ export const FleetRegistry: React.FC<{
           {expanded === s.id && <PhotoManager companyId={companyId} ship={s} canEdit={canEdit} onChanged={() => void reload()} onMainPhotoChanged={() => void open(s)} />}
         </div>
       ))}
-      {error && <div role="alert" style={{ fontSize: '11px', color: '#F87171' }}>{error}</div>}
+      {error && <div role="alert" style={{ fontSize: '12px', color: '#F87171' }}>{error}</div>}
     </section>
   );
 };

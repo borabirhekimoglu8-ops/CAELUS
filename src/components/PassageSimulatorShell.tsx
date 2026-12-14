@@ -522,7 +522,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                       borderRadius: '0px',
                       background: '#B9331C',
                       color: '#E5CE9F',
-                      fontSize: '9px',
+                      fontSize: '12px',
                       fontWeight: 700,
                       display: 'flex',
                       alignItems: 'center',
@@ -699,7 +699,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               right: '14px',
               zIndex: 60,
               padding: '6px 12px',
-              fontSize: '11.5px',
+              fontSize: '12px',
               fontWeight: 600,
               background: 'rgba(11, 20, 38, 0.86)',
               border: '1px solid rgba(56, 189, 248, 0.45)',
@@ -732,7 +732,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                   background: '#00205B',
                   border: '1px solid #FFFFFF',
                   color: '#FFFFFF',
-                  fontSize: '11px',
+                  fontSize: '12px',
                   fontWeight: 700,
                   cursor: 'pointer',
                   whiteSpace: 'nowrap',
@@ -760,7 +760,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                   type="button"
                   className={viewMode === m.id ? 'active' : ''}
                   onClick={() => setViewMode(m.id)}
-                  style={{ whiteSpace: 'nowrap', padding: '0 9px', fontSize: '11.5px' }}
+                  style={{ whiteSpace: 'nowrap', padding: '0 9px', fontSize: '12px' }}
                 >
                   {m.label}
                 </button>
@@ -784,7 +784,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                 style={{
                   height: '36px',
                   padding: '0 9px',
-                  fontSize: '11px',
+                  fontSize: '12px',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '5px',
@@ -805,7 +805,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                 style={{
                   height: '36px',
                   padding: '0 10px',
-                  fontSize: '11px',
+                  fontSize: '12px',
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '5px',

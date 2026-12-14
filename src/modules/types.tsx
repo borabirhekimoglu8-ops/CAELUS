@@ -148,7 +148,7 @@ export const VisionModuleCard: React.FC<{
         <h3 style={{ margin: "4px 0 2px", fontSize: "13px", fontWeight: 700, color: "var(--caelus-ink-primary)" }}>
           {card.title}
         </h3>
-        <p style={{ margin: 0, fontSize: "11px", color: "var(--caelus-ink-secondary)", lineHeight: 1.45 }}>
+        <p style={{ margin: 0, fontSize: "12px", color: "var(--caelus-ink-secondary)", lineHeight: 1.45 }}>
           {card.subtitle}
         </p>
       </div>
@@ -177,7 +177,7 @@ export const VisionModuleCard: React.FC<{
           data-testid={`provenance-btn-${card.id}`}
           className="caelus-btn-ghost"
           onClick={() => onShowProvenance(buildEnvelope(), card.lineage)}
-          style={{ padding: "2px 7px", fontSize: "10px", borderColor: "var(--caelus-border-subtle)" }}
+          style={{ padding: "2px 7px", fontSize: "12px", borderColor: "var(--caelus-border-subtle)" }}
         >
           {tf("btn-why")}
         </button>
@@ -185,7 +185,7 @@ export const VisionModuleCard: React.FC<{
 
       <div style={{ display: "flex", flexDirection: "column", gap: "8px", justifyContent: "space-between" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "8px" }}>
-          <span style={{ fontSize: "11px", color: "var(--caelus-ink-secondary)", lineHeight: 1.4 }}>
+          <span style={{ fontSize: "12px", color: "var(--caelus-ink-secondary)", lineHeight: 1.4 }}>
             {card.detailLine}
           </span>
           {card.actionLabel && card.onAction && (
@@ -194,7 +194,7 @@ export const VisionModuleCard: React.FC<{
               data-testid={`module-action-${card.id}`}
               className="caelus-btn-ghost"
               onClick={card.onAction}
-              style={{ padding: "4px 8px", fontSize: "10px", flexShrink: 0 }}
+              style={{ padding: "4px 8px", fontSize: "12px", flexShrink: 0 }}
             >
               {card.actionLabel}
             </button>

@@ -693,7 +693,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
             </div>
             <div
               style={{
-                fontSize: '10px',
+                fontSize: '12px',
                 color: 'var(--caelus-ink-muted)',
                 display: 'flex',
                 alignItems: 'center',
@@ -730,7 +730,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
                 background:
                   lang === l.id ? 'var(--caelus-accent-btn-gradient)' : 'rgba(15, 25, 45, 0.72)',
                 color: lang === l.id ? '#F8FAFC' : 'var(--caelus-ink-secondary)',
-                fontSize: '10.5px',
+                fontSize: '12px',
                 fontWeight: 600,
                 cursor: 'pointer',
               }}
@@ -769,7 +769,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: '6px',
-          fontSize: '10px',
+          fontSize: '12px',
           color: 'var(--caelus-ink-secondary)',
         }}
       >
@@ -818,7 +818,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
                 color: '#FECACA',
                 borderRadius: '5px',
                 padding: '2px 6px',
-                fontSize: '9.5px',
+                fontSize: '12px',
                 cursor: 'pointer',
               }}
             >
@@ -837,7 +837,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
                 color: '#7DD3FC',
                 borderRadius: '5px',
                 padding: '2px 6px',
-                fontSize: '9.5px',
+                fontSize: '12px',
                 cursor: 'pointer',
                 whiteSpace: 'nowrap',
               }}
@@ -867,7 +867,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
           alignItems: 'center',
           justifyContent: 'space-between',
           gap: '8px',
-          fontSize: '10.5px',
+          fontSize: '12px',
           color: '#FFFFFF',
         }}
       >
@@ -894,7 +894,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
             color: showOrchestratorDrawer ? '#000000' : '#FFFFFF',
             border: '1px solid #38BDF8',
             padding: '2px 7px',
-            fontSize: '9.5px',
+            fontSize: '12px',
             fontWeight: 700,
             cursor: 'pointer',
             flexShrink: 0,
@@ -915,7 +915,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
               border: 'none',
               borderRadius: '5px',
               padding: '2px 7px',
-              fontSize: '10px',
+              fontSize: '12px',
               cursor: 'pointer',
               flexShrink: 0,
             }}
@@ -938,7 +938,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
             display: 'flex',
             flexDirection: 'column',
             gap: '6px',
-            fontSize: '10px',
+            fontSize: '12px',
             maxHeight: embeddedFullPage ? '230px' : '165px',
             overflowY: 'auto',
           }}
@@ -975,7 +975,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
                   background: '#000000',
                   border: `1px solid ${ag.status === 'VERIFIED' ? '#10B981' : '#333333'}`,
                   color: ag.status === 'VERIFIED' ? '#34D399' : '#E2E8F0',
-                  fontSize: '9.5px',
+                  fontSize: '12px',
                 }}
               >
                 {`${ag.id} · ${ag.model_tier} · ${ag.status}`}
@@ -986,7 +986,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
           {lastDispatchRun && (
             <div data-testid="caelus-core-dispatch-timeline" style={{ display: 'flex', flexDirection: 'column', gap: '3px', borderTop: '1px solid #222222', paddingTop: '5px' }}>
               {lastDispatchRun.steps.map((st) => (
-                <div key={`${lastDispatchRun.run_id}-${st.step_index}`} style={{ color: '#94A3B8', fontSize: '9.5px' }}>
+                <div key={`${lastDispatchRun.run_id}-${st.step_index}`} style={{ color: '#94A3B8', fontSize: '12px' }}>
                   {`${st.step_index}) [${st.agent_id} · ${st.model_tier}] ${st.summary} (${st.latency_ms}ms · ${st.tokens_in + st.tokens_out}t${st.cache_hit ? ' · CACHE' : ''})`}
                 </div>
               ))}
@@ -998,7 +998,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
               {researchCitations.slice(0, 3).map((cit) => {
                 const locCit = localizeResearchCitationText(cit, lang);
                 return (
-                <div key={cit.id} style={{ fontSize: '9.5px' }}>
+                <div key={cit.id} style={{ fontSize: '12px' }}>
                   <a href={cit.url} target="_blank" rel="noopener noreferrer" style={{ color: '#7DD3FC', textDecoration: 'underline' }}>
                     {locCit.title}
                   </a>
@@ -1038,7 +1038,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
               borderRadius: '999px',
               padding: '4px 9px',
               color: 'var(--caelus-ink-primary)',
-              fontSize: '10.5px',
+              fontSize: '12px',
               fontWeight: 600,
               cursor: 'pointer',
             }}
@@ -1056,7 +1056,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
             padding: '5px 12px',
             background: 'rgba(15, 25, 45, 0.9)',
             borderBottom: '1px solid var(--caelus-border-subtle)',
-            fontSize: '10.5px',
+            fontSize: '12px',
             color: '#FCD34D',
           }}
         >
@@ -1092,7 +1092,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
                   : '1px solid var(--caelus-border-subtle)',
               borderRadius: '10px',
               padding: '8px 11px',
-              fontSize: '11.5px',
+              fontSize: '12px',
               color: t.role === 'user' ? '#F8FAFC' : 'var(--caelus-ink-primary)',
               lineHeight: 1.5,
             }}
@@ -1100,7 +1100,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
             {t.viaVoice && (
               <div
                 style={{
-                  fontSize: '9.5px',
+                  fontSize: '12px',
                   color: 'var(--caelus-ink-secondary)',
                   opacity: 0.9,
                   marginBottom: '3px',
@@ -1125,7 +1125,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: '5px',
-                  fontSize: '10px',
+                  fontSize: '12px',
                   fontWeight: 700,
                   color: '#34D399',
                   background: 'rgba(16, 185, 129, 0.14)',
@@ -1150,7 +1150,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
                   borderRadius: '6px',
                   background: 'rgba(7, 13, 25, 0.85)',
                   border: '1px solid var(--caelus-border-subtle)',
-                  fontSize: '9.5px',
+                  fontSize: '12px',
                   fontFamily: 'JetBrains Mono, monospace',
                   color: 'var(--caelus-ink-muted)',
                   wordBreak: 'break-word',
@@ -1173,7 +1173,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
                 {t.sources && t.sources.length > 0 ? (
                   <span
                     data-testid="caelus-core-answer-sources"
-                    style={{ fontSize: '10px', color: 'var(--caelus-accent-cyan)', display: 'flex', flexWrap: 'wrap', gap: '4px 8px' }}
+                    style={{ fontSize: '12px', color: 'var(--caelus-accent-cyan)', display: 'flex', flexWrap: 'wrap', gap: '4px 8px' }}
                   >
                     <span>{ui.sourceLabel}</span>
                     {t.sources.slice(0, 6).map((src) => (
@@ -1189,7 +1189,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
                     ))}
                   </span>
                 ) : (
-                  <span style={{ fontSize: '10px', color: t.grounded === false ? 'var(--caelus-ink-muted)' : 'var(--caelus-accent-cyan)' }}>
+                  <span style={{ fontSize: '12px', color: t.grounded === false ? 'var(--caelus-ink-muted)' : 'var(--caelus-accent-cyan)' }}>
                     {t.grounded === false
                       ? ui.ungrounded
                       : t.citations && t.citations.length > 0

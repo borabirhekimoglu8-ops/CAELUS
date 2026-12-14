@@ -40,7 +40,7 @@ export const VoyageTimelineStrip: React.FC<VoyageTimelineStripProps> = ({
         <span className="caelus-mono-num" style={{ fontSize: "13px", fontWeight: 700, letterSpacing: "0.08em" }}>
           {t('ui.prefixTPlus')}{hh}:{mm}
         </span>
-        <div style={{ display: "flex", gap: "14px", fontSize: "11px" }}>
+        <div style={{ display: "flex", gap: "14px", fontSize: "12px" }}>
           <span>
             <span className="caelus-label-xs">{t('ui.coveredLabel')} </span>
             <TelemetryNumber value={coveredNm} unit="NM" decimals={1} />

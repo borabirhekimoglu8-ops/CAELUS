@@ -122,13 +122,13 @@ export const AgencyScorecardView: React.FC<AgencyScorecardViewProps> = ({ agency
       >
         <div>
           <div style={{ fontSize: '15px', fontWeight: 700 }}>{agency.legal_name}</div>
-          <div className="caelus-mono-num" style={{ fontSize: '11.5px', color: 'var(--caelus-ink-muted)', marginTop: '2px' }}>
+          <div className="caelus-mono-num" style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)', marginTop: '2px' }}>
             {agency.headquarters_unlocode ?? '—'} · {agency.iso_country_code} · {agency.imo_company_number ?? '—'}
           </div>
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '11px', color: 'var(--caelus-ink-secondary)', fontWeight: 600 }}>
+          <label style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '12px', color: 'var(--caelus-ink-secondary)', fontWeight: 600 }}>
             <span>{t('agency.scorecardScope')}</span>
             <select
               data-testid="scorecard-scope-select"
@@ -142,7 +142,7 @@ export const AgencyScorecardView: React.FC<AgencyScorecardViewProps> = ({ agency
                 border: '1px solid var(--caelus-border-strong)',
                 background: 'rgba(15, 25, 45, 0.84)',
                 color: 'var(--caelus-ink-primary)',
-                fontSize: '11.5px',
+                fontSize: '12px',
                 fontFamily: 'var(--font-mono)',
               }}
             >
@@ -158,7 +158,7 @@ export const AgencyScorecardView: React.FC<AgencyScorecardViewProps> = ({ agency
           <span
             className="caelus-mono-num"
             style={{
-              fontSize: '11px',
+              fontSize: '12px',
               fontWeight: 600,
               padding: '3px 8px',
               borderRadius: '4px',
@@ -186,18 +186,18 @@ export const AgencyScorecardView: React.FC<AgencyScorecardViewProps> = ({ agency
             [t('agency.addressLabel'), agency.physical_address ?? null],
           ].map(([label, value]) => (
             <div key={String(label)} style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
-              <span style={{ color: 'var(--caelus-ink-muted)', fontSize: '11px' }}>{label}</span>
+              <span style={{ color: 'var(--caelus-ink-muted)', fontSize: '12px' }}>{label}</span>
               <span style={{ color: value ? 'var(--caelus-ink-primary)' : 'var(--caelus-ink-muted)', overflowWrap: 'anywhere' }}>{value ?? t('agency.unknownValue')}</span>
             </div>
           ))}
-          <a href={agency.source_url} target="_blank" rel="noreferrer" style={{ gridColumn: '1 / -1', color: 'var(--caelus-accent-cyan)', fontSize: '11.5px', overflowWrap: 'anywhere' }}>
+          <a href={agency.source_url} target="_blank" rel="noreferrer" style={{ gridColumn: '1 / -1', color: 'var(--caelus-accent-cyan)', fontSize: '12px', overflowWrap: 'anywhere' }}>
             {agency.source_url}
           </a>
         </section>
       )}
 
       {isBrowserVaultMode() && (
-        <div data-testid="agency-browser-vault-note" style={{ fontSize: '11.5px', color: 'var(--caelus-ink-secondary)' }}>
+        <div data-testid="agency-browser-vault-note" style={{ fontSize: '12px', color: 'var(--caelus-ink-secondary)' }}>
           {t('agency.browserVaultNote')}
         </div>
       )}
@@ -231,7 +231,7 @@ export const AgencyScorecardView: React.FC<AgencyScorecardViewProps> = ({ agency
                 gap: '6px',
               }}
             >
-              <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--caelus-ink-secondary)' }}>{axis.label}</div>
+              <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--caelus-ink-secondary)' }}>{axis.label}</div>
               <div
                 className="caelus-mono-num"
                 style={{ fontSize: '20px', fontWeight: 700, color: axis.key === 'composite' ? '#38BDF8' : 'var(--caelus-ink-primary)' }}
@@ -262,7 +262,7 @@ export const AgencyScorecardView: React.FC<AgencyScorecardViewProps> = ({ agency
           gap: '10px',
           paddingTop: '10px',
           borderTop: '1px solid var(--caelus-border-subtle)',
-          fontSize: '11.5px',
+          fontSize: '12px',
           color: 'var(--caelus-ink-muted)',
         }}
       >

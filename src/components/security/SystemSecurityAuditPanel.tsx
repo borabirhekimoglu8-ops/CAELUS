@@ -264,7 +264,7 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
             alignItems: 'center',
             gap: '5px',
             padding: '4px 9px',
-            fontSize: '10.5px',
+            fontSize: '12px',
             borderRadius: '0px',
           }}
         >
@@ -278,14 +278,14 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
         data-testid="security-spark-lean4-section"
         style={{ background: '#05080F', border: '1px solid #222222', padding: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}
       >
-        <div style={{ fontSize: '11px', fontWeight: 700, color: '#7DD3FC', letterSpacing: '0.04em' }}>
+        <div style={{ fontSize: '12px', fontWeight: 700, color: '#7DD3FC', letterSpacing: '0.04em' }}>
           {ui.sparkLeanHeading}
         </div>
         {!invariants ? (
-          <div style={{ fontSize: '11px', color: '#94A3B8' }}>{ui.loadingText}</div>
+          <div style={{ fontSize: '12px', color: '#94A3B8' }}>{ui.loadingText}</div>
         ) : (
           <>
-            <div className="caelus-telemetry-num" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', fontSize: '10.5px' }}>
+            <div className="caelus-telemetry-num" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', fontSize: '12px' }}>
               <span data-testid="security-spark-native-badge" style={{ padding: '2px 7px', border: '1px solid #10B981', color: '#34D399', fontWeight: 700 }}>
                 {`spark_ada_native: ${String(invariants.spark_ada_native)}`}
               </span>
@@ -306,7 +306,7 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
               <div style={{ overflowX: 'auto' }}>
                 <table
                   data-testid="security-spark-gates-table"
-                  style={{ width: '100%', borderCollapse: 'collapse', fontSize: '10.5px' }}
+                  style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}
                 >
                   <thead>
                     <tr style={{ borderBottom: '1px solid #222222', textAlign: 'left', color: '#94A3B8' }}>
@@ -341,7 +341,7 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
         style={{ background: '#05080F', border: '1px solid #222222', padding: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 700, color: '#FDE68A' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: '#FDE68A' }}>
             <Lock size={13} />
             <span>{ui.cryptoHeading}</span>
           </div>
@@ -356,7 +356,7 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
               border: '1px solid #FFFFFF',
               borderRadius: '0px',
               padding: '4px 10px',
-              fontSize: '10.5px',
+              fontSize: '12px',
               fontWeight: 700,
               cursor: 'pointer',
             }}
@@ -365,7 +365,7 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
           </button>
         </div>
 
-        <div className="caelus-telemetry-num" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', fontSize: '10.5px' }}>
+        <div className="caelus-telemetry-num" style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', fontSize: '12px' }}>
           <span data-testid="security-mlkem-badge" style={{ padding: '2px 7px', border: '1px solid #10B981', color: '#34D399', fontWeight: 700 }}>
             {`ML-KEM-768 FIPS 203: ${String(cryptoStatus?.ml_kem_768_fips203 ?? selfTest?.ml_kem_768_fips203 ?? true)}`}
           </span>
@@ -387,7 +387,7 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
               padding: '7px 9px',
               background: '#000000',
               border: `1px solid ${selfTest.ok ? '#10B981' : '#EF4444'}`,
-              fontSize: '10px',
+              fontSize: '12px',
               color: selfTest.ok ? '#6EE7B7' : '#FCA5A5',
               display: 'flex',
               flexDirection: 'column',
@@ -410,7 +410,7 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
         style={{ background: '#05080F', border: '1px solid #222222', padding: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}
       >
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '11px', fontWeight: 700, color: '#FFFFFF' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: '#FFFFFF' }}>
             <FileCode2 size={13} color="#38BDF8" />
             <span>{ui.sbomHeading}</span>
           </div>
@@ -427,7 +427,7 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
                   padding: '3px 8px',
                   background: '#FFFFFF',
                   color: '#000000',
-                  fontSize: '10px',
+                  fontSize: '12px',
                   fontWeight: 700,
                   textDecoration: 'none',
                 }}
@@ -447,7 +447,7 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
                   background: '#00205B',
                   color: '#FFFFFF',
                   border: '1px solid #38BDF8',
-                  fontSize: '10px',
+                  fontSize: '12px',
                   fontWeight: 700,
                   textDecoration: 'none',
                 }}
@@ -460,10 +460,10 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
         </div>
 
         {!sbom ? (
-          <div style={{ fontSize: '11px', color: '#94A3B8' }}>{ui.loadingText}</div>
+          <div style={{ fontSize: '12px', color: '#94A3B8' }}>{ui.loadingText}</div>
         ) : (
           <>
-            <div className="caelus-telemetry-num" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', fontSize: '10px' }}>
+            <div className="caelus-telemetry-num" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', fontSize: '12px' }}>
               <span data-testid="security-sbom-count-badge" style={{ padding: '2px 7px', border: '1px solid #38BDF8', color: '#7DD3FC', fontWeight: 700 }}>
                 {`CycloneDX ${sbom.specVersion} · ${sbom.component_count} comps · ${sbom.dependency_node_count} deps`}
               </span>
@@ -486,7 +486,7 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
                 value={sbomSearch}
                 onChange={(e) => setSbomSearch(e.target.value)}
                 placeholder={ui.searchSbomPlaceholder}
-                style={{ flex: 1, minWidth: '160px', fontSize: '11px', padding: '4px 8px', borderRadius: '0px' }}
+                style={{ flex: 1, minWidth: '160px', fontSize: '12px', padding: '4px 8px', borderRadius: '0px' }}
               />
               {(['all', 'npm', 'cargo', 'ada-spark', 'lean4'] as const).map((eco) => (
                 <button
@@ -498,7 +498,7 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
                     color: ecoFilter === eco ? '#000000' : '#CBD5E1',
                     border: '1px solid #333333',
                     padding: '3px 8px',
-                    fontSize: '10px',
+                    fontSize: '12px',
                     fontWeight: 700,
                     cursor: 'pointer',
                   }}
@@ -514,7 +514,7 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
               aria-label={ui.sbomHeading}
               style={{ maxHeight: compact ? '140px' : '220px', overflowY: 'auto', border: '1px solid #222222' }}
             >
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '10px' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px' }}>
                 <tbody>
                   {filteredComponents.map((c) => (
                     <tr key={c.purl || `${c.ecosystem}:${c.name}:${c.version}`} style={{ borderBottom: '1px solid #141923' }}>
@@ -536,11 +536,11 @@ export const SystemSecurityAuditPanel: React.FC<SystemSecurityAuditPanelProps> =
         data-testid="security-daemon-spine-section"
         style={{ background: '#05080F', border: '1px solid #222222', padding: '8px 10px' }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '10.5px', fontWeight: 700, color: '#CBD5E1', marginBottom: '6px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '12px', fontWeight: 700, color: '#CBD5E1', marginBottom: '6px' }}>
           <Activity size={12} color="#38BDF8" />
           <span>{ui.spineHeading}</span>
         </div>
-        <div className="caelus-telemetry-num" style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', fontSize: '9.5px' }}>
+        <div className="caelus-telemetry-num" style={{ display: 'flex', flexWrap: 'wrap', gap: '5px', fontSize: '12px' }}>
           {spineEndpoints.map((ep) => (
             <span
               key={ep.path}

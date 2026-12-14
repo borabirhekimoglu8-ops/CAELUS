@@ -57,7 +57,7 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
           <Film size={14} color="#38BDF8" />
           <span
             style={{
-              fontSize: '11.5px',
+              fontSize: '12px',
               fontWeight: 700,
               color: '#F1F5F9',
               whiteSpace: 'nowrap',
@@ -73,7 +73,7 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
           <span
             className="caelus-mono-num"
             style={{
-              fontSize: '10.5px',
+              fontSize: '12px',
               color: '#94A3B8',
               marginRight: '4px',
             }}
@@ -93,7 +93,7 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
               border: '1px solid rgba(56, 189, 248, 0.4)',
               borderRadius: '4px',
               padding: '4px 8px',
-              fontSize: '10.5px',
+              fontSize: '12px',
               fontWeight: 600,
               cursor: 'pointer',
             }}
@@ -114,7 +114,7 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
               border: '1px solid var(--caelus-border-strong)',
               borderRadius: '4px',
               padding: '4px 8px',
-              fontSize: '10.5px',
+              fontSize: '12px',
               fontWeight: 600,
               cursor: 'pointer',
             }}
@@ -135,7 +135,7 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
               border: '1px solid rgba(248, 113, 113, 0.5)',
               borderRadius: '4px',
               padding: '4px 8px',
-              fontSize: '10.5px',
+              fontSize: '12px',
               fontWeight: 600,
               cursor: 'pointer',
             }}
@@ -146,7 +146,7 @@ export const GuidedDemoOverlay: React.FC<GuidedDemoOverlayProps> = ({
         </div>
       </div>
 
-      <div style={{ fontSize: '11.5px', color: '#CBD5E1', marginTop: '6px', lineHeight: 1.42 }}>
+      <div style={{ fontSize: '12px', color: '#CBD5E1', marginTop: '6px', lineHeight: 1.42 }}>
         {chapter.narrationByLocale[locale]}
       </div>
 

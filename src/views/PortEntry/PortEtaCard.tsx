@@ -241,7 +241,7 @@ export function PortEtaCard(props: {
           {data.route && data.route.passages.length > 0 && row(c.via, data.route.passages.map((p) => PASSAGE[p]?.[lang] ?? p).join(' → '))}
           {data.eta.etaUtc && data.eta.hours != null && (
             <div data-testid="port-entry-eta-value" style={{ display: 'flex', flexDirection: 'column', gap: 2, padding: '6px 0' }}>
-              <span style={{ fontSize: 11.5, color: '#9CD8F0', fontWeight: 650 }}>{c.eta}</span>
+              <span style={{ fontSize: 12, color: '#9CD8F0', fontWeight: 650 }}>{c.eta}</span>
               <span style={{ fontSize: 15, color: '#E9F0F5', fontWeight: 650, fontVariantNumeric: 'tabular-nums' }}>{fmtUtc(data.eta.etaUtc, lang)}</span>
               <span style={{ fontSize: 12, color: '#8CA2B3' }}>{fmtDuration(data.eta.hours, lang)}</span>
             </div>
@@ -300,8 +300,8 @@ export function PortEtaCard(props: {
               {formatSeaSample(data.arrival.portNow, lang).join(' · ') || c.unknown}
             </div>
           )}
-          <span style={{ fontSize: 11, color: '#5E7587' }}>{c.note}</span>
-          <span style={{ fontSize: 11, color: '#5E7587' }}>
+          <span style={{ fontSize: 12, color: '#5E7587' }}>{c.note}</span>
+          <span style={{ fontSize: 12, color: '#5E7587' }}>
             {`${c.sources}: `}
             {[...new Set(data.sources.map((s) => s.id))]
               .map((id) => (id === 'open-meteo' ? 'Open-Meteo' : id === 'eurostat-marnet' ? 'Eurostat SeaRoute' : id.startsWith('digitraffic') ? 'Fintraffic Digitraffic AIS' : id === 'openwaters-ais' ? 'OpenWaters AIS' : id))

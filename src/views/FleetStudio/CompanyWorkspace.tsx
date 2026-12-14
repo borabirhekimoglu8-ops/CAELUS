@@ -121,7 +121,7 @@ const row: React.CSSProperties = { display: 'flex', gap: '6px', flexWrap: 'wrap'
 const input: React.CSSProperties = { fontSize: '12px', borderRadius: '0px', flex: '1 1 160px', minWidth: 0 };
 /** for inputs stacked in a column (a flex-basis there would become the height) */
 const inputCol: React.CSSProperties = { fontSize: '12px', borderRadius: '0px', width: '100%', minWidth: 0, boxSizing: 'border-box' };
-const btn: React.CSSProperties = { padding: '6px 12px', fontSize: '11px', fontWeight: 700, borderRadius: '0px', whiteSpace: 'nowrap' };
+const btn: React.CSSProperties = { padding: '6px 12px', fontSize: '12px', fontWeight: 700, borderRadius: '0px', whiteSpace: 'nowrap' };
 
 function blobToDataUrl(b: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -161,7 +161,7 @@ function CompanyForm({
     >
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: '6px' }}>
         {COMPANY_FORM_FIELDS.map((f) => (
-          <label key={f.key} style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '10px', color: '#A3A3A3' }}>
+          <label key={f.key} style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '12px', color: '#A3A3A3' }}>
             {copy[f.label] as string}
             <input
               data-testid={`company-field-${f.key}`}
@@ -174,7 +174,7 @@ function CompanyForm({
             />
           </label>
         ))}
-        <label style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '10px', color: '#A3A3A3' }}>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '2px', fontSize: '12px', color: '#A3A3A3' }}>
           {copy.brandColor}
           <input
             data-testid="company-field-brand_color"
@@ -293,11 +293,11 @@ export const CompanyWorkspace: React.FC<{
   };
 
   if (loading) {
-    return <div data-testid="company-workspace-loading" style={{ fontSize: '11px', color: '#A3A3A3' }}>…</div>;
+    return <div data-testid="company-workspace-loading" style={{ fontSize: '12px', color: '#A3A3A3' }}>…</div>;
   }
 
   const errorNode = error && (
-    <div data-testid="company-workspace-error" role="alert" style={{ fontSize: '11px', color: '#F87171' }}>
+    <div data-testid="company-workspace-error" role="alert" style={{ fontSize: '12px', color: '#F87171' }}>
       {error}
     </div>
   );
@@ -403,7 +403,7 @@ export const CompanyWorkspace: React.FC<{
   );
 
   const header = (
-    <div style={{ ...row, justifyContent: 'space-between', fontSize: '11px', color: '#A3A3A3' }}>
+    <div style={{ ...row, justifyContent: 'space-between', fontSize: '12px', color: '#A3A3A3' }}>
       <span data-testid="company-signed-in-user">
         {copy.signedInAs}: <strong style={{ color: '#FFFFFF' }}>{user.display_name}</strong> · {user.email}
       </span>
@@ -468,7 +468,7 @@ export const CompanyWorkspace: React.FC<{
           </strong>
         )}
         {role && (
-          <span data-testid="company-my-role" className="caelus-telemetry-num" style={{ fontSize: '10px', border: '1px solid #404040', padding: '2px 6px', color: '#E5E5E5' }}>
+          <span data-testid="company-my-role" className="caelus-telemetry-num" style={{ fontSize: '12px', border: '1px solid #404040', padding: '2px 6px', color: '#E5E5E5' }}>
             {copy.yourRole}: {copy.roles[role]}
           </span>
         )}
@@ -480,7 +480,7 @@ export const CompanyWorkspace: React.FC<{
       {company && !editing && (
         <div data-testid="company-profile-card" style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', borderLeft: `3px solid ${company.brand_color ?? '#404040'}`, paddingLeft: '8px' }}>
           {logoUrl && <img src={logoUrl} alt={copy.logo} style={{ width: 48, height: 48, objectFit: 'contain', background: '#FFFFFF' }} />}
-          <div style={{ fontSize: '11px', color: '#D4D4D4', lineHeight: 1.6, flex: 1 }}>
+          <div style={{ fontSize: '12px', color: '#D4D4D4', lineHeight: 1.6, flex: 1 }}>
             {[
               company.short_code,
               [company.city, company.country_iso2].filter(Boolean).join(', '),
@@ -552,7 +552,7 @@ export const CompanyWorkspace: React.FC<{
         {members.map((m) => {
           const canEdit = isAdmin && m.user_id !== user.id && (isOwner || !roleAtLeast(m.role, 'admin'));
           return (
-            <div key={m.user_id} data-testid={`company-member-${m.email}`} style={{ ...row, fontSize: '11px', borderBottom: '1px solid #1A1A1A', paddingBottom: '4px' }}>
+            <div key={m.user_id} data-testid={`company-member-${m.email}`} style={{ ...row, fontSize: '12px', borderBottom: '1px solid #1A1A1A', paddingBottom: '4px' }}>
               <span style={{ flex: '1 1 160px', color: '#FFFFFF' }}>
                 {m.display_name} <span style={{ color: '#737373' }}>{m.email}</span>
               </span>
@@ -599,7 +599,7 @@ export const CompanyWorkspace: React.FC<{
             </div>
           );
         })}
-        <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '10px', color: '#A3A3A3', lineHeight: 1.6 }}>
+        <ul style={{ margin: 0, paddingLeft: '16px', fontSize: '12px', color: '#A3A3A3', lineHeight: 1.6 }}>
           {COMPANY_ROLES.map((r) => (
             <li key={r}>
               <strong style={{ color: '#D4D4D4' }}>{copy.roles[r]}</strong>: {copy.roleHelp[r]}
@@ -640,7 +640,7 @@ export const CompanyWorkspace: React.FC<{
             </button>
           </div>
           {newInvite?.code && (
-            <div data-testid="company-invite-code" style={{ border: '1px solid #34D399', padding: '6px 8px', fontSize: '11px', color: '#D4D4D4' }}>
+            <div data-testid="company-invite-code" style={{ border: '1px solid #34D399', padding: '6px 8px', fontSize: '12px', color: '#D4D4D4' }}>
               <div className="caelus-telemetry-num" style={{ fontSize: '14px', color: '#34D399', userSelect: 'all' }}>
                 {newInvite.code}
               </div>
@@ -648,7 +648,7 @@ export const CompanyWorkspace: React.FC<{
             </div>
           )}
           {invites.length > 0 && (
-            <div style={{ fontSize: '11px', color: '#A3A3A3' }}>
+            <div style={{ fontSize: '12px', color: '#A3A3A3' }}>
               {copy.pendingInvites}:
               {invites.map((i) => (
                 <div key={i.id} style={row}>

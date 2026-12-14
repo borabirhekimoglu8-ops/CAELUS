@@ -394,7 +394,7 @@ export function buildWhiteLabelReportHeaderHtml(theme: BrandThemeSpec, reportTit
     `<div style="display:flex;align-items:center;gap:12px;">` +
     `<img src="${safe.logoUrl}" alt="${safe.companyName}" width="40" height="40" />` +
     `<div><div style="font-size:18px;font-weight:700;letter-spacing:0.4px;">${safe.companyName}</div>` +
-    `<div style="font-size:11.5px;opacity:0.85;">${safe.taglineTr}</div></div></div>` +
+    `<div style="font-size:12px;opacity:0.85;">${safe.taglineTr}</div></div></div>` +
     `<div style="text-align:right;font-size:12px;font-weight:700;color:${safe.accentPrimary};">${reportTitle}</div>` +
     `</div>`
   );

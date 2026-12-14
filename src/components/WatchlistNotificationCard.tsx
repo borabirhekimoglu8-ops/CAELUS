@@ -80,13 +80,13 @@ export const WatchlistNotificationCard: React.FC<WatchlistNotificationCardProps>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
           {renderIcon()}
-          <span style={{ fontSize: '10.5px', fontWeight: 700, color: '#38BDF8' }}>
+          <span style={{ fontSize: '12px', fontWeight: 700, color: '#38BDF8' }}>
             {t('watchlist.header')} • {localizedKind.toUpperCase()}
           </span>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
-          <span className="caelus-mono-num" style={{ fontSize: '10px', color: '#94A3B8' }}>
+          <span className="caelus-mono-num" style={{ fontSize: '12px', color: '#94A3B8' }}>
             {current.corridorCode} • {(activeIndex % activeAlerts.length) + 1}/{activeAlerts.length}
           </span>
           <button
@@ -114,7 +114,7 @@ export const WatchlistNotificationCard: React.FC<WatchlistNotificationCardProps>
         {current.titleTr}
       </div>
 
-      <div style={{ fontSize: '11px', color: '#CBD5E1', marginTop: '3px', lineHeight: 1.4 }}>
+      <div style={{ fontSize: '12px', color: '#CBD5E1', marginTop: '3px', lineHeight: 1.4 }}>
         {current.summaryTr}
       </div>
 
@@ -140,7 +140,7 @@ export const WatchlistNotificationCard: React.FC<WatchlistNotificationCardProps>
             border: 'none',
             borderRadius: '6px',
             padding: '4px 9px',
-            fontSize: '10.5px',
+            fontSize: '12px',
             fontWeight: 600,
             cursor: 'pointer',
           }}
@@ -163,7 +163,7 @@ export const WatchlistNotificationCard: React.FC<WatchlistNotificationCardProps>
               borderRadius: '6px',
               padding: '3px 7px',
               color: '#ACACAC',
-              fontSize: '10px',
+              fontSize: '12px',
               cursor: 'pointer',
             }}
           >
