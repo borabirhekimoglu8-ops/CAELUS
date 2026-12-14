@@ -305,13 +305,17 @@ describe('NEON — Çift Beyinli Asistan, Cmd+K, Belge Yutucu, Seyir Defteri, Wa
     // Seyir Defteri çekmecesini açıp sesli not imzala
     fireEvent.click(screen.getByTestId('rail-btn-deck_logbook'));
     const logInput = await screen.findByTestId('logbook-note-input', undefined, { timeout: 6000 });
+    // Defter kodda yazılı örnek kayıt olmadan boş açılır
+    expect(screen.getByTestId('deck-logbook-empty-state')).toBeInTheDocument();
+    expect(screen.queryAllByTestId('deck-logbook-entry')).toHaveLength(0);
     fireEvent.change(logInput, {
       target: { value: '08:42 rıhtım 3 palamar verildi, rüzgar 22 kt KD' },
     });
     fireEvent.click(screen.getByTestId('logbook-submit-btn'));
     await waitFor(() => {
-      expect(screen.getAllByTestId('deck-logbook-entry').length).toBeGreaterThanOrEqual(2);
+      expect(screen.getAllByTestId('deck-logbook-entry')).toHaveLength(1);
     });
+    expect(screen.queryByTestId('deck-logbook-empty-state')).toBeNull();
 
     // Pencereye sürükle-bırak .eml dosyası bırak -> sağ altta sessiz ilerleme çubuğu çıkmalı
     const droppedEmail = new File([SAMPLE_MARITIME_EMAILS[1].rawContent], 'dnv_survey.eml', {

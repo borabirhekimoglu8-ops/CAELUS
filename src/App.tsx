@@ -50,7 +50,6 @@ import {
   type MaintenanceScenarioId,
 } from './commercial/salesAndClassMaintenance';
 import {
-  buildInitialEd25519DeckLogEntries,
   createEd25519DeckLogEntry,
   type Ed25519DeckLogEntry,
 } from './voice/OfflineVoiceDeckLogbook';
@@ -661,9 +660,8 @@ const AppInner: React.FC = () => {
   const [sources, setSources] = useState<KnowledgeSourceDocument[]>(INITIAL_KNOWLEDGE_SOURCES);
 
   // Çevrimdışı Sesli Seyir & Olay Defteri (Ed25519 İmzalı)
-  const [deckLogEntries, setDeckLogEntries] = useState<Ed25519DeckLogEntry[]>(() =>
-    buildInitialEd25519DeckLogEntries()
-  );
+  // Defter boş açılır; kodda yazılı örnek kayıt gösterilmez.
+  const [deckLogEntries, setDeckLogEntries] = useState<Ed25519DeckLogEntry[]>([]);
   const deckLogEntriesRef = useRef<Ed25519DeckLogEntry[]>(deckLogEntries);
   deckLogEntriesRef.current = deckLogEntries;
 
