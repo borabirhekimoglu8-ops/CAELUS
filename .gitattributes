@@ -1,3 +1,55 @@
+* text=auto eol=lf
+
+*.sql text eol=lf
+*.json text eol=lf
+*.jsonc text eol=lf
+*.sig text eol=lf
+*.sha256 text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.cjs text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.md text eol=lf
+*.rs text eol=lf
+*.toml text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.ads text eol=lf
+*.adb text eol=lf
+*.gpr text eol=lf
+*.lean text eol=lf
+*.ftl text eol=lf
+*.sh text eol=lf
+*.ps1 text eol=lf
+
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.avif binary
+*.ico binary
+*.glb binary
+*.usdz binary
+*.pmtiles binary
+*.wasm binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.pdf binary
+*.a binary
+*.lib binary
+*.dll binary
+*.so binary
+*.dylib binary
+*.exe binary
+*.olean binary
+*.parquet binary
+*.zip binary
+
 data/** linguist-vendored
 *.tsv linguist-generated
 *.csv linguist-generated

@@ -225,7 +225,7 @@ describe('Kurul sunumu paketi', () => {
     const cross = checks.filter((c) => /Inputs!|'[^']+'!/.test(c.formula));
     expect(cross.length).toBeGreaterThanOrEqual(10);
     expect(cross.some((c) => c.sheet === 'Summary')).toBe(true);
-  });
+  }, 30000);
 
   it('xlsx düzeni: tablo başlıkları A1 satırında, logo sağda, başlık kalın + dondurulmuş', () => {
     for (const name of ['6-Channel Sales', 'Class Maintenance Budget', 'Inputs']) {

@@ -41,26 +41,46 @@ function allocateFreePort(): Promise<number> {
   });
 }
 
-function resolveOrBuildDaemonBinary(repoRoot: string): string {
+function resolveOrBuildDaemonBinary(repoRoot: string, cargoTargetRoot: string): string {
   const daemonBinName = process.platform === 'win32' ? 'caelus_daemon.exe' : 'caelus_daemon';
   const envBin = (process.env.CAELUS_DAEMON_BIN || '').trim();
-  const candidates = [
-    ...(envBin ? [envBin] : []),
-    path.join(repoRoot, 'target', 'release', daemonBinName),
-    path.join(repoRoot, 'target', 'debug', daemonBinName),
-  ];
+  const candidates = Array.from(
+    new Set([
+      ...(envBin ? [path.resolve(envBin)] : []),
+      path.join(cargoTargetRoot, 'release', daemonBinName),
+      path.join(cargoTargetRoot, 'debug', daemonBinName),
+      path.join(repoRoot, 'target', 'release', daemonBinName),
+      path.join(repoRoot, 'target', 'debug', daemonBinName),
+    ])
+  );
   for (const candidate of candidates) {
     if (fs.existsSync(candidate)) return candidate;
   }
 
   // Hermetic fallback: build the real daemon binary if neither release nor debug artifact exists yet.
-  execFileSync('cargo', ['build', '-p', 'caelus_daemon', '--bin', 'caelus_daemon'], {
-    cwd: repoRoot,
-    stdio: 'pipe',
-  });
-  const builtDebug = path.join(repoRoot, 'target', 'debug', daemonBinName);
+  try {
+    execFileSync('cargo', ['build', '-p', 'caelus_daemon', '--bin', 'caelus_daemon'], {
+      cwd: repoRoot,
+      env: { ...process.env, CARGO_TARGET_DIR: cargoTargetRoot },
+      stdio: 'pipe',
+    });
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    throw new Error(
+      `Required native daemon binary not found and automatic \`cargo build -p caelus_daemon --bin caelus_daemon\` failed (${detail}). ` +
+        `Build it first with \`cargo build --release -p caelus_daemon\` ` +
+        `(or point CAELUS_DAEMON_BIN / CARGO_TARGET_DIR to a built target). ` +
+        `On Windows, also ensure \`duckdb.dll\` from \`target/release/build/libduckdb-sys-*/out/\` ` +
+        `is next to \`caelus_daemon.exe\`. See docs/DATA_CONTRACTS.md (Windows Test Parity).`,
+      { cause: err }
+    );
+  }
+  const builtDebug = path.join(cargoTargetRoot, 'debug', daemonBinName);
   if (!fs.existsSync(builtDebug)) {
-    throw new Error(`cargo build succeeded but ${builtDebug} was not found.`);
+    throw new Error(
+      `cargo build succeeded but ${builtDebug} was not found. ` +
+        `Build it explicitly with \`cargo build --release -p caelus_daemon\`. See docs/DATA_CONTRACTS.md.`
+    );
   }
   return builtDebug;
 }
@@ -114,10 +134,28 @@ async function waitForDaemonReady(
   );
 }
 
-function findDuckDbLibDirs(repoRoot: string): string[] {
-  const baseDir = path.join(repoRoot, 'target', 'duckdb-download');
+function findLean4Workspace(repoRoot: string, targetRoot: string): { bin: string; cwd: string } | null {
+  const names = process.platform === 'win32' ? ['caelus_lean4_gate.exe', 'caelus_lean4_gate'] : ['caelus_lean4_gate'];
+  const roots = Array.from(new Set([repoRoot, path.dirname(targetRoot)]));
+  if (process.env.CAELUS_LEAN4_GATE_BIN) {
+    const cwd =
+      roots.find((root) =>
+        fs.existsSync(path.join(root, 'verification', 'lean4', '.lake', 'build', 'lib', 'CaelusMaritime', 'KernelGate.olean'))
+      ) ?? repoRoot;
+    return { bin: process.env.CAELUS_LEAN4_GATE_BIN, cwd };
+  }
+  for (const root of roots) {
+    for (const name of names) {
+      const candidate = path.join(root, 'verification', 'lean4', '.lake', 'build', 'bin', name);
+      if (fs.existsSync(candidate)) return { bin: candidate, cwd: root };
+    }
+  }
+  return null;
+}
+
+function findDuckDbLibDirs(repoRoot: string, targetRoot: string): string[] {
   const libNames = ['libduckdb.so', 'libduckdb.dylib', 'duckdb.dll'];
-  const matches: string[] = [];
+  const matches = new Set<string>();
 
   const scan = (dir: string, depth: number): void => {
     if (!fs.existsSync(dir)) return;
@@ -128,7 +166,7 @@ function findDuckDbLibDirs(repoRoot: string): string[] {
       return;
     }
     if (entries.some((ent) => ent.isFile() && libNames.includes(ent.name))) {
-      matches.push(dir);
+      matches.add(dir);
     }
     if (depth >= 2) return;
     for (const ent of entries) {
@@ -138,31 +176,40 @@ function findDuckDbLibDirs(repoRoot: string): string[] {
     }
   };
 
-  scan(baseDir, 0);
-
-  // libduckdb-sys also copies libduckdb into its own OUT_DIR. That copy is the one that survives a
-  // restored Rust cache, because `target/duckdb-download` is not part of the cached build output.
-  for (const profile of ['release', 'debug']) {
-    const buildDir = path.join(repoRoot, 'target', profile, 'build');
-    if (!fs.existsSync(buildDir)) continue;
-    let entries: fs.Dirent[];
-    try {
-      entries = fs.readdirSync(buildDir, { withFileTypes: true });
-    } catch {
-      continue;
-    }
-    for (const ent of entries) {
-      if (!ent.isDirectory() || !ent.name.startsWith('libduckdb-sys-')) continue;
-      const outDir = path.join(buildDir, ent.name, 'out');
-      if (libNames.some((name) => fs.existsSync(path.join(outDir, name)))) {
-        matches.push(outDir);
+  const targetRoots = Array.from(new Set([targetRoot, path.join(repoRoot, 'target')]));
+  for (const root of targetRoots) {
+    scan(path.join(root, 'duckdb-download'), 0);
+    for (const profile of ['release', 'debug']) {
+      const profileDir = path.join(root, profile);
+      if (libNames.some((name) => fs.existsSync(path.join(profileDir, name)))) {
+        matches.add(profileDir);
+      }
+      // libduckdb-sys also copies libduckdb into its own OUT_DIR. That copy is the one that survives a
+      // restored Rust cache, because `target/duckdb-download` is not part of the cached build output.
+      const buildDir = path.join(profileDir, 'build');
+      if (!fs.existsSync(buildDir)) continue;
+      let entries: fs.Dirent[];
+      try {
+        entries = fs.readdirSync(buildDir, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+      for (const ent of entries) {
+        if (!ent.isDirectory() || !ent.name.startsWith('libduckdb-sys-')) continue;
+        const outDir = path.join(buildDir, ent.name, 'out');
+        if (libNames.some((name) => fs.existsSync(path.join(outDir, name)))) {
+          matches.add(outDir);
+        }
       }
     }
   }
-  return matches;
+  return Array.from(matches);
 }
 
 describe('CARBON V1 — Global Maritime Agencies, Transparent Scorecards, BIMCO SOF & RFC 8785 JCS Kernel', () => {
+  const cargoTargetRoot = process.env.CARGO_TARGET_DIR
+    ? path.resolve(process.env.CARGO_TARGET_DIR)
+    : path.join(process.cwd(), 'target');
   const testSessionToken = crypto.randomBytes(32).toString('hex');
   let tempDir = '';
   let daemonPort = 0;
@@ -179,21 +226,36 @@ describe('CARBON V1 — Global Maritime Agencies, Transparent Scorecards, BIMCO 
     setNetworkDisciplineMode('ONLINE_OPT_IN', '2026-12-01T12:00:00.000Z');
     setDaemonBearerToken(testSessionToken);
 
-    const daemonExe = resolveOrBuildDaemonBinary(process.cwd());
+    const daemonExe = resolveOrBuildDaemonBinary(process.cwd(), cargoTargetRoot);
+    const duckDbLibDirs = findDuckDbLibDirs(process.cwd(), cargoTargetRoot);
+    const daemonDir = path.dirname(daemonExe);
+    if (
+      process.platform === 'win32' &&
+      !fs.existsSync(path.join(daemonDir, 'duckdb.dll')) &&
+      duckDbLibDirs.length === 0
+    ) {
+      throw new Error(
+        `Required Windows runtime library "duckdb.dll" was not found next to "${daemonExe}" ` +
+          `or under "${cargoTargetRoot}/release/build/libduckdb-sys-*/out/". ` +
+          `Without duckdb.dll, caelus_daemon.exe exits silently with STATUS_DLL_NOT_FOUND (0xC0000135). ` +
+          `Copy duckdb.dll next to caelus_daemon.exe before running this suite.`
+      );
+    }
+
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'caelus-carbon-v1-test-'));
     daemonPort = await allocateFreePort();
     feedPort = await allocateFreePort();
     daemonOrigin = `http://127.0.0.1:${daemonPort}`;
 
-    const duckDbLibDirs = findDuckDbLibDirs(process.cwd());
     // Windows env keys are case-insensitive ('Path'); reuse the existing key so the override is not shadowed.
     const pathKey = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
     const prependPath = (current: string | undefined): string =>
       [...duckDbLibDirs, ...(current ? [current] : [])].join(path.delimiter);
+    const lean4Workspace = findLean4Workspace(process.cwd(), cargoTargetRoot);
 
     const stderrChunks: string[] = [];
     daemonProc = spawn(daemonExe, [], {
-      cwd: process.cwd(),
+      cwd: lean4Workspace?.cwd ?? process.cwd(),
       env: {
         ...process.env,
         NO_PROXY: noProxy,
@@ -205,6 +267,7 @@ describe('CARBON V1 — Global Maritime Agencies, Transparent Scorecards, BIMCO 
               [pathKey]: prependPath(process.env[pathKey]),
             }
           : {}),
+        ...(lean4Workspace ? { CAELUS_LEAN4_GATE_BIN: lean4Workspace.bin } : {}),
         CAELUS_DAEMON_PORT: String(daemonPort),
         CAELUS_DATA_DIR: tempDir,
         CAELUS_DB_PATH: path.join(tempDir, 'test_world.db'),
