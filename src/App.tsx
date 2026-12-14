@@ -26,7 +26,16 @@ import {
   type VerifiedImoVessel,
 } from './data/imoVesselsRegistry';
 import { I18nProvider, useI18n } from './i18n';
-import type { HomeHubTab, PassageDrawerId, SceneViewMode } from './theme/caelusPalette';
+import {
+  applyLightingThemeToDom,
+  detectSystemColorScheme,
+  readInitialLightingPreference,
+  resolveLightingTheme,
+  type HomeHubTab,
+  type LightingThemePreference,
+  type PassageDrawerId,
+  type SceneViewMode,
+} from './theme/caelusPalette';
 import {
   applyBridgePaletteToDocument,
   type BridgeLightingMode,
@@ -434,8 +443,18 @@ const AppInner: React.FC = () => {
   const [guidedDemoPaused, setGuidedDemoPaused] = useState(false);
   const [guidedDemoElapsedSec, setGuidedDemoElapsedSec] = useState(0);
   const [viaPoints, setViaPoints] = useState<[number, number][]>([]);
-  const [bridgeLighting, setBridgeLighting] = useState<BridgeLightingMode>('day');
-  const preDemoLightingRef = useRef<BridgeLightingMode | null>(null);
+  const [lightingPref, setLightingPref] = useState<LightingThemePreference>(
+    readInitialLightingPreference
+  );
+  const [lightingTick, setLightingTick] = useState<number>(0);
+  const bridgeLighting: BridgeLightingMode = useMemo(() => {
+    void lightingTick;
+    return resolveLightingTheme(lightingPref, new Date(), detectSystemColorScheme());
+  }, [lightingPref, lightingTick]);
+  const setBridgeLighting = useCallback((next: BridgeLightingMode) => {
+    setLightingPref(next);
+  }, []);
+  const preDemoLightingRef = useRef<LightingThemePreference | null>(null);
   const [role, setRole] = useState<RoleId>('executive');
 
   // Hydrate vessel from URL ?imo= on cold boot / F5 reload
@@ -702,14 +721,34 @@ const AppInner: React.FC = () => {
     return () => window.removeEventListener('caelus:open-imo-fleet-studio', onOpenImo);
   }, []);
 
+  useLayoutEffect(() => {
+    applyLightingThemeToDom(lightingPref);
+  }, [lightingPref, lightingTick]);
+
+  useEffect(() => {
+    if (lightingPref !== 'auto' || typeof window === 'undefined') return;
+    const mq =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-color-scheme: dark)')
+        : null;
+    const bump = () => setLightingTick((n) => n + 1);
+    mq?.addEventListener?.('change', bump);
+    const timer = window.setInterval(bump, 5 * 60_000);
+    return () => {
+      mq?.removeEventListener?.('change', bump);
+      window.clearInterval(timer);
+    };
+  }, [lightingPref]);
+
   useEffect(() => {
     applyBridgePaletteToDocument(bridgeLighting);
   }, [bridgeLighting]);
 
   const cycleBridgeLighting = useCallback(() => {
-    setBridgeLighting((prev) =>
-      prev === 'day' ? 'dusk' : prev === 'dusk' ? 'night' : 'day'
-    );
+    setLightingPref((prev) => {
+      const current = resolveLightingTheme(prev);
+      return current === 'day' ? 'dusk' : current === 'dusk' ? 'night' : 'day';
+    });
   }, []);
 
   useEffect(() => {
@@ -814,7 +853,7 @@ const AppInner: React.FC = () => {
         if (prev + 1 >= TOTAL_GUIDED_DEMO_DURATION_SEC) {
           setGuidedDemoActive(false);
           if (preDemoLightingRef.current) {
-            setBridgeLighting(preDemoLightingRef.current);
+            setLightingPref(preDemoLightingRef.current);
             preDemoLightingRef.current = null;
           }
           return 0;
@@ -1305,6 +1344,14 @@ const AppInner: React.FC = () => {
         handlePrintAuthorityRedacted();
       } else if (actionId === 'cycle_language') {
         cycleLocale();
+      } else if (actionId === 'lighting_auto') {
+        setLightingPref('auto');
+      } else if (actionId === 'lighting_day') {
+        setLightingPref('day');
+      } else if (actionId === 'lighting_dusk') {
+        setLightingPref('dusk');
+      } else if (actionId === 'lighting_night') {
+        setLightingPref('night');
       }
     },
     [visionModulesCtx, tf, notifyCalmSuccess, handlePrintAuthorityRedacted, cycleLocale]
@@ -1675,6 +1722,8 @@ const AppInner: React.FC = () => {
           redacted={redacted}
           boardMode={boardMode}
           themeMode={themeMode}
+          lightingPref={lightingPref}
+          resolvedLighting={bridgeLighting}
           offlineMode={offlineMode}
           forensicOpen={forensicHudOpen}
           breadcrumb={{
@@ -1689,6 +1738,7 @@ const AppInner: React.FC = () => {
             setHomeTab('passage');
           }}
           onChangeThemeMode={setThemeMode}
+          onChangeLightingPref={setLightingPref}
           onToggleOfflineMode={toggleOfflineMode}
           onToggleRedaction={() => setRedacted((v) => !v)}
           onToggleBoardMode={() => setBoardMode((v) => !v)}
@@ -2009,7 +2059,7 @@ const AppInner: React.FC = () => {
                   setGuidedDemoActive(false);
                   setGuidedDemoElapsedSec(0);
                   if (preDemoLightingRef.current) {
-                    setBridgeLighting(preDemoLightingRef.current);
+                    setLightingPref(preDemoLightingRef.current);
                     preDemoLightingRef.current = null;
                   }
                 } else {
@@ -2021,7 +2071,7 @@ const AppInner: React.FC = () => {
                 setGuidedDemoPaused(false);
                 setGuidedDemoElapsedSec(0);
                 if (preDemoLightingRef.current) {
-                  setBridgeLighting(preDemoLightingRef.current);
+                  setLightingPref(preDemoLightingRef.current);
                   preDemoLightingRef.current = null;
                 }
               }}

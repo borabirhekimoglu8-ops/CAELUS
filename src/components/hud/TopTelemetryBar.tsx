@@ -23,6 +23,11 @@ import type { DaemonHealthContract, ProvenanceEnvelope } from "../../../contract
 import { useI18n, type CaelusLocale } from "../../i18n";
 import type { AppThemeMode } from "../../styles/themeMode";
 import {
+  getLightingThemeLabel,
+  type LightingThemePreference,
+  type ResolvedLightingTheme,
+} from "../../theme/caelusPalette";
+import {
   getLatestVramTelemetry,
   subscribeVramTelemetry,
   WDDM_VRAM_BUDGET_MIB,
@@ -53,11 +58,14 @@ interface TopTelemetryBarProps {
   /** @deprecated VisionModulesHub decommissioned; retained optional for backward-compatible unit tests */
   visionHubActive?: boolean;
   themeMode?: AppThemeMode;
+  lightingPref?: LightingThemePreference;
+  resolvedLighting?: ResolvedLightingTheme;
   offlineMode?: boolean;
   breadcrumb?: BreadcrumbContext;
   visionCtx?: VisionModulesContextData;
   onClickBrand?: () => void;
   onChangeThemeMode?: (mode: AppThemeMode) => void;
+  onChangeLightingPref?: (pref: LightingThemePreference) => void;
   onToggleOfflineMode?: () => void;
   onToggleRedaction: () => void;
   onToggleBoardMode: () => void;
@@ -78,6 +86,7 @@ const TOPBAR_V6_COPY: Record<
     viewGroup: string;
     daemonOnlineShort: string;
     daemonOfflineShort: string;
+    lightingAria: string;
   }
 > = {
   tr: {
@@ -87,6 +96,7 @@ const TOPBAR_V6_COPY: Record<
     viewGroup: "GÖRÜNÜM & DENETİM",
     daemonOnlineShort: "127.0.0.1:8787",
     daemonOfflineShort: "Yerel Mod",
+    lightingAria: "Gündüz, alacakaranlık ve gece aydınlatma teması",
   },
   en: {
     toolsLabel: "Tools",
@@ -95,6 +105,7 @@ const TOPBAR_V6_COPY: Record<
     viewGroup: "VIEW & AUDIT",
     daemonOnlineShort: "127.0.0.1:8787",
     daemonOfflineShort: "Local Mode",
+    lightingAria: "Day, dusk, and night lighting theme",
   },
   el: {
     toolsLabel: "Εργαλεία",
@@ -103,6 +114,7 @@ const TOPBAR_V6_COPY: Record<
     viewGroup: "ΠΡΟΒΟΛΗ & ΕΛΕΓΧΟΣ",
     daemonOnlineShort: "127.0.0.1:8787",
     daemonOfflineShort: "Τοπική Λειτουργία",
+    lightingAria: "Θέμα φωτισμού ημέρας, λυκόφωτος και νύχτας",
   },
   fr: {
     toolsLabel: "Outils",
@@ -111,6 +123,7 @@ const TOPBAR_V6_COPY: Record<
     viewGroup: "AFFICHAGE & AUDIT",
     daemonOnlineShort: "127.0.0.1:8787",
     daemonOfflineShort: "Mode Local",
+    lightingAria: "Thème d’éclairage jour, crépuscule et nuit",
   },
 };
 
@@ -135,11 +148,14 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
   boardMode,
   forensicOpen,
   themeMode = "color",
+  lightingPref = "auto",
+  resolvedLighting = "night",
   offlineMode = false,
   breadcrumb,
   visionCtx,
   onClickBrand,
   onChangeThemeMode,
+  onChangeLightingPref,
   onToggleOfflineMode,
   onToggleRedaction,
   onToggleBoardMode,
@@ -739,6 +755,40 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                 >
                   <Contrast size={11} />
                 </button>
+              </div>
+            )}
+
+            {onChangeLightingPref && (
+              <div
+                role="group"
+                aria-label={copy.lightingAria}
+                data-testid="topbar-lighting-selector"
+                data-resolved-lighting={resolvedLighting}
+                className="caelus-theme-segmented"
+                style={{ height: "26px" }}
+              >
+                {(["auto", "day", "dusk", "night"] as const).map((pref) => {
+                  const lbl = getLightingThemeLabel(pref, locale);
+                  const tip =
+                    pref === "auto"
+                      ? `${lbl} (${getLightingThemeLabel(resolvedLighting, locale)})`
+                      : lbl;
+                  return (
+                    <button
+                      key={pref}
+                      type="button"
+                      data-testid={`lighting-mode-${pref}`}
+                      aria-label={tip}
+                      title={tip}
+                      aria-pressed={lightingPref === pref}
+                      onClick={() => onChangeLightingPref(pref)}
+                      className="caelus-theme-seg-btn"
+                      style={{ padding: "0 7px", height: "20px", fontSize: "11px" }}
+                    >
+                      <span>{lbl}</span>
+                    </button>
+                  );
+                })}
               </div>
             )}
 

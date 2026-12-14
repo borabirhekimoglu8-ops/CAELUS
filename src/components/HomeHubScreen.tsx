@@ -53,7 +53,11 @@ import {
   type LiveSbomReport,
   type LiveVaultCryptoStatus,
 } from '../services/liveMaritimeFeeds';
-import type { HomeHubTab } from '../theme/caelusPalette';
+import {
+  resolveStraitRiskVisual,
+  type HomeHubTab,
+  type StraitRiskLevel,
+} from '../theme/caelusPalette';
 import type { PrimaryDomainId } from './layout/PrimaryNavigationRail';
 import type { ModuleId } from '../platform/types';
 import { BosphorusLoop, BOSPHORUS_LOOP_CREDIT, BOSPHORUS_LOOP_CREDIT_FULL } from './home/BosphorusLoop';
@@ -806,6 +810,16 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
   ];
 
   const straitsPayload = live.straits?.data ?? null;
+  const highestStraitRisk: StraitRiskLevel | null = (() => {
+    const list = straitsPayload?.straits ?? [];
+    if (list.length === 0) return null;
+    if (list.some((st) => st.risk_level === 'high')) return 'high';
+    if (list.some((st) => st.risk_level === 'elevated')) return 'elevated';
+    return 'normal';
+  })();
+  const homeStraitsRiskVisual = highestStraitRisk
+    ? resolveStraitRiskVisual(highestStraitRisk, 'night', locale)
+    : null;
   const statCopy = homeStatCopy(locale);
   // Only values that come from a real source are shown; a row without a live source shows no counter.
   const domainStat = (id: PrimaryDomainId): string | null => {
@@ -1881,9 +1895,17 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     <article
                       key={card.tid}
                       data-testid={card.tid}
+                      data-risk={card.tid === 'v6-photo-card-straits' && highestStraitRisk ? highestStraitRisk : undefined}
                       style={{
                         background: '#080A0E',
-                        border: '1px solid #222222',
+                        border:
+                          card.tid === 'v6-photo-card-straits' && homeStraitsRiskVisual
+                            ? `1px solid ${homeStraitsRiskVisual.border}`
+                            : '1px solid #222222',
+                        borderTop:
+                          card.tid === 'v6-photo-card-straits' && homeStraitsRiskVisual
+                            ? `3px solid ${homeStraitsRiskVisual.border}`
+                            : '1px solid #222222',
                         display: 'flex',
                         flexDirection: 'column',
                       }}
@@ -1926,8 +1948,37 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                           flex: 1,
                         }}
                       >
-                        <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#E5CE9F', letterSpacing: '0.12em' }}>
-                          {card.tag}
+                        <div
+                          className="caelus-telemetry-num"
+                          style={{
+                            fontSize: '12px',
+                            color: '#E5CE9F',
+                            letterSpacing: '0.12em',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '8px',
+                            flexWrap: 'wrap',
+                          }}
+                        >
+                          <span>{card.tag}</span>
+                          {card.tid === 'v6-photo-card-straits' && homeStraitsRiskVisual && highestStraitRisk ? (
+                            <span
+                              data-testid="v6-straits-card-risk-badge"
+                              data-risk={highestStraitRisk}
+                              style={{
+                                padding: '2px 6px',
+                                border: `1px solid ${homeStraitsRiskVisual.border}`,
+                                background: homeStraitsRiskVisual.bgTint,
+                                color: homeStraitsRiskVisual.text,
+                                fontSize: '11px',
+                                fontWeight: 700,
+                                letterSpacing: '0.06em',
+                              }}
+                            >
+                              {homeStraitsRiskVisual.label}
+                            </span>
+                          ) : null}
                         </div>
                         <div style={{ fontSize: '16px', fontWeight: 600, color: '#FFFFFF', lineHeight: 1.25 }}>
                           {card.title}
