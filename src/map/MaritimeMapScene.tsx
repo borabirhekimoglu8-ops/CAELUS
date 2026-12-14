@@ -183,6 +183,10 @@ const MAP_V5_HUD_COPY: Record<
     destLabel: string;
     colregLabel: string;
     sourceLabel: string;
+    staleLabel: string;
+    estimatedLabel: string;
+    ageMinSuffix: string;
+    ageSecSuffix: string;
     modelFallbackLabel: string;
     modelFailedLabel: string;
   }
@@ -204,6 +208,10 @@ const MAP_V5_HUD_COPY: Record<
     destLabel: 'Varış Limanı',
     colregLabel: 'COLREG Durumu',
     sourceLabel: 'Kaynak',
+    staleLabel: 'Bayat (>15 dk)',
+    estimatedLabel: 'Tahmini',
+    ageMinSuffix: 'dk önce',
+    ageSecSuffix: 'sn önce',
     modelFallbackLabel: '3B model yüklenemedi, yedek siluet çiziliyor',
     modelFailedLabel: '3B gemi çizilemedi',
   },
@@ -224,6 +232,10 @@ const MAP_V5_HUD_COPY: Record<
     destLabel: 'Destination',
     colregLabel: 'COLREG Status',
     sourceLabel: 'Source',
+    staleLabel: 'Stale (>15 min)',
+    estimatedLabel: 'Estimated',
+    ageMinSuffix: 'min ago',
+    ageSecSuffix: 's ago',
     modelFallbackLabel: '3D model unavailable, drawing fallback silhouette',
     modelFailedLabel: '3D ship could not be drawn',
   },
@@ -244,6 +256,10 @@ const MAP_V5_HUD_COPY: Record<
     destLabel: 'Προορισμός',
     colregLabel: 'Κατάσταση COLREG',
     sourceLabel: 'Πηγή',
+    staleLabel: 'Παλαιωμένο (>15 λ)',
+    estimatedLabel: 'Εκτίμηση',
+    ageMinSuffix: 'λ πριν',
+    ageSecSuffix: 'δ πριν',
     modelFallbackLabel: 'Το τρισδιάστατο μοντέλο δεν φορτώθηκε, εμφανίζεται εφεδρική σιλουέτα',
     modelFailedLabel: 'Το τρισδιάστατο πλοίο δεν σχεδιάστηκε',
   },
@@ -264,6 +280,10 @@ const MAP_V5_HUD_COPY: Record<
     destLabel: 'Destination',
     colregLabel: 'Statut COLREG',
     sourceLabel: 'Source',
+    staleLabel: 'Ancien (>15 min)',
+    estimatedLabel: 'Estimé',
+    ageMinSuffix: 'min',
+    ageSecSuffix: 's',
     modelFallbackLabel: 'Modèle 3D indisponible, silhouette de secours affichée',
     modelFailedLabel: 'Le navire 3D n’a pas pu être affiché',
   },
@@ -1091,7 +1111,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   const [activePresetId, setActivePresetId] = useState<MaritimeCameraPresetId | null>(null);
   const [liveAisVessels, setLiveAisVessels] = useState<LiveAisVesselTarget[]>([]);
   const [liveAisSourceMode, setLiveAisSourceMode] = useState<
-    'LIVE AIS' | 'LOCAL NMEA' | 'RECORDED REPLAY' | 'CANLI AIS' | 'YEREL NMEA' | 'KAYITLI TEKRAR'
+    'LIVE AIS' | 'STALE AIS' | 'LOCAL NMEA' | 'RECORDED REPLAY' | 'CANLI AIS' | 'YEREL NMEA' | 'KAYITLI TEKRAR'
   >('RECORDED REPLAY');
   const [liveAisFetchedAt, setLiveAisFetchedAt] = useState<string | null>(null);
   const [selectedAisVessel, setSelectedAisVessel] = useState<LiveAisVesselTarget | null>(null);
@@ -3525,9 +3545,44 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           </div>
           <div style={{ fontSize: '12px', color: '#E2E8F0', borderTop: '1px solid #222222', paddingTop: '6px' }}>
             <div>{`${hudCopy.colregLabel}: ${selectedAisVessel.colreg_status}`}</div>
-            <div className="caelus-mono-num" style={{ fontSize: '12px', color: '#94A3B8', marginTop: '3px' }}>
-              {`${hudCopy.sourceLabel}: ${localizeFeedModeLabel(selectedAisVessel.source_mode, locale)} · ${liveAisFetchedAt ?? selectedAisVessel.fetched_at}`}
-            </div>
+            {(() => {
+              const reportedIso = selectedAisVessel.reported_at_utc ?? selectedAisVessel.fetched_at ?? liveAisFetchedAt ?? '';
+              const parsedTs = Date.parse(reportedIso);
+              const ageSec =
+                typeof selectedAisVessel.age_seconds === 'number'
+                  ? selectedAisVessel.age_seconds
+                  : Number.isFinite(parsedTs)
+                    ? Math.max(0, Math.round((Date.now() - parsedTs) / 1000))
+                    : null;
+              const isStale = Boolean(selectedAisVessel.stale) || (ageSec !== null && ageSec > 900);
+              const ageText =
+                ageSec === null
+                  ? reportedIso
+                  : ageSec < 60
+                    ? `${ageSec} ${hudCopy.ageSecSuffix}`
+                    : `${Math.round(ageSec / 60)} ${hudCopy.ageMinSuffix}`;
+              const providerLabel =
+                selectedAisVessel.source_name ||
+                selectedAisVessel.source_id ||
+                localizeFeedModeLabel(selectedAisVessel.source_mode, locale);
+              return (
+                <div
+                  className="caelus-mono-num"
+                  data-testid="map-ais-vessel-source-age"
+                  data-stale={isStale ? 'true' : 'false'}
+                  style={{
+                    fontSize: '12px',
+                    color: isStale ? '#F5D58A' : '#94A3B8',
+                    opacity: isStale ? 0.72 : 1,
+                    marginTop: '3px',
+                  }}
+                >
+                  {`${hudCopy.sourceLabel}: ${providerLabel} · ${ageText}`}
+                  {isStale ? ` · ${hudCopy.staleLabel}` : ''}
+                  {selectedAisVessel.estimated ? ` · ${hudCopy.estimatedLabel}` : ''}
+                </div>
+              );
+            })()}
           </div>
           <button
             type="button"
