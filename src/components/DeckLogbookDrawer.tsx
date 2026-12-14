@@ -35,7 +35,6 @@ const DECK_LOG_UI: Record<
     enginePrefix: string;
     templatesToggle: string;
     quickSamples: string[];
-    emptyState: string;
   }
 > = {
   tr: {
@@ -57,7 +56,6 @@ const DECK_LOG_UI: Record<
       '09:15 mendirek çıkışı avira, görüş 10 deniz mili, dalga 0.9 m',
       '10:04 Samos Vathy rıhtım 2 yanaşma tamamlandı, gümrük ekibi güvertede',
     ],
-    emptyState: 'Henüz kayıt yok. İlk notu yukarıdan yazın veya mikrofonla dikte edin.',
   },
   en: {
     integrityWarning: 'Integrity Warning',
@@ -78,7 +76,6 @@ const DECK_LOG_UI: Record<
       '09:15 breakwater departure cast off, visibility 10 NM, wave 0.9 m',
       '10:04 Samos Vathy berth 2 mooring completed, customs boarding',
     ],
-    emptyState: 'No entries yet. Type the first note above or dictate it with the microphone.',
   },
   el: {
     integrityWarning: 'Προειδοποίηση Ακεραιότητας',
@@ -98,7 +95,6 @@ const DECK_LOG_UI: Record<
       '08:42 berth 3 all fast, wind 22 kt NE',
       '09:15 departure breakwater, visibility 10 NM, wave 0.9 m',
     ],
-    emptyState: 'Δεν υπάρχουν ακόμη καταχωρήσεις. Γράψτε την πρώτη σημείωση παραπάνω ή υπαγορεύστε την με το μικρόφωνο.',
   },
   fr: {
     integrityWarning: 'Alerte d’intégrité',
@@ -118,7 +114,6 @@ const DECK_LOG_UI: Record<
       '08:42 berth 3 all fast, wind 22 kt NE',
       '09:15 departure breakwater, visibility 10 NM, wave 0.9 m',
     ],
-    emptyState: 'Aucune entrée pour l’instant. Saisissez la première note ci-dessus ou dictez-la au micro.',
   },
 };
 
@@ -402,7 +397,7 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
             data-testid="deck-logbook-empty-state"
             style={{ fontSize: '12px', color: '#94A3B8', padding: '10px 2px', lineHeight: 1.5 }}
           >
-            {ui.emptyState}
+            {t('wave2.deckLogbookEmptyState')}
           </div>
         )}
         {entries.map((entry) => (

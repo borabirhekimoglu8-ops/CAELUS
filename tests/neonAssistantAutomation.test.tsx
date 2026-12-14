@@ -34,6 +34,8 @@ import { computeMaritimeSeaRoute } from '../src/routing/maritimeSeaRouter';
 import { evaluateDeterministicQuadCore } from '../src/core/deterministicQuadEngine';
 import { INITIAL_KNOWLEDGE_SOURCES } from '../src/notebook/knowledgeNotebook';
 import { findForbiddenJargon } from '../src/utils/jargonGuard';
+import { I18nProvider, type CaelusLocale } from '../src/i18n';
+import { DeckLogbookDrawer } from '../src/components/DeckLogbookDrawer';
 
 vi.mock('../src/map/MaritimeMapScene', () => ({
   MaritimeMapScene: ({ route, globeMode }: any) => (
@@ -140,12 +142,22 @@ describe('NEON — Çift Beyinli Asistan, Cmd+K, Belge Yutucu, Seyir Defteri, Wa
     expect(findForbiddenJargon(briefTr.text)).toEqual([]);
   });
 
-  it('2. Çevrimdışı Sesli Seyir & Olay Defteri notu SHA-256 hash zinciriyle imzalar ve tahrifatı yakalar', () => {
+  it('2. Çevrimdışı Sesli Seyir & Olay Defteri boş başlar, notu SHA-256 hash zinciriyle imzalar ve tahrifatı yakalar', () => {
     const initial = buildInitialDeckLogEntries();
+    expect(initial).toEqual([]);
+
+    const first = createSignedDeckLogEntry({
+      rawTranscript: '07:15 rıhtım 1 seyir öncesi ana makine kontrolü tamamlandı, rüzgar 11 kt KD',
+      sequenceNumber: 1,
+      previousHash: 'GENESIS-CAELUS-LOG-0000',
+      vesselImo: '8607933',
+      vesselName: 'İDO EGE',
+      corridorCode: 'TRSEF-GRSMI',
+    });
     const second = createSignedDeckLogEntry({
       rawTranscript: '08:42 rıhtım 3 palamar verildi, rüzgar 22 kt KD',
       sequenceNumber: 2,
-      previousHash: initial[0].signatureHex,
+      previousHash: first.signatureHex,
       vesselImo: '8607933',
       vesselName: 'İDO EGE',
       corridorCode: 'TRSEF-GRSMI',
@@ -157,19 +169,40 @@ describe('NEON — Çift Beyinli Asistan, Cmd+K, Belge Yutucu, Seyir Defteri, Wa
     expect(second.category).toBe('Mooring / Berthing');
     expect(second.signatureHex).toMatch(/^[0-9a-f]{64}$/);
 
-    const validChain = verifyDeckLogChain([second, initial[0]]);
+    const validChain = verifyDeckLogChain([second, first]);
     expect(validChain.allValid).toBe(true);
     expect(validChain.checkedCount).toBe(2);
 
     // Tahrifat testi: metni değiştirince zincir kırılmalı
     const tampered = { ...second, officialLogRowTr: 'DEĞİŞTİRİLDİ', rawTranscript: 'DEĞİŞTİRİLDİ' };
-    const brokenChain = verifyDeckLogChain([tampered, initial[0]]);
+    const brokenChain = verifyDeckLogChain([tampered, first]);
     expect(brokenChain.allValid).toBe(false);
     expect(brokenChain.brokenIds).toContain(second.id);
 
-    const exported = exportSignedDeckLogJson([second, initial[0]]);
+    const exported = exportSignedDeckLogJson([second, first]);
     expect(exported).toContain('caelus.deck_logbook.signed.v1');
     expect(exported).toContain(second.signatureHex);
+  });
+
+  it('2b. Seyir Defteri çekmecesi TR / EN / EL / FR dillerinin tamamında boş durum metni gösterir', () => {
+    const expectedByLocale: Record<CaelusLocale, string> = {
+      tr: 'Henüz kayıt yok.',
+      en: 'No entries yet.',
+      el: 'Δεν υπάρχουν ακόμη καταχωρήσεις.',
+      fr: 'Aucune entrée pour l’instant.',
+    };
+
+    for (const locale of ['tr', 'en', 'el', 'fr'] as const) {
+      const { unmount } = render(
+        <I18nProvider initialLocale={locale}>
+          <DeckLogbookDrawer entries={[]} onAddEntry={async () => {}} />
+        </I18nProvider>
+      );
+      const emptyEl = screen.getByTestId('deck-logbook-empty-state');
+      expect(emptyEl.textContent).toContain(expectedByLocale[locale]);
+      expect(screen.queryAllByTestId('deck-logbook-entry')).toHaveLength(0);
+      unmount();
+    }
   });
 
   it('3. Proaktif Watchlist motoru yalnızca gerçek fiyat düşüşü, gerçek AIS hedefi ve gerçek meteoroloji eşiği aşımında alarm üretir (Zero-Fake)', () => {

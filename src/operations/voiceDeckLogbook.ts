@@ -288,19 +288,8 @@ export function verifyDeckLogChain(entries: SignedDeckLogEntry[]): {
 }
 
 export function buildInitialDeckLogEntries(): SignedDeckLogEntry[] {
-  const first = createSignedDeckLogEntry({
-    rawTranscript: pickLocaleText({
-      tr: '07:15 rıhtım 1 seyir öncesi ana makine ve su jeti kovan testi tamamlandı, rüzgar 11 kt KD',
-      en: '07:15 Berth 1 pre-departure main engine and waterjet housing check completed, wind 11 kt NE',
-    }),
-    sequenceNumber: 1,
-    previousHash: 'GENESIS-CAELUS-LOG-0000',
-    vesselImo: '8607933',
-    vesselName: pickLocaleText({ tr: 'İDO EGE', en: 'IDO EGE' }),
-    corridorCode: 'TRSEF-GRSMI',
-    now: new Date('2026-06-15T04:15:00.000Z'),
-  });
-  return [first];
+  // Seyir defteri boş açılır; koda gömülü örnek kayıt dönülmez.
+  return [];
 }
 
 export function exportSignedDeckLogJson(entries: SignedDeckLogEntry[]): string {

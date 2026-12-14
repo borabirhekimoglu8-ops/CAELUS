@@ -73,6 +73,7 @@
                   "compTitle":  "Analyseur de Capture / PDF Tarif Concurrent",
                   "ed25519Badge":  "Signé Ed25519",
                   "ed25519Verified":  "Chaîne Ed25519 Vérifiée",
+                  "deckLogbookEmptyState":  "Aucune entrée pour l’instant. Saisissez la première note ci-dessus ou dictez-la au micro.",
                   "demoBannerTitle":  "Visite guidée de présentation (3 min)",
                   "demoPause":  "Pause",
                   "demoResume":  "Reprendre",
