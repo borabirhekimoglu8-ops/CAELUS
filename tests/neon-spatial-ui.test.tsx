@@ -150,8 +150,14 @@ describe('CAELUS NEON — Corporate Frosted Paper HUD, VRAM Pill & Section C Spa
     // Context lock & Executive briefing export
     fireEvent.click(screen.getByTestId('spatial-context-lock-btn'));
     expect(onToggleContextLock).toHaveBeenCalled();
+    // View and Export menus start closed; PNG export lives in the Export menu
+    expect(screen.getByTestId('spatial-view-menu').hasAttribute('hidden')).toBe(true);
+    expect(screen.getByTestId('spatial-export-menu').hasAttribute('hidden')).toBe(true);
+    fireEvent.click(screen.getByTestId('spatial-export-menu-btn'));
+    expect(screen.getByTestId('spatial-export-menu').hasAttribute('hidden')).toBe(false);
     fireEvent.click(screen.getByTestId('executive-briefing-export-btn'));
     expect(onExportExecutiveBriefing).toHaveBeenCalled();
+    expect(screen.getByTestId('spatial-export-menu').hasAttribute('hidden')).toBe(true);
 
     // One-click "Why?" / "Show Evidence" explainability drawer (SQL/graph query, UTC, Z3 rule tree)
     fireEvent.click(screen.getByTestId('why-explainability-btn'));
