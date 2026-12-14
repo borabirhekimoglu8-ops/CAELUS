@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { keepIfSame, usePolling } from '../../services/usePolling';
+import { recordStraitTrend } from '../../services/straitTrend';
 import {
   loadGazette,
   loadStraitWatch,
@@ -15,6 +17,8 @@ export interface HomeLiveState {
 }
 
 const REFRESH_MS = 5 * 60 * 1000;
+const RETRY_MS = 15 * 1000;
+const RETRY_MAX = 6;
 
 /**
  * Ana sayfa kartlarının canlı verisi. Ağ yanıtı gelene kadar son gerçek canlı kayıt (zaman damgalı)
@@ -23,23 +27,37 @@ const REFRESH_MS = 5 * 60 * 1000;
 export function useHomeLive(): HomeLiveState {
   const [state, setState] = useState<HomeLiveState>(() => ({ straits: peekStraitWatch(), gazette: peekGazette() }));
 
+  const alive = useRef(true);
+  const retryTimer = useRef(0);
+  const attempts = useRef(0);
   useEffect(() => {
-    let alive = true;
-    const run = () => {
-      void loadStraitWatch().then((straits) => {
-        if (alive) setState((s) => ({ ...s, straits }));
-      });
-      void loadGazette().then((gazette) => {
-        if (alive) setState((s) => ({ ...s, gazette }));
-      });
-    };
-    run();
-    const t = window.setInterval(run, REFRESH_MS);
+    alive.current = true;
     return () => {
-      alive = false;
-      window.clearInterval(t);
+      alive.current = false;
+      window.clearTimeout(retryTimer.current);
     };
   }, []);
+
+  const run = (): void => {
+    // A request that failed before any data arrived is retried soon instead of after the full 5 minutes.
+    const retryIfEmpty = (hasData: boolean) => {
+      if (hasData || !alive.current || attempts.current >= RETRY_MAX) return;
+      attempts.current += 1;
+      window.clearTimeout(retryTimer.current);
+      retryTimer.current = window.setTimeout(run, RETRY_MS);
+    };
+    void loadStraitWatch().then((straits) => {
+      if (!straits.fromCache) recordStraitTrend(straits.data);
+      if (alive.current) setState((s) => ({ ...s, straits: keepIfSame(s.straits, straits) }));
+      retryIfEmpty(Boolean(straits.data) && !straits.fromCache);
+    });
+    void loadGazette().then((gazette) => {
+      if (alive.current) setState((s) => ({ ...s, gazette: keepIfSame(s.gazette, gazette) }));
+      retryIfEmpty(Boolean(gazette.data) && !gazette.fromCache);
+    });
+  };
+
+  usePolling(run, REFRESH_MS);
 
   return state;
 }

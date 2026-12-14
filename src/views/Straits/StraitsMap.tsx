@@ -2,6 +2,8 @@ import React, { useEffect, useRef } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { webglBudgetGuard } from '../../webgl/webglBudgetGuard';
+import { clampDpr } from '../../three/neonGlbManager';
+import { createFrameGovernor, subscribeQuality } from '../../webgl/renderQuality';
 import type { StraitWatchPayload, StraitWatchSummary, StraitWatchVessel } from '../../services/marketIntel';
 import { ROLE_COLORS, type StraitsCopy } from './straitsCopy';
 
@@ -9,6 +11,8 @@ interface StraitsMapProps {
   payload: StraitWatchPayload | null;
   strait: StraitWatchSummary | null;
   selectedMmsi: string | null;
+  labelOf: (text: string) => string;
+  viewRequest: { kind: 'all' | 'anchorage' | 'strait'; n: number } | null;
   onSelectVessel: (mmsi: string | null) => void;
   c: StraitsCopy;
 }
@@ -101,15 +105,15 @@ function popupContent(v: StraitWatchVessel, c: StraitsCopy): HTMLElement {
   return root;
 }
 
-export const StraitsMap: React.FC<StraitsMapProps> = ({ payload, strait, selectedMmsi, onSelectVessel, c }) => {
+export const StraitsMap: React.FC<StraitsMapProps> = ({ payload, strait, selectedMmsi, viewRequest, labelOf, onSelectVessel, c }) => {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const readyRef = useRef(false);
   const popupRef = useRef<maplibregl.Popup | null>(null);
   const lastFocusedRef = useRef<string | null>(null);
   const markersRef = useRef<maplibregl.Marker[]>([]);
-  const latest = useRef({ payload, strait, selectedMmsi, onSelectVessel, c });
-  latest.current = { payload, strait, selectedMmsi, onSelectVessel, c };
+  const latest = useRef({ payload, strait, selectedMmsi, onSelectVessel, c, labelOf });
+  latest.current = { payload, strait, selectedMmsi, onSelectVessel, c, labelOf };
 
   const applyData = () => {
     const map = mapRef.current;
@@ -143,7 +147,7 @@ export const StraitsMap: React.FC<StraitsMapProps> = ({ payload, strait, selecte
       for (const a of s.anchorages) {
         const el = document.createElement('div');
         el.className = 'st-anchor-label';
-        el.textContent = `${a.label.split(' (')[0]} · ${a.waiting}`;
+        el.textContent = `${latest.current.labelOf(a.label.split(' (')[0])} · ${a.waiting}`;
         markersRef.current.push(new maplibregl.Marker({ element: el }).setLngLat([a.center[1], a.center[0]]).addTo(map));
       }
     }
@@ -168,8 +172,18 @@ export const StraitsMap: React.FC<StraitsMapProps> = ({ payload, strait, selecte
       attributionControl: false,
       maxPitch: 0,
       dragRotate: false,
+      pixelRatio: clampDpr(),
     });
     mapRef.current = map;
+    const frameGovernor = createFrameGovernor();
+    map.on('render', () => frameGovernor.frame(performance.now()));
+    const unsubQuality = subscribeQuality(() => {
+      try {
+        map.setPixelRatio(clampDpr());
+      } catch {
+        // map may be tearing down
+      }
+    });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left');
     map.addControl(new maplibregl.ScaleControl({ unit: 'nautical' }), 'bottom-left');
 
@@ -261,6 +275,7 @@ export const StraitsMap: React.FC<StraitsMapProps> = ({ payload, strait, selecte
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
       popupRef.current?.remove();
+      unsubQuality();
       release();
       map.remove();
       mapRef.current = null;
@@ -272,7 +287,40 @@ export const StraitsMap: React.FC<StraitsMapProps> = ({ payload, strait, selecte
   useEffect(() => {
     applyData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [payload, selectedMmsi, strait?.id]);
+  }, [payload, strait?.id, labelOf]);
+
+  // Picking a ship only moves the highlight ring; the sources and the anchorage labels stay untouched.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !readyRef.current) return;
+    map.setFilter('vessel-selected', ['==', ['get', 'mmsi'], selectedMmsi ?? '']);
+  }, [selectedMmsi]);
+
+  const fitTo = (kind: 'all' | 'anchorage', animate: boolean): boolean => {
+    const map = mapRef.current;
+    const { payload: pl, strait: st } = latest.current;
+    if (!map || !pl || !st) return false;
+    const vs = pl.vessels.filter((v) => v.strait_id === st.id && (kind === 'all' || v.role === 'anchored_queue'));
+    if (vs.length === 0) return false;
+    const b = new maplibregl.LngLatBounds([vs[0].lon, vs[0].lat], [vs[0].lon, vs[0].lat]);
+    for (const v of vs) b.extend([v.lon, v.lat]);
+    map.fitBounds(b, { padding: { top: 70, bottom: 50, left: 60, right: 150 }, maxZoom: 12.2, duration: animate ? 900 : 0, essential: false });
+    return true;
+  };
+
+  useEffect(() => {
+    if (!viewRequest) return;
+    const map = mapRef.current;
+    const st = latest.current.strait;
+    if (!map || !st) return;
+    if (viewRequest.kind === 'strait') {
+      const mid = st.centerline[Math.floor(st.centerline.length / 2)];
+      map.flyTo({ center: [mid[1], mid[0]], zoom: st.id === 'istanbul' ? 10.6 : 10.2, duration: 900, essential: false });
+      return;
+    }
+    fitTo(viewRequest.kind, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewRequest?.n]);
 
   useEffect(() => {
     const map = mapRef.current;
@@ -283,6 +331,9 @@ export const StraitsMap: React.FC<StraitsMapProps> = ({ payload, strait, selecte
       const [la0, lo0, la1, lo1] = st.region_bbox;
       map.setMaxBounds([[lo0 - 0.02, la0 - 0.02], [lo1 + 0.02, la1 + 0.02]]);
     }
+    // Open on every ship of the strait (channel and anchorages) so the map is never an empty sea; the
+    // "Strait" button returns to the channel view.
+    if (st.queue_total > 0 && fitTo('all', true)) return;
     map.flyTo({ center: [mid[1], mid[0]], zoom: st.id === 'istanbul' ? 10.6 : 10.2, duration: 1100, essential: false });
   }, [strait?.id]);
 
