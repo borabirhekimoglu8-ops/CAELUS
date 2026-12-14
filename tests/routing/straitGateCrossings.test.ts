@@ -31,7 +31,8 @@ describe('Route summary straits — Turkish Straits are found from the route lin
       [26.0, 39.85],
     ];
     expect(detectStraitGateCrossings(blackSeaToAegean)).toEqual(['bosphorus', 'dardanelles']);
-    expect(detectStraitGateCrossings([...blackSeaToAegean].reverse())).toEqual(['dardanelles', 'bosphorus']);
+    const aegeanToBlackSea = blackSeaToAegean.map((_, i) => blackSeaToAegean[blackSeaToAegean.length - 1 - i]);
+    expect(detectStraitGateCrossings(aegeanToBlackSea)).toEqual(['dardanelles', 'bosphorus']);
   });
 
   it('finds no strait on an open Aegean line', () => {
