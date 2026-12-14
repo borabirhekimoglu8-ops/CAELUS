@@ -599,6 +599,7 @@ route-panel-straits-why-none = Η διαδρομή δεν περνά από στ
 route-panel-margin = Ελάχιστο περιθώριο νερού
 route-panel-margin-value = { $m } m στα { $nm } NM
 route-panel-need-vessel = Επιλέξτε πλοίο
+route-panel-need-draft = Λείπει το βύθισμα
 route-panel-margin-why = Νερό κάτω από την καρίνα. Με επιλεγμένο πλοίο υπολογίζονται το βύθισμα και η καθίζηση λόγω ταχύτητας. Η καμπύλη βάθους είναι εκτίμηση μοντέλου, όχι χάρτης μέτρησης.
 route-panel-margin-jump = Μετάβαση σε αυτό το σημείο
 route-panel-warnings = Προειδοποιήσεις
