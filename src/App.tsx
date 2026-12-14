@@ -871,17 +871,17 @@ const AppInner: React.FC = () => {
     };
     return {
       safety: {
-        overallSafe: true,
-        verdictBadgeTr: 'Tam Emniyetli',
-        squatMeters: 0.34,
-        effectiveUkcMeters: Number((activeRoute.minChannelDepthMeters - 2.65).toFixed(2)),
-        requiredMinUkcMeters: 1.2,
-        maxWaveLimitMeters: 2.5,
+        overallSafe: false,
+        verdictBadgeTr: locale === 'tr' ? 'Emniyet Sınırı Aşıldı' : 'Safety Limit Exceeded',
+        squatMeters: 0,
+        effectiveUkcMeters: 0,
+        requiredMinUkcMeters: 0,
+        maxWaveLimitMeters: 0,
         clauses: [],
         executiveSummaryTr:
           locale === 'tr'
-            ? `${activeRoute.origin.name} – ${activeRoute.destination.name} hattı emniyet doğrulaması tamamlandı.`
-            : `${activeRoute.origin.name} – ${activeRoute.destination.name} corridor safety verification completed.`,
+            ? `${activeRoute.origin.name} – ${activeRoute.destination.name} hattı Z3 biçimsel emniyet doğrulaması bekleniyor.`
+            : `${activeRoute.origin.name} – ${activeRoute.destination.name} corridor awaiting Z3 formal safety verification.`,
       },
       optimization: baseOpt,
       impactGraph: evaluateOntologyImpactGraph(
