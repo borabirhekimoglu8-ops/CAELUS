@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   Camera,
+  ChevronDown,
   Clock,
   Crosshair,
+  Download,
   HelpCircle,
   Layers,
   Lock,
@@ -80,6 +82,61 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
   const { locale, t } = useI18n();
   const [queryInput, setQueryInput] = useState('');
   const [whyOpen, setWhyOpen] = useState(false);
+  // Toolbar menus: View (CAD, temporary layer) and Export (PNG, PDF).
+  // Menu items stay mounted (hidden when closed) so every action keeps its test id.
+  const [openToolbarMenu, setOpenToolbarMenu] = useState<null | 'view' | 'export'>(null);
+
+  useEffect(() => {
+    if (!openToolbarMenu) return undefined;
+    const handlePointerDown = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && target.closest('[data-spatial-toolbar-menu]')) return;
+      setOpenToolbarMenu(null);
+    };
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpenToolbarMenu(null);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openToolbarMenu]);
+
+  const viewMenuLabel =
+    locale === 'tr' ? 'Görünüm' : locale === 'el' ? 'Προβολή' : locale === 'fr' ? 'Affichage' : 'View';
+  const exportMenuLabel =
+    locale === 'tr' ? 'Dışa aktar' : locale === 'el' ? 'Εξαγωγή' : locale === 'fr' ? 'Exporter' : 'Export';
+  const viewMenuActive = blueprintCadMode || Boolean(activeEphemeralLayer);
+
+  const toolbarMenuTriggerStyle = (open: boolean, active: boolean): React.CSSProperties => ({
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '3px',
+    padding: '2px 6px',
+    borderRadius: '4px',
+    border: `1px solid ${open || active ? 'rgba(56, 189, 248, 0.45)' : 'rgba(148, 179, 214, 0.2)'}`,
+    background: active ? 'var(--caelus-accent-btn-gradient)' : 'rgba(15, 25, 45, 0.72)',
+    color: active ? '#F8FAFC' : '#CBD5E1',
+    fontSize: '12px',
+    fontWeight: 600,
+    cursor: 'pointer',
+  });
+
+  const toolbarMenuPanelStyle = (open: boolean): React.CSSProperties => ({
+    ...FROSTED_SURFACE,
+    position: 'absolute',
+    top: 'calc(100% + 4px)',
+    left: 0,
+    zIndex: 30,
+    minWidth: '150px',
+    padding: '6px',
+    display: open ? 'flex' : 'none',
+    flexDirection: 'column',
+    alignItems: 'stretch',
+    gap: '4px',
+  });
   const [noticeCopied, setNoticeCopied] = useState(false);
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -398,66 +455,88 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
               <span>{t('ui.followLabel')}</span>
             </button>
 
-            <button
-              type="button"
-              data-testid="map-cad-mode-btn"
-              aria-pressed={blueprintCadMode}
-              onClick={onToggleBlueprintCad}
-              style={{
-                padding: '2px 6px',
-                borderRadius: '4px',
-                border: `1px solid ${blueprintCadMode ? 'rgba(56, 189, 248, 0.45)' : 'rgba(148, 179, 214, 0.2)'}`,
-                background: blueprintCadMode ? 'var(--caelus-accent-btn-gradient)' : 'rgba(15, 25, 45, 0.72)',
-                color: blueprintCadMode ? '#F8FAFC' : '#CBD5E1',
-                fontSize: '12px',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              {t('ui.cadLabel')}
-            </button>
+            <span data-spatial-toolbar-menu="view" style={{ position: 'relative', display: 'inline-flex' }}>
+              <button
+                type="button"
+                data-testid="spatial-view-menu-btn"
+                aria-expanded={openToolbarMenu === 'view'}
+                onClick={() => setOpenToolbarMenu((m) => (m === 'view' ? null : 'view'))}
+                style={toolbarMenuTriggerStyle(openToolbarMenu === 'view', viewMenuActive)}
+              >
+                <Layers size={10} />
+                <span>{viewMenuLabel}</span>
+                <ChevronDown size={10} />
+              </button>
+              <div
+                role="group"
+                aria-label={viewMenuLabel}
+                data-testid="spatial-view-menu"
+                hidden={openToolbarMenu !== 'view'}
+                onClick={() => setOpenToolbarMenu(null)}
+                style={toolbarMenuPanelStyle(openToolbarMenu === 'view')}
+              >
+                <button
+                  type="button"
+                  data-testid="map-cad-mode-btn"
+                  aria-pressed={blueprintCadMode}
+                  onClick={onToggleBlueprintCad}
+                  style={{
+                    padding: '2px 6px',
+                    borderRadius: '4px',
+                    border: `1px solid ${blueprintCadMode ? 'rgba(56, 189, 248, 0.45)' : 'rgba(148, 179, 214, 0.2)'}`,
+                    background: blueprintCadMode ? 'var(--caelus-accent-btn-gradient)' : 'rgba(15, 25, 45, 0.72)',
+                    color: blueprintCadMode ? '#F8FAFC' : '#CBD5E1',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {t('ui.cadLabel')}
+                </button>
 
-            <button
-              type="button"
-              data-testid="spatial-ephemeral-layer-btn"
-              onClick={() =>
-                activeEphemeralLayer
-                  ? onClearEphemeralLayer()
-                  : onSubmitQuery(locale === 'tr' ? 'geçici emniyet koridoru katmanı' : 'ephemeral safety corridor layer')
-              }
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '3px',
-                padding: '2px 6px',
-                borderRadius: '4px',
-                border: `1px solid ${activeEphemeralLayer ? 'rgba(56, 189, 248, 0.45)' : 'rgba(148, 179, 214, 0.2)'}`,
-                background: activeEphemeralLayer ? 'var(--caelus-accent-btn-gradient)' : 'rgba(15, 25, 45, 0.72)',
-                color: activeEphemeralLayer ? '#F8FAFC' : '#CBD5E1',
-                fontSize: '12px',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              <Layers size={10} />
-              <span>
-                {activeEphemeralLayer
-                  ? locale === 'en'
-                    ? 'Clear Layer'
-                    : locale === 'el'
-                      ? 'Αφαίρεση Επιπέδου'
-                      : locale === 'fr'
-                        ? 'Masquer Calque'
-                        : 'Katmanı Kaldır'
-                  : locale === 'en'
-                    ? 'Ephemeral Layer'
-                    : locale === 'el'
-                      ? 'Προσωρινό Επίπεδο'
-                      : locale === 'fr'
-                        ? 'Calque Éphémère'
-                        : 'Geçici Katman'}
-              </span>
-            </button>
+                <button
+                  type="button"
+                  data-testid="spatial-ephemeral-layer-btn"
+                  onClick={() =>
+                    activeEphemeralLayer
+                      ? onClearEphemeralLayer()
+                      : onSubmitQuery(locale === 'tr' ? 'geçici emniyet koridoru katmanı' : 'ephemeral safety corridor layer')
+                  }
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '3px',
+                    padding: '2px 6px',
+                    borderRadius: '4px',
+                    border: `1px solid ${activeEphemeralLayer ? 'rgba(56, 189, 248, 0.45)' : 'rgba(148, 179, 214, 0.2)'}`,
+                    background: activeEphemeralLayer ? 'var(--caelus-accent-btn-gradient)' : 'rgba(15, 25, 45, 0.72)',
+                    color: activeEphemeralLayer ? '#F8FAFC' : '#CBD5E1',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Layers size={10} />
+                  <span>
+                    {activeEphemeralLayer
+                      ? locale === 'en'
+                        ? 'Clear Layer'
+                        : locale === 'el'
+                          ? 'Αφαίρεση Επιπέδου'
+                          : locale === 'fr'
+                            ? 'Masquer Calque'
+                            : 'Katmanı Kaldır'
+                      : locale === 'en'
+                        ? 'Safety Corridor Layer'
+                        : locale === 'el'
+                          ? 'Επίπεδο Διαδρόμου Ασφαλείας'
+                          : locale === 'fr'
+                            ? 'Calque Couloir de Sécurité'
+                            : 'Emniyet Koridoru Katmanı'}
+                  </span>
+                </button>
+              </div>
+            </span>
 
             <button
               type="button"
@@ -481,48 +560,70 @@ export const SpatialAssistantOverlay: React.FC<SpatialAssistantOverlayProps> = (
               <span>{t('ui.crisisLabel')}</span>
             </button>
 
-            <button
-              type="button"
-              data-testid="executive-briefing-export-btn"
-              onClick={onExportExecutiveBriefing}
-              title={t('ui.exportPngTitle')}
-              className="caelus-btn-ghost"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '3px',
-                padding: '2px 6px',
-                borderRadius: '4px',
-                fontSize: '12px',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              <Camera size={10} />
-              <span>{t('ui.pngLabel')}</span>
-            </button>
-
-            {onExportExecutiveBriefingPdf && (
+            <span data-spatial-toolbar-menu="export" style={{ position: 'relative', display: 'inline-flex' }}>
               <button
                 type="button"
-                data-testid="executive-briefing-export-pdf-btn"
-                onClick={onExportExecutiveBriefingPdf}
-                title={t('ui.exportPdfTitle')}
-                className="caelus-btn-ghost"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '3px',
-                  padding: '2px 6px',
-                  borderRadius: '4px',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
+                data-testid="spatial-export-menu-btn"
+                aria-expanded={openToolbarMenu === 'export'}
+                onClick={() => setOpenToolbarMenu((m) => (m === 'export' ? null : 'export'))}
+                style={toolbarMenuTriggerStyle(openToolbarMenu === 'export', false)}
               >
-                <span>{t('ui.pdfLabel')}</span>
+                <Download size={10} />
+                <span>{exportMenuLabel}</span>
+                <ChevronDown size={10} />
               </button>
-            )}
+              <div
+                role="group"
+                aria-label={exportMenuLabel}
+                data-testid="spatial-export-menu"
+                hidden={openToolbarMenu !== 'export'}
+                onClick={() => setOpenToolbarMenu(null)}
+                style={toolbarMenuPanelStyle(openToolbarMenu === 'export')}
+              >
+                <button
+                  type="button"
+                  data-testid="executive-briefing-export-btn"
+                  onClick={onExportExecutiveBriefing}
+                  title={t('ui.exportPngTitle')}
+                  className="caelus-btn-ghost"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '3px',
+                    padding: '2px 6px',
+                    borderRadius: '4px',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <Camera size={10} />
+                  <span>{t('ui.pngLabel')}</span>
+                </button>
+
+                {onExportExecutiveBriefingPdf && (
+                  <button
+                    type="button"
+                    data-testid="executive-briefing-export-pdf-btn"
+                    onClick={onExportExecutiveBriefingPdf}
+                    title={t('ui.exportPdfTitle')}
+                    className="caelus-btn-ghost"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '3px',
+                      padding: '2px 6px',
+                      borderRadius: '4px',
+                      fontSize: '12px',
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span>{t('ui.pdfLabel')}</span>
+                  </button>
+                )}
+              </div>
+            </span>
 
             <button
               type="button"
