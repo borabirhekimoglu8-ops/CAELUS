@@ -76,6 +76,7 @@ breadcrumb-unassigned-vessel = Αναμονή IMO
 rail-aria = Κύρια Πλοήγηση Χώρου Εργασίας
 rail-expand = Ανάπτυξη Πλευρικής Γραμμής
 rail-collapse = Σύμπτυξη Πλευρικής Γραμμής
+rail-more = Περισσότερα
 rail-domain-globe = Υδρόγειος 3Δ/4Δ & Γέφυρα
 rail-domain-fleet = Στόλος & Επισκόπηση 360°
 rail-domain-ports-authorities = Λιμένες & Αρχές
@@ -118,7 +119,7 @@ prov-lineage-heading = ΓΕΝΕΑΛΟΓΙΑ ΥΠΟΛΟΓΙΣΜΟΥ
 # --- Command Palette OS (Ctrl+K Fuzzy Search) ---
 cmd-dialog-aria = Παλέτα Εντολών CAELUS
 cmd-search-aria = Αναζήτηση λιμένων, πλοίων, ενοτήτων ή εντολών
-cmd-search-placeholder = Αναζήτηση UN/LOCODE, IMO, κωδικού ενότητας (M01–M50) ή εντολής (Ctrl+K)...
+cmd-search-placeholder = Αναζήτηση λιμένα, πλοίου (IMO) ή οθόνης (Ctrl+K)
 cmd-airgap-btn = ΑΠΟΜΟΝΩΣΗ: { $state }
 cmd-airgap-locked = ΚΛΕΙΔΩΜΕΝΟ
 cmd-airgap-open = ΑΝΟΙΚΤΟ
@@ -569,3 +570,11 @@ fleet-usd-exported-toast = Εξήχθη πακέτο NVIDIA OpenUSD (.usdc) γι
 fleet-glb-exported-toast = Εξήχθη δυαδικό μοντέλο .GLB για IMO { $imo }.
 fleet-seal-validation-err = Απαιτείται εταιρικό προφίλ, έγκυρο 7-ψήφιο IMO και επαληθευμένο μοντέλο 3D.
 fleet-m25-brand-badge = Εταιρικό Επιστολόχαρτο: { $company } ({ $port })
+
+# --- Sadeleştirme: aşamalı gösterim ---
+home-more-sections = Όλοι οι χώροι εργασίας και επαλήθευση
+route-shoal-where = Ρηχά νερά στα { $nm } NM, ελάχιστο UKC { $ukc } m
+route-shoal-jump = Μετακίνηση στο πιο ρηχό σημείο
+btn-why = Γιατί;
+slot-awaiting-data = Αναμονή δεδομένων ({ $count })
+cmd-slot-global-chrome = Δίσκος εργαλείων

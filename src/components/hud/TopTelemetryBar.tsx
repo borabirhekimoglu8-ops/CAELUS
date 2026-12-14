@@ -114,10 +114,14 @@ const TOPBAR_V6_COPY: Record<
   },
 };
 
+/**
+ * Araç tepsisi (ikinci sıra) tarayıcıda varsayılan olarak kapalı açılır: ilk ekranda yalnızca
+ * logo, rota, dil, Ctrl+K ve durum kalır. Tepsideki hiçbir işlev silinmedi; "Araçlar" ile açılır.
+ */
 function computeDefaultToolsOpen(): boolean {
   if (typeof window === "undefined") return true;
   if (typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent)) return true;
-  return window.innerWidth >= 1200;
+  return false;
 }
 
 export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
@@ -392,75 +396,6 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
             whiteSpace: "nowrap",
           }}
         >
-          {/* GPU / FPS Telemetry — Never clipped; collapses cleanly to drawer below 880px */}
-          <button
-            type="button"
-            data-testid="topbar-vram-fps-pill"
-            aria-pressed={forensicOpen}
-            onClick={onToggleForensicHud}
-            className="caelus-telemetry-num caelus-topbar-desktop-only"
-            title={tf("header-vram-title", { target: WDDM_VRAM_OPTIMIZED_TARGET_MIB, budget: WDDM_VRAM_BUDGET_MIB })}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
-              height: "32px",
-              padding: "0 10px",
-              fontSize: "11px",
-              fontWeight: 700,
-              border: `1px solid ${vramSnap.withinBudget ? (forensicOpen ? "#FFFFFF" : "#2A303C") : "#F87171"}`,
-              borderRadius: "0px",
-              background: forensicOpen ? "#00205B" : "#0A0D12",
-              color: vramSnap.withinBudget ? "#34D399" : "#F87171",
-              whiteSpace: "nowrap",
-              flexShrink: 0,
-              cursor: "pointer",
-            }}
-          >
-            <span className={`caelus-status-dot ${vramSnap.withinBudget ? "fresh" : "critical"}`} />
-            <span>
-              {vramSnap.estimatedGpuMiB.toFixed(0)}/{WDDM_VRAM_BUDGET_MIB} {t("ui.unitMibDot")} {vramSnap.fps} {t("ui.unitFps")}
-            </span>
-          </button>
-
-          {/* Freshness Badge — Shown >= 1024px without chopping */}
-          <span
-            data-testid="topbar-freshness-badge"
-            data-freshness={freshnessKind}
-            className="caelus-freshness-pill caelus-topbar-med-only"
-            title={
-              freshnessKind === "live"
-                ? tf("header-freshness-live-title")
-                : freshnessKind === "stale"
-                  ? tf("header-freshness-stale-title", { age: freshnessAgeBadge })
-                  : tf("header-freshness-4d-title")
-            }
-            style={{
-              height: "32px",
-              padding: "0 10px",
-              fontSize: "10.5px",
-              display: "inline-flex",
-              alignItems: "center",
-              whiteSpace: "nowrap",
-              flexShrink: 0,
-            }}
-          >
-            <span
-              className={`caelus-status-dot ${freshnessKind === "stale" ? "stale" : "fresh"}`}
-              style={{
-                flexShrink: 0,
-                ...(freshnessKind === "4d" ? { background: "#60A5FA" } : {}),
-              }}
-            />
-            <span>
-              {freshnessKind === "live"
-                ? tf("header-freshness-live", { age: freshnessAgeBadge })
-                : freshnessKind === "stale"
-                  ? tf("header-freshness-stale", { age: freshnessAgeBadge })
-                  : tf("header-freshness-4d")}
-            </span>
-          </span>
-
           {/* Daemon Status Button — Never truncated */}
           <button
             type="button"
@@ -666,6 +601,75 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
               }}
             >
               {copy.viewGroup}
+            </span>
+
+            {/* Geliştirici ölçümleri (GPU belleği / FPS) ve veri tazeliği: üst bardan araç tepsisine taşındı */}
+            <button
+              type="button"
+              data-testid="topbar-vram-fps-pill"
+              aria-pressed={forensicOpen}
+              onClick={onToggleForensicHud}
+              className="caelus-telemetry-num"
+              title={tf("header-vram-title", { target: WDDM_VRAM_OPTIMIZED_TARGET_MIB, budget: WDDM_VRAM_BUDGET_MIB })}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "6px",
+                height: "26px",
+                padding: "0 10px",
+                fontSize: "11px",
+                fontWeight: 700,
+                border: `1px solid ${vramSnap.withinBudget ? (forensicOpen ? "#FFFFFF" : "#2A303C") : "#F87171"}`,
+                borderRadius: "0px",
+                background: forensicOpen ? "#00205B" : "#0A0D12",
+                color: vramSnap.withinBudget ? "#34D399" : "#F87171",
+                whiteSpace: "nowrap",
+                flexShrink: 0,
+                cursor: "pointer",
+              }}
+            >
+              <span className={`caelus-status-dot ${vramSnap.withinBudget ? "fresh" : "critical"}`} />
+              <span>
+                {vramSnap.estimatedGpuMiB.toFixed(0)}/{WDDM_VRAM_BUDGET_MIB} {t("ui.unitMibDot")} {vramSnap.fps} {t("ui.unitFps")}
+              </span>
+            </button>
+
+            {/* Veri tazeliği rozeti */}
+            <span
+              data-testid="topbar-freshness-badge"
+              data-freshness={freshnessKind}
+              className="caelus-freshness-pill"
+              title={
+                freshnessKind === "live"
+                  ? tf("header-freshness-live-title")
+                  : freshnessKind === "stale"
+                    ? tf("header-freshness-stale-title", { age: freshnessAgeBadge })
+                    : tf("header-freshness-4d-title")
+              }
+              style={{
+                height: "26px",
+                padding: "0 10px",
+                fontSize: "10.5px",
+                display: "inline-flex",
+                alignItems: "center",
+                whiteSpace: "nowrap",
+                flexShrink: 0,
+              }}
+            >
+              <span
+                className={`caelus-status-dot ${freshnessKind === "stale" ? "stale" : "fresh"}`}
+                style={{
+                  flexShrink: 0,
+                  ...(freshnessKind === "4d" ? { background: "#60A5FA" } : {}),
+                }}
+              />
+              <span>
+                {freshnessKind === "live"
+                  ? tf("header-freshness-live", { age: freshnessAgeBadge })
+                  : freshnessKind === "stale"
+                    ? tf("header-freshness-stale", { age: freshnessAgeBadge })
+                    : tf("header-freshness-4d")}
+              </span>
             </span>
 
             <span

@@ -158,6 +158,7 @@ const V6_HOME_COPY: Record<
     openAuditAction: string;
     statusLive: string;
     statusWaiting: string;
+    /** Doğrulama tamamlanmadığında gösterilir; "yerel doğrulandı" demez, çünkü doğrulanmadı. */
     statusOfflineCache: string;
     footerBrand: string;
     footerTech: string;
@@ -217,7 +218,7 @@ const V6_HOME_COPY: Record<
     openAuditAction: 'Tam Güvenlik & SBOM Denetimi →',
     statusLive: 'CANLI DOĞRULANDI',
     statusWaiting: 'DAEMON BEKLENİYOR',
-    statusOfflineCache: 'YEREL DOĞRULAMA',
+    statusOfflineCache: 'DOĞRULANMADI',
     footerBrand: 'CAELUS MARITIME OS',
     footerTech: 'Ada SPARK 2014 · Lean 4 · Ed25519 + ML-KEM-768 · MapLibre v5 · OpenUSD · CycloneDX 1.5 SBOM',
     footerContact: 'contact@caelusmaritime.dev',
@@ -275,7 +276,7 @@ const V6_HOME_COPY: Record<
     openAuditAction: 'Open Full Security & SBOM Audit →',
     statusLive: 'LIVE VERIFIED',
     statusWaiting: 'AWAITING DAEMON',
-    statusOfflineCache: 'LOCAL VERIFIED',
+    statusOfflineCache: 'NOT VERIFIED',
     footerBrand: 'CAELUS MARITIME OS',
     footerTech: 'Ada SPARK 2014 · Lean 4 · Ed25519 + ML-KEM-768 · MapLibre v5 · OpenUSD · CycloneDX 1.5 SBOM',
     footerContact: 'contact@caelusmaritime.dev',
@@ -332,7 +333,7 @@ const V6_HOME_COPY: Record<
     openAuditAction: 'Πλήρης Έλεγχος Ασφαλείας & SBOM →',
     statusLive: 'ΕΠΑΛΗΘΕΥΜΕΝΟ',
     statusWaiting: 'ΑΝΑΜΟΝΗ DAEMON',
-    statusOfflineCache: 'ΤΟΠΙΚΟΣ ΕΛΕΓΧΟΣ',
+    statusOfflineCache: 'ΜΗ ΕΠΑΛΗΘΕΥΜΕΝΟ',
     footerBrand: 'CAELUS MARITIME OS',
     footerTech: 'Ada SPARK 2014 · Lean 4 · Ed25519 + ML-KEM-768 · MapLibre v5 · OpenUSD · CycloneDX 1.5 SBOM',
     footerContact: 'contact@caelusmaritime.dev',
@@ -389,7 +390,7 @@ const V6_HOME_COPY: Record<
     openAuditAction: 'Audit Sécurité & SBOM Complet →',
     statusLive: 'VÉRIFIÉ EN DIRECT',
     statusWaiting: 'ATTENTE DAEMON',
-    statusOfflineCache: 'VÉRIFICATION LOCALE',
+    statusOfflineCache: 'NON VÉRIFIÉ',
     footerBrand: 'CAELUS MARITIME OS',
     footerTech: 'Ada SPARK 2014 · Lean 4 · Ed25519 + ML-KEM-768 · MapLibre v5 · OpenUSD · CycloneDX 1.5 SBOM',
     footerContact: 'contact@caelusmaritime.dev',
@@ -458,7 +459,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
   onSelectDomain,
   onOpenModule,
 }) => {
-  const { t, locale } = useI18n();
+  const { t, tf, locale } = useI18n();
   const copy = V6_HOME_COPY[locale] ?? V6_HOME_COPY.en;
   const isTr = locale === 'tr';
 
@@ -1378,6 +1379,17 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
               </div>
             </section>
 
+            {/* Aşamalı gösterim: ana ekranın tek işi rota fizibilitesi. Fotoğraflı kartlar, 15 modül dizini ve
+                doğrulama bandı silinmedi; tek tıkla açılan "Tüm çalışma alanları ve doğrulama" bölümünde duruyor. */}
+            <details
+              className="caelus-disclosure"
+              data-testid="home-more-disclosure"
+              style={{ margin: 0, borderTop: '1px solid #222222', background: '#000000', color: '#FFFFFF' }}
+            >
+              <summary data-testid="home-more-toggle" style={{ maxWidth: '1240px', margin: '0 auto', padding: '16px 28px' }}>
+                {tf("home-more-sections")}
+              </summary>
+
             {/* ================================================================
                 BAND 2: PURE #000000 REAL MARITIME OPERATIONS & STRAITS PHOTOGRAPHY
                 ================================================================ */}
@@ -1822,6 +1834,8 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                 ) : null}
               </div>
             </section>
+
+            </details>
 
             {/* ================================================================
                 BAND 4: OFFICIAL PURE #000000 FOOTER

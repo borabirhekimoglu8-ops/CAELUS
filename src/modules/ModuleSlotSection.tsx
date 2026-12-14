@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n";
 import { getModulesForSlot } from "./registry";
 import type { ModuleSlotId, VisionModulesContextData } from "./types";
@@ -12,6 +12,20 @@ export const ModuleSlotSection: React.FC<{
 }> = ({ slot, ctx, titleKey, subtitleKey, defaultShowAllRoles = false }) => {
   const { tf } = useI18n();
   const [showAllRoles, setShowAllRoles] = useState(defaultShowAllRoles);
+  // Veri bekleyen kartları sayar; kartlar veri gelince kendi durumlarını değiştirdiği için gözlemciyle izlenir
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const [awaitingCount, setAwaitingCount] = useState(0);
+  useEffect(() => {
+    const grid = gridRef.current;
+    if (!grid) return undefined;
+    const recount = () =>
+      setAwaitingCount(grid.querySelectorAll(':scope > [data-awaiting-data="true"]').length);
+    recount();
+    if (typeof MutationObserver === "undefined") return undefined;
+    const observer = new MutationObserver(recount);
+    observer.observe(grid, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-awaiting-data"] });
+    return () => observer.disconnect();
+  }, []);
 
   const allInSlot = getModulesForSlot(slot, ctx.activeRole, true);
   const filtered = getModulesForSlot(slot, ctx.activeRole, showAllRoles);
@@ -70,7 +84,12 @@ export const ModuleSlotSection: React.FC<{
         </button>
       </div>
 
-      <div className="caelus-slot-grid">
+      <div className="caelus-slot-grid" ref={gridRef}>
+        {awaitingCount > 0 && (
+          <div className="caelus-slot-awaiting-heading" data-testid={`slot-awaiting-heading-${slot}`}>
+            {tf("slot-awaiting-data", { count: awaitingCount })}
+          </div>
+        )}
         {cardModules.map((mod) => {
           const Comp = mod.Component;
           return <Comp key={mod.id} ctx={ctx} />;

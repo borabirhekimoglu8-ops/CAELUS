@@ -1,0 +1,147 @@
+/*
+ * CAELUS — arayüz sadeleştirme katmanı (aşamalı gösterim)
+ * Hiçbir işlev silinmez; ikincil öğeler daha sakin görünür ya da katlanır bölümlere taşınır.
+ * Not: siyah beyaz (mono) modlarda yalnızca kabuk gri tonludur; durum renkleri,
+ * harita, gemi fotoğrafları ve 3B sahne renkli kalır (bkz. tokens.css).
+ */
+
+/* --- Sol menü: dört ana alan + "Diğer" --- */
+.caelus-primary-rail-divider {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 4px 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--caelus-rail-divider, #2A303C);
+  min-height: 14px;
+}
+
+.caelus-primary-rail-more-label {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8A93A0;
+}
+
+.caelus-primary-rail-item[data-rail-tier="secondary"] {
+  min-height: 32px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #8A93A0;
+}
+
+.caelus-primary-rail-item[data-rail-tier="secondary"][aria-current="page"] {
+  color: #FFFFFF;
+}
+
+html[data-theme-mode="mono-light"] .caelus-primary-rail-more-label,
+html[data-theme-mode="mono-light"] .caelus-primary-rail-item[data-rail-tier="secondary"],
+html[data-theme-mode="mono-dark"] .caelus-primary-rail-more-label,
+html[data-theme-mode="mono-dark"] .caelus-primary-rail-item[data-rail-tier="secondary"] {
+  color: #A3A3A3;
+}
+
+/* --- Katlanır bölüm (ana sayfa dizini, ayrıntılar) --- */
+.caelus-disclosure {
+  border-top: 1px solid var(--caelus-border-subtle, #2A303C);
+  margin-top: 24px;
+}
+
+.caelus-disclosure > summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: inherit;
+}
+
+.caelus-disclosure > summary::-webkit-details-marker {
+  display: none;
+}
+
+.caelus-disclosure > summary::before {
+  content: "›";
+  display: inline-block;
+  width: 12px;
+  transition: transform 120ms ease;
+}
+
+.caelus-disclosure[open] > summary::before {
+  transform: rotate(90deg);
+}
+
+.caelus-disclosure > summary:focus-visible {
+  outline: 2px solid #0369A1;
+  outline-offset: 2px;
+}
+
+/* --- Modül kartları: iç kodlar ikinci planda --- */
+.caelus-module-code {
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  opacity: 0.85;
+}
+
+/* --- Hata ekranı: teknik ayrıntı katlanır --- */
+.caelus-error-details > summary {
+  cursor: pointer;
+  font-size: 12px;
+  margin-top: 12px;
+}
+
+.caelus-error-details pre {
+  max-height: 240px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 11px;
+}
+
+/* --- Modül ızgarası: veri bekleyen kartlar sona, sade görünümde --- */
+.caelus-slot-awaiting-heading {
+  order: 1;
+  grid-column: 1 / -1;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--caelus-border-subtle, #2A303C);
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--caelus-ink-secondary);
+}
+
+.caelus-slot-grid > .caelus-module-card[data-awaiting-data="true"] {
+  order: 2;
+  border-style: dashed;
+  background: transparent;
+}
+
+/* --- Siyah beyaz modlar: kabuktaki lacivert vurgu yerine siyah/beyaz; durum renkleri dokunulmaz --- */
+html[data-theme-mode="mono-light"] .caelus-primary-rail-item[aria-current="page"],
+html[data-theme-mode="mono-dark"] .caelus-primary-rail-item[aria-current="page"],
+html[data-theme-mode="mono-light"] .caelus-rail-btn.active,
+html[data-theme-mode="mono-dark"] .caelus-rail-btn.active,
+html[data-theme-mode="mono-light"] .caelus-mode-switch button.active,
+html[data-theme-mode="mono-dark"] .caelus-mode-switch button.active,
+html[data-theme-mode="mono-light"] .cx-seg button[aria-selected='true'],
+html[data-theme-mode="mono-dark"] .cx-seg button[aria-selected='true'],
+html[data-theme-mode="mono-light"] .cx-seg button[aria-pressed='true'],
+html[data-theme-mode="mono-dark"] .cx-seg button[aria-pressed='true'] {
+  background: #FFFFFF;
+  color: #000000;
+  border-color: #FFFFFF;
+}
+
+html[data-theme-mode="mono-light"] .cx-btn.primary:hover:not(:disabled),
+html[data-theme-mode="mono-dark"] .cx-btn.primary:hover:not(:disabled),
+html[data-theme-mode="mono-light"] .cx-iconbtn:hover,
+html[data-theme-mode="mono-dark"] .cx-iconbtn:hover {
+  background: #404040;
+  color: #FFFFFF;
+  border-color: #FFFFFF;
+}

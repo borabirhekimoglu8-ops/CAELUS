@@ -69,6 +69,7 @@ export class CaelusErrorBoundary extends React.Component<
     }
 
     const activeLoc = detectActiveLocale();
+    const isWebGlError = /webgl/i.test(this.state.errorMessage);
     return (
       <div
         role="alert"
@@ -127,25 +128,47 @@ export class CaelusErrorBoundary extends React.Component<
                   activeLoc
                 )}
           </div>
+          {isWebGlError && (
+            <div data-testid="caelus-error-webgl-hint" style={{ fontSize: '12.5px', color: '#F8FAFC', lineHeight: 1.5 }}>
+              {pickLocaleText(
+                {
+                  tr: 'Bu cihazda 3B harita açılamadı (tarayıcının 3B grafik desteği kapalı). Tarayıcıda donanım hızlandırmayı açıp sayfayı yenileyebilirsiniz.',
+                  en: 'The 3D map could not start on this device (3D graphics support is off in the browser). Turn on hardware acceleration in your browser and reload the page.',
+                  el: 'Ο τρισδιάστατος χάρτης δεν ξεκίνησε σε αυτή τη συσκευή (η υποστήριξη 3D γραφικών είναι απενεργοποιημένη). Ενεργοποιήστε την επιτάχυνση υλικού και ανανεώστε τη σελίδα.',
+                  fr: "La carte 3D n'a pas pu démarrer sur cet appareil (prise en charge des graphismes 3D désactivée). Activez l'accélération matérielle du navigateur puis rechargez la page.",
+                },
+                activeLoc
+              )}
+            </div>
+          )}
           {this.state.errorMessage && (
-            <pre
-              className="caelus-mono-num"
-              style={{
-                margin: 0,
-                padding: '8px 10px',
-                borderRadius: '4px',
-                background: 'rgba(7, 13, 25, 0.85)',
-                border: '1px solid rgba(148, 163, 184, 0.2)',
-                color: '#94A3B8',
-                fontSize: '11px',
-                whiteSpace: 'pre-wrap',
-                wordBreak: 'break-word',
-                maxHeight: '110px',
-                overflowY: 'auto',
-              }}
-            >
-              {this.state.errorMessage}
-            </pre>
+            // Ham hata metni (ör. WebGL JSON) varsayılan olarak katlı: kullanıcıya önce sade açıklama gösterilir
+            <details className="caelus-error-details" data-testid="caelus-error-technical-details">
+              <summary style={{ color: '#94A3B8' }}>
+                {pickLocaleText(
+                  { tr: 'Teknik ayrıntı', en: 'Technical details', el: 'Τεχνικές λεπτομέρειες', fr: 'Détails techniques' },
+                  activeLoc
+                )}
+              </summary>
+              <pre
+                className="caelus-mono-num"
+                style={{
+                  margin: 0,
+                  padding: '8px 10px',
+                  borderRadius: '4px',
+                  background: 'rgba(7, 13, 25, 0.85)',
+                  border: '1px solid rgba(148, 163, 184, 0.2)',
+                  color: '#94A3B8',
+                  fontSize: '11px',
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-word',
+                  maxHeight: '110px',
+                  overflowY: 'auto',
+                }}
+              >
+                {this.state.errorMessage}
+              </pre>
+            </details>
           )}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '4px' }}>
             <button

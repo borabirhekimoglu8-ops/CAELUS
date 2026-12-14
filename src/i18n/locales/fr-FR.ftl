@@ -76,6 +76,7 @@ breadcrumb-unassigned-vessel = IMO en Attente
 rail-aria = Navigation Principale de l'Espace de Travail
 rail-expand = Déplier la barre latérale
 rail-collapse = Replier la barre latérale
+rail-more = Plus
 rail-domain-globe = Globe 3D/4D & Passerelle
 rail-domain-fleet = Flotte & Studio 360°
 rail-domain-ports-authorities = Ports & Autorités
@@ -118,7 +119,7 @@ prov-lineage-heading = CHAÎNE DE CALCUL
 # --- Command Palette OS (Ctrl+K Fuzzy Search) ---
 cmd-dialog-aria = Palette de commandes CAELUS
 cmd-search-aria = Rechercher un port, navire, module ou action
-cmd-search-placeholder = Rechercher UN/LOCODE, IMO, code module (M01–M50) ou commande (Ctrl+K)...
+cmd-search-placeholder = Rechercher un port, un navire (IMO) ou un écran (Ctrl+K)
 cmd-airgap-btn = ISOLEMENT : { $state }
 cmd-airgap-locked = VERROUILLÉ
 cmd-airgap-open = OUVERT
@@ -569,3 +570,11 @@ fleet-usd-exported-toast = Paquet NVIDIA OpenUSD (.usdc) exporté pour IMO { $im
 fleet-glb-exported-toast = Modèle binaire .GLB exporté pour IMO { $imo }.
 fleet-seal-validation-err = Le scellement requiert un profil d'entreprise, un IMO valide à 7 chiffres et un modèle 3D vérifié.
 fleet-m25-brand-badge = En-tête Entreprise : { $company } ({ $port })
+
+# --- Sadeleştirme: aşamalı gösterim ---
+home-more-sections = Tous les espaces de travail et la vérification
+route-shoal-where = Eaux peu profondes à { $nm } NM, UKC minimal { $ukc } m
+route-shoal-jump = Aller au point le moins profond
+btn-why = Pourquoi ?
+slot-awaiting-data = En attente de données ({ $count })
+cmd-slot-global-chrome = Barre d'outils

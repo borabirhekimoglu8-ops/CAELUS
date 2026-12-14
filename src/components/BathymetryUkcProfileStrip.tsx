@@ -24,7 +24,7 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
   onTogglePlay,
   onResetBentRoute,
 }) => {
-  const { locale, t } = useI18n();
+  const { locale, t, tf } = useI18n();
   const samples = route.bathymetryProfile;
   const maxDepth = Math.max(25, ...samples.map((s) => s.seabedDepthMeters));
   const currentIdx = Math.min(
@@ -34,6 +34,13 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
   const activeSample = samples[currentIdx] || samples[0];
   const elapsedHours = Number((route.estimatedHours * voyageProgress).toFixed(1));
   const hasCriticalShoal = samples.some((s) => s.shoalingRisk === 'critical');
+  // Uyarı nerede olduğunu söylemeli: rotadaki en düşük UKC'li kritik nokta (tıklayınca kaydırıcı oraya gider)
+  const worstShoalIdx = samples.reduce<number>((best, s, idx) => {
+    if (s.shoalingRisk !== 'critical') return best;
+    if (best < 0) return idx;
+    return s.netUkcMeters < samples[best].netUkcMeters ? idx : best;
+  }, -1);
+  const worstShoal = worstShoalIdx >= 0 ? samples[worstShoalIdx] : undefined;
 
   const W = 520;
   const H = 46;
@@ -134,8 +141,12 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          {hasCriticalShoal && (
-            <span
+          {hasCriticalShoal && worstShoal && (
+            <button
+              type="button"
+              data-testid="route-shoal-warning"
+              onClick={() => onChangeProgress(worstShoalIdx / Math.max(1, samples.length - 1))}
+              title={tf('route-shoal-jump')}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -147,11 +158,15 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
                 borderRadius: '4px',
                 fontSize: '11px',
                 fontWeight: 700,
+                cursor: 'pointer',
               }}
             >
               <AlertTriangle size={12} color="#F87171" />
-              {t('ui.shallowWaterWarning')}
-            </span>
+              {tf('route-shoal-where', {
+                nm: String(worstShoal.distanceNmFromOrigin),
+                ukc: worstShoal.netUkcMeters.toFixed(1),
+              })}
+            </button>
           )}
 
           <span className="caelus-mono-num" style={{ color: '#CBD5E1' }}>

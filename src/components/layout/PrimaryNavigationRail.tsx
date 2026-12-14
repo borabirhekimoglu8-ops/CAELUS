@@ -34,7 +34,7 @@ interface PrimaryNavigationRailProps {
 
 /**
  * CAELUS OS — Single-Level Left Collapsible Primary Navigation Rail (56px <-> 220px, CLS = 0)
- * Consolidates all 8 enterprise maritime domains cleanly in one unified obsidian rail.
+ * Dört ana alan üstte; ikincil beş alan "Diğer" başlığı altında, sakin görünümde.
  */
 export const PrimaryNavigationRail: React.FC<PrimaryNavigationRailProps> = ({
   activeDomain,
@@ -60,6 +60,33 @@ export const PrimaryNavigationRail: React.FC<PrimaryNavigationRailProps> = ({
     { id: "assistant", label: t("nav.assistant"), icon: Mic },
   ];
 
+  // İlk dört alan günlük işin tamamıdır; diğerleri "Diğer" altında, her zaman tek tıkla erişilebilir.
+  const PRIMARY_IDS: PrimaryDomainId[] = ["globe", "fleet", "ports_authorities", "executive_finance"];
+  const primaryDomains = domains.filter((d) => PRIMARY_IDS.includes(d.id));
+  const secondaryDomains = domains.filter((d) => !PRIMARY_IDS.includes(d.id));
+
+  const renderItem = (item: (typeof domains)[number]) => {
+    const Icon = item.icon;
+    const active = activeDomain === item.id;
+    const secondary = !PRIMARY_IDS.includes(item.id);
+    return (
+      <button
+        key={item.id}
+        type="button"
+        data-testid={`primary-rail-${item.id}`}
+        data-rail-tier={secondary ? "secondary" : "primary"}
+        aria-current={active ? "page" : undefined}
+        title={item.label}
+        aria-label={item.label}
+        className="caelus-primary-rail-item"
+        onClick={() => onSelectDomain(item.id)}
+      >
+        <Icon size={secondary ? 15 : 17} />
+        <span className="caelus-primary-rail-label">{item.label}</span>
+      </button>
+    );
+  };
+
   return (
     <nav
       aria-label={tf("rail-aria")}
@@ -68,25 +95,13 @@ export const PrimaryNavigationRail: React.FC<PrimaryNavigationRailProps> = ({
       className="caelus-primary-rail caelus-rail caelus-no-print"
     >
       <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-        {domains.map((item) => {
-          const Icon = item.icon;
-          const active = activeDomain === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              data-testid={`primary-rail-${item.id}`}
-              aria-current={active ? "page" : undefined}
-              title={item.label}
-              aria-label={item.label}
-              className="caelus-primary-rail-item"
-              onClick={() => onSelectDomain(item.id)}
-            >
-              <Icon size={17} />
-              <span className="caelus-primary-rail-label">{item.label}</span>
-            </button>
-          );
-        })}
+        {primaryDomains.map(renderItem)}
+
+        {/* Aşamalı gösterim: ikincil alanlar silinmedi, "Diğer" başlığı altında sakin görünümde duruyor */}
+        <div className="caelus-primary-rail-divider" data-testid="primary-rail-more-divider">
+          <span className="caelus-primary-rail-label caelus-primary-rail-more-label">{tf("rail-more")}</span>
+        </div>
+        {secondaryDomains.map(renderItem)}
       </div>
 
       <button

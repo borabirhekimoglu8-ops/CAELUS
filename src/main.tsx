@@ -5,6 +5,7 @@ import { CaelusErrorBoundary } from './components/ui/CaelusErrorBoundary';
 import './styles/tokens.css';
 import './styles/caelus.css';
 import './styles/ui.css';
+import './styles/simplify.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

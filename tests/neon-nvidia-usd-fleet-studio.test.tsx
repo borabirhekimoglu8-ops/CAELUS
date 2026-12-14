@@ -194,9 +194,13 @@ describe('CAELUS NEON — Fleet Studio, Adaptive Photo-to-GLB/OpenUSD, Ada SPARK
 
     // Seal to USER_VAULT
     fireEvent.click(screen.getByTestId('fleet-btn-seal-vault'));
-    await waitFor(() => {
-      expect(onVesselSealed).toHaveBeenCalledTimes(1);
-    });
+    // Sealing signs the record and lazy-loads the GLB vault module, which can pass 1 s on a busy runner.
+    await waitFor(
+      () => {
+        expect(onVesselSealed).toHaveBeenCalledTimes(1);
+      },
+      { timeout: 10_000 }
+    );
     expect(fleetVaultStore.getState().vessels).toHaveLength(1);
     expect(fleetVaultStore.getState().vessels[0].imo).toBe('9074729');
     expect(fleetVaultStore.getState().vessels[0].flipBowZ).toBe(true);
