@@ -938,6 +938,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
             route={route}
             voyageProgress={voyageProgress}
             playing4d={playing4d}
+            vesselSelected={Boolean(selectedVessel)}
             onChangeProgress={setVoyageProgress}
             onTogglePlay={() => setPlaying4d((v) => !v)}
             onResetBentRoute={
