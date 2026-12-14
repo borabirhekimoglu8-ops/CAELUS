@@ -3,6 +3,7 @@ import {
   type QuadCoreEvaluationBundle,
   type QuadCoreEvaluationInput,
 } from './deterministicQuadEngine';
+import { getActiveLocale } from '../i18n/activeLocale';
 
 let workerInstance: Worker | null = null;
 const pendingCallbacks = new Map<
@@ -63,6 +64,7 @@ export async function runQuadCoreViaWorker(
       },
     });
 
-    w.postMessage({ id, type: 'EVALUATE_QUAD_CORE', payload: input });
+    // Web Worker kendi modül kopyasını kullanır; arayüz dilini iletmezsek metinler İngilizce kalır.
+    w.postMessage({ id, type: 'EVALUATE_QUAD_CORE', payload: input, locale: getActiveLocale() });
   });
 }

@@ -33,6 +33,7 @@ import {
   Timeline4DBuffer,
   type VesselLodTier,
 } from '../three/neonGlbManager';
+import { createFrameGovernor, getQualityLevel, subscribeQuality } from '../webgl/renderQuality';
 import {
   computePhysicalSolarAngle,
   createWaterlineSelectionRing,
@@ -1143,6 +1144,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     let disposed = false;
     let contextLossGuardHandle: { detach: () => void } | null = null;
     let containerResizeObserver: ResizeObserver | null = null;
+    let unsubQuality: (() => void) | null = null;
     const singleCtxLease = singleWebGLContext.handover('maplibre-scene');
 
     const releaseBudget = webglBudgetGuard.acquire('maplibre-deck', () => {
@@ -1150,6 +1152,8 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       window.cancelAnimationFrame(animTimerRef.current);
       containerResizeObserver?.disconnect();
       containerResizeObserver = null;
+      unsubQuality?.();
+      unsubQuality = null;
       contextLossGuardHandle?.detach();
       contextLossGuardHandle = null;
 
@@ -1227,6 +1231,18 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     });
 
     mapRef.current = map;
+    // Frame governor: when real frames stay slow the pixel ratio steps down instead of the page stuttering.
+    const frameGovernor = createFrameGovernor();
+    map.on('render', () => frameGovernor.frame(performance.now()));
+    unsubQuality = subscribeQuality(() => {
+      try {
+        map.setPixelRatio(clampDpr());
+        mapSceneRef.current?._renderer?.setPixelRatio?.(clampDpr());
+        map.triggerRepaint();
+      } catch {
+        // map may be tearing down
+      }
+    });
     if (import.meta.env.DEV && typeof window !== 'undefined') {
       // Dev-only handles for visual verification scripts (Playwright): never shipped in production builds
       (window as any).__caelusMap = map;
@@ -3185,7 +3201,11 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         return;
       }
       idleReported = false;
-      if ((styleReadyRef.current || map.isStyleLoaded()) && (lastUpdateMs === 0 || nowMs - lastUpdateMs >= 140)) {
+      if (getQualityLevel() >= 2) {
+        animTimerRef.current = window.requestAnimationFrame(tickWind);
+        return;
+      }
+      if ((styleReadyRef.current || map.isStyleLoaded()) && (lastUpdateMs === 0 || nowMs - lastUpdateMs >= (getQualityLevel() >= 1 ? 320 : 180))) {
         const dt = lastUpdateMs > 0 ? Math.max(1, nowMs - lastUpdateMs) : 140;
         lastUpdateMs = nowMs;
         const estDrawCalls = mapSceneRef.current?._renderer?.info?.render?.calls ?? 24;

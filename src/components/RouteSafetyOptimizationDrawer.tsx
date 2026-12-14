@@ -4,6 +4,7 @@ import type {
   QuadCoreEvaluationBundle,
   QuadCoreEvaluationInput,
 } from '../core/deterministicQuadEngine';
+import { isOptimizationUnconfigured } from '../core/deterministicQuadEngine';
 import { useI18n } from '../i18n';
 
 interface RouteSafetyOptimizationDrawerProps {
@@ -31,6 +32,10 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
 }) => {
   const { locale, intlLocale, t } = useI18n();
   const { safety, optimization, impactGraph } = evalBundle;
+  // Gemi ya da hız/kapasite/yakıt kaydı yoksa kartlarda 0 kn, Infinity dk veya NaN € yerine boş durum göster.
+  const optimizationMissing = isOptimizationUnconfigured(optimization);
+  const optimizationEmptyText =
+    optimization.solverStatus === 'UNCONFIGURED_NO_VESSEL' ? t('ui.optNoVesselEmpty') : t('ui.optNoSpeedEmpty');
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -111,9 +116,30 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
             <Gauge size={16} color="#38BDF8" />
             <span>{t('ui.speedVoyageOptTitle')}</span>
           </div>
-          <span style={{ fontSize: '12px', color: '#38BDF8' }}>{optimization.solverStatus}</span>
+          <span style={{ fontSize: '12px', color: optimizationMissing ? '#94A3B8' : '#38BDF8' }}>
+            {optimizationMissing ? t('ui.optDataMissingStatus') : optimization.solverStatus}
+          </span>
         </div>
 
+        {optimizationMissing && (
+          <div
+            data-testid="speed-opt-empty-state"
+            style={{
+              background: 'rgba(11, 20, 38, 0.84)',
+              border: '1px solid var(--caelus-border-subtle)',
+              padding: '10px',
+              borderRadius: '8px',
+              fontSize: '12px',
+              color: '#CBD5E1',
+              lineHeight: 1.5,
+              marginBottom: '12px',
+            }}
+          >
+            {optimizationEmptyText}
+          </div>
+        )}
+
+        {!optimizationMissing && (
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '12px' }}>
           <div style={{ background: 'rgba(11, 20, 38, 0.84)', border: '1px solid var(--caelus-border-subtle)', padding: '9px 10px', borderRadius: '8px' }}>
             <div style={{ fontSize: '12px', color: '#94A3B8' }}>{t('ui.recommendedSpeedDur')}</div>
@@ -146,6 +172,7 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
             </div>
           </div>
         </div>
+        )}
 
         {/* Karşı-Olgusal Sürgüler */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '9px', fontSize: '12px' }}>
