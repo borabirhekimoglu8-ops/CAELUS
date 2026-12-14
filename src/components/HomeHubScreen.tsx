@@ -190,7 +190,7 @@ const V6_HOME_COPY: Record<
 > = {
   tr: {
     heroEyebrow: 'CAELUS MARITIME OS · TR / EN / EL / FR',
-    originHint: '116.000+ resmi liman kodu içinde arayın',
+    originHint: 'Liman adı veya UN/LOCODE koduyla arayın',
     destHint: 'Hedef liman kodunu seçin',
     schengenGate: 'Schengen Kapısı',
     nationalGate: 'Ulusal Kapı',
@@ -251,7 +251,7 @@ const V6_HOME_COPY: Record<
   },
   en: {
     heroEyebrow: 'CAELUS MARITIME OS · TR / EN / EL / FR',
-    originHint: 'Search across 116,000+ official UN/LOCODE ports',
+    originHint: 'Search by port name or UN/LOCODE',
     destHint: 'Select destination UN/LOCODE port',
     schengenGate: 'Schengen Gate',
     nationalGate: 'National Gate',
@@ -312,7 +312,7 @@ const V6_HOME_COPY: Record<
   },
   el: {
     heroEyebrow: 'CAELUS MARITIME OS · TR / EN / EL / FR',
-    originHint: 'Αναζήτηση σε 116.000+ επίσημους λιμένες UN/LOCODE',
+    originHint: 'Αναζήτηση με όνομα λιμένα ή UN/LOCODE',
     destHint: 'Επιλέξτε λιμένα προορισμού',
     schengenGate: 'Πύλη Σένγκεν',
     nationalGate: 'Εθνική Πύλη',
@@ -372,7 +372,7 @@ const V6_HOME_COPY: Record<
   },
   fr: {
     heroEyebrow: 'CAELUS MARITIME OS · TR / EN / EL / FR',
-    originHint: 'Rechercher parmi 116 000+ ports officiels UN/LOCODE',
+    originHint: 'Rechercher par nom de port ou code UN/LOCODE',
     destHint: 'Sélectionner le port de destination',
     schengenGate: 'Porte Schengen',
     nationalGate: 'Porte Nationale',
