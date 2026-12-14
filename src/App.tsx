@@ -82,6 +82,7 @@ import {
   mapPlatformRoleToOperationalRole,
   type RegisteredVisionModuleMetadata as RegisteredVisionModule,
 } from './modules/roleUtils';
+import { hasKnownDraft } from './components/route/vesselDraft';
 import type { DecisionNoteEntry, VisionModulesContextData } from './modules/types';
 import type {
   HybridSearchHit,
@@ -777,8 +778,9 @@ const AppInner: React.FC = () => {
         selectedVessel?.loaMeters && selectedVessel.loaMeters > 5
           ? selectedVessel.loaMeters
           : 120.0,
+      // Su çekimi bilinmiyorsa rota çizimi için varsayılan kullanılır; ekran bu varsayıma göre UKC göstermez
       vesselDraftMeters:
-        selectedVessel?.draftMeters && selectedVessel.draftMeters > 0.5
+        selectedVessel && hasKnownDraft(selectedVessel)
           ? selectedVessel.draftMeters
           : 5.5,
       windSpeedKnots: effectiveWindKnots,

@@ -15,6 +15,11 @@ interface BathymetryUkcProfileStripProps {
    * varsayılan gemiye göre sığ su uyarısı ve UKC değeri gösterilmez.
    */
   vesselSelected?: boolean;
+  /**
+   * Seçili geminin kaydında su çekimi yoksa hesap yine varsayılan değerle yapılır;
+   * bu durumda da uyarı ve UKC gösterilmez, "su çekimi eksik" yazılır.
+   */
+  draftKnown?: boolean;
 }
 
 /**
@@ -29,6 +34,7 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
   onTogglePlay,
   onResetBentRoute,
   vesselSelected = true,
+  draftKnown = true,
 }) => {
   const { locale, t, tf } = useI18n();
   const samples = route.bathymetryProfile;
@@ -39,8 +45,10 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
   );
   const activeSample = samples[currentIdx] || samples[0];
   const elapsedHours = Number((route.estimatedHours * voyageProgress).toFixed(1));
-  const hasCriticalShoal = vesselSelected && samples.some((s) => s.shoalingRisk === 'critical');
-  const activeIsCritical = vesselSelected && activeSample?.shoalingRisk === 'critical';
+  // UKC yalnızca gerçek bir gemi ve bilinen su çekimiyle anlamlıdır
+  const ukcReliable = vesselSelected && draftKnown;
+  const hasCriticalShoal = ukcReliable && samples.some((s) => s.shoalingRisk === 'critical');
+  const activeIsCritical = ukcReliable && activeSample?.shoalingRisk === 'critical';
   // Uyarı nerede olduğunu söylemeli: rotadaki en düşük UKC'li kritik nokta (tıklayınca kaydırıcı oraya gider)
   const worstShoalIdx = samples.reduce<number>((best, s, idx) => {
     if (s.shoalingRisk !== 'critical') return best;
@@ -178,7 +186,7 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
 
           <span className="caelus-mono-num" style={{ color: '#CBD5E1' }}>
             {t('ui.seabedLabel')} <strong style={{ color: '#F1F5F9' }}>{activeSample?.seabedDepthMeters ?? '—'} {t('ui.unitMeter')}</strong> {t('ui.netUkcBullet')}{' '}
-            {vesselSelected ? (
+            {ukcReliable ? (
               <strong
                 style={{
                   color: activeIsCritical ? '#F87171' : '#38BDF8',
@@ -186,6 +194,10 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
               >
                 {activeSample?.netUkcMeters ?? '—'} {t('ui.unitMeter')}
               </strong>
+            ) : vesselSelected ? (
+              <span data-testid="ukc-needs-draft" style={{ color: '#94A3B8' }}>
+                {tf('route-panel-need-draft')}
+              </span>
             ) : (
               <span data-testid="ukc-needs-vessel" style={{ color: '#94A3B8' }}>
                 {tf('route-panel-need-vessel')}
@@ -234,7 +246,7 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
           }}
         >
           <line x1={0} y1={5} x2={W} y2={5} stroke="#38BDF8" strokeWidth="1.2" />
-          {vesselSelected && (
+          {ukcReliable && (
             <line
               x1={0}
               y1={keelY}
@@ -248,7 +260,7 @@ export const BathymetryUkcProfileStrip: React.FC<BathymetryUkcProfileStripProps>
           <polygon points={seabedPolygonPoints} fill="rgba(56, 189, 248, 0.18)" />
           <polyline points={seabedLinePoints} fill="none" stroke="#94A3B8" strokeWidth="1.5" />
           <line x1={cursorX} y1={0} x2={cursorX} y2={H} stroke="#38BDF8" strokeWidth="2" />
-          {vesselSelected && (
+          {ukcReliable && (
             <circle cx={cursorX} cy={keelY} r={3.5} fill="#38BDF8" stroke="#070D19" strokeWidth="1.2" />
           )}
         </svg>
