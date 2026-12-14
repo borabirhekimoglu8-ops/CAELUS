@@ -1,6 +1,6 @@
 # CAELUS — Yapay Zekâ Geliştirme Araçları Değerlendirmesi
 
-Tarih: 2026-12-14. Üç paylaşılan listedeki 75 farklı depo (TokenEconomizer dahil), CAELUS'un gerçek koduna göre tarandı
+Tarih: 2026-12-14. Dört paylaşılan listedeki 87 farklı depo (TokenEconomizer dahil), CAELUS'un gerçek koduna göre tarandı
 (React 19 + Vite, MapLibre GL v5 + three.js, Rust/WASM çekirdek, Cloudflare Workers).
 Yıldız, lisans ve son güncelleme bilgisi GitHub'dan 2026-12-14'te okundu.
 
@@ -132,6 +132,26 @@ claude mcp add --scope user --transport http context7 https://mcp.context7.com/m
 - **skills:** Codex için; genel lisans dosyası yok. **cookbook, openai-python, openai-node, tiktoken:** CAELUS OpenAI
   API'sini kullanmıyor (yerel Ollama/llama.cpp ve Cloudflare). **cs-agents-demo, realtime-console, apps-sdk-examples:**
   örnek uygulamalar; ilk ikisi 2025'ten beri güncellenmiyor.
+
+### Obsidian ve kişisel bilgi listesi
+Hiçbiri CAELUS deposuna girmez; yalnızca Obsidian kullanıyorsan kişisel araç olarak anlamlı.
+- **obsidian-skills (kepano):** Obsidian CLI, Markdown, Bases ve JSON Canvas için skill paketi. Obsidian kullanıyorsan tek kurulacak bu.
+- **obsidian-mind (MIT), obsidian-claude-pkm (MIT, Şubat 2026'dan beri güncellenmiyor), obsidian-agent-vault-template (MIT, 84 yıldız):**
+  hedefleri ve görevleri Claude Code oturumuna taşır; Claude Duet'in kendi belleği ve görev sayfası aynı işi görüyor, ikisini birden tutmak çift kayıt olur.
+- **wiki-master:** 6 yıldız ve lisans yok; alınmadı.
+
+### Web tarama, potansiyel müşteri ve e-posta listesi
+Bu listenin çoğu otomatik soğuk satış zinciri (sitelerden ve LinkedIn'den kişi verisi toplamak, puanlamak, toplu e-posta atmak).
+CAELUS'a girmez ve şu haliyle kullanılması önerilmez: LinkedIn kazımayı kullanım koşullarında yasaklıyor, kişi verisini
+izinsiz toplamak KVKK ve GDPR açısından risk, istenmeyen toplu e-posta da spam sayılır ve alan adının itibarını düşürür.
+- **firecrawl:** AGPL-3.0, proje kuralı gereği alınmadı.
+- **browser-use (MIT):** kendini "gizli tarayıcı" olarak tanıtıyor; CAELUS kuralı CAPTCHA/WAF atlatmayı yasaklıyor.
+- **crawl4ai (Apache-2.0):** İnternet Araştırma Ajanı için resmi ve açık kaynakları (IMO, liman duyuruları, RSS) çekmekte işe yarayabilir,
+  ama Python ekler; ihtiyaç doğarsa robots.txt'ye uyan, kaynağı ve zaman damgasını kaydeden biçimde `caelus-integration` skill'ine göre değerlendirilir.
+- **qdrant (Apache-2.0):** vektör veritabanı; CAELUS'ta şu an buna ihtiyaç duyan bir arama yok.
+- **litellm:** model yönlendirme; CAELUS kendi katmanlı yönlendirmesini (Ollama, llama.cpp, Cloudflare) kullanıyor.
+- **n8n:** "fair-code" lisanslı (açık kaynak değil) otomasyon platformu; CAELUS'un içinde yeri yok.
+- **postal (MIT):** kendi e-posta sunucun; şu an toplu gönderim ihtiyacı yok, kurmak ve bakımı ağır.
 
 ### Claude Code listesi
 - **AGPL lisanslı olduklarından alınmadı:** Claude Squad, opcode, Claude Code UI. (Proje kuralı GPL/AGPL'yi yasaklıyor;
