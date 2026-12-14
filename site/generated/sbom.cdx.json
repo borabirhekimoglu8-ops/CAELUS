@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:067e57c6-54bf-5485-b8c5-92eb3dbc799b",
+  "serialNumber": "urn:uuid:b4d4123e-9018-560e-9b15-011caf791c29",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-14T22:31:45.740Z",
+    "timestamp": "2026-12-14T23:15:06.132Z",
     "tools": {
       "components": [
         {
@@ -5692,10 +5692,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:cargo/form_urlencoded@1.2.2",
+      "bom-ref": "pkg:cargo/form_urlencoded@1.2.3",
       "name": "form_urlencoded",
-      "version": "1.2.2",
-      "purl": "pkg:cargo/form_urlencoded@1.2.2",
+      "version": "1.2.3",
+      "purl": "pkg:cargo/form_urlencoded@1.2.3",
       "scope": "required",
       "properties": [
         {
@@ -5715,7 +5715,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "cb4cb245038516f5f85277875cdaa4f7d2c9a0fa0468de06ed190163b1581fcf"
+          "content": "afa489199eaffb1211795df1c6236ce1ad0d41a6fa45250add73e3b02420f06e"
         }
       ],
       "externalReferences": [
@@ -6256,10 +6256,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:cargo/h2@0.4.14",
+      "bom-ref": "pkg:cargo/h2@0.4.21",
       "name": "h2",
-      "version": "0.4.14",
-      "purl": "pkg:cargo/h2@0.4.14",
+      "version": "0.4.21",
+      "purl": "pkg:cargo/h2@0.4.21",
       "scope": "required",
       "properties": [
         {
@@ -6281,7 +6281,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "171fefbc92fe4a4de27e0698d6a5b392d6a0e333506bc49133760b3bcf948733"
+          "content": "b634322c4924093fe6a6e05ecbe5717cd3c6014934455f4ae8e5cf14ba3264a8"
         }
       ],
       "externalReferences": [
@@ -13030,10 +13030,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:cargo/serde_json@1.0.154",
+      "bom-ref": "pkg:cargo/serde_json@1.0.157",
       "name": "serde_json",
-      "version": "1.0.154",
-      "purl": "pkg:cargo/serde_json@1.0.154",
+      "version": "1.0.157",
+      "purl": "pkg:cargo/serde_json@1.0.157",
       "scope": "required",
       "properties": [
         {
@@ -13053,7 +13053,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+          "content": "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
         }
       ],
       "externalReferences": [
@@ -16098,10 +16098,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:cargo/url@2.5.8",
+      "bom-ref": "pkg:cargo/url@2.5.9",
       "name": "url",
-      "version": "2.5.8",
-      "purl": "pkg:cargo/url@2.5.8",
+      "version": "2.5.9",
+      "purl": "pkg:cargo/url@2.5.9",
       "scope": "required",
       "properties": [
         {
@@ -16121,7 +16121,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "ff67a8a4397373c3ef660812acab3268222035010ab8680ec4215f38ba3d0eed"
+          "content": "f00cd2407bb42c0ef17be88d4cf020f5cceffd121665bac9b8b9493a369b3b1a"
         }
       ],
       "externalReferences": [
@@ -37435,7 +37435,7 @@
         "pkg:cargo/axum-core@0.5.6",
         "pkg:cargo/base64@0.22.1",
         "pkg:cargo/bytes@1.12.1",
-        "pkg:cargo/form_urlencoded@1.2.2",
+        "pkg:cargo/form_urlencoded@1.2.3",
         "pkg:cargo/futures-util@0.3.34",
         "pkg:cargo/http-body-util@0.1.5",
         "pkg:cargo/http-body@1.1.0",
@@ -37449,7 +37449,7 @@
         "pkg:cargo/percent-encoding@2.3.2",
         "pkg:cargo/pin-project-lite@0.2.17",
         "pkg:cargo/serde_core@1.0.228",
-        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/serde_path_to_error@0.1.20",
         "pkg:cargo/serde_urlencoded@0.7.1",
         "pkg:cargo/sha1@0.10.7",
@@ -37569,7 +37569,7 @@
         "pkg:cargo/rustc-hash@2.1.3",
         "pkg:cargo/secrecy@0.10.3",
         "pkg:cargo/serde@1.0.228",
-        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/sha2@0.10.9",
         "pkg:cargo/thiserror@2.0.21",
         "pkg:cargo/uuid@1.29.2"
@@ -37591,7 +37591,7 @@
         "pkg:cargo/proptest@1.12.0",
         "pkg:cargo/rustc-hash@2.1.3",
         "pkg:cargo/serde@1.0.228",
-        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/sha2@0.10.9",
         "pkg:cargo/uuid@1.29.2",
         "pkg:cargo/vrp-core@1.25.0",
@@ -37607,7 +37607,7 @@
         "pkg:cargo/chrono@0.4.45",
         "pkg:cargo/hex@0.4.3",
         "pkg:cargo/serde@1.0.228",
-        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/sha2@0.10.9",
         "pkg:cargo/uuid@1.29.2"
       ]
@@ -37637,7 +37637,7 @@
         "pkg:cargo/ryu@1.0.23",
         "pkg:cargo/secrecy@0.10.3",
         "pkg:cargo/serde@1.0.228",
-        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/sha2@0.10.9",
         "pkg:cargo/thiserror@2.0.21",
         "pkg:cargo/tokio@1.54.1",
@@ -37656,7 +37656,7 @@
         "pkg:cargo/hex@0.4.3",
         "pkg:cargo/image@0.25.10",
         "pkg:cargo/serde@1.0.228",
-        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/sha2@0.10.9"
       ]
     },
@@ -37686,7 +37686,7 @@
         "pkg:cargo/rusqlite@0.32.1",
         "pkg:cargo/rustc-hash@2.1.3",
         "pkg:cargo/serde@1.0.228",
-        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/sha2@0.10.9",
         "pkg:cargo/thiserror@2.0.21",
         "pkg:cargo/uuid@1.29.2",
@@ -37712,7 +37712,7 @@
         "pkg:cargo/rumqttc@0.25.1",
         "pkg:cargo/rustc-hash@2.1.3",
         "pkg:cargo/serde@1.0.228",
-        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/sgp4@2.4.0",
         "pkg:cargo/sha2@0.10.9",
         "pkg:cargo/uuid@1.29.2",
@@ -37734,7 +37734,7 @@
         "pkg:cargo/rkyv@0.8.18",
         "pkg:cargo/secrecy@0.10.3",
         "pkg:cargo/serde@1.0.228",
-        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/sha2@0.10.9",
         "pkg:cargo/uuid@1.29.2"
       ]
@@ -37750,7 +37750,7 @@
         "pkg:cargo/chrono@0.4.45",
         "pkg:cargo/hex@0.4.3",
         "pkg:cargo/serde@1.0.228",
-        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/sha2@0.10.9"
       ]
     },
@@ -37758,7 +37758,7 @@
       "ref": "pkg:cargo/caelus_plugin_collector@0.4.0",
       "dependsOn": [
         "pkg:cargo/serde@1.0.228",
-        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/wit-bindgen@0.36.0"
       ]
     },
@@ -37768,7 +37768,7 @@
         "pkg:cargo/flate2@1.1.11",
         "pkg:cargo/hex@0.4.3",
         "pkg:cargo/serde@1.0.228",
-        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/sha2@0.10.9",
         "pkg:cargo/wit-bindgen@0.36.0"
       ]
@@ -37779,7 +37779,7 @@
         "pkg:cargo/h3o@0.11.1",
         "pkg:cargo/hex@0.4.3",
         "pkg:cargo/serde@1.0.228",
-        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/sha2@0.10.9",
         "pkg:cargo/wit-bindgen@0.36.0"
       ]
@@ -37815,7 +37815,7 @@
         "pkg:cargo/rkyv@0.8.18",
         "pkg:cargo/secrecy@0.10.3",
         "pkg:cargo/serde@1.0.228",
-        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/thiserror@2.0.21",
         "pkg:cargo/zeroize@1.9.1"
       ]
@@ -37837,7 +37837,7 @@
         "pkg:cargo/rand@0.8.8",
         "pkg:cargo/rand_chacha@0.3.1",
         "pkg:cargo/serde@1.0.228",
-        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/sha2@0.10.9",
         "pkg:cargo/uuid@1.29.2"
       ]
@@ -37855,7 +37855,7 @@
         "pkg:cargo/reqwest@0.12.28",
         "pkg:cargo/secrecy@0.10.3",
         "pkg:cargo/serde@1.0.228",
-        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/sha2@0.10.9",
         "pkg:cargo/thiserror@2.0.21"
       ]
@@ -37938,7 +37938,7 @@
         "pkg:cargo/num-traits@0.2.19",
         "pkg:cargo/serde-big-array@0.5.1",
         "pkg:cargo/serde@1.0.228",
-        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/thiserror@1.0.69"
       ]
     },
@@ -38094,7 +38094,7 @@
         "pkg:cargo/page_size@0.6.0",
         "pkg:cargo/regex@1.13.1",
         "pkg:cargo/serde@1.0.228",
-        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/tinytemplate@1.2.1",
         "pkg:cargo/walkdir@2.5.0"
       ]
@@ -38308,7 +38308,7 @@
       ]
     },
     {
-      "ref": "pkg:cargo/form_urlencoded@1.2.2",
+      "ref": "pkg:cargo/form_urlencoded@1.2.3",
       "dependsOn": [
         "pkg:cargo/percent-encoding@2.3.2"
       ]
@@ -38345,7 +38345,7 @@
         "pkg:cargo/debugid@0.8.0",
         "pkg:cargo/fxhash@0.2.1",
         "pkg:cargo/serde@1.0.228",
-        "pkg:cargo/serde_json@1.0.154"
+        "pkg:cargo/serde_json@1.0.157"
       ]
     },
     {
@@ -38398,7 +38398,7 @@
       ]
     },
     {
-      "ref": "pkg:cargo/h2@0.4.14",
+      "ref": "pkg:cargo/h2@0.4.21",
       "dependsOn": [
         "pkg:cargo/atomic-waker@1.1.2",
         "pkg:cargo/bytes@1.12.1",
@@ -38547,7 +38547,7 @@
         "pkg:cargo/bytes@1.12.1",
         "pkg:cargo/futures-channel@0.3.34",
         "pkg:cargo/futures-core@0.3.34",
-        "pkg:cargo/h2@0.4.14",
+        "pkg:cargo/h2@0.4.21",
         "pkg:cargo/http-body@1.1.0",
         "pkg:cargo/http@1.5.0",
         "pkg:cargo/httparse@1.10.1",
@@ -38890,7 +38890,7 @@
         "pkg:cargo/flate2@1.1.11",
         "pkg:cargo/pkg-config@0.3.34",
         "pkg:cargo/serde@1.0.228",
-        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/tar@0.4.46",
         "pkg:cargo/ureq@3.5.2",
         "pkg:cargo/vcpkg@0.2.15"
@@ -39207,7 +39207,7 @@
         "pkg:cargo/once_cell@1.21.4",
         "pkg:cargo/socket2@0.6.5",
         "pkg:cargo/tracing@0.1.44",
-        "pkg:cargo/windows-sys@0.61.2"
+        "pkg:cargo/windows-sys@0.52.0"
       ]
     },
     {
@@ -39366,7 +39366,7 @@
         "pkg:cargo/futures-channel@0.3.34",
         "pkg:cargo/futures-core@0.3.34",
         "pkg:cargo/futures-util@0.3.34",
-        "pkg:cargo/h2@0.4.14",
+        "pkg:cargo/h2@0.4.21",
         "pkg:cargo/http-body-util@0.1.5",
         "pkg:cargo/http-body@1.1.0",
         "pkg:cargo/http@1.5.0",
@@ -39380,7 +39380,7 @@
         "pkg:cargo/rustls-pki-types@1.16.0",
         "pkg:cargo/rustls@0.23.46",
         "pkg:cargo/serde@1.0.228",
-        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/serde_urlencoded@0.7.1",
         "pkg:cargo/sync_wrapper@1.0.2",
         "pkg:cargo/tokio-rustls@0.26.6",
@@ -39388,7 +39388,7 @@
         "pkg:cargo/tower-http@0.6.11",
         "pkg:cargo/tower-service@0.3.3",
         "pkg:cargo/tower@0.5.3",
-        "pkg:cargo/url@2.5.8",
+        "pkg:cargo/url@2.5.9",
         "pkg:cargo/webpki-roots@1.0.12"
       ]
     },
@@ -39545,7 +39545,7 @@
       ]
     },
     {
-      "ref": "pkg:cargo/serde_json@1.0.154",
+      "ref": "pkg:cargo/serde_json@1.0.157",
       "dependsOn": [
         "pkg:cargo/itoa@1.0.19",
         "pkg:cargo/memchr@2.8.3",
@@ -39569,7 +39569,7 @@
     {
       "ref": "pkg:cargo/serde_urlencoded@0.7.1",
       "dependsOn": [
-        "pkg:cargo/form_urlencoded@1.2.2",
+        "pkg:cargo/form_urlencoded@1.2.3",
         "pkg:cargo/itoa@1.0.19",
         "pkg:cargo/ryu@1.0.23",
         "pkg:cargo/serde@1.0.228"
@@ -39593,7 +39593,7 @@
       "dependsOn": [
         "pkg:cargo/chrono@0.4.45",
         "pkg:cargo/serde@1.0.228",
-        "pkg:cargo/serde_json@1.0.154"
+        "pkg:cargo/serde_json@1.0.157"
       ]
     },
     {
@@ -39739,7 +39739,7 @@
         "pkg:cargo/fastrand@2.5.0",
         "pkg:cargo/getrandom@0.4.3",
         "pkg:cargo/once_cell@1.21.4",
-        "pkg:cargo/windows-sys@0.61.2"
+        "pkg:cargo/windows-sys@0.52.0"
       ]
     },
     {
@@ -39803,7 +39803,7 @@
       "ref": "pkg:cargo/tinytemplate@1.2.1",
       "dependsOn": [
         "pkg:cargo/serde@1.0.228",
-        "pkg:cargo/serde_json@1.0.154"
+        "pkg:cargo/serde_json@1.0.157"
       ]
     },
     {
@@ -39945,7 +39945,7 @@
         "pkg:cargo/tower-layer@0.3.3",
         "pkg:cargo/tower-service@0.3.3",
         "pkg:cargo/tower@0.5.3",
-        "pkg:cargo/url@2.5.8"
+        "pkg:cargo/url@2.5.9"
       ]
     },
     {
@@ -40027,9 +40027,9 @@
       ]
     },
     {
-      "ref": "pkg:cargo/url@2.5.8",
+      "ref": "pkg:cargo/url@2.5.9",
       "dependsOn": [
-        "pkg:cargo/form_urlencoded@1.2.2",
+        "pkg:cargo/form_urlencoded@1.2.3",
         "pkg:cargo/idna@1.1.0",
         "pkg:cargo/percent-encoding@2.3.2",
         "pkg:cargo/serde@1.0.228"
@@ -40103,7 +40103,7 @@
         "pkg:cargo/indexmap@2.14.2",
         "pkg:cargo/serde@1.0.228",
         "pkg:cargo/serde_derive@1.0.228",
-        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/spdx@0.10.9",
         "pkg:cargo/wasm-encoder@0.220.1",
         "pkg:cargo/wasmparser@0.220.1"
@@ -40310,7 +40310,7 @@
         "pkg:cargo/semver@1.0.28",
         "pkg:cargo/serde@1.0.228",
         "pkg:cargo/serde_derive@1.0.228",
-        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/smallvec@1.16.5",
         "pkg:cargo/sptr@0.3.2",
         "pkg:cargo/target-lexicon@0.12.16",
@@ -40357,7 +40357,7 @@
     {
       "ref": "pkg:cargo/winapi-util@0.1.11",
       "dependsOn": [
-        "pkg:cargo/windows-sys@0.61.2"
+        "pkg:cargo/windows-sys@0.52.0"
       ]
     },
     {
@@ -40465,7 +40465,7 @@
         "pkg:cargo/log@0.4.35",
         "pkg:cargo/serde@1.0.228",
         "pkg:cargo/serde_derive@1.0.228",
-        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/wasm-encoder@0.220.1",
         "pkg:cargo/wasm-metadata@0.220.1",
         "pkg:cargo/wasmparser@0.220.1",
@@ -40482,7 +40482,7 @@
         "pkg:cargo/semver@1.0.28",
         "pkg:cargo/serde@1.0.228",
         "pkg:cargo/serde_derive@1.0.228",
-        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/unicode-xid@0.2.6",
         "pkg:cargo/wasmparser@0.219.2"
       ]
@@ -40497,7 +40497,7 @@
         "pkg:cargo/semver@1.0.28",
         "pkg:cargo/serde@1.0.228",
         "pkg:cargo/serde_derive@1.0.228",
-        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/unicode-xid@0.2.6",
         "pkg:cargo/wasmparser@0.220.1"
       ]
@@ -40524,7 +40524,7 @@
       "dependsOn": [
         "pkg:cargo/pkg-config@0.3.34",
         "pkg:cargo/reqwest@0.12.28",
-        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/serde_json@1.0.157",
         "pkg:cargo/zip@9.9.0"
       ]
     },

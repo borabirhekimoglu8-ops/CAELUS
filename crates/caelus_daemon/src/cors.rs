@@ -122,7 +122,10 @@ pub(crate) fn attach_pna_and_cors(router: Router) -> Router {
 
 #[cfg(test)]
 mod loopback_host_tests {
-    use super::is_loopback_host_header;
+    use super::{attach_pna_and_cors, is_loopback_host_header};
+    use axum::{routing::get, Router};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::{TcpListener, TcpStream};
 
     #[test]
     fn loopback_hosts_are_accepted() {
@@ -150,5 +153,44 @@ mod loopback_host_tests {
         ] {
             assert!(!is_loopback_host_header(host), "{host}");
         }
+    }
+
+    async fn raw_get_with_host(addr: std::net::SocketAddr, host_header: &str) -> String {
+        let mut stream = TcpStream::connect(addr).await.expect("connect loopback");
+        let req = format!("GET /ping HTTP/1.1\r\nHost: {host_header}\r\nConnection: close\r\n\r\n");
+        stream.write_all(req.as_bytes()).await.expect("write req");
+        let mut buf = Vec::new();
+        stream.read_to_end(&mut buf).await.expect("read resp");
+        String::from_utf8_lossy(&buf).into_owned()
+    }
+
+    #[tokio::test]
+    async fn loopback_host_middleware_blocks_non_loopback_host_with_421() {
+        let app = attach_pna_and_cors(Router::new().route("/ping", get(|| async { "ok" })));
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let addr = listener.local_addr().expect("addr");
+        let server = tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+
+        let evil = raw_get_with_host(addr, "evil.example.com:8787").await;
+        assert!(
+            evil.starts_with("HTTP/1.1 421"),
+            "expected 421 Misdirected Request for evil Host, got: {evil}"
+        );
+
+        let local_ip = raw_get_with_host(addr, &format!("127.0.0.1:{}", addr.port())).await;
+        assert!(
+            local_ip.starts_with("HTTP/1.1 200"),
+            "expected 200 OK for 127.0.0.1 Host, got: {local_ip}"
+        );
+
+        let local_name = raw_get_with_host(addr, &format!("localhost:{}", addr.port())).await;
+        assert!(
+            local_name.starts_with("HTTP/1.1 200"),
+            "expected 200 OK for localhost Host, got: {local_name}"
+        );
+
+        server.abort();
     }
 }

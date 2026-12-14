@@ -65,7 +65,7 @@ export function trustedTrellisFileUrl(raw: string): URL | null {
  * Downloads a Space file with the HF token. Redirects are followed by hand, at most once, to an https
  * address and without the Authorization header, so the token never leaves the Space's own origin.
  */
-async function fetchTrellisFile(target: URL, hfHeaders: Record<string, string>, signal: AbortSignal): Promise<Response | null> {
+export async function fetchTrellisFile(target: URL, hfHeaders: Record<string, string>, signal: AbortSignal): Promise<Response | null> {
   const first = await fetch(target.toString(), { headers: hfHeaders, signal, redirect: 'manual' });
   if (first.status < 300 || first.status >= 400) return first;
   const location = first.headers.get('location');
@@ -81,7 +81,7 @@ async function fetchTrellisFile(target: URL, hfHeaders: Record<string, string>, 
   return fetch(next.toString(), { headers: rest, signal, redirect: 'manual' });
 }
 
-async function fetchShipImageBytes(
+export async function fetchShipImageBytes(
   imageUrl: string,
   reqOrigin: string
 ): Promise<{ bytes: Uint8Array<ArrayBuffer>; contentType: string } | null> {

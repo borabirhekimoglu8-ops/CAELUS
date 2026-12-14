@@ -401,6 +401,7 @@ jobs:
           sparse-checkout: |
             deploy/cloudflare
             functions
+            src/domain
             scripts/cf-workers-build.mjs
 
       - name: Download Landing Site Artifact (site/)

@@ -137,18 +137,28 @@ async function throttleWait(db: D1DatabaseLike, key: string, limit: number, wind
   return Math.max(1, Math.ceil((endsAt - Date.now()) / 1000));
 }
 
-async function throttleHit(db: D1DatabaseLike, key: string, windowMs: number): Promise<void> {
+async function throttleHit(
+  db: D1DatabaseLike,
+  key: string,
+  windowMs: number,
+  lockoutAtHits?: number
+): Promise<void> {
   await ensureThrottleTable(db);
   const now = new Date();
   const cutoff = new Date(now.getTime() - windowMs).toISOString();
+  const lockTrigger = lockoutAtHits ?? -1;
   await db
     .prepare(
       `INSERT INTO auth_attempts (key, window_start, hits) VALUES (?, ?, 1)
        ON CONFLICT(key) DO UPDATE SET
          hits = CASE WHEN auth_attempts.window_start < ? THEN 1 ELSE auth_attempts.hits + 1 END,
-         window_start = CASE WHEN auth_attempts.window_start < ? THEN excluded.window_start ELSE auth_attempts.window_start END`
+         window_start = CASE
+           WHEN auth_attempts.window_start < ? THEN excluded.window_start
+           WHEN auth_attempts.hits + 1 = ? THEN excluded.window_start
+           ELSE auth_attempts.window_start
+         END`
     )
-    .bind(key, now.toISOString(), cutoff, cutoff)
+    .bind(key, now.toISOString(), cutoff, cutoff, lockTrigger)
     .run();
 }
 
@@ -182,7 +192,7 @@ async function register(db: D1DatabaseLike, request: Request): Promise<Response>
     .prepare('INSERT INTO users (id, email, display_name, pw_hash, pw_salt, pw_iter, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .bind(id, email, displayName, pw.hash, pw.salt, pw.iterations, new Date().toISOString())
     .run();
-  await throttleHit(db, ipKey, REGISTER_WINDOW_MS);
+  await throttleHit(db, ipKey, REGISTER_WINDOW_MS, MAX_REGISTRATIONS_PER_IP);
   const token = await createSession(db, id);
   return jsonResponse({ ok: true, user: { id, email, display_name: displayName }, companies: [] }, 201, {
     'Set-Cookie': sessionCookie(token, request),
@@ -208,8 +218,8 @@ async function login(db: D1DatabaseLike, request: Request): Promise<Response> {
   // Hash even for unknown emails so response time does not reveal which emails exist.
   const pw = await hashPassword(password, row?.pw_salt ?? 'no-such-user-salt', row?.pw_iter ?? 100_000);
   if (!row || !timingSafeEqual(pw.hash, row.pw_hash)) {
-    await throttleHit(db, emailKey, LOGIN_WINDOW_MS);
-    await throttleHit(db, ipKey, LOGIN_WINDOW_MS);
+    await throttleHit(db, emailKey, LOGIN_WINDOW_MS, MAX_LOGIN_FAILURES_PER_EMAIL);
+    await throttleHit(db, ipKey, LOGIN_WINDOW_MS, MAX_LOGIN_FAILURES_PER_IP);
     throw new HttpError(401, 'WRONG_EMAIL_OR_PASSWORD');
   }
   await throttleClear(db, emailKey);
