@@ -69,9 +69,48 @@ const EN: DayPlanCopy = {
   today: (t) => `Today's decision: ${t}`,
 };
 
+const EL: DayPlanCopy = {
+  title: 'Σήμερα',
+  lead: 'Τα ανοιχτά σας ταξίδια, τα επόμενα βήματά τους και ο καιρός τώρα. Εγκρίνετε ή ανοίξτε ένα ταξίδι για να το προσαρμόσετε.',
+  weatherTitle: 'Καιρός',
+  noWeather: 'Δεν υπάρχουν δεδομένα καιρού. Ελέγξτε την Κατάσταση δεδομένων πριν αποφασίσετε.',
+  calm: 'Κάτω από τα όρια',
+  flag: { wind: 'Άνεμος πάνω από το όριο', wave: 'Κύμα πάνω από το όριο', visibility: 'Ορατότητα κάτω από το όριο' },
+  thresholds: `Όρια: άνεμος ${DAY_PLAN_THRESHOLDS.windKnots} kn, κύμα ${DAY_PLAN_THRESHOLDS.waveMeters} m, ορατότητα ${DAY_PLAN_THRESHOLDS.minVisibilityNm} NM. Προειδοποίηση, όχι επίσημη απαγόρευση απόπλου.`,
+  live: 'Ζωντανά',
+  cached: 'Τελευταία καταγραφή',
+  voyagesTitle: 'Ταξίδια',
+  noVoyages: 'Δεν υπάρχουν ανοιχτά ταξίδια. Επιλέξτε διαδρομή και πατήστε Αποθήκευση ταξιδιού.',
+  open: 'Άνοιγμα',
+  advance: (l) => `Σήμανση ως ${l}`,
+  today: (t) => `Σημερινή απόφαση: ${t}`,
+};
+
+const FR: DayPlanCopy = {
+  title: 'Aujourd’hui',
+  lead: 'Vos voyages ouverts, leurs prochaines étapes et la météo du moment. Validez, ou ouvrez un voyage pour l’ajuster.',
+  weatherTitle: 'Météo',
+  noWeather: 'Pas de données météo. Consultez l’état des données avant de décider.',
+  calm: 'Sous les seuils',
+  flag: { wind: 'Vent au-dessus du seuil', wave: 'Vagues au-dessus du seuil', visibility: 'Visibilité sous le seuil' },
+  thresholds: `Seuils : vent ${DAY_PLAN_THRESHOLDS.windKnots} kn, vagues ${DAY_PLAN_THRESHOLDS.waveMeters} m, visibilité ${DAY_PLAN_THRESHOLDS.minVisibilityNm} NM. Un avertissement, pas une interdiction officielle d’appareiller.`,
+  live: 'En direct',
+  cached: 'Dernier relevé',
+  voyagesTitle: 'Voyages',
+  noVoyages: 'Aucun voyage ouvert. Choisissez une route puis Enregistrer le voyage.',
+  open: 'Ouvrir',
+  advance: (l) => `Marquer comme ${l}`,
+  today: (t) => `Décision du jour : ${t}`,
+};
+
 export function dayPlanCopy(locale: string): DayPlanCopy {
-  return locale === 'tr' ? TR : EN;
+  if (locale === 'tr') return TR;
+  if (locale === 'el') return EL;
+  if (locale === 'fr') return FR;
+  return EN;
 }
+
+const DATE_LOCALE: Record<string, string> = { tr: 'tr-TR', el: 'el-GR', fr: 'fr-FR' };
 
 const label: React.CSSProperties = { fontSize: '12px', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase', color: '#E5CE9F' };
 
@@ -89,7 +128,7 @@ export const DayPlanBand: React.FC<{
   const today = now ?? new Date();
   const items = openVoyagesForToday(voyages);
   const flags = weatherFlags(weather);
-  const dateLabel = today.toLocaleDateString(locale === 'tr' ? 'tr-TR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+  const dateLabel = today.toLocaleDateString(DATE_LOCALE[locale] ?? 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
 
   return (
     <section data-testid="home-day-plan" style={{ background: '#000000', borderTop: '1px solid #222222', color: '#FFFFFF' }}>
