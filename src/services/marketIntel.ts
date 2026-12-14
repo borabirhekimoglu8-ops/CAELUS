@@ -334,11 +334,20 @@ export function createBulletinPlayer(
   let rate = 1;
   let voiceName: string | null = null;
   let token = 0;
+  let speakTimer: ReturnType<typeof setTimeout> | null = null;
+
+  const clearPendingSpeak = () => {
+    if (speakTimer !== null) {
+      clearTimeout(speakTimer);
+      speakTimer = null;
+    }
+  };
 
   const emit = () => onState({ status, index, supported: Boolean(synth), voiceName });
 
   const speak = (i: number) => {
     if (!synth) return;
+    clearPendingSpeak();
     if (i >= segments.length) {
       status = 'idle';
       index = 0;
@@ -366,8 +375,17 @@ export function createBulletinPlayer(
       status = 'idle';
       emit();
     };
-    synth.cancel();
-    synth.speak(u);
+    const wasBusy = Boolean(synth.speaking || synth.pending);
+    if (wasBusy) {
+      synth.cancel();
+      speakTimer = setTimeout(() => {
+        speakTimer = null;
+        if (myToken !== token || status !== 'playing') return;
+        synth.speak(u);
+      }, 40);
+    } else {
+      synth.speak(u);
+    }
     emit();
   };
 
@@ -389,6 +407,7 @@ export function createBulletinPlayer(
     },
     stop() {
       token += 1;
+      clearPendingSpeak();
       synth?.cancel();
       status = 'idle';
       index = 0;
@@ -406,7 +425,10 @@ export function createBulletinPlayer(
     },
     dispose() {
       token += 1;
-      synth?.cancel();
+      clearPendingSpeak();
+      if (synth?.speaking || synth?.pending) {
+        synth.cancel();
+      }
     },
   };
 }
