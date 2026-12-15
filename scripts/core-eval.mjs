@@ -3,7 +3,10 @@
  * CAELUS Core answer check: 20 real questions against a running deployment.
  *
  *   node scripts/core-eval.mjs [--url https://app.caelusmaritime.dev] [--only 3,7] [--json]
+ *                              [--model @cf/openai/gpt-oss-120b] [--summary out.md]
  *
+ * Every case also gets the house rules: no tool call or tool name shown to the user, no repeated
+ * identical tool calls, and an answer within LATENCY_LIMIT_MS (the app gives up after 30 s).
  * Each case says which tools should be used, whether the answer must rest on tool data, and text the
  * answer must or must not contain (invented prices, wrong expansions, coordinates without data...).
  * Exit code 1 when any case fails. Uses only the public chat endpoint; no key is needed.
@@ -20,6 +23,10 @@ const ONLY = arg('--only', '')
   .map((s) => Number(s.trim()))
   .filter((n) => n > 0);
 const AS_JSON = args.includes('--json');
+const MODEL = arg('--model', process.env.CAELUS_CORE_MODEL || '');
+const SUMMARY = arg('--summary', process.env.GITHUB_STEP_SUMMARY || '');
+const LATENCY_LIMIT_MS = 25_000;
+const TOOL_LEAK = /\b(find_port|vessel_lookup|port_entry_requirements|marine_weather|port_agents|country_maritime_rules|my_fleet|certificate_status|voyage_eta|app_action|rank_ferry_corridors)\b|"(name|arguments|parameters)"\s*:/;
 
 /** @type {Array<{q: string, history?: Array<{role: string, text: string}>, tools?: string[], grounded?: boolean, match?: RegExp, notMatch?: RegExp, minSources?: number, uiAction?: string}>} */
 export const CASES = [
@@ -51,6 +58,10 @@ export const CASES = [
     tools: ['marine_weather'],
     grounded: true,
   },
+  { q: 'Pire limanında rüzgâr hangi yönden esiyor?', tools: ['marine_weather'], grounded: true, notMatch: /\d+\s*(derece|°)\s*(yön|$)|yönü:\s*\d+/im },
+  { q: 'IMO 9074729 gemisinin adı ve tipi ne?', tools: ['vessel_lookup'], grounded: true },
+  { q: 'Bana İstanbul Boğazı hakkında bilgi ver.', notMatch: /\{|\}/ },
+  { q: 'Rotterdam limanının ülkesi ve kodu ne?', tools: ['find_port'], match: /NLRTM/ },
 ];
 
 async function ask(c) {
@@ -58,7 +69,7 @@ async function ask(c) {
   const res = await fetch(`${BASE}/api/v1/core/chat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Origin: new URL(BASE).origin },
-    body: JSON.stringify({ query: c.q, language: 'tr', history: c.history ?? [] }),
+    body: JSON.stringify({ query: c.q, language: 'tr', history: c.history ?? [], ...(MODEL ? { model: MODEL } : {}) }),
   });
   let body = null;
   try {
@@ -82,6 +93,14 @@ function check(c, r) {
   if (c.notMatch && c.notMatch.test(text)) problems.push(`answer contains ${c.notMatch}`);
   if (c.minSources && (!Array.isArray(b.sources) || b.sources.length < c.minSources)) problems.push(`fewer than ${c.minSources} source(s)`);
   if (c.uiAction && !(Array.isArray(b.ui_actions) && b.ui_actions.some((a) => a.type === c.uiAction))) problems.push(`no ${c.uiAction} action`);
+  // House rules for every case.
+  if (TOOL_LEAK.test(text)) problems.push('answer shows a tool call or tool name');
+  const repeats =
+    typeof b.repeated_tool_calls === 'number'
+      ? b.repeated_tool_calls
+      : tools.length - new Set(tools).size; // older deployments: same tool used more than once
+  if (repeats >= 2) problems.push(`${repeats} repeated tool calls`);
+  if (r.ms > LATENCY_LIMIT_MS) problems.push(`slow: ${(r.ms / 1000).toFixed(1)} s (limit ${LATENCY_LIMIT_MS / 1000} s)`);
   return problems;
 }
 
@@ -107,8 +126,30 @@ async function main() {
     }
   }
   const passed = results.filter((r) => r.pass).length;
-  if (AS_JSON) console.log(JSON.stringify({ base: BASE, passed, total: results.length, results }, null, 2));
-  else console.log(`\n${passed}/${results.length} passed against ${BASE}`);
+  const sorted = results.map((r) => r.ms).sort((a, b) => a - b);
+  const p50 = sorted[Math.floor(sorted.length / 2)] ?? 0;
+  const p90 = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.9))] ?? 0;
+  const modelLabel = MODEL || 'default';
+  if (AS_JSON) console.log(JSON.stringify({ base: BASE, model: modelLabel, passed, total: results.length, p50_ms: p50, p90_ms: p90, results }, null, 2));
+  else console.log(`\n${passed}/${results.length} passed against ${BASE} (model ${modelLabel}, p50 ${(p50 / 1000).toFixed(1)} s, p90 ${(p90 / 1000).toFixed(1)} s)`);
+  if (SUMMARY) {
+    const { appendFileSync } = await import('node:fs');
+    const rows = results.map(
+      (r) => `| ${r.n} | ${r.pass ? '✅' : '❌'} | ${(r.ms / 1000).toFixed(1)} | ${r.q.replace(/\|/g, '/')} | ${r.problems.join('; ').replace(/\|/g, '/')} |`
+    );
+    appendFileSync(
+      SUMMARY,
+      [
+        `## CAELUS Çekirdek answer check: ${passed}/${results.length}`,
+        `Model: \`${modelLabel}\` · p50 ${(p50 / 1000).toFixed(1)} s · p90 ${(p90 / 1000).toFixed(1)} s · ${BASE}`,
+        '',
+        '| # | | s | Question | Problems |',
+        '|---|---|---|---|---|',
+        ...rows,
+        '',
+      ].join('\n')
+    );
+  }
   process.exit(passed === results.length ? 0 : 1);
 }
 

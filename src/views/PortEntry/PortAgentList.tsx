@@ -54,6 +54,8 @@ export const AGENT_COPY: Record<Lang, Record<string, string>> = {
     geoSource: 'Konum: kaynaktaki koordinat',
     geoAddress: 'Konum: adresten eşlendi',
     geoNone: 'Konum yok: adres sokak düzeyinde eşlenemedi',
+    evMapOnly: 'Yalnızca harita (doğrulanmamış)',
+    evRegistryOnly: 'Sicil kaydı (faaliyet kanıtı bekleniyor)',
   },
   en: {
     atPort: 'At the port',
@@ -77,6 +79,8 @@ export const AGENT_COPY: Record<Lang, Record<string, string>> = {
     geoSource: 'Position: coordinates from the source',
     geoAddress: 'Position: geocoded from the address',
     geoNone: 'No position: address could not be matched to a street',
+    evMapOnly: 'Map only (unverified)',
+    evRegistryOnly: 'Registry only (awaiting activity evidence)',
   },
 };
 
@@ -95,6 +99,9 @@ export function agentKind(a: PortAgentRow, c: Record<string, string>): { label: 
 
 function Card({ a, c, lang }: { a: PortAgentRow; c: Record<string, string>; lang: Lang }) {
   const k = agentKind(a, c);
+  const srcList = a.registry_sources ?? [];
+  const isMapOnly =
+    srcList.length > 0 && srcList.every((s) => s.startsWith('OPENSTREETMAP'));
   const meta = [
     a.founded_year ? `${c.founded} ${a.founded_year}` : null,
     a.lei_code ? `LEI ${a.lei_code}` : null,
@@ -116,6 +123,11 @@ function Card({ a, c, lang }: { a: PortAgentRow; c: Record<string, string>; lang
         )}
       </div>
       <span style={{ fontSize: 12, color: k.strong ? '#9fe8c4' : '#8CA2B3' }}>{k.label}</span>
+      {srcList.length > 0 && (
+        <span data-testid="port-agent-evidence-badge" style={{ fontSize: 11, color: '#94A3B8' }}>
+          {isMapOnly ? c.evMapOnly : c.evRegistryOnly}
+        </span>
+      )}
       {a.physical_address && <span style={{ fontSize: 12, color: '#8CA2B3' }}>{a.physical_address}</span>}
       {meta.length > 0 && <span style={{ fontSize: 12, color: '#5E7587' }}>{meta.join(' · ')}</span>}
       {a.geo_source !== undefined && (
