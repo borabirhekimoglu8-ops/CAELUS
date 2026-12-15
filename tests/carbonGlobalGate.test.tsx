@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, fireEvent, screen } from '@testing-library/react';
+import { render, fireEvent, screen, within } from '@testing-library/react';
 import React from 'react';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -190,9 +190,9 @@ describe('CARBON MİMARİ OMURGA — Küresel SeaRoute, Marka Kabuğu, 4 Görsel
 
     // Rotterdam -> Singapur seç ve sahneyi başlat
     fireEvent.click(screen.getByTestId('origin-port-trigger'));
-    fireEvent.click(screen.getByText(/Rotterdam/));
+    fireEvent.click(within(screen.getByTestId('origin-port-dropdown')).getByText(/Rotterdam/));
     fireEvent.click(screen.getByTestId('dest-port-trigger'));
-    fireEvent.click(screen.getByText(/Singapore/));
+    fireEvent.click(within(screen.getByTestId('dest-port-dropdown')).getByText(/Singapore/));
     fireEvent.click(screen.getByTestId('launch-passage-btn'));
 
     // Sol 56px çubuğun tepesinde resmi CAELUS logosu bağlı olmalı

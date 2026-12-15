@@ -1,5 +1,5 @@
 # CAELUS OS CARBON + NEON COMPLETE ENGINEERING PACK - SHA-256 MANIFEST
-# Generated UTC: 2026-12-15T19:23:54.678Z
+# Generated UTC: 2026-12-15T19:48:41.846Z
 
 037d676ea0514d3a47d5cc042009d2ead86d71b721fd18dd34e0987182a65d27  .cargo/config.toml
 06953957389673630be639c51b464fa8b1986d73060a3141a01c8afbc416d336  Cargo.toml
@@ -25,8 +25,8 @@ c5fcbcd772965d48f26eb1209572e7237ca0183c5fe17e864be35eca6ca537a7  public/brand/c
 fa306955bd197c650ff1a8714579b8866f62b961c21b9998db68f629b378c416  public/brand/caelus-logo.svg
 b310e80a08bf78b479d82cbe1ceb10f4a32a32395d1981b113fbe637b1e9f45f  public/favicon.svg
 2c88788120c8b9c12fb2a0b2d93c834020c452749b2985f5b7045f309e01d999  public/generated/evidence.json
-3c82f441acbdeee23b335a0727e3f5c614afac8c22378f2aaae6d0f036963910  public/generated/sbom.cdx.json
-3470a03340480e16039cb1e2d00e389ba6fe56f4e4f5e0eb216599da9124b8bf  public/generated/sbom.cdx.json.sig
+3e91b024f7ccd88efa9394e58042dde954d568f424c49a8790c999168331c6b0  public/generated/sbom.cdx.json
+24a3a13c3a67eb2faf2533cffeeae8201ae9a1f6cd3fbbb4272b893f367a699e  public/generated/sbom.cdx.json.sig
 b7da2138b1ff44c60b829ffa3c3b2a67b14b36134faca18c052f88f886659173  public/tiles/basemap.pmtiles
 3f0ef5292fc12a47a2cba533c06a8a6d32a5051347f801d0114590326c9cc669  scripts/audit-i18n.mjs
 8cb48ba743855894579912faf1aee272f36c5e74c7b835aa5e06db2b525aa9f7  scripts/build-pmtiles-basemap.mjs

@@ -62,7 +62,7 @@ describe('NİHAİ DOĞRULAMA KAPISI (CAELUS v25 Uçtan Uca Denetim)', () => {
       const { container } = render(<App />);
 
     // 1. Ana Menü 3 Kurumsal Sekmeyi gez ve sıfır jargon doğrula
-    fireEvent.click(screen.getAllByText('Straits')[0]);
+    fireEvent.click(screen.getByTestId('primary-rail-worldmonitor'));
     await waitFor(
       () => {
         expect(screen.getByTestId('worldmonitor-tab')).toBeInTheDocument();
@@ -71,7 +71,7 @@ describe('NİHAİ DOĞRULAMA KAPISI (CAELUS v25 Uçtan Uca Denetim)', () => {
     );
     expect(findForbiddenJargon(container.textContent || '')).toEqual([]);
 
-    fireEvent.click(screen.getByText('Corporate Memory & Documents'));
+    fireEvent.click(screen.getByTestId('primary-rail-local_vault'));
     await waitFor(
       () => {
         expect(screen.getByTestId('gbrain-corporate-tab')).toBeInTheDocument();
@@ -80,7 +80,7 @@ describe('NİHAİ DOĞRULAMA KAPISI (CAELUS v25 Uçtan Uca Denetim)', () => {
     );
     expect(findForbiddenJargon(container.textContent || '')).toEqual([]);
 
-    fireEvent.click(screen.getByText('CAELUS Core'));
+    fireEvent.click(screen.getByTestId('primary-rail-assistant'));
     await waitFor(
       () => {
         expect(screen.getByTestId('voice-assistant-panel')).toBeInTheDocument();
@@ -90,7 +90,7 @@ describe('NİHAİ DOĞRULAMA KAPISI (CAELUS v25 Uçtan Uca Denetim)', () => {
     expect(findForbiddenJargon(container.textContent || '')).toEqual([]);
 
     // 2. Küresel Hat Planlama sekmesine dön, dinamik UN/LOCODE seç ve PASSAGE'a geç
-    fireEvent.click(screen.getByText('Global Route Planning'));
+    fireEvent.click(screen.getByTestId('primary-rail-globe'));
     fireEvent.click(screen.getByTestId('origin-port-trigger'));
     fireEvent.click(screen.getByText('Seferihisar / Sigacik (Teos)'));
     fireEvent.click(screen.getByTestId('dest-port-trigger'));

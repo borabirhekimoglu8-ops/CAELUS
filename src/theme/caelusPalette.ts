@@ -9,18 +9,24 @@
  *   documented in `docs/DATA_CONTRACTS.md` (§6).
  */
 export const CAELUS_PALETTE = {
+  abyssBg: '#030A0E',
+  sapphirePrimary: '#0C539B',
+  coralAlert: '#B9331C',
+  brassGold: '#B4996F',
+  champagneLight: '#E5CE9F',
+  textPrimary: '#CFCFCF',
+  textSecondary: '#ACACAC',
+  studioFloor: '#0B131B',
+  surfaceElevated: '#07131C',
+  borderSubtle: 'rgba(180, 153, 111, 0.22)',
+} as const;
+
+export const CAELUS_SAPPHIRE_GOLD_PALETTE = {
   abyssBg: '#040B14',
   sapphireTop: '#071729',
-  sapphirePrimary: '#0C539B',
-  coralAlert: '#F87171',
-  brassGold: '#C4A66F',
-  champagneLight: '#F5E7C6',
+  gold: '#C4A66F',
+  goldLight: '#F5E7C6',
   liveTurquoise: '#2DD4BF',
-  textPrimary: '#F8FAFC',
-  textSecondary: '#D6E1EE',
-  studioFloor: '#05101E',
-  surfaceElevated: '#071729',
-  borderSubtle: 'rgba(196, 166, 111, 0.24)',
 } as const;
 
 export const NEON_MONOCHROME_PALETTE = {

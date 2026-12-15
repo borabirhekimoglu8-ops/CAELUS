@@ -63,12 +63,9 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        if (externalOpenTrigger === 0) {
-          e.preventDefault();
-          setOpen((v) => !v);
-        }
+        e.preventDefault();
+        setOpen((v) => !v);
       } else if ((e.ctrlKey || e.metaKey || e.altKey) && e.shiftKey && e.key.toLowerCase() === "p") {
-        if (externalOpenTrigger > 0) return;
         const target = e.target as HTMLElement | null;
         const tag = target?.tagName?.toLowerCase();
         if (tag === "input" || tag === "textarea" || tag === "select" || target?.isContentEditable) {
@@ -82,7 +79,7 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [externalOpenTrigger, onToggleRedaction]);
+  }, [onToggleRedaction]);
 
   // Local offline fuzzy index covering quick corridors, all 50 modules + 2 charts, UN/LOCODE ports, vessels & quick actions
   const localIndexDocs = useMemo<FuzzySearchDoc[]>(() => {

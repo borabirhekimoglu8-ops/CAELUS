@@ -11,7 +11,7 @@ import { HomeHubScreen } from './components/HomeHubScreen';
 import { HolographicCaelusBackdrop } from './components/HolographicCaelusBackdrop';
 import { PassageSimulatorShell } from './components/PassageSimulatorShell';
 import { TopTelemetryBar } from './components/hud/TopTelemetryBar';
-import type { CommandQuickActionId } from './components/command/CommandPaletteOS';
+import { CommandPaletteOS, type CommandQuickActionId } from './components/command/CommandPaletteOS';
 import { PrimaryNavigationRail, type PrimaryDomainId } from './components/layout/PrimaryNavigationRail';
 import { readBrowserFeatureFlags } from './domain/flags/featureFlags';
 import {
@@ -125,9 +125,6 @@ import {
 } from './data/fleetVaultStore';
 
 // Lazy-loaded heavy modules to strictly enforce <= 250 KB gzip initial JS bundle budget
-const CommandPaletteOSLazy = lazy(() =>
-  import('./components/command/CommandPaletteOS').then((m) => ({ default: m.CommandPaletteOS }))
-);
 const FleetStudioView = lazy(() =>
   import('./views/FleetStudio/FleetStudioView').then((m) => ({ default: m.FleetStudioView }))
 );
@@ -544,26 +541,6 @@ const AppInner: React.FC = () => {
       })
     );
   }, [destinationPort]);
-
-  // Lightweight global Ctrl+K & Shift+P shortcuts (keeps CommandPaletteOS cleanly lazy-loaded)
-  useEffect(() => {
-    const onGlobalKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setCmdOsPulse((n) => n + 1);
-      } else if ((e.ctrlKey || e.metaKey || e.altKey) && e.shiftKey && e.key.toLowerCase() === 'p') {
-        const target = e.target as HTMLElement | null;
-        const tag = target?.tagName?.toLowerCase();
-        if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
-          return;
-        }
-        e.preventDefault();
-        setRedacted((v) => !v);
-      }
-    };
-    window.addEventListener('keydown', onGlobalKey);
-    return () => window.removeEventListener('keydown', onGlobalKey);
-  }, []);
 
   // Hydrate vessel from URL ?imo= on cold boot / F5 reload
   useEffect(() => {
@@ -2239,30 +2216,26 @@ const AppInner: React.FC = () => {
           </div>
         )}
 
-        {/* Keyboard-First Fuzzy Quick Jump ("Hızlı git", Ctrl+K, Shift+P, Lazy-Loaded) */}
-        {cmdOsPulse > 0 && (
-          <Suspense fallback={null}>
-            <CommandPaletteOSLazy
-              airgapStrict={daemonState.airgapStrict}
-              onAirgapChanged={(next) => carbonDaemonStore.applyAirgapState(next)}
-              onToggleRedaction={() => setRedacted((v) => !v)}
-              onSelectEntity={handleSelectVaultEntity}
-              onSelectModule={handleJumpToModule}
-              onSelectPort={(port) => {
-                if (!originPort) setOriginPort(port);
-                else if (port.unlocode !== originPort.unlocode) {
-                  setDestinationPort(port);
-                  setScreen('passage');
-                }
-              }}
-              onSelectVessel={(vessel) => setSelectedVessel(vessel)}
-              onTriggerAction={handleCommandQuickAction}
-              vessels={allFleetVessels}
-              externalOpenTrigger={cmdOsPulse}
-              initialQuery={cmdOsQuery}
-            />
-          </Suspense>
-        )}
+        {/* Keyboard-First Fuzzy Quick Jump ("Hızlı git", Ctrl+K, Shift+P) */}
+        <CommandPaletteOS
+          airgapStrict={daemonState.airgapStrict}
+          onAirgapChanged={(next) => carbonDaemonStore.applyAirgapState(next)}
+          onToggleRedaction={() => setRedacted((v) => !v)}
+          onSelectEntity={handleSelectVaultEntity}
+          onSelectModule={handleJumpToModule}
+          onSelectPort={(port) => {
+            if (!originPort) setOriginPort(port);
+            else if (port.unlocode !== originPort.unlocode) {
+              setDestinationPort(port);
+              setScreen('passage');
+            }
+          }}
+          onSelectVessel={(vessel) => setSelectedVessel(vessel)}
+          onTriggerAction={handleCommandQuickAction}
+          vessels={allFleetVessels}
+          externalOpenTrigger={cmdOsPulse}
+          initialQuery={cmdOsQuery}
+        />
 
         {guidedDemoActive && (
           <Suspense fallback={null}>

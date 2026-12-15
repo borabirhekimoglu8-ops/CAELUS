@@ -18,6 +18,7 @@ import {
   applyAccessibilityPrefsToDom,
   readAccessibilityPrefs,
 } from '../src/theme/accessibilityPrefs';
+import { CAELUS_SAPPHIRE_GOLD_PALETTE } from '../src/theme/caelusPalette';
 
 const DEVELOPER_WORD_BAN = [
   /\bLocal Mode\b/i,
@@ -97,6 +98,9 @@ describe('Task 11 PR 1 (`new_menu`) — Sacred Logo, Filo/Sefer/Şirket Menu, Ro
     expect(document.documentElement.dataset.colorblind).toBe('true');
     expect(document.documentElement.dataset.largeText).toBe('true');
     expect(readAccessibilityPrefs()).toEqual({ colorBlindSafe: true, largeText: true });
+    expect(CAELUS_SAPPHIRE_GOLD_PALETTE.sapphireTop).toBe('#071729');
+    expect(CAELUS_SAPPHIRE_GOLD_PALETTE.abyssBg).toBe('#040B14');
+    expect(CAELUS_SAPPHIRE_GOLD_PALETTE.gold).toBe('#C4A66F');
   });
 
   it('verifies complete zero-deletion function parity map (every legacy item <= 2 clicks + Quick jump)', () => {
