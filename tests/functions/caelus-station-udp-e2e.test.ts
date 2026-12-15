@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -113,13 +113,12 @@ describe('Task 08 E2E — Recorded NMEA over UDP -> caelus-station Rust binary -
   it('replays NMEA sentences over UDP into caelus-station, verifies Rust Ed25519 gzip ingest, and surfaces ships as caelus-network', async () => {
     let binPath = findStationBinary();
     if (!binPath) {
-      const build = spawnSync('cargo', ['build', '-p', 'caelus_station', '--bin', 'caelus-station'], {
-        cwd: process.cwd(),
-        env: { ...process.env },
-        encoding: 'utf-8',
-        timeout: 120_000,
-      });
-      expect(build.status).toBe(0);
+      const build = await runBinAsync(
+        'cargo',
+        ['build', '-p', 'caelus_station', '--bin', 'caelus-station'],
+        180_000
+      );
+      expect(build.status, `cargo build stderr=${build.stderr}`).toBe(0);
       binPath = findStationBinary();
     }
     expect(binPath).toBeTruthy();
