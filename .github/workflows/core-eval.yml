@@ -1,26 +1,50 @@
 name: CAELUS Core answer check
 
-# Runs the 20-question check (scripts/core-eval.mjs) against the live app. Manual only, so it
-# spends Workers AI quota only when someone asks for it.
+# Asks the live app the questions in scripts/core-eval.mjs and fails when an answer breaks a rule
+# (wrong tool, invented data, a tool call shown to the user, repeated calls, slower than 25 s).
+# Runs every morning and after each deploy to main, so a drop in quality shows up the same day.
+# About 24 questions a run, well inside the Workers AI free daily allowance.
 on:
+  schedule:
+    - cron: '0 5 * * *' # 08:00 Türkiye
+  push:
+    branches: [main]
+    paths:
+      - 'functions/api/v1/core/**'
+      - 'src/voice/**'
+      - 'scripts/core-eval.mjs'
   workflow_dispatch:
     inputs:
       url:
         description: 'Deployment to test'
         required: false
         default: 'https://app.caelusmaritime.dev'
+      model:
+        description: 'Optional candidate model (must be in CORE_CHAT_MODEL_CANDIDATES), e.g. @cf/openai/gpt-oss-120b'
+        required: false
+        default: ''
 
 permissions:
   contents: read
 
+concurrency:
+  group: core-eval
+  cancel-in-progress: true
+
 jobs:
   core-eval:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Ask CAELUS Core 20 questions
-        run: node scripts/core-eval.mjs --url "${{ inputs.url }}"
+      - name: Wait for the deploy of this push
+        if: github.event_name == 'push'
+        run: sleep 240
+      - name: Ask CAELUS Core the check questions
+        env:
+          CAELUS_URL: ${{ inputs.url || 'https://app.caelusmaritime.dev' }}
+          CAELUS_CORE_MODEL: ${{ inputs.model }}
+        run: node scripts/core-eval.mjs

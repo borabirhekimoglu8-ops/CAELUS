@@ -335,7 +335,8 @@ export const CHAT_TOOLS: ChatToolDefinition[] = [
   },
 ];
 
-const TOOL_NAMES = new Set(CHAT_TOOLS.map((t) => t.name));
+export const CHAT_TOOL_NAMES = CHAT_TOOLS.map((t) => t.name);
+const TOOL_NAMES = new Set(CHAT_TOOL_NAMES);
 
 export function isKnownTool(name: string): boolean {
   return TOOL_NAMES.has(name);

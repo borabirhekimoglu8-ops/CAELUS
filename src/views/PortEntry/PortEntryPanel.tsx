@@ -10,6 +10,8 @@ import { CertificateTracker } from './CertificateTracker';
 import { PortAgentList, type PortAgentRow } from './PortAgentList';
 import { PortEntrySituationCard } from './PortEntrySituationCard';
 import { PortEtaCard } from './PortEtaCard';
+import { PortGlobalIntelSection } from './PortGlobalIntelSection';
+import { PortEvidencePanel } from './PortEvidencePanel';
 import type { TwinSeaContext } from '../../data/voyageClient';
 
 /**
@@ -504,6 +506,15 @@ export function PortEntryPanel(props: {
 
           <PortEtaCard imo={String(data.imo)} port={data.port} lang={lang} onSeaContext={handleSeaContext} />
 
+          <PortGlobalIntelSection
+            unlocode={data.port.unlocode}
+            portName={data.port.name}
+            countryIso2={data.port.countryIso2}
+            lat={data.port.lat}
+            lon={data.port.lon}
+            lang={lang}
+          />
+
           <section data-testid="port-entry-agents" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <h4 style={{ margin: 0, fontSize: 12, fontWeight: 650, color: '#B6C6D2' }}>{c.agents}</h4>
             {data.port.countryIso2 === 'TR' && (
@@ -513,6 +524,17 @@ export function PortEntryPanel(props: {
             {agents && agents.length === 0 && <span style={{ fontSize: 12, color: '#8CA2B3' }}>{c.agentsNone}</span>}
             {agents && agents.length > 0 && <PortAgentList agents={agents} lang={lang} />}
           </section>
+
+          <PortEvidencePanel
+            unlocode={data.port.unlocode}
+            portName={data.port.name}
+            lat={data.port.lat}
+            lon={data.port.lon}
+            shipType={v.category.value}
+            grossTonnage={v.grossTonnage.value}
+            flagIso2={v.flagIso2.value}
+            lang={lang}
+          />
         </>
       )}
     </div>

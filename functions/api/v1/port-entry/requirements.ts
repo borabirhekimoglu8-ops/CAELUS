@@ -22,6 +22,7 @@ import {
   type VesselFacts,
 } from '../../../../src/domain/portEntry/requirementsEngine';
 import { COUNTRY_AUTHORITIES } from '../regulations/country';
+import { lookupPscByIso2 } from '../../../../src/domain/regulations/pscRegimes';
 import {
   queryDigitrafficByMmsi,
   queryWikidataImo,
@@ -66,6 +67,10 @@ async function lookupPort(context: PagesContext, unlocode: string): Promise<Port
 }
 
 function pscRegime(iso2: string): { name: string; url: string } | null {
+  const pscRecord = lookupPscByIso2(iso2);
+  if (pscRecord) {
+    return { name: pscRecord.regimeLabel, url: pscRecord.sourceUrl };
+  }
   const meta = COUNTRY_AUTHORITIES[iso2];
   const label = meta?.pscMou ?? null;
   if (!label) return null;
