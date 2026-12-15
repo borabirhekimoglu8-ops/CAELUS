@@ -45,6 +45,10 @@ import * as vessels from '../../functions/api/vessels';
 
 interface WorkerEnv extends Required<PagesEnv> {}
 
+interface WorkerExecutionContext {
+  waitUntil(promise: Promise<unknown>): void;
+}
+
 async function finishMethodResponse(method: string, response: Response): Promise<Response> {
   if (method === 'HEAD') {
     return new Response(null, {
@@ -58,7 +62,8 @@ async function finishMethodResponse(method: string, response: Response): Promise
 async function routeApiRequest(
   request: Request,
   env: WorkerEnv,
-  pathname: string
+  pathname: string,
+  executionCtx?: WorkerExecutionContext
 ): Promise<Response> {
   const method = request.method.toUpperCase();
   if (method === 'OPTIONS') {
@@ -72,7 +77,12 @@ async function routeApiRequest(
     });
   }
 
-  const ctx: PagesContext = { request, env, params: {} };
+  const ctx: PagesContext = {
+    request,
+    env,
+    params: {},
+    waitUntil: executionCtx ? (promise) => executionCtx.waitUntil(promise) : undefined,
+  };
 
   // Company ecosystem: accounts, company profile, roles, manually entered fleet and photos.
   const companyResponse = await handleCompanyApi(request, env, pathname);
@@ -502,13 +512,17 @@ async function routeApiRequest(
 }
 
 export default {
-  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+  async fetch(
+    request: Request,
+    env: WorkerEnv,
+    executionCtx?: WorkerExecutionContext
+  ): Promise<Response> {
     const url = new URL(request.url);
     const pathname = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
 
     if (pathname === '/api' || pathname.startsWith('/api/')) {
       try {
-        return await routeApiRequest(request, env, pathname);
+        return await routeApiRequest(request, env, pathname, executionCtx);
       } catch (err) {
         console.error(
           JSON.stringify({

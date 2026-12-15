@@ -80,6 +80,7 @@ export interface GazetteSourceStatus {
   ok: boolean;
   count: number;
   ms: number;
+  pending?: boolean;
   error?: string;
 }
 
@@ -92,13 +93,30 @@ export interface GazetteFx {
 
 export interface GazettePayload {
   ok: boolean;
+  data_status: 'CANLI' | 'VERİ YOK';
   fetched_at: string;
+  generated_at: string;
+  stale: boolean;
+  age_seconds: number;
+  sources_pending: string[];
+  last_live_cache: string | null;
   sha256: string;
   edition: { date_iso: string; date_tr: string; weekday_tr: string; issue_no: number };
   sources: GazetteSourceStatus[];
   items: GazetteItem[];
   counts: Record<GazetteSection, number>;
   fx: GazetteFx | null;
+}
+
+export interface GazetteBuildOptions {
+  /** Per-source HTTP timeout ceiling (ms). Defaults to 4500 ms. */
+  perSourceTimeoutMs?: number;
+  /** Overall cold first-content deadline (ms); slower sources are reported in `sources_pending`. Defaults to 2200 ms. */
+  deadlineMs?: number;
+  /** Custom fetch implementation for unit tests. */
+  fetchImpl?: typeof fetch;
+  /** Custom clock timestamp in ms for deterministic tests. */
+  nowMs?: number;
 }
 
 interface RawEntry {
@@ -212,11 +230,24 @@ export function parseFeedXml(xml: string, maxItems = 30): RawEntry[] {
   return out;
 }
 
-async function fetchText(url: string, timeoutMs: number): Promise<string> {
+async function fetchText(
+  url: string,
+  timeoutMs: number,
+  fetchImpl: typeof fetch = fetch,
+  externalSignal?: AbortSignal
+): Promise<string> {
   const ctl = new AbortController();
+  const onExternalAbort = () => ctl.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      ctl.abort();
+    } else {
+      externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+    }
+  }
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
-    const res = await fetch(url, {
+    const res = await fetchImpl(url, {
       signal: ctl.signal,
       headers: {
         'User-Agent': CAELUS_EDGE_UA,
@@ -228,6 +259,9 @@ async function fetchText(url: string, timeoutMs: number): Promise<string> {
     return await res.text();
   } finally {
     clearTimeout(timer);
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
   }
 }
 
@@ -239,10 +273,29 @@ interface FedRegDoc {
   type?: string;
 }
 
-async function fetchFeed(def: FeedDef): Promise<{ entries: RawEntry[]; status: GazetteSourceStatus }> {
+interface FeedFetchOutcome {
+  entries: RawEntry[];
+  status: GazetteSourceStatus;
+  pending: boolean;
+}
+
+async function fetchFeed(
+  def: FeedDef,
+  perSourceTimeoutMs: number,
+  deadlineMs: number,
+  fetchImpl: typeof fetch
+): Promise<FeedFetchOutcome> {
   const t0 = Date.now();
+  const effectiveTimeout = Math.max(100, Math.min(perSourceTimeoutMs, deadlineMs));
+  const deadlineCtl = new AbortController();
+  let timedOutByDeadline = false;
+  const deadlineTimer = setTimeout(() => {
+    timedOutByDeadline = true;
+    deadlineCtl.abort();
+  }, effectiveTimeout);
+
   try {
-    const text = await fetchText(def.url, 6500);
+    const text = await fetchText(def.url, effectiveTimeout, fetchImpl, deadlineCtl.signal);
     let entries: RawEntry[];
     if (def.type === 'federalregister') {
       const j = JSON.parse(text) as { results?: FedRegDoc[] };
@@ -261,11 +314,16 @@ async function fetchFeed(def: FeedDef): Promise<{ entries: RawEntry[]; status: G
     }
     return {
       entries,
+      pending: false,
       status: { id: def.id, name: def.name, kind: def.kind, ok: entries.length > 0, count: entries.length, ms: Date.now() - t0 },
     };
   } catch (e) {
+    const isAbort =
+      timedOutByDeadline ||
+      (e instanceof Error && (e.name === 'AbortError' || /abort|timeout/i.test(e.message)));
     return {
       entries: [],
+      pending: isAbort,
       status: {
         id: def.id,
         name: def.name,
@@ -273,9 +331,12 @@ async function fetchFeed(def: FeedDef): Promise<{ entries: RawEntry[]; status: G
         ok: false,
         count: 0,
         ms: Date.now() - t0,
-        error: e instanceof Error ? e.message.slice(0, 80) : 'hata',
+        ...(isAbort ? { pending: true } : {}),
+        error: isAbort ? 'deadline_exceeded' : e instanceof Error ? e.message.slice(0, 80) : 'hata',
       },
     };
+  } finally {
+    clearTimeout(deadlineTimer);
   }
 }
 
@@ -399,13 +460,24 @@ interface FxSeries {
   rates?: Record<string, Record<string, number>>;
 }
 
-async function fetchFx(now: number): Promise<GazetteFx | null> {
+async function fetchFx(
+  now: number,
+  timeoutMs: number,
+  fetchImpl: typeof fetch
+): Promise<{ fx: GazetteFx | null; pending: boolean }> {
+  const effectiveTimeout = Math.max(100, timeoutMs);
+  const ctl = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    ctl.abort();
+  }, effectiveTimeout);
   try {
     const start = new Date(now - 9 * 86_400_000).toISOString().slice(0, 10);
     const url = `https://api.frankfurter.app/${start}..?from=EUR&to=USD,TRY,GBP`;
-    const j = JSON.parse(await fetchText(url, 6000)) as FxSeries;
+    const j = JSON.parse(await fetchText(url, effectiveTimeout, fetchImpl, ctl.signal)) as FxSeries;
     const days = Object.keys(j.rates ?? {}).sort();
-    if (days.length === 0 || !j.rates) return null;
+    if (days.length === 0 || !j.rates) return { fx: null, pending: false };
     const last = days[days.length - 1];
     const prev = days.length > 1 ? days[days.length - 2] : null;
     const pairs = ['USD', 'TRY', 'GBP'].map((code) => {
@@ -418,15 +490,32 @@ async function fetchFx(now: number): Promise<GazetteFx | null> {
         change_pct: typeof rate === 'number' && typeof p === 'number' && p > 0 ? Number((((rate - p) / p) * 100).toFixed(2)) : null,
       };
     });
-    return { base: 'EUR', date: last, pairs: pairs.filter((x) => x.rate > 0), source_url: 'https://api.frankfurter.app (AMB referans kurları)' };
-  } catch {
-    return null;
+    return {
+      fx: { base: 'EUR', date: last, pairs: pairs.filter((x) => x.rate > 0), source_url: 'https://api.frankfurter.app (AMB referans kurları)' },
+      pending: false,
+    };
+  } catch (e) {
+    const isAbort =
+      timedOut || (e instanceof Error && (e.name === 'AbortError' || /abort|timeout/i.test(e.message)));
+    return { fx: null, pending: isAbort };
+  } finally {
+    clearTimeout(timer);
   }
 }
 
-export async function buildGazettePayload(): Promise<GazettePayload> {
-  const now = Date.now();
-  const [fetched, fx] = await Promise.all([Promise.all(GAZETTE_FEEDS.map((d) => fetchFeed(d))), fetchFx(now)]);
+export async function buildGazettePayload(options: GazetteBuildOptions = {}): Promise<GazettePayload> {
+  const now = options.nowMs ?? Date.now();
+  const perSourceTimeoutMs = options.perSourceTimeoutMs ?? 4500;
+  const deadlineMs = options.deadlineMs ?? 2200;
+  const fetchImpl = options.fetchImpl ?? fetch;
+
+  const [fetched, fxResult] = await Promise.all([
+    Promise.all(GAZETTE_FEEDS.map((d) => fetchFeed(d, perSourceTimeoutMs, deadlineMs, fetchImpl))),
+    fetchFx(now, Math.min(perSourceTimeoutMs, deadlineMs), fetchImpl),
+  ]);
+  const fx = fxResult.fx;
+  const sourcesPending = fetched.filter((f) => f.pending).map((f) => f.status.id);
+  if (fxResult.pending) sourcesPending.push('fx');
 
   const pool: GazetteItem[] = [];
   for (let i = 0; i < GAZETTE_FEEDS.length; i++) {
@@ -483,7 +572,11 @@ export async function buildGazettePayload(): Promise<GazettePayload> {
       perSection[it.section] = (perSection[it.section] ?? 0) + 1;
       return perSection[it.section] <= 36;
     });
-  for (const it of items) it.id = (await sha256Hex(`${it.url}|${it.title}`)).slice(0, 16);
+  await Promise.all(
+    items.map(async (it) => {
+      it.id = (await sha256Hex(`${it.url}|${it.title}`)).slice(0, 16);
+    })
+  );
 
   const counts: Record<GazetteSection, number> = { mevzuat: 0, piyasa: 0, bogaz: 0, sosyal: 0, sektor: 0 };
   for (const it of items) counts[it.section] += 1;
@@ -492,7 +585,13 @@ export async function buildGazettePayload(): Promise<GazettePayload> {
   const sha = await sha256Hex(`GAZETTE|${fetchedAt}|${items.map((i) => i.id).join('')}`);
   return {
     ok: items.length > 0,
+    data_status: items.length > 0 ? 'CANLI' : 'VERİ YOK',
     fetched_at: fetchedAt,
+    generated_at: fetchedAt,
+    stale: false,
+    age_seconds: 0,
+    sources_pending: sourcesPending,
+    last_live_cache: null,
     sha256: sha,
     edition: buildEdition(now),
     sources: fetched.map((f) => f.status),
