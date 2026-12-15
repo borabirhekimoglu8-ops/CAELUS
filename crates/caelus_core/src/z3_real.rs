@@ -284,6 +284,7 @@ mod tests {
             mutation_allowed: true,
             unsat_core_ids: Vec::new(),
             witnesses: Vec::new(),
+            witness_model: std::collections::BTreeMap::new(),
             elapsed_micros: 0,
             smt2_proof_script: String::new(),
             proof_sha256: String::new(),
