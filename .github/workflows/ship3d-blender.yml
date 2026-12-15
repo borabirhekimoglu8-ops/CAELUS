@@ -90,7 +90,7 @@ jobs:
         env:
           BLENDER_BIN: ${{ runner.temp }}/blender-4.2.8/blender
           SHIP3D_CORPUS_OUT_DIR: ${{ runner.temp }}/ship3d-corpus-out
-        run: npx tsx services/ship3d-blender/verify_e2e_corpus.mjs
+        run: npx tsx services/ship3d-blender/verify_e2e_corpus.ts
 
       - name: Upload 3-IMO Blender GLB Corpus Artifact
         if: github.event_name == 'pull_request' || inputs.verify_corpus == true
