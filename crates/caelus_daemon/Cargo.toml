@@ -8,6 +8,9 @@ description = "CAELUS OS Local Source-of-Truth & Deterministic Kernel Daemon (12
 [features]
 default = []
 debug-tools = ["dep:tracing-subscriber"]
+# Real engines (opt-in): Z3 re-decides every proposal verdict; RyuGraph backend for the ontology.
+real-z3 = ["caelus_core/real-z3", "caelus_hybrid_db/real-z3"]
+real-graph = ["caelus_hybrid_db/real-graph"]
 
 [dependencies]
 caelus_core = { path = "../caelus_core" }
@@ -27,8 +30,8 @@ tower-http = { version = "0.6", features = ["cors"] }
 serde.workspace = true
 serde_json.workspace = true
 rusqlite.workspace = true
-wasmtime = { version = "27.0", features = ["component-model", "async"] }
-notify = "7.0"
+wasmtime = { version = "48.0.11", features = ["component-model", "async"] }
+notify = "9.0"
 sha2.workspace = true
 blake3.workspace = true
 h3o.workspace = true

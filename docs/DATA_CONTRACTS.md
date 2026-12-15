@@ -92,7 +92,25 @@ Sıfır statik/uydurma veri ilkesi gereği bu iki satır için yeni bir canlı s
 
 ---
 
-## 8. Boğaz Trafik Zaman Serisi ve Geçmiş Ucu (`GET /api/v1/traffic/strait-history`) — C2
+## 8. Canlı Gazete Uç Noktası (`GET /api/v1/market/gazette`) — Cache API SWR Sözleşmesi (CARBON C1)
+
+- **Yönlendirme:** `deploy/cloudflare/worker-app.ts` Cloudflare Worker `ExecutionContext.waitUntil` bağlantısını `PagesContext.waitUntil` üzerinden `functions/api/v1/market/gazette.ts` işleyicisine aktarır.
+- **Önbellek ve Tek-Uçuş Politikası:**
+  - **Taze (`age_seconds <= 300`, ≤ 5 dk):** Cloudflare Cache API (`caches.default`) veya izole önbellekten anında döner (`stale: false`, `X-Caelus-Gazette-Cache: HIT`).
+  - **Bayat (`300 < age_seconds <= 3600`, ≤ 60 dk):** Bayat gerçek kopya anında döner (`stale: true`, `last_live_cache: <generated_at>`, `X-Caelus-Gazette-Cache: STALE`); arka planda `ctx.waitUntil` ile tek-uçuş yenileme başlatılır.
+  - **Soğuk (önbellek yok veya > 60 dk):** Eşzamanlı N istek tek bir paralel çekime birleştirilir (tek-uçuş); her kaynak bağımsız zaman tavanıyla (`deadlineMs = 2200 ms`, hedef `< 3 sn`) yarışır. Süreyi aşan kaynaklar yanıtı bekletmez, `sources_pending` dizisinde bildirilir ve tam sürüm `ctx.waitUntil` ile arkada önbelleğe alınır.
+  - **Veri Yok Kuralı:** Tüm kaynaklar başarısızsa ve önbellek yoksa uydurma haber üretilmez (`ok: false`, `data_status: 'VERİ YOK'`, `items: []`, `last_live_cache: null`).
+- **Eklenen Geriye Dönük Uyumlu Alanlar:**
+  - `generated_at: string` (ISO-8601 UTC üretim zamanı)
+  - `stale: boolean` (`true` = önbellekten bayat yanıt)
+  - `age_seconds: number` (`generated_at` üzerinden geçen tam saniye)
+  - `sources_pending: string[]` (soğuk zaman tavanında yetişmeyen kaynak kimlikleri; tamamlandığında `[]`)
+  - `data_status: 'CANLI' | 'VERİ YOK'`
+  - `last_live_cache: string | null` (bayat/çevrimdışı yanıtta son gerçek canlı üretim zaman damgası)
+
+---
+
+## 9. Boğaz Trafik Zaman Serisi ve Geçmiş Ucu (`GET /api/v1/traffic/strait-history`) — C2
 
 - **Depolama & Cron:** Cloudflare Workers cron tetikleyicisi (`"*/5 * * * *"`, `wrangler.jsonc` & `deploy/cloudflare/wrangler.app.jsonc`) her 5 dakikada `deploy/cloudflare/worker-app.ts` içindeki `scheduled()` işleyicisini çalıştırır ve `functions/api/v1/_straits_watch_edge.ts` çıktısındaki canlı kapsamlı (`ais_ok && coverage === 'strait'`) her boğaz için D1 `strait_trend_samples` tablosuna (`db/d1/0003_strait_trend_history.sql`) bir satır yazar. 7 günden (168 saatten) eski satırlar aynı cron çalışmasında budanır.
 - **Yetki & Hız Sınırı (PR #75 Yaklaşımı):** Çapraz kökenli tarayıcı istekleri (`Origin !== ownOrigin` veya `Sec-Fetch-Site` aynı-köken/none dışı) `403 CROSS_ORIGIN_REJECTED` ile reddedilir; Cloudflare `RL_TRAFFIC_HISTORY` bağlamasıyla IP başına dakikada 30 istek sınırı (`429 RATE_LIMITED`, `Retry-After: 60`) uygulanır.

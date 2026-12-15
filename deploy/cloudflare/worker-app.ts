@@ -1,5 +1,6 @@
 import { jsonResponse, type PagesContext, type PagesEnv } from '../../functions/api/_shared';
 import { guardAiRequest } from '../../functions/api/_ai_guard';
+import { guardPaidEndpoint } from '../../functions/api/_paid_guard';
 import * as geoByName from '../../functions/api/geo/[name]';
 import * as glbPipeline from '../../functions/api/glb-pipeline';
 import * as health from '../../functions/api/health';
@@ -47,6 +48,10 @@ import * as vessels from '../../functions/api/vessels';
 
 interface WorkerEnv extends Required<PagesEnv> {}
 
+interface WorkerExecutionContext {
+  waitUntil(promise: Promise<unknown>): void;
+}
+
 async function finishMethodResponse(method: string, response: Response): Promise<Response> {
   if (method === 'HEAD') {
     return new Response(null, {
@@ -60,7 +65,8 @@ async function finishMethodResponse(method: string, response: Response): Promise
 async function routeApiRequest(
   request: Request,
   env: WorkerEnv,
-  pathname: string
+  pathname: string,
+  executionCtx?: WorkerExecutionContext
 ): Promise<Response> {
   const method = request.method.toUpperCase();
   if (method === 'OPTIONS') {
@@ -74,7 +80,12 @@ async function routeApiRequest(
     });
   }
 
-  const ctx: PagesContext = { request, env, params: {} };
+  const ctx: PagesContext = {
+    request,
+    env,
+    params: {},
+    waitUntil: executionCtx ? (promise) => executionCtx.waitUntil(promise) : undefined,
+  };
 
   // Company ecosystem: accounts, company profile, roles, manually entered fleet and photos.
   const companyResponse = await handleCompanyApi(request, env, pathname);
@@ -452,7 +463,11 @@ async function routeApiRequest(
   }
 
   if (pathname === '/api/v1/fleet/image-to-3d') {
-    if (method === 'POST') return v1FleetImageTo3d.onRequestPost(ctx);
+    if (method === 'POST') {
+      const blocked = await guardPaidEndpoint(ctx, 'image3d');
+      if (blocked) return blocked;
+      return v1FleetImageTo3d.onRequestPost(ctx);
+    }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
 
@@ -469,18 +484,29 @@ async function routeApiRequest(
   }
 
   if (pathname === '/api/v1/fleet/ship3d') {
-    if (method === 'POST') return v1Ship3d.onRequestPost(ctx);
+    if (method === 'POST') {
+      // Starting a job uses the GPU service; polling an existing job (GET) stays open.
+      const blocked = await guardPaidEndpoint(ctx, 'ship3d');
+      if (blocked) return blocked;
+      return v1Ship3d.onRequestPost(ctx);
+    }
     if (method === 'GET') return v1Ship3d.onRequestGet(ctx);
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
 
   if (pathname === '/api/v1/fleet/photo-view') {
-    if (method === 'POST') return v1PhotoView.onRequestPost(ctx);
+    if (method === 'POST') {
+      const blocked = await guardPaidEndpoint(ctx, 'vision');
+      if (blocked) return blocked;
+      return v1PhotoView.onRequestPost(ctx);
+    }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
 
   if (pathname === '/api/v1/fleet/vessel-photo-agent') {
     if (method === 'GET' || method === 'HEAD' || method === 'POST') {
+      const blocked = await guardPaidEndpoint(ctx, 'fleet');
+      if (blocked) return finishMethodResponse(method, blocked);
       return finishMethodResponse(method, await v1VesselPhotoAgent.onRequest(ctx));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
@@ -498,6 +524,8 @@ async function routeApiRequest(
   const imoHarvestMatch = /^\/api\/v1\/fleet\/imo\/(\d{7})\/harvest-and-forge$/.exec(pathname);
   if (imoHarvestMatch) {
     if (method === 'POST') {
+      const blocked = await guardPaidEndpoint(ctx, 'fleet');
+      if (blocked) return blocked;
       const harvestCtx: PagesContext<{ imo: string }> = {
         request,
         env,
@@ -511,13 +539,17 @@ async function routeApiRequest(
 }
 
 export default {
-  async fetch(request: Request, env: WorkerEnv): Promise<Response> {
+  async fetch(
+    request: Request,
+    env: WorkerEnv,
+    executionCtx?: WorkerExecutionContext
+  ): Promise<Response> {
     const url = new URL(request.url);
     const pathname = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
 
     if (pathname === '/api' || pathname.startsWith('/api/')) {
       try {
-        return await routeApiRequest(request, env, pathname);
+        return await routeApiRequest(request, env, pathname, executionCtx);
       } catch (err) {
         console.error(
           JSON.stringify({
