@@ -13,6 +13,7 @@
  *  - `GET  /api/v1/fleet/ship3d/:imo?format=glb`   (or `/api/v1/fleet/ship3d/:imo/model.glb`) stream best GLB binary from KV
  */
 import { jsonResponse, type D1DatabaseLike, type KvNamespaceLike, type PagesContext, type PagesEnv } from '../../_shared';
+import { guardPaidEndpoint } from '../../_paid_guard';
 import {
   HttpError,
   assertSameOrigin,
@@ -79,6 +80,8 @@ export function ship3dServiceUrl(env: PagesContext['env']): string | null {
 }
 
 export async function onRequestPost(context: PagesContext): Promise<Response> {
+  const blocked = await guardPaidEndpoint(context, 'ship3d');
+  if (blocked) return blocked;
   const base = ship3dServiceUrl(context.env);
   if (!base) return jsonResponse({ ok: false, error: 'SHIP3D_NOT_CONFIGURED' }, 503);
   let body: Record<string, unknown>;

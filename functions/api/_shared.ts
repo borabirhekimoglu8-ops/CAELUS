@@ -25,6 +25,11 @@ export interface KvNamespaceLike {
   delete(key: string): Promise<void>;
 }
 
+/** Cloudflare Workers Rate Limiting binding (`ratelimits` in wrangler.jsonc). */
+export interface RateLimiterLike {
+  limit(options: { key: string }): Promise<{ success: boolean }>;
+}
+
 export interface PagesEnv {
   ASSETS?: PagesAssetsFetcher;
   DB?: D1DatabaseLike;
@@ -45,12 +50,18 @@ export interface PagesEnv {
   COMPANIES_HOUSE_API_KEY?: string;
   OPENVERSE_CLIENT_ID?: string;
   OPENVERSE_CLIENT_SECRET?: string;
+  /** Per-IP limits for the endpoints that spend paid quota (see functions/api/_paid_guard.ts). */
+  RL_FLEET?: RateLimiterLike;
+  RL_VISION?: RateLimiterLike;
+  RL_IMAGE3D?: RateLimiterLike;
+  RL_SHIP3D?: RateLimiterLike;
 }
 
 export interface PagesContext<P extends Record<string, string> = Record<string, string>> {
   request: Request;
   env: PagesEnv;
   params: P;
+  waitUntil?: (promise: Promise<unknown>) => void;
 }
 
 export function jsonResponse(
