@@ -1,46 +1,151 @@
-# CAELUS OS — Küresel Deterministik Denizcilik Komuta ve Fizibilite Platformu
+<p align="center">
+  <img src="public/brand/caelus-logo.svg" alt="CAELUS emblem" width="128" height="128">
+</p>
 
-**CAELUS OS**, standart kurumsal dizüstü bilgisayarlarda (Lenovo ThinkPad X1 Yoga / Intel Iris Xe) **%100 çevrimdışı (sıfır bulut, sıfır harici yapay zekâ API)** çalışacak şekilde tasarlanmış deterministik denizcilik rota, emniyet, finansal fizibilite, komuta ve ticari gelir yönetimi sistemidir.
+# CAELUS
 
-## Temel Mimari İlkeler
-- **Sıfır Halüsinasyon & Sıfır Bulut:** Tüm rota hesaplamaları, UKC/çökme emniyet ispatları, Monte Carlo kuyruk riski, bileşik kriz simülasyonları, oyun teorisi fiyat dengesi, Ed25519 seyir defteri imzalaması ve 4 dilli sesli asistan cihaz içinde yürür.
-- **Tekil 3B Grafik Bütçesi (`WebGLRenderer === 1`):** Intel Iris Xe üzerinde 60+ FPS ve <%5 bellek sapması ile kararlı çalışma (`npm run audit:perf`).
-- **4 Dil Desteği (`TR / EN / EL / FR`):** Tek tıkla tüm arayüz, sesli asistan ve PDF/HTML yönetici raporları çevrilir.
-- **Yüksek Okunabilirlik (AAA >= 7:1):** Sıfır neon/cyberpunk efekt; tüm sayısal tablolarda `tabular-nums` hizalaması ve Köprüüstü ECDIS Gündüz / Alacakaranlık / Gece paletleri.
+**Maritime fleet platform for small and mid-sized ship owners (1–20 ships), worldwide.**
+
+CAELUS puts a ship owner's fleet, live vessel positions, port-entry paperwork, port agents and 3D digital twins of their own ships in one web app. Every number on screen comes from a live public source or from data the user entered, and each value carries its source and timestamp. When a source has no answer, the app says so instead of guessing.
+
+- **Live app:** https://app.caelusmaritime.dev
+- **Website:** https://caelusmaritime.dev
+- **Contact:** contact@caelusmaritime.dev
+
+> **Status:** early stage and pre-revenue. CAELUS is an independent project; it is not a registered company yet and has no paying customers.
 
 ---
 
-## ThinkPad Hızlı Kurulum ve Başlatma
+## What works today
 
-### Windows (PowerShell)
+Each item below is implemented in this repository; the main code path is given so it can be checked.
+
+| Feature | What it does | Where |
+| --- | --- | --- |
+| **Live AIS (multi-provider)** | Vessel positions merged by MMSI from Open Waters (global, keyless free tier), Fintraffic Digitraffic (Baltic) and Kystverket (Norway). Reports older than 15 min are marked stale, older than 6 h are dropped. The legacy aisstream.io feed is switched off automatically on 31 Dec 2026, when that service closes. | `functions/api/v1/ais/_providers/`, [`docs/ais-sources.md`](docs/ais-sources.md) |
+| **Port-entry requirements** | For a ship (IMO) and a port (UN/LOCODE): ship particulars from public records, the national maritime authority, the regional PSC regime, and the certificates, notifications and crew qualifications that apply, each with its legal basis. Unknown inputs return `unknown`, never a guess. | `functions/api/v1/port-entry/`, `src/domain/portEntry/` |
+| **Port agents with an evidence chain** | Finds agents, tugs, pilots and terminals at a port from open sources (OpenStreetMap, official business registers, AIS service-vessel activity, ITU coast stations, FONASBA associations). An entity is shown as verified only with two independent kinds of evidence, at least one of them activity or a document, seen within 180 days. | `functions/api/v1/agencies.ts`, `functions/api/v1/entities/`, [`docs/entity-evidence-chain.md`](docs/entity-evidence-chain.md) |
+| **Company and fleet profiles** | Company accounts with roles, manually entered ships and ship photos, stored on Cloudflare D1 and KV. | `functions/api/v1/company/`, `db/d1/` |
+| **3D digital twins from photos** | A photo agent finds identity-checked photos of a ship by IMO/MMSI. A model is built from the photo: in the browser first, then by a headless Blender job on GitHub Actions, with an optional higher-quality generative stage. | `functions/api/v1/fleet/`, `.github/workflows/ship3d-*.yml`, `src/views/FleetStudio/` |
+| **CAELUS Çekirdek (in-app AI)** | Chat assistant that answers with tool calls against the live endpoints above and cites its sources. Runs on Cloudflare Workers AI (open-weight models), rate-limited. | `functions/api/v1/core/` |
+| **Voyage ETA and sea state** | Position from the last AIS report, distance along a sea-lane network, ETA from speed, and live sea state. | `functions/api/v1/voyage/eta.ts`, `functions/api/v1/sea-state.ts` |
+| **Global traffic layer** | Chokepoint and port-activity estimates (IMF PortWatch), navigational warnings (NGA MSI / NAVAREA), PSC regimes. | `functions/api/v1/traffic/`, `functions/api/v1/ports/`, `functions/api/v1/navwarnings.ts` |
+| **Z3 safety checks** | Safety invariants are checked with the real Z3 solver in Rust tests (`crates/caelus_core/tests/z3_evidence.rs`) and in the browser (`z3-solver` WASM). The API serves the recorded evidence and fails closed if it is missing or does not match. | `functions/api/v1/invariants.ts`, `crates/caelus_core/` |
+| **Map** | MapLibre GL v5 with a self-hosted PMTiles basemap, globe/mercator views and live AIS targets. | `src/map/`, `public/tiles/` |
+| **Signed SBOM** | CycloneDX 1.5 SBOM generated from npm and Cargo metadata. | `scripts/generate-sbom.mjs`, `functions/api/v1/security/sbom.ts` |
+
+The interface is available in four languages: Turkish, English, Greek and French (`src/i18n/locales/`).
+
+---
+
+## Architecture
+
+```
+Browser (React 19 + Vite, MapLibre GL v5, three.js, z3-solver WASM)
+        │
+        ▼
+Cloudflare Workers  ──  /api/* handlers in functions/api/
+   ├─ D1      company, fleet, evidence chain, 3D job queue
+   ├─ KV      ship photos and 3D models
+   ├─ Workers AI   CAELUS Çekirdek chat and photo analysis
+   └─ outbound fetch to public data sources (keyless, cached, rate-limited)
+
+GitHub Actions  ──  CI gates, headless Blender ship-model worker (OIDC-authenticated)
+
+Rust workspace (crates/)  ──  caelus_core (rules + Z3), caelus_daemon (optional local
+   server), caelus_vault (Ed25519 + ML-KEM-768 hybrid crypto), ingest, GLB forge, MCP connectors
+```
+
+- Production deploy config: `wrangler.jsonc` (entry `deploy/cloudflare/worker-app.ts`).
+- The Rust daemon (`crates/caelus_daemon`) can serve the same API locally on `127.0.0.1:8787`; it is used by the CI end-to-end tests and for local work.
+- Formal verification gates in CI: Ada SPARK (`gnatprove`), Lean 4 (`verification/lean4`), Z3. See [`docs/ci.md`](docs/ci.md).
+
+---
+
+## Data sources and licences
+
+CAELUS uses only keyless public sources or official open-data APIs. It does not bypass CAPTCHAs or WAFs, and it does not scrape sites whose terms forbid it.
+
+| Source | Used for | Licence / terms |
+| --- | --- | --- |
+| Open Waters | Global AIS | Free tier, personal / pre-revenue use; a commercial plan or contributor feed is needed once CAELUS earns revenue |
+| Fintraffic Digitraffic | Baltic AIS, vessel registry | CC BY 4.0 |
+| Kystverket (Kystdatahuset) | Norwegian AIS | NLOD (Norwegian open government data) |
+| IMF PortWatch | Chokepoint and port activity estimates | Attribution required; commercial redistribution needs IMF permission |
+| NGA MSI, NAVAREA | Navigational warnings | Public / official notices |
+| NGA World Port Index (Pub 150) | Port specifications | Public domain (US Government) |
+| OpenStreetMap (Overpass) | Port offices and facilities | ODbL |
+| Wikidata | Ship particulars | CC0 |
+| Official business registers (e.g. France SIRENE), ITU MARS, FONASBA | Port agent evidence | Per source; see linked docs |
+
+Details, caching rules and example responses: [`docs/data-sources.md`](docs/data-sources.md), [`docs/ais-sources.md`](docs/ais-sources.md), [`docs/entity-evidence-chain.md`](docs/entity-evidence-chain.md).
+
+---
+
+## Run locally
+
+Requirements: Node.js 22, npm. Rust (see `rust-toolchain.toml`) is needed only for the crates and the local daemon.
+
+**Bootstrap scripts**
+
 ```powershell
+# Windows (PowerShell)
 .\scripts\dev-bootstrap.ps1
 ```
 
-### Linux / macOS
 ```bash
+# Linux / macOS
 chmod +x scripts/dev-bootstrap.sh
 ./scripts/dev-bootstrap.sh
 ```
 
-### Manuel Komutlar
+**Manual commands**
+
 ```bash
 npm install --legacy-peer-deps
-npm run dev           # Geliştirme sunucusu (http://127.0.0.1:5173)
-npm run build         # Tip denetimi + üretim paketi (dist/)
-npm run test          # Tüm birim ve şema doğrulama testleri
-npm run audit:video   # 1280x720 görsel regresyon + 0 çakışma + demo videosu
-npm run audit:perf    # Intel Iris Xe FPS (>=45), RAM (<%5) ve WebGL (===1) bekçisi
+npm run dev           # dev server on http://127.0.0.1:5173
+npm run build         # i18n + zero-fake gates, type check, production bundle (dist/), SBOM
+npm run test          # Vitest unit and schema tests
+npm run typecheck     # tsc --noEmit
+npm run lint          # oxlint
+npm run audit:video   # 1280x720 visual regression
+npm run audit:perf    # FPS, memory and WebGL budget check
+
+cargo test --workspace   # Rust crates (needs the Z3 setup described in docs/ci.md)
 ```
+
+The full list of CI checks and how to run them locally is in [`docs/ci.md`](docs/ci.md).
 
 ---
 
-## Klasör Yapısı Özeti
-- `data/seeds/` — Küresel UN/LOCODE (12.677 liman), IACS (12 klas), Paris/Tokyo MoU (42 bayrak), IMO/AB mevzuatları, FAL 1–7 formları ve SOPEP/SAR/LOF acil durum şemaları.
-- `data/geo/` — MedSECA, Kuzey Denizi/Baltık/ABD ECA poligonları, stratejik boğazlar ve denizaltı kablo/boru koridorları (`< 2 MB`).
-- `data/templates/letters/` — 4 dilde resmi liman, gümrük, ikmal, kabotaj, acente ve AB 1177/2010 yolcu iade şablonları.
-- `public/brand/` & `scripts/build-brand-assets.mjs` — CAELUS ambleminden otomatik favicon, PWA (192/512px), ECDIS Gündüz/Alacakaranlık/Gece varyantları ve rapor antetleri.
-- `src/i18n/` — 4 dil sözlükleri ve CI eksik anahtar/jargon denetleyicisi.
-- `src/ui/personalization/` — "Benim Masam" çalışma alanı ön ayarları, AAA white-label tema motoru ve kişisel karar isabet karnesi.
-- `src/ui/marketing/` — Afiş/tarife üreticisi, B2B acente teklif kiti, kampanya zamanlama takvimi, yolcu temas haritası, güverte gelir ısı haritası, 4 persona fiyat simülatörü, boş koltuk kurtarma, 5 kartlık yönetici hikâyesi ve acente/yolcu kaçağı radarı.
-- `docs/DATA_CONTRACTS.md` & `docs/templates/` — Veri şeması sözlüğü, tek A4 NATO DIANA Quad Chart ve 5-dk Lloyd's Lab sunum şablonu.
+## Repository layout
+
+- `src/` — React app (views, map, 3D, domain logic, i18n)
+- `functions/api/` — Cloudflare Workers API handlers
+- `crates/` — Rust workspace (core rules, daemon, vault, ingest, GLB, MCP)
+- `db/d1/` — D1 migrations
+- `data/` — reference seeds (UN/LOCODE, PSC regimes, regulations, letter templates) and geo layers
+- `public/brand/` — CAELUS emblem, favicons, PWA icons (built by `scripts/build-brand-assets.mjs`)
+- `verification/` — Lean 4, TLA+ and Rust proof harnesses; Ada SPARK gate in `crates/caelus_spark_gate/`
+- `docs/` — data contracts, sources, CI guide
+
+---
+
+## Roadmap (short)
+
+- CAELUS Ağı: a community AIS receiver network to replace free-tier AIS limits
+- More regional coverage for port agents and port-entry rules
+- Higher-quality 3D ship models
+- A native desktop build
+
+---
+
+## Licence
+
+No open-source licence is granted. The code is proprietary (`license = "PROPRIETARY"` in `Cargo.toml`); all rights reserved. Third-party data keeps the licence of its source (see above).
+
+---
+
+## Türkçe özet
+
+CAELUS, 1–20 gemilik küçük ve orta ölçekli armatörler için küresel bir filo platformudur: canlı AIS, liman giriş gereklilikleri, kanıt zincirli acente bulma, şirket ve filo profilleri, fotoğraftan 3D dijital ikiz ve uygulama içi yapay zekâ (CAELUS Çekirdek). Uygulama Cloudflare Workers, D1, KV ve Workers AI üzerinde canlı çalışır: https://app.caelusmaritime.dev. Proje erken aşamadadır, gelir elde etmemektedir ve henüz kayıtlı bir şirket değildir. İletişim: contact@caelusmaritime.dev

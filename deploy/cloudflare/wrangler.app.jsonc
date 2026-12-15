@@ -27,8 +27,12 @@
     { "name": "RL_FLEET", "namespace_id": "7103", "simple": { "limit": 20, "period": 60 } },
     { "name": "RL_VISION", "namespace_id": "7105", "simple": { "limit": 6, "period": 60 } },
     { "name": "RL_IMAGE3D", "namespace_id": "7104", "simple": { "limit": 3, "period": 60 } },
-    { "name": "RL_SHIP3D", "namespace_id": "7106", "simple": { "limit": 2, "period": 60 } }
+    { "name": "RL_SHIP3D", "namespace_id": "7106", "simple": { "limit": 2, "period": 60 } },
+    { "name": "RL_TRAFFIC_HISTORY", "namespace_id": "7107", "simple": { "limit": 30, "period": 60 } }
   ],
+  "triggers": {
+    "crons": ["*/5 * * * *"]
+  },
   // Company ecosystem (company profiles, roles, manually entered fleet): D1 + KV for ship photos.
   "d1_databases": [
     {
@@ -64,7 +68,8 @@
       { "name": "RL_FLEET", "namespace_id": "7203", "simple": { "limit": 20, "period": 60 } },
       { "name": "RL_VISION", "namespace_id": "7205", "simple": { "limit": 6, "period": 60 } },
       { "name": "RL_IMAGE3D", "namespace_id": "7204", "simple": { "limit": 3, "period": 60 } },
-      { "name": "RL_SHIP3D", "namespace_id": "7206", "simple": { "limit": 2, "period": 60 } }
+      { "name": "RL_SHIP3D", "namespace_id": "7206", "simple": { "limit": 2, "period": 60 } },
+      { "name": "RL_TRAFFIC_HISTORY", "namespace_id": "7207", "simple": { "limit": 30, "period": 60 } }
     ],
     "d1_databases": [
       {
