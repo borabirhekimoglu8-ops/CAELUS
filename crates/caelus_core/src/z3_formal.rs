@@ -881,6 +881,7 @@ impl Z3IncrementalSolver {
             mutation_allowed: false,
             unsat_core_ids: vec!["Z3_REAL_SOLVER_DISAGREEMENT".to_string()],
             witnesses: result.witnesses,
+            witness_model: result.witness_model,
             elapsed_micros: result.elapsed_micros,
             smt2_proof_script: smt2,
             proof_sha256,
