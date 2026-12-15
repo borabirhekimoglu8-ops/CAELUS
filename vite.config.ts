@@ -119,6 +119,48 @@ function caelusEdgeFunctionsPlugin(): Plugin {
           );
           return;
         }
+        if (url.pathname.startsWith('/api/v1/marketplace') || url.pathname.startsWith('/api/v1/inbox')) {
+          try {
+            const isMarketplace = url.pathname.startsWith('/api/v1/marketplace');
+            const mod = (await server.ssrLoadModule(
+              isMarketplace ? '/functions/api/v1/marketplace/router.ts' : '/functions/api/v1/inbox/router.ts'
+            )) as {
+              handleMarketplaceApi?: (r: Request, env: object, p: string) => Promise<Response | null>;
+              handleInboxApi?: (r: Request, env: object, p: string) => Promise<Response | null>;
+            };
+            const method = (req.method || 'GET').toUpperCase();
+            let rawBody: Buffer | undefined;
+            if (method === 'POST' || method === 'PUT' || method === 'PATCH') {
+              const chunks: Buffer[] = [];
+              for await (const c of req) chunks.push(Buffer.isBuffer(c) ? c : Buffer.from(c));
+              rawBody = Buffer.concat(chunks);
+            }
+            const headers = new Headers();
+            for (const [k, v] of Object.entries(req.headers)) {
+              if (typeof v === 'string') headers.set(k, v);
+              else if (Array.isArray(v)) headers.set(k, v.join(', '));
+            }
+            const webReq = new Request(url.toString(), {
+              method,
+              headers,
+              ...(rawBody && rawBody.length > 0 ? { body: new Uint8Array(rawBody) } : {}),
+            });
+            const response = isMarketplace
+              ? await mod.handleMarketplaceApi?.(webReq, {}, url.pathname)
+              : await mod.handleInboxApi?.(webReq, {}, url.pathname);
+            if (response) {
+              res.statusCode = response.status;
+              response.headers.forEach((value, key) => res.setHeader(key, value));
+              res.end(method === 'HEAD' ? undefined : Buffer.from(await response.arrayBuffer()));
+              return;
+            }
+          } catch (e) {
+            res.statusCode = 502;
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.end(JSON.stringify({ ok: false, error: e instanceof Error ? e.message : 'edge hatası' }));
+            return;
+          }
+        }
         const modPath = routes[url.pathname];
         if (!modPath || req.method !== 'GET') return next();
         try {

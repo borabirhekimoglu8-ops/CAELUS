@@ -1,5 +1,6 @@
 import React from "react";
 import { AgencySofHub } from "../agency/AgencySofHub";
+import { PortCallMarketplaceHub } from "../marketplace/PortCallMarketplaceHub";
 import { CommercialAndClassDrawer } from "../CommercialAndClassDrawer";
 import { ExecutiveFeasibilityReportView } from "../ExecutiveFeasibilityReportView";
 import { ModuleSlotSection } from "../../modules/ModuleSlotSection";
@@ -35,6 +36,7 @@ export const PortsAuthoritiesOperationalView: React.FC<{
       initialUnlocode={initialUnlocode}
       initialVesselImo={initialVesselImo}
     />
+    <PortCallMarketplaceHub initialUnlocode={initialUnlocode || "TRMER"} />
   </div>
 );
 

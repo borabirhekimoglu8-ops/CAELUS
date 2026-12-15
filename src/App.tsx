@@ -246,6 +246,8 @@ const PATH_TO_HOME_TAB: Record<string, HomeHubTab> = {
   '/': 'passage',
   '/fleet': 'fleet_studio',
   '/agencies': 'agencies',
+  '/marketplace': 'agencies',
+  '/inbox': 'agencies',
   '/manifests': 'manifests',
   '/executive': 'executive',
   '/worldmonitor': 'worldmonitor',
