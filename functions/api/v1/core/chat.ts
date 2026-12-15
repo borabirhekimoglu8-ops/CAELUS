@@ -1,4 +1,5 @@
 import { jsonResponse, type PagesContext } from '../../_shared';
+import { guardPaidEndpoint } from '../../_paid_guard';
 import {
   detectExcludedRegions,
   detectIncludedRegions,
@@ -246,6 +247,10 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   if (!aiBinding) {
     return jsonResponse({ ok: false, ai_binding_active: false, error: 'WORKERS_AI_BINDING_UNAVAILABLE' }, 503);
   }
+
+  // Each answer can take several 70B model rounds: same-origin, per-IP and daily limits apply.
+  const blocked = await guardPaidEndpoint(context, 'chat');
+  if (blocked) return blocked;
 
   const requestedModel = typeof body.model === 'string' ? body.model : '';
   const model = (CORE_CHAT_MODEL_CANDIDATES as readonly string[]).includes(requestedModel) ? requestedModel : CORE_CHAT_MODEL;

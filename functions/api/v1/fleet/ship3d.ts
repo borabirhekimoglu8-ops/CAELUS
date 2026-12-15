@@ -8,6 +8,7 @@
  * storing it in the IMO vault. Without `CAELUS_SHIP3D_URL` the route answers 503 and the app keeps the depth twin.
  */
 import { jsonResponse, type PagesContext } from '../../_shared';
+import { guardPaidEndpoint } from '../../_paid_guard';
 
 const MAX_CUTOUT_BYTES = 12 * 1024 * 1024;
 const JOB_ID = /^fc-[A-Za-z0-9]{8,60}$/;
@@ -20,6 +21,8 @@ export function ship3dServiceUrl(env: PagesContext['env']): string | null {
 }
 
 export async function onRequestPost(context: PagesContext): Promise<Response> {
+  const blocked = await guardPaidEndpoint(context, 'ship3d');
+  if (blocked) return blocked;
   const base = ship3dServiceUrl(context.env);
   if (!base) return jsonResponse({ ok: false, error: 'SHIP3D_NOT_CONFIGURED' }, 503);
   let body: Record<string, unknown>;

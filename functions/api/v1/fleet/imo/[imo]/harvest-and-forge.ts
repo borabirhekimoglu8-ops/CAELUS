@@ -17,6 +17,7 @@
  */
 
 import { jsonResponse, type PagesContext } from '../../../../_shared';
+import { guardPaidEndpoint } from '../../../../_paid_guard';
 import { CAELUS_EDGE_UA, fetchJsonWithTimeout, sha256Hex } from '../../../_live_maritime_edge';
 import { runVesselPhotoAgent, type VesselPhotoAgentReport } from '../../_vessel_photo_agent';
 
@@ -779,6 +780,8 @@ function summarizeAgentReport(report: VesselPhotoAgentReport | null) {
 }
 
 export async function onRequestPost(context: PagesContext): Promise<Response> {
+  const blocked = await guardPaidEndpoint(context, 'fleet');
+  if (blocked) return blocked;
   const imoParam = String(context.params?.imo || '');
   return handleEdgeImoHarvestAndForge(context, imoParam);
 }
