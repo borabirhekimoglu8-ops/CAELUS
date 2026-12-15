@@ -51,6 +51,8 @@ describe('CAELUS Dalga 2 — Ed25519 Çevrimdışı Sesli Seyir Defteri, VHF/Top
 
   it('Whisper çevrimdışı ses diktesini koordinat, hava ve Ed25519 imzasıyla resmi deftere yazar ve tahrifatı yakalar', async () => {
     const initial = buildInitialEd25519DeckLogEntries();
+    expect(initial).toEqual([]);
+
     const { entry, whisperTelemetry } = await dictateOfflineVoiceDeckLogEntry({
       transcriptHint: '08:42 rıhtım 3 palamar verildi, rüzgar 22 kt KD, dalga 1.1 m',
       lang: 'tr',
@@ -64,6 +66,8 @@ describe('CAELUS Dalga 2 — Ed25519 Çevrimdışı Sesli Seyir Defteri, VHF/Top
     });
 
     expect(whisperTelemetry.voiceDetected).toBe(true);
+    expect(entry.sequenceNumber).toBe(1);
+    expect(entry.previousHash).toBe('GENESIS-CAELUS-ED25519-0000');
     expect(entry.signatureAlgorithm).toBe('ED25519-SHA256-CHAIN-V2');
     expect(entry.publicKeyHex).toHaveLength(64);
     expect(entry.ed25519SignatureHex).toHaveLength(128);
@@ -74,29 +78,29 @@ describe('CAELUS Dalga 2 — Ed25519 Çevrimdışı Sesli Seyir Defteri, VHF/Top
     expect(entry.eventTimeLocal).toBe('08:42');
     expect(verifyEd25519DeckLogEntry(entry)).toBe(true);
 
-    const chain = [entry, ...initial];
+    const chain = [entry];
     expect(verifyEd25519DeckLogChain(chain).allValid).toBe(true);
 
     // İmzalı JSON dışa aktarım şeması
     const json = JSON.parse(exportEd25519DeckLogJson(chain));
     expect(json.schema).toBe('caelus.deck_logbook.ed25519.v2');
     expect(json.chainIntegrity.allValid).toBe(true);
-    expect(json.entries.length).toBe(2);
+    expect(json.entries.length).toBe(1);
 
     // Tek karakterlik tahrifat hem tekil hem zincir doğrulamada yakalanmalı
     const forged = { ...entry, rawTranscript: entry.rawTranscript.replace('22 kt', '12 kt') };
     expect(verifyEd25519DeckLogEntry(forged)).toBe(false);
-    expect(verifyEd25519DeckLogChain([forged, ...initial]).allValid).toBe(false);
+    expect(verifyEd25519DeckLogChain([forged]).allValid).toBe(false);
 
     // İkinci satırla zincirleme doğrulama
-    const third = createEd25519DeckLogEntry({
+    const second = createEd25519DeckLogEntry({
       rawTranscript: '09:15 mendirek çıkışı avira, görüş 10 deniz mili',
-      sequenceNumber: 3,
+      sequenceNumber: 2,
       previousHash: entry.contentHashHex,
       lat: 38.198,
       lon: 26.765,
     });
-    expect(verifyEd25519DeckLogChain([third, entry, ...initial]).allValid).toBe(true);
+    expect(verifyEd25519DeckLogChain([second, entry]).allValid).toBe(true);
   });
 
   it('Canlı Toplantı / VHF Dinleyici karar ve görevleri çıkarıp GBrain veritabanına yazar', async () => {

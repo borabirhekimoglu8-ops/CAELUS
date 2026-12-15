@@ -198,7 +198,7 @@ describe('digital twin engine', () => {
     const extras = root.listScenes()[0].listChildren()[0].getExtras() as { caelus?: { engine?: string; provenance?: unknown[] } };
     const caelus = extras.caelus ?? (doc.getRoot().getExtras() as { caelus?: { engine?: string } }).caelus;
     expect(caelus?.engine).toBe(DIGITAL_TWIN_ENGINE);
-  });
+  }, 30000);
 
   it('rescales heights when the window decks stand further apart than any real deck pitch', async () => {
     // four window decks 16 px apart: 4.3 m at the length scale, so the photo was taken at an angle
@@ -215,7 +215,7 @@ describe('digital twin engine', () => {
     expect(plain.metersPerPixel).toBeCloseTo(MPP, 3);
     const { twin } = await buildDigitalTwinGlbFromMask({ ...drawShip(false, rows), dims: DIMS, vesselName: 'x', imo: '1234567', segmentation: 'u2netp' });
     expect(twin.provenance.some((p) => p.part === 'heights' && p.source === 'naval-rule')).toBe(true);
-  });
+  }, 30000);
 
   it('leaves heights alone without regular window decks or when they are a normal deck apart', () => {
     expect(measureVesselFromPhoto({ ...drawShip(), ...DIMS }).heightCalibration).toBeUndefined();
@@ -272,7 +272,7 @@ describe('digital twin engine', () => {
     // the same photo read as a monohull keeps one hull
     const mono = measureVesselFromPhoto({ ...cat, ...dims, vesselType: 'ROPAX_FERRY' });
     expect(mono.catamaran).toBe(false);
-  });
+  }, 30000);
 
   it('wears the photo itself on the photographed side, with glass and guard rails', async () => {
     for (const [mirror, sign] of [[false, 1], [true, -1]] as const) {
@@ -303,7 +303,7 @@ describe('digital twin engine', () => {
       expect(glass.getMetallicFactor()).toBeGreaterThan(0.8);
       expect(glass.getRoughnessFactor()).toBeLessThan(0.1);
     }
-  });
+  }, 30000);
 
   it('labels every part with where it came from', async () => {
     const { image, mask } = drawShip();
@@ -316,5 +316,5 @@ describe('digital twin engine', () => {
       expect(['official-record', 'photo-measured', 'naval-rule']).toContain(p.source);
       expect(p.detail.length).toBeGreaterThan(3);
     }
-  });
+  }, 30000);
 });

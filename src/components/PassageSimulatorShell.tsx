@@ -54,6 +54,7 @@ import { SpatialAssistantOverlay } from './hud/SpatialAssistantOverlay';
 import { CaelusErrorBoundary } from './ui/CaelusErrorBoundary';
 import { RouteResultPanel } from './route/RouteResultPanel';
 import { RouteFlatFallback } from './route/RouteFlatFallback';
+import { hasKnownDraft } from './route/vesselDraft';
 import type { VisionModulesContextData } from '../modules/types';
 import type {
   ExecutiveBriefingExportHandlers,
@@ -645,7 +646,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                     speedKnots={speedOverrideKnots ?? selectedVessel?.serviceSpeedKnots ?? null}
                     progress={voyageProgress}
                     minUkcMeters={
-                      selectedVessel
+                      selectedVessel && hasKnownDraft(selectedVessel)
                         ? Number((route.minChannelDepthMeters - selectedVessel.draftMeters).toFixed(2))
                         : null
                     }
@@ -941,6 +942,8 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
             route={route}
             voyageProgress={voyageProgress}
             playing4d={playing4d}
+            vesselSelected={Boolean(selectedVessel)}
+            draftKnown={hasKnownDraft(selectedVessel)}
             onChangeProgress={setVoyageProgress}
             onTogglePlay={() => setPlaying4d((v) => !v)}
             onResetBentRoute={
@@ -958,6 +961,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
             <RouteResultPanel
               route={route}
               vesselSelected={Boolean(selectedVessel)}
+              draftKnown={hasKnownDraft(selectedVessel)}
               onJumpToProgress={setVoyageProgress}
             />
           )}

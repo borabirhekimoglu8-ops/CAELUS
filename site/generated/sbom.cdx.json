@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:d9419409-9a1e-5941-912f-23ea06f3660e",
+  "serialNumber": "urn:uuid:067e57c6-54bf-5485-b8c5-92eb3dbc799b",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-09T18:50:56.862Z",
+    "timestamp": "2026-12-14T22:31:45.740Z",
     "tools": {
       "components": [
         {
@@ -211,6 +211,41 @@
         {
           "alg": "SHA-256",
           "content": "b169f7a6d4742236a0a00c541b845991d0ac43e546831af1249753ab4c3aa3a0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/RustCrypto/block-ciphers"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/aes@0.9.4",
+      "name": "aes",
+      "version": "0.9.4",
+      "purl": "pkg:cargo/aes@0.9.4",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "fc0fc36d7440d015b45468ba08a21e80e056ebbd014c611c6298bb7503e04bd1"
         }
       ],
       "externalReferences": [
@@ -1730,6 +1765,41 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/block-buffer@0.12.2",
+      "name": "block-buffer",
+      "version": "0.12.2",
+      "purl": "pkg:cargo/block-buffer@0.12.2",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "b0f73270c90b44a606fe795a9343b4dcdde2ba004e100a2657480afc6c70dfd7"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/RustCrypto/utils"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/borsh-derive@1.8.1",
       "name": "borsh-derive",
       "version": "1.8.1",
@@ -2048,6 +2118,41 @@
         {
           "type": "vcs",
           "url": "https://github.com/tokio-rs/bytes"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/bzip2@0.6.1",
+      "name": "bzip2",
+      "version": "0.6.1",
+      "purl": "pkg:cargo/bzip2@0.6.1",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f3a53fac24f34a81bc9954b5d6cfce0c21e18ec6959f44f56e8e90e4bb7c346c"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/trifectatechfoundation/bzip2-rs"
         }
       ]
     },
@@ -2811,6 +2916,41 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/cipher@0.5.2",
+      "name": "cipher",
+      "version": "0.5.2",
+      "purl": "pkg:cargo/cipher@0.5.2",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "e8cf2a2c93cd704877c0858356ed03480ff301ee950b43f1cbe4573b088bfa6c"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/RustCrypto/traits"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/clap_builder@4.6.10",
       "name": "clap_builder",
       "version": "4.6.10",
@@ -2948,6 +3088,41 @@
         {
           "type": "vcs",
           "url": "https://github.com/oxfordcontrol/Clarabel.rs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/cmov@0.5.4",
+      "name": "cmov",
+      "version": "0.5.4",
+      "purl": "pkg:cargo/cmov@0.5.4",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "0c9ea0ac24bc397ab3c98583a3c9ba74fa56b09a4449bbe172b9b1ddb016027a"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/RustCrypto/utils"
         }
       ]
     },
@@ -3132,6 +3307,41 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/const-oid@0.10.3",
+      "name": "const-oid",
+      "version": "0.10.3",
+      "purl": "pkg:cargo/const-oid@0.10.3",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/RustCrypto/formats"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/const-random-macro@0.1.18",
       "name": "const-random-macro",
       "version": "0.1.18",
@@ -3302,6 +3512,41 @@
         {
           "type": "vcs",
           "url": "https://github.com/gimli-rs/cpp_demangle"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/cpubits@0.1.1",
+      "name": "cpubits",
+      "version": "0.1.1",
+      "purl": "pkg:cargo/cpubits@0.1.1",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "15b85f9c39137c3a891689859392b1bd49812121d0d61c9caf00d46ed5ce06ae"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/RustCrypto/utils"
         }
       ]
     },
@@ -4064,6 +4309,41 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/crypto-common@0.2.2",
+      "name": "crypto-common",
+      "version": "0.2.2",
+      "purl": "pkg:cargo/crypto-common@0.2.2",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ce6e4c961d6cd6c9a86db418387425e8bdeaf05b3c8bc1411e6dca4c252f1453"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/RustCrypto/traits"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/ctr@0.9.2",
       "name": "ctr",
       "version": "0.9.2",
@@ -4094,6 +4374,41 @@
         {
           "type": "vcs",
           "url": "https://github.com/RustCrypto/block-modes"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/ctutils@0.4.9",
+      "name": "ctutils",
+      "version": "0.4.9",
+      "purl": "pkg:cargo/ctutils@0.4.9",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "46e5308b8efe0682b61acf9a49226e64aadfad52dfe9d6e21566550b0bc3ae13"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/RustCrypto/utils"
         }
       ]
     },
@@ -4284,6 +4599,78 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/deflate64@0.1.12",
+      "name": "deflate64",
+      "version": "0.1.12",
+      "purl": "pkg:cargo/deflate64@0.1.12",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ac6b926516df9c60bfa16e107b21086399f8285a44ca9711344b9e553c5146e2"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/anatawa12/deflate64-rs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/deranged@0.5.9",
+      "name": "deranged",
+      "version": "0.5.9",
+      "purl": "pkg:cargo/deranged@0.5.9",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9e9de72ce2ad1f90dc62fa25f0f430ef85eb4b0d8fa0be4f30373bc40a21d28e"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/jhpratt/deranged"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/derive_builder_core@0.11.2",
       "name": "derive_builder_core",
       "version": "0.11.2",
@@ -4413,6 +4800,41 @@
         {
           "alg": "SHA-256",
           "content": "9ed9a281f7bc9b7576e61468ba615a66a5c8cfdff42420a70aa82701a3b1e292"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/RustCrypto/traits"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/digest@0.11.3",
+      "name": "digest",
+      "version": "0.11.3",
+      "purl": "pkg:cargo/digest@0.11.3",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "f1dd6dbb5841937940781866fa1281a1ff7bd3bf827091440879f9994983d5c2"
         }
       ],
       "externalReferences": [
@@ -6295,6 +6717,41 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/hmac@0.13.0",
+      "name": "hmac",
+      "version": "0.13.0",
+      "purl": "pkg:cargo/hmac@0.13.0",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "6303bc9732ae41b04cb554b844a762b4115a61bfaa81e3e83050991eeb56863f"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/RustCrypto/MACs"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/http-body-util@0.1.5",
       "name": "http-body-util",
       "version": "0.1.5",
@@ -6469,6 +6926,41 @@
         {
           "type": "vcs",
           "url": "https://github.com/pyfisch/httpdate"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/hybrid-array@0.4.16",
+      "name": "hybrid-array",
+      "version": "0.4.16",
+      "purl": "pkg:cargo/hybrid-array@0.4.16",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "bddab54b28b8a2c2c8b5c976a5a325b3f166910cf5b0f64f0a415e9317072a89"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/RustCrypto/hybrid-array"
         }
       ]
     },
@@ -7159,6 +7651,41 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/inout@0.2.6",
+      "name": "inout",
+      "version": "0.2.6",
+      "purl": "pkg:cargo/inout@0.2.6",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3a580c13f0ffc335ef42dd3f6b1a41b726051c5e1656d9a3aa6fddb3c5dfbbf9"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/RustCrypto/utils"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/insta@1.49.0",
       "name": "insta",
       "version": "1.49.0",
@@ -7823,6 +8350,43 @@
         {
           "type": "vcs",
           "url": "https://github.com/Alexhuszagh/rust-lexical"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/libbz2-rs-sys@0.2.7",
+      "name": "libbz2-rs-sys",
+      "version": "0.2.7",
+      "purl": "pkg:cargo/libbz2-rs-sys@0.2.7",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "bzip2-1.0.6"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "a5314d1d545fce0307c770d791adf20d997e0b63b64e1ffeed8a920e290eabe4"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/trifectatechfoundation/libbzip2-rs"
         }
       ]
     },
@@ -8708,6 +9272,43 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/lzma-rust2@0.25.0",
+      "name": "lzma-rust2",
+      "version": "0.25.0",
+      "purl": "pkg:cargo/lzma-rust2@0.25.0",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "ef1d73c59a56771343712b22ea5615092c612c16ba291c0979e3105dfeec4890"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/hasenbanck/lzma-rust2/"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/matchit@0.8.4",
       "name": "matchit",
       "version": "0.8.4",
@@ -9453,6 +10054,41 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/num-conv@0.2.2",
+      "name": "num-conv",
+      "version": "0.2.2",
+      "purl": "pkg:cargo/num-conv@0.2.2",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "521739c6d2bac4aa25192232afe6841231376b2b26d4d9fae5ecf8ca5772e441"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/jhpratt/num-conv"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/num-integer@0.1.47",
       "name": "num-integer",
       "version": "0.1.47",
@@ -9807,6 +10443,41 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/pbkdf2@0.13.0",
+      "name": "pbkdf2",
+      "version": "0.13.0",
+      "purl": "pkg:cargo/pbkdf2@0.13.0",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "112d82ceb8c5bf524d9af484d4e4970c9fd5a0cc15ba14ad93dccd28873b0629"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/RustCrypto/password-hashes"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/percent-encoding@2.3.2",
       "name": "percent-encoding",
       "version": "2.3.2",
@@ -10049,6 +10720,76 @@
         {
           "type": "vcs",
           "url": "https://github.com/unicode-org/icu4x"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/powerfmt@0.2.1",
+      "name": "powerfmt",
+      "version": "0.2.1",
+      "purl": "pkg:cargo/powerfmt@0.2.1",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4a6394b9e965e73d0a289ee54f589087e2c676aedf60885baf52c76b771e4958"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/jhpratt/powerfmt"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/ppmd-rust@1.6.0",
+      "name": "ppmd-rust",
+      "version": "1.6.0",
+      "purl": "pkg:cargo/ppmd-rust@1.6.0",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "CC0-1.0 OR MIT-0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4edb17caef3dff99bf51ec861740f49c9f101414b977badc7799eaa8e3f5784c"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/hasenbanck/ppmd-rust"
         }
       ]
     },
@@ -12608,6 +13349,41 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/sha1@0.11.0",
+      "name": "sha1",
+      "version": "0.11.0",
+      "purl": "pkg:cargo/sha1@0.11.0",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "aacc4cc499359472b4abe1bf11d0b12e688af9a805fa5e3016f9a386dc2d0214"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/RustCrypto/hashes"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/sha2@0.10.9",
       "name": "sha2",
       "version": "0.10.9",
@@ -12632,6 +13408,41 @@
         {
           "alg": "SHA-256",
           "content": "a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/RustCrypto/hashes"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/sha2@0.11.3",
+      "name": "sha2",
+      "version": "0.11.3",
+      "purl": "pkg:cargo/sha2@0.11.3",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c"
         }
       ],
       "externalReferences": [
@@ -13789,6 +14600,76 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/time-core@0.1.9",
+      "name": "time-core",
+      "version": "0.1.9",
+      "purl": "pkg:cargo/time-core@0.1.9",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9e1c906769ad99c88eaa54e728060edef082f8e358ff32030cb7c7d315e81109"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/time-rs/time"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/time@0.3.55",
+      "name": "time",
+      "version": "0.3.55",
+      "purl": "pkg:cargo/time@0.3.55",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "cdb87b95ec50ddfa440816d227a17b2ccbdda963a316a727fda0fc4334f7d134"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/time-rs/time"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/tiny-keccak@2.0.2",
       "name": "tiny-keccak",
       "version": "2.0.2",
@@ -14825,6 +15706,41 @@
         {
           "type": "vcs",
           "url": "https://github.com/snapview/tungstenite-rs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/typed-path@0.13.0",
+      "name": "typed-path",
+      "version": "0.13.0",
+      "purl": "pkg:cargo/typed-path@0.13.0",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "MIT OR Apache-2.0"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9ce898823d8cd0f028662d2f349694b1af0a5cc9be83f1d213a00d3147445e1e"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/chipsenkbeil/typed-path"
         }
       ]
     },
@@ -17293,6 +18209,80 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/z3-sys@0.14.2",
+      "name": "z3-sys",
+      "version": "0.14.2",
+      "purl": "pkg:cargo/z3-sys@0.14.2",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "3c38c58e9de00b081506ec9266daccca60bfb315d0fdd8d709317cc1b835d81c"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/prove-rs/z3.rs.git"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/z3@0.25.0",
+      "name": "z3",
+      "version": "0.25.0",
+      "purl": "pkg:cargo/z3@0.25.0",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "d47e45b1aab2843f823b1a89af6a30d0d0e94f17e10da6cd18bda4f5ba2c0e91"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/prove-rs/z3.rs.git"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/zerocopy-derive@0.8.50",
       "name": "zerocopy-derive",
       "version": "0.8.50",
@@ -17618,6 +18608,43 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/zip@9.9.0",
+      "name": "zip",
+      "version": "9.9.0",
+      "purl": "pkg:cargo/zip@9.9.0",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "07db37dec4a7c468df4723fba4cadb4822d1d0f10dbea367100b6a6881b2a9c9"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/zip-rs/zip2"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/zlib-rs@0.6.9",
       "name": "zlib-rs",
       "version": "0.6.9",
@@ -17692,6 +18719,43 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/zopfli@0.8.4",
+      "name": "zopfli",
+      "version": "0.8.4",
+      "purl": "pkg:cargo/zopfli@0.8.4",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "aaf7fc5d30c28483d93805c4a5e12b05bbb52407fa67c5f8bd552374cd01fb11"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/zopfli-rs/zopfli"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/zstd-safe@7.4.2",
       "name": "zstd-safe",
       "version": "7.4.2",
@@ -17718,6 +18782,43 @@
         {
           "alg": "SHA-256",
           "content": "df2575690b2a3eccad509fe7898cdde32a5afca06a06449ff4dcfb318c7b7281"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/gyscos/zstd-rs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/zstd-safe@8.4.0",
+      "name": "zstd-safe",
+      "version": "8.4.0",
+      "purl": "pkg:cargo/zstd-safe@8.4.0",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9b09bddd92c53b91833f4df03e0ea07e02d8367cfcd15a3b9acda94fc273f793"
         }
       ],
       "externalReferences": [
@@ -17790,6 +18891,43 @@
         {
           "alg": "SHA-256",
           "content": "b04655dc7bf4abd8ebe23dac6bef20fceea52a29ad19e37a4101b3951d7e8b45"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/gyscos/zstd-rs"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/zstd@0.14.5",
+      "name": "zstd",
+      "version": "0.14.5",
+      "purl": "pkg:cargo/zstd@0.14.5",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "465cb081cac3a28a84ef547702dba1fe0f4a9f22e4e57a0b675ceee028c2af80"
         }
       ],
       "externalReferences": [
@@ -17896,7 +19034,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "1d64c6faf22ed75fb81280c5fba2eb3232195b06578ec57de69c0f6a8d3394ed"
+          "content": "be427e5688dd0cf493e0f399f9e0c61aff3566eaf26b826911bbf7312c32c5eb"
         }
       ]
     },
@@ -17927,7 +19065,7 @@
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "764049072e589b01dfca7600f0f0ea0fbaadfcf6d6a56017a6a6c20a2b43ee8d"
+          "content": "b7da2138b1ff44c60b829ffa3c3b2a67b14b36134faca18c052f88f886659173"
         }
       ]
     },
@@ -20412,6 +21550,321 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:npm/%40protobufjs/aspromise@1.1.2",
+      "name": "@protobufjs/aspromise",
+      "version": "1.1.2",
+      "purl": "pkg:npm/%40protobufjs/aspromise@1.1.2",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "caelus:dev-only",
+          "value": "false"
+        },
+        {
+          "name": "caelus:optional",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "8fe80a13112e2e62b0bf3dce811397b6b276506db1f028766195316a187eb351761d9fb001c79434b92fcbacca08f551914fbe65642b771b147905e6720e2ea1"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40protobufjs/base64@1.1.2",
+      "name": "@protobufjs/base64",
+      "version": "1.1.2",
+      "purl": "pkg:npm/%40protobufjs/base64@1.1.2",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "caelus:dev-only",
+          "value": "false"
+        },
+        {
+          "name": "caelus:optional",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "01991c000e6f9cdfefe0f0ea2b2311e65c7b859b6d3c380296ff3713ffc530d851d9331c2d485f4540470a64a5d288bdccc8030ea4542644b13b7c26f39f972e"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40protobufjs/codegen@2.0.5",
+      "name": "@protobufjs/codegen",
+      "version": "2.0.5",
+      "purl": "pkg:npm/%40protobufjs/codegen@2.0.5",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "caelus:dev-only",
+          "value": "false"
+        },
+        {
+          "name": "caelus:optional",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "ce05c52f35b7029df77ba7745a58f8306226e827bc3bcf67fdaa54686341fe3c7e870fabb96129ec4c0652c85d2ca5510b1656d767e9f6be34135990adfff7e2"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40protobufjs/eventemitter@1.1.1",
+      "name": "@protobufjs/eventemitter",
+      "version": "1.1.1",
+      "purl": "pkg:npm/%40protobufjs/eventemitter@1.1.1",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "caelus:dev-only",
+          "value": "false"
+        },
+        {
+          "name": "caelus:optional",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "bd6d469b03193672fe80c45aa2f961f72657ef891cf934d4dc539b924baba4c691b417cb3f795d8d2f4a416970660ada444d3e76178412803177370943c79766"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40protobufjs/fetch@1.1.1",
+      "name": "@protobufjs/fetch",
+      "version": "1.1.1",
+      "purl": "pkg:npm/%40protobufjs/fetch@1.1.1",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "caelus:dev-only",
+          "value": "false"
+        },
+        {
+          "name": "caelus:optional",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "1a9a6d2ebb39eda74c4ae1e2dd5363d26005f1dc21dfa2cc69817a5f227a24c5a556c73eb78dad9b51d210398eb3703c7c2f72c9e8ac80b86c4d542890e674cf"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40protobufjs/float@1.0.2",
+      "name": "@protobufjs/float",
+      "version": "1.0.2",
+      "purl": "pkg:npm/%40protobufjs/float@1.0.2",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "caelus:dev-only",
+          "value": "false"
+        },
+        {
+          "name": "caelus:optional",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "0dd6fe9155e55ecb7d77e47d3df4c8c61d4474d920a117b9b4e5fab74d5fd656163af26748f0c1946db8d502f37323dda0d4ec6e52d476e8c6484e11ceb4d919"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40protobufjs/path@1.1.2",
+      "name": "@protobufjs/path",
+      "version": "1.1.2",
+      "purl": "pkg:npm/%40protobufjs/path@1.1.2",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "caelus:dev-only",
+          "value": "false"
+        },
+        {
+          "name": "caelus:optional",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e8939c2794e6d3c74e1c06dd4771abbcffb25147e48c6e5e3ec1d87333052eadd998c9000fdf1c0e0713da2035949f4d57015de2d1ff8924a87b8e185a496d10"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40protobufjs/pool@1.1.0",
+      "name": "@protobufjs/pool",
+      "version": "1.1.0",
+      "purl": "pkg:npm/%40protobufjs/pool@1.1.0",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "caelus:dev-only",
+          "value": "false"
+        },
+        {
+          "name": "caelus:optional",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "d2410b6864880c12af7204b8ce48f3d4f79d75ab6b8d87263163a502e00fc0079c714acf1dd52aa3f27a2e2ca61c7122253e4dac5d54570c58d787fe7f2e1643"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40protobufjs/utf8@1.1.2",
+      "name": "@protobufjs/utf8",
+      "version": "1.1.2",
+      "purl": "pkg:npm/%40protobufjs/utf8@1.1.2",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "caelus:dev-only",
+          "value": "false"
+        },
+        {
+          "name": "caelus:optional",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "6f5510c1c119e320a73020fc0c02f55656ef04913dfc85f8153229ec11b5c58a5fdbd48b6b32d2aea5248f8c3b639cbb70254fe84e6d72aa9c234c5e98f907ba"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:npm/%40puppeteer/browsers@3.3.0",
       "name": "@puppeteer/browsers",
       "version": "3.3.0",
@@ -21571,7 +23024,7 @@
       "name": "@types/node",
       "version": "22.20.7",
       "purl": "pkg:npm/%40types/node@22.20.7",
-      "scope": "optional",
+      "scope": "required",
       "properties": [
         {
           "name": "caelus:ecosystem",
@@ -21579,7 +23032,7 @@
         },
         {
           "name": "caelus:dev-only",
-          "value": "true"
+          "value": "false"
         },
         {
           "name": "caelus:optional",
@@ -22682,6 +24135,41 @@
         {
           "alg": "SHA-512",
           "content": "86c535f007bc0834d1e8a82ef4361fd046c2aff6b98862f4af2b500e86d471da5838aa2493c2c48d5a619d7903920a62d30615b2aad7b8fd1b67125a4ea760a0"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/async-mutex@0.3.2",
+      "name": "async-mutex",
+      "version": "0.3.2",
+      "purl": "pkg:npm/async-mutex@0.3.2",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "caelus:dev-only",
+          "value": "false"
+        },
+        {
+          "name": "caelus:optional",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "1ee4caec4ecc4fb8d9121d4ff46b515bdf9a4d68835968bd2276d9e618f1ae745adfd292e015b4e3ec4b06160d4b66978475082994b0de08f83e7d698fea8600"
         }
       ]
     },
@@ -25616,6 +27104,41 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:npm/flatbuffers@25.9.23",
+      "name": "flatbuffers",
+      "version": "25.9.23",
+      "purl": "pkg:npm/flatbuffers@25.9.23",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "caelus:dev-only",
+          "value": "false"
+        },
+        {
+          "name": "caelus:optional",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "308d6ab3b2e8e12cb0d043b3525d318ecda5b287aa164bb8e0aa6781f21db87058bf39bc876fbb2bc60c421d49b55555ad4be12e9370a958b80c445e8142613d"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:npm/for-each@0.3.5",
       "name": "for-each",
       "version": "0.3.5",
@@ -26416,6 +27939,41 @@
         {
           "alg": "SHA-512",
           "content": "8aec86176138a1a7d07cfb11ac6db0b58d882eea4c86fb5dae1cebc41fb455c8ec3e948fb6da5f61d8e71851ac4e2e4c6891632358ce2873d0e944db4e3f5303"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/guid-typescript@1.0.9",
+      "name": "guid-typescript",
+      "version": "1.0.9",
+      "purl": "pkg:npm/guid-typescript@1.0.9",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "caelus:dev-only",
+          "value": "false"
+        },
+        {
+          "name": "caelus:optional",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "ISC"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "63c4f8bd88447f024e4dba2e444bc6fb75c3b23afc137908afbb9ff8967405896816cb6d88753459fbc0355b11ed3c4d5096bf5a90a7c3f227a3fa7e0de06105"
         }
       ]
     },
@@ -28967,6 +30525,41 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:npm/long@5.3.2",
+      "name": "long",
+      "version": "5.3.2",
+      "purl": "pkg:npm/long@5.3.2",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "caelus:dev-only",
+          "value": "false"
+        },
+        {
+          "name": "caelus:optional",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "98d0206751a6c8d843ec0baa9d31b7fd5436ea8efad3e65804f2a33efba03bcfa72db61f5fa4d5a493ec781be8a5b758faaa59fe52949e611cd4b799612dd000"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:npm/lop@0.4.2",
       "name": "lop",
       "version": "0.4.2",
@@ -30122,6 +31715,76 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:npm/onnxruntime-common@1.31.1",
+      "name": "onnxruntime-common",
+      "version": "1.31.1",
+      "purl": "pkg:npm/onnxruntime-common@1.31.1",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "caelus:dev-only",
+          "value": "false"
+        },
+        {
+          "name": "caelus:optional",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "17e9e760d890b66349f7957a47f8ac049aa2569740342aec30483539a17e0646e5dc602dcd62d1ecd835ecb77442d62d609ca8b4e1cf2733909f563a3cb663a6"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/onnxruntime-web@1.31.1",
+      "name": "onnxruntime-web",
+      "version": "1.31.1",
+      "purl": "pkg:npm/onnxruntime-web@1.31.1",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "caelus:dev-only",
+          "value": "false"
+        },
+        {
+          "name": "caelus:optional",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "e46787f9b590f87c4cd74cfb7ab1a5b16aabcabc0c6d2be6ff5b6422c2934f8f20d1f235f555d5542e37e6de2ded5b0f75241e4bb366b993d7ad0ef793cd9447"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:npm/option@0.2.4",
       "name": "option",
       "version": "0.2.4",
@@ -30750,6 +32413,41 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:npm/platform@1.3.6",
+      "name": "platform",
+      "version": "1.3.6",
+      "purl": "pkg:npm/platform@1.3.6",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "caelus:dev-only",
+          "value": "false"
+        },
+        {
+          "name": "caelus:optional",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7e759596351c853ae8e9188216f09705b36125cd8d8a337ba084316f0b322f46ee5893c6f39bfcd5e8651c8f5f5eb26c30d813a1f12858841e0a52a983114bae"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:npm/playwright-core@1.65.1",
       "name": "playwright-core",
       "version": "1.65.1",
@@ -31060,6 +32758,41 @@
         {
           "alg": "SHA-512",
           "content": "02f3dc3fb5c408d5b2e0b1a6150efb93bba7e2548a338792dbd3d3bd6e1c93de6e61e2f15cf58933b84bb81a8af7515a1ea09c809bc8502b8d2638f1284ed529"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/protobufjs@7.6.6",
+      "name": "protobufjs",
+      "version": "7.6.6",
+      "purl": "pkg:npm/protobufjs@7.6.6",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "caelus:dev-only",
+          "value": "false"
+        },
+        {
+          "name": "caelus:optional",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "BSD-3-Clause"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7580d67634a5e5135bed280fc4641c454f86b6f3fbb367e992b634af8df63dc388699d3fac17311199d037aee226116e422570ef9e090e83ebb8f08d746b1b8e"
         }
       ]
     },
@@ -34184,7 +35917,7 @@
       "name": "undici-types",
       "version": "6.21.0",
       "purl": "pkg:npm/undici-types@6.21.0",
-      "scope": "optional",
+      "scope": "required",
       "properties": [
         {
           "name": "caelus:ecosystem",
@@ -34192,7 +35925,7 @@
         },
         {
           "name": "caelus:dev-only",
-          "value": "true"
+          "value": "false"
         },
         {
           "name": "caelus:optional",
@@ -35300,6 +37033,41 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:npm/z3-solver@5.5.0",
+      "name": "z3-solver",
+      "version": "5.5.0",
+      "purl": "pkg:npm/z3-solver@5.5.0",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "caelus:dev-only",
+          "value": "false"
+        },
+        {
+          "name": "caelus:optional",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "bde1d3470f2786747fa13114a1fb35c39fd594a4acc8c4c8d01542e1a7c024f4173c93d37ab66baeef2e02d3a63515bcb2748474a8932ab026dea5858606c416"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:npm/zip-stream@4.1.1",
       "name": "zip-stream",
       "version": "4.1.1",
@@ -35400,6 +37168,15 @@
         "pkg:cargo/cfg-if@1.0.4",
         "pkg:cargo/cipher@0.4.4",
         "pkg:cargo/cpufeatures@0.2.17"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/aes@0.9.4",
+      "dependsOn": [
+        "pkg:cargo/cipher@0.5.2",
+        "pkg:cargo/cpubits@0.1.1",
+        "pkg:cargo/cpufeatures@0.3.1",
+        "pkg:cargo/zeroize@1.9.1"
       ]
     },
     {
@@ -35727,6 +37504,13 @@
       ]
     },
     {
+      "ref": "pkg:cargo/block-buffer@0.12.2",
+      "dependsOn": [
+        "pkg:cargo/hybrid-array@0.4.16",
+        "pkg:cargo/zeroize@1.9.1"
+      ]
+    },
+    {
       "ref": "pkg:cargo/borsh-derive@1.8.1",
       "dependsOn": [
         "pkg:cargo/once_cell@1.21.4",
@@ -35759,6 +37543,12 @@
         "pkg:cargo/ptr_meta@0.3.2",
         "pkg:cargo/rancor@0.1.3",
         "pkg:cargo/simdutf8@0.1.5"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/bzip2@0.6.1",
+      "dependsOn": [
+        "pkg:cargo/libbz2-rs-sys@0.2.7"
       ]
     },
     {
@@ -35804,7 +37594,8 @@
         "pkg:cargo/serde_json@1.0.154",
         "pkg:cargo/sha2@0.10.9",
         "pkg:cargo/uuid@1.29.2",
-        "pkg:cargo/vrp-core@1.25.0"
+        "pkg:cargo/vrp-core@1.25.0",
+        "pkg:cargo/z3@0.25.0"
       ]
     },
     {
@@ -36116,6 +37907,13 @@
       ]
     },
     {
+      "ref": "pkg:cargo/cipher@0.5.2",
+      "dependsOn": [
+        "pkg:cargo/crypto-common@0.2.2",
+        "pkg:cargo/inout@0.2.6"
+      ]
+    },
+    {
       "ref": "pkg:cargo/clap_builder@4.6.10",
       "dependsOn": [
         "pkg:cargo/anstyle@1.0.14",
@@ -36329,9 +38127,21 @@
       ]
     },
     {
+      "ref": "pkg:cargo/crypto-common@0.2.2",
+      "dependsOn": [
+        "pkg:cargo/hybrid-array@0.4.16"
+      ]
+    },
+    {
       "ref": "pkg:cargo/ctr@0.9.2",
       "dependsOn": [
         "pkg:cargo/cipher@0.4.4"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/ctutils@0.4.9",
+      "dependsOn": [
+        "pkg:cargo/cmov@0.5.4"
       ]
     },
     {
@@ -36394,6 +38204,16 @@
         "pkg:cargo/block-buffer@0.10.4",
         "pkg:cargo/crypto-common@0.1.7",
         "pkg:cargo/subtle@2.6.1"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/digest@0.11.3",
+      "dependsOn": [
+        "pkg:cargo/block-buffer@0.12.2",
+        "pkg:cargo/const-oid@0.10.3",
+        "pkg:cargo/crypto-common@0.2.2",
+        "pkg:cargo/ctutils@0.4.9",
+        "pkg:cargo/zeroize@1.9.1"
       ]
     },
     {
@@ -36651,6 +38471,12 @@
       ]
     },
     {
+      "ref": "pkg:cargo/hmac@0.13.0",
+      "dependsOn": [
+        "pkg:cargo/digest@0.11.3"
+      ]
+    },
+    {
       "ref": "pkg:cargo/http-body-util@0.1.5",
       "dependsOn": [
         "pkg:cargo/bytes@1.12.1",
@@ -36672,6 +38498,12 @@
       "dependsOn": [
         "pkg:cargo/bytes@1.12.1",
         "pkg:cargo/itoa@1.0.19"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/hybrid-array@0.4.16",
+      "dependsOn": [
+        "pkg:cargo/typenum@1.20.1"
       ]
     },
     {
@@ -36841,6 +38673,12 @@
       "ref": "pkg:cargo/inout@0.1.4",
       "dependsOn": [
         "pkg:cargo/generic-array@0.14.7"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/inout@0.2.6",
+      "dependsOn": [
+        "pkg:cargo/hybrid-array@0.4.16"
       ]
     },
     {
@@ -37073,6 +38911,12 @@
       ]
     },
     {
+      "ref": "pkg:cargo/lzma-rust2@0.25.0",
+      "dependsOn": [
+        "pkg:cargo/sha2@0.11.3"
+      ]
+    },
+    {
       "ref": "pkg:cargo/matrixmultiply@0.3.11",
       "dependsOn": [
         "pkg:cargo/autocfg@1.5.1",
@@ -37215,6 +39059,13 @@
         "pkg:cargo/base64ct@1.8.3",
         "pkg:cargo/rand_core@0.6.4",
         "pkg:cargo/subtle@2.6.1"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/pbkdf2@0.13.0",
+      "dependsOn": [
+        "pkg:cargo/digest@0.11.3",
+        "pkg:cargo/hmac@0.13.0"
       ]
     },
     {
@@ -37754,11 +39605,27 @@
       ]
     },
     {
+      "ref": "pkg:cargo/sha1@0.11.0",
+      "dependsOn": [
+        "pkg:cargo/cfg-if@1.0.4",
+        "pkg:cargo/cpufeatures@0.3.1",
+        "pkg:cargo/digest@0.11.3"
+      ]
+    },
+    {
       "ref": "pkg:cargo/sha2@0.10.9",
       "dependsOn": [
         "pkg:cargo/cfg-if@1.0.4",
         "pkg:cargo/cpufeatures@0.2.17",
         "pkg:cargo/digest@0.10.7"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/sha2@0.11.3",
+      "dependsOn": [
+        "pkg:cargo/cfg-if@1.0.4",
+        "pkg:cargo/cpufeatures@0.3.1",
+        "pkg:cargo/digest@0.11.3"
       ]
     },
     {
@@ -37907,6 +39774,16 @@
       "ref": "pkg:cargo/thiserror@2.0.21",
       "dependsOn": [
         "pkg:cargo/thiserror-impl@2.0.21"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/time@0.3.55",
+      "dependsOn": [
+        "pkg:cargo/deranged@0.5.9",
+        "pkg:cargo/num-conv@0.2.2",
+        "pkg:cargo/powerfmt@0.2.1",
+        "pkg:cargo/serde_core@1.0.228",
+        "pkg:cargo/time-core@0.1.9"
       ]
     },
     {
@@ -38643,6 +40520,22 @@
       ]
     },
     {
+      "ref": "pkg:cargo/z3-sys@0.14.2",
+      "dependsOn": [
+        "pkg:cargo/pkg-config@0.3.34",
+        "pkg:cargo/reqwest@0.12.28",
+        "pkg:cargo/serde_json@1.0.154",
+        "pkg:cargo/zip@9.9.0"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/z3@0.25.0",
+      "dependsOn": [
+        "pkg:cargo/log@0.4.35",
+        "pkg:cargo/z3-sys@0.14.2"
+      ]
+    },
+    {
       "ref": "pkg:cargo/zerocopy-derive@0.8.50",
       "dependsOn": [
         "pkg:cargo/proc-macro2@1.0.106",
@@ -38710,7 +40603,47 @@
       ]
     },
     {
+      "ref": "pkg:cargo/zip@9.9.0",
+      "dependsOn": [
+        "pkg:cargo/aes@0.9.4",
+        "pkg:cargo/bzip2@0.6.1",
+        "pkg:cargo/constant_time_eq@0.6.2",
+        "pkg:cargo/crc32fast@1.5.5",
+        "pkg:cargo/deflate64@0.1.12",
+        "pkg:cargo/flate2@1.1.11",
+        "pkg:cargo/getrandom@0.4.3",
+        "pkg:cargo/hmac@0.13.0",
+        "pkg:cargo/indexmap@2.14.2",
+        "pkg:cargo/lzma-rust2@0.25.0",
+        "pkg:cargo/memchr@2.8.3",
+        "pkg:cargo/pbkdf2@0.13.0",
+        "pkg:cargo/ppmd-rust@1.6.0",
+        "pkg:cargo/sha1@0.11.0",
+        "pkg:cargo/time@0.3.55",
+        "pkg:cargo/typed-path@0.13.0",
+        "pkg:cargo/windows-sys@0.61.2",
+        "pkg:cargo/zeroize@1.9.1",
+        "pkg:cargo/zopfli@0.8.4",
+        "pkg:cargo/zstd@0.14.5"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/zopfli@0.8.4",
+      "dependsOn": [
+        "pkg:cargo/bumpalo@3.20.4",
+        "pkg:cargo/crc32fast@1.5.5",
+        "pkg:cargo/log@0.4.35",
+        "pkg:cargo/simd-adler32@0.3.10"
+      ]
+    },
+    {
       "ref": "pkg:cargo/zstd-safe@7.4.2",
+      "dependsOn": [
+        "pkg:cargo/zstd-sys@2.2.0+zstd.1.6.0"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/zstd-safe@8.4.0",
       "dependsOn": [
         "pkg:cargo/zstd-sys@2.2.0+zstd.1.6.0"
       ]
@@ -38726,6 +40659,12 @@
       "ref": "pkg:cargo/zstd@0.13.6",
       "dependsOn": [
         "pkg:cargo/zstd-safe@7.4.2"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/zstd@0.14.5",
+      "dependsOn": [
+        "pkg:cargo/zstd-safe@8.4.0"
       ]
     },
     {
@@ -38787,6 +40726,7 @@
         "pkg:npm/mammoth@1.13.0",
         "pkg:npm/maplibre-gl@5.24.1",
         "pkg:npm/meshoptimizer@0.18.1",
+        "pkg:npm/onnxruntime-web@1.31.1",
         "pkg:npm/oxlint@1.96.0",
         "pkg:npm/pdf-lib@1.17.1",
         "pkg:npm/pdfjs-dist@6.5.438",
@@ -38802,6 +40742,7 @@
         "pkg:npm/typescript@5.9.3",
         "pkg:npm/vite@6.4.6",
         "pkg:npm/vitest@3.2.7",
+        "pkg:npm/z3-solver@5.5.0",
         "pkg:npm/zod@4.6.7"
       ]
     },
@@ -39092,6 +41033,12 @@
       "ref": "pkg:npm/%40playwright/test@1.65.1",
       "dependsOn": [
         "pkg:npm/playwright@1.65.1"
+      ]
+    },
+    {
+      "ref": "pkg:npm/%40protobufjs/fetch@1.1.1",
+      "dependsOn": [
+        "pkg:npm/%40protobufjs/aspromise@1.1.2"
       ]
     },
     {
@@ -39449,6 +41396,12 @@
         "pkg:npm/es-errors@1.3.0",
         "pkg:npm/get-intrinsic@1.3.0",
         "pkg:npm/is-array-buffer@3.0.5"
+      ]
+    },
+    {
+      "ref": "pkg:npm/async-mutex@0.3.2",
+      "dependsOn": [
+        "pkg:npm/tslib@1.14.1"
       ]
     },
     {
@@ -40281,6 +42234,17 @@
       ]
     },
     {
+      "ref": "pkg:npm/onnxruntime-web@1.31.1",
+      "dependsOn": [
+        "pkg:npm/flatbuffers@25.9.23",
+        "pkg:npm/guid-typescript@1.0.9",
+        "pkg:npm/long@5.3.2",
+        "pkg:npm/onnxruntime-common@1.31.1",
+        "pkg:npm/platform@1.3.6",
+        "pkg:npm/protobufjs@7.6.6"
+      ]
+    },
+    {
       "ref": "pkg:npm/own-keys@1.0.2",
       "dependsOn": [
         "pkg:npm/call-bound@1.0.4",
@@ -40354,6 +42318,22 @@
         "pkg:npm/ansi-regex@5.0.1",
         "pkg:npm/ansi-styles@5.2.0",
         "pkg:npm/react-is@17.0.2"
+      ]
+    },
+    {
+      "ref": "pkg:npm/protobufjs@7.6.6",
+      "dependsOn": [
+        "pkg:npm/%40protobufjs/aspromise@1.1.2",
+        "pkg:npm/%40protobufjs/base64@1.1.2",
+        "pkg:npm/%40protobufjs/codegen@2.0.5",
+        "pkg:npm/%40protobufjs/eventemitter@1.1.1",
+        "pkg:npm/%40protobufjs/fetch@1.1.1",
+        "pkg:npm/%40protobufjs/float@1.0.2",
+        "pkg:npm/%40protobufjs/path@1.1.2",
+        "pkg:npm/%40protobufjs/pool@1.1.0",
+        "pkg:npm/%40protobufjs/utf8@1.1.2",
+        "pkg:npm/%40types/node@14.18.63",
+        "pkg:npm/long@5.3.2"
       ]
     },
     {
@@ -40926,6 +42906,12 @@
         "pkg:npm/string-width@7.2.0",
         "pkg:npm/y18n@5.0.8",
         "pkg:npm/yargs-parser@22.0.0"
+      ]
+    },
+    {
+      "ref": "pkg:npm/z3-solver@5.5.0",
+      "dependsOn": [
+        "pkg:npm/async-mutex@0.3.2"
       ]
     },
     {

@@ -19,6 +19,7 @@ import {
 import { keepIfSame, usePolling } from '../../services/usePolling';
 import { recordStraitTrend, type TrendPoint } from '../../services/straitTrend';
 import { StraitsMap } from './StraitsMap';
+import { GlobalChokepointsSection } from './GlobalChokepointsSection';
 import { ROLE_COLORS, straitsCopyFor, type StraitsCopy } from './straitsCopy';
 import './straits.css';
 
@@ -147,6 +148,7 @@ export const StraitsTrafficView: React.FC = () => {
             </button>
           ) : null}
         </div>
+        <GlobalChokepointsSection locale={locale} />
         {operator}
       </section>
     );
@@ -336,19 +338,30 @@ export const StraitsTrafficView: React.FC = () => {
                 </tr>
               </thead>
               <tbody>
-                {rows.slice(0, 120).map((v) => (
-                  <tr key={v.mmsi} className={selected === v.mmsi ? 'is-sel' : ''} onClick={() => setSelected(selected === v.mmsi ? null : v.mmsi)}>
-                    <td><i className="st-dot" style={{ background: ROLE_COLORS[v.role] }} />{v.name}</td>
-                    <td>{v.category}</td>
-                    <td>{roleLabel(v)}</td>
-                    <td className="st-num">{`${v.sog_knots} ${c.units.kn}`}</td>
-                    <td className="st-num">{`${Math.round(v.cog_deg)}°`}</td>
-                    <td className="st-num">{`${v.length_m ?? '—'} / ${v.draught_m ?? '—'}`}</td>
-                    <td>{v.destination || '—'}</td>
-                    <td>{v.eta || '—'}</td>
-                    <td className="st-num">{formatAgeSeconds(v.age_s, ageUnits)}</td>
-                  </tr>
-                ))}
+                {rows.slice(0, 120).map((v) => {
+                  const isStale = Boolean(v.stale) || v.age_s > 900;
+                  return (
+                    <tr
+                      key={v.mmsi}
+                      className={selected === v.mmsi ? 'is-sel' : ''}
+                      data-stale={isStale ? 'true' : 'false'}
+                      style={isStale ? { opacity: 0.65 } : undefined}
+                      onClick={() => setSelected(selected === v.mmsi ? null : v.mmsi)}
+                    >
+                      <td><i className="st-dot" style={{ background: ROLE_COLORS[v.role] }} />{v.name}</td>
+                      <td>{v.category}</td>
+                      <td>{roleLabel(v)}</td>
+                      <td className="st-num">{`${v.sog_knots} ${c.units.kn}`}</td>
+                      <td className="st-num">{`${Math.round(v.cog_deg)}°`}</td>
+                      <td className="st-num">{`${v.length_m ?? '—'} / ${v.draught_m ?? '—'}`}</td>
+                      <td>{v.destination || '—'}</td>
+                      <td>{v.eta || '—'}</td>
+                      <td className="st-num" title={v.source_url ?? v.source ?? undefined}>
+                        {`${formatAgeSeconds(v.age_s, ageUnits)}${v.source ? ` · ${v.source}` : ''}`}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -356,6 +369,7 @@ export const StraitsTrafficView: React.FC = () => {
         <p className="st-muted st-note">{payload.coverage_note}</p>
       </section>
 
+      <GlobalChokepointsSection locale={locale} />
       {operator}
     </section>
   );

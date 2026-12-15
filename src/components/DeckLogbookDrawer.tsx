@@ -392,6 +392,14 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
 
       {/* Resmi Ed25519 İmzalı Seyir & Olay Defteri Satırları */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        {entries.length === 0 && (
+          <div
+            data-testid="deck-logbook-empty-state"
+            style={{ fontSize: '12px', color: '#94A3B8', padding: '10px 2px', lineHeight: 1.5 }}
+          >
+            {t('wave2.deckLogbookEmptyState')}
+          </div>
+        )}
         {entries.map((entry) => (
           <div
             key={entry.id}
