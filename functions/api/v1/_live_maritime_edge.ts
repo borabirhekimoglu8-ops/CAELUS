@@ -11,6 +11,16 @@
  */
 
 import type { PagesEnv } from '../_shared';
+import {
+  DIGITRAFFIC_COVERAGE_BBOX,
+  KYSTVERKET_COVERAGE_BBOX,
+  createOpenWatersProvider,
+  isAisStreamRetired,
+  routeAisPositions,
+  type AisPositionWithFreshness,
+  type AisRouterOptions,
+  type AisSourceSummary,
+} from './ais/_providers';
 
 export const CAELUS_EDGE_UA =
   'CAELUS-Maritime-OS/6.5 (+https://caelusmaritime.dev; compliant-maritime-telemetry)';
@@ -321,7 +331,7 @@ export async function fetchLivePortWeather(
   };
 }
 
-function aisShipTypeToLabel(code: number): string {
+export function aisShipTypeToLabel(code: number): string {
   if (code === 36 || code === 37) return 'MOTOR_YACHT';
   if (code >= 40 && code <= 49) return 'HSC_CATAMARAN';
   if (code === 50 || code === 52) return 'TUG_PILOT';
@@ -331,28 +341,6 @@ function aisShipTypeToLabel(code: number): string {
   if (code >= 71 && code <= 74) return 'CONTAINER_SHIP';
   if (code >= 80 && code <= 89) return 'CARGO_TANKER';
   return 'BULK_CARRIER';
-}
-
-interface DigitrafficFeatureCollection {
-  dataUpdatedTime?: string;
-  features?: Array<{
-    mmsi?: number;
-    geometry?: { coordinates?: [number, number] };
-    properties?: {
-      mmsi?: number;
-      sog?: number;
-      cog?: number;
-      heading?: number;
-    };
-  }>;
-}
-
-interface DigitrafficVesselMeta {
-  mmsi?: number;
-  imo?: number;
-  name?: string;
-  shipType?: number;
-  destination?: string;
 }
 
 export interface LiveAisVesselTarget {
@@ -369,101 +357,75 @@ export interface LiveAisVesselTarget {
   destination: string;
   colreg_status: string;
   source_mode: string;
-  freshness: 'live';
+  freshness: 'live' | 'stale';
+  stale?: boolean;
+  age_seconds?: number;
+  reported_at_utc?: string;
+  estimated?: boolean;
+  source_id?: string;
   source_name: string;
   source_url: string;
   fetched_at: string;
   sha256: string;
 }
 
-interface OpenWatersFeature {
-  id?: number | string;
-  geometry?: { coordinates?: [number, number] };
-  properties?: {
-    mmsi?: number | string;
-    imo?: number | string;
-    name?: string;
-    type?: number;
-    sog?: number;
-    cog?: number;
-    heading?: number;
-    destination?: string;
-    seen?: string;
-  };
-}
+const PROVIDER_DISPLAY_NAMES: Record<string, string> = {
+  openwaters: 'Open Waters Live AIS',
+  digitraffic: 'Digitraffic Marine Open AIS',
+  kystverket: 'Kystverket Open AIS',
+  aisstream: 'AISStream.io (Legacy)',
+  'caelus-network': 'CAELUS Receiver Network',
+};
 
-interface OpenWatersFeatureCollection {
-  type?: string;
-  features?: OpenWatersFeature[];
+function mapRoutedPositionToLiveTarget(pos: AisPositionWithFreshness): LiveAisVesselTarget {
+  const sog = pos.sogKn ?? 0;
+  const cog = pos.cogDeg ?? 0;
+  const hdg = pos.headingDeg ?? cog;
+  return {
+    id: `${pos.source}-${pos.mmsi}`,
+    imo: pos.imo ?? '',
+    mmsi: pos.mmsi,
+    name: pos.name ?? `MMSI ${pos.mmsi}`,
+    vessel_type: aisShipTypeToLabel(pos.shipType ?? 70),
+    lat: pos.lat,
+    lon: pos.lon,
+    sog_knots: sog,
+    cog_deg: cog,
+    heading_deg: hdg,
+    destination: pos.destination || 'SEABORNE TRANSIT',
+    colreg_status: sog > 0.5 ? 'UNDERWAY_USING_ENGINE' : 'AT_ANCHOR_OR_MOORED',
+    source_mode: pos.stale ? 'STALE AIS' : 'CANLI AIS',
+    freshness: pos.freshness,
+    stale: pos.stale,
+    age_seconds: pos.ageSeconds,
+    reported_at_utc: pos.reportedAtUtc,
+    estimated: pos.estimated,
+    source_id: pos.source,
+    source_name: PROVIDER_DISPLAY_NAMES[pos.source] ?? pos.source,
+    source_url: pos.sourceUrl,
+    fetched_at: pos.reportedAtUtc,
+    sha256: `${pos.source}-${pos.mmsi}-${Math.round(pos.lat * 1000)}-${Math.round(pos.lon * 1000)}`,
+  };
 }
 
 export async function fetchOpenWatersAegeanMarmaraAis(
   maxVessels = 320
 ): Promise<LiveAisVesselTarget[]> {
-  const owUrl = 'https://ais.openwaters.io/v1/vessels?bbox=35.0,23.0,41.6,30.0';
-  const fc = await fetchJsonWithTimeout<OpenWatersFeatureCollection>(owUrl, 7000, {
-    'User-Agent': 'CAELUS-Maritime/7.0 (bora@caelusmaritime.dev)',
-    Accept: 'application/json',
+  const provider = createOpenWatersProvider({
+    userAgent: 'CAELUS-Maritime/7.0 (bora@caelusmaritime.dev)',
+    maxVessels,
   });
-  if (!Array.isArray(fc?.features) || fc.features.length === 0) return [];
-
-  // Prioritize active underway vessels & IMO-identified ships for crisp 60 FPS map display
-  const ranked = [...fc.features].sort((a, b) => {
-    const aScore = (Number(a.properties?.imo || 0) >= 1_000_000 ? 4 : 0) + (Number(a.properties?.sog || 0) > 0.5 ? 2 : 0);
-    const bScore = (Number(b.properties?.imo || 0) >= 1_000_000 ? 4 : 0) + (Number(b.properties?.sog || 0) > 0.5 ? 2 : 0);
-    return bScore - aScore;
-  });
-
-  const out: LiveAisVesselTarget[] = [];
-  const seenMmsi = new Set<string>();
-  const nowIso = new Date().toISOString();
-
-  for (const f of ranked) {
-    if (out.length >= maxVessels) break;
-    const coords = f.geometry?.coordinates;
-    const mmsi = String(f.properties?.mmsi ?? f.id ?? '').replace(/\D/g, '');
-    if (!mmsi || seenMmsi.has(mmsi) || !Array.isArray(coords) || coords.length < 2) continue;
-    const lon = Number(coords[0]);
-    const lat = Number(coords[1]);
-    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-    seenMmsi.add(mmsi);
-
-    const imoNum = Number(f.properties?.imo ?? 0);
-    const imoStr = Number.isFinite(imoNum) && imoNum >= 1_000_000 ? String(Math.round(imoNum)) : '';
-    const nameStr = String(f.properties?.name || `MMSI ${mmsi}`).trim();
-    const sog = Number.isFinite(Number(f.properties?.sog)) ? Number(f.properties?.sog) : 0;
-    const cog = Number.isFinite(Number(f.properties?.cog)) ? Number(f.properties?.cog) : 0;
-    const rawHdg = Number(f.properties?.heading ?? cog);
-    const hdg = Number.isFinite(rawHdg) && rawHdg >= 0 && rawHdg <= 360 ? rawHdg : cog;
-    const destStr = String(f.properties?.destination || 'AEGEAN / MARMARA').trim() || 'AEGEAN / MARMARA';
-    const vType = aisShipTypeToLabel(Number(f.properties?.type ?? 70));
-    const seenIso = f.properties?.seen || nowIso;
-
-    out.push({
-      id: `ow-ais-${mmsi}`,
-      imo: imoStr,
-      mmsi,
-      name: nameStr,
-      vessel_type: vType,
-      lat,
-      lon,
-      sog_knots: sog,
-      cog_deg: cog,
-      heading_deg: hdg,
-      destination: destStr,
-      colreg_status: sog > 0.5 ? 'UNDERWAY_USING_ENGINE' : 'AT_ANCHOR_OR_MOORED',
-      source_mode: 'CANLI AIS',
-      freshness: 'live',
-      source_name: 'Open Waters Live AIS (Aegean & Marmara)',
-      source_url: 'https://ais.openwaters.io/v1/vessels?bbox=35.0,23.0,41.6,30.0',
-      fetched_at: seenIso,
-      sha256: `ow-${mmsi}-${Math.round(lat * 1000)}-${Math.round(lon * 1000)}`,
-    });
-  }
-  return out;
+  const routed = await routeAisPositions(
+    { bbox: { minLat: 35.0, minLon: 23.0, maxLat: 41.6, maxLon: 30.0 } },
+    { providers: [provider], timeoutMs: 4000 }
+  );
+  return routed.positions.map(mapRoutedPositionToLiveTarget);
 }
 
-export async function fetchLiveAisTrafficPayload(env?: PagesEnv): Promise<{
+export async function fetchLiveAisTrafficPayload(
+  env?: PagesEnv,
+  routerOverrides: Partial<AisRouterOptions> = {}
+): Promise<{
   ok: boolean;
   source_mode: string;
   freshness: 'live' | 'cached_offline';
@@ -472,79 +434,59 @@ export async function fetchLiveAisTrafficPayload(env?: PagesEnv): Promise<{
   fetched_at: string;
   sha256: string;
   vessel_count: number;
+  dropped_expired_count: number;
+  sources: AisSourceSummary[];
   optional_streams: Record<string, boolean>;
   vessels: LiveAisVesselTarget[];
 }> {
-  const fromMs = Date.now() - 15 * 60 * 1000;
-  const locUrl = `https://meri.digitraffic.fi/api/ais/v1/locations?from=${fromMs}`;
-  const metaUrl = `https://meri.digitraffic.fi/api/ais/v1/vessels?from=${Date.now() - 60 * 60 * 1000}`;
+  const nowFn = routerOverrides.nowFn ?? (() => Date.now());
+  const aisstreamApiKey = (env?.AISSTREAM_API_KEY || '').trim();
+  const northEuropeBbox = {
+    minLat: Math.min(DIGITRAFFIC_COVERAGE_BBOX.minLat, KYSTVERKET_COVERAGE_BBOX.minLat),
+    minLon: Math.min(DIGITRAFFIC_COVERAGE_BBOX.minLon, KYSTVERKET_COVERAGE_BBOX.minLon),
+    maxLat: Math.max(DIGITRAFFIC_COVERAGE_BBOX.maxLat, KYSTVERKET_COVERAGE_BBOX.maxLat),
+    maxLon: Math.max(DIGITRAFFIC_COVERAGE_BBOX.maxLon, KYSTVERKET_COVERAGE_BBOX.maxLon),
+  };
 
-  const [fc, metaArr, openWatersVessels] = await Promise.all([
-    fetchJsonWithTimeout<DigitrafficFeatureCollection>(locUrl, 6000, {
-      'Digitraffic-User': 'CAELUS-Maritime-OS/6.5',
-    }),
-    fetchJsonWithTimeout<DigitrafficVesselMeta[]>(metaUrl, 5000, {
-      'Digitraffic-User': 'CAELUS-Maritime-OS/6.5',
-    }),
-    fetchOpenWatersAegeanMarmaraAis(280),
+  const [aegeanRouted, northRouted] = await Promise.all([
+    routeAisPositions(
+      { bbox: { minLat: 35.0, minLon: 23.0, maxLat: 41.6, maxLon: 30.0 } },
+      { aisstreamApiKey, timeoutMs: 4000, ...routerOverrides, nowFn }
+    ),
+    routeAisPositions(
+      { bbox: northEuropeBbox },
+      { aisstreamApiKey, timeoutMs: 4000, ...routerOverrides, nowFn }
+    ),
   ]);
 
-  const metaByMmsi = new Map<number, DigitrafficVesselMeta>();
-  if (Array.isArray(metaArr)) {
-    for (const m of metaArr) {
-      if (typeof m.mmsi === 'number' && m.mmsi > 0) {
-        metaByMmsi.set(m.mmsi, m);
-      }
+  // Merge regional results by MMSI keeping the newest report
+  const byMmsi = new Map<string, AisPositionWithFreshness>();
+  for (const pos of [...aegeanRouted.positions, ...northRouted.positions]) {
+    const existing = byMmsi.get(pos.mmsi);
+    if (!existing || Date.parse(pos.reportedAtUtc) > Date.parse(existing.reportedAtUtc)) {
+      byMmsi.set(pos.mmsi, pos);
     }
   }
 
-  const fetchedAt = fc?.dataUpdatedTime || new Date().toISOString();
-  const vessels: LiveAisVesselTarget[] = [...openWatersVessels];
-  const seenMmsiSet = new Set<string>(openWatersVessels.map((v) => v.mmsi));
-
-  if (Array.isArray(fc?.features)) {
-    for (const f of fc.features.slice(0, 140)) {
-      const mmsi = f.mmsi ?? f.properties?.mmsi ?? 0;
-      if (!mmsi || seenMmsiSet.has(String(mmsi))) continue;
-      const coords = f.geometry?.coordinates;
-      if (!mmsi || !Array.isArray(coords) || coords.length < 2) continue;
-      const lon = Number(coords[0]);
-      const lat = Number(coords[1]);
-      if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
-      const sog = Number(f.properties?.sog ?? 0);
-      const cog = Number(f.properties?.cog ?? 0);
-      const rawHdg = Number(f.properties?.heading ?? cog);
-      const hdg = rawHdg > 360 ? cog : rawHdg;
-      const meta = metaByMmsi.get(mmsi);
-      const imoStr = meta?.imo && meta.imo >= 1_000_000 ? String(meta.imo) : '';
-      const nameStr = meta?.name?.trim() || `MMSI ${mmsi}`;
-      const destStr = meta?.destination?.trim() || 'SEABORNE TRANSIT';
-      const vType = aisShipTypeToLabel(meta?.shipType ?? 70);
-      const rowSha = await sha256Hex(`${mmsi}|${lat}|${lon}|${sog}|${fetchedAt}`);
-
-      vessels.push({
-        id: `ais-${mmsi}`,
-        imo: imoStr,
-        mmsi: String(mmsi),
-        name: nameStr,
-        vessel_type: vType,
-        lat,
-        lon,
-        sog_knots: sog,
-        cog_deg: cog,
-        heading_deg: hdg,
-        destination: destStr,
-        colreg_status: sog > 0.5 ? 'UNDERWAY_USING_ENGINE' : 'AT_ANCHOR_OR_MOORED',
-        source_mode: 'CANLI AIS',
-        freshness: 'live',
-        source_name: 'Digitraffic Marine Open AIS',
-        source_url: 'https://meri.digitraffic.fi/api/ais/v1/locations',
-        fetched_at: fetchedAt,
-        sha256: rowSha,
-      });
+  const mergedPositions = Array.from(byMmsi.values()).slice(0, 420);
+  const sourceStats = new Map<string, { url: string; count: number; newestMs: number; newestUtc: string | null }>();
+  for (const p of mergedPositions) {
+    const tsMs = Date.parse(p.reportedAtUtc);
+    const stat = sourceStats.get(p.source) ?? { url: p.sourceUrl, count: 0, newestMs: -1, newestUtc: null };
+    stat.count += 1;
+    if (tsMs > stat.newestMs) {
+      stat.newestMs = tsMs;
+      stat.newestUtc = p.reportedAtUtc;
+      stat.url = p.sourceUrl;
     }
+    sourceStats.set(p.source, stat);
   }
+  const sources: AisSourceSummary[] = Array.from(sourceStats.entries())
+    .map(([id, s]) => ({ id, url: s.url, count: s.count, newestUtc: s.newestUtc }))
+    .sort((a, b) => b.count - a.count || a.id.localeCompare(b.id));
 
+  const vessels = mergedPositions.map(mapRoutedPositionToLiveTarget);
+  const fetchedAt = new Date(nowFn()).toISOString();
   const feedSha = await sha256Hex(`AIS_LIVE|${fetchedAt}|${vessels.length}|${vessels[0]?.sha256 || ''}`);
   const liveOk = vessels.length > 0;
 
@@ -553,12 +495,18 @@ export async function fetchLiveAisTrafficPayload(env?: PagesEnv): Promise<{
     source_mode: liveOk ? 'CANLI AIS' : 'ÇEVRİMDIŞI ÖNBELLEK',
     freshness: liveOk ? 'live' : 'cached_offline',
     airgap_strict: false,
-    source_url: 'https://meri.digitraffic.fi/api/ais/v1/locations',
+    source_url: sources[0]?.url ?? 'https://ais.openwaters.io/v1/vessels?bbox=35.0,23.0,41.6,30.0',
     fetched_at: fetchedAt,
     sha256: feedSha,
     vessel_count: vessels.length,
+    dropped_expired_count: aegeanRouted.droppedExpiredCount + northRouted.droppedExpiredCount,
+    sources,
     optional_streams: {
-      aisstream_configured: Boolean(env?.AISSTREAM_API_KEY?.trim()),
+      openwaters_active: sources.some((s) => s.id === 'openwaters'),
+      digitraffic_active: sources.some((s) => s.id === 'digitraffic'),
+      kystverket_active: sources.some((s) => s.id === 'kystverket'),
+      aisstream_configured: Boolean(aisstreamApiKey) && !isAisStreamRetired(nowFn()),
+      aisstream_retired: isAisStreamRetired(nowFn()),
       barentswatch_configured: Boolean(env?.BARENTSWATCH_CLIENT_ID?.trim()),
       marinetraffic_configured: Boolean(env?.MARINETRAFFIC_API_KEY?.trim()),
       vesselfinder_configured: Boolean(env?.VESSELFINDER_API_KEY?.trim()),

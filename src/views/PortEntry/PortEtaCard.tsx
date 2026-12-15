@@ -45,6 +45,7 @@ const COPY: Record<Lang, Record<string, string>> = {
     seaAtShip: 'Gemide şu an',
     srcAis: 'AIS',
     srcManual: 'elle girildi',
+    staleTag: 'bayat',
     ago: 'önce',
     note: 'ETA = deniz yolu mesafesi / hız. Akıntı, hava, pilot ve kanal bekleme süreleri dahil değildir.',
     sources: 'Kaynaklar',
@@ -84,6 +85,7 @@ const COPY: Record<Lang, Record<string, string>> = {
     seaAtShip: 'At the ship now',
     srcAis: 'AIS',
     srcManual: 'entered by you',
+    staleTag: 'stale',
     ago: 'ago',
     note: 'ETA = sea-lane distance / speed. Currents, weather, pilotage and canal waiting times are not included.',
     sources: 'Sources',
@@ -227,11 +229,33 @@ export function PortEtaCard(props: {
 
       {data && (
         <>
-          {pos &&
-            row(
-              c.position,
-              `${pos.lat.toFixed(3)}°, ${pos.lon.toFixed(3)}° · ${pos.source === 'manual' ? c.srcManual : `${c.srcAis}${data.positionAgeMinutes != null ? `, ${fmtAge(data.positionAgeMinutes, lang)} ${c.ago}` : ''}`}`
-            )}
+          {pos && (() => {
+            const isStale = pos.source !== 'manual' && data.positionAgeMinutes != null && data.positionAgeMinutes > 15;
+            const srcLabel =
+              pos.source === 'manual'
+                ? c.srcManual
+                : `${pos.source === 'digitraffic-ais' ? 'Digitraffic AIS' : pos.source === 'openwaters-ais' ? 'OpenWaters AIS' : c.srcAis}${
+                    data.positionAgeMinutes != null ? `, ${fmtAge(data.positionAgeMinutes, lang)} ${c.ago}` : ''
+                  }${isStale ? ` (${c.staleTag})` : ''}`;
+            return (
+              <div
+                key={c.position}
+                data-stale={isStale ? 'true' : 'false'}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  fontSize: 12.5,
+                  opacity: isStale ? 0.68 : 1,
+                }}
+              >
+                <span style={{ color: '#8CA2B3' }}>{c.position}</span>
+                <span style={{ color: isStale ? '#F5D58A' : '#E9F0F5', textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
+                  {`${pos.lat.toFixed(3)}°, ${pos.lon.toFixed(3)}° · ${srcLabel}`}
+                </span>
+              </div>
+            );
+          })()}
           {data.speed.kn != null && row(c.speed, `${data.speed.kn.toFixed(1)} kn · ${data.speed.source === 'manual' ? c.srcManual : 'AIS SOG'}`)}
           {data.route &&
             row(

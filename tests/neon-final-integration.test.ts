@@ -416,6 +416,15 @@ describe('CAELUS NEON — Final Integration & Zero-Fake Suite', () => {
     const invRes = await invariantsGet(makeCfContext('https://app.caelusmaritime.dev/api/v1/invariants'));
     expect(invRes.status).toBe(200);
     expect(invRes.headers.get('content-type')).toContain('application/json');
+    const inv = (await invRes.json()) as {
+      z3_mode: string;
+      z3_verified: boolean;
+      z3_cases: { verdict: string; as_expected: boolean }[];
+    };
+    expect(inv.z3_mode).toBe('ci_evidence');
+    expect(inv.z3_cases.length).toBeGreaterThanOrEqual(9);
+    expect(inv.z3_cases.some((c) => c.verdict === 'UNSAT')).toBe(true);
+    expect(inv.z3_verified).toBe(inv.z3_cases.every((c) => c.as_expected));
 
     const snapRes = await snapshotGet(makeCfContext('https://app.caelusmaritime.dev/api/v1/snapshot'));
     expect(snapRes.status).toBe(200);
