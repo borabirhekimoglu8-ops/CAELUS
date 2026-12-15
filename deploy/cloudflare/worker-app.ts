@@ -25,6 +25,12 @@ import * as v1VaultCryptoStatus from '../../functions/api/v1/vault/crypto-status
 import * as v1VaultSelfTest from '../../functions/api/v1/vault/self-test';
 import { handleCompanyApi } from '../../functions/api/v1/company/router';
 import { handleEntitiesApi } from '../../functions/api/v1/entities/router';
+import { handleMarketplaceApi } from '../../functions/api/v1/marketplace/router';
+import {
+  handleInboxApi,
+  handleInboundCompanyEmail,
+  type ForwardableEmailMessageLike,
+} from '../../functions/api/v1/inbox/router';
 import * as v1FleetImageTo3d from '../../functions/api/v1/fleet/image-to-3d';
 import * as v1ImoHarvest from '../../functions/api/v1/fleet/imo/[imo]/harvest-and-forge';
 import * as v1PhotoProxy from '../../functions/api/v1/fleet/photo-proxy';
@@ -102,6 +108,14 @@ async function routeApiRequest(
   // Port entity evidence chain: verified agents, authorities, derived views, DNS/meta claims, port-call-gated ratings.
   const entitiesResponse = await handleEntitiesApi(request, env, pathname);
   if (entitiesResponse) return finishMethodResponse(method, entitiesResponse);
+
+  // Port-call RFQ marketplace, anonymised DA benchmarks, Final DA variance & one-port beachhead scoreboard.
+  const marketplaceResponse = await handleMarketplaceApi(request, env, pathname);
+  if (marketplaceResponse) return finishMethodResponse(method, marketplaceResponse);
+
+  // Inbox-to-company-twin settings, .eml ingest & human review queue.
+  const inboxResponse = await handleInboxApi(request, env, pathname);
+  if (inboxResponse) return finishMethodResponse(method, inboxResponse);
 
   if (pathname === '/api/health') {
     if (method === 'GET' || method === 'HEAD') {
@@ -611,6 +625,29 @@ export default {
         );
       }),
     ]);
+    if (executionCtx?.waitUntil) {
+      executionCtx.waitUntil(task);
+    } else {
+      await task;
+    }
+  },
+
+  async email(
+    message: ForwardableEmailMessageLike,
+    env: WorkerEnv,
+    executionCtx?: { waitUntil(promise: Promise<unknown>): void }
+  ): Promise<void> {
+    const task = handleInboundCompanyEmail(message, env).catch((err) => {
+      console.error(
+        JSON.stringify({
+          level: 'error',
+          event: 'caelus_inbox_email_worker_error',
+          to: message.to,
+          message: err instanceof Error ? err.message : String(err),
+        })
+      );
+      message.setReject('CAELUS inbox internal error');
+    });
     if (executionCtx?.waitUntil) {
       executionCtx.waitUntil(task);
     } else {
