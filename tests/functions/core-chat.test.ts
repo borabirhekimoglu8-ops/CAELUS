@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { extractToolCalls, onRequestPost, parseHistory, CORE_CHAT_MODEL } from '../../functions/api/v1/core/chat';
+import {
+  extractToolCalls,
+  looksLikeLeakedToolCall,
+  onRequestPost,
+  parseHistory,
+  salvageLeakedToolCalls,
+  CORE_CHAT_MODEL,
+} from '../../functions/api/v1/core/chat';
 import { CORRIDORS, formatCorridorAnswer, rankCorridors } from '../../functions/api/v1/core/_corridor_ranking';
 import { emptyExtras, parseClientCertificates, runChatTool } from '../../functions/api/v1/core/_chat_tools';
 import { runCoreUiActions } from '../../src/voice/dualBrainAssistant';
@@ -106,11 +113,11 @@ describe('CAELUS Core chat tool loop', () => {
     expect(json.sources).toEqual([]);
   });
 
-  it('stops calling tools after the round limit and still answers', async () => {
-    let n = 0;
+  it('does not run the same tool call twice and makes the model answer from what it has', async () => {
+    const inputs: Array<Record<string, unknown>> = [];
     const ai = {
       run: vi.fn(async (_m: string, input: Record<string, unknown>) => {
-        n++;
+        inputs.push(structuredClone(input));
         if (input.tools) return { tool_calls: [{ name: 'find_port', arguments: { name: 'izmir' } }] };
         return { response: 'İzmir: TRIZM.' };
       }),
@@ -118,7 +125,72 @@ describe('CAELUS Core chat tool loop', () => {
     const res = await onRequestPost(ctx({ query: 'İzmir limanı' }, ai));
     const json = (await res.json()) as Record<string, unknown>;
     expect(json.answerText).toBe('İzmir: TRIZM.');
-    expect(n).toBe(6);
+    expect(json.tools_used).toEqual(['find_port']);
+    expect(json.repeated_tool_calls).toBe(1);
+    // call, repeat (skipped), forced answer without tools
+    expect(ai.run).toHaveBeenCalledTimes(3);
+    expect(inputs[2].tools).toBeUndefined();
+  });
+
+  it('sends tool calls back in the tool_calls shape with matching ids', async () => {
+    const inputs: Array<Record<string, unknown>> = [];
+    const ai = {
+      run: vi.fn(async (_m: string, input: Record<string, unknown>) => {
+        inputs.push(structuredClone(input));
+        if (inputs.length === 1) return { tool_calls: [{ name: 'find_port', arguments: { name: 'piraeus' } }] };
+        return { response: 'GRPIR.' };
+      }),
+    };
+    await onRequestPost(ctx({ query: 'Pire kodu?' }, ai));
+    const msgs = inputs[1].messages as Array<Record<string, unknown>>;
+    const asst = msgs.find((m) => m.role === 'assistant' && Array.isArray(m.tool_calls)) as {
+      tool_calls: Array<{ id: string; type: string; function: { name: string; arguments: string } }>;
+    };
+    expect(asst.tool_calls[0].type).toBe('function');
+    expect(JSON.parse(asst.tool_calls[0].function.arguments)).toEqual({ name: 'piraeus' });
+    const tool = msgs.find((m) => m.role === 'tool') as { tool_call_id: string };
+    expect(tool.tool_call_id).toBe(asst.tool_calls[0].id);
+  });
+
+  it('runs a tool call the model wrote as text instead of showing JSON', async () => {
+    let n = 0;
+    const ai = {
+      run: vi.fn(async () => {
+        n++;
+        if (n === 1) return { response: '{"type": "function", "name": "find_port", "arguments": {"name": "piraeus"}}' };
+        return { response: 'Pire: GRPIR.' };
+      }),
+    };
+    const res = await onRequestPost(ctx({ query: 'Pire kodu?' }, ai));
+    const json = (await res.json()) as Record<string, unknown>;
+    expect(json.answerText).toBe('Pire: GRPIR.');
+    expect(json.tools_used).toEqual(['find_port']);
+    expect(json.leak_repairs).toBe(1);
+  });
+
+  it('never returns an answer that names a tool', async () => {
+    const ai = { run: vi.fn(async () => ({ response: 'vessel_lookup aracını kullanıyorum.' })) };
+    const res = await onRequestPost(ctx({ query: 'MSC Oscar nerede?' }, ai));
+    const json = (await res.json()) as Record<string, unknown>;
+    expect(String(json.answerText)).not.toMatch(/vessel_lookup/);
+  });
+
+  it('spots leaked calls but not normal answers', () => {
+    expect(looksLikeLeakedToolCall('{"type": "function", "name": "vessel_lookup", "arguments": {"imo": "9074729"}}')).toBe(true);
+    expect(looksLikeLeakedToolCall('Bunun için voyage_eta aracını kullanıyorum.')).toBe(true);
+    expect(looksLikeLeakedToolCall('Pire limanının UN/LOCODE kodu GRPIR.')).toBe(false);
+    expect(salvageLeakedToolCalls('[{"name":"marine_weather","parameters":{"unlocode":"GRPIR"}}]')).toEqual([
+      { name: 'marine_weather', arguments: { unlocode: 'GRPIR' } },
+    ]);
+    expect(salvageLeakedToolCalls('{"name":"rm_rf","arguments":{}}')).toEqual([]);
+  });
+
+  it('uses a candidate model only from the allow-list', async () => {
+    const models: string[] = [];
+    const ai = { run: vi.fn(async (m: string) => (models.push(m), { response: 'ok' })) };
+    await onRequestPost(ctx({ query: 'SOLAS?', model: '@cf/openai/gpt-oss-120b' }, ai));
+    await onRequestPost(ctx({ query: 'SOLAS?', model: '@cf/some/expensive-model' }, ai));
+    expect(models).toEqual(['@cf/openai/gpt-oss-120b', CORE_CHAT_MODEL]);
   });
 
   it('returns 503 without the AI binding for general questions', async () => {

@@ -19,13 +19,27 @@ if (!inWorkersCi && fs.existsSync(path.join(staged, 'index.html'))) {
 }
 
 const dist = path.join(root, 'dist');
-if (inWorkersCi || !fs.existsSync(path.join(dist, 'index.html'))) {
+const distIndex = path.join(dist, 'index.html');
+const hasFreshDist =
+  fs.existsSync(distIndex) && Date.now() - fs.statSync(distIndex).mtimeMs < 10 * 60 * 1000;
+
+if (!hasFreshDist) {
   execSync('node scripts/stage-z3-wasm.mjs', { cwd: root, stdio: 'inherit' });
   execSync('npx vite build', { cwd: root, stdio: 'inherit' });
+} else if (inWorkersCi) {
+  console.log('[cf-workers-build] Reusing fresh dist/ built earlier in this Workers CI run.');
 }
 
 fs.rmSync(staged, { recursive: true, force: true });
 fs.cpSync(dist, staged, { recursive: true });
 // SPA fallback is handled by assets.not_found_handling; a _redirects file would loop.
 fs.rmSync(path.join(staged, '_redirects'), { force: true });
+// Keep oversized optional ONNX asyncify WASM chunks excluded from Workers static assets (< 25 MiB limit).
+const assetsIgnorePath = path.join(staged, '.assetsignore');
+const ignoreEntry = 'assets/ort-wasm-simd-threaded.asyncify-*.wasm';
+const existingIgnore = fs.existsSync(assetsIgnorePath) ? fs.readFileSync(assetsIgnorePath, 'utf8') : '';
+if (!existingIgnore.includes(ignoreEntry)) {
+  const prefix = existingIgnore.length > 0 && !existingIgnore.endsWith('\n') ? '\n' : '';
+  fs.writeFileSync(assetsIgnorePath, `${existingIgnore}${prefix}${ignoreEntry}\n`, 'utf8');
+}
 console.log('[cf-workers-build] Staged dist/ into .wrangler-dist-app.');

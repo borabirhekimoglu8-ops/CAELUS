@@ -472,7 +472,8 @@ describe('9. GitHub Actions workflow input injection & advisory scan guards', ()
   it('core-eval.yml passes inputs via env (never inline in run:) and caelus-ci.yml includes advisory scans', () => {
     const root = process.cwd();
     const coreEval = fs.readFileSync(path.join(root, '.github/workflows/core-eval.yml'), 'utf8');
-    expect(coreEval).toContain('CORE_EVAL_URL: ${{ inputs.url }}');
+    expect(coreEval).toContain("CAELUS_URL: ${{ inputs.url || 'https://app.caelusmaritime.dev' }}");
+    expect(coreEval).toContain('CAELUS_CORE_MODEL: ${{ inputs.model }}');
     expect(coreEval).not.toMatch(/^\s*run:.*\$\{\{\s*inputs\./m);
 
     const ci = fs.readFileSync(path.join(root, '.github/workflows/caelus-ci.yml'), 'utf8');

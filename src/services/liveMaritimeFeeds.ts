@@ -47,6 +47,13 @@ export interface LiveFeedsStatusPayload {
   lastLiveAt?: string | null;
 }
 
+export interface AisSourceEntry {
+  id: string;
+  url: string;
+  count: number;
+  newestUtc: string | null;
+}
+
 export interface LiveAisVesselTarget {
   id: string;
   imo: string;
@@ -62,14 +69,21 @@ export interface LiveAisVesselTarget {
   colreg_status: string;
   source_mode:
     | 'LIVE AIS'
+    | 'STALE AIS'
     | 'LOCAL NMEA'
     | 'RECORDED REPLAY'
     | 'CANLI AIS'
     | 'YEREL NMEA'
     | 'KAYITLI TEKRAR';
+  source_id?: string;
   source_name: string;
   source_url: string;
   fetched_at: string;
+  reported_at_utc?: string;
+  age_seconds?: number;
+  freshness?: 'live' | 'stale';
+  stale?: boolean;
+  estimated?: boolean;
   sha256: string;
   photo_url?: string;
 }
@@ -78,6 +92,7 @@ export interface LiveTrafficPayload {
   ok: boolean;
   source_mode:
     | 'LIVE AIS'
+    | 'STALE AIS'
     | 'LOCAL NMEA'
     | 'RECORDED REPLAY'
     | 'CANLI AIS'
@@ -88,6 +103,7 @@ export interface LiveTrafficPayload {
   fetched_at: string;
   sha256?: string;
   vessel_count: number;
+  sources?: AisSourceEntry[];
   vessels: LiveAisVesselTarget[];
   isOfflineCache?: boolean;
   lastLiveAt?: string | null;
