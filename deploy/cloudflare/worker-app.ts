@@ -31,6 +31,7 @@ import * as v1Ship3d from '../../functions/api/v1/fleet/ship3d';
 import * as v1AiModels from '../../functions/api/v1/ai-models';
 import * as v1Regulations from '../../functions/api/v1/regulations/country';
 import * as v1PortEntryRequirements from '../../functions/api/v1/port-entry/requirements';
+import * as v1PortEntryDecide from '../../functions/api/v1/port-entry/decide';
 import * as v1Weather from '../../functions/api/v1/weather';
 import * as v1SeaState from '../../functions/api/v1/sea-state';
 import * as v1MarketGazette from '../../functions/api/v1/market/gazette';
@@ -420,6 +421,16 @@ async function routeApiRequest(
   if (pathname === '/api/v1/port-entry/requirements') {
     if (method === 'GET' || method === 'HEAD') {
       return finishMethodResponse(method, await v1PortEntryRequirements.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/port-entry/decide') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1PortEntryDecide.onRequestGet());
+    }
+    if (method === 'POST') {
+      return v1PortEntryDecide.onRequestPost(ctx);
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }

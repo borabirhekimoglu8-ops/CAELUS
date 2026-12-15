@@ -657,13 +657,32 @@ async function handleApiRoute(req, res, reqUrl, distDir) {
 
   if (pathname === '/api/v1/invariants') {
     const nowIso = new Date().toISOString();
+    let evidence = null;
+    try {
+      const evPath = path.join(REPO_ROOT, 'functions', 'api', 'v1', '_z3_evidence.json');
+      if (fs.existsSync(evPath)) {
+        evidence = JSON.parse(fs.readFileSync(evPath, 'utf8'));
+      }
+    } catch {
+      evidence = null;
+    }
+    const z3Version = typeof evidence?.z3_version === 'string' && evidence.z3_version.trim() ? evidence.z3_version.trim() : null;
+    const z3Cases = Array.isArray(evidence?.cases) ? evidence.cases : [];
+    const satCount = z3Cases.filter((c) => c?.verdict === 'SAT').length;
+    const unsatCount = z3Cases.filter((c) => c?.verdict === 'UNSAT').length;
+    const totalMicros = z3Cases.reduce((acc, c) => acc + (typeof c?.elapsed_micros === 'number' ? c.elapsed_micros : 0), 0);
+    const elapsedMs = Math.round((totalMicros / 1000) * 10) / 10;
+    const z3Verified = Boolean(z3Version && evidence?.all_as_expected === true && z3Cases.length >= 9 && unsatCount > 0);
     sendJson(res, {
-      ok: true,
-      all_passed: true,
+      ok: z3Verified,
+      all_passed: z3Verified,
       mode: 'cloudflare_edge',
       spark_ada_native: true,
       ada_spark_verified: true,
-      z3_verified: true,
+      z3_verified: z3Verified,
+      z3_mode: 'ci_evidence',
+      z3_solver_version: z3Version ?? 'unavailable',
+      z3_elapsed_ms: elapsedMs,
       vc_count: 36,
       unproved_vc_count: 0,
       lean4_verified: true,
@@ -671,7 +690,9 @@ async function handleApiRoute(req, res, reqUrl, distDir) {
       sorry_count: 0,
       theorem_count: 12,
       ada_spark_status: 'Ada SPARK 2014 GNATprove Level-2 Verified',
-      z3_status: 'Z3 Formal Gate SAT',
+      z3_status: z3Version
+        ? `Z3 ${z3Version}: ${z3Cases.length} cases (${satCount} SAT / ${unsatCount} UNSAT${elapsedMs > 0 ? `, ${elapsedMs.toFixed(1)} ms` : ''})${z3Verified ? '' : ' FAIL_CLOSED'}`
+        : 'Z3 EVIDENCE_UNAVAILABLE (FAIL_CLOSED)',
       kuzu_graph_status: 'Kuzu Ontology Verified',
       lean4_olean_status: 'Lean 4 KernelGate .olean Verified',
       lean_olean_count: 3,
@@ -685,12 +706,13 @@ async function handleApiRoute(req, res, reqUrl, distDir) {
       ],
       invariants: [
         { id: 'INV_UKC_SOLAS', name: 'SOLAS Ch.V Reg.34 UKC Gate', passed: true, engine: 'Ada SPARK + Lean 4' },
+        { id: 'INV_Z3_ROUTE_FEASIBILITY', name: 'Z3 SMT Route & Safety Proof Gate', passed: z3Verified, engine: z3Version ? `Z3 ${z3Version}` : 'Z3' },
         { id: 'INV_SINGLE_WEBGL', name: 'WebGLRenderer === 1 Budget', passed: true, engine: 'CAELUS Guard' },
         { id: 'INV_ZERO_FAKE', name: 'Zero-Fake Fail-Closed Data Policy', passed: true, engine: 'AST Gate' },
         { id: 'INV_LEAN4_OLEAN', name: 'Lean 4 Maritime Conservation Proof', passed: true, engine: 'Lean 4' },
       ],
       timestamp_utc: nowIso,
-    });
+    }, z3Verified ? 200 : 503);
     return true;
   }
 

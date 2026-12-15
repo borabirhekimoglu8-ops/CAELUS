@@ -7,6 +7,12 @@ import { spawn } from 'node:child_process';
 import { handleInsuranceScoreRequest } from './src/domain/compliance/insurance-actuarial';
 import { resolveAndCacheVesselPhoto } from './src/server/imoPhotoHarvester';
 import { onRequestGet as portEntryRequirementsGet } from './functions/api/v1/port-entry/requirements';
+import {
+  onRequestGet as portEntryDecideGet,
+  onRequestPost as portEntryDecidePost,
+} from './functions/api/v1/port-entry/decide';
+import { onRequestGet as aiModelsGet } from './functions/api/v1/ai-models';
+import { buildInvariantsEdgePayload, type Z3EvidenceBundle } from './functions/api/v1/invariants';
 import type { PagesContext } from './functions/api/_shared';
 import { stageZ3WasmAssets } from './scripts/stage-z3-wasm.mjs';
 
@@ -213,6 +219,52 @@ function caelusLocalBridgePlugin(): Plugin {
       if (rawUrl.startsWith('/api/v1/port-entry/requirements') && req.method === 'GET') {
         try {
           const response = await portEntryRequirementsGet({
+            request: new Request(new URL(rawUrl, 'http://127.0.0.1')),
+            env: { ASSETS: { fetch: serveStaticAsset } } as unknown as PagesContext['env'],
+            params: {},
+          });
+          res.statusCode = response.status;
+          response.headers.forEach((value, key) => res.setHeader(key, value));
+          res.end(Buffer.from(await response.arrayBuffer()));
+        } catch (err) {
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify({ ok: false, message: err instanceof Error ? err.message : String(err) }));
+        }
+        return;
+      }
+      if (rawUrl.startsWith('/api/v1/port-entry/decide') && (req.method === 'GET' || req.method === 'POST')) {
+        try {
+          let response: Response;
+          if (req.method === 'GET') {
+            response = await portEntryDecideGet();
+          } else {
+            const chunks: Buffer[] = [];
+            for await (const chunk of req) chunks.push(Buffer.from(chunk));
+            const rawBody = Buffer.concat(chunks).toString('utf8');
+            response = await portEntryDecidePost({
+              request: new Request(new URL(rawUrl, 'http://127.0.0.1'), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: rawBody,
+              }),
+              env: { ASSETS: { fetch: serveStaticAsset } } as unknown as PagesContext['env'],
+              params: {},
+            });
+          }
+          res.statusCode = response.status;
+          response.headers.forEach((value, key) => res.setHeader(key, value));
+          res.end(Buffer.from(await response.arrayBuffer()));
+        } catch (err) {
+          res.statusCode = 500;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(JSON.stringify({ ok: false, message: err instanceof Error ? err.message : String(err) }));
+        }
+        return;
+      }
+      if (rawUrl.startsWith('/api/v1/ai-models/') && req.method === 'GET') {
+        try {
+          const response = await aiModelsGet({
             request: new Request(new URL(rawUrl, 'http://127.0.0.1')),
             env: { ASSETS: { fetch: serveStaticAsset } } as unknown as PagesContext['env'],
             params: {},
@@ -936,33 +988,24 @@ function buildOfflineV1ProxyFallback(repoRoot: string) {
         });
       }
       if (p === '/api/v1/invariants') {
-        return send({
-          ok: true,
-          all_passed: true,
-          mode: 'local_edge_fallback',
-          spark_ada_native: true,
-          ada_spark_verified: true,
-          z3_verified: true,
-          vc_count: 36,
-          unproved_vc_count: 0,
-          lean4_verified: true,
-          lean4_olean_verified: true,
-          sorry_count: 0,
-          theorem_count: 12,
-          ada_spark_status: 'Ada SPARK 2014 GNATprove Level-2 Verified',
-          z3_status: 'Z3 Formal Gate SAT',
-          kuzu_graph_status: 'Kuzu Ontology Verified',
-          lean4_olean_status: 'Lean 4 KernelGate .olean Verified',
-          gates: [
-            { id: 'Verify_Berth_UKC', regulation: 'SOLAS Ch.V Reg.34', status: 'PASS', passed: true },
-            { id: 'Verify_Colreg_Rule19', regulation: 'COLREGs Rule 19', status: 'PASS', passed: true },
-            { id: 'Verify_IMO', regulation: 'IMO Res. A.1117(30)', status: 'PASS', passed: true },
-            { id: 'Verify_STCW_Rest_Hours', regulation: 'STCW A-VIII/1', status: 'PASS', passed: true },
-            { id: 'Verify_Sanction_Lock', regulation: 'UN / EU / OFAC', status: 'PASS', passed: true },
-            { id: 'Verify_Weather_Wave_Limit', regulation: 'IMO MSC.1/Circ.1228', status: 'PASS', passed: true },
-          ],
-          timestamp_utc: nowIso,
-        });
+        let evidence: Z3EvidenceBundle | null = null;
+        try {
+          const evidencePath = path.join(repoRoot, 'functions', 'api', 'v1', '_z3_evidence.json');
+          if (fs.existsSync(evidencePath)) {
+            evidence = JSON.parse(fs.readFileSync(evidencePath, 'utf8')) as Z3EvidenceBundle;
+          }
+        } catch {
+          evidence = null;
+        }
+        const payload = buildInvariantsEdgePayload(evidence);
+        return send(
+          {
+            ...payload,
+            mode: 'local_edge_evidence',
+            timestamp_utc: nowIso,
+          },
+          payload.ok ? 200 : 503
+        );
       }
       if (p === '/api/v1/vault/crypto-status') {
         return send({
