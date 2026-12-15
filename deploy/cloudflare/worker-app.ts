@@ -459,9 +459,9 @@ async function routeApiRequest(
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
 
-  if (pathname === '/api/v1/fleet/ship3d') {
-    if (method === 'POST') return v1Ship3d.onRequestPost(ctx);
-    if (method === 'GET') return v1Ship3d.onRequestGet(ctx);
+  if (pathname === '/api/v1/fleet/ship3d' || pathname.startsWith('/api/v1/fleet/ship3d/')) {
+    const ship3dResp = await v1Ship3d.handleShip3dApi(request, env, pathname);
+    if (ship3dResp) return finishMethodResponse(method, ship3dResp);
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
 

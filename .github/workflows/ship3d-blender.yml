@@ -1,0 +1,109 @@
+name: CAELUS Ship 3D — Stage 1 Headless Blender Worker
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+    inputs:
+      max_jobs:
+        description: 'Maximum queued Blender jobs to process in this run'
+        required: false
+        default: '5'
+      verify_corpus:
+        description: 'Run 3-IMO corpus end-to-end OIDC + Blender verification instead of production queue'
+        type: boolean
+        required: false
+        default: false
+  pull_request:
+    branches: [main, master]
+    paths:
+      - 'services/ship3d-blender/**'
+      - 'functions/api/v1/fleet/**'
+      - 'db/d1/0003_ship3d_jobs.sql'
+      - '.github/workflows/ship3d-blender.yml'
+      - 'src/data/ship3dQueueClient.ts'
+      - 'src/views/FleetStudio/**'
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: ship3d-blender-${{ github.event_name == 'pull_request' && github.head_ref || 'queue' }}
+  cancel-in-progress: false
+
+env:
+  BLENDER_VERSION: '4.2.8'
+  BLENDER_DIR: '${{ runner.temp }}/blender-4.2.8'
+
+jobs:
+  blender-stage1:
+    name: Headless Blender 3D Ship Worker (Stage 1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Install headless Linux libraries for Blender
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends \
+            libx11-6 libxi6 libxfixes3 libxrender1 libxxf86vm1 \
+            libxkbcommon0 libsm6 libice6 libgl1 libegl1 libgomp1
+
+      - name: Cache pinned Blender ${{ env.BLENDER_VERSION }} LTS Linux tarball
+        id: cache-blender
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.BLENDER_DIR }}
+          key: blender-linux-x64-${{ env.BLENDER_VERSION }}-v1
+
+      - name: Download & extract Blender ${{ env.BLENDER_VERSION }} LTS
+        if: steps.cache-blender.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "${{ env.BLENDER_DIR }}"
+          TARBALL="blender-${{ env.BLENDER_VERSION }}-linux-x64.tar.xz"
+          URL_PRIMARY="https://download.blender.org/release/Blender4.2/${TARBALL}"
+          URL_MIRROR="https://mirror.clarkson.edu/blender/release/Blender4.2/${TARBALL}"
+          curl -fSL --retry 3 --retry-delay 3 "${URL_PRIMARY}" -o "/tmp/${TARBALL}" || \
+            curl -fSL --retry 3 --retry-delay 3 "${URL_MIRROR}" -o "/tmp/${TARBALL}"
+          tar -xf "/tmp/${TARBALL}" -C "${{ env.BLENDER_DIR }}" --strip-components=1
+          rm -f "/tmp/${TARBALL}"
+
+      - name: Verify headless Blender binary
+        run: |
+          "${{ env.BLENDER_DIR }}/blender" --version
+
+      - name: Install Node dependencies (PR / corpus verification mode)
+        if: github.event_name == 'pull_request' || inputs.verify_corpus == true
+        run: npm ci --legacy-peer-deps || npm install --legacy-peer-deps
+
+      - name: Run 3-IMO End-to-End OIDC + Blender Verification (Stolt Pelican, Venta Maersk, Blue Star Myconos)
+        if: github.event_name == 'pull_request' || inputs.verify_corpus == true
+        env:
+          BLENDER_BIN: ${{ env.BLENDER_DIR }}/blender
+          SHIP3D_CORPUS_OUT_DIR: ${{ runner.temp }}/ship3d-corpus-out
+        run: npx tsx services/ship3d-blender/verify_e2e_corpus.mjs
+
+      - name: Upload 3-IMO Blender GLB Corpus Artifact
+        if: github.event_name == 'pull_request' || inputs.verify_corpus == true
+        uses: actions/upload-artifact@v4
+        with:
+          name: ship3d-blender-corpus-glbs
+          path: ${{ runner.temp }}/ship3d-corpus-out
+          retention-days: 14
+
+      - name: Process queued Blender jobs on production queue
+        if: github.event_name != 'pull_request' && inputs.verify_corpus != true
+        env:
+          BLENDER_BIN: ${{ env.BLENDER_DIR }}/blender
+          CAELUS_API_BASE: https://app.caelusmaritime.dev
+          SHIP3D_MAX_JOBS: ${{ inputs.max_jobs || '5' }}
+        run: node services/ship3d-blender/worker.mjs

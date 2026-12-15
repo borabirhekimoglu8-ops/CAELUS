@@ -58,6 +58,10 @@ import { ProvenancePopover } from '../../components/ui/ProvenancePopover';
 import { computeWaveMotion, waveMotionAttitude, type WaveMotion } from '../../domain/seaState/seaState';
 import type { TwinSeaContext } from '../../data/voyageClient';
 import { useRapidsLakehouseStore, rapidsLakehouseStore } from '../../data/rapidsLakehouseStore';
+import {
+  formatShip3dTimestampUtc,
+  type StudioShip3dProvenanceState,
+} from '../../data/ship3dQueueClient';
 import { useI18n, type CaelusLocale } from '../../i18n';
 import {
   applyCutawayAndWireframeState,
@@ -338,6 +342,8 @@ interface FleetStudio3DRoomProps {
   vaultRecords?: readonly SealedFleetVesselRecord[];
   /** Puts a ship from the strip on the stage. */
   onOpenFleetShip?: (ship: StudioFleetShip) => void;
+  /** Active 3D model provenance (`blender-base` / `pixal3d` / in-browser) and build timestamp. */
+  ship3dProvenance?: StudioShip3dProvenanceState | null;
 }
 
 /**
@@ -417,6 +423,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
   fleetShips = [],
   vaultRecords = [],
   onOpenFleetShip,
+  ship3dProvenance = null,
 }) => {
   const { tf, tDiag, fmtMaritimeNum, t, locale } = useI18n();
   const stageCopy = STAGE_V7_COPY[locale] ?? STAGE_V7_COPY.en;
@@ -1284,6 +1291,71 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
                   {t('ui.labelSha')} {glbSha256 ? glbSha256.slice(0, 12) : '—'}
                 </span>
               </div>
+              {ship3dProvenance && (
+                <div
+                  data-testid="studio-ship3d-provenance"
+                  data-provenance={ship3dProvenance.provenance}
+                  className="caelus-telemetry-num"
+                  style={{
+                    marginTop: '6px',
+                    padding: '4px 8px',
+                    borderRadius: '0px',
+                    border: `1px solid ${
+                      ship3dProvenance.provenance === 'pixal3d'
+                        ? '#34D399'
+                        : ship3dProvenance.provenance === 'blender-base'
+                          ? '#38BDF8'
+                          : 'rgba(148, 163, 184, 0.35)'
+                    }`,
+                    background: 'rgba(5, 8, 15, 0.86)',
+                    color: '#E2E8F0',
+                    fontSize: '11px',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    gap: '6px',
+                  }}
+                >
+                  <strong
+                    data-testid="studio-ship3d-provenance-label"
+                    style={{
+                      color:
+                        ship3dProvenance.provenance === 'pixal3d'
+                          ? '#34D399'
+                          : ship3dProvenance.provenance === 'blender-base'
+                            ? '#38BDF8'
+                            : '#CBD5E1',
+                    }}
+                  >
+                    {ship3dProvenance.provenance === 'in-browser'
+                      ? ship3dProvenance.engineLabel
+                      : ship3dProvenance.provenance}
+                  </strong>
+                  {ship3dProvenance.createdUtc && (
+                    <span data-testid="studio-ship3d-created-utc" style={{ color: '#94A3B8' }}>
+                      {formatShip3dTimestampUtc(ship3dProvenance.createdUtc)}
+                    </span>
+                  )}
+                  {(ship3dProvenance.blenderStatus === 'queued' || ship3dProvenance.blenderStatus === 'running') && (
+                    <span style={{ color: '#38BDF8' }}>
+                      {locale === 'tr' ? `Blender: ${ship3dProvenance.blenderStatus}` : `Blender: ${ship3dProvenance.blenderStatus}`}
+                    </span>
+                  )}
+                  {(ship3dProvenance.pixal3dStatus === 'queued' || ship3dProvenance.pixal3dStatus === 'running') && (
+                    <span style={{ color: '#A7F3D0' }}>
+                      {locale === 'tr' ? `Pixal3D: ${ship3dProvenance.pixal3dStatus}` : `Pixal3D: ${ship3dProvenance.pixal3dStatus}`}
+                    </span>
+                  )}
+                  {ship3dProvenance.rejectionReason && (
+                    <span
+                      data-testid="studio-ship3d-rejection-reason"
+                      style={{ color: '#FBBF24', flexBasis: '100%' }}
+                    >
+                      {ship3dProvenance.rejectionReason}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
