@@ -18,8 +18,20 @@ export interface ParsedEmailAttachment {
   extractedText: string;
 }
 
+export interface ParsedHeaderField {
+  /** Lower-cased header name. */
+  name: string;
+  value: string;
+}
+
 export interface ParsedMimeEmail {
   headers: Record<string, string>;
+  /**
+   * Top-level header fields in wire order (topmost first). Trace headers such as
+   * `Authentication-Results` are prepended by each receiving hop, so only the topmost
+   * one written by our own receiver can be trusted (RFC 8601 §5).
+   */
+  headerList: ParsedHeaderField[];
   from: string;
   to: string;
   subject: string;
@@ -37,7 +49,28 @@ export interface SenderAuthVerdict {
   spf: 'pass' | 'fail' | 'none';
   dkim: 'pass' | 'fail' | 'none';
   domainAllowed: boolean;
+  /** authserv-id of the Authentication-Results header the verdict was read from, or null. */
+  trustedAuthservId: string | null;
   reason: string;
+}
+
+/**
+ * authserv-id written by Cloudflare Email Routing on the `Authentication-Results` and
+ * `Received-SPF` headers it prepends to every inbound message before the Email Worker runs.
+ */
+export const CLOUDFLARE_EMAIL_ROUTING_AUTHSERV_ID = 'mx.cloudflare.net';
+
+export interface SenderAuthOptions {
+  /**
+   * `email_routing` (default): the message came through Cloudflare Email Routing, so the
+   * topmost `Authentication-Results` written by a trusted authserv-id decides SPF/DKIM.
+   * `member_upload`: a signed-in fleet_manager uploaded the `.eml` by hand. Every header in
+   * such a file is under the uploader's control, so no SPF/DKIM claim in it is believed;
+   * the message is accepted on the member's own authority, still only from a proven domain.
+   */
+  mode?: 'email_routing' | 'member_upload';
+  /** authserv-ids whose results are trusted. Default: Cloudflare Email Routing only. */
+  trustedAuthservIds?: readonly string[];
 }
 
 export interface ExtractedMaritimeOperation {
@@ -163,6 +196,22 @@ function splitHeaderAndBody(raw: string): { rawHeaders: string; body: string } {
   const sepLf = raw.indexOf('\n\n');
   if (sepLf !== -1) return { rawHeaders: raw.slice(0, sepLf), body: raw.slice(sepLf + 2) };
   return { rawHeaders: raw, body: '' };
+}
+
+function parseHeaderList(rawHeaders: string): ParsedHeaderField[] {
+  const out: ParsedHeaderField[] = [];
+  const lines = rawHeaders.replace(/\r\n/g, '\n').split('\n');
+  for (const line of lines) {
+    if (/^[ \t]/.test(line)) {
+      const last = out[out.length - 1];
+      if (last) last.value = `${last.value} ${line.trim()}`.trim();
+      continue;
+    }
+    const idx = line.indexOf(':');
+    if (idx <= 0) continue;
+    out.push({ name: line.slice(0, idx).trim().toLowerCase(), value: line.slice(idx + 1).trim() });
+  }
+  return out;
 }
 
 function parseHeaders(rawHeaders: string): Record<string, string> {
@@ -473,6 +522,7 @@ export async function parseRawMimeEmail(rawInput: Uint8Array | string): Promise<
   const raw = typeof rawInput === 'string' ? rawInput : utf8Decoder.decode(rawInput);
   const { rawHeaders } = splitHeaderAndBody(raw);
   const headers = parseHeaders(rawHeaders);
+  const headerList = parseHeaderList(rawHeaders);
 
   const textParts: string[] = [];
   const htmlParts: string[] = [];
@@ -482,6 +532,7 @@ export async function parseRawMimeEmail(rawInput: Uint8Array | string): Promise<
   const textBody = (textParts.length > 0 ? textParts.join('\n\n') : htmlParts.join('\n\n')).trim();
   return {
     headers,
+    headerList,
     from: headers['from'] || '',
     to: headers['to'] || '',
     subject: headers['subject'] || '',
@@ -507,55 +558,161 @@ export function extractDomainFromAddress(addr: string): string {
   return at >= 0 ? email.slice(at + 1).trim().toLowerCase() : '';
 }
 
+function domainAligned(a: string, b: string): boolean {
+  if (!a || !b) return false;
+  return a === b || a.endsWith(`.${b}`) || b.endsWith(`.${a}`);
+}
+
+function stripHeaderComments(value: string): string {
+  // RFC 5322 comments may nest one level in practice; two passes cover it.
+  return value.replace(/\([^()]*\)/g, ' ').replace(/\([^()]*\)/g, ' ');
+}
+
+interface AuthResultEntry {
+  method: string;
+  result: string;
+  props: Record<string, string>;
+}
+
+/** Parses one `Authentication-Results` value (RFC 8601) into its authserv-id and results. */
+export function parseAuthenticationResults(value: string): { authservId: string; results: AuthResultEntry[] } {
+  const clean = stripHeaderComments(value);
+  const segments = clean.split(';').map((seg) => seg.trim());
+  const authservId = (segments.shift() || '').split(/\s+/)[0]?.trim().toLowerCase() ?? '';
+  const results: AuthResultEntry[] = [];
+  for (const seg of segments) {
+    if (!seg) continue;
+    const tokens = seg.split(/\s+/).filter(Boolean);
+    const first = /^([a-z0-9_-]+)\s*=\s*([a-z0-9_-]+)$/i.exec(tokens[0] ?? '');
+    if (!first) continue;
+    const props: Record<string, string> = {};
+    for (const tok of tokens.slice(1)) {
+      const kv = /^([a-z0-9_.-]+)\s*=\s*"?([^"\s]+)"?$/i.exec(tok);
+      if (kv) props[kv[1].toLowerCase()] = kv[2];
+    }
+    results.push({ method: first[1].toLowerCase(), result: first[2].toLowerCase(), props });
+  }
+  return { authservId, results };
+}
+
 /**
- * Verifies that the sending domain belongs to the company's owned/configured domains
- * AND passed SPF or DKIM authentication headers before processing an inbound email.
+ * Verifies an inbound email before CAELUS processes it.
+ *
+ * 1. The visible `From:` domain (the identity DMARC protects) must be one of the company's
+ *    domains whose ownership was proven by DNS TXT record.
+ * 2. In `email_routing` mode only the topmost `Authentication-Results` header is read, and only
+ *    when its authserv-id is our own receiver (Cloudflare Email Routing). A sender can put any
+ *    `Authentication-Results: spf=pass` line in the message it sends; those sit lower in the
+ *    header block and are ignored.
+ * 3. SPF or DKIM must pass *aligned* with the `From:` domain (DMARC relaxed alignment).
  */
 export function verifySenderDomainAuth(
   parsed: ParsedMimeEmail,
   envelopeFrom: string,
-  allowedDomains: readonly string[]
+  allowedDomains: readonly string[],
+  options: SenderAuthOptions = {}
 ): SenderAuthVerdict {
-  const envDomain = extractDomainFromAddress(envelopeFrom || parsed.from);
+  const mode = options.mode ?? 'email_routing';
+  const trustedIds = (options.trustedAuthservIds ?? [CLOUDFLARE_EMAIL_ROUTING_AUTHSERV_ID]).map((d) =>
+    d.trim().toLowerCase()
+  );
   const headerFromDomain = extractDomainFromAddress(parsed.from);
-  const senderDomain = envDomain || headerFromDomain;
+  const envDomain = extractDomainFromAddress(envelopeFrom || '');
+  const senderDomain = headerFromDomain;
 
   const normalizedAllowed = allowedDomains
     .map((d) => d.trim().toLowerCase().replace(/^@/, ''))
     .filter(Boolean);
-
   const domainAllowed =
     Boolean(senderDomain) &&
     normalizedAllowed.some((d) => senderDomain === d || senderDomain.endsWith(`.${d}`));
 
-  const authStr = `${parsed.authResults} ${parsed.receivedSpf}`.toLowerCase();
-  const spf: 'pass' | 'fail' | 'none' = /\bspf=pass\b|\bpass\s*\(/i.test(authStr)
-    ? 'pass'
-    : /\bspf=(?:fail|softfail|permerror)\b|\bfail\s*\(/i.test(authStr)
-      ? 'fail'
-      : 'none';
-  const dkim: 'pass' | 'fail' | 'none' = /\bdkim=pass\b/i.test(authStr)
-    ? 'pass'
-    : /\bdkim=(?:fail|permerror)\b/i.test(authStr)
-      ? 'fail'
-      : 'none';
+  if (mode === 'member_upload') {
+    return {
+      verified: domainAllowed,
+      senderDomain,
+      spf: 'none',
+      dkim: 'none',
+      domainAllowed,
+      trustedAuthservId: null,
+      reason: domainAllowed ? 'member_attested_upload' : 'sender_domain_not_owned',
+    };
+  }
 
-  // Ensure DKIM/SPF alignment does not pass on a different unrelated domain if header.d is explicitly present
-  const dkimDomMatch = /header\.d=([a-z0-9.-]+)/i.exec(authStr);
-  const dkimAligned =
-    dkim === 'pass' &&
-    (!dkimDomMatch ||
-      dkimDomMatch[1].toLowerCase() === senderDomain ||
-      senderDomain.endsWith(`.${dkimDomMatch[1].toLowerCase()}`));
+  const headerList = parsed.headerList ?? [];
+  const topAuth = headerList.find((h) => h.name === 'authentication-results');
+  const parsedTop = topAuth ? parseAuthenticationResults(topAuth.value) : null;
+  const trustedTop = parsedTop && trustedIds.includes(parsedTop.authservId) ? parsedTop : null;
 
-  const authPassed = spf === 'pass' || dkimAligned;
-  const verified = domainAllowed && authPassed && spf !== 'fail' && dkim !== 'fail';
+  let spf: 'pass' | 'fail' | 'none' = 'none';
+  let dkim: 'pass' | 'fail' | 'none' = 'none';
+  let spfAligned = false;
+  let dkimAligned = false;
+
+  if (trustedTop) {
+    for (const r of trustedTop.results) {
+      if (r.method === 'spf') {
+        const mailFrom = r.props['smtp.mailfrom'] ?? '';
+        const mailFromDomain = mailFrom.includes('@')
+          ? extractDomainFromAddress(mailFrom)
+          : mailFrom.toLowerCase() || envDomain;
+        if (r.result === 'pass') {
+          spf = 'pass';
+          if (domainAligned(mailFromDomain, senderDomain)) spfAligned = true;
+        } else if (spf !== 'pass' && (r.result === 'fail' || r.result === 'softfail' || r.result === 'permerror')) {
+          spf = 'fail';
+        }
+      } else if (r.method === 'dkim') {
+        const d = (r.props['header.d'] ?? r.props['header.i']?.replace(/^.*@/, '') ?? '').toLowerCase();
+        if (r.result === 'pass') {
+          dkim = 'pass';
+          if (domainAligned(d, senderDomain)) dkimAligned = true;
+        } else if (dkim !== 'pass' && (r.result === 'fail' || r.result === 'permerror')) {
+          dkim = 'fail';
+        }
+      }
+    }
+  }
+
+  // `Received-SPF` (RFC 7208 §9.1) is also prepended by the receiver: only the topmost one,
+  // and only when our receiver wrote it, may fill in a missing SPF result.
+  if (spf === 'none') {
+    const topSpf = headerList.find((h) => h.name === 'received-spf');
+    if (topSpf) {
+      const v = topSpf.value.toLowerCase();
+      const writtenByTrusted = trustedIds.some(
+        (id) => v.includes(`receiver=${id}`) || v.includes(`(${id}:`) || v.includes(`(${id} `)
+      );
+      if (writtenByTrusted) {
+        const res = /^\s*([a-z]+)/.exec(v)?.[1] ?? '';
+        if (res === 'pass') {
+          spf = 'pass';
+          const env = /envelope-from=<?"?([^\s;">]+)/.exec(v)?.[1] ?? envelopeFrom;
+          if (domainAligned(extractDomainFromAddress(env) || envDomain, senderDomain)) spfAligned = true;
+        } else if (res === 'fail' || res === 'softfail' || res === 'permerror') {
+          spf = 'fail';
+        }
+      }
+    }
+  }
+
+  const authPassed = spfAligned || dkimAligned;
+  const verified = domainAllowed && authPassed;
 
   let reason = 'verified';
   if (!domainAllowed) reason = 'sender_domain_not_owned';
-  else if (!authPassed || spf === 'fail' || dkim === 'fail') reason = 'spf_dkim_verification_failed';
+  else if (!trustedTop && spf === 'none') reason = 'no_trusted_authentication_results';
+  else if (!authPassed) reason = 'spf_dkim_verification_failed';
 
-  return { verified, senderDomain, spf, dkim, domainAllowed, reason };
+  return {
+    verified,
+    senderDomain,
+    spf,
+    dkim,
+    domainAllowed,
+    trustedAuthservId: trustedTop ? trustedTop.authservId : null,
+    reason,
+  };
 }
 
 function parseTimestampToIsoUtc(raw: string): string | null {

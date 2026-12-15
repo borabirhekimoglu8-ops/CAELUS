@@ -246,32 +246,31 @@ export async function handleMarketplaceApi(
       }
       const db = env.DB;
       if (!db) {
+        // No database bound: nothing has been counted, so every figure is "no data" (null),
+        // never a zero that would read as "this port has no agents".
         return jsonResponse({
           ok: true,
           db_bound: false,
+          data_available: false,
           unlocode: rawCode,
           country_iso2: rawCode.slice(0, 2),
-          agents_total: 0,
-          agents_verified: 0,
-          agents_claimed: 0,
+          agents_total: null,
+          agents_verified: null,
+          agents_claimed: null,
           agents_verified_share_pct: null,
-          tugs_identified: 0,
-          pilots_identified: 0,
-          tugs_and_pilots_verified: 0,
-          authorities_listed: 0,
-          authorities_verified: 0,
-          lineup_coverage: {
-            has_active_feed: false,
-            approved_extractors: 0,
-            pending_proposals: 0,
-          },
-          active_owners: 0,
-          active_offering_agents: 0,
-          open_rfqs: 0,
-          awarded_port_calls: 0,
-          consented_da_samples: 0,
+          tugs_identified: null,
+          pilots_identified: null,
+          tugs_and_pilots_verified: null,
+          authorities_listed: null,
+          authorities_verified: null,
+          lineup_coverage: null,
+          active_owners: null,
+          active_offering_agents: null,
+          open_rfqs: null,
+          awarded_port_calls: null,
+          consented_da_samples: null,
           benchmark_min_samples: BENCHMARK_MIN_SAMPLES,
-          benchmark_ready: false,
+          benchmark_ready: null,
           fetched_at_utc: nowIso,
         });
       }
@@ -401,6 +400,7 @@ export async function handleMarketplaceApi(
       return jsonResponse({
         ok: true,
         db_bound: true,
+        data_available: true,
         unlocode: rawCode,
         country_iso2: rawCode.slice(0, 2),
         agents_total: agentsTotal,

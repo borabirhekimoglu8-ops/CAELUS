@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { render, fireEvent, screen } from '@testing-library/react';
+import { render, fireEvent, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -213,7 +213,10 @@ describe('CARBON MİMARİ OMURGA — Küresel SeaRoute, Marka Kabuğu, 4 Görsel
     fireEvent.click(screen.getByText('3D World Globe'));
     await screen.findByTestId('mock-maritime-map', {}, { timeout: 5000 });
     expect(screen.getByTestId('mock-maritime-map')).toHaveAttribute('data-projection', 'globe');
-    expect(webglBudgetGuard.getSnapshot().activeOwner).toBe('maplibre-deck');
+    // The map claims the WebGL budget in a passive effect. The lazy scene can commit (so the
+    // test id is already in the DOM) a moment before that effect runs on a busy runner, so wait
+    // for the claim itself instead of reading it in the same tick.
+    await waitFor(() => expect(webglBudgetGuard.getSnapshot().activeOwner).toBe('maplibre-deck'), { timeout: 5000 });
     expect(webglBudgetGuard.getSnapshot().maxBudget).toBe(1);
     expect(webglBudgetGuard.getSnapshot().activeCount).toBeLessThanOrEqual(1);
   });
