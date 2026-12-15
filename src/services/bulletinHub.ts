@@ -23,6 +23,17 @@ function emit(): void {
   subs.forEach((fn) => fn());
 }
 
+function sameSegments(a: readonly BulletinSegment[], b: readonly BulletinSegment[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i += 1) {
+    if (a[i].text !== b[i].text || a[i].lang !== b[i].lang || a[i].itemId !== b[i].itemId) {
+      return false;
+    }
+  }
+  return true;
+}
+
 function build(next: BulletinSegment[]): void {
   player?.dispose();
   segments = next;
@@ -46,9 +57,11 @@ export const bulletinHub = {
   },
   getState: (): BulletinState => state,
   getSegments: (): BulletinSegment[] => segments,
-  /** Replace the queue only while nothing is being read, so a data refresh never cuts the voice. */
+  /** Replace the queue only while nothing is being read and content actually changed (prevents render loops). */
   load(next: BulletinSegment[]): void {
-    if (state.status === 'idle') build(next);
+    if (state.status !== 'idle') return;
+    if (sameSegments(segments, next)) return;
+    build(next);
   },
   /** Replace the queue and start reading it. */
   playQueue(next: BulletinSegment[], from = 0): void {

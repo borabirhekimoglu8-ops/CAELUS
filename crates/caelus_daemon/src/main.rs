@@ -333,6 +333,12 @@ async fn run_daemon_cli() -> Result<(), String> {
     let (events_tx, _) = broadcast::channel::<String>(256);
     let (imo_progress_tx, _) = broadcast::channel::<String>(256);
     let (v7_mind_tx, _) = broadcast::channel::<String>(256);
+    let (v7_status_watch_tx, v7_status_watch_rx) =
+        tokio::sync::watch::channel((Arc::new(json!({ "ok": true })), std::time::Instant::now()));
+    let (v7_workspace_watch_tx, v7_workspace_watch_rx) = tokio::sync::watch::channel((
+        Arc::new(json!({ "ok": true, "episodes": [] })),
+        std::time::Instant::now(),
+    ));
 
     let state = Arc::new(AppState {
         db,
@@ -345,6 +351,11 @@ async fn run_daemon_cli() -> Result<(), String> {
         core_engines: Mutex::new(core_engines),
         core_orchestrator: Mutex::new(core_orchestrator),
         v7_mind: Mutex::new(v7_mind),
+        v7_status_watch_tx,
+        v7_status_watch_rx,
+        v7_workspace_watch_tx,
+        v7_workspace_watch_rx,
+        v7_heartbeat_inflight: std::sync::atomic::AtomicBool::new(false),
         wasm,
         events_tx,
         imo_progress_tx,
@@ -361,6 +372,7 @@ async fn run_daemon_cli() -> Result<(), String> {
     });
 
     spawn_inbox_channel_worker(&state, inbox_dir);
+    v7_mind_api::prime_v7_read_cache(&state);
     v7_mind_api::spawn_v7_autonomous_mind_heartbeat(&state);
 
     let app = build_daemon_router(state);
