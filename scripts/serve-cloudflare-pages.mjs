@@ -926,6 +926,42 @@ async function handleApiRoute(req, res, reqUrl, distDir) {
     return true;
   }
 
+  if (pathname === '/api/v1/network/coverage') {
+    sendJson(res, {
+      ok: true,
+      db_bound: false,
+      active_stations: 0,
+      quarantined_stations: 0,
+      live_vessels: 0,
+      messages_last_hour: 0,
+      stations: [],
+      free_tier_capacity: {
+        d1_daily_write_limit: 100_000,
+        worker_daily_request_limit: 100_000,
+        estimated_max_raw_messages_per_day_free_plan: 1_800_000,
+        aggregation_window_s: 60,
+      },
+      contributor_programme: {
+        min_avg_vessels_per_day: 10,
+        min_uptime_7d_pct: 90,
+      },
+      fetched_at_utc: new Date().toISOString(),
+    });
+    return true;
+  }
+
+  if (pathname === '/api/v1/network/my-stations') {
+    sendJson(res, {
+      ok: true,
+      signed_in: false,
+      company_pro_unlocked: false,
+      thresholds: { min_avg_vessels_per_day: 10, min_uptime_7d_pct: 90 },
+      stations: [],
+      fetched_at_utc: new Date().toISOString(),
+    });
+    return true;
+  }
+
   if (pathname === '/api/v1/traffic/straits') {
     sendJson(res, {
       ok: true,

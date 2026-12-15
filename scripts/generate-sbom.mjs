@@ -426,7 +426,12 @@ writeFileSyncRetry(primarySbomPath, bomJson);
 // 6. Sign & Self-Verify via F*-Verified Rust `caelus_sbom_signer` (`libcrux-ed25519` + `ML-KEM-768`)
 function findOrBuildSbomSigner() {
   const exeSuffix = process.platform === 'win32' ? '.exe' : '';
+  const targetDir = process.env.CARGO_TARGET_DIR
+    ? path.resolve(process.env.CARGO_TARGET_DIR)
+    : path.join(root, 'target');
   const candidates = [
+    path.join(targetDir, 'release', `caelus_sbom_signer${exeSuffix}`),
+    path.join(targetDir, 'debug', `caelus_sbom_signer${exeSuffix}`),
     path.join(root, 'target', 'release', `caelus_sbom_signer${exeSuffix}`),
     path.join(root, 'target', 'debug', `caelus_sbom_signer${exeSuffix}`),
   ];
@@ -437,7 +442,7 @@ function findOrBuildSbomSigner() {
     cwd: root,
     stdio: 'inherit',
   });
-  const built = path.join(root, 'target', 'debug', `caelus_sbom_signer${exeSuffix}`);
+  const built = path.join(targetDir, 'debug', `caelus_sbom_signer${exeSuffix}`);
   if (fs.existsSync(built)) return { cmd: built, prefixArgs: [] };
   throw new Error('caelus_sbom_signer binary could not be built or located');
 }

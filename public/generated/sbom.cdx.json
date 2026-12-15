@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:be72067c-c702-56df-87dc-6b090ed02ccd",
+  "serialNumber": "urn:uuid:ff371ed8-9df3-5be2-b03b-1273d36dd8b4",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-15T09:51:12.821Z",
+    "timestamp": "2026-12-15T16:13:35.230Z",
     "tools": {
       "components": [
         {
@@ -2462,6 +2462,31 @@
       "name": "caelus_spark_gate",
       "version": "0.4.0",
       "purl": "pkg:cargo/caelus_spark_gate@0.4.0",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "true"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "LicenseRef-CAELUS-Proprietary"
+          }
+        }
+      ]
+    },
+    {
+      "type": "application",
+      "bom-ref": "pkg:cargo/caelus_station@0.4.0",
+      "name": "caelus_station",
+      "version": "0.4.0",
+      "purl": "pkg:cargo/caelus_station@0.4.0",
       "scope": "required",
       "properties": [
         {
@@ -19181,13 +19206,13 @@
         },
         {
           "name": "caelus:source-path",
-          "value": "verification/lean4/.lake/build/bin/caelus_lean4_gate.exe"
+          "value": "verification/lean4/CaelusMaritime/KernelGate.lean"
         }
       ],
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "39f7ff9fb7bf9ba15efaf79babc616a6cd403537224a4795f6736b6365f57844"
+          "content": "2d60dceb10c60e1833373a88f9fef4aaaf4d7bec783f7b01fc3c357fd5e894a2"
         }
       ]
     },
@@ -35899,6 +35924,41 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:npm/tz-lookup@6.1.25",
+      "name": "tz-lookup",
+      "version": "6.1.25",
+      "purl": "pkg:npm/tz-lookup@6.1.25",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "npm"
+        },
+        {
+          "name": "caelus:dev-only",
+          "value": "false"
+        },
+        {
+          "name": "caelus:optional",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "CC0-1.0"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-512",
+          "content": "7c57b04fda35b83cec5b5427514d556a5a9a8a1167c22522887af54bbf7f7f13b3297618bd7f841de467a6f409f41dd083aef03d74fa405d84b1ce2914eaef2e"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:npm/unbash@6.0.5",
       "name": "unbash",
       "version": "6.0.5",
@@ -37887,6 +37947,23 @@
         "pkg:cargo/hex@0.4.3",
         "pkg:cargo/serde@1.0.228",
         "pkg:cargo/sha2@0.10.9"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/caelus_station@0.4.0",
+      "dependsOn": [
+        "pkg:cargo/caelus_vault@0.4.0",
+        "pkg:cargo/chrono@0.4.45",
+        "pkg:cargo/flate2@1.1.11",
+        "pkg:cargo/hex@0.4.3",
+        "pkg:cargo/rand@0.8.8",
+        "pkg:cargo/reqwest@0.12.28",
+        "pkg:cargo/serde@1.0.228",
+        "pkg:cargo/serde_json@1.0.157",
+        "pkg:cargo/sha2@0.10.9",
+        "pkg:cargo/thiserror@2.0.21",
+        "pkg:cargo/tokio@1.54.1",
+        "pkg:cargo/zeroize@1.9.1"
       ]
     },
     {
@@ -40838,6 +40915,7 @@
         "pkg:cargo/caelus_plugin_glb_forge@0.4.0",
         "pkg:cargo/caelus_plugin_ingest@0.4.0",
         "pkg:cargo/caelus_spark_gate@0.4.0",
+        "pkg:cargo/caelus_station@0.4.0",
         "pkg:cargo/caelus_vault@0.4.0",
         "pkg:cargo/caelus_verification@0.4.0",
         "pkg:cargo/caelus_vessel_harvester@0.4.0",
@@ -40889,6 +40967,7 @@
         "pkg:npm/tsx@4.23.15",
         "pkg:npm/turndown@7.2.5",
         "pkg:npm/typescript@5.9.3",
+        "pkg:npm/tz-lookup@6.1.25",
         "pkg:npm/vite@6.4.6",
         "pkg:npm/vitest@3.2.7",
         "pkg:npm/z3-solver@5.5.0",

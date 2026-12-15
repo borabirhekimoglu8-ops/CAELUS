@@ -1,0 +1,8 @@
+[Unit]
+Description=CAELUS Ağı Station GitHub Release Auto-Update Check
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=caelus
+ExecStart=/usr/local/bin/caelus-station check-update --repo borabirhekimoglu8-ops/CAELUS

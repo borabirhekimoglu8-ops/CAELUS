@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily CAELUS Station GitHub Release Auto-Update Timer
+
+[Timer]
+OnCalendar=daily
+RandomizedDelaySec=1800
+Persistent=true
+
+[Install]
+WantedBy=timers.target

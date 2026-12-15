@@ -250,6 +250,7 @@ const PATH_TO_HOME_TAB: Record<string, HomeHubTab> = {
   '/executive': 'executive',
   '/worldmonitor': 'worldmonitor',
   '/straits': 'worldmonitor',
+  '/network': 'worldmonitor',
   '/market': 'market_watch',
   '/vault': 'gbrain',
   '/assistant': 'assistant',

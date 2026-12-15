@@ -1,0 +1,26 @@
+[Unit]
+Description=CAELUS Ağı Headless AIS Receiver Forwarder (Outbound-Only Ed25519 Signed Gzip)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=caelus
+Group=caelus
+WorkingDirectory=/var/lib/caelus-station
+ExecStart=/usr/local/bin/caelus-station run \
+  --key-file /var/lib/caelus-station/station-key.json \
+  --udp 127.0.0.1:10110 \
+  --endpoint https://app.caelusmaritime.dev \
+  --batch-max 500 \
+  --flush-ms 5000
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/caelus-station
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
