@@ -107,6 +107,28 @@ pub struct AutonomousCognitiveEpisode {
     pub audit_sha256: String,
 }
 
+/// State carried between [`CaelusAutonomousBrainV7::begin_perception`] and
+/// [`CaelusAutonomousBrainV7::complete_perception`] while the orchestrator dispatch runs.
+#[derive(Debug, Clone)]
+pub struct PendingPerception {
+    vessel_imo: u32,
+    observed_at_ms: i64,
+    sanction_active: bool,
+    residuals: GenerativeSurpriseResiduals,
+    pre_simplex: [f64; 5],
+    pre_hyps: Vec<CalibratedHypothesisBelief>,
+    selected_agents: Vec<EpistemicAgentSelection>,
+    dispatched_ids: Vec<String>,
+    dispatch_request: Option<CoreDispatchRequest>,
+}
+
+impl PendingPerception {
+    /// The autonomous internal investigation to dispatch, or `None` when no agent was selected.
+    pub fn dispatch_request(&self) -> Option<&CoreDispatchRequest> {
+        self.dispatch_request.as_ref()
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AutonomousMindStatusReport {
     pub ok: bool,
@@ -225,6 +247,19 @@ impl CaelusAutonomousBrainV7 {
         airgap_strict: bool,
         keystore: Option<&DeviceKeystoreMaterial>,
     ) -> AutonomousCognitiveEpisode {
+        let pending = self.begin_perception(frame);
+        let orchestrator_run = pending
+            .dispatch_request()
+            .map(|req| orchestrator.dispatch(req, airgap_strict, keystore));
+        self.complete_perception(pending, orchestrator_run, keystore)
+    }
+
+    /// Phase 1 of [`Self::perceive_unprompted`]: sanction cross-check, predictive surprise, Global
+    /// Workspace salience, Bayesian abduction and autonomous specialist-agent selection. It is cheap
+    /// and never calls an agent, so a caller that owns the brain behind a lock can release that lock
+    /// before the (possibly SLM-backed, multi-second) orchestrator dispatch and re-acquire it for
+    /// [`Self::complete_perception`].
+    pub fn begin_perception(&mut self, frame: &WorldPerceptionFrame) -> PendingPerception {
         let feed_sanc =
             lookup_vessel_sanctions_from_real_feed(&self.workspace_root, frame.vessel_imo);
         let feed_hit = feed_sanc.ofac_hit
@@ -247,7 +282,7 @@ impl CaelusAutonomousBrainV7 {
         let dispatched_ids: Vec<String> =
             selected_agents.iter().map(|s| s.agent_id.clone()).collect();
 
-        let orchestrator_run = if !dispatched_ids.is_empty() {
+        let dispatch_request = if !dispatched_ids.is_empty() {
             // Autonomous internal investigation objective synthesized by the brain itself (no user input!)
             let internal_goal = format!(
                 "OTONOM_BİLİŞSEL_SORUŞTURMA IMO={} MMSI={} Sürpriz={:.3} KonumSıçramaNM={:.2} AISKesintiDk={:.1} Yaptırım={}",
@@ -258,17 +293,49 @@ impl CaelusAutonomousBrainV7 {
                 frame.ais_gap_minutes,
                 sanction_active
             );
-            let req = CoreDispatchRequest {
+            Some(CoreDispatchRequest {
                 prompt: internal_goal,
                 agents: dispatched_ids.clone(),
                 max_steps: Some(dispatched_ids.len()),
                 max_tokens: Some(1_536),
                 imo_number: Some(frame.vessel_imo),
-            };
-            Some(orchestrator.dispatch(&req, airgap_strict, keystore))
+            })
         } else {
             None
         };
+
+        PendingPerception {
+            vessel_imo: frame.vessel_imo,
+            observed_at_ms: frame.observed_at_ms,
+            sanction_active,
+            residuals,
+            pre_simplex,
+            pre_hyps,
+            selected_agents,
+            dispatched_ids,
+            dispatch_request,
+        }
+    }
+
+    /// Phase 2 of [`Self::perceive_unprompted`]: Bayesian evidence assimilation, Red-Team/Blue-Team
+    /// self-critique, Ed25519 + ML-KEM-768 audit sealing and episode bookkeeping.
+    pub fn complete_perception(
+        &mut self,
+        pending: PendingPerception,
+        orchestrator_run: Option<CoreDispatchRunReport>,
+        keystore: Option<&DeviceKeystoreMaterial>,
+    ) -> AutonomousCognitiveEpisode {
+        let PendingPerception {
+            vessel_imo,
+            observed_at_ms,
+            sanction_active,
+            residuals,
+            pre_simplex,
+            pre_hyps,
+            selected_agents,
+            dispatched_ids,
+            dispatch_request: _,
+        } = pending;
 
         let dual_ok = orchestrator_run.as_ref().map_or(!sanction_active, |r| {
             r.dual_kernel_approved && !sanction_active
@@ -288,8 +355,8 @@ impl CaelusAutonomousBrainV7 {
         let audit_doc = json!({
             "episode_id": episode_id,
             "triggered_without_user_prompt": true,
-            "vessel_imo": frame.vessel_imo,
-            "observed_at_ms": frame.observed_at_ms,
+            "vessel_imo": vessel_imo,
+            "observed_at_ms": observed_at_ms,
             "salience": residuals.normalized_salience,
             "salience_baseline": residuals.salience_baseline,
             "workspace_ignited": residuals.workspace_ignited,
@@ -325,8 +392,8 @@ impl CaelusAutonomousBrainV7 {
         let episode = AutonomousCognitiveEpisode {
             episode_id,
             triggered_without_user_prompt: true,
-            vessel_imo: frame.vessel_imo,
-            observed_at_ms: frame.observed_at_ms,
+            vessel_imo,
+            observed_at_ms,
             created_at_utc: now_iso,
             residuals,
             sanction_feed_hit: sanction_active,
