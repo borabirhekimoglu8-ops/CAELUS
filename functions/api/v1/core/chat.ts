@@ -18,6 +18,11 @@ import {
   runChatTool,
   type ToolSource,
 } from './_chat_tools';
+import {
+  planFromSeaMemory,
+  writeToolResultToSeaMemory,
+  type MemoryHitSummary,
+} from './_planner';
 
 // ---------------------------------------------------------------------------
 // CAELUS Core chat (`POST /api/v1/core/chat`)
@@ -260,9 +265,48 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       ? body.contextSummary.trim().slice(0, 900)
       : 'none';
 
+  const startedAt = Date.now();
+  const parsedHistory = parseHistory(body.history);
+
+  // PLANNER PHASE: resolve subjects, read Sea Memory first, and answer fresh hits in < 2 s
+  // without calling the LLM; dispatch specialist agents on demand when facts are missing/stale.
+  const planned = await planFromSeaMemory(context, {
+    query,
+    history: parsedHistory,
+    language,
+    nowMs: startedAt,
+  });
+  if (planned.direct) {
+    return jsonResponse({
+      ok: true,
+      engine: planned.direct.from_memory ? 'caelus-sea-memory' : 'caelus-agent-planner',
+      ai_binding_active: true,
+      model: 'deterministic-memory',
+      grounded: true,
+      from_memory: planned.direct.from_memory,
+      answerText: planned.direct.answerText,
+      spokenText: planned.direct.answerText.replace(/\n+/g, ' '),
+      citations: planned.direct.sources.map((s) => s.label),
+      sources: planned.direct.sources.slice(0, 12),
+      tools_used: planned.direct.tools_used,
+      memory_hits: planned.direct.memory_hits,
+      agents_dispatched: planned.direct.agents_dispatched,
+      repeated_tool_calls: 0,
+      leak_repairs: 0,
+      duration_ms: Date.now() - startedAt,
+      ui_actions: [],
+      timestamp_utc: nowUtc,
+    });
+  }
+
+  const baseSystem = systemPrompt(language, contextSummary, nowUtc.slice(0, 10));
+  const plannerSystem = planned.resolution.promptContext
+    ? `${baseSystem}\n\n${planned.resolution.promptContext}`
+    : baseSystem;
+
   const messages: ChatMessage[] = [
-    { role: 'system', content: systemPrompt(language, contextSummary, nowUtc.slice(0, 10)) },
-    ...parseHistory(body.history),
+    { role: 'system', content: plannerSystem },
+    ...parsedHistory,
     { role: 'user', content: query },
   ];
 
@@ -271,14 +315,19 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   extras.certificates = parseClientCertificates(clientData.certificates);
   extras.z3PortEntryDecisions = parseClientZ3Decisions(clientData.z3PortEntryDecisions);
 
+  const memoryHits: MemoryHitSummary[] = planned.resolution.hits.map((h) => h.summary);
   const sources: ToolSource[] = [];
+  for (const h of planned.resolution.hits) {
+    if (h.fact.fresh && h.fact.source_url && !sources.some((x) => x.url === h.fact.source_url)) {
+      sources.push({ label: h.fact.source_id, url: h.fact.source_url });
+    }
+  }
   const toolsUsed: string[] = [];
   const done = new Set<string>();
-  let groundedData = false;
+  let groundedData = planned.resolution.hits.some((h) => h.fact.fresh);
   let answer: string | null = null;
   let repeatedCalls = 0;
   let leakRepairs = 0;
-  const startedAt = Date.now();
 
   const runCalls = async (calls: ToolCallRequest[], round: number) => {
     const wire: WireToolCall[] = calls.map((c, i) => ({
@@ -296,6 +345,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
         }))
       )
     );
+    const writeBacks: Promise<void>[] = [];
     calls.forEach((c, i) => {
       const r = results[i];
       done.add(toolCallKey(c.name, c.arguments));
@@ -303,9 +353,15 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       if (r.ok) {
         groundedData = true;
         for (const s of r.sources) if (!sources.some((x) => x.url === s.url)) sources.push(s);
+        if (context.env?.DB) {
+          writeBacks.push(writeToolResultToSeaMemory(context.env.DB, c.name, c.arguments, r));
+        }
       }
       messages.push({ role: 'tool', name: c.name, content: compactToolResult(r), tool_call_id: wire[i].id });
     });
+    if (writeBacks.length > 0) {
+      await Promise.all(writeBacks);
+    }
   };
 
   try {
@@ -383,17 +439,21 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   }
 
   const answerText = answer || UNKNOWN_ANSWER[language];
+  const effectiveToolsUsed =
+    toolsUsed.length === 0 && memoryHits.some((m) => m.fresh) ? ['memory'] : toolsUsed;
   return jsonResponse({
     ok: true,
     engine: 'cloudflare-workers-ai',
     ai_binding_active: true,
     model,
     grounded: groundedData,
+    from_memory: toolsUsed.length === 0 && memoryHits.some((m) => m.fresh),
     answerText,
     spokenText: answerText.replace(/\n+/g, ' '),
     citations: sources.length > 0 ? sources.map((s) => s.label) : [],
     sources: sources.slice(0, 12),
-    tools_used: toolsUsed,
+    tools_used: effectiveToolsUsed,
+    memory_hits: memoryHits,
     repeated_tool_calls: repeatedCalls,
     leak_repairs: leakRepairs,
     duration_ms: Date.now() - startedAt,

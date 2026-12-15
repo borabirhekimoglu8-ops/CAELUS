@@ -41,6 +41,7 @@ import * as v1MarketImg from '../../functions/api/v1/market/img';
 import * as v1StraitWatch from '../../functions/api/v1/traffic/strait-watch';
 import * as v1StraitHistory from '../../functions/api/v1/traffic/strait-history';
 import { recordStraitWatchCronTick } from '../../functions/api/v1/_strait_history_store';
+import { runScheduledAgentsTick } from '../../functions/api/v1/agents/registry';
 import * as v1Chokepoints from '../../functions/api/v1/traffic/chokepoints';
 import * as v1PortActivity from '../../functions/api/v1/ports/activity';
 import * as v1NavWarnings from '../../functions/api/v1/navwarnings';
@@ -527,19 +528,34 @@ export default {
   },
 
   async scheduled(
-    _controller: { cron?: string; scheduledTime?: number },
+    controller: { cron?: string; scheduledTime?: number },
     env: WorkerEnv,
     executionCtx?: { waitUntil(promise: Promise<unknown>): void }
   ): Promise<void> {
-    const task = recordStraitWatchCronTick(env).catch((err) => {
-      console.error(
-        JSON.stringify({
-          level: 'error',
-          event: 'caelus_strait_history_cron_error',
-          message: err instanceof Error ? err.message : String(err),
-        })
-      );
-    });
+    const nowMs =
+      typeof controller?.scheduledTime === 'number' && Number.isFinite(controller.scheduledTime)
+        ? controller.scheduledTime
+        : Date.now();
+    const task = Promise.allSettled([
+      recordStraitWatchCronTick(env, { nowMs }).catch((err) => {
+        console.error(
+          JSON.stringify({
+            level: 'error',
+            event: 'caelus_strait_history_cron_error',
+            message: err instanceof Error ? err.message : String(err),
+          })
+        );
+      }),
+      runScheduledAgentsTick(env, { nowMs }).catch((err) => {
+        console.error(
+          JSON.stringify({
+            level: 'error',
+            event: 'caelus_sea_memory_agents_cron_error',
+            message: err instanceof Error ? err.message : String(err),
+          })
+        );
+      }),
+    ]);
     if (executionCtx?.waitUntil) {
       executionCtx.waitUntil(task);
     } else {

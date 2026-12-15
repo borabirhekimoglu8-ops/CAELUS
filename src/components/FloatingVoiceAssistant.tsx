@@ -56,6 +56,7 @@ import {
   type CoreBrainStatus,
   type CoreDispatchRunResult,
   type CoreMetricsTelemetry,
+  type CoreSeaMemorySummary,
   type LiveResearchCitation,
 } from '../services/liveMaritimeFeeds';
 
@@ -286,6 +287,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
   const [brainStatus, setBrainStatus] = useState<CoreBrainStatus | null>(null);
   const [coreMetrics, setCoreMetrics] = useState<CoreMetricsTelemetry | null>(null);
   const [coreAgents, setCoreAgents] = useState<CoreAgentInfo[]>([]);
+  const [seaMemory, setSeaMemory] = useState<CoreSeaMemorySummary | null>(null);
   const [lastDispatchRun, setLastDispatchRun] = useState<CoreDispatchRunResult | null>(null);
   const [researchCitations, setResearchCitations] = useState<LiveResearchCitation[]>([]);
   const [showOrchestratorDrawer, setShowOrchestratorDrawer] = useState<boolean>(embeddedFullPage);
@@ -300,6 +302,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
     if (b) setBrainStatus(b);
     if (m) setCoreMetrics(m);
     if (a?.agents) setCoreAgents(a.agents);
+    if (a?.sea_memory) setSeaMemory(a.sea_memory);
   };
 
   useEffect(() => {
@@ -954,33 +957,108 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
             <span>{`MAX_STEPS: ${coreMetrics?.max_steps_cap ?? 6}`}</span>
           </div>
 
+          {seaMemory && (
+            <div
+              data-testid="caelus-sea-memory-summary"
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                gap: '8px',
+                color: '#A5F3FC',
+                borderTop: '1px solid #1E293B',
+                paddingTop: '4px',
+              }}
+            >
+              <span>
+                {lang === 'tr'
+                  ? `DENİZ HAFIZASI: ${seaMemory.fresh_facts} taze / ${seaMemory.stale_facts} bayat`
+                  : lang === 'el'
+                    ? `ΜΝΗΜΗ ΘΑΛΑΣΣΑΣ: ${seaMemory.fresh_facts} πρόσφατα / ${seaMemory.stale_facts} παλαιά`
+                    : lang === 'fr'
+                      ? `MÉMOIRE MER: ${seaMemory.fresh_facts} frais / ${seaMemory.stale_facts} expirés`
+                      : `SEA MEMORY: ${seaMemory.fresh_facts} fresh / ${seaMemory.stale_facts} stale`}
+              </span>
+              <span>
+                {lang === 'tr'
+                  ? `NÖRON: ${seaMemory.neurons_used_today}/${seaMemory.daily_neuron_limit}`
+                  : `NEURONS: ${seaMemory.neurons_used_today}/${seaMemory.daily_neuron_limit}`}
+              </span>
+              <span>
+                {lang === 'tr'
+                  ? `ÇAKIŞMA: ${seaMemory.open_conflicts} · UYARI: ${seaMemory.open_alerts} · KESİK KAYNAK: ${seaMemory.sources_down}`
+                  : lang === 'el'
+                    ? `ΣΥΓΚΡΟΥΣΕΙΣ: ${seaMemory.open_conflicts} · ΕΙΔΟΠ.: ${seaMemory.open_alerts} · ΕΚΤΟΣ ΠΗΓΕΣ: ${seaMemory.sources_down}`
+                    : lang === 'fr'
+                      ? `CONFLITS: ${seaMemory.open_conflicts} · ALERTES: ${seaMemory.open_alerts} · SOURCES H.S.: ${seaMemory.sources_down}`
+                      : `CONFLICTS: ${seaMemory.open_conflicts} · ALERTS: ${seaMemory.open_alerts} · SOURCES DOWN: ${seaMemory.sources_down}`}
+              </span>
+            </div>
+          )}
+
           <div data-testid="caelus-core-agents-matrix" style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
             {(coreAgents.length > 0
               ? coreAgents
               : [
-                  { id: 'caelus-vessel-harvester', model_tier: 'fast_local', status: 'READY', max_steps: 4 },
-                  { id: 'caelus-traffic-agent', model_tier: 'fast_local', status: 'READY', max_steps: 3 },
-                  { id: 'caelus-web-research-agent', model_tier: 'reasoning', status: 'READY', max_steps: 4 },
-                  { id: 'caelus-spark-verifier', model_tier: 'reasoning', status: 'VERIFIED', max_steps: 2 },
-                  { id: 'caelus-port-docs-agent', model_tier: 'fast_local', status: 'READY', max_steps: 4 },
-                  { id: 'caelus-finance-class-agent', model_tier: 'reasoning', status: 'READY', max_steps: 4 },
-                  { id: 'caelus-vault-voice-agent', model_tier: 'fast_local', status: 'READY', max_steps: 3 },
+                  { id: 'caelus-vault-voice-agent', sea_agent_id: 'sea-weather', title_tr: 'Deniz-Hava', title_en: 'Sea Weather', title_el: 'Θαλάσσιος Καιρός', title_fr: 'Météo Marine', model_tier: 'deterministic', status: 'IDLE', max_steps: 4 },
+                  { id: 'caelus-traffic-agent', sea_agent_id: 'traffic', title_tr: 'Trafik', title_en: 'Traffic', title_el: 'Κυκλοφορία AIS', title_fr: 'Trafic AIS', model_tier: 'deterministic', status: 'IDLE', max_steps: 3 },
+                  { id: 'caelus-web-research-agent', sea_agent_id: 'regulation', title_tr: 'Mevzuat', title_en: 'Regulation', title_el: 'Νομοθεσία', title_fr: 'Réglementation', model_tier: 'reasoning', status: 'IDLE', max_steps: 4 },
+                  { id: 'caelus-port-docs-agent', sea_agent_id: 'port', title_tr: 'Liman', title_en: 'Port Notices', title_el: 'Ειδοποιήσεις Λιμένα', title_fr: 'Avis Portuaires', model_tier: 'deterministic', status: 'IDLE', max_steps: 4 },
+                  { id: 'caelus-vessel-harvester', sea_agent_id: 'vessel-identity', title_tr: 'Gemi Kimlik', title_en: 'Vessel Identity', title_el: 'Ταυτότητα Πλοίου', title_fr: 'Identité Navire', model_tier: 'fast_local', status: 'IDLE', max_steps: 4 },
+                  { id: 'caelus-spark-verifier', sea_agent_id: 'verifier', title_tr: 'Doğrulayıcı', title_en: 'Verifier', title_el: 'Επαληθευτής', title_fr: 'Vérificateur', model_tier: 'deterministic', status: 'IDLE', max_steps: 2 },
+                  { id: 'caelus-finance-class-agent', sea_agent_id: 'watch', title_tr: 'Gözcü', title_en: 'Watch', title_el: 'Επιτήρηση', title_fr: 'Veille', model_tier: 'deterministic', status: 'IDLE', max_steps: 3 },
                 ]
-            ).map((ag) => (
-              <span
-                key={ag.id}
-                data-testid={`core-agent-chip-${ag.id}`}
-                style={{
-                  padding: '2px 6px',
-                  background: '#000000',
-                  border: `1px solid ${ag.status === 'VERIFIED' ? '#10B981' : '#333333'}`,
-                  color: ag.status === 'VERIFIED' ? '#34D399' : '#E2E8F0',
-                  fontSize: '12px',
-                }}
-              >
-                {`${ag.id} · ${ag.model_tier} · ${ag.status}`}
-              </span>
-            ))}
+            ).map((ag) => {
+              const localTitle =
+                lang === 'tr'
+                  ? ag.title_tr
+                  : lang === 'el'
+                    ? ag.title_el
+                    : lang === 'fr'
+                      ? ag.title_fr
+                      : ag.title_en;
+              const isOk = ag.status === 'OK' || ag.status === 'VERIFIED';
+              const isWarn = ag.status === 'DEGRADED' || ag.status === 'BUDGET_STOPPED';
+              const isErr = ag.status === 'ERROR';
+              const borderCol = isErr ? '#EF4444' : isWarn ? '#F59E0B' : isOk ? '#10B981' : '#333333';
+              const textCol = isErr ? '#FCA5A5' : isWarn ? '#FCD34D' : isOk ? '#34D399' : '#E2E8F0';
+              const lastRunStr = ag.last_run_utc ? ag.last_run_utc.slice(11, 16) + 'Z' : '—';
+              const srcSummary =
+                typeof ag.sources_up === 'number' && typeof ag.sources_down === 'number'
+                  ? ` · SRC ${ag.sources_up}/${ag.sources_up + ag.sources_down}`
+                  : '';
+              const itemsSummary =
+                typeof ag.items_written_today === 'number'
+                  ? ` · +${ag.items_written_today}`
+                  : '';
+              const neuronSummary =
+                typeof ag.daily_neuron_budget === 'number' && ag.daily_neuron_budget > 0
+                  ? ` · ${ag.neurons_used_today ?? 0}/${ag.daily_neuron_budget}n`
+                  : '';
+              return (
+                <span
+                  key={ag.id}
+                  data-testid={`core-agent-chip-${ag.id}`}
+                  title={[
+                    ag.sea_agent_id ? `${ag.sea_agent_id} (${ag.id})` : ag.id,
+                    ag.schedule ? `schedule: ${ag.schedule}` : null,
+                    ag.last_run_utc ? `last_run: ${ag.last_run_utc}` : 'last_run: none',
+                    ag.last_error ? `error: ${ag.last_error}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' | ')}
+                  style={{
+                    padding: '2px 6px',
+                    background: '#000000',
+                    border: `1px solid ${borderCol}`,
+                    color: textCol,
+                    fontSize: '12px',
+                    borderRadius: '0px',
+                  }}
+                >
+                  {`${localTitle ? `${localTitle} · ` : ''}${ag.id} · ${ag.status} · ${lastRunStr}${itemsSummary}${neuronSummary}${srcSummary}`}
+                </span>
+              );
+            })}
           </div>
 
           {lastDispatchRun && (
