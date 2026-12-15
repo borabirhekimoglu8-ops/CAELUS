@@ -1,0 +1,19 @@
+{
+  "unlocode": "BRSSZ",
+  "portName": "Santos",
+  "country": "BR",
+  "sourceName": "Autoridade Portuária de Santos (APS) — Navios Esperados (Carga)",
+  "sourceUrl": "https://www.portodesantos.com.br/informacoes-operacionais/operacoes-portuarias/navegacao-e-movimento-de-navios/navios-esperados-carga/",
+  "termsNote": "Publicly published official port authority operational table (Brazil Lei de Acesso à Informação 12.527/2011). Polite cached GET.",
+  "licence": "Public Government Operational Data (APS Brazil)",
+  "format": "html_table",
+  "approved": true,
+  "minCellsPerRow": 12,
+  "fields": {
+    "vesselName": 0,
+    "etaUtc": 4,
+    "agentName": 6,
+    "terminal": 13,
+    "imo": 14
+  }
+}

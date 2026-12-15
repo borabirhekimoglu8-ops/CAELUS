@@ -10,6 +10,7 @@ import { CertificateTracker } from './CertificateTracker';
 import { PortAgentList, type PortAgentRow } from './PortAgentList';
 import { PortEtaCard } from './PortEtaCard';
 import { PortGlobalIntelSection } from './PortGlobalIntelSection';
+import { PortEvidencePanel } from './PortEvidencePanel';
 import type { TwinSeaContext } from '../../data/voyageClient';
 
 /**
@@ -514,6 +515,17 @@ export function PortEntryPanel(props: {
             {agents && agents.length === 0 && <span style={{ fontSize: 12, color: '#8CA2B3' }}>{c.agentsNone}</span>}
             {agents && agents.length > 0 && <PortAgentList agents={agents} lang={lang} />}
           </section>
+
+          <PortEvidencePanel
+            unlocode={data.port.unlocode}
+            portName={data.port.name}
+            lat={data.port.lat}
+            lon={data.port.lon}
+            shipType={v.category.value}
+            grossTonnage={v.grossTonnage.value}
+            flagIso2={v.flagIso2.value}
+            lang={lang}
+          />
         </>
       )}
     </div>
