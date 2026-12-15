@@ -6,6 +6,7 @@ import { VERIFIED_MARITIME_PORTS, type MaritimePort } from "../../data/portsRegi
 import type { VerifiedImoVessel } from "../../data/imoVesselsRegistry";
 import { MODULE_REGISTRY, type RegisteredVisionModule } from "../../modules/registry";
 import { searchLocalFuzzyIndex, type FuzzySearchDoc } from "../../lib/localFuzzySearch";
+import { getLightingThemeLabel, type LightingThemePreference } from "../../theme/caelusPalette";
 
 export type CommandQuickActionId =
   | "open_trsef_grsmi"
@@ -13,7 +14,11 @@ export type CommandQuickActionId =
   | "copy_5line_summary"
   | "print_white_a4"
   | "print_redacted_authority"
-  | "cycle_language";
+  | "cycle_language"
+  | "lighting_auto"
+  | "lighting_day"
+  | "lighting_dusk"
+  | "lighting_night";
 
 interface CommandPaletteOSProps {
   airgapStrict: boolean;
@@ -40,7 +45,7 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
   vessels = [],
   externalOpenTrigger = 0,
 }) => {
-  const { t, tf } = useI18n();
+  const { locale, t, tf } = useI18n();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [vaultHits, setVaultHits] = useState<HybridSearchHit[]>([]);
@@ -164,8 +169,35 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
       });
     }
 
+    const themePrefix =
+      locale === "tr"
+        ? "Tema"
+        : locale === "el"
+          ? "Θέμα"
+          : locale === "fr"
+            ? "Thème"
+            : "Theme";
+    const lightingModes: Array<{ id: CommandQuickActionId; pref: LightingThemePreference }> = [
+      { id: "lighting_auto", pref: "auto" },
+      { id: "lighting_day", pref: "day" },
+      { id: "lighting_dusk", pref: "dusk" },
+      { id: "lighting_night", pref: "night" },
+    ];
+    for (const lm of lightingModes) {
+      const label = `${themePrefix}: ${getLightingThemeLabel(lm.pref, locale)}`;
+      docs.push({
+        id: `action:${lm.id}`,
+        category: "action",
+        code: `THEME · ${lm.pref.toUpperCase()}`,
+        title: label,
+        subtitle: tf("cmd-section-actions"),
+        keywords: `theme tema lighting day dusk night auto gündüz alacakaranlık gece ${label}`,
+        payload: lm.id,
+      });
+    }
+
     return docs;
-  }, [t, tf, vessels]);
+  }, [locale, t, tf, vessels]);
 
   const localHits = useMemo(() => {
     if (!query.trim()) {

@@ -59,6 +59,7 @@ import {
   ECDIS_BRIDGE_PALETTES,
   type BridgeLightingMode,
 } from '../theme/ecdisPalettes';
+import { LIGHTING_THEMES } from '../theme/caelusPalette';
 import { splitAntimeridianLineString } from './antimeridian';
 import {
   buildNavigationGraticuleGeoJson,
@@ -1964,31 +1965,36 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     };
   }, []);
 
-  // Blueprint Orthographic Mode & Lighting Palette Sync
+  // Blueprint Orthographic Mode & Lighting Palette Sync (day/dusk/night synced with LIGHTING_THEMES)
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !styleReadyRef.current) return;
     const pal = ECDIS_BRIDGE_PALETTES[bridgeLighting];
+    const theme = LIGHTING_THEMES[bridgeLighting];
     const isCad = blueprintCadMode;
-    const routeHex = rgbTupleToHex(pal.routeRgb);
+    const isDay = bridgeLighting === 'day' && !isCad;
+    const routeHex = isDay ? '#0369A1' : rgbTupleToHex(pal.routeRgb);
+    const seaColor = isCad ? '#0B1528' : theme.mapSea;
+    const landColor = isCad ? '#111E33' : theme.mapLand;
+    const coastColor = isCad ? pal.coastLine : theme.mapCoast;
     try {
-      map.setPaintProperty('abyssal-sea-bg', 'background-color', isCad ? '#0B1528' : pal.seaBg);
-      map.setPaintProperty('coastal-shelf-bathymetry', 'line-color', isCad ? '#1E3A5F' : pal.coastGlow);
-      map.setPaintProperty('continental-land-fill', 'fill-color', isCad ? '#111E33' : pal.landFill);
-      map.setPaintProperty('coastline-crisp', 'line-color', pal.coastLine);
+      map.setPaintProperty('abyssal-sea-bg', 'background-color', seaColor);
+      map.setPaintProperty('coastal-shelf-bathymetry', 'line-color', isCad ? '#1E3A5F' : isDay ? '#CBD5E1' : pal.coastGlow);
+      map.setPaintProperty('continental-land-fill', 'fill-color', landColor);
+      map.setPaintProperty('coastline-crisp', 'line-color', coastColor);
       if (map.getLayer('pmtiles-land-fill')) {
-        map.setPaintProperty('pmtiles-land-fill', 'fill-color', isCad ? '#111E33' : pal.landFill);
+        map.setPaintProperty('pmtiles-land-fill', 'fill-color', landColor);
       }
       if (map.getLayer('pmtiles-coastline-crisp')) {
-        map.setPaintProperty('pmtiles-coastline-crisp', 'line-color', pal.coastLine);
+        map.setPaintProperty('pmtiles-coastline-crisp', 'line-color', coastColor);
       }
       if (map.getLayer('pmtiles-eca-fill')) {
-        map.setPaintProperty('pmtiles-eca-fill', 'line-color', isCad ? '#1E3A5F' : pal.coastGlow);
+        map.setPaintProperty('pmtiles-eca-fill', 'line-color', isCad ? '#1E3A5F' : isDay ? '#64748B' : pal.coastGlow);
       }
-      map.setPaintProperty('navigation-graticule', 'line-color', '#1E3A5F');
-      map.setPaintProperty('wind-wave-flow-streaks', 'line-color', '#93C5FD');
+      map.setPaintProperty('navigation-graticule', 'line-color', isDay ? '#94A3B8' : '#1E3A5F');
+      map.setPaintProperty('wind-wave-flow-streaks', 'line-color', isDay ? '#1E3A5F' : '#93C5FD');
       map.setPaintProperty('active-sea-route-base', 'line-color', routeHex);
-      map.setPaintProperty('active-sea-route-progress', 'line-color', '#F1F5F9');
+      map.setPaintProperty('active-sea-route-progress', 'line-color', isDay ? '#0F172A' : '#F1F5F9');
       if (blueprintCadMode) {
         map.easeTo({ pitch: 0, bearing: 0, duration: 420 });
       }
@@ -2046,24 +2052,25 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     const map = mapRef.current;
     if (!map || (!styleReadyRef.current && !map.isStyleLoaded())) return;
     try {
+      const theme = LIGHTING_THEMES[bridgeLighting];
       const seaColor =
         baseLayerMode === 'satellite'
           ? '#031324'
           : baseLayerMode === 'ecdis_openseamap'
             ? '#CBE3F4'
-            : ECDIS_BRIDGE_PALETTES[bridgeLighting].seaBg;
+            : theme.mapSea;
       const landColor =
         baseLayerMode === 'satellite'
           ? '#1A2B1F'
           : baseLayerMode === 'ecdis_openseamap'
             ? '#EFE9CF'
-            : ECDIS_BRIDGE_PALETTES[bridgeLighting].landFill;
+            : theme.mapLand;
       const coastColor =
         baseLayerMode === 'satellite'
           ? '#6EE7B7'
           : baseLayerMode === 'ecdis_openseamap'
             ? '#00205B'
-            : ECDIS_BRIDGE_PALETTES[bridgeLighting].coastLine;
+            : theme.mapCoast;
       if (map.getLayer('abyssal-sea-bg')) {
         map.setPaintProperty('abyssal-sea-bg', 'background-color', seaColor);
       }

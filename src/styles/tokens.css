@@ -197,7 +197,7 @@ input[type="number"],
 
 /* Sharp 0px Technical Input Standard */
 .caelus-input {
-  background-color: #05070A;
+  background-color: var(--caelus-surface-solid, #05070A);
   color: var(--caelus-ink-primary);
   border: 1px solid var(--caelus-border-strong);
   border-radius: 0px;
@@ -211,13 +211,13 @@ input[type="number"],
 }
 
 .caelus-input:focus-visible {
-  outline: 2px solid #FFFFFF;
+  outline: 2px solid var(--caelus-focus-ring, #FFFFFF);
   outline-offset: 1px;
-  border-color: #FFFFFF;
+  border-color: var(--caelus-focus-ring, #FFFFFF);
 }
 
 .caelus-input:disabled {
-  background-color: #0D1015;
+  background-color: var(--caelus-surface-muted, #0D1015);
   color: var(--caelus-ink-muted);
   cursor: not-allowed;
 }
@@ -296,7 +296,7 @@ input[type="number"],
 }
 
 .caelus-btn-ghost {
-  background: #0A0D12;
+  background: var(--caelus-surface-muted, #0A0D12);
   color: var(--caelus-ink-primary);
   border: 1px solid var(--caelus-border-strong);
   border-radius: 0px;
@@ -308,8 +308,8 @@ input[type="number"],
 
 .caelus-btn-ghost:hover:not(:disabled) {
   background: var(--caelus-surface-hover);
-  border-color: #FFFFFF;
-  color: #FFFFFF;
+  border-color: var(--caelus-ink-primary);
+  color: var(--caelus-ink-primary);
 }
 
 .caelus-btn-ghost:disabled {

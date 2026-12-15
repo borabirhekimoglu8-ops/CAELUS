@@ -76,17 +76,20 @@ export function applyBridgePaletteToDocument(mode: BridgeLightingMode): void {
   const p = ECDIS_BRIDGE_PALETTES[mode];
   const root = document.documentElement;
   const themeMode = root.getAttribute('data-theme-mode');
+  const lighting = root.getAttribute('data-lighting');
   const isMonochrome = themeMode === 'mono-dark' || themeMode === 'mono-light';
-  root.style.setProperty('--caelus-bg', p.seaBg);
+  const hasLightingTheme = lighting === 'day' || lighting === 'dusk' || lighting === 'night';
   root.style.setProperty('--caelus-sapphire', p.primaryAccent);
   root.style.setProperty('--caelus-coral', p.alertRed);
   root.style.setProperty('--caelus-brass', p.secondaryBrass);
   root.style.setProperty('--caelus-champagne', p.headingGold);
   root.style.setProperty('--caelus-text-primary', p.textPrimary);
   root.style.setProperty('--caelus-text-secondary', p.textSecondary);
-  if (isMonochrome) {
+  if (isMonochrome || hasLightingTheme) {
+    root.style.removeProperty('--caelus-bg');
     root.style.removeProperty('--caelus-surface');
   } else {
+    root.style.setProperty('--caelus-bg', p.seaBg);
     root.style.setProperty('--caelus-surface', p.surfacePanel);
   }
 }

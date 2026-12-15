@@ -5,6 +5,15 @@ import { webglBudgetGuard } from '../../webgl/webglBudgetGuard';
 import { clampDpr } from '../../webgl/dprCap';
 import { createFrameGovernor, subscribeQuality } from '../../webgl/renderQuality';
 import type { StraitWatchPayload, StraitWatchSummary, StraitWatchVessel } from '../../services/marketIntel';
+import {
+  LIGHTING_CHANGE_EVENT,
+  LIGHTING_THEMES,
+  readResolvedLightingThemeFromDom,
+  STRAIT_RISK_VISUALS,
+  type LightingChangeDetail,
+  type ResolvedLightingTheme,
+  type StraitRiskLevel,
+} from '../../theme/caelusPalette';
 import { ROLE_COLORS, type StraitsCopy } from './straitsCopy';
 
 interface StraitsMapProps {
@@ -18,8 +27,6 @@ interface StraitsMapProps {
 }
 
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
-const SEA = '#071624';
-const LAND = '#16283a';
 
 const ROLE_MATCH: maplibregl.ExpressionSpecification = [
   'match',
@@ -78,7 +85,7 @@ function makeArrow(): ImageData {
   return ctx.getImageData(0, 0, size, size);
 }
 
-function popupContent(v: StraitWatchVessel, c: StraitsCopy): HTMLElement {
+function popupContent(v: StraitWatchVessel, c: StraitsCopy, riskLevel: StraitRiskLevel | null): HTMLElement {
   const root = document.createElement('div');
   root.className = 'st-popup';
   const row = (label: string, value: string) => {
@@ -93,6 +100,7 @@ function popupContent(v: StraitWatchVessel, c: StraitsCopy): HTMLElement {
   const h = document.createElement('strong');
   h.textContent = v.name;
   root.append(h);
+  if (riskLevel) root.append(row(c.risk, c.riskLabels[riskLevel]));
   root.append(row(c.colType, v.category));
   root.append(row(c.colSpeed, `${v.sog_knots} ${c.units.kn}`));
   root.append(row(c.colCourse, `${Math.round(v.cog_deg)}°`));
@@ -112,8 +120,40 @@ export const StraitsMap: React.FC<StraitsMapProps> = ({ payload, strait, selecte
   const popupRef = useRef<maplibregl.Popup | null>(null);
   const lastFocusedRef = useRef<string | null>(null);
   const markersRef = useRef<maplibregl.Marker[]>([]);
+  const lightingRef = useRef<ResolvedLightingTheme>(readResolvedLightingThemeFromDom());
   const latest = useRef({ payload, strait, selectedMmsi, onSelectVessel, c, labelOf });
   latest.current = { payload, strait, selectedMmsi, onSelectVessel, c, labelOf };
+
+  const applyThemeAndRiskPaint = () => {
+    const map = mapRef.current;
+    if (!map || !readyRef.current) return;
+    const lighting = lightingRef.current;
+    const theme = LIGHTING_THEMES[lighting];
+    const rv = STRAIT_RISK_VISUALS[lighting];
+    const activeRisk: StraitRiskLevel = latest.current.strait?.risk_level ?? 'normal';
+    const setPaint = (layerId: string, prop: string, val: unknown) => {
+      if (map.getLayer(layerId)) {
+        map.setPaintProperty(layerId, prop, val as never);
+      }
+    };
+    setPaint('sea', 'background-color', theme.mapSea);
+    setPaint('land', 'fill-color', theme.mapLand);
+    setPaint('coast-line', 'line-color', theme.mapCoast);
+    setPaint('anchorage-fill', 'fill-color', theme.mapAnchorageFill);
+    setPaint('anchorage-line', 'line-color', theme.mapAnchorageLine);
+    setPaint('vessel-static', 'circle-stroke-color', theme.mapVesselStroke);
+    setPaint('vessel-moving', 'icon-halo-color', theme.mapVesselStroke);
+    setPaint('centerline', 'line-color', [
+      'case',
+      ['==', ['get', 'active'], 1],
+      ['match', ['get', 'risk'], 'high', rv.high.mapLine, 'elevated', rv.elevated.mapLine, rv.normal.mapLine],
+      theme.mapCenterline,
+    ]);
+    setPaint('centerline', 'line-width', ['case', ['==', ['get', 'active'], 1], 2.2, 1]);
+    setPaint('centerline', 'line-opacity', ['case', ['==', ['get', 'active'], 1], 0.9, 0.4]);
+    setPaint('vessel-selected', 'circle-stroke-color', rv[activeRisk].mapRing);
+    setPaint('vessel-selected', 'circle-stroke-width', 2.5);
+  };
 
   const applyData = () => {
     const map = mapRef.current;
@@ -135,11 +175,12 @@ export const StraitsMap: React.FC<StraitsMapProps> = ({ payload, strait, selecte
       type: 'FeatureCollection',
       features: (pl?.straits ?? []).map((s) => ({
         type: 'Feature' as const,
-        properties: { id: s.id },
+        properties: { id: s.id, risk: s.risk_level, active: st && s.id === st.id ? 1 : 0 },
         geometry: { type: 'LineString' as const, coordinates: s.centerline.map(([la, lo]) => [lo, la]) },
       })),
     });
     map.setFilter('vessel-selected', ['==', ['get', 'mmsi'], sel ?? '']);
+    applyThemeAndRiskPaint();
 
     markersRef.current.forEach((m) => m.remove());
     markersRef.current = [];
@@ -163,9 +204,10 @@ export const StraitsMap: React.FC<StraitsMapProps> = ({ payload, strait, selecte
       disposed = true;
     });
 
+    const initialTheme = LIGHTING_THEMES[lightingRef.current];
     const map = new maplibregl.Map({
       container: el,
-      style: { version: 8, sources: {}, layers: [{ id: 'sea', type: 'background', paint: { 'background-color': SEA } }] },
+      style: { version: 8, sources: {}, layers: [{ id: 'sea', type: 'background', paint: { 'background-color': initialTheme.mapSea } }] },
       center: [29.07, 41.1],
       zoom: 10.2,
       minZoom: 8.6,
@@ -195,13 +237,13 @@ export const StraitsMap: React.FC<StraitsMapProps> = ({ payload, strait, selecte
       map.addSource('centerline', { type: 'geojson', data: EMPTY });
       map.addSource('vessels', { type: 'geojson', data: EMPTY });
 
-      map.addLayer({ id: 'land', type: 'fill', source: 'coast', filter: ['==', ['get', 'kind'], 'land'], paint: { 'fill-color': LAND } });
+      map.addLayer({ id: 'land', type: 'fill', source: 'coast', filter: ['==', ['get', 'kind'], 'land'], paint: { 'fill-color': initialTheme.mapLand } });
       map.addLayer({
         id: 'coast-line',
         type: 'line',
         source: 'coast',
         filter: ['==', ['get', 'kind'], 'coast'],
-        paint: { 'line-color': '#5f87ad', 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.6, 12, 1.4] },
+        paint: { 'line-color': initialTheme.mapCoast, 'line-width': ['interpolate', ['linear'], ['zoom'], 8, 0.6, 12, 1.4] },
       });
       map.addLayer({ id: 'anchorage-fill', type: 'fill', source: 'anchorages', paint: { 'fill-color': '#f87171', 'fill-opacity': 0.08 } });
       map.addLayer({
@@ -269,9 +311,17 @@ export const StraitsMap: React.FC<StraitsMapProps> = ({ payload, strait, selecte
       applyData();
     });
 
+    const onLightingChange = (ev: Event) => {
+      const detail = (ev as CustomEvent<LightingChangeDetail>).detail;
+      lightingRef.current = detail?.resolved ?? readResolvedLightingThemeFromDom();
+      applyThemeAndRiskPaint();
+    };
+    window.addEventListener(LIGHTING_CHANGE_EVENT, onLightingChange);
+
     return () => {
       disposed = true;
       readyRef.current = false;
+      window.removeEventListener(LIGHTING_CHANGE_EVENT, onLightingChange);
       markersRef.current.forEach((m) => m.remove());
       markersRef.current = [];
       popupRef.current?.remove();
@@ -345,10 +395,13 @@ export const StraitsMap: React.FC<StraitsMapProps> = ({ payload, strait, selecte
     if (!map || !selectedMmsi || !payload) return;
     const v = payload.vessels.find((x) => x.mmsi === selectedMmsi);
     if (!v) return;
-    popupRef.current = new maplibregl.Popup({ closeButton: false, offset: 14, className: 'st-popup-wrap' })
+    const riskLevel = latest.current.strait?.risk_level ?? null;
+    const popup = new maplibregl.Popup({ closeButton: false, offset: 14, className: 'st-popup-wrap' })
       .setLngLat([v.lon, v.lat])
-      .setDOMContent(popupContent(v, latest.current.c))
+      .setDOMContent(popupContent(v, latest.current.c, riskLevel))
       .addTo(map);
+    if (riskLevel) popup.getElement()?.setAttribute('data-risk', riskLevel);
+    popupRef.current = popup;
     if (lastFocusedRef.current !== selectedMmsi) {
       lastFocusedRef.current = selectedMmsi;
       map.easeTo({ center: [v.lon, v.lat], duration: 600 });

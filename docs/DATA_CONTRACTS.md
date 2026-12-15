@@ -174,3 +174,21 @@ Sıfır statik/uydurma veri ilkesi gereği bu iki satır için yeni bir canlı s
   "last_recorded_at": "2026-12-14T11:55:00.000Z"
 }
 ```
+
+---
+
+## 10. Boğaz Trafiği Risk Eşikleri ve Tema Sözleşmesi (`/api/v1/traffic/strait-watch`)
+
+Canlı boğaz izleme ucu (`functions/api/v1/_straits_watch_edge.ts`, yanıt alanları `risk_level: "normal" | "elevated" | "high"` ve `risk_reasons: string[]`) aşağıdaki deterministik eşikleri uygular. Ön yüz (`src/theme/caelusPalette.ts` → `STRAIT_RISK_THRESHOLDS`, `STRAIT_RISK_VISUALS`, `STRAIT_RISK_LABELS`) bu eşikleri birebir referans alır; risk kenar rengi **her zaman** 4 dilli metin etiketiyle (`tr/en/el/fr`) birlikte gösterilir (yalnız renge güvenilmez):
+
+| Risk Düzeyi (`risk_level`) | Tetikleme Koşulu (Canlı Veri) | Metin Etiketi (`tr` / `en` / `el` / `fr`) | Kenar Rengi (`night` / `dusk` · `day` WCAG AA) |
+|---|---|---|---|
+| `normal` | Rüzgâr `< 22 kn` VE Görüş `>= 2000 m` VE Dalga `< 2.5 m` VE Demirleme kuyruğu `< 40` gemi | Normal / Normal / Κανονική / Normal | `#34D399` · `#047857` |
+| `elevated` | Rüzgâr `>= 22 kn` VEYA Görüş `< 2000 m` VEYA Kuyruk `>= 40` gemi | Dikkat / Elevated / Αυξημένος / Vigilance | `#FBBF24` · `#B45309` |
+| `high` | Rüzgâr `>= 30 kn` VEYA Görüş `< 1000 m` VEYA Dalga `>= 2.5 m` VEYA Kuyruk `>= 60` gemi | Yüksek risk / High risk / Υψηλός κίνδυνος / Risque élevé | `#F87171` · `#B91C1C` |
+
+### Gündüz / Alacakaranlık / Gece Temaları (`data-lighting`)
+- Tercih anahtarı: `localStorage["caelus_lighting_theme_pref_v1"]` (`"auto" | "day" | "dusk" | "night"`).
+- `auto` kuralı: yerel saat `06:00–17:59` ve OS `prefers-color-scheme !== "dark"` → `day`; yerel saat `05:00–05:59` veya `18:00–20:59` → `dusk`; yerel saat `21:00–04:59` (veya gündüz OS `prefers-color-scheme: dark`) → `night`.
+- Nötr siyah-beyaz mod (`data-theme-mode="mono-dark" | "mono-light"`, #63) ayrı tutulur ve ışık teması tarafından ezilmez.
+- Tüm tema geçişleri `caelus-lighting-change` olayıyla MapLibre GL harita katmanlarını (`StraitsMap`, `MaritimeMapScene`) senkronize eder.

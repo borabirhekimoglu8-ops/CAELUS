@@ -18,6 +18,7 @@ import {
 } from '../../services/marketIntel';
 import { keepIfSame, usePolling } from '../../services/usePolling';
 import { recordStraitTrend, type TrendPoint } from '../../services/straitTrend';
+import { STRAIT_RISK_THRESHOLDS } from '../../theme/caelusPalette';
 import { StraitsMap } from './StraitsMap';
 import { GlobalChokepointsSection } from './GlobalChokepointsSection';
 import { ROLE_COLORS, straitsCopyFor, type StraitsCopy } from './straitsCopy';
@@ -188,14 +189,18 @@ export const StraitsTrafficView: React.FC = () => {
             role="tab"
             aria-selected={s.id === strait.id}
             className={`st-chip ${s.id === strait.id ? 'is-on' : ''}`}
+            data-risk={s.risk_level}
             onClick={() => {
               setStraitId(s.id);
               setSelected(null);
             }}
             data-testid={`straits-chip-${s.id}`}
           >
-            <i className={`st-risk st-risk-${s.risk_level}`} />
+            <i className={`st-risk st-risk-${s.risk_level}`} aria-hidden="true" />
             <span className="st-chip-name">{straitDisplayName(s, locale)}</span>
+            <span className="st-chip-risk-tag" data-risk={s.risk_level} data-testid={`straits-chip-risk-${s.id}`}>
+              {c.riskLabels[s.risk_level]}
+            </span>
             <span className="st-chip-stats">
               {s.coverage === 'strait' ? `${s.in_transit} ${c.inTransit.toLowerCase()} · ${s.queue_total} ${c.atAnchor.split(' ')[0].toLowerCase()}` : c.coverageNote}
             </span>
@@ -210,8 +215,12 @@ export const StraitsTrafficView: React.FC = () => {
       ) : null}
 
       <div className="st-main">
-        <div className="st-map-wrap">
+        <div className="st-map-wrap" data-risk={strait.risk_level} data-testid="straits-map-frame">
           <StraitsMap payload={payload} strait={strait} selectedMmsi={selected} viewRequest={viewRequest} labelOf={loc} onSelectVessel={setSelected} c={c} />
+          <div className="st-map-risk-badge" data-risk={strait.risk_level} data-testid="straits-map-risk-badge">
+            <i className={`st-risk st-risk-${strait.risk_level}`} aria-hidden="true" />
+            <span>{`${c.risk}: ${c.riskLabels[strait.risk_level]}`}</span>
+          </div>
           <div className="st-viewbar" role="group" aria-label={c.mapViewLabel}>
             {(['strait', 'all', 'anchorage'] as const).map((kind) => (
               <button
@@ -253,7 +262,12 @@ export const StraitsTrafficView: React.FC = () => {
             </div>
           </div>
 
-          <div className={`st-status st-status-${strait.risk_level}`} data-testid="straits-risk">
+          <div
+            className={`st-status st-status-${strait.risk_level}`}
+            data-risk={strait.risk_level}
+            data-risk-docs={STRAIT_RISK_THRESHOLDS.docsRef}
+            data-testid="straits-risk"
+          >
             <span className="st-kpi-label">{c.risk}</span>
             <strong>{c.riskLabels[strait.risk_level]}</strong>
             <span>{strait.risk_reasons.length > 0 ? strait.risk_reasons.map(loc).join(' · ') : c.riskClear}</span>
