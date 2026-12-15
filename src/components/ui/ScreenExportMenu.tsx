@@ -70,7 +70,7 @@ export const ScreenExportMenu: React.FC<ScreenExportMenuProps> = ({ handlers }) 
         }}
       >
         <Download size={13} />
-        <span className="caelus-topbar-sm-hide">{copy.exportLabel}</span>
+        <span className="caelus-topbar-desktop-only">{copy.exportLabel}</span>
       </button>
 
       {open && (

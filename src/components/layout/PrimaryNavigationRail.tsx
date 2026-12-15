@@ -309,8 +309,8 @@ export const PrimaryNavigationRail: React.FC<PrimaryNavigationRailProps> = ({
           </button>
         </div>
 
-        {/* 3. Selected-Ship Context Block (Sertifikalar / Rota / İkiz) */}
-        {selectedShip && effectivelyExpanded && (
+        {/* 3. Selected-Ship Context Block (Sertifikalar / Rota / İkiz) — Hover-Invariant Height */}
+        {selectedShip && expanded && (
           <div
             data-testid="rail-selected-ship-context"
             style={{
@@ -382,6 +382,82 @@ export const PrimaryNavigationRail: React.FC<PrimaryNavigationRailProps> = ({
             </div>
           </div>
         )}
+        {selectedShip && !expanded && (
+          <div
+            data-testid={effectivelyExpanded ? "rail-selected-ship-context" : "rail-selected-ship-badge"}
+            style={{
+              height: "36px",
+              minHeight: "36px",
+              padding: effectivelyExpanded ? "0 6px" : "0",
+              border: "1px solid rgba(196, 166, 111, 0.34)",
+              borderLeft: "2px solid var(--caelus-gold, #C4A66F)",
+              background: "var(--caelus-surface)",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: effectivelyExpanded ? "space-between" : "center",
+              gap: "4px",
+              overflow: "hidden",
+            }}
+            title={`${selectedShip.name} · IMO ${selectedShip.imo}`}
+          >
+            {effectivelyExpanded ? (
+              <>
+                <span
+                  className="caelus-telemetry-num"
+                  style={{
+                    fontSize: "11px",
+                    fontWeight: 700,
+                    color: "var(--caelus-ink-primary)",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                    minWidth: 0,
+                    flex: "1 1 auto",
+                  }}
+                >
+                  {selectedShip.name}
+                </span>
+                <div style={{ display: "inline-flex", alignItems: "center", gap: "2px", flexShrink: 0 }}>
+                  <button
+                    type="button"
+                    data-testid="rail-ship-shortcut-certs"
+                    aria-label={copy.shipShortcutCerts}
+                    title={copy.shipShortcutCerts}
+                    className="caelus-btn-ghost"
+                    style={{ width: "24px", height: "24px", padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+                    onClick={() => (onShipShortcutCerts ? onShipShortcutCerts() : onSelectDomain("fleet"))}
+                  >
+                    <FileBadge size={11} />
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="rail-ship-shortcut-route"
+                    aria-label={copy.shipShortcutRoute}
+                    title={copy.shipShortcutRoute}
+                    className="caelus-btn-ghost"
+                    style={{ width: "24px", height: "24px", padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+                    onClick={() => (onShipShortcutRoute ? onShipShortcutRoute() : onSelectDomain("globe"))}
+                  >
+                    <Route size={11} />
+                  </button>
+                  <button
+                    type="button"
+                    data-testid="rail-ship-shortcut-twin"
+                    aria-label={copy.shipShortcutTwin}
+                    title={copy.shipShortcutTwin}
+                    className="caelus-btn-ghost"
+                    style={{ width: "24px", height: "24px", padding: 0, display: "inline-flex", alignItems: "center", justifyContent: "center" }}
+                    onClick={() => (onShipShortcutTwin ? onShipShortcutTwin() : onSelectDomain("fleet"))}
+                  >
+                    <Box size={11} />
+                  </button>
+                </div>
+              </>
+            ) : (
+              <Ship size={15} style={{ color: "var(--caelus-gold, #C4A66F)" }} />
+            )}
+          </div>
+        )}
 
         {/* 4. Three Role-Ordered Headings: Filo / Sefer / Şirket */}
         <div
@@ -446,12 +522,12 @@ export const PrimaryNavigationRail: React.FC<PrimaryNavigationRailProps> = ({
                   )}
                 </button>
 
-                {/* Sub-steps: always mounted & clickable (<= 1 click); full rows on active/hovered/focused heading */}
+                {/* Sub-steps: always mounted in a stable vertical column (0px hover coordinate shift, <= 1 click) */}
                 <div
                   data-testid={`nav-substeps-${headingId}`}
                   style={{
                     display: "flex",
-                    flexDirection: effectivelyExpanded && !isSubOpen ? "row" : "column",
+                    flexDirection: "column",
                     gap: "3px",
                     paddingLeft: effectivelyExpanded ? "4px" : 0,
                   }}
@@ -461,7 +537,6 @@ export const PrimaryNavigationRail: React.FC<PrimaryNavigationRailProps> = ({
                     const label = copy.domainLabels[domainId];
                     const active = activeDomain === domainId;
                     const pinned = favourites.includes(domainId);
-                    const compactRow = effectivelyExpanded && !isSubOpen;
 
                     return (
                       <div
@@ -470,7 +545,7 @@ export const PrimaryNavigationRail: React.FC<PrimaryNavigationRailProps> = ({
                           display: "flex",
                           alignItems: "center",
                           gap: "2px",
-                          flex: compactRow ? "1 1 0" : undefined,
+                          minHeight: "30px",
                         }}
                       >
                         <button
@@ -481,17 +556,13 @@ export const PrimaryNavigationRail: React.FC<PrimaryNavigationRailProps> = ({
                           title={label}
                           aria-label={label}
                           className="caelus-primary-rail-item"
-                          style={
-                            compactRow
-                              ? { justifyContent: "center", padding: "4px 6px", minHeight: "28px" }
-                              : undefined
-                          }
+                          style={{ minHeight: "30px" }}
                           onClick={() => onSelectDomain(domainId)}
                         >
                           <Icon size={15} />
-                          {!compactRow && <span className="caelus-primary-rail-label">{label}</span>}
+                          <span className="caelus-primary-rail-label">{label}</span>
                         </button>
-                        {effectivelyExpanded && isSubOpen && onToggleFavourite && (
+                        {effectivelyExpanded && onToggleFavourite && (
                           <button
                             type="button"
                             data-testid={`rail-pin-${domainId}`}
@@ -509,6 +580,7 @@ export const PrimaryNavigationRail: React.FC<PrimaryNavigationRailProps> = ({
                               border: "1px solid transparent",
                               background: "transparent",
                               color: pinned ? "var(--caelus-gold, #C4A66F)" : "var(--caelus-ink-muted)",
+                              opacity: isSubOpen || pinned ? 1 : 0.35,
                               cursor: "pointer",
                             }}
                           >

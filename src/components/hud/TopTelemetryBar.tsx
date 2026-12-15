@@ -549,7 +549,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
             }}
           >
             <SlidersHorizontal size={12} />
-            <span>{copy.toolsLabel}</span>
+            <span className="caelus-topbar-xs-hide">{copy.toolsLabel}</span>
             {toolsOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
           </button>
         </div>

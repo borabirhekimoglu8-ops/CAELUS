@@ -141,11 +141,13 @@ html[data-lighting="day"] .caelus-primary-rail[data-hover-expanded="true"] {
 
 .caelus-primary-rail-heading {
   width: 100%;
+  min-height: 28px;
+  height: 28px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 6px 8px;
+  padding: 0 8px;
   border: none;
   border-left: 2px solid transparent;
   background: transparent;
@@ -180,7 +182,7 @@ html[data-lighting="day"] .caelus-primary-rail[data-hover-expanded="true"] {
 
 .caelus-primary-rail[data-expanded="false"]:not([data-hover-expanded="true"]) .caelus-primary-rail-heading {
   justify-content: center;
-  padding: 4px 0;
+  padding: 0;
 }
 
 /* Sacred logo ~28px top-of-menu breathing halo (external layer only; SVG untouched) */
@@ -426,13 +428,19 @@ html[data-lighting="day"] .caelus-primary-rail[data-hover-expanded="true"] {
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 760px) {
   .caelus-topbar-sm-hide {
     display: none !important;
   }
   .caelus-command-header {
     padding: 0 10px !important;
     gap: 8px !important;
+  }
+}
+
+@media (max-width: 460px) {
+  .caelus-topbar-xs-hide {
+    display: none !important;
   }
 }
 
