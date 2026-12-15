@@ -11,6 +11,7 @@ import {
   peekGazette,
   peekStraitWatch,
   loadStraitWatch,
+  type BulletinSegment,
   type GazetteItem,
   type GazettePayload,
   type GazetteSection,
@@ -23,6 +24,8 @@ import { ARCHIVE_PHOTOS, marketWatchCopyFor, type MarketWatchCopy } from './mark
 import './marketWatch.css';
 
 const REFRESH_MS = 5 * 60 * 1000;
+const EMPTY_ITEMS: GazetteItem[] = [];
+const EMPTY_SEGMENTS: BulletinSegment[] = [];
 const SECTION_ORDER: GazetteSection[] = ['mevzuat', 'piyasa', 'bogaz', 'sosyal', 'sektor'];
 
 interface MarketWatchViewProps {
@@ -96,7 +99,7 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
   usePolling(refresh, REFRESH_MS);
 
   const payload = gz?.data ?? null;
-  const items = payload?.items ?? [];
+  const items = payload?.items ?? EMPTY_ITEMS;
 
   const lead = useMemo(() => {
     const top = items.slice(0, 8);
@@ -115,7 +118,7 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
   }, [payload, locale]);
 
   const segments = useMemo(() => {
-    if (!payload) return [];
+    if (!payload) return EMPTY_SEGMENTS;
     const picks = items.filter((i) => i.section !== 'sosyal').slice(0, 8);
     return buildBulletin(
       payload.edition,
