@@ -5,8 +5,11 @@ import { MENU_COPY_BY_LOCALE } from '../../domain/navigation/menuModel';
 
 interface CaelusCoreSearchBarProps {
   compact?: boolean;
+  variant?: 'rail' | 'topbar';
   onOpenQuickJump: (initialQuery?: string) => void;
   onOpenCore?: () => void;
+  /** Deterministic query router handler (PR 3: "Pelican sertifika", "Piraeus entry", "Mersin hava yarın"). */
+  onSubmitIntent?: (rawQuery: string) => void;
 }
 
 /**
@@ -15,8 +18,10 @@ interface CaelusCoreSearchBarProps {
  */
 export const CaelusCoreSearchBar: React.FC<CaelusCoreSearchBarProps> = ({
   compact = false,
+  variant = 'rail',
   onOpenQuickJump,
   onOpenCore,
+  onSubmitIntent,
 }) => {
   const { locale } = useI18n();
   const copy = MENU_COPY_BY_LOCALE[locale] ?? MENU_COPY_BY_LOCALE.en;
@@ -26,7 +31,11 @@ export const CaelusCoreSearchBar: React.FC<CaelusCoreSearchBarProps> = ({
     e.preventDefault();
     const q = draft.trim();
     if (q) {
-      onOpenQuickJump(q);
+      if (onSubmitIntent) {
+        onSubmitIntent(q);
+      } else {
+        onOpenQuickJump(q);
+      }
       setDraft('');
     } else if (onOpenCore) {
       onOpenCore();
@@ -59,10 +68,13 @@ export const CaelusCoreSearchBar: React.FC<CaelusCoreSearchBarProps> = ({
     );
   }
 
+  const formTestId = variant === 'topbar' ? 'topbar-core-search-bar' : 'rail-core-search-box';
+  const inputTestId = variant === 'topbar' ? 'topbar-core-search-input' : 'rail-core-search-input';
+
   return (
     <form
       onSubmit={handleSubmit}
-      data-testid="rail-core-search-box"
+      data-testid={formTestId}
       style={{
         display: 'flex',
         alignItems: 'center',
@@ -73,12 +85,13 @@ export const CaelusCoreSearchBar: React.FC<CaelusCoreSearchBarProps> = ({
         border: '1px solid var(--caelus-border-strong)',
         background: 'var(--caelus-surface)',
         width: '100%',
+        borderRadius: '0px',
       }}
     >
       <Sparkles size={13} style={{ color: 'var(--caelus-gold, #C4A66F)', flexShrink: 0 }} />
       <input
         type="text"
-        data-testid="rail-core-search-input"
+        data-testid={inputTestId}
         aria-label={copy.coreSearchAria}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}

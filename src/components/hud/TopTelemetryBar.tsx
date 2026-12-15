@@ -35,6 +35,7 @@ import {
 } from "../../domain/navigation/menuModel";
 import type { CaelusFeatureFlagMap } from "../../domain/flags/featureFlags";
 import { ScreenExportMenu, type ScreenExportHandlers } from "../ui/ScreenExportMenu";
+import { CaelusCoreSearchBar } from "../command/CaelusCoreSearchBar";
 import {
   getLatestVramTelemetry,
   subscribeVramTelemetry,
@@ -88,6 +89,9 @@ interface TopTelemetryBarProps {
   /** @deprecated VisionModulesHub decommissioned */
   onOpenVisionHub?: () => void;
   onOpenCommandOS: () => void;
+  /** PR 3: Top-center Çekirdek bar deterministic query submission & Core launch. */
+  onSubmitCoreQuery?: (query: string) => void;
+  onOpenCore?: () => void;
 }
 
 export const WDDM_VRAM_OPTIMIZED_TARGET_MIB = 150;
@@ -183,6 +187,8 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
   onToggleBoardMode,
   onToggleForensicHud,
   onOpenCommandOS,
+  onSubmitCoreQuery,
+  onOpenCore,
 }) => {
   const { t, tf, locale, cycleLocale } = useI18n();
   const copy = TOPBAR_V6_COPY[locale] ?? TOPBAR_V6_COPY.en;
@@ -438,6 +444,27 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
             )}
           </nav>
         </div>
+
+        {/* Center: Reusable Top-Center CAELUS Çekirdek Search & Ask Bar (Desktop >= 1181px) */}
+        {newMenuEnabled && (
+          <div
+            className="caelus-topbar-wide-only"
+            style={{
+              flex: "0 1 250px",
+              minWidth: "170px",
+              maxWidth: "280px",
+              display: "flex",
+              alignItems: "center",
+            }}
+          >
+            <CaelusCoreSearchBar
+              variant="topbar"
+              onOpenQuickJump={() => onOpenCommandOS()}
+              onOpenCore={onOpenCore}
+              onSubmitIntent={onSubmitCoreQuery}
+            />
+          </div>
+        )}
 
         {/* Right: Priority Single-Row Controls — Zero Truncation, Zero Developer Words */}
         <div

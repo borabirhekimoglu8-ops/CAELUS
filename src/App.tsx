@@ -35,7 +35,10 @@ import { CaelusErrorBoundary } from './components/ui/CaelusErrorBoundary';
 import { UniversalDropOverlay } from './components/UniversalDropOverlay';
 import { WatchlistNotificationCard } from './components/WatchlistNotificationCard';
 import { BulletinMiniPlayer } from './components/BulletinMiniPlayer';
-import { getPortByUnlocode, type MaritimePort } from './data/portsRegistry';
+import { getPortByUnlocode, VERIFIED_MARITIME_PORTS, type MaritimePort } from './data/portsRegistry';
+import { parseCoreDeterministicIntent } from './domain/coreBar/coreQueryRouter';
+import type { SeferSubViewId } from './components/objects/SeferWorkspaceHeader';
+import type { CoreScreenContextPayload } from './components/ui/AskCoreContextButton';
 import {
   fetchVerifiedVesselByImo,
   resolveVesselPhotoAutonomous,
@@ -505,6 +508,15 @@ const AppInner: React.FC = () => {
   }, []);
   const [navRecents, setNavRecents] = useState<NavRecentEntry[]>(() => readNavRecents());
   const [cmdOsQuery, setCmdOsQuery] = useState<string>('');
+  const [seferSubTab, setSeferSubTab] = useState<SeferSubViewId | null>(null);
+  const [seferPortFocus, setSeferPortFocus] = useState<
+    'entry' | 'agents' | 'weather_now' | 'weather_tomorrow' | null
+  >(null);
+  const [pendingCoreShipQuery, setPendingCoreShipQuery] = useState<string | null>(null);
+  const [externalCorePrompt, setExternalCorePrompt] = useState<{
+    nonce: number;
+    prompt: string;
+  } | null>(null);
 
   // Record last 3 real visited ships & ports automatically (zero sample items)
   useEffect(() => {
@@ -1507,9 +1519,13 @@ const AppInner: React.FC = () => {
         setScreen('home');
         setHomeTab('fleet_studio');
       } else if (domain === 'ports_authorities') {
+        setSeferSubTab(null);
+        setSeferPortFocus(null);
         setScreen('home');
         setHomeTab('agencies');
       } else if (domain === 'manifests_commercial') {
+        setSeferSubTab(null);
+        setSeferPortFocus(null);
         setScreen('home');
         setHomeTab('manifests');
       } else if (domain === 'executive_finance') {
@@ -1530,6 +1546,109 @@ const AppInner: React.FC = () => {
       }
     },
     []
+  );
+
+  const handleAskCoreWithContext = useCallback(
+    (ctx: CoreScreenContextPayload, customQuestion?: string) => {
+      const tags: string[] = [];
+      if (ctx.shipName || ctx.shipImo) {
+        tags.push(
+          ctx.shipImo
+            ? `${ctx.shipName ?? 'Ship'} (IMO ${ctx.shipImo})`
+            : (ctx.shipName ?? '')
+        );
+      }
+      if (ctx.portUnlocode || ctx.portName) {
+        tags.push(
+          ctx.portUnlocode
+            ? `${ctx.portName ?? ctx.portUnlocode} (${ctx.portUnlocode})`
+            : (ctx.portName ?? '')
+        );
+      }
+      if (ctx.voyageId) {
+        tags.push(`Voyage ${ctx.voyageId}`);
+      }
+      const contextPrefix = tags.length > 0 ? `[${ctx.screenId} · ${tags.join(' · ')}] ` : `[${ctx.screenId}] `;
+      const prompt = customQuestion ? `${contextPrefix}${customQuestion}` : contextPrefix;
+      setExternalCorePrompt({ nonce: Date.now(), prompt });
+      setScreen('home');
+      setHomeTab('assistant');
+    },
+    []
+  );
+
+  const handleCoreBarQuery = useCallback(
+    (rawQuery: string) => {
+      const intent = parseCoreDeterministicIntent(
+        rawQuery,
+        VERIFIED_MARITIME_PORTS,
+        allFleetVessels.map((v) => ({ imo: v.imo, name: v.name }))
+      );
+      if (intent.kind === 'open_ship') {
+        if (intent.imo) {
+          const found = allFleetVessels.find((v) => v.imo === intent.imo);
+          if (found) setSelectedVessel(found);
+          setPendingCoreShipQuery(intent.imo);
+        } else {
+          const lower = intent.shipQuery.toLowerCase();
+          const found = allFleetVessels.find((v) => v.name.toLowerCase().includes(lower));
+          if (found) setSelectedVessel(found);
+          setPendingCoreShipQuery(intent.shipQuery);
+        }
+        setScreen('home');
+        setHomeTab('fleet_studio');
+        return;
+      }
+      if (intent.kind === 'open_port') {
+        const port = getPortByUnlocode(intent.unlocode);
+        if (port) {
+          setDestinationPort(port);
+        }
+        setSeferSubTab('port');
+        setSeferPortFocus(intent.focus);
+        setScreen('home');
+        setHomeTab('agencies');
+        return;
+      }
+      if (intent.kind === 'open_sefer_wizard') {
+        if (intent.originUnlocode) {
+          const orig = getPortByUnlocode(intent.originUnlocode);
+          if (orig) setOriginPort(orig);
+        }
+        if (intent.destUnlocode) {
+          const dest = getPortByUnlocode(intent.destUnlocode);
+          if (dest) setDestinationPort(dest);
+        }
+        setSeferSubTab('wizard');
+        setSeferPortFocus(null);
+        setScreen('home');
+        setHomeTab('agencies');
+        return;
+      }
+      if (intent.kind === 'open_straits') {
+        setScreen('home');
+        setHomeTab('worldmonitor');
+        return;
+      }
+      handleAskCoreWithContext(
+        {
+          screenId: activePrimaryDomain,
+          shipImo: selectedVessel?.imo ?? null,
+          shipName: selectedVessel?.name ?? null,
+          portUnlocode: destinationPort?.unlocode ?? originPort?.unlocode ?? null,
+          portName: destinationPort?.name ?? originPort?.name ?? null,
+        },
+        intent.query
+      );
+    },
+    [
+      allFleetVessels,
+      activePrimaryDomain,
+      selectedVessel,
+      destinationPort,
+      originPort,
+      handleAskCoreWithContext,
+    ]
   );
 
   const renderLegacyDrawer = (drawerId: NonNullable<PassageDrawerId>) => {
@@ -1686,6 +1805,19 @@ const AppInner: React.FC = () => {
       <Suspense fallback={<SuspenseFallback label={tf('status-loading-module')} />}>
       {tab === 'fleet_studio' ? (
         <FleetStudioView
+          newMenuEnabled={newMenuEnabled}
+          selectedVessel={selectedVessel}
+          destinationUnlocode={destinationPort?.unlocode ?? originPort?.unlocode ?? null}
+          destinationName={destinationPort?.name ?? originPort?.name ?? null}
+          deckLogCount={deckLogEntries.length}
+          pendingCoreShipQuery={pendingCoreShipQuery}
+          onStartVoyageFromShip={() => {
+            setSeferSubTab('wizard');
+            setSeferPortFocus(null);
+            setScreen('home');
+            setHomeTab('agencies');
+          }}
+          onAskCore={handleAskCoreWithContext}
           activeBerthDepthMeters={originPort?.maxDepthMeters ?? destinationPort?.maxDepthMeters}
           onVesselSealed={(v) => setSelectedVessel(v)}
           onSelectVaultedVessel={(v) => setSelectedVessel(v)}
@@ -1709,6 +1841,35 @@ const AppInner: React.FC = () => {
           initialUnlocode={destinationPort?.unlocode ?? originPort?.unlocode ?? ''}
           initialVesselImo={selectedVessel?.imo ?? ''}
           visionCtx={visionModulesCtx}
+          newMenuEnabled={newMenuEnabled}
+          controlledSeferTab={seferSubTab}
+          controlledPortFocus={seferPortFocus}
+          originPort={originPort}
+          destinationPort={destinationPort}
+          selectedShipName={selectedVessel?.name ?? null}
+          fleetVessels={allFleetVessels.map((v) => ({ imo: v.imo, name: v.name }))}
+          routeDistanceNm={activeRoute?.totalDistanceNm ?? null}
+          routeCosts={
+            activeRoute && resolvedBundle
+              ? {
+                  dailyFuelEur: resolvedBundle.optimization.dailyFuelCostEur,
+                  dailyEtsEur: resolvedBundle.optimization.dailyEtsCarbonCostEur,
+                  dailyPortDuesEur: resolvedBundle.optimization.dailyPortDuesEur,
+                  dailyNetMarginEur: resolvedBundle.optimization.dailyNetOperatingMarginEur,
+                }
+              : null
+          }
+          onSelectOriginPort={setOriginPort}
+          onSelectDestinationPort={setDestinationPort}
+          onOpenRoutePlanner={() => {
+            if (originPort && destinationPort && originPort.unlocode !== destinationPort.unlocode) {
+              setScreen('passage');
+            } else {
+              setScreen('home');
+              setHomeTab('passage');
+            }
+          }}
+          onAskCore={handleAskCoreWithContext}
         />
       ) : tab === 'manifests' ? (
         <ManifestsCommercialOperationalView
@@ -1719,12 +1880,44 @@ const AppInner: React.FC = () => {
           onChangeClassId={setSelectedClassId}
           onChangeScenario={setMaintenanceScenario}
           visionCtx={visionModulesCtx}
+          initialUnlocode={destinationPort?.unlocode ?? originPort?.unlocode ?? ''}
+          initialVesselImo={selectedVessel?.imo ?? ''}
+          newMenuEnabled={newMenuEnabled}
+          controlledSeferTab={seferSubTab}
+          controlledPortFocus={seferPortFocus}
+          originPort={originPort}
+          destinationPort={destinationPort}
+          selectedShipName={selectedVessel?.name ?? null}
+          fleetVessels={allFleetVessels.map((v) => ({ imo: v.imo, name: v.name }))}
+          routeDistanceNm={activeRoute?.totalDistanceNm ?? null}
+          routeCosts={
+            activeRoute && resolvedBundle
+              ? {
+                  dailyFuelEur: resolvedBundle.optimization.dailyFuelCostEur,
+                  dailyEtsEur: resolvedBundle.optimization.dailyEtsCarbonCostEur,
+                  dailyPortDuesEur: resolvedBundle.optimization.dailyPortDuesEur,
+                  dailyNetMarginEur: resolvedBundle.optimization.dailyNetOperatingMarginEur,
+                }
+              : null
+          }
+          onSelectOriginPort={setOriginPort}
+          onSelectDestinationPort={setDestinationPort}
+          onOpenRoutePlanner={() => {
+            if (originPort && destinationPort && originPort.unlocode !== destinationPort.unlocode) {
+              setScreen('passage');
+            } else {
+              setScreen('home');
+              setHomeTab('passage');
+            }
+          }}
+          onAskCore={handleAskCoreWithContext}
         />
       ) : tab === 'executive' ? (
         <ExecutiveFinanceOperationalView
           visionCtx={visionModulesCtx}
           commercial={commercialSummary}
           maintenance={maintenanceSummary}
+          onAskCore={handleAskCoreWithContext}
         />
       ) : tab === 'market_watch' ? (
         <MarketWatchView onOpenStraits={() => handleSelectPrimaryDomain('worldmonitor')} />
@@ -1755,6 +1948,7 @@ const AppInner: React.FC = () => {
               embeddedFullPage={true}
               screenContext={assistantContext}
               dispatchers={assistantDispatchers}
+              externalContextPrompt={externalCorePrompt}
             />
           </div>
         </div>
@@ -1882,6 +2076,8 @@ const AppInner: React.FC = () => {
             setCmdOsQuery('');
             setCmdOsPulse((n) => n + 1);
           }}
+          onSubmitCoreQuery={handleCoreBarQuery}
+          onOpenCore={() => handleSelectPrimaryDomain('assistant')}
         />
 
         <div
@@ -1940,6 +2136,7 @@ const AppInner: React.FC = () => {
                 setCmdOsQuery(q ?? '');
                 setCmdOsPulse((n) => n + 1);
               }}
+              onSubmitCoreQuery={handleCoreBarQuery}
               onClickHomeLogo={() => {
                 setScreen('home');
                 setHomeTab('passage');
@@ -2145,6 +2342,7 @@ const AppInner: React.FC = () => {
                     const matched = allFleetVessels.find((v) => v.imo === imo);
                     if (matched) setSelectedVessel(matched);
                   }}
+                  onAskCore={handleAskCoreWithContext}
                   onSelectOrigin={setOriginPort}
                   onSelectDestination={setDestinationPort}
                   onLaunchPassage={() => {
@@ -2329,6 +2527,7 @@ const AppInner: React.FC = () => {
               screenContext={assistantContext}
               dispatchers={assistantDispatchers}
               externalOpenRequest={assistantOpenPulse}
+              externalContextPrompt={externalCorePrompt}
             />
           </Suspense>
         )}

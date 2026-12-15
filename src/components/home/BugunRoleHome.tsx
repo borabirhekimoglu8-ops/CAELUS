@@ -32,6 +32,8 @@ import {
 } from '../../domain/today/bugunEngine';
 import type { ShipCertificate } from '../../domain/portEntry/certificateTracker';
 import type { Voyage, VoyageStatus } from '../../voyage/voyageStore';
+import { TrustDot } from '../ui/TrustDot';
+import { AskCoreContextButton, type CoreScreenContextPayload } from '../ui/AskCoreContextButton';
 
 const CLIENT_BRIEF_STORAGE_PREFIX = 'caelus.morning_brief.v1';
 
@@ -96,6 +98,7 @@ export interface BugunRoleHomeProps {
   readonly watchEventsExternal?: readonly BugunWatchEventInput[];
   readonly onSituationAction: (target: BugunActionTarget) => void;
   readonly onAlertCountChange?: (alertCount: number) => void;
+  readonly onAskCore?: (context: CoreScreenContextPayload) => void;
 }
 
 const ROLE_ORDER: readonly MenuPersonaId[] = ['captain', 'fleet_manager', 'finance', 'agent'];
@@ -145,6 +148,7 @@ export const BugunRoleHome: React.FC<BugunRoleHomeProps> = ({
   watchEventsExternal,
   onSituationAction,
   onAlertCountChange,
+  onAskCore,
 }) => {
   const { locale } = useI18n();
   const copy = BUGUN_COPY_BY_LOCALE[locale] ?? BUGUN_COPY_BY_LOCALE.en;
@@ -520,43 +524,58 @@ export const BugunRoleHome: React.FC<BugunRoleHomeProps> = ({
             </p>
           </div>
 
-          <div
-            role="group"
-            aria-label={copy.roleLensAria}
-            data-testid="bugun-role-switcher"
-            style={{
-              display: 'inline-flex',
-              flexWrap: 'wrap',
-              gap: '4px',
-              border: '1px solid var(--caelus-border-strong)',
-              padding: '3px',
-              background: 'var(--caelus-surface)',
-              borderRadius: '0px',
-            }}
-          >
-            {ROLE_ORDER.map((r) => {
-              const active = role === r;
-              return (
-                <button
-                  key={r}
-                  type="button"
-                  data-testid={`bugun-role-btn-${r}`}
-                  aria-pressed={active}
-                  onClick={() => onChangeRole(r)}
-                  className={active ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
-                  style={{
-                    height: '30px',
-                    padding: '0 10px',
-                    fontSize: '12px',
-                    fontWeight: active ? 700 : 500,
-                    borderRadius: '0px',
-                    border: active ? '1px solid var(--caelus-gold, #C4A66F)' : '1px solid transparent',
-                  }}
-                >
-                  {menuCopy.personaLabels[r]}
-                </button>
-              );
-            })}
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+            {onAskCore && (
+              <AskCoreContextButton
+                context={{
+                  screenId: 'bugun_home',
+                  shipImo: selectedVessel?.imo ?? null,
+                  shipName: selectedVessel?.name ?? null,
+                  portUnlocode: liveWeather?.portUnlocode ?? null,
+                  portName: liveWeather?.portName ?? null,
+                  voyageId: openVoyages[0]?.id ?? null,
+                }}
+                onAskCore={onAskCore}
+              />
+            )}
+            <div
+              role="group"
+              aria-label={copy.roleLensAria}
+              data-testid="bugun-role-switcher"
+              style={{
+                display: 'inline-flex',
+                flexWrap: 'wrap',
+                gap: '4px',
+                border: '1px solid var(--caelus-border-strong)',
+                padding: '3px',
+                background: 'var(--caelus-surface)',
+                borderRadius: '0px',
+              }}
+            >
+              {ROLE_ORDER.map((r) => {
+                const active = role === r;
+                return (
+                  <button
+                    key={r}
+                    type="button"
+                    data-testid={`bugun-role-btn-${r}`}
+                    aria-pressed={active}
+                    onClick={() => onChangeRole(r)}
+                    className={active ? 'caelus-btn-primary' : 'caelus-btn-ghost'}
+                    style={{
+                      height: '30px',
+                      padding: '0 10px',
+                      fontSize: '12px',
+                      fontWeight: active ? 700 : 500,
+                      borderRadius: '0px',
+                      border: active ? '1px solid var(--caelus-gold, #C4A66F)' : '1px solid transparent',
+                    }}
+                  >
+                    {menuCopy.personaLabels[r]}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
@@ -596,17 +615,46 @@ export const BugunRoleHome: React.FC<BugunRoleHomeProps> = ({
               >
                 {m.label}
               </span>
-              <span
-                className="caelus-telemetry-num"
-                style={{
-                  fontSize: '16px',
-                  fontWeight: 700,
-                  color: metricToneColor(m.tone),
-                  overflowWrap: 'anywhere',
-                }}
-              >
-                {m.value}
-              </span>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                <span
+                  className="caelus-telemetry-num"
+                  style={{
+                    fontSize: '16px',
+                    fontWeight: 700,
+                    color: metricToneColor(m.tone),
+                    overflowWrap: 'anywhere',
+                  }}
+                >
+                  {m.value}
+                </span>
+                <TrustDot
+                  showStaleInline={false}
+                  evidence={{
+                    sourceLabel:
+                      m.id === 'captain-weather' && liveWeather
+                        ? liveWeather.sourceLabel
+                        : m.id === 'agent-straits' && straits.length > 0
+                          ? 'Live AIS Straits Feed'
+                          : 'CAELUS Workspace Store',
+                    sourceUrl:
+                      m.id === 'captain-weather'
+                        ? '/api/v1/sea-state'
+                        : m.id === 'agent-straits'
+                          ? '/api/v1/traffic/straits'
+                          : 'local://caelus.workspace',
+                    observedUtc:
+                      m.id === 'captain-weather' && liveWeather
+                        ? liveWeather.fetchedAtIso
+                        : new Date().toISOString(),
+                    method: m.id === 'finance-net' ? 'Planning estimate' : 'Real workspace count',
+                    confidencePct: m.tone === 'muted' ? null : m.id === 'finance-net' ? 65 : 95,
+                    sourceCount: m.tone === 'muted' ? 0 : 1,
+                    officialSource: m.id !== 'finance-net' && m.tone !== 'muted',
+                    isEstimate: m.id === 'finance-net',
+                    isUnknown: m.value === copy.noData || m.value === copy.noShipSelected || m.value === copy.noActiveRoute,
+                  }}
+                />
+              </div>
             </div>
           ))}
         </div>

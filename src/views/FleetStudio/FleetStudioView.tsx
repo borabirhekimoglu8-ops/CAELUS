@@ -71,6 +71,11 @@ import {
   formatShip3dTimestampUtc,
   type StudioShip3dProvenanceState,
 } from '../../data/ship3dQueueClient';
+import {
+  CanonicalShipPageCard,
+  type CanonicalShipSummary,
+} from '../../components/objects/CanonicalShipPageCard';
+import type { CoreScreenContextPayload } from '../../components/ui/AskCoreContextButton';
 
 interface OfficialImoIdentity {
   imo: number;
@@ -207,6 +212,15 @@ export interface FleetStudioViewProps {
   onOpenOnGlobe?: (vessel: VerifiedImoVessel) => void;
   onNotifySuccess?: (msg: string) => void;
   activeBerthDepthMeters?: number;
+  /** Task 11 PR 3: Canonical Ship Page & Çekirdek context wiring */
+  newMenuEnabled?: boolean;
+  selectedVessel?: VerifiedImoVessel | null;
+  destinationUnlocode?: string | null;
+  destinationName?: string | null;
+  deckLogCount?: number;
+  pendingCoreShipQuery?: string | null;
+  onStartVoyageFromShip?: (imo?: string) => void;
+  onAskCore?: (context: CoreScreenContextPayload) => void;
 }
 
 const ARCHETYPE_OPTIONS: ReadonlyArray<{ id: HullArchetype; key: string }> = [
@@ -241,6 +255,14 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   onOpenOnGlobe,
   onNotifySuccess,
   activeBerthDepthMeters,
+  newMenuEnabled = true,
+  selectedVessel = null,
+  destinationUnlocode = null,
+  destinationName = null,
+  deckLogCount = 0,
+  pendingCoreShipQuery = null,
+  onStartVoyageFromShip,
+  onAskCore,
 }) => {
   const { tf, t, locale } = useI18n();
   const hCopy = IMO_HARVESTER_COPY[locale] ?? IMO_HARVESTER_COPY.en;
@@ -359,6 +381,65 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   useEffect(() => {
     setOpenStage(firstOpen === -1 ? 4 : firstOpen + 1);
   }, [firstOpen]);
+
+  // Task 11 PR 3: Hydrate IMO/vessel query when routed from top-center Çekirdek bar
+  useEffect(() => {
+    if (!pendingCoreShipQuery) return;
+    const digits = pendingCoreShipQuery.replace(/\D/g, '');
+    if (digits.length === 7) {
+      setImoInput(digits);
+      const sealed = vault.vessels.find((v) => v.imo === digits);
+      if (sealed) {
+        setVesselName(sealed.name);
+        setFlagInput(sealed.flag || 'TR');
+      }
+    } else {
+      const qLower = pendingCoreShipQuery.trim().toLowerCase();
+      const sealed = vault.vessels.find((v) => v.name.toLowerCase().includes(qLower));
+      if (sealed) {
+        setImoInput(sealed.imo);
+        setVesselName(sealed.name);
+        setFlagInput(sealed.flag || 'TR');
+      }
+    }
+  }, [pendingCoreShipQuery, vault.vessels]);
+
+  const canonicalShipSummary: CanonicalShipSummary | null = useMemo(() => {
+    if (imoIsValid) {
+      return {
+        imo: cleanImo,
+        name: vesselName.trim() || officialIdentity?.name || `IMO ${cleanImo}`,
+        flagIso2: officialIdentity?.flagIso2 ?? (flagInput || null),
+        shipType: hullArchetype,
+        loaMeters,
+        beamMeters,
+        draftMeters,
+      };
+    }
+    if (selectedVessel) {
+      return {
+        imo: selectedVessel.imo,
+        name: selectedVessel.name,
+        flagIso2: selectedVessel.flag ?? null,
+        shipType: selectedVessel.hullType ?? null,
+        loaMeters: selectedVessel.hasVerifiedParticulars ? selectedVessel.loaMeters : null,
+        beamMeters: selectedVessel.hasVerifiedParticulars ? selectedVessel.beamMeters : null,
+        draftMeters: selectedVessel.hasVerifiedParticulars ? selectedVessel.draftMeters : null,
+      };
+    }
+    return null;
+  }, [
+    imoIsValid,
+    cleanImo,
+    vesselName,
+    officialIdentity,
+    flagInput,
+    hullArchetype,
+    loaMeters,
+    beamMeters,
+    draftMeters,
+    selectedVessel,
+  ]);
 
   const homePort = activeCompany ? getPortByUnlocode(activeCompany.homePortUnLocode) : null;
   const effectiveBerthDepth = activeBerthDepthMeters ?? homePort?.maxDepthMeters ?? Math.max(10, draftMeters + 3.5);
@@ -1315,6 +1396,26 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                 ))}
               </div>
             </div>
+          )}
+
+          {newMenuEnabled && (
+            <CanonicalShipPageCard
+              ship={canonicalShipSummary}
+              destinationUnlocode={destinationUnlocode}
+              destinationName={destinationName}
+              deckLogCount={deckLogCount}
+              pendingCoreShipQuery={pendingCoreShipQuery}
+              onFocusTwinStage={() => {
+                setOpenStage(4);
+                if (typeof document !== 'undefined') {
+                  document
+                    .querySelector('.caelus-fleet-studio-room')
+                    ?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                }
+              }}
+              onStartVoyage={onStartVoyageFromShip}
+              onAskCore={onAskCore}
+            />
           )}
 
           <VesselPassport

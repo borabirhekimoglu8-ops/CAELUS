@@ -85,6 +85,7 @@ interface FloatingVoiceAssistantProps {
   screenContext?: AssistantScreenContext;
   dispatchers?: AssistantActionDispatchers;
   externalOpenRequest?: number;
+  externalContextPrompt?: { nonce: number; prompt: string } | null;
 }
 
 const VOICE_COMMAND_PRESETS: Record<AssistantLocale, Array<{ label: string; command: string }>> = {
@@ -263,6 +264,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
   screenContext,
   dispatchers,
   externalOpenRequest = 0,
+  externalContextPrompt = null,
 }) => {
   const { locale, setLocale } = useI18n();
   const daemonState = useCarbonDaemonStore();
@@ -333,6 +335,13 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
       setOpen(true);
     }
   }, [externalOpenRequest]);
+
+  useEffect(() => {
+    if (!externalContextPrompt || externalContextPrompt.nonce <= 0) return;
+    setOpen(true);
+    setInput(externalContextPrompt.prompt);
+    window.setTimeout(() => inputRef.current?.focus(), 60);
+  }, [externalContextPrompt]);
 
   useEffect(() => {
     let active = true;

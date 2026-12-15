@@ -62,6 +62,7 @@ interface PrimaryNavigationRailProps {
   onToggleFavourite?: (domain: PrimaryDomainId) => void;
   onSelectRecent?: (entry: NavRecentEntry) => void;
   onOpenQuickJump?: (initialQuery?: string) => void;
+  onSubmitCoreQuery?: (rawQuery: string) => void;
   onClickHomeLogo?: () => void;
   onShipShortcutCerts?: () => void;
   onShipShortcutRoute?: () => void;
@@ -109,6 +110,7 @@ export const PrimaryNavigationRail: React.FC<PrimaryNavigationRailProps> = ({
   onToggleFavourite,
   onSelectRecent,
   onOpenQuickJump,
+  onSubmitCoreQuery,
   onClickHomeLogo,
   onShipShortcutCerts,
   onShipShortcutRoute,
@@ -293,6 +295,7 @@ export const PrimaryNavigationRail: React.FC<PrimaryNavigationRailProps> = ({
             compact={!effectivelyExpanded}
             onOpenQuickJump={(q) => onOpenQuickJump?.(q)}
             onOpenCore={() => onSelectDomain("assistant")}
+            onSubmitIntent={onSubmitCoreQuery}
           />
           <button
             type="button"
