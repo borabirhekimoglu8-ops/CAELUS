@@ -96,6 +96,27 @@ function caelusEdgeFunctionsPlugin(): Plugin {
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         const url = new URL(req.url || '/', 'http://localhost');
+        const ship3dImoMatch = /^\/api\/v1\/fleet\/ship3d\/(\d{7})$/.exec(url.pathname);
+        if (ship3dImoMatch && req.method === 'GET' && url.searchParams.get('format') !== 'glb') {
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(
+            JSON.stringify({
+              ok: true,
+              imo: ship3dImoMatch[1],
+              available: false,
+              provenance: 'in-browser',
+              stage: null,
+              job_id: null,
+              created_utc: null,
+              bytes: null,
+              glb_url: null,
+              storage_configured: false,
+              jobs: { blender: null, pixal3d: null },
+            })
+          );
+          return;
+        }
         const modPath = routes[url.pathname];
         if (!modPath || req.method !== 'GET') return next();
         try {
@@ -929,7 +950,17 @@ function caelusZeroEvalVendorPlugin(): Plugin {
     enforce: 'post',
     generateBundle(_options, bundle) {
       for (const item of Object.values(bundle)) {
-        if (item.type !== 'chunk' || !item.fileName.includes('vendor-docs')) continue;
+        if (
+          item.type !== 'chunk' ||
+          !(
+            item.fileName.includes('vendor-docs') ||
+            item.fileName.includes('vendor-exceljs') ||
+            item.fileName.includes('vendor-mammoth') ||
+            item.fileName.includes('vendor-pdf-lib')
+          )
+        ) {
+          continue;
+        }
         let next = item.code;
         next = next.replace(/Function\(\s*["']return this["']\s*\)\(\)/g, 'globalThis');
         next = next.replace(/new Function\(\s*["']["']\s*\+\s*([A-Za-z_$][\w$]*)\s*\)/g, '(function(){})');
@@ -1202,15 +1233,16 @@ export default defineConfig({
             if (norm.includes('highs')) return 'wasm-highs';
             if (norm.includes('z3-solver')) return 'wasm-z3';
             if (norm.includes('searoute-ts')) return 'vendor-searoute';
-            if (norm.includes('three') || norm.includes('@gltf-transform') || norm.includes('meshoptimizer')) {
-              return 'vendor-three-gltf';
-            }
-            if (norm.includes('maplibre-gl') || norm.includes('pmtiles')) {
-              return 'vendor-map-deck';
-            }
-            if (norm.includes('exceljs') || norm.includes('pdf-lib') || norm.includes('mammoth')) {
-              return 'vendor-docs';
-            }
+            if (norm.includes('/three/examples/')) return 'vendor-three-addons';
+            if (norm.includes('/three/')) return 'vendor-three-core';
+            if (norm.includes('@gltf-transform')) return 'vendor-gltf-transform';
+            if (norm.includes('meshoptimizer')) return 'vendor-meshopt';
+            if (norm.includes('maplibre-gl')) return 'vendor-maplibre';
+            if (norm.includes('pmtiles')) return 'vendor-pmtiles';
+            if (norm.includes('pdfjs-dist')) return 'vendor-pdfjs';
+            if (norm.includes('exceljs')) return 'vendor-exceljs';
+            if (norm.includes('pdf-lib')) return 'vendor-pdf-lib';
+            if (norm.includes('mammoth') || norm.includes('jszip')) return 'vendor-mammoth';
           }
           return undefined;
         },

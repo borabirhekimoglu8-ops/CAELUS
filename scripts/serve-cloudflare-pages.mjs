@@ -291,6 +291,112 @@ const EDGE_ROUTES = new Map([
   ['/api/v1/entities', 'functions/api/v1/entities/index.ts'],
 ]);
 const edgeModuleCache = new Map();
+let localD1EnvPromise = null;
+
+async function getLocalD1Env() {
+  if (!localD1EnvPromise) {
+    localD1EnvPromise = (async () => {
+      const { DatabaseSync } = await import('node:sqlite');
+      const raw = new DatabaseSync(':memory:');
+      raw.exec('PRAGMA foreign_keys = ON');
+      const prep = (sql, binds = []) => {
+        const args = () => binds.map((b) => (b === undefined ? null : typeof b === 'boolean' ? Number(b) : b));
+        return {
+          bind: (...v) => prep(sql, v),
+          first: async () => raw.prepare(sql).get(...args()) ?? null,
+          all: async () => ({ results: raw.prepare(sql).all(...args()) }),
+          run: async () => raw.prepare(sql).run(...args()),
+        };
+      };
+      const db = {
+        prepare: (sql) => prep(sql),
+        batch: async (stmts) => {
+          raw.exec('BEGIN');
+          try {
+            const out = [];
+            for (const s of stmts) out.push(await s.run());
+            raw.exec('COMMIT');
+            return out;
+          } catch (e) {
+            raw.exec('ROLLBACK');
+            throw e;
+          }
+        },
+      };
+      const kvStore = new Map();
+      const kv = {
+        get: async (k) => {
+          const v = kvStore.get(k);
+          return v ? v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength) : null;
+        },
+        put: async (k, v) => {
+          kvStore.set(k, v instanceof Uint8Array ? v : new Uint8Array(v));
+        },
+        delete: async (k) => {
+          kvStore.delete(k);
+        },
+      };
+
+      // Optional pre-seed of real Blender GLB artifacts produced by GitHub Actions (for Studio proof capture).
+      const corpusDir = process.env.CAELUS_SHIP3D_CORPUS_DIR;
+      if (corpusDir && fs.existsSync(path.join(corpusDir, 'manifest.json'))) {
+        const schemaMod = await loadEdgeModule('functions/api/v1/fleet/_ship3d_schema.ts');
+        await schemaMod.ensureShip3dSchema(db);
+        const manifest = JSON.parse(fs.readFileSync(path.join(corpusDir, 'manifest.json'), 'utf8'));
+        for (const entry of manifest.ships || []) {
+          const glbFile = path.join(corpusDir, entry.file);
+          if (!fs.existsSync(glbFile)) continue;
+          const bytes = fs.readFileSync(glbFile);
+          const jobId = entry.job_id || `s3d_blender_${entry.imo}_0000000000000000`;
+          const resultKey = `ship3d-glb/${entry.imo}/blender/${jobId}.glb`;
+          await kv.put(resultKey, new Uint8Array(bytes));
+          const ts = entry.created_utc || new Date().toISOString();
+          await db
+            .prepare(
+              `INSERT OR REPLACE INTO ship3d_jobs
+               (id, imo, stage, status, input_json, photo_keys, result_key, error, created_utc, updated_utc, attempts)
+               VALUES (?, ?, 'blender', 'done', ?, '[]', ?, NULL, ?, ?, 1)`
+            )
+            .bind(jobId, String(entry.imo), JSON.stringify(entry.input || {}), resultKey, ts, ts)
+            .run();
+        }
+      }
+      return { DB: db, SHIP_PHOTOS: kv };
+    })();
+  }
+  return localD1EnvPromise;
+}
+
+async function handleLocalD1EdgeRoute(req, res, reqUrl) {
+  try {
+    const env = await getLocalD1Env();
+    const method = (req.method || 'GET').toUpperCase();
+    const rawBody = method === 'POST' || method === 'PUT' || method === 'PATCH' ? await readRawBody(req) : null;
+    const headers = new Headers();
+    for (const [k, v] of Object.entries(req.headers)) {
+      if (typeof v === 'string') headers.set(k, v);
+      else if (Array.isArray(v)) headers.set(k, v.join(', '));
+    }
+    const webReq = new Request(reqUrl.toString(), {
+      method,
+      headers,
+      ...(rawBody && rawBody.length > 0 ? { body: rawBody } : {}),
+    });
+    const isShip3d = reqUrl.pathname === '/api/v1/fleet/ship3d' || reqUrl.pathname.startsWith('/api/v1/fleet/ship3d/');
+    const mod = await loadEdgeModule(isShip3d ? 'functions/api/v1/fleet/ship3d.ts' : 'functions/api/v1/company/router.ts');
+    const resp = isShip3d
+      ? await mod.handleShip3dApi(webReq, env, reqUrl.pathname)
+      : await mod.handleCompanyApi(webReq, env, reqUrl.pathname);
+    if (!resp) return false;
+    res.statusCode = resp.status;
+    resp.headers.forEach((value, key) => res.setHeader(key, value));
+    res.end(Buffer.from(await resp.arrayBuffer()));
+    return true;
+  } catch (e) {
+    sendJson(res, { ok: false, error: e instanceof Error ? e.message : 'local_d1_error' }, 502);
+    return true;
+  }
+}
 
 async function loadEdgeModule(relFile) {
   if (edgeModuleCache.has(relFile)) return edgeModuleCache.get(relFile);
@@ -410,10 +516,42 @@ async function handleApiRoute(req, res, reqUrl, distDir) {
     return true;
   }
 
+  // Optional local SQLite D1 + KV store for local E2E / visual proof (`CAELUS_LOCAL_D1=1`).
+  if (
+    process.env.CAELUS_LOCAL_D1 === '1' &&
+    (pathname.startsWith('/api/v1/auth/') ||
+      pathname === '/api/v1/companies' ||
+      pathname.startsWith('/api/v1/companies/') ||
+      pathname === '/api/v1/invites/accept' ||
+      pathname === '/api/v1/fleet/ship3d' ||
+      pathname.startsWith('/api/v1/fleet/ship3d/'))
+  ) {
+    const handled = await handleLocalD1EdgeRoute(req, res, reqUrl);
+    if (handled) return true;
+  }
+
   // The company ecosystem needs the D1 binding, which this server has none of. A visitor with no session
   // gets the same answer the real router gives an anonymous request: no user and no companies.
   if (reqUrl.pathname === '/api/v1/auth/me' && req.method === 'GET') {
     sendJson(res, { ok: true, user: null, companies: [] });
+    return true;
+  }
+
+  const ship3dImoMatch = /^\/api\/v1\/fleet\/ship3d\/(\d{7})$/.exec(pathname);
+  if (ship3dImoMatch && (req.method === 'GET' || req.method === 'HEAD') && reqUrl.searchParams.get('format') !== 'glb') {
+    sendJson(res, {
+      ok: true,
+      imo: ship3dImoMatch[1],
+      available: false,
+      provenance: 'in-browser',
+      stage: null,
+      job_id: null,
+      created_utc: null,
+      bytes: null,
+      glb_url: null,
+      storage_configured: false,
+      jobs: { blender: null, pixal3d: null },
+    });
     return true;
   }
 

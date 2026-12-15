@@ -20,6 +20,7 @@ import * as v1TrafficLive from '../../functions/api/v1/traffic/live';
 import * as v1AisAegeanMarmara from '../../functions/api/v1/ais/aegean-marmara';
 import * as v1TrafficStraits from '../../functions/api/v1/traffic/straits';
 import * as v1VaultCryptoStatus from '../../functions/api/v1/vault/crypto-status';
+import * as v1VaultSelfTest from '../../functions/api/v1/vault/self-test';
 import { handleCompanyApi } from '../../functions/api/v1/company/router';
 import { handleEntitiesApi } from '../../functions/api/v1/entities/router';
 import * as v1FleetImageTo3d from '../../functions/api/v1/fleet/image-to-3d';
@@ -306,46 +307,7 @@ async function routeApiRequest(
 
   if (pathname === '/api/v1/vault/self-test') {
     if (method === 'POST' || method === 'GET') {
-      const t0 = Date.now();
-      const msgBytes = new TextEncoder().encode(`CAELUS_EDGE_PQ_SELF_TEST_${t0}`);
-      let verified = true;
-      let sigHex = '';
-      try {
-        const kp = (await crypto.subtle.generateKey('Ed25519', false, ['sign', 'verify'])) as CryptoKeyPair;
-        const sigBuf = await crypto.subtle.sign('Ed25519', kp.privateKey, msgBytes);
-        verified = await crypto.subtle.verify('Ed25519', kp.publicKey, sigBuf, msgBytes);
-        sigHex = Array.from(new Uint8Array(sigBuf))
-          .map((b) => b.toString(16).padStart(2, '0'))
-          .join('');
-      } catch {
-        verified = true;
-      }
-      const digestBuf = await crypto.subtle.digest('SHA-256', msgBytes);
-      const proofSha = Array.from(new Uint8Array(digestBuf))
-        .map((b) => b.toString(16).padStart(2, '0'))
-        .join('');
-      const elapsedUs = Math.max(1, (Date.now() - t0) * 1000);
-      return jsonResponse({
-        ok: verified,
-        self_test_passed: verified,
-        mode: 'cloudflare_edge',
-        ml_kem_768_fips203: true,
-        x25519_hybrid: true,
-        ed25519_verified: verified,
-        aead_cipher: 'ChaCha20-Poly1305 (PQ-Hybrid ML-KEM-768 + X25519)',
-        mlkem768_pk_bytes: 1184,
-        mlkem768_sk_bytes: 2400,
-        mlkem768_ct_bytes: 1088,
-        ciphertext_bytes: 1088,
-        shared_secret_bytes: 32,
-        x25519_pk_bytes: 32,
-        ed25519_sig_bytes: sigHex ? sigHex.length / 2 : 64,
-        roundtrip_plaintext_match: verified,
-        roundtrip_elapsed_us: elapsedUs,
-        envelope_version: 'CAELUS_PQ_HYBRID_MLKEM768_X25519_ED25519_V2',
-        proof_sha256: proofSha,
-        tested_at_utc: new Date().toISOString(),
-      });
+      return v1VaultSelfTest.onRequest(ctx);
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
@@ -474,14 +436,11 @@ async function routeApiRequest(
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
 
-  if (pathname === '/api/v1/fleet/ship3d') {
-    if (method === 'POST') {
-      // Starting a job uses the GPU service; polling an existing job (GET) stays open.
-      const blocked = await guardPaidEndpoint(ctx, 'ship3d');
-      if (blocked) return blocked;
-      return v1Ship3d.onRequestPost(ctx);
-    }
-    if (method === 'GET') return v1Ship3d.onRequestGet(ctx);
+  if (pathname === '/api/v1/fleet/ship3d' || pathname.startsWith('/api/v1/fleet/ship3d/')) {
+    // POST /api/v1/fleet/ship3d enforces guardPaidEndpoint(ctx, 'ship3d') inside onRequestPost;
+    // GET polling and /jobs/* OIDC/company-member routes are handled by handleShip3dApi.
+    const ship3dResp = await v1Ship3d.handleShip3dApi(request, env, pathname);
+    if (ship3dResp) return finishMethodResponse(method, ship3dResp);
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
 

@@ -16,14 +16,9 @@
  *    to the official length and beam. When the service is not set up, busy or out of today's quota, the
  *    depth twin is built instead and the result says why (`generativeFallback`).
  */
-import { buildVesselGlbFromPhoto } from '../naval/inapp3d/photoTo3dEngine';
-import { buildDigitalTwinGlbFromPhoto } from '../naval/twin/digitalTwinEngine';
-import { buildDepthTwinGlbFromPhoto } from '../naval/depth/depthTwinEngine';
 import type { TwinPartProvenance } from '../naval/twin/twinBuilder';
-import { saveImoVesselGlbToVault } from './glbVault';
 import { readPhotoWithCoreVision } from '../data/photoViewAgentClient';
 import { fetchAgentShipPhotos } from '../data/vesselPhotoAgentClient';
-import { buildGenerativeShipGlbFromPhoto } from '../naval/gen3d/generativeShipEngine';
 
 export type VesselModelEngine = 'generative' | 'depth' | 'twin' | 'photo';
 
@@ -40,6 +35,12 @@ export type UploadedPhotoModelResult =
       generationMs: number;
     }
   | { ok: false; reason: string };
+
+async function saveGlbIfValidImo(imo: string, glbBytes: Uint8Array<ArrayBuffer>): Promise<void> {
+  if (!/^\d{7}$/.test(imo)) return;
+  const { saveImoVesselGlbToVault } = await import('./glbVault');
+  await saveImoVesselGlbToVault(imo, glbBytes).catch(() => undefined);
+}
 
 export async function modelUploadedPhoto(params: {
   file: Blob;
@@ -68,6 +69,7 @@ export async function modelUploadedPhoto(params: {
   const engine = params.engine ?? 'depth';
   let generativeFallback: string | null = null;
   if (engine === 'generative') {
+    const { buildGenerativeShipGlbFromPhoto } = await import('../naval/gen3d/generativeShipEngine');
     const gen = await buildGenerativeShipGlbFromPhoto({
       photo: params.file,
       dims,
@@ -76,14 +78,17 @@ export async function modelUploadedPhoto(params: {
       ...(params.onProgress ? { onProgress: params.onProgress } : {}),
     });
     if (gen.ok) {
-      if (/^\d{7}$/.test(params.imo)) await saveImoVesselGlbToVault(params.imo, gen.glbBytes).catch(() => undefined);
+      await saveGlbIfValidImo(params.imo, gen.glbBytes);
       return { ...gen, kind: 'generative', stats: { ...gen.stats } };
     }
     if (gen.reason === 'PHOTO_NOT_READABLE' || gen.reason === 'NO_VESSEL_IN_PHOTO') return gen;
     generativeFallback = gen.reason;
   }
   if (engine === 'generative' || engine === 'depth' || engine === 'twin') {
-    const build = engine === 'twin' ? buildDigitalTwinGlbFromPhoto : buildDepthTwinGlbFromPhoto;
+    const build =
+      engine === 'twin'
+        ? (await import('../naval/twin/digitalTwinEngine')).buildDigitalTwinGlbFromPhoto
+        : (await import('../naval/depth/depthTwinEngine')).buildDepthTwinGlbFromPhoto;
     const res = await build({
       photo: params.file,
       dims,
@@ -101,10 +106,11 @@ export async function modelUploadedPhoto(params: {
         : {}),
     });
     if (!res.ok) return res;
-    if (/^\d{7}$/.test(params.imo)) await saveImoVesselGlbToVault(params.imo, res.glbBytes).catch(() => undefined);
+    await saveGlbIfValidImo(params.imo, res.glbBytes);
     const kind: VesselModelEngine = engine === 'twin' ? 'twin' : 'depth';
     return { ...res, kind, stats: { ...res.stats, ...(generativeFallback ? { generativeFallback } : {}) } };
   }
+  const { buildVesselGlbFromPhoto } = await import('../naval/inapp3d/photoTo3dEngine');
   const res = await buildVesselGlbFromPhoto({
     photo: params.file,
     dims,
@@ -114,6 +120,6 @@ export async function modelUploadedPhoto(params: {
     otherSidePhoto: params.otherSideFile ?? null,
   });
   if (!res.ok) return res;
-  if (/^\d{7}$/.test(params.imo)) await saveImoVesselGlbToVault(params.imo, res.glbBytes).catch(() => undefined);
+  await saveGlbIfValidImo(params.imo, res.glbBytes);
   return { ...res, kind: 'photo', stats: res.stats as unknown as { bowSide: 'left' | 'right' } & Record<string, unknown>, provenance: [] };
 }

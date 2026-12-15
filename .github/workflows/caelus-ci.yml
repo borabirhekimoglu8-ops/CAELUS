@@ -197,6 +197,12 @@ jobs:
         with:
           command: check licenses advisories bans sources
 
+      - name: Cargo Deny Security Advisory Scan (report only)
+        continue-on-error: true
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          command: check advisories
+
       - name: Build Release caelus_daemon & Generate Ed25519 + ML-KEM-768 Signed CycloneDX 1.5 SBOM
         run: |
           CAELUS_REQUIRE_NATIVE_SPARK=1 cargo build --release -p caelus_daemon -p caelus_vault --bin caelus_daemon --bin caelus_sbom_signer
@@ -217,6 +223,10 @@ jobs:
 
       - name: Install Node Dependencies
         run: npm ci --legacy-peer-deps || npm install --legacy-peer-deps
+
+      - name: npm Security Advisory Scan, runtime deps (report only)
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
 
       - name: Static Ban Guard — Zero BoxGeometry & Zero Cloud LLM Calls
         run: |
@@ -437,6 +447,7 @@ jobs:
           sparse-checkout: |
             deploy/cloudflare
             functions
+            src/domain
             scripts/cf-workers-build.mjs
 
       - name: Download Landing Site Artifact (site/)
