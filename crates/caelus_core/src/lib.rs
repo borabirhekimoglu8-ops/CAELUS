@@ -46,4 +46,6 @@ pub mod worker;
 pub mod z3_formal;
 pub mod z3_gate;
 pub mod z3_maritime_gates;
+#[cfg(feature = "real-z3")]
+pub mod z3_real;
 pub mod z3_route_feasibility;

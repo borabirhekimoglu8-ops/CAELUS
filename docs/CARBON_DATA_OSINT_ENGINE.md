@@ -19,7 +19,7 @@
 - Kayıt defteri: `mcp/caelus_skills_registry.json` (7 doğrulanmış beceri).
 - Deterministik Yerel Karar ve Doğrulama Hattı:
   - Yerel belge, OCR manifesto ve sesli komut ayrıştırması saf Rust deterministik şablon/kurallarıyla (`crates/caelus_assistant`) cihaz üzerinde yürütülür; hiçbir harici bulut LLM çağrısı yapılmaz.
-  - Operasyonel öneriler harici C++ `libz3` FFI bağımlılığı olmayan saf Rust deterministik SMT-LIB2 doğrusal kısıt çözücüsü (`crates/caelus_core/src/z3_formal.rs`, 250 ms fail-closed zaman aşımı, `SAT` / `UNSAT` / `UNKNOWN_REJECTED`) ve `Clarabel` / `good_lp` / `HiGHS-WASM` optimizasyon motorlarıyla doğrulanır.
+  - Operasyonel öneriler saf Rust deterministik SMT-LIB2 doğrusal kısıt çözücüsü (`crates/caelus_core/src/z3_formal.rs`, 250 ms fail-closed zaman aşımı, `SAT` / `UNSAT` / `UNKNOWN_REJECTED`) ve **gerçek Z3** (`z3` 0.20, `vendored` `libz3`; `crates/caelus_core/src/z3_real.rs`, `real-z3` özelliği varsayılan) ile çift doğrulanır; iki karar uyuşmazsa teklif reddedilir. İsteğe bağlı `real-graph` özelliği, ontoloji çizgesi için RyuGraph (Kuzu çatalı) arka ucunu ve saf Rust ontolojisiyle çapraz UBO doğrulamasını açar ve `Clarabel` / `good_lp` / `HiGHS-WASM` optimizasyon motorlarıyla doğrulanır.
   - 3B gemi üretimi (`crates/caelus_glb_forge`) saf Rust CPU-yerel INT8 silüet/lofting hattıyla `< 250 KB` su geçirmez `.glb`, ASCII `.usda` sahnesi ve `PXR-USDC` çerçeveli zlib-sıkıştırmalı `CAELUS_USDA` akış kapsayıcısı üretir.
 
 ## 4. SIFIR-ŞİŞKİNLİK (ZERO-BLOAT PURGE) PROTOKOLÜ

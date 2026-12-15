@@ -395,8 +395,33 @@ const distOutDir = path.join(root, 'dist', 'generated');
 const primarySbomPath = path.join(publicOutDir, 'sbom.cdx.json');
 const primarySigPath = path.join(publicOutDir, 'sbom.cdx.json.sig');
 
+function sleepSyncMs(delayMs) {
+  try {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delayMs);
+  } catch {
+    const end = Date.now() + delayMs;
+    while (Date.now() < end) {
+      // fallback spin if Atomics.wait is disallowed
+    }
+  }
+}
+
+function writeFileSyncRetry(targetPath, content, attempts = 8) {
+  for (let i = 0; i < attempts; i++) {
+    try {
+      fs.writeFileSync(targetPath, content, 'utf8');
+      return;
+    } catch (err) {
+      const code = err && typeof err === 'object' ? err.code : '';
+      const retryable = code === 'UNKNOWN' || code === 'EBUSY' || code === 'EPERM' || code === 'EACCES';
+      if (!retryable || i === attempts - 1) throw err;
+      sleepSyncMs(75 * (i + 1));
+    }
+  }
+}
+
 fs.mkdirSync(publicOutDir, { recursive: true });
-fs.writeFileSync(primarySbomPath, bomJson, 'utf8');
+writeFileSyncRetry(primarySbomPath, bomJson);
 
 // 6. Sign & Self-Verify via F*-Verified Rust `caelus_sbom_signer` (`libcrux-ed25519` + `ML-KEM-768`)
 function findOrBuildSbomSigner() {
@@ -453,8 +478,8 @@ if (!nodeCrossVerified) {
 
 for (const mirrorDir of [siteOutDir, distOutDir]) {
   fs.mkdirSync(mirrorDir, { recursive: true });
-  fs.writeFileSync(path.join(mirrorDir, 'sbom.cdx.json'), bomJson, 'utf8');
-  fs.writeFileSync(path.join(mirrorDir, 'sbom.cdx.json.sig'), sigJsonText, 'utf8');
+  writeFileSyncRetry(path.join(mirrorDir, 'sbom.cdx.json'), bomJson);
+  writeFileSyncRetry(path.join(mirrorDir, 'sbom.cdx.json.sig'), sigJsonText);
 }
 
 // 7. Refresh MANIFEST.sha256 for all tracked files + `public/generated/sbom.cdx.json`
@@ -475,12 +500,19 @@ if (fs.existsSync(manifestPath)) {
   for (const relPath of sortedPaths) {
     const absPath = path.join(root, relPath);
     if (fs.existsSync(absPath) && fs.statSync(absPath).isFile()) {
-      const digest = crypto.createHash('sha256').update(fs.readFileSync(absPath)).digest('hex');
+      const rawBytes = fs.readFileSync(absPath);
+      // Normalize CRLF -> LF for non-binary text files so hashes match Linux CI `sha256sum -c MANIFEST.sha256`
+      // even when Windows Git `core.autocrlf=true` checks out text files with CRLF.
+      const isBinary = rawBytes.includes(0);
+      const canonicalBytes = isBinary
+        ? rawBytes
+        : Buffer.from(rawBytes.toString('utf8').replace(/\r\n/g, '\n'), 'utf8');
+      const digest = crypto.createHash('sha256').update(canonicalBytes).digest('hex');
       outLines.push(`${digest}  ${relPath}`);
     }
   }
   outLines.push('');
-  fs.writeFileSync(manifestPath, outLines.join('\n'), 'utf8');
+  writeFileSyncRetry(manifestPath, outLines.join('\n'));
 }
 
 const cargoCount = components.filter((c) => c.properties?.some((p) => p.value === 'cargo')).length;

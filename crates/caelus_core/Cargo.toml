@@ -22,6 +22,10 @@ h3o.workspace = true
 vrp-core = "1.25"
 z3 = { version = "=0.25.0", features = ["gh-release"] }
 
+[features]
+default = ["real-z3"]
+real-z3 = []
+
 [dev-dependencies]
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 insta = "1"
