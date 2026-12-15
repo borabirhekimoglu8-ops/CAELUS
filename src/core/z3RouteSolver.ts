@@ -76,10 +76,32 @@ type Z3TestOverrideFn = (
   smt2Script: string
 ) => Promise<RouteSafetyZ3Proof>;
 
+interface Z3RuntimeSingletonState {
+  runtimePromise: Promise<Z3LowLevelHandle> | null;
+  solveQueue: Promise<unknown>;
+}
+
+const Z3_NODE_SINGLETON_SYM = Symbol.for('caelus.z3.nodeSingleton.v1');
+const moduleRuntimeState: Z3RuntimeSingletonState = {
+  runtimePromise: null,
+  solveQueue: Promise.resolve(),
+};
+
 let testOverrideFn: Z3TestOverrideFn | null = null;
-let cachedRuntimePromise: Promise<Z3LowLevelHandle> | null = null;
 let browserScriptPromise: Promise<void> | null = null;
-let solveQueue: Promise<unknown> = Promise.resolve();
+
+function getZ3RuntimeState(): Z3RuntimeSingletonState {
+  if (isNodeRuntime()) {
+    const proc = process as unknown as Record<symbol, Z3RuntimeSingletonState | undefined>;
+    let existing = proc[Z3_NODE_SINGLETON_SYM];
+    if (!existing) {
+      existing = { runtimePromise: null, solveQueue: Promise.resolve() };
+      proc[Z3_NODE_SINGLETON_SYM] = existing;
+    }
+    return existing;
+  }
+  return moduleRuntimeState;
+}
 
 /** Test-only hook for injecting deterministic Z3 load failures, timeouts, or unknown responses. */
 export function __setZ3SolverOverrideForTests(fn: Z3TestOverrideFn | null): void {
@@ -137,6 +159,21 @@ function unrefNodePthreads(em: Z3LowLevelHandle['em']): void {
       w.unref();
     }
   }
+}
+
+async function evalSmtSerialized(
+  runtime: Z3LowLevelHandle,
+  ctx: unknown,
+  smt2: string,
+  timeoutMs: number
+): Promise<string> {
+  const out = await withTimeout(
+    runtime.Z3.eval_smtlib2_string(ctx, smt2),
+    timeoutMs,
+    'Z3_TIMEOUT_FAIL_CLOSED'
+  );
+  unrefNodePthreads(runtime.em);
+  return out;
 }
 
 const Z3_WASM_CACHE_NAME = 'caelus-ai-models-z3-v5.5.0';
@@ -270,8 +307,9 @@ async function fetchAndDecompressZ3Wasm(): Promise<Uint8Array> {
 }
 
 async function loadZ3Runtime(): Promise<Z3LowLevelHandle> {
-  if (!cachedRuntimePromise) {
-    cachedRuntimePromise = (async () => {
+  const state = getZ3RuntimeState();
+  if (!state.runtimePromise) {
+    state.runtimePromise = (async () => {
       if (isNodeRuntime()) {
         const modName = 'node:module';
         const { createRequire } = (await import(/* @vite-ignore */ modName)) as {
@@ -324,11 +362,11 @@ async function loadZ3Runtime(): Promise<Z3LowLevelHandle> {
         version,
       };
     })().catch((err) => {
-      cachedRuntimePromise = null;
+      state.runtimePromise = null;
       throw err;
     });
   }
-  return cachedRuntimePromise;
+  return state.runtimePromise;
 }
 
 interface BuiltRouteSmt {
@@ -459,8 +497,9 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): 
 }
 
 function enqueueZ3<T>(fn: () => Promise<T>): Promise<T> {
-  const next = solveQueue.then(fn, fn);
-  solveQueue = next.then(
+  const state = getZ3RuntimeState();
+  const next = state.solveQueue.then(fn, fn);
+  state.solveQueue = next.then(
     () => undefined,
     () => undefined
   );
@@ -539,11 +578,7 @@ export async function solveRouteSafetyWithZ3(
 
     try {
       // Load declarations and assertions once into this fresh Z3 context
-      const loadOut = await withTimeout(
-        runtime.Z3.eval_smtlib2_string(ctx, built.prelude),
-        timeoutMs,
-        'Z3_TIMEOUT_FAIL_CLOSED'
-      );
+      const loadOut = await evalSmtSerialized(runtime, ctx, built.prelude, timeoutMs);
       if (/\(error\b/i.test(loadOut)) {
         return failClosed(
           `Z3_SCRIPT_ERROR:${loadOut.trim()}`,
@@ -562,21 +597,13 @@ export async function solveRouteSafetyWithZ3(
       // Iteratively extract all violated clauses from Z3's unsat cores
       for (let iter = 0; iter < built.trackers.length + 1; iter++) {
         const checkQuery = `(check-sat-assuming (${active.join(' ')}))\n`;
-        const rawCheck = await withTimeout(
-          runtime.Z3.eval_smtlib2_string(ctx, checkQuery),
-          timeoutMs,
-          'Z3_TIMEOUT_FAIL_CLOSED'
-        );
+        const rawCheck = await evalSmtSerialized(runtime, ctx, checkQuery, timeoutMs);
         const checkStatus = rawCheck.trim().split(/\r?\n/)[0]?.trim();
         if (checkStatus === 'sat') {
           break;
         }
         if (checkStatus === 'unsat') {
-          const rawCore = await withTimeout(
-            runtime.Z3.eval_smtlib2_string(ctx, '(get-unsat-core)\n'),
-            timeoutMs,
-            'Z3_TIMEOUT_FAIL_CLOSED'
-          );
+          const rawCore = await evalSmtSerialized(runtime, ctx, '(get-unsat-core)\n', timeoutMs);
           const parsed = parseZ3CheckResponse(`unsat\n${rawCore}`);
           if (parsed.status !== 'unsat') {
             return failClosed(
@@ -640,7 +667,7 @@ export async function solveRouteSafetyWithZ3(
       };
     } catch (err) {
       // Discard cached runtime on unexpected crash/timeout so subsequent calls can recover cleanly
-      cachedRuntimePromise = null;
+      getZ3RuntimeState().runtimePromise = null;
       const msg = err instanceof Error ? err.message : String(err);
       const code = msg.includes('TIMEOUT') ? 'Z3_TIMEOUT_FAIL_CLOSED' : `Z3_EXEC_ERROR:${msg}`;
       return failClosed(code, built.fullScript, Date.now() - t0, runtime.version, runtime.backend);
@@ -680,12 +707,7 @@ export async function runZ3ContextSession<T>(
     runtime.Z3.del_config(cfg);
     try {
       const result = await fn({
-        evalSmt: (smt2: string) =>
-          withTimeout(
-            runtime.Z3.eval_smtlib2_string(ctx, smt2),
-            timeoutMs,
-            'Z3_TIMEOUT_FAIL_CLOSED'
-          ),
+        evalSmt: (smt2: string) => evalSmtSerialized(runtime, ctx, smt2, timeoutMs),
         version: runtime.version,
         backend: runtime.backend,
       });
@@ -693,7 +715,7 @@ export async function runZ3ContextSession<T>(
       return result;
     } catch (err) {
       if (err instanceof Error && err.message.includes('TIMEOUT')) {
-        cachedRuntimePromise = null;
+        getZ3RuntimeState().runtimePromise = null;
       }
       throw err;
     } finally {
