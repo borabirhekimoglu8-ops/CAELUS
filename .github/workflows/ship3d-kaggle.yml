@@ -62,7 +62,9 @@ jobs:
       - name: Install Kaggle CLI & Node dependencies
         if: steps.kaggle-gate.outputs.configured == 'true'
         run: |
-          pip install -q kaggle
+          pip install -q -r services/ship3d-kaggle/requirements.txt
+          # Fail here, not mid-run, if the CLI cannot even import (e.g. an undeclared dependency).
+          kaggle --version
           npm ci --legacy-peer-deps || npm install --legacy-peer-deps
 
       - name: Run Kaggle Pixal3D Stage 2 Orchestrator

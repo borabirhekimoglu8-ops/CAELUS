@@ -177,9 +177,14 @@ describe('CAELUS NEON — Fleet Studio, Adaptive Photo-to-GLB/OpenUSD, Ada SPARK
 
     // 1-Click Parametric Hull Forge (< 1s local CPU-Native INT8)
     fireEvent.click(screen.getByTestId('fleet-btn-parametric-fallback'));
+    // The seal button is enabled only once the forge has fully settled (`forging` false and a model
+    // present). A click on a still-disabled button is silently ignored, which is how this test used
+    // to time out with "spy called 0 times" on busy runners. Wait for that precondition itself.
     await waitFor(
       () => {
         expect(screen.getByTestId('fleet-forge-status-line')).toBeInTheDocument();
+        expect(screen.getByTestId('fleet-btn-seal-vault')).not.toBeDisabled();
+        expect(screen.getByTestId('fleet-btn-parametric-fallback')).not.toBeDisabled();
       },
       { timeout: 10_000 }
     );
