@@ -66,7 +66,33 @@ Linux CI (`ubuntu-latest`) üzerinde yeşil geçen ancak Windows iş ağaçları
 
 ---
 
-## 7. Boğaz Trafik Zaman Serisi ve Geçmiş Ucu (`GET /api/v1/traffic/strait-history`) — C2
+## 7. Ana Sayfa Alan Satırları Canlı Sayaç Denetimi — Limanlar & Yönetim (CARBON C3)
+
+`src/components/HomeHubScreen.tsx` (`domainStat`, satır 811–829) ana sayfadaki alan satırlarından yalnızca gerçek ve doğrulanabilir kaynağı olan üç satırda sayaç gösterir:
+- `worldmonitor` (`D06`, Boğazlar): `/api/v1/traffic/strait-watch` kapsam içi boğazların canlı `in_transit` ve `queue_total` toplamı.
+- `market_watch` (`D09`, Piyasa Takibi): `/api/v1/market/gazette` güncel kayıt sayısı (`counts` toplamı).
+- `globe` (`D01`, Küresel Hat Planlama): seçili kalkış–varış UN/LOCODE limanları arasındaki büyük daire mesafesi (NM).
+
+**Soru:** `ports_authorities` (`D03`, **"Liman, Acente ve Otoriteler" / Limanlar**) ve `executive_finance` (`D05`, **"Yönetici ve Finans" / Yönetim**) satırları için mevcut gerçek kaynaklardan türetilebilen doğrulanabilir bir canlı sayaç var mı?
+
+### Karar: **KAYNAK YOK (`domainStat(...) === null` korunur)**
+
+Sıfır statik/uydurma veri ilkesi gereği bu iki satır için yeni bir canlı sayaç uç noktası açılmamış ve sentetik/kısmi sayı üretilmemiştir. İncelenen aday kaynaklar ve red gerekçeleri aşağıdadır:
+
+| Aday Kaynak | İncelenen Uç / Modül | Kapsam & Nitelik | Neden Genel Canlı Sayaç Olamaz? |
+|---|---|---|---|
+| **AIS — limana yakın gemi sayısı** | `functions/api/v1/_live_maritime_edge.ts`, `/api/v1/traffic/live`, `/api/v1/ais/aegean-marmara` | Ücretsiz/anahtarsız açık AIS yalnızca Ege–Marmara (`Open Waters`, `bbox=35.0,23.0,41.6,30.0`, ≤ 280 hedef) ve Baltık (`Fintraffic Digitraffic`, ≤ 140 hedef) bölgelerini kapsar; küresel `aisstream.io` yalnızca özel `AISSTREAM_API_KEY` varsa açılır. | 12.677 UN/LOCODE limanının büyük çoğunluğunda ücretsiz açık AIS kapsamı yoktur. Kapsamsız limanlarda `0` göstermek veya yalnızca iki bölgesel beslemeyi "Limanlar" genel sayacı diye sunmak yanıltıcıdır; Türk Boğazları AIS akışı ise zaten `worldmonitor` (`D06`) satırında gösterilmektedir (çift sayım). |
+| **Liman otoritesi duyuruları & liman dizini** | `/api/ports`, `/api/v1/agencies`, `/api/v1/port-entry/requirements`, `/api/v1/regulations/country` | `/api/ports` statik UN/LOCODE tohumunu (12.677) döner. `/api/v1/agencies` tek bir seçili liman için OSM Overpass / Fransa INSEE / UK Companies House / GLEIF LEI firma rehberi sorgular. `/api/v1/port-entry/requirements` belirli bir `IMO + UN/LOCODE` ikilisi ister. `/api/v1/regulations/country` ülke bazlı mevzuat çerçevesi döner. | `12.677` statik referans tohumudur, canlı operasyon sayacı değildir. Küresel liman başkanlıklarının ortak, anahtarsız ve `robots.txt`/ToS uyumlu bir canlı duyuru akışı yoktur (HTML kazıma / WAF aşma yasaktır). Overpass/LEI sorguları tek liman için isteğe bağlı çalışır, ana sayfa açılışında genel sayaç olarak koşturulamaz. |
+| **Gazete kayıtlarından liman / mevzuat sayısı** | `/api/v1/market/gazette` (`counts.mevzuat`, `fx`) | `counts.mevzuat` IMO/MEPC/EU ETS/FuelEU, ABD Sahil Güvenlik Federal Register ve TR Resmî Gazete/KEGM RSS eşleşmelerini sayar; `fx` ECB döviz referans kurudur. | `gazette.counts` toplamı zaten `market_watch` (`D09`) satırında ve ana sayfa gazete kartında (`mevzuat · piyasa · bogaz · sosyal`) gösterilmektedir. Aynı sayıyı "Limanlar" veya "Yönetim" satırına kopyalamak hem çift sayım yaratır hem de şirkete ait finans/yönetim veya liman operasyonu kaydı varmış izlenimi verir. |
+| **Kurumsal yönetim / finans / kasa kayıtları** | `/api/v1/company/router.ts` (D1), yerel `caelus_daemon` | Şirket, gemi, sefer ve finans kayıtları kimlik doğrulaması (`company_id` oturumu) veya yerel masaüstü daemon gerektirir. | Oturumsuz / bulut başlangıç ekranında kamuya açık doğrulanabilir bir şirket finans veya yönetim sayacı yoktur. |
+
+### NEON İçin Bağlayıcı Arayüz Sözleşmesi
+1. `src/components/HomeHubScreen.tsx` içinde `domainStat('ports_authorities')` ve `domainStat('executive_finance')` anonim/genel modda **`null` dönmeye devam eder**; hiçbir statik tohum sayısı (örn. `12.677 liman`) veya gazete çift sayımı canlı sayaç rozeti olarak basılmaz.
+2. İleride yalnızca **oturum açmış şirket hesabı** (`/api/v1/company/*` D1 yanıtı) veya kullanıcının yerel kayıtlı seferleri bağlanırsa, bu değerler açıkça `"Şirket kaydı"` / `"Yerel kayıt"` kapsam etiketi ve gerçek zaman damgasıyla gösterilebilir; kamusal canlı akış gibi etiketlenemez.
+
+---
+
+## 8. Boğaz Trafik Zaman Serisi ve Geçmiş Ucu (`GET /api/v1/traffic/strait-history`) — C2
 
 - **Depolama & Cron:** Cloudflare Workers cron tetikleyicisi (`"*/5 * * * *"`, `wrangler.jsonc` & `deploy/cloudflare/wrangler.app.jsonc`) her 5 dakikada `deploy/cloudflare/worker-app.ts` içindeki `scheduled()` işleyicisini çalıştırır ve `functions/api/v1/_straits_watch_edge.ts` çıktısındaki canlı kapsamlı (`ais_ok && coverage === 'strait'`) her boğaz için D1 `strait_trend_samples` tablosuna (`db/d1/0003_strait_trend_history.sql`) bir satır yazar. 7 günden (168 saatten) eski satırlar aynı cron çalışmasında budanır.
 - **Yetki & Hız Sınırı (PR #75 Yaklaşımı):** Çapraz kökenli tarayıcı istekleri (`Origin !== ownOrigin` veya `Sec-Fetch-Site` aynı-köken/none dışı) `403 CROSS_ORIGIN_REJECTED` ile reddedilir; Cloudflare `RL_TRAFFIC_HISTORY` bağlamasıyla IP başına dakikada 30 istek sınırı (`429 RATE_LIMITED`, `Retry-After: 60`) uygulanır.
