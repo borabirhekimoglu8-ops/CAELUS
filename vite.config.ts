@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, searchForWorkspaceRoot, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -1045,10 +1045,23 @@ function caelusZ3WasmStagePlugin(): Plugin {
   };
 }
 
+const allowedFsRoots: string[] = [searchForWorkspaceRoot(process.cwd())];
+try {
+  const nmPath = path.join(process.cwd(), 'node_modules');
+  if (fs.existsSync(nmPath)) {
+    allowedFsRoots.push(fs.realpathSync(nmPath));
+  }
+} catch {
+  // Ignore when node_modules is absent or realpath cannot be resolved
+}
+
 export default defineConfig({
   plugins: [react(), caelusZ3WasmStagePlugin(), caelusEdgeFunctionsPlugin(), caelusLocalBridgePlugin(), caelusZeroEvalVendorPlugin()],
   server: {
     port: 5173,
+    fs: {
+      allow: Array.from(new Set(allowedFsRoots)),
+    },
     proxy: {
       '/api/v1': {
         target: 'http://127.0.0.1:8787',
