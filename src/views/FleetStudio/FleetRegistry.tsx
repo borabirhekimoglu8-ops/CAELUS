@@ -27,7 +27,7 @@ const L: Record<'tr' | 'en', { title: string; add: string; empty: string; save: 
   official: string; manual: string; lookup: string; lookingUp: string; useOfficial: string; noOfficial: string; photos: string; addPhoto: string; view: string; caption: string;
   primary: string; makePrimary: string; open: string; readOnly: string; groups: Record<ShipFieldSpec['group'], string>; fields: Labels; views: Record<ShipPhotoView, string>; statuses: Labels; photoCount: string; }> = {
   tr: {
-    title: 'Şirket filosu', add: 'Gemi ekle', empty: 'Filoda henüz gemi yok. Gemilerinizi tek tek, tüm bilgileri ve fotoğraflarıyla girin.', save: 'Kaydet', cancel: 'Vazgeç', edit: 'Düzenle',
+    title: 'Şirket filosu', add: 'Gemi ekle', empty: 'İlk gemini 30 saniyede ekle — IMO numarasını girin, açık resmi kayıtlar otomatik dolsun.', save: 'Kaydet', cancel: 'Vazgeç', edit: 'Düzenle',
     del: 'Sil', confirmDel: 'Gemi ve tüm fotoğrafları silinsin mi?', official: 'resmi', manual: 'elle', lookup: 'IMO ile resmi kaydı getir', lookingUp: 'Resmi kayıt aranıyor…',
     useOfficial: 'Boş alanları resmi kayıttan doldur', noOfficial: 'Bu IMO için açık resmi kayıt bulunamadı, bilgileri elle girin.', photos: 'Fotoğraflar', addPhoto: 'Fotoğraf yükle',
     view: 'Açı', caption: 'Açıklama', primary: 'Ana fotoğraf', makePrimary: 'Ana yap', open: 'Stüdyoda aç', readOnly: 'Rolünüz izleyici: filoyu görebilir, değiştiremezsiniz.', photoCount: 'fotoğraf',
@@ -40,7 +40,7 @@ const L: Record<'tr' | 'en', { title: string; add: string; empty: string; save: 
     statuses: { active: 'Aktif', laid_up: 'Bağlı', under_construction: 'İnşa halinde', sold: 'Satıldı' },
   },
   en: {
-    title: 'Company fleet', add: 'Add ship', empty: 'No ships in the fleet yet. Enter your ships one by one, with every particular and their photos.', save: 'Save', cancel: 'Cancel', edit: 'Edit',
+    title: 'Company fleet', add: 'Add ship', empty: 'Add your first ship in 30 seconds — enter the IMO number to auto-fill official records.', save: 'Save', cancel: 'Cancel', edit: 'Edit',
     del: 'Delete', confirmDel: 'Delete this ship and all of its photos?', official: 'official', manual: 'manual', lookup: 'Fetch the official record by IMO', lookingUp: 'Looking up the official record…',
     useOfficial: 'Fill empty fields from the official record', noOfficial: 'No open official record for this IMO; enter the details by hand.', photos: 'Photos', addPhoto: 'Upload photo',
     view: 'View', caption: 'Caption', primary: 'Main photo', makePrimary: 'Make main', open: 'Open in studio', readOnly: 'Your role is viewer: you can see the fleet but not change it.', photoCount: 'photos',

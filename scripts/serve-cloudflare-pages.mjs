@@ -293,6 +293,9 @@ const EDGE_ROUTES = new Map([
   ['/api/v1/core/morning-brief', 'functions/api/v1/core/morning-brief.ts'],
   ['/api/v1/network/coverage', 'functions/api/v1/network/coverage.ts'],
   ['/api/v1/network/my-stations', 'functions/api/v1/network/my-stations.ts'],
+  ['/api/v1/fleet/public-live-preview', 'functions/api/v1/fleet/public-live-preview.ts'],
+  ['/api/v1/fleet/photo-proxy', 'functions/api/v1/fleet/photo-proxy.ts'],
+  ['/api/v1/ais/aegean-marmara', 'functions/api/v1/ais/aegean-marmara.ts'],
 ]);
 const NETWORK_POST_ROUTES = new Map([
   ['/api/v1/core/morning-brief', 'functions/api/v1/core/morning-brief.ts'],
@@ -426,7 +429,7 @@ async function loadEdgeModule(relFile) {
   return mod;
 }
 
-async function handleEdgeRoute(req, res, reqUrl) {
+async function handleEdgeRoute(req, res, reqUrl, distDir) {
   const rel = EDGE_ROUTES.get(reqUrl.pathname);
   if (!rel || (req.method !== 'GET' && req.method !== 'HEAD')) return false;
   try {
@@ -437,8 +440,10 @@ async function handleEdgeRoute(req, res, reqUrl) {
       if (typeof val === 'string') headers.set(hName, val);
       else if (Array.isArray(val)) headers.set(hName, val.join(', '));
     }
-    const env = process.env.CAELUS_LOCAL_D1 === '1' ? await getLocalD1Env() : {};
-    const response = await mod.onRequestGet({
+    const baseEnv = process.env.CAELUS_LOCAL_D1 === '1' ? await getLocalD1Env() : {};
+    const env = distDir ? { ...baseEnv, ASSETS: { fetch: staticAssetFetcher(distDir) } } : baseEnv;
+    const handler = mod.onRequestGet ?? mod.onRequest;
+    const response = await handler({
       request: new Request(reqUrl.toString(), { method: 'GET', headers }),
       env,
       params: {},
@@ -559,8 +564,35 @@ async function tryPagesFunction(req, res, reqUrl, distDir) {
 async function handleApiRoute(req, res, reqUrl, distDir) {
   const pathname = reqUrl.pathname;
 
-  if (EDGE_ROUTES.has(pathname) && (await handleEdgeRoute(req, res, reqUrl))) {
+  if (EDGE_ROUTES.has(pathname) && (await handleEdgeRoute(req, res, reqUrl, distDir))) {
     return true;
+  }
+
+  // Task 11 PR 4: Keyless IMO onboard & identity endpoints run BEFORE `tryProxyToLocalDaemon`
+  const imoDynamicMatch = /^\/api\/v1\/fleet\/imo\/(\d{7})\/(onboard|identity)$/.exec(pathname);
+  if (imoDynamicMatch && (req.method === 'GET' || req.method === 'HEAD')) {
+    try {
+      const [, imo, kind] = imoDynamicMatch;
+      const mod = await loadEdgeModule(
+        kind === 'onboard'
+          ? 'functions/api/v1/fleet/imo/[imo]/onboard.ts'
+          : 'functions/api/v1/fleet/imo/[imo]/identity.ts'
+      );
+      const baseEnv = process.env.CAELUS_LOCAL_D1 === '1' ? await getLocalD1Env() : {};
+      const env = { ...baseEnv, ASSETS: { fetch: staticAssetFetcher(distDir) } };
+      const response = await mod.onRequestGet({
+        request: new Request(reqUrl.toString(), { method: 'GET' }),
+        env,
+        params: { imo },
+      });
+      res.statusCode = response.status;
+      response.headers.forEach((value, key) => res.setHeader(key, value));
+      res.end(req.method === 'HEAD' ? undefined : Buffer.from(await response.arrayBuffer()));
+      return true;
+    } catch (e) {
+      sendJson(res, { ok: false, error: e instanceof Error ? e.message : 'imo_edge_error' }, 502);
+      return true;
+    }
   }
 
   if (NETWORK_POST_ROUTES.has(pathname) && (await handleNetworkPostRoute(req, res, reqUrl))) {

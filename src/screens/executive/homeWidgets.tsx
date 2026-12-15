@@ -82,7 +82,9 @@ export const MorningBriefing: React.FC<{
   canOpenTargets: boolean;
   onOpenTarget: (target: { moduleId: ModuleId; screenId?: string }) => void;
   maxItems?: number;
-}> = ({ canOpenTargets, onOpenTarget, maxItems = 6 }) => {
+  /** Task 11 PR 4: designed empty states hide panels that have no real items. */
+  hideWhenEmpty?: boolean;
+}> = ({ canOpenTargets, onOpenTarget, maxItems = 6, hideWhenEmpty = false }) => {
   const { locale, t } = useI18n();
   const ctx = useBaseCaelus();
   const sevLabels = SEVERITY_LABEL_BY_LOCALE[locale] ?? SEVERITY_LABEL_BY_LOCALE.en;
@@ -90,6 +92,10 @@ export const MorningBriefing: React.FC<{
     .filter((i) => !i.roles || i.roles.includes(ctx.role))
     .sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity])
     .slice(0, maxItems);
+
+  if (hideWhenEmpty && items.length === 0) {
+    return null;
+  }
 
   return (
     <section

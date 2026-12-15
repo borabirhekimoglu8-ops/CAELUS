@@ -16,58 +16,15 @@
 
 import { jsonResponse, type PagesContext } from '../../_shared';
 import { CAELUS_EDGE_UA, sha256Hex } from '../_live_maritime_edge';
+import {
+  ALLOWED_VESSEL_PHOTO_HOSTS,
+  MAX_VESSEL_PHOTO_BYTES,
+  getCachedPhotoBytes,
+  putCachedPhotoBytes,
+  validatePhotoProxyTargetUrl,
+} from './_photo_byte_cache';
 
-export const ALLOWED_VESSEL_PHOTO_HOSTS: ReadonlySet<string> = new Set([
-  'upload.wikimedia.org',
-  'thumb.wikimedia.org',
-  'commons.wikimedia.org',
-  'photos.marinetraffic.com',
-  'static.vesselfinder.net',
-  'images.shipspotting.com',
-  'www.shipspotting.com',
-  // Flickr static CDN: open-licence photos found through the Openverse API by the Vessel Photo Agent
-  'live.staticflickr.com',
-]);
-
-const MAX_PHOTO_BYTES = 12 * 1024 * 1024;
-
-export function validatePhotoProxyTargetUrl(rawUrl: string): { ok: true; url: URL } | { ok: false; code: string; status: number } {
-  const trimmed = rawUrl.trim();
-  if (!trimmed || trimmed.length > 2048 || /[\r\n\t\\]/.test(trimmed)) {
-    return { ok: false, code: 'SSRF_INVALID_URL', status: 400 };
-  }
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    return { ok: false, code: 'SSRF_MALFORMED_URL', status: 400 };
-  }
-  if (parsed.protocol !== 'https:') {
-    return { ok: false, code: 'SSRF_HTTPS_REQUIRED', status: 403 };
-  }
-  if (parsed.username || parsed.password) {
-    return { ok: false, code: 'SSRF_USERINFO_FORBIDDEN', status: 403 };
-  }
-  if (parsed.port && parsed.port !== '443') {
-    return { ok: false, code: 'SSRF_PORT_FORBIDDEN', status: 403 };
-  }
-  const host = parsed.hostname.toLowerCase().replace(/\.$/, '');
-  if (
-    !host ||
-    host === 'localhost' ||
-    host.endsWith('.localhost') ||
-    host.endsWith('.local') ||
-    host.endsWith('.internal') ||
-    /^[0-9.]+$/.test(host) ||
-    host.includes(':')
-  ) {
-    return { ok: false, code: 'SSRF_HOST_FORBIDDEN', status: 403 };
-  }
-  if (!ALLOWED_VESSEL_PHOTO_HOSTS.has(host)) {
-    return { ok: false, code: 'SSRF_HOST_NOT_ALLOWLISTED', status: 403 };
-  }
-  return { ok: true, url: parsed };
-}
+export { ALLOWED_VESSEL_PHOTO_HOSTS, validatePhotoProxyTargetUrl };
 
 export async function onRequestGet(context: PagesContext): Promise<Response> {
   const reqUrl = new URL(context.request.url);
@@ -77,10 +34,28 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
     return jsonResponse({ ok: false, error: check.code }, check.status);
   }
 
+  const normalizedUrl = check.url.toString();
+  const cached = getCachedPhotoBytes(normalizedUrl);
+  if (cached) {
+    return new Response(new Uint8Array(cached.bytes), {
+      status: 200,
+      headers: {
+        'Content-Type': cached.contentType,
+        'Content-Length': String(cached.bytes.byteLength),
+        'Cache-Control': 'public, max-age=86400, s-maxage=86400',
+        'Cross-Origin-Resource-Policy': 'same-origin',
+        'X-Content-Type-Options': 'nosniff',
+        'X-Caelus-Photo-Sha256': cached.sha256,
+        'X-Caelus-Photo-Source': cached.hostname,
+        'X-Caelus-Photo-Cache': 'HIT',
+      },
+    });
+  }
+
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 8000);
   try {
-    const upstream = await fetch(check.url.toString(), {
+    const upstream = await fetch(normalizedUrl, {
       method: 'GET',
       redirect: 'follow',
       signal: ctrl.signal,
@@ -110,15 +85,23 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
     }
 
     const buf = new Uint8Array(await upstream.arrayBuffer());
-    if (buf.byteLength < 64 || buf.byteLength > MAX_PHOTO_BYTES) {
+    if (buf.byteLength < 64 || buf.byteLength > MAX_VESSEL_PHOTO_BYTES) {
       return jsonResponse({ ok: false, error: 'PHOTO_SIZE_OUT_OF_BOUNDS', bytes: buf.byteLength }, 413);
     }
 
     const digest = await sha256Hex(buf);
+    const cleanCt = ct.split(';')[0].trim();
+    putCachedPhotoBytes(normalizedUrl, {
+      bytes: buf,
+      contentType: cleanCt,
+      sha256: digest,
+      hostname: check.url.hostname,
+      storedAtMs: Date.now(),
+    });
     return new Response(buf, {
       status: 200,
       headers: {
-        'Content-Type': ct.split(';')[0].trim(),
+        'Content-Type': cleanCt,
         'Content-Length': String(buf.byteLength),
         'Cache-Control': 'public, max-age=86400, s-maxage=86400',
         'Cross-Origin-Resource-Policy': 'same-origin',

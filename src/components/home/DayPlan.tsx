@@ -122,13 +122,22 @@ export const DayPlanBand: React.FC<{
   onOpen: (id: string) => void;
   onAdvance: (id: string, next: VoyageStatus) => void;
   now?: Date;
-}> = ({ locale, voyages, weather, portName, onOpen, onAdvance, now }) => {
+  /** Task 11 PR 4: designed empty states hide panels that have no real data yet. */
+  hideWhenEmpty?: boolean;
+}> = ({ locale, voyages, weather, portName, onOpen, onAdvance, now, hideWhenEmpty = false }) => {
   const copy = dayPlanCopy(locale);
   const vCopy = voyagesCopy(locale);
   const today = now ?? new Date();
   const items = openVoyagesForToday(voyages);
   const flags = weatherFlags(weather);
   const dateLabel = today.toLocaleDateString(DATE_LOCALE[locale] ?? 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
+
+  if (hideWhenEmpty && !weather && items.length === 0) {
+    return null;
+  }
+
+  const showWeatherCard = !hideWhenEmpty || Boolean(weather);
+  const showVoyagesCard = !hideWhenEmpty || items.length > 0;
 
   return (
     <section data-testid="home-day-plan" style={{ background: '#000000', borderTop: '1px solid #222222', color: '#FFFFFF' }}>
@@ -140,6 +149,7 @@ export const DayPlanBand: React.FC<{
         <p style={{ margin: '6px 0 0', fontSize: '14px', color: '#B4BCC6' }}>{copy.lead}</p>
 
         <div style={{ marginTop: '14px', display: 'grid', gap: '12px', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))' }}>
+          {showWeatherCard && (
           <div data-testid="home-day-plan-weather" style={{ background: '#0A0D12', border: '1px solid #222222', padding: '14px' }}>
             <div style={label}>{copy.weatherTitle}</div>
             {weather ? (
@@ -167,7 +177,9 @@ export const DayPlanBand: React.FC<{
               <div data-testid="home-day-plan-no-weather" style={{ marginTop: '8px', fontSize: '14px', color: '#D8DDE4' }}>{copy.noWeather}</div>
             )}
           </div>
+          )}
 
+          {showVoyagesCard && (
           <div data-testid="home-day-plan-voyages" style={{ background: '#0A0D12', border: '1px solid #222222', padding: '14px' }}>
             <div style={label}>{copy.voyagesTitle}</div>
             {items.length === 0 ? (
@@ -212,6 +224,7 @@ export const DayPlanBand: React.FC<{
               </ul>
             )}
           </div>
+          )}
         </div>
       </div>
     </section>
