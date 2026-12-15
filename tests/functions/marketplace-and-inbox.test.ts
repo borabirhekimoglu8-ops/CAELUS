@@ -1,9 +1,9 @@
 // @vitest-environment node
 import fs from 'node:fs';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { handleCompanyApi } from '../../functions/api/v1/company/router';
-import { MARKETPLACE_INBOX_SCHEMA_SQL, ensureMarketplaceSchema } from '../../functions/api/v1/marketplace/_schema';
+import { INBOX_DOMAIN_PROOFS_SCHEMA_SQL, MARKETPLACE_INBOX_SCHEMA_SQL, ensureMarketplaceSchema } from '../../functions/api/v1/marketplace/_schema';
 import { handleMarketplaceApi } from '../../functions/api/v1/marketplace/router';
 import {
   handleInboxApi,
@@ -59,6 +59,13 @@ describe('Task 10 — Port-Call RFQ Marketplace, Inbox-to-Company-Twin & Beachhe
       .readFileSync(path.join(__dirname, '../../db/d1/0007_marketplace_and_inbox.sql'), 'utf8')
       .replace(/\r\n/g, '\n');
     expect(MARKETPLACE_INBOX_SCHEMA_SQL).toBe(file);
+  });
+
+  it('keeps the inbox domain-proof schema byte-identical to db/d1/0008_inbox_domain_proofs.sql', () => {
+    const file = fs
+      .readFileSync(path.join(__dirname, '../../db/d1/0008_inbox_domain_proofs.sql'), 'utf8')
+      .replace(/\r\n/g, '\n');
+    expect(INBOX_DOMAIN_PROOFS_SCHEMA_SQL).toBe(file);
   });
 
   it('AC 1 + AC 3: owner opens RFQ with cert check -> two claimed/verified agents offer -> viewer blocked -> owner accepts -> port call + activity evidence + Final DA variance + beachhead scoreboard', async () => {
@@ -349,6 +356,55 @@ describe('Task 10 — Port-Call RFQ Marketplace, Inbox-to-Company-Twin & Beachhe
     expect(setRes.status).toBe(200);
     const inboxAddress = setRes.body.settings.inbox_address as string;
     expect(inboxAddress).toBe('anatolia-ops@in.caelusmaritime.dev');
+
+    // 0. A listed domain proves nothing until its DNS TXT record carries the company token.
+    const proof = setRes.body.settings.domain_proofs[0];
+    expect(proof).toMatchObject({ domain: 'anatolia-ops.test', verified: false });
+    expect(proof.txt_record_value).toMatch(/^caelus-verify=[0-9a-f]{32}$/);
+    const preProofSamples = await buildTenSampleMaritimeEmails('anatolia-ops.test', inboxAddress);
+    const preProofRaw = preProofSamples[0].rawMime;
+    const preProof = await handleInboundCompanyEmail(
+      {
+        from: preProofSamples[0].envelopeFrom,
+        to: inboxAddress,
+        headers: new Headers(),
+        raw: bytesToReadableStream(preProofRaw),
+        rawSize: preProofRaw.byteLength,
+        setReject() {},
+      },
+      env as never
+    );
+    expect(preProof.rejected).toBe(true);
+    expect(preProof.reason).toBe('sender_domain_not_verified');
+
+    // Viewer cannot run the DNS check; admin can. DNS is answered by a recorded DoH JSON reply.
+    const dohCalls: string[] = [];
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) => {
+      const url = String(input);
+      dohCalls.push(url);
+      const name = new URL(url).searchParams.get('name');
+      const answer =
+        name === 'anatolia-ops.test'
+          ? [
+              { name: 'anatolia-ops.test', type: 16, TTL: 300, data: '"v=spf1 include:_spf.example -all"' },
+              { name: 'anatolia-ops.test', type: 16, TTL: 300, data: `"${proof.txt_record_value}"` },
+            ]
+          : [];
+      return new Response(JSON.stringify({ Status: 0, Answer: answer }), {
+        headers: { 'Content-Type': 'application/dns-json' },
+      });
+    });
+    try {
+      const viewerVerify = await viewer('POST', '/api/v1/inbox/domains/verify', { company_id: companyId, domain: 'anatolia-ops.test' });
+      expect(viewerVerify.status).toBe(403);
+      const verifyRes = await admin('POST', '/api/v1/inbox/domains/verify', { company_id: companyId, domain: 'anatolia-ops.test' });
+      expect(verifyRes.status).toBe(200);
+      expect(verifyRes.body.proof.verified).toBe(true);
+      expect(verifyRes.body.check.source_url).toContain('https://cloudflare-dns.com/dns-query');
+      expect(dohCalls[0]).toContain('type=TXT');
+    } finally {
+      vi.unstubAllGlobals();
+    }
 
     // 1. Spoofed / unowned sender domain MUST be rejected fail-closed by Email Worker
     let rejectedReason = '';

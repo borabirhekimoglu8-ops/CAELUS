@@ -34,6 +34,13 @@ import {
 } from '../../../../src/domain/inbox/maritimeEmailExtractor';
 import { ensureMarketplaceSchema } from '../marketplace/_schema';
 import {
+  DOMAIN_PROOF_RECHECK_MS,
+  DOMAIN_PROOF_SUBDOMAIN_LABEL,
+  checkDomainProof,
+  domainProofTxtValue,
+  newDomainProofToken,
+} from './_domain_proof';
+import {
   provisionCompanyVaultKey,
   sealCompanyRawEmail,
   type CompanyVaultKeyMaterial,
@@ -65,6 +72,90 @@ interface CompanyInboxSettingsRow extends CompanyVaultKeyMaterial {
   neurons_day_utc: string | null;
   created_at: string;
   updated_at: string;
+}
+
+interface InboxDomainProofRow {
+  company_id: string;
+  domain: string;
+  token: string;
+  verified_utc: string | null;
+  last_checked_utc: string | null;
+  last_check_detail: string | null;
+  created_at: string;
+}
+
+function domainProofView(row: InboxDomainProofRow) {
+  return {
+    domain: row.domain,
+    verified: Boolean(row.verified_utc),
+    verified_utc: row.verified_utc,
+    last_checked_utc: row.last_checked_utc,
+    last_check_detail: row.last_check_detail,
+    txt_record_names: [row.domain, `${DOMAIN_PROOF_SUBDOMAIN_LABEL}.${row.domain}`],
+    txt_record_value: domainProofTxtValue(row.token),
+  };
+}
+
+async function loadDomainProofs(db: D1DatabaseLike, companyId: string): Promise<InboxDomainProofRow[]> {
+  const res = await db
+    .prepare('SELECT * FROM inbox_domain_proofs WHERE company_id = ? ORDER BY domain')
+    .bind(companyId)
+    .all<InboxDomainProofRow>();
+  return res.results ?? [];
+}
+
+/** Gives every listed domain a proof row (keeping existing tokens) and drops rows for unlisted ones. */
+async function syncDomainProofs(
+  db: D1DatabaseLike,
+  companyId: string,
+  domains: readonly string[],
+  nowIso: string
+): Promise<InboxDomainProofRow[]> {
+  const existing = await loadDomainProofs(db, companyId);
+  const keep = new Set(domains);
+  const have = new Set(existing.map((r) => r.domain));
+  const stmts = [];
+  for (const row of existing) {
+    if (!keep.has(row.domain)) {
+      stmts.push(
+        db.prepare('DELETE FROM inbox_domain_proofs WHERE company_id = ? AND domain = ?').bind(companyId, row.domain)
+      );
+    }
+  }
+  for (const domain of domains) {
+    if (!have.has(domain)) {
+      stmts.push(
+        db
+          .prepare(
+            `INSERT INTO inbox_domain_proofs (company_id, domain, token, verified_utc, last_checked_utc, last_check_detail, created_at)
+             VALUES (?, ?, ?, NULL, NULL, NULL, ?)`
+          )
+          .bind(companyId, domain, newDomainProofToken(), nowIso)
+      );
+    }
+  }
+  if (stmts.length > 0) await db.batch(stmts);
+  return loadDomainProofs(db, companyId);
+}
+
+async function recordDomainProofCheck(
+  db: D1DatabaseLike,
+  row: InboxDomainProofRow,
+  verified: boolean | null,
+  detail: string,
+  nowIso: string
+): Promise<InboxDomainProofRow> {
+  // verified === null means DNS could not be asked: keep the previous state, only log the attempt.
+  const verifiedUtc = verified === null ? row.verified_utc : verified ? (row.verified_utc ?? nowIso) : null;
+  await db
+    .prepare(
+      `UPDATE inbox_domain_proofs
+          SET verified_utc = ?, last_checked_utc = ?, last_check_detail = ?
+        WHERE company_id = ? AND domain = ?`
+    )
+    .bind(verifiedUtc, nowIso, detail.slice(0, 120), row.company_id, row.domain)
+    .run();
+  return { ...row, verified_utc: verifiedUtc, last_checked_utc: nowIso, last_check_detail: detail.slice(0, 120) };
 }
 
 function normalizeSlug(raw: string): string {
@@ -201,6 +292,9 @@ export async function ingestRawCompanyEmail(params: {
   rawMimeBytes: Uint8Array;
   companyIdOverride?: string;
   nowMs?: number;
+  /** `member_upload` when a signed-in member submitted the .eml by hand (its headers prove nothing). */
+  source?: 'email_routing' | 'member_upload';
+  fetchFn?: typeof fetch;
 }): Promise<EmailIngestOutcome> {
   const db = params.env.DB;
   if (!db) {
@@ -241,8 +335,32 @@ export async function ingestRawCompanyEmail(params: {
   }
 
   const parsed = await parseRawMimeEmail(params.rawMimeBytes);
-  const allowedDomains = JSON.parse(settings.allowed_sender_domains_json || '[]') as string[];
-  const auth = verifySenderDomainAuth(parsed, params.envelopeFrom || parsed.from, allowedDomains);
+  const configuredDomains = JSON.parse(settings.allowed_sender_domains_json || '[]') as string[];
+
+  // Only domains whose ownership is proven by DNS TXT count. A proof older than a week is read
+  // again from DNS when mail arrives from that domain; if the record is gone, the proof lapses.
+  const fromDomain = extractEmailAddress(parsed.from).split('@')[1] ?? '';
+  const proofs = (await loadDomainProofs(db, settings.company_id)).filter((p) => configuredDomains.includes(p.domain));
+  for (let i = 0; i < proofs.length; i += 1) {
+    const p = proofs[i];
+    const covers = fromDomain === p.domain || fromDomain.endsWith(`.${p.domain}`);
+    const stale = !p.last_checked_utc || nowMs - Date.parse(p.last_checked_utc) > DOMAIN_PROOF_RECHECK_MS;
+    if (covers && p.verified_utc && stale) {
+      const check = await checkDomainProof({ domain: p.domain, token: p.token, fetchFn: params.fetchFn });
+      proofs[i] = await recordDomainProofCheck(db, p, check.verified, check.detail, nowIso);
+    }
+  }
+  const allowedDomains = proofs.filter((p) => p.verified_utc).map((p) => p.domain);
+  const auth = verifySenderDomainAuth(parsed, params.envelopeFrom || parsed.from, allowedDomains, {
+    mode: params.source ?? 'email_routing',
+  });
+  if (
+    !auth.domainAllowed &&
+    auth.senderDomain &&
+    configuredDomains.some((d) => auth.senderDomain === d || auth.senderDomain.endsWith(`.${d}`))
+  ) {
+    auth.reason = 'sender_domain_not_verified';
+  }
 
   const msgId = newId('imsg');
   if (!auth.verified) {
@@ -457,6 +575,7 @@ export async function handleInboxApi(
           daily_neuron_budget: row.daily_neuron_budget,
           neurons_used_today: row.neurons_day_utc === nowIso.slice(0, 10) ? row.neurons_used_today : 0,
           updated_at: row.updated_at,
+          domain_proofs: (await loadDomainProofs(db, companyId)).map(domainProofView),
         },
         fetched_at_utc: nowIso,
       });
@@ -543,6 +662,7 @@ export async function handleInboxApi(
       }
 
       await audit(db, companyId, user.id, 'inbox.settings.save', `${slug}@${CAELUS_INBOX_DOMAIN}`);
+      const proofRows = await syncDomainProofs(db, companyId, domains, nowIso);
 
       return jsonResponse({
         ok: true,
@@ -556,8 +676,42 @@ export async function handleInboxApi(
           vault_key_id: vaultMat.vault_key_id,
           daily_neuron_budget: neuronBudget,
           updated_at: nowIso,
+          domain_proofs: proofRows.map(domainProofView),
         },
       });
+    }
+
+    // ── POST /api/v1/inbox/domains/verify (admin+ proves a sender domain via DNS TXT, read keylessly over DoH) ──
+    if (pathname === '/api/v1/inbox/domains/verify' && method === 'POST') {
+      const user = await requireUser(db, request);
+      const body = await readJsonObject(request);
+      const companyId = String(body.company_id ?? '').trim();
+      const domain = String(body.domain ?? '').trim().toLowerCase();
+      if (!companyId || !domain) throw new HttpError(422, 'COMPANY_AND_DOMAIN_REQUIRED');
+      await requireMember(db, user, companyId, 'admin');
+      const row = await db
+        .prepare('SELECT * FROM inbox_domain_proofs WHERE company_id = ? AND domain = ?')
+        .bind(companyId, domain)
+        .first<InboxDomainProofRow>();
+      if (!row) throw new HttpError(404, 'DOMAIN_NOT_LISTED');
+      const check = await checkDomainProof({ domain: row.domain, token: row.token });
+      const updated = await recordDomainProofCheck(db, row, check.verified, check.detail, nowIso);
+      await audit(
+        db,
+        companyId,
+        user.id,
+        'inbox.domain.verify',
+        `${row.domain}:${check.verified === null ? 'unreachable' : check.verified ? 'verified' : 'not_found'}`
+      );
+      return jsonResponse(
+        {
+          ok: check.verified !== null,
+          ...(check.verified === null ? { error: 'DNS_LOOKUP_UNAVAILABLE' } : {}),
+          proof: domainProofView(updated),
+          check: { verified: check.verified, detail: check.detail, source_url: check.sourceUrl, checked_utc: nowIso },
+        },
+        check.verified === null ? 503 : 200
+      );
     }
 
     // ── POST /api/v1/inbox/ingest (fleet_manager+ submits raw .eml to their company inbox pipeline) ──
@@ -577,6 +731,7 @@ export async function handleInboxApi(
         envelopeTo,
         rawMimeBytes: new TextEncoder().encode(rawEml),
         companyIdOverride: companyId,
+        source: 'member_upload',
       });
 
       if (outcome.rejected) {

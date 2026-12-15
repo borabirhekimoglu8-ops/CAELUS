@@ -106,6 +106,17 @@ interface InboxSettingsSummary {
   vault_key_id: string;
   daily_neuron_budget: number;
   neurons_used_today: number;
+  domain_proofs?: InboxDomainProof[];
+}
+
+interface InboxDomainProof {
+  domain: string;
+  verified: boolean;
+  verified_utc: string | null;
+  last_checked_utc: string | null;
+  last_check_detail: string | null;
+  txt_record_names: string[];
+  txt_record_value: string;
 }
 
 interface InboxExtractionItem {
@@ -140,29 +151,31 @@ interface InboxExtractionItem {
 
 interface PortCoverageSummary {
   db_bound: boolean;
+  /** false when nothing could be counted (no database): every figure below is then null. */
+  data_available?: boolean;
   unlocode: string;
   country_iso2: string;
-  agents_total: number;
-  agents_verified: number;
-  agents_claimed: number;
+  agents_total: number | null;
+  agents_verified: number | null;
+  agents_claimed: number | null;
   agents_verified_share_pct: number | null;
-  tugs_identified: number;
-  pilots_identified: number;
-  tugs_and_pilots_verified: number;
-  authorities_listed: number;
-  authorities_verified: number;
+  tugs_identified: number | null;
+  pilots_identified: number | null;
+  tugs_and_pilots_verified: number | null;
+  authorities_listed: number | null;
+  authorities_verified: number | null;
   lineup_coverage: {
     has_active_feed: boolean;
     approved_extractors: number;
     pending_proposals: number;
-  };
-  active_owners: number;
-  active_offering_agents: number;
-  open_rfqs: number;
-  awarded_port_calls: number;
-  consented_da_samples: number;
+  } | null;
+  active_owners: number | null;
+  active_offering_agents: number | null;
+  open_rfqs: number | null;
+  awarded_port_calls: number | null;
+  consented_da_samples: number | null;
   benchmark_min_samples: number;
-  benchmark_ready: boolean;
+  benchmark_ready: boolean | null;
   fetched_at_utc: string;
 }
 
@@ -228,9 +241,21 @@ interface HubCopy {
   kpiBenchmarkSamples: string;
   lineupActive: string;
   lineupNone: string;
+  noDataText: string;
+  domainProofTitle: string;
+  domainProofHelp: string;
+  domainProofVerified: string;
+  domainProofPending: string;
+  domainProofCheckBtn: string;
+  domainProofLastChecked: string;
   unknownText: string;
   serviceLabels: Record<RfqServiceCode, string>;
   lineLabels: Record<DaLineCode, string>;
+}
+
+/** A count the server could not measure stays "no data"; it is never shown as 0. */
+function formatCoverageCount(value: number | null | undefined, noDataText: string): string {
+  return typeof value === 'number' && Number.isFinite(value) ? String(value) : noDataText;
 }
 
 const MARKETPLACE_COPY: Record<CaelusLocale, HubCopy> = {
@@ -296,6 +321,13 @@ const MARKETPLACE_COPY: Record<CaelusLocale, HubCopy> = {
     kpiBenchmarkSamples: 'Onaylı DA Emsal Örneği',
     lineupActive: 'AKTİF BESLEME',
     lineupNone: 'BESLEME YOK',
+    noDataText: "VERİ YOK",
+    domainProofTitle: "Alan Adı Sahipliği (DNS TXT)",
+    domainProofHelp: "Listelenen her alan adı, aşağıdaki TXT kaydını alan adının kendisine ya da _caelus-verify alt adına ekleyip doğruladığınızda sayılır. O zamana kadar bu alan adından gelen e-posta işlenmez.",
+    domainProofVerified: "DOĞRULANDI",
+    domainProofPending: "KAYIT BEKLENİYOR",
+    domainProofCheckBtn: "DNS'i Kontrol Et",
+    domainProofLastChecked: "Son kontrol",
     unknownText: 'bilinmiyor',
     serviceLabels: {
       husbandry: 'Husbandry',
@@ -381,6 +413,13 @@ const MARKETPLACE_COPY: Record<CaelusLocale, HubCopy> = {
     kpiBenchmarkSamples: 'Consented DA Samples',
     lineupActive: 'ACTIVE FEED',
     lineupNone: 'NO FEED',
+    noDataText: "NO DATA",
+    domainProofTitle: "Domain Ownership (DNS TXT)",
+    domainProofHelp: "Each listed domain counts once you add the TXT record below on the domain itself or on its _caelus-verify name and check it. Until then, mail from that domain is not processed.",
+    domainProofVerified: "VERIFIED",
+    domainProofPending: "AWAITING RECORD",
+    domainProofCheckBtn: "Check DNS",
+    domainProofLastChecked: "Last checked",
     unknownText: 'unknown',
     serviceLabels: {
       husbandry: 'Husbandry',
@@ -466,6 +505,13 @@ const MARKETPLACE_COPY: Record<CaelusLocale, HubCopy> = {
     kpiBenchmarkSamples: 'Συναινετικά Δείγματα DA',
     lineupActive: 'ΕΝΕΡΓΗ ΡΟΗ',
     lineupNone: 'ΧΩΡΙΣ ΡΟΗ',
+    noDataText: "ΧΩΡΙΣ ΔΕΔΟΜΕΝΑ",
+    domainProofTitle: "Κυριότητα Τομέα (DNS TXT)",
+    domainProofHelp: "Κάθε τομέας μετράει μόλις προσθέσετε την παρακάτω εγγραφή TXT στον ίδιο τον τομέα ή στο όνομα _caelus-verify και την ελέγξετε. Μέχρι τότε, η αλληλογραφία από αυτόν τον τομέα δεν επεξεργάζεται.",
+    domainProofVerified: "ΕΠΑΛΗΘΕΥΜΕΝΟ",
+    domainProofPending: "ΑΝΑΜΟΝΗ ΕΓΓΡΑΦΗΣ",
+    domainProofCheckBtn: "Έλεγχος DNS",
+    domainProofLastChecked: "Τελευταίος έλεγχος",
     unknownText: 'άγνωστο',
     serviceLabels: {
       husbandry: 'Husbandry',
@@ -551,6 +597,13 @@ const MARKETPLACE_COPY: Record<CaelusLocale, HubCopy> = {
     kpiBenchmarkSamples: 'Échantillons DA Consentis',
     lineupActive: 'FLUX ACTIF',
     lineupNone: 'AUCUN FLUX',
+    noDataText: "AUCUNE DONNÉE",
+    domainProofTitle: "Propriété du Domaine (DNS TXT)",
+    domainProofHelp: "Chaque domaine listé compte dès que vous ajoutez l'enregistrement TXT ci-dessous sur le domaine lui-même ou sur son nom _caelus-verify, puis le vérifiez. D'ici là, le courrier de ce domaine n'est pas traité.",
+    domainProofVerified: "VÉRIFIÉ",
+    domainProofPending: "ENREGISTREMENT ATTENDU",
+    domainProofCheckBtn: "Vérifier le DNS",
+    domainProofLastChecked: "Dernière vérification",
     unknownText: 'inconnu',
     serviceLabels: {
       husbandry: 'Consignation',
@@ -786,6 +839,27 @@ export const PortCallMarketplaceHub: React.FC<PortCallMarketplaceHubProps> = ({
     const data = (await res.json()) as { ok?: boolean; error?: string };
     setActionMessage(data.ok ? 'OK' : data.error || 'ERR');
     await refreshWorkspace();
+  };
+
+  const [domainCheckBusy, setDomainCheckBusy] = useState<string | null>(null);
+
+  const handleCheckDomainProof = async (domain: string) => {
+    if (!activeCompanyId || !canAdmin) return;
+    setDomainCheckBusy(domain);
+    try {
+      const res = await fetch('/api/v1/inbox/domains/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ company_id: activeCompanyId, domain }),
+      });
+      const data = (await res.json()) as { ok?: boolean; error?: string; check?: { detail?: string } };
+      setActionMessage(data.ok ? data.check?.detail || 'OK' : data.error || 'ERR');
+    } catch {
+      setActionMessage('DNS_LOOKUP_UNAVAILABLE');
+    } finally {
+      setDomainCheckBusy(null);
+      await refreshWorkspace();
+    }
   };
 
   const handleReviewExtraction = async (extractionId: string, decision: 'accept' | 'reject') => {
@@ -1045,39 +1119,51 @@ export const PortCallMarketplaceHub: React.FC<PortCallMarketplaceHubProps> = ({
                 id: 'agents-verified',
                 label: copy.kpiAgentsVerified,
                 value:
-                  coverage && coverage.agents_verified_share_pct !== null
+                  coverage && coverage.agents_verified_share_pct !== null && coverage.agents_total !== null
                     ? `${coverage.agents_verified_share_pct}% (${coverage.agents_verified}/${coverage.agents_total})`
-                    : `${coverage?.agents_verified ?? 0}/${coverage?.agents_total ?? 0}`,
+                    : coverage && coverage.agents_verified !== null && coverage.agents_total !== null
+                      ? `${coverage.agents_verified}/${coverage.agents_total}`
+                      : copy.noDataText,
               },
               {
                 id: 'tugs-pilots',
                 label: copy.kpiTugsPilots,
-                value: `${(coverage?.tugs_identified ?? 0) + (coverage?.pilots_identified ?? 0)}`,
+                value:
+                  coverage && coverage.tugs_identified !== null && coverage.pilots_identified !== null
+                    ? `${coverage.tugs_identified + coverage.pilots_identified}`
+                    : copy.noDataText,
               },
               {
                 id: 'authorities',
                 label: copy.kpiAuthorities,
-                value: `${coverage?.authorities_listed ?? 0}`,
+                value: formatCoverageCount(coverage?.authorities_listed, copy.noDataText),
               },
               {
                 id: 'lineup',
                 label: copy.kpiLineup,
-                value: coverage?.lineup_coverage.has_active_feed ? copy.lineupActive : copy.lineupNone,
+                value: !coverage?.lineup_coverage
+                  ? copy.noDataText
+                  : coverage.lineup_coverage.has_active_feed
+                    ? copy.lineupActive
+                    : copy.lineupNone,
               },
               {
                 id: 'active-owners',
                 label: copy.kpiActiveOwners,
-                value: `${coverage?.active_owners ?? 0}`,
+                value: formatCoverageCount(coverage?.active_owners, copy.noDataText),
               },
               {
                 id: 'open-rfqs',
                 label: copy.kpiOpenRfqs,
-                value: `${coverage?.open_rfqs ?? 0}`,
+                value: formatCoverageCount(coverage?.open_rfqs, copy.noDataText),
               },
               {
                 id: 'benchmark-samples',
                 label: copy.kpiBenchmarkSamples,
-                value: `${coverage?.consented_da_samples ?? 0}/${coverage?.benchmark_min_samples ?? 5}`,
+                value:
+                  coverage && coverage.consented_da_samples !== null
+                    ? `${coverage.consented_da_samples}/${coverage.benchmark_min_samples}`
+                    : copy.noDataText,
               },
             ].map((card) => (
               <div
@@ -1487,6 +1573,81 @@ export const PortCallMarketplaceHub: React.FC<PortCallMarketplaceHubProps> = ({
                   </div>
                 )}
               </form>
+
+              {inboxSettings && (inboxSettings.domain_proofs ?? []).length > 0 && (
+                <div
+                  data-testid="inbox-domain-proofs"
+                  style={{
+                    padding: '14px',
+                    borderRadius: '0px',
+                    border: borderStyle,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '10px',
+                  }}
+                >
+                  <h3 style={{ margin: 0, fontSize: '14px', fontWeight: 700 }}>{copy.domainProofTitle}</h3>
+                  <p style={{ margin: 0, fontSize: '12px', color: 'var(--caelus-ink-secondary, #cbd5e1)', lineHeight: 1.55 }}>
+                    {copy.domainProofHelp}
+                  </p>
+                  {(inboxSettings.domain_proofs ?? []).map((proof) => (
+                    <div
+                      key={proof.domain}
+                      data-testid={`inbox-domain-proof-${proof.domain}`}
+                      data-verified={String(proof.verified)}
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '8px',
+                        padding: '10px',
+                        borderRadius: '0px',
+                        border: borderStyle,
+                        fontSize: '12px',
+                      }}
+                    >
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0, flex: '1 1 260px' }}>
+                        <strong>{proof.domain}</strong>
+                        <code style={{ wordBreak: 'break-all' }}>{`TXT ${proof.txt_record_names.join(' | ')}`}</code>
+                        <code style={{ wordBreak: 'break-all' }}>{proof.txt_record_value}</code>
+                        {proof.last_checked_utc && (
+                          <span style={{ color: 'var(--caelus-ink-secondary, #cbd5e1)' }}>
+                            {`${copy.domainProofLastChecked}: ${proof.last_checked_utc.replace('T', ' ').slice(0, 16)} UTC`}
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <span style={{ fontWeight: 700 }}>
+                          {proof.verified ? copy.domainProofVerified : copy.domainProofPending}
+                        </span>
+                        {canAdmin && (
+                          <button
+                            type="button"
+                            data-testid={`inbox-domain-proof-check-${proof.domain}`}
+                            disabled={domainCheckBusy !== null}
+                            onClick={() => {
+                              void handleCheckDomainProof(proof.domain);
+                            }}
+                            style={{
+                              padding: '6px 10px',
+                              borderRadius: '0px',
+                              border: borderStyle,
+                              background: 'transparent',
+                              color: 'var(--caelus-ink-primary, #ffffff)',
+                              fontSize: '12px',
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {copy.domainProofCheckBtn}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
 
               {/* Human Review Queue */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
