@@ -40,3 +40,15 @@ just verify-health
 - [ ] `caelus_daemon` WorkingSet RAM `< 140 MiB` ve PrivateBytes `< 100 MiB` (`WASM` eklenti belleği `<= 32 MiB`).
 - [ ] `data/inbox/` klasörüne bırakılan dosya anında `SHA-256` ile `inbox_artifacts` tablosuna işlenir ve `/api/stream` üzerinden yayınlanır.
 - [ ] `purge_audit_report.json` içinde `zeroFakeCount === 0` ve `bloatCount === 0`.
+
+## FAZ 5 — SAHA DOĞRULAMA BULGULARI VE ORTAM TUZAKLARI (KARBON)
+
+Kök dizindeki geçmiş doğrulama günlüklerinden (`t1.txt`–`t11.txt`, `test-workspace.txt`, `z3-build.txt`, `ryu-build.txt`, `check-log.txt`, `real-z3-check-log.txt`) çıkarılan kalıcı mühendislik bulguları:
+
+1. **Gerçek Z3 (`real-z3`) Varsayılan Doğrulaması:** `caelus_core` varsayılan `real-z3` (`z3 v0.20.2` vendored statik CMake + MSVC derlemesi) ile 81/81 birim ve özellik testini (`real_z3_agrees_with_pure_rust_verifier_on_every_invariant_family`, `transaction_helper_fails_closed_when_reference_verdict_is_wrong` dahil) `EXIT=0` ile geçer.
+2. **RyuGraph (`real-graph`) Çapraz Doğrulaması:** `caelus_hybrid_db --features real-graph` (`ryugraph v25.9.2`) çok adımlı UBO graf sorgusunu saf Rust ontolojisiyle birebir doğrular (`real_graph_multi_hop_ubo_exposure_matches_pure_rust_ontology` `EXIT=0`).
+3. **Bellek Kapısı ve Tek İş Parçacığı Zorunluluğu (`--release -- --test-threads=1`):** Debug profilinde veya çok iş parçacıklı paralel test koşusunda `caelus_daemon` WorkingSet `143.08 MiB` (`> 140 MiB`) ve PrivateBytes `110.33 MiB` (`> 100 MiB`) sınırını aşarak `/api/v1/system/memory-gate` ucunda `HTTP 409 Conflict` döndürür. `cargo test --release -p caelus_daemon -- --test-threads=1` ile koşulduğunda tüm daemon testleri ve bellek kapısı `EXIT=0` ile geçer.
+4. **Windows `duckdb.dll` Çalışma Zamanı Kuralı:** `target/release/caelus_daemon.exe` yanında `duckdb.dll` yoksa süreç sessizce (`STATUS_DLL_NOT_FOUND`) kapanır. `target/release/build/libduckdb-sys-*/out/` (veya `target/duckdb-download/`) içindeki `duckdb.dll` dosyası `target/release/` dizinine kopyalanmalı veya `PATH` başına eklenmelidir.
+5. **Kısıtlı RAM (~2 GB) Ardışık Koşum Kuralı:** Ağır `cargo` derlemesi ile tam paralel `vitest` eşzamanlı koşturulduğunda `global-searoute` ve worker `fetch` adımlarında `20000ms` zaman aşımı görülür; Rust ve Vitest kapıları ardışık koşturulmalıdır.
+6. **Yerel Kasa ve Kriptografik Mühür Gizliliği (`.gitignore`):** `data/user_vault/` (`.keystore/fleet_kdf.salt`, yerel `/data/.keystore/` ana anahtarına bağlı `ML-KEM-768 + X25519 + ChaCha20-Poly1305` mühürleri ve Empty-Start sıfır ön-gemi kuralı) ile `data/memory_gate_latest.pqseal.json` cihaza özgü şifreli çalışma zamanı verisi taşıdığından sürüm kontrolüne alınmaz.
+7. **Biçimsel Araç Zinciri (SPARK / Lean 4):** Yerel Windows geliştirme makinesinde `gnatprove` ve `lake` kurulu değildir; tam `gnatprove --level=2` ve `lake build` ispat kapıları yalnızca CI'da (`.github/workflows/caelus-ci.yml`) koşturulur. Yerelde yalnızca önceden derlenmiş `libcaelus_safety_gate.a`, `KernelGate.olean` ve `caelus_lean4_gate.exe` çalışma zamanı bağ testleri koşturulur.

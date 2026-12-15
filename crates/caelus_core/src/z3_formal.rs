@@ -837,7 +837,55 @@ impl Z3IncrementalSolver {
         self.assert_proposal_invariants(proposal);
         let result = self.check();
         let _ = self.pop();
+        #[cfg(feature = "real-z3")]
+        let result = Self::cross_check_with_real_z3(proposal, result);
         result
+    }
+
+    /// With the `real-z3` feature every proposal verdict is independently cross-checked by a
+    /// second integer-millimeter negation encoding in Z3 (`z3_real`). Any disagreement on the six
+    /// core invariant families fails closed (`UNKNOWN_REJECTED`).
+    #[cfg(feature = "real-z3")]
+    pub(crate) fn cross_check_with_real_z3(
+        p: &MaritimeActionProposal,
+        result: Z3CheckResult,
+    ) -> Z3CheckResult {
+        // Timeouts and fail-closed verdicts are preserved as-is.
+        if result.verdict == Z3FormalVerdict::UnknownRejected {
+            return result;
+        }
+        const CORE_RULES: [&str; 6] = [
+            RULE_INV_BERTH_DRAFT,
+            RULE_INV_PAX_CAP,
+            RULE_INV_PORT_DAG,
+            RULE_INV_SANCTION_BLOCK,
+            RULE_INV_WEATHER_LIMIT,
+            RULE_INV_CERT_VALIDITY,
+        ];
+        // Outer frames may carry extra rules this cross-check does not model; compare core rules only.
+        let reference: Vec<String> = result
+            .unsat_core_ids
+            .iter()
+            .filter(|id| CORE_RULES.contains(&id.as_str()))
+            .cloned()
+            .collect();
+        let real = crate::z3_real::real_z3_violated_rules(p);
+        if real == reference {
+            return result;
+        }
+        let mut smt2 = result.smt2_proof_script;
+        smt2.push_str("; real_z3_disagreement=true\n; verdict=UNKNOWN_REJECTED\n");
+        let proof_sha256 = hex::encode(Sha256::digest(smt2.as_bytes()));
+        Z3CheckResult {
+            verdict: Z3FormalVerdict::UnknownRejected,
+            mutation_allowed: false,
+            unsat_core_ids: vec!["Z3_REAL_SOLVER_DISAGREEMENT".to_string()],
+            witnesses: result.witnesses,
+            witness_model: result.witness_model,
+            elapsed_micros: result.elapsed_micros,
+            smt2_proof_script: smt2,
+            proof_sha256,
+        }
     }
 }
 

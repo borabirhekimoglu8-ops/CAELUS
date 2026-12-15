@@ -16,14 +16,20 @@
   "ai": {
     "binding": "AI"
   },
-  // Built-in Workers rate limiter for the AI endpoints (chat, translation): 10 calls a minute per IP.
-  // Free on Workers, no outside service. Used by functions/api/_ai_guard.ts.
+  // Built-in Workers rate limiters, free on Workers, no outside service. Each limit is per IP.
+  // AI_RATE_LIMITER: chat and translation, 10 calls a minute (functions/api/_ai_guard.ts).
+  // RL_*: the other endpoints that spend paid quota, per minute (functions/api/_paid_guard.ts).
+  // namespace_id is any integer unique within the Cloudflare account; period must be 10 or 60.
   "ratelimits": [
     {
       "name": "AI_RATE_LIMITER",
       "namespace_id": "1001",
       "simple": { "limit": 10, "period": 60 }
-    }
+    },
+    { "name": "RL_FLEET", "namespace_id": "7103", "simple": { "limit": 20, "period": 60 } },
+    { "name": "RL_VISION", "namespace_id": "7105", "simple": { "limit": 6, "period": 60 } },
+    { "name": "RL_IMAGE3D", "namespace_id": "7104", "simple": { "limit": 3, "period": 60 } },
+    { "name": "RL_SHIP3D", "namespace_id": "7106", "simple": { "limit": 2, "period": 60 } }
   ],
   // Company ecosystem (company profiles, roles, manually entered fleet): D1 + KV for ship photos.
   "d1_databases": [
@@ -57,7 +63,11 @@
         "name": "AI_RATE_LIMITER",
         "namespace_id": "1002",
         "simple": { "limit": 10, "period": 60 }
-      }
+      },
+      { "name": "RL_FLEET", "namespace_id": "7203", "simple": { "limit": 20, "period": 60 } },
+      { "name": "RL_VISION", "namespace_id": "7205", "simple": { "limit": 6, "period": 60 } },
+      { "name": "RL_IMAGE3D", "namespace_id": "7204", "simple": { "limit": 3, "period": 60 } },
+      { "name": "RL_SHIP3D", "namespace_id": "7206", "simple": { "limit": 2, "period": 60 } }
     ],
     "d1_databases": [
       {

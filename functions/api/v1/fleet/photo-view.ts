@@ -6,11 +6,14 @@
  * the model gives no usable answer; the in-app engine then relies on its own measurements.
  */
 import { jsonResponse, type PagesContext } from '../../_shared';
+import { guardPaidEndpoint } from '../../_paid_guard';
 import { PHOTO_VIEW_AGENT, PHOTO_VIEW_MODEL, runPhotoViewAgent } from './_photo_view_agent';
 
 const MAX_DATA_URL = 1_500_000;
 
 export async function onRequestPost(context: PagesContext): Promise<Response> {
+  const blocked = await guardPaidEndpoint(context, 'vision');
+  if (blocked) return blocked;
   let image = '';
   try {
     const body = (await context.request.json()) as { image?: unknown };

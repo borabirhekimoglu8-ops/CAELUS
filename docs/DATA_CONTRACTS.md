@@ -92,7 +92,25 @@ Sıfır statik/uydurma veri ilkesi gereği bu iki satır için yeni bir canlı s
 
 ---
 
-## 8. Boğaz Trafiği Risk Eşikleri ve Tema Sözleşmesi (`/api/v1/traffic/strait-watch`)
+## 8. Canlı Gazete Uç Noktası (`GET /api/v1/market/gazette`) — Cache API SWR Sözleşmesi (CARBON C1)
+
+- **Yönlendirme:** `deploy/cloudflare/worker-app.ts` Cloudflare Worker `ExecutionContext.waitUntil` bağlantısını `PagesContext.waitUntil` üzerinden `functions/api/v1/market/gazette.ts` işleyicisine aktarır.
+- **Önbellek ve Tek-Uçuş Politikası:**
+  - **Taze (`age_seconds <= 300`, ≤ 5 dk):** Cloudflare Cache API (`caches.default`) veya izole önbellekten anında döner (`stale: false`, `X-Caelus-Gazette-Cache: HIT`).
+  - **Bayat (`300 < age_seconds <= 3600`, ≤ 60 dk):** Bayat gerçek kopya anında döner (`stale: true`, `last_live_cache: <generated_at>`, `X-Caelus-Gazette-Cache: STALE`); arka planda `ctx.waitUntil` ile tek-uçuş yenileme başlatılır.
+  - **Soğuk (önbellek yok veya > 60 dk):** Eşzamanlı N istek tek bir paralel çekime birleştirilir (tek-uçuş); her kaynak bağımsız zaman tavanıyla (`deadlineMs = 2200 ms`, hedef `< 3 sn`) yarışır. Süreyi aşan kaynaklar yanıtı bekletmez, `sources_pending` dizisinde bildirilir ve tam sürüm `ctx.waitUntil` ile arkada önbelleğe alınır.
+  - **Veri Yok Kuralı:** Tüm kaynaklar başarısızsa ve önbellek yoksa uydurma haber üretilmez (`ok: false`, `data_status: 'VERİ YOK'`, `items: []`, `last_live_cache: null`).
+- **Eklenen Geriye Dönük Uyumlu Alanlar:**
+  - `generated_at: string` (ISO-8601 UTC üretim zamanı)
+  - `stale: boolean` (`true` = önbellekten bayat yanıt)
+  - `age_seconds: number` (`generated_at` üzerinden geçen tam saniye)
+  - `sources_pending: string[]` (soğuk zaman tavanında yetişmeyen kaynak kimlikleri; tamamlandığında `[]`)
+  - `data_status: 'CANLI' | 'VERİ YOK'`
+  - `last_live_cache: string | null` (bayat/çevrimdışı yanıtta son gerçek canlı üretim zaman damgası)
+
+---
+
+## 9. Boğaz Trafiği Risk Eşikleri ve Tema Sözleşmesi (`/api/v1/traffic/strait-watch`)
 
 Canlı boğaz izleme ucu (`functions/api/v1/_straits_watch_edge.ts`, yanıt alanları `risk_level: "normal" | "elevated" | "high"` ve `risk_reasons: string[]`) aşağıdaki deterministik eşikleri uygular. Ön yüz (`src/theme/caelusPalette.ts` → `STRAIT_RISK_THRESHOLDS`, `STRAIT_RISK_VISUALS`, `STRAIT_RISK_LABELS`) bu eşikleri birebir referans alır; risk kenar rengi **her zaman** 4 dilli metin etiketiyle (`tr/en/el/fr`) birlikte gösterilir (yalnız renge güvenilmez):
 
@@ -107,4 +125,3 @@ Canlı boğaz izleme ucu (`functions/api/v1/_straits_watch_edge.ts`, yanıt alan
 - `auto` kuralı: yerel saat `06:00–17:59` ve OS `prefers-color-scheme !== "dark"` → `day`; yerel saat `05:00–05:59` veya `18:00–20:59` → `dusk`; yerel saat `21:00–04:59` (veya gündüz OS `prefers-color-scheme: dark`) → `night`.
 - Nötr siyah-beyaz mod (`data-theme-mode="mono-dark" | "mono-light"`, #63) ayrı tutulur ve ışık teması tarafından ezilmez.
 - Tüm tema geçişleri `caelus-lighting-change` olayıyla MapLibre GL harita katmanlarını (`StraitsMap`, `MaritimeMapScene`) senkronize eder.
-

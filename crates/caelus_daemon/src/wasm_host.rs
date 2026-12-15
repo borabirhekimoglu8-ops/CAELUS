@@ -712,7 +712,6 @@ impl WasmCollectorRuntime {
         let mut config = Config::new();
         config.wasm_component_model(true);
         config.consume_fuel(true);
-        config.async_support(false);
         config.memory_guard_size(64 * 1024);
         let built = Engine::new(&config).map_err(|e| format!("Wasmtime engine init error: {e}"))?;
         let _ = self.engine.set(built);
@@ -925,7 +924,7 @@ impl WasmCollectorRuntime {
                 let mut inst = linker
                     .instance(imp)
                     .map_err(|e| format!("Failed binding {imp}: {e}"))?;
-                inst.func_new("get-directories", |_store, _params, results| {
+                inst.func_new("get-directories", |_store, _ty, _params, results| {
                     if let Some(slot) = results.first_mut() {
                         *slot = Val::List(Vec::new());
                     }
@@ -936,7 +935,7 @@ impl WasmCollectorRuntime {
                 let mut inst = linker
                     .instance(imp)
                     .map_err(|e| format!("Failed binding {imp}: {e}"))?;
-                inst.func_new("now", |_store, _params, results| {
+                inst.func_new("now", |_store, _ty, _params, results| {
                     if let Some(slot) = results.first_mut() {
                         let nanos = Utc::now().timestamp_nanos_opt().unwrap_or(0).max(0) as u64;
                         *slot = Val::U64(nanos);
@@ -944,7 +943,7 @@ impl WasmCollectorRuntime {
                     Ok(())
                 })
                 .map_err(|e| format!("Failed binding monotonic-clock#now: {e}"))?;
-                inst.func_new("resolution", |_store, _params, results| {
+                inst.func_new("resolution", |_store, _ty, _params, results| {
                     if let Some(slot) = results.first_mut() {
                         *slot = Val::U64(1_000);
                     }
@@ -955,7 +954,7 @@ impl WasmCollectorRuntime {
                 let mut inst = linker
                     .instance(imp)
                     .map_err(|e| format!("Failed binding {imp}: {e}"))?;
-                inst.func_new("now", |_store, _params, results| {
+                inst.func_new("now", |_store, _ty, _params, results| {
                     if let Some(slot) = results.first_mut() {
                         let now = Utc::now();
                         let secs = now.timestamp().max(0) as u64;
@@ -968,7 +967,7 @@ impl WasmCollectorRuntime {
                     Ok(())
                 })
                 .map_err(|e| format!("Failed binding wall-clock#now: {e}"))?;
-                inst.func_new("resolution", |_store, _params, results| {
+                inst.func_new("resolution", |_store, _ty, _params, results| {
                     if let Some(slot) = results.first_mut() {
                         *slot = Val::Record(vec![
                             ("seconds".to_string(), Val::U64(0)),
@@ -982,8 +981,11 @@ impl WasmCollectorRuntime {
         }
 
         if bind_collector_host_policy {
-            collector_bindings::CollectorPlugin::add_to_linker(&mut linker, |state| state)
-                .map_err(|e| format!("Collector host-policy linker bind failed: {e}"))?;
+            collector_bindings::CollectorPlugin::add_to_linker::<
+                PluginHostState,
+                wasmtime::component::HasSelf<PluginHostState>,
+            >(&mut linker, |state| state)
+            .map_err(|e| format!("Collector host-policy linker bind failed: {e}"))?;
         }
 
         Ok(linker)
