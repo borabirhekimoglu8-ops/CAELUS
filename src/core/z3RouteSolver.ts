@@ -62,6 +62,11 @@ interface Z3LowLevelHandle {
     eval_smtlib2_string: (ctx: unknown, smt2: string) => Promise<string>;
   };
   em?: {
+    _malloc?: (bytes: number) => number;
+    _free?: (ptr: number) => void;
+    _async_Z3_eval_smtlib2_string?: (ctx: unknown, strPtr: number) => void;
+    async_call?: <T>(fn: () => void) => Promise<T>;
+    HEAPU8?: Uint8Array;
     PThread?: {
       unusedWorkers?: Array<{ unref?: () => void }>;
       runningWorkers?: Array<{ unref?: () => void }>;
@@ -161,17 +166,60 @@ function unrefNodePthreads(em: Z3LowLevelHandle['em']): void {
   }
 }
 
+const UTF8_ENCODER = new TextEncoder();
+
+/**
+ * Evaluates an SMT-LIB2 snippet against Z3 WASM using a heap-allocated UTF-8 buffer.
+ *
+ * `z3-solver`'s generated `Z3.eval_smtlib2_string` calls `Mod.ccall('async_Z3_eval_smtlib2_string',
+ * 'void', ['number', 'string'], [c, str])`, which allocates `str` on Emscripten's stack and runs
+ * `stackRestore` as soon as the pthread is dispatched — causing intermittent stack use-after-free
+ * corruption (`Z3_SCRIPT_ERROR` / `Z3_UNKNOWN_FAIL_CLOSED` / `Z3_EMPTY_UNSAT_CORE`) when the
+ * pthread reads the buffer after the main thread reuses the stack. Pinning the NUL-terminated
+ * UTF-8 bytes on the WASM heap until `async_call` settles eliminates that race completely.
+ */
 async function evalSmtSerialized(
   runtime: Z3LowLevelHandle,
   ctx: unknown,
   smt2: string,
   timeoutMs: number
 ): Promise<string> {
-  const out = await withTimeout(
-    runtime.Z3.eval_smtlib2_string(ctx, smt2),
-    timeoutMs,
-    'Z3_TIMEOUT_FAIL_CLOSED'
-  );
+  const em = runtime.em;
+  let evalPromise: Promise<string>;
+  if (
+    em &&
+    typeof em._malloc === 'function' &&
+    typeof em._free === 'function' &&
+    typeof em.async_call === 'function' &&
+    typeof em._async_Z3_eval_smtlib2_string === 'function' &&
+    em.HEAPU8
+  ) {
+    const bytes = UTF8_ENCODER.encode(smt2);
+    const ptr = em._malloc(bytes.length + 1);
+    if (!ptr) {
+      throw new Error('Z3_WASM_MALLOC_FAILED');
+    }
+    // Re-read em.HEAPU8 after _malloc in case WebAssembly linear memory grew during allocation.
+    const heap = em.HEAPU8;
+    heap.set(bytes, ptr);
+    heap[ptr + bytes.length] = 0;
+    const freeFn = em._free;
+    const asyncEval = em._async_Z3_eval_smtlib2_string;
+    evalPromise = em
+      .async_call<string>(() => {
+        asyncEval(ctx, ptr);
+      })
+      .finally(() => {
+        try {
+          freeFn(ptr);
+        } catch {
+          // Ignore cleanup error if WASM runtime aborted
+        }
+      });
+  } else {
+    evalPromise = runtime.Z3.eval_smtlib2_string(ctx, smt2);
+  }
+  const out = await withTimeout(evalPromise, timeoutMs, 'Z3_TIMEOUT_FAIL_CLOSED');
   unrefNodePthreads(runtime.em);
   return out;
 }
