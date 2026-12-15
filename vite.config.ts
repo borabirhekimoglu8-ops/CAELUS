@@ -80,6 +80,7 @@ function caelusEdgeFunctionsPlugin(): Plugin {
     '/api/v1/market/gazette': '/functions/api/v1/market/gazette.ts',
     '/api/v1/market/img': '/functions/api/v1/market/img.ts',
     '/api/v1/traffic/strait-watch': '/functions/api/v1/traffic/strait-watch.ts',
+    '/api/v1/entities': '/functions/api/v1/entities/index.ts',
   };
   return {
     name: 'caelus-edge-functions',
