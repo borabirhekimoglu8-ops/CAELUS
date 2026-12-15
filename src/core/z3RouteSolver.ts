@@ -50,7 +50,7 @@ export interface RouteSafetyZ3Proof {
 }
 
 export const ROUTE_Z3_DEFAULT_TIMEOUT_MS = 4500;
-const Z3_INTERNAL_TIMEOUT_MS = 2500;
+const Z3_INTERNAL_RLIMIT = 10_000_000;
 
 interface Z3LowLevelHandle {
   Z3: {
@@ -422,7 +422,7 @@ export function buildRouteSafetySmt2(input: RouteSafetyZ3Input): BuiltRouteSmt |
   const lines: string[] = [
     '; CAELUS Route Safety Verification — Z3 SMT-LIB2 (fail-closed)',
     '(set-option :produce-unsat-cores true)',
-    `(set-option :timeout ${Z3_INTERNAL_TIMEOUT_MS})`,
+    `(set-option :rlimit ${Z3_INTERNAL_RLIMIT})`,
     '(declare-const squat Real)',
     '(declare-const wave_allow Real)',
     '(declare-const eff_ukc Real)',

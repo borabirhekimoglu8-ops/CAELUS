@@ -142,7 +142,7 @@ export function buildPortEntrySmt2(facts: NormalizedPortEntryFacts): BuiltPortEn
   const lines: string[] = [
     '; CAELUS Port-Entry Situation Engine — Real Z3 Proof Script',
     '(set-option :produce-unsat-cores true)',
-    '(set-option :timeout 2500)',
+    '(set-option :rlimit 10000000)',
   ];
   const varNames: string[] = [];
 
