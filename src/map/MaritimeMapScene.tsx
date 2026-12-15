@@ -112,6 +112,7 @@ import { fetchSeaState } from '../data/voyageClient';
 import { computeWaveMotion, waveMotionAttitude, type SeaStateSample, type WaveMotion } from '../domain/seaState/seaState';
 import { useI18n, localizeFeedModeLabel, type CaelusLocale } from '../i18n';
 import { PortAgentsMapLayer } from './PortAgentsMapLayer';
+import { NavWarningsMapLayer } from './NavWarningsMapLayer';
 
 export interface SpatialViewportContext {
   readonly center: [number, number];
@@ -3711,6 +3712,11 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         map={mapRef.current}
         styleVersion={styleReadyVersion}
         port={route?.destination ? { unlocode: route.destination.unlocode, name: route.destination.name, lat: route.destination.lat, lon: route.destination.lon } : null}
+        locale={locale}
+      />
+      <NavWarningsMapLayer
+        map={mapRef.current}
+        styleVersion={styleReadyVersion}
         locale={locale}
       />
     </div>

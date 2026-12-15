@@ -19,6 +19,7 @@ import {
 import { keepIfSame, usePolling } from '../../services/usePolling';
 import { recordStraitTrend, type TrendPoint } from '../../services/straitTrend';
 import { StraitsMap } from './StraitsMap';
+import { GlobalChokepointsSection } from './GlobalChokepointsSection';
 import { ROLE_COLORS, straitsCopyFor, type StraitsCopy } from './straitsCopy';
 import './straits.css';
 
@@ -147,6 +148,7 @@ export const StraitsTrafficView: React.FC = () => {
             </button>
           ) : null}
         </div>
+        <GlobalChokepointsSection locale={locale} />
         {operator}
       </section>
     );
@@ -367,6 +369,7 @@ export const StraitsTrafficView: React.FC = () => {
         <p className="st-muted st-note">{payload.coverage_note}</p>
       </section>
 
+      <GlobalChokepointsSection locale={locale} />
       {operator}
     </section>
   );

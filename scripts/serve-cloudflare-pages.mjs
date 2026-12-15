@@ -285,6 +285,9 @@ const EDGE_ROUTES = new Map([
   ['/api/v1/market/gazette', 'functions/api/v1/market/gazette.ts'],
   ['/api/v1/market/img', 'functions/api/v1/market/img.ts'],
   ['/api/v1/traffic/strait-watch', 'functions/api/v1/traffic/strait-watch.ts'],
+  ['/api/v1/traffic/chokepoints', 'functions/api/v1/traffic/chokepoints.ts'],
+  ['/api/v1/ports/activity', 'functions/api/v1/ports/activity.ts'],
+  ['/api/v1/navwarnings', 'functions/api/v1/navwarnings.ts'],
 ]);
 const edgeModuleCache = new Map();
 

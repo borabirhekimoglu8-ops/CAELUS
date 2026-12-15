@@ -9,6 +9,7 @@ import type {
 import { CertificateTracker } from './CertificateTracker';
 import { PortAgentList, type PortAgentRow } from './PortAgentList';
 import { PortEtaCard } from './PortEtaCard';
+import { PortGlobalIntelSection } from './PortGlobalIntelSection';
 import type { TwinSeaContext } from '../../data/voyageClient';
 
 /**
@@ -494,6 +495,15 @@ export function PortEntryPanel(props: {
           </section>
 
           <PortEtaCard imo={String(data.imo)} port={data.port} lang={lang} onSeaContext={onSeaContext} />
+
+          <PortGlobalIntelSection
+            unlocode={data.port.unlocode}
+            portName={data.port.name}
+            countryIso2={data.port.countryIso2}
+            lat={data.port.lat}
+            lon={data.port.lon}
+            lang={lang}
+          />
 
           <section data-testid="port-entry-agents" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <h4 style={{ margin: 0, fontSize: 12, fontWeight: 650, color: '#B6C6D2' }}>{c.agents}</h4>
