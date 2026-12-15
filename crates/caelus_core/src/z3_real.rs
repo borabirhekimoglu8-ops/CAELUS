@@ -1,8 +1,8 @@
 //! Independent Z3 SMT negation cross-check backend (`real-z3` feature, enabled by default).
 //!
 //! Uses the workspace's statically linked `z3 = "=0.25.0"` solver (`gh-release`, SHA-256 verified
-//! Z3 5.4.1) with an independent integer-millimeter negation encoding to cross-check `z3_formal`'s
-//! rational tracking-literal solver.
+//! Z3 5.4.1) with an independent exact IEEE-754 dyadic-rational negation encoding to cross-check
+//! `z3_formal`'s tracking-literal solver.
 //!
 //! Method: for every invariant the concrete proposal values are pinned in the solver and the
 //! NEGATION of the invariant is asserted. `UNSAT` proves the invariant holds; `SAT` or
@@ -13,7 +13,10 @@ use crate::z3_formal::{
     RULE_INV_CERT_VALIDITY, RULE_INV_PAX_CAP, RULE_INV_PORT_DAG, RULE_INV_SANCTION_BLOCK,
     RULE_INV_WEATHER_LIMIT,
 };
-use z3::{ast::Int, SatResult, Solver};
+use z3::{
+    ast::{Int, Real},
+    SatResult, Solver,
+};
 
 pub const REAL_Z3_BACKEND_ID: &str = "Z3_VENDORED_STATIC_LINK";
 
@@ -37,9 +40,69 @@ fn pin(solver: &Solver, x: &Int, v: i64) {
     solver.assert(x.le(v));
 }
 
-/// Metres -> millimetres (exact for the 0.1 m / 0.01 m precision used by proposals).
-fn mm(v: f32) -> i64 {
-    (f64::from(v) * 1000.0).round() as i64
+/// Decimal string of `value * 2^shift` (arbitrary size, exact integer).
+fn decimal_mul_pow2(value: u64, shift: u32) -> String {
+    let mut digits: Vec<u8> = value.to_string().bytes().rev().map(|b| b - b'0').collect();
+    for _ in 0..shift {
+        let mut carry = 0u8;
+        for d in &mut digits {
+            let v = *d * 2 + carry;
+            *d = v % 10;
+            carry = v / 10;
+        }
+        if carry > 0 {
+            digits.push(carry);
+        }
+    }
+    digits.iter().rev().map(|d| char::from(b'0' + d)).collect()
+}
+
+/// Converts any finite `f32` to its exact IEEE-754 dyadic rational as a Z3 `Real`
+/// (zero rounding loss, matching `z3_formal::smt_real(f64::from(v))`).
+fn exact_real_from_f32(v: f32) -> Option<Real> {
+    if !v.is_finite() {
+        return None;
+    }
+    if v == 0.0 {
+        return Some(Real::from_rational(0, 1));
+    }
+    let bits = v.to_bits();
+    let negative = (bits >> 31) != 0;
+    let raw_exp = ((bits >> 23) & 0xff) as i32;
+    let frac = bits & 0x007f_ffff;
+    let (mut mantissa, mut exp) = if raw_exp == 0 {
+        (u64::from(frac), -149)
+    } else {
+        (u64::from(frac | (1u32 << 23)), raw_exp - 150)
+    };
+    while mantissa.is_multiple_of(2) && exp < 0 {
+        mantissa /= 2;
+        exp += 1;
+    }
+    let (num, den) = if exp >= 0 {
+        (
+            decimal_mul_pow2(mantissa, exp.unsigned_abs()),
+            "1".to_string(),
+        )
+    } else {
+        (
+            mantissa.to_string(),
+            decimal_mul_pow2(1, exp.unsigned_abs()),
+        )
+    };
+    let signed_num = if negative { format!("-{num}") } else { num };
+    Real::from_rational_str(&signed_num, &den)
+}
+
+/// Pins the real constant `x` to exactly `v` inside `solver`.
+fn pin_real(solver: &Solver, x: &Real, v: &Real) {
+    solver.assert(x.ge(v.clone()));
+    solver.assert(x.le(v.clone()));
+}
+
+/// Exact rational tolerance (`1e-6`) matching `z3_formal::FLOAT_COMPARISON_TOLERANCE_SMT`.
+fn float_tolerance_real() -> Real {
+    Real::from_rational(1, 1_000_000)
 }
 
 /// `true` when the real solver PROVES the invariant (negation is UNSAT).
@@ -53,23 +116,31 @@ fn proven(solver: &Solver) -> bool {
 pub fn real_z3_violated_rules(p: &MaritimeActionProposal) -> Vec<String> {
     let mut violated: Vec<String> = Vec::new();
 
-    // INV_BERTH_DRAFT: draft + ukc <= berth max draft (non-finite / negative inputs fail closed)
+    // INV_BERTH_DRAFT: draft + ukc <= berth max draft + 1e-6 (non-finite / negative inputs fail closed)
     let draft_inputs_ok = p.vessel_draft_m.is_finite()
         && p.under_keel_clearance_m.is_finite()
         && p.berth_max_draft_m.is_finite()
         && p.vessel_draft_m >= 0.0
         && p.under_keel_clearance_m >= 0.0;
-    let berth_ok = draft_inputs_ok && {
-        let s = Solver::new();
-        let d = Int::new_const("draft_mm");
-        let u = Int::new_const("ukc_mm");
-        let m = Int::new_const("max_draft_mm");
-        pin(&s, &d, mm(p.vessel_draft_m));
-        pin(&s, &u, mm(p.under_keel_clearance_m));
-        pin(&s, &m, mm(p.berth_max_draft_m));
-        s.assert((d.clone() + u.clone()).gt(m.clone()));
-        proven(&s)
-    };
+    let berth_ok = draft_inputs_ok
+        && match (
+            exact_real_from_f32(p.vessel_draft_m),
+            exact_real_from_f32(p.under_keel_clearance_m),
+            exact_real_from_f32(p.berth_max_draft_m),
+        ) {
+            (Some(d_val), Some(u_val), Some(m_val)) => {
+                let s = Solver::new();
+                let d = Real::new_const("draft_m");
+                let u = Real::new_const("ukc_m");
+                let m = Real::new_const("max_draft_m");
+                pin_real(&s, &d, &d_val);
+                pin_real(&s, &u, &u_val);
+                pin_real(&s, &m, &m_val);
+                s.assert((d + u).gt(m + float_tolerance_real()));
+                proven(&s)
+            }
+            _ => false,
+        };
     if !berth_ok {
         violated.push(RULE_INV_BERTH_DRAFT.to_string());
     }
@@ -148,19 +219,26 @@ pub fn real_z3_violated_rules(p: &MaritimeActionProposal) -> Vec<String> {
         violated.push(RULE_INV_SANCTION_BLOCK.to_string());
     }
 
-    // INV_WEATHER_LIMIT: forecast significant wave height <= vessel class limit
+    // INV_WEATHER_LIMIT: forecast significant wave height <= vessel class limit + 1e-6
     let wave_inputs_ok = p.forecast_wave_height_m.is_finite()
         && p.vessel_class_max_sig_wave_m.is_finite()
         && p.forecast_wave_height_m >= 0.0;
-    let weather_ok = wave_inputs_ok && {
-        let s = Solver::new();
-        let w = Int::new_const("wave_mm");
-        let lim = Int::new_const("wave_limit_mm");
-        pin(&s, &w, mm(p.forecast_wave_height_m));
-        pin(&s, &lim, mm(p.vessel_class_max_sig_wave_m));
-        s.assert(w.gt(lim.clone()));
-        proven(&s)
-    };
+    let weather_ok = wave_inputs_ok
+        && match (
+            exact_real_from_f32(p.forecast_wave_height_m),
+            exact_real_from_f32(p.vessel_class_max_sig_wave_m),
+        ) {
+            (Some(w_val), Some(lim_val)) => {
+                let s = Solver::new();
+                let w = Real::new_const("wave_m");
+                let lim = Real::new_const("wave_limit_m");
+                pin_real(&s, &w, &w_val);
+                pin_real(&s, &lim, &lim_val);
+                s.assert(w.gt(lim + float_tolerance_real()));
+                proven(&s)
+            }
+            _ => false,
+        };
     if !weather_ok {
         violated.push(RULE_INV_WEATHER_LIMIT.to_string());
     }
@@ -341,6 +419,50 @@ mod tests {
         assert!(
             !prod.contains("Tactic"),
             "z3_real.rs production code must never reference z3::Tactic (RUSTSEC-2026-0295)"
+        );
+    }
+
+    /// Regression test for sub-millimetre floating-point boundaries: exact dyadic rational
+    /// encoding must agree with `z3_formal` (`1e-6` tolerance) without millimeter quantization
+    /// drift (`Z3_REAL_SOLVER_DISAGREEMENT`).
+    #[test]
+    fn real_z3_agrees_on_sub_millimetre_berth_and_wave_boundaries() {
+        let mut solver = Z3IncrementalSolver::default();
+
+        // Exact CI proptest counterexample: 5.8823204 + 1.0284847 = 6.9108051 > 6.9101887 + 1e-6
+        // Millimetre rounding wrongly yielded 5882 + 1028 = 6910 <= 6910 (SAT) vs UNSAT.
+        let mut sub_mm_unsat = valid_proposal();
+        sub_mm_unsat.vessel_draft_m = 5.882_320_4;
+        sub_mm_unsat.under_keel_clearance_m = 1.028_484_7;
+        sub_mm_unsat.berth_max_draft_m = 6.910_188_7;
+        let res_unsat = solver.check_proposal_transaction(&sub_mm_unsat);
+        assert_eq!(res_unsat.verdict, Z3FormalVerdict::Unsat);
+        assert!(!res_unsat.mutation_allowed);
+        assert_eq!(
+            res_unsat.unsat_core_ids,
+            vec![RULE_INV_BERTH_DRAFT.to_string()]
+        );
+
+        // Opposite sub-millimetre SAT boundary: 5.8826 + 1.0286 = 6.9112 <= 6.9114
+        // Millimetre rounding wrongly yielded 5883 + 1029 = 6912 > 6911 (UNSAT) vs SAT.
+        let mut sub_mm_sat = valid_proposal();
+        sub_mm_sat.vessel_draft_m = 5.882_6;
+        sub_mm_sat.under_keel_clearance_m = 1.028_6;
+        sub_mm_sat.berth_max_draft_m = 6.911_4;
+        let res_sat = solver.check_proposal_transaction(&sub_mm_sat);
+        assert_eq!(res_sat.verdict, Z3FormalVerdict::Sat);
+        assert!(res_sat.mutation_allowed);
+        assert!(res_sat.unsat_core_ids.is_empty());
+
+        // Sub-millimetre wave boundary: 3.5004 > 3.5000 + 1e-6 -> UNSAT
+        let mut sub_mm_wave = valid_proposal();
+        sub_mm_wave.forecast_wave_height_m = 3.500_4;
+        sub_mm_wave.vessel_class_max_sig_wave_m = 3.500_0;
+        let res_wave = solver.check_proposal_transaction(&sub_mm_wave);
+        assert_eq!(res_wave.verdict, Z3FormalVerdict::Unsat);
+        assert_eq!(
+            res_wave.unsat_core_ids,
+            vec![RULE_INV_WEATHER_LIMIT.to_string()]
         );
     }
 
