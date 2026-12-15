@@ -1,6 +1,11 @@
 //! Formal Z3 SMT Maritime Theorem Suite (`03_VERIFICATION_AND_DST_SPEC.md` §1).
 
 use caelus_core::diagnostics::verify_diagnostic_i18n_registry;
+use caelus_core::situation_engine::{
+    decide_port_entry_z3, optimize_arrival, ArrivalOptimizationInput, EnteredCertificateFact,
+    PortEntryDecisionVerdict, PortEntryForecastInput, PortEntryPortInput, PortEntrySituationInput,
+    PortEntryVesselInput,
+};
 use caelus_core::z3_formal::{Z3FormalVerdict, Z3IncrementalSolver};
 use caelus_core::z3_maritime_gates::{
     verify_operational_plan_z3, CarbonOperationalPlanInput, CommercialSecretFieldState, ExportMode,
@@ -190,6 +195,153 @@ pub fn run_z3_theorem_suite() -> Result<Z3TheoremSuiteReport, String> {
         return Err("Z3_THEOREM_CUSTOMS_CUTOFF_FAILED".to_string());
     }
 
+    // Theorem 7: Port-Entry Situation Engine dual violation (`M40_UKC` + `CERT_IOPP`)
+    let pe_input = PortEntrySituationInput {
+        vessel: PortEntryVesselInput {
+            imo: Some("9357597".to_string()),
+            name: Some("MV VERIFY".to_string()),
+            loa_m: Some(180.0),
+            beam_m: Some(28.0),
+            draft_m: Some(11.2),
+            ship_type: Some("container".to_string()),
+            gross_tonnage: Some(18_000.0),
+            flag_iso2: Some("TR".to_string()),
+            block_coeff: Some(0.75),
+            approach_speed_kn: Some(6.0),
+            fuel_sulphur_pct: Some(0.08),
+            certificates: Some(vec![
+                EnteredCertificateFact {
+                    kind: "load-line".to_string(),
+                    present: true,
+                    expires_on: Some("2027-06-01".to_string()),
+                },
+                EnteredCertificateFact {
+                    kind: "csscc".to_string(),
+                    present: true,
+                    expires_on: Some("2027-06-01".to_string()),
+                },
+                EnteredCertificateFact {
+                    kind: "csse".to_string(),
+                    present: true,
+                    expires_on: Some("2027-06-01".to_string()),
+                },
+                EnteredCertificateFact {
+                    kind: "cssr".to_string(),
+                    present: true,
+                    expires_on: Some("2027-06-01".to_string()),
+                },
+                EnteredCertificateFact {
+                    kind: "smc".to_string(),
+                    present: true,
+                    expires_on: Some("2027-06-01".to_string()),
+                },
+                EnteredCertificateFact {
+                    kind: "issc".to_string(),
+                    present: true,
+                    expires_on: Some("2027-06-01".to_string()),
+                },
+                EnteredCertificateFact {
+                    kind: "iopp".to_string(),
+                    present: true,
+                    expires_on: Some("2026-12-17".to_string()),
+                },
+                EnteredCertificateFact {
+                    kind: "iapp".to_string(),
+                    present: true,
+                    expires_on: Some("2027-06-01".to_string()),
+                },
+                EnteredCertificateFact {
+                    kind: "bwm".to_string(),
+                    present: true,
+                    expires_on: Some("2027-06-01".to_string()),
+                },
+                EnteredCertificateFact {
+                    kind: "mlc".to_string(),
+                    present: true,
+                    expires_on: Some("2027-06-01".to_string()),
+                },
+                EnteredCertificateFact {
+                    kind: "bunkers".to_string(),
+                    present: true,
+                    expires_on: Some("2027-06-01".to_string()),
+                },
+                EnteredCertificateFact {
+                    kind: "wreck".to_string(),
+                    present: true,
+                    expires_on: Some("2027-06-01".to_string()),
+                },
+                EnteredCertificateFact {
+                    kind: "eu-ihm".to_string(),
+                    present: true,
+                    expires_on: Some("2027-06-01".to_string()),
+                },
+            ]),
+        },
+        port: PortEntryPortInput {
+            unlocode: Some("GRPIR".to_string()),
+            name: Some("Piraeus".to_string()),
+            country_iso2: Some("GR".to_string()),
+            in_eca: Some(true),
+            berth_max_loa_m: Some(220.0),
+            berth_max_beam_m: Some(32.5),
+            depth_m: Some(12.57),
+            tide_m: Some(0.0),
+            required_min_ukc_m: Some(1.0),
+        },
+        eta_date: Some("2026-12-20".to_string()),
+        eta_epoch_ms: None,
+        days_in_port: Some(2),
+        forecast_at_eta: PortEntryForecastInput {
+            hs_m: Some(1.0),
+            wind_kn: Some(18.0),
+        },
+    };
+    let pe_res = decide_port_entry_z3(&pe_input);
+    if pe_res.verdict != PortEntryDecisionVerdict::NotAllowed
+        || pe_res.unsat_core_ids != vec!["CERT_IOPP".to_string(), "M40_UKC".to_string()]
+    {
+        return Err("Z3_THEOREM_SITUATION_PORT_ENTRY_FAILED".to_string());
+    }
+
+    // Theorem 8: Arrival Optimization (`z3::Optimize` berth-close binding case)
+    let base_ms: i64 = 1_800_000_000_000;
+    let opt_res = optimize_arrival(&ArrivalOptimizationInput {
+        distance_nm: 150.0,
+        departure_earliest_ms: base_ms,
+        departure_latest_ms: Some(base_ms),
+        min_speed_kn: 10.0,
+        max_speed_kn: 20.0,
+        service_speed_kn: 20.0,
+        fuel_t_per_nm_at_service_speed: 0.20,
+        berth_window_open_ms: base_ms + 8 * 3_600_000,
+        berth_window_close_ms: base_ms + 10 * 3_600_000,
+        tide_window_open_ms: None,
+        tide_window_close_ms: None,
+        port_depth_m: 16.0,
+        tide_m: 0.5,
+        vessel_draft_m: 8.5,
+        block_coeff: 0.75,
+        required_min_ukc_m: 1.0,
+        forecast_hs_m: 1.0,
+        forecast_wind_kn: 15.0,
+        ship_type: "container".to_string(),
+        in_eca: true,
+        fuel_sulphur_pct: 0.08,
+        compliant_fuel_on_board_t: 80.0,
+        days_in_port: 1,
+        required_certificates: Vec::new(),
+    });
+    if opt_res.verdict != PortEntryDecisionVerdict::Allowed
+        || opt_res
+            .optimal_speed_kn
+            .is_none_or(|v| (v - 15.0).abs() > 1e-3)
+        || !opt_res
+            .binding_constraints
+            .contains(&"BERTH_WINDOW_CLOSE".to_string())
+    {
+        return Err("Z3_THEOREM_ARRIVAL_OPTIMIZE_FAILED".to_string());
+    }
+
     // Benchmark 1,000 incremental Z3 evaluations against the < 8,000 us (< 8 ms) target
     let benchmark_iterations = 1_000usize;
     let mut latencies = Vec::with_capacity(benchmark_iterations);
@@ -210,7 +362,7 @@ pub fn run_z3_theorem_suite() -> Result<Z3TheoremSuiteReport, String> {
     let all_passed = p99_gate_latency_micros < target_ceiling_micros;
 
     Ok(Z3TheoremSuiteReport {
-        total_theorems_verified: 9,
+        total_theorems_verified: 11,
         benchmark_iterations,
         max_gate_latency_micros,
         p99_gate_latency_micros,

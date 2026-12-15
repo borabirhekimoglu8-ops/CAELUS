@@ -17,10 +17,10 @@
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::time::{Duration, Instant};
 use uuid::Uuid;
-use z3::ast::Bool;
+use z3::ast::{Bool, Int, Real};
 use z3::{Params, SatResult, Solver};
 
 pub const DEFAULT_Z3_HARD_TIMEOUT_MS: u64 = 250;
@@ -200,6 +200,8 @@ pub struct Z3CheckResult {
     pub mutation_allowed: bool,
     pub unsat_core_ids: Vec<String>,
     pub witnesses: Vec<UnsatRuleWitness>,
+    #[serde(default)]
+    pub witness_model: BTreeMap<String, String>,
     pub elapsed_micros: u64,
     pub smt2_proof_script: String,
     pub proof_sha256: String,
@@ -314,13 +316,38 @@ pub fn compute_audit_record_sha256(
     hex::encode(hasher.finalize())
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SmtVarSort {
+    Real,
+    Int,
+    Bool,
+}
+
+impl SmtVarSort {
+    #[must_use]
+    pub const fn smt_name(self) -> &'static str {
+        match self {
+            Self::Real => "Real",
+            Self::Int => "Int",
+            Self::Bool => "Bool",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct SmtVarDecl {
+    name: String,
+    sort: SmtVarSort,
+    observed_smt: Option<String>,
+}
+
 #[derive(Debug, Clone, Default)]
 struct AssertionFrame {
+    vars: Vec<SmtVarDecl>,
     constraints: Vec<NamedSmtConstraint>,
 }
 
-/// Embedded Pure-Rust Incremental QF_LRA + Boolean Linear Constraint Verifier enforcing
-/// `schemas/z3_invariants.md` (zero external C++ `libz3` FFI dependency).
+/// Real Z3 incremental SMT-LIB2 invariant verifier enforcing `schemas/z3_invariants.md`.
 #[derive(Debug, Clone)]
 pub struct Z3IncrementalSolver {
     frames: Vec<AssertionFrame>,
@@ -368,6 +395,39 @@ impl Z3IncrementalSolver {
         Ok(())
     }
 
+    /// Declares a symbolic Real variable and optionally asserts its observed value.
+    pub fn declare_real(&mut self, name: impl Into<String>, observed: Option<f64>) {
+        if let Some(top) = self.frames.last_mut() {
+            top.vars.push(SmtVarDecl {
+                name: smt_symbol(&name.into()),
+                sort: SmtVarSort::Real,
+                observed_smt: observed.and_then(smt_real),
+            });
+        }
+    }
+
+    /// Declares a symbolic Int variable and optionally asserts its observed value.
+    pub fn declare_int(&mut self, name: impl Into<String>, observed: Option<i128>) {
+        if let Some(top) = self.frames.last_mut() {
+            top.vars.push(SmtVarDecl {
+                name: smt_symbol(&name.into()),
+                sort: SmtVarSort::Int,
+                observed_smt: observed.map(smt_int),
+            });
+        }
+    }
+
+    /// Declares a symbolic Bool variable and optionally asserts its observed value.
+    pub fn declare_bool(&mut self, name: impl Into<String>, observed: Option<bool>) {
+        if let Some(top) = self.frames.last_mut() {
+            top.vars.push(SmtVarDecl {
+                name: smt_symbol(&name.into()),
+                sort: SmtVarSort::Bool,
+                observed_smt: observed.map(|b| if b { "true" } else { "false" }.to_string()),
+            });
+        }
+    }
+
     /// Asserts a custom named constraint onto the current active frame.
     pub fn assert_named(&mut self, constraint: NamedSmtConstraint) {
         if let Some(top) = self.frames.last_mut() {
@@ -375,9 +435,10 @@ impl Z3IncrementalSolver {
         }
     }
 
-    /// Compiles all 6 Core Invariant Families from `schemas/z3_invariants.md` into the current frame.
+    /// Compiles all 6 Core Invariant Families from `schemas/z3_invariants.md` into the current frame
+    /// using declared Real/Int/Bool variables and observed fact assertions.
     pub fn assert_proposal_invariants(&mut self, p: &MaritimeActionProposal) {
-        // 1. INV_BERTH_DRAFT: vessel.draft_m + under_keel_clearance_m <= berth.max_draft_m
+        // 1. INV_BERTH_DRAFT: vessel_draft_m + under_keel_clearance_m <= berth_max_draft_m
         let req_depth = f64::from(p.vessel_draft_m) + f64::from(p.under_keel_clearance_m);
         let max_draft = f64::from(p.berth_max_draft_m);
         let draft_finite = p.vessel_draft_m.is_finite()
@@ -385,15 +446,21 @@ impl Z3IncrementalSolver {
             && p.berth_max_draft_m.is_finite()
             && p.vessel_draft_m >= 0.0
             && p.under_keel_clearance_m >= 0.0;
-        let draft_smt = match (
-            smt_real(f64::from(p.vessel_draft_m)),
-            smt_real(f64::from(p.under_keel_clearance_m)),
-            smt_real(max_draft),
-        ) {
-            (Some(d), Some(u), Some(m)) => format!(
-                "(and (>= {d} 0.0) (>= {u} 0.0) (<= (+ {d} {u}) (+ {m} {FLOAT_COMPARISON_TOLERANCE_SMT})))"
-            ),
-            _ => "false".to_string(),
+        let draft_smt = if p.vessel_draft_m.is_finite()
+            && p.under_keel_clearance_m.is_finite()
+            && p.berth_max_draft_m.is_finite()
+        {
+            self.declare_real("vessel_draft_m", Some(f64::from(p.vessel_draft_m)));
+            self.declare_real(
+                "under_keel_clearance_m",
+                Some(f64::from(p.under_keel_clearance_m)),
+            );
+            self.declare_real("berth_max_draft_m", Some(max_draft));
+            format!(
+                "(and (>= vessel_draft_m 0.0) (>= under_keel_clearance_m 0.0) (<= (+ vessel_draft_m under_keel_clearance_m) (+ berth_max_draft_m {FLOAT_COMPARISON_TOLERANCE_SMT})))"
+            )
+        } else {
+            "false".to_string()
         };
         self.assert_named(NamedSmtConstraint {
             rule_id: RULE_INV_BERTH_DRAFT.to_string(),
@@ -404,10 +471,15 @@ impl Z3IncrementalSolver {
             limit_value: max_draft,
         });
 
-        // 2. INV_PAX_CAP: manifest.pax_count <= vessel.pax_cert_cap
+        // 2. INV_PAX_CAP: manifest_pax_count <= vessel_pax_cert_cap
+        self.declare_int("manifest_pax_count", Some(i128::from(p.manifest_pax_count)));
+        self.declare_int(
+            "vessel_pax_cert_cap",
+            Some(i128::from(p.vessel_pax_cert_cap)),
+        );
         self.assert_named(NamedSmtConstraint {
             rule_id: RULE_INV_PAX_CAP.to_string(),
-            smt2_expr: format!("(<= {} {})", p.manifest_pax_count, p.vessel_pax_cert_cap),
+            smt2_expr: "(<= manifest_pax_count vessel_pax_cert_cap)".to_string(),
             satisfied: p.manifest_pax_count <= p.vessel_pax_cert_cap,
             parameter_name: "manifest.pax_count".to_string(),
             observed_value: f64::from(p.manifest_pax_count),
@@ -424,23 +496,32 @@ impl Z3IncrementalSolver {
             .iter()
             .filter(|f| f.governing_authority_count != 1 || !f.acyclic_verified)
             .count();
+        self.declare_int("facility_bad_dag_count", Some(bad_count as i128));
         self.assert_named(NamedSmtConstraint {
             rule_id: RULE_INV_PORT_DAG.to_string(),
-            smt2_expr: format!("(= {bad_count} 0)"),
+            smt2_expr: "(= facility_bad_dag_count 0)".to_string(),
             satisfied: dag_ok,
             parameter_name: "facility.governing_authority_count".to_string(),
             observed_value: bad_count as f64,
             limit_value: 0.0,
         });
 
-        // 4. INV_SANCTION_BLOCK: vessel.sanction_risk_tier < CRITICAL_THRESHOLD OR explicit_authority_override == true
+        // 4. INV_SANCTION_BLOCK: vessel_sanction_risk_tier < CRITICAL_THRESHOLD OR explicit_authority_override
         let sanction_ok =
             p.sanction_risk_tier < CRITICAL_SANCTION_THRESHOLD || p.explicit_authority_override;
+        self.declare_int(
+            "vessel_sanction_risk_tier",
+            Some(i128::from(p.sanction_risk_tier)),
+        );
+        self.declare_bool(
+            "explicit_authority_override",
+            Some(p.explicit_authority_override),
+        );
         self.assert_named(NamedSmtConstraint {
             rule_id: RULE_INV_SANCTION_BLOCK.to_string(),
             smt2_expr: format!(
-                "(or (< {} {}) {})",
-                p.sanction_risk_tier, CRITICAL_SANCTION_THRESHOLD, p.explicit_authority_override
+                "(or (< vessel_sanction_risk_tier {}) explicit_authority_override)",
+                CRITICAL_SANCTION_THRESHOLD
             ),
             satisfied: sanction_ok,
             parameter_name: "vessel.sanction_risk_tier".to_string(),
@@ -448,18 +529,26 @@ impl Z3IncrementalSolver {
             limit_value: f64::from(CRITICAL_SANCTION_THRESHOLD - 1),
         });
 
-        // 5. INV_WEATHER_LIMIT: weather(vessel.h3, t).wave_height_m <= vessel_class.max_sig_wave_m
+        // 5. INV_WEATHER_LIMIT: forecast_wave_height_m <= vessel_class_max_sig_wave_m
         let wave_finite = p.forecast_wave_height_m.is_finite()
             && p.vessel_class_max_sig_wave_m.is_finite()
             && p.forecast_wave_height_m >= 0.0;
-        let wave_smt = match (
-            smt_real(f64::from(p.forecast_wave_height_m)),
-            smt_real(f64::from(p.vessel_class_max_sig_wave_m)),
-        ) {
-            (Some(w), Some(m)) => {
-                format!("(and (>= {w} 0.0) (<= {w} (+ {m} {FLOAT_COMPARISON_TOLERANCE_SMT})))")
-            }
-            _ => "false".to_string(),
+        let wave_smt = if p.forecast_wave_height_m.is_finite()
+            && p.vessel_class_max_sig_wave_m.is_finite()
+        {
+            self.declare_real(
+                "forecast_wave_height_m",
+                Some(f64::from(p.forecast_wave_height_m)),
+            );
+            self.declare_real(
+                "vessel_class_max_sig_wave_m",
+                Some(f64::from(p.vessel_class_max_sig_wave_m)),
+            );
+            format!(
+                "(and (>= forecast_wave_height_m 0.0) (<= forecast_wave_height_m (+ vessel_class_max_sig_wave_m {FLOAT_COMPARISON_TOLERANCE_SMT})))"
+            )
+        } else {
+            "false".to_string()
         };
         self.assert_named(NamedSmtConstraint {
             rule_id: RULE_INV_WEATHER_LIMIT.to_string(),
@@ -472,14 +561,12 @@ impl Z3IncrementalSolver {
             limit_value: f64::from(p.vessel_class_max_sig_wave_m),
         });
 
-        // 6. INV_CERT_VALIDITY: cert.expiry_ms > voyage.eta_ms
+        // 6. INV_CERT_VALIDITY: cert_expiry_ms > voyage_eta_ms
+        self.declare_int("cert_expiry_ms", Some(i128::from(p.cert_expiry_ms)));
+        self.declare_int("voyage_eta_ms", Some(i128::from(p.voyage_eta_ms)));
         self.assert_named(NamedSmtConstraint {
             rule_id: RULE_INV_CERT_VALIDITY.to_string(),
-            smt2_expr: format!(
-                "(> {} {})",
-                smt_int(i128::from(p.cert_expiry_ms)),
-                smt_int(i128::from(p.voyage_eta_ms))
-            ),
+            smt2_expr: "(> cert_expiry_ms voyage_eta_ms)".to_string(),
             satisfied: p.cert_expiry_ms > p.voyage_eta_ms,
             parameter_name: "voyage.eta_ms".to_string(),
             observed_value: p.voyage_eta_ms as f64,
@@ -512,6 +599,16 @@ impl Z3IncrementalSolver {
             );
         }
 
+        let mut declared_vars: Vec<&SmtVarDecl> = Vec::new();
+        let mut seen_var_names: BTreeSet<&str> = BTreeSet::new();
+        for f in &self.frames {
+            for v in &f.vars {
+                if seen_var_names.insert(v.name.as_str()) {
+                    declared_vars.push(v);
+                }
+            }
+        }
+
         let constraints: Vec<&NamedSmtConstraint> = self
             .frames
             .iter()
@@ -527,30 +624,67 @@ impl Z3IncrementalSolver {
             return fail_closed_result(smt2, "Z3_PARAMS_REJECTED", elapsed_us(start));
         }
 
+        let mut decl_batch = String::with_capacity(declared_vars.len() * 64);
+        for v in &declared_vars {
+            decl_batch.push_str(&format!(
+                "(declare-const {} {})\n",
+                v.name,
+                v.sort.smt_name()
+            ));
+            if let Some(obs) = &v.observed_smt {
+                decl_batch.push_str(&format!("(assert (= {} {obs}))\n", v.name));
+            }
+        }
+        if !decl_batch.is_empty() {
+            if solver.load_smtlib2(decl_batch.as_str()).is_err() {
+                smt2.push_str("; var_decl_batch_failed=true\n");
+                return fail_closed_result(smt2, "Z3_VAR_DECL_REJECTED", elapsed_us(start));
+            }
+            smt2.push_str(&decl_batch);
+        }
+
         let mut trackers: Vec<Bool> = Vec::with_capacity(constraints.len());
         let mut tracker_index: HashMap<String, usize> = HashMap::with_capacity(constraints.len());
+        let mut rule_batch = String::with_capacity(constraints.len() * 96);
+        let mut trk_names: Vec<String> = Vec::with_capacity(constraints.len());
         for (idx, c) in constraints.iter().enumerate() {
             let trk = format!("trk_{idx}_{}", smt_symbol(&c.rule_id));
-            let script = format!(
+            rule_batch.push_str(&format!(
                 "(declare-const {trk} Bool)\n(assert (=> {trk} {}))\n",
                 c.smt2_expr
-            );
-            if solver.load_smtlib2(script.as_str()).is_ok() {
-                smt2.push_str(&script);
-            } else {
-                // Unparseable term: the rule cannot be shown to hold, so it is asserted as false.
-                let fallback = format!(
-                    "(declare-const {trk} Bool)\n; parse_error rule={} expr={}\n(assert (=> {trk} false))\n",
-                    c.rule_id,
-                    c.smt2_expr.replace('\n', " ")
-                );
-                if solver.load_smtlib2(fallback.as_str()).is_err() {
-                    return fail_closed_result(smt2, "Z3_SCRIPT_REJECTED", elapsed_us(start));
-                }
-                smt2.push_str(&fallback);
+            ));
+            trk_names.push(trk);
+        }
+        if !rule_batch.is_empty() && solver.load_smtlib2(rule_batch.as_str()).is_ok() {
+            smt2.push_str(&rule_batch);
+            for (idx, trk) in trk_names.into_iter().enumerate() {
+                tracker_index.insert(trk.clone(), idx);
+                trackers.push(Bool::new_const(trk));
             }
-            tracker_index.insert(trk.clone(), idx);
-            trackers.push(Bool::new_const(trk));
+        } else {
+            for (idx, c) in constraints.iter().enumerate() {
+                let trk = format!("trk_{idx}_{}", smt_symbol(&c.rule_id));
+                let script = format!(
+                    "(declare-const {trk} Bool)\n(assert (=> {trk} {}))\n",
+                    c.smt2_expr
+                );
+                if solver.load_smtlib2(script.as_str()).is_ok() {
+                    smt2.push_str(&script);
+                } else {
+                    // Unparseable term: the rule cannot be shown to hold, so it is asserted as false.
+                    let fallback = format!(
+                        "(declare-const {trk} Bool)\n; parse_error rule={} expr={}\n(assert (=> {trk} false))\n",
+                        c.rule_id,
+                        c.smt2_expr.replace('\n', " ")
+                    );
+                    if solver.load_smtlib2(fallback.as_str()).is_err() {
+                        return fail_closed_result(smt2, "Z3_SCRIPT_REJECTED", elapsed_us(start));
+                    }
+                    smt2.push_str(&fallback);
+                }
+                tracker_index.insert(trk.clone(), idx);
+                trackers.push(Bool::new_const(trk));
+            }
         }
 
         smt2.push_str("(check-sat-assuming (");
@@ -655,6 +789,28 @@ impl Z3IncrementalSolver {
             Z3FormalVerdict::Unsat
         };
 
+        let mut witness_model: BTreeMap<String, String> = BTreeMap::new();
+        if verdict == Z3FormalVerdict::Sat {
+            if let Some(model) = solver.get_model() {
+                for v in &declared_vars {
+                    let rendered = match v.sort {
+                        SmtVarSort::Real => model
+                            .eval(&Real::new_const(v.name.as_str()), true)
+                            .map(|val| val.to_string()),
+                        SmtVarSort::Int => model
+                            .eval(&Int::new_const(v.name.as_str()), true)
+                            .map(|val| val.to_string()),
+                        SmtVarSort::Bool => model
+                            .eval(&Bool::new_const(v.name.as_str()), true)
+                            .map(|val| val.to_string()),
+                    };
+                    if let Some(text) = rendered {
+                        witness_model.insert(v.name.clone(), text);
+                    }
+                }
+            }
+        }
+
         // The solver version is reported separately (`z3_solver_version()`) so the script and its
         // hash stay identical across Z3 releases for the same inputs.
         smt2.push_str(&format!("; verdict={}\n", verdict.as_str()));
@@ -665,6 +821,7 @@ impl Z3IncrementalSolver {
             mutation_allowed: verdict.allows_mutation(),
             unsat_core_ids,
             witnesses,
+            witness_model,
             elapsed_micros: elapsed_us(start),
             smt2_proof_script: smt2,
             proof_sha256,
@@ -696,6 +853,7 @@ fn fail_closed_result(mut smt2: String, reason_id: &str, elapsed_micros: u64) ->
         mutation_allowed: false,
         unsat_core_ids: vec![reason_id.to_string()],
         witnesses: Vec::new(),
+        witness_model: BTreeMap::new(),
         elapsed_micros,
         smt2_proof_script: smt2,
         proof_sha256: digest,
