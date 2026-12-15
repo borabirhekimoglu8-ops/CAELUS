@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { webglBudgetGuard } from '../../webgl/webglBudgetGuard';
-import { clampDpr } from '../../three/neonGlbManager';
+import { clampDpr } from '../../webgl/dprCap';
 import { createFrameGovernor, subscribeQuality } from '../../webgl/renderQuality';
 import type { StraitWatchPayload, StraitWatchSummary, StraitWatchVessel } from '../../services/marketIntel';
 import { ROLE_COLORS, type StraitsCopy } from './straitsCopy';

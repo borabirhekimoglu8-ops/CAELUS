@@ -1,11 +1,6 @@
 import type { GlbVaultEntry } from '../contracts';
 import { CAELUS_DAEMON_ORIGIN, resolveDaemonAuthHeaders } from '../core/daemonBridgeClient';
 import { carbonDaemonStore } from '../modules/carbonDaemonStore';
-import {
-  loadImoVesselGlbFromVault,
-  normalizeShipGlbWaterlineAndLoa,
-  saveImoVesselGlbToVault,
-} from './glbVault';
 
 export const MAX_GLB_BUDGET_BYTES = 3 * 1024 * 1024; // 3 MB üst sınır
 
@@ -119,6 +114,7 @@ export async function processAndStoreShipGlbPipeline(params: {
   vaultEntry: GlbVaultEntry;
 }> {
   // 1. Su hattı y = 0 ve gerçek LOA ölçekleme
+  const { normalizeShipGlbWaterlineAndLoa, saveImoVesselGlbToVault } = await import('./glbVault');
   const normalized = await normalizeShipGlbWaterlineAndLoa(
     params.rawGlbBytes,
     params.loaMeters,
@@ -283,6 +279,7 @@ export async function checkVaultOrRunPhotoPipeline(params: {
   engineUsed: string | null;
 }> {
   if (!params.skipVaultLookup) {
+    const { loadImoVesselGlbFromVault } = await import('./glbVault');
     const existing = await loadImoVesselGlbFromVault(params.imo);
     if (existing) {
       return { status: 'from_vault', glbBytes: existing, engineUsed: 'local_vault' };

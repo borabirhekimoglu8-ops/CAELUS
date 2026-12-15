@@ -14,11 +14,22 @@
  *   - Item 14: Live VRAM/FPS Telemetry Store (< 371 MiB WDDM budget check)
  *   - Item 26 & 28: Meshopt+KTX2 Pipeline & True Draft/Waterline Seating (y_offset = -draft_m)
  */
-import { effectiveDprCap } from '../webgl/renderQuality';
 import * as THREE from 'three';
-import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
-import { MeshoptDecoder } from 'meshoptimizer';
+import type { GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import type { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
+import { clampDpr, MAX_DPR_CAP } from '../webgl/dprCap';
+import { yieldToMainFrame } from '../webgl/frameSlice';
+import {
+  computeHorizonDistanceNm,
+  iconNameForVesselClass,
+  loadMaritimeIconAtlasManifest,
+  LOD_TIER0_MAX_NM,
+  LOD_TIER1_MAX_NM,
+  selectVesselLodTier,
+  type VectorAtlasIconRect,
+  type VectorIconAtlasManifest,
+  type VesselLodTier,
+} from './vesselLodUtils';
 import {
   vesselClassIdFromHullCategory,
   vesselClassKeyFromId,
@@ -26,14 +37,23 @@ import {
 } from '../contracts/ipcArrowContract';
 import { publishVramTelemetry } from '../webgl/vramTelemetryBus';
 
+export {
+  clampDpr,
+  computeHorizonDistanceNm,
+  iconNameForVesselClass,
+  loadMaritimeIconAtlasManifest,
+  LOD_TIER0_MAX_NM,
+  LOD_TIER1_MAX_NM,
+  MAX_DPR_CAP,
+  selectVesselLodTier,
+  type VectorAtlasIconRect,
+  type VectorIconAtlasManifest,
+  type VesselLodTier,
+};
+
 export const WDDM_VRAM_BUDGET_MIB = 371;
 export const WDDM_VRAM_TARGET_MIB = 150;
-export const MAX_DPR_CAP = 2.0;
-export const LOD_TIER0_MAX_NM = 2.5;
-export const LOD_TIER1_MAX_NM = 12.0;
 export const MAX_TEXTURE_RESOLUTION_PX = 1024;
-
-export type VesselLodTier = 0 | 1 | 2;
 
 export interface NeonGlbAssetMetadata {
   readonly classKey: VesselClassKey;
@@ -77,31 +97,7 @@ export interface NeonVramTelemetrySnapshot {
 }
 
 // ---------------------------------------------------------------------------
-// Item 12: Strict DPR Cap (max 2.0x)
-// ---------------------------------------------------------------------------
-export function clampDpr(rawDpr?: number): number {
-  const explicit = typeof rawDpr === 'number' && Number.isFinite(rawDpr) && rawDpr > 0;
-  const val = typeof rawDpr === 'number' && Number.isFinite(rawDpr) && rawDpr > 0
-    ? rawDpr
-    : typeof window !== 'undefined' && Number.isFinite(window.devicePixelRatio)
-      ? window.devicePixelRatio
-      : 1;
-  // An explicit ratio keeps the fixed 2x ceiling; the device default also honours the GPU class and the live frame governor.
-  return Math.min(explicit ? MAX_DPR_CAP : Math.min(MAX_DPR_CAP, effectiveDprCap()), Math.max(1, val));
-}
-
-// ---------------------------------------------------------------------------
-// Item 4: 3-Tier Distance LOD Resolver
-// ---------------------------------------------------------------------------
-export function selectVesselLodTier(distanceNm: number): VesselLodTier {
-  if (!Number.isFinite(distanceNm) || distanceNm < 0) return 2;
-  if (distanceNm < LOD_TIER0_MAX_NM) return 0;
-  if (distanceNm <= LOD_TIER1_MAX_NM) return 1;
-  return 2;
-}
-
-// ---------------------------------------------------------------------------
-// Item 2: Geometry & Texture Budget Checker
+// Item 2: Geometry & Texture Budget Checker (clampDpr & LOD helpers re-exported above)
 // ---------------------------------------------------------------------------
 export function maxTriangleBudgetForClass(classKey: VesselClassKey): number {
   return classKey === 'ropax' || classKey === 'hsc_catamaran' ? 25_000 : 15_000;
@@ -342,16 +338,6 @@ export function seatVesselAtWaterline(
 const _cullFrustum = new THREE.Frustum();
 const _cullProjMatrix = new THREE.Matrix4();
 const _cullSphere = new THREE.Sphere();
-
-/**
- * Physical Earth-curvature horizon distance in nautical miles:
- * d_horizon_nm = 1.928 * (sqrt(camAltMeters) + sqrt(targetHeightMeters))
- */
-export function computeHorizonDistanceNm(camAltitudeMeters: number, targetHeightMeters = 20): number {
-  const hCam = Math.max(1, camAltitudeMeters);
-  const hObj = Math.max(0, targetHeightMeters);
-  return 1.928 * (Math.sqrt(hCam) + Math.sqrt(hObj));
-}
 
 export function isVesselVisibleInFrustumAndHorizon(
   camera: THREE.Camera,
@@ -635,12 +621,14 @@ class NeonGlbAssetManager {
   };
 
   /**
-   * Ensures a single KTX2Loader instance bound to local `/libs/basis/` transcoder (zero external CDN).
+   * Lazily initializes a single KTX2Loader instance bound to local `/libs/basis/` transcoder
+   * only when a GLB actually needs decoding (zero upfront KTX2/BasisU overhead).
    */
-  ensureKtx2Loader(renderer?: THREE.WebGLRenderer | null): KTX2Loader | null {
+  async ensureKtx2LoaderAsync(renderer?: THREE.WebGLRenderer | null): Promise<KTX2Loader | null> {
     if (typeof window === 'undefined') return null;
     if (!this.ktx2Loader) {
-      this.ktx2Loader = new KTX2Loader();
+      const { KTX2Loader: Ktx2Ctor } = await import('three/examples/jsm/loaders/KTX2Loader.js');
+      this.ktx2Loader = new Ktx2Ctor();
       this.ktx2Loader.setTranscoderPath('/libs/basis/');
       this.ktx2Loader.setWorkerLimit(2);
     }
@@ -709,7 +697,6 @@ class NeonGlbAssetManager {
 
     const url = `/assets/models/${classKey}.glb`;
     try {
-      await Promise.resolve(MeshoptDecoder.ready);
       const res = await fetch(url, { cache: 'force-cache' });
       const contentType = (res.headers?.get?.('content-type') || '').toLowerCase();
       if (!res.ok || contentType.includes('text/html')) {
@@ -765,17 +752,31 @@ class NeonGlbAssetManager {
     arrayBuffer: ArrayBuffer,
     renderer?: THREE.WebGLRenderer | null
   ): Promise<NeonGlbCacheEntry> {
+    const [{ GLTFLoader }, { MeshoptDecoder }] = await Promise.all([
+      import('three/examples/jsm/loaders/GLTFLoader.js'),
+      import('meshoptimizer'),
+    ]);
     await Promise.resolve(MeshoptDecoder.ready);
+    await yieldToMainFrame();
+
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder as unknown as typeof MeshoptDecoder);
-    const ktx2 = this.ensureKtx2Loader(renderer);
-    if (ktx2 && renderer) {
-      loader.setKTX2Loader(ktx2);
+    // Only spin up KTX2Loader when the GLB JSON actually declares KHR_texture_basisu
+    const needsKtx2 =
+      arrayBuffer.byteLength > 20 &&
+      new TextDecoder('latin1')
+        .decode(new Uint8Array(arrayBuffer, 20, Math.min(8192, arrayBuffer.byteLength - 20)))
+        .includes('KHR_texture_basisu');
+    if (needsKtx2 && renderer) {
+      const ktx2 = await this.ensureKtx2LoaderAsync(renderer);
+      if (ktx2) loader.setKTX2Loader(ktx2);
     }
 
     const gltf = await new Promise<GLTF>((resolve, reject) => {
       loader.parse(arrayBuffer.slice(0), '', resolve, reject);
     });
+
+    await yieldToMainFrame();
 
     const root = new THREE.Group();
     root.name = `NEON_GLB_${classKey.toUpperCase()}`;
@@ -811,6 +812,8 @@ class NeonGlbAssetManager {
         m.receiveShadow = true;
       }
     });
+
+    await yieldToMainFrame();
 
     if (lod0Obj) lod0Tris = estimateObject3DGpuBytes(lod0Obj).triangles;
     if (lod1Mesh) lod1Tris = estimateObject3DGpuBytes(lod1Mesh).triangles;
@@ -958,54 +961,3 @@ class NeonGlbAssetManager {
 }
 
 export const neonGlbManager = new NeonGlbAssetManager();
-
-// ---------------------------------------------------------------------------
-// Item 11: Single Vector Icon Texture Atlas Loader & Lookup
-// ---------------------------------------------------------------------------
-export interface VectorAtlasIconRect {
-  readonly x: number;
-  readonly y: number;
-  readonly width: number;
-  readonly height: number;
-  readonly u0: number;
-  readonly v0: number;
-  readonly u1: number;
-  readonly v1: number;
-}
-
-export interface VectorIconAtlasManifest {
-  readonly image: string;
-  readonly width: number;
-  readonly height: number;
-  readonly cellSize: number;
-  readonly icons: Record<string, VectorAtlasIconRect>;
-}
-
-let cachedAtlasManifestPromise: Promise<VectorIconAtlasManifest | null> | null = null;
-
-export function loadMaritimeIconAtlasManifest(): Promise<VectorIconAtlasManifest | null> {
-  if (!cachedAtlasManifestPromise) {
-    cachedAtlasManifestPromise = fetch('/assets/atlas/maritime_icons_atlas.json', { cache: 'force-cache' })
-      .then((r) => (r.ok ? (r.json() as Promise<VectorIconAtlasManifest>) : null))
-      .catch(() => null);
-  }
-  return cachedAtlasManifestPromise;
-}
-
-export function iconNameForVesselClass(classKey: VesselClassKey): string {
-  switch (classKey) {
-    case 'hsc_catamaran':
-      return 'vessel_hsc';
-    case 'cargo_general':
-      return 'vessel_cargo';
-    case 'tanker':
-      return 'vessel_tanker';
-    case 'container':
-      return 'vessel_container';
-    case 'offshore_tug':
-      return 'vessel_tug';
-    case 'ropax':
-    default:
-      return 'vessel_ropax';
-  }
-}
