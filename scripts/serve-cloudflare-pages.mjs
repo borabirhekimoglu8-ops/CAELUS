@@ -289,6 +289,7 @@ const EDGE_ROUTES = new Map([
   ['/api/v1/ports/activity', 'functions/api/v1/ports/activity.ts'],
   ['/api/v1/navwarnings', 'functions/api/v1/navwarnings.ts'],
   ['/api/v1/entities', 'functions/api/v1/entities/index.ts'],
+  ['/api/v1/flags', 'functions/api/v1/flags.ts'],
   ['/api/v1/network/coverage', 'functions/api/v1/network/coverage.ts'],
   ['/api/v1/network/my-stations', 'functions/api/v1/network/my-stations.ts'],
 ]);

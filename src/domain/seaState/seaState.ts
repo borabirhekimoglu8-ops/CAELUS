@@ -1,15 +1,34 @@
 /**
  * Real sea state for a position, and the ship motion it causes.
  *
- * Data: Open-Meteo Marine (wave, swell, wind-wave, current, sea temperature) and Open-Meteo Forecast
- * (wind, gusts, visibility, weather code). Both are free and need no key. Every value is nullable:
- * a value the model does not give stays null and is shown as unknown, nothing is filled in.
+ * Data: CAELUS self-hosted Open-Meteo (synced from keyless AWS Open Data `s3://openmeteo`,
+ * CC BY 4.0 — NOAA GFS/WaveWatch III + ECMWF IFS/WAM), hourly fallback tiles, and last cached
+ * observations. Every value is nullable: a value the model does not give stays null and is shown
+ * as unknown, nothing is filled in.
  *
  * Motion: linear (Airy) wave theory. Deep-water wave length from the period, wave slope from height
  * and length, then the part of that slope a hull of the given length and beam follows when meeting
  * the waves at the given angle, at the encounter period for its speed. This is a rule estimate for
  * the animation, not a seakeeping calculation: it has no GM, roll damping or resonance.
  */
+
+export const DEFAULT_SELFHOST_WEATHER_ORIGIN = 'https://wx.caelusmaritime.dev';
+export const WEATHER_ATTRIBUTION =
+  'Weather data by Open-Meteo.com (CC BY 4.0), ECMWF (CC BY 4.0) & NOAA NCEP (Public Domain)';
+
+export type WeatherSourcePath = 'self-host' | 'fallback' | 'cache';
+export type WeatherTrustDot = 'green' | 'amber' | 'grey';
+
+export interface WeatherEvidenceMeta {
+  model_name: string;
+  model_run_utc: string;
+  valid_utc: string;
+  fetched_utc: string;
+  source_path: WeatherSourcePath;
+  trust_dot: WeatherTrustDot;
+  attribution: string;
+  source_url: string;
+}
 
 export interface SeaStateSample {
   timeUtc: string;
@@ -236,10 +255,16 @@ export const OPEN_METEO_MARINE_HOURLY =
   'wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction,swell_wave_period,wind_wave_height,sea_surface_temperature,ocean_current_velocity,ocean_current_direction';
 export const OPEN_METEO_WEATHER_HOURLY = 'wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility,weather_code,temperature_2m';
 
-export function openMeteoUrls(lat: number, lon: number, forecastDays = 8): { marine: string; weather: string } {
+export function openMeteoUrls(
+  lat: number,
+  lon: number,
+  forecastDays = 8,
+  baseOrigin: string = DEFAULT_SELFHOST_WEATHER_ORIGIN
+): { marine: string; weather: string } {
+  const origin = baseOrigin.replace(/\/+$/, '');
   const ll = `latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}`;
   return {
-    marine: `https://marine-api.open-meteo.com/v1/marine?${ll}&current=${OPEN_METEO_MARINE_HOURLY}&hourly=${OPEN_METEO_MARINE_HOURLY}&forecast_days=${forecastDays}&timezone=GMT&cell_selection=sea`,
-    weather: `https://api.open-meteo.com/v1/forecast?${ll}&current=${OPEN_METEO_WEATHER_HOURLY}&hourly=${OPEN_METEO_WEATHER_HOURLY}&forecast_days=${forecastDays}&timezone=GMT&wind_speed_unit=kn`,
+    marine: `${origin}/v1/marine?${ll}&current=${OPEN_METEO_MARINE_HOURLY}&hourly=${OPEN_METEO_MARINE_HOURLY}&forecast_days=${forecastDays}&timezone=GMT&cell_selection=sea`,
+    weather: `${origin}/v1/forecast?${ll}&current=${OPEN_METEO_WEATHER_HOURLY}&hourly=${OPEN_METEO_WEATHER_HOURLY}&forecast_days=${forecastDays}&timezone=GMT&wind_speed_unit=kn`,
   };
 }

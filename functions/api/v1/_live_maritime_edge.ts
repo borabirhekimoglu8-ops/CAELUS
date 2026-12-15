@@ -11,6 +11,8 @@
  */
 
 import type { PagesEnv } from '../_shared';
+import type { WeatherEvidenceMeta } from '../../../src/domain/seaState/seaState';
+import { fetchRoutedWeatherAndMarine } from './_weather_router';
 import {
   DIGITRAFFIC_COVERAGE_BBOX,
   KYSTVERKET_COVERAGE_BBOX,
@@ -173,44 +175,6 @@ export async function fetchJsonWithTimeout<T>(
   }
 }
 
-interface OpenMeteoForecastJson {
-  current?: {
-    temperature_2m?: number;
-    wind_speed_10m?: number;
-    wind_direction_10m?: number;
-    visibility?: number;
-    weather_code?: number;
-  };
-}
-
-interface MetNorwayForecastJson {
-  properties?: {
-    timeseries?: Array<{
-      data?: {
-        instant?: {
-          details?: {
-            air_temperature?: number;
-            wind_speed?: number;
-            wind_from_direction?: number;
-            relative_humidity?: number;
-            cloud_area_fraction?: number;
-          };
-        };
-      };
-    }>;
-  };
-}
-
-interface OpenMeteoMarineJson {
-  current?: {
-    wave_height?: number;
-    wave_direction?: number;
-    wave_period?: number;
-    sea_surface_temperature?: number;
-    ocean_current_velocity?: number;
-  };
-}
-
 export interface LiveWeatherPayload {
   ok: boolean;
   unlocode: string | null;
@@ -232,81 +196,55 @@ export interface LiveWeatherPayload {
   source_url: string;
   fetched_at: string;
   sha256: string;
+  attribution?: string;
+  evidence?: WeatherEvidenceMeta;
 }
 
 export async function fetchLivePortWeather(
   lat: number,
   lon: number,
-  unlocode: string | null
+  unlocode: string | null,
+  env?: PagesEnv
 ): Promise<LiveWeatherPayload | null> {
-  const omWeatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=temperature_2m,wind_speed_10m,wind_direction_10m,visibility,weather_code&wind_speed_unit=kn`;
-  const omMarineUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=wave_height,wave_direction,wave_period,sea_surface_temperature,ocean_current_velocity&cell_selection=sea`;
+  const routed = await fetchRoutedWeatherAndMarine(lat, lon, {
+    env,
+    assetsFetch: env?.ASSETS?.fetch,
+    forecastDays: 2,
+  });
+  if (!routed) return null;
 
-  const [omWeather, omMarine] = await Promise.all([
-    fetchJsonWithTimeout<OpenMeteoForecastJson>(omWeatherUrl, 4500),
-    fetchJsonWithTimeout<OpenMeteoMarineJson>(omMarineUrl, 4500),
-  ]);
+  const wCur = routed.weather?.current;
+  const mCur = routed.marine?.current;
 
-  let windKn: number | null = null;
-  let windDir = 0;
-  let airTempC: number | null = null;
-  let visibilityNm = 10.0;
-  let weatherCode = 1;
-  let atmosSourceUrl = omWeatherUrl;
+  const numOrNull = (v: unknown, digits = 1): number | null =>
+    typeof v === 'number' && Number.isFinite(v) ? Number(v.toFixed(digits)) : null;
 
-  if (
-    omWeather?.current &&
-    typeof omWeather.current.wind_speed_10m === 'number' &&
-    typeof omWeather.current.temperature_2m === 'number'
-  ) {
-    windKn = Number(omWeather.current.wind_speed_10m.toFixed(1));
-    windDir = Math.round(omWeather.current.wind_direction_10m ?? 0);
-    airTempC = Number(omWeather.current.temperature_2m.toFixed(1));
-    const visMeters = omWeather.current.visibility ?? 18520;
-    visibilityNm = Math.min(35, Math.max(0.2, Number((visMeters / 1852).toFixed(1))));
-    weatherCode = omWeather.current.weather_code ?? 0;
-  } else {
-    const metUrl = `https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`;
-    const met = await fetchJsonWithTimeout<MetNorwayForecastJson>(metUrl, 4500);
-    const det = met?.properties?.timeseries?.[0]?.data?.instant?.details;
-    if (det && typeof det.wind_speed === 'number' && typeof det.air_temperature === 'number') {
-      windKn = Number((det.wind_speed * 1.943844).toFixed(1));
-      windDir = Math.round(det.wind_from_direction ?? 0);
-      airTempC = Number(det.air_temperature.toFixed(1));
-      const rh = det.relative_humidity ?? 72;
-      const cloud = det.cloud_area_fraction ?? 30;
-      const estVis = rh >= 98 ? 2.2 : rh >= 93 ? 5.4 : rh >= 85 ? 8.5 : Math.max(9, 14 - (cloud / 100) * 3);
-      visibilityNm = Number(estVis.toFixed(1));
-      weatherCode = cloud > 75 ? 3 : 1;
-      atmosSourceUrl = metUrl;
-    }
-  }
+  const windKn = numOrNull(wCur?.wind_speed_10m, 1);
+  const windDir = numOrNull(wCur?.wind_direction_10m, 0);
+  const airTempC = numOrNull(wCur?.temperature_2m, 1);
+  const visMeters = typeof wCur?.visibility === 'number' && Number.isFinite(wCur.visibility) ? wCur.visibility : null;
+  const visibilityNm = visMeters !== null ? Math.min(35, Math.max(0.2, Number((visMeters / 1852).toFixed(1)))) : null;
+  const weatherCode = numOrNull(wCur?.weather_code, 0);
 
-  if (windKn === null || airTempC === null) {
+  const waveHs = numOrNull(mCur?.wave_height, 2);
+  const waveDir = numOrNull(mCur?.wave_direction, 0);
+  const wavePer = numOrNull(mCur?.wave_period, 1);
+  const seaTempC = numOrNull(mCur?.sea_surface_temperature, 1);
+  const curKmh = typeof mCur?.ocean_current_velocity === 'number' && Number.isFinite(mCur.ocean_current_velocity)
+    ? mCur.ocean_current_velocity
+    : null;
+  const currentKn = curKmh !== null ? Number((curKmh / 1.852).toFixed(2)) : null;
+
+  if (windKn === null && waveHs === null && airTempC === null) {
     return null;
   }
 
-  const mCur = omMarine?.current;
-  const waveHs =
-    typeof mCur?.wave_height === 'number'
-      ? Number(mCur.wave_height.toFixed(2))
-      : Number((windKn * 0.065).toFixed(2));
-  const waveDir = typeof mCur?.wave_direction === 'number' ? Math.round(mCur.wave_direction) : windDir;
-  const wavePer = typeof mCur?.wave_period === 'number' ? Number(mCur.wave_period.toFixed(1)) : 4.5;
-  const seaTempC =
-    typeof mCur?.sea_surface_temperature === 'number'
-      ? Number(mCur.sea_surface_temperature.toFixed(1))
-      : Number((airTempC * 0.85 + 2.2).toFixed(1));
-  const currentKn =
-    typeof mCur?.ocean_current_velocity === 'number'
-      ? Number((mCur.ocean_current_velocity / 1.852).toFixed(2))
-      : 0.45;
-
-  const nowIso = new Date().toISOString();
-  const sourceUrl = mCur ? `${atmosSourceUrl} | ${omMarineUrl}` : atmosSourceUrl;
+  const fetchedAt = routed.evidence.fetched_utc;
+  const sourceUrl = routed.sources.join(' | ') || routed.evidence.source_url;
   const sha = await sha256Hex(
-    `WEATHER|${lat.toFixed(4)}|${lon.toFixed(4)}|${windKn}|${windDir}|${waveHs}|${seaTempC}|${airTempC}|${nowIso}`
+    `WEATHER|${lat.toFixed(4)}|${lon.toFixed(4)}|${windKn}|${windDir}|${waveHs}|${seaTempC}|${airTempC}|${fetchedAt}`
   );
+  const isCached = routed.evidence.source_path === 'cache';
 
   return {
     ok: true,
@@ -315,7 +253,7 @@ export async function fetchLivePortWeather(
     lon,
     windSpeedKnots: windKn,
     windDirectionDeg: windDir,
-    beaufortScale: knotsToBeaufort(windKn),
+    beaufortScale: windKn !== null ? knotsToBeaufort(windKn) : null,
     waveHeightMeters: waveHs,
     waveDirectionDeg: waveDir,
     wavePeriodSec: wavePer,
@@ -324,11 +262,13 @@ export async function fetchLivePortWeather(
     visibilityNm,
     oceanCurrentKnots: currentKn,
     weatherCode,
-    source_mode: 'CANLI',
-    freshness: 'live',
+    source_mode: isCached ? `ÇEVRİMDIŞI ÖNBELLEK (Son Canlı: ${fetchedAt})` : 'CANLI',
+    freshness: isCached ? 'cached_offline' : 'live',
     source_url: sourceUrl,
-    fetched_at: nowIso,
+    fetched_at: fetchedAt,
     sha256: sha,
+    attribution: routed.evidence.attribution,
+    evidence: routed.evidence,
   };
 }
 
@@ -620,45 +560,52 @@ export const EIGHT_GLOBAL_STRAITS = [
 ] as const;
 
 export async function fetchEightStraitsLivePayload(env?: PagesEnv) {
-  const lats = EIGHT_GLOBAL_STRAITS.map((s) => s.lat.toFixed(4)).join(',');
-  const lons = EIGHT_GLOBAL_STRAITS.map((s) => s.lon.toFixed(4)).join(',');
-  const batchMarineUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${lats}&longitude=${lons}&current=wave_height,wave_period,ocean_current_velocity,sea_surface_temperature&cell_selection=sea`;
-  const batchWeatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=kn`;
-
-  const [marineArr, weatherArr, aisPayload] = await Promise.all([
-    fetchJsonWithTimeout<OpenMeteoMarineJson[]>(batchMarineUrl, 5000),
-    fetchJsonWithTimeout<OpenMeteoForecastJson[]>(batchWeatherUrl, 4500),
+  const [routedList, aisPayload] = await Promise.all([
+    Promise.all(
+      EIGHT_GLOBAL_STRAITS.map((sp) =>
+        fetchRoutedWeatherAndMarine(sp.lat, sp.lon, {
+          env,
+          assetsFetch: env?.ASSETS?.fetch,
+          forecastDays: 2,
+          tunnelTimeoutMs: 3000,
+        })
+      )
+    ),
     fetchLiveAisTrafficPayload(env),
   ]);
 
   const nowIso = new Date().toISOString();
-  const liveOk = Array.isArray(marineArr) && marineArr.length === EIGHT_GLOBAL_STRAITS.length;
+  const liveOk = routedList.some((r) => r && r.evidence.source_path !== 'cache');
   const modeStr = liveOk ? 'CANLI' : 'ÇEVRİMDIŞI ÖNBELLEK';
   const freshnessStr = liveOk ? 'live' : 'cached_offline';
+  const primarySourceUrl =
+    routedList.find((r) => r)?.evidence.source_url ?? 'https://wx.caelusmaritime.dev/v1/marine';
 
   let totalVesselsInCorridors = 0;
   let sumHs = 0;
+  let hsCount = 0;
   const straits = [];
 
   for (let i = 0; i < EIGHT_GLOBAL_STRAITS.length; i++) {
     const sp = EIGHT_GLOBAL_STRAITS[i];
-    const m = Array.isArray(marineArr) ? marineArr[i]?.current : undefined;
-    const w = Array.isArray(weatherArr) ? weatherArr[i]?.current : undefined;
+    const routed = routedList[i];
+    const m = routed?.marine?.current;
+    const w = routed?.weather?.current;
 
-    const hs = typeof m?.wave_height === 'number' ? Number(m.wave_height.toFixed(2)) : 0.65;
-    const wavePer = typeof m?.wave_period === 'number' ? Number(m.wave_period.toFixed(1)) : 4.5;
+    const hs = typeof m?.wave_height === 'number' && Number.isFinite(m.wave_height) ? Number(m.wave_height.toFixed(2)) : null;
+    const wavePer = typeof m?.wave_period === 'number' && Number.isFinite(m.wave_period) ? Number(m.wave_period.toFixed(1)) : null;
     const sst =
-      typeof m?.sea_surface_temperature === 'number'
+      typeof m?.sea_surface_temperature === 'number' && Number.isFinite(m.sea_surface_temperature)
         ? Number(m.sea_surface_temperature.toFixed(1))
         : null;
     const curKn =
-      typeof m?.ocean_current_velocity === 'number' && m.ocean_current_velocity / 1.852 > 0.05
+      typeof m?.ocean_current_velocity === 'number' && Number.isFinite(m.ocean_current_velocity) && m.ocean_current_velocity / 1.852 > 0.05
         ? Number((m.ocean_current_velocity / 1.852).toFixed(2))
         : sp.nominal_current_knots;
     const windKn =
-      typeof w?.wind_speed_10m === 'number'
+      typeof w?.wind_speed_10m === 'number' && Number.isFinite(w.wind_speed_10m)
         ? Number(w.wind_speed_10m.toFixed(1))
-        : Number((hs * 11.5 + 5.5).toFixed(1));
+        : null;
 
     let nearCount = 0;
     for (const v of aisPayload.vessels) {
@@ -667,12 +614,15 @@ export async function fetchEightStraitsLivePayload(env?: PagesEnv) {
       }
     }
     totalVesselsInCorridors += nearCount;
-    sumHs += hs;
+    if (hs !== null) {
+      sumHs += hs;
+      hsCount += 1;
+    }
 
     const risk =
-      hs >= 2.5 || windKn >= 28 || nearCount >= 25
+      (hs !== null && hs >= 2.5) || (windKn !== null && windKn >= 28) || nearCount >= 25
         ? 'high'
-        : hs >= 1.4 || windKn >= 18 || nearCount >= 8
+        : (hs !== null && hs >= 1.4) || (windKn !== null && windKn >= 18) || nearCount >= 8
           ? 'elevated'
           : 'normal';
 
@@ -692,11 +642,12 @@ export async function fetchEightStraitsLivePayload(env?: PagesEnv) {
       pilotage_mandatory: sp.pilotage_mandatory,
       governing_treaty: sp.governing_treaty,
       vessels_within_60nm: nearCount,
-      wait_hours_northbound: Math.round(nearCount * 0.22 + hs * 0.45),
-      wait_hours_southbound: Math.round(nearCount * 0.18 + hs * 0.38),
+      wait_hours_northbound: Math.round(nearCount * 0.22 + (hs ?? 0) * 0.45),
+      wait_hours_southbound: Math.round(nearCount * 0.18 + (hs ?? 0) * 0.38),
       risk_level: risk,
-      source_url: batchMarineUrl,
-      fetched_at: nowIso,
+      source_url: routed?.evidence.source_url ?? primarySourceUrl,
+      evidence: routed?.evidence ?? null,
+      fetched_at: routed?.evidence.fetched_utc ?? nowIso,
       sha256: itemSha,
       freshness: freshnessStr,
       mode: modeStr,
@@ -709,10 +660,11 @@ export async function fetchEightStraitsLivePayload(env?: PagesEnv) {
     mode: modeStr,
     freshness: freshnessStr,
     airgap_strict: false,
-    source_url: batchMarineUrl,
+    source_url: primarySourceUrl,
     fetched_at: nowIso,
     sha256: digest,
     strait_count: straits.length,
+    avg_wave_m: hsCount > 0 ? Number((sumHs / hsCount).toFixed(2)) : null,
     total_vessels_in_corridors: totalVesselsInCorridors,
     significant_wave_m: Number((sumHs / EIGHT_GLOBAL_STRAITS.length).toFixed(2)),
     straits,

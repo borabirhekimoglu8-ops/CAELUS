@@ -54,7 +54,7 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
     });
   }
 
-  const payload = await fetchLivePortWeather(coords.lat, coords.lon, unlocode);
+  const payload = await fetchLivePortWeather(coords.lat, coords.lon, unlocode, context.env);
   if (!payload) {
     return jsonResponse(
       {

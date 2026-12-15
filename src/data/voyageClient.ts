@@ -2,7 +2,7 @@
  * Browser client for live sea state (`/api/v1/sea-state`) and voyage ETA (`/api/v1/voyage/eta`).
  */
 import type { VoyageEtaResponse } from '../../functions/api/v1/voyage/eta';
-import type { SeaStateSample } from '../domain/seaState/seaState';
+import type { SeaStateSample, WeatherEvidenceMeta } from '../domain/seaState/seaState';
 
 export type { VoyageEtaResponse };
 
@@ -13,6 +13,8 @@ export interface SeaStateResponse {
   current: SeaStateSample | null;
   hourly: SeaStateSample[];
   sources: string[];
+  attribution?: string;
+  evidence?: WeatherEvidenceMeta;
   fetchedAtUtc: string;
 }
 

@@ -1,0 +1,11 @@
+[Unit]
+Description=Run CAELUS Open-Meteo AWS S3 Sync Hourly
+
+[Timer]
+OnBootSec=5min
+OnCalendar=*:12:00
+RandomizedDelaySec=120
+Persistent=true
+
+[Install]
+WantedBy=timers.target

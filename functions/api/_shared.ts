@@ -57,6 +57,19 @@ export interface PagesEnv {
   RL_VISION?: RateLimiterLike;
   RL_IMAGE3D?: RateLimiterLike;
   RL_SHIP3D?: RateLimiterLike;
+  /** Optional KV namespace for runtime feature flags (Task 11/13/18). */
+  CAELUS_FLAGS?: KvNamespaceLike;
+  /** Optional comma-separated feature flag overrides (`weather_selfhost=1,new_menu=0`). */
+  CAELUS_FEATURE_FLAGS?: string;
+  /** Track 0 self-hosted Open-Meteo Cloudflare Tunnel origin (default: https://wx.caelusmaritime.dev). */
+  CAELUS_WEATHER_TUNNEL_URL?: string;
+  /** Shared header secret verified at the Cloudflare Tunnel / Access boundary. */
+  CAELUS_WEATHER_TUNNEL_TOKEN?: string;
+  /** Optional Cloudflare Access service-token headers when tunnel uses CF Access. */
+  CAELUS_WEATHER_CF_ACCESS_ID?: string;
+  CAELUS_WEATHER_CF_ACCESS_SECRET?: string;
+  /** Optional remote JSON URL for hourly GitHub Actions fallback weather tiles (e.g. GitHub Release asset). */
+  CAELUS_WEATHER_FALLBACK_URL?: string;
 }
 
 export interface PagesContext<P extends Record<string, string> = Record<string, string>> {

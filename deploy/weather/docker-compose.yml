@@ -1,0 +1,55 @@
+# CAELUS Track 0 — Self-Hosted Open-Meteo (Unmodified Upstream Image) + Cloudflare Tunnel
+# Runs on Ubuntu Server (e.g., dedicated ASUS laptop). Zero paid services, zero AWS keys.
+# Data synced hourly from AWS Open Data `s3://openmeteo` (--no-sign-request, CC BY 4.0).
+# AGPL-3.0 boundary: Open-Meteo runs strictly as a separate, unmodified network service.
+
+services:
+  open-meteo:
+    image: ghcr.io/open-meteo/open-meteo:latest
+    container_name: caelus-open-meteo
+    restart: unless-stopped
+    command: ["serve", "--hostname", "0.0.0.0", "--port", "8080"]
+    volumes:
+      - ./data:/app/data
+    networks:
+      - caelus-wx-internal
+    deploy:
+      resources:
+        limits:
+          memory: 3G
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS 'http://127.0.0.1:8080/v1/forecast?latitude=37.9&longitude=23.6&current=wind_speed_10m' >/dev/null || exit 1"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+
+  # Thin shared-header auth guard in front of Open-Meteo so only CAELUS Workers reach it
+  wx-guard:
+    image: nginx:1.27-alpine
+    container_name: caelus-wx-guard
+    restart: unless-stopped
+    depends_on:
+      - open-meteo
+    environment:
+      CAELUS_WEATHER_TUNNEL_TOKEN: "${CAELUS_WEATHER_TUNNEL_TOKEN:?Set CAELUS_WEATHER_TUNNEL_TOKEN in .env}"
+    volumes:
+      - ./nginx-guard.conf.template:/etc/nginx/templates/default.conf.template:ro
+    networks:
+      - caelus-wx-internal
+
+  # Cloudflare Tunnel (Apache-2.0, free) exposing wx.caelusmaritime.dev to Cloudflare Edge
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: caelus-wx-tunnel
+    restart: unless-stopped
+    depends_on:
+      - wx-guard
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: "${CLOUDFLARE_TUNNEL_TOKEN:?Set CLOUDFLARE_TUNNEL_TOKEN in .env}"
+    networks:
+      - caelus-wx-internal
+
+networks:
+  caelus-wx-internal:
+    driver: bridge
