@@ -86,9 +86,9 @@ function makeCtx(url: string, env: PagesEnv, headers: Record<string, string> = {
 }
 
 describe('C2 — Server-side strait trend cron (D1) & GET /api/v1/traffic/strait-history', () => {
-  it('keeps STRAIT_HISTORY_SCHEMA_SQL identical to db/d1/0003_strait_trend_history.sql', () => {
+  it('keeps STRAIT_HISTORY_SCHEMA_SQL identical to db/d1/0004_strait_trend_history.sql', () => {
     const migration = fs
-      .readFileSync(path.join(__dirname, '../../db/d1/0003_strait_trend_history.sql'), 'utf8')
+      .readFileSync(path.join(__dirname, '../../db/d1/0004_strait_trend_history.sql'), 'utf8')
       .replace(/\r\n/g, '\n');
     expect(STRAIT_HISTORY_SCHEMA_SQL.replace(/\r\n/g, '\n')).toBe(migration);
   });
