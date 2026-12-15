@@ -4,6 +4,13 @@ ignore = [
     { id = "RUSTSEC-2026-0195", reason = "Pinned transitively by oxigraph 0.5.13; NsReader is never exposed to untrusted external XML" },
     { id = "RUSTSEC-2024-0436", reason = "Compile-time proc-macro paste 1.0.15 pinned transitively by vrp-core 1.25.0" },
     { id = "RUSTSEC-2026-0192", reason = "Pinned transitively by fontdb 0.23.0 -> cosmic-text 0.19.0; only trusted local font bytes loaded" },
+    # Unmaintained (not vulnerability) notices. Remove each entry once its upstream drops the crate.
+    { id = "RUSTSEC-2026-0248", reason = "im 15.1.0 is pulled only by automerge 0.5.12 (caelus_hybrid_db CRDT); no maintained automerge release drops it yet" },
+    { id = "RUSTSEC-2026-0247", reason = "bitmaps 2.1.0 is pulled only via im 15.1.0 <- automerge 0.5.12; same upstream blocker as RUSTSEC-2026-0248" },
+    { id = "RUSTSEC-2025-0057", reason = "fxhash 0.2.1 is pulled only by automerge 0.5.12; same upstream blocker as RUSTSEC-2026-0248" },
+    { id = "RUSTSEC-2026-0251", reason = "sized-chunks 0.6.5 is pulled only via im 15.1.0 <- automerge 0.5.12; same upstream blocker as RUSTSEC-2026-0248" },
+    { id = "RUSTSEC-2026-0173", reason = "proc-macro-error2 2.0.1 is a compile-time proc-macro dependency of libcrux-ml-kem 0.0.12 via hax-lib-macros; no runtime code, and bumping libcrux would put the FIPS 203 pq-hybrid vault at risk" },
+    { id = "RUSTSEC-2026-0543", reason = "chrono 0.4.x is used directly by 10 workspace crates; migration to jiff is tracked as a separate refactor" },
 ]
 
 [licenses]
