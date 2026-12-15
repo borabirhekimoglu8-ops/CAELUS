@@ -1155,10 +1155,17 @@ pub(crate) async fn v6_core_dispatch_handler(
     let res = tokio::task::spawn_blocking(move || {
         let ks = state_run.clone_keystore_material();
         let airgap = state_run.wasm.is_airgap_strict();
+        let prepared = {
+            let Ok(guard) = state_run.core_orchestrator.lock() else {
+                return Err("CORE_ORCHESTRATOR_LOCK_ERR".to_string());
+            };
+            guard.prepare_dispatch(&req, airgap)
+        };
+        let computed = prepared.execute_unlocked(Some(&ks));
         let Ok(mut guard) = state_run.core_orchestrator.lock() else {
             return Err("CORE_ORCHESTRATOR_LOCK_ERR".to_string());
         };
-        Ok(guard.dispatch(&req, airgap, Some(&ks)))
+        Ok(guard.commit_dispatch(computed))
     })
     .await;
 
