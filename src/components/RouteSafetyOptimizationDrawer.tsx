@@ -75,6 +75,32 @@ export const RouteSafetyOptimizationDrawer: React.FC<RouteSafetyOptimizationDraw
           {safety.executiveSummaryTr}
         </p>
 
+        {safety.z3Verdict && (
+          <div
+            data-testid="route-z3-verdict-badge"
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              gap: '8px',
+              fontSize: '12px',
+              fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+              padding: '5px 8px',
+              marginBottom: '8px',
+              background: 'rgba(11, 20, 38, 0.9)',
+              border: `1px solid ${safety.z3Verdict === 'SAT' ? 'rgba(52, 211, 153, 0.35)' : 'rgba(248, 113, 113, 0.45)'}`,
+              color: safety.z3Verdict === 'SAT' ? '#34D399' : '#FCA5A5',
+            }}
+          >
+            <span>
+              {`Z3 ${safety.z3SolverVersion ? safety.z3SolverVersion.split(' ')[0] : 'SMT'} · ${safety.z3Verdict}`}
+            </span>
+            {safety.z3Smt2Sha256 && (
+              <span style={{ color: '#94A3B8' }}>{`sha256:${safety.z3Smt2Sha256.slice(0, 12)}`}</span>
+            )}
+          </div>
+        )}
+
         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
           {safety.clauses.map((cl) => (
             <div

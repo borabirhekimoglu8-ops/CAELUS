@@ -14,6 +14,11 @@ jobs:
   caelus-full-verification:
     name: Rust Kernel, Clippy, Manifest, TypeScript, Vitest, Bench & Playwright CSP Gate
     runs-on: ubuntu-latest
+    env:
+      # z3-sys (feature gh-release) downloads the prebuilt static Z3 library from the
+      # Z3Prover/z3 GitHub releases at build time; pin version and verify SHA-256 explicitly.
+      READ_ONLY_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      Z3_SYS_Z3_VERSION: "5.4.1"
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -50,11 +55,48 @@ jobs:
           cd verification/lean4 && "$HOME/.elan/bin/lake" build
           ./.lake/build/bin/caelus_lean4_gate --self-test
 
+      - name: Download & Verify Pinned Z3 5.4.1 Release Checksum (SHA-256)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          Z3_DIR="$RUNNER_TEMP/z3-pinned-5.4.1"
+          rm -rf "$Z3_DIR" && mkdir -p "$Z3_DIR"
+          gh release download z3-5.4.1 \
+            --repo Z3Prover/z3 \
+            --pattern "z3-5.4.1-x64-glibc-2.39.zip" \
+            --dir "$Z3_DIR"
+          echo "b548bac48ef2452b4e09ea2945cf4b011d5f43fcf39e4799df268ee7e0769d85  $Z3_DIR/z3-5.4.1-x64-glibc-2.39.zip" | sha256sum -c -
+          unzip -q "$Z3_DIR/z3-5.4.1-x64-glibc-2.39.zip" -d "$Z3_DIR/unpacked"
+          LIBZ3_REF="$(find "$Z3_DIR/unpacked" -name 'libz3.a' -print -quit)"
+          if [ -z "$LIBZ3_REF" ]; then
+            echo "::error::libz3.a missing from verified Z3 5.4.1 release archive"
+            exit 1
+          fi
+          EXPECTED_LIBZ3_SHA256="$(sha256sum "$LIBZ3_REF" | awk '{print $1}')"
+          echo "EXPECTED_LIBZ3_SHA256=${EXPECTED_LIBZ3_SHA256}" >> "$GITHUB_ENV"
+          echo "[CI] Verified Z3 5.4.1 release zip & libz3.a SHA-256=${EXPECTED_LIBZ3_SHA256}"
+
       - name: Rust Format Check (cargo fmt --check)
         run: cargo fmt --all -- --check
 
-      - name: Rust Workspace Check
-        run: cargo check --workspace
+      - name: Rust Workspace Check & Verify Linked libz3.a SHA-256
+        run: |
+          cargo check --workspace
+          FOUND_Z3=0
+          while IFS= read -r lib; do
+            [ -z "$lib" ] && continue
+            FOUND_Z3=1
+            ACTUAL="$(sha256sum "$lib" | awk '{print $1}')"
+            if [ "$ACTUAL" != "$EXPECTED_LIBZ3_SHA256" ]; then
+              echo "::error::z3-sys linked $lib SHA-256 mismatch (expected $EXPECTED_LIBZ3_SHA256, got $ACTUAL)"
+              exit 1
+            fi
+            echo "[CI] Verified z3-sys linked archive: $lib ($ACTUAL)"
+          done < <(find target -path '*z3-sys*' -name 'libz3.a' 2>/dev/null || true)
+          if [ "$FOUND_Z3" -eq 0 ]; then
+            echo "::error::No z3-sys libz3.a artifact found under target/"
+            exit 1
+          fi
 
       - name: Rust Clippy Strict Lint (-D warnings)
         run: |

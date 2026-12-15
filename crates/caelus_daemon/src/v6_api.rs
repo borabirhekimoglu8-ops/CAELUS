@@ -19,10 +19,17 @@ use caelus_assistant::{
     lookup_vessel_sanctions_from_real_feed, probe_core_brain_status, CoreDispatchRequest,
     CAELUS_CORE_NAME_TR, HARD_MAX_STEPS_CAP,
 };
+use caelus_core::rule_catalog::port_entry_rule_catalog;
+use caelus_core::situation_engine::{
+    decide_port_entry_z3, optimize_arrival, ArrivalOptimizationInput, PortEntrySituationInput,
+};
 use caelus_core::spark_gate_bridge::{
     evaluate_dual_spark_and_lean4_six_gates, DualKernelSixGateRequest,
 };
-use caelus_core::z3_formal::Z3_VERIFIER_BACKEND_ID;
+use caelus_core::z3_formal::{z3_solver_version, Z3_VERIFIER_BACKEND_ID};
+use caelus_core::z3_route_feasibility::{
+    check_route_feasibility, reference_route_cases, RouteFeasibilityInput,
+};
 use caelus_glb_forge::glb_usd_export::{OPENUSD_PACKAGE_FORMAT_ID, OPENUSD_PRIMARY_FORMAT_ID};
 use caelus_hybrid_db::kuzu_ontology::ONTOLOGY_BACKEND_ID;
 use caelus_spark_gate::{
@@ -122,6 +129,54 @@ fn build_six_gate_rows(
     ]
 }
 
+/// Runs the reference route-feasibility cases through the linked Z3 solver and reports, per case,
+/// what Z3 decided (SAT with a re-checked plan, or UNSAT with the violated rules).
+fn run_live_z3_route_cases() -> Value {
+    let mut cases = Vec::new();
+    let mut all_as_expected = true;
+    let (mut sat, mut unsat) = (0usize, 0usize);
+    for (id, _description, input, expected, required) in reference_route_cases() {
+        let res = check_route_feasibility(&input);
+        let core_ok = required
+            .iter()
+            .all(|r| res.unsat_core_ids.iter().any(|c| c == r));
+        let plan_ok = res.plan.as_ref().is_none_or(|p| p.rechecked_in_rust);
+        let as_expected = res.verdict == expected && core_ok && plan_ok;
+        all_as_expected &= as_expected;
+        match res.verdict.as_str() {
+            "SAT" => sat += 1,
+            "UNSAT" => unsat += 1,
+            _ => {}
+        }
+        cases.push(json!({
+            "id": id,
+            "kind": "route_feasibility",
+            "expected": expected.as_str(),
+            "verdict": res.verdict.as_str(),
+            "as_expected": as_expected,
+            "unsat_core": res.unsat_core_ids,
+            "elapsed_micros": res.elapsed_micros,
+            "smt2_sha256": res.smt2_sha256,
+        }));
+    }
+    let n = cases.len();
+    let total_micros: u64 = cases
+        .iter()
+        .filter_map(|c| c["elapsed_micros"].as_u64())
+        .sum();
+    let elapsed_ms = (total_micros as f64 / 1000.0 * 10.0).round() / 10.0;
+    json!({
+        "z3_verified": all_as_expected && n > 0,
+        "z3_elapsed_ms": elapsed_ms,
+        "z3_status": format!(
+            "Z3 {}: {n} live cases ({sat} SAT / {unsat} UNSAT, {elapsed_ms:.1} ms){}",
+            z3_solver_version(),
+            if all_as_expected { "" } else { " MISMATCH" }
+        ),
+        "cases": cases,
+    })
+}
+
 // ─────────────── 1. Dual Ada SPARK 2014 + Lean 4 Invariants Endpoints ───────────────
 
 pub(crate) async fn v6_invariants_get_handler(State(state): State<Arc<AppState>>) -> Response {
@@ -152,6 +207,10 @@ pub(crate) async fn v6_invariants_get_handler(State(state): State<Arc<AppState>>
                 .and_then(|k| k.duckdb.verify_audit_ledger_chain().ok())
                 .unwrap_or(0);
 
+            let z3_live = tokio::task::spawn_blocking(run_live_z3_route_cases)
+                .await
+                .unwrap_or_else(|_| json!({ "z3_verified": false, "cases": [] }));
+
             let att = spark_proof_attestation();
             let lean_out = dual.lean4_output.as_ref();
             let theorem_count = lean_out.map_or(23, |l| l.theorems_count);
@@ -161,12 +220,14 @@ pub(crate) async fn v6_invariants_get_handler(State(state): State<Arc<AppState>>
                 .map(|l| l.lean4_toolchain.clone())
                 .unwrap_or_else(|| "leanprover/lean4:v4.15.0".to_string());
 
+            let z3_ok = z3_live["z3_verified"] == json!(true);
             let all_ok = report.ok
                 && olean_ok
                 && dual.spark_ada_native
                 && dual.lean4_verified
                 && dual.cross_check_match
-                && dual.approved;
+                && dual.approved
+                && z3_ok;
 
             let status = if all_ok {
                 StatusCode::OK
@@ -202,6 +263,12 @@ pub(crate) async fn v6_invariants_get_handler(State(state): State<Arc<AppState>>
                 "lean4_kernel_gate": lean4_olean,
                 "gates": gates,
                 "z3_verifier_backend": Z3_VERIFIER_BACKEND_ID,
+                "z3_mode": "live",
+                "z3_solver_version": z3_solver_version(),
+                "z3_elapsed_ms": z3_live["z3_elapsed_ms"],
+                "z3_verified": z3_live["z3_verified"],
+                "z3_status": z3_live["z3_status"],
+                "z3_cases": z3_live["cases"],
                 "ontology_backend": ONTOLOGY_BACKEND_ID,
                 "wasm_execution_mode": WASM_SANDBOX_EXECUTION_MODE,
                 "openusd_primary_format": OPENUSD_PRIMARY_FORMAT_ID,
@@ -213,6 +280,102 @@ pub(crate) async fn v6_invariants_get_handler(State(state): State<Arc<AppState>>
         }
         Err(e) => err_json(StatusCode::INTERNAL_SERVER_ERROR, e),
     }
+}
+
+/// Evaluates an arbitrary maritime route feasibility problem through the linked Z3 solver (`QF_NRA`).
+/// Fail-closed: invalid inputs, solver timeouts, `unknown`, or blocking-task failures never return `SAT`.
+pub(crate) async fn v6_route_feasibility_handler(
+    Json(input): Json<RouteFeasibilityInput>,
+) -> Response {
+    match tokio::task::spawn_blocking(move || check_route_feasibility(&input)).await {
+        Ok(res) => (StatusCode::OK, Json(res)).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({
+                "verdict": "UNKNOWN_REJECTED",
+                "solver": z3_solver_version(),
+                "unsat_core_ids": ["Z3_SOLVER_TASK_FAILED"],
+                "plan": null,
+                "reason_unknown": format!("solver task failed: {e}"),
+                "elapsed_micros": 0,
+                "smt2_script": "",
+                "smt2_sha256": ""
+            })),
+        )
+            .into_response(),
+    }
+}
+
+/// Evaluates a port-entry situation through the linked Z3 SMT solver (`M19`, `M40`, weather, ECA,
+/// and statutory certificates from `port_entry_rules.toml`). Unknown inputs return `UNKNOWN_INPUT`.
+pub(crate) async fn v6_situation_port_entry_handler(
+    Json(input): Json<PortEntrySituationInput>,
+) -> Response {
+    match tokio::task::spawn_blocking(move || decide_port_entry_z3(&input)).await {
+        Ok(res) => (StatusCode::OK, Json(res)).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({
+                "verdict": "UNKNOWN_REJECTED",
+                "allowed": false,
+                "solver_ran": true,
+                "solver_version": z3_solver_version(),
+                "unsat_core_ids": ["Z3_SOLVER_TASK_FAILED"],
+                "missing_facts": [],
+                "reasons": [],
+                "summary_en": format!("Rejected (fail-closed): solver task failed: {e}"),
+                "summary_tr": format!("Reddedildi (güvenli kapanış): çözücü hatası: {e}"),
+                "assumptions": [],
+                "witness_model": {},
+                "elapsed_micros": 0,
+                "smt2_proof_script": "",
+                "proof_sha256": ""
+            })),
+        )
+            .into_response(),
+    }
+}
+
+/// Optimises transit speed and arrival ETA to minimise voyage fuel (cubic speed law) via `z3::Optimize`.
+pub(crate) async fn v6_situation_optimize_arrival_handler(
+    Json(input): Json<ArrivalOptimizationInput>,
+) -> Response {
+    match tokio::task::spawn_blocking(move || optimize_arrival(&input)).await {
+        Ok(res) => (StatusCode::OK, Json(res)).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({
+                "verdict": "UNKNOWN_REJECTED",
+                "solver_version": z3_solver_version(),
+                "optimal_speed_kn": null,
+                "optimal_departure_ms": null,
+                "optimal_eta_ms": null,
+                "expected_fuel_t": null,
+                "binding_constraints": [],
+                "unsat_core_ids": [format!("Z3_SOLVER_TASK_FAILED:{e}")],
+                "elapsed_micros": 0,
+                "smt2_proof_script": "",
+                "proof_sha256": ""
+            })),
+        )
+            .into_response(),
+    }
+}
+
+/// Returns the versioned port-entry rule catalog (`crates/caelus_core/rules/port_entry_rules.toml`).
+pub(crate) async fn v6_situation_rules_handler() -> Response {
+    let catalog = port_entry_rule_catalog();
+    (
+        StatusCode::OK,
+        Json(json!({
+            "ok": true,
+            "solver_version": z3_solver_version(),
+            "schema_version": catalog.schema_version,
+            "updated_utc": catalog.updated_utc,
+            "rules": catalog.rules,
+        })),
+    )
+        .into_response()
 }
 
 pub(crate) async fn v6_invariants_verify_handler(
@@ -1332,5 +1495,102 @@ async fn execute_research_query(state: Arc<AppState>, params: ResearchQueryDto) 
         Ok(Ok(rep)) => (StatusCode::OK, Json(rep)).into_response(),
         Ok(Err(e)) => err_json(StatusCode::INTERNAL_SERVER_ERROR, e),
         Err(e) => err_json(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod z3_live_tests {
+    use super::{
+        run_live_z3_route_cases, v6_situation_optimize_arrival_handler,
+        v6_situation_port_entry_handler, v6_situation_rules_handler,
+    };
+    use axum::{body::to_bytes, Json};
+    use caelus_core::situation_engine::{
+        ArrivalOptimizationInput, PortEntryForecastInput, PortEntryPortInput,
+        PortEntrySituationInput, PortEntryVesselInput,
+    };
+    use serde_json::Value;
+
+    #[test]
+    fn live_z3_route_cases_are_decided_by_the_solver() {
+        let out = run_live_z3_route_cases();
+        assert_eq!(out["z3_verified"], true, "{out}");
+        assert!(out["z3_elapsed_ms"].as_f64().is_some());
+        let cases = out["cases"].as_array().expect("cases");
+        assert_eq!(cases.len(), 5);
+        assert_eq!(cases[0]["verdict"], "SAT");
+        assert!(cases[1..].iter().all(|c| c["verdict"] == "UNSAT"
+            && c["unsat_core"]
+                .as_array()
+                .is_some_and(|core| !core.is_empty())));
+        assert!(out["z3_status"]
+            .as_str()
+            .is_some_and(|s| s.contains("1 SAT / 4 UNSAT")));
+    }
+
+    #[tokio::test]
+    async fn situation_handlers_return_rules_unknown_input_and_optimal_arrival() {
+        let rules_resp = v6_situation_rules_handler().await;
+        let rules_bytes = to_bytes(rules_resp.into_body(), 1_000_000)
+            .await
+            .expect("rules bytes");
+        let rules_json: Value = serde_json::from_slice(&rules_bytes).expect("rules json");
+        assert_eq!(rules_json["ok"], true);
+        assert!(rules_json["rules"]
+            .as_array()
+            .is_some_and(|a| a.len() >= 20));
+
+        let pe_resp = v6_situation_port_entry_handler(Json(PortEntrySituationInput {
+            vessel: PortEntryVesselInput::default(),
+            port: PortEntryPortInput::default(),
+            eta_date: None,
+            eta_epoch_ms: None,
+            days_in_port: None,
+            forecast_at_eta: PortEntryForecastInput::default(),
+        }))
+        .await;
+        let pe_bytes = to_bytes(pe_resp.into_body(), 1_000_000)
+            .await
+            .expect("pe bytes");
+        let pe_json: Value = serde_json::from_slice(&pe_bytes).expect("pe json");
+        assert_eq!(pe_json["verdict"], "UNKNOWN_INPUT");
+        assert!(pe_json["missing_facts"]
+            .as_array()
+            .is_some_and(|a| !a.is_empty()));
+
+        let base_ms: i64 = 1_800_000_000_000;
+        let opt_resp = v6_situation_optimize_arrival_handler(Json(ArrivalOptimizationInput {
+            distance_nm: 120.0,
+            departure_earliest_ms: base_ms,
+            departure_latest_ms: Some(base_ms),
+            min_speed_kn: 10.0,
+            max_speed_kn: 20.0,
+            service_speed_kn: 20.0,
+            fuel_t_per_nm_at_service_speed: 0.20,
+            berth_window_open_ms: base_ms + 4 * 3_600_000,
+            berth_window_close_ms: base_ms + 20 * 3_600_000,
+            tide_window_open_ms: None,
+            tide_window_close_ms: None,
+            port_depth_m: 16.0,
+            tide_m: 0.5,
+            vessel_draft_m: 8.5,
+            block_coeff: 0.75,
+            required_min_ukc_m: 1.0,
+            forecast_hs_m: 1.0,
+            forecast_wind_kn: 15.0,
+            ship_type: "container".to_string(),
+            in_eca: true,
+            fuel_sulphur_pct: 0.08,
+            compliant_fuel_on_board_t: 80.0,
+            days_in_port: 1,
+            required_certificates: Vec::new(),
+        }))
+        .await;
+        let opt_bytes = to_bytes(opt_resp.into_body(), 1_000_000)
+            .await
+            .expect("opt bytes");
+        let opt_json: Value = serde_json::from_slice(&opt_bytes).expect("opt json");
+        assert_eq!(opt_json["verdict"], "ALLOWED");
+        assert!((opt_json["optimal_speed_kn"].as_f64().unwrap_or(0.0) - 10.0).abs() < 1e-3);
     }
 }

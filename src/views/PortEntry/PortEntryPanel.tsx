@@ -8,7 +8,10 @@ import type {
 } from '../../domain/portEntry/requirementsEngine';
 import { CertificateTracker } from './CertificateTracker';
 import { PortAgentList, type PortAgentRow } from './PortAgentList';
+import { PortEntrySituationCard } from './PortEntrySituationCard';
 import { PortEtaCard } from './PortEtaCard';
+import { PortGlobalIntelSection } from './PortGlobalIntelSection';
+import { PortEvidencePanel } from './PortEvidencePanel';
 import type { TwinSeaContext } from '../../data/voyageClient';
 
 /**
@@ -220,6 +223,12 @@ export function PortEntryPanel(props: {
   const [data, setData] = useState<PortEntryResponse | null>(null);
   const [state, setState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [agents, setAgents] = useState<AgencyRow[] | null>(null);
+  const [seaContext, setSeaContext] = useState<TwinSeaContext | null>(null);
+
+  const handleSeaContext = (ctx: TwinSeaContext | null) => {
+    setSeaContext(ctx);
+    onSeaContext?.(ctx);
+  };
 
   useEffect(() => {
     if (!unlocode && defaultUnlocode) setUnlocode(defaultUnlocode);
@@ -455,6 +464,8 @@ export function PortEntryPanel(props: {
 
           <CertificateTracker imo={imo} requirements={data.requirements} lang={lang} />
 
+          <PortEntrySituationCard imo={imo} data={data} lang={lang} seaContext={seaContext} />
+
           {GROUP_ORDER.map((grp) => {
             const rows = visible.filter((r) => r.group === grp);
             if (rows.length === 0) return null;
@@ -493,7 +504,16 @@ export function PortEntryPanel(props: {
             ))}
           </section>
 
-          <PortEtaCard imo={String(data.imo)} port={data.port} lang={lang} onSeaContext={onSeaContext} />
+          <PortEtaCard imo={String(data.imo)} port={data.port} lang={lang} onSeaContext={handleSeaContext} />
+
+          <PortGlobalIntelSection
+            unlocode={data.port.unlocode}
+            portName={data.port.name}
+            countryIso2={data.port.countryIso2}
+            lat={data.port.lat}
+            lon={data.port.lon}
+            lang={lang}
+          />
 
           <section data-testid="port-entry-agents" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             <h4 style={{ margin: 0, fontSize: 12, fontWeight: 650, color: '#B6C6D2' }}>{c.agents}</h4>
@@ -504,6 +524,17 @@ export function PortEntryPanel(props: {
             {agents && agents.length === 0 && <span style={{ fontSize: 12, color: '#8CA2B3' }}>{c.agentsNone}</span>}
             {agents && agents.length > 0 && <PortAgentList agents={agents} lang={lang} />}
           </section>
+
+          <PortEvidencePanel
+            unlocode={data.port.unlocode}
+            portName={data.port.name}
+            lat={data.port.lat}
+            lon={data.port.lon}
+            shipType={v.category.value}
+            grossTonnage={v.grossTonnage.value}
+            flagIso2={v.flagIso2.value}
+            lang={lang}
+          />
         </>
       )}
     </div>
