@@ -6,6 +6,14 @@
       "headers": {
         "Authorization": "Bearer ${CAELUS_SESSION_TOKEN}"
       }
+    },
+    "playwright": {
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "@playwright/mcp@latest"
+      ]
     }
   }
 }
