@@ -78,6 +78,8 @@ type Z3TestOverrideFn = (
 
 let testOverrideFn: Z3TestOverrideFn | null = null;
 let cachedRuntimePromise: Promise<Z3LowLevelHandle> | null = null;
+let reusableSessionCtx: unknown = null;
+let reusableSessionRuntime: Z3LowLevelHandle | null = null;
 let browserScriptPromise: Promise<void> | null = null;
 let solveQueue: Promise<unknown> = Promise.resolve();
 
@@ -641,6 +643,8 @@ export async function solveRouteSafetyWithZ3(
     } catch (err) {
       // Discard cached runtime on unexpected crash/timeout so subsequent calls can recover cleanly
       cachedRuntimePromise = null;
+      reusableSessionCtx = null;
+      reusableSessionRuntime = null;
       const msg = err instanceof Error ? err.message : String(err);
       const code = msg.includes('TIMEOUT') ? 'Z3_TIMEOUT_FAIL_CLOSED' : `Z3_EXEC_ERROR:${msg}`;
       return failClosed(code, built.fullScript, Date.now() - t0, runtime.version, runtime.backend);
@@ -675,14 +679,46 @@ export async function runZ3ContextSession<T>(
       Math.max(timeoutMs, 15000),
       'Z3_LOAD_TIMEOUT'
     );
-    const cfg = runtime.Z3.mk_config();
-    const ctx = runtime.Z3.mk_context(cfg);
-    runtime.Z3.del_config(cfg);
+    if (reusableSessionCtx != null && reusableSessionRuntime !== runtime) {
+      reusableSessionCtx = null;
+      reusableSessionRuntime = null;
+    }
+    let ctx = reusableSessionCtx;
+    if (ctx == null) {
+      const cfg = runtime.Z3.mk_config();
+      ctx = runtime.Z3.mk_context(cfg);
+      runtime.Z3.del_config(cfg);
+      reusableSessionCtx = ctx;
+      reusableSessionRuntime = runtime;
+    } else {
+      try {
+        const resetOut = await withTimeout(
+          runtime.Z3.eval_smtlib2_string(ctx, '(reset)\n'),
+          timeoutMs,
+          'Z3_TIMEOUT_FAIL_CLOSED'
+        );
+        if (/\(error\b/i.test(resetOut)) {
+          throw new Error('Z3_RESET_ERROR');
+        }
+      } catch {
+        try {
+          runtime.Z3.del_context(ctx);
+        } catch {
+          // Ignore cleanup error on broken context
+        }
+        const cfg = runtime.Z3.mk_config();
+        ctx = runtime.Z3.mk_context(cfg);
+        runtime.Z3.del_config(cfg);
+        reusableSessionCtx = ctx;
+        reusableSessionRuntime = runtime;
+      }
+    }
+    const activeCtx = ctx;
     try {
       const result = await fn({
         evalSmt: (smt2: string) =>
           withTimeout(
-            runtime.Z3.eval_smtlib2_string(ctx, smt2),
+            runtime.Z3.eval_smtlib2_string(activeCtx, smt2),
             timeoutMs,
             'Z3_TIMEOUT_FAIL_CLOSED'
           ),
@@ -692,17 +728,18 @@ export async function runZ3ContextSession<T>(
       unrefNodePthreads(runtime.em);
       return result;
     } catch (err) {
-      if (err instanceof Error && err.message.includes('TIMEOUT')) {
-        cachedRuntimePromise = null;
-      }
-      throw err;
-    } finally {
       try {
-        runtime.Z3.del_context(ctx);
+        runtime.Z3.del_context(activeCtx);
       } catch {
         // Ignore cleanup error on aborted WASM runtime
       }
+      reusableSessionCtx = null;
+      reusableSessionRuntime = null;
+      if (err instanceof Error && err.message.includes('TIMEOUT')) {
+        cachedRuntimePromise = null;
+      }
       unrefNodePthreads(runtime.em);
+      throw err;
     }
   });
 }
