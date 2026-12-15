@@ -34,7 +34,6 @@ concurrency:
 
 env:
   BLENDER_VERSION: '4.2.8'
-  BLENDER_DIR: '${{ runner.temp }}/blender-4.2.8'
 
 jobs:
   blender-stage1:
@@ -62,24 +61,25 @@ jobs:
         id: cache-blender
         uses: actions/cache@v4
         with:
-          path: ${{ env.BLENDER_DIR }}
+          path: ${{ runner.temp }}/blender-4.2.8
           key: blender-linux-x64-${{ env.BLENDER_VERSION }}-v1
 
       - name: Download & extract Blender ${{ env.BLENDER_VERSION }} LTS
         if: steps.cache-blender.outputs.cache-hit != 'true'
         run: |
-          mkdir -p "${{ env.BLENDER_DIR }}"
+          BLENDER_DIR="${{ runner.temp }}/blender-4.2.8"
+          mkdir -p "${BLENDER_DIR}"
           TARBALL="blender-${{ env.BLENDER_VERSION }}-linux-x64.tar.xz"
           URL_PRIMARY="https://download.blender.org/release/Blender4.2/${TARBALL}"
           URL_MIRROR="https://mirror.clarkson.edu/blender/release/Blender4.2/${TARBALL}"
           curl -fSL --retry 3 --retry-delay 3 "${URL_PRIMARY}" -o "/tmp/${TARBALL}" || \
             curl -fSL --retry 3 --retry-delay 3 "${URL_MIRROR}" -o "/tmp/${TARBALL}"
-          tar -xf "/tmp/${TARBALL}" -C "${{ env.BLENDER_DIR }}" --strip-components=1
+          tar -xf "/tmp/${TARBALL}" -C "${BLENDER_DIR}" --strip-components=1
           rm -f "/tmp/${TARBALL}"
 
       - name: Verify headless Blender binary
         run: |
-          "${{ env.BLENDER_DIR }}/blender" --version
+          "${{ runner.temp }}/blender-4.2.8/blender" --version
 
       - name: Install Node dependencies (PR / corpus verification mode)
         if: github.event_name == 'pull_request' || inputs.verify_corpus == true
@@ -88,7 +88,7 @@ jobs:
       - name: Run 3-IMO End-to-End OIDC + Blender Verification (Stolt Pelican, Venta Maersk, Blue Star Myconos)
         if: github.event_name == 'pull_request' || inputs.verify_corpus == true
         env:
-          BLENDER_BIN: ${{ env.BLENDER_DIR }}/blender
+          BLENDER_BIN: ${{ runner.temp }}/blender-4.2.8/blender
           SHIP3D_CORPUS_OUT_DIR: ${{ runner.temp }}/ship3d-corpus-out
         run: npx tsx services/ship3d-blender/verify_e2e_corpus.mjs
 
@@ -103,7 +103,7 @@ jobs:
       - name: Process queued Blender jobs on production queue
         if: github.event_name != 'pull_request' && inputs.verify_corpus != true
         env:
-          BLENDER_BIN: ${{ env.BLENDER_DIR }}/blender
+          BLENDER_BIN: ${{ runner.temp }}/blender-4.2.8/blender
           CAELUS_API_BASE: https://app.caelusmaritime.dev
           SHIP3D_MAX_JOBS: ${{ inputs.max_jobs || '5' }}
         run: node services/ship3d-blender/worker.mjs
