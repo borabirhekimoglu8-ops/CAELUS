@@ -1,0 +1,24 @@
+[package]
+name = "caelus_station"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "CAELUS Ağı headless AIS receiver forwarder (UDP NMEA AIVDM/AIVDO -> Ed25519 signed gzip batches via caelus_vault; never links GPL SDR tools)"
+
+[[bin]]
+name = "caelus-station"
+path = "src/main.rs"
+
+[dependencies]
+caelus_vault = { path = "../caelus_vault" }
+chrono.workspace = true
+flate2 = "1.0"
+hex.workspace = true
+rand.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+tokio = { version = "1.42", features = ["rt-multi-thread", "macros", "net", "time", "fs", "sync", "io-util"] }
+zeroize.workspace = true

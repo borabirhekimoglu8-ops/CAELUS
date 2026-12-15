@@ -11,6 +11,7 @@
  * Deterministic only (`dailyNeuronBudget = 0`).
  */
 import {
+  createCaelusNetworkProvider,
   createDigitrafficProvider,
   createKystverketProvider,
   createOpenWatersProvider,
@@ -167,7 +168,10 @@ export const trafficAgent: CaelusAgent = {
                 const r = await routeAisPositions(
                   { bbox },
                   {
-                    providers: [createOpenWatersProvider({ fetchFn })],
+                    providers: [
+                      createCaelusNetworkProvider({ db, nowFn: () => nowMs }),
+                      createOpenWatersProvider({ fetchFn }),
+                    ],
                     fetchFn,
                     nowFn: () => nowMs,
                     timeoutMs: 3500,

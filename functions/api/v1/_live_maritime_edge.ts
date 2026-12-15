@@ -14,6 +14,7 @@ import type { PagesEnv } from '../_shared';
 import {
   DIGITRAFFIC_COVERAGE_BBOX,
   KYSTVERKET_COVERAGE_BBOX,
+  createCaelusNetworkProvider,
   createOpenWatersProvider,
   isAisStreamRetired,
   routeAisPositions,
@@ -448,20 +449,32 @@ export async function fetchLiveAisTrafficPayload(
     maxLon: Math.max(DIGITRAFFIC_COVERAGE_BBOX.maxLon, KYSTVERKET_COVERAGE_BBOX.maxLon),
   };
 
-  const [aegeanRouted, northRouted] = await Promise.all([
+  const [aegeanRouted, northRouted, caelusGlobalRouted] = await Promise.all([
     routeAisPositions(
       { bbox: { minLat: 35.0, minLon: 23.0, maxLat: 41.6, maxLon: 30.0 } },
-      { aisstreamApiKey, timeoutMs: 4000, ...routerOverrides, nowFn }
+      { aisstreamApiKey, db: env?.DB, timeoutMs: 4000, ...routerOverrides, nowFn }
     ),
     routeAisPositions(
       { bbox: northEuropeBbox },
-      { aisstreamApiKey, timeoutMs: 4000, ...routerOverrides, nowFn }
+      { aisstreamApiKey, db: env?.DB, timeoutMs: 4000, ...routerOverrides, nowFn }
+    ),
+    routeAisPositions(
+      {},
+      {
+        providers: routerOverrides.providers ?? [createCaelusNetworkProvider({ db: env?.DB, nowFn })],
+        timeoutMs: 2500,
+        nowFn,
+      }
     ),
   ]);
 
-  // Merge regional results by MMSI keeping the newest report
+  // Merge regional + global CAELUS Network results by MMSI keeping the newest report
   const byMmsi = new Map<string, AisPositionWithFreshness>();
-  for (const pos of [...aegeanRouted.positions, ...northRouted.positions]) {
+  for (const pos of [
+    ...caelusGlobalRouted.positions,
+    ...aegeanRouted.positions,
+    ...northRouted.positions,
+  ]) {
     const existing = byMmsi.get(pos.mmsi);
     if (!existing || Date.parse(pos.reportedAtUtc) > Date.parse(existing.reportedAtUtc)) {
       byMmsi.set(pos.mmsi, pos);

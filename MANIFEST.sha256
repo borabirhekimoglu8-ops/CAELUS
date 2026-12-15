@@ -1,8 +1,8 @@
 # CAELUS OS CARBON + NEON COMPLETE ENGINEERING PACK - SHA-256 MANIFEST
-# Generated UTC: 2026-12-15T09:51:13.105Z
+# Generated UTC: 2026-12-15T16:13:35.395Z
 
 037d676ea0514d3a47d5cc042009d2ead86d71b721fd18dd34e0987182a65d27  .cargo/config.toml
-1956aa9e1ca3185ec2d46697d733d7e1e965e86927658c4686b328095fa443cf  Cargo.toml
+06953957389673630be639c51b464fa8b1986d73060a3141a01c8afbc416d336  Cargo.toml
 2ee7f657df42443f1dafe6ca9272e8b23b13fa4159a0981a45412577a3739d7f  contracts/neon_carbon_bridge.ts
 507db171f129d660bb8e9f05570ab401d521fd3208c6a8bd8c4d3438743405f3  crates/caelus_daemon/Cargo.toml
 7f0dc733d1c71d9443eaa06e4613fb44338aaa4527d36d9123b0bf227f2982cd  crates/caelus_daemon/src/db.rs
@@ -25,8 +25,8 @@ c5fcbcd772965d48f26eb1209572e7237ca0183c5fe17e864be35eca6ca537a7  public/brand/c
 fa306955bd197c650ff1a8714579b8866f62b961c21b9998db68f629b378c416  public/brand/caelus-logo.svg
 b310e80a08bf78b479d82cbe1ceb10f4a32a32395d1981b113fbe637b1e9f45f  public/favicon.svg
 2c88788120c8b9c12fb2a0b2d93c834020c452749b2985f5b7045f309e01d999  public/generated/evidence.json
-829f8dedd127b23be34889f0b74dda69c5208316918679fbc9a96cc6264a4060  public/generated/sbom.cdx.json
-9b8de93774b587737310b21f27b89b1f4841733c7305a1f159453e14c5b71acd  public/generated/sbom.cdx.json.sig
+fb3c793bfaeab8771dd1d3d025e157570c4071d2be8f1ba2f663d2f490945063  public/generated/sbom.cdx.json
+06f01e2f2164f0bd126a2ccb292990babe70937feb59c2a6c3922b1ca278dc58  public/generated/sbom.cdx.json.sig
 b7da2138b1ff44c60b829ffa3c3b2a67b14b36134faca18c052f88f886659173  public/tiles/basemap.pmtiles
 3f0ef5292fc12a47a2cba533c06a8a6d32a5051347f801d0114590326c9cc669  scripts/audit-i18n.mjs
 8cb48ba743855894579912faf1aee272f36c5e74c7b835aa5e06db2b525aa9f7  scripts/build-pmtiles-basemap.mjs

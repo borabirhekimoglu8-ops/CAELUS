@@ -47,6 +47,10 @@ import { runScheduledAgentsTick } from '../../functions/api/v1/agents/registry';
 import * as v1Chokepoints from '../../functions/api/v1/traffic/chokepoints';
 import * as v1PortActivity from '../../functions/api/v1/ports/activity';
 import * as v1NavWarnings from '../../functions/api/v1/navwarnings';
+import * as v1NetworkRegister from '../../functions/api/v1/network/register';
+import * as v1NetworkIngest from '../../functions/api/v1/network/ingest';
+import * as v1NetworkCoverage from '../../functions/api/v1/network/coverage';
+import * as v1NetworkMyStations from '../../functions/api/v1/network/my-stations';
 import * as v1VoyageEta from '../../functions/api/v1/voyage/eta';
 import * as vessels from '../../functions/api/vessels';
 
@@ -313,6 +317,34 @@ async function routeApiRequest(
   if (pathname === '/api/v1/ais/aegean-marmara') {
     if (method === 'GET' || method === 'HEAD') {
       return finishMethodResponse(method, await v1AisAegeanMarmara.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/network/stations/register') {
+    if (method === 'POST') {
+      return v1NetworkRegister.onRequestPost(ctx);
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/network/ingest') {
+    if (method === 'POST') {
+      return v1NetworkIngest.onRequestPost(ctx);
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/network/coverage') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1NetworkCoverage.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/network/my-stations') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1NetworkMyStations.onRequestGet(ctx));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }

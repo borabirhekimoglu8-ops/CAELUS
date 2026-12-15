@@ -289,6 +289,12 @@ const EDGE_ROUTES = new Map([
   ['/api/v1/ports/activity', 'functions/api/v1/ports/activity.ts'],
   ['/api/v1/navwarnings', 'functions/api/v1/navwarnings.ts'],
   ['/api/v1/entities', 'functions/api/v1/entities/index.ts'],
+  ['/api/v1/network/coverage', 'functions/api/v1/network/coverage.ts'],
+  ['/api/v1/network/my-stations', 'functions/api/v1/network/my-stations.ts'],
+]);
+const NETWORK_POST_ROUTES = new Map([
+  ['/api/v1/network/stations/register', 'functions/api/v1/network/register.ts'],
+  ['/api/v1/network/ingest', 'functions/api/v1/network/ingest.ts'],
 ]);
 const edgeModuleCache = new Map();
 let localD1EnvPromise = null;
@@ -419,12 +425,54 @@ async function loadEdgeModule(relFile) {
 
 async function handleEdgeRoute(req, res, reqUrl) {
   const rel = EDGE_ROUTES.get(reqUrl.pathname);
-  if (!rel || req.method !== 'GET') return false;
+  if (!rel || (req.method !== 'GET' && req.method !== 'HEAD')) return false;
   try {
     const mod = await loadEdgeModule(rel);
+    const headers = new Headers();
+    for (const hName of ['cookie', 'authorization', 'accept']) {
+      const val = req.headers[hName];
+      if (typeof val === 'string') headers.set(hName, val);
+      else if (Array.isArray(val)) headers.set(hName, val.join(', '));
+    }
+    const env = process.env.CAELUS_LOCAL_D1 === '1' ? await getLocalD1Env() : {};
     const response = await mod.onRequestGet({
-      request: new Request(reqUrl.toString(), { method: 'GET' }),
-      env: {},
+      request: new Request(reqUrl.toString(), { method: 'GET', headers }),
+      env,
+      params: {},
+    });
+    res.statusCode = response.status;
+    response.headers.forEach((value, key) => res.setHeader(key, value));
+    if (req.method === 'HEAD') {
+      res.end();
+    } else {
+      res.end(Buffer.from(await response.arrayBuffer()));
+    }
+  } catch (e) {
+    sendJson(res, { ok: false, error: e instanceof Error ? e.message : 'edge hatası' }, 502);
+  }
+  return true;
+}
+
+async function handleNetworkPostRoute(req, res, reqUrl) {
+  const rel = NETWORK_POST_ROUTES.get(reqUrl.pathname);
+  if (!rel || req.method !== 'POST') return false;
+  try {
+    const mod = await loadEdgeModule(rel);
+    const rawBody = await readRawBody(req);
+    const headers = new Headers();
+    for (const [k, v] of Object.entries(req.headers)) {
+      if (typeof v === 'string') headers.set(k, v);
+      else if (Array.isArray(v)) headers.set(k, v.join(', '));
+    }
+    const env = process.env.CAELUS_LOCAL_D1 === '1' ? await getLocalD1Env() : {};
+    const webReq = new Request(reqUrl.toString(), {
+      method: 'POST',
+      headers,
+      ...(rawBody && rawBody.length > 0 ? { body: rawBody } : {}),
+    });
+    const response = await mod.onRequestPost({
+      request: webReq,
+      env,
       params: {},
     });
     res.statusCode = response.status;
@@ -509,6 +557,10 @@ async function handleApiRoute(req, res, reqUrl, distDir) {
   const pathname = reqUrl.pathname;
 
   if (EDGE_ROUTES.has(pathname) && (await handleEdgeRoute(req, res, reqUrl))) {
+    return true;
+  }
+
+  if (NETWORK_POST_ROUTES.has(pathname) && (await handleNetworkPostRoute(req, res, reqUrl))) {
     return true;
   }
 

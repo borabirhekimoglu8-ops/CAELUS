@@ -205,7 +205,7 @@ jobs:
 
       - name: Build Release caelus_daemon & Generate Ed25519 + ML-KEM-768 Signed CycloneDX 1.5 SBOM
         run: |
-          CAELUS_REQUIRE_NATIVE_SPARK=1 cargo build --release -p caelus_daemon -p caelus_vault --bin caelus_daemon --bin caelus_sbom_signer
+          CAELUS_REQUIRE_NATIVE_SPARK=1 cargo build --release -p caelus_daemon -p caelus_vault -p caelus_station --bin caelus_daemon --bin caelus_sbom_signer --bin caelus-station
           node scripts/generate-sbom.mjs
           # Prefer the copy staged for the release build; fall back to the shared download directory.
           DUCKDB_LIB_FILE="$(find target/release/build target/duckdb-download -path '*duckdb*' -name 'libduckdb.so' -print -quit 2>/dev/null || true)"

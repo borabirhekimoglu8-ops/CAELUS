@@ -9,6 +9,7 @@
  * - Emits honest per-source counts and newest timestamps (`sources: [{ id, url, count, newestUtc }]`).
  */
 
+import type { D1DatabaseLike } from '../../../_shared';
 import { createAisStreamProvider } from './aisstream';
 import { createCaelusNetworkProvider } from './caelusNetwork';
 import { createDigitrafficProvider } from './digitraffic';
@@ -39,15 +40,17 @@ export interface AisRouterOptions {
   nowFn?: () => number;
   aisstreamApiKey?: string;
   fetchFn?: typeof fetch;
+  db?: D1DatabaseLike;
 }
 
 export function createDefaultAisProviders(options: {
   aisstreamApiKey?: string;
   fetchFn?: typeof fetch;
   nowFn?: () => number;
+  db?: D1DatabaseLike;
 } = {}): AisProvider[] {
   return [
-    createCaelusNetworkProvider(),
+    createCaelusNetworkProvider({ db: options.db, nowFn: options.nowFn }),
     createOpenWatersProvider({ fetchFn: options.fetchFn }),
     createDigitrafficProvider({ fetchFn: options.fetchFn, nowFn: options.nowFn }),
     createKystverketProvider({ fetchFn: options.fetchFn }),
@@ -85,6 +88,7 @@ export async function routeAisPositions(
       aisstreamApiKey: options.aisstreamApiKey,
       fetchFn: options.fetchFn,
       nowFn,
+      db: options.db,
     });
 
   // Sort by explicit priority table (unknown providers preserve relative order after known ones)

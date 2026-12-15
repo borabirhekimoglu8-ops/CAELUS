@@ -15,6 +15,7 @@ members = [
     "crates/caelus_plugin_collector",
     "crates/caelus_plugin_ingest",
     "crates/caelus_plugin_glb_forge",
+    "crates/caelus_station",
     "daemon",
     "verification",
 ]

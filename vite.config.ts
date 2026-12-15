@@ -90,6 +90,8 @@ function caelusEdgeFunctionsPlugin(): Plugin {
     '/api/v1/ports/activity': '/functions/api/v1/ports/activity.ts',
     '/api/v1/navwarnings': '/functions/api/v1/navwarnings.ts',
     '/api/v1/entities': '/functions/api/v1/entities/index.ts',
+    '/api/v1/network/coverage': '/functions/api/v1/network/coverage.ts',
+    '/api/v1/network/my-stations': '/functions/api/v1/network/my-stations.ts',
   };
   return {
     name: 'caelus-edge-functions',
@@ -1110,6 +1112,35 @@ function buildOfflineV1ProxyFallback(repoRoot: string) {
       }
       if (p === '/api/v1/traffic/live') {
         return send({ ok: true, source_mode: 'KAYITLI TEKRAR', airgap_strict: true, fetched_at: nowIso, vessel_count: 0, vessels: [] });
+      }
+      if (p === '/api/v1/network/coverage') {
+        return send({
+          ok: true,
+          db_bound: false,
+          active_stations: 0,
+          quarantined_stations: 0,
+          live_vessels: 0,
+          messages_last_hour: 0,
+          stations: [],
+          free_tier_capacity: {
+            d1_daily_write_limit: 100_000,
+            worker_daily_request_limit: 100_000,
+            estimated_max_raw_messages_per_day_free_plan: 1_800_000,
+            aggregation_window_s: 60,
+          },
+          contributor_programme: { min_avg_vessels_per_day: 10, min_uptime_7d_pct: 90 },
+          fetched_at_utc: nowIso,
+        });
+      }
+      if (p === '/api/v1/network/my-stations') {
+        return send({
+          ok: true,
+          signed_in: false,
+          company_pro_unlocked: false,
+          thresholds: { min_avg_vessels_per_day: 10, min_uptime_7d_pct: 90 },
+          stations: [],
+          fetched_at_utc: nowIso,
+        });
       }
       if (p === '/api/v1/traffic/straits') {
         return send({ ok: true, mode: 'ÇEVRİMDIŞI ÖNBELLEK', airgap_strict: true, fetched_at: nowIso, total_vessels_in_corridors: 0, straits: [] });

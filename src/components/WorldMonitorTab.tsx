@@ -12,6 +12,7 @@ import {
 } from '../i18n';
 import { useCarbonDaemonStore } from '../modules/carbonDaemonStore';
 import { sha256HexSync } from '../core/provenance';
+import { CaelusNetworkPanel } from './CaelusNetworkPanel';
 import {
   fetchLiveFeedsStatus,
   fetchLiveResearchCitations,
@@ -445,6 +446,9 @@ export const WorldMonitorTab: React.FC = () => {
           </div>
         ))}
       </div>
+
+      {/* CAELUS Ağı — Public Coverage Map & My Station Contributor Programme */}
+      <CaelusNetworkPanel />
 
       {/* Live Straits & Chokepoints Matrix */}
       <div

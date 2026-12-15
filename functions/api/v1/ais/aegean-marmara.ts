@@ -83,6 +83,7 @@ export async function buildAegeanMarmaraAisPayload(
     { bbox: AEGEAN_MARMARA_BBOX },
     {
       aisstreamApiKey: aisStreamKey,
+      db: env?.DB,
       timeoutMs: 4000,
       ...routerOverrides,
       nowFn,

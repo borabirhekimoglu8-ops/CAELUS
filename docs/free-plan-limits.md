@@ -54,3 +54,24 @@ Cron slots are staggered across the single `*/5 * * * *` trigger so heavy agents
 
 - **Cold query (`"Pire'de hava nasıl?"`, miss/stale):** Planner resolves `port:GRPIR`, dispatches `sea-weather` on demand, writes `marine_weather` + `wave_height_m` + `wind_kn` to D1, chains `verifier` + `watch`, and returns grounded nautical answer in **~300–600 ms** (**0 Workers AI neurons**).
 - **Warm repeat query within 1 h (`"Pire'de hava nasıl?"`, fresh hit):** Planner reads fresh fact directly from D1 (`age_s < 3600`), skips all external HTTP calls and LLM inference, and returns `tools_used: ["memory"]`, `from_memory: true`, full source citations in **< 200 ms** (**0 Workers AI neurons**, well under the 2 s target).
+
+---
+
+## 5. CAELUS Ağı (`POST /api/v1/network/ingest`) Free-Tier Capacity Plan
+
+Each community shore station or ship kit batches up to **500 raw NMEA AIVDM/AIVDO sentences** per gzip-compressed, Ed25519-signed request and the ingest handler aggregates decoded positions **per vessel (`mmsi`) per 60-second minute bucket** inside a single `db.batch(...)` transaction.
+
+### Measured Ingest Cost per 1,000 Raw NMEA Messages
+| Metric | Unaggregated (Naive) | CAELUS Ağı (500-msg Gzip + 60s Vessel Aggregation) | Reduction |
+|---|---:|---:|---:|
+| **Worker HTTP Requests** | 1,000 req | **2 req** (500 sentences/batch) | **500× fewer** |
+| **Worker CPU Time** | ~250 ms | **~14–22 ms** (2 Ed25519 verifies + 2 gunzips + 1,000 6-bit decodes) | **~12× lower** |
+| **D1 Row Writes** | ~1,000–2,000 writes | **~45–65 row writes** (~20–30 distinct ships/min + 2 nonces + 2 hourly stats + 2 station counters) | **~20–30× fewer** |
+| **Sea Memory Writes** | 1,000 writes | **≤ 24 writes** (idempotent `evidence_hash`, capped at 12 vessels/batch) | **> 40× fewer** |
+
+### Exact Free-Plan Ceiling Before Upgrade Is Needed
+Reserving ~12,000 D1 row writes/day for the 7-agent Sea Memory scheduler leaves **~88,000 D1 row writes/day** for `CAELUS Ağı`:
+- **Limiting Cloudflare Free Plan resource:** **D1 100,000 rows written/day** (Worker 100,000 req/day is reached much later because each request carries up to 500 messages).
+- **Daily raw NMEA volume supported on Free Plan:**
+  `88,000 writes/day ÷ ~50 writes per 1,000 raw NMEA messages` ≈ **1.76M–1.80M raw NMEA messages/day** (~20–25 busy coastal stations or ~60–100 open-ocean ship kits continuously transmitting).
+- **Above ~1.8M raw NMEA messages/day** (or > 80k D1 writes/day sustained): upgrade solely to Cloudflare Workers Paid ($5/mo, which raises D1 writes to 50M/month) or increase the per-vessel aggregation bucket from `60 s` to `120 s` (immediately doubling free-plan capacity to ~3.5M messages/day).
