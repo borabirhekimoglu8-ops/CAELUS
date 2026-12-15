@@ -66,6 +66,10 @@ import { WORLD_HERO_COPY, WORLD_PORT_GALLERY, type WorldPortPhotoEntry } from '.
 
 import type { MenuPersonaId } from '../domain/navigation/menuModel';
 import { formatDailyCoverSentence } from '../domain/today/dailyCoverSentence';
+import {
+  AskCoreContextButton,
+  type CoreScreenContextPayload,
+} from './ui/AskCoreContextButton';
 import type {
   BugunActionTarget,
   BugunFleetVesselLite,
@@ -162,6 +166,7 @@ interface HomeHubScreenProps {
   commercialNetEur?: number | null;
   logoResetPulse?: number;
   onSelectVesselByImo?: (imo: string) => void;
+  onAskCore?: (context: CoreScreenContextPayload) => void;
 }
 
 type ModuleGroupFilter = 'all' | 'nav' | 'fleet' | 'comm' | 'vault';
@@ -585,6 +590,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
   commercialNetEur = null,
   logoResetPulse = 0,
   onSelectVesselByImo,
+  onAskCore,
 }) => {
   const { t, tf, locale } = useI18n();
   const copy = V6_HOME_COPY[locale] ?? V6_HOME_COPY.en;
@@ -1462,6 +1468,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     shipsAtSeaCount={shipsAtSeaCount}
                     onSituationAction={handleBugunSituationAction}
                     onAlertCountChange={setBugunAlertCount}
+                    onAskCore={onAskCore}
                   />
                 </Suspense>
               )}
@@ -2835,7 +2842,40 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
               const barDomain = TAB_DOMAIN[activeTab];
               const barMods = barDomain ? OPERATIONAL_MODULES_15.filter((m) => MODULE_DOMAIN[m.id] === barDomain) : [];
               const content = tabContentRenderer ? tabContentRenderer(activeTab) : null;
-              if (barMods.length === 0) return content;
+              const needsExternalAskCore =
+                Boolean(onAskCore) &&
+                (activeTab === 'worldmonitor' ||
+                  activeTab === 'market_watch' ||
+                  activeTab === 'gbrain');
+              const askCoreBar =
+                needsExternalAskCore && onAskCore ? (
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'flex-end',
+                      padding: '0 0 10px',
+                    }}
+                  >
+                    <AskCoreContextButton
+                      context={{
+                        screenId: activeTab,
+                        shipImo: selectedVessel?.imo ?? null,
+                        shipName: selectedVessel?.name ?? null,
+                        portUnlocode: destinationPort?.unlocode ?? originPort?.unlocode ?? null,
+                        portName: destinationPort?.name ?? originPort?.name ?? null,
+                      }}
+                      onAskCore={onAskCore}
+                    />
+                  </div>
+                ) : null;
+              if (barMods.length === 0) {
+                return (
+                  <>
+                    {askCoreBar}
+                    {content}
+                  </>
+                );
+              }
               return (
                 <div style={{ display: 'flex', flexDirection: 'column', height: activeTab === 'fleet_studio' ? '100%' : undefined, minHeight: 0 }}>
                   <nav className="caelus-v6-funcbar" data-testid="v6-domain-funcbar" aria-label={copy.domainsHeading}>
@@ -2852,6 +2892,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                       </button>
                     ))}
                   </nav>
+                  {askCoreBar}
                   <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>{content}</div>
                 </div>
               );
