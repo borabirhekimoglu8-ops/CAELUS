@@ -5,6 +5,10 @@ edition.workspace = true
 publish = false
 description = "CAELUS OS Pure-Rust Synchronous & Headless Neuro-Symbolic Kernel"
 
+[features]
+default = ["real-z3"]
+real-z3 = []
+
 [dependencies]
 caelus_spark_gate = { path = "../caelus_spark_gate" }
 blake3.workspace = true

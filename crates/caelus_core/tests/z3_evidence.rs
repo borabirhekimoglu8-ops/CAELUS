@@ -7,6 +7,10 @@
 //! Regenerate after changing a rule or a case:
 //! `CAELUS_WRITE_Z3_EVIDENCE=1 cargo test -p caelus_core --test z3_evidence`
 
+use caelus_core::situation_engine::{
+    decide_port_entry_z3, EnteredCertificateFact, PortEntryDecisionVerdict, PortEntryForecastInput,
+    PortEntryPortInput, PortEntrySituationInput, PortEntryVesselInput,
+};
 use caelus_core::z3_formal::{
     z3_solver_version, FacilityGovernanceFact, MaritimeActionProposal, Z3FormalVerdict,
     Z3IncrementalSolver, RULE_INV_BERTH_DRAFT, RULE_INV_PAX_CAP,
@@ -183,9 +187,104 @@ fn build_evidence() -> Value {
             "verdict": verdict_str(res.verdict),
             "unsat_core": res.unsat_core_ids,
             "smt2_sha256": res.smt2_sha256,
+            "elapsed_micros": res.elapsed_micros,
             "plan": plan,
         }));
     }
+
+    // 4. Port-entry situation engine (M19, M40 UKC, weather, ECA, statutory certificates).
+    let certs = |iopp_exp: &str| {
+        [
+            "load-line",
+            "csscc",
+            "csse",
+            "cssr",
+            "smc",
+            "issc",
+            "iapp",
+            "bwm",
+            "mlc",
+            "bunkers",
+            "wreck",
+            "eu-ihm",
+        ]
+        .into_iter()
+        .map(|k| EnteredCertificateFact {
+            kind: k.to_string(),
+            present: true,
+            expires_on: Some("2027-06-01".to_string()),
+        })
+        .chain(std::iter::once(EnteredCertificateFact {
+            kind: "iopp".to_string(),
+            present: true,
+            expires_on: Some(iopp_exp.to_string()),
+        }))
+        .collect::<Vec<_>>()
+    };
+    let pe_ok_in = PortEntrySituationInput {
+        vessel: PortEntryVesselInput {
+            imo: Some("9357597".to_string()),
+            name: Some("MV REF".to_string()),
+            loa_m: Some(180.0),
+            beam_m: Some(28.0),
+            draft_m: Some(8.5),
+            ship_type: Some("container".to_string()),
+            gross_tonnage: Some(18_000.0),
+            flag_iso2: Some("TR".to_string()),
+            block_coeff: Some(0.75),
+            approach_speed_kn: Some(6.0),
+            fuel_sulphur_pct: Some(0.08),
+            certificates: Some(certs("2027-06-01")),
+        },
+        port: PortEntryPortInput {
+            unlocode: Some("GRPIR".to_string()),
+            name: Some("Piraeus".to_string()),
+            country_iso2: Some("GR".to_string()),
+            in_eca: Some(true),
+            berth_max_loa_m: Some(220.0),
+            berth_max_beam_m: Some(32.5),
+            depth_m: Some(12.5),
+            tide_m: Some(0.2),
+            required_min_ukc_m: Some(1.0),
+        },
+        eta_date: Some("2026-12-20".to_string()),
+        eta_epoch_ms: None,
+        days_in_port: Some(2),
+        forecast_at_eta: PortEntryForecastInput {
+            hs_m: Some(1.0),
+            wind_kn: Some(18.0),
+        },
+    };
+    let pe_ok = decide_port_entry_z3(&pe_ok_in);
+    cases.push(json!({
+        "id": "port_entry_piraeus_compliant",
+        "kind": "port_entry_situation",
+        "description": "Container ship at Piraeus passes M19 berth, M40 UKC, weather, ECA sulphur and all applicable statutory certificates.",
+        "expected": "SAT",
+        "required_core": [],
+        "verdict": if pe_ok.verdict == PortEntryDecisionVerdict::Allowed { "SAT" } else { "UNSAT" },
+        "unsat_core": pe_ok.unsat_core_ids,
+        "smt2_sha256": pe_ok.proof_sha256,
+        "elapsed_micros": pe_ok.elapsed_micros,
+    }));
+
+    let mut pe_bad_in = pe_ok_in;
+    pe_bad_in.vessel.draft_m = Some(11.2);
+    pe_bad_in.port.depth_m = Some(12.57);
+    pe_bad_in.port.tide_m = Some(0.0);
+    pe_bad_in.vessel.certificates = Some(certs("2026-12-17"));
+    let pe_bad = decide_port_entry_z3(&pe_bad_in);
+    cases.push(json!({
+        "id": "port_entry_piraeus_ukc_and_iopp_violation",
+        "kind": "port_entry_situation",
+        "description": "Draft 11.2 m exceeds available 10.8 m (M40_UKC) and IOPP expires 3 days before arrival (CERT_IOPP).",
+        "expected": "UNSAT",
+        "required_core": ["CERT_IOPP", "M40_UKC"],
+        "verdict": if pe_bad.verdict == PortEntryDecisionVerdict::Allowed { "SAT" } else { "UNSAT" },
+        "unsat_core": pe_bad.unsat_core_ids,
+        "smt2_sha256": pe_bad.proof_sha256,
+        "elapsed_micros": pe_bad.elapsed_micros,
+    }));
 
     let all_as_expected = cases.iter().all(case_as_expected);
     json!({
