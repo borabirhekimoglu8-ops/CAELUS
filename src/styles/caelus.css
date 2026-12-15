@@ -84,7 +84,7 @@ body,
   overflow-y: auto;
   z-index: 36;
   container-type: inline-size;
-  transition: width 160ms var(--ease-aerospace, ease), background-color 140ms ease;
+  transition: width 160ms var(--ease-aerospace, ease);
 }
 
 .caelus-primary-rail[data-hover-expanded="true"] {
@@ -122,7 +122,7 @@ html[data-lighting="day"] .caelus-primary-rail[data-hover-expanded="true"] {
   text-align: left;
   white-space: nowrap;
   overflow: hidden;
-  transition: background-color 120ms ease, color 120ms ease, border-color 120ms ease;
+  transition: background-color 90ms ease, color 90ms ease, border-color 90ms ease;
 }
 
 .caelus-primary-rail-item:hover {
@@ -1094,7 +1094,7 @@ html[data-lighting="day"] .caelus-primary-rail[data-hover-expanded="true"] {
   --caelus-ink-primary: #071729;
   --caelus-ink-secondary: #1E334A;
   --caelus-ink-muted: #3E546C;
-  --caelus-gold-text: #7C5B1E;
+  --caelus-gold-text: #684A14;
   --caelus-accent-cyan: #0F6B66;
   --caelus-accent-navy: #071729;
   --caelus-focus-ring: #071729;
