@@ -15,6 +15,8 @@ pub mod kuzu_ontology;
 pub mod merkle_sync;
 pub mod pier_crdt;
 pub mod redb_rkyv_store;
+#[cfg(feature = "real-graph")]
+pub mod ryu_real;
 pub mod spark_rapids_lakehouse;
 pub mod trajectory_delta;
 

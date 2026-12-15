@@ -26,7 +26,7 @@ flowchart TD
     subgraph NEURO["Workstream 3: Neuro-Symbolic Proof Loop (verification/lean4/)"]
         LLM["Local Quantized GGUF LLM + GBNF Pushdown Automaton\n(CARBON_OPERATIONAL_PLAN_GBNF)"]
         QNT["Exact Fixed-Point Boundary Quantizer\n(mm: i64, ckn: u32, mnm: u32, tenths_hr: u32, cents: i64)"]
-        Z3["Fast Gate: Z3 QF_LIA (< 8 ms)\nZero IEEE-754 Floats"]
+        Z3["Fast Gate: Pure-Rust QF_LIA verifier + real Z3 cross-check (z3 0.20, default)\nZero IEEE-754 Floats"]
         LEAN["Deep Gate: Sandboxed Lean 4 Kernel (< 500 ms)\nCaelusMaritime.Invariants (0 sorry, 0 custom axioms)"]
         LLM --> QNT --> Z3 --> LEAN
     end
@@ -50,6 +50,8 @@ flowchart TD
 ---
 
 ## 2. Exact Fixed-Point Quantization Table (`crates/caelus_core/src/fixed_point.rs`)
+
+> **Implementation note:** `crates/caelus_core/src/z3_formal.rs` is a pure-Rust linear verifier. Since the `real-z3` feature became default, `crates/caelus_core/src/z3_real.rs` re-decides every verdict with the real Z3 solver (negated invariant, UNSAT = proven; SAT/UNKNOWN fail closed) and any disagreement rejects the proposal (`Z3_REAL_SOLVER_DISAGREEMENT`). The `< 8 ms` figure comes from the `z3_maritime_gates` test and was measured before the real-Z3 cross-check existed; it has not been re-measured for the real solver.
 
 Neither Z3 (`QF_LIA`) nor the Lean 4 proof kernel ever evaluates raw IEEE-754 floating-point values (`NaN`, `±Inf`, `-0.0`, rounding drift). All maritime physical quantities are quantized at the ingestion boundary:
 

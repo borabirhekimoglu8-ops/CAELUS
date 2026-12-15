@@ -395,8 +395,33 @@ const distOutDir = path.join(root, 'dist', 'generated');
 const primarySbomPath = path.join(publicOutDir, 'sbom.cdx.json');
 const primarySigPath = path.join(publicOutDir, 'sbom.cdx.json.sig');
 
+function sleepSyncMs(delayMs) {
+  try {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delayMs);
+  } catch {
+    const end = Date.now() + delayMs;
+    while (Date.now() < end) {
+      // fallback spin if Atomics.wait is disallowed
+    }
+  }
+}
+
+function writeFileSyncRetry(targetPath, content, attempts = 8) {
+  for (let i = 0; i < attempts; i++) {
+    try {
+      fs.writeFileSync(targetPath, content, 'utf8');
+      return;
+    } catch (err) {
+      const code = err && typeof err === 'object' ? err.code : '';
+      const retryable = code === 'UNKNOWN' || code === 'EBUSY' || code === 'EPERM' || code === 'EACCES';
+      if (!retryable || i === attempts - 1) throw err;
+      sleepSyncMs(75 * (i + 1));
+    }
+  }
+}
+
 fs.mkdirSync(publicOutDir, { recursive: true });
-fs.writeFileSync(primarySbomPath, bomJson, 'utf8');
+writeFileSyncRetry(primarySbomPath, bomJson);
 
 // 6. Sign & Self-Verify via F*-Verified Rust `caelus_sbom_signer` (`libcrux-ed25519` + `ML-KEM-768`)
 function findOrBuildSbomSigner() {
@@ -453,8 +478,8 @@ if (!nodeCrossVerified) {
 
 for (const mirrorDir of [siteOutDir, distOutDir]) {
   fs.mkdirSync(mirrorDir, { recursive: true });
-  fs.writeFileSync(path.join(mirrorDir, 'sbom.cdx.json'), bomJson, 'utf8');
-  fs.writeFileSync(path.join(mirrorDir, 'sbom.cdx.json.sig'), sigJsonText, 'utf8');
+  writeFileSyncRetry(path.join(mirrorDir, 'sbom.cdx.json'), bomJson);
+  writeFileSyncRetry(path.join(mirrorDir, 'sbom.cdx.json.sig'), sigJsonText);
 }
 
 function readBytesForManifestHash(absPath) {
@@ -487,7 +512,7 @@ if (fs.existsSync(manifestPath)) {
     }
   }
   outLines.push('');
-  fs.writeFileSync(manifestPath, outLines.join('\n'), 'utf8');
+  writeFileSyncRetry(manifestPath, outLines.join('\n'));
 }
 
 const cargoCount = components.filter((c) => c.properties?.some((p) => p.value === 'cargo')).length;

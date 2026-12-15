@@ -72,6 +72,18 @@ verify-output/
 playwright-report/
 .wrangler-dist-app/
 public/wasm/
+# Local verification scratch output
+.z3-trace
+*.z3-trace
+**/.z3-trace
+/t[0-9]*.txt
+/test-workspace.txt
+/*-build.txt
+/check-log.txt
+/real-z3-check-log.txt
+/data/user_vault/
+/data/memory_gate_latest.pqseal.json
+
 .claude/*
 !.claude/skills/
 !.claude/skills/**
