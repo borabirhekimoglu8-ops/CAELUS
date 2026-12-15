@@ -11,8 +11,25 @@ import { HomeHubScreen } from './components/HomeHubScreen';
 import { HolographicCaelusBackdrop } from './components/HolographicCaelusBackdrop';
 import { PassageSimulatorShell } from './components/PassageSimulatorShell';
 import { TopTelemetryBar } from './components/hud/TopTelemetryBar';
-import { CommandPaletteOS, type CommandQuickActionId } from './components/command/CommandPaletteOS';
+import type { CommandQuickActionId } from './components/command/CommandPaletteOS';
 import { PrimaryNavigationRail, type PrimaryDomainId } from './components/layout/PrimaryNavigationRail';
+import { readBrowserFeatureFlags } from './domain/flags/featureFlags';
+import {
+  applyAccessibilityPrefsToDom,
+  readAccessibilityPrefs,
+  type AccessibilityPrefs,
+} from './theme/accessibilityPrefs';
+import {
+  readNavFavourites,
+  readNavRecents,
+  readStoredMenuPersona,
+  recordNavRecent,
+  resolveMenuPersona,
+  toggleNavFavourite,
+  writeStoredMenuPersona,
+  type MenuPersonaId,
+  type NavRecentEntry,
+} from './domain/navigation/menuModel';
 import { ProvenancePopover } from './components/ui/ProvenancePopover';
 import { CaelusErrorBoundary } from './components/ui/CaelusErrorBoundary';
 import { UniversalDropOverlay } from './components/UniversalDropOverlay';
@@ -108,6 +125,9 @@ import {
 } from './data/fleetVaultStore';
 
 // Lazy-loaded heavy modules to strictly enforce <= 250 KB gzip initial JS bundle budget
+const CommandPaletteOSLazy = lazy(() =>
+  import('./components/command/CommandPaletteOS').then((m) => ({ default: m.CommandPaletteOS }))
+);
 const FleetStudioView = lazy(() =>
   import('./views/FleetStudio/FleetStudioView').then((m) => ({ default: m.FleetStudioView }))
 );
@@ -462,6 +482,88 @@ const AppInner: React.FC = () => {
   }, []);
   const preDemoLightingRef = useRef<LightingThemePreference | null>(null);
   const [role, setRole] = useState<RoleId>('executive');
+
+  // Task 11 PR 1: Feature flags (`new_menu`), Accessibility prefs, Menu Persona, Favourites & Recents
+  const featureFlags = useMemo(() => readBrowserFeatureFlags(), []);
+  const newMenuEnabled = featureFlags.new_menu;
+  const [accessibilityPrefs, setAccessibilityPrefs] = useState<AccessibilityPrefs>(readAccessibilityPrefs);
+  useLayoutEffect(() => {
+    applyAccessibilityPrefsToDom(accessibilityPrefs);
+  }, [accessibilityPrefs]);
+
+  const [explicitMenuPersona, setExplicitMenuPersona] = useState<MenuPersonaId | null>(readStoredMenuPersona);
+  const activeMenuPersona = useMemo(
+    () => resolveMenuPersona({ explicitPersona: explicitMenuPersona, platformRole: role }),
+    [explicitMenuPersona, role]
+  );
+  const handleChangeMenuPersona = useCallback((next: MenuPersonaId) => {
+    setExplicitMenuPersona(next);
+    writeStoredMenuPersona(next);
+  }, []);
+
+  const [navFavourites, setNavFavourites] = useState<PrimaryDomainId[]>(() => readNavFavourites());
+  const handleToggleNavFavourite = useCallback((domain: PrimaryDomainId) => {
+    setNavFavourites((prev) => toggleNavFavourite(prev, domain));
+  }, []);
+  const [navRecents, setNavRecents] = useState<NavRecentEntry[]>(() => readNavRecents());
+  const [cmdOsQuery, setCmdOsQuery] = useState<string>('');
+
+  // Record last 3 real visited ships & ports automatically (zero sample items)
+  useEffect(() => {
+    if (!selectedVessel) return;
+    setNavRecents((prev) =>
+      recordNavRecent(prev, {
+        kind: 'ship',
+        id: selectedVessel.imo,
+        label: selectedVessel.name,
+        sublabel: `IMO ${selectedVessel.imo}`,
+      })
+    );
+  }, [selectedVessel]);
+
+  useEffect(() => {
+    if (!originPort) return;
+    setNavRecents((prev) =>
+      recordNavRecent(prev, {
+        kind: 'port',
+        id: originPort.unlocode,
+        label: originPort.name,
+        sublabel: originPort.unlocode,
+      })
+    );
+  }, [originPort]);
+
+  useEffect(() => {
+    if (!destinationPort) return;
+    setNavRecents((prev) =>
+      recordNavRecent(prev, {
+        kind: 'port',
+        id: destinationPort.unlocode,
+        label: destinationPort.name,
+        sublabel: destinationPort.unlocode,
+      })
+    );
+  }, [destinationPort]);
+
+  // Lightweight global Ctrl+K & Shift+P shortcuts (keeps CommandPaletteOS cleanly lazy-loaded)
+  useEffect(() => {
+    const onGlobalKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOsPulse((n) => n + 1);
+      } else if ((e.ctrlKey || e.metaKey || e.altKey) && e.shiftKey && e.key.toLowerCase() === 'p') {
+        const target = e.target as HTMLElement | null;
+        const tag = target?.tagName?.toLowerCase();
+        if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+          return;
+        }
+        e.preventDefault();
+        setRedacted((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onGlobalKey);
+    return () => window.removeEventListener('keydown', onGlobalKey);
+  }, []);
 
   // Hydrate vessel from URL ?imo= on cold boot / F5 reload
   useEffect(() => {
@@ -1772,6 +1874,21 @@ const AppInner: React.FC = () => {
             vessel: selectedVessel ? `${selectedVessel.name} (${selectedVessel.imo})` : null,
           }}
           visionCtx={visionModulesCtx}
+          newMenuEnabled={newMenuEnabled}
+          menuPersona={activeMenuPersona}
+          onChangeMenuPersona={handleChangeMenuPersona}
+          accessibilityPrefs={accessibilityPrefs}
+          onChangeAccessibilityPrefs={setAccessibilityPrefs}
+          featureFlags={featureFlags}
+          exportHandlers={{
+            onPrintA4: () => handleCommandQuickAction('print_white_a4'),
+            onPrintAuthority: () => handleCommandQuickAction('print_redacted_authority'),
+            onCopySummary: () => handleCommandQuickAction('copy_5line_summary'),
+            onOpenStudio3d: () => {
+              setScreen('home');
+              setHomeTab('fleet_studio');
+            },
+          }}
           onClickBrand={() => {
             setScreen('home');
             setHomeTab('passage');
@@ -1782,7 +1899,10 @@ const AppInner: React.FC = () => {
           onToggleRedaction={() => setRedacted((v) => !v)}
           onToggleBoardMode={() => setBoardMode((v) => !v)}
           onToggleForensicHud={() => setForensicHudOpen((v) => !v)}
-          onOpenCommandOS={() => setCmdOsPulse((n) => n + 1)}
+          onOpenCommandOS={() => {
+            setCmdOsQuery('');
+            setCmdOsPulse((n) => n + 1);
+          }}
         />
 
         <div
@@ -1805,6 +1925,59 @@ const AppInner: React.FC = () => {
               expanded={railExpanded}
               onToggleExpanded={() => setRailExpanded((v) => !v)}
               onSelectDomain={handleSelectPrimaryDomain}
+              newMenuEnabled={newMenuEnabled}
+              menuPersona={activeMenuPersona}
+              badgeCounts={{
+                fleetCount: allFleetVessels.length,
+                activeVoyageCount: originPort && destinationPort ? 1 : 0,
+                openIngestCount: ingestJobs.length,
+                warningCount: activeWatchlistAlerts.filter((a) => !a.dismissed).length,
+              }}
+              selectedShip={
+                selectedVessel
+                  ? { imo: selectedVessel.imo, name: selectedVessel.name }
+                  : null
+              }
+              favourites={navFavourites}
+              recents={navRecents}
+              onToggleFavourite={handleToggleNavFavourite}
+              onSelectRecent={(rec) => {
+                if (rec.kind === 'ship') {
+                  const found = allFleetVessels.find((v) => v.imo === rec.id);
+                  if (found) setSelectedVessel(found);
+                  setScreen('home');
+                  setHomeTab('fleet_studio');
+                } else {
+                  const port = getPortByUnlocode(rec.id);
+                  if (port) {
+                    if (!originPort || originPort.unlocode === port.unlocode) setOriginPort(port);
+                    else setDestinationPort(port);
+                  }
+                  setScreen('home');
+                  setHomeTab('passage');
+                }
+              }}
+              onOpenQuickJump={(q) => {
+                setCmdOsQuery(q ?? '');
+                setCmdOsPulse((n) => n + 1);
+              }}
+              onClickHomeLogo={() => {
+                setScreen('home');
+                setHomeTab('passage');
+              }}
+              onShipShortcutCerts={() => ensureRouteAndEnterPassage('class_fleet')}
+              onShipShortcutRoute={() => {
+                if (activeRoute) {
+                  setScreen('passage');
+                } else {
+                  setScreen('home');
+                  setHomeTab('passage');
+                }
+              }}
+              onShipShortcutTwin={() => {
+                setScreen('home');
+                setHomeTab('fleet_studio');
+              }}
             />
           )}
 
@@ -1955,6 +2128,8 @@ const AppInner: React.FC = () => {
                 <HomeHubScreen
                   originPort={originPort}
                   destinationPort={destinationPort}
+                  newMenuEnabled={newMenuEnabled}
+                  fleetCount={allFleetVessels.length}
                   onSelectOrigin={setOriginPort}
                   onSelectDestination={setDestinationPort}
                   onLaunchPassage={() => {
@@ -2064,25 +2239,30 @@ const AppInner: React.FC = () => {
           </div>
         )}
 
-        {/* Keyboard-First Fuzzy Command Palette OS (Ctrl+K, Ctrl+Shift+P, Modules M01–M50, UN/LOCODE, IMO, CARBON Vault) */}
-        <CommandPaletteOS
-          airgapStrict={daemonState.airgapStrict}
-          onAirgapChanged={(next) => carbonDaemonStore.applyAirgapState(next)}
-          onToggleRedaction={() => setRedacted((v) => !v)}
-          onSelectEntity={handleSelectVaultEntity}
-          onSelectModule={handleJumpToModule}
-          onSelectPort={(port) => {
-            if (!originPort) setOriginPort(port);
-            else if (port.unlocode !== originPort.unlocode) {
-              setDestinationPort(port);
-              setScreen('passage');
-            }
-          }}
-          onSelectVessel={(vessel) => setSelectedVessel(vessel)}
-          onTriggerAction={handleCommandQuickAction}
-          vessels={allFleetVessels}
-          externalOpenTrigger={cmdOsPulse}
-        />
+        {/* Keyboard-First Fuzzy Quick Jump ("Hızlı git", Ctrl+K, Shift+P, Lazy-Loaded) */}
+        {cmdOsPulse > 0 && (
+          <Suspense fallback={null}>
+            <CommandPaletteOSLazy
+              airgapStrict={daemonState.airgapStrict}
+              onAirgapChanged={(next) => carbonDaemonStore.applyAirgapState(next)}
+              onToggleRedaction={() => setRedacted((v) => !v)}
+              onSelectEntity={handleSelectVaultEntity}
+              onSelectModule={handleJumpToModule}
+              onSelectPort={(port) => {
+                if (!originPort) setOriginPort(port);
+                else if (port.unlocode !== originPort.unlocode) {
+                  setDestinationPort(port);
+                  setScreen('passage');
+                }
+              }}
+              onSelectVessel={(vessel) => setSelectedVessel(vessel)}
+              onTriggerAction={handleCommandQuickAction}
+              vessels={allFleetVessels}
+              externalOpenTrigger={cmdOsPulse}
+              initialQuery={cmdOsQuery}
+            />
+          </Suspense>
+        )}
 
         {guidedDemoActive && (
           <Suspense fallback={null}>

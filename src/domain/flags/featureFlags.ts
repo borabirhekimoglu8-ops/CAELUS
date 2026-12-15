@@ -18,7 +18,7 @@ export type CaelusFeatureFlagMap = Record<CaelusFeatureFlag, boolean>;
 
 export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   weather_selfhost: true,
-  new_menu: false,
+  new_menu: true,
   ocean_intro: false,
   sea_twin_beta: false,
   sea_layers: false,
@@ -87,6 +87,17 @@ export function readBrowserFeatureFlags(
         layers.push(parseFlagOverrideString(saved));
       }
     }
+    if (st) {
+      const perKey: Partial<CaelusFeatureFlagMap> = {};
+      for (const flagName of CAELUS_FEATURE_FLAGS) {
+        const raw = st.getItem(`caelus_flag_${flagName}`);
+        if (raw != null && raw.trim() !== '') {
+          const parsed = parseFlagOverrideString(`${flagName}=${raw}`);
+          if (typeof parsed[flagName] === 'boolean') perKey[flagName] = parsed[flagName];
+        }
+      }
+      if (Object.keys(perKey).length > 0) layers.push(perKey);
+    }
   } catch {
     // ignore storage errors
   }
@@ -96,6 +107,15 @@ export function readBrowserFeatureFlags(
       const params = new URLSearchParams(qs);
       const flagsParam = params.get('flags');
       if (flagsParam) layers.push(parseFlagOverrideString(flagsParam));
+      const perQuery: Partial<CaelusFeatureFlagMap> = {};
+      for (const flagName of CAELUS_FEATURE_FLAGS) {
+        const raw = params.get(`flag_${flagName}`);
+        if (raw != null && raw.trim() !== '') {
+          const parsed = parseFlagOverrideString(`${flagName}=${raw}`);
+          if (typeof parsed[flagName] === 'boolean') perQuery[flagName] = parsed[flagName];
+        }
+      }
+      if (Object.keys(perQuery).length > 0) layers.push(perQuery);
     }
   } catch {
     // ignore malformed URL

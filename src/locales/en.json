@@ -9,7 +9,7 @@
                 "selectOriginPlaceholder":  "Select origin port...",
                 "selectDestinationPlaceholder":  "Select destination port...",
                 "launchPassageBtn":  "Launch 3D Map \u0026 Simulator",
-                "cmdKLabel":  "Ctrl+K",
+                "cmdKLabel":  "Quick jump",
                 "offlineActive":  "Offline",
                 "airplaneMode":  "Airplane Mode",
                 "onlineLabel":  "Online",

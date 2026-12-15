@@ -31,6 +31,7 @@ interface CommandPaletteOSProps {
   onTriggerAction?: (actionId: CommandQuickActionId) => void;
   vessels?: readonly VerifiedImoVessel[];
   externalOpenTrigger?: number;
+  initialQuery?: string;
 }
 
 export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
@@ -44,25 +45,30 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
   onTriggerAction,
   vessels = [],
   externalOpenTrigger = 0,
+  initialQuery = "",
 }) => {
   const { locale, t, tf } = useI18n();
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [vaultHits, setVaultHits] = useState<HybridSearchHit[]>([]);
   const [daemonWarning, setDaemonWarning] = useState<string | null>(null);
 
   useEffect(() => {
     if (externalOpenTrigger > 0) {
+      if (initialQuery) setQuery(initialQuery);
       setOpen(true);
     }
-  }, [externalOpenTrigger]);
+  }, [externalOpenTrigger, initialQuery]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setOpen((v) => !v);
+        if (externalOpenTrigger === 0) {
+          e.preventDefault();
+          setOpen((v) => !v);
+        }
       } else if ((e.ctrlKey || e.metaKey || e.altKey) && e.shiftKey && e.key.toLowerCase() === "p") {
+        if (externalOpenTrigger > 0) return;
         const target = e.target as HTMLElement | null;
         const tag = target?.tagName?.toLowerCase();
         if (tag === "input" || tag === "textarea" || tag === "select" || target?.isContentEditable) {
@@ -76,7 +82,7 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onToggleRedaction]);
+  }, [externalOpenTrigger, onToggleRedaction]);
 
   // Local offline fuzzy index covering quick corridors, all 50 modules + 2 charts, UN/LOCODE ports, vessels & quick actions
   const localIndexDocs = useMemo<FuzzySearchDoc[]>(() => {
