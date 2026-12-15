@@ -957,20 +957,60 @@ async function handleApiRoute(req, res, reqUrl, distDir) {
   if (pathname === '/api/v1/core/agents') {
     sendJson(res, {
       ok: true,
-      core_name: 'CAELUS Çekirdek',
+      core_name: 'CAELUS Core',
       agent_count: 7,
       max_steps_cap: 6,
+      memory_backed: false,
+      sea_memory: {
+        total_facts: 0,
+        fresh_facts: 0,
+        stale_facts: 0,
+        open_conflicts: 0,
+        open_alerts: 0,
+        sources_down: 0,
+        neurons_used_today: 0,
+        daily_neuron_limit: 10000,
+        free_plan_cron_count: 1,
+      },
       agents: [
-        { id: 'caelus-vessel-harvester', model_tier: 'fast_local', status: 'READY', max_steps: 4 },
-        { id: 'caelus-traffic-agent', model_tier: 'fast_local', status: 'READY', max_steps: 3 },
-        { id: 'caelus-web-research-agent', model_tier: 'reasoning', status: 'READY', max_steps: 4 },
-        { id: 'caelus-spark-verifier', model_tier: 'reasoning', status: 'VERIFIED', max_steps: 2 },
-        { id: 'caelus-port-docs-agent', model_tier: 'fast_local', status: 'READY', max_steps: 4 },
-        { id: 'caelus-finance-class-agent', model_tier: 'reasoning', status: 'READY', max_steps: 4 },
-        { id: 'caelus-vault-voice-agent', model_tier: 'fast_local', status: 'READY', max_steps: 3 },
+        { id: 'caelus-vault-voice-agent', sea_agent_id: 'sea-weather', title_tr: 'Deniz-Hava', title_en: 'Sea Weather', title_el: 'Θαλάσσιος Καιρός', title_fr: 'Météo Marine', schedule: 'hourly (0 * * * *) + on_demand', model_tier: 'deterministic', status: 'IDLE', max_steps: 6, daily_neuron_budget: 0, last_run_utc: null, items_written_last: 0, items_written_today: 0, neurons_used_today: 0, sources_up: 2, sources_down: 0 },
+        { id: 'caelus-traffic-agent', sea_agent_id: 'traffic', title_tr: 'Trafik', title_en: 'Traffic', title_el: 'Κυκλοφορία AIS', title_fr: 'Trafic AIS', schedule: 'every 10 min (*/10 * * * *) + on_demand', model_tier: 'deterministic', status: 'IDLE', max_steps: 3, daily_neuron_budget: 0, last_run_utc: null, items_written_last: 0, items_written_today: 0, neurons_used_today: 0, sources_up: 4, sources_down: 0 },
+        { id: 'caelus-web-research-agent', sea_agent_id: 'regulation', title_tr: 'Mevzuat', title_en: 'Regulation', title_el: 'Νομοθεσία', title_fr: 'Réglementation', schedule: 'daily (0 4 * * *) + on_demand', model_tier: 'reasoning', status: 'IDLE', max_steps: 4, daily_neuron_budget: 1500, last_run_utc: null, items_written_last: 0, items_written_today: 0, neurons_used_today: 0, sources_up: 3, sources_down: 0 },
+        { id: 'caelus-port-docs-agent', sea_agent_id: 'port', title_tr: 'Liman', title_en: 'Port Notices', title_el: 'Ειδοποιήσεις Λιμένα', title_fr: 'Avis Portuaires', schedule: 'every 6 hours (0 */6 * * *) + on_demand', model_tier: 'deterministic', status: 'IDLE', max_steps: 4, daily_neuron_budget: 0, last_run_utc: null, items_written_last: 0, items_written_today: 0, neurons_used_today: 0, sources_up: 2, sources_down: 0 },
+        { id: 'caelus-vessel-harvester', sea_agent_id: 'vessel-identity', title_tr: 'Gemi Kimlik', title_en: 'Vessel Identity', title_el: 'Ταυτότητα Πλοίου', title_fr: 'Identité Navire', schedule: 'on new IMO + on_demand', model_tier: 'fast_local', status: 'IDLE', max_steps: 4, daily_neuron_budget: 0, last_run_utc: null, items_written_last: 0, items_written_today: 0, neurons_used_today: 0, sources_up: 4, sources_down: 0 },
+        { id: 'caelus-spark-verifier', sea_agent_id: 'verifier', title_tr: 'Doğrulayıcı', title_en: 'Verifier', title_el: 'Επαληθευτής', title_fr: 'Vérificateur', schedule: 'on every write batch (event)', model_tier: 'deterministic', status: 'IDLE', max_steps: 2, daily_neuron_budget: 0, last_run_utc: null, items_written_last: 0, items_written_today: 0, neurons_used_today: 0, sources_up: 1, sources_down: 0 },
+        { id: 'caelus-finance-class-agent', sea_agent_id: 'watch', title_tr: 'Gözcü', title_en: 'Watch', title_el: 'Επιτήρηση', title_fr: 'Veille', schedule: 'after each batch (event)', model_tier: 'deterministic', status: 'IDLE', max_steps: 3, daily_neuron_budget: 0, last_run_utc: null, items_written_last: 0, items_written_today: 0, neurons_used_today: 0, sources_up: 1, sources_down: 0 },
       ],
       timestamp_utc: new Date().toISOString(),
     });
+    return true;
+  }
+
+  if (pathname === '/api/v1/core/dispatch' && req.method === 'POST') {
+    const nowIso = new Date().toISOString();
+    sendJson(res, {
+      ok: true,
+      core_name: 'CAELUS Çekirdek',
+      run_id: `run_local_${Date.now()}`,
+      prompt: '',
+      status: 'IDLE',
+      max_steps: 6,
+      max_tokens: 4096,
+      steps_executed: 0,
+      total_tokens_in: 0,
+      total_tokens_out: 0,
+      cache_hits: 0,
+      total_latency_ms: 1,
+      steps: [],
+      citations: [],
+      answer: 'Sea Memory DB unbound in static preview server.',
+      created_at_utc: nowIso,
+    });
+    return true;
+  }
+
+  if (/^\/api\/v1\/core\/runs\/[^/]+\/stream$/.test(pathname)) {
+    sendJson(res, { ok: false, error: 'SEA_MEMORY_DB_UNBOUND' }, 503);
     return true;
   }
 

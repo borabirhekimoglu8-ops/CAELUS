@@ -289,16 +289,52 @@ export interface CoreMetricsTelemetry {
   timestamp_utc: string;
 }
 
+export interface CoreAgentSourceHealth {
+  id: string;
+  label: string;
+  url: string;
+  status: 'up' | 'degraded' | 'down';
+  consecutive_failures: number;
+  last_ok_utc: string | null;
+  last_error_utc: string | null;
+}
+
+export interface CoreSeaMemorySummary {
+  total_facts: number;
+  fresh_facts: number;
+  stale_facts: number;
+  open_conflicts: number;
+  open_alerts: number;
+  sources_down: number;
+  neurons_used_today: number;
+  daily_neuron_limit: number;
+  free_plan_cron_count: number;
+}
+
 export interface CoreAgentInfo {
   id: string;
+  sea_agent_id?: string;
   title_tr?: string;
   title_en?: string;
+  title_el?: string;
+  title_fr?: string;
+  schedule?: string;
   model_tier: string;
   context_scope?: string;
   max_steps: number;
   max_tokens?: number;
+  daily_neuron_budget?: number;
   status: string;
   last_run_utc?: string | null;
+  last_duration_ms?: number | null;
+  items_written_last?: number;
+  items_written_today?: number;
+  neurons_used_today?: number;
+  runs_today?: number;
+  sources_up?: number;
+  sources_down?: number;
+  sources?: CoreAgentSourceHealth[];
+  last_error?: string | null;
   endpoint?: string;
 }
 
@@ -725,8 +761,18 @@ export async function fetchCoreMetrics(): Promise<CoreMetricsTelemetry | null> {
   return res?.data ?? null;
 }
 
-export async function fetchCoreAgents(): Promise<{ core_name: string; agents: CoreAgentInfo[] } | null> {
-  const res = await fetchJsonSafe<{ core_name: string; agents: CoreAgentInfo[] }>('/api/v1/core/agents');
+export async function fetchCoreAgents(): Promise<{
+  core_name: string;
+  memory_backed?: boolean;
+  sea_memory?: CoreSeaMemorySummary;
+  agents: CoreAgentInfo[];
+} | null> {
+  const res = await fetchJsonSafe<{
+    core_name: string;
+    memory_backed?: boolean;
+    sea_memory?: CoreSeaMemorySummary;
+    agents: CoreAgentInfo[];
+  }>('/api/v1/core/agents');
   return res?.data ?? null;
 }
 

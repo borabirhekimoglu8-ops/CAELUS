@@ -1,4 +1,5 @@
 import { jsonResponse, type D1DatabaseLike, type KvNamespaceLike, type PagesEnv } from '../../_shared';
+import { runAgentPipeline } from '../agents/registry';
 import {
   COMPANY_FIELDS,
   SHIP_FIELDS,
@@ -480,7 +481,28 @@ async function getShip(db: D1DatabaseLike, cid: string, sid: string) {
   return shipRowOut(row);
 }
 
-async function createShip(db: D1DatabaseLike, user: SessionUser, cid: string, request: Request) {
+export async function triggerNewImoIdentityHarvest(
+  env: PagesEnv,
+  db: D1DatabaseLike,
+  imo: string
+): Promise<void> {
+  const digits = imo.replace(/\D/g, '');
+  if (digits.length !== 7) return;
+  await runAgentPipeline(
+    { env, db },
+    'vessel-identity',
+    { kind: 'event', subject: { kind: 'vessel', id: digits }, reason: 'company_new_imo' }
+  );
+}
+
+async function createShip(
+  db: D1DatabaseLike,
+  env: PagesEnv,
+  user: SessionUser,
+  cid: string,
+  request: Request,
+  waitUntil?: (p: Promise<unknown>) => void
+) {
   const body = await readJson(request);
   const v = validateShipInput(body, false);
   if (!v.ok) throw new HttpError(422, 'VALIDATION_FAILED', { errors: v.errors });
@@ -498,6 +520,9 @@ async function createShip(db: D1DatabaseLike, user: SessionUser, cid: string, re
     .bind(id, cid, ...cols.map((k) => v.values[k]), JSON.stringify(sources), user.id, now, now)
     .run();
   await audit(db, cid, user.id, 'ship.create', id);
+  if (waitUntil && v.values.imo) {
+    waitUntil(triggerNewImoIdentityHarvest(env, db, String(v.values.imo)).catch(() => {}));
+  }
   return jsonResponse({ ok: true, ship: await getShip(db, cid, id) }, 201);
 }
 
@@ -631,7 +656,12 @@ async function deletePhoto(db: D1DatabaseLike, env: PagesEnv, user: SessionUser,
 
 const ID = '([A-Za-z0-9_-]{4,64})';
 
-export async function handleCompanyApi(request: Request, env: PagesEnv, pathname: string): Promise<Response | null> {
+export async function handleCompanyApi(
+  request: Request,
+  env: PagesEnv,
+  pathname: string,
+  waitUntil?: (p: Promise<unknown>) => void
+): Promise<Response | null> {
   const isAuth = pathname.startsWith('/api/v1/auth/');
   const isCompany = pathname === '/api/v1/companies' || pathname.startsWith('/api/v1/companies/');
   const isInvite = pathname === '/api/v1/invites/accept';
@@ -764,7 +794,7 @@ export async function handleCompanyApi(request: Request, env: PagesEnv, pathname
       }
       if (method === 'POST') {
         await requireMember(db, user, m[1], 'fleet_manager');
-        return await createShip(db, user, m[1], request);
+        return await createShip(db, env, user, m[1], request, waitUntil);
       }
     }
     m = new RegExp(`^/api/v1/companies/${ID}/ships/${ID}$`).exec(pathname);
@@ -818,7 +848,7 @@ export async function handleCompanyApi(request: Request, env: PagesEnv, pathname
     if (err instanceof HttpError) {
       const retry = err.status === 429 ? Number(err.details?.retry_after_seconds ?? 0) : 0;
       return jsonResponse(
-        { ok: false, error: err.code, ...(err.details ?? {}) },
+        { ok: false, error: err.code, ...err.details },
         err.status,
         retry > 0 ? { 'Retry-After': String(retry) } : {}
       );

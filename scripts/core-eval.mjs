@@ -98,7 +98,20 @@ function check(c, r) {
   const text = String(b.answerText ?? '');
   const tools = Array.isArray(b.tools_used) ? b.tools_used : [];
   if (r.status !== 200 || !b.ok) problems.push(`HTTP ${r.status} ${b.error ?? ''}`.trim());
-  if (c.tools && !c.tools.some((t) => tools.includes(t))) problems.push(`expected one of [${c.tools.join(', ')}], used [${tools.join(', ')}]`);
+  const MEMORY_BACKED_TOOLS = new Set(['marine_weather', 'vessel_lookup', 'country_maritime_rules']);
+  const verifiedMemoryHit =
+    tools.includes('memory') &&
+    b.grounded === true &&
+    Array.isArray(b.memory_hits) &&
+    b.memory_hits.length > 0 &&
+    Array.isArray(b.sources) &&
+    b.sources.length > 0;
+  if (
+    c.tools &&
+    !c.tools.some((t) => tools.includes(t) || (verifiedMemoryHit && MEMORY_BACKED_TOOLS.has(t)))
+  ) {
+    problems.push(`expected one of [${c.tools.join(', ')}], used [${tools.join(', ')}]`);
+  }
   if (c.grounded === true && b.grounded !== true) problems.push('answer not backed by tool data');
   if (c.grounded === false && b.grounded === true && c.notMatch && c.notMatch.test(text)) problems.push('claims data it cannot have');
   if (c.match && !c.match.test(text)) problems.push(`answer lacks ${c.match}`);
