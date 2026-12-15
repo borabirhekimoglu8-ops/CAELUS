@@ -199,12 +199,10 @@ function getVaultIdbStore(): ReturnType<typeof createStore> | null {
   return idbStore;
 }
 
+/** Legacy (exportable JWK) device key slot, migrated and removed on first use. */
 const VAULT_ED25519_KEYPAIR_KEY = 'ed25519_device_jwk_v1';
-let cachedEd25519KeyPairPromise: Promise<{
-  privateKey: CryptoKey;
-  publicKey: CryptoKey;
-  publicKeyHex: string;
-}> | null = null;
+const VAULT_ED25519_CRYPTOKEY_KEY = 'ed25519_device_cryptokey_v2';
+let cachedEd25519KeyPairPromise: Promise<LocalEd25519KeyPair> | null = null;
 
 function uint8ToHex(bytes: Uint8Array): string {
   let out = '';
@@ -247,66 +245,129 @@ function decodeDataUrlBytes(dataUrl?: string | null): Uint8Array | null {
   return null;
 }
 
-async function getOrCreateLocalEd25519KeyPair(): Promise<{
+type LocalEd25519KeyPair = {
   privateKey: CryptoKey;
   publicKey: CryptoKey;
   publicKeyHex: string;
-}> {
-  if (cachedEd25519KeyPairPromise) return cachedEd25519KeyPairPromise;
-  cachedEd25519KeyPairPromise = (async () => {
-    const subtle = globalThis.crypto?.subtle;
-    if (!subtle) {
-      throw new Error('WEBCRYPTO_SUBTLE_UNAVAILABLE_FOR_ED25519');
+};
+
+function isStoredCryptoKeyPair(value: unknown): value is LocalEd25519KeyPair {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Partial<LocalEd25519KeyPair>;
+  return (
+    typeof CryptoKey !== 'undefined' &&
+    v.privateKey instanceof CryptoKey &&
+    v.publicKey instanceof CryptoKey &&
+    typeof v.publicKeyHex === 'string' &&
+    /^[a-f0-9]{64}$/.test(v.publicKeyHex)
+  );
+}
+
+export interface Ed25519KeyKvAdapter {
+  get<T>(key: string): Promise<T | undefined>;
+  set(key: string, value: unknown): Promise<void>;
+  del(key: string): Promise<void>;
+}
+
+/**
+ * Loads, migrates (from legacy exportable JWK), or generates a non-extractable WebCrypto Ed25519
+ * device signing keypair using the provided KV storage adapter.
+ */
+export async function resolveOrMigrateEd25519DeviceKeyPair(
+  kv: Ed25519KeyKvAdapter | null
+): Promise<LocalEd25519KeyPair> {
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) {
+    throw new Error('WEBCRYPTO_SUBTLE_UNAVAILABLE_FOR_ED25519');
+  }
+
+  const persist = async (pair: LocalEd25519KeyPair): Promise<boolean> => {
+    if (!kv) return false;
+    try {
+      await kv.set(VAULT_ED25519_CRYPTOKEY_KEY, pair);
+      return true;
+    } catch {
+      // In-memory keypair stays active in restricted IDB contexts
+      return false;
     }
-    const store = getVaultIdbStore();
-    if (store) {
-      try {
-        const stored = await idbGet<{ privateJwk: JsonWebKey; publicJwk: JsonWebKey }>(
-          VAULT_ED25519_KEYPAIR_KEY,
-          store
-        );
-        if (stored?.privateJwk && stored?.publicJwk) {
-          const privateKey = await subtle.importKey(
-            'jwk',
-            stored.privateJwk,
-            { name: 'Ed25519' },
-            false,
-            ['sign']
-          );
-          const publicKey = await subtle.importKey(
-            'jwk',
-            stored.publicJwk,
-            { name: 'Ed25519' },
-            true,
-            ['verify']
-          );
-          const rawPub = new Uint8Array(await subtle.exportKey('raw', publicKey));
-          return { privateKey, publicKey, publicKeyHex: uint8ToHex(rawPub) };
-        }
-      } catch {
-        // Regenerate fresh device Ed25519 keypair below
+  };
+
+  if (kv) {
+    try {
+      const current = await kv.get<unknown>(VAULT_ED25519_CRYPTOKEY_KEY);
+      if (isStoredCryptoKeyPair(current)) {
+        return current;
       }
+    } catch {
+      // Fall through to legacy migration / regeneration
     }
 
-    const generated = (await subtle.generateKey({ name: 'Ed25519' }, true, [
-      'sign',
-      'verify',
-    ])) as CryptoKeyPair;
-    const rawPub = new Uint8Array(await subtle.exportKey('raw', generated.publicKey));
-    if (store) {
-      try {
-        const privateJwk = await subtle.exportKey('jwk', generated.privateKey);
-        const publicJwk = await subtle.exportKey('jwk', generated.publicKey);
-        await idbSet(VAULT_ED25519_KEYPAIR_KEY, { privateJwk, publicJwk }, store);
-      } catch {
-        // In-memory keypair stays active in restricted IDB contexts
+    try {
+      const legacy = await kv.get<{ privateJwk: JsonWebKey; publicJwk: JsonWebKey }>(
+        VAULT_ED25519_KEYPAIR_KEY
+      );
+      if (legacy?.privateJwk && legacy?.publicJwk) {
+        const privateKey = await subtle.importKey(
+          'jwk',
+          legacy.privateJwk,
+          { name: 'Ed25519' },
+          false,
+          ['sign']
+        );
+        const publicKey = await subtle.importKey(
+          'jwk',
+          legacy.publicJwk,
+          { name: 'Ed25519' },
+          true,
+          ['verify']
+        );
+        const rawPub = new Uint8Array(await subtle.exportKey('raw', publicKey));
+        const migrated = { privateKey, publicKey, publicKeyHex: uint8ToHex(rawPub) };
+        if (await persist(migrated)) {
+          try {
+            await kv.del(VAULT_ED25519_KEYPAIR_KEY);
+          } catch {
+            // Legacy copy is removed on a later start
+          }
+        }
+        return migrated;
       }
+    } catch {
+      // Regenerate fresh device Ed25519 keypair below
     }
-    return {
-      privateKey: generated.privateKey,
-      publicKey: generated.publicKey,
-      publicKeyHex: uint8ToHex(rawPub),
-    };
+  }
+
+  const generated = (await subtle.generateKey({ name: 'Ed25519' }, false, [
+    'sign',
+    'verify',
+  ])) as CryptoKeyPair;
+  const rawPub = new Uint8Array(await subtle.exportKey('raw', generated.publicKey));
+  const pair = {
+    privateKey: generated.privateKey,
+    publicKey: generated.publicKey,
+    publicKeyHex: uint8ToHex(rawPub),
+  };
+  await persist(pair);
+  return pair;
+}
+
+/**
+ * Device signing key. The private key is a non-extractable `CryptoKey`: IndexedDB keeps the
+ * key object itself, so page scripts can sign with it but can never read the key bytes out.
+ * Keys saved by older builds as exportable JWK are moved to this form on first use.
+ */
+async function getOrCreateLocalEd25519KeyPair(): Promise<LocalEd25519KeyPair> {
+  if (cachedEd25519KeyPairPromise) return cachedEd25519KeyPairPromise;
+  cachedEd25519KeyPairPromise = (async () => {
+    const store = getVaultIdbStore();
+    const adapter: Ed25519KeyKvAdapter | null = store
+      ? {
+          get: <T,>(k: string) => idbGet<T>(k, store),
+          set: (k: string, v: unknown) => idbSet(k, v, store),
+          del: (k: string) => idbDel(k, store),
+        }
+      : null;
+    return resolveOrMigrateEd25519DeviceKeyPair(adapter);
   })();
   return cachedEd25519KeyPairPromise;
 }

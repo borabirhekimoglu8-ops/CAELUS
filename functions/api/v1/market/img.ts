@@ -31,6 +31,21 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
     if (!upstream.ok || !/^image\/(jpeg|png|webp|avif)/i.test(type)) {
       return jsonResponse({ ok: false, error: 'görsel alınamadı' }, 502);
     }
+    // After redirects the final address must still be https on an allowed publisher/CDN host.
+    if (upstream.url) {
+      let finalUrl: URL | null = null;
+      try {
+        finalUrl = new URL(upstream.url);
+      } catch {
+        finalUrl = null;
+      }
+      if (!finalUrl || finalUrl.protocol !== 'https:' || !isAllowedImageHost(finalUrl.hostname)) {
+        return jsonResponse({ ok: false, error: 'kaynak izinli değil' }, 403);
+      }
+    }
+    if (Number(upstream.headers.get('content-length') ?? '0') > MAX_BYTES) {
+      return jsonResponse({ ok: false, error: 'görsel çok büyük' }, 413);
+    }
     const buf = await upstream.arrayBuffer();
     if (buf.byteLength > MAX_BYTES) return jsonResponse({ ok: false, error: 'görsel çok büyük' }, 413);
     return new Response(buf, {

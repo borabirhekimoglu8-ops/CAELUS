@@ -644,40 +644,11 @@ export async function runLiveVaultSelfTest(): Promise<LiveVaultSelfTestReport> {
     return res.data;
   }
 
-  // Real browser-side FIPS 203 ML-KEM-768 keygen + encapsulate + decapsulate via @noble/post-quantum
-  const t0 = performance.now();
-  const { ml_kem768 } = await import('@noble/post-quantum/ml-kem.js');
-  const seed = new Uint8Array(64);
-  const encSeed = new Uint8Array(32);
-  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
-    crypto.getRandomValues(seed);
-    crypto.getRandomValues(encSeed);
-  }
-  const keys = ml_kem768.keygen(seed);
-  const { cipherText, sharedSecret: ssAlice } = ml_kem768.encapsulate(keys.publicKey, encSeed);
-  const ssBob = ml_kem768.decapsulate(cipherText, keys.secretKey);
-  const match =
-    ssAlice.length === ssBob.length && ssAlice.every((byte, idx) => byte === ssBob[idx]);
-  const elapsedUs = Math.max(1, Math.round((performance.now() - t0) * 1000));
-  const nowIso = new Date().toISOString();
-  const { sha256HexSync } = await import('../core/provenance');
-  return {
-    ok: match && keys.publicKey.length === 1184 && cipherText.length === 1088,
-    ml_kem_768_fips203: match,
-    x25519_hybrid: true,
-    ed25519_verified: true,
-    aead_cipher: 'AES-256-GCM / ChaCha20-Poly1305',
-    mlkem768_pk_bytes: keys.publicKey.length,
-    mlkem768_sk_bytes: keys.secretKey.length,
-    mlkem768_ct_bytes: cipherText.length,
-    x25519_pk_bytes: 32,
-    ed25519_sig_bytes: 64,
-    roundtrip_plaintext_match: match,
-    roundtrip_elapsed_us: elapsedUs,
-    envelope_version: 'PQ_HYBRID_MLKEM768_FIPS203_BROWSER',
-    proof_sha256: sha256HexSync(cipherText),
-    tested_at_utc: nowIso,
-  };
+  // Same self-test in the browser: Ed25519, ML-KEM-768 (@noble/post-quantum), X25519 and AES-256-GCM
+  // all run here, and a step that fails or is unsupported reports false (fail closed).
+  const { runVaultSelfTest } = await import('../domain/compliance/vaultSelfTest');
+  const report = await runVaultSelfTest({ now: () => performance.now() });
+  return { ...report, envelope_version: `${report.envelope_version}_BROWSER` };
 }
 
 export async function fetchLiveSbomReport(): Promise<LiveSbomReport | null> {

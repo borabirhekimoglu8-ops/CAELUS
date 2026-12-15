@@ -3,9 +3,9 @@
 
 use axum::{
     extract::Request,
-    http::{header, HeaderValue, Method},
+    http::{header, HeaderValue, Method, StatusCode},
     middleware::{self, Next},
-    response::Response,
+    response::{IntoResponse, Response},
     Router,
 };
 use tower_http::cors::CorsLayer;
@@ -81,8 +81,116 @@ pub(crate) async fn pna_header_middleware(req: Request, next: Next) -> Response 
     resp
 }
 
+/// The daemon only listens on loopback, so every legitimate request names a
+/// loopback host. Any other `Host` value means a browser resolved some other
+/// name to 127.0.0.1, and those requests are refused.
+pub(crate) fn is_loopback_host_header(host: &str) -> bool {
+    let host = host.trim().to_ascii_lowercase();
+    let name = if let Some(rest) = host.strip_prefix('[') {
+        match rest.split_once(']') {
+            Some((inner, tail)) if tail.is_empty() || tail.starts_with(':') => inner,
+            _ => return false,
+        }
+    } else {
+        host.split_once(':')
+            .map_or(host.as_str(), |(name, _port)| name)
+    };
+    matches!(name, "127.0.0.1" | "localhost" | "::1")
+}
+
+pub(crate) async fn loopback_host_middleware(req: Request, next: Next) -> Response {
+    let host_ok = match req.headers().get(header::HOST) {
+        None => true,
+        Some(value) => value.to_str().is_ok_and(is_loopback_host_header),
+    };
+    if !host_ok {
+        return (
+            StatusCode::MISDIRECTED_REQUEST,
+            "host not allowed for the local daemon",
+        )
+            .into_response();
+    }
+    next.run(req).await
+}
+
 pub(crate) fn attach_pna_and_cors(router: Router) -> Router {
     router
         .layer(build_cors_layer())
         .layer(middleware::from_fn(pna_header_middleware))
+        .layer(middleware::from_fn(loopback_host_middleware))
+}
+
+#[cfg(test)]
+mod loopback_host_tests {
+    use super::{attach_pna_and_cors, is_loopback_host_header};
+    use axum::{routing::get, Router};
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    use tokio::net::{TcpListener, TcpStream};
+
+    #[test]
+    fn loopback_hosts_are_accepted() {
+        for host in [
+            "127.0.0.1",
+            "127.0.0.1:8787",
+            "localhost",
+            "LOCALHOST:5173",
+            "[::1]",
+            "[::1]:8787",
+        ] {
+            assert!(is_loopback_host_header(host), "{host}");
+        }
+    }
+
+    #[test]
+    fn other_hosts_are_refused() {
+        for host in [
+            "example.com",
+            "example.com:8787",
+            "127.0.0.1.example.com:8787",
+            "localhost.example.com",
+            "[::1].example.com",
+            "",
+        ] {
+            assert!(!is_loopback_host_header(host), "{host}");
+        }
+    }
+
+    async fn raw_get_with_host(addr: std::net::SocketAddr, host_header: &str) -> String {
+        let mut stream = TcpStream::connect(addr).await.expect("connect loopback");
+        let req = format!("GET /ping HTTP/1.1\r\nHost: {host_header}\r\nConnection: close\r\n\r\n");
+        stream.write_all(req.as_bytes()).await.expect("write req");
+        let mut buf = Vec::new();
+        stream.read_to_end(&mut buf).await.expect("read resp");
+        String::from_utf8_lossy(&buf).into_owned()
+    }
+
+    #[tokio::test]
+    async fn loopback_host_middleware_blocks_non_loopback_host_with_421() {
+        let app = attach_pna_and_cors(Router::new().route("/ping", get(|| async { "ok" })));
+        let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind");
+        let addr = listener.local_addr().expect("addr");
+        let server = tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+
+        let evil = raw_get_with_host(addr, "evil.example.com:8787").await;
+        assert!(
+            evil.starts_with("HTTP/1.1 421"),
+            "expected 421 Misdirected Request for evil Host, got: {evil}"
+        );
+
+        let local_ip = raw_get_with_host(addr, &format!("127.0.0.1:{}", addr.port())).await;
+        assert!(
+            local_ip.starts_with("HTTP/1.1 200"),
+            "expected 200 OK for 127.0.0.1 Host, got: {local_ip}"
+        );
+
+        let local_name = raw_get_with_host(addr, &format!("localhost:{}", addr.port())).await;
+        assert!(
+            local_name.starts_with("HTTP/1.1 200"),
+            "expected 200 OK for localhost Host, got: {local_name}"
+        );
+
+        server.abort();
+    }
 }

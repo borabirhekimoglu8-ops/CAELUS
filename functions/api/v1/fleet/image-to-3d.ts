@@ -51,7 +51,38 @@ function findGlbUrlInGradioPayload(node: unknown): string | null {
   return null;
 }
 
-async function fetchShipImageBytes(
+/** The GLB address from the Gradio payload, only when it is on the TRELLIS Space origin over https. */
+export function trustedTrellisFileUrl(raw: string): URL | null {
+  try {
+    const u = new URL(raw, TRELLIS_HF_SPACE_ORIGIN);
+    if (u.origin !== TRELLIS_HF_SPACE_ORIGIN || u.username || u.password) return null;
+    return u;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Downloads a Space file with the HF token. Redirects are followed by hand, at most once, to an https
+ * address and without the Authorization header, so the token never leaves the Space's own origin.
+ */
+export async function fetchTrellisFile(target: URL, hfHeaders: Record<string, string>, signal: AbortSignal): Promise<Response | null> {
+  const first = await fetch(target.toString(), { headers: hfHeaders, signal, redirect: 'manual' });
+  if (first.status < 300 || first.status >= 400) return first;
+  const location = first.headers.get('location');
+  if (!location) return null;
+  let next: URL;
+  try {
+    next = new URL(location, target);
+  } catch {
+    return null;
+  }
+  if (next.protocol !== 'https:') return null;
+  const { Authorization: _drop, ...rest } = hfHeaders;
+  return fetch(next.toString(), { headers: rest, signal, redirect: 'manual' });
+}
+
+export async function fetchShipImageBytes(
   imageUrl: string,
   reqOrigin: string
 ): Promise<{ bytes: Uint8Array<ArrayBuffer>; contentType: string } | null> {
@@ -75,6 +106,8 @@ async function fetchShipImageBytes(
     });
     clearTimeout(timer);
     if (!res.ok) return null;
+    // A redirect must land on an allowed photo host too (same rule as the photo proxy).
+    if (res.url && !validatePhotoProxyTargetUrl(res.url).ok) return null;
     const ct = (res.headers.get('content-type') || 'image/jpeg').split(';')[0].trim();
     if (!ct.startsWith('image/')) return null;
     const bytes = new Uint8Array(await res.arrayBuffer());
@@ -312,12 +345,17 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       return jsonResponse({ ok: false, fallback: true, reason: 'TRELLIS_NO_GLB_IN_OUTPUT' }, 503);
     }
 
-    // Step 4: Download generated `.glb` binary and return directly to 3D viewport
+    // Step 4: Download generated `.glb` binary and return directly to 3D viewport.
+    // The file must come from the TRELLIS Space itself: the HF token is only ever sent there.
+    const glbTarget = trustedTrellisFileUrl(glbUrl);
+    if (!glbTarget) {
+      return jsonResponse({ ok: false, fallback: true, reason: 'TRELLIS_GLB_URL_NOT_TRUSTED' }, 502);
+    }
     const dlCtrl = new AbortController();
     const dlTimer = setTimeout(() => dlCtrl.abort(), 12000);
-    const dlRes = await fetch(glbUrl, { headers: hfHeaders, signal: dlCtrl.signal });
+    const dlRes = await fetchTrellisFile(glbTarget, hfHeaders, dlCtrl.signal);
     clearTimeout(dlTimer);
-    if (!dlRes.ok) {
+    if (!dlRes || !dlRes.ok) {
       return jsonResponse({ ok: false, fallback: true, reason: 'TRELLIS_GLB_DOWNLOAD_FAILED' }, 502);
     }
     const glbBytes = new Uint8Array(await dlRes.arrayBuffer());

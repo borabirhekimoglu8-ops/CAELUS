@@ -100,6 +100,77 @@ function imageResponse(value: ArrayBuffer, contentType: string): Response {
 
 // ---------------------------------------------------------------- auth
 
+// Sign-in throttle: failed logins per email and per IP, and new accounts per IP, counted in D1 over a
+// sliding window. The table is created on first use, like the rest of the company schema.
+export const LOGIN_WINDOW_MS = 15 * 60_000;
+export const MAX_LOGIN_FAILURES_PER_EMAIL = 10;
+export const MAX_LOGIN_FAILURES_PER_IP = 50;
+export const REGISTER_WINDOW_MS = 60 * 60_000;
+export const MAX_REGISTRATIONS_PER_IP = 10;
+
+const throttleReady = new WeakSet<object>();
+
+async function ensureThrottleTable(db: D1DatabaseLike): Promise<void> {
+  if (throttleReady.has(db)) return;
+  await db
+    .prepare(
+      'CREATE TABLE IF NOT EXISTS auth_attempts (key TEXT PRIMARY KEY, window_start TEXT NOT NULL, hits INTEGER NOT NULL)'
+    )
+    .run();
+  throttleReady.add(db);
+}
+
+function clientIp(request: Request): string {
+  return request.headers.get('CF-Connecting-IP') || 'unknown';
+}
+
+/** Seconds until `key` may try again, or 0 when it is under `limit` hits in the current window. */
+async function throttleWait(db: D1DatabaseLike, key: string, limit: number, windowMs: number): Promise<number> {
+  await ensureThrottleTable(db);
+  const row = await db
+    .prepare('SELECT window_start, hits FROM auth_attempts WHERE key = ?')
+    .bind(key)
+    .first<{ window_start: string; hits: number }>();
+  if (!row) return 0;
+  const endsAt = Date.parse(row.window_start) + windowMs;
+  if (!Number.isFinite(endsAt) || endsAt <= Date.now() || Number(row.hits) < limit) return 0;
+  return Math.max(1, Math.ceil((endsAt - Date.now()) / 1000));
+}
+
+async function throttleHit(
+  db: D1DatabaseLike,
+  key: string,
+  windowMs: number,
+  lockoutAtHits?: number
+): Promise<void> {
+  await ensureThrottleTable(db);
+  const now = new Date();
+  const cutoff = new Date(now.getTime() - windowMs).toISOString();
+  const lockTrigger = lockoutAtHits ?? -1;
+  await db
+    .prepare(
+      `INSERT INTO auth_attempts (key, window_start, hits) VALUES (?, ?, 1)
+       ON CONFLICT(key) DO UPDATE SET
+         hits = CASE WHEN auth_attempts.window_start < ? THEN 1 ELSE auth_attempts.hits + 1 END,
+         window_start = CASE
+           WHEN auth_attempts.window_start < ? THEN excluded.window_start
+           WHEN auth_attempts.hits + 1 = ? THEN excluded.window_start
+           ELSE auth_attempts.window_start
+         END`
+    )
+    .bind(key, now.toISOString(), cutoff, cutoff, lockTrigger)
+    .run();
+}
+
+async function throttleClear(db: D1DatabaseLike, key: string): Promise<void> {
+  await ensureThrottleTable(db);
+  await db.prepare('DELETE FROM auth_attempts WHERE key = ?').bind(key).run();
+}
+
+function tooManyAttempts(code: string, waitSeconds: number): HttpError {
+  return new HttpError(429, code, { retry_after_seconds: waitSeconds });
+}
+
 async function register(db: D1DatabaseLike, request: Request): Promise<Response> {
   const body = await readJson(request);
   const email = String(body.email ?? '').trim().toLowerCase();
@@ -110,6 +181,9 @@ async function register(db: D1DatabaseLike, request: Request): Promise<Response>
   if (password.length < 10 || password.length > 200) errors.password = 'PASSWORD_MIN_10_CHARS';
   if (displayName.length < 2 || displayName.length > 80) errors.display_name = 'NAME_REQUIRED';
   if (Object.keys(errors).length) throw new HttpError(422, 'VALIDATION_FAILED', { errors });
+  const ipKey = `register:ip:${clientIp(request)}`;
+  const wait = await throttleWait(db, ipKey, MAX_REGISTRATIONS_PER_IP, REGISTER_WINDOW_MS);
+  if (wait) throw tooManyAttempts('TOO_MANY_NEW_ACCOUNTS', wait);
   const exists = await db.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
   if (exists) throw new HttpError(409, 'EMAIL_ALREADY_REGISTERED');
   const pw = await hashPassword(password);
@@ -118,6 +192,7 @@ async function register(db: D1DatabaseLike, request: Request): Promise<Response>
     .prepare('INSERT INTO users (id, email, display_name, pw_hash, pw_salt, pw_iter, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .bind(id, email, displayName, pw.hash, pw.salt, pw.iterations, new Date().toISOString())
     .run();
+  await throttleHit(db, ipKey, REGISTER_WINDOW_MS, MAX_REGISTRATIONS_PER_IP);
   const token = await createSession(db, id);
   return jsonResponse({ ok: true, user: { id, email, display_name: displayName }, companies: [] }, 201, {
     'Set-Cookie': sessionCookie(token, request),
@@ -128,13 +203,28 @@ async function login(db: D1DatabaseLike, request: Request): Promise<Response> {
   const body = await readJson(request);
   const email = String(body.email ?? '').trim().toLowerCase();
   const password = String(body.password ?? '');
+  if (password.length > 200) throw new HttpError(401, 'WRONG_EMAIL_OR_PASSWORD');
+  const emailKey = `login:email:${await sha256Hex(email)}`;
+  const ipKey = `login:ip:${clientIp(request)}`;
+  const wait = Math.max(
+    await throttleWait(db, emailKey, MAX_LOGIN_FAILURES_PER_EMAIL, LOGIN_WINDOW_MS),
+    await throttleWait(db, ipKey, MAX_LOGIN_FAILURES_PER_IP, LOGIN_WINDOW_MS)
+  );
+  if (wait) throw tooManyAttempts('TOO_MANY_LOGIN_ATTEMPTS', wait);
   const row = await db
     .prepare('SELECT id, email, display_name, pw_hash, pw_salt, pw_iter FROM users WHERE email = ?')
     .bind(email)
     .first<{ id: string; email: string; display_name: string; pw_hash: string; pw_salt: string; pw_iter: number }>();
   // Hash even for unknown emails so response time does not reveal which emails exist.
   const pw = await hashPassword(password, row?.pw_salt ?? 'no-such-user-salt', row?.pw_iter ?? 100_000);
-  if (!row || !timingSafeEqual(pw.hash, row.pw_hash)) throw new HttpError(401, 'WRONG_EMAIL_OR_PASSWORD');
+  if (!row || !timingSafeEqual(pw.hash, row.pw_hash)) {
+    await throttleHit(db, emailKey, LOGIN_WINDOW_MS, MAX_LOGIN_FAILURES_PER_EMAIL);
+    await throttleHit(db, ipKey, LOGIN_WINDOW_MS, MAX_LOGIN_FAILURES_PER_IP);
+    throw new HttpError(401, 'WRONG_EMAIL_OR_PASSWORD');
+  }
+  await throttleClear(db, emailKey);
+  // Expired sessions of this user are no longer useful; drop them while we are here.
+  await db.prepare('DELETE FROM sessions WHERE user_id = ? AND expires_at < ?').bind(row.id, new Date().toISOString()).run();
   const token = await createSession(db, row.id);
   const user = { id: row.id, email: row.email, display_name: row.display_name };
   return jsonResponse({ ok: true, user, companies: await myCompanies(db, user) }, 200, {
@@ -322,12 +412,24 @@ async function acceptInvite(db: D1DatabaseLike, user: SessionUser, request: Requ
     .first();
   if (existing) throw new HttpError(409, 'ALREADY_A_MEMBER');
   const now = new Date().toISOString();
+  // Claim the code and join in one transaction. The UPDATE only matches an unused, unexpired code, and
+  // the INSERT only runs for the user whose claim landed, so two people racing on one code cannot both join.
   await db.batch([
     db
-      .prepare('INSERT INTO memberships (company_id, user_id, role, created_at) VALUES (?, ?, ?, ?)')
-      .bind(inv.company_id, user.id, inv.role, now),
-    db.prepare('UPDATE invites SET used_by = ?, used_at = ? WHERE code_hash = ?').bind(user.id, now, codeHash),
+      .prepare('UPDATE invites SET used_by = ?, used_at = ? WHERE code_hash = ? AND used_by IS NULL AND expires_at > ?')
+      .bind(user.id, now, codeHash, now),
+    db
+      .prepare(
+        `INSERT INTO memberships (company_id, user_id, role, created_at)
+         SELECT company_id, ?, role, ? FROM invites WHERE code_hash = ? AND used_by = ? AND used_at = ?`
+      )
+      .bind(user.id, now, codeHash, user.id, now),
   ]);
+  const joined = await db
+    .prepare('SELECT role FROM memberships WHERE company_id = ? AND user_id = ?')
+    .bind(inv.company_id, user.id)
+    .first();
+  if (!joined) throw new HttpError(404, 'INVITE_NOT_VALID');
   await audit(db, inv.company_id, user.id, 'invite.accept', inv.role);
   return jsonResponse({ ok: true, company: await getCompany(db, inv.company_id), role: inv.role });
 }
@@ -713,7 +815,14 @@ export async function handleCompanyApi(request: Request, env: PagesEnv, pathname
 
     return jsonResponse({ ok: false, error: 'METHOD_OR_ROUTE_NOT_ALLOWED', method, path: pathname }, 405);
   } catch (err) {
-    if (err instanceof HttpError) return jsonResponse({ ok: false, error: err.code, ...(err.details ?? {}) }, err.status);
+    if (err instanceof HttpError) {
+      const retry = err.status === 429 ? Number(err.details?.retry_after_seconds ?? 0) : 0;
+      return jsonResponse(
+        { ok: false, error: err.code, ...(err.details ?? {}) },
+        err.status,
+        retry > 0 ? { 'Retry-After': String(retry) } : {}
+      );
+    }
     throw err;
   }
 }
