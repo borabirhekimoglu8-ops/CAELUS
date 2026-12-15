@@ -180,15 +180,16 @@ describe('CAELUS v6 — NEON Mandatory Verification Suite (Logo, MapLibre/TSS, C
     expect(sig.selfVerified).toBe(true);
     expect(sig.forbiddenCopyleftCount).toBe(0);
 
-    // Cryptographically verify Ed25519 signature directly against sbom.cdx.json bytes
-    const sha = crypto.createHash('sha256').update(sbomRaw).digest('hex');
+    // Cryptographically verify Ed25519 signature directly against canonical LF sbom.cdx.json bytes
+    const sbomCanonical = sbomRaw.replace(/\r\n/g, '\n');
+    const sha = crypto.createHash('sha256').update(sbomCanonical, 'utf8').digest('hex');
     expect(sha).toBe(sig.sbomSha256Hex);
     const spkiPrefix = Buffer.from('302a300506032b6570032100', 'hex');
     const pubKeyDer = Buffer.concat([spkiPrefix, Buffer.from(sig.publicKeyHex, 'hex')]);
     const pubKeyObj = crypto.createPublicKey({ key: pubKeyDer, format: 'der', type: 'spki' });
     const verified = crypto.verify(
       null,
-      Buffer.from(sbomRaw, 'utf8'),
+      Buffer.from(sbomCanonical, 'utf8'),
       pubKeyObj,
       Buffer.from(sig.signatureHex, 'hex')
     );

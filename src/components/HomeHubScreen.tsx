@@ -17,9 +17,10 @@ import {
   Newspaper,
 } from 'lucide-react';
 import { TelemetryNumber } from './motion/TelemetryNumber';
-import { homeLiveCopy, useHomeLive } from './home/homeLive';
+import { homeEntryLabels, homeLiveCopy, useHomeLive } from './home/homeLive';
 import { formatAgeSeconds, straitDisplayName } from '../services/marketIntel';
 import { haversineNm } from '../domain/math/geo';
+import { homeStatCopy } from './home/homeStats';
 import {
   useI18n,
   localizePortRegionLabel,
@@ -59,8 +60,8 @@ import { BosphorusLoop, BOSPHORUS_LOOP_CREDIT, BOSPHORUS_LOOP_CREDIT_FULL } from
 import { HowItWorksDialog } from './home/HowItWorks';
 import { VoyageDialog, VoyagesStrip, useVoyages, voyagesCopy } from './home/Voyages';
 import { DesignSystemDialog, designSystemCopy } from './home/DesignSystem';
-import { DataStatusDialog, dataStatusCopy, type DataSourceRow, type DataSourceState } from './home/DataStatus';
-import { FieldModeScreen, fieldModeCopy } from './home/FieldMode';
+import { DataStatusDialog, type DataSourceRow, type DataSourceState } from './home/DataStatus';
+import { FieldModeScreen } from './home/FieldMode';
 import { DayPlanBand } from './home/DayPlan';
 import {
   addVoyageDecision,
@@ -132,7 +133,6 @@ const V6_HOME_COPY: Record<
     destHint: string;
     schengenGate: string;
     nationalGate: string;
-    codePlaceholder: string;
     depthPrefix: string;
     waitingLiveWeather: string;
     offlineCachePrefix: string;
@@ -189,20 +189,19 @@ const V6_HOME_COPY: Record<
   }
 > = {
   tr: {
-    heroEyebrow: 'CAELUS MARITIME OS · TR / EN / EL / FR',
-    originHint: 'Liman adı veya UN/LOCODE koduyla arayın',
-    destHint: 'Hedef liman kodunu seçin',
+    heroEyebrow: 'CAELUS MARITIME OS',
+    originHint: 'Liman adı ya da koduyla arayın',
+    destHint: 'Liman adı ya da koduyla arayın',
     schengenGate: 'Schengen Kapısı',
     nationalGate: 'Ulusal Kapı',
-    codePlaceholder: 'KOD',
     depthPrefix: 'Su derinliği',
     waitingLiveWeather: 'Canlı deniz verisi bağlanınca burada görünür',
     offlineCachePrefix: 'ÇEVRİMDIŞI ÖNBELLEK (Son Canlı:',
     liveWeatherTag: 'CANLI DENİZ VERİSİ',
-    quickFleet: 'Filo Stüdyosu (IMO)',
+    quickFleet: 'Filo Stüdyosu',
     quickStraits: 'Canlı Boğaz İzleme',
-    quickCore: 'CAELUS Çekirdek (7 Ajan)',
-    quickSecurity: 'Doğrulama & SBOM',
+    quickCore: 'CAELUS Çekirdek',
+    quickSecurity: 'Doğrulama ve yazılım envanteri',
     opsKicker: '01 · SEFER, BOĞAZ TRAFİĞİ VE 3B GEMİ STÜDYOSU',
     opsTitle: 'Açık denizde bağlantı kopar. Hesap durmaz.',
     opsSubtitle:
@@ -250,20 +249,19 @@ const V6_HOME_COPY: Record<
     footerContact: 'contact@caelusmaritime.dev',
   },
   en: {
-    heroEyebrow: 'CAELUS MARITIME OS · TR / EN / EL / FR',
-    originHint: 'Search by port name or UN/LOCODE',
-    destHint: 'Select destination UN/LOCODE port',
+    heroEyebrow: 'CAELUS MARITIME OS',
+    originHint: 'Search by port name or code',
+    destHint: 'Search by port name or code',
     schengenGate: 'Schengen Gate',
     nationalGate: 'National Gate',
-    codePlaceholder: 'CODE',
     depthPrefix: 'Depth',
     waitingLiveWeather: 'Live sea data appears here once connected',
     offlineCachePrefix: 'OFFLINE CACHE (Last Live:',
     liveWeatherTag: 'LIVE MARINE FEED',
-    quickFleet: 'Fleet Studio (IMO)',
+    quickFleet: 'Fleet Studio',
     quickStraits: 'Live Strait Monitor',
     quickCore: 'CAELUS Core',
-    quickSecurity: 'Verification & SBOM',
+    quickSecurity: 'Verification and software inventory',
     opsKicker: '01 · PASSAGE, STRAIT TRAFFIC & 3D VESSEL STUDIO',
     opsTitle: 'Connectivity drops at sea. Computation never stops.',
     opsSubtitle:
@@ -311,20 +309,19 @@ const V6_HOME_COPY: Record<
     footerContact: 'contact@caelusmaritime.dev',
   },
   el: {
-    heroEyebrow: 'CAELUS MARITIME OS · TR / EN / EL / FR',
-    originHint: 'Αναζήτηση με όνομα λιμένα ή UN/LOCODE',
-    destHint: 'Επιλέξτε λιμένα προορισμού',
+    heroEyebrow: 'CAELUS MARITIME OS',
+    originHint: 'Αναζήτηση με όνομα ή κωδικό λιμένα',
+    destHint: 'Αναζήτηση με όνομα ή κωδικό λιμένα',
     schengenGate: 'Πύλη Σένγκεν',
     nationalGate: 'Εθνική Πύλη',
-    codePlaceholder: 'ΚΩΔ',
     depthPrefix: 'Βάθος',
     waitingLiveWeather: 'Τα ζωντανά θαλάσσια δεδομένα εμφανίζονται εδώ μόλις συνδεθεί',
     offlineCachePrefix: 'ΠΡΟΣΩΡΙΝΗ ΜΝΗΜΗ ΕΚΤΟΣ ΣΥΝΔΕΣΗΣ (Τελευταία:',
     liveWeatherTag: 'ΖΩΝΤΑΝΑ ΔΕΔΟΜΕΝΑ',
-    quickFleet: 'Στούντιο Στόλου (IMO)',
+    quickFleet: 'Στούντιο Στόλου',
     quickStraits: 'Παρακολούθηση Στενών',
     quickCore: 'Πυρήνας CAELUS',
-    quickSecurity: 'Επαλήθευση & SBOM',
+    quickSecurity: 'Επαλήθευση και κατάλογος λογισμικού',
     opsKicker: '01 · ΠΛΟΥΣ, ΚΥΚΛΟΦΟΡΙΑ ΣΤΕΝΩΝ & ΣΤΟΥΝΤΙΟ 3D',
     opsTitle: 'Στην ανοιχτή θάλασσα η σύνδεση πέφτει. Ο υπολογισμός συνεχίζει.',
     opsSubtitle:
@@ -371,20 +368,19 @@ const V6_HOME_COPY: Record<
     footerContact: 'contact@caelusmaritime.dev',
   },
   fr: {
-    heroEyebrow: 'CAELUS MARITIME OS · TR / EN / EL / FR',
-    originHint: 'Rechercher par nom de port ou code UN/LOCODE',
-    destHint: 'Sélectionner le port de destination',
+    heroEyebrow: 'CAELUS MARITIME OS',
+    originHint: 'Rechercher par nom ou code de port',
+    destHint: 'Rechercher par nom ou code de port',
     schengenGate: 'Porte Schengen',
     nationalGate: 'Porte Nationale',
-    codePlaceholder: 'CODE',
     depthPrefix: 'Profondeur',
     waitingLiveWeather: 'Les données marines en direct apparaissent ici une fois connecté',
     offlineCachePrefix: 'CACHE HORS LIGNE (Dernier direct :',
     liveWeatherTag: 'DONNÉES MARITIMES DIRECT',
-    quickFleet: 'Studio Flotte (IMO)',
+    quickFleet: 'Studio Flotte',
     quickStraits: 'Suivi Détroits',
     quickCore: 'Noyau CAELUS',
-    quickSecurity: 'Vérification & SBOM',
+    quickSecurity: 'Vérification et inventaire logiciel',
     opsKicker: '01 · TRAVERSÉE, DÉTROITS ET STUDIO 3D',
     opsTitle: 'En haute mer le réseau coupe. Le calcul continue.',
     opsSubtitle:
@@ -483,6 +479,15 @@ const MODULE_DOMAIN: Record<ModuleId, PrimaryDomainId> = {
   notebook: 'local_vault',
 };
 
+/** Çalışma alanı sekmesinin hangi alana ait olduğu; fonksiyon çubuğu bu alanın M-modüllerini listeler. */
+const TAB_DOMAIN: Partial<Record<HomeHubTab, PrimaryDomainId>> = {
+  fleet_studio: 'fleet',
+  agencies: 'ports_authorities',
+  manifests: 'manifests_commercial',
+  executive: 'executive_finance',
+  gbrain: 'local_vault',
+};
+
 export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
   originPort,
   destinationPort,
@@ -527,6 +532,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
 
   const live = useHomeLive();
   const liveCopy = homeLiveCopy(locale);
+  const entryLabels = homeEntryLabels(locale);
   const [originSearch, setOriginSearch] = useState('');
   const [destSearch, setDestSearch] = useState('');
   const [originOptions, setOriginOptions] = useState<MaritimePort[]>([...VERIFIED_MARITIME_PORTS]);
@@ -796,6 +802,27 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
   ];
 
   const straitsPayload = live.straits?.data ?? null;
+  const statCopy = homeStatCopy(locale);
+  // Only values that come from a real source are shown; a row without a live source shows no counter.
+  const domainStat = (id: PrimaryDomainId): string | null => {
+    if (id === 'worldmonitor') {
+      const covered = straitsPayload?.straits.filter((st) => st.coverage === 'strait') ?? [];
+      if (covered.length === 0) return null;
+      return statCopy.straits(
+        covered.reduce((a, st) => a + st.in_transit, 0),
+        covered.reduce((a, st) => a + st.queue_total, 0)
+      );
+    }
+    if (id === 'market_watch') {
+      const counts = live.gazette?.data?.counts;
+      if (!counts) return null;
+      return statCopy.market(Object.values(counts).reduce((a, n) => a + n, 0));
+    }
+    if (id === 'globe' && originPort && destinationPort && canLaunch) {
+      return statCopy.route(Math.round(haversineNm(originPort.lat, originPort.lon, destinationPort.lat, destinationPort.lon)));
+    }
+    return null;
+  };
   const straitsCard = (() => {
     if (!straitsPayload) return { tag: liveCopy.straitsKickerWait, sub: liveCopy.straitsWaiting };
     const rows = straitsPayload.straits.map((st) =>
@@ -915,92 +942,18 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' }}>
                   <span
                     data-testid="deterministic-hero-badge"
-                    className="caelus-telemetry-num"
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
-                      gap: '7px',
-                      padding: '5px 10px',
-                      background: 'rgba(0, 0, 0, 0.84)',
-                      border: '1px solid #333842',
-                      color: '#E5CE9F',
+                      color: '#B4BCC6',
                       fontSize: '12px',
-                      fontWeight: 700,
-                      letterSpacing: '0.14em',
+                      fontWeight: 600,
+                      letterSpacing: '0.12em',
                       textTransform: 'uppercase',
                     }}
                   >
-                    <span className="caelus-status-dot fresh" />
                     <span>{copy.heroEyebrow}</span>
                   </span>
-                  {onStartGuidedDemo && (
-                    <button
-                      type="button"
-                      data-testid="guided-demo-launch-btn"
-                      onClick={onStartGuidedDemo}
-                      title={t('wave2.demoBannerTitle')}
-                      className="caelus-btn-ghost"
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        padding: '5px 12px',
-                        fontSize: '12px',
-                        background: 'rgba(0, 0, 0, 0.78)',
-                      }}
-                    >
-                      <Film size={12} />
-                      <span>{t('app.juryDemoBtn')}</span>
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    data-testid="how-it-works-btn"
-                    onClick={() => setHowOpen(true)}
-                    className="caelus-btn-ghost"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      padding: '5px 12px',
-                      fontSize: '12px',
-                      background: 'rgba(0, 0, 0, 0.78)',
-                    }}
-                  >
-                    <span>{isTr ? 'Nasıl çalışır' : 'How it works'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="data-status-btn"
-                    onClick={() => setDataStatusOpen(true)}
-                    className="caelus-btn-ghost"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      padding: '5px 12px',
-                      fontSize: '12px',
-                      background: 'rgba(0, 0, 0, 0.78)',
-                    }}
-                  >
-                    <span>{dataStatusCopy(locale).open}</span>
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="field-mode-btn"
-                    onClick={() => setFieldOpen(true)}
-                    className="caelus-btn-ghost"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '6px',
-                      padding: '5px 12px',
-                      fontSize: '12px',
-                      background: 'rgba(0, 0, 0, 0.78)',
-                    }}
-                  >
-                    <span>{fieldModeCopy(locale).open}</span>
-                  </button>
                 </div>
 
                 {/* Display Heading & Operational Lead (Immediate Frame-0 Render — Zero Fade Lag) */}
@@ -1029,6 +982,30 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                   >
                     {t('app.heroSubtitle')}
                   </p>
+
+                  {/* İkincil girişler başlığın altında, kutusuz bağlantı olarak: ana iş rota formu. */}
+                  <div className="caelus-home-secondary-links" data-testid="home-secondary-links">
+                    {onStartGuidedDemo && (
+                      <button
+                        type="button"
+                        data-testid="guided-demo-launch-btn"
+                        onClick={onStartGuidedDemo}
+                        title={t('wave2.demoBannerTitle')}
+                      >
+                        <Film size={13} />
+                        <span>{t('app.juryDemoBtn')}</span>
+                      </button>
+                    )}
+                    <button type="button" data-testid="how-it-works-btn" onClick={() => setHowOpen(true)}>
+                      <span>{entryLabels.howItWorks}</span>
+                    </button>
+                    <button type="button" data-testid="data-status-btn" onClick={() => setDataStatusOpen(true)}>
+                      <span>{entryLabels.dataStatus}</span>
+                    </button>
+                    <button type="button" data-testid="field-mode-btn" onClick={() => setFieldOpen(true)}>
+                      <span>{entryLabels.fieldMode}</span>
+                    </button>
+                  </div>
                 </div>
 
               </div>
@@ -1053,7 +1030,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 }}>
                       <span
                         data-testid="origin-port-label"
-                        className="caelus-label-xs"
+                        className="caelus-home-field-label"
                         style={{ display: 'block', lineHeight: 1.35, color: '#D8DDE4', margin: 0 }}
                       >
                         {t('app.originLabel')}
@@ -1107,20 +1084,22 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                               : copy.originHint}
                           </div>
                         </div>
-                        <span
-                          className="caelus-mono-num"
-                          style={{
-                            flexShrink: 0,
-                            fontSize: '12px',
-                            color: '#E5CE9F',
-                            fontWeight: 700,
-                            padding: '3px 7px',
-                            border: '1px solid #2A303B',
-                            background: '#000000',
-                          }}
-                        >
-                          {originPort?.unlocode || copy.codePlaceholder}
-                        </span>
+                        {originPort ? (
+                          <span
+                            className="caelus-mono-num"
+                            style={{
+                              flexShrink: 0,
+                              fontSize: '12px',
+                              color: '#E5CE9F',
+                              fontWeight: 700,
+                              padding: '3px 7px',
+                              border: '1px solid #2A303B',
+                              background: '#000000',
+                            }}
+                          >
+                            {originPort.unlocode}
+                          </span>
+                        ) : null}
                       </button>
 
                       {openDropdown === 'origin' && (
@@ -1239,7 +1218,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: '8px', minWidth: 0 }}>
                       <span
                         data-testid="dest-port-label"
-                        className="caelus-label-xs"
+                        className="caelus-home-field-label"
                         style={{ display: 'block', lineHeight: 1.35, color: '#D8DDE4', margin: 0 }}
                       >
                         {t('app.destinationLabel')}
@@ -1293,20 +1272,22 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                               : copy.destHint}
                           </div>
                         </div>
-                        <span
-                          className="caelus-mono-num"
-                          style={{
-                            flexShrink: 0,
-                            fontSize: '12px',
-                            color: '#E5CE9F',
-                            fontWeight: 700,
-                            padding: '3px 7px',
-                            border: '1px solid #2A303B',
-                            background: '#000000',
-                          }}
-                        >
-                          {destinationPort?.unlocode || copy.codePlaceholder}
-                        </span>
+                        {destinationPort ? (
+                          <span
+                            className="caelus-mono-num"
+                            style={{
+                              flexShrink: 0,
+                              fontSize: '12px',
+                              color: '#E5CE9F',
+                              fontWeight: 700,
+                              padding: '3px 7px',
+                              border: '1px solid #2A303B',
+                              background: '#000000',
+                            }}
+                          >
+                            {destinationPort.unlocode}
+                          </span>
+                        ) : null}
                       </button>
 
                       {openDropdown === 'dest' && (
@@ -1429,9 +1410,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                         minHeight: '48px',
                         alignSelf: 'end',
                         padding: '0 24px',
-                        fontSize: '12px',
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.1em',
+                        fontSize: '14px',
                         display: 'inline-flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -1564,49 +1543,10 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                       gap: '10px',
                     }}
                   >
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-                      <button
-                        type="button"
-                        data-testid="v6-quick-fleet-btn"
-                        className="caelus-btn-ghost"
-                        onClick={() => handleDomainJump('fleet')}
-                        style={{ height: '32px', padding: '0 12px', fontSize: '12px', background: '#000000' }}
-                      >
-                        {copy.quickFleet}
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="v6-quick-straits-btn"
-                        className="caelus-btn-ghost"
-                        onClick={() => handleDomainJump('worldmonitor')}
-                        style={{ height: '32px', padding: '0 12px', fontSize: '12px', background: '#000000' }}
-                      >
-                        {copy.quickStraits}
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="v6-quick-core-btn"
-                        className="caelus-btn-ghost"
-                        onClick={() => handleDomainJump('assistant')}
-                        style={{ height: '32px', padding: '0 12px', fontSize: '12px', background: '#000000' }}
-                      >
-                        {copy.quickCore}
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="v6-quick-security-btn"
-                        className="caelus-btn-ghost"
-                        onClick={() => handleDomainJump('local_vault')}
-                        style={{ height: '32px', padding: '0 12px', fontSize: '12px', background: '#000000' }}
-                      >
-                        {copy.quickSecurity}
-                      </button>
-                    </div>
 
                     {/* Honest Live Marine Feed Strip (ZERO HARDCODED 16.6 kn / 21.4 °C / 10.0 NM) */}
                     <div
                       data-testid="home-live-marine-strip"
-                      className="caelus-mono-num"
                       style={{
                         display: 'inline-flex',
                         flexWrap: 'wrap',
@@ -1648,19 +1588,9 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                           </span>
                         </>
                       ) : (
-                        <>
-                          <span
-                            style={{
-                              padding: '2px 7px',
-                              border: `1px solid ${daemonConnected ? '#10B981' : '#3E4656'}`,
-                              color: daemonConnected ? '#34D399' : '#E5CE9F',
-                              fontSize: '12px',
-                              fontWeight: 700,
-                            }}
-                          >
-                            {copy.waitingLiveWeather}
-                          </span>
-                        </>
+                        <span className="caelus-home-quiet-note" data-daemon={daemonConnected ? 'connected' : 'waiting'}>
+                          {copy.waitingLiveWeather}
+                        </span>
                       )}
                     </div>
                   </div>
@@ -1784,10 +1714,54 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                 {tf("home-more-sections")}
               </summary>
 
+              {/* Kısayollar: sol menüdeki çalışma alanlarına doğrudan geçiş (ana kartta tekrar etmesin diye burada). */}
+              <div
+                data-testid="home-quick-links"
+                style={{ maxWidth: '1240px', margin: '0 auto', padding: '0 28px 16px', display: 'flex', flexWrap: 'wrap', gap: '8px' }}
+              >
+                <button
+                  type="button"
+                  data-testid="v6-quick-fleet-btn"
+                  className="caelus-btn-ghost"
+                  onClick={() => handleDomainJump('fleet')}
+                  style={{ height: '32px', padding: '0 12px', fontSize: '12px', background: '#000000' }}
+                >
+                  {copy.quickFleet}
+                </button>
+                <button
+                  type="button"
+                  data-testid="v6-quick-straits-btn"
+                  className="caelus-btn-ghost"
+                  onClick={() => handleDomainJump('worldmonitor')}
+                  style={{ height: '32px', padding: '0 12px', fontSize: '12px', background: '#000000' }}
+                >
+                  {copy.quickStraits}
+                </button>
+                <button
+                  type="button"
+                  data-testid="v6-quick-core-btn"
+                  className="caelus-btn-ghost"
+                  onClick={() => handleDomainJump('assistant')}
+                  style={{ height: '32px', padding: '0 12px', fontSize: '12px', background: '#000000' }}
+                >
+                  {copy.quickCore}
+                </button>
+                <button
+                  type="button"
+                  data-testid="v6-quick-security-btn"
+                  className="caelus-btn-ghost"
+                  onClick={() => handleDomainJump('local_vault')}
+                  style={{ height: '32px', padding: '0 12px', fontSize: '12px', background: '#000000' }}
+                >
+                  {copy.quickSecurity}
+                </button>
+              </div>
+
             {/* ================================================================
                 BAND 2: PURE #000000 REAL MARITIME OPERATIONS & STRAITS PHOTOGRAPHY
                 ================================================================ */}
             <section
+              className="caelus-v6-offscreen"
               data-testid="v6-photo-operations-band"
               style={{
                 width: '100%',
@@ -1934,6 +1908,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                 (#0B1220 ink · #DCDCDC 1px hairlines · #00205B NATO Navy)
                 ================================================================ */}
             <section
+              className="caelus-v6-offscreen"
               data-testid="v6-white-corporate-band"
               style={{
                 width: '100%',
@@ -2049,7 +2024,14 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                           }}
                         >
                           <Icon size={17} />
-                          <span style={{ fontSize: '14.5px', fontWeight: 700, lineHeight: 1.3 }}>{dom.label}</span>
+                          <span style={{ display: 'flex', flexDirection: 'column', gap: '3px', minWidth: 0 }}>
+                            <span style={{ fontSize: '14.5px', fontWeight: 700, lineHeight: 1.3 }}>{dom.label}</span>
+                            {domainStat(dom.id) ? (
+                              <span data-testid={`v6-domain-stat-${dom.id}`} className="caelus-telemetry-num" style={{ fontSize: '11px', fontWeight: 600, color: '#00205B' }}>
+                                {domainStat(dom.id)}
+                              </span>
+                            ) : null}
+                          </span>
                         </button>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 0 }}>
                           {mods.length === 0 ? (
@@ -2345,7 +2327,31 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
               minHeight: 0,
             }}
           >
-            {tabContentRenderer ? tabContentRenderer(activeTab) : null}
+            {(() => {
+              const barDomain = TAB_DOMAIN[activeTab];
+              const barMods = barDomain ? OPERATIONAL_MODULES_15.filter((m) => MODULE_DOMAIN[m.id] === barDomain) : [];
+              const content = tabContentRenderer ? tabContentRenderer(activeTab) : null;
+              if (barMods.length === 0) return content;
+              return (
+                <div style={{ display: 'flex', flexDirection: 'column', height: activeTab === 'fleet_studio' ? '100%' : undefined, minHeight: 0 }}>
+                  <nav className="caelus-v6-funcbar" data-testid="v6-domain-funcbar" aria-label={copy.domainsHeading}>
+                    {barMods.map((mod) => (
+                      <button
+                        key={mod.code}
+                        type="button"
+                        data-testid={`v6-funcbar-${mod.code}`}
+                        onClick={() => handleModuleJump(mod.id)}
+                        title={isTr ? mod.summaryTr : mod.summaryEn}
+                      >
+                        <span className="caelus-v6-funcbar-code">{mod.code}</span>
+                        <span>{isTr ? mod.titleTr : mod.titleEn}</span>
+                      </button>
+                    ))}
+                  </nav>
+                  <div style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>{content}</div>
+                </div>
+              );
+            })()}
           </div>
         )}
       </main>

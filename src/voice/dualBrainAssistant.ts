@@ -1382,8 +1382,10 @@ export async function executeDualBrainCommand(params: {
         });
         clearTimeout(timer);
         if (resp.ok) {
-          const liveData = (await resp.json()) as {
+          let liveData = (await resp.json()) as {
             ok?: boolean;
+            needs_solver?: boolean;
+            solver_request?: import('../domain/portEntry/portEntryPrecheck').PortEntrySituationInput;
             answerText?: string;
             spokenText?: string;
             citations?: string[];
@@ -1393,6 +1395,53 @@ export async function executeDualBrainCommand(params: {
             grounded?: boolean;
             ui_actions?: Array<Record<string, unknown>>;
           };
+
+          // Worker never runs Z3: when `check_port_entry` requests the solver, run native daemon
+          // or lazy Browser Z3 WASM locally and hand the verified verdict back for phrasing only.
+          if (liveData.ok && liveData.needs_solver && liveData.solver_request) {
+            const { solvePortEntryWithZ3 } = await import('../domain/portEntry/z3PortEntryBrowser');
+            const z3Decision = await solvePortEntryWithZ3(liveData.solver_request);
+            try {
+              const followResp = await fetch('/api/v1/core/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  query,
+                  language,
+                  contextSummary: [contextSnapshotTr, buildRouteFactsLine(context)].filter(Boolean).join(' • '),
+                  history: (history ?? []).slice(-8).map((h) => ({ role: h.role, text: h.text.slice(0, 800) })),
+                  clientData: {
+                    certificates: loadAllShipCertificates().map((c) => ({
+                      imo: c.imo,
+                      kind: c.kind,
+                      customTitle: c.customTitle,
+                      number: c.number,
+                      issuedOn: c.issuedOn,
+                      expiresOn: c.expiresOn,
+                    })),
+                    z3PortEntryDecisions: [z3Decision],
+                  },
+                }),
+              });
+              if (followResp.ok) {
+                liveData = (await followResp.json()) as typeof liveData;
+              }
+            } catch {
+              // Deterministic solver phrasing fallback below
+            }
+            if (!liveData.answerText) {
+              const fallbackText = language === 'tr' ? z3Decision.summary_tr : z3Decision.summary_en;
+              liveData = {
+                ...liveData,
+                ok: true,
+                grounded: true,
+                answerText: fallbackText,
+                spokenText: fallbackText,
+                citations: [`Z3 ${z3Decision.solver_version}`, ...z3Decision.reasons.map((r) => r.legal_source).filter(Boolean)],
+              };
+            }
+          }
+
           if (liveData.ok && liveData.answerText) {
             const actionSummaryTr = await runCoreUiActions(liveData.ui_actions, dispatchers);
             return {

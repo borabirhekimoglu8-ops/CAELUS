@@ -399,6 +399,61 @@ const PASSAGE_LABELS: Record<string, { tr: string; en: string; minDepthM: number
 };
 
 /**
+ * Boğaz geçiş kapıları: boğazın en dar yerinde iki kıyıyı birleştiren çizgi.
+ * searoute ağı yalnızca İstanbul Boğazı kenarını "bosporus" geçidi olarak işaretler; Marmara'daki
+ * bir limandan Ege'ye giden rota yalnızca Çanakkale'den geçtiği için geçit listesi boş dönüyordu.
+ * Bu yüzden boğazlar, son rota çizgisinin bu kapı çizgilerini kesip kesmediğine bakılarak da bulunur.
+ * Kapı uçları kara üzerindedir; açık denizdeki bir rota bu çizgileri kesemez.
+ */
+const STRAIT_GATES: ReadonlyArray<{
+  id: string;
+  label: { tr: string; en: string; el: string; fr: string };
+  gate: [[number, number], [number, number]];
+}> = [
+  {
+    id: 'bosphorus',
+    label: { tr: 'İstanbul Boğazı', en: 'Bosphorus Strait', el: 'Στενά του Βοσπόρου', fr: 'Détroit du Bosphore' },
+    // Rumelihisarı – Anadoluhisarı hizası
+    gate: [[28.98, 41.085], [29.15, 41.085]],
+  },
+  {
+    id: 'dardanelles',
+    label: { tr: 'Çanakkale Boğazı', en: 'Dardanelles Strait', el: 'Στενά των Δαρδανελλίων', fr: 'Détroit des Dardanelles' },
+    // Kilitbahir – Çanakkale dar geçidi hizası
+    gate: [[26.33, 40.15], [26.5, 40.15]],
+  },
+];
+
+/** Rota çizgisinin geçtiği boğaz kapılarını rota sırasıyla döndürür. */
+export function detectStraitGateCrossings(pathCoords: ReadonlyArray<[number, number]>): string[] {
+  const hits: Array<{ id: string; index: number }> = [];
+  for (const strait of STRAIT_GATES) {
+    for (let i = 0; i < pathCoords.length - 1; i++) {
+      if (segmentsProperlyIntersect(pathCoords[i], pathCoords[i + 1], strait.gate[0], strait.gate[1])) {
+        hits.push({ id: strait.id, index: i });
+        break;
+      }
+    }
+  }
+  return hits.sort((a, b) => a.index - b.index).map((h) => h.id);
+}
+
+/** searoute geçitlerini ve kapı geçişlerini tek, tekrarsız ve yerelleştirilmiş boğaz listesine çevirir. */
+export function labelTransitedStraits(passagesHit: string[], gateHits: string[]): string[] {
+  // Kapılar İstanbul ve Çanakkale boğazlarını ayrı ayrı bulduğunda genel "Türk Boğazları" etiketi tekrara düşer.
+  const passages = gateHits.length > 0 ? passagesHit.filter((p) => p !== 'bosporus') : passagesHit;
+  const labels = passages.map((p) => {
+    const entry = PASSAGE_LABELS[p];
+    return entry ? pickLocaleText({ tr: entry.tr, en: entry.en }) : p.toUpperCase();
+  });
+  for (const id of gateHits) {
+    const strait = STRAIT_GATES.find((g) => g.id === id);
+    if (strait) labels.push(pickLocaleText(strait.label));
+  }
+  return Array.from(new Set(labels));
+}
+
+/**
  * Rota boyunca 36 örneklemli Batimetri ve Dinamik Barrass Squat / Net UKC Kesiti üretir.
  */
 export function buildRouteBathymetryProfile(params: {
@@ -938,10 +993,7 @@ export function computeMaritimeSeaRoute(
     }
   }
 
-  const chokepointsTransited = passagesHit.map((p) => {
-    const entry = PASSAGE_LABELS[p];
-    return entry ? pickLocaleText({ tr: entry.tr, en: entry.en }) : p.toUpperCase();
-  });
+  const chokepointsTransited = labelTransitedStraits(passagesHit, detectStraitGateCrossings(denseCoords));
   const minWaypointDepth = coastalWaypointsUsed.reduce(
     (acc, w) => Math.min(acc, w.minDepthMeters),
     45

@@ -14,6 +14,7 @@
  *   - Item 14: Live VRAM/FPS Telemetry Store (< 371 MiB WDDM budget check)
  *   - Item 26 & 28: Meshopt+KTX2 Pipeline & True Draft/Waterline Seating (y_offset = -draft_m)
  */
+import { effectiveDprCap } from '../webgl/renderQuality';
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
@@ -79,12 +80,14 @@ export interface NeonVramTelemetrySnapshot {
 // Item 12: Strict DPR Cap (max 2.0x)
 // ---------------------------------------------------------------------------
 export function clampDpr(rawDpr?: number): number {
+  const explicit = typeof rawDpr === 'number' && Number.isFinite(rawDpr) && rawDpr > 0;
   const val = typeof rawDpr === 'number' && Number.isFinite(rawDpr) && rawDpr > 0
     ? rawDpr
     : typeof window !== 'undefined' && Number.isFinite(window.devicePixelRatio)
       ? window.devicePixelRatio
       : 1;
-  return Math.min(MAX_DPR_CAP, Math.max(1, val));
+  // An explicit ratio keeps the fixed 2x ceiling; the device default also honours the GPU class and the live frame governor.
+  return Math.min(explicit ? MAX_DPR_CAP : Math.min(MAX_DPR_CAP, effectiveDprCap()), Math.max(1, val));
 }
 
 // ---------------------------------------------------------------------------

@@ -11,7 +11,9 @@
     "gate:zero-fake": "tsx scripts/zero-fake-gate.ts",
     "audit:i18n": "node scripts/audit-i18n.mjs && tsx src/i18n/i18n_completeness_gate.ts",
     "sbom": "node scripts/generate-sbom.mjs",
-    "build": "npm run audit:i18n && tsx scripts/zero-fake-gate.ts && tsc --noEmit && vite build && node scripts/generate-sbom.mjs",
+    "z3:stage": "node scripts/stage-z3-wasm.mjs",
+    "postinstall": "node scripts/stage-z3-wasm.mjs",
+    "build": "npm run audit:i18n && tsx scripts/zero-fake-gate.ts && tsc --noEmit && node scripts/stage-z3-wasm.mjs && vite build && node scripts/generate-sbom.mjs",
     "preview": "vite preview --port 4173",
     "test": "vitest run",
     "core:eval": "node scripts/core-eval.mjs",
@@ -50,6 +52,8 @@
     "searoute-ts": "^2.3.1",
     "three": "^0.174.0",
     "turndown": "^7.2.0",
+    "tz-lookup": "^6.1.25",
+    "z3-solver": "5.5.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

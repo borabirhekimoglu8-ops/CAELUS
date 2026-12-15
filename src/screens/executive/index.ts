@@ -3,11 +3,13 @@ import type { BaseContext, BriefingItem, ScreenGroup } from '../../platform/type
 import { modelProvenance } from '../../platform/freshness';
 import { fmtLocalePct, makeLocalizedScreen } from '../screenLocale';
 import { BoardPackScreen } from './BoardPackScreen';
+import { isOptimizationUnconfigured } from '../../core/deterministicQuadEngine';
 
 function executiveBriefingItems(ctx: BaseContext): BriefingItem[] {
   const now = ctx.now();
   const opt = ctx.evalBundle?.optimization;
-  if (!opt) return [];
+  // Gemi seçilmeden (ya da hız/kapasite/yakıt kaydı yokken) marj ve başa-baş 0 € ve %0,0 döner; anlamsız rakamı sabah özetine koymuyoruz.
+  if (!opt || !ctx.vessel || isOptimizationUnconfigured(opt)) return [];
   const marginPct = Number((ctx.params.expectedLoadFactorPct - opt.breakevenLoadFactorPct).toFixed(1));
   const intlLoc = getActiveIntlLocale();
   const marginFormatted = opt.dailyNetOperatingMarginEur.toLocaleString(intlLoc);

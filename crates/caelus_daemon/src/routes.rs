@@ -28,8 +28,10 @@ use crate::v6_api::{
     v6_core_metrics_handler, v6_core_run_stream_sse_handler, v6_feeds_status_handler,
     v6_imo_harvest_and_forge_handler, v6_imo_progress_sse_handler, v6_imo_upload_photo_handler,
     v6_invariants_get_handler, v6_invariants_verify_handler, v6_research_query_get_handler,
-    v6_research_query_post_handler, v6_security_sbom_handler, v6_traffic_live_handler,
-    v6_traffic_straits_handler, v6_vault_crypto_status_handler, v6_vault_self_test_handler,
+    v6_research_query_post_handler, v6_route_feasibility_handler, v6_security_sbom_handler,
+    v6_situation_optimize_arrival_handler, v6_situation_port_entry_handler,
+    v6_situation_rules_handler, v6_traffic_live_handler, v6_traffic_straits_handler,
+    v6_vault_crypto_status_handler, v6_vault_self_test_handler,
 };
 use crate::v7_mind_api::{
     v7_mind_counterfactual_fleet_handler, v7_mind_evolve_handler, v7_mind_learn_get_handler,
@@ -156,6 +158,23 @@ fn build_formal_and_live_feed_routes() -> Router<Arc<AppState>> {
             "/api/v1/invariants/verify",
             post(v6_invariants_verify_handler),
         )
+        .route(
+            "/api/v1/invariants/route-feasibility",
+            post(v6_route_feasibility_handler),
+        )
+        .route(
+            "/api/v1/route-feasibility",
+            post(v6_route_feasibility_handler),
+        )
+        .route(
+            "/api/v1/situation/port-entry",
+            post(v6_situation_port_entry_handler),
+        )
+        .route(
+            "/api/v1/situation/optimize-arrival",
+            post(v6_situation_optimize_arrival_handler),
+        )
+        .route("/api/v1/situation/rules", get(v6_situation_rules_handler))
         .route("/api/v1/memory-gate", get(v1_memory_gate_handler))
         .route(
             "/api/v1/vault/crypto-status",
@@ -1625,10 +1644,7 @@ mod carbon_routes_integration_tests {
             .await
             .map_err(|e| e.to_string())?;
         assert_eq!(health["airgap_strict"], true);
-        assert_eq!(
-            health["z3_verifier_backend"],
-            "PURE_RUST_SMTLIB2_LINEAR_VERIFIER"
-        );
+        assert_eq!(health["z3_verifier_backend"], "Z3_SMT_SOLVER");
         assert_eq!(
             health["ontology_backend"],
             "PURE_RUST_IN_MEMORY_CYPHER_DDL_JSON_SNAPSHOT"
@@ -1648,12 +1664,53 @@ mod carbon_routes_integration_tests {
             .json()
             .await
             .map_err(|e| e.to_string())?;
+        // Z3 is linked into the daemon: the reference route cases are decided live.
+        assert_eq!(inv["z3_mode"], "live");
+        assert_eq!(
+            inv["z3_verified"], true,
+            "live Z3 cases: {}",
+            inv["z3_cases"]
+        );
+        assert!(inv["z3_cases"]
+            .as_array()
+            .is_some_and(|c| c.iter().any(|x| x["verdict"] == "UNSAT")));
         assert_eq!(inv["ok"], true);
         assert!(matches!(
             inv["spark_gate_mode"].as_str(),
             Some("spark_ada_native" | "c_fallback")
         ));
         assert_eq!(inv["lean4_olean_verified"], true);
+
+        // Live Z3 route feasibility endpoint (SAT + UNSAT)
+        let ref_route = caelus_core::z3_route_feasibility::reference_route_input();
+        let route_sat: Value = client
+            .post(format!("{base}/api/v1/route-feasibility"))
+            .header("Authorization", &auth)
+            .json(&ref_route)
+            .send()
+            .await
+            .map_err(|e| e.to_string())?
+            .json()
+            .await
+            .map_err(|e| e.to_string())?;
+        assert_eq!(route_sat["verdict"], "SAT");
+        assert_eq!(route_sat["plan"]["rechecked_in_rust"], true);
+        let mut storm_route = ref_route;
+        storm_route.legs[1].forecast_sig_wave_m = 4.5;
+        let route_unsat: Value = client
+            .post(format!("{base}/api/v1/route-feasibility"))
+            .header("Authorization", &auth)
+            .json(&storm_route)
+            .send()
+            .await
+            .map_err(|e| e.to_string())?
+            .json()
+            .await
+            .map_err(|e| e.to_string())?;
+        assert_eq!(route_unsat["verdict"], "UNSAT");
+        assert!(route_unsat["unsat_core_ids"]
+            .as_array()
+            .is_some_and(|a| a.iter().any(|x| x == "ROUTE_LEG_2_WEATHER")));
 
         // 2. Wasmtime WASI 0.2 Plugin HTTP routes (status, ingest, glb-forge, fail-closed collector)
         let p_status: Value = client

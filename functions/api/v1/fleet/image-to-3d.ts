@@ -1,4 +1,5 @@
 import { jsonResponse, type PagesContext } from '../../_shared';
+import { guardPaidEndpoint } from '../../_paid_guard';
 import { validatePhotoProxyTargetUrl } from './photo-proxy';
 
 // ---------------------------------------------------------------------------
@@ -86,6 +87,8 @@ async function fetchShipImageBytes(
 }
 
 export async function onRequestPost(context: PagesContext): Promise<Response> {
+  const blocked = await guardPaidEndpoint(context, 'image3d');
+  if (blocked) return blocked;
   let body: Record<string, unknown>;
   try {
     body = (await context.request.json()) as Record<string, unknown>;

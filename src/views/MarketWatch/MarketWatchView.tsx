@@ -1,24 +1,25 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ExternalLink, Pause, Play, RefreshCw, Search, SkipBack, SkipForward, Square, Volume2 } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import {
   buildBulletin,
-  createBulletinPlayer,
   formatAge,
   loadGazette,
+  dateLocaleFor,
+  speechLangFor,
   straitDisplayName,
   peekGazette,
   peekStraitWatch,
   loadStraitWatch,
-  type BulletinPlayer,
-  type BulletinState,
   type GazetteItem,
   type GazettePayload,
   type GazetteSection,
   type LoadResult,
   type StraitWatchPayload,
 } from '../../services/marketIntel';
-import { ARCHIVE_PHOTOS, MARKET_WATCH_COPY, type MarketWatchCopy } from './marketWatchCopy';
+import { bulletinHub } from '../../services/bulletinHub';
+import { keepIfSame, usePolling } from '../../services/usePolling';
+import { ARCHIVE_PHOTOS, marketWatchCopyFor, type MarketWatchCopy } from './marketWatchCopy';
 import './marketWatch.css';
 
 const REFRESH_MS = 5 * 60 * 1000;
@@ -32,12 +33,21 @@ function formatClock(iso: string | null, locale: string): string {
   if (!iso) return '—';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleTimeString(locale === 'tr' ? 'tr-TR' : 'en-GB', { hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleTimeString(dateLocaleFor(locale), { hour: '2-digit', minute: '2-digit' });
 }
 
-const Thumb: React.FC<{ item: GazetteItem; c: MarketWatchCopy; className?: string }> = ({ item, c, className }) => {
+const Thumb: React.FC<{ item: GazetteItem; c: MarketWatchCopy; className?: string; typographic?: boolean }> = ({ item, c, className, typographic }) => {
   const [failed, setFailed] = useState(false);
   const own = item.image && !failed ? item.image : null;
+  // A story without its own picture gets a typographic card instead of an unrelated stock photo.
+  if (!own && typographic) {
+    return (
+      <div className={`mw-thumb mw-thumb-type ${className ?? ''}`} data-section={item.section}>
+        <span className="mw-type-section">{c.sections[item.section]}</span>
+        <span className="mw-type-source">{item.source}</span>
+      </div>
+    );
+  }
   return (
     <div className={`mw-thumb ${own ? '' : 'mw-thumb-archive'} ${className ?? ''}`}>
       <img
@@ -64,30 +74,26 @@ const Meta: React.FC<{ item: GazetteItem; c: MarketWatchCopy }> = ({ item, c }) 
 
 export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits }) => {
   const { locale } = useI18n();
-  const c = MARKET_WATCH_COPY[locale === 'tr' ? 'tr' : 'en'];
+  const c = marketWatchCopyFor(locale);
 
   const [gz, setGz] = useState<LoadResult<GazettePayload> | null>(() => peekGazette());
   const [straits, setStraits] = useState<LoadResult<StraitWatchPayload> | null>(() => peekStraitWatch());
   const [busy, setBusy] = useState(true);
   const [section, setSection] = useState<GazetteSection | 'all'>('all');
   const [query, setQuery] = useState('');
-  const [bulletin, setBulletin] = useState<BulletinState>({ status: 'idle', index: 0, supported: true, voiceName: null });
+  const bulletin = useSyncExternalStore(bulletinHub.subscribe, bulletinHub.getState);
+  const hubSegments = useSyncExternalStore(bulletinHub.subscribe, bulletinHub.getSegments);
   const [rate, setRate] = useState(1);
-  const playerRef = useRef<BulletinPlayer | null>(null);
 
   const refresh = useCallback(async () => {
     setBusy(true);
     const [g, s] = await Promise.all([loadGazette(), loadStraitWatch()]);
-    setGz(g);
-    setStraits(s);
+    setGz((prev) => keepIfSame(prev, g));
+    setStraits((prev) => keepIfSame(prev, s));
     setBusy(false);
   }, []);
 
-  useEffect(() => {
-    void refresh();
-    const t = window.setInterval(() => void refresh(), REFRESH_MS);
-    return () => window.clearInterval(t);
-  }, [refresh]);
+  usePolling(refresh, REFRESH_MS);
 
   const payload = gz?.data ?? null;
   const items = payload?.items ?? [];
@@ -105,7 +111,7 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
   const editionDate = useMemo(() => {
     if (!payload) return '';
     const d = new Date(`${payload.edition.date_iso}T12:00:00`);
-    return d.toLocaleDateString(locale === 'tr' ? 'tr-TR' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    return d.toLocaleDateString(dateLocaleFor(locale), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   }, [payload, locale]);
 
   const segments = useMemo(() => {
@@ -115,7 +121,7 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
       payload.edition,
       picks,
       {
-        chromeLang: locale === 'tr' ? 'tr-TR' : 'en-US',
+        chromeLang: speechLangFor(locale),
         intro: c.bulletinIntro,
         sectionTitles: c.sections,
         sourcePrefix: c.bulletinSourcePrefix,
@@ -126,16 +132,28 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
     );
   }, [payload, items, c, locale, editionDate]);
 
+  // The bulletin lives in a shared hub, so it keeps playing when this page is closed.
   useEffect(() => {
-    playerRef.current?.dispose();
-    if (segments.length === 0) {
-      playerRef.current = null;
-      return undefined;
-    }
-    const p = createBulletinPlayer(segments, setBulletin);
-    playerRef.current = p;
-    return () => p.dispose();
+    bulletinHub.load(segments);
   }, [segments]);
+
+  const listenTo = (item: GazetteItem) => {
+    if (!payload) return;
+    const one = buildBulletin(
+      payload.edition,
+      [item],
+      {
+        chromeLang: speechLangFor(locale),
+        intro: c.bulletinIntro,
+        sectionTitles: c.sections,
+        sourcePrefix: c.bulletinSourcePrefix,
+        outro: c.bulletinOutro,
+      },
+      1,
+      editionDate
+    ).filter((s) => s.itemId === item.id);
+    bulletinHub.playQueue(one, 0);
+  };
 
   const filtered = useMemo(() => {
     const q = query.trim().toLocaleLowerCase(locale === 'tr' ? 'tr' : 'en');
@@ -155,7 +173,8 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
   const regulation = useMemo(() => items.filter((i) => i.section === 'mevzuat').slice(0, 8), [items]);
 
   const speaking = bulletin.status === 'playing';
-  const currentSeg = segments[bulletin.index];
+  const playing = bulletin.status === 'idle' ? segments : hubSegments;
+  const currentSeg = playing[bulletin.index];
   const currentItemId = bulletin.status === 'idle' ? null : (currentSeg?.itemId ?? null);
 
   const strait = straits?.data?.straits ?? [];
@@ -211,7 +230,7 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
               {payload.fx.pairs.map((p) => (
                 <span key={p.code} className="mw-quote">
                   <b>{`EUR/${p.code}`}</b>
-                  <span>{p.rate.toLocaleString(locale === 'tr' ? 'tr-TR' : 'en-GB', { maximumFractionDigits: 4 })}</span>
+                  <span>{p.rate.toLocaleString(dateLocaleFor(locale), { maximumFractionDigits: 4 })}</span>
                   {p.change_pct !== null ? (
                     <em className={p.change_pct > 0 ? 'mw-up' : p.change_pct < 0 ? 'mw-down' : ''}>
                       {`${p.change_pct > 0 ? '+' : ''}${p.change_pct.toFixed(2)}%`}
@@ -292,26 +311,26 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
             </div>
             {!bulletin.supported ? <p className="mw-warn">{c.bulletinUnsupported}</p> : null}
             <div className="mw-controls">
-              <button type="button" className="mw-ctl" aria-label={c.bulletinPrev} onClick={() => playerRef.current?.prev()} disabled={bulletin.status === 'idle'}>
+              <button type="button" className="mw-ctl" aria-label={c.bulletinPrev} onClick={() => bulletinHub.prev()} disabled={bulletin.status === 'idle'}>
                 <SkipBack size={15} />
               </button>
               {bulletin.status === 'playing' ? (
-                <button type="button" className="mw-ctl mw-ctl-main" aria-label={c.bulletinPause} onClick={() => playerRef.current?.pause()} data-testid="market-watch-pause">
+                <button type="button" className="mw-ctl mw-ctl-main" aria-label={c.bulletinPause} onClick={() => bulletinHub.pause()} data-testid="market-watch-pause">
                   <Pause size={18} />
                 </button>
               ) : bulletin.status === 'paused' ? (
-                <button type="button" className="mw-ctl mw-ctl-main" aria-label={c.bulletinResume} onClick={() => playerRef.current?.resume()}>
+                <button type="button" className="mw-ctl mw-ctl-main" aria-label={c.bulletinResume} onClick={() => bulletinHub.resume()}>
                   <Play size={18} />
                 </button>
               ) : (
-                <button type="button" className="mw-ctl mw-ctl-main" aria-label={c.bulletinPlay} onClick={() => playerRef.current?.play(0)} disabled={!bulletin.supported || segments.length === 0} data-testid="market-watch-play">
+                <button type="button" className="mw-ctl mw-ctl-main" aria-label={c.bulletinPlay} onClick={() => bulletinHub.play(0)} disabled={!bulletin.supported || segments.length === 0} data-testid="market-watch-play">
                   <Play size={18} />
                 </button>
               )}
-              <button type="button" className="mw-ctl" aria-label={c.bulletinNext} onClick={() => playerRef.current?.next()} disabled={bulletin.status === 'idle'}>
+              <button type="button" className="mw-ctl" aria-label={c.bulletinNext} onClick={() => bulletinHub.next()} disabled={bulletin.status === 'idle'}>
                 <SkipForward size={15} />
               </button>
-              <button type="button" className="mw-ctl" aria-label={c.bulletinStop} onClick={() => playerRef.current?.stop()} disabled={bulletin.status === 'idle'}>
+              <button type="button" className="mw-ctl" aria-label={c.bulletinStop} onClick={() => bulletinHub.stop()} disabled={bulletin.status === 'idle'}>
                 <Square size={14} />
               </button>
               <label className="mw-rate">
@@ -321,7 +340,7 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
                   onChange={(e) => {
                     const r = Number(e.target.value);
                     setRate(r);
-                    playerRef.current?.setRate(r);
+                    bulletinHub.setRate(r);
                   }}
                 >
                   <option value={0.9}>{'0.9×'}</option>
@@ -340,7 +359,7 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
                   if (!it) return null;
                   return (
                     <li key={s.id} className={currentItemId === s.id ? 'mw-queue-cur' : ''}>
-                      <button type="button" onClick={() => playerRef.current?.play(i + 1)}>
+                      <button type="button" onClick={() => bulletinHub.playQueue(segments, i + 1)}>
                         <span className="mw-queue-n">{i + 1}</span>
                         <span>{it.title}</span>
                       </button>
@@ -379,7 +398,7 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
           <div className="mw-grid" data-testid="market-watch-grid">
             {gridItems.slice(0, 36).map((it) => (
               <article key={it.id} className={`mw-card ${currentItemId === it.id ? 'mw-card-reading' : ''}`} data-section={it.section}>
-                <Thumb item={it} c={c} />
+                <Thumb item={it} c={c} typographic />
                 <div className="mw-card-body">
                   <div className="mw-kicker">{c.sections[it.section]}</div>
                   <h4 className="mw-card-title">
@@ -387,6 +406,10 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
                   </h4>
                   {it.summary ? <p className="mw-card-sum">{it.summary}</p> : null}
                   <Meta item={it} c={c} />
+                  <button type="button" className="mw-listen" onClick={() => listenTo(it)} data-testid={`market-watch-listen-${it.id}`}>
+                    <Volume2 size={13} />
+                    <span>{c.listenItem}</span>
+                  </button>
                 </div>
               </article>
             ))}
@@ -399,7 +422,7 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
             <ul className="mw-rules">
               {regulation.map((r) => (
                 <li key={r.id}>
-                  <time dateTime={r.published_at}>{new Date(r.published_at).toLocaleDateString(locale === 'tr' ? 'tr-TR' : 'en-GB', { day: '2-digit', month: 'short' })}</time>
+                  <time dateTime={r.published_at}>{new Date(r.published_at).toLocaleDateString(dateLocaleFor(locale), { day: '2-digit', month: 'short' })}</time>
                   <a href={r.url} target="_blank" rel="noopener noreferrer">
                     {r.title}
                     <ExternalLink size={12} />

@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import nodePath from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
   DAILY_CAPS,
@@ -8,6 +10,9 @@ import {
 } from '../../functions/api/_paid_guard';
 import { onRequestPost as chatPost } from '../../functions/api/v1/core/chat';
 import { onRequestPost as translatePost } from '../../functions/api/slm-translate';
+import { onRequestPost as photoViewPost } from '../../functions/api/v1/fleet/photo-view';
+import { onRequestPost as ship3dPost } from '../../functions/api/v1/fleet/ship3d';
+import { onRequestPost as imageTo3dPost } from '../../functions/api/v1/fleet/image-to-3d';
 import type { D1DatabaseLike, D1PreparedStatementLike, PagesContext, PagesEnv, RateLimiterLike } from '../../functions/api/_shared';
 
 const APP = 'https://app.caelusmaritime.dev';
@@ -207,5 +212,65 @@ describe('endpoints use the guard', () => {
     );
     expect(run).toHaveBeenCalledTimes(1);
     expect(await res.json()).toMatchObject({ engine: 'cloudflare_workers_ai' });
+  });
+
+  it('is idempotent per Request instance so worker-app + standalone handler never double-count D1 or rate limiter', async () => {
+    const rl = limiter(true);
+    const db = fakeDb();
+    const request = req('/api/v1/fleet/image-to-3d', { 'CF-Connecting-IP': '198.51.100.4' }, {});
+    const c = ctx(request, { RL_IMAGE3D: rl, DB: db });
+    expect(await guardPaidEndpoint(c, 'image3d')).toBeNull();
+    expect(await guardPaidEndpoint(c, 'image3d')).toBeNull();
+    expect(rl.keys).toEqual(['image3d:198.51.100.4']);
+    const todayKey = `${new Date().toISOString().slice(0, 10)}|image3d`;
+    expect(db.rows.get(todayKey)).toBe(1);
+  });
+
+  it('enforces cross-origin 403 and daily-budget 429 directly in standalone Pages Function handlers', async () => {
+    const aiRun = vi.fn();
+    const crossVision = await photoViewPost(
+      ctx(req('/api/v1/fleet/photo-view', { Origin: 'https://evil.example' }, { image: 'data:image/jpeg;base64,AA==' }), { AI: { run: aiRun } })
+    );
+    expect(crossVision.status).toBe(403);
+    expect(aiRun).not.toHaveBeenCalled();
+
+    const db = fakeDb();
+    const today = new Date().toISOString().slice(0, 10);
+    db.rows.set(`${today}|ship3d`, DAILY_CAPS.ship3d);
+    const cappedShip3d = await ship3dPost(
+      ctx(req('/api/v1/fleet/ship3d', {}, { cutoutPngBase64: 'iVBORw0KGgoAAAANSUhEUg==' }), {
+        CAELUS_SHIP3D_URL: 'https://ship3d.example.test',
+        DB: db,
+      })
+    );
+    expect(cappedShip3d.status).toBe(429);
+    expect(await cappedShip3d.json()).toMatchObject({ error: 'DAILY_BUDGET_REACHED', scope: 'ship3d' });
+
+    const crossImage3d = await imageTo3dPost(
+      ctx(req('/api/v1/fleet/image-to-3d', { 'Sec-Fetch-Site': 'cross-site' }, {}), {})
+    );
+    expect(crossImage3d.status).toBe(403);
+  });
+
+  it('keeps previews.ratelimits isolated with distinct namespace_ids in both wrangler configs', () => {
+    const stripComments = (raw: string) =>
+      raw
+        .replace(/\/\/[^\n]*/g, '')
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .replace(/,\s*([}\]])/g, '$1');
+    const expectedNames = ['AI_RATE_LIMITER', 'RL_FLEET', 'RL_VISION', 'RL_IMAGE3D', 'RL_SHIP3D'];
+    for (const rel of ['wrangler.jsonc', 'deploy/cloudflare/wrangler.app.jsonc']) {
+      const cfg = JSON.parse(stripComments(fs.readFileSync(nodePath.resolve(process.cwd(), rel), 'utf8'))) as {
+        ratelimits: Array<{ name: string; namespace_id: string }>;
+        previews: { ratelimits: Array<{ name: string; namespace_id: string }> };
+      };
+      for (const name of expectedNames) {
+        const prod = cfg.ratelimits.find((r) => r.name === name);
+        const prev = cfg.previews.ratelimits.find((r) => r.name === name);
+        expect(prod?.namespace_id, `${rel} prod ${name}`).toBeTruthy();
+        expect(prev?.namespace_id, `${rel} preview ${name}`).toBeTruthy();
+        expect(prev?.namespace_id, `${rel} distinct ${name}`).not.toBe(prod?.namespace_id);
+      }
+    }
   });
 });

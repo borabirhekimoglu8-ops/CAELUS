@@ -1,6 +1,7 @@
 import type { GazetteSection } from '../../services/marketIntel';
 
 export interface MarketWatchCopy {
+  listenItem: string;
   brand: string;
   stageName: string;
   editionLabel: string;
@@ -57,6 +58,7 @@ export interface MarketWatchCopy {
 }
 
 const tr: MarketWatchCopy = {
+  listenItem: 'Dinle',
   brand: 'CAELUS GAZETE',
   stageName: 'Piyasa Takibi',
   editionLabel: 'Canlı baskı',
@@ -126,6 +128,7 @@ const tr: MarketWatchCopy = {
 };
 
 const en: MarketWatchCopy = {
+  listenItem: 'Listen',
   brand: 'CAELUS GAZETTE',
   stageName: 'Market Watch',
   editionLabel: 'Live edition',
@@ -194,7 +197,150 @@ const en: MarketWatchCopy = {
   regulationHeading: 'Rules and decisions',
 };
 
-export const MARKET_WATCH_COPY: Record<'tr' | 'en', MarketWatchCopy> = { tr, en };
+const el: MarketWatchCopy = {
+  listenItem: 'Ακρόαση',
+  brand: 'CAELUS GAZETTE',
+  stageName: 'Παρακολούθηση Αγοράς',
+  editionLabel: 'Ζωντανή έκδοση',
+  issueLabel: 'Τεύχος',
+  live: 'ΖΩΝΤΑΝΑ',
+  cachedLive: 'ΤΕΛΕΥΤΑΙΑ ΖΩΝΤΑΝΗ ΚΑΤΑΓΡΑΦΗ',
+  loading: 'Σάρωση πηγών',
+  loadFailed: 'Δεν ήταν δυνατή η πρόσβαση στις πηγές της εφημερίδας',
+  retry: 'Δοκιμάστε ξανά',
+  refresh: 'Ανανέωση',
+  fxHeading: 'Συνάλλαγμα',
+  fxNote: 'Ισοτιμίες αναφοράς της Ευρωπαϊκής Κεντρικής Τράπεζας',
+  straitsHeading: 'Στενά',
+  straitsQueue: 'σε αγκυροβόληση',
+  straitsTransit: 'σε διέλευση',
+  straitsNoCoverage: 'Χωρίς κάλυψη AIS',
+  openStraits: 'Άνοιγμα της σελίδας στενών',
+  leadLabel: 'Κύριο θέμα',
+  alsoIn: 'Επίσης σε',
+  flashHeading: 'Έκτακτα',
+  flashAlert: 'Προειδοποίηση',
+  bulletinHeading: 'Φωνητικό δελτίο',
+  bulletinSub: 'Ακούστε τα κυριότερα θέματα της ημέρας',
+  bulletinPlay: 'Ανάγνωση δελτίου',
+  bulletinPause: 'Παύση',
+  bulletinResume: 'Συνέχεια',
+  bulletinPrev: 'Προηγούμενο θέμα',
+  bulletinNext: 'Επόμενο θέμα',
+  bulletinStop: 'Διακοπή',
+  bulletinRate: 'Ταχύτητα',
+  bulletinNow: 'Τώρα διαβάζεται',
+  bulletinIdle: 'Έτοιμο',
+  bulletinUnsupported: 'Αυτό το πρόγραμμα περιήγησης δεν διαθέτει μηχανή ομιλίας',
+  bulletinIntro: 'CAELUS Gazette, έκδοση {{date}}. Τα {{count}} κυριότερα θέματα της ημέρας.',
+  bulletinSourcePrefix: 'Πηγή:',
+  bulletinOutro: 'Τέλος δελτίου. Κάθε θέμα βρίσκεται στη σελίδα.',
+  bulletinVoice: 'Φωνή',
+  searchPlaceholder: 'Αναζήτηση θεμάτων, φορέων ή αντικειμένων',
+  filterAll: 'Όλα',
+  sections: {
+    mevzuat: 'Κανόνες και αποφάσεις',
+    piyasa: 'Αγορές και ναύλοι',
+    bogaz: 'Στενά και ασφάλεια',
+    sosyal: 'Κοινωνικά μέσα',
+    sektor: 'Κλάδος',
+  },
+  sectionBlurbs: {
+    mevzuat: 'Επίσημη Εφημερίδα, IMO, ΕΕ και κανόνες ακτοφυλακής',
+    piyasa: 'Ναύλοι, ναυλώσεις, καύσιμα και πωλήσεις πλοίων',
+    bogaz: 'Στενά, κανάλια και ναυτική ασφάλεια',
+    sosyal: 'Ναυτιλιακές κοινότητες και ανοιχτές κοινωνικές ροές',
+    sektor: 'Πλοιοκτήτες, λιμάνια και τεχνολογία',
+  },
+  archivePhoto: 'φωτογραφία αρχείου',
+  openSource: 'Άνοιγμα πηγής',
+  official: 'Επίσημο',
+  empty: 'Κανένα θέμα δεν ταιριάζει με αυτό το φίλτρο',
+  emptyHint: 'Καθαρίστε την αναζήτηση ή διαλέξτε άλλη ενότητα.',
+  sourcesHeading: 'Κατάσταση πηγών',
+  sourceOk: 'σε λειτουργία',
+  sourceFail: 'χωρίς απάντηση',
+  rightsNote:
+    'Το κείμενο των θεμάτων ανήκει στους εκδότες τους. Εδώ εμφανίζονται μόνο ο τίτλος, μια σύντομη περίληψη και ένας σύνδεσμος· ανοίξτε την πηγή για το πλήρες κείμενο.',
+  age: { min: 'λ πριν', hour: 'ω πριν', day: 'ημ πριν', now: 'τώρα' },
+  socialHeading: 'Η ναυτιλία στα κοινωνικά μέσα',
+  regulationHeading: 'Κανόνες και αποφάσεις',
+};
+
+const fr: MarketWatchCopy = {
+  listenItem: 'Écouter',
+  brand: 'CAELUS GAZETTE',
+  stageName: 'Veille marché',
+  editionLabel: 'Édition en direct',
+  issueLabel: 'Numéro',
+  live: 'EN DIRECT',
+  cachedLive: 'DERNIER ENREGISTREMENT EN DIRECT',
+  loading: 'Analyse des sources',
+  loadFailed: 'Impossible de joindre les sources de la gazette',
+  retry: 'Réessayer',
+  refresh: 'Actualiser',
+  fxHeading: 'Change',
+  fxNote: 'Taux de référence de la Banque centrale européenne',
+  straitsHeading: 'Détroits',
+  straitsQueue: 'au mouillage',
+  straitsTransit: 'en transit',
+  straitsNoCoverage: 'Pas de couverture AIS',
+  openStraits: 'Ouvrir la page des détroits',
+  leadLabel: 'À la une',
+  alsoIn: 'Aussi dans',
+  flashHeading: 'Dernière minute',
+  flashAlert: 'Alerte',
+  bulletinHeading: 'Bulletin audio',
+  bulletinSub: 'Écoutez les principaux sujets du jour',
+  bulletinPlay: 'Lire le bulletin',
+  bulletinPause: 'Pause',
+  bulletinResume: 'Reprendre',
+  bulletinPrev: 'Sujet précédent',
+  bulletinNext: 'Sujet suivant',
+  bulletinStop: 'Arrêter',
+  bulletinRate: 'Vitesse',
+  bulletinNow: 'En cours de lecture',
+  bulletinIdle: 'Prêt',
+  bulletinUnsupported: 'Ce navigateur n’a pas de moteur vocal',
+  bulletinIntro: 'CAELUS Gazette, édition du {{date}}. Les {{count}} principaux sujets du jour.',
+  bulletinSourcePrefix: 'Source :',
+  bulletinOutro: 'Fin du bulletin. Chaque sujet figure sur la page.',
+  bulletinVoice: 'Voix',
+  searchPlaceholder: 'Rechercher des sujets, des organismes ou des thèmes',
+  filterAll: 'Tout',
+  sections: {
+    mevzuat: 'Règles et décisions',
+    piyasa: 'Marchés et fret',
+    bogaz: 'Détroits et sûreté',
+    sosyal: 'Réseaux sociaux',
+    sektor: 'Secteur',
+  },
+  sectionBlurbs: {
+    mevzuat: 'Journal officiel, OMI, UE et règles des garde-côtes',
+    piyasa: 'Fret, affrètements, carburant et ventes de navires',
+    bogaz: 'Détroits, canaux et sûreté maritime',
+    sosyal: 'Communautés maritimes et flux sociaux ouverts',
+    sektor: 'Armateurs, ports et technologie',
+  },
+  archivePhoto: 'photo d’archive',
+  openSource: 'Ouvrir la source',
+  official: 'Officiel',
+  empty: 'Aucun sujet ne correspond à ce filtre',
+  emptyHint: 'Effacez la recherche ou choisissez une autre rubrique.',
+  sourcesHeading: 'État des sources',
+  sourceOk: 'en ligne',
+  sourceFail: 'sans réponse',
+  rightsNote:
+    'Le texte des articles appartient à leurs éditeurs. Seuls le titre, un bref résumé et un lien sont affichés ici ; ouvrez la source pour le texte complet.',
+  age: { min: 'min', hour: 'h', day: 'j', now: 'à l’instant' },
+  socialHeading: 'Le maritime sur les réseaux sociaux',
+  regulationHeading: 'Règles et décisions',
+};
+
+/** Arayüz diline göre gazete metinleri. */
+export function marketWatchCopyFor(locale: string): MarketWatchCopy {
+  return locale === 'tr' ? tr : locale === 'el' ? el : locale === 'fr' ? fr : en;
+}
 
 /** Haber öğesi görseli yoksa kullanılan gerçek arşiv fotoğrafları (yerel, `public/assets/v6`). */
 export const ARCHIVE_PHOTOS: Record<GazetteSection, string> = {

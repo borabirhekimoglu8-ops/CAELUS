@@ -7,6 +7,7 @@
  * show why a photo was or was not used for photo-to-3D modelling.
  */
 import { jsonResponse, type PagesContext } from '../../_shared';
+import { guardPaidEndpoint } from '../../_paid_guard';
 import { CAELUS_EDGE_UA } from '../_live_maritime_edge';
 import { normalizeImo, normalizeMmsi, runVesselPhotoAgent } from './_vessel_photo_agent';
 
@@ -31,6 +32,8 @@ async function readQuery(context: PagesContext): Promise<Record<string, string>>
 }
 
 export async function onRequest(context: PagesContext): Promise<Response> {
+  const blocked = await guardPaidEndpoint(context, 'fleet');
+  if (blocked) return blocked;
   const q = await readQuery(context);
   const imo = normalizeImo(q.imo);
   const mmsi = normalizeMmsi(q.mmsi);

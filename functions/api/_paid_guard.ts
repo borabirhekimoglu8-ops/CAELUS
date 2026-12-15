@@ -100,8 +100,16 @@ function secondsToUtcMidnight(now: Date): number {
   return Math.max(1, Math.ceil((next - now.getTime()) / 1000));
 }
 
+// Tracks requests already approved by `checkPaidCall` so invoking the guard in both
+// `deploy/cloudflare/worker-app.ts` and standalone Pages Functions handlers is idempotent
+// (never double-counts D1 daily usage or rate-limiter tokens for the same Request instance).
+const approvedRequests = new WeakSet<Request>();
+
 export async function checkPaidCall(context: PagesContext, kind: PaidKind, now = new Date()): Promise<GuardVerdict> {
   const { request, env } = context;
+  if (approvedRequests.has(request)) {
+    return { ok: true };
+  }
   if (isCrossSiteBrowserRequest(request)) {
     return { ok: false, status: 403, error: 'CROSS_ORIGIN_REJECTED' };
   }
@@ -129,6 +137,7 @@ export async function checkPaidCall(context: PagesContext, kind: PaidKind, now =
     }
   }
 
+  approvedRequests.add(request);
   return { ok: true };
 }
 
