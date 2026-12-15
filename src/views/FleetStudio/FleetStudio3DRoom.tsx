@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   Download,
   FlipHorizontal2,
@@ -22,15 +21,17 @@ import { hullArchetypeToVesselCategory } from '../../contracts/fleetStudioIpc';
 import { vesselClassIdFromHullCategory, vesselClassKeyFromId } from '../../contracts/ipcArrowContract';
 import type { ProvenanceEnvelope } from '../../../contracts/neon_carbon_bridge';
 import {
-  clampDpr,
   createSafeSilhouetteFallbackGroup,
   disposeObject3DRecursive,
   neonGlbManager,
   OnDemandRenderController,
   seatVesselAtWaterline,
 } from '../../three/neonGlbManager';
+import { clampDpr } from '../../webgl/dprCap';
+import { createFrameGovernor, detectGpuClass, subscribeQuality } from '../../webgl/renderQuality';
+import { scheduleIdleSlice, yieldToMainFrame } from '../../webgl/frameSlice';
 import { sharedWebGLRenderer } from '../../three/sharedWebGLRenderer';
-import { createCompanyHologram, type CompanyHologram } from '../../three/studioHarbourScene';
+import type { CompanyHologram } from '../../three/studioHarbourScene';
 import {
   createLogoBackdropTexture,
   createStageSea,
@@ -58,6 +59,10 @@ import { ProvenancePopover } from '../../components/ui/ProvenancePopover';
 import { computeWaveMotion, waveMotionAttitude, type WaveMotion } from '../../domain/seaState/seaState';
 import type { TwinSeaContext } from '../../data/voyageClient';
 import { useRapidsLakehouseStore, rapidsLakehouseStore } from '../../data/rapidsLakehouseStore';
+import {
+  formatShip3dTimestampUtc,
+  type StudioShip3dProvenanceState,
+} from '../../data/ship3dQueueClient';
 import { useI18n, type CaelusLocale } from '../../i18n';
 import {
   applyCutawayAndWireframeState,
@@ -138,6 +143,9 @@ const STUDIO_V6_COPY: Record<
     ed25519Pending: 'Signature Ed25519 en attente',
   },
 };
+
+/** Cache the PMREM RoomEnvironment per shared renderer so re-entering Fleet Studio costs 0 ms. */
+const cachedRoomEnvByRenderer = new WeakMap<THREE.WebGLRenderer, THREE.WebGLRenderTarget>();
 
 /** Radius of the reflective sea plinth for a ship of the given length (m). */
 export function stageSeaRadius(loaMeters: number): number {
@@ -338,6 +346,8 @@ interface FleetStudio3DRoomProps {
   vaultRecords?: readonly SealedFleetVesselRecord[];
   /** Puts a ship from the strip on the stage. */
   onOpenFleetShip?: (ship: StudioFleetShip) => void;
+  /** Active 3D model provenance (`blender-base` / `pixal3d` / in-browser) and build timestamp. */
+  ship3dProvenance?: StudioShip3dProvenanceState | null;
 }
 
 /**
@@ -417,6 +427,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
   fleetShips = [],
   vaultRecords = [],
   onOpenFleetShip,
+  ship3dProvenance = null,
 }) => {
   const { tf, tDiag, fmtMaritimeNum, t, locale } = useI18n();
   const stageCopy = STAGE_V7_COPY[locale] ?? STAGE_V7_COPY.en;
@@ -583,10 +594,18 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
     let rafId = 0;
     let renderer: THREE.WebGLRenderer | null = null;
     let controls: OrbitControls | null = null;
-    let envRT: THREE.WebGLRenderTarget | null = null;
+    let updateSeaTime: ((elapsedSec: number) => void) | null = null;
+    let disposed = false;
+    let cancelSeaSlice: (() => void) | null = null;
+    let cancelEnvSlice: (() => void) | null = null;
+    let unsubQuality: (() => void) | null = null;
     const scene = new THREE.Scene();
 
     const cleanup = () => {
+      disposed = true;
+      cancelSeaSlice?.();
+      cancelEnvSlice?.();
+      unsubQuality?.();
       cancelAnimationFrame(rafId);
       cameraRef.current = null;
       controlsRef.current = null;
@@ -598,7 +617,8 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       rendererRef.current = null;
       loadedGlbKeyRef.current = null;
       controls?.dispose();
-      envRT?.dispose();
+      // Keep cached RoomEnvironment render target alive across mounts for this shared renderer
+      scene.environment = null;
       disposeObject3DRecursive(scene);
       scene.clear();
       sharedWebGLRenderer.release('fleet-studio-3d-room');
@@ -608,14 +628,16 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
     const releaseBudget = webglBudgetGuard.acquire('fleet-studio-3d-room', cleanup);
 
     try {
+      const isIntegrated = detectGpuClass() === 'integrated';
       const width = Math.max(320, container.clientWidth);
       const height = Math.max(280, container.clientHeight);
       renderer = sharedWebGLRenderer.acquire(container, 'fleet-studio-3d-room');
       rendererRef.current = renderer;
       renderer.setPixelRatio(clampDpr());
       renderer.setSize(width, height, false);
-      renderer.shadowMap.enabled = true;
-      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      // Keep shadows disabled until a hull is loaded so the empty launch stage compiles fast
+      renderer.shadowMap.enabled = false;
+      renderer.shadowMap.type = isIntegrated ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
       renderer.toneMappingExposure = 1.06;
 
@@ -625,40 +647,39 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       sceneRef.current = scene;
       setStageSize({ w: width, h: height });
 
-      const pmrem = new THREE.PMREMGenerator(renderer);
-      const roomEnv = new RoomEnvironment();
-      envRT = pmrem.fromScene(roomEnv, 0.04);
-      scene.environment = envRT.texture;
-      roomEnv.dispose();
-      pmrem.dispose();
+      // Reuse cached PMREM immediately on discrete GPUs; integrated GPUs use crisp multi-point
+      // studio lighting instead of 6-face PMREM cubemap compilation (avoids ~290 ms ANGLE stall
+      // and keeps PBR hull shader compilation fast).
+      const existingEnv = !isIntegrated ? cachedRoomEnvByRenderer.get(renderer) : undefined;
+      if (existingEnv) {
+        scene.environment = existingEnv.texture;
+      }
 
-      // Soft studio hemisphere + key directional shadow light
-      const hemi = new THREE.HemisphereLight('#E2E8F0', '#0F172A', 1.15);
+      // Soft studio hemisphere + key directional light (+ fill/rim on integrated GPU)
+      const hemi = new THREE.HemisphereLight('#E2E8F0', '#0F172A', isIntegrated ? 1.48 : 1.15);
       scene.add(hemi);
 
-      const dirLight = new THREE.DirectionalLight('#FFF1DE', 1.35);
+      const dirLight = new THREE.DirectionalLight('#FFF1DE', isIntegrated ? 1.45 : 1.35);
       dirLight.position.set(65, 80, 48);
-      dirLight.castShadow = true;
-      dirLight.shadow.mapSize.set(1024, 1024);
-      dirLight.shadow.camera.left = -60;
-      dirLight.shadow.camera.right = 60;
-      dirLight.shadow.camera.top = 60;
-      dirLight.shadow.camera.bottom = -60;
+      dirLight.castShadow = !isIntegrated;
+      if (!isIntegrated) {
+        dirLight.shadow.mapSize.set(1024, 1024);
+        dirLight.shadow.camera.left = -60;
+        dirLight.shadow.camera.right = 60;
+        dirLight.shadow.camera.top = 60;
+        dirLight.shadow.camera.bottom = -60;
+      }
       scene.add(dirLight);
       dirLightRef.current = dirLight;
 
-      // Unit sea disc scaled to the ship (see the vessel effect): a reflective plinth a little longer
-      // than the ship, so the company mark stays in view behind it.
-      const sea = createStageSea(1, new THREE.Vector3(-40, 60, -70));
-      const seaGroup = new THREE.Group();
-      seaGroup.name = 'STUDIO_STAGE_SEA_GROUP';
-      seaGroup.add(sea);
-      seaGroup.add(createStageSeaFade(0.42, 1.002));
-      const seaR = stageSeaRadius(72);
-      seaGroup.scale.set(seaR, 1, seaR);
-      scene.add(seaGroup);
-      seaGroupRef.current = seaGroup;
-      const seaUniforms = (sea.material as THREE.ShaderMaterial).uniforms;
+      if (isIntegrated) {
+        const fillLight = new THREE.DirectionalLight('#CBD5E1', 0.72);
+        fillLight.position.set(-55, 48, -42);
+        scene.add(fillLight);
+        const rimLight = new THREE.DirectionalLight('#93C5FD', 0.36);
+        rimLight.position.set(0, 35, -75);
+        scene.add(rimLight);
+      }
 
       const stageGroup = new THREE.Group();
       stageGroup.name = 'STUDIO_STAGE_OVERLAYS';
@@ -689,6 +710,52 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       scene.add(hullPivot);
       hullPivotRef.current = hullPivot;
 
+      // Slice 2: mount studio sea disc on the next idle frame so initial open stays < 150 ms
+      cancelSeaSlice = scheduleIdleSlice(() => {
+        if (disposed || sceneRef.current !== scene) return;
+        void createStageSea(1, new THREE.Vector3(-40, 60, -70)).then((seaHandle) => {
+          if (disposed || sceneRef.current !== scene) {
+            disposeObject3DRecursive(seaHandle.mesh);
+            return;
+          }
+          const seaGroup = new THREE.Group();
+          seaGroup.name = 'STUDIO_STAGE_SEA_GROUP';
+          seaGroup.add(seaHandle.mesh);
+          seaGroup.add(createStageSeaFade(0.42, 1.002));
+          const seaR = stageSeaRadius(effLoaRef.current);
+          seaGroup.scale.set(seaR, 1, seaR);
+          scene.add(seaGroup);
+          seaGroupRef.current = seaGroup;
+          updateSeaTime = seaHandle.updateTime;
+          renderCtrlRef.current.markDirty();
+        });
+
+        // Slice 3 (discrete GPUs only): build & cache PMREM RoomEnvironment in a separate idle slice
+        if (!isIntegrated && !existingEnv && renderer) {
+          const activeRenderer = renderer;
+          cancelEnvSlice = scheduleIdleSlice(() => {
+            if (disposed || sceneRef.current !== scene || rendererRef.current !== activeRenderer) return;
+            void import('three/examples/jsm/environments/RoomEnvironment.js').then(({ RoomEnvironment }) => {
+              if (disposed || sceneRef.current !== scene || rendererRef.current !== activeRenderer) return;
+              const cached = cachedRoomEnvByRenderer.get(activeRenderer);
+              if (cached) {
+                scene.environment = cached.texture;
+                renderCtrlRef.current.markDirty();
+                return;
+              }
+              const pmrem = new THREE.PMREMGenerator(activeRenderer);
+              const roomEnv = new RoomEnvironment();
+              const envRT = pmrem.fromScene(roomEnv, 0.04);
+              cachedRoomEnvByRenderer.set(activeRenderer, envRT);
+              scene.environment = envRT.texture;
+              roomEnv.dispose();
+              pmrem.dispose();
+              renderCtrlRef.current.markDirty();
+            });
+          }, 180);
+        }
+      }, 80);
+
       const onResize = () => {
         if (!renderer || !container) return;
         const nw = Math.max(320, container.clientWidth);
@@ -701,6 +768,15 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
         renderCtrlRef.current.markDirty();
       };
       window.addEventListener('resize', onResize);
+
+      // Existing adaptive frame governor from src/webgl/renderQuality.ts
+      const frameGovernor = createFrameGovernor();
+      unsubQuality = subscribeQuality(() => {
+        if (!renderer || !container) return;
+        renderer.setPixelRatio(clampDpr());
+        renderer.setSize(Math.max(320, container.clientWidth), Math.max(280, container.clientHeight), false);
+        renderCtrlRef.current.markDirty();
+      });
 
       // The sea and the hologram move, so the stage renders continuously (30 fps) unless the user
       // asked the system for reduced motion; then it renders on demand as before.
@@ -716,6 +792,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
         if (!reducedMotion && nowMs - lastFrameMs < 32) return;
         lastFrameMs = nowMs;
         if (typeof document !== 'undefined' && document.hidden) return;
+        frameGovernor.frame(nowMs);
         const tween = camTweenRef.current;
         if (tween) {
           const k = Math.min(1, (nowMs - tween.startMs) / tween.durMs);
@@ -724,7 +801,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
           if (k >= 1) camTweenRef.current = null;
         }
         controls?.update();
-        if (!reducedMotion) seaUniforms.time.value = nowMs / 1000 * 0.45;
+        if (!reducedMotion && updateSeaTime) updateSeaTime(nowMs / 1000);
         const twin = twinLiveRef.current;
         const pivot = hullPivotRef.current;
         if (twin && pivot && !reducedMotion) {
@@ -764,11 +841,15 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
     if (!scene || !hologramOn || (!label && !companyLogoDataUrl)) return;
     let disposed = false;
     let holo: CompanyHologram | null = null;
-    void createCompanyHologram({
-      logoDataUrl: companyLogoDataUrl || null,
-      label: label || companyShortCode || '',
-      brandColorHex,
-    }).then((h) => {
+    void import('../../three/studioHarbourScene')
+      .then(({ createCompanyHologram }) =>
+        createCompanyHologram({
+          logoDataUrl: companyLogoDataUrl || null,
+          label: label || companyShortCode || '',
+          brandColorHex,
+        })
+      )
+      .then((h) => {
       if (!h) return;
       if (disposed || sceneRef.current !== scene) {
         h.dispose();
@@ -853,19 +934,22 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       disposeObject3DRecursive(stageGroup);
       stageGroup.clear();
 
-      // Subtle Waterline Grid + Shadow Catcher at Keel/UKC Depth
+      // Subtle Waterline Grid (+ Shadow Catcher on discrete GPU) at Keel/UKC Depth
+      const isIntegratedStage = detectGpuClass() === 'integrated';
       const gridSpan = Math.max(120, effLoa * 2.2);
       const grid = new THREE.GridHelper(gridSpan, 32, '#38BDF8', '#1E3A5F');
       grid.position.y = -effDraft;
       stageGroup.add(grid);
 
-      const shadowFloorGeo = new THREE.PlaneGeometry(gridSpan, gridSpan);
-      const shadowFloorMat = new THREE.ShadowMaterial({ opacity: 0.12 });
-      const shadowFloor = new THREE.Mesh(shadowFloorGeo, shadowFloorMat);
-      shadowFloor.rotation.x = -Math.PI / 2;
-      shadowFloor.position.y = -effDraft + 0.02;
-      shadowFloor.receiveShadow = true;
-      stageGroup.add(shadowFloor);
+      if (!isIntegratedStage) {
+        const shadowFloorGeo = new THREE.PlaneGeometry(gridSpan, gridSpan);
+        const shadowFloorMat = new THREE.ShadowMaterial({ opacity: 0.12 });
+        const shadowFloor = new THREE.Mesh(shadowFloorGeo, shadowFloorMat);
+        shadowFloor.rotation.x = -Math.PI / 2;
+        shadowFloor.position.y = -effDraft + 0.02;
+        shadowFloor.receiveShadow = true;
+        stageGroup.add(shadowFloor);
+      }
 
       // Translucent Waterline (Z = 0 / y = 0.00 m) Reference Plane
       const wlGeo = new THREE.CircleGeometry(Math.max(24, effLoa * 0.72), 72);
@@ -944,6 +1028,8 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       brandRing.rotation.x = -Math.PI / 2;
       brandRing.position.y = 0.01;
       stageGroup.add(brandRing);
+      // Let stage overlay primitives compile & paint on their own frame before the hull shader batch
+      renderCtrlRef.current.markDirty();
 
       cam.far = Math.max(2400, effLoa * 28);
       cam.updateProjectionMatrix();
@@ -989,21 +1075,27 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
           glbBuffer.slice(0),
           renderer
         )
-        .then((entry) => {
+        .then(async (entry) => {
           if (cancelled) return;
+          const isIntegratedGpu = detectGpuClass() === 'integrated';
           disposeObject3DRecursive(hullPivot);
           hullPivot.clear();
           twinLiveRef.current = null;
           const instance = neonGlbManager.instantiateCachedScene(entry);
+          await yieldToMainFrame();
+          if (cancelled) return;
+          const maxAniso = Math.min(
+            isIntegratedGpu ? 4 : 16,
+            renderer.capabilities.getMaxAnisotropy?.() ?? 4
+          );
           instance.traverse((obj) => {
             if (obj.name === 'LOD1' || obj.name === 'LOD2' || obj.name.includes('LOD2')) {
               obj.visible = false;
             }
             if ((obj as THREE.Mesh).isMesh) {
               const mesh = obj as THREE.Mesh;
-              mesh.castShadow = true;
-              mesh.receiveShadow = true;
-              const maxAniso = Math.min(16, renderer.capabilities.getMaxAnisotropy?.() ?? 8);
+              mesh.castShadow = !isIntegratedGpu;
+              mesh.receiveShadow = !isIntegratedGpu;
               const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
               for (const m of mats) {
                 const sm = m as THREE.MeshStandardMaterial | null;
@@ -1038,6 +1130,8 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
             }
           });
           seatVesselAtWaterline(instance, effLoa, effDraft);
+          await yieldToMainFrame();
+          if (cancelled) return;
           ensureCutawayAnatomyNodes(instance, effLoa, effBeam, effDraft);
           // A model built from the ship's own photo already wears its real livery; the operator's logo
           // is shown as the hologram behind it instead of a plaque over the photo.
@@ -1061,7 +1155,21 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
             cutawayEnabled,
             wireframeEnabled,
           });
+          await yieldToMainFrame();
+          if (cancelled) return;
           hullPivot.add(instance);
+          if (!isIntegratedGpu) {
+            renderer.shadowMap.enabled = true;
+          }
+          // Pre-compile new hull material programs asynchronously (KHR_parallel_shader_compile)
+          if (sceneRef.current && typeof renderer.compileAsync === 'function') {
+            try {
+              await renderer.compileAsync(sceneRef.current, cam);
+            } catch {
+              // fallback to standard on-demand compile
+            }
+          }
+          if (cancelled) return;
           // Open on the side the photo was taken from, where the model wears the ship's real livery;
           // the other side only has the measured colours unless a photo of it was added.
           hullPivot.updateMatrixWorld(true);
@@ -1284,6 +1392,71 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
                   {t('ui.labelSha')} {glbSha256 ? glbSha256.slice(0, 12) : '—'}
                 </span>
               </div>
+              {ship3dProvenance && (
+                <div
+                  data-testid="studio-ship3d-provenance"
+                  data-provenance={ship3dProvenance.provenance}
+                  className="caelus-telemetry-num"
+                  style={{
+                    marginTop: '6px',
+                    padding: '4px 8px',
+                    borderRadius: '0px',
+                    border: `1px solid ${
+                      ship3dProvenance.provenance === 'pixal3d'
+                        ? '#34D399'
+                        : ship3dProvenance.provenance === 'blender-base'
+                          ? '#38BDF8'
+                          : 'rgba(148, 163, 184, 0.35)'
+                    }`,
+                    background: 'rgba(5, 8, 15, 0.86)',
+                    color: '#E2E8F0',
+                    fontSize: '11px',
+                    display: 'flex',
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    gap: '6px',
+                  }}
+                >
+                  <strong
+                    data-testid="studio-ship3d-provenance-label"
+                    style={{
+                      color:
+                        ship3dProvenance.provenance === 'pixal3d'
+                          ? '#34D399'
+                          : ship3dProvenance.provenance === 'blender-base'
+                            ? '#38BDF8'
+                            : '#CBD5E1',
+                    }}
+                  >
+                    {ship3dProvenance.provenance === 'in-browser'
+                      ? ship3dProvenance.engineLabel
+                      : ship3dProvenance.provenance}
+                  </strong>
+                  {ship3dProvenance.createdUtc && (
+                    <span data-testid="studio-ship3d-created-utc" style={{ color: '#94A3B8' }}>
+                      {formatShip3dTimestampUtc(ship3dProvenance.createdUtc)}
+                    </span>
+                  )}
+                  {(ship3dProvenance.blenderStatus === 'queued' || ship3dProvenance.blenderStatus === 'running') && (
+                    <span style={{ color: '#38BDF8' }}>
+                      {locale === 'tr' ? `Blender: ${ship3dProvenance.blenderStatus}` : `Blender: ${ship3dProvenance.blenderStatus}`}
+                    </span>
+                  )}
+                  {(ship3dProvenance.pixal3dStatus === 'queued' || ship3dProvenance.pixal3dStatus === 'running') && (
+                    <span style={{ color: '#A7F3D0' }}>
+                      {locale === 'tr' ? `Pixal3D: ${ship3dProvenance.pixal3dStatus}` : `Pixal3D: ${ship3dProvenance.pixal3dStatus}`}
+                    </span>
+                  )}
+                  {ship3dProvenance.rejectionReason && (
+                    <span
+                      data-testid="studio-ship3d-rejection-reason"
+                      style={{ color: '#FBBF24', flexBasis: '100%' }}
+                    >
+                      {ship3dProvenance.rejectionReason}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 

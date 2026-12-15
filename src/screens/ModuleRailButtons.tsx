@@ -3,7 +3,7 @@ import { UserRound } from 'lucide-react';
 import { useI18n, type CaelusLocale } from '../i18n';
 import { useBaseCaelus } from '../platform/CaelusContext';
 import { ALL_ROLES, getRoleLabel, type ModuleId, type RoleId } from '../platform/types';
-import { MODULES, getModuleRailLabel, getModuleTitle, modulesForRole } from './registry';
+import { RAIL_MODULE_ENTRIES, getModuleRailLabel, getModuleTitle } from './moduleMeta';
 
 /** Modules outside the shell's built-in 5 buttons. */
 const BUILT_IN_RAIL_MODULES: ReadonlySet<string> = new Set([
@@ -30,6 +30,7 @@ const ROLE_SWITCH_TOOLTIP: Record<CaelusLocale, (roleLabel: string) => string> =
 
 /**
  * Additional module rail buttons + role switch rendered in the 56px left rail.
+ * Imports only lightweight `moduleMeta` so initial Passage paint never evaluates the screen registry.
  */
 export const ModuleRailButtons: React.FC<{
   activeDrawer: string | null;
@@ -37,7 +38,9 @@ export const ModuleRailButtons: React.FC<{
 }> = ({ activeDrawer, onToggle }) => {
   const { locale } = useI18n();
   const { role, setRole } = useBaseCaelus();
-  const modules = modulesForRole(MODULES, role).filter((m) => !BUILT_IN_RAIL_MODULES.has(m.id));
+  const modules = RAIL_MODULE_ENTRIES.filter(
+    (m) => !BUILT_IN_RAIL_MODULES.has(m.id) && m.focusRoles.includes(role)
+  );
   const cycle = () => setRole(ALL_ROLES[(ALL_ROLES.indexOf(role) + 1) % ALL_ROLES.length]);
   const roleLabel = getRoleLabel(locale, role);
   const roleTip = (ROLE_SWITCH_TOOLTIP[locale] ?? ROLE_SWITCH_TOOLTIP.en)(roleLabel);
@@ -45,14 +48,14 @@ export const ModuleRailButtons: React.FC<{
     <>
       {modules.map((m) => {
         const Icon = m.icon;
-        const localizedLabel = getModuleRailLabel(m.id as ModuleId, locale);
+        const localizedLabel = getModuleRailLabel(m.id, locale);
         return (
           <button
             key={m.id}
             type="button"
             data-testid={`rail-btn-${m.id}`}
             className={`caelus-rail-btn ${activeDrawer === m.id ? 'active' : ''}`}
-            onClick={() => onToggle(m.id as ModuleId)}
+            onClick={() => onToggle(m.id)}
             title={localizedLabel}
             aria-label={localizedLabel}
             aria-pressed={activeDrawer === m.id}
@@ -91,7 +94,7 @@ export const ModuleRailButtons: React.FC<{
 
 /** Drawer header title for registered modules (respecting explicit locale parameter, default English). */
 export function moduleTitleFor(id: string, locale: CaelusLocale = 'en'): string | undefined {
-  const found = MODULES.find((m) => m.id === id && !BUILT_IN_RAIL_MODULES.has(m.id));
+  const found = RAIL_MODULE_ENTRIES.find((m) => m.id === id && !BUILT_IN_RAIL_MODULES.has(m.id));
   if (!found) return undefined;
-  return getModuleTitle(id as ModuleId, locale);
+  return getModuleTitle(found.id, locale);
 }

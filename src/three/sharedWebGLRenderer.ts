@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { createManagedThreeRenderer } from "../core/webgl/SingleWebGLContext";
-import { clampDpr, neonGlbManager } from "./neonGlbManager";
+import { clampDpr } from "../webgl/dprCap";
+import { detectGpuClass } from "../webgl/renderQuality";
+import { neonGlbManager } from "./neonGlbManager";
 
 export interface RendererTelemetry {
   totalWebglCreated: number;
@@ -26,20 +28,23 @@ class SharedWebGLRendererManager {
 
   public acquire(hostElement: HTMLElement, hostId: string): THREE.WebGLRenderer {
     if (!this.renderer) {
+      const isIntegrated = detectGpuClass() === "integrated";
       this.renderer = createManagedThreeRenderer({
         antialias: true,
         alpha: false,
         stencil: false,
         depth: true,
-        powerPreference: "high-performance",
+        powerPreference: isIntegrated ? "default" : "high-performance",
         preserveDrawingBuffer: false,
       });
       this.renderer.setPixelRatio(clampDpr());
       this.renderer.setClearColor(0x070d19, 1);
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer.shadowMap.enabled = true;
-      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      // Enable shadows only once a shadow-casting hull is mounted; on integrated GPUs
+      // BasicShadowMap avoids multi-tap PCF D3D11 shader compile stalls.
+      this.renderer.shadowMap.enabled = false;
+      this.renderer.shadowMap.type = isIntegrated ? THREE.BasicShadowMap : THREE.PCFSoftShadowMap;
       this.renderer.domElement.addEventListener("webglcontextlost", (e) => {
         e.preventDefault();
         this.telemetry.contextLostCount += 1;
@@ -48,7 +53,6 @@ class SharedWebGLRendererManager {
         this.telemetry.contextRestoredCount += 1;
       });
       this.telemetry.totalWebglCreated += 1;
-      neonGlbManager.ensureKtx2Loader(this.renderer);
     }
     if (this.renderer.domElement.parentElement !== hostElement) {
       hostElement.replaceChildren(this.renderer.domElement);

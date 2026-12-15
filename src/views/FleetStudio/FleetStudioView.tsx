@@ -4,9 +4,9 @@ import {
   saveVesselOtherSidePhoto,
   saveVesselPhoto,
 } from '../../core/vesselPhotoStore';
-import { modelUploadedPhoto, type VesselModelEngine } from '../../three/uploadedPhotoModel';
+import type { VesselModelEngine } from '../../three/uploadedPhotoModel';
 import type { TwinPartProvenance } from '../../naval/twin/twinBuilder';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Ship,
   Upload,
@@ -49,8 +49,11 @@ import { CompanyApiError, companyApi } from '../../data/companyApi';
 import { roleAtLeast } from '../../domain/company/shipFields';
 import { StageCard, StagePlan, type StageStatus } from './StageCard';
 import { VesselPassport } from './VesselPassport';
-import { FleetStudio3DRoom } from './FleetStudio3DRoom';
 import { mergeStudioFleet, useCompanyFleetShips, useStudioFleetRoster } from './studioFleet';
+
+const FleetStudio3DRoomLazy = lazy(() =>
+  import('./FleetStudio3DRoom').then((m) => ({ default: m.FleetStudio3DRoom }))
+);
 import { PortEntryPanel } from '../PortEntry/PortEntryPanel';
 import { buildVoyageEtaUrl, fetchVoyageEta, type TwinSeaContext } from '../../data/voyageClient';
 import {
@@ -60,6 +63,14 @@ import {
 import { CAELUS_DAEMON_ORIGIN, resolveDaemonAuthHeaders } from '../../core/daemonBridgeClient';
 import { carbonDaemonStore } from '../../modules/carbonDaemonStore';
 import { packOpenUsdUsdzPackage } from '../../contracts/fleetStudioIpc';
+import { saveImoVesselGlbToVault } from '../../three/glbVault';
+import {
+  downloadAndValidateServerShip3dGlb,
+  enqueueShip3dJob,
+  fetchBestShip3dModel,
+  formatShip3dTimestampUtc,
+  type StudioShip3dProvenanceState,
+} from '../../data/ship3dQueueClient';
 
 interface OfficialImoIdentity {
   imo: number;
@@ -281,6 +292,9 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
     if (!isJsdom) {
       void fleetVaultStore.syncFromCarbonDaemon();
     }
+    return () => {
+      ship3dPollAbortRef.current?.abort();
+    };
   }, []);
 
   // Structured Vessel Technical Form State (clean empty-start, zero hardcoded demo vessel)
@@ -309,6 +323,8 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   const [modelEngine, setModelEngine] = useState<VesselModelEngine>('generative');
   const [generativeFallback, setGenerativeFallback] = useState<string | null>(null);
   const [modelProvenance, setModelProvenance] = useState<TwinPartProvenance[]>([]);
+  const [ship3dProvenance, setShip3dProvenance] = useState<StudioShip3dProvenanceState | null>(null);
+  const ship3dPollAbortRef = useRef<AbortController | null>(null);
   const [photoReading, setPhotoReading] = useState<{ yawDeg: number; outlineUncertain: boolean } | null>(null);
   const [otherSidePreviewUrl, setOtherSidePreviewUrl] = useState<string | null>(null);
   const otherSideInputRef = useRef<HTMLInputElement | null>(null);
@@ -491,6 +507,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         setForgeStatusMsg(stageCopy.modelling);
         setPhotoReading(null);
         // The photo is modelled even before a valid IMO is entered; only a valid IMO keys the model vault.
+        const { modelUploadedPhoto } = await import('../../three/uploadedPhotoModel');
         const neural = await modelUploadedPhoto({
           file: targetPhoto,
           imo: imoNum >= 1_000_000 && validateImoNumber(String(imoNum)) ? String(imoNum) : 'DRAFT',
@@ -553,6 +570,22 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
       }
       setForgeProgressPct(100);
       setForgedOutcome(finalResult);
+      const activeEng = overrideSpec?.engine ?? modelEngine;
+      const inBrowserEngineLabel =
+        activeEng === 'twin'
+          ? stageCopy.engineTwin
+          : activeEng === 'photo'
+            ? stageCopy.enginePhoto
+            : stageCopy.engineDepth;
+      const inBrowserTs = new Date().toISOString();
+      setShip3dProvenance({
+        provenance: 'in-browser',
+        engineLabel: inBrowserEngineLabel,
+        createdUtc: inBrowserTs,
+        blenderStatus: null,
+        pixal3dStatus: null,
+        rejectionReason: null,
+      });
       setForgeStatusMsg(
         tf('studio-forge-ready', {
           tris: finalResult.triangleCount,
@@ -560,6 +593,181 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
           ms: finalResult.generationMs,
         })
       );
+
+      // Non-blocking two-stage server upgrade: enqueue Blender (Stage 1) + Pixal3D (Stage 2)
+      // when signed in, and swap seamlessly as each completed model passes validation.
+      const validImoStr = imoNum >= 1_000_000 && validateImoNumber(String(imoNum)) ? String(imoNum) : null;
+      const isJsdomEnv = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
+      if (validImoStr && !isJsdomEnv && typeof fetch === 'function') {
+        ship3dPollAbortRef.current?.abort();
+        const ctrl = new AbortController();
+        ship3dPollAbortRef.current = ctrl;
+        const shipTypeStr = [officialIdentity?.shipClass, effArch].filter(Boolean).join(' / ');
+        const baseForSwap = finalResult;
+        const swapInputSpec = {
+          companyId: activeCompany?.companyId ?? 'unassigned-draft',
+          imoNumber: imoNum,
+          hullArchetype: effArch,
+          loaMm: Math.round(Math.max(10, effLoa) * 1000),
+          beamMm: Math.round(Math.max(3, effBeam) * 1000),
+          draftMm: Math.round(Math.max(0.5, effDraft) * 1000),
+          flipBowZ,
+          brandColorHex: activeCompany?.brandColorHex ?? '#312E81',
+          accentColorHex: activeCompany?.accentColorHex ?? '#0369A1',
+          photoFile: targetPhoto,
+          vesselName: effName,
+        } as Parameters<typeof withNeuralPhotoMesh>[2];
+        const swapOpts = {
+          companyName: activeCompany?.legalName ?? 'CAELUS',
+          berthDepthMeters: effectiveBerthDepth,
+          generationMs: finalResult.generationMs,
+        };
+
+        void (async () => {
+          let appliedStage: 'none' | 'blender' | 'pixal3d' = 'none';
+          let rejectedPixalJobId: string | null = null;
+
+          // Enqueue Blender + Pixal3D jobs when signed into a company with a real photo.
+          if (companyCtx && targetPhoto) {
+            const enq = await enqueueShip3dJob(
+              {
+                imo: validImoStr,
+                companyId: companyCtx.company.id,
+                vesselName: effName,
+                shipType: shipTypeStr || null,
+                loaMeters: effLoa,
+                beamMeters: effBeam,
+                draftMeters: effDraft,
+                bowSide: overrideSpec?.bowSide ?? 'auto',
+                photoFile: targetPhoto,
+                otherSideFile: overrideSpec?.otherSideFile !== undefined ? overrideSpec.otherSideFile : otherSideFile,
+              },
+              fetch,
+              ctrl.signal
+            );
+            if (!ctrl.signal.aborted && enq.ok) {
+              setShip3dProvenance((prev) =>
+                prev
+                  ? {
+                      ...prev,
+                      blenderStatus: enq.jobs.blender?.status ?? prev.blenderStatus,
+                      pixal3dStatus: enq.jobs.pixal3d?.status ?? prev.pixal3dStatus,
+                    }
+                  : prev
+              );
+            }
+          }
+
+          for (let poll = 0; poll < 40 && !ctrl.signal.aborted; poll += 1) {
+            const status = await fetchBestShip3dModel(validImoStr, fetch, ctrl.signal);
+            if (ctrl.signal.aborted || !status) break;
+
+            const blenderJob = status.jobs.blender;
+            const pixalJob = status.jobs.pixal3d;
+            setShip3dProvenance((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    blenderStatus: blenderJob?.status ?? null,
+                    pixal3dStatus: pixalJob?.status ?? null,
+                    rejectionReason:
+                      prev.rejectionReason ??
+                      (pixalJob?.status === 'failed' && pixalJob.error?.startsWith('PHOTO_PROFILE_MISMATCH:')
+                        ? pixalJob.error.slice('PHOTO_PROFILE_MISMATCH:'.length)
+                        : null),
+                  }
+                : prev
+            );
+
+            // Stage 1: swap to Blender base model as soon as ready
+            if (blenderJob?.status === 'done' && appliedStage === 'none') {
+              const dl = await downloadAndValidateServerShip3dGlb({
+                imo: validImoStr,
+                stage: 'blender',
+                jobId: blenderJob.id,
+                dims: { loaMeters: effLoa, beamMeters: effBeam },
+                vesselType: shipTypeStr || null,
+                signal: ctrl.signal,
+              });
+              if (!ctrl.signal.aborted && dl.ok) {
+                appliedStage = 'blender';
+                void saveImoVesselGlbToVault(validImoStr, dl.glbBytes).catch(() => undefined);
+                const upgraded = withNeuralPhotoMesh(baseForSwap, dl.glbBytes, swapInputSpec, swapOpts);
+                setForgedOutcome(upgraded);
+                setShip3dProvenance((prev) => ({
+                  provenance: 'blender-base',
+                  engineLabel: 'blender-base',
+                  createdUtc: dl.createdUtc ?? blenderJob.updated_utc,
+                  blenderStatus: blenderJob.status,
+                  pixal3dStatus: pixalJob?.status ?? prev?.pixal3dStatus ?? null,
+                  rejectionReason: prev?.rejectionReason ?? null,
+                }));
+              }
+            }
+
+            // Stage 2: swap to Pixal3D upgrade if done AND passes photoProfileCheck.ts
+            if (pixalJob?.status === 'done' && appliedStage !== 'pixal3d' && rejectedPixalJobId !== pixalJob.id) {
+              const dl = await downloadAndValidateServerShip3dGlb({
+                imo: validImoStr,
+                stage: 'pixal3d',
+                jobId: pixalJob.id,
+                dims: { loaMeters: effLoa, beamMeters: effBeam },
+                vesselType: shipTypeStr || null,
+                bowSide: overrideSpec?.bowSide ?? 'auto',
+                photoBlob: targetPhoto,
+                signal: ctrl.signal,
+              });
+              if (!ctrl.signal.aborted) {
+                if (dl.ok) {
+                  appliedStage = 'pixal3d';
+                  void saveImoVesselGlbToVault(validImoStr, dl.glbBytes).catch(() => undefined);
+                  const upgraded = withNeuralPhotoMesh(baseForSwap, dl.glbBytes, swapInputSpec, swapOpts);
+                  setForgedOutcome(upgraded);
+                  setShip3dProvenance({
+                    provenance: 'pixal3d',
+                    engineLabel: 'pixal3d',
+                    createdUtc: dl.createdUtc ?? pixalJob.updated_utc,
+                    blenderStatus: blenderJob?.status ?? 'done',
+                    pixal3dStatus: 'done',
+                    rejectionReason: null,
+                  });
+                } else if (dl.rejectedByProfileCheck) {
+                  // Keep previous model (`blender-base` or in-browser twin) and record why
+                  rejectedPixalJobId = pixalJob.id;
+                  setShip3dProvenance((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          pixal3dStatus: 'failed',
+                          rejectionReason: dl.reason,
+                        }
+                      : prev
+                  );
+                }
+              }
+            }
+
+            const stillPending =
+              blenderJob?.status === 'queued' ||
+              blenderJob?.status === 'running' ||
+              pixalJob?.status === 'queued' ||
+              pixalJob?.status === 'running';
+            if (!stillPending) break;
+
+            await new Promise<void>((resolve) => {
+              const pollTimer = setTimeout(resolve, 12_000);
+              ctrl.signal.addEventListener(
+                'abort',
+                () => {
+                  clearTimeout(pollTimer);
+                  resolve();
+                },
+                { once: true }
+              );
+            });
+          }
+        })();
+      }
     } catch {
       setForgeError(tf('studio-forge-error'));
     } finally {
@@ -1827,6 +2035,32 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                 <>
                   <span style={{ color: '#34D399', fontWeight: 700 }}>{stageCopy.modelReady}</span>
                   <span>{`${forgedOutcome.triangleCount} △ · ${Math.max(1, Math.round(forgedOutcome.sizeBytes / 1024))} KB · ${forgedOutcome.mode}`}</span>
+                  {ship3dProvenance && (
+                    <div
+                      data-testid="fleet-stage4-ship3d-provenance"
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: '6px',
+                        alignItems: 'center',
+                        padding: '4px 6px',
+                        borderRadius: '0px',
+                        border: '1px solid rgba(148, 163, 184, 0.35)',
+                        background: 'rgba(5, 8, 15, 0.72)',
+                        fontSize: '11px',
+                      }}
+                    >
+                      <strong style={{ color: ship3dProvenance.provenance === 'pixal3d' ? '#34D399' : ship3dProvenance.provenance === 'blender-base' ? '#38BDF8' : '#E2E8F0' }}>
+                        {ship3dProvenance.provenance === 'in-browser' ? ship3dProvenance.engineLabel : ship3dProvenance.provenance}
+                      </strong>
+                      {ship3dProvenance.createdUtc && (
+                        <span style={{ color: '#94A3B8' }}>{formatShip3dTimestampUtc(ship3dProvenance.createdUtc)}</span>
+                      )}
+                      {ship3dProvenance.rejectionReason && (
+                        <span style={{ color: '#FBBF24' }}>{ship3dProvenance.rejectionReason}</span>
+                      )}
+                    </div>
+                  )}
                   {modelEngine !== 'photo' && photoReading && photoReading.yawDeg !== 0 && (
                     <span data-testid="fleet-twin-photo-angle">
                       {stageCopy.photoAngle
@@ -1945,7 +2179,25 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
       </aside>
 
       {/* Right Panel: Fluid 1fr Architectural White 3D `.GLB` / NVIDIA OpenUSD Preview Room */}
-      <FleetStudio3DRoom
+      <Suspense
+        fallback={
+          <section
+            data-testid="fleet-studio-3d-room-loading"
+            className="caelus-fleet-studio-room fs-room"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'var(--text-secondary)',
+              fontSize: '12px',
+              letterSpacing: '0.08em',
+            }}
+          >
+            {tf('status-loading-module')}
+          </section>
+        }
+      >
+      <FleetStudio3DRoomLazy
         photoYawDeg={modelEngine !== 'photo' ? photoReading?.yawDeg ?? 0 : 0}
         imo={cleanImo}
         vesselName={vesselName}
@@ -1978,6 +2230,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         onExportUsda={handleExportUsda}
         fleetShips={fleetRoster}
         vaultRecords={vault.vessels}
+        ship3dProvenance={ship3dProvenance}
         onOpenFleetShip={(ship) => {
           if (ship.companyRef && companyCtx) {
             const { companyId, shipId } = ship.companyRef;
@@ -2009,6 +2262,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             : undefined
         }
       />
+      </Suspense>
     </div>
   );
 };

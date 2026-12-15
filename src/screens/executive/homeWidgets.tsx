@@ -1,6 +1,6 @@
 import React from 'react';
 import { getIntlLocale, useI18n, type CaelusLocale } from '../../i18n';
-import { collectBriefingItems } from '../registry';
+import { collectBriefingItemsLight as collectBriefingItems } from '../briefingRegistry';
 import { useBaseCaelus } from '../../platform/CaelusContext';
 import { ALL_ROLES, getRoleLabel, type BriefingItem, type ModuleId } from '../../platform/types';
 import { FreshnessBadge, Pill } from '../../ui/primitives';
