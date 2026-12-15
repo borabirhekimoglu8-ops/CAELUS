@@ -139,6 +139,12 @@ function unrefNodePthreads(em: Z3LowLevelHandle['em']): void {
   }
 }
 
+const Z3_WASM_CACHE_NAME = 'caelus-ai-models-z3-v5.5.0';
+const Z3_WASM_PROXY_URL = '/api/v1/ai-models/z3-solver-wasm';
+const Z3_WASM_STATIC_URL = '/wasm/z3-built.wasm.data';
+const Z3_JS_PROXY_URL = '/api/v1/ai-models/z3-solver-js';
+const Z3_JS_STATIC_URL = '/wasm/z3-built.js';
+
 function loadBrowserZ3Script(): Promise<void> {
   if (typeof (globalThis as Record<string, unknown>).initZ3 === 'function') {
     return Promise.resolve();
@@ -161,19 +167,32 @@ function loadBrowserZ3Script(): Promise<void> {
         });
         return;
       }
-      const script = document.createElement('script');
-      script.src = '/wasm/z3-built.js';
-      script.async = true;
-      script.dataset.caelusZ3 = '1';
-      script.onload = () => {
-        if (typeof (globalThis as Record<string, unknown>).initZ3 === 'function') {
-          resolve();
-        } else {
-          reject(new Error('Z3_INIT_SYMBOL_MISSING'));
-        }
+      const attach = (src: string, fallbackSrc: string | null) => {
+        const script = document.createElement('script');
+        script.src = src;
+        script.async = true;
+        script.dataset.caelusZ3 = '1';
+        script.onload = () => {
+          if (typeof (globalThis as Record<string, unknown>).initZ3 === 'function') {
+            resolve();
+          } else if (fallbackSrc) {
+            script.remove();
+            attach(fallbackSrc, null);
+          } else {
+            reject(new Error('Z3_INIT_SYMBOL_MISSING'));
+          }
+        };
+        script.onerror = () => {
+          if (fallbackSrc) {
+            script.remove();
+            attach(fallbackSrc, null);
+          } else {
+            reject(new Error('Z3_SCRIPT_LOAD_FAILED'));
+          }
+        };
+        document.head.appendChild(script);
       };
-      script.onerror = () => reject(new Error('Z3_SCRIPT_LOAD_FAILED'));
-      document.head.appendChild(script);
+      attach(Z3_JS_PROXY_URL, Z3_JS_STATIC_URL);
     }).catch((err) => {
       browserScriptPromise = null;
       throw err;
@@ -182,14 +201,48 @@ function loadBrowserZ3Script(): Promise<void> {
   return browserScriptPromise;
 }
 
+async function fetchZ3WasmResponseWithCache(): Promise<Response> {
+  const hasCacheStorage =
+    typeof caches !== 'undefined' && typeof caches?.open === 'function';
+  let cache: Cache | null = null;
+  if (hasCacheStorage) {
+    try {
+      cache = await caches.open(Z3_WASM_CACHE_NAME);
+      const cached = await cache.match(Z3_WASM_PROXY_URL);
+      if (cached && cached.ok) {
+        return cached;
+      }
+    } catch {
+      cache = null;
+    }
+  }
+
+  for (const url of [Z3_WASM_PROXY_URL, Z3_WASM_STATIC_URL]) {
+    try {
+      const resp = await fetch(url, { credentials: 'same-origin' });
+      const ct = (resp.headers.get('content-type') || '').toLowerCase();
+      if (resp.ok && !ct.includes('text/html')) {
+        if (cache) {
+          try {
+            await cache.put(Z3_WASM_PROXY_URL, resp.clone());
+          } catch {
+            // Quota or private-mode Cache Storage error: proceed with fetched bytes.
+          }
+        }
+        return resp;
+      }
+    } catch {
+      // Try next URL candidate
+    }
+  }
+  throw new Error('Z3_WASM_FETCH_FAILED');
+}
+
 async function fetchAndDecompressZ3Wasm(): Promise<Uint8Array> {
   if (typeof fetch !== 'function') {
     throw new Error('Z3_FETCH_UNAVAILABLE');
   }
-  const resp = await fetch('/wasm/z3-built.wasm.data', { credentials: 'same-origin' });
-  if (!resp.ok) {
-    throw new Error(`Z3_WASM_HTTP_${resp.status}`);
-  }
+  const resp = await fetchZ3WasmResponseWithCache();
   const raw = new Uint8Array(await resp.arrayBuffer());
   let wasmBytes = raw;
 
@@ -596,6 +649,58 @@ export async function solveRouteSafetyWithZ3(
         runtime.Z3.del_context(ctx);
       } catch {
         // Ignore cleanup errors if WASM aborted
+      }
+      unrefNodePthreads(runtime.em);
+    }
+  });
+}
+
+export interface Z3ContextSession {
+  evalSmt: (smt2: string) => Promise<string>;
+  version: string;
+  backend: 'z3_wasm_node' | 'z3_wasm_browser';
+}
+
+/**
+ * Runs a fresh serialized Z3 5.5.0 SMT-LIB2 context session (shared between route safety,
+ * port-entry situation engine, and browser Z3 Optimize arrival planner).
+ */
+export async function runZ3ContextSession<T>(
+  fn: (session: Z3ContextSession) => Promise<T>,
+  timeoutMs: number = ROUTE_Z3_DEFAULT_TIMEOUT_MS
+): Promise<T> {
+  return enqueueZ3(async () => {
+    const runtime = await withTimeout(
+      loadZ3Runtime(),
+      Math.max(timeoutMs, 15000),
+      'Z3_LOAD_TIMEOUT'
+    );
+    const cfg = runtime.Z3.mk_config();
+    const ctx = runtime.Z3.mk_context(cfg);
+    runtime.Z3.del_config(cfg);
+    try {
+      const result = await fn({
+        evalSmt: (smt2: string) =>
+          withTimeout(
+            runtime.Z3.eval_smtlib2_string(ctx, smt2),
+            timeoutMs,
+            'Z3_TIMEOUT_FAIL_CLOSED'
+          ),
+        version: runtime.version,
+        backend: runtime.backend,
+      });
+      unrefNodePthreads(runtime.em);
+      return result;
+    } catch (err) {
+      if (err instanceof Error && err.message.includes('TIMEOUT')) {
+        cachedRuntimePromise = null;
+      }
+      throw err;
+    } finally {
+      try {
+        runtime.Z3.del_context(ctx);
+      } catch {
+        // Ignore cleanup error on aborted WASM runtime
       }
       unrefNodePthreads(runtime.em);
     }
