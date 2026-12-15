@@ -447,6 +447,7 @@ const AppInner: React.FC = () => {
     if (typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent)) return false;
     return window.innerWidth >= 1440;
   });
+  const [logoResetPulse, setLogoResetPulse] = useState<number>(0);
   useEffect(() => {
     try {
       window.localStorage.setItem('caelus.rail.expanded', railExpanded ? '1' : '0');
@@ -1869,6 +1870,7 @@ const AppInner: React.FC = () => {
           onClickBrand={() => {
             setScreen('home');
             setHomeTab('passage');
+            setLogoResetPulse((n) => n + 1);
           }}
           onChangeThemeMode={setThemeMode}
           onChangeLightingPref={setLightingPref}
@@ -1941,6 +1943,7 @@ const AppInner: React.FC = () => {
               onClickHomeLogo={() => {
                 setScreen('home');
                 setHomeTab('passage');
+                setLogoResetPulse((n) => n + 1);
               }}
               onShipShortcutCerts={() => ensureRouteAndEnterPassage('class_fleet')}
               onShipShortcutRoute={() => {
@@ -2107,6 +2110,41 @@ const AppInner: React.FC = () => {
                   destinationPort={destinationPort}
                   newMenuEnabled={newMenuEnabled}
                   fleetCount={allFleetVessels.length}
+                  menuPersona={activeMenuPersona}
+                  onChangeMenuPersona={handleChangeMenuPersona}
+                  fleetVessels={allFleetVessels.map((v) => ({
+                    imo: v.imo,
+                    name: v.name,
+                    shipType: v.hullType ?? null,
+                    flagIso2: v.flag ?? null,
+                    loaMeters: v.hasVerifiedParticulars ? v.loaMeters : null,
+                    beamMeters: v.hasVerifiedParticulars ? v.beamMeters : null,
+                    draftMeters: v.hasVerifiedParticulars ? v.draftMeters : null,
+                  }))}
+                  selectedVessel={
+                    selectedVessel
+                      ? {
+                          imo: selectedVessel.imo,
+                          name: selectedVessel.name,
+                          shipType: selectedVessel.hullType ?? null,
+                          flagIso2: selectedVessel.flag ?? null,
+                          loaMeters: selectedVessel.hasVerifiedParticulars ? selectedVessel.loaMeters : null,
+                          beamMeters: selectedVessel.hasVerifiedParticulars ? selectedVessel.beamMeters : null,
+                          draftMeters: selectedVessel.hasVerifiedParticulars ? selectedVessel.draftMeters : null,
+                        }
+                      : null
+                  }
+                  openIngestCount={ingestJobs.length}
+                  commercialNetEur={
+                    activeRoute && resolvedBundle
+                      ? resolvedBundle.optimization.dailyNetOperatingMarginEur
+                      : null
+                  }
+                  logoResetPulse={logoResetPulse}
+                  onSelectVesselByImo={(imo) => {
+                    const matched = allFleetVessels.find((v) => v.imo === imo);
+                    if (matched) setSelectedVessel(matched);
+                  }}
                   onSelectOrigin={setOriginPort}
                   onSelectDestination={setDestinationPort}
                   onLaunchPassage={() => {

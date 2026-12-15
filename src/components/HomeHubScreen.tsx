@@ -64,14 +64,64 @@ import type { ModuleId } from '../platform/types';
 import { BosphorusLoop, BOSPHORUS_LOOP_CREDIT, BOSPHORUS_LOOP_CREDIT_FULL } from './home/BosphorusLoop';
 import { WORLD_HERO_COPY, WORLD_PORT_GALLERY, type WorldPortPhotoEntry } from '../data/worldPortGallery';
 
+import type { MenuPersonaId } from '../domain/navigation/menuModel';
+import { formatDailyCoverSentence } from '../domain/today/dailyCoverSentence';
+import type {
+  BugunActionTarget,
+  BugunFleetVesselLite,
+  BugunLiveWeatherInput,
+  BugunStraitInput,
+} from '../domain/today/bugunEngine';
+import type { GlobalHeroFleetMarker } from './home/GlobalHeroGlobe';
+import type { ShipCertificate } from '../domain/portEntry/certificateTracker';
+import { openVoyagesForToday, weatherFlags } from '../voyage/dayPlan';
+
+const DESIGN_SYSTEM_OPEN_LABEL: Record<CaelusLocale, string> = {
+  tr: 'Tasarım sistemi',
+  en: 'Design system',
+  el: 'Σύστημα σχεδιασμού',
+  fr: 'Système de design',
+};
+
+function readBrowserCertificatesLite(): ShipCertificate[] {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    const raw = window.localStorage.getItem('caelus.ship-certificates.v1');
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (c): c is ShipCertificate =>
+        Boolean(c) &&
+        typeof (c as ShipCertificate).id === 'string' &&
+        typeof (c as ShipCertificate).imo === 'string' &&
+        typeof (c as ShipCertificate).kind === 'string'
+    );
+  } catch {
+    return [];
+  }
+}
+
 const GlobalHeroGlobeLazy = lazy(() =>
   import('./home/GlobalHeroGlobe').then((m) => ({ default: m.GlobalHeroGlobe }))
 );
-import { HowItWorksDialog } from './home/HowItWorks';
+const BugunRoleHomeLazy = lazy(() =>
+  import('./home/BugunRoleHome').then((m) => ({ default: m.BugunRoleHome }))
+);
+const HowItWorksDialogLazy = lazy(() =>
+  import('./home/HowItWorks').then((m) => ({ default: m.HowItWorksDialog }))
+);
+const DesignSystemDialogLazy = lazy(() =>
+  import('./home/DesignSystem').then((m) => ({ default: m.DesignSystemDialog }))
+);
+const DataStatusDialogLazy = lazy(() =>
+  import('./home/DataStatus').then((m) => ({ default: m.DataStatusDialog }))
+);
+const FieldModeScreenLazy = lazy(() =>
+  import('./home/FieldMode').then((m) => ({ default: m.FieldModeScreen }))
+);
 import { VoyageDialog, VoyagesStrip, useVoyages, voyagesCopy } from './home/Voyages';
-import { DesignSystemDialog, designSystemCopy } from './home/DesignSystem';
-import { DataStatusDialog, type DataSourceRow, type DataSourceState } from './home/DataStatus';
-import { FieldModeScreen } from './home/FieldMode';
+import type { DataSourceRow, DataSourceState } from './home/DataStatus';
 import { DayPlanBand } from './home/DayPlan';
 import {
   addVoyageDecision,
@@ -103,6 +153,15 @@ interface HomeHubScreenProps {
   newMenuEnabled?: boolean;
   /** Real count of registered fleet ships (never static/invented). */
   fleetCount?: number;
+  /** Task 11 PR 2: active user role lens synced with 3-heading menu. */
+  menuPersona?: MenuPersonaId;
+  onChangeMenuPersona?: (next: MenuPersonaId) => void;
+  fleetVessels?: readonly BugunFleetVesselLite[];
+  selectedVessel?: BugunFleetVesselLite | null;
+  openIngestCount?: number;
+  commercialNetEur?: number | null;
+  logoResetPulse?: number;
+  onSelectVesselByImo?: (imo: string) => void;
 }
 
 type ModuleGroupFilter = 'all' | 'nav' | 'fleet' | 'comm' | 'vault';
@@ -518,12 +577,43 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
   homeAsk,
   newMenuEnabled = true,
   fleetCount = 0,
+  menuPersona = 'fleet_manager',
+  onChangeMenuPersona,
+  fleetVessels = [],
+  selectedVessel = null,
+  openIngestCount = 0,
+  commercialNetEur = null,
+  logoResetPulse = 0,
+  onSelectVesselByImo,
 }) => {
   const { t, tf, locale } = useI18n();
   const copy = V6_HOME_COPY[locale] ?? V6_HOME_COPY.en;
   const worldCopy = WORLD_HERO_COPY[locale] ?? WORLD_HERO_COPY.en;
   const isTr = locale === 'tr';
+  const mainScrollRef = useRef<HTMLElement | null>(null);
   const [focusedWorldPort, setFocusedWorldPort] = useState<WorldPortPhotoEntry>(WORLD_PORT_GALLERY[0]);
+  const [certificates, setCertificates] = useState<ShipCertificate[]>(() => readBrowserCertificatesLite());
+  const [bugunAlertCount, setBugunAlertCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    setCertificates(readBrowserCertificatesLite());
+    const onStorage = () => setCertificates(readBrowserCertificatesLite());
+    window.addEventListener('storage', onStorage);
+    return () => window.removeEventListener('storage', onStorage);
+  }, [activeTab]);
+
+  useEffect(() => {
+    if (!logoResetPulse || !mainScrollRef.current) return;
+    const reduced =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (typeof mainScrollRef.current.scrollTo === 'function') {
+      mainScrollRef.current.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+    } else {
+      mainScrollRef.current.scrollTop = 0;
+    }
+  }, [logoResetPulse]);
 
   const refLat = originPort?.lat ?? focusedWorldPort.lat;
   const refLon = originPort?.lon ?? focusedWorldPort.lon;
@@ -902,6 +992,111 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
   const sbomVerified = Boolean(sbom?.ed25519_verified);
   const daemonConnected = Boolean(feedsStatus?.daemon_live || sparkLive);
 
+  // Task 11 PR 2: Real counts & inputs for 3D Daily Fleet Cover and "Bugün" role home
+  const openVoyages = openVoyagesForToday(voyages);
+  const shipsAtSeaCount = openVoyages.length > 0 ? openVoyages.length : canLaunch ? 1 : 0;
+  const bugunWeatherInput: BugunLiveWeatherInput | null = liveWeatherRec
+    ? {
+        portName: originPort?.name ?? focusedWorldPort.portName,
+        portUnlocode: originPort?.unlocode ?? focusedWorldPort.unlocode,
+        countryIso2: originPort?.country ?? focusedWorldPort.unlocode.slice(0, 2),
+        depthMeters: originPort?.maxDepthMeters ?? null,
+        windKnots: liveWeatherRec.snapshot.windSpeedKnots,
+        waveMeters: liveWeatherRec.snapshot.waveHeightMeters,
+        visibilityNm: liveWeatherRec.snapshot.visibilityNm,
+        fetchedAtIso: liveWeatherRec.fetchedAtIso,
+        sourceLabel: liveWeatherRec.sourceLabel,
+      }
+    : null;
+  const bugunStraitsInput: BugunStraitInput[] = (straitsPayload?.straits ?? []).map((st) => ({
+    id: st.id,
+    name: straitDisplayName(st, locale),
+    queueTotal: st.queue_total,
+    inTransit: st.in_transit,
+    riskLevel: st.risk_level,
+    fetchedAtIso: straitsPayload?.fetched_at,
+    sourceUrl: '/api/v1/traffic/straits',
+  }));
+  const immediateAlertCount = (() => {
+    const todayMs = Date.parse(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
+    let count = 0;
+    for (const c of certificates) {
+      if (typeof c.expiresOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.expiresOn)) {
+        const expMs = Date.parse(`${c.expiresOn}T00:00:00Z`);
+        if (Number.isFinite(expMs) && Math.round((expMs - todayMs) / 86_400_000) <= 30) {
+          count += 1;
+        }
+      }
+    }
+    if (
+      bugunWeatherInput &&
+      weatherFlags({
+        windKnots: bugunWeatherInput.windKnots,
+        waveMeters: bugunWeatherInput.waveMeters,
+        visibilityNm: bugunWeatherInput.visibilityNm,
+      }).length > 0
+    ) {
+      count += 1;
+    }
+    for (const st of bugunStraitsInput) {
+      const risk = String(st.riskLevel || '').toUpperCase();
+      if (st.queueTotal >= 40 || risk === 'HIGH' || risk === 'CRITICAL') count += 1;
+    }
+    return count;
+  })();
+  const effectiveAlertCount = bugunAlertCount !== null ? bugunAlertCount : immediateAlertCount;
+  const dailyCoverSentence = formatDailyCoverSentence(locale, shipsAtSeaCount, effectiveAlertCount);
+
+  const fleetGlobeMarkers: GlobalHeroFleetMarker[] = (() => {
+    const markers: GlobalHeroFleetMarker[] = [];
+    for (const v of openVoyages.slice(0, 6)) {
+      const dest = VERIFIED_MARITIME_PORTS.find((p) => p.unlocode === v.destCode);
+      const orig = VERIFIED_MARITIME_PORTS.find((p) => p.unlocode === v.originCode);
+      if (orig && dest) {
+        markers.push({
+          id: `voy-${v.id}`,
+          name: `${orig.unlocode} → ${dest.unlocode}`,
+          lon: (orig.lon + dest.lon) / 2,
+          lat: (orig.lat + dest.lat) / 2,
+          tone: effectiveAlertCount > 0 ? 'warn' : 'ok',
+        });
+      }
+    }
+    if (markers.length === 0 && originPort && destinationPort && canLaunch) {
+      markers.push({
+        id: `route-${originPort.unlocode}-${destinationPort.unlocode}`,
+        name: `${originPort.unlocode} → ${destinationPort.unlocode}`,
+        lon: (originPort.lon + destinationPort.lon) / 2,
+        lat: (originPort.lat + destinationPort.lat) / 2,
+        tone: effectiveAlertCount > 0 ? 'warn' : 'ok',
+      });
+    }
+    return markers;
+  })();
+
+  const handleBugunSituationAction = (target: BugunActionTarget) => {
+    if (target.kind === 'open_fleet_ship') {
+      if (target.imo) onSelectVesselByImo?.(target.imo);
+      handleDomainJump('fleet');
+    } else if (target.kind === 'open_ports_entry') {
+      if (target.unlocode) {
+        const match = VERIFIED_MARITIME_PORTS.find((p) => p.unlocode === target.unlocode);
+        if (match) onSelectDestination(match);
+      }
+      handleDomainJump('ports_authorities');
+    } else if (target.kind === 'open_straits') {
+      handleDomainJump('worldmonitor');
+    } else if (target.kind === 'open_voyage') {
+      setOpenVoyageId(target.voyageId);
+    } else if (target.kind === 'open_manifests') {
+      handleDomainJump('manifests_commercial');
+    } else if (target.kind === 'open_finance') {
+      handleDomainJump('executive_finance');
+    } else if (target.kind === 'focus_route_planner') {
+      portCardRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    }
+  };
+
   return (
     <div
       data-testid="home-hub-screen"
@@ -917,6 +1112,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
       }}
     >
       <main
+        ref={mainScrollRef}
         style={{
           position: 'relative',
           zIndex: 5,
@@ -973,6 +1169,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                           ? { from: [originPort.lon, originPort.lat], to: [destinationPort.lon, destinationPort.lat] }
                           : null
                       }
+                      fleetMarkers={fleetGlobeMarkers}
                     />
                   </Suspense>
                 ) : (
@@ -1051,6 +1248,30 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                   >
                     {t('app.heroSubtitle')}
                   </p>
+
+                  {/* Task 11 PR 2: Real-count Daily Fleet Cover Sentence ("Bugün N gemi seferde, M uyarı") */}
+                  {newMenuEnabled && (
+                    <div
+                      data-testid="bugun-daily-cover-sentence"
+                      className="caelus-telemetry-num"
+                      style={{
+                        marginTop: '12px',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        padding: '6px 10px',
+                        background: 'rgba(4, 11, 20, 0.72)',
+                        border: '1px solid rgba(196, 166, 111, 0.45)',
+                        borderLeft: `3px solid ${effectiveAlertCount > 0 ? '#F59E0B' : '#2DD4BF'}`,
+                        color: '#F5E7C6',
+                        fontSize: '13px',
+                        fontWeight: 700,
+                        letterSpacing: '0.02em',
+                      }}
+                    >
+                      <span>{dailyCoverSentence}</span>
+                    </div>
+                  )}
 
                   {/* At most 3 glanceable real-count facts (zero fake numbers) */}
                   {newMenuEnabled && (
@@ -1215,6 +1436,34 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     </div>
                   </div>
                 </div>
+              )}
+
+              {/* Task 11 PR 2: "Bugün" Role-Based Home (Ranked Situation Cards + Cached 1x/Day Morning Brief) */}
+              {newMenuEnabled && (
+                <Suspense fallback={null}>
+                  <BugunRoleHomeLazy
+                    role={menuPersona}
+                    onChangeRole={(next) => onChangeMenuPersona?.(next)}
+                    fleetVessels={fleetVessels}
+                    selectedVessel={selectedVessel}
+                    certificates={certificates}
+                    openVoyages={openVoyages}
+                    portNameLookup={voyagePortName}
+                    voyageStepLabelLookup={(status) => voyCopy.status[status]}
+                    liveWeather={bugunWeatherInput}
+                    straits={bugunStraitsInput}
+                    openIngestCount={openIngestCount}
+                    activeCorridorLabel={
+                      originPort && destinationPort
+                        ? `${originPort.name} → ${destinationPort.name}`
+                        : null
+                    }
+                    commercialNetEur={commercialNetEur}
+                    shipsAtSeaCount={shipsAtSeaCount}
+                    onSituationAction={handleBugunSituationAction}
+                    onAlertCountChange={setBugunAlertCount}
+                  />
+                </Suspense>
               )}
 
               <div data-testid="home-launcher-surface" className="caelus-home-launcher-surface">
@@ -1810,33 +2059,41 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
               </div>
             </section>
 
-            {howOpen ? <HowItWorksDialog locale={locale} onClose={() => setHowOpen(false)} /> : null}
+            {howOpen ? (
+              <Suspense fallback={null}>
+                <HowItWorksDialogLazy locale={locale} onClose={() => setHowOpen(false)} />
+              </Suspense>
+            ) : null}
             {dataStatusOpen ? (
-              <DataStatusDialog locale={locale} rows={dataStatusRows()} onClose={() => setDataStatusOpen(false)} />
+              <Suspense fallback={null}>
+                <DataStatusDialogLazy locale={locale} rows={dataStatusRows()} onClose={() => setDataStatusOpen(false)} />
+              </Suspense>
             ) : null}
             {fieldOpen ? (
-              <FieldModeScreen
-                locale={locale}
-                voyages={voyages}
-                initialVoyageId={currentVoyage?.id}
-                portName={voyagePortName}
-                weather={
-                  liveWeatherRec
-                    ? {
-                        windKnots: liveWeatherRec.snapshot.windSpeedKnots,
-                        waveMeters: liveWeatherRec.snapshot.waveHeightMeters,
-                        visibilityNm: liveWeatherRec.snapshot.visibilityNm,
-                        asOf: liveWeatherRec.fetchedAtIso,
-                        fresh: liveWeatherFresh,
-                        source: liveWeatherRec.sourceLabel,
-                      }
-                    : null
-                }
-                sources={dataStatusRows()}
-                onAdvance={(id, next) => applyVoyages((prev) => setVoyageStatus(prev, id, next, new Date().toISOString()))}
-                onAddDecision={(id, text) => applyVoyages((prev) => addVoyageDecision(prev, id, text, new Date().toISOString(), decisionEvidence()))}
-                onClose={() => setFieldOpen(false)}
-              />
+              <Suspense fallback={null}>
+                <FieldModeScreenLazy
+                  locale={locale}
+                  voyages={voyages}
+                  initialVoyageId={currentVoyage?.id}
+                  portName={voyagePortName}
+                  weather={
+                    liveWeatherRec
+                      ? {
+                          windKnots: liveWeatherRec.snapshot.windSpeedKnots,
+                          waveMeters: liveWeatherRec.snapshot.waveHeightMeters,
+                          visibilityNm: liveWeatherRec.snapshot.visibilityNm,
+                          asOf: liveWeatherRec.fetchedAtIso,
+                          fresh: liveWeatherFresh,
+                          source: liveWeatherRec.sourceLabel,
+                        }
+                      : null
+                  }
+                  sources={dataStatusRows()}
+                  onAdvance={(id, next) => applyVoyages((prev) => setVoyageStatus(prev, id, next, new Date().toISOString()))}
+                  onAddDecision={(id, text) => applyVoyages((prev) => addVoyageDecision(prev, id, text, new Date().toISOString(), decisionEvidence()))}
+                  onClose={() => setFieldOpen(false)}
+                />
+              </Suspense>
             ) : null}
             {openVoyage ? (
               <VoyageDialog
@@ -2550,13 +2807,17 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     onClick={() => setDesignOpen(true)}
                     style={{ height: '30px', padding: '0 10px', fontSize: '12px', background: '#000000', color: '#FFFFFF', borderColor: '#3E4656' }}
                   >
-                    {designSystemCopy(locale).open}
+                    {DESIGN_SYSTEM_OPEN_LABEL[locale] ?? DESIGN_SYSTEM_OPEN_LABEL.en}
                   </button>
                   <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: '#FFFFFF' }}>
                     {copy.footerContact}
                   </div>
                 </div>
-                {designOpen ? <DesignSystemDialog locale={locale} onClose={() => setDesignOpen(false)} /> : null}
+                {designOpen ? (
+                  <Suspense fallback={null}>
+                    <DesignSystemDialogLazy locale={locale} onClose={() => setDesignOpen(false)} />
+                  </Suspense>
+                ) : null}
               </div>
             </footer>
           </div>

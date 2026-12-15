@@ -290,10 +290,12 @@ const EDGE_ROUTES = new Map([
   ['/api/v1/navwarnings', 'functions/api/v1/navwarnings.ts'],
   ['/api/v1/entities', 'functions/api/v1/entities/index.ts'],
   ['/api/v1/flags', 'functions/api/v1/flags.ts'],
+  ['/api/v1/core/morning-brief', 'functions/api/v1/core/morning-brief.ts'],
   ['/api/v1/network/coverage', 'functions/api/v1/network/coverage.ts'],
   ['/api/v1/network/my-stations', 'functions/api/v1/network/my-stations.ts'],
 ]);
 const NETWORK_POST_ROUTES = new Map([
+  ['/api/v1/core/morning-brief', 'functions/api/v1/core/morning-brief.ts'],
   ['/api/v1/network/stations/register', 'functions/api/v1/network/register.ts'],
   ['/api/v1/network/ingest', 'functions/api/v1/network/ingest.ts'],
 ]);

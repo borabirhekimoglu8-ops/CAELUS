@@ -15,9 +15,37 @@ import {
 import { GLOBAL_HERO_GLOBE_PINS, WORLD_HERO_COPY } from '../../data/worldPortGallery';
 import { useI18n } from '../../i18n';
 
+export interface GlobalHeroFleetMarker {
+  readonly id: string;
+  readonly name: string;
+  readonly lon: number;
+  readonly lat: number;
+  readonly tone: 'ok' | 'warn' | 'alert';
+}
+
 interface GlobalHeroGlobeProps {
   focusCoord: { lon: number; lat: number } | null;
   routeLine?: { from: [number, number]; to: [number, number] } | null;
+  fleetMarkers?: readonly GlobalHeroFleetMarker[];
+}
+
+function buildFleetMarkersGeoJson(
+  markers?: readonly GlobalHeroFleetMarker[]
+): GeoJSON.FeatureCollection {
+  if (!markers || markers.length === 0) {
+    return { type: 'FeatureCollection', features: [] };
+  }
+  return {
+    type: 'FeatureCollection',
+    features: markers
+      .filter((m) => Number.isFinite(m.lon) && Number.isFinite(m.lat))
+      .slice(0, 60)
+      .map((m) => ({
+        type: 'Feature',
+        geometry: { type: 'Point', coordinates: [m.lon, m.lat] },
+        properties: { id: m.id, name: m.name, tone: m.tone },
+      })),
+  };
 }
 
 function buildPinsGeoJson(): GeoJSON.FeatureCollection {
@@ -66,7 +94,11 @@ function canCreateWebGLContext(): boolean {
  * - Single WebGL canvas lifecycle: cleanly disposed via `map.remove()` on unmount.
  * - Gracefully degrades to a static vector sapphire graticule when WebGL is unavailable.
  */
-export const GlobalHeroGlobe: React.FC<GlobalHeroGlobeProps> = ({ focusCoord, routeLine }) => {
+export const GlobalHeroGlobe: React.FC<GlobalHeroGlobeProps> = ({
+  focusCoord,
+  routeLine,
+  fleetMarkers,
+}) => {
   const { locale } = useI18n();
   const copy = WORLD_HERO_COPY[locale] ?? WORLD_HERO_COPY.en;
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -110,6 +142,7 @@ export const GlobalHeroGlobe: React.FC<GlobalHeroGlobeProps> = ({ focusCoord, ro
           graticule: { type: 'geojson', data: buildNavigationGraticuleGeoJson() },
           pins: { type: 'geojson', data: buildPinsGeoJson() },
           'hero-arc': { type: 'geojson', data: buildArcGeoJson(routeLine) },
+          'fleet-vessels': { type: 'geojson', data: buildFleetMarkersGeoJson(fleetMarkers) },
         };
         const layers: maplibregl.LayerSpecification[] = [
           { id: 'bg', type: 'background', paint: { 'background-color': theme.mapSea } },
@@ -173,6 +206,43 @@ export const GlobalHeroGlobe: React.FC<GlobalHeroGlobeProps> = ({ focusCoord, ro
               'circle-radius': 3.5,
               'circle-color': '#F5E7C6',
               'circle-stroke-color': '#C4A66F',
+              'circle-stroke-width': 1.2,
+            },
+          },
+          {
+            id: 'fleet-vessels-halo',
+            type: 'circle',
+            source: 'fleet-vessels',
+            paint: {
+              'circle-radius': 9,
+              'circle-color': [
+                'match',
+                ['get', 'tone'],
+                'alert',
+                '#EF4444',
+                'warn',
+                '#F59E0B',
+                '#2DD4BF',
+              ],
+              'circle-opacity': 0.28,
+            },
+          },
+          {
+            id: 'fleet-vessels-core',
+            type: 'circle',
+            source: 'fleet-vessels',
+            paint: {
+              'circle-radius': 4.5,
+              'circle-color': [
+                'match',
+                ['get', 'tone'],
+                'alert',
+                '#EF4444',
+                'warn',
+                '#F59E0B',
+                '#2DD4BF',
+              ],
+              'circle-stroke-color': '#FFFFFF',
               'circle-stroke-width': 1.2,
             },
           }
@@ -259,6 +329,18 @@ export const GlobalHeroGlobe: React.FC<GlobalHeroGlobeProps> = ({ focusCoord, ro
       // ignore
     }
   }, [routeLine]);
+
+  // Update live 3D fleet vessel markers without recreating the WebGL context
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    try {
+      const src = map.getSource('fleet-vessels') as maplibregl.GeoJSONSource | undefined;
+      if (src) src.setData(buildFleetMarkersGeoJson(fleetMarkers));
+    } catch {
+      // ignore
+    }
+  }, [fleetMarkers]);
 
   if (fallbackMode) {
     return (
