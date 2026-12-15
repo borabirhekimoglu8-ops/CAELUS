@@ -46,9 +46,9 @@ function makeOpenMeteoFetch(
   const obsFull = `${obsMinute}:00Z`;
   return vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
-    if (url.includes('open-meteo.com')) {
+    if (url.includes('wx.caelusmaritime.dev')) {
       if (opts.failOpenMeteo) return new Response('rate limited', { status: 429 });
-      if (url.includes('marine-api')) {
+      if (url.includes('/v1/marine')) {
         return new Response(
           JSON.stringify({
             current: {

@@ -530,7 +530,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
     const mot = seaMotion
       ? `\n${tr ? 'yalpa' : 'roll'} ±${nf((seaMotion.rollAmpRad * 180) / Math.PI)}° ${tr ? 'baş-kıç' : 'pitch'} ±${nf((seaMotion.pitchAmpRad * 180) / Math.PI)}°${seaMotion.headingKnown ? '' : tr ? ' (rota bilinmiyor, dalga 45°)' : ' (heading unknown, waves at 45°)'}`
       : '';
-    return `${tr ? 'Deniz' : 'Sea'}: ${parts.join(' · ') || (tr ? 'bilinmiyor' : 'unknown')} · ${where} (Open-Meteo)${mot}`;
+    return `${tr ? 'Deniz' : 'Sea'}: ${parts.join(' · ') || (tr ? 'bilinmiyor' : 'unknown')} · ${where} (Open-Meteo.com CC BY 4.0 · ECMWF / NOAA)${mot}`;
   })();
 
   // Camera quick-preset switch without rebuilding WebGL context

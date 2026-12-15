@@ -107,8 +107,8 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
     : estimateEta({ distanceNm: route?.distanceNm ?? null, speedKn: speed.kn, fromUtc: nowIso });
 
   const [shipSea, portSea] = await Promise.all([
-    position ? fetchSeaStateSeries(position.lat, position.lon) : Promise.resolve(null),
-    destination ? fetchSeaStateSeries(destination.lat, destination.lon) : Promise.resolve(null),
+    position ? fetchSeaStateSeries(position.lat, position.lon, { env: context.env }) : Promise.resolve(null),
+    destination ? fetchSeaStateSeries(destination.lat, destination.lon, { env: context.env }) : Promise.resolve(null),
   ]);
 
   let arrival: VoyageEtaResponse['arrival'];

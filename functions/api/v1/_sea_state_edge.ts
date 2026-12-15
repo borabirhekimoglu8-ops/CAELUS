@@ -8,14 +8,13 @@
  *    outside Digitraffic's coverage are looked up in the Aegean/Marmara open AIS feed the map uses.
  */
 import {
-  openMeteoUrls,
   parseOpenMeteoSeaState,
-  type OpenMeteoForecastJson,
-  type OpenMeteoMarineJson,
   type SeaStateSeries,
+  type WeatherEvidenceMeta,
 } from '../../../src/domain/seaState/seaState';
 import { decodeAisEta } from '../../../src/domain/voyage/eta';
 import { fetchJsonWithTimeout, fetchOpenWatersAegeanMarmaraAis } from './_live_maritime_edge';
+import { fetchRoutedWeatherAndMarine, type WeatherRouterOptions } from './_weather_router';
 import { queryWikidataImo } from './fleet/imo/[imo]/harvest-and-forge';
 import { queryDigitrafficByImo } from './fleet/imo/[imo]/_extra_sources';
 
@@ -23,21 +22,27 @@ export interface SeaStateFetchResult {
   series: SeaStateSeries;
   sources: string[];
   fetchedAtUtc: string;
+  evidence: WeatherEvidenceMeta;
 }
 
-export async function fetchSeaStateSeries(lat: number, lon: number): Promise<SeaStateFetchResult | null> {
-  const urls = openMeteoUrls(lat, lon, 8);
-  const [marine, weather] = await Promise.all([
-    fetchJsonWithTimeout<OpenMeteoMarineJson>(urls.marine, 6000, {}, 900),
-    fetchJsonWithTimeout<OpenMeteoForecastJson>(urls.weather, 6000, {}, 900),
-  ]);
-  if (!marine && !weather) return null;
-  const series = parseOpenMeteoSeaState(lat, lon, marine, weather);
+export async function fetchSeaStateSeries(
+  lat: number,
+  lon: number,
+  opts: WeatherRouterOptions = {}
+): Promise<SeaStateFetchResult | null> {
+  const routed = await fetchRoutedWeatherAndMarine(lat, lon, {
+    forecastDays: 8,
+    ...opts,
+  });
+  if (!routed) return null;
+  const series = parseOpenMeteoSeaState(lat, lon, routed.marine, routed.weather);
   if (!series.current && series.hourly.length === 0) return null;
-  const sources: string[] = [];
-  if (marine) sources.push(urls.marine);
-  if (weather) sources.push(urls.weather);
-  return { series, sources, fetchedAtUtc: new Date().toISOString() };
+  return {
+    series,
+    sources: routed.sources,
+    fetchedAtUtc: routed.evidence.fetched_utc,
+    evidence: routed.evidence,
+  };
 }
 
 export type PositionSource = 'digitraffic-ais' | 'openwaters-ais' | 'manual' | 'none';

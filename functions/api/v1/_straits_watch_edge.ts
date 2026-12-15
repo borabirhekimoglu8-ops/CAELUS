@@ -8,7 +8,8 @@
  */
 
 import type { PagesEnv } from '../_shared';
-import { fetchJsonWithTimeout, haversineNm, sha256Hex } from './_live_maritime_edge';
+import { fetchRoutedWeatherAndMarine } from './_weather_router';
+import { haversineNm, sha256Hex } from './_live_maritime_edge';
 import {
   routeAisPositions,
   type AisPositionWithFreshness,
@@ -204,26 +205,24 @@ async function fetchRegionVessels(
   return { ok: routed.positions.length > 0, vessels: routed.positions, sources: routed.sources, url };
 }
 
-interface OpenMeteoCurrent {
-  current?: Record<string, number | undefined>;
-}
-
-async function fetchMet(point: LatLon): Promise<MetPoint> {
+async function fetchMet(point: LatLon, env?: PagesEnv): Promise<MetPoint> {
   const [lat, lon] = point;
-  const marineUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${lat}&longitude=${lon}&current=wave_height,wave_period,sea_surface_temperature,ocean_current_velocity&cell_selection=sea`;
-  const wxUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=wind_speed_10m,wind_direction_10m,visibility&wind_speed_unit=kn`;
-  const [marine, wx] = await Promise.all([
-    fetchJsonWithTimeout<OpenMeteoCurrent>(marineUrl, 5000),
-    fetchJsonWithTimeout<OpenMeteoCurrent>(wxUrl, 5000),
-  ]);
-  const num = (v: number | undefined, d = 1): number | null =>
+  const routed = await fetchRoutedWeatherAndMarine(lat, lon, {
+    env,
+    assetsFetch: env?.ASSETS?.fetch,
+    forecastDays: 2,
+    tunnelTimeoutMs: 4000,
+  });
+  const marine = routed?.marine;
+  const wx = routed?.weather;
+  const num = (v: unknown, d = 1): number | null =>
     typeof v === 'number' && Number.isFinite(v) ? Number(v.toFixed(d)) : null;
   const cur = marine?.current?.ocean_current_velocity;
   return {
     wave_height_m: num(marine?.current?.wave_height, 2),
     wave_period_s: num(marine?.current?.wave_period, 1),
     sea_temp_c: num(marine?.current?.sea_surface_temperature, 1),
-    current_kn: typeof cur === 'number' ? Number((cur / 1.852).toFixed(2)) : null,
+    current_kn: typeof cur === 'number' && Number.isFinite(cur) ? Number((cur / 1.852).toFixed(2)) : null,
     wind_kn: num(wx?.current?.wind_speed_10m, 1),
     wind_dir_deg: num(wx?.current?.wind_direction_10m, 0),
     visibility_m: num(wx?.current?.visibility, 0),
@@ -298,7 +297,7 @@ export async function fetchStraitWatchPayload(
       STRAIT_DEFS.map(async (def) => ({
         def,
         ais: await fetchRegionVessels(def, env, { ...routerOverrides, nowFn }),
-        met: await fetchMet(def.weather_point),
+        met: await fetchMet(def.weather_point, env),
       }))
     ),
     routeAisPositions(

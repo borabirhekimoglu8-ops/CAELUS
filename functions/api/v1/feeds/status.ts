@@ -9,7 +9,7 @@ import {
 export async function onRequestGet(context: PagesContext): Promise<Response> {
   const [aisPayload, bosphorusWeather] = await Promise.all([
     fetchLiveAisTrafficPayload(context.env),
-    fetchLivePortWeather(41.0082, 28.9784, 'TRIST'),
+    fetchLivePortWeather(41.0082, 28.9784, 'TRIST', context.env),
   ]);
 
   const nowIso = new Date().toISOString();
@@ -23,8 +23,8 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
   const feeds = [
     {
       id: 'open_meteo_weather_marine',
-      name: 'Open-Meteo Marine & MET Norway Live Port Telemetry',
-      source_url: bosphorusWeather?.source_url || 'https://marine-api.open-meteo.com/v1/marine',
+      name: 'CAELUS Self-Hosted Open-Meteo (CC BY 4.0) & MET Norway Live Port Telemetry',
+      source_url: bosphorusWeather?.source_url || 'https://wx.caelusmaritime.dev/v1/marine',
       fetched_at: bosphorusWeather?.fetched_at || nowIso,
       sha256: bosphorusWeather?.sha256 || summarySha,
       freshness: bosphorusWeather ? 'live' : 'cached_offline',

@@ -44,6 +44,7 @@ import * as v1PortEntryRequirements from '../../functions/api/v1/port-entry/requ
 import * as v1PortEntryDecide from '../../functions/api/v1/port-entry/decide';
 import * as v1Weather from '../../functions/api/v1/weather';
 import * as v1SeaState from '../../functions/api/v1/sea-state';
+import * as v1Flags from '../../functions/api/v1/flags';
 import * as v1MarketGazette from '../../functions/api/v1/market/gazette';
 import * as v1MarketImg from '../../functions/api/v1/market/img';
 import * as v1StraitWatch from '../../functions/api/v1/traffic/strait-watch';
@@ -116,6 +117,13 @@ async function routeApiRequest(
   // Inbox-to-company-twin settings, .eml ingest & human review queue.
   const inboxResponse = await handleInboxApi(request, env, pathname);
   if (inboxResponse) return finishMethodResponse(method, inboxResponse);
+
+  if (pathname === '/api/v1/flags') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1Flags.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
 
   if (pathname === '/api/health') {
     if (method === 'GET' || method === 'HEAD') {

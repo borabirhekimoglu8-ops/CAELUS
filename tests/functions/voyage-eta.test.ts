@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { clearWeatherRouterCachesForTests } from '../../functions/api/v1/_weather_router';
 import { onRequestGet } from '../../functions/api/v1/voyage/eta';
 import { onRequestGet as seaStateGet } from '../../functions/api/v1/sea-state';
 
@@ -30,14 +31,18 @@ function stubUpstreams(opts: { aisPosition: boolean; openMeteo: boolean }) {
       );
     if (url.includes('/ais/v1/vessels/230629000'))
       return Response.json({ mmsi: 230629000, name: 'TEST SHIP', destination: 'SE STO', eta: (12 << 16) | (11 << 11) | (8 << 6) | 0 });
-    if (url.includes('marine-api.open-meteo.com')) return opts.openMeteo ? Response.json(marine(1.4)) : new Response('', { status: 502 });
-    if (url.includes('api.open-meteo.com')) return opts.openMeteo ? Response.json(weather) : new Response('', { status: 502 });
+    if (url.includes('/v1/marine')) return opts.openMeteo ? Response.json(marine(1.4)) : new Response('', { status: 502 });
+    if (url.includes('/v1/forecast')) return opts.openMeteo ? Response.json(weather) : new Response('', { status: 502 });
+    if (url.includes('api.met.no')) return new Response('', { status: 502 });
     return new Response('[]', { status: 200 });
   });
 }
 
 describe('GET /api/v1/voyage/eta', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    clearWeatherRouterCachesForTests();
+  });
 
   it('rejects an invalid IMO', async () => {
     expect((await onRequestGet(ctx('/api/v1/voyage/eta?imo=1234568'))).status).toBe(422);
@@ -83,7 +88,10 @@ describe('GET /api/v1/voyage/eta', () => {
 });
 
 describe('GET /api/v1/sea-state', () => {
-  afterEach(() => vi.unstubAllGlobals());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    clearWeatherRouterCachesForTests();
+  });
   it('validates the position and returns 503 when no model answers', async () => {
     expect((await seaStateGet(ctx('/api/v1/sea-state?lat=95&lon=0'))).status).toBe(400);
     stubUpstreams({ aisPosition: false, openMeteo: false });

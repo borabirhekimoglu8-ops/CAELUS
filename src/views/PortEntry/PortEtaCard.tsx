@@ -328,7 +328,7 @@ export function PortEtaCard(props: {
           <span style={{ fontSize: 12, color: '#5E7587' }}>
             {`${c.sources}: `}
             {[...new Set(data.sources.map((s) => s.id))]
-              .map((id) => (id === 'open-meteo' ? 'Open-Meteo' : id === 'eurostat-marnet' ? 'Eurostat SeaRoute' : id.startsWith('digitraffic') ? 'Fintraffic Digitraffic AIS' : id === 'openwaters-ais' ? 'OpenWaters AIS' : id))
+              .map((id) => (id === 'open-meteo' ? 'Weather data by Open-Meteo.com (CC BY 4.0) · ECMWF / NOAA' : id === 'eurostat-marnet' ? 'Eurostat SeaRoute' : id.startsWith('digitraffic') ? 'Fintraffic Digitraffic AIS' : id === 'openwaters-ais' ? 'OpenWaters AIS' : id))
               .filter((v, i, a) => a.indexOf(v) === i)
               .join(', ')}
           </span>

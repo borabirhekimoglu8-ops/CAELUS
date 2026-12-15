@@ -3,13 +3,15 @@
  *
  * Schedule: hourly for tracked ports/routes (company ports + rotating Top-50 ports); on demand for any port/position.
  * Keyless fallback chain:
- *   1. Open-Meteo Marine + Forecast (`marine-api.open-meteo.com` + `api.open-meteo.com`)
+ *   1. CAELUS Self-Hosted Open-Meteo (AWS Open Data CC BY 4.0 via Cloudflare Tunnel `wx.caelusmaritime.dev`) + hourly fallback tiles
  *   2. MET Norway Oceanforecast + Locationforecast (`api.met.no`, CC BY 4.0)
  * Writes: `marine_weather`, `wave_height_m`, `wind_kn` with `ttl_s = 3600` (1 hour),
  *         including wind in knots + 8-point compass direction (never raw degrees alone).
  * Deterministic only (`dailyNeuronBudget = 0`).
  */
 import { CAELUS_EDGE_UA, knotsToBeaufort, resolvePortCoordinate } from '../_live_maritime_edge';
+import { fetchRoutedWeatherAndMarine } from '../_weather_router';
+import type { WeatherEvidenceMeta } from '../../../../src/domain/seaState/seaState';
 import {
   findTopAttentionPort,
   findTopAttentionStrait,
@@ -37,8 +39,8 @@ export const SEA_WEATHER_TTL_S = 3600;
 export const SEA_WEATHER_SOURCES: readonly AgentSourceDescriptor[] = [
   {
     id: 'open-meteo-marine-forecast',
-    label: 'Open-Meteo Marine & Forecast',
-    url: 'https://marine-api.open-meteo.com/v1/marine',
+    label: 'CAELUS Self-Hosted Open-Meteo (AWS Open Data CC BY 4.0)',
+    url: 'https://wx.caelusmaritime.dev/v1/marine',
   },
   {
     id: 'met-no-oceanforecast',
@@ -65,6 +67,7 @@ export interface SeaWeatherReading {
   air_temp_c: number | null;
   observed_utc: string;
   source_url: string;
+  evidence?: WeatherEvidenceMeta;
 }
 
 const COMPASS_EN = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'] as const;
@@ -116,19 +119,17 @@ export async function fetchOpenMeteoReading(
   fetchFn: typeof fetch,
   nowIso: string
 ): Promise<SeaWeatherReading | null> {
-  const latStr = lat.toFixed(4);
-  const lonStr = lon.toFixed(4);
-  const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${latStr}&longitude=${lonStr}&current=temperature_2m,wind_speed_10m,wind_direction_10m,visibility&wind_speed_unit=kn&timezone=GMT`;
-  const marineUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${latStr}&longitude=${lonStr}&current=wave_height,wave_period,swell_wave_height,swell_wave_period,sea_surface_temperature&timezone=GMT`;
+  const routed = await fetchRoutedWeatherAndMarine(lat, lon, {
+    fetchFn,
+    forecastDays: 2,
+    nowMs: Date.parse(nowIso) || Date.now(),
+    disableMetNoFallback: true,
+    fallbackPack: null,
+  });
+  if (!routed) return null;
 
-  const [wx, mar] = await Promise.all([
-    fetchJsonSafe(weatherUrl, fetchFn),
-    fetchJsonSafe(marineUrl, fetchFn),
-  ]);
-  if (!wx && !mar) return null;
-
-  const wCur = (wx?.current as Record<string, unknown> | undefined) ?? {};
-  const mCur = (mar?.current as Record<string, unknown> | undefined) ?? {};
+  const wCur = (routed.weather?.current as Record<string, unknown> | undefined) ?? {};
+  const mCur = (routed.marine?.current as Record<string, unknown> | undefined) ?? {};
 
   const windKn = finiteOrNull(wCur.wind_speed_10m, 1);
   const windDirDeg = finiteOrNull(wCur.wind_direction_10m, 0);
@@ -143,10 +144,6 @@ export async function fetchOpenMeteoReading(
   const airTempC = finiteOrNull(wCur.temperature_2m, 1);
 
   if (windKn === null && waveHeightM === null && airTempC === null) return null;
-
-  const rawObs = typeof wCur.time === 'string' ? wCur.time : typeof mCur.time === 'string' ? mCur.time : null;
-  const observedUtc = rawObs ? (rawObs.endsWith('Z') ? rawObs : `${rawObs}:00Z`).replace(':00:00Z', ':00Z') : nowIso;
-  const obsIso = Number.isFinite(Date.parse(observedUtc)) ? new Date(Date.parse(observedUtc)).toISOString() : nowIso;
 
   return {
     port_name: portName,
@@ -164,8 +161,9 @@ export async function fetchOpenMeteoReading(
     visibility_nm: visibilityNm,
     sea_temp_c: seaTempC,
     air_temp_c: airTempC,
-    observed_utc: obsIso,
-    source_url: mar ? marineUrl : weatherUrl,
+    observed_utc: routed.evidence.valid_utc,
+    source_url: routed.evidence.source_url,
+    evidence: routed.evidence,
   };
 }
 

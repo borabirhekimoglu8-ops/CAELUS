@@ -274,6 +274,8 @@ export const CORRIDORS: CorridorSpec[] = [
   },
 ];
 
+import { fetchRoutedWeatherAndMarine } from '../_weather_router';
+
 export interface CorridorWeather {
   waveHeightM: number | null;
   windKnots: number | null;
@@ -281,27 +283,16 @@ export interface CorridorWeather {
 }
 
 export async function fetchLiveCorridorWeather(lat: number, lon: number): Promise<CorridorWeather> {
-  const marineUrl = `https://marine-api.open-meteo.com/v1/marine?latitude=${lat.toFixed(2)}&longitude=${lon.toFixed(2)}&current=wave_height`;
-  const windUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(2)}&longitude=${lon.toFixed(2)}&current=wind_speed_10m&wind_speed_unit=kn`;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 4000);
   const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
   try {
-    const [mRes, wRes] = await Promise.all([
-      fetch(marineUrl, { signal: ctrl.signal }).catch(() => null),
-      fetch(windUrl, { signal: ctrl.signal }).catch(() => null),
-    ]);
-    const mJson = mRes?.ok ? ((await mRes.json()) as { current?: { wave_height?: number } }) : null;
-    const wJson = wRes?.ok ? ((await wRes.json()) as { current?: { wind_speed_10m?: number } }) : null;
+    const routed = await fetchRoutedWeatherAndMarine(lat, lon, { forecastDays: 1, tunnelTimeoutMs: 4000 });
     return {
-      waveHeightM: num(mJson?.current?.wave_height),
-      windKnots: num(wJson?.current?.wind_speed_10m),
-      sourceUrl: marineUrl,
+      waveHeightM: num(routed?.marine?.current?.wave_height),
+      windKnots: num(routed?.weather?.current?.wind_speed_10m),
+      sourceUrl: routed?.evidence.source_url ?? 'https://wx.caelusmaritime.dev/v1/marine',
     };
   } catch {
-    return { waveHeightM: null, windKnots: null, sourceUrl: marineUrl };
-  } finally {
-    clearTimeout(timer);
+    return { waveHeightM: null, windKnots: null, sourceUrl: 'https://wx.caelusmaritime.dev/v1/marine' };
   }
 }
 
@@ -472,8 +463,8 @@ export async function rankCorridors(opts: {
         'Fares, load, port dues, round trips, speed and bunker price are planning assumptions, not live data. Only wave and wind are live.',
     },
     sources: [
-      { label: 'Open-Meteo Marine API (live wave height)', url: 'https://open-meteo.com/en/docs/marine-weather-api' },
-      { label: 'Open-Meteo Forecast API (live 10 m wind)', url: 'https://open-meteo.com/en/docs' },
+      { label: 'CAELUS Weather Service — Open-Meteo (CC BY 4.0) / NOAA WaveWatch III / ECMWF', url: 'https://wx.caelusmaritime.dev/v1/marine' },
+      { label: 'CAELUS Weather Service — Open-Meteo (CC BY 4.0) / NOAA GFS / ECMWF IFS', url: 'https://wx.caelusmaritime.dev/v1/forecast' },
     ],
   };
 }

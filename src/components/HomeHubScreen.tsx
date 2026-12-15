@@ -20,6 +20,7 @@ import { TelemetryNumber } from './motion/TelemetryNumber';
 import { homeEntryLabels, homeLiveCopy, useHomeLive } from './home/homeLive';
 import { formatAgeSeconds, straitDisplayName } from '../services/marketIntel';
 import { haversineNm } from '../domain/math/geo';
+import { WEATHER_ATTRIBUTION } from '../domain/seaState/seaState';
 import { homeStatCopy } from './home/homeStats';
 import {
   useI18n,
@@ -749,7 +750,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
         const rec: CachedLiveWeatherRecord = {
           snapshot: snap,
           fetchedAtIso: new Date().toISOString(),
-          sourceLabel: 'Open-Meteo Marine API',
+          sourceLabel: WEATHER_ATTRIBUTION,
         };
         setLiveWeatherRec(rec);
         setLiveWeatherFresh(true);
