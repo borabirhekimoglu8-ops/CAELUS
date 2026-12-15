@@ -96,6 +96,27 @@ function caelusEdgeFunctionsPlugin(): Plugin {
     configureServer(server) {
       server.middlewares.use(async (req, res, next) => {
         const url = new URL(req.url || '/', 'http://localhost');
+        const ship3dImoMatch = /^\/api\/v1\/fleet\/ship3d\/(\d{7})$/.exec(url.pathname);
+        if (ship3dImoMatch && req.method === 'GET' && url.searchParams.get('format') !== 'glb') {
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'application/json; charset=utf-8');
+          res.end(
+            JSON.stringify({
+              ok: true,
+              imo: ship3dImoMatch[1],
+              available: false,
+              provenance: 'in-browser',
+              stage: null,
+              job_id: null,
+              created_utc: null,
+              bytes: null,
+              glb_url: null,
+              storage_configured: false,
+              jobs: { blender: null, pixal3d: null },
+            })
+          );
+          return;
+        }
         const modPath = routes[url.pathname];
         if (!modPath || req.method !== 'GET') return next();
         try {
