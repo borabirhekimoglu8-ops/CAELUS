@@ -21,14 +21,14 @@
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #8A93A0;
+  color: var(--caelus-ink-muted, #8A93A0);
 }
 
 .caelus-primary-rail-item[data-rail-tier="secondary"] {
   min-height: 32px;
   font-size: 12px;
   font-weight: 500;
-  color: #8A93A0;
+  color: var(--caelus-ink-muted, #8A93A0);
 }
 
 .caelus-primary-rail-item[data-rail-tier="secondary"][aria-current="page"] {

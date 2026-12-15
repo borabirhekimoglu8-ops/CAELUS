@@ -349,7 +349,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                 className="caelus-telemetry-num"
                 data-testid="topbar-corridor-code"
                 title={corridorCode}
-                style={{ fontWeight: 700, color: "#FFFFFF", flexShrink: 0 }}
+                style={{ fontWeight: 700, color: "var(--caelus-ink-primary, #FFFFFF)", flexShrink: 0 }}
               >
                 {corridorCode}
               </span>
@@ -358,13 +358,13 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                 className="caelus-telemetry-num"
                 data-testid="topbar-corridor-code"
                 title={tf("status-unselected")}
-                style={{ fontWeight: 600, color: "#9BA3B0", flexShrink: 0 }}
+                style={{ fontWeight: 600, color: "var(--caelus-ink-muted, #9BA3B0)", flexShrink: 0 }}
               >
                 {crumbAuthority}
               </span>
             )}
             {distanceNm !== null && (
-              <span style={{ color: "#E5CE9F", flexShrink: 0 }}>
+              <span style={{ color: "var(--caelus-accent-cyan, #E5CE9F)", flexShrink: 0 }}>
                 <TelemetryNumber value={distanceNm} unit={tf("unit-nm")} decimals={1} />
               </span>
             )}
@@ -390,7 +390,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
               className="caelus-telemetry-num"
               style={{
                 fontWeight: 600,
-                color: vesselImo ? "#FFFFFF" : "#9BA3B0",
+                color: vesselImo ? "var(--caelus-ink-primary, #FFFFFF)" : "var(--caelus-ink-muted, #9BA3B0)",
                 overflow: "hidden",
                 textOverflow: "ellipsis",
                 whiteSpace: "nowrap",
@@ -539,9 +539,9 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                 fontSize: "12px",
                 fontWeight: 700,
                 letterSpacing: "0.14em",
-                color: "#9BA3B0",
+                color: "var(--caelus-ink-muted, #9BA3B0)",
                 paddingRight: "6px",
-                borderRight: "1px solid #222222",
+                borderRight: "1px solid var(--caelus-border-subtle, #222222)",
               }}
             >
               {copy.workspaceGroup}
@@ -568,9 +568,9 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                 fontSize: "12px",
                 fontWeight: 700,
                 letterSpacing: "0.14em",
-                color: "#9BA3B0",
+                color: "var(--caelus-ink-muted, #9BA3B0)",
                 paddingRight: "6px",
-                borderRight: "1px solid #222222",
+                borderRight: "1px solid var(--caelus-border-subtle, #222222)",
               }}
             >
               {copy.viewGroup}

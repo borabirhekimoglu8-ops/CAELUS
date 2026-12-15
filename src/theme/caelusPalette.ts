@@ -264,6 +264,9 @@ export function applyLightingThemeToDom(
   if (typeof document !== 'undefined') {
     document.documentElement.dataset.lighting = resolved;
     document.documentElement.dataset.lightingPref = pref;
+    // Ensure legacy inline ECDIS overrides never mask data-lighting surface/canvas tokens.
+    document.documentElement.style.removeProperty('--caelus-surface');
+    document.documentElement.style.removeProperty('--caelus-bg');
   }
   try {
     if (typeof window !== 'undefined' && window.localStorage) {

@@ -897,7 +897,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
         height: '100%',
         minHeight: 0,
         overflow: 'hidden',
-        backgroundColor: '#000000',
+        backgroundColor: activeTab === 'passage' ? '#000000' : 'var(--caelus-canvas, #000000)',
         display: 'flex',
         flexDirection: 'column',
       }}
@@ -1738,7 +1738,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                   data-testid="v6-quick-fleet-btn"
                   className="caelus-btn-ghost"
                   onClick={() => handleDomainJump('fleet')}
-                  style={{ height: '32px', padding: '0 12px', fontSize: '12px', background: '#000000' }}
+                  style={{ height: '32px', padding: '0 12px', fontSize: '12px', background: '#000000', color: '#FFFFFF', borderColor: '#3E4656' }}
                 >
                   {copy.quickFleet}
                 </button>
@@ -1747,7 +1747,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                   data-testid="v6-quick-straits-btn"
                   className="caelus-btn-ghost"
                   onClick={() => handleDomainJump('worldmonitor')}
-                  style={{ height: '32px', padding: '0 12px', fontSize: '12px', background: '#000000' }}
+                  style={{ height: '32px', padding: '0 12px', fontSize: '12px', background: '#000000', color: '#FFFFFF', borderColor: '#3E4656' }}
                 >
                   {copy.quickStraits}
                 </button>
@@ -1756,7 +1756,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                   data-testid="v6-quick-core-btn"
                   className="caelus-btn-ghost"
                   onClick={() => handleDomainJump('assistant')}
-                  style={{ height: '32px', padding: '0 12px', fontSize: '12px', background: '#000000' }}
+                  style={{ height: '32px', padding: '0 12px', fontSize: '12px', background: '#000000', color: '#FFFFFF', borderColor: '#3E4656' }}
                 >
                   {copy.quickCore}
                 </button>
@@ -1765,7 +1765,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                   data-testid="v6-quick-security-btn"
                   className="caelus-btn-ghost"
                   onClick={() => handleDomainJump('local_vault')}
-                  style={{ height: '32px', padding: '0 12px', fontSize: '12px', background: '#000000' }}
+                  style={{ height: '32px', padding: '0 12px', fontSize: '12px', background: '#000000', color: '#FFFFFF', borderColor: '#3E4656' }}
                 >
                   {copy.quickSecurity}
                 </button>
@@ -2356,7 +2356,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     data-testid="design-system-btn"
                     className="caelus-btn-ghost"
                     onClick={() => setDesignOpen(true)}
-                    style={{ height: '30px', padding: '0 10px', fontSize: '12px', background: '#000000' }}
+                    style={{ height: '30px', padding: '0 10px', fontSize: '12px', background: '#000000', color: '#FFFFFF', borderColor: '#3E4656' }}
                   >
                     {designSystemCopy(locale).open}
                   </button>
