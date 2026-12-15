@@ -1,0 +1,23 @@
+{
+  "unlocode": "FIKOK",
+  "portName": "Kokkola",
+  "country": "FI",
+  "sourceName": "Fintraffic Digitraffic Marine Port Call API v1 (Portnet)",
+  "sourceUrl": "https://meri.digitraffic.fi/api/port-call/v1/port-calls?locode=FIKOK",
+  "termsNote": "Open official Finnish maritime API published under CC BY 4.0 (attribution: Fintraffic / Digitraffic.fi).",
+  "licence": "CC-BY-4.0",
+  "format": "json",
+  "approved": true,
+  "jsonArrayPath": "portCalls",
+  "fields": {
+    "vesselName": "vesselName",
+    "imo": "imoLloyds",
+    "mmsi": "mmsi",
+    "agentName": "agentInfo.0.name",
+    "operatorName": "agentInfo.1.name",
+    "etaUtc": "portCallTimestamp",
+    "terminal": "portAreaDetails.0.berthName",
+    "prevPort": "prevPort",
+    "nextPort": "nextPort"
+  }
+}

@@ -79,6 +79,11 @@ export interface StraitWatchVessel {
   strait_id: string;
   role: StraitVesselRole;
   anchorage_id: string | null;
+  source?: string;
+  source_url?: string;
+  freshness?: 'live' | 'stale';
+  stale?: boolean;
+  estimated?: boolean;
 }
 
 export interface StraitMet {
@@ -139,6 +144,7 @@ export interface StraitWatchPayload {
   fetched_at: string;
   sha256: string;
   coverage_note: string;
+  sources?: Array<{ id: string; url: string; count: number; newestUtc: string | null }>;
   straits: StraitWatchSummary[];
   vessels: StraitWatchVessel[];
 }

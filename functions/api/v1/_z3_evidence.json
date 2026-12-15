@@ -1,0 +1,167 @@
+{
+  "all_as_expected": true,
+  "cases": [
+    {
+      "description": "Berth draft, passenger cap, port authority graph, sanctions, wave limit and certificate validity all hold.",
+      "expected": "SAT",
+      "id": "invariants_valid_proposal",
+      "kind": "proposal_invariants",
+      "required_core": [],
+      "smt2_sha256": "a26f31935baa2dc18e8245464543871514f59326aad16814d47839e9dc6cb059",
+      "unsat_core": [],
+      "verdict": "SAT"
+    },
+    {
+      "description": "8.4 m draft + 1.5 m clearance exceeds a 9.0 m berth, and 500 passengers exceed a 450 certificate.",
+      "expected": "UNSAT",
+      "id": "invariants_overdraft_and_overbooked",
+      "kind": "proposal_invariants",
+      "required_core": [
+        "INV_BERTH_DRAFT",
+        "INV_PAX_CAP"
+      ],
+      "smt2_sha256": "87939b026d4d687dffdaaed56c1067c6132b879b05d83f0ded8e60ddf8b51be1",
+      "unsat_core": [
+        "INV_BERTH_DRAFT",
+        "INV_PAX_CAP"
+      ],
+      "verdict": "UNSAT"
+    },
+    {
+      "description": "Berth length and beam, under-keel clearance, COLREGs Rule 19, STCW watches, capacities, redaction and customs cut-off all hold.",
+      "expected": "SAT",
+      "id": "operational_plan_baseline",
+      "kind": "operational_plan_gates",
+      "required_core": [],
+      "smt2_sha256": "ad68d394417d393f0804e7722f44b512275a7ccba73f7c6634d02d1d9e6abf66",
+      "unsat_core": [],
+      "verdict": "SAT"
+    },
+    {
+      "description": "Too long for the berth, too deep for the port, too fast in fog and an unredacted commercial field.",
+      "expected": "UNSAT",
+      "id": "operational_plan_four_violations",
+      "kind": "operational_plan_gates",
+      "required_core": [
+        "INV_M19_BERTH_LOA",
+        "INV_M40_UKC_SAFETY",
+        "INV_M13_M17_COLREG_RULE19",
+        "INV_M31_COMMERCIAL_REDACTION"
+      ],
+      "smt2_sha256": "4ddd56676b7df89271c95fd689ba32afa8c5ae926e5fa09d7636b123837e400b",
+      "unsat_core": [
+        "INV_M13_M17_COLREG_RULE19",
+        "INV_M19_BERTH_LOA",
+        "INV_M31_COMMERCIAL_REDACTION",
+        "INV_M40_UKC_SAFETY"
+      ],
+      "verdict": "UNSAT"
+    },
+    {
+      "description": "Reference crossing: Z3 finds a departure time and leg speeds that meet every rule.",
+      "expected": "SAT",
+      "id": "route_reference_sat",
+      "kind": "route_feasibility",
+      "plan": {
+        "arrival_after_earliest_min": 450.0,
+        "departure_after_earliest_min": 0.0,
+        "legs": [
+          {
+            "leg_id": "departure_channel",
+            "speed_kn": 15.75,
+            "ukc_m": 1.01
+          },
+          {
+            "leg_id": "open_sea",
+            "speed_kn": 13.9,
+            "ukc_m": 71.74
+          },
+          {
+            "leg_id": "fog_approach",
+            "speed_kn": 8.44,
+            "ukc_m": 3.47
+          }
+        ],
+        "rechecked_in_rust": true,
+        "total_fuel_t": 5.39
+      },
+      "required_core": [],
+      "smt2_sha256": "9c6bb7cbf79ce116aa44f2aa7beefadf5a8d6273aeb7b901cb288af702cfb939",
+      "unsat_core": [],
+      "verdict": "SAT"
+    },
+    {
+      "description": "Berth window closes 5 h after the earliest departure: unreachable at legal speeds.",
+      "expected": "UNSAT",
+      "id": "route_berth_window_too_early",
+      "kind": "route_feasibility",
+      "plan": null,
+      "required_core": [
+        "ROUTE_BERTH_WINDOW",
+        "ROUTE_DEPARTURE_WINDOW",
+        "ROUTE_LEG_2_SPEED_ENVELOPE"
+      ],
+      "smt2_sha256": "8b0fef47539b9f608d602d8306dbd0981c13c50ad4db1de33b28b640323e11a8",
+      "unsat_core": [
+        "ROUTE_BERTH_WINDOW",
+        "ROUTE_DEPARTURE_WINDOW",
+        "ROUTE_LEG_2_SPEED_ENVELOPE"
+      ],
+      "verdict": "UNSAT"
+    },
+    {
+      "description": "6 t on board, 25% reserve: slow enough to save fuel is too slow for the berth window.",
+      "expected": "UNSAT",
+      "id": "route_fuel_vs_berth_window",
+      "kind": "route_feasibility",
+      "plan": null,
+      "required_core": [
+        "ROUTE_BERTH_WINDOW",
+        "ROUTE_DEPARTURE_WINDOW",
+        "ROUTE_FUEL_RESERVE"
+      ],
+      "smt2_sha256": "797b341df86103195abe84e0b0cc9c9fd15d75e856b9c6c2de9439fb2458e0a4",
+      "unsat_core": [
+        "ROUTE_BERTH_WINDOW",
+        "ROUTE_DEPARTURE_WINDOW",
+        "ROUTE_FUEL_RESERVE"
+      ],
+      "verdict": "UNSAT"
+    },
+    {
+      "description": "4.2 m significant wave on the open-sea leg exceeds the 3.5 m vessel limit.",
+      "expected": "UNSAT",
+      "id": "route_open_sea_storm",
+      "kind": "route_feasibility",
+      "plan": null,
+      "required_core": [
+        "ROUTE_LEG_2_WEATHER"
+      ],
+      "smt2_sha256": "2516bd5035bd864d0ef93cb6143729c7989744f74c565e5873c8566914f3f026",
+      "unsat_core": [
+        "ROUTE_LEG_2_WEATHER"
+      ],
+      "verdict": "UNSAT"
+    },
+    {
+      "description": "7.5 m draft: squat at the 8 kn minimum speed already leaves less than 1.0 m under the keel in the channel.",
+      "expected": "UNSAT",
+      "id": "route_draft_too_deep_for_channel",
+      "kind": "route_feasibility",
+      "plan": null,
+      "required_core": [
+        "ROUTE_LEG_1_SPEED_ENVELOPE",
+        "ROUTE_LEG_1_UKC_SQUAT"
+      ],
+      "smt2_sha256": "c0f4f9745cc09e292504e86b19f9eddeaf53975898608448b153dd23500cce3b",
+      "unsat_core": [
+        "ROUTE_LEG_1_SPEED_ENVELOPE",
+        "ROUTE_LEG_1_UKC_SQUAT"
+      ],
+      "verdict": "UNSAT"
+    }
+  ],
+  "generator": "crates/caelus_core/tests/z3_evidence.rs",
+  "solver": "Z3",
+  "z3_version": "5.5.0.0"
+}

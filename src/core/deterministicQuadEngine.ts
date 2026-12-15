@@ -3,6 +3,7 @@ import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import { rankSemanticDocumentsOffline } from '../ai/localBrowserFallback';
 import { getActiveIntlLocale, pickLocaleText } from '../i18n/activeLocale';
+import { solveRouteSafetyWithZ3, type RouteZ3Verdict } from './z3RouteSolver';
 
 export interface SafetyClauseResult {
   id: string;
@@ -13,7 +14,7 @@ export interface SafetyClauseResult {
 }
 
 export interface SafetyProofReport {
-  status?: 'UNCONFIGURED_NO_VESSEL' | 'BLOCKED_MISSING_DATA' | 'OK';
+  status?: 'UNCONFIGURED_NO_VESSEL' | 'BLOCKED_MISSING_DATA' | 'Z3_SOLVER_FAILED' | 'OK';
   overallSafe: boolean;
   verdictBadgeTr:
     | 'Fully Safe'
@@ -30,6 +31,11 @@ export interface SafetyProofReport {
   maxWaveLimitMeters: number;
   clauses: SafetyClauseResult[];
   executiveSummaryTr: string;
+  z3Verdict?: RouteZ3Verdict;
+  z3SolverVersion?: string;
+  z3UnsatCore?: string[];
+  z3Smt2Sha256?: string;
+  z3Backend?: string;
 }
 
 export interface SpeedCostOptimumReport {
@@ -274,11 +280,69 @@ export async function proveMaritimeSafetyRules(
         : 2.5
       : 4.2;
 
-  const ukcOk = effectiveUkcMeters >= requiredMinUkcMeters;
-  const originLoaOk = loa <= route.origin.maxLoaMeters;
-  const destLoaOk = loa <= route.destination.maxLoaMeters;
-  const waveOk = waveHeightMeters <= maxWaveLimitMeters;
-  const customsOk = route.origin.customs24h && route.destination.customs24h;
+  const z3Proof = await solveRouteSafetyWithZ3({
+    minChannelDepthMeters: route.minChannelDepthMeters,
+    draftMeters: draft,
+    blockCoeff,
+    speedKnots: speed,
+    waveHeightMeters,
+    requiredMinUkcMeters,
+    loaMeters: loa,
+    originMaxLoaMeters: route.origin.maxLoaMeters,
+    destMaxLoaMeters: route.destination.maxLoaMeters,
+    maxWaveLimitMeters,
+    originCustoms24h: Boolean(route.origin.customs24h),
+    destCustoms24h: Boolean(route.destination.customs24h),
+  });
+
+  // Fail-closed: if Z3 fails to load, times out, errors, or returns UNKNOWN, NEVER fall back
+  // to hand-written arithmetic and NEVER report the route as safe.
+  if (z3Proof.verdict !== 'SAT' && z3Proof.verdict !== 'UNSAT') {
+    const failCode = z3Proof.reason ?? z3Proof.unsatCore[0] ?? 'Z3_UNKNOWN_FAIL_CLOSED';
+    return {
+      status: 'Z3_SOLVER_FAILED',
+      overallSafe: false,
+      verdictBadgeTr: pickLocaleText({
+        tr: 'Emniyet Sınırı Aşıldı',
+        en: 'Safety Limit Exceeded',
+      } as const),
+      squatMeters,
+      effectiveUkcMeters,
+      requiredMinUkcMeters,
+      maxWaveLimitMeters,
+      z3Verdict: 'UNKNOWN_REJECTED',
+      z3SolverVersion: z3Proof.solverVersion ?? undefined,
+      z3UnsatCore: z3Proof.unsatCore,
+      z3Smt2Sha256: z3Proof.smt2Sha256,
+      z3Backend: z3Proof.backend,
+      clauses: [
+        {
+          id: 'z3_solver_gate',
+          titleTr: pickLocaleText({
+            tr: 'Z3 Biçimsel Emniyet Çözücüsü',
+            en: 'Z3 Formal Safety Solver',
+          }),
+          passed: false,
+          measuredTextTr: failCode,
+          thresholdTextTr: pickLocaleText({
+            tr: 'Z3 SAT ispatı zorunlu (fail-closed)',
+            en: 'Z3 SAT proof required (fail-closed)',
+          }),
+        },
+      ],
+      executiveSummaryTr: pickLocaleText({
+        tr: `Z3 çözücüsü doğrulama üretemedi (${failCode}); emniyet kapısı fail-closed olarak kilitlendi.`,
+        en: `Z3 solver could not produce a verification verdict (${failCode}); safety gate locked fail-closed.`,
+      }),
+    };
+  }
+
+  // Every clause verdict is read strictly from Z3's SAT / UNSAT core (no hand-written fallback).
+  const ukcOk = !z3Proof.unsatCore.includes('ukc_clearance');
+  const berthLoaOk = !z3Proof.unsatCore.includes('berth_loa');
+  const waveOk = !z3Proof.unsatCore.includes('solas_wave_envelope');
+  const customsOk = !z3Proof.advisoryUnsatCore.includes('border_customs_gate');
+  const ukcBufferOk = !z3Proof.advisoryUnsatCore.includes('ukc_advisory_buffer');
 
   const minBerthLoa = Math.min(route.origin.maxLoaMeters, route.destination.maxLoaMeters).toFixed(0);
   const clauses: SafetyClauseResult[] = [
@@ -304,7 +368,7 @@ export async function proveMaritimeSafetyRules(
         tr: 'Kalkış ve Varış İskele Boy Uygunluğu',
         en: 'Departure & Arrival Berth LOA Fit',
       }),
-      passed: originLoaOk && destLoaOk,
+      passed: berthLoaOk,
       measuredTextTr: pickLocaleText({
         tr: `Gemi boyu ${loa.toFixed(1)} m`,
         en: `Vessel LOA ${loa.toFixed(1)} m`,
@@ -353,10 +417,10 @@ export async function proveMaritimeSafetyRules(
     },
   ];
 
-  const hardSafe = ukcOk && originLoaOk && destLoaOk && waveOk;
+  const hardSafe = z3Proof.verdict === 'SAT' && z3Proof.hardSafe;
   const verdictBadgeTr: SafetyProofReport['verdictBadgeTr'] = !hardSafe
     ? pickLocaleText({ tr: 'Emniyet Sınırı Aşıldı', en: 'Safety Limit Exceeded' } as const)
-    : !customsOk || effectiveUkcMeters < requiredMinUkcMeters + 0.6
+    : !customsOk || !ukcBufferOk
       ? pickLocaleText({ tr: 'Hız Düşümü Önerilir', en: 'Speed Reduction Advised' } as const)
       : pickLocaleText({ tr: 'Tam Emniyetli', en: 'Fully Safe' } as const);
 
@@ -380,6 +444,11 @@ export async function proveMaritimeSafetyRules(
     maxWaveLimitMeters,
     clauses,
     executiveSummaryTr,
+    z3Verdict: z3Proof.verdict,
+    z3SolverVersion: z3Proof.solverVersion ?? undefined,
+    z3UnsatCore: z3Proof.unsatCore,
+    z3Smt2Sha256: z3Proof.smt2Sha256,
+    z3Backend: z3Proof.backend,
   };
 }
 

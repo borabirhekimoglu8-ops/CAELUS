@@ -599,6 +599,7 @@ route-panel-straits-why-none = The route does not pass through a strait.
 route-panel-margin = Lowest water margin
 route-panel-margin-value = { $m } m at { $nm } NM
 route-panel-need-vessel = Select a ship
+route-panel-need-draft = Draft missing
 route-panel-margin-why = Water left under the keel. With a ship selected, its draft and speed-related squat are included. The depth curve is a model estimate, not a surveyed chart.
 route-panel-margin-jump = Go to this point
 route-panel-warnings = Warnings

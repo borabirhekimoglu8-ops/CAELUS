@@ -20,6 +20,7 @@ import * as v1AisAegeanMarmara from '../../functions/api/v1/ais/aegean-marmara';
 import * as v1TrafficStraits from '../../functions/api/v1/traffic/straits';
 import * as v1VaultCryptoStatus from '../../functions/api/v1/vault/crypto-status';
 import { handleCompanyApi } from '../../functions/api/v1/company/router';
+import { handleEntitiesApi } from '../../functions/api/v1/entities/router';
 import * as v1FleetImageTo3d from '../../functions/api/v1/fleet/image-to-3d';
 import * as v1ImoHarvest from '../../functions/api/v1/fleet/imo/[imo]/harvest-and-forge';
 import * as v1PhotoProxy from '../../functions/api/v1/fleet/photo-proxy';
@@ -35,6 +36,9 @@ import * as v1SeaState from '../../functions/api/v1/sea-state';
 import * as v1MarketGazette from '../../functions/api/v1/market/gazette';
 import * as v1MarketImg from '../../functions/api/v1/market/img';
 import * as v1StraitWatch from '../../functions/api/v1/traffic/strait-watch';
+import * as v1Chokepoints from '../../functions/api/v1/traffic/chokepoints';
+import * as v1PortActivity from '../../functions/api/v1/ports/activity';
+import * as v1NavWarnings from '../../functions/api/v1/navwarnings';
 import * as v1VoyageEta from '../../functions/api/v1/voyage/eta';
 import * as vessels from '../../functions/api/vessels';
 
@@ -72,6 +76,10 @@ async function routeApiRequest(
   // Company ecosystem: accounts, company profile, roles, manually entered fleet and photos.
   const companyResponse = await handleCompanyApi(request, env, pathname);
   if (companyResponse) return finishMethodResponse(method, companyResponse);
+
+  // Port entity evidence chain: verified agents, authorities, derived views, DNS/meta claims, port-call-gated ratings.
+  const entitiesResponse = await handleEntitiesApi(request, env, pathname);
+  if (entitiesResponse) return finishMethodResponse(method, entitiesResponse);
 
   if (pathname === '/api/health') {
     if (method === 'GET' || method === 'HEAD') {
@@ -370,6 +378,27 @@ async function routeApiRequest(
   if (pathname === '/api/v1/traffic/strait-watch') {
     if (method === 'GET' || method === 'HEAD') {
       return finishMethodResponse(method, await v1StraitWatch.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/traffic/chokepoints') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1Chokepoints.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/ports/activity') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1PortActivity.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/navwarnings') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1NavWarnings.onRequestGet(ctx));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }

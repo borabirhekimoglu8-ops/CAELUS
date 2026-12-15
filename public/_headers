@@ -15,6 +15,10 @@
   Cross-Origin-Resource-Policy: same-origin
   Accept-Ranges: bytes
 
+/wasm/*
+  Cache-Control: public, max-age=86400
+  Cross-Origin-Resource-Policy: same-origin
+
 /api/*
   Cache-Control: no-store
   Cross-Origin-Resource-Policy: same-origin

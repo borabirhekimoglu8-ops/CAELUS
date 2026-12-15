@@ -1,0 +1,156 @@
+# CAELUS Global Data Layer — Sources, Licences & Endpoint Contracts
+
+This document records every external public dataset and feed used by the global maritime data layer (`/api/v1/traffic/chokepoints`, `/api/v1/ports/activity`, `/api/v1/navwarnings`, `/api/v1/regulations/country`, `/api/v1/port-entry/requirements`, and the build-time World Port Index table), including its licence/terms, caching rules, honest labelling, and example JSON responses.
+
+---
+
+## 1. IMF PortWatch — Chokepoints & Port Activity
+
+- **Upstream Portal:** `https://portwatch.imf.org` (IMF / UN Global Platform)
+- **ArcGIS FeatureServers (keyless public endpoints):**
+  - Chokepoint daily transits: `https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Chokepoints_Data/FeatureServer/0/query`
+  - Port reference database: `https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/PortWatch_ports_database/FeatureServer/0/query`
+  - Daily port calls & trade estimates: `https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Ports_Data/FeatureServer/0/query`
+- **Terms & Licence Verified (`https://www.imf.org/en/about/copyright-and-terms`):**
+  - Non-commercial / informational use is permitted with mandatory attribution (`Source: IMF PortWatch / UN Global Platform`).
+  - Automated bulk scraping and use of IMF materials to train machine-learning / LLM models are prohibited.
+  - **Commercial redistribution note (Open Question for Owner):** Commercial resale or redistribution of IMF PortWatch data requires written permission from `copyright@imf.org` before commercial launch.
+- **Rate Limits & Caching:**
+  - ArcGIS public endpoints share a 6,000 request-unit/min public ceiling. CAELUS queries narrowly by `portid` and date window and applies `Cache-Control: public, max-age=1800, s-maxage=3600` on Cloudflare Workers edge.
+- **Honest Labelling:**
+  - Every chokepoint and port activity payload carries `estimate_label: "estimate from satellite AIS (IMF PortWatch)"` so users never mistake satellite-AIS estimates for harbour-master official counts.
+  - Disruption detection compares the trailing 7-day daily average against the 1-year mean and standard deviation (`|z| > 2` sets `disruption: true` and `disruptionDirection: "drop" | "surge"`).
+
+### Example Response — `GET /api/v1/traffic/chokepoints?id=suez`
+```json
+{
+  "ok": true,
+  "count": 1,
+  "disrupted_count": 1,
+  "estimate_label": "estimate from satellite AIS (IMF PortWatch)",
+  "source_url": "https://portwatch.imf.org",
+  "fetched_at": "2026-12-15T00:00:00.000Z",
+  "chokepoints": [
+    {
+      "portid": "chokepoint1",
+      "slug": "suez",
+      "name": "Suez Canal",
+      "lat": 30.5852,
+      "lon": 32.2654,
+      "latestDate": "2026-12-12",
+      "daily30d": [{ "date": "2026-12-12", "transits": 34, "capacity": 2890000 }],
+      "avg7d": 33.4,
+      "baseline1yAvg": 58.2,
+      "baseline1yStd": 8.6,
+      "pctVsBaseline": -42.6,
+      "zScore": -2.88,
+      "disruption": true,
+      "disruptionDirection": "drop",
+      "source": "IMF PortWatch / UN Global Platform",
+      "sourceUrl": "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Chokepoints_Data/FeatureServer/0/query?where=portid%3D'chokepoint1'&f=json"
+    }
+  ]
+}
+```
+
+### Example Response — `GET /api/v1/ports/activity?unlocode=NLRTM`
+```json
+{
+  "ok": true,
+  "covered": true,
+  "unlocode": "NLRTM",
+  "estimate_label": "estimate from satellite AIS (IMF PortWatch)",
+  "source_url": "https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Ports_Data/FeatureServer/0/query?...",
+  "fetched_at": "2026-12-15T00:00:00.000Z",
+  "activity": {
+    "portid": "port1114",
+    "portname": "Rotterdam",
+    "unlocode": "NLRTM",
+    "latestDate": "2026-12-12",
+    "daily30d": [{ "date": "2026-12-12", "portcalls": 72, "importMt": 412500, "exportMt": 289100 }],
+    "avg7d": 70.6,
+    "avg30d": 68.4,
+    "trendPct": 3.2,
+    "trendDirection": "up",
+    "estimateLabel": "estimate from satellite AIS (IMF PortWatch)"
+  }
+}
+```
+
+---
+
+## 2. Navigational Warnings — NGA MSI & WWNWS NAVAREA Feeds
+
+- **Primary Upstream Sources (keyless):**
+  1. **NGA Maritime Safety Information (MSI) Broadcast Warnings:** `https://msi.nga.mil/api/publications/broadcast-warn?output=json&status=A` — US Government Public Domain (NAVAREA IV, NAVAREA XII, HYDROLANT, HYDROPAC, HYDROARC).
+  2. **SeaLagom WWNWS JSON Feed 1.1:** `https://www.sealagom.com/feeds/warnings.json` — Keyless open feed aggregating active WWNWS NAVAREA I–XXI and national hydrographic warnings with direct links to each warning's raw official text.
+- **Coordinate Parsing & Honesty Policy (`src/domain/navwarnings/parser.ts`):**
+  - Parses explicit maritime coordinate pairs (NGA hyphenated DM/DMS, degree/minute/second symbols, space-separated NATO/Hellenic DMS, compact notation).
+  - Builds GeoJSON `Point`, `MultiPoint`, `LineString` (tracklines/cable ops), or closed `Polygon` (`AREA BOUNDED BY` / `BOUNDED BY`) strictly from parsed positions.
+  - When a warning contains no parseable coordinates, `geometry` is strictly `null` and the warning remains attached to its `navarea` — coordinates are **never** fabricated or approximated from place names.
+
+### Example Response — `GET /api/v1/navwarnings?lat=36.0&lon=-5.6&radiusNm=250`
+```json
+{
+  "ok": true,
+  "count": 1,
+  "with_geometry_count": 1,
+  "fetched_at": "2026-12-15T00:00:00.000Z",
+  "sources": [
+    { "id": "nga-msi", "url": "https://msi.nga.mil/api/publications/broadcast-warn?output=json&status=A", "count": 42, "ok": true },
+    { "id": "sealagom-wwnws", "url": "https://www.sealagom.com/feeds/warnings.json", "count": 100, "ok": true }
+  ],
+  "warnings": [
+    {
+      "id": "nga:HYDROLANT:1234/26",
+      "issuer": "NGA MSI (HYDROLANT)",
+      "navarea": "HYDROLANT",
+      "number": "1234/26",
+      "issuedUtc": "2026-12-14T10:15:00.000Z",
+      "title": "STRAIT OF GIBRALTAR — UNDERWATER OPERATIONS",
+      "rawText": "STRAIT OF GIBRALTAR. UNDERWATER OPERATIONS IN AREA BOUNDED BY 35-58.0N 005-40.0W, 35-58.0N 005-20.0W, 35-50.0N 005-20.0W, 35-50.0N 005-40.0W.",
+      "rawTextUrl": "https://msi.nga.mil/NavWarnings",
+      "positions": [{ "lat": 35.96667, "lon": -5.66667, "raw": "35-58.0N 005-40.0W" }],
+      "geometry": { "type": "Polygon", "coordinates": [[[-5.66667, 35.96667], [-5.33333, 35.96667], [-5.33333, 35.83333], [-5.66667, 35.83333], [-5.66667, 35.96667]]] },
+      "source": "nga-msi"
+    }
+  ]
+}
+```
+
+---
+
+## 3. Port State Control (PSC) Regimes — All 9 Regional MoUs + USCG
+
+- **File:** `src/domain/regulations/pscRegimes.json` (versioned, loaded by `src/domain/regulations/pscRegimes.ts` and served in `/api/v1/regulations/country` & `/api/v1/port-entry/requirements`).
+- **Coverage Upgrade:** Expanded from **23 countries** (hardcoded map) to **141 member countries** across all 9 IMO-recognized regional PSC MoUs plus USCG:
+  1. Paris MoU (`https://parismou.org/about-us/organisation`)
+  2. Tokyo MoU (`https://www.tokyo-mou.org/organization/member_authorities.php`)
+  3. Mediterranean MoU (`https://www.medmou.org`)
+  4. Black Sea MoU (`https://www.bsmou.org/about-us/member-authorities/`)
+  5. Indian Ocean MoU (`https://www.iomou.org/member-authorities`)
+  6. Abuja MoU (`https://www.abujamou.org/member-states`)
+  7. Caribbean MoU (`https://www.caribbeanmou.org/member-states`)
+  8. Acuerdo de Viña del Mar (`https://www.acuerdolatino.int.ar/index.php/en/miembros`)
+  9. Riyadh MoU (`https://www.riyadhmou.org/member-states`)
+  10. United States Coast Guard (`https://www.dco.uscg.mil/Our-Organization/Assistant-Commandant-for-Prevention-Policy-CG-5P/Inspections-Compliance-CG-5PC-/Commercial-Vessel-Compliance/Foreign-Offshore-Compliance-Division/PSC/`)
+- **Verification Invariant:** Automated tests enforce that every regime and every country entry carries a valid official `https://` source URL.
+
+---
+
+## 4. NGA World Port Index (Pub 150) — Build-Time Port Specifications
+
+- **Upstream Source:** NGA Maritime Safety Information — World Port Index (Pub 150) via NGA official ArcGIS FeatureServer (`https://services.arcgis.com/hRUr1F8lE8Jq2uJo/arcgis/rest/services/World_Port_Index/FeatureServer/0`).
+- **Licence:** Public Domain (US Government work).
+- **Importer:** `scripts/import-wpi-pub150.mjs` -> generates `public/data/wpi_pub150_by_unlocode.json`.
+- **UN/LOCODE Match Rate:** **2,003 / 3,669 WPI ports matched (54.6%)** against the 11,938-port `public/data/ports_index.json` using country-scoped name normalization + 50 km haversine coordinate confirmation.
+- **Display & Disagreement Rule:** Displayed on the port page as `WPI (NGA), <edition date>`. Whenever WPI and another source (e.g., UN/LOCODE name/country or local harbour specification) disagree, `compareWpiField` renders **both** values with their respective sources rather than silently overriding either.
+
+---
+
+## 5. Offline Time Zone & User Preferred Units
+
+- **Library:** `tz-lookup` (`CC0-1.0` Public Domain, zero network requests at runtime, zero GPL/AGPL dependencies).
+- **Capabilities (`src/domain/ports/portLocaleUnits.ts`):**
+  - Resolves IANA time zone and local clock directly from port coordinates (`lat, lon`).
+  - Persists user-preferred units (`nm`/`km`, `kn`/`m/s`/`km/h`, `m`/`ft`, `°C`/`°F`, `USD`/`EUR`/`GBP`/`TRY`) in `localStorage` and converts port physical depths & tide ranges accordingly.
