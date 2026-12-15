@@ -240,15 +240,15 @@ describe('Task 13 Track 0 — Own Weather & Sea-State Service (`weather_selfhost
     const b1 = (await r1.json()) as any;
     expect(b1.ok).toBe(true);
     expect(b1.flags.weather_selfhost).toBe(true);
-    expect(b1.flags.new_menu).toBe(false);
+    expect(b1.flags.new_menu).toBe(true);
 
     const r2 = await flagsGet({
-      request: new Request('https://app.caelusmaritime.dev/api/v1/flags?flags=new_menu,sea_layers'),
+      request: new Request('https://app.caelusmaritime.dev/api/v1/flags?flags=new_menu=0,sea_layers'),
       env: { CAELUS_FEATURE_FLAGS: 'sea_twin_beta=1' },
       params: {},
     });
     const b2 = (await r2.json()) as any;
-    expect(b2.flags.new_menu).toBe(true);
+    expect(b2.flags.new_menu).toBe(false);
     expect(b2.flags.sea_layers).toBe(true);
     expect(b2.flags.sea_twin_beta).toBe(true);
   });

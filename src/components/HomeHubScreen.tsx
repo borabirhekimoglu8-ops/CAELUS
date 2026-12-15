@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   Wind,
@@ -62,6 +62,11 @@ import {
 import type { PrimaryDomainId } from './layout/PrimaryNavigationRail';
 import type { ModuleId } from '../platform/types';
 import { BosphorusLoop, BOSPHORUS_LOOP_CREDIT, BOSPHORUS_LOOP_CREDIT_FULL } from './home/BosphorusLoop';
+import { WORLD_HERO_COPY, WORLD_PORT_GALLERY, type WorldPortPhotoEntry } from '../data/worldPortGallery';
+
+const GlobalHeroGlobeLazy = lazy(() =>
+  import('./home/GlobalHeroGlobe').then((m) => ({ default: m.GlobalHeroGlobe }))
+);
 import { HowItWorksDialog } from './home/HowItWorks';
 import { VoyageDialog, VoyagesStrip, useVoyages, voyagesCopy } from './home/Voyages';
 import { DesignSystemDialog, designSystemCopy } from './home/DesignSystem';
@@ -94,6 +99,10 @@ interface HomeHubScreenProps {
   onOpenModule?: (moduleId: ModuleId) => void;
   /** "CAELUS'a sor" box shown beside the route form on the home screen (rendered by App). */
   homeAsk?: React.ReactNode;
+  /** Feature flag `new_menu` (Task 11 PR 1 global globe hero + multi-port gallery). */
+  newMenuEnabled?: boolean;
+  /** Real count of registered fleet ships (never static/invented). */
+  fleetCount?: number;
 }
 
 type ModuleGroupFilter = 'all' | 'nav' | 'fleet' | 'comm' | 'vault';
@@ -507,13 +516,17 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
   onSelectDomain,
   onOpenModule,
   homeAsk,
+  newMenuEnabled = true,
+  fleetCount = 0,
 }) => {
   const { t, tf, locale } = useI18n();
   const copy = V6_HOME_COPY[locale] ?? V6_HOME_COPY.en;
+  const worldCopy = WORLD_HERO_COPY[locale] ?? WORLD_HERO_COPY.en;
   const isTr = locale === 'tr';
+  const [focusedWorldPort, setFocusedWorldPort] = useState<WorldPortPhotoEntry>(WORLD_PORT_GALLERY[0]);
 
-  const refLat = originPort?.lat ?? 41.0082;
-  const refLon = originPort?.lon ?? 28.9784;
+  const refLat = originPort?.lat ?? focusedWorldPort.lat;
+  const refLon = originPort?.lon ?? focusedWorldPort.lon;
 
   // ZERO STATIC WEATHER: only populated from real live fetch or timestamped prior live cache
   const [liveWeatherRec, setLiveWeatherRec] = useState<CachedLiveWeatherRecord | null>(() =>
@@ -898,7 +911,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
         height: '100%',
         minHeight: 0,
         overflow: 'hidden',
-        backgroundColor: activeTab === 'passage' ? '#000000' : 'var(--caelus-canvas, #000000)',
+        backgroundColor: activeTab === 'passage' ? 'var(--caelus-canvas, #040B14)' : 'var(--caelus-canvas, #040B14)',
         display: 'flex',
         flexDirection: 'column',
       }}
@@ -919,86 +932,161 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
         }}
       >
         {activeTab === 'passage' ? (
-          <div style={{ width: '100%', background: '#000000' }}>
+          <div style={{ width: '100%', background: 'var(--caelus-canvas, #040B14)' }}>
             {/* ================================================================
-                BAND 1: PURE #000000 REAL-PHOTOGRAPHY MARITIME HERO + CORRIDOR LAUNCHER
+                BAND 1: GLOBAL MARITIME STAGE (MAPLIBRE v5 GLOBE + WORLD PORT PHOTOS)
                 ================================================================ */}
             <section
               data-testid="v6-hero-band"
               className="caelus-home-hero"
             >
-              {/* Fotoğraf yalnız başlık bandında; form ve soru kutusu fotoğrafın üstünde değil, düz zeminde */}
-              <div data-testid="home-hero-photo-header" className="caelus-home-photo-header">
-              {/* Clipped photographic background layer */}
+              {/* Global Globe & Multi-Port Hero (falls back to legacy Bosphorus header when ?flags=new_menu=0) */}
               <div
-                aria-hidden="true"
+                data-testid="home-hero-photo-header"
+                className="caelus-home-photo-header"
+                style={
+                  newMenuEnabled
+                    ? {
+                        minHeight: '300px',
+                        background: 'linear-gradient(180deg, #071729 0%, #040B14 100%)',
+                        borderBottom: '1px solid var(--caelus-border-subtle, #16304D)',
+                      }
+                    : undefined
+                }
+              >
+              {/* Clipped backdrop layer */}
+              <div
+                aria-hidden={newMenuEnabled ? undefined : true}
                 style={{
                   position: 'absolute',
                   inset: 0,
                   overflow: 'hidden',
-                  pointerEvents: 'none',
+                  pointerEvents: newMenuEnabled ? 'auto' : 'none',
                 }}
               >
-                {/* CAELUS'un kendi Boğaz çizimi: telifsiz, yavaş hareketli */}
-                <BosphorusLoop alt="" imgTestId="v6-hero-photo" />
+                {newMenuEnabled ? (
+                  <Suspense fallback={null}>
+                    <GlobalHeroGlobeLazy
+                      focusCoord={{ lon: focusedWorldPort.lon, lat: focusedWorldPort.lat }}
+                      routeLine={
+                        originPort && destinationPort
+                          ? { from: [originPort.lon, originPort.lat], to: [destinationPort.lon, destinationPort.lat] }
+                          : null
+                      }
+                    />
+                  </Suspense>
+                ) : (
+                  <BosphorusLoop alt="" imgTestId="v6-hero-photo" />
+                )}
                 <div
                   style={{
                     position: 'absolute',
                     inset: 0,
-                    background:
-                      'linear-gradient(90deg, rgba(5,10,18,0.72) 0%, rgba(5,10,18,0.35) 42%, rgba(5,10,18,0) 70%), linear-gradient(180deg, rgba(5,10,18,0) 55%, rgba(5,10,18,0.85) 100%)',
+                    pointerEvents: 'none',
+                    background: newMenuEnabled
+                      ? 'linear-gradient(90deg, rgba(4,11,20,0.92) 0%, rgba(7,23,41,0.72) 48%, rgba(4,11,20,0.28) 100%), linear-gradient(180deg, rgba(4,11,20,0.18) 0%, rgba(4,11,20,0.88) 100%)'
+                      : 'linear-gradient(90deg, rgba(5,10,18,0.72) 0%, rgba(5,10,18,0.35) 42%, rgba(5,10,18,0) 70%), linear-gradient(180deg, rgba(5,10,18,0) 55%, rgba(5,10,18,0.85) 100%)',
                   }}
                 />
               </div>
 
               {/* Hero Foreground Content */}
-              <div className="caelus-home-photo-foreground">
-                {/* Eyebrow + Guided Tour */}
-                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px' }}>
+              <div className="caelus-home-photo-foreground" style={{ position: 'relative', zIndex: 2, pointerEvents: 'none' }}>
+                <div
+                  className={newMenuEnabled ? 'caelus-glass-float' : undefined}
+                  style={
+                    newMenuEnabled
+                      ? {
+                          maxWidth: '760px',
+                          padding: '18px 20px',
+                          pointerEvents: 'auto',
+                          background: 'rgba(7, 23, 41, 0.86)',
+                          borderColor: 'rgba(196, 166, 111, 0.34)',
+                          color: '#F8FAFC',
+                        }
+                      : { pointerEvents: 'auto' }
+                  }
+                >
+                {/* Eyebrow */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px', marginBottom: '8px' }}>
                   <span
                     data-testid="deterministic-hero-badge"
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
-                      color: '#B4BCC6',
+                      color: newMenuEnabled ? '#F5E7C6' : '#B4BCC6',
                       fontSize: '12px',
-                      fontWeight: 600,
+                      fontWeight: 700,
                       letterSpacing: '0.12em',
                       textTransform: 'uppercase',
                     }}
                   >
-                    <span>{copy.heroEyebrow}</span>
+                    <span>{newMenuEnabled ? worldCopy.stageEyebrow : copy.heroEyebrow}</span>
                   </span>
                 </div>
 
-                {/* Display Heading & Operational Lead (Immediate Frame-0 Render — Zero Fade Lag) */}
-                <div style={{ maxWidth: '780px' }}>
+                {/* Display Heading & Operational Lead */}
+                <div style={{ maxWidth: '720px' }}>
                   <h1
                     style={{
                       fontFamily: 'var(--font-sans)',
-                      fontSize: 'clamp(28px, 3vw, 40px)',
+                      fontSize: 'clamp(24px, 2.8vw, 36px)',
                       fontWeight: 600,
-                      letterSpacing: '-0.025em',
+                      letterSpacing: '-0.02em',
                       color: '#FFFFFF',
-                      margin: '0 0 12px 0',
-                      lineHeight: 1.08,
+                      margin: '0 0 10px 0',
+                      lineHeight: 1.12,
                     }}
                   >
                     {t('app.heroTitle')}
                   </h1>
                   <p
                     style={{
-                      color: '#D8DDE4',
-                      fontSize: '15px',
-                      maxWidth: '680px',
+                      color: '#D6E1EE',
+                      fontSize: '14.5px',
+                      maxWidth: '640px',
                       margin: 0,
-                      lineHeight: 1.6,
+                      lineHeight: 1.55,
                     }}
                   >
                     {t('app.heroSubtitle')}
                   </p>
 
-                  {/* İkincil girişler başlığın altında, kutusuz bağlantı olarak: ana iş rota formu. */}
+                  {/* At most 3 glanceable real-count facts (zero fake numbers) */}
+                  {newMenuEnabled && (
+                    <div
+                      data-testid="hero-three-facts"
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        gap: '16px',
+                        marginTop: '14px',
+                        paddingTop: '12px',
+                        borderTop: '1px solid rgba(196, 166, 111, 0.24)',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+                        <span className="caelus-telemetry-num" style={{ fontSize: '16px', fontWeight: 700, color: '#2DD4BF' }}>
+                          {VERIFIED_MARITIME_PORTS.length}
+                        </span>
+                        <span style={{ fontSize: '12px', color: '#D6E1EE' }}>{worldCopy.factPortsLabel}</span>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+                        <span className="caelus-telemetry-num" style={{ fontSize: '16px', fontWeight: 700, color: '#F5E7C6' }}>
+                          {fleetCount}
+                        </span>
+                        <span style={{ fontSize: '12px', color: '#D6E1EE' }}>{worldCopy.factFleetLabel}</span>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'baseline', gap: '6px' }}>
+                        <span className="caelus-telemetry-num" style={{ fontSize: '16px', fontWeight: 700, color: '#2DD4BF' }}>
+                          {WORLD_PORT_GALLERY.length}
+                        </span>
+                        <span style={{ fontSize: '12px', color: '#D6E1EE' }}>{worldCopy.factWatchLabel}</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Secondary links below headline */}
                   <div className="caelus-home-secondary-links" data-testid="home-secondary-links">
                     {onStartGuidedDemo && (
                       <button
@@ -1022,9 +1110,112 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     </button>
                   </div>
                 </div>
+                </div>
+              </div>
+              </div>
 
-              </div>
-              </div>
+              {/* Multi-Continent Real World Port Photography Strip (Explicit Author & Licence Credits) */}
+              {newMenuEnabled && (
+                <div
+                  data-testid="global-world-ports-gallery"
+                  style={{
+                    background: 'var(--caelus-canvas, #040B14)',
+                    borderBottom: '1px solid var(--caelus-border-subtle, #16304D)',
+                    padding: '16px 28px',
+                  }}
+                >
+                  <div style={{ maxWidth: '1240px', margin: '0 auto', display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                    <div
+                      className="caelus-telemetry-num"
+                      style={{
+                        fontSize: '11.5px',
+                        fontWeight: 700,
+                        letterSpacing: '0.14em',
+                        textTransform: 'uppercase',
+                        color: 'var(--caelus-gold-text, #F5E7C6)',
+                      }}
+                    >
+                      {worldCopy.galleryHeading}
+                    </div>
+                    <div className="caelus-world-ports-grid">
+                      {WORLD_PORT_GALLERY.map((entry, idx) => {
+                        const isFocused = focusedWorldPort.unlocode === entry.unlocode;
+                        return (
+                          <button
+                            key={entry.unlocode}
+                            type="button"
+                            data-testid={`world-port-card-${entry.unlocode}`}
+                            aria-label={`${worldCopy.focusPortAriaPrefix}: ${entry.portName} (${entry.unlocode})`}
+                            onClick={() => {
+                              setFocusedWorldPort(entry);
+                              const matched = VERIFIED_MARITIME_PORTS.find((p) => p.unlocode === entry.unlocode);
+                              if (matched) {
+                                if (!originPort || originPort.unlocode === matched.unlocode) onSelectOrigin(matched);
+                                else onSelectDestination(matched);
+                              }
+                            }}
+                            style={{
+                              padding: 0,
+                              textAlign: 'left',
+                              cursor: 'pointer',
+                              background: 'var(--caelus-surface, #071729)',
+                              border: `1px solid ${isFocused ? 'var(--caelus-gold, #C4A66F)' : 'var(--caelus-border-subtle, #16304D)'}`,
+                              borderTop: `2px solid ${isFocused ? 'var(--caelus-gold, #C4A66F)' : 'var(--caelus-border-subtle, #16304D)'}`,
+                              display: 'flex',
+                              flexDirection: 'column',
+                              overflow: 'hidden',
+                              color: 'var(--caelus-ink-primary, #F8FAFC)',
+                            }}
+                          >
+                            <img
+                              src={entry.imageSrc}
+                              alt={`${entry.portName} (${entry.unlocode})`}
+                              data-testid={idx === 0 ? 'v6-hero-photo' : `world-port-img-${entry.unlocode}`}
+                              loading="eager"
+                              decoding="async"
+                              style={{
+                                width: '100%',
+                                height: '132px',
+                                objectFit: 'cover',
+                                display: 'block',
+                                flexShrink: 0,
+                              }}
+                            />
+                            <div style={{ padding: '10px 12px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' }}>
+                                <span style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--caelus-ink-primary)' }}>
+                                  {entry.portName}
+                                </span>
+                                <span
+                                  className="caelus-telemetry-num"
+                                  style={{
+                                    fontSize: '11px',
+                                    fontWeight: 700,
+                                    color: 'var(--caelus-gold-text, #F5E7C6)',
+                                    border: '1px solid var(--caelus-border-strong)',
+                                    padding: '1px 5px',
+                                  }}
+                                >
+                                  {entry.unlocode}
+                                </span>
+                              </div>
+                              <div style={{ fontSize: '12px', color: 'var(--caelus-ink-secondary)' }}>
+                                {entry.continent[locale] ?? entry.continent.en}
+                              </div>
+                              <div
+                                data-testid={`world-port-credit-${entry.unlocode}`}
+                                style={{ fontSize: '11px', color: 'var(--caelus-ink-muted)', marginTop: '2px' }}
+                              >
+                                {`${entry.author} · ${entry.license}`}
+                              </div>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <div data-testid="home-launcher-surface" className="caelus-home-launcher-surface">
               <div className="caelus-home-work-grid">

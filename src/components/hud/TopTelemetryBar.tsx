@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { sha256HexSync } from "../../core/provenance";
 import {
   Shield,
-  Terminal,
+  Search,
   EyeOff,
   Eye,
   Activity,
@@ -18,6 +18,7 @@ import {
   SlidersHorizontal,
   ChevronDown,
   ChevronUp,
+  Type,
 } from "lucide-react";
 import type { DaemonHealthContract, ProvenanceEnvelope } from "../../../contracts/neon_carbon_bridge";
 import { useI18n, type CaelusLocale } from "../../i18n";
@@ -27,6 +28,13 @@ import {
   type LightingThemePreference,
   type ResolvedLightingTheme,
 } from "../../theme/caelusPalette";
+import type { AccessibilityPrefs } from "../../theme/accessibilityPrefs";
+import {
+  MENU_COPY_BY_LOCALE,
+  type MenuPersonaId,
+} from "../../domain/navigation/menuModel";
+import type { CaelusFeatureFlagMap } from "../../domain/flags/featureFlags";
+import { ScreenExportMenu, type ScreenExportHandlers } from "../ui/ScreenExportMenu";
 import {
   getLatestVramTelemetry,
   subscribeVramTelemetry,
@@ -63,6 +71,13 @@ interface TopTelemetryBarProps {
   offlineMode?: boolean;
   breadcrumb?: BreadcrumbContext;
   visionCtx?: VisionModulesContextData;
+  newMenuEnabled?: boolean;
+  menuPersona?: MenuPersonaId;
+  onChangeMenuPersona?: (persona: MenuPersonaId) => void;
+  accessibilityPrefs?: AccessibilityPrefs;
+  onChangeAccessibilityPrefs?: (next: AccessibilityPrefs) => void;
+  featureFlags?: Partial<CaelusFeatureFlagMap>;
+  exportHandlers?: ScreenExportHandlers;
   onClickBrand?: () => void;
   onChangeThemeMode?: (mode: AppThemeMode) => void;
   onChangeLightingPref?: (pref: LightingThemePreference) => void;
@@ -90,39 +105,39 @@ const TOPBAR_V6_COPY: Record<
   }
 > = {
   tr: {
-    toolsLabel: "Araçlar",
-    toolsAria: "İkincil çalışma alanı araç çekmecesini aç veya kapat",
+    toolsLabel: "Ayarlar",
+    toolsAria: "Ayarlar, görünüm ve tanılama panelini aç veya kapat",
     workspaceGroup: "ÇALIŞMA ALANI",
-    viewGroup: "GÖRÜNÜM & DENETİM",
+    viewGroup: "AYARLAR › TANILAMA",
     daemonOnlineShort: "127.0.0.1:8787",
-    daemonOfflineShort: "Yerel Mod",
+    daemonOfflineShort: "Çevrimdışı",
     lightingAria: "Gündüz, alacakaranlık ve gece aydınlatma teması",
   },
   en: {
-    toolsLabel: "Tools",
-    toolsAria: "Toggle secondary workspace tools tray",
+    toolsLabel: "Settings",
+    toolsAria: "Toggle settings, appearance, and diagnostics panel",
     workspaceGroup: "WORKSPACE",
-    viewGroup: "VIEW & AUDIT",
+    viewGroup: "SETTINGS › DIAGNOSTICS",
     daemonOnlineShort: "127.0.0.1:8787",
-    daemonOfflineShort: "Local Mode",
+    daemonOfflineShort: "Offline",
     lightingAria: "Day, dusk, and night lighting theme",
   },
   el: {
-    toolsLabel: "Εργαλεία",
-    toolsAria: "Εναλλαγή δευτερεύοντος συρταριού εργαλείων",
+    toolsLabel: "Ρυθμίσεις",
+    toolsAria: "Άνοιγμα ή κλείσιμο ρυθμίσεων, εμφάνισης και διαγνωστικών",
     workspaceGroup: "ΧΩΡΟΣ ΕΡΓΑΣΙΑΣ",
-    viewGroup: "ΠΡΟΒΟΛΗ & ΕΛΕΓΧΟΣ",
+    viewGroup: "ΡΥΘΜΙΣΕΙΣ › ΔΙΑΓΝΩΣΤΙΚΑ",
     daemonOnlineShort: "127.0.0.1:8787",
-    daemonOfflineShort: "Τοπική Λειτουργία",
+    daemonOfflineShort: "Εκτός σύνδεσης",
     lightingAria: "Θέμα φωτισμού ημέρας, λυκόφωτος και νύχτας",
   },
   fr: {
-    toolsLabel: "Outils",
-    toolsAria: "Ouvrir ou fermer le tiroir d’outils secondaire",
+    toolsLabel: "Paramètres",
+    toolsAria: "Ouvrir ou fermer les paramètres, l’apparence et le diagnostic",
     workspaceGroup: "ESPACE DE TRAVAIL",
-    viewGroup: "AFFICHAGE & AUDIT",
+    viewGroup: "PARAMÈTRES › DIAGNOSTIC",
     daemonOnlineShort: "127.0.0.1:8787",
-    daemonOfflineShort: "Mode Local",
+    daemonOfflineShort: "Hors ligne",
     lightingAria: "Thème d’éclairage jour, crépuscule et nuit",
   },
 };
@@ -153,6 +168,13 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
   offlineMode = false,
   breadcrumb,
   visionCtx,
+  newMenuEnabled = true,
+  menuPersona = "fleet_manager",
+  onChangeMenuPersona,
+  accessibilityPrefs = { colorBlindSafe: false, largeText: false },
+  onChangeAccessibilityPrefs,
+  featureFlags,
+  exportHandlers,
   onClickBrand,
   onChangeThemeMode,
   onChangeLightingPref,
@@ -164,6 +186,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
 }) => {
   const { t, tf, locale, cycleLocale } = useI18n();
   const copy = TOPBAR_V6_COPY[locale] ?? TOPBAR_V6_COPY.en;
+  const menuCopy = MENU_COPY_BY_LOCALE[locale] ?? MENU_COPY_BY_LOCALE.en;
   const daemonStore = useCarbonDaemonStore();
   const [showProvenance, setShowProvenance] = useState(false);
   const [toolsOpen, setToolsOpen] = useState<boolean>(computeDefaultToolsOpen);
@@ -233,13 +256,21 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
     ? getModulesForSlot("global_chrome", visionCtx.activeRole, true)
     : [];
 
-  const crumbAuthority = breadcrumb?.portAuthority || tf("breadcrumb-unassigned-authority");
-  const crumbFacility = breadcrumb?.coastalFacility || tf("breadcrumb-unassigned-facility");
-  const crumbBerth = breadcrumb?.berth || tf("breadcrumb-unassigned-berth");
+  const hasSelectionContext = Boolean(corridorCode || vesselName || vesselImo || breadcrumb?.portAuthority);
+  const crumbAuthority = breadcrumb?.portAuthority || menuCopy.overviewBreadcrumb;
+  const crumbFacility = breadcrumb?.coastalFacility || "";
+  const crumbBerth = breadcrumb?.berth || "";
   const crumbVessel =
     breadcrumb?.vessel ||
     (vesselName && vesselImo ? `${vesselName} (${vesselImo})` : vesselImo) ||
-    tf("breadcrumb-unassigned-vessel");
+    "";
+
+  const activeFlagsSummary = featureFlags
+    ? Object.entries(featureFlags)
+        .filter(([, enabled]) => Boolean(enabled))
+        .map(([k]) => k)
+        .join(", ") || "default"
+    : "weather_selfhost, new_menu";
 
   return (
     <div
@@ -248,11 +279,11 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
         position: "relative",
         zIndex: 45,
         flexShrink: 0,
-        background: "#000000",
+        background: "var(--caelus-header-bg, #040B14)",
         width: "100%",
       }}
     >
-      {/* TIER 1: 64px Pure Black Palantir / SpaceX Primary Header — Zero Clipping at Any Viewport */}
+      {/* TIER 1: 64px Deep Sapphire Primary Header — Zero Clipping at Any Viewport */}
       <header
         className="caelus-command-header caelus-topbar"
         data-testid="neon-top-telemetry-bar"
@@ -267,12 +298,12 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
           alignItems: "center",
           justifyContent: "space-between",
           gap: "16px",
-          background: "#000000",
-          borderBottom: "1px solid #222222",
+          background: "var(--caelus-header-bg, #040B14)",
+          borderBottom: "1px solid var(--caelus-border-subtle, #16304D)",
           overflow: "hidden",
         }}
       >
-        {/* Left: Non-shrinking Corporate 3-Crescent Emblem + CAELUS + Optional Wide Context */}
+        {/* Left: Non-shrinking Corporate 3-Crescent Emblem + CAELUS + Clean Sans Context */}
         <div
           style={{
             display: "flex",
@@ -309,7 +340,6 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                 style={{
                   display: "block",
                   borderRadius: "0px",
-                  background: "#000000",
                   flexShrink: 0,
                 }}
               />
@@ -319,7 +349,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                   fontSize: "13.5px",
                   fontWeight: 700,
                   letterSpacing: "0.24em",
-                  color: "#FFFFFF",
+                  color: "var(--caelus-gold-text, #F5E7C6)",
                   whiteSpace: "nowrap",
                   flexShrink: 0,
                 }}
@@ -329,7 +359,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
             </span>
           </button>
 
-          {/* Corridor & Hierarchy Breadcrumb (Cleanly hidden below 1180px so CAELUS & right controls NEVER clip) */}
+          {/* Clean Sans Maritime Context (Zero developer "No port chosen yet > No vessel chosen" text) */}
           <nav
             aria-label={tf("breadcrumb-aria")}
             data-testid="header-hierarchy-breadcrumb"
@@ -338,70 +368,78 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
               flex: "1 1 auto",
               minWidth: 0,
               paddingLeft: "14px",
-              borderLeft: "1px solid #222222",
+              borderLeft: "1px solid var(--caelus-border-subtle, #16304D)",
               gap: "6px",
-              fontSize: "12px",
-              color: "#B4BCC6",
+              fontSize: "12.5px",
+              color: "var(--caelus-ink-secondary, #D6E1EE)",
             }}
           >
             {corridorCode ? (
               <span
-                className="caelus-telemetry-num"
                 data-testid="topbar-corridor-code"
                 title={corridorCode}
-                style={{ fontWeight: 700, color: "var(--caelus-ink-primary, #FFFFFF)", flexShrink: 0 }}
+                style={{ fontWeight: 600, color: "var(--caelus-ink-primary, #F8FAFC)", flexShrink: 0 }}
               >
                 {corridorCode}
               </span>
             ) : (
               <span
-                className="caelus-telemetry-num"
                 data-testid="topbar-corridor-code"
-                title={tf("status-unselected")}
-                style={{ fontWeight: 600, color: "var(--caelus-ink-muted, #9BA3B0)", flexShrink: 0 }}
+                style={{ fontWeight: 500, color: "var(--caelus-ink-muted, #9EB3CA)", flexShrink: 0 }}
               >
                 {crumbAuthority}
               </span>
             )}
             {distanceNm !== null && (
-              <span style={{ color: "var(--caelus-accent-cyan, #E5CE9F)", flexShrink: 0 }}>
+              <span className="caelus-telemetry-num" style={{ color: "var(--caelus-live-turquoise, #2DD4BF)", flexShrink: 0 }}>
                 <TelemetryNumber value={distanceNm} unit={tf("unit-nm")} decimals={1} />
               </span>
             )}
-            <ChevronRight size={11} className="caelus-breadcrumb-sep caelus-breadcrumb-optional" style={{ flexShrink: 0 }} />
-            <span
-              title={tf("breadcrumb-coastal-facility")}
-              className="caelus-breadcrumb-optional"
-              style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-            >
-              {crumbFacility}
-            </span>
-            <ChevronRight size={11} className="caelus-breadcrumb-sep caelus-breadcrumb-optional" style={{ flexShrink: 0 }} />
-            <span
-              title={tf("breadcrumb-berth")}
-              className="caelus-breadcrumb-optional"
-              style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
-            >
-              {crumbBerth}
-            </span>
-            <ChevronRight size={11} className="caelus-breadcrumb-sep" style={{ flexShrink: 0 }} />
-            <span
-              title={tf("breadcrumb-vessel")}
-              className="caelus-telemetry-num"
-              style={{
-                fontWeight: 600,
-                color: vesselImo ? "var(--caelus-ink-primary, #FFFFFF)" : "var(--caelus-ink-muted, #9BA3B0)",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-                whiteSpace: "nowrap",
-              }}
-            >
-              {crumbVessel}
-            </span>
+            {hasSelectionContext && crumbFacility && (
+              <>
+                <ChevronRight size={11} className="caelus-breadcrumb-sep caelus-breadcrumb-optional" style={{ flexShrink: 0 }} />
+                <span
+                  title={tf("breadcrumb-coastal-facility")}
+                  className="caelus-breadcrumb-optional"
+                  style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                >
+                  {crumbFacility}
+                </span>
+              </>
+            )}
+            {hasSelectionContext && crumbBerth && (
+              <>
+                <ChevronRight size={11} className="caelus-breadcrumb-sep caelus-breadcrumb-optional" style={{ flexShrink: 0 }} />
+                <span
+                  title={tf("breadcrumb-berth")}
+                  className="caelus-breadcrumb-optional"
+                  style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+                >
+                  {crumbBerth}
+                </span>
+              </>
+            )}
+            {crumbVessel && (
+              <>
+                <ChevronRight size={11} className="caelus-breadcrumb-sep" style={{ flexShrink: 0 }} />
+                <span
+                  title={tf("breadcrumb-vessel")}
+                  style={{
+                    fontWeight: 600,
+                    color: "var(--caelus-gold-text, #F5E7C6)",
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                    whiteSpace: "nowrap",
+                  }}
+                >
+                  {crumbVessel}
+                </span>
+              </>
+            )}
           </nav>
         </div>
 
-        {/* Right: Priority Single-Row Controls — Zero Truncation, Zero Horizontal Overlap */}
+        {/* Right: Priority Single-Row Controls — Zero Truncation, Zero Developer Words */}
         <div
           className="caelus-topbar-right-cluster"
           style={{
@@ -412,7 +450,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
             whiteSpace: "nowrap",
           }}
         >
-          {/* Daemon Status Button — Never truncated */}
+          {/* Connection Status Button — Shows live 127.0.0.1:8787 when online, clean Offline otherwise */}
           <button
             type="button"
             data-testid="topbar-daemon-status-btn"
@@ -434,7 +472,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
               height: "32px",
               padding: "0 10px",
               fontSize: "12px",
-              borderColor: daemonOnline ? "#10B981" : "#333842",
+              borderColor: daemonOnline ? "var(--caelus-status-cleared-fg)" : "var(--caelus-border-strong)",
               whiteSpace: "nowrap",
               flexShrink: 0,
             }}
@@ -445,6 +483,8 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
             </span>
           </button>
 
+          {/* Per-Screen Export ("Dışa aktar" / "Export") — Replaces legacy "Raporlar" menu group */}
+          {newMenuEnabled && <ScreenExportMenu handlers={exportHandlers} />}
 
           <button
             type="button"
@@ -472,7 +512,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
             data-testid="topbar-cmd-os-btn"
             onClick={onOpenCommandOS}
             aria-label={tf("header-cmd-title")}
-            className="caelus-btn-ghost caelus-telemetry-num"
+            className="caelus-btn-ghost"
             title={tf("header-cmd-title")}
             style={{
               display: "inline-flex",
@@ -484,11 +524,11 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
               flexShrink: 0,
             }}
           >
-            <Terminal size={12} />
-            <span>{tf("header-cmd-label")}</span>
+            <Search size={12} />
+            <span className="caelus-topbar-sm-hide">{tf("header-cmd-label")}</span>
           </button>
 
-          {/* Secondary Workspace Tools Tray Toggle (Zero Deleted Controls) */}
+          {/* Settings & Diagnostics Tray Toggle (Zero Deleted Controls) */}
           <button
             type="button"
             data-testid="topbar-tools-drawer-btn"
@@ -504,25 +544,25 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
               padding: "0 12px",
               fontSize: "12px",
               fontWeight: 700,
-              letterSpacing: "0.06em",
+              letterSpacing: "0.04em",
               flexShrink: 0,
             }}
           >
             <SlidersHorizontal size={12} />
-            <span>{copy.toolsLabel}</span>
+            <span className="caelus-topbar-xs-hide">{copy.toolsLabel}</span>
             {toolsOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
           </button>
         </div>
       </header>
 
-      {/* TIER 2: Expandable Secondary Workspace Tools Strip (All M41–M50 + Theme/ECDIS + Board + Forensic + Airgap) */}
+      {/* TIER 2: Settings, Appearance, Accessibility & Diagnostics Strip */}
       {toolsOpen && (
         <div
           data-testid="topbar-secondary-workspace-bar"
           style={{
-            background: "#06080C",
-            borderBottom: "1px solid #222222",
-            padding: "6px 18px",
+            background: "var(--caelus-surface, #071729)",
+            borderBottom: "1px solid var(--caelus-border-subtle, #16304D)",
+            padding: "8px 18px",
             display: "flex",
             flexWrap: "wrap",
             alignItems: "center",
@@ -531,21 +571,83 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
             width: "100%",
           }}
         >
-          {/* Left: Slot A Persistent Workspace Chrome (M41–M50: Scenario, Lock, Role Switcher, Share, Voice, Notes, 60s, Guide, Calm) */}
+          {/* Left: Workspace & Menu Role Persona + Slot A Modules */}
           <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px", minWidth: 0 }}>
             <span
               className="caelus-telemetry-num"
               style={{
-                fontSize: "12px",
+                fontSize: "11px",
                 fontWeight: 700,
-                letterSpacing: "0.14em",
-                color: "var(--caelus-ink-muted, #9BA3B0)",
+                letterSpacing: "0.12em",
+                color: "var(--caelus-gold-text, #F5E7C6)",
                 paddingRight: "6px",
-                borderRight: "1px solid var(--caelus-border-subtle, #222222)",
+                borderRight: "1px solid var(--caelus-border-subtle)",
               }}
             >
-              {copy.workspaceGroup}
+              {menuCopy.appearanceGroup}
             </span>
+
+            {onChangeMenuPersona && (
+              <div
+                role="group"
+                aria-label={menuCopy.roleOrderLabel}
+                data-testid="settings-persona-selector"
+                className="caelus-theme-segmented"
+                style={{ height: "26px" }}
+              >
+                {(["fleet_manager", "captain", "finance", "agent"] as const).map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    data-testid={`settings-persona-${p}`}
+                    aria-pressed={menuPersona === p}
+                    onClick={() => onChangeMenuPersona(p)}
+                    className="caelus-theme-seg-btn"
+                    style={{ padding: "0 7px", height: "20px", fontSize: "11px" }}
+                  >
+                    <span>{menuCopy.personaLabels[p]}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {onChangeAccessibilityPrefs && (
+              <>
+                <button
+                  type="button"
+                  data-testid="settings-colorblind-toggle"
+                  aria-pressed={accessibilityPrefs.colorBlindSafe}
+                  onClick={() =>
+                    onChangeAccessibilityPrefs({
+                      ...accessibilityPrefs,
+                      colorBlindSafe: !accessibilityPrefs.colorBlindSafe,
+                    })
+                  }
+                  className={accessibilityPrefs.colorBlindSafe ? "caelus-btn-primary" : "caelus-btn-ghost"}
+                  style={{ height: "26px", padding: "0 8px", fontSize: "11px", display: "inline-flex", alignItems: "center", gap: "4px" }}
+                >
+                  <Contrast size={11} />
+                  <span>{menuCopy.colorBlindLabel}</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="settings-large-text-toggle"
+                  aria-pressed={accessibilityPrefs.largeText}
+                  onClick={() =>
+                    onChangeAccessibilityPrefs({
+                      ...accessibilityPrefs,
+                      largeText: !accessibilityPrefs.largeText,
+                    })
+                  }
+                  className={accessibilityPrefs.largeText ? "caelus-btn-primary" : "caelus-btn-ghost"}
+                  style={{ height: "26px", padding: "0 8px", fontSize: "11px", display: "inline-flex", alignItems: "center", gap: "4px" }}
+                >
+                  <Type size={11} />
+                  <span>{menuCopy.largeTextLabel}</span>
+                </button>
+              </>
+            )}
+
             {visionCtx && !boardMode && (
               <div
                 data-testid="module-slot-global_chrome"
@@ -560,20 +662,38 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
             )}
           </div>
 
-          {/* Right: Theme/ECDIS Selector, Airgap Seal, Board Mode, Forensic Audit HUD */}
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px" }}>
+          {/* Right: Settings › Diagnostics (Z3, Telemetry, VRAM/FPS, Airgap, Forensic HUD, Flags) + Themes */}
+          <div
+            data-testid="settings-diagnostics-section"
+            style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: "8px" }}
+          >
             <span
               className="caelus-telemetry-num"
               style={{
-                fontSize: "12px",
+                fontSize: "11px",
                 fontWeight: 700,
-                letterSpacing: "0.14em",
-                color: "var(--caelus-ink-muted, #9BA3B0)",
+                letterSpacing: "0.12em",
+                color: "var(--caelus-gold-text, #F5E7C6)",
                 paddingRight: "6px",
-                borderRight: "1px solid var(--caelus-border-subtle, #222222)",
+                borderRight: "1px solid var(--caelus-border-subtle)",
               }}
             >
-              {copy.viewGroup}
+              {menuCopy.diagnosticsGroup}
+            </span>
+            <span
+              data-testid="diagnostics-z3-status"
+              className="caelus-freshness-pill"
+              style={{ height: "26px", padding: "0 8px", fontSize: "11px" }}
+            >
+              {menuCopy.diagnosticsZ3Label}
+            </span>
+            <span
+              data-testid="diagnostics-flags-summary"
+              className="caelus-freshness-pill"
+              title={activeFlagsSummary}
+              style={{ height: "26px", padding: "0 8px", fontSize: "11px" }}
+            >
+              {`${menuCopy.diagnosticsFlagsLabel}: ${activeFlagsSummary}`}
             </span>
             {/* Uçak modu ve gizleme perdesi Araçlar tepsisine taşındı (silme yok). */}
             {onToggleOfflineMode && (

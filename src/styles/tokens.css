@@ -38,39 +38,45 @@
      Palantir x Anduril x SpaceX x NATO DIANA Discipline
      ========================================================================== */
 
-  /* Base Pure Black Canvas & Unified Chrome Surfaces */
-  --caelus-canvas: #000000;
-  --caelus-canvas-oklch: oklch(0 0 0);
-  --caelus-canvas-gradient: none;
-  --caelus-rail-bg: #050505;
-  --caelus-header-bg: #000000;
+  /* Base Deep Ocean Sapphire Ground (#071729 -> #040B14) & Sacred Logo Gold (#C4A66F / #F5E7C6) */
+  --caelus-canvas: #040B14;
+  --caelus-canvas-oklch: oklch(0.13 0.025 250);
+  --caelus-canvas-gradient: linear-gradient(180deg, #071729 0%, #040B14 100%);
+  --caelus-rail-bg: #05101E;
+  --caelus-header-bg: #040B14;
 
-  /* Crisp Sharp 0px Surfaces (Zero Neon Glow / Zero Pill Blur) */
-  --caelus-surface: #0A0D12;
-  --caelus-surface-solid: #0A0D12;
-  --caelus-surface-muted: #11161F;
-  --caelus-surface-hover: #1A2230;
+  /* Crisp Sharp 0px Surfaces + Frosted Sapphire Glass */
+  --caelus-surface: #071729;
+  --caelus-surface-solid: #071729;
+  --caelus-surface-muted: #0B2038;
+  --caelus-surface-hover: #102A47;
+  --caelus-surface-glass: rgba(7, 23, 41, 0.86);
 
   /* 1px Hairline Borders */
-  --caelus-border-subtle: #222222;
-  --caelus-border-strong: #3E4656;
+  --caelus-border-subtle: #16304D;
+  --caelus-border-strong: #4E6E91;
 
-  /* NATO Maritime Navy (#00205B) & High-Contrast Monochrome Accents */
-  --caelus-nato-navy: #00205B;
-  --caelus-indigo-950: #000000;
-  --caelus-indigo-900: #00205B;
-  --caelus-indigo-800: #0C357A;
-  --caelus-indigo-tint: rgba(0, 32, 91, 0.36);
-  --caelus-indigo-border: #3B82F6;
+  /* Sacred Logo Gold (#C4A66F / #F5E7C6) & Live-Data Turquoise (#2DD4BF) */
+  --caelus-gold: #C4A66F;
+  --caelus-gold-light: #F5E7C6;
+  --caelus-gold-text: #F5E7C6;
+  --caelus-gold-day: #7C5B1E;
+  --caelus-live-turquoise: #2DD4BF;
+  --caelus-nato-navy: #071729;
+  --caelus-indigo-950: #040B14;
+  --caelus-indigo-900: #071729;
+  --caelus-indigo-800: #0D2B4C;
+  --caelus-indigo-tint: rgba(196, 166, 111, 0.14);
+  --caelus-indigo-border: #C4A66F;
 
-  --caelus-ink-primary: #FFFFFF;
-  --caelus-ink-secondary: #D4D8DF;
-  --caelus-ink-muted: #9BA3B0;
-  --caelus-accent-cyan: #60A5FA;
-  --caelus-accent-indigo: #00205B;
-  --caelus-accent-navy: #60A5FA;
-  --caelus-accent-gradient: linear-gradient(90deg, #00205B 0%, #1D4ED8 100%);
-  --caelus-accent-btn-gradient: #00205B;
+  --caelus-ink-primary: #F8FAFC;
+  --caelus-ink-secondary: #D6E1EE;
+  --caelus-ink-muted: #9EB3CA;
+  --caelus-accent-cyan: #2DD4BF;
+  --caelus-accent-indigo: #071729;
+  --caelus-accent-navy: #C4A66F;
+  --caelus-accent-gradient: linear-gradient(90deg, #071729 0%, #102F52 100%);
+  --caelus-accent-btn-gradient: #C4A66F;
 
   /* Subtle Architectural Emblem Watermark Tokens */
   --caelus-holo-c1: #FFFFFF;
@@ -90,7 +96,7 @@
   /* Layout Geometry (CLS = 0, Strict 0px Corner Discipline, 64px Pure Black Top Bar) */
   --caelus-header-h: 64px;
   --caelus-rail-w-collapsed: 56px;
-  --caelus-rail-w-expanded: 220px;
+  --caelus-rail-w-expanded: 256px;
   --caelus-inspector-w: 380px;
   --caelus-radius-sm: 0px;
   --caelus-radius-md: 0px;
@@ -272,9 +278,9 @@ input[type="number"],
 }
 
 .caelus-btn-primary {
-  background: #FFFFFF;
-  color: #000000;
-  border: 1px solid #FFFFFF;
+  background: var(--caelus-gold, #C4A66F);
+  color: #040B14;
+  border: 1px solid var(--caelus-gold-light, #F5E7C6);
   border-radius: 0px;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -283,9 +289,72 @@ input[type="number"],
 }
 
 .caelus-btn-primary:hover:not(:disabled) {
-  background: #00205B;
-  color: #FFFFFF;
+  background: var(--caelus-gold-light, #F5E7C6);
+  color: #040B14;
   border-color: #FFFFFF;
+}
+
+.caelus-glass-float {
+  background: var(--caelus-surface-glass, rgba(7, 23, 41, 0.86));
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(196, 166, 111, 0.28);
+  border-radius: 0px;
+  color: var(--caelus-ink-primary);
+}
+
+html[data-lighting="day"] .caelus-glass-float {
+  background: rgba(255, 255, 255, 0.94);
+  border-color: #CBD5E1;
+  color: #071729;
+}
+
+html[data-lighting="day"] .caelus-btn-primary {
+  background: #071729;
+  color: #F5E7C6;
+  border-color: #071729;
+}
+
+html[data-lighting="day"] .caelus-btn-primary:hover:not(:disabled) {
+  background: #0E2B4B;
+  color: #FFFFFF;
+  border-color: #071729;
+}
+
+/* Task 11 PR 1 Accessibility: Colour-blind-safe Okabe-Ito Palette (WCAG AA >= 4.5:1) */
+html[data-colorblind="true"] {
+  --caelus-status-cleared-fg: #38BDF8;
+  --caelus-status-cleared-bg: rgba(56, 189, 248, 0.14);
+  --caelus-status-advisory-fg: #FBBF24;
+  --caelus-status-advisory-bg: rgba(251, 191, 36, 0.16);
+  --caelus-status-halt-fg: #FB923C;
+  --caelus-status-halt-bg: rgba(251, 146, 60, 0.18);
+  --caelus-risk-normal: #38BDF8;
+  --caelus-risk-elevated: #FBBF24;
+  --caelus-risk-high: #FB923C;
+  --status-safe: #38BDF8;
+  --status-warning: #FBBF24;
+  --status-critical: #FB923C;
+  --status-fresh: #38BDF8;
+}
+
+html[data-colorblind="true"][data-lighting="day"] {
+  --caelus-status-cleared-fg: #0369A1;
+  --caelus-status-advisory-fg: #92400E;
+  --caelus-status-halt-fg: #C2410C;
+  --caelus-risk-normal: #0369A1;
+  --caelus-risk-elevated: #92400E;
+  --caelus-risk-high: #C2410C;
+}
+
+/* Task 11 PR 1 Accessibility: Large-text scale (zero horizontal overflow) */
+html[data-large-text="true"] {
+  font-size: 112.5%;
+}
+
+html[data-large-text="true"] body {
+  font-size: 1.06rem;
+  line-height: 1.55;
 }
 
 .caelus-btn-primary:disabled {
@@ -347,8 +416,8 @@ input[type="number"],
 .caelus-topbar {
   height: var(--topbar-height);
   min-height: var(--topbar-height);
-  background: #000000;
-  border-bottom: 1px solid #222222;
+  background: var(--caelus-header-bg, #040B14);
+  border-bottom: 1px solid var(--caelus-border-subtle, #16304D);
   display: flex;
   align-items: center;
   justify-content: space-between;

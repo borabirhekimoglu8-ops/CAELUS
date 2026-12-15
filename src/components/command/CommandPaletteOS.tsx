@@ -31,6 +31,7 @@ interface CommandPaletteOSProps {
   onTriggerAction?: (actionId: CommandQuickActionId) => void;
   vessels?: readonly VerifiedImoVessel[];
   externalOpenTrigger?: number;
+  initialQuery?: string;
 }
 
 export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
@@ -44,18 +45,20 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
   onTriggerAction,
   vessels = [],
   externalOpenTrigger = 0,
+  initialQuery = "",
 }) => {
   const { locale, t, tf } = useI18n();
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [vaultHits, setVaultHits] = useState<HybridSearchHit[]>([]);
   const [daemonWarning, setDaemonWarning] = useState<string | null>(null);
 
   useEffect(() => {
     if (externalOpenTrigger > 0) {
+      if (initialQuery) setQuery(initialQuery);
       setOpen(true);
     }
-  }, [externalOpenTrigger]);
+  }, [externalOpenTrigger, initialQuery]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

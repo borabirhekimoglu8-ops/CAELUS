@@ -38,20 +38,22 @@
 
 .caelus-home-photo-header {
   position: relative;
-  height: 340px;
+  min-height: 320px;
+  height: auto;
   overflow: hidden;
 }
 
 .caelus-home-photo-foreground {
   position: relative;
   z-index: 2;
-  height: 100%;
+  min-height: 320px;
+  height: auto;
   max-width: 1240px;
   margin: 0 auto;
-  padding: 0 28px var(--cx-space-3);
+  padding: 20px 28px;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  justify-content: center;
   gap: var(--cx-space-2);
 }
 
@@ -86,7 +88,13 @@
 
 @media (max-width: 720px) {
   .caelus-home-photo-header {
-    height: 260px;
+    min-height: 260px;
+    height: auto;
+  }
+  .caelus-home-photo-foreground {
+    min-height: 260px;
+    padding-top: 16px;
+    padding-bottom: 16px;
   }
   .caelus-home-photo-foreground,
   .caelus-home-launcher-surface {
@@ -448,7 +456,12 @@
 /* Telefon (390px civarı): hero kısalır, kenar boşlukları daralır, sabah özeti tam genişlik */
 @media (max-width: 480px) {
   .caelus-home-photo-header {
-    height: 220px;
+    min-height: 220px;
+    height: auto;
+  }
+  .caelus-home-photo-foreground {
+    min-height: 220px;
+    padding: 14px 12px;
   }
   .caelus-home-brief-inner {
     padding: 16px 12px !important;
