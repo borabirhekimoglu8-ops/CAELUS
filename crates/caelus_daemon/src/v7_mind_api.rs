@@ -29,9 +29,9 @@ use caelus_assistant::v7_autonomous_mind::{
     evaluate_counterfactual_fleet_cascade, issue_certified_plan_envelope,
     load_verified_sources_catalog, simulate_and_verify_adversarial_encounter,
     verify_and_authorize_certified_plan_envelope, AdversarialEncounterRequest,
-    CandidateStrategyProposal, CertifiedAutonomousPlanEnvelope, CompoundFleetDisruptionInput,
-    ContinualObservationInput, IssueCertifiedPlanRequest, WorldPerceptionFrame,
-    PLAN_CERTIFICATION_FAILED_CODE,
+    AutonomousCognitiveEpisode, CaelusAutonomousBrainV7, CandidateStrategyProposal,
+    CertifiedAutonomousPlanEnvelope, CompoundFleetDisruptionInput, ContinualObservationInput,
+    IssueCertifiedPlanRequest, WorldPerceptionFrame, PLAN_CERTIFICATION_FAILED_CODE,
 };
 use chrono::Utc;
 use futures_util::stream;
@@ -41,9 +41,11 @@ use std::convert::Infallible;
 use std::fs;
 use std::io::{BufRead, BufReader};
 use std::path::Path;
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, TryLockError};
+use std::time::{Duration, Instant};
 use tokio::sync::broadcast;
+use tokio::time::MissedTickBehavior;
 
 fn v7_err(status: StatusCode, code: &str, detail: impl Into<String>) -> Response {
     (
@@ -60,14 +62,7 @@ fn v7_err(status: StatusCode, code: &str, detail: impl Into<String>) -> Response
 
 // ─────────────── 1. Status, Global Workspace, SSE Stream & Sources Catalog ───────────────
 
-pub(crate) async fn v7_mind_status_handler(State(state): State<Arc<AppState>>) -> Response {
-    let Ok(guard) = state.v7_mind.lock() else {
-        return v7_err(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "V7_MIND_MUTEX_POISONED",
-            "v7 mind lock failed",
-        );
-    };
+fn build_v7_status_body(guard: &CaelusAutonomousBrainV7) -> Value {
     let status = guard.status_report();
     let learned: Vec<Value> = guard
         .continual_learner
@@ -86,70 +81,138 @@ pub(crate) async fn v7_mind_status_handler(State(state): State<Arc<AppState>>) -
             })
         })
         .collect();
-    drop(guard);
+    json!({
+        "ok": status.ok,
+        "status": status,
+        "continual_learning_vessels": learned,
+    })
+}
 
-    (
-        StatusCode::OK,
-        Json(json!({
-            "ok": status.ok,
-            "status": status,
-            "continual_learning_vessels": learned,
-        })),
-    )
-        .into_response()
+fn build_v7_workspace_body(guard: &CaelusAutonomousBrainV7) -> Value {
+    let episodes = guard.recent_episodes().to_vec();
+    json!({
+        "ok": true,
+        "salience_baseline": guard.perception.salience_baseline(),
+        "total_frames_perceived": guard.perception.total_frames_perceived(),
+        "total_workspace_ignitions": guard.perception.total_workspace_ignitions(),
+        "episode_count": episodes.len(),
+        "episodes": episodes,
+        "timestamp_utc": Utc::now().to_rfc3339(),
+    })
+}
+
+/// Recomputes both read-only views and publishes them lock-free over `tokio::sync::watch` so HTTP
+/// readers (`/api/v1/core/v7/status`, `/api/v1/core/v7/workspace`, `/api/v1/core/v7/stream`) never
+/// wait on `v7_mind` or `core_orchestrator` mutexes.
+pub(crate) fn refresh_v7_read_cache(state: &AppState, guard: &CaelusAutonomousBrainV7) {
+    let status = build_v7_status_body(guard);
+    let workspace = build_v7_workspace_body(guard);
+    let now = Instant::now();
+    let _ = state
+        .v7_status_watch_tx
+        .send_replace((Arc::new(status), now));
+    let _ = state
+        .v7_workspace_watch_tx
+        .send_replace((Arc::new(workspace), now));
+}
+
+/// Primes both lock-free `watch` snapshots before the heartbeat starts (called at boot).
+pub(crate) fn prime_v7_read_cache(state: &AppState) {
+    if let Ok(guard) = state.v7_mind.lock() {
+        refresh_v7_read_cache(state, &guard);
+    }
+}
+
+/// Runs one autonomous perception episode using strict Snapshot -> Compute -> Commit locking:
+/// 1. Brief `v7_mind` lock (`< 1 ms`) for `begin_perception`, then unlock.
+/// 2. If specialist agents are selected: brief `core_orchestrator` lock (`< 1 ms`) for
+///    `prepare_dispatch`, unlock, run all slow SLM / SPARK / Lean4 / research work **lock-free**
+///    (`execute_unlocked`), then brief `core_orchestrator` lock for `commit_dispatch`.
+/// 3. Brief `v7_mind` lock (`< 1 ms`) for `complete_perception` + `watch` snapshot publication.
+///
+/// Neither `v7_mind` nor `core_orchestrator` is ever held across SLM inference, and the two locks
+/// are never held simultaneously.
+fn perceive_episode_with_short_mind_lock(
+    state: &AppState,
+    frame: &WorldPerceptionFrame,
+    airgap: bool,
+    ks: &caelus_vault::device_keystore::DeviceKeystoreMaterial,
+) -> Result<AutonomousCognitiveEpisode, String> {
+    let pending = state
+        .v7_mind
+        .lock()
+        .map_err(|_| "V7_MIND_MUTEX_POISONED".to_string())?
+        .begin_perception(frame);
+    let orchestrator_run = match pending.dispatch_request() {
+        Some(req) => {
+            let prepared = state
+                .core_orchestrator
+                .lock()
+                .map_err(|_| "CORE_ORCHESTRATOR_MUTEX_POISONED".to_string())?
+                .prepare_dispatch(req, airgap);
+            let computed = prepared.execute_unlocked(Some(ks));
+            let report = state
+                .core_orchestrator
+                .lock()
+                .map_err(|_| "CORE_ORCHESTRATOR_MUTEX_POISONED".to_string())?
+                .commit_dispatch(computed);
+            Some(report)
+        }
+        None => None,
+    };
+    let mut mind_guard = state
+        .v7_mind
+        .lock()
+        .map_err(|_| "V7_MIND_MUTEX_POISONED".to_string())?;
+    let episode = mind_guard.complete_perception(pending, orchestrator_run, Some(ks));
+    refresh_v7_read_cache(state, &mind_guard);
+    Ok(episode)
+}
+
+fn serve_watch_snapshot(
+    state: &AppState,
+    watch_rx: &tokio::sync::watch::Receiver<(Arc<Value>, Instant)>,
+) -> Response {
+    let (body_arc, taken_at) = watch_rx.borrow().clone();
+    let lock_busy = matches!(state.v7_mind.try_lock(), Err(TryLockError::WouldBlock));
+    let mut body = (*body_arc).clone();
+    if let Some(obj) = body.as_object_mut() {
+        obj.insert("snapshot".to_string(), Value::Bool(lock_busy));
+        if lock_busy {
+            obj.insert(
+                "snapshot_age_ms".to_string(),
+                json!(taken_at.elapsed().as_millis() as u64),
+            );
+        }
+    }
+    (StatusCode::OK, Json(body)).into_response()
+}
+
+pub(crate) async fn v7_mind_status_handler(State(state): State<Arc<AppState>>) -> Response {
+    serve_watch_snapshot(&state, &state.v7_status_watch_rx)
 }
 
 pub(crate) async fn v7_mind_workspace_handler(State(state): State<Arc<AppState>>) -> Response {
-    let Ok(guard) = state.v7_mind.lock() else {
-        return v7_err(
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "V7_MIND_MUTEX_POISONED",
-            "v7 mind lock failed",
-        );
-    };
-    let episodes = guard.recent_episodes().to_vec();
-    let baseline = guard.perception.salience_baseline();
-    let ignitions = guard.perception.total_workspace_ignitions();
-    let frames = guard.perception.total_frames_perceived();
-    drop(guard);
-
-    (
-        StatusCode::OK,
-        Json(json!({
-            "ok": true,
-            "salience_baseline": baseline,
-            "total_frames_perceived": frames,
-            "total_workspace_ignitions": ignitions,
-            "episode_count": episodes.len(),
-            "episodes": episodes,
-            "timestamp_utc": Utc::now().to_rfc3339(),
-        })),
-    )
-        .into_response()
+    serve_watch_snapshot(&state, &state.v7_workspace_watch_rx)
 }
 
 pub(crate) async fn v7_mind_stream_sse_handler(
     State(state): State<Arc<AppState>>,
 ) -> Sse<impl futures_util::Stream<Item = Result<SseEvent, Infallible>>> {
-    let initial_snapshot = state
-        .v7_mind
-        .lock()
-        .ok()
-        .map(|g| {
-            json!({
-                "type": "V7_MIND_STREAM_CONNECTED",
-                "status": g.status_report(),
-                "latest_episode": g.recent_episodes().last(),
-            })
-            .to_string()
-        })
-        .unwrap_or_else(|| {
-            json!({
-                "type": "V7_MIND_STREAM_CONNECTED",
-                "timestamp_utc": Utc::now().to_rfc3339(),
-            })
-            .to_string()
-        });
+    let status_body = state.v7_status_watch_rx.borrow().0.clone();
+    let workspace_body = state.v7_workspace_watch_rx.borrow().0.clone();
+    let latest_episode = workspace_body
+        .get("episodes")
+        .and_then(Value::as_array)
+        .and_then(|arr| arr.last())
+        .cloned();
+    let initial_snapshot = json!({
+        "type": "V7_MIND_STREAM_CONNECTED",
+        "status": status_body.get("status").cloned().unwrap_or(Value::Null),
+        "latest_episode": latest_episode,
+        "timestamp_utc": Utc::now().to_rfc3339(),
+    })
+    .to_string();
 
     let rx = state.v7_mind_tx.subscribe();
     let event_stream = stream::unfold(
@@ -226,15 +289,7 @@ pub(crate) async fn v7_mind_perceive_handler(
         let mut ignited_count = 0usize;
 
         for frame in &frames {
-            let ep = {
-                let Ok(mut mind_guard) = state_run.v7_mind.lock() else {
-                    return Err("V7_MIND_MUTEX_POISONED".to_string());
-                };
-                let Ok(mut orch_guard) = state_run.core_orchestrator.lock() else {
-                    return Err("CORE_ORCHESTRATOR_MUTEX_POISONED".to_string());
-                };
-                mind_guard.perceive_unprompted(frame, &mut orch_guard, airgap, Some(&ks))
-            };
+            let ep = perceive_episode_with_short_mind_lock(&state_run, frame, airgap, &ks)?;
 
             if ep.residuals.workspace_ignited {
                 ignited_count = ignited_count.saturating_add(1);
@@ -266,7 +321,7 @@ pub(crate) async fn v7_mind_perceive_handler(
             episodes.push(ep);
         }
 
-        Ok((episodes, ignited_count))
+        Ok::<_, String>((episodes, ignited_count))
     })
     .await;
 
@@ -350,6 +405,7 @@ pub(crate) async fn v7_mind_learn_post_handler(
             updated_by_vessel.insert(rec.vessel_id.clone(), rec);
             step_reports.push(rep);
         }
+        refresh_v7_read_cache(&state, &mind_guard);
     }
 
     for rec in updated_by_vessel.values() {
@@ -661,6 +717,7 @@ pub(crate) async fn v7_mind_evolve_handler(
             .lock()
             .ok()
             .and_then(|g| {
+                refresh_v7_read_cache(&state_run, &g);
                 g.kernel_lock
                     .verify_unmodified(&state_run.workspace_root)
                     .ok()
@@ -923,17 +980,35 @@ fn sample_background_world_frames(
     frames
 }
 
+struct HeartbeatInflightGuard<'a>(&'a AtomicBool);
+
+impl Drop for HeartbeatInflightGuard<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
+
 /// Spawns the unprompted background cognitive perception loop inside `caelus_daemon` so
 /// `CAELUS Çekirdek v7` continuously perceives live/cached AIS, metocean, and sanctions streams
 /// even when zero user commands are issued.
+/// Uses `MissedTickBehavior::Skip` and an atomic single-flight guard so slow SLM turns never
+/// pile up overlapping heartbeat runs or starve HTTP endpoints.
 pub(crate) fn spawn_v7_autonomous_mind_heartbeat(state: &Arc<AppState>) {
     let state_bg = Arc::clone(state);
     tokio::spawn(async move {
         let mut cursor = 0usize;
         let frames_pool = sample_background_world_frames(&state_bg.workspace_root, 12);
         let mut interval = tokio::time::interval(Duration::from_secs(20));
+        interval.set_missed_tick_behavior(MissedTickBehavior::Skip);
         loop {
             interval.tick().await;
+            if state_bg
+                .v7_heartbeat_inflight
+                .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+                .is_err()
+            {
+                continue;
+            }
             let state_tick = Arc::clone(&state_bg);
             let frame_opt = if frames_pool.is_empty() {
                 None
@@ -944,17 +1019,22 @@ pub(crate) fn spawn_v7_autonomous_mind_heartbeat(state: &Arc<AppState>) {
             };
 
             let _ = tokio::task::spawn_blocking(move || {
+                let _inflight_guard = HeartbeatInflightGuard(&state_tick.v7_heartbeat_inflight);
                 let ks = state_tick.clone_keystore_material();
                 let airgap = state_tick.wasm.is_airgap_strict();
-                let Ok(mut mind_guard) = state_tick.v7_mind.lock() else {
-                    return;
+                let tick_no = {
+                    let Ok(mut mind_guard) = state_tick.v7_mind.lock() else {
+                        return;
+                    };
+                    let tick_no = mind_guard.increment_heartbeat_tick();
+                    refresh_v7_read_cache(&state_tick, &mind_guard);
+                    tick_no
                 };
-                let tick_no = mind_guard.increment_heartbeat_tick();
                 if let Some(mut f) = frame_opt {
                     f.observed_at_ms = Utc::now().timestamp_millis();
-                    if let Ok(mut orch_guard) = state_tick.core_orchestrator.lock() {
-                        let ep =
-                            mind_guard.perceive_unprompted(&f, &mut orch_guard, airgap, Some(&ks));
+                    if let Ok(ep) =
+                        perceive_episode_with_short_mind_lock(&state_tick, &f, airgap, &ks)
+                    {
                         let evt = json!({
                             "type": "V7_AUTONOMOUS_HEARTBEAT",
                             "tick": tick_no,

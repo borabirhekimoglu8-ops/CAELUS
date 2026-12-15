@@ -24,9 +24,15 @@ use secrecy::{ExposeSecret, SecretBox};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
-use tokio::sync::broadcast;
+use std::sync::atomic::AtomicBool;
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+use tokio::sync::{broadcast, watch};
 
+/// Lock-free published snapshot of a read-only v7 mind endpoint (`/api/v1/core/v7/status` or
+/// `/api/v1/core/v7/workspace`). Published via `tokio::sync::watch` so HTTP status/workspace readers
+/// never block on `v7_mind` or `core_orchestrator` mutexes even while local SLM inference runs.
+pub(crate) type V7WatchSnapshot = (Arc<serde_json::Value>, Instant);
 pub(crate) struct AppState {
     pub(crate) db: WorldDb,
     pub(crate) hybrid: Mutex<HybridMaritimeKernel>,
@@ -38,6 +44,11 @@ pub(crate) struct AppState {
     pub(crate) core_engines: Mutex<CoreEnginesService>,
     pub(crate) core_orchestrator: Mutex<CaelusCoreOrchestrator>,
     pub(crate) v7_mind: Mutex<CaelusAutonomousBrainV7>,
+    pub(crate) v7_status_watch_tx: watch::Sender<V7WatchSnapshot>,
+    pub(crate) v7_status_watch_rx: watch::Receiver<V7WatchSnapshot>,
+    pub(crate) v7_workspace_watch_tx: watch::Sender<V7WatchSnapshot>,
+    pub(crate) v7_workspace_watch_rx: watch::Receiver<V7WatchSnapshot>,
+    pub(crate) v7_heartbeat_inflight: AtomicBool,
     pub(crate) wasm: WasmCollectorRuntime,
     pub(crate) events_tx: broadcast::Sender<String>,
     pub(crate) imo_progress_tx: broadcast::Sender<String>,

@@ -50,7 +50,7 @@ export interface RouteSafetyZ3Proof {
 }
 
 export const ROUTE_Z3_DEFAULT_TIMEOUT_MS = 4500;
-const Z3_INTERNAL_TIMEOUT_MS = 2500;
+const Z3_INTERNAL_RLIMIT = 10_000_000;
 
 interface Z3LowLevelHandle {
   Z3: {
@@ -62,6 +62,11 @@ interface Z3LowLevelHandle {
     eval_smtlib2_string: (ctx: unknown, smt2: string) => Promise<string>;
   };
   em?: {
+    _malloc?: (bytes: number) => number;
+    _free?: (ptr: number) => void;
+    _async_Z3_eval_smtlib2_string?: (ctx: unknown, strPtr: number) => void;
+    async_call?: <T>(fn: () => void) => Promise<T>;
+    HEAPU8?: Uint8Array;
     PThread?: {
       unusedWorkers?: Array<{ unref?: () => void }>;
       runningWorkers?: Array<{ unref?: () => void }>;
@@ -76,10 +81,32 @@ type Z3TestOverrideFn = (
   smt2Script: string
 ) => Promise<RouteSafetyZ3Proof>;
 
+interface Z3RuntimeSingletonState {
+  runtimePromise: Promise<Z3LowLevelHandle> | null;
+  solveQueue: Promise<unknown>;
+}
+
+const Z3_NODE_SINGLETON_SYM = Symbol.for('caelus.z3.nodeSingleton.v1');
+const moduleRuntimeState: Z3RuntimeSingletonState = {
+  runtimePromise: null,
+  solveQueue: Promise.resolve(),
+};
+
 let testOverrideFn: Z3TestOverrideFn | null = null;
-let cachedRuntimePromise: Promise<Z3LowLevelHandle> | null = null;
 let browserScriptPromise: Promise<void> | null = null;
-let solveQueue: Promise<unknown> = Promise.resolve();
+
+function getZ3RuntimeState(): Z3RuntimeSingletonState {
+  if (isNodeRuntime()) {
+    const proc = process as unknown as Record<symbol, Z3RuntimeSingletonState | undefined>;
+    let existing = proc[Z3_NODE_SINGLETON_SYM];
+    if (!existing) {
+      existing = { runtimePromise: null, solveQueue: Promise.resolve() };
+      proc[Z3_NODE_SINGLETON_SYM] = existing;
+    }
+    return existing;
+  }
+  return moduleRuntimeState;
+}
 
 /** Test-only hook for injecting deterministic Z3 load failures, timeouts, or unknown responses. */
 export function __setZ3SolverOverrideForTests(fn: Z3TestOverrideFn | null): void {
@@ -139,6 +166,70 @@ function unrefNodePthreads(em: Z3LowLevelHandle['em']): void {
   }
 }
 
+const UTF8_ENCODER = new TextEncoder();
+
+/**
+ * Evaluates an SMT-LIB2 snippet against Z3 WASM using a heap-allocated UTF-8 buffer.
+ *
+ * `z3-solver`'s generated `Z3.eval_smtlib2_string` calls `Mod.ccall('async_Z3_eval_smtlib2_string',
+ * 'void', ['number', 'string'], [c, str])`, which allocates `str` on Emscripten's stack and runs
+ * `stackRestore` as soon as the pthread is dispatched — causing intermittent stack use-after-free
+ * corruption (`Z3_SCRIPT_ERROR` / `Z3_UNKNOWN_FAIL_CLOSED` / `Z3_EMPTY_UNSAT_CORE`) when the
+ * pthread reads the buffer after the main thread reuses the stack. Pinning the NUL-terminated
+ * UTF-8 bytes on the WASM heap until `async_call` settles eliminates that race completely.
+ */
+async function evalSmtSerialized(
+  runtime: Z3LowLevelHandle,
+  ctx: unknown,
+  smt2: string,
+  timeoutMs: number
+): Promise<string> {
+  const em = runtime.em;
+  let evalPromise: Promise<string>;
+  if (
+    em &&
+    typeof em._malloc === 'function' &&
+    typeof em._free === 'function' &&
+    typeof em.async_call === 'function' &&
+    typeof em._async_Z3_eval_smtlib2_string === 'function' &&
+    em.HEAPU8
+  ) {
+    const bytes = UTF8_ENCODER.encode(smt2);
+    const ptr = em._malloc(bytes.length + 1);
+    if (!ptr) {
+      throw new Error('Z3_WASM_MALLOC_FAILED');
+    }
+    // Re-read em.HEAPU8 after _malloc in case WebAssembly linear memory grew during allocation.
+    const heap = em.HEAPU8;
+    heap.set(bytes, ptr);
+    heap[ptr + bytes.length] = 0;
+    const freeFn = em._free;
+    const asyncEval = em._async_Z3_eval_smtlib2_string;
+    evalPromise = em
+      .async_call<string>(() => {
+        asyncEval(ctx, ptr);
+      })
+      .finally(() => {
+        try {
+          freeFn(ptr);
+        } catch {
+          // Ignore cleanup error if WASM runtime aborted
+        }
+      });
+  } else {
+    evalPromise = runtime.Z3.eval_smtlib2_string(ctx, smt2);
+  }
+  const out = await withTimeout(evalPromise, timeoutMs, 'Z3_TIMEOUT_FAIL_CLOSED');
+  unrefNodePthreads(runtime.em);
+  return out;
+}
+
+const Z3_WASM_CACHE_NAME = 'caelus-ai-models-z3-v5.5.0';
+const Z3_WASM_PROXY_URL = '/api/v1/ai-models/z3-solver-wasm';
+const Z3_WASM_STATIC_URL = '/wasm/z3-built.wasm.data';
+const Z3_JS_PROXY_URL = '/api/v1/ai-models/z3-solver-js';
+const Z3_JS_STATIC_URL = '/wasm/z3-built.js';
+
 function loadBrowserZ3Script(): Promise<void> {
   if (typeof (globalThis as Record<string, unknown>).initZ3 === 'function') {
     return Promise.resolve();
@@ -161,19 +252,32 @@ function loadBrowserZ3Script(): Promise<void> {
         });
         return;
       }
-      const script = document.createElement('script');
-      script.src = '/wasm/z3-built.js';
-      script.async = true;
-      script.dataset.caelusZ3 = '1';
-      script.onload = () => {
-        if (typeof (globalThis as Record<string, unknown>).initZ3 === 'function') {
-          resolve();
-        } else {
-          reject(new Error('Z3_INIT_SYMBOL_MISSING'));
-        }
+      const attach = (src: string, fallbackSrc: string | null) => {
+        const script = document.createElement('script');
+        script.src = src;
+        script.async = true;
+        script.dataset.caelusZ3 = '1';
+        script.onload = () => {
+          if (typeof (globalThis as Record<string, unknown>).initZ3 === 'function') {
+            resolve();
+          } else if (fallbackSrc) {
+            script.remove();
+            attach(fallbackSrc, null);
+          } else {
+            reject(new Error('Z3_INIT_SYMBOL_MISSING'));
+          }
+        };
+        script.onerror = () => {
+          if (fallbackSrc) {
+            script.remove();
+            attach(fallbackSrc, null);
+          } else {
+            reject(new Error('Z3_SCRIPT_LOAD_FAILED'));
+          }
+        };
+        document.head.appendChild(script);
       };
-      script.onerror = () => reject(new Error('Z3_SCRIPT_LOAD_FAILED'));
-      document.head.appendChild(script);
+      attach(Z3_JS_PROXY_URL, Z3_JS_STATIC_URL);
     }).catch((err) => {
       browserScriptPromise = null;
       throw err;
@@ -182,14 +286,48 @@ function loadBrowserZ3Script(): Promise<void> {
   return browserScriptPromise;
 }
 
+async function fetchZ3WasmResponseWithCache(): Promise<Response> {
+  const hasCacheStorage =
+    typeof caches !== 'undefined' && typeof caches?.open === 'function';
+  let cache: Cache | null = null;
+  if (hasCacheStorage) {
+    try {
+      cache = await caches.open(Z3_WASM_CACHE_NAME);
+      const cached = await cache.match(Z3_WASM_PROXY_URL);
+      if (cached && cached.ok) {
+        return cached;
+      }
+    } catch {
+      cache = null;
+    }
+  }
+
+  for (const url of [Z3_WASM_PROXY_URL, Z3_WASM_STATIC_URL]) {
+    try {
+      const resp = await fetch(url, { credentials: 'same-origin' });
+      const ct = (resp.headers.get('content-type') || '').toLowerCase();
+      if (resp.ok && !ct.includes('text/html')) {
+        if (cache) {
+          try {
+            await cache.put(Z3_WASM_PROXY_URL, resp.clone());
+          } catch {
+            // Quota or private-mode Cache Storage error: proceed with fetched bytes.
+          }
+        }
+        return resp;
+      }
+    } catch {
+      // Try next URL candidate
+    }
+  }
+  throw new Error('Z3_WASM_FETCH_FAILED');
+}
+
 async function fetchAndDecompressZ3Wasm(): Promise<Uint8Array> {
   if (typeof fetch !== 'function') {
     throw new Error('Z3_FETCH_UNAVAILABLE');
   }
-  const resp = await fetch('/wasm/z3-built.wasm.data', { credentials: 'same-origin' });
-  if (!resp.ok) {
-    throw new Error(`Z3_WASM_HTTP_${resp.status}`);
-  }
+  const resp = await fetchZ3WasmResponseWithCache();
   const raw = new Uint8Array(await resp.arrayBuffer());
   let wasmBytes = raw;
 
@@ -217,8 +355,9 @@ async function fetchAndDecompressZ3Wasm(): Promise<Uint8Array> {
 }
 
 async function loadZ3Runtime(): Promise<Z3LowLevelHandle> {
-  if (!cachedRuntimePromise) {
-    cachedRuntimePromise = (async () => {
+  const state = getZ3RuntimeState();
+  if (!state.runtimePromise) {
+    state.runtimePromise = (async () => {
       if (isNodeRuntime()) {
         const modName = 'node:module';
         const { createRequire } = (await import(/* @vite-ignore */ modName)) as {
@@ -271,11 +410,11 @@ async function loadZ3Runtime(): Promise<Z3LowLevelHandle> {
         version,
       };
     })().catch((err) => {
-      cachedRuntimePromise = null;
+      state.runtimePromise = null;
       throw err;
     });
   }
-  return cachedRuntimePromise;
+  return state.runtimePromise;
 }
 
 interface BuiltRouteSmt {
@@ -331,7 +470,7 @@ export function buildRouteSafetySmt2(input: RouteSafetyZ3Input): BuiltRouteSmt |
   const lines: string[] = [
     '; CAELUS Route Safety Verification — Z3 SMT-LIB2 (fail-closed)',
     '(set-option :produce-unsat-cores true)',
-    `(set-option :timeout ${Z3_INTERNAL_TIMEOUT_MS})`,
+    `(set-option :rlimit ${Z3_INTERNAL_RLIMIT})`,
     '(declare-const squat Real)',
     '(declare-const wave_allow Real)',
     '(declare-const eff_ukc Real)',
@@ -406,8 +545,9 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, label: string): 
 }
 
 function enqueueZ3<T>(fn: () => Promise<T>): Promise<T> {
-  const next = solveQueue.then(fn, fn);
-  solveQueue = next.then(
+  const state = getZ3RuntimeState();
+  const next = state.solveQueue.then(fn, fn);
+  state.solveQueue = next.then(
     () => undefined,
     () => undefined
   );
@@ -486,11 +626,7 @@ export async function solveRouteSafetyWithZ3(
 
     try {
       // Load declarations and assertions once into this fresh Z3 context
-      const loadOut = await withTimeout(
-        runtime.Z3.eval_smtlib2_string(ctx, built.prelude),
-        timeoutMs,
-        'Z3_TIMEOUT_FAIL_CLOSED'
-      );
+      const loadOut = await evalSmtSerialized(runtime, ctx, built.prelude, timeoutMs);
       if (/\(error\b/i.test(loadOut)) {
         return failClosed(
           `Z3_SCRIPT_ERROR:${loadOut.trim()}`,
@@ -509,21 +645,13 @@ export async function solveRouteSafetyWithZ3(
       // Iteratively extract all violated clauses from Z3's unsat cores
       for (let iter = 0; iter < built.trackers.length + 1; iter++) {
         const checkQuery = `(check-sat-assuming (${active.join(' ')}))\n`;
-        const rawCheck = await withTimeout(
-          runtime.Z3.eval_smtlib2_string(ctx, checkQuery),
-          timeoutMs,
-          'Z3_TIMEOUT_FAIL_CLOSED'
-        );
+        const rawCheck = await evalSmtSerialized(runtime, ctx, checkQuery, timeoutMs);
         const checkStatus = rawCheck.trim().split(/\r?\n/)[0]?.trim();
         if (checkStatus === 'sat') {
           break;
         }
         if (checkStatus === 'unsat') {
-          const rawCore = await withTimeout(
-            runtime.Z3.eval_smtlib2_string(ctx, '(get-unsat-core)\n'),
-            timeoutMs,
-            'Z3_TIMEOUT_FAIL_CLOSED'
-          );
+          const rawCore = await evalSmtSerialized(runtime, ctx, '(get-unsat-core)\n', timeoutMs);
           const parsed = parseZ3CheckResponse(`unsat\n${rawCore}`);
           if (parsed.status !== 'unsat') {
             return failClosed(
@@ -587,7 +715,7 @@ export async function solveRouteSafetyWithZ3(
       };
     } catch (err) {
       // Discard cached runtime on unexpected crash/timeout so subsequent calls can recover cleanly
-      cachedRuntimePromise = null;
+      getZ3RuntimeState().runtimePromise = null;
       const msg = err instanceof Error ? err.message : String(err);
       const code = msg.includes('TIMEOUT') ? 'Z3_TIMEOUT_FAIL_CLOSED' : `Z3_EXEC_ERROR:${msg}`;
       return failClosed(code, built.fullScript, Date.now() - t0, runtime.version, runtime.backend);
@@ -596,6 +724,53 @@ export async function solveRouteSafetyWithZ3(
         runtime.Z3.del_context(ctx);
       } catch {
         // Ignore cleanup errors if WASM aborted
+      }
+      unrefNodePthreads(runtime.em);
+    }
+  });
+}
+
+export interface Z3ContextSession {
+  evalSmt: (smt2: string) => Promise<string>;
+  version: string;
+  backend: 'z3_wasm_node' | 'z3_wasm_browser';
+}
+
+/**
+ * Runs a fresh serialized Z3 5.5.0 SMT-LIB2 context session (shared between route safety,
+ * port-entry situation engine, and browser Z3 Optimize arrival planner).
+ */
+export async function runZ3ContextSession<T>(
+  fn: (session: Z3ContextSession) => Promise<T>,
+  timeoutMs: number = ROUTE_Z3_DEFAULT_TIMEOUT_MS
+): Promise<T> {
+  return enqueueZ3(async () => {
+    const runtime = await withTimeout(
+      loadZ3Runtime(),
+      Math.max(timeoutMs, 15000),
+      'Z3_LOAD_TIMEOUT'
+    );
+    const cfg = runtime.Z3.mk_config();
+    const ctx = runtime.Z3.mk_context(cfg);
+    runtime.Z3.del_config(cfg);
+    try {
+      const result = await fn({
+        evalSmt: (smt2: string) => evalSmtSerialized(runtime, ctx, smt2, timeoutMs),
+        version: runtime.version,
+        backend: runtime.backend,
+      });
+      unrefNodePthreads(runtime.em);
+      return result;
+    } catch (err) {
+      if (err instanceof Error && err.message.includes('TIMEOUT')) {
+        getZ3RuntimeState().runtimePromise = null;
+      }
+      throw err;
+    } finally {
+      try {
+        runtime.Z3.del_context(ctx);
+      } catch {
+        // Ignore cleanup error on aborted WASM runtime
       }
       unrefNodePthreads(runtime.em);
     }

@@ -29,8 +29,9 @@ use crate::v6_api::{
     v6_imo_harvest_and_forge_handler, v6_imo_progress_sse_handler, v6_imo_upload_photo_handler,
     v6_invariants_get_handler, v6_invariants_verify_handler, v6_research_query_get_handler,
     v6_research_query_post_handler, v6_route_feasibility_handler, v6_security_sbom_handler,
-    v6_traffic_live_handler, v6_traffic_straits_handler, v6_vault_crypto_status_handler,
-    v6_vault_self_test_handler,
+    v6_situation_optimize_arrival_handler, v6_situation_port_entry_handler,
+    v6_situation_rules_handler, v6_traffic_live_handler, v6_traffic_straits_handler,
+    v6_vault_crypto_status_handler, v6_vault_self_test_handler,
 };
 use crate::v7_mind_api::{
     v7_mind_counterfactual_fleet_handler, v7_mind_evolve_handler, v7_mind_learn_get_handler,
@@ -165,6 +166,15 @@ fn build_formal_and_live_feed_routes() -> Router<Arc<AppState>> {
             "/api/v1/route-feasibility",
             post(v6_route_feasibility_handler),
         )
+        .route(
+            "/api/v1/situation/port-entry",
+            post(v6_situation_port_entry_handler),
+        )
+        .route(
+            "/api/v1/situation/optimize-arrival",
+            post(v6_situation_optimize_arrival_handler),
+        )
+        .route("/api/v1/situation/rules", get(v6_situation_rules_handler))
         .route("/api/v1/memory-gate", get(v1_memory_gate_handler))
         .route(
             "/api/v1/vault/crypto-status",
@@ -1525,6 +1535,15 @@ mod carbon_routes_integration_tests {
             .skill_registry
             .hydrate_promoted_skills(db.load_all_v7_promoted_skills());
 
+        let (v7_status_watch_tx, v7_status_watch_rx) = tokio::sync::watch::channel((
+            Arc::new(json!({ "ok": true })),
+            std::time::Instant::now(),
+        ));
+        let (v7_workspace_watch_tx, v7_workspace_watch_rx) = tokio::sync::watch::channel((
+            Arc::new(json!({ "ok": true, "episodes": [] })),
+            std::time::Instant::now(),
+        ));
+
         let state = Arc::new(AppState {
             db,
             hybrid: Mutex::new(hybrid),
@@ -1536,6 +1555,11 @@ mod carbon_routes_integration_tests {
             core_engines: Mutex::new(core_engines),
             core_orchestrator: Mutex::new(core_orchestrator),
             v7_mind: Mutex::new(v7_mind),
+            v7_status_watch_tx,
+            v7_status_watch_rx,
+            v7_workspace_watch_tx,
+            v7_workspace_watch_rx,
+            v7_heartbeat_inflight: std::sync::atomic::AtomicBool::new(false),
             wasm,
             events_tx,
             imo_progress_tx,
@@ -1550,6 +1574,7 @@ mod carbon_routes_integration_tests {
             x25519_seed_32: SecretBox::new(Box::new([13u8; 32])),
             session_token: SecretBox::new(Box::new(token.clone())),
         });
+        crate::v7_mind_api::prime_v7_read_cache(&state);
 
         let app = build_daemon_router(state);
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0")

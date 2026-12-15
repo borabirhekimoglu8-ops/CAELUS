@@ -10,6 +10,7 @@ import type { PagesContext } from '../../_shared';
 import { onRequestGet as portsGet } from '../../ports';
 import { onRequestGet as vesselsIndexGet } from '../../vessels';
 import { onRequestGet as portEntryGet } from '../port-entry/requirements';
+import { onRequestPost as portEntryDecidePost } from '../port-entry/decide';
 import { onRequestGet as weatherGet } from '../weather';
 import { onRequestGet as agenciesGet } from '../agencies';
 import { onRequestGet as countryRulesGet } from '../regulations/country';
@@ -24,6 +25,10 @@ import {
   type ShipCertificate,
 } from '../../../../src/domain/portEntry/certificateTracker';
 import type { RequirementItem } from '../../../../src/domain/portEntry/requirementsEngine';
+import type {
+  PortEntryDecisionResult,
+  PortEntrySituationInput,
+} from '../../../../src/domain/portEntry/portEntryPrecheck';
 import { CORRIDOR_REGIONS, rankCorridors, type CorridorRegion } from './_corridor_ranking';
 
 /** Screens CAELUS Core may open in the app (passage drawers). */
@@ -47,14 +52,60 @@ export type UiAction =
   | { type: 'select_vessel'; imo: string }
   | { type: 'open_screen'; screen: (typeof APP_SCREENS)[number] };
 
-/** Per-request data the tools can use besides the env: browser-held certificates and UI actions to return. */
+/** Per-request data the tools can use besides the env: browser-held certificates, verified Z3 decisions and UI actions. */
 export interface ChatToolExtras {
   certificates: ShipCertificate[];
+  z3PortEntryDecisions: PortEntryDecisionResult[];
+  pendingSolverRequest: PortEntrySituationInput | null;
   uiActions: UiAction[];
 }
 
 export function emptyExtras(): ChatToolExtras {
-  return { certificates: [], uiActions: [] };
+  return {
+    certificates: [],
+    z3PortEntryDecisions: [],
+    pendingSolverRequest: null,
+    uiActions: [],
+  };
+}
+
+/** Parses client-verified Z3 port-entry decisions returned after a `needs_solver` handshake. */
+export function parseClientZ3Decisions(raw: unknown): PortEntryDecisionResult[] {
+  if (!Array.isArray(raw)) return [];
+  const out: PortEntryDecisionResult[] = [];
+  for (const item of raw.slice(0, 8)) {
+    if (!item || typeof item !== 'object') continue;
+    const d = item as Partial<PortEntryDecisionResult>;
+    if (
+      (d.verdict === 'ALLOWED' || d.verdict === 'NOT_ALLOWED' || d.verdict === 'UNKNOWN_REJECTED') &&
+      d.solver_ran === true &&
+      typeof d.solver_version === 'string' &&
+      typeof d.proof_sha256 === 'string' &&
+      /^[a-f0-9]{64}$/i.test(d.proof_sha256) &&
+      typeof d.input_sha256 === 'string' &&
+      /^[a-f0-9]{64}$/i.test(d.input_sha256)
+    ) {
+      out.push({
+        verdict: d.verdict,
+        allowed: d.verdict === 'ALLOWED',
+        solver_ran: true,
+        solver_version: d.solver_version.slice(0, 40),
+        backend: d.backend,
+        unsat_core_ids: Array.isArray(d.unsat_core_ids) ? d.unsat_core_ids.map(String).slice(0, 32) : [],
+        missing_facts: Array.isArray(d.missing_facts) ? d.missing_facts.map(String).slice(0, 32) : [],
+        reasons: Array.isArray(d.reasons) ? d.reasons.slice(0, 24) : [],
+        summary_en: typeof d.summary_en === 'string' ? d.summary_en.slice(0, 600) : '',
+        summary_tr: typeof d.summary_tr === 'string' ? d.summary_tr.slice(0, 600) : '',
+        assumptions: Array.isArray(d.assumptions) ? d.assumptions.map(String).slice(0, 12) : [],
+        witness_model: {},
+        elapsed_micros: typeof d.elapsed_micros === 'number' && Number.isFinite(d.elapsed_micros) ? d.elapsed_micros : 0,
+        smt2_proof_script: '',
+        proof_sha256: d.proof_sha256,
+        input_sha256: d.input_sha256,
+      });
+    }
+  }
+  return out;
 }
 
 /** Certificates come from the user's browser (localStorage); keep only well-formed records. */
@@ -252,6 +303,34 @@ export const CHAT_TOOLS: ChatToolDefinition[] = [
         },
       },
       required: [],
+    },
+  },
+  {
+    name: 'check_port_entry',
+    description:
+      'Deterministic Z3 port-entry situation check (M19 berth LOA/beam, M40 UKC with squat & wave heave, weather limits, ECA sulphur, and statutory certificates valid through ETA + days_in_port). Returns verdict, rule reasons, or missing_inputs. Always call this for port-entry allowance questions; never decide port entry yourself.',
+    parameters: {
+      type: 'object',
+      properties: {
+        imo: { type: 'string', description: '7-digit IMO number.' },
+        unlocode: { type: 'string', description: '5-character UN/LOCODE of destination port (call find_port first).' },
+        eta_date: { type: 'string', description: 'Planned arrival date YYYY-MM-DD.' },
+        days_in_port: { type: 'number', description: 'Planned days alongside in port.' },
+        draft_m: { type: 'number', description: 'Vessel arrival draft in metres.' },
+        loa_m: { type: 'number', description: 'Vessel LOA in metres (if not in public registry).' },
+        beam_m: { type: 'number', description: 'Vessel beam in metres.' },
+        gross_tonnage: { type: 'number', description: 'Vessel gross tonnage (GT).' },
+        ship_type: { type: 'string', description: 'Vessel category (container, passenger, oil_tanker, bulk_carrier, etc.).' },
+        flag_iso2: { type: 'string', description: 'Flag state ISO 3166-1 alpha-2 code.' },
+        berth_max_loa_m: { type: 'number', description: 'Berth maximum allowed LOA in metres.' },
+        berth_max_beam_m: { type: 'number', description: 'Berth maximum allowed beam in metres.' },
+        port_depth_m: { type: 'number', description: 'Charted depth at berth/approach in metres.' },
+        tide_m: { type: 'number', description: 'Optional tidal height at ETA in metres.' },
+        forecast_hs_m: { type: 'number', description: 'Optional forecast significant wave height Hs (m) at ETA.' },
+        forecast_wind_kn: { type: 'number', description: 'Optional forecast wind speed (kn) at ETA.' },
+        fuel_sulphur_pct: { type: 'number', description: 'Optional fuel sulphur percentage.' },
+      },
+      required: ['unlocode'],
     },
   },
 ];
@@ -638,6 +717,137 @@ export async function runChatTool(
           bunkerEurPerMt: result.assumptions.bunkerEurPerMt,
         },
         sources: result.sources,
+      };
+    }
+
+    case 'check_port_entry': {
+      const imo = digits(args.imo);
+      const code = unloc(args.unlocode);
+      const numArg = (v: unknown): number | null => {
+        if (typeof v === 'number' && Number.isFinite(v)) return v;
+        if (typeof v === 'string' && v.trim() !== '') {
+          const n = Number(v);
+          return Number.isFinite(n) ? n : null;
+        }
+        return null;
+      };
+      const vesselCerts = imo.length === 7
+        ? extras.certificates.filter((c) => c.imo === imo).map((c) => ({
+            kind: c.kind,
+            present: true,
+            expires_on: c.expiresOn,
+          }))
+        : [];
+      const payload = {
+        skip_enrichment: args.skip_enrichment === true,
+        vessel: {
+          imo: imo.length === 7 ? imo : null,
+          loa_m: numArg(args.loa_m),
+          beam_m: numArg(args.beam_m),
+          draft_m: numArg(args.draft_m),
+          ship_type: str(args.ship_type) || null,
+          gross_tonnage: numArg(args.gross_tonnage),
+          flag_iso2: str(args.flag_iso2).toUpperCase() || null,
+          fuel_sulphur_pct: numArg(args.fuel_sulphur_pct),
+          certificates: vesselCerts.length > 0 ? vesselCerts : null,
+        },
+        port: {
+          unlocode: /^[A-Z]{2}[A-Z0-9]{3}$/.test(code) ? code : null,
+          country_iso2: code.length >= 2 ? code.slice(0, 2) : null,
+          in_eca: typeof args.in_eca === 'boolean' ? args.in_eca : null,
+          berth_max_loa_m: numArg(args.berth_max_loa_m),
+          berth_max_beam_m: numArg(args.berth_max_beam_m),
+          depth_m: numArg(args.port_depth_m),
+          tide_m: numArg(args.tide_m),
+        },
+        eta_date: str(args.eta_date) || null,
+        days_in_port: numArg(args.days_in_port),
+        forecast_at_eta: {
+          hs_m: numArg(args.forecast_hs_m),
+          wind_kn: numArg(args.forecast_wind_kn),
+        },
+      };
+
+      const origin = new URL(base.request.url).origin;
+      const decideResp = await portEntryDecidePost({
+        ...base,
+        request: new Request(`${origin}/api/v1/port-entry/decide`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        }),
+        params: {},
+      });
+      const body = (await decideResp.json().catch(() => null)) as Record<string, unknown> | null;
+      if (!decideResp.ok || !body?.ok) {
+        return { ok: false, data: { error: body?.error ?? `HTTP ${decideResp.status}` }, sources: [] };
+      }
+
+      const sources: ToolSource[] = [];
+      for (const s of (body.sources as ToolSource[] | undefined) ?? []) {
+        if (s?.url && !sources.some((x) => x.url === s.url)) sources.push(s);
+      }
+
+      if (body.status === 'UNKNOWN_INPUT') {
+        return {
+          ok: true,
+          data: {
+            verdict: 'UNKNOWN_INPUT',
+            needs_solver: false,
+            missing_inputs: body.missing_facts ?? [],
+            reasons: [],
+            summary_en: body.summary_en,
+            summary_tr: body.summary_tr,
+          },
+          sources,
+        };
+      }
+
+      const inputHash = typeof body.input_sha256 === 'string' ? body.input_sha256 : '';
+      const matched = extras.z3PortEntryDecisions.find((d) => d.input_sha256 === inputHash);
+      if (matched) {
+        for (const r of matched.reasons) {
+          if (r.legal_url && !sources.some((x) => x.url === r.legal_url)) {
+            sources.push({ label: r.legal_source || r.rule_id, url: r.legal_url });
+          }
+        }
+        return {
+          ok: true,
+          data: {
+            verdict: matched.verdict,
+            allowed: matched.allowed,
+            needs_solver: false,
+            solver_version: matched.solver_version,
+            elapsed_ms: Math.round((matched.elapsed_micros / 1000) * 10) / 10,
+            unsat_core_ids: matched.unsat_core_ids,
+            reasons: matched.reasons.map((r) => ({
+              rule_id: r.rule_id,
+              detail_en: r.detail_en,
+              detail_tr: r.detail_tr,
+              legal_source: r.legal_source,
+            })),
+            missing_inputs: [],
+            summary_en: matched.summary_en,
+            summary_tr: matched.summary_tr,
+            proof_sha256: matched.proof_sha256,
+          },
+          sources,
+        };
+      }
+
+      // Worker never runs Z3: request client Z3 solver execution before finalising verdict.
+      extras.pendingSolverRequest = (body.normalized_input as PortEntrySituationInput | undefined) ?? null;
+      const pre = (body.precheck as Record<string, unknown> | undefined) ?? {};
+      return {
+        ok: true,
+        data: {
+          verdict: 'NEEDS_SOLVER',
+          needs_solver: true,
+          missing_inputs: [],
+          precheck_reasons: pre.reasons ?? [],
+          note: 'Client Z3 solver execution required to confirm verdict.',
+        },
+        sources,
       };
     }
 
