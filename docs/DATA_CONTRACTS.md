@@ -107,3 +107,70 @@ Sıfır statik/uydurma veri ilkesi gereği bu iki satır için yeni bir canlı s
   - `sources_pending: string[]` (soğuk zaman tavanında yetişmeyen kaynak kimlikleri; tamamlandığında `[]`)
   - `data_status: 'CANLI' | 'VERİ YOK'`
   - `last_live_cache: string | null` (bayat/çevrimdışı yanıtta son gerçek canlı üretim zaman damgası)
+
+---
+
+## 9. Boğaz Trafik Zaman Serisi ve Geçmiş Ucu (`GET /api/v1/traffic/strait-history`) — C2
+
+- **Depolama & Cron:** Cloudflare Workers cron tetikleyicisi (`"*/5 * * * *"`, `wrangler.jsonc` & `deploy/cloudflare/wrangler.app.jsonc`) her 5 dakikada `deploy/cloudflare/worker-app.ts` içindeki `scheduled()` işleyicisini çalıştırır ve `functions/api/v1/_straits_watch_edge.ts` çıktısındaki canlı kapsamlı (`ais_ok && coverage === 'strait'`) her boğaz için D1 `strait_trend_samples` tablosuna (`db/d1/0004_strait_trend_history.sql`) bir satır yazar. 7 günden (168 saatten) eski satırlar aynı cron çalışmasında budanır.
+- **Yetki & Hız Sınırı (PR #75 Yaklaşımı):** Çapraz kökenli tarayıcı istekleri (`Origin !== ownOrigin` veya `Sec-Fetch-Site` aynı-köken/none dışı) `403 CROSS_ORIGIN_REJECTED` ile reddedilir; Cloudflare `RL_TRAFFIC_HISTORY` bağlamasıyla IP başına dakikada 30 istek sınırı (`429 RATE_LIMITED`, `Retry-After: 60`) uygulanır.
+- **Sıfır Uydurma / Boşluk Bildirimi:** Eksik veya AIS kesintili aralıklar asla doldurulmaz ya da enterpole edilmez. İki gerçek ölçüm arasında (veya pencere başlangıcı/sonu ile en yakın ölçüm arasında) 10 dakikadan uzun boşluk varsa `gaps` dizisinde bildirilir; hiç kayıt yoksa `data_status: "VERİ YOK"`, `points: []` döner.
+- **Sorgu Parametreleri:**
+  - `strait`: zorunlu, `"istanbul"` veya `"canakkale"` (aksi halde `400 INVALID_STRAIT_ID`).
+  - `hours`: isteğe bağlı tam sayı `1..168` (varsayılan `24`, aksi halde `400 INVALID_HOURS_RANGE`).
+- **Örnek Yanıt (`GET /api/v1/traffic/strait-history?strait=istanbul&hours=6`):**
+
+```json
+{
+  "ok": true,
+  "data_status": "CANLI",
+  "strait": "istanbul",
+  "hours": 6,
+  "window_start_iso": "2026-12-14T06:00:00.000Z",
+  "window_end_iso": "2026-12-14T12:00:00.000Z",
+  "cadence_minutes": 5,
+  "retention_days": 7,
+  "point_count": 2,
+  "points": [
+    {
+      "ts": "2026-12-14T11:30:00.000Z",
+      "ts_ms": 1797247800000,
+      "in_transit": 14,
+      "queue_total": 22,
+      "risk_score": 18,
+      "risk_level": "normal",
+      "provenance": {
+        "source_url": "https://ais.openwaters.io/v1/vessels?bbox=40.85,28.7,41.5,29.5",
+        "source_sha256": "a1b2c3...64hex",
+        "observed_at_iso": "2026-12-14T11:30:00.000Z"
+      }
+    },
+    {
+      "ts": "2026-12-14T11:55:00.000Z",
+      "ts_ms": 1797249300000,
+      "in_transit": 16,
+      "queue_total": 24,
+      "risk_score": 40,
+      "risk_level": "elevated",
+      "provenance": {
+        "source_url": "https://ais.openwaters.io/v1/vessels?bbox=40.85,28.7,41.5,29.5",
+        "source_sha256": "d4e5f6...64hex",
+        "observed_at_iso": "2026-12-14T11:55:00.000Z"
+      }
+    }
+  ],
+  "gaps": [
+    {
+      "from_iso": "2026-12-14T06:00:00.000Z",
+      "to_iso": "2026-12-14T11:30:00.000Z",
+      "duration_minutes": 330
+    },
+    {
+      "from_iso": "2026-12-14T11:30:00.000Z",
+      "to_iso": "2026-12-14T11:55:00.000Z",
+      "duration_minutes": 25
+    }
+  ],
+  "last_recorded_at": "2026-12-14T11:55:00.000Z"
+}
+```
