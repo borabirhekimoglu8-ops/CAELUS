@@ -72,3 +72,6 @@ verify-output/
 playwright-report/
 .wrangler-dist-app/
 public/wasm/
+.claude/*
+!.claude/skills/
+!.claude/skills/**
