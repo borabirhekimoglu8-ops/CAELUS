@@ -22,7 +22,10 @@ use caelus_assistant::{
 use caelus_core::spark_gate_bridge::{
     evaluate_dual_spark_and_lean4_six_gates, DualKernelSixGateRequest,
 };
-use caelus_core::z3_formal::Z3_VERIFIER_BACKEND_ID;
+use caelus_core::z3_formal::{z3_solver_version, Z3_VERIFIER_BACKEND_ID};
+use caelus_core::z3_route_feasibility::{
+    check_route_feasibility, reference_route_cases, RouteFeasibilityInput,
+};
 use caelus_glb_forge::glb_usd_export::{OPENUSD_PACKAGE_FORMAT_ID, OPENUSD_PRIMARY_FORMAT_ID};
 use caelus_hybrid_db::kuzu_ontology::ONTOLOGY_BACKEND_ID;
 use caelus_spark_gate::{
@@ -122,6 +125,48 @@ fn build_six_gate_rows(
     ]
 }
 
+/// Runs the reference route-feasibility cases through the linked Z3 solver and reports, per case,
+/// what Z3 decided (SAT with a re-checked plan, or UNSAT with the violated rules).
+fn run_live_z3_route_cases() -> Value {
+    let mut cases = Vec::new();
+    let mut all_as_expected = true;
+    let (mut sat, mut unsat) = (0usize, 0usize);
+    for (id, _description, input, expected, required) in reference_route_cases() {
+        let res = check_route_feasibility(&input);
+        let core_ok = required
+            .iter()
+            .all(|r| res.unsat_core_ids.iter().any(|c| c == r));
+        let plan_ok = res.plan.as_ref().is_none_or(|p| p.rechecked_in_rust);
+        let as_expected = res.verdict == expected && core_ok && plan_ok;
+        all_as_expected &= as_expected;
+        match res.verdict.as_str() {
+            "SAT" => sat += 1,
+            "UNSAT" => unsat += 1,
+            _ => {}
+        }
+        cases.push(json!({
+            "id": id,
+            "kind": "route_feasibility",
+            "expected": expected.as_str(),
+            "verdict": res.verdict.as_str(),
+            "as_expected": as_expected,
+            "unsat_core": res.unsat_core_ids,
+            "elapsed_micros": res.elapsed_micros,
+            "smt2_sha256": res.smt2_sha256,
+        }));
+    }
+    let n = cases.len();
+    json!({
+        "z3_verified": all_as_expected && n > 0,
+        "z3_status": format!(
+            "Z3 {}: {n} live cases ({sat} SAT / {unsat} UNSAT){}",
+            z3_solver_version(),
+            if all_as_expected { "" } else { " MISMATCH" }
+        ),
+        "cases": cases,
+    })
+}
+
 // ─────────────── 1. Dual Ada SPARK 2014 + Lean 4 Invariants Endpoints ───────────────
 
 pub(crate) async fn v6_invariants_get_handler(State(state): State<Arc<AppState>>) -> Response {
@@ -152,6 +197,10 @@ pub(crate) async fn v6_invariants_get_handler(State(state): State<Arc<AppState>>
                 .and_then(|k| k.duckdb.verify_audit_ledger_chain().ok())
                 .unwrap_or(0);
 
+            let z3_live = tokio::task::spawn_blocking(run_live_z3_route_cases)
+                .await
+                .unwrap_or_else(|_| json!({ "z3_verified": false, "cases": [] }));
+
             let att = spark_proof_attestation();
             let lean_out = dual.lean4_output.as_ref();
             let theorem_count = lean_out.map_or(23, |l| l.theorems_count);
@@ -161,12 +210,14 @@ pub(crate) async fn v6_invariants_get_handler(State(state): State<Arc<AppState>>
                 .map(|l| l.lean4_toolchain.clone())
                 .unwrap_or_else(|| "leanprover/lean4:v4.15.0".to_string());
 
+            let z3_ok = z3_live["z3_verified"] == json!(true);
             let all_ok = report.ok
                 && olean_ok
                 && dual.spark_ada_native
                 && dual.lean4_verified
                 && dual.cross_check_match
-                && dual.approved;
+                && dual.approved
+                && z3_ok;
 
             let status = if all_ok {
                 StatusCode::OK
@@ -202,6 +253,11 @@ pub(crate) async fn v6_invariants_get_handler(State(state): State<Arc<AppState>>
                 "lean4_kernel_gate": lean4_olean,
                 "gates": gates,
                 "z3_verifier_backend": Z3_VERIFIER_BACKEND_ID,
+                "z3_mode": "live",
+                "z3_solver_version": z3_solver_version(),
+                "z3_verified": z3_live["z3_verified"],
+                "z3_status": z3_live["z3_status"],
+                "z3_cases": z3_live["cases"],
                 "ontology_backend": ONTOLOGY_BACKEND_ID,
                 "wasm_execution_mode": WASM_SANDBOX_EXECUTION_MODE,
                 "openusd_primary_format": OPENUSD_PRIMARY_FORMAT_ID,
@@ -212,6 +268,30 @@ pub(crate) async fn v6_invariants_get_handler(State(state): State<Arc<AppState>>
             (status, Json(payload)).into_response()
         }
         Err(e) => err_json(StatusCode::INTERNAL_SERVER_ERROR, e),
+    }
+}
+
+/// Evaluates an arbitrary maritime route feasibility problem through the linked Z3 solver (`QF_NRA`).
+/// Fail-closed: invalid inputs, solver timeouts, `unknown`, or blocking-task failures never return `SAT`.
+pub(crate) async fn v6_route_feasibility_handler(
+    Json(input): Json<RouteFeasibilityInput>,
+) -> Response {
+    match tokio::task::spawn_blocking(move || check_route_feasibility(&input)).await {
+        Ok(res) => (StatusCode::OK, Json(res)).into_response(),
+        Err(e) => (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            Json(json!({
+                "verdict": "UNKNOWN_REJECTED",
+                "solver": z3_solver_version(),
+                "unsat_core_ids": ["Z3_SOLVER_TASK_FAILED"],
+                "plan": null,
+                "reason_unknown": format!("solver task failed: {e}"),
+                "elapsed_micros": 0,
+                "smt2_script": "",
+                "smt2_sha256": ""
+            })),
+        )
+            .into_response(),
     }
 }
 
@@ -1332,5 +1412,26 @@ async fn execute_research_query(state: Arc<AppState>, params: ResearchQueryDto) 
         Ok(Ok(rep)) => (StatusCode::OK, Json(rep)).into_response(),
         Ok(Err(e)) => err_json(StatusCode::INTERNAL_SERVER_ERROR, e),
         Err(e) => err_json(StatusCode::INTERNAL_SERVER_ERROR, e.to_string()),
+    }
+}
+
+#[cfg(test)]
+mod z3_live_tests {
+    use super::run_live_z3_route_cases;
+
+    #[test]
+    fn live_z3_route_cases_are_decided_by_the_solver() {
+        let out = run_live_z3_route_cases();
+        assert_eq!(out["z3_verified"], true, "{out}");
+        let cases = out["cases"].as_array().expect("cases");
+        assert_eq!(cases.len(), 5);
+        assert_eq!(cases[0]["verdict"], "SAT");
+        assert!(cases[1..].iter().all(|c| c["verdict"] == "UNSAT"
+            && c["unsat_core"]
+                .as_array()
+                .is_some_and(|core| !core.is_empty())));
+        assert!(out["z3_status"]
+            .as_str()
+            .is_some_and(|s| s.contains("1 SAT / 4 UNSAT")));
     }
 }

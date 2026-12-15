@@ -599,6 +599,7 @@ route-panel-straits-why-none = Rota bir boğazdan geçmiyor.
 route-panel-margin = En düşük su payı
 route-panel-margin-value = { $m } m, { $nm } NM'de
 route-panel-need-vessel = Gemi seçin
+route-panel-need-draft = Su çekimi eksik
 route-panel-margin-why = Geminin altında kalan su. Gemi seçilince onun su çekimi ve hızla oluşan çökme hesaba katılır. Derinlik eğrisi modelden tahmindir, ölçülmüş deniz haritası değildir.
 route-panel-margin-jump = Bu noktaya git
 route-panel-warnings = Uyarılar

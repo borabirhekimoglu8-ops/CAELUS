@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -41,18 +41,77 @@ function allocateFreePort(): Promise<number> {
   });
 }
 
-async function waitForDaemonReady(origin: string, maxWaitMs = 8000): Promise<void> {
+function resolveOrBuildDaemonBinary(repoRoot: string): string {
+  const daemonBinName = process.platform === 'win32' ? 'caelus_daemon.exe' : 'caelus_daemon';
+  const envBin = (process.env.CAELUS_DAEMON_BIN || '').trim();
+  const candidates = [
+    ...(envBin ? [envBin] : []),
+    path.join(repoRoot, 'target', 'release', daemonBinName),
+    path.join(repoRoot, 'target', 'debug', daemonBinName),
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
+
+  // Hermetic fallback: build the real daemon binary if neither release nor debug artifact exists yet.
+  execFileSync('cargo', ['build', '-p', 'caelus_daemon', '--bin', 'caelus_daemon'], {
+    cwd: repoRoot,
+    stdio: 'pipe',
+  });
+  const builtDebug = path.join(repoRoot, 'target', 'debug', daemonBinName);
+  if (!fs.existsSync(builtDebug)) {
+    throw new Error(`cargo build succeeded but ${builtDebug} was not found.`);
+  }
+  return builtDebug;
+}
+
+function mergeLoopbackNoProxy(current: string | undefined): string {
+  const existing = (current || '')
+    .split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+  return Array.from(new Set([...existing, '127.0.0.1', 'localhost', '::1'])).join(',');
+}
+
+async function waitForDaemonReady(
+  origin: string,
+  proc: ChildProcess,
+  stderrChunks: string[],
+  maxWaitMs = 20_000
+): Promise<void> {
+  let spawnFailure: string | null = null;
+  let exitFailure: string | null = null;
+
+  proc.once('error', (err) => {
+    spawnFailure = err.message;
+  });
+  proc.once('exit', (code, signal) => {
+    exitFailure = `code=${code ?? 'null'} signal=${signal ?? 'null'}`;
+  });
+
   const start = performance.now();
   while (performance.now() - start < maxWaitMs) {
+    if (spawnFailure) {
+      throw new Error(`Failed to spawn caelus_daemon: ${spawnFailure}`);
+    }
+    if (exitFailure) {
+      const stderrTail = stderrChunks.join('').trim().slice(-600);
+      throw new Error(
+        `caelus_daemon exited before becoming ready (${exitFailure})${stderrTail ? `: ${stderrTail}` : ''}`
+      );
+    }
     try {
       const resp = await fetch(`${origin}/api/health`);
       if (resp.ok) return;
     } catch {
       // retry
     }
-    await new Promise((r) => setTimeout(r, 120));
+    await new Promise((r) => setTimeout(r, 100));
   }
-  throw new Error(`Daemon at ${origin} did not become ready within ${maxWaitMs}ms.`);
+  const stderrTail = stderrChunks.join('').trim().slice(-600);
+  throw new Error(
+    `Daemon at ${origin} did not become ready within ${maxWaitMs}ms.${stderrTail ? ` stderr: ${stderrTail}` : ''}`
+  );
 }
 
 function findDuckDbLibDirs(repoRoot: string): string[] {
@@ -104,8 +163,6 @@ function findDuckDbLibDirs(repoRoot: string): string[] {
 }
 
 describe('CARBON V1 — Global Maritime Agencies, Transparent Scorecards, BIMCO SOF & RFC 8785 JCS Kernel', () => {
-  const daemonBinName = process.platform === 'win32' ? 'caelus_daemon.exe' : 'caelus_daemon';
-  const daemonExe = path.join(process.cwd(), 'target', 'release', daemonBinName);
   const testSessionToken = crypto.randomBytes(32).toString('hex');
   let tempDir = '';
   let daemonPort = 0;
@@ -114,28 +171,38 @@ describe('CARBON V1 — Global Maritime Agencies, Transparent Scorecards, BIMCO 
   let daemonProc: ChildProcess | null = null;
 
   beforeAll(async () => {
-    // Allow localhost loopback fetches inside Vitest JSDOM fetch guard
+    // Allow localhost loopback fetches inside Vitest JSDOM fetch guard and bypass host HTTP proxies
+    const noProxy = mergeLoopbackNoProxy(process.env.NO_PROXY || process.env.no_proxy);
+    process.env.NO_PROXY = noProxy;
+    process.env.no_proxy = noProxy;
+
     setNetworkDisciplineMode('ONLINE_OPT_IN', '2026-12-01T12:00:00.000Z');
     setDaemonBearerToken(testSessionToken);
 
+    const daemonExe = resolveOrBuildDaemonBinary(process.cwd());
     tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'caelus-carbon-v1-test-'));
     daemonPort = await allocateFreePort();
     feedPort = await allocateFreePort();
     daemonOrigin = `http://127.0.0.1:${daemonPort}`;
 
     const duckDbLibDirs = findDuckDbLibDirs(process.cwd());
+    // Windows env keys are case-insensitive ('Path'); reuse the existing key so the override is not shadowed.
+    const pathKey = Object.keys(process.env).find((k) => k.toUpperCase() === 'PATH') ?? 'PATH';
     const prependPath = (current: string | undefined): string =>
       [...duckDbLibDirs, ...(current ? [current] : [])].join(path.delimiter);
 
+    const stderrChunks: string[] = [];
     daemonProc = spawn(daemonExe, [], {
       cwd: process.cwd(),
       env: {
         ...process.env,
+        NO_PROXY: noProxy,
+        no_proxy: noProxy,
         ...(duckDbLibDirs.length > 0
           ? {
               LD_LIBRARY_PATH: prependPath(process.env.LD_LIBRARY_PATH),
               DYLD_LIBRARY_PATH: prependPath(process.env.DYLD_LIBRARY_PATH),
-              PATH: prependPath(process.env.PATH),
+              [pathKey]: prependPath(process.env[pathKey]),
             }
           : {}),
         CAELUS_DAEMON_PORT: String(daemonPort),
@@ -147,11 +214,16 @@ describe('CARBON V1 — Global Maritime Agencies, Transparent Scorecards, BIMCO 
         CAELUS_SESSION_TOKEN: testSessionToken,
         CAELUS_HARVEST_TEST_LOOPBACK_ORIGIN: `http://127.0.0.1:${feedPort}`,
       },
-      stdio: 'ignore',
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
+    daemonProc.stderr?.on('data', (chunk: Buffer | string) => {
+      if (stderrChunks.length < 32) {
+        stderrChunks.push(chunk.toString());
+      }
     });
 
-    await waitForDaemonReady(daemonOrigin);
-  });
+    await waitForDaemonReady(daemonOrigin, daemonProc, stderrChunks);
+  }, 180_000);
 
   afterAll(async () => {
     setDaemonBearerToken(null);

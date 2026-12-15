@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-const BASE_URL = process.env.CAELUS_E2E_URL || 'http://127.0.0.1:5173';
+const BASE_URL = process.env.CAELUS_E2E_URL || 'http://127.0.0.1:4173';
 const DAEMON_URL = process.env.CAELUS_DAEMON_URL || 'http://127.0.0.1:8787';
 
 test.describe('CAELUS Core v7 — Live Daemon Living Mind E2E (BLIND-01..06)', () => {
