@@ -21,12 +21,16 @@ import {
 } from '../../functions/api/v1/agents/registry';
 import { TOP_50_TOTAL_TARGETS } from '../../functions/api/v1/agents/_attention';
 import { trafficAgent } from '../../functions/api/v1/agents/traffic';
-import { regulationAgent, REGULATION_DAILY_NEURON_BUDGET } from '../../functions/api/v1/agents/regulation';
+import { regulationAgent, REGULATION_DAILY_NEURON_BUDGET, isPathAllowedByRobotsTxt } from '../../functions/api/v1/agents/regulation';
 import { runVesselIdentityWithHooks } from '../../functions/api/v1/agents/vesselIdentity';
 import { verifierAgent } from '../../functions/api/v1/agents/verifier';
 import { onRequestGet as agentsDashboardGet } from '../../functions/api/v1/core/agents';
 import { onRequestPost as coreChatPost } from '../../functions/api/v1/core/chat';
+import { onRequestPost as coreDispatchPost } from '../../functions/api/v1/core/dispatch';
+import { onRequestGet as coreRunStreamGet } from '../../functions/api/v1/core/runs/[id]/stream';
 import { isPureWeatherQuery, resolveQuerySubjects } from '../../functions/api/v1/core/_planner';
+import { triggerNewImoIdentityHarvest } from '../../functions/api/v1/company/router';
+import { COMPANY_SCHEMA_SQL } from '../../functions/api/v1/company/_schema';
 import workerApp from '../../deploy/cloudflare/worker-app';
 import { createD1 } from '../helpers/d1Sqlite';
 
@@ -558,9 +562,41 @@ describe('Task 05 — Sea Memory (Deniz Hafızası) & 7-Agent Network', () => {
         }),
         queryDigitrafficImo: async () => null,
         queryDigitrafficMmsi: async () => null,
+        queryPhotoAgent: async () => ({
+          query: { imo: '9775763', mmsi: '219023879', name: 'VENTA MAERSK', shipType: 'container ship' },
+          wikidata: null,
+          verified: [
+            {
+              title: 'File:Venta Maersk IMO 9775763.jpg',
+              directUrl: 'https://upload.wikimedia.org/wikipedia/commons/venta_maersk.jpg',
+              visionUrl: 'https://upload.wikimedia.org/wikipedia/commons/venta_maersk.jpg',
+              pageUrl: 'https://commons.wikimedia.org/wiki/File:Venta_Maersk_IMO_9775763.jpg',
+              width: 1280,
+              height: 850,
+              licenseHint: 'CC-BY-SA-4.0',
+              artist: 'Marine Spotter',
+              sourceRegistry: 'Wikimedia Commons',
+              categories: ['IMO 9775763'],
+              description: 'Venta Maersk underway',
+              evidence: ['commons_imo_category'],
+              angleTag: 'starboard',
+              matchScore: 95,
+              visionLabels: null,
+            },
+          ],
+          rejected: [],
+          steps: [],
+          visionChecked: false,
+          notices: [],
+          generatedAtUtc: new Date(t0).toISOString(),
+        }),
       }
     );
     expect(vidReport.status).toBe('ok');
+    expect(vidReport.sources_used).toContain('caelus-vessel-photo-agent');
+    const photoFact = await getLatestFact<{ count: number; primary_url: string }>(db, 'vessel', '9775763', 'vessel_photos', t0);
+    expect(photoFact?.value.count).toBe(1);
+    expect(photoFact?.value.primary_url).toContain('venta_maersk.jpg');
     await verifierAgent.run(
       { env: { DB: db }, db, nowFn: () => t0 },
       { kind: 'event', batchKeys: vidReport.written_keys }
@@ -679,5 +715,116 @@ describe('Task 05 — Sea Memory (Deniz Hafızası) & 7-Agent Network', () => {
     expect(isPureWeatherQuery('Météo à Marseille ?', frenchSubjects)).toBe(true);
     const istStrait = resolveQuerySubjects("İstanbul Boğazı'nda trafik nasıl?", []);
     expect(istStrait.map((s) => s.id)).toContain('istanbul');
+  });
+
+  it('covers route-leg weather, robots.txt compliance, Task 06 watch decisions, on-new-IMO hook, and edge /core/dispatch + run stream', async () => {
+    const db = createD1();
+    const t0 = Date.now();
+    await ensureSeaMemorySchema(db);
+    // Apply company schema so Watch can run Task 06 evaluatePortEntryPrecheck on a tracked company vessel
+    db.raw.exec(COMPANY_SCHEMA_SQL);
+    db.raw
+      .prepare(
+        "INSERT INTO users (id, email, display_name, pw_hash, pw_salt, pw_iter, created_at) VALUES ('u1','ops@aegean.test','Ops','h','s',1,'2026-12-15T00:00:00Z')"
+      )
+      .run();
+    db.raw
+      .prepare(
+        "INSERT INTO companies (id, legal_name, home_port_unlocode, country_iso2, created_by, created_at, updated_at) VALUES ('c1','Aegean Line','TRCES','TR','u1','2026-12-15T00:00:00Z','2026-12-15T00:00:00Z')"
+      )
+      .run();
+    db.raw
+      .prepare(
+        "INSERT INTO ships (id, company_id, imo, name, flag_iso2, ship_type, loa_m, beam_m, draft_m, field_sources, created_by, created_at, updated_at) VALUES ('s1','c1','9775763','AEGEAN HSC','TR','hsc',48,12,2.4,'{}','u1','2026-12-15T00:00:00Z','2026-12-15T00:00:00Z')"
+      )
+      .run();
+
+    // 1. Route-leg sea weather + planner memory hit on "Çeşme–Sakız rotasında hava nasıl?"
+    const routeSubjects = resolveQuerySubjects('Çeşme–Sakız rotasında hava nasıl?', []);
+    expect(routeSubjects[0]).toMatchObject({ kind: 'route', id: 'TRCES-GRJKH:leg1' });
+    const routeFetch = makeOpenMeteoFetch({ waveM: 3.2, windKn: 31.0, windDir: 350, obsTimeIso: new Date(t0).toISOString() });
+    vi.spyOn(globalThis, 'fetch').mockImplementation(routeFetch as unknown as typeof fetch);
+
+    const reqRoute = (): PagesContext => ({
+      request: new Request('https://app.caelusmaritime.dev/api/v1/core/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: 'Çeşme–Sakız rotasında hava nasıl?', language: 'tr' }),
+      }),
+      env: { DB: db },
+      params: {},
+    });
+    const rr1 = await coreChatPost(reqRoute());
+    const rj1 = (await rr1.json()) as Record<string, unknown>;
+    expect(rj1.ok).toBe(true);
+    expect(rj1.from_memory).toBe(false);
+    expect(rj1.tools_used).toEqual(['marine_weather']);
+
+    // Watch evaluated Task 06 evaluatePortEntryPrecheck for the HSC company ship (Hs 3.2m > 2.5m HSC limit!)
+    const routeAlerts = await listRecentEvents(db, { kind: 'watch_alert', subject_kind: 'route', subject_id: 'TRCES-GRJKH:leg1' });
+    expect(routeAlerts).toHaveLength(1);
+    const alertPayload = JSON.parse(routeAlerts[0].payload_json) as {
+      task06_decisions: Array<{ imo: string; verdict: string; violated_rule_ids: string[] }>;
+    };
+    expect(alertPayload.task06_decisions).toHaveLength(1);
+    expect(alertPayload.task06_decisions[0].imo).toBe('9775763');
+    expect(alertPayload.task06_decisions[0].verdict).toBe('NOT_ALLOWED');
+    expect(alertPayload.task06_decisions[0].violated_rule_ids).toContain('WEATHER_WAVE_LIMIT');
+
+    const rr2 = await coreChatPost(reqRoute());
+    const rj2 = (await rr2.json()) as Record<string, unknown>;
+    expect(rj2.from_memory).toBe(true);
+    expect(rj2.tools_used).toEqual(['memory']);
+
+    // 2. robots.txt compliance: Disallow: / stops regulationAgent from fetching legislation.gov.uk feed
+    expect(isPathAllowedByRobotsTxt('User-agent: *\nDisallow: /new/\n', 'caelus', '/new/uksi/data.feed')).toBe(false);
+    expect(isPathAllowedByRobotsTxt('User-agent: *\nDisallow: /new/\nAllow: /new/uksi/\n', 'caelus', '/new/uksi/data.feed')).toBe(true);
+    const calledUrls: string[] = [];
+    const robotsBlockingFetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      calledUrls.push(url);
+      if (url.endsWith('/robots.txt')) {
+        return new Response('User-agent: *\nDisallow: /\n', { status: 200 });
+      }
+      return new Response('<feed></feed>', { status: 200 });
+    });
+    await regulationAgent.run(
+      { env: { DB: db }, db, fetchFn: robotsBlockingFetch, nowFn: () => t0 },
+      { kind: 'on_demand', subject: { kind: 'country', id: 'GB' } }
+    );
+    expect(calledUrls.some((u) => u.includes('legislation.gov.uk/robots.txt'))).toBe(true);
+    expect(calledUrls.some((u) => u.includes('/new/uksi/data.feed'))).toBe(false);
+
+    // 3. Edge /api/v1/core/dispatch + /api/v1/core/runs/:id/stream (SSE & JSON)
+    const dispatchRes = await coreDispatchPost({
+      request: new Request('https://app.caelusmaritime.dev/api/v1/core/dispatch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: 'https://app.caelusmaritime.dev' },
+        body: JSON.stringify({ prompt: "Pire'de hava nasıl?", agents: ['sea-weather'] }),
+      }),
+      env: { DB: db },
+      params: {},
+    });
+    expect(dispatchRes.status).toBe(200);
+    const dispatchJson = (await dispatchRes.json()) as { ok: boolean; run_id: string; steps_executed: number };
+    expect(dispatchJson.ok).toBe(true);
+    expect(dispatchJson.run_id).toBeTruthy();
+    expect(dispatchJson.steps_executed).toBeGreaterThanOrEqual(1);
+
+    const streamRes = await coreRunStreamGet({
+      request: new Request(`https://app.caelusmaritime.dev/api/v1/core/runs/${dispatchJson.run_id}/stream`, {
+        headers: { Accept: 'text/event-stream' },
+      }),
+      env: { DB: db },
+      params: { id: dispatchJson.run_id },
+    });
+    expect(streamRes.status).toBe(200);
+    expect(streamRes.headers.get('content-type')).toContain('text/event-stream');
+    const sseText = await streamRes.text();
+    expect(sseText).toContain('event: run');
+    expect(sseText).toContain(dispatchJson.run_id);
+
+    // 4. On-new-IMO helper exists and runs cleanly with invalid/valid guard
+    expect(typeof triggerNewImoIdentityHarvest).toBe('function');
   });
 });

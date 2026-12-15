@@ -37,9 +37,20 @@ export interface AttentionVessel {
   draft_m: number | null;
 }
 
+export interface AttentionRouteLeg {
+  id: string;
+  name: string;
+  fromUnlocode: string;
+  toUnlocode: string;
+  lat: number;
+  lon: number;
+  priority: 'company' | 'top50';
+}
+
 export interface AttentionScope {
   ports: AttentionPort[];
   straits: AttentionStrait[];
+  routes: AttentionRouteLeg[];
   vessels: AttentionVessel[];
   countries: string[];
 }
@@ -104,6 +115,16 @@ export const TOP_42_PORTS: readonly AttentionPort[] = [
 
 export const TOP_50_TOTAL_TARGETS = TOP_42_PORTS.length + TOP_8_STRAITS.length; // 50
 
+/** High-traffic tracked maritime corridor route legs (sea midpoints for hourly sea-weather monitoring). */
+export const TOP_TRACKED_ROUTE_LEGS: readonly AttentionRouteLeg[] = [
+  { id: 'TRCES-GRJKH:leg1', name: 'Cesme – Chios Strait Leg', fromUnlocode: 'TRCES', toUnlocode: 'GRJKH', lat: 38.352, lon: 26.215, priority: 'top50' },
+  { id: 'GRPIR-TRIST:leg1', name: 'Piraeus – Istanbul Aegean Leg', fromUnlocode: 'GRPIR', toUnlocode: 'TRIST', lat: 39.25, lon: 25.65, priority: 'top50' },
+  { id: 'GRPIR-TRIZM:leg1', name: 'Piraeus – Izmir Central Aegean Leg', fromUnlocode: 'GRPIR', toUnlocode: 'TRIZM', lat: 38.18, lon: 25.4, priority: 'top50' },
+  { id: 'NLRTM-GBFXT:leg1', name: 'Rotterdam – Felixstowe North Sea Leg', fromUnlocode: 'NLRTM', toUnlocode: 'GBFXT', lat: 51.96, lon: 2.72, priority: 'top50' },
+  { id: 'ESALG-MAPTM:leg1', name: 'Algeciras – Tanger Med Gibraltar Leg', fromUnlocode: 'ESALG', toUnlocode: 'MAPTM', lat: 35.99, lon: -5.48, priority: 'top50' },
+  { id: 'SGSIN-MYPKG:leg1', name: 'Singapore – Port Klang Malacca Leg', fromUnlocode: 'SGSIN', toUnlocode: 'MYPKG', lat: 2.13, lon: 102.6, priority: 'top50' },
+];
+
 const PORT_BY_CODE = new Map<string, AttentionPort>(TOP_42_PORTS.map((p) => [p.unlocode, p]));
 
 export function findTopAttentionPort(unlocode: string): AttentionPort | null {
@@ -113,6 +134,24 @@ export function findTopAttentionPort(unlocode: string): AttentionPort | null {
 export function findTopAttentionStrait(straitId: string): AttentionStrait | null {
   const norm = straitId.trim().toLowerCase();
   return TOP_8_STRAITS.find((s) => s.id === norm) ?? null;
+}
+
+export function findTrackedRouteLeg(idOrPair: string): AttentionRouteLeg | null {
+  const norm = idOrPair.trim().toUpperCase();
+  const direct = TOP_TRACKED_ROUTE_LEGS.find((r) => r.id.toUpperCase() === norm);
+  if (direct) return direct;
+  const pair = norm.split(':')[0];
+  const parts = pair.split('-').map((s) => s.trim()).filter(Boolean);
+  if (parts.length === 2) {
+    const [a, b] = parts;
+    const match = TOP_TRACKED_ROUTE_LEGS.find(
+      (r) =>
+        (r.fromUnlocode === a && r.toUnlocode === b) ||
+        (r.fromUnlocode === b && r.toUnlocode === a)
+    );
+    if (match) return match;
+  }
+  return null;
 }
 
 /**
@@ -168,9 +207,21 @@ export async function loadAttentionScope(db: D1DatabaseLike | undefined): Promis
     }
   }
 
+  const companyPortCodes = new Set(
+    Array.from(portMap.values())
+      .filter((p) => p.priority === 'company')
+      .map((p) => p.unlocode)
+  );
+  const routes: AttentionRouteLeg[] = TOP_TRACKED_ROUTE_LEGS.map((r) =>
+    companyPortCodes.has(r.fromUnlocode) || companyPortCodes.has(r.toUnlocode)
+      ? { ...r, priority: 'company' }
+      : r
+  );
+
   return {
     ports: Array.from(portMap.values()),
     straits: [...TOP_8_STRAITS],
+    routes,
     vessels,
     countries: Array.from(countrySet),
   };

@@ -10,7 +10,13 @@
  * Deterministic only (`dailyNeuronBudget = 0`).
  */
 import { CAELUS_EDGE_UA, knotsToBeaufort, resolvePortCoordinate } from '../_live_maritime_edge';
-import { findTopAttentionPort, loadAttentionScope, selectRotatingSlice } from './_attention';
+import {
+  findTopAttentionPort,
+  findTopAttentionStrait,
+  findTrackedRouteLeg,
+  loadAttentionScope,
+  selectRotatingSlice,
+} from './_attention';
 import {
   beginAgentRun,
   executeWithFallbackChain,
@@ -237,7 +243,7 @@ export const seaWeatherAgent: CaelusAgent = {
   schedule: 'hourly (0 * * * *) + on_demand',
   scheduleCadenceMin: 60,
   modelTier: 'deterministic',
-  maxSteps: 4,
+  maxSteps: 6,
   dailyNeuronBudget: 0,
   sources: SEA_WEATHER_SOURCES,
 
@@ -275,6 +281,31 @@ export const seaWeatherAgent: CaelusAgent = {
               lon = coord.lon;
             }
           }
+        } else if ((typeof lat !== 'number' || typeof lon !== 'number') && sub.kind === 'strait') {
+          const st = findTopAttentionStrait(sub.id);
+          if (st) {
+            lat = st.lat;
+            lon = st.lon;
+            name = name ?? st.name;
+          }
+        } else if ((typeof lat !== 'number' || typeof lon !== 'number') && sub.kind === 'route') {
+          const leg = findTrackedRouteLeg(sub.id);
+          if (leg) {
+            lat = leg.lat;
+            lon = leg.lon;
+            name = name ?? leg.name;
+          } else {
+            const pair = sub.id.split(':')[0].split('-');
+            if (pair.length === 2) {
+              const p1 = findTopAttentionPort(pair[0]) ?? resolvePortCoordinate(null, null, pair[0]);
+              const p2 = findTopAttentionPort(pair[1]) ?? resolvePortCoordinate(null, null, pair[1]);
+              if (p1 && p2) {
+                lat = Number(((p1.lat + p2.lat) / 2).toFixed(4));
+                lon = Number(((p1.lon + p2.lon) / 2).toFixed(4));
+                name = name ?? `${pair[0]} – ${pair[1]}`;
+              }
+            }
+          }
         }
         if (typeof lat === 'number' && typeof lon === 'number' && Number.isFinite(lat) && Number.isFinite(lon)) {
           targets.push({ kind: sub.kind, id: sub.id, name, lat, lon });
@@ -284,13 +315,22 @@ export const seaWeatherAgent: CaelusAgent = {
         const companyPorts = scope.ports.filter((p) => p.priority === 'company');
         const topPorts = scope.ports.filter((p) => p.priority !== 'company');
         const hourSlot = Math.floor(nowMs / 3_600_000);
-        // Up to 6 ports per hourly tick (company ports prioritized first) -> stays inside D1 free-plan invocation cap
-        const chosen = [
-          ...companyPorts.slice(0, 3),
-          ...selectRotatingSlice(topPorts, Math.max(1, 6 - Math.min(3, companyPorts.length)), hourSlot * 4),
+        // Up to 4 rotating ports + 2 rotating tracked route legs per hourly tick (stays inside D1 free-plan cap)
+        const chosenPorts = [
+          ...companyPorts.slice(0, 2),
+          ...selectRotatingSlice(topPorts, Math.max(1, 4 - Math.min(2, companyPorts.length)), hourSlot * 4),
         ];
-        for (const p of chosen) {
+        for (const p of chosenPorts) {
           targets.push({ kind: 'port', id: p.unlocode, name: p.name, lat: p.lat, lon: p.lon });
+        }
+        const companyRoutes = scope.routes.filter((r) => r.priority === 'company');
+        const otherRoutes = scope.routes.filter((r) => r.priority !== 'company');
+        const chosenRoutes = [
+          ...companyRoutes.slice(0, 1),
+          ...selectRotatingSlice(otherRoutes, Math.max(1, 2 - Math.min(1, companyRoutes.length)), hourSlot * 2),
+        ];
+        for (const leg of chosenRoutes) {
+          targets.push({ kind: 'route', id: leg.id, name: leg.name, lat: leg.lat, lon: leg.lon });
         }
       }
 

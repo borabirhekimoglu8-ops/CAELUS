@@ -13,7 +13,11 @@
  *     and writes live tool results back into Sea Memory so subsequent queries are instant.
  */
 import type { D1DatabaseLike, PagesContext } from '../../_shared';
-import { findTopAttentionPort, findTopAttentionStrait } from '../agents/_attention';
+import {
+  findTopAttentionPort,
+  findTopAttentionStrait,
+  findTrackedRouteLeg,
+} from '../agents/_attention';
 import {
   getLatestFact,
   writeFact,
@@ -183,6 +187,27 @@ function extractSubjectsFromText(text: string): Subject[] {
     }
   }
 
+  // Two distinct ports + corridor/route phrasing -> add route leg subject ahead of individual ports
+  const portSubjects = out.filter((s) => s.kind === 'port');
+  if (
+    portSubjects.length >= 2 &&
+    /(?:rota\p{L}*|hat\p{L}*|arasında|arasinda|route|corridor|ferry|sefer|geçiş|[–—-])/iu.test(folded)
+  ) {
+    const p1 = portSubjects[0];
+    const p2 = portSubjects[1];
+    const pairKey = `${p1.id}-${p2.id}`;
+    const knownLeg = findTrackedRouteLeg(pairKey);
+    const lat = knownLeg?.lat ?? (p1.lat != null && p2.lat != null ? Number(((p1.lat + p2.lat) / 2).toFixed(4)) : undefined);
+    const lon = knownLeg?.lon ?? (p1.lon != null && p2.lon != null ? Number(((p1.lon + p2.lon) / 2).toFixed(4)) : undefined);
+    out.unshift({
+      kind: 'route',
+      id: knownLeg?.id ?? `${pairKey}:leg1`,
+      label: knownLeg?.name ?? `${p1.label ?? p1.id} – ${p2.label ?? p2.id}`,
+      lat,
+      lon,
+    });
+  }
+
   return out;
 }
 
@@ -204,7 +229,7 @@ export function resolveQuerySubjects(
 const WEATHER_INTENT_RE =
   /(?<![\p{L}\p{N}_])(?:hava|dalga\p{L}*|rüzg[âa]r\p{L}*|fırtına\p{L}*|firtina\p{L}*|deniz\s*durumu|görüş|gorus|sıcaklık|sicaklik|swell|weather|wave\p{L}*|wind\p{L}*|sea\s*state|visibility|καιρ\p{L}*|κύμα\p{L}*|άνεμ\p{L}*|météo|vague\p{L}*|vent\p{L}*)(?![\p{L}\p{N}_])/iu;
 const COMPLEX_OR_NON_WEATHER_RE =
-  /(?<![\p{L}\p{N}_])(?:belge\p{L}*|sertifika\p{L}*|evrak\p{L}*|giriş\p{L}*|giris\p{L}*|acente\p{L}*|agent\p{L}*|rota\p{L}*|harita\p{L}*|ekran\p{L}*|aç|ac|open|varır|varir|eta|ne\s*zaman|kârlı|karli|hat|bilet\p{L}*|fiyat\p{L}*|filo\p{L}*|mou|mevzuat\p{L}*|kural\p{L}*|rule\p{L}*|allowed|girebilir|permit\p{L}*|solas|marpol|un\/locode|kodu\s*ne)(?![\p{L}\p{N}_])/iu;
+  /(?<![\p{L}\p{N}_])(?:belge\p{L}*|sertifika\p{L}*|evrak\p{L}*|giriş\p{L}*|giris\p{L}*|acente\p{L}*|agent\p{L}*|harita\p{L}*|ekran\p{L}*|aç|ac|open|varır|varir|eta|ne\s*zaman|kârlı|karli|bilet\p{L}*|fiyat\p{L}*|filo\p{L}*|mou|mevzuat\p{L}*|kural\p{L}*|rule\p{L}*|allowed|girebilir|permit\p{L}*|solas|marpol|un\/locode|kodu\s*ne)(?![\p{L}\p{N}_])/iu;
 const VESSEL_IDENTITY_INTENT_RE =
   /(?<![\p{L}\p{N}_])(?:bayra[ğg]\p{L}*|flag|adı\s*ve\s*tipi|tipi\s*ne|gemi.*hakkında|gross\s*ton\p{L}*|tonaj\p{L}*|ship\s*type|particulars|identity)(?![\p{L}\p{N}_])/iu;
 const NAV_WARNING_INTENT_RE =
@@ -230,7 +255,7 @@ export function isPureWeatherQuery(query: string, subjects: Subject[]): boolean 
   return (
     WEATHER_INTENT_RE.test(folded) &&
     !COMPLEX_OR_NON_WEATHER_RE.test(folded) &&
-    subjects.some((s) => s.kind === 'port' || s.kind === 'strait')
+    subjects.some((s) => s.kind === 'route' || s.kind === 'port' || s.kind === 'strait')
   );
 }
 
@@ -417,13 +442,15 @@ export async function planFromSeaMemory(
     const predsToCheck =
       sub.kind === 'port'
         ? ['marine_weather', 'port_nav_warnings']
-        : sub.kind === 'vessel'
-          ? ['vessel_identity', 'vessel_position']
-          : sub.kind === 'strait'
-            ? ['strait_queue', 'marine_weather']
-            : sub.kind === 'country'
-              ? ['country_regulations']
-              : [];
+        : sub.kind === 'route'
+          ? ['marine_weather']
+          : sub.kind === 'vessel'
+            ? ['vessel_identity', 'vessel_position']
+            : sub.kind === 'strait'
+              ? ['strait_queue', 'marine_weather']
+              : sub.kind === 'country'
+                ? ['country_regulations']
+                : [];
 
     for (const pred of predsToCheck) {
       const f = await getLatestFact(db, sub.kind, sub.id, pred, nowMs);
@@ -434,7 +461,9 @@ export async function planFromSeaMemory(
   // 2. Pure weather query: answer straight from fresh Sea Memory (< 150 ms, `tools_used: ['memory']`),
   //    or dispatch `sea-weather` agent on demand when missing/stale so the next query hits fresh memory!
   if (isPureWeatherQuery(params.query, subjects)) {
-    const locSubject = subjects.find((s) => s.kind === 'port' || s.kind === 'strait')!;
+    const locSubject =
+      subjects.find((s) => s.kind === 'route') ??
+      subjects.find((s) => s.kind === 'port' || s.kind === 'strait')!;
     const existing = hits.find(
       (h) => h.fact.subject_kind === locSubject.kind && h.fact.subject_id === locSubject.id && h.fact.predicate === 'marine_weather'
     );
@@ -483,7 +512,7 @@ export async function planFromSeaMemory(
     }
   }
 
-  // 3. Pure vessel identity query: serve directly when a fresh fact already exists in Sea Memory
+  // 3. Pure vessel identity query: serve directly when a fresh fact exists, or dispatch `vessel-identity` on demand
   if (isPureVesselIdentityQuery(params.query, subjects)) {
     const vesselSub = subjects.find((s) => s.kind === 'vessel')!;
     const existing = hits.find(
@@ -502,6 +531,33 @@ export async function planFromSeaMemory(
         },
         resolution: { subjects, predicates, hits, promptContext: '' },
       };
+    }
+
+    const pipe = await runAgentPipeline(
+      { env: context.env, db, nowFn: () => nowMs, origin: new URL(context.request.url).origin },
+      'vessel-identity',
+      { kind: 'on_demand', subject: vesselSub, reason: 'chat_planner_imo_miss' }
+    );
+    if (pipe.primary.status !== 'error') {
+      const freshId = await getLatestFact<VesselIdentityFactValue>(db, 'vessel', vesselSub.id, 'vessel_identity', nowMs);
+      if (freshId && freshId.fresh) {
+        const hit = toHitSummary(freshId);
+        return {
+          direct: {
+            answerText: formatVesselIdentityFromMemory(freshId, params.language),
+            sources: [{ label: freshId.source_id, url: freshId.source_url }],
+            tools_used: ['vessel_lookup'],
+            memory_hits: [hit],
+            agents_dispatched: [
+              'vessel-identity',
+              ...(pipe.verifier ? ['verifier'] : []),
+              ...(pipe.watch ? ['watch'] : []),
+            ],
+            from_memory: false,
+          },
+          resolution: { subjects, predicates, hits: [{ fact: freshId, summary: hit }], promptContext: '' },
+        };
+      }
     }
   }
 

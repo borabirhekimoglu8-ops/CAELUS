@@ -150,6 +150,82 @@ export function computeRegulationDiff(
   };
 }
 
+/**
+ * RFC 9309 robots.txt path evaluator (longest matching Allow/Disallow prefix for `userAgentToken` or `*`).
+ */
+export function isPathAllowedByRobotsTxt(
+  robotsBody: string,
+  userAgentToken: string,
+  pathname: string
+): boolean {
+  const uaLower = userAgentToken.trim().toLowerCase();
+  const targetPath = pathname.startsWith('/') ? pathname : `/${pathname}`;
+  const groups: Array<{ agents: string[]; rules: Array<{ allow: boolean; prefix: string }> }> = [];
+  let current: { agents: string[]; rules: Array<{ allow: boolean; prefix: string }> } | null = null;
+  let seenRuleInGroup = false;
+
+  for (const rawLine of robotsBody.split(/\r?\n/)) {
+    const line = rawLine.replace(/#.*$/, '').trim();
+    if (!line) continue;
+    const colon = line.indexOf(':');
+    if (colon <= 0) continue;
+    const field = line.slice(0, colon).trim().toLowerCase();
+    const value = line.slice(colon + 1).trim();
+    if (field === 'user-agent') {
+      if (!current || seenRuleInGroup) {
+        current = { agents: [], rules: [] };
+        groups.push(current);
+        seenRuleInGroup = false;
+      }
+      current.agents.push(value.toLowerCase());
+    } else if ((field === 'disallow' || field === 'allow') && current) {
+      seenRuleInGroup = true;
+      if (value) {
+        current.rules.push({ allow: field === 'allow', prefix: value });
+      }
+    }
+  }
+
+  const specific = groups.filter((g) => g.agents.some((a) => a !== '*' && uaLower.includes(a)));
+  const matchedGroups = specific.length > 0 ? specific : groups.filter((g) => g.agents.includes('*'));
+  if (matchedGroups.length === 0) return true;
+
+  let bestLen = -1;
+  let bestAllow = true;
+  for (const g of matchedGroups) {
+    for (const r of g.rules) {
+      const cleanPrefix = r.prefix.replace(/\*.*$/, '');
+      if (!cleanPrefix || !targetPath.startsWith(cleanPrefix)) continue;
+      if (cleanPrefix.length > bestLen || (cleanPrefix.length === bestLen && r.allow)) {
+        bestLen = cleanPrefix.length;
+        bestAllow = r.allow;
+      }
+    }
+  }
+  return bestAllow;
+}
+
+export async function checkRobotsTxtAllowed(
+  targetUrl: string,
+  fetchFn: typeof fetch,
+  cache?: Map<string, string | null>
+): Promise<boolean> {
+  let parsed: URL;
+  try {
+    parsed = new URL(targetUrl);
+  } catch {
+    return false;
+  }
+  const origin = parsed.origin;
+  let body: string | null | undefined = cache?.get(origin);
+  if (body === undefined) {
+    body = await fetchTextSafe(`${origin}/robots.txt`, fetchFn, 2500);
+    cache?.set(origin, body);
+  }
+  if (!body) return true; // RFC 9309: missing/404 robots.txt permits automated access
+  return isPathAllowedByRobotsTxt(body, 'caelus', parsed.pathname);
+}
+
 async function fetchTextSafe(url: string, fetchFn: typeof fetch, timeoutMs = 4500): Promise<string | null> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
@@ -209,6 +285,7 @@ export const regulationAgent: CaelusAgent = {
         targetCountries.push(...scope.countries.slice(0, 4));
       }
 
+      const robotsCache = new Map<string, string | null>();
       for (const country of targetCountries) {
         const candidates = [];
 
@@ -216,6 +293,8 @@ export const regulationAgent: CaelusAgent = {
           candidates.push({
             source: REGULATION_SOURCES[0],
             execute: async (): Promise<RegulationSnapshot | null> => {
+              const allowed = await checkRobotsTxtAllowed(REGULATION_SOURCES[0].url, fetchFn, robotsCache);
+              if (!allowed) return null;
               const xml = await fetchTextSafe(REGULATION_SOURCES[0].url, fetchFn);
               if (!xml) return null;
               const items = parseAtomMaritimeNotices(xml, REGULATION_SOURCES[0].url);
@@ -233,6 +312,8 @@ export const regulationAgent: CaelusAgent = {
           candidates.push({
             source: REGULATION_SOURCES[1],
             execute: async (): Promise<RegulationSnapshot | null> => {
+              const allowed = await checkRobotsTxtAllowed(REGULATION_SOURCES[1].url, fetchFn, robotsCache);
+              if (!allowed) return null;
               const raw = await fetchTextSafe(REGULATION_SOURCES[1].url, fetchFn);
               if (!raw) return null;
               const parsed = JSON.parse(raw) as {

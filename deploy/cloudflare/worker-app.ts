@@ -11,6 +11,8 @@ import * as basemapPmtiles from '../../functions/api/tiles/basemap.pmtiles';
 import * as v1Agencies from '../../functions/api/v1/agencies';
 import * as v1CoreAgents from '../../functions/api/v1/core/agents';
 import * as v1CoreChat from '../../functions/api/v1/core/chat';
+import * as v1CoreDispatch from '../../functions/api/v1/core/dispatch';
+import * as v1CoreRunStream from '../../functions/api/v1/core/runs/[id]/stream';
 import { handleV7CoreEdgeRoute } from '../../functions/api/v1/core/v7_edge';
 import * as v1FeedsStatus from '../../functions/api/v1/feeds/status';
 import * as v1Invariants from '../../functions/api/v1/invariants';
@@ -90,7 +92,7 @@ async function routeApiRequest(
   };
 
   // Company ecosystem: accounts, company profile, roles, manually entered fleet and photos.
-  const companyResponse = await handleCompanyApi(request, env, pathname);
+  const companyResponse = await handleCompanyApi(request, env, pathname, ctx.waitUntil);
   if (companyResponse) return finishMethodResponse(method, companyResponse);
 
   // Port entity evidence chain: verified agents, authorities, derived views, DNS/meta claims, port-call-gated ratings.
@@ -201,6 +203,27 @@ async function routeApiRequest(
   if (pathname === '/api/v1/core/agents') {
     if (method === 'GET' || method === 'HEAD') {
       return finishMethodResponse(method, await v1CoreAgents.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/core/dispatch') {
+    if (method === 'POST') {
+      return v1CoreDispatch.onRequestPost(ctx);
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  const coreRunStreamMatch = /^\/api\/v1\/core\/runs\/([^/]+)\/stream$/.exec(pathname);
+  if (coreRunStreamMatch) {
+    if (method === 'GET' || method === 'HEAD') {
+      const streamCtx: PagesContext<{ id: string }> = {
+        request,
+        env,
+        params: { id: decodeURIComponent(coreRunStreamMatch[1]) },
+        waitUntil: ctx.waitUntil,
+      };
+      return finishMethodResponse(method, await v1CoreRunStream.onRequestGet(streamCtx));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }

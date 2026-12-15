@@ -248,12 +248,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     });
   }
 
-  // PATH 2: Workers AI with the app's own tools.
-  if (!aiBinding) {
-    return jsonResponse({ ok: false, ai_binding_active: false, error: 'WORKERS_AI_BINDING_UNAVAILABLE' }, 503);
-  }
-
-  // Each answer can take several 70B model rounds: same-origin, per-IP and daily limits apply.
+  // Each answer is guarded by same-origin, per-IP and daily limits.
   const blocked = await guardPaidEndpoint(context, 'chat');
   if (blocked) return blocked;
 
@@ -280,7 +275,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     return jsonResponse({
       ok: true,
       engine: planned.direct.from_memory ? 'caelus-sea-memory' : 'caelus-agent-planner',
-      ai_binding_active: true,
+      ai_binding_active: Boolean(aiBinding),
       model: 'deterministic-memory',
       grounded: true,
       from_memory: planned.direct.from_memory,
@@ -297,6 +292,11 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       ui_actions: [],
       timestamp_utc: nowUtc,
     });
+  }
+
+  // PATH 2: Workers AI with the app's own tools.
+  if (!aiBinding) {
+    return jsonResponse({ ok: false, ai_binding_active: false, error: 'WORKERS_AI_BINDING_UNAVAILABLE' }, 503);
   }
 
   const baseSystem = systemPrompt(language, contextSummary, nowUtc.slice(0, 10));
