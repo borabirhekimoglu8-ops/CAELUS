@@ -1,5 +1,7 @@
 import {
   evaluateDeterministicQuadCore,
+  evaluateOntologyImpactGraph,
+  optimizeSpeedAndScheduleHighs,
   searchCheckedNotebookDocsOrama,
   type NotebookIndexDoc,
   type QuadCoreEvaluationInput,
@@ -12,6 +14,12 @@ export type WorkerRequestMessage =
       type: 'EVALUATE_QUAD_CORE';
       payload: QuadCoreEvaluationInput;
       /** Arayüz dili: işçinin kendi dil durumu varsayılan olarak İngilizcedir, metinler bu dilde üretilir. */
+      locale?: ActiveLocaleCode;
+    }
+  | {
+      id: string;
+      type: 'EVALUATE_OPT_AND_IMPACT';
+      payload: QuadCoreEvaluationInput;
       locale?: ActiveLocaleCode;
     }
   | {
@@ -29,6 +37,11 @@ self.onmessage = async (event: MessageEvent<WorkerRequestMessage>) => {
       if (msg.locale) setActiveLocale(msg.locale);
       const result = await evaluateDeterministicQuadCore(msg.payload);
       self.postMessage({ id: msg.id, ok: true, result });
+    } else if (msg.type === 'EVALUATE_OPT_AND_IMPACT') {
+      if (msg.locale) setActiveLocale(msg.locale);
+      const optimization = await optimizeSpeedAndScheduleHighs(msg.payload);
+      const impactGraph = evaluateOntologyImpactGraph(msg.payload, optimization);
+      self.postMessage({ id: msg.id, ok: true, result: { optimization, impactGraph } });
     } else if (msg.type === 'SEARCH_NOTEBOOK') {
       const result = await searchCheckedNotebookDocsOrama(
         msg.payload.docs,

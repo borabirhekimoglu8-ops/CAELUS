@@ -457,6 +457,13 @@ for (const mirrorDir of [siteOutDir, distOutDir]) {
   fs.writeFileSync(path.join(mirrorDir, 'sbom.cdx.json.sig'), sigJsonText, 'utf8');
 }
 
+function readBytesForManifestHash(absPath) {
+  const raw = fs.readFileSync(absPath);
+  if (raw.includes(0)) return raw;
+  const text = raw.toString('utf8');
+  return text.includes('\r\n') ? Buffer.from(text.replace(/\r\n/g, '\n'), 'utf8') : raw;
+}
+
 // 7. Refresh MANIFEST.sha256 for all tracked files + `public/generated/sbom.cdx.json`
 const manifestPath = path.join(root, 'MANIFEST.sha256');
 if (fs.existsSync(manifestPath)) {
@@ -475,7 +482,7 @@ if (fs.existsSync(manifestPath)) {
   for (const relPath of sortedPaths) {
     const absPath = path.join(root, relPath);
     if (fs.existsSync(absPath) && fs.statSync(absPath).isFile()) {
-      const digest = crypto.createHash('sha256').update(fs.readFileSync(absPath)).digest('hex');
+      const digest = crypto.createHash('sha256').update(readBytesForManifestHash(absPath)).digest('hex');
       outLines.push(`${digest}  ${relPath}`);
     }
   }

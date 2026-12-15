@@ -43,5 +43,32 @@
     "directory": "../../.wrangler-dist-app",
     "not_found_handling": "single-page-application",
     "run_worker_first": ["/api/*"]
+  },
+  // Isolated resources for Cloudflare Workers Previews (`npx wrangler preview` on non-production branches).
+  "previews": {
+    "ai": {
+      "binding": "AI"
+    },
+    "ratelimits": [
+      {
+        "name": "AI_RATE_LIMITER",
+        "namespace_id": "1002",
+        "simple": { "limit": 10, "period": 60 }
+      }
+    ],
+    "d1_databases": [
+      {
+        "binding": "DB",
+        "database_name": "caelus-db-preview",
+        "database_id": "9945f58d-2d6d-4252-9d88-2ee206b9ea82",
+        "migrations_dir": "../../db/d1"
+      }
+    ],
+    "kv_namespaces": [
+      {
+        "binding": "SHIP_PHOTOS",
+        "id": "1b316bc6e73d407ca61b24a0988a8e8a"
+      }
+    ]
   }
 }

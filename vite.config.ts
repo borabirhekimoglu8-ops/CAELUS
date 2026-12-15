@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, searchForWorkspaceRoot, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,6 +8,7 @@ import { handleInsuranceScoreRequest } from './src/domain/compliance/insurance-a
 import { resolveAndCacheVesselPhoto } from './src/server/imoPhotoHarvester';
 import { onRequestGet as portEntryRequirementsGet } from './functions/api/v1/port-entry/requirements';
 import type { PagesContext } from './functions/api/_shared';
+import { stageZ3WasmAssets } from './scripts/stage-z3-wasm.mjs';
 
 function parseUnlocodeCoordToken(tok: string, isLat: boolean): number | null {
   const minLen = isLat ? 5 : 6;
@@ -79,6 +80,10 @@ function caelusEdgeFunctionsPlugin(): Plugin {
     '/api/v1/market/gazette': '/functions/api/v1/market/gazette.ts',
     '/api/v1/market/img': '/functions/api/v1/market/img.ts',
     '/api/v1/traffic/strait-watch': '/functions/api/v1/traffic/strait-watch.ts',
+    '/api/v1/traffic/chokepoints': '/functions/api/v1/traffic/chokepoints.ts',
+    '/api/v1/ports/activity': '/functions/api/v1/ports/activity.ts',
+    '/api/v1/navwarnings': '/functions/api/v1/navwarnings.ts',
+    '/api/v1/entities': '/functions/api/v1/entities/index.ts',
   };
   return {
     name: 'caelus-edge-functions',
@@ -1028,10 +1033,35 @@ function buildOfflineV1ProxyFallback(repoRoot: string) {
   };
 }
 
+function caelusZ3WasmStagePlugin(): Plugin {
+  return {
+    name: 'caelus-z3-wasm-stage',
+    buildStart() {
+      stageZ3WasmAssets(process.cwd());
+    },
+    configureServer() {
+      stageZ3WasmAssets(process.cwd());
+    },
+  };
+}
+
+const allowedFsRoots: string[] = [searchForWorkspaceRoot(process.cwd())];
+try {
+  const nmPath = path.join(process.cwd(), 'node_modules');
+  if (fs.existsSync(nmPath)) {
+    allowedFsRoots.push(fs.realpathSync(nmPath));
+  }
+} catch {
+  // Ignore when node_modules is absent or realpath cannot be resolved
+}
+
 export default defineConfig({
-  plugins: [react(), caelusEdgeFunctionsPlugin(), caelusLocalBridgePlugin(), caelusZeroEvalVendorPlugin()],
+  plugins: [react(), caelusZ3WasmStagePlugin(), caelusEdgeFunctionsPlugin(), caelusLocalBridgePlugin(), caelusZeroEvalVendorPlugin()],
   server: {
     port: 5173,
+    fs: {
+      allow: Array.from(new Set(allowedFsRoots)),
+    },
     proxy: {
       '/api/v1': {
         target: 'http://127.0.0.1:8787',
@@ -1127,6 +1157,7 @@ export default defineConfig({
             if (norm.includes('@noble/')) return 'vendor-crypto';
             if (norm.includes('@fluent/bundle')) return 'vendor-i18n';
             if (norm.includes('highs')) return 'wasm-highs';
+            if (norm.includes('z3-solver')) return 'wasm-z3';
             if (norm.includes('searoute-ts')) return 'vendor-searoute';
             if (norm.includes('three') || norm.includes('@gltf-transform') || norm.includes('meshoptimizer')) {
               return 'vendor-three-gltf';

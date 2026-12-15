@@ -8,6 +8,7 @@ import {
 } from './_corridor_ranking';
 import {
   CHAT_TOOLS,
+  CHAT_TOOL_NAMES,
   compactToolResult,
   emptyExtras,
   isKnownTool,
@@ -32,8 +33,20 @@ import {
 // ---------------------------------------------------------------------------
 
 export const CORE_CHAT_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
-const MAX_TOOL_ROUNDS = 5;
+/**
+ * Other Workers AI models with function calling that the answer check may ask for (`body.model`),
+ * so a candidate can be measured on live data before it becomes the default. Anything else is ignored.
+ */
+export const CORE_CHAT_MODEL_CANDIDATES = [
+  CORE_CHAT_MODEL,
+  '@cf/openai/gpt-oss-120b',
+  '@cf/qwen/qwen3.8-27b',
+  '@cf/deepseek-ai/deepseek-v4.1-flash-1214',
+] as const;
+const MAX_TOOL_ROUNDS = 4;
 const MAX_HISTORY_TURNS = 8;
+/** The app gives up after 30 s; past this budget the model must answer with what it already has. */
+const TOOL_TIME_BUDGET_MS = 18_000;
 
 type ChatLocale = 'tr' | 'en' | 'el' | 'fr';
 
@@ -48,9 +61,56 @@ interface ToolCallRequest {
   arguments: Record<string, unknown>;
 }
 
+interface WireToolCall {
+  id: string;
+  type: 'function';
+  function: { name: string; arguments: string };
+}
+
 type ChatMessage =
-  | { role: 'system' | 'user' | 'assistant'; content: string }
-  | { role: 'tool'; name: string; content: string; tool_call_id?: string };
+  | { role: 'system' | 'user'; content: string }
+  | { role: 'assistant'; content: string; tool_calls?: WireToolCall[] }
+  | { role: 'tool'; name: string; content: string; tool_call_id: string };
+
+/** Same tool + same arguments = same call (argument order and case of string values do not matter). */
+export function toolCallKey(name: string, args: Record<string, unknown>): string {
+  const norm = Object.keys(args)
+    .sort()
+    .map((k) => [k, typeof args[k] === 'string' ? String(args[k]).trim().toLowerCase() : args[k]]);
+  return `${name}:${JSON.stringify(norm)}`;
+}
+
+const TOOL_NAME_LEAK = new RegExp(`\\b(${CHAT_TOOL_NAMES.join('|')})\\b|"(type|name)"\\s*:\\s*"(function|${CHAT_TOOL_NAMES.join('|')})"`, 'i');
+
+/** True when the "answer" is really a tool call written as text, or talks about the app's tools. */
+export function looksLikeLeakedToolCall(text: string | null): boolean {
+  if (!text) return false;
+  const t = text.trim();
+  if (/^[\[{]/.test(t) && /"(name|function|arguments|parameters)"/.test(t)) return true;
+  return TOOL_NAME_LEAK.test(t);
+}
+
+/** Recovers tool calls that the model wrote into its text instead of the tool_calls field. */
+export function salvageLeakedToolCalls(text: string | null): ToolCallRequest[] {
+  if (!text) return [];
+  const t = text.trim();
+  const start = t.search(/[\[{]/);
+  if (start < 0) return [];
+  try {
+    const parsed = JSON.parse(t.slice(start));
+    const list = Array.isArray(parsed) ? parsed : [parsed];
+    const out: ToolCallRequest[] = [];
+    for (const item of list as Array<Record<string, unknown>>) {
+      const fn = (item?.function as Record<string, unknown> | undefined) ?? item;
+      const name = typeof fn?.name === 'string' ? fn.name : '';
+      if (!isKnownTool(name)) continue;
+      out.push({ name, arguments: parseArgs(fn.arguments ?? fn.parameters ?? {}) });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
 
 function parseArgs(raw: unknown): Record<string, unknown> {
   if (raw && typeof raw === 'object') return raw as Record<string, unknown>;
@@ -126,6 +186,8 @@ function systemPrompt(language: ChatLocale, contextSummary: string, today: strin
     'For a briefing on one ship, combine vessel_lookup, voyage_eta (if a destination is known) and certificate_status, and summarise position, ETA, weather on arrival and certificate problems.',
     'When the user asks to open, show or select something in the app, call app_action and say in one line what was opened.',
     'Mark estimates and planning assumptions as such. Be concise: short lines or a list, at most about 15 lines. No buzzwords, no filler, never say you are "checking" something.',
+    'Never call the same tool twice with the same arguments: its result is already above. Never write a tool call, JSON or a tool name in your answer; the user only sees plain text.',
+    'Write units the way a ship officer does: wind in knots with a compass direction (e.g. "kuzeydoğu" / "NE", not degrees), waves and swell in metres with one decimal, times in UTC.',
     `Screen context (may be empty): ${contextSummary}`,
   ].join('\n');
 }
@@ -183,6 +245,9 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     return jsonResponse({ ok: false, ai_binding_active: false, error: 'WORKERS_AI_BINDING_UNAVAILABLE' }, 503);
   }
 
+  const requestedModel = typeof body.model === 'string' ? body.model : '';
+  const model = (CORE_CHAT_MODEL_CANDIDATES as readonly string[]).includes(requestedModel) ? requestedModel : CORE_CHAT_MODEL;
+
   const contextSummary =
     typeof body.contextSummary === 'string' && body.contextSummary.trim()
       ? body.contextSummary.trim().slice(0, 900)
@@ -200,45 +265,81 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
 
   const sources: ToolSource[] = [];
   const toolsUsed: string[] = [];
+  const done = new Set<string>();
   let groundedData = false;
   let answer: string | null = null;
+  let repeatedCalls = 0;
+  let leakRepairs = 0;
+  const startedAt = Date.now();
+
+  const runCalls = async (calls: ToolCallRequest[], round: number) => {
+    const wire: WireToolCall[] = calls.map((c, i) => ({
+      id: c.id || `call_${round}_${i}`,
+      type: 'function',
+      function: { name: c.name, arguments: JSON.stringify(c.arguments) },
+    }));
+    messages.push({ role: 'assistant', content: '', tool_calls: wire });
+    const results = await Promise.all(
+      calls.map((c) =>
+        runChatTool(context, c.name, c.arguments, extras).catch((err) => ({
+          ok: false,
+          data: { error: err instanceof Error ? err.message : String(err) },
+          sources: [] as ToolSource[],
+        }))
+      )
+    );
+    calls.forEach((c, i) => {
+      const r = results[i];
+      done.add(toolCallKey(c.name, c.arguments));
+      toolsUsed.push(c.name);
+      if (r.ok) {
+        groundedData = true;
+        for (const s of r.sources) if (!sources.some((x) => x.url === s.url)) sources.push(s);
+      }
+      messages.push({ role: 'tool', name: c.name, content: compactToolResult(r), tool_call_id: wire[i].id });
+    });
+  };
 
   try {
-    for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
-      const allowTools = round < MAX_TOOL_ROUNDS;
-      const raw = await aiBinding.run(CORE_CHAT_MODEL, {
+    let forceAnswer = false;
+    for (let round = 0; round <= MAX_TOOL_ROUNDS + 1; round++) {
+      const allowTools = !forceAnswer && round < MAX_TOOL_ROUNDS && Date.now() - startedAt < TOOL_TIME_BUDGET_MS;
+      const raw = await aiBinding.run(model, {
         messages,
         ...(allowTools ? { tools: CHAT_TOOLS } : {}),
         max_tokens: 700,
         temperature: 0.1,
       });
-      const calls = allowTools ? extractToolCalls(raw).filter((c) => isKnownTool(c.name)).slice(0, 4) : [];
-      if (calls.length === 0) {
-        answer = extractAiText(raw);
-        break;
+      let calls = allowTools ? extractToolCalls(raw).filter((c) => isKnownTool(c.name)) : [];
+      const text = extractAiText(raw);
+      if (allowTools && calls.length === 0 && looksLikeLeakedToolCall(text)) {
+        // The model wrote the call as text: run it as a real call instead of showing JSON to the user.
+        calls = salvageLeakedToolCalls(text);
+        if (calls.length > 0) leakRepairs++;
       }
-      messages.push({
-        role: 'assistant',
-        content: JSON.stringify(calls.map((c) => ({ name: c.name, arguments: c.arguments }))),
-      });
-      const results = await Promise.all(
-        calls.map((c) =>
-          runChatTool(context, c.name, c.arguments, extras).catch((err) => ({
-            ok: false,
-            data: { error: err instanceof Error ? err.message : String(err) },
-            sources: [] as ToolSource[],
-          }))
-        )
-      );
-      calls.forEach((c, i) => {
-        const r = results[i];
-        toolsUsed.push(c.name);
-        if (r.ok) {
-          groundedData = true;
-          for (const s of r.sources) if (!sources.some((x) => x.url === s.url)) sources.push(s);
-        }
-        messages.push({ role: 'tool', name: c.name, content: compactToolResult(r), ...(c.id ? { tool_call_id: c.id } : {}) });
-      });
+      const fresh: ToolCallRequest[] = [];
+      for (const c of calls) {
+        const key = toolCallKey(c.name, c.arguments);
+        if (done.has(key) || fresh.some((f) => toolCallKey(f.name, f.arguments) === key)) repeatedCalls++;
+        else fresh.push(c);
+      }
+      if (fresh.length > 0) {
+        await runCalls(fresh.slice(0, 4), round);
+        continue;
+      }
+      if (calls.length > 0 || (looksLikeLeakedToolCall(text) && !forceAnswer)) {
+        // Only repeats (or an unusable leaked call): everything needed is already in the messages.
+        if (looksLikeLeakedToolCall(text)) leakRepairs++;
+        forceAnswer = true;
+        messages.push({
+          role: 'user',
+          content:
+            'Now answer my question in plain language from the tool results above. Do not call or name any tool and do not write JSON.',
+        });
+        continue;
+      }
+      answer = looksLikeLeakedToolCall(text) ? null : text;
+      break;
     }
   } catch (err) {
     return jsonResponse(
@@ -257,13 +358,16 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     ok: true,
     engine: 'cloudflare-workers-ai',
     ai_binding_active: true,
-    model: CORE_CHAT_MODEL,
+    model,
     grounded: groundedData,
     answerText,
     spokenText: answerText.replace(/\n+/g, ' '),
     citations: sources.length > 0 ? sources.map((s) => s.label) : [],
     sources: sources.slice(0, 12),
     tools_used: toolsUsed,
+    repeated_tool_calls: repeatedCalls,
+    leak_repairs: leakRepairs,
+    duration_ms: Date.now() - startedAt,
     ui_actions: extras.uiActions,
     timestamp_utc: nowUtc,
   });

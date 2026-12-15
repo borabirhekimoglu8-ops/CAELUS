@@ -47,7 +47,26 @@
 
 ---
 
-## 6. Ana Sayfa Alan Satırları Canlı Sayaç Denetimi — Limanlar & Yönetim (CARBON C3)
+## 6. Windows Test Eşitliği, Satır Sonu (`LF`) Determinizmi ve Yerel Daemon Ön Koşulları (CARBON C6)
+
+Linux CI (`ubuntu-latest`) üzerinde yeşil geçen ancak Windows iş ağaçlarında (`core.autocrlf=true`, kısıtlı RAM/CPU) düşen testlerin kök nedenleri ve kalıcı kuralları aşağıdadır:
+
+| Test / Dosya | Windows Kök Nedeni | Uygulanan Kalıcı Çözüm (Eşik Gevşetmeden) |
+|---|---|---|
+| `tests/functions/company-ecosystem.test.ts:37` | `db/d1/0001_company_ecosystem.sql` Windows'ta `CRLF` (`\r\n`) ile indirilirken `COMPANY_SCHEMA_SQL` JS şablon sabiti ECMA-262 gereği daima `LF` (`\n`) içerir. | `.gitattributes` içinde `* text=auto eol=lf` + `*.sql text eol=lf` zorunlu kılındı ve test okumasında `\r\n → \n` normalizasyonu eklendi. |
+| `tests/neon-v6-verification.test.tsx` (#5 SBOM imza testi) | `public/generated/sbom.cdx.json` Windows checkout sırasında `CRLF`'e dönünce SHA-256 özeti (`f39a9589...` vs `832fb394...`) ve `libcrux-ed25519` imza baytları uyuşmaz. | `.gitattributes` içinde `*.json`, `*.sig`, `*.sha256` için `text eol=lf` zorunlu kılındı; `neon-v6-verification.test.tsx` doğrulaması kanonik `LF` baytları üzerinden SHA-256 + Ed25519 doğrular; `scripts/generate-sbom.mjs` metin dosyalarında `MANIFEST.sha256` özetini `LF` kanonik baytlarıyla hesaplar. |
+| `tests/carbon/global-agencies-sof-v1.test.ts` | (1) `target/release/caelus_daemon.exe` derlenmeden çalıştırıldığında `spawn ENOENT` yakalanmamış istisna (Unhandled Error) fırlatıyordu; (2) ayrı `git worktree` + `CARGO_TARGET_DIR` yolunu, `target/release/duckdb.dll` konumunu ve `CAELUS_LEAN4_GATE_BIN` yolunu taramıyordu; (3) `stdio: 'ignore'` nedeniyle `FAIL_CLOSED_DUAL_KERNEL_BOOT_GATE` / `STATUS_DLL_NOT_FOUND` (`0xC0000135`) hataları yutulup 15 sn zaman aşımı görünüyordu; Windows'ta büyük/küçük harfli `Path` env anahtarı gölgeleniyordu. | Test **atlamaz** (fail-closed): `CARGO_TARGET_DIR`, `CAELUS_DAEMON_BIN` ve `CAELUS_LEAN4_GATE_BIN` çözümlenir; binary veya Windows'ta `duckdb.dll` eksikse derleme/kopyalama komutunu bildiren hata ile başarısız olur; `stderr` yakalanıp erken çıkış anında raporlanır ve Windows `Path` anahtarı harf duyarsız güncellenir. |
+| `tests/boardPack.test.ts` & `tests/naval/digital-twin.test.ts` | (1) Ayrı `git worktree` içinde Windows dizin bağlantısı (`junction`) ile bağlanan `node_modules/dejavu-fonts-ttf/ttf/DejaVuSans.ttf?url`, Vite `server.fs.strict` tarafından `Denied ID` ile reddediliyordu; (2) paralel Vitest işçileri altında ağır ExcelJS/formula-parser ve GLB örgü sentezi (`wears the photo itself`: ~5,2 sn) varsayılan 5 sn zaman aşımını aşıyordu. | `vite.config.ts` `server.fs.allow` içine `realpath(node_modules)` eklendi ve hiçbir doğrulama eşiği/iddiası değiştirilmeden ağır sentez bloklarına açık `30000 ms` zaman aşımı eklendi. |
+
+### Windows Yerel `caelus_daemon.exe` Ön Koşul Adımları
+`tests/carbon/global-agencies-sof-v1.test.ts` çalıştırılmadan önce:
+1. Daemon'u release profilinde derleyin: `cargo build --release -p caelus_daemon` (ayrı worktree kullanıyorsanız `CARGO_TARGET_DIR` veya `CAELUS_DAEMON_BIN` tanımlayın).
+2. `target/release/build/libduckdb-sys-*/out/duckdb.dll` dosyasını `target/release/caelus_daemon.exe` yanına kopyalayın.
+3. Lean 4 çift çekirdek kapısı için `cd verification/lean4 && lake build` çıktısının (`verification/lean4/.lake/build/bin/caelus_lean4_gate.exe`) mevcut olduğundan veya `CAELUS_LEAN4_GATE_BIN` ile gösterildiğinden emin olun (`lake` yerelde kurulu değilse bu ikili Linux CI'da derlenir ve test fail-closed olarak ön koşul eksikliğini bildirir).
+
+---
+
+## 7. Ana Sayfa Alan Satırları Canlı Sayaç Denetimi — Limanlar & Yönetim (CARBON C3)
 
 `src/components/HomeHubScreen.tsx` (`domainStat`, satır 811–829) ana sayfadaki alan satırlarından yalnızca gerçek ve doğrulanabilir kaynağı olan üç satırda sayaç gösterir:
 - `worldmonitor` (`D06`, Boğazlar): `/api/v1/traffic/strait-watch` kapsam içi boğazların canlı `in_transit` ve `queue_total` toplamı.

@@ -8,7 +8,7 @@
 
 use crate::diagnostics::{CaelusDiagnostic, DiagnosticEvent, ProvenanceEnvelope};
 use crate::fixed_point::{CentiKnots, MilliNauticalMiles, Millimeters, TenthsOfHour};
-use crate::z3_formal::{NamedSmtConstraint, Z3FormalVerdict, Z3IncrementalSolver};
+use crate::z3_formal::{smt_int, NamedSmtConstraint, Z3FormalVerdict, Z3IncrementalSolver};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -116,7 +116,15 @@ pub fn verify_operational_plan_z3(
     let loa_mm = Millimeters::from_meters(plan.vessel_loa_m);
     let max_loa_mm = Millimeters::from_meters(plan.berth_max_loa_m);
     let (loa_ok, loa_smt) = match (loa_mm, max_loa_mm) {
-        (Ok(Millimeters(v)), Ok(Millimeters(m))) => (v > 0 && v <= m, format!("(<= {v} {m})")),
+        (Ok(Millimeters(v)), Ok(Millimeters(m))) => (
+            v > 0 && v <= m,
+            format!(
+                "(and (> {} 0) (<= {} {}))",
+                smt_int(i128::from(v)),
+                smt_int(i128::from(v)),
+                smt_int(i128::from(m))
+            ),
+        ),
         _ => (false, "false".to_string()),
     };
     solver.assert_named(NamedSmtConstraint {
@@ -143,7 +151,15 @@ pub fn verify_operational_plan_z3(
     let beam_mm = Millimeters::from_meters(plan.vessel_beam_m);
     let max_beam_mm = Millimeters::from_meters(plan.berth_max_beam_m);
     let (beam_ok, beam_smt) = match (beam_mm, max_beam_mm) {
-        (Ok(Millimeters(v)), Ok(Millimeters(m))) => (v > 0 && v <= m, format!("(<= {v} {m})")),
+        (Ok(Millimeters(v)), Ok(Millimeters(m))) => (
+            v > 0 && v <= m,
+            format!(
+                "(and (> {} 0) (<= {} {}))",
+                smt_int(i128::from(v)),
+                smt_int(i128::from(v)),
+                smt_int(i128::from(m))
+            ),
+        ),
         _ => (false, "false".to_string()),
     };
     solver.assert_named(NamedSmtConstraint {
@@ -186,7 +202,14 @@ pub fn verify_operational_plan_z3(
                 let eff_mm = i128::from(dp) - i128::from(dr) - i128::from(sq) - i128::from(hv);
                 let ok = eff_mm >= i128::from(req);
                 let eff_m = (eff_mm as f64) / 1_000.0;
-                let smt = format!("(>= (- {dp} {dr} {sq} {hv}) {req})");
+                let smt = format!(
+                    "(>= (- {} {} {} {}) {})",
+                    smt_int(i128::from(dp)),
+                    smt_int(i128::from(dr)),
+                    smt_int(i128::from(sq)),
+                    smt_int(i128::from(hv)),
+                    smt_int(i128::from(req))
+                );
                 (ok, eff_m, smt)
             }
             _ => (false, -1.0, "false".to_string()),
@@ -320,7 +343,7 @@ pub fn verify_operational_plan_z3(
     let redaction_ok = unredacted_secrets == 0;
     solver.assert_named(NamedSmtConstraint {
         rule_id: RULE_M31_REDACTION.to_string(),
-        smt2_expr: format!("(= unredacted_commercial_secret_count {unredacted_secrets} 0)"),
+        smt2_expr: format!("(= {unredacted_secrets} 0)"),
         satisfied: redaction_ok,
         parameter_name: "commercial_secret_fields.unredacted".to_string(),
         observed_value: unredacted_secrets as f64,
@@ -340,8 +363,10 @@ pub fn verify_operational_plan_z3(
     solver.assert_named(NamedSmtConstraint {
         rule_id: RULE_M20_M33_M34_CUSTOMS.to_string(),
         smt2_expr: format!(
-            "(=> {cross_border} (and {} (<= {} {cutoff_deadline_ms})))",
-            plan.fal_forms_complete, plan.manifest_submitted_epoch_ms
+            "(=> {cross_border} (and {} (<= {} {})))",
+            plan.fal_forms_complete,
+            smt_int(i128::from(plan.manifest_submitted_epoch_ms)),
+            smt_int(i128::from(cutoff_deadline_ms))
         ),
         satisfied: customs_ok,
         parameter_name: "manifest_submitted_epoch_ms".to_string(),
@@ -416,6 +441,8 @@ mod tests {
     fn z3_maritime_gates_enforce_colreg_stcw_ukc_loa_and_redaction_in_sub_8ms() {
         let mut solver = Z3IncrementalSolver::default();
         let safe = baseline_safe_plan();
+        // The first Z3 call on a thread creates its Z3 context; the latency budget is for later calls.
+        let _warm_up = verify_operational_plan_z3(&mut solver, &safe, "2026-12-02T11:59:00Z");
         let ok_res = verify_operational_plan_z3(&mut solver, &safe, "2026-12-02T12:00:00Z");
         assert_eq!(ok_res.verdict, Z3FormalVerdict::Sat);
         assert!(ok_res.mutation_allowed);

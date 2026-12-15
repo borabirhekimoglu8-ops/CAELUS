@@ -789,21 +789,8 @@ export async function dictateOfflineVoiceDeckLogEntry(params: {
 }
 
 export function buildInitialEd25519DeckLogEntries(): Ed25519DeckLogEntry[] {
-  const first = createEd25519DeckLogEntry({
-    rawTranscript: pickLocaleText({
-      tr: '07:15 rıhtım 1 seyir öncesi ana makine ve su jeti kovan testi tamamlandı, rüzgar 11 kt KD',
-      en: '07:15 Berth 1 pre-departure main engine and waterjet housing check completed, wind 11 kt NE',
-    }),
-    sequenceNumber: 1,
-    previousHash: 'GENESIS-CAELUS-ED25519-0000',
-    vesselImo: '8607933',
-    vesselName: pickLocaleText({ tr: 'İDO EGE', en: 'IDO EGE' }),
-    corridorCode: 'TRSEF-GRSMI',
-    lat: 38.1956,
-    lon: 26.7842,
-    now: new Date('2026-06-15T04:15:00.000Z'),
-  });
-  return [first];
+  // Seyir defteri boş açılır; koda gömülü örnek kayıt dönülmez.
+  return [];
 }
 
 export function exportEd25519DeckLogJson(entries: Ed25519DeckLogEntry[]): string {
