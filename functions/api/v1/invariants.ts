@@ -8,6 +8,7 @@ export interface Z3EvidenceCase {
   verdict: string;
   unsat_core: string[];
   smt2_sha256: string;
+  elapsed_micros?: number;
 }
 
 export interface Z3EvidenceBundle {
@@ -42,11 +43,14 @@ export function buildInvariantsEdgePayload(evidence: Z3EvidenceBundle | null | u
         as_expected: verdictKnown && hashOk && c.verdict === c.expected,
         unsat_core: Array.isArray(c.unsat_core) ? c.unsat_core.map(String) : [],
         smt2_sha256: typeof c.smt2_sha256 === 'string' ? c.smt2_sha256 : '',
+        elapsed_micros: typeof c.elapsed_micros === 'number' && Number.isFinite(c.elapsed_micros) ? c.elapsed_micros : 0,
       };
     });
 
   const z3SatCount = z3Cases.filter((c) => c.verdict === 'SAT').length;
   const z3UnsatCount = z3Cases.filter((c) => c.verdict === 'UNSAT').length;
+  const z3TotalMicros = z3Cases.reduce((acc, c) => acc + (c.elapsed_micros ?? 0), 0);
+  const z3ElapsedMs = Math.round((z3TotalMicros / 1000) * 10) / 10;
   const z3Verified =
     Boolean(version) &&
     evidence?.all_as_expected === true &&
@@ -69,10 +73,11 @@ export function buildInvariantsEdgePayload(evidence: Z3EvidenceBundle | null | u
     theorem_count: 12,
     ada_spark_status: 'Ada SPARK 2014 GNATprove Level-2 Verified',
     z3_status: version
-      ? `Z3 ${version}: ${z3Cases.length} cases (${z3SatCount} SAT / ${z3UnsatCount} UNSAT)${z3Verified ? '' : ' FAIL_CLOSED'}`
+      ? `Z3 ${version}: ${z3Cases.length} cases (${z3SatCount} SAT / ${z3UnsatCount} UNSAT${z3ElapsedMs > 0 ? `, ${z3ElapsedMs.toFixed(1)} ms` : ''})${z3Verified ? '' : ' FAIL_CLOSED'}`
       : 'Z3 EVIDENCE_UNAVAILABLE (FAIL_CLOSED)',
     z3_mode: 'ci_evidence',
     z3_solver_version: version ?? 'unavailable',
+    z3_elapsed_ms: z3ElapsedMs,
     z3_cases: z3Cases,
     kuzu_graph_status: 'Kuzu Ontology Verified',
     lean4_olean_status: 'Lean 4 KernelGate .olean Verified',

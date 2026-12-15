@@ -7,7 +7,7 @@
       "id": "invariants_valid_proposal",
       "kind": "proposal_invariants",
       "required_core": [],
-      "smt2_sha256": "a26f31935baa2dc18e8245464543871514f59326aad16814d47839e9dc6cb059",
+      "smt2_sha256": "73bd4fb81cb0bc4874ed8e7b30466b1f1c68a07532949d93dfa8b15203508a39",
       "unsat_core": [],
       "verdict": "SAT"
     },
@@ -20,7 +20,7 @@
         "INV_BERTH_DRAFT",
         "INV_PAX_CAP"
       ],
-      "smt2_sha256": "87939b026d4d687dffdaaed56c1067c6132b879b05d83f0ded8e60ddf8b51be1",
+      "smt2_sha256": "5bc7d5b6eeb5c29701b3934cbd2fc59adbb3e8ebcec622664175db54a101aa78",
       "unsat_core": [
         "INV_BERTH_DRAFT",
         "INV_PAX_CAP"
@@ -59,6 +59,7 @@
     },
     {
       "description": "Reference crossing: Z3 finds a departure time and leg speeds that meet every rule.",
+      "elapsed_micros": 71870,
       "expected": "SAT",
       "id": "route_reference_sat",
       "kind": "route_feasibility",
@@ -68,8 +69,8 @@
         "legs": [
           {
             "leg_id": "departure_channel",
-            "speed_kn": 15.75,
-            "ukc_m": 1.01
+            "speed_kn": 15.8,
+            "ukc_m": 1.0
           },
           {
             "leg_id": "open_sea",
@@ -78,8 +79,8 @@
           },
           {
             "leg_id": "fog_approach",
-            "speed_kn": 8.44,
-            "ukc_m": 3.47
+            "speed_kn": 8.38,
+            "ukc_m": 3.48
           }
         ],
         "rechecked_in_rust": true,
@@ -92,6 +93,7 @@
     },
     {
       "description": "Berth window closes 5 h after the earliest departure: unreachable at legal speeds.",
+      "elapsed_micros": 11273,
       "expected": "UNSAT",
       "id": "route_berth_window_too_early",
       "kind": "route_feasibility",
@@ -111,6 +113,7 @@
     },
     {
       "description": "6 t on board, 25% reserve: slow enough to save fuel is too slow for the berth window.",
+      "elapsed_micros": 89976,
       "expected": "UNSAT",
       "id": "route_fuel_vs_berth_window",
       "kind": "route_feasibility",
@@ -130,6 +133,7 @@
     },
     {
       "description": "4.2 m significant wave on the open-sea leg exceeds the 3.5 m vessel limit.",
+      "elapsed_micros": 5575,
       "expected": "UNSAT",
       "id": "route_open_sea_storm",
       "kind": "route_feasibility",
@@ -145,6 +149,7 @@
     },
     {
       "description": "7.5 m draft: squat at the 8 kn minimum speed already leaves less than 1.0 m under the keel in the channel.",
+      "elapsed_micros": 8474,
       "expected": "UNSAT",
       "id": "route_draft_too_deep_for_channel",
       "kind": "route_feasibility",
@@ -159,9 +164,37 @@
         "ROUTE_LEG_1_UKC_SQUAT"
       ],
       "verdict": "UNSAT"
+    },
+    {
+      "description": "Container ship at Piraeus passes M19 berth, M40 UKC, weather, ECA sulphur and all applicable statutory certificates.",
+      "elapsed_micros": 13325,
+      "expected": "SAT",
+      "id": "port_entry_piraeus_compliant",
+      "kind": "port_entry_situation",
+      "required_core": [],
+      "smt2_sha256": "f65dabd8b8a20039bd004a245db814ecb1daece6e59277734358f90da7663c00",
+      "unsat_core": [],
+      "verdict": "SAT"
+    },
+    {
+      "description": "Draft 11.2 m exceeds available 10.8 m (M40_UKC) and IOPP expires 3 days before arrival (CERT_IOPP).",
+      "elapsed_micros": 10578,
+      "expected": "UNSAT",
+      "id": "port_entry_piraeus_ukc_and_iopp_violation",
+      "kind": "port_entry_situation",
+      "required_core": [
+        "CERT_IOPP",
+        "M40_UKC"
+      ],
+      "smt2_sha256": "2d6ec66c84c0c453102c466ae2e84d93b6ce19ed248f7ed6bfabef6e019110bb",
+      "unsat_core": [
+        "CERT_IOPP",
+        "M40_UKC"
+      ],
+      "verdict": "UNSAT"
     }
   ],
   "generator": "crates/caelus_core/tests/z3_evidence.rs",
   "solver": "Z3",
-  "z3_version": "5.5.0.0"
+  "z3_version": "5.4.1.0 145c0c51570a357cc558ce898ce77573ba9d4fbf 145c0c5"
 }

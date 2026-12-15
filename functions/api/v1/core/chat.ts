@@ -13,6 +13,7 @@ import {
   emptyExtras,
   isKnownTool,
   parseClientCertificates,
+  parseClientZ3Decisions,
   runChatTool,
   type ToolSource,
 } from './_chat_tools';
@@ -86,7 +87,7 @@ const TOOL_NAME_LEAK = new RegExp(`\\b(${CHAT_TOOL_NAMES.join('|')})\\b|"(type|n
 export function looksLikeLeakedToolCall(text: string | null): boolean {
   if (!text) return false;
   const t = text.trim();
-  if (/^[\[{]/.test(t) && /"(name|function|arguments|parameters)"/.test(t)) return true;
+  if (/^[[{]/.test(t) && /"(name|function|arguments|parameters)"/.test(t)) return true;
   return TOOL_NAME_LEAK.test(t);
 }
 
@@ -94,7 +95,7 @@ export function looksLikeLeakedToolCall(text: string | null): boolean {
 export function salvageLeakedToolCalls(text: string | null): ToolCallRequest[] {
   if (!text) return [];
   const t = text.trim();
-  const start = t.search(/[\[{]/);
+  const start = t.search(/[[{]/);
   if (start < 0) return [];
   try {
     const parsed = JSON.parse(t.slice(start));
@@ -181,6 +182,7 @@ function systemPrompt(language: ChatLocale, contextSummary: string, today: strin
     'Use the tools for any fact about a specific port, ship, weather, agent, regulation, certificate or corridor. Call find_port first when the user names a port, then use its UN/LOCODE.',
     'Answer only from tool results and from what the user said. If the tools return nothing useful, say plainly that you do not have verified data and suggest what the user can give (for example the ship IMO). Never invent certificates, prices, positions, names or numbers.',
     'For port-entry documents you need the ship IMO; if it is missing, ask for it, and meanwhile you may give the country rules from country_maritime_rules. When port_entry_requirements answers, list every item whose status is required (use title_tr in Turkish), then give the number of conditional and unknown items and what data would settle them.',
+    'For port-entry allowance decisions (whether a ship is allowed to enter a port given draft, berth limits, weather or certificates), ALWAYS call check_port_entry and report ONLY its verdict, reasons (rule texts) and missing_inputs; NEVER decide or override port-entry allowance yourself.',
     'Definitions of well-known conventions or terms (SOLAS, MARPOL, ISPS...) need no tool; give the standard meaning briefly.',
     'For "my ships" or "our fleet" use my_fleet. For certificate expiry use certificate_status. For where a ship is or when it arrives use voyage_eta.',
     'For a briefing on one ship, combine vessel_lookup, voyage_eta (if a destination is known) and certificate_status, and summarise position, ETA, weather on arrival and certificate problems.',
@@ -262,6 +264,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   const extras = emptyExtras();
   const clientData = body.clientData && typeof body.clientData === 'object' ? (body.clientData as Record<string, unknown>) : {};
   extras.certificates = parseClientCertificates(clientData.certificates);
+  extras.z3PortEntryDecisions = parseClientZ3Decisions(clientData.z3PortEntryDecisions);
 
   const sources: ToolSource[] = [];
   const toolsUsed: string[] = [];
@@ -325,6 +328,27 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       }
       if (fresh.length > 0) {
         await runCalls(fresh.slice(0, 4), round);
+        if (extras.pendingSolverRequest) {
+          return jsonResponse({
+            ok: true,
+            engine: 'cloudflare-workers-ai',
+            ai_binding_active: true,
+            model,
+            grounded: groundedData,
+            needs_solver: true,
+            solver_request: extras.pendingSolverRequest,
+            answerText: '',
+            spokenText: '',
+            citations: sources.map((s) => s.label),
+            sources: sources.slice(0, 12),
+            tools_used: toolsUsed,
+            repeated_tool_calls: repeatedCalls,
+            leak_repairs: leakRepairs,
+            duration_ms: Date.now() - startedAt,
+            ui_actions: extras.uiActions,
+            timestamp_utc: nowUtc,
+          });
+        }
         continue;
       }
       if (calls.length > 0 || (looksLikeLeakedToolCall(text) && !forceAnswer)) {

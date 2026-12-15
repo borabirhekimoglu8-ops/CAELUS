@@ -1,0 +1,738 @@
+# CAELUS Port-Entry & Arrival Situation Engine — Rule Source of Truth
+# Consumed by both Rust (`crates/caelus_core/src/rule_catalog.rs`) and TypeScript (`src/domain/portEntry/ruleCatalog.ts`).
+schema_version = "1.0.0"
+updated_utc = "2026-12-15"
+
+[[rules]]
+id = "M19_BERTH_LOA"
+category = "berth"
+text_tr = "Gemi tam boyu (LOA), rıhtımın izin verilen azami boyunu aşamaz."
+text_en = "Vessel length overall (LOA) must not exceed the berth maximum allowed LOA."
+legal_convention = "SOLAS 1974 / PIANC WG 121"
+legal_article = "SOLAS Ch. V Reg. 34; PIANC WG 121 Sec. 3.2"
+legal_url = "https://www.imo.org/en/About/Conventions/Pages/International-Convention-for-the-Safety-of-Life-at-Sea-(SOLAS),-1974.aspx"
+
+[rules.parameters]
+default_margin_m = 0.0
+
+[[rules.tests]]
+name = "m19_loa_within_berth"
+expected = "SAT"
+vessel_loa_m = 180.0
+berth_max_loa_m = 220.0
+
+[[rules.tests]]
+name = "m19_loa_exceeds_berth"
+expected = "UNSAT"
+vessel_loa_m = 235.0
+berth_max_loa_m = 220.0
+
+[[rules]]
+id = "M19_BERTH_BEAM"
+category = "berth"
+text_tr = "Gemi genişliği, rıhtımın izin verilen azami genişliğini aşamaz."
+text_en = "Vessel beam must not exceed the berth maximum allowed beam."
+legal_convention = "SOLAS 1974 / PIANC WG 121"
+legal_article = "SOLAS Ch. V Reg. 34; PIANC WG 121 Sec. 3.2"
+legal_url = "https://www.imo.org/en/About/Conventions/Pages/International-Convention-for-the-Safety-of-Life-at-Sea-(SOLAS),-1974.aspx"
+
+[rules.parameters]
+default_margin_m = 0.0
+
+[[rules.tests]]
+name = "m19_beam_within_berth"
+expected = "SAT"
+vessel_beam_m = 28.0
+berth_max_beam_m = 32.5
+
+[[rules.tests]]
+name = "m19_beam_exceeds_berth"
+expected = "UNSAT"
+vessel_beam_m = 36.0
+berth_max_beam_m = 32.5
+
+[[rules]]
+id = "M40_UKC"
+category = "ukc"
+text_tr = "Omurga altı su derinliği (UKC), çökme (squat) ve dalga salınımı düşüldükten sonra asgari emniyet sınırının altında olamaz."
+text_en = "Under-keel clearance (UKC) after squat and wave heave allowances must meet or exceed the required minimum UKC."
+legal_convention = "SOLAS 1974 / PIANC WG 121"
+legal_article = "SOLAS Ch. V Reg. 34; PIANC WG 121 Sec. 3.3"
+legal_url = "https://www.imo.org/en/About/Conventions/Pages/International-Convention-for-the-Safety-of-Life-at-Sea-(SOLAS),-1974.aspx"
+
+[rules.parameters]
+default_required_ukc_m = 1.0
+hsc_required_ukc_m = 1.2
+squat_divisor = 100.0
+wave_heave_factor = 0.5
+default_approach_speed_kn = 6.0
+default_block_coeff = 0.75
+
+[[rules.tests]]
+name = "m40_ukc_sufficient"
+expected = "SAT"
+vessel_draft_m = 8.5
+port_depth_m = 12.5
+port_tide_m = 0.3
+forecast_hs_m = 1.0
+
+[[rules.tests]]
+name = "m40_ukc_draft_exceeds_available"
+expected = "UNSAT"
+vessel_draft_m = 11.2
+port_depth_m = 12.57
+port_tide_m = 0.0
+forecast_hs_m = 1.0
+
+[[rules]]
+id = "WEATHER_WAVE_LIMIT"
+category = "weather"
+text_tr = "Varış anındaki anlamlı dalga yüksekliği (Hs), gemi tipi için izin verilen azami dalga sınırını aşamaz."
+text_en = "Forecast significant wave height (Hs) at ETA must not exceed the operational wave limit for the vessel type."
+legal_convention = "IMO MSC.1/Circ.1228"
+legal_article = "MSC.1/Circ.1228 Sec. 4"
+legal_url = "https://www.imo.org/en/OurWork/Safety/Pages/NavigationDefault.aspx"
+
+[rules.parameters]
+hsc_max_hs_m = 2.5
+passenger_max_hs_m = 3.5
+tanker_max_hs_m = 4.0
+cargo_max_hs_m = 4.5
+
+[[rules.tests]]
+name = "weather_wave_within_limit"
+expected = "SAT"
+ship_type = "passenger"
+forecast_hs_m = 2.1
+
+[[rules.tests]]
+name = "weather_wave_exceeds_limit"
+expected = "UNSAT"
+ship_type = "passenger"
+forecast_hs_m = 4.2
+
+[[rules]]
+id = "WEATHER_WIND_LIMIT"
+category = "weather"
+text_tr = "Varış anındaki rüzgar hızı, gemi tipi için güvenli yanaşma rüzgar sınırını aşamaz."
+text_en = "Forecast wind speed at ETA must not exceed the safe berthing wind limit for the vessel type."
+legal_convention = "SOLAS 1974 / OCIMF MEG4"
+legal_article = "SOLAS Ch. V Reg. 34; OCIMF MEG4 Sec. 2"
+legal_url = "https://www.imo.org/en/About/Conventions/Pages/International-Convention-for-the-Safety-of-Life-at-Sea-(SOLAS),-1974.aspx"
+
+[rules.parameters]
+hsc_max_wind_kn = 28.0
+passenger_max_wind_kn = 30.0
+tanker_max_wind_kn = 30.0
+ro_ro_max_wind_kn = 30.0
+container_max_wind_kn = 32.0
+cargo_max_wind_kn = 35.0
+
+[[rules.tests]]
+name = "weather_wind_within_limit"
+expected = "SAT"
+ship_type = "container"
+forecast_wind_kn = 22.0
+
+[[rules.tests]]
+name = "weather_wind_exceeds_limit"
+expected = "UNSAT"
+ship_type = "container"
+forecast_wind_kn = 34.0
+
+[[rules]]
+id = "ECA_FUEL_SULPHUR"
+category = "fuel"
+text_tr = "Emisyon Kontrol Alanı (ECA) veya rıhtım kükürt sınırı kapsamındaki yakıt kükürt oranı ve uyumlu yakıt miktarı mevzuata uygun olmalıdır."
+text_en = "Fuel sulphur content and compliant fuel quantity must satisfy MARPOL Annex VI ECA (0.10%) or global (0.50%) limits."
+legal_convention = "MARPOL Annex VI / Directive (EU) 2016/802"
+legal_article = "MARPOL Annex VI Reg. 14; Directive (EU) 2016/802 Art. 7"
+legal_url = "https://www.imo.org/en/OurWork/Environment/Pages/Air-Pollution.aspx"
+
+[rules.parameters]
+eca_max_sulphur_pct = 0.10
+global_max_sulphur_pct = 0.50
+
+[[rules.tests]]
+name = "eca_sulphur_compliant"
+expected = "SAT"
+in_eca = true
+fuel_sulphur_pct = 0.08
+
+[[rules.tests]]
+name = "eca_sulphur_exceeded"
+expected = "UNSAT"
+in_eca = true
+fuel_sulphur_pct = 0.45
+
+[[rules]]
+id = "BERTH_WINDOW"
+category = "window"
+text_tr = "Planlanan varış zamanı (ETA), tahsis edilen rıhtım penceresi içinde olmalıdır."
+text_en = "Planned arrival time (ETA) must fall inside the assigned berth window."
+legal_convention = "IMO FAL Convention"
+legal_article = "FAL Convention Just-In-Time Arrival Guide Sec. 3"
+legal_url = "https://www.imo.org/en/OurWork/Facilitation/Pages/FALConvention-Default.aspx"
+
+[rules.parameters]
+min_window_hours = 0.5
+
+[[rules.tests]]
+name = "berth_window_reachable"
+expected = "SAT"
+distance_nm = 120.0
+min_speed_kn = 10.0
+max_speed_kn = 20.0
+berth_open_h = 6.0
+berth_close_h = 14.0
+
+[[rules.tests]]
+name = "berth_window_unreachable"
+expected = "UNSAT"
+distance_nm = 200.0
+min_speed_kn = 10.0
+max_speed_kn = 15.0
+berth_open_h = 4.0
+berth_close_h = 10.0
+
+[[rules]]
+id = "TIDE_WINDOW"
+category = "window"
+text_tr = "Gelgit kısıtı varsa planlanan varış zamanı (ETA), yeterli su derinliği sağlayan gelgit penceresi içinde olmalıdır."
+text_en = "When tidal assistance is required, planned arrival time (ETA) must fall within the tidal window."
+legal_convention = "SOLAS 1974"
+legal_article = "SOLAS Ch. V Reg. 34"
+legal_url = "https://www.imo.org/en/About/Conventions/Pages/International-Convention-for-the-Safety-of-Life-at-Sea-(SOLAS),-1974.aspx"
+
+[rules.parameters]
+min_window_hours = 0.25
+
+[[rules.tests]]
+name = "tide_window_reachable"
+expected = "SAT"
+distance_nm = 144.0
+min_speed_kn = 9.0
+max_speed_kn = 18.0
+tide_open_h = 7.0
+tide_close_h = 9.0
+
+[[rules.tests]]
+name = "tide_window_disjoint_from_berth"
+expected = "UNSAT"
+distance_nm = 144.0
+min_speed_kn = 9.0
+max_speed_kn = 18.0
+berth_open_h = 10.0
+berth_close_h = 14.0
+tide_open_h = 7.0
+tide_close_h = 9.0
+
+[[rules]]
+id = "SPEED_ENVELOPE"
+category = "window"
+text_tr = "Seyir hızı, geminin asgari manevra hızı ile servis azami hızı arasında kalmalıdır."
+text_en = "Transit speed must remain within the vessel's minimum manoeuvring speed and maximum service speed envelope."
+legal_convention = "SOLAS 1974 / IMO Res. A.893(21)"
+legal_article = "IMO Res. A.893(21) Guidelines for Voyage Planning"
+legal_url = "https://www.imo.org/en/OurWork/Safety/Pages/NavigationDefault.aspx"
+
+[rules.parameters]
+min_positive_speed_kn = 1.0
+
+[[rules.tests]]
+name = "speed_envelope_valid"
+expected = "SAT"
+min_speed_kn = 10.0
+max_speed_kn = 20.0
+
+[[rules.tests]]
+name = "speed_envelope_inverted"
+expected = "UNSAT"
+min_speed_kn = 22.0
+max_speed_kn = 18.0
+
+[[rules]]
+id = "CERT_LOAD_LINE"
+category = "certificate"
+cert_kind = "load-line"
+text_tr = "Uluslararası Yükleme Sınırı Belgesi varış ve liman kalış süresi boyunca geçerli olmalıdır."
+text_en = "International Load Line Certificate must be valid through arrival and port stay."
+legal_convention = "International Convention on Load Lines 1966 / Protocol 1988"
+legal_article = "LL 1966 Art. 4 & 16"
+legal_url = "https://www.imo.org/en/About/Conventions/Pages/International-Convention-on-Load-Lines.aspx"
+
+[rules.parameters]
+min_loa_m = 24.0
+requires_expiry = true
+
+[[rules.tests]]
+name = "cert_load_line_valid"
+expected = "SAT"
+cert_days_after_departure = 30
+
+[[rules.tests]]
+name = "cert_load_line_expired"
+expected = "UNSAT"
+cert_days_after_departure = -2
+
+[[rules]]
+id = "CERT_PSSC"
+category = "certificate"
+cert_kind = "pssc"
+text_tr = "Yolcu Gemisi Emniyet Belgesi (Form P) varış ve liman kalış süresi boyunca geçerli olmalıdır."
+text_en = "Passenger Ship Safety Certificate (Form P) must be valid through arrival and port stay."
+legal_convention = "SOLAS 1974"
+legal_article = "SOLAS Ch. I Reg. 12"
+legal_url = "https://www.imo.org/en/About/Conventions/Pages/International-Convention-for-the-Safety-of-Life-at-Sea-(SOLAS),-1974.aspx"
+
+[rules.parameters]
+applies_categories = ["passenger", "hsc"]
+requires_expiry = true
+
+[[rules.tests]]
+name = "cert_pssc_valid"
+expected = "SAT"
+ship_type = "passenger"
+cert_days_after_departure = 45
+
+[[rules.tests]]
+name = "cert_pssc_expired"
+expected = "UNSAT"
+ship_type = "passenger"
+cert_days_after_departure = -5
+
+[[rules]]
+id = "CERT_CSSCC"
+category = "certificate"
+cert_kind = "csscc"
+text_tr = "Yük Gemisi Emniyet İnşa Belgesi varış ve liman kalış süresi boyunca geçerli olmalıdır."
+text_en = "Cargo Ship Safety Construction Certificate must be valid through arrival and port stay."
+legal_convention = "SOLAS 1974"
+legal_article = "SOLAS Ch. I Reg. 12"
+legal_url = "https://www.imo.org/en/About/Conventions/Pages/International-Convention-for-the-Safety-of-Life-at-Sea-(SOLAS),-1974.aspx"
+
+[rules.parameters]
+min_gt = 500.0
+applies_categories = ["oil_tanker", "chemical_tanker", "gas_carrier", "tanker", "bulk_carrier", "container", "general_cargo", "ro_ro_cargo", "offshore", "other_cargo"]
+requires_expiry = true
+
+[[rules.tests]]
+name = "cert_csscc_valid"
+expected = "SAT"
+ship_type = "container"
+gross_tonnage = 15000.0
+cert_days_after_departure = 60
+
+[[rules.tests]]
+name = "cert_csscc_expired"
+expected = "UNSAT"
+ship_type = "container"
+gross_tonnage = 15000.0
+cert_days_after_departure = -1
+
+[[rules]]
+id = "CERT_CSSE"
+category = "certificate"
+cert_kind = "csse"
+text_tr = "Yük Gemisi Emniyet Teçhizatı Belgesi (Form E) varış ve liman kalış süresi boyunca geçerli olmalıdır."
+text_en = "Cargo Ship Safety Equipment Certificate (Form E) must be valid through arrival and port stay."
+legal_convention = "SOLAS 1974"
+legal_article = "SOLAS Ch. I Reg. 12"
+legal_url = "https://www.imo.org/en/About/Conventions/Pages/International-Convention-for-the-Safety-of-Life-at-Sea-(SOLAS),-1974.aspx"
+
+[rules.parameters]
+min_gt = 500.0
+applies_categories = ["oil_tanker", "chemical_tanker", "gas_carrier", "tanker", "bulk_carrier", "container", "general_cargo", "ro_ro_cargo", "offshore", "other_cargo"]
+requires_expiry = true
+
+[[rules.tests]]
+name = "cert_csse_valid"
+expected = "SAT"
+ship_type = "container"
+gross_tonnage = 15000.0
+cert_days_after_departure = 60
+
+[[rules.tests]]
+name = "cert_csse_expired"
+expected = "UNSAT"
+ship_type = "container"
+gross_tonnage = 15000.0
+cert_days_after_departure = -4
+
+[[rules]]
+id = "CERT_CSSR"
+category = "certificate"
+cert_kind = "cssr"
+text_tr = "Yük Gemisi Emniyet Telsiz Belgesi (Form R) varış ve liman kalış süresi boyunca geçerli olmalıdır."
+text_en = "Cargo Ship Safety Radio Certificate (Form R) must be valid through arrival and port stay."
+legal_convention = "SOLAS 1974"
+legal_article = "SOLAS Ch. I Reg. 12; Ch. IV"
+legal_url = "https://www.imo.org/en/About/Conventions/Pages/International-Convention-for-the-Safety-of-Life-at-Sea-(SOLAS),-1974.aspx"
+
+[rules.parameters]
+min_gt = 300.0
+applies_categories = ["oil_tanker", "chemical_tanker", "gas_carrier", "tanker", "bulk_carrier", "container", "general_cargo", "ro_ro_cargo", "offshore", "other_cargo"]
+requires_expiry = true
+
+[[rules.tests]]
+name = "cert_cssr_valid"
+expected = "SAT"
+ship_type = "general_cargo"
+gross_tonnage = 3500.0
+cert_days_after_departure = 30
+
+[[rules.tests]]
+name = "cert_cssr_expired"
+expected = "UNSAT"
+ship_type = "general_cargo"
+gross_tonnage = 3500.0
+cert_days_after_departure = -3
+
+[[rules]]
+id = "CERT_SMC"
+category = "certificate"
+cert_kind = "smc"
+text_tr = "Emniyet Yönetim Belgesi (SMC) varış ve liman kalış süresi boyunca geçerli olmalıdır."
+text_en = "Safety Management Certificate (SMC) must be valid through arrival and port stay."
+legal_convention = "SOLAS 1974 / ISM Code"
+legal_article = "SOLAS IX/4; ISM Code Para. 13"
+legal_url = "https://www.imo.org/en/OurWork/HumanElement/Pages/ISMCode.aspx"
+
+[rules.parameters]
+min_gt = 500.0
+passenger_exempt_gt = true
+requires_expiry = true
+
+[[rules.tests]]
+name = "cert_smc_valid"
+expected = "SAT"
+gross_tonnage = 12000.0
+cert_days_after_departure = 90
+
+[[rules.tests]]
+name = "cert_smc_missing_or_expired"
+expected = "UNSAT"
+gross_tonnage = 12000.0
+cert_days_after_departure = -10
+
+[[rules]]
+id = "CERT_ISSC"
+category = "certificate"
+cert_kind = "issc"
+text_tr = "Uluslararası Gemi Güvenlik Belgesi (ISSC) varış ve liman kalış süresi boyunca geçerli olmalıdır."
+text_en = "International Ship Security Certificate (ISSC) must be valid through arrival and port stay."
+legal_convention = "SOLAS 1974 / ISPS Code"
+legal_article = "SOLAS XI-2/9; ISPS Code Part A/19"
+legal_url = "https://www.imo.org/en/OurWork/Security/Pages/SOLAS-XI-2%20ISPS%20Code.aspx"
+
+[rules.parameters]
+min_gt = 500.0
+passenger_exempt_gt = true
+requires_expiry = true
+
+[[rules.tests]]
+name = "cert_issc_valid"
+expected = "SAT"
+gross_tonnage = 12000.0
+cert_days_after_departure = 10
+
+[[rules.tests]]
+name = "cert_issc_expires_during_stay"
+expected = "UNSAT"
+gross_tonnage = 12000.0
+days_in_port = 5
+cert_days_after_eta = 2
+
+[[rules]]
+id = "CERT_IOPP"
+category = "certificate"
+cert_kind = "iopp"
+text_tr = "Uluslararası Petrol Kirliliğini Önleme Belgesi (IOPP) varış ve liman kalış süresi boyunca geçerli olmalıdır."
+text_en = "International Oil Pollution Prevention (IOPP) Certificate must be valid through arrival and port stay."
+legal_convention = "MARPOL 73/78 Annex I"
+legal_article = "MARPOL Annex I Reg. 7"
+legal_url = "https://www.imo.org/en/About/Conventions/Pages/International-Convention-for-the-Prevention-of-Pollution-from-Ships-(MARPOL).aspx"
+
+[rules.parameters]
+min_gt = 400.0
+oil_tanker_min_gt = 150.0
+requires_expiry = true
+
+[[rules.tests]]
+name = "cert_iopp_valid"
+expected = "SAT"
+gross_tonnage = 18000.0
+cert_days_after_departure = 20
+
+[[rules.tests]]
+name = "cert_iopp_expires_before_arrival"
+expected = "UNSAT"
+gross_tonnage = 18000.0
+cert_days_after_eta = -3
+
+[[rules]]
+id = "CERT_IAPP"
+category = "certificate"
+cert_kind = "iapp"
+text_tr = "Uluslararası Hava Kirliliğini Önleme Belgesi (IAPP) varış ve liman kalış süresi boyunca geçerli olmalıdır."
+text_en = "International Air Pollution Prevention (IAPP) Certificate must be valid through arrival and port stay."
+legal_convention = "MARPOL 73/78 Annex VI"
+legal_article = "MARPOL Annex VI Reg. 6"
+legal_url = "https://www.imo.org/en/OurWork/Environment/Pages/Air-Pollution.aspx"
+
+[rules.parameters]
+min_gt = 400.0
+requires_expiry = true
+
+[[rules.tests]]
+name = "cert_iapp_valid"
+expected = "SAT"
+gross_tonnage = 10000.0
+cert_days_after_departure = 40
+
+[[rules.tests]]
+name = "cert_iapp_expired"
+expected = "UNSAT"
+gross_tonnage = 10000.0
+cert_days_after_departure = -1
+
+[[rules]]
+id = "CERT_BWM"
+category = "certificate"
+cert_kind = "bwm"
+text_tr = "Balast Suyu Yönetimi Belgesi (BWM) varış ve liman kalış süresi boyunca geçerli olmalıdır."
+text_en = "International Ballast Water Management (BWM) Certificate must be valid through arrival and port stay."
+legal_convention = "BWM Convention 2004"
+legal_article = "BWM 2004 Reg. E-2"
+legal_url = "https://www.imo.org/en/About/Conventions/Pages/International-Convention-for-the-Control-and-Management-of-Ships%27-Ballast-Water-and-Sediments-(BWM).aspx"
+
+[rules.parameters]
+min_gt = 400.0
+requires_expiry = true
+
+[[rules.tests]]
+name = "cert_bwm_valid"
+expected = "SAT"
+gross_tonnage = 8000.0
+cert_days_after_departure = 30
+
+[[rules.tests]]
+name = "cert_bwm_expired"
+expected = "UNSAT"
+gross_tonnage = 8000.0
+cert_days_after_departure = -2
+
+[[rules]]
+id = "CERT_MLC"
+category = "certificate"
+cert_kind = "mlc"
+text_tr = "Denizcilik Çalışma Belgesi (MLC) varış ve liman kalış süresi boyunca geçerli olmalıdır."
+text_en = "Maritime Labour Certificate (MLC) must be valid through arrival and port stay."
+legal_convention = "ILO Maritime Labour Convention 2006"
+legal_article = "MLC 2006 Reg. 5.1.3"
+legal_url = "https://www.ilo.org/international-labour-standards/maritime-labour-convention-2006"
+
+[rules.parameters]
+min_gt = 500.0
+requires_expiry = true
+
+[[rules.tests]]
+name = "cert_mlc_valid"
+expected = "SAT"
+gross_tonnage = 8000.0
+cert_days_after_departure = 30
+
+[[rules.tests]]
+name = "cert_mlc_expired"
+expected = "UNSAT"
+gross_tonnage = 8000.0
+cert_days_after_departure = -7
+
+[[rules]]
+id = "CERT_BUNKERS"
+category = "certificate"
+cert_kind = "bunkers"
+text_tr = "Yakıt Kirliliği Sorumluluk Sigorta Belgesi (Bunker CLC) varış ve liman kalış süresi boyunca geçerli olmalıdır."
+text_en = "Bunker Oil Pollution Civil Liability Certificate must be valid through arrival and port stay."
+legal_convention = "Bunkers Convention 2001"
+legal_article = "Bunkers 2001 Art. 7"
+legal_url = "https://www.imo.org/en/About/Conventions/Pages/International-Convention-on-Civil-Liability-for-Bunker-Oil-Pollution-Damage-(BUNKER).aspx"
+
+[rules.parameters]
+min_gt_exclusive = 1000.0
+requires_expiry = true
+
+[[rules.tests]]
+name = "cert_bunkers_valid"
+expected = "SAT"
+gross_tonnage = 5000.0
+cert_days_after_departure = 30
+
+[[rules.tests]]
+name = "cert_bunkers_expired"
+expected = "UNSAT"
+gross_tonnage = 5000.0
+cert_days_after_departure = -1
+
+[[rules]]
+id = "CERT_WRECK"
+category = "certificate"
+cert_kind = "wreck"
+text_tr = "Batık Kaldırma Sorumluluk Sigorta Belgesi (Nairobi WRC) varış ve liman kalış süresi boyunca geçerli olmalıdır."
+text_en = "Nairobi Wreck Removal Civil Liability Certificate must be valid through arrival and port stay."
+legal_convention = "Nairobi WRC 2007"
+legal_article = "Nairobi WRC 2007 Art. 12"
+legal_url = "https://www.imo.org/en/About/Conventions/Pages/Nairobi-International-Convention-on-the-Removal-of-Wrecks.aspx"
+
+[rules.parameters]
+min_gt = 300.0
+requires_expiry = true
+
+[[rules.tests]]
+name = "cert_wreck_valid"
+expected = "SAT"
+gross_tonnage = 5000.0
+cert_days_after_departure = 30
+
+[[rules.tests]]
+name = "cert_wreck_expired"
+expected = "UNSAT"
+gross_tonnage = 5000.0
+cert_days_after_departure = -3
+
+[[rules]]
+id = "CERT_CLC"
+category = "certificate"
+cert_kind = "clc"
+text_tr = "Petrol Kirliliği Hukuki Sorumluluk Belgesi (CLC 1992) petrol tankerlerinde varış ve liman kalış süresi boyunca geçerli olmalıdır."
+text_en = "Civil Liability for Oil Pollution Certificate (CLC 1992) must be valid for oil tankers through arrival and port stay."
+legal_convention = "CLC 1992"
+legal_article = "CLC 1992 Art. VII"
+legal_url = "https://www.imo.org/en/About/Conventions/Pages/International-Convention-on-Civil-Liability-for-Oil-Pollution-Damage-(CLC).aspx"
+
+[rules.parameters]
+applies_categories = ["oil_tanker"]
+requires_expiry = true
+
+[[rules.tests]]
+name = "cert_clc_valid"
+expected = "SAT"
+ship_type = "oil_tanker"
+cert_days_after_departure = 60
+
+[[rules.tests]]
+name = "cert_clc_expired"
+expected = "UNSAT"
+ship_type = "oil_tanker"
+cert_days_after_departure = -5
+
+[[rules]]
+id = "CERT_IBC_COF"
+category = "certificate"
+cert_kind = "ibc-cof"
+text_tr = "IBC Uygunluk Belgesi kimyasal tankerlerde varış ve liman kalış süresi boyunca geçerli olmalıdır."
+text_en = "International Certificate of Fitness (IBC Code) must be valid for chemical tankers through arrival and port stay."
+legal_convention = "IBC Code / MARPOL Annex II"
+legal_article = "IBC Code 1.5; MARPOL Annex II Reg. 9"
+legal_url = "https://www.imo.org/en/OurWork/Environment/Pages/ChemicalPollution-Default.aspx"
+
+[rules.parameters]
+applies_categories = ["chemical_tanker"]
+requires_expiry = true
+
+[[rules.tests]]
+name = "cert_ibc_valid"
+expected = "SAT"
+ship_type = "chemical_tanker"
+cert_days_after_departure = 45
+
+[[rules.tests]]
+name = "cert_ibc_expired"
+expected = "UNSAT"
+ship_type = "chemical_tanker"
+cert_days_after_departure = -2
+
+[[rules]]
+id = "CERT_IGC_COF"
+category = "certificate"
+cert_kind = "igc-cof"
+text_tr = "IGC Uygunluk Belgesi gaz taşıyıcılarında varış ve liman kalış süresi boyunca geçerli olmalıdır."
+text_en = "International Certificate of Fitness for Liquefied Gases (IGC Code) must be valid for gas carriers through arrival and port stay."
+legal_convention = "IGC Code / SOLAS Ch. VII"
+legal_article = "IGC Code 1.4; SOLAS VII"
+legal_url = "https://www.imo.org/en/OurWork/Safety/Pages/IGC-Code.aspx"
+
+[rules.parameters]
+applies_categories = ["gas_carrier"]
+requires_expiry = true
+
+[[rules.tests]]
+name = "cert_igc_valid"
+expected = "SAT"
+ship_type = "gas_carrier"
+cert_days_after_departure = 45
+
+[[rules.tests]]
+name = "cert_igc_expired"
+expected = "UNSAT"
+ship_type = "gas_carrier"
+cert_days_after_departure = -2
+
+[[rules]]
+id = "CERT_US_COFR"
+category = "certificate"
+cert_kind = "us-cofr"
+text_tr = "ABD Mali Sorumluluk Belgesi (USCG COFR), ABD limanlarına uğrayan 300 GT üzeri veya tank gemilerinde geçerli olmalıdır."
+text_en = "USCG Certificate of Financial Responsibility (COFR) must be valid for vessels over 300 GT or tank vessels calling at US ports."
+legal_convention = "US Oil Pollution Act / 33 CFR 138"
+legal_article = "33 CFR Part 138"
+legal_url = "https://www.ecfr.gov/current/title-33/chapter-I/subchapter-M/part-138"
+
+[rules.parameters]
+min_gt_exclusive = 300.0
+applies_countries = ["US", "PR", "VI", "GU"]
+tanker_exempt_gt = true
+requires_expiry = true
+
+[[rules.tests]]
+name = "cert_us_cofr_valid"
+expected = "SAT"
+port_country = "US"
+gross_tonnage = 12000.0
+cert_days_after_departure = 30
+
+[[rules.tests]]
+name = "cert_us_cofr_missing"
+expected = "UNSAT"
+port_country = "US"
+gross_tonnage = 12000.0
+cert_days_after_departure = -1
+
+[[rules]]
+id = "CERT_EU_IHM"
+category = "certificate"
+cert_kind = "eu-ihm"
+text_tr = "AB Tehlikeli Maddeler Envanteri (IHM) Belgesi veya Uygunluk Beyanı, AB limanlarına uğrayan 500 GT ve üzeri gemilerde geçerli olmalıdır."
+text_en = "EU Inventory of Hazardous Materials (IHM) Certificate or Statement of Compliance must be valid for ships of 500 GT and over calling at EU ports."
+legal_convention = "EU Ship Recycling Regulation"
+legal_article = "Regulation (EU) No 1257/2013 Art. 5 & 12"
+legal_url = "https://eur-lex.europa.eu/eli/reg/2013/1257/oj"
+
+[rules.parameters]
+min_gt = 500.0
+applies_countries = ["AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR", "DE", "GR", "HU", "IE", "IT", "LV", "LT", "MT", "NL", "PL", "PT", "RO", "SK", "SI", "ES", "SE"]
+requires_expiry = true
+
+[[rules.tests]]
+name = "cert_eu_ihm_valid"
+expected = "SAT"
+port_country = "GR"
+gross_tonnage = 12000.0
+cert_days_after_departure = 30
+
+[[rules.tests]]
+name = "cert_eu_ihm_expired"
+expected = "UNSAT"
+port_country = "GR"
+gross_tonnage = 12000.0
+cert_days_after_departure = -4
