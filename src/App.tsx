@@ -1577,6 +1577,21 @@ const AppInner: React.FC = () => {
     []
   );
 
+  const handleShipOnboarded = useCallback(
+    (vessel: VerifiedImoVessel, elapsedMs: number) => {
+      setSelectedVessel(vessel);
+      setPendingCoreShipQuery(null);
+      setScreen('home');
+      setHomeTab('fleet_studio');
+      notifyCalmSuccess(
+        locale === 'tr'
+          ? `${vessel.name} (IMO ${vessel.imo}) ${(elapsedMs / 1000).toFixed(1)} sn içinde filonuza eklendi.`
+          : `${vessel.name} (IMO ${vessel.imo}) added to your fleet in ${(elapsedMs / 1000).toFixed(1)} s.`
+      );
+    },
+    [locale, notifyCalmSuccess]
+  );
+
   const handleCoreBarQuery = useCallback(
     (rawQuery: string) => {
       const intent = parseCoreDeterministicIntent(
@@ -1818,6 +1833,7 @@ const AppInner: React.FC = () => {
             setHomeTab('agencies');
           }}
           onAskCore={handleAskCoreWithContext}
+          onShipOnboarded={handleShipOnboarded}
           activeBerthDepthMeters={originPort?.maxDepthMeters ?? destinationPort?.maxDepthMeters}
           onVesselSealed={(v) => setSelectedVessel(v)}
           onSelectVaultedVessel={(v) => setSelectedVessel(v)}
@@ -2343,6 +2359,7 @@ const AppInner: React.FC = () => {
                     if (matched) setSelectedVessel(matched);
                   }}
                   onAskCore={handleAskCoreWithContext}
+                  onShipOnboarded={handleShipOnboarded}
                   onSelectOrigin={setOriginPort}
                   onSelectDestination={setDestinationPort}
                   onLaunchPassage={() => {
@@ -2356,6 +2373,7 @@ const AppInner: React.FC = () => {
                     !boardMode ? (
                       <Suspense fallback={<div className="caelus-skeleton" data-testid="home-skeleton" aria-hidden="true" />}>
                         <MorningBriefingLazy
+                          hideWhenEmpty={newMenuEnabled}
                           canOpenTargets={Boolean(
                             originPort && destinationPort && originPort.unlocode !== destinationPort.unlocode
                           )}

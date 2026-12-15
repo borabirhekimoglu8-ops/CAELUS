@@ -221,6 +221,7 @@ export interface FleetStudioViewProps {
   pendingCoreShipQuery?: string | null;
   onStartVoyageFromShip?: (imo?: string) => void;
   onAskCore?: (context: CoreScreenContextPayload) => void;
+  onShipOnboarded?: (vessel: VerifiedImoVessel, elapsedMs: number) => void;
 }
 
 const ARCHETYPE_OPTIONS: ReadonlyArray<{ id: HullArchetype; key: string }> = [
@@ -263,6 +264,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   pendingCoreShipQuery = null,
   onStartVoyageFromShip,
   onAskCore,
+  onShipOnboarded,
 }) => {
   const { tf, t, locale } = useI18n();
   const hCopy = IMO_HARVESTER_COPY[locale] ?? IMO_HARVESTER_COPY.en;
@@ -1283,6 +1285,18 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
     onSelectVaultedVessel?.(sealedRecordToVerifiedImoVessel(rec));
   };
 
+  // Task 11 PR 4: When landing on Fleet Studio straight after 30-second IMO onboarding,
+  // auto-load the newly sealed vessel + its forged in-browser 3D twin immediately.
+  const autoHydratedImoRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!selectedVessel || imoInput.trim().length > 0) return;
+    if (autoHydratedImoRef.current === selectedVessel.imo) return;
+    const rec = vault.vessels.find((v) => v.imo === selectedVessel.imo);
+    if (!rec) return;
+    autoHydratedImoRef.current = rec.imo;
+    handleLoadSealedVessel(rec);
+  }, [selectedVessel, vault.vessels, imoInput]);
+
   return (
     <div
       data-testid="fleet-studio-view"
@@ -1401,6 +1415,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
           {newMenuEnabled && (
             <CanonicalShipPageCard
               ship={canonicalShipSummary}
+              ownFleetCount={vault.vessels.length}
               destinationUnlocode={destinationUnlocode}
               destinationName={destinationName}
               deckLogCount={deckLogCount}
@@ -1415,6 +1430,14 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
               }}
               onStartVoyage={onStartVoyageFromShip}
               onAskCore={onAskCore}
+              onShipOnboarded={(vessel, elapsedMs) => {
+                const rec = fleetVaultStore.getState().vessels.find((v) => v.imo === vessel.imo);
+                if (rec) {
+                  autoHydratedImoRef.current = rec.imo;
+                  handleLoadSealedVessel(rec);
+                }
+                onShipOnboarded?.(vessel, elapsedMs);
+              }}
             />
           )}
 

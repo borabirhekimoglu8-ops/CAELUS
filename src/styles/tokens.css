@@ -60,7 +60,7 @@
   --caelus-gold: #C4A66F;
   --caelus-gold-light: #F5E7C6;
   --caelus-gold-text: #F5E7C6;
-  --caelus-gold-day: #7C5B1E;
+  --caelus-gold-day: #684A14;
   --caelus-live-turquoise: #2DD4BF;
   --caelus-nato-navy: #071729;
   --caelus-indigo-950: #040B14;
@@ -137,7 +137,7 @@
   --topbar-height: var(--caelus-header-h);
   --sidebar-width: var(--caelus-rail-w-collapsed);
   --ease-aerospace: cubic-bezier(0.16, 1, 0.3, 1);
-  --dur-fast: 150ms;
+  --dur-fast: 90ms;
   --dur-panel: 180ms;
   --dur-reveal: 480ms;
 }
@@ -209,7 +209,7 @@ input[type="number"],
   border-radius: 0px;
   font-family: var(--caelus-font-sans);
   padding: 6px 10px;
-  transition: border-color 120ms ease, background-color 120ms ease;
+  transition: border-color 90ms ease, background-color 90ms ease;
 }
 
 .caelus-input::placeholder {

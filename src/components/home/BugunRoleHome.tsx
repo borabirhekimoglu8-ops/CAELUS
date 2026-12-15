@@ -34,6 +34,9 @@ import type { ShipCertificate } from '../../domain/portEntry/certificateTracker'
 import type { Voyage, VoyageStatus } from '../../voyage/voyageStore';
 import { TrustDot } from '../ui/TrustDot';
 import { AskCoreContextButton, type CoreScreenContextPayload } from '../ui/AskCoreContextButton';
+import type { VerifiedImoVessel } from '../../data/imoVesselsRegistry';
+import { FirstRunImoOnboardingCard } from '../onboarding/FirstRunImoOnboardingCard';
+import { PublicLiveAisFleetStrip } from '../onboarding/PublicLiveAisFleetStrip';
 
 const CLIENT_BRIEF_STORAGE_PREFIX = 'caelus.morning_brief.v1';
 
@@ -99,6 +102,7 @@ export interface BugunRoleHomeProps {
   readonly onSituationAction: (target: BugunActionTarget) => void;
   readonly onAlertCountChange?: (alertCount: number) => void;
   readonly onAskCore?: (context: CoreScreenContextPayload) => void;
+  readonly onShipOnboarded?: (vessel: VerifiedImoVessel, elapsedMs: number) => void;
 }
 
 const ROLE_ORDER: readonly MenuPersonaId[] = ['captain', 'fleet_manager', 'finance', 'agent'];
@@ -149,8 +153,10 @@ export const BugunRoleHome: React.FC<BugunRoleHomeProps> = ({
   onSituationAction,
   onAlertCountChange,
   onAskCore,
+  onShipOnboarded,
 }) => {
   const { locale } = useI18n();
+  const [prefillPublicImo, setPrefillPublicImo] = useState<string | null>(null);
   const copy = BUGUN_COPY_BY_LOCALE[locale] ?? BUGUN_COPY_BY_LOCALE.en;
   const menuCopy = MENU_COPY_BY_LOCALE[locale] ?? MENU_COPY_BY_LOCALE.en;
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
@@ -658,6 +664,20 @@ export const BugunRoleHome: React.FC<BugunRoleHomeProps> = ({
             </div>
           ))}
         </div>
+
+        {/* Task 11 PR 4: First-run 30-second IMO onboarding + 3 live public AIS ships (disappear once own ship exists) */}
+        {fleetVessels.length === 0 && onShipOnboarded && (
+          <FirstRunImoOnboardingCard
+            onShipOnboarded={onShipOnboarded}
+            prefillImo={prefillPublicImo}
+          />
+        )}
+        {fleetVessels.length === 0 && (
+          <PublicLiveAisFleetStrip
+            ownFleetCount={fleetVessels.length}
+            onInspectPublicImo={(imo) => setPrefillPublicImo(imo)}
+          />
+        )}
 
         {/* Main 2-Column Split on Desktop: Ranked Situation Cards + Cached 1x/Day Morning Brief */}
         <div

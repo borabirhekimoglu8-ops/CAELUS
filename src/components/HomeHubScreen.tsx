@@ -78,6 +78,7 @@ import type {
 } from '../domain/today/bugunEngine';
 import type { GlobalHeroFleetMarker } from './home/GlobalHeroGlobe';
 import type { ShipCertificate } from '../domain/portEntry/certificateTracker';
+import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import { openVoyagesForToday, weatherFlags } from '../voyage/dayPlan';
 
 const DESIGN_SYSTEM_OPEN_LABEL: Record<CaelusLocale, string> = {
@@ -167,6 +168,7 @@ interface HomeHubScreenProps {
   logoResetPulse?: number;
   onSelectVesselByImo?: (imo: string) => void;
   onAskCore?: (context: CoreScreenContextPayload) => void;
+  onShipOnboarded?: (vessel: VerifiedImoVessel, elapsedMs: number) => void;
 }
 
 type ModuleGroupFilter = 'all' | 'nav' | 'fleet' | 'comm' | 'vault';
@@ -591,6 +593,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
   logoResetPulse = 0,
   onSelectVesselByImo,
   onAskCore,
+  onShipOnboarded,
 }) => {
   const { t, tf, locale } = useI18n();
   const copy = V6_HOME_COPY[locale] ?? V6_HOME_COPY.en;
@@ -1469,6 +1472,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     onSituationAction={handleBugunSituationAction}
                     onAlertCountChange={setBugunAlertCount}
                     onAskCore={onAskCore}
+                    onShipOnboarded={onShipOnboarded}
                   />
                 </Suspense>
               )}
@@ -2049,11 +2053,11 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                             <TelemetryNumber value={liveWeatherRec.snapshot.visibilityNm} unit="NM" decimals={1} />
                           </span>
                         </>
-                      ) : (
+                      ) : !newMenuEnabled ? (
                         <span className="caelus-home-quiet-note" data-daemon={daemonConnected ? 'connected' : 'waiting'}>
                           {copy.waitingLiveWeather}
                         </span>
-                      )}
+                      ) : null}
                     </div>
                   </div>
                 </div>
@@ -2136,6 +2140,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
               locale={locale}
               voyages={voyages}
               portName={voyagePortName}
+              hideWhenEmpty={newMenuEnabled}
               weather={
                 liveWeatherRec
                   ? {
@@ -2153,7 +2158,7 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
             />
 
             {/* Sabah özeti: kapalı bölümden ana ekrana, rota bandının hemen altına taşındı (silme yok). */}
-            {passageExtra ? (
+            {passageExtra && (!newMenuEnabled || canLaunch) ? (
               <section
                 data-testid="home-morning-brief-band"
                 style={{ background: '#000000', borderTop: '1px solid #222222', color: '#FFFFFF' }}

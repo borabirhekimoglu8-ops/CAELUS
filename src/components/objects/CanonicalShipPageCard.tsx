@@ -18,6 +18,13 @@ import { buildVoyageEtaUrl, fetchVoyageEta, type VoyageEtaResponse } from '../..
 import { TrustDot } from '../ui/TrustDot';
 import { SkeletonCard } from '../ui/SkeletonCard';
 import { AskCoreContextButton, type CoreScreenContextPayload } from '../ui/AskCoreContextButton';
+import type { VerifiedImoVessel } from '../../data/imoVesselsRegistry';
+import { FIRST_RUN_COPY } from '../../domain/onboarding/firstRunCopy';
+import {
+  FIRST_RUN_FIELD_ORDER,
+  loadOnboardedShipMeta,
+} from '../../domain/onboarding/firstRunModel';
+import { FirstRunImoOnboardingCard } from '../onboarding/FirstRunImoOnboardingCard';
 
 export interface CanonicalShipSummary {
   readonly imo: string;
@@ -31,6 +38,7 @@ export interface CanonicalShipSummary {
 
 export interface CanonicalShipPageCardProps {
   readonly ship: CanonicalShipSummary | null;
+  readonly ownFleetCount?: number;
   readonly destinationUnlocode?: string | null;
   readonly destinationName?: string | null;
   readonly deckLogCount?: number;
@@ -38,6 +46,7 @@ export interface CanonicalShipPageCardProps {
   readonly onFocusTwinStage?: () => void;
   readonly onStartVoyage?: (imo?: string) => void;
   readonly onAskCore?: (context: CoreScreenContextPayload) => void;
+  readonly onShipOnboarded?: (vessel: VerifiedImoVessel, elapsedMs: number) => void;
 }
 
 function ringStrokeColor(color: CertificateRingColor, lighting: ResolvedLightingTheme): string {
@@ -54,6 +63,7 @@ function ringStrokeColor(color: CertificateRingColor, lighting: ResolvedLighting
  */
 export const CanonicalShipPageCard: React.FC<CanonicalShipPageCardProps> = ({
   ship,
+  ownFleetCount = 0,
   destinationUnlocode = null,
   destinationName = null,
   deckLogCount = 0,
@@ -61,9 +71,11 @@ export const CanonicalShipPageCard: React.FC<CanonicalShipPageCardProps> = ({
   onFocusTwinStage,
   onStartVoyage,
   onAskCore,
+  onShipOnboarded,
 }) => {
   const { locale } = useI18n();
   const copy = OBJECTS_COPY_BY_LOCALE[locale] ?? OBJECTS_COPY_BY_LOCALE.en;
+  const onboardCopy = FIRST_RUN_COPY[locale] ?? FIRST_RUN_COPY.en;
   const [lighting, setLighting] = useState<ResolvedLightingTheme>(readResolvedLightingThemeFromDom);
   const [etaLoading, setEtaLoading] = useState(false);
   const [etaData, setEtaData] = useState<VoyageEtaResponse | null>(null);
@@ -102,6 +114,11 @@ export const CanonicalShipPageCard: React.FC<CanonicalShipPageCardProps> = ({
   const certs = useMemo(() => (validImo ? loadShipCertificates(validImo) : []), [validImo]);
   const certRing = useMemo(() => evaluateCertificateRingState(certs, todayIso), [certs, todayIso]);
   const flagStrip = useMemo(() => resolveFlagPaletteStrip(ship?.flagIso2), [ship?.flagIso2]);
+  const onboardMeta = useMemo(() => loadOnboardedShipMeta(validImo), [validImo]);
+  const manualFieldKeys = useMemo(() => {
+    if (!onboardMeta) return [];
+    return FIRST_RUN_FIELD_ORDER.filter((k) => onboardMeta.fieldProvenance[k] === 'manual');
+  }, [onboardMeta]);
 
   const readiness = useMemo(() => {
     if (!ship || !ship.loaMeters || !ship.beamMeters || !ship.draftMeters) {
@@ -147,9 +164,10 @@ export const CanonicalShipPageCard: React.FC<CanonicalShipPageCardProps> = ({
   const strokeDashoffset = circumference * (1 - (certRing.totalCount > 0 ? Math.max(0.12, certRing.progressRatio) : 0));
   const strokeColor = ringStrokeColor(certRing.color, lighting);
 
-  const posText = etaData?.position
-    ? `${etaData.position.lat.toFixed(3)}°, ${etaData.position.lon.toFixed(3)}°${
-        typeof etaData.position.sogKn === 'number' ? ` · ${etaData.position.sogKn.toFixed(1)} kn` : ''
+  const effectivePos = etaData?.position ?? onboardMeta?.lastPosition ?? null;
+  const posText = effectivePos
+    ? `${effectivePos.lat.toFixed(3)}°, ${effectivePos.lon.toFixed(3)}°${
+        typeof effectivePos.sogKn === 'number' ? ` · ${effectivePos.sogKn.toFixed(1)} kn` : ''
       }`
     : copy.shipPositionNone;
   const etaHours = etaData?.eta?.hours;
@@ -244,10 +262,62 @@ export const CanonicalShipPageCard: React.FC<CanonicalShipPageCardProps> = ({
                 </span>
               )}
             </div>
-            {!ship && (
+            {!ship && ownFleetCount === 0 && onShipOnboarded ? (
+              <div style={{ marginTop: '8px' }}>
+                <FirstRunImoOnboardingCard compact onShipOnboarded={onShipOnboarded} />
+              </div>
+            ) : !ship ? (
               <p style={{ margin: '4px 0 0', fontSize: '12.5px', color: 'var(--caelus-ink-secondary)' }}>
                 {copy.shipEmptySub}
               </p>
+            ) : null}
+            {onboardMeta && (
+              <div
+                style={{
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  gap: '6px 10px',
+                  marginTop: '6px',
+                  fontSize: '11.5px',
+                  color: 'var(--caelus-ink-secondary)',
+                }}
+              >
+                {onboardMeta.grossTonnage && (
+                  <span className="caelus-telemetry-num">
+                    {`${onboardCopy.gtLabel}: ${onboardMeta.grossTonnage.toLocaleString()}`}
+                  </span>
+                )}
+                {onboardMeta.buildYear && (
+                  <span className="caelus-telemetry-num">
+                    {`${onboardCopy.yearBuiltLabel}: ${onboardMeta.buildYear}`}
+                  </span>
+                )}
+                <span
+                  data-testid="first-run-elapsed-badge"
+                  className="caelus-telemetry-num"
+                  style={{
+                    padding: '1px 6px',
+                    border: '1px solid rgba(45, 212, 191, 0.45)',
+                    color: 'var(--caelus-accent-cyan, #2DD4BF)',
+                  }}
+                >
+                  {onboardCopy.elapsedBadge((onboardMeta.onboardingElapsedMs / 1000).toFixed(1))}
+                </span>
+                {manualFieldKeys.length > 0 && (
+                  <span
+                    data-testid="ship-manual-tags"
+                    data-provenance="manual"
+                    style={{
+                      padding: '1px 6px',
+                      border: '1px solid rgba(245, 158, 11, 0.55)',
+                      color: '#F59E0B',
+                    }}
+                  >
+                    {`${onboardCopy.manualTag}: ${manualFieldKeys.map((k) => onboardCopy.fieldLabels[k]).join(', ')}`}
+                  </span>
+                )}
+              </div>
             )}
             {pendingCoreShipQuery && (
               <div
@@ -352,14 +422,14 @@ export const CanonicalShipPageCard: React.FC<CanonicalShipPageCardProps> = ({
                 </span>
                 <TrustDot
                   evidence={{
-                    sourceLabel: etaData?.position ? etaData.position.source : 'AIS Feed',
-                    sourceUrl: '/api/v1/voyage/eta',
-                    observedUtc: etaData?.position?.reportedAtUtc ?? null,
+                    sourceLabel: effectivePos ? effectivePos.source : 'AIS Feed',
+                    sourceUrl: effectivePos?.sourceUrl ?? '/api/v1/voyage/eta',
+                    observedUtc: effectivePos?.reportedAtUtc ?? null,
                     method: copy.methodAis,
-                    confidencePct: etaData?.position ? 85 : null,
-                    sourceCount: etaData?.position ? 1 : 0,
-                    officialSource: Boolean(etaData?.position && etaData.position.source !== 'manual'),
-                    isUnknown: !etaData?.position,
+                    confidencePct: effectivePos ? 85 : null,
+                    sourceCount: effectivePos ? 1 : 0,
+                    officialSource: Boolean(effectivePos && effectivePos.source !== 'manual'),
+                    isUnknown: !effectivePos,
                   }}
                 />
               </div>
