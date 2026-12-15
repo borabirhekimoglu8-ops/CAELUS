@@ -350,11 +350,9 @@ describe('Situation Engine — Rule Catalog, Real Z3, Optimize & Property Parity
 
       const pre = evaluatePortEntryPrecheck(inp);
       const z3 = await solvePortEntryWithZ3(inp, { preferDaemon: false });
-      expect(z3.verdict, `iter ${i}`).toBe(pre.verdict);
+      expect(z3.verdict, `iter ${i} (${z3.unsat_core_ids.join(',')})`).toBe(pre.verdict);
       expect(z3.unsat_core_ids, `iter ${i}`).toEqual(pre.violatedRuleIds);
-      if (i % 5 === 4) {
-        await new Promise((resolve) => setTimeout(resolve, 5));
-      }
+      await new Promise((resolve) => setTimeout(resolve, 15));
     }
   }, 60_000);
 
