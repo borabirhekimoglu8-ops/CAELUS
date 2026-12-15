@@ -87,8 +87,65 @@ const EN: VoyagesCopy = {
   decisionAdd: 'Add',
 };
 
+const EL: VoyagesCopy = {
+  save: 'Αποθήκευση ταξιδιού',
+  saved: 'Το ταξίδι αποθηκεύτηκε',
+  stripLabel: 'Τα ταξίδια μου',
+  status: { plan: 'Σχεδιασμένο', monitor: 'Σε παρακολούθηση', report: 'Αναφέρθηκε' },
+  event: (e) =>
+    e.kind === 'created'
+      ? 'Το ταξίδι αποθηκεύτηκε'
+      : e.kind === 'launched'
+        ? 'Η διαδρομή άνοιξε'
+        : e.kind === 'shared'
+          ? 'Ο σύνδεσμος κοινοποιήθηκε'
+          : e.kind === 'decision'
+            ? `Απόφαση: ${e.text ?? ''}`
+            : `Κατάσταση: ${e.status ? EL.status[e.status] : ''}`,
+  dialogTitle: 'Ταξίδι',
+  timeline: 'Χρονολόγιο',
+  load: 'Φόρτωση διαδρομής',
+  advance: (next) => (next === 'monitor' ? 'Έναρξη παρακολούθησης' : 'Σήμανση ως αναφερθέν'),
+  remove: 'Διαγραφή ταξιδιού',
+  close: 'Κλείσιμο',
+  more: (n) => `+${n} ακόμη`,
+  decisionLabel: 'Προσθέστε απόφαση ή σημείωση',
+  decisionPlaceholder: 'Παράδειγμα: αναμονή 2 ωρών αν ο άνεμος ξεπεράσει τα 6 μποφόρ',
+  decisionAdd: 'Προσθήκη',
+};
+
+const FR: VoyagesCopy = {
+  save: 'Enregistrer le voyage',
+  saved: 'Voyage enregistré',
+  stripLabel: 'Mes voyages',
+  status: { plan: 'Prévu', monitor: 'En suivi', report: 'Clôturé' },
+  event: (e) =>
+    e.kind === 'created'
+      ? 'Voyage enregistré'
+      : e.kind === 'launched'
+        ? 'Route ouverte'
+        : e.kind === 'shared'
+          ? 'Lien partagé'
+          : e.kind === 'decision'
+            ? `Décision : ${e.text ?? ''}`
+            : `Statut : ${e.status ? FR.status[e.status] : ''}`,
+  dialogTitle: 'Voyage',
+  timeline: 'Historique',
+  load: 'Charger la route',
+  advance: (next) => (next === 'monitor' ? 'Commencer le suivi' : 'Marquer comme clôturé'),
+  remove: 'Supprimer le voyage',
+  close: 'Fermer',
+  more: (n) => `+${n} de plus`,
+  decisionLabel: 'Ajouter une décision ou une note',
+  decisionPlaceholder: 'Exemple : attendre 2 heures si le vent dépasse force 6',
+  decisionAdd: 'Ajouter',
+};
+
 export function voyagesCopy(locale: string): VoyagesCopy {
-  return locale === 'tr' ? TR : EN;
+  if (locale === 'tr') return TR;
+  if (locale === 'el') return EL;
+  if (locale === 'fr') return FR;
+  return EN;
 }
 
 function safeStorage(): Storage | null {

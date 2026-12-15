@@ -18,6 +18,7 @@ import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import type { MaritimePort } from '../data/portsRegistry';
 import type { QuadCoreEvaluationBundle } from '../core/deterministicQuadEngine';
+import { isOptimizationUnconfigured } from '../core/deterministicQuadEngine';
 import type {
   AnnualMaintenanceBreakdown,
   SixChannelCommercialSummary,
@@ -117,6 +118,9 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
     expectedLoadFactorPct,
     fuelPriceEurPerTon,
   ]);
+
+  // Hız/maliyet hesaplanamadıysa (gemi yok ya da hız/kapasite/yakıt kaydı yok) rakam gösterme.
+  const redTeamNeedsVesselData = isOptimizationUnconfigured(evalBundle.optimization);
 
   // 2. White-Space Corridor State
   const [wsRegion, setWsRegion] = useState<WhiteSpaceRegionFilter>('all');
@@ -428,7 +432,25 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
       </div>
 
       {/* 1. KIRMIZI TAKIM (DETERMINISTIC DEVIL'S ADVOCATE) */}
-      {activeTab === 'red_team' && (
+      {activeTab === 'red_team' && redTeamNeedsVesselData && (
+        <div data-testid="wave2-panel-red-team" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+          <div
+            data-testid="red-team-empty-state"
+            style={{
+              background: 'rgba(15, 25, 45, 0.72)',
+              border: '1px solid var(--caelus-border-subtle)',
+              borderRadius: '10px',
+              padding: '11px',
+              fontSize: '12px',
+              color: '#CBD5E1',
+              lineHeight: 1.45,
+            }}
+          >
+            {t('ui.redTeamNeedsVesselData')}
+          </div>
+        </div>
+      )}
+      {activeTab === 'red_team' && !redTeamNeedsVesselData && (
         <div data-testid="wave2-panel-red-team" style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
           <div
             style={{

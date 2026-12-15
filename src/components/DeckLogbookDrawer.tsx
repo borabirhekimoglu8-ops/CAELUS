@@ -39,7 +39,7 @@ const DECK_LOG_UI: Record<
 > = {
   tr: {
     integrityWarning: 'Bütünlük Uyarısı',
-    offlineBadge: '%100 Çevrimdışı',
+    offlineBadge: 'Bağlantısız çalışır',
     signedJsonBtn: 'İmzalı JSON',
     addSectionTitle: 'SESLİ VEYA YAZILI OPERASYONEL NOT EKLE (ED25519)',
     micTitle: 'Çevrimdışı sesli seyir notu kaydet',
@@ -59,7 +59,7 @@ const DECK_LOG_UI: Record<
   },
   en: {
     integrityWarning: 'Integrity Warning',
-    offlineBadge: '100% Offline',
+    offlineBadge: 'Works without a connection',
     signedJsonBtn: 'Signed JSON',
     addSectionTitle: 'ADD VOICE OR TEXT OPERATIONAL LOG ENTRY (ED25519)',
     micTitle: 'Record offline voice deck log note',
@@ -79,7 +79,7 @@ const DECK_LOG_UI: Record<
   },
   el: {
     integrityWarning: 'Προειδοποίηση Ακεραιότητας',
-    offlineBadge: '100% Εκτός Σύνδεσης',
+    offlineBadge: 'Λειτουργεί χωρίς σύνδεση',
     signedJsonBtn: 'Υπογεγραμμένο JSON',
     addSectionTitle: 'ΠΡΟΣΘΗΚΗ ΦΩΝΗΤΙΚΗΣ Ή ΓΡΑΠΤΗΣ ΚΑΤΑΧΩΡΗΣΗΣ (ED25519)',
     micTitle: 'Εγγραφή φωνητικής σημείωσης ημερολογίου',
@@ -98,7 +98,7 @@ const DECK_LOG_UI: Record<
   },
   fr: {
     integrityWarning: 'Alerte d’intégrité',
-    offlineBadge: '100% Hors ligne',
+    offlineBadge: 'Fonctionne sans connexion',
     signedJsonBtn: 'JSON signé',
     addSectionTitle: 'AJOUTER UNE ENTRÉE VOCALE OU TEXTE (ED25519)',
     micTitle: 'Dicter une note au journal de passerelle',
@@ -392,6 +392,14 @@ export const DeckLogbookDrawer: React.FC<DeckLogbookDrawerProps> = ({
 
       {/* Resmi Ed25519 İmzalı Seyir & Olay Defteri Satırları */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+        {entries.length === 0 && (
+          <div
+            data-testid="deck-logbook-empty-state"
+            style={{ fontSize: '12px', color: '#94A3B8', padding: '10px 2px', lineHeight: 1.5 }}
+          >
+            {t('wave2.deckLogbookEmptyState')}
+          </div>
+        )}
         {entries.map((entry) => (
           <div
             key={entry.id}
