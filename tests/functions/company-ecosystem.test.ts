@@ -33,7 +33,9 @@ function client(env: Record<string, unknown>) {
 
 describe('company ecosystem API', () => {
   it('keeps the worker schema identical to the D1 migration file', () => {
-    const file = fs.readFileSync(path.join(__dirname, '../../db/d1/0001_company_ecosystem.sql'), 'utf8');
+    const file = fs
+      .readFileSync(path.join(__dirname, '../../db/d1/0001_company_ecosystem.sql'), 'utf8')
+      .replace(/\r\n/g, '\n');
     expect(COMPANY_SCHEMA_SQL).toBe(file);
   });
 

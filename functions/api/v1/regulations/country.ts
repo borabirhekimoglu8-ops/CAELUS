@@ -18,6 +18,7 @@
 
 import { jsonResponse, type PagesContext } from '../../_shared';
 import { CAELUS_EDGE_UA, fetchJsonWithTimeout, sha256Hex } from '../_live_maritime_edge';
+import { lookupPscByIso2, PSC_DATA_VERSION } from '../../../../src/domain/regulations/pscRegimes';
 
 export type JurisdictionScope = 'NATIONAL' | 'PORT_LOCAL' | 'REGIONAL_EU_MOU' | 'IMO_GLOBAL';
 
@@ -398,12 +399,15 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
   const gt = Math.max(100, Number(reqUrl.searchParams.get('gt')) || 25_000);
   const nowIso = new Date().toISOString();
 
+  const pscRecord = lookupPscByIso2(iso2);
   const profile = COUNTRY_AUTHORITIES[iso2] || {
-    countryName: iso2,
+    countryName: pscRecord?.countryName ?? iso2,
     authorityName: 'National Maritime Administration & Port State Control Authority',
-    portalUrl: 'https://gisis.imo.org/Public/Default.aspx',
-    pscMou: 'Regional Port State Control MoU',
+    portalUrl: pscRecord?.sourceUrl ?? 'https://gisis.imo.org/Public/Default.aspx',
+    pscMou: pscRecord?.regimeLabel ?? 'Regional Port State Control MoU',
   };
+  const resolvedPscLabel = pscRecord?.regimeLabel ?? profile.pscMou;
+  const resolvedPscSources = pscRecord?.regimeDetails ?? [];
 
   let authorityName = profile.authorityName;
   let portalUrl = profile.portalUrl;
@@ -753,20 +757,22 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
       )
     );
   } else {
-    const mouUrl = profile.pscMou.includes('Tokyo')
-      ? 'https://www.tokyomou.org'
-      : profile.pscMou.includes('USCG')
-        ? 'https://www.dco.uscg.mil'
-        : profile.pscMou.includes('Black Sea')
-          ? 'https://www.bsmou.org'
-          : 'https://www.imo.org/en/OurWork/IIIS/Pages/Port%20State%20Control.aspx';
+    const mouUrl =
+      pscRecord?.sourceUrl ??
+      (resolvedPscLabel.includes('Tokyo')
+        ? 'https://www.tokyo-mou.org/organization/member_authorities.php'
+        : resolvedPscLabel.includes('USCG')
+          ? 'https://www.dco.uscg.mil'
+          : resolvedPscLabel.includes('Black Sea')
+            ? 'https://www.bsmou.org/about-us/member-authorities/'
+            : 'https://www.imo.org/en/OurWork/IIIS/Pages/Port%20State%20Control.aspx');
     entries.push(
       await makeRegEntry(
         `PSC-MOU-${iso2}`,
         iso2,
         'REGIONAL_EU_MOU',
-        `${profile.pscMou} — Regional Port State Control Inspection & Detention Regime`,
-        profile.pscMou,
+        `${resolvedPscLabel} — Regional Port State Control Inspection & Detention Regime`,
+        resolvedPscLabel,
         '2024-01-01',
         [
           'Statutory Class & Flag Certificates Readiness (SOLAS/MARPOL/STCW/MLC)',
@@ -843,7 +849,9 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
     is_eu_member: isEu,
     primary_authority_name: authorityName,
     primary_authority_url: portalUrl,
-    regional_psc_mou: profile.pscMou,
+    regional_psc_mou: resolvedPscLabel,
+    psc_regimes: resolvedPscSources,
+    psc_data_version: PSC_DATA_VERSION,
     vessel_type_filter: vtype,
     gross_tonnage: gt,
     regulation_count: entries.length,
