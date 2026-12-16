@@ -34,6 +34,9 @@ import type { HomeHubTab, PassageDrawerId, SceneViewMode } from '../theme/caelus
 import type { AssistantLocale } from './whisperOfflineAssistant';
 import { summarizeRoute } from '../components/route/routeSummary';
 import { getActiveIntlLocale, getActiveLocale, pickLocaleText } from '../i18n/activeLocale';
+import { emitCoreFaceEvent } from '../domain/oceanIntro/coreFaceEvents';
+
+let dualBrainIdleTimer: ReturnType<typeof setTimeout> | null = null;
 
 export type DualBrainToolName =
   | 'open_route'
@@ -844,6 +847,36 @@ export async function runCoreUiActions(
 }
 
 export async function executeDualBrainCommand(params: {
+  query: string;
+  language: AssistantLocale;
+  context: AssistantScreenContext;
+  dispatchers?: AssistantActionDispatchers;
+  history?: DualBrainHistoryTurn[];
+}): Promise<DualBrainExecutionResult> {
+  if (dualBrainIdleTimer !== null) {
+    clearTimeout(dualBrainIdleTimer);
+    dualBrainIdleTimer = null;
+  }
+  emitCoreFaceEvent('thinking', { source: 'dualBrain' });
+  try {
+    const result = await executeDualBrainCommandInner(params);
+    emitCoreFaceEvent('answering', { source: 'dualBrain' });
+    if (typeof window !== 'undefined') {
+      dualBrainIdleTimer = setTimeout(() => {
+        dualBrainIdleTimer = null;
+        emitCoreFaceEvent('idle', { source: 'dualBrain' });
+      }, 900);
+    } else {
+      emitCoreFaceEvent('idle', { source: 'dualBrain' });
+    }
+    return result;
+  } catch (err) {
+    emitCoreFaceEvent('idle', { source: 'dualBrain' });
+    throw err;
+  }
+}
+
+async function executeDualBrainCommandInner(params: {
   query: string;
   language: AssistantLocale;
   context: AssistantScreenContext;

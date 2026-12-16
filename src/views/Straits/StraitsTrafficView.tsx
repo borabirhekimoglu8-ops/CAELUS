@@ -22,6 +22,7 @@ import { STRAIT_RISK_THRESHOLDS } from '../../theme/caelusPalette';
 import { StraitsMap } from './StraitsMap';
 import { GlobalChokepointsSection } from './GlobalChokepointsSection';
 import { ROLE_COLORS, straitsCopyFor, type StraitsCopy } from './straitsCopy';
+import { LivingMaritimeCover } from '../../components/ocean/LivingMaritimeCover';
 import './straits.css';
 
 const REFRESH_MS = 30_000;
@@ -73,7 +74,13 @@ const TrendChart: React.FC<{ points: TrendPoint[]; c: StraitsCopy }> = ({ points
   );
 };
 
-export const StraitsTrafficView: React.FC = () => {
+export interface StraitsTrafficViewProps {
+  oceanIntroEnabled?: boolean;
+}
+
+export const StraitsTrafficView: React.FC<StraitsTrafficViewProps> = ({
+  oceanIntroEnabled = true,
+}) => {
   const { locale } = useI18n();
   const c = straitsCopyFor(locale);
   const loc = useCallback((text: string) => localizeStraitText(text, locale), [locale]);
@@ -163,6 +170,14 @@ export const StraitsTrafficView: React.FC = () => {
 
   return (
     <section className="st-root" data-testid="straits-view">
+      {oceanIntroEnabled && (
+        <LivingMaritimeCover
+          variant="bosphorus"
+          locale={locale}
+          heightPx={172}
+          liveBadgeText={`${strait.in_transit} ${c.inTransit} · ${strait.queue_total} ${c.atAnchor}`}
+        />
+      )}
       <header className="st-head">
         <div>
           <h2 className="st-title">{c.title}</h2>

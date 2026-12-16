@@ -103,6 +103,10 @@ import { computeWaveMotion, waveMotionAttitude, type SeaStateSample, type WaveMo
 import { useI18n, localizeFeedModeLabel, type CaelusLocale } from '../i18n';
 import { PortAgentsMapLayer } from './PortAgentsMapLayer';
 import { NavWarningsMapLayer } from './NavWarningsMapLayer';
+import { OceanMapLifeLayer } from './OceanMapLifeLayer';
+import { PortApproachScenePanel } from './PortApproachScenePanel';
+import { OCEAN_INTRO_COPY } from '../domain/oceanIntro/oceanIntroCopy';
+import { readBrowserFeatureFlags } from '../domain/flags/featureFlags';
 
 export interface SpatialViewportContext {
   readonly center: [number, number];
@@ -1079,6 +1083,18 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   const [liveAisFetchedAt, setLiveAisFetchedAt] = useState<string | null>(null);
   const [selectedAisVessel, setSelectedAisVessel] = useState<LiveAisVesselTarget | null>(null);
   const [modelLoadStatus, setModelLoadStatus] = useState<ModelLoadStatus | null>(null);
+  const oceanIntroEnabled = useMemo(() => readBrowserFeatureFlags().ocean_intro, []);
+  const oceanCopy = OCEAN_INTRO_COPY[locale] ?? OCEAN_INTRO_COPY.en;
+  const [portApproachOpen, setPortApproachOpen] = useState<boolean>(false);
+  const portApproachAutoTriggeredRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!oceanIntroEnabled || !route?.destination) return;
+    if (voyageProgress >= 0.85 && portApproachAutoTriggeredRef.current !== route.destination.unlocode) {
+      portApproachAutoTriggeredRef.current = route.destination.unlocode;
+      setPortApproachOpen(true);
+    }
+  }, [oceanIntroEnabled, route?.destination, voyageProgress]);
   const liveAisVesselsRef = useRef<LiveAisVesselTarget[]>([]);
   liveAisVesselsRef.current = liveAisVessels;
   globeModeRef.current = effectiveGlobeMode;
@@ -3437,6 +3453,27 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             {hudCopy.layerTss}
           </button>
 
+          {oceanIntroEnabled && route?.destination && (
+            <button
+              type="button"
+              data-testid="map-port-approach-btn"
+              aria-pressed={portApproachOpen}
+              onClick={() => setPortApproachOpen((prev) => !prev)}
+              style={{
+                background: portApproachOpen ? '#C4A66F' : '#0A0A0A',
+                color: portApproachOpen ? '#040B14' : '#F5E7C6',
+                border: portApproachOpen ? '1px solid #F5E7C6' : '1px solid #C4A66F',
+                borderRadius: '0px',
+                padding: '3px 8px',
+                fontSize: '12px',
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              {portApproachOpen ? oceanCopy.portApproachExitBtn : oceanCopy.portApproachBtn}
+            </button>
+          )}
+
           <span
             data-testid="map-ais-source-badge"
             className="caelus-mono-num"
@@ -3767,6 +3804,51 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         styleVersion={styleReadyVersion}
         locale={locale}
       />
+      <OceanMapLifeLayer
+        map={mapRef.current}
+        styleVersion={styleReadyVersion}
+        enabled={oceanIntroEnabled}
+        locale={locale}
+        routeCoords={route.pathCoords}
+        shipLon={
+          route.pathCoords[
+            Math.min(
+              route.pathCoords.length - 1,
+              Math.max(0, Math.round(voyageProgress * Math.max(0, route.pathCoords.length - 1)))
+            )
+          ]?.[0] ?? route.origin.lon
+        }
+        liveAisVessels={liveAisVessels}
+        windSpeedKnots={windSpeedKnots}
+        windDirectionDeg={windDirectionDeg}
+        seaSample={mapSeaRef.current?.sample ?? null}
+        loaMeters={vessel?.loaMeters ?? 120}
+        beamMeters={vessel?.beamMeters ?? 18}
+      />
+      {oceanIntroEnabled && route?.destination && (
+        <PortApproachScenePanel
+          map={mapRef.current}
+          styleVersion={styleReadyVersion}
+          active={portApproachOpen}
+          onClose={() => setPortApproachOpen(false)}
+          locale={locale}
+          destination={{
+            unlocode: route.destination.unlocode,
+            name: route.destination.name,
+            lat: route.destination.lat,
+            lon: route.destination.lon,
+          }}
+          approachFrom={
+            route.pathCoords.length >= 2
+              ? route.pathCoords[route.pathCoords.length - 2]
+              : [route.origin.lon, route.origin.lat]
+          }
+          totalDistanceNm={route.totalDistanceNm}
+          voyageProgress={voyageProgress}
+          speedKnots={vessel?.serviceSpeedKnots ?? 14}
+          vesselImo={vessel?.imo ?? null}
+        />
+      )}
     </div>
   );
 };

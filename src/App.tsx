@@ -14,6 +14,8 @@ import { TopTelemetryBar } from './components/hud/TopTelemetryBar';
 import { CommandPaletteOS, type CommandQuickActionId } from './components/command/CommandPaletteOS';
 import { PrimaryNavigationRail, type PrimaryDomainId } from './components/layout/PrimaryNavigationRail';
 import { readBrowserFeatureFlags } from './domain/flags/featureFlags';
+import { emitCoreFaceEvent } from './domain/oceanIntro/coreFaceEvents';
+import { DelayedOceanLoadFallback } from './components/ocean/DelayedOceanLoadFallback';
 import {
   applyAccessibilityPrefsToDom,
   readAccessibilityPrefs,
@@ -244,21 +246,22 @@ const AutonomousOpsWave2Drawer = lazy(() =>
     default: m.AutonomousOpsWave2Drawer,
   }))
 );
+const OceanIntroOverlayLazy = lazy(() =>
+  import('./components/ocean/OceanIntroOverlay').then((m) => ({
+    default: m.OceanIntroOverlay,
+  }))
+);
 
-const SuspenseFallback: React.FC<{ label?: string }> = ({ label }) => {
+const SuspenseFallback: React.FC<{ label?: string; oceanEnabled?: boolean }> = ({
+  label,
+  oceanEnabled = true,
+}) => {
   const { tf } = useI18n();
   return (
-    <div
-      className="caelus-panel caelus-mono-num"
-      style={{
-        padding: '16px',
-        fontSize: '12px',
-        color: 'var(--text-secondary)',
-        letterSpacing: '0.08em',
-      }}
-    >
-      {label ?? tf('status-loading-module')}
-    </div>
+    <DelayedOceanLoadFallback
+      oceanEnabled={oceanEnabled}
+      label={label ?? tf('status-loading-module')}
+    />
   );
 };
 
@@ -1283,6 +1286,22 @@ const AppInner: React.FC = () => {
     [watchlistAlerts]
   );
 
+  // Task 11 PR 5: Critical alerts only — short bronze ship-bell sound when Settings toggle is enabled
+  useEffect(() => {
+    if (!featureFlags.ocean_intro || !accessibilityPrefs.shipBellSound) return;
+    const critical = activeWatchlistAlerts.find((a) => {
+      const sev = String((a as { severity?: string }).severity ?? '').toLowerCase();
+      return sev === 'critical' || sev === 'high' || sev === 'halt';
+    });
+    if (!critical) return;
+    void import('./domain/oceanIntro/shipBellAudio').then((m) =>
+      m.playCriticalShipBell(critical.id, {
+        enabled: true,
+        severity: String((critical as { severity?: string }).severity ?? 'critical'),
+      })
+    );
+  }, [activeWatchlistAlerts, accessibilityPrefs.shipBellSound, featureFlags.ocean_intro]);
+
   const assistantContext = useMemo<AssistantScreenContext>(
     () => ({
       screen,
@@ -1550,6 +1569,7 @@ const AppInner: React.FC = () => {
 
   const handleAskCoreWithContext = useCallback(
     (ctx: CoreScreenContextPayload, customQuestion?: string) => {
+      emitCoreFaceEvent('thinking', { source: 'ask-core-button' });
       const tags: string[] = [];
       if (ctx.shipName || ctx.shipImo) {
         tags.push(
@@ -1573,6 +1593,8 @@ const AppInner: React.FC = () => {
       setExternalCorePrompt({ nonce: Date.now(), prompt });
       setScreen('home');
       setHomeTab('assistant');
+      window.setTimeout(() => emitCoreFaceEvent('answering', { source: 'ask-core-button' }), 140);
+      window.setTimeout(() => emitCoreFaceEvent('idle', { source: 'ask-core-button' }), 950);
     },
     []
   );
@@ -1594,6 +1616,11 @@ const AppInner: React.FC = () => {
 
   const handleCoreBarQuery = useCallback(
     (rawQuery: string) => {
+      emitCoreFaceEvent('thinking', { source: 'core-search-bar' });
+      const pulseAnswer = () => {
+        emitCoreFaceEvent('answering', { source: 'core-search-bar' });
+        window.setTimeout(() => emitCoreFaceEvent('idle', { source: 'core-search-bar' }), 700);
+      };
       const intent = parseCoreDeterministicIntent(
         rawQuery,
         VERIFIED_MARITIME_PORTS,
@@ -1612,6 +1639,7 @@ const AppInner: React.FC = () => {
         }
         setScreen('home');
         setHomeTab('fleet_studio');
+        pulseAnswer();
         return;
       }
       if (intent.kind === 'open_port') {
@@ -1623,6 +1651,7 @@ const AppInner: React.FC = () => {
         setSeferPortFocus(intent.focus);
         setScreen('home');
         setHomeTab('agencies');
+        pulseAnswer();
         return;
       }
       if (intent.kind === 'open_sefer_wizard') {
@@ -1638,11 +1667,13 @@ const AppInner: React.FC = () => {
         setSeferPortFocus(null);
         setScreen('home');
         setHomeTab('agencies');
+        pulseAnswer();
         return;
       }
       if (intent.kind === 'open_straits') {
         setScreen('home');
         setHomeTab('worldmonitor');
+        pulseAnswer();
         return;
       }
       handleAskCoreWithContext(
@@ -1796,7 +1827,7 @@ const AppInner: React.FC = () => {
       fallbackTitle={locale === 'tr' ? 'Çekmece Yüklenemedi' : 'Drawer Failed to Load'}
       onResetToHome={() => setActiveDrawer(null)}
     >
-      <Suspense fallback={<SuspenseFallback label={tf('status-loading-drawer')} />}>
+      <Suspense fallback={<SuspenseFallback oceanEnabled={featureFlags.ocean_intro} label={tf('status-loading-drawer')} />}>
         {drawerId === 'notebook' ||
         drawerId === 'deck_logbook' ||
         drawerId === 'correspondence' ||
@@ -1817,10 +1848,11 @@ const AppInner: React.FC = () => {
         setHomeTab('passage');
       }}
     >
-      <Suspense fallback={<SuspenseFallback label={tf('status-loading-module')} />}>
+      <Suspense fallback={<SuspenseFallback oceanEnabled={featureFlags.ocean_intro} label={tf('status-loading-module')} />}>
       {tab === 'fleet_studio' ? (
         <FleetStudioView
           newMenuEnabled={newMenuEnabled}
+          oceanIntroEnabled={featureFlags.ocean_intro}
           selectedVessel={selectedVessel}
           destinationUnlocode={destinationPort?.unlocode ?? originPort?.unlocode ?? null}
           destinationName={destinationPort?.name ?? originPort?.name ?? null}
@@ -1938,7 +1970,7 @@ const AppInner: React.FC = () => {
       ) : tab === 'market_watch' ? (
         <MarketWatchView onOpenStraits={() => handleSelectPrimaryDomain('worldmonitor')} />
       ) : tab === 'worldmonitor' ? (
-        <StraitsTrafficView />
+        <StraitsTrafficView oceanIntroEnabled={featureFlags.ocean_intro} />
       ) : tab === 'gbrain' ? (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '100%' }}>
           <SystemSecurityAuditPanel />
@@ -2041,6 +2073,11 @@ const AppInner: React.FC = () => {
         }}
       >
         {screen !== 'passage' && <HolographicCaelusBackdrop />}
+        {featureFlags.ocean_intro && (
+          <Suspense fallback={null}>
+            <OceanIntroOverlayLazy enabled={featureFlags.ocean_intro} />
+          </Suspense>
+        )}
         <TopTelemetryBar
           corridorCode={corridorCode}
           distanceNm={activeRoute?.totalDistanceNm ?? null}
@@ -2117,6 +2154,7 @@ const AppInner: React.FC = () => {
               onToggleExpanded={() => setRailExpanded((v) => !v)}
               onSelectDomain={handleSelectPrimaryDomain}
               newMenuEnabled={newMenuEnabled}
+              oceanIntroEnabled={featureFlags.ocean_intro}
               menuPersona={activeMenuPersona}
               badgeCounts={{
                 fleetCount: allFleetVessels.length,
@@ -2184,7 +2222,7 @@ const AppInner: React.FC = () => {
                 }}
               >
                 {commandShellMode ? (
-                  <Suspense fallback={<SuspenseFallback />}>
+                  <Suspense fallback={<SuspenseFallback oceanEnabled={featureFlags.ocean_intro} />}>
                     <div style={{ position: 'relative', width: '100%', height: '100%' }}>
                       <button
                         type="button"

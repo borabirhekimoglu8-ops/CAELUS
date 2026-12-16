@@ -34,10 +34,12 @@ import { sharedWebGLRenderer } from '../../three/sharedWebGLRenderer';
 import type { CompanyHologram } from '../../three/studioHarbourScene';
 import {
   createLogoBackdropTexture,
+  createOceanStudioBackdropTexture,
   createStageSea,
   createStageSeaFade,
   STAGE_VOID_HEX,
 } from '../../three/studioBackdrop';
+import { OceanSceneSvgStage } from '../../components/ocean/OceanSceneSvgStage';
 import type { SealedFleetVesselRecord } from '../../data/fleetVaultStore';
 import type { StudioFleetShip } from './studioFleet';
 import { StudioFleetStrip } from './StudioFleetStrip';
@@ -348,6 +350,8 @@ interface FleetStudio3DRoomProps {
   onOpenFleetShip?: (ship: StudioFleetShip) => void;
   /** Active 3D model provenance (`blender-base` / `pixal3d` / in-browser) and build timestamp. */
   ship3dProvenance?: StudioShip3dProvenanceState | null;
+  /** Task 11 PR 5 (`ocean_intro`): deep-ocean studio backdrop & ship rising from depth. */
+  oceanIntroEnabled?: boolean;
 }
 
 /**
@@ -428,6 +432,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
   vaultRecords = [],
   onOpenFleetShip,
   ship3dProvenance = null,
+  oceanIntroEnabled = true,
 }) => {
   const { tf, tDiag, fmtMaritimeNum, t, locale } = useI18n();
   const stageCopy = STAGE_V7_COPY[locale] ?? STAGE_V7_COPY.en;
@@ -458,6 +463,9 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
   const parquetInputRef = useRef<HTMLInputElement | null>(null);
   const hologramRef = useRef<CompanyHologram | null>(null);
   const camTweenRef = useRef<{ from: THREE.Vector3; to: THREE.Vector3; startMs: number; durMs: number } | null>(null);
+  const hullRiseTweenRef = useRef<{ fromY: number; startMs: number; durMs: number } | null>(null);
+  const oceanIntroEnabledRef = useRef<boolean>(oceanIntroEnabled);
+  oceanIntroEnabledRef.current = oceanIntroEnabled;
   const effLoaRef = useRef<number>(72);
   const seaGroupRef = useRef<THREE.Group | null>(null);
   // Live parts of a digital twin: the radar scanner turns, the hull rides the swell and the
@@ -804,6 +812,14 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
         if (!reducedMotion && updateSeaTime) updateSeaTime(nowMs / 1000);
         const twin = twinLiveRef.current;
         const pivot = hullPivotRef.current;
+        let riseOffsetY = 0;
+        const rise = hullRiseTweenRef.current;
+        if (rise && !reducedMotion) {
+          const rk = Math.min(1, (nowMs - rise.startMs) / rise.durMs);
+          const re = 1 - Math.pow(1 - rk, 3);
+          riseOffsetY = rise.fromY * (1 - re);
+          if (rk >= 1) hullRiseTweenRef.current = null;
+        }
         if (twin && pivot && !reducedMotion) {
           const tSec = nowMs / 1000;
           // One revolution every 2.5 s, the usual rate of a marine X-band scanner (24 rpm).
@@ -813,7 +829,9 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
           const att = motion ? waveMotionAttitude(motion, tSec) : { rollRad: 0, pitchRad: 0, heaveMeters: 0 };
           pivot.rotation.x = att.rollRad;
           pivot.rotation.z = att.pitchRad;
-          pivot.position.y = att.heaveMeters;
+          pivot.position.y = att.heaveMeters + riseOffsetY;
+        } else if (pivot && riseOffsetY !== 0) {
+          pivot.position.y = riseOffsetY;
         } else if (pivot && (pivot.rotation.x !== 0 || pivot.rotation.z !== 0 || pivot.position.y !== 0)) {
           pivot.rotation.x = 0;
           pivot.rotation.z = 0;
@@ -878,6 +896,18 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
     let disposed = false;
     let tex: THREE.Texture | null = null;
     const timer = window.setTimeout(() => {
+      const hasCompanyIdentity = Boolean(companyLogoDataUrl || (companyName || companyShortCode || '').trim());
+      if (oceanIntroEnabled && !hasCompanyIdentity) {
+        const oceanTex = createOceanStudioBackdropTexture(stageSize.w, stageSize.h);
+        if (oceanTex && !disposed && sceneRef.current === scene) {
+          const prev = scene.background;
+          scene.background = oceanTex;
+          tex = oceanTex;
+          if (prev instanceof THREE.Texture) prev.dispose();
+          renderCtrlRef.current.markDirty();
+          return;
+        }
+      }
       void createLogoBackdropTexture({
         logoDataUrl: companyLogoDataUrl || null,
         label: (companyName || companyShortCode || '').trim(),
@@ -905,7 +935,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
         tex.dispose();
       }
     };
-  }, [companyName, companyShortCode, companyLogoDataUrl, brandColorHex, stageSize.w, stageSize.h]);
+  }, [companyName, companyShortCode, companyLogoDataUrl, brandColorHex, stageSize.w, stageSize.h, oceanIntroEnabled]);
 
   // Debounced stage overlay & vessel mesh synchronization without destroying renderer/PMREM
   useEffect(() => {
@@ -1158,6 +1188,22 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
           await yieldToMainFrame();
           if (cancelled) return;
           hullPivot.add(instance);
+          // Task 11 PR 5: Ship rises smoothly out of ocean depth in sync with cinematic camera entry
+          const prefersReducedRise =
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          if (oceanIntroEnabledRef.current && !prefersReducedRise) {
+            const riseDepth = -Math.max(effDraft * 3.2, effLoa * 0.14);
+            hullPivot.position.y = riseDepth;
+            hullRiseTweenRef.current = {
+              fromY: riseDepth,
+              startMs: performance.now(),
+              durMs: 1350,
+            };
+          } else {
+            hullRiseTweenRef.current = null;
+            hullPivot.position.y = 0;
+          }
           if (!isIntegratedGpu) {
             renderer.shadowMap.enabled = true;
           }
@@ -1339,8 +1385,25 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
       className="caelus-fleet-studio-room fs-room"
       style={{ ['--fs-brand' as string]: brandColorHex || '#38BDF8' } as React.CSSProperties}
     >
-      {/* WebGL stage: company mark as backdrop, reflective sea, the ship */}
+      {/* WebGL stage: company mark or deep ocean as backdrop, reflective sea, the ship */}
       <div ref={mountRef} data-testid="fleet-studio-webgl-canvas-host" className="fs-canvas" />
+      {oceanIntroEnabled && (
+        <div
+          aria-hidden="true"
+          style={{
+            position: 'absolute',
+            inset: 0,
+            pointerEvents: 'none',
+            zIndex: 1,
+          }}
+        >
+          <OceanSceneSvgStage
+            showEmblem={false}
+            studioOverlay={true}
+            testId="studio-ocean-backdrop"
+          />
+        </div>
+      )}
 
       <div className={`fs-hud${logShip ? ' has-log' : ''}`}>
         {/* Row 1 — fleet strip: one card per ship, with its own photo */}

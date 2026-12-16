@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Globe2,
   Ship,
@@ -30,6 +30,11 @@ import {
   type NavRecentEntry,
 } from "../../domain/navigation/menuModel";
 import { CaelusCoreSearchBar } from "../command/CaelusCoreSearchBar";
+import {
+  getCoreFaceState,
+  subscribeCoreFaceState,
+  type CoreFaceState,
+} from "../../domain/oceanIntro/coreFaceEvents";
 
 export type PrimaryDomainId =
   | "globe"
@@ -54,6 +59,8 @@ interface PrimaryNavigationRailProps {
   onSelectDomain: (domain: PrimaryDomainId) => void;
   /** Feature flag `new_menu` (Task 11 PR 1). Defaults to true. */
   newMenuEnabled?: boolean;
+  /** Feature flag `ocean_intro` (Task 11 PR 5). Defaults to true. */
+  oceanIntroEnabled?: boolean;
   menuPersona?: MenuPersonaId;
   badgeCounts?: MenuBadgeCountsInput;
   selectedShip?: SelectedShipMenuSummary | null;
@@ -102,6 +109,7 @@ export const PrimaryNavigationRail: React.FC<PrimaryNavigationRailProps> = ({
   onToggleExpanded,
   onSelectDomain,
   newMenuEnabled = true,
+  oceanIntroEnabled = true,
   menuPersona = "fleet_manager",
   badgeCounts = { fleetCount: 0, activeVoyageCount: 0, openIngestCount: 0, warningCount: 0 },
   selectedShip = null,
@@ -120,6 +128,16 @@ export const PrimaryNavigationRail: React.FC<PrimaryNavigationRailProps> = ({
   const copy = MENU_COPY_BY_LOCALE[locale] ?? MENU_COPY_BY_LOCALE.en;
   const [hoverExpanded, setHoverExpanded] = useState(false);
   const [focusedHeading, setFocusedHeading] = useState<MenuHeadingId | null>(null);
+  const [coreFaceState, setCoreFaceState] = useState<CoreFaceState>(() => getCoreFaceState());
+
+  useEffect(() => {
+    if (!oceanIntroEnabled) {
+      setCoreFaceState("idle");
+      return;
+    }
+    setCoreFaceState(getCoreFaceState());
+    return subscribeCoreFaceState(setCoreFaceState);
+  }, [oceanIntroEnabled]);
 
   const effectivelyExpanded = expanded || hoverExpanded;
 
@@ -263,7 +281,11 @@ export const PrimaryNavigationRail: React.FC<PrimaryNavigationRailProps> = ({
               cursor: "pointer",
             }}
           >
-            <span className="caelus-rail-logo-halo">
+            <span
+              className="caelus-rail-logo-halo"
+              data-testid="rail-sacred-logo-halo"
+              data-core-state={oceanIntroEnabled ? coreFaceState : "idle"}
+            >
               <img
                 src="/brand/caelus-logo.svg"
                 alt="CAELUS"

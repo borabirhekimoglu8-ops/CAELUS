@@ -216,10 +216,117 @@ html[data-lighting="day"] .caelus-primary-rail[data-hover-expanded="true"] {
   }
 }
 
+/* Task 11 PR 5: Sacred logo as CAELUS Çekirdek's face (`core:thinking`, `core:answering`, `core:idle`) */
+.caelus-rail-logo-halo[data-core-state="thinking"]::before {
+  inset: -7px;
+  background: radial-gradient(
+    circle,
+    rgba(245, 231, 198, 0.72) 0%,
+    rgba(45, 212, 191, 0.44) 44%,
+    rgba(34, 121, 202, 0.24) 68%,
+    transparent 82%
+  );
+  animation: caelusCoreThinkingGlow 1.35s ease-in-out infinite;
+}
+
+.caelus-rail-logo-halo[data-core-state="answering"]::before {
+  inset: -6px;
+  background: radial-gradient(
+    circle,
+    rgba(45, 212, 191, 0.62) 0%,
+    rgba(196, 166, 111, 0.36) 52%,
+    transparent 78%
+  );
+  animation: caelusCoreAnsweringPulse 2.2s ease-in-out infinite;
+}
+
+@keyframes caelusCoreThinkingGlow {
+  0%, 100% {
+    opacity: 0.58;
+    transform: scale(0.98);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.22);
+  }
+}
+
+@keyframes caelusCoreAnsweringPulse {
+  0%, 100% {
+    opacity: 0.55;
+    transform: scale(0.96);
+  }
+  50% {
+    opacity: 0.94;
+    transform: scale(1.12);
+  }
+}
+
+/* Task 11 PR 5: Approved living maritime covers (sharp 0px geometry, zero box-shadow) */
+.caelus-living-cover {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--caelus-border-subtle, #16304D);
+  border-radius: 0px;
+  box-shadow: none;
+  background: #02050A;
+}
+
+.caelus-living-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  transform-origin: 50% 60%;
+  animation: caelusCoverKenBurns 40s ease-in-out infinite alternate;
+}
+
+.caelus-living-cover[data-reduced-motion="true"] .caelus-living-cover-img,
+.caelus-living-cover[data-reduced-motion="true"] .caelus-living-cover-vignette {
+  animation: none !important;
+  transform: none !important;
+}
+
+.caelus-living-cover-vignette {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 55%, transparent 38%, rgba(0, 0, 0, 0.78) 100%);
+  animation: caelusCoverVignetteBreathe 9s ease-in-out infinite;
+}
+
+@keyframes caelusCoverKenBurns {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.12) translateY(-2%);
+  }
+}
+
+@keyframes caelusCoverVignetteBreathe {
+  50% {
+    opacity: 0.62;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .caelus-rail-logo-halo::before {
     animation: none !important;
     opacity: 0.55;
+    transform: none !important;
+  }
+  .caelus-rail-logo-halo[data-core-state="thinking"]::before {
+    opacity: 0.92;
+  }
+  .caelus-rail-logo-halo[data-core-state="answering"]::before {
+    opacity: 0.78;
+  }
+  .caelus-living-cover-img,
+  .caelus-living-cover-vignette {
+    animation: none !important;
     transform: none !important;
   }
 }
@@ -1096,6 +1203,7 @@ html[data-lighting="day"] .caelus-primary-rail[data-hover-expanded="true"] {
   --caelus-ink-muted: #3E546C;
   --caelus-gold-text: #684A14;
   --caelus-accent-cyan: #0F6B66;
+  --caelus-live-turquoise: #0F6B66;
   --caelus-accent-navy: #071729;
   --caelus-focus-ring: #071729;
   --caelus-status-cleared-fg: #047857;

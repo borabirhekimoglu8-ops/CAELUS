@@ -34,6 +34,7 @@ import type { ShipCertificate } from '../../domain/portEntry/certificateTracker'
 import type { Voyage, VoyageStatus } from '../../voyage/voyageStore';
 import { TrustDot } from '../ui/TrustDot';
 import { AskCoreContextButton, type CoreScreenContextPayload } from '../ui/AskCoreContextButton';
+import { emitCoreFaceEvent } from '../../domain/oceanIntro/coreFaceEvents';
 import type { VerifiedImoVessel } from '../../data/imoVesselsRegistry';
 import { FirstRunImoOnboardingCard } from '../onboarding/FirstRunImoOnboardingCard';
 import { PublicLiveAisFleetStrip } from '../onboarding/PublicLiveAisFleetStrip';
@@ -337,6 +338,7 @@ export const BugunRoleHome: React.FC<BugunRoleHomeProps> = ({
 
       if (localCached || cancelled) return;
 
+      emitCoreFaceEvent('thinking', { source: 'morning-brief' });
       try {
         const postRes = await fetch('/api/v1/core/morning-brief', {
           method: 'POST',
@@ -375,11 +377,15 @@ export const BugunRoleHome: React.FC<BugunRoleHomeProps> = ({
             };
             setBrief(stored);
             writeLocalBriefCache(stored);
+            emitCoreFaceEvent('answering', { source: 'morning-brief' });
+            window.setTimeout(() => emitCoreFaceEvent('idle', { source: 'morning-brief' }), 650);
             return;
           }
         }
       } catch {
         // Offline fallback below
+      } finally {
+        if (cancelled) emitCoreFaceEvent('idle', { source: 'morning-brief' });
       }
 
       if (!cancelled) {
@@ -394,6 +400,7 @@ export const BugunRoleHome: React.FC<BugunRoleHomeProps> = ({
         };
         setBrief(det);
         writeLocalBriefCache(det);
+        emitCoreFaceEvent('idle', { source: 'morning-brief' });
       }
     };
 
@@ -431,18 +438,27 @@ export const BugunRoleHome: React.FC<BugunRoleHomeProps> = ({
       if (speaking) {
         window.speechSynthesis.cancel();
         setSpeaking(false);
+        emitCoreFaceEvent('idle', { source: 'morning-brief-speech' });
         return;
       }
       window.speechSynthesis.cancel();
       const utterance = new window.SpeechSynthesisUtterance(displayedBriefText);
       utterance.lang = copy.speechLang;
       utterance.rate = 0.98;
-      utterance.onend = () => setSpeaking(false);
-      utterance.onerror = () => setSpeaking(false);
+      utterance.onend = () => {
+        setSpeaking(false);
+        emitCoreFaceEvent('idle', { source: 'morning-brief-speech' });
+      };
+      utterance.onerror = () => {
+        setSpeaking(false);
+        emitCoreFaceEvent('idle', { source: 'morning-brief-speech' });
+      };
       setSpeaking(true);
+      emitCoreFaceEvent('answering', { source: 'morning-brief-speech' });
       window.speechSynthesis.speak(utterance);
     } catch {
       setSpeaking(false);
+      emitCoreFaceEvent('idle', { source: 'morning-brief-speech' });
     }
   };
 

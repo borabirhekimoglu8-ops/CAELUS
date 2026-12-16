@@ -19,7 +19,7 @@ export type CaelusFeatureFlagMap = Record<CaelusFeatureFlag, boolean>;
 export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   weather_selfhost: true,
   new_menu: true,
-  ocean_intro: false,
+  ocean_intro: true,
   sea_twin_beta: false,
   sea_layers: false,
 };

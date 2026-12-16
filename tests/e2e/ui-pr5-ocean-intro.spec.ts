@@ -1,0 +1,199 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+const PROOF_DIR = process.env.CAELUS_PR5_PROOF_DIR || '';
+
+async function maybeCaptureProof(page: import('@playwright/test').Page, filename: string) {
+  if (!PROOF_DIR) return;
+  fs.mkdirSync(PROOF_DIR, { recursive: true });
+  await page.screenshot({ path: path.join(PROOF_DIR, filename), animations: 'allow' });
+}
+
+test.describe('Task 11 PR 5 (`ocean_intro`) — Deep-Ocean Intro, Living Logo, Approved Covers, Ocean Studio, Map Life, 3D Port Approach & Ship Bell', () => {
+  test('verifies byte-identical emblem, skippable once-per-session intro, reduced-motion static mode, core:* logo states, covers, 3D approach & WCAG AA', async ({
+    page,
+    request,
+  }) => {
+    test.setTimeout(90_000);
+    const consoleErrors: string[] = [];
+    const pageErrors: string[] = [];
+    const failedResponses: string[] = [];
+
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        const txt = msg.text();
+        if (
+          process.env.CAELUS_REQUIRE_LIVE_CARBON !== '1' &&
+          (txt.includes('127.0.0.1:8787') || txt.includes('ERR_CONNECTION_REFUSED'))
+        ) {
+          return;
+        }
+        consoleErrors.push(txt);
+      }
+    });
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    page.on('response', (res) => {
+      if (res.status() >= 400) {
+        failedResponses.push(`${res.status()} ${res.request().method()} ${res.url()}`);
+      }
+    });
+
+    // 1. Sacred emblem served over HTTP must be byte-identical to public/brand/caelus-logo.svg
+    const diskLogo = fs.readFileSync(
+      path.resolve(process.cwd(), 'public', 'brand', 'caelus-logo.svg')
+    );
+    const diskSha = crypto.createHash('sha256').update(diskLogo).digest('hex');
+    const httpLogoRes = await request.get('/brand/caelus-logo.svg');
+    expect(httpLogoRes.status()).toBe(200);
+    const httpLogoBuf = await httpLogoRes.body();
+    const httpSha = crypto.createHash('sha256').update(httpLogoBuf).digest('hex');
+    expect(httpSha).toBe(diskSha);
+
+    for (const assetUrl of ['/brand/kapak-bogaz.jpg', '/brand/kapak-fleet-studio.jpg']) {
+      const r = await request.get(assetUrl);
+      expect(r.status(), `Approved cover asset ${assetUrl}`).toBe(200);
+    }
+
+    // 2. Fresh-session 2-3 s Deep-Ocean Intro (skippable, 0 extra canvases, once per session)
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/?force_ocean_intro=1#/passage', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('ocean-intro-overlay')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('ocean-stage-sacred-logo')).toBeVisible();
+    expect(await page.locator('canvas').count()).toBeLessThanOrEqual(1);
+    // Click Skip immediately before 2.05 s auto-dissolve
+    await page.getByTestId('ocean-intro-skip-btn').click();
+    await expect(page.getByTestId('ocean-intro-overlay')).toBeHidden({ timeout: 5_000 });
+
+    // Once per session: reload without force_ocean_intro does not replay
+    await page.goto('/#/passage', { waitUntil: 'domcontentloaded' });
+    await page.waitForTimeout(300);
+    await expect(page.getByTestId('ocean-intro-overlay')).toBeHidden();
+
+    // Capture live intro frame + verify automatic 2-3 s dissolve into the map
+    await page.goto('/?force_ocean_intro=1#/passage', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('ocean-intro-overlay')).toBeVisible({ timeout: 10_000 });
+    await maybeCaptureProof(page, 'intro-active-1440x900.png');
+    await expect(page.getByTestId('ocean-intro-overlay')).toBeHidden({ timeout: 6_000 });
+
+    // Reduced motion shows static intro version
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await expect(page.getByTestId('ocean-intro-overlay')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('ocean-intro-overlay')).toHaveAttribute(
+      'data-reduced-motion',
+      'true'
+    );
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('ocean-intro-overlay')).toBeHidden({ timeout: 5_000 });
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+    // 3. Logo as Çekirdek's face: core:thinking -> core:answering -> core:idle
+    const railHalo = page.getByTestId('rail-sacred-logo-halo');
+    await expect(railHalo).toBeVisible();
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('core:thinking')));
+    await expect(railHalo).toHaveAttribute('data-core-state', 'thinking');
+    await maybeCaptureProof(page, 'logo-core-thinking-1440x900.png');
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('core:answering')));
+    await expect(railHalo).toHaveAttribute('data-core-state', 'answering');
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('core:idle')));
+    await expect(railHalo).toHaveAttribute('data-core-state', 'idle');
+
+    // 4. Settings -> Critical Alert Ship-Bell toggle persists
+    await page.getByTestId('topbar-tools-drawer-btn').click();
+    const bellBtn = page.getByTestId('settings-ship-bell-toggle');
+    await expect(bellBtn).toBeVisible();
+    await bellBtn.click();
+    await expect(bellBtn).toHaveAttribute('aria-pressed', 'true');
+    expect(
+      await page.evaluate(() => window.localStorage.getItem('caelus_a11y_ship_bell_v1'))
+    ).toBe('1');
+    await bellBtn.click();
+    await expect(bellBtn).toHaveAttribute('aria-pressed', 'false');
+    await page.getByTestId('topbar-tools-drawer-btn').click();
+
+    // 5. Bosphorus Living Cover on Straits & Sea Watch (0px geometry, naturalWidth > 0, canvas <= 1)
+    await page.goto('/#/worldmonitor', { waitUntil: 'domcontentloaded' });
+    const bosphorusCover = page.getByTestId('living-cover-bosphorus');
+    await expect(bosphorusCover).toBeVisible({ timeout: 12_000 });
+    await page.waitForTimeout(300);
+    const bosphorusCheck = await bosphorusCover.evaluate((el) => {
+      const img = el.querySelector('img');
+      const st = getComputedStyle(el);
+      return {
+        complete: Boolean(img?.complete),
+        naturalWidth: img?.naturalWidth ?? 0,
+        borderRadius: st.borderRadius,
+        canvasCount: document.querySelectorAll('canvas').length,
+      };
+    });
+    expect(bosphorusCheck.complete && bosphorusCheck.naturalWidth > 0).toBe(true);
+    expect(bosphorusCheck.borderRadius).toBe('0px');
+    expect(bosphorusCheck.canvasCount).toBeLessThanOrEqual(1);
+    await maybeCaptureProof(page, 'cover-bosphorus-1440x900.png');
+
+    // 6. Fleet Studio Living Cover + Deep-Ocean Studio Backdrop (canvas <= 1)
+    await page.goto('/#/fleet', { waitUntil: 'domcontentloaded' });
+    const studioCover = page.getByTestId('living-cover-fleet-studio');
+    await expect(studioCover).toBeVisible({ timeout: 12_000 });
+    await expect(page.getByTestId('studio-ocean-backdrop')).toBeAttached({ timeout: 12_000 });
+    await page.waitForTimeout(300);
+    const studioCheck = await studioCover.evaluate((el) => {
+      const img = el.querySelector('img');
+      const st = getComputedStyle(el);
+      return {
+        complete: Boolean(img?.complete),
+        naturalWidth: img?.naturalWidth ?? 0,
+        borderRadius: st.borderRadius,
+        canvasCount: document.querySelectorAll('canvas').length,
+      };
+    });
+    expect(studioCheck.complete && studioCheck.naturalWidth > 0).toBe(true);
+    expect(studioCheck.borderRadius).toBe('0px');
+    expect(studioCheck.canvasCount).toBeLessThanOrEqual(1);
+    await maybeCaptureProof(page, 'cover-fleet-studio-1440x900.png');
+
+    // 7. Map Life HUD + 3D Port Approach Scene with Berth/Pilot/Anchorage & Document Countdown
+    await page.goto('/#/passage', { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('origin-port-trigger').click();
+    await page.getByText('Seferihisar / Sigacik (Teos)').click();
+    await page.getByTestId('dest-port-trigger').click();
+    await page.getByText('Samos (Vathy)').click();
+    await page.getByTestId('launch-passage-btn').click();
+
+    await expect(page.getByTestId('map-ocean-life-hud')).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByTestId('map-wind-flow-svg')).toBeVisible();
+    await page.getByTestId('map-port-approach-btn').click();
+    await expect(page.getByTestId('port-approach-doc-countdown')).toBeVisible({ timeout: 10_000 });
+    expect(await page.locator('canvas').count()).toBeLessThanOrEqual(1);
+    await maybeCaptureProof(page, 'port-approach-3d-1440x900.png');
+
+    // 8. WCAG AA Contrast across night / dusk / day & 390x844 mobile zero overflow
+    await page.getByTestId('header-caelus-logo').click();
+    await page.waitForTimeout(250);
+    await page.getByTestId('topbar-tools-drawer-btn').click();
+    for (const mode of ['night', 'dusk', 'day'] as const) {
+      await page.getByTestId(`lighting-mode-${mode}`).click();
+      await expect(page.locator('html')).toHaveAttribute('data-lighting', mode);
+      await page.waitForTimeout(120);
+      const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+      expect(axe.violations, `Axe violations in ${mode}`).toEqual([]);
+    }
+    await page.getByTestId('lighting-mode-night').click();
+    await page.getByTestId('topbar-tools-drawer-btn').click();
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForTimeout(250);
+    const mobileOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(mobileOverflow).toBeLessThanOrEqual(2);
+    await maybeCaptureProof(page, 'mobile-390x844.png');
+
+    expect(failedResponses, `HTTP >=400 failures: ${failedResponses.join(' ; ')}`).toEqual([]);
+    expect(consoleErrors, `Console errors: ${consoleErrors.join(' | ')}`).toEqual([]);
+    expect(pageErrors, `Page errors: ${pageErrors.join(' | ')}`).toEqual([]);
+  });
+});

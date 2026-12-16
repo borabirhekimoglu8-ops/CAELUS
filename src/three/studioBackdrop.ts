@@ -295,3 +295,73 @@ export function createStageSeaFade(innerRadius: number, outerRadius: number): TH
   ring.name = 'STUDIO_STAGE_SEA_FADE';
   return ring;
 }
+
+/**
+ * Task 11 PR 5 (`ocean_intro`): Deep-ocean studio background texture painted on an unattached
+ * offscreen canvas (0 DOM `<canvas>` nodes), mirroring `public/brand/logo-okyanus-sahnesi.html`.
+ */
+export function createOceanStudioBackdropTexture(
+  width = 1280,
+  height = 720
+): THREE.Texture | null {
+  if (typeof document === 'undefined') return null;
+  try {
+    const c = document.createElement('canvas');
+    const W = Math.max(320, Math.min(1280, Math.round(width)));
+    const H = Math.max(200, Math.min(720, Math.round(height)));
+    c.width = W;
+    c.height = H;
+    const g = c.getContext('2d');
+    if (!g) return null;
+
+    g.fillStyle = '#02050A';
+    g.fillRect(0, 0, W, H);
+
+    const sea = g.createLinearGradient(0, 0, 0, H);
+    sea.addColorStop(0, 'rgba(14, 78, 146, 0.34)');
+    sea.addColorStop(0.38, 'rgba(7, 23, 41, 0.28)');
+    sea.addColorStop(1, 'rgba(0, 3, 8, 0.92)');
+    g.fillStyle = sea;
+    g.fillRect(0, 0, W, H);
+
+    const cx = W * 0.5;
+    const cy = H * 0.44;
+    const neb = g.createRadialGradient(cx, cy, 0, cx, cy, Math.min(W, H) * 0.72);
+    neb.addColorStop(0, 'rgba(20, 70, 120, 0.36)');
+    neb.addColorStop(0.55, 'rgba(6, 40, 60, 0.14)');
+    neb.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    g.fillStyle = neb;
+    g.fillRect(0, 0, W, H);
+
+    g.globalCompositeOperation = 'lighter';
+    for (let k = 0; k < 7; k += 1) {
+      const x0 = W * (k / 6);
+      const halfW = W * 0.045;
+      const sh = g.createLinearGradient(0, 0, 0, H * 0.85);
+      sh.addColorStop(0, 'rgba(120, 190, 255, 0.09)');
+      sh.addColorStop(1, 'rgba(120, 190, 255, 0)');
+      g.fillStyle = sh;
+      g.beginPath();
+      g.moveTo(x0 - halfW, 0);
+      g.lineTo(x0 + halfW, 0);
+      g.lineTo(cx + (x0 - cx) * 0.18 + halfW * 0.25, H * 0.88);
+      g.lineTo(cx + (x0 - cx) * 0.18 - halfW * 0.25, H * 0.88);
+      g.closePath();
+      g.fill();
+    }
+    g.globalCompositeOperation = 'source-over';
+
+    const vig = g.createRadialGradient(cx, H * 0.5, Math.min(W, H) * 0.24, cx, H * 0.5, Math.max(W, H) * 0.72);
+    vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vig.addColorStop(1, 'rgba(0, 0, 0, 0.78)');
+    g.fillStyle = vig;
+    g.fillRect(0, 0, W, H);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  } catch {
+    return null;
+  }
+}
