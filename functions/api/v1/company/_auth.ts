@@ -1,6 +1,7 @@
 import type { D1DatabaseLike, PagesEnv } from '../../_shared';
 import { isCompanyRole, roleAtLeast, type CompanyRole } from '../../../../src/domain/company/shipFields';
 import { schemaStatements } from './_schema';
+import { isDesktopAppOrigin } from '../../_desktop_origin';
 
 // ---------------------------------------------------------------------------
 // Accounts, sessions and company roles for the CAELUS company ecosystem.
@@ -150,7 +151,9 @@ export async function requireMember(
 export function assertSameOrigin(request: Request): void {
   const origin = request.headers.get('Origin');
   if (!origin) return;
-  if (origin !== new URL(request.url).origin) throw new HttpError(403, 'CROSS_ORIGIN_WRITE_REJECTED');
+  if (origin !== new URL(request.url).origin && !isDesktopAppOrigin(origin)) {
+    throw new HttpError(403, 'CROSS_ORIGIN_WRITE_REJECTED');
+  }
 }
 
 export async function audit(db: D1DatabaseLike, companyId: string, userId: string, action: string, target: string | null) {
