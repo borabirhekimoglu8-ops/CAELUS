@@ -10,6 +10,7 @@ members = [
     "crates/caelus_mcp_connectors",
     "crates/caelus_ingest",
     "crates/caelus_hybrid_db",
+    "crates/caelus_pier_crdt",
     "crates/caelus_assistant",
     "crates/caelus_daemon",
     "crates/caelus_plugin_collector",

@@ -27,6 +27,26 @@ Android, macOS ve iOS sonraki adımlardır.
 | GET | `/api/v1/vault/crypto-status` | Kasa kripto öz testini cihazda çalıştırır |
 | GET, POST | `/api/v1/vault/self-test` | Aynı öz test |
 | GET | `/api/v1/desktop/status` | Uygulama sürümü, işletim sistemi, yerel uç listesi |
+| POST | `/api/v1/crdt/sync` | Gemi–Ofis kayıtlarını daemon'un CRDT koduyla cihazda birleştirir ve şifreli depoya yazar |
+
+### Şifreli yerel depo ve cihazlar arası eşitleme
+
+- **Depo:** uygulama veri klasöründe `caelus-local.sqlite` (SQLite, `rusqlite` + gömülü SQLite). Her
+  değer `caelus_vault` ML-KEM-768 + X25519 karma zarfıyla mühürlenir; anahtar cihaza özgüdür
+  (`.keystore/`, `load_or_init_device_keystore`) ve diskte düz metin kalmaz. Zarf kaydın adına
+  bağlıdır, başka kayda taşınan zarf açılmaz; başka cihazın anahtarı depoyu açamaz.
+- **CRDT:** daemon'un Automerge düğümü `crates/caelus_pier_crdt` adlı ayrı crate'e taşındı;
+  `caelus_hybrid_db` onu aynen yeniden dışa açar. Uygulama ve daemon aynı kodu kullanır, iki kopya yok.
+  Kayıt başına son yazan kazanır (HLC zamanı, sonra yazar, sonra içerik), tekrar gelen paket bir şey
+  değiştirmez.
+- **Bulut:** oturum açıkken arayüz cihazın son paketini `POST /api/v1/desktop/sync` ucuna gönderir
+  (D1 tablosu `desktop_sync_packets`, `db/d1/0009_desktop_device_sync.sql`). Uç aynı kullanıcının
+  diğer cihazlarının son paketlerini döndürür, birleştirme yine cihazda yapılır. Ağ yoksa ya da
+  oturum kapalıysa kayıtlar cihazda kalır ve arayüz bunu söyler.
+- **Bilinen sınırlar:** D1'deki paketler uçtan uca şifreli değildir, yani sunucu kayıtların içeriğini
+  görebilir (cihazlar arası anahtar paylaşımı sonraki iş). Silme işaretleri henüz cihazlar arasında taşınmaz,
+  yalnız canlı kayıtlar eşitlenir. Kapsam kullanıcının kendi cihazlarıdır (en çok 20); şirket çapında
+  paylaşım ayrı bir adım.
 
 ### Kurulum paketi boyutu
 
@@ -66,10 +86,11 @@ Uygulama simgeleri `public/brand/caelus-logo.svg` dosyasından yalnız ölçekle
 | Diğer API çağrıları | Tarayıcıdan aynı köke | Uygulamada canlı API'ye, "çevrimiçi" işaretiyle |
 | Z3 kural denetimi | Tarayıcıda WebAssembly | Değişmedi; uygulamada da aynı WebAssembly, ağ gerektirmez |
 | Fotoğraftan 3B maske modeli | Siteyle birlikte gelir | Web'de aynı; uygulamada ilk kullanımda indirilir ve doğrulanır |
+| Gemi–Ofis CRDT eşitlemesi | Yerel daemon varsa ona, yoksa tarayıcı içi özet | Uygulamada cihazda şifreli depoya; oturum açıkken aynı kullanıcının diğer cihazlarıyla D1 üzerinden |
 | Kurulum paketleri | Yok | CI'da Windows NSIS/MSI, Linux deb/AppImage; boyut sınırı denetlenir |
 | SBOM ve lisans denetimi | Kök çalışma alanı | Masaüstü crate'leri de SBOM'da; `cargo deny` masaüstü için ayrıca çalışır |
 
-Henüz yok (sonraki PR'lar): şifreli yerel SQLite ve CRDT eşitleme, çevrimdışı Çekirdek yanıtları ve
+Henüz yok (sonraki PR'lar): çevrimdışı Çekirdek yanıtları ve
 yanıt kipinin arayüzde gösterilmesi, İstasyon ekranı, belge ve e-posta çıkarımı, köprü modu penceresi,
 yerel bildirimler, Android, imzalı güncelleme ve dağıtım.
 
@@ -83,6 +104,9 @@ yerel bildirimler, Android, imzalı güncelleme ve dağıtım.
 | `@tauri-apps/api` (npm) | 2.13.0 | Apache-2.0 OR MIT |
 | `@tauri-apps/plugin-http` (npm) | 2.10.0 | Apache-2.0 OR MIT |
 | `@tauri-apps/cli` (npm, geliştirme) | 2.13.1 | Apache-2.0 OR MIT |
+| `rusqlite` (crate, `bundled`) | 0.41.1 | MIT |
+| `libsqlite3-sys` (crate, geçişli; içindeki SQLite kamu malı) | 0.39.1 | MIT |
+| `automerge` (crate; daemon zaten kullanıyordu, masaüstüne `caelus_pier_crdt` ile geldi) | 0.5.12 | MIT |
 
 Geçişli bağımlılıklar dahil `cargo deny check licenses bans sources advisories` masaüstü crate'i için
 temiz; SBOM'da GPL/LGPL/AGPL yok.

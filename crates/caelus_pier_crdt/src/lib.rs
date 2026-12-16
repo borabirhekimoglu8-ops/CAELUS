@@ -1,3 +1,8 @@
+#![forbid(unsafe_code)]
+#![cfg_attr(
+    not(test),
+    deny(clippy::unwrap_used, clippy::expect_used, clippy::panic)
+)]
 //! Multi-Pier Offline Sync CRDT (`Automerge` + Deterministic BLAKE3 State Root)
 //! (`00_MASTER_PROMPT_CARBON.md` §4 & `03_VERIFICATION_AND_DST_SPEC.md` §3 F4).
 //!

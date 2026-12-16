@@ -10,10 +10,13 @@
 //! `window.__TAURI__`'yi görünce veri erişimini `src/platform/dataAccess.ts` üzerinden bu
 //! süreçteki Rust komutlarına (yerel uçlar) ya da canlı API'ye yönlendirir. Arayüz çatallanmaz.
 
+pub mod crdt_store;
 pub mod local_api;
+pub mod local_store;
 
-use local_api::{LocalApiRequest, LocalApiResponse, LOCAL_ROUTES};
+use local_api::{LocalApiRequest, LocalApiResponse, LocalContext, LOCAL_ROUTES};
 use serde::Serialize;
+use tauri::Manager;
 
 #[derive(Debug, Serialize)]
 struct LocalRoute {
@@ -37,8 +40,14 @@ async fn local_api(
     app: tauri::AppHandle,
     request: LocalApiRequest,
 ) -> Result<Option<LocalApiResponse>, String> {
-    let version = app.package_info().version.to_string();
-    tauri::async_runtime::spawn_blocking(move || local_api::handle(&request, &version))
+    let ctx = LocalContext {
+        app_version: app.package_info().version.to_string(),
+        data_dir: app
+            .path()
+            .app_data_dir()
+            .map_err(|e| format!("APP_DATA_DIR:{e}"))?,
+    };
+    tauri::async_runtime::spawn_blocking(move || local_api::handle(&request, &ctx))
         .await
         .map_err(|e| format!("LOCAL_API_JOIN_ERR:{e}"))
 }

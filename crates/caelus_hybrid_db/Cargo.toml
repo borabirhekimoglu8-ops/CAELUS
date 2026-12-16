@@ -9,6 +9,7 @@ description = "CAELUS OS Hybrid DuckDB + Pure-Rust In-Memory Cypher-DDL Ontology
 caelus_core = { path = "../caelus_core" }
 caelus_vault = { path = "../caelus_vault" }
 caelus_ingest = { path = "../caelus_ingest" }
+caelus_pier_crdt = { path = "../caelus_pier_crdt" }
 aes-gcm.workspace = true
 argon2.workspace = true
 arrow.workspace = true
@@ -16,7 +17,6 @@ arrow-array.workspace = true
 arrow-buffer.workspace = true
 arrow-ipc.workspace = true
 arrow-schema.workspace = true
-automerge.workspace = true
 blake3.workspace = true
 chrono.workspace = true
 duckdb.workspace = true

@@ -57,6 +57,8 @@ const GBRAIN_UI: Record<CaelusLocale, {
   crdtSyncingBtn: string;
   crdtDaemonSynced: string;
   crdtLocalSynced: string;
+  crdtDeviceSynced: string;
+  crdtDeviceCloudSynced: string;
   docTypeOptions: Record<'CLASS_CERT' | 'P_AND_I_BLUE_CARD' | 'BERTH_PERMIT' | 'ISM_SMC', string>;
 }> = {
   tr: {
@@ -102,6 +104,8 @@ const GBRAIN_UI: Record<CaelusLocale, {
     crdtSyncingBtn: 'Senkronize ediliyor...',
     crdtDaemonSynced: 'CARBON İstasyon δ-CRDT Eşitlendi',
     crdtLocalSynced: 'Yerel Çevrimdışı δ-CRDT Doğrulandı',
+    crdtDeviceSynced: 'Cihazda şifreli kaydedildi',
+    crdtDeviceCloudSynced: 'Cihazda kaydedildi, diğer cihazlarınla eşitlendi',
     docTypeOptions: {
       CLASS_CERT: 'Klas Sertifikası (CLASS_CERT)',
       P_AND_I_BLUE_CARD: 'P&I Mavi Kart (P_AND_I_BLUE_CARD)',
@@ -152,6 +156,8 @@ const GBRAIN_UI: Record<CaelusLocale, {
     crdtSyncingBtn: 'Syncing...',
     crdtDaemonSynced: 'CARBON Station δ-CRDT Converged',
     crdtLocalSynced: 'Local Offline δ-CRDT Verified',
+    crdtDeviceSynced: 'Saved encrypted on this device',
+    crdtDeviceCloudSynced: 'Saved on this device and synced with your other devices',
     docTypeOptions: {
       CLASS_CERT: 'Class Certificate (CLASS_CERT)',
       P_AND_I_BLUE_CARD: 'P&I Blue Card (P_AND_I_BLUE_CARD)',
@@ -202,6 +208,8 @@ const GBRAIN_UI: Record<CaelusLocale, {
     crdtSyncingBtn: 'Συγχρονισμός...',
     crdtDaemonSynced: 'Σταθμός CARBON δ-CRDT Συγχρονίστηκε',
     crdtLocalSynced: 'Τοπικό δ-CRDT Επαληθεύτηκε',
+    crdtDeviceSynced: 'Αποθηκεύτηκε κρυπτογραφημένα σε αυτή τη συσκευή',
+    crdtDeviceCloudSynced: 'Αποθηκεύτηκε στη συσκευή και συγχρονίστηκε με τις άλλες συσκευές σας',
     docTypeOptions: {
       CLASS_CERT: 'Πιστοποιητικό Κλάσης (CLASS_CERT)',
       P_AND_I_BLUE_CARD: 'Κάρτα P&I Blue Card (P_AND_I_BLUE_CARD)',
@@ -252,6 +260,8 @@ const GBRAIN_UI: Record<CaelusLocale, {
     crdtSyncingBtn: 'Synchronisation...',
     crdtDaemonSynced: 'Station CARBON δ-CRDT Convergée',
     crdtLocalSynced: 'δ-CRDT Hors Ligne Vérifié',
+    crdtDeviceSynced: 'Enregistré chiffré sur cet appareil',
+    crdtDeviceCloudSynced: 'Enregistré sur cet appareil et synchronisé avec vos autres appareils',
     docTypeOptions: {
       CLASS_CERT: 'Certificat de classe (CLASS_CERT)',
       P_AND_I_BLUE_CARD: 'Carte Bleue P&I (P_AND_I_BLUE_CARD)',
@@ -260,6 +270,17 @@ const GBRAIN_UI: Record<CaelusLocale, {
     },
   },
 };
+
+type GBrainUi = (typeof GBRAIN_UI)[CaelusLocale];
+
+/** Eşitleme sonucunu hangi yoldan geldiğine göre adlandırır (daemon, masaüstü cihaz, yerel özet). */
+export function crdtSyncLabel(result: DaemonCrdtSyncResult & { cloud?: string }, ui: GBrainUi): string {
+  if (result.mode === 'carbon_daemon') return ui.crdtDaemonSynced;
+  if (result.mode === 'desktop_device') {
+    return result.cloud === 'synced' ? ui.crdtDeviceCloudSynced : ui.crdtDeviceSynced;
+  }
+  return ui.crdtLocalSynced;
+}
 
 export const GBrainCorporateTab: React.FC = () => {
   const { locale } = useI18n();
@@ -452,7 +473,7 @@ export const GBrainCorporateTab: React.FC = () => {
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
             {lastCrdtSync && (
               <span data-testid="gbrain-crdt-sync-status" style={{ fontSize: '12px', color: '#34D399', fontWeight: 600 }}>
-                {`${lastCrdtSync.mode === 'carbon_daemon' ? ui.crdtDaemonSynced : ui.crdtLocalSynced} (${lastCrdtSync.updatedEntries})${lastCrdtSync.crdtRootBlake3 ? ` • ${lastCrdtSync.crdtRootBlake3.slice(0, 10)}` : ''}`}
+                {`${crdtSyncLabel(lastCrdtSync, ui)} (${lastCrdtSync.updatedEntries})${lastCrdtSync.crdtRootBlake3 ? ` • ${lastCrdtSync.crdtRootBlake3.slice(0, 10)}` : ''}`}
               </span>
             )}
             <button

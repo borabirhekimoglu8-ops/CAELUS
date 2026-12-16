@@ -13,7 +13,8 @@ pub mod crypto_vault_dag;
 pub mod duckdb_engine;
 pub mod kuzu_ontology;
 pub mod merkle_sync;
-pub mod pier_crdt;
+/// Çok iskeleli Automerge CRDT; masaüstü uygulaması da kullansın diye ayrı crate'te (`caelus_pier_crdt`).
+pub use caelus_pier_crdt as pier_crdt;
 pub mod redb_rkyv_store;
 #[cfg(feature = "real-graph")]
 pub mod ryu_real;
