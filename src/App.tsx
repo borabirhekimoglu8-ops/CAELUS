@@ -13,6 +13,15 @@ import { PassageSimulatorShell } from './components/PassageSimulatorShell';
 import { TopTelemetryBar } from './components/hud/TopTelemetryBar';
 import { CommandPaletteOS, type CommandQuickActionId } from './components/command/CommandPaletteOS';
 import { PrimaryNavigationRail, type PrimaryDomainId } from './components/layout/PrimaryNavigationRail';
+import {
+  formatClockForTimeZone,
+  formatUserDepth,
+  formatUserDistance,
+  formatUserSpeed,
+  resolveShipPortIanaAsync,
+} from './domain/preferences/userRegionalPrefs';
+import { useUserRegionalPrefs } from './domain/preferences/useUserRegionalPrefs';
+import type { BridgeNightTelemetrySnapshot } from './components/bridge/BridgeNightModeView';
 import { readBrowserFeatureFlags } from './domain/flags/featureFlags';
 import { emitCoreFaceEvent } from './domain/oceanIntro/coreFaceEvents';
 import { DelayedOceanLoadFallback } from './components/ocean/DelayedOceanLoadFallback';
@@ -34,9 +43,6 @@ import {
 } from './domain/navigation/menuModel';
 import { ProvenancePopover } from './components/ui/ProvenancePopover';
 import { CaelusErrorBoundary } from './components/ui/CaelusErrorBoundary';
-import { UniversalDropOverlay } from './components/UniversalDropOverlay';
-import { WatchlistNotificationCard } from './components/WatchlistNotificationCard';
-import { BulletinMiniPlayer } from './components/BulletinMiniPlayer';
 import { getPortByUnlocode, VERIFIED_MARITIME_PORTS, type MaritimePort } from './data/portsRegistry';
 import { parseCoreDeterministicIntent } from './domain/coreBar/coreQueryRouter';
 import type { SeferSubViewId } from './components/objects/SeferWorkspaceHeader';
@@ -47,7 +53,7 @@ import {
   type ClassificationSocietyId,
   type VerifiedImoVessel,
 } from './data/imoVesselsRegistry';
-import { I18nProvider, useI18n } from './i18n';
+import { I18nProvider, readStoredUserLocale, useI18n } from './i18n';
 import {
   applyLightingThemeToDom,
   detectSystemColorScheme,
@@ -144,6 +150,27 @@ const ShipStudio360Lazy = lazy(() =>
 );
 const ForensicAuditHud = lazy(() =>
   import('./components/hud/ForensicAuditHud').then((m) => ({ default: m.ForensicAuditHud }))
+);
+const WatchlistNotificationCardLazy = lazy(() =>
+  import('./components/WatchlistNotificationCard').then((m) => ({
+    default: m.WatchlistNotificationCard,
+  }))
+);
+const UniversalDropOverlayLazy = lazy(() =>
+  import('./components/UniversalDropOverlay').then((m) => ({ default: m.UniversalDropOverlay }))
+);
+const BulletinMiniPlayerLazy = lazy(() =>
+  import('./components/BulletinMiniPlayer').then((m) => ({ default: m.BulletinMiniPlayer }))
+);
+const MobileBottomTabBarLazy = lazy(() =>
+  import('./components/navigation/MobileBottomTabBar').then((m) => ({
+    default: m.MobileBottomTabBar,
+  }))
+);
+const BridgeNightModeViewLazy = lazy(() =>
+  import('./components/bridge/BridgeNightModeView').then((m) => ({
+    default: m.BridgeNightModeView,
+  }))
 );
 const RightInspectorDrawer = lazy(() =>
   import('./components/layout/RightInspectorDrawer').then((m) => ({ default: m.RightInspectorDrawer }))
@@ -520,6 +547,31 @@ const AppInner: React.FC = () => {
     nonce: number;
     prompt: string;
   } | null>(null);
+  const { prefs: regionalPrefs } = useUserRegionalPrefs();
+  const [bridgeNightOpen, setBridgeNightOpen] = useState<boolean>(false);
+  const [bridgeClockNow, setBridgeClockNow] = useState<Date>(() => new Date());
+  const [bridgePortIana, setBridgePortIana] = useState<string | null>(null);
+
+  // Live 1-second clock & lazy offline IANA timezone only while Bridge Night Mode is active
+  useEffect(() => {
+    if (!bridgeNightOpen) return;
+    setBridgeClockNow(new Date());
+    const id = window.setInterval(() => setBridgeClockNow(new Date()), 1000);
+    return () => window.clearInterval(id);
+  }, [bridgeNightOpen]);
+
+  useEffect(() => {
+    if (!bridgeNightOpen || regionalPrefs.timeZoneMode !== 'ship_port') return;
+    const coordPort = destinationPort ?? originPort;
+    if (!coordPort) return;
+    let alive = true;
+    void resolveShipPortIanaAsync(coordPort.lat, coordPort.lon).then((iana) => {
+      if (alive && iana) setBridgePortIana(iana);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [bridgeNightOpen, regionalPrefs.timeZoneMode, originPort, destinationPort]);
 
   // Record last 3 real visited ships & ports automatically (zero sample items)
   useEffect(() => {
@@ -1501,6 +1553,8 @@ const AppInner: React.FC = () => {
         setLightingPref('dusk');
       } else if (actionId === 'lighting_night') {
         setLightingPref('night');
+      } else if (actionId === 'toggle_bridge_night_mode') {
+        setBridgeNightOpen((v) => !v);
       }
     },
     [visionModulesCtx, tf, notifyCalmSuccess, handlePrintAuthorityRedacted, cycleLocale]
@@ -2056,6 +2110,83 @@ const AppInner: React.FC = () => {
       ? `${originPort.unlocode} → ${destinationPort.unlocode}`
       : null;
 
+  const menuBadgeCounts = useMemo(
+    () => ({
+      fleetCount: allFleetVessels.length,
+      activeVoyageCount: originPort && destinationPort ? 1 : 0,
+      openIngestCount: ingestJobs.length,
+      warningCount: activeWatchlistAlerts.filter((a) => !a.dismissed).length,
+    }),
+    [allFleetVessels.length, originPort, destinationPort, ingestJobs.length, activeWatchlistAlerts]
+  );
+
+  const bridgeNightTelemetry = useMemo<BridgeNightTelemetrySnapshot>(() => {
+    const refPort = destinationPort ?? originPort;
+    const clock = formatClockForTimeZone(
+      bridgeClockNow,
+      locale,
+      regionalPrefs.timeZoneMode,
+      refPort ? { lat: refPort.lat, lon: refPort.lon, ianaOverride: bridgePortIana } : null
+    );
+    const activeAlerts = activeWatchlistAlerts.filter((a) => !a.dismissed);
+    const ukcVal =
+      resolvedBundle?.safety?.status === 'OK' ? resolvedBundle.safety.effectiveUkcMeters : null;
+    const waveVal =
+      activeRoute && Number.isFinite(liveWeather.waveHeightMeters)
+        ? liveWeather.waveHeightMeters
+        : null;
+    const visVal = activeRoute ? 10 : null;
+    return {
+      vesselName: selectedVessel?.name ?? null,
+      vesselImo: selectedVessel?.imo ?? null,
+      corridorLabel: corridorCode,
+      distanceLabel: activeRoute ? formatUserDistance(activeRoute.totalDistanceNm, regionalPrefs) : null,
+      speedLabel:
+        selectedVessel && Number.isFinite(effectiveSpeedKnots)
+          ? formatUserSpeed(effectiveSpeedKnots, regionalPrefs)
+          : null,
+      courseDeg: null,
+      windLabel:
+        activeRoute && Number.isFinite(effectiveWindKnots)
+          ? formatUserSpeed(effectiveWindKnots, regionalPrefs)
+          : null,
+      waveLabel:
+        typeof waveVal === 'number' && Number.isFinite(waveVal)
+          ? formatUserDepth(waveVal, regionalPrefs)
+          : null,
+      visibilityLabel:
+        typeof visVal === 'number' && activeRoute
+          ? formatUserDistance(visVal, regionalPrefs)
+          : null,
+      ukcMarginLabel:
+        typeof ukcVal === 'number' && Number.isFinite(ukcVal)
+          ? formatUserDepth(ukcVal, regionalPrefs)
+          : null,
+      nextPortLabel: destinationPort ? `${destinationPort.name} (${destinationPort.unlocode})` : null,
+      clockLabel: clock.timeText,
+      clockZoneLabel: clock.zoneLabel,
+      weatherObservedLabel: null,
+      weatherSourceLabel: null,
+      activeAlertCount: activeAlerts.length,
+      topAlertHeadline: activeAlerts[0]?.titleTr ?? null,
+    };
+  }, [
+    destinationPort,
+    originPort,
+    bridgeClockNow,
+    locale,
+    regionalPrefs,
+    bridgePortIana,
+    activeWatchlistAlerts,
+    resolvedBundle,
+    activeRoute,
+    selectedVessel,
+    corridorCode,
+    effectiveSpeedKnots,
+    effectiveWindKnots,
+    liveWeather.waveHeightMeters,
+  ]);
+
   return (
     <CaelusProvider value={caelusContextValue}>
       <div
@@ -2131,10 +2262,13 @@ const AppInner: React.FC = () => {
           }}
           onSubmitCoreQuery={handleCoreBarQuery}
           onOpenCore={() => handleSelectPrimaryDomain('assistant')}
+          bridgeNightOpen={bridgeNightOpen}
+          onToggleBridgeNight={() => setBridgeNightOpen((v) => !v)}
         />
 
         <div
           className="caelus-workspace-shell"
+          data-new-menu={newMenuEnabled ? 'true' : 'false'}
           data-rail-hidden={screen === 'passage' && Boolean(activeRoute) ? 'true' : 'false'}
           style={
             {
@@ -2156,12 +2290,7 @@ const AppInner: React.FC = () => {
               newMenuEnabled={newMenuEnabled}
               oceanIntroEnabled={featureFlags.ocean_intro}
               menuPersona={activeMenuPersona}
-              badgeCounts={{
-                fleetCount: allFleetVessels.length,
-                activeVoyageCount: originPort && destinationPort ? 1 : 0,
-                openIngestCount: ingestJobs.length,
-                warningCount: activeWatchlistAlerts.filter((a) => !a.dismissed).length,
-              }}
+              badgeCounts={menuBadgeCounts}
               selectedShip={
                 selectedVessel
                   ? { imo: selectedVessel.imo, name: selectedVessel.name }
@@ -2460,42 +2589,72 @@ const AppInner: React.FC = () => {
           </div>
         </div>
 
-        <BulletinMiniPlayer
-          locale={locale}
-          hidden={screen === 'home' && homeTab === 'market_watch'}
-          onOpen={() => {
-            setScreen('home');
-            setHomeTab('market_watch');
-          }}
-        />
+        {newMenuEnabled && !(screen === 'passage' && activeRoute) && (
+          <Suspense fallback={null}>
+            <MobileBottomTabBarLazy
+              activeDomain={activePrimaryDomain}
+              badgeCounts={menuBadgeCounts}
+              oceanIntroEnabled={featureFlags.ocean_intro}
+              onSelectDomain={handleSelectPrimaryDomain}
+            />
+          </Suspense>
+        )}
 
-        <WatchlistNotificationCard
-          alerts={watchlistAlerts}
-          activeIndex={watchlistIdx}
-          visible={watchlistVisible}
-          topOffsetPx={104}
-          onCycleNext={() => setWatchlistIdx((i) => i + 1)}
-          onInspectAlert={(alert) => {
-            if (alert.triggerShockScenario) setShockScenario(alert.triggerShockScenario);
-            ensureRouteAndEnterPassage(alert.targetDrawer);
-            setWatchlistVisible(false);
-          }}
-          onDismissCurrent={(id) => {
-            setWatchlistAlerts((prev) =>
-              prev.map((a) => (a.id === id ? { ...a, dismissed: true } : a))
-            );
-          }}
-          onCloseCard={() => setWatchlistVisible(false)}
-        />
+        {bridgeNightOpen && (
+          <Suspense fallback={null}>
+            <BridgeNightModeViewLazy
+              open={bridgeNightOpen}
+              onClose={() => setBridgeNightOpen(false)}
+              telemetry={bridgeNightTelemetry}
+              onNavigateDomain={(domain) => handleSelectPrimaryDomain(domain)}
+            />
+          </Suspense>
+        )}
 
-        <UniversalDropOverlay
-          onFilesDropped={handleUniversalFilesDropped}
-          jobs={ingestJobs}
-          onDismissJob={(jobId) =>
-            setIngestJobs((prev) => prev.filter((j) => j.jobId !== jobId))
-          }
-          onOpenJobTarget={handleOpenIngestTarget}
-        />
+        <Suspense fallback={null}>
+          <BulletinMiniPlayerLazy
+            locale={locale}
+            hidden={screen === 'home' && homeTab === 'market_watch'}
+            onOpen={() => {
+              setScreen('home');
+              setHomeTab('market_watch');
+            }}
+          />
+        </Suspense>
+
+        {watchlistVisible && (
+          <Suspense fallback={null}>
+            <WatchlistNotificationCardLazy
+              alerts={watchlistAlerts}
+              activeIndex={watchlistIdx}
+              visible={watchlistVisible}
+              topOffsetPx={104}
+              onCycleNext={() => setWatchlistIdx((i) => i + 1)}
+              onInspectAlert={(alert) => {
+                if (alert.triggerShockScenario) setShockScenario(alert.triggerShockScenario);
+                ensureRouteAndEnterPassage(alert.targetDrawer);
+                setWatchlistVisible(false);
+              }}
+              onDismissCurrent={(id) => {
+                setWatchlistAlerts((prev) =>
+                  prev.map((a) => (a.id === id ? { ...a, dismissed: true } : a))
+                );
+              }}
+              onCloseCard={() => setWatchlistVisible(false)}
+            />
+          </Suspense>
+        )}
+
+        <Suspense fallback={null}>
+          <UniversalDropOverlayLazy
+            onFilesDropped={handleUniversalFilesDropped}
+            jobs={ingestJobs}
+            onDismissJob={(jobId) =>
+              setIngestJobs((prev) => prev.filter((j) => j.jobId !== jobId))
+            }
+            onOpenJobTarget={handleOpenIngestTarget}
+          />
+        </Suspense>
 
         {/* Global Provenance Seal Popover for all 50 native modules */}
         {activeProvenance && (
@@ -2593,7 +2752,7 @@ const AppInner: React.FC = () => {
 };
 
 const App: React.FC = () => (
-  <I18nProvider initialLocale="en">
+  <I18nProvider initialLocale={readStoredUserLocale() ?? 'en'}>
     <AppInner />
   </I18nProvider>
 );

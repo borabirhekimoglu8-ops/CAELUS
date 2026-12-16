@@ -38,21 +38,41 @@ import { CompactVesselSelector } from './CompactVesselSelector';
 import { CaelusBrandMark } from './CaelusBrandMark';
 import { BathymetryUkcProfileStrip } from './BathymetryUkcProfileStrip';
 import { PanelTransition } from './motion/PanelTransition';
-import { VoyageTimelineStrip } from './analysis/VoyageTimelineStrip';
-import {
-  DEFAULT_WAVE2_MAP_LAYERS,
-  TacticalPhysicsOverlaysDrawer,
-  type Wave2MapLayerFlags,
-} from './TacticalPhysicsOverlaysDrawer';
+import type { Wave2MapLayerFlags } from './TacticalPhysicsOverlaysDrawer';
 import {
   enrichSpatialIntentWithDaemon,
   evaluateNaturalLanguageSpatialQuery,
   type EphemeralSpatialLayerRecord,
   type ParsedSpatialIntentOutcome,
 } from '../assistant/spatialIntentEngine';
-import { SpatialAssistantOverlay } from './hud/SpatialAssistantOverlay';
 import { CaelusErrorBoundary } from './ui/CaelusErrorBoundary';
 import { RouteResultPanel } from './route/RouteResultPanel';
+
+const VoyageTimelineStripLazy = lazy(() =>
+  import('./analysis/VoyageTimelineStrip').then((m) => ({ default: m.VoyageTimelineStrip }))
+);
+const TacticalPhysicsOverlaysDrawerLazy = lazy(() =>
+  import('./TacticalPhysicsOverlaysDrawer').then((m) => ({
+    default: m.TacticalPhysicsOverlaysDrawer,
+  }))
+);
+const SpatialAssistantOverlayLazy = lazy(() =>
+  import('./hud/SpatialAssistantOverlay').then((m) => ({
+    default: m.SpatialAssistantOverlay,
+  }))
+);
+
+const INITIAL_WAVE2_MAP_LAYERS: Wave2MapLayerFlags = {
+  colregsCpa: true,
+  iso15016WaveLoss: true,
+  bathymetryUkc: true,
+  turningBasin: true,
+  anchorageHeat: false,
+  greenCorridor: true,
+  subseaInfra: true,
+  spoofingAnomaly: false,
+  convoyTactical: false,
+};
 import { RouteFlatFallback } from './route/RouteFlatFallback';
 import { hasKnownDraft } from './route/vesselDraft';
 import type { VisionModulesContextData } from '../modules/types';
@@ -176,7 +196,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
   const [playing4d, setPlaying4d] = useState<boolean>(false);
   const [forceVesselPrompt, setForceVesselPrompt] = useState<boolean>(false);
   const [tacticalLayersDrawerOpen, setTacticalLayersDrawerOpen] = useState<boolean>(false);
-  const [wave2Layers, setWave2Layers] = useState<Wave2MapLayerFlags>(DEFAULT_WAVE2_MAP_LAYERS);
+  const [wave2Layers, setWave2Layers] = useState<Wave2MapLayerFlags>(INITIAL_WAVE2_MAP_LAYERS);
 
   // Section C: Spatial Assistant, Context Lock, Ephemeral Layer, Crisis Triage, CAD & Orbit-Lock
   const [contextLocked, setContextLocked] = useState<boolean>(true);
@@ -640,38 +660,40 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
           <div className="caelus-drawer-body">
             <PanelTransition transitionKey={tacticalLayersDrawerOpen ? 'tactical' : (activeDrawer ?? 'none')}>
               {tacticalLayersDrawerOpen ? (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                  <VoyageTimelineStrip
-                    totalDistanceNm={route.totalDistanceNm}
-                    speedKnots={speedOverrideKnots ?? selectedVessel?.serviceSpeedKnots ?? null}
-                    progress={voyageProgress}
-                    minUkcMeters={
-                      selectedVessel && hasKnownDraft(selectedVessel)
-                        ? Number((route.minChannelDepthMeters - selectedVessel.draftMeters).toFixed(2))
-                        : null
-                    }
-                    fuelPerLegKg={
-                      selectedVessel
-                        ? Math.round(
-                            (route.totalDistanceNm / Math.max(8, selectedVessel.serviceSpeedKnots)) *
-                              selectedVessel.fuelBurnKgPerHourAtService
-                          )
-                        : null
-                    }
-                    onChangeProgress={setVoyageProgress}
-                  />
-                  <TacticalPhysicsOverlaysDrawer
-                    route={route}
-                    vessel={selectedVessel}
-                    voyageProgress={voyageProgress}
-                    windSpeedKnots={windSpeedKnots}
-                    windDirectionDeg={windDirectionDeg}
-                    flags={wave2Layers}
-                    onToggleFlag={(key) =>
-                      setWave2Layers((prev) => ({ ...prev, [key]: !prev[key] }))
-                    }
-                  />
-                </div>
+                <Suspense fallback={null}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                    <VoyageTimelineStripLazy
+                      totalDistanceNm={route.totalDistanceNm}
+                      speedKnots={speedOverrideKnots ?? selectedVessel?.serviceSpeedKnots ?? null}
+                      progress={voyageProgress}
+                      minUkcMeters={
+                        selectedVessel && hasKnownDraft(selectedVessel)
+                          ? Number((route.minChannelDepthMeters - selectedVessel.draftMeters).toFixed(2))
+                          : null
+                      }
+                      fuelPerLegKg={
+                        selectedVessel
+                          ? Math.round(
+                              (route.totalDistanceNm / Math.max(8, selectedVessel.serviceSpeedKnots)) *
+                                selectedVessel.fuelBurnKgPerHourAtService
+                            )
+                          : null
+                      }
+                      onChangeProgress={setVoyageProgress}
+                    />
+                    <TacticalPhysicsOverlaysDrawerLazy
+                      route={route}
+                      vessel={selectedVessel}
+                      voyageProgress={voyageProgress}
+                      windSpeedKnots={windSpeedKnots}
+                      windDirectionDeg={windDirectionDeg}
+                      flags={wave2Layers}
+                      onToggleFlag={(key) =>
+                        setWave2Layers((prev) => ({ ...prev, [key]: !prev[key] }))
+                      }
+                    />
+                  </div>
+                </Suspense>
               ) : activeDrawer && renderDrawerBody ? (
                 renderDrawerBody(activeDrawer)
               ) : (
@@ -896,44 +918,46 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
 
         {/* Section C: Doğal Dil 4B Zaman Kaydırıcı, Geçici Katmanlar, Kriz Triyajı ve Neden? Çekmecesi */}
         {viewMode !== 'ship360' && !zenMode && !activeDrawer && !tacticalLayersDrawerOpen && (
-          <SpatialAssistantOverlay
-            route={route}
-            vessel={selectedVessel}
-            contextLock={{
-              locked: contextLocked,
-              corridorCode: `${route.origin.unlocode}-${route.destination.unlocode}`,
-              vesselImo: selectedVessel?.imo ?? null,
-              vesselName: selectedVessel?.name ?? null,
-              lockedEntity,
-              viewport: viewportCtx,
-              activeUtcMs:
-                Date.UTC(2026, 6, 15, 8, 0, 0) +
-                Math.round(
-                  voyageProgress *
-                    (route.totalDistanceNm / Math.max(8, selectedVessel?.serviceSpeedKnots ?? 18)) *
-                    3_600_000
-                ),
-              voyageProgress,
-            }}
-            onToggleContextLock={() => setContextLocked((v) => !v)}
-            onSubmitQuery={handleSpatialQuery}
-            activeEphemeralLayer={activeEphemeralLayer}
-            onClearEphemeralLayer={() => setActiveEphemeralLayer(null)}
-            lastOutcome={lastSpatialOutcome}
-            crisisMode={crisisMode}
-            onToggleCrisisMode={() => setCrisisMode((v) => !v)}
-            onOpenEmergencyCards={() => {
-              setCrisisMode(false);
-              setActiveDrawer('emergency_cards');
-            }}
-            onExportExecutiveBriefing={() => void handleExportExecutiveBriefing()}
-            onExportExecutiveBriefingPdf={() => void handleExportExecutiveBriefingPdf()}
-            onClearLockedEntity={() => setLockedEntity(null)}
-            blueprintCadMode={blueprintCadMode}
-            onToggleBlueprintCad={() => setBlueprintCadMode((v) => !v)}
-            orbitLock={orbitLock}
-            onToggleOrbitLock={() => setOrbitLock((v) => !v)}
-          />
+          <Suspense fallback={null}>
+            <SpatialAssistantOverlayLazy
+              route={route}
+              vessel={selectedVessel}
+              contextLock={{
+                locked: contextLocked,
+                corridorCode: `${route.origin.unlocode}-${route.destination.unlocode}`,
+                vesselImo: selectedVessel?.imo ?? null,
+                vesselName: selectedVessel?.name ?? null,
+                lockedEntity,
+                viewport: viewportCtx,
+                activeUtcMs:
+                  Date.UTC(2026, 6, 15, 8, 0, 0) +
+                  Math.round(
+                    voyageProgress *
+                      (route.totalDistanceNm / Math.max(8, selectedVessel?.serviceSpeedKnots ?? 18)) *
+                      3_600_000
+                  ),
+                voyageProgress,
+              }}
+              onToggleContextLock={() => setContextLocked((v) => !v)}
+              onSubmitQuery={handleSpatialQuery}
+              activeEphemeralLayer={activeEphemeralLayer}
+              onClearEphemeralLayer={() => setActiveEphemeralLayer(null)}
+              lastOutcome={lastSpatialOutcome}
+              crisisMode={crisisMode}
+              onToggleCrisisMode={() => setCrisisMode((v) => !v)}
+              onOpenEmergencyCards={() => {
+                setCrisisMode(false);
+                setActiveDrawer('emergency_cards');
+              }}
+              onExportExecutiveBriefing={() => void handleExportExecutiveBriefing()}
+              onExportExecutiveBriefingPdf={() => void handleExportExecutiveBriefingPdf()}
+              onClearLockedEntity={() => setLockedEntity(null)}
+              blueprintCadMode={blueprintCadMode}
+              onToggleBlueprintCad={() => setBlueprintCadMode((v) => !v)}
+              orbitLock={orbitLock}
+              onToggleOrbitLock={() => setOrbitLock((v) => !v)}
+            />
+          </Suspense>
         )}
 
         {/* 4B Sefer Zaman Kaydırıcısı + 3B Deniz Tabanı Batimetri ve UKC Kesiti */}

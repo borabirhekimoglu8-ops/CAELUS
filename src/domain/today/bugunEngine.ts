@@ -24,6 +24,13 @@ import {
   formatDailyCoverSentence,
   localizeStraitIdSafe,
 } from './bugunCopy';
+import {
+  formatUserCurrencyFromEur,
+  formatUserDepth,
+  formatUserSpeed,
+  type LiveEcbFxSnapshot,
+  type UserRegionalPrefs,
+} from '../preferences/userRegionalPrefs';
 
 export type BugunCardSeverity = 'critical' | 'warning' | 'action';
 export type BugunCardCategory =
@@ -118,6 +125,8 @@ export interface BugunSituationBuildInput {
   readonly openIngestCount: number;
   readonly activeCorridorLabel?: string | null;
   readonly commercialNetEur?: number | null;
+  readonly regionalPrefs?: Pick<UserRegionalPrefs, 'speed' | 'depth' | 'currency'>;
+  readonly ecbFx?: LiveEcbFxSnapshot | null;
 }
 
 export interface BugunRoleMetric {
@@ -541,7 +550,9 @@ export function buildBugunRoleMetrics(
   if (input.role === 'captain') {
     const activeShip = input.selectedVessel ?? input.fleetVessels[0] ?? null;
     const weatherValue = input.liveWeather
-      ? `${input.liveWeather.windKnots.toFixed(0)} kn · ${input.liveWeather.waveMeters.toFixed(1)} m`
+      ? input.regionalPrefs
+        ? `${formatUserSpeed(input.liveWeather.windKnots, input.regionalPrefs)} · ${formatUserDepth(input.liveWeather.waveMeters, input.regionalPrefs)}`
+        : `${input.liveWeather.windKnots.toFixed(0)} kn · ${input.liveWeather.waveMeters.toFixed(1)} m`
       : copy.noData;
     const routeValue = input.activeCorridorLabel
       ? sanitizeNonTrText(input.activeCorridorLabel, input.locale)
@@ -580,7 +591,15 @@ export function buildBugunRoleMetrics(
   if (input.role === 'finance') {
     const estimateValue =
       typeof input.commercialNetEur === 'number' && Number.isFinite(input.commercialNetEur)
-        ? `€${Math.round(input.commercialNetEur).toLocaleString('en-US')}`
+        ? input.regionalPrefs
+          ? formatUserCurrencyFromEur(
+              input.commercialNetEur,
+              input.regionalPrefs.currency,
+              input.locale,
+              input.ecbFx ?? null,
+              0
+            ).formatted
+          : `€${Math.round(input.commercialNetEur).toLocaleString('en-US')}`
         : copy.noData;
     return [
       {

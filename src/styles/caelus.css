@@ -1513,3 +1513,442 @@ summary:focus-visible,
     grid-template-columns: 1fr;
   }
 }
+
+/* ============================================================================
+   Task 11 PR 6 — Mobile-First Bottom Tabs, Responsive Bugün Card Stack,
+   and Reusable Red-Light Bridge Night Mode (`html[data-bridge-night="true"]`)
+   ============================================================================ */
+
+/* Bugün wide desktop layout vs single-column mobile card stack */
+.caelus-bugun-home-section {
+  padding: 20px 28px;
+}
+
+.caelus-bugun-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.caelus-bugun-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(270px, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .caelus-bugun-main-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  .caelus-bugun-home-section {
+    padding: 14px 12px;
+  }
+
+  .caelus-bugun-metrics-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .caelus-mobile-touch-btn {
+    min-height: 44px !important;
+  }
+}
+
+/* Mobile bottom tab bar hidden on desktop/tablet (>= 761px) */
+.caelus-mobile-bottom-nav {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .caelus-workspace-shell[data-new-menu="true"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .caelus-workspace-shell[data-new-menu="true"] > .caelus-primary-rail {
+    display: none !important;
+  }
+
+  .caelus-mobile-bottom-nav {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    flex-shrink: 0;
+    background: var(--caelus-rail-bg, #05101E);
+    border-top: 1px solid var(--caelus-border-subtle, #16304D);
+    z-index: 42;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  .caelus-mobile-subbar {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    border-bottom: 1px solid var(--caelus-border-subtle, #16304D);
+    background: var(--caelus-surface, #071729);
+    min-height: 40px;
+  }
+
+  .caelus-mobile-subtab-btn {
+    min-height: 40px;
+    padding: 4px 6px;
+    border: none;
+    border-right: 1px solid var(--caelus-border-subtle, #16304D);
+    border-radius: 0px;
+    background: transparent;
+    color: var(--caelus-ink-secondary, #CBD5E1);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .caelus-mobile-subtab-btn:last-child {
+    border-right: none;
+  }
+
+  .caelus-mobile-subtab-btn[data-active="true"] {
+    background: rgba(196, 166, 111, 0.16);
+    color: var(--caelus-gold-text, #F5E7C6);
+    font-weight: 700;
+  }
+
+  .caelus-mobile-tabs-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+    min-height: 56px;
+  }
+
+  .caelus-mobile-tab-btn {
+    min-height: 56px;
+    padding: 6px 4px;
+    border: none;
+    border-top: 2px solid transparent;
+    border-right: 1px solid var(--caelus-border-subtle, #16304D);
+    border-radius: 0px;
+    background: transparent;
+    color: #CBD5E1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    cursor: pointer;
+    min-width: 0;
+  }
+
+  .caelus-mobile-tab-btn:last-child {
+    border-right: none;
+  }
+
+  .caelus-mobile-tab-btn[data-active="true"] {
+    border-top-color: var(--caelus-gold, #C4A66F);
+    background: rgba(196, 166, 111, 0.14);
+    color: #F5E7C6;
+    font-weight: 700;
+  }
+
+  .caelus-mobile-tab-btn[data-core-state="thinking"],
+  .caelus-mobile-tab-btn[data-core-state="answering"] {
+    border-top-color: #2DD4BF;
+  }
+
+  .caelus-mobile-tab-icon-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .caelus-mobile-tab-badge {
+    position: absolute;
+    top: -6px;
+    right: -18px;
+    min-width: 16px;
+    height: 15px;
+    padding: 0 4px;
+    font-size: 9.5px;
+    font-weight: 700;
+    line-height: 15px;
+    text-align: center;
+    border-radius: 0px;
+    background: #0F2744;
+    color: #F8FAFC;
+    border: 1px solid #3B5B7C;
+  }
+
+  .caelus-mobile-tab-badge[data-tone="alert"] {
+    background: #450A0A;
+    color: #FCA5A5;
+    border-color: #DC2626;
+  }
+
+  .caelus-mobile-tab-label {
+    font-size: 11px;
+    line-height: 1.15;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Daylight high-contrast adaptation for Mobile Bottom Tab Bar (WCAG AA >= 4.5:1) */
+  html:not([data-theme-mode="mono-dark"]):not([data-theme-mode="mono-light"])[data-lighting="day"] .caelus-mobile-bottom-nav {
+    background: #F8FAFC;
+    border-top-color: #CBD5E1;
+  }
+
+  html:not([data-theme-mode="mono-dark"]):not([data-theme-mode="mono-light"])[data-lighting="day"] .caelus-mobile-subbar {
+    background: #FFFFFF;
+    border-bottom-color: #CBD5E1;
+  }
+
+  html:not([data-theme-mode="mono-dark"]):not([data-theme-mode="mono-light"])[data-lighting="day"] .caelus-mobile-subtab-btn {
+    color: #1E293B;
+    border-right-color: #CBD5E1;
+  }
+
+  html:not([data-theme-mode="mono-dark"]):not([data-theme-mode="mono-light"])[data-lighting="day"] .caelus-mobile-subtab-btn[data-active="true"] {
+    background: #071729;
+    color: #F5E7C6;
+  }
+
+  html:not([data-theme-mode="mono-dark"]):not([data-theme-mode="mono-light"])[data-lighting="day"] .caelus-mobile-tab-btn {
+    color: #1E293B;
+    border-right-color: #CBD5E1;
+  }
+
+  html:not([data-theme-mode="mono-dark"]):not([data-theme-mode="mono-light"])[data-lighting="day"] .caelus-mobile-tab-btn[data-active="true"] {
+    background: #071729;
+    color: #F5E7C6;
+    border-top-color: #7C5B1E;
+  }
+
+  html:not([data-theme-mode="mono-dark"]):not([data-theme-mode="mono-light"])[data-lighting="day"] .caelus-mobile-tab-badge {
+    background: #071729;
+    color: #FFFFFF;
+    border-color: #071729;
+  }
+
+  html:not([data-theme-mode="mono-dark"]):not([data-theme-mode="mono-light"])[data-lighting="day"] .caelus-mobile-tab-badge[data-tone="alert"] {
+    background: #991B1B;
+    color: #FFFFFF;
+    border-color: #7F1D1D;
+  }
+
+  html[data-theme-mode="mono-light"] .caelus-mobile-bottom-nav {
+    background: #FFFFFF;
+    border-top-color: #000000;
+  }
+
+  html[data-theme-mode="mono-light"] .caelus-mobile-tab-btn {
+    color: #000000;
+    border-right-color: #CBD5E1;
+  }
+
+  html[data-theme-mode="mono-light"] .caelus-mobile-tab-btn[data-active="true"] {
+    background: #000000;
+    color: #FFFFFF;
+    border-top-color: #000000;
+  }
+}
+
+/* ============================================================================
+   Reusable Red-Light Bridge Night Mode (`html[data-bridge-night="true"]`)
+   Zero blue/green/white glare; WCAG AA >= 5.3:1 red-on-black contrast at all dim levels
+   ============================================================================ */
+html[data-bridge-night="true"] {
+  --caelus-canvas: #000000;
+  --caelus-canvas-gradient: none;
+  --caelus-header-bg: #000000;
+  --caelus-rail-bg: #050000;
+  --caelus-surface: #0A0101;
+  --caelus-surface-muted: #120202;
+  --caelus-surface-hover: #1E0404;
+  --caelus-border-subtle: #450A0A;
+  --caelus-border-strong: #7F1D1D;
+  --caelus-ink-primary: #FCA5A5;
+  --caelus-ink-secondary: #F87171;
+  --caelus-ink-muted: #FF5C5C;
+  --caelus-gold: #FF4D4D;
+  --caelus-gold-text: #FCA5A5;
+  --caelus-accent-cyan: #FF5C5C;
+  --caelus-live-turquoise: #FF5C5C;
+  --caelus-focus-ring: #FF4D4D;
+}
+
+.caelus-bridge-night-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9800;
+  background: #000000;
+  color: #FCA5A5;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding: 18px 20px;
+  gap: 16px;
+}
+
+.caelus-bridge-night-overlay[data-auto-dimmed="true"] {
+  color: #F87171;
+}
+
+.caelus-bridge-night-overlay[data-auto-dimmed="true"] .caelus-bridge-tile {
+  background: #050000;
+  border-color: #3F0808;
+}
+
+.caelus-bridge-night-overlay[data-auto-dimmed="true"] .caelus-bridge-tile-value {
+  color: #F87171;
+}
+
+.caelus-bridge-night-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 960px) {
+  .caelus-bridge-night-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .caelus-bridge-night-overlay {
+    padding: 12px;
+    gap: 12px;
+  }
+
+  .caelus-bridge-night-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.caelus-bridge-tile {
+  background: #0A0101;
+  border: 1px solid #7F1D1D;
+  border-left: 3px solid #DC2626;
+  padding: 16px;
+  border-radius: 0px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.caelus-bridge-tile-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #FF5C5C;
+}
+
+.caelus-bridge-tile-value {
+  font-size: clamp(18px, 2.2vw, 26px);
+  font-weight: 700;
+  line-height: 1.2;
+  color: #FCA5A5;
+  overflow-wrap: anywhere;
+}
+
+.caelus-bridge-tile-sub {
+  font-size: 12.5px;
+  color: #F87171;
+  overflow-wrap: anywhere;
+}
+
+.caelus-bridge-touch-btn {
+  min-height: 56px;
+  min-width: 56px;
+  padding: 0 16px;
+  border-radius: 0px;
+  border: 1px solid #991B1B;
+  background: #140202;
+  color: #FCA5A5;
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.caelus-bridge-touch-btn:hover,
+.caelus-bridge-touch-btn[aria-pressed="true"] {
+  background: #2B0606;
+  border-color: #FF4D4D;
+  color: #FECACA;
+}
+
+.caelus-bridge-touch-btn-exit {
+  background: #450A0A;
+  border-color: #EF4444;
+  color: #FECACA;
+}
+
+.caelus-bridge-controls-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 10px;
+}
+
+.caelus-bridge-nav-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+@media (max-width: 640px) {
+  .caelus-bridge-nav-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.caelus-bridge-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 10px;
+  background: #240404;
+  border: 1px solid #7F1D1D;
+  border-radius: 0px;
+  cursor: pointer;
+}
+
+.caelus-bridge-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 0px;
+  background: #EF4444;
+  border: 1px solid #FCA5A5;
+  cursor: pointer;
+}
+
+.caelus-bridge-slider::-moz-range-track {
+  height: 10px;
+  background: #240404;
+  border: 1px solid #7F1D1D;
+  border-radius: 0px;
+}
+
+.caelus-bridge-slider::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 0px;
+  background: #EF4444;
+  border: 1px solid #FCA5A5;
+  cursor: pointer;
+}

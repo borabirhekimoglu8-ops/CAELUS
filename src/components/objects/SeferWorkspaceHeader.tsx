@@ -21,6 +21,15 @@ import { createVoyage } from '../../voyage/voyageStore';
 import { TrustDot } from '../ui/TrustDot';
 import { SkeletonCard } from '../ui/SkeletonCard';
 import { AskCoreContextButton, type CoreScreenContextPayload } from '../ui/AskCoreContextButton';
+import {
+  formatUserCurrencyFromEur,
+  formatUserDepth,
+  formatUserDistance,
+  formatUserSpeed,
+  formatUserTimestamp,
+  type UserRegionalPrefs,
+} from '../../domain/preferences/userRegionalPrefs';
+import { useUserRegionalPrefs } from '../../domain/preferences/useUserRegionalPrefs';
 
 export type SeferSubViewId = 'port' | 'voyage' | 'wizard';
 
@@ -110,12 +119,22 @@ function parseSeaSample(raw: unknown): SeaStateSampleLite | null {
   return { windKnots: wind, waveHeightM: wave, visibilityNm: vis };
 }
 
-function formatSeaSample(s: SeaStateSampleLite | null, fallback: string): string {
+function formatSeaSample(
+  s: SeaStateSampleLite | null,
+  fallback: string,
+  prefs?: Pick<UserRegionalPrefs, 'speed' | 'depth' | 'distance'>
+): string {
   if (!s) return fallback;
   const parts: string[] = [];
-  if (typeof s.windKnots === 'number') parts.push(`${s.windKnots.toFixed(0)} kn`);
-  if (typeof s.waveHeightM === 'number') parts.push(`${s.waveHeightM.toFixed(1)} m`);
-  if (typeof s.visibilityNm === 'number') parts.push(`${s.visibilityNm.toFixed(1)} NM`);
+  if (typeof s.windKnots === 'number') {
+    parts.push(prefs ? formatUserSpeed(s.windKnots, prefs) : `${s.windKnots.toFixed(0)} kn`);
+  }
+  if (typeof s.waveHeightM === 'number') {
+    parts.push(prefs ? formatUserDepth(s.waveHeightM, prefs) : `${s.waveHeightM.toFixed(1)} m`);
+  }
+  if (typeof s.visibilityNm === 'number') {
+    parts.push(prefs ? formatUserDistance(s.visibilityNm, prefs) : `${s.visibilityNm.toFixed(1)} NM`);
+  }
   return parts.length > 0 ? parts.join(' · ') : fallback;
 }
 
@@ -142,6 +161,7 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
   onAskCore,
 }) => {
   const { locale } = useI18n();
+  const { prefs: regionalPrefs, fx: ecbFx } = useUserRegionalPrefs();
   const copy = OBJECTS_COPY_BY_LOCALE[locale] ?? OBJECTS_COPY_BY_LOCALE.en;
   const [activeTab, setActiveTab] = useState<SeferSubViewId>(controlledTab ?? defaultTab);
   const [portCode, setPortCode] = useState<string>(
@@ -401,7 +421,8 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
     return `${midH} h (${minH}–${maxH} h)`;
   }, [computedDistanceNm, copy.unknownText]);
 
-  const tideDisplay = wpiPort?.tideRangeM != null ? `${wpiPort.tideRangeM} m` : copy.unknownText;
+  const tideDisplay =
+    wpiPort?.tideRangeM != null ? formatUserDepth(wpiPort.tideRangeM, regionalPrefs) : copy.unknownText;
 
   return (
     <section
@@ -662,14 +683,26 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
                   />
                 </div>
                 <div className="caelus-telemetry-num" style={{ fontSize: '12.5px', color: 'var(--caelus-ink-primary)' }}>
-                  {`${copy.portWeatherNowLabel}: ${formatSeaSample(portBundle.weatherNow, copy.noDataText)}`}
+                  {`${copy.portWeatherNowLabel}: ${formatSeaSample(portBundle.weatherNow, copy.noDataText, regionalPrefs)}`}
                 </div>
                 <div className="caelus-telemetry-num" style={{ fontSize: '12.5px', color: 'var(--caelus-accent-cyan, #2DD4BF)' }}>
-                  {`${copy.portWeatherTomorrowLabel}: ${formatSeaSample(portBundle.weatherTomorrow, copy.noDataText)}`}
+                  {`${copy.portWeatherTomorrowLabel}: ${formatSeaSample(portBundle.weatherTomorrow, copy.noDataText, regionalPrefs)}`}
                 </div>
                 <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)' }}>
                   {`${copy.portTideLabel}: ${tideDisplay}`}
                 </div>
+                {portBundle.fetchedAtUtc && (
+                  <div
+                    data-testid="sefer-last-observed-tz"
+                    className="caelus-telemetry-num"
+                    style={{ fontSize: '11px', color: 'var(--caelus-ink-muted)' }}
+                  >
+                    {formatUserTimestamp(portBundle.fetchedAtUtc, locale, regionalPrefs.timeZoneMode, {
+                      lat: activePort.lat,
+                      lon: activePort.lon,
+                    })}
+                  </div>
+                )}
               </div>
 
               {/* 3. Verified Agents */}
@@ -890,8 +923,12 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
                 <div className="caelus-telemetry-num" style={{ fontSize: '14px', fontWeight: 700, color: 'var(--caelus-ink-primary)' }}>
                   {`${activeVoyageOrigin.name} (${activeVoyageOrigin.unlocode}) → ${activeVoyageDest.name} (${activeVoyageDest.unlocode})`}
                 </div>
-                <div className="caelus-telemetry-num" style={{ fontSize: '12.5px', color: 'var(--caelus-ink-secondary)' }}>
-                  {`${copy.voyageDistanceLabel}: ${computedDistanceNm ?? copy.unknownText} NM`}
+                <div
+                  data-testid="voyage-distance-readout"
+                  className="caelus-telemetry-num"
+                  style={{ fontSize: '12.5px', color: 'var(--caelus-ink-secondary)' }}
+                >
+                  {`${copy.voyageDistanceLabel}: ${computedDistanceNm !== null ? formatUserDistance(computedDistanceNm, regionalPrefs) : copy.unknownText}`}
                 </div>
                 <div className="caelus-telemetry-num" style={{ fontSize: '12.5px', color: 'var(--caelus-accent-cyan, #2DD4BF)' }}>
                   {`${copy.voyageEtaBandLabel}: ${etaWindowText}`}
@@ -934,13 +971,13 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
                     />
                   </div>
                   <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: 'var(--caelus-ink-primary)' }}>
-                    {`${copy.voyageLegOrigin}: ${formatSeaSample(voyageWx.origin, copy.noDataText)}`}
+                    {`${copy.voyageLegOrigin}: ${formatSeaSample(voyageWx.origin, copy.noDataText, regionalPrefs)}`}
                   </div>
                   <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: 'var(--caelus-ink-primary)' }}>
-                    {`${copy.voyageLegMidpoint}: ${formatSeaSample(voyageWx.midpoint, copy.noDataText)}`}
+                    {`${copy.voyageLegMidpoint}: ${formatSeaSample(voyageWx.midpoint, copy.noDataText, regionalPrefs)}`}
                   </div>
                   <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: 'var(--caelus-ink-primary)' }}>
-                    {`${copy.voyageLegDest}: ${formatSeaSample(voyageWx.dest, copy.noDataText)}`}
+                    {`${copy.voyageLegDest}: ${formatSeaSample(voyageWx.dest, copy.noDataText, regionalPrefs)}`}
                   </div>
                 </div>
               )}
@@ -977,11 +1014,11 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
                 </div>
                 {routeCosts ? (
                   <div className="caelus-telemetry-num" style={{ fontSize: '12px', color: 'var(--caelus-ink-primary)', display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                    <div>{`${copy.voyageFuelLabel}: €${Math.round(routeCosts.dailyFuelEur).toLocaleString('en-US')}`}</div>
-                    <div>{`${copy.voyageEtsLabel}: €${Math.round(routeCosts.dailyEtsEur).toLocaleString('en-US')}`}</div>
-                    <div>{`${copy.voyagePortDuesLabel}: €${Math.round(routeCosts.dailyPortDuesEur).toLocaleString('en-US')}`}</div>
+                    <div>{`${copy.voyageFuelLabel}: ${formatUserCurrencyFromEur(routeCosts.dailyFuelEur, regionalPrefs.currency, locale, ecbFx, 0).formatted}`}</div>
+                    <div>{`${copy.voyageEtsLabel}: ${formatUserCurrencyFromEur(routeCosts.dailyEtsEur, regionalPrefs.currency, locale, ecbFx, 0).formatted}`}</div>
+                    <div>{`${copy.voyagePortDuesLabel}: ${formatUserCurrencyFromEur(routeCosts.dailyPortDuesEur, regionalPrefs.currency, locale, ecbFx, 0).formatted}`}</div>
                     <div style={{ fontWeight: 700, color: 'var(--caelus-gold-text, #F5E7C6)' }}>
-                      {`${copy.voyageNetLabel}: €${Math.round(routeCosts.dailyNetMarginEur).toLocaleString('en-US')}`}
+                      {`${copy.voyageNetLabel}: ${formatUserCurrencyFromEur(routeCosts.dailyNetMarginEur, regionalPrefs.currency, locale, ecbFx, 0).formatted}`}
                     </div>
                   </div>
                 ) : (
