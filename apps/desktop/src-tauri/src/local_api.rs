@@ -5,9 +5,16 @@
 //! gönderir; eşleşmezse canlı API'yi çağırır. Burada olmayan hiçbir uç uydurulmaz: yerel
 //! karşılığı olmayan istek `None` döner ve web yoluna düşer.
 
+use crate::crdt_store::{self, CrdtSyncBody};
+use crate::local_store::LocalStore;
 use caelus_vault::pq_hybrid::{run_live_pq_hybrid_self_test, self_test_status_json};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::path::PathBuf;
+use std::sync::Mutex;
+
+/// Şifreli depoya yazan uçları sıraya koyar (iki eşitleme aynı anda okuyup yazmasın).
+static STORE_LOCK: Mutex<()> = Mutex::new(());
 
 /// Cihazda yanıtlanan uçların tek listesi (yöntem, yol).
 pub const LOCAL_ROUTES: &[(&str, &str)] = &[
@@ -15,12 +22,24 @@ pub const LOCAL_ROUTES: &[(&str, &str)] = &[
     ("GET", "/api/v1/vault/self-test"),
     ("POST", "/api/v1/vault/self-test"),
     ("GET", "/api/v1/desktop/status"),
+    ("POST", "/api/v1/crdt/sync"),
 ];
 
 #[derive(Debug, Clone, Deserialize)]
 pub struct LocalApiRequest {
     pub method: String,
     pub path: String,
+    /// JSON gövde (yalnız gövde isteyen uçlarda).
+    #[serde(default)]
+    pub body: Option<Value>,
+}
+
+/// Uçların ihtiyaç duyduğu uygulama bilgisi.
+#[derive(Debug, Clone)]
+pub struct LocalContext {
+    pub app_version: String,
+    /// Uygulamanın veri klasörü (şifreli depo ve anahtar tohumları burada).
+    pub data_dir: PathBuf,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -66,6 +85,34 @@ fn vault_self_test() -> LocalApiResponse {
     }
 }
 
+fn bad_request(code: &str, detail: String) -> LocalApiResponse {
+    LocalApiResponse {
+        status: 400,
+        body: json!({ "ok": false, "error": code, "detail": detail, "answered_by": "cihazda" }),
+    }
+}
+
+fn crdt_sync(ctx: &LocalContext, body: Option<&Value>) -> LocalApiResponse {
+    let Some(raw) = body else {
+        return bad_request("CRDT_BODY_REQUIRED", String::new());
+    };
+    let parsed: CrdtSyncBody = match serde_json::from_value(raw.clone()) {
+        Ok(b) => b,
+        Err(e) => return bad_request("CRDT_BODY_INVALID", e.to_string()),
+    };
+    let _guard = STORE_LOCK.lock().unwrap_or_else(|p| p.into_inner());
+    let result =
+        LocalStore::open(&ctx.data_dir).and_then(|store| crdt_store::sync(&store, &parsed));
+    match result {
+        Ok(body) => LocalApiResponse { status: 200, body },
+        // Birleştirilemeyen paket (bozuk Automerge baytı vb.) daemon gibi 422 döner.
+        Err(e) => LocalApiResponse {
+            status: 422,
+            body: json!({ "ok": false, "error": e, "answered_by": "cihazda" }),
+        },
+    }
+}
+
 fn desktop_status(app_version: &str) -> LocalApiResponse {
     LocalApiResponse {
         status: 200,
@@ -86,13 +133,14 @@ fn desktop_status(app_version: &str) -> LocalApiResponse {
 }
 
 /// Yerel uç varsa yanıtlar; yoksa `None` (istek canlı API'ye gider).
-pub fn handle(req: &LocalApiRequest, app_version: &str) -> Option<LocalApiResponse> {
+pub fn handle(req: &LocalApiRequest, ctx: &LocalContext) -> Option<LocalApiResponse> {
     if !is_local_route(&req.method, &req.path) {
         return None;
     }
     match normalize_path(&req.path) {
         "/api/v1/vault/crypto-status" | "/api/v1/vault/self-test" => Some(vault_self_test()),
-        "/api/v1/desktop/status" => Some(desktop_status(app_version)),
+        "/api/v1/desktop/status" => Some(desktop_status(&ctx.app_version)),
+        "/api/v1/crdt/sync" => Some(crdt_sync(ctx, req.body.as_ref())),
         _ => None,
     }
 }
@@ -100,14 +148,23 @@ pub fn handle(req: &LocalApiRequest, app_version: &str) -> Option<LocalApiRespon
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::local_store::tests::temp_dir;
+
+    fn ctx(version: &str) -> LocalContext {
+        LocalContext {
+            app_version: version.into(),
+            data_dir: temp_dir("api"),
+        }
+    }
 
     #[test]
     fn unknown_routes_fall_through_to_live_api() {
         let req = LocalApiRequest {
             method: "GET".into(),
             path: "/api/v1/vessels/9811000".into(),
+            body: None,
         };
-        assert!(handle(&req, "0.0.0").is_none());
+        assert!(handle(&req, &ctx("0.0.0")).is_none());
     }
 
     #[test]
@@ -122,8 +179,9 @@ mod tests {
         let req = LocalApiRequest {
             method: "GET".into(),
             path: "/api/v1/vault/crypto-status".into(),
+            body: None,
         };
-        let res = handle(&req, "0.0.0").expect("local route");
+        let res = handle(&req, &ctx("0.0.0")).expect("local route");
         assert_eq!(res.status, 200);
         assert_eq!(res.body["self_test_passed"], json!(true));
         assert_eq!(res.body["ml_kem_768_fips203"], json!(true));
@@ -137,12 +195,53 @@ mod tests {
         let req = LocalApiRequest {
             method: "GET".into(),
             path: "/api/v1/desktop/status".into(),
+            body: None,
         };
-        let res = handle(&req, "1.2.3").expect("local route");
+        let res = handle(&req, &ctx("1.2.3")).expect("local route");
         assert_eq!(res.body["app_version"], json!("1.2.3"));
         assert_eq!(
             res.body["local_routes"].as_array().map(Vec::len),
             Some(LOCAL_ROUTES.len())
         );
+    }
+
+    #[test]
+    fn crdt_sync_route_answers_like_the_daemon_and_rejects_bad_bodies() {
+        let c = ctx("0.0.0");
+        let ok = LocalApiRequest {
+            method: "POST".into(),
+            path: "/api/v1/crdt/sync".into(),
+            body: Some(json!({
+                "origin_pier_id": "ofis",
+                "automerge_save_bytes": [],
+                "entries_snapshot": [["M42_DECISION_NOTES", {
+                    "recordKey": "karar:1", "payloadJson": "{\"onay\":true}",
+                    "hlcMs": 7, "authorPierId": "ofis"
+                }]]
+            })),
+        };
+        let res = handle(&ok, &c).expect("local route");
+        assert_eq!(res.status, 200);
+        assert_eq!(res.body["updatedEntries"], json!(1));
+        assert_eq!(res.body["crdtRootBlake3"].as_str().map(str::len), Some(64));
+        assert_eq!(res.body["answered_by"], json!("cihazda"));
+
+        let missing = LocalApiRequest {
+            body: None,
+            ..ok.clone()
+        };
+        assert_eq!(handle(&missing, &c).expect("route").status, 400);
+        let wrong = LocalApiRequest {
+            body: Some(json!({ "x": 1 })),
+            ..ok.clone()
+        };
+        assert_eq!(handle(&wrong, &c).expect("route").status, 400);
+        let broken = LocalApiRequest {
+            body: Some(json!({
+                "origin_pier_id": "x", "automerge_save_bytes": [1, 2, 3], "entries_snapshot": []
+            })),
+            ..ok
+        };
+        assert_eq!(handle(&broken, &c).expect("route").status, 422);
     }
 }

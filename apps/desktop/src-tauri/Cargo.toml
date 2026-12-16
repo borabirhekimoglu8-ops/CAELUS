@@ -25,6 +25,8 @@ tauri-build = { version = "2.8.1", features = [] }
 
 [dependencies]
 caelus_vault = { path = "../../../crates/caelus_vault", default-features = false, features = ["pq-hybrid"] }
+caelus_pier_crdt = { path = "../../../crates/caelus_pier_crdt" }
+rusqlite = { version = "0.41", features = ["bundled"] }
 tauri = { version = "2.13.1", features = [] }
 tauri-plugin-http = { version = "2.10.0", features = ["cookies"] }
 serde = { version = "1.0", features = ["derive"] }

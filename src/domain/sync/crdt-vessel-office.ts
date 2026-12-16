@@ -17,6 +17,8 @@ import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 import { canonicalize, fromBase64, toBase64 } from '../compliance/crypto-pqc-vault';
 import { CAELUS_DAEMON_ORIGIN, resolveDaemonAuthHeaders } from '../../core/daemonBridgeClient';
 import { carbonDaemonStore } from '../../modules/carbonDaemonStore';
+import { isTauriRuntime } from '../../platform/dataAccess';
+import { syncReplicaOnDesktop } from '../../platform/desktopSync';
 import { pickLocaleText } from '../../i18n/activeLocale';
 
 // ───────────────────────── Hibrit Mantıksal Saat (HLC) ─────────────────────────
@@ -615,7 +617,8 @@ export function syncPairBidirectional(a: VesselOfficeReplica, b: VesselOfficeRep
 
 export interface DaemonCrdtSyncResult {
   synced: boolean;
-  mode: 'carbon_daemon' | 'local_offline_crdt';
+  /** `desktop_device`: masaüstünde cihazdaki şifreli depoda birleştirildi (`src/platform/desktopSync.ts`). */
+  mode: 'carbon_daemon' | 'local_offline_crdt' | 'desktop_device';
   updatedEntries: number;
   crdtRootBlake3: string | null;
   syncedAtIso: string;
@@ -631,6 +634,14 @@ export async function syncReplicaWithCarbonDaemon(
   replica: VesselOfficeReplica,
   opts?: { forceDaemonProbe?: boolean; daemonOrigin?: string }
 ): Promise<DaemonCrdtSyncResult> {
+  // Masaüstü: daemon yerine cihazdaki Rust çekirdeği (aynı CRDT kodu) ve D1 bulut eşitlemesi.
+  if (!opts?.daemonOrigin && isTauriRuntime()) {
+    try {
+      return await syncReplicaOnDesktop(replica);
+    } catch {
+      // Cihaz deposu yanıt vermediyse aşağıdaki yerel özet yoluna düş.
+    }
+  }
   const syncedAtIso = new Date().toISOString();
   const snap = replica.snapshot();
   const entriesSnapshot: Array<
