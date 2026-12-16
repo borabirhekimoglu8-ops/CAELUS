@@ -1,0 +1,152 @@
+/**
+ * Sea twin hourly batch (Task 13, Track A1). Run by .github/workflows/sea-twin-hourly.yml.
+ *
+ * 1. Reads the keyless Open Waters AIS snapshot for each area's observe box (<= 10° x 10°).
+ * 2. Scores waiting projections against the new fixes (src/domain/seaTwin/accuracy.ts).
+ * 3. Stores this run's fixes inside the predict boxes as new origins.
+ * 4. Writes the private state (per-ship origins, kept in the Actions cache, never published) and
+ *    the public accuracy summary (counts and error quantiles only, no per-ship data).
+ *
+ * It writes nothing to D1 and uses no paid storage.
+ *
+ * Usage: npx tsx scripts/sea-twin-batch.ts --state /tmp/st/state.json.gz \
+ *   --accuracy-out /tmp/st/sea_twin_accuracy.json --summary-out /tmp/st/summary.md
+ */
+
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { gunzipSync, gzipSync } from 'node:zlib';
+import { createOpenWatersProvider } from '../functions/api/v1/ais/_providers/openwaters';
+import { routeAisPositions } from '../functions/api/v1/ais/_providers/router';
+import { TokenBucket } from '../functions/api/v1/ais/_providers/types';
+import { SEA_TWIN_AREAS } from '../src/domain/seaTwin/areas';
+import {
+  addOrigins,
+  buildAccuracy,
+  emptySeaTwinState,
+  pruneState,
+  scoreOrigins,
+  type Observation,
+  type SeaTwinState,
+} from '../src/domain/seaTwin/accuracy';
+import type { PortPoint, ProjectionContext } from '../src/domain/seaTwin/project';
+import { SeaRouter, type MarnetGraphData, type SeaRoute } from '../src/domain/voyage/seaRoute';
+
+function arg(name: string, fallback: string): string {
+  const i = process.argv.indexOf(`--${name}`);
+  return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : fallback;
+}
+
+const statePath = arg('state', '/tmp/sea-twin/state.json.gz');
+const accuracyOut = arg('accuracy-out', '/tmp/sea-twin/sea_twin_accuracy.json');
+const summaryOut = arg('summary-out', '/tmp/sea-twin/summary.md');
+
+function loadState(): SeaTwinState {
+  if (!existsSync(statePath)) return emptySeaTwinState();
+  try {
+    const parsed = JSON.parse(gunzipSync(readFileSync(statePath)).toString('utf8')) as SeaTwinState;
+    return parsed.version === 1 ? parsed : emptySeaTwinState();
+  } catch (e) {
+    console.error(`state unreadable, starting empty: ${String(e)}`);
+    return emptySeaTwinState();
+  }
+}
+
+function buildContext(): ProjectionContext {
+  const graph = JSON.parse(readFileSync(new URL('../src/domain/voyage/marnetGraph.json', import.meta.url), 'utf8')) as MarnetGraphData;
+  const router = new SeaRouter(graph);
+  const portsFile = JSON.parse(readFileSync(new URL('../public/data/ports_index.json', import.meta.url), 'utf8')) as {
+    ports: Array<{ unlocode: string; lat: number; lon: number }>;
+  };
+  const ports = new Map<string, PortPoint>();
+  for (const p of portsFile.ports) {
+    if (Number.isFinite(p.lat) && Number.isFinite(p.lon)) ports.set(p.unlocode, { unlocode: p.unlocode, lat: p.lat, lon: p.lon });
+  }
+  const memo = new Map<string, SeaRoute | null>();
+  return {
+    portByLocode: (code) => ports.get(code),
+    route: (from, to) => {
+      const key = `${from.lat},${from.lon}>${to.lat},${to.lon}`;
+      if (!memo.has(key)) memo.set(key, router.route(from, to));
+      return memo.get(key) ?? null;
+    },
+  };
+}
+
+async function main(): Promise<void> {
+  const nowMs = Date.now();
+  const state = loadState();
+  const ctx = buildContext();
+  const provider = createOpenWatersProvider({
+    maxVessels: 20_000,
+    tokenBucket: new TokenBucket(SEA_TWIN_AREAS.length + 1, 1),
+    userAgent: 'CAELUS-Maritime sea-twin-batch (+https://github.com/borabirhekimoglu8-ops/CAELUS)',
+  });
+
+  const observations = new Map<string, Observation>();
+  const perArea: string[] = [];
+  for (const area of SEA_TWIN_AREAS) {
+    const [minLat, minLon, maxLat, maxLon] = area.observeBox;
+    const res = await routeAisPositions({ bbox: { minLat, minLon, maxLat, maxLon } }, { providers: [provider], timeoutMs: 30_000 });
+    let live = 0;
+    for (const p of res.positions) {
+      const tMs = Date.parse(p.reportedAtUtc);
+      if (!Number.isFinite(tMs) || p.estimated) continue;
+      if (p.freshness === 'live') live += 1;
+      const prev = observations.get(p.mmsi);
+      if (!prev || tMs > prev.tMs) {
+        observations.set(p.mmsi, {
+          mmsi: p.mmsi,
+          lat: p.lat,
+          lon: p.lon,
+          sogKn: p.sogKn,
+          cogDeg: p.cogDeg,
+          navStatus: p.navStatus,
+          destination: p.destination ?? null,
+          tMs,
+        });
+      }
+    }
+    perArea.push(`| ${area.id} | ${res.positions.length} | ${live} | ${res.droppedExpiredCount} |`);
+    await new Promise((r) => setTimeout(r, 1100));
+  }
+
+  const scored = scoreOrigins(state, observations, nowMs, ctx);
+  const added = addOrigins(state, observations.values());
+  pruneState(state, nowMs);
+  state.runs += 1;
+  state.firstRunAtUtc ??= new Date(nowMs).toISOString();
+  state.lastRunAtUtc = new Date(nowMs).toISOString();
+
+  writeFileSync(statePath, gzipSync(JSON.stringify(state)));
+  const accuracy = buildAccuracy(state, nowMs);
+  writeFileSync(accuracyOut, JSON.stringify(accuracy, null, 1));
+
+  const shown = accuracy.buckets.filter((b) => b.method === 'all' && b.n > 0);
+  const lines = [
+    `## Sea twin batch ${state.lastRunAtUtc}`,
+    '',
+    `Run ${state.runs} since ${state.firstRunAtUtc}. Scored this run: ${scored}. New origins: ${added}. Waiting origins: ${state.origins.length}.`,
+    '',
+    '| Area | AIS fixes in observe box | Of them live (<= 15 min) | Dropped as expired (> 6 h) |',
+    '|---|---|---|---|',
+    ...perArea,
+    '',
+    '| Area | Horizon (h) | Scored | p50 miss (nm) | p90 miss (nm) | Stays-put baseline p50 (nm) |',
+    '|---|---|---|---|---|---|',
+    ...(shown.length
+      ? shown.map((b) => `| ${b.area} | ${b.horizonH} | ${b.n} | ${b.p50Nm} | ${b.p90Nm} | ${b.baselineP50Nm} |`)
+      : ['| (nothing scored yet) | | | | | |']),
+    '',
+  ];
+  writeFileSync(summaryOut, lines.join('\n'));
+  console.log(lines.join('\n'));
+  if (observations.size === 0) {
+    console.error('No AIS fixes came back from Open Waters for any area.');
+    process.exitCode = 2;
+  }
+}
+
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});
