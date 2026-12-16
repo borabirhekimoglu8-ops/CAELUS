@@ -255,6 +255,35 @@ export const OPEN_METEO_MARINE_HOURLY =
   'wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction,swell_wave_period,wind_wave_height,sea_surface_temperature,ocean_current_velocity,ocean_current_direction';
 export const OPEN_METEO_WEATHER_HOURLY = 'wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility,weather_code,temperature_2m';
 
+/**
+ * Models the self-host tier syncs (deploy/weather/caelus-weather-sync.service). The router names
+ * them explicitly: with Open-Meteo's default best match the self-host answers 200 with empty
+ * series, because best match picks models the selective sync does not hold (measured by
+ * .github/workflows/weather-selfhost-measure.yml on 2026-12-16).
+ */
+export const SELFHOST_FORECAST_MODEL = 'ecmwf_ifs025';
+export const SELFHOST_MARINE_MODEL = 'ncep_gfswave025';
+
+/** The URLs the router sends to the self-host tier: the shared URLs with the synced models named. */
+export function selfHostOpenMeteoUrls(
+  lat: number,
+  lon: number,
+  forecastDays = 8,
+  baseOrigin: string = DEFAULT_SELFHOST_WEATHER_ORIGIN
+): { marine: string; weather: string } {
+  const u = openMeteoUrls(lat, lon, forecastDays, baseOrigin);
+  return {
+    marine: `${u.marine}&models=${SELFHOST_MARINE_MODEL}`,
+    weather: `${u.weather}&models=${SELFHOST_FORECAST_MODEL}`,
+  };
+}
+
+/** True when an hourly series holds at least one real number in its first `hours` slots. */
+export function hasHourlyValues(json: { hourly?: Record<string, unknown> } | null | undefined, key: string, hours = 24): boolean {
+  const arr = json?.hourly?.[key];
+  return Array.isArray(arr) && arr.slice(0, hours).some((v) => typeof v === 'number' && Number.isFinite(v));
+}
+
 export function openMeteoUrls(
   lat: number,
   lon: number,

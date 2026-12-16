@@ -5,12 +5,16 @@ Bu rehber, eski bir ASUS dizüstü bilgisayarda (Ubuntu Server 22.04/24.04) **de
 ---
 
 ## 1. Kaynak Bütçesi (Seçici Denizcilik Eşitlemesi: 4 Model, 2 Gün Geçmiş)
-| Kaynak | Boşta | Saatlik S3 Eşitleme (Tepe) | Not |
+Aşağıdaki sayılar ASUS'ta değil, GitHub'ın Linux sunucusunda (4 çekirdek, 15 GiB RAM) 16 Aralık 2026'da gerçekten ölçüldü (`.github/workflows/weather-selfhost-measure.yml`). ASUS'taki değerler henüz **ölçülmedi**; kurulumdan sonra `sudo bash deploy/weather/measure-resources.sh /opt/caelus-weather` ile ölçülür.
+
+| Kaynak | GitHub sunucusunda ölçülen | ASUS | Not |
 |---|---|---|---|
-| **Disk** | `14.8 GB` | `17.5 GB` | Yalnız GFS 0.25°, ECMWF IFS 0.25°, NOAA WaveWatch III, ECMWF WAM (`--past-days 2`) |
-| **RAM** | `1.1 GB` | `2.3 GB` | `docker-compose.yml` bellek tavanı `3G`, systemd sync tavanı `2G` |
-| **CPU** | `< %5` | 1 çekirdek ~40 sn/saat | `Nice=10`, eski 2–4 çekirdekli ASUS donanımında rahat çalışır |
+| **Disk** | `3.5 GB` (GFS 0.25° 1.3G, WaveWatch III 1.7G, ECMWF IFS 0.25° 490M, ECMWF WAM 130M) | ölçülmedi | `--past-days 2`, eşitleme listesindeki modeller |
+| **İlk eşitleme süresi** | `25–52 sn` (2 ölçüm, ~3.3 GB indirme) | ölçülmedi | Süre ev internetinin hızına bağlı |
+| **RAM (sunucu boşta)** | `9.6–11.4 MiB` | ölçülmedi | Eşitleme sırasındaki tepe değer yakalanamadı (kapsayıcı çok kısa yaşadı) |
 | **Maliyet / Anahtar** | `0 TL` | `0 TL` | AWS hesabı yok, Cloudflare Tunnel ücretsiz, R2/kart yok |
+
+Bu eşitleme listesiyle sunucu dalga (NOAA WaveWatch III) ile rüzgâr, sıcaklık ve basıncı (ECMWF IFS 0.25°) verir. Görüş mesafesi, hava kodu, deniz suyu sıcaklığı ve akıntı bu modellerde yok; bunlar bu katmanda boş döner. Dalga ya da rüzgâr boş gelirse CAELUS bu katmanı kullanmaz ve saatlik yedek karolara (sarı nokta) geçer.
 
 ---
 

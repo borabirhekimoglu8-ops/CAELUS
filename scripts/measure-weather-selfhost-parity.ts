@@ -12,7 +12,7 @@
  */
 import fs from 'node:fs';
 import { TWENTY_GLOBAL_VALIDATION_POINTS } from '../src/domain/seaState/fallbackTiles';
-import { openMeteoUrls } from '../src/domain/seaState/seaState';
+import { selfHostOpenMeteoUrls } from '../src/domain/seaState/seaState';
 
 interface Args {
   selfhost: string;
@@ -105,13 +105,13 @@ export function nonNull(series: unknown): number {
 }
 
 /**
- * The exact URLs the production router sends to the self-host tier (no `models=`, Open-Meteo's
- * best match), so a variable the selective sync does not hold shows up as missing here.
+ * The exact URLs the production router sends to the self-host tier (selfHostOpenMeteoUrls), so a
+ * variable the selective sync does not hold shows up as missing here.
  */
 async function measureProductionCoverage(args: Args): Promise<string[]> {
   const counts = new Map<string, { pts: number; values: number; slots: number }>();
   for (const pt of TWENTY_GLOBAL_VALIDATION_POINTS) {
-    const urls = openMeteoUrls(pt.lat, pt.lon, 3, args.selfhost);
+    const urls = selfHostOpenMeteoUrls(pt.lat, pt.lon, 3, args.selfhost);
     for (const [api, url] of [['marine', urls.marine], ['forecast', urls.weather]] as const) {
       const r = await getJson(url);
       const hourly = r.body?.hourly ?? {};
