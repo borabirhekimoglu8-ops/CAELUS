@@ -22,17 +22,54 @@ export const TelemetryNumber: React.FC<TelemetryNumberProps> = ({
   const resolvedLocale = locale ?? bcp47Locale;
   const resolvedEmptyLabel = emptyLabel ?? tf("status-no-data");
   const prevRef = useRef<number | null | undefined>(value);
+  const [displayValue, setDisplayValue] = useState<number | null | undefined>(value);
   const [changed, setChanged] = useState(false);
 
   useEffect(() => {
-    if (prevRef.current !== value && value != null && Number.isFinite(value)) {
-      setChanged(true);
-      const t = setTimeout(() => setChanged(false), 1000);
-      prevRef.current = value;
-      return () => clearTimeout(t);
-    }
+    const prev = prevRef.current;
     prevRef.current = value;
-    return undefined;
+    if (prev === value) {
+      setDisplayValue(value);
+      return undefined;
+    }
+    if (value == null || !Number.isFinite(value)) {
+      setDisplayValue(value);
+      return undefined;
+    }
+
+    setChanged(true);
+    const flashTimer = setTimeout(() => setChanged(false), 1000);
+
+    const isJsdom = typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent);
+    const reduced =
+      typeof window !== "undefined" &&
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    if (prev == null || !Number.isFinite(prev) || isJsdom || reduced || typeof window === "undefined") {
+      setDisplayValue(value);
+      return () => clearTimeout(flashTimer);
+    }
+
+    let rafId = 0;
+    const startMs = performance.now();
+    const durMs = 220;
+    const step = (nowMs: number) => {
+      const k = Math.min(1, (nowMs - startMs) / durMs);
+      const eased = 1 - Math.pow(1 - k, 3);
+      setDisplayValue(prev + (value - prev) * eased);
+      if (k < 1) {
+        rafId = window.requestAnimationFrame(step);
+      } else {
+        setDisplayValue(value);
+      }
+    };
+    rafId = window.requestAnimationFrame(step);
+
+    return () => {
+      clearTimeout(flashTimer);
+      window.cancelAnimationFrame(rafId);
+    };
   }, [value]);
 
   if (value == null || !Number.isFinite(value)) {
@@ -46,11 +83,13 @@ export const TelemetryNumber: React.FC<TelemetryNumberProps> = ({
     );
   }
 
+  const numericShown =
+    displayValue != null && Number.isFinite(displayValue) ? displayValue : value;
   const formatted = new Intl.NumberFormat(resolvedLocale, {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
     numberingSystem: "latn",
-  }).format(value);
+  }).format(numericShown);
 
   return (
     <span

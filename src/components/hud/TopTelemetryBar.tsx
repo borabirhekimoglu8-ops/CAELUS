@@ -19,6 +19,7 @@ import {
   ChevronDown,
   ChevronUp,
   Type,
+  Bell,
 } from "lucide-react";
 import type { DaemonHealthContract, ProvenanceEnvelope } from "../../../contracts/neon_carbon_bridge";
 import { useI18n, type CaelusLocale } from "../../i18n";
@@ -36,6 +37,11 @@ import {
 import type { CaelusFeatureFlagMap } from "../../domain/flags/featureFlags";
 import { ScreenExportMenu, type ScreenExportHandlers } from "../ui/ScreenExportMenu";
 import { CaelusCoreSearchBar } from "../command/CaelusCoreSearchBar";
+import {
+  getCoreFaceState,
+  subscribeCoreFaceState,
+  type CoreFaceState,
+} from "../../domain/oceanIntro/coreFaceEvents";
 import {
   getLatestVramTelemetry,
   subscribeVramTelemetry,
@@ -106,6 +112,8 @@ const TOPBAR_V6_COPY: Record<
     daemonOnlineShort: string;
     daemonOfflineShort: string;
     lightingAria: string;
+    shipBellLabel: string;
+    shipBellAria: string;
   }
 > = {
   tr: {
@@ -116,6 +124,8 @@ const TOPBAR_V6_COPY: Record<
     daemonOnlineShort: "127.0.0.1:8787",
     daemonOfflineShort: "Çevrimdışı",
     lightingAria: "Gündüz, alacakaranlık ve gece aydınlatma teması",
+    shipBellLabel: "Kritik Çan",
+    shipBellAria: "Yalnızca kritik uyarılar için kısa gemi çanı sesini aç veya kapat",
   },
   en: {
     toolsLabel: "Settings",
@@ -125,6 +135,8 @@ const TOPBAR_V6_COPY: Record<
     daemonOnlineShort: "127.0.0.1:8787",
     daemonOfflineShort: "Offline",
     lightingAria: "Day, dusk, and night lighting theme",
+    shipBellLabel: "Alert Bell",
+    shipBellAria: "Toggle short ship-bell sound for critical alerts only",
   },
   el: {
     toolsLabel: "Ρυθμίσεις",
@@ -134,6 +146,8 @@ const TOPBAR_V6_COPY: Record<
     daemonOnlineShort: "127.0.0.1:8787",
     daemonOfflineShort: "Εκτός σύνδεσης",
     lightingAria: "Θέμα φωτισμού ημέρας, λυκόφωτος και νύχτας",
+    shipBellLabel: "Καμπάνα",
+    shipBellAria: "Ενεργοποίηση ή απενεργοποίηση σύντομης καμπάνας πλοίου για κρίσιμες ειδοποιήσεις",
   },
   fr: {
     toolsLabel: "Paramètres",
@@ -143,6 +157,8 @@ const TOPBAR_V6_COPY: Record<
     daemonOnlineShort: "127.0.0.1:8787",
     daemonOfflineShort: "Hors ligne",
     lightingAria: "Thème d’éclairage jour, crépuscule et nuit",
+    shipBellLabel: "Cloche",
+    shipBellAria: "Activer ou désactiver la courte cloche de bord pour les alertes critiques uniquement",
   },
 };
 
@@ -197,8 +213,18 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
   const [showProvenance, setShowProvenance] = useState(false);
   const [toolsOpen, setToolsOpen] = useState<boolean>(computeDefaultToolsOpen);
   const [vramSnap, setVramSnap] = useState<VramTelemetrySnapshot>(() => getLatestVramTelemetry());
+  const oceanIntroEnabled = featureFlags?.ocean_intro !== false;
+  const [coreFaceState, setCoreFaceState] = useState<CoreFaceState>(() => getCoreFaceState());
 
   useEffect(() => subscribeVramTelemetry(setVramSnap), []);
+  useEffect(() => {
+    if (!oceanIntroEnabled) {
+      setCoreFaceState("idle");
+      return;
+    }
+    setCoreFaceState(getCoreFaceState());
+    return subscribeCoreFaceState(setCoreFaceState);
+  }, [oceanIntroEnabled]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -338,17 +364,26 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
               data-testid="caelus-header-brand"
               style={{ display: "inline-flex", alignItems: "center", gap: "10px", flexShrink: 0 }}
             >
-              <img
-                src="/brand/caelus-logo.svg"
-                alt="CAELUS"
-                width={34}
-                height={34}
-                style={{
-                  display: "block",
-                  borderRadius: "0px",
-                  flexShrink: 0,
-                }}
-              />
+              <span
+                className="caelus-rail-logo-halo"
+                data-testid="header-sacred-logo-halo"
+                data-core-state={oceanIntroEnabled ? coreFaceState : "idle"}
+                style={{ width: "34px", height: "34px" }}
+              >
+                <img
+                  src="/brand/caelus-logo.svg"
+                  alt="CAELUS"
+                  width={34}
+                  height={34}
+                  style={{
+                    display: "block",
+                    position: "relative",
+                    zIndex: 1,
+                    borderRadius: "0px",
+                    flexShrink: 0,
+                  }}
+                />
+              </span>
               <span
                 className="caelus-telemetry-num"
                 style={{
@@ -671,6 +706,30 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                 >
                   <Type size={11} />
                   <span>{menuCopy.largeTextLabel}</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="settings-ship-bell-toggle"
+                  aria-pressed={Boolean(accessibilityPrefs.shipBellSound)}
+                  aria-label={copy.shipBellAria}
+                  title={copy.shipBellAria}
+                  onClick={() => {
+                    const nextVal = !accessibilityPrefs.shipBellSound;
+                    onChangeAccessibilityPrefs({
+                      ...accessibilityPrefs,
+                      shipBellSound: nextVal,
+                    });
+                    if (nextVal) {
+                      void import("../../domain/oceanIntro/shipBellAudio").then((m) =>
+                        m.playCriticalShipBell("settings-preview", { forcePreview: true })
+                      );
+                    }
+                  }}
+                  className={accessibilityPrefs.shipBellSound ? "caelus-btn-primary" : "caelus-btn-ghost"}
+                  style={{ height: "26px", padding: "0 8px", fontSize: "11px", display: "inline-flex", alignItems: "center", gap: "4px" }}
+                >
+                  <Bell size={11} />
+                  <span>{copy.shipBellLabel}</span>
                 </button>
               </>
             )}

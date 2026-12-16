@@ -76,6 +76,7 @@ import {
   type CanonicalShipSummary,
 } from '../../components/objects/CanonicalShipPageCard';
 import type { CoreScreenContextPayload } from '../../components/ui/AskCoreContextButton';
+import { LivingMaritimeCover } from '../../components/ocean/LivingMaritimeCover';
 
 interface OfficialImoIdentity {
   imo: number;
@@ -214,6 +215,7 @@ export interface FleetStudioViewProps {
   activeBerthDepthMeters?: number;
   /** Task 11 PR 3: Canonical Ship Page & Çekirdek context wiring */
   newMenuEnabled?: boolean;
+  oceanIntroEnabled?: boolean;
   selectedVessel?: VerifiedImoVessel | null;
   destinationUnlocode?: string | null;
   destinationName?: string | null;
@@ -257,6 +259,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   onNotifySuccess,
   activeBerthDepthMeters,
   newMenuEnabled = true,
+  oceanIntroEnabled = true,
   selectedVessel = null,
   destinationUnlocode = null,
   destinationName = null,
@@ -1308,6 +1311,20 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         className="caelus-fleet-studio-left"
       >
         <div className="caelus-fleet-studio-left-scroll">
+          {oceanIntroEnabled && (
+            <div style={{ marginBottom: '10px' }}>
+              <LivingMaritimeCover
+                variant="fleet-studio"
+                locale={locale}
+                heightPx={156}
+                liveBadgeText={
+                  fleetRoster.length > 0
+                    ? `${fleetRoster.length} IMO`
+                    : null
+                }
+              />
+            </div>
+          )}
           {/* Studio Title + Active Execution Tier Pill */}
           <div
             style={{
@@ -2322,6 +2339,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         }
       >
       <FleetStudio3DRoomLazy
+        oceanIntroEnabled={oceanIntroEnabled}
         photoYawDeg={modelEngine !== 'photo' ? photoReading?.yawDeg ?? 0 : 0}
         imo={cleanImo}
         vesselName={vesselName}

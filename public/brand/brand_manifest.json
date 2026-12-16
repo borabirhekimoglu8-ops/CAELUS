@@ -102,6 +102,26 @@
       "file": "public/brand/favicon.svg",
       "bytes": 2426,
       "sha256": "b310e80a08bf78b479d82cbe1ceb10f4a32a32395d1981b113fbe637b1e9f45f"
+    },
+    {
+      "file": "public/brand/kapak-bogaz.jpg",
+      "bytes": 78156,
+      "sha256": "15af2723f9efae235fe64fe56d8df0c0a4b1b50035b995ab6cb6352609f9139f"
+    },
+    {
+      "file": "public/brand/kapak-fleet-studio.jpg",
+      "bytes": 69827,
+      "sha256": "b6c28402d45ad07e00a7aa146a0a67f1045364d7f8d03f71ed38dc85e8a2a0d1"
+    },
+    {
+      "file": "public/brand/kapaklar.html",
+      "bytes": 4731,
+      "sha256": "421cf261633c159f6faf83de8c31c9fde52ae69f1d6f394cca1dcf105c9a8038"
+    },
+    {
+      "file": "public/brand/logo-okyanus-sahnesi.html",
+      "bytes": 4754,
+      "sha256": "21cf72567ee6daa83849168367653ff060d78e87c864315fd3fb87f249d21b75"
     }
   ]
 }

@@ -1,0 +1,36 @@
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CAELUS kapak resimleri</title><meta name="claude:search" content="CAELUS için iki hareketli kapak: gece İstanbul Boğazı köprüleri ve limandaki feribot. Fotoğraflar aynen korunur; üzerlerine ışık nabzı, su parıltısı, sis ve yavaş yakınlaşma eklenmiştir."><style>
+html,body{margin:0;background:#02050a;color:#EBD8AC;font:15px system-ui}
+main{display:flex;flex-wrap:wrap;gap:24px;justify-content:center;padding:24px}
+figure{margin:0;display:flex;flex-direction:column;gap:8px;align-items:center}
+.f{position:relative;height:min(82vh,760px);overflow:hidden;border-radius:6px;box-shadow:0 0 60px rgba(34,121,202,.25)}
+.f img{height:100%;display:block;animation:kb 40s ease-in-out infinite alternate;transform-origin:50% 60%}
+.f canvas{position:absolute;inset:0;width:100%;height:100%;mix-blend-mode:screen}
+.f .v{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 55%,transparent 40%,rgba(0,0,0,.75) 100%);animation:br 9s ease-in-out infinite}
+@keyframes kb{from{transform:scale(1)}to{transform:scale(1.12) translateY(-2%)}}
+@keyframes br{50%{opacity:.6}}
+figcaption{opacity:.7;letter-spacing:.08em}
+@media(prefers-reduced-motion:reduce){.f img,.f .v{animation:none}}
+</style></head><body><main>
+<figure><div class="f" id="a"><img src="bogaz.jpg" alt="Gece İstanbul Boğazı köprüleri"><canvas></canvas><div class="v"></div></div><figcaption>Boğaz kapağı</figcaption></figure>
+<figure><div class="f" id="b"><img src="studio.jpg" alt="Limanda feribot"><canvas></canvas><div class="v"></div></div><figcaption>Fleet Studio kapağı</figcaption></figure>
+</main><script>{
+const red=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function setup(id,kind){const box=document.getElementById(id),img=box.querySelector('img'),c=box.querySelector('canvas'),g=c.getContext('2d');let W,H,D,pts=[];
+ const sz=()=>{D=devicePixelRatio||1;W=c.width=box.clientWidth*D;H=c.height=box.clientHeight*D};
+ const go=()=>{sz();const o=document.createElement('canvas'),w=o.width=img.naturalWidth,h=o.height=img.naturalHeight,x=o.getContext('2d');x.drawImage(img,0,0);const d=x.getImageData(0,0,w,h).data;
+  for(let i=0;i<3000;i++){const px=Math.random()*w|0,py=Math.random()*h|0,k=(py*w+px)*4,l=(d[k]+d[k+1]+d[k+2])/3;
+   if(kind==='a'&&l>150&&py>h*.33)pts.push({x:px/w,y:py/h,r:d[k],gg:d[k+1],b:d[k+2],p:Math.random()*6,f:Math.random()*3+.5});
+   if(kind==='b'&&py>h*.45&&l>70&&l<200)pts.push({x:px/w,y:py/h,r:255,gg:236,b:200,p:Math.random()*6,f:Math.random()*4+1})}
+  requestAnimationFrame(loop)};
+ const bridges=[[.42,.375,.655,.36],[.5,.505,.745,.495],[.33,.68,.8,.695]];
+ function loop(n){const t=red?0:n/1000;const s=img.getBoundingClientRect(),bx=box.getBoundingClientRect();const ox=(s.left-bx.left)*D,oy=(s.top-bx.top)*D,sw=s.width*D,sh=s.height*D;
+  g.clearRect(0,0,W,H);
+  for(const p of pts){const a=Math.max(0,Math.sin(t*p.f+p.p));if(a<.6)continue;const x=ox+p.x*sw,y=oy+p.y*sh,r=(kind==='a'?3:2.2)*D*a;const q=g.createRadialGradient(x,y,0,x,y,r*2);q.addColorStop(0,`rgba(${p.r},${p.gg},${p.b},${(a-.6)*2})`);q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.beginPath();g.arc(x,y,r*2,0,7);g.fill()}
+  if(kind==='a'){bridges.forEach(([x1,y1,x2,y2],i)=>{const u=((t*.12+i*.33)%1);const x=ox+(x1+(x2-x1)*u)*sw,y=oy+(y1+(y2-y1)*u)*sh;const col=i?'120,140,255':'255,60,90';const q=g.createRadialGradient(x,y,0,x,y,18*D);q.addColorStop(0,`rgba(${col},.9)`);q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.beginPath();g.arc(x,y,18*D,0,7);g.fill();
+    for(let k=0;k<14;k++){const yy=y+(8+k*5)*D,ww=(6-k*.3)*D*(1+.4*Math.sin(t*3+k));g.fillStyle=`rgba(${col},${.25*(1-k/14)})`;g.fillRect(x-ww+Math.sin(t*2+k)*3*D,yy,ww*2,2*D)}});
+   const fog=g.createLinearGradient(0,oy+sh*.25,0,oy+sh*.45);const fa=.07+.05*Math.sin(t*.3);fog.addColorStop(0,'rgba(0,0,0,0)');fog.addColorStop(.5,`rgba(90,120,170,${fa})`);fog.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=fog;g.fillRect(0,0,W,H)}
+  else{g.lineWidth=1*D;for(let k=0;k<26;k++){const y0=oy+sh*(.45+k*.021);g.strokeStyle=`rgba(150,200,255,${.05+.04*Math.sin(t+k)})`;g.beginPath();for(let x=0;x<=W;x+=10*D){const y=y0+Math.sin(x*.02/D+t*1.2+k)*3*D+Math.sin(x*.05/D-t*.8)*1.5*D;x?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}
+   const sx=((t*.06)%1.6-.3)*W;const sw2=g.createLinearGradient(sx-W*.2,0,sx+W*.2,0);sw2.addColorStop(0,'rgba(0,0,0,0)');sw2.addColorStop(.5,'rgba(255,230,190,.10)');sw2.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=sw2;g.fillRect(0,0,W,H)}
+  requestAnimationFrame(loop)}
+ addEventListener('resize',sz);img.complete?go():img.onload=go}
+setup('a','a');setup('b','b')}</script></body></html>

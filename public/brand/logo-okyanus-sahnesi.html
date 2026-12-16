@@ -1,0 +1,38 @@
+<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CAELUS logo sanat eseri</title><meta name="claude:search" content="CAELUS amblemi için hipnotik sanat eseri. Özgün üç hilal amblemi, ve merkezde karanlık bir derinlik, derin okyanus ışık hüzmeleri, deniz karı ve biyolüminesansla izleyeni içine çeken bir animasyon."><style>
+html,body{margin:0;height:100%;background:#02050a;overflow:hidden}canvas{display:block;width:100%;height:100%}
+</style></head><body><canvas id="c"></canvas><script>{
+const c=document.getElementById('c'),g=c.getContext('2d');let W,H,D;
+const rs=()=>{D=devicePixelRatio||1;W=c.width=innerWidth*D;H=c.height=innerHeight*D};rs();addEventListener('resize',rs);
+const P1=new Path2D("M 194 68 C 164 30, 108 22, 69 54 C 31 86, 29 146, 63 185 C 86 210, 122 221, 156 214 C 112 211, 77 183, 68 143 C 57 95, 89 52, 137 48 C 160 46, 179 55, 194 68 Z");
+const P2=new Path2D("M 173 182 C 196 157, 196 117, 171 92 C 146 67, 106 69, 83 96 C 68 115, 64 142, 74 165 C 72 138, 83 112, 106 100 C 133 87, 165 100, 174 129 C 180 148, 178 167, 173 182 Z");
+const P3=new Path2D("M 106 160 C 95 145, 97 123, 112 112 C 127 100, 149 104, 158 121 C 147 114, 130 114, 119 123 C 108 133, 106 147, 106 160 Z");
+const snow=[...Array(260)].map(()=>({x:Math.random(),y:Math.random(),v:(Math.random()*.0006+.0002),z:Math.random(),p:Math.random()*6,f:Math.random()*2+.3,b:Math.random()<.06}));
+let mx=0,my=0;addEventListener('pointermove',e=>{mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5});
+const red=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function grad(x0,y0,x1,y1,st){const q=g.createLinearGradient(x0,y0,x1,y1);st.forEach(([o,col])=>q.addColorStop(o,col));return q}
+function emblem(alpha,glow){
+ g.shadowBlur=glow;g.shadowColor='rgba(34,121,202,.9)';
+ g.fillStyle=grad(31.6,24,190.4,197,[[0,'#2279CA'],[.55,'#0E4E92'],[1,'#00205B']]);g.globalAlpha=alpha;g.fill(P1);
+ g.shadowColor='rgba(245,231,198,.9)';
+ g.fillStyle=grad(73.6,69,180.4,179,[[0,'#F5E7C6'],[.48,'#C4A66F'],[1,'#83673D']]);g.fill(P2);
+ g.fillStyle=grad(96,104,158,160,[[0,'#FCF3DC'],[1,'#BFA068']]);g.fill(P3);
+ g.shadowBlur=0;g.globalAlpha=1}
+function f(n){const t=red?0:n/1000;const cx=W/2+mx*40*D,cy=H/2+my*40*D,M=Math.min(W,H);
+ g.fillStyle='rgba(2,5,10,.18)';g.fillRect(0,0,W,H);
+ const neb=g.createRadialGradient(cx,cy,0,cx,cy,M*.7);neb.addColorStop(0,'rgba(20,70,120,.22)');neb.addColorStop(.5,'rgba(6,40,60,.08)');neb.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=neb;g.fillRect(0,0,W,H);
+
+
+ const sea=g.createLinearGradient(0,0,0,H);sea.addColorStop(0,'rgba(14,78,146,.10)');sea.addColorStop(.35,'rgba(7,23,41,.10)');sea.addColorStop(1,'rgba(0,3,8,.14)');g.fillStyle=sea;g.fillRect(0,0,W,H);
+ g.globalCompositeOperation='lighter';
+ for(let k=0;k<9;k++){const x0=W*(k/8)+Math.sin(t*.13+k*1.7)*W*.08;const w=W*(.03+.04*(.5+.5*Math.sin(t*.21+k)));const al=.018+.018*Math.sin(t*.3+k*2.1);const sh=g.createLinearGradient(0,0,0,H*.95);sh.addColorStop(0,`rgba(120,190,255,${al*2})`);sh.addColorStop(1,'rgba(120,190,255,0)');g.fillStyle=sh;g.beginPath();g.moveTo(x0-w,0);g.lineTo(x0+w,0);g.lineTo(cx+(x0-cx)*.15+w*.2,H);g.lineTo(cx+(x0-cx)*.15-w*.2,H);g.fill()}
+ for(let i=0;i<3;i++){g.strokeStyle=`rgba(150,210,255,${.025})`;g.lineWidth=1.2*D;g.beginPath();for(let x=0;x<=W;x+=20*D){const y=H*.04+i*8*D+Math.sin(x*.004/D+t*.8+i)*6*D+Math.sin(x*.011/D-t*.5)*3*D;x?g.lineTo(x,y):g.moveTo(x,y)}g.stroke()}
+ for(const m of snow){m.y+=m.v*(red?0:1);m.x+=Math.sin(t*.4+m.p)*.15;if(m.y>1.05){m.y=-.05;m.x=Math.random()}const x=m.x*W,y=m.y*H;const tw=.5+.5*Math.sin(t*m.f+m.p);
+  if(m.b){const q=g.createRadialGradient(x,y,0,x,y,8*D*m.z);q.addColorStop(0,`rgba(80,230,220,${.35*tw})`);q.addColorStop(1,'rgba(80,230,220,0)');g.fillStyle=q;g.beginPath();g.arc(x,y,8*D*m.z,0,7);g.fill()}
+  else{g.fillStyle=`rgba(200,220,235,${.12+.25*m.z*tw})`;g.beginPath();g.arc(x,y,(.4+m.z*1.3)*D,0,7);g.fill()}}
+ g.globalCompositeOperation='source-over';
+ const ab=g.createRadialGradient(cx,H*1.15,0,cx,H*1.15,H*.9);ab.addColorStop(0,'rgba(0,0,0,.35)');ab.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=ab;g.fillRect(0,0,W,H);
+ const br=.5+.5*Math.sin(t*.35);const vo=g.createRadialGradient(cx,cy,0,cx,cy,M*.16);vo.addColorStop(0,`rgba(0,0,0,${.55+.25*br})`);vo.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=vo;g.fillRect(0,0,W,H);
+ const base=M/256*.62*(1+Math.sin(t*.9)*.01);
+ g.save();g.translate(W/2+mx*12*D,H/2+my*12*D);g.scale(base,base);g.translate(-128,-128);emblem(1,30);
+ g.restore();requestAnimationFrame(f)}
+requestAnimationFrame(f)}</script><div style="position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle,transparent 45%,rgba(0,0,0,.85) 100%)"></div></body></html>
