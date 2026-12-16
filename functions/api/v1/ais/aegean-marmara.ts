@@ -16,6 +16,7 @@ import {
   aisShipTypeToLabel,
   sha256Hex,
   type LiveAisVesselTarget,
+  liveAisHeading,
 } from '../_live_maritime_edge';
 import {
   isAisStreamRetired,
@@ -43,7 +44,7 @@ const SOURCE_DISPLAY_NAMES: Record<string, string> = {
 function toLiveAisTarget(pos: AisPositionWithFreshness): LiveAisVesselTarget {
   const sog = pos.sogKn ?? 0;
   const cog = pos.cogDeg ?? 0;
-  const hdg = pos.headingDeg ?? cog;
+  const { headingDeg: hdg, headingSource } = liveAisHeading(pos);
   return {
     id: `${pos.source}-${pos.mmsi}`,
     imo: pos.imo ?? '',
@@ -55,6 +56,7 @@ function toLiveAisTarget(pos: AisPositionWithFreshness): LiveAisVesselTarget {
     sog_knots: sog,
     cog_deg: cog,
     heading_deg: hdg,
+    heading_source: headingSource,
     destination: pos.destination || 'AEGEAN / MARMARA',
     colreg_status: sog > 0.5 ? 'UNDERWAY_USING_ENGINE' : 'AT_ANCHOR_OR_MOORED',
     source_mode: pos.stale ? 'STALE AIS' : 'CANLI AIS',

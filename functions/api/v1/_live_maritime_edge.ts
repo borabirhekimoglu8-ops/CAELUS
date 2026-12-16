@@ -295,6 +295,11 @@ export interface LiveAisVesselTarget {
   sog_knots: number;
   cog_deg: number;
   heading_deg: number;
+  /**
+   * Where `heading_deg` came from: the ship's reported true heading, its course over ground
+   * (heading missing, so the icon follows the track), or neither (the icon must not point).
+   */
+  heading_source: 'true_heading' | 'cog' | 'unknown';
   destination: string;
   colreg_status: string;
   source_mode: string;
@@ -318,10 +323,23 @@ const PROVIDER_DISPLAY_NAMES: Record<string, string> = {
   'caelus-network': 'CAELUS Receiver Network',
 };
 
+/**
+ * True heading when the ship sends one; otherwise its course over ground, flagged as `cog`;
+ * with neither, `unknown` (heading_deg is then 0 and must not be drawn as a direction).
+ */
+export function liveAisHeading(pos: { headingDeg?: number | null; cogDeg?: number | null }): {
+  headingDeg: number;
+  headingSource: LiveAisVesselTarget['heading_source'];
+} {
+  if (typeof pos.headingDeg === 'number' && Number.isFinite(pos.headingDeg)) return { headingDeg: pos.headingDeg, headingSource: 'true_heading' };
+  if (typeof pos.cogDeg === 'number' && Number.isFinite(pos.cogDeg)) return { headingDeg: pos.cogDeg, headingSource: 'cog' };
+  return { headingDeg: 0, headingSource: 'unknown' };
+}
+
 function mapRoutedPositionToLiveTarget(pos: AisPositionWithFreshness): LiveAisVesselTarget {
   const sog = pos.sogKn ?? 0;
   const cog = pos.cogDeg ?? 0;
-  const hdg = pos.headingDeg ?? cog;
+  const { headingDeg: hdg, headingSource } = liveAisHeading(pos);
   return {
     id: `${pos.source}-${pos.mmsi}`,
     imo: pos.imo ?? '',
@@ -333,6 +351,7 @@ function mapRoutedPositionToLiveTarget(pos: AisPositionWithFreshness): LiveAisVe
     sog_knots: sog,
     cog_deg: cog,
     heading_deg: hdg,
+    heading_source: headingSource,
     destination: pos.destination || 'SEABORNE TRANSIT',
     colreg_status: sog > 0.5 ? 'UNDERWAY_USING_ENGINE' : 'AT_ANCHOR_OR_MOORED',
     source_mode: pos.stale ? 'STALE AIS' : 'CANLI AIS',

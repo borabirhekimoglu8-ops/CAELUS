@@ -126,6 +126,13 @@ async function routeApiRequest(
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
 
+  if (pathname === '/api/v1/sea-layers/sentinel2/preview') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1SeaLayers.onPreviewGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
   const seaLayerMatch = /^\/api\/v1\/sea-layers\/([a-z0-9]+)$/.exec(pathname);
   if (seaLayerMatch) {
     if (method === 'GET' || method === 'HEAD') {

@@ -65,6 +65,8 @@ export interface LiveAisVesselTarget {
   sog_knots: number;
   cog_deg: number;
   heading_deg: number;
+  /** true_heading, cog (heading missing, icon follows the track) or unknown (icon must not point). Absent from older feeds. */
+  heading_source?: 'true_heading' | 'cog' | 'unknown';
   destination: string;
   colreg_status: string;
   source_mode:

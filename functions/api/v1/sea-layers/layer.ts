@@ -24,7 +24,7 @@ import {
 import { isSeaGridMeta } from '../../../../src/domain/seaLayers/grid';
 import { packObservedUtc, type CyclonePack } from '../../../../src/domain/seaLayers/cyclones';
 import { parseWrecksGeoJson, wrecksWfsUrl } from '../../../../src/domain/seaLayers/wrecks';
-import { earthSearchUrl, parseEarthSearchLatest, SENTINEL2_MAX_SPAN_DEG } from '../../../../src/domain/seaLayers/sentinel2';
+import { earthSearchUrl, isSentinelPreviewUrl, parseEarthSearchLatest, SENTINEL2_MAX_SPAN_DEG } from '../../../../src/domain/seaLayers/sentinel2';
 import { stationsFromCoverage } from '../../../../src/domain/seaLayers/stations';
 
 export const SEA_LAYERS_RELEASE = 'https://github.com/borabirhekimoglu8-ops/CAELUS/releases/download/sea-layers-latest';
@@ -198,5 +198,40 @@ export async function onRequestGet(context: PagesContext, layerRaw: string, deps
     return answer(okEnvelope('stations', parsed.stations, parsed.newestUtc, nowMs));
   } catch {
     return answer(unknownEnvelope('stations', 'İstasyon kapsama verisine ulaşılamadı.', nowMs));
+  }
+}
+
+/** Path of a Sentinel-2 L2A preview on the public COG bucket (nothing else is proxied). */
+const PREVIEW_PATH = /^\/sentinel-s2-l2a-cogs\/\d{1,2}\/[A-Z]\/[A-Z]{2}\/\d{4}\/\d{1,2}\/S2[A-D]_[0-9A-Z]{5}_\d{8}_\d+_L2A\/preview\.jpg$/;
+
+/**
+ * `GET /api/v1/sea-layers/sentinel2/preview?u=<preview url>`: passes one Sentinel-2 preview JPEG
+ * through the Worker so the app's CSP (`img-src 'self'`) does not need another host.
+ */
+export async function onPreviewGet(context: PagesContext, deps: SeaLayerDeps = {}): Promise<Response> {
+  const { flags } = await loadRuntimeFeatureFlags(context);
+  if (!flags.sea_layers) return jsonResponse({ ok: false, error: 'FEATURE_OFF', flag: 'sea_layers' }, 404);
+  const raw = new URL(context.request.url).searchParams.get('u');
+  let target: URL | null = null;
+  try {
+    target = raw ? new URL(raw) : null;
+  } catch {
+    target = null;
+  }
+  if (!target || !isSentinelPreviewUrl(raw) || target.search || target.hash || !PREVIEW_PATH.test(target.pathname)) {
+    return jsonResponse({ ok: false, error: 'NOT_A_SENTINEL2_PREVIEW' }, 400);
+  }
+  try {
+    const r = await fetchWithTimeout(deps.fetchFn ?? fetch, target.toString(), {
+      headers: { 'User-Agent': UA },
+      cf: { cacheTtl: 86_400, cacheEverything: true },
+    } as RequestInit);
+    if (!r.ok || !r.body) return jsonResponse({ ok: false, error: 'PREVIEW_UNAVAILABLE', upstream_status: r.status }, 502);
+    return new Response(r.body, {
+      status: 200,
+      headers: { 'Content-Type': 'image/jpeg', 'Cache-Control': 'public, max-age=86400', 'X-Content-Type-Options': 'nosniff' },
+    });
+  } catch {
+    return jsonResponse({ ok: false, error: 'PREVIEW_UNAVAILABLE' }, 502);
   }
 }
