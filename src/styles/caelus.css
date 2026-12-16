@@ -1952,3 +1952,12 @@ html[data-bridge-night="true"] {
   border: 1px solid #FCA5A5;
   cursor: pointer;
 }
+
+/* Theme switch: freeze colour transitions while `data-lighting` swaps tokens, so no
+   element shows one theme's text on the other theme's surface mid-switch (WCAG AA). */
+html[data-lighting-switching="true"],
+html[data-lighting-switching="true"] *,
+html[data-lighting-switching="true"] *::before,
+html[data-lighting-switching="true"] *::after {
+  transition: none !important;
+}
