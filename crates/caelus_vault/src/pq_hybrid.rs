@@ -181,6 +181,18 @@ impl PqHybridArchiveKeyPair {
         })
     }
 
+    /// Rebuilds this device's long-lived archive keypair from the seeds kept by
+    /// [`crate::device_keystore::load_or_init_device_keystore`] (`mlkem768_kem.seed`, `x25519_kem.seed`).
+    /// Same seeds, same keypair: data sealed on a previous run can be opened again.
+    pub fn from_device_keystore(
+        material: &crate::device_keystore::DeviceKeystoreMaterial,
+    ) -> Result<Self, PqHybridError> {
+        Self::generate_deterministic(
+            *material.mlkem768_seed_64.expose_secret(),
+            *material.x25519_seed_32.expose_secret(),
+        )
+    }
+
     /// Generates a fresh `ML-KEM-768` + `X25519` hybrid keypair from OS CSPRNG (`OsRng`) with zeroized seeds.
     pub fn generate_os_rng() -> Result<Self, PqHybridError> {
         let mut mlkem_seed = Zeroizing::new([0u8; 64]);
@@ -426,6 +438,23 @@ pub fn seal_hybrid_envelope_deterministic(
     let sig = ed25519_sign_verified(ed25519_seed_32, &transcript)?;
     env.ed25519_signature_hex = hex::encode(sig);
     Ok(env)
+}
+
+/// [`wrap_vault_archive_pq_hybrid`] with fresh OS-CSPRNG encapsulation randomness (`Zeroizing` wiped on drop).
+pub fn wrap_vault_archive_pq_hybrid_os_rng(
+    recipient: &PqHybridRecipientPublicKey,
+    aad: &[u8],
+    archive_plaintext: &[u8],
+) -> Result<PqHybridWrappedArchive, PqHybridError> {
+    let mut mlkem_rand = Zeroizing::new([0u8; 32]);
+    let mut x25519_eph = Zeroizing::new([0u8; 32]);
+    OsRng
+        .try_fill_bytes(&mut mlkem_rand[..])
+        .map_err(|_| VaultCryptoError::CsprngFailed)?;
+    OsRng
+        .try_fill_bytes(&mut x25519_eph[..])
+        .map_err(|_| VaultCryptoError::CsprngFailed)?;
+    wrap_vault_archive_pq_hybrid(recipient, *mlkem_rand, *x25519_eph, aad, archive_plaintext)
 }
 
 /// Seals `plaintext` into a quantum-resistant `ML-KEM-768 + X25519 + Ed25519` hybrid envelope

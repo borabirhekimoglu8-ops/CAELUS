@@ -301,6 +301,7 @@ const NETWORK_POST_ROUTES = new Map([
   ['/api/v1/core/morning-brief', 'functions/api/v1/core/morning-brief.ts'],
   ['/api/v1/network/stations/register', 'functions/api/v1/network/register.ts'],
   ['/api/v1/network/ingest', 'functions/api/v1/network/ingest.ts'],
+  ['/api/v1/desktop/sync', 'functions/api/v1/desktop/sync.ts'],
 ]);
 const edgeModuleCache = new Map();
 let localD1EnvPromise = null;

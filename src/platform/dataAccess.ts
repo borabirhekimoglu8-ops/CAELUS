@@ -46,9 +46,34 @@ export interface OnDemandManifest {
 export const ON_DEMAND_MANIFEST_PATH = '/desktop-on-demand.json' as const;
 export const ON_DEMAND_CACHE_NAME = 'caelus-desktop-on-demand-v1' as const;
 
+/** Rust `LocalApiRequest` ile aynı biçim. `body` yalnız JSON gövdeli isteklerde dolu. */
+export interface LocalApiRequestPayload {
+  method: string;
+  path: string;
+  body?: unknown;
+}
+
+/**
+ * Yerel uca giden isteğin JSON gövdesini okur. Gövde yoksa `undefined`; JSON değilse `null`
+ * (Rust tarafı 400 döner, istek sessizce canlı API'ye kaçmaz).
+ */
+export async function readJsonBody(input: RequestInfo | URL, init?: RequestInit): Promise<unknown> {
+  let text: string | undefined;
+  if (typeof init?.body === 'string') text = init.body;
+  else if (init?.body == null && typeof Request !== 'undefined' && input instanceof Request && input.body) {
+    text = await input.clone().text();
+  } else if (init?.body != null) return null;
+  if (text === undefined || text === '') return undefined;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+}
+
 export interface DataAccessDeps {
   /** Tauri `invoke('local_api', { request })`. `null` = yerel karşılık yok. */
-  invokeLocal: (request: { method: string; path: string }) => Promise<LocalApiResult | null>;
+  invokeLocal: (request: LocalApiRequestPayload) => Promise<LocalApiResult | null>;
   /** Canlı API'ye giden istek (Tauri HTTP eklentisi). */
   liveFetch: typeof fetch;
   /** Tarayıcının kendi `fetch`'i. */
@@ -148,7 +173,10 @@ export function createDataAccessFetch(deps: DataAccessDeps, localRoutes: Readonl
       return deps.nativeFetch(input, init);
     }
     if (plan.target === 'local') {
-      const local = await deps.invokeLocal({ method: plan.method, path: plan.path });
+      const body = plan.method === 'GET' || plan.method === 'HEAD' ? undefined : await readJsonBody(input, init);
+      const local = await deps.invokeLocal(
+        body === undefined ? { method: plan.method, path: plan.path } : { method: plan.method, path: plan.path, body }
+      );
       if (local) {
         return new Response(JSON.stringify(local.body), {
           status: local.status,

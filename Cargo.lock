@@ -803,10 +803,10 @@ dependencies = [
  "arrow-buffer",
  "arrow-ipc",
  "arrow-schema",
- "automerge",
  "blake3",
  "caelus_core",
  "caelus_ingest",
+ "caelus_pier_crdt",
  "caelus_vault",
  "chrono",
  "duckdb",
@@ -889,6 +889,16 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+]
+
+[[package]]
+name = "caelus_pier_crdt"
+version = "0.4.0"
+dependencies = [
+ "automerge",
+ "blake3",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
