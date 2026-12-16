@@ -53,6 +53,8 @@ import { findForbiddenJargon } from '../src/utils/jargonGuard';
 import type { VisionModulesContextData } from '../src/modules/types';
 
 const REPO_ROOT = path.resolve(__dirname, '..');
+/** Busy CI runners have taken over 10 s for the in-app hull forge; the test itself gets 90 s. */
+const FORGE_SETTLE_TIMEOUT_MS = 30_000;
 
 function makeVisionCtx(overrides: Partial<VisionModulesContextData> = {}): VisionModulesContextData {
   return {
@@ -186,7 +188,9 @@ describe('CAELUS NEON — Fleet Studio, Adaptive Photo-to-GLB/OpenUSD, Ada SPARK
         expect(screen.getByTestId('fleet-btn-seal-vault')).not.toBeDisabled();
         expect(screen.getByTestId('fleet-btn-parametric-fallback')).not.toBeDisabled();
       },
-      { timeout: 10_000 }
+      // Locally the forge settles in ~1.5 s; on a CI runner shared with the Rust build it has gone
+      // past 10 s (#82, #94, #119), so allow 30 s.
+      { timeout: FORGE_SETTLE_TIMEOUT_MS }
     );
     expect(screen.getByTestId('studio-btn-export-glb')).not.toBeDisabled();
     expect(screen.getByTestId('studio-btn-export-usd')).not.toBeDisabled();
@@ -204,7 +208,7 @@ describe('CAELUS NEON — Fleet Studio, Adaptive Photo-to-GLB/OpenUSD, Ada SPARK
       () => {
         expect(onVesselSealed).toHaveBeenCalledTimes(1);
       },
-      { timeout: 10_000 }
+      { timeout: FORGE_SETTLE_TIMEOUT_MS }
     );
     expect(fleetVaultStore.getState().vessels).toHaveLength(1);
     expect(fleetVaultStore.getState().vessels[0].imo).toBe('9074729');
@@ -217,7 +221,7 @@ describe('CAELUS NEON — Fleet Studio, Adaptive Photo-to-GLB/OpenUSD, Ada SPARK
     expect(screen.getByTestId('provenance-formal-gate-row').textContent).toContain('CLEARED');
     expect(screen.getByTestId('provenance-ed25519-row').textContent).toContain('Ed25519');
     vi.unstubAllGlobals();
-  });
+  }, 90_000);
 
   it('3. Adaptive IPC handles NVIDIA TensorRT (<50ms) daemon response & builds valid OpenUSD (.usdc) package', async () => {
     const originalFetch = globalThis.fetch;

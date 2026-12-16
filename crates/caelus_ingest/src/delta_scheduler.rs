@@ -1001,6 +1001,13 @@ mod tests {
             saw_cached,
             "expected Live -> Cached mpsc transition on outage"
         );
+        // The scheduler sends the event first and calls `on_wake` right after, on its own thread, so
+        // the receiver can see the Cached event a moment before the second wake is counted. Wait for
+        // the counter (bounded) instead of reading it once.
+        let deadline = std::time::Instant::now() + Duration::from_secs(3);
+        while wakes.load(Ordering::SeqCst) < 2 && std::time::Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(5));
+        }
         assert!(wakes.load(Ordering::SeqCst) >= 2);
 
         sched.stop();
