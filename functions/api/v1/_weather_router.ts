@@ -18,7 +18,8 @@ import type { PagesAssetsFetcher, PagesEnv } from '../_shared';
 import {
   DEFAULT_SELFHOST_WEATHER_ORIGIN,
   WEATHER_ATTRIBUTION,
-  openMeteoUrls,
+  hasHourlyValues,
+  selfHostOpenMeteoUrls,
   type OpenMeteoForecastJson,
   type OpenMeteoMarineJson,
   type WeatherEvidenceMeta,
@@ -312,7 +313,7 @@ export async function fetchRoutedWeatherAndMarine(
 
   // ── Tier 1: Self-hosted Open-Meteo via Cloudflare Tunnel ──
   const tunnelOrigin = (opts.env?.CAELUS_WEATHER_TUNNEL_URL || DEFAULT_SELFHOST_WEATHER_ORIGIN).replace(/\/+$/, '');
-  const urls = openMeteoUrls(lat, lon, forecastDays, tunnelOrigin);
+  const urls = selfHostOpenMeteoUrls(lat, lon, forecastDays, tunnelOrigin);
   const tunnelHeaders: Record<string, string> = {
     Accept: 'application/json',
     'User-Agent': MET_NO_USER_AGENT,
@@ -325,10 +326,13 @@ export async function fetchRoutedWeatherAndMarine(
     tunnelHeaders['CF-Access-Client-Secret'] = opts.env.CAELUS_WEATHER_CF_ACCESS_SECRET;
   }
 
-  const [tunnelMarine, tunnelWeather] = await Promise.all([
+  const [rawTunnelMarine, rawTunnelWeather] = await Promise.all([
     fetchJsonAbortable<OpenMeteoMarineJson>(urls.marine, fetchFn, tunnelHeaders, timeoutMs),
     fetchJsonAbortable<OpenMeteoForecastJson>(urls.weather, fetchFn, tunnelHeaders, timeoutMs),
   ]);
+  // A 200 with empty series (model not synced) is not a reading: treat it like a dead tunnel.
+  const tunnelMarine = hasHourlyValues(rawTunnelMarine, 'wave_height') ? rawTunnelMarine : null;
+  const tunnelWeather = hasHourlyValues(rawTunnelWeather, 'wind_speed_10m') ? rawTunnelWeather : null;
 
   if (tunnelMarine || tunnelWeather) {
     const validUtc = extractValidUtc(tunnelMarine, tunnelWeather, nowIso);

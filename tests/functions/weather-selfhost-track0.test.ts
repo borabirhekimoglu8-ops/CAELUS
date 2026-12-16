@@ -89,7 +89,7 @@ describe('Task 13 Track 0 — Own Weather & Sea-State Service (`weather_selfhost
     expect(violations).toEqual([]);
   });
 
-  it('AC 1: 20 global points across 5 continents + open ocean deliver 48h forecasts matching self-host within tolerance', async () => {
+  it('AC 1 (router unit test, synthetic series): 20 global points across 5 continents + open ocean route through the self-host tier with 48h series and green evidence; real self-host vs hosted parity is measured by .github/workflows/weather-selfhost-measure.yml', async () => {
     expect(TWENTY_GLOBAL_VALIDATION_POINTS).toHaveLength(20);
     const continents = new Set(TWENTY_GLOBAL_VALIDATION_POINTS.map((p) => p.continent));
     expect(continents.has('Europe')).toBe(true);
@@ -228,6 +228,35 @@ describe('Task 13 Track 0 — Own Weather & Sea-State Service (`weather_selfhost
       { fetchFn: deadFetch, nowMs: t0Ms + 3_600_000, disableFallback: true }
     );
     expect(r4.status).toBe(503);
+  });
+
+  it('AC 2b: a self-host answer with empty series (model not synced) falls through to the fallback tiles instead of showing green with no values', async () => {
+    const nowIso = '2026-12-15T12:15:00.000Z';
+    const tile = makeHourlySeries('2026-12-15T11:00:00.000Z', 1.5, 16.0);
+    const fallbackPack: WeatherFallbackTilePack = {
+      version: 1,
+      generated_utc: '2026-12-15T11:17:00.000Z',
+      model_run_utc: '2026-12-15T06:00:00.000Z',
+      model_name: 'NOAA GFS 0.25° + WaveWatch III (Hourly Tile Fallback)',
+      attribution: WEATHER_ATTRIBUTION,
+      source_url: 'https://github.com/borabirhekimoglu8-ops/CAELUS/releases/download/weather-tiles-latest/weather_fallback_tiles.json',
+      nodes: [{ id: 'NLRTM', label: 'Rotterdam (North Sea)', continent: 'Europe', lat: 51.985, lon: 3.92, marine: tile.marine, weather: tile.weather }],
+    };
+    const asked: string[] = [];
+    const empty = (keys: string[]) => ({
+      hourly: Object.fromEntries([['time', ['2026-12-15T12:00']], ...keys.map((k) => [k, [null]])]),
+    });
+    const emptyFetch: typeof fetch = vi.fn(async (input) => {
+      const url = String(input);
+      asked.push(url);
+      if (url.includes('/v1/marine')) return Response.json(empty(['wave_height']));
+      return Response.json(empty(['wind_speed_10m']));
+    });
+    const r = await fetchRoutedWeatherAndMarine(51.985, 3.92, { fetchFn: emptyFetch, nowMs: Date.parse(nowIso), fallbackPack });
+    expect(r?.evidence.source_path).toBe('fallback');
+    expect(r?.evidence.trust_dot).toBe('amber');
+    expect(asked.some((u) => u.includes('/v1/marine') && u.includes('models=ncep_gfswave025'))).toBe(true);
+    expect(asked.some((u) => u.includes('/v1/forecast') && u.includes('models=ecmwf_ifs025'))).toBe(true);
   });
 
   it('AC 4: /api/v1/flags exposes weather_selfhost=true by default and honours env/query overrides', async () => {
