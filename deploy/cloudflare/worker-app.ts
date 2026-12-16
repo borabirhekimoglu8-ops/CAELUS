@@ -60,6 +60,7 @@ import * as v1NetworkIngest from '../../functions/api/v1/network/ingest';
 import * as v1NetworkCoverage from '../../functions/api/v1/network/coverage';
 import * as v1NetworkMyStations from '../../functions/api/v1/network/my-stations';
 import * as v1VoyageEta from '../../functions/api/v1/voyage/eta';
+import * as v1SeaLayers from '../../functions/api/v1/sea-layers/layer';
 import * as vessels from '../../functions/api/vessels';
 
 interface WorkerEnv extends Required<PagesEnv> {}
@@ -122,6 +123,14 @@ async function routeApiRequest(
   if (pathname === '/api/v1/flags') {
     if (method === 'GET' || method === 'HEAD') {
       return finishMethodResponse(method, await v1Flags.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  const seaLayerMatch = /^\/api\/v1\/sea-layers\/([a-z0-9]+)$/.exec(pathname);
+  if (seaLayerMatch) {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1SeaLayers.onRequestGet(ctx, seaLayerMatch[1]!));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }

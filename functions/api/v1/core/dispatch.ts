@@ -6,6 +6,7 @@
  * records runs in `agent_runs`, chains Verifier + Watch, and returns `CoreDispatchRunResult`.
  */
 import { jsonResponse, type PagesContext } from '../../_shared';
+import { isDesktopAppOrigin } from '../../_desktop_origin';
 import { sha256Hex } from '../_live_maritime_edge';
 import { CAELUS_AGENTS, runAgentPipeline } from '../agents/registry';
 import type { AgentId, RunReport } from '../agents/_types';
@@ -46,7 +47,7 @@ function resolveRequestedAgents(requested: string[], prompt: string, subjectsCou
 
 function isSameOriginOrLocal(request: Request): boolean {
   const origin = request.headers.get('Origin');
-  if (!origin) return true;
+  if (!origin || isDesktopAppOrigin(origin)) return true;
   try {
     const reqUrl = new URL(request.url);
     const origUrl = new URL(origin);
