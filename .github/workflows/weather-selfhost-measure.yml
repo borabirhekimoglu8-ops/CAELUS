@@ -43,9 +43,14 @@ jobs:
       - name: Timed selective sync (same models and variables as the ASUS timer)
         run: |
           mkdir -p /tmp/om/data
+          docker pull ghcr.io/open-meteo/open-meteo:latest
+          # The image runs as a non-root user; a bind-mounted data dir must be owned by it.
+          OM_UID=$(docker run --rm --entrypoint id ghcr.io/open-meteo/open-meteo:latest -u)
+          OM_GID=$(docker run --rm --entrypoint id ghcr.io/open-meteo/open-meteo:latest -g)
+          echo "open-meteo container user: $OM_UID:$OM_GID"
+          sudo chown -R "$OM_UID:$OM_GID" /tmp/om/data
           MODELS="ncep_gfs025,ecmwf_ifs025,ncep_gfswave025,ecmwf_wam025"
           VARS="temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,precipitation,visibility,weather_code,wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction,swell_wave_period,wind_wave_height,sea_surface_temperature,ocean_current_velocity,ocean_current_direction"
-          docker pull ghcr.io/open-meteo/open-meteo:latest
           docker image inspect ghcr.io/open-meteo/open-meteo:latest --format 'image digest: {{index .RepoDigests 0}}'
           ( while true; do docker stats --no-stream --format '{{.MemUsage}} {{.CPUPerc}}' om-sync >> /tmp/om/sync-stats.txt 2>/dev/null; sleep 2; done ) &
           START=$(date +%s)

@@ -22,6 +22,11 @@ sudo apt-get update && sudo apt-get install -y docker.io docker-compose-v2
 
 # 2. Kurulum klasörünü hazırla:
 sudo mkdir -p /opt/caelus-weather/data
+# Open-Meteo kapsayıcısı root olmayan bir kullanıcıyla çalışır; veri klasörü ona ait olmalı,
+# yoksa eşitleme "Permission denied" ile durur (GitHub ölçüm işinde görüldü).
+OM_IMG=ghcr.io/open-meteo/open-meteo:latest
+sudo docker pull "$OM_IMG"
+sudo chown -R "$(sudo docker run --rm --entrypoint id "$OM_IMG" -u):$(sudo docker run --rm --entrypoint id "$OM_IMG" -g)" /opt/caelus-weather/data
 sudo cp deploy/weather/docker-compose.yml deploy/weather/nginx-guard.conf.template /opt/caelus-weather/
 
 # 3. Ortak başlık parolası üret ve Cloudflare Tunnel belirtecini yaz:
