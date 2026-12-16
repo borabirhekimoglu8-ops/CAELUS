@@ -3,6 +3,8 @@ import { Loader2 } from 'lucide-react';
 import { useI18n, pickLocaleText } from '../i18n';
 import { formatVesselMetric, type VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import { VesselTypeSilhouette } from './VesselTypeSilhouette';
+import { useAgentShipPhoto } from '../data/agentShipPhotoView';
+import { readBrowserFeatureFlags } from '../domain/flags/featureFlags';
 
 interface VesselTechnicalGaCardProps {
   vessel: VerifiedImoVessel;
@@ -30,6 +32,10 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
   compact = false,
 }) => {
   const { locale, t } = useI18n();
+  const seaLayers = React.useMemo(() => readBrowserFeatureFlags().sea_layers, []);
+  const agentPhoto = useAgentShipPhoto(vessel.imo, vessel.name, seaLayers && !vessel.photoUrl);
+  const photoLabel = pickLocaleText({ tr: 'Fotoğraf', en: 'Photo', el: 'Φωτογραφία', fr: 'Photo' }, locale);
+  const sourceLabel = pickLocaleText({ tr: 'kaynak', en: 'source', el: 'πηγή', fr: 'source' }, locale);
   const isCatamaran = vessel.hullType === 'catamaran_hsc';
   const loaStr = formatVesselMetric(vessel, vessel.loaMeters, 1, 'm');
   const beamStr = formatVesselMetric(vessel, vessel.beamMeters, 1, 'm');
@@ -77,6 +83,15 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
           {vessel.photoUrl ? (
             <img
               src={vessel.photoUrl}
+              alt={`${vessel.name} — IMO ${vessel.imo}`}
+              style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+            />
+          ) : agentPhoto ? (
+            <img
+              data-testid="vessel-agent-photo"
+              src={agentPhoto.src}
+              srcSet={agentPhoto.srcSet ?? undefined}
+              sizes="(max-width: 700px) 100vw, 520px"
               alt={`${vessel.name} — IMO ${vessel.imo}`}
               style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
             />
@@ -158,6 +173,32 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
               }}
             >
               {vessel.photoAttribution} · {vessel.builder}
+            </div>
+          )}
+          {!vessel.photoUrl && agentPhoto && (
+            <div
+              data-testid="vessel-agent-photo-credit"
+              style={{
+                position: 'absolute',
+                bottom: 0,
+                left: 0,
+                right: 0,
+                padding: '6px 10px',
+                background: 'rgba(9, 17, 33, 0.88)',
+                borderTop: '1px solid rgba(148, 179, 214, 0.16)',
+                fontSize: '12px',
+                color: '#CBD5E1',
+              }}
+            >
+              {`${photoLabel}: ${agentPhoto.credit.replace(/^photo(: |, )?/, '')}`}
+              {agentPhoto.pageUrl && (
+                <>
+                  {' · '}
+                  <a href={agentPhoto.pageUrl} target="_blank" rel="noopener noreferrer" style={{ color: '#7DD3FC' }}>
+                    {sourceLabel}
+                  </a>
+                </>
+              )}
             </div>
           )}
         </div>

@@ -368,6 +368,7 @@ jobs:
         env:
           CAELUS_E2E_URL: http://127.0.0.1:4173
           CAELUS_REQUIRE_LIVE_CARBON: "1"
+          CAELUS_SEA_LAYERS_PROOF_DIR: audit-artifacts/sea-layers
         run: |
           set -o pipefail
           npx playwright test 2>&1 | tee /tmp/playwright.log || {
@@ -404,6 +405,15 @@ jobs:
           path: test-results
           if-no-files-found: ignore
           retention-days: 7
+
+      - name: Upload Sea Layers Visual Proof (prompt 13 Track D)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sea-layers-visual-proof
+          path: audit-artifacts/sea-layers
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Upload Production App Bundle Artifact (dist/)
         uses: actions/upload-artifact@v4

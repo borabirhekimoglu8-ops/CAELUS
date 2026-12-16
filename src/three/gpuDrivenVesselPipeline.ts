@@ -15,9 +15,12 @@ export const HLOD_LOD1_MAX_METERS = 15_000;
 
 export type GlobeHlodTier = 0 | 1 | 2;
 
-export function selectGlobeHlodTierMeters(distanceMeters: number): GlobeHlodTier {
+/** Prompt 13 §5 item 3: with `sea_layers` on, ships switch from glyph to 3D below ~3 km. */
+export const HLOD_LOD0_MAX_METERS_SEA_LAYERS = 3_000;
+
+export function selectGlobeHlodTierMeters(distanceMeters: number, lod0MaxMeters: number = HLOD_LOD0_MAX_METERS): GlobeHlodTier {
   if (!Number.isFinite(distanceMeters) || distanceMeters < 0) return 2;
-  if (distanceMeters < HLOD_LOD0_MAX_METERS) return 0;
+  if (distanceMeters < lod0MaxMeters) return 0;
   if (distanceMeters <= HLOD_LOD1_MAX_METERS) return 1;
   return 2;
 }

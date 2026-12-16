@@ -53,6 +53,8 @@ import { ingestVesselSoaToDs64 } from './spatialWorkerBridge';
 import {
   computeVessel6DoFPhysicsPose,
   selectGlobeHlodTierMeters,
+  HLOD_LOD0_MAX_METERS,
+  HLOD_LOD0_MAX_METERS_SEA_LAYERS,
 } from '../three/gpuDrivenVesselPipeline';
 import { fleetVaultStore } from '../data/fleetVaultStore';
 import {
@@ -103,6 +105,7 @@ import { computeWaveMotion, waveMotionAttitude, type SeaStateSample, type WaveMo
 import { useI18n, localizeFeedModeLabel, type CaelusLocale } from '../i18n';
 import { PortAgentsMapLayer } from './PortAgentsMapLayer';
 import { NavWarningsMapLayer } from './NavWarningsMapLayer';
+import { SeaLayersMapControl } from './SeaLayersMapControl';
 import { OceanMapLifeLayer } from './OceanMapLifeLayer';
 import { PortApproachScenePanel } from './PortApproachScenePanel';
 import { OCEAN_INTRO_COPY } from '../domain/oceanIntro/oceanIntroCopy';
@@ -890,7 +893,8 @@ function buildMaritimeVectorStyle(
         layout: {
           'icon-image': 'cargo',
           'icon-size': 0.42,
-          'icon-rotate': ['coalesce', ['get', 'heading_deg'], 0],
+          // Point the icon only when a heading or course is known; an unknown one stays unrotated.
+          'icon-rotate': ['case', ['==', ['get', 'heading_source'], 'unknown'], 0, ['coalesce', ['get', 'heading_deg'], 0]],
           'icon-rotation-alignment': 'map',
           'icon-allow-overlap': true,
           'icon-ignore-placement': true,
@@ -1084,6 +1088,8 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   const [selectedAisVessel, setSelectedAisVessel] = useState<LiveAisVesselTarget | null>(null);
   const [modelLoadStatus, setModelLoadStatus] = useState<ModelLoadStatus | null>(null);
   const oceanIntroEnabled = useMemo(() => readBrowserFeatureFlags().ocean_intro, []);
+  const seaLayersEnabled = useMemo(() => readBrowserFeatureFlags().sea_layers, []);
+  const seaLayersEnabledRef = useRef(seaLayersEnabled);
   const oceanCopy = OCEAN_INTRO_COPY[locale] ?? OCEAN_INTRO_COPY.en;
   const [portApproachOpen, setPortApproachOpen] = useState<boolean>(false);
   const portApproachAutoTriggeredRef = useRef<string | null>(null);
@@ -1293,7 +1299,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       const distMeters = estimateCameraDistanceNmFromZoom(zoom) * 1852;
       const lod = Math.min(
         selectVesselLodTier(estimateCameraDistanceNmFromZoom(zoom)),
-        selectGlobeHlodTierMeters(distMeters)
+        selectGlobeHlodTierMeters(distMeters, seaLayersEnabledRef.current ? HLOD_LOD0_MAX_METERS_SEA_LAYERS : HLOD_LOD0_MAX_METERS)
       ) as VesselLodTier;
       const semTier = semanticLabelTierForZoom(zoom);
       const horizonLimitNm = computeHorizonDistanceNm(camAltM, 24);
@@ -2136,11 +2142,14 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           name: v.name,
           sog_knots: v.sog_knots,
           heading_deg: v.heading_deg,
+          heading_source: v.heading_source ?? 'true_heading',
           source_mode: v.source_mode,
         },
         geometry: { type: 'Point', coordinates: [v.lon, v.lat] },
       }));
-      const vectorFeatures: GeoJSON.Feature<GeoJSON.LineString>[] = liveAisVessels.map((v) => ({
+      const vectorFeatures: GeoJSON.Feature<GeoJSON.LineString>[] = liveAisVessels
+        .filter((v) => v.heading_source !== 'unknown')
+        .map((v) => ({
         type: 'Feature',
         properties: { imo: v.imo, sog_knots: v.sog_knots },
         geometry: {
@@ -3803,6 +3812,12 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         map={mapRef.current}
         styleVersion={styleReadyVersion}
         locale={locale}
+      />
+      <SeaLayersMapControl
+        map={mapRef.current}
+        styleVersion={styleReadyVersion}
+        locale={locale}
+        enabled={seaLayersEnabled}
       />
       <OceanMapLifeLayer
         map={mapRef.current}
