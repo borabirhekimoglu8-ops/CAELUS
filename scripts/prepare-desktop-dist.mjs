@@ -1,0 +1,79 @@
+/**
+ * Builds `dist-desktop/` for the Tauri app (apps/desktop) from the web build in `dist/`.
+ *
+ * The web build stays exactly as it is. Two things differ in the desktop copy, both to keep
+ * the Windows installer under 25 MB:
+ *
+ * 1. `wasm/z3-built.wasm.data` holds the raw Z3 WebAssembly instead of the gzip copy. Tauri
+ *    compresses every embedded asset with brotli, which packs the raw binary far smaller than
+ *    gzip does. The loader in `src/core/z3RouteSolver.ts` already accepts both forms.
+ * 2. The photo-to-3D vessel mask model (`models/u2netp.onnx`) and the ONNX Runtime WebAssembly
+ *    are left out of the installer. The app downloads them from https://app.caelusmaritime.dev
+ *    the first time they are used, checks each against the SHA-256 recorded here and keeps them
+ *    in the app's cache (see `src/platform/dataAccess.ts`).
+ */
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { EXPECTED_Z3_BUILT_WASM_SHA256 } from './stage-z3-wasm.mjs';
+
+export const DESKTOP_ON_DEMAND_MANIFEST = 'desktop-on-demand.json';
+
+function sha256Hex(buf) {
+  return crypto.createHash('sha256').update(buf).digest('hex');
+}
+
+function contentTypeFor(file) {
+  if (file.endsWith('.wasm')) return 'application/wasm';
+  return 'application/octet-stream';
+}
+
+export function prepareDesktopDist(repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')) {
+  const webDist = path.join(repoRoot, 'dist');
+  const outDir = path.join(repoRoot, 'dist-desktop');
+  if (!fs.existsSync(path.join(webDist, 'index.html'))) {
+    throw new Error('[prepare-desktop-dist] dist/index.html yok. Önce `npm run build` çalıştırın.');
+  }
+
+  fs.rmSync(outDir, { recursive: true, force: true });
+  fs.cpSync(webDist, outDir, { recursive: true });
+
+  // 1. Raw Z3 WebAssembly, verified against the pinned hash.
+  const rawZ3 = fs.readFileSync(path.join(repoRoot, 'node_modules', 'z3-solver', 'build', 'z3-built.wasm'));
+  const z3Hash = sha256Hex(rawZ3);
+  if (z3Hash !== EXPECTED_Z3_BUILT_WASM_SHA256) {
+    throw new Error(`[prepare-desktop-dist] z3-built.wasm SHA-256 uyuşmuyor: ${z3Hash}`);
+  }
+  fs.writeFileSync(path.join(outDir, 'wasm', 'z3-built.wasm.data'), rawZ3);
+
+  // 2. Assets fetched on first use instead of being bundled.
+  const assetsDir = path.join(outDir, 'assets');
+  const ortWasm = fs
+    .readdirSync(assetsDir)
+    .filter((name) => /^ort-wasm-simd-threaded-[\w-]+\.wasm$/.test(name))
+    .map((name) => `/assets/${name}`);
+  if (ortWasm.length !== 1) {
+    throw new Error(`[prepare-desktop-dist] ONNX Runtime WebAssembly bulunamadı ya da birden fazla: ${ortWasm.join(', ')}`);
+  }
+  const onDemandPaths = ['/models/u2netp.onnx', ...ortWasm];
+  const assets = onDemandPaths.map((urlPath) => {
+    const file = path.join(outDir, urlPath.slice(1));
+    const bytes = fs.readFileSync(file);
+    fs.rmSync(file);
+    return { path: urlPath, sha256: sha256Hex(bytes), bytes: bytes.byteLength, contentType: contentTypeFor(urlPath) };
+  });
+
+  const manifest = { version: 1, source: 'https://app.caelusmaritime.dev', assets };
+  fs.writeFileSync(path.join(outDir, DESKTOP_ON_DEMAND_MANIFEST), `${JSON.stringify(manifest, null, 2)}\n`);
+  return manifest;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const manifest = prepareDesktopDist();
+  const mib = manifest.assets.reduce((sum, a) => sum + a.bytes, 0) / 1048576;
+  console.log(
+    `[prepare-desktop-dist] dist-desktop hazır. İlk kullanımda indirilecek: ${manifest.assets.length} dosya, ${mib.toFixed(2)} MiB.`
+  );
+}

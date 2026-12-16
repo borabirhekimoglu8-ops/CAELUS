@@ -135,15 +135,26 @@ for (const [key, entry] of Object.entries(lock.packages || {})) {
   }
 }
 
-// 2. Cargo crates via `cargo metadata --offline --format-version 1` + Cargo.lock SHA-256 checksums
+// 2. Cargo crates via `cargo metadata --offline --format-version 1` + Cargo.lock SHA-256 checksums.
+//    The root workspace and the Tauri desktop app (`apps/desktop/src-tauri`, its own workspace so
+//    the root `cargo test --workspace` needs no WebKitGTK) are both listed. The desktop app ships on
+//    Windows, Linux, macOS, Android and iOS, so its crates are read for every platform, not only
+//    the host.
+const desktopCargoDir = path.join(root, 'apps', 'desktop', 'src-tauri');
 const cargoChecksums = new Map();
-for (const b of cargoLockText.split(/\[\[package\]\]/).slice(1)) {
-  const name = b.match(/^\s*name\s*=\s*"([^"]+)"/m)?.[1];
-  const version = b.match(/^\s*version\s*=\s*"([^"]+)"/m)?.[1];
-  const checksum = b.match(/^\s*checksum\s*=\s*"([0-9a-f]+)"/m)?.[1];
-  if (name && version && checksum) {
-    cargoChecksums.set(`${name}@${version}`, checksum);
+for (const lockText of [cargoLockText, readIfExists(path.join(desktopCargoDir, 'Cargo.lock'))]) {
+  for (const b of lockText.split(/\[\[package\]\]/).slice(1)) {
+    const name = b.match(/^\s*name\s*=\s*"([^"]+)"/m)?.[1];
+    const version = b.match(/^\s*version\s*=\s*"([^"]+)"/m)?.[1];
+    const checksum = b.match(/^\s*checksum\s*=\s*"([0-9a-f]+)"/m)?.[1];
+    if (name && version && checksum) {
+      cargoChecksums.set(`${name}@${version}`, checksum);
+    }
   }
+}
+
+function readIfExists(file) {
+  return fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
 }
 
 let rustHostTriple = 'x86_64-pc-windows-msvc';
@@ -155,81 +166,96 @@ try {
   // fallback to default host triple
 }
 
-let cargoMetadata = null;
-for (const args of [
-  ['metadata', '--offline', '--filter-platform', rustHostTriple, '--format-version', '1'],
-  ['metadata', '--filter-platform', rustHostTriple, '--format-version', '1'],
-  ['metadata', '--offline', '--format-version', '1'],
-  ['metadata', '--format-version', '1'],
-]) {
-  try {
-    const raw = execFileSync('cargo', args, {
-      cwd: root,
-      encoding: 'utf8',
-      maxBuffer: 64 * 1024 * 1024,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
-    cargoMetadata = JSON.parse(raw);
-    if (cargoMetadata && Array.isArray(cargoMetadata.packages)) break;
-  } catch {
-    cargoMetadata = null;
+function loadCargoMetadata(cwd, platformArgs) {
+  for (const args of [
+    ['metadata', '--offline', ...platformArgs, '--format-version', '1'],
+    ['metadata', ...platformArgs, '--format-version', '1'],
+    ['metadata', '--offline', '--format-version', '1'],
+    ['metadata', '--format-version', '1'],
+  ]) {
+    try {
+      const raw = execFileSync('cargo', args, {
+        cwd,
+        encoding: 'utf8',
+        maxBuffer: 64 * 1024 * 1024,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.packages)) return parsed;
+    } catch {
+      // try the next form
+    }
   }
+  return null;
 }
 
-if (!cargoMetadata || !Array.isArray(cargoMetadata.packages)) {
+const cargoMetadataSets = [];
+const rootCargoMetadata = loadCargoMetadata(root, ['--filter-platform', rustHostTriple]);
+if (!rootCargoMetadata) {
   console.error('[SBOM FAIL] `cargo metadata` çalıştırılamadı; Cargo SPDX lisansları çözümlenemedi.');
   process.exit(1);
 }
-
-const refByCargoId = new Map();
-for (const p of cargoMetadata.packages) {
-  const ref = `pkg:cargo/${p.name}@${p.version}`;
-  refByCargoId.set(p.id, ref);
-  if (seen.has(ref)) continue;
-  seen.add(ref);
-  const isWorkspaceMember =
-    Array.isArray(cargoMetadata.workspace_members) && cargoMetadata.workspace_members.includes(p.id);
-  const comp = {
-    type: isWorkspaceMember ? 'application' : 'library',
-    'bom-ref': ref,
-    name: p.name,
-    version: p.version,
-    purl: ref,
-    scope: 'required',
-    properties: [
-      { name: 'caelus:ecosystem', value: 'cargo' },
-      { name: 'caelus:workspace-member', value: String(isWorkspaceMember) },
-    ],
-  };
-  const resolvedLicense =
-    p.license && p.license !== 'PROPRIETARY'
-      ? p.license
-      : isWorkspaceMember
-        ? 'LicenseRef-CAELUS-Proprietary'
-        : undefined;
-  if (resolvedLicense) {
-    comp.licenses = resolvedLicense.startsWith('LicenseRef-')
-      ? [{ license: { name: resolvedLicense } }]
-      : makeLicenseField(resolvedLicense);
+cargoMetadataSets.push(rootCargoMetadata);
+if (fs.existsSync(path.join(desktopCargoDir, 'Cargo.toml'))) {
+  const desktopCargoMetadata = loadCargoMetadata(desktopCargoDir, []);
+  if (!desktopCargoMetadata) {
+    console.error('[SBOM FAIL] Masaüstü uygulaması (apps/desktop/src-tauri) için `cargo metadata` çalıştırılamadı.');
+    process.exit(1);
   }
-  const checksum = cargoChecksums.get(`${p.name}@${p.version}`);
-  if (checksum) comp.hashes = [{ alg: 'SHA-256', content: checksum }];
-  if (p.repository) {
-    comp.externalReferences = [{ type: 'vcs', url: p.repository }];
-  }
-  components.push(comp);
-  if (isWorkspaceMember) {
-    addDepEdge(appRef, ref);
-  }
+  cargoMetadataSets.push(desktopCargoMetadata);
 }
 
-if (cargoMetadata.resolve && Array.isArray(cargoMetadata.resolve.nodes)) {
-  for (const node of cargoMetadata.resolve.nodes) {
-    const fromRef = refByCargoId.get(node.id);
-    if (!fromRef || !seen.has(fromRef)) continue;
-    for (const depId of node.dependencies || []) {
-      const toRef = refByCargoId.get(depId);
-      if (toRef && seen.has(toRef)) addDepEdge(fromRef, toRef);
+for (const cargoMetadata of cargoMetadataSets) {
+  const refByCargoId = new Map();
+  for (const p of cargoMetadata.packages) {
+    const ref = `pkg:cargo/${p.name}@${p.version}`;
+    refByCargoId.set(p.id, ref);
+    if (seen.has(ref)) continue;
+    seen.add(ref);
+    const isWorkspaceMember =
+      Array.isArray(cargoMetadata.workspace_members) && cargoMetadata.workspace_members.includes(p.id);
+    const comp = {
+      type: isWorkspaceMember ? 'application' : 'library',
+      'bom-ref': ref,
+      name: p.name,
+      version: p.version,
+      purl: ref,
+      scope: 'required',
+      properties: [
+        { name: 'caelus:ecosystem', value: 'cargo' },
+        { name: 'caelus:workspace-member', value: String(isWorkspaceMember) },
+      ],
+    };
+    const resolvedLicense =
+      p.license && p.license !== 'PROPRIETARY'
+        ? p.license
+        : isWorkspaceMember
+          ? 'LicenseRef-CAELUS-Proprietary'
+          : undefined;
+    if (resolvedLicense) {
+      comp.licenses = resolvedLicense.startsWith('LicenseRef-')
+        ? [{ license: { name: resolvedLicense } }]
+        : makeLicenseField(resolvedLicense);
+    }
+    const checksum = cargoChecksums.get(`${p.name}@${p.version}`);
+    if (checksum) comp.hashes = [{ alg: 'SHA-256', content: checksum }];
+    if (p.repository) {
+      comp.externalReferences = [{ type: 'vcs', url: p.repository }];
+    }
+    components.push(comp);
+    if (isWorkspaceMember) {
+      addDepEdge(appRef, ref);
+    }
+  }
+
+  if (cargoMetadata.resolve && Array.isArray(cargoMetadata.resolve.nodes)) {
+    for (const node of cargoMetadata.resolve.nodes) {
+      const fromRef = refByCargoId.get(node.id);
+      if (!fromRef || !seen.has(fromRef)) continue;
+      for (const depId of node.dependencies || []) {
+        const toRef = refByCargoId.get(depId);
+        if (toRef && seen.has(toRef)) addDepEdge(fromRef, toRef);
+      }
     }
   }
 }

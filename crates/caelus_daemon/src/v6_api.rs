@@ -484,38 +484,7 @@ pub(crate) async fn v6_invariants_verify_handler(
 // ─────────────── 2. Ed25519 + ML-KEM-768 Vault Crypto Status & Self-Test ───────────────
 
 fn build_self_test_json(rep: &caelus_vault::pq_hybrid::PqHybridCryptoStatusReport) -> Value {
-    let now_iso = Utc::now().to_rfc3339();
-    let proof_bytes = serde_json::to_vec(rep).unwrap_or_default();
-    let proof_sha = sha256_hex_bytes(&proof_bytes);
-    json!({
-        "ok": rep.self_test_passed,
-        "self_test_passed": rep.self_test_passed,
-        "pq_hybrid_default_enabled": rep.pq_hybrid_default_enabled,
-        "ed25519_libcrux": rep.ed25519_libcrux,
-        "ed25519_verified": rep.ed25519_libcrux,
-        "ml_kem_768_fips203": rep.ml_kem_768_fips203,
-        "x25519_hybrid": rep.x25519_hybrid,
-        "hkdf_sha256_libcrux": rep.hkdf_sha256_libcrux,
-        "chacha20_poly1305_libcrux": rep.chacha20_poly1305_libcrux,
-        "aes_256_gcm_verified": rep.aes_256_gcm_verified,
-        "aead_cipher": "ChaCha20-Poly1305 (libcrux) + AES-256-GCM",
-        "public_key_bytes": rep.public_key_bytes,
-        "private_key_bytes": rep.private_key_bytes,
-        "ciphertext_bytes": rep.ciphertext_bytes,
-        "shared_secret_bytes": rep.shared_secret_bytes,
-        "mlkem768_pk_bytes": rep.public_key_bytes,
-        "mlkem768_sk_bytes": rep.private_key_bytes,
-        "mlkem768_ct_bytes": rep.ciphertext_bytes,
-        "x25519_pk_bytes": 32,
-        "ed25519_sig_bytes": rep.ed25519_signature_bytes,
-        "tamper_rejection_verified": rep.tamper_rejection_verified,
-        "roundtrip_plaintext_match": rep.self_test_passed,
-        "latency_us": rep.latency_us,
-        "roundtrip_elapsed_us": rep.latency_us,
-        "envelope_version": "CAELUS_PQ_HYBRID_MLKEM768_X25519_ED25519_V2",
-        "proof_sha256": proof_sha,
-        "tested_at_utc": now_iso,
-    })
+    caelus_vault::pq_hybrid::self_test_status_json(rep, &Utc::now().to_rfc3339())
 }
 
 pub(crate) async fn v6_vault_crypto_status_handler(State(state): State<Arc<AppState>>) -> Response {

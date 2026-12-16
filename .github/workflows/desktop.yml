@@ -1,0 +1,286 @@
+name: CAELUS Masaüstü (Tauri 2) Paketleri
+
+# Windows (NSIS + MSI) ve Linux (deb + AppImage) kurulum paketlerini her PR'da derleyip denetler,
+# etiketlerde (v*, desktop-v*) paketleri iş çıktısı olarak saklar. macOS ve iOS işleri hazır ama
+# kapalıdır (Apple geliştirici programı kullanıcının kararıdır).
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    tags: ["v*", "desktop-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_TOOLCHAIN: "1.95.0"
+  NODE_VERSION: "22"
+  DESKTOP_DIR: apps/desktop
+  DESKTOP_MANIFEST: apps/desktop/src-tauri/Cargo.toml
+  # Kabul ölçütü: Windows kurulum paketi 25 MB altında (isteğe bağlı yerel model hariç).
+  INSTALLER_LIMIT_BYTES: "25000000"
+
+jobs:
+  web-dist:
+    name: Arayüz derlemesi (dist-desktop)
+    runs-on: ubuntu-latest
+    env:
+      READ_ONLY_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      Z3_SYS_Z3_VERSION: "5.4.1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+
+      - uses: Swatinem/rust-cache@v2
+
+      # `npm run build` imzalı SBOM üretir; imzalayıcı (caelus_vault) Ada SPARK kapısına bağlıdır.
+      - name: Setup Ada SPARK 2014 (GNAT + GPRbuild + GNATprove)
+        run: |
+          bash scripts/setup-ada-spark.sh
+          echo "CAELUS_REQUIRE_NATIVE_SPARK=1" >> "$GITHUB_ENV"
+          echo "CC=/usr/bin/gcc" >> "$GITHUB_ENV"
+          echo "CXX=/usr/bin/g++" >> "$GITHUB_ENV"
+
+      - name: Download & Verify Pinned Z3 5.4.1 Release Checksum (SHA-256)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          Z3_DIR="$RUNNER_TEMP/z3-pinned-5.4.1"
+          rm -rf "$Z3_DIR" && mkdir -p "$Z3_DIR"
+          gh release download z3-5.4.1 \
+            --repo Z3Prover/z3 \
+            --pattern "z3-5.4.1-x64-glibc-2.39.zip" \
+            --dir "$Z3_DIR"
+          echo "b548bac48ef2452b4e09ea2945cf4b011d5f43fcf39e4799df268ee7e0769d85  $Z3_DIR/z3-5.4.1-x64-glibc-2.39.zip" | sha256sum -c -
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+
+      - name: Masaüstü arayüz kopyasını hazırla (npm run desktop:dist)
+        run: npm run desktop:dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-desktop
+          path: dist-desktop
+          retention-days: 7
+
+  desktop-rust-checks:
+    name: Masaüstü Rust denetimleri (fmt, clippy, test, cargo deny)
+    runs-on: ubuntu-latest
+    needs: web-dist
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: WebKitGTK ve paketleme bağımlılıkları
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev \
+            libayatana-appindicator3-dev librsvg2-dev libudev-dev pkg-config file
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          components: rustfmt, clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-desktop
+          path: dist-desktop
+
+      - name: cargo fmt --check
+        run: cargo fmt --manifest-path "$DESKTOP_MANIFEST" -- --check
+
+      - name: cargo clippy -D warnings
+        run: cargo clippy --manifest-path "$DESKTOP_MANIFEST" --all-targets -- -D warnings
+
+      - name: cargo test
+        run: cargo test --manifest-path "$DESKTOP_MANIFEST"
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+
+      - name: cargo deny (lisans, yasaklı paket, kaynak, güvenlik duyurusu)
+        run: cargo deny --manifest-path "$DESKTOP_MANIFEST" --config deny.toml check licenses bans sources advisories
+
+  desktop-linux:
+    name: Linux paketleri (deb + AppImage)
+    runs-on: ubuntu-22.04
+    needs: web-dist
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: WebKitGTK ve paketleme bağımlılıkları
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libxdo-dev libssl-dev \
+            libayatana-appindicator3-dev librsvg2-dev libudev-dev pkg-config file xvfb
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-desktop
+          path: dist-desktop
+
+      - name: tauri build (deb + AppImage)
+        working-directory: ${{ env.DESKTOP_DIR }}
+        run: npx tauri build --config '{"build":{"beforeBuildCommand":""}}' --bundles deb,appimage
+
+      - name: Uygulama açılış denemesi (Xvfb, 20 sn)
+        run: |
+          BIN=apps/desktop/src-tauri/target/release/caelus-desktop
+          xvfb-run -a "$BIN" > /tmp/caelus-desktop.log 2>&1 &
+          PID=$!
+          sleep 20
+          if ! kill -0 "$PID" 2> /dev/null; then
+            cat /tmp/caelus-desktop.log
+            echo "::error::CAELUS masaüstü uygulaması 20 saniye içinde kapandı"
+            exit 1
+          fi
+          kill "$PID" || true
+
+      - name: Paket boyutları
+        run: |
+          for f in apps/desktop/src-tauri/target/release/bundle/deb/*.deb apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage; do
+            [ -f "$f" ] && echo "$(stat -c %s "$f") bayt  $f" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: caelus-desktop-linux
+          path: |
+            apps/desktop/src-tauri/target/release/bundle/deb/*.deb
+            apps/desktop/src-tauri/target/release/bundle/appimage/*.AppImage
+          retention-days: ${{ startsWith(github.ref, 'refs/tags/') && 90 || 7 }}
+
+  desktop-windows:
+    name: Windows paketleri (NSIS + MSI)
+    runs-on: windows-latest
+    needs: web-dist
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - run: npm ci
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-desktop
+          path: dist-desktop
+
+      - name: tauri build (NSIS + MSI)
+        working-directory: ${{ env.DESKTOP_DIR }}
+        shell: bash
+        run: npx tauri build --config '{"build":{"beforeBuildCommand":""}}' --bundles nsis,msi
+
+      - name: Kurulum paketi 25 MB altında mı?
+        shell: bash
+        run: |
+          status=0
+          for f in apps/desktop/src-tauri/target/release/bundle/nsis/*.exe apps/desktop/src-tauri/target/release/bundle/msi/*.msi; do
+            [ -f "$f" ] || continue
+            size=$(stat -c %s "$f")
+            echo "$size bayt  $f" | tee -a "$GITHUB_STEP_SUMMARY"
+            if [ "$size" -ge "$INSTALLER_LIMIT_BYTES" ]; then
+              echo "::error::$f $size bayt, sınır $INSTALLER_LIMIT_BYTES bayt"
+              status=1
+            fi
+          done
+          exit $status
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: caelus-desktop-windows
+          path: |
+            apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
+            apps/desktop/src-tauri/target/release/bundle/msi/*.msi
+          retention-days: ${{ startsWith(github.ref, 'refs/tags/') && 90 || 7 }}
+
+  # Apple paketleri: betikler hazır, yayın kapalı. Apple Developer Program (ücretli) açılırsa
+  # `if: false` kaldırılır ve imza sırları eklenir.
+  desktop-macos:
+    name: macOS paketi (kapalı)
+    if: false
+    runs-on: macos-latest
+    needs: web-dist
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: aarch64-apple-darwin,x86_64-apple-darwin
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-desktop
+          path: dist-desktop
+      - name: tauri build (universal dmg)
+        working-directory: ${{ env.DESKTOP_DIR }}
+        run: npx tauri build --config '{"build":{"beforeBuildCommand":""}}' --target universal-apple-darwin --bundles dmg
+
+  desktop-ios:
+    name: iOS paketi (kapalı)
+    if: false
+    runs-on: macos-latest
+    needs: web-dist
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: aarch64-apple-ios
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: tauri ios build
+        working-directory: ${{ env.DESKTOP_DIR }}
+        run: npx tauri ios build
