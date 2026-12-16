@@ -1,0 +1,66 @@
+{
+ "type": "FeatureCollection",
+ "numberMatched": 122,
+ "numberReturned": 1,
+ "features": [
+  {
+   "type": "Feature",
+   "id": "wwshipwrecks.2549",
+   "geometry": {
+    "type": "Point",
+    "coordinates": [
+     29.0833333,
+     41.2666667
+    ]
+   },
+   "geometry_name": "the_geom",
+   "properties": {
+    "wreck_id": "82666",
+    "wreck_cate": "Non-dangerous wreck",
+    "status": "n/a",
+    "position": "41 16 N,29 5 E",
+    "latitude": "41 16 N",
+    "longitude": "29 5 E",
+    "horizontal": "WGD 2",
+    "position_m": "n/a",
+    "depth": "n/a",
+    "depth_meth": "n/a",
+    "depth_qual": "depth unknown",
+    "depth_accu": "n/a",
+    "water_dept": "38",
+    "water_leve": "always under water/submerged",
+    "vertical_d": "Mean Sea Level",
+    "name": "n/a",
+    "type": "n/a",
+    "flag": "n/a",
+    "length": "n/a",
+    "width": "n/a",
+    "draught": "n/a",
+    "sonar_leng": "n/a",
+    "sonar_widt": "n/a",
+    "shadow_hei": "n/a",
+    "orientatio": "n/a",
+    "tonnage": "n/a",
+    "tonnage_ty": "n/a",
+    "cargo": "n/a",
+    "conspic_vi": "not visually conspicuous",
+    "conspic_ra": "not radar conspicuous",
+    "date_sunk": "n/a",
+    "bottom_tex": "n/a",
+    "scour_dime": "n/a",
+    "debris_fie": "n/a",
+    "original_s": "None reported",
+    "last_senso": "n/a",
+    "original_d": "2015",
+    "last_detec": "n/a",
+    "original00": "national HO/authority notice to mariners",
+    "markers": "n/a",
+    "circumstan": "n/a",
+    "surveying_": "SEP 2015/000128859. 16.6.15. NDW IN 4116.0N, 2905.0E [WGD]. (TURKISH NM 22/201/15).",
+    "general_co": "n/a",
+    "last_amend": "20150616"
+   }
+  }
+ ],
+ "_fixture_note": "Verbatim first feature of emodnet:wwshipwrecks for bbox 40.7,28.4,41.6,29.6, captured by scripts/probe-sea-layer-feeds.mjs on 2026-12-16 (GitHub Actions job 153358691598). numberReturned reduced to the one feature kept."
+}

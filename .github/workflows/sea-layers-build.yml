@@ -1,0 +1,98 @@
+name: CAELUS Track D — Sea Layer Packs (wave/wind grid, cyclones)
+
+# Every 3 hours: runs the unmodified Open-Meteo container synced from the keyless AWS `openmeteo`
+# bucket (same pattern as weather-selfhost-measure.yml) to build a 2.5° global wave/wind grid,
+# and reads GDACS tropical cyclones (which can take minutes to answer, so the Worker never calls
+# it directly). Packs are published as the GitHub Release `sea-layers-latest`. No R2, no card.
+# A source that fails publishes nothing, so the old pack stays and the Worker marks it stale.
+
+on:
+  schedule:
+    - cron: "23 */3 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/sea-layers-build.yml"
+      - "scripts/build-sea-layers.ts"
+      - "src/domain/seaLayers/**"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sea-layers-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Build sea layer packs (keyless)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+
+      - name: Sync wave height and wind components (unmodified Open-Meteo image)
+        run: |
+          mkdir -p /tmp/om/data /tmp/sea-layers
+          docker pull ghcr.io/open-meteo/open-meteo:latest
+          OM_UID=$(docker run --rm --entrypoint id ghcr.io/open-meteo/open-meteo:latest -u)
+          OM_GID=$(docker run --rm --entrypoint id ghcr.io/open-meteo/open-meteo:latest -g)
+          sudo chown -R "$OM_UID:$OM_GID" /tmp/om/data
+          START=$(date +%s)
+          docker run --rm -v /tmp/om/data:/app/data ghcr.io/open-meteo/open-meteo:latest \
+            sync ncep_gfswave025,ecmwf_ifs025 wave_height,wind_u_component_10m,wind_v_component_10m --past-days 1
+          echo "- Sync: $(( $(date +%s) - START )) s, $(du -sh /tmp/om/data | cut -f1) on disk" | tee -a /tmp/sea-layers/summary.md
+          docker run -d --name om-serve -p 127.0.0.1:8080:8080 -v /tmp/om/data:/app/data \
+            ghcr.io/open-meteo/open-meteo:latest serve --hostname 0.0.0.0 --port 8080
+          for i in $(seq 1 30); do curl -fsS 'http://127.0.0.1:8080/v1/marine?latitude=37.9&longitude=23.6&hourly=wave_height&models=ncep_gfswave025' >/dev/null && break; sleep 2; done
+
+      - name: Build wave/wind grid
+        id: grid
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          npx tsx scripts/build-sea-layers.ts grid --origin http://127.0.0.1:8080 \
+            --out /tmp/sea-layers | tee -a /tmp/sea-layers/summary.md
+
+      - name: Build cyclone pack (GDACS)
+        id: cyclones
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          npx tsx scripts/build-sea-layers.ts cyclones --out /tmp/sea-layers/sea_layers_cyclones.json | tee -a /tmp/sea-layers/summary.md
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "## Sea layer packs"
+            echo "- grid: ${{ steps.grid.outcome }}, cyclones: ${{ steps.cyclones.outcome }}"
+            cat /tmp/sea-layers/summary.md 2>/dev/null
+          } >> "$GITHUB_STEP_SUMMARY"
+          ls -lh /tmp/sea-layers
+
+      - name: Publish packs (sea-layers-latest)
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          FILES=$(ls /tmp/sea-layers/*.json 2>/dev/null || true)
+          if [ -z "$FILES" ]; then echo "nothing built; previous packs stay"; exit 0; fi
+          if ! gh release view sea-layers-latest >/dev/null 2>&1; then
+            gh release create sea-layers-latest --title "CAELUS sea layer packs" \
+              --notes "Coarse wave/wind grid (Open-Meteo open data: NOAA GFS-Wave, ECMWF IFS; CC BY 4.0) and GDACS tropical cyclones, rebuilt every 3 hours."
+          fi
+          gh release upload sea-layers-latest $FILES --clobber
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sea-layer-packs
+          path: /tmp/sea-layers/
