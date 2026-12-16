@@ -55,14 +55,14 @@ try {
       const k = String(f.properties?.Class ?? '').replace(/_\d+$/, '');
       if (seen.has(k)) continue;
       seen.add(k);
-      const { htmldescription, description, ...rest } = f.properties ?? {};
+      const { htmldescription: _html, description: _desc, ...rest } = f.properties ?? {};
       const c = f.geometry?.coordinates;
       console.log(`sample ${k}:`, JSON.stringify(rest).slice(0, 900), '| coords head:', JSON.stringify(c).slice(0, 160));
     }
   }
   const first = (fc.features ?? [])[0];
   if (first) {
-    const { htmldescription, ...rest } = first.properties;
+    const { htmldescription: _html, ...rest } = first.properties;
     console.log('first event properties:', JSON.stringify(rest).slice(0, 2500), '| geometry:', JSON.stringify(first.geometry));
   }
 } catch (e) {

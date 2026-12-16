@@ -127,11 +127,11 @@ async function buildGrid(origin: string, out: string): Promise<void> {
   console.log(`### Sea layer grid (${SEA_GRID_STEP_DEG}°, ${lats.length}×${lons.length} = ${n} cells)`);
   console.log(`- Built in ${seconds} s with ${requests} local requests; waves ${(wavesBody.length / 1024).toFixed(0)} KB, wind ${(windBody.length / 1024).toFixed(0)} KB`);
   steps.forEach((s, si) => {
-    const waves = s.wave.filter((x): x is number => x !== null);
+    const waveVals = s.wave.filter((x): x is number => x !== null);
     const speeds = s.u.map((u, k) => (u !== null && s.v[k] !== null ? Math.hypot(u, s.v[k]!) : null)).filter((x): x is number => x !== null);
     const max = (a: number[]) => (a.length ? Math.max(...a).toFixed(1) : 'n/a');
     console.log(
-      `- ${s.valid_utc}: wave cells ${waveCells[si]} (max ${max(waves)} m), wind cells ${windCells[si]} (max ${max(speeds)} m/s)`
+      `- ${s.valid_utc}: wave cells ${waveCells[si]} (max ${max(waveVals)} m), wind cells ${windCells[si]} (max ${max(speeds)} m/s)`
     );
   });
 }
