@@ -1,0 +1,74 @@
+name: CAELUS Track A — Sea Twin Hourly Accuracy Loop
+
+# Scores sea twin projections against later AIS fixes every hour and publishes only the
+# aggregate accuracy (counts and error quantiles) as the GitHub Release asset sea-twin-latest.
+# Per-ship state stays in the Actions cache and is never published. No D1 writes, no R2.
+
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/sea-twin-hourly.yml"
+      - "scripts/sea-twin-batch.ts"
+      - "src/domain/seaTwin/**"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sea-twin-hourly
+  cancel-in-progress: false
+
+jobs:
+  sea-twin:
+    name: Sea twin accuracy loop (Open Waters AIS, keyless)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+
+      - name: Restore private state
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/sea-twin/state.json.gz
+          key: sea-twin-state-${{ github.run_id }}
+          restore-keys: sea-twin-state-
+
+      - name: Run batch
+        run: |
+          mkdir -p /tmp/sea-twin
+          npx tsx scripts/sea-twin-batch.ts \
+            --state /tmp/sea-twin/state.json.gz \
+            --accuracy-out /tmp/sea-twin/sea_twin_accuracy.json \
+            --summary-out /tmp/sea-twin/summary.md
+          ls -lh /tmp/sea-twin
+          cat /tmp/sea-twin/summary.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Save private state
+        if: github.event_name != 'pull_request'
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/sea-twin/state.json.gz
+          key: sea-twin-state-${{ github.run_id }}
+
+      - name: Publish accuracy summary (sea-twin-latest)
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view sea-twin-latest >/dev/null 2>&1; then
+            gh release upload sea-twin-latest /tmp/sea-twin/sea_twin_accuracy.json --clobber
+          else
+            gh release create sea-twin-latest /tmp/sea-twin/sea_twin_accuracy.json \
+              --title "CAELUS sea twin accuracy" \
+              --notes "Hourly measured error of sea twin projections (counts and quantiles only, no per-ship data). AIS from Open Waters (keyless)."
+          fi
