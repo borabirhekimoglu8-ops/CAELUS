@@ -23,7 +23,14 @@ async function openWithFlag(page: Page) {
     window.sessionStorage.setItem('caelus:ocean_intro_seen_v1', '1');
   });
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('/#/passage', { waitUntil: 'domcontentloaded' });
+  // The map scene mounts only after a passage is launched (same flow as simulator-csp-gate).
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await page.getByTestId('origin-port-trigger').click();
+  await page.getByTestId('origin-port-dropdown').locator('button').first().click();
+  await page.getByTestId('dest-port-trigger').click();
+  await page.getByTestId('dest-port-dropdown').locator('button').nth(1).click();
+  await page.getByTestId('launch-passage-btn').click();
+  await expect(page.getByTestId('passage-map-canvas')).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId('sea-layers-toggle')).toBeVisible({ timeout: 20_000 });
   await page.getByTestId('sea-layers-toggle').click();
   await expect(page.getByTestId('sea-layers-drawer')).toBeVisible();
