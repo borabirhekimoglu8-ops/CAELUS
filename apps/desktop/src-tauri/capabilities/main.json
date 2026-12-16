@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main-capability",
+  "description": "Ana pencere: yerel uç komutları ve yalnız canlı CAELUS API'sine HTTP.",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    {
+      "identifier": "http:default",
+      "allow": [{ "url": "https://app.caelusmaritime.dev/*" }]
+    }
+  ]
+}

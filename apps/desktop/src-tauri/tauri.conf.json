@@ -1,0 +1,93 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "CAELUS",
+  "mainBinaryName": "caelus-desktop",
+  "version": "../../../package.json",
+  "identifier": "dev.caelusmaritime.app",
+  "build": {
+    "frontendDist": "../../../dist-desktop",
+    "devUrl": "http://localhost:5173",
+    "beforeDevCommand": {
+      "script": "npm run dev",
+      "cwd": "../.."
+    },
+    "beforeBuildCommand": {
+      "script": "npm run desktop:dist",
+      "cwd": "../.."
+    }
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "CAELUS",
+        "width": 1440,
+        "height": 900,
+        "minWidth": 360,
+        "minHeight": 600,
+        "resizable": true,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self' 'wasm-unsafe-eval' blob:",
+        "worker-src": "'self' blob:",
+        "style-src": "'self' 'unsafe-inline'",
+        "img-src": "'self' data: blob: https://app.caelusmaritime.dev",
+        "connect-src": "'self' ipc: http://ipc.localhost http://127.0.0.1:8787 ws://127.0.0.1:8787 data: blob:",
+        "font-src": "'self' data:",
+        "media-src": "'self' blob: data:",
+        "object-src": "'none'",
+        "base-uri": "'self'",
+        "form-action": "'self'"
+      },
+      "headers": {
+        "Cross-Origin-Opener-Policy": "same-origin",
+        "Cross-Origin-Embedder-Policy": "require-corp",
+        "Cross-Origin-Resource-Policy": "same-origin",
+        "X-Content-Type-Options": "nosniff"
+      },
+      "capabilities": [
+        "main-capability"
+      ]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis",
+      "msi",
+      "deb",
+      "appimage"
+    ],
+    "category": "Business",
+    "shortDescription": "CAELUS denizcilik karar platformu",
+    "longDescription": "CAELUS'un yerel uygulaması: web arayüzü, cihazda çalışan Z3 kural denetimi ve Ed25519 + ML-KEM-768 kasa.",
+    "copyright": "CAELUS",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "downloadBootstrapper",
+        "silent": true
+      },
+      "nsis": {
+        "installMode": "currentUser",
+        "compression": "lzma"
+      }
+    },
+    "linux": {
+      "deb": {
+        "depends": []
+      }
+    }
+  }
+}

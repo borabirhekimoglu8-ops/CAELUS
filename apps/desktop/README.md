@@ -1,0 +1,88 @@
+# CAELUS masaüstü uygulaması (Tauri 2)
+
+Bu klasör, CAELUS'un web arayüzünü değiştirmeden Windows ve Linux'ta yerel uygulama olarak çalıştırır.
+Arayüz kopyalanmaz: uygulama, web derlemesinin (`dist/`) masaüstü kopyasını (`dist-desktop/`) yükler.
+Android, macOS ve iOS sonraki adımlardır.
+
+## Nasıl çalışır
+
+- **Tek arayüz:** `src/` altındaki React kodu hem web'de hem uygulamada aynen çalışır.
+- **Tek veri erişim modülü:** `src/platform/dataAccess.ts`. Web'de hiçbir şey yapmaz. Uygulamada
+  `/api/*` isteklerini şöyle yönlendirir:
+  - Rust tarafının bildirdiği yerel uçlar cihazda yanıtlanır (yanıt başlığı `x-caelus-answered-by: cihazda`).
+  - Diğer uçlar `https://app.caelusmaritime.dev` canlı API'sine Tauri HTTP eklentisiyle gider
+    (`x-caelus-answered-by: çevrimiçi`).
+  - Statik dosyalar ve `127.0.0.1:8787` yerel daemon istekleri olduğu gibi kalır.
+- **Rust çekirdeği:** `caelus_vault` (ML-KEM-768 + X25519 + Ed25519 kasa öz testi) uygulamanın içinde
+  çalışır. Öz test JSON'u `caelus_vault::pq_hybrid::self_test_status_json` ile hem daemon hem uygulama
+  için tek yerden üretilir.
+- **Z3:** Kurallar uygulamanın içindeki Z3 5.5.0 WebAssembly ile denetlenir; ağ gerekmez. Yerel Z3
+  (`z3` crate) bağlanmadı: Windows'ta Ada SPARK kapısı (`caelus_spark_gate`) GNAT ister ve yerel
+  kütüphane kurulum paketini büyütür.
+
+### Yerel uçlar
+
+| Yöntem | Yol | Ne yapar |
+| --- | --- | --- |
+| GET | `/api/v1/vault/crypto-status` | Kasa kripto öz testini cihazda çalıştırır |
+| GET, POST | `/api/v1/vault/self-test` | Aynı öz test |
+| GET | `/api/v1/desktop/status` | Uygulama sürümü, işletim sistemi, yerel uç listesi |
+
+### Kurulum paketi boyutu
+
+Kabul ölçütü: Windows kurulum paketi 25 MB altında (isteğe bağlı yerel model hariç).
+`scripts/prepare-desktop-dist.mjs` iki şey yapar:
+
+1. Z3 WebAssembly'yi gzip yerine ham koyar; Tauri her dosyayı brotli ile sıkıştırdığı için 8,85 MiB
+   yerine yaklaşık 6,2 MiB yer tutar.
+2. Fotoğraftan 3B gemi maskesi modelini (`u2netp.onnx`, 4,4 MiB) ve ONNX Runtime WebAssembly'sini
+   (14,2 MiB) pakete koymaz. Uygulama bunları ilk kullanımda canlı siteden indirir, SHA-256 ile
+   doğrular ve önbellekte tutar. İnternet hiç yokken bu özellik ilk kez kullanılamaz; bir kez
+   indirildikten sonra çevrimdışı çalışır.
+
+Ölçümler (Linux, bu PR'ın derlemesi): `.deb` 22,32 MiB (23.406.462 bayt). Windows NSIS ve MSI boyutu
+CI'da ölçülür ve 25.000.000 baytı geçerse iş kırmızı olur.
+
+## Komutlar
+
+```bash
+npm run desktop:dist    # web derlemesi + dist-desktop/
+npm run desktop:dev     # geliştirme penceresi (Vite 5173)
+npm run desktop:build   # kurulum paketleri (bu işletim sisteminin hedefleri)
+```
+
+Linux'ta gerekenler: `libwebkit2gtk-4.1-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev`.
+Windows'ta WebView2 yoksa kurulum paketi Microsoft'un küçük yükleyicisini indirir.
+
+Uygulama simgeleri `public/brand/caelus-logo.svg` dosyasından yalnız ölçeklenerek üretilir
+(`npx tauri icon`); kaynak dosyanın SHA-256'sı `src-tauri/icons/SOURCE.sha256` içindedir ve testle denetlenir.
+
+## Önce / sonra işlev listesi
+
+| İşlev | Önce | Bu PR'dan sonra |
+| --- | --- | --- |
+| Arayüz | Yalnız tarayıcıda | Tarayıcıda aynen; ayrıca Windows ve Linux uygulamasında aynı arayüz |
+| Kasa kripto öz testi | Sunucuda ya da yerel daemon'da | Uygulamada cihazda çalışır, yanıt "cihazda" diye işaretlenir |
+| Diğer API çağrıları | Tarayıcıdan aynı köke | Uygulamada canlı API'ye, "çevrimiçi" işaretiyle |
+| Z3 kural denetimi | Tarayıcıda WebAssembly | Değişmedi; uygulamada da aynı WebAssembly, ağ gerektirmez |
+| Fotoğraftan 3B maske modeli | Siteyle birlikte gelir | Web'de aynı; uygulamada ilk kullanımda indirilir ve doğrulanır |
+| Kurulum paketleri | Yok | CI'da Windows NSIS/MSI, Linux deb/AppImage; boyut sınırı denetlenir |
+| SBOM ve lisans denetimi | Kök çalışma alanı | Masaüstü crate'leri de SBOM'da; `cargo deny` masaüstü için ayrıca çalışır |
+
+Henüz yok (sonraki PR'lar): şifreli yerel SQLite ve CRDT eşitleme, çevrimdışı Çekirdek yanıtları ve
+yanıt kipinin arayüzde gösterilmesi, İstasyon ekranı, belge ve e-posta çıkarımı, köprü modu penceresi,
+yerel bildirimler, Android, imzalı güncelleme ve dağıtım.
+
+## Yeni bağımlılıklar ve lisansları
+
+| Paket | Sürüm | Lisans |
+| --- | --- | --- |
+| `tauri` (crate) | 2.13.1 | Apache-2.0 OR MIT |
+| `tauri-build` (crate) | 2.8.1 | Apache-2.0 OR MIT |
+| `tauri-plugin-http` (crate) | 2.10.0 | Apache-2.0 OR MIT |
+| `@tauri-apps/api` (npm) | 2.13.0 | Apache-2.0 OR MIT |
+| `@tauri-apps/plugin-http` (npm) | 2.10.0 | Apache-2.0 OR MIT |
+| `@tauri-apps/cli` (npm, geliştirme) | 2.13.1 | Apache-2.0 OR MIT |
+
+Geçişli bağımlılıklar dahil `cargo deny check licenses bans sources advisories` masaüstü crate'i için
+temiz; SBOM'da GPL/LGPL/AGPL yok.

@@ -33,6 +33,17 @@ Every branch and pull request must end with **all checks green**. Pre-existing f
 - **What it gates:** verifies the production SPA + Workers Functions bundle builds cleanly without Rust (`WORKERS_CI=1`) and deploys to an isolated Cloudflare Workers Preview backed by dedicated preview resources (`caelus-db-preview` D1, `caelus-ship-photos-preview` KV, preview rate-limit namespace `1002`, and Workers AI).
 - **Expected duration:** **~1.5–3 min**.
 
+### 4. `CAELUS Masaüstü (Tauri 2) Paketleri`
+- **File:** `.github/workflows/desktop.yml`
+- **Triggers:** `pull_request` to `main`, `master`; tags `v*`, `desktop-v*`; manual `workflow_dispatch`.
+- **Jobs:**
+  1. `web-dist` — Ada SPARK + pinned Z3 5.4.1 setup, `npm ci`, `npm run desktop:dist` (web build + signed SBOM + `dist-desktop/`), uploads `dist-desktop`.
+  2. `desktop-rust-checks` — `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test` and `cargo deny check licenses bans sources advisories` for `apps/desktop/src-tauri` (its own Cargo workspace).
+  3. `desktop-linux` — `tauri build --bundles deb,appimage` on Ubuntu 22.04, 20 s Xvfb launch check, package sizes in the job summary.
+  4. `desktop-windows` — `tauri build --bundles nsis,msi`; fails if an installer is `>= 25,000,000` bytes.
+  5. `desktop-macos`, `desktop-ios` — present, disabled (`if: false`) until an Apple Developer Program decision.
+- **Artifacts:** installers are kept 7 days on PRs, 90 days on tags.
+
 ## Running Checks Locally
 
 ```bash

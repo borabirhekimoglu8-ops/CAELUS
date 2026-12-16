@@ -1,0 +1,148 @@
+//! Cihazda yanıtlanan `/api/...` uçları.
+//!
+//! Web arayüzü her isteği tek veri erişim modülünden (`src/platform/dataAccess.ts`) geçirir.
+//! O modül, yolu bu tablodaki bir yerel uçla eşleşirse Tauri komutu `local_api` ile buraya
+//! gönderir; eşleşmezse canlı API'yi çağırır. Burada olmayan hiçbir uç uydurulmaz: yerel
+//! karşılığı olmayan istek `None` döner ve web yoluna düşer.
+
+use caelus_vault::pq_hybrid::{run_live_pq_hybrid_self_test, self_test_status_json};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+
+/// Cihazda yanıtlanan uçların tek listesi (yöntem, yol).
+pub const LOCAL_ROUTES: &[(&str, &str)] = &[
+    ("GET", "/api/v1/vault/crypto-status"),
+    ("GET", "/api/v1/vault/self-test"),
+    ("POST", "/api/v1/vault/self-test"),
+    ("GET", "/api/v1/desktop/status"),
+];
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct LocalApiRequest {
+    pub method: String,
+    pub path: String,
+}
+
+#[derive(Debug, Clone, Serialize, PartialEq)]
+pub struct LocalApiResponse {
+    pub status: u16,
+    pub body: Value,
+}
+
+/// Sorgu dizesini atıp yolu tablo biçimine getirir.
+pub fn normalize_path(path: &str) -> &str {
+    let no_query = path.split(['?', '#']).next().unwrap_or(path);
+    if no_query.len() > 1 {
+        no_query.trim_end_matches('/')
+    } else {
+        no_query
+    }
+}
+
+pub fn is_local_route(method: &str, path: &str) -> bool {
+    let p = normalize_path(path);
+    LOCAL_ROUTES
+        .iter()
+        .any(|(m, r)| m.eq_ignore_ascii_case(method) && *r == p)
+}
+
+fn now_utc() -> String {
+    chrono::Utc::now().to_rfc3339()
+}
+
+fn vault_self_test() -> LocalApiResponse {
+    match run_live_pq_hybrid_self_test() {
+        Ok(rep) => {
+            let mut body = self_test_status_json(&rep, &now_utc());
+            if let Value::Object(map) = &mut body {
+                map.insert("answered_by".into(), json!("cihazda"));
+            }
+            LocalApiResponse { status: 200, body }
+        }
+        Err(e) => LocalApiResponse {
+            status: 500,
+            body: json!({ "ok": false, "error": e.to_string(), "answered_by": "cihazda" }),
+        },
+    }
+}
+
+fn desktop_status(app_version: &str) -> LocalApiResponse {
+    LocalApiResponse {
+        status: 200,
+        body: json!({
+            "ok": true,
+            "app": "caelus-desktop",
+            "app_version": app_version,
+            "os": std::env::consts::OS,
+            "arch": std::env::consts::ARCH,
+            "local_routes": LOCAL_ROUTES
+                .iter()
+                .map(|(m, p)| json!({ "method": m, "path": p }))
+                .collect::<Vec<_>>(),
+            "z3_backend": "z3-solver WASM (webview, çevrimdışı)",
+            "timestamp_utc": now_utc(),
+        }),
+    }
+}
+
+/// Yerel uç varsa yanıtlar; yoksa `None` (istek canlı API'ye gider).
+pub fn handle(req: &LocalApiRequest, app_version: &str) -> Option<LocalApiResponse> {
+    if !is_local_route(&req.method, &req.path) {
+        return None;
+    }
+    match normalize_path(&req.path) {
+        "/api/v1/vault/crypto-status" | "/api/v1/vault/self-test" => Some(vault_self_test()),
+        "/api/v1/desktop/status" => Some(desktop_status(app_version)),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn unknown_routes_fall_through_to_live_api() {
+        let req = LocalApiRequest {
+            method: "GET".into(),
+            path: "/api/v1/vessels/9811000".into(),
+        };
+        assert!(handle(&req, "0.0.0").is_none());
+    }
+
+    #[test]
+    fn method_must_match() {
+        assert!(!is_local_route("DELETE", "/api/v1/vault/crypto-status"));
+        assert!(is_local_route("get", "/api/v1/vault/crypto-status?x=1"));
+        assert!(is_local_route("GET", "/api/v1/desktop/status/"));
+    }
+
+    #[test]
+    fn vault_self_test_runs_real_pq_hybrid_on_device() {
+        let req = LocalApiRequest {
+            method: "GET".into(),
+            path: "/api/v1/vault/crypto-status".into(),
+        };
+        let res = handle(&req, "0.0.0").expect("local route");
+        assert_eq!(res.status, 200);
+        assert_eq!(res.body["self_test_passed"], json!(true));
+        assert_eq!(res.body["ml_kem_768_fips203"], json!(true));
+        assert_eq!(res.body["tamper_rejection_verified"], json!(true));
+        assert_eq!(res.body["answered_by"], json!("cihazda"));
+        assert_eq!(res.body["proof_sha256"].as_str().map(str::len), Some(64));
+    }
+
+    #[test]
+    fn status_lists_every_local_route() {
+        let req = LocalApiRequest {
+            method: "GET".into(),
+            path: "/api/v1/desktop/status".into(),
+        };
+        let res = handle(&req, "1.2.3").expect("local route");
+        assert_eq!(res.body["app_version"], json!("1.2.3"));
+        assert_eq!(
+            res.body["local_routes"].as_array().map(Vec::len),
+            Some(LOCAL_ROUTES.len())
+        );
+    }
+}

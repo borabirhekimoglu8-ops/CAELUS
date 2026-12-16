@@ -560,6 +560,50 @@ pub fn open_hybrid_envelope(
     Ok(plaintext)
 }
 
+/// Canonical JSON body of a live `ML-KEM-768` + `X25519` + `Ed25519` self-test report.
+///
+/// Shared by the `caelus_daemon` `/api/v1/vault/self-test` + `/api/v1/vault/crypto-status`
+/// routes and the CAELUS desktop app (`apps/desktop`), so both report the exact same fields
+/// from one code path. `tested_at_utc` is the RFC 3339 time the caller ran the test.
+pub fn self_test_status_json(
+    rep: &PqHybridCryptoStatusReport,
+    tested_at_utc: &str,
+) -> serde_json::Value {
+    let proof_bytes = serde_json::to_vec(rep).unwrap_or_default();
+    let proof_sha = verified_sha256(&proof_bytes)
+        .map(hex::encode)
+        .unwrap_or_default();
+    serde_json::json!({
+        "ok": rep.self_test_passed,
+        "self_test_passed": rep.self_test_passed,
+        "pq_hybrid_default_enabled": rep.pq_hybrid_default_enabled,
+        "ed25519_libcrux": rep.ed25519_libcrux,
+        "ed25519_verified": rep.ed25519_libcrux,
+        "ml_kem_768_fips203": rep.ml_kem_768_fips203,
+        "x25519_hybrid": rep.x25519_hybrid,
+        "hkdf_sha256_libcrux": rep.hkdf_sha256_libcrux,
+        "chacha20_poly1305_libcrux": rep.chacha20_poly1305_libcrux,
+        "aes_256_gcm_verified": rep.aes_256_gcm_verified,
+        "aead_cipher": "ChaCha20-Poly1305 (libcrux) + AES-256-GCM",
+        "public_key_bytes": rep.public_key_bytes,
+        "private_key_bytes": rep.private_key_bytes,
+        "ciphertext_bytes": rep.ciphertext_bytes,
+        "shared_secret_bytes": rep.shared_secret_bytes,
+        "mlkem768_pk_bytes": rep.public_key_bytes,
+        "mlkem768_sk_bytes": rep.private_key_bytes,
+        "mlkem768_ct_bytes": rep.ciphertext_bytes,
+        "x25519_pk_bytes": 32,
+        "ed25519_sig_bytes": rep.ed25519_signature_bytes,
+        "tamper_rejection_verified": rep.tamper_rejection_verified,
+        "roundtrip_plaintext_match": rep.self_test_passed,
+        "latency_us": rep.latency_us,
+        "roundtrip_elapsed_us": rep.latency_us,
+        "envelope_version": PQ_HYBRID_SIGNED_ENVELOPE_VERSION,
+        "proof_sha256": proof_sha,
+        "tested_at_utc": tested_at_utc,
+    })
+}
+
 /// Executes a live end-to-end cryptographic self-test across `ML-KEM-768` (FIPS 203) + `X25519`
 /// + `HKDF-SHA256` + `ChaCha20-Poly1305` + `AES-256-GCM` + `libcrux-ed25519` + tamper rejection.
 pub fn run_live_pq_hybrid_self_test() -> Result<PqHybridCryptoStatusReport, PqHybridError> {

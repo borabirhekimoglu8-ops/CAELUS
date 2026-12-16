@@ -7,6 +7,8 @@
  * `resp.json()` or corrupt binary `.glb` / `.pmtiles` loaders.
  */
 
+import { isTauriRuntime } from '../platform/dataAccess';
+
 let staticHtmlFallbackObserved = false;
 
 export function markStaticHtmlHostDetected(): void {
@@ -20,6 +22,8 @@ export function markStaticHtmlHostDetected(): void {
  */
 export function isStaticProductionHost(): boolean {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return false;
+  // Tauri penceresinde `/api/*` istekleri yerel uçlara ya da canlı API'ye yönlendirilir.
+  if (isTauriRuntime()) return false;
   if (/jsdom/i.test(navigator.userAgent || '')) return false;
   const proc = (globalThis as { process?: { env?: Record<string, string | undefined> } }).process;
   if (proc?.env?.VITEST) return false;
