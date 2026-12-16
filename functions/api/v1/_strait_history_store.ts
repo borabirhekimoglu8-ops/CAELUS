@@ -1,3 +1,4 @@
+import { isDesktopAppOrigin } from '../_desktop_origin';
 import { jsonResponse, type D1DatabaseLike, type PagesContext, type PagesEnv } from '../_shared';
 import {
   fetchStraitWatchPayload,
@@ -178,7 +179,7 @@ export async function recordStraitWatchCronTick(
 export function isCrossSiteBrowserRequest(request: Request): boolean {
   const ownOrigin = new URL(request.url).origin;
   const origin = request.headers.get('Origin');
-  if (origin && origin !== ownOrigin) return true;
+  if (origin && origin !== ownOrigin && !isDesktopAppOrigin(origin)) return true;
   const site = request.headers.get('Sec-Fetch-Site');
   if (site && site !== 'same-origin' && site !== 'none') return true;
   return false;
