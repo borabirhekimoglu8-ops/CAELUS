@@ -60,6 +60,9 @@ test.describe("CAELUS NEON — Phase A (CARBON-Independent Zero-Fake, Air-Gap & 
     expect(consoleErrors, `Console errors: ${consoleErrors.join(" | ")}`).toEqual([]);
     expect(failedRequests, `Failed requests: ${failedRequests.join(" | ")}`).toEqual([]);
 
+    // The deep-ocean intro fades out over ~380 ms; axe measured its Skip button mid-fade (blended
+    // colours, 4.24:1). Scan the app once the intro has finished; ui-pr5-ocean-intro covers the intro.
+    await expect(page.getByTestId("ocean-intro-overlay")).toBeHidden({ timeout: 8_000 });
     const axeResults = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa"]).analyze();
     expect(axeResults.violations).toEqual([]);
 

@@ -1,0 +1,31 @@
+name: Research probe (prompt 13 Tracks B and C, keyless)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/probe-research-bc.mjs'
+      - '.github/workflows/research-bc-probe.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Probe keyless Sentinel-1, AIS anomaly, Aurora and wave verification sources
+        run: |
+          set -o pipefail
+          node scripts/probe-research-bc.mjs | tee probe.txt
+          {
+            echo '### Tracks B and C probe'
+            echo '```'
+            grep -v '^JSON_SUMMARY' probe.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
