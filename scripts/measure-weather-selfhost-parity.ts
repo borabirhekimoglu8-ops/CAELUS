@@ -12,6 +12,7 @@
  */
 import fs from 'node:fs';
 import { TWENTY_GLOBAL_VALIDATION_POINTS } from '../src/domain/seaState/fallbackTiles';
+import { openMeteoUrls } from '../src/domain/seaState/seaState';
 
 interface Args {
   selfhost: string;
@@ -98,6 +99,40 @@ export function compareSeries(
   return n ? { n, mae: Number((sum / n).toFixed(3)), max: Number(max.toFixed(3)) } : { n: 0, mae: null, max: null };
 }
 
+/** Numeric, finite values in an hourly series (null when the model holds no data there). */
+export function nonNull(series: unknown): number {
+  return Array.isArray(series) ? series.filter((v) => typeof v === 'number' && Number.isFinite(v)).length : 0;
+}
+
+/**
+ * The exact URLs the production router sends to the self-host tier (no `models=`, Open-Meteo's
+ * best match), so a variable the selective sync does not hold shows up as missing here.
+ */
+async function measureProductionCoverage(args: Args): Promise<string[]> {
+  const counts = new Map<string, { pts: number; values: number; slots: number }>();
+  for (const pt of TWENTY_GLOBAL_VALIDATION_POINTS) {
+    const urls = openMeteoUrls(pt.lat, pt.lon, 3, args.selfhost);
+    for (const [api, url] of [['marine', urls.marine], ['forecast', urls.weather]] as const) {
+      const r = await getJson(url);
+      const hourly = r.body?.hourly ?? {};
+      for (const [k, v] of Object.entries(hourly)) {
+        if (k === 'time') continue;
+        const key = `${api} ${k}`;
+        const c = counts.get(key) ?? { pts: 0, values: 0, slots: 0 };
+        const n = nonNull(Array.isArray(v) ? v.slice(0, 48) : v);
+        c.values += n;
+        c.slots += Array.isArray(v) ? Math.min(48, v.length) : 0;
+        if (n > 0) c.pts += 1;
+        counts.set(key, c);
+      }
+      if (!r.ok) counts.set(`${api} (HTTP ${r.status})`, { pts: 0, values: 0, slots: 0 });
+    }
+  }
+  const lines = ['', '### Production router URLs on the self-host tier (first 48 h)', '', '| API + variable | Points with any value | Values / hour slots |', '|---|---:|---:|'];
+  for (const [k, c] of counts) lines.push(`| ${k} | ${c.pts} / 20 | ${c.values} / ${c.slots} |`);
+  return lines;
+}
+
 async function main(): Promise<void> {
   const args = parseArgs(process.argv.slice(2));
   const rows: Array<Record<string, unknown>> = [];
@@ -125,7 +160,8 @@ async function main(): Promise<void> {
           max_abs_diff: c.max,
           note: c.n
             ? ''
-            : `self=${self.status}${self.body?.reason ? ` ${self.body.reason}` : ''} ref=${ref.status}${ref.body?.reason ? ` ${ref.body.reason}` : ''}`,
+            : `self=${self.status}${self.body?.reason ? ` ${self.body.reason}` : ''} (${nonNull(self.body?.hourly?.[v])} values) ` +
+              `ref=${ref.status}${ref.body?.reason ? ` ${ref.body.reason}` : ''} (${nonNull(ref.body?.hourly?.[v])} values)`,
         });
       }
       // Stay polite to the hosted reference API.
@@ -157,6 +193,7 @@ async function main(): Promise<void> {
   for (const [k, g] of groups) {
     lines.push(`| ${k} | ${g.pts} / 20 | ${g.n} | ${(g.sum / g.n).toFixed(3)} | ${g.max.toFixed(3)} |`);
   }
+  lines.push(...(await measureProductionCoverage(args)));
   const md = lines.join('\n') + '\n';
   process.stdout.write(md);
   if (args.out) fs.writeFileSync(args.out, JSON.stringify({ measured_utc: new Date().toISOString(), rows }, null, 2));
