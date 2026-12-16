@@ -1,0 +1,23 @@
+name: CAELUS Track D — Sea Layer Feed Probe
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/sea-layers-feed-probe.yml"
+      - "scripts/probe-sea-layer-feeds.mjs"
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Probe keyless sea layer feeds (GDACS, NHC, EMODnet, Earth Search)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node scripts/probe-sea-layer-feeds.mjs
