@@ -1,4 +1,5 @@
 import { jsonResponse, type D1DatabaseLike, type PagesContext, type RateLimiterLike } from './_shared';
+import { isDesktopAppOrigin } from './_desktop_origin';
 
 // ---------------------------------------------------------------------------
 // Guard for the endpoints that spend paid quota (Workers AI, Hugging Face, paid ship-data APIs).
@@ -50,7 +51,7 @@ export function isCrossSiteBrowserRequest(request: Request): boolean {
   const ownOrigin = new URL(request.url).origin;
   const origin = request.headers.get('Origin');
   // 'null' is what sandboxed frames and file:// pages send: never our own pages.
-  if (origin && origin !== ownOrigin) return true;
+  if (origin && origin !== ownOrigin && !isDesktopAppOrigin(origin)) return true;
   const site = request.headers.get('Sec-Fetch-Site');
   if (site && site !== 'same-origin' && site !== 'none') return true;
   return false;

@@ -1,4 +1,5 @@
 import { jsonResponse } from './_shared';
+import { isDesktopAppOrigin } from './_desktop_origin';
 
 /**
  * Guard for the endpoints that spend the account's Workers AI quota (CAELUS chat, translation).
@@ -21,6 +22,7 @@ const ALLOWED_HOSTS = new Set(['app.caelusmaritime.dev', 'caelusmaritime.dev', '
 export function isAllowedOrigin(request: Request): boolean {
   const origin = request.headers.get('Origin');
   if (!origin) return false;
+  if (isDesktopAppOrigin(origin)) return true;
   let host: string;
   let protocol: string;
   try {
