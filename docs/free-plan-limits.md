@@ -75,3 +75,20 @@ Reserving ~12,000 D1 row writes/day for the 7-agent Sea Memory scheduler leaves 
 - **Daily raw NMEA volume supported on Free Plan:**
   `88,000 writes/day ÷ ~50 writes per 1,000 raw NMEA messages` ≈ **1.76M–1.80M raw NMEA messages/day** (~20–25 busy coastal stations or ~60–100 open-ocean ship kits continuously transmitting).
 - **Above ~1.8M raw NMEA messages/day** (or > 80k D1 writes/day sustained): upgrade solely to Cloudflare Workers Paid ($5/mo, which raises D1 writes to 50M/month) or increase the per-vessel aggregation bucket from `60 s` to `120 s` (immediately doubling free-plan capacity to ~3.5M messages/day).
+
+---
+
+## 6. Sea Twin Accuracy Loop (Task 13, Track A1)
+
+The sea twin's projections are scored every hour by `.github/workflows/sea-twin-hourly.yml`, which runs on GitHub Actions, not in the Worker:
+
+| Resource | Use | Free-plan effect |
+|---|---|---|
+| **D1 row writes** | **0** | Nothing is written to D1. |
+| **Worker requests / CPU** | 1 request per `GET /api/v1/sea-twin/accuracy` (flag `sea_twin_beta`), no AIS work | The response is cached for 300 s; the upstream asset for 600 s. |
+| **R2** | **0** | Not used (R2 stays off). |
+| **Per-ship state** (origins waiting to be scored, scored samples) | Actions cache, one gzip file, replaced every run | Never published. Kept at most 8 days of samples and about 53 h of origins. |
+| **Public output** | GitHub Release asset `sea-twin-latest/sea_twin_accuracy.json` | Counts and error quantiles only, no per-ship data. |
+| **External calls** | 6 keyless Open Waters requests per hour (one per area's observe box, 1.1 s apart) | Open Waters' free tier asks for at most 10° x 10° per box; each observe box is within that. Open Waters notes that a commercial plan is needed once CAELUS earns revenue. |
+
+The state size and the run time are measured by the workflow itself (`ls -lh` in the job log, job duration); they are not estimated here.
