@@ -29,7 +29,9 @@ export function readAccessibilityPrefs(): AccessibilityPrefs {
   } catch {
     // ignore storage restrictions
   }
-  return { colorBlindSafe, largeText, shipBellSound };
+  return shipBellSound
+    ? { colorBlindSafe, largeText, shipBellSound: true }
+    : { colorBlindSafe, largeText };
 }
 
 export function applyAccessibilityPrefsToDom(prefs: AccessibilityPrefs): void {
