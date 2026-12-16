@@ -53,6 +53,8 @@ import { ingestVesselSoaToDs64 } from './spatialWorkerBridge';
 import {
   computeVessel6DoFPhysicsPose,
   selectGlobeHlodTierMeters,
+  HLOD_LOD0_MAX_METERS,
+  HLOD_LOD0_MAX_METERS_SEA_LAYERS,
 } from '../three/gpuDrivenVesselPipeline';
 import { fleetVaultStore } from '../data/fleetVaultStore';
 import {
@@ -1087,6 +1089,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   const [modelLoadStatus, setModelLoadStatus] = useState<ModelLoadStatus | null>(null);
   const oceanIntroEnabled = useMemo(() => readBrowserFeatureFlags().ocean_intro, []);
   const seaLayersEnabled = useMemo(() => readBrowserFeatureFlags().sea_layers, []);
+  const seaLayersEnabledRef = useRef(seaLayersEnabled);
   const oceanCopy = OCEAN_INTRO_COPY[locale] ?? OCEAN_INTRO_COPY.en;
   const [portApproachOpen, setPortApproachOpen] = useState<boolean>(false);
   const portApproachAutoTriggeredRef = useRef<string | null>(null);
@@ -1296,7 +1299,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       const distMeters = estimateCameraDistanceNmFromZoom(zoom) * 1852;
       const lod = Math.min(
         selectVesselLodTier(estimateCameraDistanceNmFromZoom(zoom)),
-        selectGlobeHlodTierMeters(distMeters)
+        selectGlobeHlodTierMeters(distMeters, seaLayersEnabledRef.current ? HLOD_LOD0_MAX_METERS_SEA_LAYERS : HLOD_LOD0_MAX_METERS)
       ) as VesselLodTier;
       const semTier = semanticLabelTierForZoom(zoom);
       const horizonLimitNm = computeHorizonDistanceNm(camAltM, 24);
