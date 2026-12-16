@@ -1,0 +1,493 @@
+import { useEffect, useMemo, useState } from 'react';
+import type maplibregl from 'maplibre-gl';
+import type { LiveAisVesselTarget } from '../services/liveMaritimeFeeds';
+import type { SeaTwinAccuracy, SeaTwinHorizon } from '../domain/seaTwin/accuracy';
+import { SEA_TWIN_HORIZONS_H } from '../domain/seaTwin/accuracy';
+import type { ProjectionContext, ProjectionMethod } from '../domain/seaTwin/project';
+import {
+  accuracyRows,
+  futureViewToGeoJson,
+  offeredHorizons,
+  projectFleet,
+  scoredDays,
+  type FutureViewVessel,
+} from '../domain/seaTwin/futureView';
+import { loadClientProjectionContext } from '../domain/seaTwin/clientRouteContext';
+
+/**
+ * Sea twin future view (prompt 13 §4, Track A2) behind `sea_twin_beta`.
+ *
+ * A time control moves the live AIS fleet to +1/+6/+24/+48 h. Each projected ship carries the
+ * p90 error circle that the hourly accuracy loop measured for its area, horizon and projection
+ * method; a ship whose band is not measured yet, that is outside the six scored areas, or whose
+ * AIS fix is too old stays at its last position, faded. A horizon no area has measured cannot be
+ * picked. The accuracy tab shows every area and horizon against the "stays where it is" baseline.
+ */
+
+const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+const SRC = {
+  bands: 'caelus-seatwin-bands',
+  tracks: 'caelus-seatwin-tracks',
+  points: 'caelus-seatwin-points',
+  faded: 'caelus-seatwin-faded',
+} as const;
+
+type Lang = 'tr' | 'en' | 'el' | 'fr';
+type Tab = 'future' | 'accuracy';
+
+const COPY: Record<Lang, {
+  btn: string;
+  title: string;
+  close: string;
+  now: string;
+  hours: (h: number) => string;
+  notMeasured: string;
+  tabFuture: string;
+  tabAccuracy: string;
+  loading: string;
+  unreachable: string;
+  notYet: string;
+  routeLoading: string;
+  routeFailed: string;
+  summary: (p: number, f: number) => string;
+  fadedWhy: string;
+  bandNote: string;
+  days: (d: number, runs: number) => string;
+  colArea: string;
+  colModel: string;
+  colBase: string;
+  methods: Record<ProjectionMethod, string>;
+  source: string;
+}> = {
+  tr: {
+    btn: 'Deniz İkizi (beta)',
+    title: 'Deniz ikizi: geleceği izle',
+    close: 'Kapat',
+    now: 'Şimdi',
+    hours: (h) => `+${h} sa`,
+    notMeasured: 'ölçülmedi',
+    tabFuture: 'Gelecek',
+    tabAccuracy: 'Doğruluk',
+    loading: 'doğruluk ölçümleri okunuyor…',
+    unreachable: 'Doğruluk ölçümlerine ulaşılamadı; tahmin gösterilmiyor.',
+    notYet: 'Henüz ölçülmüş tahmin yok; ilk saatlik ölçümler bekleniyor.',
+    routeLoading: 'deniz yolu verisi yükleniyor…',
+    routeFailed: 'Deniz yolu verisi yüklenemedi; rota yöntemi kapalı, gemiler soluk kalır.',
+    summary: (p, f) => `${p} gemi öngörüldü, ${f} gemi soluk`,
+    fadedWhy: 'Soluk gemiler: alan dışında, ölçülmemiş yöntem ya da eski AIS konumu.',
+    bandNote: 'Halka, bu alan, ufuk ve yöntem için ölçülen p90 hatasıdır (tahminlerin %90’ı içinde).',
+    days: (d, r) => `${d} gün ölçüldü (${r} saatlik çalıştırma); kabul için en az 7 gün gerekli.`,
+    colArea: 'Alan · ufuk',
+    colModel: 'Model p50 / p90',
+    colBase: 'Yerinde kalır p50 / p90',
+    methods: { stationary: 'duran', route: 'rota', dead_reckoning: 'rota yönü' },
+    source: 'Kaynak',
+  },
+  en: {
+    btn: 'Sea Twin (beta)',
+    title: 'Sea twin: watch the future',
+    close: 'Close',
+    now: 'Now',
+    hours: (h) => `+${h} h`,
+    notMeasured: 'not measured',
+    tabFuture: 'Future',
+    tabAccuracy: 'Accuracy',
+    loading: 'reading accuracy measurements…',
+    unreachable: 'Accuracy measurements unreachable; no forecast is shown.',
+    notYet: 'No measured forecast yet; waiting for the first hourly scores.',
+    routeLoading: 'loading sea-lane data…',
+    routeFailed: 'Sea-lane data failed to load; the route method is off and those ships stay faded.',
+    summary: (p, f) => `${p} ships projected, ${f} faded`,
+    fadedWhy: 'Faded ships: outside the areas, unmeasured method or old AIS fix.',
+    bandNote: 'The ring is the measured p90 error for this area, horizon and method (90% of forecasts fall inside).',
+    days: (d, r) => `${d} days measured (${r} hourly runs); acceptance needs at least 7 days.`,
+    colArea: 'Area · horizon',
+    colModel: 'Model p50 / p90',
+    colBase: 'Stays put p50 / p90',
+    methods: { stationary: 'stationary', route: 'route', dead_reckoning: 'dead reckoning' },
+    source: 'Source',
+  },
+  el: {
+    btn: 'Θαλάσσιο δίδυμο (beta)',
+    title: 'Θαλάσσιο δίδυμο: δείτε το μέλλον',
+    close: 'Κλείσιμο',
+    now: 'Τώρα',
+    hours: (h) => `+${h} ώ`,
+    notMeasured: 'δεν μετρήθηκε',
+    tabFuture: 'Μέλλον',
+    tabAccuracy: 'Ακρίβεια',
+    loading: 'ανάγνωση μετρήσεων ακρίβειας…',
+    unreachable: 'Οι μετρήσεις ακρίβειας δεν είναι διαθέσιμες· δεν εμφανίζεται πρόβλεψη.',
+    notYet: 'Καμία μετρημένη πρόβλεψη ακόμη.',
+    routeLoading: 'φόρτωση θαλάσσιων διαδρόμων…',
+    routeFailed: 'Οι θαλάσσιοι διάδρομοι δεν φορτώθηκαν· η μέθοδος διαδρομής είναι ανενεργή.',
+    summary: (p, f) => `${p} πλοία προβλέφθηκαν, ${f} αχνά`,
+    fadedWhy: 'Αχνά πλοία: εκτός περιοχών, μη μετρημένη μέθοδος ή παλιό στίγμα AIS.',
+    bandNote: 'Ο δακτύλιος είναι το μετρημένο σφάλμα p90 για την περιοχή, τον ορίζοντα και τη μέθοδο.',
+    days: (d, r) => `${d} ημέρες μετρήθηκαν (${r} ωριαίες εκτελέσεις)· απαιτούνται τουλάχιστον 7.`,
+    colArea: 'Περιοχή · ορίζοντας',
+    colModel: 'Μοντέλο p50 / p90',
+    colBase: 'Μένει στη θέση p50 / p90',
+    methods: { stationary: 'στάσιμο', route: 'διαδρομή', dead_reckoning: 'εκτιμώμενη πορεία' },
+    source: 'Πηγή',
+  },
+  fr: {
+    btn: 'Jumeau marin (bêta)',
+    title: 'Jumeau marin : voir le futur',
+    close: 'Fermer',
+    now: 'Maintenant',
+    hours: (h) => `+${h} h`,
+    notMeasured: 'non mesuré',
+    tabFuture: 'Futur',
+    tabAccuracy: 'Précision',
+    loading: 'lecture des mesures de précision…',
+    unreachable: 'Mesures de précision inaccessibles ; aucune prévision affichée.',
+    notYet: 'Aucune prévision mesurée pour l’instant.',
+    routeLoading: 'chargement des voies maritimes…',
+    routeFailed: 'Voies maritimes non chargées ; la méthode route est désactivée.',
+    summary: (p, f) => `${p} navires projetés, ${f} estompés`,
+    fadedWhy: 'Navires estompés : hors zones, méthode non mesurée ou position AIS ancienne.',
+    bandNote: 'L’anneau est l’erreur p90 mesurée pour cette zone, cet horizon et cette méthode.',
+    days: (d, r) => `${d} jours mesurés (${r} exécutions horaires) ; au moins 7 jours requis.`,
+    colArea: 'Zone · horizon',
+    colModel: 'Modèle p50 / p90',
+    colBase: 'Reste sur place p50 / p90',
+    methods: { stationary: 'immobile', route: 'route', dead_reckoning: 'estime' },
+    source: 'Source',
+  },
+};
+
+function pickLang(locale: string | undefined): Lang {
+  const l = (locale ?? 'tr').slice(0, 2).toLowerCase();
+  return l === 'en' || l === 'el' || l === 'fr' ? l : 'tr';
+}
+
+type AccuracyState =
+  | { kind: 'loading' }
+  | { kind: 'ok'; data: SeaTwinAccuracy; sourceUrl: string | null }
+  | { kind: 'not_yet' }
+  | { kind: 'unreachable' };
+
+type RouteCtxState = { kind: 'idle' | 'loading' } | { kind: 'ok'; ctx: ProjectionContext } | { kind: 'failed' };
+
+function setData(map: maplibregl.Map, id: string, data: GeoJSON.FeatureCollection) {
+  (map.getSource(id) as maplibregl.GeoJSONSource | undefined)?.setData(data);
+}
+
+function ensureLayers(map: maplibregl.Map) {
+  for (const id of Object.values(SRC)) if (!map.getSource(id)) map.addSource(id, { type: 'geojson', data: EMPTY });
+  const add = (spec: maplibregl.LayerSpecification) => {
+    if (!map.getLayer(spec.id)) map.addLayer(spec);
+  };
+  add({ id: 'seatwin-band-fill', type: 'fill', source: SRC.bands, paint: { 'fill-color': '#F59E0B', 'fill-opacity': 0.12 } });
+  add({ id: 'seatwin-band-line', type: 'line', source: SRC.bands, paint: { 'line-color': '#FBBF24', 'line-width': 1, 'line-opacity': 0.7 } });
+  add({ id: 'seatwin-track', type: 'line', source: SRC.tracks, paint: { 'line-color': '#FDE68A', 'line-width': 1.2, 'line-dasharray': [2, 2], 'line-opacity': 0.8 } });
+  add({ id: 'seatwin-faded', type: 'circle', source: SRC.faded, paint: { 'circle-radius': 3, 'circle-color': '#64748B', 'circle-opacity': 0.35 } });
+  add({
+    id: 'seatwin-point',
+    type: 'circle',
+    source: SRC.points,
+    paint: { 'circle-radius': 4, 'circle-color': '#FBBF24', 'circle-stroke-color': '#1C1917', 'circle-stroke-width': 1 },
+  });
+}
+
+export function toFutureVessel(v: LiveAisVesselTarget, nowMs: number): FutureViewVessel {
+  const reported = v.reported_at_utc ? Date.parse(v.reported_at_utc) : NaN;
+  const fetched = Date.parse(v.fetched_at);
+  const reportedAtMs = Number.isFinite(reported)
+    ? reported
+    : Number.isFinite(fetched)
+      ? fetched - (v.age_seconds ?? 0) * 1000
+      : nowMs - (v.age_seconds ?? Number.POSITIVE_INFINITY) * 1000;
+  return {
+    mmsi: v.mmsi || v.id,
+    name: v.name,
+    lat: v.lat,
+    lon: v.lon,
+    sogKn: Number.isFinite(v.sog_knots) ? v.sog_knots : null,
+    cogDeg: Number.isFinite(v.cog_deg) && v.cog_deg >= 0 && v.cog_deg < 360 ? v.cog_deg : null,
+    destination: v.destination || null,
+    reportedAtMs,
+  };
+}
+
+const fmtNm = (x: number | null) => (x === null ? '—' : `${x < 10 ? x.toFixed(2) : x.toFixed(1)} nm`);
+
+export interface SeaTwinMapControlProps {
+  map: maplibregl.Map | null;
+  styleVersion: number;
+  locale?: string;
+  enabled: boolean;
+  vessels: readonly LiveAisVesselTarget[];
+}
+
+export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels }: SeaTwinMapControlProps) {
+  const c = COPY[pickLang(locale)];
+  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<Tab>('future');
+  const [horizon, setHorizon] = useState<SeaTwinHorizon | 0>(0);
+  const [acc, setAcc] = useState<AccuracyState>({ kind: 'loading' });
+  const [routeCtx, setRouteCtx] = useState<RouteCtxState>({ kind: 'idle' });
+
+  useEffect(() => {
+    if (!enabled || !open) return;
+    let cancelled = false;
+    setAcc({ kind: 'loading' });
+    void (async () => {
+      let next: AccuracyState;
+      try {
+        const r = await fetch('/api/v1/sea-twin/accuracy', { headers: { Accept: 'application/json' } });
+        const body = (await r.json().catch(() => null)) as (SeaTwinAccuracy & { ok?: boolean; error?: string; source_url?: string }) | null;
+        if (r.ok && body?.ok && Array.isArray(body.buckets)) next = { kind: 'ok', data: body, sourceUrl: body.source_url ?? null };
+        else if (body?.error === 'NOT_MEASURED_YET') next = { kind: 'not_yet' };
+        else next = { kind: 'unreachable' };
+      } catch {
+        next = { kind: 'unreachable' };
+      }
+      if (!cancelled) setAcc(next);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, open]);
+
+  // The sea-lane graph and port index load only once a future horizon is picked.
+  useEffect(() => {
+    if (!enabled || horizon === 0 || routeCtx.kind !== 'idle') return;
+    setRouteCtx({ kind: 'loading' });
+    loadClientProjectionContext()
+      .then((ctx) => setRouteCtx({ kind: 'ok', ctx }))
+      .catch(() => setRouteCtx({ kind: 'failed' }));
+  }, [enabled, horizon, routeCtx.kind]);
+
+  const offered = useMemo(() => (acc.kind === 'ok' ? offeredHorizons(acc.data) : []), [acc]);
+
+  const items = useMemo(() => {
+    if (!open || horizon === 0 || acc.kind !== 'ok' || routeCtx.kind === 'idle' || routeCtx.kind === 'loading') return null;
+    const now = Date.now();
+    const ctx = routeCtx.kind === 'ok' ? routeCtx.ctx : {};
+    return projectFleet(vessels.map((v) => toFutureVessel(v, now)), horizon, acc.data, now, ctx);
+  }, [open, horizon, acc, routeCtx, vessels]);
+
+  useEffect(() => {
+    if (!map || !enabled) return;
+    try {
+      ensureLayers(map);
+      const geo = items ? futureViewToGeoJson(items) : null;
+      setData(map, SRC.bands, geo?.bands ?? EMPTY);
+      setData(map, SRC.tracks, geo?.tracks ?? EMPTY);
+      setData(map, SRC.points, geo?.points ?? EMPTY);
+      setData(map, SRC.faded, geo?.faded ?? EMPTY);
+    } catch {
+      // style may be reloading; the next styleVersion redraws
+    }
+  }, [map, enabled, styleVersion, items]);
+
+  if (!enabled) return null;
+
+  const projected = items?.filter((i) => i.kind === 'projected').length ?? 0;
+  const faded = items ? items.length - projected : 0;
+
+  const tabBtn = (t: Tab, label: string) => (
+    <button
+      type="button"
+      data-testid={`sea-twin-tab-${t}`}
+      aria-pressed={tab === t}
+      onClick={() => setTab(t)}
+      style={{
+        background: tab === t ? '#FBBF24' : 'transparent',
+        color: tab === t ? '#1C1917' : '#FDE68A',
+        border: '1px solid #FBBF24',
+        borderRadius: '0px',
+        padding: '3px 8px',
+        fontSize: '11px',
+        fontWeight: 700,
+        cursor: 'pointer',
+      }}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <div
+      data-testid="sea-twin-control"
+      style={{ position: 'absolute', right: 12, bottom: 132, zIndex: 12, display: 'flex', flexDirection: 'column-reverse', alignItems: 'flex-end', gap: 6 }}
+    >
+      <button
+        type="button"
+        data-testid="sea-twin-toggle"
+        aria-expanded={open}
+        onClick={() => {
+          setOpen((v) => !v);
+          setHorizon(0);
+        }}
+        style={{
+          background: open ? '#FBBF24' : 'rgba(0, 0, 0, 0.86)',
+          color: open ? '#1C1917' : '#FDE68A',
+          border: '1px solid #FBBF24',
+          borderRadius: '0px',
+          padding: '6px 10px',
+          fontSize: '12px',
+          fontWeight: 700,
+          cursor: 'pointer',
+        }}
+      >
+        {c.btn}
+      </button>
+      {open && (
+        <aside
+          data-testid="sea-twin-drawer"
+          aria-label={c.title}
+          style={{
+            width: 360,
+            maxHeight: 'min(480px, 60vh)',
+            overflowY: 'auto',
+            background: 'rgba(12, 10, 6, 0.95)',
+            border: '1px solid #FBBF24',
+            borderRadius: '0px',
+            padding: '10px',
+            color: '#F5F5F4',
+            fontSize: '12px',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+          }}
+        >
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+            <strong style={{ color: '#FDE68A' }}>{c.title}</strong>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              style={{ background: 'transparent', color: '#D6D3D1', border: '1px solid #57534E', borderRadius: '0px', padding: '2px 6px', fontSize: '11px', cursor: 'pointer' }}
+            >
+              {c.close}
+            </button>
+          </div>
+          <div style={{ display: 'flex', gap: 6 }}>
+            {tabBtn('future', c.tabFuture)}
+            {tabBtn('accuracy', c.tabAccuracy)}
+          </div>
+          {acc.kind === 'loading' && <span style={{ color: '#A8A29E' }}>{c.loading}</span>}
+          {acc.kind === 'unreachable' && (
+            <span data-testid="sea-twin-unreachable" style={{ color: '#FCD34D', fontWeight: 600 }}>
+              {c.unreachable}
+            </span>
+          )}
+          {acc.kind === 'not_yet' && (
+            <span data-testid="sea-twin-not-yet" style={{ color: '#FCD34D', fontWeight: 600 }}>
+              {c.notYet}
+            </span>
+          )}
+          {acc.kind === 'ok' && tab === 'future' && (
+            <>
+              <div role="group" aria-label={c.title} style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                {([0, ...SEA_TWIN_HORIZONS_H] as const).map((h) => {
+                  const measured = h === 0 || offered.includes(h);
+                  const active = horizon === h;
+                  return (
+                    <button
+                      key={h}
+                      type="button"
+                      data-testid={`sea-twin-horizon-${h}`}
+                      disabled={!measured}
+                      aria-pressed={active}
+                      title={measured ? undefined : c.notMeasured}
+                      onClick={() => setHorizon(h)}
+                      style={{
+                        background: active ? '#FBBF24' : 'transparent',
+                        color: active ? '#1C1917' : measured ? '#FDE68A' : '#A8A29E',
+                        border: `1px solid ${measured ? '#FBBF24' : '#57534E'}`,
+                        borderRadius: '0px',
+                        padding: '4px 8px',
+                        fontSize: '11px',
+                        fontWeight: 700,
+                        cursor: measured ? 'pointer' : 'not-allowed',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'center',
+                      }}
+                    >
+                      <span>{h === 0 ? c.now : c.hours(h)}</span>
+                      {!measured && <span style={{ fontSize: '10px', fontWeight: 400 }}>{c.notMeasured}</span>}
+                    </button>
+                  );
+                })}
+              </div>
+              {horizon !== 0 && routeCtx.kind === 'loading' && <span style={{ color: '#A8A29E' }}>{c.routeLoading}</span>}
+              {horizon !== 0 && routeCtx.kind === 'failed' && <span style={{ color: '#FCD34D' }}>{c.routeFailed}</span>}
+              {items && (
+                <span data-testid="sea-twin-summary" data-projected={projected} data-faded={faded} style={{ color: '#E7E5E4', fontWeight: 600 }}>
+                  {c.summary(projected, faded)}
+                </span>
+              )}
+              {items && <span style={{ color: '#A8A29E' }}>{c.bandNote}</span>}
+              {items && faded > 0 && <span style={{ color: '#A8A29E' }}>{c.fadedWhy}</span>}
+            </>
+          )}
+          {acc.kind === 'ok' && tab === 'accuracy' && <AccuracyTable acc={acc.data} c={c} />}
+          {acc.kind === 'ok' && (
+            <span style={{ color: '#A8A29E', fontSize: '11px' }}>
+              {`${c.days(scoredDays(acc.data.firstRunAtUtc, Date.now()), acc.data.runs)} ${c.source}: AIS (Digitraffic, AISHub) · ${acc.data.generatedAtUtc.slice(0, 16).replace('T', ' ')} UTC`}
+            </span>
+          )}
+        </aside>
+      )}
+    </div>
+  );
+}
+
+function AccuracyTable({ acc, c }: { acc: SeaTwinAccuracy; c: (typeof COPY)[Lang] }) {
+  const rows = accuracyRows(acc);
+  const cell = { padding: '3px 4px', borderBottom: '1px solid #292524', textAlign: 'right' as const, whiteSpace: 'nowrap' as const };
+  return (
+    <table data-testid="sea-twin-accuracy-table" style={{ borderCollapse: 'collapse', width: '100%', fontSize: '11px' }}>
+      <thead>
+        <tr style={{ color: '#FDE68A' }}>
+          <th style={{ ...cell, textAlign: 'left' }}>{c.colArea}</th>
+          <th style={cell}>n</th>
+          <th style={cell}>{c.colModel}</th>
+          <th style={cell}>{c.colBase}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <FragmentRows key={`${r.area}-${r.horizonH}`} r={r} c={c} cell={cell} />
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function FragmentRows({
+  r,
+  c,
+  cell,
+}: {
+  r: ReturnType<typeof accuracyRows>[number];
+  c: (typeof COPY)[Lang];
+  cell: React.CSSProperties;
+}) {
+  return (
+    <>
+      <tr data-testid={`sea-twin-acc-${r.area}-${r.horizonH}`} data-measured={r.measured} style={{ color: r.measured ? '#F5F5F4' : '#A8A29E' }}>
+        <td style={{ ...cell, textAlign: 'left' }}>{`${r.areaName} · ${c.hours(r.horizonH)}`}</td>
+        <td style={cell}>{r.n}</td>
+        <td style={cell}>{r.measured ? `${fmtNm(r.p50Nm)} / ${fmtNm(r.p90Nm)}` : c.notMeasured}</td>
+        <td style={cell}>{r.measured ? `${fmtNm(r.baselineP50Nm)} / ${fmtNm(r.baselineP90Nm)}` : '—'}</td>
+      </tr>
+      {r.measured &&
+        r.methods.map((m) => {
+          const ok = m.n >= 50 && m.p50Nm !== null;
+          return (
+            <tr key={m.method} style={{ color: ok ? '#D6D3D1' : '#78716C' }}>
+              <td style={{ ...cell, textAlign: 'left', paddingLeft: 14 }}>{c.methods[m.method]}</td>
+              <td style={cell}>{m.n}</td>
+              <td style={cell}>{ok ? `${fmtNm(m.p50Nm)} / ${fmtNm(m.p90Nm)}` : c.notMeasured}</td>
+              <td style={cell}>{ok ? `${fmtNm(m.baselineP50Nm)} / ${fmtNm(m.baselineP90Nm)}` : '—'}</td>
+            </tr>
+          );
+        })}
+    </>
+  );
+}

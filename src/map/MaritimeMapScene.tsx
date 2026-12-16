@@ -106,6 +106,7 @@ import { useI18n, localizeFeedModeLabel, type CaelusLocale } from '../i18n';
 import { PortAgentsMapLayer } from './PortAgentsMapLayer';
 import { NavWarningsMapLayer } from './NavWarningsMapLayer';
 import { SeaLayersMapControl } from './SeaLayersMapControl';
+import { SeaTwinMapControl } from './SeaTwinMapControl';
 import { OceanMapLifeLayer } from './OceanMapLifeLayer';
 import { PortApproachScenePanel } from './PortApproachScenePanel';
 import { OCEAN_INTRO_COPY } from '../domain/oceanIntro/oceanIntroCopy';
@@ -1089,6 +1090,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   const [modelLoadStatus, setModelLoadStatus] = useState<ModelLoadStatus | null>(null);
   const oceanIntroEnabled = useMemo(() => readBrowserFeatureFlags().ocean_intro, []);
   const seaLayersEnabled = useMemo(() => readBrowserFeatureFlags().sea_layers, []);
+  const seaTwinEnabled = useMemo(() => readBrowserFeatureFlags().sea_twin_beta, []);
   const seaLayersEnabledRef = useRef(seaLayersEnabled);
   const oceanCopy = OCEAN_INTRO_COPY[locale] ?? OCEAN_INTRO_COPY.en;
   const [portApproachOpen, setPortApproachOpen] = useState<boolean>(false);
@@ -3818,6 +3820,13 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         styleVersion={styleReadyVersion}
         locale={locale}
         enabled={seaLayersEnabled}
+      />
+      <SeaTwinMapControl
+        map={mapRef.current}
+        styleVersion={styleReadyVersion}
+        locale={locale}
+        enabled={seaTwinEnabled}
+        vessels={liveAisVessels}
       />
       <OceanMapLifeLayer
         map={mapRef.current}

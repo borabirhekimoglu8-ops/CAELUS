@@ -369,6 +369,7 @@ jobs:
           CAELUS_E2E_URL: http://127.0.0.1:4173
           CAELUS_REQUIRE_LIVE_CARBON: "1"
           CAELUS_SEA_LAYERS_PROOF_DIR: audit-artifacts/sea-layers
+          CAELUS_SEA_TWIN_PROOF_DIR: audit-artifacts/sea-twin
         run: |
           set -o pipefail
           npx playwright test 2>&1 | tee /tmp/playwright.log || {
@@ -412,6 +413,15 @@ jobs:
         with:
           name: sea-layers-visual-proof
           path: audit-artifacts/sea-layers
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Upload Sea Twin Visual Proof
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sea-twin-visual-proof
+          path: audit-artifacts/sea-twin
           if-no-files-found: ignore
           retention-days: 14
 
