@@ -43,6 +43,21 @@ Kabul ölçütü: Windows kurulum paketi 25 MB altında (isteğe bağlı yerel m
 Ölçümler (Linux, bu PR'ın derlemesi): `.deb` 22,32 MiB (23.406.462 bayt). Windows NSIS ve MSI boyutu
 CI'da ölçülür ve 25.000.000 baytı geçerse iş kırmızı olur.
 
+## Çevrimdışı Çekirdek
+
+Çevrimiçi her liman girişi denetiminde Çekirdek'in derlediği durum (gemi ölçüleri, liman sınırları,
+varış tarihi ve varıştaki hava) cihazda saklanır (`src/core/offlineCore.ts`). Ağ yokken ya da günlük
+soru hakkı dolmuşken aynı gemi ve liman sorulursa karar cihazda Z3 ile verilir:
+
+- Sertifikalar her zaman cihazdaki güncel kayıttan okunur.
+- Gemi, liman ve hava bilgisi son çevrimiçi denetimden gelir; yanıt bu verinin tarihini
+  ("son veri …") söyler.
+- Eksik bilgi uydurulmaz; eksikse hangisinin eksik olduğu söylenir.
+- Cihazda kaydı olmayan gemi ya da liman için karar verilmez.
+
+Yanıtın hangi yoldan geldiği arayüzde yazılır: **çevrimiçi** (canlı Çekirdek), **cihazda** (cihazdaki
+model; sonraki PR) ya da **yalnız kurallar** (dil modeli yok, yalnız kurallar ve çözücü).
+
 ## Komutlar
 
 ```bash
@@ -68,9 +83,12 @@ Uygulama simgeleri `public/brand/caelus-logo.svg` dosyasından yalnız ölçekle
 | Fotoğraftan 3B maske modeli | Siteyle birlikte gelir | Web'de aynı; uygulamada ilk kullanımda indirilir ve doğrulanır |
 | Kurulum paketleri | Yok | CI'da Windows NSIS/MSI, Linux deb/AppImage; boyut sınırı denetlenir |
 | SBOM ve lisans denetimi | Kök çalışma alanı | Masaüstü crate'leri de SBOM'da; `cargo deny` masaüstü için ayrıca çalışır |
+| Çekirdek, ağ yokken liman girişi sorusu | Hazır yanıtlara düşer, karar yok | Cihazdaki son veriyle ve yerel Z3 ile karar verir, verinin tarihini söyler |
+| Çekirdek, günlük soru hakkı dolunca | "Yarın yeniden sor" | Liman girişi sorusunu cihazda yanıtlar; başka sorularda aynı mesaj |
+| Çekirdek, yanıtın nereden geldiği | Gösterilmiyordu | "Yanıt: çevrimiçi / cihazda / yalnız kurallar" (web'de de) |
+| Çekirdek, uygulamada canlı sohbet | Linux'ta `localhost` kökü yüzünden açılmıyordu | Uygulamada da canlı API'ye gider |
 
-Henüz yok (sonraki PR'lar): şifreli yerel SQLite ve CRDT eşitleme, çevrimdışı Çekirdek yanıtları ve
-yanıt kipinin arayüzde gösterilmesi, İstasyon ekranı, belge ve e-posta çıkarımı, köprü modu penceresi,
+Henüz yok (sonraki PR'lar): isteğe bağlı cihaz modeli ("cihazda" kipi), İstasyon ekranı, belge ve e-posta çıkarımı, köprü modu penceresi,
 yerel bildirimler, Android, imzalı güncelleme ve dağıtım.
 
 ## Yeni bağımlılıklar ve lisansları

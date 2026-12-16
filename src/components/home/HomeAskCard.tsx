@@ -9,6 +9,7 @@ import {
   type DualBrainHistoryTurn,
 } from '../../voice/dualBrainAssistant';
 import type { AssistantLocale } from '../../voice/whisperOfflineAssistant';
+import { answerModeLabel } from '../../core/offlineCore';
 
 interface HomeAskCardProps {
   context: AssistantScreenContext;
@@ -182,6 +183,11 @@ export const HomeAskCard: React.FC<HomeAskCardProps> = ({ context, dispatchers, 
                 <span>{answer.grounded === false ? tf('home-ask-ungrounded') : tf('home-ask-from-app')}</span>
               )}
             </div>
+            {answer.answerMode ? (
+              <p className="caelus-home-ask-mode" data-testid="home-ask-mode" data-mode={answer.answerMode}>
+                {answerModeLabel(answer.answerMode, toAssistantLocale(locale))}
+              </p>
+            ) : null}
             <details className="caelus-home-ask-why" data-testid="home-ask-why">
               <summary>{tf('home-ask-why')}</summary>
               <p>{tf('home-ask-why-body', { context: answer.contextSnapshotTr })}</p>
