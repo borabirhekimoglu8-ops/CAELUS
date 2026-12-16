@@ -89,7 +89,7 @@ describe('Task 13 Track 0 — Own Weather & Sea-State Service (`weather_selfhost
     expect(violations).toEqual([]);
   });
 
-  it('AC 1: 20 global points across 5 continents + open ocean deliver 48h forecasts matching self-host within tolerance', async () => {
+  it('AC 1 (router unit test, synthetic series): 20 global points across 5 continents + open ocean route through the self-host tier with 48h series and green evidence; real self-host vs hosted parity is measured by .github/workflows/weather-selfhost-measure.yml', async () => {
     expect(TWENTY_GLOBAL_VALIDATION_POINTS).toHaveLength(20);
     const continents = new Set(TWENTY_GLOBAL_VALIDATION_POINTS.map((p) => p.continent));
     expect(continents.has('Europe')).toBe(true);

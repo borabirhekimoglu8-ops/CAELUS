@@ -1,0 +1,98 @@
+name: CAELUS Track 0 — Self-Host vs Hosted Parity & Resource Measurement
+
+# Runs the same unmodified Open-Meteo image and the same sync set as the ASUS host
+# (deploy/weather/caelus-weather-sync.service) on a GitHub runner, then compares it with the
+# hosted Open-Meteo API for the same explicit models over 20 global points and 48 hours.
+# Numbers are written to the job summary and the `weather-selfhost-measurement` artifact.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/weather-selfhost-measure.yml"
+      - "scripts/measure-weather-selfhost-parity.ts"
+      - "deploy/weather/**"
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    name: Measure self-hosted Open-Meteo (parity + resources)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund --ignore-scripts
+
+      - name: Free runner disk for the model data
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL || true
+          df -h /
+
+      - name: Runner hardware
+        run: |
+          nproc; free -h; df -h /
+
+      - name: Timed selective sync (same models and variables as the ASUS timer)
+        run: |
+          mkdir -p /tmp/om/data
+          MODELS="ncep_gfs025,ecmwf_ifs025,ncep_gfswave025,ecmwf_wam025"
+          VARS="temperature_2m,wind_speed_10m,wind_direction_10m,wind_gusts_10m,pressure_msl,precipitation,visibility,weather_code,wave_height,wave_direction,wave_period,swell_wave_height,swell_wave_direction,swell_wave_period,wind_wave_height,sea_surface_temperature,ocean_current_velocity,ocean_current_direction"
+          docker pull ghcr.io/open-meteo/open-meteo:latest
+          docker image inspect ghcr.io/open-meteo/open-meteo:latest --format 'image digest: {{index .RepoDigests 0}}'
+          ( while true; do docker stats --no-stream --format '{{.MemUsage}} {{.CPUPerc}}' om-sync >> /tmp/om/sync-stats.txt 2>/dev/null; sleep 2; done ) &
+          START=$(date +%s)
+          docker run --name om-sync -v /tmp/om/data:/app/data ghcr.io/open-meteo/open-meteo:latest \
+            sync "$MODELS" "$VARS" --past-days 2
+          END=$(date +%s)
+          echo "SYNC_SECONDS=$((END-START))" >> "$GITHUB_ENV"
+          docker rm om-sync
+          echo "SYNC_DISK=$(du -sh /tmp/om/data | cut -f1)" >> "$GITHUB_ENV"
+          du -sh /tmp/om/data/* || true
+          echo "peak sync mem:"; sort -h /tmp/om/sync-stats.txt | tail -1 || true
+
+      - name: Serve and measure steady resources
+        run: |
+          docker run -d --name om-serve -p 127.0.0.1:8080:8080 -v /tmp/om/data:/app/data \
+            ghcr.io/open-meteo/open-meteo:latest serve --hostname 0.0.0.0 --port 8080
+          for i in $(seq 1 30); do curl -fsS 'http://127.0.0.1:8080/v1/forecast?latitude=37.9&longitude=23.6&hourly=wind_speed_10m&models=ecmwf_ifs025' >/dev/null && break; sleep 2; done
+          docker stats --no-stream --format '{{.MemUsage}} {{.CPUPerc}}' om-serve | tee /tmp/om/serve-idle.txt
+
+      - name: Compare with hosted Open-Meteo (20 points, 48 h, same models)
+        run: |
+          npx tsx scripts/measure-weather-selfhost-parity.ts \
+            --selfhost-origin http://127.0.0.1:8080 \
+            --out /tmp/om/parity.json | tee /tmp/om/parity.md
+          docker stats --no-stream --format '{{.MemUsage}} {{.CPUPerc}}' om-serve | tee /tmp/om/serve-after-queries.txt
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo "## Track 0 self-host measurement (GitHub runner, not the ASUS host)"
+            echo ""
+            echo "- Runner: $(nproc) vCPU, $(free -h | awk '/Mem:/{print $2}') RAM"
+            echo "- Sync wall time: ${SYNC_SECONDS:-n/a} s"
+            echo "- Data on disk after sync: ${SYNC_DISK:-n/a}"
+            echo "- Peak sync container mem/cpu: $(sort -h /tmp/om/sync-stats.txt 2>/dev/null | tail -1 || echo n/a)"
+            echo "- Serving container idle mem/cpu: $(cat /tmp/om/serve-idle.txt 2>/dev/null || echo n/a)"
+            echo "- Serving container after 160 queries: $(cat /tmp/om/serve-after-queries.txt 2>/dev/null || echo n/a)"
+            echo ""
+            cat /tmp/om/parity.md 2>/dev/null || echo "parity: not measured"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: weather-selfhost-measurement
+          path: |
+            /tmp/om/*.md
+            /tmp/om/*.json
+            /tmp/om/*.txt
