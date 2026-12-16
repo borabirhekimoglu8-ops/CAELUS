@@ -25,6 +25,11 @@ import {
   loadOnboardedShipMeta,
 } from '../../domain/onboarding/firstRunModel';
 import { FirstRunImoOnboardingCard } from '../onboarding/FirstRunImoOnboardingCard';
+import {
+  formatUserDepth,
+  formatUserSpeed,
+} from '../../domain/preferences/userRegionalPrefs';
+import { useUserRegionalPrefs } from '../../domain/preferences/useUserRegionalPrefs';
 
 export interface CanonicalShipSummary {
   readonly imo: string;
@@ -74,6 +79,7 @@ export const CanonicalShipPageCard: React.FC<CanonicalShipPageCardProps> = ({
   onShipOnboarded,
 }) => {
   const { locale } = useI18n();
+  const { prefs: regionalPrefs } = useUserRegionalPrefs();
   const copy = OBJECTS_COPY_BY_LOCALE[locale] ?? OBJECTS_COPY_BY_LOCALE.en;
   const onboardCopy = FIRST_RUN_COPY[locale] ?? FIRST_RUN_COPY.en;
   const [lighting, setLighting] = useState<ResolvedLightingTheme>(readResolvedLightingThemeFromDom);
@@ -167,7 +173,7 @@ export const CanonicalShipPageCard: React.FC<CanonicalShipPageCardProps> = ({
   const effectivePos = etaData?.position ?? onboardMeta?.lastPosition ?? null;
   const posText = effectivePos
     ? `${effectivePos.lat.toFixed(3)}°, ${effectivePos.lon.toFixed(3)}°${
-        typeof effectivePos.sogKn === 'number' ? ` · ${effectivePos.sogKn.toFixed(1)} kn` : ''
+        typeof effectivePos.sogKn === 'number' ? ` · ${formatUserSpeed(effectivePos.sogKn, regionalPrefs)}` : ''
       }`
     : copy.shipPositionNone;
   const etaHours = etaData?.eta?.hours;
@@ -179,8 +185,18 @@ export const CanonicalShipPageCard: React.FC<CanonicalShipPageCardProps> = ({
     etaData?.seaAtShip &&
     typeof etaData.seaAtShip.windKn === 'number' &&
     typeof etaData.seaAtShip.waveHeightM === 'number'
-      ? `${etaData.seaAtShip.windKn.toFixed(0)} kn · ${etaData.seaAtShip.waveHeightM.toFixed(1)} m`
+      ? `${formatUserSpeed(etaData.seaAtShip.windKn, regionalPrefs)} · ${formatUserDepth(etaData.seaAtShip.waveHeightM, regionalPrefs)}`
       : copy.noDataText;
+  const hullDimsText =
+    ship && (ship.loaMeters || ship.beamMeters || ship.draftMeters)
+      ? [
+          ship.loaMeters ? `LOA ${formatUserDepth(ship.loaMeters, regionalPrefs)}` : null,
+          ship.beamMeters ? `B ${formatUserDepth(ship.beamMeters, regionalPrefs)}` : null,
+          ship.draftMeters ? `T ${formatUserDepth(ship.draftMeters, regionalPrefs)}` : null,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      : null;
 
   return (
     <section
@@ -259,6 +275,18 @@ export const CanonicalShipPageCard: React.FC<CanonicalShipPageCardProps> = ({
                   }}
                 >
                   {`IMO ${validImo}${ship?.flagIso2 ? ` · ${ship.flagIso2.toUpperCase()}` : ''}`}
+                </span>
+              )}
+              {hullDimsText && (
+                <span
+                  data-testid="ship-hull-dims"
+                  className="caelus-telemetry-num"
+                  style={{
+                    fontSize: '11.5px',
+                    color: 'var(--caelus-ink-secondary)',
+                  }}
+                >
+                  {hullDimsText}
                 </span>
               )}
             </div>

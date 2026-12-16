@@ -38,6 +38,15 @@ import { emitCoreFaceEvent } from '../../domain/oceanIntro/coreFaceEvents';
 import type { VerifiedImoVessel } from '../../data/imoVesselsRegistry';
 import { FirstRunImoOnboardingCard } from '../onboarding/FirstRunImoOnboardingCard';
 import { PublicLiveAisFleetStrip } from '../onboarding/PublicLiveAisFleetStrip';
+import { SwipeableSituationCard } from '../mobile/SwipeableSituationCard';
+import { MOBILE_BRIDGE_COPY_BY_LOCALE } from '../../domain/mobile/mobileBridgeCopy';
+import {
+  formatUserDepth,
+  formatUserSpeed,
+  formatUserTimestamp,
+} from '../../domain/preferences/userRegionalPrefs';
+import { useUserRegionalPrefs } from '../../domain/preferences/useUserRegionalPrefs';
+import { getPortByUnlocode } from '../../data/portsRegistry';
 
 const CLIENT_BRIEF_STORAGE_PREFIX = 'caelus.morning_brief.v1';
 
@@ -157,9 +166,12 @@ export const BugunRoleHome: React.FC<BugunRoleHomeProps> = ({
   onShipOnboarded,
 }) => {
   const { locale } = useI18n();
+  const { prefs: regionalPrefs, fx: ecbFx } = useUserRegionalPrefs();
   const [prefillPublicImo, setPrefillPublicImo] = useState<string | null>(null);
+  const [acknowledgedIds, setAcknowledgedIds] = useState<Record<string, boolean>>({});
   const copy = BUGUN_COPY_BY_LOCALE[locale] ?? BUGUN_COPY_BY_LOCALE.en;
   const menuCopy = MENU_COPY_BY_LOCALE[locale] ?? MENU_COPY_BY_LOCALE.en;
+  const mobileCopy = MOBILE_BRIDGE_COPY_BY_LOCALE[locale] ?? MOBILE_BRIDGE_COPY_BY_LOCALE.en;
   const todayIso = useMemo(() => new Date().toISOString().slice(0, 10), []);
 
   const [lighting, setLighting] = useState<ResolvedLightingTheme>(readResolvedLightingThemeFromDom);
@@ -213,6 +225,8 @@ export const BugunRoleHome: React.FC<BugunRoleHomeProps> = ({
       openIngestCount,
       activeCorridorLabel,
       commercialNetEur,
+      regionalPrefs,
+      ecbFx,
     }),
     [
       locale,
@@ -230,10 +244,25 @@ export const BugunRoleHome: React.FC<BugunRoleHomeProps> = ({
       openIngestCount,
       activeCorridorLabel,
       commercialNetEur,
+      regionalPrefs,
+      ecbFx,
     ]
   );
 
   const cards = useMemo(() => buildBugunSituationCards(situationInput), [situationInput]);
+  const orderedCards = useMemo(() => {
+    const active = cards.filter((c) => !acknowledgedIds[c.id]);
+    const done = cards.filter((c) => acknowledgedIds[c.id]);
+    return [...active, ...done];
+  }, [cards, acknowledgedIds]);
+  const activeWeatherCoords = useMemo(() => {
+    if (!liveWeather?.portUnlocode) return null;
+    const p = getPortByUnlocode(liveWeather.portUnlocode);
+    return p ? { lat: p.lat, lon: p.lon } : null;
+  }, [liveWeather?.portUnlocode]);
+  const toggleCardAck = (cardId: string) => {
+    setAcknowledgedIds((prev) => ({ ...prev, [cardId]: !prev[cardId] }));
+  };
   const roleMetrics = useMemo(
     () => buildBugunRoleMetrics(situationInput, cards),
     [situationInput, cards]
@@ -249,8 +278,8 @@ export const BugunRoleHome: React.FC<BugunRoleHomeProps> = ({
 
   const weatherBriefSummary = useMemo(() => {
     if (!liveWeather) return null;
-    return `${liveWeather.portName} ${liveWeather.windKnots.toFixed(0)} kn, ${liveWeather.waveMeters.toFixed(1)} m`;
-  }, [liveWeather]);
+    return `${liveWeather.portName} ${formatUserSpeed(liveWeather.windKnots, regionalPrefs)}, ${formatUserDepth(liveWeather.waveMeters, regionalPrefs)}`;
+  }, [liveWeather, regionalPrefs]);
 
   const topHeadlinesKey = useMemo(
     () =>
@@ -482,13 +511,13 @@ export const BugunRoleHome: React.FC<BugunRoleHomeProps> = ({
 
   return (
     <section
+      className="caelus-bugun-home-section"
       data-testid="bugun-role-home"
       data-active-role={role}
       aria-label={copy.questionTitle}
       style={{
         background: 'var(--caelus-canvas, #040B14)',
         borderBottom: '1px solid var(--caelus-border-subtle, #16304D)',
-        padding: '20px 28px',
         color: 'var(--caelus-ink-primary)',
       }}
     >
@@ -603,12 +632,8 @@ export const BugunRoleHome: React.FC<BugunRoleHomeProps> = ({
 
         {/* Role-Tailored 3-Fact Summary Strip (Strictly Real Counts or "No data") */}
         <div
+          className="caelus-bugun-metrics-grid"
           data-testid="bugun-role-metrics"
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))',
-            gap: '10px',
-          }}
         >
           {roleMetrics.map((m) => (
             <div
@@ -695,16 +720,9 @@ export const BugunRoleHome: React.FC<BugunRoleHomeProps> = ({
           />
         )}
 
-        {/* Main 2-Column Split on Desktop: Ranked Situation Cards + Cached 1x/Day Morning Brief */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-            gap: '14px',
-            alignItems: 'start',
-          }}
-        >
-          {/* Left / Primary: Ranked Situation Cards Stack */}
+        {/* Main 2-Column Split on Desktop (Wide Layout) / Single-Column Card Stack on Mobile */}
+        <div className="caelus-bugun-main-grid">
+          {/* Left / Primary: Ranked Situation Cards Stack (Swipeable on Touch/Mobile) */}
           <div
             data-testid="bugun-situation-stack"
             style={{
@@ -714,7 +732,7 @@ export const BugunRoleHome: React.FC<BugunRoleHomeProps> = ({
               minWidth: 0,
             }}
           >
-            {cards.length === 0 ? (
+            {orderedCards.length === 0 ? (
               <div
                 data-testid="bugun-calm-empty-card"
                 style={{
@@ -759,160 +777,208 @@ export const BugunRoleHome: React.FC<BugunRoleHomeProps> = ({
                 </div>
               </div>
             ) : (
-              cards.map((card) => {
+              orderedCards.map((card) => {
                 const sevStyle = resolveSeverityColors(card.severity, lighting);
                 const evidenceOpen = Boolean(openEvidenceIds[card.id]);
+                const isAck = Boolean(acknowledgedIds[card.id]);
                 return (
-                  <article
+                  <SwipeableSituationCard
                     key={card.id}
-                    data-testid="bugun-situation-card"
-                    data-severity={card.severity}
-                    data-category={card.category}
-                    style={{
-                      background: 'var(--caelus-surface)',
-                      border: '1px solid var(--caelus-border-subtle)',
-                      borderLeft: `3px solid ${sevStyle.border}`,
-                      padding: '14px 16px',
-                      borderRadius: '0px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '8px',
-                    }}
+                    cardId={card.id}
+                    acknowledged={isAck}
+                    onSwipePrimary={() => onSituationAction(card.action)}
+                    onSwipeToggleAck={() => toggleCardAck(card.id)}
                   >
-                    <div
+                    <article
+                      data-testid="bugun-situation-card"
+                      data-card-id={card.id}
+                      data-severity={card.severity}
+                      data-category={card.category}
+                      data-acknowledged={isAck ? 'true' : 'false'}
                       style={{
+                        background: 'var(--caelus-surface)',
+                        border: '1px solid var(--caelus-border-subtle)',
+                        borderLeft: `3px solid ${sevStyle.border}`,
+                        padding: '14px 16px',
+                        borderRadius: '0px',
                         display: 'flex',
-                        flexWrap: 'wrap',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
+                        flexDirection: 'column',
                         gap: '8px',
                       }}
                     >
-                      <span
-                        className="caelus-telemetry-num"
-                        style={{
-                          fontSize: '11px',
-                          fontWeight: 700,
-                          letterSpacing: '0.08em',
-                          padding: '2px 6px',
-                          color: sevStyle.fg,
-                          background: sevStyle.bg,
-                          border: `1px solid ${sevStyle.border}`,
-                          borderRadius: '0px',
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '5px',
-                        }}
-                      >
-                        {card.severity !== 'action' && <AlertTriangle size={11} />}
-                        <span>{copy.severityLabels[card.severity]}</span>
-                      </span>
-                      <span
-                        className="caelus-telemetry-num"
-                        style={{ fontSize: '11px', color: 'var(--caelus-ink-muted)' }}
-                      >
-                        {card.evidence.ruleId}
-                      </span>
-                    </div>
-
-                    <div
-                      data-testid="bugun-card-headline"
-                      style={{
-                        fontSize: '14px',
-                        fontWeight: 700,
-                        color: 'var(--caelus-ink-primary)',
-                        lineHeight: 1.35,
-                      }}
-                    >
-                      {card.headline}
-                    </div>
-
-                    <p
-                      data-testid="bugun-card-reason"
-                      style={{
-                        margin: 0,
-                        fontSize: '13px',
-                        color: 'var(--caelus-ink-secondary)',
-                        lineHeight: 1.45,
-                      }}
-                    >
-                      {card.reason}
-                    </p>
-
-                    <div
-                      style={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '8px',
-                        paddingTop: '4px',
-                      }}
-                    >
-                      <button
-                        type="button"
-                        data-testid="bugun-card-action"
-                        className="caelus-btn-primary"
-                        onClick={() => onSituationAction(card.action)}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '6px',
-                          height: '32px',
-                          padding: '0 12px',
-                          fontSize: '12px',
-                          fontWeight: 700,
-                          borderRadius: '0px',
-                        }}
-                      >
-                        <span>{card.actionLabel}</span>
-                        <ArrowRight size={13} />
-                      </button>
-
-                      <button
-                        type="button"
-                        data-testid="bugun-card-evidence-btn"
-                        aria-expanded={evidenceOpen}
-                        className="caelus-btn-ghost"
-                        onClick={() => toggleEvidence(card.id)}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: '5px',
-                          height: '30px',
-                          padding: '0 10px',
-                          fontSize: '12px',
-                          borderRadius: '0px',
-                        }}
-                      >
-                        <FileSearch size={12} />
-                        <span>{evidenceOpen ? copy.evidenceHide : copy.evidenceShow}</span>
-                      </button>
-                    </div>
-
-                    {evidenceOpen && (
                       <div
-                        data-testid="bugun-card-evidence-drawer"
-                        className="caelus-telemetry-num"
                         style={{
-                          marginTop: '4px',
-                          padding: '8px 10px',
-                          background: 'var(--caelus-canvas)',
-                          border: '1px solid var(--caelus-border-subtle)',
-                          fontSize: '11.5px',
-                          color: 'var(--caelus-ink-secondary)',
                           display: 'flex',
-                          flexDirection: 'column',
-                          gap: '3px',
-                          overflowWrap: 'anywhere',
+                          flexWrap: 'wrap',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '8px',
                         }}
                       >
-                        <div>{`${copy.evidenceRuleLabel}: ${card.evidence.ruleId}`}</div>
-                        <div>{`${copy.evidenceSourceLabel}: ${card.evidence.sourceLabel} (${card.evidence.sourceUrl})`}</div>
-                        <div>{`${copy.evidenceObservedLabel}: ${card.evidence.observedUtc}`}</div>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                          <span
+                            className="caelus-telemetry-num"
+                            style={{
+                              fontSize: '11px',
+                              fontWeight: 700,
+                              letterSpacing: '0.08em',
+                              padding: '2px 6px',
+                              color: sevStyle.fg,
+                              background: sevStyle.bg,
+                              border: `1px solid ${sevStyle.border}`,
+                              borderRadius: '0px',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                            }}
+                          >
+                            {card.severity !== 'action' && <AlertTriangle size={11} />}
+                            <span>{copy.severityLabels[card.severity]}</span>
+                          </span>
+                          {isAck && (
+                            <span
+                              data-testid={`bugun-card-ack-badge-${card.id}`}
+                              className="caelus-telemetry-num"
+                              style={{
+                                fontSize: '10.5px',
+                                fontWeight: 700,
+                                padding: '2px 6px',
+                                border: '1px solid var(--caelus-border-strong)',
+                                color: 'var(--caelus-ink-secondary)',
+                              }}
+                            >
+                              {mobileCopy.acknowledgedBadge}
+                            </span>
+                          )}
+                        </div>
+                        <span
+                          className="caelus-telemetry-num"
+                          style={{ fontSize: '11px', color: 'var(--caelus-ink-muted)' }}
+                        >
+                          {card.evidence.ruleId}
+                        </span>
                       </div>
-                    )}
-                  </article>
+
+                      <div
+                        data-testid="bugun-card-headline"
+                        style={{
+                          fontSize: '14px',
+                          fontWeight: 700,
+                          color: 'var(--caelus-ink-primary)',
+                          lineHeight: 1.35,
+                        }}
+                      >
+                        {card.headline}
+                      </div>
+
+                      <p
+                        data-testid="bugun-card-reason"
+                        style={{
+                          margin: 0,
+                          fontSize: '13px',
+                          color: 'var(--caelus-ink-secondary)',
+                          lineHeight: 1.45,
+                        }}
+                      >
+                        {card.reason}
+                      </p>
+
+                      <div
+                        style={{
+                          display: 'flex',
+                          flexWrap: 'wrap',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '8px',
+                          paddingTop: '4px',
+                        }}
+                      >
+                        <button
+                          type="button"
+                          data-testid="bugun-card-action"
+                          className="caelus-btn-primary caelus-mobile-touch-btn"
+                          onClick={() => onSituationAction(card.action)}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                            minHeight: '34px',
+                            padding: '0 12px',
+                            fontSize: '12px',
+                            fontWeight: 700,
+                            borderRadius: '0px',
+                          }}
+                        >
+                          <span>{card.actionLabel}</span>
+                          <ArrowRight size={13} />
+                        </button>
+
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                          <button
+                            type="button"
+                            data-testid={`bugun-card-ack-${card.id}`}
+                            aria-pressed={isAck}
+                            className="caelus-btn-ghost"
+                            onClick={() => toggleCardAck(card.id)}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              minHeight: '30px',
+                              padding: '0 9px',
+                              fontSize: '11.5px',
+                              borderRadius: '0px',
+                            }}
+                          >
+                            <span>{isAck ? mobileCopy.swipeRestoreBtn : mobileCopy.swipeAckBtn}</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            data-testid="bugun-card-evidence-btn"
+                            aria-expanded={evidenceOpen}
+                            className="caelus-btn-ghost"
+                            onClick={() => toggleEvidence(card.id)}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '5px',
+                              minHeight: '30px',
+                              padding: '0 10px',
+                              fontSize: '12px',
+                              borderRadius: '0px',
+                            }}
+                          >
+                            <FileSearch size={12} />
+                            <span>{evidenceOpen ? copy.evidenceHide : copy.evidenceShow}</span>
+                          </button>
+                        </div>
+                      </div>
+
+                      {evidenceOpen && (
+                        <div
+                          data-testid="bugun-card-evidence-drawer"
+                          className="caelus-telemetry-num"
+                          style={{
+                            marginTop: '4px',
+                            padding: '8px 10px',
+                            background: 'var(--caelus-canvas)',
+                            border: '1px solid var(--caelus-border-subtle)',
+                            fontSize: '11.5px',
+                            color: 'var(--caelus-ink-secondary)',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: '3px',
+                            overflowWrap: 'anywhere',
+                          }}
+                        >
+                          <div>{`${copy.evidenceRuleLabel}: ${card.evidence.ruleId}`}</div>
+                          <div>{`${copy.evidenceSourceLabel}: ${card.evidence.sourceLabel} (${card.evidence.sourceUrl})`}</div>
+                          <div>{`${copy.evidenceObservedLabel}: ${formatUserTimestamp(card.evidence.observedUtc, locale, regionalPrefs.timeZoneMode, activeWeatherCoords)}`}</div>
+                        </div>
+                      )}
+                    </article>
+                  </SwipeableSituationCard>
                 );
               })
             )}

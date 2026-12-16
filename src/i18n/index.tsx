@@ -61,6 +61,34 @@ export {
 export type CaelusLocale = 'tr' | 'en' | 'el' | 'fr';
 
 export const SUPPORTED_LOCALES: readonly CaelusLocale[] = ['tr', 'en', 'el', 'fr'] as const;
+export const USER_LOCALE_STORAGE_KEY = 'caelus.user.locale.v1';
+
+export function readStoredUserLocale(
+  storage?: Pick<Storage, 'getItem'> | null
+): CaelusLocale | null {
+  try {
+    const st = storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+    const saved = st?.getItem(USER_LOCALE_STORAGE_KEY);
+    if (saved === 'tr' || saved === 'en' || saved === 'el' || saved === 'fr') {
+      return saved;
+    }
+  } catch {
+    // ignore storage restrictions
+  }
+  return null;
+}
+
+export function writeStoredUserLocale(
+  locale: CaelusLocale,
+  storage?: Pick<Storage, 'setItem'> | null
+): void {
+  try {
+    const st = storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+    st?.setItem(USER_LOCALE_STORAGE_KEY, locale);
+  } catch {
+    // ignore storage restrictions
+  }
+}
 
 export const LOCALE_METADATA: Record<
   CaelusLocale,
@@ -322,6 +350,7 @@ export const I18nProvider: React.FC<{
     const bcp47Locale = SHORT_TO_BCP47[locale] ?? 'en-US';
     const applyLocale = (next: CaelusLocale) => {
       setActiveLocale(next);
+      writeStoredUserLocale(next);
       setLocaleState(next);
       if (typeof document !== 'undefined') {
         document.documentElement.lang = SHORT_TO_BCP47[next] ?? next;
@@ -337,6 +366,7 @@ export const I18nProvider: React.FC<{
           const idx = SUPPORTED_LOCALES.indexOf(prev);
           const next = SUPPORTED_LOCALES[(idx + 1) % SUPPORTED_LOCALES.length];
           setActiveLocale(next);
+          writeStoredUserLocale(next);
           if (typeof document !== 'undefined') {
             document.documentElement.lang = SHORT_TO_BCP47[next] ?? next;
           }

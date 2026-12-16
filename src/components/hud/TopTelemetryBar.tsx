@@ -22,7 +22,10 @@ import {
   Bell,
 } from "lucide-react";
 import type { DaemonHealthContract, ProvenanceEnvelope } from "../../../contracts/neon_carbon_bridge";
-import { useI18n, type CaelusLocale } from "../../i18n";
+import { useI18n, LOCALE_METADATA, SUPPORTED_LOCALES, type CaelusLocale } from "../../i18n";
+import type { TimeZoneMode, UnitSystemPreset } from "../../domain/mobile/mobileBridgeCopy";
+import { useUserRegionalPrefs } from "../../domain/preferences/useUserRegionalPrefs";
+import type { CurrencyCode } from "../../domain/ports/portLocaleUnits";
 import type { AppThemeMode } from "../../styles/themeMode";
 import {
   getLightingThemeLabel,
@@ -98,6 +101,9 @@ interface TopTelemetryBarProps {
   /** PR 3: Top-center Çekirdek bar deterministic query submission & Core launch. */
   onSubmitCoreQuery?: (query: string) => void;
   onOpenCore?: () => void;
+  /** PR 6: Reusable Red-Light Bridge Night Mode state & toggle. */
+  bridgeNightOpen?: boolean;
+  onToggleBridgeNight?: () => void;
 }
 
 export const WDDM_VRAM_OPTIMIZED_TARGET_MIB = 150;
@@ -114,6 +120,19 @@ const TOPBAR_V6_COPY: Record<
     lightingAria: string;
     shipBellLabel: string;
     shipBellAria: string;
+    bridgeBtnLabel: string;
+    bridgeBtnAria: string;
+    languageLabel: string;
+    languageAria: string;
+    unitsLabel: string;
+    unitsAria: string;
+    unitPresets: Record<UnitSystemPreset, string>;
+    timeZoneLabel: string;
+    timeZoneAria: string;
+    timeZoneModes: Record<TimeZoneMode, string>;
+    currencyLabel: string;
+    currencyAria: string;
+    currencyOptions: Record<CurrencyCode, string>;
   }
 > = {
   tr: {
@@ -126,6 +145,23 @@ const TOPBAR_V6_COPY: Record<
     lightingAria: "Gündüz, alacakaranlık ve gece aydınlatma teması",
     shipBellLabel: "Kritik Çan",
     shipBellAria: "Yalnızca kritik uyarılar için kısa gemi çanı sesini aç veya kapat",
+    bridgeBtnLabel: "Köprü Gece",
+    bridgeBtnAria: "Köprü Gece Modunu aç veya kapat (kırmızı gece görüşü)",
+    languageLabel: "Dil",
+    languageAria: "Uygulama dilini seç",
+    unitsLabel: "Birimler",
+    unitsAria: "Mesafe, hız, derinlik ve sıcaklık birimi seç",
+    unitPresets: {
+      nautical: "Denizcilik (NM · kn · m · °C)",
+      metric: "Metrik (km · km/h · m · °C)",
+      imperial_depth: "Ayak / °F (NM · kn · ft · °F)",
+    },
+    timeZoneLabel: "Saat Dilimi",
+    timeZoneAria: "Saat dilimi görünümünü seç",
+    timeZoneModes: { utc: "UTC", local: "Cihaz Yerel", ship_port: "Gemi / Liman Yerel" },
+    currencyLabel: "Para Birimi",
+    currencyAria: "Tercih edilen para birimini seç",
+    currencyOptions: { EUR: "EUR (€)", USD: "USD ($)", GBP: "GBP (£)", TRY: "TRY (₺)" },
   },
   en: {
     toolsLabel: "Settings",
@@ -137,6 +173,23 @@ const TOPBAR_V6_COPY: Record<
     lightingAria: "Day, dusk, and night lighting theme",
     shipBellLabel: "Alert Bell",
     shipBellAria: "Toggle short ship-bell sound for critical alerts only",
+    bridgeBtnLabel: "Bridge Night",
+    bridgeBtnAria: "Toggle Bridge Night Mode (red-light night vision)",
+    languageLabel: "Language",
+    languageAria: "Select application language",
+    unitsLabel: "Units",
+    unitsAria: "Select distance, speed, depth and temperature units",
+    unitPresets: {
+      nautical: "Nautical (NM · kn · m · °C)",
+      metric: "Metric (km · km/h · m · °C)",
+      imperial_depth: "Feet / °F (NM · kn · ft · °F)",
+    },
+    timeZoneLabel: "Time Zone",
+    timeZoneAria: "Select timestamp time zone",
+    timeZoneModes: { utc: "UTC", local: "Device Local", ship_port: "Ship / Port Local" },
+    currencyLabel: "Currency",
+    currencyAria: "Select preferred display currency",
+    currencyOptions: { EUR: "EUR (€)", USD: "USD ($)", GBP: "GBP (£)", TRY: "TRY (₺)" },
   },
   el: {
     toolsLabel: "Ρυθμίσεις",
@@ -148,6 +201,23 @@ const TOPBAR_V6_COPY: Record<
     lightingAria: "Θέμα φωτισμού ημέρας, λυκόφωτος και νύχτας",
     shipBellLabel: "Καμπάνα",
     shipBellAria: "Ενεργοποίηση ή απενεργοποίηση σύντομης καμπάνας πλοίου για κρίσιμες ειδοποιήσεις",
+    bridgeBtnLabel: "Νύχτα Γέφυρας",
+    bridgeBtnAria: "Εναλλαγή Νυχτερινής Λειτουργίας Γέφυρας",
+    languageLabel: "Γλώσσα",
+    languageAria: "Επιλογή γλώσσας εφαρμογής",
+    unitsLabel: "Μονάδες",
+    unitsAria: "Επιλογή μονάδων απόστασης, ταχύτητας, βάθους και θερμοκρασίας",
+    unitPresets: {
+      nautical: "Ναυτικές (NM · kn · m · °C)",
+      metric: "Μετρικές (km · km/h · m · °C)",
+      imperial_depth: "Πόδια / °F (NM · kn · ft · °F)",
+    },
+    timeZoneLabel: "Ζώνη Ώρας",
+    timeZoneAria: "Επιλογή ζώνης ώρας",
+    timeZoneModes: { utc: "UTC", local: "Τοπική Συσκευής", ship_port: "Τοπική Πλοίου / Λιμένα" },
+    currencyLabel: "Νόμισμα",
+    currencyAria: "Επιλογή προτιμώμενου νομίσματος",
+    currencyOptions: { EUR: "EUR (€)", USD: "USD ($)", GBP: "GBP (£)", TRY: "TRY (₺)" },
   },
   fr: {
     toolsLabel: "Paramètres",
@@ -159,6 +229,23 @@ const TOPBAR_V6_COPY: Record<
     lightingAria: "Thème d’éclairage jour, crépuscule et nuit",
     shipBellLabel: "Cloche",
     shipBellAria: "Activer ou désactiver la courte cloche de bord pour les alertes critiques uniquement",
+    bridgeBtnLabel: "Nuit Passerelle",
+    bridgeBtnAria: "Activer ou quitter le Mode Nuit Passerelle (lumière rouge)",
+    languageLabel: "Langue",
+    languageAria: "Choisir la langue de l’application",
+    unitsLabel: "Unités",
+    unitsAria: "Choisir les unités de distance, vitesse, profondeur et température",
+    unitPresets: {
+      nautical: "Nautique (NM · kn · m · °C)",
+      metric: "Métrique (km · km/h · m · °C)",
+      imperial_depth: "Pieds / °F (NM · kn · ft · °F)",
+    },
+    timeZoneLabel: "Fuseau Horaire",
+    timeZoneAria: "Choisir le fuseau horaire d’affichage",
+    timeZoneModes: { utc: "UTC", local: "Local Appareil", ship_port: "Local Navire / Port" },
+    currencyLabel: "Devise",
+    currencyAria: "Choisir la devise préférée",
+    currencyOptions: { EUR: "EUR (€)", USD: "USD ($)", GBP: "GBP (£)", TRY: "TRY (₺)" },
   },
 };
 
@@ -205,10 +292,13 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
   onOpenCommandOS,
   onSubmitCoreQuery,
   onOpenCore,
+  bridgeNightOpen = false,
+  onToggleBridgeNight,
 }) => {
-  const { t, tf, locale, cycleLocale } = useI18n();
+  const { t, tf, locale, setLocale, cycleLocale } = useI18n();
   const copy = TOPBAR_V6_COPY[locale] ?? TOPBAR_V6_COPY.en;
   const menuCopy = MENU_COPY_BY_LOCALE[locale] ?? MENU_COPY_BY_LOCALE.en;
+  const { prefs: regionalPrefs, updatePrefs: updateRegionalPrefs } = useUserRegionalPrefs();
   const daemonStore = useCarbonDaemonStore();
   const [showProvenance, setShowProvenance] = useState(false);
   const [toolsOpen, setToolsOpen] = useState<boolean>(computeDefaultToolsOpen);
@@ -433,7 +523,11 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
             )}
             {distanceNm !== null && (
               <span className="caelus-telemetry-num" style={{ color: "var(--caelus-live-turquoise, #2DD4BF)", flexShrink: 0 }}>
-                <TelemetryNumber value={distanceNm} unit={tf("unit-nm")} decimals={1} />
+                <TelemetryNumber
+                  value={regionalPrefs.distance === "km" ? distanceNm * 1.852 : distanceNm}
+                  unit={regionalPrefs.distance === "km" ? "km" : tf("unit-nm")}
+                  decimals={1}
+                />
               </span>
             )}
             {hasSelectionContext && crumbFacility && (
@@ -733,6 +827,141 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                 </button>
               </>
             )}
+
+            {onToggleBridgeNight && (
+              <button
+                type="button"
+                data-testid="settings-bridge-night-btn"
+                aria-pressed={bridgeNightOpen}
+                aria-label={copy.bridgeBtnAria}
+                title={copy.bridgeBtnAria}
+                onClick={onToggleBridgeNight}
+                className={bridgeNightOpen ? "caelus-btn-primary" : "caelus-btn-ghost"}
+                style={{
+                  height: "26px",
+                  padding: "0 8px",
+                  fontSize: "11px",
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "4px",
+                  borderColor: bridgeNightOpen ? "#DC2626" : undefined,
+                }}
+              >
+                <Moon size={11} />
+                <span>{copy.bridgeBtnLabel}</span>
+              </button>
+            )}
+
+            {/* User Language, Units, Time Zone & Currency Preferences (PR 6) */}
+            <div
+              data-testid="settings-regional-prefs"
+              style={{
+                display: "inline-flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                gap: "6px",
+                paddingLeft: "6px",
+                borderLeft: "1px solid var(--caelus-border-subtle)",
+              }}
+            >
+              <select
+                data-testid="settings-language-select"
+                aria-label={copy.languageAria}
+                title={copy.languageLabel}
+                value={locale}
+                onChange={(e) => setLocale(e.target.value as CaelusLocale)}
+                style={{
+                  height: "26px",
+                  padding: "0 6px",
+                  fontSize: "11px",
+                  borderRadius: "0px",
+                  background: "var(--caelus-canvas)",
+                  color: "var(--caelus-ink-primary)",
+                  border: "1px solid var(--caelus-border-strong)",
+                }}
+              >
+                {SUPPORTED_LOCALES.map((code) => (
+                  <option key={code} value={code}>
+                    {`${LOCALE_METADATA[code].shortLabel} · ${LOCALE_METADATA[code].nativeLabel}`}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                data-testid="settings-units-select"
+                aria-label={copy.unitsAria}
+                title={copy.unitsLabel}
+                value={regionalPrefs.unitPreset}
+                onChange={(e) =>
+                  updateRegionalPrefs({ unitPreset: e.target.value as UnitSystemPreset })
+                }
+                style={{
+                  height: "26px",
+                  padding: "0 6px",
+                  fontSize: "11px",
+                  borderRadius: "0px",
+                  background: "var(--caelus-canvas)",
+                  color: "var(--caelus-ink-primary)",
+                  border: "1px solid var(--caelus-border-strong)",
+                }}
+              >
+                {(["nautical", "metric", "imperial_depth"] as const).map((preset) => (
+                  <option key={preset} value={preset}>
+                    {copy.unitPresets[preset]}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                data-testid="settings-timezone-select"
+                aria-label={copy.timeZoneAria}
+                title={copy.timeZoneLabel}
+                value={regionalPrefs.timeZoneMode}
+                onChange={(e) =>
+                  updateRegionalPrefs({ timeZoneMode: e.target.value as TimeZoneMode })
+                }
+                style={{
+                  height: "26px",
+                  padding: "0 6px",
+                  fontSize: "11px",
+                  borderRadius: "0px",
+                  background: "var(--caelus-canvas)",
+                  color: "var(--caelus-ink-primary)",
+                  border: "1px solid var(--caelus-border-strong)",
+                }}
+              >
+                {(["utc", "local", "ship_port"] as const).map((tz) => (
+                  <option key={tz} value={tz}>
+                    {copy.timeZoneModes[tz]}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                data-testid="settings-currency-select"
+                aria-label={copy.currencyAria}
+                title={copy.currencyLabel}
+                value={regionalPrefs.currency}
+                onChange={(e) =>
+                  updateRegionalPrefs({ currency: e.target.value as CurrencyCode })
+                }
+                style={{
+                  height: "26px",
+                  padding: "0 6px",
+                  fontSize: "11px",
+                  borderRadius: "0px",
+                  background: "var(--caelus-canvas)",
+                  color: "var(--caelus-ink-primary)",
+                  border: "1px solid var(--caelus-border-strong)",
+                }}
+              >
+                {(["EUR", "USD", "GBP", "TRY"] as const).map((cur) => (
+                  <option key={cur} value={cur}>
+                    {copy.currencyOptions[cur]}
+                  </option>
+                ))}
+              </select>
+            </div>
 
             {visionCtx && !boardMode && (
               <div

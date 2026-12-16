@@ -9,7 +9,6 @@ import {
   formatDepthBandForUnit,
   loadUnitPrefs,
   resolvePortTimeZone,
-  saveUnitPrefs,
   type CurrencyCode,
   type DepthUnit,
   type DistanceUnit,
@@ -17,6 +16,10 @@ import {
   type TempUnit,
   type UserUnitPrefs,
 } from '../../domain/ports/portLocaleUnits';
+import {
+  REGIONAL_PREFS_CHANGE_EVENT,
+  writeUserRegionalPrefs,
+} from '../../domain/preferences/userRegionalPrefs';
 import type { PortActivitySummary } from '../../domain/portwatch/portwatch';
 import type { NavWarningItem } from '../../domain/navwarnings/parser';
 
@@ -127,10 +130,16 @@ export const PortGlobalIntelSection: React.FC<{
   const updateUnits = (patch: Partial<UserUnitPrefs>) => {
     setUnits((prev) => {
       const next = { ...prev, ...patch };
-      saveUnitPrefs(next);
+      writeUserRegionalPrefs(next);
       return next;
     });
   };
+
+  useEffect(() => {
+    const onRegionalChange = () => setUnits(loadUnitPrefs());
+    window.addEventListener(REGIONAL_PREFS_CHANGE_EVENT, onRegionalChange);
+    return () => window.removeEventListener(REGIONAL_PREFS_CHANGE_EVENT, onRegionalChange);
+  }, []);
 
   const tzInfo = useMemo(
     () => resolvePortTimeZone(lat, lon, new Date(), lang === 'tr' ? 'tr-TR' : 'en-GB'),

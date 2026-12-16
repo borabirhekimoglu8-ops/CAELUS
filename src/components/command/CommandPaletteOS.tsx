@@ -18,7 +18,8 @@ export type CommandQuickActionId =
   | "lighting_auto"
   | "lighting_day"
   | "lighting_dusk"
-  | "lighting_night";
+  | "lighting_night"
+  | "toggle_bridge_night_mode";
 
 interface CommandPaletteOSProps {
   airgapStrict: boolean;
@@ -198,6 +199,36 @@ export const CommandPaletteOS: React.FC<CommandPaletteOSProps> = ({
         payload: lm.id,
       });
     }
+
+    const bridgeCopy =
+      locale === "tr"
+        ? {
+            title: "Köprü Gece Modu (Kırmızı Gece Görüşü)",
+            subtitle: "Kırmızı palet, büyük dokunma alanları, otomatik karartma, tam ekran — ECDIS/OT bağlantısı yoktur",
+          }
+        : locale === "el"
+          ? {
+              title: "Νυχτερινή Λειτουργία Γέφυρας (Κόκκινος φωτισμός)",
+              subtitle: "Κόκκινη παλέτα, μεγάλα πλήκτρα αφής, αυτόματη εξασθένηση, πλήρης οθόνη — χωρίς σύνδεση ECDIS/OT",
+            }
+          : locale === "fr"
+            ? {
+                title: "Mode Nuit Passerelle (Vision nocturne rouge)",
+                subtitle: "Palette rouge, grandes zones tactiles, atténuation auto, plein écran — sans lien ECDIS/OT",
+              }
+            : {
+                title: "Bridge Night Mode (Red-Light Night Vision)",
+                subtitle: "Red palette, large touch targets, auto-dim, full screen — zero ECDIS/OT link",
+              };
+    docs.push({
+      id: "action:toggle_bridge_night_mode",
+      category: "action",
+      code: "BRIDGE · NIGHT",
+      title: bridgeCopy.title,
+      subtitle: bridgeCopy.subtitle,
+      keywords: `bridge night köprü gece red kırmızı night vision ecdis ${bridgeCopy.title}`,
+      payload: "toggle_bridge_night_mode" as CommandQuickActionId,
+    });
 
     return docs;
   }, [locale, t, tf, vessels]);

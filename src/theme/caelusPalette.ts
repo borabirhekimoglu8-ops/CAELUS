@@ -260,6 +260,35 @@ export interface LightingChangeDetail {
   resolved: ResolvedLightingTheme;
 }
 
+let lightingSwitchToken = 0;
+
+/**
+ * Commits the new theme's computed colours with transitions frozen, then re-enables
+ * transitions after two animation frames so later hover/focus animations still run.
+ */
+function releaseLightingSwitchFreeze(root: HTMLElement): void {
+  const token = ++lightingSwitchToken;
+  const release = () => {
+    if (token === lightingSwitchToken) delete root.dataset.lightingSwitching;
+  };
+  if (typeof window === 'undefined') {
+    release();
+    return;
+  }
+  try {
+    // Force a synchronous style flush so every element adopts the new tokens instantly.
+    void window.getComputedStyle(root).color;
+    if (document.body) void window.getComputedStyle(document.body).backgroundColor;
+  } catch {
+    // ignore environments without full CSSOM support
+  }
+  if (typeof window.requestAnimationFrame === 'function') {
+    window.requestAnimationFrame(() => window.requestAnimationFrame(release));
+  } else {
+    window.setTimeout(release, 32);
+  }
+}
+
 /**
  * Applies `data-lighting` and `data-lighting-pref` to `<html>`, persists manual/auto preference
  * to `localStorage`, and notifies active MapLibre charts via `caelus-lighting-change`.
@@ -270,11 +299,16 @@ export function applyLightingThemeToDom(
 ): ResolvedLightingTheme {
   const resolved = resolveLightingTheme(pref, now);
   if (typeof document !== 'undefined') {
-    document.documentElement.dataset.lighting = resolved;
-    document.documentElement.dataset.lightingPref = pref;
+    const root = document.documentElement;
+    // Freeze colour transitions while the theme tokens swap, so no element is left
+    // half-way between two themes (e.g. day text on a night rail) for a few frames.
+    root.dataset.lightingSwitching = 'true';
+    root.dataset.lighting = resolved;
+    root.dataset.lightingPref = pref;
     // Ensure legacy inline ECDIS overrides never mask data-lighting surface/canvas tokens.
-    document.documentElement.style.removeProperty('--caelus-surface');
-    document.documentElement.style.removeProperty('--caelus-bg');
+    root.style.removeProperty('--caelus-surface');
+    root.style.removeProperty('--caelus-bg');
+    releaseLightingSwitchFreeze(root);
   }
   try {
     if (typeof window !== 'undefined' && window.localStorage) {
