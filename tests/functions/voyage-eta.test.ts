@@ -5,16 +5,20 @@ import { onRequestGet as seaStateGet } from '../../functions/api/v1/sea-state';
 
 const ctx = (path: string) => ({ request: new Request(`https://x${path}`), env: {}, params: {} }) as never;
 
+const now = Date.now();
+const baseTime = new Date(now - (now % 3_600_000)).toISOString().slice(0, 16);
+const baseHourlyStart = new Date(now - (now % 3_600_000)).toISOString().slice(0, 16);
+
 const marine = (h: number) => ({
-  current: { time: '2026-12-10T12:00', wave_height: h, wave_direction: 250, wave_period: 6.5 },
+  current: { time: baseTime, wave_height: h, wave_direction: 250, wave_period: 6.5 },
   hourly: {
-    time: Array.from({ length: 192 }, (_, i) => new Date(Date.parse('2026-12-10T00:00:00Z') + i * 3_600_000).toISOString().slice(0, 16)),
+    time: Array.from({ length: 192 }, (_, i) => new Date(Date.parse(baseHourlyStart) + i * 3_600_000).toISOString().slice(0, 16)),
     wave_height: Array.from({ length: 192 }, () => h),
   },
 });
 const weather = {
-  current: { time: '2026-12-10T12:00', wind_speed_10m: 18, wind_direction_10m: 240 },
-  hourly: { time: ['2026-12-10T12:00'], wind_speed_10m: [18] },
+  current: { time: baseTime, wind_speed_10m: 18, wind_direction_10m: 240 },
+  hourly: { time: [baseTime], wind_speed_10m: [18] },
 };
 
 /** Upstreams: Wikidata gives MMSI 230629000; Digitraffic reports a position at 12 kn; Open-Meteo answers. */
