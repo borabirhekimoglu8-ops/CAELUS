@@ -8,6 +8,9 @@ import { assessCpaRisk, type CpaRiskCard, filterRiskCardsByHorizon, sortRiskCard
 import type { OwnShipKinematicState, ColregsCpaAssessment } from '../map/ColregsCpaLayer';
 import { evaluateColregsCpaTarget } from '../map/ColregsCpaLayer';
 import { isCaelusFeatureFlag, readBrowserFeatureFlags } from '../domain/flags/featureFlags';
+import { loadClientProjectionContext } from '../domain/seaTwin/clientRouteContext';
+import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
+import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 
 const EMPTY_GEOJSON: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 
@@ -200,13 +203,13 @@ const COPY: Record<Lang, {
     horizonHours: (h) => '+' + h + ' h',
     notMeasured: 'non mesuré',
     loading: 'évaluation des risques…',
-    noData: 'Aucune carte de risque trouvée pour l\'horizon sélectionné.',
+    noData: 'Aucune carte de risque trouvée pour l'horizon sélectionné.',
     mmsi: 'MMSI / Nom',
     name: 'Nom',
     cpa: 'CPA (nm)',
     tcpa: 'TCPA (min)',
     method: 'Méthode',
-    errorBand: 'Bande d\'erreur (p50/p90 nm)',
+    errorBand: "Bande d'erreur (p50/p90 nm)",
     riskLevel: 'Risque',
     situation: 'Situation',
     responsibility: 'Responsabilité',
@@ -318,7 +321,6 @@ function ensureCpaRiskLayers(map: maplibregl.Map): void {
     if (!map.getLayer(spec.id)) map.addLayer(spec);
   };
 
-  // Vessel pair lines (own ship to target)
   add({
     id: 'cpa-risk-vessel-lines-layer',
     type: 'line',
@@ -331,7 +333,6 @@ function ensureCpaRiskLayers(map: maplibregl.Map): void {
     },
   });
 
-  // CPA intercept points
   add({
     id: 'cpa-risk-cpa-points-layer',
     type: 'circle',
@@ -345,7 +346,6 @@ function ensureCpaRiskLayers(map: maplibregl.Map): void {
     },
   });
 
-  // Danger cones (polygons)
   add({
     id: 'cpa-risk-danger-cones-layer',
     type: 'fill',
@@ -366,7 +366,6 @@ function ensureCpaRiskLayers(map: maplibregl.Map): void {
     },
   });
 
-  // Maneuver arrows
   add({
     id: 'cpa-risk-maneuver-arrows-layer',
     type: 'line',
@@ -378,7 +377,6 @@ function ensureCpaRiskLayers(map: maplibregl.Map): void {
     },
   });
 
-  // AIS targets
   add({
     id: 'cpa-risk-ais-targets-layer',
     type: 'circle',
@@ -411,14 +409,12 @@ function assessmentsToGeoJson(assessments: readonly ColregsCpaAssessment[]): {
     const fillColor = a.riskLevel === 'critical' ? '#B9331C' : '#B4996F';
     const lineColor = a.riskLevel === 'critical' ? '#FF6E54' : '#E5CE9F';
 
-    // Vessel pair line (own ship position to target position)
     vesselLines.push({
       type: 'Feature',
       properties: { mmsi: a.target.mmsi, color },
       geometry: { type: 'LineString', coordinates: [a.target.position, a.ownCpaPosition] },
     });
 
-    // CPA intercept points (own and target)
     cpaPoints.push(
       {
         type: 'Feature',
@@ -432,21 +428,18 @@ function assessmentsToGeoJson(assessments: readonly ColregsCpaAssessment[]): {
       }
     );
 
-    // Danger cone polygon
     dangerCones.push({
       type: 'Feature',
       properties: { mmsi: a.target.mmsi, fillColor, lineColor },
       geometry: { type: 'Polygon', coordinates: [a.dangerConePolygon] },
     });
 
-    // Maneuver arrow
     maneuverArrows.push({
       type: 'Feature',
       properties: { mmsi: a.target.mmsi, color },
       geometry: { type: 'LineString', coordinates: a.maneuverArrowPath },
     });
 
-    // AIS target point
     aisTargets.push({
       type: 'Feature',
       properties: { mmsi: a.target.mmsi, color },
@@ -469,11 +462,44 @@ export interface CpaRiskMapControlProps {
   styleVersion: number;
   locale?: string;
   liveVessels: readonly LiveAisVesselTarget[];
-  seaTwinBeta: boolean;
-  accuracyData: Pick<SeaTwinAccuracy, 'buckets' | 'minSamplesToShow' | 'measuredHorizons'>;
-  ownShip: OwnShipKinematicState | null;
-  projectionContext: ProjectionContext | null;
+  route: ComputedSeaRoute;
+  vessel: VerifiedImoVessel | null;
+  voyageProgress: number;
   onClose: () => void;
+}
+
+type AccuracyState =
+  | { kind: 'loading' }
+  | { kind: 'ok'; data: SeaTwinAccuracy }
+  | { kind: 'unreachable' }
+  | { kind: 'not_yet' };
+
+type RouteCtxState =
+  | { kind: 'idle' }
+  | { kind: 'loading' }
+  | { kind: 'ok'; ctx: ProjectionContext }
+  | { kind: 'failed' };
+
+function toOwnShip(route: ComputedSeaRoute, vessel: VerifiedImoVessel | null, voyageProgress: number): OwnShipKinematicState | null {
+  if (!vessel || route.pathCoords.length < 2) return null;
+  const idx = Math.min(
+    route.pathCoords.length - 1,
+    Math.max(0, Math.round(voyageProgress * Math.max(0, route.pathCoords.length - 1)))
+  );
+  const coord = route.pathCoords[idx];
+  const nextCoord = route.pathCoords[Math.min(idx + 1, route.pathCoords.length - 1)];
+  const dx = nextCoord[0] - coord[0];
+  const dy = nextCoord[1] - coord[1];
+  const cogDeg = Math.atan2(dx, dy) * 180 / Math.PI;
+  const sogKnots = vessel.serviceSpeedKnots ?? 14;
+  return {
+    position: [coord[0], coord[1]] as [number, number],
+    cogDeg: ((cogDeg % 360) + 360) % 360,
+    sogKnots,
+    loaMeters: vessel.loaMeters ?? 100,
+    beamMeters: vessel.beamMeters ?? 18,
+    draftMeters: vessel.draftMeters ?? 5.4,
+  };
 }
 
 export function CpaRiskMapControl({
@@ -481,10 +507,9 @@ export function CpaRiskMapControl({
   styleVersion,
   locale,
   liveVessels,
-  seaTwinBeta,
-  accuracyData,
-  ownShip,
-  projectionContext,
+  route,
+  vessel,
+  voyageProgress,
   onClose,
 }: CpaRiskMapControlProps) {
   const c = COPY[pickLang(locale)];
@@ -495,24 +520,60 @@ export function CpaRiskMapControl({
   const [assessments, setAssessments] = useState<ColregsCpaAssessment[]>([]);
   const [isComputing, setIsComputing] = useState(false);
   const layersInitialized = useRef(false);
+  const [acc, setAcc] = useState<AccuracyState>({ kind: 'loading' });
+  const [routeCtx, setRouteCtx] = useState<RouteCtxState>({ kind: 'idle' });
+
+  // Fetch accuracy data
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    setAcc({ kind: 'loading' });
+    void (async () => {
+      let next: AccuracyState;
+      try {
+        const r = await fetch('/api/v1/sea-twin/accuracy', { headers: { Accept: 'application/json' } });
+        const body = (await r.json().catch(() => null)) as (SeaTwinAccuracy & { ok?: boolean; error?: string }) | null;
+        if (r.ok && body?.ok && Array.isArray(body.buckets)) next = { kind: 'ok', data: body };
+        else if (body?.error === 'NOT_MEASURED_YET') next = { kind: 'not_yet' };
+        else next = { kind: 'unreachable' };
+      } catch {
+        next = { kind: 'unreachable' };
+      }
+      if (!cancelled) setAcc(next);
+    })();
+    return () => { cancelled = true; };
+  }, [open]);
+
+  // Fetch projection context when horizon is picked
+  useEffect(() => {
+    if (!open || horizon === 0 || routeCtx.kind !== 'idle') return;
+    setRouteCtx({ kind: 'loading' });
+    loadClientProjectionContext()
+      .then((ctx) => setRouteCtx({ kind: 'ok', ctx }))
+      .catch(() => setRouteCtx({ kind: 'failed' }));
+  }, [open, horizon, routeCtx.kind]);
 
   // Offered horizons based on measured horizons in accuracy data
   const offeredHorizons = useMemo((): SeaTwinHorizon[] => {
+    if (acc.kind !== 'ok') return [];
     const all = new Set<number>();
-    for (const hs of Object.values(accuracyData.measuredHorizons)) {
+    for (const hs of Object.values(acc.data.measuredHorizons)) {
       for (const h of hs) all.add(h);
     }
     return SEA_TWIN_HORIZONS_H.filter((h) => all.has(h));
-  }, [accuracyData.measuredHorizons]);
+  }, [acc]);
+
+  // Compute ownShip from route + voyageProgress
+  const ownShip = useMemo(() => toOwnShip(route, vessel, voyageProgress), [route, vessel, voyageProgress]);
 
   // Compute risk cards when inputs change
   useEffect(() => {
-    if (!open || !ownShip || horizon === 0) {
+    if (!open || !ownShip || horizon === 0 || acc.kind !== 'ok' || routeCtx.kind === 'idle' || routeCtx.kind === 'loading') {
       setRiskCards([]);
       setAssessments([]);
       return;
     }
-    if (!isCaelusFeatureFlag('sea_twin_beta') && !seaTwinBeta) {
+    if (!isCaelusFeatureFlag('sea_twin_beta')) {
       setRiskCards([]);
       setAssessments([]);
       return;
@@ -520,7 +581,7 @@ export function CpaRiskMapControl({
 
     setIsComputing(true);
     const nowMs = Date.now();
-    const flags = { sea_twin_beta: seaTwinBeta };
+    const flags = { sea_twin_beta: true };
 
     try {
       const cards = assessCpaRisk({
@@ -536,15 +597,14 @@ export function CpaRiskMapControl({
           vesselTypeTr: v.vessel_type,
         })),
         seaTwinVessels: [],
-        seaTwinAccuracy: accuracyData,
-        projectionContext: projectionContext ?? {},
+        seaTwinAccuracy: acc.data,
+        projectionContext: routeCtx.kind === 'ok' ? routeCtx.ctx : {},
         nowMs,
         horizonH: horizon,
         flags,
       });
       setRiskCards(cards);
 
-      // Also compute COLREGs assessments for map view
       const assessed = liveVessels.map((v) =>
         evaluateColregsCpaTarget(ownShip, {
           mmsi: v.mmsi,
@@ -564,7 +624,7 @@ export function CpaRiskMapControl({
     } finally {
       setIsComputing(false);
     }
-  }, [open, horizon, ownShip, liveVessels, seaTwinBeta, accuracyData, projectionContext]);
+  }, [open, horizon, ownShip, liveVessels, acc, routeCtx]);
 
   // Initialize map layers
   useEffect(() => {
@@ -609,10 +669,6 @@ export function CpaRiskMapControl({
   }, [riskCards, horizon]);
 
   const sortedCards = useMemo(() => sortRiskCardsByCpa(filteredCards), [filteredCards]);
-
-  if (!seaTwinBeta || !isCaelusFeatureFlag('sea_twin_beta')) {
-    return null;
-  }
 
   const tabBtn = useCallback((t: Tab, label: string) => (
     <button
@@ -728,6 +784,10 @@ export function CpaRiskMapControl({
     });
   }, []);
 
+  if (!open && !isCaelusFeatureFlag('sea_twin_beta')) {
+    // Still render toggle button even when closed, so user can open it
+  }
+
   return (
     <div
       data-testid="cpa-risk-map-control"
@@ -790,11 +850,13 @@ export function CpaRiskMapControl({
             {([0, ...SEA_TWIN_HORIZONS_H] as const).map(horizonBtn)}
           </div>
 
-          {isComputing && <span style={{ color: '#A8A29E' }}>{c.loading}</span>}
+          {acc.kind === 'loading' && <span style={{ color: '#A8A29E' }}>{c.loading}</span>}
+          {acc.kind === 'unreachable' && <span style={{ color: '#FCD34D' }}>Doğruluk verilerine ulaşılamadı.</span>}
+          {acc.kind === 'not_yet' && <span style={{ color: '#FCD34D' }}>Henüz ölçülmüş tahmin yok.</span>}
 
           {tab === 'cards' && (
             <>
-              {horizon === 0 && (
+              {horizon === 0 && acc.kind === 'ok' && (
                 <span style={{ color: '#A8A29E', fontSize: '11px' }}>
                   {c.horizonNow} — {c.tabCards} {c.horizonHours(1)}–{c.horizonHours(48)} için ufuk seçin.
                 </span>
@@ -804,6 +866,7 @@ export function CpaRiskMapControl({
                   {c.noData}
                 </span>
               )}
+              {isComputing && <span style={{ color: '#A8A29E' }}>{c.loading}</span>}
               {sortedCards.map(riskCardRow)}
             </>
           )}
