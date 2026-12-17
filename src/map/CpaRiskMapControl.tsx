@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
+import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
 import type maplibregl from 'maplibre-gl';
 import type { LiveAisVesselTarget } from '../services/liveMaritimeFeeds';
 import type { SeaTwinAccuracy, SeaTwinHorizon } from '../domain/seaTwin/accuracy';
@@ -68,43 +68,43 @@ const COPY: Record<Lang, {
     btn: 'CPA/TCPA Risk (beta)',
     title: 'CPA/TCPA Risk Analizi',
     close: 'Kapat',
-    tabCards: 'Risk Kartları',
-    tabMap: 'Harita Görünümü',
-    horizonNow: 'Şimdi',
+    tabCards: 'Risk Kartlar�',
+    tabMap: 'Harita G�r�n�m�',
+    horizonNow: '�imdi',
     horizonHours: (h) => '+' + h + ' sa',
-    notMeasured: 'ölçülmedi',
-    loading: 'risk değerlendirmesi yapılıyor…',
-    noData: 'Mevcut ufuk için risk kartı bulunamadı.',
-    mmsi: 'MMSI / İsim',
-    name: 'İsim',
+    notMeasured: '�l��lmedi',
+    loading: 'risk de�erlendirmesi yap�l�yor�',
+    noData: 'Mevcut ufuk i�in risk kart� bulunamad�.',
+    mmsi: 'MMSI / �sim',
+    name: '�sim',
     cpa: 'CPA (nm)',
     tcpa: 'TCPA (dk)',
-    method: 'Yöntem',
-    errorBand: 'Hata Bandı (p50/p90 nm)',
+    method: 'Y�ntem',
+    errorBand: 'Hata Band� (p50/p90 nm)',
     riskLevel: 'Risk',
     situation: 'Durum',
     responsibility: 'Sorumluluk',
     sourceTime: 'Kaynak / Zaman',
-    critical: 'KRİTİK',
+    critical: 'KR�T�K',
     warning: 'UYARI',
-    safe: 'GÜVENLİ',
+    safe: 'G�VENL�',
     giveWay: 'Yol Ver',
     standOn: 'Yol Koru',
-    monitor: 'İzle',
+    monitor: '�zle',
     headOn: 'Pruva Pruvaya',
-    crossingStarboard: 'Sancaktan Kesişme',
-    crossingPort: 'İskeleden Kesişme',
-    overtaking: 'Yetişme',
-    overtaken: 'Yetişilen',
-    safePass: 'Güvenli Geçiş',
-    liveAis: 'Canlı AIS',
-    seaTwinProjected: 'Deniz İkizi Projeksiyonu',
-    measuredOnly: 'Sadece ölçülmüş ufuklar',
+    crossingStarboard: 'Sancaktan Kesi�me',
+    crossingPort: '�skeleden Kesi�me',
+    overtaking: 'Yeti�me',
+    overtaken: 'Yeti�ilen',
+    safePass: 'G�venli Ge�i�',
+    liveAis: 'Canl� AIS',
+    seaTwinProjected: 'Deniz �kizi Projeksiyonu',
+    measuredOnly: 'Sadece �l��lm�� ufuklar',
     p50: 'p50',
     p90: 'p90',
     baseline: 'baz',
-    samples: 'örnek',
-    methods: { stationary: 'duran', route: 'rota', dead_reckoning: 'rota yönü' },
+    samples: '�rnek',
+    methods: { stationary: 'duran', route: 'rota', dead_reckoning: 'rota y�n�' },
   },
   en: {
     btn: 'CPA/TCPA Risk (beta)',
@@ -115,7 +115,7 @@ const COPY: Record<Lang, {
     horizonNow: 'Now',
     horizonHours: (h) => '+' + h + ' h',
     notMeasured: 'not measured',
-    loading: 'assessing risk…',
+    loading: 'assessing risk�',
     noData: 'No risk cards found for the selected horizon.',
     mmsi: 'MMSI / Name',
     name: 'Name',
@@ -149,87 +149,87 @@ const COPY: Record<Lang, {
     methods: { stationary: 'stationary', route: 'route', dead_reckoning: 'dead reckoning' },
   },
   el: {
-    btn: 'CPA/TCPA Κίνδυνος (beta)',
-    title: 'Ανάλυση Κινδύνου CPA/TCPA',
-    close: 'Κλείσιμο',
-    tabCards: 'Κάρτες Κινδύνου',
-    tabMap: 'Χαρτογραφική Εμφάνιση',
-    horizonNow: 'Τώρα',
-    horizonHours: (h) => '+' + h + ' ω',
-    notMeasured: 'δεν μετρήθηκε',
-    loading: 'αξιολόγηση κινδύνου…',
-    noData: 'Δεν βρέθηκαν κάρτες κινδύνου για τον επιλεγμένο ορίζοντα.',
-    mmsi: 'MMSI / Όνομα',
-    name: 'Όνομα',
+    btn: 'CPA/TCPA ???????? (beta)',
+    title: '??????? ???????? CPA/TCPA',
+    close: '??????�?',
+    tabCards: '?????? ????????',
+    tabMap: '???????????? ?�??????',
+    horizonNow: '????',
+    horizonHours: (h) => '+' + h + ' ?',
+    notMeasured: '??? �????????',
+    loading: '?????????? ????????�',
+    noData: '??? �??????? ?????? ???????? ??? ??? ??????�??? ????????.',
+    mmsi: 'MMSI / ???�?',
+    name: '???�?',
     cpa: 'CPA (nm)',
-    tcpa: 'TCPA (λεπτά)',
-    method: 'Μέθοδος',
-    errorBand: 'Ζώνη Σφάλματος (p50/p90 nm)',
-    riskLevel: 'Κίνδυνος',
-    situation: 'Κατάσταση',
-    responsibility: 'Ευθύνη',
-    sourceTime: 'Πηγή / Χρόνος',
-    critical: 'ΚΡΙΤΙΚΟ',
-    warning: 'ΠΡΟΕΙΔΟΠΟΙΗΣΗ',
-    safe: 'ΑΣΦΑΛΕΣ',
-    giveWay: 'Δώστε Προτεραιότητα',
-    standOn: 'Διατηρήστε Πορεία',
-    monitor: 'Παρακολούθηση',
-    headOn: 'Μετώπια Συμπλοκή',
-    crossingStarboard: 'Διασταύρωση Δεξιά',
-    crossingPort: 'Διασταύρωση Αριστερά',
-    overtaking: 'Υπερholing',
-    overtaken: 'Υπερβαινόμενο',
-    safePass: 'Ασφαλής Διέλευση',
+    tcpa: 'TCPA (?????)',
+    method: '???????',
+    errorBand: '???? ????�???? (p50/p90 nm)',
+    riskLevel: '????????',
+    situation: '?????????',
+    responsibility: '??????',
+    sourceTime: '???? / ??????',
+    critical: '???????',
+    warning: '?????????????',
+    safe: '???????',
+    giveWay: '????? ?????????????',
+    standOn: '?????????? ??????',
+    monitor: '?????????????',
+    headOn: '??????? ??�?????',
+    crossingStarboard: '??????????? ?????',
+    crossingPort: '??????????? ????????',
+    overtaking: '????holing',
+    overtaken: '????�????�???',
+    safePass: '??????? ????????',
     liveAis: 'Live AIS',
-    seaTwinProjected: 'Πρόβλεψη Θαλασσινού Διδύμου',
-    measuredOnly: 'Μόνο μετρημένοι ορίζοντες',
+    seaTwinProjected: '???�???? ?????????? ????�??',
+    measuredOnly: '???? �????�???? ?????????',
     p50: 'p50',
     p90: 'p90',
-    baseline: 'βάση',
-    samples: 'δείγματα',
-    methods: { stationary: 'σταθερό', route: 'μονοπάτι', dead_reckoning: 'εκτιμώμενη πορεία' },
+    baseline: '�???',
+    samples: '????�???',
+    methods: { stationary: '???????', route: '�???????', dead_reckoning: '????�?�??? ??????' },
   },
   fr: {
-    btn: 'Risque CPA/TCPA (bêta)',
+    btn: 'Risque CPA/TCPA (b�ta)',
     title: 'Analyse des risques CPA/TCPA',
     close: 'Fermer',
     tabCards: 'Cartes de risque',
     tabMap: 'Vue carte',
     horizonNow: 'Maintenant',
     horizonHours: (h) => '+' + h + ' h',
-    notMeasured: 'non mesuré',
-    loading: 'évaluation des risques…',
-    noData: 'Aucune carte de risque trouvée pour l\'horizon sélectionné.',
+    notMeasured: 'non mesur�',
+    loading: '�valuation des risques�',
+    noData: 'Aucune carte de risque trouv�e pour l\'horizon s�lectionn�.',
     mmsi: 'MMSI / Nom',
     name: 'Nom',
     cpa: 'CPA (nm)',
     tcpa: 'TCPA (min)',
-    method: 'Méthode',
+    method: 'M�thode',
     errorBand: 'Bande d\'erreur (p50/p90 nm)',
     riskLevel: 'Risque',
     situation: 'Situation',
-    responsibility: 'Responsabilité',
+    responsibility: 'Responsabilit�',
     sourceTime: 'Source / Heure',
     critical: 'CRITIQUE',
     warning: 'AVERTISSEMENT',
-    safe: 'SÛR',
-    giveWay: 'Céder le passage',
+    safe: 'S�R',
+    giveWay: 'C�der le passage',
     standOn: 'Maintenir cap',
     monitor: 'Surveiller',
     headOn: 'Rencontre de front',
     crossingStarboard: 'Croissance tribord',
-    crossingPort: 'Croissance bâbord',
-    overtaking: 'Dépassement',
-    overtaken: 'Dépassé',
-    safePass: 'Passage sûr',
+    crossingPort: 'Croissance b�bord',
+    overtaking: 'D�passement',
+    overtaken: 'D�pass�',
+    safePass: 'Passage s�r',
     liveAis: 'AIS en direct',
     seaTwinProjected: 'Projection Jumeau marin',
-    measuredOnly: 'Horizons mesurés uniquement',
+    measuredOnly: 'Horizons mesur�s uniquement',
     p50: 'p50',
     p90: 'p90',
     baseline: 'base',
-    samples: 'échantillons',
+    samples: '�chantillons',
     methods: { stationary: 'immobile', route: 'route', dead_reckoning: 'estime' },
   },
 };
@@ -293,8 +293,8 @@ function formatTimestamp(iso: string): string {
 }
 
 function formatErrorBand(band: CpaRiskCard['errorBand'], c: typeof COPY.tr): string {
-  if (!band) return '—';
-  return c.p50 + ': ' + band.p50Nm.toFixed(2) + ' ' + c.p90 + ': ' + band.p90Nm.toFixed(2) + ' (' + c.baseline + ' ' + (band.baselineP50Nm?.toFixed(2) ?? '—') + ' / ' + (band.baselineP90Nm?.toFixed(2) ?? '—') + ') [' + band.n + ' ' + c.samples + ']';
+  if (!band) return '�';
+  return c.p50 + ': ' + band.p50Nm.toFixed(2) + ' ' + c.p90 + ': ' + band.p90Nm.toFixed(2) + ' (' + c.baseline + ' ' + (band.baselineP50Nm?.toFixed(2) ?? '�') + ' / ' + (band.baselineP90Nm?.toFixed(2) ?? '�') + ') [' + band.n + ' ' + c.samples + ']';
 }
 
 function ensureCpaRiskLayers(map: maplibregl.Map): void {
@@ -790,13 +790,13 @@ export function CpaRiskMapControl({
             {([0, ...SEA_TWIN_HORIZONS_H] as const).map(horizonBtn)}
           </div>
 
-          {isComputing && <span style={{ color: '#A8A29E' }}>{c.loading}</span>>
+          {isComputing && <span style={{ color: '#A8A29E' }}>{c.loading}</span>}
 
           {tab === 'cards' && (
             <>
               {horizon === 0 && (
                 <span style={{ color: '#A8A29E', fontSize: '11px' }}>
-                  {c.horizonNow} — {c.tabCards} {c.horizonHours(1)}–{c.horizonHours(48)} için ufuk seçin.
+                  {c.horizonNow} � {c.tabCards} {c.horizonHours(1)}�{c.horizonHours(48)} i�in ufuk se�in.
                 </span>
               )}
               {horizon !== 0 && sortedCards.length === 0 && !isComputing && (
@@ -811,13 +811,13 @@ export function CpaRiskMapControl({
           {tab === 'map' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               <div style={{ color: '#E7E5E4', fontWeight: 600, fontSize: '11px' }}>
-                {assessments.length} hedef değerlendirildi — {assessments.filter(a => a.riskLevel === 'critical').length} kritik, {assessments.filter(a => a.riskLevel === 'warning').length} uyarı
+                {assessments.length} hedef de�erlendirildi � {assessments.filter(a => a.riskLevel === 'critical').length} kritik, {assessments.filter(a => a.riskLevel === 'warning').length} uyar�
               </div>
               <div style={{ color: '#A8A29E', fontSize: '10px' }}>
-                Kırmızı = kritik (CPA ≤ 0.65 nm, TCPA ≤ 18 dk) · Turuncu = uyarı (CPA ≤ 1.5 nm, TCPA ≤ 35 dk) · Mavi = güvenli
+                K�rm�z� = kritik (CPA ? 0.65 nm, TCPA ? 18 dk) � Turuncu = uyar� (CPA ? 1.5 nm, TCPA ? 35 dk) � Mavi = g�venli
               </div>
               <div style={{ color: '#A8A29E', fontSize: '10px' }}>
-                Çizgiler: kendi gemiden hedefe · Noktalar: CPA kesişim noktaları · Koniler: 3B çarpışma tehlike alanları · Oklar: manevra tavsiyesi
+                �izgiler: kendi gemiden hedefe � Noktalar: CPA kesi�im noktalar� � Koniler: 3B �arp��ma tehlike alanlar� � Oklar: manevra tavsiyesi
               </div>
               {assessments.length === 0 && horizon !== 0 && !isComputing && (
                 <span style={{ color: '#FCD34D' }}>{c.noData}</span>
