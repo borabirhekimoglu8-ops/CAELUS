@@ -297,6 +297,29 @@ export function formatAgentsAnswer(data: { port?: { name?: unknown } | null; tot
   return [head[language], ...lines, '', foot[language]].join('\n');
 }
 
+/** A question about the documents, certificates or clearance a ship needs to enter a port. */
+const ENTRY_DOCS_QUESTION =
+  /(giriş|girmek|girecek|giriyor|yanaş|enter|entry|arrival|είσοδ|entrée|entrer|escale).*(belge|evrak|sertifika|doküman|izin|document|certificate|paper|clearance|έγγραφ|πιστοποιητ|document|certificat)|(belge|evrak|sertifika|document|certificate|έγγραφ|certificat).*(giriş|girmek|enter|entry|arrival|είσοδ|entrée|entrer)/i;
+const IMO_NUMBER = /\b\d{7}\b/;
+
+const IMO_REQUEST: Record<ChatLocale, string> = {
+  tr: 'Gemiye özel tam liste için geminin IMO numarasını (7 hane) yazar mısın? Bayrağına, tipine ve tonajına göre hangi belgelerin zorunlu olduğunu tek tek çıkarabilirim.',
+  en: "For the full list for your ship, what is its IMO number (7 digits)? With it I can work out which documents are required for its flag, type and tonnage.",
+  el: 'Για πλήρη λίστα για το πλοίο σας, ποιος είναι ο αριθμός IMO (7 ψηφία); Έτσι μπορώ να δείξω τα έγγραφα που απαιτούνται για τη σημαία, τον τύπο και τη χωρητικότητά του.',
+  fr: "Pour la liste complète de votre navire, quel est son numéro IMO (7 chiffres) ? Je pourrai alors indiquer les documents requis selon son pavillon, son type et son tonnage.",
+};
+
+/**
+ * Port-entry documents depend on the ship (flag, type, tonnage), so when the user asks for them
+ * for any port without giving an IMO number, the answer always asks for it.
+ */
+export function withImoRequest(answer: string | null, query: string, history: Array<{ role: string; content: string }>, language: ChatLocale): string | null {
+  if (!answer || !ENTRY_DOCS_QUESTION.test(query)) return answer;
+  if (IMO_NUMBER.test(query) || history.some((t) => t.role === 'user' && IMO_NUMBER.test(t.content))) return answer;
+  if (/\bIMO\b/i.test(answer)) return answer;
+  return `${answer}\n\n${IMO_REQUEST[language]}`;
+}
+
 const UNKNOWN_ANSWER: Record<ChatLocale, string> = {
   tr: 'Bu soru için doğrulanmış verim yok. Gemi IMO numarası, liman adı ya da UN/LOCODE verirsen kaynaklardan bakabilirim.',
   en: 'I have no verified data for this. Give me the ship IMO, the port name or its UN/LOCODE and I can check the sources.',
@@ -369,6 +392,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     nowMs: startedAt,
   });
   if (planned.direct) {
+    const directText = withImoRequest(planned.direct.answerText, query, parsedHistory, language) ?? planned.direct.answerText;
     return jsonResponse({
       ok: true,
       engine: planned.direct.from_memory ? 'caelus-sea-memory' : 'caelus-agent-planner',
@@ -376,8 +400,8 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       model: 'deterministic-memory',
       grounded: true,
       from_memory: planned.direct.from_memory,
-      answerText: planned.direct.answerText,
-      spokenText: planned.direct.answerText.replace(/\n+/g, ' '),
+      answerText: directText,
+      spokenText: directText.replace(/\n+/g, ' '),
       citations: planned.direct.sources.map((s) => s.label),
       sources: planned.direct.sources.slice(0, 12),
       tools_used: planned.direct.tools_used,
@@ -557,6 +581,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   }
 
   answer = withPortCode(withFleetNotice(answer, fleetIssue, language), query, searchedPorts, foundPorts, language);
+  answer = withImoRequest(answer, query, parsedHistory, language);
   const answerText = answer || UNKNOWN_ANSWER[language];
   const effectiveToolsUsed =
     toolsUsed.length === 0 && memoryHits.some((m) => m.fresh) ? ['memory'] : toolsUsed;
