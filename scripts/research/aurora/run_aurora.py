@@ -81,6 +81,7 @@ def main() -> None:
     model = AuroraWave()
     model.load_checkpoint()
     model.eval()
+    RES["model_has_autocast_flag"] = hasattr(model, "autocast")
     RES["checkpoint_load_s"] = round(time.perf_counter() - t, 1)
     save()
 
