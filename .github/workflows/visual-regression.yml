@@ -1,0 +1,96 @@
+name: Visual regression (compared with main)
+
+# Prompt 25.1: screenshots of the top-level screens at 1440 / 1024 / 390, taken from a build of
+# main and from the PR build in the same job, compared pixel by pixel (tests/visual,
+# playwright.visual.config.ts). A design break turns the job red. The owner approves an intended
+# change with the `visual-change-approved` label (docs/visual-regression.md).
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'crates/**'
+      - 'verification/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: visual-regression-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  visual:
+    name: Visual regression (1440 / 1024 / 390)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      CAELUS_VISUAL_SNAPSHOT_DIR: ${{ github.workspace }}/visual-baseline
+    steps:
+      - name: Checkout PR
+        uses: actions/checkout@v4
+
+      - name: Checkout main into base/
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies (PR and main)
+        run: |
+          npm ci --legacy-peer-deps
+          (cd base && npm ci --legacy-peer-deps)
+
+      - name: Build main
+        working-directory: base
+        run: node scripts/stage-z3-wasm.mjs && npx vite build
+
+      - name: Build PR
+        run: node scripts/stage-z3-wasm.mjs && npx vite build
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Screenshots of main (baseline)
+        env:
+          CAELUS_VISUAL_DIST: base/dist
+        run: npx playwright test -c playwright.visual.config.ts --update-snapshots
+
+      - name: Compare the PR with main
+        id: compare
+        continue-on-error: ${{ contains(github.event.pull_request.labels.*.name, 'visual-change-approved') }}
+        env:
+          CAELUS_VISUAL_DIST: dist
+        run: npx playwright test -c playwright.visual.config.ts
+
+      - name: Upload screenshots and diffs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-regression-diff
+          path: |
+            test-results/
+            visual-baseline/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### Visual regression"
+            if [ "${{ steps.compare.outcome }}" = "success" ]; then
+              echo "All top-level screens match main at 1440, 1024 and 390 px."
+            else
+              echo "Some screens differ from main. Diff images: artifact \`visual-regression-diff\` (\`test-results/\`)."
+              echo "If the change is intended, the owner adds the label \`visual-change-approved\`."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
