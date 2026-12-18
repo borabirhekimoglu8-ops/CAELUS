@@ -88,8 +88,8 @@ export async function buildShipCardPdf(
       rows: certs.map((c) => {
         const kind = certificateKind(c.kind);
         const st = certificateState(c, kind, input.today, null).state;
-        const title = c.kind === 'other' && c.customTitle ? c.customTitle : kind ? kind.title[input.locale] : c.kind;
-        return [title, c.number ?? '—', c.expiresOn ?? '—', STATE_TEXT[st][input.locale]];
+        const certTitle = c.kind === 'other' && c.customTitle ? c.customTitle : kind ? kind.title[input.locale] : c.kind;
+        return [certTitle, c.number ?? '—', c.expiresOn ?? '—', STATE_TEXT[st][input.locale]];
       }),
       widths: [0.46, 0.18, 0.14, 0.22],
     });
