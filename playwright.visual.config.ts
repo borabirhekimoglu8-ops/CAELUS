@@ -19,6 +19,8 @@ export default defineConfig({
   retries: 0,
   snapshotPathTemplate: `${snapshotDir}/{arg}-{projectName}{ext}`,
   expect: {
+    // Screens with WebGL render slowly on CI's software GPU; a stable screenshot needs two equal frames.
+    timeout: 30_000,
     toHaveScreenshot: {
       // Small anti-aliasing differences pass; a moved panel, a lost colour or broken layout does not.
       maxDiffPixelRatio: 0.01,
@@ -29,6 +31,8 @@ export default defineConfig({
   },
   use: {
     baseURL: `http://127.0.0.1:${port}`,
+    // The app has a reduced-motion mode (prompt 21.K3) with a still view: compare that.
+    reducedMotion: "reduce",
     screenshot: "only-on-failure",
     launchOptions: {
       args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--proxy-bypass-list=<-loopback>,127.0.0.1,localhost"],
