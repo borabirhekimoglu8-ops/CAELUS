@@ -3,11 +3,22 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import { CaelusErrorBoundary } from './components/ui/CaelusErrorBoundary';
 import { installTauriDataAccess, isTauriRuntime } from './platform/dataAccess';
+import { syncRemoteFeatureFlags } from './domain/flags/featureFlags';
 import './styles/tokens.css';
 import './styles/caelus.css';
 import './styles/ui.css';
 import './styles/simplify.css';
 import './styles/atmosphere.css';
+
+/**
+ * Server flags live on the deployed edge (KV `CAELUS_FLAGS`); a local preview has no flag
+ * endpoint, so it keeps the built-in defaults and URL/localStorage overrides.
+ */
+function syncFlagsFromEdge(): void {
+  const host = typeof window !== 'undefined' ? window.location.hostname : '';
+  const onLiveEdge = isTauriRuntime() || (host !== '' && host !== 'localhost' && host !== '127.0.0.1' && host !== '::1');
+  if (onLiveEdge) void syncRemoteFeatureFlags();
+}
 
 function renderApp(): void {
   ReactDOM.createRoot(document.getElementById('root')!).render(
@@ -30,9 +41,13 @@ function renderApp(): void {
 if (isTauriRuntime()) {
   installTauriDataAccess()
     .catch(() => false)
-    .finally(renderApp);
+    .finally(() => {
+      renderApp();
+      syncFlagsFromEdge();
+    });
 } else {
   renderApp();
+  syncFlagsFromEdge();
 }
 
 if (

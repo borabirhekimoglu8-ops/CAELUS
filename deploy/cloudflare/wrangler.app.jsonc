@@ -46,6 +46,11 @@
     {
       "binding": "SHIP_PHOTOS",
       "id": "c9aaa113b9934433885fa848c2d7bbe8"
+    },
+    {
+      // Prompt 18.1: feature flags under the key "flags:v1" (same namespace as the app's cache).
+      "binding": "CAELUS_FLAGS",
+      "id": "c9aaa113b9934433885fa848c2d7bbe8"
     }
   ],
   "assets": {
@@ -82,6 +87,11 @@
     "kv_namespaces": [
       {
         "binding": "SHIP_PHOTOS",
+        "id": "1b316bc6e73d407ca61b24a0988a8e8a"
+      },
+      {
+        // Prompt 18.1: feature flags under the key "flags:v1" (same namespace as the app's cache).
+        "binding": "CAELUS_FLAGS",
         "id": "1b316bc6e73d407ca61b24a0988a8e8a"
       }
     ]

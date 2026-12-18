@@ -1,0 +1,28 @@
+# Feature flags (Prompt 18.1)
+
+CAELUS reads its flags at the edge from KV and the app picks them up on the next visit.
+
+| Flag | Default | What it switches |
+|---|---|---|
+| `new_menu` | on | The Filo / Sefer / Şirket menu (prompt 11) |
+| `ocean_intro` | on | Ocean opening scene and the emblem reacting to Çekirdek |
+| `core_model_next` | off | Çekirdek on gpt-oss-120b with Gemma 4 as fallback (prompt 19) |
+| `sea_twin_beta` | off | Sea twin: +48 h future view and CPA/TCPA risk cards (prompt 13) |
+| `sea_layers` | off | Wave height and other sea layers (prompt 13 Track D) |
+
+## Flip a flag without a deploy
+
+The Worker reads the JSON object under the key `flags:v1` of the KV binding `CAELUS_FLAGS`. Only the flags you list change; the rest keep their defaults.
+
+```
+npx wrangler kv key put --binding CAELUS_FLAGS --remote flags:v1 '{"sea_twin_beta":true}'
+```
+
+The same can be done in the Cloudflare dashboard: Workers & Pages → KV → the namespace bound as `CAELUS_FLAGS` → key `flags:v1`.
+
+## Order (later wins)
+
+1. Defaults in `src/domain/flags/featureFlags.ts`
+2. KV `flags:v1`, then the `CAELUS_FEATURE_FLAGS` variable (read by `/api/v1/flags`)
+3. In the browser: `localStorage` overrides (`caelus:flags`, `caelus_flag_<name>`)
+4. The URL: `?flags=sea_twin_beta` or `?flag_sea_twin_beta=1`
