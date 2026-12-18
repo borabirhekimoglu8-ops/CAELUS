@@ -1,0 +1,10 @@
+# Aurora T4 trial (prompt 13 Track C), input preparation on a CPU GitHub runner.
+# Batch job only, never the app. Added with the user's OK on 2026-12-19.
+# CPU torch comes from the PyTorch CPU index in the workflow, so the runner skips the CUDA wheels.
+microsoft-aurora
+ecmwf-opendata
+eccodes
+numpy
+huggingface_hub
+kaggle==2.2.5
+six==1.17.0
