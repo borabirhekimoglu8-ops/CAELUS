@@ -19,6 +19,7 @@ import {
   runChatTool,
   type ToolSource,
 } from './_chat_tools';
+import { readModelStream, streamCoreReply, wordChunks, type CoreStreamEmitter } from './_stream';
 import {
   planFromSeaMemory,
   writeToolResultToSeaMemory,
@@ -403,7 +404,19 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   } catch {
     return jsonResponse({ ok: false, error: 'INVALID_JSON_PAYLOAD' }, 400);
   }
+  if (body.stream === true) {
+    return streamCoreReply((emit) => handleCoreChat(context, body, emit), parseLanguage(body.language));
+  }
+  return handleCoreChat(context, body, null);
+}
 
+/** Emits finished text word by word (used when the text did not come from a model stream). */
+function emitWords(emit: CoreStreamEmitter | null, text: string) {
+  if (!emit) return;
+  for (const w of wordChunks(text)) emit.token(w);
+}
+
+async function handleCoreChat(context: PagesContext, body: Record<string, unknown>, emit: CoreStreamEmitter | null): Promise<Response> {
   const query = String(body.query || '').trim().slice(0, 1200);
   if (!query) {
     return jsonResponse({ ok: false, error: 'EMPTY_QUERY' }, 400);
@@ -419,6 +432,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     const included = detectIncludedRegions(query, excluded);
     const result = await rankCorridors({ included, excluded });
     const answerText = formatCorridorAnswer(result, language);
+    emitWords(emit, answerText);
     return jsonResponse({
       ok: true,
       engine: 'caelus-corridor-ranking',
@@ -471,6 +485,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   });
   if (planned.direct) {
     const directText = withImoRequest(planned.direct.answerText, query, parsedHistory, language) ?? planned.direct.answerText;
+    emitWords(emit, directText);
     return jsonResponse({
       ok: true,
       engine: planned.direct.from_memory ? 'caelus-sea-memory' : 'caelus-agent-planner',
@@ -531,6 +546,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   const foundPorts: FoundPort[] = [];
   const searchedPorts: string[] = [];
   let agentsAnswer: string | null = null;
+  let streamedText = '';
 
   const runCalls = async (calls: ToolCallRequest[], round: number) => {
     const wire: WireToolCall[] = calls.map((c, i) => ({
@@ -539,6 +555,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       function: { name: c.name, arguments: JSON.stringify(c.arguments) },
     }));
     messages.push({ role: 'assistant', content: '', tool_calls: wire });
+    if (emit) for (const c of calls) emit.status(c.name);
     const results = await Promise.all(
       calls.map((c) =>
         runChatTool(context, c.name, c.arguments, extras).catch((err) => ({
@@ -591,14 +608,23 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     let forceAnswer = false;
     for (let round = 0; round <= MAX_TOOL_ROUNDS + 1; round++) {
       const allowTools = !forceAnswer && round < MAX_TOOL_ROUNDS && Date.now() - startedAt < TOOL_TIME_BUDGET_MS;
+      // The answering round (no tools left) streams token by token when the client asked for a stream.
+      const streamThisRound = Boolean(emit) && !allowTools;
       const raw = await runner.run({
         messages,
         ...(allowTools ? { tools: CHAT_TOOLS } : {}),
+        ...(streamThisRound ? { stream: true } : {}),
         max_tokens: 700,
         temperature: 0.1,
       });
       let calls = allowTools ? extractToolCalls(raw).filter((c) => isKnownTool(c.name)) : [];
-      const text = extractAiText(raw);
+      const streamed = streamThisRound
+        ? await readModelStream(raw, (piece) => {
+            streamedText += piece;
+            emit?.token(piece);
+          })
+        : null;
+      const text = streamed !== null ? streamed.trim() || null : extractAiText(raw);
       if (allowTools && calls.length === 0 && looksLikeLeakedToolCall(text)) {
         // The model wrote the call as text: run it as a real call instead of showing JSON to the user.
         calls = salvageLeakedToolCalls(text);
@@ -671,6 +697,9 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   answer = withPortCode(withFleetNotice(answer, fleetIssue, language), query, searchedPorts, foundPorts, language);
   answer = withImoRequest(answer, query, parsedHistory, language);
   const answerText = answer || UNKNOWN_ANSWER[language];
+  // Send whatever the client has not seen yet; the `done` event carries the full text either way.
+  if (!streamedText) emitWords(emit, answerText);
+  else if (answerText.startsWith(streamedText.trim())) emitWords(emit, answerText.slice(streamedText.trim().length));
   const effectiveToolsUsed =
     toolsUsed.length === 0 && memoryHits.some((m) => m.fresh) ? ['memory'] : toolsUsed;
   return jsonResponse({

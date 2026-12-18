@@ -34,7 +34,8 @@ import type { HomeHubTab, PassageDrawerId, SceneViewMode } from '../theme/caelus
 import type { AssistantLocale } from './whisperOfflineAssistant';
 import { summarizeRoute } from '../components/route/routeSummary';
 import { getActiveIntlLocale, getActiveLocale, pickLocaleText } from '../i18n/activeLocale';
-import { emitCoreFaceEvent } from '../domain/oceanIntro/coreFaceEvents';
+import { readCoreChatReply, type CoreChatStreamHandlers } from './coreChatStream';
+import { emitCoreFaceEvent, getCoreFaceState } from '../domain/oceanIntro/coreFaceEvents';
 import { isTauriRuntime } from '../platform/dataAccess';
 import { answerPortEntryOffline, rememberPortEntrySituation, type AnswerMode } from '../core/offlineCore';
 
@@ -902,6 +903,8 @@ export async function executeDualBrainCommand(params: {
   context: AssistantScreenContext;
   dispatchers?: AssistantActionDispatchers;
   history?: DualBrainHistoryTurn[];
+  /** Tool status lines and the answer text while the live Core reply is being written. */
+  stream?: CoreChatStreamHandlers;
 }): Promise<DualBrainExecutionResult> {
   if (dualBrainIdleTimer !== null) {
     clearTimeout(dualBrainIdleTimer);
@@ -935,8 +938,18 @@ async function executeDualBrainCommandInner(params: {
   context: AssistantScreenContext;
   dispatchers?: AssistantActionDispatchers;
   history?: DualBrainHistoryTurn[];
+  /** Tool status lines and the answer text while the live Core reply is being written. */
+  stream?: CoreChatStreamHandlers;
 }): Promise<DualBrainExecutionResult> {
   const { query, language, context, dispatchers, history } = params;
+  const streamHandlers: CoreChatStreamHandlers = {
+    onStatus: params.stream?.onStatus,
+    onText: (textSoFar) => {
+      // The emblem shows "answering" from the first word, not only when the whole reply is in.
+      if (textSoFar && getCoreFaceState() !== 'answering') emitCoreFaceEvent('answering', { source: 'dualBrain-stream' });
+      params.stream?.onText?.(textSoFar);
+    },
+  };
   const toolCall = await translateNaturalLanguageToToolCall(query, language, context);
   const contextSnapshotTr = buildContextSummaryByLocale(context, language);
 
@@ -1455,8 +1468,9 @@ async function executeDualBrainCommandInner(params: {
       try {
         const resp = await fetch('/api/v1/core/chat', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream, application/json' },
           body: JSON.stringify({
+            stream: true,
             query,
             language,
             contextSummary: [contextSnapshotTr, buildRouteFactsLine(context)].filter(Boolean).join(' • '),
@@ -1474,9 +1488,10 @@ async function executeDualBrainCommandInner(params: {
           }),
           signal: ctrl.signal,
         });
+        const reply = await readCoreChatReply(resp, streamHandlers);
         clearTimeout(timer);
-        if (resp.ok) {
-          let liveData = (await resp.json()) as {
+        if (reply.status >= 200 && reply.status < 300 && reply.data) {
+          let liveData = reply.data as {
             ok?: boolean;
             needs_solver?: boolean;
             solver_request?: import('../domain/portEntry/portEntryPrecheck').PortEntrySituationInput;
@@ -1560,10 +1575,10 @@ async function executeDualBrainCommandInner(params: {
               answerMode: 'çevrimiçi',
             };
           }
-        } else if (resp.status === 429) {
+        } else if (reply.status === 429) {
           // The chat endpoint's per-person limit (functions/api/_ai_guard.ts) or the site's daily budget
           // (functions/api/_paid_guard.ts): say so plainly instead of a canned answer.
-          const refusal = (await resp.json().catch(() => null)) as { error?: string } | null;
+          const refusal = reply.data as { error?: string } | null;
           if (refusal?.error === 'DAILY_BUDGET_REACHED') {
             const offline = await offlinePortEntryResult(query, language, toolCall, contextSnapshotTr);
             if (offline) return offline;
