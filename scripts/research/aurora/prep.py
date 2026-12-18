@@ -34,6 +34,40 @@ def streams(hour: int) -> tuple[str, str]:
     return ("oper", "wave") if hour in (0, 12) else ("scda", "scwv")
 
 
+def index_ok(when: datetime, step: int, stream: str) -> bool:
+    import urllib.request
+
+    url = f"https://data.ecmwf.int/forecasts/{when:%Y%m%d}/{when:%H}z/ifs/0p25/{stream}/{when:%Y%m%d%H}0000-{step}h-{stream}-fc.index"
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, method="HEAD"), timeout=30) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
+def pick_times(now: datetime) -> tuple[datetime, datetime, datetime, list]:
+    """Newest init whose previous 6 h analysis, own +24 h wave forecast and verifying analysis
+    are all still on the open data server."""
+    tried = []
+    base = now.replace(minute=0, second=0, microsecond=0)
+    for back_h in range(30, 30 + 24 * 4):
+        init = base - timedelta(hours=back_h)
+        if init.hour % 6:
+            continue
+        prev, valid = init - timedelta(hours=6), init + timedelta(hours=24)
+        checks = {
+            "prev_atmos": index_ok(prev, 0, streams(prev.hour)[0]),
+            "prev_wave": index_ok(prev, 0, streams(prev.hour)[1]),
+            "init_atmos": index_ok(init, 0, streams(init.hour)[0]),
+            "init_wave24": index_ok(init, 24, streams(init.hour)[1]),
+            "valid_wave": index_ok(valid, 0, streams(valid.hour)[1]),
+        }
+        tried.append({"init": init.isoformat(), **checks})
+        if all(checks.values()):
+            return init, prev, valid, tried
+    raise RuntimeError(f"no init with all open data files present: {tried}")
+
+
 def read_grib(path: Path) -> list[dict]:
     import eccodes
 
@@ -121,29 +155,64 @@ def main() -> int:
 
     client = Client(source="ecmwf")
     now = datetime.now(timezone.utc)
-    init = (now - timedelta(days=2)).replace(hour=0, minute=0, second=0, microsecond=0)
-    prev = init - timedelta(hours=6)
-    valid = init + timedelta(hours=24)
+    init, prev, valid, tried = pick_times(now)
+    rep["time_candidates_tried"] = tried
     rep.update(init_utc=init.isoformat(), prev_utc=prev.isoformat(), valid_utc=valid.isoformat())
 
     arrays: dict[str, np.ndarray] = {}
     avail: dict[str, dict] = {}
 
-    # Atmosphere, surface and pressure levels, at prev and init.
-    for name in rep["surf_vars"]:
-        src = ATMOS_SURF.get(name, name)
-        is_wave = name not in ATMOS_SURF
-        got = []
+    # Surface fields that open data carries: atmosphere (2t, 10u, 10v, msl) and the wave fields
+    # swh, mwd, mwp, pp1d. Every other AuroraWave surface channel is derived or marked as no data.
+    base = {"2t": 0, "10u": 0, "10v": 0, "msl": 0, "swh": 1, "mwd": 1, "mwp": 1, "pp1d": 1}
+    raw: dict[str, list] = {k: [None, None] for k in base}
+    for src, wave in base.items():
         for i, when in enumerate((prev, init)):
-            st = streams(when.hour)[1 if is_wave else 0]
-            msgs = fetch(client, when, 0, st, src)
+            msgs = fetch(client, when, 0, streams(when.hour)[wave], src)
             ok = [m for m in msgs or [] if "values" in m]
             if ok:
-                arrays[f"surf/{name}/{i}"] = to_aurora_grid(ok[0])
-                got.append(when.isoformat())
+                raw[src][i] = to_aurora_grid(ok[0])
             else:
-                avail.setdefault(name, {})["error"] = (msgs or [{}])[0].get("error", "no message")
-        avail.setdefault(name, {}).update(kind="wave" if is_wave else "atmos_surf", source=src, times=got)
+                avail.setdefault(src, {})["error"] = (msgs or [{}])[0].get("error", "no message")
+        avail.setdefault(src, {}).update(kind="wave" if wave else "atmos_surf", source=src, times=sum(x is not None for x in raw[src]))
+
+    derived, nodata = [], []
+    for name in rep["surf_vars"]:
+        for i in range(2):
+            if name in ("2t", "10u", "10v", "msl"):
+                v = raw[name][i]
+            elif name.endswith("_density"):
+                continue
+            elif name in ("swh", "mwp", "pp1d"):
+                v = raw[name][i]
+            elif name in ("mwd_sin", "mwd_cos"):
+                m = raw["mwd"][i]
+                v = None if m is None else (np.sin if name.endswith("sin") else np.cos)(np.deg2rad(m))
+            elif name in ("10u_wave", "10v_wave", "wind"):
+                # The wave model's wind forcing, taken from the atmospheric 10 m wind over wave-model sea points.
+                u, vv, sw = raw["10u"][i], raw["10v"][i], raw["swh"][i]
+                if u is None or vv is None or sw is None:
+                    v = None
+                else:
+                    w = {"10u_wave": u, "10v_wave": vv, "wind": np.hypot(u, vv)}[name]
+                    v = np.where(np.isfinite(sw), w, np.nan)
+            else:
+                v = None
+            if v is None:
+                if name in ("2t", "10u", "10v", "msl"):
+                    continue
+                v = np.full((721, 1440), np.nan, np.float32)
+                if i == 0:
+                    nodata.append(name)
+            elif i == 0 and name in ("mwd_sin", "mwd_cos", "10u_wave", "10v_wave", "wind"):
+                derived.append(name)
+            v = np.asarray(v, np.float32)
+            if f"{name}_density" in rep["surf_vars"]:
+                arrays[f"surf/{name}_density/{i}"] = np.isfinite(v).astype(np.float32)
+                v = np.nan_to_num(v, nan=0.0)
+            arrays[f"surf/{name}/{i}"] = v
+    rep["surf_derived"] = derived
+    rep["surf_no_data"] = nodata
 
     for name in rep["atmos_vars"]:
         src = ATMOS_PL.get(name, name)
@@ -185,8 +254,16 @@ def main() -> int:
         rep[f"{key}_ok"] = bool(ok)
 
     rep["variables"] = avail
-    rep["missing_vars"] = sorted(n for n, a in avail.items() if len(a.get("times", [])) < 2)
+    def times_ok(a: dict) -> bool:
+        t = a.get("times", 0)
+        return (t if isinstance(t, int) else len(t)) >= 2
+
+    rep["missing_vars"] = sorted(n for n, a in avail.items() if not times_ok(a))
+    # The run measures memory and time with every channel the model expects present; channels that
+    # open data does not carry go in as "no data" (density 0), so the swh score is flagged.
     rep["ready_for_gpu"] = not rep["missing_vars"] and not rep["static_missing"] and rep.get("truth_swh_ok", False)
+    rep["wave_channels_total"] = sum(1 for n in rep["surf_vars"] if n not in ("2t", "10u", "10v", "msl") and not n.endswith("_density"))
+    rep["wave_channels_no_data"] = len(nodata)
     np.savez_compressed(OUT / "aurora_inputs.npz", **{k: v.astype(np.float32) for k, v in arrays.items()})
     for g in OUT.glob("g_*.grib2"):
         g.unlink()
