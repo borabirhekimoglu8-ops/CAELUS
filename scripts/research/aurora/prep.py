@@ -30,8 +30,20 @@ ATMOS_SURF = {"2t": "2t", "10u": "10u", "10v": "10v", "msl": "msl"}
 ATMOS_PL = {"z": "gh", "u": "u", "v": "v", "t": "t", "q": "q"}
 
 
+_STREAM: dict[tuple[datetime, int], str] = {}
+
+
 def streams(hour: int) -> tuple[str, str]:
     return ("oper", "wave") if hour in (0, 12) else ("scda", "scwv")
+
+
+def stream_for(when: datetime, wave: int) -> str:
+    """Open data has used both names for the 06/18 UTC runs; use whichever this server has."""
+    key = (when, wave)
+    if key not in _STREAM:
+        cands = [streams(when.hour)[wave], ("wave" if wave else "oper"), ("scwv" if wave else "scda")]
+        _STREAM[key] = next((c for c in dict.fromkeys(cands) if index_ok(when, 0, c)), cands[0])
+    return _STREAM[key]
 
 
 def index_ok(when: datetime, step: int, stream: str) -> bool:
@@ -45,9 +57,11 @@ def index_ok(when: datetime, step: int, stream: str) -> bool:
         return False
 
 
-def pick_times(now: datetime) -> tuple[datetime, datetime, datetime, list]:
-    """Newest init whose previous 6 h analysis, own +24 h wave forecast and verifying analysis
-    are all still on the open data server."""
+def pick_times(now: datetime) -> tuple[dict, list]:
+    """Each needed field as (run time, step). First choice: analyses (step 0) at init - 6 h, init and
+    init + 24 h, plus ECMWF's own +24 h forecast from init. If the 06/18 UTC runs are not on the
+    server, fall back to one 00/12 UTC run: step 0 and step 6 as the two inputs, and the next day's
+    step 6 as the verifying field (a 6 h forecast standing in for the analysis, flagged)."""
     tried = []
     base = now.replace(minute=0, second=0, microsecond=0)
     for back_h in range(30, 30 + 24 * 4):
@@ -56,16 +70,34 @@ def pick_times(now: datetime) -> tuple[datetime, datetime, datetime, list]:
             continue
         prev, valid = init - timedelta(hours=6), init + timedelta(hours=24)
         checks = {
-            "prev_atmos": index_ok(prev, 0, streams(prev.hour)[0]),
-            "prev_wave": index_ok(prev, 0, streams(prev.hour)[1]),
-            "init_atmos": index_ok(init, 0, streams(init.hour)[0]),
-            "init_wave24": index_ok(init, 24, streams(init.hour)[1]),
-            "valid_wave": index_ok(valid, 0, streams(valid.hour)[1]),
+            "prev_atmos": index_ok(prev, 0, stream_for(prev, 0)),
+            "prev_wave": index_ok(prev, 0, stream_for(prev, 1)),
+            "init_atmos": index_ok(init, 0, stream_for(init, 0)),
+            "init_wave24": index_ok(init, 24, stream_for(init, 1)),
+            "valid_wave": index_ok(valid, 0, stream_for(valid, 1)),
         }
         tried.append({"init": init.isoformat(), **checks})
         if all(checks.values()):
-            return init, prev, valid, tried
-    raise RuntimeError(f"no init with all open data files present: {tried}")
+            t = {"mode": "analyses", "prev": (prev, 0), "init": (init, 0), "valid": (valid, 0), "fc24": (init, 24)}
+            return t, tried
+    for back_h in range(30, 30 + 24 * 4):
+        run = base - timedelta(hours=back_h)
+        if run.hour % 12:
+            continue
+        nxt = run + timedelta(hours=24)
+        checks = {
+            "run_s0_atmos": index_ok(run, 0, "oper"),
+            "run_s6_atmos": index_ok(run, 6, "oper"),
+            "run_s0_wave": index_ok(run, 0, "wave"),
+            "run_s6_wave": index_ok(run, 6, "wave"),
+            "run_s30_wave": index_ok(run, 30, "wave"),
+            "next_s6_wave": index_ok(nxt, 6, "wave"),
+        }
+        tried.append({"run": run.isoformat(), **checks})
+        if all(checks.values()):
+            t = {"mode": "single_run_short_forecasts", "prev": (run, 0), "init": (run, 6), "valid": (nxt, 6), "fc24": (run, 30)}
+            return t, tried
+    raise RuntimeError(f"no usable times on the open data server: {tried}")
 
 
 def read_grib(path: Path) -> list[dict]:
@@ -155,9 +187,17 @@ def main() -> int:
 
     client = Client(source="ecmwf")
     now = datetime.now(timezone.utc)
-    init, prev, valid, tried = pick_times(now)
+    times, tried = pick_times(now)
     rep["time_candidates_tried"] = tried
-    rep.update(init_utc=init.isoformat(), prev_utc=prev.isoformat(), valid_utc=valid.isoformat())
+    rep["time_mode"] = times["mode"]
+    vt = lambda rs: rs[0] + timedelta(hours=rs[1])  # noqa: E731
+    init = vt(times["init"])
+    rep.update(
+        init_utc=init.isoformat(),
+        prev_utc=vt(times["prev"]).isoformat(),
+        valid_utc=vt(times["valid"]).isoformat(),
+        fields_run_step={k: [v[0].isoformat(), v[1]] for k, v in times.items() if k != "mode"},
+    )
 
     arrays: dict[str, np.ndarray] = {}
     avail: dict[str, dict] = {}
@@ -167,8 +207,8 @@ def main() -> int:
     base = {"2t": 0, "10u": 0, "10v": 0, "msl": 0, "swh": 1, "mwd": 1, "mwp": 1, "pp1d": 1}
     raw: dict[str, list] = {k: [None, None] for k in base}
     for src, wave in base.items():
-        for i, when in enumerate((prev, init)):
-            msgs = fetch(client, when, 0, streams(when.hour)[wave], src)
+        for i, (when, step) in enumerate((times["prev"], times["init"])):
+            msgs = fetch(client, when, step, stream_for(when, wave), src)
             ok = [m for m in msgs or [] if "values" in m]
             if ok:
                 raw[src][i] = to_aurora_grid(ok[0])
@@ -217,13 +257,13 @@ def main() -> int:
     for name in rep["atmos_vars"]:
         src = ATMOS_PL.get(name, name)
         got = []
-        for i, when in enumerate((prev, init)):
-            msgs = fetch(client, when, 0, streams(when.hour)[0], src, LEVELS)
+        for i, (when, step) in enumerate((times["prev"], times["init"])):
+            msgs = fetch(client, when, step, stream_for(when, 0), src, LEVELS)
             ok = {m["level"]: m for m in msgs or [] if "values" in m}
             if all(lv in ok for lv in LEVELS):
                 cube = np.stack([to_aurora_grid(ok[lv]) for lv in LEVELS])
                 arrays[f"atmos/{name}/{i}"] = cube * (G if src == "gh" else 1.0)
-                got.append(when.isoformat())
+                got.append(f"{when.isoformat()}+{step}h")
             else:
                 avail.setdefault(name, {})["error"] = f"levels found {sorted(ok)}" if ok else (msgs or [{}])[0].get("error", "no message")
         avail.setdefault(name, {}).update(kind="atmos_pl", source=src, times=got)
@@ -246,8 +286,8 @@ def main() -> int:
     rep["static_missing"] = [k for k in rep["static_vars"] if f"static/{k}" not in arrays]
 
     # Truth and the current-source baseline for significant wave height.
-    for key, when, step in (("truth_swh", valid, 0), ("ecmwf_fc24_swh", init, 24)):
-        msgs = fetch(client, when, step, streams(when.hour)[1], "swh")
+    for key, (when, step) in (("truth_swh", times["valid"]), ("ecmwf_fc24_swh", times["fc24"])):
+        msgs = fetch(client, when, step, stream_for(when, 1), "swh")
         ok = [m for m in msgs or [] if "values" in m]
         if ok:
             arrays[key] = to_aurora_grid(ok[0])
