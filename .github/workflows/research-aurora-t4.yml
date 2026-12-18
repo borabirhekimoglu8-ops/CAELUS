@@ -1,7 +1,8 @@
 name: Research Aurora wave trial on Kaggle T4 (prompt 13 Track C)
 
 # Batch trial only; nothing here reaches the app. The user OK'd one Kaggle T4 run on 2026-12-19.
-# Inputs are prepared on a CPU runner first, so a failed preparation never spends GPU quota.
+# Inputs are checked on a CPU runner first, so a failed preparation never spends GPU quota; the
+# kernel then prepares the same inputs itself, since the stored Kaggle key cannot upload datasets.
 # The GPU stage runs only from a manual dispatch with run_gpu=true.
 
 on:
@@ -75,15 +76,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -q kaggle==2.2.5 six==1.17.0
-      - uses: actions/download-artifact@v4
-        with:
-          name: aurora-inputs
-          path: ds
-      - name: Stop unless the inputs are complete
+      - name: Stop unless the CPU gate found complete inputs
         if: needs.prep.outputs.ready != 'true'
         run: |
-          echo "::error::Inputs are incomplete (see prep_report.json); the GPU run is skipped so no quota is spent."
-          python -c "import json;r=json.load(open('ds/prep_report.json'));print('missing:',r.get('missing_vars'),'static missing:',r.get('static_missing'))"
+          echo "::error::Inputs are incomplete (see the prep job); the GPU run is skipped so no quota is spent."
           exit 1
       - name: Check Kaggle sign-in (legacy key, then API token form)
         run: |
@@ -97,27 +93,12 @@ jobs:
             kaggle datasets list --mine 2>&1 | tail -3 || true
             exit 1
           fi
-      - name: Upload inputs as a private Kaggle dataset
-        run: |
-          cat > ds/dataset-metadata.json <<JSON
-          {"title": "caelus-aurora-inputs", "id": "${KAGGLE_USERNAME}/caelus-aurora-inputs", "licenses": [{"name": "CC-BY-4.0"}]}
-          JSON
-          if kaggle datasets status "${KAGGLE_USERNAME}/caelus-aurora-inputs" >/dev/null 2>&1; then
-            kaggle datasets version -p ds -m "inputs $(date -u +%FT%TZ)" --dir-mode zip
-          else
-            kaggle datasets create -p ds --dir-mode zip
-          fi
-          for i in $(seq 1 60); do
-            s=$(kaggle datasets status "${KAGGLE_USERNAME}/caelus-aurora-inputs" 2>&1 || true)
-            echo "dataset: $s"
-            echo "$s" | grep -qi ready && break
-            sleep 20
-          done
       - name: Push and run the kernel on a T4
         run: |
           set -o pipefail
           mkdir -p k
-          cp scripts/research/aurora/run_aurora.py k/
+          sed "s#__PREP_URL__#https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/scripts/research/aurora/prep.py#" scripts/research/aurora/run_aurora.py > k/run_aurora.py
+          grep -q "raw.githubusercontent.com" k/run_aurora.py
           sed "s/__KAGGLE_USERNAME__/${KAGGLE_USERNAME}/g" scripts/research/aurora/kernel-metadata.json > k/kernel-metadata.json
           start=$(date +%s)
           kaggle kernels push -p k

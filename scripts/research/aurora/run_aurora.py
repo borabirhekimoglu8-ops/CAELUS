@@ -9,18 +9,20 @@ peak memory and time of every attempt, and stops at the first attempt that runs.
 
 from __future__ import annotations
 
-import glob
 import json
+import os
 import subprocess
 import sys
 import time
 import traceback
+import urllib.request
 from datetime import datetime
 
 import numpy as np
 
 RES: dict = {"started_utc": datetime.utcnow().isoformat(timespec="seconds") + "Z", "attempts": []}
 OUT = "/kaggle/working/aurora_result.json"
+PREP_URL = "__PREP_URL__"
 LEVELS = (50, 100, 150, 200, 250, 300, 400, 500, 600, 700, 850, 925, 1000)
 REGIONS = {"global_ocean": None, "east_med": (30.0, 20.0, 41.0, 36.0), "north_sea": (51.0, -4.0, 60.0, 9.0)}
 
@@ -60,22 +62,39 @@ def main() -> None:
     save()
 
     t = time.perf_counter()
-    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "microsoft-aurora"], check=True)
+    subprocess.run([sys.executable, "-m", "pip", "install", "-q", "microsoft-aurora", "ecmwf-opendata", "eccodes"], check=True)
     RES["pip_s"] = round(time.perf_counter() - t, 1)
+
+    # Inputs are prepared here with the same prep.py the CPU gate ran (Kaggle's API key for this
+    # repository can read but not upload datasets). The URL is pinned to the pushed commit.
+    t = time.perf_counter()
+    urllib.request.urlretrieve(PREP_URL, "/kaggle/working/prep.py")
+    prep = subprocess.run([sys.executable, "/kaggle/working/prep.py"], cwd="/kaggle/working", capture_output=True, text=True)
+    RES["prep_s"] = round(time.perf_counter() - t, 1)
+    if prep.returncode != 0:
+        RES["error"] = "input preparation failed: " + (prep.stderr or prep.stdout)[-1500:]
+        return
     import aurora
     from aurora import AuroraWave, Batch, Metadata, rollout
 
     RES["aurora_version"] = getattr(aurora, "__version__", "unknown")
 
-    path = (glob.glob("/kaggle/input/**/aurora_inputs.npz", recursive=True) or [None])[0]
-    meta_path = (glob.glob("/kaggle/input/**/prep_report.json", recursive=True) or [None])[0]
-    if not path or not meta_path:
-        RES["error"] = "inputs not found under /kaggle/input"
-        return
+    path = "/kaggle/working/out/aurora_inputs.npz"
+    meta_path = "/kaggle/working/out/prep_report.json"
     rep = json.load(open(meta_path))
     d = np.load(path)
     init = datetime.fromisoformat(rep["init_utc"]).replace(tzinfo=None)
-    RES.update(init_utc=rep["init_utc"], valid_utc=rep["valid_utc"], missing_vars=rep.get("missing_vars", []))
+    RES.update(
+        init_utc=rep["init_utc"],
+        valid_utc=rep["valid_utc"],
+        time_mode=rep.get("time_mode"),
+        missing_vars=rep.get("missing_vars", []),
+        surf_no_data=rep.get("surf_no_data", []),
+        surf_derived=rep.get("surf_derived", []),
+    )
+    if not rep.get("ready_for_gpu"):
+        RES["error"] = "inputs incomplete: " + json.dumps({k: rep.get(k) for k in ("missing_vars", "static_missing", "truth_swh_ok")})
+        return
 
     t = time.perf_counter()
     model = AuroraWave()
@@ -163,4 +182,9 @@ if __name__ == "__main__":
         RES["error"] = traceback.format_exc()[-1500:]
     RES["total_s"] = round(time.perf_counter() - t0, 1)
     save()
+    for f in ("/kaggle/working/out/aurora_inputs.npz",):
+        try:
+            os.remove(f)
+        except OSError:
+            pass
     print(json.dumps(RES))
