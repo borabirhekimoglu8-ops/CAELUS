@@ -791,10 +791,11 @@ export function CpaRiskMapControl({
     // Still render toggle button even when closed, so user can open it
   }
 
+  // Sits left of the Sea Twin column (right 12, drawer 360 wide) so both drawers can be open without covering each other.
   return (
     <div
       data-testid="cpa-risk-map-control"
-      style={{ position: 'absolute', right: 12, bottom: 172, zIndex: 12, display: 'flex', flexDirection: 'column-reverse', alignItems: 'flex-end', gap: 6 }}
+      style={{ position: 'absolute', right: 'min(384px, calc(100% - 200px))', bottom: 132, zIndex: 12, display: 'flex', flexDirection: 'column-reverse', alignItems: 'flex-end', gap: 6 }}
     >
       <button
         type="button"
