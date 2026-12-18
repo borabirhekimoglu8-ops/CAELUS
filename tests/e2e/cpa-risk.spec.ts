@@ -83,13 +83,16 @@ const ACCURACY_MEASURED = {
 };
 
 
-async function openPassageWithFlag(page: Page, accuracyFixture = ACCURACY_MEASURED) {
+// Pass null to keep an accuracy route the test registered itself (Playwright tries the newest route first).
+async function openPassageWithFlag(page: Page, accuracyFixture: typeof ACCURACY_MEASURED | null = ACCURACY_MEASURED) {
   await page.addInitScript(() => {
     window.localStorage.setItem("caelus:flags", JSON.stringify({ sea_twin_beta: true }));
     window.sessionStorage.setItem("caelus:ocean_intro_seen_v1", "1");
   });
   await page.route("**/api/v1/traffic/live", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(TRAFFIC) }));
-  await page.route("**/api/v1/sea-twin/accuracy", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(accuracyFixture) }));
+  if (accuracyFixture) {
+    await page.route("**/api/v1/sea-twin/accuracy", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(accuracyFixture) }));
+  }
   await page.route("**/tiles/basemap.pmtiles", (route) => route.fulfill({ status: 200, contentType: "application/octet-stream", body: Buffer.from("") }));
   await page.route("**/tiles/*.pbf", (route) => route.fulfill({ status: 200, contentType: "application/octet-stream", body: Buffer.from("") }));
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -128,7 +131,7 @@ test.describe("CPA/TCPA Risk UI (sea_twin_beta)", () => {
     await page.route("**/api/v1/sea-twin/accuracy", (route) =>
       route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ ok: false, error: "ACCURACY_UNREACHABLE" }) })
     );
-    await openPassageWithFlag(page, ACCURACY_MEASURED);
+    await openPassageWithFlag(page, null);
     await expect(page.getByTestId("cpa-risk-drawer")).toBeVisible();
     for (const h of [1, 6, 24, 48]) {
       await expect(page.getByTestId(`cpa-risk-horizon-${h}`)).toBeDisabled();
@@ -150,12 +153,13 @@ test.describe("CPA/TCPA Risk UI (sea_twin_beta)", () => {
     await page.getByTestId("cpa-risk-horizon-1").click();
     await expect(page.getByTestId("cpa-risk-drawer")).toBeVisible();
     const cards = page.locator('[data-testid^="cpa-risk-card-"]');
-    await expect(cards).toHaveCount(await cards.count(), { timeout: 10_000 });
     const firstCard = cards.first();
-    await expect(firstCard).toBeVisible();
+    await expect(firstCard).toBeVisible({ timeout: 10_000 });
+    // div 0 is the first grid row; its cells follow: MMSI / name, CPA, TCPA, method, error band.
     await expect(firstCard.locator("div").first()).toContainText(/224/);
-    await expect(firstCard.locator("div").nth(1)).toHaveText(/\d+\.\d+ nm/);
-    await expect(firstCard.locator("div").nth(2)).toHaveText(/\d+\.\d+ dk/);
+    await expect(firstCard.locator("div").nth(1)).toContainText(/224/);
+    await expect(firstCard.locator("div").nth(2)).toHaveText(/\d+\.\d+ nm/);
+    await expect(firstCard.locator("div").nth(3)).toHaveText(/\d+\.\d+ dk/);
     await expect(firstCard.locator("div").nth(3)).toBeVisible();
     await expect(firstCard.locator("div").nth(4)).toBeVisible();
     await expect(firstCard.locator("div").nth(5)).toBeVisible();
@@ -170,7 +174,7 @@ test.describe("CPA/TCPA Risk UI (sea_twin_beta)", () => {
     await page.getByTestId("cpa-risk-tab-map").click();
     await expect(page.getByTestId("cpa-risk-drawer")).toBeVisible();
     await expect(page.locator("text=/hedef de.{1,2}erlendirildi/")).toBeVisible();
-    await expect(page.locator("text=/CPA kesi.{1,2}im noktalari/")).toBeVisible();
+    await expect(page.locator("text=/CPA kesi.{1,2}im noktalar[iı]/")).toBeVisible();
     await expect(page.locator("text=/3B .arp.{1,2}. tehlike alanlar/")).toBeVisible();
     await proof(page, "cpa-risk-map-tab.png");
   });
@@ -210,25 +214,20 @@ test.describe("CPA/TCPA Risk UI (sea_twin_beta)", () => {
     await openPassageWithFlag(page);
     await page.getByTestId("cpa-risk-horizon-1").click();
     const cards = page.locator('[data-testid^="cpa-risk-card-"]');
+    await expect(cards.first()).toBeVisible({ timeout: 10_000 });
     const count = await cards.count();
     expect(count).toBeGreaterThan(0);
     const situations = ["head_on", "crossing_starboard", "crossing_port", "overtaking", "overtaken", "safe_pass"];
     const responsibilityLabels = ["give_way", "stand_on", "monitor"];
     let foundSituation = false;
     let foundResponsibility = false;
+    // The visible labels are localized, so read the COLREGs keys the card carries.
     for (let i = 0; i < Math.min(count, 6); i++) {
       const card = cards.nth(i);
-      const text = await card.innerText();
-      for (const sit of situations) {
-        if (text.includes(sit) || text.includes(sit.replace("_", " ")) || text.includes(sit.charAt(0).toUpperCase() + sit.slice(1))) {
-          foundSituation = true;
-        }
-      }
-      for (const resp of responsibilityLabels) {
-        if (text.includes(resp) || text.includes(resp.replace("_", " ")) || text.includes(resp.charAt(0).toUpperCase() + resp.slice(1))) {
-          foundResponsibility = true;
-        }
-      }
+      const situation = await card.getAttribute("data-situation");
+      const responsibility = await card.getAttribute("data-responsibility");
+      if (situation && situations.includes(situation)) foundSituation = true;
+      if (responsibility && responsibilityLabels.includes(responsibility)) foundResponsibility = true;
     }
     expect(foundSituation).toBeTruthy();
     expect(foundResponsibility).toBeTruthy();
