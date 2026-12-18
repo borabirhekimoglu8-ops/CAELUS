@@ -59,6 +59,7 @@ import {
   type CoreSeaMemorySummary,
   type LiveResearchCitation,
 } from '../services/liveMaritimeFeeds';
+import { answerModeLabel, type AnswerMode } from '../core/offlineCore';
 
 interface ChatTurn {
   role: 'user' | 'assistant';
@@ -66,6 +67,7 @@ interface ChatTurn {
   citations?: string[];
   sources?: Array<{ label: string; url: string }>;
   grounded?: boolean;
+  answerMode?: AnswerMode;
   toolCall?: DualBrainToolCall;
   actionSummaryTr?: string | null;
   viaVoice?: boolean;
@@ -485,6 +487,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
         ],
         sources: reply.sources,
         grounded: reply.grounded,
+        answerMode: reply.answerMode,
         toolCall: reply.toolCall,
         actionSummaryTr: reply.actionSummaryTr,
         is90sBriefing: reply.is90sBriefing,
@@ -1284,6 +1287,15 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
                         : ui.detCore}
                   </span>
                 )}
+                {t.answerMode ? (
+                  <span
+                    data-testid="caelus-core-answer-mode"
+                    data-mode={t.answerMode}
+                    style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)' }}
+                  >
+                    {answerModeLabel(t.answerMode, lang)}
+                  </span>
+                ) : null}
                 <button
                   type="button"
                   onClick={() => {

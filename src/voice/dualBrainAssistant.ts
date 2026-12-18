@@ -35,6 +35,8 @@ import type { AssistantLocale } from './whisperOfflineAssistant';
 import { summarizeRoute } from '../components/route/routeSummary';
 import { getActiveIntlLocale, getActiveLocale, pickLocaleText } from '../i18n/activeLocale';
 import { emitCoreFaceEvent } from '../domain/oceanIntro/coreFaceEvents';
+import { isTauriRuntime } from '../platform/dataAccess';
+import { answerPortEntryOffline, rememberPortEntrySituation, type AnswerMode } from '../core/offlineCore';
 
 let dualBrainIdleTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -111,6 +113,54 @@ export interface DualBrainExecutionResult {
   sources?: Array<{ label: string; url: string }>;
   /** False when the live answer used no tool data (general knowledge only). */
   grounded?: boolean;
+  /**
+   * Which path answered: `çevrimiçi` (CAELUS Core on the live API), `cihazda` (a model on this
+   * device) or `yalnız kurallar` (rules and the solver only, no language model). Absent when no
+   * answer was given (for example the daily question limit).
+   */
+  answerMode?: AnswerMode;
+}
+
+/** Results that carry no answer (refusals), so no answer mode is shown for them. */
+const NO_ANSWER_RESULTS = new WeakSet<DualBrainExecutionResult>();
+
+/** Port-entry answer from this device's last data and its Z3 solver, or null when it can't. */
+async function offlinePortEntryResult(
+  query: string,
+  language: AssistantLocale,
+  toolCall: DualBrainToolCall,
+  contextSnapshotTr: string
+): Promise<DualBrainExecutionResult | null> {
+  try {
+    const offline = await answerPortEntryOffline(query, language, {
+      portCodesInQuery: extractPortsInOrder(query).map((p) => p.unlocode),
+      certificatesFor: (imo) =>
+        loadAllShipCertificates()
+          .filter((c) => c.imo === imo)
+          .map((c) => ({ kind: c.kind, present: true, expires_on: c.expiresOn })),
+      solve: async (input) => {
+        const { solvePortEntryWithZ3 } = await import('../domain/portEntry/z3PortEntryBrowser');
+        return solvePortEntryWithZ3(input);
+      },
+    });
+    if (!offline) return null;
+    return {
+      language,
+      answerText: offline.answerText,
+      spokenText: offline.answerText,
+      citations: offline.citations,
+      sources: [],
+      grounded: true,
+      toolCall,
+      actionSummaryTr: null,
+      is90sBriefing: false,
+      estimatedSpeechSeconds: 10,
+      contextSnapshotTr,
+      answerMode: offline.answerMode,
+    };
+  } catch {
+    return null;
+  }
 }
 
 export interface DualBrainHistoryTurn {
@@ -859,7 +909,10 @@ export async function executeDualBrainCommand(params: {
   }
   emitCoreFaceEvent('thinking', { source: 'dualBrain' });
   try {
-    const result = await executeDualBrainCommandInner(params);
+    const inner = await executeDualBrainCommandInner(params);
+    // Every answer that didn't come from the live API or a model on this device came from rules only.
+    const result: DualBrainExecutionResult =
+      inner.answerMode || NO_ANSWER_RESULTS.has(inner) ? inner : { ...inner, answerMode: 'yalnız kurallar' };
     emitCoreFaceEvent('answering', { source: 'dualBrain' });
     if (typeof window !== 'undefined') {
       dualBrainIdleTimer = setTimeout(() => {
@@ -1375,8 +1428,10 @@ async function executeDualBrainCommandInner(params: {
   // 10–14. Canlı Cloudflare Workers AI + v7 Nöro-Sembolik Koridor & Sorgu Motoru
   if (typeof window !== 'undefined' && typeof fetch === 'function') {
     const host = window.location?.hostname ?? '';
+    // In the desktop app the page is served from tauri://localhost, but /api/* is routed to the
+    // live API by the data-access layer (src/platform/dataAccess.ts), so the live chat is reachable.
     const isLiveWebOrigin =
-      host !== '' && host !== 'localhost' && host !== '127.0.0.1' && host !== '::1';
+      isTauriRuntime() || (host !== '' && host !== 'localhost' && host !== '127.0.0.1' && host !== '::1');
     const shouldQueryLiveEdgeChat =
       isLiveWebOrigin &&
       (toolCall.toolName === 'query_notebook' ||
@@ -1386,6 +1441,12 @@ async function executeDualBrainCommandInner(params: {
         (toolCall.toolName === 'query_speed_schedule' && !context.evalBundle) ||
         (toolCall.toolName.startsWith('query_') && needsLiveCoreTools(query)) ||
         /(olmayan|dışında|hariç|en karl|en kârl|most profitable|outside|except)/i.test(query));
+
+    // No network: port-entry questions are answered from this device's last data with local Z3.
+    if (shouldQueryLiveEdgeChat && typeof navigator !== 'undefined' && navigator.onLine === false) {
+      const offline = await offlinePortEntryResult(query, language, toolCall, contextSnapshotTr);
+      if (offline) return offline;
+    }
 
     if (shouldQueryLiveEdgeChat) {
       const ctrl = new AbortController();
@@ -1432,6 +1493,8 @@ async function executeDualBrainCommandInner(params: {
           // Worker never runs Z3: when `check_port_entry` requests the solver, run native daemon
           // or lazy Browser Z3 WASM locally and hand the verified verdict back for phrasing only.
           if (liveData.ok && liveData.needs_solver && liveData.solver_request) {
+            // Keep this situation on the device so the same question can be decided offline later.
+            rememberPortEntrySituation(liveData.solver_request);
             const { solvePortEntryWithZ3 } = await import('../domain/portEntry/z3PortEntryBrowser');
             const z3Decision = await solvePortEntryWithZ3(liveData.solver_request);
             try {
@@ -1494,12 +1557,17 @@ async function executeDualBrainCommandInner(params: {
               is90sBriefing: false,
               estimatedSpeechSeconds: 14,
               contextSnapshotTr,
+              answerMode: 'çevrimiçi',
             };
           }
         } else if (resp.status === 429) {
           // The chat endpoint's per-person limit (functions/api/_ai_guard.ts) or the site's daily budget
           // (functions/api/_paid_guard.ts): say so plainly instead of a canned answer.
           const refusal = (await resp.json().catch(() => null)) as { error?: string } | null;
+          if (refusal?.error === 'DAILY_BUDGET_REACHED') {
+            const offline = await offlinePortEntryResult(query, language, toolCall, contextSnapshotTr);
+            if (offline) return offline;
+          }
           const busyText =
             refusal?.error === 'DAILY_BUDGET_REACHED'
               ? pickLocaleText(
@@ -1520,7 +1588,7 @@ async function executeDualBrainCommandInner(params: {
                   },
                   language
                 );
-          return {
+          const busy: DualBrainExecutionResult = {
             language,
             answerText: busyText,
             spokenText: busyText,
@@ -1533,9 +1601,14 @@ async function executeDualBrainCommandInner(params: {
             estimatedSpeechSeconds: 4,
             contextSnapshotTr,
           };
+          NO_ANSWER_RESULTS.add(busy);
+          return busy;
         }
       } catch {
         clearTimeout(timer);
+        // Network failed (airplane mode, no route): try the on-device port-entry answer.
+        const offline = await offlinePortEntryResult(query, language, toolCall, contextSnapshotTr);
+        if (offline) return offline;
       }
     }
   }
