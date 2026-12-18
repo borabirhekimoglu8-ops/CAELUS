@@ -11,6 +11,9 @@ import {
   type MyCompany,
 } from '../../data/companyApi';
 import { COMPANY_ROLES, roleAtLeast, type CompanyRole } from '../../domain/company/shipFields';
+import { computeProfileCompleteness, type CompletenessGap } from '../../domain/company/profileCompleteness';
+import { loadAllShipCertificates } from '../../data/browserCertificateStore';
+import type { ApiShip } from '../../data/companyApi';
 
 /**
  * Company ecosystem, stage 1 of Fleet Studio: sign in, set up the company profile,
@@ -26,6 +29,7 @@ type Copy = {
   activeCompany: string; team: string; invite: string; inviteNote: string; createInvite: string; inviteShownOnce: string; pendingInvites: string;
   revoke: string; remove: string; leave: string; yourRole: string; anotherCompany: string; storageMissing: string; profile: string; expires: string;
   roles: Record<CompanyRole, string>; roleHelp: Record<CompanyRole, string>; errors: Record<string, string>;
+  completeness: string; completenessDone: string; missingLogo: string; missingShips: string; shipsMissingCerts: string; shipsMissingData: string; emptyField: string;
 };
 
 const COPY: Record<'tr' | 'en', Copy> = {
@@ -39,6 +43,8 @@ const COPY: Record<'tr' | 'en', Copy> = {
     createInvite: 'Davet kodu oluştur', inviteShownOnce: 'Bu kodu davet ettiğiniz kişiye iletin. Kod yalnızca şimdi gösterilir, 14 gün geçerlidir.', pendingInvites: 'Bekleyen davetler',
     revoke: 'İptal', remove: 'Çıkar', leave: 'Şirketten ayrıl', yourRole: 'Rolünüz', anotherCompany: 'Başka şirket kur / katıl', storageMissing: 'Şirket veritabanı bu sunucuda bağlı değil.',
     profile: 'Şirket profili', expires: 'son',
+    completeness: 'Profil', completenessDone: 'Profil tamam', missingLogo: 'logo yok', missingShips: 'henüz gemi yok', shipsMissingCerts: '{n} geminin sertifikası eksik',
+    shipsMissingData: '{n} geminin temel bilgisi eksik', emptyField: '{field} boş',
     roles: { owner: 'Sahip', admin: 'Yönetici', fleet_manager: 'Filo sorumlusu', viewer: 'İzleyici' },
     roleHelp: {
       owner: 'Her şey; yöneticileri atar, şirketi silebilir',
@@ -64,6 +70,8 @@ const COPY: Record<'tr' | 'en', Copy> = {
     createInvite: 'Create invite code', inviteShownOnce: 'Send this code to the person you invited. It is shown only now and is valid for 14 days.', pendingInvites: 'Pending invites',
     revoke: 'Revoke', remove: 'Remove', leave: 'Leave company', yourRole: 'Your role', anotherCompany: 'Set up / join another company', storageMissing: 'The company database is not connected on this server.',
     profile: 'Company profile', expires: 'until',
+    completeness: 'Profile', completenessDone: 'Profile complete', missingLogo: 'no logo', missingShips: 'no ships yet', shipsMissingCerts: '{n} ship(s) missing certificates',
+    shipsMissingData: '{n} ship(s) missing key details', emptyField: '{field} empty',
     roles: { owner: 'Owner', admin: 'Admin', fleet_manager: 'Fleet manager', viewer: 'Viewer' },
     roleHelp: {
       owner: 'Everything; appoints admins, can delete the company',
@@ -115,6 +123,49 @@ const COMPANY_FORM_FIELDS: Array<{ key: string; label: keyof Copy; required?: bo
   { key: 'email', label: 'companyEmail', type: 'email' },
   { key: 'phone', label: 'phone', type: 'tel' },
 ];
+
+const FIELD_LABEL: Record<string, keyof Copy> = {
+  legal_name: 'legalName', country_iso2: 'country', city: 'city', address: 'address', home_port_unlocode: 'homePort',
+  website: 'website', email: 'companyEmail', phone: 'phone',
+};
+
+function describeGap(gap: CompletenessGap, copy: Copy): string {
+  switch (gap.kind) {
+    case 'company_field': {
+      const label = String(copy[FIELD_LABEL[gap.field] ?? 'legalName']).replace(/\s*\(.*\)$/, '');
+      return copy.emptyField.replace('{field}', label);
+    }
+    case 'logo':
+      return copy.missingLogo;
+    case 'no_ships':
+      return copy.missingShips;
+    case 'ship_certificates':
+      return copy.shipsMissingCerts.replace('{n}', String(gap.count));
+    case 'ship_data':
+      return copy.shipsMissingData.replace('{n}', String(gap.count));
+  }
+}
+
+/** Prompt 22.6: "Profil %60 · 3 geminin sertifikası eksik", from what the company entered. */
+export const ProfileCompletenessMeter: React.FC<{ company: Record<string, unknown>; hasLogo: boolean; ships: ApiShip[]; copy: Copy }> = ({ company, hasLogo, ships, copy }) => {
+  const imos = new Set(loadAllShipCertificates().map((c) => c.imo));
+  const r = computeProfileCompleteness({ company, hasLogo, ships, imosWithCertificates: imos });
+  // Fleet gaps first: they block port entry; then the company fields.
+  const order = (g: CompletenessGap) => (g.kind === 'ship_certificates' ? 0 : g.kind === 'ship_data' ? 1 : g.kind === 'no_ships' ? 2 : g.kind === 'logo' ? 4 : 3);
+  const gaps = [...r.gaps].sort((a, b) => order(a) - order(b));
+  const shown = gaps.slice(0, 3).map((g) => describeGap(g, copy));
+  return (
+    <div data-testid="company-profile-completeness" data-percent={r.percent} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#E5E5E5' }}>
+        <strong className="caelus-telemetry-num">{r.percent === 100 ? copy.completenessDone : `${copy.completeness} %${r.percent}`}</strong>
+        {shown.length > 0 && <span style={{ color: '#A3A3A3' }}>{shown.join(' · ')}{gaps.length > 3 ? ' …' : ''}</span>}
+      </div>
+      <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={r.percent} aria-label={copy.completeness} style={{ height: '4px', background: '#1A1A1A' }}>
+        <div style={{ width: `${r.percent}%`, height: '100%', background: r.percent === 100 ? '#10B981' : '#C9A227' }} />
+      </div>
+    </div>
+  );
+};
 
 const box: React.CSSProperties = { border: '1px solid #262626', padding: '10px', display: 'flex', flexDirection: 'column', gap: '8px', background: '#05080F' };
 const row: React.CSSProperties = { display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' };
@@ -200,10 +251,13 @@ function CompanyForm({
 }
 
 export const CompanyWorkspace: React.FC<{
+  /** Ships of the active company when Fleet Studio already has them (kept in step with the registry). */
+  fleetShips?: ApiShip[];
   onActiveCompanyChange: (ctx: ActiveCompanyContext | null) => void;
   onNotify?: (msg: string) => void;
-}> = ({ onActiveCompanyChange, onNotify }) => {
+}> = ({ fleetShips, onActiveCompanyChange, onNotify }) => {
   const copy = useCompanyCopy();
+  const [ships, setShips] = useState<ApiShip[]>([]);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<ApiUser | null>(null);
   const [companies, setCompanies] = useState<MyCompany[]>([]);
@@ -268,6 +322,9 @@ export const CompanyWorkspace: React.FC<{
         onActiveCompanyChange({ user, company: detail, role: myRole, logoDataUrl });
         const m = await companyApi.members(activeId);
         if (!cancelled) setMembers(m.members);
+        // Ships only feed the completeness meter; a failure here must not hide the profile.
+        const fleet = await companyApi.ships(activeId).catch(() => null);
+        if (!cancelled && fleet) setShips(fleet.ships);
         if (roleAtLeast(myRole, 'admin')) {
           const inv = await companyApi.invites(activeId);
           if (!cancelled) setInvites(inv.invites);
@@ -282,6 +339,10 @@ export const CompanyWorkspace: React.FC<{
     // onActiveCompanyChange is a parent callback; re-running on its identity would loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, activeId, fail]);
+
+  useEffect(() => {
+    if (fleetShips) setShips(fleetShips);
+  }, [fleetShips]);
 
   const run = async (fn: () => Promise<void>) => {
     setError(null);
@@ -521,6 +582,10 @@ export const CompanyWorkspace: React.FC<{
             </div>
           )}
         </div>
+      )}
+
+      {company && !editing && (
+        <ProfileCompletenessMeter company={company as unknown as Record<string, unknown>} hasLogo={Boolean(company.has_logo)} ships={ships} copy={copy} />
       )}
 
       {company && editing && (
