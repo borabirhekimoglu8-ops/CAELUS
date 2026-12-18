@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts" / "research"))
-from s1_cfar_core import box_sum, ca_cfar, dilate, eval_poly2, fit_poly2, label, png_bytes  # noqa: E402
+from s1_cfar_core import bilinear, box_sum, ca_cfar, dilate, eval_poly2, fit_poly2, gcp_grid, label, match_ais, png_bytes  # noqa: E402
 
 
 def test_box_sum_matches_brute_force():
@@ -54,6 +54,27 @@ def test_dilate_and_png():
     b = png_bytes(img)
     assert b.startswith(b"\x89PNG")
     assert zlib.decompress(b[b.index(b"IDAT") + 4 : -16])[:1] == b"\x00"
+
+
+def test_gcp_grid_bilinear_is_exact_on_affine_and_at_nodes():
+    col, row = np.meshgrid(np.linspace(0, 25000, 21), np.linspace(0, 16000, 10))
+    lon = 1.0 + 1e-4 * col + 2e-6 * row
+    lat = 50.0 + 3e-6 * col + 9e-5 * row
+    gc = np.stack([col.ravel(), row.ravel(), lon.ravel(), lat.ravel()], 1)[::-1]
+    cols, rows, glon, glat = gcp_grid(gc)
+    c = np.array([0.0, 12345.0, 25000.0])
+    r = np.array([0.0, 6789.0, 16000.0])
+    assert np.allclose(bilinear(cols, rows, glon, c, r), 1.0 + 1e-4 * c + 2e-6 * r)
+    assert np.allclose(bilinear(cols, rows, glat, c, r), 50.0 + 3e-6 * c + 9e-5 * r)
+    assert gcp_grid(gc[:-1]) is None
+
+
+def test_match_ais_is_one_to_one_within_radius():
+    dets = [(41.0, 29.0), (41.0, 29.002)]  # about 168 m apart
+    ais = [(41.0, 29.0005, 500.0), (41.0, 29.0006, 500.0), (41.5, 29.5, 500.0)]
+    assert match_ais(dets, ais) == (2, 2)
+    assert match_ais(dets[:1], ais) == (1, 1)
+    assert match_ais([], ais) == (0, 0)
 
 
 if __name__ == "__main__":

@@ -23,7 +23,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from s1_cfar_core import ca_cfar, dilate, eval_poly2, fit_poly2, label, png_bytes  # noqa: E402
+from s1_cfar_core import bilinear, ca_cfar, dilate, eval_poly2, fit_poly2, gcp_grid, label, match_ais, png_bytes  # noqa: E402
 
 STAC = "https://planetarycomputer.microsoft.com/api/stac/v1/search"
 TOKEN = "https://planetarycomputer.microsoft.com/api/sas/v1/token/sentinel-1-grd"
@@ -47,6 +47,58 @@ MIN_PX, MAX_PX = 2, 400
 LAND_RES = 0.0005  # degrees
 LAND_BUFFER_PX = 10  # at LAND_RES: about 500 m
 UA = {"User-Agent": "caelus-research-batch/1.0"}
+AIS_WINDOW_MIN = 75  # AIS fixes this close to the pass time are used
+MOVING_MAX_DT_MIN = 15  # moving ships are dead-reckoned only over this short a gap
+RADIUS_STATIONARY_M = 500.0
+RADIUS_MOVING_M = 1000.0
+
+
+def load_ais_state() -> list[dict]:
+    """Per-ship fixes from the sea twin batch (Actions cache, never published). Empty if absent."""
+    import gzip
+
+    p = os.environ.get("SEA_TWIN_STATE", "")
+    if not p or not Path(p).exists():
+        return []
+    st = json.loads(gzip.decompress(Path(p).read_bytes()))
+    return st.get("origins", [])
+
+
+def ais_reference(origins: list[dict], box: tuple, scene_ms: float, on_sea) -> tuple[list, dict]:
+    """AIS ships expected in the window at the pass time: stationary ones as reported, moving ones
+    dead-reckoned when their fix is within MOVING_MAX_DT_MIN of the pass."""
+    s, w, n, e = box
+    best: dict[str, dict] = {}
+    for o in origins:
+        if not (s - 0.05 <= o["lat"] <= n + 0.05 and w - 0.05 <= o["lon"] <= e + 0.05):
+            continue
+        dt = abs(o["tMs"] - scene_ms)
+        if dt > AIS_WINDOW_MIN * 60_000:
+            continue
+        if o["mmsi"] not in best or dt < abs(best[o["mmsi"]]["tMs"] - scene_ms):
+            best[o["mmsi"]] = o
+    ref, counts = [], {"ais_ships_near_pass": len(best), "ais_stationary": 0, "ais_moving_used": 0, "ais_moving_skipped_time_gap": 0, "ais_outside_or_on_land": 0}
+    for o in best.values():
+        sog = o.get("sogKn")
+        stationary = o.get("navStatus") in (1, 5) or sog is None or sog < 0.5
+        lat, lon = o["lat"], o["lon"]
+        if stationary:
+            rad = RADIUS_STATIONARY_M
+        else:
+            dt_h = (scene_ms - o["tMs"]) / 3_600_000
+            if abs(dt_h) * 60 > MOVING_MAX_DT_MIN or o.get("cogDeg") is None:
+                counts["ais_moving_skipped_time_gap"] += 1
+                continue
+            dist_nm = sog * dt_h
+            lat += dist_nm / 60 * np.cos(np.deg2rad(o["cogDeg"]))
+            lon += dist_nm / 60 * np.sin(np.deg2rad(o["cogDeg"])) / np.cos(np.deg2rad(lat))
+            rad = RADIUS_MOVING_M
+        if not (s <= lat <= n and w <= lon <= e) or not on_sea(lat, lon):
+            counts["ais_outside_or_on_land"] += 1
+            continue
+        counts["ais_stationary" if stationary else "ais_moving_used"] += 1
+        ref.append((lat, lon, rad))
+    return ref, counts
 
 
 def http_json(url: str, body: dict | None = None, timeout: int = 60) -> dict:
@@ -146,7 +198,7 @@ def quicklook(dn: np.ndarray, valid: np.ndarray, land: np.ndarray, dets: list[di
     return png_bytes(np.ascontiguousarray(rgb[::stride, ::stride]))
 
 
-def run_area(name: str, box: tuple, token: str) -> dict:
+def run_area(name: str, box: tuple, token: str, ais_origins: list[dict]) -> dict:
     import rasterio
     from rasterio.enums import Resampling
     from rasterio.windows import Window
@@ -194,18 +246,21 @@ def run_area(name: str, box: tuple, token: str) -> dict:
             overviews=src.overviews(1),
         )
 
-    near = (gc[:, 0] >= c0 - 3000) & (gc[:, 0] <= c1 + 3000) & (gc[:, 1] >= r0 - 3000) & (gc[:, 1] <= r1 + 3000)
-    g2 = gc[near] if near.sum() >= 9 else gc
-    f_lon = fit_poly2(g2[:, 0], g2[:, 1], g2[:, 2])
-    f_lat = fit_poly2(g2[:, 0], g2[:, 1], g2[:, 3])
-    resid = np.hypot(eval_poly2(f_lon, g2[:, 0], g2[:, 1]) - g2[:, 2], eval_poly2(f_lat, g2[:, 0], g2[:, 1]) - g2[:, 3])
-    out["geoloc_fit_max_resid_m"] = round(float(resid.max()) * 111_000, 1)
-
     jj, ii = np.meshgrid(np.arange(ww), np.arange(wh))
-    cols = c0 + (jj + 0.5) * DECIMATE
-    rows = r0 + (ii + 0.5) * DECIMATE
-    lon = eval_poly2(f_lon, cols.ravel(), rows.ravel()).reshape(wh, ww)
-    lat = eval_poly2(f_lat, cols.ravel(), rows.ravel()).reshape(wh, ww)
+    cols = (c0 + (jj + 0.5) * DECIMATE).ravel()
+    rows = (r0 + (ii + 0.5) * DECIMATE).ravel()
+    grid = gcp_grid(gc)
+    if grid is not None:
+        gcols, grows, glon, glat = grid
+        lon = bilinear(gcols, grows, glon, cols, rows).reshape(wh, ww)
+        lat = bilinear(gcols, grows, glat, cols, rows).reshape(wh, ww)
+        out["geolocation"] = f"bilinear on the {len(grows)} x {len(gcols)} GCP grid"
+    else:
+        near = (gc[:, 0] >= c0 - 3000) & (gc[:, 0] <= c1 + 3000) & (gc[:, 1] >= r0 - 3000) & (gc[:, 1] <= r1 + 3000)
+        g2 = gc[near] if near.sum() >= 9 else gc
+        lon = eval_poly2(fit_poly2(g2[:, 0], g2[:, 1], g2[:, 2]), cols, rows).reshape(wh, ww)
+        lat = eval_poly2(fit_poly2(g2[:, 0], g2[:, 1], g2[:, 3]), cols, rows).reshape(wh, ww)
+        out["geolocation"] = "second-order polynomial fit to nearby GCPs (GCPs not on a full grid)"
     inside = (lon >= w) & (lon <= e) & (lat >= s) & (lat <= n)
 
     land_grid, land_ms = load_land(box)
@@ -247,6 +302,25 @@ def run_area(name: str, box: tuple, token: str) -> dict:
         detections_per_100km2=round(len(dets) / max(out["sea_km2"], 1e-6) * 100, 2),
     )
 
+    if ais_origins:
+        scene_ms = datetime.fromisoformat(out["scene_utc"].replace("Z", "+00:00")).timestamp() * 1000
+
+        def on_sea(la: float, lo: float) -> bool:
+            return not land_grid[min(int((n - la) / LAND_RES), land_grid.shape[0] - 1), min(int((lo - w) / LAND_RES), land_grid.shape[1] - 1)]
+
+        ref, counts = ais_reference(ais_origins, box, scene_ms, on_sea)
+        matched_ais, matched_dets = match_ais([(d["lat"], d["lon"]) for d in dets], ref)
+        out.update(counts)
+        out.update(
+            ais_reference_ships=len(ref),
+            ais_ships_with_detection=matched_ais,
+            detections_with_ais_ship=matched_dets,
+            recall_vs_ais_pct=round(100 * matched_ais / len(ref), 1) if ref else None,
+            detections_matched_pct=round(100 * matched_dets / len(dets), 1) if dets else None,
+        )
+    else:
+        out["ais_match"] = "no AIS state for this run"
+
     Path("out", f"s1-{name}.png").write_bytes(quicklook(dn, valid, land, dets))
     Path("out", f"s1-{name}.geojson").write_text(
         json.dumps(
@@ -279,10 +353,13 @@ def main() -> int:
         "params": {"decimate": DECIMATE, "guard_px": GUARD, "background_px": BACKGROUND, "k_sigma": K, "min_px": MIN_PX, "max_px": MAX_PX, "land_buffer_m": int(LAND_BUFFER_PX * LAND_RES * 111_000)},
         "areas": [],
     }
+    ais_origins = load_ais_state()
+    summary["ais_state_fixes"] = len(ais_origins)
+    summary["params"].update(ais_window_min=AIS_WINDOW_MIN, moving_max_dt_min=MOVING_MAX_DT_MIN, radius_stationary_m=RADIUS_STATIONARY_M, radius_moving_m=RADIUS_MOVING_M)
     for name, box in AREAS.items():
         t = time.perf_counter()
         try:
-            r = run_area(name, box, token)
+            r = run_area(name, box, token, ais_origins)
         except Exception as exc:  # report and go on to the next area
             r = {"area": name, "error": f"{type(exc).__name__}: {exc}"[:400]}
         r["area_total_ms"] = round((time.perf_counter() - t) * 1000)

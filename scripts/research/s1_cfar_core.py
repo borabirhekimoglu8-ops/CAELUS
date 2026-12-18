@@ -99,3 +99,50 @@ def png_bytes(rgb: np.ndarray) -> bytes:
         return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
 
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b"")
+
+
+def gcp_grid(gc: np.ndarray):
+    """GRD GCPs sit on a regular row/col grid. Returns (cols, rows, lon_grid, lat_grid), or None
+    when they do not form a full grid."""
+    cols = np.unique(gc[:, 0])
+    rows = np.unique(gc[:, 1])
+    if len(cols) * len(rows) != len(gc) or len(cols) < 2 or len(rows) < 2:
+        return None
+    lon = np.full((len(rows), len(cols)), np.nan)
+    lat = np.full((len(rows), len(cols)), np.nan)
+    ci = np.searchsorted(cols, gc[:, 0])
+    ri = np.searchsorted(rows, gc[:, 1])
+    lon[ri, ci] = gc[:, 2]
+    lat[ri, ci] = gc[:, 3]
+    if np.isnan(lon).any():
+        return None
+    return cols, rows, lon, lat
+
+
+def bilinear(cols: np.ndarray, rows: np.ndarray, grid: np.ndarray, col: np.ndarray, row: np.ndarray) -> np.ndarray:
+    """Bilinear interpolation of grid (rows x cols) at fractional (col, row), extrapolating at the edges."""
+    j = np.clip(np.searchsorted(cols, col) - 1, 0, len(cols) - 2)
+    i = np.clip(np.searchsorted(rows, row) - 1, 0, len(rows) - 2)
+    tx = (col - cols[j]) / (cols[j + 1] - cols[j])
+    ty = (row - rows[i]) / (rows[i + 1] - rows[i])
+    return (grid[i, j] * (1 - tx) * (1 - ty) + grid[i, j + 1] * tx * (1 - ty) + grid[i + 1, j] * (1 - tx) * ty + grid[i + 1, j + 1] * tx * ty)
+
+
+def match_ais(dets: list[tuple[float, float]], ais: list[tuple[float, float, float]]) -> tuple[int, int]:
+    """Greedy nearest matching. dets: (lat, lon). ais: (lat, lon, radius_m). Returns
+    (AIS ships with a detection inside their radius, detections used)."""
+    if not dets or not ais:
+        return 0, 0
+    d = np.array(dets)
+    pairs = []
+    for k, (la, lo, rad) in enumerate(ais):
+        dist = np.hypot((d[:, 0] - la) * 111_320.0, (d[:, 1] - lo) * 111_320.0 * np.cos(np.deg2rad(la)))
+        for j in np.nonzero(dist <= rad)[0]:
+            pairs.append((float(dist[j]), k, int(j)))
+    pairs.sort()
+    used_a, used_d = set(), set()
+    for _, k, j in pairs:
+        if k not in used_a and j not in used_d:
+            used_a.add(k)
+            used_d.add(j)
+    return len(used_a), len(used_d)

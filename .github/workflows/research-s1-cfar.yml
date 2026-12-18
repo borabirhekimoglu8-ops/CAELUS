@@ -28,7 +28,15 @@ jobs:
         run: python -m pip install -q -r scripts/research/requirements-s1.txt
       - name: Unit tests (CFAR, labelling, geolocation fit, PNG)
         run: python tests/research/test_s1_cfar_core.py
+      - name: Restore the sea twin AIS fixes (read only, never saved or published)
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/sea-twin/state.json.gz
+          key: sea-twin-state-none
+          restore-keys: sea-twin-state-
       - name: Measured CFAR run on three straits
+        env:
+          SEA_TWIN_STATE: /tmp/sea-twin/state.json.gz
         run: |
           set -o pipefail
           python scripts/research/s1_cfar.py | tee run.txt
