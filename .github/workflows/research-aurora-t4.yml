@@ -81,18 +81,19 @@ jobs:
         run: |
           echo "::error::Inputs are incomplete (see the prep job); the GPU run is skipped so no quota is spent."
           exit 1
-      - name: Check Kaggle sign-in (legacy key, then API token form)
+      - name: Check for a Kaggle API token
+        env:
+          TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: |
-          if kaggle datasets list --mine -v >/dev/null 2>&1; then
-            echo "Kaggle: legacy KAGGLE_USERNAME/KAGGLE_KEY works"
-          elif KAGGLE_API_TOKEN="$KAGGLE_KEY" kaggle datasets list --mine -v >/dev/null 2>&1; then
-            echo "Kaggle: the stored key works as KAGGLE_API_TOKEN"
-            echo "KAGGLE_API_TOKEN=$KAGGLE_KEY" >> "$GITHUB_ENV"
-          else
-            echo "::error::Kaggle refused the stored credentials in both forms (KAGGLE_USERNAME/KAGGLE_KEY and KAGGLE_API_TOKEN). A new API token is needed in the repository secrets."
-            kaggle datasets list --mine 2>&1 | tail -3 || true
+          # The stored KAGGLE_USERNAME/KAGGLE_KEY pair can list datasets but kaggle 2.x refuses it for
+          # uploads and kernel pushes ("Authentication required", measured 2026-12-18). A token made
+          # at kaggle.com/settings/api ("Generate New Token") must be stored as KAGGLE_API_TOKEN.
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Repository secret KAGGLE_API_TOKEN is not set. Create a token at kaggle.com/settings/api and add it as that secret; no GPU quota was used."
             exit 1
           fi
+          echo "KAGGLE_API_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+          kaggle kernels list --mine --page-size 1 >/dev/null
       - name: Push and run the kernel on a T4
         run: |
           set -o pipefail
