@@ -85,6 +85,18 @@ jobs:
           echo "::error::Inputs are incomplete (see prep_report.json); the GPU run is skipped so no quota is spent."
           python -c "import json;r=json.load(open('ds/prep_report.json'));print('missing:',r.get('missing_vars'),'static missing:',r.get('static_missing'))"
           exit 1
+      - name: Check Kaggle sign-in (legacy key, then API token form)
+        run: |
+          if kaggle datasets list --mine -v >/dev/null 2>&1; then
+            echo "Kaggle: legacy KAGGLE_USERNAME/KAGGLE_KEY works"
+          elif KAGGLE_API_TOKEN="$KAGGLE_KEY" kaggle datasets list --mine -v >/dev/null 2>&1; then
+            echo "Kaggle: the stored key works as KAGGLE_API_TOKEN"
+            echo "KAGGLE_API_TOKEN=$KAGGLE_KEY" >> "$GITHUB_ENV"
+          else
+            echo "::error::Kaggle refused the stored credentials in both forms (KAGGLE_USERNAME/KAGGLE_KEY and KAGGLE_API_TOKEN). A new API token is needed in the repository secrets."
+            kaggle datasets list --mine 2>&1 | tail -3 || true
+            exit 1
+          fi
       - name: Upload inputs as a private Kaggle dataset
         run: |
           cat > ds/dataset-metadata.json <<JSON
