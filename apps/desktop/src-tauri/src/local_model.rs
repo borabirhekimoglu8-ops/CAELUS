@@ -36,9 +36,11 @@ pub struct ModelCatalogEntry {
     pub url: &'static str,
     pub file_name: &'static str,
     pub sha256: &'static str,
-    /// Kaynak sayfasının gösterdiği yaklaşık boyut (2,84 GB). Kesin boyut sunucudan gelir.
+    /// Dosyanın kesin boyutu (CI'da aynı adresten indirilip SHA-256 ile doğrulandı). İndirme bu
+    /// boyutla da denetlenir. Alan adı arayüzle uyum için korunur.
     pub approx_bytes: u64,
-    /// Tahmini bellek ihtiyacı: ağırlıklar + 4096 belirteçlik bağlam için ara bellek.
+    /// Bellek ihtiyacı: CI'daki Linux makinesinde 4096 belirteçlik bağlamla ölçülen en yüksek
+    /// yerleşik bellek (3.985.244 KiB), yukarı yuvarlanmış. Kullanıcının bilgisayarında ölçülmedi.
     pub ram_estimate_bytes: u64,
 }
 
@@ -52,8 +54,8 @@ pub const MODEL: ModelCatalogEntry = ModelCatalogEntry {
     url: "https://huggingface.co/ggml-org/gemma-4-E2B-it-GGUF/resolve/64ef033dc9f85a88f88e70cceb0a7457366bea64/gemma-4-E2B-it-Q4_0.gguf",
     file_name: "gemma-4-E2B-it-Q4_0.gguf",
     sha256: "8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52",
-    approx_bytes: 2_840_000_000,
-    ram_estimate_bytes: 3_500_000_000,
+    approx_bytes: 2_841_481_184,
+    ram_estimate_bytes: 4_100_000_000,
 };
 
 /// Çalışma ortamı ikilisinin derleme bayrakları (x86_64): AVX2, FMA, F16C.
@@ -450,7 +452,7 @@ async fn run_download(paths: Paths, runtime: RuntimeAsset, app_version: String) 
                     final_path: paths.model(),
                     marker_path: paths.model_marker(),
                     expected_sha: MODEL.sha256,
-                    expected_bytes: None,
+                    expected_bytes: Some(MODEL.approx_bytes),
                     max_bytes: MAX_MODEL_BYTES,
                 },
             )

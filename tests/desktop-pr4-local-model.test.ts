@@ -34,8 +34,8 @@ function status(ready: boolean): LocalModelStatus {
       license_url: 'https://www.apache.org/licenses/LICENSE-2.0',
       source_page: 'https://huggingface.co/ggml-org/gemma-4-E2B-it-GGUF',
       sha256: '8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52',
-      approx_bytes: 2_840_000_000,
-      ram_estimate_bytes: 3_500_000_000,
+      approx_bytes: 2_841_481_184,
+      ram_estimate_bytes: 4_100_000_000,
       installed: ready,
     },
     runtime: {

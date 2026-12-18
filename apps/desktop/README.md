@@ -86,8 +86,9 @@ sekmesindeki "Cihaz modeli" kartından, boyutu ve bellek tahmini gösterildikten
 
 - **Model:** Google Gemma 4 E2B (talimat), Q4_0 GGUF, Apache-2.0. Hugging Face'teki
   `ggml-org/gemma-4-E2B-it-GGUF` deposundan sabit bir sürümle (commit) indirilir ve SHA-256'sı
-  `src-tauri/src/local_model.rs` içindeki değerle karşılaştırılır. İndirme yaklaşık 2,84 GB;
-  çalışırken bellek tahmini 3,5 GB (ölçüm değil, tahmin; kullanıcının dizüstünde ölçülmedi).
+  `src-tauri/src/local_model.rs` içindeki değerle karşılaştırılır. İndirme 2,84 GB
+  (2.841.481.184 bayt; boyut da denetlenir). CI'daki Linux makinesinde 4096 belirteçlik bağlamla
+  en yüksek bellek kullanımı 4,08 GB ölçüldü; kart 4,1 GB gösterir. Kullanıcının dizüstünde ölçülmedi.
 - **Çalışma ortamı:** `caelus-local-model` ayrı bir program (`local-model/`, llama.cpp üzerine
   `llama-cpp-2` bağlaması). Uygulama onu ayrı süreç olarak başlatır, soruyu JSON ile verir,
   240 saniyede yanıt yoksa durdurur. Her soruda programın SHA-256'sı yeniden denetlenir.
