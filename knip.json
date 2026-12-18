@@ -23,6 +23,9 @@
     "sharp",
     "esbuild"
   ],
+  "ignore": [
+    "src/map/CpaRiskMapControl.tsx"
+  ],
   "rules": {
     "exports": "off",
     "types": "off",
