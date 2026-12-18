@@ -1,0 +1,48 @@
+import path from "node:path";
+import { defineConfig } from "@playwright/test";
+
+/**
+ * Prompt 25.1: visual regression. The workflow `.github/workflows/visual-regression.yml` first runs
+ * this suite against a build of `main` with `--update-snapshots` (into CAELUS_VISUAL_SNAPSHOT_DIR),
+ * then against the PR build without it, so every PR is compared with `main`. A design break turns
+ * the job red; an intended change is approved by the owner (see docs/visual-regression.md).
+ */
+const snapshotDir = process.env.CAELUS_VISUAL_SNAPSHOT_DIR || path.join("audit-artifacts", "visual-baseline");
+const distDir = process.env.CAELUS_VISUAL_DIST || "dist";
+const port = Number(process.env.CAELUS_VISUAL_PORT || 4174);
+
+export default defineConfig({
+  testDir: "./tests/visual",
+  testMatch: "**/*.visual.ts",
+  workers: 1,
+  timeout: 60_000,
+  retries: 0,
+  snapshotPathTemplate: `${snapshotDir}/{arg}-{projectName}{ext}`,
+  expect: {
+    toHaveScreenshot: {
+      // Small anti-aliasing differences pass; a moved panel, a lost colour or broken layout does not.
+      maxDiffPixelRatio: 0.01,
+      animations: "disabled",
+      caret: "hide",
+      scale: "css",
+    },
+  },
+  use: {
+    baseURL: `http://127.0.0.1:${port}`,
+    screenshot: "only-on-failure",
+    launchOptions: {
+      args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--proxy-bypass-list=<-loopback>,127.0.0.1,localhost"],
+    },
+  },
+  projects: [
+    { name: "1440", use: { viewport: { width: 1440, height: 900 } } },
+    { name: "1024", use: { viewport: { width: 1024, height: 768 } } },
+    { name: "390", use: { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true } },
+  ],
+  webServer: {
+    command: `node scripts/serve-cloudflare-pages.mjs --host 127.0.0.1 --port ${port} --dir ${distDir}`,
+    port,
+    reuseExistingServer: false,
+    timeout: 90_000,
+  },
+});
