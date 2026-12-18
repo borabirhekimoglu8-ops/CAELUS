@@ -1,3 +1,4 @@
+import { ensureD1Schema, migrationSql } from '../_d1_migrate';
 import { isDesktopAppOrigin } from '../_desktop_origin';
 import { jsonResponse, type D1DatabaseLike, type PagesContext, type PagesEnv } from '../_shared';
 import {
@@ -12,25 +13,9 @@ export const STRAIT_HISTORY_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 /** 5 dakikalık cron aralığının 2 katından uzun boşluklar açıkça `gaps` altında bildirilir. */
 export const STRAIT_HISTORY_GAP_THRESHOLD_MS = 10 * 60 * 1000;
 
-export const STRAIT_HISTORY_SCHEMA_SQL = `CREATE TABLE IF NOT EXISTS strait_trend_samples (
-  strait_id TEXT NOT NULL,
-  ts_ms INTEGER NOT NULL,
-  ts_iso TEXT NOT NULL,
-  in_transit INTEGER NOT NULL,
-  queue_total INTEGER NOT NULL,
-  risk_score INTEGER NOT NULL,
-  risk_level TEXT NOT NULL,
-  source_url TEXT NOT NULL,
-  source_sha256 TEXT NOT NULL,
-  observed_at_iso TEXT NOT NULL,
-  PRIMARY KEY (strait_id, ts_ms)
-);
-CREATE INDEX IF NOT EXISTS idx_strait_trend_strait_ts
-  ON strait_trend_samples (strait_id, ts_ms ASC);
-`;
+export const STRAIT_HISTORY_SCHEMA_SQL = migrationSql('0004_strait_trend_history.sql');
 
 const VALID_STRAIT_IDS = new Set<string>(STRAIT_DEFS.map((d) => d.id));
-const initializedDbs = new WeakSet<object>();
 
 export interface StraitHistoryPoint {
   ts: string;
@@ -96,13 +81,7 @@ export function computeDeterministicStraitRiskScore(summary: StraitWatchSummary)
 }
 
 async function ensureStraitHistorySchema(db: D1DatabaseLike): Promise<void> {
-  if (initializedDbs.has(db)) return;
-  const statements = STRAIT_HISTORY_SCHEMA_SQL.split(';')
-    .map((s) => s.trim())
-    .filter(Boolean)
-    .map((sql) => db.prepare(sql));
-  await db.batch(statements);
-  initializedDbs.add(db);
+  await ensureD1Schema(db);
 }
 
 export interface CronRecordResult {
