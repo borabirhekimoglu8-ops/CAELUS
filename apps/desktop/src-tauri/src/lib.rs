@@ -12,6 +12,7 @@
 
 pub mod crdt_store;
 pub mod local_api;
+pub mod local_model;
 pub mod local_store;
 
 use local_api::{LocalApiRequest, LocalApiResponse, LocalContext, LOCAL_ROUTES};

@@ -139,10 +139,19 @@ for (const [key, entry] of Object.entries(lock.packages || {})) {
 //    The root workspace and the Tauri desktop app (`apps/desktop/src-tauri`, its own workspace so
 //    the root `cargo test --workspace` needs no WebKitGTK) are both listed. The desktop app ships on
 //    Windows, Linux, macOS, Android and iOS, so its crates are read for every platform, not only
-//    the host.
+//    the host. The on-device model runtime (`apps/desktop/local-model`, llama.cpp) is not in the
+//    installer but is downloaded by the app on request, so its crates are listed too.
 const desktopCargoDir = path.join(root, 'apps', 'desktop', 'src-tauri');
+const localModelCargoDir = path.join(root, 'apps', 'desktop', 'local-model');
+const separateCargoWorkspaces = [
+  { dir: desktopCargoDir, label: 'Masaüstü uygulaması (apps/desktop/src-tauri)' },
+  { dir: localModelCargoDir, label: 'Cihaz modeli çalışma ortamı (apps/desktop/local-model)' },
+];
 const cargoChecksums = new Map();
-for (const lockText of [cargoLockText, readIfExists(path.join(desktopCargoDir, 'Cargo.lock'))]) {
+for (const lockText of [
+  cargoLockText,
+  ...separateCargoWorkspaces.map((w) => readIfExists(path.join(w.dir, 'Cargo.lock'))),
+]) {
   for (const b of lockText.split(/\[\[package\]\]/).slice(1)) {
     const name = b.match(/^\s*name\s*=\s*"([^"]+)"/m)?.[1];
     const version = b.match(/^\s*version\s*=\s*"([^"]+)"/m)?.[1];
@@ -196,13 +205,14 @@ if (!rootCargoMetadata) {
   process.exit(1);
 }
 cargoMetadataSets.push(rootCargoMetadata);
-if (fs.existsSync(path.join(desktopCargoDir, 'Cargo.toml'))) {
-  const desktopCargoMetadata = loadCargoMetadata(desktopCargoDir, []);
-  if (!desktopCargoMetadata) {
-    console.error('[SBOM FAIL] Masaüstü uygulaması (apps/desktop/src-tauri) için `cargo metadata` çalıştırılamadı.');
+for (const workspace of separateCargoWorkspaces) {
+  if (!fs.existsSync(path.join(workspace.dir, 'Cargo.toml'))) continue;
+  const metadata = loadCargoMetadata(workspace.dir, []);
+  if (!metadata) {
+    console.error(`[SBOM FAIL] ${workspace.label} için \`cargo metadata\` çalıştırılamadı.`);
     process.exit(1);
   }
-  cargoMetadataSets.push(desktopCargoMetadata);
+  cargoMetadataSets.push(metadata);
 }
 
 for (const cargoMetadata of cargoMetadataSets) {
