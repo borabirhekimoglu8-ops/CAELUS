@@ -50,6 +50,7 @@ const ship = (over: Partial<FutureViewVessel> = {}): FutureViewVessel => ({
   cogDeg: 90,
   destination: null,
   reportedAtMs: NOW - 60_000,
+  navStatus: 0,
   ...over,
 });
 

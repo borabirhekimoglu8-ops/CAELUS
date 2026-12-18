@@ -59,6 +59,7 @@ function toLiveAisTarget(pos: AisPositionWithFreshness): LiveAisVesselTarget {
     heading_source: headingSource,
     destination: pos.destination || 'AEGEAN / MARMARA',
     colreg_status: sog > 0.5 ? 'UNDERWAY_USING_ENGINE' : 'AT_ANCHOR_OR_MOORED',
+    nav_status: pos.navStatus ?? 0,
     source_mode: pos.stale ? 'STALE AIS' : 'CANLI AIS',
     freshness: pos.freshness,
     stale: pos.stale,

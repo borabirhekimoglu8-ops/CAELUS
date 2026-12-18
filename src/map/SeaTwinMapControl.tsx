@@ -208,6 +208,7 @@ export function toFutureVessel(v: LiveAisVesselTarget, nowMs: number): FutureVie
     cogDeg: Number.isFinite(v.cog_deg) && v.cog_deg >= 0 && v.cog_deg < 360 ? v.cog_deg : null,
     destination: v.destination || null,
     reportedAtMs,
+    navStatus: v.nav_status ?? 0,
   };
 }
 
