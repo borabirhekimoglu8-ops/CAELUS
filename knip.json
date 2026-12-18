@@ -1,12 +1,11 @@
-{
+﻿{
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
     "src/engines/classFleet/index.ts",
     "src/components/motion/EditorialReveal.tsx",
     "scripts/**/*.{ts,mjs}",
     "functions/**/*.ts",
-    "deploy/cloudflare/**/*.ts",
-    "src/map/CpaRiskMapControl.tsx"
+    "deploy/cloudflare/**/*.ts"
   ],
   "ignoreBinaries": [
     "rustc",
@@ -22,9 +21,6 @@
   "ignoreDependencies": [
     "sharp",
     "esbuild"
-  ],
-  "ignore": [
-    "src/map/CpaRiskMapControl.tsx"
   ],
   "rules": {
     "exports": "off",
