@@ -14,6 +14,7 @@ Proje becerileri `.claude/skills/` altında:
   - Planlama: grilling, grill-me (Matt Pocock, MIT)
   - Hata ayıklama ve mimari: diagnosing-bugs, codebase-design (Matt Pocock, MIT)
   - Güvenlik: security-and-hardening (Addy Osmani, MIT)
+  - Trail of Bits (CC BY-SA 4.0): rust-review, sharp-edges, differential-review, property-based-testing, writing-lean-proofs
 
 Dış kaynaklı bir beceri AGENTS.md veya `.agents/rules/` ile çelişirse CAELUS kuralları geçerlidir: işlev ve test silinmez, eşik gevşetilmez, CDN veya dış servis eklenmez.
 Dış kaynaklı becerileri elle düzenleme. Güncellerken dosyaları kaynaktan kopyala ve `node scripts/vendored-skills-lock.mjs` çalıştır; `tests/functions/vendored-skills.test.ts` özetleri denetler.
