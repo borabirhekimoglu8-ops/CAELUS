@@ -1,0 +1,84 @@
+{
+  "description": "Üçüncü taraf becerilerin kaynağı, lisansı ve dosya özetleri. Dosyalar kaynaktan değiştirilmeden kopyalanır; tek ek her klasöre konan LICENSE dosyasıdır. Güncelleme yalnızca PR ile yapılır.",
+  "vetted_on": "2026-12-18",
+  "allowed_licenses": [
+    "MIT",
+    "Apache-2.0"
+  ],
+  "skills": [
+    {
+      "name": "grilling",
+      "upstream_path": "skills/productivity/grilling",
+      "purpose": "Büyük bir CAELUS değişikliğinden önce planı soru turlarıyla sınar.",
+      "source": "https://github.com/mattpocock/skills",
+      "commit": "349eb107553f051004ac8fb48323ba4e0e804193",
+      "license": "MIT",
+      "author": "Matt Pocock",
+      "files": {
+        "LICENSE": "0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5",
+        "SKILL.md": "f0596f6b01bf15857a2f237f1243cb70e38663d6bf44f13955c83fb0263ca5bb",
+        "agents/openai.yaml": "1411d7df7d99b7e621a1ff8283c8133cc2464be63d064e52d8ce169c6800ee9b"
+      }
+    },
+    {
+      "name": "grill-me",
+      "upstream_path": "skills/productivity/grill-me",
+      "purpose": "grilling becerisini elle başlatan kısa komut (/grill-me).",
+      "source": "https://github.com/mattpocock/skills",
+      "commit": "349eb107553f051004ac8fb48323ba4e0e804193",
+      "license": "MIT",
+      "author": "Matt Pocock",
+      "files": {
+        "LICENSE": "0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5",
+        "SKILL.md": "caaf8b8de1684f96e26b28f3c29189db5c89cce4b73e1c93d86164f66ef88637",
+        "agents/openai.yaml": "c061e39c3e0f9d865fb1b97556d485704af2a8a58f4b8221a8917a5c2074a32b"
+      }
+    },
+    {
+      "name": "diagnosing-bugs",
+      "upstream_path": "skills/engineering/diagnosing-bugs",
+      "purpose": "Zor hatalarda önce tekrarlanabilir kırmızı test döngüsü kurar; CAELUS'un doğrulama kapılarıyla uyumlu.",
+      "source": "https://github.com/mattpocock/skills",
+      "commit": "349eb107553f051004ac8fb48323ba4e0e804193",
+      "license": "MIT",
+      "author": "Matt Pocock",
+      "files": {
+        "LICENSE": "0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5",
+        "SKILL.md": "849198df88cdb65fd0d97236604c1fca7ff2f22d2f705f9724a800d0266b118d",
+        "agents/openai.yaml": "3e430dbe4334a87597488c060cb3dc3786bb00c9182877d6f5ec41f62490e90b",
+        "scripts/hitl-loop.template.sh": "35103539fc36873eea36074769ad454f9379d6fc8b2dc0e26ce987fd3bfe5503"
+      }
+    },
+    {
+      "name": "codebase-design",
+      "upstream_path": "skills/engineering/codebase-design",
+      "purpose": "Rust crate'leri ve TS modülleri için arayüz, derinlik ve dikiş (seam) dili.",
+      "source": "https://github.com/mattpocock/skills",
+      "commit": "349eb107553f051004ac8fb48323ba4e0e804193",
+      "license": "MIT",
+      "author": "Matt Pocock",
+      "files": {
+        "DEEPENING.md": "f3dd099ce99289bd213914d8ee3e2429b78309c3957ca4583f7659551b1d53c1",
+        "DESIGN-IT-TWICE.md": "c222ab5a82e0405672eb9062d62496139a08828e45d07fc5f18e4952c10fac1a",
+        "LICENSE": "0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5",
+        "SKILL.md": "2c20617f87ec8af6a434859f381b2f061a69b530444e74eb39e78bb016a6d1e2",
+        "agents/openai.yaml": "edebc9e4fcfe102114012575eaa9600b9b5fd08c311664f389c36e7bc717740f"
+      }
+    },
+    {
+      "name": "security-and-hardening",
+      "upstream_path": "skills/security-and-hardening",
+      "purpose": "Ücretli uçlar, Workers ve LLM girdileri için tehdit modeli ve OWASP kontrolleri.",
+      "source": "https://github.com/addyosmani/agent-skills",
+      "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+      "license": "MIT",
+      "author": "Addy Osmani",
+      "files": {
+        "LICENSE": "6f202f8bd568cd730dbb2b0d1f8e243bc74c2fa1f64dbce9b2c7ea08bd5c9fd7",
+        "SKILL.md": "61eb8050566ffab5ab0f891c247cacae615f685b83f0d9e02283561761ea692b",
+        "references/hardening-patterns.md": "873ee9a5a7471c09e828923975acb5f2acde3ccabbe53f6d68380e3f8c7508a5",
+        "references/shared/security-checklist.md": "594615c28ae13b90c53bf723aa5d43fd96dc2f0e707b3f56727dc91243a2815a"
+      }
+    }
+  ]
+}
