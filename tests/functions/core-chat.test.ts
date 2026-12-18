@@ -9,6 +9,7 @@ import {
   parseHistory,
   salvageLeakedToolCalls,
   withFleetNotice,
+  withImoRequest,
   withPortCode,
   CORE_CHAT_MODEL,
 } from '../../functions/api/v1/core/chat';
@@ -352,6 +353,33 @@ describe('Core answer check fixes', () => {
     expect(text).toContain('- Acme Shipping · Liman Cd. 1 · +90 324 000 00 00');
     expect(text).toContain('(1/14)');
     expect(text).not.toMatch(/port_agents/);
+  });
+});
+
+describe('port entry documents ask for the IMO number', () => {
+  it.each([
+    'Pire limanına giriş için hangi belgeler gerekir?',
+    'Rotterdam limanına girmek için hangi evraklar lazım?',
+    'Mersin limanına yanaşacak bir gemi için gerekli sertifikalar neler?',
+    'What documents do I need to enter Hamburg?',
+  ])('asks for the IMO for any port: %s', (q) => {
+    const out = withImoRequest('Ulusal tek pencere bildirimi ve liman çıkış izni gerekir.', q, [], 'tr');
+    expect(out).toMatch(/IMO numarasını/);
+  });
+
+  it('does not ask when an IMO was given, or when the answer already asks', () => {
+    const q = 'Pire limanına giriş için hangi belgeler gerekir?';
+    expect(withImoRequest('Liste…', 'IMO 9074729 gemisi Rotterdam limanına girecek, hangi belgeler gerekir?', [], 'tr')).toBe('Liste…');
+    expect(withImoRequest('Liste…', q, [{ role: 'user', content: 'Gemim IMO 9074729' }], 'tr')).toBe('Liste…');
+    expect(withImoRequest('Geminin IMO numarası nedir?', q, [], 'tr')).toBe('Geminin IMO numarası nedir?');
+    expect(withImoRequest('SOLAS bir sözleşmedir.', 'SOLAS nedir?', [], 'tr')).toBe('SOLAS bir sözleşmedir.');
+  });
+
+  it('adds the question to a model answer that left it out', async () => {
+    const ai = { run: vi.fn(async () => ({ response: 'Ulusal tek pencere bildirimi gerekir.' })) };
+    const res = await onRequestPost(ctx({ query: 'Rotterdam limanına girmek için hangi evraklar lazım?', language: 'tr' }, ai));
+    const json = (await res.json()) as Record<string, unknown>;
+    expect(json.answerText).toMatch(/IMO/);
   });
 });
 
