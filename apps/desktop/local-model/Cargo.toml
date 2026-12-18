@@ -1,0 +1,36 @@
+[package]
+name = "caelus_local_model"
+version = "0.1.0"
+edition = "2021"
+license = "PROPRIETARY"
+description = "CAELUS cihaz modeli çalışma ortamı: GGUF modeli llama.cpp ile cihazda çalıştıran tek atımlık yardımcı süreç"
+rust-version = "1.95"
+publish = false
+
+# Kendi çalışma alanı: llama.cpp'yi CMake ile derler. Kök `cargo test --workspace` ve masaüstü
+# kabuğu bu derlemeyi taşımasın diye ayrı tutulur. Kurulum paketine girmez: uygulama bu ikiliyi
+# kullanıcı "Cihaz modelini indir" dediğinde SHA-256'sı sabitlenmiş adresten indirir
+# (`apps/desktop/src-tauri/local-model-runtime.json`).
+[workspace]
+
+[lib]
+name = "caelus_local_model"
+path = "src/lib.rs"
+
+[[bin]]
+name = "caelus-local-model"
+path = "src/main.rs"
+
+[dependencies]
+# MIT OR Apache-2.0. llama.cpp (MIT) kaynağını içerir; varsayılan özellikler kapalı:
+# OpenMP, CUDA, Metal, Vulkan yok; yalnız CPU.
+llama-cpp-2 = { version = "=0.1.161", default-features = false }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"

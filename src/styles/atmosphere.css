@@ -492,3 +492,48 @@
 @media (prefers-reduced-motion: reduce) {
   .caelus-skeleton { animation: none; }
 }
+
+/* İsteğe bağlı cihaz modeli kartı (yalnız masaüstü uygulaması). */
+.caelus-local-model-card {
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--caelus-hairline, rgba(127, 127, 127, 0.25));
+  border-radius: 12px;
+  background: var(--caelus-surface, transparent);
+}
+
+.caelus-local-model-title {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+
+.caelus-local-model-intro,
+.caelus-local-model-note {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--caelus-ink-muted);
+}
+
+.caelus-local-model-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+.caelus-local-model-facts dd {
+  margin: 0;
+}
+
+.caelus-local-model-warn {
+  margin: 0 0 8px;
+  font-size: 13px;
+  color: var(--cx-sea-warn, #b45309);
+}
+
+.caelus-local-model-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}

@@ -1,0 +1,182 @@
+name: CAELUS Cihaz Modeli Çalışma Ortamı
+
+# İsteğe bağlı cihaz modelini çalıştıran `caelus-local-model` (llama.cpp, MIT) kurulum paketine
+# girmez. Bu iş:
+#  - her ilgili PR'da Windows ve Linux için derler, testleri ve cargo deny'ı çalıştırır;
+#  - uygulamanın indirdiği Gemma 4 E2B dosyasını sabit adresinden indirip SHA-256'sını
+#    `local_model.rs`'teki değerle karşılaştırır ve modeli gerçekten çalıştırıp yanıt alır;
+#  - `local-model-runtime-v*` etiketinde ikilileri SHA256SUMS ile GitHub Releases'a koyar.
+#    Uygulama bu adresleri ve özetleri `apps/desktop/src-tauri/local-model-runtime.json`'dan okur.
+on:
+  pull_request:
+    branches: [main, master]
+    paths:
+      - "apps/desktop/local-model/**"
+      - "apps/desktop/src-tauri/local-model-runtime.json"
+      - "apps/desktop/src-tauri/src/local_model.rs"
+      - ".github/workflows/desktop-local-model.yml"
+  push:
+    tags: ["local-model-runtime-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-local-model-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RUST_TOOLCHAIN: "1.95.0"
+  MANIFEST: apps/desktop/local-model/Cargo.toml
+  # llama.cpp CPU çekirdeği: AVX2 + FMA + F16C (2013 sonrası x86-64). Rust kodu bu bayraklarla
+  # derlenmez; uygulama işlemciyi indirmeden önce denetler (`local_model::cpu_supported`).
+  GGML_AVX: "ON"
+  GGML_AVX2: "ON"
+  GGML_FMA: "ON"
+  GGML_F16C: "ON"
+
+jobs:
+  checks:
+    name: Denetimler (fmt, clippy, test, cargo deny)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/local-model -> target
+      - run: cargo fmt --manifest-path "$MANIFEST" -- --check
+      - run: cargo clippy --manifest-path "$MANIFEST" --all-targets -- -D warnings
+      - run: cargo test --manifest-path "$MANIFEST"
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-deny
+      - name: cargo deny (lisans, yasaklı paket, kaynak, güvenlik duyurusu)
+        run: cargo deny --manifest-path "$MANIFEST" --config deny.toml check licenses bans sources advisories
+
+  build:
+    name: Derleme (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            exe: caelus-local-model.exe
+          # Eski glibc: Ubuntu 22.04 ve sonrası, Debian 12 ve sonrası çalıştırabilsin.
+          - os: ubuntu-22.04
+            target: x86_64-unknown-linux-gnu
+            exe: caelus-local-model
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.RUST_TOOLCHAIN }}
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/desktop/local-model -> target
+          key: ${{ matrix.target }}
+      - name: cargo build --release
+        shell: bash
+        run: |
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            # Visual C++ çalışma kitaplığı ayrıca kurulmak zorunda kalmasın.
+            export LLAMA_STATIC_CRT=1
+            export RUSTFLAGS="-C target-feature=+crt-static"
+          fi
+          cargo build --release --manifest-path "$MANIFEST" --target ${{ matrix.target }}
+      - name: Çıktı ve SHA-256
+        shell: bash
+        run: |
+          mkdir -p out
+          src="apps/desktop/local-model/target/${{ matrix.target }}/release/${{ matrix.exe }}"
+          case "${{ matrix.exe }}" in
+            *.exe) dst="out/caelus-local-model-${{ matrix.target }}.exe" ;;
+            *) dst="out/caelus-local-model-${{ matrix.target }}" ;;
+          esac
+          cp "$src" "$dst"
+          "$dst" --version
+          (cd out && sha256sum "$(basename "$dst")" | tee "$(basename "$dst").sha256")
+          echo "$(stat -c %s "$dst") bayt  $(basename "$dst")" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: caelus-local-model-${{ matrix.target }}
+          path: out/*
+          retention-days: 7
+
+  model-smoke:
+    name: Gerçek modelle cihazda yanıt (Gemma 4 E2B)
+    runs-on: ubuntu-22.04
+    needs: build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: caelus-local-model-x86_64-unknown-linux-gnu
+          path: out
+      - name: Uygulamanın sabitlediği adres ve SHA-256
+        id: pin
+        run: |
+          f=apps/desktop/src-tauri/src/local_model.rs
+          url=$(grep -oP 'url: "\Khttps://huggingface\.co/[^"]+' "$f" | head -1)
+          sha=$(grep -oP '^\s+sha256: "\K[0-9a-f]{64}' "$f" | head -1)
+          test -n "$url" && test -n "$sha"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v4
+        id: model-cache
+        with:
+          path: ~/caelus-model
+          key: local-model-${{ steps.pin.outputs.sha }}
+      - name: Modeli indir
+        if: steps.model-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/caelus-model
+          curl -fL --retry 3 --retry-delay 10 -o ~/caelus-model/model.gguf "${{ steps.pin.outputs.url }}"
+      - name: SHA-256 uygulamadaki değerle aynı mı?
+        run: |
+          echo "${{ steps.pin.outputs.sha }}  $HOME/caelus-model/model.gguf" | sha256sum -c -
+          echo "Model: $(stat -c %s ~/caelus-model/model.gguf) bayt, SHA-256 doğrulandı" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Modeli çalıştır ve yanıt al
+        run: |
+          bin=out/caelus-local-model-x86_64-unknown-linux-gnu
+          chmod +x "$bin"
+          jq -n --arg m "$HOME/caelus-model/model.gguf" \
+            '{model_path:$m, system:"Kısa yanıt ver.", user:"Bir geminin limana girmeden önce kılavuz kaptan alması ne demektir? Bir cümleyle yanıtla.", max_tokens:64}' \
+            > /tmp/req.json
+          /usr/bin/time -v "$bin" < /tmp/req.json > /tmp/res.json 2> /tmp/time.txt || true
+          cat /tmp/res.json
+          grep -E "Maximum resident set size|Elapsed" /tmp/time.txt | tee -a "$GITHUB_STEP_SUMMARY"
+          jq -e '.ok == true and (.text | length) > 0 and .template == "gemma4"' /tmp/res.json
+          jq -r '"Yanıt: \(.text)\nÜretilen belirteç: \(.generated_tokens), yükleme \(.load_ms) ms, üretim \(.generate_ms) ms"' /tmp/res.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+  release:
+    name: GitHub Releases'a koy
+    if: startsWith(github.ref, 'refs/tags/local-model-runtime-v')
+    needs: [checks, build, model-smoke]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: caelus-local-model-*
+          path: out
+          merge-multiple: true
+      - name: Sürüm oluştur
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          cd out
+          cat *.sha256 > SHA256SUMS
+          rm -f *.sha256
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "CAELUS cihaz modeli çalışma ortamı ($TAG)" \
+            --notes "Uygulamanın isteğe bağlı cihaz modelini çalıştıran caelus-local-model (llama.cpp, MIT). Kurulum paketine girmez; uygulama SHA-256 ile doğrulayarak indirir. Model dosyası burada değildir." \
+            ./*

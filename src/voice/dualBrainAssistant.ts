@@ -37,6 +37,7 @@ import { getActiveIntlLocale, getActiveLocale, pickLocaleText } from '../i18n/ac
 import { emitCoreFaceEvent } from '../domain/oceanIntro/coreFaceEvents';
 import { isTauriRuntime } from '../platform/dataAccess';
 import { answerPortEntryOffline, rememberPortEntrySituation, type AnswerMode } from '../core/offlineCore';
+import { answerWithLocalModel } from '../core/localModel';
 
 let dualBrainIdleTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -157,6 +158,40 @@ async function offlinePortEntryResult(
       estimatedSpeechSeconds: 10,
       contextSnapshotTr,
       answerMode: offline.answerMode,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * No network or no questions left today: first the rules-only port-entry answer (local Z3); then,
+ * in the desktop app with the optional on-device model installed, that model. Null when neither can.
+ */
+async function offlineFallback(
+  query: string,
+  language: AssistantLocale,
+  toolCall: DualBrainToolCall,
+  contextSnapshotTr: string
+): Promise<DualBrainExecutionResult | null> {
+  const ruleAnswer = await offlinePortEntryResult(query, language, toolCall, contextSnapshotTr);
+  if (ruleAnswer || !isTauriRuntime()) return ruleAnswer;
+  try {
+    const local = await answerWithLocalModel(query, language, contextSnapshotTr);
+    if (!local) return null;
+    return {
+      language,
+      answerText: local.answerText,
+      spokenText: local.answerText,
+      citations: local.citations,
+      sources: [],
+      grounded: false,
+      toolCall,
+      actionSummaryTr: null,
+      is90sBriefing: false,
+      estimatedSpeechSeconds: 12,
+      contextSnapshotTr,
+      answerMode: local.answerMode,
     };
   } catch {
     return null;
@@ -1442,9 +1477,10 @@ async function executeDualBrainCommandInner(params: {
         (toolCall.toolName.startsWith('query_') && needsLiveCoreTools(query)) ||
         /(olmayan|dışında|hariç|en karl|en kârl|most profitable|outside|except)/i.test(query));
 
-    // No network: port-entry questions are answered from this device's last data with local Z3.
+    // No network: port-entry questions are answered from this device's last data with local Z3, and
+    // other questions by the optional on-device model when it is installed (desktop app only).
     if (shouldQueryLiveEdgeChat && typeof navigator !== 'undefined' && navigator.onLine === false) {
-      const offline = await offlinePortEntryResult(query, language, toolCall, contextSnapshotTr);
+      const offline = await offlineFallback(query, language, toolCall, contextSnapshotTr);
       if (offline) return offline;
     }
 
@@ -1565,7 +1601,7 @@ async function executeDualBrainCommandInner(params: {
           // (functions/api/_paid_guard.ts): say so plainly instead of a canned answer.
           const refusal = (await resp.json().catch(() => null)) as { error?: string } | null;
           if (refusal?.error === 'DAILY_BUDGET_REACHED') {
-            const offline = await offlinePortEntryResult(query, language, toolCall, contextSnapshotTr);
+            const offline = await offlineFallback(query, language, toolCall, contextSnapshotTr);
             if (offline) return offline;
           }
           const busyText =
@@ -1607,7 +1643,7 @@ async function executeDualBrainCommandInner(params: {
       } catch {
         clearTimeout(timer);
         // Network failed (airplane mode, no route): try the on-device port-entry answer.
-        const offline = await offlinePortEntryResult(query, language, toolCall, contextSnapshotTr);
+        const offline = await offlineFallback(query, language, toolCall, contextSnapshotTr);
         if (offline) return offline;
       }
     }
