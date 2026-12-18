@@ -28,6 +28,9 @@ jobs:
         with:
           node-version: 22
       - name: Check each source
+        # On a PR the job validates the checks themselves; a source that is down that day is
+        # reported in the summary without blocking the PR. The daily run turns red.
+        continue-on-error: ${{ github.event_name == 'pull_request' }}
         env:
           CAELUS_WEATHER_TUNNEL_TOKEN: ${{ secrets.CAELUS_WEATHER_TUNNEL_TOKEN }}
         run: node scripts/source-contracts.mjs

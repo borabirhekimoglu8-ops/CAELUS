@@ -25,7 +25,7 @@ const TIMEOUT_MS = 20_000;
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const isStr = (v) => typeof v === 'string' && v.length > 0;
 
-/** @typedef {{ id: string, name: string, url: string | (() => string), init?: RequestInit, kind?: 'json'|'text', optionalAuth?: boolean, check: (body: any) => string[] }} Contract */
+/** @typedef {{ id: string, name: string, url: string | (() => string), init?: RequestInit, kind?: 'json'|'text', optionalAuth?: boolean, timeoutMs?: number, check: (body: any) => string[] }} Contract */
 
 /** @type {Contract[]} */
 export const CONTRACTS = [
@@ -70,8 +70,9 @@ export const CONTRACTS = [
   {
     id: 'overpass',
     name: 'OpenStreetMap Overpass API',
-    url: 'https://overpass-api.de/api/interpreter',
-    init: { method: 'POST', body: new URLSearchParams({ data: '[out:json][timeout:15];node(1);out;' }) },
+    // Same GET form the app uses (functions/api/v1/entities/_sources); Overpass is often busy, so it gets more time.
+    url: () => 'https://overpass-api.de/api/interpreter?data=' + encodeURIComponent('[out:json][timeout:25];node(1);out;'),
+    timeoutMs: 45_000,
     check: (b) => {
       if (!Array.isArray(b?.elements)) return ['elements is not an array'];
       if (!isStr(b?.osm3s?.timestamp_osm_base)) return ['osm3s.timestamp_osm_base missing'];
@@ -151,7 +152,8 @@ async function runOne(c) {
   const url = typeof c.url === 'function' ? c.url() : c.url;
   const started = Date.now();
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  const limit = c.timeoutMs ?? TIMEOUT_MS;
+  const timer = setTimeout(() => ctrl.abort(), limit);
   try {
     const headers = { 'User-Agent': UA, Accept: 'application/json', ...(c.init?.headers || {}) };
     const res = await fetch(url, { ...c.init, headers, signal: ctrl.signal });
@@ -164,7 +166,7 @@ async function runOne(c) {
     const problems = c.check(body);
     return { ...c, status: problems.length ? 'failed' : 'ok', ms, problems };
   } catch (err) {
-    return { ...c, status: 'failed', ms: Date.now() - started, problems: [err?.name === 'AbortError' ? `no answer in ${TIMEOUT_MS / 1000} s` : String(err?.message || err)] };
+    return { ...c, status: 'failed', ms: Date.now() - started, problems: [err?.name === 'AbortError' ? `no answer in ${limit / 1000} s` : [err?.message, err?.cause?.code || err?.cause?.message].filter(Boolean).join(': ') || String(err)] };
   } finally {
     clearTimeout(timer);
   }
