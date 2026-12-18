@@ -3,10 +3,13 @@ import { resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   extractToolCalls,
+  formatAgentsAnswer,
   looksLikeLeakedToolCall,
   onRequestPost,
   parseHistory,
   salvageLeakedToolCalls,
+  withFleetNotice,
+  withPortCode,
   CORE_CHAT_MODEL,
 } from '../../functions/api/v1/core/chat';
 import { CORRIDORS, formatCorridorAnswer, rankCorridors } from '../../functions/api/v1/core/_corridor_ranking';
@@ -285,6 +288,70 @@ describe('second-round tools', () => {
   it('voyage_eta needs a known port', async () => {
     const r = await runChatTool(ctx({}), 'voyage_eta', { imo: '9074729', unlocode: 'ZZZZZ' });
     expect(r.ok).toBe(false);
+  });
+});
+
+describe('Core answer check fixes', () => {
+  it('gives the full UN/LOCODE when the model only wrote the country code', async () => {
+    const ai = {
+      run: vi.fn(async (_m: string, input: Record<string, unknown>) => {
+        if (input.tools && (input.messages as unknown[]).length < 4) return { tool_calls: [{ name: 'find_port', arguments: { name: 'Rotterdam' } }] };
+        return { response: 'Rotterdam Hollanda’dadır, kodu NL.' };
+      }),
+    };
+    const res = await onRequestPost(ctx({ query: 'Rotterdam limanının ülkesi ve kodu ne?', language: 'tr' }, ai));
+    const json = (await res.json()) as Record<string, unknown>;
+    expect(json.tools_used).toEqual(['find_port']);
+    expect(json.answerText).toMatch(/NLRTM/);
+  });
+
+  it('leaves an answer that already has the code alone', () => {
+    const ports = [{ unlocode: 'NLRTM', name: 'Rotterdam', country: 'NL' }];
+    expect(withPortCode('Rotterdam: NLRTM', 'kodu ne?', ['Rotterdam'], ports, 'tr')).toBe('Rotterdam: NLRTM');
+    expect(withPortCode('Rotterdam büyük bir liman.', 'Rotterdam nerede?', ['Rotterdam'], ports, 'tr')).toBe('Rotterdam büyük bir liman.');
+  });
+
+  it('picks the port the user searched for', () => {
+    const ports = [
+      { unlocode: 'NLRTX', name: 'Rotterdam Botlek', country: 'NL' },
+      { unlocode: 'NLRTM', name: 'Rotterdam', country: 'NL' },
+    ];
+    expect(withPortCode('Kodu NL.', 'code?', ['rotterdam'], ports, 'en')).toContain('NLRTM (Rotterdam, NL)');
+  });
+
+  it('says sign-in is needed when the fleet cannot be listed', async () => {
+    const ai = {
+      run: vi.fn(async (_m: string, input: Record<string, unknown>) => {
+        if (input.tools && (input.messages as unknown[]).length < 4) return { tool_calls: [{ name: 'my_fleet', arguments: {} }] };
+        return { response: 'Gemi listesi bulunamadı.' };
+      }),
+    };
+    const res = await onRequestPost(ctx({ query: 'Filomdaki gemileri listele.', language: 'tr' }, ai));
+    const json = (await res.json()) as Record<string, unknown>;
+    expect(json.answerText).toMatch(/giriş/);
+  });
+
+  it('adds the fleet notice only when the answer lacks it', () => {
+    expect(withFleetNotice('Lütfen giriş yapın.', 'NOT_SIGNED_IN', 'tr')).toBe('Lütfen giriş yapın.');
+    expect(withFleetNotice(null, 'NO_COMPANY', 'en')).toMatch(/company/);
+    expect(withFleetNotice('ok', null, 'tr')).toBe('ok');
+  });
+
+  it('my_fleet errors carry a code', async () => {
+    const r = await runChatTool(ctx({}), 'my_fleet', {});
+    expect((r.data as { code?: string }).code).toBe('NOT_SIGNED_IN');
+  });
+
+  it('lists port agents straight from the registries', () => {
+    const text = formatAgentsAnswer(
+      { port: { name: 'Mersin' }, total: 14, agents: [{ name: 'Acme Shipping', address: 'Liman Cd. 1', phone: '+90 324 000 00 00', website: null }, { name: '' }] },
+      'TRMER',
+      'tr'
+    );
+    expect(text).toContain('Mersin (TRMER)');
+    expect(text).toContain('- Acme Shipping · Liman Cd. 1 · +90 324 000 00 00');
+    expect(text).toContain('(1/14)');
+    expect(text).not.toMatch(/port_agents/);
   });
 });
 
