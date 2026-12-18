@@ -10,5 +10,12 @@ Proje becerileri `.claude/skills/` altında:
 - Tasarım: caelus-design-inspiration (önce), caelus-design-system (sonra), ayrıca .agents/skills/caelus-visual-audit
 - Entegrasyon: caelus-integration, caelus-mcp
 - Alt ajan: ask-gemini
+- Dış kaynaklı (değiştirilmeden kopyalandı, kaynak ve lisans `.claude/skills/vendored-skills.lock.json` içinde):
+  - Planlama: grilling, grill-me (Matt Pocock, MIT)
+  - Hata ayıklama ve mimari: diagnosing-bugs, codebase-design (Matt Pocock, MIT)
+  - Güvenlik: security-and-hardening (Addy Osmani, MIT)
+
+Dış kaynaklı bir beceri AGENTS.md veya `.agents/rules/` ile çelişirse CAELUS kuralları geçerlidir: işlev ve test silinmez, eşik gevşetilmez, CDN veya dış servis eklenmez.
+Dış kaynaklı becerileri elle düzenleme. Güncellerken dosyaları kaynaktan kopyala ve `node scripts/vendored-skills-lock.mjs` çalıştır; `tests/functions/vendored-skills.test.ts` özetleri denetler.
 
 Yeni bağımlılık eklemeden, dış servise bağlanmadan ya da `.mcp.json` dosyasını değiştirmeden önce kullanıcıya sor.
