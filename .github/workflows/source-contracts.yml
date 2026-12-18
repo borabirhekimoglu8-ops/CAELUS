@@ -1,0 +1,33 @@
+name: External source contracts
+
+# Prompt 18.8: asks every external source CAELUS reads (Open Waters AIS, the CAELUS weather service
+# and its AWS s3://openmeteo source, OSM Overpass, Wikidata, MET Norway, Digitraffic, GLEIF,
+# Frankfurter) for one small answer and checks the shape the app relies on. Red with a summary
+# table when a source changes shape or stops answering. Keyless; one request per source a day.
+on:
+  schedule:
+    - cron: '0 4 * * *' # 07:00 Türkiye
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/source-contracts.mjs'
+      - '.github/workflows/source-contracts.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    name: External source contracts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check each source
+        env:
+          CAELUS_WEATHER_TUNNEL_TOKEN: ${{ secrets.CAELUS_WEATHER_TUNNEL_TOKEN }}
+        run: node scripts/source-contracts.mjs
