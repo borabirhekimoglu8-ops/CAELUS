@@ -1,3 +1,4 @@
+import { ensureD1Schema } from './_d1_migrate';
 import { jsonResponse, type D1DatabaseLike, type PagesContext, type RateLimiterLike } from './_shared';
 import { isDesktopAppOrigin } from './_desktop_origin';
 
@@ -65,16 +66,9 @@ export function clientIp(request: Request): string {
   );
 }
 
-const usageTableReady = new WeakSet<object>();
-
+/** paid_api_usage comes from db/d1/0010_edge_counters.sql via the migration runner. */
 async function ensureUsageTable(db: D1DatabaseLike): Promise<void> {
-  if (usageTableReady.has(db)) return;
-  await db
-    .prepare(
-      'CREATE TABLE IF NOT EXISTS paid_api_usage (day TEXT NOT NULL, kind TEXT NOT NULL, calls INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, kind))'
-    )
-    .run();
-  usageTableReady.add(db);
+  await ensureD1Schema(db);
 }
 
 /** Adds one call to today's counter and returns the new total. */
