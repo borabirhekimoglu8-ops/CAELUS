@@ -1,9 +1,9 @@
 /**
- * Future view for the sea twin (Task 13, Track A2), behind `sea_twin_beta`.
+ * Future view for the sea twin (Task 13, Track A2), behind sea_twin_beta.
  *
  * Turns live AIS targets into projected positions at a horizon, each with the error band that the
  * hourly accuracy loop measured for that area, horizon and projection method. A ship whose band is
- * not measured yet (fewer than `minSamplesToShow` scored samples) is not projected: it is returned
+ * not measured yet (fewer than minSamplesToShow scored samples) is not projected: it is returned
  * as faded at its last known position. No projection is ever shown without its band.
  */
 
@@ -84,8 +84,8 @@ export function offeredHorizons(accuracy: Pick<SeaTwinAccuracy, 'measuredHorizon
 }
 
 /**
- * Projects every vessel `horizonH` hours from now. The projection runs from the ship's own AIS fix,
- * so the elapsed time is `horizonH` plus the age of the fix; a fix older than the horizon's
+ * Projects every vessel horizonH hours from now. The projection runs from the ship's own AIS fix,
+ * so the elapsed time is horizonH plus the age of the fix; a fix older than the horizon's
  * tolerance is not projected, since its band was measured for fresher fixes.
  */
 export function projectFleet(
@@ -108,7 +108,7 @@ export function projectFleet(
       continue;
     }
     const p = projectPosition(
-      { mmsi: v.mmsi, lat: v.lat, lon: v.lon, sogKn: v.sogKn, cogDeg: v.cogDeg, navStatus: null, destination: v.destination, tMs: v.reportedAtMs },
+      { mmsi: v.mmsi, lat: v.lat, lon: v.lon, sogKn: v.sogKn, cogDeg: v.cogDeg, navStatus: v.navStatus, destination: v.destination, tMs: v.reportedAtMs },
       horizonH + ageH,
       ctx
     );
@@ -122,7 +122,7 @@ export function projectFleet(
   return out;
 }
 
-/** A circle of `radiusNm` around a point as a closed [lon, lat] ring (equirectangular, fine below ~60 nm). */
+/** A circle of adiusNm around a point as a closed [lon, lat] ring (equirectangular, fine below ~60 nm). */
 export function bandRing(lat: number, lon: number, radiusNm: number, steps = 32): Array<[number, number]> {
   const dLat = radiusNm / 60;
   const dLon = radiusNm / (60 * Math.max(0.05, Math.cos((lat * Math.PI) / 180)));
@@ -200,7 +200,8 @@ export function accuracyRows(accuracy: Pick<SeaTwinAccuracy, 'buckets' | 'measur
   return rows;
 }
 
-/** Whole days between the first hourly run and `nowMs` (acceptance asks for at least 7). */
+/** Whole days between the first hourly run and 
+owMs (acceptance asks for at least 7). */
 export function scoredDays(firstRunAtUtc: string | null, nowMs: number): number {
   if (!firstRunAtUtc) return 0;
   const t = Date.parse(firstRunAtUtc);
