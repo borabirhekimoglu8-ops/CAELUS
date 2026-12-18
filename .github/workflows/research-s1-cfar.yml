@@ -1,0 +1,59 @@
+name: Research Sentinel-1 CFAR run (prompt 13 Track B, keyless)
+
+# Batch prototype only; numpy and rasterio are added here with the user's OK (2026-12-19) and
+# never reach the app. Reads only the area windows of the newest Sentinel-1 IW GRD scenes from
+# Microsoft Planetary Computer with an anonymous token.
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'scripts/research/**'
+      - 'tests/research/**'
+      - '.github/workflows/research-s1-cfar.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  cfar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install numpy and rasterio (batch job only)
+        run: python -m pip install -q -r scripts/research/requirements-s1.txt
+      - name: Unit tests (CFAR, labelling, geolocation fit, PNG)
+        run: python tests/research/test_s1_cfar_core.py
+      - name: Restore the sea twin AIS fixes (read only, never saved or published)
+        uses: actions/cache/restore@v4
+        with:
+          path: /tmp/sea-twin/state.json.gz
+          key: sea-twin-state-none
+          restore-keys: sea-twin-state-
+      - name: Measured CFAR run on three straits
+        env:
+          SEA_TWIN_STATE: /tmp/sea-twin/state.json.gz
+        run: |
+          set -o pipefail
+          python scripts/research/s1_cfar.py | tee run.txt
+          {
+            echo '### Sentinel-1 CFAR run'
+            echo '```json'
+            cat out/summary.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload detections and quicklooks for the hand check
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: s1-cfar-hand-check
+          path: |
+            out/*.png
+            out/*.geojson
+            out/summary.json
+          if-no-files-found: ignore
+          retention-days: 30
