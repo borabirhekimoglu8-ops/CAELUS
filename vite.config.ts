@@ -845,7 +845,7 @@ function caelusLocalBridgePlugin(): Plugin {
               const js: any = await r.json();
               const models: any[] = js?.models || [];
               const smallModel =
-                models.find((m) => /(qwen|llama3\.2|phi|gemma|mistral|smollm).*(1b|2b|3b|4b)/i.test(String(m?.name || ''))) ||
+                models.find((m) => /(llama3\.2|phi|gemma|mistral|smollm).*(1b|2b|3b|4b)/i.test(String(m?.name || ''))) ||
                 models[0];
               if (smallModel?.name) {
                 engine = 'ollama';

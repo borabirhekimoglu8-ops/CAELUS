@@ -43,12 +43,12 @@ export const CORE_CHAT_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 /**
  * Other Workers AI models with function calling that the answer check may ask for (`body.model`),
  * so a candidate can be measured on live data before it becomes the default. Anything else is ignored.
+ * Western-origin models only (AGENTS.md): no Qwen, DeepSeek, GLM, Kimi or other Chinese-origin models.
+ * tests/functions/core-western-models.test.ts fails if one is added.
  */
 export const CORE_CHAT_MODEL_CANDIDATES = [
   CORE_CHAT_MODEL,
   '@cf/openai/gpt-oss-120b',
-  '@cf/qwen/qwen3.8-27b',
-  '@cf/deepseek-ai/deepseek-v4.1-flash-1214',
 ] as const;
 const MAX_TOOL_ROUNDS = 4;
 const MAX_HISTORY_TURNS = 8;
