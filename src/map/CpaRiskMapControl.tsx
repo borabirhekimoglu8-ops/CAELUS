@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
+import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
 import type maplibregl from 'maplibre-gl';
 import type { LiveAisVesselTarget } from '../services/liveMaritimeFeeds';
 import type { SeaTwinAccuracy, SeaTwinHorizon } from '../domain/seaTwin/accuracy';
@@ -466,6 +466,7 @@ export interface CpaRiskMapControlProps {
   vessel: VerifiedImoVessel | null;
   voyageProgress: number;
   onClose: () => void;
+  enabled: boolean;
 }
 
 type AccuracyState =
@@ -511,7 +512,9 @@ export function CpaRiskMapControl({
   vessel,
   voyageProgress,
   onClose,
+  enabled,
 }: CpaRiskMapControlProps) {
+  if (!enabled) return null;
   const c = COPY[pickLang(locale)];
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>('cards');
@@ -897,7 +900,6 @@ export function CpaRiskMapControl({
   );
 }
 
-export default CpaRiskMapControl;
 
 export function isCpaRiskEnabled(): boolean {
   if (typeof window === 'undefined') return false;

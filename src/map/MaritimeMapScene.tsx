@@ -3830,17 +3830,16 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         enabled={seaTwinEnabled}
         vessels={liveAisVessels}
       />
-      {cpaRiskEnabled && (
-        <CpaRiskMapControl
-          map={mapRef.current}
-          styleVersion={styleReadyVersion}
-          locale={locale}
-          liveVessels={liveAisVessels}
-          route={route}
-          vessel={vessel}
-          voyageProgress={voyageProgress}
-          onClose={() => {}} />
-      )}
+      <CpaRiskMapControl
+        map={mapRef.current}
+        styleVersion={styleReadyVersion}
+        locale={locale}
+        liveVessels={liveAisVessels}
+        route={route}
+        vessel={vessel}
+        voyageProgress={voyageProgress}
+        enabled={cpaRiskEnabled}
+        onClose={() => {}} />
       <OceanMapLifeLayer
         map={mapRef.current}
         styleVersion={styleReadyVersion}
