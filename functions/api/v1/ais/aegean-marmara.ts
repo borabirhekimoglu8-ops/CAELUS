@@ -1,4 +1,4 @@
-﻿/**
+/**
  * CAELUS — Aegean & Marmara Regional AIS Endpoint (`GET /api/v1/ais/aegean-marmara`)
  *
  * Uses the multi-provider AIS router (`_providers/router.ts`):
