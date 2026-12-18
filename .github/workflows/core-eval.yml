@@ -20,7 +20,7 @@ on:
         required: false
         default: 'https://app.caelusmaritime.dev'
       model:
-        description: 'Optional candidate model (must be in CORE_CHAT_MODEL_CANDIDATES), e.g. @cf/openai/gpt-oss-120b'
+        description: 'Optional candidate model (must be in CORE_CHAT_MODEL_CANDIDATES), e.g. @cf/openai/gpt-oss-120b or @cf/google/gemma-4-26b-a4b-it'
         required: false
         default: ''
 
