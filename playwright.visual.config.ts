@@ -34,8 +34,10 @@ export default defineConfig({
     // The app has a reduced-motion mode (prompt 21.K3) with a still view: compare that.
     reducedMotion: "reduce",
     screenshot: "only-on-failure",
+    // No WebGL: the globe and 3D scenes are masked anyway, and software WebGL on CI keeps the page
+    // busy enough that a screenshot can take longer than the timeout. The app shows its no-WebGL view.
     launchOptions: {
-      args: ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--proxy-bypass-list=<-loopback>,127.0.0.1,localhost"],
+      args: ["--disable-3d-apis", "--disable-webgl", "--proxy-bypass-list=<-loopback>,127.0.0.1,localhost"],
     },
   },
   projects: [
