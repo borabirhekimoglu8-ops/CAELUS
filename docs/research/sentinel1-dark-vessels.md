@@ -1,10 +1,36 @@
 # Sentinel-1 dark vessel candidates — feasibility (prompt 13, Track B)
 
-Measured by GitHub Actions run 49787310939 (16 Dec 2026, ~11:36–11:40 UTC, `scripts/probe-research-bc.mjs`). Each number below is from that run; anything not measured says so.
+Access paths measured by GitHub Actions run 49787310939 (16 Dec 2026, `scripts/probe-research-bc.mjs`). The detector was measured by run 50408379305 (18 Dec 2026, 23:13 UTC, `scripts/research/s1_cfar.py`, workflow `research-s1-cfar.yml`), after the user OK'd numpy and rasterio for a separate batch job on 19 Dec 2026. Every number below comes from those runs; anything not measured says so.
 
 ## Recommendation
 
-**Go for a keyless batch prototype. Not ready for the app yet.** Microsoft Planetary Computer gives Sentinel-1 GRD with no account and no key. What is still missing before anything ships is a detector run with a measured runtime and a hand-checked precision. Both need Python raster libraries (`numpy`, `rasterio`) in a batch job, which CLAUDE.md says to ask about first, and the hand check needs a person.
+**Go for a daily batch layer, labelled "bright objects at sea", not "dark vessels" yet.** The keyless chain works end to end and is cheap: three straits took 12.6 s in total on a GitHub runner, reading 0.4 to 2.1 s per area from overviews. Against AIS at the pass time, the detector found 73% of the AIS ships in the Istanbul anchorage. Only 17% of its detections had an AIS ship next to them, but that is not a precision figure, because our AIS sample at the pass time is thin (see below). Before any "dark vessel" wording ships, a person must hand-check a sample of the unmatched detections in the quicklooks.
+
+## Measured detector run (18 Dec 2026)
+
+Method: newest IW GRD scene per area from Planetary Computer, VV only, read at 20 m from the COG overviews. Land is masked with Natural Earth 10 m plus a 555 m buffer. A two-parameter CA-CFAR runs with a 180 m guard, a 1 km background ring and a 6σ threshold. Objects of 2 to 400 pixels (20 m) are kept; single pixels are dropped as speckle. Positions use bilinear interpolation on the scene's 10 x 21 GCP grid.
+
+| Area | Scene (UTC) | Sea area | Read | CFAR | Objects kept | Per 100 km² | Single pixels dropped |
+|---|---|---|---|---|---|---|---|
+| Dover Strait | 18 Dec 17:40 | 1262 km² | 2.1 s | 0.6 s | 113 | 9.0 | 576 |
+| Istanbul, Marmara entrance | 18 Dec 15:58 | 896 km² | 0.4 s | 0.4 s | 381 | 42.5 | 167 |
+| Singapore Strait | 8 Dec 11:24 | 1125 km² | 1.2 s | 0.6 s | 1217 | 108.2 | 410 |
+
+- The scenes carry overviews at 2 to 64, so a 47 MB (full-resolution) window costs about 2 s.
+- The newest Singapore scene was 10 days old: only 4 scenes in 14 days there, against 13 to 14 in Dover and Istanbul.
+- Run total for all three areas, including the STAC search, token and land mask: 12.6 s.
+
+## Check against AIS at the pass time (Istanbul only)
+
+The sea twin batch keeps per-ship AIS fixes from its hourly runs in a private Actions cache. Its Bosphorus area covers the Istanbul window; the cache had 39,350 fixes. Dover is outside every sea twin area, and the Singapore scene is older than the cache's 2-day retention, so those two have no AIS check.
+
+- **Used:** AIS fixes within 75 minutes of the pass. Stationary ships (at anchor, moored, or under 0.5 kn) are taken as reported, with a 500 m match radius. Moving ships are dead-reckoned only when their fix is within 15 minutes of the pass, with a 1 km radius.
+- 370 ships had a fix near the pass. Of these:
+  - 87 stationary and 3 moving ships were usable inside the window on open water;
+  - 136 moving ships were skipped because their fix was too far from the pass;
+  - 144 were outside the window or inside the land buffer (ports and quays).
+- **Recall:** 66 of the 90 usable AIS ships had a detection within their radius (**73.3%**).
+- **Detections next to an AIS ship:** 66 of 381 (17.3%). The other 315 are a mix of the 136 skipped moving ships, ships without a fix in the hour, small craft without AIS, and false alarms. This run cannot tell these apart, so **precision is still ölçülemedi**. A hand check of the unmatched objects in the `s1-cfar-hand-check` quicklooks is the next step.
 
 ## Keyless access paths (measured)
 
@@ -31,12 +57,11 @@ So a strait sees a new scene every 1 to 3 days, not hourly. Dark-vessel output i
 
 One IW GRDH VV file is about 633 MB. At the measured 1.1 MiB/s for a single range read, a whole file would take about 10 minutes, so the job must read only the windows over the areas of interest (COG range reads), not whole scenes. Per-area window size and the read time for it were **not measured** (needs `rasterio`).
 
-## Detector and AIS matching (not yet measured)
+## Still not measured
 
-- Plan: a deterministic CA-CFAR on VV backscatter (sigma0), land masked, then match each detection to AIS positions within ±10 minutes and a distance gate. A detection with no AIS match is a **dark vessel candidate**, never a confirmed dark vessel.
-- Per-scene runtime: **ölçülemedi**. It needs `numpy` and `rasterio` in the batch job, which is a new dependency.
-- Precision on a hand-checked sample: **ölçülemedi**. It needs a person to label detections.
-- AIS for matching: our live feeds give the present, not the satellite pass time. A keyless historical AIS source for the pass time (for example the Danish Maritime Authority daily files) was not probed in this run.
+- Precision: needs a person to label about 50 unmatched detections in the quicklooks.
+- Recall for moving ships: only 3 moving ships had a fix close enough to the pass. A denser AIS record at the pass time, for example keeping every fix in the sea twin batch for the minutes around known passes, would fix this.
+- Dover and Singapore against AIS: needs AIS kept for those areas around the pass.
 
 ## Licences
 
@@ -46,5 +71,4 @@ One IW GRDH VV file is about 633 MB. At the measured 1.1 MiB/s for a single rang
 
 ## What it needs from the user
 
-1. An OK to add `numpy` and `rasterio` to a separate batch job (not the app). Then I can measure runtime per scene window.
-2. Someone to hand-check about 50 detections for the precision figure.
+Someone to hand-check about 50 unmatched detections in the `s1-cfar-hand-check` artifact of the workflow run, for the precision figure.
