@@ -1,0 +1,64 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  CAELUS_FEATURE_FLAGS,
+  REMOTE_FLAGS_STORAGE_KEY,
+  readBrowserFeatureFlags,
+  syncRemoteFeatureFlags,
+} from '../../src/domain/flags/featureFlags';
+import { onRequestGet as flagsGet } from '../../functions/api/v1/flags';
+
+function memoryStorage(init: Record<string, string> = {}) {
+  const m = new Map(Object.entries(init));
+  return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), map: m };
+}
+
+describe('Prompt 18.1: feature flags from KV', () => {
+  it('lists the Prompt 18 flags (core_model_next comes with the Prompt 19 model switch)', () => {
+    for (const f of ['new_menu', 'ocean_intro', 'sea_twin_beta', 'sea_layers']) {
+      expect(CAELUS_FEATURE_FLAGS).toContain(f);
+    }
+  });
+
+  it('reads flags from the CAELUS_FLAGS KV key without a deploy', async () => {
+    const kv = { get: async (key: string) => (key === 'flags:v1' ? new TextEncoder().encode('{"sea_twin_beta":true}').buffer : null) };
+    const res = await flagsGet({ request: new Request('https://app.caelusmaritime.dev/api/v1/flags'), env: { CAELUS_FLAGS: kv }, params: {} } as never);
+    const body = (await res.json()) as { flags: Record<string, boolean>; source: string };
+    expect(body.source).toBe('kv');
+    expect(body.flags.sea_twin_beta).toBe(true);
+  });
+
+  it('keeps the server flags for the next visit, under local and URL overrides', async () => {
+    const st = memoryStorage();
+    const fakeFetch = (async () =>
+      new Response(JSON.stringify({ ok: true, flags: { sea_twin_beta: true, core_model_next: true, bogus: true } }), {
+        headers: { 'content-type': 'application/json' },
+      })) as unknown as typeof fetch;
+    const flags = await syncRemoteFeatureFlags(fakeFetch, st);
+    expect(flags?.sea_twin_beta).toBe(true);
+    expect(st.map.get(REMOTE_FLAGS_STORAGE_KEY)).not.toContain('bogus');
+    expect(readBrowserFeatureFlags('', st).sea_twin_beta).toBe(true);
+    // A local override still wins over the server value…
+    st.setItem('caelus_flag_sea_twin_beta', '0');
+    expect(readBrowserFeatureFlags('', st).sea_twin_beta).toBe(false);
+    // …and the URL wins over both.
+    expect(readBrowserFeatureFlags('?flags=sea_twin_beta', st).sea_twin_beta).toBe(true);
+  });
+
+  it('returns null and changes nothing when the server is unreachable', async () => {
+    const st = memoryStorage();
+    const failing = (async () => {
+      throw new Error('offline');
+    }) as unknown as typeof fetch;
+    expect(await syncRemoteFeatureFlags(failing, st)).toBeNull();
+    expect(st.map.size).toBe(0);
+  });
+
+  it('binds CAELUS_FLAGS in production and previews of both Worker configs', () => {
+    for (const file of ['wrangler.jsonc', 'deploy/cloudflare/wrangler.app.jsonc']) {
+      const text = readFileSync(resolve(__dirname, '../..', file), 'utf8');
+      expect(text.match(/"binding": "CAELUS_FLAGS"/g)?.length, file).toBe(2);
+    }
+  });
+});
