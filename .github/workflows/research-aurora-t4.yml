@@ -36,9 +36,9 @@ jobs:
           python-version: '3.12'
       - name: Install CPU torch, microsoft-aurora, ecmwf-opendata and eccodes (batch only)
         run: |
-          python -m pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -q torch torchvision --index-url https://download.pytorch.org/whl/cpu
           python -m pip install -q -r scripts/research/aurora/requirements-prep.txt
-          python -m pip list 2>/dev/null | grep -iE "^(torch|microsoft-aurora|ecmwf-opendata|eccodes|numpy) "
+          python -m pip list 2>/dev/null | grep -iE "^(torch|torchvision|microsoft-aurora|ecmwf-opendata|eccodes|numpy) "
       - name: Prepare inputs from ECMWF open data
         id: prep
         run: |
