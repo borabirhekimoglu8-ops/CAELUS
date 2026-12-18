@@ -794,7 +794,7 @@ export function CpaRiskMapControl({
   return (
     <div
       data-testid="cpa-risk-map-control"
-      style={{ position: 'absolute', right: 12, bottom: 132, zIndex: 12, display: 'flex', flexDirection: 'column-reverse', alignItems: 'flex-end', gap: 6 }}
+      style={{ position: 'absolute', right: 12, bottom: 172, zIndex: 12, display: 'flex', flexDirection: 'column-reverse', alignItems: 'flex-end', gap: 6 }}
     >
       <button
         type="button"
