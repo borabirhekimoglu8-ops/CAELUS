@@ -175,7 +175,7 @@ test.describe("CPA/TCPA Risk UI (sea_twin_beta)", () => {
     await expect(page.getByTestId("cpa-risk-drawer")).toBeVisible();
     await expect(page.locator("text=/hedef de.{1,2}erlendirildi/")).toBeVisible();
     await expect(page.locator("text=/CPA kesi.{1,2}im noktalar[iı]/")).toBeVisible();
-    await expect(page.locator("text=/3B .arp.{1,2}. tehlike alanlar/")).toBeVisible();
+    await expect(page.locator("text=/3B .arp.{2,4} tehlike alanlar/")).toBeVisible();
     await proof(page, "cpa-risk-map-tab.png");
   });
 
