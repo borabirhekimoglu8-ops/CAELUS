@@ -1092,6 +1092,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   const oceanIntroEnabled = useMemo(() => readBrowserFeatureFlags().ocean_intro, []);
   const seaLayersEnabled = useMemo(() => readBrowserFeatureFlags().sea_layers, []);
   const seaTwinEnabled = useMemo(() => readBrowserFeatureFlags().sea_twin_beta, []);
+  const cpaRiskEnabled = useMemo(() => readBrowserFeatureFlags().sea_twin_beta, []);
   const seaLayersEnabledRef = useRef(seaLayersEnabled);
   const oceanCopy = OCEAN_INTRO_COPY[locale] ?? OCEAN_INTRO_COPY.en;
   const [portApproachOpen, setPortApproachOpen] = useState<boolean>(false);
@@ -3829,15 +3830,17 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         enabled={seaTwinEnabled}
         vessels={liveAisVessels}
       />
-      <CpaRiskMapControl
-        map={mapRef.current}
-        styleVersion={styleReadyVersion}
-        locale={locale}
-        liveVessels={liveAisVessels}
-        route={route}
-        vessel={vessel}
-        voyageProgress={voyageProgress}
-        onClose={() => {}} />
+      {cpaRiskEnabled && (
+        <CpaRiskMapControl
+          map={mapRef.current}
+          styleVersion={styleReadyVersion}
+          locale={locale}
+          liveVessels={liveAisVessels}
+          route={route}
+          vessel={vessel}
+          voyageProgress={voyageProgress}
+          onClose={() => {}} />
+      )}
       <OceanMapLifeLayer
         map={mapRef.current}
         styleVersion={styleReadyVersion}

@@ -203,7 +203,7 @@ const COPY: Record<Lang, {
     horizonHours: (h) => '+' + h + ' h',
     notMeasured: 'non mesuré',
     loading: 'évaluation des risques…',
-    noData: 'Aucune carte de risque trouvée pour l'horizon sélectionné.',
+    noData: "Aucune carte de risque trouvée pour l'horizon sélectionné.",
     mmsi: 'MMSI / Nom',
     name: 'Nom',
     cpa: 'CPA (nm)',

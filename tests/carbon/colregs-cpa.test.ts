@@ -26,6 +26,8 @@ describe('CARBON GATE 3 — COLREGs CPA/TCPA, X/S-Band Radar (EBL/VRM), IMO PSSA
     cogDeg: 0,
     sogKnots: 16,
     loaMeters: 150,
+    beamMeters: 24,
+    draftMeters: 9.0,
   };
 
   it('1. COLREGs Kural 14/15/17 CPA/TCPA ve Give-Way / Stand-On kararlarını doğru hesaplar', () => {

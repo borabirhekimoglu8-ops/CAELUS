@@ -69,6 +69,7 @@ export interface LiveAisVesselTarget {
   heading_source?: 'true_heading' | 'cog' | 'unknown';
   destination: string;
   colreg_status: string;
+  nav_status: number;
   source_mode:
     | 'LIVE AIS'
     | 'STALE AIS'

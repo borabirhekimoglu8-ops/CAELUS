@@ -22,6 +22,8 @@ export interface FutureViewVessel {
   destination: string | null;
   /** When the AIS fix was reported, epoch ms. */
   reportedAtMs: number;
+  /** AIS navigation status (0=underway, 1=anchored, etc.) */
+  navStatus: number;
 }
 
 export interface ErrorBand {

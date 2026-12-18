@@ -1,0 +1,18 @@
+const fs = require('fs');
+let content = fs.readFileSync('C:/Users/Lenovo/Desktop/CAELUS-main/scripts/sea-twin-batch.ts', 'utf8');
+content = content.replace(/f'\{([^}]+)\}T\{([^}]+)\}Z'/g, '${}TZ');
+content = content.replace(/max\(0, idx\)/g, 'Math.max(0, idx)');
+content = content.replace(/f'origins_\{([^}]+)\}_h\{([^}]+)\}\.json'/g, 'origins__h.json');
+content = content.replace(/f'\[SeaTwin\] ([^']+)'/g, '[SeaTwin] ');
+content = content.replace(/f'\[SeaTwin\]   h\{([^}]+)\}: no cached origins'/g, '[SeaTwin]   h: no cached origins');
+content = content.replace(/f'\[SeaTwin\]   h\{([^}]+)\}: no current positions to score against'/g, '[SeaTwin]   h: no current positions to score against');
+content = content.replace(/f'\[SeaTwin\]   h\{([^}]+)\} \{([^}]+)\}: n=\{([^}]+)\} < \{([^}]+)\}'/g, '[SeaTwin]   h : n= < ');
+content = content.replace(/f'\[SeaTwin\]   h\{([^}]+)\} \{([^}]+)\}: n=\{([^}]+)\} p50=\{([^}]+)\} p90=\{([^}]+)\} base_p50=\{([^}]+)\} base_p90=\{([^}]+)\}'/g, '[SeaTwin]   h : n= p50= p90= base_p50= base_p90=');
+content = content.replace(/or /g, '|| ');
+content = content.replace(/and /g, '&& ');
+content = content.replace(/\.extend\(/g, '.push(');
+content = content.replace(/\.or /g, ' || ');
+content = content.replace(/\.and /g, ' && ');
+content = content.replace(/elif /g, 'else if ');
+fs.writeFileSync('C:/Users/Lenovo/Desktop/CAELUS-main/scripts/sea-twin-batch.ts', content, 'utf8');
+console.log('Fixed');

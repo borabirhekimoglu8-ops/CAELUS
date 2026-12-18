@@ -7,6 +7,8 @@ export interface OwnShipKinematicState {
   cogDeg: number; // 0..360 gerçek kuzey
   sogKnots: number;
   loaMeters: number;
+  beamMeters: number;
+  draftMeters: number;
 }
 
 export interface AisTargetVessel {
@@ -311,6 +313,8 @@ export function synthesizeCorridorAisTraffic(
     cogDeg,
     sogKnots: speedKn,
     loaMeters: 120,
+    beamMeters: 20,
+    draftMeters: 6.5,
   };
 
   const stbdBearingRad = ((cogDeg + 52) * Math.PI) / 180;

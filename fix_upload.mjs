@@ -1,0 +1,18 @@
+import fs from "fs";
+let content = fs.readFileSync("C:/Users/Lenovo/Desktop/CAELUS-main/scripts/sea-twin-batch.ts", "utf8");
+const lines = content.split("\n");
+lines[387] = "  const listResp = await fetch(`https://api.github.com/repos/${repo}/releases/tags/${tag}`, {";
+lines[388] = "    headers: { Authorization: `Bearer ${token}`, Accept: \"application/vnd.github+json\" },";
+lines[396] = "        await fetch(`https://api.github.com/repos/${repo}/releases/assets/${asset.id}`, {";
+lines[397] = "          method: \"DELETE\",";
+lines[398] = "          headers: { Authorization: `Bearer ${token}`, Accept: \"application/vnd.github+json\" },";
+lines[400] = "        console.log(`[SeaTwin] Deleted existing asset ${assetName}`);";
+lines[405] = "    const createResp = await fetch(`https://api.github.com/repos/${repo}/releases`, {";
+lines[406] = "      method: \"POST\",";
+lines[407] = "      headers: { Authorization: `Bearer ${token}`, Accept: \"application/vnd.github+json\", \"Content-Type\": \"application/json\" },";
+lines[418] = "      const err = await createResp.text();";
+lines[419] = "      throw new Error(`Failed to create release: ${err}`);";
+lines[422] = "    console.log(`[SeaTwin] Created release ${tag}`);";
+lines[424] = "    throw new Error(`Failed to fetch release: ${listResp.status}`);";
+fs.writeFileSync("C:/Users/Lenovo/Desktop/CAELUS-main/scripts/sea-twin-batch.ts", lines.join("\n"), "utf8");
+console.log("Fixed uploadToRelease lines");

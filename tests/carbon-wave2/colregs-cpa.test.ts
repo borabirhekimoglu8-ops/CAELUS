@@ -15,6 +15,8 @@ describe('CARBON DALGA 2 — COLREGs 3B CPA/TCPA Çarpışma Konileri ve Manevra
     cogDeg: 0, // Tam kuzeye 15 knot
     sogKnots: 15,
     loaMeters: 140,
+    beamMeters: 22,
+    draftMeters: 8.5,
   };
 
   it('1. Kural 14 Pruva Pruvaya (Head-On) karşılaşmada kritik CPA yakalar ve sancağa dönüş (Give-Way) verir', () => {

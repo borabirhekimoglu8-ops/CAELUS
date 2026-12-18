@@ -59,6 +59,7 @@ const SAMPLE_AIS_TARGET: LiveAisVesselTarget = {
   heading_deg: 284,
   destination: 'UMEA',
   colreg_status: 'CLEAR',
+  nav_status: 0,
   source_mode: 'LIVE AIS',
   source_name: 'Fintraffic Digitraffic',
   source_url: 'https://meri.digitraffic.fi',

@@ -1,10 +1,10 @@
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.5",
-  "serialNumber": "urn:uuid:dbde3d61-6337-5b9b-a9bc-78ecb578a4f2",
+  "serialNumber": "urn:uuid:eb3ab59b-3386-5005-bc07-2df754f2b45f",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-12-16T11:48:41.889Z",
+    "timestamp": "2026-12-18T02:22:34.318Z",
     "tools": {
       "components": [
         {
@@ -7596,6 +7596,41 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:cargo/encode_unicode@1.0.0",
+      "name": "encode_unicode",
+      "version": "1.0.0",
+      "purl": "pkg:cargo/encode_unicode@1.0.0",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "Apache-2.0 OR MIT"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "34aa73646ffb006b8f5147f3dc182bd4bcb190227ce861fc4a4844bf8e3cb2c0"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/tormol/encode_unicode"
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:cargo/encoding_rs@0.8.44",
       "name": "encoding_rs",
       "version": "0.8.44",
@@ -7731,41 +7766,6 @@
         {
           "type": "vcs",
           "url": "https://github.com/dtolnay/erased-serde"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:cargo/errno@0.3.14",
-      "name": "errno",
-      "version": "0.3.14",
-      "purl": "pkg:cargo/errno@0.3.14",
-      "scope": "required",
-      "properties": [
-        {
-          "name": "caelus:ecosystem",
-          "value": "cargo"
-        },
-        {
-          "name": "caelus:workspace-member",
-          "value": "false"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "MIT OR Apache-2.0"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "vcs",
-          "url": "https://github.com/lambda-fairy/rust-errno"
         }
       ]
     },
@@ -8477,41 +8477,6 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:cargo/foreign-types-shared@0.1.1",
-      "name": "foreign-types-shared",
-      "version": "0.1.1",
-      "purl": "pkg:cargo/foreign-types-shared@0.1.1",
-      "scope": "required",
-      "properties": [
-        {
-          "name": "caelus:ecosystem",
-          "value": "cargo"
-        },
-        {
-          "name": "caelus:workspace-member",
-          "value": "false"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "MIT/Apache-2.0"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "00b0228411908ca8685dba7fc2cdd70ec9990a6e753e89b6ac91a84c40fbaf4b"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "vcs",
-          "url": "https://github.com/sfackler/foreign-types"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "bom-ref": "pkg:cargo/foreign-types-shared@0.3.1",
       "name": "foreign-types-shared",
       "version": "0.3.1",
@@ -8536,41 +8501,6 @@
         {
           "alg": "SHA-256",
           "content": "aa9a19cbb55df58761df49b23516a86d432839add4af60fc256da840f66ed35b"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "vcs",
-          "url": "https://github.com/sfackler/foreign-types"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:cargo/foreign-types@0.3.2",
-      "name": "foreign-types",
-      "version": "0.3.2",
-      "purl": "pkg:cargo/foreign-types@0.3.2",
-      "scope": "required",
-      "properties": [
-        {
-          "name": "caelus:ecosystem",
-          "value": "cargo"
-        },
-        {
-          "name": "caelus:workspace-member",
-          "value": "false"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "MIT/Apache-2.0"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "f6f339eb8adc052cd2ca78910fda869aefa38d22d5cb648e6485e4d3fc06f3b1"
         }
       ],
       "externalReferences": [
@@ -12028,80 +11958,6 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:cargo/inotify-sys@0.1.8",
-      "name": "inotify-sys",
-      "version": "0.1.8",
-      "purl": "pkg:cargo/inotify-sys@0.1.8",
-      "scope": "required",
-      "properties": [
-        {
-          "name": "caelus:ecosystem",
-          "value": "cargo"
-        },
-        {
-          "name": "caelus:workspace-member",
-          "value": "false"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "ISC"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "c033f80b2c113cdf91ab7a33faa9cbc014726dcad99880c8609af2a370edf37d"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "vcs",
-          "url": "https://github.com/hannobraun/inotify-sys"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:cargo/inotify@0.11.5",
-      "name": "inotify",
-      "version": "0.11.5",
-      "purl": "pkg:cargo/inotify@0.11.5",
-      "scope": "required",
-      "properties": [
-        {
-          "name": "caelus:ecosystem",
-          "value": "cargo"
-        },
-        {
-          "name": "caelus:workspace-member",
-          "value": "false"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "ISC"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "4cc00ea907cab49550b7da656f80ebb97be1b997d931fbcd28d39734e17ce592"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "vcs",
-          "url": "https://github.com/hannobraun/inotify-rs"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "bom-ref": "pkg:cargo/inout@0.1.4",
       "name": "inout",
       "version": "0.1.4",
@@ -14207,41 +14063,6 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:cargo/linux-raw-sys@0.12.1",
-      "name": "linux-raw-sys",
-      "version": "0.12.1",
-      "purl": "pkg:cargo/linux-raw-sys@0.12.1",
-      "scope": "required",
-      "properties": [
-        {
-          "name": "caelus:ecosystem",
-          "value": "cargo"
-        },
-        {
-          "name": "caelus:workspace-member",
-          "value": "false"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "vcs",
-          "url": "https://github.com/sunfishcode/linux-raw-sys"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "bom-ref": "pkg:cargo/litemap@0.8.3",
       "name": "litemap",
       "version": "0.8.3",
@@ -14626,41 +14447,6 @@
         {
           "type": "vcs",
           "url": "https://github.com/BurntSushi/memchr"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:cargo/memfd@0.6.6",
-      "name": "memfd",
-      "version": "0.6.6",
-      "purl": "pkg:cargo/memfd@0.6.6",
-      "scope": "required",
-      "properties": [
-        {
-          "name": "caelus:ecosystem",
-          "value": "cargo"
-        },
-        {
-          "name": "caelus:workspace-member",
-          "value": "false"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "MIT OR Apache-2.0"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "57804b2c9b69967f1536a56f86297e367a33b19e98852ed624b84551cdbc0d90"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "vcs",
-          "url": "https://github.com/lucab/memfd-rs"
         }
       ]
     },
@@ -16577,144 +16363,6 @@
         {
           "type": "vcs",
           "url": "https://github.com/RustCrypto/utils"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:cargo/openssl-macros@0.1.1",
-      "name": "openssl-macros",
-      "version": "0.1.1",
-      "purl": "pkg:cargo/openssl-macros@0.1.1",
-      "scope": "required",
-      "properties": [
-        {
-          "name": "caelus:ecosystem",
-          "value": "cargo"
-        },
-        {
-          "name": "caelus:workspace-member",
-          "value": "false"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "MIT/Apache-2.0"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "a948666b637a0f465e8564c73e89d4dde00d72d4d473cc972f390fc3dcee7d9c"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:cargo/openssl-probe@0.2.2",
-      "name": "openssl-probe",
-      "version": "0.2.2",
-      "purl": "pkg:cargo/openssl-probe@0.2.2",
-      "scope": "required",
-      "properties": [
-        {
-          "name": "caelus:ecosystem",
-          "value": "cargo"
-        },
-        {
-          "name": "caelus:workspace-member",
-          "value": "false"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "MIT OR Apache-2.0"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "vcs",
-          "url": "https://github.com/rustls/openssl-probe"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:cargo/openssl-sys@0.9.118",
-      "name": "openssl-sys",
-      "version": "0.9.118",
-      "purl": "pkg:cargo/openssl-sys@0.9.118",
-      "scope": "required",
-      "properties": [
-        {
-          "name": "caelus:ecosystem",
-          "value": "cargo"
-        },
-        {
-          "name": "caelus:workspace-member",
-          "value": "false"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "19c413d6ec9ebaf5e1c829d355cb3e9f783778d700f135be0921d52fce3c60ae"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "vcs",
-          "url": "https://github.com/rust-openssl/rust-openssl"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:cargo/openssl@0.10.82",
-      "name": "openssl",
-      "version": "0.10.82",
-      "purl": "pkg:cargo/openssl@0.10.82",
-      "scope": "required",
-      "properties": [
-        {
-          "name": "caelus:ecosystem",
-          "value": "cargo"
-        },
-        {
-          "name": "caelus:workspace-member",
-          "value": "false"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "Apache-2.0"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "4de8111e94a56adca7ebfe6c365b6d42f99deb69b74b6becacd4204e2f193aa2"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "vcs",
-          "url": "https://github.com/rust-openssl/rust-openssl"
         }
       ]
     },
@@ -20350,41 +19998,6 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:cargo/rustix@1.1.6",
-      "name": "rustix",
-      "version": "1.1.6",
-      "purl": "pkg:cargo/rustix@1.1.6",
-      "scope": "required",
-      "properties": [
-        {
-          "name": "caelus:ecosystem",
-          "value": "cargo"
-        },
-        {
-          "name": "caelus:workspace-member",
-          "value": "false"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "e5e76742e5294153d4dde1207dbec5bdd81eef6fabdc0d2118babadabfd858aa"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "vcs",
-          "url": "https://github.com/bytecodealliance/rustix"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "bom-ref": "pkg:cargo/rustls-pki-types@1.16.0",
       "name": "rustls-pki-types",
       "version": "1.16.0",
@@ -20662,6 +20275,43 @@
         {
           "type": "vcs",
           "url": "https://github.com/BurntSushi/same-file"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/schannel@0.1.30",
+      "name": "schannel",
+      "version": "0.1.30",
+      "purl": "pkg:cargo/schannel@0.1.30",
+      "scope": "required",
+      "properties": [
+        {
+          "name": "caelus:ecosystem",
+          "value": "cargo"
+        },
+        {
+          "name": "caelus:workspace-member",
+          "value": "false"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9cb23c424d8ee841bb4d813677ca237e2a610067d594fec130f87d6093495ab5"
+        }
+      ],
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/steffengy/schannel-rs"
         }
       ]
     },
@@ -21792,41 +21442,6 @@
         {
           "type": "vcs",
           "url": "https://github.com/comex/rust-shlex"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:cargo/signal-hook-registry@1.4.8",
-      "name": "signal-hook-registry",
-      "version": "1.4.8",
-      "purl": "pkg:cargo/signal-hook-registry@1.4.8",
-      "scope": "required",
-      "properties": [
-        {
-          "name": "caelus:ecosystem",
-          "value": "cargo"
-        },
-        {
-          "name": "caelus:workspace-member",
-          "value": "false"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "MIT OR Apache-2.0"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "c4db69cba1110affc0e9f7bcd48bbf87b3f4fc7c61fc9155afd4c469eb3d6c1b"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "vcs",
-          "url": "https://github.com/vorner/signal-hook"
         }
       ]
     },
@@ -30049,41 +29664,6 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:cargo/xattr@1.7.0",
-      "name": "xattr",
-      "version": "1.7.0",
-      "purl": "pkg:cargo/xattr@1.7.0",
-      "scope": "required",
-      "properties": [
-        {
-          "name": "caelus:ecosystem",
-          "value": "cargo"
-        },
-        {
-          "name": "caelus:workspace-member",
-          "value": "false"
-        }
-      ],
-      "licenses": [
-        {
-          "expression": "MIT OR Apache-2.0"
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-256",
-          "content": "963d6fab92d5504b971dc8bd90ca743c2575e590bc8071ea5bc571598667ae08"
-        }
-      ],
-      "externalReferences": [
-        {
-          "type": "vcs",
-          "url": "https://github.com/Stebalien/xattr"
-        }
-      ]
-    },
-    {
-      "type": "library",
       "bom-ref": "pkg:cargo/xxhash-rust@0.8.21",
       "name": "xxhash-rust",
       "version": "0.8.21",
@@ -31218,13 +30798,13 @@
         },
         {
           "name": "caelus:source-path",
-          "value": "verification/lean4/CaelusMaritime/KernelGate.lean"
+          "value": "verification/lean4/.lake/build/bin/caelus_lean4_gate.exe"
         }
       ],
       "hashes": [
         {
           "alg": "SHA-256",
-          "content": "2d60dceb10c60e1833373a88f9fef4aaaf4d7bec783f7b01fc3c357fd5e894a2"
+          "content": "39f7ff9fb7bf9ba15efaf79babc616a6cd403537224a4795f6736b6365f57844"
         }
       ]
     },
@@ -32280,10 +31860,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40esbuild/linux-x64@0.25.12",
-      "name": "@esbuild/linux-x64",
+      "bom-ref": "pkg:npm/%40esbuild/win32-x64@0.25.12",
+      "name": "@esbuild/win32-x64",
       "version": "0.25.12",
-      "purl": "pkg:npm/%40esbuild/linux-x64@0.25.12",
+      "purl": "pkg:npm/%40esbuild/win32-x64@0.25.12",
       "scope": "optional",
       "properties": [
         {
@@ -32309,16 +31889,16 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "baa64c4cbaffcd1fde7788c81a7c122e468798f8ce8c9be79ba4d5562b406b4f122d2f59d1533cc08471ee059b241e7f279e18b883089c3aae5b262f40b66483"
+          "content": "6a5242d2e099a5316b48bd020838dc8257815cf9c2ac40214c120ba5e029eccfce160a2ab407ad7c1cd7d31334d0c52c5553e956394fb8c6d112a9d90976939c"
         }
       ]
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40esbuild/linux-x64@0.28.2",
-      "name": "@esbuild/linux-x64",
+      "bom-ref": "pkg:npm/%40esbuild/win32-x64@0.28.2",
+      "name": "@esbuild/win32-x64",
       "version": "0.28.2",
-      "purl": "pkg:npm/%40esbuild/linux-x64@0.28.2",
+      "purl": "pkg:npm/%40esbuild/win32-x64@0.28.2",
       "scope": "optional",
       "properties": [
         {
@@ -32344,7 +31924,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "e314d9af5154992a105b85c85a68addedcd0ad44d933e3773f45d5f3144e298179d177c8ef178ef74fb56d9bcdc3122e7d0f610d0551247e588603d517c03f1d"
+          "content": "e5e6e9c6bde758cceb2ffae7508ef9e4992e79ed1b1cbfc6ab459317d96f729bfbdf0029e5ebbc31f0548162bd6e15af6638fbc97f1eb5fffcb48f0d7b2ebde6"
         }
       ]
     },
@@ -33188,10 +32768,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40napi-rs/canvas-linux-x64-gnu@1.2.1",
-      "name": "@napi-rs/canvas-linux-x64-gnu",
+      "bom-ref": "pkg:npm/%40napi-rs/canvas-win32-x64-msvc@1.2.1",
+      "name": "@napi-rs/canvas-win32-x64-msvc",
       "version": "1.2.1",
-      "purl": "pkg:npm/%40napi-rs/canvas-linux-x64-gnu@1.2.1",
+      "purl": "pkg:npm/%40napi-rs/canvas-win32-x64-msvc@1.2.1",
       "scope": "optional",
       "properties": [
         {
@@ -33217,42 +32797,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "d7fef2f18c79f3d3dc404f17baf73464b47012c8c0d45a277d5f995944b8b3ea7023a01ae62f951d4840bfea51d7af7603e9888ee687e45a47f3df8214ad0d9e"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/%40napi-rs/canvas-linux-x64-musl@1.2.1",
-      "name": "@napi-rs/canvas-linux-x64-musl",
-      "version": "1.2.1",
-      "purl": "pkg:npm/%40napi-rs/canvas-linux-x64-musl@1.2.1",
-      "scope": "optional",
-      "properties": [
-        {
-          "name": "caelus:ecosystem",
-          "value": "npm"
-        },
-        {
-          "name": "caelus:dev-only",
-          "value": "true"
-        },
-        {
-          "name": "caelus:optional",
-          "value": "true"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "7e23bdd2f15db7d2aadeffac3c749ccf36e9462d824ccc7a35075f0f7d737c915ea2e5d547c11e886c87a57b95e70c04eae8bb2102e65531eaed4cf7574c6aff"
+          "content": "a0fccf2eb165a31fcd01ca95553f261da5c5d05b10d975d7de75b2fe5e7257f364b3105ff55fe79c27acf8ee5fcfec73cf00cd5632f910e93bfac8b3e4799f08"
         }
       ]
     },
@@ -33433,10 +32978,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40oxc-parser/binding-linux-x64-gnu@0.160.0",
-      "name": "@oxc-parser/binding-linux-x64-gnu",
+      "bom-ref": "pkg:npm/%40oxc-parser/binding-win32-x64-msvc@0.160.0",
+      "name": "@oxc-parser/binding-win32-x64-msvc",
       "version": "0.160.0",
-      "purl": "pkg:npm/%40oxc-parser/binding-linux-x64-gnu@0.160.0",
+      "purl": "pkg:npm/%40oxc-parser/binding-win32-x64-msvc@0.160.0",
       "scope": "optional",
       "properties": [
         {
@@ -33462,42 +33007,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "bf8e3f242af3a48a1fda3009c05f56d63f65ee664a11a2a285df2f04408168dc883dc3a23b876d91e197e753319c69ab25bb25b5dbd325beb45572f2332003db"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/%40oxc-parser/binding-linux-x64-musl@0.160.0",
-      "name": "@oxc-parser/binding-linux-x64-musl",
-      "version": "0.160.0",
-      "purl": "pkg:npm/%40oxc-parser/binding-linux-x64-musl@0.160.0",
-      "scope": "optional",
-      "properties": [
-        {
-          "name": "caelus:ecosystem",
-          "value": "npm"
-        },
-        {
-          "name": "caelus:dev-only",
-          "value": "true"
-        },
-        {
-          "name": "caelus:optional",
-          "value": "true"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "34e4fdc7ec76ec08ad9fecfa3e082275a78788a3a96e09515f0cdc1e0fb756a6cc4fb9effc2ddf9d729e5444b2e28d2edd86f7984a1cc0faedce54f93b9dc948"
+          "content": "2af10d5008e62df2c12414c5f72436c1be7f0c7e35f853cce39a0cecd313816d11de4378f4d523df5e12683aaaaa46dafb870d4c1b7c340d94c7975e91907af3"
         }
       ]
     },
@@ -33538,10 +33048,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40oxc-resolver/binding-linux-x64-gnu@11.24.2",
-      "name": "@oxc-resolver/binding-linux-x64-gnu",
+      "bom-ref": "pkg:npm/%40oxc-resolver/binding-win32-x64-msvc@11.24.2",
+      "name": "@oxc-resolver/binding-win32-x64-msvc",
       "version": "11.24.2",
-      "purl": "pkg:npm/%40oxc-resolver/binding-linux-x64-gnu@11.24.2",
+      "purl": "pkg:npm/%40oxc-resolver/binding-win32-x64-msvc@11.24.2",
       "scope": "optional",
       "properties": [
         {
@@ -33567,51 +33077,16 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "93f56530c712ccc95a85bdff7c434ce2b4e5b09d2cddf151380d0a5cf0662a082a99349a137f37b25f05dca08e5cf2e656c61f5ba8428ad3215c212d35e671c6"
+          "content": "52a18f9a8e7a2837cb95f5c500522b35f9474fcb45c561848af5a0dd97b2a78532d8d94a3751463ebebf07170b186dfe919e96a75e20e548fe9fbd5ba2a65f8b"
         }
       ]
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40oxc-resolver/binding-linux-x64-musl@11.24.2",
-      "name": "@oxc-resolver/binding-linux-x64-musl",
-      "version": "11.24.2",
-      "purl": "pkg:npm/%40oxc-resolver/binding-linux-x64-musl@11.24.2",
-      "scope": "optional",
-      "properties": [
-        {
-          "name": "caelus:ecosystem",
-          "value": "npm"
-        },
-        {
-          "name": "caelus:dev-only",
-          "value": "true"
-        },
-        {
-          "name": "caelus:optional",
-          "value": "true"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "f216e7672362f7b6fff306a961a205f7eb7d1a664a056dafba768e73787d1c6269b47edbed7a6f66a3930529bf3294e3afb1f8f7b06580e6927cb51d866cb66f"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/%40oxlint/binding-linux-x64-gnu@1.96.0",
-      "name": "@oxlint/binding-linux-x64-gnu",
+      "bom-ref": "pkg:npm/%40oxlint/binding-win32-x64-msvc@1.96.0",
+      "name": "@oxlint/binding-win32-x64-msvc",
       "version": "1.96.0",
-      "purl": "pkg:npm/%40oxlint/binding-linux-x64-gnu@1.96.0",
+      "purl": "pkg:npm/%40oxlint/binding-win32-x64-msvc@1.96.0",
       "scope": "optional",
       "properties": [
         {
@@ -33637,42 +33112,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "01445d2c80e326f50ad578d6b67408e9326cf05dd2010385b0378bdd040284dc0a0166c26664f88e37e55cc6fa8634d8e8d4b59a73f5676b16cffc8b23506f4e"
-        }
-      ]
-    },
-    {
-      "type": "library",
-      "bom-ref": "pkg:npm/%40oxlint/binding-linux-x64-musl@1.96.0",
-      "name": "@oxlint/binding-linux-x64-musl",
-      "version": "1.96.0",
-      "purl": "pkg:npm/%40oxlint/binding-linux-x64-musl@1.96.0",
-      "scope": "optional",
-      "properties": [
-        {
-          "name": "caelus:ecosystem",
-          "value": "npm"
-        },
-        {
-          "name": "caelus:dev-only",
-          "value": "true"
-        },
-        {
-          "name": "caelus:optional",
-          "value": "true"
-        }
-      ],
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ],
-      "hashes": [
-        {
-          "alg": "SHA-512",
-          "content": "e3eaad88ab42a2ff9bf29b1bb38fcede73ad361e346d937f418c638e63a057b38799c0fcac1c09a95e0079e5c667fa5250218d6069b5b10b62cb8000849e71a9"
+          "content": "80bc7acbf0acc5f35975f05f48b6d51c1ef90070df576fd7762943a8f821ee83512facbbdacef94c26ccb79d34926f8c9398b31583585d7f3e2d847a5389ffcc"
         }
       ]
     },
@@ -34203,10 +33643,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40rollup/rollup-linux-x64-gnu@4.69.1",
-      "name": "@rollup/rollup-linux-x64-gnu",
+      "bom-ref": "pkg:npm/%40rollup/rollup-win32-x64-gnu@4.69.1",
+      "name": "@rollup/rollup-win32-x64-gnu",
       "version": "4.69.1",
-      "purl": "pkg:npm/%40rollup/rollup-linux-x64-gnu@4.69.1",
+      "purl": "pkg:npm/%40rollup/rollup-win32-x64-gnu@4.69.1",
       "scope": "optional",
       "properties": [
         {
@@ -34232,16 +33672,16 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "29b9b81683e8cc5bd51ca317cef828af048ccbbc1d03698363f764de0b281cdc66373f5cb254a6c5fd55dca82f4fdf6feb630d3aa5184bede8b29459da5fa1a0"
+          "content": "c5d47ab5cfa8d5e1f51211b4752644083d8d54699d644f57a1bc3415bc3e2b41e288de1923135bbdb72c191263b57f5c73fc11cae74f285c3d9ffbae462fde63"
         }
       ]
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40rollup/rollup-linux-x64-musl@4.69.1",
-      "name": "@rollup/rollup-linux-x64-musl",
+      "bom-ref": "pkg:npm/%40rollup/rollup-win32-x64-msvc@4.69.1",
+      "name": "@rollup/rollup-win32-x64-msvc",
       "version": "4.69.1",
-      "purl": "pkg:npm/%40rollup/rollup-linux-x64-musl@4.69.1",
+      "purl": "pkg:npm/%40rollup/rollup-win32-x64-msvc@4.69.1",
       "scope": "optional",
       "properties": [
         {
@@ -34267,7 +33707,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "44db2d422214d5589422bacaf62ac6fe30374c3db0f68f4e0a071abf24741b2cccf41e8abea6c2736b6749fc18e6ad1feab4b6656a5eef8b595f743b880b02a6"
+          "content": "703d1e82860d0372f1f871fe128efa92bf5a06f81de3a7c229153bec11c824247674cb34d580fa1cfa6350388b739b2c757858406107b793c69faa25b554cbf5"
         }
       ]
     },
@@ -34341,10 +33781,10 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/%40tauri-apps/cli-linux-x64-gnu@2.13.1",
-      "name": "@tauri-apps/cli-linux-x64-gnu",
+      "bom-ref": "pkg:npm/%40tauri-apps/cli-win32-x64-msvc@2.13.1",
+      "name": "@tauri-apps/cli-win32-x64-msvc",
       "version": "2.13.1",
-      "purl": "pkg:npm/%40tauri-apps/cli-linux-x64-gnu@2.13.1",
+      "purl": "pkg:npm/%40tauri-apps/cli-win32-x64-msvc@2.13.1",
       "scope": "optional",
       "properties": [
         {
@@ -34368,7 +33808,7 @@
       "hashes": [
         {
           "alg": "SHA-512",
-          "content": "cf08c58ce8a9773d97e96f47efbc824063d53eb1f2eea4217982b35575d7a10477f485ac4aaca582380867e6adabf1cea1a10cca7e4ec6786080782307b36052"
+          "content": "151e5eead8b934a431a2af1f67708860783ebd7213a1e2eaa19ad69b116f2f845ec5f292cdd5ef9bfd5906d8d260be84119a17a981a7fe22f3c544fa0ab1c915"
         }
       ]
     },
@@ -50502,7 +49942,6 @@
       "dependsOn": [
         "pkg:cargo/find-msvc-tools@0.1.9",
         "pkg:cargo/jobserver@0.1.35",
-        "pkg:cargo/libc@0.2.191",
         "pkg:cargo/shlex@2.0.1"
       ]
     },
@@ -50540,9 +49979,9 @@
     {
       "ref": "pkg:cargo/chrono@0.4.45",
       "dependsOn": [
-        "pkg:cargo/iana-time-zone@0.1.65",
         "pkg:cargo/num-traits@0.2.19",
-        "pkg:cargo/serde@1.0.228"
+        "pkg:cargo/serde@1.0.228",
+        "pkg:cargo/windows-link@0.2.1"
       ]
     },
     {
@@ -50656,7 +50095,9 @@
     {
       "ref": "pkg:cargo/console@0.16.6",
       "dependsOn": [
-        "pkg:cargo/libc@0.2.191"
+        "pkg:cargo/encode_unicode@1.0.0",
+        "pkg:cargo/libc@0.2.191",
+        "pkg:cargo/windows-sys@0.61.2"
       ]
     },
     {
@@ -51095,7 +50536,7 @@
     {
       "ref": "pkg:cargo/dirs-sys-next@0.1.2",
       "dependsOn": [
-        "pkg:cargo/libc@0.2.191"
+        "pkg:cargo/winapi@0.3.9"
       ]
     },
     {
@@ -51236,12 +50677,6 @@
       ]
     },
     {
-      "ref": "pkg:cargo/errno@0.3.14",
-      "dependsOn": [
-        "pkg:cargo/libc@0.2.191"
-      ]
-    },
-    {
       "ref": "pkg:cargo/event-listener-strategy@0.5.4",
       "dependsOn": [
         "pkg:cargo/event-listener@5.4.2",
@@ -51271,8 +50706,7 @@
     {
       "ref": "pkg:cargo/filetime@0.2.30",
       "dependsOn": [
-        "pkg:cargo/cfg-if@1.0.4",
-        "pkg:cargo/libc@0.2.191"
+        "pkg:cargo/cfg-if@1.0.4"
       ]
     },
     {
@@ -51306,12 +50740,6 @@
         "pkg:cargo/proc-macro2@1.0.107",
         "pkg:cargo/quote@1.0.47",
         "pkg:cargo/syn@3.0.10"
-      ]
-    },
-    {
-      "ref": "pkg:cargo/foreign-types@0.3.2",
-      "dependsOn": [
-        "pkg:cargo/foreign-types-shared@0.1.1"
       ]
     },
     {
@@ -51505,7 +50933,6 @@
       "ref": "pkg:cargo/getrandom@0.4.3",
       "dependsOn": [
         "pkg:cargo/cfg-if@1.0.4",
-        "pkg:cargo/libc@0.2.191",
         "pkg:cargo/rand_core@0.10.1"
       ]
     },
@@ -52121,20 +51548,6 @@
       ]
     },
     {
-      "ref": "pkg:cargo/inotify-sys@0.1.8",
-      "dependsOn": [
-        "pkg:cargo/libc@0.2.191"
-      ]
-    },
-    {
-      "ref": "pkg:cargo/inotify@0.11.5",
-      "dependsOn": [
-        "pkg:cargo/bitflags@2.13.2",
-        "pkg:cargo/inotify-sys@0.1.8",
-        "pkg:cargo/libc@0.2.191"
-      ]
-    },
-    {
       "ref": "pkg:cargo/inout@0.1.4",
       "dependsOn": [
         "pkg:cargo/generic-array@0.14.7"
@@ -52239,7 +51652,7 @@
     {
       "ref": "pkg:cargo/jobserver@0.1.35",
       "dependsOn": [
-        "pkg:cargo/libc@0.2.191"
+        "pkg:cargo/getrandom@0.4.3"
       ]
     },
     {
@@ -52532,18 +51945,6 @@
       ]
     },
     {
-      "ref": "pkg:cargo/memfd@0.6.6",
-      "dependsOn": [
-        "pkg:cargo/rustix@1.1.6"
-      ]
-    },
-    {
-      "ref": "pkg:cargo/memmap2@0.9.12",
-      "dependsOn": [
-        "pkg:cargo/libc@0.2.191"
-      ]
-    },
-    {
       "ref": "pkg:cargo/memoffset@0.9.1",
       "dependsOn": [
         "pkg:cargo/autocfg@1.5.2"
@@ -52574,8 +51975,8 @@
     {
       "ref": "pkg:cargo/mio@1.2.4",
       "dependsOn": [
-        "pkg:cargo/libc@0.2.191",
-        "pkg:cargo/log@0.4.35"
+        "pkg:cargo/log@0.4.35",
+        "pkg:cargo/windows-sys@0.61.2"
       ]
     },
     {
@@ -52630,10 +52031,7 @@
     {
       "ref": "pkg:cargo/native-tls@0.2.18",
       "dependsOn": [
-        "pkg:cargo/log@0.4.35",
-        "pkg:cargo/openssl-probe@0.2.2",
-        "pkg:cargo/openssl-sys@0.9.118",
-        "pkg:cargo/openssl@0.10.82"
+        "pkg:cargo/schannel@0.1.30"
       ]
     },
     {
@@ -52680,19 +52078,12 @@
     {
       "ref": "pkg:cargo/notify@9.0.0",
       "dependsOn": [
-        "pkg:cargo/inotify@0.11.5",
         "pkg:cargo/libc@0.2.191",
         "pkg:cargo/log@0.4.35",
-        "pkg:cargo/mio@1.2.4",
         "pkg:cargo/notify-types@2.3.1",
         "pkg:cargo/walkdir@2.5.0",
+        "pkg:cargo/windows-sys@0.61.2",
         "pkg:cargo/xxhash-rust@0.8.21"
-      ]
-    },
-    {
-      "ref": "pkg:cargo/num_cpus@1.17.0",
-      "dependsOn": [
-        "pkg:cargo/libc@0.2.191"
       ]
     },
     {
@@ -52898,34 +52289,6 @@
       ]
     },
     {
-      "ref": "pkg:cargo/openssl-macros@0.1.1",
-      "dependsOn": [
-        "pkg:cargo/proc-macro2@1.0.106",
-        "pkg:cargo/quote@1.0.45",
-        "pkg:cargo/syn@2.0.117"
-      ]
-    },
-    {
-      "ref": "pkg:cargo/openssl-sys@0.9.118",
-      "dependsOn": [
-        "pkg:cargo/cc@1.2.63",
-        "pkg:cargo/libc@0.2.191",
-        "pkg:cargo/pkg-config@0.3.34",
-        "pkg:cargo/vcpkg@0.2.15"
-      ]
-    },
-    {
-      "ref": "pkg:cargo/openssl@0.10.82",
-      "dependsOn": [
-        "pkg:cargo/bitflags@2.13.2",
-        "pkg:cargo/cfg-if@1.0.4",
-        "pkg:cargo/foreign-types@0.3.2",
-        "pkg:cargo/libc@0.2.191",
-        "pkg:cargo/openssl-macros@0.1.1",
-        "pkg:cargo/openssl-sys@0.9.118"
-      ]
-    },
-    {
       "ref": "pkg:cargo/ordered-float@5.5.1",
       "dependsOn": [
         "pkg:cargo/num-traits@0.2.19"
@@ -52934,7 +52297,7 @@
     {
       "ref": "pkg:cargo/page_size@0.6.0",
       "dependsOn": [
-        "pkg:cargo/libc@0.2.191"
+        "pkg:cargo/winapi@0.3.9"
       ]
     },
     {
@@ -53393,12 +52756,6 @@
       ]
     },
     {
-      "ref": "pkg:cargo/redb@4.6.0",
-      "dependsOn": [
-        "pkg:cargo/libc@0.2.191"
-      ]
-    },
-    {
       "ref": "pkg:cargo/redox_syscall@0.5.18",
       "dependsOn": [
         "pkg:cargo/bitflags@2.13.2"
@@ -53644,15 +53001,6 @@
       ]
     },
     {
-      "ref": "pkg:cargo/rustix@1.1.6",
-      "dependsOn": [
-        "pkg:cargo/bitflags@2.13.2",
-        "pkg:cargo/errno@0.3.14",
-        "pkg:cargo/libc@0.2.191",
-        "pkg:cargo/linux-raw-sys@0.12.1"
-      ]
-    },
-    {
       "ref": "pkg:cargo/rustls-pki-types@1.16.0",
       "dependsOn": [
         "pkg:cargo/web-time@1.1.0",
@@ -53704,6 +53052,12 @@
       "ref": "pkg:cargo/same-file@1.0.6",
       "dependsOn": [
         "pkg:cargo/winapi-util@0.1.11"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/schannel@0.1.30",
+      "dependsOn": [
+        "pkg:cargo/windows-sys@0.61.2"
       ]
     },
     {
@@ -53941,13 +53295,6 @@
       ]
     },
     {
-      "ref": "pkg:cargo/signal-hook-registry@1.4.8",
-      "dependsOn": [
-        "pkg:cargo/errno@0.3.14",
-        "pkg:cargo/libc@0.2.191"
-      ]
-    },
-    {
       "ref": "pkg:cargo/sized-chunks@0.6.5",
       "dependsOn": [
         "pkg:cargo/bitmaps@2.1.0",
@@ -53970,7 +53317,7 @@
     {
       "ref": "pkg:cargo/socket2@0.6.5",
       "dependsOn": [
-        "pkg:cargo/libc@0.2.191"
+        "pkg:cargo/windows-sys@0.61.2"
       ]
     },
     {
@@ -54216,9 +53563,7 @@
     {
       "ref": "pkg:cargo/tar@0.4.46",
       "dependsOn": [
-        "pkg:cargo/filetime@0.2.30",
-        "pkg:cargo/libc@0.2.191",
-        "pkg:cargo/xattr@1.7.0"
+        "pkg:cargo/filetime@0.2.30"
       ]
     },
     {
@@ -54466,13 +53811,19 @@
         "pkg:cargo/fastrand@2.5.0",
         "pkg:cargo/getrandom@0.4.3",
         "pkg:cargo/once_cell@1.21.4",
-        "pkg:cargo/rustix@1.1.6"
+        "pkg:cargo/windows-sys@0.61.2"
       ]
     },
     {
       "ref": "pkg:cargo/tendril@0.5.1",
       "dependsOn": [
         "pkg:cargo/new_debug_unreachable@1.0.6"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/termcolor@1.4.1",
+      "dependsOn": [
+        "pkg:cargo/winapi-util@0.1.11"
       ]
     },
     {
@@ -54629,12 +53980,11 @@
       "ref": "pkg:cargo/tokio@1.54.1",
       "dependsOn": [
         "pkg:cargo/bytes@1.12.1",
-        "pkg:cargo/libc@0.2.191",
         "pkg:cargo/mio@1.2.4",
         "pkg:cargo/pin-project-lite@0.2.17",
-        "pkg:cargo/signal-hook-registry@1.4.8",
         "pkg:cargo/socket2@0.6.5",
-        "pkg:cargo/tokio-macros@2.7.2"
+        "pkg:cargo/tokio-macros@2.7.2",
+        "pkg:cargo/windows-sys@0.61.2"
       ]
     },
     {
@@ -54911,15 +54261,10 @@
       ]
     },
     {
-      "ref": "pkg:cargo/wait-timeout@0.2.1",
-      "dependsOn": [
-        "pkg:cargo/libc@0.2.191"
-      ]
-    },
-    {
       "ref": "pkg:cargo/walkdir@2.5.0",
       "dependsOn": [
-        "pkg:cargo/same-file@1.0.6"
+        "pkg:cargo/same-file@1.0.6",
+        "pkg:cargo/winapi-util@0.1.11"
       ]
     },
     {
@@ -55119,12 +54464,12 @@
         "pkg:cargo/directories-next@2.0.0",
         "pkg:cargo/log@0.4.35",
         "pkg:cargo/postcard@1.1.3",
-        "pkg:cargo/rustix@1.1.6",
         "pkg:cargo/serde@1.0.228",
         "pkg:cargo/serde_derive@1.0.228",
         "pkg:cargo/sha2@0.10.9",
         "pkg:cargo/toml@0.9.12+spec-1.1.0",
         "pkg:cargo/wasmtime-environ@48.0.11",
+        "pkg:cargo/windows-sys@0.61.2",
         "pkg:cargo/zstd@0.13.6"
       ]
     },
@@ -55176,10 +54521,9 @@
       "ref": "pkg:cargo/wasmtime-internal-fiber@48.0.11",
       "dependsOn": [
         "pkg:cargo/cc@1.2.63",
-        "pkg:cargo/libc@0.2.191",
-        "pkg:cargo/rustix@1.1.6",
         "pkg:cargo/wasmtime-environ@48.0.11",
-        "pkg:cargo/wasmtime-internal-versioned-export-macros@48.0.11"
+        "pkg:cargo/wasmtime-internal-versioned-export-macros@48.0.11",
+        "pkg:cargo/windows-sys@0.61.2"
       ]
     },
     {
@@ -55187,15 +54531,14 @@
       "dependsOn": [
         "pkg:cargo/cc@1.2.63",
         "pkg:cargo/object@0.39.1",
-        "pkg:cargo/rustix@1.1.6",
         "pkg:cargo/wasmtime-internal-versioned-export-macros@48.0.11"
       ]
     },
     {
       "ref": "pkg:cargo/wasmtime-internal-jit-icache-coherence@48.0.11",
       "dependsOn": [
-        "pkg:cargo/libc@0.2.191",
-        "pkg:cargo/wasmtime-internal-core@48.0.11"
+        "pkg:cargo/wasmtime-internal-core@48.0.11",
+        "pkg:cargo/windows-sys@0.61.2"
       ]
     },
     {
@@ -55241,13 +54584,11 @@
         "pkg:cargo/ittapi@0.4.0",
         "pkg:cargo/libc@0.2.191",
         "pkg:cargo/log@0.4.35",
-        "pkg:cargo/memfd@0.6.6",
         "pkg:cargo/object@0.39.1",
         "pkg:cargo/once_cell@1.21.4",
         "pkg:cargo/postcard@1.1.3",
         "pkg:cargo/pulley-interpreter@48.0.11",
         "pkg:cargo/rayon@1.12.0",
-        "pkg:cargo/rustix@1.1.6",
         "pkg:cargo/semver@1.0.28",
         "pkg:cargo/serde@1.0.228",
         "pkg:cargo/serde_derive@1.0.228",
@@ -55270,6 +54611,7 @@
         "pkg:cargo/wasmtime-internal-unwinder@48.0.11",
         "pkg:cargo/wasmtime-internal-versioned-export-macros@48.0.11",
         "pkg:cargo/wat@1.263.0",
+        "pkg:cargo/windows-sys@0.61.2",
         "pkg:cargo/wit-parser@0.254.2"
       ]
     },
@@ -55735,12 +55077,6 @@
       ]
     },
     {
-      "ref": "pkg:cargo/xattr@1.7.0",
-      "dependsOn": [
-        "pkg:cargo/rustix@1.1.6"
-      ]
-    },
-    {
       "ref": "pkg:cargo/yoke-derive@0.8.4",
       "dependsOn": [
         "pkg:cargo/proc-macro2@1.0.106",
@@ -55884,7 +55220,6 @@
         "pkg:cargo/getrandom@0.4.3",
         "pkg:cargo/hmac@0.13.0",
         "pkg:cargo/indexmap@2.14.2",
-        "pkg:cargo/libc@0.2.191",
         "pkg:cargo/lzma-rust2@0.25.0",
         "pkg:cargo/memchr@2.8.3",
         "pkg:cargo/pbkdf2@0.13.0",
@@ -55892,6 +55227,7 @@
         "pkg:cargo/sha1@0.11.0",
         "pkg:cargo/time@0.3.55",
         "pkg:cargo/typed-path@0.13.0",
+        "pkg:cargo/windows-sys@0.61.2",
         "pkg:cargo/zeroize@1.9.1",
         "pkg:cargo/zopfli@0.8.4",
         "pkg:cargo/zstd@0.14.5"

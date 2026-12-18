@@ -23,6 +23,8 @@ const OWN_SHIP: OwnShipKinematicState = {
   cogDeg: 0,
   sogKnots: 12,
   loaMeters: 150,
+  beamMeters: 24,
+  draftMeters: 9.0,
 };
 
 function makeAisTarget(
@@ -162,6 +164,8 @@ describe("Track A3a - CPA/TCPA Risk Cards (assessCpaRisk)", () => {
       cogDeg: 0,
       sogKnots: 12,
       loaMeters: 150,
+      beamMeters: 24,
+      draftMeters: 9.0,
     };
     const target = makeAisTarget(
       "240100200",
@@ -185,6 +189,8 @@ describe("Track A3a - CPA/TCPA Risk Cards (assessCpaRisk)", () => {
       cogDeg: 0,
       sogKnots: 12,
       loaMeters: 150,
+      beamMeters: 24,
+      draftMeters: 9.0,
     };
     const cosLat = Math.cos((41.0 * Math.PI) / 180);
     const target = makeAisTarget(
@@ -344,11 +350,13 @@ describe('Additional CPA/TCPA tests', () => {
   });
 
   it('correctly calculates CPA/TCPA for crossing port (Rule 15)', () => {
-    const own = {
+    const own: OwnShipKinematicState = {
       position: [28.9, 41.0] as [number, number],
       cogDeg: 0,
       sogKnots: 12,
       loaMeters: 150,
+      beamMeters: 24,
+      draftMeters: 9.0,
     };
     const cosLat = Math.cos((41.0 * Math.PI) / 180);
     const target = makeAisTarget(
@@ -365,11 +373,13 @@ describe('Additional CPA/TCPA tests', () => {
   });
 
   it('correctly calculates CPA/TCPA for overtaking situation (Rule 13)', () => {
-    const own = {
+    const own: OwnShipKinematicState = {
       position: [28.9, 41.0] as [number, number],
       cogDeg: 0,
       sogKnots: 15,
       loaMeters: 150,
+      beamMeters: 24,
+      draftMeters: 9.0,
     };
     const target = makeAisTarget(
       '240400500',
@@ -385,11 +395,13 @@ describe('Additional CPA/TCPA tests', () => {
   });
 
   it('correctly calculates CPA/TCPA for overtaken situation (Rule 13)', () => {
-    const own = {
+    const own: OwnShipKinematicState = {
       position: [28.9, 41.0] as [number, number],
       cogDeg: 0,
       sogKnots: 5,
       loaMeters: 150,
+      beamMeters: 24,
+      draftMeters: 9.0,
     };
     const target = makeAisTarget(
       '240500600',
