@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import nodePath from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  BUDGET_FAIL_CLOSED,
   DAILY_CAPS,
   checkPaidCall,
   countDailyCall,
@@ -169,6 +170,33 @@ describe('paid call guard', () => {
     };
     vi.spyOn(console, 'error').mockImplementation(() => {});
     expect(await checkPaidCall(ctx(req('/api/x'), { DB: broken }), 'chat')).toEqual({ ok: true });
+  });
+
+  it('stops the GPU 3D groups with 503 when the daily budget cannot be read', async () => {
+    const broken: D1DatabaseLike = {
+      prepare() {
+        throw new Error('D1 down');
+      },
+      async batch() {
+        return [];
+      },
+    };
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    for (const kind of ['image3d', 'ship3d'] as const) {
+      expect(BUDGET_FAIL_CLOSED.has(kind)).toBe(true);
+      expect(await checkPaidCall(ctx(req('/api/x'), { DB: broken }), kind)).toEqual({
+        ok: false,
+        status: 503,
+        error: 'BUDGET_UNAVAILABLE',
+        retryAfterSeconds: 60,
+      });
+    }
+    const res = await guardPaidEndpoint(ctx(req('/api/x'), { DB: broken }), 'ship3d');
+    expect(res?.status).toBe(503);
+    expect(res?.headers.get('Retry-After')).toBe('60');
+    for (const kind of ['chat', 'translate', 'fleet', 'vision'] as const) {
+      expect(BUDGET_FAIL_CLOSED.has(kind)).toBe(false);
+    }
   });
 });
 
