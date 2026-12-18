@@ -86,8 +86,11 @@ jobs:
         shell: bash
         run: |
           if [ "${{ runner.os }}" = "Windows" ]; then
-            # Visual C++ çalışma kitaplığı ayrıca kurulmak zorunda kalmasın.
+            # Visual C++ çalışma kitaplığı ayrıca kurulmak zorunda kalmasın. llama.cpp'nin CMake'i
+            # CMP0091 kullandığından /MT bayrağı yetmez; çalışma kitaplığı CMake değişkeniyle seçilir
+            # (llama-cpp-sys-2, CMAKE_ ile başlayan ortam değişkenlerini CMake'e iletir).
             export LLAMA_STATIC_CRT=1
+            export CMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded
             export RUSTFLAGS="-C target-feature=+crt-static"
           fi
           cargo build --release --manifest-path "$MANIFEST" --target ${{ matrix.target }}
