@@ -482,7 +482,8 @@ type RouteCtxState =
   | { kind: 'failed' };
 
 function toOwnShip(route: ComputedSeaRoute, vessel: VerifiedImoVessel | null, voyageProgress: number): OwnShipKinematicState | null {
-  if (!vessel || route.pathCoords.length < 2) return null;
+  // The planned passage alone gives the own-ship track; a verified vessel only refines speed and dimensions.
+  if (route.pathCoords.length < 2) return null;
   const idx = Math.min(
     route.pathCoords.length - 1,
     Math.max(0, Math.round(voyageProgress * Math.max(0, route.pathCoords.length - 1)))
@@ -492,14 +493,14 @@ function toOwnShip(route: ComputedSeaRoute, vessel: VerifiedImoVessel | null, vo
   const dx = nextCoord[0] - coord[0];
   const dy = nextCoord[1] - coord[1];
   const cogDeg = Math.atan2(dx, dy) * 180 / Math.PI;
-  const sogKnots = vessel.serviceSpeedKnots ?? 14;
+  const sogKnots = vessel?.serviceSpeedKnots ?? 14;
   return {
     position: [coord[0], coord[1]] as [number, number],
     cogDeg: ((cogDeg % 360) + 360) % 360,
     sogKnots,
-    loaMeters: vessel.loaMeters ?? 100,
-    beamMeters: vessel.beamMeters ?? 18,
-    draftMeters: vessel.draftMeters ?? 5.4,
+    loaMeters: vessel?.loaMeters ?? 100,
+    beamMeters: vessel?.beamMeters ?? 18,
+    draftMeters: vessel?.draftMeters ?? 5.4,
   };
 }
 
@@ -733,6 +734,8 @@ export function CpaRiskMapControl({
       <div
         key={card.mmsi + '-' + card.horizonH + '-' + idx}
         data-testid={'cpa-risk-card-' + card.mmsi}
+        data-situation={card.situation}
+        data-responsibility={card.responsibility}
         style={{
           border: '1px solid ' + color + '40',
           borderRadius: '0px',
@@ -791,10 +794,11 @@ export function CpaRiskMapControl({
     // Still render toggle button even when closed, so user can open it
   }
 
+  // Sits left of the Sea Twin column (right 12, drawer 360 wide) so both drawers can be open without covering each other.
   return (
     <div
       data-testid="cpa-risk-map-control"
-      style={{ position: 'absolute', right: 12, bottom: 132, zIndex: 12, display: 'flex', flexDirection: 'column-reverse', alignItems: 'flex-end', gap: 6 }}
+      style={{ position: 'absolute', right: 'min(384px, calc(100% - 200px))', bottom: 132, zIndex: 12, display: 'flex', flexDirection: 'column-reverse', alignItems: 'flex-end', gap: 6 }}
     >
       <button
         type="button"

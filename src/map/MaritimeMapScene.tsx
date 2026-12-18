@@ -108,8 +108,6 @@ import { NavWarningsMapLayer } from './NavWarningsMapLayer';
 import { SeaLayersMapControl } from './SeaLayersMapControl';
 import { SeaTwinMapControl } from './SeaTwinMapControl';
 import { CpaRiskMapControl } from './CpaRiskMapControl';
-// Knip: force recognition of CpaRiskMapControl usage
-void CpaRiskMapControl;
 import { OceanMapLifeLayer } from './OceanMapLifeLayer';
 import { PortApproachScenePanel } from './PortApproachScenePanel';
 import { OCEAN_INTRO_COPY } from '../domain/oceanIntro/oceanIntroCopy';
@@ -194,28 +192,28 @@ const MAP_V5_HUD_COPY: Record<
   }
 > = {
   tr: {
-    globeLabel: '3B KÃ¼re (Globe)',
-    mercatorLabel: 'DÃ¼z Harita (Mercator)',
-    layerVector: 'VektÃ¶r (PMTiles)',
+    globeLabel: '3B Küre (Globe)',
+    mercatorLabel: 'Düz Harita (Mercator)',
+    layerVector: 'Vektör (PMTiles)',
     layerSatellite: 'Uydu',
     layerEcdis: 'ECDIS / OpenSeaMap',
-    layerTss: 'BoÄŸaz TSS KoridorlarÄ±',
+    layerTss: 'Boğaz TSS Koridorları',
     pmtilesActive: 'PMTiles v4.5',
     aisTargetsLabel: 'AIS Hedef',
-    openInFleetStudio: 'Filo StÃ¼dyosunda AÃ§ (IMO)',
+    openInFleetStudio: 'Filo Stüdyosunda Aç (IMO)',
     closeBtn: 'Kapat',
     imoLabel: 'IMO',
     mmsiLabel: 'MMSI',
     sogCogLabel: 'SOG / COG',
-    destLabel: 'VarÄ±ÅŸ LimanÄ±',
+    destLabel: 'Varış Limanı',
     colregLabel: 'COLREG Durumu',
     sourceLabel: 'Kaynak',
     staleLabel: 'Bayat (>15 dk)',
     estimatedLabel: 'Tahmini',
-    ageMinSuffix: 'dk Ã¶nce',
-    ageSecSuffix: 'sn Ã¶nce',
-    modelFallbackLabel: '3B model yÃ¼klenemedi, yedek siluet Ã§iziliyor',
-    modelFailedLabel: '3B gemi Ã§izilemedi',
+    ageMinSuffix: 'dk önce',
+    ageSecSuffix: 'sn önce',
+    modelFallbackLabel: '3B model yüklenemedi, yedek siluet çiziliyor',
+    modelFailedLabel: '3B gemi çizilemedi',
   },
   en: {
     globeLabel: '3D Globe',
@@ -242,28 +240,28 @@ const MAP_V5_HUD_COPY: Record<
     modelFailedLabel: '3D ship could not be drawn',
   },
   el: {
-    globeLabel: '3D Î¥Î´ÏÏŒÎ³ÎµÎ¹Î¿Ï‚',
+    globeLabel: '3D Υδρόγειος',
     mercatorLabel: 'Mercator',
-    layerVector: 'Î”Î¹Î±Î½Ï…ÏƒÎ¼Î±Ï„Î¹ÎºÏŒÏ‚ (PMTiles)',
-    layerSatellite: 'Î”Î¿ÏÏ…Ï†Î¿ÏÎ¹ÎºÏŒÏ‚',
+    layerVector: 'Διανυσματικός (PMTiles)',
+    layerSatellite: 'Δορυφορικός',
     layerEcdis: 'ECDIS / OpenSeaMap',
-    layerTss: 'Î”Î¹Î¬Î´ÏÎ¿Î¼Î¿Î¹ TSS',
+    layerTss: 'Διάδρομοι TSS',
     pmtilesActive: 'PMTiles v4.5',
-    aisTargetsLabel: 'Î£Ï„ÏŒÏ‡Î¿Î¹ AIS',
-    openInFleetStudio: 'Î†Î½Î¿Î¹Î³Î¼Î± ÏƒÏ„Î¿ Î£Ï„Î¿ÏÎ½Ï„Î¹Î¿ Î£Ï„ÏŒÎ»Î¿Ï… (IMO)',
-    closeBtn: 'ÎšÎ»ÎµÎ¯ÏƒÎ¹Î¼Î¿',
+    aisTargetsLabel: 'Στόχοι AIS',
+    openInFleetStudio: 'Άνοιγμα στο Στούντιο Στόλου (IMO)',
+    closeBtn: 'Κλείσιμο',
     imoLabel: 'IMO',
     mmsiLabel: 'MMSI',
     sogCogLabel: 'SOG / COG',
-    destLabel: 'Î ÏÎ¿Î¿ÏÎ¹ÏƒÎ¼ÏŒÏ‚',
-    colregLabel: 'ÎšÎ±Ï„Î¬ÏƒÏ„Î±ÏƒÎ· COLREG',
-    sourceLabel: 'Î Î·Î³Î®',
-    staleLabel: 'Î Î±Î»Î±Î¹Ï‰Î¼Î­Î½Î¿ (>15 Î»)',
-    estimatedLabel: 'Î•ÎºÏ„Î¯Î¼Î·ÏƒÎ·',
-    ageMinSuffix: 'Î» Ï€ÏÎ¹Î½',
-    ageSecSuffix: 'Î´ Ï€ÏÎ¹Î½',
-    modelFallbackLabel: 'Î¤Î¿ Ï„ÏÎ¹ÏƒÎ´Î¹Î¬ÏƒÏ„Î±Ï„Î¿ Î¼Î¿Î½Ï„Î­Î»Î¿ Î´ÎµÎ½ Ï†Î¿ÏÏ„ÏÎ¸Î·ÎºÎµ, ÎµÎ¼Ï†Î±Î½Î¯Î¶ÎµÏ„Î±Î¹ ÎµÏ†ÎµÎ´ÏÎ¹ÎºÎ® ÏƒÎ¹Î»Î¿Ï…Î­Ï„Î±',
-    modelFailedLabel: 'Î¤Î¿ Ï„ÏÎ¹ÏƒÎ´Î¹Î¬ÏƒÏ„Î±Ï„Î¿ Ï€Î»Î¿Î¯Î¿ Î´ÎµÎ½ ÏƒÏ‡ÎµÎ´Î¹Î¬ÏƒÏ„Î·ÎºÎµ',
+    destLabel: 'Προορισμός',
+    colregLabel: 'Κατάσταση COLREG',
+    sourceLabel: 'Πηγή',
+    staleLabel: 'Παλαιωμένο (>15 λ)',
+    estimatedLabel: 'Εκτίμηση',
+    ageMinSuffix: 'λ πριν',
+    ageSecSuffix: 'δ πριν',
+    modelFallbackLabel: 'Το τρισδιάστατο μοντέλο δεν φορτώθηκε, εμφανίζεται εφεδρική σιλουέτα',
+    modelFailedLabel: 'Το τρισδιάστατο πλοίο δεν σχεδιάστηκε',
   },
   fr: {
     globeLabel: 'Globe 3D',
@@ -283,11 +281,11 @@ const MAP_V5_HUD_COPY: Record<
     colregLabel: 'Statut COLREG',
     sourceLabel: 'Source',
     staleLabel: 'Ancien (>15 min)',
-    estimatedLabel: 'EstimÃ©',
+    estimatedLabel: 'Estimé',
     ageMinSuffix: 'min',
     ageSecSuffix: 's',
-    modelFallbackLabel: 'ModÃ¨le 3D indisponible, silhouette de secours affichÃ©e',
-    modelFailedLabel: 'Le navire 3D nâ€™a pas pu Ãªtre affichÃ©',
+    modelFallbackLabel: 'Modèle 3D indisponible, silhouette de secours affichée',
+    modelFailedLabel: 'Le navire 3D n’a pas pu être affiché',
   },
 };
 
@@ -1094,7 +1092,6 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   const oceanIntroEnabled = useMemo(() => readBrowserFeatureFlags().ocean_intro, []);
   const seaLayersEnabled = useMemo(() => readBrowserFeatureFlags().sea_layers, []);
   const seaTwinEnabled = useMemo(() => readBrowserFeatureFlags().sea_twin_beta, []);
-  const cpaRiskEnabled = useMemo(() => readBrowserFeatureFlags().sea_twin_beta, []);
   const seaLayersEnabledRef = useRef(seaLayersEnabled);
   const oceanCopy = OCEAN_INTRO_COPY[locale] ?? OCEAN_INTRO_COPY.en;
   const [portApproachOpen, setPortApproachOpen] = useState<boolean>(false);
@@ -1147,7 +1144,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     );
   }, [route.pathCoords, route.totalDistanceNm, vessel?.serviceSpeedKnots, vessel?.draftMeters]);
 
-  // Single WebGL Context Initialization (MapLibre GL JS v5 â€” Native Mercator <-> Globe, DPR <= 2.0x)
+  // Single WebGL Context Initialization (MapLibre GL JS v5 — Native Mercator <-> Globe, DPR <= 2.0x)
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
@@ -1417,7 +1414,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             parent_uid: cfUid,
             node_type: 'BERTH_PIER',
             un_locode: `${p.unlocode}-B04`,
-            canonical_name: `${p.name} ${locale === 'tr' ? 'RÄ±htÄ±m' : 'Berth'} B-04`,
+            canonical_name: `${p.name} ${locale === 'tr' ? 'Rıhtım' : 'Berth'} B-04`,
             h3_res9: 617700169958293505n,
             max_draft_m: Math.max(4, p.maxDepthMeters || 10),
             dem_elevation_m: 2.6,
@@ -1456,8 +1453,8 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         const pt = map.project([pose.lon, pose.lat]);
         candidates.push({
           id: `vessel:${curVessel.imo}`,
-          text: `${curVessel.name} Â· ${pose.sogKn.toFixed(1)} kn`,
-          subtext: `HDG ${Math.round(pose.headingDeg).toString().padStart(3, '0')}Â° Â· LOD${lod}`,
+          text: `${curVessel.name} · ${pose.sogKn.toFixed(1)} kn`,
+          subtext: `HDG ${Math.round(pose.headingDeg).toString().padStart(3, '0')}° · LOD${lod}`,
           anchorX: pt.x,
           anchorY: pt.y,
           widthPx: 162,
@@ -1478,7 +1475,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             (typeof document !== 'undefined' ? document.documentElement.lang : '').startsWith('en')
               ? 'CPA / TCPA ALERT'
               : (typeof document !== 'undefined' ? document.documentElement.lang : '').startsWith('el')
-                ? 'Î•Î™Î”ÎŸÎ ÎŸÎ™Î—Î£Î— CPA / TCPA'
+                ? 'ΕΙΔΟΠΟΙΗΣΗ CPA / TCPA'
                 : (typeof document !== 'undefined' ? document.documentElement.lang : '').startsWith('fr')
                   ? 'ALERTE CPA / TCPA'
                   : 'CPA / TCPA UYARI',
@@ -1496,17 +1493,17 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       const roleOriginLabel = activeHtmlLang.startsWith('en')
         ? 'ORIGIN'
         : activeHtmlLang.startsWith('el')
-          ? 'Î‘Î¦Î•Î¤Î—Î¡Î™Î‘'
+          ? 'ΑΦΕΤΗΡΙΑ'
           : activeHtmlLang.startsWith('fr')
-            ? 'DÃ‰PART'
-            : 'KALKIÅ';
+            ? 'DÉPART'
+            : 'KALKIŞ';
       const roleDestLabel = activeHtmlLang.startsWith('en')
         ? 'DEST'
         : activeHtmlLang.startsWith('el')
-          ? 'Î Î¡ÎŸÎŸÎ¡Î™Î£ÎœÎŸÎ£'
+          ? 'ΠΡΟΟΡΙΣΜΟΣ'
           : activeHtmlLang.startsWith('fr')
-            ? 'ARRIVÃ‰E'
-            : 'VARIÅ';
+            ? 'ARRIVÉE'
+            : 'VARIŞ';
       for (const { port, role } of [
         { port: curRoute.origin, role: roleOriginLabel },
         { port: curRoute.destination, role: roleDestLabel },
@@ -1517,8 +1514,8 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         const pt = map.project([port.lon, port.lat]);
         candidates.push({
           id: `port:${port.unlocode}`,
-          text: `${port.unlocode} Â· ${deepestNode?.canonical_name ?? port.name}`,
-          subtext: `${role} Â· ${(deepestNode?.node_type ?? semTier).replace('_', ' ')}`,
+          text: `${port.unlocode} · ${deepestNode?.canonical_name ?? port.name}`,
+          subtext: `${role} · ${(deepestNode?.node_type ?? semTier).replace('_', ' ')}`,
           anchorX: pt.x,
           anchorY: pt.y,
           widthPx: 166,
@@ -1680,7 +1677,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             );
           }
         } catch {
-          // PMTiles setup failed â€” activate GeoJSON ne_50m_land & ne_50m_coastline fallback
+          // PMTiles setup failed — activate GeoJSON ne_50m_land & ne_50m_coastline fallback
           loadGeoJsonFallback();
         }
       });
@@ -1717,7 +1714,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             kind: map.getZoom() >= 11.5 ? 'BERTH_PIER' : map.getZoom() >= 8.0 ? 'COASTAL_FACILITY' : 'PORT_AUTHORITY',
             uidHex: sha256HexSync(`PA:${found.unlocode}`).slice(0, 16).toUpperCase(),
             code: found.unlocode,
-            label: `${found.unlocode} Â· ${found.name}`,
+            label: `${found.unlocode} · ${found.name}`,
             subtreeNodes: [
               `COUNTRY:${found.unlocode.slice(0, 2)}`,
               `PORT_AUTHORITY:${found.unlocode}`,
@@ -1842,15 +1839,15 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             ctx.fillStyle = '#0F172A';
             ctx.font = '700 18px "CAELUS Sans", sans-serif';
             ctx.fillText(
-              `CAELUS OS Â· ${routeRef.current.origin.unlocode} â†’ ${routeRef.current.destination.unlocode}`,
+              `CAELUS OS · ${routeRef.current.origin.unlocode} → ${routeRef.current.destination.unlocode}`,
               pad + 14,
               pad + 28
             );
             ctx.fillStyle = '#475569';
             ctx.font = '600 13px "CAELUS Mono", monospace';
-            const vesselLabel = vesselRef.current ? `IMO ${vesselRef.current.imo} Â· ` : '';
+            const vesselLabel = vesselRef.current ? `IMO ${vesselRef.current.imo} · ` : '';
             ctx.fillText(
-              `${vesselLabel}${routeRef.current.totalDistanceNm.toFixed(1)} NM Â· ${new Date().toISOString().replace('T', ' ').slice(0, 19)} UTC`,
+              `${vesselLabel}${routeRef.current.totalDistanceNm.toFixed(1)} NM · ${new Date().toISOString().replace('T', ' ').slice(0, 19)} UTC`,
               pad + 14,
               pad + 54
             );
@@ -1891,10 +1888,10 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             const legendItems: Array<{ color: string; label: string }> =
               locale === 'tr'
                 ? [
-                    { color: '#0369A1', label: 'Aktif Deniz RotasÄ± & Gemi' },
-                    { color: '#047857', label: 'Emniyetli Koridor / YeÅŸil Liman' },
-                    { color: '#B45309', label: 'UKC / Demirleme Dikkat BÃ¶lgesi' },
-                    { color: '#B91C1C', label: 'KÄ±sÄ±tlÄ± BÃ¶lge / CPA UyarÄ± VektÃ¶rÃ¼' },
+                    { color: '#0369A1', label: 'Aktif Deniz Rotası & Gemi' },
+                    { color: '#047857', label: 'Emniyetli Koridor / Yeşil Liman' },
+                    { color: '#B45309', label: 'UKC / Demirleme Dikkat Bölgesi' },
+                    { color: '#B91C1C', label: 'Kısıtlı Bölge / CPA Uyarı Vektörü' },
                   ]
                 : [
                     { color: '#0369A1', label: 'Active Sea Route & Vessel' },
@@ -1950,7 +1947,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
 
         page.drawRectangle({ x: 0, y: 0, width: 842, height: 595, color: rgb(1, 1, 1) });
         page.drawText(
-          `CAELUS OS EXECUTIVE BRIEFING â€” ${routeRef.current.origin.unlocode} -> ${routeRef.current.destination.unlocode}`,
+          `CAELUS OS EXECUTIVE BRIEFING — ${routeRef.current.origin.unlocode} -> ${routeRef.current.destination.unlocode}`,
           { x: 28, y: 560, size: 13, font: fontBold, color: rgb(0.06, 0.09, 0.16) }
         );
         page.drawText(
@@ -3144,7 +3141,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             nextCallouts.push({
               id: `tgt-${ci}`,
               coord: midPt,
-              text: `CPA ${cpaNm} NM Â· TCPA ${tcpaMin} dk`,
+              text: `CPA ${cpaNm} NM · TCPA ${tcpaMin} dk`,
             });
             vecFeats.push(
               {
@@ -3288,7 +3285,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     let lastUpdateMs = 0;
     let idleReported = false;
 
-    // Item 9: On-Demand Rendering â€” drop to idle FPS (0 repaints) when camera & 4D timeline are static (>2.5s)
+    // Item 9: On-Demand Rendering — drop to idle FPS (0 repaints) when camera & 4D timeline are static (>2.5s)
     const tickWind = (nowMs: number) => {
       if (mapRef.current !== map) return;
       const isStaticIdle = !playing4dRef.current && nowMs - lastInteractionMsRef.current > 2500;
@@ -3505,7 +3502,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
               fontWeight: 700,
             }}
           >
-            {`${localizeFeedModeLabel(liveAisSourceMode, locale)} Â· ${liveAisVessels.length} ${hudCopy.aisTargetsLabel} Â· ${hudCopy.pmtilesActive}`}
+            {`${localizeFeedModeLabel(liveAisSourceMode, locale)} · ${liveAisVessels.length} ${hudCopy.aisTargetsLabel} · ${hudCopy.pmtilesActive}`}
           </span>
 
           {modelLoadStatus && modelLoadStatus.subjectKey === modelSubject?.key && (
@@ -3531,7 +3528,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             >
               {modelLoadStatus.state === 'failed' ? hudCopy.modelFailedLabel : hudCopy.modelFallbackLabel}
               {modelLoadStatus.reasons.length > 0
-                ? ` Â· ${modelLoadStatus.reasons[modelLoadStatus.reasons.length - 1]}`
+                ? ` · ${modelLoadStatus.reasons[modelLoadStatus.reasons.length - 1]}`
                 : ''}
             </span>
           )}
@@ -3637,7 +3634,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             </div>
             <div>
               <div style={{ fontSize: '12px', color: '#94A3B8' }}>{hudCopy.sogCogLabel}</div>
-              <div>{`${selectedAisVessel.sog_knots} kn / ${Math.round(selectedAisVessel.cog_deg)}Â°`}</div>
+              <div>{`${selectedAisVessel.sog_knots} kn / ${Math.round(selectedAisVessel.cog_deg)}°`}</div>
             </div>
             <div>
               <div style={{ fontSize: '12px', color: '#94A3B8' }}>{hudCopy.destLabel}</div>
@@ -3678,9 +3675,9 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
                     marginTop: '3px',
                   }}
                 >
-                  {`${hudCopy.sourceLabel}: ${providerLabel} Â· ${ageText}`}
-                  {isStale ? ` Â· ${hudCopy.staleLabel}` : ''}
-                  {selectedAisVessel.estimated ? ` Â· ${hudCopy.estimatedLabel}` : ''}
+                  {`${hudCopy.sourceLabel}: ${providerLabel} · ${ageText}`}
+                  {isStale ? ` · ${hudCopy.staleLabel}` : ''}
+                  {selectedAisVessel.estimated ? ` · ${hudCopy.estimatedLabel}` : ''}
                 </div>
               );
             })()}
@@ -3819,6 +3816,17 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         styleVersion={styleReadyVersion}
         locale={locale}
       />
+      <CpaRiskMapControl
+        map={mapRef.current}
+        styleVersion={styleReadyVersion}
+        locale={locale}
+        liveVessels={liveAisVessels}
+        route={route}
+        vessel={vessel}
+        voyageProgress={voyageProgress}
+        enabled={seaTwinEnabled}
+        onClose={() => {}}
+      />
       <SeaLayersMapControl
         map={mapRef.current}
         styleVersion={styleReadyVersion}
@@ -3832,16 +3840,6 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         enabled={seaTwinEnabled}
         vessels={liveAisVessels}
       />
-      <CpaRiskMapControl
-        map={mapRef.current}
-        styleVersion={styleReadyVersion}
-        locale={locale}
-        liveVessels={liveAisVessels}
-        route={route}
-        vessel={vessel}
-        voyageProgress={voyageProgress}
-        enabled={cpaRiskEnabled}
-        onClose={() => {}} />
       <OceanMapLifeLayer
         map={mapRef.current}
         styleVersion={styleReadyVersion}
@@ -3890,5 +3888,3 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     </div>
   );
 };
-
-

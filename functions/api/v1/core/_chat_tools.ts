@@ -511,7 +511,9 @@ export async function runChatTool(
 
     case 'port_agents': {
       const code = unloc(args.unlocode);
-      const { status, body } = await callHandler(base, agenciesGet, '/api/v1/agencies', { unlocode: code, limit: 10 });
+      // geocode=0: the chat lists firms and needs no map positions; geocoding addresses one by one
+      // can take longer than the chat's answer budget.
+      const { status, body } = await callHandler(base, agenciesGet, '/api/v1/agencies', { unlocode: code, limit: 10, geocode: 0 });
       if (status !== 200 || !body) return { ok: false, data: { error: body?.error ?? `HTTP ${status}` }, sources: [] };
       const items = ((body.items as Array<Record<string, unknown>> | undefined) ?? []).map((a) => ({
         name: a.legal_name,
@@ -561,7 +563,7 @@ export async function runChatTool(
 
     case 'my_fleet': {
       const cookie = base.request.headers.get('cookie');
-      if (!cookie) return { ok: false, data: { error: 'The user is not signed in, so no company fleet is available.' }, sources: [] };
+      if (!cookie) return { ok: false, data: { error: 'The user is not signed in, so no company fleet is available.', code: 'NOT_SIGNED_IN' }, sources: [] };
       const origin = new URL(base.request.url).origin;
       const get = async (path: string) => {
         const res = await handleCompanyApi(new Request(`${origin}${path}`, { headers: { cookie } }), base.env, path);
@@ -575,10 +577,10 @@ export async function runChatTool(
         return { status: res.status, body };
       };
       const list = await get('/api/v1/companies');
-      if (list.status === 401) return { ok: false, data: { error: 'The user is not signed in, so no company fleet is available.' }, sources: [] };
+      if (list.status === 401) return { ok: false, data: { error: 'The user is not signed in, so no company fleet is available.', code: 'NOT_SIGNED_IN' }, sources: [] };
       if (list.status !== 200 || !list.body) return { ok: false, data: { error: `Company data unavailable (HTTP ${list.status}).` }, sources: [] };
       const companies = ((list.body.companies as Array<Record<string, unknown>> | undefined) ?? []).slice(0, 3);
-      if (companies.length === 0) return { ok: false, data: { error: 'The user belongs to no company in CAELUS yet.' }, sources: [] };
+      if (companies.length === 0) return { ok: false, data: { error: 'The user belongs to no company in CAELUS yet.', code: 'NO_COMPANY' }, sources: [] };
       const fleets = await Promise.all(
         companies.map(async (c) => {
           const id = str(c.id ?? c.company_id);

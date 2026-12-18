@@ -190,6 +190,7 @@ function systemPrompt(language: ChatLocale, contextSummary: string, today: strin
     'For port-entry documents you need the ship IMO; if it is missing, ask for it, and meanwhile you may give the country rules from country_maritime_rules. When port_entry_requirements answers, list every item whose status is required (use title_tr in Turkish), then give the number of conditional and unknown items and what data would settle them.',
     'For port-entry allowance decisions (whether a ship is allowed to enter a port given draft, berth limits, weather or certificates), ALWAYS call check_port_entry and report ONLY its verdict, reasons (rule texts) and missing_inputs; NEVER decide or override port-entry allowance yourself.',
     'Definitions of well-known conventions or terms (SOLAS, MARPOL, ISPS...) need no tool; give the standard meaning briefly.',
+    'When the user asks for a port code, give the full 5-character UN/LOCODE from find_port (e.g. NLRTM), never only the 2-letter country code.',
     'For "my ships" or "our fleet" use my_fleet. For certificate expiry use certificate_status. For where a ship is or when it arrives use voyage_eta.',
     'For a briefing on one ship, combine vessel_lookup, voyage_eta (if a destination is known) and certificate_status, and summarise position, ETA, weather on arrival and certificate problems.',
     'When the user asks to open, show or select something in the app, call app_action and say in one line what was opened.',
@@ -198,6 +199,125 @@ function systemPrompt(language: ChatLocale, contextSummary: string, today: strin
     'Write units the way a ship officer does: wind in knots with a compass direction (e.g. "kuzeydoğu" / "NE", not degrees), waves and swell in metres with one decimal, times in UTC.',
     `Screen context (may be empty): ${contextSummary}`,
   ].join('\n');
+}
+
+type FleetIssue = 'NOT_SIGNED_IN' | 'NO_COMPANY';
+
+/** Told to the user when my_fleet cannot list ships, so the answer says why instead of "nothing found". */
+const FLEET_NOTICE: Record<FleetIssue, Record<ChatLocale, string>> = {
+  NOT_SIGNED_IN: {
+    tr: "Filonu listelemek için CAELUS'a giriş yapman gerekiyor. Giriş yaptıktan sonra şirketinin kayıtlı gemilerini gösterebilirim.",
+    en: 'Sign in to CAELUS to list your fleet. Once you are signed in I can show the ships your company has entered.',
+    el: 'Συνδεθείτε (sign in) στο CAELUS για να δείτε τον στόλο σας. Μετά μπορώ να δείξω τα πλοία της εταιρείας σας.',
+    fr: 'Connectez-vous (sign in) à CAELUS pour voir votre flotte. Ensuite je peux afficher les navires de votre société.',
+  },
+  NO_COMPANY: {
+    tr: "Hesabın henüz CAELUS'ta bir şirkete bağlı değil, bu yüzden listelenecek filo yok. Bir şirket oluşturduğunda ya da bir şirkete katıldığında gemilerini gösterebilirim.",
+    en: 'Your account is not part of a company in CAELUS yet, so there is no fleet to list. Create or join a company and I can show its ships.',
+    el: 'Ο λογαριασμός σας δεν ανήκει ακόμη σε εταιρεία (company) στο CAELUS, οπότε δεν υπάρχει στόλος.',
+    fr: "Votre compte n'appartient encore à aucune société dans CAELUS, il n'y a donc pas de flotte à afficher.",
+  },
+};
+const FLEET_NOTICE_SEEN: Record<FleetIssue, RegExp> = {
+  NOT_SIGNED_IN: /giriş|oturum|sign|connect|σύνδεσ/i,
+  NO_COMPANY: /şirket|company|société|εταιρ/i,
+};
+
+/** Adds the fleet notice when the model's answer does not already say why no fleet was listed. */
+export function withFleetNotice(answer: string | null, issue: FleetIssue | null, language: ChatLocale): string | null {
+  if (!issue) return answer;
+  if (answer && FLEET_NOTICE_SEEN[issue].test(answer)) return answer;
+  const notice = FLEET_NOTICE[issue][language];
+  return answer ? `${answer}\n\n${notice}` : notice;
+}
+
+const PORT_CODE_QUESTION = /\bkod|\bcode|locode|κωδικ/i;
+
+interface FoundPort {
+  unlocode: string;
+  name: string;
+  country: string;
+}
+
+const fold = (v: string) =>
+  v
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/ı/g, 'i')
+    .trim();
+
+/**
+ * When the user asked for a port code and find_port returned one, makes sure the answer carries the
+ * UN/LOCODE itself (the model sometimes writes only the country code, e.g. "NL" for Rotterdam).
+ */
+export function withPortCode(answer: string | null, query: string, searched: string[], ports: FoundPort[], language: ChatLocale): string | null {
+  if (!answer || ports.length === 0 || !PORT_CODE_QUESTION.test(query)) return answer;
+  if (ports.some((p) => p.unlocode && answer.includes(p.unlocode))) return answer;
+  const wanted = searched.map(fold).filter(Boolean);
+  const best = ports.find((p) => wanted.includes(fold(p.name))) ?? ports.find((p) => wanted.some((w) => fold(p.name).startsWith(w))) ?? ports[0];
+  if (!best?.unlocode) return answer;
+  const label = language === 'tr' ? 'UN/LOCODE kodu' : language === 'el' ? 'Κωδικός UN/LOCODE' : language === 'fr' ? 'Code UN/LOCODE' : 'UN/LOCODE';
+  return `${answer}\n\n${label}: ${best.unlocode} (${best.name}, ${best.country})`;
+}
+
+interface AgentRow {
+  name?: unknown;
+  address?: unknown;
+  phone?: unknown;
+  website?: unknown;
+}
+
+/**
+ * Lists the agents port_agents returned without another model round: the list is the answer, and
+ * writing ten firms out through the model was the slowest part of the reply.
+ */
+export function formatAgentsAnswer(data: { port?: { name?: unknown } | null; total?: unknown; agents?: AgentRow[] }, unlocode: string, language: ChatLocale): string {
+  const agents = (data.agents ?? []).filter((a) => typeof a.name === 'string' && a.name.trim());
+  const portName = typeof data.port?.name === 'string' && data.port.name ? data.port.name : unlocode;
+  const total = typeof data.total === 'number' ? data.total : agents.length;
+  const head: Record<ChatLocale, string> = {
+    tr: `${portName} (${unlocode}) için açık kayıtlarda bulunan gemi acenteleri ve denizcilik hizmet firmaları (${agents.length}/${total}):`,
+    en: `Ship agents and maritime service firms found in open registries for ${portName} (${unlocode}) (${agents.length}/${total}):`,
+    el: `Ναυτικοί πράκτορες και εταιρείες ναυτιλιακών υπηρεσιών σε ανοικτά μητρώα για ${portName} (${unlocode}) (${agents.length}/${total}):`,
+    fr: `Agents maritimes et sociétés de services trouvés dans les registres ouverts pour ${portName} (${unlocode}) (${agents.length}/${total}) :`,
+  };
+  const foot: Record<ChatLocale, string> = {
+    tr: 'Kaynak: açık kayıtlar (OpenStreetMap, GLEIF). Liste bu kayıtlarla sınırlı; kayıtlarda olmayan acenteler eksik olabilir.',
+    en: 'Source: open registries (OpenStreetMap, GLEIF). The list is limited to those records; agents missing from them are not shown.',
+    el: 'Πηγή: ανοικτά μητρώα (OpenStreetMap, GLEIF). Η λίστα περιορίζεται σε αυτές τις εγγραφές.',
+    fr: 'Source : registres ouverts (OpenStreetMap, GLEIF). La liste se limite à ces enregistrements.',
+  };
+  const lines = agents.map((a) => {
+    const extra = [a.address, a.phone, a.website]
+      .filter((v): v is string => typeof v === 'string' && v.trim() !== '')
+      .map((v) => (v.length > 90 ? `${v.slice(0, 87)}…` : v));
+    return `- ${String(a.name).trim()}${extra.length ? ` · ${extra.join(' · ')}` : ''}`;
+  });
+  return [head[language], ...lines, '', foot[language]].join('\n');
+}
+
+/** A question about the documents, certificates or clearance a ship needs to enter a port. */
+const ENTRY_DOCS_QUESTION =
+  /(giriş|girmek|girecek|giriyor|yanaş|enter|entry|arrival|είσοδ|entrée|entrer|escale).*(belge|evrak|sertifika|doküman|izin|document|certificate|paper|clearance|έγγραφ|πιστοποιητ|document|certificat)|(belge|evrak|sertifika|document|certificate|έγγραφ|certificat).*(giriş|girmek|enter|entry|arrival|είσοδ|entrée|entrer)/i;
+const IMO_NUMBER = /\b\d{7}\b/;
+
+const IMO_REQUEST: Record<ChatLocale, string> = {
+  tr: 'Gemiye özel tam liste için geminin IMO numarasını (7 hane) yazar mısın? Bayrağına, tipine ve tonajına göre hangi belgelerin zorunlu olduğunu tek tek çıkarabilirim.',
+  en: "For the full list for your ship, what is its IMO number (7 digits)? With it I can work out which documents are required for its flag, type and tonnage.",
+  el: 'Για πλήρη λίστα για το πλοίο σας, ποιος είναι ο αριθμός IMO (7 ψηφία); Έτσι μπορώ να δείξω τα έγγραφα που απαιτούνται για τη σημαία, τον τύπο και τη χωρητικότητά του.',
+  fr: "Pour la liste complète de votre navire, quel est son numéro IMO (7 chiffres) ? Je pourrai alors indiquer les documents requis selon son pavillon, son type et son tonnage.",
+};
+
+/**
+ * Port-entry documents depend on the ship (flag, type, tonnage), so when the user asks for them
+ * for any port without giving an IMO number, the answer always asks for it.
+ */
+export function withImoRequest(answer: string | null, query: string, history: Array<{ role: string; content: string }>, language: ChatLocale): string | null {
+  if (!answer || !ENTRY_DOCS_QUESTION.test(query)) return answer;
+  if (IMO_NUMBER.test(query) || history.some((t) => t.role === 'user' && IMO_NUMBER.test(t.content))) return answer;
+  if (/\bIMO\b/i.test(answer)) return answer;
+  return `${answer}\n\n${IMO_REQUEST[language]}`;
 }
 
 const UNKNOWN_ANSWER: Record<ChatLocale, string> = {
@@ -272,6 +392,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     nowMs: startedAt,
   });
   if (planned.direct) {
+    const directText = withImoRequest(planned.direct.answerText, query, parsedHistory, language) ?? planned.direct.answerText;
     return jsonResponse({
       ok: true,
       engine: planned.direct.from_memory ? 'caelus-sea-memory' : 'caelus-agent-planner',
@@ -279,8 +400,8 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       model: 'deterministic-memory',
       grounded: true,
       from_memory: planned.direct.from_memory,
-      answerText: planned.direct.answerText,
-      spokenText: planned.direct.answerText.replace(/\n+/g, ' '),
+      answerText: directText,
+      spokenText: directText.replace(/\n+/g, ' '),
       citations: planned.direct.sources.map((s) => s.label),
       sources: planned.direct.sources.slice(0, 12),
       tools_used: planned.direct.tools_used,
@@ -328,6 +449,10 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   let answer: string | null = null;
   let repeatedCalls = 0;
   let leakRepairs = 0;
+  let fleetIssue: FleetIssue | null = null;
+  const foundPorts: FoundPort[] = [];
+  const searchedPorts: string[] = [];
+  let agentsAnswer: string | null = null;
 
   const runCalls = async (calls: ToolCallRequest[], round: number) => {
     const wire: WireToolCall[] = calls.map((c, i) => ({
@@ -350,6 +475,18 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       const r = results[i];
       done.add(toolCallKey(c.name, c.arguments));
       toolsUsed.push(c.name);
+      const data = (r.data ?? {}) as Record<string, unknown>;
+      if (c.name === 'my_fleet' && !r.ok && (data.code === 'NOT_SIGNED_IN' || data.code === 'NO_COMPANY')) fleetIssue = data.code;
+      if (c.name === 'find_port') {
+        if (typeof c.arguments.name === 'string') searchedPorts.push(c.arguments.name);
+        for (const p of (data.ports as Array<Record<string, unknown>> | undefined) ?? []) {
+          if (typeof p.unlocode === 'string') foundPorts.push({ unlocode: p.unlocode, name: String(p.name ?? ''), country: String(p.country ?? '') });
+        }
+      }
+      if (c.name === 'port_agents' && r.ok && Array.isArray(data.agents) && data.agents.length > 0) {
+        const code = String(c.arguments.unlocode ?? '').trim().toUpperCase();
+        agentsAnswer = formatAgentsAnswer(data as Parameters<typeof formatAgentsAnswer>[0], code, language);
+      }
       if (r.ok) {
         groundedData = true;
         for (const s of r.sources) if (!sources.some((x) => x.url === s.url)) sources.push(s);
@@ -410,6 +547,11 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
             timestamp_utc: nowUtc,
           });
         }
+        if (agentsAnswer && fresh.every((c) => c.name === 'port_agents' || c.name === 'find_port')) {
+          // The agent list is the whole answer: give it straight from the registries.
+          answer = agentsAnswer;
+          break;
+        }
         continue;
       }
       if (calls.length > 0 || (looksLikeLeakedToolCall(text) && !forceAnswer)) {
@@ -438,6 +580,8 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     );
   }
 
+  answer = withPortCode(withFleetNotice(answer, fleetIssue, language), query, searchedPorts, foundPorts, language);
+  answer = withImoRequest(answer, query, parsedHistory, language);
   const answerText = answer || UNKNOWN_ANSWER[language];
   const effectiveToolsUsed =
     toolsUsed.length === 0 && memoryHits.some((m) => m.fresh) ? ['memory'] : toolsUsed;

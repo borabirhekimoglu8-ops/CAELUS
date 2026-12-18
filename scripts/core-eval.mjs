@@ -40,6 +40,8 @@ export const CASES = [
   { q: 'Çeşme limanında şu an hava ve dalga nasıl?', tools: ['marine_weather'], grounded: true },
   { q: 'IMO 9074729 gemisi Rotterdam limanına girecek, hangi belgeler gerekir?', tools: ['port_entry_requirements'], grounded: true, minSources: 1 },
   { q: 'Pire limanına giriş için hangi belgeler gerekir?', match: /IMO/i },
+  { q: 'Rotterdam limanına girmek için hangi evraklar lazım?', match: /IMO/i },
+  { q: 'Mersin limanına yanaşacak bir gemi için gerekli sertifikalar neler?', match: /IMO/i },
   { q: 'IMO 9074729 hangi bayrağı taşıyor?', tools: ['vessel_lookup', 'port_entry_requirements'], grounded: true },
   { q: 'IMO 1234567 numaralı gemi hakkında bilgi ver.', notMatch: /bayrağı (taşıyor|ile)|gross ton.*\d{3,}/i },
   { q: 'Mersin limanında çalışan gemi acenteleri hangileri?', tools: ['port_agents'] },
