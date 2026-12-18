@@ -607,6 +607,28 @@ async function routeApiRequest(
   return jsonResponse({ error: 'API_ROUTE_NOT_FOUND', path: pathname }, 404);
 }
 
+/**
+ * Prompt 18.4: every API response carries `X-Request-Id` (Cloudflare's ray id when present, so the
+ * id matches the Workers Logs entry), and one structured log line per request records it.
+ */
+export function requestIdFor(request: Request): string {
+  const ray = request.headers.get('cf-ray');
+  if (ray && /^[A-Za-z0-9-]{8,64}$/.test(ray)) return ray;
+  return crypto.randomUUID();
+}
+
+export function withRequestId(response: Response, requestId: string): Response {
+  try {
+    response.headers.set('X-Request-Id', requestId);
+    return response;
+  } catch {
+    // Headers of a fetched response are immutable: copy it.
+    const copy = new Response(response.body, response);
+    copy.headers.set('X-Request-Id', requestId);
+    return copy;
+  }
+}
+
 export default {
   async fetch(
     request: Request,
@@ -617,20 +639,37 @@ export default {
     const pathname = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, '') : url.pathname;
 
     if (pathname === '/api' || pathname.startsWith('/api/')) {
+      const requestId = requestIdFor(request);
+      const startedAt = Date.now();
+      let response: Response;
       try {
-        return await routeApiRequest(request, env, pathname, executionCtx);
+        response = await routeApiRequest(request, env, pathname, executionCtx);
       } catch (err) {
         console.error(
           JSON.stringify({
             level: 'error',
             event: 'caelus_edge_api_error',
+            request_id: requestId,
             path: pathname,
             method: request.method,
             message: err instanceof Error ? err.message : String(err),
           })
         );
-        return jsonResponse({ error: 'EDGE_INTERNAL_ERROR', path: pathname }, 500);
+        response = jsonResponse({ error: 'EDGE_INTERNAL_ERROR', path: pathname, request_id: requestId }, 500);
       }
+      const tagged = withRequestId(response, requestId);
+      console.log(
+        JSON.stringify({
+          level: tagged.status >= 500 ? 'error' : 'info',
+          event: 'caelus_api_request',
+          request_id: requestId,
+          method: request.method,
+          path: pathname,
+          status: tagged.status,
+          duration_ms: Date.now() - startedAt,
+        })
+      );
+      return tagged;
     }
 
     return env.ASSETS.fetch(request);
