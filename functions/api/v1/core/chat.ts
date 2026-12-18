@@ -1,5 +1,6 @@
 import { jsonResponse, type PagesContext } from '../../_shared';
-import { guardPaidEndpoint } from '../../_paid_guard';
+import { DAILY_CAPS, guardPaidEndpoint, readDailyCalls } from '../../_paid_guard';
+import { loadRuntimeFeatureFlags } from '../flags';
 import {
   detectExcludedRegions,
   detectIncludedRegions,
@@ -39,17 +40,85 @@ import {
 //    not know. The reply lists the sources the tools used.
 // ---------------------------------------------------------------------------
 
+/** Default while the `core_model_next` flag is off (Prompt 19 keeps it until the switch is measured). */
 export const CORE_CHAT_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+/** Main model behind the `core_model_next` flag. */
+export const CORE_CHAT_MODEL_NEXT = '@cf/openai/gpt-oss-120b';
+/** Fallback when the main model fails or times out, and the cheaper model once most of today's budget is used. */
+export const CORE_CHAT_MODEL_FALLBACK = '@cf/google/gemma-4-26b-a4b-it';
 /**
- * Other Workers AI models with function calling that the answer check may ask for (`body.model`),
+ * Workers AI models with function calling that the answer check may ask for (`body.model`),
  * so a candidate can be measured on live data before it becomes the default. Anything else is ignored.
+ * Western-origin models only (AGENTS.md): no Qwen, DeepSeek, GLM, Kimi or other Chinese-origin models.
+ * tests/functions/core-western-models.test.ts fails if one is added.
  */
-export const CORE_CHAT_MODEL_CANDIDATES = [
-  CORE_CHAT_MODEL,
-  '@cf/openai/gpt-oss-120b',
-  '@cf/qwen/qwen3.8-27b',
-  '@cf/deepseek-ai/deepseek-v4.1-flash-1214',
-] as const;
+export const CORE_CHAT_MODEL_CANDIDATES = [CORE_CHAT_MODEL, CORE_CHAT_MODEL_NEXT, CORE_CHAT_MODEL_FALLBACK] as const;
+/** A model call slower than this counts as failed and the fallback answers instead. */
+export const MODEL_CALL_TIMEOUT_MS = 12_000;
+/** Share of the daily chat budget after which the cheaper fallback model becomes the main one. */
+const CHEAP_MODE_SHARE = 0.8;
+
+export interface CoreModelPlan {
+  primary: string;
+  fallback: string | null;
+  reason: 'requested' | 'core_model_next' | 'cheap_mode' | 'default';
+}
+
+/**
+ * Which model answers and which one takes over on failure. A model named by the answer check is
+ * used alone, so its score is its own; otherwise the flag and today's usage decide.
+ */
+export function planCoreModels(opts: { requested?: string; coreModelNext: boolean; cheapMode: boolean }): CoreModelPlan {
+  const requested = opts.requested ?? '';
+  if ((CORE_CHAT_MODEL_CANDIDATES as readonly string[]).includes(requested)) {
+    return { primary: requested, fallback: null, reason: 'requested' };
+  }
+  if (opts.cheapMode) return { primary: CORE_CHAT_MODEL_FALLBACK, fallback: opts.coreModelNext ? CORE_CHAT_MODEL_NEXT : CORE_CHAT_MODEL, reason: 'cheap_mode' };
+  if (opts.coreModelNext) return { primary: CORE_CHAT_MODEL_NEXT, fallback: CORE_CHAT_MODEL_FALLBACK, reason: 'core_model_next' };
+  return { primary: CORE_CHAT_MODEL, fallback: CORE_CHAT_MODEL_FALLBACK, reason: 'default' };
+}
+
+interface AiRunner {
+  run: (model: string, input: Record<string, unknown>) => Promise<unknown>;
+}
+
+/**
+ * Runs one model call; when it throws or takes longer than `timeoutMs`, runs the same input on the
+ * fallback. Once the fallback has answered it stays in use for the rest of the conversation turn.
+ */
+export function createModelRunner(ai: AiRunner, plan: CoreModelPlan, timeoutMs = MODEL_CALL_TIMEOUT_MS) {
+  const state = { active: plan.primary, fallbackUsed: false, primaryError: null as string | null };
+  const withTimeout = (model: string, input: Record<string, unknown>) =>
+    new Promise<unknown>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`MODEL_TIMEOUT ${model} after ${timeoutMs} ms`)), timeoutMs);
+      ai.run(model, input).then(
+        (v) => {
+          clearTimeout(timer);
+          resolve(v);
+        },
+        (e) => {
+          clearTimeout(timer);
+          reject(e);
+        }
+      );
+    });
+  return {
+    state,
+    async run(input: Record<string, unknown>): Promise<unknown> {
+      if (state.fallbackUsed || !plan.fallback) return withTimeout(state.active, input);
+      try {
+        return await withTimeout(state.active, input);
+      } catch (err) {
+        state.primaryError = err instanceof Error ? err.message : String(err);
+        state.active = plan.fallback;
+        state.fallbackUsed = true;
+        console.warn(JSON.stringify({ level: 'warn', event: 'caelus_core_model_fallback', primary: plan.primary, fallback: plan.fallback, message: state.primaryError }));
+        return withTimeout(plan.fallback, input);
+      }
+    },
+  };
+}
+
 const MAX_TOOL_ROUNDS = 4;
 const MAX_HISTORY_TURNS = 8;
 /** The app gives up after 30 s; past this budget the model must answer with what it already has. */
@@ -373,7 +442,16 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   if (blocked) return blocked;
 
   const requestedModel = typeof body.model === 'string' ? body.model : '';
-  const model = (CORE_CHAT_MODEL_CANDIDATES as readonly string[]).includes(requestedModel) ? requestedModel : CORE_CHAT_MODEL;
+  const { flags } = await loadRuntimeFeatureFlags(context);
+  let cheapMode = false;
+  if (context.env?.DB) {
+    try {
+      cheapMode = (await readDailyCalls(context.env.DB, 'chat')) >= DAILY_CAPS.chat * CHEAP_MODE_SHARE;
+    } catch {
+      cheapMode = false;
+    }
+  }
+  const modelPlan = planCoreModels({ requested: requestedModel, coreModelNext: flags.core_model_next, cheapMode });
 
   const contextSummary =
     typeof body.contextSummary === 'string' && body.contextSummary.trim()
@@ -501,11 +579,19 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     }
   };
 
+  const runner = createModelRunner(aiBinding, modelPlan);
+  const modelInfo = () => ({
+    model: runner.state.active,
+    primary_model: modelPlan.primary,
+    fallback_used: runner.state.fallbackUsed,
+    model_plan: modelPlan.reason,
+  });
+
   try {
     let forceAnswer = false;
     for (let round = 0; round <= MAX_TOOL_ROUNDS + 1; round++) {
       const allowTools = !forceAnswer && round < MAX_TOOL_ROUNDS && Date.now() - startedAt < TOOL_TIME_BUDGET_MS;
-      const raw = await aiBinding.run(model, {
+      const raw = await runner.run({
         messages,
         ...(allowTools ? { tools: CHAT_TOOLS } : {}),
         max_tokens: 700,
@@ -531,7 +617,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
             ok: true,
             engine: 'cloudflare-workers-ai',
             ai_binding_active: true,
-            model,
+            ...modelInfo(),
             grounded: groundedData,
             needs_solver: true,
             solver_request: extras.pendingSolverRequest,
@@ -575,6 +661,8 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
         ai_binding_active: true,
         error: 'WORKERS_AI_INFERENCE_FAILED',
         detail: err instanceof Error ? err.message : String(err),
+        ...modelInfo(),
+        primary_error: runner.state.primaryError,
       },
       502
     );
@@ -589,7 +677,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     ok: true,
     engine: 'cloudflare-workers-ai',
     ai_binding_active: true,
-    model,
+    ...modelInfo(),
     grounded: groundedData,
     from_memory: toolsUsed.length === 0 && memoryHits.some((m) => m.fresh),
     answerText,
