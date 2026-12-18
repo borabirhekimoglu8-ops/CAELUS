@@ -11,6 +11,7 @@ export const CAELUS_FEATURE_FLAGS = [
   'ocean_intro',
   'sea_twin_beta',
   'sea_layers',
+  'core_model_next',
 ] as const;
 
 export type CaelusFeatureFlag = (typeof CAELUS_FEATURE_FLAGS)[number];
@@ -22,6 +23,9 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   ocean_intro: true,
   sea_twin_beta: false,
   sea_layers: false,
+  // Prompt 19: gpt-oss-120b as Çekirdek's main model (Gemma 4 as fallback). Off until the
+  // answer check (scripts/core-eval.mjs) has measured it on live data.
+  core_model_next: false,
 };
 
 export function isCaelusFeatureFlag(name: string): name is CaelusFeatureFlag {

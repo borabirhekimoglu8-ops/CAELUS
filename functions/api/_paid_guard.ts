@@ -96,6 +96,16 @@ export async function countDailyCall(db: D1DatabaseLike, kind: PaidKind, now = n
   return calls;
 }
 
+/** Today's counter without adding to it (0 when nothing was counted yet). */
+export async function readDailyCalls(db: D1DatabaseLike, kind: PaidKind, now = new Date()): Promise<number> {
+  await ensureUsageTable(db);
+  const row = await db
+    .prepare('SELECT calls FROM paid_api_usage WHERE day = ? AND kind = ?')
+    .bind(now.toISOString().slice(0, 10), kind)
+    .first<{ calls: number }>();
+  return Number(row?.calls ?? 0);
+}
+
 function secondsToUtcMidnight(now: Date): number {
   const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
   return Math.max(1, Math.ceil((next - now.getTime()) / 1000));

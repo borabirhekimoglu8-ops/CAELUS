@@ -821,14 +821,14 @@ fn fast_local_model_name() -> String {
     std::env::var("CAELUS_FAST_LOCAL_MODEL")
         .ok()
         .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| "qwen2.5:1.5b".to_string())
+        .unwrap_or_else(|| "llama3.2:1b".to_string())
 }
 
 fn reasoning_local_model_name() -> String {
     std::env::var("CAELUS_REASONING_LOCAL_MODEL")
         .ok()
         .filter(|s| !s.trim().is_empty())
-        .unwrap_or_else(|| "qwen2.5:3b".to_string())
+        .unwrap_or_else(|| "llama3.2:3b".to_string())
 }
 
 fn probe_ollama_models() -> (bool, Vec<String>, u64) {

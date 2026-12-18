@@ -98,6 +98,43 @@ pub fn verified_sha256(payload: &[u8]) -> Result<[u8; 32], VaultCryptoError> {
     Ok(libcrux_sha2::sha256(payload))
 }
 
+/// Akışlı F*/HACL*-doğrulanmış SHA-256 (`libcrux_sha2::Sha256`). Belleğe sığmayan dosyaları
+/// (ör. cihaz modeli) parça parça özetlemek için; her parça `u32::MAX` bayttan küçük olmalı.
+pub struct VerifiedSha256Stream {
+    state: libcrux_sha2::Sha256,
+}
+
+impl VerifiedSha256Stream {
+    pub fn new() -> Self {
+        Self {
+            state: libcrux_sha2::Sha256::new(),
+        }
+    }
+
+    /// Bir parçayı özete ekler.
+    pub fn update(&mut self, chunk: &[u8]) -> Result<(), VaultCryptoError> {
+        let _: u32 = chunk
+            .len()
+            .try_into()
+            .map_err(|_| VaultCryptoError::PayloadTooLarge)?;
+        libcrux_sha2::Digest::update(&mut self.state, chunk);
+        Ok(())
+    }
+
+    /// Özeti döndürür.
+    pub fn finish(&self) -> [u8; 32] {
+        let mut digest = [0u8; 32];
+        libcrux_sha2::Digest::finish(&self.state, &mut digest);
+        digest
+    }
+}
+
+impl Default for VerifiedSha256Stream {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 /// F*/HACL*-verified BLAKE2b-256 digest (`libcrux_blake2`).
 pub fn verified_blake2b_256(payload: &[u8]) -> Result<[u8; 32], VaultCryptoError> {
     let mut out = [0u8; 32];

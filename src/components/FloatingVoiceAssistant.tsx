@@ -294,6 +294,8 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
   const [seaMemory, setSeaMemory] = useState<CoreSeaMemorySummary | null>(null);
   const [lastDispatchRun, setLastDispatchRun] = useState<CoreDispatchRunResult | null>(null);
   const [researchCitations, setResearchCitations] = useState<LiveResearchCitation[]>([]);
+  // Prompt 19: the live Core reply while it is being written (tool status line, then the text word by word).
+  const [liveDraft, setLiveDraft] = useState<{ status: string | null; text: string } | null>(null);
   const [showOrchestratorDrawer, setShowOrchestratorDrawer] = useState<boolean>(embeddedFullPage);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -455,6 +457,13 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
       dispatchers,
       // The first turn is the static welcome line, not part of the conversation.
       history: turns.slice(1).slice(-8).map((t) => ({ role: t.role, text: t.text })),
+      stream: {
+        onStatus: (status) => setLiveDraft((d) => ({ status, text: d?.text ?? '' })),
+        onText: (text) => setLiveDraft((d) => ({ status: d?.status ?? null, text })),
+      },
+    }).catch((err: unknown) => {
+      setLiveDraft(null);
+      throw err;
     });
 
     // Also dispatch multi-agent run & research citations to live CAELUS Core bus when available
@@ -472,6 +481,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
       setResearchCitations(researchRes.citations);
     }
 
+    setLiveDraft(null);
     setTurns((prev) => [
       ...prev,
       {
@@ -1317,6 +1327,29 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
             )}
           </div>
         ))}
+        {liveDraft && (
+          <div
+            data-testid="core-live-draft"
+            aria-live="polite"
+            style={{
+              alignSelf: 'flex-start',
+              maxWidth: '92%',
+              background: 'rgba(11, 20, 38, 0.80)',
+              border: '1px solid var(--caelus-border-subtle)',
+              borderRadius: '10px',
+              padding: '8px 11px',
+              fontSize: '12px',
+              color: 'var(--caelus-ink-primary)',
+              lineHeight: 1.5,
+              whiteSpace: 'pre-wrap',
+            }}
+          >
+            {liveDraft.status && !liveDraft.text && (
+              <div style={{ fontSize: '12px', color: 'var(--caelus-ink-secondary)' }}>{liveDraft.status}</div>
+            )}
+            {liveDraft.text}
+          </div>
+        )}
       </div>
 
       {/* Alt Ses + Metin Giriş Çubuğu */}
