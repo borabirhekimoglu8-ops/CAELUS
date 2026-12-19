@@ -99,7 +99,11 @@ function check(c, r) {
   const b = r.body ?? {};
   const text = String(b.answerText ?? '');
   const tools = Array.isArray(b.tools_used) ? b.tools_used : [];
-  if (r.status !== 200 || !b.ok) problems.push(`HTTP ${r.status} ${b.error ?? ''}`.trim());
+  if (r.status !== 200 || !b.ok) {
+    // Keep the model's own error text, so a failed run says why the model failed.
+    const why = [b.detail, b.primary_error].filter((v) => typeof v === 'string' && v.length > 0).map((v) => v.slice(0, 160));
+    problems.push([`HTTP ${r.status} ${b.error ?? ''}`.trim(), ...why].join(' · '));
+  }
   const MEMORY_BACKED_TOOLS = new Set(['marine_weather', 'vessel_lookup', 'country_maritime_rules']);
   const verifiedMemoryHit =
     tools.includes('memory') &&
