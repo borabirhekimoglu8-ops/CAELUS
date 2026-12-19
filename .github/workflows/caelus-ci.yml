@@ -273,6 +273,9 @@ jobs:
       - name: Deterministic Zero-Fake Gate
         run: npm run gate:zero-fake
 
+      - name: D1 migrations bundle is up to date (db/d1 is the only schema source)
+        run: node scripts/build-d1-migrations.mjs --check
+
       - name: TypeScript Strict Check (noUnusedLocals)
         run: npx tsc --noEmit
 

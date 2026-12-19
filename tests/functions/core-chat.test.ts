@@ -478,3 +478,17 @@ describe('Prompt 19: model plan and fallback', () => {
     expect(ai.run).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('Prompt 18.4: one log line per Çekirdek answer', () => {
+  it('logs model, time, tools and grounding without the question or answer text', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const ai = { run: vi.fn(async () => ({ response: 'SOLAS denizde can güvenliği sözleşmesidir.' })) };
+    await onRequestPost(ctx({ query: 'SOLAS nedir?' }, ai));
+    const lines = log.mock.calls.map((c) => String(c[0])).filter((l) => l.includes('caelus_core_answer'));
+    expect(lines).toHaveLength(1);
+    const entry = JSON.parse(lines[0]);
+    expect(entry).toMatchObject({ model: CORE_CHAT_MODEL, fallback_used: false, answered: true, streamed: false });
+    expect(typeof entry.duration_ms).toBe('number');
+    expect(lines[0]).not.toContain('SOLAS');
+  });
+});

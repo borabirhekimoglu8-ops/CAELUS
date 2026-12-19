@@ -1,0 +1,4 @@
+# Sentinel-1 CFAR batch prototype (prompt 13 Track B). Batch job only, never the app.
+# Added with the user's OK on 2026-12-19.
+numpy==2.2.6
+rasterio==1.4.3

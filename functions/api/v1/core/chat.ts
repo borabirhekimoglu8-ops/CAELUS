@@ -397,6 +397,15 @@ const UNKNOWN_ANSWER: Record<ChatLocale, string> = {
   fr: 'Je n’ai pas de données vérifiées pour cela. Donnez le numéro IMO, le nom du port ou son UN/LOCODE.',
 };
 
+/**
+ * Prompt 18.4: one structured log line per Çekirdek answer (Workers Logs): which model answered,
+ * how long it took, which tools ran and whether the answer rests on tool data. No question or
+ * answer text is logged.
+ */
+export function logCoreAnswer(fields: Record<string, unknown>): void {
+  console.log(JSON.stringify({ level: 'info', event: 'caelus_core_answer', ...fields }));
+}
+
 export async function onRequestPost(context: PagesContext): Promise<Response> {
   let body: Record<string, unknown>;
   try {
@@ -681,6 +690,7 @@ async function handleCoreChat(context: PagesContext, body: Record<string, unknow
       break;
     }
   } catch (err) {
+    logCoreAnswer({ ...modelInfo(), duration_ms: Date.now() - startedAt, tools_used: toolsUsed, answered: false, error: 'WORKERS_AI_INFERENCE_FAILED', streamed: Boolean(emit) });
     return jsonResponse(
       {
         ok: false,
@@ -702,6 +712,17 @@ async function handleCoreChat(context: PagesContext, body: Record<string, unknow
   else if (answerText.startsWith(streamedText.trim())) emitWords(emit, answerText.slice(streamedText.trim().length));
   const effectiveToolsUsed =
     toolsUsed.length === 0 && memoryHits.some((m) => m.fresh) ? ['memory'] : toolsUsed;
+  logCoreAnswer({
+    ...modelInfo(),
+    duration_ms: Date.now() - startedAt,
+    tools_used: effectiveToolsUsed,
+    grounded: groundedData,
+    answered: Boolean(answer),
+    repeated_tool_calls: repeatedCalls,
+    leak_repairs: leakRepairs,
+    streamed: Boolean(emit),
+    language,
+  });
   return jsonResponse({
     ok: true,
     engine: 'cloudflare-workers-ai',

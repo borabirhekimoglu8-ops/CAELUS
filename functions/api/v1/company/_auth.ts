@@ -1,6 +1,6 @@
 import type { D1DatabaseLike, PagesEnv } from '../../_shared';
 import { isCompanyRole, roleAtLeast, type CompanyRole } from '../../../../src/domain/company/shipFields';
-import { schemaStatements } from './_schema';
+import { ensureD1Schema } from '../../_d1_migrate';
 import { isDesktopAppOrigin } from '../../_desktop_origin';
 
 // ---------------------------------------------------------------------------
@@ -65,15 +65,10 @@ export function timingSafeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-const schemaReady = new WeakSet<object>();
-
 export async function requireDb(env: PagesEnv): Promise<D1DatabaseLike> {
   const db = env.DB;
   if (!db) throw new HttpError(503, 'COMPANY_STORAGE_NOT_CONFIGURED');
-  if (!schemaReady.has(db)) {
-    await db.batch(schemaStatements().map((s) => db.prepare(s)));
-    schemaReady.add(db);
-  }
+  await ensureD1Schema(db);
   return db;
 }
 
