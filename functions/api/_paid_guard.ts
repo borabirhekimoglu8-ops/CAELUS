@@ -1,3 +1,4 @@
+import { ensureD1Schema } from './_d1_migrate';
 import { jsonResponse, type D1DatabaseLike, type PagesContext, type RateLimiterLike } from './_shared';
 import { isDesktopAppOrigin } from './_desktop_origin';
 
@@ -13,7 +14,8 @@ import { isDesktopAppOrigin } from './_desktop_origin';
 //      functions/api/_ai_guard.ts (AI_RATE_LIMITER), so this guard only adds the daily budget.
 //   3. Daily budget for the whole site: one D1 row per endpoint group per UTC day. Once the cap
 //      is reached the endpoint answers 429 until midnight UTC, so a flood of requests from many
-//      IPs can cost at most one day's cap.
+//      IPs can cost at most one day's cap. If D1 errors, the most expensive groups (BUDGET_FAIL_CLOSED)
+//      answer 503 instead of running without a cap; the other groups keep working.
 //
 // When a binding is missing (local dev, Vitest, the E2E preview server) its check is skipped.
 // ---------------------------------------------------------------------------
@@ -32,6 +34,12 @@ export const DAILY_CAPS: Record<PaidKind, number> = {
 };
 
 /**
+ * Groups that stop (503) rather than run uncapped when the daily budget cannot be read from D1.
+ * The GPU 3D jobs cost the most per call, so a D1 outage must not lift their daily cap.
+ */
+export const BUDGET_FAIL_CLOSED: ReadonlySet<PaidKind> = new Set<PaidKind>(['image3d', 'ship3d']);
+
+/**
  * Per-IP limits are set in the `ratelimits` list of wrangler.jsonc and
  * deploy/cloudflare/wrangler.app.jsonc (per minute): fleet 20, vision 6, image3d 3, ship3d 2.
  * Chat and translate use AI_RATE_LIMITER through functions/api/_ai_guard.ts instead.
@@ -45,7 +53,12 @@ const LIMITER_BINDING: Partial<Record<PaidKind, 'RL_FLEET' | 'RL_VISION' | 'RL_I
 
 export type GuardVerdict =
   | { ok: true }
-  | { ok: false; status: 403 | 429; error: 'CROSS_ORIGIN_REJECTED' | 'RATE_LIMITED' | 'DAILY_BUDGET_REACHED'; retryAfterSeconds?: number };
+  | {
+      ok: false;
+      status: 403 | 429 | 503;
+      error: 'CROSS_ORIGIN_REJECTED' | 'RATE_LIMITED' | 'DAILY_BUDGET_REACHED' | 'BUDGET_UNAVAILABLE';
+      retryAfterSeconds?: number;
+    };
 
 export function isCrossSiteBrowserRequest(request: Request): boolean {
   const ownOrigin = new URL(request.url).origin;
@@ -65,16 +78,9 @@ export function clientIp(request: Request): string {
   );
 }
 
-const usageTableReady = new WeakSet<object>();
-
+/** paid_api_usage comes from db/d1/0010_edge_counters.sql via the migration runner. */
 async function ensureUsageTable(db: D1DatabaseLike): Promise<void> {
-  if (usageTableReady.has(db)) return;
-  await db
-    .prepare(
-      'CREATE TABLE IF NOT EXISTS paid_api_usage (day TEXT NOT NULL, kind TEXT NOT NULL, calls INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, kind))'
-    )
-    .run();
-  usageTableReady.add(db);
+  await ensureD1Schema(db);
 }
 
 /** Adds one call to today's counter and returns the new total. */
@@ -143,8 +149,12 @@ export async function checkPaidCall(context: PagesContext, kind: PaidKind, now =
         return { ok: false, status: 429, error: 'DAILY_BUDGET_REACHED', retryAfterSeconds: secondsToUtcMidnight(now) };
       }
     } catch (err) {
-      // A D1 hiccup must not take the feature down; the per-IP limit still applies.
       console.error(JSON.stringify({ level: 'error', event: 'caelus_paid_budget_error', kind, message: String(err) }));
+      // The costliest groups stop while the budget cannot be checked; the others keep working
+      // and still have the per-IP limit.
+      if (BUDGET_FAIL_CLOSED.has(kind)) {
+        return { ok: false, status: 503, error: 'BUDGET_UNAVAILABLE', retryAfterSeconds: 60 };
+      }
     }
   }
 

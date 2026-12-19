@@ -9,7 +9,7 @@ Bu kurallar `.claude/skills/` altına üçüncü taraf beceri eklerken ve haftal
 - Sosyal medya listeleri yalnızca aday bulmak içindir; karar her zaman adayın kendi deposu okunarak verilir.
 
 ## Kabul şartları (hepsi gerekli)
-1. **Lisans:** MIT veya Apache-2.0, kök dizinde lisans dosyası var. Lisanssız ya da "source-available" depolar alınmaz.
+1. **Lisans:** MIT, Apache-2.0 ya da CC BY-SA 4.0 (yalnızca değiştirilmeden kopyalanan metin becerileri için, 2026-12-19'da kullanıcı onayıyla eklendi). Kaynak lisans dosyası beceri klasörüne konur. Lisanssız ya da "source-available" depolar alınmaz.
 2. **Köken:** Kullanıcı kuralı gereği Çin menşeli ürün ve modeller alınmaz. Köken belirsizse alınmaz, kullanıcıya sorulur.
 3. **Yalnız metin:** Beceri Markdown talimatı ve isteğe bağlı şablonlardan oluşur. Kurulumda çalışan betik, hook, `.mcp.json`, ayar dosyası, ikili dosya, uzaktan kod indiren komut (`curl | sh`, `npx -y`, `pip install` vb.) veya güncelleme denetimi içermez.
 4. **Veri dışarı çıkmaz:** Telemetri, analiz, dış API çağrısı ya da CDN yüklemesi yok (CAELUS çevrimdışı kuralı).

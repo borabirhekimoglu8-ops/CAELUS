@@ -61,6 +61,8 @@ jobs:
             exit 1
           fi
           cd verification/lean4 && "$HOME/.elan/bin/lake" build
+          # Check Lean's own #print axioms answers, not the gate binary's fixed text
+          "$HOME/.elan/bin/lake" env lean CaelusMaritime/AxiomAudit.lean | python3 ../../scripts/lean-axiom-audit.py CaelusMaritime/AxiomAudit.lean
           SELF_TEST_JSON="$(./.lake/build/bin/caelus_lean4_gate --self-test)"
           echo "$SELF_TEST_JSON"
           echo "$SELF_TEST_JSON" | grep -q '"sorry_count":0' || { echo "::error::Lean 4 self-test reported non-zero sorry_count"; exit 1; }
@@ -270,6 +272,9 @@ jobs:
 
       - name: Deterministic Zero-Fake Gate
         run: npm run gate:zero-fake
+
+      - name: D1 migrations bundle is up to date (db/d1 is the only schema source)
+        run: node scripts/build-d1-migrations.mjs --check
 
       - name: TypeScript Strict Check (noUnusedLocals)
         run: npx tsc --noEmit
