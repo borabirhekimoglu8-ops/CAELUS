@@ -45,7 +45,7 @@ import { getPortByUnlocode } from '../../data/portsRegistry';
 import { useI18n, localizeImoStageLabel, type CaelusLocale } from '../../i18n';
 import { CompanyWorkspace, type ActiveCompanyContext } from './CompanyWorkspace';
 import { FleetRegistry, loadRegistryShipSelection, type RegistryShipSelection } from './FleetRegistry';
-import { CompanyApiError, companyApi } from '../../data/companyApi';
+import { CompanyApiError, companyApi, type ApiShip } from '../../data/companyApi';
 import { roleAtLeast } from '../../domain/company/shipFields';
 import { StageCard, StagePlan, type StageStatus } from './StageCard';
 import { VesselPassport } from './VesselPassport';
@@ -279,6 +279,8 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   // mirrored into the local vault so forge, studio and exports keep using CompanyProfile.
   const [companyCtx, setCompanyCtx] = useState<ActiveCompanyContext | null>(null);
   const [registryShip, setRegistryShip] = useState<RegistryShipSelection['ship'] | null>(null);
+  // Prompt 22.6: the registry's ship list also feeds the company profile completeness meter.
+  const [registryFleet, setRegistryFleet] = useState<ApiShip[] | undefined>(undefined);
   const registryImoRef = useRef<string | null>(null);
   const activeCompany = companyCtx
     ? vault.companies.find((c) => c.companyId === companyCtx.company.id) ?? null
@@ -1483,7 +1485,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             open={openStage === 1}
             onToggle={() => toggleStage(1)}
           >
-          <CompanyWorkspace onActiveCompanyChange={handleActiveCompanyChange} onNotify={onNotifySuccess} />
+          <CompanyWorkspace fleetShips={registryFleet} onActiveCompanyChange={handleActiveCompanyChange} onNotify={onNotifySuccess} />
 
           </StageCard>
 
@@ -1501,6 +1503,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
               role={companyCtx.role}
               selectedShipId={registryShip?.id ?? null}
               onSelectShip={(sel) => void handleOpenRegistryShip(sel)}
+              onFleetChanged={setRegistryFleet}
             />
           )}
           <section
