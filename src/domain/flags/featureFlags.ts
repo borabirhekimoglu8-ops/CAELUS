@@ -11,6 +11,7 @@ export const CAELUS_FEATURE_FLAGS = [
   'ocean_intro',
   'sea_twin_beta',
   'sea_layers',
+  'core_model_next',
 ] as const;
 
 export type CaelusFeatureFlag = (typeof CAELUS_FEATURE_FLAGS)[number];
@@ -22,6 +23,9 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   ocean_intro: true,
   sea_twin_beta: false,
   sea_layers: false,
+  // Prompt 19: gpt-oss-120b as Çekirdek's main model (Gemma 4 as fallback). Off until the
+  // answer check (scripts/core-eval.mjs) has measured it on live data.
+  core_model_next: false,
 };
 
 export function isCaelusFeatureFlag(name: string): name is CaelusFeatureFlag {
@@ -79,6 +83,11 @@ export function readBrowserFeatureFlags(
   const layers: Array<Partial<CaelusFeatureFlagMap>> = [];
   try {
     const st = storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+    // Server flags (KV `CAELUS_FLAGS`, synced by syncRemoteFeatureFlags) sit under local overrides.
+    const remote = st?.getItem(REMOTE_FLAGS_STORAGE_KEY);
+    if (remote && remote.trim().startsWith('{')) {
+      layers.push(JSON.parse(remote) as Partial<CaelusFeatureFlagMap>);
+    }
     const saved = st?.getItem('caelus:flags');
     if (saved) {
       if (saved.trim().startsWith('{')) {
@@ -121,4 +130,31 @@ export function readBrowserFeatureFlags(
     // ignore malformed URL
   }
   return resolveFeatureFlags(...layers);
+}
+
+/** Where the last flags read from `/api/v1/flags` are kept between visits. */
+export const REMOTE_FLAGS_STORAGE_KEY = 'caelus:flags:remote';
+
+/**
+ * Prompt 18.1: reads the server flags (KV `CAELUS_FLAGS`, so the owner can flip one without a
+ * deploy) and keeps them for `readBrowserFeatureFlags`. Screens read flags once when they open,
+ * so a flipped flag shows on the next visit. Never throws; returns null when the server is unreachable.
+ */
+export async function syncRemoteFeatureFlags(
+  fetchImpl: typeof fetch | undefined = typeof fetch === 'function' ? fetch : undefined,
+  storage?: Pick<Storage, 'setItem'> | null
+): Promise<CaelusFeatureFlagMap | null> {
+  if (!fetchImpl) return null;
+  try {
+    const res = await fetchImpl('/api/v1/flags', { headers: { Accept: 'application/json' } });
+    if (!res.ok) return null;
+    const body = (await res.json()) as { flags?: Record<string, unknown> };
+    if (!body?.flags || typeof body.flags !== 'object') return null;
+    const flags = resolveFeatureFlags(body.flags);
+    const st = storage ?? (typeof window !== 'undefined' ? window.localStorage : null);
+    st?.setItem(REMOTE_FLAGS_STORAGE_KEY, JSON.stringify(flags));
+    return flags;
+  } catch {
+    return null;
+  }
 }

@@ -12,6 +12,10 @@ import {
   withImoRequest,
   withPortCode,
   CORE_CHAT_MODEL,
+  CORE_CHAT_MODEL_FALLBACK,
+  CORE_CHAT_MODEL_NEXT,
+  createModelRunner,
+  planCoreModels,
 } from '../../functions/api/v1/core/chat';
 import { CORRIDORS, formatCorridorAnswer, rankCorridors } from '../../functions/api/v1/core/_corridor_ranking';
 import { emptyExtras, parseClientCertificates, runChatTool } from '../../functions/api/v1/core/_chat_tools';
@@ -398,5 +402,79 @@ describe('client side app actions', () => {
     expect(onOpenRoute).toHaveBeenCalledTimes(1);
     expect(onOpenDrawer).toHaveBeenCalledWith('port_dossier');
     expect(summary).toContain('port_dossier');
+  });
+});
+
+describe('Prompt 19: model plan and fallback', () => {
+  it('keeps Llama 3.3 with Gemma 4 as fallback while core_model_next is off', () => {
+    expect(planCoreModels({ coreModelNext: false, cheapMode: false })).toEqual({
+      primary: CORE_CHAT_MODEL,
+      fallback: CORE_CHAT_MODEL_FALLBACK,
+      reason: 'default',
+    });
+  });
+
+  it('uses gpt-oss-120b with Gemma 4 as fallback when core_model_next is on', () => {
+    expect(planCoreModels({ coreModelNext: true, cheapMode: false })).toEqual({
+      primary: CORE_CHAT_MODEL_NEXT,
+      fallback: CORE_CHAT_MODEL_FALLBACK,
+      reason: 'core_model_next',
+    });
+  });
+
+  it('switches to the cheaper Gemma 4 once most of the daily budget is used', () => {
+    expect(planCoreModels({ coreModelNext: true, cheapMode: true })).toMatchObject({ primary: CORE_CHAT_MODEL_FALLBACK, reason: 'cheap_mode' });
+  });
+
+  it('measures a requested candidate alone, without a fallback', () => {
+    expect(planCoreModels({ requested: CORE_CHAT_MODEL_FALLBACK, coreModelNext: false, cheapMode: false })).toEqual({
+      primary: CORE_CHAT_MODEL_FALLBACK,
+      fallback: null,
+      reason: 'requested',
+    });
+  });
+
+  it('answers with the fallback when the primary model fails', async () => {
+    const models: string[] = [];
+    const ai = {
+      run: vi.fn(async (m: string) => {
+        models.push(m);
+        if (m === CORE_CHAT_MODEL_NEXT) throw new Error('3040: Capacity temporarily exceeded');
+        return { response: 'SOLAS, denizde can güvenliği sözleşmesidir.' };
+      }),
+    };
+    const c = ctx({ query: 'SOLAS nedir?' }, ai);
+    (c.env as Record<string, unknown>).CAELUS_FEATURE_FLAGS = 'core_model_next=1';
+    const res = await onRequestPost(c);
+    const body = (await res.json()) as { ok: boolean; model: string; primary_model: string; fallback_used: boolean; answerText: string };
+    expect(body.ok).toBe(true);
+    expect(models).toEqual([CORE_CHAT_MODEL_NEXT, CORE_CHAT_MODEL_FALLBACK]);
+    expect(body.primary_model).toBe(CORE_CHAT_MODEL_NEXT);
+    expect(body.model).toBe(CORE_CHAT_MODEL_FALLBACK);
+    expect(body.fallback_used).toBe(true);
+    expect(body.answerText).toContain('SOLAS');
+  });
+
+  it('treats a primary model slower than the time limit as failed', async () => {
+    const plan = planCoreModels({ coreModelNext: true, cheapMode: false });
+    const ai = {
+      run: (m: string) =>
+        m === CORE_CHAT_MODEL_NEXT ? new Promise((r) => setTimeout(() => r({ response: 'late' }), 200)) : Promise.resolve({ response: 'fast' }),
+    };
+    const runner = createModelRunner(ai, plan, 20);
+    expect(await runner.run({ messages: [] })).toEqual({ response: 'fast' });
+    expect(runner.state.fallbackUsed).toBe(true);
+    expect(runner.state.primaryError).toMatch(/MODEL_TIMEOUT/);
+    // The fallback stays in use for the rest of the turn.
+    expect(await runner.run({ messages: [] })).toEqual({ response: 'fast' });
+  });
+
+  it('reports 502 only when both models fail', async () => {
+    const ai = { run: vi.fn(async () => { throw new Error('down'); }) };
+    const res = await onRequestPost(ctx({ query: 'SOLAS nedir?' }, ai));
+    expect(res.status).toBe(502);
+    const body = (await res.json()) as { fallback_used: boolean };
+    expect(body.fallback_used).toBe(true);
+    expect(ai.run).toHaveBeenCalledTimes(2);
   });
 });

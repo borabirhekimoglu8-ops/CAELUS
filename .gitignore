@@ -88,3 +88,6 @@ public/wasm/
 .claude/*
 !.claude/skills/
 !.claude/skills/**
+
+# ask-codex skill output
+.codex-last.txt
