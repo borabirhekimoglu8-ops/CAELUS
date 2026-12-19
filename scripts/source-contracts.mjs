@@ -155,7 +155,7 @@ async function runOne(c) {
   const limit = c.timeoutMs ?? TIMEOUT_MS;
   const timer = setTimeout(() => ctrl.abort(), limit);
   try {
-    const headers = { 'User-Agent': UA, Accept: 'application/json', ...(c.init?.headers || {}) };
+    const headers = { 'User-Agent': UA, Accept: 'application/json', ...c.init?.headers };
     const res = await fetch(url, { ...c.init, headers, signal: ctrl.signal });
     const ms = Date.now() - started;
     if ((res.status === 401 || res.status === 403) && c.optionalAuth) {
