@@ -1,0 +1,190 @@
+{
+  "description": "Üçüncü taraf becerilerin kaynağı, lisansı ve dosya özetleri. Dosyalar kaynaktan değiştirilmeden kopyalanır; tek ek her klasöre konan LICENSE dosyasıdır. Güncelleme yalnızca PR ile yapılır.",
+  "vetted_on": "2026-12-18",
+  "allowed_licenses": [
+    "MIT",
+    "Apache-2.0",
+    "CC-BY-SA-4.0"
+  ],
+  "skills": [
+    {
+      "name": "grilling",
+      "upstream_path": "skills/productivity/grilling",
+      "purpose": "Büyük bir CAELUS değişikliğinden önce planı soru turlarıyla sınar.",
+      "source": "https://github.com/mattpocock/skills",
+      "commit": "349eb107553f051004ac8fb48323ba4e0e804193",
+      "license": "MIT",
+      "author": "Matt Pocock",
+      "files": {
+        "LICENSE": "0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5",
+        "SKILL.md": "f0596f6b01bf15857a2f237f1243cb70e38663d6bf44f13955c83fb0263ca5bb",
+        "agents/openai.yaml": "1411d7df7d99b7e621a1ff8283c8133cc2464be63d064e52d8ce169c6800ee9b"
+      }
+    },
+    {
+      "name": "grill-me",
+      "upstream_path": "skills/productivity/grill-me",
+      "purpose": "grilling becerisini elle başlatan kısa komut (/grill-me).",
+      "source": "https://github.com/mattpocock/skills",
+      "commit": "349eb107553f051004ac8fb48323ba4e0e804193",
+      "license": "MIT",
+      "author": "Matt Pocock",
+      "files": {
+        "LICENSE": "0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5",
+        "SKILL.md": "caaf8b8de1684f96e26b28f3c29189db5c89cce4b73e1c93d86164f66ef88637",
+        "agents/openai.yaml": "c061e39c3e0f9d865fb1b97556d485704af2a8a58f4b8221a8917a5c2074a32b"
+      }
+    },
+    {
+      "name": "diagnosing-bugs",
+      "upstream_path": "skills/engineering/diagnosing-bugs",
+      "purpose": "Zor hatalarda önce tekrarlanabilir kırmızı test döngüsü kurar; CAELUS'un doğrulama kapılarıyla uyumlu.",
+      "source": "https://github.com/mattpocock/skills",
+      "commit": "349eb107553f051004ac8fb48323ba4e0e804193",
+      "license": "MIT",
+      "author": "Matt Pocock",
+      "files": {
+        "LICENSE": "0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5",
+        "SKILL.md": "849198df88cdb65fd0d97236604c1fca7ff2f22d2f705f9724a800d0266b118d",
+        "agents/openai.yaml": "3e430dbe4334a87597488c060cb3dc3786bb00c9182877d6f5ec41f62490e90b",
+        "scripts/hitl-loop.template.sh": "35103539fc36873eea36074769ad454f9379d6fc8b2dc0e26ce987fd3bfe5503"
+      }
+    },
+    {
+      "name": "codebase-design",
+      "upstream_path": "skills/engineering/codebase-design",
+      "purpose": "Rust crate'leri ve TS modülleri için arayüz, derinlik ve dikiş (seam) dili.",
+      "source": "https://github.com/mattpocock/skills",
+      "commit": "349eb107553f051004ac8fb48323ba4e0e804193",
+      "license": "MIT",
+      "author": "Matt Pocock",
+      "files": {
+        "DEEPENING.md": "f3dd099ce99289bd213914d8ee3e2429b78309c3957ca4583f7659551b1d53c1",
+        "DESIGN-IT-TWICE.md": "c222ab5a82e0405672eb9062d62496139a08828e45d07fc5f18e4952c10fac1a",
+        "LICENSE": "0e7ac423bf2c6e223b7c5b156f8cf72da49d748e56a1641402c31f22ad07dbb5",
+        "SKILL.md": "2c20617f87ec8af6a434859f381b2f061a69b530444e74eb39e78bb016a6d1e2",
+        "agents/openai.yaml": "edebc9e4fcfe102114012575eaa9600b9b5fd08c311664f389c36e7bc717740f"
+      }
+    },
+    {
+      "name": "security-and-hardening",
+      "upstream_path": "skills/security-and-hardening",
+      "purpose": "Ücretli uçlar, Workers ve LLM girdileri için tehdit modeli ve OWASP kontrolleri.",
+      "source": "https://github.com/addyosmani/agent-skills",
+      "commit": "57d90c8b288b6d87787e6451f24af6e095ef4488",
+      "license": "MIT",
+      "author": "Addy Osmani",
+      "files": {
+        "LICENSE": "6f202f8bd568cd730dbb2b0d1f8e243bc74c2fa1f64dbce9b2c7ea08bd5c9fd7",
+        "SKILL.md": "61eb8050566ffab5ab0f891c247cacae615f685b83f0d9e02283561761ea692b",
+        "references/hardening-patterns.md": "873ee9a5a7471c09e828923975acb5f2acde3ccabbe53f6d68380e3f8c7508a5",
+        "references/shared/security-checklist.md": "594615c28ae13b90c53bf723aa5d43fd96dc2f0e707b3f56727dc91243a2815a"
+      }
+    },
+    {
+      "name": "rust-review",
+      "upstream_path": "plugins/rust-review/skills/rust-review",
+      "purpose": "Rust kodunda unsafe sınırları, panik, eşzamanlılık ve FFI güvenlik incelemesi.",
+      "source": "https://github.com/trailofbits/skills",
+      "commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+      "license": "CC-BY-SA-4.0",
+      "author": "Trail of Bits",
+      "files": {
+        "LICENSE": "7abe19ec9bb73b36141b999b861d24ad855e808bafe0f81e84cce28556f6c297",
+        "SKILL.md": "52ee8b08876b0ad90ecdf4a58de8d41fb2d8627f1e4d259a806a35a6e187ae91"
+      }
+    },
+    {
+      "name": "sharp-edges",
+      "upstream_path": "plugins/sharp-edges/skills/sharp-edges",
+      "purpose": "Yanlış kullanıma açık API, ayar ve kripto tasarımlarını bulur (kasa, MCP araçları).",
+      "source": "https://github.com/trailofbits/skills",
+      "commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+      "license": "CC-BY-SA-4.0",
+      "author": "Trail of Bits",
+      "files": {
+        "LICENSE": "7abe19ec9bb73b36141b999b861d24ad855e808bafe0f81e84cce28556f6c297",
+        "SKILL.md": "3b69a709c2f8f0cfcf57d40a3186e166f307865cc8ed924be4098e549a121e9c",
+        "agents/openai.yaml": "d18c31ffb600df69db714161add9a1fe1dca38011b52a0c8926d4d4d3fb1ea4f",
+        "assets/trail-of-bits-mark.svg": "4bf74c789b38dcf6ad762c136b6832363d27ae19fbaa9a18ec18d66ecce6ca05",
+        "references/auth-patterns.md": "1fbf526ca1db7204f9ebb1bf4eb3c48c544676623d23e5d28e01f6f63c355be2",
+        "references/case-studies.md": "2e81a320728b4597bf84c490176d5bf212f1e6ba6f87aafba61ad1734de35332",
+        "references/config-patterns.md": "1d99f2716f7bef18efe71015ce0c56e0f4961c042faa503d796d6d4d1626fdc6",
+        "references/crypto-apis.md": "8baddc83a1f964d6d8b15678d60a37c93029c18dc162bd7c00895e585ff1a825",
+        "references/lang-c.md": "d077d711c73749c924eae81c06018b14bbf1ec9b93d71723c472b43df5d7d5ae",
+        "references/lang-csharp.md": "8fa9e93d36c0e1397b7ca81307163370fc43cf700215b7c6d7aa1b09fdb91fb4",
+        "references/lang-go.md": "839c0e7b4e3fa2f3b37c651e926aa59d69d20bfef5e67f569eedacf11354844d",
+        "references/lang-java.md": "3b93b6049f7e0e356a1ffebc0b4642f3cef315d90be45b63e15c8c4814f9ebeb",
+        "references/lang-javascript.md": "cf72f55d31318666942a8d1d64340befc3c4e7223afc2ca196e6a776ffa4c895",
+        "references/lang-kotlin.md": "c891148c10a4941c3396416a10ac64512eb3a9e13ea5eeaec3902da4b51501dd",
+        "references/lang-php.md": "7960d9773874cf06c5b470a5ca3ab406d896e66b71e713d809bc1ecfcab63485",
+        "references/lang-python.md": "36543becc25b4e3f41eaedcab62e9b204657e6742b8ac95e405bcd040d33bf03",
+        "references/lang-ruby.md": "d9ba749caaccb8a3bb39e2199b2062c0957cf48739218ba8022d49be5cba2088",
+        "references/lang-rust.md": "3d14993ea70b2b2df3fc0f388cbd1631470895c27ccbd9d764296d1da8f5b6ee",
+        "references/lang-swift.md": "a64ab8692db0f3e43526088c63c7fdcb7354d1b24e6fe7ca759aea3260890e04",
+        "references/language-specific.md": "4522b4a37cfd7d3aa689209dfd4569f3b39074bd1f5987a36a6e819f501141b6"
+      }
+    },
+    {
+      "name": "differential-review",
+      "upstream_path": "plugins/differential-review/skills/differential-review",
+      "purpose": "PR ve commit farklarının güvenlik odaklı incelemesi.",
+      "source": "https://github.com/trailofbits/skills",
+      "commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+      "license": "CC-BY-SA-4.0",
+      "author": "Trail of Bits",
+      "files": {
+        "LICENSE": "7abe19ec9bb73b36141b999b861d24ad855e808bafe0f81e84cce28556f6c297",
+        "SKILL.md": "f9af6a8193fc1a9f8ca3c54bb8d19095a5f20c9472ca6d014488bbde50b67da0",
+        "adversarial.md": "3cb823f38c6e551cbcf5f72325d2bb219dacdad774072519c31d50d92db19800",
+        "agents/openai.yaml": "0279d56f88dc1a04d4b1941a25fa7672912a3ceb0557b13c38d069908b30ae61",
+        "assets/trail-of-bits-mark.svg": "4bf74c789b38dcf6ad762c136b6832363d27ae19fbaa9a18ec18d66ecce6ca05",
+        "methodology.md": "16b335d24cf2145e3dc4a37f50056550d29db2efa20e6df78fec95ec1e6fb0b4",
+        "patterns.md": "52abb18abbc73502a3d3b2f36a7a035adc1db40fd812d1d5424cf065036a06e9",
+        "reporting.md": "0016876dc6f158e926448bff1b6f634796757c7afe09dff177cfe30250724fc4"
+      }
+    },
+    {
+      "name": "property-based-testing",
+      "upstream_path": "plugins/property-based-testing/skills/property-based-testing",
+      "purpose": "proptest ve fast-check ile girdi aralığını kapsayan özellik testleri.",
+      "source": "https://github.com/trailofbits/skills",
+      "commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+      "license": "CC-BY-SA-4.0",
+      "author": "Trail of Bits",
+      "files": {
+        "LICENSE": "7abe19ec9bb73b36141b999b861d24ad855e808bafe0f81e84cce28556f6c297",
+        "README.md": "ffbe30eec09cc64fb1eae836b07ca1d82939bda3f1e6f0dceadcdd78793a3112",
+        "SKILL.md": "9448cacb65c6237a7c22dc59602667177ecae405524079ae9ff92240590b995a",
+        "agents/openai.yaml": "51d635deefa254d8cdf6dc56450851b6ec9545cd37f88a4eb4035cf3f2262fff",
+        "assets/trail-of-bits-mark.svg": "4bf74c789b38dcf6ad762c136b6832363d27ae19fbaa9a18ec18d66ecce6ca05",
+        "references/generating.md": "c0e72dfc89babe3c32de718b81b94044362c85e776d7475e950dfeaab78bb58e",
+        "references/interpreting-failures.md": "dbae7db8773712ba03268a3d56ea5aa6720af0650a5189580bfd88aa2edc3f9a",
+        "references/libraries.md": "f7218acf8e668130ef3048983472579d04e12030c5401926f666363e5f69c686",
+        "references/refactoring.md": "6eb5c206f575704791f089608bb06e41d6eed91b9d3c7fb27912f969aed07a18",
+        "references/reviewing.md": "110b08118a1e7b1a2566def6e9d2a0bf43fc2deefce857d2ce3b4382b07bc774"
+      }
+    },
+    {
+      "name": "writing-lean-proofs",
+      "upstream_path": "plugins/writing-lean-proofs/skills/writing-lean-proofs",
+      "purpose": "verification/lean4 altındaki Lean 4 ispatlarını yazma ve gözden geçirme.",
+      "source": "https://github.com/trailofbits/skills",
+      "commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+      "license": "CC-BY-SA-4.0",
+      "author": "Trail of Bits",
+      "files": {
+        "LICENSE": "7abe19ec9bb73b36141b999b861d24ad855e808bafe0f81e84cce28556f6c297",
+        "SKILL.md": "fb2ad9c463ac5185a014892ce33202460b3423d64405024b95b534f0d3b4d3e0",
+        "references/anti-patterns.md": "58f1bc88b4882db7a606f606e61adf44b4cb08466e17687619561728e5e91ed3",
+        "references/library-design.md": "23310d7a0f1d7aef86d1c4e333ec97b5569b344bf9f26c61e958ca00d0f23f99",
+        "references/linting.md": "0ec7a48f8ffba4de4fe06d3eeb2202ca4c9a3be1bb738a33ada869afade48818",
+        "references/llm-techniques.md": "65e4b40ebb78075cc7d383716687983fbb99f2d44933af6f70797e3d3935e112",
+        "references/naming-conventions.md": "0b32766eff8f3ca2c4c72b20337be9ece046aad8e267f2d27b815412eadd7c6d",
+        "references/performance.md": "f108a3e8dc1882684759ddbbad0ca5a521c84a80493246256acc82d8250e395b",
+        "references/proof-style.md": "d631ddb9dc607229e025a53807e8dca63a9865f59e2f67b265d36888a0c39424",
+        "references/tactics.md": "68786c8dc7dc4ad0f0743717c72472efb6179d3f78cbbfc16a980e96a6d8db0e"
+      }
+    }
+  ]
+}

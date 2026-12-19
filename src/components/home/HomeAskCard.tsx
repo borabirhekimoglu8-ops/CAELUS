@@ -33,6 +33,8 @@ export const HomeAskCard: React.FC<HomeAskCardProps> = ({ context, dispatchers, 
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState<DualBrainExecutionResult | null>(null);
   const [failed, setFailed] = useState(false);
+  // Prompt 19: the live Core reply while it is being written.
+  const [live, setLive] = useState<{ status: string | null; text: string } | null>(null);
   const historyRef = useRef<DualBrainHistoryTurn[]>([]);
   const inputRef = useRef<HTMLTextAreaElement>(null);
 
@@ -76,6 +78,10 @@ export const HomeAskCard: React.FC<HomeAskCardProps> = ({ context, dispatchers, 
           context,
           dispatchers,
           history: historyRef.current,
+          stream: {
+            onStatus: (status) => setLive((d) => ({ status, text: d?.text ?? '' })),
+            onText: (t) => setLive((d) => ({ status: d?.status ?? null, text: t })),
+          },
         });
         historyRef.current = [
           ...historyRef.current,
@@ -87,6 +93,7 @@ export const HomeAskCard: React.FC<HomeAskCardProps> = ({ context, dispatchers, 
       } catch {
         setFailed(true);
       } finally {
+        setLive(null);
         setBusy(false);
       }
     },
@@ -164,7 +171,12 @@ export const HomeAskCard: React.FC<HomeAskCardProps> = ({ context, dispatchers, 
 
       <div className="caelus-home-ask-answer" aria-live="polite" data-testid="home-ask-answer">
         {failed ? <p className="caelus-home-ask-error">{tf('home-ask-failed')}</p> : null}
-        {answer && !failed ? (
+        {busy && live ? (
+          <p className="caelus-home-ask-text" data-testid="home-ask-live">
+            {live.text || live.status}
+          </p>
+        ) : null}
+        {answer && !failed && !(busy && live) ? (
           <>
             <p className="caelus-home-ask-text">{answer.answerText}</p>
             <div className="caelus-home-ask-source" data-testid="home-ask-source">

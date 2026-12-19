@@ -1,0 +1,7 @@
+{
+  "runtime": "caelus-local-model",
+  "version": "0.1.0",
+  "release_tag": "local-model-runtime-v0.1.0",
+  "note": "Cihaz modeli çalışma ortamı kurulum paketine girmez; kullanıcı 'Cihaz modelini indir' dediğinde buradaki adresten indirilir ve SHA-256 ile doğrulanır. Boş 'assets' = bu sürüm için yayımlanmış çalışma ortamı yok; uygulama bunu açıkça söyler. Değerler .github/workflows/desktop-local-model.yml'in etiket işinin GitHub Releases çıktısından yazılır, elle uydurulmaz.",
+  "assets": {}
+}

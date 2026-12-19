@@ -124,6 +124,7 @@ import {
   type RegisteredVisionModuleMetadata as RegisteredVisionModule,
 } from './modules/roleUtils';
 import { hasKnownDraft } from './components/route/vesselDraft';
+import { isTauriRuntime } from './platform/dataAccess';
 import type { DecisionNoteEntry, VisionModulesContextData } from './modules/types';
 import type {
   HybridSearchHit,
@@ -454,6 +455,9 @@ function readInitialUrlBootState(): InitialUrlBootState {
   );
 }
 
+const LocalModelCard = lazy(() =>
+  import('./components/core/LocalModelCard').then((m) => ({ default: m.LocalModelCard }))
+);
 const SystemSecurityAuditPanel = lazy(() =>
   import('./components/security/SystemSecurityAuditPanel').then((m) => ({
     default: m.SystemSecurityAuditPanel,
@@ -2041,6 +2045,7 @@ const AppInner: React.FC = () => {
               }
             }}
           />
+          {isTauriRuntime() ? <LocalModelCard /> : null}
           <div id="caelus-core-7agent-console" style={{ width: '100%' }}>
             <FloatingVoiceAssistant
               route={activeRoute}

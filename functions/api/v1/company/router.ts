@@ -1,3 +1,4 @@
+import { ensureD1Schema } from '../../_d1_migrate';
 import { jsonResponse, type D1DatabaseLike, type KvNamespaceLike, type PagesEnv } from '../../_shared';
 import { runAgentPipeline } from '../agents/registry';
 import {
@@ -109,16 +110,9 @@ export const MAX_LOGIN_FAILURES_PER_IP = 50;
 export const REGISTER_WINDOW_MS = 60 * 60_000;
 export const MAX_REGISTRATIONS_PER_IP = 10;
 
-const throttleReady = new WeakSet<object>();
-
+/** auth_attempts comes from db/d1/0010_edge_counters.sql via the migration runner. */
 async function ensureThrottleTable(db: D1DatabaseLike): Promise<void> {
-  if (throttleReady.has(db)) return;
-  await db
-    .prepare(
-      'CREATE TABLE IF NOT EXISTS auth_attempts (key TEXT PRIMARY KEY, window_start TEXT NOT NULL, hits INTEGER NOT NULL)'
-    )
-    .run();
-  throttleReady.add(db);
+  await ensureD1Schema(db);
 }
 
 function clientIp(request: Request): string {

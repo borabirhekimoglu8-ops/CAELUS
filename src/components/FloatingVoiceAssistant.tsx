@@ -149,12 +149,12 @@ const VOICE_UI_TEXT: Record<
 > = {
   tr: {
     pillLabel: 'CAELUS Çekirdek',
-    title: 'CAELUS Çekirdek · 7 Ajanlı Merkezi Beyin',
+    title: 'CAELUS Çekirdek · Merkezi Beyin',
     enginePrefix: 'Aktif Motor:',
     translatorSlmPrefix: 'Yerel Model Katmanı',
     translatorDeterministic: 'CAELUS Çekirdek · Deterministik Beyin • 0 Halüsinasyon',
     welcome:
-      'CAELUS Çekirdek hazır. 7 uzman ajan (IMO/OpenUSD, Canlı AIS, Denizcilik Araştırma, Ada SPARK/Lean 4, Liman/Evrak, Finans/Klas, Ses/Kasa) üzerinden sesli veya yazılı talimatla haritada rota açabilir, hız değiştirebilir, klas maliyeti inceleyebilir, canlı araştırma yapabilir veya 90 saniyelik brifing dinleyebilirsiniz.',
+      'CAELUS Çekirdek hazır. Sesli veya yazılı talimatla haritada rota açabilir, hız değiştirebilir, klas maliyeti inceleyebilir, canlı araştırma yapabilir veya 90 saniyelik brifing dinleyebilirsiniz.',
     minimizeAria: 'CAELUS Çekirdek panelini küçült',
     contextLabel: 'Bağlam:',
     mute: 'Sustur',
@@ -176,12 +176,12 @@ const VOICE_UI_TEXT: Record<
   },
   en: {
     pillLabel: 'CAELUS Core',
-    title: 'CAELUS Core · 7-Agent Central Brain',
+    title: 'CAELUS Core · Central Brain',
     enginePrefix: 'Active Engine:',
     translatorSlmPrefix: 'Local Model Tier',
     translatorDeterministic: 'CAELUS Core · Deterministic Brain • 0 Hallucinations',
     welcome:
-      'CAELUS Core is ready. Orchestrate all 7 specialist agents (IMO/OpenUSD, Live AIS, Maritime Research, Ada SPARK/Lean 4, Port/Docs, Finance/Class, Voice/Vault) via voice or text commands in TR, EN, EL, or FR.',
+      'CAELUS Core is ready. Ask by voice or text in TR, EN, EL or FR to open routes, change speed, check class costs, follow live AIS or research regulations.',
     minimizeAria: 'Minimize CAELUS Core panel',
     contextLabel: 'Context:',
     mute: 'Mute',
@@ -203,7 +203,7 @@ const VOICE_UI_TEXT: Record<
   },
   el: {
     pillLabel: 'Πυρήνας CAELUS',
-    title: 'Πυρήνας CAELUS · Κεντρική Ενορχήστρωση 7 Πρακτόρων',
+    title: 'Πυρήνας CAELUS · Κεντρική Ενορχήστρωση',
     enginePrefix: 'Ενεργή Μηχανή:',
     translatorSlmPrefix: 'Τοπικό Μοντέλο',
     translatorDeterministic: 'Πυρήνας CAELUS · Ντετερμινιστική Μηχανή • 0 παραισθήσεις',
@@ -230,12 +230,12 @@ const VOICE_UI_TEXT: Record<
   },
   fr: {
     pillLabel: 'Noyau CAELUS',
-    title: 'Noyau CAELUS · Orchestrateur 7 Agents',
+    title: 'Noyau CAELUS · Orchestrateur',
     enginePrefix: 'Moteur actif :',
     translatorSlmPrefix: 'Niveau Modèle Local',
     translatorDeterministic: 'Noyau CAELUS · Cerveau Déterministe • 0 hallucination',
     welcome:
-      'Noyau CAELUS prêt. Pilotez les 7 agents spécialisés en TR, EN, EL ou FR pour les routes, la vitesse, les coûts de classe, l’AIS en direct et la veille maritime.',
+      'Noyau CAELUS prêt. Interrogez-le en TR, EN, EL ou FR sur les routes, la vitesse, les coûts de classe, l’AIS en direct et la veille maritime.',
     minimizeAria: 'Réduire le Noyau CAELUS',
     contextLabel: 'Contexte :',
     mute: 'Couper le son',
@@ -291,9 +291,13 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
   const [brainStatus, setBrainStatus] = useState<CoreBrainStatus | null>(null);
   const [coreMetrics, setCoreMetrics] = useState<CoreMetricsTelemetry | null>(null);
   const [coreAgents, setCoreAgents] = useState<CoreAgentInfo[]>([]);
+  // Prompt 19: null until the agent registry answers; the panel shows only agents that really ran.
+  const [coreAgentsLoaded, setCoreAgentsLoaded] = useState<boolean | null>(null);
   const [seaMemory, setSeaMemory] = useState<CoreSeaMemorySummary | null>(null);
   const [lastDispatchRun, setLastDispatchRun] = useState<CoreDispatchRunResult | null>(null);
   const [researchCitations, setResearchCitations] = useState<LiveResearchCitation[]>([]);
+  // Prompt 19: the live Core reply while it is being written (tool status line, then the text word by word).
+  const [liveDraft, setLiveDraft] = useState<{ status: string | null; text: string } | null>(null);
   const [showOrchestratorDrawer, setShowOrchestratorDrawer] = useState<boolean>(embeddedFullPage);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
@@ -306,6 +310,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
     if (b) setBrainStatus(b);
     if (m) setCoreMetrics(m);
     if (a?.agents) setCoreAgents(a.agents);
+    setCoreAgentsLoaded(Boolean(a?.agents));
     if (a?.sea_memory) setSeaMemory(a.sea_memory);
   };
 
@@ -455,6 +460,13 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
       dispatchers,
       // The first turn is the static welcome line, not part of the conversation.
       history: turns.slice(1).slice(-8).map((t) => ({ role: t.role, text: t.text })),
+      stream: {
+        onStatus: (status) => setLiveDraft((d) => ({ status, text: d?.text ?? '' })),
+        onText: (text) => setLiveDraft((d) => ({ status: d?.status ?? null, text })),
+      },
+    }).catch((err: unknown) => {
+      setLiveDraft(null);
+      throw err;
     });
 
     // Also dispatch multi-agent run & research citations to live CAELUS Core bus when available
@@ -472,6 +484,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
       setResearchCitations(researchRes.citations);
     }
 
+    setLiveDraft(null);
     setTurns((prev) => [
       ...prev,
       {
@@ -915,7 +928,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
             flexShrink: 0,
           }}
         >
-          {`7 AGENT (${coreAgents.length || 7})`}
+          {`${lang === 'tr' ? 'AJAN' : lang === 'el' ? 'ΠΡΑΚΤΟΡΕΣ' : 'AGENTS'} (${coreAgents.filter((ag) => ag.last_run_utc).length})`}
         </button>
         {speaking && (
           <button
@@ -941,7 +954,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
         )}
       </div>
 
-      {/* CAELUS Çekirdek Live Brain, Cost Metrics, 7-Agent Matrix & Dispatch Timeline */}
+      {/* CAELUS Çekirdek Live Brain, Cost Metrics, agents that ran & Dispatch Timeline */}
       {showOrchestratorDrawer && (
         <div
           data-testid="caelus-core-orchestrator-panel"
@@ -1007,19 +1020,8 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
             </div>
           )}
 
-          <div data-testid="caelus-core-agents-matrix" style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
-            {(coreAgents.length > 0
-              ? coreAgents
-              : [
-                  { id: 'caelus-vault-voice-agent', sea_agent_id: 'sea-weather', title_tr: 'Deniz-Hava', title_en: 'Sea Weather', title_el: 'Θαλάσσιος Καιρός', title_fr: 'Météo Marine', model_tier: 'deterministic', status: 'IDLE', max_steps: 4 },
-                  { id: 'caelus-traffic-agent', sea_agent_id: 'traffic', title_tr: 'Trafik', title_en: 'Traffic', title_el: 'Κυκλοφορία AIS', title_fr: 'Trafic AIS', model_tier: 'deterministic', status: 'IDLE', max_steps: 3 },
-                  { id: 'caelus-web-research-agent', sea_agent_id: 'regulation', title_tr: 'Mevzuat', title_en: 'Regulation', title_el: 'Νομοθεσία', title_fr: 'Réglementation', model_tier: 'reasoning', status: 'IDLE', max_steps: 4 },
-                  { id: 'caelus-port-docs-agent', sea_agent_id: 'port', title_tr: 'Liman', title_en: 'Port Notices', title_el: 'Ειδοποιήσεις Λιμένα', title_fr: 'Avis Portuaires', model_tier: 'deterministic', status: 'IDLE', max_steps: 4 },
-                  { id: 'caelus-vessel-harvester', sea_agent_id: 'vessel-identity', title_tr: 'Gemi Kimlik', title_en: 'Vessel Identity', title_el: 'Ταυτότητα Πλοίου', title_fr: 'Identité Navire', model_tier: 'fast_local', status: 'IDLE', max_steps: 4 },
-                  { id: 'caelus-spark-verifier', sea_agent_id: 'verifier', title_tr: 'Doğrulayıcı', title_en: 'Verifier', title_el: 'Επαληθευτής', title_fr: 'Vérificateur', model_tier: 'deterministic', status: 'IDLE', max_steps: 2 },
-                  { id: 'caelus-finance-class-agent', sea_agent_id: 'watch', title_tr: 'Gözcü', title_en: 'Watch', title_el: 'Επιτήρηση', title_fr: 'Veille', model_tier: 'deterministic', status: 'IDLE', max_steps: 3 },
-                ]
-            ).map((ag) => {
+          {(() => {
+            const renderAgentChip = (ag: CoreAgentInfo) => {
               const localTitle =
                 lang === 'tr'
                   ? ag.title_tr
@@ -1070,8 +1072,45 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
                   {`${localTitle ? `${localTitle} · ` : ''}${ag.id} · ${ag.status} · ${lastRunStr}${itemsSummary}${neuronSummary}${srcSummary}`}
                 </span>
               );
-            })}
-          </div>
+            };
+            const ran = coreAgents.filter((ag) => ag.last_run_utc);
+            const neverRan = coreAgents.filter((ag) => !ag.last_run_utc);
+            const t = (m: { tr: string; en: string; el: string; fr: string }) =>
+              lang === 'tr' ? m.tr : lang === 'el' ? m.el : lang === 'fr' ? m.fr : m.en;
+            return (
+              <div data-testid="caelus-core-agents-matrix" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                {coreAgentsLoaded === false && (
+                  <span data-testid="core-agents-unreadable" style={{ color: '#94A3B8', fontSize: '12px' }}>
+                    {t({
+                      tr: 'Ajan durumu şu an okunamadı.',
+                      en: 'Agent status could not be read right now.',
+                      el: 'Η κατάσταση των πρακτόρων δεν διαβάστηκε.',
+                      fr: 'L’état des agents n’a pas pu être lu.',
+                    })}
+                  </span>
+                )}
+                {coreAgentsLoaded && ran.length === 0 && (
+                  <span data-testid="core-agents-none-ran" style={{ color: '#94A3B8', fontSize: '12px' }}>
+                    {t({
+                      tr: 'Bugüne kadar çalışmış bir ajan yok.',
+                      en: 'No agent has run yet.',
+                      el: 'Κανένας πράκτορας δεν έχει εκτελεστεί ακόμη.',
+                      fr: 'Aucun agent n’a encore tourné.',
+                    })}
+                  </span>
+                )}
+                {ran.length > 0 && <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>{ran.map(renderAgentChip)}</div>}
+                {neverRan.length > 0 && (
+                  <details data-testid="core-agents-never-run">
+                    <summary style={{ cursor: 'pointer', color: '#94A3B8', fontSize: '12px' }}>
+                      {`${t({ tr: 'Henüz hiç çalışmamış', en: 'Not run yet', el: 'Δεν έχουν εκτελεστεί', fr: 'Jamais lancés' })} (${neverRan.length})`}
+                    </summary>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px', marginTop: '4px' }}>{neverRan.map(renderAgentChip)}</div>
+                  </details>
+                )}
+              </div>
+            );
+          })()}
 
           {lastDispatchRun && (
             <div data-testid="caelus-core-dispatch-timeline" style={{ display: 'flex', flexDirection: 'column', gap: '3px', borderTop: '1px solid #222222', paddingTop: '5px' }}>
@@ -1317,6 +1356,29 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
             )}
           </div>
         ))}
+        {liveDraft && (
+          <div
+            data-testid="core-live-draft"
+            aria-live="polite"
+            style={{
+              alignSelf: 'flex-start',
+              maxWidth: '92%',
+              background: 'rgba(11, 20, 38, 0.80)',
+              border: '1px solid var(--caelus-border-subtle)',
+              borderRadius: '10px',
+              padding: '8px 11px',
+              fontSize: '12px',
+              color: 'var(--caelus-ink-primary)',
+              lineHeight: 1.5,
+              whiteSpace: 'pre-wrap',
+            }}
+          >
+            {liveDraft.status && !liveDraft.text && (
+              <div style={{ fontSize: '12px', color: 'var(--caelus-ink-secondary)' }}>{liveDraft.status}</div>
+            )}
+            {liveDraft.text}
+          </div>
+        )}
       </div>
 
       {/* Alt Ses + Metin Giriş Çubuğu */}

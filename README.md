@@ -131,6 +131,28 @@ The full list of CI checks and how to run them locally is in [`docs/ci.md`](docs
 
 ---
 
+## Agent tools
+
+Coding agents working on this repo follow `AGENTS.md` (the binding rules) and the project skills in `.claude/skills/` and `.agents/skills/`. Third-party skills are added only through the reviewed intake (pinned commit, licence and SHA-256 lock), never by a remote install script inside the repo.
+
+Tools the owner installs on their own machine (Google Antigravity):
+
+| Tool | What it adds | Install |
+|---|---|---|
+| superpowers | Plan and tests first, then code, then self-review | `agy plugin install https://github.com/obra/superpowers` |
+| grill-me | Questions a plan before a large change | copy `SKILL.md` from github.com/mattpocock/skills into `.agent/skills/grill-me/` |
+| ponytail | Small diffs, one task per PR | copy `SKILL.md` from github.com/DietrichGebert/ponytail into `.agent/skills/ponytail/` |
+| gsap-skills | GSAP animation patterns | `npx skills add https://github.com/greensock/gsap-skills --agent antigravity` |
+| UI UX Pro Max | Interface and UX rules | `uipro init --ai antigravity` (github.com/nextlevelbuilder/ui-ux-pro-max) |
+| frontend-design | Distinctive, non-generic interface design | copy Anthropic's `frontend-design` `SKILL.md` into `.agent/skills/frontend-design/` |
+| motion-design | Motion and Lottie guidance | copy LottieFiles `motion-design-skill` `SKILL.md` into `.agent/skills/motion-design/` |
+
+Not used: `agent-skills` as a whole (overlaps superpowers) and `gemini-app2api` (breaks the provider's terms).
+
+AI models: Western-origin only (NVIDIA Nemotron, OpenAI gpt-oss, Google Gemma, Meta Llama, Mistral, Microsoft). `tests/functions/core-western-models.test.ts` fails when a Chinese-origin model id appears in the code.
+
+---
+
 ## Roadmap (short)
 
 - CAELUS Ağı: a community AIS receiver network to replace free-tier AIS limits

@@ -60,7 +60,7 @@ Aşağıdaki 6 teknolojinin her biri gerçek derleme, çalışma zamanı yürüt
 ---
 
 ## 4. Resmi v6 Görsel Sistem ve Sade Dil Kuralı
-- Palantir × Anduril × SpaceX × NATO DIANA disiplini: `border-radius: 0px`, `#000000` / `#FFFFFF` geçişi, `1px` düz çizgiler, tek satır `64px` üst bar, iyileştirilmiş kurumsal 3-Hilal logo, gerçek kapsayıcı denizcilik fotoğrafları (fırkateyn odaklı tek tip görsel yasak), sıfır emoji, sıfır canvas dalga arka planı.
+- Palantir × Anduril × SpaceX × NATO DIANA disiplini: `border-radius: 0px`, `#000000` / `#FFFFFF` geçişi, `1px` düz çizgiler, tek satır `64px` üst bar, değiştirilmeyen kutsal 3-Hilal logo (`public/brand/caelus-logo.svg` yeniden çizilmez, sadeleştirilmez, yeniden renklendirilmez; efektler yalnızca çevresinde katman olarak), gerçek kapsayıcı denizcilik fotoğrafları (fırkateyn odaklı tek tip görsel yasak), sıfır emoji, sıfır canvas dalga arka planı.
 - Yasaklı ifadeler (`0` eşleşme): `"komuta alanı"`, `"egemen komuta"`, `"yeni nesil"`, `"operasyon resmi"`, `"taktik"`, `"asistan"`, `"devrimsel"`, `"sinerji"`.
 
 ---

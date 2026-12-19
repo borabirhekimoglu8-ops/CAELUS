@@ -76,7 +76,37 @@ soru hakkı dolmuşken aynı gemi ve liman sorulursa karar cihazda Z3 ile verili
 - Cihazda kaydı olmayan gemi ya da liman için karar verilmez.
 
 Yanıtın hangi yoldan geldiği arayüzde yazılır: **çevrimiçi** (canlı Çekirdek), **cihazda** (cihazdaki
-model; sonraki PR) ya da **yalnız kurallar** (dil modeli yok, yalnız kurallar ve çözücü).
+model ya da cihazdaki son veriyle Z3) ya da **yalnız kurallar** (dil modeli yok, yalnız kurallar ve çözücü).
+
+## Cihaz modeli (isteğe bağlı)
+
+Ağ yokken ya da günlük soru hakkı dolmuşken, liman girişi dışındaki sorular da kullanıcı isterse
+cihazda yanıtlanabilir. Model ve onu çalıştıran program **kurulum paketine konmaz**; Çekirdek
+sekmesindeki "Cihaz modeli" kartından, boyutu ve bellek tahmini gösterildikten sonra indirilir.
+
+- **Model:** Google Gemma 4 E2B (talimat), Q4_0 GGUF, Apache-2.0. Hugging Face'teki
+  `ggml-org/gemma-4-E2B-it-GGUF` deposundan sabit bir sürümle (commit) indirilir ve SHA-256'sı
+  `src-tauri/src/local_model.rs` içindeki değerle karşılaştırılır. İndirme 2,84 GB
+  (2.841.481.184 bayt; boyut da denetlenir). CI'daki Linux makinesinde 4096 belirteçlik bağlamla
+  en yüksek bellek kullanımı 4,08 GB ölçüldü; kart 4,1 GB gösterir. Kullanıcının dizüstünde ölçülmedi.
+- **Çalışma ortamı:** `caelus-local-model` ayrı bir program (`local-model/`, llama.cpp üzerine
+  `llama-cpp-2` bağlaması). Uygulama onu ayrı süreç olarak başlatır, soruyu JSON ile verir,
+  240 saniyede yanıt yoksa durdurur. Her soruda programın SHA-256'sı yeniden denetlenir.
+- **Neden ayrı program:** llama.cpp kurulum paketine girseydi Windows MSI 25 MB sınırını aşardı.
+  Ayrıca AVX2 komutlarıyla derlenen kod eski işlemcilerde uygulamayı açılışta çökertebilirdi;
+  ayrı süreçte yalnız işlemci denetimi (AVX2, FMA, F16C) geçtikten sonra çalışır.
+- **Nereden gelir:** `local-model-runtime-v*` etiketi itildiğinde
+  `.github/workflows/desktop-local-model.yml` Windows ve Linux ikililerini GitHub Releases'a koyar.
+  Uygulama yalnız `src-tauri/local-model-runtime.json` içinde adresi ve SHA-256'sı yazılı dosyayı
+  indirir. Bu dosyada henüz sürüm yoksa kart "çalışma ortamı henüz yayımlanmadı" der ve indirme
+  düğmesi görünmez.
+- **Yanıt:** "cihazda" olarak işaretlenir ve altına "canlı veri ve kaynak denetimi yok" notu eklenir.
+  Web sürümü cihaz modelini hiç çağırmaz.
+- **CI:** aynı iş her ilgili PR'da modeli indirip SHA-256'sını doğrular ve gerçek bir soru sorar;
+  yanıt boşsa iş kırmızı olur.
+
+Yerel uçlar: `GET /api/v1/desktop/local-model`, `POST …/download` (`{"confirm": true}` ister),
+`…/cancel`, `…/remove`, `…/ask`.
 
 ## Komutlar
 
@@ -108,8 +138,11 @@ Uygulama simgeleri `public/brand/caelus-logo.svg` dosyasından yalnız ölçekle
 | Çekirdek, günlük soru hakkı dolunca | "Yarın yeniden sor" | Liman girişi sorusunu cihazda yanıtlar; başka sorularda aynı mesaj |
 | Çekirdek, yanıtın nereden geldiği | Gösterilmiyordu | "Yanıt: çevrimiçi / cihazda / yalnız kurallar" (web'de de) |
 | Çekirdek, uygulamada canlı sohbet | Linux'ta `localhost` kökü yüzünden açılmıyordu | Uygulamada da canlı API'ye gider |
+| Çekirdek, ağ yokken genel soru | Hazır yanıtlara düşer | Uygulamada cihaz modeli kuruluysa cihazda yanıt verir ("cihazda", canlı veri yok notuyla); kurulu değilse aynı mesaj |
+| Çekirdek, günlük hak dolunca genel soru | "Yarın yeniden sor" | Uygulamada cihaz modeli kuruluysa cihazda yanıt; değilse aynı mesaj |
+| Cihaz modeli indirme | Yok | Çekirdek sekmesinde kart: boyut, bellek tahmini, lisans, ilerleme, iptal, kaldırma; SHA-256 doğrulaması |
 
-Henüz yok (sonraki PR'lar): isteğe bağlı cihaz modeli ("cihazda" kipi), İstasyon ekranı, belge ve e-posta çıkarımı, köprü modu penceresi,
+Henüz yok (sonraki PR'lar): İstasyon ekranı, belge ve e-posta çıkarımı, köprü modu penceresi,
 yerel bildirimler, Android, imzalı güncelleme ve dağıtım.
 
 ## Yeni bağımlılıklar ve lisansları
@@ -126,5 +159,17 @@ yerel bildirimler, Android, imzalı güncelleme ve dağıtım.
 | `libsqlite3-sys` (crate, geçişli; içindeki SQLite kamu malı) | 0.39.1 | MIT |
 | `automerge` (crate; daemon zaten kullanıyordu, masaüstüne `caelus_pier_crdt` ile geldi) | 0.5.12 | MIT |
 
-Geçişli bağımlılıklar dahil `cargo deny check licenses bans sources advisories` masaüstü crate'i için
-temiz; SBOM'da GPL/LGPL/AGPL yok.
+Cihaz modeli için (kurulum paketine girmez, ayrı indirilir):
+
+| Paket | Sürüm | Lisans |
+| --- | --- | --- |
+| `llama-cpp-2` (crate) | 0.1.161 | MIT OR Apache-2.0 |
+| `llama-cpp-sys-2` (crate; içindeki llama.cpp ve ggml) | 0.1.161 | MIT OR Apache-2.0 (llama.cpp: MIT) |
+| Gemma 4 E2B talimat modeli, Q4_0 GGUF (veri, kod değil) | commit `64ef033` | Apache-2.0 |
+| Derleme sırasında: `bindgen`, `cmake`, `cc`, `glob`, `find_cuda_helper` | — | BSD-3-Clause, MIT OR Apache-2.0 |
+
+`caelus_vault`'a eklenen akışlı SHA-256 mevcut `libcrux-sha2` bağımlılığını kullanır; yeni paket yok.
+
+Geçişli bağımlılıklar dahil `cargo deny check licenses bans sources advisories` masaüstü crate'i ve
+`local-model` için ayrı ayrı temiz; SBOM'da GPL/LGPL/AGPL yok. `r-efi` üç lisanslıdır
+(MIT OR Apache-2.0 OR LGPL-2.1-or-later); MIT seçilir.

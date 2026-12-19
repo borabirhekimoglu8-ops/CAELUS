@@ -6,6 +6,7 @@
 //! karşılığı olmayan istek `None` döner ve web yoluna düşer.
 
 use crate::crdt_store::{self, CrdtSyncBody};
+use crate::local_model;
 use crate::local_store::LocalStore;
 use caelus_vault::pq_hybrid::{run_live_pq_hybrid_self_test, self_test_status_json};
 use serde::{Deserialize, Serialize};
@@ -23,6 +24,11 @@ pub const LOCAL_ROUTES: &[(&str, &str)] = &[
     ("POST", "/api/v1/vault/self-test"),
     ("GET", "/api/v1/desktop/status"),
     ("POST", "/api/v1/crdt/sync"),
+    ("GET", "/api/v1/desktop/local-model"),
+    ("POST", "/api/v1/desktop/local-model/download"),
+    ("POST", "/api/v1/desktop/local-model/cancel"),
+    ("POST", "/api/v1/desktop/local-model/remove"),
+    ("POST", "/api/v1/desktop/local-model/ask"),
 ];
 
 #[derive(Debug, Clone, Deserialize)]
@@ -127,6 +133,7 @@ fn desktop_status(app_version: &str) -> LocalApiResponse {
                 .map(|(m, p)| json!({ "method": m, "path": p }))
                 .collect::<Vec<_>>(),
             "z3_backend": "z3-solver WASM (webview, çevrimdışı)",
+            "local_model": "isteğe bağlı (GET /api/v1/desktop/local-model)",
             "timestamp_utc": now_utc(),
         }),
     }
@@ -141,6 +148,17 @@ pub fn handle(req: &LocalApiRequest, ctx: &LocalContext) -> Option<LocalApiRespo
         "/api/v1/vault/crypto-status" | "/api/v1/vault/self-test" => Some(vault_self_test()),
         "/api/v1/desktop/status" => Some(desktop_status(&ctx.app_version)),
         "/api/v1/crdt/sync" => Some(crdt_sync(ctx, req.body.as_ref())),
+        "/api/v1/desktop/local-model" => Some(local_model::status(&ctx.data_dir)),
+        "/api/v1/desktop/local-model/download" => Some(local_model::start_download(
+            &ctx.data_dir,
+            &ctx.app_version,
+            req.body.as_ref(),
+        )),
+        "/api/v1/desktop/local-model/cancel" => Some(local_model::cancel_download()),
+        "/api/v1/desktop/local-model/remove" => Some(local_model::remove(&ctx.data_dir)),
+        "/api/v1/desktop/local-model/ask" => {
+            Some(local_model::ask(&ctx.data_dir, req.body.as_ref()))
+        }
         _ => None,
     }
 }

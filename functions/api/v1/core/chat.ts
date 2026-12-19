@@ -1,5 +1,6 @@
 import { jsonResponse, type PagesContext } from '../../_shared';
-import { guardPaidEndpoint } from '../../_paid_guard';
+import { DAILY_CAPS, guardPaidEndpoint, readDailyCalls } from '../../_paid_guard';
+import { loadRuntimeFeatureFlags } from '../flags';
 import {
   detectExcludedRegions,
   detectIncludedRegions,
@@ -18,6 +19,7 @@ import {
   runChatTool,
   type ToolSource,
 } from './_chat_tools';
+import { readModelStream, streamCoreReply, wordChunks, type CoreStreamEmitter } from './_stream';
 import {
   planFromSeaMemory,
   writeToolResultToSeaMemory,
@@ -39,17 +41,85 @@ import {
 //    not know. The reply lists the sources the tools used.
 // ---------------------------------------------------------------------------
 
+/** Default while the `core_model_next` flag is off (Prompt 19 keeps it until the switch is measured). */
 export const CORE_CHAT_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+/** Main model behind the `core_model_next` flag. */
+export const CORE_CHAT_MODEL_NEXT = '@cf/openai/gpt-oss-120b';
+/** Fallback when the main model fails or times out, and the cheaper model once most of today's budget is used. */
+export const CORE_CHAT_MODEL_FALLBACK = '@cf/google/gemma-4-26b-a4b-it';
 /**
- * Other Workers AI models with function calling that the answer check may ask for (`body.model`),
+ * Workers AI models with function calling that the answer check may ask for (`body.model`),
  * so a candidate can be measured on live data before it becomes the default. Anything else is ignored.
+ * Western-origin models only (AGENTS.md): no Qwen, DeepSeek, GLM, Kimi or other Chinese-origin models.
+ * tests/functions/core-western-models.test.ts fails if one is added.
  */
-export const CORE_CHAT_MODEL_CANDIDATES = [
-  CORE_CHAT_MODEL,
-  '@cf/openai/gpt-oss-120b',
-  '@cf/qwen/qwen3.8-27b',
-  '@cf/deepseek-ai/deepseek-v4.1-flash-1214',
-] as const;
+export const CORE_CHAT_MODEL_CANDIDATES = [CORE_CHAT_MODEL, CORE_CHAT_MODEL_NEXT, CORE_CHAT_MODEL_FALLBACK] as const;
+/** A model call slower than this counts as failed and the fallback answers instead. */
+export const MODEL_CALL_TIMEOUT_MS = 12_000;
+/** Share of the daily chat budget after which the cheaper fallback model becomes the main one. */
+const CHEAP_MODE_SHARE = 0.8;
+
+export interface CoreModelPlan {
+  primary: string;
+  fallback: string | null;
+  reason: 'requested' | 'core_model_next' | 'cheap_mode' | 'default';
+}
+
+/**
+ * Which model answers and which one takes over on failure. A model named by the answer check is
+ * used alone, so its score is its own; otherwise the flag and today's usage decide.
+ */
+export function planCoreModels(opts: { requested?: string; coreModelNext: boolean; cheapMode: boolean }): CoreModelPlan {
+  const requested = opts.requested ?? '';
+  if ((CORE_CHAT_MODEL_CANDIDATES as readonly string[]).includes(requested)) {
+    return { primary: requested, fallback: null, reason: 'requested' };
+  }
+  if (opts.cheapMode) return { primary: CORE_CHAT_MODEL_FALLBACK, fallback: opts.coreModelNext ? CORE_CHAT_MODEL_NEXT : CORE_CHAT_MODEL, reason: 'cheap_mode' };
+  if (opts.coreModelNext) return { primary: CORE_CHAT_MODEL_NEXT, fallback: CORE_CHAT_MODEL_FALLBACK, reason: 'core_model_next' };
+  return { primary: CORE_CHAT_MODEL, fallback: CORE_CHAT_MODEL_FALLBACK, reason: 'default' };
+}
+
+interface AiRunner {
+  run: (model: string, input: Record<string, unknown>) => Promise<unknown>;
+}
+
+/**
+ * Runs one model call; when it throws or takes longer than `timeoutMs`, runs the same input on the
+ * fallback. Once the fallback has answered it stays in use for the rest of the conversation turn.
+ */
+export function createModelRunner(ai: AiRunner, plan: CoreModelPlan, timeoutMs = MODEL_CALL_TIMEOUT_MS) {
+  const state = { active: plan.primary, fallbackUsed: false, primaryError: null as string | null };
+  const withTimeout = (model: string, input: Record<string, unknown>) =>
+    new Promise<unknown>((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`MODEL_TIMEOUT ${model} after ${timeoutMs} ms`)), timeoutMs);
+      ai.run(model, input).then(
+        (v) => {
+          clearTimeout(timer);
+          resolve(v);
+        },
+        (e) => {
+          clearTimeout(timer);
+          reject(e);
+        }
+      );
+    });
+  return {
+    state,
+    async run(input: Record<string, unknown>): Promise<unknown> {
+      if (state.fallbackUsed || !plan.fallback) return withTimeout(state.active, input);
+      try {
+        return await withTimeout(state.active, input);
+      } catch (err) {
+        state.primaryError = err instanceof Error ? err.message : String(err);
+        state.active = plan.fallback;
+        state.fallbackUsed = true;
+        console.warn(JSON.stringify({ level: 'warn', event: 'caelus_core_model_fallback', primary: plan.primary, fallback: plan.fallback, message: state.primaryError }));
+        return withTimeout(plan.fallback, input);
+      }
+    },
+  };
+}
+
 const MAX_TOOL_ROUNDS = 4;
 const MAX_HISTORY_TURNS = 8;
 /** The app gives up after 30 s; past this budget the model must answer with what it already has. */
@@ -327,6 +397,15 @@ const UNKNOWN_ANSWER: Record<ChatLocale, string> = {
   fr: 'Je n’ai pas de données vérifiées pour cela. Donnez le numéro IMO, le nom du port ou son UN/LOCODE.',
 };
 
+/**
+ * Prompt 18.4: one structured log line per Çekirdek answer (Workers Logs): which model answered,
+ * how long it took, which tools ran and whether the answer rests on tool data. No question or
+ * answer text is logged.
+ */
+export function logCoreAnswer(fields: Record<string, unknown>): void {
+  console.log(JSON.stringify({ level: 'info', event: 'caelus_core_answer', ...fields }));
+}
+
 export async function onRequestPost(context: PagesContext): Promise<Response> {
   let body: Record<string, unknown>;
   try {
@@ -334,7 +413,19 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   } catch {
     return jsonResponse({ ok: false, error: 'INVALID_JSON_PAYLOAD' }, 400);
   }
+  if (body.stream === true) {
+    return streamCoreReply((emit) => handleCoreChat(context, body, emit), parseLanguage(body.language));
+  }
+  return handleCoreChat(context, body, null);
+}
 
+/** Emits finished text word by word (used when the text did not come from a model stream). */
+function emitWords(emit: CoreStreamEmitter | null, text: string) {
+  if (!emit) return;
+  for (const w of wordChunks(text)) emit.token(w);
+}
+
+async function handleCoreChat(context: PagesContext, body: Record<string, unknown>, emit: CoreStreamEmitter | null): Promise<Response> {
   const query = String(body.query || '').trim().slice(0, 1200);
   if (!query) {
     return jsonResponse({ ok: false, error: 'EMPTY_QUERY' }, 400);
@@ -350,6 +441,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     const included = detectIncludedRegions(query, excluded);
     const result = await rankCorridors({ included, excluded });
     const answerText = formatCorridorAnswer(result, language);
+    emitWords(emit, answerText);
     return jsonResponse({
       ok: true,
       engine: 'caelus-corridor-ranking',
@@ -373,7 +465,16 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   if (blocked) return blocked;
 
   const requestedModel = typeof body.model === 'string' ? body.model : '';
-  const model = (CORE_CHAT_MODEL_CANDIDATES as readonly string[]).includes(requestedModel) ? requestedModel : CORE_CHAT_MODEL;
+  const { flags } = await loadRuntimeFeatureFlags(context);
+  let cheapMode = false;
+  if (context.env?.DB) {
+    try {
+      cheapMode = (await readDailyCalls(context.env.DB, 'chat')) >= DAILY_CAPS.chat * CHEAP_MODE_SHARE;
+    } catch {
+      cheapMode = false;
+    }
+  }
+  const modelPlan = planCoreModels({ requested: requestedModel, coreModelNext: flags.core_model_next, cheapMode });
 
   const contextSummary =
     typeof body.contextSummary === 'string' && body.contextSummary.trim()
@@ -393,6 +494,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   });
   if (planned.direct) {
     const directText = withImoRequest(planned.direct.answerText, query, parsedHistory, language) ?? planned.direct.answerText;
+    emitWords(emit, directText);
     return jsonResponse({
       ok: true,
       engine: planned.direct.from_memory ? 'caelus-sea-memory' : 'caelus-agent-planner',
@@ -453,6 +555,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   const foundPorts: FoundPort[] = [];
   const searchedPorts: string[] = [];
   let agentsAnswer: string | null = null;
+  let streamedText = '';
 
   const runCalls = async (calls: ToolCallRequest[], round: number) => {
     const wire: WireToolCall[] = calls.map((c, i) => ({
@@ -461,6 +564,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       function: { name: c.name, arguments: JSON.stringify(c.arguments) },
     }));
     messages.push({ role: 'assistant', content: '', tool_calls: wire });
+    if (emit) for (const c of calls) emit.status(c.name);
     const results = await Promise.all(
       calls.map((c) =>
         runChatTool(context, c.name, c.arguments, extras).catch((err) => ({
@@ -501,18 +605,35 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     }
   };
 
+  const runner = createModelRunner(aiBinding, modelPlan);
+  const modelInfo = () => ({
+    model: runner.state.active,
+    primary_model: modelPlan.primary,
+    fallback_used: runner.state.fallbackUsed,
+    model_plan: modelPlan.reason,
+  });
+
   try {
     let forceAnswer = false;
     for (let round = 0; round <= MAX_TOOL_ROUNDS + 1; round++) {
       const allowTools = !forceAnswer && round < MAX_TOOL_ROUNDS && Date.now() - startedAt < TOOL_TIME_BUDGET_MS;
-      const raw = await aiBinding.run(model, {
+      // The answering round (no tools left) streams token by token when the client asked for a stream.
+      const streamThisRound = Boolean(emit) && !allowTools;
+      const raw = await runner.run({
         messages,
         ...(allowTools ? { tools: CHAT_TOOLS } : {}),
+        ...(streamThisRound ? { stream: true } : {}),
         max_tokens: 700,
         temperature: 0.1,
       });
       let calls = allowTools ? extractToolCalls(raw).filter((c) => isKnownTool(c.name)) : [];
-      const text = extractAiText(raw);
+      const streamed = streamThisRound
+        ? await readModelStream(raw, (piece) => {
+            streamedText += piece;
+            emit?.token(piece);
+          })
+        : null;
+      const text = streamed !== null ? streamed.trim() || null : extractAiText(raw);
       if (allowTools && calls.length === 0 && looksLikeLeakedToolCall(text)) {
         // The model wrote the call as text: run it as a real call instead of showing JSON to the user.
         calls = salvageLeakedToolCalls(text);
@@ -531,7 +652,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
             ok: true,
             engine: 'cloudflare-workers-ai',
             ai_binding_active: true,
-            model,
+            ...modelInfo(),
             grounded: groundedData,
             needs_solver: true,
             solver_request: extras.pendingSolverRequest,
@@ -569,12 +690,15 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       break;
     }
   } catch (err) {
+    logCoreAnswer({ ...modelInfo(), duration_ms: Date.now() - startedAt, tools_used: toolsUsed, answered: false, error: 'WORKERS_AI_INFERENCE_FAILED', streamed: Boolean(emit) });
     return jsonResponse(
       {
         ok: false,
         ai_binding_active: true,
         error: 'WORKERS_AI_INFERENCE_FAILED',
         detail: err instanceof Error ? err.message : String(err),
+        ...modelInfo(),
+        primary_error: runner.state.primaryError,
       },
       502
     );
@@ -583,13 +707,27 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
   answer = withPortCode(withFleetNotice(answer, fleetIssue, language), query, searchedPorts, foundPorts, language);
   answer = withImoRequest(answer, query, parsedHistory, language);
   const answerText = answer || UNKNOWN_ANSWER[language];
+  // Send whatever the client has not seen yet; the `done` event carries the full text either way.
+  if (!streamedText) emitWords(emit, answerText);
+  else if (answerText.startsWith(streamedText.trim())) emitWords(emit, answerText.slice(streamedText.trim().length));
   const effectiveToolsUsed =
     toolsUsed.length === 0 && memoryHits.some((m) => m.fresh) ? ['memory'] : toolsUsed;
+  logCoreAnswer({
+    ...modelInfo(),
+    duration_ms: Date.now() - startedAt,
+    tools_used: effectiveToolsUsed,
+    grounded: groundedData,
+    answered: Boolean(answer),
+    repeated_tool_calls: repeatedCalls,
+    leak_repairs: leakRepairs,
+    streamed: Boolean(emit),
+    language,
+  });
   return jsonResponse({
     ok: true,
     engine: 'cloudflare-workers-ai',
     ai_binding_active: true,
-    model,
+    ...modelInfo(),
     grounded: groundedData,
     from_memory: toolsUsed.length === 0 && memoryHits.some((m) => m.fresh),
     answerText,

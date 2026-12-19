@@ -216,7 +216,7 @@ describe('CAELUS v6 — NEON Mandatory Verification Suite (Logo, MapLibre/TSS, C
     }
   });
 
-  it('7. CAELUS Çekirdek panel renders 7-agent matrix, brain telemetry, and zero forbidden words', async () => {
+  it('7. CAELUS Çekirdek panel renders the agent matrix, brain telemetry, and zero forbidden words', async () => {
     const { container } = render(
       <I18nProvider initialLocale="tr">
         <FloatingVoiceAssistant
@@ -236,15 +236,52 @@ describe('CAELUS v6 — NEON Mandatory Verification Suite (Logo, MapLibre/TSS, C
 
     const text = container.textContent ?? '';
     expect(text).toContain('CAELUS Çekirdek');
-    expect(text).toContain('caelus-vessel-harvester');
-    expect(text).toContain('caelus-traffic-agent');
-    expect(text).toContain('caelus-web-research-agent');
-    expect(text).toContain('caelus-spark-verifier');
-    expect(text).toContain('caelus-port-docs-agent');
-    expect(text).toContain('caelus-finance-class-agent');
-    expect(text).toContain('caelus-vault-voice-agent');
+    // Prompt 19: no fixed "7 agents" list; without a readable registry no agent is invented.
+    await waitFor(() => expect(screen.getByTestId('core-agents-unreadable')).toBeInTheDocument());
+    expect(text).not.toContain('7 Ajanlı');
+    expect(screen.queryByTestId('core-agent-chip-caelus-vessel-harvester')).toBeNull();
     for (const phrase of FORBIDDEN_V6_PHRASES) {
       expect(text.toLowerCase()).not.toContain(phrase);
+    }
+  });
+
+  it('7b. CAELUS Çekirdek shows agents that ran and folds the ones that never ran (Prompt 19)', async () => {
+    const realFetch = globalThis.fetch;
+    const agent = (id: string, lastRun: string | null) => ({
+      id,
+      sea_agent_id: id,
+      title_tr: id,
+      title_en: id,
+      title_el: id,
+      title_fr: id,
+      model_tier: 'deterministic',
+      status: lastRun ? 'OK' : 'IDLE',
+      max_steps: 3,
+      last_run_utc: lastRun,
+    });
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes('/api/v1/core/agents')) {
+        return new Response(
+          JSON.stringify({ core_name: 'CAELUS Core', agents: [agent('caelus-traffic-agent', '2026-12-18T10:00:00Z'), agent('caelus-spark-verifier', null)] }),
+          { headers: { 'content-type': 'application/json' } }
+        );
+      }
+      return new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+    try {
+      render(
+        <I18nProvider initialLocale="tr">
+          <FloatingVoiceAssistant embeddedFullPage route={null} vessel={null} evalBundle={null} checkedSources={[]} />
+        </I18nProvider>
+      );
+      await waitFor(() => expect(screen.getByTestId('core-agent-chip-caelus-traffic-agent')).toBeInTheDocument());
+      const folded = screen.getByTestId('core-agents-never-run');
+      expect(folded.textContent).toContain('Henüz hiç çalışmamış (1)');
+      expect(folded.textContent).toContain('caelus-spark-verifier');
+      expect(screen.getByTestId('caelus-core-toggle-agents-btn').textContent).toBe('AJAN (1)');
+    } finally {
+      globalThis.fetch = realFetch;
     }
   });
 

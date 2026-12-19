@@ -86,8 +86,8 @@ async fn start_slow_ollama_if_needed() -> (String, bool, Option<tokio::sync::one
             get(|| async {
                 Json(json!({
                     "models": [
-                        { "name": "qwen2.5:1.5b" },
-                        { "name": "qwen2.5:3b" }
+                        { "name": "llama3.2:1b" },
+                        { "name": "llama3.2:3b" }
                     ]
                 }))
             }),
@@ -98,7 +98,7 @@ async fn start_slow_ollama_if_needed() -> (String, bool, Option<tokio::sync::one
                 // Simulate realistic multi-second local SLM generation latency per agent step
                 tokio::time::sleep(Duration::from_millis(2_500)).await;
                 Json(json!({
-                    "model": "qwen2.5:1.5b",
+                    "model": "llama3.2:1b",
                     "response": "CAELUS Cekirdek otonom algi adimi dogrulandi.",
                     "done": true
                 }))
