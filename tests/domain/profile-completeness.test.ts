@@ -55,7 +55,7 @@ describe('Prompt 22.6: completeness meter on the company profile', () => {
         ships: [{ ...fullShip, imo: '9074729' }, { ...fullShip, imo: '9357597' }] as never,
         copy: useCompanyCopy(),
       });
-    render(React.createElement(I18nProvider, { initialLocale: 'tr' }, React.createElement(Probe)));
+    render(React.createElement(I18nProvider, { initialLocale: 'tr', children: React.createElement(Probe) }));
     const meter = screen.getByTestId('company-profile-completeness');
     expect(meter.getAttribute('data-percent')).toBe(String(Math.round((11 / 14) * 100)));
     expect(meter.textContent).toContain('Profil %79');
