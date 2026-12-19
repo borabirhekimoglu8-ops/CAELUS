@@ -6,7 +6,7 @@ CAELUS reads its flags at the edge from KV and the app picks them up on the next
 |---|---|---|
 | `new_menu` | on | The Filo / Sefer / Şirket menu (prompt 11) |
 | `ocean_intro` | on | Ocean opening scene and the emblem reacting to Çekirdek |
-| `core_model_next` | off | Çekirdek on gpt-oss-120b with Gemma 4 as fallback (prompt 19) |
+| `core_model_next` | on | Çekirdek on gpt-oss-120b with Gemma 4 as fallback (prompt 19). Live check on 19 Dec 2026: gpt-oss 24/26, Gemma 4 25/26, Llama 3.3 failed every question. Set it to false in KV to go back to Llama 3.3 |
 | `sea_twin_beta` | off | Sea twin: +48 h future view and CPA/TCPA risk cards (prompt 13) |
 | `sea_layers` | off | Wave height and other sea layers (prompt 13 Track D) |
 
