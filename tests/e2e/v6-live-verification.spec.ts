@@ -302,7 +302,7 @@ test.describe("CAELUS v6 — Complete Live Verification & Visual Proof Gate (144
     expect(await page.locator("canvas").count()).toBeLessThanOrEqual(1);
     assertNoForbiddenPhrases(await page.locator("body").innerText(), "Fleet Studio 3D + OpenUSD");
 
-    // 4. CAELUS Çekirdek — Central Brain & 7-Agent Matrix
+    // 4. CAELUS Çekirdek — Central Brain & agent matrix
     await page.getByTestId("primary-rail-assistant").click();
     await expect(page.getByTestId("voice-assistant-panel")).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId("caelus-core-brain-status")).toBeVisible();
@@ -311,6 +311,9 @@ test.describe("CAELUS v6 — Complete Live Verification & Visual Proof Gate (144
     const coreText = await page.getByTestId("voice-assistant-panel").innerText();
     expect(coreText).toContain("CAELUS Core");
     assertNoTurkishLeakInEnglish(coreText, "CAELUS Core Panel");
+    // Prompt 19: agents that never ran are folded under "Not run yet"; open it so every agent is reachable.
+    const neverRun = page.getByTestId("core-agents-never-run");
+    if (await neverRun.count()) await neverRun.locator("summary").click();
     for (const agentId of [
       "caelus-vessel-harvester",
       "caelus-traffic-agent",

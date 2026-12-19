@@ -102,7 +102,10 @@ test.describe('CAELUS Core v7 — Live Daemon Living Mind E2E (BLIND-01..06)', (
 
     await expect(page.getByTestId('v7-sources-catalog-section')).toContainText('All (22)');
 
-    // Also verify existing 7-Agent Dispatch console below remains 100% intact (Zero Deletion Rule)
+    // Also verify the agent dispatch console below remains intact (Zero Deletion Rule).
+    // Prompt 19: agents that never ran are folded under "Not run yet"; open it first.
+    const neverRun = page.getByTestId('core-agents-never-run');
+    if (await neverRun.count()) await neverRun.locator('summary').click();
     await expect(page.getByTestId('core-agent-chip-caelus-spark-verifier')).toBeVisible();
 
     expect(consoleErrors).toEqual([]);
