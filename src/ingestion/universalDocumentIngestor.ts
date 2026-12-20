@@ -18,6 +18,7 @@ import { addCompanyDocumentRecord } from '../corporate/gbrainPgliteStore';
 import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 import { pickLocaleText } from '../i18n/activeLocale';
+import { extractDroppedDocument, type DroppedDocumentExtraction } from '../domain/documents/droppedDocumentExtractor';
 
 export type IngestPipelineKind =
   | 'pdf_manifest'
@@ -27,7 +28,8 @@ export type IngestPipelineKind =
   | 'multilingual_correspondence'
   | 'ship_photo_3d'
   | 'ship_glb_3d'
-  | 'notebook_general';
+  | 'notebook_general'
+  | 'document_review';
 
 export interface IngestProgressEvent {
   jobId: string;
@@ -43,7 +45,8 @@ export interface IngestProgressEvent {
     | 'commercial_class'
     | 'ship360'
     | 'gbrain'
-    | 'autonomous_wave2';
+    | 'autonomous_wave2'
+    | 'document_review';
 }
 
 export interface UniversalIngestOutcome {
@@ -58,12 +61,15 @@ export interface UniversalIngestOutcome {
     | 'commercial_class'
     | 'ship360'
     | 'gbrain'
-    | 'autonomous_wave2';
+    | 'autonomous_wave2'
+    | 'document_review';
   notebookDocument?: KnowledgeSourceDocument;
   correspondenceResult?: TranslatedCorrespondenceResult;
   competitorTariffResult?: CompetitorTariffParseResult;
   extractedAvgFareEur?: number | null;
   photoPreviewDataUrl?: string | null;
+  /** Prompt 23.5: a SOF, certificate or charter party waiting for the user's review. */
+  documentReview?: { filename: string; extraction: DroppedDocumentExtraction };
 }
 
 const PIPELINE_LABELS: Record<IngestPipelineKind, { tr: string; en: string }> = {
@@ -99,7 +105,37 @@ const PIPELINE_LABELS: Record<IngestPipelineKind, { tr: string; en: string }> = 
     tr: 'Bilgi Defteri Belge Dönüştürücü',
     en: 'Knowledge Vault Document Converter',
   },
+  document_review: {
+    tr: 'Belge okuma ve onay (SOF, sertifika, C/P)',
+    en: 'Document reading and review (SOF, certificate, C/P)',
+  },
 };
+
+/** Prompt 23.5: text of a dropped PDF or text file, for the SOF / certificate / C/P reader. */
+async function readDocumentText(file: File): Promise<string> {
+  const ext = file.name.split('.').pop()?.toLowerCase() || '';
+  try {
+    if (ext === 'pdf' || file.type === 'application/pdf') {
+      const { readPdfTextLayer } = await import('./pdfTextLayer');
+      return await readPdfTextLayer(await file.arrayBuffer(), 12);
+    }
+    if (['txt', 'md', 'csv'].includes(ext)) {
+      const text =
+        typeof file.text === 'function'
+          ? await file.text()
+          : await new Promise<string>((resolve, reject) => {
+              const r = new FileReader();
+              r.onload = () => resolve(String(r.result ?? ''));
+              r.onerror = () => reject(r.error);
+              r.readAsText(file);
+            });
+      return text.slice(0, 200_000);
+    }
+  } catch {
+    // An unreadable file falls through to the other pipelines.
+  }
+  return '';
+}
 
 export function classifyDroppedFile(file: File, textPreview = ''): IngestPipelineKind {
   const name = file.name.toLowerCase();
@@ -189,9 +225,26 @@ export async function ingestDroppedFileUniversal(params: {
   activeVessel: VerifiedImoVessel | null;
   activeRoute: ComputedSeaRoute | null;
   onProgress?: (ev: IngestProgressEvent) => void;
+  /** Prompt 23.5 (`doc_drop_review` flag): read SOFs, certificates and charter parties for review. */
+  reviewDocuments?: boolean;
 }): Promise<UniversalIngestOutcome> {
   const { file, activeVessel, activeRoute, onProgress } = params;
   const jobId = `ing-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
+  if (params.reviewDocuments) {
+    const text = await readDocumentText(file);
+    const extraction = text ? extractDroppedDocument(file.name, text) : null;
+    if (extraction) {
+      const pipeline: IngestPipelineKind = 'document_review';
+      const pipelineLabelTr = pickLocaleText(PIPELINE_LABELS[pipeline]);
+      const summaryTr = pickLocaleText({
+        tr: `${file.name} okundu; değerleri kontrol edip onaylayın.`,
+        en: `${file.name} read; check the values and confirm.`,
+      });
+      onProgress?.({ jobId, filename: file.name, pipeline, pipelineLabelTr, progressPct: 100, status: 'done', summaryTr, targetAction: 'document_review' });
+      return { jobId, filename: file.name, pipeline, pipelineLabelTr, summaryTr, targetAction: 'document_review', documentReview: { filename: file.name, extraction } };
+    }
+  }
 
   const preview = await readPreviewSafe(file);
   const pipeline = classifyDroppedFile(file, preview);

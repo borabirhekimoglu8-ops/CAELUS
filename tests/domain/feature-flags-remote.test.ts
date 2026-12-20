@@ -16,7 +16,7 @@ function memoryStorage(init: Record<string, string> = {}) {
 
 describe('Prompt 18.1: feature flags from KV', () => {
   it('lists the Prompt 18 flags and the Prompt 19 core_model_next switch', () => {
-    for (const f of ['new_menu', 'ocean_intro', 'sea_twin_beta', 'sea_layers', 'core_model_next']) {
+    for (const f of ['new_menu', 'ocean_intro', 'sea_twin_beta', 'sea_layers', 'core_model_next', 'doc_drop_review']) {
       expect(CAELUS_FEATURE_FLAGS).toContain(f);
     }
   });

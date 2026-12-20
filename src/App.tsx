@@ -107,7 +107,7 @@ import {
   TOTAL_GUIDED_DEMO_DURATION_SEC,
 } from './automation/GuidedCinematicDemo';
 import type { TranslatedCorrespondenceResult } from './operations/correspondenceTranslator';
-import type { IngestProgressEvent } from './ingestion/universalDocumentIngestor';
+import type { IngestProgressEvent, UniversalIngestOutcome } from './ingestion/universalDocumentIngestor';
 import type {
   AssistantActionDispatchers,
   AssistantScreenContext,
@@ -156,6 +156,9 @@ const WatchlistNotificationCardLazy = lazy(() =>
   import('./components/WatchlistNotificationCard').then((m) => ({
     default: m.WatchlistNotificationCard,
   }))
+);
+const DroppedDocumentReviewLazy = lazy(() =>
+  import('./components/documents/DroppedDocumentReview').then((m) => ({ default: m.DroppedDocumentReview }))
 );
 const UniversalDropOverlayLazy = lazy(() =>
   import('./components/UniversalDropOverlay').then((m) => ({ default: m.UniversalDropOverlay }))
@@ -849,6 +852,8 @@ const AppInner: React.FC = () => {
 
   // Evrensel Sürükle-Bırak Belge Yutucu Kuyruğu
   const [ingestJobs, setIngestJobs] = useState<IngestProgressEvent[]>([]);
+  const [documentReviews, setDocumentReviews] = useState<Record<string, NonNullable<UniversalIngestOutcome['documentReview']>>>({});
+  const [openDocumentReview, setOpenDocumentReview] = useState<string | null>(null);
 
   // Proaktif İzleme Alarmları (koridor seçildiğinde dolar — sabit koridor yok)
   const [watchlistAlerts, setWatchlistAlerts] = useState<Wave2WatchlistAlert[]>([]);
@@ -1287,10 +1292,16 @@ const AppInner: React.FC = () => {
           file,
           activeVessel: selectedVessel,
           activeRoute,
+          reviewDocuments: featureFlags.doc_drop_review,
           onProgress: (ev) => {
             setIngestJobs((prev) => [ev, ...prev.filter((j) => j.jobId !== ev.jobId)].slice(0, 4));
           },
         });
+        if (outcome.documentReview) {
+          const review = outcome.documentReview;
+          setDocumentReviews((prev) => ({ ...prev, [outcome.jobId]: review }));
+          setOpenDocumentReview(outcome.jobId);
+        }
         if (outcome.notebookDocument) addSource(outcome.notebookDocument);
         if (outcome.correspondenceResult) setLatestCorrespondence(outcome.correspondenceResult);
         if (outcome.competitorTariffResult) {
@@ -1300,10 +1311,14 @@ const AppInner: React.FC = () => {
         if (outcome.extractedAvgFareEur) setAvgTicketFareEur(outcome.extractedAvgFareEur);
       }
     },
-    [selectedVessel, activeRoute, addSource]
+    [selectedVessel, activeRoute, addSource, featureFlags.doc_drop_review]
   );
 
   const handleOpenIngestTarget = (job: IngestProgressEvent) => {
+    if (job.targetAction === 'document_review') {
+      setOpenDocumentReview(job.jobId);
+      return;
+    }
     setIngestJobs((prev) => prev.filter((j) => j.jobId !== job.jobId));
     if (job.targetAction === 'correspondence') {
       ensureRouteAndEnterPassage('correspondence');
@@ -2660,6 +2675,26 @@ const AppInner: React.FC = () => {
             onOpenJobTarget={handleOpenIngestTarget}
           />
         </Suspense>
+
+        {openDocumentReview && documentReviews[openDocumentReview] && (
+          <Suspense fallback={null}>
+            <DroppedDocumentReviewLazy
+              filename={documentReviews[openDocumentReview].filename}
+              extraction={documentReviews[openDocumentReview].extraction}
+              onCancel={() => setOpenDocumentReview(null)}
+              onDone={(summary) => {
+                const jobId = openDocumentReview;
+                setOpenDocumentReview(null);
+                setDocumentReviews((prev) => {
+                  const next = { ...prev };
+                  delete next[jobId];
+                  return next;
+                });
+                setIngestJobs((prev) => prev.map((j) => (j.jobId === jobId ? { ...j, summaryTr: summary, targetAction: undefined } : j)));
+              }}
+            />
+          </Suspense>
+        )}
 
         {/* Global Provenance Seal Popover for all 50 native modules */}
         {activeProvenance && (
