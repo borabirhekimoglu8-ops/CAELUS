@@ -28,7 +28,7 @@ type Copy = {
   website: string; companyEmail: string; phone: string; brandColor: string; logo: string; save: string; saved: string; edit: string; cancel: string;
   activeCompany: string; team: string; invite: string; inviteNote: string; createInvite: string; inviteShownOnce: string; pendingInvites: string;
   revoke: string; remove: string; leave: string; yourRole: string; anotherCompany: string; storageMissing: string; profile: string; expires: string;
-  memberShips: string; noMemberShips: string; assignShips: string;
+  memberShips: string; noMemberShips: string; assignShips: string; imoLabel: string;
   roles: Record<CompanyRole, string>; roleHelp: Record<CompanyRole, string>; errors: Record<string, string>;
   completeness: string; completenessDone: string; missingLogo: string; missingShips: string; shipsMissingCerts: string; shipsMissingData: string; emptyField: string;
 };
@@ -44,7 +44,7 @@ const COPY: Record<'tr' | 'en', Copy> = {
     createInvite: 'Davet kodu oluştur', inviteShownOnce: 'Bu kodu davet ettiğiniz kişiye iletin. Kod yalnızca şimdi gösterilir, 14 gün geçerlidir.', pendingInvites: 'Bekleyen davetler',
     revoke: 'İptal', remove: 'Çıkar', leave: 'Şirketten ayrıl', yourRole: 'Rolünüz', anotherCompany: 'Başka şirket kur / katıl', storageMissing: 'Şirket veritabanı bu sunucuda bağlı değil.',
     profile: 'Şirket profili', expires: 'son',
-    memberShips: 'Sorumlu olduğu gemiler', noMemberShips: 'Gemi atanmadı', assignShips: 'Gemi ata',
+    memberShips: 'Sorumlu olduğu gemiler', noMemberShips: 'Gemi atanmadı', assignShips: 'Gemi ata', imoLabel: 'IMO',
     completeness: 'Profil', completenessDone: 'Profil tamam', missingLogo: 'logo yok', missingShips: 'henüz gemi yok', shipsMissingCerts: '{n} geminin sertifikası eksik',
     shipsMissingData: '{n} geminin temel bilgisi eksik', emptyField: '{field} boş',
     roles: { owner: 'Sahip', admin: 'Yönetici', fleet_manager: 'Filo sorumlusu', viewer: 'İzleyici' },
@@ -72,7 +72,7 @@ const COPY: Record<'tr' | 'en', Copy> = {
     createInvite: 'Create invite code', inviteShownOnce: 'Send this code to the person you invited. It is shown only now and is valid for 14 days.', pendingInvites: 'Pending invites',
     revoke: 'Revoke', remove: 'Remove', leave: 'Leave company', yourRole: 'Your role', anotherCompany: 'Set up / join another company', storageMissing: 'The company database is not connected on this server.',
     profile: 'Company profile', expires: 'until',
-    memberShips: 'Ships looked after', noMemberShips: 'No ship assigned', assignShips: 'Assign ships',
+    memberShips: 'Ships looked after', noMemberShips: 'No ship assigned', assignShips: 'Assign ships', imoLabel: 'IMO',
     completeness: 'Profile', completenessDone: 'Profile complete', missingLogo: 'no logo', missingShips: 'no ships yet', shipsMissingCerts: '{n} ship(s) missing certificates',
     shipsMissingData: '{n} ship(s) missing key details', emptyField: '{field} empty',
     roles: { owner: 'Owner', admin: 'Admin', fleet_manager: 'Fleet manager', viewer: 'Viewer' },
@@ -685,7 +685,7 @@ export const CompanyWorkspace: React.FC<{
                   <span style={{ color: '#737373' }}>{copy.noMemberShips}</span>
                 ) : (
                   (m.ships ?? []).map((s) => (
-                    <span key={s.id} title={`IMO ${s.imo}`} style={{ border: '1px solid #404040', borderRadius: '10px', padding: '0 8px', color: '#D4D4D4' }}>
+                    <span key={s.id} title={`${copy.imoLabel} ${s.imo}`} style={{ border: '1px solid #404040', borderRadius: '10px', padding: '0 8px', color: '#D4D4D4' }}>
                       {s.name}
                     </span>
                   ))
@@ -710,7 +710,7 @@ export const CompanyWorkspace: React.FC<{
                                 })
                               }
                             />
-                            {s.name} <span style={{ color: '#737373' }}>IMO {s.imo}</span>
+                            {s.name} <span style={{ color: '#737373' }}>{`${copy.imoLabel} ${s.imo}`}</span>
                           </label>
                         );
                       })}
