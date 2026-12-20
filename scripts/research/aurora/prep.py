@@ -270,7 +270,10 @@ def main() -> int:
 
     # Static fields from the model repository.
     static_report = {}
-    for fname in rep["hf_static_files"]:
+    # Only the 0.25 deg files fit this grid: the wave model's own statics first, then the general
+    # 0.25 deg file. (The 0.1 deg file has the same keys at 1800 x 3600 and must not be used.)
+    preferred = [f for f in ("aurora-0.25-wave-static.pickle", "aurora-0.25-static.pickle") if f in rep["hf_static_files"]]
+    for fname in preferred:
         try:
             import pickle
 
@@ -278,8 +281,9 @@ def main() -> int:
                 st = pickle.load(f)
             static_report[fname] = sorted(st.keys())
             for k, v in st.items():
-                if k in rep["static_vars"] and f"static/{k}" not in arrays:
-                    arrays[f"static/{k}"] = np.asarray(v, np.float32)
+                a = np.asarray(v, np.float32)
+                if k in rep["static_vars"] and f"static/{k}" not in arrays and a.shape[-1] == 1440:
+                    arrays[f"static/{k}"] = a
         except Exception as exc:
             static_report[fname] = f"{type(exc).__name__}: {exc}"[:200]
     rep["static_files_keys"] = static_report
