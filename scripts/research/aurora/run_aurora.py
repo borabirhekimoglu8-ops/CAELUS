@@ -111,8 +111,31 @@ def main() -> None:
     def field(key: str, shape) -> np.ndarray:
         return d[key] if key in d.files else np.full(shape, np.nan, np.float32)
 
+    # model.surf_vars lists the model's internal channels (direction as sin/cos, a density channel
+    # per wave field). The batch takes the raw fields instead: direction in degrees and NaN where
+    # there is no data; the model derives sin/cos and densities itself.
+    raw_names: list[str] = []
+    for n in model.surf_vars:
+        if n.endswith("_density"):
+            continue
+        base = n[:-4] if n.endswith(("_sin", "_cos")) else n
+        if base not in raw_names:
+            raw_names.append(base)
+    RES["batch_surf_vars"] = raw_names
+
+    def raw_field(name: str, i: int) -> np.ndarray:
+        dens = d[f"surf/{name}_density/{i}"] if f"surf/{name}_density/{i}" in d.files else None
+        if f"surf/{name}_sin/{i}" in d.files:
+            sn, cs = d[f"surf/{name}_sin/{i}"], d[f"surf/{name}_cos/{i}"]
+            v = (np.rad2deg(np.arctan2(sn, cs)) % 360).astype(np.float32)
+        else:
+            v = field(f"surf/{name}/{i}", (H, W)).astype(np.float32)
+        if dens is not None:
+            v = np.where(dens > 0, v, np.nan).astype(np.float32)
+        return v
+
     def make_batch(lat_sl: slice, lon_sl: slice) -> Batch:
-        surf = {n: torch.from_numpy(np.stack([field(f"surf/{n}/0", (H, W)), field(f"surf/{n}/1", (H, W))])[None][..., lat_sl, lon_sl].copy()) for n in model.surf_vars}
+        surf = {n: torch.from_numpy(np.stack([raw_field(n, 0), raw_field(n, 1)])[None][..., lat_sl, lon_sl].copy()) for n in raw_names}
         atmos = {n: torch.from_numpy(np.stack([d[f"atmos/{n}/0"], d[f"atmos/{n}/1"]])[None][..., lat_sl, lon_sl].copy()) for n in model.atmos_vars}
         static = {}
         for n in model.static_vars:
@@ -172,6 +195,8 @@ def main() -> None:
             a.update(ok=False, error=f"{type(exc).__name__}: {exc}"[:500], peak_gpu_gb=round(torch.cuda.max_memory_allocated() / 1e9, 2) if torch.cuda.is_available() else None)
             model.to("cpu")
             save()
+            if "out of memory" not in str(exc).lower():
+                break  # only a memory failure is worth a smaller attempt
 
 
 if __name__ == "__main__":
