@@ -93,10 +93,11 @@ jobs:
             exit 1
           fi
           echo "KAGGLE_API_TOKEN=$TOKEN" >> "$GITHUB_ENV"
-          kaggle kernels list --mine --page-size 1 >/dev/null
       - name: Push and run the kernel on a T4
         run: |
           set -o pipefail
+          # Use the API token only; the legacy key is refused for pushes and may take precedence.
+          unset KAGGLE_KEY
           mkdir -p k
           sed "s#__PREP_URL__#https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/scripts/research/aurora/prep.py#" scripts/research/aurora/run_aurora.py > k/run_aurora.py
           grep -q "raw.githubusercontent.com" k/run_aurora.py
