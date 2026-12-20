@@ -11,22 +11,22 @@
  */
 
 export type EntityKind =
-  | "agent"
-  | "authority"
-  | "operator"
-  | "tug"
-  | "pilot"
-  | "terminal"
-  | "chandler";
+  | 'agent'
+  | 'authority'
+  | 'operator'
+  | 'tug'
+  | 'pilot'
+  | 'terminal'
+  | 'chandler';
 
 export type EvidenceKind =
-  | "registry"
-  | "map"
-  | "activity"
-  | "document"
-  | "association"
-  | "claimed"
-  | "radio_licence";
+  | 'registry'
+  | 'map'
+  | 'activity'
+  | 'document'
+  | 'association'
+  | 'claimed'
+  | 'radio_licence';
 
 export interface LocalizedTextRecord {
   originalText: string;
@@ -51,7 +51,7 @@ export interface ClaimedContactEdits {
   email?: string | null;
   address?: string | null;
   updated_at?: string;
-  source_label: "provided by the company";
+  source_label: 'provided by the company';
 }
 
 export interface PortEntityRecord {
@@ -70,7 +70,7 @@ export interface PortEntityRecord {
 
 export interface EvidenceVerdict {
   verified: boolean;
-  status: "verified" | "stale" | "unverified";
+  status: 'verified' | 'stale' | 'unverified';
   faded: boolean;
   distinctKinds: EvidenceKind[];
   hasActivityOrDocument: boolean;
@@ -85,21 +85,18 @@ export interface EvaluatedPortEntity extends PortEntityRecord {
 }
 
 export const EVIDENCE_FRESHNESS_MAX_DAYS = 180;
-export const COMPANY_PROVIDED_LABEL = "provided by the company" as const;
+export const COMPANY_PROVIDED_LABEL = 'provided by the company' as const;
 
 export function normalizeEntityKey(name: string): string {
-  return (name || "")
-    .replace(/İ/g, "i")
-    .replace(/I/g, "i")
-    .replace(/ı/g, "i")
+  return (name || '')
+    .replace(/İ/g, 'i')
+    .replace(/I/g, 'i')
+    .replace(/ı/g, 'i')
     .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .replace(
-      /\b(ltd|llc|inc|corp|gmbh|bv|nv|oy|oyj|ab|as|sa|spa|srl|ltda|pte|co|limited|anonim|sirketi|ticaret|ve|tic|san|sti)\b/g,
-      " ",
-    )
-    .replace(/[^a-z0-9]+/g, " ")
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\b(ltd|llc|inc|corp|gmbh|bv|nv|oy|oyj|ab|as|sa|spa|srl|ltda|pte|co|limited|anonim|sirketi|ticaret|ve|tic|san|sti)\b/g, ' ')
+    .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 }
 
@@ -111,7 +108,7 @@ export function normalizeEntityKey(name: string): string {
  */
 export function evaluateEntityEvidence(
   evidence: readonly EvidenceItem[],
-  nowMs: number = Date.now(),
+  nowMs: number = Date.now()
 ): EvidenceVerdict {
   const validItems = evidence
     .map((ev) => ({ ev, ts: Date.parse(ev.observed_utc) }))
@@ -120,62 +117,58 @@ export function evaluateEntityEvidence(
   if (validItems.length === 0) {
     return {
       verified: false,
-      status: "unverified",
+      status: 'unverified',
       faded: false,
       distinctKinds: [],
       hasActivityOrDocument: false,
       newestObservedUtc: null,
       daysSinceNewest: null,
       decayLabel: null,
-      reason: "no_valid_evidence",
+      reason: 'no_valid_evidence',
     };
   }
 
   validItems.sort((a, b) => b.ts - a.ts);
   const newestTs = validItems[0].ts;
   const newestObservedUtc = new Date(newestTs).toISOString();
-  const daysSinceNewest = Math.max(
-    0,
-    Math.floor((nowMs - newestTs) / 86_400_000),
-  );
+  const daysSinceNewest = Math.max(0, Math.floor((nowMs - newestTs) / 86_400_000));
 
   const distinctKinds = Array.from(new Set(validItems.map((x) => x.ev.kind)));
-  const hasActivityOrDocument =
-    distinctKinds.includes("activity") || distinctKinds.includes("document");
+  const hasActivityOrDocument = distinctKinds.includes('activity') || distinctKinds.includes('document');
   const stale = daysSinceNewest > EVIDENCE_FRESHNESS_MAX_DAYS;
 
   if (stale) {
     return {
       verified: false,
-      status: "stale",
+      status: 'stale',
       faded: true,
       distinctKinds,
       hasActivityOrDocument,
       newestObservedUtc,
       daysSinceNewest,
       decayLabel: `last evidence ${daysSinceNewest} days ago`,
-      reason: "evidence_older_than_180_days",
+      reason: 'evidence_older_than_180_days',
     };
   }
 
-  if (distinctKinds.length === 1 && distinctKinds[0] === "map") {
+  if (distinctKinds.length === 1 && distinctKinds[0] === 'map') {
     return {
       verified: false,
-      status: "unverified",
+      status: 'unverified',
       faded: false,
       distinctKinds,
       hasActivityOrDocument: false,
       newestObservedUtc,
       daysSinceNewest,
       decayLabel: null,
-      reason: "map_only_never_verified",
+      reason: 'map_only_never_verified',
     };
   }
 
   const verified = distinctKinds.length >= 2 && hasActivityOrDocument;
   return {
     verified,
-    status: verified ? "verified" : "unverified",
+    status: verified ? 'verified' : 'unverified',
     faded: false,
     distinctKinds,
     hasActivityOrDocument,
@@ -183,10 +176,10 @@ export function evaluateEntityEvidence(
     daysSinceNewest,
     decayLabel: null,
     reason: verified
-      ? "verified_multi_source_active"
+      ? 'verified_multi_source_active'
       : distinctKinds.length < 2
-        ? "needs_second_independent_kind"
-        : "needs_activity_or_document_evidence",
+        ? 'needs_second_independent_kind'
+        : 'needs_activity_or_document_evidence',
   };
 }
 
@@ -194,14 +187,12 @@ export function evaluateEntityEvidence(
 // 1. AIS Service Vessel Dwell Detector (Types 50/51/52/53/55, >= 5 days in 30)
 // ---------------------------------------------------------------------------
 
-export const AIS_PORT_SERVICE_TYPES: Readonly<
-  Record<number, { entityKind: EntityKind; roleLabel: string }>
-> = {
-  50: { entityKind: "pilot", roleLabel: "pilot" },
-  51: { entityKind: "authority", roleLabel: "SAR" },
-  52: { entityKind: "tug", roleLabel: "tug" },
-  53: { entityKind: "terminal", roleLabel: "port tender" },
-  55: { entityKind: "authority", roleLabel: "coast guard / law enforcement" },
+export const AIS_PORT_SERVICE_TYPES: Readonly<Record<number, { entityKind: EntityKind; roleLabel: string }>> = {
+  50: { entityKind: 'pilot', roleLabel: 'pilot' },
+  51: { entityKind: 'authority', roleLabel: 'SAR' },
+  52: { entityKind: 'tug', roleLabel: 'tug' },
+  53: { entityKind: 'terminal', roleLabel: 'port tender' },
+  55: { entityKind: 'authority', roleLabel: 'coast guard / law enforcement' },
 };
 
 export interface AisDwellObservation {
@@ -229,29 +220,19 @@ export interface DwellDetectionResult {
   evidence: EvidenceItem;
 }
 
-function haversineKmPure(
-  aLat: number,
-  aLon: number,
-  bLat: number,
-  bLon: number,
-): number {
+function haversineKmPure(aLat: number, aLon: number, bLat: number, bLon: number): number {
   const rad = (d: number) => (d * Math.PI) / 180;
   const dLat = rad(bLat - aLat);
   const dLon = rad(bLon - aLon);
   const x =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(rad(aLat)) * Math.cos(rad(bLat)) * Math.sin(dLon / 2) ** 2;
+    Math.sin(dLat / 2) ** 2 + Math.cos(rad(aLat)) * Math.cos(rad(bLat)) * Math.sin(dLon / 2) ** 2;
   return 6371 * 2 * Math.asin(Math.sqrt(x));
 }
 
 export function detectPortServiceDwell(
   observations: readonly AisDwellObservation[],
   port: { unlocode: string; lat: number; lon: number; radiusKm?: number },
-  options: {
-    nowMs?: number;
-    minDistinctDays?: number;
-    windowDays?: number;
-  } = {},
+  options: { nowMs?: number; minDistinctDays?: number; windowDays?: number } = {}
 ): DwellDetectionResult[] {
   const nowMs = options.nowMs ?? Date.now();
   const minDistinctDays = options.minDistinctDays ?? 5;
@@ -277,10 +258,8 @@ export function detectPortServiceDwell(
   for (const obs of observations) {
     if (!AIS_PORT_SERVICE_TYPES[obs.shipType]) continue;
     const ts = Date.parse(obs.observedUtc);
-    if (!Number.isFinite(ts) || ts < cutoffMs || ts > nowMs + 86_400_000)
-      continue;
-    if (haversineKmPure(port.lat, port.lon, obs.lat, obs.lon) > radiusKm)
-      continue;
+    if (!Number.isFinite(ts) || ts < cutoffMs || ts > nowMs + 86_400_000) continue;
+    if (haversineKmPure(port.lat, port.lon, obs.lat, obs.lon) > radiusKm) continue;
 
     const day = new Date(ts).toISOString().slice(0, 10);
     const existing = grouped.get(obs.mmsi);
@@ -301,8 +280,7 @@ export function detectPortServiceDwell(
       if (ts > existing.newestTs) existing.newestTs = ts;
       if (!existing.operatorName && obs.operatorName?.trim()) {
         existing.operatorName = obs.operatorName.trim();
-        existing.operatorSourceUrl =
-          obs.operatorSourceUrl ?? existing.operatorSourceUrl;
+        existing.operatorSourceUrl = obs.operatorSourceUrl ?? existing.operatorSourceUrl;
       }
     }
   }
@@ -330,11 +308,11 @@ export function detectPortServiceDwell(
       evidence: {
         id: `ev:ais-dwell:${port.unlocode}:${g.mmsi}:${newestObservedUtc.slice(0, 10)}`,
         entity_id: entityId,
-        kind: "activity",
+        kind: 'activity',
         source_url: g.sourceUrl,
         observed_utc: newestObservedUtc,
         detail: {
-          method: "ais_service_dwell",
+          method: 'ais_service_dwell',
           unlocode: port.unlocode,
           mmsi: g.mmsi,
           imo: g.imo,
@@ -349,11 +327,7 @@ export function detectPortServiceDwell(
     });
   }
 
-  return results.sort(
-    (a, b) =>
-      b.distinctDays - a.distinctDays ||
-      a.entityName.localeCompare(b.entityName),
-  );
+  return results.sort((a, b) => b.distinctDays - a.distinctDays || a.entityName.localeCompare(b.entityName));
 }
 
 // ---------------------------------------------------------------------------
@@ -368,7 +342,7 @@ export interface LineupExtractorConfig {
   sourceUrl: string;
   termsNote: string;
   licence: string;
-  format: "json" | "html_table";
+  format: 'json' | 'html_table';
   approved: boolean;
   /** JSON array path (e.g. "portCalls") when format === 'json'. */
   jsonArrayPath?: string;
@@ -402,12 +376,9 @@ export interface ExtractedLineupCall {
   observedUtc: string;
 }
 
-function getJsonPathValue(
-  obj: unknown,
-  pathSpec: string | number | undefined,
-): string | null {
-  if (pathSpec == null || typeof pathSpec === "number") return null;
-  const parts = pathSpec.split(".");
+function getJsonPathValue(obj: unknown, pathSpec: string | number | undefined): string | null {
+  if (pathSpec == null || typeof pathSpec === 'number') return null;
+  const parts = pathSpec.split('.');
   let cur: unknown = obj;
   for (const part of parts) {
     if (cur == null) return null;
@@ -416,14 +387,14 @@ function getJsonPathValue(
       cur = cur[idx];
       if (/^\d+$/.test(part)) continue;
     }
-    if (typeof cur === "object" && cur !== null) {
+    if (typeof cur === 'object' && cur !== null) {
       cur = (cur as Record<string, unknown>)[part];
     } else {
       return null;
     }
   }
   if (Array.isArray(cur)) {
-    const first = cur.find((x) => x != null && String(x).trim() !== "");
+    const first = cur.find((x) => x != null && String(x).trim() !== '');
     return first != null ? String(first).trim() : null;
   }
   if (cur == null) return null;
@@ -433,20 +404,20 @@ function getJsonPathValue(
 
 function stripHtmlTags(raw: string): string {
   return raw
-    .replace(/<script[\s\S]*?<\/script>/gi, " ")
-    .replace(/<style[\s\S]*?<\/style>/gi, " ")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&nbsp;/gi, " ")
-    .replace(/&amp;/gi, "&")
+    .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+    .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
     .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
-    .replace(/\s+/g, " ")
+    .replace(/\s+/g, ' ')
     .trim();
 }
 
 function normalizeMaybeImo(raw: string | null): string | null {
   if (!raw) return null;
-  const digits = raw.replace(/\D/g, "");
-  if (digits.length === 8 && digits.startsWith("0")) return digits.slice(1);
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length === 8 && digits.startsWith('0')) return digits.slice(1);
   return /^\d{7}$/.test(digits) ? digits : null;
 }
 
@@ -454,10 +425,9 @@ function normalizeMaybeIsoDate(raw: string | null): string | null {
   if (!raw) return null;
   const s = raw.trim();
   // Brazilian/European dd/mm/yyyy[ HH:MM[:SS]]
-  const dmy =
-    /^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(s);
+  const dmy = /^(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2})(?::(\d{2}))?)?$/.exec(s);
   if (dmy) {
-    const iso = `${dmy[3]}-${dmy[2]}-${dmy[1]}T${dmy[4] ?? "00"}:${dmy[5] ?? "00"}:${dmy[6] ?? "00"}Z`;
+    const iso = `${dmy[3]}-${dmy[2]}-${dmy[1]}T${dmy[4] ?? '00'}:${dmy[5] ?? '00'}:${dmy[6] ?? '00'}Z`;
     const parsed = Date.parse(iso);
     return Number.isFinite(parsed) ? new Date(parsed).toISOString() : null;
   }
@@ -468,18 +438,17 @@ function normalizeMaybeIsoDate(raw: string | null): string | null {
 export function extractLineupRows(
   config: LineupExtractorConfig,
   rawBody: string | Record<string, unknown>,
-  nowIso: string = new Date().toISOString(),
+  nowIso: string = new Date().toISOString()
 ): ExtractedLineupCall[] {
   if (!config.approved) return [];
   const calls: ExtractedLineupCall[] = [];
 
-  if (config.format === "json") {
-    const parsed =
-      typeof rawBody === "string" ? (JSON.parse(rawBody) as unknown) : rawBody;
+  if (config.format === 'json') {
+    const parsed = typeof rawBody === 'string' ? (JSON.parse(rawBody) as unknown) : rawBody;
     let arr: unknown[] = [];
     if (Array.isArray(parsed)) {
       arr = parsed;
-    } else if (config.jsonArrayPath && parsed && typeof parsed === "object") {
+    } else if (config.jsonArrayPath && parsed && typeof parsed === 'object') {
       const target = (parsed as Record<string, unknown>)[config.jsonArrayPath];
       if (Array.isArray(target)) arr = target;
     }
@@ -491,12 +460,10 @@ export function extractLineupRows(
       let operatorName = getJsonPathValue(row, config.fields.operatorName);
       if (
         row &&
-        typeof row === "object" &&
+        typeof row === 'object' &&
         Array.isArray((row as Record<string, unknown>).agentInfo)
       ) {
-        const infos = (
-          row as { agentInfo: Array<{ name?: string; role?: number }> }
-        ).agentInfo;
+        const infos = (row as { agentInfo: Array<{ name?: string; role?: number }> }).agentInfo;
         const role1 = infos.find((i) => i.role === 1 && i.name?.trim());
         const role2 = infos.find((i) => i.role === 2 && i.name?.trim());
         if (role1?.name) agentName = role1.name.trim();
@@ -509,9 +476,7 @@ export function extractLineupRows(
         mmsi: getJsonPathValue(row, config.fields.mmsi),
         agentName: agentName || null,
         operatorName: operatorName || null,
-        etaUtc: normalizeMaybeIsoDate(
-          getJsonPathValue(row, config.fields.etaUtc),
-        ),
+        etaUtc: normalizeMaybeIsoDate(getJsonPathValue(row, config.fields.etaUtc)),
         terminal: getJsonPathValue(row, config.fields.terminal),
         prevPort: getJsonPathValue(row, config.fields.prevPort),
         nextPort: getJsonPathValue(row, config.fields.nextPort),
@@ -523,28 +488,26 @@ export function extractLineupRows(
   }
 
   // HTML table extractor
-  const html = typeof rawBody === "string" ? rawBody : "";
+  const html = typeof rawBody === 'string' ? rawBody : '';
   const minCells = config.minCellsPerRow ?? 5;
   const headerIdxMap = new Map<string, number>();
 
   for (const trMatch of html.matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/gi)) {
     const trBody = trMatch[1];
     const ths = [...trBody.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/gi)].map((m) =>
-      stripHtmlTags(m[1]).toLowerCase(),
+      stripHtmlTags(m[1]).toLowerCase()
     );
     if (ths.length >= minCells) {
       headerIdxMap.clear();
       ths.forEach((h, i) => headerIdxMap.set(h, i));
       continue;
     }
-    const tds = [...trBody.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((m) =>
-      stripHtmlTags(m[1]),
-    );
+    const tds = [...trBody.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((m) => stripHtmlTags(m[1]));
     if (tds.length < minCells) continue;
 
     const pickCell = (spec: string | number | undefined): string | null => {
       if (spec == null) return null;
-      if (typeof spec === "number") {
+      if (typeof spec === 'number') {
         const val = tds[spec]?.trim();
         return val ? val : null;
       }
@@ -581,7 +544,7 @@ export function extractLineupRows(
 }
 
 export interface LineupExtractorProposal {
-  status: "pending_approval";
+  status: 'pending_approval';
   requiresHumanApproval: true;
   config: LineupExtractorConfig;
   detectedColumns: string[];
@@ -601,7 +564,7 @@ export function proposeLineupExtractor(input: {
   sampleBody: string;
 }): LineupExtractorProposal {
   const trimmed = input.sampleBody.trim();
-  const isJson = trimmed.startsWith("{") || trimmed.startsWith("[");
+  const isJson = trimmed.startsWith('{') || trimmed.startsWith('[');
   if (isJson) {
     let parsed: unknown = null;
     try {
@@ -611,11 +574,11 @@ export function proposeLineupExtractor(input: {
     }
     let arrayPath: string | undefined;
     let firstRow: Record<string, unknown> = {};
-    if (Array.isArray(parsed) && parsed[0] && typeof parsed[0] === "object") {
+    if (Array.isArray(parsed) && parsed[0] && typeof parsed[0] === 'object') {
       firstRow = parsed[0] as Record<string, unknown>;
-    } else if (parsed && typeof parsed === "object") {
+    } else if (parsed && typeof parsed === 'object') {
       for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
-        if (Array.isArray(v) && v[0] && typeof v[0] === "object") {
+        if (Array.isArray(v) && v[0] && typeof v[0] === 'object') {
           arrayPath = k;
           firstRow = v[0] as Record<string, unknown>;
           break;
@@ -623,35 +586,30 @@ export function proposeLineupExtractor(input: {
       }
     }
     const keys = Object.keys(firstRow);
-    const findKey = (re: RegExp, fallback: string) =>
-      keys.find((k) => re.test(k)) ?? fallback;
+    const findKey = (re: RegExp, fallback: string) => keys.find((k) => re.test(k)) ?? fallback;
     const candidate: LineupExtractorConfig = {
       unlocode: input.unlocode.toUpperCase(),
       portName: input.portName,
       country: input.country.toUpperCase(),
       sourceName: `${input.portName} public line-up (proposed)`,
       sourceUrl: input.sourceUrl,
-      termsNote:
-        "Pending human review of port publication terms before activation.",
-      licence: "Pending review",
-      format: "json",
+      termsNote: 'Pending human review of port publication terms before activation.',
+      licence: 'Pending review',
+      format: 'json',
       approved: false,
       jsonArrayPath: arrayPath,
       fields: {
-        vesselName: findKey(/vessel|ship|name/i, "vesselName"),
-        imo: findKey(/imo/i, "imo"),
-        agentName: findKey(/agent|agenc|broker|consign/i, "agent"),
-        operatorName: findKey(/operat|line|owner|carrier/i, "operator"),
-        etaUtc: findKey(/eta|arriv|timestamp|date/i, "eta"),
-        terminal: findKey(/berth|terminal|quai|wharf/i, "terminal"),
+        vesselName: findKey(/vessel|ship|name/i, 'vesselName'),
+        imo: findKey(/imo/i, 'imo'),
+        agentName: findKey(/agent|agenc|broker|consign/i, 'agent'),
+        operatorName: findKey(/operat|line|owner|carrier/i, 'operator'),
+        etaUtc: findKey(/eta|arriv|timestamp|date/i, 'eta'),
+        terminal: findKey(/berth|terminal|quai|wharf/i, 'terminal'),
       },
     };
-    const preview = extractLineupRows(
-      { ...candidate, approved: true },
-      trimmed,
-    );
+    const preview = extractLineupRows({ ...candidate, approved: true }, trimmed);
     return {
-      status: "pending_approval",
+      status: 'pending_approval',
       requiresHumanApproval: true,
       config: candidate,
       detectedColumns: keys,
@@ -660,9 +618,7 @@ export function proposeLineupExtractor(input: {
   }
 
   // HTML table detection
-  const headers = [...trimmed.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/gi)].map(
-    (m) => stripHtmlTags(m[1]),
-  );
+  const headers = [...trimmed.matchAll(/<th[^>]*>([\s\S]*?)<\/th>/gi)].map((m) => stripHtmlTags(m[1]));
   const matchIdx = (re: RegExp, fallback: number) => {
     const idx = headers.findIndex((h) => re.test(h));
     return idx >= 0 ? idx : fallback;
@@ -673,10 +629,9 @@ export function proposeLineupExtractor(input: {
     country: input.country.toUpperCase(),
     sourceName: `${input.portName} public line-up (proposed)`,
     sourceUrl: input.sourceUrl,
-    termsNote:
-      "Pending human review of port publication terms before activation.",
-    licence: "Pending review",
-    format: "html_table",
+    termsNote: 'Pending human review of port publication terms before activation.',
+    licence: 'Pending review',
+    format: 'html_table',
     approved: false,
     minCellsPerRow: Math.max(3, Math.min(headers.length || 4, 6)),
     fields: {
@@ -689,7 +644,7 @@ export function proposeLineupExtractor(input: {
   };
   const preview = extractLineupRows({ ...candidate, approved: true }, trimmed);
   return {
-    status: "pending_approval",
+    status: 'pending_approval',
     requiresHumanApproval: true,
     config: candidate,
     detectedColumns: headers,
@@ -701,36 +656,21 @@ export function proposeLineupExtractor(input: {
 // 3. Trust Mechanisms: DNS TXT / Meta Claim Verification + Rating Gate
 // ---------------------------------------------------------------------------
 
-export function buildClaimVerificationToken(
-  entityId: string,
-  companyId: string,
-  nonce: string,
-): string {
-  const clean = `${entityId}-${companyId}-${nonce}`
-    .replace(/[^a-zA-Z0-9]/g, "")
-    .slice(0, 32);
+export function buildClaimVerificationToken(entityId: string, companyId: string, nonce: string): string {
+  const clean = `${entityId}-${companyId}-${nonce}`.replace(/[^a-zA-Z0-9]/g, '').slice(0, 32);
   return `caelus-verify=${clean}`;
 }
 
-export function verifyClaimTokenInDnsTxt(
-  txtRecords: readonly string[],
-  expectedToken: string,
-): boolean {
+export function verifyClaimTokenInDnsTxt(txtRecords: readonly string[], expectedToken: string): boolean {
   const needle = expectedToken.trim();
   if (!needle) return false;
   return txtRecords.some((raw) => {
-    const unquoted = raw
-      .replace(/^"+|"+$/g, "")
-      .replace(/"\s*"/g, "")
-      .trim();
+    const unquoted = raw.replace(/^"+|"+$/g, '').replace(/"\s*"/g, '').trim();
     return unquoted === needle || unquoted.includes(needle);
   });
 }
 
-export function verifyClaimTokenInHtmlMeta(
-  html: string,
-  expectedToken: string,
-): boolean {
+export function verifyClaimTokenInHtmlMeta(html: string, expectedToken: string): boolean {
   const needle = expectedToken.trim();
   if (!needle || !html) return false;
   const metaTags = html.match(/<meta\b[^>]*>/gi) ?? [];
@@ -738,7 +678,7 @@ export function verifyClaimTokenInHtmlMeta(
     const nameMatch = /\bname\s*=\s*["']([^"']+)["']/i.exec(tag);
     const contentMatch = /\bcontent\s*=\s*["']([^"']+)["']/i.exec(tag);
     if (
-      nameMatch?.[1]?.trim().toLowerCase() === "caelus-verify" &&
+      nameMatch?.[1]?.trim().toLowerCase() === 'caelus-verify' &&
       contentMatch?.[1]?.trim() === needle
     ) {
       return true;
@@ -750,16 +690,11 @@ export function verifyClaimTokenInHtmlMeta(
 export function applyClaimedContactEdits(
   entity: PortEntityRecord,
   companyId: string,
-  edits: {
-    website?: string | null;
-    phone?: string | null;
-    email?: string | null;
-    address?: string | null;
-  },
-  nowIso: string = new Date().toISOString(),
+  edits: { website?: string | null; phone?: string | null; email?: string | null; address?: string | null },
+  nowIso: string = new Date().toISOString()
 ): PortEntityRecord {
   if (entity.claimed_by_company_id !== companyId) {
-    throw new Error("ENTITY_NOT_CLAIMED_BY_COMPANY");
+    throw new Error('ENTITY_NOT_CLAIMED_BY_COMPANY');
   }
   return {
     ...entity,
@@ -780,7 +715,7 @@ export interface PortCallProof {
   agentEntityId?: string;
   agentName?: string;
   portCallRef: string;
-  evidenceKind: "document" | "activity";
+  evidenceKind: 'document' | 'activity';
 }
 
 export function canUserRateAgent(params: {
@@ -789,49 +724,34 @@ export function canUserRateAgent(params: {
   unlocode: string;
   userDocumentCalls: readonly PortCallProof[];
   lineupCalls: readonly PortCallProof[];
-}): {
-  allowed: boolean;
-  matchedCallRef: string | null;
-  evidenceKind: "document" | "activity" | null;
-  reason: string;
-} {
+}): { allowed: boolean; matchedCallRef: string | null; evidenceKind: 'document' | 'activity' | null; reason: string } {
   const targetPort = params.unlocode.trim().toUpperCase();
   const targetNameKey = normalizeEntityKey(params.agentName);
 
   const matches = (call: PortCallProof) => {
     if (call.unlocode.trim().toUpperCase() !== targetPort) return false;
-    if (call.agentEntityId && call.agentEntityId === params.agentEntityId)
-      return true;
-    if (
-      call.agentName &&
-      targetNameKey &&
-      normalizeEntityKey(call.agentName) === targetNameKey
-    )
-      return true;
+    if (call.agentEntityId && call.agentEntityId === params.agentEntityId) return true;
+    if (call.agentName && targetNameKey && normalizeEntityKey(call.agentName) === targetNameKey) return true;
     return false;
   };
 
-  const docHit = params.userDocumentCalls.find(
-    (c) => c.evidenceKind === "document" && matches(c),
-  );
+  const docHit = params.userDocumentCalls.find((c) => c.evidenceKind === 'document' && matches(c));
   if (docHit) {
     return {
       allowed: true,
       matchedCallRef: docHit.portCallRef,
-      evidenceKind: "document",
-      reason: "verified_by_uploaded_document",
+      evidenceKind: 'document',
+      reason: 'verified_by_uploaded_document',
     };
   }
 
-  const lineupHit = params.lineupCalls.find(
-    (c) => c.evidenceKind === "activity" && matches(c),
-  );
+  const lineupHit = params.lineupCalls.find((c) => c.evidenceKind === 'activity' && matches(c));
   if (lineupHit) {
     return {
       allowed: true,
       matchedCallRef: lineupHit.portCallRef,
-      evidenceKind: "activity",
-      reason: "verified_by_port_lineup",
+      evidenceKind: 'activity',
+      reason: 'verified_by_port_lineup',
     };
   }
 
@@ -839,7 +759,7 @@ export function canUserRateAgent(params: {
     allowed: false,
     matchedCallRef: null,
     evidenceKind: null,
-    reason: "RATING_REQUIRES_VERIFIED_PORT_CALL",
+    reason: 'RATING_REQUIRES_VERIFIED_PORT_CALL',
   };
 }
 
@@ -847,134 +767,52 @@ export function canUserRateAgent(params: {
 // 4. Local-Language Search Terms (Original + English Translation)
 // ---------------------------------------------------------------------------
 
-export function buildLocalLanguageSearchTerms(
-  iso2: string,
-  portName?: string | null,
-): LocalizedTextRecord[] {
-  const code = (iso2 || "").trim().toUpperCase();
-  const portSuffix = portName ? ` ${portName}` : "";
-  const map: Record<
-    string,
-    Array<{
-      originalText: string;
-      language: string;
-      englishTranslation: string;
-    }>
-  > = {
+export function buildLocalLanguageSearchTerms(iso2: string, portName?: string | null): LocalizedTextRecord[] {
+  const code = (iso2 || '').trim().toUpperCase();
+  const portSuffix = portName ? ` ${portName}` : '';
+  const map: Record<string, Array<{ originalText: string; language: string; englishTranslation: string }>> = {
     TR: [
-      {
-        originalText: `gemi acentesi${portSuffix}`,
-        language: "tr",
-        englishTranslation: `ship agency${portSuffix}`,
-      },
-      {
-        originalText: `liman başkanlığı${portSuffix}`,
-        language: "tr",
-        englishTranslation: `harbour master${portSuffix}`,
-      },
+      { originalText: `gemi acentesi${portSuffix}`, language: 'tr', englishTranslation: `ship agency${portSuffix}` },
+      { originalText: `liman başkanlığı${portSuffix}`, language: 'tr', englishTranslation: `harbour master${portSuffix}` },
     ],
     GR: [
-      {
-        originalText: `ναυτιλιακό πρακτορείο${portSuffix}`,
-        language: "el",
-        englishTranslation: `shipping agency${portSuffix}`,
-      },
-      {
-        originalText: `λιμεναρχείο${portSuffix}`,
-        language: "el",
-        englishTranslation: `port authority${portSuffix}`,
-      },
+      { originalText: `ναυτιλιακό πρακτορείο${portSuffix}`, language: 'el', englishTranslation: `shipping agency${portSuffix}` },
+      { originalText: `λιμεναρχείο${portSuffix}`, language: 'el', englishTranslation: `port authority${portSuffix}` },
     ],
     NL: [
-      {
-        originalText: `cargadoor scheepsagent${portSuffix}`,
-        language: "nl",
-        englishTranslation: `shipbroker ship agent${portSuffix}`,
-      },
-      {
-        originalText: `havenbedrijf${portSuffix}`,
-        language: "nl",
-        englishTranslation: `port authority${portSuffix}`,
-      },
+      { originalText: `cargadoor scheepsagent${portSuffix}`, language: 'nl', englishTranslation: `shipbroker ship agent${portSuffix}` },
+      { originalText: `havenbedrijf${portSuffix}`, language: 'nl', englishTranslation: `port authority${portSuffix}` },
     ],
     SG: [
-      {
-        originalText: `shipping agency${portSuffix}`,
-        language: "en",
-        englishTranslation: `shipping agency${portSuffix}`,
-      },
-      {
-        originalText: `海事代理${portSuffix}`,
-        language: "zh",
-        englishTranslation: `maritime agency${portSuffix}`,
-      },
+      { originalText: `shipping agency${portSuffix}`, language: 'en', englishTranslation: `shipping agency${portSuffix}` },
+      { originalText: `海事代理${portSuffix}`, language: 'zh', englishTranslation: `maritime agency${portSuffix}` },
     ],
     BR: [
-      {
-        originalText: `agência marítima${portSuffix}`,
-        language: "pt",
-        englishTranslation: `maritime agency${portSuffix}`,
-      },
-      {
-        originalText: `capitania dos portos${portSuffix}`,
-        language: "pt",
-        englishTranslation: `port captaincy${portSuffix}`,
-      },
+      { originalText: `agência marítima${portSuffix}`, language: 'pt', englishTranslation: `maritime agency${portSuffix}` },
+      { originalText: `capitania dos portos${portSuffix}`, language: 'pt', englishTranslation: `port captaincy${portSuffix}` },
     ],
     CN: [
-      {
-        originalText: `国际船舶代理${portSuffix}`,
-        language: "zh",
-        englishTranslation: `international shipping agency${portSuffix}`,
-      },
-      {
-        originalText: `海事局${portSuffix}`,
-        language: "zh",
-        englishTranslation: `maritime safety administration${portSuffix}`,
-      },
+      { originalText: `国际船舶代理${portSuffix}`, language: 'zh', englishTranslation: `international shipping agency${portSuffix}` },
+      { originalText: `海事局${portSuffix}`, language: 'zh', englishTranslation: `maritime safety administration${portSuffix}` },
     ],
     SA: [
-      {
-        originalText: `وكالة ملاحية${portSuffix}`,
-        language: "ar",
-        englishTranslation: `shipping agency${portSuffix}`,
-      },
-      {
-        originalText: `هيئة الموانئ${portSuffix}`,
-        language: "ar",
-        englishTranslation: `ports authority${portSuffix}`,
-      },
+      { originalText: `وكالة ملاحية${portSuffix}`, language: 'ar', englishTranslation: `shipping agency${portSuffix}` },
+      { originalText: `هيئة الموانئ${portSuffix}`, language: 'ar', englishTranslation: `ports authority${portSuffix}` },
     ],
     FI: [
-      {
-        originalText: `laivanselvitys${portSuffix}`,
-        language: "fi",
-        englishTranslation: `ship clearance agency${portSuffix}`,
-      },
+      { originalText: `laivanselvitys${portSuffix}`, language: 'fi', englishTranslation: `ship clearance agency${portSuffix}` },
     ],
     NO: [
-      {
-        originalText: `skipsagentur${portSuffix}`,
-        language: "no",
-        englishTranslation: `ship agency${portSuffix}`,
-      },
+      { originalText: `skipsagentur${portSuffix}`, language: 'no', englishTranslation: `ship agency${portSuffix}` },
     ],
     FR: [
-      {
-        originalText: `consignataire de navires${portSuffix}`,
-        language: "fr",
-        englishTranslation: `ship agent${portSuffix}`,
-      },
+      { originalText: `consignataire de navires${portSuffix}`, language: 'fr', englishTranslation: `ship agent${portSuffix}` },
     ],
   };
 
   return (
     map[code] ?? [
-      {
-        originalText: `shipping agency${portSuffix}`,
-        language: "en",
-        englishTranslation: `shipping agency${portSuffix}`,
-      },
+      { originalText: `shipping agency${portSuffix}`, language: 'en', englishTranslation: `shipping agency${portSuffix}` },
     ]
   );
 }
@@ -1010,7 +848,7 @@ export interface SalesRadarAlert {
 }
 
 export interface CompetitorEntry {
-  perspective: "agent" | "ferry" | "owner";
+  perspective: 'agent' | 'ferry' | 'owner';
   name: string;
   basis: string;
   sharedPortOrRoute: string;
@@ -1072,24 +910,23 @@ export function computeDerivedPortViews(params: {
   const callsWithAgent = calls90d.filter((c) => Boolean(c.agentName));
   const agentCallCounts = new Map<string, number>();
   for (const call of callsWithAgent) {
-    const key = normalizeEntityKey(call.agentName || "");
+    const key = normalizeEntityKey(call.agentName || '');
     if (!key) continue;
     agentCallCounts.set(key, (agentCallCounts.get(key) ?? 0) + 1);
   }
   const totalAgentCalls = callsWithAgent.length;
 
   const rankedAgents: RankedPortAgent[] = params.entities
-    .filter((e) => e.kind === "agent")
+    .filter((e) => e.kind === 'agent')
     .map((entity) => {
       const recentEvidence = entity.evidence.filter((ev) => {
         const ts = Date.parse(ev.observed_utc);
         return Number.isFinite(ts) && ts >= cutoff90d;
       });
       const activityEvidence90d = recentEvidence.filter(
-        (ev) => ev.kind === "activity" || ev.kind === "document",
+        (ev) => ev.kind === 'activity' || ev.kind === 'document'
       ).length;
-      const lineupCount =
-        agentCallCounts.get(normalizeEntityKey(entity.name)) ?? 0;
+      const lineupCount = agentCallCounts.get(normalizeEntityKey(entity.name)) ?? 0;
       const activityCount90d = Math.max(activityEvidence90d, lineupCount);
       const marketSharePct =
         totalAgentCalls > 0 && lineupCount > 0
@@ -1109,11 +946,7 @@ export function computeDerivedPortViews(params: {
         weightedScore,
       };
     })
-    .sort(
-      (a, b) =>
-        b.weightedScore - a.weightedScore ||
-        a.entity.name.localeCompare(b.entity.name),
-    );
+    .sort((a, b) => b.weightedScore - a.weightedScore || a.entity.name.localeCompare(b.entity.name));
 
   // 2. Customers & Sales Radar
   const customerMap = new Map<
@@ -1141,13 +974,8 @@ export function computeDerivedPortViews(params: {
     };
     rec.calls90d += 1;
     rec.vessels.add(call.vesselName);
-    if (call.agentName && !rec.knownAgentName)
-      rec.knownAgentName = call.agentName;
-    if (
-      Number.isFinite(etaMs) &&
-      etaMs >= nowMs &&
-      (rec.nextEtaMs === null || etaMs < rec.nextEtaMs)
-    ) {
+    if (call.agentName && !rec.knownAgentName) rec.knownAgentName = call.agentName;
+    if (Number.isFinite(etaMs) && etaMs >= nowMs && (rec.nextEtaMs === null || etaMs < rec.nextEtaMs)) {
       rec.nextEtaMs = etaMs;
     }
     customerMap.set(opKey, rec);
@@ -1174,20 +1002,16 @@ export function computeDerivedPortViews(params: {
       operatorName: c.operatorName,
       calls90d: c.calls90d,
       vessels: Array.from(c.vessels),
-      nextExpectedArrivalUtc:
-        c.nextEtaMs !== null ? new Date(c.nextEtaMs).toISOString() : null,
+      nextExpectedArrivalUtc: c.nextEtaMs !== null ? new Date(c.nextEtaMs).toISOString() : null,
       knownAgentName: c.knownAgentName,
     }))
-    .sort(
-      (a, b) =>
-        b.calls90d - a.calls90d || a.operatorName.localeCompare(b.operatorName),
-    );
+    .sort((a, b) => b.calls90d - a.calls90d || a.operatorName.localeCompare(b.operatorName));
 
   salesRadar.sort((a, b) => a.daysUntilArrival - b.daysUntilArrival);
 
   // 3. Competitors (computed across agents, ferry routes, and same-band owners)
   const forAgents: CompetitorEntry[] = rankedAgents.slice(0, 15).map((r) => ({
-    perspective: "agent",
+    perspective: 'agent',
     name: r.entity.name,
     basis:
       r.marketSharePct !== null
@@ -1200,9 +1024,7 @@ export function computeDerivedPortViews(params: {
   const routeOperators = new Map<string, Set<string>>();
   for (const call of calls90d) {
     if (!call.prevPort || !call.operatorName) continue;
-    const corridor = [call.prevPort.toUpperCase(), call.unlocode.toUpperCase()]
-      .sort()
-      .join(" <-> ");
+    const corridor = [call.prevPort.toUpperCase(), call.unlocode.toUpperCase()].sort().join(' <-> ');
     const ops = routeOperators.get(corridor) ?? new Set<string>();
     ops.add(call.operatorName);
     routeOperators.set(corridor, ops);
@@ -1212,7 +1034,7 @@ export function computeDerivedPortViews(params: {
     if (ops.size < 2) continue;
     for (const op of ops) {
       forFerries.push({
-        perspective: "ferry",
+        perspective: 'ferry',
         name: op,
         basis: `${ops.size} operators active on corridor`,
         sharedPortOrRoute: corridor,
@@ -1222,23 +1044,18 @@ export function computeDerivedPortViews(params: {
   }
 
   const forOwners: CompetitorEntry[] = [];
-  const targetType = (params.shipContext?.shipType || "").toLowerCase();
+  const targetType = (params.shipContext?.shipType || '').toLowerCase();
   const targetGt = params.shipContext?.grossTonnage ?? null;
   if (params.ownerPeerVessels && targetType && targetGt && targetGt > 0) {
     for (const peer of params.ownerPeerVessels) {
       if (peer.shipType.toLowerCase() !== targetType) continue;
-      if (
-        !peer.ports
-          .map((p) => p.toUpperCase())
-          .includes(params.unlocode.toUpperCase())
-      )
-        continue;
+      if (!peer.ports.map((p) => p.toUpperCase()).includes(params.unlocode.toUpperCase())) continue;
       const ratio = peer.grossTonnage / targetGt;
       if (ratio < 0.75 || ratio > 1.25) continue;
       forOwners.push({
-        perspective: "owner",
+        perspective: 'owner',
         name: `${peer.ownerOrOperator} (${peer.vesselName})`,
-        basis: `${peer.shipType}, ${peer.grossTonnage.toLocaleString("en-US")} GT (±25% band)`,
+        basis: `${peer.shipType}, ${peer.grossTonnage.toLocaleString('en-US')} GT (±25% band)`,
         sharedPortOrRoute: params.unlocode,
         evidenceCount: 1,
       });
@@ -1246,67 +1063,50 @@ export function computeDerivedPortViews(params: {
   }
 
   // 4. Authorities for this ship (by ship type, cargo, flag + radio_licence/official evidence)
-  const authoritiesEntities = params.entities.filter(
-    (e) => e.kind === "authority" || e.kind === "pilot",
-  );
+  const authoritiesEntities = params.entities.filter((e) => e.kind === 'authority' || e.kind === 'pilot');
   const isForeignFlag = Boolean(
     params.shipContext?.flagIso2 &&
-    params.shipContext.flagIso2.toUpperCase() !==
-      params.countryIso2.toUpperCase(),
+      params.shipContext.flagIso2.toUpperCase() !== params.countryIso2.toUpperCase()
   );
-  const authoritiesForShip: ShipAuthorityRequirement[] =
-    authoritiesEntities.map((auth) => {
-      const lower = auth.name.toLowerCase();
-      const isVtsOrRadio =
-        lower.includes("vts") ||
-        lower.includes("radio") ||
-        lower.includes("coast") ||
-        auth.verdict.distinctKinds.includes("radio_licence");
-      const isPilot = auth.kind === "pilot" || lower.includes("pilot");
-      const isCustoms = lower.includes("customs") || lower.includes("gümrük");
+  const authoritiesForShip: ShipAuthorityRequirement[] = authoritiesEntities.map((auth) => {
+    const lower = auth.name.toLowerCase();
+    const isVtsOrRadio =
+      lower.includes('vts') ||
+      lower.includes('radio') ||
+      lower.includes('coast') ||
+      auth.verdict.distinctKinds.includes('radio_licence');
+    const isPilot = auth.kind === 'pilot' || lower.includes('pilot');
+    const isCustoms = lower.includes('customs') || lower.includes('gümrük');
 
-      let whenToNotify =
-        "24h pre-arrival via National Maritime Single Window (IMO FAL 1–7)";
-      let formOrSystem = "IMO FAL Forms 1–7 / Pre-Arrival Notification";
-      if (isVtsOrRadio) {
-        whenToNotify =
-          "On VHF approach sector entry (typically 2h / 12 NM before port limits)";
-        formOrSystem =
-          "VHF VTS / Coast Radio Check-in (ITU MARS licensed station)";
-      } else if (isPilot) {
-        whenToNotify =
-          "Confirm pilot boarding time 4h prior to pilot station ETA";
-        formOrSystem =
-          "Pilotage Order & Master-Pilot Information Exchange (MPX)";
-      } else if (isCustoms) {
-        whenToNotify = isForeignFlag
-          ? "24h prior to arrival (international voyage customs & crew/stores)"
-          : "Prior to cargo operations";
-        formOrSystem =
-          "IMO FAL Form 2 (Cargo), Form 3 (Ship Stores), Form 4 (Crew Effects)";
-      } else if (params.shipContext?.cargoHazard) {
-        whenToNotify =
-          "24h pre-arrival — Mandatory Dangerous Goods (IMDG) notification";
-        formOrSystem = "IMO FAL Form 7 (Dangerous Goods Manifest)";
-      }
+    let whenToNotify = '24h pre-arrival via National Maritime Single Window (IMO FAL 1–7)';
+    let formOrSystem = 'IMO FAL Forms 1–7 / Pre-Arrival Notification';
+    if (isVtsOrRadio) {
+      whenToNotify = 'On VHF approach sector entry (typically 2h / 12 NM before port limits)';
+      formOrSystem = 'VHF VTS / Coast Radio Check-in (ITU MARS licensed station)';
+    } else if (isPilot) {
+      whenToNotify = 'Confirm pilot boarding time 4h prior to pilot station ETA';
+      formOrSystem = 'Pilotage Order & Master-Pilot Information Exchange (MPX)';
+    } else if (isCustoms) {
+      whenToNotify = isForeignFlag
+        ? '24h prior to arrival (international voyage customs & crew/stores)'
+        : 'Prior to cargo operations';
+      formOrSystem = 'IMO FAL Form 2 (Cargo), Form 3 (Ship Stores), Form 4 (Crew Effects)';
+    } else if (params.shipContext?.cargoHazard) {
+      whenToNotify = '24h pre-arrival — Mandatory Dangerous Goods (IMDG) notification';
+      formOrSystem = 'IMO FAL Form 7 (Dangerous Goods Manifest)';
+    }
 
-      return {
-        authorityName: auth.name,
-        role: isPilot
-          ? "Pilotage"
-          : isVtsOrRadio
-            ? "Coast Radio / VTS / SAR"
-            : "Port / Maritime Authority",
-        whenToNotify,
-        formOrSystem,
-        officialDomain: auth.website,
-        verified: auth.verdict.verified,
-        evidenceKinds: auth.verdict.distinctKinds,
-        evidenceLinks: Array.from(
-          new Set(auth.evidence.map((e) => e.source_url)),
-        ),
-      };
-    });
+    return {
+      authorityName: auth.name,
+      role: isPilot ? 'Pilotage' : isVtsOrRadio ? 'Coast Radio / VTS / SAR' : 'Port / Maritime Authority',
+      whenToNotify,
+      formOrSystem,
+      officialDomain: auth.website,
+      verified: auth.verdict.verified,
+      evidenceKinds: auth.verdict.distinctKinds,
+      evidenceLinks: Array.from(new Set(auth.evidence.map((e) => e.source_url))),
+    };
+  });
 
   return {
     rankedAgents,
@@ -1322,12 +1122,11 @@ export function computeDerivedPortViews(params: {
  * two separate lists, never one list with the unverified ones sorted to the bottom.
  * Order inside each list stays as ranked.
  */
-export function splitAgentsByVerification<
-  T extends { entity: { verdict: { verified: boolean } } },
->(rows: readonly T[]): { verified: T[]; unverified: T[] } {
+export function splitAgentsByVerification<T extends { entity: { verdict: { verified: boolean } } }>(
+  rows: readonly T[]
+): { verified: T[]; unverified: T[] } {
   const verified: T[] = [];
   const unverified: T[] = [];
-  for (const r of rows)
-    (r.entity.verdict.verified ? verified : unverified).push(r);
+  for (const r of rows) (r.entity.verdict.verified ? verified : unverified).push(r);
   return { verified, unverified };
 }
