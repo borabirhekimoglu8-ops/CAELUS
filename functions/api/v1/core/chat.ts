@@ -41,7 +41,7 @@ import {
 //    not know. The reply lists the sources the tools used.
 // ---------------------------------------------------------------------------
 
-/** Default while the `core_model_next` flag is off (Prompt 19 keeps it until the switch is measured). */
+/** Legacy main model, used again only if `core_model_next` is switched off (it failed every live check on 19 Dec 2026). */
 export const CORE_CHAT_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 /** Main model behind the `core_model_next` flag. */
 export const CORE_CHAT_MODEL_NEXT = '@cf/openai/gpt-oss-120b';
