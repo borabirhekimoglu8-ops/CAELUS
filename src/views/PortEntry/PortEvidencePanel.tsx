@@ -5,6 +5,7 @@ import type {
   EvidenceKind,
   LocalizedTextRecord,
 } from '../../domain/entities/evidenceChain';
+import { splitAgentsByVerification } from '../../domain/entities/evidenceChain';
 
 interface EntitiesApiResponse {
   ok: boolean;
@@ -81,6 +82,9 @@ const COPY = {
     claimMethodDns: 'DNS TXT',
     claimMethodMeta: 'HTML Meta',
     ratingGateNote: 'Puanlama yalnızca belgelerinizde veya liman listesinde o acente ile gerçek gemi uğrağı varsa açılır.',
+    noVerifiedAgents: 'Bu limanda iki bağımsız kaynakla doğrulanmış acente henüz yok.',
+    unverifiedAgentsHeading: 'Doğrulanmamış adaylar',
+    unverifiedAgentsNote: 'Bunların iki bağımsız kaynağı yok ya da son kanıtı 180 günden eski. Doğrulanmış sayılmazlar.',
   },
   en: {
     title: 'Evidence-Chained Entities & Derived Views',
@@ -114,6 +118,9 @@ const COPY = {
     claimMethodDns: 'DNS TXT',
     claimMethodMeta: 'HTML Meta',
     ratingGateNote: 'Ratings are gated on a real port call with this agent in your uploaded documents or line-up evidence.',
+    noVerifiedAgents: 'No agent at this port is confirmed by two independent sources yet.',
+    unverifiedAgentsHeading: 'Unverified candidates',
+    unverifiedAgentsNote: 'These lack two independent sources or their newest evidence is older than 180 days. They do not count as verified.',
   },
 } as const;
 
@@ -252,7 +259,9 @@ export const PortEvidencePanel: React.FC<{
 
           {tab === 'agents' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              {data.derived.rankedAgents.slice(0, 15).map((row) => {
+              {(() => {
+                type AgentRow = (typeof data.derived.rankedAgents)[number];
+                const renderAgentCard = (row: AgentRow) => {
                 const ent = row.entity;
                 const expanded = expandedId === ent.id;
                 return (
@@ -429,7 +438,30 @@ export const PortEvidencePanel: React.FC<{
                     )}
                   </article>
                 );
-              })}
+                };
+                // Prompt 22.1: agents without two independent sources stay apart from verified ones.
+                const { verified: verifiedRows, unverified: otherRows } = splitAgentsByVerification(data.derived.rankedAgents);
+                return (
+                  <>
+                    <div data-testid="evidence-verified-agents" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      {verifiedRows.length === 0 ? (
+                        <span style={{ color: '#8CA2B3', fontSize: 11.5 }}>{c.noVerifiedAgents}</span>
+                      ) : (
+                        verifiedRows.slice(0, 15).map(renderAgentCard)
+                      )}
+                    </div>
+                    {otherRows.length > 0 && (
+                      <section data-testid="evidence-unverified-agents" style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+                        <h4 style={{ margin: 0, color: '#8CA2B3', fontSize: 11.5, fontWeight: 600 }}>
+                          {`${c.unverifiedAgentsHeading} (${otherRows.length})`}
+                        </h4>
+                        <p style={{ margin: 0, color: '#8CA2B3', fontSize: 11 }}>{c.unverifiedAgentsNote}</p>
+                        {otherRows.slice(0, 15).map(renderAgentCard)}
+                      </section>
+                    )}
+                  </>
+                );
+              })()}
               <p style={{ margin: 0, color: '#8CA2B3', fontSize: 11 }}>{c.ratingGateNote}</p>
             </div>
           )}
