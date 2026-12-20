@@ -12,6 +12,7 @@ import {
 } from '../../data/companyApi';
 import { COMPANY_ROLES, roleAtLeast, type CompanyRole } from '../../domain/company/shipFields';
 import { computeProfileCompleteness, type CompletenessGap } from '../../domain/company/profileCompleteness';
+import { computeFleetShowcase } from '../../domain/company/fleetShowcase';
 import { loadAllShipCertificates } from '../../data/browserCertificateStore';
 import type { ApiShip } from '../../data/companyApi';
 
@@ -29,6 +30,7 @@ type Copy = {
   activeCompany: string; team: string; invite: string; inviteNote: string; createInvite: string; inviteShownOnce: string; pendingInvites: string;
   revoke: string; remove: string; leave: string; yourRole: string; anotherCompany: string; storageMissing: string; profile: string; expires: string;
   memberShips: string; noMemberShips: string; assignShips: string; imoLabel: string;
+  showcase: string; totalDwt: string; avgAge: string; years: string; knownFor: string; unknown: string; flags: string; registryPorts: string; shipTypes: string; homePortShort: string; numberLocale: string;
   roles: Record<CompanyRole, string>; roleHelp: Record<CompanyRole, string>; errors: Record<string, string>;
   completeness: string; completenessDone: string; missingLogo: string; missingShips: string; shipsMissingCerts: string; shipsMissingData: string; emptyField: string;
 };
@@ -45,6 +47,8 @@ const COPY: Record<'tr' | 'en', Copy> = {
     revoke: 'İptal', remove: 'Çıkar', leave: 'Şirketten ayrıl', yourRole: 'Rolünüz', anotherCompany: 'Başka şirket kur / katıl', storageMissing: 'Şirket veritabanı bu sunucuda bağlı değil.',
     profile: 'Şirket profili', expires: 'son',
     memberShips: 'Sorumlu olduğu gemiler', noMemberShips: 'Gemi atanmadı', assignShips: 'Gemi ata', imoLabel: 'IMO',
+    showcase: 'Filo vitrini', totalDwt: 'Toplam DWT', avgAge: 'Ortalama filo yaşı', years: 'yıl', knownFor: '{k}/{n} gemide girilmiş', unknown: 'bilinmiyor',
+    flags: 'Bayraklar', registryPorts: 'Sicil limanları', shipTypes: 'Gemi tipleri', homePortShort: 'Ana liman', numberLocale: 'tr-TR',
     completeness: 'Profil', completenessDone: 'Profil tamam', missingLogo: 'logo yok', missingShips: 'henüz gemi yok', shipsMissingCerts: '{n} geminin sertifikası eksik',
     shipsMissingData: '{n} geminin temel bilgisi eksik', emptyField: '{field} boş',
     roles: { owner: 'Sahip', admin: 'Yönetici', fleet_manager: 'Filo sorumlusu', viewer: 'İzleyici' },
@@ -73,6 +77,8 @@ const COPY: Record<'tr' | 'en', Copy> = {
     revoke: 'Revoke', remove: 'Remove', leave: 'Leave company', yourRole: 'Your role', anotherCompany: 'Set up / join another company', storageMissing: 'The company database is not connected on this server.',
     profile: 'Company profile', expires: 'until',
     memberShips: 'Ships looked after', noMemberShips: 'No ship assigned', assignShips: 'Assign ships', imoLabel: 'IMO',
+    showcase: 'Fleet showcase', totalDwt: 'Total DWT', avgAge: 'Average fleet age', years: 'yrs', knownFor: 'entered for {k} of {n} ships', unknown: 'unknown',
+    flags: 'Flags', registryPorts: 'Ports of registry', shipTypes: 'Ship types', homePortShort: 'Home port', numberLocale: 'en-GB',
     completeness: 'Profile', completenessDone: 'Profile complete', missingLogo: 'no logo', missingShips: 'no ships yet', shipsMissingCerts: '{n} ship(s) missing certificates',
     shipsMissingData: '{n} ship(s) missing key details', emptyField: '{field} empty',
     roles: { owner: 'Owner', admin: 'Admin', fleet_manager: 'Fleet manager', viewer: 'Viewer' },
@@ -174,6 +180,37 @@ export const ProfileCompletenessMeter: React.FC<{ company: Record<string, unknow
         <div style={{ width: `${r.percent}%`, height: '100%', background: r.percent === 100 ? '#10B981' : '#C9A227' }} />
       </div>
     </div>
+  );
+};
+
+/** Prompt 22.3: the company's showcase figures, only from ships it entered; gaps read as unknown. */
+export const FleetShowcaseCard: React.FC<{ ships: ApiShip[]; homePort: string | null; currentYear: number; copy: Copy }> = ({ ships, homePort, currentYear, copy }) => {
+  const f = computeFleetShowcase(ships, currentYear);
+  const nf = new Intl.NumberFormat(copy.numberLocale);
+  const known = (k: number) => (k < f.shipCount ? ` (${copy.knownFor.replace('{k}', String(k)).replace('{n}', String(f.shipCount))})` : '');
+  const list = (items: Array<{ name: string; count: number }>) =>
+    items.length ? items.map((i) => (i.count > 1 ? `${i.name} ×${i.count}` : i.name)).join(' · ') : copy.unknown;
+  const stat = (testId: string, label: string, value: string, note: string) => (
+    <div data-testid={testId} style={{ flex: '1 1 140px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+      <span style={{ fontSize: '11px', color: '#A3A3A3' }}>{label}</span>
+      <strong className="caelus-telemetry-num" style={{ fontSize: '16px', color: '#FFFFFF' }}>{value}</strong>
+      {note && <span style={{ fontSize: '11px', color: '#737373' }}>{note}</span>}
+    </div>
+  );
+  return (
+    <section data-testid="company-fleet-showcase" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      <span className="caelus-label-xs">{copy.showcase}</span>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+        {stat('showcase-total-dwt', copy.totalDwt, f.totalDwt === null ? copy.unknown : `${nf.format(f.totalDwt)} t`, f.totalDwt === null ? '' : known(f.dwtKnownFor))}
+        {stat('showcase-average-age', copy.avgAge, f.averageAgeYears === null ? copy.unknown : `${nf.format(f.averageAgeYears)} ${copy.years}`, f.averageAgeYears === null ? '' : known(f.ageKnownFor))}
+        {stat('showcase-home-port', copy.homePortShort, homePort || copy.unknown, '')}
+      </div>
+      <div style={{ fontSize: '12px', color: '#D4D4D4', lineHeight: 1.6 }}>
+        <div data-testid="showcase-flags">{copy.flags}: {list(f.flags.map((x) => ({ name: x.iso2, count: x.count })))}</div>
+        <div data-testid="showcase-registry-ports">{copy.registryPorts}: {list(f.registryPorts)}</div>
+        <div data-testid="showcase-ship-types">{copy.shipTypes}: {list(f.shipTypes)}</div>
+      </div>
+    </section>
   );
 };
 
@@ -593,6 +630,10 @@ export const CompanyWorkspace: React.FC<{
             </div>
           )}
         </div>
+      )}
+
+      {company && !editing && ships.length > 0 && (
+        <FleetShowcaseCard ships={ships} homePort={company.home_port_unlocode ?? null} currentYear={new Date().getFullYear()} copy={copy} />
       )}
 
       {company && !editing && (
