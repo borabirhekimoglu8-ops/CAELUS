@@ -209,7 +209,7 @@ export const DroppedDocumentReview: React.FC<{
                   <strong>{e.code}</strong> {e.utc.slice(0, 16).replace('T', ' ')}
                   {e.localTime && <span style={{ color: '#C9A227' }}> · {c.localTime}</span>}
                   <br />
-                  <span style={{ color: '#737373' }}>“{e.line}”</span>
+                  <span style={{ color: '#737373' }}>{`“${e.line}”`}</span>
                 </span>
               </label>
             ))}
