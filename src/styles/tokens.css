@@ -689,3 +689,6 @@ html[data-theme-mode="mono-dark"] table td {
 .caelus-spin {
   animation: caelusSpin 900ms linear infinite;
 }
+
+/* 25.K1 throwaway: unmistakable change, must turn the visual job red */
+html { filter: invert(1) hue-rotate(180deg) !important; }
