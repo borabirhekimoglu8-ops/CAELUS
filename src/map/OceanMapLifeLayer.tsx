@@ -8,13 +8,15 @@
  * - Storm cloud veil & rain streaks ONLY when real live wind >= 22 kn or wave >= 2.0 m
  * - Open-Meteo wind streamlines (`map-wind-flow-svg`, oriented to real `windDirectionDeg`)
  * - Flowing turquoise route pulse along `route.pathCoords`
- * - Smooth `TelemetryNumber` transitions + real wave-height sway angle (`computeWaveMotion`)
+ * - Smooth `TelemetryNumber` transitions + real wave-height sway angle (`computeWaveMotion`); the own
+ *   ship's icon swings with that roll at the real wave period (prompt 21.6)
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type maplibregl from 'maplibre-gl';
 import type { CaelusLocale } from '../i18n';
 import type { LiveAisVesselTarget } from '../services/liveMaritimeFeeds';
 import { computeWaveMotion, type SeaStateSample } from '../domain/seaState/seaState';
+import { vesselSwayOffsetDeg } from '../domain/seaState/vesselSway';
 import { OCEAN_INTRO_COPY } from '../domain/oceanIntro/oceanIntroCopy';
 import {
   prefersReducedMotion,
@@ -28,6 +30,8 @@ import {
 } from './oceanMapLifeModel';
 
 const TRAIL_SOURCE_ID = 'caelus-ocean-trails-24h';
+/** The own ship's icon layer in MaritimeMapScene. */
+const VESSEL_SYMBOL_LAYER_ID = 'active-vessel-atlas-symbol';
 const TRAIL_GLOW_LAYER_ID = 'caelus-ocean-trails-24h-glow';
 const TRAIL_LINE_LAYER_ID = 'caelus-ocean-trails-24h-line';
 const RING_SOURCE_ID = 'caelus-ship-status-rings';
@@ -224,6 +228,32 @@ export const OceanMapLifeLayer: React.FC<OceanMapLifeLayerProps> = ({
       // Ignore MapLibre style-reload races safely
     }
   }, [effectiveWindKn, enabled, liveAisVessels, map, routeCoords, styleVersion]);
+
+  // Prompt 21.6: the own ship's icon swings with the real roll and wave period at its position.
+  const wavePeriodS = seaSample?.wavePeriodS ?? null;
+  useEffect(() => {
+    if (!enabled || !map || reduced || perfTier === 'static' || swayRollDeg === null || wavePeriodS === null) return;
+    const heading = ['coalesce', ['get', 'headingDeg'], 0];
+    const timer = window.setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      try {
+        if (map.isStyleLoaded() && map.getLayer(VESSEL_SYMBOL_LAYER_ID)) {
+          const offset = vesselSwayOffsetDeg(swayRollDeg, wavePeriodS, Date.now());
+          map.setLayoutProperty(VESSEL_SYMBOL_LAYER_ID, 'icon-rotate', ['+', heading, offset] as never);
+        }
+      } catch {
+        // ignore mid-reload
+      }
+    }, 150);
+    return () => {
+      window.clearInterval(timer);
+      try {
+        if (map.getLayer(VESSEL_SYMBOL_LAYER_ID)) map.setLayoutProperty(VESSEL_SYMBOL_LAYER_ID, 'icon-rotate', heading as never);
+      } catch {
+        // map already gone
+      }
+    };
+  }, [enabled, map, perfTier, reduced, swayRollDeg, wavePeriodS]);
 
   // Animate flowing route dash-array & SVG wind flow streamlines (paused under reduced-motion)
   useEffect(() => {
