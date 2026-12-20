@@ -151,7 +151,7 @@ const VOICE_UI_TEXT: Record<
     pillLabel: 'CAELUS Çekirdek',
     title: 'CAELUS Çekirdek · Merkezi Beyin',
     enginePrefix: 'Aktif Motor:',
-    translatorSlmPrefix: 'Yerel Model Katmanı',
+    translatorSlmPrefix: 'Cihazdaki model',
     translatorDeterministic: 'CAELUS Çekirdek · Deterministik Beyin • 0 Halüsinasyon',
     welcome:
       'CAELUS Çekirdek hazır. Sesli veya yazılı talimatla haritada rota açabilir, hız değiştirebilir, klas maliyeti inceleyebilir, canlı araştırma yapabilir veya 90 saniyelik brifing dinleyebilirsiniz.',
@@ -178,7 +178,7 @@ const VOICE_UI_TEXT: Record<
     pillLabel: 'CAELUS Core',
     title: 'CAELUS Core · Central Brain',
     enginePrefix: 'Active Engine:',
-    translatorSlmPrefix: 'Local Model Tier',
+    translatorSlmPrefix: 'On-device model',
     translatorDeterministic: 'CAELUS Core · Deterministic Brain • 0 Hallucinations',
     welcome:
       'CAELUS Core is ready. Ask by voice or text in TR, EN, EL or FR to open routes, change speed, check class costs, follow live AIS or research regulations.',
@@ -205,7 +205,7 @@ const VOICE_UI_TEXT: Record<
     pillLabel: 'Πυρήνας CAELUS',
     title: 'Πυρήνας CAELUS · Κεντρική Ενορχήστρωση',
     enginePrefix: 'Ενεργή Μηχανή:',
-    translatorSlmPrefix: 'Τοπικό Μοντέλο',
+    translatorSlmPrefix: 'Μοντέλο στη συσκευή',
     translatorDeterministic: 'Πυρήνας CAELUS · Ντετερμινιστική Μηχανή • 0 παραισθήσεις',
     welcome:
       'Ο Πυρήνας CAELUS είναι έτοιμος. Χρησιμοποιήστε TR, EN, EL ή FR για δρομολόγια, ταχύτητα, κόστος κλάσης, ζωντανό AIS ή έρευνα κανονισμών.',
@@ -232,7 +232,7 @@ const VOICE_UI_TEXT: Record<
     pillLabel: 'Noyau CAELUS',
     title: 'Noyau CAELUS · Orchestrateur',
     enginePrefix: 'Moteur actif :',
-    translatorSlmPrefix: 'Niveau Modèle Local',
+    translatorSlmPrefix: "Modèle sur l'appareil",
     translatorDeterministic: 'Noyau CAELUS · Cerveau Déterministe • 0 hallucination',
     welcome:
       'Noyau CAELUS prêt. Interrogez-le en TR, EN, EL ou FR sur les routes, la vitesse, les coûts de classe, l’AIS en direct et la veille maritime.',
@@ -369,7 +369,9 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
     probeLocalSlmTranslator().then((probe) => {
       if (!active) return;
       if (probe.engine === 'ollama' || probe.engine === 'llamacpp') {
-        setTranslatorLabel(`${VOICE_UI_TEXT[lang].translatorSlmPrefix}: ${probe.modelName || 'SLM'}`);
+        setTranslatorLabel(
+          probe.modelName ? `${VOICE_UI_TEXT[lang].translatorSlmPrefix}: ${probe.modelName}` : VOICE_UI_TEXT[lang].translatorSlmPrefix
+        );
       } else {
         setTranslatorLabel(VOICE_UI_TEXT[lang].translatorDeterministic);
       }
