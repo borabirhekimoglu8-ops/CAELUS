@@ -39,7 +39,7 @@
      ========================================================================== */
 
   /* Base Deep Ocean Sapphire Ground (#071729 -> #040B14) & Sacred Logo Gold (#C4A66F / #F5E7C6) */
-  --caelus-canvas: #040B14;
+  --caelus-canvas: #7A1F1F; /* 25.K1 throwaway: must turn the visual job red */
   --caelus-canvas-oklch: oklch(0.13 0.025 250);
   --caelus-canvas-gradient: linear-gradient(180deg, #071729 0%, #040B14 100%);
   --caelus-rail-bg: #05101E;
@@ -165,7 +165,7 @@ body {
   margin: 0;
   padding: 0;
   color-scheme: dark;
-  background-color: #7A1F1F; /* 25.K1 throwaway: must turn the visual job red */
+  background-color: var(--caelus-canvas);
   background-image: var(--caelus-canvas-gradient);
   color: var(--caelus-ink-primary);
   font-family: var(--caelus-font-sans);
