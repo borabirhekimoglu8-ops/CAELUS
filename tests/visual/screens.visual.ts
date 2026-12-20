@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 /**
- * Prompt 25.1: the top-level screens, compared with `main` at 1440 / 1024 / 390.
+ * Prompt 25.1: the top-level screens, compared with `main` at 1440 / 1024 / 768 / 390.
  *
  * Live data would make two runs minutes apart differ, so every `/api/*` call answers with the same
  * "no data" reply and the clock is fixed: what is compared is the design (layout, type, colour,
