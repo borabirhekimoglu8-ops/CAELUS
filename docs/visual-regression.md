@@ -2,7 +2,7 @@
 
 Every PR to `main` runs `.github/workflows/visual-regression.yml`:
 
-1. It builds `main` and takes screenshots of the top-level screens (home, fleet, agencies, manifests, executive, world monitor, market, vault, Çekirdek) at 1440, 1024 and 390 px wide.
+1. It builds `main` and takes screenshots of the top-level screens (home, fleet, agencies, manifests, executive, world monitor, market, vault, Çekirdek) at 1440, 1024, 768 and 390 px wide.
 2. It builds the PR and takes the same screenshots.
 3. If more than 1% of the pixels of a screen differ, the job turns red and the diff images are uploaded as the `visual-regression-diff` artifact.
 
