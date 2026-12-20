@@ -46,6 +46,8 @@ export interface CompanyMember {
   display_name: string;
   role: CompanyRole;
   created_at: string;
+  /** Ships this member looks after (prompt 22.7). */
+  ships?: { id: string; name: string; imo: string }[];
 }
 
 export interface CompanyInvite {
@@ -127,6 +129,8 @@ export const companyApi = {
   setRole: (cid: string, uid: string, role: CompanyRole) =>
     call<{ members: CompanyMember[] }>('PATCH', `${c(cid)}/members/${encodeURIComponent(uid)}`, { role }),
   removeMember: (cid: string, uid: string) => call<{ ok: true }>('DELETE', `${c(cid)}/members/${encodeURIComponent(uid)}`),
+  setMemberShips: (cid: string, uid: string, shipIds: string[]) =>
+    call<{ members: CompanyMember[] }>('PUT', `${c(cid)}/members/${encodeURIComponent(uid)}/ships`, { ship_ids: shipIds }),
   invites: (cid: string) => call<{ invites: CompanyInvite[] }>('GET', `${c(cid)}/invites`),
   createInvite: (cid: string, role: CompanyRole, note: string) =>
     call<{ invite: CompanyInvite }>('POST', `${c(cid)}/invites`, { role, note }),

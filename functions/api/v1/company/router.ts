@@ -304,8 +304,57 @@ async function listMembers(db: D1DatabaseLike, cid: string) {
         WHERE m.company_id = ? ORDER BY CASE m.role WHEN 'owner' THEN 0 WHEN 'admin' THEN 1 WHEN 'fleet_manager' THEN 2 ELSE 3 END, u.display_name`
     )
     .bind(cid)
-    .all();
-  return results;
+    .all<Record<string, unknown> & { user_id: string }>();
+  // Prompt 22.7: the ships each member looks after.
+  const { results: links } = await db
+    .prepare(
+      `SELECT r.user_id, s.id, s.name, s.imo FROM ship_responsibles r JOIN ships s ON s.id = r.ship_id
+        WHERE r.company_id = ? ORDER BY s.name`
+    )
+    .bind(cid)
+    .all<{ user_id: string; id: string; name: string; imo: string }>();
+  const byUser = new Map<string, { id: string; name: string; imo: string }[]>();
+  for (const l of links ?? []) {
+    const list = byUser.get(l.user_id) ?? [];
+    list.push({ id: l.id, name: l.name, imo: l.imo });
+    byUser.set(l.user_id, list);
+  }
+  return (results ?? []).map((m) => ({ ...m, ships: byUser.get(m.user_id) ?? [] }));
+}
+
+const MAX_RESPONSIBLE_SHIPS = 200;
+
+/** Prompt 22.7: replace the set of ships a member looks after. Fleet managers and above. */
+async function setMemberShips(db: D1DatabaseLike, user: SessionUser, cid: string, uid: string, request: Request) {
+  const body = await readJson(request);
+  const raw = body.ship_ids;
+  if (!Array.isArray(raw) || raw.length > MAX_RESPONSIBLE_SHIPS || !raw.every((x) => typeof x === 'string' && /^[A-Za-z0-9_-]{4,64}$/.test(x))) {
+    throw new HttpError(422, 'INVALID_SHIP_IDS');
+  }
+  const shipIds = [...new Set(raw as string[])];
+  const member = await db
+    .prepare('SELECT 1 AS ok FROM memberships WHERE company_id = ? AND user_id = ?')
+    .bind(cid, uid)
+    .first<{ ok: number }>();
+  if (!member) throw new HttpError(404, 'MEMBER_NOT_FOUND');
+  if (shipIds.length) {
+    const { results } = await db
+      .prepare(`SELECT id FROM ships WHERE company_id = ? AND id IN (${shipIds.map(() => '?').join(',')})`)
+      .bind(cid, ...shipIds)
+      .all<{ id: string }>();
+    if ((results ?? []).length !== shipIds.length) throw new HttpError(422, 'SHIP_NOT_IN_COMPANY');
+  }
+  const now = new Date().toISOString();
+  await db.batch([
+    db.prepare('DELETE FROM ship_responsibles WHERE company_id = ? AND user_id = ?').bind(cid, uid),
+    ...shipIds.map((sid) =>
+      db
+        .prepare('INSERT INTO ship_responsibles (company_id, ship_id, user_id, assigned_by, assigned_at) VALUES (?, ?, ?, ?, ?)')
+        .bind(cid, sid, uid, user.id, now)
+    ),
+  ]);
+  await audit(db, cid, user.id, 'member.ships', `${uid}:${shipIds.length}`);
+  return jsonResponse({ ok: true, members: await listMembers(db, cid) });
 }
 
 async function ownerCount(db: D1DatabaseLike, cid: string): Promise<number> {
@@ -354,7 +403,10 @@ async function removeMember(db: D1DatabaseLike, user: SessionUser, myRole: Compa
     if (roleAtLeast(target.role, 'admin') && myRole !== 'owner') throw new HttpError(403, 'ONLY_OWNER_CAN_CHANGE_ADMINS');
   }
   if (target.role === 'owner' && (await ownerCount(db, cid)) <= 1) throw new HttpError(409, 'COMPANY_NEEDS_AN_OWNER');
-  await db.prepare('DELETE FROM memberships WHERE company_id = ? AND user_id = ?').bind(cid, uid).run();
+  await db.batch([
+    db.prepare('DELETE FROM ship_responsibles WHERE company_id = ? AND user_id = ?').bind(cid, uid),
+    db.prepare('DELETE FROM memberships WHERE company_id = ? AND user_id = ?').bind(cid, uid),
+  ]);
   await audit(db, cid, user.id, self ? 'member.leave' : 'member.remove', uid);
   return jsonResponse({ ok: true });
 }
@@ -552,6 +604,7 @@ async function deleteShip(db: D1DatabaseLike, env: PagesEnv, user: SessionUser, 
   if (env.SHIP_PHOTOS) for (const r of results) await env.SHIP_PHOTOS.delete(r.storage_key);
   await db.batch([
     db.prepare('DELETE FROM ship_photos WHERE ship_id = ?').bind(sid),
+    db.prepare('DELETE FROM ship_responsibles WHERE ship_id = ? AND company_id = ?').bind(sid, cid),
     db.prepare('DELETE FROM ships WHERE id = ? AND company_id = ?').bind(sid, cid),
   ]);
   await audit(db, cid, user.id, 'ship.delete', sid);
@@ -705,6 +758,7 @@ export async function handleCompanyApi(
         }
         await db.batch([
           db.prepare('DELETE FROM ship_photos WHERE company_id = ?').bind(cid),
+          db.prepare('DELETE FROM ship_responsibles WHERE company_id = ?').bind(cid),
           db.prepare('DELETE FROM ships WHERE company_id = ?').bind(cid),
           db.prepare('DELETE FROM invites WHERE company_id = ?').bind(cid),
           db.prepare('DELETE FROM memberships WHERE company_id = ?').bind(cid),
@@ -748,6 +802,11 @@ export async function handleCompanyApi(
         return await changeMemberRole(db, user, myRole, m[1], m[2], request);
       }
       if (method === 'DELETE') return await removeMember(db, user, myRole, m[1], m[2]);
+    }
+    m = new RegExp(`^/api/v1/companies/${ID}/members/${ID}/ships$`).exec(pathname);
+    if (m && method === 'PUT') {
+      await requireMember(db, user, m[1], 'fleet_manager');
+      return await setMemberShips(db, user, m[1], m[2], request);
     }
 
     m = new RegExp(`^/api/v1/companies/${ID}/invites$`).exec(pathname);

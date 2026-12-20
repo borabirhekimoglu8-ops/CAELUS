@@ -120,6 +120,46 @@ describe('company ecosystem API', () => {
     expect([...env.SHIP_PHOTOS.store.keys()].filter((k) => k.startsWith('ship-photo/'))).toHaveLength(0);
   });
 
+  it('assigns ships to a team member and keeps the list honest (prompt 22.7)', async () => {
+    const env = { DB: createD1(), SHIP_PHOTOS: createKv() };
+    const owner = client(env);
+    const crew = client(env);
+    await owner('POST', '/api/v1/auth/register', { email: 'own@x.dev', password: 'correct horse battery', display_name: 'Own' });
+    const cid = (await owner('POST', '/api/v1/companies', { legal_name: 'Ege Hat A.Ş.', country_iso2: 'TR' })).body.company.id as string;
+    const s1 = (await owner('POST', `/api/v1/companies/${cid}/ships`, { imo: '9074729', name: 'EGE KARA' })).body.ship.id as string;
+    const other = (await owner('POST', '/api/v1/companies', { legal_name: 'Başka Hat A.Ş.', country_iso2: 'TR' })).body.company.id as string;
+    const foreign = (await owner('POST', `/api/v1/companies/${other}/ships`, { imo: '9074729', name: 'BAŞKA' })).body.ship.id as string;
+
+    const inv = await owner('POST', `/api/v1/companies/${cid}/invites`, { role: 'viewer' });
+    await crew('POST', '/api/v1/auth/register', { email: 'c@x.dev', password: 'another long pass', display_name: 'Crew' });
+    await crew('POST', '/api/v1/invites/accept', { code: inv.body.invite.code });
+    let members = (await owner('GET', `/api/v1/companies/${cid}/members`)).body.members;
+    const crewId = members.find((m: any) => m.email === 'c@x.dev').user_id as string;
+    expect(members.every((m: any) => Array.isArray(m.ships) && m.ships.length === 0)).toBe(true);
+
+    const url = `/api/v1/companies/${cid}/members/${crewId}/ships`;
+    expect((await crew('PUT', url, { ship_ids: [s1] })).status).toBe(403);
+    expect((await owner('PUT', url, { ship_ids: 'x' })).status).toBe(422);
+    expect((await owner('PUT', url, { ship_ids: [foreign] })).body.error).toBe('SHIP_NOT_IN_COMPANY');
+    expect((await owner('PUT', `/api/v1/companies/${cid}/members/nobody1/ships`, { ship_ids: [] })).status).toBe(404);
+
+    const set = await owner('PUT', url, { ship_ids: [s1, s1] });
+    expect(set.status).toBe(200);
+    expect(set.body.members.find((m: any) => m.user_id === crewId).ships).toEqual([{ id: s1, name: 'EGE KARA', imo: '9074729' }]);
+    members = (await crew('GET', `/api/v1/companies/${cid}/members`)).body.members;
+    expect(members.find((m: any) => m.user_id === crewId).ships).toHaveLength(1);
+
+    // Deleting the ship clears its assignments; removing the member clears the rest.
+    const s2 = (await owner('POST', `/api/v1/companies/${cid}/ships`, { imo: '9176187', name: 'EGE MAVİ' })).body.ship.id as string;
+    await owner('PUT', url, { ship_ids: [s1, s2] });
+    expect((await owner('DELETE', `/api/v1/companies/${cid}/ships/${s2}`)).status).toBe(200);
+    members = (await owner('GET', `/api/v1/companies/${cid}/members`)).body.members;
+    expect(members.find((m: any) => m.user_id === crewId).ships.map((x: any) => x.id)).toEqual([s1]);
+    expect((await owner('DELETE', `/api/v1/companies/${cid}/members/${crewId}`)).status).toBe(200);
+    const left = await env.DB.prepare('SELECT COUNT(*) AS n FROM ship_responsibles').first<{ n: number }>();
+    expect(left?.n).toBe(0);
+  });
+
   it('validates ship fields', () => {
     expect(isValidImo('9074729')).toBe(true);
     expect(isValidImo('9074720')).toBe(false);
