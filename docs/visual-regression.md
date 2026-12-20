@@ -19,3 +19,7 @@ npm run build
 CAELUS_VISUAL_SNAPSHOT_DIR=/tmp/caelus-visual npx playwright test -c playwright.visual.config.ts --update-snapshots   # on main
 CAELUS_VISUAL_SNAPSHOT_DIR=/tmp/caelus-visual npx playwright test -c playwright.visual.config.ts                      # on your branch
 ```
+
+## Bundle size
+
+The same job builds `main` and the PR, so it also writes their bundle sizes side by side to the run summary (`scripts/bundle-size-report.mjs`): the entry script, all JS and CSS (gzip), the whole `dist/`, and the chunks that grew or shrank the most. It only reports. The 250 KB gzip budget for the entry script stays in `caelus-ci.yml`.
