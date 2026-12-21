@@ -154,3 +154,14 @@ This document records every external public dataset and feed used by the global 
 - **Capabilities (`src/domain/ports/portLocaleUnits.ts`):**
   - Resolves IANA time zone and local clock directly from port coordinates (`lat, lon`).
   - Persists user-preferred units (`nm`/`km`, `kn`/`m/s`/`km/h`, `m`/`ft`, `°C`/`°F`, `USD`/`EUR`/`GBP`/`TRY`) in `localStorage` and converts port physical depths & tide ranges accordingly.
+
+---
+
+## Port twin geometry: OpenStreetMap through Overpass (prompt 13, Track A4)
+
+- **Endpoint:** `https://overpass-api.de/api/interpreter` (keyless), read once a week by `scripts/build-port-twin.mjs` (`.github/workflows/port-twin-osm.yml`, Mondays 03:17 UTC).
+- **What:** quays, piers, breakwaters and groynes (`man_made`), berths, anchorages and harbour basins (`seamark:type`), docks, harbour water and coastline inside each port twin box. Only `kind`, `name`, `ref` and the OSM id are kept.
+- **Licence:** ODbL 1.0. The 3D view shows "© OpenStreetMap contributors (ODbL)" linked to `https://www.openstreetmap.org/copyright`; the published file carries the same attribution.
+- **Published as:** `sea-twin-latest/port_twin_<unlocode>_osm.geojson`, served by `GET /api/v1/sea-twin/port-twin?port=NLRTM&layer=osm` behind `sea_twin_beta`.
+- **Ships:** `layer=ships` is the hourly AIS snapshot inside the same box from the sea twin run (Open Waters, keyless). It holds no MMSI or name. A ship with no believable AIS length is drawn at its type's usual size and marked `lengthFromType`.
+- **Time control:** the view moves ships only to horizons the port's sea twin area has measured, each with its measured p90 error ring; ships without a measured band stay where they were seen, faded.

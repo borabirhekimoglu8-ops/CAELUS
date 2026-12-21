@@ -305,3 +305,101 @@ test.describe('Track A2 sea twin future view (sea_twin_beta)', () => {
     await proof(page, 'sea-twin-windows-list.png');
   });
 });
+
+// Track A4: the 3D port twin. Test fixtures only; the live files come from the hourly run.
+const TWIN_ACCURACY = {
+  ...ACCURACY,
+  buckets: [
+    ...ACCURACY.buckets,
+    bucket('rotterdam_approaches', 1, 'all', 300, 0.02, 0.9, 0.3, 1.8),
+    bucket('rotterdam_approaches', 1, 'dead_reckoning', 80, 0.6, 1.4, 1.5, 3.1),
+    bucket('rotterdam_approaches', 1, 'stationary', 200, 0, 0.05, 0, 0.05),
+  ],
+  measuredHorizons: { ...ACCURACY.measuredHorizons, rotterdam_approaches: [1] },
+};
+
+function twinShip(lat: number, lon: number, category: string, lengthM: number, sogKn: number, cogDeg: number | null, navStatus: number, lengthFromType = false) {
+  return { lat, lon, headingDeg: cogDeg, cogDeg, sogKn, navStatus, category, lengthM, lengthFromType, ageMin: 6 };
+}
+
+const TWIN_SHIPS = {
+  ok: true,
+  unlocode: 'NLRTM',
+  name: 'Rotterdam (Maasvlakte, Europoort, Botlek)',
+  area: 'rotterdam_approaches',
+  box: [51.86, 3.3, 52.12, 4.4],
+  generatedAtUtc: now,
+  ships: [
+    twinShip(51.955, 4.03, 'cargo', 399, 0, 270, 5),
+    twinShip(51.96, 4.05, 'cargo', 366, 0, 90, 5),
+    twinShip(51.95, 4.08, 'tanker', 250, 0, 180, 5),
+    twinShip(51.985, 4.0, 'cargo', 300, 11, 105, 0),
+    twinShip(51.982, 4.02, 'tug', 30, 7, 110, 0, true),
+    twinShip(51.99, 3.98, 'pilot', 20, 14, 280, 0),
+    twinShip(52.02, 3.62, 'tanker', 230, 0, 30, 1),
+  ],
+  counts: { tug: 1, pilot: 1, tanker: 2, cargo: 3, passenger: 0, service: 0, other: 0 },
+};
+
+const quay = (coords: Array<[number, number]>) => ({ type: 'Feature', properties: { kind: 'quay' }, geometry: { type: 'LineString', coordinates: coords } });
+const TWIN_OSM = {
+  ok: true,
+  type: 'FeatureCollection',
+  attribution: '© OpenStreetMap contributors (ODbL)',
+  features: [
+    quay([[4.02, 51.952], [4.04, 51.958], [4.06, 51.962]]),
+    quay([[4.07, 51.946], [4.09, 51.948]]),
+    { type: 'Feature', properties: { kind: 'breakwater' }, geometry: { type: 'LineString', coordinates: [[3.98, 51.975], [4.02, 51.975]] } },
+    { type: 'Feature', properties: { kind: 'berth', ref: 'fixture' }, geometry: { type: 'Point', coordinates: [4.05, 51.96] } },
+    {
+      type: 'Feature',
+      properties: { kind: 'anchorage', name: 'fixture anchorage' },
+      geometry: { type: 'Polygon', coordinates: [[[3.58, 52.0], [3.68, 52.0], [3.68, 52.05], [3.58, 52.05], [3.58, 52.0]]] },
+    },
+  ],
+};
+
+test.describe('Track A4 3D port twin (sea_twin_beta)', () => {
+  test('opens lazily, draws ships and OSM geometry, and scrubs only to measured horizons', async ({ page }) => {
+    await page.route('**/api/v1/sea-twin/accuracy', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(TWIN_ACCURACY) }));
+    await page.route((u) => u.pathname.endsWith('/api/v1/sea-twin/port-twin') && u.searchParams.get('layer') === 'ships', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(TWIN_SHIPS) })
+    );
+    await page.route((u) => u.pathname.endsWith('/api/v1/sea-twin/port-twin') && u.searchParams.get('layer') === 'osm', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(TWIN_OSM) })
+    );
+    await openWithFlag(page);
+    await page.getByTestId('sea-twin-tab-twin').click();
+    await page.getByTestId('port-twin-open').click();
+    const twin = page.getByTestId('port-twin-3d');
+    await expect(twin).toBeVisible({ timeout: 20_000 });
+    await expect(twin).toHaveAttribute('data-webgl', 'ok', { timeout: 20_000 });
+    await expect(twin).toHaveAttribute('data-ships', '7');
+    await expect(twin).toHaveAttribute('data-walls', '4');
+    await expect(twin).toHaveAttribute('data-anchorages', '1');
+    await expect(twin).toHaveAttribute('data-berths', '1');
+    await expect(page.getByTestId('port-twin-count-tug')).toContainText('1');
+    await expect(twin).toContainText('OpenStreetMap');
+    await expect(page.getByTestId('port-twin-horizon-6')).toBeDisabled();
+    await proof(page, 'port-twin-3d-now.png');
+
+    await page.getByTestId('port-twin-horizon-1').click();
+    await expect(twin).toHaveAttribute('data-projected', '7');
+    await expect(twin).toHaveAttribute('data-faded', '0');
+    await proof(page, 'port-twin-3d-plus1h.png');
+
+    await page.getByTestId('port-twin-close').click();
+    await expect(twin).toHaveCount(0);
+  });
+
+  test('says so when the twin is not published yet', async ({ page }) => {
+    await page.route('**/api/v1/sea-twin/accuracy', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(TWIN_ACCURACY) }));
+    await page.route((u) => u.pathname.endsWith('/api/v1/sea-twin/port-twin'), (route) =>
+      route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'NOT_MEASURED_YET' }) })
+    );
+    await openWithFlag(page);
+    await page.getByTestId('sea-twin-tab-twin').click();
+    await page.getByTestId('port-twin-open').click();
+    await expect(page.getByTestId('port-twin-not-yet')).toBeVisible({ timeout: 20_000 });
+  });
+});

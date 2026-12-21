@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 // Keep in step with PORT_TWINS in src/domain/seaTwin/portTwin.ts.
-const PORTS = [{ unlocode: 'NLRTM', box: [51.86, 3.9, 52.02, 4.4] }];
+const PORTS = [{ unlocode: 'NLRTM', box: [51.86, 3.3, 52.12, 4.4] }];
 const ENDPOINT = 'https://overpass-api.de/api/interpreter';
 const UA = 'CAELUS-Maritime port-twin builder (+https://github.com/borabirhekimoglu8-ops/CAELUS)';
 
