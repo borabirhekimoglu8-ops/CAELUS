@@ -21,7 +21,8 @@ import { gunzipSync, gzipSync } from 'node:zlib';
 import { createOpenWatersProvider } from '../functions/api/v1/ais/_providers/openwaters';
 import { routeAisPositions } from '../functions/api/v1/ais/_providers/router';
 import { TokenBucket } from '../functions/api/v1/ais/_providers/types';
-import { SEA_TWIN_AREAS } from '../src/domain/seaTwin/areas';
+import { SEA_TWIN_AREAS, type SeaTwinAreaId } from '../src/domain/seaTwin/areas';
+import { meanSpeedFactors } from '../src/domain/seaTwin/seaSpeed';
 import {
   addOrigins,
   buildAccuracy,
@@ -212,7 +213,10 @@ async function main(): Promise<void> {
   const windowsScored = runWindows((state.windows ??= emptyWindowsState()), windowRead.inputs, nowMs);
   const congestion = runCongestion((state.congestion ??= emptyCongestionState()), observations.values(), nowMs, ctx.congestionPorts, ctx);
   const scored = scoreOrigins(state, observations, nowMs, ctx);
-  const added = addOrigins(state, observations.values());
+  // Sea-state speed factors per area from this run's forecast, for the challenger only.
+  const seaFactors: Partial<Record<SeaTwinAreaId, Array<number | null>>> = {};
+  for (const w of windowRead.inputs) seaFactors[w.area] = meanSpeedFactors(w.current, w.hourly, nowMs);
+  const added = addOrigins(state, observations.values(), seaFactors);
   pruneState(state, nowMs);
   state.runs += 1;
   state.firstRunAtUtc ??= new Date(nowMs).toISOString();
@@ -288,6 +292,19 @@ async function main(): Promise<void> {
     ''
   );
   lines.push(...twinLines, '');
+  lines.push(
+    'Challenger: dead reckoning with sea-state speed factor (Kwon-type loss, src/domain/seaTwin/seaSpeed.ts), scored on the same ships as plain dead reckoning; not shown on the map.',
+    `Areas with a factor this run: ${Object.entries(seaFactors).filter(([, f]) => f?.some((x) => x !== null)).map(([a, f]) => `${a} [${f!.map((x) => x ?? '-').join(', ')}]`).join('; ') || 'none'}.`,
+    '',
+    '| Area | Horizon (h) | Scored | Challenger p50 / p90 (nm) | Plain DR p50 / p90 (nm) | Challenger closer |',
+    '|---|---|---|---|---|---|',
+    ...((accuracy.challengers ?? []).length
+      ? accuracy.challengers!.map(
+          (c) => `| ${c.area} | ${c.horizonH} | ${c.n} | ${c.p50Nm} / ${c.p90Nm} | ${c.plainP50Nm} / ${c.plainP90Nm} | ${c.closerShare === null ? '' : `${Math.round(c.closerShare * 100)} %`} |`
+        )
+      : ['| (nothing scored yet) | | | | | |']),
+    ''
+  );
   lines.push(
     `Weather windows (wave <= ${windowsSummary.limits.waveHeightM} m and wind <= ${windowsSummary.limits.windKn} kn, CAELUS sea-state service at ${seaStateBase}). Areas read: ${windowRead.inputs.length}/${SEA_TWIN_AREAS.length}${windowRead.failed.length ? ` (failed: ${windowRead.failed.join(', ')})` : ''}. Forecasts scored this run: ${windowsScored}.`,
     '',
