@@ -1,0 +1,484 @@
+import { describe, expect, it, vi } from 'vitest';
+import { ensureD1Schema } from '../../functions/api/_d1_migrate';
+import {
+  AIS_HISTORY_DAILY_WRITE_CAP,
+  clearAisHistoryPortCacheForTests,
+  recordAisHistoryCronTick,
+  type AisHistoryInputFix,
+  type PortGeoEntry,
+} from '../../functions/api/v1/_ais_history';
+import { onRequestGet as coverageGet } from '../../functions/api/v1/ais/history/coverage';
+import {
+  AisHistoryCoverageReplySchema,
+  fetchAisHistoryCoverage,
+} from '../../src/contracts/aisHistory';
+import { createD1 } from '../helpers/d1Sqlite';
+
+const SAMPLE_PORTS: PortGeoEntry[] = [
+  { unlocode: 'TRIZM', lat: 38.4388, lon: 27.1456 },
+  {
+    unlocode: 'GRPIR',
+    lat: 37.9422,
+    lon: 23.6418,
+    // Small polygon around Piraeus basin [lon, lat]
+    polygon: [
+      [23.60, 37.92],
+      [23.68, 37.92],
+      [23.68, 37.97],
+      [23.60, 37.97],
+    ],
+  },
+];
+
+describe('Prompt 26.1: AIS history store (D1 recorder, cap, retention, coverage)', () => {
+  it('buckets fixes into 10-minute windows, keeps fix observed_utc, and skips stationary repeats unless nav_status changes', async () => {
+    clearAisHistoryPortCacheForTests();
+    const db = createD1();
+    const t0 = Date.parse('2026-12-21T10:07:00.000Z');
+
+    // Two fixes in the same 10-minute bucket (10:00..10:10): only 1 row written, using fix observed_utc (not nowMs).
+    const r1 = await recordAisHistoryCronTick(
+      { DB: db },
+      {
+        nowMs: t0,
+        ports: SAMPLE_PORTS,
+        fixes: [
+          {
+            mmsi: '271000101',
+            imo: '9074729',
+            ship_type: 60,
+            lat: 38.2000,
+            lon: 26.8000,
+            sog_kn: 12.4,
+            cog_deg: 270,
+            nav_status: 0,
+            source: 'openwaters',
+            observed_utc: '2026-12-21T10:02:15.000Z',
+          },
+          {
+            mmsi: '271000101',
+            imo: '9074729',
+            ship_type: 60,
+            lat: 38.2020,
+            lon: 26.8050,
+            sog_kn: 12.6,
+            cog_deg: 271,
+            nav_status: 0,
+            source: 'openwaters',
+            observed_utc: '2026-12-21T10:05:30.000Z',
+          },
+        ],
+      }
+    );
+    expect(r1.writtenPoints).toBe(1);
+
+    const rowsAfter1 = db.raw
+      .prepare('SELECT mmsi, bucket_utc, lat, lon, observed_utc, nav_status FROM ais_track_points ORDER BY bucket_utc ASC')
+      .all() as Array<{ mmsi: string; bucket_utc: string; lat: number; lon: number; observed_utc: string; nav_status: number }>;
+    expect(rowsAfter1).toHaveLength(1);
+    expect(rowsAfter1[0].bucket_utc).toBe('2026-12-21T10:00:00.000Z');
+    expect(rowsAfter1[0].observed_utc).toBe('2026-12-21T10:05:30.000Z');
+
+    // Next 10-minute bucket, ship moved <= 0.05 NM (~0.005 NM) and same nav_status -> NO write.
+    const r2 = await recordAisHistoryCronTick(
+      { DB: db },
+      {
+        nowMs: Date.parse('2026-12-21T10:16:00.000Z'),
+        ports: SAMPLE_PORTS,
+        fixes: [
+          {
+            mmsi: '271000101',
+            lat: 38.20205,
+            lon: 26.80505,
+            sog_kn: 0.0,
+            cog_deg: 271,
+            nav_status: 0,
+            source: 'openwaters',
+            observed_utc: '2026-12-21T10:14:00.000Z',
+          },
+        ],
+      }
+    );
+    expect(r2.writtenPoints).toBe(0);
+    expect(r2.skippedStationaryOrDup).toBe(1);
+
+    // Same stationary coordinates in the next bucket, but nav_status changed (0 -> 1 At Anchor) -> WRITTEN.
+    const r3 = await recordAisHistoryCronTick(
+      { DB: db },
+      {
+        nowMs: Date.parse('2026-12-21T10:25:00.000Z'),
+        ports: SAMPLE_PORTS,
+        fixes: [
+          {
+            mmsi: '271000101',
+            lat: 38.20205,
+            lon: 26.80505,
+            sog_kn: 0.0,
+            cog_deg: 271,
+            nav_status: 1,
+            source: 'openwaters',
+            observed_utc: '2026-12-21T10:22:00.000Z',
+          },
+        ],
+      }
+    );
+    expect(r3.writtenPoints).toBe(1);
+
+    // Next bucket, moved > 0.05 NM -> WRITTEN.
+    const r4 = await recordAisHistoryCronTick(
+      { DB: db },
+      {
+        nowMs: Date.parse('2026-12-21T10:35:00.000Z'),
+        ports: SAMPLE_PORTS,
+        fixes: [
+          {
+            mmsi: '271000101',
+            lat: 38.2200,
+            lon: 26.8200,
+            sog_kn: 11.2,
+            cog_deg: 45,
+            nav_status: 1,
+            source: 'openwaters',
+            observed_utc: '2026-12-21T10:32:00.000Z',
+          },
+        ],
+      }
+    );
+    expect(r4.writtenPoints).toBe(1);
+    const total = db.raw.prepare('SELECT COUNT(*) AS n FROM ais_track_points').get() as { n: number };
+    expect(total.n).toBe(3);
+  });
+
+  it('rejects fixes whose observed_utc is older than 2 hours', async () => {
+    const db = createD1();
+    const nowMs = Date.parse('2026-12-21T12:00:00.000Z');
+    const res = await recordAisHistoryCronTick(
+      { DB: db },
+      {
+        nowMs,
+        ports: SAMPLE_PORTS,
+        fixes: [
+          {
+            mmsi: '230111222',
+            lat: 60.15,
+            lon: 24.95,
+            sog_kn: 9.0,
+            cog_deg: 180,
+            nav_status: 0,
+            source: 'digitraffic',
+            observed_utc: '2026-12-21T09:59:59.000Z', // 2h 00m 01s old -> rejected
+          },
+          {
+            mmsi: '230111333',
+            lat: 60.16,
+            lon: 24.96,
+            sog_kn: 9.5,
+            cog_deg: 180,
+            nav_status: 0,
+            source: 'digitraffic',
+            observed_utc: '2026-12-21T10:05:00.000Z', // 1h 55m old -> accepted
+          },
+        ],
+      }
+    );
+    expect(res.skippedOldOrInvalid).toBe(1);
+    expect(res.writtenPoints).toBe(1);
+    const rows = db.raw.prepare('SELECT mmsi, observed_utc FROM ais_track_points').all() as Array<{ mmsi: string; observed_utc: string }>;
+    expect(rows).toEqual([{ mmsi: '230111333', observed_utc: '2026-12-21T10:05:00.000Z' }]);
+  });
+
+  it('opens a port call on first SOG < 0.5 kn fix within 1.5 NM (or polygon) and closes it on first fix outside', async () => {
+    const db = createD1();
+
+    // 1. Passing nearby Izmir at 8 kn -> NOT a port call yet.
+    const t1 = Date.parse('2026-12-21T08:05:00.000Z');
+    const r1 = await recordAisHistoryCronTick(
+      { DB: db },
+      {
+        nowMs: t1,
+        ports: SAMPLE_PORTS,
+        fixes: [
+          {
+            mmsi: '271000202',
+            imo: '9074729',
+            ship_type: 60,
+            lat: 38.4400,
+            lon: 27.1460,
+            sog_kn: 8.0,
+            cog_deg: 90,
+            nav_status: 0,
+            source: 'openwaters',
+            observed_utc: '2026-12-21T08:02:00.000Z',
+          },
+        ],
+      }
+    );
+    expect(r1.openedPortCalls).toBe(0);
+
+    // 2. Berthed in Izmir (0.1 NM from port point, SOG 0.1 kn) -> opens port call.
+    const t2 = Date.parse('2026-12-21T08:16:00.000Z');
+    const r2 = await recordAisHistoryCronTick(
+      { DB: db },
+      {
+        nowMs: t2,
+        ports: SAMPLE_PORTS,
+        fixes: [
+          {
+            mmsi: '271000202',
+            imo: '9074729',
+            ship_type: 60,
+            lat: 38.4390,
+            lon: 27.1458,
+            sog_kn: 0.1,
+            cog_deg: 90,
+            nav_status: 5,
+            source: 'openwaters',
+            observed_utc: '2026-12-21T08:12:00.000Z',
+          },
+        ],
+      }
+    );
+    expect(r2.openedPortCalls).toBe(1);
+    expect(r2.closedPortCalls).toBe(0);
+
+    // 3. Still berthed in Izmir 10 min later -> stays open, no duplicate port call.
+    const t3 = Date.parse('2026-12-21T08:26:00.000Z');
+    const r3 = await recordAisHistoryCronTick(
+      { DB: db },
+      {
+        nowMs: t3,
+        ports: SAMPLE_PORTS,
+        fixes: [
+          {
+            mmsi: '271000202',
+            imo: '9074729',
+            ship_type: 60,
+            lat: 38.4390,
+            lon: 27.1458,
+            sog_kn: 0.0,
+            cog_deg: 90,
+            nav_status: 5,
+            source: 'openwaters',
+            observed_utc: '2026-12-21T08:22:00.000Z',
+          },
+        ],
+      }
+    );
+    expect(r3.openedPortCalls).toBe(0);
+    expect(r3.closedPortCalls).toBe(0);
+
+    // 4. Departed outside 1.5 NM (~5 NM west) -> closes open port call with departed_utc.
+    const t4 = Date.parse('2026-12-21T11:05:00.000Z');
+    const r4 = await recordAisHistoryCronTick(
+      { DB: db },
+      {
+        nowMs: t4,
+        ports: SAMPLE_PORTS,
+        fixes: [
+          {
+            mmsi: '271000202',
+            imo: '9074729',
+            ship_type: 60,
+            lat: 38.4388,
+            lon: 27.0400,
+            sog_kn: 13.5,
+            cog_deg: 270,
+            nav_status: 0,
+            source: 'openwaters',
+            observed_utc: '2026-12-21T11:01:00.000Z',
+          },
+        ],
+      }
+    );
+    expect(r4.closedPortCalls).toBe(1);
+
+    const calls = db.raw
+      .prepare('SELECT mmsi, imo, ship_type, unlocode, arrived_utc, departed_utc, source FROM ais_port_calls')
+      .all() as Array<Record<string, unknown>>;
+    expect(calls).toEqual([
+      {
+        mmsi: '271000202',
+        imo: '9074729',
+        ship_type: 60,
+        unlocode: 'TRIZM',
+        arrived_utc: '2026-12-21T08:12:00.000Z',
+        departed_utc: '2026-12-21T11:01:00.000Z',
+        source: 'openwaters',
+      },
+    ]);
+  });
+
+  it('enforces the 35,000 writes/day cap via ais_history_coverage and logs caelus_ais_history_cap', async () => {
+    const db = createD1();
+    await ensureD1Schema(db);
+    db.raw
+      .prepare("INSERT INTO ais_history_coverage (source, day_utc, points, ships) VALUES ('openwaters', '2026-12-21', ?, 400)")
+      .run(AIS_HISTORY_DAILY_WRITE_CAP - 1);
+
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const nowMs = Date.parse('2026-12-21T14:05:00.000Z');
+    const fixes: AisHistoryInputFix[] = [
+      {
+        mmsi: '271000301',
+        lat: 39.0,
+        lon: 26.0,
+        sog_kn: 10,
+        cog_deg: 180,
+        nav_status: 0,
+        source: 'openwaters',
+        observed_utc: '2026-12-21T14:01:00.000Z',
+      },
+      {
+        mmsi: '271000302',
+        lat: 39.1,
+        lon: 26.1,
+        sog_kn: 11,
+        cog_deg: 180,
+        nav_status: 0,
+        source: 'openwaters',
+        observed_utc: '2026-12-21T14:02:00.000Z',
+      },
+    ];
+
+    const r1 = await recordAisHistoryCronTick({ DB: db }, { nowMs, ports: [], fixes });
+    expect(r1.writtenPoints).toBe(1);
+    expect(r1.skippedCap).toBe(true);
+    expect(r1.capRemainingAfter).toBe(0);
+    expect(warnSpy.mock.calls.some((args) => String(args[0]).includes('caelus_ais_history_cap'))).toBe(true);
+
+    // Subsequent tick on the same day is skipped completely at 35,000.
+    const r2 = await recordAisHistoryCronTick(
+      { DB: db },
+      {
+        nowMs: Date.parse('2026-12-21T14:15:00.000Z'),
+        ports: [],
+        fixes: [
+          {
+            mmsi: '271000303',
+            lat: 39.2,
+            lon: 26.2,
+            sog_kn: 12,
+            cog_deg: 180,
+            nav_status: 0,
+            source: 'digitraffic',
+            observed_utc: '2026-12-21T14:12:00.000Z',
+          },
+        ],
+      }
+    );
+    expect(r2.writtenPoints).toBe(0);
+    expect(r2.skippedCap).toBe(true);
+    warnSpy.mockRestore();
+  });
+
+  it('prunes track points older than 8 days and port calls older than 400 days while keeping newer records', async () => {
+    const db = createD1();
+    await ensureD1Schema(db);
+    db.raw.exec(`
+      INSERT INTO ais_track_points (mmsi, bucket_utc, lat, lon, sog_kn, cog_deg, nav_status, source, observed_utc) VALUES
+        ('111000001', '2026-12-10T00:00:00.000Z', 38.0, 26.0, 10.0, 90.0, 0, 'openwaters', '2026-12-10T00:02:00.000Z'),
+        ('111000002', '2026-12-19T00:00:00.000Z', 38.1, 26.1, 10.0, 90.0, 0, 'openwaters', '2026-12-19T00:02:00.000Z');
+      INSERT INTO ais_port_calls (mmsi, imo, ship_type, unlocode, arrived_utc, departed_utc, source) VALUES
+        ('111000001', '9074729', 60, 'TRIZM', '2025-11-01T00:00:00.000Z', '2025-11-01T06:00:00.000Z', 'openwaters'),
+        ('111000002', '9074729', 60, 'TRIZM', '2026-06-01T00:00:00.000Z', '2026-06-01T06:00:00.000Z', 'openwaters');
+    `);
+
+    await recordAisHistoryCronTick(
+      { DB: db },
+      { nowMs: Date.parse('2026-12-21T12:00:00.000Z'), ports: [], fixes: [] }
+    );
+
+    const remainingTracks = db.raw.prepare('SELECT mmsi FROM ais_track_points').all() as Array<{ mmsi: string }>;
+    const remainingCalls = db.raw.prepare('SELECT mmsi FROM ais_port_calls').all() as Array<{ mmsi: string }>;
+    expect(remainingTracks).toEqual([{ mmsi: '111000002' }]);
+    expect(remainingCalls).toEqual([{ mmsi: '111000002' }]);
+  });
+
+  it('serves GET /api/v1/ais/history/coverage matching the Zod contract and rejects malformed replies on client', async () => {
+    const db = createD1();
+    await recordAisHistoryCronTick(
+      { DB: db },
+      {
+        nowMs: Date.parse('2026-12-20T12:05:00.000Z'),
+        ports: SAMPLE_PORTS,
+        fixes: [
+          {
+            mmsi: '271000401',
+            lat: 38.1,
+            lon: 26.8,
+            sog_kn: 12,
+            cog_deg: 90,
+            nav_status: 0,
+            source: 'openwaters',
+            observed_utc: '2026-12-20T12:02:00.000Z',
+          },
+          {
+            mmsi: '230000402',
+            lat: 60.1,
+            lon: 24.9,
+            sog_kn: 10,
+            cog_deg: 180,
+            nav_status: 0,
+            source: 'digitraffic',
+            observed_utc: '2026-12-20T12:03:00.000Z',
+          },
+        ],
+      }
+    );
+    await recordAisHistoryCronTick(
+      { DB: db },
+      {
+        nowMs: Date.parse('2026-12-21T12:05:00.000Z'),
+        ports: SAMPLE_PORTS,
+        fixes: [
+          {
+            mmsi: '271000401',
+            lat: 38.5,
+            lon: 26.9,
+            sog_kn: 12,
+            cog_deg: 90,
+            nav_status: 0,
+            source: 'openwaters',
+            observed_utc: '2026-12-21T12:02:00.000Z',
+          },
+          {
+            mmsi: '271000499',
+            lat: 38.6,
+            lon: 27.0,
+            sog_kn: 11,
+            cog_deg: 45,
+            nav_status: 0,
+            source: 'openwaters',
+            observed_utc: '2026-12-21T12:04:00.000Z',
+          },
+        ],
+      }
+    );
+
+    const res = await coverageGet({
+      request: new Request('https://app.caelusmaritime.dev/api/v1/ais/history/coverage'),
+      env: { DB: db },
+      params: {},
+    });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    const parsed = AisHistoryCoverageReplySchema.safeParse(body);
+    expect(parsed.success).toBe(true);
+    expect(body).toEqual({
+      sources: [
+        { source: 'digitraffic', firstDay: '2026-12-20', days: 1, points: 1, ships: 1 },
+        { source: 'openwaters', firstDay: '2026-12-20', days: 2, points: 3, ships: 2 },
+      ],
+    });
+
+    // Client validates against shared contract and throws CONTRACT_MISMATCH on bad reply.
+    const okReply = await fetchAisHistoryCoverage(async () => new Response(JSON.stringify(body), { status: 200 }));
+    expect(okReply.sources).toHaveLength(2);
+
+    await expect(
+      fetchAisHistoryCoverage(
+        async () => new Response(JSON.stringify({ sources: [{ source: 'unknown', firstDay: 'bad' }] }), { status: 200 })
+      )
+    ).rejects.toThrow('CONTRACT_MISMATCH');
+  });
+});
