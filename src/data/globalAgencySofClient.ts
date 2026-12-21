@@ -6,9 +6,48 @@
  * Zero regional hardcoding, zero synthetic fallbacks, `null` preserved on all unverified axes.
  */
 
-import { z } from 'zod';
 import { CAELUS_DAEMON_ORIGIN, resolveDaemonAuthHeaders } from '../core/daemonBridgeClient';
 import { carbonDaemonStore } from '../modules/carbonDaemonStore';
+import {
+  AgencyListResponseSchema,
+  AgencyRecordSchema,
+  assertContract,
+  BatchIngestReportSchema,
+  CarbonInvariantsReportSchema,
+  DaemonAgencyScorecardSchema as AgencyScorecardSchema,
+  PortCoverageItemSchema as PortCoverageSchema,
+  SofEventSchema,
+  SofListResponseSchema,
+  SofRecordSchema,
+  type BatchIngestReport,
+  type BimcoSofEvent,
+  type BimcoSofRecord,
+  type CarbonInvariantsReport,
+  type GlobalAgencyListResponse,
+  type GlobalAgencyRecord,
+  type GlobalAgencyScorecard,
+} from '../contracts/agencies';
+
+export {
+  AgencyListResponseSchema,
+  AgencyRecordSchema,
+  AgencyScorecardSchema,
+  BatchIngestReportSchema,
+  CarbonInvariantsReportSchema,
+  PortCoverageSchema,
+  SofEventSchema,
+  SofListResponseSchema,
+  SofRecordSchema,
+};
+export type {
+  BatchIngestReport,
+  BimcoSofEvent,
+  BimcoSofRecord,
+  CarbonInvariantsReport,
+  GlobalAgencyListResponse,
+  GlobalAgencyRecord,
+  GlobalAgencyScorecard,
+};
 
 export type AgencyServiceCode =
   | 'PORT_AGENCY'
@@ -21,120 +60,6 @@ export type AgencyServiceCode =
   | 'RORO_STEVEDORING'
   | 'SURVEY_CLASS_LIAISON'
   | 'EMERGENCY_MEDICAL';
-
-export const PortCoverageSchema = z.object({
-  unlocode: z.string().length(5),
-  services: z.array(z.string()),
-  is_branch_office: z.boolean(),
-  local_ops_email: z.string().nullable(),
-  local_ops_phone_24_7: z.string().nullable(),
-});
-
-export const AgencyRecordSchema = z.object({
-  agency_id: z.string().uuid(),
-  legal_name: z.string().min(1),
-  iso_country_code: z.string().length(2),
-  headquarters_unlocode: z.string().length(5).nullable(),
-  imo_company_number: z.string().regex(/^[0-9]{7}$/).nullable(),
-  website_url: z.string().nullable(),
-  ops_email: z.string().nullable(),
-  ops_phone_24_7: z.string().nullable(),
-  accreditations: z.array(z.string()),
-  port_coverage: z.array(PortCoverageSchema),
-  source_url: z.string().min(1),
-  verified_at_utc: z.string().min(20),
-  sha256_provenance: z.string().regex(/^[a-f0-9]{64}$/),
-  // Registry evidence returned by the edge agency agent (GLEIF / OpenStreetMap); absent from the daemon.
-  lei_code: z.string().nullable().optional(),
-  national_registry_id: z.string().nullable().optional(),
-  registration_authority: z.string().nullable().optional(),
-  registry_sources: z.array(z.string()).optional(),
-  distance_km: z.number().nullable().optional(),
-  in_port_area: z.boolean().optional(),
-  activity_label: z.string().nullable().optional(),
-  founded_year: z.number().int().nullable().optional(),
-  legal_status: z.string().nullable().optional(),
-  physical_address: z.string().nullable().optional(),
-});
-
-export const AgencyListResponseSchema = z.object({
-  items: z.array(AgencyRecordSchema),
-  next_cursor: z.string().nullable(),
-  count: z.number().int().nonnegative(),
-});
-
-const NullableBoundedScore = z.number().min(0).max(100).nullable();
-
-export const AgencyScorecardSchema = z.object({
-  scorecard_id: z.string().uuid(),
-  agency_id: z.string().uuid(),
-  unlocode: z.string().length(5).nullable(),
-  accreditation_score: NullableBoundedScore,
-  service_breadth_score: NullableBoundedScore,
-  port_network_score: NullableBoundedScore,
-  operational_reliability_score: NullableBoundedScore,
-  composite_score: NullableBoundedScore,
-  methodology_version: z.string().min(1),
-  calculated_at_utc: z.string().min(20),
-  source_provenance: z.array(z.string().regex(/^[a-f0-9]{64}$/)),
-});
-
-export const SofEventSchema = z.object({
-  event_id: z.string().uuid(),
-  sof_id: z.string().uuid(),
-  event_code: z.string().min(1),
-  timestamp_utc: z.string().min(20),
-  duration_minutes: z.number().int().nonnegative().nullable(),
-  is_deductible: z.boolean(),
-  remarks_i18n_key: z.string().nullable(),
-  recorded_by: z.string().nullable(),
-});
-
-export const SofRecordSchema = z.object({
-  sof_id: z.string().uuid(),
-  vessel_imo: z.string().regex(/^[0-9]{7}$/),
-  unlocode: z.string().length(5),
-  agency_id: z.string().uuid().nullable(),
-  voyage_number: z.string().nullable(),
-  berth_or_terminal: z.string().nullable(),
-  nor_tendered_utc: z.string().nullable(),
-  all_fast_utc: z.string().nullable(),
-  atd_utc: z.string().nullable(),
-  total_turnaround_minutes: z.number().int().nonnegative().nullable(),
-  deductible_delay_minutes: z.number().int().nonnegative(),
-  net_laytime_minutes: z.number().int().nonnegative().nullable(),
-  created_at_utc: z.string().min(20),
-  sha256_seal: z.string().regex(/^[a-f0-9]{64}$/),
-  events: z.array(SofEventSchema),
-});
-
-export const SofListResponseSchema = z.object({
-  items: z.array(SofRecordSchema),
-  count: z.number().int().nonnegative(),
-});
-
-export const BatchIngestReportSchema = z.object({
-  accepted_count: z.number().int().nonnegative(),
-  rejected_count: z.number().int().nonnegative(),
-  upserted_agency_ids: z.array(z.string().uuid()),
-  dead_letter_ids: z.array(z.string().uuid()),
-});
-
-export const CarbonInvariantsReportSchema = z.object({
-  ok: z.boolean(),
-  integrity_check: z.string(),
-  foreign_key_violations: z.number().int().nonnegative(),
-  invalid_provenance_count: z.number().int().nonnegative(),
-  invalid_scorecard_count: z.number().int().nonnegative(),
-});
-
-export type GlobalAgencyRecord = z.infer<typeof AgencyRecordSchema>;
-export type GlobalAgencyListResponse = z.infer<typeof AgencyListResponseSchema>;
-export type GlobalAgencyScorecard = z.infer<typeof AgencyScorecardSchema>;
-export type BimcoSofRecord = z.infer<typeof SofRecordSchema>;
-export type BimcoSofEvent = z.infer<typeof SofEventSchema>;
-export type BatchIngestReport = z.infer<typeof BatchIngestReportSchema>;
-export type CarbonInvariantsReport = z.infer<typeof CarbonInvariantsReportSchema>;
 
 export interface QueryGlobalAgenciesParams {
   unlocode?: string;
@@ -289,8 +214,10 @@ export async function queryGlobalAgencies(
     const errText = await resp.text();
     throw new Error(`GET /api/v1/agencies failed (${resp.status}): ${errText}`);
   }
-  const parsed = AgencyListResponseSchema.parse(
-    await parseJsonFromDaemon(resp, 'GET /api/v1/agencies')
+  const parsed = assertContract(
+    AgencyListResponseSchema,
+    await parseJsonFromDaemon(resp, 'GET /api/v1/agencies'),
+    'GET /api/v1/agencies'
   );
   for (const a of parsed.items) seenAgencies.set(a.agency_id, a);
   return { status: 200, etag, data: parsed };
@@ -324,7 +251,11 @@ export async function fetchAgencyScorecard(
     const errText = await resp.text();
     throw new Error(`GET scorecard failed (${resp.status}): ${errText}`);
   }
-  return AgencyScorecardSchema.parse(await parseJsonFromDaemon(resp, 'GET scorecard'));
+  return assertContract(
+    AgencyScorecardSchema,
+    await parseJsonFromDaemon(resp, 'GET scorecard'),
+    'GET /api/v1/agencies/:id/scorecard'
+  );
 }
 
 /**
@@ -347,8 +278,10 @@ export async function ingestGlobalAgenciesBatch(
     const errText = await resp.text();
     throw new Error(`POST /api/v1/agencies/ingest failed (${resp.status}): ${errText}`);
   }
-  return BatchIngestReportSchema.parse(
-    await parseJsonFromDaemon(resp, 'POST /api/v1/agencies/ingest')
+  return assertContract(
+    BatchIngestReportSchema,
+    await parseJsonFromDaemon(resp, 'POST /api/v1/agencies/ingest'),
+    'POST /api/v1/agencies/ingest'
   );
 }
 
@@ -400,7 +333,11 @@ export async function createBimcoSof(
     const errText = await resp.text();
     throw new Error(`POST /api/v1/sof failed (${resp.status}): ${errText}`);
   }
-  return SofRecordSchema.parse(await parseJsonFromDaemon(resp, 'POST /api/v1/sof'));
+  return assertContract(
+    SofRecordSchema,
+    await parseJsonFromDaemon(resp, 'POST /api/v1/sof'),
+    'POST /api/v1/sof'
+  );
 }
 
 /**
@@ -430,7 +367,11 @@ export async function listBimcoSof(
     const errText = await resp.text();
     throw new Error(`GET /api/v1/sof failed (${resp.status}): ${errText}`);
   }
-  return SofListResponseSchema.parse(await parseJsonFromDaemon(resp, 'GET /api/v1/sof'));
+  return assertContract(
+    SofListResponseSchema,
+    await parseJsonFromDaemon(resp, 'GET /api/v1/sof'),
+    'GET /api/v1/sof'
+  );
 }
 
 /**
@@ -474,8 +415,10 @@ export async function verifyDaemonCarbonInvariants(
     const errText = await resp.text();
     throw new Error(`GET /api/v1/invariants failed (${resp.status}): ${errText}`);
   }
-  return CarbonInvariantsReportSchema.parse(
-    await parseJsonFromDaemon(resp, 'GET /api/v1/invariants')
+  return assertContract(
+    CarbonInvariantsReportSchema,
+    await parseJsonFromDaemon(resp, 'GET /api/v1/invariants'),
+    'GET /api/v1/invariants'
   );
 }
 

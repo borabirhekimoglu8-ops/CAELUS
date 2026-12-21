@@ -1,5 +1,9 @@
 import { fetchAssetFromContext, jsonResponse, type PagesContext, type PagesEnv } from '../_shared';
 import { fetchJsonWithTimeout, resolvePortCoordinate, sha256Hex } from './_live_maritime_edge';
+import {
+  AgenciesQueryInputSchema,
+  type EdgeAgenciesReply,
+} from '../../../src/contracts/agencies';
 
 /**
  * CAELUS — port agency discovery (Cloudflare Edge). `GET /api/v1/agencies?unlocode=TRMER[&country=&q=&limit=]`
@@ -402,11 +406,29 @@ function osmServices(tags: Record<string, string>): string[] {
 
 export async function onRequestGet(context: PagesContext): Promise<Response> {
   const url = new URL(context.request.url);
-  const limit = Math.max(1, Math.min(200, Number(url.searchParams.get('limit')) || 50));
-  const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0);
-  const unlocode = (url.searchParams.get('unlocode') || '').trim().toUpperCase() || null;
-  const countryParam = (url.searchParams.get('country') || '').trim().toUpperCase();
-  const q = (url.searchParams.get('q') || '').trim().toLowerCase();
+  const rawQuery: Record<string, string | undefined> = {
+    unlocode: url.searchParams.get('unlocode') ?? undefined,
+    country: url.searchParams.get('country') ?? undefined,
+    q: url.searchParams.get('q') ?? undefined,
+    city: url.searchParams.get('city') ?? undefined,
+    limit: url.searchParams.get('limit') ?? undefined,
+    offset: url.searchParams.get('offset') ?? undefined,
+    lat: url.searchParams.get('lat') ?? undefined,
+    lon: url.searchParams.get('lon') ?? undefined,
+    geocode: url.searchParams.get('geocode') ?? undefined,
+  };
+  const parsedQuery = AgenciesQueryInputSchema.safeParse(rawQuery);
+  if (!parsedQuery.success) {
+    return jsonResponse(
+      { ok: false, error: 'INVALID_QUERY_PARAMS', issues: parsedQuery.error.issues.slice(0, 5) },
+      400
+    );
+  }
+  const limit = parsedQuery.data.limit ?? 50;
+  const offset = parsedQuery.data.offset ?? 0;
+  const unlocode = (parsedQuery.data.unlocode || '').trim().toUpperCase() || null;
+  const countryParam = (parsedQuery.data.country || '').trim().toUpperCase();
+  const q = (parsedQuery.data.q || '').trim().toLowerCase();
   const iso2 = /^[A-Z]{2}$/.test(countryParam)
     ? countryParam
     : unlocode && /^[A-Z]{2}/.test(unlocode)
@@ -630,7 +652,7 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
   const filtered = q ? items.filter((i) => i.legal_name.toLowerCase().includes(q)) : items;
   const page = filtered.slice(offset, offset + limit);
 
-  return jsonResponse({
+  const reply = {
     items: page,
     next_cursor: offset + limit < filtered.length ? String(offset + limit) : null,
     count: filtered.length,
@@ -656,5 +678,7 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
     zero_fake_enforced: true,
     fetched_at: fetchedAt,
     timestamp_utc: fetchedAt,
-  });
+  } satisfies EdgeAgenciesReply;
+
+  return jsonResponse(reply);
 }

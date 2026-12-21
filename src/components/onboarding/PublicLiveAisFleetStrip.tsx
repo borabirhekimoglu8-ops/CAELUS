@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Compass, Radio } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { FIRST_RUN_COPY } from '../../domain/onboarding/firstRunCopy';
+import { assertContract, PublicLivePreviewReplySchema } from '../../contracts/fleet';
 import {
   shouldShowPublicLivePreview,
   type PublicLiveAisShip,
@@ -84,19 +85,19 @@ export const PublicLiveAisFleetStrip: React.FC<PublicLiveAisFleetStripProps> = (
     })
       .then(async (resp) => {
         if (!resp.ok) throw new Error(`HTTP_${resp.status}`);
-        const payload = (await resp.json()) as {
-          ok?: boolean;
-          ships?: PublicLiveAisShip[];
-          fetchedAtUtc?: string;
-        };
+        const payload = assertContract(
+          PublicLivePreviewReplySchema,
+          await resp.json(),
+          'GET /api/v1/fleet/public-live-preview'
+        );
         if (ctrl.signal.aborted) return;
-        if (Array.isArray(payload.ships) && payload.ships.length > 0) {
+        if (payload.ships.length > 0) {
           const top3 = payload.ships.slice(0, 3);
           setShips(top3);
           setOfflineCached(false);
           writeCachedPublicPreview({
             ships: top3,
-            fetchedAtUtc: payload.fetchedAtUtc || new Date().toISOString(),
+            fetchedAtUtc: payload.fetchedAtUtc,
           });
         } else {
           const cached = readCachedPublicPreview();

@@ -15,6 +15,12 @@ import { segmentVesselInBrowser } from '../naval/inapp3d/u2netSegmenter';
 import { readPhotoSide } from '../naval/gen3d/generativeShipEngine';
 import { fitGenerativeShipGlb, type GenerativeFitPhoto } from '../naval/gen3d/generativeGlbFit';
 import { MIN_PROFILE_AGREEMENT } from '../naval/gen3d/photoProfileCheck';
+import {
+  assertContract,
+  ContractMismatchError,
+  EnqueueShip3dJobReplySchema,
+  Ship3dModelStatusReplySchema,
+} from '../contracts/fleet';
 
 export type ServerShip3dProvenance = 'in-browser' | 'blender-base' | 'pixal3d';
 export type ServerShip3dStage = 'blender' | 'pixal3d';
@@ -73,19 +79,20 @@ export async function fetchBestShip3dModel(
 ): Promise<Ship3dModelStatusResponse | null> {
   const clean = imo.replace(/\D/g, '');
   if (!/^\d{7}$/.test(clean)) return null;
+  let res: Response;
   try {
-    const res = await fetchImpl(`/api/v1/fleet/ship3d/${clean}`, {
+    res = await fetchImpl(`/api/v1/fleet/ship3d/${clean}`, {
       method: 'GET',
       credentials: 'same-origin',
       headers: { Accept: 'application/json' },
       signal,
     });
-    if (!res.ok) return null;
-    const data = (await res.json()) as Ship3dModelStatusResponse;
-    return data?.ok ? data : null;
   } catch {
     return null;
   }
+  if (!res.ok) return null;
+  const raw: unknown = await res.json();
+  return assertContract(Ship3dModelStatusReplySchema, raw, `GET /api/v1/fleet/ship3d/${clean}`);
 }
 
 export async function enqueueShip3dJob(
@@ -157,19 +164,15 @@ export async function enqueueShip3dJob(
     if (res.status === 401 || res.status === 403 || res.status === 503 || res.status === 404) {
       return { ok: false, offlineOrUnauthed: true, reason: `HTTP_${res.status}` };
     }
-    const data = (await res.json().catch(() => null)) as
-      | {
-          ok?: boolean;
-          idempotent?: boolean;
-          error?: string;
-          jobs?: { blender: ServerShip3dJobSummary | null; pixal3d: ServerShip3dJobSummary | null };
-        }
-      | null;
-    if (!res.ok || !data?.ok || !data.jobs) {
-      return { ok: false, offlineOrUnauthed: false, reason: data?.error ?? `HTTP_${res.status}` };
+    if (!res.ok) {
+      const errData = (await res.json().catch(() => null)) as { error?: string } | null;
+      return { ok: false, offlineOrUnauthed: false, reason: errData?.error ?? `HTTP_${res.status}` };
     }
-    return { ok: true, idempotent: Boolean(data.idempotent), jobs: data.jobs };
-  } catch {
+    const raw: unknown = await res.json();
+    const data = assertContract(EnqueueShip3dJobReplySchema, raw, 'POST /api/v1/fleet/ship3d/jobs');
+    return { ok: true, idempotent: data.idempotent, jobs: data.jobs };
+  } catch (err) {
+    if (err instanceof ContractMismatchError) throw err;
     return { ok: false, offlineOrUnauthed: true, reason: 'NETWORK_OFFLINE' };
   }
 }
