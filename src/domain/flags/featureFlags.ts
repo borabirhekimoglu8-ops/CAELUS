@@ -22,6 +22,7 @@ export const CAELUS_FEATURE_FLAGS = [
   'fuel_emissions',
   'ship_collab',
   'crisis_room',
+  'agency_one_click',
 ] as const;
 
 export type CaelusFeatureFlag = (typeof CAELUS_FEATURE_FLAGS)[number];
@@ -59,6 +60,8 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   ship_collab: false,
   // Prompt 27 (Part B.3, 24.5): crisis room incident view; kept in this browser, no outside contact.
   crisis_room: false,
+  // Prompt 27 (Part A.10): port page fills the marketplace agency request form; the user publishes it.
+  agency_one_click: false,
 };
 
 export function isCaelusFeatureFlag(name: string): name is CaelusFeatureFlag {
