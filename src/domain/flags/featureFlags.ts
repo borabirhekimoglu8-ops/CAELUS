@@ -19,6 +19,7 @@ export const CAELUS_FEATURE_FLAGS = [
   'company_white_label',
   'route_alternatives',
   'ship_voice',
+  'fuel_emissions',
 ] as const;
 
 export type CaelusFeatureFlag = (typeof CAELUS_FEATURE_FLAGS)[number];
@@ -50,6 +51,8 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   route_alternatives: false,
   // Prompt 27 (Part B.1, 24.1): first-person ship lines from its own records, each with its source.
   ship_voice: false,
+  // Prompt 27 (Part A.6): fuel and emissions screen (CO2 and CII from fuel the user enters, IMO factors shown).
+  fuel_emissions: false,
 };
 
 export function isCaelusFeatureFlag(name: string): name is CaelusFeatureFlag {
