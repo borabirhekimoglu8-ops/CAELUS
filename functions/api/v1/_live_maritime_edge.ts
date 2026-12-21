@@ -311,6 +311,8 @@ export interface LiveAisVesselTarget {
   mmsi: string;
   name: string;
   vessel_type: string;
+  /** Raw ITU-R M.1371 integer ship type when reported by the AIS source; null when absent. */
+  ship_type_code?: number | null;
   lat: number;
   lon: number;
   sog_knots: number;
@@ -368,6 +370,7 @@ function mapRoutedPositionToLiveTarget(pos: AisPositionWithFreshness): LiveAisVe
     mmsi: pos.mmsi,
     name: pos.name ?? `MMSI ${pos.mmsi}`,
     vessel_type: aisShipTypeToLabel(pos.shipType ?? 70),
+    ship_type_code: typeof pos.shipType === 'number' && Number.isFinite(pos.shipType) ? pos.shipType : null,
     lat: pos.lat,
     lon: pos.lon,
     sog_knots: sog,
