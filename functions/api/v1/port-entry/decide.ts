@@ -18,6 +18,7 @@ import {
   type PortEntrySituationInput,
 } from '../../../../src/domain/portEntry/portEntryPrecheck';
 import { getPortEntryRuleCatalog } from '../../../../src/domain/portEntry/ruleCatalog';
+import type { PortEntryDecideReply } from '../../../../src/contracts/portEntry';
 
 function finiteNum(v: unknown): number | null {
   if (typeof v === 'number' && Number.isFinite(v)) return v;
@@ -256,7 +257,7 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
       normalized_input: normalizedInput,
       input_sha256: precheck.inputSha256,
       sources: enrich?.sources ?? [],
-    });
+    } satisfies PortEntryDecideReply);
   }
 
   return jsonResponse({
@@ -276,5 +277,5 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     normalized_input: normalizedInput,
     input_sha256: precheck.inputSha256,
     sources: enrich?.sources ?? [],
-  });
+  } satisfies PortEntryDecideReply);
 }

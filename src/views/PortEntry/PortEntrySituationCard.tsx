@@ -1,3 +1,4 @@
+import { PortEntryDecideReplySchema } from '../../contracts/portEntry';
 import { useState } from 'react';
 import { loadShipCertificates } from '../../data/browserCertificateStore';
 import type { TwinSeaContext } from '../../data/voyageClient';
@@ -223,16 +224,10 @@ export function PortEntrySituationCard(props: {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ ...payload, skip_enrichment: true }),
         });
-        if (resp.ok) {
-          const workerJson = (await resp.json()) as {
-            status?: string;
-            needs_solver?: boolean;
-            missing_facts?: string[];
-            summary_en?: string;
-            summary_tr?: string;
-            normalized_input?: PortEntrySituationInput;
-            input_sha256?: string;
-          };
+        // Prompt 18.2: only a reply that matches the shared contract is used.
+        const parsed = resp.ok ? PortEntryDecideReplySchema.safeParse(await resp.json()) : null;
+        if (parsed?.success) {
+          const workerJson = parsed.data;
           if (workerJson.status === 'UNKNOWN_INPUT') {
             setResult({
               verdict: 'UNKNOWN_INPUT',
@@ -255,9 +250,7 @@ export function PortEntrySituationCard(props: {
             setBusy(false);
             return;
           }
-          if (workerJson.normalized_input) {
-            effectiveInput = workerJson.normalized_input;
-          }
+          effectiveInput = workerJson.normalized_input;
         }
       } catch {
         // Offline / local mode: proceed directly to lazy Z3 solver.
