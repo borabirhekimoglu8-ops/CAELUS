@@ -91,3 +91,4 @@ public/wasm/
 
 # ask-codex skill output
 .codex-last.txt
+.lighthouseci/
