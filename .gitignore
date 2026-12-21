@@ -92,3 +92,4 @@ public/wasm/
 # ask-codex skill output
 .codex-last.txt
 storybook-static/
+.lighthouseci/

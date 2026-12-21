@@ -1,0 +1,57 @@
+name: Lighthouse
+
+# Prompt 25.2 / 18.9: Lighthouse on the PR's own build (the same files the preview deploy serves),
+# two pages, median of three desktop runs. Performance below 70 or accessibility below 90 turns the
+# job red; the scores go to the run summary either way.
+on:
+  pull_request:
+    branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - '**/*.md'
+      - 'crates/**'
+      - 'verification/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lighthouse-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  lighthouse:
+    name: Lighthouse (performance ≥ 70, accessibility ≥ 90)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Build
+        run: node scripts/stage-z3-wasm.mjs && npx vite build
+
+      - name: Lighthouse CI
+        id: lhci
+        run: npx lhci autorun
+
+      - name: Summary
+        if: always()
+        run: node scripts/lighthouse-summary.mjs .lighthouseci/reports >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-reports
+          path: .lighthouseci/
+          if-no-files-found: ignore
+          retention-days: 14
