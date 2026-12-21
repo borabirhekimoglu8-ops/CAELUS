@@ -4,6 +4,7 @@ import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import { rankSemanticDocumentsOffline } from '../ai/localBrowserFallback';
 import { getActiveIntlLocale, pickLocaleText } from '../i18n/activeLocale';
 import { solveRouteSafetyWithZ3, type RouteZ3Verdict } from './z3RouteSolver';
+import { emscriptenWasmOptions, fetchWasmBytes } from '../platform/workerWasmAsset';
 
 export interface SafetyClauseResult {
   id: string;
@@ -148,9 +149,8 @@ async function getHighsInstance(): Promise<any | null> {
         const isNode = typeof process !== 'undefined' && Boolean((process as any).versions?.node);
         if (!isNode) {
           const { default: highsWasmUrl } = await import('highs/runtime?url');
-          return await loader({
-            locateFile: () => highsWasmUrl,
-          });
+          const bytes = await fetchWasmBytes(highsWasmUrl);
+          return await loader(emscriptenWasmOptions(highsWasmUrl, bytes));
         }
         return await loader();
       } catch {
