@@ -52,7 +52,7 @@ function isAvoidable(p: string): p is Passage {
   return (AVOIDABLE_PASSAGES as readonly string[]).includes(p);
 }
 
-function isUsableMarnetRoute(route: ComputedSeaRoute): boolean {
+export function isUsableMarnetRoute(route: ComputedSeaRoute): boolean {
   return route.routingEngine === 'eurostat-marnet' && !route.crossesLand && Number.isFinite(route.totalDistanceNm) && route.totalDistanceNm > 0;
 }
 

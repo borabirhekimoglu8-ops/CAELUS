@@ -2349,7 +2349,7 @@ const AppInner: React.FC = () => {
           onOpenCompare={featureFlags.compare_mode ? () => setCompareOpen((v) => !v) : undefined}
           companyBrand={featureFlags.company_white_label ? companyBrand : null}
           routeAlternativesOpen={routeAlternativesOpen}
-          onOpenRouteAlternatives={featureFlags.route_alternatives ? () => setRouteAlternativesOpen((v) => !v) : undefined}
+          onOpenRouteAlternatives={featureFlags.route_alternatives || featureFlags.scenario_simulator ? () => setRouteAlternativesOpen((v) => !v) : undefined}
         />
 
         <div
@@ -2762,7 +2762,7 @@ const AppInner: React.FC = () => {
           </Suspense>
         )}
 
-        {featureFlags.route_alternatives && routeAlternativesOpen && (
+        {(featureFlags.route_alternatives || featureFlags.scenario_simulator) && routeAlternativesOpen && (
           <Suspense fallback={null}>
             <RouteAlternativesDrawerLazy
               origin={originPort ?? null}
@@ -2773,6 +2773,8 @@ const AppInner: React.FC = () => {
               }
               vessel={selectedVessel ?? null}
               routeOptions={routeOptions}
+              showAlternatives={featureFlags.route_alternatives}
+              showScenario={featureFlags.scenario_simulator}
               onClose={() => setRouteAlternativesOpen(false)}
             />
           </Suspense>

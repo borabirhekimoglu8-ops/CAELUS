@@ -15,6 +15,7 @@ CAELUS reads its flags at the edge from KV and the app picks them up on the next
 | `night_city_lights` | off | NASA GIBS VIIRS Black Marble night city lights raster layer in night lighting mode (prompt 27 Part A.4) |
 | `company_white_label` | off | Applies member company brand colour and logo next to the CAELUS emblem across the app shell (prompt 27 Part A.5) |
 | `route_alternatives` | off | Two or three routes between the chosen ports from the sea router (the shortest, then the same router avoiding one canal or strait it used), each with distance, time at the user's speed and the Z3 rule check; none is shown as safe without a SAT verdict (prompt 27 Part A.7) |
+| `scenario_simulator` | off | Closure scenario in the route options drawer: if a canal or strait the route uses closes for N days, compares waiting with sailing round. Distances come from the sea router; speed, closure length, daily cost, fuel, fuel price, toll and fuel type are the user's own inputs, nothing is filled in (prompt 27 Part B.6 / 24.8) |
 
 ## Flip a flag without a deploy
 
