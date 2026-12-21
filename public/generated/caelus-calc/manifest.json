@@ -1,0 +1,12 @@
+{
+  "crate": "caelus_calc_wasm",
+  "wasm_bindgen": "0.2.130",
+  "wasm_url": "/generated/caelus-calc/caelus_calc_wasm_bg.wasm",
+  "wasm_raw_bytes": 269152,
+  "wasm_gzip_bytes": 105521,
+  "wasm_sha256": "1d218ce3395fa08408201cb1b0b616bbdd97bc3732d547e3280df945a6676f05",
+  "js_file": "src/wasm/generated/caelus_calc_wasm.js",
+  "js_raw_bytes": 12134,
+  "js_gzip_bytes": 2555,
+  "js_sha256": "6466510585903756a02f69d49337d0d4a0231c5c8a20318ee87a46c9e135cc9c"
+}

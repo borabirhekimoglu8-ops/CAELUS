@@ -703,6 +703,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "caelus_calc_wasm"
+version = "0.4.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "caelus_core"
 version = "0.4.0"
 dependencies = [
