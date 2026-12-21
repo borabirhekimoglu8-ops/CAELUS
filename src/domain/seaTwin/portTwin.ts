@@ -1,7 +1,7 @@
 /**
- * Live digital port twin (Task 13, Track A4), one port first: Rotterdam (Maasvlakte, Europoort,
- * Botlek). Rotterdam comes first because the keyless AIS feed covers it well and its quays,
- * berths and anchorages are mapped in OpenStreetMap; it is not a default view.
+ * Live digital port twin (Task 13, Track A4) for three ports on three continents: Rotterdam,
+ * Singapore and Houston. Each sits inside one of the sea twin's scored areas, so the 3D view's time
+ * control uses that area's measured error bands. None is a default view.
  *
  * Two published files feed the 3D view:
  * - the port's geometry from OpenStreetMap (scripts/build-port-twin.mjs, ODbL), rebuilt weekly;
@@ -24,6 +24,8 @@ export interface PortTwinDef {
 
 export const PORT_TWINS: readonly PortTwinDef[] = [
   { unlocode: 'NLRTM', name: 'Rotterdam (Maasvlakte, Europoort, Botlek)', area: 'rotterdam_approaches', box: [51.86, 3.3, 52.12, 4.4] },
+  { unlocode: 'SGSIN', name: 'Singapore (Jurong, Pasir Panjang, Keppel and the anchorages)', area: 'singapore_malacca', box: [1.15, 103.6, 1.36, 104.1] },
+  { unlocode: 'USHOU', name: 'Houston Ship Channel and Galveston (Bayport, Barbours Cut, Bolivar Roads)', area: 'houston_ship_channel', box: [29.25, -95.3, 29.78, -94.6] },
 ];
 
 export type PortTwinCategory = 'tug' | 'pilot' | 'tanker' | 'cargo' | 'passenger' | 'service' | 'other';
