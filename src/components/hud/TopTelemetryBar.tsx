@@ -21,8 +21,10 @@ import {
   Type,
   Bell,
   Columns2,
+  Split,
 } from "lucide-react";
 import type { DaemonHealthContract, ProvenanceEnvelope } from "../../../contracts/neon_carbon_bridge";
+import { ROUTE_ALTERNATIVES_COPY } from "../../domain/routing/routeAlternativesCopy";
 import { useI18n, LOCALE_METADATA, SUPPORTED_LOCALES, type CaelusLocale } from "../../i18n";
 import type { TimeZoneMode, UnitSystemPreset } from "../../domain/mobile/mobileBridgeCopy";
 import { useUserRegionalPrefs } from "../../domain/preferences/useUserRegionalPrefs";
@@ -112,6 +114,9 @@ interface TopTelemetryBarProps {
   onOpenCompare?: () => void;
   /** Prompt 27 (Part A.5): Active member company brand shown beside the untouched CAELUS logo. */
   companyBrand?: CompanyWhiteLabelBrand | null;
+  /** Prompt 27 (Part A.7): route options drawer (behind `route_alternatives` flag). */
+  routeAlternativesOpen?: boolean;
+  onOpenRouteAlternatives?: () => void;
 }
 
 export const WDDM_VRAM_OPTIMIZED_TARGET_MIB = 150;
@@ -315,9 +320,12 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
   compareOpen = false,
   onOpenCompare,
   companyBrand = null,
+  routeAlternativesOpen = false,
+  onOpenRouteAlternatives,
 }) => {
   const { t, tf, locale, setLocale, cycleLocale } = useI18n();
   const copy = TOPBAR_V6_COPY[locale] ?? TOPBAR_V6_COPY.en;
+  const routeAltCopy = ROUTE_ALTERNATIVES_COPY[locale] ?? ROUTE_ALTERNATIVES_COPY.en;
   const menuCopy = MENU_COPY_BY_LOCALE[locale] ?? MENU_COPY_BY_LOCALE.en;
   const { prefs: regionalPrefs, updatePrefs: updateRegionalPrefs } = useUserRegionalPrefs();
   const daemonStore = useCarbonDaemonStore();
@@ -689,6 +697,31 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
             >
               <Columns2 size={13} />
               <span className="caelus-topbar-sm-hide">{copy.compareLabel}</span>
+            </button>
+          )}
+
+          {onOpenRouteAlternatives && (
+            <button
+              type="button"
+              data-testid="topbar-route-alternatives-btn"
+              aria-pressed={routeAlternativesOpen}
+              aria-label={routeAltCopy.triggerAria}
+              title={routeAltCopy.triggerAria}
+              onClick={onOpenRouteAlternatives}
+              className={routeAlternativesOpen ? "caelus-btn-primary" : "caelus-btn-ghost"}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "5px",
+                height: "32px",
+                padding: "0 10px",
+                fontSize: "12px",
+                borderRadius: "0px",
+                flexShrink: 0,
+              }}
+            >
+              <Split size={13} />
+              <span className="caelus-topbar-sm-hide">{routeAltCopy.triggerLabel}</span>
             </button>
           )}
 
