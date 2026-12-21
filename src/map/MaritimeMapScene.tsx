@@ -106,6 +106,7 @@ import { useI18n, localizeFeedModeLabel, type CaelusLocale } from '../i18n';
 import { PortAgentsMapLayer } from './PortAgentsMapLayer';
 import { NavWarningsMapLayer } from './NavWarningsMapLayer';
 import { SeaLayersMapControl } from './SeaLayersMapControl';
+import { NightCityLightsLayer } from './NightCityLightsLayer';
 import { SeaTwinMapControl } from './SeaTwinMapControl';
 import { CpaRiskMapControl } from './CpaRiskMapControl';
 import { OceanMapLifeLayer } from './OceanMapLifeLayer';
@@ -1099,6 +1100,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   const [modelLoadStatus, setModelLoadStatus] = useState<ModelLoadStatus | null>(null);
   const oceanIntroEnabled = useMemo(() => readBrowserFeatureFlags().ocean_intro, []);
   const seaLayersEnabled = useMemo(() => readBrowserFeatureFlags().sea_layers, []);
+  const nightCityLightsEnabled = useMemo(() => readBrowserFeatureFlags().night_city_lights, []);
   const seaTwinEnabled = useMemo(() => readBrowserFeatureFlags().sea_twin_beta, []);
   const seaLayersEnabledRef = useRef(seaLayersEnabled);
   const oceanCopy = OCEAN_INTRO_COPY[locale] ?? OCEAN_INTRO_COPY.en;
@@ -3841,6 +3843,13 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
         styleVersion={styleReadyVersion}
         locale={locale}
         enabled={seaLayersEnabled}
+      />
+      <NightCityLightsLayer
+        map={mapRef.current}
+        styleVersion={styleReadyVersion}
+        bridgeLighting={bridgeLighting}
+        blueprintCadMode={blueprintCadMode}
+        enabled={nightCityLightsEnabled}
       />
       <SeaTwinMapControl
         map={mapRef.current}

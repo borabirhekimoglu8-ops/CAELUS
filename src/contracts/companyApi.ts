@@ -72,4 +72,43 @@ export const ShipsResponseSchema = z.looseObject({
   ships: z.array(ApiShipSchema),
 });
 
+/** Prompt 26.4 (22.2 / 22.K2): competitor overlap across shared port x ship-type x ISO-week cells. */
+export const ShipTypeGroupSchema = z.enum([
+  'roro',
+  'hsc',
+  'container',
+  'bulk',
+  'general_cargo',
+  'tanker',
+  'service',
+  'other',
+]);
+
+export const CompetitorOverlapItemSchema = z.object({
+  companyId: Id,
+  legalName: z.string().min(1),
+  shortCode: z.string().nullable(),
+  overlapPct: z.number().min(0).max(100),
+  matchedCompanyCalls: z.number().int().nonnegative(),
+  sharedCells: z.number().int().positive(),
+  sharedPorts: z.number().int().positive(),
+  sharedWeeks: z.number().int().positive(),
+  typeGroups: z.array(ShipTypeGroupSchema).min(1),
+  reason: z.string().min(1),
+});
+
+export const CompetitorOverlapReplySchema = z.object({
+  ok: z.literal(true),
+  companyId: Id,
+  windowDays: z.number().int().min(0).max(90),
+  targetWindowDays: z.literal(90),
+  early: z.boolean(),
+  totalCompanyCalls: z.number().int().nonnegative(),
+  competitors: z.array(CompetitorOverlapItemSchema),
+});
+
+export type ShipTypeGroup = z.infer<typeof ShipTypeGroupSchema>;
+export type CompetitorOverlapItem = z.infer<typeof CompetitorOverlapItemSchema>;
+export type CompetitorOverlapReply = z.infer<typeof CompetitorOverlapReplySchema>;
+
 export type CompanyMemberContract = z.infer<typeof CompanyMemberSchema>;

@@ -82,33 +82,27 @@ function destinationPointNm(
 }
 
 /**
- * Builds fading 3-tier (`head` / `mid` / `tail`) 24-hour wake trails from real AIS ships and
- * optional recorded fix history. Returns an empty FeatureCollection when `vessels` is empty
- * (strictly zero invented ships).
+ * Builds fading 3-tier (`head` / `mid` / `tail`) 24-hour trails strictly from recorded AIS
+ * points returned by `/api/v1/ais/track/:mmsi`. Never back-projects or invents a wake when a
+ * ship has fewer than 2 recorded fixes in the history store (Prompt 26.2 / 21.6).
  */
 export function buildFading24hShipTrailsGeoJson(
   vessels: readonly LiveAisVesselTarget[],
   historyByMmsi?: ReadonlyMap<string, ReadonlyArray<[number, number]>>
 ): GeoJSON.FeatureCollection {
   const features: GeoJSON.Feature[] = [];
+  if (!historyByMmsi || historyByMmsi.size === 0) {
+    return { type: 'FeatureCollection', features };
+  }
   for (const v of vessels) {
     if (!Number.isFinite(v.lon) || !Number.isFinite(v.lat)) continue;
-    const hist = historyByMmsi?.get(v.mmsi) ?? [];
-    let coords: Array<[number, number]>;
-    if (hist.length >= 2) {
-      coords = [...hist.slice(-24), [v.lon, v.lat]];
-    } else if (Number.isFinite(v.sog_knots) && v.sog_knots >= 0.4) {
-      // Short deterministic kinematic wake behind a real moving AIS fix when only 1 fix has arrived so far
-      const reverseBearing = ((v.cog_deg || v.heading_deg || 0) + 180) % 360;
-      const wakeTotalNm = Math.min(18, Math.max(0.6, v.sog_knots * 0.45));
-      coords = [
-        destinationPointNm(v.lon, v.lat, reverseBearing, wakeTotalNm),
-        destinationPointNm(v.lon, v.lat, reverseBearing, wakeTotalNm * 0.62),
-        destinationPointNm(v.lon, v.lat, reverseBearing, wakeTotalNm * 0.28),
-        [v.lon, v.lat],
-      ];
-    } else {
-      continue;
+    const hist = historyByMmsi.get(v.mmsi);
+    if (!hist || hist.length < 2) continue;
+    const coords: Array<[number, number]> = [];
+    for (const pt of hist.slice(-144)) {
+      if (Number.isFinite(pt[0]) && Number.isFinite(pt[1])) {
+        coords.push([pt[0], pt[1]]);
+      }
     }
 
     if (coords.length < 2) continue;
@@ -138,6 +132,32 @@ export function buildFading24hShipTrailsGeoJson(
     }
   }
   return { type: 'FeatureCollection', features };
+}
+
+export interface StoredTrailCoverageSummary {
+  readonly hasDrawableTrack: boolean;
+  readonly hasAnyRecord: boolean;
+  readonly maxCoverageHours: number;
+}
+
+export function summarizeStoredTrailCoverage(
+  coverageHoursByMmsi: ReadonlyMap<string, number>,
+  pointsCountByMmsi: ReadonlyMap<string, number>
+): StoredTrailCoverageSummary {
+  let hasDrawableTrack = false;
+  let hasAnyRecord = false;
+  let maxCoverageHours = 0;
+
+  for (const [mmsi, count] of pointsCountByMmsi.entries()) {
+    if (count > 0) hasAnyRecord = true;
+    if (count >= 2) hasDrawableTrack = true;
+    const cov = coverageHoursByMmsi.get(mmsi) ?? 0;
+    if (Number.isFinite(cov) && cov > maxCoverageHours) {
+      maxCoverageHours = cov;
+    }
+  }
+
+  return { hasDrawableTrack, hasAnyRecord, maxCoverageHours };
 }
 
 export function buildShipStatusRingsGeoJson(

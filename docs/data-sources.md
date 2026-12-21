@@ -157,7 +157,16 @@ This document records every external public dataset and feed used by the global 
 
 ---
 
-## Port twin geometry: OpenStreetMap through Overpass (prompt 13, Track A4)
+## 6. NASA GIBS WMTS — VIIRS Black Marble Night City Lights
+
+- **Upstream Service (keyless, owner-approved 2026-12-21):** NASA Global Imagery Browse Services (GIBS) WMTS (`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png`, max zoom `8`).
+- **Licence:** U.S. Government public domain (NASA Earth Science Open Data Policy / CC0 equivalent); no restrictions on reuse provided no NASA endorsement is implied.
+- **Attribution Displayed on Map:** *"We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS)."*
+- **Edge Proxy & Caching:** Served same-origin via `GET /api/v1/sea-layers/night-lights/:z/:y/:x` (`functions/api/v1/sea-layers/night-lights.ts`) with `Cache-Control: public, max-age=86400` and `Cross-Origin-Resource-Policy: same-origin` so strict CSP (`img-src 'self'`) and COEP (`require-corp`) stay intact. Only rendered in night lighting mode behind the `night_city_lights` flag.
+
+---
+
+## 7. Port twin geometry: OpenStreetMap through Overpass (prompt 13, Track A4)
 
 - **Endpoint:** `https://overpass-api.de/api/interpreter` (keyless), read once a week by `scripts/build-port-twin.mjs` (`.github/workflows/port-twin-osm.yml`, Mondays 03:17 UTC).
 - **What:** quays, piers, breakwaters and groynes (`man_made`), berths, anchorages and harbour basins (`seamark:type`), docks, harbour water and coastline inside each port twin box. Only `kind`, `name`, `ref` and the OSM id are kept.

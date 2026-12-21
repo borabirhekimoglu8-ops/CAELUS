@@ -26,6 +26,9 @@ export interface OceanIntroCopy {
   readonly waveLabel: string;
   readonly stormActiveLabel: string;
   readonly trails24hLabel: string;
+  readonly trailFull24hLabel: string;
+  readonly trailShortRecordLabel: string;
+  readonly trailNoRecordLabel: string;
   readonly statusRingsLabel: string;
   readonly portApproachBtn: string;
   readonly portApproachExitBtn: string;
@@ -67,6 +70,9 @@ export const OCEAN_INTRO_COPY: Readonly<Record<CaelusLocale, OceanIntroCopy>> = 
     waveLabel: 'Dalga',
     stormActiveLabel: 'Fırtına / Yağış',
     trails24hLabel: '24s İz',
+    trailFull24hLabel: 'İz: son 24 saatlik kayıt',
+    trailShortRecordLabel: 'İz: son {h} saatlik kayıt',
+    trailNoRecordLabel: 'İz: kayıt yok',
     statusRingsLabel: 'Durum Halkası',
     portApproachBtn: 'Liman Yaklaşımı 3B',
     portApproachExitBtn: 'Yaklaşımdan Çık',
@@ -106,6 +112,9 @@ export const OCEAN_INTRO_COPY: Readonly<Record<CaelusLocale, OceanIntroCopy>> = 
     waveLabel: 'Wave',
     stormActiveLabel: 'Storm / Rain',
     trails24hLabel: '24h Trails',
+    trailFull24hLabel: 'Trail: last 24h record',
+    trailShortRecordLabel: 'Trail: last {h}h record',
+    trailNoRecordLabel: 'Trail: no record',
     statusRingsLabel: 'Status Ring',
     portApproachBtn: '3D Port Approach',
     portApproachExitBtn: 'Exit Approach',
@@ -145,6 +154,9 @@ export const OCEAN_INTRO_COPY: Readonly<Record<CaelusLocale, OceanIntroCopy>> = 
     waveLabel: 'Κύμα',
     stormActiveLabel: 'Καταιγίδα / Βροχή',
     trails24hLabel: 'Ίχνη 24ω',
+    trailFull24hLabel: 'Ίχνος: καταγραφή 24 ωρών',
+    trailShortRecordLabel: 'Ίχνος: καταγραφή {h} ωρών',
+    trailNoRecordLabel: 'Ίχνος: χωρίς καταγραφή',
     statusRingsLabel: 'Δακτύλιος Κατάστασης',
     portApproachBtn: 'Προσέγγιση Λιμένα 3D',
     portApproachExitBtn: 'Έξοδος Προσέγγισης',
@@ -184,6 +196,9 @@ export const OCEAN_INTRO_COPY: Readonly<Record<CaelusLocale, OceanIntroCopy>> = 
     waveLabel: 'Vague',
     stormActiveLabel: 'Orage / Pluie',
     trails24hLabel: 'Traces 24h',
+    trailFull24hLabel: 'Trace : relevé 24 h',
+    trailShortRecordLabel: 'Trace : relevé {h} h',
+    trailNoRecordLabel: 'Trace : aucun relevé',
     statusRingsLabel: 'Anneau d’État',
     portApproachBtn: 'Approche Portuaire 3D',
     portApproachExitBtn: 'Quitter l’Approche',
