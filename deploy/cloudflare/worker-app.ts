@@ -34,6 +34,7 @@ import {
   handleInboundCompanyEmail,
   type ForwardableEmailMessageLike,
 } from '../../functions/api/v1/inbox/router';
+import { handleSavedFiltersApi } from '../../functions/api/v1/saved-filters/router';
 import * as v1FleetImageTo3d from '../../functions/api/v1/fleet/image-to-3d';
 import * as v1ImoHarvest from '../../functions/api/v1/fleet/imo/[imo]/harvest-and-forge';
 import * as v1PhotoProxy from '../../functions/api/v1/fleet/photo-proxy';
@@ -126,6 +127,10 @@ async function routeApiRequest(
   // Inbox-to-company-twin settings, .eml ingest & human review queue.
   const inboxResponse = await handleInboxApi(request, env, pathname);
   if (inboxResponse) return finishMethodResponse(method, inboxResponse);
+
+  // Per-user saved filters in D1 (Prompt 27 Part A.3, max 20 per user).
+  const savedFiltersResponse = await handleSavedFiltersApi(request, env, pathname);
+  if (savedFiltersResponse) return finishMethodResponse(method, savedFiltersResponse);
 
   if (pathname === '/api/v1/flags') {
     if (method === 'GET' || method === 'HEAD') {

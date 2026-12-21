@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ExternalLink, Pause, Play, RefreshCw, Search, SkipBack, SkipForward, Square, Volume2 } from 'lucide-react';
 import { useI18n } from '../../i18n';
+import { readBrowserFeatureFlags } from '../../domain/flags/featureFlags';
 import {
   buildBulletin,
   formatAge,
@@ -22,6 +23,10 @@ import { bulletinHub } from '../../services/bulletinHub';
 import { keepIfSame, usePolling } from '../../services/usePolling';
 import { ARCHIVE_PHOTOS, marketWatchCopyFor, type MarketWatchCopy } from './marketWatchCopy';
 import './marketWatch.css';
+
+const SavedFiltersBarLazy = lazy(() =>
+  import('../../components/filters/SavedFiltersBar').then((m) => ({ default: m.SavedFiltersBar }))
+);
 
 const REFRESH_MS = 5 * 60 * 1000;
 const EMPTY_ITEMS: GazetteItem[] = [];
@@ -84,6 +89,7 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
   const [busy, setBusy] = useState(true);
   const [section, setSection] = useState<GazetteSection | 'all'>('all');
   const [query, setQuery] = useState('');
+  const savedFiltersEnabled = useMemo(() => readBrowserFeatureFlags().saved_filters, []);
   const bulletin = useSyncExternalStore(bulletinHub.subscribe, bulletinHub.getState);
   const hubSegments = useSyncExternalStore(bulletinHub.subscribe, bulletinHub.getSegments);
   const [rate, setRate] = useState(1);
@@ -389,6 +395,24 @@ export const MarketWatchView: React.FC<MarketWatchViewProps> = ({ onOpenStraits 
             <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder={c.searchPlaceholder} aria-label={c.searchPlaceholder} />
           </label>
         </nav>
+
+        {savedFiltersEnabled && (
+          <Suspense fallback={null}>
+            <SavedFiltersBarLazy
+              screen="market"
+              currentQuery={{ section, query }}
+              onApply={(q) => {
+                if (
+                  q.section === 'all' ||
+                  (typeof q.section === 'string' && (SECTION_ORDER as string[]).includes(q.section))
+                ) {
+                  setSection(q.section as GazetteSection | 'all');
+                }
+                if (typeof q.query === 'string') setQuery(q.query);
+              }}
+            />
+          </Suspense>
+        )}
 
         {section !== 'all' ? <p className="mw-blurb">{c.sectionBlurbs[section]}</p> : null}
 
