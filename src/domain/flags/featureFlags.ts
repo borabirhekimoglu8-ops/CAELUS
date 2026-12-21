@@ -17,6 +17,7 @@ export const CAELUS_FEATURE_FLAGS = [
   'saved_filters',
   'night_city_lights',
   'company_white_label',
+  'photo_damage_note',
 ] as const;
 
 export type CaelusFeatureFlag = (typeof CAELUS_FEATURE_FLAGS)[number];
@@ -44,6 +45,8 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   night_city_lights: false,
   // Prompt 27 (Part A.5): applies the signed-in member's company colour and co-brand logo across the app shell.
   company_white_label: false,
+  // Prompt 27 (Part A.8): damage or rust note under a ship photo; Gemma 4 drafts, a member confirms.
+  photo_damage_note: false,
 };
 
 export function isCaelusFeatureFlag(name: string): name is CaelusFeatureFlag {

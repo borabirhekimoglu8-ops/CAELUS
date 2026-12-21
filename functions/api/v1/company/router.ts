@@ -7,6 +7,9 @@ import {
 } from '../../../../src/domain/company/competitorOverlap';
 import { jsonResponse, type D1DatabaseLike, type KvNamespaceLike, type PagesEnv } from '../../_shared';
 import { runAgentPipeline } from '../agents/registry';
+import { guardPaidEndpoint } from '../../_paid_guard';
+import { PhotoNoteDraftBodySchema, SavePhotoNoteBodySchema, type PhotoNoteDraftReply } from '../../../../src/contracts/photoNote';
+import { PHOTO_NOTE_MODEL, runPhotoNoteAgent } from './_photo_note_agent';
 import {
   COMPANY_FIELDS,
   SHIP_FIELDS,
@@ -47,6 +50,7 @@ import {
 //   /api/v1/invites/accept              join a company with a code
 //   /api/v1/companies/:cid/ships[/:sid] manually entered fleet
 //   /api/v1/companies/:cid/ships/:sid/photos[/:pid]  ship photos (KV)
+//   /api/v1/companies/:cid/ships/:sid/photos/:pid/note[-draft]  damage/rust note (prompt 27 A.8)
 // Roles: owner > admin > fleet_manager > viewer.
 // ---------------------------------------------------------------------------
 
@@ -695,9 +699,63 @@ async function patchPhoto(db: D1DatabaseLike, user: SessionUser, cid: string, si
 async function deletePhoto(db: D1DatabaseLike, env: PagesEnv, user: SessionUser, cid: string, sid: string, pid: string) {
   const row = await getPhotoRow(db, sid, pid);
   if (env.SHIP_PHOTOS) await env.SHIP_PHOTOS.delete(row.storage_key);
-  await db.prepare('DELETE FROM ship_photos WHERE id = ?').bind(pid).run();
+  await db.batch([
+    db.prepare('DELETE FROM ship_photo_notes WHERE photo_id = ?').bind(pid),
+    db.prepare('DELETE FROM ship_photos WHERE id = ?').bind(pid),
+  ]);
   await audit(db, cid, user.id, 'photo.delete', pid);
   return jsonResponse({ ok: true, photos: await listPhotos(db, sid) });
+}
+
+// ---------------------------------------------------------------- photo damage note (prompt 27 A.8)
+
+async function getPhotoNote(db: D1DatabaseLike, pid: string) {
+  await ensureD1Schema(db);
+  return (
+    (await db
+      .prepare(
+        `SELECT n.photo_id, n.kind, n.note, n.drafted_by_model, n.confirmed_by, u.display_name AS confirmed_by_name, n.confirmed_at
+           FROM ship_photo_notes n LEFT JOIN users u ON u.id = n.confirmed_by WHERE n.photo_id = ?`
+      )
+      .bind(pid)
+      .first()) ?? null
+  );
+}
+
+/** Asks the vision model for a draft. Nothing is stored; the member confirms or rewrites it. */
+async function draftPhotoNote(env: PagesEnv, request: Request): Promise<Response> {
+  const blocked = await guardPaidEndpoint({ request, env, params: {} }, 'vision');
+  if (blocked) return blocked;
+  const parsed = PhotoNoteDraftBodySchema.safeParse(await readJson(request));
+  if (!parsed.success) throw new HttpError(400, 'IMAGE_DATA_URL_REQUIRED');
+  if (!env.AI) throw new HttpError(503, 'AI_BINDING_MISSING');
+  let draft;
+  try {
+    draft = await runPhotoNoteAgent(env.AI, parsed.data.image, parsed.data.locale);
+  } catch (err) {
+    throw new HttpError(502, 'AI_RUN_FAILED', { detail: String(err).slice(0, 200) });
+  }
+  if (!draft) throw new HttpError(502, 'NO_READING', { model: PHOTO_NOTE_MODEL });
+  const reply = { ok: true, draft, model: PHOTO_NOTE_MODEL, stored: false } satisfies PhotoNoteDraftReply;
+  return jsonResponse(reply);
+}
+
+async function savePhotoNote(db: D1DatabaseLike, user: SessionUser, cid: string, sid: string, pid: string, request: Request) {
+  const parsed = SavePhotoNoteBodySchema.safeParse(await readJson(request));
+  if (!parsed.success) throw new HttpError(422, 'INVALID_PHOTO_NOTE');
+  await ensureD1Schema(db);
+  const { kind, note, drafted_by_model } = parsed.data;
+  await db
+    .prepare(
+      `INSERT INTO ship_photo_notes (photo_id, ship_id, company_id, kind, note, drafted_by_model, confirmed_by, confirmed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(photo_id) DO UPDATE SET kind = excluded.kind, note = excluded.note, drafted_by_model = excluded.drafted_by_model,
+         confirmed_by = excluded.confirmed_by, confirmed_at = excluded.confirmed_at`
+    )
+    .bind(pid, sid, cid, kind, note, drafted_by_model, user.id, new Date().toISOString())
+    .run();
+  await audit(db, cid, user.id, 'photo.note', pid);
+  return jsonResponse({ ok: true, note: await getPhotoNote(db, pid) });
 }
 
 // ---------------------------------------------------------------- competitor overlap (prompt 26.4 / 22.2)
@@ -951,6 +1009,34 @@ export async function handleCompanyApi(
         await requireMember(db, user, cid, 'fleet_manager');
         return await uploadPhoto(db, env, user, cid, sid, request);
       }
+    }
+    m = new RegExp(`^/api/v1/companies/${ID}/ships/${ID}/photos/${ID}/note$`).exec(pathname);
+    if (m) {
+      const [, cid, sid, pid] = m;
+      if (method === 'GET') {
+        await requireMember(db, user, cid);
+        await getShip(db, cid, sid);
+        await getPhotoRow(db, sid, pid);
+        return jsonResponse({ ok: true, note: await getPhotoNote(db, pid) });
+      }
+      await requireMember(db, user, cid, 'fleet_manager');
+      await getShip(db, cid, sid);
+      await getPhotoRow(db, sid, pid);
+      if (method === 'PUT') return await savePhotoNote(db, user, cid, sid, pid, request);
+      if (method === 'DELETE') {
+        await ensureD1Schema(db);
+        await db.prepare('DELETE FROM ship_photo_notes WHERE photo_id = ?').bind(pid).run();
+        await audit(db, cid, user.id, 'photo.note.delete', pid);
+        return jsonResponse({ ok: true, note: null });
+      }
+    }
+    m = new RegExp(`^/api/v1/companies/${ID}/ships/${ID}/photos/${ID}/note-draft$`).exec(pathname);
+    if (m && method === 'POST') {
+      const [, cid, sid, pid] = m;
+      await requireMember(db, user, cid, 'fleet_manager');
+      await getShip(db, cid, sid);
+      await getPhotoRow(db, sid, pid);
+      return await draftPhotoNote(env, request);
     }
     m = new RegExp(`^/api/v1/companies/${ID}/ships/${ID}/photos/${ID}$`).exec(pathname);
     if (m) {
