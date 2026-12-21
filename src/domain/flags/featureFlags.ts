@@ -28,6 +28,7 @@ export const CAELUS_FEATURE_FLAGS = [
   'ar_table',
   'scenario_simulator',
   'public_showcase',
+  'fleet_drafts',
 ] as const;
 
 export type CaelusFeatureFlag = (typeof CAELUS_FEATURE_FLAGS)[number];
@@ -77,6 +78,8 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   scenario_simulator: false,
   // Prompt 27 (Part B.5 / 24.7): settings card for the company's public verified fleet showcase.
   public_showcase: false,
+  // Prompt 27 (Part B.2 / 24.2): review list of drafts prepared from the fleet's records (certificate renewals, agency requests).
+  fleet_drafts: false,
 };
 
 export function isCaelusFeatureFlag(name: string): name is CaelusFeatureFlag {
