@@ -15,6 +15,7 @@ CAELUS reads its flags at the edge from KV and the app picks them up on the next
 | `night_city_lights` | off | NASA GIBS VIIRS Black Marble night city lights raster layer in night lighting mode (prompt 27 Part A.4) |
 | `company_white_label` | off | Applies member company brand colour and logo next to the CAELUS emblem across the app shell (prompt 27 Part A.5) |
 | `route_alternatives` | off | Two or three routes between the chosen ports from the sea router (the shortest, then the same router avoiding one canal or strait it used), each with distance, time at the user's speed and the Z3 rule check; none is shown as safe without a SAT verdict (prompt 27 Part A.7) |
+| `ar_table` | off | **AR on table** in the Fleet Studio dock: the ship's own studio GLB placed on a table with WebXR (immersive-ar, hit-test), scaled to 45 cm with the real scale shown when the length is known; a plain 3D view where the device has no AR (prompt 27 Part B.7, idea 24.9) |
 
 ## Flip a flag without a deploy
 
