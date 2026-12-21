@@ -15,6 +15,7 @@ import { computeProfileCompleteness, type CompletenessGap } from '../../domain/c
 import { computeFleetShowcase } from '../../domain/company/fleetShowcase';
 import { loadAllShipCertificates } from '../../data/browserCertificateStore';
 import type { ApiShip } from '../../data/companyApi';
+import { CompetitorOverlapCard } from './CompetitorOverlapCard';
 
 /**
  * Company ecosystem, stage 1 of Fleet Studio: sign in, set up the company profile,
@@ -638,6 +639,10 @@ export const CompanyWorkspace: React.FC<{
 
       {company && !editing && (
         <ProfileCompletenessMeter company={company as unknown as Record<string, unknown>} hasLogo={Boolean(company.has_logo)} ships={ships} copy={copy} />
+      )}
+
+      {company && !editing && (
+        <CompetitorOverlapCard companyId={company.id} shipCount={ships.length} />
       )}
 
       {company && editing && (

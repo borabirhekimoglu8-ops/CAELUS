@@ -14,6 +14,7 @@ export const CAELUS_FEATURE_FLAGS = [
   'core_model_next',
   'doc_drop_review',
   'compare_mode',
+  'saved_filters',
   'night_city_lights',
 ] as const;
 
@@ -36,6 +37,8 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   doc_drop_review: true,
   // Prompt 27 (Part A.2): side-by-side comparison of two ships or two ports with TrustDot provenance.
   compare_mode: false,
+  // Prompt 27 (Part A.3): per-user D1 saved filters (max 20 per user, Zod-validated).
+  saved_filters: false,
   // Prompt 27 (Part A.4): NASA GIBS VIIRS Black Marble night city lights layer (night lighting only).
   night_city_lights: false,
 };

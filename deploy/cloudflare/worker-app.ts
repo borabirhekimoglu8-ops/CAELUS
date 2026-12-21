@@ -21,6 +21,7 @@ import * as v1Snapshot from '../../functions/api/v1/snapshot';
 import * as v1TrafficLive from '../../functions/api/v1/traffic/live';
 import * as v1AisAegeanMarmara from '../../functions/api/v1/ais/aegean-marmara';
 import * as v1AisHistoryCoverage from '../../functions/api/v1/ais/history/coverage';
+import * as v1AisTrack from '../../functions/api/v1/ais/track/[mmsi]';
 import * as v1TrafficStraits from '../../functions/api/v1/traffic/straits';
 import * as v1VaultCryptoStatus from '../../functions/api/v1/vault/crypto-status';
 import * as v1VaultSelfTest from '../../functions/api/v1/vault/self-test';
@@ -32,6 +33,7 @@ import {
   handleInboundCompanyEmail,
   type ForwardableEmailMessageLike,
 } from '../../functions/api/v1/inbox/router';
+import { handleSavedFiltersApi } from '../../functions/api/v1/saved-filters/router';
 import * as v1FleetImageTo3d from '../../functions/api/v1/fleet/image-to-3d';
 import * as v1ImoHarvest from '../../functions/api/v1/fleet/imo/[imo]/harvest-and-forge';
 import * as v1PhotoProxy from '../../functions/api/v1/fleet/photo-proxy';
@@ -125,6 +127,10 @@ async function routeApiRequest(
   // Inbox-to-company-twin settings, .eml ingest & human review queue.
   const inboxResponse = await handleInboxApi(request, env, pathname);
   if (inboxResponse) return finishMethodResponse(method, inboxResponse);
+
+  // Per-user saved filters in D1 (Prompt 27 Part A.3, max 20 per user).
+  const savedFiltersResponse = await handleSavedFiltersApi(request, env, pathname);
+  if (savedFiltersResponse) return finishMethodResponse(method, savedFiltersResponse);
 
   if (pathname === '/api/v1/flags') {
     if (method === 'GET' || method === 'HEAD') {
@@ -401,6 +407,20 @@ async function routeApiRequest(
   if (pathname === '/api/v1/ais/history/coverage') {
     if (method === 'GET' || method === 'HEAD') {
       return finishMethodResponse(method, await v1AisHistoryCoverage.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  const aisTrackMatch = /^\/api\/v1\/ais\/track\/([^/]+)$/.exec(pathname);
+  if (aisTrackMatch) {
+    if (method === 'GET' || method === 'HEAD') {
+      const trackCtx: PagesContext<{ mmsi: string }> = {
+        request,
+        env,
+        params: { mmsi: decodeURIComponent(aisTrackMatch[1]) },
+        waitUntil: ctx.waitUntil,
+      };
+      return finishMethodResponse(method, await v1AisTrack.onRequestGet(trackCtx));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }

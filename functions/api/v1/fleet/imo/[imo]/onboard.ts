@@ -19,6 +19,7 @@ import { CAELUS_EDGE_UA } from '../../../_live_maritime_edge';
 import { findLivePosition, type LivePosition } from '../../../_sea_state_edge';
 import { fetchAndWarmPhotoCache } from '../../_photo_byte_cache';
 import { runVesselPhotoAgent } from '../../_vessel_photo_agent';
+import type { ImoOnboardReply } from '../../../../../../src/contracts/fleet';
 import { queryDigitrafficByImo, queryPsixByImo } from './_extra_sources';
 import {
   queryDigitrafficByMmsi,
@@ -324,38 +325,40 @@ export async function resolveImoOnboardingBundle(
     }
   }
 
+  const onboardBody = {
+    ok: true,
+    imo: imoStr,
+    found: sources.length > 0 || Boolean(photo) || Boolean(posResult?.position),
+    fields: {
+      name: namePick.val,
+      flagIso2: flagPick.val,
+      grossTonnage: gtPick.val,
+      buildYear: yearPick.val,
+      loaMeters: loaPick.val,
+      beamMeters: beamPick.val,
+      draftMeters: draftPick.val,
+      mmsi: mmsiNum ? String(mmsiNum) : null,
+      shipType: typePick.val,
+    },
+    fieldSources: {
+      name: namePick.src,
+      flagIso2: flagPick.src,
+      grossTonnage: gtPick.src,
+      buildYear: yearPick.src,
+      loaMeters: loaPick.src,
+      beamMeters: beamPick.src,
+      draftMeters: draftPick.src,
+    },
+    photo,
+    lastPosition: posResult?.position ?? null,
+    sources,
+    elapsedMs: Date.now() - t0,
+    fetchedAtUtc: new Date().toISOString(),
+  } satisfies ImoOnboardReply;
+
   return {
     status: 200,
-    body: {
-      ok: true,
-      imo: imoStr,
-      found: sources.length > 0 || Boolean(photo) || Boolean(posResult?.position),
-      fields: {
-        name: namePick.val,
-        flagIso2: flagPick.val,
-        grossTonnage: gtPick.val,
-        buildYear: yearPick.val,
-        loaMeters: loaPick.val,
-        beamMeters: beamPick.val,
-        draftMeters: draftPick.val,
-        mmsi: mmsiNum ? String(mmsiNum) : null,
-        shipType: typePick.val,
-      },
-      fieldSources: {
-        name: namePick.src,
-        flagIso2: flagPick.src,
-        grossTonnage: gtPick.src,
-        buildYear: yearPick.src,
-        loaMeters: loaPick.src,
-        beamMeters: beamPick.src,
-        draftMeters: draftPick.src,
-      },
-      photo,
-      lastPosition: posResult?.position ?? null,
-      sources,
-      elapsedMs: Date.now() - t0,
-      fetchedAtUtc: new Date().toISOString(),
-    },
+    body: onboardBody,
   };
 }
 

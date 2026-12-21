@@ -1,5 +1,10 @@
 import { ensureD1Schema } from '../../_d1_migrate';
-import { SetMemberShipsBodySchema } from '../../../../src/contracts/companyApi';
+import { SetMemberShipsBodySchema, type CompetitorOverlapReply } from '../../../../src/contracts/companyApi';
+import {
+  COMPETITOR_OVERLAP_TARGET_DAYS,
+  computeCompetitorOverlap,
+  pickOverlapLocale,
+} from '../../../../src/domain/company/competitorOverlap';
 import { jsonResponse, type D1DatabaseLike, type KvNamespaceLike, type PagesEnv } from '../../_shared';
 import { runAgentPipeline } from '../agents/registry';
 import {
@@ -695,6 +700,72 @@ async function deletePhoto(db: D1DatabaseLike, env: PagesEnv, user: SessionUser,
   return jsonResponse({ ok: true, photos: await listPhotos(db, sid) });
 }
 
+// ---------------------------------------------------------------- competitor overlap (prompt 26.4 / 22.2)
+
+async function competitorOverlap(db: D1DatabaseLike, cid: string, request: Request): Promise<Response> {
+  await ensureD1Schema(db);
+  const url = new URL(request.url);
+  const locale = pickOverlapLocale(url.searchParams.get('locale'));
+  const nowMs = Date.now();
+  const cutoffIso = new Date(nowMs - COMPETITOR_OVERLAP_TARGET_DAYS * 86_400_000).toISOString();
+  const nowIso = new Date(nowMs).toISOString();
+
+  const [covRow, callRow] = await Promise.all([
+    db.prepare('SELECT MIN(day_utc) AS first_day FROM ais_history_coverage').first<{ first_day: string | null }>(),
+    db.prepare('SELECT MIN(arrived_utc) AS first_call FROM ais_port_calls').first<{ first_call: string | null }>(),
+  ]);
+
+  const candidates: string[] = [];
+  if (covRow?.first_day) candidates.push(`${covRow.first_day}T00:00:00.000Z`);
+  if (callRow?.first_call) candidates.push(callRow.first_call);
+  candidates.sort();
+  const earliestRecordedUtc = candidates[0] ?? null;
+
+  // Join AIS port calls strictly to registered company ships by IMO or MMSI — never by ship name or office location.
+  const { results } = await db
+    .prepare(
+      `SELECT p.unlocode, p.arrived_utc, p.ship_type AS ais_ship_type,
+              s.company_id, s.ship_type AS company_ship_type,
+              c.legal_name, c.short_code
+         FROM ais_port_calls p
+         JOIN ships s
+           ON (p.imo IS NOT NULL AND p.imo != '' AND s.imo = p.imo)
+           OR ((p.imo IS NULL OR p.imo = '' OR s.imo != p.imo) AND s.mmsi IS NOT NULL AND s.mmsi != '' AND s.mmsi = p.mmsi)
+         JOIN companies c ON c.id = s.company_id
+        WHERE p.arrived_utc >= ? AND p.arrived_utc <= ?`
+    )
+    .bind(cutoffIso, nowIso)
+    .all<{
+      unlocode: string;
+      arrived_utc: string;
+      ais_ship_type: number | null;
+      company_id: string;
+      company_ship_type: string | null;
+      legal_name: string;
+      short_code: string | null;
+    }>();
+
+  const matchedCalls = (results ?? []).map((r) => ({
+    companyId: r.company_id,
+    legalName: r.legal_name,
+    shortCode: r.short_code ?? null,
+    unlocode: r.unlocode,
+    arrivedUtc: r.arrived_utc,
+    companyShipType: r.company_ship_type ?? null,
+    aisShipType: r.ais_ship_type === null || r.ais_ship_type === undefined ? null : Number(r.ais_ship_type),
+  }));
+
+  const reply = computeCompetitorOverlap({
+    companyId: cid,
+    locale,
+    nowMs,
+    earliestRecordedUtc,
+    matchedCalls,
+  }) satisfies CompetitorOverlapReply;
+
+  return jsonResponse(reply);
+}
+
 // ---------------------------------------------------------------- router
 
 const ID = '([A-Za-z0-9_-]{4,64})';
@@ -833,6 +904,12 @@ export async function handleCompanyApi(
         .bind(m[1])
         .all();
       return jsonResponse({ ok: true, entries: results });
+    }
+
+    m = new RegExp(`^/api/v1/companies/${ID}/competitors/overlap$`).exec(pathname);
+    if (m && method === 'GET') {
+      await requireMember(db, user, m[1]);
+      return await competitorOverlap(db, m[1], request);
     }
 
     m = new RegExp(`^/api/v1/companies/${ID}/ships$`).exec(pathname);

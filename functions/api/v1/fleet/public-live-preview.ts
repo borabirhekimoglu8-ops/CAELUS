@@ -15,6 +15,7 @@ import shipPhotoCredits from '../../../../src/data/shipPhotoCredits.json';
 import { CAELUS_EDGE_UA } from '../_live_maritime_edge';
 import { fetchAndWarmPhotoCache } from './_photo_byte_cache';
 import { verifyImoCheckDigit } from './imo/[imo]/harvest-and-forge';
+import type { PublicLivePreviewReply } from '../../../../src/contracts/fleet';
 
 interface DigitrafficVesselRow {
   mmsi?: number;
@@ -358,13 +359,13 @@ export async function buildPublicLiveFleetPreview(
     }
   }
 
-  const result: PublicLivePreviewResponse = {
+  const result = {
     ok: true,
     ships,
     offline: false,
     source: 'digitraffic-ais+wikidata-commons',
     fetchedAtUtc,
-  };
+  } satisfies PublicLivePreviewReply;
 
   if (useCache && ships.length > 0) {
     cachedLivePreview = { data: result, storedAtMs: nowMs };

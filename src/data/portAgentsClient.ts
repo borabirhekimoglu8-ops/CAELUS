@@ -1,4 +1,5 @@
 import type { PortAgentRow } from '../views/PortEntry/PortAgentList';
+import { assertContract, EdgeAgenciesReplySchema } from '../contracts/agencies';
 
 /** Agents at one port from the edge agency agent (map, official registers, LEI; addresses geocoded). */
 export interface PortAgentsResult {
@@ -22,19 +23,13 @@ export async function fetchPortAgents(
   if (!res.ok || (res.headers.get('content-type') || '').includes('text/html')) {
     return { items: [], inPortAreaCount: 0, placedCount: 0, sources: [], fetchedAt: null };
   }
-  const j = (await res.json()) as {
-    items?: PortAgentRow[];
-    in_port_area_count?: number;
-    placed_count?: number;
-    registry_sources_queried?: PortAgentsResult['sources'];
-    fetched_at?: string;
-  };
-  const items = j.items ?? [];
+  const j = assertContract(EdgeAgenciesReplySchema, await res.json(), 'GET /api/v1/agencies');
+  const items: PortAgentRow[] = j.items;
   return {
     items,
-    inPortAreaCount: j.in_port_area_count ?? items.filter((i) => i.in_port_area).length,
-    placedCount: j.placed_count ?? items.filter((i) => typeof i.lat === 'number').length,
-    sources: j.registry_sources_queried ?? [],
-    fetchedAt: j.fetched_at ?? null,
+    inPortAreaCount: j.in_port_area_count,
+    placedCount: j.placed_count,
+    sources: j.registry_sources_queried,
+    fetchedAt: j.fetched_at,
   };
 }

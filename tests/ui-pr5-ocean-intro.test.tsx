@@ -299,9 +299,21 @@ describe('Task 11 PR 5 (`ocean_intro`) — Sacred Emblem, Intro, Covers, Core Fa
     expect(computeShipLocalSolarPhase(0, new Date('2026-12-16T23:00:00Z')).phase).toBe('night');
     expect(computeShipLocalSolarPhase(30, new Date('2026-12-16T16:30:00Z')).phase).toBe('dusk');
 
-    // Status rings & 24h trails (strictly 0 fake ships when empty)
+    // Status rings & 24h trails (strictly stored fixes only — 0 back-drawn estimate when store is empty)
     expect(buildFading24hShipTrailsGeoJson([]).features).toHaveLength(0);
-    const trails = buildFading24hShipTrailsGeoJson([SAMPLE_AIS_TARGET]);
+    expect(buildFading24hShipTrailsGeoJson([SAMPLE_AIS_TARGET]).features).toHaveLength(0);
+    const storedHistory = new Map<string, ReadonlyArray<[number, number]>>([
+      [
+        SAMPLE_AIS_TARGET.mmsi,
+        [
+          [28.94, 41.01],
+          [28.96, 41.02],
+          [28.98, 41.03],
+          [29.0, 41.04],
+        ],
+      ],
+    ]);
+    const trails = buildFading24hShipTrailsGeoJson([SAMPLE_AIS_TARGET], storedHistory);
     expect(trails.features.length).toBeGreaterThanOrEqual(3);
     const rings = buildShipStatusRingsGeoJson([SAMPLE_AIS_TARGET], 12, false);
     expect(rings.features).toHaveLength(1);

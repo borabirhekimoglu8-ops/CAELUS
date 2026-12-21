@@ -25,6 +25,29 @@ export const AisHistoryCoverageReplySchema = z.object({
 export type AisHistorySourceCoverage = z.infer<typeof AisHistorySourceCoverageSchema>;
 export type AisHistoryCoverageReply = z.infer<typeof AisHistoryCoverageReplySchema>;
 
+export const AisTrackPointSchema = z.object({
+  bucketUtc: z.string().min(1),
+  observedUtc: z.string().min(1),
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+  sogKn: z.number().nullable(),
+  cogDeg: z.number().nullable(),
+  navStatus: z.number().int().nullable(),
+  source: AisHistorySourceIdSchema,
+});
+
+export const AisVesselTrackReplySchema = z.object({
+  ok: z.literal(true),
+  mmsi: z.string().regex(/^\d{9}$/),
+  requestedHours: z.number().int().min(1).max(192),
+  firstObservedUtc: z.string().nullable(),
+  coverageHours: z.number().min(0),
+  points: z.array(AisTrackPointSchema),
+});
+
+export type AisTrackPoint = z.infer<typeof AisTrackPointSchema>;
+export type AisVesselTrackReply = z.infer<typeof AisVesselTrackReplySchema>;
+
 export class AisHistoryContractError extends Error {
   readonly code = 'CONTRACT_MISMATCH';
   readonly issues: ReadonlyArray<z.core.$ZodIssue>;
@@ -50,6 +73,33 @@ export async function fetchAisHistoryCoverage(
   }
   const raw: unknown = await res.json();
   const parsed = AisHistoryCoverageReplySchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new AisHistoryContractError(parsed.error.issues);
+  }
+  return parsed.data;
+}
+
+export async function fetchAisVesselTrack(
+  mmsi: string,
+  hours = 24,
+  fetchImpl: typeof fetch = fetch,
+  signal?: AbortSignal
+): Promise<AisVesselTrackReply> {
+  const cleanMmsi = mmsi.trim();
+  const safeHours = Math.max(1, Math.min(192, Math.round(hours)));
+  const res = await fetchImpl(
+    `/api/v1/ais/track/${encodeURIComponent(cleanMmsi)}?hours=${safeHours}`,
+    {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal,
+    }
+  );
+  if (!res.ok) {
+    throw new Error(`AIS_VESSEL_TRACK_HTTP_${res.status}`);
+  }
+  const raw: unknown = await res.json();
+  const parsed = AisVesselTrackReplySchema.safeParse(raw);
   if (!parsed.success) {
     throw new AisHistoryContractError(parsed.error.issues);
   }
