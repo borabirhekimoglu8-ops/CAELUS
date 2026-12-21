@@ -28,6 +28,13 @@ import {
   type CompetitorOverlapReply,
   type ShipTypeGroup,
 } from '../contracts/companyApi';
+import {
+  PublicPageSettingsReplySchema,
+  PublicShowcaseReplySchema,
+  type PublicPageSettings,
+  type PublicShowcaseReply,
+  type SavePublicPageBody,
+} from '../contracts/publicShowcase';
 
 export type { CompetitorOverlapItem, CompetitorOverlapReply, ShipTypeGroup };
 
@@ -225,4 +232,11 @@ export const companyApi = {
     const res = await fetch(`${c(cid)}/ships/${sid}/photos/${pid}`, { credentials: 'same-origin' });
     return res.ok ? res.blob() : null;
   },
+
+  // Prompt 27 (Part B.5 / 24.7): public verified fleet showcase.
+  publicPage: (cid: string) => checked(PublicPageSettingsReplySchema, call<{ page: PublicPageSettings }>('GET', `${c(cid)}/public-page`)),
+  savePublicPage: (cid: string, body: SavePublicPageBody) =>
+    checked(PublicPageSettingsReplySchema, call<{ page: PublicPageSettings }>('PUT', `${c(cid)}/public-page`, body)),
+  publicShowcase: (slug: string) =>
+    checked(PublicShowcaseReplySchema, call<PublicShowcaseReply>('GET', `/api/v1/public/fleet/${encodeURIComponent(slug)}`)),
 };

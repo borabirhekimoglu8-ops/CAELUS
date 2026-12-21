@@ -25,6 +25,7 @@ describe('Prompt 18.1: feature flags from KV', () => {
     expect(defaults.captain_voice).toBe(false);
     expect(defaults.ar_table).toBe(false);
     expect(defaults.route_alternatives).toBe(false);
+    expect(defaults.public_showcase).toBe(false);
     expect(defaults.ship_voice).toBe(false);
     expect(defaults.fuel_emissions).toBe(false);
     expect(defaults.ship_collab).toBe(false);

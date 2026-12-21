@@ -12,6 +12,7 @@ import * as crisisRoomStories from '../../src/stories/CrisisRoom.stories';
 import * as captainVoiceStories from '../../src/stories/CaptainVoiceMode.stories';
 import * as arTableStories from '../../src/stories/ArTableViewer.stories';
 import * as routeAlternativesStories from '../../src/stories/RouteAlternatives.stories';
+import * as publicShowcaseStories from '../../src/stories/PublicShowcase.stories';
 import * as shipVoiceStories from '../../src/stories/ShipVoiceCard.stories';
 import * as fuelEmissionsStories from '../../src/stories/FuelEmissions.stories';
 import * as shipCollabStories from '../../src/stories/ShipCollabPanel.stories';
@@ -32,6 +33,7 @@ const FILES = {
   captainVoice: composeStories(captainVoiceStories),
   arTable: composeStories(arTableStories),
   routeAlternatives: composeStories(routeAlternativesStories),
+  publicShowcase: composeStories(publicShowcaseStories),
   shipVoice: composeStories(shipVoiceStories),
   fuelEmissions: composeStories(fuelEmissionsStories),
   shipCollab: composeStories(shipCollabStories),
@@ -64,6 +66,7 @@ describe('Storybook stories', () => {
     expect(Object.keys(FILES.captainVoice)).toEqual(['AllUnknown']);
     expect(Object.keys(FILES.arTable)).toEqual(['NoModelFile']);
     expect(Object.keys(FILES.routeAlternatives)).toEqual(['NeedPorts', 'RotterdamToSingaporeNotChecked']);
+    expect(Object.keys(FILES.publicShowcase)).toEqual(['UnknownOrSwitchedOff']);
     expect(Object.keys(FILES.shipVoice)).toEqual(['NothingToSay']);
     expect(Object.keys(FILES.fuelEmissions)).toEqual(['Empty', 'FuelOnly', 'WithCii']);
     expect(Object.keys(FILES.shipCollab)).toEqual(['EmptyShipManager', 'EmptyShipViewer']);

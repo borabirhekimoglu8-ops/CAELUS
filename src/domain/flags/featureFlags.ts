@@ -27,6 +27,7 @@ export const CAELUS_FEATURE_FLAGS = [
   'captain_voice',
   'ar_table',
   'scenario_simulator',
+  'public_showcase',
 ] as const;
 
 export type CaelusFeatureFlag = (typeof CAELUS_FEATURE_FLAGS)[number];
@@ -74,6 +75,8 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   ar_table: false,
   // Prompt 27 (Part B.6 / 24.8): canal or strait closure scenario (wait or sail round) in the route options drawer.
   scenario_simulator: false,
+  // Prompt 27 (Part B.5 / 24.7): settings card for the company's public verified fleet showcase.
+  public_showcase: false,
 };
 
 export function isCaelusFeatureFlag(name: string): name is CaelusFeatureFlag {
