@@ -1,4 +1,5 @@
 import { ensureD1Schema } from '../../_d1_migrate';
+import { SetMemberShipsBodySchema } from '../../../../src/contracts/companyApi';
 import { jsonResponse, type D1DatabaseLike, type KvNamespaceLike, type PagesEnv } from '../../_shared';
 import { runAgentPipeline } from '../agents/registry';
 import {
@@ -322,16 +323,11 @@ async function listMembers(db: D1DatabaseLike, cid: string) {
   return (results ?? []).map((m) => ({ ...m, ships: byUser.get(m.user_id) ?? [] }));
 }
 
-const MAX_RESPONSIBLE_SHIPS = 200;
-
 /** Prompt 22.7: replace the set of ships a member looks after. Fleet managers and above. */
 async function setMemberShips(db: D1DatabaseLike, user: SessionUser, cid: string, uid: string, request: Request) {
-  const body = await readJson(request);
-  const raw = body.ship_ids;
-  if (!Array.isArray(raw) || raw.length > MAX_RESPONSIBLE_SHIPS || !raw.every((x) => typeof x === 'string' && /^[A-Za-z0-9_-]{4,64}$/.test(x))) {
-    throw new HttpError(422, 'INVALID_SHIP_IDS');
-  }
-  const shipIds = [...new Set(raw as string[])];
+  const parsed = SetMemberShipsBodySchema.safeParse(await readJson(request));
+  if (!parsed.success) throw new HttpError(422, 'INVALID_SHIP_IDS');
+  const shipIds = [...new Set(parsed.data.ship_ids)];
   const member = await db
     .prepare('SELECT 1 AS ok FROM memberships WHERE company_id = ? AND user_id = ?')
     .bind(cid, uid)
