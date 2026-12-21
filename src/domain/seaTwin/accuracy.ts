@@ -11,6 +11,7 @@
 import { greatCircleNm } from '../voyage/seaRoute';
 import { SEA_TWIN_AREAS, isInBox, type SeaTwinAreaId } from './areas';
 import { projectPosition, type ProjectionContext, type ProjectionMethod, type TwinOrigin } from './project';
+import type { QueueState } from './queue';
 
 export const SEA_TWIN_HORIZONS_H = [1, 6, 24, 48] as const;
 export type SeaTwinHorizon = (typeof SEA_TWIN_HORIZONS_H)[number];
@@ -52,6 +53,8 @@ export interface SeaTwinState {
    * It holds counts only, so it is also published and merged back when the private state is lost.
    */
   daily?: DailyHistory;
+  /** Strait and anchorage queue (src/domain/seaTwin/queue.ts). */
+  queue?: QueueState;
 }
 
 export function emptySeaTwinState(): SeaTwinState {
@@ -363,4 +366,25 @@ export function buildDailyAccuracy(history: DailyHistory): DailyAccuracy[] {
     }
   }
   return rows.sort((x, y) => (x.day < y.day ? -1 : x.day > y.day ? 1 : 0));
+}
+
+/** One UTC day of one histogram key, read as quantiles. */
+export interface DailyRow {
+  key: string;
+  day: string;
+  n: number;
+  p50: number | null;
+  p90: number | null;
+}
+
+/** Every key x day of a daily history, oldest day first. */
+export function buildDailyRows(history: DailyHistory): DailyRow[] {
+  const rows: DailyRow[] = [];
+  const r = (x: number | null) => (x === null ? null : Math.round(x * 100) / 100);
+  for (const [key, days] of Object.entries(history)) {
+    for (const [day, c] of Object.entries(days)) {
+      rows.push({ key, day, n: c.n, p50: r(histQuantile(c.err, 0.5)), p90: r(histQuantile(c.err, 0.9)) });
+    }
+  }
+  return rows.sort((x, y) => (x.day === y.day ? (x.key < y.key ? -1 : 1) : x.day < y.day ? -1 : 1));
 }

@@ -33,6 +33,7 @@ import {
   type SeaTwinState,
 } from '../src/domain/seaTwin/accuracy';
 import type { PortPoint, ProjectionContext } from '../src/domain/seaTwin/project';
+import { buildQueueSummary, emptyQueueState, runQueue } from '../src/domain/seaTwin/queue';
 import { SeaRouter, type MarnetGraphData, type SeaRoute } from '../src/domain/voyage/seaRoute';
 
 function arg(name: string, fallback: string): string {
@@ -45,13 +46,16 @@ const accuracyOut = arg('accuracy-out', '/tmp/sea-twin/sea_twin_accuracy.json');
 const summaryOut = arg('summary-out', '/tmp/sea-twin/summary.md');
 const dailyIn = arg('daily-in', '/tmp/sea-twin/published_daily.json');
 const dailyOut = arg('daily-out', '/tmp/sea-twin/sea_twin_daily.json');
+const queueOut = arg('queue-out', '/tmp/sea-twin/sea_twin_queue.json');
 
 /** Merges the last published daily histograms into the state. Returns how many days it took. */
 function mergePublishedDaily(state: SeaTwinState): number {
   if (!existsSync(dailyIn)) return 0;
   try {
-    const parsed = JSON.parse(readFileSync(dailyIn, 'utf8')) as { version?: number; daily?: unknown };
-    return parsed.version === 1 ? mergeDaily((state.daily ??= {}), parsed.daily) : 0;
+    const parsed = JSON.parse(readFileSync(dailyIn, 'utf8')) as { version?: number; daily?: unknown; queueDaily?: unknown };
+    if (parsed.version !== 1) return 0;
+    state.queue ??= emptyQueueState();
+    return mergeDaily((state.daily ??= {}), parsed.daily) + mergeDaily(state.queue.daily, parsed.queueDaily);
   } catch (e) {
     console.error(`published daily history unreadable, not merged: ${String(e)}`);
     return 0;
@@ -129,6 +133,7 @@ async function main(): Promise<void> {
     await new Promise((r) => setTimeout(r, 1100));
   }
 
+  const queue = runQueue((state.queue ??= emptyQueueState()), observations.values(), nowMs);
   const scored = scoreOrigins(state, observations, nowMs, ctx);
   const added = addOrigins(state, observations.values());
   pruneState(state, nowMs);
@@ -139,7 +144,12 @@ async function main(): Promise<void> {
   writeFileSync(statePath, gzipSync(JSON.stringify(state)));
   const accuracy = buildAccuracy(state, nowMs);
   writeFileSync(accuracyOut, JSON.stringify(accuracy, null, 1));
-  writeFileSync(dailyOut, JSON.stringify({ version: 1, generatedAtUtc: accuracy.generatedAtUtc, daily: state.daily ?? {} }));
+  writeFileSync(
+    dailyOut,
+    JSON.stringify({ version: 1, generatedAtUtc: accuracy.generatedAtUtc, daily: state.daily ?? {}, queueDaily: state.queue?.daily ?? {} })
+  );
+  const queueSummary = buildQueueSummary(state.queue, nowMs);
+  writeFileSync(queueOut, JSON.stringify(queueSummary, null, 1));
 
   const shown = accuracy.buckets.filter((b) => b.method === 'all' && b.n > 0);
   const lines = [
@@ -159,6 +169,16 @@ async function main(): Promise<void> {
       : ['| (nothing scored yet) | | | | | |']),
     '',
   ];
+  lines.push(
+    `Queue (ships at anchor or below 0.5 kn, not moored, fixes <= 2 h old). Counts scored this run: ${queue.scoredCounts}. Waits completed: ${queue.completedWaits}. Wait forecasts scored: ${queue.scoredWaits}.`,
+    '',
+    '| Area | Waiting now | Waits done (7 d) | Median wait (h) | Measured horizons |',
+    '|---|---|---|---|---|',
+    ...queueSummary.areas.map(
+      (a) => `| ${a.area} | ${a.latestCount ?? ''} | ${a.waits.n7d} | ${a.waits.p50H ?? ''} | ${a.measured.map((m) => `${m.horizonH} h ${m.method}`).join(', ')} |`
+    ),
+    ''
+  );
   writeFileSync(summaryOut, lines.join('\n'));
   console.log(lines.join('\n'));
   if (observations.size === 0) {
