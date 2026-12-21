@@ -462,6 +462,17 @@ test.describe('Track A4 3D port twin (sea_twin_beta)', () => {
     await expect(page.getByTestId('port-twin-horizon-6')).toBeDisabled();
     await proof(page, 'port-twin-3d-now.png');
 
+    // Nearby ships turn into 3D models: none of these test ships has a model in this browser's
+    // vault, so all get their type's model (or a plain silhouette if the model cannot be decoded).
+    await page.getByTestId('port-twin-models').click();
+    await expect
+      .poll(async () => Number(await twin.getAttribute('data-models-class')) + Number(await twin.getAttribute('data-models-silhouette')), { timeout: 20_000 })
+      .toBeGreaterThanOrEqual(5);
+    await expect(twin).toHaveAttribute('data-models-loading', 'false');
+    await expect(twin).toHaveAttribute('data-models-own', '0');
+    await expect(page.getByTestId('port-twin-model-stats')).toBeVisible();
+    await proof(page, 'port-twin-3d-models.png');
+
     await page.getByTestId('port-twin-horizon-1').click();
     await expect(twin).toHaveAttribute('data-projected', '7');
     await expect(twin).toHaveAttribute('data-faded', '0');

@@ -188,6 +188,7 @@ async function main(): Promise<void> {
           navStatus: p.navStatus,
           shipType: p.shipType,
           lengthM: p.lengthM ?? null,
+          imo: p.imo ?? null,
           tMs,
         });
       }
@@ -248,7 +249,7 @@ async function main(): Promise<void> {
     writeFileSync(`${portTwinDir}/port_twin_${def.unlocode.toLowerCase()}_ships.json`, JSON.stringify(snap));
     const typed = snap.ships.filter((x) => !x.lengthFromType).length;
     twinLines.push(
-      `Port twin ${def.unlocode}: ${snap.ships.length} ships (AIS length on ${typed}), ${Object.entries(snap.counts).filter(([, n]) => n > 0).map(([k, n]) => `${k} ${n}`).join(', ')}.`
+      `Port twin ${def.unlocode}: ${snap.ships.length} ships (AIS length on ${typed}, valid IMO on ${snap.ships.filter((x) => x.imo).length}), ${Object.entries(snap.counts).filter(([, n]) => n > 0).map(([k, n]) => `${k} ${n}`).join(', ')}.`
     );
   }
 

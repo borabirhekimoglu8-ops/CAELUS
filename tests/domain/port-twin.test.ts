@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PORT_TWINS, TYPICAL_LENGTH_M, buildPortTwinSnapshot, categoryOf } from '../../src/domain/seaTwin/portTwin';
+import { PORT_TWINS, TYPICAL_LENGTH_M, buildPortTwinSnapshot, categoryOf, validImo } from '../../src/domain/seaTwin/portTwin';
 import { SEA_TWIN_AREAS, isInBox } from '../../src/domain/seaTwin/areas';
 // @ts-expect-error plain ESM script without types
 import { kindOf, overpassQuery, toFeatures } from '../../scripts/build-port-twin.mjs';
@@ -37,7 +37,7 @@ describe('Port twin (Task 13, Track A4)', () => {
     const snap = buildPortTwinSnapshot(
       RTM,
       [
-        { lat: 51.95, lon: 4.05, sogKn: 0, cogDeg: 12, headingDeg: 270, navStatus: 5, shipType: 71, lengthM: 366, tMs: T0 - 10 * 60_000 },
+        { lat: 51.95, lon: 4.05, sogKn: 0, cogDeg: 12, headingDeg: 270, navStatus: 5, shipType: 71, lengthM: 366, imo: '9074729', tMs: T0 - 10 * 60_000 },
         { lat: 51.96, lon: 4.1, sogKn: 6, cogDeg: 90, headingDeg: null, navStatus: 0, shipType: 52, lengthM: null, tMs: T0 },
         { lat: 51.96, lon: 4.1, sogKn: 0, cogDeg: 90, headingDeg: null, navStatus: 1, shipType: 80, lengthM: 2000, tMs: T0 },
         { lat: 51.95, lon: 4.05, sogKn: 0, cogDeg: 0, navStatus: 5, shipType: 71, lengthM: 200, tMs: T0 - 3 * 3_600_000 },
@@ -47,14 +47,23 @@ describe('Port twin (Task 13, Track A4)', () => {
     );
     expect(snap.ships).toHaveLength(3);
     const cargo = snap.ships.find((s) => s.category === 'cargo')!;
-    expect(cargo).toMatchObject({ lengthM: 366, lengthFromType: false, headingDeg: 270, cogDeg: 12, ageMin: 10 });
+    expect(cargo).toMatchObject({ lengthM: 366, lengthFromType: false, headingDeg: 270, cogDeg: 12, ageMin: 10, imo: '9074729' });
+    expect(snap.ships.filter((x) => x.imo === null)).toHaveLength(2);
     const tug = snap.ships.find((s) => s.category === 'tug')!;
     expect(tug).toMatchObject({ lengthM: TYPICAL_LENGTH_M.tug, lengthFromType: true, headingDeg: 90 });
     // A 2 km length is not believable: drawn at the type's size. Stopped with no heading: no direction.
     const tanker = snap.ships.find((s) => s.category === 'tanker')!;
     expect(tanker).toMatchObject({ lengthFromType: true, headingDeg: null });
     expect(snap.counts).toMatchObject({ cargo: 1, tug: 1, tanker: 1 });
-    expect(Object.keys(cargo).sort()).toEqual(['ageMin', 'category', 'cogDeg', 'headingDeg', 'lat', 'lengthFromType', 'lengthM', 'lon', 'navStatus', 'sogKn']);
+    expect(Object.keys(cargo).sort()).toEqual(['ageMin', 'category', 'cogDeg', 'headingDeg', 'imo', 'lat', 'lengthFromType', 'lengthM', 'lon', 'navStatus', 'sogKn']);
+  });
+
+  it('keeps only IMO numbers that pass the check digit', () => {
+    expect(validImo('9074729')).toBe('9074729');
+    expect(validImo('IMO 9074729')).toBe('9074729');
+    expect(validImo('9074728')).toBeNull();
+    expect(validImo('123')).toBeNull();
+    expect(validImo(null)).toBeNull();
   });
 
   it('turns Overpass elements into twin features', () => {

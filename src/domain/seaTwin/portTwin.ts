@@ -6,9 +6,10 @@
  * Two published files feed the 3D view:
  * - the port's geometry from OpenStreetMap (scripts/build-port-twin.mjs, ODbL), rebuilt weekly;
  * - every hour, the ships inside the port box from the same AIS run as the rest of the sea twin.
- *   Ships carry no MMSI or name: only where they are, which way they point, how fast they move,
- *   their AIS length and type, and how old the fix is. A ship with no AIS length is drawn at a
- *   size for its type and marked as such.
+ *   Ships carry no MMSI or name. They carry where they are, which way they point, how fast they
+ *   move, their AIS length and type, how old the fix is, and the IMO number when AIS sends a valid
+ *   one (public, and the key of the ship's own 3D model; added on the owner's decision of 21 Dec
+ *   2026). A ship with no AIS length is drawn at a size for its type and marked as such.
  */
 
 import { isInBox, type LatLonBox, type SeaTwinAreaId } from './areas';
@@ -62,6 +63,7 @@ export interface PortTwinFix {
   navStatus: number | null;
   shipType?: number | null;
   lengthM?: number | null;
+  imo?: string | null;
   tMs: number;
 }
 
@@ -79,6 +81,8 @@ export interface PortTwinShip {
   lengthFromType: boolean;
   /** Age of the AIS fix at publish time, minutes. */
   ageMin: number;
+  /** IMO number when AIS sent one that passes the IMO check digit, else null. */
+  imo: string | null;
 }
 
 export interface PortTwinSnapshot {
@@ -95,6 +99,14 @@ export interface PortTwinSnapshot {
 export const PORT_TWIN_MAX_FIX_AGE_MS = 2 * 3_600_000;
 
 const round = (x: number, d: number) => Math.round(x * 10 ** d) / 10 ** d;
+
+/** A 7-digit IMO number whose last digit is its check digit, else null. */
+export function validImo(raw: unknown): string | null {
+  const s = String(raw ?? '').replace(/^IMO\s*/i, '').trim();
+  if (!/^\d{7}$/.test(s)) return null;
+  const sum = s.slice(0, 6).split('').reduce((a, d, i) => a + Number(d) * (7 - i), 0);
+  return sum % 10 === Number(s[6]) ? s : null;
+}
 
 export function buildPortTwinSnapshot(def: PortTwinDef, fixes: Iterable<PortTwinFix>, nowMs: number): PortTwinSnapshot {
   const ships: PortTwinShip[] = [];
@@ -121,6 +133,7 @@ export function buildPortTwinSnapshot(def: PortTwinDef, fixes: Iterable<PortTwin
       lengthM: Math.round(realLength ?? TYPICAL_LENGTH_M[category]),
       lengthFromType: realLength === null,
       ageMin: Math.max(0, Math.round((nowMs - f.tMs) / 60_000)),
+      imo: validImo(f.imo),
     });
     counts[category] += 1;
   }
