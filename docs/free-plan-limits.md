@@ -92,3 +92,21 @@ The sea twin's projections are scored every hour by `.github/workflows/sea-twin-
 | **External calls** | 6 keyless Open Waters requests per hour (one per area's observe box, 1.1 s apart) | Open Waters' free tier asks for at most 10° x 10° per box; each observe box is within that. Open Waters notes that a commercial plan is needed once CAELUS earns revenue. |
 
 The state size and the run time are measured by the workflow itself (`ls -lh` in the job log, job duration); they are not estimated here.
+
+## 7. Shared upstream cache and per-source call budget (Prompt 18.5)
+
+Every JSON fetch to an outside source made with `fetchJsonWithTimeout` goes through `functions/api/_upstream_guard.ts`:
+
+- **Cache.** Answers are kept in the Workers Cache API under the request URL with the time they were fetched. A copy younger than the caller's TTL is served without calling the source. `fetchJsonWithTimeout` never serves anything older.
+- **Stale-while-revalidate.** Only callers that pass `staleSec` and show the fetch time get an older copy, labelled `state: 'stale'`, while a new one is fetched in the background. Today that is `GET /api/v1/ports/activity` (IMF PortWatch): fresh for 1 h, shown up to 6 h more with its real `fetched_at` and `stale: true`.
+- **Budget.** Each source has a per-minute budget (`SOURCE_POLICIES`, with the basis for each number). Cache misses are counted in D1 `upstream_calls` (`db/d1/0012_upstream_calls.sql`) across all isolates, with a per-isolate count as fallback. Over budget no call is made and the caller shows "no data", or the labelled stale copy where it has one. The log event `caelus_upstream_budget_spent` names the source.
+
+| Source (host) | Calls / minute | Basis |
+|---|---|---|
+| `api.met.no` | 300 | Terms of service: under 20 requests/second per application |
+| `meri.digitraffic.fi` | 60 | Throttles clients, 429 over its limit; no number published |
+| `overpass-api.de` | 4 | Public instance shared by the OSM community, often overloaded |
+| `query.wikidata.org` | 20 | Query-time limit per client per minute |
+| `api.gleif.org`, `services9.arcgis.com` (PortWatch), `ais.openwaters.io`, any other host | 30 | No published number; conservative default |
+
+D1 cost: one row write per cache miss, plus one delete per source per minute that has traffic. Well inside the 100,000 rows/day of the free plan at today's traffic.

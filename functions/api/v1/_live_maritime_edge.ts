@@ -13,6 +13,7 @@
 import type { PagesEnv } from '../_shared';
 import type { WeatherEvidenceMeta } from '../../../src/domain/seaState/seaState';
 import { fetchRoutedWeatherAndMarine } from './_weather_router';
+import { guardedFetchJson } from '../_upstream_guard';
 import {
   DIGITRAFFIC_COVERAGE_BBOX,
   KYSTVERKET_COVERAGE_BBOX,
@@ -143,11 +144,31 @@ interface EdgeFetchInit extends RequestInit {
   };
 }
 
+/**
+ * GETs JSON from an outside source. Goes through the shared cache and per-source call budget
+ * (functions/api/_upstream_guard.ts, Prompt 18.5): a copy younger than `cacheTtlSec` is served
+ * without a call, and no call is made once the source's per-minute budget is spent. Returns null
+ * on any failure, as before; it never serves data older than `cacheTtlSec`.
+ */
 export async function fetchJsonWithTimeout<T>(
   url: string,
   timeoutMs = 5000,
   extraHeaders: Record<string, string> = {},
   cacheTtlSec = 120
+): Promise<T | null> {
+  const result = await guardedFetchJson<T>(url, () => rawFetchJson<T>(url, timeoutMs, extraHeaders, cacheTtlSec), {
+    freshSec: cacheTtlSec,
+    variant: JSON.stringify(extraHeaders),
+  });
+  return result.data;
+}
+
+/** The plain call, without the shared cache and budget. */
+export async function rawFetchJson<T>(
+  url: string,
+  timeoutMs: number,
+  extraHeaders: Record<string, string>,
+  cacheTtlSec: number
 ): Promise<T | null> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);

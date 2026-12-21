@@ -14,7 +14,8 @@ import {
   computePortActivityMetrics,
   parseArcGisPortFeatures,
 } from '../../../../src/domain/portwatch/portwatch';
-import { fetchJsonWithTimeout, sha256Hex } from '../_live_maritime_edge';
+import { rawFetchJson, sha256Hex } from '../_live_maritime_edge';
+import { guardedFetchJson, type UpstreamResult } from '../../_upstream_guard';
 
 interface ArcGisResp {
   features?: Array<{ attributes?: Record<string, unknown> }>;
@@ -26,17 +27,24 @@ export interface PortActivityOptions {
   nowFn?: () => number;
 }
 
-async function fetchArcGis(url: string, fetchFn?: typeof fetch): Promise<ArcGisResp | null> {
+/** PortWatch updates daily: a copy is fresh for an hour and may be shown, labelled, for 6 more. */
+const PORTWATCH_FRESH_SEC = 3600;
+const PORTWATCH_STALE_SEC = 6 * 3600;
+
+async function fetchArcGis(url: string, fetchFn?: typeof fetch): Promise<UpstreamResult<ArcGisResp>> {
   if (fetchFn) {
     try {
       const resp = await fetchFn(url, { method: 'GET', headers: { Accept: 'application/json' } });
-      if (!resp.ok) return null;
-      return (await resp.json()) as ArcGisResp;
+      if (!resp.ok) return { data: null, fetchedAt: null, state: 'unavailable', source: 'portwatch' };
+      return { data: (await resp.json()) as ArcGisResp, fetchedAt: null, state: 'fresh', source: 'portwatch' };
     } catch {
-      return null;
+      return { data: null, fetchedAt: null, state: 'unavailable', source: 'portwatch' };
     }
   }
-  return fetchJsonWithTimeout<ArcGisResp>(url, 6000, {}, 3600);
+  return guardedFetchJson<ArcGisResp>(url, () => rawFetchJson<ArcGisResp>(url, 6000, {}, PORTWATCH_FRESH_SEC), {
+    freshSec: PORTWATCH_FRESH_SEC,
+    staleSec: PORTWATCH_STALE_SEC,
+  });
 }
 
 export async function buildPortActivityPayload(
@@ -60,8 +68,9 @@ export async function buildPortActivityPayload(
       f: 'json',
     });
     const lookupUrl = `${PORTWATCH_PORTS_DB_URL}?${lookupParams.toString()}`;
-    const lookup = await fetchArcGis(lookupUrl, options.fetchFn);
-    if (lookup?.error?.code === 429) rateLimited = true;
+    const lookupResult = await fetchArcGis(lookupUrl, options.fetchFn);
+    const lookup = lookupResult.data;
+    if (lookup?.error?.code === 429 || lookupResult.state === 'rate_limited') rateLimited = true;
     const first = lookup?.features?.[0]?.attributes;
     if (first && typeof first.portid === 'string') {
       portid = first.portid.trim();
@@ -91,8 +100,9 @@ export async function buildPortActivityPayload(
     f: 'json',
   });
   const dailyUrl = `${PORTWATCH_DAILY_PORTS_URL}?${dailyParams.toString()}`;
-  const dailyResp = await fetchArcGis(dailyUrl, options.fetchFn);
-  if (dailyResp?.error?.code === 429) rateLimited = true;
+  const dailyResult = await fetchArcGis(dailyUrl, options.fetchFn);
+  const dailyResp = dailyResult.data;
+  if (dailyResp?.error?.code === 429 || dailyResult.state === 'rate_limited') rateLimited = true;
   const rows = parseArcGisPortFeatures(dailyResp?.features);
   const activity = computePortActivityMetrics(portid, portname, unlocode || null, rows, dailyUrl);
   const sha = await sha256Hex(`PORT_ACT|${portid}|${activity.latestDate ?? ''}|${activity.daily30d.length}`);
@@ -104,7 +114,10 @@ export async function buildPortActivityPayload(
     unlocode: unlocode || null,
     estimate_label: PORTWATCH_SOURCE_LABEL,
     source_url: dailyUrl,
-    fetched_at: nowIso,
+    // When the daily figures come from the shared cache, this is when PortWatch was read, and
+    // `stale` says the copy is older than an hour (Prompt 18.5).
+    fetched_at: dailyResult.fetchedAt ?? nowIso,
+    stale: dailyResult.state === 'stale',
     sha256: sha,
     activity,
   };
