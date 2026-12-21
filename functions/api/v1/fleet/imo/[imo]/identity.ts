@@ -7,6 +7,7 @@
  * returned as null; nothing is estimated or defaulted. The UI fills the vessel form from this and the
  * user supplies the photo by hand.
  */
+import type { VesselIdentityReply } from '../../../../../../src/contracts/vesselIdentity';
 import { jsonResponse, type PagesContext } from '../../../../_shared';
 import {
   queryDigitrafficByMmsi,
@@ -62,5 +63,5 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
     draftMm: wd?.draftMm ?? (aisDraught ? Math.round(aisDraught * 100) : null),
     sources,
     fetchedAtUtc: new Date().toISOString(),
-  });
+  } satisfies VesselIdentityReply);
 }

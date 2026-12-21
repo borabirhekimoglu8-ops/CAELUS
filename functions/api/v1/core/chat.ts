@@ -1,3 +1,4 @@
+import { CoreChatRequestSchema } from '../../../../src/contracts/coreChat';
 import { jsonResponse, type PagesContext } from '../../_shared';
 import { DAILY_CAPS, guardPaidEndpoint, readDailyCalls } from '../../_paid_guard';
 import { loadRuntimeFeatureFlags } from '../flags';
@@ -41,7 +42,7 @@ import {
 //    not know. The reply lists the sources the tools used.
 // ---------------------------------------------------------------------------
 
-/** Default while the `core_model_next` flag is off (Prompt 19 keeps it until the switch is measured). */
+/** Legacy main model, used again only if `core_model_next` is switched off (it failed every live check on 19 Dec 2026). */
 export const CORE_CHAT_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 /** Main model behind the `core_model_next` flag. */
 export const CORE_CHAT_MODEL_NEXT = '@cf/openai/gpt-oss-120b';
@@ -397,12 +398,27 @@ const UNKNOWN_ANSWER: Record<ChatLocale, string> = {
   fr: 'Je n’ai pas de données vérifiées pour cela. Donnez le numéro IMO, le nom du port ou son UN/LOCODE.',
 };
 
+/**
+ * Prompt 18.4: one structured log line per Çekirdek answer (Workers Logs): which model answered,
+ * how long it took, which tools ran and whether the answer rests on tool data. No question or
+ * answer text is logged.
+ */
+export function logCoreAnswer(fields: Record<string, unknown>): void {
+  console.log(JSON.stringify({ level: 'info', event: 'caelus_core_answer', ...fields }));
+}
+
 export async function onRequestPost(context: PagesContext): Promise<Response> {
   let body: Record<string, unknown>;
   try {
     body = (await context.request.json()) as Record<string, unknown>;
   } catch {
     return jsonResponse({ ok: false, error: 'INVALID_JSON_PAYLOAD' }, 400);
+  }
+  // Prompt 18.2: the body must match the shared contract (src/contracts/coreChat.ts).
+  const checked = CoreChatRequestSchema.safeParse(body);
+  if (!checked.success) {
+    const issue = checked.error.issues[0];
+    return jsonResponse({ ok: false, error: 'INVALID_CHAT_REQUEST', field: issue?.path.join('.') ?? '' }, 400);
   }
   if (body.stream === true) {
     return streamCoreReply((emit) => handleCoreChat(context, body, emit), parseLanguage(body.language));
@@ -681,6 +697,7 @@ async function handleCoreChat(context: PagesContext, body: Record<string, unknow
       break;
     }
   } catch (err) {
+    logCoreAnswer({ ...modelInfo(), duration_ms: Date.now() - startedAt, tools_used: toolsUsed, answered: false, error: 'WORKERS_AI_INFERENCE_FAILED', streamed: Boolean(emit) });
     return jsonResponse(
       {
         ok: false,
@@ -702,6 +719,17 @@ async function handleCoreChat(context: PagesContext, body: Record<string, unknow
   else if (answerText.startsWith(streamedText.trim())) emitWords(emit, answerText.slice(streamedText.trim().length));
   const effectiveToolsUsed =
     toolsUsed.length === 0 && memoryHits.some((m) => m.fresh) ? ['memory'] : toolsUsed;
+  logCoreAnswer({
+    ...modelInfo(),
+    duration_ms: Date.now() - startedAt,
+    tools_used: effectiveToolsUsed,
+    grounded: groundedData,
+    answered: Boolean(answer),
+    repeated_tool_calls: repeatedCalls,
+    leak_repairs: leakRepairs,
+    streamed: Boolean(emit),
+    language,
+  });
   return jsonResponse({
     ok: true,
     engine: 'cloudflare-workers-ai',

@@ -14,6 +14,9 @@ import {
   type ShipPhotoView,
 } from '../../domain/company/shipFields';
 import { describeApiError, useCompanyCopy } from './CompanyWorkspace';
+import { loadAllShipCertificates } from '../../data/browserCertificateStore';
+import { downloadBytes, MIME } from '../../exports/download';
+import { VesselIdentityReplySchema } from '../../contracts/vesselIdentity';
 
 /**
  * Manually entered fleet of the active company: every particular down to the photos.
@@ -25,12 +28,12 @@ type Labels = Record<string, string>;
 
 const L: Record<'tr' | 'en', { title: string; add: string; empty: string; save: string; cancel: string; edit: string; del: string; confirmDel: string;
   official: string; manual: string; lookup: string; lookingUp: string; useOfficial: string; noOfficial: string; photos: string; addPhoto: string; view: string; caption: string;
-  primary: string; makePrimary: string; open: string; readOnly: string; groups: Record<ShipFieldSpec['group'], string>; fields: Labels; views: Record<ShipPhotoView, string>; statuses: Labels; photoCount: string; }> = {
+  primary: string; makePrimary: string; open: string; readOnly: string; card: string; groups: Record<ShipFieldSpec['group'], string>; fields: Labels; views: Record<ShipPhotoView, string>; statuses: Labels; photoCount: string; }> = {
   tr: {
     title: 'Şirket filosu', add: 'Gemi ekle', empty: 'İlk gemini 30 saniyede ekle — IMO numarasını girin, açık resmi kayıtlar otomatik dolsun.', save: 'Kaydet', cancel: 'Vazgeç', edit: 'Düzenle',
     del: 'Sil', confirmDel: 'Gemi ve tüm fotoğrafları silinsin mi?', official: 'resmi', manual: 'elle', lookup: 'IMO ile resmi kaydı getir', lookingUp: 'Resmi kayıt aranıyor…',
     useOfficial: 'Boş alanları resmi kayıttan doldur', noOfficial: 'Bu IMO için açık resmi kayıt bulunamadı, bilgileri elle girin.', photos: 'Fotoğraflar', addPhoto: 'Fotoğraf yükle',
-    view: 'Açı', caption: 'Açıklama', primary: 'Ana fotoğraf', makePrimary: 'Ana yap', open: 'Stüdyoda aç', readOnly: 'Rolünüz izleyici: filoyu görebilir, değiştiremezsiniz.', photoCount: 'fotoğraf',
+    view: 'Açı', caption: 'Açıklama', primary: 'Ana fotoğraf', makePrimary: 'Ana yap', open: 'Stüdyoda aç', card: 'Tek sayfa kart (PDF)', readOnly: 'Rolünüz izleyici: filoyu görebilir, değiştiremezsiniz.', photoCount: 'fotoğraf',
     groups: { identity: 'Kimlik ve sicil', dimensions: 'Boyutlar', capacity: 'Tonaj ve kapasite', machinery: 'Makine ve gövde', commercial: 'Sahiplik ve notlar' },
     fields: { imo: 'IMO no', name: 'Gemi adı', mmsi: 'MMSI', call_sign: 'Çağrı işareti', flag_iso2: 'Bayrak (ISO)', port_of_registry: 'Sicil limanı', ship_type: 'Gemi tipi', class_society: 'Klas kuruluşu', status: 'Durum', builder: 'Tersane', yard_number: 'Tersane inşa no', build_year: 'İnşa yılı',
       loa_m: 'Tam boy (LOA)', lbp_m: 'Dikmeler arası boy (LBP)', beam_m: 'Genişlik', depth_m: 'Derinlik', draft_m: 'Su çekimi', air_draft_m: 'Hava çekimi', gross_tonnage: 'Gros ton (GT)', net_tonnage: 'Net ton (NT)', deadweight_t: 'DWT',
@@ -43,7 +46,7 @@ const L: Record<'tr' | 'en', { title: string; add: string; empty: string; save: 
     title: 'Company fleet', add: 'Add ship', empty: 'Add your first ship in 30 seconds — enter the IMO number to auto-fill official records.', save: 'Save', cancel: 'Cancel', edit: 'Edit',
     del: 'Delete', confirmDel: 'Delete this ship and all of its photos?', official: 'official', manual: 'manual', lookup: 'Fetch the official record by IMO', lookingUp: 'Looking up the official record…',
     useOfficial: 'Fill empty fields from the official record', noOfficial: 'No open official record for this IMO; enter the details by hand.', photos: 'Photos', addPhoto: 'Upload photo',
-    view: 'View', caption: 'Caption', primary: 'Main photo', makePrimary: 'Make main', open: 'Open in studio', readOnly: 'Your role is viewer: you can see the fleet but not change it.', photoCount: 'photos',
+    view: 'View', caption: 'Caption', primary: 'Main photo', makePrimary: 'Make main', open: 'Open in studio', card: 'One-page card (PDF)', readOnly: 'Your role is viewer: you can see the fleet but not change it.', photoCount: 'photos',
     groups: { identity: 'Identity and registry', dimensions: 'Dimensions', capacity: 'Tonnage and capacity', machinery: 'Machinery and hull', commercial: 'Ownership and notes' },
     fields: { imo: 'IMO no', name: 'Ship name', mmsi: 'MMSI', call_sign: 'Call sign', flag_iso2: 'Flag (ISO)', port_of_registry: 'Port of registry', ship_type: 'Ship type', class_society: 'Class society', status: 'Status', builder: 'Builder', yard_number: 'Yard number', build_year: 'Year built',
       loa_m: 'Length overall (LOA)', lbp_m: 'Length between perpendiculars', beam_m: 'Beam', depth_m: 'Depth', draft_m: 'Draught', air_draft_m: 'Air draught', gross_tonnage: 'Gross tonnage (GT)', net_tonnage: 'Net tonnage (NT)', deadweight_t: 'Deadweight',
@@ -141,7 +144,9 @@ function ShipForm({
     setOfficial(null);
     try {
       const res = await fetch(`/api/v1/fleet/imo/${imo}/identity`);
-      const data = res.ok ? ((await res.json()) as Record<string, unknown>) : null;
+      // Prompt 18.2: only a reply that matches the shared contract fills the form.
+      const parsed = res.ok ? VesselIdentityReplySchema.safeParse(await res.json()) : null;
+      const data = parsed?.success ? (parsed.data as Record<string, unknown>) : null;
       if (!data || !data.found) {
         setLookup('none');
         return;
@@ -510,6 +515,32 @@ export const FleetRegistry: React.FC<{
               </button>
               <button type="button" className="caelus-btn-ghost" onClick={() => setExpanded(expanded === s.id ? null : s.id)} style={btn}>
                 {t.photos}
+              </button>
+              <button
+                type="button"
+                data-testid={`fleet-registry-card-${s.imo}`}
+                className="caelus-btn-ghost"
+                onClick={() =>
+                  void (async () => {
+                    // Loaded on demand: the PDF builder and its fonts stay out of the main bundle.
+                    const { buildShipCardPdf } = await import('../../exports/shipCardPdf');
+                    const { browserFontLoader } = await import('../../exports/pdfKit');
+                    const bytes = await buildShipCardPdf(
+                      {
+                        ship: s,
+                        fieldLabels: t.fields,
+                        certificates: loadAllShipCertificates(),
+                        today: new Date().toISOString().slice(0, 10),
+                        locale: locale.startsWith('tr') ? 'tr' : 'en',
+                      },
+                      { fontLoader: browserFontLoader }
+                    );
+                    downloadBytes(bytes, `CAELUS-${String(s.name).replace(/[^A-Za-z0-9]+/g, '-')}-IMO${s.imo}.pdf`, MIME.pdf);
+                  })().catch((e) => setError(e instanceof Error ? e.message : String(e)))
+                }
+                style={btn}
+              >
+                {t.card}
               </button>
               {canEdit && (
                 <button type="button" className="caelus-btn-ghost" onClick={() => setEditing(s)} style={btn}>

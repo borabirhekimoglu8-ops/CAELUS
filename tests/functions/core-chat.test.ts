@@ -81,7 +81,7 @@ describe('CAELUS Core chat tool loop', () => {
     const calls: Array<Record<string, unknown>> = [];
     const ai = {
       run: vi.fn(async (model: string, input: Record<string, unknown>) => {
-        expect(model).toBe(CORE_CHAT_MODEL);
+        expect(model).toBe(CORE_CHAT_MODEL_NEXT);
         calls.push(structuredClone(input));
         if (calls.length === 1) return { response: '', tool_calls: [{ name: 'find_port', arguments: { name: 'piraeus' } }] };
         return { response: 'Piraeus UN/LOCODE GRPIR.' };
@@ -198,7 +198,7 @@ describe('CAELUS Core chat tool loop', () => {
     const ai = { run: vi.fn(async (m: string) => (models.push(m), { response: 'ok' })) };
     await onRequestPost(ctx({ query: 'SOLAS?', model: '@cf/openai/gpt-oss-120b' }, ai));
     await onRequestPost(ctx({ query: 'SOLAS?', model: '@cf/some/expensive-model' }, ai));
-    expect(models).toEqual(['@cf/openai/gpt-oss-120b', CORE_CHAT_MODEL]);
+    expect(models).toEqual(['@cf/openai/gpt-oss-120b', CORE_CHAT_MODEL_NEXT]);
   });
 
   it('returns 503 without the AI binding for general questions', async () => {
@@ -230,7 +230,7 @@ describe('helpers', () => {
     const off = (await (await slmStatusGet(ctx({}))).json()) as { engine: string; modelName: string | null };
     expect(off.engine).toBe('deterministic_fallback');
     const on = (await (await slmStatusGet(ctx({}, { run: async () => ({}) }))).json()) as { modelName: string };
-    expect(on.modelName).toBe(CORE_CHAT_MODEL);
+    expect(on.modelName).toBe(CORE_CHAT_MODEL_NEXT);
   });
 });
 
@@ -476,5 +476,19 @@ describe('Prompt 19: model plan and fallback', () => {
     const body = (await res.json()) as { fallback_used: boolean };
     expect(body.fallback_used).toBe(true);
     expect(ai.run).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('Prompt 18.4: one log line per Çekirdek answer', () => {
+  it('logs model, time, tools and grounding without the question or answer text', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const ai = { run: vi.fn(async () => ({ response: 'SOLAS denizde can güvenliği sözleşmesidir.' })) };
+    await onRequestPost(ctx({ query: 'SOLAS nedir?' }, ai));
+    const lines = log.mock.calls.map((c) => String(c[0])).filter((l) => l.includes('caelus_core_answer'));
+    expect(lines).toHaveLength(1);
+    const entry = JSON.parse(lines[0]);
+    expect(entry).toMatchObject({ model: CORE_CHAT_MODEL_NEXT, fallback_used: false, answered: true, streamed: false });
+    expect(typeof entry.duration_ms).toBe('number');
+    expect(lines[0]).not.toContain('SOLAS');
   });
 });

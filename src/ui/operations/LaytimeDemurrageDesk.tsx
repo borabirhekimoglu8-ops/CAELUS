@@ -1,4 +1,5 @@
-import React, { useId, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useState } from 'react';
+import { liveDemurrage } from '../../engines/laytime/liveDemurrage';
 import { useCaelus } from '../../platform/CaelusContext';
 import { modelProvenance } from '../../platform/freshness';
 import type { Provenance } from '../../platform/types';
@@ -224,6 +225,15 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
   const [genconTerms, setGenconTerms] = useState<LaytimeTerms>('SHEX_UU');
   const [dischargeUsedHours, setDischargeUsedHours] = useState<number>(48);
   const [dischargeAllowedHours, setDischargeAllowedHours] = useState<number>(60);
+  // Prompt 23.4: while the vessel is still working or waiting, count up to the current minute.
+  const [ongoing, setOngoing] = useState(false);
+  const [liveNow, setLiveNow] = useState<Date>(() => ctx.now());
+  useEffect(() => {
+    if (!ongoing) return undefined;
+    setLiveNow(ctx.now());
+    const timer = window.setInterval(() => setLiveNow(ctx.now()), 30_000);
+    return () => window.clearInterval(timer);
+  }, [ongoing, ctx]);
 
   const assumptionLabel = pickLocaleText(
     {
@@ -256,14 +266,19 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
 
   const patch = (p: Partial<LaytimeInput>) => setInput((prev) => ({ ...prev, ...p }));
 
-  const effective: LaytimeInput = useMemo(
+  const baseInput: LaytimeInput = useMemo(
     () => ({
       ...input,
       commencementIso: input.startMode === 'commencement' ? commencement : undefined,
     }),
     [input, commencement]
   );
-  const result = useMemo(() => computeLaytime(effective), [effective]);
+  const live = useMemo(() => (ongoing ? liveDemurrage(baseInput, liveNow) : null), [ongoing, baseInput, liveNow]);
+  const effective: LaytimeInput = useMemo(
+    () => (live ? { ...baseInput, completionIso: live.asOfIso } : baseInput),
+    [baseInput, live]
+  );
+  const result = useMemo(() => live?.result ?? computeLaytime(effective), [live, effective]);
 
   const genconAnalysis = useMemo(() => {
     try {
@@ -534,12 +549,28 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
             onChange={setCommencement}
           />
         ) : null}
-        <DateTimeField
-          label={pickLocaleText({ tr: 'İşlem bitişi', en: 'Operations completed', el: 'Ολοκλήρωση εργασιών', fr: 'Fin des opérations' }, locale)}
-          value={input.completionIso}
-          onChange={(v) => patch({ completionIso: v })}
-          testId="laytime-completion"
+        <CheckField
+          label={pickLocaleText(
+            {
+              tr: 'Gemi hâlâ işlemde ya da bekliyor (şu ana kadar say)',
+              en: 'Vessel still working or waiting (count up to now)',
+              el: 'Το πλοίο ακόμη σε εργασίες ή αναμονή (μέτρηση έως τώρα)',
+              fr: 'Navire toujours en opérations ou en attente (compter jusqu’à maintenant)',
+            },
+            locale
+          )}
+          checked={ongoing}
+          onChange={setOngoing}
+          testId="laytime-ongoing"
         />
+        {ongoing ? null : (
+          <DateTimeField
+            label={pickLocaleText({ tr: 'İşlem bitişi', en: 'Operations completed', el: 'Ολοκλήρωση εργασιών', fr: 'Fin des opérations' }, locale)}
+            value={input.completionIso}
+            onChange={(v) => patch({ completionIso: v })}
+            testId="laytime-completion"
+          />
+        )}
       </Section>
 
       <Section title={t('ui.allowedLaytimeTitle')}>
@@ -813,6 +844,29 @@ export const LaytimeDeskView: React.FC<LaytimeDeskProps> = ({ fontLoader }) => {
           </div>
         ) : (
           <>
+            {live && live.result.valid ? (
+              <div className="cx-note" data-testid="laytime-live-counter">
+                {live.onDemurrage
+                  ? pickLocaleText(
+                      {
+                        tr: `Şu ana kadar demuraj ${fmtUsd(live.result.demurrageAmountUsd)} (${formatDurationLocalized(live.result.demurrageMin, locale)}). Gemi beklerken her saat ${fmtUsd(live.usdPerHour)} ekleniyor.`,
+                        en: `Demurrage so far ${fmtUsd(live.result.demurrageAmountUsd)} (${formatDurationLocalized(live.result.demurrageMin, locale)}). Each hour the vessel waits adds ${fmtUsd(live.usdPerHour)}.`,
+                        el: `Επισταλία μέχρι τώρα ${fmtUsd(live.result.demurrageAmountUsd)} (${formatDurationLocalized(live.result.demurrageMin, locale)}). Κάθε ώρα αναμονής προσθέτει ${fmtUsd(live.usdPerHour)}.`,
+                        fr: `Surestaries à ce jour ${fmtUsd(live.result.demurrageAmountUsd)} (${formatDurationLocalized(live.result.demurrageMin, locale)}). Chaque heure d’attente ajoute ${fmtUsd(live.usdPerHour)}.`,
+                      },
+                      locale
+                    )
+                  : pickLocaleText(
+                      {
+                        tr: `Laytime'ın bitmesine ${formatDurationLocalized(live.laytimeLeftMin, locale)} var. Sonra her saat ${fmtUsd(live.usdPerHour)} demuraj işler.`,
+                        en: `${formatDurationLocalized(live.laytimeLeftMin, locale)} of laytime left. After that, demurrage runs at ${fmtUsd(live.usdPerHour)} an hour.`,
+                        el: `Απομένει ${formatDurationLocalized(live.laytimeLeftMin, locale)} σταλίας. Μετά, η επισταλία τρέχει με ${fmtUsd(live.usdPerHour)} την ώρα.`,
+                        fr: `Il reste ${formatDurationLocalized(live.laytimeLeftMin, locale)} de starie. Ensuite, les surestaries courent à ${fmtUsd(live.usdPerHour)} de l’heure.`,
+                      },
+                      locale
+                    )}
+              </div>
+            ) : null}
             <div aria-live="polite" data-testid="laytime-result">
               <Kpis
                 items={[

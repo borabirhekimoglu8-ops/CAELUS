@@ -289,6 +289,14 @@ const MAP_V5_HUD_COPY: Record<
   },
 };
 
+/** Same words as `breadcrumb-unassigned-berth` in the locale files. */
+const BERTH_PENDING_LABEL: Record<string, string> = {
+  tr: 'Rıhtım Bekleniyor',
+  en: 'Berth Pending',
+  el: 'Αναμονή Προβλήτας',
+  fr: 'Quai en Attente',
+};
+
 const EMPTY_FC: GeoJSON.FeatureCollection = {
   type: 'FeatureCollection',
   features: [],
@@ -1387,7 +1395,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       const rawHierarchyNodes = [curRoute.origin, curRoute.destination].flatMap((p) => {
         const paUid = sha256HexSync(`PA:${p.unlocode}`).slice(0, 32);
         const cfUid = sha256HexSync(`CF:${p.unlocode}`).slice(0, 32);
-        const bpUid = sha256HexSync(`BP:${p.unlocode}:B04`).slice(0, 32);
+        const bpUid = sha256HexSync(`BP:${p.unlocode}:PENDING`).slice(0, 32);
         return [
           {
             caelus_uid: paUid,
@@ -1413,8 +1421,9 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             caelus_uid: bpUid,
             parent_uid: cfUid,
             node_type: 'BERTH_PIER',
-            un_locode: `${p.unlocode}-B04`,
-            canonical_name: `${p.name} ${locale === 'tr' ? 'Rıhtım' : 'Berth'} B-04`,
+            un_locode: `${p.unlocode}-BERTH`,
+            // No live source assigns a berth yet, so the node says so instead of naming one.
+            canonical_name: `${p.name} · ${BERTH_PENDING_LABEL[locale] ?? BERTH_PENDING_LABEL.en}`,
             h3_res9: 617700169958293505n,
             max_draft_m: Math.max(4, p.maxDepthMeters || 10),
             dem_elevation_m: 2.6,
@@ -1719,7 +1728,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
               `COUNTRY:${found.unlocode.slice(0, 2)}`,
               `PORT_AUTHORITY:${found.unlocode}`,
               `COASTAL_FACILITY:${found.unlocode}-TERM`,
-              `BERTH_PIER:${found.unlocode}-B04`,
+              `BERTH_PIER:${found.unlocode}-BERTH`,
             ],
           });
         }

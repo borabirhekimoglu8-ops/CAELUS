@@ -1116,3 +1116,17 @@ export function computeDerivedPortViews(params: {
     authoritiesForShip,
   };
 }
+
+/**
+ * Prompt 22.1: verified agents (two independent sources, fresh) and the rest are shown as
+ * two separate lists, never one list with the unverified ones sorted to the bottom.
+ * Order inside each list stays as ranked.
+ */
+export function splitAgentsByVerification<T extends { entity: { verdict: { verified: boolean } } }>(
+  rows: readonly T[]
+): { verified: T[]; unverified: T[] } {
+  const verified: T[] = [];
+  const unverified: T[] = [];
+  for (const r of rows) (r.entity.verdict.verified ? verified : unverified).push(r);
+  return { verified, unverified };
+}

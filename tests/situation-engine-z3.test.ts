@@ -16,6 +16,7 @@ import {
 } from '../src/domain/portEntry/z3PortEntryBrowser';
 import { onRequestGet as aiModelsGet } from '../functions/api/v1/ai-models';
 import { onRequestPost as decidePost } from '../functions/api/v1/port-entry/decide';
+import { PortEntryDecideReplySchema } from '../src/contracts/portEntry';
 import {
   CHAT_TOOLS,
   emptyExtras,
@@ -379,6 +380,8 @@ describe('Situation Engine — Rule Catalog, Real Z3, Optimize & Property Parity
     expect(decUnknownJson.status).toBe('UNKNOWN_INPUT');
     expect(decUnknownJson.needs_solver).toBe(false);
     expect(decUnknownJson.missing_facts).toContain('vessel.draft_m');
+    // Prompt 18.2: the reply matches the contract the port-entry card reads it with.
+    expect(PortEntryDecideReplySchema.safeParse(decUnknownJson).error).toBeUndefined();
 
     // Worker /decide: complete facts -> NEEDS_SOLVER (Worker never runs Z3)
     const badReq = baselineInput();
@@ -402,6 +405,7 @@ describe('Situation Engine — Rule Catalog, Real Z3, Optimize & Property Parity
     expect(decNeedJson.status).toBe('NEEDS_SOLVER');
     expect(decNeedJson.needs_solver).toBe(true);
     expect(decNeedJson.solver_ran).toBe(false);
+    expect(PortEntryDecideReplySchema.safeParse(decNeedJson).error).toBeUndefined();
 
     // CAELUS Core `check_port_entry` tool registered & two-phase Z3 handshake works
     expect(CHAT_TOOLS.some((t) => t.name === 'check_port_entry')).toBe(true);

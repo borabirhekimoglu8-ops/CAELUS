@@ -26,6 +26,7 @@ import { packObservedUtc, type CyclonePack } from '../../../../src/domain/seaLay
 import { parseWrecksGeoJson, wrecksWfsUrl } from '../../../../src/domain/seaLayers/wrecks';
 import { earthSearchUrl, isSentinelPreviewUrl, parseEarthSearchLatest, SENTINEL2_MAX_SPAN_DEG } from '../../../../src/domain/seaLayers/sentinel2';
 import { stationsFromCoverage } from '../../../../src/domain/seaLayers/stations';
+import { withReleaseMirror } from '../_release_mirror';
 
 export const SEA_LAYERS_RELEASE = 'https://github.com/borabirhekimoglu8-ops/CAELUS/releases/download/sea-layers-latest';
 export const WRECKS_MAX_SPAN_DEG = 6;
@@ -146,8 +147,10 @@ export async function onRequestGet(context: PagesContext, layerRaw: string, deps
   const nowMs = deps.nowMs ?? Date.now();
   const url = new URL(context.request.url);
 
-  if (layer === 'waves' || layer === 'wind') return gridLayer(layer, fetchFn, nowMs);
-  if (layer === 'cyclones') return cyclonesLayer(fetchFn, nowMs);
+  // Release packs are read from the KV mirror first (see _release_mirror.ts).
+  const packFetch = withReleaseMirror(context.env, fetchFn);
+  if (layer === 'waves' || layer === 'wind') return gridLayer(layer, packFetch, nowMs);
+  if (layer === 'cyclones') return cyclonesLayer(packFetch, nowMs);
 
   if (layer === 'wrecks') {
     const bbox = parseBbox(url.searchParams.get('bbox'), WRECKS_MAX_SPAN_DEG);

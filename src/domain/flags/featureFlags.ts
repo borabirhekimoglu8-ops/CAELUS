@@ -12,6 +12,7 @@ export const CAELUS_FEATURE_FLAGS = [
   'sea_twin_beta',
   'sea_layers',
   'core_model_next',
+  'doc_drop_review',
 ] as const;
 
 export type CaelusFeatureFlag = (typeof CAELUS_FEATURE_FLAGS)[number];
@@ -23,9 +24,12 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   ocean_intro: true,
   sea_twin_beta: false,
   sea_layers: false,
-  // Prompt 19: gpt-oss-120b as Çekirdek's main model (Gemma 4 as fallback). Off until the
-  // answer check (scripts/core-eval.mjs) has measured it on live data.
-  core_model_next: false,
+  // Prompt 19: gpt-oss-120b as Çekirdek's main model (Gemma 4 as fallback). On since the live answer
+  // check of 19 Dec 2026 (gpt-oss 24/26, Gemma 4 25/26, Llama 3.3 failed every question).
+  core_model_next: true,
+  // Prompt 23.5: a dropped SOF, certificate or charter party opens a review card; nothing is saved
+  // until the user confirms it.
+  doc_drop_review: true,
 };
 
 export function isCaelusFeatureFlag(name: string): name is CaelusFeatureFlag {

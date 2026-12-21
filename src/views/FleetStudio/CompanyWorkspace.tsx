@@ -11,6 +11,10 @@ import {
   type MyCompany,
 } from '../../data/companyApi';
 import { COMPANY_ROLES, roleAtLeast, type CompanyRole } from '../../domain/company/shipFields';
+import { computeProfileCompleteness, type CompletenessGap } from '../../domain/company/profileCompleteness';
+import { computeFleetShowcase } from '../../domain/company/fleetShowcase';
+import { loadAllShipCertificates } from '../../data/browserCertificateStore';
+import type { ApiShip } from '../../data/companyApi';
 
 /**
  * Company ecosystem, stage 1 of Fleet Studio: sign in, set up the company profile,
@@ -25,7 +29,10 @@ type Copy = {
   website: string; companyEmail: string; phone: string; brandColor: string; logo: string; save: string; saved: string; edit: string; cancel: string;
   activeCompany: string; team: string; invite: string; inviteNote: string; createInvite: string; inviteShownOnce: string; pendingInvites: string;
   revoke: string; remove: string; leave: string; yourRole: string; anotherCompany: string; storageMissing: string; profile: string; expires: string;
+  memberShips: string; noMemberShips: string; assignShips: string; imoLabel: string;
+  showcase: string; totalDwt: string; avgAge: string; years: string; knownFor: string; unknown: string; flags: string; registryPorts: string; shipTypes: string; homePortShort: string; numberLocale: string;
   roles: Record<CompanyRole, string>; roleHelp: Record<CompanyRole, string>; errors: Record<string, string>;
+  completeness: string; completenessDone: string; missingLogo: string; missingShips: string; shipsMissingCerts: string; shipsMissingData: string; emptyField: string;
 };
 
 const COPY: Record<'tr' | 'en', Copy> = {
@@ -39,6 +46,11 @@ const COPY: Record<'tr' | 'en', Copy> = {
     createInvite: 'Davet kodu oluştur', inviteShownOnce: 'Bu kodu davet ettiğiniz kişiye iletin. Kod yalnızca şimdi gösterilir, 14 gün geçerlidir.', pendingInvites: 'Bekleyen davetler',
     revoke: 'İptal', remove: 'Çıkar', leave: 'Şirketten ayrıl', yourRole: 'Rolünüz', anotherCompany: 'Başka şirket kur / katıl', storageMissing: 'Şirket veritabanı bu sunucuda bağlı değil.',
     profile: 'Şirket profili', expires: 'son',
+    memberShips: 'Sorumlu olduğu gemiler', noMemberShips: 'Gemi atanmadı', assignShips: 'Gemi ata', imoLabel: 'IMO',
+    showcase: 'Filo vitrini', totalDwt: 'Toplam DWT', avgAge: 'Ortalama filo yaşı', years: 'yıl', knownFor: '{k}/{n} gemide girilmiş', unknown: 'bilinmiyor',
+    flags: 'Bayraklar', registryPorts: 'Sicil limanları', shipTypes: 'Gemi tipleri', homePortShort: 'Ana liman', numberLocale: 'tr-TR',
+    completeness: 'Profil', completenessDone: 'Profil tamam', missingLogo: 'logo yok', missingShips: 'henüz gemi yok', shipsMissingCerts: '{n} geminin sertifikası eksik',
+    shipsMissingData: '{n} geminin temel bilgisi eksik', emptyField: '{field} boş',
     roles: { owner: 'Sahip', admin: 'Yönetici', fleet_manager: 'Filo sorumlusu', viewer: 'İzleyici' },
     roleHelp: {
       owner: 'Her şey; yöneticileri atar, şirketi silebilir',
@@ -51,7 +63,7 @@ const COPY: Record<'tr' | 'en', Copy> = {
       INVITE_NOT_VALID: 'Davet kodu geçersiz, kullanılmış ya da süresi dolmuş.', ALREADY_A_MEMBER: 'Zaten bu şirketin üyesisiniz.', COMPANY_NEEDS_AN_OWNER: 'Şirketin en az bir sahibi kalmalı.',
       ONLY_OWNER_CAN_CHANGE_ADMINS: 'Yöneticileri yalnızca şirket sahibi değiştirebilir.', ONLY_OWNER_CAN_INVITE_ADMINS: 'Yönetici davetini yalnızca şirket sahibi yapabilir.',
       ROLE_TOO_LOW: 'Bu işlem için rolünüz yetmiyor.', COMPANY_STORAGE_NOT_CONFIGURED: 'Şirket veritabanı bu sunucuda bağlı değil.', IMAGE_MUST_BE_JPEG_PNG_OR_WEBP: 'Logo JPG, PNG veya WebP olmalı.',
-      IMAGE_TOO_LARGE: 'Dosya çok büyük.', NETWORK: 'Sunucuya ulaşılamadı.',
+      IMAGE_TOO_LARGE: 'Dosya çok büyük.', NETWORK: 'Sunucuya ulaşılamadı.', SHIP_NOT_IN_COMPANY: 'Bu gemi şirketin filosunda değil.',
     },
   },
   en: {
@@ -64,6 +76,11 @@ const COPY: Record<'tr' | 'en', Copy> = {
     createInvite: 'Create invite code', inviteShownOnce: 'Send this code to the person you invited. It is shown only now and is valid for 14 days.', pendingInvites: 'Pending invites',
     revoke: 'Revoke', remove: 'Remove', leave: 'Leave company', yourRole: 'Your role', anotherCompany: 'Set up / join another company', storageMissing: 'The company database is not connected on this server.',
     profile: 'Company profile', expires: 'until',
+    memberShips: 'Ships looked after', noMemberShips: 'No ship assigned', assignShips: 'Assign ships', imoLabel: 'IMO',
+    showcase: 'Fleet showcase', totalDwt: 'Total DWT', avgAge: 'Average fleet age', years: 'yrs', knownFor: 'entered for {k} of {n} ships', unknown: 'unknown',
+    flags: 'Flags', registryPorts: 'Ports of registry', shipTypes: 'Ship types', homePortShort: 'Home port', numberLocale: 'en-GB',
+    completeness: 'Profile', completenessDone: 'Profile complete', missingLogo: 'no logo', missingShips: 'no ships yet', shipsMissingCerts: '{n} ship(s) missing certificates',
+    shipsMissingData: '{n} ship(s) missing key details', emptyField: '{field} empty',
     roles: { owner: 'Owner', admin: 'Admin', fleet_manager: 'Fleet manager', viewer: 'Viewer' },
     roleHelp: {
       owner: 'Everything; appoints admins, can delete the company',
@@ -76,7 +93,7 @@ const COPY: Record<'tr' | 'en', Copy> = {
       INVITE_NOT_VALID: 'The invite code is invalid, used or expired.', ALREADY_A_MEMBER: 'You are already a member of this company.', COMPANY_NEEDS_AN_OWNER: 'The company must keep at least one owner.',
       ONLY_OWNER_CAN_CHANGE_ADMINS: 'Only the owner can change admins.', ONLY_OWNER_CAN_INVITE_ADMINS: 'Only the owner can invite admins.',
       ROLE_TOO_LOW: 'Your role does not allow this.', COMPANY_STORAGE_NOT_CONFIGURED: 'The company database is not connected on this server.', IMAGE_MUST_BE_JPEG_PNG_OR_WEBP: 'The logo must be JPG, PNG or WebP.',
-      IMAGE_TOO_LARGE: 'The file is too large.', NETWORK: 'Could not reach the server.',
+      IMAGE_TOO_LARGE: 'The file is too large.', NETWORK: 'Could not reach the server.', SHIP_NOT_IN_COMPANY: 'That ship is not in this company fleet.',
     },
   },
 };
@@ -115,6 +132,87 @@ const COMPANY_FORM_FIELDS: Array<{ key: string; label: keyof Copy; required?: bo
   { key: 'email', label: 'companyEmail', type: 'email' },
   { key: 'phone', label: 'phone', type: 'tel' },
 ];
+
+const FIELD_LABEL: Record<string, keyof Copy> = {
+  legal_name: 'legalName', country_iso2: 'country', city: 'city', address: 'address', home_port_unlocode: 'homePort',
+  website: 'website', email: 'companyEmail', phone: 'phone',
+};
+
+function describeGap(gap: CompletenessGap, copy: Copy): string {
+  switch (gap.kind) {
+    case 'company_field': {
+      const label = String(copy[FIELD_LABEL[gap.field] ?? 'legalName']).replace(/\s*\(.*\)$/, '');
+      return copy.emptyField.replace('{field}', label);
+    }
+    case 'logo':
+      return copy.missingLogo;
+    case 'no_ships':
+      return copy.missingShips;
+    case 'ship_certificates':
+      return copy.shipsMissingCerts.replace('{n}', String(gap.count));
+    case 'ship_data':
+      return copy.shipsMissingData.replace('{n}', String(gap.count));
+  }
+}
+
+/** Prompt 22.6: "Profil %60 · 3 geminin sertifikası eksik", from what the company entered. */
+/** Prompt 22.7: two-letter avatar from the member's own name, no photo invented. */
+export function memberInitials(name: string, fallback: string): string {
+  const parts = (name || fallback).trim().split(/\s+/).filter(Boolean);
+  const letters = parts.length > 1 ? [parts[0][0], parts[parts.length - 1][0]] : [...(parts[0] ?? '?')].slice(0, 2);
+  return letters.join('').toLocaleUpperCase('tr');
+}
+
+export const ProfileCompletenessMeter: React.FC<{ company: Record<string, unknown>; hasLogo: boolean; ships: ApiShip[]; copy: Copy }> = ({ company, hasLogo, ships, copy }) => {
+  const imos = new Set(loadAllShipCertificates().map((c) => c.imo));
+  const r = computeProfileCompleteness({ company, hasLogo, ships, imosWithCertificates: imos });
+  // Fleet gaps first: they block port entry; then the company fields.
+  const order = (g: CompletenessGap) => (g.kind === 'ship_certificates' ? 0 : g.kind === 'ship_data' ? 1 : g.kind === 'no_ships' ? 2 : g.kind === 'logo' ? 4 : 3);
+  const gaps = [...r.gaps].sort((a, b) => order(a) - order(b));
+  const shown = gaps.slice(0, 3).map((g) => describeGap(g, copy));
+  return (
+    <div data-testid="company-profile-completeness" data-percent={r.percent} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', color: '#E5E5E5' }}>
+        <strong className="caelus-telemetry-num">{r.percent === 100 ? copy.completenessDone : `${copy.completeness} %${r.percent}`}</strong>
+        {shown.length > 0 && <span style={{ color: '#A3A3A3' }}>{shown.join(' · ')}{gaps.length > 3 ? ' …' : ''}</span>}
+      </div>
+      <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={r.percent} aria-label={copy.completeness} style={{ height: '4px', background: '#1A1A1A' }}>
+        <div style={{ width: `${r.percent}%`, height: '100%', background: r.percent === 100 ? '#10B981' : '#C9A227' }} />
+      </div>
+    </div>
+  );
+};
+
+/** Prompt 22.3: the company's showcase figures, only from ships it entered; gaps read as unknown. */
+export const FleetShowcaseCard: React.FC<{ ships: ApiShip[]; homePort: string | null; currentYear: number; copy: Copy }> = ({ ships, homePort, currentYear, copy }) => {
+  const f = computeFleetShowcase(ships, currentYear);
+  const nf = new Intl.NumberFormat(copy.numberLocale);
+  const known = (k: number) => (k < f.shipCount ? ` (${copy.knownFor.replace('{k}', String(k)).replace('{n}', String(f.shipCount))})` : '');
+  const list = (items: Array<{ name: string; count: number }>) =>
+    items.length ? items.map((i) => (i.count > 1 ? `${i.name} ×${i.count}` : i.name)).join(' · ') : copy.unknown;
+  const stat = (testId: string, label: string, value: string, note: string) => (
+    <div data-testid={testId} style={{ flex: '1 1 140px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
+      <span style={{ fontSize: '11px', color: '#A3A3A3' }}>{label}</span>
+      <strong className="caelus-telemetry-num" style={{ fontSize: '16px', color: '#FFFFFF' }}>{value}</strong>
+      {note && <span style={{ fontSize: '11px', color: '#737373' }}>{note}</span>}
+    </div>
+  );
+  return (
+    <section data-testid="company-fleet-showcase" style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
+      <span className="caelus-label-xs">{copy.showcase}</span>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+        {stat('showcase-total-dwt', copy.totalDwt, f.totalDwt === null ? copy.unknown : `${nf.format(f.totalDwt)} t`, f.totalDwt === null ? '' : known(f.dwtKnownFor))}
+        {stat('showcase-average-age', copy.avgAge, f.averageAgeYears === null ? copy.unknown : `${nf.format(f.averageAgeYears)} ${copy.years}`, f.averageAgeYears === null ? '' : known(f.ageKnownFor))}
+        {stat('showcase-home-port', copy.homePortShort, homePort || copy.unknown, '')}
+      </div>
+      <div style={{ fontSize: '12px', color: '#D4D4D4', lineHeight: 1.6 }}>
+        <div data-testid="showcase-flags">{copy.flags}: {list(f.flags.map((x) => ({ name: x.iso2, count: x.count })))}</div>
+        <div data-testid="showcase-registry-ports">{copy.registryPorts}: {list(f.registryPorts)}</div>
+        <div data-testid="showcase-ship-types">{copy.shipTypes}: {list(f.shipTypes)}</div>
+      </div>
+    </section>
+  );
+};
 
 const box: React.CSSProperties = { border: '1px solid #262626', padding: '10px', display: 'flex', flexDirection: 'column', gap: '8px', background: '#05080F' };
 const row: React.CSSProperties = { display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' };
@@ -200,10 +298,13 @@ function CompanyForm({
 }
 
 export const CompanyWorkspace: React.FC<{
+  /** Ships of the active company when Fleet Studio already has them (kept in step with the registry). */
+  fleetShips?: ApiShip[];
   onActiveCompanyChange: (ctx: ActiveCompanyContext | null) => void;
   onNotify?: (msg: string) => void;
-}> = ({ onActiveCompanyChange, onNotify }) => {
+}> = ({ fleetShips, onActiveCompanyChange, onNotify }) => {
   const copy = useCompanyCopy();
+  const [ships, setShips] = useState<ApiShip[]>([]);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<ApiUser | null>(null);
   const [companies, setCompanies] = useState<MyCompany[]>([]);
@@ -268,6 +369,9 @@ export const CompanyWorkspace: React.FC<{
         onActiveCompanyChange({ user, company: detail, role: myRole, logoDataUrl });
         const m = await companyApi.members(activeId);
         if (!cancelled) setMembers(m.members);
+        // Ships only feed the completeness meter; a failure here must not hide the profile.
+        const fleet = await companyApi.ships(activeId).catch(() => null);
+        if (!cancelled && fleet) setShips(fleet.ships);
         if (roleAtLeast(myRole, 'admin')) {
           const inv = await companyApi.invites(activeId);
           if (!cancelled) setInvites(inv.invites);
@@ -282,6 +386,10 @@ export const CompanyWorkspace: React.FC<{
     // onActiveCompanyChange is a parent callback; re-running on its identity would loop.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, activeId, fail]);
+
+  useEffect(() => {
+    if (fleetShips) setShips(fleetShips);
+  }, [fleetShips]);
 
   const run = async (fn: () => Promise<void>) => {
     setError(null);
@@ -442,6 +550,7 @@ export const CompanyWorkspace: React.FC<{
 
   const isAdmin = role ? roleAtLeast(role, 'admin') : false;
   const isOwner = role === 'owner';
+  const canAssignShips = role ? roleAtLeast(role, 'fleet_manager') : false;
 
   return (
     <div data-testid="company-workspace" style={box}>
@@ -523,6 +632,14 @@ export const CompanyWorkspace: React.FC<{
         </div>
       )}
 
+      {company && !editing && ships.length > 0 && (
+        <FleetShowcaseCard ships={ships} homePort={company.home_port_unlocode ?? null} currentYear={new Date().getFullYear()} copy={copy} />
+      )}
+
+      {company && !editing && (
+        <ProfileCompletenessMeter company={company as unknown as Record<string, unknown>} hasLogo={Boolean(company.has_logo)} ships={ships} copy={copy} />
+      )}
+
       {company && editing && (
         <CompanyForm
           copy={copy}
@@ -553,6 +670,13 @@ export const CompanyWorkspace: React.FC<{
           const canEdit = isAdmin && m.user_id !== user.id && (isOwner || !roleAtLeast(m.role, 'admin'));
           return (
             <div key={m.user_id} data-testid={`company-member-${m.email}`} style={{ ...row, fontSize: '12px', borderBottom: '1px solid #1A1A1A', paddingBottom: '4px' }}>
+              <span
+                aria-hidden="true"
+                data-testid={`company-member-avatar-${m.email}`}
+                style={{ flex: '0 0 26px', height: '26px', borderRadius: '50%', border: '1px solid #404040', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '10px', fontWeight: 600, color: '#D4D4D4' }}
+              >
+                {memberInitials(m.display_name, m.email)}
+              </span>
               <span style={{ flex: '1 1 160px', color: '#FFFFFF' }}>
                 {m.display_name} <span style={{ color: '#737373' }}>{m.email}</span>
               </span>
@@ -596,6 +720,45 @@ export const CompanyWorkspace: React.FC<{
                   <Trash2 size={11} /> {m.user_id === user.id ? copy.leave : copy.remove}
                 </button>
               )}
+              <div data-testid={`company-member-ships-${m.email}`} style={{ flex: '1 1 100%', display: 'flex', flexWrap: 'wrap', gap: '4px', alignItems: 'center', paddingLeft: '34px' }}>
+                <span style={{ color: '#737373' }}>{copy.memberShips}:</span>
+                {(m.ships ?? []).length === 0 ? (
+                  <span style={{ color: '#737373' }}>{copy.noMemberShips}</span>
+                ) : (
+                  (m.ships ?? []).map((s) => (
+                    <span key={s.id} title={`${copy.imoLabel} ${s.imo}`} style={{ border: '1px solid #404040', borderRadius: '10px', padding: '0 8px', color: '#D4D4D4' }}>
+                      {s.name}
+                    </span>
+                  ))
+                )}
+                {canAssignShips && ships.length > 0 && (
+                  <details data-testid={`company-member-assign-${m.email}`}>
+                    <summary style={{ cursor: 'pointer', color: '#A3A3A3' }}>{copy.assignShips}</summary>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', paddingTop: '4px' }}>
+                      {ships.map((s) => {
+                        const assigned = new Set((m.ships ?? []).map((x) => x.id));
+                        return (
+                          <label key={s.id} style={{ display: 'inline-flex', gap: '6px', alignItems: 'center', color: '#D4D4D4' }}>
+                            <input
+                              type="checkbox"
+                              checked={assigned.has(s.id)}
+                              onChange={(e) =>
+                                void run(async () => {
+                                  if (e.target.checked) assigned.add(s.id);
+                                  else assigned.delete(s.id);
+                                  const r = await companyApi.setMemberShips(company!.id, m.user_id, [...assigned]);
+                                  setMembers(r.members);
+                                })
+                              }
+                            />
+                            {s.name} <span style={{ color: '#737373' }}>{`${copy.imoLabel} ${s.imo}`}</span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </details>
+                )}
+              </div>
             </div>
           );
         })}

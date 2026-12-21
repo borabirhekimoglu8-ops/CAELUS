@@ -2,7 +2,9 @@
  * Browser client for the company ecosystem API (functions/api/v1/company/router.ts).
  * Session is an HttpOnly cookie, so requests only need same-origin credentials.
  */
+import type { z } from 'zod';
 import type { CompanyRole, FieldSource, ShipPhotoView } from '../domain/company/shipFields';
+import { MembersResponseSchema, SessionResponseSchema, ShipsResponseSchema } from '../contracts/companyApi';
 
 export interface ApiUser {
   id: string;
@@ -46,6 +48,8 @@ export interface CompanyMember {
   display_name: string;
   role: CompanyRole;
   created_at: string;
+  /** Ships this member looks after (prompt 22.7). */
+  ships?: { id: string; name: string; imo: string }[];
 }
 
 export interface CompanyInvite {
@@ -105,10 +109,21 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   return data as T;
 }
 
+/**
+ * Prompt 18.2: checks a response against the shared contract (src/contracts/companyApi.ts). A reply
+ * that does not match is an error, never shown as if it were valid data.
+ */
+async function checked<T>(schema: z.ZodType, p: Promise<T>): Promise<T> {
+  const data = await p;
+  const r = schema.safeParse(data);
+  if (!r.success) throw new CompanyApiError(0, 'CONTRACT_MISMATCH', { issues: r.error.issues.slice(0, 5) });
+  return data;
+}
+
 const c = (cid: string) => `/api/v1/companies/${encodeURIComponent(cid)}`;
 
 export const companyApi = {
-  me: () => call<{ user: ApiUser | null; companies: MyCompany[] }>('GET', '/api/v1/auth/me'),
+  me: () => checked(SessionResponseSchema, call<{ user: ApiUser | null; companies: MyCompany[] }>('GET', '/api/v1/auth/me')),
   register: (email: string, password: string, display_name: string) =>
     call<{ user: ApiUser; companies: MyCompany[] }>('POST', '/api/v1/auth/register', { email, password, display_name }),
   login: (email: string, password: string) =>
@@ -123,17 +138,19 @@ export const companyApi = {
   uploadLogo: (cid: string, file: Blob) => call<{ company: CompanyDetail }>('PUT', `${c(cid)}/logo`, file),
   logoUrl: (cid: string, version: string) => `${c(cid)}/logo?v=${encodeURIComponent(version)}`,
 
-  members: (cid: string) => call<{ members: CompanyMember[] }>('GET', `${c(cid)}/members`),
+  members: (cid: string) => checked(MembersResponseSchema, call<{ members: CompanyMember[] }>('GET', `${c(cid)}/members`)),
   setRole: (cid: string, uid: string, role: CompanyRole) =>
-    call<{ members: CompanyMember[] }>('PATCH', `${c(cid)}/members/${encodeURIComponent(uid)}`, { role }),
+    checked(MembersResponseSchema, call<{ members: CompanyMember[] }>('PATCH', `${c(cid)}/members/${encodeURIComponent(uid)}`, { role })),
   removeMember: (cid: string, uid: string) => call<{ ok: true }>('DELETE', `${c(cid)}/members/${encodeURIComponent(uid)}`),
+  setMemberShips: (cid: string, uid: string, shipIds: string[]) =>
+    checked(MembersResponseSchema, call<{ members: CompanyMember[] }>('PUT', `${c(cid)}/members/${encodeURIComponent(uid)}/ships`, { ship_ids: shipIds })),
   invites: (cid: string) => call<{ invites: CompanyInvite[] }>('GET', `${c(cid)}/invites`),
   createInvite: (cid: string, role: CompanyRole, note: string) =>
     call<{ invite: CompanyInvite }>('POST', `${c(cid)}/invites`, { role, note }),
   revokeInvite: (cid: string, id: string) => call<{ invites: CompanyInvite[] }>('DELETE', `${c(cid)}/invites/${id}`),
   acceptInvite: (code: string) => call<{ company: CompanyDetail; role: CompanyRole }>('POST', '/api/v1/invites/accept', { code }),
 
-  ships: (cid: string) => call<{ ships: ApiShip[] }>('GET', `${c(cid)}/ships`),
+  ships: (cid: string) => checked(ShipsResponseSchema, call<{ ships: ApiShip[] }>('GET', `${c(cid)}/ships`)),
   ship: (cid: string, sid: string) => call<{ ship: ApiShip; photos: ApiShipPhoto[] }>('GET', `${c(cid)}/ships/${sid}`),
   createShip: (cid: string, fields: Record<string, unknown>) => call<{ ship: ApiShip }>('POST', `${c(cid)}/ships`, fields),
   updateShip: (cid: string, sid: string, fields: Record<string, unknown>) =>

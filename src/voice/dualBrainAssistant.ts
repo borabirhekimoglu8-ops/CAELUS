@@ -1,3 +1,4 @@
+import type { CoreChatRequest } from '../contracts/coreChat';
 import {
   evaluateDeterministicQuadCore,
   searchCheckedNotebookDocsOrama,
@@ -1505,7 +1506,7 @@ async function executeDualBrainCommandInner(params: {
         const resp = await fetch('/api/v1/core/chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream, application/json' },
-          body: JSON.stringify({
+          body: JSON.stringify(({
             stream: true,
             query,
             language,
@@ -1521,7 +1522,7 @@ async function executeDualBrainCommandInner(params: {
                 expiresOn: c.expiresOn,
               })),
             },
-          }),
+          }) satisfies CoreChatRequest),
           signal: ctrl.signal,
         });
         const reply = await readCoreChatReply(resp, streamHandlers);
@@ -1552,7 +1553,7 @@ async function executeDualBrainCommandInner(params: {
               const followResp = await fetch('/api/v1/core/chat', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
+                body: JSON.stringify(({
                   query,
                   language,
                   contextSummary: [contextSnapshotTr, buildRouteFactsLine(context)].filter(Boolean).join(' • '),
@@ -1568,7 +1569,7 @@ async function executeDualBrainCommandInner(params: {
                     })),
                     z3PortEntryDecisions: [z3Decision],
                   },
-                }),
+                }) satisfies CoreChatRequest),
               });
               if (followResp.ok) {
                 liveData = (await followResp.json()) as typeof liveData;
