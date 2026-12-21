@@ -21,10 +21,12 @@ import {
   Type,
   Bell,
   Columns2,
+  Siren,
   Split,
 } from "lucide-react";
 import type { DaemonHealthContract, ProvenanceEnvelope } from "../../../contracts/neon_carbon_bridge";
 import { ROUTE_ALTERNATIVES_COPY } from "../../domain/routing/routeAlternativesCopy";
+import { CRISIS_ROOM_COPY } from "../../domain/crisis/crisisRoomCopy";
 import { useI18n, LOCALE_METADATA, SUPPORTED_LOCALES, type CaelusLocale } from "../../i18n";
 import type { TimeZoneMode, UnitSystemPreset } from "../../domain/mobile/mobileBridgeCopy";
 import { useUserRegionalPrefs } from "../../domain/preferences/useUserRegionalPrefs";
@@ -112,6 +114,9 @@ interface TopTelemetryBarProps {
   /** Prompt 27 (Part A.2): Side-by-side ship/port compare drawer (behind `compare_mode` flag). */
   compareOpen?: boolean;
   onOpenCompare?: () => void;
+  /** Prompt 27 (Part B.3): crisis room (behind `crisis_room` flag). */
+  crisisOpen?: boolean;
+  onOpenCrisis?: () => void;
   /** Prompt 27 (Part A.5): Active member company brand shown beside the untouched CAELUS logo. */
   companyBrand?: CompanyWhiteLabelBrand | null;
   /** Prompt 27 (Part A.7): route options drawer (behind `route_alternatives` flag). */
@@ -319,12 +324,15 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
   onToggleBridgeNight,
   compareOpen = false,
   onOpenCompare,
+  crisisOpen = false,
+  onOpenCrisis,
   companyBrand = null,
   routeAlternativesOpen = false,
   onOpenRouteAlternatives,
 }) => {
   const { t, tf, locale, setLocale, cycleLocale } = useI18n();
   const copy = TOPBAR_V6_COPY[locale] ?? TOPBAR_V6_COPY.en;
+  const crisisCopy = CRISIS_ROOM_COPY[locale] ?? CRISIS_ROOM_COPY.en;
   const routeAltCopy = ROUTE_ALTERNATIVES_COPY[locale] ?? ROUTE_ALTERNATIVES_COPY.en;
   const menuCopy = MENU_COPY_BY_LOCALE[locale] ?? MENU_COPY_BY_LOCALE.en;
   const { prefs: regionalPrefs, updatePrefs: updateRegionalPrefs } = useUserRegionalPrefs();
@@ -674,6 +682,32 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
 
           {/* Per-Screen Export ("Dışa aktar" / "Export") — Replaces legacy "Raporlar" menu group */}
           {newMenuEnabled && <ScreenExportMenu handlers={exportHandlers} />}
+
+          {onOpenCrisis && (
+            <button
+              type="button"
+              data-testid="topbar-crisis-btn"
+              aria-pressed={crisisOpen}
+              aria-label={crisisCopy.triggerAria}
+              title={crisisCopy.triggerAria}
+              onClick={onOpenCrisis}
+              className={crisisOpen ? "caelus-btn-primary" : "caelus-btn-ghost"}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "5px",
+                height: "32px",
+                padding: "0 10px",
+                fontSize: "12px",
+                borderRadius: "0px",
+                flexShrink: 0,
+                color: "#FCA5A5",
+              }}
+            >
+              <Siren size={13} />
+              <span className="caelus-topbar-sm-hide">{crisisCopy.triggerLabel}</span>
+            </button>
+          )}
 
           {onOpenCompare && (
             <button

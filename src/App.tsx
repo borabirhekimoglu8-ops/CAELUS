@@ -169,6 +169,9 @@ const DroppedDocumentReviewLazy = lazy(() =>
 const RouteAlternativesDrawerLazy = lazy(() =>
   import('./components/routing/RouteAlternativesDrawer').then((m) => ({ default: m.RouteAlternativesDrawer }))
 );
+const CrisisRoomDrawerLazy = lazy(() =>
+  import('./components/crisis/CrisisRoomDrawer').then((m) => ({ default: m.CrisisRoomDrawer }))
+);
 const CompareDrawerLazy = lazy(() =>
   import('./components/compare/CompareDrawer').then((m) => ({ default: m.CompareDrawer }))
 );
@@ -569,6 +572,7 @@ const AppInner: React.FC = () => {
   const { prefs: regionalPrefs } = useUserRegionalPrefs();
   const [bridgeNightOpen, setBridgeNightOpen] = useState<boolean>(false);
   const [compareOpen, setCompareOpen] = useState<boolean>(false);
+  const [crisisOpen, setCrisisOpen] = useState<boolean>(false);
   const [companyBrand, setCompanyBrand] = useState<CompanyWhiteLabelBrand | null>(() =>
     featureFlags.company_white_label ? activeCompanyBrandStore.get() : null
   );
@@ -2347,6 +2351,8 @@ const AppInner: React.FC = () => {
           onToggleBridgeNight={() => setBridgeNightOpen((v) => !v)}
           compareOpen={compareOpen}
           onOpenCompare={featureFlags.compare_mode ? () => setCompareOpen((v) => !v) : undefined}
+          crisisOpen={crisisOpen}
+          onOpenCrisis={featureFlags.crisis_room ? () => setCrisisOpen((v) => !v) : undefined}
           companyBrand={featureFlags.company_white_label ? companyBrand : null}
           routeAlternativesOpen={routeAlternativesOpen}
           onOpenRouteAlternatives={featureFlags.route_alternatives ? () => setRouteAlternativesOpen((v) => !v) : undefined}
@@ -2775,6 +2781,12 @@ const AppInner: React.FC = () => {
               routeOptions={routeOptions}
               onClose={() => setRouteAlternativesOpen(false)}
             />
+          </Suspense>
+        )}
+
+        {featureFlags.crisis_room && crisisOpen && (
+          <Suspense fallback={null}>
+            <CrisisRoomDrawerLazy fleet={allFleetVessels.map((v) => ({ imo: v.imo, name: v.name }))} onClose={() => setCrisisOpen(false)} />
           </Suspense>
         )}
 
