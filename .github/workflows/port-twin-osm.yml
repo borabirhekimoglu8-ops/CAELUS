@@ -33,6 +33,7 @@ jobs:
           node-version: "22"
 
       - name: Build
+        shell: bash
         run: |
           node scripts/build-port-twin.mjs --out-dir /tmp/port-twin | tee -a "$GITHUB_STEP_SUMMARY"
           ls -l /tmp/port-twin
