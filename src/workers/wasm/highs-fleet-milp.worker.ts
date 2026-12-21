@@ -21,6 +21,7 @@
 import { roundTo } from '../../domain/math/stats';
 import { pickLocaleText } from '../../i18n/activeLocale';
 import { installWorkerRpc } from './worker-rpc';
+import { emscriptenWasmOptions, fetchWasmBytes } from '../../platform/workerWasmAsset';
 
 export const STCW_MAX_WORK_HOURS_PER_7_DAYS = 168 - 77; // 91 saat
 export const HOURS_PER_WEEK = 168;
@@ -113,7 +114,8 @@ async function loadHighs(): Promise<any | null> {
         const isNode = typeof process !== 'undefined' && !!(process as any).versions?.node;
         if (isNode) return await loader();
         const { default: highsWasmUrl } = await import('highs/runtime?url');
-        return await loader({ locateFile: () => highsWasmUrl });
+        const bytes = await fetchWasmBytes(highsWasmUrl);
+        return await loader(emscriptenWasmOptions(highsWasmUrl, bytes));
       } catch {
         return null;
       }

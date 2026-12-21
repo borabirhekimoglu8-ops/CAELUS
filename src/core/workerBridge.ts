@@ -9,6 +9,7 @@ import {
   type SpeedCostOptimumReport,
 } from './deterministicQuadEngine';
 import { getActiveLocale } from '../i18n/activeLocale';
+import { serveWorkerAssetRequests } from '../platform/workerWasmAsset';
 
 let workerInstance: Worker | null = null;
 const pendingCallbacks = new Map<
@@ -26,6 +27,7 @@ function ensureWorker(): Worker | null {
         new URL('../workers/deterministicCore.worker.ts', import.meta.url),
         { type: 'module' }
       );
+      serveWorkerAssetRequests(workerInstance);
       workerInstance.onmessage = (ev) => {
         const { id, ok, result, error } = ev.data || {};
         const entry = pendingCallbacks.get(id);
