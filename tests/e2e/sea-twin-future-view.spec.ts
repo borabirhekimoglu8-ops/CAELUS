@@ -480,3 +480,21 @@ test.describe('Track A4 3D port twin (sea_twin_beta)', () => {
     await expect(page.getByTestId('port-twin-not-yet')).toBeVisible({ timeout: 20_000 });
   });
 });
+
+test.describe('Track A2 strait queue on the map (sea_twin_beta)', () => {
+  test('the queue tab marks the waiting ships of the map feed and moves the map to an area', async ({ page }) => {
+    await page.route('**/api/v1/sea-twin/accuracy', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ACCURACY) }));
+    await page.route('**/api/v1/sea-twin/queue', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(QUEUE) }));
+    await openWithFlag(page);
+    await page.getByTestId('sea-twin-tab-queue').click();
+    const live = page.getByTestId('sea-twin-live-queue');
+    await expect(live).toBeVisible();
+    // Two stopped test ships sit in the Gibraltar box; the one under way and the one outside do not count.
+    await expect(page.getByTestId('sea-twin-live-queue-gibraltar')).toHaveAttribute('data-count', '2');
+    await expect(page.getByTestId('sea-twin-live-queue-bosphorus_approaches')).toHaveAttribute('data-count', '0');
+    await expect(page.locator('[data-testid^="sea-twin-live-queue-"][data-count]')).toHaveCount(6);
+    await page.getByTestId('sea-twin-live-queue-show-gibraltar').click();
+    await page.waitForTimeout(1200);
+    await proof(page, 'sea-twin-queue-on-map.png');
+  });
+});
