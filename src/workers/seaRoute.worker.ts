@@ -1,5 +1,6 @@
 import { computeMaritimeSeaRoute, type ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 import { setActiveLocale, type ActiveLocaleCode } from '../i18n/activeLocale';
+import type { Passage } from 'searoute-ts';
 import type { GlobalPort } from '../contracts';
 
 interface SeaRouteWorkerRequest {
@@ -13,6 +14,7 @@ interface SeaRouteWorkerRequest {
     vesselDraftMeters?: number;
     windSpeedKnots?: number;
     windDirectionDeg?: number;
+    blockedPassages?: Passage[];
   };
   locale?: ActiveLocaleCode;
 }

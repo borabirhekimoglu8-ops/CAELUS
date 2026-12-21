@@ -21,6 +21,10 @@ import {
   Type,
   Bell,
   Columns2,
+  Split,
+} from "lucide-react";
+import type { DaemonHealthContract, ProvenanceEnvelope } from "../../../contracts/neon_carbon_bridge";
+import { ROUTE_ALTERNATIVES_COPY } from "../../domain/routing/routeAlternativesCopy";
   Fuel,
 } from "lucide-react";
 import type { DaemonHealthContract, ProvenanceEnvelope } from "../../../contracts/neon_carbon_bridge";
@@ -114,6 +118,9 @@ interface TopTelemetryBarProps {
   onOpenCompare?: () => void;
   /** Prompt 27 (Part A.5): Active member company brand shown beside the untouched CAELUS logo. */
   companyBrand?: CompanyWhiteLabelBrand | null;
+  /** Prompt 27 (Part A.7): route options drawer (behind `route_alternatives` flag). */
+  routeAlternativesOpen?: boolean;
+  onOpenRouteAlternatives?: () => void;
   /** Prompt 27 (Part A.6): fuel and emissions drawer (behind `fuel_emissions` flag). */
   fuelEmissionsOpen?: boolean;
   onOpenFuelEmissions?: () => void;
@@ -320,6 +327,12 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
   compareOpen = false,
   onOpenCompare,
   companyBrand = null,
+  routeAlternativesOpen = false,
+  onOpenRouteAlternatives,
+}) => {
+  const { t, tf, locale, setLocale, cycleLocale } = useI18n();
+  const copy = TOPBAR_V6_COPY[locale] ?? TOPBAR_V6_COPY.en;
+  const routeAltCopy = ROUTE_ALTERNATIVES_COPY[locale] ?? ROUTE_ALTERNATIVES_COPY.en;
   fuelEmissionsOpen = false,
   onOpenFuelEmissions,
 }) => {
@@ -700,6 +713,15 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
             </button>
           )}
 
+          {onOpenRouteAlternatives && (
+            <button
+              type="button"
+              data-testid="topbar-route-alternatives-btn"
+              aria-pressed={routeAlternativesOpen}
+              aria-label={routeAltCopy.triggerAria}
+              title={routeAltCopy.triggerAria}
+              onClick={onOpenRouteAlternatives}
+              className={routeAlternativesOpen ? "caelus-btn-primary" : "caelus-btn-ghost"}
           {onOpenFuelEmissions && (
             <button
               type="button"
@@ -720,6 +742,8 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                 flexShrink: 0,
               }}
             >
+              <Split size={13} />
+              <span className="caelus-topbar-sm-hide">{routeAltCopy.triggerLabel}</span>
               <Fuel size={13} />
               <span className="caelus-topbar-sm-hide">{fuelCopy.triggerLabel}</span>
             </button>

@@ -26,6 +26,8 @@ export type ComputedSeaRoute = SeaRouteResult & {
   routeStatus: RouteSanityStatus;
   haversineDistanceNm: number;
   detourRatio: number;
+  /** searoute passage ids the Marnet path used (e.g. `suez`, `gibraltar`); empty for coastal or fallback paths. */
+  searoutePassages?: string[];
 };
 
 const METERS_PER_NM = 1852.0;
@@ -1093,5 +1095,6 @@ export function computeMaritimeSeaRoute(
     routeStatus,
     haversineDistanceNm: Number(directHaversineNm.toFixed(2)),
     detourRatio,
+    searoutePassages: engineUsed === 'eurostat-marnet' ? [...passagesHit] : [],
   };
 }

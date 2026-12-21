@@ -1,3 +1,4 @@
+import type { Passage } from 'searoute-ts';
 import type { GlobalPort } from '../contracts';
 import type { ComputedSeaRoute } from './maritimeSeaRouter';
 import { getActiveLocale } from '../i18n/activeLocale';
@@ -9,6 +10,8 @@ export interface SeaRouteComputeOptions {
   vesselDraftMeters?: number;
   windSpeedKnots?: number;
   windDirectionDeg?: number;
+  /** searoute passages the route must avoid (route alternatives, prompt 27 A.7). */
+  blockedPassages?: Passage[];
 }
 
 const EARTH_RADIUS_M = 6371008.8;
@@ -129,6 +132,7 @@ function routeCacheKey(
     (options?.vesselDraftMeters ?? 5.5).toFixed(2),
     (options?.windSpeedKnots ?? 0).toFixed(1),
     (options?.windDirectionDeg ?? 0).toFixed(0),
+    (options?.blockedPassages ?? []).join(','),
     getActiveLocale(),
   ].join('|');
 }

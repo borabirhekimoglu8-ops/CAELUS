@@ -166,6 +166,9 @@ const WatchlistNotificationCardLazy = lazy(() =>
 const DroppedDocumentReviewLazy = lazy(() =>
   import('./components/documents/DroppedDocumentReview').then((m) => ({ default: m.DroppedDocumentReview }))
 );
+const RouteAlternativesDrawerLazy = lazy(() =>
+  import('./components/routing/RouteAlternativesDrawer').then((m) => ({ default: m.RouteAlternativesDrawer }))
+);
 const CompareDrawerLazy = lazy(() =>
   import('./components/compare/CompareDrawer').then((m) => ({ default: m.CompareDrawer }))
 );
@@ -616,6 +619,7 @@ const AppInner: React.FC = () => {
       unsub();
     };
   }, [featureFlags.company_white_label]);
+  const [routeAlternativesOpen, setRouteAlternativesOpen] = useState<boolean>(false);
   const [fuelEmissionsOpen, setFuelEmissionsOpen] = useState<boolean>(false);
   const [bridgeClockNow, setBridgeClockNow] = useState<Date>(() => new Date());
   const [bridgePortIana, setBridgePortIana] = useState<string | null>(null);
@@ -2348,6 +2352,8 @@ const AppInner: React.FC = () => {
           compareOpen={compareOpen}
           onOpenCompare={featureFlags.compare_mode ? () => setCompareOpen((v) => !v) : undefined}
           companyBrand={featureFlags.company_white_label ? companyBrand : null}
+          routeAlternativesOpen={routeAlternativesOpen}
+          onOpenRouteAlternatives={featureFlags.route_alternatives ? () => setRouteAlternativesOpen((v) => !v) : undefined}
           fuelEmissionsOpen={fuelEmissionsOpen}
           onOpenFuelEmissions={featureFlags.fuel_emissions ? () => setFuelEmissionsOpen((v) => !v) : undefined}
         />
@@ -2762,6 +2768,19 @@ const AppInner: React.FC = () => {
           </Suspense>
         )}
 
+        {featureFlags.route_alternatives && routeAlternativesOpen && (
+          <Suspense fallback={null}>
+            <RouteAlternativesDrawerLazy
+              origin={originPort ?? null}
+              destination={destinationPort ?? null}
+              speedKnots={
+                speedOverrideKnots ??
+                (selectedVessel?.serviceSpeedKnots && selectedVessel.serviceSpeedKnots > 0 ? selectedVessel.serviceSpeedKnots : null)
+              }
+              vessel={selectedVessel ?? null}
+              routeOptions={routeOptions}
+              onClose={() => setRouteAlternativesOpen(false)}
+            />
         {featureFlags.fuel_emissions && fuelEmissionsOpen && (
           <Suspense fallback={null}>
             <FuelEmissionsDrawerLazy onClose={() => setFuelEmissionsOpen(false)} />
