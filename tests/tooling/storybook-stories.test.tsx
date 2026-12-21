@@ -8,6 +8,7 @@ import * as menuStories from '../../src/stories/Menu.stories';
 import * as shipCardStories from '../../src/stories/ShipCard.stories';
 import * as trustDotStories from '../../src/stories/TrustDot.stories';
 import * as compareTableStories from '../../src/stories/CompareTable.stories';
+import * as companyCoBrandStories from '../../src/stories/CompanyCoBrandBadge.stories';
 
 /** Prompt 25.4: every story renders (the same stories the CI Storybook build publishes). */
 const FILES = {
@@ -16,6 +17,7 @@ const FILES = {
   shipCard: composeStories(shipCardStories),
   trustDot: composeStories(trustDotStories),
   compareTable: composeStories(compareTableStories),
+  companyCoBrand: composeStories(companyCoBrandStories),
 };
 
 beforeAll(() => {
@@ -36,6 +38,7 @@ describe('Storybook stories', () => {
     expect(Object.keys(FILES.logo)).toEqual(expect.arrayContaining(['Header', 'RailDay', 'Animated']));
     expect(Object.keys(FILES.trustDot)).toEqual(['Live', 'Stale', 'Estimate', 'Unknown']);
     expect(Object.keys(FILES.compareTable)).toEqual(expect.arrayContaining(['ShipsCompared', 'PortsCompared', 'EmptyState']));
+    expect(Object.keys(FILES.companyCoBrand)).toEqual(expect.arrayContaining(['WithLogoAndColor', 'ColorOnlyNoLogo']));
   });
 
   for (const [file, stories] of Object.entries(FILES)) {

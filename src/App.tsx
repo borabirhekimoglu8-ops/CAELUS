@@ -23,6 +23,12 @@ import {
 import { useUserRegionalPrefs } from './domain/preferences/useUserRegionalPrefs';
 import type { BridgeNightTelemetrySnapshot } from './components/bridge/BridgeNightModeView';
 import { readBrowserFeatureFlags } from './domain/flags/featureFlags';
+import {
+  activeCompanyBrandStore,
+  applyWhiteLabelToDom,
+  clearWhiteLabelFromDom,
+  type CompanyWhiteLabelBrand,
+} from './domain/company/whiteLabelTheme';
 import { emitCoreFaceEvent } from './domain/oceanIntro/coreFaceEvents';
 import { DelayedOceanLoadFallback } from './components/ocean/DelayedOceanLoadFallback';
 import {
@@ -560,6 +566,53 @@ const AppInner: React.FC = () => {
   const { prefs: regionalPrefs } = useUserRegionalPrefs();
   const [bridgeNightOpen, setBridgeNightOpen] = useState<boolean>(false);
   const [compareOpen, setCompareOpen] = useState<boolean>(false);
+  const [companyBrand, setCompanyBrand] = useState<CompanyWhiteLabelBrand | null>(() =>
+    featureFlags.company_white_label ? activeCompanyBrandStore.get() : null
+  );
+
+  // Prompt 27 (Part A.5): sync active company white-label brand across the app shell behind flag.
+  useEffect(() => {
+    if (!featureFlags.company_white_label) {
+      clearWhiteLabelFromDom();
+      return;
+    }
+    const syncBrand = (next: CompanyWhiteLabelBrand | null) => {
+      setCompanyBrand(next);
+      applyWhiteLabelToDom(next);
+    };
+    syncBrand(activeCompanyBrandStore.get());
+    const unsub = activeCompanyBrandStore.subscribe(syncBrand);
+
+    let cancelled = false;
+    const isJsdomEnv = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
+    if (!isJsdomEnv && !activeCompanyBrandStore.get()) {
+      void import('./data/companyApi')
+        .then(async ({ companyApi }) => {
+          const me = await companyApi.me();
+          if (cancelled || !me.user || me.companies.length === 0) return;
+          const first = me.companies[0];
+          const detailRes = await companyApi.getCompany(first.id).catch(() => null);
+          if (cancelled) return;
+          const detail = detailRes?.company;
+          activeCompanyBrandStore.set({
+            companyId: first.id,
+            legalName: detail?.legal_name ?? first.legal_name,
+            shortCode: detail?.short_code ?? first.short_code,
+            brandColor: detail?.brand_color ?? first.brand_color,
+            accentColor: detail?.accent_color ?? null,
+            logoUrl: detail?.has_logo ? companyApi.logoUrl(detail.id, detail.updated_at) : null,
+          });
+        })
+        .catch(() => {
+          // signed out or offline: stay on default CAELUS theme without errors
+        });
+    }
+
+    return () => {
+      cancelled = true;
+      unsub();
+    };
+  }, [featureFlags.company_white_label]);
   const [bridgeClockNow, setBridgeClockNow] = useState<Date>(() => new Date());
   const [bridgePortIana, setBridgePortIana] = useState<string | null>(null);
 
@@ -2290,6 +2343,7 @@ const AppInner: React.FC = () => {
           onToggleBridgeNight={() => setBridgeNightOpen((v) => !v)}
           compareOpen={compareOpen}
           onOpenCompare={featureFlags.compare_mode ? () => setCompareOpen((v) => !v) : undefined}
+          companyBrand={featureFlags.company_white_label ? companyBrand : null}
         />
 
         <div

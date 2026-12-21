@@ -12,6 +12,7 @@ import {
 } from '../../data/companyApi';
 import { COMPANY_ROLES, roleAtLeast, type CompanyRole } from '../../domain/company/shipFields';
 import { computeProfileCompleteness, type CompletenessGap } from '../../domain/company/profileCompleteness';
+import { activeCompanyBrandStore } from '../../domain/company/whiteLabelTheme';
 import { computeFleetShowcase } from '../../domain/company/fleetShowcase';
 import { loadAllShipCertificates } from '../../data/browserCertificateStore';
 import type { ApiShip } from '../../data/companyApi';
@@ -350,6 +351,7 @@ export const CompanyWorkspace: React.FC<{
       setCompany(null);
       setRole(null);
       onActiveCompanyChange(null);
+      activeCompanyBrandStore.set(null);
       return;
     }
     let cancelled = false;
@@ -367,6 +369,14 @@ export const CompanyWorkspace: React.FC<{
         if (cancelled) return;
         setLogoUrl(logoDataUrl);
         onActiveCompanyChange({ user, company: detail, role: myRole, logoDataUrl });
+        activeCompanyBrandStore.set({
+          companyId: detail.id,
+          legalName: detail.legal_name,
+          shortCode: detail.short_code,
+          brandColor: detail.brand_color,
+          accentColor: detail.accent_color,
+          logoUrl: logoDataUrl ?? (detail.has_logo ? companyApi.logoUrl(detail.id, detail.updated_at) : null),
+        });
         const m = await companyApi.members(activeId);
         if (!cancelled) setMembers(m.members);
         // Ships only feed the completeness meter; a failure here must not hide the profile.
