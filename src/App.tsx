@@ -163,6 +163,9 @@ const DroppedDocumentReviewLazy = lazy(() =>
 const CompareDrawerLazy = lazy(() =>
   import('./components/compare/CompareDrawer').then((m) => ({ default: m.CompareDrawer }))
 );
+const FuelEmissionsDrawerLazy = lazy(() =>
+  import('./components/emissions/FuelEmissionsDrawer').then((m) => ({ default: m.FuelEmissionsDrawer }))
+);
 const UniversalDropOverlayLazy = lazy(() =>
   import('./components/UniversalDropOverlay').then((m) => ({ default: m.UniversalDropOverlay }))
 );
@@ -560,6 +563,7 @@ const AppInner: React.FC = () => {
   const { prefs: regionalPrefs } = useUserRegionalPrefs();
   const [bridgeNightOpen, setBridgeNightOpen] = useState<boolean>(false);
   const [compareOpen, setCompareOpen] = useState<boolean>(false);
+  const [fuelEmissionsOpen, setFuelEmissionsOpen] = useState<boolean>(false);
   const [bridgeClockNow, setBridgeClockNow] = useState<Date>(() => new Date());
   const [bridgePortIana, setBridgePortIana] = useState<string | null>(null);
 
@@ -2290,6 +2294,8 @@ const AppInner: React.FC = () => {
           onToggleBridgeNight={() => setBridgeNightOpen((v) => !v)}
           compareOpen={compareOpen}
           onOpenCompare={featureFlags.compare_mode ? () => setCompareOpen((v) => !v) : undefined}
+          fuelEmissionsOpen={fuelEmissionsOpen}
+          onOpenFuelEmissions={featureFlags.fuel_emissions ? () => setFuelEmissionsOpen((v) => !v) : undefined}
         />
 
         <div
@@ -2699,6 +2705,12 @@ const AppInner: React.FC = () => {
                 setIngestJobs((prev) => prev.map((j) => (j.jobId === jobId ? { ...j, summaryTr: summary, targetAction: undefined } : j)));
               }}
             />
+          </Suspense>
+        )}
+
+        {featureFlags.fuel_emissions && fuelEmissionsOpen && (
+          <Suspense fallback={null}>
+            <FuelEmissionsDrawerLazy onClose={() => setFuelEmissionsOpen(false)} />
           </Suspense>
         )}
 

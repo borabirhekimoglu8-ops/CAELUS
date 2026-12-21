@@ -16,6 +16,7 @@ export const CAELUS_FEATURE_FLAGS = [
   'compare_mode',
   'saved_filters',
   'night_city_lights',
+  'fuel_emissions',
 ] as const;
 
 export type CaelusFeatureFlag = (typeof CAELUS_FEATURE_FLAGS)[number];
@@ -41,6 +42,8 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   saved_filters: false,
   // Prompt 27 (Part A.4): NASA GIBS VIIRS Black Marble night city lights layer (night lighting only).
   night_city_lights: false,
+  // Prompt 27 (Part A.6): fuel and emissions screen (CO2 and CII from fuel the user enters, IMO factors shown).
+  fuel_emissions: false,
 };
 
 export function isCaelusFeatureFlag(name: string): name is CaelusFeatureFlag {
