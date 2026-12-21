@@ -69,6 +69,7 @@ export type ScrubbedShip =
       lengthFromType: boolean;
       method: ProjectionMethod | null;
       band: ErrorBand | null;
+      imo?: string | null;
     }
   | {
       state: 'faded';
@@ -81,6 +82,7 @@ export type ScrubbedShip =
       lengthFromType: boolean;
       reason: 'not_measured' | 'fix_too_old';
       method: ProjectionMethod | null;
+      imo?: string | null;
     };
 
 export function beamFor(lengthM: number): number {
@@ -113,6 +115,7 @@ export function scrubShips(
       headingRad: rad(s.headingDeg),
       category: s.category,
       lengthFromType: s.lengthFromType,
+      imo: s.imo ?? null,
     };
     if (horizonH === 0) return { state: 'now', ...base, method: null, band: null };
     const ageH = s.ageMin / 60;
@@ -218,4 +221,40 @@ export function osmToTwinGeometry(box: LatLonBox, features: readonly GeoFeature[
     if (used) out.counts[k] = (out.counts[k] ?? 0) + 1;
   }
   return out;
+}
+
+/** Class model in public/assets/models for a category, or null to keep the drawn hull. */
+export type TwinClassModel = 'tanker' | 'cargo_general' | 'ropax' | 'hsc_catamaran' | 'offshore_tug';
+
+export function classModelFor(category: PortTwinCategory, lengthM: number): TwinClassModel | null {
+  switch (category) {
+    case 'tanker':
+      return 'tanker';
+    case 'cargo':
+      return 'cargo_general';
+    case 'passenger':
+      return lengthM < 60 ? 'hsc_catamaran' : 'ropax';
+    case 'tug':
+    case 'pilot':
+    case 'service':
+      return 'offshore_tug';
+    default:
+      // "Other" covers fishing boats, yachts, dredgers and more: no model fits, so it keeps its hull.
+      return null;
+  }
+}
+
+/** Yaw that turns a model whose bow points along +X to the ship's heading (clockwise from north). */
+export function modelYaw(headingRad: number | null): number {
+  return Math.PI / 2 - (headingRad ?? 0);
+}
+
+/** Up to `k` shown ships nearest to (x, z) within `maxM` metres: these get 3D models. */
+export function nearestForModels(ships: readonly ScrubbedShip[], x: number, z: number, k: number, maxM: number): number[] {
+  return ships
+    .map((s, i) => ({ i, d: Math.hypot(s.x - x, s.z - z), faded: s.state === 'faded' }))
+    .filter((e) => !e.faded && e.d <= maxM)
+    .sort((a, b) => a.d - b.d)
+    .slice(0, k)
+    .map((e) => e.i);
 }

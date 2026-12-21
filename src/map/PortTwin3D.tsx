@@ -8,6 +8,9 @@ import type { PortTwinCategory, PortTwinSnapshot } from '../domain/seaTwin/portT
 import {
   boxSizeM,
   CATEGORY_COLOR,
+  classModelFor,
+  modelYaw,
+  nearestForModels,
   HIGHLIGHTED,
   osmToTwinGeometry,
   scrubShips,
@@ -46,6 +49,9 @@ const COPY: Record<Lang, {
   fadedLegend: string;
   heightNote: string;
   osmCounts: (walls: number, anchorages: number, berths: number) => string;
+  models: string;
+  modelsLoading: string;
+  modelStats: (own: number, cls: number, silhouette: number) => string;
   noAnchorage: string;
   help: string;
 }> = {
@@ -69,6 +75,9 @@ const COPY: Record<Lang, {
     osmCounts: (w, a, b) => `OSM: ${w} rıhtım/iskele/mendirek parçası, ${a} demir yeri, ${b} rıhtım yeri`,
     noAnchorage: 'Bu kutuda OSM’de demir yeri alanı yok.',
     help: 'Sürükle: döndür · tekerlek: yakınlaş · sağ tık: kaydır',
+    models: 'Yakındaki gemileri modelleriyle göster',
+    modelsLoading: 'modeller yükleniyor…',
+    modelStats: (o, c, s) => `Görünüm ortasındaki 4 km içinde: ${o} gemi kendi modeliyle (bu tarayıcının model kasasında), ${c} gemi tip modeliyle${s ? `, ${s} sade siluetle` : ''}. Modeller gerçek ölçekte; "diğer" gemiler gövde çizimiyle kalır.`,
   },
   en: {
     title: (n) => `3D port twin: ${n}`,
@@ -90,6 +99,9 @@ const COPY: Record<Lang, {
     osmCounts: (w, a, b) => `OSM: ${w} quay/pier/breakwater segments, ${a} anchorages, ${b} berths`,
     noAnchorage: 'No anchorage area is mapped in OSM inside this box.',
     help: 'Drag: rotate · wheel: zoom · right-click: pan',
+    models: 'Show nearby ships as models',
+    modelsLoading: 'loading models…',
+    modelStats: (o, c, s) => `Within 4 km of the view's centre: ${o} ships as their own model (from this browser's model vault), ${c} as their type's model${s ? `, ${s} as a plain silhouette` : ''}. Models are true to scale; "other" ships keep their drawn hull.`,
   },
   el: {
     title: (n) => `Τρισδιάστατο ψηφιακό δίδυμο λιμένα: ${n}`,
@@ -111,6 +123,9 @@ const COPY: Record<Lang, {
     osmCounts: (w, a, b) => `OSM: ${w} τμήματα κρηπιδωμάτων/προβλητών, ${a} αγκυροβόλια, ${b} θέσεις πρόσδεσης`,
     noAnchorage: 'Δεν υπάρχει χαρτογραφημένο αγκυροβόλιο στο OSM σε αυτό το πλαίσιο.',
     help: 'Σύρετε: περιστροφή · ροδέλα: ζουμ · δεξί κλικ: μετακίνηση',
+    models: 'Εμφάνιση κοντινών πλοίων ως μοντέλα',
+    modelsLoading: 'φόρτωση μοντέλων…',
+    modelStats: (o, c, s) => `Σε 4 km από το κέντρο: ${o} πλοία με το δικό τους μοντέλο (από το αποθετήριο αυτού του περιηγητή), ${c} με το μοντέλο του τύπου τους${s ? `, ${s} ως απλή σιλουέτα` : ''}. Τα μοντέλα είναι σε πραγματική κλίμακα.`,
   },
   fr: {
     title: (n) => `Jumeau portuaire 3D : ${n}`,
@@ -132,6 +147,9 @@ const COPY: Record<Lang, {
     osmCounts: (w, a, b) => `OSM : ${w} segments de quai/jetée/brise-lames, ${a} mouillages, ${b} postes`,
     noAnchorage: 'Aucune zone de mouillage cartographiée dans OSM dans ce cadre.',
     help: 'Glisser : tourner · molette : zoom · clic droit : déplacer',
+    models: 'Afficher les navires proches en modèles',
+    modelsLoading: 'chargement des modèles…',
+    modelStats: (o, c, s) => `À moins de 4 km du centre : ${o} navires avec leur propre modèle (coffre de modèles de ce navigateur), ${c} avec le modèle de leur type${s ? `, ${s} en silhouette simple` : ''}. Modèles à l’échelle réelle ; les navires « autres » gardent leur coque dessinée.`,
   },
 };
 
@@ -234,10 +252,12 @@ function buildStatic(geo: TwinGeometry, widthM: number, depthM: number): THREE.G
   return group;
 }
 
-function buildShips(ships: readonly ScrubbedShip[], hull: THREE.BufferGeometry): THREE.Group {
+function buildShips(ships: readonly ScrubbedShip[], hull: THREE.BufferGeometry, skip: ReadonlySet<number> = new Set()): THREE.Group {
   const group = new THREE.Group();
   const groups: Record<'solid' | 'typed' | 'faded', ScrubbedShip[]> = { solid: [], typed: [], faded: [] };
-  for (const s of ships) groups[s.state === 'faded' ? 'faded' : s.lengthFromType ? 'typed' : 'solid'].push(s);
+  ships.forEach((s, i) => {
+    if (!skip.has(i)) groups[s.state === 'faded' ? 'faded' : s.lengthFromType ? 'typed' : 'solid'].push(s);
+  });
   const opacity = { solid: 1, typed: 0.6, faded: 0.25 } as const;
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -293,6 +313,50 @@ function buildShips(ships: readonly ScrubbedShip[], hull: THREE.BufferGeometry):
   return group;
 }
 
+type ModelKind = 'own' | 'class' | 'silhouette';
+
+/**
+ * A ship's 3D model: its own sealed model from the IMO vault when this browser holds one, else the
+ * class model for its category, else nothing (it keeps its drawn hull). Shared geometry from the
+ * model cache is never disposed here.
+ */
+async function loadShipModel(s: ScrubbedShip, renderer: THREE.WebGLRenderer): Promise<{ obj: THREE.Object3D; kind: ModelKind } | null> {
+  const { neonGlbManager, seatVesselAtWaterline } = await import('../three/neonGlbManager');
+  const classKey = classModelFor(s.category, s.lengthM);
+  let entry: Awaited<ReturnType<typeof neonGlbManager.loadVesselClassGlb>> | null = null;
+  let kind: ModelKind = 'class';
+  if (s.imo) {
+    try {
+      const { loadImoVesselGlbWithSource } = await import('../three/glbVault');
+      const res = await loadImoVesselGlbWithSource(s.imo, null);
+      if (res?.source === 'imo_vault') {
+        const ab = res.bytes.buffer.slice(res.bytes.byteOffset, res.bytes.byteOffset + res.bytes.byteLength) as ArrayBuffer;
+        entry = await neonGlbManager.decodeAndCacheGlbBuffer(`imo:${s.imo}`, classKey ?? 'cargo_general', 0, `vault:${s.imo}`, ab, renderer);
+        kind = 'own';
+      }
+    } catch {
+      entry = null;
+    }
+  }
+  if (!entry) {
+    if (!classKey) return null;
+    entry = await neonGlbManager.loadVesselClassGlb(classKey, renderer, { loaMeters: s.lengthM, beamMeters: s.beamM, draftMeters: s.beamM * 0.35 });
+    kind = entry.metadata.isFallbackSilhouette ? 'silhouette' : 'class';
+  }
+  const model = neonGlbManager.instantiateCachedScene(entry);
+  seatVesselAtWaterline(model, s.lengthM, Math.max(1, s.beamM * 0.35));
+  const holder = new THREE.Group();
+  holder.add(model);
+  holder.position.set(s.x, 0, s.z);
+  holder.rotation.y = modelYaw(s.headingRad);
+  holder.userData.sharedModel = true;
+  return { obj: holder, kind };
+}
+
+/** Ships within this distance of the view's centre get models, nearest first. */
+const MODEL_RADIUS_M = 4000;
+const MODEL_MAX = 24;
+
 function median(xs: number[]): number {
   if (!xs.length) return 0;
   const s = [...xs].sort((a, b) => a - b);
@@ -313,7 +377,19 @@ export default function PortTwin3D({ port, locale, accuracy, onClose }: PortTwin
   const [horizon, setHorizon] = useState<0 | SeaTwinHorizon>(0);
   const [webgl, setWebgl] = useState<'pending' | 'ok' | 'failed'>('pending');
   const hostRef = useRef<HTMLDivElement | null>(null);
-  const sceneRef = useRef<{ scene: THREE.Scene; render: () => void; shipGroup: THREE.Group | null; hull: THREE.BufferGeometry } | null>(null);
+  const sceneRef = useRef<{
+    scene: THREE.Scene;
+    render: () => void;
+    shipGroup: THREE.Group | null;
+    modelGroup: THREE.Group | null;
+    hull: THREE.BufferGeometry;
+    renderer: THREE.WebGLRenderer;
+    camera: THREE.PerspectiveCamera;
+    controls: OrbitControls;
+  } | null>(null);
+  const [modelMode, setModelMode] = useState(false);
+  const [modelCentre, setModelCentre] = useState<{ x: number; z: number } | null>(null);
+  const [modelStats, setModelStats] = useState<{ own: number; cls: number; silhouette: number; loading: boolean }>({ own: 0, cls: 0, silhouette: 0, loading: false });
 
   useEffect(() => {
     void loadLayer<PortTwinSnapshot>(port, 'ships', 'ships').then(setShips);
@@ -359,12 +435,17 @@ export default function PortTwin3D({ port, locale, accuracy, onClose }: PortTwin
     });
     ro.observe(host);
     const hull = hullGeometry();
-    sceneRef.current = { scene, render, shipGroup: null, hull };
+    const onEnd = () => setModelCentre({ x: controls.target.x, z: controls.target.z });
+    controls.addEventListener('end', onEnd);
+    sceneRef.current = { scene, render, shipGroup: null, modelGroup: null, hull, renderer, camera, controls };
     setWebgl('ok');
     render();
     return () => {
       ro.disconnect();
+      controls.removeEventListener('end', onEnd);
       controls.dispose();
+      const models = sceneRef.current?.modelGroup;
+      if (models) scene.remove(models);
       scene.traverse((o) => {
         const m = o as THREE.Mesh;
         if (m.geometry && m.geometry !== hull) m.geometry.dispose();
@@ -391,14 +472,72 @@ export default function PortTwin3D({ port, locale, accuracy, onClose }: PortTwin
     };
   }, [geo, snap, webgl]);
 
+  // Ships near the view's centre that get 3D models while model mode is on.
+  const picks = useMemo(
+    () => (modelMode && modelCentre ? nearestForModels(scrubbed, modelCentre.x, modelCentre.z, MODEL_MAX, MODEL_RADIUS_M) : []),
+    [modelMode, modelCentre, scrubbed]
+  );
+
   useEffect(() => {
     const s = sceneRef.current;
     if (!s || webgl !== 'ok') return;
+    // Ships that get a model leave the instanced hulls; any without a model come back as hulls below.
+    const modelled = new Set(picks);
     if (s.shipGroup) s.scene.remove(s.shipGroup);
-    s.shipGroup = buildShips(scrubbed, s.hull);
+    if (s.modelGroup) s.scene.remove(s.modelGroup);
+    s.modelGroup = null;
+    s.shipGroup = buildShips(scrubbed, s.hull, modelled);
     s.scene.add(s.shipGroup);
     s.render();
-  }, [scrubbed, webgl]);
+    if (!picks.length) {
+      setModelStats({ own: 0, cls: 0, silhouette: 0, loading: false });
+      return;
+    }
+    let cancelled = false;
+    setModelStats((m) => ({ ...m, loading: true }));
+    void (async () => {
+      const group = new THREE.Group();
+      const stats = { own: 0, cls: 0, silhouette: 0 };
+      const missing = new Set<number>();
+      for (const i of picks) {
+        const r = await loadShipModel(scrubbed[i], s.renderer).catch(() => null);
+        if (cancelled) return;
+        if (!r) {
+          missing.add(i);
+          continue;
+        }
+        group.add(r.obj);
+        if (r.kind === 'own') stats.own += 1;
+        else if (r.kind === 'class') stats.cls += 1;
+        else stats.silhouette += 1;
+      }
+      if (cancelled || sceneRef.current !== s) return;
+      if (missing.size) {
+        // "Other" ships have no class model: draw them as hulls again.
+        if (s.shipGroup) s.scene.remove(s.shipGroup);
+        s.shipGroup = buildShips(scrubbed, s.hull, new Set(picks.filter((i) => !missing.has(i))));
+        s.scene.add(s.shipGroup);
+      }
+      s.modelGroup = group;
+      s.scene.add(group);
+      s.render();
+      setModelStats({ ...stats, loading: false });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [scrubbed, webgl, picks]);
+
+  const showModels = () => {
+    const s = sceneRef.current;
+    if (!s) return;
+    const t = s.controls.target;
+    s.camera.position.set(t.x - 900, 1100, t.z + 1500);
+    s.controls.update();
+    s.render();
+    setModelCentre({ x: t.x, z: t.z });
+    setModelMode(true);
+  };
 
   const moved = scrubbed.filter((s) => s.state === 'projected').length;
   const faded = scrubbed.filter((s) => s.state === 'faded').length;
@@ -425,6 +564,10 @@ export default function PortTwin3D({ port, locale, accuracy, onClose }: PortTwin
       data-walls={geo?.walls.length ?? 0}
       data-anchorages={anchorages}
       data-berths={geo?.berths.length ?? 0}
+      data-models-own={modelStats.own}
+      data-models-class={modelStats.cls}
+      data-models-silhouette={modelStats.silhouette}
+      data-models-loading={modelStats.loading ? 'true' : 'false'}
       role="dialog"
       aria-label={c.title(snap?.name ?? port)}
       style={{
@@ -475,6 +618,18 @@ export default function PortTwin3D({ port, locale, accuracy, onClose }: PortTwin
               </button>
             );
           })}
+        </div>
+      )}
+      {snap && webgl === 'ok' && (
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <button type="button" data-testid="port-twin-models" aria-pressed={modelMode} onClick={showModels} style={btn(modelMode, true)}>
+            {c.models}
+          </button>
+          {modelMode && (
+            <span data-testid="port-twin-model-stats" style={{ color: '#D6D3D1' }}>
+              {modelStats.loading ? c.modelsLoading : c.modelStats(modelStats.own, modelStats.cls, modelStats.silhouette)}
+            </span>
+          )}
         </div>
       )}
       <div ref={hostRef} data-testid="port-twin-canvas" style={{ flex: 1, minHeight: 200, position: 'relative', background: '#070d19' }}>

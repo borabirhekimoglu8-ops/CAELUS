@@ -188,6 +188,7 @@ async function main(): Promise<void> {
           navStatus: p.navStatus,
           shipType: p.shipType,
           lengthM: p.lengthM ?? null,
+          imo: p.imo ?? null,
           tMs,
         });
       }

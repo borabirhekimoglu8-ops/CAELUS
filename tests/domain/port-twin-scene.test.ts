@@ -25,6 +25,7 @@ const ship = (over: Partial<PortTwinShip>): PortTwinShip => ({
   lengthM: 200,
   lengthFromType: false,
   ageMin: 5,
+  imo: null,
   ...over,
 });
 
@@ -118,5 +119,33 @@ describe('port twin scene geometry', () => {
     expect(geo.areas[0].name).toBe('Maas Noord');
     expect(geo.berths).toEqual([expect.objectContaining({ ref: 'ECT 5' })]);
     expect(geo.counts).toEqual({ quay: 1, anchorage: 2, berth: 1 });
+  });
+});
+
+describe('port twin models', () => {
+  it('picks a class model per category and none for other ships', async () => {
+    const { classModelFor } = await import('../../src/domain/seaTwin/portTwinScene');
+    expect(classModelFor('tanker', 250)).toBe('tanker');
+    expect(classModelFor('cargo', 300)).toBe('cargo_general');
+    expect(classModelFor('passenger', 40)).toBe('hsc_catamaran');
+    expect(classModelFor('passenger', 180)).toBe('ropax');
+    expect(classModelFor('tug', 30)).toBe('offshore_tug');
+    expect(classModelFor('other', 30)).toBeNull();
+  });
+
+  it('turns a +X bow to the heading and picks the nearest shown ships', async () => {
+    const { modelYaw, nearestForModels } = await import('../../src/domain/seaTwin/portTwinScene');
+    // Heading north: the +X bow must turn to -Z, a yaw of +90 degrees.
+    expect(modelYaw(0)).toBeCloseTo(Math.PI / 2, 9);
+    expect(modelYaw(Math.PI / 2)).toBeCloseTo(0, 9);
+    const base = { lengthM: 100, beamM: 15, headingRad: 0, category: 'cargo' as const, lengthFromType: false, method: null };
+    const ships = [
+      { ...base, state: 'now' as const, x: 0, z: 0, band: null },
+      { ...base, state: 'now' as const, x: 5000, z: 0, band: null },
+      { ...base, state: 'faded' as const, x: 10, z: 0, reason: 'not_measured' as const },
+      { ...base, state: 'now' as const, x: 100, z: 100, band: null },
+    ];
+    expect(nearestForModels(ships, 0, 0, 5, 3000)).toEqual([0, 3]);
+    expect(nearestForModels(ships, 0, 0, 1, 3000)).toEqual([0]);
   });
 });
