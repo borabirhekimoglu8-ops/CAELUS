@@ -22,12 +22,10 @@ import {
   Bell,
   Columns2,
   Split,
-} from "lucide-react";
-import type { DaemonHealthContract, ProvenanceEnvelope } from "../../../contracts/neon_carbon_bridge";
-import { ROUTE_ALTERNATIVES_COPY } from "../../domain/routing/routeAlternativesCopy";
   Fuel,
 } from "lucide-react";
 import type { DaemonHealthContract, ProvenanceEnvelope } from "../../../contracts/neon_carbon_bridge";
+import { ROUTE_ALTERNATIVES_COPY } from "../../domain/routing/routeAlternativesCopy";
 import { FUEL_EMISSIONS_COPY } from "../../domain/emissions/fuelEmissionsCopy";
 import { useI18n, LOCALE_METADATA, SUPPORTED_LOCALES, type CaelusLocale } from "../../i18n";
 import type { TimeZoneMode, UnitSystemPreset } from "../../domain/mobile/mobileBridgeCopy";
@@ -329,15 +327,12 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
   companyBrand = null,
   routeAlternativesOpen = false,
   onOpenRouteAlternatives,
-}) => {
-  const { t, tf, locale, setLocale, cycleLocale } = useI18n();
-  const copy = TOPBAR_V6_COPY[locale] ?? TOPBAR_V6_COPY.en;
-  const routeAltCopy = ROUTE_ALTERNATIVES_COPY[locale] ?? ROUTE_ALTERNATIVES_COPY.en;
   fuelEmissionsOpen = false,
   onOpenFuelEmissions,
 }) => {
   const { t, tf, locale, setLocale, cycleLocale } = useI18n();
   const copy = TOPBAR_V6_COPY[locale] ?? TOPBAR_V6_COPY.en;
+  const routeAltCopy = ROUTE_ALTERNATIVES_COPY[locale] ?? ROUTE_ALTERNATIVES_COPY.en;
   const fuelCopy = FUEL_EMISSIONS_COPY[locale] ?? FUEL_EMISSIONS_COPY.en;
   const menuCopy = MENU_COPY_BY_LOCALE[locale] ?? MENU_COPY_BY_LOCALE.en;
   const { prefs: regionalPrefs, updatePrefs: updateRegionalPrefs } = useUserRegionalPrefs();
@@ -722,6 +717,22 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
               title={routeAltCopy.triggerAria}
               onClick={onOpenRouteAlternatives}
               className={routeAlternativesOpen ? "caelus-btn-primary" : "caelus-btn-ghost"}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "5px",
+                height: "32px",
+                padding: "0 10px",
+                fontSize: "12px",
+                borderRadius: "0px",
+                flexShrink: 0,
+              }}
+            >
+              <Split size={13} />
+              <span className="caelus-topbar-sm-hide">{routeAltCopy.triggerLabel}</span>
+            </button>
+          )}
+
           {onOpenFuelEmissions && (
             <button
               type="button"
@@ -742,8 +753,6 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                 flexShrink: 0,
               }}
             >
-              <Split size={13} />
-              <span className="caelus-topbar-sm-hide">{routeAltCopy.triggerLabel}</span>
               <Fuel size={13} />
               <span className="caelus-topbar-sm-hide">{fuelCopy.triggerLabel}</span>
             </button>

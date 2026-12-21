@@ -2781,6 +2781,9 @@ const AppInner: React.FC = () => {
               routeOptions={routeOptions}
               onClose={() => setRouteAlternativesOpen(false)}
             />
+          </Suspense>
+        )}
+
         {featureFlags.fuel_emissions && fuelEmissionsOpen && (
           <Suspense fallback={null}>
             <FuelEmissionsDrawerLazy onClose={() => setFuelEmissionsOpen(false)} />
