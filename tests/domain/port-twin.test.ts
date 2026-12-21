@@ -38,18 +38,18 @@ describe('Port twin (Task 13, Track A4)', () => {
     );
     expect(snap.ships).toHaveLength(3);
     const cargo = snap.ships.find((s) => s.category === 'cargo')!;
-    expect(cargo).toMatchObject({ lengthM: 366, lengthFromType: false, headingDeg: 270, ageMin: 10 });
+    expect(cargo).toMatchObject({ lengthM: 366, lengthFromType: false, headingDeg: 270, cogDeg: 12, ageMin: 10 });
     const tug = snap.ships.find((s) => s.category === 'tug')!;
     expect(tug).toMatchObject({ lengthM: TYPICAL_LENGTH_M.tug, lengthFromType: true, headingDeg: 90 });
     // A 2 km length is not believable: drawn at the type's size. Stopped with no heading: no direction.
     const tanker = snap.ships.find((s) => s.category === 'tanker')!;
     expect(tanker).toMatchObject({ lengthFromType: true, headingDeg: null });
     expect(snap.counts).toMatchObject({ cargo: 1, tug: 1, tanker: 1 });
-    expect(Object.keys(cargo).sort()).toEqual(['ageMin', 'category', 'headingDeg', 'lat', 'lengthFromType', 'lengthM', 'lon', 'navStatus', 'sogKn']);
+    expect(Object.keys(cargo).sort()).toEqual(['ageMin', 'category', 'cogDeg', 'headingDeg', 'lat', 'lengthFromType', 'lengthM', 'lon', 'navStatus', 'sogKn']);
   });
 
   it('turns Overpass elements into twin features', () => {
-    expect(overpassQuery(RTM.box)).toContain('51.86,3.9,52.02,4.4');
+    expect(overpassQuery(RTM.box)).toContain('51.86,3.3,52.12,4.4');
     expect(kindOf({ man_made: 'quay' })).toBe('quay');
     expect(kindOf({ 'seamark:type': 'anchorage' })).toBe('anchorage');
     expect(kindOf({ highway: 'primary' })).toBeNull();
