@@ -31,6 +31,8 @@ import {
 } from '../../domain/preferences/userRegionalPrefs';
 import { useUserRegionalPrefs } from '../../domain/preferences/useUserRegionalPrefs';
 import { fetchJsonWithin } from '../../data/fetchJsonWithin';
+import { readBrowserFeatureFlags } from '../../domain/flags/featureFlags';
+import { AGENCY_PREFILL_COPY, requestAgencyPrefill } from '../../domain/marketplace/agencyRequestPrefill';
 
 /** How long the port page waits for each live source before showing it as unknown. */
 const PORT_SOURCE_TIMEOUT_MS = 3500;
@@ -167,6 +169,9 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
   const { locale } = useI18n();
   const { prefs: regionalPrefs, fx: ecbFx } = useUserRegionalPrefs();
   const copy = OBJECTS_COPY_BY_LOCALE[locale] ?? OBJECTS_COPY_BY_LOCALE.en;
+  // Prompt 27 (Part A.10): one-click agency request from the port page (behind `agency_one_click`).
+  const agencyOneClickOn = useMemo(() => readBrowserFeatureFlags().agency_one_click, []);
+  const agencyCopy = AGENCY_PREFILL_COPY[locale] ?? AGENCY_PREFILL_COPY.en;
   const [activeTab, setActiveTab] = useState<SeferSubViewId>(controlledTab ?? defaultTab);
   const [portCode, setPortCode] = useState<string>(
     (initialPortUnlocode || destinationPort?.unlocode || 'GRPIR').toUpperCase()
@@ -742,6 +747,19 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
                   <div style={{ fontSize: '12px', color: 'var(--caelus-ink-secondary)' }}>
                     {portBundle.agentNames.join(' · ')}
                   </div>
+                )}
+                {agencyOneClickOn && (
+                  <button
+                    type="button"
+                    data-testid="port-agency-request-btn"
+                    className="caelus-btn-ghost"
+                    aria-label={agencyCopy.buttonAria}
+                    title={agencyCopy.buttonAria}
+                    onClick={() => requestAgencyPrefill({ unlocode: activePort.unlocode, shipImo: selectedShipImo })}
+                    style={{ alignSelf: 'flex-start', height: '28px', padding: '0 10px', fontSize: '12px', borderRadius: '0px' }}
+                  >
+                    {agencyCopy.buttonLabel}
+                  </button>
                 )}
               </div>
 

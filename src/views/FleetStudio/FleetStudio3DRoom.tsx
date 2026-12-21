@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import {
@@ -11,7 +11,12 @@ import {
   FileBox,
   Compass,
   Upload,
+  Box,
 } from 'lucide-react';
+import { readBrowserFeatureFlags } from '../../domain/flags/featureFlags';
+import { AR_TABLE_COPY } from '../../domain/ar/arTable';
+
+const ArTableViewerLazy = lazy(() => import('../../components/ar/ArTableViewer').then((m) => ({ default: m.ArTableViewer })));
 import type {
   AdaSparkFormalGateReport,
   ExecutionTier,
@@ -494,6 +499,10 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
   const [deckLightsBoost, setDeckLightsBoost] = useState<boolean>(false);
   const [measureVisible, setMeasureVisible] = useState<boolean>(true);
   const [usdaModalOpen, setUsdaModalOpen] = useState<boolean>(false);
+  // Prompt 27 (Part B.7, 24.9): the ship's GLB on a table with WebXR (behind `ar_table`).
+  const arTableOn = useMemo(() => readBrowserFeatureFlags().ar_table, []);
+  const [arOpen, setArOpen] = useState<boolean>(false);
+  const arCopy = AR_TABLE_COPY[locale] ?? AR_TABLE_COPY.en;
   const [provenanceOpen, setProvenanceOpen] = useState<boolean>(false);
   const [bridgePanelOpen, setBridgePanelOpen] = useState<boolean>(false);
   const [selectedGpuEngine, setSelectedGpuEngine] = useState<Photo3DEngineId>('trellis2');
@@ -1678,6 +1687,19 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
               <FileBox size={12} />
               <span>{sCopy.inspectUsdaBtn}</span>
             </button>
+            {arTableOn && glbBuffer && (
+              <button
+                type="button"
+                data-testid="studio-btn-ar-table"
+                className="fs-btn"
+                aria-label={arCopy.buttonAria}
+                title={arCopy.buttonAria}
+                onClick={() => setArOpen(true)}
+              >
+                <Box size={12} />
+                <span>{arCopy.button}</span>
+              </button>
+            )}
             {onOpenOnGlobe && glbBuffer && (
               <button type="button" data-testid="studio-btn-open-globe" className="fs-btn" onClick={onOpenOnGlobe}>
                 <Compass size={12} />
@@ -1826,6 +1848,11 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
         </div>
       </div>
 
+      {arOpen && glbBuffer && (
+        <Suspense fallback={null}>
+          <ArTableViewerLazy glbBuffer={glbBuffer} loaMeters={loaMeters > 0 ? loaMeters : null} vesselName={vesselName} onClose={() => setArOpen(false)} />
+        </Suspense>
+      )}
       {usdaModalOpen && (
         <div
           data-testid="studio-usda-inspector-modal"

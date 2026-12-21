@@ -169,8 +169,14 @@ const DroppedDocumentReviewLazy = lazy(() =>
 const RouteAlternativesDrawerLazy = lazy(() =>
   import('./components/routing/RouteAlternativesDrawer').then((m) => ({ default: m.RouteAlternativesDrawer }))
 );
+const CrisisRoomDrawerLazy = lazy(() =>
+  import('./components/crisis/CrisisRoomDrawer').then((m) => ({ default: m.CrisisRoomDrawer }))
+);
 const CompareDrawerLazy = lazy(() =>
   import('./components/compare/CompareDrawer').then((m) => ({ default: m.CompareDrawer }))
+);
+const FuelEmissionsDrawerLazy = lazy(() =>
+  import('./components/emissions/FuelEmissionsDrawer').then((m) => ({ default: m.FuelEmissionsDrawer }))
 );
 const UniversalDropOverlayLazy = lazy(() =>
   import('./components/UniversalDropOverlay').then((m) => ({ default: m.UniversalDropOverlay }))
@@ -182,6 +188,9 @@ const MobileBottomTabBarLazy = lazy(() =>
   import('./components/navigation/MobileBottomTabBar').then((m) => ({
     default: m.MobileBottomTabBar,
   }))
+);
+const CaptainVoiceModeLazy = lazy(() =>
+  import('./components/bridge/CaptainVoiceMode').then((m) => ({ default: m.CaptainVoiceMode }))
 );
 const BridgeNightModeViewLazy = lazy(() =>
   import('./components/bridge/BridgeNightModeView').then((m) => ({
@@ -569,6 +578,7 @@ const AppInner: React.FC = () => {
   const { prefs: regionalPrefs } = useUserRegionalPrefs();
   const [bridgeNightOpen, setBridgeNightOpen] = useState<boolean>(false);
   const [compareOpen, setCompareOpen] = useState<boolean>(false);
+  const [crisisOpen, setCrisisOpen] = useState<boolean>(false);
   const [companyBrand, setCompanyBrand] = useState<CompanyWhiteLabelBrand | null>(() =>
     featureFlags.company_white_label ? activeCompanyBrandStore.get() : null
   );
@@ -617,6 +627,7 @@ const AppInner: React.FC = () => {
     };
   }, [featureFlags.company_white_label]);
   const [routeAlternativesOpen, setRouteAlternativesOpen] = useState<boolean>(false);
+  const [fuelEmissionsOpen, setFuelEmissionsOpen] = useState<boolean>(false);
   const [bridgeClockNow, setBridgeClockNow] = useState<Date>(() => new Date());
   const [bridgePortIana, setBridgePortIana] = useState<string | null>(null);
 
@@ -2347,9 +2358,13 @@ const AppInner: React.FC = () => {
           onToggleBridgeNight={() => setBridgeNightOpen((v) => !v)}
           compareOpen={compareOpen}
           onOpenCompare={featureFlags.compare_mode ? () => setCompareOpen((v) => !v) : undefined}
+          crisisOpen={crisisOpen}
+          onOpenCrisis={featureFlags.crisis_room ? () => setCrisisOpen((v) => !v) : undefined}
           companyBrand={featureFlags.company_white_label ? companyBrand : null}
           routeAlternativesOpen={routeAlternativesOpen}
           onOpenRouteAlternatives={featureFlags.route_alternatives || featureFlags.scenario_simulator ? () => setRouteAlternativesOpen((v) => !v) : undefined}
+          fuelEmissionsOpen={fuelEmissionsOpen}
+          onOpenFuelEmissions={featureFlags.fuel_emissions ? () => setFuelEmissionsOpen((v) => !v) : undefined}
         />
 
         <div
@@ -2693,6 +2708,7 @@ const AppInner: React.FC = () => {
               onClose={() => setBridgeNightOpen(false)}
               telemetry={bridgeNightTelemetry}
               onNavigateDomain={(domain) => handleSelectPrimaryDomain(domain)}
+              captainVoiceSlot={featureFlags.captain_voice ? <CaptainVoiceModeLazy telemetry={bridgeNightTelemetry} /> : undefined}
             />
           </Suspense>
         )}
@@ -2777,6 +2793,18 @@ const AppInner: React.FC = () => {
               showScenario={featureFlags.scenario_simulator}
               onClose={() => setRouteAlternativesOpen(false)}
             />
+          </Suspense>
+        )}
+
+        {featureFlags.fuel_emissions && fuelEmissionsOpen && (
+          <Suspense fallback={null}>
+            <FuelEmissionsDrawerLazy onClose={() => setFuelEmissionsOpen(false)} />
+          </Suspense>
+        )}
+
+        {featureFlags.crisis_room && crisisOpen && (
+          <Suspense fallback={null}>
+            <CrisisRoomDrawerLazy fleet={allFleetVessels.map((v) => ({ imo: v.imo, name: v.name }))} onClose={() => setCrisisOpen(false)} />
           </Suspense>
         )}
 
