@@ -68,6 +68,61 @@ const QUEUE = {
   daily: [],
 };
 
+const CONGESTION = {
+  ok: true,
+  source_url: 'https://example.invalid/sea_twin_congestion.json',
+  generatedAtUtc: now,
+  windowH: 24,
+  minSamplesToShow: 24,
+  ports: [
+    { unlocode: 'SGSIN', name: 'Singapore', area: 'singapore_malacca', forecastNext24h: 22, forecastAtUtc: now, arrivalsLast24h: 19, arrivalsPerDay: [], n: 30, p50Ships: 3, p90Ships: 8, baselineP50Ships: 5, baselineP90Ships: 11, measured: true },
+    { unlocode: 'TRIST', name: 'Istanbul', area: 'bosphorus_approaches', forecastNext24h: 4, forecastAtUtc: now, arrivalsLast24h: 2, arrivalsPerDay: [], n: 5, p50Ships: 1, p90Ships: 3, baselineP50Ships: 2, baselineP90Ships: 4, measured: false },
+  ],
+  daily: [],
+};
+const WINDOWS = {
+  ok: true,
+  source_url: 'https://example.invalid/sea_twin_windows.json',
+  generatedAtUtc: now,
+  limits: { waveHeightM: 2, windKn: 25 },
+  minSamplesToShow: 24,
+  areas: [
+    {
+      area: 'rotterdam_approaches',
+      point: { lat: 52, lon: 3.9, label: 'Maas approach (pilot station)' },
+      atUtc: now,
+      provider: 'test',
+      current: { timeUtc: now, waveHeightM: 1.1, windKn: 11 },
+      currentState: 'open',
+      changes: [
+        { atUtc: now, state: 'open', hoursAhead: 0 },
+        { atUtc: now, state: 'closed', hoursAhead: 5 },
+        { atUtc: now, state: 'open', hoursAhead: 30 },
+      ],
+      horizons: [
+        { horizonH: 6, n: 30, nWave: 30, nState: 30, waveErrP50M: 0.2, waveErrP90M: 0.5, windErrP50Kn: 2, windErrP90Kn: 5, stateHitRate: 0.9, measured: true },
+        { horizonH: 24, n: 12, nWave: 12, nState: 12, waveErrP50M: 0.3, waveErrP90M: 0.8, windErrP50Kn: 3, windErrP90Kn: 6, stateHitRate: 0.8, measured: false },
+        { horizonH: 48, n: 0, nWave: 0, nState: 0, waveErrP50M: null, waveErrP90M: null, windErrP50Kn: null, windErrP90Kn: null, stateHitRate: null, measured: false },
+      ],
+    },
+    {
+      area: 'gibraltar',
+      point: { lat: 36.08, lon: -5.33, label: 'Bay of Gibraltar eastern anchorage' },
+      atUtc: now,
+      provider: 'test',
+      current: { timeUtc: now, waveHeightM: null, windKn: 28 },
+      currentState: 'closed',
+      changes: [{ atUtc: now, state: 'closed', hoursAhead: 0 }],
+      horizons: [
+        { horizonH: 6, n: 4, nWave: 0, nState: 0, waveErrP50M: null, waveErrP90M: null, windErrP50Kn: 2, windErrP90Kn: 4, stateHitRate: null, measured: false },
+        { horizonH: 24, n: 0, nWave: 0, nState: 0, waveErrP50M: null, waveErrP90M: null, windErrP50Kn: null, windErrP90Kn: null, stateHitRate: null, measured: false },
+        { horizonH: 48, n: 0, nWave: 0, nState: 0, waveErrP50M: null, waveErrP90M: null, windErrP50Kn: null, windErrP90Kn: null, stateHitRate: null, measured: false },
+      ],
+    },
+  ],
+  daily: [],
+};
+
 function vessel(mmsi: string, lat: number, lon: number, sog: number, cog: number) {
   return {
     id: mmsi,
@@ -216,5 +271,37 @@ test.describe('Track A2 sea twin future view (sea_twin_beta)', () => {
     await page.getByTestId('sea-twin-tab-queue').click();
     await expect(page.getByTestId('sea-twin-queue-not-yet')).toBeVisible();
     await expect(page.getByTestId('sea-twin-queue-table')).toHaveCount(0);
+  });
+
+  test('ports tab shows arrivals and only measured port forecasts', async ({ page }) => {
+    await page.route('**/api/v1/sea-twin/accuracy', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ACCURACY) }));
+    await page.route('**/api/v1/sea-twin/congestion', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(CONGESTION) }));
+    await openWithFlag(page);
+    await page.getByTestId('sea-twin-tab-ports').click();
+    await expect(page.getByTestId('sea-twin-ports-table')).toBeVisible();
+    await expect(page.getByTestId('sea-twin-port-SGSIN')).toHaveAttribute('data-measured', 'true');
+    await expect(page.getByTestId('sea-twin-port-SGSIN')).toContainText('22 ± 3 / 8');
+    await expect(page.getByTestId('sea-twin-port-TRIST')).toHaveAttribute('data-measured', 'false');
+    await expect(page.getByTestId('sea-twin-port-TRIST')).not.toContainText('± ');
+    await proof(page, 'sea-twin-ports-table.png');
+  });
+
+  test('windows tab shows the state now and changes only within the measured horizon', async ({ page }) => {
+    await page.route('**/api/v1/sea-twin/accuracy', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ACCURACY) }));
+    await page.route('**/api/v1/sea-twin/windows', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(WINDOWS) }));
+    await openWithFlag(page);
+    await page.getByTestId('sea-twin-tab-windows').click();
+    await expect(page.getByTestId('sea-twin-windows-list')).toBeVisible();
+    const rtm = page.getByTestId('sea-twin-window-rotterdam_approaches');
+    await expect(rtm).toHaveAttribute('data-state', 'open');
+    await expect(rtm).toHaveAttribute('data-measured-h', '6');
+    // The change at +5 h is within the measured 6 h; the one at +30 h is not shown.
+    await expect(rtm).toContainText('+5');
+    await expect(rtm).not.toContainText('+30');
+    const gib = page.getByTestId('sea-twin-window-gibraltar');
+    await expect(gib).toHaveAttribute('data-state', 'closed');
+    await expect(gib).toHaveAttribute('data-measured-h', '0');
+    await expect(page.locator('[data-testid^="sea-twin-window-"][data-state]')).toHaveCount(6);
+    await proof(page, 'sea-twin-windows-list.png');
   });
 });

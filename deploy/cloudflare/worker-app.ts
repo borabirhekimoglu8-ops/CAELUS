@@ -48,6 +48,8 @@ import * as v1SeaState from '../../functions/api/v1/sea-state';
 import * as v1Flags from '../../functions/api/v1/flags';
 import * as v1SeaTwinAccuracy from '../../functions/api/v1/sea-twin/accuracy';
 import * as v1SeaTwinQueue from '../../functions/api/v1/sea-twin/queue';
+import * as v1SeaTwinCongestion from '../../functions/api/v1/sea-twin/congestion';
+import * as v1SeaTwinWindows from '../../functions/api/v1/sea-twin/windows';
 import * as v1MarketGazette from '../../functions/api/v1/market/gazette';
 import * as v1MarketImg from '../../functions/api/v1/market/img';
 import * as v1StraitWatch from '../../functions/api/v1/traffic/strait-watch';
@@ -157,6 +159,14 @@ async function routeApiRequest(
   if (pathname === '/api/v1/sea-twin/queue') {
     if (method === 'GET' || method === 'HEAD') {
       return finishMethodResponse(method, await v1SeaTwinQueue.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/sea-twin/congestion' || pathname === '/api/v1/sea-twin/windows') {
+    if (method === 'GET' || method === 'HEAD') {
+      const handler = pathname.endsWith('/congestion') ? v1SeaTwinCongestion : v1SeaTwinWindows;
+      return finishMethodResponse(method, await handler.onRequestGet(ctx));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
