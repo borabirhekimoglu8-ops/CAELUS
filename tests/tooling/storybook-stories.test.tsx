@@ -9,6 +9,7 @@ import * as shipCardStories from '../../src/stories/ShipCard.stories';
 import * as trustDotStories from '../../src/stories/TrustDot.stories';
 import * as compareTableStories from '../../src/stories/CompareTable.stories';
 import * as routeAlternativesStories from '../../src/stories/RouteAlternatives.stories';
+import * as shipVoiceStories from '../../src/stories/ShipVoiceCard.stories';
 import * as savedFiltersBarStories from '../../src/stories/SavedFiltersBar.stories';
 import * as nightLightsStories from '../../src/stories/NightLightsAttributionBadge.stories';
 import * as companyCoBrandStories from '../../src/stories/CompanyCoBrandBadge.stories';
@@ -21,6 +22,7 @@ const FILES = {
   trustDot: composeStories(trustDotStories),
   compareTable: composeStories(compareTableStories),
   routeAlternatives: composeStories(routeAlternativesStories),
+  shipVoice: composeStories(shipVoiceStories),
   savedFiltersBar: composeStories(savedFiltersBarStories),
   nightLights: composeStories(nightLightsStories),
   companyCoBrand: composeStories(companyCoBrandStories),
@@ -45,6 +47,7 @@ describe('Storybook stories', () => {
     expect(Object.keys(FILES.trustDot)).toEqual(['Live', 'Stale', 'Estimate', 'Unknown']);
     expect(Object.keys(FILES.compareTable)).toEqual(expect.arrayContaining(['ShipsCompared', 'PortsCompared', 'EmptyState']));
     expect(Object.keys(FILES.routeAlternatives)).toEqual(['NeedPorts', 'RotterdamToSingaporeNotChecked']);
+    expect(Object.keys(FILES.shipVoice)).toEqual(['NothingToSay']);
     expect(Object.keys(FILES.savedFiltersBar)).toEqual(expect.arrayContaining(['WithFilters', 'EmptyState', 'LimitReached', 'SignedOut']));
     expect(Object.keys(FILES.nightLights)).toEqual(expect.arrayContaining(['ActiveNight', 'ToggledOff']));
     expect(Object.keys(FILES.companyCoBrand)).toEqual(expect.arrayContaining(['WithLogoAndColor', 'ColorOnlyNoLogo']));
