@@ -10,7 +10,7 @@
 
 import { greatCircleNm } from '../voyage/seaRoute';
 import { SEA_TWIN_AREAS, isInBox, type SeaTwinAreaId } from './areas';
-import { projectPosition, type ProjectionContext, type ProjectionMethod, type TwinOrigin } from './project';
+import { isStationary, projectPosition, type ProjectionContext, type ProjectionMethod, type TwinOrigin } from './project';
 import type { QueueState } from './queue';
 import type { CongestionState } from './congestion';
 import type { WindowsState } from './windows';
@@ -36,7 +36,19 @@ export interface StoredOrigin extends TwinOrigin {
   area: SeaTwinAreaId;
   /** Bit i set: horizon SEA_TWIN_HORIZONS_H[i] already scored. */
   done: number;
+  /**
+   * Sea-state speed factor per horizon (src/domain/seaTwin/seaSpeed.ts) from the area's forecast at
+   * the run that added this origin; null where the forecast did not cover the horizon. Only for
+   * ships under way. Used by the challenger only.
+   */
+  seaF?: Array<number | null>;
 }
+
+/** Challenger sample: [scoredAtMs, elapsedH, challengerErrorNm, plainDeadReckoningErrorNm] */
+export type ChallengerSample = [number, number, number, number];
+
+/** Projection methods scored next to the shown ones on the same ships, never shown until they win. */
+export type ChallengerMethod = 'dead_reckoning_sea';
 
 /** [scoredAtMs, elapsedH, errorNm, baselineErrorNm] */
 export type Sample = [number, number, number, number];
@@ -61,6 +73,8 @@ export interface SeaTwinState {
   congestion?: CongestionState;
   /** Weather windows (src/domain/seaTwin/windows.ts). */
   windows?: WindowsState;
+  /** key `${area}|${horizon}|${challengerMethod}`: paired errors, challenger against plain dead reckoning. */
+  challenger?: Record<string, ChallengerSample[]>;
 }
 
 export function emptySeaTwinState(): SeaTwinState {
@@ -199,6 +213,14 @@ export function scoreOrigins(state: SeaTwinState, observations: ReadonlyMap<stri
       const key = `${o.area}|${h}|${p.method}`;
       (state.samples[key] ??= []).push([nowMs, round(elapsedH), round(err), round(base)]);
       addToDaily((state.daily ??= {}), key, nowMs, err, base);
+      const f = o.seaF?.[i];
+      if (p.method === 'dead_reckoning' && typeof f === 'number' && o.sogKn !== null) {
+        const q = projectPosition({ ...o, sogKn: o.sogKn * f }, elapsedH, ctx);
+        if (q.method === 'dead_reckoning') {
+          const cErr = greatCircleNm(q.lat, q.lon, obs.lat, obs.lon);
+          (((state.challenger ??= {})[`${o.area}|${h}|dead_reckoning_sea`]) ??= []).push([nowMs, round(elapsedH), round(cErr), round(err)]);
+        }
+      }
       o.done |= 1 << i;
       added += 1;
     });
@@ -207,7 +229,11 @@ export function scoreOrigins(state: SeaTwinState, observations: ReadonlyMap<stri
 }
 
 /** Adds this run's fixes inside the predict boxes as new origins (one per ship per area per run). */
-export function addOrigins(state: SeaTwinState, fixes: Iterable<Observation>): number {
+export function addOrigins(
+  state: SeaTwinState,
+  fixes: Iterable<Observation>,
+  seaFactors: Partial<Record<SeaTwinAreaId, Array<number | null>>> = {}
+): number {
   const seen = new Set(state.origins.map((o) => `${o.mmsi}|${o.tMs}`));
   let added = 0;
   for (const f of fixes) {
@@ -216,7 +242,9 @@ export function addOrigins(state: SeaTwinState, fixes: Iterable<Observation>): n
       const key = `${f.mmsi}|${f.tMs}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      state.origins.push({ ...f, area: area.id, done: 0 });
+      const seaF = seaFactors[area.id];
+      const moving = !isStationary(f) && f.cogDeg !== null;
+      state.origins.push(seaF && moving && seaF.some((x) => x !== null) ? { ...f, area: area.id, done: 0, seaF: [...seaF] } : { ...f, area: area.id, done: 0 });
       added += 1;
     }
   }
@@ -227,6 +255,11 @@ export function addOrigins(state: SeaTwinState, fixes: Iterable<Observation>): n
 export function pruneState(state: SeaTwinState, nowMs: number): void {
   const allDone = (1 << SEA_TWIN_HORIZONS_H.length) - 1;
   state.origins = state.origins.filter((o) => o.done !== allDone && nowMs - o.tMs <= ORIGIN_RETENTION_MS);
+  for (const key of Object.keys(state.challenger ?? {})) {
+    const kept = state.challenger![key].filter((s) => nowMs - s[0] <= SAMPLE_RETENTION_MS);
+    state.challenger![key] = kept.length > MAX_SAMPLES_PER_BUCKET ? kept.slice(kept.length - MAX_SAMPLES_PER_BUCKET) : kept;
+    if (state.challenger![key].length === 0) delete state.challenger![key];
+  }
   for (const key of Object.keys(state.samples)) {
     const kept = state.samples[key].filter((s) => nowMs - s[0] <= SAMPLE_RETENTION_MS);
     state.samples[key] = kept.length > MAX_SAMPLES_PER_BUCKET ? kept.slice(kept.length - MAX_SAMPLES_PER_BUCKET) : kept;
@@ -287,6 +320,47 @@ export interface SeaTwinAccuracy {
   daily?: DailyAccuracy[];
   /** UTC days that hold at least one scored sample in any area. */
   daysScored?: number;
+  /** Challenger methods scored on the same ships as plain dead reckoning; not shown on the map. */
+  challengers?: ChallengerBucket[];
+}
+
+export interface ChallengerBucket {
+  area: SeaTwinAreaId;
+  horizonH: SeaTwinHorizon;
+  method: ChallengerMethod;
+  n: number;
+  p50Nm: number | null;
+  p90Nm: number | null;
+  /** Plain dead reckoning on the very same ships and fixes. */
+  plainP50Nm: number | null;
+  plainP90Nm: number | null;
+  /** Share of samples where the challenger was closer than plain dead reckoning. */
+  closerShare: number | null;
+}
+
+export function summarizeChallengers(challenger: Record<string, ChallengerSample[]>): ChallengerBucket[] {
+  const out: ChallengerBucket[] = [];
+  const r = (x: number) => (Number.isFinite(x) ? Math.round(x * 100) / 100 : null);
+  for (const area of SEA_TWIN_AREAS) {
+    for (const h of SEA_TWIN_HORIZONS_H) {
+      const s = challenger[`${area.id}|${h}|dead_reckoning_sea`] ?? [];
+      if (!s.length) continue;
+      const c = s.map((x) => x[2]).sort((a, b) => a - b);
+      const p = s.map((x) => x[3]).sort((a, b) => a - b);
+      out.push({
+        area: area.id,
+        horizonH: h,
+        method: 'dead_reckoning_sea',
+        n: s.length,
+        p50Nm: r(quantile(c, 0.5)),
+        p90Nm: r(quantile(c, 0.9)),
+        plainP50Nm: r(quantile(p, 0.5)),
+        plainP90Nm: r(quantile(p, 0.9)),
+        closerShare: Math.round((s.filter((x) => x[2] < x[3]).length / s.length) * 1000) / 1000,
+      });
+    }
+  }
+  return out;
 }
 
 function summarize(area: SeaTwinAreaId, horizonH: SeaTwinHorizon, method: AccuracyBucket['method'], samples: readonly Sample[]): AccuracyBucket {
@@ -337,6 +411,7 @@ export function buildAccuracy(state: SeaTwinState, nowMs: number): SeaTwinAccura
     measuredHorizons,
     daily,
     daysScored: new Set(daily.filter((d) => d.n > 0).map((d) => d.day)).size,
+    challengers: summarizeChallengers(state.challenger ?? {}),
   };
 }
 
