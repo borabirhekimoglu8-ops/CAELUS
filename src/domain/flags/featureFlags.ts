@@ -18,6 +18,8 @@ export const CAELUS_FEATURE_FLAGS = [
   'night_city_lights',
   'company_white_label',
   'route_alternatives',
+  'ship_voice',
+  'fuel_emissions',
   'ship_collab',
 ] as const;
 
@@ -48,6 +50,10 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   company_white_label: false,
   // Prompt 27 (Part A.7): two or three routes from the sea router, each with the Z3 rule check.
   route_alternatives: false,
+  // Prompt 27 (Part B.1, 24.1): first-person ship lines from its own records, each with its source.
+  ship_voice: false,
+  // Prompt 27 (Part A.6): fuel and emissions screen (CO2 and CII from fuel the user enters, IMO factors shown).
+  fuel_emissions: false,
   // Prompt 27 (Part A.9): per-ship chat, tasks and activity feed for company members (in-app only).
   ship_collab: false,
 };

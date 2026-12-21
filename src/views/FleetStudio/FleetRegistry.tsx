@@ -14,10 +14,12 @@ import {
   type ShipPhotoView,
 } from '../../domain/company/shipFields';
 import { describeApiError, useCompanyCopy } from './CompanyWorkspace';
-import { loadAllShipCertificates } from '../../data/browserCertificateStore';
+import { loadAllShipCertificates, loadShipCertificates } from '../../data/browserCertificateStore';
 import { downloadBytes, MIME } from '../../exports/download';
 import { VesselIdentityReplySchema } from '../../contracts/vesselIdentity';
 import { readBrowserFeatureFlags } from '../../domain/flags/featureFlags';
+import { ShipVoiceCard } from '../../components/fleet/ShipVoiceCard';
+import { fetchAisVesselTrack } from '../../contracts/aisHistory';
 import { ShipCollabPanel, type ShipCollabApi } from '../../components/fleet/ShipCollabPanel';
 
 /**
@@ -294,6 +296,17 @@ function ShipForm({
   );
 }
 
+/** Prompt 27 (Part B.1): the ship's own first-person lines (behind `ship_voice`). */
+function ShipVoiceForShip({ imo, mmsi }: { imo: string; mmsi: string | null }) {
+  const loadCertificates = useCallback(() => loadShipCertificates(imo), [imo]);
+  const loadLastFix = useCallback(async () => {
+    if (!mmsi || !/^\d{9}$/.test(mmsi)) return null;
+    const track = await fetchAisVesselTrack(mmsi, 24);
+    return track.points.length > 0 ? track.points[track.points.length - 1] : null;
+  }, [mmsi]);
+  return <ShipVoiceCard loadCertificates={loadCertificates} loadLastFix={loadLastFix} />;
+}
+
 /** Prompt 27 (Part A.9): chat, tasks and activity of one ship (behind `ship_collab`). */
 function ShipCollabForShip({ companyId, shipId, canManageTasks, canModerate }: { companyId: string; shipId: string; canManageTasks: boolean; canModerate: boolean }) {
   const api = useMemo<ShipCollabApi>(
@@ -457,6 +470,7 @@ export const FleetRegistry: React.FC<{
   const [expanded, setExpanded] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const canEdit = roleAtLeast(role, 'fleet_manager');
+  const shipVoiceOn = useMemo(() => readBrowserFeatureFlags().ship_voice, []);
   const shipCollabOn = useMemo(() => readBrowserFeatureFlags().ship_collab, []);
   const canDelete = roleAtLeast(role, 'admin');
 
@@ -587,6 +601,7 @@ export const FleetRegistry: React.FC<{
               )}
             </div>
           </div>
+          {expanded === s.id && shipVoiceOn && <ShipVoiceForShip imo={s.imo} mmsi={s.mmsi === null || s.mmsi === undefined ? null : String(s.mmsi)} />}
           {expanded === s.id && <PhotoManager companyId={companyId} ship={s} canEdit={canEdit} onChanged={() => void reload()} onMainPhotoChanged={() => void open(s)} />}
           {expanded === s.id && shipCollabOn && (
             <ShipCollabForShip companyId={companyId} shipId={s.id} canManageTasks={canEdit} canModerate={roleAtLeast(role, 'admin')} />
