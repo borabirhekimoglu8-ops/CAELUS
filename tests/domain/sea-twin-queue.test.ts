@@ -131,3 +131,28 @@ describe('Sea twin strait queue (Task 13, Track A3)', () => {
     expect(state.waiting.gibraltar?.A).toBeUndefined();
   });
 });
+
+describe('Sea twin queue tab rows (Task 13, Track A3)', () => {
+  it('shows a forecast only where its horizon is measured, and flags an area with no coverage', async () => {
+    const { queueRows, QUEUE_WAIT_MIN_SCORED } = await import('../../src/domain/seaTwin/queueView');
+    const state = emptyQueueState();
+    for (let i = 0; i <= 25; i++) {
+      const t = T0 + i * H;
+      runQueue(state, Array.from({ length: 3 }, (_, k) => fix(String(2000 + k), t)), t);
+    }
+    const rows = queueRows(buildQueueSummary(state, T0 + 25 * H));
+    const g = rows.find((r) => r.area === 'gibraltar')!;
+    expect(g.count).toBe(3);
+    expect(g.noCoverage).toBe(false);
+    const h1 = g.forecasts.find((f) => f.horizonH === 1)!;
+    expect(h1).toMatchObject({ measured: true, method: 'persistence', predicted: 3, p50Ships: 0 });
+    const h24 = g.forecasts.find((f) => f.horizonH === 24)!;
+    expect(h24.measured).toBe(false);
+    expect(h24.predicted).toBeNull();
+    const suez = rows.find((r) => r.area === 'suez_approaches')!;
+    expect(suez.count).toBe(0);
+    expect(suez.noCoverage).toBe(true);
+    expect(g.waitForecastH).toBeNull();
+    expect(QUEUE_WAIT_MIN_SCORED).toBeGreaterThan(0);
+  });
+});
