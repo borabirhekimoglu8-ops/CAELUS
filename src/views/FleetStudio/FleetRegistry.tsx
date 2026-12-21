@@ -18,6 +18,7 @@ import { loadAllShipCertificates, loadShipCertificates } from '../../data/browse
 import { downloadBytes, MIME } from '../../exports/download';
 import { VesselIdentityReplySchema } from '../../contracts/vesselIdentity';
 import { readBrowserFeatureFlags } from '../../domain/flags/featureFlags';
+import { PhotoDamageNote, photoToDraftDataUrl, type PhotoNoteApi } from '../../components/fleet/PhotoDamageNote';
 import { ShipVoiceCard } from '../../components/fleet/ShipVoiceCard';
 import { fetchAisVesselTrack } from '../../contracts/aisHistory';
 import { ShipCollabPanel, type ShipCollabApi } from '../../components/fleet/ShipCollabPanel';
@@ -296,6 +297,25 @@ function ShipForm({
   );
 }
 
+/** Prompt 27 (Part A.8): the damage or rust note of one stored photo (behind `photo_damage_note`). */
+function PhotoNoteForPhoto({ companyId, shipId, photoId, canEdit }: { companyId: string; shipId: string; photoId: string; canEdit: boolean }) {
+  const api = useMemo<PhotoNoteApi>(
+    () => ({
+      load: async () => (await companyApi.photoNote(companyId, shipId, photoId)).note,
+      draft: async (locale) => {
+        const blob = await companyApi.photoBlob(companyId, shipId, photoId);
+        if (!blob) throw new Error('PHOTO_NOT_FOUND');
+        const image = await photoToDraftDataUrl(blob);
+        const r = await companyApi.draftPhotoNote(companyId, shipId, photoId, image, locale);
+        return { ...r.draft, model: r.model };
+      },
+      save: async (body) => (await companyApi.savePhotoNote(companyId, shipId, photoId, body)).note,
+    }),
+    [companyId, shipId, photoId]
+  );
+  return <PhotoDamageNote api={api} canEdit={canEdit} />;
+}
+
 /** Prompt 27 (Part B.1): the ship's own first-person lines (behind `ship_voice`). */
 function ShipVoiceForShip({ imo, mmsi }: { imo: string; mmsi: string | null }) {
   const loadCertificates = useCallback(() => loadShipCertificates(imo), [imo]);
@@ -344,6 +364,7 @@ function PhotoManager({
   const t = locale.startsWith('tr') ? L.tr : L.en;
   const copy = useCompanyCopy();
   const [photos, setPhotos] = useState<ApiShipPhoto[]>([]);
+  const photoNotesOn = useMemo(() => readBrowserFeatureFlags().photo_damage_note, []);
   const [view, setView] = useState<ShipPhotoView>('starboard');
   const [caption, setCaption] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -385,6 +406,7 @@ function PhotoManager({
               {p.is_primary ? ` · ${t.primary}` : ''}
               {p.caption ? ` · ${p.caption}` : ''}
             </figcaption>
+            {photoNotesOn && <PhotoNoteForPhoto companyId={companyId} shipId={ship.id} photoId={p.id} canEdit={canEdit} />}
             {canEdit && (
               <div style={{ display: 'flex', gap: '4px' }}>
                 {!p.is_primary && (

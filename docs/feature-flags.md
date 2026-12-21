@@ -20,6 +20,7 @@ CAELUS reads its flags at the edge from KV and the app picks them up on the next
 | `ship_collab` | off | Per-ship chat, tasks and activity feed for company members in the fleet registry; in-app only, no outside notifications (prompt 27 Part A.9) |
 | `crisis_room` | off | Crisis room: one top-bar button opens an incident view (accident, storm, piracy, pollution, medical) with affected ships, nearest UN/LOCODE seaports to a typed position, contacts the company types in and a user-written timeline; kept in this browser, CAELUS contacts no one (prompt 27 Part B.3, idea 24.5) |
 | `agency_one_click` | off | **Prepare agency request** button on the port page: fills the port-call marketplace request form with the port and the selected ship; the user enters the arrival window and presses Publish (prompt 27 Part A.10) |
+| `photo_damage_note` | off | Damage or rust note under each ship photo in the fleet registry. Gemma 4 on Workers AI (vision) can write a draft; only the text a member confirms is stored, with who confirmed it (prompt 27 Part A.8) |
 
 ## Flip a flag without a deploy
 

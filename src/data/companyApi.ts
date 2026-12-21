@@ -4,6 +4,13 @@
  */
 import type { z } from 'zod';
 import {
+  PhotoNoteDraftReplySchema,
+  PhotoNoteReplySchema,
+  type PhotoNoteDraftReply,
+  type PhotoNoteKind,
+  type PhotoNoteReply,
+} from '../contracts/photoNote';
+import {
   ActivityReplySchema,
   ShipMessagesReplySchema,
   ShipTasksReplySchema,
@@ -193,6 +200,13 @@ export const companyApi = {
   deletePhoto: (cid: string, sid: string, pid: string) =>
     call<{ photos: ApiShipPhoto[] }>('DELETE', `${c(cid)}/ships/${sid}/photos/${pid}`),
   photoUrl: (cid: string, sid: string, pid: string) => `${c(cid)}/ships/${sid}/photos/${pid}`,
+  // Prompt 27 (Part A.8): damage or rust note on a photo. The draft is never stored.
+  photoNote: (cid: string, sid: string, pid: string) =>
+    checked(PhotoNoteReplySchema, call<PhotoNoteReply>('GET', `${c(cid)}/ships/${sid}/photos/${pid}/note`)),
+  draftPhotoNote: (cid: string, sid: string, pid: string, image: string, locale: string) =>
+    checked(PhotoNoteDraftReplySchema, call<PhotoNoteDraftReply>('POST', `${c(cid)}/ships/${sid}/photos/${pid}/note-draft`, { image, locale })),
+  savePhotoNote: (cid: string, sid: string, pid: string, body: { kind: PhotoNoteKind; note: string; drafted_by_model: string | null }) =>
+    checked(PhotoNoteReplySchema, call<PhotoNoteReply>('PUT', `${c(cid)}/ships/${sid}/photos/${pid}/note`, body)),
   // Prompt 27 (Part A.9): ship chat, tasks and the members' activity feed.
   shipMessages: (cid: string, sid: string) =>
     checked(ShipMessagesReplySchema, call<ShipMessagesReply>('GET', `${c(cid)}/ships/${sid}/messages`)),
