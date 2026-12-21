@@ -22,7 +22,9 @@ env:
   NODE_VERSION: "22"
   DESKTOP_DIR: apps/desktop
   DESKTOP_MANIFEST: apps/desktop/src-tauri/Cargo.toml
-  # Kabul ölçütü: Windows kurulum paketi 25 MB altında (isteğe bağlı yerel model hariç).
+  # Kabul ölçütü: kullanıcının indirdiği Windows kurulumu (NSIS setup.exe) 25 MB altında
+  # (isteğe bağlı yerel model hariç). MSI kurumsal dağıtım içindir; boyutu raporlanır, sınırlanmaz
+  # (sahibin kararı, 21 Aralık 2026).
   INSTALLER_LIMIT_BYTES: "25000000"
 
 jobs:
@@ -216,18 +218,29 @@ jobs:
         shell: bash
         run: npx tauri build --config '{"build":{"beforeBuildCommand":""}}' --bundles nsis,msi
 
-      - name: Kurulum paketi 25 MB altında mı?
+      - name: Kurulum paketi (setup.exe) 25 MB altında mı?
         shell: bash
         run: |
           status=0
-          for f in apps/desktop/src-tauri/target/release/bundle/nsis/*.exe apps/desktop/src-tauri/target/release/bundle/msi/*.msi; do
+          found=0
+          for f in apps/desktop/src-tauri/target/release/bundle/nsis/*.exe; do
             [ -f "$f" ] || continue
+            found=1
             size=$(stat -c %s "$f")
             echo "$size bayt  $f" | tee -a "$GITHUB_STEP_SUMMARY"
             if [ "$size" -ge "$INSTALLER_LIMIT_BYTES" ]; then
               echo "::error::$f $size bayt, sınır $INSTALLER_LIMIT_BYTES bayt"
               status=1
             fi
+          done
+          if [ "$found" -eq 0 ]; then
+            echo "::error::NSIS setup.exe bulunamadı"
+            status=1
+          fi
+          # MSI: yalnız bilgi için (kurumsal dağıtım), sınırlanmaz.
+          for f in apps/desktop/src-tauri/target/release/bundle/msi/*.msi; do
+            [ -f "$f" ] || continue
+            echo "$(stat -c %s "$f") bayt  $f (MSI, sınır yok)" | tee -a "$GITHUB_STEP_SUMMARY"
           done
           exit $status
 
