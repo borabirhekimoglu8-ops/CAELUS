@@ -20,6 +20,7 @@ import {
   ChevronUp,
   Type,
   Bell,
+  Columns2,
 } from "lucide-react";
 import type { DaemonHealthContract, ProvenanceEnvelope } from "../../../contracts/neon_carbon_bridge";
 import { useI18n, LOCALE_METADATA, SUPPORTED_LOCALES, type CaelusLocale } from "../../i18n";
@@ -104,6 +105,9 @@ interface TopTelemetryBarProps {
   /** PR 6: Reusable Red-Light Bridge Night Mode state & toggle. */
   bridgeNightOpen?: boolean;
   onToggleBridgeNight?: () => void;
+  /** Prompt 27 (Part A.2): Side-by-side ship/port compare drawer (behind `compare_mode` flag). */
+  compareOpen?: boolean;
+  onOpenCompare?: () => void;
 }
 
 export const WDDM_VRAM_OPTIMIZED_TARGET_MIB = 150;
@@ -133,6 +137,8 @@ const TOPBAR_V6_COPY: Record<
     currencyLabel: string;
     currencyAria: string;
     currencyOptions: Record<CurrencyCode, string>;
+    compareLabel: string;
+    compareAria: string;
   }
 > = {
   tr: {
@@ -162,6 +168,8 @@ const TOPBAR_V6_COPY: Record<
     currencyLabel: "Para Birimi",
     currencyAria: "Tercih edilen para birimini seç",
     currencyOptions: { EUR: "EUR (€)", USD: "USD ($)", GBP: "GBP (£)", TRY: "TRY (₺)" },
+    compareLabel: "Karşılaştır",
+    compareAria: "İki gemi veya iki limanı yan yana karşılaştır",
   },
   en: {
     toolsLabel: "Settings",
@@ -190,6 +198,8 @@ const TOPBAR_V6_COPY: Record<
     currencyLabel: "Currency",
     currencyAria: "Select preferred display currency",
     currencyOptions: { EUR: "EUR (€)", USD: "USD ($)", GBP: "GBP (£)", TRY: "TRY (₺)" },
+    compareLabel: "Compare",
+    compareAria: "Compare two ships or two ports side by side",
   },
   el: {
     toolsLabel: "Ρυθμίσεις",
@@ -218,6 +228,8 @@ const TOPBAR_V6_COPY: Record<
     currencyLabel: "Νόμισμα",
     currencyAria: "Επιλογή προτιμώμενου νομίσματος",
     currencyOptions: { EUR: "EUR (€)", USD: "USD ($)", GBP: "GBP (£)", TRY: "TRY (₺)" },
+    compareLabel: "Σύγκριση",
+    compareAria: "Σύγκριση δύο πλοίων ή δύο λιμανιών δίπλα-δίπλα",
   },
   fr: {
     toolsLabel: "Paramètres",
@@ -246,6 +258,8 @@ const TOPBAR_V6_COPY: Record<
     currencyLabel: "Devise",
     currencyAria: "Choisir la devise préférée",
     currencyOptions: { EUR: "EUR (€)", USD: "USD ($)", GBP: "GBP (£)", TRY: "TRY (₺)" },
+    compareLabel: "Comparer",
+    compareAria: "Comparer deux navires ou deux ports côte à côte",
   },
 };
 
@@ -294,6 +308,8 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
   onOpenCore,
   bridgeNightOpen = false,
   onToggleBridgeNight,
+  compareOpen = false,
+  onOpenCompare,
 }) => {
   const { t, tf, locale, setLocale, cycleLocale } = useI18n();
   const copy = TOPBAR_V6_COPY[locale] ?? TOPBAR_V6_COPY.en;
@@ -641,6 +657,31 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
 
           {/* Per-Screen Export ("Dışa aktar" / "Export") — Replaces legacy "Raporlar" menu group */}
           {newMenuEnabled && <ScreenExportMenu handlers={exportHandlers} />}
+
+          {onOpenCompare && (
+            <button
+              type="button"
+              data-testid="topbar-compare-btn"
+              aria-pressed={compareOpen}
+              aria-label={copy.compareAria}
+              title={copy.compareAria}
+              onClick={onOpenCompare}
+              className={compareOpen ? "caelus-btn-primary" : "caelus-btn-ghost"}
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "5px",
+                height: "32px",
+                padding: "0 10px",
+                fontSize: "12px",
+                borderRadius: "0px",
+                flexShrink: 0,
+              }}
+            >
+              <Columns2 size={13} />
+              <span className="caelus-topbar-sm-hide">{copy.compareLabel}</span>
+            </button>
+          )}
 
           <button
             type="button"
