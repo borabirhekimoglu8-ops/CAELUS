@@ -22,7 +22,9 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   weather_selfhost: true,
   new_menu: true,
   ocean_intro: true,
-  sea_twin_beta: false,
+  // Prompt 13: sea twin (+48 h future view, CPA/TCPA risk cards). On by the owner's choice of 21 Dec 2026;
+  // KV `flags:v1` with `"sea_twin_beta":false` turns it off again without a deploy.
+  sea_twin_beta: true,
   sea_layers: false,
   // Prompt 19: gpt-oss-120b as Çekirdek's main model (Gemma 4 as fallback). On since the live answer
   // check of 19 Dec 2026 (gpt-oss 24/26, Gemma 4 25/26, Llama 3.3 failed every question).
