@@ -160,6 +160,9 @@ const WatchlistNotificationCardLazy = lazy(() =>
 const DroppedDocumentReviewLazy = lazy(() =>
   import('./components/documents/DroppedDocumentReview').then((m) => ({ default: m.DroppedDocumentReview }))
 );
+const CompareDrawerLazy = lazy(() =>
+  import('./components/compare/CompareDrawer').then((m) => ({ default: m.CompareDrawer }))
+);
 const UniversalDropOverlayLazy = lazy(() =>
   import('./components/UniversalDropOverlay').then((m) => ({ default: m.UniversalDropOverlay }))
 );
@@ -556,6 +559,7 @@ const AppInner: React.FC = () => {
   } | null>(null);
   const { prefs: regionalPrefs } = useUserRegionalPrefs();
   const [bridgeNightOpen, setBridgeNightOpen] = useState<boolean>(false);
+  const [compareOpen, setCompareOpen] = useState<boolean>(false);
   const [bridgeClockNow, setBridgeClockNow] = useState<Date>(() => new Date());
   const [bridgePortIana, setBridgePortIana] = useState<string | null>(null);
 
@@ -2284,6 +2288,8 @@ const AppInner: React.FC = () => {
           onOpenCore={() => handleSelectPrimaryDomain('assistant')}
           bridgeNightOpen={bridgeNightOpen}
           onToggleBridgeNight={() => setBridgeNightOpen((v) => !v)}
+          compareOpen={compareOpen}
+          onOpenCompare={featureFlags.compare_mode ? () => setCompareOpen((v) => !v) : undefined}
         />
 
         <div
@@ -2692,6 +2698,16 @@ const AppInner: React.FC = () => {
                 });
                 setIngestJobs((prev) => prev.map((j) => (j.jobId === jobId ? { ...j, summaryTr: summary, targetAction: undefined } : j)));
               }}
+            />
+          </Suspense>
+        )}
+
+        {featureFlags.compare_mode && compareOpen && (
+          <Suspense fallback={null}>
+            <CompareDrawerLazy
+              fleetVessels={allFleetVessels}
+              activeShipImo={selectedVessel?.imo ?? null}
+              onClose={() => setCompareOpen(false)}
             />
           </Suspense>
         )}
