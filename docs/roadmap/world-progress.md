@@ -1,0 +1,63 @@
+# One World: progress ledger
+
+Programme: open CAELUS on one living world (planet → region → ship → future → evidence). One item = one branch = one PR; the One World thread merges its own PRs once every check is green (owner, 22 Dec 2026). Read this file first in every session.
+
+Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
+
+## Items
+
+| Item | What | Status |
+|---|---|---|
+| 0 | Facts, open PRs, red checks, function inventory, this ledger | merged (PR 217) |
+| 1.1 | Spike in MapLibre v5 (not merged) | done: 59 fps average, slowest 5% 59 fps on the owner's Intel UHD 620 |
+| 1.2 | Extract map creation and lifetime into `src/world/` | PR #220 |
+| 1.3 | Camera stops, URL, Back button | PR #221 |
+| 1.4 | `WorldTime` and the time lever | PR #222 |
+| 1.5 | Layer interface and quality ladder | todo |
+| 2.1–2.8 | The living world: waves, wind, sun, ships, chokepoints, cyclones, ports, opening sentence | todo |
+| 3.1–3.4 | Region, ship, future, class-guess fix | todo |
+| 4.1–4.3 | Ports | todo |
+| 5.1–5.6 | Front door, parity check, `world_stage` | todo |
+| 6.1–6.6 | Port-call Notary | todo |
+| 7.1–7.6 | Wait Killer | todo |
+| 8.1–8.4 | The screen that draws itself | todo |
+| 9.1–9.3 | Two sides, one room | todo |
+| 10 | Second eye from space | todo |
+
+Phases 1 and 2 must be merged before Phase 3. Phases 6 to 10 are independent once Phase 5 is done.
+
+## Phase 0 findings (21 December 2026, `main` 89b3b99, checked about 21:25 UTC)
+
+### Facts checked
+
+Still true: `MaritimeMapScene.tsx` is 3,908 lines; the map is created there and switches globe/mercator; `App.tsx` is 2,922 lines; `sea_layers` is off and `/api/v1/sea-layers/*` answers 404 `FEATURE_OFF`; port twins exist for NLRTM, SGSIN and USHOU; an unknown hull type still falls back to ropax (`src/contracts/ipcArrowContract.ts:502`).
+
+Changed or added:
+- `main` moved from 4466a18 to 89b3b99. PRs 200, 205, 207, 211, 213, 214 and 215 are merged.
+- The Aegean and Marmara endpoint returned 386 ships.
+- `/api/v1/traffic/chokepoints` answers with 24 chokepoints but `rate_limited: true` and no daily values: every thickness would be "bilinmiyor" today (prompt 32).
+- `/api/v1/navwarnings` answers `ok: false` (prompt 32).
+- `weather_selfhost` is on in code and live, but `wx.caelusmaritime.dev` does not resolve from GitHub Actions. It is missing from `docs/feature-flags.md`.
+- The Ctrl+K quick action `open_trsef_grsmi` opens one fixed Turkey–Greece route. Phase 5 must keep it reachable without making it the default (red line 5).
+
+### Open pull requests that touch `App.tsx`, `MaritimeMapScene.tsx`, `src/map/` or `src/three/`
+
+None. The only other open PR (216) is docs only. Nothing has to be merged before Phase 1.
+
+### Red checks on `main`
+
+| Check | Cause | Whose |
+|---|---|---|
+| External source contracts (daily, failed 20 and 21 Dec) | `wx.caelusmaritime.dev` does not resolve (`ENOTFOUND`); Overpass gave no answer in 45 s on 21 Dec | Owner: is the self-hosted weather machine going to be set up? Overpass is an outside service |
+| CAELUS Core answer check (25/26, 21 Dec) | "Pire limanına giriş için hangi belgeler gerekir?" took 32.7 s (limit 25 s) | Çekirdek, outside prompts 31 and 32. Not re-run: it spends the shared daily model quota |
+| Main CI on 3814d92 | One Playwright test timed out: `tests/e2e/cpa-risk.spec.ts:133` (50 passed, 1 failed). The CI run on the commit before it passed | Looks intermittent; to be confirmed by the runs on later commits |
+
+No threshold or test was changed.
+
+## Decisions (owner)
+
+- The self-hosted weather server will not be set up. The daily source check counts it as not set up (PR 219, merged).
+
+## Function inventory
+
+[world-function-inventory.md](world-function-inventory.md) and [world-testid-inventory.md](world-testid-inventory.md). This is the Phase 5 "nothing was deleted" list.

@@ -8,7 +8,9 @@
  *   node scripts/source-contracts.mjs [--only openwaters,wikidata] [--summary out.md]
  *
  * Keyless sources only. The CAELUS weather service is checked when CAELUS_WEATHER_TUNNEL_TOKEN is
- * set; without it a 401/403 is reported as skipped, not as a change.
+ * set; without it a 401/403 is reported as skipped, not as a change. The weather machine is not set
+ * up (owner's decision, 21 December 2026): while there is no token and its host name does not exist,
+ * it is reported as skipped. With a token, the same error fails.
  */
 import fs from 'node:fs';
 
@@ -25,7 +27,7 @@ const TIMEOUT_MS = 20_000;
 const isNum = (v) => typeof v === 'number' && Number.isFinite(v);
 const isStr = (v) => typeof v === 'string' && v.length > 0;
 
-/** @typedef {{ id: string, name: string, url: string | (() => string), init?: RequestInit, kind?: 'json'|'text', optionalAuth?: boolean, timeoutMs?: number, check: (body: any) => string[] }} Contract */
+/** @typedef {{ id: string, name: string, url: string | (() => string), init?: RequestInit, kind?: 'json'|'text', optionalAuth?: boolean, optionalHost?: boolean, timeoutMs?: number, check: (body: any) => string[] }} Contract */
 
 /** @type {Contract[]} */
 export const CONTRACTS = [
@@ -50,6 +52,7 @@ export const CONTRACTS = [
     url: 'https://wx.caelusmaritime.dev/v1/marine?latitude=38.32&longitude=26.30&hourly=wave_height&forecast_days=1',
     init: process.env.CAELUS_WEATHER_TUNNEL_TOKEN ? { headers: { 'X-Caelus-Weather-Token': process.env.CAELUS_WEATHER_TUNNEL_TOKEN } } : undefined,
     optionalAuth: !process.env.CAELUS_WEATHER_TUNNEL_TOKEN,
+    optionalHost: !process.env.CAELUS_WEATHER_TUNNEL_TOKEN,
     check: (b) => {
       if (!Array.isArray(b?.hourly?.time)) return ['hourly.time is not an array'];
       if (!Array.isArray(b?.hourly?.wave_height)) return ['hourly.wave_height is not an array'];
@@ -148,7 +151,7 @@ export const CONTRACTS = [
   },
 ];
 
-async function runOne(c) {
+export async function runOne(c) {
   const url = typeof c.url === 'function' ? c.url() : c.url;
   const started = Date.now();
   const ctrl = new AbortController();
@@ -166,6 +169,9 @@ async function runOne(c) {
     const problems = c.check(body);
     return { ...c, status: problems.length ? 'failed' : 'ok', ms, problems };
   } catch (err) {
+    if (c.optionalHost && err?.cause?.code === 'ENOTFOUND') {
+      return { ...c, status: 'skipped', ms: Date.now() - started, problems: ['not set up: host name does not exist'] };
+    }
     return { ...c, status: 'failed', ms: Date.now() - started, problems: [err?.name === 'AbortError' ? `no answer in ${limit / 1000} s` : [err?.message, err?.cause?.code || err?.cause?.message].filter(Boolean).join(': ') || String(err)] };
   } finally {
     clearTimeout(timer);
