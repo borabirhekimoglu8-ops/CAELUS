@@ -41,6 +41,33 @@ const ACCURACY = {
   measuredHorizons: { gibraltar: [1], bosphorus_approaches: [1] },
 };
 
+function queueArea(area: string, latestCount: number, measured: Array<{ horizonH: number; method: string }>, forecasts: unknown[], waits: Record<string, unknown>, last48h: Array<[string, number]> = [[now, latestCount]]) {
+  return { area, latestCount, latestAtUtc: now, last48h, forecasts, measured, waits };
+}
+const noWaits = { n7d: 0, p50H: null, p90H: null, forecastH: null, forecastErrorN: 0, forecastErrorP50H: null, forecastErrorP90H: null };
+const QUEUE = {
+  ok: true,
+  source_url: 'https://example.invalid/sea_twin_queue.json',
+  generatedAtUtc: now,
+  minSamplesToShow: 24,
+  minCompletedWaits: 10,
+  areas: [
+    queueArea(
+      'gibraltar',
+      107,
+      [{ horizonH: 1, method: 'persistence' }],
+      [
+        { horizonH: 1, method: 'persistence', n: 40, p50Ships: 3, p90Ships: 9, latestPredicted: 107, latestTargetUtc: now },
+        { horizonH: 6, method: 'persistence', n: 12, p50Ships: 8, p90Ships: 20, latestPredicted: 107, latestTargetUtc: now },
+      ],
+      { n7d: 14, p50H: 6.5, p90H: 30.2, forecastH: 6.5, forecastErrorN: 11, forecastErrorP50H: 4.1, forecastErrorP90H: 18 }
+    ),
+    queueArea('bosphorus_approaches', 367, [], [], { ...noWaits, n7d: 3, p50H: 12, p90H: 40 }),
+    queueArea('suez_approaches', 0, [], [], noWaits, [[now, 0]]),
+  ],
+  daily: [],
+};
+
 function vessel(mmsi: string, lat: number, lon: number, sog: number, cog: number) {
   return {
     id: mmsi,
@@ -161,5 +188,33 @@ test.describe('Track A2 sea twin future view (sea_twin_beta)', () => {
     await expect(page.getByTestId('sea-twin-acc-suez_approaches-1')).toHaveAttribute('data-measured', 'false');
     await expect(page.locator('[data-testid^="sea-twin-acc-"]')).toHaveCount(24);
     await proof(page, 'sea-twin-accuracy-table.png');
+  });
+
+  test('queue tab shows waiting ships and only measured queue forecasts', async ({ page }) => {
+    await page.route('**/api/v1/sea-twin/accuracy', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ACCURACY) }));
+    await page.route('**/api/v1/sea-twin/queue', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(QUEUE) }));
+    await openWithFlag(page);
+    await page.getByTestId('sea-twin-tab-queue').click();
+    await expect(page.getByTestId('sea-twin-queue-table')).toBeVisible();
+    await expect(page.getByTestId('sea-twin-queue-gibraltar')).toHaveAttribute('data-count', '107');
+    await expect(page.getByTestId('sea-twin-queue-gibraltar-1')).toHaveAttribute('data-measured', 'true');
+    await expect(page.getByTestId('sea-twin-queue-gibraltar-1')).toContainText('107 ± 3 / 9');
+    // 12 scored samples are below the 24 needed: no number, only the progress.
+    await expect(page.getByTestId('sea-twin-queue-gibraltar-6')).toHaveAttribute('data-measured', 'false');
+    await expect(page.getByTestId('sea-twin-queue-gibraltar-6')).not.toContainText('107');
+    await expect(page.getByTestId('sea-twin-queue-bosphorus_approaches-1')).toHaveAttribute('data-measured', 'false');
+    await expect(page.locator('[data-testid^="sea-twin-queue-"][data-count]')).toHaveCount(6);
+    await proof(page, 'sea-twin-queue-table.png');
+  });
+
+  test('queue tab says so when the queue is not published yet', async ({ page }) => {
+    await page.route('**/api/v1/sea-twin/accuracy', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ACCURACY) }));
+    await page.route('**/api/v1/sea-twin/queue', (route) =>
+      route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ ok: false, error: 'NOT_MEASURED_YET' }) })
+    );
+    await openWithFlag(page);
+    await page.getByTestId('sea-twin-tab-queue').click();
+    await expect(page.getByTestId('sea-twin-queue-not-yet')).toBeVisible();
+    await expect(page.getByTestId('sea-twin-queue-table')).toHaveCount(0);
   });
 });
