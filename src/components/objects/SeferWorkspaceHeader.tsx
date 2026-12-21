@@ -30,6 +30,10 @@ import {
   type UserRegionalPrefs,
 } from '../../domain/preferences/userRegionalPrefs';
 import { useUserRegionalPrefs } from '../../domain/preferences/useUserRegionalPrefs';
+import { fetchJsonWithin } from '../../data/fetchJsonWithin';
+
+/** How long the port page waits for each live source before showing it as unknown. */
+const PORT_SOURCE_TIMEOUT_MS = 3500;
 
 export type SeferSubViewId = 'port' | 'voyage' | 'wizard';
 
@@ -247,15 +251,9 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
     setPortBundle((prev) => ({ ...prev, loading: true }));
 
     const imoParam = selectedShipImo && /^\d{7}$/.test(selectedShipImo) ? selectedShipImo : '9074729';
-    const safeJson = async (url: string): Promise<Record<string, unknown> | null> => {
-      try {
-        const res = await fetch(url, { signal: ctrl.signal, headers: { Accept: 'application/json' } });
-        if (!res.ok) return null;
-        return (await res.json()) as Record<string, unknown>;
-      } catch {
-        return null;
-      }
-    };
+    // One slow live source must not hold the whole port page: each gets PORT_SOURCE_TIMEOUT_MS and
+    // then shows as unknown, instead of every card waiting for the slowest one.
+    const safeJson = (url: string) => fetchJsonWithin(url, PORT_SOURCE_TIMEOUT_MS, ctrl.signal);
 
     void Promise.all([
       safeJson(`/api/v1/port-entry/requirements?imo=${imoParam}&unlocode=${encodeURIComponent(targetPort.unlocode)}`),

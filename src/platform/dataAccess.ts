@@ -6,9 +6,10 @@
  *  - Yol, Rust tarafının bildirdiği yerel uçlardan biriyse (`local_api_routes`), istek cihazda
  *    yanıtlanır (`local_api` komutu); yanıtta `x-caelus-answered-by: cihazda` başlığı bulunur.
  *  - Değilse aynı istek canlı API'ye (`https://app.caelusmaritime.dev`) Tauri HTTP eklentisiyle gider.
- *  - Kurulum paketine konmayan büyük dosyalar (`desktop-on-demand.json`: fotoğraftan 3B maske modeli ve
- *    ONNX Runtime WebAssembly) ilk kullanımda canlı siteden indirilir, SHA-256 ile doğrulanır ve
- *    uygulamanın önbelleğinde tutulur; sonraki açılışlarda çevrimdışı da çalışır.
+ *  - Kurulum paketine konmayan büyük dosyalar (`desktop-on-demand.json`: fotoğraftan 3B maske modeli,
+ *    ONNX Runtime WebAssembly ve HiGHS eniyileyici WebAssembly) ilk kullanımda canlı siteden indirilir,
+ *    SHA-256 ile doğrulanır ve uygulamanın önbelleğinde tutulur; sonraki açılışlarda çevrimdışı da
+ *    çalışır. İş parçacıkları bu dosyaları `src/platform/workerWasmAsset.ts` ile ana pencereden ister.
  *  - `/api/` dışındaki her istek (statik dosyalar, 127.0.0.1:8787 yerel daemon, harici kaynaklar)
  *    olduğu gibi tarayıcı `fetch`'ine kalır.
  * Arayüz bileşenleri hiçbir koşulda çatallanmaz; hepsi aynı `fetch` çağrısını yapar.
