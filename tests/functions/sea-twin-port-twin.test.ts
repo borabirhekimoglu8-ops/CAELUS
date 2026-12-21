@@ -16,7 +16,7 @@ describe('GET /api/v1/sea-twin/port-twin', () => {
   it('refuses ports without a twin and unknown layers without fetching', async () => {
     const a = await onRequestGet(ctx('https://x.test/api/v1/sea-twin/port-twin?port=TRIST&layer=ships'), noFetch);
     expect(a.status).toBe(400);
-    expect(await a.json()).toMatchObject({ error: 'UNKNOWN_PORT_TWIN', ports: ['NLRTM'] });
+    expect(await a.json()).toMatchObject({ error: 'UNKNOWN_PORT_TWIN', ports: ['NLRTM', 'SGSIN', 'USHOU'] });
     const b = await onRequestGet(ctx('https://x.test/api/v1/sea-twin/port-twin?port=NLRTM&layer=../x'), noFetch);
     expect(b.status).toBe(400);
   });
