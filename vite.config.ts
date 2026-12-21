@@ -92,6 +92,7 @@ function caelusEdgeFunctionsPlugin(): Plugin {
     '/api/v1/entities': '/functions/api/v1/entities/index.ts',
     '/api/v1/flags': '/functions/api/v1/flags.ts',
     '/api/v1/ais/history/coverage': '/functions/api/v1/ais/history/coverage.ts',
+    '/api/v1/ais/replay': '/functions/api/v1/ais/replay.ts',
     '/api/v1/network/coverage': '/functions/api/v1/network/coverage.ts',
     '/api/v1/network/my-stations': '/functions/api/v1/network/my-stations.ts',
   };

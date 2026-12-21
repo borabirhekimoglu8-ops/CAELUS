@@ -48,6 +48,47 @@ export const AisVesselTrackReplySchema = z.object({
 export type AisTrackPoint = z.infer<typeof AisTrackPointSchema>;
 export type AisVesselTrackReply = z.infer<typeof AisVesselTrackReplySchema>;
 
+export const AIS_REPLAY_WINDOW_MINUTES = 10 as const;
+export const AIS_REPLAY_MAX_SHIPS = 2000 as const;
+export const AIS_REPLAY_MAX_PAST_DAYS = 7 as const;
+
+export const AisReplayShipSchema = z.object({
+  mmsi: z.string().regex(/^\d{9}$/),
+  lat: z.number().min(-90).max(90),
+  lon: z.number().min(-180).max(180),
+  sogKn: z.number().nullable(),
+  cogDeg: z.number().nullable(),
+  navStatus: z.number().int().nullable(),
+  source: AisHistorySourceIdSchema,
+  bucketUtc: z.string().min(1),
+  observedUtc: z.string().min(1),
+});
+
+export const AisReplayCoverageMetaSchema = z.object({
+  firstRecordedUtc: z.string().nullable(),
+  firstDay: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .nullable(),
+  recordedDays: z.number().int().nonnegative(),
+});
+
+export const AisReplayReplySchema = z.object({
+  ok: z.literal(true),
+  atUtc: z.string().min(1),
+  windowMinutes: z.literal(AIS_REPLAY_WINDOW_MINUTES),
+  bbox: z.tuple([z.number(), z.number(), z.number(), z.number()]),
+  maxShips: z.literal(AIS_REPLAY_MAX_SHIPS),
+  truncated: z.boolean(),
+  coverage: AisReplayCoverageMetaSchema,
+  weatherHistoryAvailable: z.literal(false),
+  ships: z.array(AisReplayShipSchema).max(AIS_REPLAY_MAX_SHIPS),
+});
+
+export type AisReplayShip = z.infer<typeof AisReplayShipSchema>;
+export type AisReplayCoverageMeta = z.infer<typeof AisReplayCoverageMetaSchema>;
+export type AisReplayReply = z.infer<typeof AisReplayReplySchema>;
+
 export class AisHistoryContractError extends Error {
   readonly code = 'CONTRACT_MISMATCH';
   readonly issues: ReadonlyArray<z.core.$ZodIssue>;
@@ -100,6 +141,32 @@ export async function fetchAisVesselTrack(
   }
   const raw: unknown = await res.json();
   const parsed = AisVesselTrackReplySchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new AisHistoryContractError(parsed.error.issues);
+  }
+  return parsed.data;
+}
+
+export async function fetchAisReplay(
+  params: { bbox: readonly [number, number, number, number]; atUtc: string },
+  fetchImpl: typeof fetch = fetch,
+  signal?: AbortSignal
+): Promise<AisReplayReply> {
+  const [west, south, east, north] = params.bbox;
+  const bboxParam = `${west},${south},${east},${north}`;
+  const res = await fetchImpl(
+    `/api/v1/ais/replay?bbox=${encodeURIComponent(bboxParam)}&at=${encodeURIComponent(params.atUtc)}`,
+    {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+      signal,
+    }
+  );
+  if (!res.ok) {
+    throw new Error(`AIS_REPLAY_HTTP_${res.status}`);
+  }
+  const raw: unknown = await res.json();
+  const parsed = AisReplayReplySchema.safeParse(raw);
   if (!parsed.success) {
     throw new AisHistoryContractError(parsed.error.issues);
   }
