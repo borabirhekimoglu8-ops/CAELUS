@@ -7,6 +7,16 @@ import {
 } from '../../../../src/domain/company/competitorOverlap';
 import { jsonResponse, type D1DatabaseLike, type KvNamespaceLike, type PagesEnv } from '../../_shared';
 import { runAgentPipeline } from '../agents/registry';
+import { guardPaidEndpoint } from '../../_paid_guard';
+import { PhotoNoteDraftBodySchema, SavePhotoNoteBodySchema, type PhotoNoteDraftReply } from '../../../../src/contracts/photoNote';
+import { PHOTO_NOTE_MODEL, runPhotoNoteAgent } from './_photo_note_agent';
+import {
+  CreateShipTaskBodySchema,
+  FEED_ACTIONS,
+  PatchShipTaskBodySchema,
+  PostShipMessageBodySchema,
+  SHIP_MESSAGES_PAGE,
+} from '../../../../src/contracts/shipCollab';
 import {
   COMPANY_FIELDS,
   SHIP_FIELDS,
@@ -47,6 +57,8 @@ import {
 //   /api/v1/invites/accept              join a company with a code
 //   /api/v1/companies/:cid/ships[/:sid] manually entered fleet
 //   /api/v1/companies/:cid/ships/:sid/photos[/:pid]  ship photos (KV)
+//   /api/v1/companies/:cid/ships/:sid/photos/:pid/note[-draft]  damage/rust note (prompt 27 A.8)
+//   /api/v1/companies/:cid/ships/:sid/messages|tasks, /activity  ship chat, tasks, feed (prompt 27 A.9)
 // Roles: owner > admin > fleet_manager > viewer.
 // ---------------------------------------------------------------------------
 
@@ -406,6 +418,8 @@ async function removeMember(db: D1DatabaseLike, user: SessionUser, myRole: Compa
   if (target.role === 'owner' && (await ownerCount(db, cid)) <= 1) throw new HttpError(409, 'COMPANY_NEEDS_AN_OWNER');
   await db.batch([
     db.prepare('DELETE FROM ship_responsibles WHERE company_id = ? AND user_id = ?').bind(cid, uid),
+    // Prompt 27 A.9: tasks of a member who leaves go back to unassigned, so nobody waits on them.
+    db.prepare("UPDATE ship_tasks SET assignee_id = NULL WHERE company_id = ? AND assignee_id = ? AND status = 'open'").bind(cid, uid),
     db.prepare('DELETE FROM memberships WHERE company_id = ? AND user_id = ?').bind(cid, uid),
   ]);
   await audit(db, cid, user.id, self ? 'member.leave' : 'member.remove', uid);
@@ -606,6 +620,8 @@ async function deleteShip(db: D1DatabaseLike, env: PagesEnv, user: SessionUser, 
   await db.batch([
     db.prepare('DELETE FROM ship_photos WHERE ship_id = ?').bind(sid),
     db.prepare('DELETE FROM ship_responsibles WHERE ship_id = ? AND company_id = ?').bind(sid, cid),
+    db.prepare('DELETE FROM ship_messages WHERE ship_id = ? AND company_id = ?').bind(sid, cid),
+    db.prepare('DELETE FROM ship_tasks WHERE ship_id = ? AND company_id = ?').bind(sid, cid),
     db.prepare('DELETE FROM ships WHERE id = ? AND company_id = ?').bind(sid, cid),
   ]);
   await audit(db, cid, user.id, 'ship.delete', sid);
@@ -695,9 +711,206 @@ async function patchPhoto(db: D1DatabaseLike, user: SessionUser, cid: string, si
 async function deletePhoto(db: D1DatabaseLike, env: PagesEnv, user: SessionUser, cid: string, sid: string, pid: string) {
   const row = await getPhotoRow(db, sid, pid);
   if (env.SHIP_PHOTOS) await env.SHIP_PHOTOS.delete(row.storage_key);
-  await db.prepare('DELETE FROM ship_photos WHERE id = ?').bind(pid).run();
+  await db.batch([
+    db.prepare('DELETE FROM ship_photo_notes WHERE photo_id = ?').bind(pid),
+    db.prepare('DELETE FROM ship_photos WHERE id = ?').bind(pid),
+  ]);
   await audit(db, cid, user.id, 'photo.delete', pid);
   return jsonResponse({ ok: true, photos: await listPhotos(db, sid) });
+}
+
+// ---------------------------------------------------------------- photo damage note (prompt 27 A.8)
+
+async function getPhotoNote(db: D1DatabaseLike, pid: string) {
+  await ensureD1Schema(db);
+  return (
+    (await db
+      .prepare(
+        `SELECT n.photo_id, n.kind, n.note, n.drafted_by_model, n.confirmed_by, u.display_name AS confirmed_by_name, n.confirmed_at
+           FROM ship_photo_notes n LEFT JOIN users u ON u.id = n.confirmed_by WHERE n.photo_id = ?`
+      )
+      .bind(pid)
+      .first()) ?? null
+  );
+}
+
+/** Asks the vision model for a draft. Nothing is stored; the member confirms or rewrites it. */
+async function draftPhotoNote(env: PagesEnv, request: Request): Promise<Response> {
+  const blocked = await guardPaidEndpoint({ request, env, params: {} }, 'vision');
+  if (blocked) return blocked;
+  const parsed = PhotoNoteDraftBodySchema.safeParse(await readJson(request));
+  if (!parsed.success) throw new HttpError(400, 'IMAGE_DATA_URL_REQUIRED');
+  if (!env.AI) throw new HttpError(503, 'AI_BINDING_MISSING');
+  let draft;
+  try {
+    draft = await runPhotoNoteAgent(env.AI, parsed.data.image, parsed.data.locale);
+  } catch (err) {
+    throw new HttpError(502, 'AI_RUN_FAILED', { detail: String(err).slice(0, 200) });
+  }
+  if (!draft) throw new HttpError(502, 'NO_READING', { model: PHOTO_NOTE_MODEL });
+  const reply = { ok: true, draft, model: PHOTO_NOTE_MODEL, stored: false } satisfies PhotoNoteDraftReply;
+  return jsonResponse(reply);
+}
+
+async function savePhotoNote(db: D1DatabaseLike, user: SessionUser, cid: string, sid: string, pid: string, request: Request) {
+  const parsed = SavePhotoNoteBodySchema.safeParse(await readJson(request));
+  if (!parsed.success) throw new HttpError(422, 'INVALID_PHOTO_NOTE');
+  await ensureD1Schema(db);
+  const { kind, note, drafted_by_model } = parsed.data;
+  await db
+    .prepare(
+      `INSERT INTO ship_photo_notes (photo_id, ship_id, company_id, kind, note, drafted_by_model, confirmed_by, confirmed_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(photo_id) DO UPDATE SET kind = excluded.kind, note = excluded.note, drafted_by_model = excluded.drafted_by_model,
+         confirmed_by = excluded.confirmed_by, confirmed_at = excluded.confirmed_at`
+    )
+    .bind(pid, sid, cid, kind, note, drafted_by_model, user.id, new Date().toISOString())
+    .run();
+  await audit(db, cid, user.id, 'photo.note', pid);
+  return jsonResponse({ ok: true, note: await getPhotoNote(db, pid) });
+}
+
+// ---------------------------------------------------------------- ship chat, tasks, activity (prompt 27 A.9)
+
+async function listShipMessages(db: D1DatabaseLike, sid: string, before: string | null) {
+  await ensureD1Schema(db);
+  const { results } = await db
+    .prepare(
+      `SELECT m.id, m.author_id, u.display_name AS author_name, m.body, m.created_at
+         FROM ship_messages m LEFT JOIN users u ON u.id = m.author_id
+        WHERE m.ship_id = ? AND (? IS NULL OR m.created_at < ?)
+        ORDER BY m.created_at DESC LIMIT ?`
+    )
+    .bind(sid, before, before, SHIP_MESSAGES_PAGE)
+    .all();
+  return [...results].reverse();
+}
+
+async function postShipMessage(db: D1DatabaseLike, user: SessionUser, cid: string, sid: string, request: Request) {
+  const parsed = PostShipMessageBodySchema.safeParse(await readJson(request));
+  if (!parsed.success) throw new HttpError(422, 'INVALID_MESSAGE');
+  await ensureD1Schema(db);
+  const id = newId('msg');
+  await db
+    .prepare('INSERT INTO ship_messages (id, company_id, ship_id, author_id, body, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(id, cid, sid, user.id, parsed.data.body, new Date().toISOString())
+    .run();
+  await audit(db, cid, user.id, 'message.post', id);
+  return jsonResponse({ ok: true, messages: await listShipMessages(db, sid, null) }, 201);
+}
+
+async function listShipTasks(db: D1DatabaseLike, sid: string) {
+  await ensureD1Schema(db);
+  const { results } = await db
+    .prepare(
+      `SELECT t.id, t.title, t.assignee_id, a.display_name AS assignee_name, t.due_date, t.status, t.created_by,
+              c.display_name AS created_by_name, t.created_at, t.done_at
+         FROM ship_tasks t LEFT JOIN users a ON a.id = t.assignee_id LEFT JOIN users c ON c.id = t.created_by
+        WHERE t.ship_id = ?
+        ORDER BY CASE t.status WHEN 'open' THEN 0 ELSE 1 END, COALESCE(t.due_date, '9999-12-31'), t.created_at`
+    )
+    .bind(sid)
+    .all();
+  return results;
+}
+
+async function assertAssignee(db: D1DatabaseLike, cid: string, assignee: string | null | undefined) {
+  if (!assignee) return;
+  const m = await db.prepare('SELECT 1 AS ok FROM memberships WHERE company_id = ? AND user_id = ?').bind(cid, assignee).first();
+  if (!m) throw new HttpError(422, 'ASSIGNEE_NOT_A_MEMBER');
+}
+
+async function createShipTask(db: D1DatabaseLike, user: SessionUser, cid: string, sid: string, request: Request) {
+  const parsed = CreateShipTaskBodySchema.safeParse(await readJson(request));
+  if (!parsed.success) throw new HttpError(422, 'INVALID_TASK');
+  await ensureD1Schema(db);
+  await assertAssignee(db, cid, parsed.data.assignee_id);
+  const id = newId('tsk');
+  const now = new Date().toISOString();
+  await db
+    .prepare(
+      `INSERT INTO ship_tasks (id, company_id, ship_id, title, assignee_id, due_date, status, created_by, created_at, updated_at, done_at)
+       VALUES (?, ?, ?, ?, ?, ?, 'open', ?, ?, ?, NULL)`
+    )
+    .bind(id, cid, sid, parsed.data.title, parsed.data.assignee_id, parsed.data.due_date, user.id, now, now)
+    .run();
+  await audit(db, cid, user.id, 'task.create', id);
+  return jsonResponse({ ok: true, tasks: await listShipTasks(db, sid) }, 201);
+}
+
+/** Fleet managers change anything; the assignee may only mark their own task done or open again. */
+async function patchShipTask(
+  db: D1DatabaseLike,
+  user: SessionUser,
+  role: CompanyRole,
+  cid: string,
+  sid: string,
+  tid: string,
+  request: Request
+) {
+  const parsed = PatchShipTaskBodySchema.safeParse(await readJson(request));
+  if (!parsed.success) throw new HttpError(422, 'INVALID_TASK');
+  await ensureD1Schema(db);
+  const task = await db
+    .prepare('SELECT id, assignee_id, status FROM ship_tasks WHERE id = ? AND ship_id = ? AND company_id = ?')
+    .bind(tid, sid, cid)
+    .first<{ id: string; assignee_id: string | null; status: string }>();
+  if (!task) throw new HttpError(404, 'TASK_NOT_FOUND');
+  const body = parsed.data;
+  const onlyStatus = Object.keys(body).length === 1 && body.status !== undefined;
+  const isManager = roleAtLeast(role, 'fleet_manager');
+  if (!isManager && !(onlyStatus && task.assignee_id === user.id)) {
+    throw new HttpError(403, 'ROLE_TOO_LOW', { required: 'fleet_manager' });
+  }
+  if (body.assignee_id !== undefined) await assertAssignee(db, cid, body.assignee_id);
+  const now = new Date().toISOString();
+  const sets: string[] = ['updated_at = ?'];
+  const vals: unknown[] = [now];
+  if (body.title !== undefined) {
+    sets.push('title = ?');
+    vals.push(body.title);
+  }
+  if (body.assignee_id !== undefined) {
+    sets.push('assignee_id = ?');
+    vals.push(body.assignee_id);
+  }
+  if (body.due_date !== undefined) {
+    sets.push('due_date = ?');
+    vals.push(body.due_date);
+  }
+  if (body.status !== undefined) {
+    sets.push('status = ?', 'done_at = ?');
+    vals.push(body.status, body.status === 'done' ? now : null);
+  }
+  await db.prepare(`UPDATE ship_tasks SET ${sets.join(', ')} WHERE id = ?`).bind(...vals, tid).run();
+  const action =
+    body.status === 'done' && task.status !== 'done' ? 'task.done' : body.status === 'open' && task.status === 'done' ? 'task.reopen' : 'task.update';
+  await audit(db, cid, user.id, action, tid);
+  return jsonResponse({ ok: true, tasks: await listShipTasks(db, sid) });
+}
+
+/**
+ * What members see happening: the audit rows for ships, photos, messages and tasks (never invites,
+ * roles or company settings, which stay in the admin audit log). With `ship`, only that ship's rows.
+ */
+async function activityFeed(db: D1DatabaseLike, cid: string, shipId: string | null) {
+  await ensureD1Schema(db);
+  const actions = FEED_ACTIONS.map(() => '?').join(', ');
+  const shipFilter = shipId
+    ? `AND (a.target = ? OR a.target IN (SELECT id FROM ship_photos WHERE ship_id = ?)
+            OR a.target IN (SELECT id FROM ship_messages WHERE ship_id = ?) OR a.target IN (SELECT id FROM ship_tasks WHERE ship_id = ?))`
+    : '';
+  const binds: unknown[] = [cid, ...FEED_ACTIONS];
+  if (shipId) binds.push(shipId, shipId, shipId, shipId);
+  const { results } = await db
+    .prepare(
+      `SELECT a.action, a.target, a.at, u.display_name FROM company_audit a LEFT JOIN users u ON u.id = a.user_id
+        WHERE a.company_id = ? AND a.action IN (${actions}) ${shipFilter}
+        ORDER BY a.at DESC LIMIT 100`
+    )
+    .bind(...binds)
+    .all();
+  return results;
 }
 
 // ---------------------------------------------------------------- competitor overlap (prompt 26.4 / 22.2)
@@ -826,6 +1039,8 @@ export async function handleCompanyApi(
         await db.batch([
           db.prepare('DELETE FROM ship_photos WHERE company_id = ?').bind(cid),
           db.prepare('DELETE FROM ship_responsibles WHERE company_id = ?').bind(cid),
+          db.prepare('DELETE FROM ship_messages WHERE company_id = ?').bind(cid),
+          db.prepare('DELETE FROM ship_tasks WHERE company_id = ?').bind(cid),
           db.prepare('DELETE FROM ships WHERE company_id = ?').bind(cid),
           db.prepare('DELETE FROM invites WHERE company_id = ?').bind(cid),
           db.prepare('DELETE FROM memberships WHERE company_id = ?').bind(cid),
@@ -912,6 +1127,71 @@ export async function handleCompanyApi(
       return await competitorOverlap(db, m[1], request);
     }
 
+    m = new RegExp(`^/api/v1/companies/${ID}/activity$`).exec(pathname);
+    if (m && method === 'GET') {
+      await requireMember(db, user, m[1]);
+      const ship = new URL(request.url).searchParams.get('ship');
+      if (ship) await getShip(db, m[1], ship);
+      return jsonResponse({ ok: true, entries: await activityFeed(db, m[1], ship) });
+    }
+    m = new RegExp(`^/api/v1/companies/${ID}/ships/${ID}/messages$`).exec(pathname);
+    if (m) {
+      const [, cid, sid] = m;
+      await requireMember(db, user, cid);
+      await getShip(db, cid, sid);
+      if (method === 'GET') {
+        const before = new URL(request.url).searchParams.get('before');
+        return jsonResponse({ ok: true, messages: await listShipMessages(db, sid, before && !Number.isNaN(Date.parse(before)) ? before : null) });
+      }
+      if (method === 'POST') return await postShipMessage(db, user, cid, sid, request);
+    }
+    m = new RegExp(`^/api/v1/companies/${ID}/ships/${ID}/messages/${ID}$`).exec(pathname);
+    if (m && method === 'DELETE') {
+      const [, cid, sid, mid] = m;
+      const role = await requireMember(db, user, cid);
+      await getShip(db, cid, sid);
+      await ensureD1Schema(db);
+      const row = await db
+        .prepare('SELECT author_id FROM ship_messages WHERE id = ? AND ship_id = ?')
+        .bind(mid, sid)
+        .first<{ author_id: string }>();
+      if (!row) throw new HttpError(404, 'MESSAGE_NOT_FOUND');
+      if (row.author_id !== user.id && !roleAtLeast(role, 'admin')) throw new HttpError(403, 'ROLE_TOO_LOW', { required: 'admin' });
+      await db.prepare('DELETE FROM ship_messages WHERE id = ?').bind(mid).run();
+      await audit(db, cid, user.id, 'message.delete', mid);
+      return jsonResponse({ ok: true, messages: await listShipMessages(db, sid, null) });
+    }
+    m = new RegExp(`^/api/v1/companies/${ID}/ships/${ID}/tasks$`).exec(pathname);
+    if (m) {
+      const [, cid, sid] = m;
+      if (method === 'GET') {
+        await requireMember(db, user, cid);
+        await getShip(db, cid, sid);
+        return jsonResponse({ ok: true, tasks: await listShipTasks(db, sid) });
+      }
+      if (method === 'POST') {
+        await requireMember(db, user, cid, 'fleet_manager');
+        await getShip(db, cid, sid);
+        return await createShipTask(db, user, cid, sid, request);
+      }
+    }
+    m = new RegExp(`^/api/v1/companies/${ID}/ships/${ID}/tasks/${ID}$`).exec(pathname);
+    if (m) {
+      const [, cid, sid, tid] = m;
+      if (method === 'PATCH') {
+        const role = await requireMember(db, user, cid);
+        await getShip(db, cid, sid);
+        return await patchShipTask(db, user, role, cid, sid, tid, request);
+      }
+      if (method === 'DELETE') {
+        await requireMember(db, user, cid, 'fleet_manager');
+        await getShip(db, cid, sid);
+        await ensureD1Schema(db);
+        await db.prepare('DELETE FROM ship_tasks WHERE id = ? AND ship_id = ?').bind(tid, sid).run();
+        await audit(db, cid, user.id, 'task.delete', tid);
+        return jsonResponse({ ok: true, tasks: await listShipTasks(db, sid) });
+      }
+    }
     m = new RegExp(`^/api/v1/companies/${ID}/ships$`).exec(pathname);
     if (m) {
       if (method === 'GET') {
@@ -951,6 +1231,34 @@ export async function handleCompanyApi(
         await requireMember(db, user, cid, 'fleet_manager');
         return await uploadPhoto(db, env, user, cid, sid, request);
       }
+    }
+    m = new RegExp(`^/api/v1/companies/${ID}/ships/${ID}/photos/${ID}/note$`).exec(pathname);
+    if (m) {
+      const [, cid, sid, pid] = m;
+      if (method === 'GET') {
+        await requireMember(db, user, cid);
+        await getShip(db, cid, sid);
+        await getPhotoRow(db, sid, pid);
+        return jsonResponse({ ok: true, note: await getPhotoNote(db, pid) });
+      }
+      await requireMember(db, user, cid, 'fleet_manager');
+      await getShip(db, cid, sid);
+      await getPhotoRow(db, sid, pid);
+      if (method === 'PUT') return await savePhotoNote(db, user, cid, sid, pid, request);
+      if (method === 'DELETE') {
+        await ensureD1Schema(db);
+        await db.prepare('DELETE FROM ship_photo_notes WHERE photo_id = ?').bind(pid).run();
+        await audit(db, cid, user.id, 'photo.note.delete', pid);
+        return jsonResponse({ ok: true, note: null });
+      }
+    }
+    m = new RegExp(`^/api/v1/companies/${ID}/ships/${ID}/photos/${ID}/note-draft$`).exec(pathname);
+    if (m && method === 'POST') {
+      const [, cid, sid, pid] = m;
+      await requireMember(db, user, cid, 'fleet_manager');
+      await getShip(db, cid, sid);
+      await getPhotoRow(db, sid, pid);
+      return await draftPhotoNote(env, request);
     }
     m = new RegExp(`^/api/v1/companies/${ID}/ships/${ID}/photos/${ID}$`).exec(pathname);
     if (m) {

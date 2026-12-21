@@ -8,9 +8,13 @@ import * as menuStories from '../../src/stories/Menu.stories';
 import * as shipCardStories from '../../src/stories/ShipCard.stories';
 import * as trustDotStories from '../../src/stories/TrustDot.stories';
 import * as compareTableStories from '../../src/stories/CompareTable.stories';
+import * as crisisRoomStories from '../../src/stories/CrisisRoom.stories';
 import * as captainVoiceStories from '../../src/stories/CaptainVoiceMode.stories';
 import * as routeAlternativesStories from '../../src/stories/RouteAlternatives.stories';
 import * as shipVoiceStories from '../../src/stories/ShipVoiceCard.stories';
+import * as fuelEmissionsStories from '../../src/stories/FuelEmissions.stories';
+import * as shipCollabStories from '../../src/stories/ShipCollabPanel.stories';
+import * as photoDamageNoteStories from '../../src/stories/PhotoDamageNote.stories';
 import * as savedFiltersBarStories from '../../src/stories/SavedFiltersBar.stories';
 import * as nightLightsStories from '../../src/stories/NightLightsAttributionBadge.stories';
 import * as companyCoBrandStories from '../../src/stories/CompanyCoBrandBadge.stories';
@@ -22,9 +26,13 @@ const FILES = {
   shipCard: composeStories(shipCardStories),
   trustDot: composeStories(trustDotStories),
   compareTable: composeStories(compareTableStories),
+  crisisRoom: composeStories(crisisRoomStories),
   captainVoice: composeStories(captainVoiceStories),
   routeAlternatives: composeStories(routeAlternativesStories),
   shipVoice: composeStories(shipVoiceStories),
+  fuelEmissions: composeStories(fuelEmissionsStories),
+  shipCollab: composeStories(shipCollabStories),
+  photoDamageNote: composeStories(photoDamageNoteStories),
   savedFiltersBar: composeStories(savedFiltersBarStories),
   nightLights: composeStories(nightLightsStories),
   companyCoBrand: composeStories(companyCoBrandStories),
@@ -48,9 +56,13 @@ describe('Storybook stories', () => {
     expect(Object.keys(FILES.logo)).toEqual(expect.arrayContaining(['Header', 'RailDay', 'Animated']));
     expect(Object.keys(FILES.trustDot)).toEqual(['Live', 'Stale', 'Estimate', 'Unknown']);
     expect(Object.keys(FILES.compareTable)).toEqual(expect.arrayContaining(['ShipsCompared', 'PortsCompared', 'EmptyState']));
+    expect(Object.keys(FILES.crisisRoom)).toEqual(['NoIncidentYet']);
     expect(Object.keys(FILES.captainVoice)).toEqual(['AllUnknown']);
     expect(Object.keys(FILES.routeAlternatives)).toEqual(['NeedPorts', 'RotterdamToSingaporeNotChecked']);
     expect(Object.keys(FILES.shipVoice)).toEqual(['NothingToSay']);
+    expect(Object.keys(FILES.fuelEmissions)).toEqual(['Empty', 'FuelOnly', 'WithCii']);
+    expect(Object.keys(FILES.shipCollab)).toEqual(['EmptyShipManager', 'EmptyShipViewer']);
+    expect(Object.keys(FILES.photoDamageNote)).toEqual(['NoNote', 'SavedNoteViewer']);
     expect(Object.keys(FILES.savedFiltersBar)).toEqual(expect.arrayContaining(['WithFilters', 'EmptyState', 'LimitReached', 'SignedOut']));
     expect(Object.keys(FILES.nightLights)).toEqual(expect.arrayContaining(['ActiveNight', 'ToggledOff']));
     expect(Object.keys(FILES.companyCoBrand)).toEqual(expect.arrayContaining(['WithLogoAndColor', 'ColorOnlyNoLogo']));
