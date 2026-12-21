@@ -1,0 +1,123 @@
+name: Research Aurora wave trial on Kaggle T4 (prompt 13 Track C)
+
+# Batch trial only; nothing here reaches the app. The user OK'd one Kaggle T4 run on 2026-12-19.
+# Inputs are checked on a CPU runner first, so a failed preparation never spends GPU quota; the
+# kernel then prepares the same inputs itself, since the stored Kaggle key cannot upload datasets.
+# The GPU stage runs only from a manual dispatch with run_gpu=true.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_gpu:
+        description: 'Push the kernel to Kaggle and run it on a T4'
+        required: false
+        default: 'false'
+  pull_request:
+    paths:
+      - 'scripts/research/aurora/**'
+      - '.github/workflows/research-aurora-t4.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: research-aurora-t4
+  cancel-in-progress: false
+
+jobs:
+  prep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    outputs:
+      ready: ${{ steps.prep.outputs.ready }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install CPU torch, microsoft-aurora, ecmwf-opendata and eccodes (batch only)
+        run: |
+          python -m pip install -q torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install -q -r scripts/research/aurora/requirements-prep.txt
+          python -m pip list 2>/dev/null | grep -iE "^(torch|torchvision|microsoft-aurora|ecmwf-opendata|eccodes|numpy) "
+      - name: Prepare inputs from ECMWF open data
+        id: prep
+        run: |
+          set -o pipefail
+          python scripts/research/aurora/prep.py | tee prep.txt
+          echo "ready=$(python -c "import json;print(str(json.load(open('out/prep_report.json')).get('ready_for_gpu', False)).lower())")" >> "$GITHUB_OUTPUT"
+          {
+            echo '### Aurora input preparation'
+            echo '```json'
+            python -c "import json;r=json.load(open('out/prep_report.json'));r.pop('variables',None);print(json.dumps(r,indent=2))"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: aurora-inputs
+          path: |
+            out/aurora_inputs.npz
+            out/prep_report.json
+          if-no-files-found: ignore
+          retention-days: 3
+
+  gpu:
+    needs: prep
+    if: github.event_name == 'workflow_dispatch' && inputs.run_gpu == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+      KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -q kaggle==2.2.5 six==1.17.0
+      - name: Stop unless the CPU gate found complete inputs
+        if: needs.prep.outputs.ready != 'true'
+        run: |
+          echo "::error::Inputs are incomplete (see the prep job); the GPU run is skipped so no quota is spent."
+          exit 1
+      - name: Check for a Kaggle API token
+        env:
+          TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: |
+          # The stored KAGGLE_USERNAME/KAGGLE_KEY pair can list datasets but kaggle 2.x refuses it for
+          # uploads and kernel pushes ("Authentication required", measured 2026-12-18). A token made
+          # at kaggle.com/settings/api ("Generate New Token") must be stored as KAGGLE_API_TOKEN.
+          if [ -z "$TOKEN" ]; then
+            echo "::error::Repository secret KAGGLE_API_TOKEN is not set. Create a token at kaggle.com/settings/api and add it as that secret; no GPU quota was used."
+            exit 1
+          fi
+          echo "KAGGLE_API_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+      - name: Push and run the kernel on a T4
+        run: |
+          set -o pipefail
+          # Use the API token only; the legacy key is refused for pushes and may take precedence.
+          unset KAGGLE_KEY
+          mkdir -p k
+          sed "s#__PREP_URL__#https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/${GITHUB_SHA}/scripts/research/aurora/prep.py#" scripts/research/aurora/run_aurora.py > k/run_aurora.py
+          grep -q "raw.githubusercontent.com" k/run_aurora.py
+          sed "s/__KAGGLE_USERNAME__/${KAGGLE_USERNAME}/g" scripts/research/aurora/kernel-metadata.json > k/kernel-metadata.json
+          start=$(date +%s)
+          kaggle kernels push -p k
+          slug="${KAGGLE_USERNAME}/caelus-aurora-wave-t4"
+          for i in $(seq 1 130); do
+            sleep 60
+            s=$(kaggle kernels status "$slug" 2>&1 || true)
+            echo "$(date -u +%T) $s"
+            echo "$s" | grep -qiE '"?(complete|error|cancel)' && break
+          done
+          echo "wall_s=$(( $(date +%s) - start ))"
+          mkdir -p kout
+          kaggle kernels output "$slug" -p kout || true
+          echo "JSON_SUMMARY $(cat kout/aurora_result.json 2>/dev/null || echo '{}')"
+          {
+            echo '### Aurora T4 result'
+            echo '```json'
+            cat kout/aurora_result.json 2>/dev/null || echo 'no result file'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
