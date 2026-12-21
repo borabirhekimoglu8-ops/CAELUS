@@ -49,6 +49,7 @@ import {
   runWindows,
   type WindowsInput,
 } from '../src/domain/seaTwin/windows';
+import { PORT_TWINS, buildPortTwinSnapshot, type PortTwinFix } from '../src/domain/seaTwin/portTwin';
 import { SeaRouter, type MarnetGraphData, type SeaRoute } from '../src/domain/voyage/seaRoute';
 
 function arg(name: string, fallback: string): string {
@@ -64,6 +65,8 @@ const dailyOut = arg('daily-out', '/tmp/sea-twin/sea_twin_daily.json');
 const queueOut = arg('queue-out', '/tmp/sea-twin/sea_twin_queue.json');
 const congestionOut = arg('congestion-out', '/tmp/sea-twin/sea_twin_congestion.json');
 const windowsOut = arg('windows-out', '/tmp/sea-twin/sea_twin_windows.json');
+/** Directory for the port twin ship files (port_twin_<unlocode>_ships.json). */
+const portTwinDir = arg('port-twin-dir', '/tmp/sea-twin');
 /** CAELUS's own sea-state service (Track 0). */
 const seaStateBase = arg('sea-state-base', process.env.CAELUS_SEA_STATE_BASE || 'https://app.caelusmaritime.dev');
 
@@ -161,6 +164,8 @@ async function main(): Promise<void> {
   });
 
   const observations = new Map<string, Observation>();
+  /** Newest fix per ship with its AIS type and length, for the port twins. */
+  const twinFixes = new Map<string, PortTwinFix>();
   const perArea: string[] = [];
   for (const area of SEA_TWIN_AREAS) {
     const [minLat, minLon, maxLat, maxLon] = area.observeBox;
@@ -171,6 +176,20 @@ async function main(): Promise<void> {
       if (!Number.isFinite(tMs) || p.estimated) continue;
       if (p.freshness === 'live') live += 1;
       const prev = observations.get(p.mmsi);
+      const prevTwin = twinFixes.get(p.mmsi);
+      if (!prevTwin || tMs > prevTwin.tMs) {
+        twinFixes.set(p.mmsi, {
+          lat: p.lat,
+          lon: p.lon,
+          sogKn: p.sogKn,
+          cogDeg: p.cogDeg,
+          headingDeg: p.headingDeg,
+          navStatus: p.navStatus,
+          shipType: p.shipType,
+          lengthM: p.lengthM ?? null,
+          tMs,
+        });
+      }
       if (!prev || tMs > prev.tMs) {
         observations.set(p.mmsi, {
           mmsi: p.mmsi,
@@ -219,6 +238,15 @@ async function main(): Promise<void> {
   writeFileSync(congestionOut, JSON.stringify(congestionSummary, null, 1));
   const windowsSummary = buildWindowsSummary(state.windows, nowMs);
   writeFileSync(windowsOut, JSON.stringify(windowsSummary, null, 1));
+  const twinLines: string[] = [];
+  for (const def of PORT_TWINS) {
+    const snap = buildPortTwinSnapshot(def, twinFixes.values(), nowMs);
+    writeFileSync(`${portTwinDir}/port_twin_${def.unlocode.toLowerCase()}_ships.json`, JSON.stringify(snap));
+    const typed = snap.ships.filter((x) => !x.lengthFromType).length;
+    twinLines.push(
+      `Port twin ${def.unlocode}: ${snap.ships.length} ships (AIS length on ${typed}), ${Object.entries(snap.counts).filter(([, n]) => n > 0).map(([k, n]) => `${k} ${n}`).join(', ')}.`
+    );
+  }
 
   const shown = accuracy.buckets.filter((b) => b.method === 'all' && b.n > 0);
   const lines = [
@@ -259,6 +287,7 @@ async function main(): Promise<void> {
       ),
     ''
   );
+  lines.push(...twinLines, '');
   lines.push(
     `Weather windows (wave <= ${windowsSummary.limits.waveHeightM} m and wind <= ${windowsSummary.limits.windKn} kn, CAELUS sea-state service at ${seaStateBase}). Areas read: ${windowRead.inputs.length}/${SEA_TWIN_AREAS.length}${windowRead.failed.length ? ` (failed: ${windowRead.failed.join(', ')})` : ''}. Forecasts scored this run: ${windowsScored}.`,
     '',

@@ -1,0 +1,66 @@
+name: CAELUS Track A4 — Port Twin Geometry (OpenStreetMap)
+
+# Builds each port twin's quays, piers, breakwaters, berths, anchorages, basins and coastline from
+# OpenStreetMap (Overpass API, ODbL) and publishes them as sea-twin-latest/port_twin_<port>_osm.geojson.
+# Weekly, since port geometry changes slowly. A pull request run only builds and reports the counts.
+
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/port-twin-osm.yml"
+      - "scripts/build-port-twin.mjs"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: port-twin-osm
+  cancel-in-progress: false
+
+jobs:
+  port-twin-osm:
+    name: Port twin geometry (Overpass, keyless)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build
+        run: |
+          node scripts/build-port-twin.mjs --out-dir /tmp/port-twin | tee -a "$GITHUB_STEP_SUMMARY"
+          ls -l /tmp/port-twin
+
+      - name: Publish (sea-twin-latest)
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload sea-twin-latest /tmp/port-twin/port_twin_*_osm.geojson --clobber
+
+      - name: Mirror to Cloudflare KV (read by the edge when the repo is private)
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          KV_NAMESPACE_ID: ${{ vars.CAELUS_KV_NAMESPACE_ID || 'c9aaa113b9934433885fa848c2d7bbe8' }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::notice::Cloudflare secrets not set; KV mirror skipped (Release asset still published)."
+            exit 0
+          fi
+          for f in /tmp/port-twin/port_twin_*_osm.geojson; do
+            key="files%3Asea-twin-latest%2F$(basename "$f")"
+            curl -fsS -X PUT \
+              "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/storage/kv/namespaces/$KV_NAMESPACE_ID/values/$key" \
+              -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+              -H "Content-Type: application/octet-stream" \
+              --data-binary @"$f" > /dev/null
+            echo "mirrored $(basename "$f")"
+          done
