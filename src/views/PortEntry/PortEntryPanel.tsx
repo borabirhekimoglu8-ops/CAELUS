@@ -8,6 +8,7 @@ import type {
 } from '../../domain/portEntry/requirementsEngine';
 import { CertificateTracker } from './CertificateTracker';
 import { PortAgentList, type PortAgentRow } from './PortAgentList';
+import { assertContract, EdgeAgenciesReplySchema } from '../../contracts/agencies';
 import { PortEntrySituationCard } from './PortEntrySituationCard';
 import { PortEtaCard } from './PortEtaCard';
 import { PortGlobalIntelSection } from './PortGlobalIntelSection';
@@ -307,8 +308,12 @@ export function PortEntryPanel(props: {
       p.set('lon', String(lon));
     }
     void fetch(`/api/v1/agencies?${p.toString()}`)
-      .then((r) => (r.ok ? r.json() : { items: [] }))
-      .then((j: { items?: AgencyRow[] }) => !cancelled && setAgents(j.items ?? []))
+      .then(async (r) => {
+        if (!r.ok) return [] as PortAgentRow[];
+        const parsed = assertContract(EdgeAgenciesReplySchema, await r.json(), 'GET /api/v1/agencies');
+        return parsed.items;
+      })
+      .then((items) => !cancelled && setAgents(items))
       .catch(() => !cancelled && setAgents([]));
     return () => {
       cancelled = true;

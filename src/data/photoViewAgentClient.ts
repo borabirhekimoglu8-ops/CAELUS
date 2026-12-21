@@ -5,6 +5,11 @@
  * the in-app engine relies on its own measurements.
  */
 import type { CoreVisionReading } from '../naval/twin/digitalTwinEngine';
+import {
+  assertContract,
+  ContractMismatchError,
+  PhotoViewReplySchema,
+} from '../contracts/fleet';
 
 const MAX_EDGE = 768;
 const TIMEOUT_MS = 12_000;
@@ -21,6 +26,13 @@ async function photoToDataUrl(photo: Blob): Promise<string | null> {
   ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
   bmp.close?.();
   return canvas.toDataURL('image/jpeg', 0.85);
+}
+
+/** Pure: parses a 200 `/api/v1/fleet/photo-view` JSON reply against the shared Zod contract (throws `CONTRACT_MISMATCH` on drift). */
+export function parsePhotoViewReply(body: unknown): CoreVisionReading | null {
+  const parsed = assertContract(PhotoViewReplySchema, body, 'POST /api/v1/fleet/photo-view');
+  if (!parsed.bowSide && parsed.yawDeg === null) return null;
+  return { bowSide: parsed.bowSide, yawDeg: parsed.yawDeg, confidence: parsed.confidence };
 }
 
 /** Pure: the endpoint's JSON → a reading the engine accepts, or null. */
@@ -49,11 +61,12 @@ export async function readPhotoWithCoreVision(photo: Blob): Promise<CoreVisionRe
         signal: ctrl.signal,
       });
       if (!resp.ok) return null;
-      return toCoreVisionReading(await resp.json());
+      return parsePhotoViewReply(await resp.json());
     } finally {
       clearTimeout(timer);
     }
-  } catch {
+  } catch (err) {
+    if (err instanceof ContractMismatchError) throw err;
     return null;
   }
 }

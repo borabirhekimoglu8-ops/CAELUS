@@ -6,6 +6,12 @@
  * Any failure (offline, no photos, slow answer) returns an empty list and the model mirrors as before.
  */
 
+import {
+  assertContract,
+  ContractMismatchError,
+  VesselPhotoAgentReplySchema,
+} from '../contracts/fleet';
+
 const TIMEOUT_MS = 20_000;
 const MAX_PHOTO_BYTES = 12 * 1024 * 1024;
 
@@ -73,7 +79,12 @@ export async function fetchAgentShipPhotos(params: {
     const resp = await fetchImpl(`/api/v1/fleet/vessel-photo-agent?${q.toString()}`, { signal: ctrl?.signal });
     const ct = (resp.headers?.get?.('content-type') || '').toLowerCase();
     if (!resp.ok || !ct.includes('json')) return [];
-    const picked = pickAgentShipPhotos(await resp.json(), params.limit ?? 2);
+    const reply = assertContract(
+      VesselPhotoAgentReplySchema,
+      await resp.json(),
+      'GET /api/v1/fleet/vessel-photo-agent'
+    );
+    const picked = pickAgentShipPhotos(reply, params.limit ?? 2);
     const out: AgentShipPhoto[] = [];
     for (const v of picked) {
       try {
@@ -88,7 +99,8 @@ export async function fetchAgentShipPhotos(params: {
       }
     }
     return out;
-  } catch {
+  } catch (err) {
+    if (err instanceof ContractMismatchError) throw err;
     return [];
   } finally {
     if (timer) clearTimeout(timer);

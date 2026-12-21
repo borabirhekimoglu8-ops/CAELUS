@@ -5,6 +5,7 @@ import { validateImoNumber, type VerifiedImoVessel } from '../../data/imoVessels
 import { forgeVesselAdaptive } from '../../contracts/fleetStudioIpc';
 import { fleetVaultStore } from '../../data/fleetVaultStore';
 import { FIRST_RUN_COPY } from '../../domain/onboarding/firstRunCopy';
+import { assertContract, ImoOnboardReplySchema } from '../../contracts/fleet';
 import {
   FIRST_RUN_FIELD_ORDER,
   applyManualFieldEdit,
@@ -102,10 +103,11 @@ export const FirstRunImoOnboardingCard: React.FC<FirstRunImoOnboardingCardProps>
       if (!resp.ok) {
         throw new Error(`HTTP_${resp.status}`);
       }
-      const data = (await resp.json()) as ImoOnboardResponse;
-      if (!data.ok) {
-        throw new Error('ONBOARD_NOT_OK');
-      }
+      const data = assertContract(
+        ImoOnboardReplySchema,
+        await resp.json(),
+        `GET /api/v1/fleet/imo/${cleanImo}/onboard`
+      ) as ImoOnboardResponse;
       setDraft(buildFirstRunDraftFromOnboardResponse(data));
     } catch {
       // Honest offline / unreachable fallback: zero invented values, every gap stays editable & tagged manual

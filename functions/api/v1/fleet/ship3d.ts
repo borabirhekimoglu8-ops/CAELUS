@@ -23,6 +23,13 @@ import {
   sha256Hex,
 } from '../company/_auth';
 import { isValidImo } from '../../../../src/domain/company/shipFields';
+import {
+  EnqueueShip3dJobBodySchema,
+  RejectShip3dJobBodySchema,
+  type EnqueueShip3dJobReply,
+  type RejectShip3dJobReply,
+  type Ship3dModelStatusReply,
+} from '../../../../src/contracts/fleet';
 import { ensureShip3dSchema } from './_ship3d_schema';
 import { verifyGitHubOidcRequest, type OidcVerifyOptions } from './_oidc';
 
@@ -231,12 +238,17 @@ async function enqueueShip3dJobs(request: Request, env: PagesEnv): Promise<Respo
   const kv = requireKv(env);
   const user = await requireUser(db, request);
 
-  let body: Record<string, unknown>;
+  let rawBody: unknown;
   try {
-    body = (await request.json()) as Record<string, unknown>;
+    rawBody = await request.json();
   } catch {
     throw new HttpError(400, 'INVALID_JSON_PAYLOAD');
   }
+  const parsedBody = EnqueueShip3dJobBodySchema.safeParse(rawBody);
+  if (!parsedBody.success) {
+    throw new HttpError(422, 'INVALID_SHIP3D_JOB_BODY', { issues: parsedBody.error.issues.slice(0, 5) });
+  }
+  const body = parsedBody.data;
 
   const companyId = await resolveCompanyForUser(db, user, body.company_id);
   const imo = String(body.imo ?? '').replace(/\D/g, '').trim();
@@ -420,16 +432,15 @@ async function enqueueShip3dJobs(request: Request, env: PagesEnv): Promise<Respo
     };
   }
 
-  return jsonResponse(
-    {
-      ok: true,
-      idempotent: !createdAny,
-      imo,
-      photo_hash: primaryPhotoSha,
-      jobs: outJobs,
-    },
-    createdAny ? 202 : 200
-  );
+  const enqueueReply = {
+    ok: true,
+    idempotent: !createdAny,
+    imo,
+    photo_hash: primaryPhotoSha,
+    jobs: outJobs,
+  } satisfies EnqueueShip3dJobReply;
+
+  return jsonResponse(enqueueReply, createdAny ? 202 : 200);
 }
 
 async function leaseNextShip3dJob(
@@ -660,13 +671,17 @@ async function rejectShip3dJob(request: Request, env: PagesEnv, jobId: string): 
   // Verify user belongs to a company (matching enqueue permission).
   await resolveCompanyForUser(db, user, null);
 
-  let body: Record<string, unknown> = {};
+  let rawReject: unknown = {};
   try {
-    body = (await request.json()) as Record<string, unknown>;
+    rawReject = await request.json();
   } catch {
-    body = {};
+    rawReject = {};
   }
-  const rawReason = String(body.reason ?? 'photo profile check failed').trim().slice(0, 420);
+  const parsedReject = RejectShip3dJobBodySchema.safeParse(rawReject);
+  if (!parsedReject.success) {
+    throw new HttpError(422, 'INVALID_REJECT_REASON');
+  }
+  const rawReason = String(parsedReject.data.reason ?? 'photo profile check failed').trim().slice(0, 420);
   const errText = rawReason.startsWith('PHOTO_PROFILE_MISMATCH:')
     ? rawReason
     : `PHOTO_PROFILE_MISMATCH:${rawReason}`;
@@ -677,7 +692,7 @@ async function rejectShip3dJob(request: Request, env: PagesEnv, jobId: string): 
     .bind(errText, nowUtc, job.id)
     .run();
 
-  return jsonResponse({
+  const rejectReply = {
     ok: true,
     id: job.id,
     imo: job.imo,
@@ -685,7 +700,9 @@ async function rejectShip3dJob(request: Request, env: PagesEnv, jobId: string): 
     status: 'failed',
     error: errText,
     updated_utc: nowUtc,
-  });
+  } satisfies RejectShip3dJobReply;
+
+  return jsonResponse(rejectReply);
 }
 
 async function getBestShip3dForImo(
@@ -704,11 +721,11 @@ async function getBestShip3dForImo(
 
   if (!env.DB || !env.SHIP_PHOTOS) {
     if (wantsBinary) return jsonResponse({ ok: false, error: 'SHIP3D_MODEL_NOT_AVAILABLE' }, 404);
-    return jsonResponse({
+    const unconfiguredReply = {
       ok: true,
       imo,
       available: false,
-      provenance: 'in-browser' as Ship3dProvenance,
+      provenance: 'in-browser',
       stage: null,
       job_id: null,
       created_utc: null,
@@ -716,7 +733,8 @@ async function getBestShip3dForImo(
       glb_url: null,
       storage_configured: false,
       jobs: { blender: null, pixal3d: null },
-    });
+    } satisfies Ship3dModelStatusReply;
+    return jsonResponse(unconfiguredReply);
   }
 
   const db = env.DB;
@@ -789,7 +807,7 @@ async function getBestShip3dForImo(
   const available = Boolean(selected && selected.result_key && bytes && bytes > 0);
   const provenance: Ship3dProvenance = available && selected ? stageToProvenance(selected.stage) : 'in-browser';
 
-  return jsonResponse({
+  const statusReply = {
     ok: true,
     imo,
     available,
@@ -804,7 +822,9 @@ async function getBestShip3dForImo(
       blender: summarizeJob(latestBlender),
       pixal3d: summarizeJob(latestPixal),
     },
-  });
+  } satisfies Ship3dModelStatusReply;
+
+  return jsonResponse(statusReply);
 }
 
 // ---------------------------------------------------------------------------

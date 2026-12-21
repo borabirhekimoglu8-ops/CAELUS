@@ -10,6 +10,10 @@ import { jsonResponse, type PagesContext } from '../../_shared';
 import { guardPaidEndpoint } from '../../_paid_guard';
 import { CAELUS_EDGE_UA } from '../_live_maritime_edge';
 import { normalizeImo, normalizeMmsi, runVesselPhotoAgent } from './_vessel_photo_agent';
+import {
+  VesselPhotoAgentInputSchema,
+  type VesselPhotoAgentWorkerReply,
+} from '../../../../src/contracts/fleet';
 
 async function readQuery(context: PagesContext): Promise<Record<string, string>> {
   const url = new URL(context.request.url);
@@ -34,7 +38,12 @@ async function readQuery(context: PagesContext): Promise<Record<string, string>>
 export async function onRequest(context: PagesContext): Promise<Response> {
   const blocked = await guardPaidEndpoint(context, 'fleet');
   if (blocked) return blocked;
-  const q = await readQuery(context);
+  const rawQuery = await readQuery(context);
+  const parsedInput = VesselPhotoAgentInputSchema.safeParse(rawQuery);
+  if (!parsedInput.success) {
+    return jsonResponse({ ok: false, error: 'INVALID_QUERY_INPUT' }, 400);
+  }
+  const q = parsedInput.data;
   const imo = normalizeImo(q.imo);
   const mmsi = normalizeMmsi(q.mmsi);
   if (q.imo && !imo) {
@@ -53,12 +62,13 @@ export async function onRequest(context: PagesContext): Promise<Response> {
         openverseClientSecret: q.openverse === 'anon' ? null : (context.env.OPENVERSE_CLIENT_SECRET ?? null),
       }
   );
-  return jsonResponse({
+  const reply = {
     ok: true,
     ...report,
     verified: report.verified.map((v) => ({
       ...v,
       proxiedUrl: `/api/v1/fleet/photo-proxy?url=${encodeURIComponent(v.directUrl)}`,
     })),
-  });
+  } satisfies VesselPhotoAgentWorkerReply;
+  return jsonResponse(reply);
 }
