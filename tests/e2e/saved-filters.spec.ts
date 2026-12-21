@@ -72,7 +72,7 @@ test.describe('Prompt 27 Part A.3 — Saved filters (saved_filters)', () => {
       window.sessionStorage.setItem('caelus:ocean_intro_seen_v1', '1');
     });
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/#/market_watch', { waitUntil: 'domcontentloaded' });
+    await page.goto('/#/market', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('market-watch-sections')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('saved-filters-bar-market')).toHaveCount(0);
   });
@@ -149,7 +149,7 @@ test.describe('Prompt 27 Part A.3 — Saved filters (saved_filters)', () => {
     });
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/#/market_watch', { waitUntil: 'domcontentloaded' });
+    await page.goto('/#/market', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('saved-filters-bar-market')).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('saved-filters-count')).toContainText('0 / 20');
 
