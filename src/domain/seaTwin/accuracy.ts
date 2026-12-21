@@ -46,10 +46,123 @@ export interface SeaTwinState {
   origins: StoredOrigin[];
   /** key `${area}|${horizon}|${method}` */
   samples: Record<string, Sample[]>;
+  /**
+   * Every scored sample, also counted into a per-day error histogram. Unlike `samples` (capped at the
+   * newest MAX_SAMPLES_PER_BUCKET), this keeps whole days, so a week of accuracy can be reported.
+   * It holds counts only, so it is also published and merged back when the private state is lost.
+   */
+  daily?: DailyHistory;
 }
 
 export function emptySeaTwinState(): SeaTwinState {
-  return { version: 1, firstRunAtUtc: null, lastRunAtUtc: null, runs: 0, origins: [], samples: {} };
+  return { version: 1, firstRunAtUtc: null, lastRunAtUtc: null, runs: 0, origins: [], samples: {}, daily: {} };
+}
+
+/**
+ * Error histogram bins, in nautical miles: bin 0 holds errors below 0.01 nm, bin k (1..40) holds
+ * errors in [0.01·10^((k-1)/8), 0.01·10^(k/8)), and the last bin everything from 1000 nm up.
+ * Eight bins per decade: a quantile read from it is within about 15 % of the exact one.
+ */
+export const HIST_BINS = 42;
+const HIST_PER_DECADE = 8;
+const HIST_MIN_NM = 0.01;
+
+export function histBin(errorNm: number): number {
+  if (!(errorNm >= HIST_MIN_NM)) return 0;
+  const k = Math.floor(HIST_PER_DECADE * Math.log10(errorNm / HIST_MIN_NM)) + 1;
+  return Math.min(HIST_BINS - 1, Math.max(1, k));
+}
+
+/** Lower and upper edge of a bin, in nm. */
+export function histBinEdges(bin: number): [number, number] {
+  if (bin <= 0) return [0, HIST_MIN_NM];
+  const lo = HIST_MIN_NM * 10 ** ((bin - 1) / HIST_PER_DECADE);
+  if (bin >= HIST_BINS - 1) return [lo, Infinity];
+  return [lo, HIST_MIN_NM * 10 ** (bin / HIST_PER_DECADE)];
+}
+
+/** One UTC day of one bucket: sample count and error histograms (model and stays-put baseline). */
+export interface DailyCounts {
+  n: number;
+  err: number[];
+  base: number[];
+}
+
+/** key `${area}|${horizon}|${method}` -> UTC day `YYYY-MM-DD` -> counts */
+export type DailyHistory = Record<string, Record<string, DailyCounts>>;
+
+/** Days of daily history kept. */
+export const DAILY_RETENTION_DAYS = 35;
+
+export function utcDay(ms: number): string {
+  return new Date(ms).toISOString().slice(0, 10);
+}
+
+function emptyCounts(): DailyCounts {
+  return { n: 0, err: new Array<number>(HIST_BINS).fill(0), base: new Array<number>(HIST_BINS).fill(0) };
+}
+
+export function addToDaily(daily: DailyHistory, key: string, scoredAtMs: number, errNm: number, baseNm: number): void {
+  const day = utcDay(scoredAtMs);
+  const c = ((daily[key] ??= {})[day] ??= emptyCounts());
+  c.n += 1;
+  c.err[histBin(errNm)] += 1;
+  c.base[histBin(baseNm)] += 1;
+}
+
+/** Quantile read from a histogram: the geometric middle of the bin that holds it. */
+export function histQuantile(hist: readonly number[], q: number): number | null {
+  const n = hist.reduce((a, b) => a + b, 0);
+  if (n === 0) return null;
+  const target = q * (n - 1);
+  let cum = 0;
+  for (let b = 0; b < hist.length; b += 1) {
+    cum += hist[b];
+    if (cum > target) {
+      const [lo, hi] = histBinEdges(b);
+      if (lo === 0) return 0;
+      if (!Number.isFinite(hi)) return lo;
+      return Math.sqrt(lo * hi);
+    }
+  }
+  return null;
+}
+
+function validCounts(c: unknown): c is DailyCounts {
+  const x = c as DailyCounts;
+  return (
+    !!x &&
+    Number.isInteger(x.n) &&
+    x.n >= 0 &&
+    Array.isArray(x.err) &&
+    Array.isArray(x.base) &&
+    x.err.length === HIST_BINS &&
+    x.base.length === HIST_BINS &&
+    x.err.every((v) => Number.isInteger(v) && v >= 0) &&
+    x.base.every((v) => Number.isInteger(v) && v >= 0)
+  );
+}
+
+/**
+ * Merges a published daily history into the state's own. Both grow from the same hourly runs, so for
+ * a day held by both the one with more samples is the more complete; days are never added together.
+ * Malformed entries are skipped.
+ */
+export function mergeDaily(into: DailyHistory, from: unknown): number {
+  if (!from || typeof from !== 'object') return 0;
+  let taken = 0;
+  for (const [key, days] of Object.entries(from as Record<string, unknown>)) {
+    if (!/^[a-z_]+\|\d+\|[a-z_]+$/.test(key) || !days || typeof days !== 'object') continue;
+    for (const [day, c] of Object.entries(days as Record<string, unknown>)) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !validCounts(c)) continue;
+      const mine = into[key]?.[day];
+      if (!mine || c.n > mine.n) {
+        (into[key] ??= {})[day] = { n: c.n, err: [...c.err], base: [...c.base] };
+        taken += 1;
+      }
+    }
+  }
+  return taken;
 }
 
 export interface Observation extends TwinOrigin {}
@@ -76,6 +189,7 @@ export function scoreOrigins(state: SeaTwinState, observations: ReadonlyMap<stri
       const base = greatCircleNm(o.lat, o.lon, obs.lat, obs.lon);
       const key = `${o.area}|${h}|${p.method}`;
       (state.samples[key] ??= []).push([nowMs, round(elapsedH), round(err), round(base)]);
+      addToDaily((state.daily ??= {}), key, nowMs, err, base);
       o.done |= 1 << i;
       added += 1;
     });
@@ -109,6 +223,11 @@ export function pruneState(state: SeaTwinState, nowMs: number): void {
     state.samples[key] = kept.length > MAX_SAMPLES_PER_BUCKET ? kept.slice(kept.length - MAX_SAMPLES_PER_BUCKET) : kept;
     if (state.samples[key].length === 0) delete state.samples[key];
   }
+  const oldestDay = utcDay(nowMs - DAILY_RETENTION_DAYS * 86_400_000);
+  for (const [key, days] of Object.entries(state.daily ?? {})) {
+    for (const day of Object.keys(days)) if (day < oldestDay) delete days[day];
+    if (Object.keys(days).length === 0) delete state.daily![key];
+  }
 }
 
 export function quantile(sorted: readonly number[], q: number): number {
@@ -132,6 +251,17 @@ export interface AccuracyBucket {
   lastScoredAtUtc: string | null;
 }
 
+/** One UTC day of an area x horizon, all methods together, read from the daily histograms. */
+export interface DailyAccuracy {
+  area: SeaTwinAreaId;
+  horizonH: SeaTwinHorizon;
+  day: string;
+  n: number;
+  p50Nm: number | null;
+  p90Nm: number | null;
+  baselineP50Nm: number | null;
+}
+
 export interface SeaTwinAccuracy {
   generatedAtUtc: string;
   firstRunAtUtc: string | null;
@@ -141,6 +271,13 @@ export interface SeaTwinAccuracy {
   buckets: AccuracyBucket[];
   /** Per area, the horizons whose `all` bucket holds at least MIN_SAMPLES_TO_SHOW samples. */
   measuredHorizons: Record<string, number[]>;
+  /**
+   * Per UTC day, the error of every area x horizon with scored samples, read from histograms
+   * (eight bins per decade, so within about 15 % of the exact quantile). Oldest day first.
+   */
+  daily?: DailyAccuracy[];
+  /** UTC days that hold at least one scored sample in any area. */
+  daysScored?: number;
 }
 
 function summarize(area: SeaTwinAreaId, horizonH: SeaTwinHorizon, method: AccuracyBucket['method'], samples: readonly Sample[]): AccuracyBucket {
@@ -180,6 +317,7 @@ export function buildAccuracy(state: SeaTwinState, nowMs: number): SeaTwinAccura
       if (all.length >= MIN_SAMPLES_TO_SHOW) measuredHorizons[area.id].push(h);
     }
   }
+  const daily = buildDailyAccuracy(state.daily ?? {});
   return {
     generatedAtUtc: new Date(nowMs).toISOString(),
     firstRunAtUtc: state.firstRunAtUtc,
@@ -188,5 +326,41 @@ export function buildAccuracy(state: SeaTwinState, nowMs: number): SeaTwinAccura
     sampleRetentionDays: SAMPLE_RETENTION_MS / 86_400_000,
     buckets,
     measuredHorizons,
+    daily,
+    daysScored: new Set(daily.filter((d) => d.n > 0).map((d) => d.day)).size,
   };
+}
+
+/** Sums the methods of each area x horizon per day and reads the quantiles. */
+export function buildDailyAccuracy(history: DailyHistory): DailyAccuracy[] {
+  const rows: DailyAccuracy[] = [];
+  const r = (x: number | null) => (x === null ? null : Math.round(x * 100) / 100);
+  for (const area of SEA_TWIN_AREAS) {
+    for (const h of SEA_TWIN_HORIZONS_H) {
+      const perDay = new Map<string, DailyCounts>();
+      for (const [key, days] of Object.entries(history)) {
+        const [a, hh] = key.split('|');
+        if (a !== area.id || Number(hh) !== h) continue;
+        for (const [day, c] of Object.entries(days)) {
+          const sum = perDay.get(day) ?? emptyCounts();
+          sum.n += c.n;
+          c.err.forEach((v, i) => (sum.err[i] += v));
+          c.base.forEach((v, i) => (sum.base[i] += v));
+          perDay.set(day, sum);
+        }
+      }
+      for (const [day, c] of perDay) {
+        rows.push({
+          area: area.id,
+          horizonH: h,
+          day,
+          n: c.n,
+          p50Nm: r(histQuantile(c.err, 0.5)),
+          p90Nm: r(histQuantile(c.err, 0.9)),
+          baselineP50Nm: r(histQuantile(c.base, 0.5)),
+        });
+      }
+    }
+  }
+  return rows.sort((x, y) => (x.day < y.day ? -1 : x.day > y.day ? 1 : 0));
 }
