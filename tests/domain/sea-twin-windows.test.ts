@@ -22,10 +22,12 @@ describe('Sea twin weather windows (Task 13, Track A3)', () => {
     for (const a of SEA_TWIN_AREAS) expect(isInBox(WINDOW_POINTS[a.id].lat, WINDOW_POINTS[a.id].lon, a.observeBox)).toBe(true);
   });
 
-  it('opens only when both wave and wind are within the limits, and is unknown without data', () => {
+  it('opens only when both wave and wind are within the limits, closes on either, and is unknown otherwise', () => {
     expect(windowState({ waveHeightM: WINDOW_LIMITS.waveHeightM, windKn: WINDOW_LIMITS.windKn })).toBe('open');
     expect(windowState({ waveHeightM: 2.5, windKn: 10 })).toBe('closed');
     expect(windowState({ waveHeightM: 1, windKn: 30 })).toBe('closed');
+    // Wind alone over its limit closes the window even with no wave data.
+    expect(windowState({ waveHeightM: null, windKn: 30 })).toBe('closed');
     expect(windowState({ waveHeightM: null, windKn: 10 })).toBe('unknown');
     expect(windowState(null)).toBe('unknown');
   });
@@ -51,15 +53,21 @@ describe('Sea twin weather windows (Task 13, Track A3)', () => {
     const sum = buildWindowsSummary(state, T0 + 6 * H);
     const g = sum.areas.find((a) => a.area === 'gibraltar')!;
     const h6 = g.horizons.find((h) => h.horizonH === 6)!;
-    expect(h6).toMatchObject({ n: 1, waveErrP50M: 0.5, windErrP50Kn: 1, stateHitRate: 0, measured: false });
+    expect(h6).toMatchObject({ n: 1, nWave: 1, nState: 1, waveErrP50M: 0.5, windErrP50Kn: 1, stateHitRate: 0, measured: false });
     expect(g.currentState).toBe('closed');
     expect(state.daily['gibraltar|6|state']).toBeDefined();
   });
 
-  it('keeps no forecast for an hour with missing data', () => {
+  it('scores wind alone where the service has no wave height, and keeps no forecast without wind', () => {
     const state = emptyWindowsState();
     runWindows(state, [{ area: 'gibraltar', current: s(T0, null, 10), hourly: [s(T0 + 6 * H, null, 10)], provider: null }], T0);
-    expect(state.pending['gibraltar|6']).toBeUndefined();
+    expect(state.pending['gibraltar|6']).toHaveLength(1);
+    runWindows(state, [{ area: 'gibraltar', current: s(T0 + 6 * H, null, 14), hourly: [], provider: null }], T0 + 6 * H);
+    const h6 = buildWindowsSummary(state, T0 + 6 * H).areas.find((a) => a.area === 'gibraltar')!.horizons.find((h) => h.horizonH === 6)!;
+    expect(h6).toMatchObject({ n: 1, nWave: 0, nState: 0, waveErrP50M: null, windErrP50Kn: 4, stateHitRate: null });
+    const none = emptyWindowsState();
+    runWindows(none, [{ area: 'gibraltar', current: null, hourly: [s(T0 + 6 * H, 1, null)], provider: null }], T0);
+    expect(none.pending['gibraltar|6']).toBeUndefined();
   });
 
   it('reads the sea-state response and rejects an error body', () => {

@@ -4,8 +4,9 @@
  * For one approach point per area (a pilot station or anchorage), each hourly run reads CAELUS's own
  * sea-state forecast (`/api/v1/sea-state`, Track 0) and marks every coming hour "open" when the
  * significant wave height is at most WINDOW_LIMITS.waveHeightM and the wind at most
- * WINDOW_LIMITS.windKn, "closed" otherwise, and "unknown" when either value is missing. From that it
- * lists when the window opens and closes over the next 48 h.
+ * WINDOW_LIMITS.windKn, "closed" when either known value is over its limit, and "unknown" when a value
+ * is missing and the other one does not already close it. From that it lists when the window opens
+ * and closes over the next 48 h.
  *
  * The same forecast is stored for +6, +24 and +48 h and scored when that hour comes, against the
  * service's own "current" value then: wave and wind error, and whether open/closed was right. A
@@ -41,20 +42,23 @@ export interface WindowSample {
 
 export type WindowStateValue = 'open' | 'closed' | 'unknown';
 
+const known = (x: number | null | undefined): x is number => typeof x === 'number' && Number.isFinite(x);
+
 export function windowState(s: Pick<WindowSample, 'waveHeightM' | 'windKn'> | null | undefined): WindowStateValue {
-  if (!s || s.waveHeightM === null || s.windKn === null || !Number.isFinite(s.waveHeightM) || !Number.isFinite(s.windKn)) return 'unknown';
-  return s.waveHeightM <= WINDOW_LIMITS.waveHeightM && s.windKn <= WINDOW_LIMITS.windKn ? 'open' : 'closed';
+  if (!s) return 'unknown';
+  if ((known(s.waveHeightM) && s.waveHeightM > WINDOW_LIMITS.waveHeightM) || (known(s.windKn) && s.windKn > WINDOW_LIMITS.windKn)) return 'closed';
+  return known(s.waveHeightM) && known(s.windKn) ? 'open' : 'unknown';
 }
 
-/** [madeAtMs, targetMs, waveHeightM, windKn] */
-type PendingWindow = [number, number, number, number];
+/** [madeAtMs, targetMs, waveHeightM or null, windKn] */
+type PendingWindow = [number, number, number | null, number];
 
 export interface WindowsState {
   version: 1;
   /** key `${area}|${horizon}` */
   pending: Record<string, PendingWindow[]>;
-  /** key `${area}|${horizon}`: [scoredAtMs, waveErrM, windErrKn, stateMiss 0|1] */
-  samples: Record<string, Array<[number, number, number, number]>>;
+  /** key `${area}|${horizon}`: [scoredAtMs, waveErrM or null, windErrKn, stateMiss 0|1 or null when either state is unknown] */
+  samples: Record<string, Array<[number, number | null, number, number | null]>>;
   /** Latest run per area: when, the current sample, and the next 48 h. */
   latest: Partial<Record<SeaTwinAreaId, { atMs: number; current: WindowSample | null; hourly: WindowSample[]; provider: string | null }>>;
   /** keys `${area}|${h}|wave`, `|wind`, `|state` (state: 0 right, 1 wrong) */
@@ -90,26 +94,28 @@ export function runWindows(state: WindowsState, inputs: readonly WindowsInput[],
   let scored = 0;
   for (const input of inputs) {
     const cur = input.current;
-    const curOk = cur && cur.waveHeightM !== null && cur.windKn !== null && Math.abs(Date.parse(cur.timeUtc) - nowMs) <= 1.5 * 3_600_000;
+    const curOk = cur && known(cur.windKn) && Math.abs(Date.parse(cur.timeUtc) - nowMs) <= 1.5 * 3_600_000;
     for (const h of WINDOW_HORIZONS_H) {
       const key = `${input.area}|${h}`;
       const keep: PendingWindow[] = [];
       for (const p of state.pending[key] ?? []) {
         if (curOk && Math.abs(Date.parse(cur!.timeUtc) - p[1]) <= MATCH_TOLERANCE_MS) {
-          const waveErr = Math.abs(p[2] - cur!.waveHeightM!);
+          const waveErr = known(p[2]) && known(cur!.waveHeightM) ? Math.abs(p[2] - cur!.waveHeightM) : null;
           const windErr = Math.abs(p[3] - cur!.windKn!);
-          const miss = windowState({ waveHeightM: p[2], windKn: p[3] }) === windowState(cur) ? 0 : 1;
-          (state.samples[key] ??= []).push([nowMs, Math.round(waveErr * 100) / 100, Math.round(windErr * 10) / 10, miss]);
-          addToDaily(state.daily, `${key}|wave`, nowMs, waveErr, waveErr);
+          const predicted = windowState({ waveHeightM: p[2], windKn: p[3] });
+          const observed = windowState(cur);
+          const miss = predicted === 'unknown' || observed === 'unknown' ? null : predicted === observed ? 0 : 1;
+          (state.samples[key] ??= []).push([nowMs, waveErr === null ? null : Math.round(waveErr * 100) / 100, Math.round(windErr * 10) / 10, miss]);
+          if (waveErr !== null) addToDaily(state.daily, `${key}|wave`, nowMs, waveErr, waveErr);
           addToDaily(state.daily, `${key}|wind`, nowMs, windErr, windErr);
-          addToDaily(state.daily, `${key}|state`, nowMs, miss, miss);
+          if (miss !== null) addToDaily(state.daily, `${key}|state`, nowMs, miss, miss);
           scored += 1;
         } else if (nowMs < p[1] + MATCH_TOLERANCE_MS + 3_600_000) {
           keep.push(p);
         }
       }
       const f = sampleNear(input.hourly, nowMs + h * 3_600_000);
-      if (f && f.waveHeightM !== null && f.windKn !== null) keep.push([nowMs, Date.parse(f.timeUtc), f.waveHeightM, f.windKn]);
+      if (f && known(f.windKn)) keep.push([nowMs, Date.parse(f.timeUtc), known(f.waveHeightM) ? f.waveHeightM : null, f.windKn]);
       if (keep.length) state.pending[key] = keep;
       else delete state.pending[key];
     }
@@ -163,7 +169,12 @@ export function windowChanges(hourly: readonly WindowSample[], fromMs: number): 
 
 export interface WindowHorizonSummary {
   horizonH: WindowHorizon;
+  /** Scored forecasts (wind error is in every one). */
   n: number;
+  /** Of them, with wave height on both sides. */
+  nWave: number;
+  /** Of them, with a known open/closed call on both sides. */
+  nState: number;
   waveErrP50M: number | null;
   waveErrP90M: number | null;
   windErrP50Kn: number | null;
@@ -200,16 +211,19 @@ export function buildWindowsSummary(state: WindowsState, nowMs: number): Windows
     const latest = state.latest[a.id];
     const horizons = WINDOW_HORIZONS_H.map((h) => {
       const s = state.samples[`${a.id}|${h}`] ?? [];
-      const wave = s.map((x) => x[1]).sort((p, q) => p - q);
+      const wave = s.map((x) => x[1]).filter((x): x is number => x !== null).sort((p, q) => p - q);
       const wind = s.map((x) => x[2]).sort((p, q) => p - q);
+      const calls = s.map((x) => x[3]).filter((x): x is number => x !== null);
       return {
         horizonH: h,
         n: s.length,
+        nWave: wave.length,
+        nState: calls.length,
         waveErrP50M: r(quantile(wave, 0.5)),
         waveErrP90M: r(quantile(wave, 0.9)),
         windErrP50Kn: r(quantile(wind, 0.5), 1),
         windErrP90Kn: r(quantile(wind, 0.9), 1),
-        stateHitRate: s.length ? r(s.filter((x) => x[3] === 0).length / s.length, 3) : null,
+        stateHitRate: calls.length ? r(calls.filter((x) => x === 0).length / calls.length, 3) : null,
         measured: s.length >= WINDOW_MIN_SAMPLES_TO_SHOW,
       };
     });
