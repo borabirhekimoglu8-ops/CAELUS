@@ -24,6 +24,7 @@ export const CAELUS_FEATURE_FLAGS = [
   'crisis_room',
   'agency_one_click',
   'photo_damage_note',
+  'captain_voice',
 ] as const;
 
 export type CaelusFeatureFlag = (typeof CAELUS_FEATURE_FLAGS)[number];
@@ -65,6 +66,8 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   agency_one_click: false,
   // Prompt 27 (Part A.8): damage or rust note under a ship photo; Gemma 4 drafts, a member confirms.
   photo_damage_note: false,
+  // Prompt 27 (Part B.4, 24.6): hands-free voice questions on the bridge night screen (Web Speech API).
+  captain_voice: false,
 };
 
 export function isCaelusFeatureFlag(name: string): name is CaelusFeatureFlag {
