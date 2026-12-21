@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type maplibregl from 'maplibre-gl';
 import type { LiveAisVesselTarget } from '../services/liveMaritimeFeeds';
 import type { SeaTwinAccuracy, SeaTwinHorizon } from '../domain/seaTwin/accuracy';
@@ -38,7 +38,33 @@ const SRC = {
 } as const;
 
 type Lang = 'tr' | 'en' | 'el' | 'fr';
-type Tab = 'future' | 'accuracy' | 'queue' | 'ports' | 'windows';
+type Tab = 'future' | 'accuracy' | 'queue' | 'ports' | 'windows' | 'twin';
+
+/** The 3D port twin (Track A4) loads three.js only when it is opened. */
+const PortTwin3DLazy = lazy(() => import('./PortTwin3D'));
+
+const TWIN_COPY: Record<Lang, { tab: string; what: string; open: string }> = {
+  tr: {
+    tab: '3B ikiz',
+    what: 'Rotterdam limanı 3B: OSM rıhtım, iskele ve demir yerleri; saatlik AIS gemileri boylarıyla. Zaman düğmeleri yalnız ölçülmüş ufukları açar.',
+    open: 'Rotterdam 3B ikizini aç',
+  },
+  en: {
+    tab: '3D twin',
+    what: 'Port of Rotterdam in 3D: OSM quays, piers and anchorages; hourly AIS ships at their length. The time buttons open measured horizons only.',
+    open: 'Open the Rotterdam 3D twin',
+  },
+  el: {
+    tab: '3Δ δίδυμο',
+    what: 'Λιμάνι του Ρότερνταμ σε 3Δ: κρηπιδώματα, προβλήτες και αγκυροβόλια από το OSM· ωριαία πλοία AIS στο μήκος τους. Μόνο μετρημένοι ορίζοντες.',
+    open: 'Άνοιγμα του 3Δ διδύμου του Ρότερνταμ',
+  },
+  fr: {
+    tab: 'Jumeau 3D',
+    what: 'Port de Rotterdam en 3D : quais, jetées et mouillages OSM ; navires AIS horaires à leur longueur. Seuls les horizons mesurés sont proposés.',
+    open: 'Ouvrir le jumeau 3D de Rotterdam',
+  },
+};
 
 /** Strait and anchorage queue tab (Track A3). */
 const QUEUE_COPY: Record<Lang, {
@@ -471,6 +497,8 @@ export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels 
   const pw = PW_COPY[pickLang(locale)];
   const [ports, setPorts] = useState<SummaryState<CongestionSummary>>({ kind: 'idle' });
   const [windows, setWindows] = useState<SummaryState<WindowsSummary>>({ kind: 'idle' });
+  const tw = TWIN_COPY[pickLang(locale)];
+  const [twinOpen, setTwinOpen] = useState(false);
 
   useEffect(() => {
     if (!enabled || !open || tab !== 'ports' || ports.kind !== 'idle') return;
@@ -644,6 +672,7 @@ export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels 
             {tabBtn('queue', qc.tab)}
             {tabBtn('ports', pw.tabPorts)}
             {tabBtn('windows', pw.tabWindows)}
+            {tabBtn('twin', tw.tab)}
           </div>
           {(tab === 'future' || tab === 'accuracy') && acc.kind === 'loading' && <span style={{ color: '#A8A29E' }}>{c.loading}</span>}
           {(tab === 'future' || tab === 'accuracy') && acc.kind === 'unreachable' && (
@@ -706,12 +735,30 @@ export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels 
           {tab === 'queue' && <QueuePanel state={queue} qc={qc} c={c} />}
           {tab === 'ports' && <PortsPanel state={ports} pw={pw} />}
           {tab === 'windows' && <WindowsPanel state={windows} pw={pw} />}
+          {tab === 'twin' && (
+            <>
+              <span style={{ color: '#D6D3D1' }}>{tw.what}</span>
+              <button
+                type="button"
+                data-testid="port-twin-open"
+                onClick={() => setTwinOpen(true)}
+                style={{ alignSelf: 'flex-start', background: '#FBBF24', color: '#1C1917', border: '1px solid #FBBF24', borderRadius: '0px', padding: '4px 10px', fontSize: '11px', fontWeight: 700, cursor: 'pointer' }}
+              >
+                {tw.open}
+              </button>
+            </>
+          )}
           {acc.kind === 'ok' && (tab === 'future' || tab === 'accuracy') && (
             <span style={{ color: '#A8A29E', fontSize: '11px' }}>
               {`${c.days(acc.data.daysScored ?? scoredDays(acc.data.firstRunAtUtc, Date.now()), acc.data.runs)} ${c.source}: AIS (Digitraffic, AISHub) · ${acc.data.generatedAtUtc.slice(0, 16).replace('T', ' ')} UTC`}
             </span>
           )}
         </aside>
+      )}
+      {twinOpen && (
+        <Suspense fallback={null}>
+          <PortTwin3DLazy port="NLRTM" locale={locale} accuracy={acc.kind === 'ok' ? acc.data : null} onClose={() => setTwinOpen(false)} />
+        </Suspense>
       )}
     </div>
   );

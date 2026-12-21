@@ -23,7 +23,7 @@ export interface PortTwinDef {
 }
 
 export const PORT_TWINS: readonly PortTwinDef[] = [
-  { unlocode: 'NLRTM', name: 'Rotterdam (Maasvlakte, Europoort, Botlek)', area: 'rotterdam_approaches', box: [51.86, 3.9, 52.02, 4.4] },
+  { unlocode: 'NLRTM', name: 'Rotterdam (Maasvlakte, Europoort, Botlek)', area: 'rotterdam_approaches', box: [51.86, 3.3, 52.12, 4.4] },
 ];
 
 export type PortTwinCategory = 'tug' | 'pilot' | 'tanker' | 'cargo' | 'passenger' | 'service' | 'other';
@@ -68,6 +68,8 @@ export interface PortTwinShip {
   lon: number;
   /** True heading if sent, else course over ground, else null (drawn without direction). */
   headingDeg: number | null;
+  /** Course over ground as sent, for the future view's projection (scored with COG, not heading). */
+  cogDeg: number | null;
   sogKn: number | null;
   navStatus: number | null;
   category: PortTwinCategory;
@@ -110,6 +112,7 @@ export function buildPortTwinSnapshot(def: PortTwinDef, fixes: Iterable<PortTwin
       lat: round(f.lat, 5),
       lon: round(f.lon, 5),
       headingDeg: heading === null ? null : Math.round(heading),
+      cogDeg: typeof f.cogDeg === 'number' && f.cogDeg >= 0 && f.cogDeg < 360 ? Math.round(f.cogDeg) : null,
       sogKn: f.sogKn === null ? null : round(f.sogKn, 1),
       navStatus: f.navStatus,
       category,
