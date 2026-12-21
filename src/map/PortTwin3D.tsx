@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { sharedWebGLRenderer } from '../three/sharedWebGLRenderer';
@@ -413,7 +414,8 @@ export default function PortTwin3D({ port, locale, accuracy, onClose }: PortTwin
     cursor: enabled ? 'pointer' : 'not-allowed',
   });
 
-  return (
+  // Portalled to <body>: the sea twin control sits in its own stacking context under the route panel.
+  return createPortal(
     <div
       data-testid="port-twin-3d"
       data-webgl={webgl}
@@ -432,7 +434,7 @@ export default function PortTwin3D({ port, locale, accuracy, onClose }: PortTwin
         transform: 'translateX(-50%)',
         width: 'min(980px, 94vw)',
         height: 'min(640px, 82vh)',
-        zIndex: 40,
+        zIndex: 1000,
         background: 'rgba(12, 10, 6, 0.97)',
         border: '1px solid #FBBF24',
         color: '#F5F5F4',
@@ -506,6 +508,7 @@ export default function PortTwin3D({ port, locale, accuracy, onClose }: PortTwin
           © OpenStreetMap contributors (ODbL)
         </a>
       </span>
-    </div>
+    </div>,
+    document.body
   );
 }
