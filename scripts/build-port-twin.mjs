@@ -13,7 +13,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 // Keep in step with PORT_TWINS in src/domain/seaTwin/portTwin.ts.
-const PORTS = [{ unlocode: 'NLRTM', box: [51.86, 3.3, 52.12, 4.4] }];
+const PORTS = [
+  { unlocode: 'NLRTM', box: [51.86, 3.3, 52.12, 4.4] },
+  { unlocode: 'SGSIN', box: [1.15, 103.6, 1.36, 104.1] },
+  { unlocode: 'USHOU', box: [29.15, -95.3, 29.78, -94.55] },
+];
 const ENDPOINT = 'https://overpass-api.de/api/interpreter';
 const UA = 'CAELUS-Maritime port-twin builder (+https://github.com/borabirhekimoglu8-ops/CAELUS)';
 
@@ -114,7 +118,11 @@ async function main() {
   const outDir = arg('out-dir', '/tmp/port-twin');
   const input = arg('input', '');
   fs.mkdirSync(outDir, { recursive: true });
+  let first = true;
   for (const port of PORTS) {
+    // One query at a time, with a pause, to stay polite to the public Overpass server.
+    if (!first && !input) await new Promise((r) => setTimeout(r, 10_000));
+    first = false;
     const overpass = input ? JSON.parse(fs.readFileSync(input, 'utf8')) : await fetchOverpass(overpassQuery(port.box));
     const features = toFeatures(overpass);
     const counts = {};

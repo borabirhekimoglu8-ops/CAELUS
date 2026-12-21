@@ -15,6 +15,15 @@ describe('Port twin (Task 13, Track A4)', () => {
     }
   });
 
+  it('covers three ports on three continents, each inside its area predict box so its bands apply', () => {
+    expect(PORT_TWINS.map((p) => p.unlocode)).toEqual(['NLRTM', 'SGSIN', 'USHOU']);
+    expect(new Set(PORT_TWINS.map((p) => p.area)).size).toBe(3);
+    for (const p of PORT_TWINS) {
+      const area = SEA_TWIN_AREAS.find((a) => a.id === p.area)!;
+      expect(isInBox(p.box[0], p.box[1], area.predictBox) && isInBox(p.box[2], p.box[3], area.predictBox)).toBe(true);
+    }
+  });
+
   it('classes AIS ship types', () => {
     expect(categoryOf(52)).toBe('tug');
     expect(categoryOf(50)).toBe('pilot');
