@@ -23,11 +23,16 @@ import {
   resolveInitialOceanPerfTier,
 } from '../domain/oceanIntro/oceanPerfTier';
 import { TelemetryNumber } from '../components/motion/TelemetryNumber';
+import { fetchAisVesselTrack, type AisVesselTrackReply } from '../contracts/aisHistory';
 import {
   buildFading24hShipTrailsGeoJson,
   buildShipStatusRingsGeoJson,
   computeShipLocalSolarPhase,
+  summarizeStoredTrailCoverage,
 } from './oceanMapLifeModel';
+
+const MAX_TRACK_FETCH_VESSELS = 24;
+const TRACK_CACHE_TTL_MS = 5 * 60_000;
 
 const TRAIL_SOURCE_ID = 'caelus-ocean-trails-24h';
 /** The own ship's icon layer in MaritimeMapScene. */
@@ -52,6 +57,13 @@ export interface OceanMapLifeLayerProps {
   seaSample: SeaStateSample | null;
   loaMeters: number;
   beamMeters: number;
+  /** Optional injected track loader for deterministic component tests. */
+  loadVesselTrack?: (mmsi: string, hours: number, signal?: AbortSignal) => Promise<AisVesselTrackReply>;
+}
+
+function formatCoverageHours(hours: number): string {
+  const rounded = Math.round(hours * 10) / 10;
+  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
 }
 
 export const OceanMapLifeLayer: React.FC<OceanMapLifeLayerProps> = ({
@@ -67,27 +79,110 @@ export const OceanMapLifeLayer: React.FC<OceanMapLifeLayerProps> = ({
   seaSample,
   loaMeters,
   beamMeters,
+  loadVesselTrack,
 }) => {
   const copy = OCEAN_INTRO_COPY[locale] ?? OCEAN_INTRO_COPY.en;
   const reduced = prefersReducedMotion();
   const perfTier = useMemo(() => resolveInitialOceanPerfTier(reduced), [reduced]);
-  const historyRef = useRef<Map<string, Array<[number, number]>>>(new Map());
+  const trackCacheRef = useRef<Map<string, { fetchedAtMs: number; reply: AisVesselTrackReply }>>(
+    new Map()
+  );
+  const [storedCoordsByMmsi, setStoredCoordsByMmsi] = useState<
+    ReadonlyMap<string, ReadonlyArray<[number, number]>>
+  >(() => new Map());
+  const [coverageHoursByMmsi, setCoverageHoursByMmsi] = useState<ReadonlyMap<string, number>>(
+    () => new Map()
+  );
+  const [pointsCountByMmsi, setPointsCountByMmsi] = useState<ReadonlyMap<string, number>>(
+    () => new Map()
+  );
   const [phaseTick, setPhaseTick] = useState<number>(0);
 
-  // Accumulate real AIS fix history per MMSI for 24h fading ship trails
-  useEffect(() => {
-    const mapHist = historyRef.current;
+  const visibleMmsis = useMemo(() => {
+    const unique: string[] = [];
+    const seen = new Set<string>();
     for (const v of liveAisVessels) {
-      if (!Number.isFinite(v.lon) || !Number.isFinite(v.lat)) continue;
-      const arr = mapHist.get(v.mmsi) ?? [];
-      const last = arr[arr.length - 1];
-      if (!last || Math.abs(last[0] - v.lon) > 1e-4 || Math.abs(last[1] - v.lat) > 1e-4) {
-        arr.push([v.lon, v.lat]);
-        if (arr.length > 48) arr.shift();
-        mapHist.set(v.mmsi, arr);
-      }
+      const mmsi = (v.mmsi ?? '').trim();
+      if (!/^\d{9}$/.test(mmsi) || seen.has(mmsi)) continue;
+      seen.add(mmsi);
+      unique.push(mmsi);
+      if (unique.length >= MAX_TRACK_FETCH_VESSELS) break;
     }
+    return unique;
   }, [liveAisVessels]);
+  const visibleMmsiKey = visibleMmsis.join(',');
+
+  // Prompt 26.2 (21.6): fetch stored 24 h AIS tracks from `/api/v1/ais/track/:mmsi?hours=24`
+  // instead of accumulating in-memory fixes or drawing estimated wakes.
+  useEffect(() => {
+    if (!enabled) return;
+    if (visibleMmsis.length === 0) {
+      setStoredCoordsByMmsi(new Map());
+      setCoverageHoursByMmsi(new Map());
+      setPointsCountByMmsi(new Map());
+      return;
+    }
+
+    const controller = new AbortController();
+    let cancelled = false;
+    const fetcher =
+      loadVesselTrack ??
+      ((mmsi: string, hours: number, signal?: AbortSignal) =>
+        fetchAisVesselTrack(mmsi, hours, fetch, signal));
+
+    const applySnapshot = () => {
+      const nextCoords = new Map<string, ReadonlyArray<[number, number]>>();
+      const nextCoverage = new Map<string, number>();
+      const nextCounts = new Map<string, number>();
+      for (const mmsi of visibleMmsis) {
+        const cached = trackCacheRef.current.get(mmsi);
+        if (!cached) continue;
+        const pts: Array<[number, number]> = cached.reply.points.map((p) => [p.lon, p.lat]);
+        nextCounts.set(mmsi, pts.length);
+        nextCoverage.set(mmsi, cached.reply.coverageHours);
+        if (pts.length >= 2) {
+          nextCoords.set(mmsi, pts);
+        }
+      }
+      setStoredCoordsByMmsi(nextCoords);
+      setCoverageHoursByMmsi(nextCoverage);
+      setPointsCountByMmsi(nextCounts);
+    };
+
+    const nowMs = Date.now();
+    const toFetch = visibleMmsis.filter((mmsi) => {
+      const cached = trackCacheRef.current.get(mmsi);
+      return !cached || nowMs - cached.fetchedAtMs >= TRACK_CACHE_TTL_MS;
+    });
+
+    if (toFetch.length === 0) {
+      applySnapshot();
+      return () => {
+        cancelled = true;
+        controller.abort();
+      };
+    }
+
+    void Promise.all(
+      toFetch.map(async (mmsi) => {
+        try {
+          const reply = await fetcher(mmsi, 24, controller.signal);
+          if (!cancelled) {
+            trackCacheRef.current.set(mmsi, { fetchedAtMs: Date.now(), reply });
+          }
+        } catch {
+          // Offline or aborted: keep store honest (no estimated trail invented).
+        }
+      })
+    ).then(() => {
+      if (!cancelled) applySnapshot();
+    });
+
+    return () => {
+      cancelled = true;
+      controller.abort();
+    };
+  }, [enabled, loadVesselTrack, visibleMmsiKey, visibleMmsis]);
 
   const effectiveWindKn = seaSample?.windKn ?? windSpeedKnots;
   const effectiveWindDir = seaSample?.windFromDeg ?? windDirectionDeg;
@@ -125,8 +220,8 @@ export const OceanMapLifeLayer: React.FC<OceanMapLifeLayerProps> = ({
     try {
       if (!map.isStyleLoaded()) return;
 
-      // 1. Glowing 24h fading ship trails
-      const trailsData = buildFading24hShipTrailsGeoJson(liveAisVessels, historyRef.current);
+      // 1. Glowing 24h fading ship trails (stored AIS track points only — zero estimated wake)
+      const trailsData = buildFading24hShipTrailsGeoJson(liveAisVessels, storedCoordsByMmsi);
       const existingTrailSrc = map.getSource(TRAIL_SOURCE_ID) as maplibregl.GeoJSONSource | undefined;
       if (existingTrailSrc) {
         existingTrailSrc.setData(trailsData);
@@ -227,7 +322,7 @@ export const OceanMapLifeLayer: React.FC<OceanMapLifeLayerProps> = ({
     } catch {
       // Ignore MapLibre style-reload races safely
     }
-  }, [effectiveWindKn, enabled, liveAisVessels, map, routeCoords, styleVersion]);
+  }, [effectiveWindKn, enabled, liveAisVessels, map, routeCoords, storedCoordsByMmsi, styleVersion]);
 
   // Prompt 21.6: the own ship's icon swings with the real roll and wave period at its position.
   const wavePeriodS = seaSample?.wavePeriodS ?? null;
@@ -285,6 +380,17 @@ export const OceanMapLifeLayer: React.FC<OceanMapLifeLayerProps> = ({
     }, intervalMs);
     return () => window.clearInterval(timer);
   }, [enabled, map, perfTier, reduced]);
+
+  const trailCoverage = useMemo(
+    () => summarizeStoredTrailCoverage(coverageHoursByMmsi, pointsCountByMmsi),
+    [coverageHoursByMmsi, pointsCountByMmsi]
+  );
+  const trailCoverageLabel =
+    !trailCoverage.hasAnyRecord || !trailCoverage.hasDrawableTrack
+      ? copy.trailNoRecordLabel
+      : trailCoverage.maxCoverageHours >= 24
+        ? copy.trailFull24hLabel
+        : copy.trailShortRecordLabel.replace('{h}', formatCoverageHours(trailCoverage.maxCoverageHours));
 
   if (!enabled) return null;
 
@@ -418,6 +524,13 @@ export const OceanMapLifeLayer: React.FC<OceanMapLifeLayerProps> = ({
         {isStorm && (
           <span style={{ color: '#FBBF24', fontWeight: 700 }}>{copy.stormActiveLabel}</span>
         )}
+        <span
+          data-testid="map-ocean-trail-coverage"
+          data-coverage-hours={trailCoverage.maxCoverageHours}
+          style={{ color: trailCoverage.hasDrawableTrack ? '#2DD4BF' : '#94A3B8' }}
+        >
+          {trailCoverageLabel}
+        </span>
       </div>
     </>
   );

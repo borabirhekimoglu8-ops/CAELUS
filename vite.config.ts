@@ -91,6 +91,7 @@ function caelusEdgeFunctionsPlugin(): Plugin {
     '/api/v1/navwarnings': '/functions/api/v1/navwarnings.ts',
     '/api/v1/entities': '/functions/api/v1/entities/index.ts',
     '/api/v1/flags': '/functions/api/v1/flags.ts',
+    '/api/v1/ais/history/coverage': '/functions/api/v1/ais/history/coverage.ts',
     '/api/v1/network/coverage': '/functions/api/v1/network/coverage.ts',
     '/api/v1/network/my-stations': '/functions/api/v1/network/my-stations.ts',
   };
@@ -118,6 +119,27 @@ function caelusEdgeFunctionsPlugin(): Plugin {
               jobs: { blender: null, pixal3d: null },
             })
           );
+          return;
+        }
+        const aisTrackMatch = /^\/api\/v1\/ais\/track\/([^/]+)$/.exec(url.pathname);
+        if (aisTrackMatch && req.method === 'GET') {
+          try {
+            const mod = (await server.ssrLoadModule('/functions/api/v1/ais/track/[mmsi].ts')) as {
+              onRequestGet: (ctx: { request: Request; env: object; params: { mmsi: string } }) => Promise<Response>;
+            };
+            const response = await mod.onRequestGet({
+              request: new Request(url.toString()),
+              env: {},
+              params: { mmsi: decodeURIComponent(aisTrackMatch[1]) },
+            });
+            res.statusCode = response.status;
+            response.headers.forEach((value, key) => res.setHeader(key, value));
+            res.end(Buffer.from(await response.arrayBuffer()));
+          } catch (e) {
+            res.statusCode = 502;
+            res.setHeader('Content-Type', 'application/json; charset=utf-8');
+            res.end(JSON.stringify({ ok: false, error: e instanceof Error ? e.message : 'edge hatası' }));
+          }
           return;
         }
         if (url.pathname.startsWith('/api/v1/marketplace') || url.pathname.startsWith('/api/v1/inbox')) {

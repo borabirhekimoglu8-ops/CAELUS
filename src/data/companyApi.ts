@@ -4,7 +4,17 @@
  */
 import type { z } from 'zod';
 import type { CompanyRole, FieldSource, ShipPhotoView } from '../domain/company/shipFields';
-import { MembersResponseSchema, SessionResponseSchema, ShipsResponseSchema } from '../contracts/companyApi';
+import {
+  CompetitorOverlapReplySchema,
+  MembersResponseSchema,
+  SessionResponseSchema,
+  ShipsResponseSchema,
+  type CompetitorOverlapItem,
+  type CompetitorOverlapReply,
+  type ShipTypeGroup,
+} from '../contracts/companyApi';
+
+export type { CompetitorOverlapItem, CompetitorOverlapReply, ShipTypeGroup };
 
 export interface ApiUser {
   id: string;
@@ -151,6 +161,14 @@ export const companyApi = {
   acceptInvite: (code: string) => call<{ company: CompanyDetail; role: CompanyRole }>('POST', '/api/v1/invites/accept', { code }),
 
   ships: (cid: string) => checked(ShipsResponseSchema, call<{ ships: ApiShip[] }>('GET', `${c(cid)}/ships`)),
+  competitorOverlap: (cid: string, locale?: string) =>
+    checked(
+      CompetitorOverlapReplySchema,
+      call<CompetitorOverlapReply>(
+        'GET',
+        `${c(cid)}/competitors/overlap${locale ? `?locale=${encodeURIComponent(locale)}` : ''}`
+      )
+    ),
   ship: (cid: string, sid: string) => call<{ ship: ApiShip; photos: ApiShipPhoto[] }>('GET', `${c(cid)}/ships/${sid}`),
   createShip: (cid: string, fields: Record<string, unknown>) => call<{ ship: ApiShip }>('POST', `${c(cid)}/ships`, fields),
   updateShip: (cid: string, sid: string, fields: Record<string, unknown>) =>

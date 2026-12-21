@@ -679,6 +679,37 @@ async function handleApiRoute(req, res, reqUrl, distDir) {
     return true;
   }
 
+  // Cloudflare D1 AIS history endpoints: local preview server has no D1 bound, so answer
+  // honestly with an empty store (never proxied to caelus_daemon as a 404 console error).
+  if (pathname === '/api/v1/ais/history/coverage' && (req.method === 'GET' || req.method === 'HEAD')) {
+    sendJson(res, { sources: [] });
+    return true;
+  }
+
+  const aisTrackMatch = /^\/api\/v1\/ais\/track\/([^/]+)$/.exec(pathname);
+  if (aisTrackMatch && (req.method === 'GET' || req.method === 'HEAD')) {
+    const mmsi = decodeURIComponent(aisTrackMatch[1]).trim();
+    if (!/^\d{9}$/.test(mmsi)) {
+      sendJson(res, { ok: false, error: 'INVALID_MMSI' }, 400);
+      return true;
+    }
+    const rawHours = reqUrl.searchParams.get('hours');
+    const requestedHours = rawHours === null || rawHours.trim() === '' ? 24 : Number(rawHours);
+    if (!Number.isInteger(requestedHours) || requestedHours < 1 || requestedHours > 192) {
+      sendJson(res, { ok: false, error: 'INVALID_HOURS' }, 400);
+      return true;
+    }
+    sendJson(res, {
+      ok: true,
+      mmsi,
+      requestedHours,
+      firstObservedUtc: null,
+      coverageHours: 0,
+      points: [],
+    });
+    return true;
+  }
+
   // Reverse-proxy `/api/v1/*` and `/api/fleet/*` to live `caelus_daemon` (`127.0.0.1:8787`) when running
   if (pathname.startsWith('/api/v1/') || pathname.startsWith('/api/fleet/')) {
     const rawBody =
