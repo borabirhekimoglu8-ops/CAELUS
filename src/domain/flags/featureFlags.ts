@@ -19,6 +19,14 @@ export const CAELUS_FEATURE_FLAGS = [
   'company_white_label',
   'route_alternatives',
   'ship_voice',
+  'fuel_emissions',
+  'ship_collab',
+  'crisis_room',
+  'agency_one_click',
+  'photo_damage_note',
+  'captain_voice',
+  'ar_table',
+  'scenario_simulator',
   'public_showcase',
 ] as const;
 
@@ -51,6 +59,22 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   route_alternatives: false,
   // Prompt 27 (Part B.1, 24.1): first-person ship lines from its own records, each with its source.
   ship_voice: false,
+  // Prompt 27 (Part A.6): fuel and emissions screen (CO2 and CII from fuel the user enters, IMO factors shown).
+  fuel_emissions: false,
+  // Prompt 27 (Part A.9): per-ship chat, tasks and activity feed for company members (in-app only).
+  ship_collab: false,
+  // Prompt 27 (Part B.3, 24.5): crisis room incident view; kept in this browser, no outside contact.
+  crisis_room: false,
+  // Prompt 27 (Part A.10): port page fills the marketplace agency request form; the user publishes it.
+  agency_one_click: false,
+  // Prompt 27 (Part A.8): damage or rust note under a ship photo; Gemma 4 drafts, a member confirms.
+  photo_damage_note: false,
+  // Prompt 27 (Part B.4, 24.6): hands-free voice questions on the bridge night screen (Web Speech API).
+  captain_voice: false,
+  // Prompt 27 (Part B.7, 24.9): the ship's studio GLB on a table with WebXR; 3D view where AR is missing.
+  ar_table: false,
+  // Prompt 27 (Part B.6 / 24.8): canal or strait closure scenario (wait or sail round) in the route options drawer.
+  scenario_simulator: false,
   // Prompt 27 (Part B.5 / 24.7): settings card for the company's public verified fleet showcase.
   public_showcase: false,
 };

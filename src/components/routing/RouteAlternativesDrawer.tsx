@@ -9,6 +9,7 @@ import type { SeaRouteComputeOptions } from '../../routing/seaRouteWorkerBridge'
 import type { SafetyProofReport } from '../../core/deterministicQuadEngine';
 import { buildRouteAlternatives, type RouteAlternative } from '../../domain/routing/routeAlternatives';
 import { ROUTE_ALTERNATIVES_COPY } from '../../domain/routing/routeAlternativesCopy';
+import { ClosureScenarioPanel } from './ClosureScenarioPanel';
 
 export type RouteComputer = (
   origin: GlobalPort,
@@ -250,10 +251,14 @@ export const RouteAlternativesPanel: React.FC<RouteAlternativesPanelProps> = ({
 
 export interface RouteAlternativesDrawerProps extends RouteAlternativesPanelProps {
   readonly onClose: () => void;
+  /** `route_alternatives` flag: show the route options list (default on). */
+  readonly showAlternatives?: boolean;
+  /** Prompt 27 (Part B.6 / 24.8) `scenario_simulator` flag: show the closure scenario section. */
+  readonly showScenario?: boolean;
 }
 
 /** Prompt 27 (Part A.7): drawer opened from the top bar, behind the `route_alternatives` flag. */
-export const RouteAlternativesDrawer: React.FC<RouteAlternativesDrawerProps> = ({ onClose, ...panel }) => {
+export const RouteAlternativesDrawer: React.FC<RouteAlternativesDrawerProps> = ({ onClose, showAlternatives = true, showScenario = false, ...panel }) => {
   const { locale } = useI18n();
   const copy = ROUTE_ALTERNATIVES_COPY[locale] ?? ROUTE_ALTERNATIVES_COPY.en;
   return (
@@ -307,7 +312,18 @@ export const RouteAlternativesDrawer: React.FC<RouteAlternativesDrawerProps> = (
           </button>
         </header>
         <div style={{ padding: '16px 18px', overflowY: 'auto', flex: '1 1 auto' }}>
-          <RouteAlternativesPanel {...panel} />
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+            {showAlternatives && <RouteAlternativesPanel {...panel} />}
+            {showScenario && (
+              <ClosureScenarioPanel
+                origin={panel.origin}
+                destination={panel.destination}
+                speedKnots={panel.speedKnots}
+                routeOptions={panel.routeOptions}
+                compute={panel.compute}
+              />
+            )}
+          </div>
         </div>
       </div>
     </div>
