@@ -13,6 +13,7 @@ CAELUS reads its flags at the edge from KV and the app picks them up on the next
 | `compare_mode` | off | Side-by-side comparison of two ships or two ports with trust dots and sources (prompt 27 Part A.2) |
 | `saved_filters` | off | Per-user D1 saved filters bar on filterable screens, max 20 per user (prompt 27 Part A.3) |
 | `night_city_lights` | off | NASA GIBS VIIRS Black Marble night city lights raster layer in night lighting mode (prompt 27 Part A.4) |
+| `route_alternatives` | off | Two or three routes between the chosen ports from the sea router (the shortest, then the same router avoiding one canal or strait it used), each with distance, time at the user's speed and the Z3 rule check; none is shown as safe without a SAT verdict (prompt 27 Part A.7) |
 
 ## Flip a flag without a deploy
 

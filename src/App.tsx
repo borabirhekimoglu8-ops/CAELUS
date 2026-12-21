@@ -160,6 +160,9 @@ const WatchlistNotificationCardLazy = lazy(() =>
 const DroppedDocumentReviewLazy = lazy(() =>
   import('./components/documents/DroppedDocumentReview').then((m) => ({ default: m.DroppedDocumentReview }))
 );
+const RouteAlternativesDrawerLazy = lazy(() =>
+  import('./components/routing/RouteAlternativesDrawer').then((m) => ({ default: m.RouteAlternativesDrawer }))
+);
 const CompareDrawerLazy = lazy(() =>
   import('./components/compare/CompareDrawer').then((m) => ({ default: m.CompareDrawer }))
 );
@@ -560,6 +563,7 @@ const AppInner: React.FC = () => {
   const { prefs: regionalPrefs } = useUserRegionalPrefs();
   const [bridgeNightOpen, setBridgeNightOpen] = useState<boolean>(false);
   const [compareOpen, setCompareOpen] = useState<boolean>(false);
+  const [routeAlternativesOpen, setRouteAlternativesOpen] = useState<boolean>(false);
   const [bridgeClockNow, setBridgeClockNow] = useState<Date>(() => new Date());
   const [bridgePortIana, setBridgePortIana] = useState<string | null>(null);
 
@@ -2290,6 +2294,8 @@ const AppInner: React.FC = () => {
           onToggleBridgeNight={() => setBridgeNightOpen((v) => !v)}
           compareOpen={compareOpen}
           onOpenCompare={featureFlags.compare_mode ? () => setCompareOpen((v) => !v) : undefined}
+          routeAlternativesOpen={routeAlternativesOpen}
+          onOpenRouteAlternatives={featureFlags.route_alternatives ? () => setRouteAlternativesOpen((v) => !v) : undefined}
         />
 
         <div
@@ -2698,6 +2704,22 @@ const AppInner: React.FC = () => {
                 });
                 setIngestJobs((prev) => prev.map((j) => (j.jobId === jobId ? { ...j, summaryTr: summary, targetAction: undefined } : j)));
               }}
+            />
+          </Suspense>
+        )}
+
+        {featureFlags.route_alternatives && routeAlternativesOpen && (
+          <Suspense fallback={null}>
+            <RouteAlternativesDrawerLazy
+              origin={originPort ?? null}
+              destination={destinationPort ?? null}
+              speedKnots={
+                speedOverrideKnots ??
+                (selectedVessel?.serviceSpeedKnots && selectedVessel.serviceSpeedKnots > 0 ? selectedVessel.serviceSpeedKnots : null)
+              }
+              vessel={selectedVessel ?? null}
+              routeOptions={routeOptions}
+              onClose={() => setRouteAlternativesOpen(false)}
             />
           </Suspense>
         )}
