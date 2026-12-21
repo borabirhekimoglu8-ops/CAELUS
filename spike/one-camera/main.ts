@@ -13,7 +13,7 @@ import { PMTiles, Protocol } from 'pmtiles';
 import { registerCaelusPmtilesProtocol } from '../../src/map/pmtilesProtocol';
 
 /** Set by the one-file build for the owner's speed test: the same data carried inside the page. */
-const inline = (window as unknown as { CAELUS_SPIKE?: { basemap: string; ship: object } }).CAELUS_SPIKE;
+const inline = (window as unknown as { CAELUS_SPIKE?: { basemap: string; ship: object; workerUrl?: string } }).CAELUS_SPIKE;
 
 const SHIP_AT: [number, number] = [103.8, 1.17];
 const SHIP_LENGTH_M = 200;
@@ -24,6 +24,8 @@ const STOPS = {
 };
 const FLIGHT_MS = 9000;
 
+// Hosted pages that refuse blob workers ship MapLibre's worker as their own file.
+if (inline?.workerUrl) maplibregl.setWorkerUrl(inline.workerUrl);
 const protocol: Protocol = registerCaelusPmtilesProtocol(maplibregl as never);
 let tileUrl = `pmtiles://${location.origin}/tiles/basemap.pmtiles`;
 if (inline) {
