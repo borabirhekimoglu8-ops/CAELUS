@@ -13,6 +13,7 @@ import { SEA_TWIN_AREAS, isInBox, type SeaTwinAreaId } from './areas';
 import { projectPosition, type ProjectionContext, type ProjectionMethod, type TwinOrigin } from './project';
 import type { QueueState } from './queue';
 import type { CongestionState } from './congestion';
+import type { WindowsState } from './windows';
 
 export const SEA_TWIN_HORIZONS_H = [1, 6, 24, 48] as const;
 export type SeaTwinHorizon = (typeof SEA_TWIN_HORIZONS_H)[number];
@@ -58,6 +59,8 @@ export interface SeaTwinState {
   queue?: QueueState;
   /** Port congestion forecast (src/domain/seaTwin/congestion.ts). */
   congestion?: CongestionState;
+  /** Weather windows (src/domain/seaTwin/windows.ts). */
+  windows?: WindowsState;
 }
 
 export function emptySeaTwinState(): SeaTwinState {

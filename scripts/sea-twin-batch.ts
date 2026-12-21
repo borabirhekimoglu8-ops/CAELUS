@@ -41,6 +41,14 @@ import {
   runCongestion,
   type CongestionPort,
 } from '../src/domain/seaTwin/congestion';
+import {
+  WINDOW_POINTS,
+  buildWindowsSummary,
+  emptyWindowsState,
+  parseSeaStateResponse,
+  runWindows,
+  type WindowsInput,
+} from '../src/domain/seaTwin/windows';
 import { SeaRouter, type MarnetGraphData, type SeaRoute } from '../src/domain/voyage/seaRoute';
 
 function arg(name: string, fallback: string): string {
@@ -55,19 +63,52 @@ const dailyIn = arg('daily-in', '/tmp/sea-twin/published_daily.json');
 const dailyOut = arg('daily-out', '/tmp/sea-twin/sea_twin_daily.json');
 const queueOut = arg('queue-out', '/tmp/sea-twin/sea_twin_queue.json');
 const congestionOut = arg('congestion-out', '/tmp/sea-twin/sea_twin_congestion.json');
+const windowsOut = arg('windows-out', '/tmp/sea-twin/sea_twin_windows.json');
+/** CAELUS's own sea-state service (Track 0). */
+const seaStateBase = arg('sea-state-base', process.env.CAELUS_SEA_STATE_BASE || 'https://app.caelusmaritime.dev');
+
+/** Reads CAELUS's own sea-state forecast at each area's approach point. */
+async function readWindowInputs(): Promise<{ inputs: WindowsInput[]; failed: string[] }> {
+  const inputs: WindowsInput[] = [];
+  const failed: string[] = [];
+  for (const area of SEA_TWIN_AREAS) {
+    const pt = WINDOW_POINTS[area.id];
+    const url = `${seaStateBase}/api/v1/sea-state?lat=${pt.lat}&lon=${pt.lon}&hours=50`;
+    try {
+      const resp = await fetch(url, {
+        headers: { Accept: 'application/json', 'User-Agent': 'CAELUS-Maritime sea-twin-batch' },
+        signal: AbortSignal.timeout(20_000),
+      });
+      const parsed = resp.ok ? parseSeaStateResponse(await resp.json()) : null;
+      if (parsed) inputs.push({ area: area.id, ...parsed });
+      else failed.push(`${area.id} (HTTP ${resp.status})`);
+    } catch (e) {
+      failed.push(`${area.id} (${String(e).slice(0, 80)})`);
+    }
+  }
+  return { inputs, failed };
+}
 
 /** Merges the last published daily histograms into the state. Returns how many days it took. */
 function mergePublishedDaily(state: SeaTwinState): number {
   if (!existsSync(dailyIn)) return 0;
   try {
-    const parsed = JSON.parse(readFileSync(dailyIn, 'utf8')) as { version?: number; daily?: unknown; queueDaily?: unknown; congestionDaily?: unknown };
+    const parsed = JSON.parse(readFileSync(dailyIn, 'utf8')) as {
+      version?: number;
+      daily?: unknown;
+      queueDaily?: unknown;
+      congestionDaily?: unknown;
+      windowsDaily?: unknown;
+    };
     if (parsed.version !== 1) return 0;
     state.queue ??= emptyQueueState();
     state.congestion ??= emptyCongestionState();
+    state.windows ??= emptyWindowsState();
     return (
       mergeDaily((state.daily ??= {}), parsed.daily) +
       mergeDaily(state.queue.daily, parsed.queueDaily) +
-      mergeDaily(state.congestion.daily, parsed.congestionDaily)
+      mergeDaily(state.congestion.daily, parsed.congestionDaily) +
+      mergeDaily(state.windows.daily, parsed.windowsDaily)
     );
   } catch (e) {
     console.error(`published daily history unreadable, not merged: ${String(e)}`);
@@ -148,6 +189,8 @@ async function main(): Promise<void> {
   }
 
   const queue = runQueue((state.queue ??= emptyQueueState()), observations.values(), nowMs);
+  const windowRead = await readWindowInputs();
+  const windowsScored = runWindows((state.windows ??= emptyWindowsState()), windowRead.inputs, nowMs);
   const congestion = runCongestion((state.congestion ??= emptyCongestionState()), observations.values(), nowMs, ctx.congestionPorts, ctx);
   const scored = scoreOrigins(state, observations, nowMs, ctx);
   const added = addOrigins(state, observations.values());
@@ -167,12 +210,15 @@ async function main(): Promise<void> {
       daily: state.daily ?? {},
       queueDaily: state.queue?.daily ?? {},
       congestionDaily: state.congestion?.daily ?? {},
+      windowsDaily: state.windows?.daily ?? {},
     })
   );
   const queueSummary = buildQueueSummary(state.queue, nowMs);
   writeFileSync(queueOut, JSON.stringify(queueSummary, null, 1));
   const congestionSummary = buildCongestionSummary(state.congestion, nowMs, ctx.congestionPorts);
   writeFileSync(congestionOut, JSON.stringify(congestionSummary, null, 1));
+  const windowsSummary = buildWindowsSummary(state.windows, nowMs);
+  writeFileSync(windowsOut, JSON.stringify(windowsSummary, null, 1));
 
   const shown = accuracy.buckets.filter((b) => b.method === 'all' && b.n > 0);
   const lines = [
@@ -211,6 +257,17 @@ async function main(): Promise<void> {
         (p) =>
           `| ${p.unlocode} ${p.name} | ${p.area} | ${p.forecastNext24h ?? ''} | ${p.arrivalsLast24h} | ${p.n} | ${p.p50Ships ?? ''} / ${p.p90Ships ?? ''} | ${p.baselineP50Ships ?? ''} / ${p.baselineP90Ships ?? ''} |`
       ),
+    ''
+  );
+  lines.push(
+    `Weather windows (wave <= ${windowsSummary.limits.waveHeightM} m and wind <= ${windowsSummary.limits.windKn} kn, CAELUS sea-state service at ${seaStateBase}). Areas read: ${windowRead.inputs.length}/${SEA_TWIN_AREAS.length}${windowRead.failed.length ? ` (failed: ${windowRead.failed.join(', ')})` : ''}. Forecasts scored this run: ${windowsScored}.`,
+    '',
+    '| Area | Now | Wave (m) | Wind (kn) | Next change | Scored 6/24/48 h |',
+    '|---|---|---|---|---|---|',
+    ...windowsSummary.areas.map((a) => {
+      const next = a.changes[1];
+      return `| ${a.area} | ${a.currentState} | ${a.current?.waveHeightM ?? ''} | ${a.current?.windKn ?? ''} | ${next ? `${next.state} in ${next.hoursAhead} h` : ''} | ${a.horizons.map((h) => h.n).join(' / ')} |`;
+    }),
     ''
   );
   writeFileSync(summaryOut, lines.join('\n'));
