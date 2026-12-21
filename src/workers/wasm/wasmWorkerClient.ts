@@ -26,6 +26,7 @@ import {
   type CompoundShockInput as FinanceCompoundShockInput,
   type MonteCarloResult as FinanceMonteCarloResult,
 } from '../../engines/finance/compoundShock';
+import { serveWorkerAssetRequests } from '../../platform/workerWasmAsset';
 import type { WorkerRequest, WorkerResponse } from './worker-rpc';
 
 type WorkerSlotKey = 'montecarlo' | 'compound' | 'nash' | 'milp';
@@ -63,6 +64,7 @@ function getChannel(slot: WorkerSlotKey): WorkerChannel | null {
 
   try {
     const worker = createWorkerInstance(slot);
+    serveWorkerAssetRequests(worker);
     const pending = new Map<
       string,
       { resolve: (v: unknown) => void; reject: (e: unknown) => void; timer: number }

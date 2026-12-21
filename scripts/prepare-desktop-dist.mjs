@@ -7,10 +7,11 @@
  * 1. `wasm/z3-built.wasm.data` holds the raw Z3 WebAssembly instead of the gzip copy. Tauri
  *    compresses every embedded asset with brotli, which packs the raw binary far smaller than
  *    gzip does. The loader in `src/core/z3RouteSolver.ts` already accepts both forms.
- * 2. The photo-to-3D vessel mask model (`models/u2netp.onnx`) and the ONNX Runtime WebAssembly
- *    are left out of the installer. The app downloads them from https://app.caelusmaritime.dev
- *    the first time they are used, checks each against the SHA-256 recorded here and keeps them
- *    in the app's cache (see `src/platform/dataAccess.ts`).
+ * 2. The photo-to-3D vessel mask model (`models/u2netp.onnx`), the ONNX Runtime WebAssembly and the
+ *    HiGHS optimizer WebAssembly are left out of the installer. The app downloads them from
+ *    https://app.caelusmaritime.dev the first time they are used, checks each against the SHA-256
+ *    recorded here and keeps them in the app's cache (see `src/platform/dataAccess.ts`). Workers
+ *    ask the main window for them (`src/platform/workerWasmAsset.ts`).
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -57,7 +58,14 @@ export function prepareDesktopDist(repoRoot = path.resolve(path.dirname(fileURLT
   if (ortWasm.length !== 1) {
     throw new Error(`[prepare-desktop-dist] ONNX Runtime WebAssembly bulunamadı ya da birden fazla: ${ortWasm.join(', ')}`);
   }
-  const onDemandPaths = ['/models/u2netp.onnx', ...ortWasm];
+  const highsWasm = fs
+    .readdirSync(assetsDir)
+    .filter((name) => /^highs-[\w-]+\.wasm$/.test(name))
+    .map((name) => `/assets/${name}`);
+  if (highsWasm.length !== 1) {
+    throw new Error(`[prepare-desktop-dist] HiGHS WebAssembly bulunamadı ya da birden fazla: ${highsWasm.join(', ')}`);
+  }
+  const onDemandPaths = ['/models/u2netp.onnx', ...ortWasm, ...highsWasm];
   const assets = onDemandPaths.map((urlPath) => {
     const file = path.join(outDir, urlPath.slice(1));
     const bytes = fs.readFileSync(file);
