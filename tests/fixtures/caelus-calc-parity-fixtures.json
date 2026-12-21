@@ -1,0 +1,206 @@
+{
+  "routeFeasibilitySat": {
+    "vessel_draft_m": 6.2,
+    "block_coefficient": 0.6,
+    "service_speed_kn": 18.0,
+    "min_speed_kn": 8.0,
+    "required_min_ukc_m": 1.0,
+    "max_sig_wave_m": 3.5,
+    "fuel_on_board_t": 40.0,
+    "fuel_reserve_fraction": 0.25,
+    "fuel_t_per_nm_at_service_speed": 0.09,
+    "earliest_departure_ms": 1796000000000,
+    "latest_departure_ms": 1796003600000,
+    "berth_window_open_ms": 1796021600000,
+    "berth_window_close_ms": 1796027000000,
+    "cert_expiry_ms": 1798592000000,
+    "legs": [
+      {
+        "leg_id": "departure_channel",
+        "distance_nm": 3.0,
+        "charted_min_depth_m": 9.0,
+        "forecast_sig_wave_m": 0.6,
+        "visibility_nm": 5.0
+      },
+      {
+        "leg_id": "open_sea",
+        "distance_nm": 95.0,
+        "charted_min_depth_m": 80.0,
+        "forecast_sig_wave_m": 1.8,
+        "visibility_nm": 6.0
+      },
+      {
+        "leg_id": "fog_approach",
+        "distance_nm": 4.0,
+        "charted_min_depth_m": 10.5,
+        "forecast_sig_wave_m": 0.8,
+        "visibility_nm": 1.5
+      }
+    ]
+  },
+  "routeFeasibilityStorm": {
+    "vessel_draft_m": 6.2,
+    "block_coefficient": 0.6,
+    "service_speed_kn": 18.0,
+    "min_speed_kn": 8.0,
+    "required_min_ukc_m": 1.0,
+    "max_sig_wave_m": 3.5,
+    "fuel_on_board_t": 40.0,
+    "fuel_reserve_fraction": 0.25,
+    "fuel_t_per_nm_at_service_speed": 0.09,
+    "earliest_departure_ms": 1796000000000,
+    "latest_departure_ms": 1796003600000,
+    "berth_window_open_ms": 1796021600000,
+    "berth_window_close_ms": 1796027000000,
+    "cert_expiry_ms": 1798592000000,
+    "legs": [
+      {
+        "leg_id": "departure_channel",
+        "distance_nm": 3.0,
+        "charted_min_depth_m": 9.0,
+        "forecast_sig_wave_m": 0.6,
+        "visibility_nm": 5.0
+      },
+      {
+        "leg_id": "open_sea",
+        "distance_nm": 95.0,
+        "charted_min_depth_m": 80.0,
+        "forecast_sig_wave_m": 4.2,
+        "visibility_nm": 6.0
+      },
+      {
+        "leg_id": "fog_approach",
+        "distance_nm": 4.0,
+        "charted_min_depth_m": 10.5,
+        "forecast_sig_wave_m": 0.8,
+        "visibility_nm": 1.5
+      }
+    ]
+  },
+  "hydromechEta": {
+    "distance_nm": 120.0,
+    "heading_deg": 90.0,
+    "ordered_stw_knots": 14.0,
+    "vessel": {
+      "length_bp_m": 96.0,
+      "beam_m": 16.5,
+      "design_speed_kn": 14.0,
+      "design_fuel_mt_per_hr": 0.42
+    },
+    "phy": {
+      "lat_deg": 38.4,
+      "lon_deg": 26.8,
+      "uo_east_ms": 0.6,
+      "vo_north_ms": 0.0,
+      "sst_celsius": 19.5
+    },
+    "wav": {
+      "hs_m": 1.2,
+      "tp_s": 6.5,
+      "mean_dir_from_deg": 270.0
+    }
+  },
+  "vesselRouteMatchPass": {
+    "vessel": {
+      "imo": 9074729,
+      "mmsi": 271000101,
+      "flag_iso2": "TR",
+      "gt": 4200,
+      "dwt_tons": 3100,
+      "loa_mm": 112000,
+      "beam_mm": 18200,
+      "air_draft_mm": 24000,
+      "active_draft_mm": 4800,
+      "service_speed_centikn": 1500,
+      "block_coeff_bp": 6200,
+      "teu": 120,
+      "lane_meters": 620,
+      "pax_capacity": 0,
+      "main_engine_kw": 3600,
+      "aux_gen_kw": 320,
+      "sfoc_dg_kwh": 1950,
+      "nox_tier": 3,
+      "fuel_kind": "mgo",
+      "scrubber_fitted": false,
+      "ops_ready": true,
+      "is_oil_tanker": false,
+      "is_passenger_vessel": false,
+      "is_hazmat_cargo": false,
+      "iacs_member": true,
+      "class_in_class": true,
+      "conditions_of_class": 0,
+      "survey_overdue": false,
+      "ig_or_turk_pi": true,
+      "feb20_blue_card_active": true,
+      "bunker_blue_card": true,
+      "clc92_blue_card": false,
+      "wrc_blue_card": true,
+      "athens_blue_card": false,
+      "jwc_war_risk_active": true,
+      "psc_banned": false,
+      "opensanctions_flagged": false,
+      "cii_rating": 2,
+      "daily_opex_cents": 450000
+    },
+    "route": {
+      "origin_country_iso2": "TR",
+      "dest_country_iso2": "GR",
+      "distance_nm_milli": 180000,
+      "min_channel_depth_mm": 9500,
+      "required_ukc_mm": 1000,
+      "wave_heave_mm": 600,
+      "max_berth_loa_mm": 160000,
+      "max_berth_beam_mm": 26000,
+      "min_air_draft_limit_mm": 40000,
+      "min_teu": 0,
+      "min_lane_meters": 400,
+      "min_pax": 0,
+      "min_dwt_tons": 2000,
+      "require_iacs": true,
+      "require_ig_or_turk_pi": true,
+      "max_conditions_of_class": 1,
+      "in_jwc_war_zone": false,
+      "enforce_cabotage": false,
+      "eu_eea_cabotage_open": true,
+      "in_sox_eca": true,
+      "in_nox_eca": false,
+      "strait": "none",
+      "reject_cii_e": true,
+      "port_ops_available": true,
+      "port_turnaround_hours": 12,
+      "gross_freight_cents": 4200000,
+      "port_dues_cents": 350000,
+      "strait_tolls_cents": 0,
+      "bunker_price_cents_per_ton": 72000,
+      "ets_price_cents_per_ton": 7500,
+      "ets_scope_bp": 5000
+    }
+  },
+  "expected": {
+    "routeFeasibilitySat": {
+      "feasible": true,
+      "departure_ms": 1796000000000,
+      "arrival_ms": 1796027000000,
+      "total_fuel_t": 5.240533333333332,
+      "first_leg_speed_kn": 13.6
+    },
+    "hydromechEta": {
+      "sog_knots": 15.045877541620385,
+      "eta_hours": 7.975606585129527,
+      "total_fuel_mt": 3.505996284624508,
+      "co2_mt": 11.240224088506173
+    },
+    "vesselRouteMatchPass": {
+      "squat_mm": 1395,
+      "ukc_margin_mm": 2705,
+      "voyage_hours_milli": 24000,
+      "fuel_burn_kg": 7190,
+      "co2_kg": 22648,
+      "ets_cost_cents": 84930,
+      "net_tce_per_day_cents": 3247390,
+      "composite_score_bp": 10000
+    },
+    "ruleCatalogCount": 27,
+    "ruleCatalogFirstId": "M19_BERTH_LOA"
+  }
+}

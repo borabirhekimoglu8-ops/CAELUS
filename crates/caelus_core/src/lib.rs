@@ -33,6 +33,7 @@ pub mod ontology;
 pub mod passenger_hub_intermodal;
 pub mod pbit_ising;
 pub mod ring_buffer;
+pub mod route_feasibility_math;
 pub mod rule_catalog;
 pub mod situation_engine;
 pub mod spark_gate_bridge;
