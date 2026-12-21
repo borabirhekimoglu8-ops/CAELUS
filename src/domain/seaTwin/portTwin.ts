@@ -25,7 +25,7 @@ export interface PortTwinDef {
 export const PORT_TWINS: readonly PortTwinDef[] = [
   { unlocode: 'NLRTM', name: 'Rotterdam (Maasvlakte, Europoort, Botlek)', area: 'rotterdam_approaches', box: [51.86, 3.3, 52.12, 4.4] },
   { unlocode: 'SGSIN', name: 'Singapore (Jurong, Pasir Panjang, Keppel and the anchorages)', area: 'singapore_malacca', box: [1.15, 103.6, 1.36, 104.1] },
-  { unlocode: 'USHOU', name: 'Houston Ship Channel and Galveston (Bayport, Barbours Cut, Bolivar Roads)', area: 'houston_ship_channel', box: [29.15, -95.3, 29.78, -94.55] },
+  { unlocode: 'USHOU', name: 'Houston Ship Channel and Galveston (Bayport, Barbours Cut, Bolivar Roads)', area: 'houston_ship_channel', box: [29.25, -95.3, 29.78, -94.6] },
 ];
 
 export type PortTwinCategory = 'tug' | 'pilot' | 'tanker' | 'cargo' | 'passenger' | 'service' | 'other';
