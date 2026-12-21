@@ -710,6 +710,43 @@ async function handleApiRoute(req, res, reqUrl, distDir) {
     return true;
   }
 
+  if (pathname === '/api/v1/ais/replay' && (req.method === 'GET' || req.method === 'HEAD')) {
+    const rawBbox = (reqUrl.searchParams.get('bbox') || '').trim();
+    const rawAt = (reqUrl.searchParams.get('at') || '').trim();
+    const parts = rawBbox.split(',').map((p) => Number(p.trim()));
+    if (
+      parts.length !== 4 ||
+      parts.some((n) => !Number.isFinite(n)) ||
+      parts[1] < -90 ||
+      parts[3] > 90 ||
+      parts[1] > parts[3] ||
+      parts[0] < -180 ||
+      parts[0] > 180 ||
+      parts[2] < -180 ||
+      parts[2] > 180
+    ) {
+      sendJson(res, { ok: false, error: 'INVALID_BBOX' }, 400);
+      return true;
+    }
+    const atMs = Date.parse(rawAt);
+    if (!rawAt || !Number.isFinite(atMs)) {
+      sendJson(res, { ok: false, error: 'INVALID_AT' }, 400);
+      return true;
+    }
+    sendJson(res, {
+      ok: true,
+      atUtc: new Date(atMs).toISOString(),
+      windowMinutes: 10,
+      bbox: parts,
+      maxShips: 2000,
+      truncated: false,
+      coverage: { firstRecordedUtc: null, firstDay: null, recordedDays: 0 },
+      weatherHistoryAvailable: false,
+      ships: [],
+    });
+    return true;
+  }
+
   // Reverse-proxy `/api/v1/*` and `/api/fleet/*` to live `caelus_daemon` (`127.0.0.1:8787`) when running
   if (pathname.startsWith('/api/v1/') || pathname.startsWith('/api/fleet/')) {
     const rawBody =
