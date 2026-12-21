@@ -13,6 +13,8 @@ import {
   type FutureViewVessel,
 } from '../domain/seaTwin/futureView';
 import { loadClientProjectionContext } from '../domain/seaTwin/clientRouteContext';
+import { QUEUE_HORIZONS_H, type QueueSummary } from '../domain/seaTwin/queue';
+import { queueRows, type QueueRow } from '../domain/seaTwin/queueView';
 
 /**
  * Sea twin future view (prompt 13 §4, Track A2) behind `sea_twin_beta`.
@@ -33,7 +35,107 @@ const SRC = {
 } as const;
 
 type Lang = 'tr' | 'en' | 'el' | 'fr';
-type Tab = 'future' | 'accuracy';
+type Tab = 'future' | 'accuracy' | 'queue';
+
+/** Strait and anchorage queue tab (Track A3). */
+const QUEUE_COPY: Record<Lang, {
+  tab: string;
+  loading: string;
+  unreachable: string;
+  notYet: string;
+  colArea: string;
+  colNow: string;
+  colWait: string;
+  what: string;
+  bandNote: string;
+  noCoverage: string;
+  waitDone: (n: number, p50: string, p90: string) => string;
+  waitNone: string;
+  waitForecast: (h: string, e50: string, e90: string) => string;
+  waitForecastNotYet: (n: number, need: number) => string;
+  measuring: (n: number, need: number) => string;
+  hoursShort: (x: number) => string;
+}> = {
+  tr: {
+    tab: 'Kuyruk',
+    loading: 'kuyruk ölçümleri okunuyor…',
+    unreachable: 'Kuyruk ölçümlerine ulaşılamadı; tahmin gösterilmiyor.',
+    notYet: 'Kuyruk henüz yayımlanmadı; ilk saatlik sayım bekleniyor.',
+    colArea: 'Alan',
+    colNow: 'Bekleyen',
+    colWait: 'Bekleme',
+    what: 'Bekleyen: demirde ya da 0,5 knotun altında duran, rıhtıma bağlı olmayan gemiler (son 2 saatteki AIS konumu).',
+    bandNote: '± p50 / p90: bu alan ve ufuk için ölçülen tahmin hatası (gemi sayısı). Ölçülmemiş ufuk gösterilmez.',
+    noCoverage: 'son 48 saatte hiç gemi sayılmadı: AIS kaynağı bu alanı kapsamıyor olabilir',
+    waitDone: (n, p50, p90) => `${n} bekleme bitti (7 gün): ortanca ${p50}, p90 ${p90}`,
+    waitNone: 'bitmiş bekleme yok (7 gün)',
+    waitForecast: (h, e50, e90) => `şimdi sıraya girene tahmin ${h} (hata p50 ${e50}, p90 ${e90})`,
+    waitForecastNotYet: (n, need) => `bekleme tahmini ölçülüyor (${n}/${need})`,
+    measuring: (n, need) => `ölçülüyor ${n}/${need}`,
+    hoursShort: (x) => `${x.toFixed(1)} sa`,
+  },
+  en: {
+    tab: 'Queue',
+    loading: 'reading queue measurements…',
+    unreachable: 'Queue measurements unreachable; no forecast is shown.',
+    notYet: 'The queue is not published yet; waiting for the first hourly count.',
+    colArea: 'Area',
+    colNow: 'Waiting',
+    colWait: 'Wait',
+    what: 'Waiting: ships at anchor or below 0.5 kn and not moored at a berth (AIS fix within the last 2 h).',
+    bandNote: '± p50 / p90: measured forecast error for this area and horizon (ships). Unmeasured horizons are not shown.',
+    noCoverage: 'no ship counted in 48 h: the AIS feed may not cover this area',
+    waitDone: (n, p50, p90) => `${n} waits ended (7 days): median ${p50}, p90 ${p90}`,
+    waitNone: 'no completed wait (7 days)',
+    waitForecast: (h, e50, e90) => `forecast for a ship joining now ${h} (error p50 ${e50}, p90 ${e90})`,
+    waitForecastNotYet: (n, need) => `wait forecast being measured (${n}/${need})`,
+    measuring: (n, need) => `measuring ${n}/${need}`,
+    hoursShort: (x) => `${x.toFixed(1)} h`,
+  },
+  el: {
+    tab: 'Ουρά',
+    loading: 'ανάγνωση μετρήσεων ουράς…',
+    unreachable: 'Οι μετρήσεις ουράς δεν είναι διαθέσιμες· δεν εμφανίζεται πρόβλεψη.',
+    notYet: 'Η ουρά δεν έχει δημοσιευθεί ακόμη.',
+    colArea: 'Περιοχή',
+    colNow: 'Σε αναμονή',
+    colWait: 'Αναμονή',
+    what: 'Σε αναμονή: πλοία σε αγκυροβολία ή κάτω από 0,5 κόμβους, όχι δεμένα σε προβλήτα (στίγμα AIS εντός 2 ωρών).',
+    bandNote: '± p50 / p90: μετρημένο σφάλμα πρόβλεψης (πλοία). Μη μετρημένοι ορίζοντες δεν εμφανίζονται.',
+    noCoverage: 'κανένα πλοίο σε 48 ώρες: η πηγή AIS ίσως δεν καλύπτει την περιοχή',
+    waitDone: (n, p50, p90) => `${n} αναμονές ολοκληρώθηκαν (7 ημέρες): διάμεσος ${p50}, p90 ${p90}`,
+    waitNone: 'καμία ολοκληρωμένη αναμονή (7 ημέρες)',
+    waitForecast: (h, e50, e90) => `πρόβλεψη για πλοίο που μπαίνει τώρα ${h} (σφάλμα p50 ${e50}, p90 ${e90})`,
+    waitForecastNotYet: (n, need) => `η πρόβλεψη αναμονής μετριέται (${n}/${need})`,
+    measuring: (n, need) => `μέτρηση ${n}/${need}`,
+    hoursShort: (x) => `${x.toFixed(1)} ώ`,
+  },
+  fr: {
+    tab: 'File',
+    loading: 'lecture des mesures de file…',
+    unreachable: 'Mesures de file indisponibles ; aucune prévision affichée.',
+    notYet: 'La file n’est pas encore publiée ; premier comptage horaire attendu.',
+    colArea: 'Zone',
+    colNow: 'En attente',
+    colWait: 'Attente',
+    what: 'En attente : navires au mouillage ou sous 0,5 nœud, non amarrés à quai (position AIS de moins de 2 h).',
+    bandNote: '± p50 / p90 : erreur de prévision mesurée pour cette zone et cet horizon (navires). Les horizons non mesurés ne sont pas affichés.',
+    noCoverage: 'aucun navire compté en 48 h : la source AIS ne couvre peut-être pas cette zone',
+    waitDone: (n, p50, p90) => `${n} attentes terminées (7 jours) : médiane ${p50}, p90 ${p90}`,
+    waitNone: 'aucune attente terminée (7 jours)',
+    waitForecast: (h, e50, e90) => `prévision pour un navire entrant maintenant ${h} (erreur p50 ${e50}, p90 ${e90})`,
+    waitForecastNotYet: (n, need) => `prévision d’attente en cours de mesure (${n}/${need})`,
+    measuring: (n, need) => `mesure ${n}/${need}`,
+    hoursShort: (x) => `${x.toFixed(1)} h`,
+  },
+};
+
+type QueueState =
+  | { kind: 'idle' }
+  | { kind: 'loading' }
+  | { kind: 'unreachable' }
+  | { kind: 'not_yet' }
+  | { kind: 'ok'; data: QueueSummary };
 
 const COPY: Record<Lang, {
   btn: string;
@@ -229,6 +331,27 @@ export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels 
   const [horizon, setHorizon] = useState<SeaTwinHorizon | 0>(0);
   const [acc, setAcc] = useState<AccuracyState>({ kind: 'loading' });
   const [routeCtx, setRouteCtx] = useState<RouteCtxState>({ kind: 'idle' });
+  const [queue, setQueue] = useState<QueueState>({ kind: 'idle' });
+  const qc = QUEUE_COPY[pickLang(locale)];
+
+  // The queue summary loads the first time its tab is opened.
+  useEffect(() => {
+    if (!enabled || !open || tab !== 'queue' || queue.kind !== 'idle') return;
+    setQueue({ kind: 'loading' });
+    void (async () => {
+      let next: QueueState;
+      try {
+        const r = await fetch('/api/v1/sea-twin/queue', { headers: { Accept: 'application/json' } });
+        const body = (await r.json().catch(() => null)) as (QueueSummary & { ok?: boolean; error?: string }) | null;
+        if (r.ok && body?.ok && Array.isArray(body.areas)) next = { kind: 'ok', data: body };
+        else if (body?.error === 'NOT_MEASURED_YET') next = { kind: 'not_yet' };
+        else next = { kind: 'unreachable' };
+      } catch {
+        next = { kind: 'unreachable' };
+      }
+      setQueue(next);
+    })();
+  }, [enabled, open, tab, queue.kind]);
 
   useEffect(() => {
     if (!enabled || !open) return;
@@ -368,14 +491,15 @@ export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels 
           <div style={{ display: 'flex', gap: 6 }}>
             {tabBtn('future', c.tabFuture)}
             {tabBtn('accuracy', c.tabAccuracy)}
+            {tabBtn('queue', qc.tab)}
           </div>
-          {acc.kind === 'loading' && <span style={{ color: '#A8A29E' }}>{c.loading}</span>}
-          {acc.kind === 'unreachable' && (
+          {tab !== 'queue' && acc.kind === 'loading' && <span style={{ color: '#A8A29E' }}>{c.loading}</span>}
+          {tab !== 'queue' && acc.kind === 'unreachable' && (
             <span data-testid="sea-twin-unreachable" style={{ color: '#FCD34D', fontWeight: 600 }}>
               {c.unreachable}
             </span>
           )}
-          {acc.kind === 'not_yet' && (
+          {tab !== 'queue' && acc.kind === 'not_yet' && (
             <span data-testid="sea-twin-not-yet" style={{ color: '#FCD34D', fontWeight: 600 }}>
               {c.notYet}
             </span>
@@ -427,9 +551,10 @@ export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels 
             </>
           )}
           {acc.kind === 'ok' && tab === 'accuracy' && <AccuracyTable acc={acc.data} c={c} />}
-          {acc.kind === 'ok' && (
+          {tab === 'queue' && <QueuePanel state={queue} qc={qc} c={c} />}
+          {acc.kind === 'ok' && tab !== 'queue' && (
             <span style={{ color: '#A8A29E', fontSize: '11px' }}>
-              {`${c.days(scoredDays(acc.data.firstRunAtUtc, Date.now()), acc.data.runs)} ${c.source}: AIS (Digitraffic, AISHub) · ${acc.data.generatedAtUtc.slice(0, 16).replace('T', ' ')} UTC`}
+              {`${c.days(acc.data.daysScored ?? scoredDays(acc.data.firstRunAtUtc, Date.now()), acc.data.runs)} ${c.source}: AIS (Digitraffic, AISHub) · ${acc.data.generatedAtUtc.slice(0, 16).replace('T', ' ')} UTC`}
             </span>
           )}
         </aside>
@@ -489,6 +614,91 @@ function FragmentRows({
             </tr>
           );
         })}
+    </>
+  );
+}
+
+const fmtShips = (x: number | null) => (x === null ? '—' : Number.isInteger(x) ? String(x) : x.toFixed(1));
+
+function QueuePanel({ state, qc, c }: { state: QueueState; qc: (typeof QUEUE_COPY)[Lang]; c: (typeof COPY)[Lang] }) {
+  if (state.kind === 'idle' || state.kind === 'loading') return <span style={{ color: '#A8A29E' }}>{qc.loading}</span>;
+  if (state.kind === 'unreachable') {
+    return (
+      <span data-testid="sea-twin-queue-unreachable" style={{ color: '#FCD34D', fontWeight: 600 }}>
+        {qc.unreachable}
+      </span>
+    );
+  }
+  if (state.kind === 'not_yet') {
+    return (
+      <span data-testid="sea-twin-queue-not-yet" style={{ color: '#FCD34D', fontWeight: 600 }}>
+        {qc.notYet}
+      </span>
+    );
+  }
+  const rows = queueRows(state.data);
+  const cell = { padding: '3px 4px', borderBottom: '1px solid #292524', textAlign: 'right' as const, whiteSpace: 'nowrap' as const };
+  return (
+    <>
+      <span style={{ color: '#A8A29E', fontSize: '11px' }}>{qc.what}</span>
+      <table data-testid="sea-twin-queue-table" style={{ borderCollapse: 'collapse', width: '100%', fontSize: '11px' }}>
+        <thead>
+          <tr style={{ color: '#FDE68A' }}>
+            <th style={{ ...cell, textAlign: 'left' }}>{qc.colArea}</th>
+            <th style={cell}>{qc.colNow}</th>
+            {QUEUE_HORIZONS_H.map((h) => (
+              <th key={h} style={cell}>
+                {c.hours(h)}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <QueueRows key={r.area} r={r} qc={qc} cell={cell} minSamples={state.data.minSamplesToShow} />
+          ))}
+        </tbody>
+      </table>
+      <span style={{ color: '#A8A29E', fontSize: '11px' }}>{qc.bandNote}</span>
+      <span style={{ color: '#A8A29E', fontSize: '11px' }}>
+        {`${c.source}: AIS (Open Waters) · ${state.data.generatedAtUtc.slice(0, 16).replace('T', ' ')} UTC`}
+      </span>
+    </>
+  );
+}
+
+function QueueRows({ r, qc, cell, minSamples }: { r: QueueRow; qc: (typeof QUEUE_COPY)[Lang]; cell: React.CSSProperties; minSamples: number }) {
+  const wait =
+    r.waitsDone7d > 0 && r.waitP50H !== null && r.waitP90H !== null
+      ? qc.waitDone(r.waitsDone7d, qc.hoursShort(r.waitP50H), qc.hoursShort(r.waitP90H))
+      : qc.waitNone;
+  const waitForecast =
+    r.waitForecastH !== null && r.waitForecastErrorP50H !== null && r.waitForecastErrorP90H !== null
+      ? qc.waitForecast(qc.hoursShort(r.waitForecastH), qc.hoursShort(r.waitForecastErrorP50H), qc.hoursShort(r.waitForecastErrorP90H))
+      : r.waitsDone7d > 0
+        ? qc.waitForecastNotYet(r.waitForecastScored, 10)
+        : null;
+  return (
+    <>
+      <tr data-testid={`sea-twin-queue-${r.area}`} data-count={r.count ?? ''} style={{ color: '#F5F5F4' }}>
+        <td style={{ ...cell, textAlign: 'left', whiteSpace: 'normal' }}>{r.areaName}</td>
+        <td style={{ ...cell, fontWeight: 700 }}>{r.noCoverage ? '—' : fmtShips(r.count)}</td>
+        {r.forecasts.map((f) => (
+          <td
+            key={f.horizonH}
+            data-testid={`sea-twin-queue-${r.area}-${f.horizonH}`}
+            data-measured={f.measured}
+            style={{ ...cell, color: f.measured ? '#F5F5F4' : '#78716C' }}
+          >
+            {f.measured ? `${fmtShips(f.predicted)} ± ${fmtShips(f.p50Ships)} / ${fmtShips(f.p90Ships)}` : qc.measuring(f.n, minSamples)}
+          </td>
+        ))}
+      </tr>
+      <tr style={{ color: '#A8A29E' }}>
+        <td colSpan={2 + QUEUE_HORIZONS_H.length} style={{ ...cell, textAlign: 'left', whiteSpace: 'normal', paddingLeft: 14 }}>
+          {r.noCoverage ? qc.noCoverage : [`${qc.colWait}: ${wait}`, waitForecast].filter(Boolean).join(' · ')}
+        </td>
+      </tr>
     </>
   );
 }
