@@ -154,3 +154,12 @@ This document records every external public dataset and feed used by the global 
 - **Capabilities (`src/domain/ports/portLocaleUnits.ts`):**
   - Resolves IANA time zone and local clock directly from port coordinates (`lat, lon`).
   - Persists user-preferred units (`nm`/`km`, `kn`/`m/s`/`km/h`, `m`/`ft`, `°C`/`°F`, `USD`/`EUR`/`GBP`/`TRY`) in `localStorage` and converts port physical depths & tide ranges accordingly.
+
+---
+
+## 6. NASA GIBS WMTS — VIIRS Black Marble Night City Lights
+
+- **Upstream Service (keyless, owner-approved 2026-12-21):** NASA Global Imagery Browse Services (GIBS) WMTS (`https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_Black_Marble/default/2016-01-01/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png`, max zoom `8`).
+- **Licence:** U.S. Government public domain (NASA Earth Science Open Data Policy / CC0 equivalent); no restrictions on reuse provided no NASA endorsement is implied.
+- **Attribution Displayed on Map:** *"We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS)."*
+- **Edge Proxy & Caching:** Served same-origin via `GET /api/v1/sea-layers/night-lights/:z/:y/:x` (`functions/api/v1/sea-layers/night-lights.ts`) with `Cache-Control: public, max-age=86400` and `Cross-Origin-Resource-Policy: same-origin` so strict CSP (`img-src 'self'`) and COEP (`require-corp`) stay intact. Only rendered in night lighting mode behind the `night_city_lights` flag.

@@ -12,6 +12,7 @@ CAELUS reads its flags at the edge from KV and the app picks them up on the next
 | `sea_layers` | off | Wave height and other sea layers (prompt 13 Track D) |
 | `compare_mode` | off | Side-by-side comparison of two ships or two ports with trust dots and sources (prompt 27 Part A.2) |
 | `saved_filters` | off | Per-user D1 saved filters bar on filterable screens, max 20 per user (prompt 27 Part A.3) |
+| `night_city_lights` | off | NASA GIBS VIIRS Black Marble night city lights raster layer in night lighting mode (prompt 27 Part A.4) |
 
 ## Flip a flag without a deploy
 
