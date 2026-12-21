@@ -37,6 +37,7 @@ import {
   readCookie,
   type SessionUser,
 } from './_auth';
+import { getPublicPageSettings, publicShowcaseResponse, savePublicPageSettings } from './_public_showcase';
 
 // ---------------------------------------------------------------------------
 // CAELUS company ecosystem API (Cloudflare D1 + Workers KV).
@@ -47,6 +48,7 @@ import {
 //   /api/v1/invites/accept              join a company with a code
 //   /api/v1/companies/:cid/ships[/:sid] manually entered fleet
 //   /api/v1/companies/:cid/ships/:sid/photos[/:pid]  ship photos (KV)
+//   /api/v1/companies/:cid/public-page  public showcase settings; /api/v1/public/fleet/:slug (no sign-in)
 // Roles: owner > admin > fleet_manager > viewer.
 // ---------------------------------------------------------------------------
 
@@ -779,7 +781,8 @@ export async function handleCompanyApi(
   const isAuth = pathname.startsWith('/api/v1/auth/');
   const isCompany = pathname === '/api/v1/companies' || pathname.startsWith('/api/v1/companies/');
   const isInvite = pathname === '/api/v1/invites/accept';
-  if (!isAuth && !isCompany && !isInvite) return null;
+  const isPublicShowcase = pathname.startsWith('/api/v1/public/fleet/');
+  if (!isAuth && !isCompany && !isInvite && !isPublicShowcase) return null;
   const method = request.method.toUpperCase();
   try {
     if (method !== 'GET' && method !== 'HEAD') assertSameOrigin(request);
@@ -792,6 +795,12 @@ export async function handleCompanyApi(
       const user = await currentUser(db, request);
       if (!user) return jsonResponse({ ok: true, user: null, companies: [] });
       return jsonResponse({ ok: true, user, companies: await myCompanies(db, user) });
+    }
+
+    if (isPublicShowcase) {
+      const pm = /^\/api\/v1\/public\/fleet\/([a-z0-9-]{3,40})$/.exec(pathname);
+      if (!pm || (method !== 'GET' && method !== 'HEAD')) throw new HttpError(404, 'PUBLIC_PAGE_NOT_FOUND');
+      return await publicShowcaseResponse(db, pm[1]);
     }
 
     const user = await requireUser(db, request);
@@ -828,10 +837,24 @@ export async function handleCompanyApi(
           db.prepare('DELETE FROM ship_responsibles WHERE company_id = ?').bind(cid),
           db.prepare('DELETE FROM ships WHERE company_id = ?').bind(cid),
           db.prepare('DELETE FROM invites WHERE company_id = ?').bind(cid),
+          db.prepare('DELETE FROM company_public_pages WHERE company_id = ?').bind(cid),
           db.prepare('DELETE FROM memberships WHERE company_id = ?').bind(cid),
           db.prepare('DELETE FROM companies WHERE id = ?').bind(cid),
         ]);
         return jsonResponse({ ok: true });
+      }
+    }
+
+    m = new RegExp(`^/api/v1/companies/${ID}/public-page$`).exec(pathname);
+    if (m) {
+      const cid = m[1];
+      if (method === 'GET') {
+        await requireMember(db, user, cid);
+        return jsonResponse({ ok: true, page: await getPublicPageSettings(db, cid) });
+      }
+      if (method === 'PUT') {
+        await requireMember(db, user, cid, 'admin');
+        return await savePublicPageSettings(db, user, cid, await readJson(request));
       }
     }
 

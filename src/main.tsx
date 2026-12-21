@@ -4,6 +4,8 @@ import App from './App';
 import { CaelusErrorBoundary } from './components/ui/CaelusErrorBoundary';
 import { installTauriDataAccess, isTauriRuntime } from './platform/dataAccess';
 import { syncRemoteFeatureFlags } from './domain/flags/featureFlags';
+import { I18nProvider, readStoredUserLocale } from './i18n';
+import { readShowcaseSlugFromHash } from './domain/company/publicShowcase';
 import './styles/tokens.css';
 import './styles/caelus.css';
 import './styles/ui.css';
@@ -20,7 +22,30 @@ function syncFlagsFromEdge(): void {
   if (onLiveEdge) void syncRemoteFeatureFlags();
 }
 
+/** Prompt 27 (Part B.5 / 24.7): `#/vitrin/<slug>` is a company's public fleet showcase, shown without the app. */
+function renderPublicShowcase(slug: string): void {
+  const Page = React.lazy(() =>
+    import('./views/PublicShowcase/PublicShowcasePage').then((m) => ({ default: m.PublicShowcasePage }))
+  );
+  ReactDOM.createRoot(document.getElementById('root')!).render(
+    <React.StrictMode>
+      <I18nProvider initialLocale={readStoredUserLocale() ?? 'en'}>
+        <React.Suspense fallback={null}>
+          <Page slug={slug} />
+        </React.Suspense>
+      </I18nProvider>
+    </React.StrictMode>
+  );
+  // Leaving the showcase for any other address loads the app itself.
+  window.addEventListener('hashchange', () => window.location.reload());
+}
+
 function renderApp(): void {
+  const showcaseSlug = typeof window !== 'undefined' ? readShowcaseSlugFromHash(window.location.hash) : null;
+  if (showcaseSlug) {
+    renderPublicShowcase(showcaseSlug);
+    return;
+  }
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
       <CaelusErrorBoundary

@@ -14,6 +14,8 @@ import { COMPANY_ROLES, roleAtLeast, type CompanyRole } from '../../domain/compa
 import { computeProfileCompleteness, type CompletenessGap } from '../../domain/company/profileCompleteness';
 import { activeCompanyBrandStore } from '../../domain/company/whiteLabelTheme';
 import { computeFleetShowcase } from '../../domain/company/fleetShowcase';
+import { readBrowserFeatureFlags } from '../../domain/flags/featureFlags';
+import { PublicShowcaseSettings } from '../../components/company/PublicShowcaseSettings';
 import { loadAllShipCertificates } from '../../data/browserCertificateStore';
 import type { ApiShip } from '../../data/companyApi';
 import { CompetitorOverlapCard } from './CompetitorOverlapCard';
@@ -560,6 +562,8 @@ export const CompanyWorkspace: React.FC<{
   }
 
   const isAdmin = role ? roleAtLeast(role, 'admin') : false;
+  // Prompt 27 (Part B.5 / 24.7): public verified fleet showcase settings.
+  const publicShowcaseOn = readBrowserFeatureFlags().public_showcase;
   const isOwner = role === 'owner';
   const canAssignShips = role ? roleAtLeast(role, 'fleet_manager') : false;
 
@@ -653,6 +657,10 @@ export const CompanyWorkspace: React.FC<{
 
       {company && !editing && (
         <CompetitorOverlapCard companyId={company.id} shipCount={ships.length} />
+      )}
+
+      {company && !editing && role && publicShowcaseOn && (
+        <PublicShowcaseSettings companyId={company.id} companyName={company.legal_name} role={role} />
       )}
 
       {company && editing && (

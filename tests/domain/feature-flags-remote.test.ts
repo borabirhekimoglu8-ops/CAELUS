@@ -22,6 +22,7 @@ describe('Prompt 18.1: feature flags from KV', () => {
     const defaults = readBrowserFeatureFlags('', memoryStorage());
     expect(defaults.compare_mode).toBe(false);
     expect(defaults.route_alternatives).toBe(false);
+    expect(defaults.public_showcase).toBe(false);
     expect(defaults.ship_voice).toBe(false);
     expect(defaults.saved_filters).toBe(false);
     expect(defaults.night_city_lights).toBe(false);
