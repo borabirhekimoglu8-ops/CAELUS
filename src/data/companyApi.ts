@@ -3,6 +3,14 @@
  * Session is an HttpOnly cookie, so requests only need same-origin credentials.
  */
 import type { z } from 'zod';
+import {
+  ActivityReplySchema,
+  ShipMessagesReplySchema,
+  ShipTasksReplySchema,
+  type ActivityReply,
+  type ShipMessagesReply,
+  type ShipTasksReply,
+} from '../contracts/shipCollab';
 import type { CompanyRole, FieldSource, ShipPhotoView } from '../domain/company/shipFields';
 import {
   CompetitorOverlapReplySchema,
@@ -185,6 +193,20 @@ export const companyApi = {
   deletePhoto: (cid: string, sid: string, pid: string) =>
     call<{ photos: ApiShipPhoto[] }>('DELETE', `${c(cid)}/ships/${sid}/photos/${pid}`),
   photoUrl: (cid: string, sid: string, pid: string) => `${c(cid)}/ships/${sid}/photos/${pid}`,
+  // Prompt 27 (Part A.9): ship chat, tasks and the members' activity feed.
+  shipMessages: (cid: string, sid: string) =>
+    checked(ShipMessagesReplySchema, call<ShipMessagesReply>('GET', `${c(cid)}/ships/${sid}/messages`)),
+  postShipMessage: (cid: string, sid: string, body: string) =>
+    checked(ShipMessagesReplySchema, call<ShipMessagesReply>('POST', `${c(cid)}/ships/${sid}/messages`, { body })),
+  deleteShipMessage: (cid: string, sid: string, mid: string) =>
+    checked(ShipMessagesReplySchema, call<ShipMessagesReply>('DELETE', `${c(cid)}/ships/${sid}/messages/${mid}`)),
+  shipTasks: (cid: string, sid: string) => checked(ShipTasksReplySchema, call<ShipTasksReply>('GET', `${c(cid)}/ships/${sid}/tasks`)),
+  createShipTask: (cid: string, sid: string, body: { title: string; assignee_id: string | null; due_date: string | null }) =>
+    checked(ShipTasksReplySchema, call<ShipTasksReply>('POST', `${c(cid)}/ships/${sid}/tasks`, body)),
+  patchShipTask: (cid: string, sid: string, tid: string, body: Record<string, unknown>) =>
+    checked(ShipTasksReplySchema, call<ShipTasksReply>('PATCH', `${c(cid)}/ships/${sid}/tasks/${tid}`, body)),
+  activity: (cid: string, sid?: string) =>
+    checked(ActivityReplySchema, call<ActivityReply>('GET', `${c(cid)}/activity${sid ? `?ship=${encodeURIComponent(sid)}` : ''}`)),
   async photoBlob(cid: string, sid: string, pid: string): Promise<Blob | null> {
     const res = await fetch(`${c(cid)}/ships/${sid}/photos/${pid}`, { credentials: 'same-origin' });
     return res.ok ? res.blob() : null;

@@ -14,6 +14,7 @@ CAELUS reads its flags at the edge from KV and the app picks them up on the next
 | `saved_filters` | off | Per-user D1 saved filters bar on filterable screens, max 20 per user (prompt 27 Part A.3) |
 | `night_city_lights` | off | NASA GIBS VIIRS Black Marble night city lights raster layer in night lighting mode (prompt 27 Part A.4) |
 | `company_white_label` | off | Applies member company brand colour and logo next to the CAELUS emblem across the app shell (prompt 27 Part A.5) |
+| `ship_collab` | off | Per-ship chat, tasks and activity feed for company members in the fleet registry; in-app only, no outside notifications (prompt 27 Part A.9) |
 
 ## Flip a flag without a deploy
 

@@ -17,6 +17,8 @@ import { describeApiError, useCompanyCopy } from './CompanyWorkspace';
 import { loadAllShipCertificates } from '../../data/browserCertificateStore';
 import { downloadBytes, MIME } from '../../exports/download';
 import { VesselIdentityReplySchema } from '../../contracts/vesselIdentity';
+import { readBrowserFeatureFlags } from '../../domain/flags/featureFlags';
+import { ShipCollabPanel, type ShipCollabApi } from '../../components/fleet/ShipCollabPanel';
 
 /**
  * Manually entered fleet of the active company: every particular down to the photos.
@@ -292,6 +294,25 @@ function ShipForm({
   );
 }
 
+/** Prompt 27 (Part A.9): chat, tasks and activity of one ship (behind `ship_collab`). */
+function ShipCollabForShip({ companyId, shipId, canManageTasks, canModerate }: { companyId: string; shipId: string; canManageTasks: boolean; canModerate: boolean }) {
+  const api = useMemo<ShipCollabApi>(
+    () => ({
+      myUserId: async () => (await companyApi.me()).user?.id ?? null,
+      members: async () => (await companyApi.members(companyId)).members,
+      messages: async () => (await companyApi.shipMessages(companyId, shipId)).messages,
+      postMessage: async (body) => (await companyApi.postShipMessage(companyId, shipId, body)).messages,
+      deleteMessage: async (id) => (await companyApi.deleteShipMessage(companyId, shipId, id)).messages,
+      tasks: async () => (await companyApi.shipTasks(companyId, shipId)).tasks,
+      createTask: async (body) => (await companyApi.createShipTask(companyId, shipId, body)).tasks,
+      setTaskStatus: async (id, status) => (await companyApi.patchShipTask(companyId, shipId, id, { status })).tasks,
+      activity: async () => (await companyApi.activity(companyId, shipId)).entries,
+    }),
+    [companyId, shipId]
+  );
+  return <ShipCollabPanel api={api} canManageTasks={canManageTasks} canModerate={canModerate} />;
+}
+
 function PhotoManager({
   companyId,
   ship,
@@ -436,6 +457,7 @@ export const FleetRegistry: React.FC<{
   const [expanded, setExpanded] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const canEdit = roleAtLeast(role, 'fleet_manager');
+  const shipCollabOn = useMemo(() => readBrowserFeatureFlags().ship_collab, []);
   const canDelete = roleAtLeast(role, 'admin');
 
   const reload = useCallback(async () => {
@@ -566,6 +588,9 @@ export const FleetRegistry: React.FC<{
             </div>
           </div>
           {expanded === s.id && <PhotoManager companyId={companyId} ship={s} canEdit={canEdit} onChanged={() => void reload()} onMainPhotoChanged={() => void open(s)} />}
+          {expanded === s.id && shipCollabOn && (
+            <ShipCollabForShip companyId={companyId} shipId={s.id} canManageTasks={canEdit} canModerate={roleAtLeast(role, 'admin')} />
+          )}
         </div>
       ))}
       {error && <div role="alert" style={{ fontSize: '12px', color: '#F87171' }}>{error}</div>}
