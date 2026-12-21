@@ -3,13 +3,15 @@
   "entry": [
     "src/engines/classFleet/index.ts",
     "src/components/motion/EditorialReveal.tsx",
+    "src/wasm/caelusCalcWasm.ts",
     "scripts/**/*.{ts,mjs}",
     "functions/**/*.ts",
     "deploy/cloudflare/**/*.ts"
   ],
   "ignoreBinaries": [
     "rustc",
-    "kaggle"
+    "kaggle",
+    "wasm-bindgen"
   ],
   "project": [
     "src/**/*.{ts,tsx}",

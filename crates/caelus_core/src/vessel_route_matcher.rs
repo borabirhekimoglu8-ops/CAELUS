@@ -527,6 +527,7 @@ pub fn rank_fleet_for_route(
 
 /// Applies explicit 12 IACS + 12 IG P&I/TurkPi + Blue Card compliance records to a [`VesselMatchInput`]
 /// and evaluates 4-gate physical, statutory, strait/ECA, and TCE route suitability.
+#[cfg(not(feature = "wasm-standalone"))]
 #[must_use]
 pub fn evaluate_route_with_compliance(
     vessel: &VesselMatchInput,

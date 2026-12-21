@@ -1,0 +1,18 @@
+[package]
+name = "caelus_calc_wasm"
+version.workspace = true
+edition.workspace = true
+publish = false
+description = "CAELUS pure-Rust WebAssembly engine for route feasibility math, vessel-route suitability, hydromech ETA, and port-entry rule catalog"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["wasm-standalone"]
+wasm-standalone = []
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+wasm-bindgen.workspace = true
