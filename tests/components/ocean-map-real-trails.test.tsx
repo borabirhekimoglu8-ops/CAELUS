@@ -166,6 +166,10 @@ describe('OceanMapLifeLayer real 24h trails (prompt 26.2 / 21.6)', () => {
         'İz: son 6 saatlik kayıt'
       );
     });
-    expect(sources.get('caelus-ocean-trails-24h')?.data.features.length).toBeGreaterThanOrEqual(3);
+    // The map source is written in a separate effect after the coverage state
+    // commits; wait for it instead of reading it in the same tick.
+    await waitFor(() => {
+      expect(sources.get('caelus-ocean-trails-24h')?.data.features.length).toBeGreaterThanOrEqual(3);
+    });
   });
 });
