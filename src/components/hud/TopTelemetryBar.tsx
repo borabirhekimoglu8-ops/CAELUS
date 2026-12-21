@@ -56,6 +56,8 @@ import { TelemetryNumber } from "../motion/TelemetryNumber";
 import { ProvenancePopover } from "../ui/ProvenancePopover";
 import { getModulesForSlot, useCarbonDaemonStore } from "../../modules/registry";
 import type { VisionModulesContextData } from "../../modules/types";
+import type { CompanyWhiteLabelBrand } from "../../domain/company/whiteLabelTheme";
+import { CompanyCoBrandBadge } from "../brand/CompanyCoBrandBadge";
 
 export interface BreadcrumbContext {
   portAuthority?: string | null;
@@ -108,6 +110,8 @@ interface TopTelemetryBarProps {
   /** Prompt 27 (Part A.2): Side-by-side ship/port compare drawer (behind `compare_mode` flag). */
   compareOpen?: boolean;
   onOpenCompare?: () => void;
+  /** Prompt 27 (Part A.5): Active member company brand shown beside the untouched CAELUS logo. */
+  companyBrand?: CompanyWhiteLabelBrand | null;
 }
 
 export const WDDM_VRAM_OPTIMIZED_TARGET_MIB = 150;
@@ -310,6 +314,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
   onToggleBridgeNight,
   compareOpen = false,
   onOpenCompare,
+  companyBrand = null,
 }) => {
   const { t, tf, locale, setLocale, cycleLocale } = useI18n();
   const copy = TOPBAR_V6_COPY[locale] ?? TOPBAR_V6_COPY.en;
@@ -437,7 +442,9 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
           justifyContent: "space-between",
           gap: "16px",
           background: "var(--caelus-header-bg, #040B14)",
-          borderBottom: "1px solid var(--caelus-border-subtle, #16304D)",
+          borderBottom: companyBrand
+            ? "2px solid var(--caelus-company-brand, var(--caelus-border-subtle, #16304D))"
+            : "1px solid var(--caelus-border-subtle, #16304D)",
           overflow: "hidden",
         }}
       >
@@ -505,6 +512,8 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
               </span>
             </span>
           </button>
+
+          {companyBrand && <CompanyCoBrandBadge brand={companyBrand} />}
 
           {/* Clean Sans Maritime Context (Zero developer "No port chosen yet > No vessel chosen" text) */}
           <nav
@@ -758,7 +767,9 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
           data-testid="topbar-secondary-workspace-bar"
           style={{
             background: "var(--caelus-surface, #071729)",
-            borderBottom: "1px solid var(--caelus-border-subtle, #16304D)",
+            borderBottom: companyBrand
+            ? "2px solid var(--caelus-company-brand, var(--caelus-border-subtle, #16304D))"
+            : "1px solid var(--caelus-border-subtle, #16304D)",
             padding: "8px 18px",
             display: "flex",
             flexWrap: "wrap",

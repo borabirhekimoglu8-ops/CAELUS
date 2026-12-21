@@ -16,6 +16,7 @@ export const CAELUS_FEATURE_FLAGS = [
   'compare_mode',
   'saved_filters',
   'night_city_lights',
+  'company_white_label',
 ] as const;
 
 export type CaelusFeatureFlag = (typeof CAELUS_FEATURE_FLAGS)[number];
@@ -41,6 +42,8 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   saved_filters: false,
   // Prompt 27 (Part A.4): NASA GIBS VIIRS Black Marble night city lights layer (night lighting only).
   night_city_lights: false,
+  // Prompt 27 (Part A.5): applies the signed-in member's company colour and co-brand logo across the app shell.
+  company_white_label: false,
 };
 
 export function isCaelusFeatureFlag(name: string): name is CaelusFeatureFlag {
