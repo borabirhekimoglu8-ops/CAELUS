@@ -16,6 +16,8 @@ import { activeCompanyBrandStore } from '../../domain/company/whiteLabelTheme';
 import { computeFleetShowcase } from '../../domain/company/fleetShowcase';
 import { readBrowserFeatureFlags } from '../../domain/flags/featureFlags';
 import { PublicShowcaseSettings } from '../../components/company/PublicShowcaseSettings';
+import { FleetDraftsPanel, type FleetDraftsApi } from '../../components/fleet/FleetDraftsPanel';
+import { fetchLiveTrafficVessels } from '../../services/liveMaritimeFeeds';
 import { loadAllShipCertificates } from '../../data/browserCertificateStore';
 import type { ApiShip } from '../../data/companyApi';
 import { CompetitorOverlapCard } from './CompetitorOverlapCard';
@@ -185,6 +187,41 @@ export const ProfileCompletenessMeter: React.FC<{ company: Record<string, unknow
       </div>
     </div>
   );
+};
+
+/** Prompt 27 (Part B.2 / 24.2): the review list wired to the company API, certificates and live AIS. */
+const FleetDraftsForCompany: React.FC<{ companyId: string; role: CompanyRole }> = ({ companyId, role }) => {
+  const api = React.useMemo<FleetDraftsApi>(
+    () => ({
+      list: async () => (await companyApi.fleetDrafts(companyId)).drafts,
+      submit: async (drafts) => {
+        const r = await companyApi.submitFleetDrafts(companyId, drafts);
+        return { drafts: r.drafts, added: r.added ?? 0 };
+      },
+      decide: async (id, decision, taskTitle) => (await companyApi.decideFleetDraft(companyId, id, decision, taskTitle)).drafts,
+      ships: async () =>
+        (await companyApi.ships(companyId)).ships.map((s) => ({
+          id: s.id,
+          imo: s.imo,
+          mmsi: s.mmsi === null || s.mmsi === undefined ? null : String(s.mmsi),
+          status: (s.status as string | null | undefined) ?? null,
+        })),
+      certificates: () => loadAllShipCertificates(),
+      sightings: async () => {
+        const live = await fetchLiveTrafficVessels();
+        // A recorded replay is not the ship's current destination.
+        if (live.isOfflineCache) return [];
+        return live.vessels.map((v) => ({
+          mmsi: v.mmsi,
+          destination: v.destination || null,
+          reportedAtUtc: v.reported_at_utc ?? v.fetched_at,
+          source: v.source_name,
+        }));
+      },
+    }),
+    [companyId]
+  );
+  return <FleetDraftsPanel api={api} role={role} />;
 };
 
 /** Prompt 22.3: the company's showcase figures, only from ships it entered; gaps read as unknown. */
@@ -564,6 +601,8 @@ export const CompanyWorkspace: React.FC<{
   const isAdmin = role ? roleAtLeast(role, 'admin') : false;
   // Prompt 27 (Part B.5 / 24.7): public verified fleet showcase settings.
   const publicShowcaseOn = readBrowserFeatureFlags().public_showcase;
+  // Prompt 27 (Part B.2 / 24.2): drafts the app prepares from the fleet's records.
+  const fleetDraftsOn = readBrowserFeatureFlags().fleet_drafts;
   const isOwner = role === 'owner';
   const canAssignShips = role ? roleAtLeast(role, 'fleet_manager') : false;
 
@@ -658,6 +697,8 @@ export const CompanyWorkspace: React.FC<{
       {company && !editing && (
         <CompetitorOverlapCard companyId={company.id} shipCount={ships.length} />
       )}
+
+      {company && !editing && role && fleetDraftsOn && <FleetDraftsForCompany companyId={company.id} role={role} />}
 
       {company && !editing && role && publicShowcaseOn && (
         <PublicShowcaseSettings companyId={company.id} companyName={company.legal_name} role={role} />

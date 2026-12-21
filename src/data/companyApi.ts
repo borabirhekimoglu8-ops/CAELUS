@@ -35,6 +35,7 @@ import {
   type PublicShowcaseReply,
   type SavePublicPageBody,
 } from '../contracts/publicShowcase';
+import { FleetDraftsReplySchema, type FleetDraftCandidate, type FleetDraftsReply } from '../contracts/fleetDrafts';
 
 export type { CompetitorOverlapItem, CompetitorOverlapReply, ShipTypeGroup };
 
@@ -237,6 +238,15 @@ export const companyApi = {
   publicPage: (cid: string) => checked(PublicPageSettingsReplySchema, call<{ page: PublicPageSettings }>('GET', `${c(cid)}/public-page`)),
   savePublicPage: (cid: string, body: SavePublicPageBody) =>
     checked(PublicPageSettingsReplySchema, call<{ page: PublicPageSettings }>('PUT', `${c(cid)}/public-page`, body)),
+  // Prompt 27 (Part B.2 / 24.2): drafts the app prepared, waiting for a member's decision.
+  fleetDrafts: (cid: string) => checked(FleetDraftsReplySchema, call<FleetDraftsReply>('GET', `${c(cid)}/drafts`)),
+  submitFleetDrafts: (cid: string, drafts: FleetDraftCandidate[]) =>
+    checked(FleetDraftsReplySchema, call<FleetDraftsReply>('POST', `${c(cid)}/drafts`, { drafts })),
+  decideFleetDraft: (cid: string, did: string, decision: 'approve' | 'dismiss', taskTitle?: string) =>
+    checked(
+      FleetDraftsReplySchema,
+      call<FleetDraftsReply>('POST', `${c(cid)}/drafts/${encodeURIComponent(did)}/${decision}`, taskTitle ? { task_title: taskTitle } : {})
+    ),
   publicShowcase: (slug: string) =>
     checked(PublicShowcaseReplySchema, call<PublicShowcaseReply>('GET', `/api/v1/public/fleet/${encodeURIComponent(slug)}`)),
 };

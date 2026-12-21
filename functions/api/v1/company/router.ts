@@ -48,6 +48,7 @@ import {
   type SessionUser,
 } from './_auth';
 import { getPublicPageSettings, publicShowcaseResponse, savePublicPageSettings } from './_public_showcase';
+import { decideFleetDraft, getFleetDrafts, submitFleetDrafts } from './_fleet_drafts';
 
 // ---------------------------------------------------------------------------
 // CAELUS company ecosystem API (Cloudflare D1 + Workers KV).
@@ -61,6 +62,7 @@ import { getPublicPageSettings, publicShowcaseResponse, savePublicPageSettings }
 //   /api/v1/companies/:cid/ships/:sid/photos/:pid/note[-draft]  damage/rust note (prompt 27 A.8)
 //   /api/v1/companies/:cid/ships/:sid/messages|tasks, /activity  ship chat, tasks, feed (prompt 27 A.9)
 //   /api/v1/companies/:cid/public-page  public showcase settings; /api/v1/public/fleet/:slug (no sign-in)
+//   /api/v1/companies/:cid/drafts[/:did/approve|dismiss]  fleet draft review list (prompt 27 B.2)
 // Roles: owner > admin > fleet_manager > viewer.
 // ---------------------------------------------------------------------------
 
@@ -624,6 +626,7 @@ async function deleteShip(db: D1DatabaseLike, env: PagesEnv, user: SessionUser, 
     db.prepare('DELETE FROM ship_responsibles WHERE ship_id = ? AND company_id = ?').bind(sid, cid),
     db.prepare('DELETE FROM ship_messages WHERE ship_id = ? AND company_id = ?').bind(sid, cid),
     db.prepare('DELETE FROM ship_tasks WHERE ship_id = ? AND company_id = ?').bind(sid, cid),
+    db.prepare('DELETE FROM fleet_drafts WHERE ship_id = ? AND company_id = ?').bind(sid, cid),
     db.prepare('DELETE FROM ships WHERE id = ? AND company_id = ?').bind(sid, cid),
   ]);
   await audit(db, cid, user.id, 'ship.delete', sid);
@@ -1053,6 +1056,7 @@ export async function handleCompanyApi(
           db.prepare('DELETE FROM ships WHERE company_id = ?').bind(cid),
           db.prepare('DELETE FROM invites WHERE company_id = ?').bind(cid),
           db.prepare('DELETE FROM company_public_pages WHERE company_id = ?').bind(cid),
+          db.prepare('DELETE FROM fleet_drafts WHERE company_id = ?').bind(cid),
           db.prepare('DELETE FROM memberships WHERE company_id = ?').bind(cid),
           db.prepare('DELETE FROM companies WHERE id = ?').bind(cid),
         ]);
@@ -1071,6 +1075,25 @@ export async function handleCompanyApi(
         await requireMember(db, user, cid, 'admin');
         return await savePublicPageSettings(db, user, cid, await readJson(request));
       }
+    }
+
+    m = new RegExp(`^/api/v1/companies/${ID}/drafts$`).exec(pathname);
+    if (m) {
+      const cid = m[1];
+      if (method === 'GET') {
+        await requireMember(db, user, cid);
+        return await getFleetDrafts(db, cid);
+      }
+      if (method === 'POST') {
+        await requireMember(db, user, cid, 'fleet_manager');
+        return await submitFleetDrafts(db, user, cid, await readJson(request));
+      }
+    }
+
+    m = new RegExp(`^/api/v1/companies/${ID}/drafts/${ID}/(approve|dismiss)$`).exec(pathname);
+    if (m && method === 'POST') {
+      await requireMember(db, user, m[1], 'fleet_manager');
+      return await decideFleetDraft(db, user, m[1], m[2], m[3] as 'approve' | 'dismiss', await readJson(request));
     }
 
     m = new RegExp(`^/api/v1/companies/${ID}/logo$`).exec(pathname);
