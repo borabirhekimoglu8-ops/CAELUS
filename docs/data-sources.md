@@ -11,12 +11,21 @@ This document records every external public dataset and feed used by the global 
   - Chokepoint daily transits: `https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Chokepoints_Data/FeatureServer/0/query`
   - Port reference database: `https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/PortWatch_ports_database/FeatureServer/0/query`
   - Daily port calls & trade estimates: `https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Ports_Data/FeatureServer/0/query`
-- **Terms & Licence Verified (`https://www.imf.org/en/about/copyright-and-terms`):**
-  - Non-commercial / informational use is permitted with mandatory attribution (`Source: IMF PortWatch / UN Global Platform`).
-  - Automated bulk scraping and use of IMF materials to train machine-learning / LLM models are prohibited.
-  - **Commercial redistribution note (Open Question for Owner):** Commercial resale or redistribution of IMF PortWatch data requires written permission from `copyright@imf.org` before commercial launch.
-- **Rate Limits & Caching:**
-  - ArcGIS public endpoints share a 6,000 request-unit/min public ceiling. CAELUS queries narrowly by `portid` and date window and applies `Cache-Control: public, max-age=1800, s-maxage=3600` on Cloudflare Workers edge.
+- **Terms & Licence Verified (`https://www.imf.org/en/about/copyright-and-terms`, effective 11 Oct 2024; ArcGIS `licenseInfo`: `https://www.imf.org/external/terms.htm`):**
+  - Free, non-systematic downloading/printing is permitted for **personal, non-commercial usage only**, with mandatory attribution (`Source: IMF PortWatch / UN Global Platform`), and without any right to resell, redistribute, compile, or create derivative works.
+  - Systematic automated bulk downloads and use of IMF content/sites to train large language models (LLMs) are prohibited without explicit written permission.
+  - **Commercial redistribution note (Owner Decision Before Revenue):** Commercial reuse or redistribution of IMF PortWatch data requires written permission from `copyright@imf.org` (or Copyright Clearance Center) before CAELUS earns commercial revenue.
+- **Publication Schedule, Delay & Staleness Rules (`https://portwatch.imf.org`):**
+  - IMF PortWatch updates chokepoint and port daily transit/call estimates **weekly on Tuesdays at 09:00 ET**, with a normal satellite-AIS processing cutoff lag of roughly **2–9 days** (e.g., on 21 Dec 2026 `Daily_Chokepoints_Data` `editingInfo.dataLastEditDate` was `2026-12-15T17:14:12Z`). IMF has also announced a temporary pause in early 2027 to transition to a new AIS provider.
+  - CAELUS keeps the **data observation date** (`source.observed_utc`, newest `latestDate` across the 24 chokepoints) separate from the **fetch time** (`source.fetched_utc`, when the daily pack was built).
+  - **Staleness limits:** `source.stale` becomes `true` when either (a) `fetched_utc` is older than **36 hours** (`PACK_STALE`, e.g. a daily run was rate-limited and kept the previous pack) or (b) `observed_utc` is older than **14 days** (`DATA_BEHIND_SCHEDULE`, covering one full 7-day Tuesday release cycle plus processing/holiday margin).
+- **Chokepoints Delivery Architecture (`/api/v1/traffic/chokepoints`):**
+  - Built once daily by `scripts/build-world-data.ts chokepoints` (`.github/workflows/world-data-build.yml`, 05:19 UTC) using `CAELUS_EDGE_UA` in **sequential** batches (4 chokepoints/query with 2.5 s pauses) and honouring both HTTP `Retry-After` headers and ArcGIS Online JSON `error.code === 429` (`"Retry after 60 sec."`).
+  - When the shared public FeatureServer query pool (`6,000 request units/min`) remains exhausted after honouring `Retry-After`, the daily builder falls back once to the exact same dataset's official pre-cached ArcGIS Hub CSV export (`serviceItemId: 3da2b9ca97684916b75c4013f95d18ab`, `https://hub.arcgis.com/api/download/v1/items/3da2b9ca97684916b75c4013f95d18ab/csv?redirect=false&layers=0`), which consumes zero FeatureServer query units and still honours `Retry-After`.
+  - Published as `world-data-latest/portwatch_chokepoints.json` (and mirrored to Cloudflare KV). A failed or rate-limited run writes and publishes **nothing**, so the previous pack stays live with its original timestamps and ages into `stale: true`.
+  - **Zero request paths call PortWatch:** both `/api/v1/traffic/chokepoints` and `functions/api/v1/agents/traffic.ts` read only `world-data-latest/portwatch_chokepoints.json` via `withReleaseMirror`.
+- **Port Activity Evaluation (`/api/v1/ports/activity` — Kept On Demand):**
+  - Measured live on 21 Dec 2026: `PortWatch_ports_database` holds **2,071 ports** and `Daily_Ports_Data` holds **45,562 rows** for a single 30-day window (~6–7 MB JSON). Building a daily all-ports pack would exceed Cloudflare Workers Free's 10 ms CPU budget and risk violating IMF's prohibition on systematic automated bulk downloads. `/api/v1/ports/activity` therefore stays **on demand per requested port**, protected by `functions/api/_upstream_guard.ts` (1 h fresh / 6 h stale cache).
 - **Honest Labelling:**
   - Every chokepoint and port activity payload carries `estimate_label: "estimate from satellite AIS (IMF PortWatch)"` so users never mistake satellite-AIS estimates for harbour-master official counts.
   - Disruption detection compares the trailing 7-day daily average against the 1-year mean and standard deviation (`|z| > 2` sets `disruption: true` and `disruptionDirection: "drop" | "surge"`).

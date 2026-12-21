@@ -8,12 +8,63 @@
 
 export const PORTWATCH_SOURCE_LABEL = 'estimate from satellite AIS (IMF PortWatch)';
 export const PORTWATCH_PORTAL_URL = 'https://portwatch.imf.org';
+export const PORTWATCH_DAILY_CHOKEPOINTS_META_URL =
+  'https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Chokepoints_Data/FeatureServer/0?f=json';
 export const PORTWATCH_DAILY_CHOKEPOINTS_URL =
   'https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Chokepoints_Data/FeatureServer/0/query';
+export const PORTWATCH_CHOKEPOINTS_HUB_DOWNLOAD_URL =
+  'https://hub.arcgis.com/api/download/v1/items/3da2b9ca97684916b75c4013f95d18ab/csv?redirect=false&layers=0';
 export const PORTWATCH_PORTS_DB_URL =
   'https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/PortWatch_ports_database/FeatureServer/0/query';
 export const PORTWATCH_DAILY_PORTS_URL =
   'https://services9.arcgis.com/weJ1QsnbMYJlCHdG/arcgis/rest/services/Daily_Ports_Data/FeatureServer/0/query';
+
+export const WORLD_DATA_RELEASE_BASE =
+  'https://github.com/borabirhekimoglu8-ops/CAELUS/releases/download/world-data-latest/';
+export const PORTWATCH_CHOKEPOINTS_PACK_FILE = 'portwatch_chokepoints.json';
+export const PORTWATCH_CHOKEPOINTS_PACK_URL =
+  WORLD_DATA_RELEASE_BASE + PORTWATCH_CHOKEPOINTS_PACK_FILE;
+export const PORTWATCH_LICENCE =
+  'IMF Copyright and Usage (non-commercial with attribution; commercial reuse requires IMF written permission)';
+
+/**
+ * Daily pack fetch staleness (36 hours): the GitHub Actions job runs daily, so a single missed or
+ * rate-limited run leaves the previous pack untouched and it transitions to `stale: true` after 36 h.
+ */
+export const PORTWATCH_FETCH_STALE_MS = 36 * 3_600_000;
+
+/**
+ * Observed data staleness (14 days): IMF PortWatch documents weekly releases every Tuesday at
+ * 09:00 ET (https://portwatch.imf.org) with a 2–9 day satellite-AIS processing lag. Fourteen days
+ * covers one full weekly publication cycle plus processing/holiday margin.
+ */
+export const PORTWATCH_OBSERVED_STALE_MS = 14 * 86_400_000;
+
+/** Matches `WorldSourceSchema` in `src/contracts/worldData.ts` field-for-field. */
+export interface WorldSourceMeta {
+  id: string;
+  label: string;
+  url: string;
+  licence: string;
+  observed_utc: string | null;
+  fetched_utc: string | null;
+  stale: boolean;
+  status: 'ok' | 'stale' | 'unknown';
+  reason: string | null;
+}
+
+export interface PortWatchChokepointsPack {
+  schema_version: 1;
+  observed_utc: string | null;
+  fetched_utc: string;
+  data_last_edit_utc: string | null;
+  estimate_label: string;
+  source_url: string;
+  licence: string;
+  count: number;
+  disrupted_count: number;
+  chokepoints: ChokepointSummary[];
+}
 
 export interface ChokepointDef {
   portid: string;
@@ -321,4 +372,201 @@ export function computePortActivityMetrics(
     source: PORTWATCH_SOURCE_LABEL,
     sourceUrl,
   };
+}
+
+/**
+ * Returns the newest valid `YYYY-MM-DD` observation date across all chokepoints as an ISO UTC
+ * timestamp (`YYYY-MM-DDT00:00:00.000Z`), keeping data date distinct from pack fetch time.
+ */
+export function computePackObservedUtc(chokepoints: readonly ChokepointSummary[]): string | null {
+  let newest: string | null = null;
+  for (const cp of chokepoints) {
+    const d = typeof cp.latestDate === 'string' ? cp.latestDate.trim() : '';
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) continue;
+    if (newest === null || d > newest) newest = d;
+  }
+  return newest ? `${newest}T00:00:00.000Z` : null;
+}
+
+export function isPortWatchChokepointsPack(value: unknown): value is PortWatchChokepointsPack {
+  if (!value || typeof value !== 'object') return false;
+  const v = value as Record<string, unknown>;
+  return (
+    v.schema_version === 1 &&
+    typeof v.fetched_utc === 'string' &&
+    v.fetched_utc.length >= 10 &&
+    (v.observed_utc === null || typeof v.observed_utc === 'string') &&
+    Array.isArray(v.chokepoints)
+  );
+}
+
+/**
+ * Builds the `WorldSource` status block for the published PortWatch chokepoints pack.
+ * Separates the data observation date (`observed_utc`) from CAELUS's fetch time (`fetched_utc`).
+ */
+export function evaluatePortWatchPackSource(
+  pack: PortWatchChokepointsPack | null,
+  nowMs: number,
+  errorReason: string | null = null
+): WorldSourceMeta {
+  if (!pack || !Array.isArray(pack.chokepoints) || pack.chokepoints.length === 0) {
+    return {
+      id: 'portwatch-chokepoints',
+      label: 'IMF PortWatch Chokepoints',
+      url: PORTWATCH_PORTAL_URL,
+      licence: PORTWATCH_LICENCE,
+      observed_utc: null,
+      fetched_utc: null,
+      stale: false,
+      status: 'unknown',
+      reason: errorReason ?? 'PACK_UNAVAILABLE',
+    };
+  }
+
+  const observedUtc = pack.observed_utc ?? computePackObservedUtc(pack.chokepoints);
+  const fetchedMs = Date.parse(pack.fetched_utc);
+  const observedMs = observedUtc ? Date.parse(observedUtc) : Number.NaN;
+
+  const fetchStale = !Number.isFinite(fetchedMs) || nowMs - fetchedMs > PORTWATCH_FETCH_STALE_MS;
+  const dataStale = Number.isFinite(observedMs) && nowMs - observedMs > PORTWATCH_OBSERVED_STALE_MS;
+
+  if (fetchStale || dataStale) {
+    return {
+      id: 'portwatch-chokepoints',
+      label: 'IMF PortWatch Chokepoints',
+      url: pack.source_url || PORTWATCH_PORTAL_URL,
+      licence: pack.licence || PORTWATCH_LICENCE,
+      observed_utc: observedUtc,
+      fetched_utc: pack.fetched_utc,
+      stale: true,
+      status: 'stale',
+      reason: fetchStale ? 'PACK_STALE' : 'DATA_BEHIND_SCHEDULE',
+    };
+  }
+
+  return {
+    id: 'portwatch-chokepoints',
+    label: 'IMF PortWatch Chokepoints',
+    url: pack.source_url || PORTWATCH_PORTAL_URL,
+    licence: pack.licence || PORTWATCH_LICENCE,
+    observed_utc: observedUtc,
+    fetched_utc: pack.fetched_utc,
+    stale: false,
+    status: 'ok',
+    reason: null,
+  };
+}
+
+/**
+ * Parses retry delay in milliseconds from either an HTTP `Retry-After` header (delta-seconds or
+ * HTTP-date) or an ArcGIS Online JSON error body (`"Retry after 60 sec."` inside `error.details`).
+ */
+export function parseRetryAfterMs(
+  retryAfterHeader: string | null,
+  arcGisError?: { code?: number; message?: string; details?: unknown } | null,
+  nowMs?: number
+): number | null {
+  const clamp = (ms: number) => Math.max(1_000, Math.min(180_000, Math.round(ms)));
+
+  if (retryAfterHeader) {
+    const trimmed = retryAfterHeader.trim();
+    if (/^\d+(?:\.\d+)?$/.test(trimmed)) {
+      return clamp(Number(trimmed) * 1_000);
+    }
+    const targetMs = Date.parse(trimmed);
+    if (Number.isFinite(targetMs) && typeof nowMs === 'number' && Number.isFinite(nowMs)) {
+      const diff = targetMs - nowMs;
+      if (diff > 0) return clamp(diff);
+    }
+  }
+
+  if (arcGisError) {
+    const texts: string[] = [];
+    if (typeof arcGisError.message === 'string') texts.push(arcGisError.message);
+    if (Array.isArray(arcGisError.details)) {
+      for (const item of arcGisError.details) {
+        if (typeof item === 'string') texts.push(item);
+      }
+    } else if (typeof arcGisError.details === 'string') {
+      texts.push(arcGisError.details);
+    }
+    for (const t of texts) {
+      const m = /retry\s+after\s+(\d+(?:\.\d+)?)\s*(?:sec|seconds?|s\b)/i.exec(t);
+      if (m) return clamp(Number(m[1]) * 1_000);
+    }
+  }
+
+  return null;
+}
+
+function splitCsvLine(line: string): string[] {
+  const out: string[] = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        cur += '"';
+        i += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === ',' && !inQuotes) {
+      out.push(cur);
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  out.push(cur);
+  return out;
+}
+
+const CANONICAL_CHOKEPOINT_IDS = new Set(PORTWATCH_24_CHOKEPOINTS.map((c) => c.portid));
+
+/**
+ * Parses the official IMF PortWatch ArcGIS Hub CSV (`Daily_Chokepoints_Data`, item
+ * `3da2b9ca97684916b75c4013f95d18ab`), keeping only the 24 canonical chokepoints on or after
+ * `startIsoDate` (`YYYY-MM-DD`). Normalizes `YYYY/MM/DD` without local-timezone drift.
+ */
+export function parsePortWatchChokepointCsv(
+  csvText: string,
+  startIsoDate: string
+): PortWatchDailyTransitRow[] {
+  const lines = csvText.split(/\r?\n/);
+  if (lines.length < 2) return [];
+  const header = splitCsvLine(lines[0].replace(/^\uFEFF/, '')).map((h) => h.trim().toLowerCase());
+  const iDate = header.indexOf('date');
+  const iPortId = header.indexOf('portid');
+  const iPortName = header.indexOf('portname');
+  const iTotal = header.indexOf('n_total');
+  const iCapacity = header.indexOf('capacity');
+  if (iDate < 0 || iPortId < 0 || iTotal < 0) return [];
+
+  const rows: PortWatchDailyTransitRow[] = [];
+  for (let idx = 1; idx < lines.length; idx++) {
+    const line = lines[idx];
+    if (!line) continue;
+    const cols = splitCsvLine(line);
+    const portid = (cols[iPortId] ?? '').trim();
+    if (!CANONICAL_CHOKEPOINT_IDS.has(portid)) continue;
+    const rawDate = (cols[iDate] ?? '').trim();
+    const dm = /^(\d{4})[/-](\d{2})[/-](\d{2})/.exec(rawDate);
+    if (!dm) continue;
+    const date = `${dm[1]}-${dm[2]}-${dm[3]}`;
+    if (date < startIsoDate) continue;
+    const nTotal = Number(cols[iTotal]);
+    if (!Number.isFinite(nTotal)) continue;
+    const capVal = iCapacity >= 0 ? Number(cols[iCapacity]) : Number.NaN;
+    const portname = iPortName >= 0 ? (cols[iPortName] ?? '').trim() : '';
+    rows.push({
+      date,
+      portid,
+      portname: portname || undefined,
+      n_total: nTotal,
+      capacity: Number.isFinite(capVal) ? capVal : undefined,
+    });
+  }
+  return rows;
 }
