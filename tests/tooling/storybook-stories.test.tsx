@@ -1,0 +1,52 @@
+import { composeStories, setProjectAnnotations } from '@storybook/react-vite';
+import { cleanup, render } from '@testing-library/react';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import preview from '../../.storybook/preview';
+import * as logoStories from '../../src/stories/Logo.stories';
+import * as menuStories from '../../src/stories/Menu.stories';
+import * as shipCardStories from '../../src/stories/ShipCard.stories';
+import * as trustDotStories from '../../src/stories/TrustDot.stories';
+
+/** Prompt 25.4: every story renders (the same stories the CI Storybook build publishes). */
+const FILES = {
+  logo: composeStories(logoStories),
+  menu: composeStories(menuStories),
+  shipCard: composeStories(shipCardStories),
+  trustDot: composeStories(trustDotStories),
+};
+
+beforeAll(() => {
+  setProjectAnnotations(preview);
+  // Stories do not reach the API: every call answers "no data", as a fresh account would.
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(JSON.stringify({ ok: false, error: 'STORYBOOK_NO_DATA' }), { status: 200 }))
+  );
+});
+
+afterEach(() => cleanup());
+
+describe('Storybook stories', () => {
+  it('covers the menu, ship card, logo (static and animated), trust dot and empty states', () => {
+    expect(Object.keys(FILES.menu)).toEqual(expect.arrayContaining(['Expanded', 'Collapsed', 'EmptyMenu']));
+    expect(Object.keys(FILES.shipCard)).toEqual(expect.arrayContaining(['WithShip', 'NoShip']));
+    expect(Object.keys(FILES.logo)).toEqual(expect.arrayContaining(['Header', 'RailDay', 'Animated']));
+    expect(Object.keys(FILES.trustDot)).toEqual(['Live', 'Stale', 'Estimate', 'Unknown']);
+  });
+
+  for (const [file, stories] of Object.entries(FILES)) {
+    for (const [name, Story] of Object.entries(stories)) {
+      it(`${file}/${name} renders`, () => {
+        const { container } = render(<Story />);
+        expect(container.innerHTML.length).toBeGreaterThan(0);
+      });
+    }
+  }
+
+  it('shows the trust levels with their own shapes', () => {
+    const { container: live } = render(<FILES.trustDot.Live />);
+    const { container: unknown } = render(<FILES.trustDot.Unknown />);
+    expect(live.innerHTML).not.toEqual(unknown.innerHTML);
+  });
+});
