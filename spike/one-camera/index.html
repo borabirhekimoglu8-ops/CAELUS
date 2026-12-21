@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' ws://localhost:* data: blob:; worker-src 'self' blob:; object-src 'none';" />
+<title>CAELUS tek kamera hız testi</title>
+<meta name="claude:search" content="CAELUS için deneme sayfası: küreden 200 metrelik bir gemiye kesintisiz kamera uçuşu ve kare hızı ölçümü. Noktalar ve gemi deneme geometrisidir." />
+<style>
+  html,body,#map{margin:0;height:100%;background:#040b14;color:#eef3f7;font:14px system-ui,sans-serif}
+  #hud{position:fixed;left:12px;top:12px;max-width:420px;line-height:1.5;text-shadow:0 0 6px #040b14}
+  button{font:inherit;background:#071729;color:#eef3f7;border:1px solid #eef3f7;border-radius:0;padding:10px 18px;margin-right:8px;cursor:pointer}
+  pre{font:14px ui-monospace,monospace;color:#a9bccb;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="hud">
+  <div>Deneme sayfası. Noktalar ve gemi gerçek değil; yalnız kamera ve hız ölçülür.</div>
+  <p><button id="fly">Uç</button><button id="back">Geri</button><button id="full">Tam ekran</button></p>
+  <pre id="stats"></pre>
+</div>
+<script type="module" src="./main.ts"></script>
+</body>
+</html>
