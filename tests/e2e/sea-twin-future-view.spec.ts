@@ -217,4 +217,81 @@ test.describe('Track A2 sea twin future view (sea_twin_beta)', () => {
     await expect(page.getByTestId('sea-twin-queue-not-yet')).toBeVisible();
     await expect(page.getByTestId('sea-twin-queue-table')).toHaveCount(0);
   });
+
+  test('past time slider bounds left end to first recorded day, queries AIS replay, and states weather history is not kept', async ({ page }) => {
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    let replayRequested = false;
+    await page.route('**/api/v1/sea-twin/accuracy', (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ACCURACY) })
+    );
+    await page.route('**/api/v1/ais/history/coverage', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          sources: [{ source: 'openwaters', firstDay: yesterday, days: 2, points: 640, ships: 95 }],
+        }),
+      })
+    );
+    await page.route('**/api/v1/ais/replay*', (route) => {
+      replayRequested = true;
+      const reqUrl = new URL(route.request().url());
+      const atUtc = reqUrl.searchParams.get('at') ?? now;
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ok: true,
+          atUtc,
+          windowMinutes: 10,
+          bbox: [-10, 34, 30, 44],
+          maxShips: 2000,
+          truncated: false,
+          coverage: { firstRecordedUtc: `${yesterday}T00:00:00.000Z`, firstDay: yesterday, recordedDays: 2 },
+          weatherHistoryAvailable: false,
+          ships: [
+            {
+              mmsi: '224000001',
+              lat: 35.95,
+              lon: -5.7,
+              sogKn: 11.4,
+              cogDeg: 80,
+              navStatus: 0,
+              source: 'openwaters',
+              bucketUtc: atUtc,
+              observedUtc: atUtc,
+            },
+            {
+              mmsi: '224000002',
+              lat: 36.1,
+              lon: -5.4,
+              sogKn: 0.1,
+              cogDeg: 0,
+              navStatus: 1,
+              source: 'openwaters',
+              bucketUtc: atUtc,
+              observedUtc: atUtc,
+            },
+          ],
+        }),
+      });
+    });
+
+    await openWithFlag(page);
+    const covEl = page.getByTestId('sea-twin-past-coverage');
+    await expect(covEl).toBeVisible();
+    await expect(covEl).toHaveAttribute('data-recorded-days', '2');
+    await expect(covEl).toContainText('2');
+
+    const slider = page.getByTestId('sea-twin-time-slider');
+    const minVal = Number(await slider.getAttribute('min'));
+    expect(minVal).toBeLessThan(0);
+    expect(minVal).toBeGreaterThan(-168);
+
+    await slider.fill('-6');
+    await expect(page.getByTestId('sea-twin-replay-summary')).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByTestId('sea-twin-replay-summary')).toHaveAttribute('data-ships', '2');
+    await expect(page.getByTestId('sea-twin-weather-history-note')).toBeVisible();
+    expect(replayRequested).toBe(true);
+  });
 });
