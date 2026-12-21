@@ -18,6 +18,7 @@ export const CAELUS_FEATURE_FLAGS = [
   'night_city_lights',
   'company_white_label',
   'route_alternatives',
+  'ship_voice',
 ] as const;
 
 export type CaelusFeatureFlag = (typeof CAELUS_FEATURE_FLAGS)[number];
@@ -47,6 +48,8 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   company_white_label: false,
   // Prompt 27 (Part A.7): two or three routes from the sea router, each with the Z3 rule check.
   route_alternatives: false,
+  // Prompt 27 (Part B.1, 24.1): first-person ship lines from its own records, each with its source.
+  ship_voice: false,
 };
 
 export function isCaelusFeatureFlag(name: string): name is CaelusFeatureFlag {
