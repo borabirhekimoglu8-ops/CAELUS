@@ -13,7 +13,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 // Keep in step with PORT_TWINS in src/domain/seaTwin/portTwin.ts.
-const PORTS = [{ unlocode: 'NLRTM', box: [51.86, 3.3, 52.12, 4.4] }];
+const PORTS = [
+  { unlocode: 'NLRTM', box: [51.86, 3.3, 52.12, 4.4] },
+  { unlocode: 'SGSIN', box: [1.15, 103.6, 1.36, 104.1] },
+  { unlocode: 'USHOU', box: [29.25, -95.3, 29.78, -94.6] },
+];
 const ENDPOINT = 'https://overpass-api.de/api/interpreter';
 const UA = 'CAELUS-Maritime port-twin builder (+https://github.com/borabirhekimoglu8-ops/CAELUS)';
 
@@ -36,7 +40,7 @@ way["natural"="coastline"](${b});
 }
 
 async function fetchOverpass(query) {
-  for (let attempt = 1; attempt <= 6; attempt++) {
+  for (let attempt = 1; attempt <= 8; attempt++) {
     const res = await fetch(ENDPOINT, {
       method: 'POST',
       headers: { 'User-Agent': UA, 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -44,7 +48,7 @@ async function fetchOverpass(query) {
     });
     const text = await res.text();
     if (res.ok && text.trimStart().startsWith('{')) return JSON.parse(text);
-    const wait = 5000 * attempt;
+    const wait = Math.min(60_000, 10_000 * attempt);
     console.warn(`Overpass attempt ${attempt} failed (HTTP ${res.status}); waiting ${wait / 1000} s`);
     await new Promise((r) => setTimeout(r, wait));
   }
@@ -114,8 +118,21 @@ async function main() {
   const outDir = arg('out-dir', '/tmp/port-twin');
   const input = arg('input', '');
   fs.mkdirSync(outDir, { recursive: true });
+  let first = true;
+  const failed = [];
   for (const port of PORTS) {
-    const overpass = input ? JSON.parse(fs.readFileSync(input, 'utf8')) : await fetchOverpass(overpassQuery(port.box));
+    // One query at a time, with a pause, to stay polite to the public Overpass server.
+    if (!first && !input) await new Promise((r) => setTimeout(r, 10_000));
+    first = false;
+    let overpass;
+    try {
+      overpass = input ? JSON.parse(fs.readFileSync(input, 'utf8')) : await fetchOverpass(overpassQuery(port.box));
+    } catch (e) {
+      // One port's failure leaves the other ports' files to publish; last week's file stays live.
+      failed.push(port.unlocode);
+      console.warn(`::warning::${port.unlocode}: ${String(e).slice(0, 200)}; its geometry is not rebuilt this run.`);
+      continue;
+    }
     const features = toFeatures(overpass);
     const counts = {};
     for (const f of features) counts[f.properties.kind] = (counts[f.properties.kind] ?? 0) + 1;
@@ -132,8 +149,14 @@ async function main() {
     const file = path.join(outDir, `port_twin_${port.unlocode.toLowerCase()}_osm.geojson`);
     fs.writeFileSync(file, JSON.stringify(fc));
     console.log(`${port.unlocode}: ${features.length} features ${JSON.stringify(counts)} -> ${file} (${fs.statSync(file).size} bytes)`);
-    if (features.length === 0) process.exitCode = 2;
+    if (features.length === 0) {
+      failed.push(port.unlocode);
+      fs.unlinkSync(file);
+    }
   }
+  if (failed.length) console.log(`Not rebuilt this run: ${failed.join(', ')}.`);
+  // Fail only when no port at all could be rebuilt.
+  if (failed.length === PORTS.length) process.exitCode = 1;
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
