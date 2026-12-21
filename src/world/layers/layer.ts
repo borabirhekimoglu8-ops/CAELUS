@@ -16,7 +16,7 @@ export interface WorldLayer<Host> {
   dispose(): void;
 }
 
-export interface LayerStack<Host> {
+export interface LayerStack {
   update(time: WorldTime, camera: StopCamera): void;
   setQuality(step: QualityStep): void;
   dispose(): void;
@@ -31,8 +31,8 @@ export function mountLayers<Host>(
   layers: readonly WorldLayer<Host>[],
   quality: QualityStep,
   onFailure: (id: string, error: unknown) => void
-): LayerStack<Host> {
-  const live: WorldLayer<Host>[] = [];
+): LayerStack {
+  let live: WorldLayer<Host>[] = [];
 
   const release = (layer: WorldLayer<Host>) => {
     try {
@@ -54,9 +54,7 @@ export function mountLayers<Host>(
   };
 
   const each = (action: (layer: WorldLayer<Host>) => void) => {
-    for (const layer of [...live]) {
-      if (!attempt(layer, () => action(layer))) live.splice(live.indexOf(layer), 1);
-    }
+    live = live.filter((layer) => attempt(layer, () => action(layer)));
   };
 
   for (const layer of layers) {
@@ -71,7 +69,9 @@ export function mountLayers<Host>(
     update: (time, camera) => each((layer) => layer.update(time, camera)),
     setQuality: (step) => each((layer) => layer.setQuality(step)),
     dispose() {
-      for (const layer of live.splice(0).reverse()) release(layer);
+      const mounted = live;
+      live = [];
+      for (let i = mounted.length - 1; i >= 0; i--) release(mounted[i]!);
     },
   };
 }
