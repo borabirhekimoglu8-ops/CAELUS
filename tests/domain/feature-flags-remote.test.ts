@@ -16,7 +16,7 @@ function memoryStorage(init: Record<string, string> = {}) {
 
 describe('Prompt 18.1: feature flags from KV', () => {
   it('lists the Prompt 18 flags and the Prompt 19 core_model_next switch', () => {
-    for (const f of ['new_menu', 'ocean_intro', 'sea_twin_beta', 'sea_layers', 'core_model_next', 'doc_drop_review', 'compare_mode', 'saved_filters', 'night_city_lights', 'fuel_emissions']) {
+    for (const f of ['new_menu', 'ocean_intro', 'sea_twin_beta', 'sea_layers', 'core_model_next', 'doc_drop_review', 'compare_mode', 'saved_filters', 'night_city_lights', 'company_white_label', 'fuel_emissions']) {
       expect(CAELUS_FEATURE_FLAGS).toContain(f);
     }
     const defaults = readBrowserFeatureFlags('', memoryStorage());
@@ -24,6 +24,7 @@ describe('Prompt 18.1: feature flags from KV', () => {
     expect(defaults.fuel_emissions).toBe(false);
     expect(defaults.saved_filters).toBe(false);
     expect(defaults.night_city_lights).toBe(false);
+    expect(defaults.company_white_label).toBe(false);
   });
 
   it('reads flags from the CAELUS_FLAGS KV key without a deploy', async () => {

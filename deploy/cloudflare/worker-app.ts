@@ -21,6 +21,7 @@ import * as v1Snapshot from '../../functions/api/v1/snapshot';
 import * as v1TrafficLive from '../../functions/api/v1/traffic/live';
 import * as v1AisAegeanMarmara from '../../functions/api/v1/ais/aegean-marmara';
 import * as v1AisHistoryCoverage from '../../functions/api/v1/ais/history/coverage';
+import * as v1AisReplay from '../../functions/api/v1/ais/replay';
 import * as v1AisTrack from '../../functions/api/v1/ais/track/[mmsi]';
 import * as v1TrafficStraits from '../../functions/api/v1/traffic/straits';
 import * as v1VaultCryptoStatus from '../../functions/api/v1/vault/crypto-status';
@@ -425,6 +426,13 @@ async function routeApiRequest(
   if (pathname === '/api/v1/ais/history/coverage') {
     if (method === 'GET' || method === 'HEAD') {
       return finishMethodResponse(method, await v1AisHistoryCoverage.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/ais/replay') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1AisReplay.onRequestGet(ctx));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }

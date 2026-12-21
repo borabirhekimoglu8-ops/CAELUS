@@ -15,6 +15,18 @@ import {
 import { loadClientProjectionContext } from '../domain/seaTwin/clientRouteContext';
 import { QUEUE_HORIZONS_H, type QueueSummary } from '../domain/seaTwin/queue';
 import { queueRows, type QueueRow } from '../domain/seaTwin/queueView';
+import {
+  fetchAisHistoryCoverage,
+  fetchAisReplay,
+  type AisHistoryCoverageReply,
+  type AisReplayReply,
+} from '../contracts/aisHistory';
+import {
+  computePastSliderBounds,
+  normalizeMapBbox,
+  replayShipsToGeoJson,
+  snapTimeSliderValue,
+} from '../domain/seaTwin/pastReplay';
 import type { CongestionSummary } from '../domain/seaTwin/congestion';
 import type { WindowStateValue, WindowsSummary } from '../domain/seaTwin/windows';
 import { portRows, windowRows, type PortRow, type WindowRow } from '../domain/seaTwin/portWindowView';
@@ -35,6 +47,7 @@ const SRC = {
   tracks: 'caelus-seatwin-tracks',
   points: 'caelus-seatwin-points',
   faded: 'caelus-seatwin-faded',
+  replay: 'caelus-seatwin-replay',
 } as const;
 
 type Lang = 'tr' | 'en' | 'el' | 'fr';
@@ -321,6 +334,16 @@ const COPY: Record<Lang, {
   colBase: string;
   methods: Record<ProjectionMethod, string>;
   source: string;
+  sliderLabel: string;
+  pastHours: (h: number) => string;
+  pastCoverage: (days: number) => string;
+  pastCoverageLoading: string;
+  pastCoverageUnreachable: string;
+  replayLoading: string;
+  replayUnreachable: string;
+  replaySummary: (count: number, atLabel: string, truncated: boolean) => string;
+  replayEmpty: (atLabel: string) => string;
+  weatherHistoryNote: string;
 }> = {
   tr: {
     btn: 'Deniz İkizi (beta)',
@@ -345,6 +368,20 @@ const COPY: Record<Lang, {
     colBase: 'Yerinde kalır p50 / p90',
     methods: { stationary: 'duran', route: 'rota', dead_reckoning: 'rota yönü' },
     source: 'Kaynak',
+    sliderLabel: 'Zaman kaydırıcısı (−7 gün … +48 sa)',
+    pastHours: (h) => (h <= -24 && h % 24 === 0 ? `−${Math.abs(h) / 24} gün` : `−${Math.abs(h)} sa`),
+    pastCoverage: (d) =>
+      d < 7 ? `Geçmiş: ${d} günlük kayıt (bugünden itibaren toplanıyor)` : `Geçmiş: ${d} günlük kayıt`,
+    pastCoverageLoading: 'geçmiş AIS kayıt kapsamı okunuyor…',
+    pastCoverageUnreachable: 'Geçmiş AIS kayıt kapsamına ulaşılamadı.',
+    replayLoading: 'kayıtlı AIS konumları okunuyor…',
+    replayUnreachable: 'Geçmiş AIS kayıtlarına ulaşılamadı.',
+    replaySummary: (n, atLabel, truncated) =>
+      truncated
+        ? `${n} kayıtlı gemi (${atLabel} ±10 dk, 2.000 gemi sınırı)`
+        : `${n} kayıtlı gemi (${atLabel} ±10 dk)`,
+    replayEmpty: (atLabel) => `${atLabel} ±10 dk penceresinde bu görünümde kayıtlı AIS konumu yok.`,
+    weatherHistoryNote: 'Hava ve dalga geçmişi tutulmaz; geçmiş görünümde yalnızca kayıtlı gemi konumları gösterilir.',
   },
   en: {
     btn: 'Sea Twin (beta)',
@@ -369,6 +406,20 @@ const COPY: Record<Lang, {
     colBase: 'Stays put p50 / p90',
     methods: { stationary: 'stationary', route: 'route', dead_reckoning: 'dead reckoning' },
     source: 'Source',
+    sliderLabel: 'Time slider (−7 days … +48 h)',
+    pastHours: (h) => (h <= -24 && h % 24 === 0 ? `−${Math.abs(h) / 24} d` : `−${Math.abs(h)} h`),
+    pastCoverage: (d) =>
+      d < 7 ? `History: ${d} days of records (collecting from today)` : `History: ${d} days of records`,
+    pastCoverageLoading: 'reading recorded AIS history coverage…',
+    pastCoverageUnreachable: 'Recorded AIS history coverage unreachable.',
+    replayLoading: 'reading recorded AIS positions…',
+    replayUnreachable: 'Recorded AIS history unreachable.',
+    replaySummary: (n, atLabel, truncated) =>
+      truncated
+        ? `${n} recorded ships (${atLabel} ±10 min, capped at 2,000)`
+        : `${n} recorded ships (${atLabel} ±10 min)`,
+    replayEmpty: (atLabel) => `No recorded AIS positions in this view within ±10 min of ${atLabel}.`,
+    weatherHistoryNote: 'Weather history is not kept; the past view shows recorded ships only.',
   },
   el: {
     btn: 'Θαλάσσιο δίδυμο (beta)',
@@ -393,6 +444,20 @@ const COPY: Record<Lang, {
     colBase: 'Μένει στη θέση p50 / p90',
     methods: { stationary: 'στάσιμο', route: 'διαδρομή', dead_reckoning: 'εκτιμώμενη πορεία' },
     source: 'Πηγή',
+    sliderLabel: 'Γραμμή χρόνου (−7 ημέρες … +48 ώ)',
+    pastHours: (h) => (h <= -24 && h % 24 === 0 ? `−${Math.abs(h) / 24} ημ` : `−${Math.abs(h)} ώ`),
+    pastCoverage: (d) =>
+      d < 7 ? `Ιστορικό: καταγραφή ${d} ημερών (συλλέγεται από σήμερα)` : `Ιστορικό: καταγραφή ${d} ημερών`,
+    pastCoverageLoading: 'ανάγνωση κάλυψης ιστορικού AIS…',
+    pastCoverageUnreachable: 'Η κάλυψη ιστορικού AIS δεν είναι διαθέσιμη.',
+    replayLoading: 'ανάγνωση καταγεγραμμένων θέσεων AIS…',
+    replayUnreachable: 'Το καταγεγραμμένο ιστορικό AIS δεν είναι διαθέσιμο.',
+    replaySummary: (n, atLabel, truncated) =>
+      truncated
+        ? `${n} καταγεγραμμένα πλοία (${atLabel} ±10 λεπτά, όριο 2.000)`
+        : `${n} καταγεγραμμένα πλοία (${atLabel} ±10 λεπτά)`,
+    replayEmpty: (atLabel) => `Δεν υπάρχουν καταγεγραμμένες θέσεις AIS σε αυτή την προβολή εντός ±10 λεπτών από ${atLabel}.`,
+    weatherHistoryNote: 'Δεν τηρείται ιστορικό καιρού· η προβολή παρελθόντος δείχνει μόνο καταγεγραμμένα πλοία.',
   },
   fr: {
     btn: 'Jumeau marin (bêta)',
@@ -417,6 +482,22 @@ const COPY: Record<Lang, {
     colBase: 'Reste sur place p50 / p90',
     methods: { stationary: 'immobile', route: 'route', dead_reckoning: 'estime' },
     source: 'Source',
+    sliderLabel: 'Curseur temporel (−7 jours … +48 h)',
+    pastHours: (h) => (h <= -24 && h % 24 === 0 ? `−${Math.abs(h) / 24} j` : `−${Math.abs(h)} h`),
+    pastCoverage: (d) =>
+      d < 7
+        ? `Historique : ${d} jours d’enregistrements (collecte à partir d’aujourd’hui)`
+        : `Historique : ${d} jours d’enregistrements`,
+    pastCoverageLoading: 'lecture de la couverture historique AIS…',
+    pastCoverageUnreachable: 'Couverture historique AIS inaccessible.',
+    replayLoading: 'lecture des positions AIS enregistrées…',
+    replayUnreachable: 'Historique AIS enregistré inaccessible.',
+    replaySummary: (n, atLabel, truncated) =>
+      truncated
+        ? `${n} navires enregistrés (${atLabel} ±10 min, limité à 2 000)`
+        : `${n} navires enregistrés (${atLabel} ±10 min)`,
+    replayEmpty: (atLabel) => `Aucune position AIS enregistrée dans cette vue à ±10 min de ${atLabel}.`,
+    weatherHistoryNote: 'L’historique météo n’est pas conservé ; la vue passée affiche uniquement les navires enregistrés.',
   },
 };
 
@@ -432,6 +513,18 @@ type AccuracyState =
   | { kind: 'unreachable' };
 
 type RouteCtxState = { kind: 'idle' | 'loading' } | { kind: 'ok'; ctx: ProjectionContext } | { kind: 'failed' };
+
+type CoverageState =
+  | { kind: 'idle' }
+  | { kind: 'loading' }
+  | { kind: 'unreachable' }
+  | { kind: 'ok'; data: AisHistoryCoverageReply };
+
+type ReplayState =
+  | { kind: 'idle' }
+  | { kind: 'loading' }
+  | { kind: 'unreachable' }
+  | { kind: 'ok'; data: AisReplayReply };
 
 function setData(map: maplibregl.Map, id: string, data: GeoJSON.FeatureCollection) {
   (map.getSource(id) as maplibregl.GeoJSONSource | undefined)?.setData(data);
@@ -451,6 +544,12 @@ function ensureLayers(map: maplibregl.Map) {
     type: 'circle',
     source: SRC.points,
     paint: { 'circle-radius': 4, 'circle-color': '#FBBF24', 'circle-stroke-color': '#1C1917', 'circle-stroke-width': 1 },
+  });
+  add({
+    id: 'seatwin-replay-point',
+    type: 'circle',
+    source: SRC.replay,
+    paint: { 'circle-radius': 4, 'circle-color': '#38BDF8', 'circle-stroke-color': '#0C0A09', 'circle-stroke-width': 1 },
   });
 }
 
@@ -489,11 +588,16 @@ export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels 
   const c = COPY[pickLang(locale)];
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>('future');
-  const [horizon, setHorizon] = useState<SeaTwinHorizon | 0>(0);
+  const [timeOffsetH, setTimeOffsetH] = useState<number>(0);
+  const [anchorNowMs, setAnchorNowMs] = useState<number>(() => Date.now());
   const [acc, setAcc] = useState<AccuracyState>({ kind: 'loading' });
   const [routeCtx, setRouteCtx] = useState<RouteCtxState>({ kind: 'idle' });
   const [queue, setQueue] = useState<QueueState>({ kind: 'idle' });
+  const [coverage, setCoverage] = useState<CoverageState>({ kind: 'idle' });
+  const [replay, setReplay] = useState<ReplayState>({ kind: 'idle' });
+  const [viewportTick, setViewportTick] = useState(0);
   const qc = QUEUE_COPY[pickLang(locale)];
+  const horizon: SeaTwinHorizon | 0 = timeOffsetH > 0 ? (timeOffsetH as SeaTwinHorizon) : 0;
   const pw = PW_COPY[pickLang(locale)];
   const [ports, setPorts] = useState<SummaryState<CongestionSummary>>({ kind: 'idle' });
   const [windows, setWindows] = useState<SummaryState<WindowsSummary>>({ kind: 'idle' });
@@ -553,6 +657,57 @@ export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels 
     };
   }, [enabled, open]);
 
+  // Prompt 26.3: fetch recorded AIS history coverage when the drawer opens to bound the past slider.
+  useEffect(() => {
+    if (!enabled || !open) return;
+    const ctrl = new AbortController();
+    setCoverage({ kind: 'loading' });
+    fetchAisHistoryCoverage(fetch, ctrl.signal)
+      .then((data) => setCoverage({ kind: 'ok', data }))
+      .catch(() => {
+        if (!ctrl.signal.aborted) setCoverage({ kind: 'unreachable' });
+      });
+    return () => {
+      ctrl.abort();
+    };
+  }, [enabled, open]);
+
+  // Re-fetch past AIS replay when the map viewport moves while scrubbing in the past.
+  useEffect(() => {
+    if (!map || !enabled || !open || timeOffsetH >= 0) return;
+    const onMoveEnd = () => setViewportTick((t) => t + 1);
+    map.on('moveend', onMoveEnd);
+    return () => {
+      map.off('moveend', onMoveEnd);
+    };
+  }, [map, enabled, open, timeOffsetH]);
+
+  // Fetch recorded past positions from D1 when `timeOffsetH < 0`.
+  useEffect(() => {
+    if (!enabled || !open || timeOffsetH >= 0) {
+      setReplay({ kind: 'idle' });
+      return;
+    }
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => {
+      setReplay({ kind: 'loading' });
+      const b = map?.getBounds?.();
+      const bbox: [number, number, number, number] = b
+        ? normalizeMapBbox(b.getWest(), b.getSouth(), b.getEast(), b.getNorth())
+        : [-180, -85, 180, 85];
+      const atUtc = new Date(anchorNowMs + timeOffsetH * 3_600_000).toISOString();
+      fetchAisReplay({ bbox, atUtc }, fetch, ctrl.signal)
+        .then((data) => setReplay({ kind: 'ok', data }))
+        .catch(() => {
+          if (!ctrl.signal.aborted) setReplay({ kind: 'unreachable' });
+        });
+    }, 150);
+    return () => {
+      clearTimeout(timer);
+      ctrl.abort();
+    };
+  }, [map, enabled, open, timeOffsetH, anchorNowMs, viewportTick]);
+
   // The sea-lane graph and port index load only once a future horizon is picked.
   useEffect(() => {
     if (!enabled || horizon === 0 || routeCtx.kind !== 'idle') return;
@@ -564,6 +719,11 @@ export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels 
 
   const offered = useMemo(() => (acc.kind === 'ok' ? offeredHorizons(acc.data) : []), [acc]);
 
+  const sliderBounds = useMemo(
+    () => computePastSliderBounds(coverage.kind === 'ok' ? coverage.data : null, offered, anchorNowMs),
+    [coverage, offered, anchorNowMs]
+  );
+
   const items = useMemo(() => {
     if (!open || horizon === 0 || acc.kind !== 'ok' || routeCtx.kind === 'idle' || routeCtx.kind === 'loading') return null;
     const now = Date.now();
@@ -571,19 +731,25 @@ export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels 
     return projectFleet(vessels.map((v) => toFutureVessel(v, now)), horizon, acc.data, now, ctx);
   }, [open, horizon, acc, routeCtx, vessels]);
 
+  const replayGeo = useMemo(
+    () => (open && timeOffsetH < 0 && replay.kind === 'ok' ? replayShipsToGeoJson(replay.data.ships) : EMPTY),
+    [open, timeOffsetH, replay]
+  );
+
   useEffect(() => {
     if (!map || !enabled) return;
     try {
       ensureLayers(map);
-      const geo = items ? futureViewToGeoJson(items) : null;
+      const geo = timeOffsetH > 0 && items ? futureViewToGeoJson(items) : null;
       setData(map, SRC.bands, geo?.bands ?? EMPTY);
       setData(map, SRC.tracks, geo?.tracks ?? EMPTY);
       setData(map, SRC.points, geo?.points ?? EMPTY);
       setData(map, SRC.faded, geo?.faded ?? EMPTY);
+      setData(map, SRC.replay, replayGeo);
     } catch {
       // style may be reloading; the next styleVersion redraws
     }
-  }, [map, enabled, styleVersion, items]);
+  }, [map, enabled, styleVersion, items, timeOffsetH, replayGeo]);
 
   if (!enabled) return null;
 
@@ -622,7 +788,8 @@ export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels 
         aria-expanded={open}
         onClick={() => {
           setOpen((v) => !v);
-          setHorizon(0);
+          setTimeOffsetH(0);
+          setAnchorNowMs(Date.now());
         }}
         style={{
           background: open ? '#FBBF24' : 'rgba(0, 0, 0, 0.86)',
@@ -660,7 +827,10 @@ export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels 
             <strong style={{ color: '#FDE68A' }}>{c.title}</strong>
             <button
               type="button"
-              onClick={() => setOpen(false)}
+              onClick={() => {
+                setOpen(false);
+                setTimeOffsetH(0);
+              }}
               style={{ background: 'transparent', color: '#D6D3D1', border: '1px solid #57534E', borderRadius: '0px', padding: '2px 6px', fontSize: '11px', cursor: 'pointer' }}
             >
               {c.close}
@@ -685,51 +855,151 @@ export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels 
               {c.notYet}
             </span>
           )}
-          {acc.kind === 'ok' && tab === 'future' && (
-            <>
-              <div role="group" aria-label={c.title} style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                {([0, ...SEA_TWIN_HORIZONS_H] as const).map((h) => {
-                  const measured = h === 0 || offered.includes(h);
-                  const active = horizon === h;
-                  return (
-                    <button
-                      key={h}
-                      type="button"
-                      data-testid={`sea-twin-horizon-${h}`}
-                      disabled={!measured}
-                      aria-pressed={active}
-                      title={measured ? undefined : c.notMeasured}
-                      onClick={() => setHorizon(h)}
-                      style={{
-                        background: active ? '#FBBF24' : 'transparent',
-                        color: active ? '#1C1917' : measured ? '#FDE68A' : '#A8A29E',
-                        border: `1px solid ${measured ? '#FBBF24' : '#57534E'}`,
-                        borderRadius: '0px',
-                        padding: '4px 8px',
-                        fontSize: '11px',
-                        fontWeight: 700,
-                        cursor: measured ? 'pointer' : 'not-allowed',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                      }}
-                    >
-                      <span>{h === 0 ? c.now : c.hours(h)}</span>
-                      {!measured && <span style={{ fontSize: '10px', fontWeight: 400 }}>{c.notMeasured}</span>}
-                    </button>
-                  );
-                })}
+          {tab === 'future' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              {acc.kind === 'ok' && (
+                <div role="group" aria-label={c.title} style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                  {([0, ...SEA_TWIN_HORIZONS_H] as const).map((h) => {
+                    const measured = h === 0 || offered.includes(h);
+                    const active = timeOffsetH === h;
+                    return (
+                      <button
+                        key={h}
+                        type="button"
+                        data-testid={`sea-twin-horizon-${h}`}
+                        disabled={!measured}
+                        aria-pressed={active}
+                        title={measured ? undefined : c.notMeasured}
+                        onClick={() => setTimeOffsetH(h)}
+                        style={{
+                          background: active ? '#FBBF24' : 'transparent',
+                          color: active ? '#1C1917' : measured ? '#FDE68A' : '#A8A29E',
+                          border: `1px solid ${measured ? '#FBBF24' : '#57534E'}`,
+                          borderRadius: '0px',
+                          padding: '4px 8px',
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          cursor: measured ? 'pointer' : 'not-allowed',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          alignItems: 'center',
+                        }}
+                      >
+                        <span>{h === 0 ? c.now : c.hours(h)}</span>
+                        {!measured && <span style={{ fontSize: '10px', fontWeight: 400 }}>{c.notMeasured}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              <div
+                style={{
+                  border: '1px solid #44403C',
+                  borderRadius: '0px',
+                  padding: '6px 8px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4,
+                  background: 'rgba(28, 25, 23, 0.72)',
+                }}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', color: '#D6D3D1' }}>
+                  <span>{sliderBounds.minOffsetHours < 0 ? c.pastHours(sliderBounds.minOffsetHours) : c.now}</span>
+                  <strong
+                    data-testid="sea-twin-slider-value"
+                    style={{ color: timeOffsetH < 0 ? '#38BDF8' : '#FDE68A' }}
+                  >
+                    {timeOffsetH < 0 ? c.pastHours(timeOffsetH) : timeOffsetH === 0 ? c.now : c.hours(timeOffsetH)}
+                  </strong>
+                  <span>{sliderBounds.maxOffsetHours > 0 ? c.hours(sliderBounds.maxOffsetHours) : c.now}</span>
+                </div>
+                <input
+                  type="range"
+                  data-testid="sea-twin-time-slider"
+                  aria-label={c.sliderLabel}
+                  min={sliderBounds.minOffsetHours}
+                  max={sliderBounds.maxOffsetHours}
+                  step={1}
+                  value={Math.max(sliderBounds.minOffsetHours, Math.min(sliderBounds.maxOffsetHours, timeOffsetH))}
+                  disabled={sliderBounds.minOffsetHours === 0 && sliderBounds.maxOffsetHours === 0}
+                  onChange={(e) =>
+                    setTimeOffsetH(snapTimeSliderValue(Number(e.currentTarget.value), sliderBounds, offered))
+                  }
+                  style={{
+                    width: '100%',
+                    accentColor: timeOffsetH < 0 ? '#38BDF8' : '#FBBF24',
+                    borderRadius: '0px',
+                    cursor:
+                      sliderBounds.minOffsetHours === 0 && sliderBounds.maxOffsetHours === 0
+                        ? 'not-allowed'
+                        : 'pointer',
+                  }}
+                />
+                {coverage.kind === 'loading' && (
+                  <span style={{ color: '#A8A29E', fontSize: '11px' }}>{c.pastCoverageLoading}</span>
+                )}
+                {coverage.kind === 'unreachable' && (
+                  <span style={{ color: '#FCD34D', fontSize: '11px' }}>{c.pastCoverageUnreachable}</span>
+                )}
+                {coverage.kind === 'ok' && (
+                  <span
+                    data-testid="sea-twin-past-coverage"
+                    data-recorded-days={sliderBounds.recordedDays}
+                    data-first-day={sliderBounds.firstDay ?? ''}
+                    style={{ color: '#D6D3D1', fontSize: '11px' }}
+                  >
+                    {c.pastCoverage(sliderBounds.recordedDays)}
+                  </span>
+                )}
               </div>
-              {horizon !== 0 && routeCtx.kind === 'loading' && <span style={{ color: '#A8A29E' }}>{c.routeLoading}</span>}
-              {horizon !== 0 && routeCtx.kind === 'failed' && <span style={{ color: '#FCD34D' }}>{c.routeFailed}</span>}
-              {items && (
+              {timeOffsetH < 0 && (
+                <>
+                  {replay.kind === 'loading' && <span style={{ color: '#A8A29E' }}>{c.replayLoading}</span>}
+                  {replay.kind === 'unreachable' && (
+                    <span data-testid="sea-twin-replay-unreachable" style={{ color: '#FCD34D', fontWeight: 600 }}>
+                      {c.replayUnreachable}
+                    </span>
+                  )}
+                  {replay.kind === 'ok' && (
+                    <span
+                      data-testid="sea-twin-replay-summary"
+                      data-ships={replay.data.ships.length}
+                      data-truncated={replay.data.truncated}
+                      style={{ color: '#BAE6FD', fontWeight: 600 }}
+                    >
+                      {replay.data.ships.length > 0
+                        ? c.replaySummary(
+                            replay.data.ships.length,
+                            `${replay.data.atUtc.slice(0, 16).replace('T', ' ')} UTC`,
+                            replay.data.truncated
+                          )
+                        : c.replayEmpty(`${replay.data.atUtc.slice(0, 16).replace('T', ' ')} UTC`)}
+                    </span>
+                  )}
+                  <span
+                    data-testid="sea-twin-weather-history-note"
+                    style={{ color: '#A8A29E', fontSize: '11px' }}
+                  >
+                    {c.weatherHistoryNote}
+                  </span>
+                </>
+              )}
+              {acc.kind === 'ok' && timeOffsetH > 0 && routeCtx.kind === 'loading' && (
+                <span style={{ color: '#A8A29E' }}>{c.routeLoading}</span>
+              )}
+              {acc.kind === 'ok' && timeOffsetH > 0 && routeCtx.kind === 'failed' && (
+                <span style={{ color: '#FCD34D' }}>{c.routeFailed}</span>
+              )}
+              {acc.kind === 'ok' && timeOffsetH > 0 && items && (
                 <span data-testid="sea-twin-summary" data-projected={projected} data-faded={faded} style={{ color: '#E7E5E4', fontWeight: 600 }}>
                   {c.summary(projected, faded)}
                 </span>
               )}
-              {items && <span style={{ color: '#A8A29E' }}>{c.bandNote}</span>}
-              {items && faded > 0 && <span style={{ color: '#A8A29E' }}>{c.fadedWhy}</span>}
-            </>
+              {acc.kind === 'ok' && timeOffsetH > 0 && items && <span style={{ color: '#A8A29E' }}>{c.bandNote}</span>}
+              {acc.kind === 'ok' && timeOffsetH > 0 && items && faded > 0 && (
+                <span style={{ color: '#A8A29E' }}>{c.fadedWhy}</span>
+              )}
+            </div>
           )}
           {acc.kind === 'ok' && tab === 'accuracy' && <AccuracyTable acc={acc.data} c={c} />}
           {tab === 'queue' && <QueuePanel state={queue} qc={qc} c={c} />}
