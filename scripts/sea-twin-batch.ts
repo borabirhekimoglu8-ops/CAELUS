@@ -34,6 +34,13 @@ import {
 } from '../src/domain/seaTwin/accuracy';
 import type { PortPoint, ProjectionContext } from '../src/domain/seaTwin/project';
 import { buildQueueSummary, emptyQueueState, runQueue } from '../src/domain/seaTwin/queue';
+import {
+  buildCongestionSummary,
+  congestionPorts,
+  emptyCongestionState,
+  runCongestion,
+  type CongestionPort,
+} from '../src/domain/seaTwin/congestion';
 import { SeaRouter, type MarnetGraphData, type SeaRoute } from '../src/domain/voyage/seaRoute';
 
 function arg(name: string, fallback: string): string {
@@ -47,15 +54,21 @@ const summaryOut = arg('summary-out', '/tmp/sea-twin/summary.md');
 const dailyIn = arg('daily-in', '/tmp/sea-twin/published_daily.json');
 const dailyOut = arg('daily-out', '/tmp/sea-twin/sea_twin_daily.json');
 const queueOut = arg('queue-out', '/tmp/sea-twin/sea_twin_queue.json');
+const congestionOut = arg('congestion-out', '/tmp/sea-twin/sea_twin_congestion.json');
 
 /** Merges the last published daily histograms into the state. Returns how many days it took. */
 function mergePublishedDaily(state: SeaTwinState): number {
   if (!existsSync(dailyIn)) return 0;
   try {
-    const parsed = JSON.parse(readFileSync(dailyIn, 'utf8')) as { version?: number; daily?: unknown; queueDaily?: unknown };
+    const parsed = JSON.parse(readFileSync(dailyIn, 'utf8')) as { version?: number; daily?: unknown; queueDaily?: unknown; congestionDaily?: unknown };
     if (parsed.version !== 1) return 0;
     state.queue ??= emptyQueueState();
-    return mergeDaily((state.daily ??= {}), parsed.daily) + mergeDaily(state.queue.daily, parsed.queueDaily);
+    state.congestion ??= emptyCongestionState();
+    return (
+      mergeDaily((state.daily ??= {}), parsed.daily) +
+      mergeDaily(state.queue.daily, parsed.queueDaily) +
+      mergeDaily(state.congestion.daily, parsed.congestionDaily)
+    );
   } catch (e) {
     console.error(`published daily history unreadable, not merged: ${String(e)}`);
     return 0;
@@ -73,11 +86,11 @@ function loadState(): SeaTwinState {
   }
 }
 
-function buildContext(): ProjectionContext {
+function buildContext(): ProjectionContext & { congestionPorts: CongestionPort[] } {
   const graph = JSON.parse(readFileSync(new URL('../src/domain/voyage/marnetGraph.json', import.meta.url), 'utf8')) as MarnetGraphData;
   const router = new SeaRouter(graph);
   const portsFile = JSON.parse(readFileSync(new URL('../public/data/ports_index.json', import.meta.url), 'utf8')) as {
-    ports: Array<{ unlocode: string; lat: number; lon: number }>;
+    ports: Array<{ unlocode: string; name?: string; lat: number; lon: number; functionCode?: string }>;
   };
   const ports = new Map<string, PortPoint>();
   for (const p of portsFile.ports) {
@@ -85,6 +98,7 @@ function buildContext(): ProjectionContext {
   }
   const memo = new Map<string, SeaRoute | null>();
   return {
+    congestionPorts: congestionPorts(portsFile.ports.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon))),
     portByLocode: (code) => ports.get(code),
     route: (from, to) => {
       const key = `${from.lat},${from.lon}>${to.lat},${to.lon}`;
@@ -134,6 +148,7 @@ async function main(): Promise<void> {
   }
 
   const queue = runQueue((state.queue ??= emptyQueueState()), observations.values(), nowMs);
+  const congestion = runCongestion((state.congestion ??= emptyCongestionState()), observations.values(), nowMs, ctx.congestionPorts, ctx);
   const scored = scoreOrigins(state, observations, nowMs, ctx);
   const added = addOrigins(state, observations.values());
   pruneState(state, nowMs);
@@ -146,10 +161,18 @@ async function main(): Promise<void> {
   writeFileSync(accuracyOut, JSON.stringify(accuracy, null, 1));
   writeFileSync(
     dailyOut,
-    JSON.stringify({ version: 1, generatedAtUtc: accuracy.generatedAtUtc, daily: state.daily ?? {}, queueDaily: state.queue?.daily ?? {} })
+    JSON.stringify({
+      version: 1,
+      generatedAtUtc: accuracy.generatedAtUtc,
+      daily: state.daily ?? {},
+      queueDaily: state.queue?.daily ?? {},
+      congestionDaily: state.congestion?.daily ?? {},
+    })
   );
   const queueSummary = buildQueueSummary(state.queue, nowMs);
   writeFileSync(queueOut, JSON.stringify(queueSummary, null, 1));
+  const congestionSummary = buildCongestionSummary(state.congestion, nowMs, ctx.congestionPorts);
+  writeFileSync(congestionOut, JSON.stringify(congestionSummary, null, 1));
 
   const shown = accuracy.buckets.filter((b) => b.method === 'all' && b.n > 0);
   const lines = [
@@ -177,6 +200,17 @@ async function main(): Promise<void> {
     ...queueSummary.areas.map(
       (a) => `| ${a.area} | ${a.latestCount ?? ''} | ${a.waits.n7d} | ${a.waits.p50H ?? ''} | ${a.measured.map((m) => `${m.horizonH} h ${m.method}`).join(', ')} |`
     ),
+    '',
+    `Port congestion (ships naming the port in AIS). Ports in the predict boxes: ${ctx.congestionPorts.length}. Arrivals seen this run: ${congestion.arrivals}. Forecasts made: ${congestion.forecasts}. Windows scored: ${congestion.scored}.`,
+    '',
+    '| Port | Area | Forecast next 24 h | Arrivals last 24 h | Scored windows | Model p50 / p90 | Same-as-last-24 h p50 / p90 |',
+    '|---|---|---|---|---|---|---|',
+    ...congestionSummary.ports
+      .slice(0, 15)
+      .map(
+        (p) =>
+          `| ${p.unlocode} ${p.name} | ${p.area} | ${p.forecastNext24h ?? ''} | ${p.arrivalsLast24h} | ${p.n} | ${p.p50Ships ?? ''} / ${p.p90Ships ?? ''} | ${p.baselineP50Ships ?? ''} / ${p.baselineP90Ships ?? ''} |`
+      ),
     ''
   );
   writeFileSync(summaryOut, lines.join('\n'));
