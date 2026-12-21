@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import { PORT_TWINS, TYPICAL_LENGTH_M, buildPortTwinSnapshot, categoryOf } from '../../src/domain/seaTwin/portTwin';
+import { SEA_TWIN_AREAS, isInBox } from '../../src/domain/seaTwin/areas';
+// @ts-expect-error plain ESM script without types
+import { kindOf, overpassQuery, toFeatures } from '../../scripts/build-port-twin.mjs';
+
+const T0 = Date.parse('2026-12-21T16:00:00Z');
+const RTM = PORT_TWINS[0];
+
+describe('Port twin (Task 13, Track A4)', () => {
+  it('sits inside its sea twin area observe box', () => {
+    for (const p of PORT_TWINS) {
+      const area = SEA_TWIN_AREAS.find((a) => a.id === p.area)!;
+      expect(isInBox(p.box[0], p.box[1], area.observeBox) && isInBox(p.box[2], p.box[3], area.observeBox)).toBe(true);
+    }
+  });
+
+  it('classes AIS ship types', () => {
+    expect(categoryOf(52)).toBe('tug');
+    expect(categoryOf(50)).toBe('pilot');
+    expect(categoryOf(84)).toBe('tanker');
+    expect(categoryOf(71)).toBe('cargo');
+    expect(categoryOf(60)).toBe('passenger');
+    expect(categoryOf(null)).toBe('other');
+  });
+
+  it('keeps fresh ships in the box, uses AIS length when sent and marks the rest, with no identity', () => {
+    const snap = buildPortTwinSnapshot(
+      RTM,
+      [
+        { lat: 51.95, lon: 4.05, sogKn: 0, cogDeg: 12, headingDeg: 270, navStatus: 5, shipType: 71, lengthM: 366, tMs: T0 - 10 * 60_000 },
+        { lat: 51.96, lon: 4.1, sogKn: 6, cogDeg: 90, headingDeg: null, navStatus: 0, shipType: 52, lengthM: null, tMs: T0 },
+        { lat: 51.96, lon: 4.1, sogKn: 0, cogDeg: 90, headingDeg: null, navStatus: 1, shipType: 80, lengthM: 2000, tMs: T0 },
+        { lat: 51.95, lon: 4.05, sogKn: 0, cogDeg: 0, navStatus: 5, shipType: 71, lengthM: 200, tMs: T0 - 3 * 3_600_000 },
+        { lat: 50.0, lon: 4.05, sogKn: 0, cogDeg: 0, navStatus: 5, shipType: 71, lengthM: 200, tMs: T0 },
+      ],
+      T0
+    );
+    expect(snap.ships).toHaveLength(3);
+    const cargo = snap.ships.find((s) => s.category === 'cargo')!;
+    expect(cargo).toMatchObject({ lengthM: 366, lengthFromType: false, headingDeg: 270, ageMin: 10 });
+    const tug = snap.ships.find((s) => s.category === 'tug')!;
+    expect(tug).toMatchObject({ lengthM: TYPICAL_LENGTH_M.tug, lengthFromType: true, headingDeg: 90 });
+    // A 2 km length is not believable: drawn at the type's size. Stopped with no heading: no direction.
+    const tanker = snap.ships.find((s) => s.category === 'tanker')!;
+    expect(tanker).toMatchObject({ lengthFromType: true, headingDeg: null });
+    expect(snap.counts).toMatchObject({ cargo: 1, tug: 1, tanker: 1 });
+    expect(Object.keys(cargo).sort()).toEqual(['ageMin', 'category', 'headingDeg', 'lat', 'lengthFromType', 'lengthM', 'lon', 'navStatus', 'sogKn']);
+  });
+
+  it('turns Overpass elements into twin features', () => {
+    expect(overpassQuery(RTM.box)).toContain('51.86,3.9,52.02,4.4');
+    expect(kindOf({ man_made: 'quay' })).toBe('quay');
+    expect(kindOf({ 'seamark:type': 'anchorage' })).toBe('anchorage');
+    expect(kindOf({ highway: 'primary' })).toBeNull();
+    const ring = [
+      { lat: 51.9, lon: 4.0 },
+      { lat: 51.91, lon: 4.0 },
+      { lat: 51.91, lon: 4.01 },
+      { lat: 51.9, lon: 4.0 },
+    ];
+    const f = toFeatures({
+      elements: [
+        { type: 'way', id: 1, tags: { man_made: 'quay', name: 'Amazonehaven' }, geometry: ring.slice(0, 2) },
+        { type: 'way', id: 2, tags: { 'seamark:type': 'anchorage', name: 'Maas Center' }, geometry: ring },
+        { type: 'node', id: 3, lat: 51.95, lon: 4.02, tags: { 'seamark:type': 'berth', 'seamark:berth:ref': '7' } },
+        { type: 'way', id: 4, tags: { highway: 'primary' }, geometry: ring },
+      ],
+    });
+    expect(f.map((x: { properties: { kind: string }; geometry: { type: string } }) => [x.properties.kind, x.geometry.type])).toEqual([
+      ['quay', 'LineString'],
+      ['anchorage', 'Polygon'],
+      ['berth', 'Point'],
+    ]);
+    expect(f[2].properties.ref).toBe('7');
+  });
+});
