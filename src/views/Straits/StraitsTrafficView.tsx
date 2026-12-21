@@ -1,6 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { ChevronDown, RefreshCw, Search } from 'lucide-react';
 import { useI18n } from '../../i18n';
+import { readBrowserFeatureFlags } from '../../domain/flags/featureFlags';
 import { WorldMonitorTab } from '../../components/WorldMonitorTab';
 import {
   formatAgeSeconds,
@@ -24,6 +25,10 @@ import { GlobalChokepointsSection } from './GlobalChokepointsSection';
 import { ROLE_COLORS, straitsCopyFor, type StraitsCopy } from './straitsCopy';
 import { LivingMaritimeCover } from '../../components/ocean/LivingMaritimeCover';
 import './straits.css';
+
+const SavedFiltersBarLazy = lazy(() =>
+  import('../../components/filters/SavedFiltersBar').then((m) => ({ default: m.SavedFiltersBar }))
+);
 
 const REFRESH_MS = 30_000;
 const ROLE_ORDER: Record<StraitVesselRole, number> = {
@@ -91,6 +96,7 @@ export const StraitsTrafficView: React.FC<StraitsTrafficViewProps> = ({
   const [selected, setSelected] = useState<string | null>(null);
   const [roleFilter, setRoleFilter] = useState<RoleFilter>('all');
   const [query, setQuery] = useState('');
+  const savedFiltersEnabled = useMemo(() => readBrowserFeatureFlags().saved_filters, []);
   const [viewRequest, setViewRequest] = useState<{ kind: 'all' | 'anchorage' | 'strait'; n: number } | null>(null);
   const [trend, setTrend] = useState<Record<string, TrendPoint[]>>({});
 
@@ -355,6 +361,21 @@ export const StraitsTrafficView: React.FC<StraitsTrafficViewProps> = ({
             </label>
           </div>
         </div>
+        {savedFiltersEnabled && (
+          <Suspense fallback={null}>
+            <SavedFiltersBarLazy
+              screen="straits"
+              currentQuery={{ straitId, roleFilter, query }}
+              onApply={(q) => {
+                if (typeof q.straitId === 'string' && q.straitId) setStraitId(q.straitId);
+                if (q.roleFilter === 'all' || q.roleFilter === 'transit' || q.roleFilter === 'queue') {
+                  setRoleFilter(q.roleFilter);
+                }
+                if (typeof q.query === 'string') setQuery(q.query);
+              }}
+            />
+          </Suspense>
+        )}
         {rows.length === 0 ? (
           <p className="st-muted st-empty">{c.noVessels}</p>
         ) : (
