@@ -183,6 +183,9 @@ const MobileBottomTabBarLazy = lazy(() =>
     default: m.MobileBottomTabBar,
   }))
 );
+const CaptainVoiceModeLazy = lazy(() =>
+  import('./components/bridge/CaptainVoiceMode').then((m) => ({ default: m.CaptainVoiceMode }))
+);
 const BridgeNightModeViewLazy = lazy(() =>
   import('./components/bridge/BridgeNightModeView').then((m) => ({
     default: m.BridgeNightModeView,
@@ -2693,6 +2696,7 @@ const AppInner: React.FC = () => {
               onClose={() => setBridgeNightOpen(false)}
               telemetry={bridgeNightTelemetry}
               onNavigateDomain={(domain) => handleSelectPrimaryDomain(domain)}
+              captainVoiceSlot={featureFlags.captain_voice ? <CaptainVoiceModeLazy telemetry={bridgeNightTelemetry} /> : undefined}
             />
           </Suspense>
         )}

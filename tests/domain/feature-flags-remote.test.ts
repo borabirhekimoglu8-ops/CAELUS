@@ -16,11 +16,12 @@ function memoryStorage(init: Record<string, string> = {}) {
 
 describe('Prompt 18.1: feature flags from KV', () => {
   it('lists the Prompt 18 flags and the Prompt 19 core_model_next switch', () => {
-    for (const f of ['new_menu', 'ocean_intro', 'sea_twin_beta', 'sea_layers', 'core_model_next', 'doc_drop_review', 'compare_mode', 'saved_filters', 'night_city_lights', 'company_white_label', 'route_alternatives']) {
+    for (const f of ['new_menu', 'ocean_intro', 'sea_twin_beta', 'sea_layers', 'core_model_next', 'doc_drop_review', 'compare_mode', 'saved_filters', 'night_city_lights', 'company_white_label', 'route_alternatives', 'captain_voice']) {
       expect(CAELUS_FEATURE_FLAGS).toContain(f);
     }
     const defaults = readBrowserFeatureFlags('', memoryStorage());
     expect(defaults.compare_mode).toBe(false);
+    expect(defaults.captain_voice).toBe(false);
     expect(defaults.route_alternatives).toBe(false);
     expect(defaults.saved_filters).toBe(false);
     expect(defaults.night_city_lights).toBe(false);
