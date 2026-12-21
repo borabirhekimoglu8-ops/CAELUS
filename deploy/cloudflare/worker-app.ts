@@ -65,6 +65,7 @@ import * as v1DesktopSync from '../../functions/api/v1/desktop/sync';
 import * as v1NetworkMyStations from '../../functions/api/v1/network/my-stations';
 import * as v1VoyageEta from '../../functions/api/v1/voyage/eta';
 import * as v1SeaLayers from '../../functions/api/v1/sea-layers/layer';
+import { handleNightLightsTile } from '../../functions/api/v1/sea-layers/night-lights';
 import * as vessels from '../../functions/api/vessels';
 import { configureUpstreamGuard } from '../../functions/api/_upstream_guard';
 
@@ -135,6 +136,24 @@ async function routeApiRequest(
   if (pathname === '/api/v1/sea-layers/sentinel2/preview') {
     if (method === 'GET' || method === 'HEAD') {
       return finishMethodResponse(method, await v1SeaLayers.onPreviewGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  const nightLightsMatch = /^\/api\/v1\/sea-layers\/night-lights\/(\d+)\/(\d+)\/(\d+)$/.exec(pathname);
+  if (nightLightsMatch) {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(
+        method,
+        await handleNightLightsTile(
+          request,
+          nightLightsMatch[1],
+          nightLightsMatch[2],
+          nightLightsMatch[3],
+          fetch,
+          ctx.waitUntil
+        )
+      );
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
