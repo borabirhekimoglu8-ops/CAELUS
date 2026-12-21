@@ -112,8 +112,11 @@ async function openPassageWithFlag(page: Page, accuracyFixture: typeof ACCURACY_
 }
 
 test.describe("CPA/TCPA Risk UI (sea_twin_beta)", () => {
-  test("is hidden without the flag", async ({ page }) => {
-    await page.addInitScript(() => window.sessionStorage.setItem("caelus:ocean_intro_seen_v1", "1"));
+  test("is hidden when the flag is switched off", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem("caelus:flags", JSON.stringify({ sea_twin_beta: false }));
+      window.sessionStorage.setItem("caelus:ocean_intro_seen_v1", "1");
+    });
     await page.route("**/api/v1/traffic/live", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(TRAFFIC) }));
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/", { waitUntil: "domcontentloaded" });
