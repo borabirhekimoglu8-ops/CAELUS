@@ -15,6 +15,10 @@ CAELUS reads its flags at the edge from KV and the app picks them up on the next
 | `night_city_lights` | off | NASA GIBS VIIRS Black Marble night city lights raster layer in night lighting mode (prompt 27 Part A.4) |
 | `company_white_label` | off | Applies member company brand colour and logo next to the CAELUS emblem across the app shell (prompt 27 Part A.5) |
 | `route_alternatives` | off | Two or three routes between the chosen ports from the sea router (the shortest, then the same router avoiding one canal or strait it used), each with distance, time at the user's speed and the Z3 rule check; none is shown as safe without a SAT verdict (prompt 27 Part A.7) |
+| `ship_voice` | off | "The ship says": short first-person lines for each fleet ship (certificates ending within 30 days, last AIS fix in 24 h), each with its source; fixed wording, nothing estimated (prompt 27 Part B.1, idea 24.1) |
+| `fuel_emissions` | off | Fuel and emissions screen: CO2 per fuel and the CII grade from fuel, distance and capacity the user enters; IMO factors and their MEPC sources shown (prompt 27 Part A.6) |
+| `ship_collab` | off | Per-ship chat, tasks and activity feed for company members in the fleet registry; in-app only, no outside notifications (prompt 27 Part A.9) |
+| `crisis_room` | off | Crisis room: one top-bar button opens an incident view (accident, storm, piracy, pollution, medical) with affected ships, nearest UN/LOCODE seaports to a typed position, contacts the company types in and a user-written timeline; kept in this browser, CAELUS contacts no one (prompt 27 Part B.3, idea 24.5) |
 | `agency_one_click` | off | **Prepare agency request** button on the port page: fills the port-call marketplace request form with the port and the selected ship; the user enters the arrival window and presses Publish (prompt 27 Part A.10) |
 
 ## Flip a flag without a deploy
