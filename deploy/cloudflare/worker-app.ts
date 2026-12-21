@@ -20,6 +20,7 @@ import * as v1SecuritySbom from '../../functions/api/v1/security/sbom';
 import * as v1Snapshot from '../../functions/api/v1/snapshot';
 import * as v1TrafficLive from '../../functions/api/v1/traffic/live';
 import * as v1AisAegeanMarmara from '../../functions/api/v1/ais/aegean-marmara';
+import * as v1AisHistoryCoverage from '../../functions/api/v1/ais/history/coverage';
 import * as v1TrafficStraits from '../../functions/api/v1/traffic/straits';
 import * as v1VaultCryptoStatus from '../../functions/api/v1/vault/crypto-status';
 import * as v1VaultSelfTest from '../../functions/api/v1/vault/self-test';
@@ -51,6 +52,7 @@ import * as v1MarketImg from '../../functions/api/v1/market/img';
 import * as v1StraitWatch from '../../functions/api/v1/traffic/strait-watch';
 import * as v1StraitHistory from '../../functions/api/v1/traffic/strait-history';
 import { recordStraitWatchCronTick } from '../../functions/api/v1/_strait_history_store';
+import { recordAisHistoryCronTick } from '../../functions/api/v1/_ais_history';
 import { runScheduledAgentsTick } from '../../functions/api/v1/agents/registry';
 import * as v1Chokepoints from '../../functions/api/v1/traffic/chokepoints';
 import * as v1PortActivity from '../../functions/api/v1/ports/activity';
@@ -365,6 +367,13 @@ async function routeApiRequest(
   if (pathname === '/api/v1/ais/aegean-marmara') {
     if (method === 'GET' || method === 'HEAD') {
       return finishMethodResponse(method, await v1AisAegeanMarmara.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/ais/history/coverage') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1AisHistoryCoverage.onRequestGet(ctx));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
@@ -695,6 +704,15 @@ export default {
           JSON.stringify({
             level: 'error',
             event: 'caelus_strait_history_cron_error',
+            message: err instanceof Error ? err.message : String(err),
+          })
+        );
+      }),
+      recordAisHistoryCronTick(env, { nowMs }).catch((err) => {
+        console.error(
+          JSON.stringify({
+            level: 'error',
+            event: 'caelus_ais_history_cron_error',
             message: err instanceof Error ? err.message : String(err),
           })
         );

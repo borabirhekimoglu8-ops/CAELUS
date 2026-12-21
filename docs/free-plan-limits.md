@@ -110,3 +110,17 @@ Every JSON fetch to an outside source made with `fetchJsonWithTimeout` goes thro
 | `api.gleif.org`, `services9.arcgis.com` (PortWatch), `ais.openwaters.io`, any other host | 30 | No published number; conservative default |
 
 D1 cost: one row write per cache miss, plus one delete per source per minute that has traffic. Well inside the 100,000 rows/day of the free plan at today's traffic.
+
+---
+
+## 8. AIS History Store (Prompt 26.1)
+
+CAELUS accumulates its own observed AIS history in D1 (`caelus-db`, migration `db/d1/0013_ais_history.sql`) from the existing keyless sources (`openwaters`, `digitraffic`, `caelus-network`) inside the existing `*/5 * * * *` cron trigger (`functions/api/v1/_ais_history.ts`):
+
+| Parameter | Limit / Rule | Free-plan effect |
+|---|---|---|
+| **Daily write cap** | **35,000 writes/day** (tracked in `ais_history_coverage`) | Leaves ≥ 53,000 rows/day of the 100,000 D1 free-plan ceiling for Sea Memory agents (~11.5k), upstream call counters, company edits, and CAELUS Ağı ingest. Above 35,000/day, the recorder skips new writes and logs `caelus_ais_history_cap`. |
+| **Bucketing & dedupe** | 1 point per ship per **10-minute bucket**, written only when moved **> 0.05 NM** or `nav_status` changed; fixes older than **2 hours** are dropped | Avoids writing stationary moored/anchored vessels every 5 minutes (~60–80% write reduction). |
+| **Port calls** | Arrival = first point with SOG `< 0.5 kn` inside port polygon or `≤ 1.5 NM` of port (`ports_index.json`); departure = first point outside | Counts against the same 35,000 writes/day budget. |
+| **Retention** | `ais_track_points`: **8 days** · `ais_port_calls`: **400 days** | Pruned in every cron run (one `DELETE ... WHERE bucket_utc < ?` and one `DELETE ... WHERE arrived_utc < ?`), keeping D1 storage well under the 500 MB free cap. |
+| **Coverage API** | `GET /api/v1/ais/history/coverage` | Reads aggregated `ais_history_coverage` counters (0 writes). |
