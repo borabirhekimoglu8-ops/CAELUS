@@ -34,8 +34,11 @@ const ship = (mmsi: string, tMs: number, over: Partial<TwinOrigin> = {}): TwinOr
 });
 
 describe('Sea twin port congestion (Task 13, Track A3)', () => {
-  it('keeps only seaports inside a predict box', () => {
+  it('keeps only seaports inside a predict box or just outside it', () => {
     expect(PORTS.map((p) => p.unlocode).sort()).toEqual(['GIGIB', 'NLRTM']);
+    // Rotterdam's UN/LOCODE point (4.50° E) lies 0.1° east of the box edge.
+    expect(congestionPorts([{ unlocode: 'NLRTM', lat: 51.9167, lon: 4.5, functionCode: '12345---' }])).toHaveLength(1);
+    expect(congestionPorts([{ unlocode: 'XXFAR', lat: 51.9167, lon: 5.0, functionCode: '1-------' }])).toHaveLength(0);
     expect(PORTS.find((p) => p.unlocode === 'GIGIB')?.area).toBe('gibraltar');
   });
 

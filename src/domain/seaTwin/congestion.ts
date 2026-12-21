@@ -60,12 +60,19 @@ export function emptyCongestionState(): CongestionState {
   return { version: 1, arrivals: {}, pending: {}, samples: {}, latest: {}, tracked: {}, daily: {} };
 }
 
-/** Seaports (UN/LOCODE function code 1) inside the predict boxes. */
+/**
+ * A port's UN/LOCODE point is its town, which can sit a few miles inland of the box edge (Rotterdam
+ * at 4.50° E against a box ending at 4.40° E, Houston likewise), so ports within this margin count.
+ */
+export const PORT_BOX_MARGIN_DEG = 0.25;
+
+/** Seaports (UN/LOCODE function code 1) inside the predict boxes, or within PORT_BOX_MARGIN_DEG of one. */
 export function congestionPorts(ports: ReadonlyArray<{ unlocode: string; name?: string; lat: number; lon: number; functionCode?: string }>): CongestionPort[] {
   const out: CongestionPort[] = [];
   for (const p of ports) {
     if (!p.functionCode || p.functionCode[0] !== '1') continue;
-    const area = SEA_TWIN_AREAS.find((a) => isInBox(p.lat, p.lon, a.predictBox));
+    const m = PORT_BOX_MARGIN_DEG;
+    const area = SEA_TWIN_AREAS.find((a) => isInBox(p.lat, p.lon, [a.predictBox[0] - m, a.predictBox[1] - m, a.predictBox[2] + m, a.predictBox[3] + m]));
     if (area) out.push({ unlocode: p.unlocode, name: p.name ?? p.unlocode, area: area.id, lat: p.lat, lon: p.lon });
   }
   return out;
