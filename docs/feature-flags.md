@@ -10,6 +10,7 @@ CAELUS reads its flags at the edge from KV and the app picks them up on the next
 | `doc_drop_review` | on | A dropped SOF, ship certificate or charter party opens a review card with the dates and terms read from it, each with its source line; it is saved only after the user confirms (prompt 23.5) |
 | `sea_twin_beta` | on | Sea twin: +48 h future view and CPA/TCPA risk cards (prompt 13). On since 21 Dec 2026; set it to false in KV to hide it again |
 | `sea_layers` | off | Wave height and other sea layers (prompt 13 Track D) |
+| `saved_filters` | off | Per-user D1 saved filters bar on filterable screens, max 20 per user (prompt 27 Part A.3) |
 
 ## Flip a flag without a deploy
 
