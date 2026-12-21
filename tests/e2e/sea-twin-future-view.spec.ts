@@ -447,7 +447,9 @@ test.describe('Track A4 3D port twin (sea_twin_beta)', () => {
     );
     await openWithFlag(page);
     await page.getByTestId('sea-twin-tab-twin').click();
-    await page.getByTestId('port-twin-open').click();
+    // Three ports on three continents.
+    for (const code of ['NLRTM', 'SGSIN', 'USHOU']) await expect(page.getByTestId(`port-twin-open-${code}`)).toBeVisible();
+    await page.getByTestId('port-twin-open-NLRTM').click();
     const twin = page.getByTestId('port-twin-3d');
     await expect(twin).toBeVisible({ timeout: 20_000 });
     await expect(twin).toHaveAttribute('data-webgl', 'ok', { timeout: 20_000 });
@@ -476,7 +478,7 @@ test.describe('Track A4 3D port twin (sea_twin_beta)', () => {
     );
     await openWithFlag(page);
     await page.getByTestId('sea-twin-tab-twin').click();
-    await page.getByTestId('port-twin-open').click();
+    await page.getByTestId('port-twin-open-NLRTM').click();
     await expect(page.getByTestId('port-twin-not-yet')).toBeVisible({ timeout: 20_000 });
   });
 });
