@@ -63,6 +63,7 @@ import * as v1NetworkMyStations from '../../functions/api/v1/network/my-stations
 import * as v1VoyageEta from '../../functions/api/v1/voyage/eta';
 import * as v1SeaLayers from '../../functions/api/v1/sea-layers/layer';
 import * as vessels from '../../functions/api/vessels';
+import { configureUpstreamGuard } from '../../functions/api/_upstream_guard';
 
 interface WorkerEnv extends Required<PagesEnv> {}
 
@@ -641,6 +642,10 @@ export default {
     if (pathname === '/api' || pathname.startsWith('/api/')) {
       const requestId = requestIdFor(request);
       const startedAt = Date.now();
+      configureUpstreamGuard({
+        db: env.DB,
+        waitUntil: executionCtx ? (promise) => executionCtx.waitUntil(promise) : undefined,
+      });
       let response: Response;
       try {
         response = await routeApiRequest(request, env, pathname, executionCtx);
