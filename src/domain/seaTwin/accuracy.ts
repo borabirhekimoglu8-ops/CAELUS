@@ -12,6 +12,7 @@ import { greatCircleNm } from '../voyage/seaRoute';
 import { SEA_TWIN_AREAS, isInBox, type SeaTwinAreaId } from './areas';
 import { projectPosition, type ProjectionContext, type ProjectionMethod, type TwinOrigin } from './project';
 import type { QueueState } from './queue';
+import type { CongestionState } from './congestion';
 
 export const SEA_TWIN_HORIZONS_H = [1, 6, 24, 48] as const;
 export type SeaTwinHorizon = (typeof SEA_TWIN_HORIZONS_H)[number];
@@ -55,6 +56,8 @@ export interface SeaTwinState {
   daily?: DailyHistory;
   /** Strait and anchorage queue (src/domain/seaTwin/queue.ts). */
   queue?: QueueState;
+  /** Port congestion forecast (src/domain/seaTwin/congestion.ts). */
+  congestion?: CongestionState;
 }
 
 export function emptySeaTwinState(): SeaTwinState {
@@ -155,7 +158,7 @@ export function mergeDaily(into: DailyHistory, from: unknown): number {
   if (!from || typeof from !== 'object') return 0;
   let taken = 0;
   for (const [key, days] of Object.entries(from as Record<string, unknown>)) {
-    if (!/^[a-z_]+\|\d+\|[a-z_]+$/.test(key) || !days || typeof days !== 'object') continue;
+    if (!/^[A-Za-z0-9_]+\|\d+\|[a-z_]+$/.test(key) || !days || typeof days !== 'object') continue;
     for (const [day, c] of Object.entries(days as Record<string, unknown>)) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !validCounts(c)) continue;
       const mine = into[key]?.[day];

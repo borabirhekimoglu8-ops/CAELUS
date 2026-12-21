@@ -65,7 +65,8 @@ jobs:
             --summary-out /tmp/sea-twin/summary.md \
             --daily-in /tmp/sea-twin/published/sea_twin_daily.json \
             --daily-out /tmp/sea-twin/sea_twin_daily.json \
-            --queue-out /tmp/sea-twin/sea_twin_queue.json
+            --queue-out /tmp/sea-twin/sea_twin_queue.json \
+            --congestion-out /tmp/sea-twin/sea_twin_congestion.json
           ls -lh /tmp/sea-twin
           cat /tmp/sea-twin/summary.md >> "$GITHUB_STEP_SUMMARY"
 
@@ -82,9 +83,9 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if gh release view sea-twin-latest >/dev/null 2>&1; then
-            gh release upload sea-twin-latest /tmp/sea-twin/sea_twin_accuracy.json /tmp/sea-twin/sea_twin_daily.json /tmp/sea-twin/sea_twin_queue.json --clobber
+            gh release upload sea-twin-latest /tmp/sea-twin/sea_twin_accuracy.json /tmp/sea-twin/sea_twin_daily.json /tmp/sea-twin/sea_twin_queue.json /tmp/sea-twin/sea_twin_congestion.json --clobber
           else
-            gh release create sea-twin-latest /tmp/sea-twin/sea_twin_accuracy.json /tmp/sea-twin/sea_twin_daily.json /tmp/sea-twin/sea_twin_queue.json \
+            gh release create sea-twin-latest /tmp/sea-twin/sea_twin_accuracy.json /tmp/sea-twin/sea_twin_daily.json /tmp/sea-twin/sea_twin_queue.json /tmp/sea-twin/sea_twin_congestion.json \
               --title "CAELUS sea twin accuracy" \
               --notes "Hourly measured error of sea twin projections (counts and quantiles only, no per-ship data). AIS from Open Waters (keyless)."
           fi
@@ -101,7 +102,7 @@ jobs:
             echo "::notice::Cloudflare secrets not set; KV mirror skipped (Release asset still published)."
             exit 0
           fi
-          for f in /tmp/sea-twin/sea_twin_accuracy.json /tmp/sea-twin/sea_twin_queue.json; do
+          for f in /tmp/sea-twin/sea_twin_accuracy.json /tmp/sea-twin/sea_twin_queue.json /tmp/sea-twin/sea_twin_congestion.json; do
             [ -f "$f" ] || continue
             key="files%3Asea-twin-latest%2F$(basename "$f")"
             curl -fsS -X PUT \
