@@ -2,8 +2,9 @@
 [build]
 jobs = 4
 
-[target.x86_64-pc-windows-msvc]
-rustflags = ["-C", "target-cpu=native"]
+# No target-cpu=native: binaries and cached proc macros must run on any x86-64 CPU. With it, CI
+# restored build caches from a runner with newer CPU features and rustc crashed with
+# STATUS_ILLEGAL_INSTRUCTION (PR #137), and shipped installers could crash on older user CPUs.
 
 [profile.dev]
 debug = 1
