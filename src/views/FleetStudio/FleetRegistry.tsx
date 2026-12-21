@@ -16,6 +16,7 @@ import {
 import { describeApiError, useCompanyCopy } from './CompanyWorkspace';
 import { loadAllShipCertificates } from '../../data/browserCertificateStore';
 import { downloadBytes, MIME } from '../../exports/download';
+import { VesselIdentityReplySchema } from '../../contracts/vesselIdentity';
 
 /**
  * Manually entered fleet of the active company: every particular down to the photos.
@@ -143,7 +144,9 @@ function ShipForm({
     setOfficial(null);
     try {
       const res = await fetch(`/api/v1/fleet/imo/${imo}/identity`);
-      const data = res.ok ? ((await res.json()) as Record<string, unknown>) : null;
+      // Prompt 18.2: only a reply that matches the shared contract fills the form.
+      const parsed = res.ok ? VesselIdentityReplySchema.safeParse(await res.json()) : null;
+      const data = parsed?.success ? (parsed.data as Record<string, unknown>) : null;
       if (!data || !data.found) {
         setLookup('none');
         return;

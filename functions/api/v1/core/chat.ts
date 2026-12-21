@@ -1,3 +1,4 @@
+import { CoreChatRequestSchema } from '../../../../src/contracts/coreChat';
 import { jsonResponse, type PagesContext } from '../../_shared';
 import { DAILY_CAPS, guardPaidEndpoint, readDailyCalls } from '../../_paid_guard';
 import { loadRuntimeFeatureFlags } from '../flags';
@@ -412,6 +413,12 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     body = (await context.request.json()) as Record<string, unknown>;
   } catch {
     return jsonResponse({ ok: false, error: 'INVALID_JSON_PAYLOAD' }, 400);
+  }
+  // Prompt 18.2: the body must match the shared contract (src/contracts/coreChat.ts).
+  const checked = CoreChatRequestSchema.safeParse(body);
+  if (!checked.success) {
+    const issue = checked.error.issues[0];
+    return jsonResponse({ ok: false, error: 'INVALID_CHAT_REQUEST', field: issue?.path.join('.') ?? '' }, 400);
   }
   if (body.stream === true) {
     return streamCoreReply((emit) => handleCoreChat(context, body, emit), parseLanguage(body.language));

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { onRequestGet } from '../../functions/api/v1/fleet/imo/[imo]/identity';
+import { VesselIdentityReplySchema } from '../../src/contracts/vesselIdentity';
 
 const ctx = (imo: string) => ({ request: new Request(`https://x/api/v1/fleet/imo/${imo}/identity`), env: {}, params: { imo } }) as never;
 
@@ -71,6 +72,8 @@ describe('IMO identity endpoint', () => {
     const res = await onRequestGet(ctx('9753193'));
     const body = (await res.json()) as Record<string, any>;
     vi.unstubAllGlobals();
+    // Prompt 18.2: the reply matches the contract the ship form reads it with.
+    expect(VesselIdentityReplySchema.safeParse(body).error).toBeUndefined();
     expect(body.found).toBe(true);
     expect(body.name).toBe('MEIN SCHIFF 5');
     expect(body.mmsi).toBe(248514000);
