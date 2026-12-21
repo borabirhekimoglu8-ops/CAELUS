@@ -15,6 +15,7 @@ import {
 import { loadClientProjectionContext } from '../domain/seaTwin/clientRouteContext';
 import { QUEUE_HORIZONS_H, type QueueSummary } from '../domain/seaTwin/queue';
 import { queueRows, type QueueRow } from '../domain/seaTwin/queueView';
+import { liveQueue, pulseAt, type LiveQueue } from '../domain/seaTwin/queueMap';
 import {
   fetchAisHistoryCoverage,
   fetchAisReplay,
@@ -48,6 +49,8 @@ const SRC = {
   points: 'caelus-seatwin-points',
   faded: 'caelus-seatwin-faded',
   replay: 'caelus-seatwin-replay',
+  queueShips: 'caelus-seatwin-queue-ships',
+  queueBoxes: 'caelus-seatwin-queue-boxes',
 } as const;
 
 type Lang = 'tr' | 'en' | 'el' | 'fr';
@@ -97,6 +100,10 @@ const QUEUE_COPY: Record<Lang, {
   waitForecastNotYet: (n: number, need: number) => string;
   measuring: (n: number, need: number) => string;
   hoursShort: (x: number) => string;
+  liveTitle: string;
+  liveWhat: string;
+  liveCount: (n: number, anchored: number) => string;
+  show: string;
 }> = {
   tr: {
     tab: 'Kuyruk',
@@ -115,6 +122,10 @@ const QUEUE_COPY: Record<Lang, {
     waitForecastNotYet: (n, need) => `bekleme tahmini ölçülüyor (${n}/${need})`,
     measuring: (n, need) => `ölçülüyor ${n}/${need}`,
     hoursShort: (x) => `${x.toFixed(1)} sa`,
+    liveTitle: 'Haritada şimdi',
+    liveWhat: 'Bu haritanın AIS akışında son 2 saatte demirde ya da 0,5 kn altında görülen gemiler (rıhtımdakiler hariç). Yayımlanan sayı daha geniş bir akıştan geldiği için farklı olabilir.',
+    liveCount: (n, a) => `${n} gemi bekliyor (${a} demirde)`,
+    show: 'Haritada göster',
   },
   en: {
     tab: 'Queue',
@@ -133,6 +144,10 @@ const QUEUE_COPY: Record<Lang, {
     waitForecastNotYet: (n, need) => `wait forecast being measured (${n}/${need})`,
     measuring: (n, need) => `measuring ${n}/${need}`,
     hoursShort: (x) => `${x.toFixed(1)} h`,
+    liveTitle: 'On the map now',
+    liveWhat: 'Ships this map’s AIS feed saw at anchor or below 0.5 kn in the last 2 h (moored ships left out). The published count reads a wider feed, so it can differ.',
+    liveCount: (n, a) => `${n} ships waiting (${a} at anchor)`,
+    show: 'Show on map',
   },
   el: {
     tab: 'Ουρά',
@@ -151,6 +166,10 @@ const QUEUE_COPY: Record<Lang, {
     waitForecastNotYet: (n, need) => `η πρόβλεψη αναμονής μετριέται (${n}/${need})`,
     measuring: (n, need) => `μέτρηση ${n}/${need}`,
     hoursShort: (x) => `${x.toFixed(1)} ώ`,
+    liveTitle: 'Στον χάρτη τώρα',
+    liveWhat: 'Πλοία που η ροή AIS του χάρτη είδε αγκυροβολημένα ή κάτω από 0,5 κόμβους τις τελευταίες 2 ώρες (χωρίς τα δεμένα). Ο δημοσιευμένος αριθμός προέρχεται από ευρύτερη ροή.',
+    liveCount: (n, a) => `${n} πλοία σε αναμονή (${a} αγκυροβολημένα)`,
+    show: 'Εμφάνιση στον χάρτη',
   },
   fr: {
     tab: 'File',
@@ -169,6 +188,10 @@ const QUEUE_COPY: Record<Lang, {
     waitForecastNotYet: (n, need) => `prévision d’attente en cours de mesure (${n}/${need})`,
     measuring: (n, need) => `mesure ${n}/${need}`,
     hoursShort: (x) => `${x.toFixed(1)} h`,
+    liveTitle: 'Sur la carte maintenant',
+    liveWhat: 'Navires vus par le flux AIS de cette carte au mouillage ou sous 0,5 nd ces 2 dernières heures (hors navires à quai). Le chiffre publié vient d’un flux plus large et peut différer.',
+    liveCount: (n, a) => `${n} navires en attente (${a} au mouillage)`,
+    show: 'Voir sur la carte',
   },
 };
 
@@ -551,6 +574,24 @@ function ensureLayers(map: maplibregl.Map) {
     source: SRC.replay,
     paint: { 'circle-radius': 4, 'circle-color': '#38BDF8', 'circle-stroke-color': '#0C0A09', 'circle-stroke-width': 1 },
   });
+  add({ id: 'seatwin-queue-box', type: 'line', source: SRC.queueBoxes, paint: { 'line-color': '#FBBF24', 'line-width': 1, 'line-dasharray': [3, 2], 'line-opacity': 0.7 } });
+  add({
+    id: 'seatwin-queue-pulse',
+    type: 'circle',
+    source: SRC.queueShips,
+    paint: { 'circle-radius': 5, 'circle-color': 'rgba(0,0,0,0)', 'circle-stroke-color': '#FBBF24', 'circle-stroke-width': 1.5, 'circle-stroke-opacity': 0.85 },
+  });
+  add({
+    id: 'seatwin-queue-ship',
+    type: 'circle',
+    source: SRC.queueShips,
+    paint: {
+      'circle-radius': 3.5,
+      'circle-color': ['case', ['get', 'anchored'], '#F59E0B', '#FDE68A'],
+      'circle-stroke-color': '#1C1917',
+      'circle-stroke-width': 1,
+    },
+  });
 }
 
 export function toFutureVessel(v: LiveAisVesselTarget, nowMs: number): FutureViewVessel {
@@ -735,6 +776,49 @@ export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels 
     () => (open && timeOffsetH < 0 && replay.kind === 'ok' ? replayShipsToGeoJson(replay.data.ships) : EMPTY),
     [open, timeOffsetH, replay]
   );
+
+  // Live queue on the map while the queue tab is open (Track A2 strait queue map view).
+  const queueOnMap = enabled && open && tab === 'queue';
+  const live = useMemo<LiveQueue | null>(
+    () => (queueOnMap ? liveQueue(vessels.map((v) => toFutureVessel(v, Date.now())), Date.now()) : null),
+    [queueOnMap, vessels]
+  );
+
+  useEffect(() => {
+    if (!map || !enabled) return;
+    try {
+      ensureLayers(map);
+      setData(map, SRC.queueShips, live?.ships ?? EMPTY);
+      setData(map, SRC.queueBoxes, live?.boxes ?? EMPTY);
+    } catch {
+      // style may be reloading; the next styleVersion redraws
+    }
+  }, [map, enabled, styleVersion, live]);
+
+  // The waiting ships pulse, unless the reader asked for reduced motion.
+  useEffect(() => {
+    if (!map || !live || live.ships.features.length === 0) return;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    let raf = 0;
+    let last = 0;
+    const tick = (t: number) => {
+      if (t - last > 80) {
+        last = t;
+        const p = pulseAt(t);
+        try {
+          if (map.getLayer('seatwin-queue-pulse')) {
+            map.setPaintProperty('seatwin-queue-pulse', 'circle-radius', p.radius);
+            map.setPaintProperty('seatwin-queue-pulse', 'circle-stroke-opacity', p.opacity);
+          }
+        } catch {
+          // style reloading
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [map, live]);
 
   useEffect(() => {
     if (!map || !enabled) return;
@@ -1003,6 +1087,7 @@ export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels 
           )}
           {acc.kind === 'ok' && tab === 'accuracy' && <AccuracyTable acc={acc.data} c={c} />}
           {tab === 'queue' && <QueuePanel state={queue} qc={qc} c={c} />}
+          {tab === 'queue' && live && <LiveQueueList live={live} qc={qc} map={map} />}
           {tab === 'ports' && <PortsPanel state={ports} pw={pw} />}
           {tab === 'windows' && <WindowsPanel state={windows} pw={pw} />}
           {tab === 'twin' && (
@@ -1135,6 +1220,33 @@ function QueuePanel({ state, qc, c }: { state: QueueState; qc: (typeof QUEUE_COP
         {`${c.source}: AIS (Open Waters) · ${state.data.generatedAtUtc.slice(0, 16).replace('T', ' ')} UTC`}
       </span>
     </>
+  );
+}
+
+function LiveQueueList({ live, qc, map }: { live: LiveQueue; qc: (typeof QUEUE_COPY)[Lang]; map: maplibregl.Map | null }) {
+  return (
+    <div data-testid="sea-twin-live-queue" style={{ display: 'flex', flexDirection: 'column', gap: 3, borderTop: '1px solid #292524', paddingTop: 6 }}>
+      <strong style={{ color: '#FDE68A', fontSize: '11px' }}>{qc.liveTitle}</strong>
+      <span style={{ color: '#A8A29E', fontSize: '11px' }}>{qc.liveWhat}</span>
+      {live.areas.map((a) => (
+        <div
+          key={a.area}
+          data-testid={`sea-twin-live-queue-${a.area}`}
+          data-count={a.count}
+          style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, fontSize: '11px' }}
+        >
+          <span>{`${a.areaName}: ${qc.liveCount(a.count, a.anchored)}`}</span>
+          <button
+            type="button"
+            data-testid={`sea-twin-live-queue-show-${a.area}`}
+            onClick={() => map?.fitBounds([[a.box[1], a.box[0]], [a.box[3], a.box[2]]], { padding: 40, duration: 800 })}
+            style={{ background: 'transparent', color: '#FDE68A', border: '1px solid #FBBF24', borderRadius: '0px', padding: '1px 6px', fontSize: '10px', cursor: 'pointer' }}
+          >
+            {qc.show}
+          </button>
+        </div>
+      ))}
+    </div>
   );
 }
 

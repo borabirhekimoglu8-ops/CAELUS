@@ -14,9 +14,14 @@ import {
   type ShipPhotoView,
 } from '../../domain/company/shipFields';
 import { describeApiError, useCompanyCopy } from './CompanyWorkspace';
-import { loadAllShipCertificates } from '../../data/browserCertificateStore';
+import { loadAllShipCertificates, loadShipCertificates } from '../../data/browserCertificateStore';
 import { downloadBytes, MIME } from '../../exports/download';
 import { VesselIdentityReplySchema } from '../../contracts/vesselIdentity';
+import { readBrowserFeatureFlags } from '../../domain/flags/featureFlags';
+import { PhotoDamageNote, photoToDraftDataUrl, type PhotoNoteApi } from '../../components/fleet/PhotoDamageNote';
+import { ShipVoiceCard } from '../../components/fleet/ShipVoiceCard';
+import { fetchAisVesselTrack } from '../../contracts/aisHistory';
+import { ShipCollabPanel, type ShipCollabApi } from '../../components/fleet/ShipCollabPanel';
 
 /**
  * Manually entered fleet of the active company: every particular down to the photos.
@@ -292,6 +297,55 @@ function ShipForm({
   );
 }
 
+/** Prompt 27 (Part A.8): the damage or rust note of one stored photo (behind `photo_damage_note`). */
+function PhotoNoteForPhoto({ companyId, shipId, photoId, canEdit }: { companyId: string; shipId: string; photoId: string; canEdit: boolean }) {
+  const api = useMemo<PhotoNoteApi>(
+    () => ({
+      load: async () => (await companyApi.photoNote(companyId, shipId, photoId)).note,
+      draft: async (locale) => {
+        const blob = await companyApi.photoBlob(companyId, shipId, photoId);
+        if (!blob) throw new Error('PHOTO_NOT_FOUND');
+        const image = await photoToDraftDataUrl(blob);
+        const r = await companyApi.draftPhotoNote(companyId, shipId, photoId, image, locale);
+        return { ...r.draft, model: r.model };
+      },
+      save: async (body) => (await companyApi.savePhotoNote(companyId, shipId, photoId, body)).note,
+    }),
+    [companyId, shipId, photoId]
+  );
+  return <PhotoDamageNote api={api} canEdit={canEdit} />;
+}
+
+/** Prompt 27 (Part B.1): the ship's own first-person lines (behind `ship_voice`). */
+function ShipVoiceForShip({ imo, mmsi }: { imo: string; mmsi: string | null }) {
+  const loadCertificates = useCallback(() => loadShipCertificates(imo), [imo]);
+  const loadLastFix = useCallback(async () => {
+    if (!mmsi || !/^\d{9}$/.test(mmsi)) return null;
+    const track = await fetchAisVesselTrack(mmsi, 24);
+    return track.points.length > 0 ? track.points[track.points.length - 1] : null;
+  }, [mmsi]);
+  return <ShipVoiceCard loadCertificates={loadCertificates} loadLastFix={loadLastFix} />;
+}
+
+/** Prompt 27 (Part A.9): chat, tasks and activity of one ship (behind `ship_collab`). */
+function ShipCollabForShip({ companyId, shipId, canManageTasks, canModerate }: { companyId: string; shipId: string; canManageTasks: boolean; canModerate: boolean }) {
+  const api = useMemo<ShipCollabApi>(
+    () => ({
+      myUserId: async () => (await companyApi.me()).user?.id ?? null,
+      members: async () => (await companyApi.members(companyId)).members,
+      messages: async () => (await companyApi.shipMessages(companyId, shipId)).messages,
+      postMessage: async (body) => (await companyApi.postShipMessage(companyId, shipId, body)).messages,
+      deleteMessage: async (id) => (await companyApi.deleteShipMessage(companyId, shipId, id)).messages,
+      tasks: async () => (await companyApi.shipTasks(companyId, shipId)).tasks,
+      createTask: async (body) => (await companyApi.createShipTask(companyId, shipId, body)).tasks,
+      setTaskStatus: async (id, status) => (await companyApi.patchShipTask(companyId, shipId, id, { status })).tasks,
+      activity: async () => (await companyApi.activity(companyId, shipId)).entries,
+    }),
+    [companyId, shipId]
+  );
+  return <ShipCollabPanel api={api} canManageTasks={canManageTasks} canModerate={canModerate} />;
+}
+
 function PhotoManager({
   companyId,
   ship,
@@ -310,6 +364,7 @@ function PhotoManager({
   const t = locale.startsWith('tr') ? L.tr : L.en;
   const copy = useCompanyCopy();
   const [photos, setPhotos] = useState<ApiShipPhoto[]>([]);
+  const photoNotesOn = useMemo(() => readBrowserFeatureFlags().photo_damage_note, []);
   const [view, setView] = useState<ShipPhotoView>('starboard');
   const [caption, setCaption] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -351,6 +406,7 @@ function PhotoManager({
               {p.is_primary ? ` · ${t.primary}` : ''}
               {p.caption ? ` · ${p.caption}` : ''}
             </figcaption>
+            {photoNotesOn && <PhotoNoteForPhoto companyId={companyId} shipId={ship.id} photoId={p.id} canEdit={canEdit} />}
             {canEdit && (
               <div style={{ display: 'flex', gap: '4px' }}>
                 {!p.is_primary && (
@@ -436,6 +492,8 @@ export const FleetRegistry: React.FC<{
   const [expanded, setExpanded] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const canEdit = roleAtLeast(role, 'fleet_manager');
+  const shipVoiceOn = useMemo(() => readBrowserFeatureFlags().ship_voice, []);
+  const shipCollabOn = useMemo(() => readBrowserFeatureFlags().ship_collab, []);
   const canDelete = roleAtLeast(role, 'admin');
 
   const reload = useCallback(async () => {
@@ -565,7 +623,11 @@ export const FleetRegistry: React.FC<{
               )}
             </div>
           </div>
+          {expanded === s.id && shipVoiceOn && <ShipVoiceForShip imo={s.imo} mmsi={s.mmsi === null || s.mmsi === undefined ? null : String(s.mmsi)} />}
           {expanded === s.id && <PhotoManager companyId={companyId} ship={s} canEdit={canEdit} onChanged={() => void reload()} onMainPhotoChanged={() => void open(s)} />}
+          {expanded === s.id && shipCollabOn && (
+            <ShipCollabForShip companyId={companyId} shipId={s.id} canManageTasks={canEdit} canModerate={roleAtLeast(role, 'admin')} />
+          )}
         </div>
       ))}
       {error && <div role="alert" style={{ fontSize: '12px', color: '#F87171' }}>{error}</div>}
