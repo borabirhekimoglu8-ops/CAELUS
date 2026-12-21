@@ -51,6 +51,8 @@ import * as v1SeaState from '../../functions/api/v1/sea-state';
 import * as v1Flags from '../../functions/api/v1/flags';
 import * as v1SeaTwinAccuracy from '../../functions/api/v1/sea-twin/accuracy';
 import * as v1SeaTwinQueue from '../../functions/api/v1/sea-twin/queue';
+import * as v1SeaTwinCongestion from '../../functions/api/v1/sea-twin/congestion';
+import * as v1SeaTwinWindows from '../../functions/api/v1/sea-twin/windows';
 import * as v1MarketGazette from '../../functions/api/v1/market/gazette';
 import * as v1MarketImg from '../../functions/api/v1/market/img';
 import * as v1StraitWatch from '../../functions/api/v1/traffic/strait-watch';
@@ -68,6 +70,7 @@ import * as v1DesktopSync from '../../functions/api/v1/desktop/sync';
 import * as v1NetworkMyStations from '../../functions/api/v1/network/my-stations';
 import * as v1VoyageEta from '../../functions/api/v1/voyage/eta';
 import * as v1SeaLayers from '../../functions/api/v1/sea-layers/layer';
+import { handleNightLightsTile } from '../../functions/api/v1/sea-layers/night-lights';
 import * as vessels from '../../functions/api/vessels';
 import { configureUpstreamGuard } from '../../functions/api/_upstream_guard';
 
@@ -146,6 +149,24 @@ async function routeApiRequest(
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
 
+  const nightLightsMatch = /^\/api\/v1\/sea-layers\/night-lights\/(\d+)\/(\d+)\/(\d+)$/.exec(pathname);
+  if (nightLightsMatch) {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(
+        method,
+        await handleNightLightsTile(
+          request,
+          nightLightsMatch[1],
+          nightLightsMatch[2],
+          nightLightsMatch[3],
+          fetch,
+          ctx.waitUntil
+        )
+      );
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
   const seaLayerMatch = /^\/api\/v1\/sea-layers\/([a-z0-9]+)$/.exec(pathname);
   if (seaLayerMatch) {
     if (method === 'GET' || method === 'HEAD') {
@@ -164,6 +185,14 @@ async function routeApiRequest(
   if (pathname === '/api/v1/sea-twin/queue') {
     if (method === 'GET' || method === 'HEAD') {
       return finishMethodResponse(method, await v1SeaTwinQueue.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/sea-twin/congestion' || pathname === '/api/v1/sea-twin/windows') {
+    if (method === 'GET' || method === 'HEAD') {
+      const handler = pathname.endsWith('/congestion') ? v1SeaTwinCongestion : v1SeaTwinWindows;
+      return finishMethodResponse(method, await handler.onRequestGet(ctx));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }

@@ -27,6 +27,9 @@ import {
   replayShipsToGeoJson,
   snapTimeSliderValue,
 } from '../domain/seaTwin/pastReplay';
+import type { CongestionSummary } from '../domain/seaTwin/congestion';
+import type { WindowStateValue, WindowsSummary } from '../domain/seaTwin/windows';
+import { portRows, windowRows, type PortRow, type WindowRow } from '../domain/seaTwin/portWindowView';
 
 /**
  * Sea twin future view (prompt 13 §4, Track A2) behind `sea_twin_beta`.
@@ -48,7 +51,7 @@ const SRC = {
 } as const;
 
 type Lang = 'tr' | 'en' | 'el' | 'fr';
-type Tab = 'future' | 'accuracy' | 'queue';
+type Tab = 'future' | 'accuracy' | 'queue' | 'ports' | 'windows';
 
 /** Strait and anchorage queue tab (Track A3). */
 const QUEUE_COPY: Record<Lang, {
@@ -142,6 +145,138 @@ const QUEUE_COPY: Record<Lang, {
     hoursShort: (x) => `${x.toFixed(1)} h`,
   },
 };
+
+/** Port arrivals and weather windows tabs (Track A3). */
+const PW_COPY: Record<Lang, {
+  tabPorts: string;
+  tabWindows: string;
+  loading: string;
+  unreachable: string;
+  notYet: string;
+  portsWhat: string;
+  colPort: string;
+  colArrived: string;
+  colForecast: string;
+  measuring: (n: number, need: number) => string;
+  portsNone: string;
+  windowsWhat: (wave: number, wind: number) => string;
+  states: Record<WindowStateValue, string>;
+  now: string;
+  nextChanges: (h: number) => string;
+  noChange: (h: number) => string;
+  callMeasuring: (n: number, need: number) => string;
+  hitRate: (pct: number, windErr: string) => string;
+  limitsNote: string;
+  basis: string;
+  hoursAhead: (h: number) => string;
+}> = {
+  tr: {
+    tabPorts: 'Liman',
+    tabWindows: 'Pencere',
+    loading: 'ölçümler okunuyor…',
+    unreachable: 'Ölçümlere ulaşılamadı; tahmin gösterilmiyor.',
+    notYet: 'Henüz yayımlanmadı; ilk saatlik çalıştırma bekleniyor.',
+    portsWhat: 'Yalnız AIS’te varış limanı olarak bu limanı yazan gemiler sayılır. Gelen: son 24 saatte alanda durmuş olarak görülen gemi.',
+    colPort: 'Liman',
+    colArrived: 'Gelen (24 sa)',
+    colForecast: 'Önümüzdeki 24 sa',
+    measuring: (n, need) => `ölçülüyor ${n}/${need}`,
+    portsNone: 'Henüz varış limanı bildiren gemi görülmedi.',
+    windowsWhat: (wave, wind) => `Açık: dalga ≤ ${wave} m ve rüzgâr ≤ ${wind} kn. Genel küçük tekne ve kılavuz biniş sınırı; her liman ve gemi kendi sınırını belirler.`,
+    states: { open: 'açık', closed: 'kapalı', unknown: 'bilinmiyor' },
+    now: 'şimdi',
+    nextChanges: (h) => `sonraki ${h} saat`,
+    noChange: (h) => `${h} saat içinde değişiklik beklenmiyor`,
+    callMeasuring: (n, need) => `açık/kapalı tahmini ölçülüyor (${n}/${need}); değişiklik saatleri gösterilmiyor`,
+    hitRate: (pct, windErr) => `açık/kapalı isabeti %${pct}, rüzgâr hatası p50 ${windErr}`,
+    limitsNote: 'Karşılaştırma, CAELUS hava servisinin sonraki saatteki kendi değerine göre; şamandıra ölçümü değildir.',
+    basis: 'Kaynak',
+    hoursAhead: (h) => `+${h} sa`,
+  },
+  en: {
+    tabPorts: 'Ports',
+    tabWindows: 'Windows',
+    loading: 'reading measurements…',
+    unreachable: 'Measurements unreachable; no forecast is shown.',
+    notYet: 'Not published yet; waiting for the first hourly run.',
+    portsWhat: 'Only ships naming the port as their AIS destination count. Arrived: seen stopped in the area in the last 24 h.',
+    colPort: 'Port',
+    colArrived: 'Arrived (24 h)',
+    colForecast: 'Next 24 h',
+    measuring: (n, need) => `measuring ${n}/${need}`,
+    portsNone: 'No ship naming a port in these areas has been seen yet.',
+    windowsWhat: (wave, wind) => `Open: wave ≤ ${wave} m and wind ≤ ${wind} kn. A general small-craft and pilot-boarding limit; each port and ship sets its own.`,
+    states: { open: 'open', closed: 'closed', unknown: 'unknown' },
+    now: 'now',
+    nextChanges: (h) => `next ${h} h`,
+    noChange: (h) => `no change expected within ${h} h`,
+    callMeasuring: (n, need) => `open/closed forecast being measured (${n}/${need}); change times not shown`,
+    hitRate: (pct, windErr) => `open/closed right ${pct}%, wind error p50 ${windErr}`,
+    limitsNote: 'Scored against the CAELUS weather service’s own later value, not a buoy.',
+    basis: 'Source',
+    hoursAhead: (h) => `+${h} h`,
+  },
+  el: {
+    tabPorts: 'Λιμάνια',
+    tabWindows: 'Παράθυρα',
+    loading: 'ανάγνωση μετρήσεων…',
+    unreachable: 'Οι μετρήσεις δεν είναι διαθέσιμες· δεν εμφανίζεται πρόβλεψη.',
+    notYet: 'Δεν έχει δημοσιευθεί ακόμη.',
+    portsWhat: 'Μετρώνται μόνο πλοία που δηλώνουν το λιμάνι ως προορισμό AIS. Αφίξεις: σταματημένα στην περιοχή τις τελευταίες 24 ώρες.',
+    colPort: 'Λιμάνι',
+    colArrived: 'Αφίξεις (24 ώ)',
+    colForecast: 'Επόμενες 24 ώ',
+    measuring: (n, need) => `μέτρηση ${n}/${need}`,
+    portsNone: 'Δεν έχει εντοπιστεί ακόμη πλοίο με δηλωμένο λιμάνι.',
+    windowsWhat: (wave, wind) => `Ανοιχτό: κύμα ≤ ${wave} m και άνεμος ≤ ${wind} kn. Γενικό όριο· κάθε λιμάνι και πλοίο ορίζει το δικό του.`,
+    states: { open: 'ανοιχτό', closed: 'κλειστό', unknown: 'άγνωστο' },
+    now: 'τώρα',
+    nextChanges: (h) => `επόμενες ${h} ώ`,
+    noChange: (h) => `καμία αλλαγή εντός ${h} ώ`,
+    callMeasuring: (n, need) => `η πρόβλεψη μετριέται (${n}/${need})`,
+    hitRate: (pct, windErr) => `ορθή πρόβλεψη ${pct}%, σφάλμα ανέμου p50 ${windErr}`,
+    limitsNote: 'Σύγκριση με τη μεταγενέστερη τιμή της ίδιας υπηρεσίας καιρού, όχι με σημαδούρα.',
+    basis: 'Πηγή',
+    hoursAhead: (h) => `+${h} ώ`,
+  },
+  fr: {
+    tabPorts: 'Ports',
+    tabWindows: 'Fenêtres',
+    loading: 'lecture des mesures…',
+    unreachable: 'Mesures indisponibles ; aucune prévision affichée.',
+    notYet: 'Pas encore publié ; premier passage horaire attendu.',
+    portsWhat: 'Seuls les navires indiquant ce port comme destination AIS comptent. Arrivés : vus à l’arrêt dans la zone sur 24 h.',
+    colPort: 'Port',
+    colArrived: 'Arrivés (24 h)',
+    colForecast: 'Prochaines 24 h',
+    measuring: (n, need) => `mesure ${n}/${need}`,
+    portsNone: 'Aucun navire indiquant un port de ces zones n’a encore été vu.',
+    windowsWhat: (wave, wind) => `Ouverte : vague ≤ ${wave} m et vent ≤ ${wind} nœuds. Limite générale ; chaque port et navire fixe la sienne.`,
+    states: { open: 'ouverte', closed: 'fermée', unknown: 'inconnue' },
+    now: 'maintenant',
+    nextChanges: (h) => `prochaines ${h} h`,
+    noChange: (h) => `aucun changement prévu sous ${h} h`,
+    callMeasuring: (n, need) => `prévision ouverte/fermée en cours de mesure (${n}/${need})`,
+    hitRate: (pct, windErr) => `ouverte/fermée juste à ${pct} %, erreur de vent p50 ${windErr}`,
+    limitsNote: 'Comparée à la valeur ultérieure du même service météo, pas à une bouée.',
+    basis: 'Source',
+    hoursAhead: (h) => `+${h} h`,
+  },
+};
+
+type SummaryState<T> = { kind: 'idle' } | { kind: 'loading' } | { kind: 'unreachable' } | { kind: 'not_yet' } | { kind: 'ok'; data: T };
+
+async function loadSummary<T>(url: string, listKey: string): Promise<SummaryState<T>> {
+  try {
+    const r = await fetch(url, { headers: { Accept: 'application/json' } });
+    const body = (await r.json().catch(() => null)) as (Record<string, unknown> & { ok?: boolean; error?: string }) | null;
+    if (r.ok && body?.ok && Array.isArray(body[listKey])) return { kind: 'ok', data: body as unknown as T };
+    if (body?.error === 'NOT_MEASURED_YET') return { kind: 'not_yet' };
+    return { kind: 'unreachable' };
+  } catch {
+    return { kind: 'unreachable' };
+  }
+}
 
 type QueueState =
   | { kind: 'idle' }
@@ -437,6 +572,21 @@ export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels 
   const [viewportTick, setViewportTick] = useState(0);
   const qc = QUEUE_COPY[pickLang(locale)];
   const horizon: SeaTwinHorizon | 0 = timeOffsetH > 0 ? (timeOffsetH as SeaTwinHorizon) : 0;
+  const pw = PW_COPY[pickLang(locale)];
+  const [ports, setPorts] = useState<SummaryState<CongestionSummary>>({ kind: 'idle' });
+  const [windows, setWindows] = useState<SummaryState<WindowsSummary>>({ kind: 'idle' });
+
+  useEffect(() => {
+    if (!enabled || !open || tab !== 'ports' || ports.kind !== 'idle') return;
+    setPorts({ kind: 'loading' });
+    void loadSummary<CongestionSummary>('/api/v1/sea-twin/congestion', 'ports').then(setPorts);
+  }, [enabled, open, tab, ports.kind]);
+
+  useEffect(() => {
+    if (!enabled || !open || tab !== 'windows' || windows.kind !== 'idle') return;
+    setWindows({ kind: 'loading' });
+    void loadSummary<WindowsSummary>('/api/v1/sea-twin/windows', 'areas').then(setWindows);
+  }, [enabled, open, tab, windows.kind]);
 
   // The queue summary loads the first time its tab is opened.
   useEffect(() => {
@@ -658,18 +808,20 @@ export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels 
               {c.close}
             </button>
           </div>
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {tabBtn('future', c.tabFuture)}
             {tabBtn('accuracy', c.tabAccuracy)}
             {tabBtn('queue', qc.tab)}
+            {tabBtn('ports', pw.tabPorts)}
+            {tabBtn('windows', pw.tabWindows)}
           </div>
-          {tab !== 'queue' && acc.kind === 'loading' && <span style={{ color: '#A8A29E' }}>{c.loading}</span>}
-          {tab !== 'queue' && acc.kind === 'unreachable' && (
+          {(tab === 'future' || tab === 'accuracy') && acc.kind === 'loading' && <span style={{ color: '#A8A29E' }}>{c.loading}</span>}
+          {(tab === 'future' || tab === 'accuracy') && acc.kind === 'unreachable' && (
             <span data-testid="sea-twin-unreachable" style={{ color: '#FCD34D', fontWeight: 600 }}>
               {c.unreachable}
             </span>
           )}
-          {tab !== 'queue' && acc.kind === 'not_yet' && (
+          {(tab === 'future' || tab === 'accuracy') && acc.kind === 'not_yet' && (
             <span data-testid="sea-twin-not-yet" style={{ color: '#FCD34D', fontWeight: 600 }}>
               {c.notYet}
             </span>
@@ -822,7 +974,9 @@ export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels 
           )}
           {acc.kind === 'ok' && tab === 'accuracy' && <AccuracyTable acc={acc.data} c={c} />}
           {tab === 'queue' && <QueuePanel state={queue} qc={qc} c={c} />}
-          {acc.kind === 'ok' && tab !== 'queue' && (
+          {tab === 'ports' && <PortsPanel state={ports} pw={pw} />}
+          {tab === 'windows' && <WindowsPanel state={windows} pw={pw} />}
+          {acc.kind === 'ok' && (tab === 'future' || tab === 'accuracy') && (
             <span style={{ color: '#A8A29E', fontSize: '11px' }}>
               {`${c.days(acc.data.daysScored ?? scoredDays(acc.data.firstRunAtUtc, Date.now()), acc.data.runs)} ${c.source}: AIS (Digitraffic, AISHub) · ${acc.data.generatedAtUtc.slice(0, 16).replace('T', ' ')} UTC`}
             </span>
@@ -970,5 +1124,108 @@ function QueueRows({ r, qc, cell, minSamples }: { r: QueueRow; qc: (typeof QUEUE
         </td>
       </tr>
     </>
+  );
+}
+
+function SummaryStatus({ state, pw, testId }: { state: SummaryState<unknown>; pw: (typeof PW_COPY)[Lang]; testId: string }) {
+  if (state.kind === 'idle' || state.kind === 'loading') return <span style={{ color: '#A8A29E' }}>{pw.loading}</span>;
+  if (state.kind === 'unreachable') {
+    return (
+      <span data-testid={`${testId}-unreachable`} style={{ color: '#FCD34D', fontWeight: 600 }}>
+        {pw.unreachable}
+      </span>
+    );
+  }
+  return (
+    <span data-testid={`${testId}-not-yet`} style={{ color: '#FCD34D', fontWeight: 600 }}>
+      {pw.notYet}
+    </span>
+  );
+}
+
+const pwCell = { padding: '3px 4px', borderBottom: '1px solid #292524', textAlign: 'right' as const, whiteSpace: 'nowrap' as const };
+
+function PortsPanel({ state, pw }: { state: SummaryState<CongestionSummary>; pw: (typeof PW_COPY)[Lang] }) {
+  if (state.kind !== 'ok') return <SummaryStatus state={state} pw={pw} testId="sea-twin-ports" />;
+  const rows = portRows(state.data);
+  return (
+    <>
+      <span style={{ color: '#A8A29E', fontSize: '11px' }}>{pw.portsWhat}</span>
+      {rows.length === 0 ? (
+        <span data-testid="sea-twin-ports-none" style={{ color: '#A8A29E' }}>
+          {pw.portsNone}
+        </span>
+      ) : (
+        <table data-testid="sea-twin-ports-table" style={{ borderCollapse: 'collapse', width: '100%', fontSize: '11px' }}>
+          <thead>
+            <tr style={{ color: '#FDE68A' }}>
+              <th style={{ ...pwCell, textAlign: 'left' }}>{pw.colPort}</th>
+              <th style={pwCell}>{pw.colArrived}</th>
+              <th style={pwCell}>{pw.colForecast}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <PortTr key={r.unlocode} r={r} pw={pw} minSamples={state.data.minSamplesToShow} />
+            ))}
+          </tbody>
+        </table>
+      )}
+      <span style={{ color: '#A8A29E', fontSize: '11px' }}>{`${pw.basis}: AIS (Open Waters) · ${state.data.generatedAtUtc.slice(0, 16).replace('T', ' ')} UTC`}</span>
+    </>
+  );
+}
+
+function PortTr({ r, pw, minSamples }: { r: PortRow; pw: (typeof PW_COPY)[Lang]; minSamples: number }) {
+  return (
+    <tr data-testid={`sea-twin-port-${r.unlocode}`} data-measured={r.measured} style={{ color: '#F5F5F4' }}>
+      <td style={{ ...pwCell, textAlign: 'left', whiteSpace: 'normal' }}>{`${r.name} (${r.unlocode})`}</td>
+      <td style={{ ...pwCell, fontWeight: 700 }}>{r.arrivalsLast24h}</td>
+      <td style={{ ...pwCell, color: r.measured ? '#F5F5F4' : '#78716C' }}>
+        {r.measured ? `${r.forecastNext24h} ± ${fmtShips(r.p50Ships)} / ${fmtShips(r.p90Ships)}` : pw.measuring(r.n, minSamples)}
+      </td>
+    </tr>
+  );
+}
+
+function WindowsPanel({ state, pw }: { state: SummaryState<WindowsSummary>; pw: (typeof PW_COPY)[Lang] }) {
+  if (state.kind !== 'ok') return <SummaryStatus state={state} pw={pw} testId="sea-twin-windows" />;
+  const rows = windowRows(state.data);
+  return (
+    <>
+      <span style={{ color: '#A8A29E', fontSize: '11px' }}>{pw.windowsWhat(state.data.limits.waveHeightM, state.data.limits.windKn)}</span>
+      <div data-testid="sea-twin-windows-list" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+        {rows.map((r) => (
+          <WindowItem key={r.area} r={r} pw={pw} minSamples={state.data.minSamplesToShow} />
+        ))}
+      </div>
+      <span style={{ color: '#A8A29E', fontSize: '11px' }}>{pw.limitsNote}</span>
+      <span style={{ color: '#A8A29E', fontSize: '11px' }}>{`${pw.basis}: CAELUS sea state · ${state.data.generatedAtUtc.slice(0, 16).replace('T', ' ')} UTC`}</span>
+    </>
+  );
+}
+
+const STATE_COLOR: Record<WindowStateValue, string> = { open: '#86EFAC', closed: '#FCA5A5', unknown: '#A8A29E' };
+
+function WindowItem({ r, pw, minSamples }: { r: WindowRow; pw: (typeof PW_COPY)[Lang]; minSamples: number }) {
+  const values = [r.waveHeightM !== null ? `${r.waveHeightM.toFixed(1)} m` : null, r.windKn !== null ? `${r.windKn.toFixed(0)} kn` : null].filter(Boolean).join(' · ');
+  return (
+    <div data-testid={`sea-twin-window-${r.area}`} data-state={r.stateNow} data-measured-h={r.measuredHorizonH} style={{ borderBottom: '1px solid #292524', paddingBottom: 4 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+        <span style={{ color: '#F5F5F4', fontWeight: 600 }}>{r.areaName}</span>
+        <span style={{ color: STATE_COLOR[r.stateNow], fontWeight: 700 }}>{`${pw.now}: ${pw.states[r.stateNow]}`}</span>
+      </div>
+      <div style={{ color: '#A8A29E', fontSize: '11px' }}>{[r.pointLabel, values].filter(Boolean).join(' · ')}</div>
+      <div style={{ color: '#D6D3D1', fontSize: '11px' }}>
+        {r.measuredHorizonH === 0
+          ? pw.callMeasuring(r.scored, minSamples)
+          : r.changes.length
+            ? `${pw.nextChanges(r.measuredHorizonH)}: ${r.changes.map((ch) => `${pw.hoursAhead(ch.hoursAhead)} ${pw.states[ch.state]}`).join(', ')}`
+            : pw.noChange(r.measuredHorizonH)}
+      </div>
+      {r.measuredHorizonH > 0 && r.hitRate !== null && (
+        <div style={{ color: '#A8A29E', fontSize: '11px' }}>{pw.hitRate(Math.round(r.hitRate * 100), r.windErrP50Kn !== null ? `${r.windErrP50Kn} kn` : '—')}</div>
+      )}
+    </div>
   );
 }
