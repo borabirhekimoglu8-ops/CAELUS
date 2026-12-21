@@ -10,6 +10,14 @@ import {
   type PhotoNoteKind,
   type PhotoNoteReply,
 } from '../contracts/photoNote';
+import {
+  ActivityReplySchema,
+  ShipMessagesReplySchema,
+  ShipTasksReplySchema,
+  type ActivityReply,
+  type ShipMessagesReply,
+  type ShipTasksReply,
+} from '../contracts/shipCollab';
 import type { CompanyRole, FieldSource, ShipPhotoView } from '../domain/company/shipFields';
 import {
   CompetitorOverlapReplySchema,
@@ -199,6 +207,20 @@ export const companyApi = {
     checked(PhotoNoteDraftReplySchema, call<PhotoNoteDraftReply>('POST', `${c(cid)}/ships/${sid}/photos/${pid}/note-draft`, { image, locale })),
   savePhotoNote: (cid: string, sid: string, pid: string, body: { kind: PhotoNoteKind; note: string; drafted_by_model: string | null }) =>
     checked(PhotoNoteReplySchema, call<PhotoNoteReply>('PUT', `${c(cid)}/ships/${sid}/photos/${pid}/note`, body)),
+  // Prompt 27 (Part A.9): ship chat, tasks and the members' activity feed.
+  shipMessages: (cid: string, sid: string) =>
+    checked(ShipMessagesReplySchema, call<ShipMessagesReply>('GET', `${c(cid)}/ships/${sid}/messages`)),
+  postShipMessage: (cid: string, sid: string, body: string) =>
+    checked(ShipMessagesReplySchema, call<ShipMessagesReply>('POST', `${c(cid)}/ships/${sid}/messages`, { body })),
+  deleteShipMessage: (cid: string, sid: string, mid: string) =>
+    checked(ShipMessagesReplySchema, call<ShipMessagesReply>('DELETE', `${c(cid)}/ships/${sid}/messages/${mid}`)),
+  shipTasks: (cid: string, sid: string) => checked(ShipTasksReplySchema, call<ShipTasksReply>('GET', `${c(cid)}/ships/${sid}/tasks`)),
+  createShipTask: (cid: string, sid: string, body: { title: string; assignee_id: string | null; due_date: string | null }) =>
+    checked(ShipTasksReplySchema, call<ShipTasksReply>('POST', `${c(cid)}/ships/${sid}/tasks`, body)),
+  patchShipTask: (cid: string, sid: string, tid: string, body: Record<string, unknown>) =>
+    checked(ShipTasksReplySchema, call<ShipTasksReply>('PATCH', `${c(cid)}/ships/${sid}/tasks/${tid}`, body)),
+  activity: (cid: string, sid?: string) =>
+    checked(ActivityReplySchema, call<ActivityReply>('GET', `${c(cid)}/activity${sid ? `?ship=${encodeURIComponent(sid)}` : ''}`)),
   async photoBlob(cid: string, sid: string, pid: string): Promise<Blob | null> {
     const res = await fetch(`${c(cid)}/ships/${sid}/photos/${pid}`, { credentials: 'same-origin' });
     return res.ok ? res.blob() : null;

@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { AGENCY_PREFILL_COPY, matchShipByImo, subscribeAgencyPrefill, type AgencyRequestPrefill } from '../../domain/marketplace/agencyRequestPrefill';
 import {
   Briefcase,
   Mail,
@@ -672,6 +673,29 @@ export const PortCallMarketplaceHub: React.FC<PortCallMarketplaceHubProps> = ({
   const [coveragePortInput, setCoveragePortInput] = useState<string>(initialUnlocode || 'TRMER');
   const [coverage, setCoverage] = useState<PortCoverageSummary | null>(null);
 
+  // Prompt 27 (Part A.10): a port page can hand over its port (and ship) for a one-click agency request.
+  const prefillCopy = AGENCY_PREFILL_COPY[locale] ?? AGENCY_PREFILL_COPY.en;
+  const hubRef = useRef<HTMLElement | null>(null);
+  const [prefill, setPrefill] = useState<AgencyRequestPrefill | null>(null);
+  useEffect(
+    () =>
+      subscribeAgencyPrefill((p) => {
+        setPrefill(p);
+        setActiveTab('rfq');
+        setFormPort(p.unlocode);
+        setCoveragePortInput(p.unlocode);
+        // The arrival window is the user's to enter; the old example dates are not carried over.
+        setFormEtaFrom('');
+        setFormEtaTo('');
+        hubRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+      }),
+    []
+  );
+  const prefillShip = prefill ? matchShipByImo(ships, prefill.shipImo) : null;
+  useEffect(() => {
+    if (prefillShip) setFormShipId(prefillShip.id);
+  }, [prefillShip]);
+
   const activeCompany = companies.find((c) => c.id === activeCompanyId) ?? null;
   const canMutate = activeCompany ? activeCompany.role !== 'viewer' : false;
   const canAdmin = activeCompany ? activeCompany.role === 'owner' || activeCompany.role === 'admin' : false;
@@ -882,6 +906,7 @@ export const PortCallMarketplaceHub: React.FC<PortCallMarketplaceHubProps> = ({
 
   return (
     <section
+      ref={hubRef}
       data-testid="port-call-marketplace-hub"
       aria-label={copy.title}
       style={{
@@ -1009,6 +1034,17 @@ export const PortCallMarketplaceHub: React.FC<PortCallMarketplaceHubProps> = ({
           );
         })}
       </div>
+
+      {prefill && activeTab === 'rfq' && (
+        <div
+          role="status"
+          data-testid="marketplace-prefill-banner"
+          style={{ padding: '8px 12px', borderRadius: '0px', border: borderStyle, fontSize: '12px' }}
+        >
+          {prefillCopy.banner}
+          {prefill.shipImo && !prefillShip ? ` ${prefillCopy.shipNotInCompany}` : ''}
+        </div>
+      )}
 
       {actionMessage && (
         <div
