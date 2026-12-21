@@ -5,12 +5,18 @@ import { SEA_TWIN_ACCURACY_URL, onRequestGet } from '../../functions/api/v1/sea-
 const ctx = (url: string) => ({ request: new Request(url), env: {} }) as unknown as PagesContext;
 
 describe('GET /api/v1/sea-twin/accuracy', () => {
-  it('stays off unless sea_twin_beta is on', async () => {
-    const res = await onRequestGet(ctx('https://x.test/api/v1/sea-twin/accuracy'), async () => {
+  it('stays off when sea_twin_beta is switched off', async () => {
+    const res = await onRequestGet(ctx('https://x.test/api/v1/sea-twin/accuracy?flags=sea_twin_beta=0'), async () => {
       throw new Error('must not fetch');
     });
     expect(res.status).toBe(404);
     expect(await res.json()).toMatchObject({ error: 'FEATURE_OFF', flag: 'sea_twin_beta' });
+  });
+
+  it('is on by default since 21 Dec 2026', async () => {
+    const res = await onRequestGet(ctx('https://x.test/api/v1/sea-twin/accuracy'), async () => new Response('', { status: 404 }));
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ error: 'NOT_MEASURED_YET' });
   });
 
   it('says NOT_MEASURED_YET before the first hourly run has published', async () => {

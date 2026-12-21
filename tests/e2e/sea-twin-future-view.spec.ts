@@ -99,8 +99,24 @@ async function openWithFlag(page: Page) {
 }
 
 test.describe('Track A2 sea twin future view (sea_twin_beta)', () => {
-  test('is hidden without the flag', async ({ page }) => {
+  test('is shown by default (sea_twin_beta on since 21 Dec 2026)', async ({ page }) => {
     await page.addInitScript(() => window.sessionStorage.setItem('caelus:ocean_intro_seen_v1', '1'));
+    await page.route('**/api/v1/traffic/live', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(TRAFFIC) }));
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('origin-port-trigger').click();
+    await page.getByTestId('origin-port-dropdown').locator('button').first().click();
+    await page.getByTestId('dest-port-trigger').click();
+    await page.getByTestId('dest-port-dropdown').locator('button').nth(1).click();
+    await page.getByTestId('launch-passage-btn').click();
+    await expect(page.getByTestId('passage-map-canvas')).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('sea-twin-toggle')).toBeVisible({ timeout: 20_000 });
+  });
+
+  test('is hidden when the flag is switched off', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem('caelus:flags', JSON.stringify({ sea_twin_beta: false }));
+      window.sessionStorage.setItem('caelus:ocean_intro_seen_v1', '1');
+    });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await page.getByTestId('origin-port-trigger').click();
     await page.getByTestId('origin-port-dropdown').locator('button').first().click();
