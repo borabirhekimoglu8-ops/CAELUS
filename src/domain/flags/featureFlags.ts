@@ -26,6 +26,7 @@ export const CAELUS_FEATURE_FLAGS = [
   'photo_damage_note',
   'captain_voice',
   'ar_table',
+  'scenario_simulator',
 ] as const;
 
 export type CaelusFeatureFlag = (typeof CAELUS_FEATURE_FLAGS)[number];
@@ -71,6 +72,8 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   captain_voice: false,
   // Prompt 27 (Part B.7, 24.9): the ship's studio GLB on a table with WebXR; 3D view where AR is missing.
   ar_table: false,
+  // Prompt 27 (Part B.6 / 24.8): canal or strait closure scenario (wait or sail round) in the route options drawer.
+  scenario_simulator: false,
 };
 
 export function isCaelusFeatureFlag(name: string): name is CaelusFeatureFlag {
