@@ -18,6 +18,10 @@ runs:
 
     - name: Rust Cargo Cache
       uses: Swatinem/rust-cache@v2
+      with:
+        # Only main writes; pull requests read it. The repository has 10 GB in total, and every pull
+        # request writing its own 3 GB copy kept pushing the shared one out (docs/ci.md).
+        save-if: ${{ github.ref == 'refs/heads/main' }}
 
     - name: Setup Ada SPARK 2014 (GNAT + GPRbuild + GNATprove) & Prove 6 Safety Gates (0 Unproved VCs, Zero c_fallback)
       shell: bash

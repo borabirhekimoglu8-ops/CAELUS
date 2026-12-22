@@ -14,6 +14,7 @@ Every branch and pull request must end with **all checks green**. Pre-existing f
   - `vitest` — item 8, with the binaries from `native-build`.
   - `e2e` (4 parts) — item 10. Playwright splits the tests between the parts, each part has its own runner and daemon, and still runs one test at a time. To add a part, extend the `shard` list.
 - **A red part can be run again alone** (`Re-run failed jobs`), without repeating the green ones. A newer push to the same pull request stops the older run; runs on `main` are never stopped.
+- **Rust cache:** only runs on `main` write it (`save-if`), pull requests read it. GitHub gives the repository 10 GB; before this, each pull request wrote 2–5 GB of its own and the shared cache was deleted within the hour, so most runs compiled every dependency again. The desktop workflow has no `main` push run, so a nightly run fills its cache.
 - **What is checked:**
   1. `sha256sum -c MANIFEST.sha256` — verifies integrity of tracked source/artifact hashes.
   2. **Ada SPARK 2014 (`GNAT` + `GNATprove`)** — proves all 6 maritime safety gates (`0` unproved VCs, `CAELUS_REQUIRE_NATIVE_SPARK=1`).
@@ -42,7 +43,7 @@ Every branch and pull request must end with **all checks green**. Pre-existing f
 
 ### 4. `CAELUS Masaüstü (Tauri 2) Paketleri`
 - **File:** `.github/workflows/desktop.yml`
-- **Triggers:** `pull_request` to `main`, `master`; tags `v*`, `desktop-v*`; manual `workflow_dispatch`.
+- **Triggers:** `pull_request` to `main`, `master`; tags `v*`, `desktop-v*`; nightly on `main`; manual `workflow_dispatch`.
 - **Jobs:**
   1. `web-dist` — Ada SPARK + pinned Z3 5.4.1 setup, `npm ci`, `npm run desktop:dist` (web build + signed SBOM + `dist-desktop/`), uploads `dist-desktop`.
   2. `desktop-rust-checks` — `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test` and `cargo deny check licenses bans sources advisories` for `apps/desktop/src-tauri` (its own Cargo workspace).

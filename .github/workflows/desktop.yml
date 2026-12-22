@@ -8,6 +8,10 @@ on:
     branches: [main, master]
   push:
     tags: ["v*", "desktop-v*"]
+  # PR'lar yalnız ana dalın yazdığı Rust önbelleğini okur (depo başına 10 GB sınırı, docs/ci.md).
+  # Önbellek bağımlılıklar değişince ya da 7 gün kullanılmayınca silinir; bu koşu onu tazeler.
+  schedule:
+    - cron: "43 1 * * *" # 04:43 Türkiye
   workflow_dispatch:
 
 permissions:
@@ -42,6 +46,8 @@ jobs:
           toolchain: ${{ env.RUST_TOOLCHAIN }}
 
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       # `npm run build` imzalı SBOM üretir; imzalayıcı (caelus_vault) Ada SPARK kapısına bağlıdır.
       - name: Setup Ada SPARK 2014 (GNAT + GPRbuild + GNATprove)
@@ -100,6 +106,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: apps/desktop/src-tauri -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - uses: actions/download-artifact@v4
         with:
@@ -142,6 +149,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: apps/desktop/src-tauri -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - uses: actions/setup-node@v4
         with:
@@ -200,6 +208,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: apps/desktop/src-tauri -> target
+          save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - uses: actions/setup-node@v4
         with:
