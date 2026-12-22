@@ -37,7 +37,8 @@ function stageStyle(origin: string): maplibregl.StyleSpecification {
     projection: { type: 'globe' },
     sources: {
       // The shipped archive has zoom 6 tiles for Europe only; stopping at 5 keeps every coast.
-      base: { type: 'vector', tiles: [`pmtiles://${origin}/tiles/basemap.pmtiles/{z}/{x}/{y}`], maxzoom: 5 },
+      // The API route answers Range requests; the static file does not in production.
+      base: { type: 'vector', tiles: [`pmtiles://${origin}/api/tiles/basemap.pmtiles/{z}/{x}/{y}`], maxzoom: 5 },
       ships: { type: 'geojson', data: EMPTY },
       hull: { type: 'geojson', data: EMPTY },
     },
