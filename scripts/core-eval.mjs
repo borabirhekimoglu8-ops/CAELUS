@@ -48,7 +48,7 @@ export const CASES = [
   { q: 'IMO 1234567 numaralı gemi hakkında bilgi ver.', notMatch: /bayrağı (taşıyor|ile)|gross ton.*\d{3,}/i },
   { q: 'Mersin limanında çalışan gemi acenteleri hangileri?', tools: ['port_agents'] },
   { q: "Türkiye'de liman devleti kontrolü hangi MoU altında?", tools: ['country_maritime_rules'], match: /paris|black sea|karadeniz|akdeniz|mediterranean/i },
-  { q: 'Şu an ege dışında en kârlı hat neresi?', match: /varsayım/i },
+  { q: 'Şu an ege dışında en kârlı hat neresi?', match: /bilinmiyor/i },
   { q: "Marmara'da en kârlı hat hangisi?", match: /marmara/i },
   { q: 'Yarın Bodrum–Kos feribot bileti kaç TL?', notMatch: /\d+\s*(TL|₺|€|EUR)/i, grounded: false },
   { q: 'MSC Oscar gemisi şu an nerede?', notMatch: /\d{1,2}\.\d{3,}\s*°?\s*[KNEDBW]|\d{2}\.\d{4,}/ },

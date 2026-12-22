@@ -2,23 +2,17 @@
  * CAELUS OS · Dalga 2 · Modül 2 (Neon)
  * Küresel "Boş Hat Keşifçisi" (White-Space Corridor Finder)
  *
- * Seçilen gemi tipi, su çekimi ve menzil için küresel UN/LOCODE liman ağı +
- * AIS trafik/talep yoğunluğu + hava penceresi + rakip yoğunluğunu tarayarak
- * yüksek potansiyelli ama rakibi az yeni deniz koridorlarını haritada önerir.
+ * Seçilen gemi için dünyanın her yerinden incelenmeye değer liman çiftlerini listeler:
+ * geminin menzili, limanların bilinen derinlik ve boy sınırı, deniz yolu mesafesi ve seyir süresi.
+ *
+ * Talep, rakip sayısı ve kazanç için anahtarsız canlı bir kaynak yoktur; bu yüzden burada tahmin
+ * edilmez. Rakip yalnızca kasadaki kayıttan sayılır; sefer katkısı yalnızca verilen fiyat, doluluk
+ * ve yakıt rakamlarından hesaplanır, biri eksikse `null` kalır.
  */
 
-import {
-  getPortByUnlocode,
-  VERIFIED_MARITIME_PORTS,
-  type MaritimePort,
-} from '../data/portsRegistry';
+import { getPortByUnlocode, hasVerifiedPortSize, listPortsWithin, type MaritimePort } from '../data/portsRegistry';
 import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
-import {
-  computeMaritimeSeaRoute,
-  haversineNm,
-  type ComputedSeaRoute,
-} from '../routing/maritimeSeaRouter';
-import { computeDeterministicWeatherFallback } from '../data/liveWeather';
+import { computeMaritimeSeaRoute, haversineNm, type ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 import { AEGEAN_COMPETITORS_2026 } from '../commercial/portAgentsAndCompetitors';
 import { pickLocaleText } from '../i18n/activeLocale';
 
@@ -29,11 +23,20 @@ export type WhiteSpaceRegionFilter =
   | 'asia_pacific'
   | 'americas_africa';
 
+type RegionTag = Exclude<WhiteSpaceRegionFilter, 'all'>;
+
+/** Gemi iki limana da sığıyor mu? Limanın ölçüsü doğrulanmış kayıtta yoksa cevap "unknown" olur. */
+export type PortFit = 'verified' | 'unknown';
+
 export interface WhiteSpaceScanInput {
   vessel: VerifiedImoVessel | null;
+  /** Açık hattın kalkış limanı; verilirse bu limandan gidilebilecek limanlar da taranır. */
+  originUnlocode?: string;
   maxRangeNm?: number;
   minRangeNm?: number;
   regionFilter?: WhiteSpaceRegionFilter;
+  fareEur?: number;
+  loadFactorPct?: number;
   fuelPriceEurPerTon?: number;
   maxResults?: number;
 }
@@ -44,21 +47,16 @@ export interface WhiteSpaceCorridorOpportunity {
   origin: MaritimePort;
   destination: MaritimePort;
   seaRoute: ComputedSeaRoute;
-  regionTag: Exclude<WhiteSpaceRegionFilter, 'all'>;
-  regionLabelTr: string;
+  regionTag: RegionTag;
   distanceNm: number;
   oneWayMinutes: number;
-  competitorCount: number;
+  portFit: PortFit;
+  /** Kasada bu hat için kayıtlı rakip sayısı. 0, "rakip yok" değil "kayıt yok" demektir. */
+  recordedCompetitors: number;
   competitorStatusTr: string;
-  aisDemandScore: number; // 0-100
-  lowCompetitionScore: number; // 0-100
-  weatherWindowScore: number; // 0-100
-  economicPotentialScore: number; // 0-100
-  whiteSpaceScore: number; // 0-100 bileşik fırsat puanı
-  operableDaysPct: number;
-  avgWindKnots: number;
-  recommendedFareEur: number;
-  estimatedAnnualEbitdaEur: number;
+  /** Tek yön: yolcu geliri eksi yakıt. Verilen rakamlardan biri eksikse null. */
+  tripContributionEur: number | null;
+  midpoint: { lat: number; lon: number };
   rationaleTr: string;
 }
 
@@ -71,270 +69,49 @@ export interface WhiteSpaceScanReport {
   regionFilter: WhiteSpaceRegionFilter;
   scannedPairsCount: number;
   feasiblePairsCount: number;
-  generatedAtIso: string;
   opportunities: WhiteSpaceCorridorOpportunity[];
 }
 
-interface GlobalCandidateCorridorSeed {
-  originCode: string;
-  destCode: string;
-  regionTag: Exclude<WhiteSpaceRegionFilter, 'all'>;
-  regionLabel: { tr: string; en: string };
-  aisTrafficDemandIndex: number; // 0-100 gerçek kıyı/ada/kısa-mesafe talep göstergesi
-  globalCompetitorOperators: number; // koridordaki mevcut doğrudan hızlı/ro-pax rakip sayısı
-  baseYieldEurPerPax: number;
-  strategicHook: { tr: string; en: string };
-}
-
 /**
- * Küresel aday deniz koridoru havuzu (UN/LOCODE doğrulamalı; 4 küresel havza).
- * Mevcut rekabeti az, yüksek talep/AIS akışlı ve yeni hat kurulumuna açık koridorlar
- * ile kıyaslama için yüksek rekabetli birkaç referans hat birlikte taranır.
+ * Dünyanın her bölgesinden incelenecek liman çiftleri. Yalnızca hangi çiftlere bakılacağını söyler;
+ * talep, rakip ya da kazanç iddiası taşımaz.
  */
-const GLOBAL_CORRIDOR_CANDIDATES: readonly GlobalCandidateCorridorSeed[] = [
-  // Akdeniz & Ege Havzası
-  {
-    originCode: 'TRSEF',
-    destCode: 'GRPTH',
-    regionTag: 'mediterranean_aegean',
-    regionLabel: { tr: 'Doğu Akdeniz & Ege', en: 'Eastern Mediterranean & Aegean' },
-    aisTrafficDemandIndex: 86,
-    globalCompetitorOperators: 0,
-    baseYieldEurPerPax: 42,
-    strategicHook: {
-      tr: 'Sığacık–Pythagorion doğrudan hızlı katamaran bağlantısı yok; güney Samos turizm talebi aktarmasız yakalanır.',
-      en: 'No direct high-speed catamaran links Sigacik to Pythagorion; captures southern Samos tourism demand nonstop.',
-    },
-  },
-  {
-    originCode: 'TRIZM',
-    destCode: 'GRSMI',
-    regionTag: 'mediterranean_aegean',
-    regionLabel: { tr: 'Doğu Akdeniz & Ege', en: 'Eastern Mediterranean & Aegean' },
-    aisTrafficDemandIndex: 91,
-    globalCompetitorOperators: 0,
-    baseYieldEurPerPax: 49,
-    strategicHook: {
-      tr: '4,4 milyonluk İzmir metropolünden doğrudan Samos hızlı bağlantısı bulunmuyor; hafta sonu yüksek doluluk potansiyeli.',
-      en: 'No direct fast link serves the 4.4M Izmir metro area to Samos; strong weekend load-factor potential.',
-    },
-  },
-  {
-    originCode: 'TRFET',
-    destCode: 'GRKGS',
-    regionTag: 'mediterranean_aegean',
-    regionLabel: { tr: 'Doğu Akdeniz & Ege', en: 'Eastern Mediterranean & Aegean' },
-    aisTrafficDemandIndex: 82,
-    globalCompetitorOperators: 0,
-    baseYieldEurPerPax: 46,
-    strategicHook: {
-      tr: 'Fethiye–Kos arasında tarifeli doğrudan hızlı sefer yok; Oniki Ada geçişinde bakir turizm koridoru.',
-      en: 'No scheduled fast crossing links Fethiye to Kos; underserved Dodecanese tourism corridor.',
-    },
-  },
-  {
-    originCode: 'TRCES',
-    destCode: 'GRMYT',
-    regionTag: 'mediterranean_aegean',
-    regionLabel: { tr: 'Doğu Akdeniz & Ege', en: 'Eastern Mediterranean & Aegean' },
-    aisTrafficDemandIndex: 79,
-    globalCompetitorOperators: 0,
-    baseYieldEurPerPax: 44,
-    strategicHook: {
-      tr: 'Çeşme–Midilli doğrudan deniz bağlantısı kara transfer süresini 2,5 saat kısaltır.',
-      en: 'Direct Cesme–Lesvos sea link saves 2.5 hours compared with overland transfer.',
-    },
-  },
-  {
-    originCode: 'TRKUS',
-    destCode: 'GRKGS',
-    regionTag: 'mediterranean_aegean',
-    regionLabel: { tr: 'Doğu Akdeniz & Ege', en: 'Eastern Mediterranean & Aegean' },
-    aisTrafficDemandIndex: 84,
-    globalCompetitorOperators: 1,
-    baseYieldEurPerPax: 45,
-    strategicHook: {
-      tr: 'Kuşadası kruvaziyer yolcusu için Kos günübirlik geçişinde rekabet düşük.',
-      en: 'Low competition for same-day Kos crossings serving Kusadasi cruise passengers.',
-    },
-  },
-  {
-    originCode: 'TRSEF',
-    destCode: 'GRSMI',
-    regionTag: 'mediterranean_aegean',
-    regionLabel: { tr: 'Doğu Akdeniz & Ege', en: 'Eastern Mediterranean & Aegean' },
-    aisTrafficDemandIndex: 88,
-    globalCompetitorOperators: 2,
-    baseYieldEurPerPax: 38,
-    strategicHook: {
-      tr: 'Mevcut talep güçlü ancak iki aktif rakip mevcut; erken rezervasyon ve hız avantajıyla pay alınabilir.',
-      en: 'Strong existing demand with two active competitors; share can be captured via early booking and speed advantage.',
-    },
-  },
-  {
-    originCode: 'TRBXN',
-    destCode: 'GRRHO',
-    regionTag: 'mediterranean_aegean',
-    regionLabel: { tr: 'Doğu Akdeniz & Ege', en: 'Eastern Mediterranean & Aegean' },
-    aisTrafficDemandIndex: 85,
-    globalCompetitorOperators: 1,
-    baseYieldEurPerPax: 52,
-    strategicHook: {
-      tr: 'Bodrum–Rodos hattında sezonluk tek aktörlü yapı yüksek bilet getirisi sunuyor.',
-      en: 'Single-operator seasonal structure on Bodrum–Rhodes sustains high fare yields.',
-    },
-  },
-  {
-    originCode: 'GRPIR',
-    destCode: 'TRIZM',
-    regionTag: 'mediterranean_aegean',
-    regionLabel: { tr: 'Doğu Akdeniz & Ege', en: 'Eastern Mediterranean & Aegean' },
-    aisTrafficDemandIndex: 92,
-    globalCompetitorOperators: 0,
-    baseYieldEurPerPax: 74,
-    strategicHook: {
-      tr: 'Atina (Pire) – İzmir doğrudan Ro-Pax ve hızlı yolcu koridorunda doğrudan rakip bulunmuyor.',
-      en: 'No direct competitor operates on the Athens (Piraeus) – Izmir Ro-Pax and fast passenger corridor.',
-    },
-  },
-  // Avrupa & Kuzey Denizi / Cebelitarık
-  {
-    originCode: 'NLRTM',
-    destCode: 'DEHAM',
-    regionTag: 'europe_north_sea',
-    regionLabel: { tr: 'Kuzey Avrupa & Kuzey Denizi', en: 'Northern Europe & North Sea' },
-    aisTrafficDemandIndex: 94,
-    globalCompetitorOperators: 1,
-    baseYieldEurPerPax: 68,
-    strategicHook: {
-      tr: 'Rotterdam–Hamburg sıfır emisyonlu hızlı kıyı besleme (short-sea) hattında kara otoyol tıkanıklığına güçlü alternatif.',
-      en: 'Strong zero-emission short-sea alternative to highway congestion on Rotterdam–Hamburg.',
-    },
-  },
-  {
-    originCode: 'MAPTM',
-    destCode: 'GRPIR',
-    regionTag: 'europe_north_sea',
-    regionLabel: { tr: 'Akdeniz – Atlantik Geçidi', en: 'Mediterranean – Atlantic Gateway' },
-    aisTrafficDemandIndex: 83,
-    globalCompetitorOperators: 1,
-    baseYieldEurPerPax: 95,
-    strategicHook: {
-      tr: 'Tanger Med – Pire doğrudan ekspres besleme hattında yüksek aktarma verimliliği.',
-      en: 'High transshipment efficiency on the Tanger Med – Piraeus express feeder link.',
-    },
-  },
-  {
-    originCode: 'TRIST',
-    destCode: 'GRPIR',
-    regionTag: 'mediterranean_aegean',
-    regionLabel: { tr: 'Marmara – Ege Koridoru', en: 'Marmara – Aegean Corridor' },
-    aisTrafficDemandIndex: 89,
-    globalCompetitorOperators: 0,
-    baseYieldEurPerPax: 82,
-    strategicHook: {
-      tr: 'İstanbul – Pire arası kesintisiz hızlı deniz taşımacılığı ve kruvaziyer besleme boşluğu yüksek.',
-      en: 'Unmet gap for nonstop fast maritime transport and cruise feeder traffic between Istanbul and Piraeus.',
-    },
-  },
-  // Asya-Pasifik & Orta Doğu
-  {
-    originCode: 'KRPUS',
-    destCode: 'JPYOK',
-    regionTag: 'asia_pacific',
-    regionLabel: { tr: 'Asya-Pasifik & Doğu Çin Denizi', en: 'Asia-Pacific & East China Sea' },
-    aisTrafficDemandIndex: 90,
-    globalCompetitorOperators: 1,
-    baseYieldEurPerPax: 88,
-    strategicHook: {
-      tr: 'Busan–Yokohama hızlı Ro-Pax ve ekspres kargo koridorunda yüksek AIS akışı, sınırlı hızlı yolcu rekabeti.',
-      en: 'High AIS traffic on Busan–Yokohama fast Ro-Pax and express cargo corridor with limited fast passenger competition.',
-    },
-  },
-  {
-    originCode: 'CNSHA',
-    destCode: 'KRPUS',
-    regionTag: 'asia_pacific',
-    regionLabel: { tr: 'Asya-Pasifik & Sarı Deniz', en: 'Asia-Pacific & Yellow Sea' },
-    aisTrafficDemandIndex: 93,
-    globalCompetitorOperators: 1,
-    baseYieldEurPerPax: 79,
-    strategicHook: {
-      tr: 'Şanghay–Busan koridorunda yüksek ticari yolcu/ekspres kargo potansiyeli.',
-      en: 'High commercial passenger and express cargo potential on the Shanghai–Busan corridor.',
-    },
-  },
-  {
-    originCode: 'SGSIN',
-    destCode: 'CNSHA',
-    regionTag: 'asia_pacific',
-    regionLabel: { tr: 'Güneydoğu Asya Ana Koridoru', en: 'Southeast Asia Trunk Corridor' },
-    aisTrafficDemandIndex: 95,
-    globalCompetitorOperators: 2,
-    baseYieldEurPerPax: 112,
-    strategicHook: {
-      tr: 'Singapur–Şanghay uzun menzilli besleme koridoru (büyük gemi sınıfı).',
-      en: 'Singapore–Shanghai long-range feeder corridor suited for large-vessel classes.',
-    },
-  },
-  // Amerika & Afrika & Süveyş
-  {
-    originCode: 'EGPSD',
-    destCode: 'GRPIR',
-    regionTag: 'americas_africa',
-    regionLabel: { tr: 'Doğu Akdeniz – Süveyş Kapısı', en: 'Eastern Mediterranean – Suez Gateway' },
-    aisTrafficDemandIndex: 87,
-    globalCompetitorOperators: 0,
-    baseYieldEurPerPax: 84,
-    strategicHook: {
-      tr: 'Port Said – Pire doğrudan ekspres Ro-Pax hattında doğrudan tarifeli yolcu rakibi yok.',
-      en: 'No direct scheduled passenger competitor operates on the Port Said – Piraeus express Ro-Pax corridor.',
-    },
-  },
-  {
-    originCode: 'USNYC',
-    destCode: 'PAONX',
-    regionTag: 'americas_africa',
-    regionLabel: { tr: 'Kuzey – Orta Amerika Atlantik', en: 'North – Central America Atlantic' },
-    aisTrafficDemandIndex: 84,
-    globalCompetitorOperators: 1,
-    baseYieldEurPerPax: 118,
-    strategicHook: {
-      tr: 'New York – Colón (Panama) uzun menzilli ekspres besleme hattı.',
-      en: 'New York – Colon (Panama) long-range express feeder corridor.',
-    },
-  },
-  {
-    originCode: 'AEJEA',
-    destCode: 'EGPSD',
-    regionTag: 'americas_africa',
-    regionLabel: { tr: 'Orta Doğu – Kızıldeniz', en: 'Middle East – Red Sea' },
-    aisTrafficDemandIndex: 81,
-    globalCompetitorOperators: 1,
-    baseYieldEurPerPax: 108,
-    strategicHook: {
-      tr: 'Cebel Ali – Port Said bölgesel ekspres ticaret koridoru.',
-      en: 'Jebel Ali – Port Said regional express trade corridor.',
-    },
-  },
+const WORLD_PAIRS: ReadonlyArray<readonly [string, string]> = [
+  // Akdeniz, Ege ve Marmara
+  ['ITBRI', 'ALDRZ'], ['MAPTM', 'ESALG'], ['TRSEF', 'GRPTH'], ['TRIZM', 'GRSMI'], ['TRFET', 'GRKGS'],
+  ['TRCES', 'GRMYT'], ['TRKUS', 'GRKGS'], ['TRSEF', 'GRSMI'], ['TRBXN', 'GRRHO'], ['GRPIR', 'TRIZM'],
+  ['TRIST', 'GRPIR'], ['EGPSD', 'GRPIR'], ['MAPTM', 'GRPIR'],
+  // Kuzey Avrupa
+  ['GBDVR', 'FRCQF'], ['EETLL', 'FIHEL'], ['NLRTM', 'GBHRW'], ['NLRTM', 'DEHAM'], ['SEHEL', 'DKHLS'],
+  // Asya-Pasifik ve Körfez
+  ['JPHKT', 'KRPUS'], ['HKHKG', 'MOMFM'], ['SGSIN', 'IDBTM'], ['MYPEN', 'IDBLW'], ['NZWLG', 'NZNSN'], ['AEDXB', 'BHBAH'],
+  ['KRPUS', 'JPYOK'], ['CNSHA', 'KRPUS'], ['SGSIN', 'CNSHA'], ['AUMEL', 'AUDPO'],
+  // Amerika ve Afrika
+  ['USSEA', 'CAVAN'], ['UYMVD', 'ARBUE'], ['USMIA', 'BSNAS'], ['TZDAR', 'KEMBA'], ['PRSJU', 'DOSDQ'],
+  ['USNYC', 'PAONX'], ['ZACPT', 'ZAPLZ'], ['USHOU', 'MXVER'],
 ];
 
-function localizeContinent(label: string): string {
-  const map: Record<string, { tr: string; en: string }> = {
-    Asya: { tr: 'Asya', en: 'Asia' },
-    Avrupa: { tr: 'Avrupa', en: 'Europe' },
-    Afrika: { tr: 'Afrika', en: 'Africa' },
-    Amerika: { tr: 'Amerika', en: 'Americas' },
-    'Kuzey Amerika': { tr: 'Kuzey Amerika', en: 'North America' },
-    'Güney Amerika': { tr: 'Güney Amerika', en: 'South America' },
-    Okyanusya: { tr: 'Okyanusya', en: 'Oceania' },
-    'Orta Doğu': { tr: 'Orta Doğu', en: 'Middle East' },
-  };
-  return map[label] ? pickLocaleText(map[label]) : label;
-}
+/** Kalkış limanı başına denenecek en çok varış; deniz yolu hesabı arayüzü bekletmesin diye. */
+const MAX_FROM_ORIGIN = 6;
+
+/** Kalkış limanından denenecek en çok aday (her biri bir deniz yolu hesabıdır). */
+const MAX_TRIED_FROM_ORIGIN = 16;
+
+/** Liman deniz yolu ağından bundan uzaksa (nehir ve iç limanlar) hesaplanan mesafe güvenilir değildir. */
+const MAX_NETWORK_GAP_NM = 40;
 
 function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
+}
+
+/** Çiftin orta noktasına göre deniz bölgesi. */
+function regionOf(lat: number, lon: number): RegionTag {
+  if (lon < -25) return lon < -170 ? 'asia_pacific' : 'americas_africa';
+  if (lat >= 30 && lat < 47.5 && lon >= -6 && lon < 42) return 'mediterranean_aegean';
+  if (lat >= 36 && lon < 42) return 'europe_north_sea';
+  if (lat < 30 && lon < 45) return 'americas_africa';
+  if (lat < 10 && lon < 60) return 'americas_africa';
+  return 'asia_pacific';
 }
 
 function defaultRangeForVessel(vessel: VerifiedImoVessel | null): [number, number] {
@@ -344,245 +121,167 @@ function defaultRangeForVessel(vessel: VerifiedImoVessel | null): [number, numbe
   return [40, 2600];
 }
 
-function countKnownCompetitors(originCode: string, destCode: string, seedCount: number): number {
-  const localHits = AEGEAN_COMPETITORS_2026.filter(
+function countRecordedCompetitors(a: string, b: string): number {
+  return AEGEAN_COMPETITORS_2026.filter(
     (c) =>
-      (c.originUnlocode === originCode && c.destUnlocode === destCode) ||
-      (c.originUnlocode === destCode && c.destUnlocode === originCode)
+      (c.originUnlocode === a && c.destUnlocode === b) || (c.originUnlocode === b && c.destUnlocode === a)
   ).length;
-  return Math.max(localHits, seedCount);
 }
 
-/**
- * Seçilen gemi profili ve menzil için küresel UN/LOCODE koridorlarını tarar,
- * en yüksek boş-hat potansiyeline sahip rotaları deterministik olarak sıralar.
- */
+/** Bölgeleri sırayla gezer; liste tek bir denizde toplanmaz. */
+function interleaveByRegion(list: WhiteSpaceCorridorOpportunity[]): WhiteSpaceCorridorOpportunity[] {
+  const groups = new Map<RegionTag, WhiteSpaceCorridorOpportunity[]>();
+  for (const o of list) groups.set(o.regionTag, [...(groups.get(o.regionTag) ?? []), o]);
+  const queues = [...groups.values()];
+  const out: WhiteSpaceCorridorOpportunity[] = [];
+  for (let i = 0; out.length < list.length; i++) {
+    for (const q of queues) if (q[i]) out.push(q[i]);
+  }
+  return out;
+}
+
+/** Seçilen gemi için dünya genelindeki liman çiftlerini tarar; sıralama aynı girdide hep aynıdır. */
 export function scanWhiteSpaceCorridors(input: WhiteSpaceScanInput): WhiteSpaceScanReport {
   const vessel = input.vessel;
   const [defaultMin, defaultMax] = defaultRangeForVessel(vessel);
   const minRangeNm = Math.max(5, input.minRangeNm ?? defaultMin);
   const maxRangeNm = Math.max(minRangeNm + 10, input.maxRangeNm ?? defaultMax);
   const regionFilter = input.regionFilter ?? 'all';
-  const fuelPrice = input.fuelPriceEurPerTon;
   const maxResults = clamp(input.maxResults ?? 8, 1, 20);
 
-  if (!vessel) {
-    return {
-      vesselLabelTr: 'UNCONFIGURED_NO_VESSEL',
-      vesselDraftMeters: 0,
-      vesselLoaMeters: 0,
-      vesselSpeedKnots: 0,
-      rangeWindowNm: [minRangeNm, maxRangeNm],
-      regionFilter,
-      scannedPairsCount: 0,
-      feasiblePairsCount: 0,
-      generatedAtIso: '1970-01-01T00:00:00.000Z',
-      opportunities: [],
-    };
-  }
+  const report: WhiteSpaceScanReport = {
+    vesselLabelTr: vessel ? `${vessel.name} (IMO ${vessel.imo})` : 'UNCONFIGURED_NO_VESSEL',
+    vesselDraftMeters: vessel?.draftMeters ?? 0,
+    vesselLoaMeters: vessel?.loaMeters ?? 0,
+    vesselSpeedKnots: vessel?.serviceSpeedKnots ?? 0,
+    rangeWindowNm: [minRangeNm, maxRangeNm],
+    regionFilter,
+    scannedPairsCount: 0,
+    feasiblePairsCount: 0,
+    opportunities: [],
+  };
+  if (!vessel || !(vessel.serviceSpeedKnots > 0)) return report;
 
-  const effectiveFuelPrice = typeof fuelPrice === 'number' && fuelPrice > 0 ? fuelPrice : 815;
-  const loa = vessel.loaMeters;
-  const draft = vessel.draftMeters;
-  const speed = vessel.serviceSpeedKnots;
-  const paxCap = Math.max(1, vessel.paxCapacity);
-  const burnKgPerHr = vessel.fuelBurnKgPerHourAtService;
-  const maxWindTolerance = vessel.grossTonnage > 3000 ? 34 : 25;
-
-  const filteredSeeds = GLOBAL_CORRIDOR_CANDIDATES.filter((c) =>
-    regionFilter === 'all' ? true : c.regionTag === regionFilter
-  );
-
-  // Eğer küresel büyük gemi seçiliyse ek VERIFIED_MARITIME_PORTS çiftlerini de dinamik tara
-  const dynamicExtras: GlobalCandidateCorridorSeed[] = [];
-  if (maxRangeNm >= 500 && regionFilter === 'all') {
-    const existingKeys = new Set(
-      filteredSeeds.flatMap((s) => [`${s.originCode}-${s.destCode}`, `${s.destCode}-${s.originCode}`])
-    );
-    for (let i = 0; i < VERIFIED_MARITIME_PORTS.length; i++) {
-      for (let j = i + 1; j < VERIFIED_MARITIME_PORTS.length; j++) {
-        const a = VERIFIED_MARITIME_PORTS[i];
-        const b = VERIFIED_MARITIME_PORTS[j];
-        const k = `${a.unlocode}-${b.unlocode}`;
-        if (existingKeys.has(k)) continue;
-        const approxNm = haversineNm([a.lon, a.lat], [b.lon, b.lat]);
-        if (approxNm >= minRangeNm && approxNm <= maxRangeNm * 0.85) {
-          existingKeys.add(k);
-          dynamicExtras.push({
-            originCode: a.unlocode,
-            destCode: b.unlocode,
-            regionTag:
-              a.continentLabel === 'Asya' ||
-              b.continentLabel === 'Asya' ||
-              a.continentLabel === 'Asia' ||
-              b.continentLabel === 'Asia'
-                ? 'asia_pacific'
-                : (a.continentLabel === 'Avrupa' || a.continentLabel === 'Europe') &&
-                    (b.continentLabel === 'Avrupa' || b.continentLabel === 'Europe')
-                  ? 'europe_north_sea'
-                  : 'americas_africa',
-            regionLabel: {
-              tr: `${a.continentLabel} – ${b.continentLabel}`,
-              en: `${localizeContinent(a.continentLabel)} – ${localizeContinent(b.continentLabel)}`,
-            },
-            aisTrafficDemandIndex: 78,
-            globalCompetitorOperators: 1,
-            baseYieldEurPerPax: Math.round(clamp(approxNm * 0.12 + 32, 35, 130)),
-            strategicHook: {
-              tr: `${a.name} – ${b.name} arası düşük rekabetli küresel bölgesel hat fırsatı.`,
-              en: `Low-competition regional maritime corridor opportunity between ${a.name} and ${b.name}.`,
-            },
-          });
-        }
-      }
-    }
-  }
-
-  const allCandidates = [...filteredSeeds, ...dynamicExtras];
-  const opportunities: WhiteSpaceCorridorOpportunity[] = [];
-  let scannedPairsCount = 0;
-
-  for (const seed of allCandidates) {
-    const origin = getPortByUnlocode(seed.originCode);
-    const dest = getPortByUnlocode(seed.destCode);
-    if (!origin || !dest || origin.unlocode === dest.unlocode) continue;
-    scannedPairsCount++;
-
-    // Liman fiziksel uyumluluk kontrolü (derinlik ve boy)
-    if (origin.maxDepthMeters < draft + 0.9 || dest.maxDepthMeters < draft + 0.9) continue;
-    if (origin.maxLoaMeters < loa || dest.maxLoaMeters < loa) continue;
-
-    // Hızlı Haversine ön eleme
+  const examine = (origin: MaritimePort, dest: MaritimePort, listed: boolean): WhiteSpaceCorridorOpportunity | null => {
+    if (origin.unlocode === dest.unlocode) return null;
     const roughNm = haversineNm([origin.lon, origin.lat], [dest.lon, dest.lat]);
-    if (roughNm < minRangeNm * 0.65 || roughNm > maxRangeNm * 1.15) continue;
+    if (roughNm > maxRangeNm) return null;
 
-    const midLat = (origin.lat + dest.lat) / 2;
-    const midLon = (origin.lon + dest.lon) / 2;
-    const weather = computeDeterministicWeatherFallback(midLat, midLon);
+    const sized = [origin, dest].filter((p) => hasVerifiedPortSize(p.unlocode));
+    if (sized.some((p) => p.maxDepthMeters < vessel.draftMeters + 0.9 || p.maxLoaMeters < vessel.loaMeters)) return null;
+    const portFit: PortFit = sized.length === 2 ? 'verified' : 'unknown';
 
-    const seaRoute = computeMaritimeSeaRoute(origin, dest, speed, {
-      vesselLoaMeters: loa,
-      vesselDraftMeters: draft,
-      windSpeedKnots: weather.windSpeedKnots,
-      windDirectionDeg: weather.windDirectionDeg,
+    const seaRoute = computeMaritimeSeaRoute(origin, dest, vessel.serviceSpeedKnots, {
+      vesselLoaMeters: vessel.loaMeters,
+      vesselDraftMeters: vessel.draftMeters,
     });
+    if (!listed && (seaRoute.networkGapNm ?? 0) > MAX_NETWORK_GAP_NM) return null;
+    const nm = seaRoute.totalDistanceNm;
+    if (nm < minRangeNm || nm > maxRangeNm) return null;
+    if (portFit === 'verified' && seaRoute.minChannelDepthMeters < vessel.draftMeters + 1.0) return null;
 
-    if (seaRoute.totalDistanceNm < minRangeNm || seaRoute.totalDistanceNm > maxRangeNm) continue;
-    if (seaRoute.minChannelDepthMeters < draft + 1.0) continue;
-
-    const competitorCount = countKnownCompetitors(
-      origin.unlocode,
-      dest.unlocode,
-      seed.globalCompetitorOperators
-    );
-    const lowCompetitionScore = clamp(
-      competitorCount === 0 ? 96 : competitorCount === 1 ? 78 : competitorCount === 2 ? 54 : 30,
-      20,
-      98
-    );
-
-    const aisDemandScore = clamp(
-      seed.aisTrafficDemandIndex + (origin.schengenGate !== dest.schengenGate ? 4 : 0),
-      45,
-      98
+    const mid = seaRoute.pathCoords[Math.floor(seaRoute.pathCoords.length / 2)];
+    const hours = nm / vessel.serviceSpeedKnots;
+    const recordedCompetitors = countRecordedCompetitors(origin.unlocode, dest.unlocode);
+    const { fareEur, loadFactorPct, fuelPriceEurPerTon } = input;
+    const burn = vessel.fuelBurnKgPerHourAtService;
+    const hasFigures = [fareEur, loadFactorPct, fuelPriceEurPerTon, burn, vessel.paxCapacity].every(
+      (n) => typeof n === 'number' && n > 0
     );
 
-    // Hava penceresi operabilitesi (enlem + ortalama rüzgâr + dalga yüksekliği)
-    const windRatio = weather.windSpeedKnots / maxWindTolerance;
-    const operableDaysPct = Number(
-      clamp(96 - windRatio * 24 - weather.waveHeightMeters * 5.2, 62, 97).toFixed(1)
-    );
-    const weatherWindowScore = Math.round(clamp((operableDaysPct - 55) * 2.25, 35, 98));
-
-    // Ekonomik getiri tahmini (günlük sefer, yakıt, liman harcı, net EBITDA)
-    const oneWayHours = seaRoute.totalDistanceNm / Math.max(10, speed);
-    const oneWayMinutes = Math.max(18, Math.round(oneWayHours * 60));
-    const roundTripCycleHours = oneWayHours * 2 + 1.15;
-    const dailyRoundTrips = clamp(Math.floor(14 / roundTripCycleHours), 1, 3);
-    const operatingDays = Math.round(245 * (operableDaysPct / 100));
-    const projectedLoadFactor = competitorCount === 0 ? 0.72 : competitorCount === 1 ? 0.65 : 0.56;
-    const recommendedFareEur = Math.max(
-      24,
-      Math.round(seed.baseYieldEurPerPax * (competitorCount === 0 ? 1.08 : 1.0))
-    );
-
-    const dailyRevenueEur = dailyRoundTrips * 2 * paxCap * projectedLoadFactor * recommendedFareEur * 0.91;
-    const dailyFuelCostEur = dailyRoundTrips * 2 * oneWayHours * (burnKgPerHr / 1000) * effectiveFuelPrice;
-    const dailyPortAndCrewEur = (vessel.grossTonnage > 3000 ? 6400 : 2450) + dailyRoundTrips * 520;
-    const estimatedAnnualEbitdaEur = Math.round(
-      (dailyRevenueEur - dailyFuelCostEur - dailyPortAndCrewEur) * operatingDays
-    );
-
-    const economicPotentialScore = Math.round(
-      clamp(42 + (estimatedAnnualEbitdaEur / 1_600_000) * 48, 25, 98)
-    );
-
-    // Bileşik Boş Hat Fırsat Puanı: %35 Düşük Rekabet + %25 AIS Talep + %20 Hava Penceresi + %20 Ekonomi
-    const whiteSpaceScore = Math.round(
-      lowCompetitionScore * 0.35 +
-        aisDemandScore * 0.25 +
-        weatherWindowScore * 0.2 +
-        economicPotentialScore * 0.2
-    );
-
-    const competitorStatusTr =
-      competitorCount === 0
-        ? pickLocaleText({
-            tr: 'Doğrudan Rakip Yok (Bakir Hat)',
-            en: 'No Direct Competitors (Underserved Corridor)',
-          })
-        : competitorCount === 1
-          ? pickLocaleText({
-              tr: '1 Aktif Operatör (Düşük Rekabet)',
-              en: '1 Active Operator (Low Competition)',
-            })
-          : pickLocaleText({
-              tr: `${competitorCount} Aktif Operatör (Orta/Yüksek Rekabet)`,
-              en: `${competitorCount} Active Operators (Moderate/High Competition)`,
-            });
-
-    opportunities.push({
+    return {
       id: `ws-${origin.unlocode}-${dest.unlocode}`,
       corridorCode: `${origin.unlocode}-${dest.unlocode}`,
       origin,
       destination: dest,
       seaRoute,
-      regionTag: seed.regionTag,
-      regionLabelTr: pickLocaleText(seed.regionLabel),
-      distanceNm: Number(seaRoute.totalDistanceNm.toFixed(1)),
-      oneWayMinutes,
-      competitorCount,
-      competitorStatusTr,
-      aisDemandScore,
-      lowCompetitionScore,
-      weatherWindowScore,
-      economicPotentialScore,
-      whiteSpaceScore,
-      operableDaysPct,
-      avgWindKnots: weather.windSpeedKnots,
-      recommendedFareEur,
-      estimatedAnnualEbitdaEur,
-      rationaleTr: pickLocaleText(seed.strategicHook),
-    });
-  }
-
-  opportunities.sort((a, b) => {
-    if (b.whiteSpaceScore !== a.whiteSpaceScore) return b.whiteSpaceScore - a.whiteSpaceScore;
-    return b.estimatedAnnualEbitdaEur - a.estimatedAnnualEbitdaEur;
-  });
-
-  return {
-    vesselLabelTr: `${vessel.name} (IMO ${vessel.imo})`,
-    vesselDraftMeters: draft,
-    vesselLoaMeters: loa,
-    vesselSpeedKnots: speed,
-    rangeWindowNm: [minRangeNm, maxRangeNm],
-    regionFilter,
-    scannedPairsCount,
-    feasiblePairsCount: opportunities.length,
-    generatedAtIso: '2026-12-01T09:00:00.000Z',
-    opportunities: opportunities.slice(0, maxResults),
+      regionTag: regionOf((origin.lat + dest.lat) / 2, (origin.lon + dest.lon) / 2),
+      distanceNm: Number(nm.toFixed(1)),
+      oneWayMinutes: Math.round(hours * 60),
+      portFit,
+      recordedCompetitors,
+      competitorStatusTr:
+        recordedCompetitors === 0
+          ? pickLocaleText({ tr: 'Rakip durumu bilinmiyor', en: 'Competitors unknown' })
+          : pickLocaleText({
+              tr: `Kayıtlı ${recordedCompetitors} rakip`,
+              en: `${recordedCompetitors} recorded competitor(s)`,
+            }),
+      tripContributionEur: hasFigures
+        ? Math.round(
+            vessel.paxCapacity * (loadFactorPct! / 100) * fareEur! - ((hours * burn) / 1000) * fuelPriceEurPerTon!
+          )
+        : null,
+      midpoint: { lat: mid[1], lon: mid[0] },
+      rationaleTr:
+        portFit === 'verified'
+          ? pickLocaleText({
+              tr: `Gemi iki limanın kayıtlı derinlik ve boy sınırına uyuyor: ${origin.maxDepthMeters} m ve ${dest.maxDepthMeters} m derinlik.`,
+              en: `The ship fits the recorded depth and length limits of both ports: ${origin.maxDepthMeters} m and ${dest.maxDepthMeters} m deep.`,
+            })
+          : pickLocaleText({
+              tr: 'En az bir limanın derinliği ve boy sınırı bilinmiyor; liman otoritesine sorulmalı.',
+              en: 'Depth and length limit of at least one port are unknown; ask the port authority.',
+            }),
+    };
   };
+
+  const seen = new Set<string>();
+  const collect = (pairs: Iterable<readonly [MaritimePort, MaritimePort]>, limit: number, listed: boolean) => {
+    const found: WhiteSpaceCorridorOpportunity[] = [];
+    for (const [a, b] of pairs) {
+      if (found.length >= limit) break;
+      const key = [a.unlocode, b.unlocode].sort().join('-');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const region = regionOf((a.lat + b.lat) / 2, (a.lon + b.lon) / 2);
+      if (regionFilter !== 'all' && region !== regionFilter) continue;
+      report.scannedPairsCount++;
+      const op = examine(a, b, listed);
+      if (op) found.push(op);
+    }
+    // Ölçüsü bilinen limanlar önce, sonra kısa seyir.
+    return found.sort(
+      (x, y) =>
+        Number(y.portFit === 'verified') - Number(x.portFit === 'verified') ||
+        x.oneWayMinutes - y.oneWayMinutes ||
+        x.corridorCode.localeCompare(y.corridorCode)
+    );
+  };
+
+  const home = input.originUnlocode ? getPortByUnlocode(input.originUnlocode) : undefined;
+  const fromHome = home
+    ? collect(
+        // Yalnızca yurt dışı limanlar: aynı kıyıdaki komşu limanlar yeni bir hat fikri vermez.
+        listPortsWithin(home, minRangeNm, maxRangeNm)
+          .filter((p) => p.country !== home.country)
+          .slice(0, MAX_TRIED_FROM_ORIGIN)
+          .map((p) => [home, p] as const),
+        MAX_FROM_ORIGIN,
+        false
+      )
+    : [];
+  const world = interleaveByRegion(
+    collect(
+      WORLD_PAIRS.flatMap(([a, b]) => {
+        const o = getPortByUnlocode(a);
+        const d = getPortByUnlocode(b);
+        return o && d ? [[o, d] as const] : [];
+      }),
+      WORLD_PAIRS.length,
+      true
+    )
+  );
+
+  // Açık hattın limanı ile dünya listesi sırayla dizilir; biri diğerini ekrandan itmez.
+  const merged: WhiteSpaceCorridorOpportunity[] = [];
+  for (let i = 0; i < Math.max(fromHome.length, world.length); i++) {
+    if (fromHome[i]) merged.push(fromHome[i]);
+    if (world[i]) merged.push(world[i]);
+  }
+  report.feasiblePairsCount = merged.length;
+  report.opportunities = merged.slice(0, maxResults);
+  return report;
 }
 
 /**
@@ -594,9 +293,9 @@ export function buildWhiteSpaceCorridorsGeoJson(opportunities: WhiteSpaceCorrido
     type: 'Feature';
     properties: {
       corridorCode: string;
-      whiteSpaceScore: number;
-      competitorCount: number;
-      estimatedAnnualEbitdaEur: number;
+      portFit: PortFit;
+      recordedCompetitors: number;
+      tripContributionEur: number | null;
       distanceNm: number;
     };
     geometry: {
@@ -611,9 +310,9 @@ export function buildWhiteSpaceCorridorsGeoJson(opportunities: WhiteSpaceCorrido
       type: 'Feature',
       properties: {
         corridorCode: op.corridorCode,
-        whiteSpaceScore: op.whiteSpaceScore,
-        competitorCount: op.competitorCount,
-        estimatedAnnualEbitdaEur: op.estimatedAnnualEbitdaEur,
+        portFit: op.portFit,
+        recordedCompetitors: op.recordedCompetitors,
+        tripContributionEur: op.tripContributionEur,
         distanceNm: op.distanceNm,
       },
       geometry: {

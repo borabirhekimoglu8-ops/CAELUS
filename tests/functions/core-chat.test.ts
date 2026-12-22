@@ -17,7 +17,13 @@ import {
   createModelRunner,
   planCoreModels,
 } from '../../functions/api/v1/core/chat';
-import { CORRIDORS, formatCorridorAnswer, rankCorridors } from '../../functions/api/v1/core/_corridor_ranking';
+import {
+  CORRIDORS,
+  detectExcludedRegions,
+  detectIncludedRegions,
+  formatCorridorAnswer,
+  rankCorridors,
+} from '../../functions/api/v1/core/_corridor_ranking';
 import { emptyExtras, parseClientCertificates, runChatTool } from '../../functions/api/v1/core/_chat_tools';
 import { runCoreUiActions } from '../../src/voice/dualBrainAssistant';
 import { onRequestGet as slmStatusGet } from '../../functions/api/slm-status';
@@ -51,7 +57,7 @@ function ctx(body: unknown, ai?: { run: (model: string, input: Record<string, un
 afterEach(() => vi.restoreAllMocks());
 
 describe('corridor ranking', () => {
-  it('ranks only corridors with live weather and labels economics as assumptions', async () => {
+  it('ranks only corridors with live weather, on several continents, and invents no money figure', async () => {
     const first = CORRIDORS[0];
     const result = await rankCorridors({
       excluded: ['AEGEAN'],
@@ -63,10 +69,55 @@ describe('corridor ranking', () => {
     expect(result.skippedNoLiveWeather).toContain(first.name);
     expect(result.ranked.every((r) => r.region !== 'AEGEAN')).toBe(true);
     expect(result.ranked.length).toBe(3);
-    expect(result.assumptions.live).toBe(false);
+    expect(result.profit.dailyMarginEur).toBeNull();
+    expect(result.profit.missing).toContain('fareEur');
     const tr = formatCorridorAnswer(result, 'tr');
-    expect(tr).toContain('varsayım');
+    expect(tr).toContain('bilinmiyor');
+    expect(tr).not.toContain('€');
     expect(tr).toContain(first.name);
+  });
+
+  it('covers every inhabited continent and reads weather for a bounded number of corridors', async () => {
+    const asked: Array<[number, number]> = [];
+    await rankCorridors({
+      fetchWeather: async (lat, lon) => {
+        asked.push([lat, lon]);
+        return { waveHeightM: 1, windKnots: 10, sourceUrl: 'x' };
+      },
+    });
+    expect(asked.length).toBeLessThanOrEqual(17);
+    expect(new Set(CORRIDORS.map((c) => c.region)).size).toBe(17);
+    expect(asked.some(([lat, lon]) => lat < 0 && lon > 100)).toBe(true); // Oceania
+    expect(asked.some(([lat, lon]) => lat < 0 && lon < -30)).toBe(true); // South America
+    expect(asked.some(([lat, lon]) => lat < 0 && lon > 30 && lon < 45)).toBe(true); // Africa
+  });
+
+  it('puts the calmest sea first and does not treat an unknown wave as calm', async () => {
+    const [a, b, c] = CORRIDORS;
+    const wave = new Map([[a.midLat, 2], [b.midLat, 0.3]]);
+    const result = await rankCorridors({
+      limit: 10,
+      fetchWeather: async (lat) => ({ waveHeightM: wave.get(lat) ?? null, windKnots: 5, sourceUrl: 'x' }),
+    });
+    expect(result.ranked.map((r) => r.id)).toEqual([b.id, a.id]);
+    expect(result.skippedNoLiveWeather).toContain(c.name);
+  });
+
+  it('works out a margin only from a complete set of user figures', async () => {
+    const fetchWeather = async () => ({ waveHeightM: 1, windKnots: 5, sourceUrl: 'x' });
+    const figures = { fareEur: 40, loadPax: 200, portDuesPerCallEur: 500, dailyRoundTrips: 2, fuelTonnesPerDay: 5, bunkerEurPerMt: 600, otherDailyCostEur: 3000 };
+    expect((await rankCorridors({ fetchWeather, figures })).profit.dailyMarginEur).toBe(24000);
+    expect((await rankCorridors({ fetchWeather, figures: { ...figures, bunkerEurPerMt: undefined } })).profit).toMatchObject({
+      dailyMarginEur: null,
+      missing: ['bunkerEurPerMt'],
+    });
+  });
+
+  it('understands region names in the question', () => {
+    const out = detectExcludedRegions('Şu an Ege dışında en kârlı hat neresi?');
+    expect([...out]).toEqual(['AEGEAN']);
+    expect([...detectIncludedRegions('Karayip ve Güneydoğu Asya için en kârlı hat', new Set())].sort()).toEqual(['CARIBBEAN', 'SOUTHEAST_ASIA']);
+    expect(detectIncludedRegions('Norveç için en kârlı hat', new Set()).size).toBe(0);
   });
 
   it('gives no ranking when no live weather is available', async () => {

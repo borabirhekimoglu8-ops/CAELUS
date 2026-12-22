@@ -465,7 +465,7 @@ async function handleCoreChat(context: PagesContext, body: Record<string, unknow
       sources: result.sources,
       tools_used: ['rank_ferry_corridors'],
       ranked_corridors: result.ranked,
-      assumptions: result.assumptions,
+      profit: result.profit,
       timestamp_utc: nowUtc,
     });
   }

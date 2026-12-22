@@ -287,7 +287,7 @@ export const CHAT_TOOLS: ChatToolDefinition[] = [
   {
     name: 'rank_ferry_corridors',
     description:
-      'Ranks the ferry corridors CAELUS models by estimated daily margin, using live wave and wind. Fares, load and costs are planning assumptions, not live data.',
+      'Lists passenger corridors worldwide, calmest sea first, using live wave and wind. Profit is unknown unless the user gives every cost figure; pass only figures the user stated, never your own.',
     parameters: {
       type: 'object',
       properties: {
@@ -301,6 +301,13 @@ export const CHAT_TOOLS: ChatToolDefinition[] = [
           description: 'Leave these regions out.',
           items: { type: 'string', enum: CORRIDOR_REGIONS },
         },
+        fare_eur: { type: 'number', description: "User's one-way fare per passenger, EUR." },
+        load_pax: { type: 'number', description: "User's passengers per leg." },
+        port_dues_per_call_eur: { type: 'number', description: "User's port dues per call, EUR." },
+        daily_round_trips: { type: 'number', description: "User's round trips per day." },
+        fuel_tonnes_per_day: { type: 'number', description: "User's fuel use per day, tonnes." },
+        bunker_eur_per_mt: { type: 'number', description: "User's fuel price, EUR per tonne." },
+        other_daily_cost_eur: { type: 'number', description: "User's other daily cost (crew, maintenance), EUR." },
       },
       required: [],
     },
@@ -709,14 +716,26 @@ export async function runChatTool(
     case 'rank_ferry_corridors': {
       const pick = (v: unknown): CorridorRegion[] =>
         (Array.isArray(v) ? v : []).map((x) => str(x).toUpperCase()).filter((x): x is CorridorRegion => (CORRIDOR_REGIONS as string[]).includes(x));
-      const result = await rankCorridors({ included: pick(args.include_regions), excluded: pick(args.exclude_regions) });
+      const figure = (v: unknown): number | undefined => (typeof v === 'number' && Number.isFinite(v) ? v : undefined);
+      const result = await rankCorridors({
+        included: pick(args.include_regions),
+        excluded: pick(args.exclude_regions),
+        figures: {
+          fareEur: figure(args.fare_eur),
+          loadPax: figure(args.load_pax),
+          portDuesPerCallEur: figure(args.port_dues_per_call_eur),
+          dailyRoundTrips: figure(args.daily_round_trips),
+          fuelTonnesPerDay: figure(args.fuel_tonnes_per_day),
+          bunkerEurPerMt: figure(args.bunker_eur_per_mt),
+          otherDailyCostEur: figure(args.other_daily_cost_eur),
+        },
+      });
       return {
         ok: result.ranked.length > 0,
         data: {
           ranked: result.ranked.map(({ weatherSourceUrl: _w, ...r }) => r),
           skippedNoLiveWeather: result.skippedNoLiveWeather,
-          assumptionsNote: result.assumptions.note,
-          bunkerEurPerMt: result.assumptions.bunkerEurPerMt,
+          profit: result.profit,
         },
         sources: result.sources,
       };
