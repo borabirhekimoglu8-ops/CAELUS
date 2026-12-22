@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Download, Printer, ShieldCheck, Copy, Box, FileCheck2 } from 'lucide-react';
 import { useI18n } from '../../i18n';
 import { MENU_COPY_BY_LOCALE } from '../../domain/navigation/menuModel';
@@ -23,11 +24,13 @@ export const ScreenExportMenu: React.FC<ScreenExportMenuProps> = ({ handlers }) 
   const copy = MENU_COPY_BY_LOCALE[locale] ?? MENU_COPY_BY_LOCALE.en;
   const [open, setOpen] = useState(false);
   const hostRef = useRef<HTMLDivElement | null>(null);
+  const menuRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!open) return;
     const onDocClick = (e: MouseEvent) => {
-      if (hostRef.current && !hostRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (!hostRef.current?.contains(target) && !menuRef.current?.contains(target)) {
         setOpen(false);
       }
     };
@@ -73,8 +76,10 @@ export const ScreenExportMenu: React.FC<ScreenExportMenuProps> = ({ handlers }) 
         <span className="caelus-topbar-desktop-only">{copy.exportLabel}</span>
       </button>
 
-      {open && (
+      {/* In a portal: the top bar clips its children (overflow hidden + contain), so the menu was invisible inside it. */}
+      {open && createPortal(
         <div
+          ref={menuRef}
           role="menu"
           data-testid="screen-export-menu"
           className="caelus-glass-float"
@@ -146,7 +151,8 @@ export const ScreenExportMenu: React.FC<ScreenExportMenuProps> = ({ handlers }) 
             <FileCheck2 size={14} />
             <span>{copy.exportSbom}</span>
           </a>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );
