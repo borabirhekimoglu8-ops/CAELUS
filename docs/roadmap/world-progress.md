@@ -13,7 +13,7 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | 1.2 | Extract map creation and lifetime into `src/world/` | merged (PR 220) |
 | 1.3 | Camera stops, URL, Back button | merged (PR 221) |
 | 1.4 | `WorldTime` and the time lever | merged (PR 222) |
-| 1.5 | Layer interface and quality ladder | PR #226 |
+| 1.5 | Layer interface and quality ladder | merged (PR 226) |
 | 1.6 | Planet-to-ship flight in the app behind `world_stage` (Phase 1 acceptance) | PR #227 |
 | 2.1–2.8 | The living world: waves, wind, sun, ships, chokepoints, cyclones, ports, opening sentence | todo |
 | 3.1–3.4 | Region, ship, future, class-guess fix | todo |
