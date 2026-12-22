@@ -1,32 +1,106 @@
 /**
- * Sea light from the model wave grid (tek dünya Phase 2.1): one soft glow per grid cell, dark blue
- * for calm water through to foam white, drawn under the land.
+ * Sea light from the model wave grid (tek dünya Phase 2.1): one smooth image, dark blue for calm
+ * water through to foam white, drawn under the land. The height is smoothed first and coloured
+ * after; one soft circle per cell made dots and rings.
  */
 import type maplibregl from 'maplibre-gl';
 import type { WaveGridFile } from '../../domain/seaLayers/grid';
 import { stepNear } from '../data/seaGrid';
 import type { WorldLayer } from './layer';
 
-export function wavePoints(file: WaveGridFile, step: number, stride: number): GeoJSON.FeatureCollection {
-  const features: GeoJSON.Feature[] = [];
-  const values = file.steps[step]?.wave_height_m ?? [];
-  for (let r = 0; r < file.nlat; r += stride) {
-    for (let c = 0; c < file.nlon; c += stride) {
-      const h = values[r * file.nlon + c];
-      if (h === null || h === undefined) continue;
-      features.push({
-        type: 'Feature',
-        properties: { h },
-        geometry: { type: 'Point', coordinates: [file.lon_min + c * file.step_deg, file.lat_min + r * file.step_deg] },
-      });
-    }
-  }
-  return { type: 'FeatureCollection', features };
+/** Height in metres to red, green, blue. */
+const RAMP: ReadonlyArray<readonly [number, number, number, number]> = [
+  [0, 10, 42, 74], [1, 20, 80, 122], [2.5, 44, 134, 176], [4, 143, 208, 224], [6, 238, 246, 250],
+];
+
+export function waveColour(h: number): [number, number, number] {
+  const i = RAMP.findIndex(([at]) => h <= at);
+  if (i === 0) return [RAMP[0]![1], RAMP[0]![2], RAMP[0]![3]];
+  if (i < 0) return [RAMP.at(-1)![1], RAMP.at(-1)![2], RAMP.at(-1)![3]];
+  const [a, b] = [RAMP[i - 1]!, RAMP[i]!];
+  const k = (h - a[0]) / (b[0] - a[0]);
+  return [1, 2, 3].map((j) => Math.round(a[j]! + (b[j]! - a[j]!) * k)) as [number, number, number];
 }
 
-/** Glow radius in pixels: about one grid cell across at each zoom. */
-const radius = (stride: number): maplibregl.ExpressionSpecification => [
-  'interpolate', ['exponential', 2], ['zoom'], 0, 2.6 * stride, 8, 2.6 * stride * 256,
+/**
+ * Empty cells next to the sea take their neighbours' mean, three rings deep, so the coast has no
+ * dark halo. For drawing only: the land covers them, and a number read at a point stays unknown.
+ */
+export function fillCoast(values: ReadonlyArray<number | null>, nlat: number, nlon: number): Array<number | null> {
+  let field = Array.from({ length: nlat * nlon }, (_, i) => values[i] ?? null);
+  for (let pass = 0; pass < 3; pass++) {
+    field = field.map((v, i) => {
+      if (v !== null) return v;
+      const r = Math.floor(i / nlon);
+      const c = i % nlon;
+      let sum = 0;
+      let n = 0;
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (r + dr < 0 || r + dr >= nlat) continue;
+          const near = field[(r + dr) * nlon + ((c + dc + nlon) % nlon)];
+          if (near === null || near === undefined) continue;
+          sum += near;
+          n++;
+        }
+      }
+      return n ? sum / n : null;
+    });
+  }
+  return field;
+}
+
+/** Cubic B-spline weights of the four cells around a point `t` of the way between the middle two. */
+const spline = (t: number) => [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t ** 2 + 4) / 6, (-3 * t ** 3 + 3 * t ** 2 + 3 * t + 1) / 6, t ** 3 / 6];
+
+/** The wave field as a Web Mercator square of RGBA; clear where the grid has nothing. */
+export function waveField(file: WaveGridFile, step: number, size: number): Uint8ClampedArray {
+  const { nlat, nlon, lat_min, lon_min, step_deg } = file;
+  const field = fillCoast(file.steps[step]?.wave_height_m ?? [], nlat, nlon);
+  const pixels = new Uint8ClampedArray(size * size * 4);
+  for (let row = 0; row < size; row++) {
+    const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (row + 0.5)) / size))) * 180) / Math.PI;
+    const y = (lat - lat_min) / step_deg;
+    if (y < 0 || y > nlat - 1) continue;
+    const r0 = Math.floor(y);
+    const wy = spline(y - r0);
+    for (let column = 0; column < size; column++) {
+      const lon = -180 + (360 * (column + 0.5)) / size;
+      const x = ((((lon - lon_min) % 360) + 360) % 360) / step_deg;
+      const c0 = Math.floor(x);
+      const wx = spline(x - c0);
+      let sum = 0;
+      let weight = 0;
+      for (let i = 0; i < 4; i++) {
+        const r = Math.min(nlat - 1, Math.max(0, r0 + i - 1));
+        for (let j = 0; j < 4; j++) {
+          const h = field[r * nlon + ((c0 + j - 1 + nlon) % nlon)];
+          if (h === null || h === undefined) continue;
+          sum += h * wy[i]! * wx[j]!;
+          weight += wy[i]! * wx[j]!;
+        }
+      }
+      if (weight < 0.5) continue;
+      pixels.set([...waveColour(sum / weight), 255], (row * size + column) * 4);
+    }
+  }
+  return pixels;
+}
+
+function paint(file: WaveGridFile, step: number, size: number): string | null {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  const image = context.createImageData(size, size);
+  image.data.set(waveField(file, step, size));
+  context.putImageData(image, 0, 0);
+  return canvas.toDataURL();
+}
+
+/** The whole Web Mercator square, clockwise from the top left. */
+const WORLD: [[number, number], [number, number], [number, number], [number, number]] = [
+  [-180, 85.051129], [180, 85.051129], [180, -85.051129], [-180, -85.051129],
 ];
 
 export interface WaveLayer extends WorldLayer<maplibregl.Map> {
@@ -41,42 +115,37 @@ export function createWaveLayer(before: string): WaveLayer {
   let map: maplibregl.Map | null = null;
   let grid: WaveGridFile | null = null;
   let atMs: number | null = null;
-  let stride = 1;
+  let size = 512;
   let shown: number | null = null;
   let drawn = '';
+  let under = before;
 
   const draw = () => {
     shown = grid && atMs !== null ? stepNear(grid.steps.map((s) => s.valid_utc), atMs) : null;
-    const source = map?.getSource(ID) as maplibregl.GeoJSONSource | undefined;
-    if (!source) return;
-    const key = grid && shown !== null ? `${grid.generated_utc}|${shown}|${stride}` : '';
+    if (!map) return;
+    const key = grid && shown !== null ? `${grid.generated_utc}|${shown}|${size}` : '';
     if (key === drawn) return;
     drawn = key;
-    source.setData(grid && shown !== null ? wavePoints(grid, shown, stride) : { type: 'FeatureCollection', features: [] });
-    map?.setPaintProperty(ID, 'circle-radius', radius(stride));
+    const url = grid && shown !== null ? paint(grid, shown, size) : null;
+    if (!url) {
+      if (map.getLayer(ID)) map.setLayoutProperty(ID, 'visibility', 'none');
+      return;
+    }
+    const source = map.getSource(ID) as maplibregl.ImageSource | undefined;
+    if (source) {
+      source.updateImage({ url });
+      map.setLayoutProperty(ID, 'visibility', 'visible');
+      return;
+    }
+    map.addSource(ID, { type: 'image', url, coordinates: WORLD });
+    map.addLayer({ id: ID, type: 'raster', source: ID, maxzoom: 9, paint: { 'raster-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.85, 9, 0], 'raster-fade-duration': 0 } }, under);
   };
 
   return {
     id: ID,
     mount(host) {
       map = host;
-      host.addSource(ID, { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
-      host.addLayer(
-        {
-          id: ID,
-          type: 'circle',
-          source: ID,
-          maxzoom: 9,
-          paint: {
-            'circle-color': ['interpolate', ['linear'], ['get', 'h'], 0, '#0a2a4a', 1, '#14507a', 2.5, '#2c86b0', 4, '#8fd0e0', 6, '#eef6fa'],
-            'circle-radius': radius(1),
-            'circle-blur': 1,
-            'circle-opacity': ['interpolate', ['linear'], ['zoom'], 6, 0.85, 9, 0],
-            'circle-pitch-alignment': 'map',
-          },
-        },
-        before
-      );
+      under = before;
       draw();
     },
     update(time) {
@@ -84,7 +153,7 @@ export function createWaveLayer(before: string): WaveLayer {
       draw();
     },
     setQuality(quality) {
-      stride = quality.waveDetail === 'full' ? 1 : 2;
+      size = quality.waveDetail === 'full' ? 512 : 256;
       draw();
     },
     setGrid(file) {
