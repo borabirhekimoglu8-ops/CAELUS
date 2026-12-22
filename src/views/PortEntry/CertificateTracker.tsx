@@ -24,6 +24,8 @@ const COPY: Record<Lang, Record<string, string>> = {
     ref: 'Karşılaştırma tarihi',
     allGood: 'Bu liman için girilen sertifikalarda sorun yok.',
     nothingEntered: 'Henüz sertifika girilmedi. Liman için gerekenler aşağıda "girilmedi" olarak listelenir.',
+    shipIntro: 'Gemideki sertifikaları asıllarından girin. Kayıtlar yalnızca bu tarayıcıda saklanır.',
+    shipNothing: 'Henüz sertifika girilmedi.',
     add: 'Sertifika ekle',
     kind: 'Sertifika türü',
     pickKind: 'Tür seçin',
@@ -60,6 +62,8 @@ const COPY: Record<Lang, Record<string, string>> = {
     ref: 'Compared against',
     allGood: 'No problems with the certificates entered for this port.',
     nothingEntered: 'No certificates entered yet. What the port requires is listed below as "not entered".',
+    shipIntro: 'Enter the certificates on board from the originals. Entries are kept in this browser only.',
+    shipNothing: 'No certificates entered yet.',
     add: 'Add certificate',
     kind: 'Certificate type',
     pickKind: 'Pick a type',
@@ -116,7 +120,7 @@ function fmtDate(iso: string, lang: Lang): string {
 
 const EMPTY = { kind: '', customTitle: '', number: '', issuedBy: '', issuedOn: '', expiresOn: '' };
 
-export function CertificateTracker(props: { imo: string; requirements: RequirementItem[]; lang: Lang; today?: string }) {
+export function CertificateTracker(props: { imo: string; requirements: RequirementItem[]; lang: Lang; today?: string; /** `false` when opened from a ship, with no port call to compare with. */ port?: boolean }) {
   const { imo, requirements, lang } = props;
   const c = COPY[lang];
   const today = props.today ?? localToday();
@@ -193,7 +197,7 @@ export function CertificateTracker(props: { imo: string; requirements: Requireme
   return (
     <section data-testid="port-entry-certificates" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <h4 style={{ margin: '4px 0 0', fontSize: 12, fontWeight: 650, color: '#B6C6D2' }}>{c.title}</h4>
-      <span style={{ fontSize: 12, color: '#8CA2B3' }}>{c.intro}</span>
+      <span style={{ fontSize: 12, color: '#8CA2B3' }}>{props.port === false ? c.shipIntro : c.intro}</span>
 
       <label style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 12, color: '#B6C6D2' }}>
         {c.arrival}
@@ -202,7 +206,7 @@ export function CertificateTracker(props: { imo: string; requirements: Requireme
       <span style={{ fontSize: 12, color: '#5E7587' }}>{`${c.ref}: ${fmtDate(result.referenceDate, lang)}`}</span>
 
       <div data-testid="cert-warnings" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-        {certs.length === 0 && <span style={{ fontSize: 12, color: '#8CA2B3' }}>{c.nothingEntered}</span>}
+        {certs.length === 0 && <span style={{ fontSize: 12, color: '#8CA2B3' }}>{props.port === false ? c.shipNothing : c.nothingEntered}</span>}
         {certs.length > 0 && warnings.length === 0 && <span style={{ fontSize: 12, color: '#9fe8c4' }}>{c.allGood}</span>}
         {certs.length > 0 && warnings.filter((w) => w.state !== 'missing').map((w) => (
           <span key={w.key} data-testid="cert-warning" data-state={w.state} style={{ fontSize: 12, color: TONE[w.state] }}>

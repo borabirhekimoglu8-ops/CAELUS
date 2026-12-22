@@ -37,6 +37,13 @@ export function hullPolygon(ship: Pick<StageShip, 'lat' | 'lon' | 'headingDeg' |
   return { type: 'Polygon', coordinates: [ring] };
 }
 
+/** The zoom at which the hull spans about half of the smaller side of the screen. */
+export function hullZoom(ship: Pick<StageShip, 'lat' | 'lengthM'>, viewPx: number): number {
+  const metres = ship.lengthM ?? HULL_LENGTH_M;
+  const around = 40_075_016 * Math.max(0.01, Math.cos((ship.lat * Math.PI) / 180));
+  return Math.max(14, Math.min(18.5, Math.log2((0.55 * viewPx * around) / (512 * metres))));
+}
+
 /** A ship slower than this counts as waiting. */
 export const WAITING_BELOW_KN = 0.5;
 /** Wake metres for each knot. A sign of speed, not a measured track. */
