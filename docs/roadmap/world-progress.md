@@ -19,8 +19,9 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | 2.2 | Wind streamlines from the model wind grid | merged (PR 237) |
 | 2.3 | Real day, dusk and night | merged (PR 238) |
 | 2.4 | Ships from the world contract, wakes, cell states, ship list | merged (PR 239) |
-| 2.5 | The 24 chokepoints | in review |
-| 2.6–2.8 | The living world: cyclones, ports, opening sentence | todo |
+| 2.5 | The 24 chokepoints | merged (PR 242) |
+| 2.6 | Active tropical cyclones | in review |
+| 2.7–2.8 | The living world: ports, opening sentence | todo |
 | 3.1–3.4 | Region, ship, future, class-guess fix | todo |
 | 4.1–4.3 | Ports | todo |
 | 5.1–5.6 | Front door, parity check, `world_stage` | todo |
