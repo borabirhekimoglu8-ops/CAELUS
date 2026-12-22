@@ -127,6 +127,13 @@ test.describe('world stage (world_stage)', () => {
     expect(errors).toEqual([]);
   });
 
+  test('says the past is unknown when the history cannot be read', async ({ page }) => {
+    await page.route('**/api/v1/ais/track/**', (route) => route.fulfill({ status: 500, json: { error: 'EDGE_INTERNAL_ERROR' } }));
+    await open(page, 'world_stage');
+    await page.getByTestId('world-stage-fly').click();
+    await expect(page.getByTestId('world-stage-history-unread')).toContainText('unknown');
+  });
+
   test('counts the ships of a region, and says unknown where the feed does not look', async ({ page }) => {
     await open(page, 'world_stage');
     await page.getByTestId('world-stage-region-go').click();
