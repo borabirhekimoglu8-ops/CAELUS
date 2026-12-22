@@ -724,7 +724,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
               }}
             >
               <Siren size={13} color={crisisOpen ? undefined : "#DC2626"} />
-              <span className="caelus-topbar-sm-hide">{crisisCopy.triggerLabel}</span>
+              <span className="caelus-topbar-med-only">{crisisCopy.triggerLabel}</span>
             </button>
           )}
 

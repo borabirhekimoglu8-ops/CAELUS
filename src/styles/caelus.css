@@ -533,6 +533,14 @@ html[data-lighting="day"] .caelus-primary-rail[data-hover-expanded="true"] {
   .caelus-topbar-desktop-only {
     display: none !important;
   }
+  /* Six controls share the bar: tighter spacing keeps them clear of the logo in every language. */
+  .caelus-topbar-right-cluster {
+    gap: 6px !important;
+  }
+  .caelus-topbar-right-cluster > button,
+  .caelus-topbar-right-cluster > div > button {
+    padding: 0 8px !important;
+  }
 }
 
 @media (max-width: 760px) {
@@ -545,7 +553,7 @@ html[data-lighting="day"] .caelus-primary-rail[data-hover-expanded="true"] {
   }
 }
 
-@media (max-width: 460px) {
+@media (max-width: 540px) {
   .caelus-topbar-xs-hide {
     display: none !important;
   }
