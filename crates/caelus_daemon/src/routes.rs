@@ -2132,10 +2132,7 @@ mod carbon_routes_integration_tests {
             }
             std::fs::write(
                 &sanctions_cache,
-                concat!(
-                    "\"type\",\"caption\",\"imo\",\"risk\",\"countries\",\"flag\",\"mmsi\",\"id\",\"url\",\"datasets\",\"aliases\"\n",
-                    "\"VESSEL\",\"Sanctioned maritime entity (IMO9187629)\",\"IMO9187629\",\"sanction\",\"\",\"\",\"\",\"ofac-9187629\",\"https://www.opensanctions.org/datasets/us_ofac_sdn/\",\"us_ofac_sdn\",\"\"\n"
-                ),
+                include_str!("../fixtures/opensanctions_maritime.csv"),
             )
             .map_err(|e| e.to_string())?;
         }

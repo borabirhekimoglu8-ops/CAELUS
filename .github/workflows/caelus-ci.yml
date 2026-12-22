@@ -10,9 +10,94 @@ permissions:
   contents: read
   deployments: write
 
+# A newer push to a pull request makes the older run useless: stop it. Runs on main are never stopped.
+concurrency:
+  group: caelus-ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+# The checks run side by side; `caelus-full-verification` at the end is green only when every one of
+# them is green, and the deploy waits for it. See docs/ci.md.
 jobs:
-  caelus-full-verification:
-    name: Rust Kernel, Clippy, Manifest, TypeScript, Vitest, Bench & Playwright CSP Gate
+  static-checks:
+    name: Static checks (manifest, i18n, zero-fake, TypeScript, lint)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify MANIFEST.sha256 Integrity
+        run: sha256sum -c MANIFEST.sha256
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install Node Dependencies
+        run: npm ci --legacy-peer-deps || npm install --legacy-peer-deps
+
+      - name: npm Security Advisory Scan, runtime deps (report only)
+        continue-on-error: true
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Static Ban Guard — Zero BoxGeometry & Zero Cloud LLM Calls
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const banned = [
+              { label: "BoxGeometry", re: /\bBoxGeometry\b/ },
+              { label: "CylinderGeometry", re: /\bCylinderGeometry\b/ },
+              { label: "Cloud OpenAI API", re: /api\.openai\.com/i },
+              { label: "Cloud Anthropic API", re: /api\.anthropic\.com/i },
+              { label: "Cloud Gemini API", re: /generativelanguage\.googleapis\.com/i },
+              { label: "Cloud Cohere/Mistral API", re: /api\.(cohere|mistral)\.(ai|com)/i }
+            ];
+            const hits = [];
+            function walk(dir) {
+              for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
+                const full = path.join(dir, ent.name);
+                if (ent.isDirectory()) walk(full);
+                else if (/\.(ts|tsx|js|mjs)$/.test(ent.name) && !full.includes("jargonGuard")) {
+                  const text = fs.readFileSync(full, "utf8");
+                  for (const b of banned) {
+                    if (b.re.test(text)) hits.push(`${b.label} in ${full}`);
+                  }
+                }
+              }
+            }
+            walk("src");
+            if (hits.length) {
+              console.error("CI BAN GUARD FAILED:\n" + hits.join("\n"));
+              process.exit(1);
+            }
+            console.log("[CI GUARD OK] Zero BoxGeometry/CylinderGeometry and zero external cloud LLM calls in src/.");
+          '
+
+      - name: Verify Brand Assets Manifest
+        run: node scripts/build-brand-assets.mjs --verify
+
+      - name: 4-Language i18n Completeness Gate
+        run: npm run audit:i18n
+
+      - name: Deterministic Zero-Fake Gate
+        run: npm run gate:zero-fake
+
+      - name: D1 migrations bundle is up to date (db/d1 is the only schema source)
+        run: node scripts/build-d1-migrations.mjs --check
+
+      - name: TypeScript Strict Check (noUnusedLocals)
+        run: npx tsc --noEmit
+
+      - name: Oxlint Static Analysis
+        run: npx oxlint src tests scripts
+
+      - name: Knip Dead-Code & Dependency Audit
+        run: npx knip
+
+  rust-checks:
+    name: Rust checks (fmt, clippy, tests, cargo deny)
     runs-on: ubuntu-latest
     env:
       # z3-sys (feature gh-release) downloads the prebuilt static Z3 library from the
@@ -23,73 +108,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Verify MANIFEST.sha256 Integrity
-        run: sha256sum -c MANIFEST.sha256
-
-      - name: Setup Rust Toolchain
-        uses: dtolnay/rust-toolchain@master
+      - name: Setup native toolchain (Rust, Ada SPARK proofs, Lean 4 proofs, pinned Z3)
+        uses: ./.github/actions/native-toolchain
         with:
-          toolchain: "1.95.0"
-          components: rustfmt, clippy
-          targets: wasm32-wasip2
-
-      - name: Rust Cargo Cache
-        uses: Swatinem/rust-cache@v2
-
-      - name: Setup Ada SPARK 2014 (GNAT + GPRbuild + GNATprove) & Prove 6 Safety Gates (0 Unproved VCs, Zero c_fallback)
-        run: |
-          if grep -rn "c_fallback" crates/caelus_spark_gate/; then
-            echo "::error::Forbidden c_fallback reference found in crates/caelus_spark_gate"
-            exit 1
-          fi
-          bash scripts/setup-ada-spark.sh
-          echo "CAELUS_REQUIRE_NATIVE_SPARK=1" >> "$GITHUB_ENV"
-          # Keep C/C++ builds (z3-sys, ryu, libsqlite3-sys) on Ubuntu's native GCC/libstdc++ ABI
-          # rather than Alire's GCC 16.1 headers; caelus_spark_gate/build.rs finds GNAT directly.
-          echo "CC=/usr/bin/gcc" >> "$GITHUB_ENV"
-          echo "CXX=/usr/bin/g++" >> "$GITHUB_ENV"
-
-      - name: Setup Lean 4 (Elan), Build caelus_lean4_gate & Verify Zero-Sorry AxiomAudit
-        run: |
-          curl -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
-          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-          # Strip block comments, line comments and string literals so only real `sorry` terms fail the gate
-          if perl -0777 -ne 'BEGIN{$f=0} (my $c=$_) =~ s{/-.*?-/}{}gs; $c =~ s{--[^\n]*}{}g; $c =~ s{"(?:[^"\\]|\\.)*"}{""}gs; if ($c =~ /\bsorry\b/) { print "$ARGV\n"; $f=1 } END{exit $f}' verification/lean4/CaelusMaritime/*.lean; then
-            :
-          else
-            echo "::error::Forbidden Lean 4 sorry detected in CaelusMaritime"
-            exit 1
-          fi
-          cd verification/lean4 && "$HOME/.elan/bin/lake" build
-          # Check Lean's own #print axioms answers, not the gate binary's fixed text
-          "$HOME/.elan/bin/lake" env lean CaelusMaritime/AxiomAudit.lean | python3 ../../scripts/lean-axiom-audit.py CaelusMaritime/AxiomAudit.lean
-          SELF_TEST_JSON="$(./.lake/build/bin/caelus_lean4_gate --self-test)"
-          echo "$SELF_TEST_JSON"
-          echo "$SELF_TEST_JSON" | grep -q '"sorry_count":0' || { echo "::error::Lean 4 self-test reported non-zero sorry_count"; exit 1; }
-          echo "$SELF_TEST_JSON" | grep -q '"axioms_clean":true' || { echo "::error::Lean 4 self-test reported unclean axioms"; exit 1; }
-          echo "$SELF_TEST_JSON" | grep -q '"approved":true' || { echo "::error::Lean 4 self-test did not approve canonical envelope"; exit 1; }
-          echo "CAELUS_LEAN4_GATE_BIN=$PWD/.lake/build/bin/caelus_lean4_gate" >> "$GITHUB_ENV"
-
-      - name: Download & Verify Pinned Z3 5.4.1 Release Checksum (SHA-256)
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          Z3_DIR="$RUNNER_TEMP/z3-pinned-5.4.1"
-          rm -rf "$Z3_DIR" && mkdir -p "$Z3_DIR"
-          gh release download z3-5.4.1 \
-            --repo Z3Prover/z3 \
-            --pattern "z3-5.4.1-x64-glibc-2.39.zip" \
-            --dir "$Z3_DIR"
-          echo "b548bac48ef2452b4e09ea2945cf4b011d5f43fcf39e4799df268ee7e0769d85  $Z3_DIR/z3-5.4.1-x64-glibc-2.39.zip" | sha256sum -c -
-          unzip -q "$Z3_DIR/z3-5.4.1-x64-glibc-2.39.zip" -d "$Z3_DIR/unpacked"
-          LIBZ3_REF="$(find "$Z3_DIR/unpacked" -name 'libz3.a' -print -quit)"
-          if [ -z "$LIBZ3_REF" ]; then
-            echo "::error::libz3.a missing from verified Z3 5.4.1 release archive"
-            exit 1
-          fi
-          EXPECTED_LIBZ3_SHA256="$(sha256sum "$LIBZ3_REF" | awk '{print $1}')"
-          echo "EXPECTED_LIBZ3_SHA256=${EXPECTED_LIBZ3_SHA256}" >> "$GITHUB_ENV"
-          echo "[CI] Verified Z3 5.4.1 release zip & libz3.a SHA-256=${EXPECTED_LIBZ3_SHA256}"
+          github-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Rust Format Check (cargo fmt --check)
         run: cargo fmt --all -- --check
@@ -205,6 +227,26 @@ jobs:
         with:
           command: check advisories
 
+  native-build:
+    name: Build (daemon, signed SBOM, web app)
+    runs-on: ubuntu-latest
+    env:
+      # z3-sys (feature gh-release) downloads the prebuilt static Z3 library from the
+      # Z3Prover/z3 GitHub releases at build time; pin version and verify SHA-256 explicitly.
+      READ_ONLY_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      Z3_SYS_Z3_VERSION: "5.4.1"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup native toolchain (Rust, Ada SPARK proofs, Lean 4 proofs, pinned Z3)
+        uses: ./.github/actions/native-toolchain
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build WASI 0.2 Sandboxed Plugins (wasm32-wasip2)
+        run: cargo build -p caelus_plugin_collector -p caelus_plugin_ingest -p caelus_plugin_glb_forge --target wasm32-wasip2 --release
+
       - name: Build Release caelus_daemon & Generate Ed25519 + ML-KEM-768 Signed CycloneDX 1.5 SBOM
         run: |
           CAELUS_REQUIRE_NATIVE_SPARK=1 cargo build --release -p caelus_daemon -p caelus_vault -p caelus_station --bin caelus_daemon --bin caelus_sbom_signer --bin caelus-station
@@ -217,6 +259,30 @@ jobs:
             echo "[CI] Exported LD_LIBRARY_PATH with ${DUCKDB_DIR}"
           fi
 
+      - name: Seed runtime caches missing on a clean checkout (same fixtures as the Rust tests)
+        run: |
+          mkdir -p data/offline_cache
+          cp crates/caelus_daemon/fixtures/opensanctions_maritime.csv data/offline_cache/
+          cp crates/caelus_vessel_harvester/fixtures/wikidata_vessels.tsv data/offline_cache/
+
+      - name: Pack native bundle (daemon, station, SBOM signer, libduckdb, Lean 4 gate, WASI plugins)
+        run: |
+          tar --zstd -cf caelus-native.tar.zst \
+            target/release/caelus_daemon target/release/caelus_sbom_signer target/release/caelus-station \
+            $(find target/release/build -path '*libduckdb-sys*/out/libduckdb.so*') \
+            target/wasm32-wasip2/release/*.wasm \
+            verification/lean4/.lake/build \
+            data/offline_cache public/generated site/generated MANIFEST.sha256
+          ls -lh caelus-native.tar.zst
+
+      - name: Upload native bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: caelus-native
+          path: caelus-native.tar.zst
+          compression-level: 0
+          retention-days: 3
+
       - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
@@ -225,85 +291,6 @@ jobs:
 
       - name: Install Node Dependencies
         run: npm ci --legacy-peer-deps || npm install --legacy-peer-deps
-
-      - name: npm Security Advisory Scan, runtime deps (report only)
-        continue-on-error: true
-        run: npm audit --omit=dev --audit-level=high
-
-      - name: Static Ban Guard — Zero BoxGeometry & Zero Cloud LLM Calls
-        run: |
-          node -e '
-            const fs = require("fs");
-            const path = require("path");
-            const banned = [
-              { label: "BoxGeometry", re: /\bBoxGeometry\b/ },
-              { label: "CylinderGeometry", re: /\bCylinderGeometry\b/ },
-              { label: "Cloud OpenAI API", re: /api\.openai\.com/i },
-              { label: "Cloud Anthropic API", re: /api\.anthropic\.com/i },
-              { label: "Cloud Gemini API", re: /generativelanguage\.googleapis\.com/i },
-              { label: "Cloud Cohere/Mistral API", re: /api\.(cohere|mistral)\.(ai|com)/i }
-            ];
-            const hits = [];
-            function walk(dir) {
-              for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-                const full = path.join(dir, ent.name);
-                if (ent.isDirectory()) walk(full);
-                else if (/\.(ts|tsx|js|mjs)$/.test(ent.name) && !full.includes("jargonGuard")) {
-                  const text = fs.readFileSync(full, "utf8");
-                  for (const b of banned) {
-                    if (b.re.test(text)) hits.push(`${b.label} in ${full}`);
-                  }
-                }
-              }
-            }
-            walk("src");
-            if (hits.length) {
-              console.error("CI BAN GUARD FAILED:\n" + hits.join("\n"));
-              process.exit(1);
-            }
-            console.log("[CI GUARD OK] Zero BoxGeometry/CylinderGeometry and zero external cloud LLM calls in src/.");
-          '
-
-      - name: Verify Brand Assets Manifest
-        run: node scripts/build-brand-assets.mjs --verify
-
-      - name: 4-Language i18n Completeness Gate
-        run: npm run audit:i18n
-
-      - name: Deterministic Zero-Fake Gate
-        run: npm run gate:zero-fake
-
-      - name: D1 migrations bundle is up to date (db/d1 is the only schema source)
-        run: node scripts/build-d1-migrations.mjs --check
-
-      - name: TypeScript Strict Check (noUnusedLocals)
-        run: npx tsc --noEmit
-
-      - name: Oxlint Static Analysis
-        run: npx oxlint src tests scripts
-
-      - name: Knip Dead-Code & Dependency Audit
-        run: npx knip
-
-      - name: Full Vitest Suite (Deterministic Unit & Integration Tests)
-        run: |
-          set -o pipefail
-          npx vitest run 2>&1 | tee /tmp/vitest.log || {
-            { grep -iE "error|fail|exception|timeout" /tmp/vitest.log | tail -n 15; echo "--- TAIL ---"; tail -n 20 /tmp/vitest.log; } | while IFS= read -r line; do
-              [ -n "$line" ] && echo "::error::$line"
-            done
-            exit 1
-          }
-
-      - name: Isolated Single-Threaded Performance Benchmark Gate
-        run: |
-          set -o pipefail
-          npm run test:bench 2>&1 | tee /tmp/bench.log || {
-            { grep -iE "error|fail|exception|timeout" /tmp/bench.log | tail -n 15; echo "--- TAIL ---"; tail -n 20 /tmp/bench.log; } | while IFS= read -r line; do
-              [ -n "$line" ] && echo "::error::$line"
-            done
-            exit 1
-          }
 
       - name: Production Vite Build & Cloudflare Pages < 25 MiB / <= 250 KB Gzip Budget Guard
         run: |
@@ -346,6 +333,91 @@ jobs:
             console.log(`[CLOUDFLARE 25 MiB GUARD OK] Max dist/ file: ${maxFile.file} (${(maxFile.size / 1048576).toFixed(2)} MiB < 25 MiB)`);
           '
 
+      - name: Upload Production App Bundle Artifact (dist/)
+        uses: actions/upload-artifact@v4
+        with:
+          name: caelus-dist
+          path: dist
+          include-hidden-files: true
+
+      - name: Upload Landing Site Bundle Artifact (site/)
+        uses: actions/upload-artifact@v4
+        with:
+          name: caelus-site
+          path: site
+          include-hidden-files: true
+
+  vitest:
+    name: Vitest and benchmark
+    needs: native-build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unpack native binaries built by this run
+        uses: ./.github/actions/native-bundle
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install Node Dependencies
+        run: npm ci --legacy-peer-deps || npm install --legacy-peer-deps
+
+      - name: Full Vitest Suite (Deterministic Unit & Integration Tests)
+        run: |
+          set -o pipefail
+          npx vitest run 2>&1 | tee /tmp/vitest.log || {
+            { grep -iE "error|fail|exception|timeout" /tmp/vitest.log | tail -n 15; echo "--- TAIL ---"; tail -n 20 /tmp/vitest.log; } | while IFS= read -r line; do
+              [ -n "$line" ] && echo "::error::$line"
+            done
+            exit 1
+          }
+
+      - name: Isolated Single-Threaded Performance Benchmark Gate
+        run: |
+          set -o pipefail
+          npm run test:bench 2>&1 | tee /tmp/bench.log || {
+            { grep -iE "error|fail|exception|timeout" /tmp/bench.log | tail -n 15; echo "--- TAIL ---"; tail -n 20 /tmp/bench.log; } | while IFS= read -r line; do
+              [ -n "$line" ] && echo "::error::$line"
+            done
+            exit 1
+          }
+
+  e2e:
+    name: Playwright E2E
+    needs: native-build
+    runs-on: ubuntu-latest
+    strategy:
+      # Every part runs to the end, so one run shows all failures and only the red part is re-run.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unpack native binaries built by this run
+        uses: ./.github/actions/native-bundle
+
+      - name: Download production build (dist/)
+        uses: actions/download-artifact@v4
+        with:
+          name: caelus-dist
+          path: dist
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install Node Dependencies
+        run: npm ci --legacy-peer-deps || npm install --legacy-peer-deps
+
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
 
@@ -377,7 +449,7 @@ jobs:
           CAELUS_SEA_TWIN_PROOF_DIR: audit-artifacts/sea-twin
         run: |
           set -o pipefail
-          npx playwright test 2>&1 | tee /tmp/playwright.log || {
+          npx playwright test --fully-parallel --shard=${{ matrix.shard }}/${{ strategy.job-total }} --reporter=list 2>&1 | tee /tmp/playwright.log || {
             { grep -iE "error|fail|exception|timeout" /tmp/playwright.log | tail -n 15; echo "--- TAIL ---"; tail -n 20 /tmp/playwright.log; } | while IFS= read -r line; do
               [ -n "$line" ] && echo "::error::$line"
             done
@@ -407,7 +479,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-test-results
+          name: playwright-test-results-${{ matrix.shard }}
           path: test-results
           if-no-files-found: ignore
           retention-days: 7
@@ -416,7 +488,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sea-layers-visual-proof
+          name: sea-layers-visual-proof-${{ matrix.shard }}
           path: audit-artifacts/sea-layers
           if-no-files-found: ignore
           retention-days: 14
@@ -425,24 +497,26 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: sea-twin-visual-proof
+          name: sea-twin-visual-proof-${{ matrix.shard }}
           path: audit-artifacts/sea-twin
           if-no-files-found: ignore
           retention-days: 14
 
-      - name: Upload Production App Bundle Artifact (dist/)
-        uses: actions/upload-artifact@v4
-        with:
-          name: caelus-dist
-          path: dist
-          include-hidden-files: true
-
-      - name: Upload Landing Site Bundle Artifact (site/)
-        uses: actions/upload-artifact@v4
-        with:
-          name: caelus-site
-          path: site
-          include-hidden-files: true
+  caelus-full-verification:
+    name: Rust Kernel, Clippy, Manifest, TypeScript, Vitest, Bench & Playwright CSP Gate
+    needs: [static-checks, rust-checks, native-build, vitest, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every check above must have succeeded
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          echo "$RESULTS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$RESULTS" | jq -e 'length == 5 and all(.[]; .result == "success")' > /dev/null || {
+            echo "::error::At least one check did not succeed"
+            exit 1
+          }
 
   cloudflare-workers-deploy:
     name: Dual-Domain Cloudflare Workers Deploy & Smoke Test (caelusmaritime.dev + app.caelusmaritime.dev)
