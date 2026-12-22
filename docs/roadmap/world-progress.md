@@ -36,7 +36,8 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | 6.1, 6.2, 6.4 (core) | Port-call Notary: timeline model, two-sided laytime, record, seal and seal check in `src/domain/notary/`; no screen | in review |
 | 6.4 (server) | `/api/v1/notary/*`: published keys, company-scoped seals, workflow that creates the signing key | in review; the key itself is created after the merge |
 | 6.3, 6.5, 6.6 | Port-call Notary: split view, verification page, PDF and JSON export | todo |
-| 7.1–7.6 | Wait Killer | todo |
+| 7.1–7.6 (core) | Wait Killer: gate, speeds, contract check, Z3 rules, ledger in `src/domain/waitKiller/`; no screen | in review |
+| 7.1–7.6 (screens) | Wait Killer on the world, ledger storage and company access | todo |
 | 8.1–8.4 | The screen that draws itself | todo |
 | 9.1–9.3 | Two sides, one room | todo |
 | 10 | Second eye from space | todo |
