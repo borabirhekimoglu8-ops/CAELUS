@@ -30,6 +30,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const MODEL = arg('--model', process.env.CAELUS_CORE_MODEL || '');
 const SUMMARY = arg('--summary', process.env.GITHUB_STEP_SUMMARY || '');
 const LATENCY_LIMIT_MS = 25_000;
+/** The reply Çekirdek gives when it has nothing. Wrong whenever the tools did return data. */
+const NO_DATA_ANSWER = /doğrulanmış verim yok|no verified data for this/i;
 const TOOL_LEAK = /\b(find_port|vessel_lookup|port_entry_requirements|marine_weather|port_agents|country_maritime_rules|my_fleet|certificate_status|voyage_eta|app_action|rank_ferry_corridors)\b|"(name|arguments|parameters)"\s*:/;
 
 /** @type {Array<{q: string, history?: Array<{role: string, text: string}>, tools?: string[], grounded?: boolean, match?: RegExp, notMatch?: RegExp, minSources?: number, uiAction?: string}>} */
@@ -119,6 +121,7 @@ function check(c, r) {
     problems.push(`expected one of [${c.tools.join(', ')}], used [${tools.join(', ')}]`);
   }
   if (c.grounded === true && b.grounded !== true) problems.push('answer not backed by tool data');
+  if (c.grounded === true && NO_DATA_ANSWER.test(text)) problems.push('says it has no data although the tools returned some');
   if (c.grounded === false && b.grounded === true && c.notMatch && c.notMatch.test(text)) problems.push('claims data it cannot have');
   if (c.match && !c.match.test(text)) problems.push(`answer lacks ${c.match}`);
   if (c.notMatch && c.notMatch.test(text)) problems.push(`answer contains ${c.notMatch}`);
