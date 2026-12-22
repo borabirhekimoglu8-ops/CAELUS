@@ -83,9 +83,13 @@ const DT_HEADERS = { 'Digitraffic-User': 'CAELUS-Maritime/7.0' };
 
 const validDeg = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v < max ? v : null);
 
-export async function findLivePosition(imo: number): Promise<{ position: LivePosition | null; voyage: AisVoyageData }> {
+export async function findLivePosition(
+  imo: number,
+  /** A Wikidata lookup already under way for this ship, so it is not asked twice. */
+  wikidata: ReturnType<typeof queryWikidataImo> = queryWikidataImo(imo)
+): Promise<{ position: LivePosition | null; voyage: AisVoyageData }> {
   const voyage: AisVoyageData = { mmsi: null, name: null, destination: null, reportedEtaUtc: null, draughtM: null };
-  const wd = await queryWikidataImo(imo).catch(() => null);
+  const wd = await wikidata.catch(() => null);
   let mmsi = wd?.mmsi ?? null;
   if (!mmsi) {
     const dt = await queryDigitrafficByImo(String(imo)).catch(() => null);

@@ -161,6 +161,7 @@ export const ImoOnboardReplySchema = z.object({
   photo: ImoOnboardPhotoSchema.nullable(),
   lastPosition: ImoOnboardLivePositionSchema.nullable(),
   sources: z.array(z.object({ id: z.string(), url: z.string() })),
+  unavailableSources: z.array(z.string()).optional(),
   elapsedMs: z.number().nonnegative(),
   fetchedAtUtc: z.string().min(1),
 });
