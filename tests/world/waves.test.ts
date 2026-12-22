@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { WaveGridFile } from '../../src/domain/seaLayers/grid';
+import { SEA_GRID_OFFSETS_H, type WaveGridFile } from '../../src/domain/seaLayers/grid';
 import { parseSeaGrid, stepNear, STEP_REACH_MS, waveHeightAt } from '../../src/world/data/seaGrid';
 import { fillCoast, waveColour, waveField } from '../../src/world/layers/waves';
 
@@ -20,6 +20,12 @@ describe('wave grid', () => {
     expect(stepNear(['2026-12-22T00:00:00Z', '2026-12-22T03:00:00Z'], at + 2 * 3_600_000)).toBe(1);
     expect(stepNear(['2026-12-22T00:00:00Z'], at + STEP_REACH_MS + 1)).toBeNull();
     expect(stepNear([], at)).toBeNull();
+  });
+
+  it('has a published step for every hour of the two days ahead', () => {
+    const start = Date.parse('2026-12-22T00:00:00Z');
+    const published = SEA_GRID_OFFSETS_H.map((h) => new Date(start + h * 3_600_000).toISOString());
+    for (let h = 0; h <= 48; h++) expect(stepNear(published, start + h * 3_600_000)).not.toBeNull();
   });
 
   it('gives the cell value at a point, across the date line, and null on land or off the grid', () => {

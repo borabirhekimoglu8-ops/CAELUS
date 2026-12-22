@@ -10,6 +10,11 @@ export const SEA_GRID_LAT_MIN = -77.5;
 export const SEA_GRID_LAT_MAX = 77.5;
 export const SEA_GRID_LON_MIN = -180;
 export const SEA_GRID_LON_MAX = 177.5;
+/**
+ * Hours ahead of the build that are published: two days, so a voyage can be followed. Never more
+ * than 6 h apart, because the world shows a step for at most 3 h either side of it.
+ */
+export const SEA_GRID_OFFSETS_H: readonly number[] = [0, 3, 6, 9, 12, 18, 24, 30, 36, 42, 48];
 
 /** Shared header of the published grid files (row-major, latitude ascending from lat_min). */
 export interface SeaGridHeader {

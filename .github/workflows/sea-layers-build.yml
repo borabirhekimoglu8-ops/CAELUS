@@ -77,6 +77,8 @@ jobs:
             cat /tmp/sea-layers/summary.md 2>/dev/null
           } >> "$GITHUB_STEP_SUMMARY"
           ls -lh /tmp/sea-layers
+          # The published hours, readable on the run without opening its log or files.
+          echo "::notice title=Sea layer hours::$(grep -o '^- [0-9T:Z-]*: wave cells [0-9]*' /tmp/sea-layers/summary.md | sed 's/^- //' | paste -sd ';')"
 
       - name: Publish packs (sea-layers-latest)
         if: github.event_name != 'pull_request'
