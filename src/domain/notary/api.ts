@@ -19,6 +19,8 @@ export const NotaryKeysReplySchema = z.object({
   /** False while no signing key is set up: records can be prepared but not sealed. */
   sealing_available: z.boolean(),
   keys: z.array(NotaryPublicKeySchema),
+  /** Public half of a signing key that is set up but not in `keys` yet; nothing is sealed with it. */
+  unpublished_key: NotaryPublicKeySchema.pick({ key_id: true, public_key_hex: true }).nullable(),
 });
 export type NotaryKeysReply = z.infer<typeof NotaryKeysReplySchema>;
 

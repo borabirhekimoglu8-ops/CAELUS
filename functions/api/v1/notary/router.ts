@@ -22,7 +22,7 @@ import { NOTARY_PUBLISHED_KEYS } from '../../../../src/domain/notary/publishedKe
 import { findRecordProblems } from '../../../../src/domain/notary/record';
 import { sealRecord, type NotaryPublicKey } from '../../../../src/domain/notary/seal';
 import { HttpError, assertSameOrigin, audit, newId, requireDb, requireMember, requireUser, type SessionUser } from '../company/_auth';
-import { loadNotarySigner } from './_signer';
+import { findUnpublishedKey, loadNotarySigner } from './_signer';
 
 const PREFIX = '/api/v1/notary';
 const ID = '([A-Za-z0-9_-]{4,64})';
@@ -112,7 +112,12 @@ async function route(request: Request, env: PagesEnv, pathname: string, deps: No
   if (pathname === `${PREFIX}/keys`) {
     if (!reading) throw new HttpError(405, 'METHOD_NOT_ALLOWED');
     const signer = await loadNotarySigner(env.CAELUS_NOTARY_SIGNING_KEY, deps.keys, deps.nowMs);
-    const reply: NotaryKeysReply = { ok: true, sealing_available: signer !== null, keys: [...deps.keys] };
+    const reply: NotaryKeysReply = {
+      ok: true,
+      sealing_available: signer !== null,
+      keys: [...deps.keys],
+      unpublished_key: await findUnpublishedKey(env.CAELUS_NOTARY_SIGNING_KEY, deps.keys),
+    };
     return jsonResponse(reply, 200, { 'Cache-Control': 'public, max-age=300' });
   }
 
