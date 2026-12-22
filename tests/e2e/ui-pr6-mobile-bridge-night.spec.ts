@@ -114,6 +114,9 @@ test.describe('CAELUS Task 11 PR 6 — Mobile Tabs, Card Stack & Swipe, Reusable
     expect(bridgeMetrics.minHeight).toBeGreaterThanOrEqual(52);
 
     // Axe WCAG 2.1 AA check inside Bridge Night Mode (zero contrast violations)
+    // The pressed button fades to its night colours for 90 ms; measured midway it is neither one nor the other.
+    await page.getByTestId('settings-bridge-night-btn').evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
+    await expect(page.getByTestId('settings-bridge-night-btn')).toHaveCSS('background-color', 'rgb(255, 77, 77)');
     const bridgeAxe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
     expect(bridgeAxe.violations, JSON.stringify(bridgeAxe.violations, null, 2)).toEqual([]);
 
