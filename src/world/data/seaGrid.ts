@@ -2,7 +2,7 @@
  * The global model grids of `/api/v1/sea-layers/*` for the world (tek dünya Phase 2.1). A layer
  * that is switched off, unreachable or without values is `unknown`; nothing is filled in.
  */
-import type { SeaGridHeader, WaveGridFile } from '../../domain/seaLayers/grid';
+import type { SeaGridHeader, WaveGridFile, WindGridFile } from '../../domain/seaLayers/grid';
 
 export interface GridSource {
   readonly model: string;
@@ -29,14 +29,17 @@ export function parseSeaGrid<T extends SeaGridHeader>(body: unknown): SeaGrid<T>
   };
 }
 
-export async function fetchWaveGrid(signal?: AbortSignal): Promise<SeaGrid<WaveGridFile>> {
+async function fetchGrid<T extends SeaGridHeader>(layer: 'waves' | 'wind', signal?: AbortSignal): Promise<SeaGrid<T>> {
   try {
-    const r = await fetch('/api/v1/sea-layers/waves', { headers: { Accept: 'application/json' }, signal });
-    return r.ok ? parseSeaGrid<WaveGridFile>(await r.json()) : { status: 'unknown' };
+    const r = await fetch(`/api/v1/sea-layers/${layer}`, { headers: { Accept: 'application/json' }, signal });
+    return r.ok ? parseSeaGrid<T>(await r.json()) : { status: 'unknown' };
   } catch {
     return { status: 'unknown' };
   }
 }
+
+export const fetchWaveGrid = (signal?: AbortSignal) => fetchGrid<WaveGridFile>('waves', signal);
+export const fetchWindGrid = (signal?: AbortSignal) => fetchGrid<WindGridFile>('wind', signal);
 
 /** How far from a model step the grid may still be shown: the steps are three hours apart. */
 export const STEP_REACH_MS = 3 * 3_600_000;
