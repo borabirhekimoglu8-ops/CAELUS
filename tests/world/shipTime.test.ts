@@ -8,7 +8,7 @@ const point = (minutesAgo: number, lon: number): AisTrackPoint => {
   const at = new Date(NOW - minutesAgo * 60_000).toISOString();
   return { bucketUtc: at, observedUtc: at, lat: 40, lon, sogKn: 10, cogDeg: 90, navStatus: 0, source: 'openwaters' };
 };
-const ship: StageShip = { mmsi: '271000001', name: 'A', lat: 40.6, lon: 28.9, sogKn: 10, headingDeg: 90, reportedAt: new Date(NOW).toISOString(), source: 's', lengthM: null, beamM: null, draughtM: null, destination: null, imo: null };
+const ship: StageShip = { mmsi: '271000001', name: 'A', lat: 40.6, lon: 28.9, sogKn: 10, headingDeg: 90, reportedAt: new Date(NOW).toISOString(), source: 's', lengthM: null, beamM: null, draughtM: null, destination: null, imo: null, shipType: null };
 const none: ShipAccuracy = { buckets: [], minSamplesToShow: 50, measuredHorizons: {} };
 
 describe('the ship time lever', () => {

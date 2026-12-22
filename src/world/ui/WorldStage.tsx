@@ -27,6 +27,9 @@ import { createFlights, FLIGHT_MS } from '../flight';
 import { hullPolygon, hullZoom, wakeLine } from '../layers/hull';
 import { regionCounts, shipState, type Box } from '../region';
 import { RegionFacts } from './RegionFacts';
+import { createOwnModelLayer, type OwnModelLayer } from '../../naval/realShip/ownModelLayer';
+import type { OwnModel } from '../../naval/realShip/ownModel';
+import { shipLook } from '../../naval/realShip/shipLook';
 import { ShipList } from './ShipList';
 import { ShipSheet } from './ShipSheet';
 import { ShipTime, type ShipView } from './ShipTime';
@@ -103,13 +106,17 @@ function stageStyle(origin: string): maplibregl.StyleSpecification {
         paint: {
           'circle-color': '#57e0d2',
           'circle-radius': ['match', ['get', 'state'], 'waiting', 3.5, 'unknown', 2.5, 3],
-          'circle-opacity': ['interpolate', ['linear'], ['zoom'], 14, ['match', ['get', 'state'], 'waiting', 0, 'unknown', 0.55, 1], 15, 0],
+          // Close by, the outline takes over from the point; a ship without one keeps its point.
+          'circle-opacity': ['interpolate', ['linear'], ['zoom'], 14, ['match', ['get', 'state'], 'waiting', 0, 'unknown', 0.55, 1], 15, ['case', ['get', 'drawn'], 0, ['==', ['get', 'state'], 'waiting'], 0, 1]],
           'circle-stroke-color': '#57e0d2',
           'circle-stroke-width': ['match', ['get', 'state'], 'waiting', 1.5, 0],
-          'circle-stroke-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0.8, 15, 0],
+          'circle-stroke-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0.8, 15, ['case', ['get', 'drawn'], 0, 0.8]],
         },
       },
-      { id: 'hull', type: 'fill-extrusion', source: 'hull', minzoom: 12, paint: { 'fill-extrusion-color': '#9fe8df', 'fill-extrusion-height': 12, 'fill-extrusion-opacity': 0.92 } },
+      // True length and beam, flat: AIS says nothing about what stands above the water.
+      { id: 'hull', type: 'fill', source: 'hull', minzoom: 12, filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': '#9fe8df', 'fill-opacity': ['case', ['get', 'dim'], 0.12, ['get', 'chosen'], 0.4, 0.22] } },
+      { id: 'hull-line', type: 'line', source: 'hull', minzoom: 12, filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'line-color': '#9fe8df', 'line-width': ['case', ['get', 'chosen'], 2, 1], 'line-opacity': ['case', ['get', 'dim'], 0.4, 0.9] } },
+      { id: 'hull-mark', type: 'circle', source: 'hull', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 9, 'circle-opacity': 0, 'circle-stroke-color': '#9fe8df', 'circle-stroke-width': 1.5, 'circle-stroke-opacity': ['case', ['get', 'dim'], 0.4, 0.9] } },
     ],
   };
 }
@@ -139,6 +146,8 @@ export function WorldStage() {
   const [straits, setStraits] = useState<readonly Strait[] | null>(null);
   const [view, setView] = useState<Box | null>(null);
   const [shipView, setShipView] = useState<ShipView | null>(null);
+  const [ownModel, setOwnModel] = useState<OwnModel | null>(null);
+  const modelRef = useRef<OwnModelLayer | null>(null);
   const [portShape, setPortShape] = useState<PortShape | null>(null);
   const narrow = window.innerWidth < 720;
 
@@ -209,19 +218,23 @@ export function WorldStage() {
     map?.on('load', look);
     const unsubscribeQuality = ladder.subscribe((step) => stack?.setQuality(step));
     map?.on('click', (e) => setPicked({ lon: e.lngLat.lng, lat: e.lngLat.lat }));
-    map?.on('click', 'ships', (e) => {
+    for (const layer of ['ships', 'hull']) map?.on('click', layer, (e) => {
       const mmsi = e.features?.[0]?.properties?.mmsi;
       const ship = shipsRef.current.find((s) => s.mmsi === mmsi);
       if (ship) history.go(shipStop(ship));
     });
-    map?.on('mouseenter', 'ships', () => (map.getCanvas().style.cursor = 'pointer'));
-    map?.on('mouseleave', 'ships', () => (map.getCanvas().style.cursor = ''));
+    for (const layer of ['ships', 'hull']) {
+      map?.on('mouseenter', layer, () => (map.getCanvas().style.cursor = 'pointer'));
+      map?.on('mouseleave', layer, () => (map.getCanvas().style.cursor = ''));
+    }
 
     return () => {
       flights.stop();
       history.dispose();
       if (tick) clearInterval(tick);
       unsubscribeQuality();
+      modelRef.current?.dispose();
+      modelRef.current = null;
       stack?.dispose();
       waveRef.current = null;
       windRef.current = null;
@@ -387,7 +400,7 @@ export function WorldStage() {
     if (!map || !mapReady) return;
     setData(map, 'ships', {
       type: 'FeatureCollection',
-      features: list.map((s) => ({ type: 'Feature', properties: { mmsi: s.mmsi, state: shipState(s) }, geometry: { type: 'Point', coordinates: [s.lon, s.lat] } })),
+      features: list.map((s) => ({ type: 'Feature', properties: { mmsi: s.mmsi, state: shipState(s), drawn: hullPolygon(s) !== null }, geometry: { type: 'Point', coordinates: [s.lon, s.lat] } })),
     });
     setData(map, 'wakes', {
       type: 'FeatureCollection',
@@ -402,13 +415,28 @@ export function WorldStage() {
     const map = mapRef.current;
     if (!map || !mapReady) return;
     const hull = shipView ? shipView.ship : selected;
-    setData(map, 'hull', hull ? { type: 'Feature', properties: {}, geometry: hullPolygon(hull) } : EMPTY);
-    map.setPaintProperty('hull', 'fill-extrusion-opacity', shipView?.dim ? 0.35 : 0.92);
+    const dim = shipView?.dim ?? false;
+    const modelled = hull !== null && ownModel !== null && shipLook(hull, true) === 'model';
+    const outline = (s: StageShip, chosen: boolean): GeoJSON.Feature[] => {
+      const geometry = hullPolygon(s) ?? (chosen ? { type: 'Point' as const, coordinates: [s.lon, s.lat] } : null);
+      return geometry ? [{ type: 'Feature', properties: { mmsi: s.mmsi, chosen, dim: chosen && dim }, geometry }] : [];
+    };
+    setData(map, 'hull', {
+      type: 'FeatureCollection',
+      features: [...list.filter((s) => s.mmsi !== selected?.mmsi).flatMap((s) => outline(s, false)), ...(hull && !modelled ? outline(hull, true) : [])],
+    });
+    if (ownModel) modelRef.current ??= createOwnModelLayer(map);
+    void modelRef.current
+      ?.show(modelled ? ownModel : null, modelled && hull?.headingDeg != null ? { lat: hull.lat, lon: hull.lon, headingDeg: hull.headingDeg, dim } : null)
+      .catch((error) => {
+        console.warn('[world] ship model', error);
+        setOwnModel(null);
+      });
     setData(map, 'track', shipView ? { type: 'Feature', properties: {}, geometry: shipView.track } : EMPTY);
     // The ring, and the expected position in it for views too far out to draw the hull.
     const centre = hull ? { type: 'Point' as const, coordinates: [hull.lon, hull.lat] } : null;
     setData(map, 'mist', shipView?.mist && centre ? { type: 'FeatureCollection', features: [shipView.mist, centre].map((geometry) => ({ type: 'Feature' as const, properties: {}, geometry })) } : EMPTY);
-  }, [selected, shipView, mapReady]);
+  }, [list, selected, shipView, ownModel, mapReady]);
 
   // The camera goes with the ship through time, and far enough out to hold the whole error ring.
   const shown = useRef(false);
@@ -517,7 +545,7 @@ export function WorldStage() {
           </p>
         )}
         {stop.kind === 'ship' && selected && <ShipTime key={`time-${selected.mmsi}`} ship={selected} onView={setShipView} />}
-        {stop.kind === 'ship' && <ShipSheet key={stop.id} mmsi={stop.id ?? ''} ship={selected} myShips={myShips} />}
+        {stop.kind === 'ship' && <ShipSheet key={stop.id} mmsi={stop.id ?? ''} ship={selected} myShips={myShips} model={ownModel} onModel={setOwnModel} />}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {stop.kind === 'planet' ? (
             <button type="button" data-testid="world-stage-fly" disabled={!newest} onClick={() => newest && goRef.current(shipStop(newest))} style={button}>
