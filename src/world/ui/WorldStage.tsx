@@ -8,9 +8,15 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { pickLocaleText } from '../../i18n/activeLocale';
 import { connectStopHistory } from '../camera/history';
 import type { StopCamera, WorldStop } from '../camera/stops';
+import { fetchWaveGrid, waveHeightAt, type SeaGrid } from '../data/seaGrid';
 import { fetchStageShips, type StageShip, type StageShips } from '../data/ships';
 import { createFlights, FLIGHT_MS } from '../flight';
 import { HULL_LENGTH_M, hullPolygon } from '../layers/hull';
+import { mountLayers, type LayerStack } from '../layers/layer';
+import { createQualityLadder } from '../layers/quality';
+import { createWaveLayer, type WaveLayer } from '../layers/waves';
+import { worldClock } from '../time/worldTime';
+import type { WaveGridFile } from '../../domain/seaLayers/grid';
 import { mountWorldMap } from '../mapHost';
 
 const PLANET: WorldStop = { kind: 'planet', id: null, camera: { lon: 27, lat: 30, zoom: 1.6, pitch: 0, bearing: 0 } };
@@ -63,6 +69,10 @@ export function WorldStage() {
   const [ships, setShips] = useState<StageShips | null>(null);
   const [stop, setStop] = useState<WorldStop>(PLANET);
   const [mapReady, setMapReady] = useState(false);
+  const [waves, setWaves] = useState<SeaGrid<WaveGridFile> | null>(null);
+  const [picked, setPicked] = useState<{ lon: number; lat: number } | null>(null);
+  const [waveStep, setWaveStep] = useState<number | null>(null);
+  const waveRef = useRef<WaveLayer | null>(null);
 
   useEffect(() => {
     const el = container.current;
@@ -95,7 +105,29 @@ export function WorldStage() {
     // A linked stop opens where it points.
     show(history.current(), 0);
 
-    map?.on('load', () => setMapReady(true));
+    let stack: LayerStack | null = null;
+    let tick: ReturnType<typeof setInterval> | null = null;
+    const ladder = createQualityLadder();
+    const redraw = () => {
+      const c = map?.getCenter();
+      if (map && c) stack?.update(worldClock.get(), { lon: c.lng, lat: c.lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() });
+      setWaveStep(waveRef.current?.step() ?? null);
+    };
+    map?.on('load', () => {
+      const wave = createWaveLayer('land');
+      stack = mountLayers(map, [wave], ladder.step(), (id, error) => console.warn(`[world] layer ${id}`, error));
+      waveRef.current = wave;
+      worldClock.goLive();
+      redraw();
+      tick = setInterval(() => {
+        worldClock.goLive();
+        redraw();
+      }, 60_000);
+      setMapReady(true);
+    });
+    map?.on('render', () => ladder.frame(performance.now()));
+    const unsubscribeQuality = ladder.subscribe((step) => stack?.setQuality(step));
+    map?.on('click', (e) => setPicked({ lon: e.lngLat.lng, lat: e.lngLat.lat }));
     map?.on('click', 'ships', (e) => {
       const mmsi = e.features?.[0]?.properties?.mmsi;
       const ship = shipsRef.current.find((s) => s.mmsi === mmsi);
@@ -107,6 +139,10 @@ export function WorldStage() {
     return () => {
       flights.stop();
       history.dispose();
+      if (tick) clearInterval(tick);
+      unsubscribeQuality();
+      stack?.dispose();
+      waveRef.current = null;
       mapRef.current = null;
       host.release();
     };
@@ -125,6 +161,28 @@ export function WorldStage() {
       clearInterval(every);
     };
   }, []);
+
+  useEffect(() => {
+    const abort = new AbortController();
+    const load = () => void fetchWaveGrid(abort.signal).then((next) => {
+      // A failed refresh keeps the last real grid; it stops showing once the clock passes its steps.
+      if (!abort.signal.aborted) setWaves((previous) => (next.status === 'unknown' && previous?.status === 'ok' ? previous : next));
+    });
+    load();
+    const every = setInterval(load, 30 * 60_000);
+    return () => {
+      abort.abort();
+      clearInterval(every);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!mapReady) return;
+    waveRef.current?.setGrid(waves?.status === 'ok' ? waves.file : null);
+    setWaveStep(waveRef.current?.step() ?? null);
+  }, [waves, mapReady]);
+
+  const pickedHeight = picked && waves?.status === 'ok' && waveStep !== null ? waveHeightAt(waves.file, waveStep, picked.lon, picked.lat) : null;
 
   const list = useMemo(() => (ships?.status === 'ok' ? ships.ships : []), [ships]);
   const selected = stop.kind === 'ship' ? (list.find((s) => s.mmsi === stop.id) ?? null) : null;
@@ -162,6 +220,21 @@ export function WorldStage() {
               ? pickLocaleText({ tr: 'Gemi konumları alınamadı.', en: 'Ship positions could not be read.' })
               : pickLocaleText({ tr: `Ege ve Marmara’da ${list.length} gemi konum bildiriyor.`, en: `${list.length} ${list.length === 1 ? 'ship reports' : 'ships report'} a position in the Aegean and Marmara.` })}
         </h1>
+        {stop.kind === 'planet' && waves !== null && (
+          <p data-testid="world-stage-waves" style={{ margin: 0 }}>
+            {waves.status === 'ok' && waveStep !== null
+              ? picked
+                ? `${pickLocaleText({ tr: 'Seçilen noktada dalga', en: 'Wave height at the chosen point' })}: ${pickedHeight === null ? pickLocaleText({ tr: 'bilinmiyor', en: 'unknown' }) : `${pickedHeight.toFixed(1)} m`}`
+                : pickLocaleText({ tr: 'Deniz ışığı dalga yüksekliğidir; bir noktaya dokunun.', en: 'The sea light is wave height; tap a point.' })
+              : pickLocaleText({ tr: 'Dalga yüksekliği: bilinmiyor.', en: 'Wave height: unknown.' })}
+            {waves.status === 'ok' && waveStep !== null && (
+              <span style={{ display: 'block', color: '#9fb9c6' }}>
+                {pickLocaleText({ tr: 'Model', en: 'Model' })} {waves.source.model} · {new Date(waves.file.steps[waveStep]!.valid_utc).toLocaleString()}
+                {waves.source.stale ? ` · ${pickLocaleText({ tr: 'eski', en: 'old' })}` : ''} · {waves.source.attribution}
+              </span>
+            )}
+          </p>
+        )}
         {stop.kind === 'ship' && (
           <div data-testid="world-stage-ship" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
             <strong>{selected?.name ?? `MMSI ${stop.id}`}</strong>
