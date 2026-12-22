@@ -21,8 +21,12 @@ function reply(url: string, withShips: boolean) {
   };
 }
 
+/** The map's other live feed, kept empty: where the network allows it, real ships would be added. */
+const NO_TRAFFIC = { ok: true, source_mode: "LIVE AIS", source_url: "/api/v1/traffic/live", fetched_at: now, vessel_count: 0, vessels: [] };
+
 async function openMap(page: Page, withShips: boolean) {
   await page.addInitScript(() => window.sessionStorage.setItem("caelus:ocean_intro_seen_v1", "1"));
+  await page.route("**/api/v1/traffic/live**", (route) => route.fulfill({ json: NO_TRAFFIC }));
   await page.route("**/api/v1/world/ships*", (route) => route.fulfill({ json: reply(route.request().url(), withShips) }));
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/", { waitUntil: "domcontentloaded" });
