@@ -438,7 +438,7 @@ export function WorldStage() {
   };
 
   return (
-    <main data-testid="world-stage" data-stop={stop.kind} style={{ position: 'fixed', inset: 0, background: '#02070d', color: '#e8f4f8' }}>
+    <main data-testid="world-stage" data-ready={mapReady} data-stop={stop.kind} style={{ position: 'fixed', inset: 0, background: '#02070d', color: '#e8f4f8' }}>
       <div ref={container} style={{ position: 'absolute', inset: 0 }} />
       <section style={{ position: 'absolute', left: 16, ...(under ? { right: 16, bottom: 28, maxHeight: '48vh' } : { top: 16, maxWidth: 'min(360px, calc(100vw - 32px))', maxHeight: 'calc(100vh - 64px)' }), overflowY: 'auto', background: 'rgba(3, 12, 22, 0.86)', border: '1px solid #2b5873', borderRadius: 0, padding: 12, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14 }}>
         {stop.kind === 'planet' && sentence && (

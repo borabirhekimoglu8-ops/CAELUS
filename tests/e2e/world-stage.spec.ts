@@ -60,6 +60,9 @@ async function open(page: Page, flags: string, waves: unknown = wavesReply(), ai
       : route.fulfill({ status: 404, json: { ok: false, error: 'FEATURE_OFF' } })
   );
   await page.goto(`/?flags=${flags}#/world`);
+  // Wave and wind text exists only once the globe has loaded, which a slow runner can take more
+  // than one assertion's 5 s to do. Wait for the stage to say so, then assert.
+  if (flags === 'world_stage') await expect(page.getByTestId('world-stage')).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
   return errors;
 }
 
