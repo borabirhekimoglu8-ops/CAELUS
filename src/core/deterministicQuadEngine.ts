@@ -76,10 +76,10 @@ export function hasSpeedCostProfile(vessel: VerifiedImoVessel | null | undefined
 
 /** Optimizasyon raporu gemi ya da gemi verisi eksik olduğu için hesaplanmadıysa true döner. */
 export function isOptimizationUnconfigured(opt: Pick<SpeedCostOptimumReport, 'solverStatus'>): boolean {
-  return opt.solverStatus === 'UNCONFIGURED_NO_VESSEL' || opt.solverStatus === 'UNCONFIGURED_NO_SPEED';
+  return opt.solverStatus === 'PENDING' || opt.solverStatus === 'UNCONFIGURED_NO_VESSEL' || opt.solverStatus === 'UNCONFIGURED_NO_SPEED';
 }
 
-function emptySpeedCostReport(solverStatus: string): SpeedCostOptimumReport {
+export function emptySpeedCostReport(solverStatus: string): SpeedCostOptimumReport {
   return {
     solverStatus,
     recommendedSpeedKnots: 0,

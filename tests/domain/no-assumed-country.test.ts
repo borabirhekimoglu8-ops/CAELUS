@@ -1,13 +1,19 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { extractIso2FromParams, onRequestGet } from '../../functions/api/v1/regulations/country';
 import { handleMarketplaceApi } from '../../functions/api/v1/marketplace/router';
-import { evaluateDeterministicQuadCore } from '../../src/core/deterministicQuadEngine';
+import {
+  emptySpeedCostReport,
+  evaluateDeterministicQuadCore,
+  isOptimizationUnconfigured,
+} from '../../src/core/deterministicQuadEngine';
 import { getPortByUnlocode } from '../../src/data/portsRegistry';
 import type { ComputedSeaRoute } from '../../src/routing/maritimeSeaRouter';
 import { TEST_HSC_VESSEL } from '../fixtures/vesselTestFixtures';
 
 /** Nothing may fall back to Turkey, Greece or any other country when the user gave none. */
 describe('no assumed country', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
   it('asks for a country instead of answering with Turkish rules', async () => {
     expect(extractIso2FromParams(null, null)).toEqual({ iso2: '', unlocode: '' });
     const res = await onRequestGet({
@@ -17,6 +23,28 @@ describe('no assumed country', () => {
     } as unknown as Parameters<typeof onRequestGet>[0]);
     expect(res.status).toBe(422);
     expect(await res.json()).toMatchObject({ ok: false, error: 'COUNTRY_REQUIRED' });
+  });
+
+  it('states no date, filing or live check it does not have', async () => {
+    vi.stubGlobal('fetch', async () => new Response('', { status: 503 }));
+    const res = await onRequestGet({
+      request: new Request('https://x.test/api/v1/regulations/country?country=KE'),
+      env: {},
+      params: {},
+    } as unknown as Parameters<typeof onRequestGet>[0]);
+    const body = (await res.json()) as {
+      source_mode: string;
+      regulations: Array<{ regulation_id: string; effective_date: string | null; mandatory_filings: string[] }>;
+    };
+    expect(body.source_mode).toBe('KAYITLI');
+    const national = body.regulations.find((r) => r.regulation_id === 'KE-NATIONAL-MARITIME-LAW');
+    expect(national).toMatchObject({ effective_date: null, mandatory_filings: [] });
+  });
+
+  it('shows no money figures while the calculation is still running', () => {
+    const report = emptySpeedCostReport('PENDING');
+    expect(isOptimizationUnconfigured(report)).toBe(true);
+    expect(report.dailyGrossRevenueEur).toBe(0);
   });
 
   it.each(['port-coverage', 'benchmarks'])('asks for a port on marketplace/%s', async (path) => {

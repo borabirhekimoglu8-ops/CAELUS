@@ -28,7 +28,8 @@ export interface EdgeMaritimeRegulationEntry {
   jurisdiction_scope: JurisdictionScope;
   title: string;
   authority_name: string;
-  effective_date: string;
+  /** Date the official source or the act itself gives; null when none is known. */
+  effective_date: string | null;
   mandatory_filings: string[];
   applicability_notes: string;
   source_url: string;
@@ -217,7 +218,7 @@ async function makeRegEntry(
   jurisdiction_scope: JurisdictionScope,
   title: string,
   authority_name: string,
-  effective_date: string,
+  effective_date: string | null,
   mandatory_filings: string[],
   applicability_notes: string,
   source_url: string,
@@ -258,7 +259,7 @@ async function queryEurLexCellarDates(): Promise<Record<string, string> | null> 
   const out: Record<string, string> = {};
   for (const b of bindings) {
     if (b.celex?.value) {
-      out[b.celex.value] = b.date?.value || '2023-05-10';
+      if (b.date?.value) out[b.celex.value] = b.date.value;
     }
   }
   return Object.keys(out).length > 0 ? out : null;
@@ -296,11 +297,8 @@ async function queryUsEcfrLive(fetchedAt: string): Promise<EdgeMaritimeRegulatio
         'NATIONAL',
         `${tNum} CFR § ${sNum} — ${heading}`,
         'United States Coast Guard (USCG) / eCFR Official Registry',
-        item.starts_on || '2024-01-01',
-        [
-          'USCG eNOAD (96-Hour Electronic Notice of Arrival/Departure via NVMC)',
-          'CBP Form 1300 / VECS Electronic Vessel Entrance',
-        ],
+        item.starts_on || null,
+        [], // a search hit does not say which filings it requires
         excerpt,
         `https://www.ecfr.gov/current/title-${tNum}/part-${pNum}/section-${sNum}`,
         fetchedAt
@@ -334,7 +332,7 @@ async function queryUkLegislationLive(fetchedAt: string): Promise<EdgeMaritimeRe
         /^http:\/\//,
         'https://'
       );
-      const updated = (tag('updated') || '2024-01-01').slice(0, 10);
+      const updated = tag('updated')?.slice(0, 10) ?? null;
       const summary =
         tag('summary') ||
         'UK Merchant Shipping Statutory Instrument enforced by the Maritime and Coastguard Agency (MCA).';
@@ -346,10 +344,7 @@ async function queryUkLegislationLive(fetchedAt: string): Promise<EdgeMaritimeRe
           title,
           'UK National Archives Legislation API / Maritime and Coastguard Agency (MCA)',
           updated,
-          [
-            'UK National Maritime Single Window (NMSW) Pre-Arrival Notification',
-            'UK Border Force Form C1331 / FAL General Declaration',
-          ],
+          [], // a search hit does not say which filings it requires
           summary,
           idUrl,
           fetchedAt
@@ -420,12 +415,6 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
   const entries: EdgeMaritimeRegulationEntry[] = [];
 
   if (iso2 === 'TR') {
-    liveSourcesVerified.push(
-      'https://www.mevzuat.gov.tr',
-      'https://denizcilik.uab.gov.tr',
-      'https://acente.uab.gov.tr',
-      'https://www.kiyiemniyeti.gov.tr'
-    );
     entries.push(
       await makeRegEntry(
         'TR-LAW-618-PORTS',
@@ -584,7 +573,6 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
       )
     );
   } else if (iso2 === 'SG') {
-    liveSourcesVerified.push('https://www.mpa.gov.sg', 'https://sso.agc.gov.sg/Act/MSA1995');
     entries.push(
       await makeRegEntry(
         'SG-MPA-PORT-REGS',
@@ -638,7 +626,7 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
               ? 'Norwegian Ship Safety and Security Act (Skipssikkerhetsloven) & SafeSeaNet Norway'
               : iso2 === 'PA'
                 ? 'Panama Canal Authority (ACP) Maritime Regulations for the Operation of the Panama Canal'
-                : 'National Merchant Shipping, Port Clearance & Maritime Single Window Regulations';
+                : 'National maritime and port rules: see the national authority';
 
     const nationalFilings =
       iso2 === 'GR'
@@ -651,10 +639,7 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
               'Portbase Maritime Single Window (MSW Netherlands) Pre-Arrival & Waste Notification',
               'Harbour Coordination Center (HCC) VHF Sector Maas Approach Reporting',
             ]
-          : [
-              'National Maritime Single Window / FAL 24h Pre-Arrival Notification',
-              'Customs Cargo Manifest, Crew/Passenger List & Maritime Declaration of Health',
-            ];
+          : [];
 
     entries.push(
       await makeRegEntry(
@@ -663,9 +648,9 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
         'NATIONAL',
         nationalTitle,
         authorityName,
-        '2023-01-01',
+        null,
         nationalFilings,
-        `Mandatory national maritime administration and port authority entry rules for ${profile.countryName}.`,
+        `National rules of ${profile.countryName} are not listed in detail here; the authority's own site is the source.`,
         portalUrl,
         nowIso
       )
@@ -780,7 +765,7 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
         'REGIONAL_EU_MOU',
         `${resolvedPscLabel} — Regional Port State Control Inspection & Detention Regime`,
         resolvedPscLabel,
-        '2024-01-01',
+        null,
         [
           'Statutory Class & Flag Certificates Readiness (SOLAS/MARPOL/STCW/MLC)',
           'Continuous Synopsis Record (CSR) & Last PSC Form A/B Rectification Log',
@@ -863,8 +848,8 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
     gross_tonnage: gt,
     regulation_count: entries.length,
     live_sources_verified: liveSourcesVerified,
-    source_mode: 'CANLI',
-    freshness: 'live',
+    source_mode: liveSourcesVerified.length > 0 ? 'CANLI' : 'KAYITLI',
+    freshness: liveSourcesVerified.length > 0 ? 'live' : 'recorded',
     source_url: primarySource,
     fetched_at: nowIso,
     sha256: payloadDigest,
