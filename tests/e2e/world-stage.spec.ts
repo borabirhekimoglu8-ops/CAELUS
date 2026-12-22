@@ -18,7 +18,7 @@ const AIS = {
   ok: true,
   fetched_at: new Date().toISOString(),
   vessels: [
-    { mmsi: '271000001', name: 'TEST FIXTURE ONE', lat: 40.18, lon: 26.4, sog_knots: 11.2, heading_deg: 45, heading_source: 'true_heading', reported_at_utc: new Date().toISOString(), source_name: 'fixture' },
+    { mmsi: '271000001', imo: '9074729', name: 'TEST FIXTURE ONE', lat: 40.18, lon: 26.4, sog_knots: 11.2, heading_deg: 45, heading_source: 'true_heading', reported_at_utc: new Date().toISOString(), source_name: 'fixture' },
   ],
 };
 
@@ -81,8 +81,15 @@ test.describe('world stage (world_stage)', () => {
     await expect(page.getByTestId('world-stage-ship')).toContainText('TEST FIXTURE ONE');
     await expect(page).toHaveURL(/#\/world\/ship\/271000001/);
     await page.waitForTimeout(7000);
-    expect(await zoomOf(page)).toBeCloseTo(16.5, 1);
+    // The hull fills about half the screen: 150 m at 40°N on a 720 px tall view.
+    expect(await zoomOf(page)).toBeCloseTo(17.3, 1);
     await proof(page, '2-ship.png');
+
+    // Planet, ship, certificate without leaving the map.
+    await page.getByTestId('world-stage-ship-certificates').locator('summary').first().click();
+    await expect(page.getByTestId('port-entry-certificates')).toBeVisible();
+    await expect(page.getByTestId('world-stage-ship').getByTestId('trust-dot')).toHaveCount(5);
+    await proof(page, '2b-certificate.png');
 
     await page.goBack();
     await expect(page.getByTestId('world-stage')).toHaveAttribute('data-stop', 'planet');

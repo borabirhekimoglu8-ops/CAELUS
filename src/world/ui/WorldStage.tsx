@@ -22,10 +22,11 @@ import { PortSearch } from './PortSearch';
 import { fetchMyShips, type MyShip } from '../data/myShips';
 import { openingSentence } from '../sentence';
 import { createFlights, FLIGHT_MS } from '../flight';
-import { HULL_LENGTH_M, hullPolygon, wakeLine } from '../layers/hull';
+import { hullPolygon, hullZoom, wakeLine } from '../layers/hull';
 import { regionCounts, shipState, type Box } from '../region';
 import { RegionFacts } from './RegionFacts';
 import { ShipList } from './ShipList';
+import { ShipSheet } from './ShipSheet';
 import { cellLines } from './cellLines';
 import { mountLayers, type LayerStack } from '../layers/layer';
 import { createQualityLadder } from '../layers/quality';
@@ -42,7 +43,7 @@ const PLANET: WorldStop = { kind: 'planet', id: null, camera: { lon: 27, lat: 30
 const shipStop = (ship: StageShip): WorldStop => ({
   kind: 'ship',
   id: ship.mmsi,
-  camera: { lon: ship.lon, lat: ship.lat, zoom: 16.5, pitch: 60, bearing: (ship.headingDeg ?? 0) + 50 },
+  camera: { lon: ship.lon, lat: ship.lat, zoom: hullZoom(ship, Math.min(window.innerWidth, window.innerHeight)), pitch: 60, bearing: (ship.headingDeg ?? 0) + 50 },
 });
 
 const portStop = (port: Port): WorldStop => ({
@@ -103,11 +104,6 @@ function stageStyle(origin: string): maplibregl.StyleSpecification {
 const setData = (map: maplibregl.Map, id: string, data: GeoJSON.GeoJSON) =>
   (map.getSource(id) as maplibregl.GeoJSONSource | undefined)?.setData(data);
 
-const time = (iso: string) => {
-  const t = Date.parse(iso);
-  return Number.isFinite(t) ? new Date(t).toLocaleTimeString() : null;
-};
-
 export function WorldStage() {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -128,6 +124,7 @@ export function WorldStage() {
   const [cyclones, setCyclones] = useState<Cyclones | null>(null);
   const [straits, setStraits] = useState<readonly Strait[] | null>(null);
   const [view, setView] = useState<Box | null>(null);
+  const narrow = window.innerWidth < 720;
 
   useEffect(() => {
     const el = container.current;
@@ -351,6 +348,10 @@ export function WorldStage() {
   const sunText = daylight && elevation !== null
     ? `${pickLocaleText(daylight === 'day' ? { tr: 'Gündüz', en: 'Daylight' } : daylight === 'twilight' ? { tr: 'Alacakaranlık', en: 'Twilight' } : { tr: 'Gece', en: 'Night' })}, ${pickLocaleText({ tr: 'güneş', en: 'sun' })} ${elevation.toFixed(0)}°`
     : null;
+  const under = stop.kind === 'ship' && narrow;
+  useEffect(() => {
+    mapRef.current?.setPadding({ top: 0, left: 0, right: 0, bottom: under ? window.innerHeight * 0.5 : 0 });
+  }, [under, mapReady]);
   const newest = useMemo(
     () => list.reduce<StageShip | null>((best, s) => (!best || s.reportedAt > best.reportedAt ? s : best), null),
     [list]
@@ -389,7 +390,7 @@ export function WorldStage() {
   return (
     <main data-testid="world-stage" data-stop={stop.kind} style={{ position: 'fixed', inset: 0, background: '#02070d', color: '#e8f4f8' }}>
       <div ref={container} style={{ position: 'absolute', inset: 0 }} />
-      <section style={{ position: 'absolute', left: 16, top: 16, maxWidth: 'min(360px, calc(100vw - 32px))', maxHeight: 'calc(100vh - 64px)', overflowY: 'auto', background: 'rgba(3, 12, 22, 0.86)', border: '1px solid #2b5873', borderRadius: 0, padding: 12, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14 }}>
+      <section style={{ position: 'absolute', left: 16, ...(under ? { right: 16, bottom: 28, maxHeight: '48vh' } : { top: 16, maxWidth: 'min(360px, calc(100vw - 32px))', maxHeight: 'calc(100vh - 64px)' }), overflowY: 'auto', background: 'rgba(3, 12, 22, 0.86)', border: '1px solid #2b5873', borderRadius: 0, padding: 12, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14 }}>
         {stop.kind === 'planet' && sentence && (
           <p data-testid="world-stage-sentence" style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>
             {sentence.text}
@@ -470,26 +471,7 @@ export function WorldStage() {
             {sunText}
           </p>
         )}
-        {stop.kind === 'ship' && (
-          <div data-testid="world-stage-ship" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <strong>{selected?.name ?? `MMSI ${stop.id}`}</strong>
-            {selected ? (
-              <>
-                <span>MMSI {selected.mmsi}</span>
-                <span>{pickLocaleText({ tr: 'Hız', en: 'Speed' })}: {selected.sogKn === null ? unknown : `${selected.sogKn.toFixed(1)} kn`}</span>
-                <span>{pickLocaleText({ tr: 'Konum saati', en: 'Position time' })}: {time(selected.reportedAt) ?? unknown}</span>
-                <span>{pickLocaleText({ tr: 'Kaynak', en: 'Source' })}: {selected.source || unknown}</span>
-                <span style={{ color: '#9fb9c6' }}>
-                  {selected.lengthM === null
-                    ? pickLocaleText({ tr: `Gövde temsilidir (${HULL_LENGTH_M} m); geminin ölçüsü bu veride yok.`, en: `The hull is representative (${HULL_LENGTH_M} m); this data has no ship size.` })
-                    : pickLocaleText({ tr: `Gövde temsilidir; boyu AIS verisinden: ${selected.lengthM} m.`, en: `The hull is representative; its length is from AIS: ${selected.lengthM} m.` })}
-                </span>
-              </>
-            ) : (
-              <span>{pickLocaleText({ tr: 'Bu geminin güncel konumu listede yok.', en: 'This ship has no current position in the list.' })}</span>
-            )}
-          </div>
-        )}
+        {stop.kind === 'ship' && <ShipSheet key={stop.id} mmsi={stop.id ?? ''} ship={selected} myShips={myShips} />}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {stop.kind === 'planet' ? (
             <button type="button" data-testid="world-stage-fly" disabled={!newest} onClick={() => newest && goRef.current(shipStop(newest))} style={button}>

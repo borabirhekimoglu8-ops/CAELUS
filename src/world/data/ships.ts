@@ -19,6 +19,10 @@ export interface StageShip {
   /** The ship's AIS dimensions in metres, `null` when not sent. */
   readonly lengthM: number | null;
   readonly beamM: number | null;
+  readonly draughtM: number | null;
+  /** As the crew typed it into AIS; `null` when not sent. */
+  readonly destination: string | null;
+  readonly imo: string | null;
 }
 
 export type StageShips =
@@ -34,6 +38,10 @@ export type StageShips =
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 const text = (v: unknown) => (typeof v === 'string' ? v : '');
+
+/** What the regional endpoint writes when a ship sent no destination: not a destination. */
+const PLACEHOLDERS = new Set(['SEABORNE TRANSIT', 'AEGEAN / MARMARA']);
+const imoOf = (v: unknown) => (typeof v === 'string' && /^\d{7}$/.test(v) ? v : null);
 
 export function parseStageShips(body: unknown): StageShips {
   const reply = body as { ok?: unknown; fetched_at?: unknown; vessels?: unknown } | null;
@@ -53,6 +61,9 @@ export function parseStageShips(body: unknown): StageShips {
       source: text(v.source_name),
       lengthM: null,
       beamM: null,
+      draughtM: null,
+      destination: PLACEHOLDERS.has(text(v.destination)) ? null : text(v.destination) || null,
+      imo: imoOf(v.imo),
     });
   }
   return { status: 'ok', coverage: 'region', ships, cells: [], fetchedAt: text(reply.fetched_at) };
@@ -83,6 +94,9 @@ export function parseWorldShips(body: unknown): StageShips {
         source: sources.get(s.source_id) ?? s.source_id,
         lengthM: positive(s.length_m),
         beamM: positive(s.beam_m),
+        draughtM: positive(s.draught_m),
+        destination: s.destination || null,
+        imo: imoOf(s.imo),
       })),
   };
 }
