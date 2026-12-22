@@ -32,13 +32,18 @@ export function ShipTime({ ship, onView }: { ship: StageShip; onView: (view: Shi
   const [points, setPoints] = useState<readonly AisTrackPoint[] | null>(null);
   const [accuracy, setAccuracy] = useState<ShipAccuracy | null>(null);
   const [offsetH, setOffsetH] = useState(0);
+  const [unread, setUnread] = useState(false);
 
   useEffect(() => {
     const abort = new AbortController();
     if (/^\d{9}$/.test(ship.mmsi)) {
       fetchAisVesselTrack(ship.mmsi, 192, fetch, abort.signal).then(
         (reply) => setPoints(reply.points),
-        () => !abort.signal.aborted && setPoints([])
+        () => {
+          if (abort.signal.aborted) return;
+          setUnread(true);
+          setPoints([]);
+        }
       );
     } else setPoints([]);
     fetchAccuracy(abort.signal).then(setAccuracy, () => {});
@@ -108,6 +113,11 @@ export function ShipTime({ ship, onView }: { ship: StageShip; onView: (view: Shi
         sliderTestId="world-stage-time"
       />
       {note && <p data-testid="world-stage-time-note" style={{ margin: 0, color: '#9fb9c6' }}>{note}</p>}
+      {unread && (
+        <p data-testid="world-stage-history-unread" style={{ margin: 0, color: '#9fb9c6' }}>
+          {pickLocaleText({ tr: 'Geçmiş konumlar okunamadı: bilinmiyor.', en: 'Past positions could not be read: unknown.' })}
+        </p>
+      )}
     </div>
   );
 }

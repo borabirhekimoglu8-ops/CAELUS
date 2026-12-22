@@ -127,6 +127,13 @@ test.describe('world stage (world_stage)', () => {
     expect(errors).toEqual([]);
   });
 
+  test('says the past is unknown when the history cannot be read', async ({ page }) => {
+    await page.route('**/api/v1/ais/track/**', (route) => route.fulfill({ status: 500, json: { error: 'EDGE_INTERNAL_ERROR' } }));
+    await open(page, 'world_stage');
+    await page.getByTestId('world-stage-fly').click();
+    await expect(page.getByTestId('world-stage-history-unread')).toContainText('unknown');
+  });
+
   test('draws the harbour where it is published and says unknown where it is not', async ({ page }) => {
     const quay = { type: 'Feature', properties: { kind: 'quay' }, geometry: { type: 'LineString', coordinates: [[4.05, 51.95], [4.12, 51.96]] } };
     await page.route('**/api/v1/sea-twin/port-twin?port=NLRTM&layer=osm', (route) => route.fulfill({ json: { ok: true, features: [quay], attribution: '© OpenStreetMap contributors (ODbL)' } }));
