@@ -33,14 +33,15 @@ const UNLOCODE_RE = /^[A-Z]{2}[A-Z0-9]{3}$/;
 
 /**
  * Reads a UN/LOCODE from an AIS destination ("TRIST", "TR IST", "TR-IST", "TRIST>GRPIR" takes the
- * port after the arrow). Free text such as "ISTANBUL" gives null: no port is guessed.
+ * port after the arrow). The code must be in the UN/LOCODE port list: crews also type five-letter
+ * place names ("TUZLA", "MILOS"), and those give null, like any other free text. No port is guessed.
  */
-export function unlocodeFromAisDestination(raw: string | null | undefined): string | null {
+export function unlocodeFromAisDestination(raw: string | null | undefined, knownPorts: ReadonlySet<string>): string | null {
   if (!raw) return null;
   const upper = raw.toUpperCase().trim();
   const target = upper.includes('>') ? upper.split('>').pop() ?? '' : upper;
   const compact = target.replace(/[\s\-_.]/g, '');
-  return UNLOCODE_RE.test(compact) ? compact : null;
+  return UNLOCODE_RE.test(compact) && knownPorts.has(compact) ? compact : null;
 }
 
 export function draftDedupeKey(c: FleetDraftCandidate): string {
@@ -54,6 +55,8 @@ export function prepareFleetDrafts(input: {
   ships: readonly DraftShip[];
   certificates: readonly ShipCertificate[];
   sightings: readonly AisSighting[];
+  /** UN/LOCODEs of the port list; empty when the list could not be read, which gives no agency drafts. */
+  knownPorts: ReadonlySet<string>;
   todayUtc: string;
 }): FleetDraftCandidate[] {
   const out: FleetDraftCandidate[] = [];
@@ -84,7 +87,7 @@ export function prepareFleetDrafts(input: {
       .filter((s) => s.mmsi === ship.mmsi)
       .sort((a, b) => (a.reportedAtUtc < b.reportedAtUtc ? 1 : -1))[0];
     if (!latest) continue;
-    const port = unlocodeFromAisDestination(latest.destination);
+    const port = unlocodeFromAisDestination(latest.destination, input.knownPorts);
     if (!port || !latest.destination) continue;
     out.push({
       kind: 'agency_request',

@@ -6,6 +6,8 @@ function cert(imo: string, kind: string, expiresOn: string | null, extra: Partia
   return { id: `${imo}-${kind}-${expiresOn}`, imo, kind, customTitle: null, number: null, issuedBy: null, issuedOn: null, expiresOn, createdAtUtc: '2026-01-01T00:00:00Z', ...extra };
 }
 
+const PORTS = new Set(['GRPIR', 'TRIST', 'TRMER']);
+
 describe('self-preparing fleet drafts (Prompt 27 B.2 / 24.2)', () => {
   const ships = [
     { id: 'shp_aaaa', imo: '9074729', mmsi: '271000777', status: 'active' },
@@ -25,6 +27,7 @@ describe('self-preparing fleet drafts (Prompt 27 B.2 / 24.2)', () => {
         cert('9100000', 'smc', '2026-12-25'), // sold ship: no draft
       ],
       sightings: [],
+      knownPorts: PORTS,
       todayUtc: '2026-12-21',
     });
     expect(drafts).toEqual([
@@ -34,7 +37,7 @@ describe('self-preparing fleet drafts (Prompt 27 B.2 / 24.2)', () => {
   });
 
   it('drafts an agency request only when the newest AIS destination is a UN/LOCODE', () => {
-    const base = { ships, certificates: [], todayUtc: '2026-12-21' };
+    const base = { ships, certificates: [], knownPorts: PORTS, todayUtc: '2026-12-21' };
     const one = prepareFleetDrafts({
       ...base,
       sightings: [
@@ -51,11 +54,14 @@ describe('self-preparing fleet drafts (Prompt 27 B.2 / 24.2)', () => {
   });
 
   it('reads UN/LOCODEs from AIS text without guessing from place names', () => {
-    expect(unlocodeFromAisDestination('TRIST')).toBe('TRIST');
-    expect(unlocodeFromAisDestination('tr-ist')).toBe('TRIST');
-    expect(unlocodeFromAisDestination('TRIST>GRPIR')).toBe('GRPIR');
-    expect(unlocodeFromAisDestination('PIRAEUS')).toBeNull();
-    expect(unlocodeFromAisDestination('')).toBeNull();
+    expect(unlocodeFromAisDestination('TRIST', PORTS)).toBe('TRIST');
+    expect(unlocodeFromAisDestination('tr-ist', PORTS)).toBe('TRIST');
+    expect(unlocodeFromAisDestination('TRIST>GRPIR', PORTS)).toBe('GRPIR');
+    expect(unlocodeFromAisDestination('PIRAEUS', PORTS)).toBeNull();
+    expect(unlocodeFromAisDestination('', PORTS)).toBeNull();
+    // Five-letter place names seen in live AIS on 22 Dec 2026; none is a UN/LOCODE.
+    for (const name of ['TUZLA', 'GOCEK', 'MILOS', 'LIMAS', 'VOLOS']) expect(unlocodeFromAisDestination(name, PORTS)).toBeNull();
+    expect(unlocodeFromAisDestination('TRIST', new Set())).toBeNull();
     expect(draftDedupeKey({ kind: 'agency_request', ship_id: 'shp_aaaa', payload: { port_unlocode: 'GRPIR', ais_destination: 'x', reported_at: 'y', source: 'z' } })).toBe('agency:shp_aaaa:GRPIR');
   });
 });

@@ -43,7 +43,7 @@ const defaultCheck: RouteChecker = async (route, vessel, waveHeightMeters, speed
 export interface RouteAlternativesPanelProps {
   readonly origin: GlobalPort | null;
   readonly destination: GlobalPort | null;
-  /** The speed the user set for the route (knots). */
+  /** The speed already set for the route (knots); the starting value of the speed field. */
   readonly speedKnots: number | null;
   readonly vessel: VerifiedImoVessel | null;
   readonly routeOptions?: SeaRouteComputeOptions;
@@ -61,6 +61,13 @@ function parseWave(raw: string): number | null {
   const n = Number(raw.replace(',', '.').trim());
   return raw.trim() && Number.isFinite(n) && n >= 0 && n <= 30 ? n : null;
 }
+
+function parseSpeed(raw: string): number | null {
+  const n = Number(raw.replace(',', '.').trim());
+  return raw.trim() && Number.isFinite(n) && n > 0 && n <= 60 ? n : null;
+}
+
+const SPEED_SETTLE_MS = 400;
 
 const fieldStyle: React.CSSProperties = {
   height: '32px',
@@ -91,7 +98,13 @@ export const RouteAlternativesPanel: React.FC<RouteAlternativesPanelProps> = ({
   const [wave, setWave] = useState(initialWaveHeight);
   const [checks, setChecks] = useState<Record<string, CheckState>>({});
   const waveMeters = parseWave(wave);
-  const userSpeed = typeof speedKnots === 'number' && Number.isFinite(speedKnots) && speedKnots > 0 ? speedKnots : null;
+  const [speed, setSpeed] = useState(speedKnots !== null && speedKnots > 0 ? String(speedKnots) : '');
+  const [userSpeed, setUserSpeed] = useState<number | null>(() => parseSpeed(speed));
+  // Routes are computed again for a new speed, so wait until the user stops typing.
+  useEffect(() => {
+    const timer = setTimeout(() => setUserSpeed(parseSpeed(speed)), SPEED_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [speed]);
   // The router needs some speed to time its path points; the screen shows a time and runs the rule
   // check only with the user's own speed.
   const speedForRouter = userSpeed ?? 12;
@@ -105,7 +118,7 @@ export const RouteAlternativesPanel: React.FC<RouteAlternativesPanelProps> = ({
     if (!origin || !destination) return;
     void buildRouteAlternatives(
       (blocked: Passage[]) => compute(origin, destination, speedForRouter, { ...routeOptions, ...(blocked.length ? { blockedPassages: blocked } : {}) }),
-      speedKnots
+      userSpeed
     )
       .then((alts) => {
         if (active) setAlternatives(alts);
@@ -117,7 +130,7 @@ export const RouteAlternativesPanel: React.FC<RouteAlternativesPanelProps> = ({
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [origin?.unlocode, destination?.unlocode, speedKnots, optionsKey, compute]);
+  }, [origin?.unlocode, destination?.unlocode, userSpeed, optionsKey, compute]);
 
   useEffect(() => {
     let active = true;
@@ -168,10 +181,10 @@ export const RouteAlternativesPanel: React.FC<RouteAlternativesPanelProps> = ({
   return (
     <div data-testid="route-alternatives-panel" style={{ display: 'flex', flexDirection: 'column', gap: '14px', color: 'var(--caelus-ink, #E6EEF7)' }}>
       <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'flex-end', fontSize: '12px' }}>
-        <div>
-          <div style={{ color: 'var(--caelus-ink-muted, #9EB3CA)' }}>{copy.speedLabel}</div>
-          <div data-testid="route-alternatives-speed">{userSpeed !== null ? `${fmt.format(userSpeed)} kn` : copy.timeUnknown}</div>
-        </div>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', color: 'var(--caelus-ink-muted, #9EB3CA)' }}>
+          {`${copy.speedLabel} (kn)`}
+          <input data-testid="route-alternatives-speed" inputMode="decimal" value={speed} onChange={(e) => setSpeed(e.target.value)} style={fieldStyle} />
+        </label>
         <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', color: 'var(--caelus-ink-muted, #9EB3CA)' }}>
           {copy.waveLabel}
           <input data-testid="route-alternatives-wave" inputMode="decimal" value={wave} onChange={(e) => setWave(e.target.value)} style={fieldStyle} />
