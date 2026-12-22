@@ -23,7 +23,7 @@ describe('sun layer', () => {
     expect(daylightAt(computePhysicalSolarAngleCore(NOON, 0, 180).elevationDeg)).toBe('night');
     const size = 32;
     const field = shadeField(NOON, size);
-    const pixel = (row: number, column: number) => [...field.slice((row * size + column) * 4, (row * size + column) * 4 + 4)];
+    const pixel = (row: number, column: number) => Array.from(field.subarray((row * size + column) * 4, (row * size + column) * 4 + 4));
     expect(pixel(0, size / 2)[0]).toBe(0); // far north at Greenwich noon: dark
     expect(pixel(size / 2, size / 2)[0]).toBeGreaterThan(0); // equator at Greenwich noon: lit
   });
