@@ -321,7 +321,7 @@ describe('N2 — Navigational warnings diagnostics, partial status, and 3h pack'
       const preserved = JSON.parse(fs.readFileSync(outFile, 'utf8')) as NavWarningsPack;
       expect(preserved.fetched_utc).toBe(oldFetched);
 
-      // Serving that preserved pack after > 6h via KV mirror marks it stale with zero outbound calls
+      // Serving that preserved pack after > 6h via KV mirror marks it stale once live probes fail too
       const kvBytes = new TextEncoder().encode(JSON.stringify(preserved)).buffer;
       const mockKv = {
         get: async (key: string, type?: string) => {
@@ -336,7 +336,7 @@ describe('N2 — Navigational warnings diagnostics, partial status, and 3h pack'
       };
 
       const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
-        throw new Error('Must serve mirrored pack without hitting upstream');
+        throw new Error('upstream unreachable');
       });
       try {
         const execCtx = { waitUntil: () => undefined, passThroughOnException: () => undefined };
@@ -360,7 +360,21 @@ describe('N2 — Navigational warnings diagnostics, partial status, and 3h pack'
         expect(body.fetched_at).toBe(oldFetched);
         expect(body.source).toMatchObject({ status: 'stale', stale: true, reason: 'PACK_STALE' });
         expect(body.warnings[0].geometry).toBeNull();
-        expect(fetchSpy).not.toHaveBeenCalled();
+        expect(fetchSpy).toHaveBeenCalledTimes(NAVWARNING_SOURCES.length);
+
+        // A stale pack must not hide a live source that answers again
+        const liveRes = await onRequestGet(
+          {
+            request: new Request('https://app.caelusmaritime.dev/api/v1/navwarnings'),
+            env: { CAELUS_FLAGS: mockKv },
+          } as unknown as Parameters<typeof onRequestGet>[0],
+          (async (input: RequestInfo | URL) =>
+            String(input).startsWith(NAVWARNING_SOURCES[1].url)
+              ? new Response(JSON.stringify({ items: [] }), { status: 200, headers: { 'content-type': 'application/json' } })
+              : new Response('down', { status: 503 })) as typeof fetch
+        );
+        const liveBody = (await liveRes.json()) as { ok: boolean; stale: boolean; count: number; warnings: unknown[] };
+        expect(liveBody).toMatchObject({ ok: true, stale: false, count: 0, warnings: [] });
 
         // Direct onRequestGet check with clock within 6h confirms fresh pack
         const freshRes = await onRequestGet(
