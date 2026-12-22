@@ -16,6 +16,9 @@ import { StraitList } from './StraitList';
 import { fetchCyclones, type Cyclones } from '../data/cyclones';
 import { drawCyclones } from '../layers/cyclones';
 import { StormList } from './StormList';
+import { fetchPorts, type Port } from '../data/ports';
+import { drawPorts } from '../layers/ports';
+import { PortSearch } from './PortSearch';
 import { createFlights, FLIGHT_MS } from '../flight';
 import { HULL_LENGTH_M, hullPolygon, WAITING_BELOW_KN, wakeLine } from '../layers/hull';
 import { ShipList } from './ShipList';
@@ -36,6 +39,12 @@ const shipStop = (ship: StageShip): WorldStop => ({
   kind: 'ship',
   id: ship.mmsi,
   camera: { lon: ship.lon, lat: ship.lat, zoom: 16.5, pitch: 60, bearing: (ship.headingDeg ?? 0) + 50 },
+});
+
+const portStop = (port: Port): WorldStop => ({
+  kind: 'port',
+  id: port.unlocode,
+  camera: { lon: port.lon, lat: port.lat, zoom: 8, pitch: 0, bearing: 0 },
 });
 
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -91,6 +100,7 @@ export function WorldStage() {
   const [wind, setWind] = useState<SeaGrid<WindGridFile> | null>(null);
   const [windShown, setWindShown] = useState<Bracket | null>(null);
   const windRef = useRef<WindLayer | null>(null);
+  const [ports, setPorts] = useState<readonly Port[]>([]);
   const [cyclones, setCyclones] = useState<Cyclones | null>(null);
   const [straits, setStraits] = useState<readonly Strait[] | null>(null);
 
@@ -263,6 +273,21 @@ export function WorldStage() {
     if (map && mapReady && cyclones) drawCyclones(map, cyclones.status === 'ok' ? cyclones.storms : [], 'ships');
   }, [cyclones, mapReady]);
 
+  useEffect(() => {
+    const abort = new AbortController();
+    void fetchPorts(abort.signal).then((next) => {
+      if (!abort.signal.aborted) setPorts(next);
+    });
+    return () => abort.abort();
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map && mapReady) drawPorts(map, ports, 'ships');
+  }, [ports, mapReady]);
+
+  const port = stop.kind === 'port' ? (ports.find((p) => p.unlocode === stop.id) ?? null) : null;
+
   const pickedWind = picked && wind?.status === 'ok' && windShown ? windAt(wind.file, windShown, picked.lon, picked.lat) : null;
   const air = pickedWind ? windFromUv(pickedWind.u, pickedWind.v) : null;
   const windText = air && pickLocaleText({ tr: `${air.speedKn.toFixed(1)} kn, ${air.fromDeg}° yönünden`, en: `${air.speedKn.toFixed(1)} kn from ${air.fromDeg}°` });
@@ -330,6 +355,13 @@ export function WorldStage() {
             ))}
           </div>
         )}
+        {stop.kind === 'port' && (
+          <div data-testid="world-stage-port">
+            <strong>{port?.name ?? stop.id}</strong>
+            {port && <div>{port.unlocode} · {port.country}</div>}
+          </div>
+        )}
+        {stop.kind === 'planet' && ports.length > 0 && <PortSearch ports={ports} onPick={(p) => goRef.current(portStop(p))} />}
         {stop.kind === 'planet' && cyclones && <StormList cyclones={cyclones} />}
         {stop.kind === 'planet' && straits && <StraitList straits={straits} />}
         {stop.kind === 'planet' && list.length > 0 && <ShipList ships={list} onPick={(ship) => goRef.current(shipStop(ship))} />}
