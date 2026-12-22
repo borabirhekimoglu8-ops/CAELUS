@@ -1,6 +1,6 @@
 # One World: progress ledger
 
-Programme: open CAELUS on one living world (planet → region → ship → future → evidence). One item = one branch = one PR; the owner merges. Read this file first in every session.
+Programme: open CAELUS on one living world (planet → region → ship → future → evidence). One item = one branch = one PR; the One World thread merges its own PRs once every check is green (owner, 22 Dec 2026). Read this file first in every session.
 
 Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 
@@ -8,11 +8,11 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 
 | Item | What | Status |
 |---|---|---|
-| 0 | Facts, open PRs, red checks, function inventory, this ledger | in review (this PR) |
-| 1.1 | Spike in MapLibre v5 (not merged) | todo: waits for the owner's answer to Phase 0 |
-| 1.2 | Extract map creation and lifetime into `src/world/` | todo |
-| 1.3 | Camera stops, URL, Back button | todo |
-| 1.4 | `WorldTime` and the time lever | todo |
+| 0 | Facts, open PRs, red checks, function inventory, this ledger | merged (PR 217) |
+| 1.1 | Spike in MapLibre v5 (not merged) | done: 59 fps average, slowest 5% 59 fps on the owner's Intel UHD 620 |
+| 1.2 | Extract map creation and lifetime into `src/world/` | PR #220 |
+| 1.3 | Camera stops, URL, Back button | PR #221 |
+| 1.4 | `WorldTime` and the time lever | PR #222 |
 | 1.5 | Layer interface and quality ladder | todo |
 | 2.1–2.8 | The living world: waves, wind, sun, ships, chokepoints, cyclones, ports, opening sentence | todo |
 | 3.1–3.4 | Region, ship, future, class-guess fix | todo |
@@ -54,9 +54,9 @@ None. The only other open PR (216) is docs only. Nothing has to be merged before
 
 No threshold or test was changed.
 
-## Open questions
+## Decisions (owner)
 
-1. Self-hosted weather: set it up, or let the contract check treat an unconfigured service as not configured? The second changes a check, so it needs the owner's yes.
+- The self-hosted weather server will not be set up. The daily source check counts it as not set up (PR 219, merged).
 
 ## Function inventory
 

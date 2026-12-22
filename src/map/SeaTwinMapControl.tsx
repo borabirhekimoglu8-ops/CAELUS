@@ -32,6 +32,9 @@ import type { CongestionSummary } from '../domain/seaTwin/congestion';
 import type { WindowStateValue, WindowsSummary } from '../domain/seaTwin/windows';
 import { PORT_TWINS } from '../domain/seaTwin/portTwin';
 import { portRows, windowRows, type PortRow, type WindowRow } from '../domain/seaTwin/portWindowView';
+import { worldClock } from '../world/time/worldTime';
+import { useWorldTime } from '../world/time/useWorldTime';
+import { TimeLever } from '../world/ui/TimeLever';
 
 /**
  * Sea twin future view (prompt 13 §4, Track A2) behind `sea_twin_beta`.
@@ -630,8 +633,7 @@ export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels 
   const c = COPY[pickLang(locale)];
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<Tab>('future');
-  const [timeOffsetH, setTimeOffsetH] = useState<number>(0);
-  const [anchorNowMs, setAnchorNowMs] = useState<number>(() => Date.now());
+  const { offsetH: timeOffsetH, anchorMs: anchorNowMs } = useWorldTime();
   const [acc, setAcc] = useState<AccuracyState>({ kind: 'loading' });
   const [routeCtx, setRouteCtx] = useState<RouteCtxState>({ kind: 'idle' });
   const [queue, setQueue] = useState<QueueState>({ kind: 'idle' });
@@ -645,6 +647,12 @@ export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels 
   const [windows, setWindows] = useState<SummaryState<WindowsSummary>>({ kind: 'idle' });
   const tw = TWIN_COPY[pickLang(locale)];
   const [twinPort, setTwinPort] = useState<string | null>(null);
+
+  // The lever starts live, and leaves the world live when this view goes away.
+  useEffect(() => {
+    worldClock.goLive();
+    return () => worldClock.goLive();
+  }, []);
 
   useEffect(() => {
     if (!enabled || !open || tab !== 'ports' || ports.kind !== 'idle') return;
@@ -768,7 +776,7 @@ export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels 
 
   const items = useMemo(() => {
     if (!open || horizon === 0 || acc.kind !== 'ok' || routeCtx.kind === 'idle' || routeCtx.kind === 'loading') return null;
-    const now = Date.now();
+    const now = worldClock.now();
     const ctx = routeCtx.kind === 'ok' ? routeCtx.ctx : {};
     return projectFleet(vessels.map((v) => toFutureVessel(v, now)), horizon, acc.data, now, ctx);
   }, [open, horizon, acc, routeCtx, vessels]);
@@ -781,7 +789,7 @@ export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels 
   // Live queue on the map while the queue tab is open (Track A2 strait queue map view).
   const queueOnMap = enabled && open && tab === 'queue';
   const live = useMemo<LiveQueue | null>(
-    () => (queueOnMap ? liveQueue(vessels.map((v) => toFutureVessel(v, Date.now())), Date.now()) : null),
+    () => (queueOnMap ? liveQueue(vessels.map((v) => toFutureVessel(v, worldClock.now())), worldClock.now()) : null),
     [queueOnMap, vessels]
   );
 
@@ -873,8 +881,7 @@ export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels 
         aria-expanded={open}
         onClick={() => {
           setOpen((v) => !v);
-          setTimeOffsetH(0);
-          setAnchorNowMs(Date.now());
+          worldClock.goLive();
         }}
         style={{
           background: open ? '#FBBF24' : 'rgba(0, 0, 0, 0.86)',
@@ -914,7 +921,7 @@ export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels 
               type="button"
               onClick={() => {
                 setOpen(false);
-                setTimeOffsetH(0);
+                worldClock.setOffsetH(0);
               }}
               style={{ background: 'transparent', color: '#D6D3D1', border: '1px solid #57534E', borderRadius: '0px', padding: '2px 6px', fontSize: '11px', cursor: 'pointer' }}
             >
@@ -955,7 +962,7 @@ export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels 
                         disabled={!measured}
                         aria-pressed={active}
                         title={measured ? undefined : c.notMeasured}
-                        onClick={() => setTimeOffsetH(h)}
+                        onClick={() => worldClock.setOffsetH(h)}
                         style={{
                           background: active ? '#FBBF24' : 'transparent',
                           color: active ? '#1C1917' : measured ? '#FDE68A' : '#A8A29E',
@@ -988,37 +995,15 @@ export function SeaTwinMapControl({ map, styleVersion, locale, enabled, vessels 
                   background: 'rgba(28, 25, 23, 0.72)',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', color: '#D6D3D1' }}>
-                  <span>{sliderBounds.minOffsetHours < 0 ? c.pastHours(sliderBounds.minOffsetHours) : c.now}</span>
-                  <strong
-                    data-testid="sea-twin-slider-value"
-                    style={{ color: timeOffsetH < 0 ? '#38BDF8' : '#FDE68A' }}
-                  >
-                    {timeOffsetH < 0 ? c.pastHours(timeOffsetH) : timeOffsetH === 0 ? c.now : c.hours(timeOffsetH)}
-                  </strong>
-                  <span>{sliderBounds.maxOffsetHours > 0 ? c.hours(sliderBounds.maxOffsetHours) : c.now}</span>
-                </div>
-                <input
-                  type="range"
-                  data-testid="sea-twin-time-slider"
-                  aria-label={c.sliderLabel}
-                  min={sliderBounds.minOffsetHours}
-                  max={sliderBounds.maxOffsetHours}
-                  step={1}
-                  value={Math.max(sliderBounds.minOffsetHours, Math.min(sliderBounds.maxOffsetHours, timeOffsetH))}
-                  disabled={sliderBounds.minOffsetHours === 0 && sliderBounds.maxOffsetHours === 0}
-                  onChange={(e) =>
-                    setTimeOffsetH(snapTimeSliderValue(Number(e.currentTarget.value), sliderBounds, offered))
-                  }
-                  style={{
-                    width: '100%',
-                    accentColor: timeOffsetH < 0 ? '#38BDF8' : '#FBBF24',
-                    borderRadius: '0px',
-                    cursor:
-                      sliderBounds.minOffsetHours === 0 && sliderBounds.maxOffsetHours === 0
-                        ? 'not-allowed'
-                        : 'pointer',
-                  }}
+                <TimeLever
+                  offsetH={timeOffsetH}
+                  minOffsetH={sliderBounds.minOffsetHours}
+                  maxOffsetH={sliderBounds.maxOffsetHours}
+                  format={(h) => (h < 0 ? c.pastHours(h) : h === 0 ? c.now : c.hours(h))}
+                  onMove={(raw) => worldClock.setOffsetH(snapTimeSliderValue(raw, sliderBounds, offered))}
+                  ariaLabel={c.sliderLabel}
+                  valueTestId="sea-twin-slider-value"
+                  sliderTestId="sea-twin-time-slider"
                 />
                 {coverage.kind === 'loading' && (
                   <span style={{ color: '#A8A29E', fontSize: '11px' }}>{c.pastCoverageLoading}</span>
