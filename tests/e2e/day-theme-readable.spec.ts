@@ -54,3 +54,15 @@ test("the feature list in the settings panel stays inside its box on a phone", a
   });
   expect(spill).toBeLessThanOrEqual(0);
 });
+
+test("the open settings panel does not push menu items under the rail toggle on a short screen", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await openDay(page);
+  const covered = await page.getByTestId("primary-navigation-rail").evaluate((rail) => {
+    const toggle = rail.querySelector('[data-testid="primary-rail-toggle"]')!.getBoundingClientRect();
+    return Array.from(rail.querySelectorAll<HTMLElement>("[data-rail-tier]"))
+      .filter((item) => item.getBoundingClientRect().bottom > toggle.top)
+      .map((item) => item.dataset.testid);
+  });
+  expect(covered).toEqual([]);
+});
