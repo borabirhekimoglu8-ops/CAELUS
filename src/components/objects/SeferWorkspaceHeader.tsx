@@ -255,13 +255,14 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
 
     setPortBundle((prev) => ({ ...prev, loading: true }));
 
-    const imoParam = selectedShipImo && /^\d{7}$/.test(selectedShipImo) ? selectedShipImo : '9074729';
+    // Without a ship the server answers for the port alone; document counts then stay unknown.
+    const imoParam = selectedShipImo && /^\d{7}$/.test(selectedShipImo) ? `imo=${selectedShipImo}&` : '';
     // One slow live source must not hold the whole port page: each gets PORT_SOURCE_TIMEOUT_MS and
     // then shows as unknown, instead of every card waiting for the slowest one.
     const safeJson = (url: string) => fetchJsonWithin(url, PORT_SOURCE_TIMEOUT_MS, ctrl.signal);
 
     void Promise.all([
-      safeJson(`/api/v1/port-entry/requirements?imo=${imoParam}&unlocode=${encodeURIComponent(targetPort.unlocode)}`),
+      safeJson(`/api/v1/port-entry/requirements?${imoParam}unlocode=${encodeURIComponent(targetPort.unlocode)}`),
       safeJson(`/api/v1/sea-state?lat=${targetPort.lat}&lon=${targetPort.lon}&hours=36`),
       safeJson(`/api/v1/entities?unlocode=${encodeURIComponent(targetPort.unlocode)}&portName=${encodeURIComponent(targetPort.name)}`),
       safeJson(`/api/v1/ports/activity?unlocode=${encodeURIComponent(targetPort.unlocode)}`),

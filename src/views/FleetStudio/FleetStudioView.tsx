@@ -330,14 +330,20 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   const [vesselName, setVesselName] = useState<string>('');
   const [imoInput, setImoInput] = useState<string>('');
   const [mmsiInput, setMmsiInput] = useState<string>('');
-  const [flagInput, setFlagInput] = useState<string>('TR');
+  const [flagInput, setFlagInput] = useState<string>('');
   const [classSociety, setClassSociety] = useState<ClassificationSocietyId | null>(null);
-  const [hullArchetype, setHullArchetype] = useState<HullArchetype>('HSC_CATAMARAN');
-  const [loaMeters, setLoaMeters] = useState<number>(42.0);
-  const [beamMeters, setBeamMeters] = useState<number>(11.2);
-  const [draftMeters, setDraftMeters] = useState<number>(2.1);
+  // Null until somebody says what kind of ship it is; the empty stage still needs one hull shape to draw.
+  const [hullChoice, setHullChoice] = useState<HullArchetype | null>(null);
+  const hullArchetype: HullArchetype = hullChoice ?? 'HSC_CATAMARAN';
+  // 0 = not given yet. Shown as a dash; no model is built and nothing is sealed until all three are known.
+  const [loaMeters, setLoaMeters] = useState<number>(0);
+  const [beamMeters, setBeamMeters] = useState<number>(0);
+  const [draftMeters, setDraftMeters] = useState<number>(0);
+  const sizeKnown = loaMeters > 0 && beamMeters > 0 && draftMeters > 0;
+  const [sizeAsked, setSizeAsked] = useState<boolean>(false);
+  const [photoAwaitingSize, setPhotoAwaitingSize] = useState<boolean>(false);
   const [serviceSpeedKnots, setServiceSpeedKnots] = useState<number>(0);
-  const [paxCapacity, setPaxCapacity] = useState<number>(380);
+  const [paxCapacity, setPaxCapacity] = useState<number>(0);
   const [carCapacity, setCarCapacity] = useState<number>(0);
   const [flipBowZ, setFlipBowZ] = useState<boolean>(false);
   const [photoBowSide, setPhotoBowSide] = useState<'left' | 'right' | null>(null);
@@ -389,6 +395,14 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
     setOpenStage(firstOpen === -1 ? 4 : firstOpen + 1);
   }, [firstOpen]);
 
+  const applySealedParticulars = (rec: SealedFleetVesselRecord) => {
+    setFlagInput(rec.flag);
+    setHullChoice(rec.shipTypeText === null ? null : rec.hullArchetype);
+    setLoaMeters(rec.loaMeters);
+    setBeamMeters(rec.beamMeters);
+    setDraftMeters(rec.draftMeters);
+  };
+
   // Task 11 PR 3: Hydrate IMO/vessel query when routed from top-center Çekirdek bar
   useEffect(() => {
     if (!pendingCoreShipQuery) return;
@@ -398,7 +412,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
       const sealed = vault.vessels.find((v) => v.imo === digits);
       if (sealed) {
         setVesselName(sealed.name);
-        setFlagInput(sealed.flag || 'TR');
+        applySealedParticulars(sealed);
       }
     } else {
       const qLower = pendingCoreShipQuery.trim().toLowerCase();
@@ -406,7 +420,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
       if (sealed) {
         setImoInput(sealed.imo);
         setVesselName(sealed.name);
-        setFlagInput(sealed.flag || 'TR');
+        applySealedParticulars(sealed);
       }
     }
   }, [pendingCoreShipQuery, vault.vessels]);
@@ -417,10 +431,10 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         imo: cleanImo,
         name: vesselName.trim() || officialIdentity?.name || `IMO ${cleanImo}`,
         flagIso2: officialIdentity?.flagIso2 ?? (flagInput || null),
-        shipType: hullArchetype,
-        loaMeters,
-        beamMeters,
-        draftMeters,
+        shipType: hullChoice,
+        loaMeters: loaMeters || null,
+        beamMeters: beamMeters || null,
+        draftMeters: draftMeters || null,
       };
     }
     if (selectedVessel) {
@@ -428,7 +442,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         imo: selectedVessel.imo,
         name: selectedVessel.name,
         flagIso2: selectedVessel.flag ?? null,
-        shipType: selectedVessel.hullType ?? null,
+        shipType: selectedVessel.shipTypeUnknown ? null : selectedVessel.hullType ?? null,
         loaMeters: selectedVessel.hasVerifiedParticulars ? selectedVessel.loaMeters : null,
         beamMeters: selectedVessel.hasVerifiedParticulars ? selectedVessel.beamMeters : null,
         draftMeters: selectedVessel.hasVerifiedParticulars ? selectedVessel.draftMeters : null,
@@ -441,7 +455,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
     vesselName,
     officialIdentity,
     flagInput,
-    hullArchetype,
+    hullChoice,
     loaMeters,
     beamMeters,
     draftMeters,
@@ -449,7 +463,8 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   ]);
 
   const homePort = activeCompany ? getPortByUnlocode(activeCompany.homePortUnLocode) : null;
-  const effectiveBerthDepth = activeBerthDepthMeters ?? homePort?.maxDepthMeters ?? Math.max(10, draftMeters + 3.5);
+  const knownBerthDepth = activeBerthDepthMeters ?? homePort?.maxDepthMeters ?? null;
+  const effectiveBerthDepth = knownBerthDepth ?? Math.max(10, draftMeters + 3.5);
   const activePortUnlocode = activeCompany?.homePortUnLocode ?? 'TRIST';
 
   // Live sea state for the digital twin's motion: at the ship's last AIS position, or (from the
@@ -479,7 +494,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   // Best-effort live Ada SPARK C-ABI verification via CARBON daemon when dimensions/IMO update
   useEffect(() => {
     const isJsdom = typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
-    if (isJsdom || cleanImo.length !== 7) {
+    if (isJsdom || cleanImo.length !== 7 || !sizeKnown) {
       setDaemonSparkVerdict(null);
       return;
     }
@@ -501,7 +516,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [cleanImo, loaMeters, beamMeters, draftMeters, effectiveBerthDepth, activePortUnlocode]);
+  }, [cleanImo, sizeKnown, loaMeters, beamMeters, draftMeters, effectiveBerthDepth, activePortUnlocode]);
 
   const formalGate = useMemo(
     () =>
@@ -538,6 +553,18 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   const activeExecutionTier: ExecutionTier =
     forgedOutcome?.executionTier ?? 'CPU_NATIVE_INT8';
 
+  // Say what is missing next to the button that was pressed, and take the user to the first empty box.
+  const askForSize = () => {
+    setSizeAsked(true);
+    setOpenStage(2);
+    const missing = !(loaMeters > 0) ? 'loa' : !(beamMeters > 0) ? 'beam' : 'draft';
+    setTimeout(() => {
+      const box = document.querySelector<HTMLInputElement>(`[data-testid="fleet-${missing}-input"]`);
+      box?.scrollIntoView?.({ block: 'center' });
+      box?.focus({ preventScroll: true });
+    }, 0);
+  };
+
   const runAdaptiveForge = async (
     overridePhoto?: File | null,
     forceParametric = false,
@@ -558,6 +585,13 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
     const effLoa = overrideSpec?.loaMeters ?? loaMeters;
     const effBeam = overrideSpec?.beamMeters ?? beamMeters;
     const effDraft = overrideSpec?.draftMeters ?? draftMeters;
+    if (!(effLoa > 0 && effBeam > 0 && effDraft > 0)) {
+      // A model of a made-up size is worse than none: keep the photo, ask for the size, build after that.
+      setPhotoAwaitingSize(!forceParametric && Boolean(overridePhoto !== undefined ? overridePhoto : photoFile));
+      askForSize();
+      return;
+    }
+    setPhotoAwaitingSize(false);
     const effName = overrideSpec?.vesselName?.trim() || vesselName.trim() || `IMO ${imoNum}`;
     setForging(true);
     setForgeError(null);
@@ -967,13 +1001,17 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
     setImoSearchQuery(s.imo);
     setVesselName(s.name);
     setMmsiInput(s.mmsi ? String(s.mmsi) : '');
-    if (s.flag_iso2) setFlagInput(String(s.flag_iso2));
-    if (typeof s.loa_m === 'number') setLoaMeters(s.loa_m);
-    if (typeof s.beam_m === 'number') setBeamMeters(s.beam_m);
-    if (typeof s.draft_m === 'number') setDraftMeters(s.draft_m);
-    if (typeof s.service_speed_kn === 'number') setServiceSpeedKnots(s.service_speed_kn);
-    if (typeof s.passengers === 'number') setPaxCapacity(s.passengers);
-    if (typeof s.cars === 'number') setCarCapacity(s.cars);
+    // What the company did not enter stays unknown; it must not keep the previous ship's value.
+    const loa = typeof s.loa_m === 'number' ? s.loa_m : 0;
+    const beam = typeof s.beam_m === 'number' ? s.beam_m : 0;
+    const draft = typeof s.draft_m === 'number' ? s.draft_m : 0;
+    setFlagInput(s.flag_iso2 ? String(s.flag_iso2) : '');
+    setLoaMeters(loa);
+    setBeamMeters(beam);
+    setDraftMeters(draft);
+    setServiceSpeedKnots(typeof s.service_speed_kn === 'number' ? s.service_speed_kn : 0);
+    setPaxCapacity(typeof s.passengers === 'number' ? s.passengers : 0);
+    setCarCapacity(typeof s.cars === 'number' ? s.cars : 0);
     setForgedOutcome(null);
     if (sel.otherSidePhoto) {
       setOtherSideFile(new File([sel.otherSidePhoto], `${s.name} · 2`, { type: sel.otherSidePhoto.type }));
@@ -992,9 +1030,9 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
       await runAdaptiveForge(f, false, {
         imoNumber: Number(s.imo),
         vesselName: s.name,
-        ...(typeof s.loa_m === 'number' ? { loaMeters: s.loa_m } : {}),
-        ...(typeof s.beam_m === 'number' ? { beamMeters: s.beam_m } : {}),
-        ...(typeof s.draft_m === 'number' ? { draftMeters: s.draft_m } : {}),
+        loaMeters: loa,
+        beamMeters: beam,
+        draftMeters: draft,
         ...(sel.otherSidePhoto ? { otherSideFile: new File([sel.otherSidePhoto], `${s.name} · 2`, { type: sel.otherSidePhoto.type }) } : {}),
       });
     } else {
@@ -1044,8 +1082,23 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
     }
   };
 
+  // The photo arrived before the size: build its model once all three numbers are in and typing has stopped.
+  const buildAwaitingPhotoRef = useRef<() => void>(() => {});
+  buildAwaitingPhotoRef.current = () => {
+    void runAdaptiveForge(photoFile, false);
+  };
+  useEffect(() => {
+    if (!photoAwaitingSize || !sizeKnown) return;
+    const timer = setTimeout(() => buildAwaitingPhotoRef.current(), 1200);
+    return () => clearTimeout(timer);
+  }, [photoAwaitingSize, sizeKnown, loaMeters, beamMeters, draftMeters]);
+
   const handleCustomCadSelected = async (file: File | null | undefined) => {
     if (!file) return;
+    if (!sizeKnown) {
+      askForSize();
+      return;
+    }
     const imoNum = imoIsValid ? Number(cleanImo) : 9000007;
     setForging(true);
     setForgeError(null);
@@ -1186,10 +1239,10 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
     );
   };
 
-  const canSealVault = Boolean(activeCompany && imoIsValid && forgedOutcome && vesselName.trim().length >= 2);
+  const canSealVault = Boolean(activeCompany && imoIsValid && sizeKnown && forgedOutcome && vesselName.trim().length >= 2);
 
   const handleSealToVault = async (): Promise<VerifiedImoVessel | null> => {
-    if (!activeCompany || !imoIsValid || !forgedOutcome || vesselName.trim().length < 2) {
+    if (!activeCompany || !imoIsValid || !sizeKnown || !forgedOutcome || vesselName.trim().length < 2) {
       setForgeError(tf('fleet-seal-validation-err'));
       return null;
     }
@@ -1202,6 +1255,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
       flag: flagInput,
       classificationSociety: classSociety,
       hullArchetype,
+      shipTypeText: hullChoice ? undefined : null,
       loaMeters,
       beamMeters,
       draftMeters,
@@ -1233,12 +1287,8 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
     setVesselName(rec.name);
     setImoInput(rec.imo);
     setMmsiInput(rec.mmsi);
-    setFlagInput(rec.flag);
+    applySealedParticulars(rec);
     setClassSociety(rec.classificationSociety);
-    setHullArchetype(rec.hullArchetype);
-    setLoaMeters(rec.loaMeters);
-    setBeamMeters(rec.beamMeters);
-    setDraftMeters(rec.draftMeters);
     setServiceSpeedKnots(rec.serviceSpeedKnots);
     setPaxCapacity(rec.paxCapacity);
     setCarCapacity(rec.carCapacity);
@@ -1466,7 +1516,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             imo={imoIsValid ? cleanImo : ''}
             facts={[
               officialIdentity?.flagIso2 ?? '',
-              loaMeters && imoIsValid ? `${loaMeters} × ${beamMeters} m` : '',
+              loaMeters && beamMeters && imoIsValid ? `${loaMeters} × ${beamMeters} m` : '',
               officialIdentity?.buildYear ? String(officialIdentity.buildYear) : '',
             ].filter(Boolean)}
             photoUrl={photoPreviewUrl}
@@ -1760,10 +1810,11 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                 <select
                   data-testid="fleet-archetype-select"
                   className="caelus-input"
-                  value={hullArchetype}
-                  onChange={(e) => setHullArchetype(e.target.value as HullArchetype)}
+                  value={hullChoice ?? ''}
+                  onChange={(e) => setHullChoice((e.target.value || null) as HullArchetype | null)}
                   style={{ fontSize: '12px', height: '32px', padding: '0 8px' }}
                 >
+                  <option value="">—</option>
                   {ARCHETYPE_OPTIONS.map((opt) => (
                     <option key={opt.id} value={opt.id}>
                       {tf(opt.key)}
@@ -1781,7 +1832,8 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                   max={460}
                   data-testid="fleet-loa-input"
                   className="caelus-input caelus-telemetry-num"
-                  value={loaMeters}
+                  value={loaMeters || ''}
+                  placeholder="—"
                   onChange={(e) => setLoaMeters(Number(e.target.value) || 0)}
                   style={{ fontSize: '12px' }}
                 />
@@ -1796,7 +1848,8 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                   max={75}
                   data-testid="fleet-beam-input"
                   className="caelus-input caelus-telemetry-num"
-                  value={beamMeters}
+                  value={beamMeters || ''}
+                  placeholder="—"
                   onChange={(e) => setBeamMeters(Number(e.target.value) || 0)}
                   style={{ fontSize: '12px' }}
                 />
@@ -1811,7 +1864,8 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                   max={30}
                   data-testid="fleet-draft-input"
                   className="caelus-input caelus-telemetry-num"
-                  value={draftMeters}
+                  value={draftMeters || ''}
+                  placeholder="—"
                   onChange={(e) => setDraftMeters(Number(e.target.value) || 0)}
                   style={{ fontSize: '12px' }}
                 />
@@ -1842,7 +1896,8 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                   max={5000}
                   data-testid="fleet-pax-input"
                   className="caelus-input caelus-telemetry-num"
-                  value={paxCapacity}
+                  value={paxCapacity || ''}
+                  placeholder="—"
                   onChange={(e) => setPaxCapacity(Math.max(0, Number(e.target.value) || 0))}
                   style={{ fontSize: '12px' }}
                 />
@@ -2277,7 +2332,17 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         <footer
           data-testid="fleet-studio-sticky-footer"
           className="caelus-fleet-studio-footer"
+          style={{ flexWrap: 'wrap' }}
         >
+          {sizeAsked && !sizeKnown && (
+            <div
+              role="alert"
+              data-testid="fleet-size-required"
+              style={{ flex: '1 0 100%', fontSize: '12px', lineHeight: 1.45, color: '#FBBF24' }}
+            >
+              {tf('fleet-size-required-err')}
+            </div>
+          )}
           <button
             type="button"
             data-testid="fleet-btn-parametric-fallback"
@@ -2355,6 +2420,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
         loaMeters={loaMeters}
         beamMeters={beamMeters}
         draftMeters={draftMeters}
+        berthDepthKnown={knownBerthDepth !== null}
         brandColorHex={activeCompany?.brandColorHex ?? '#38BDF8'}
         flipBowZ={flipBowZ}
         glbBuffer={forgedOutcome?.glbArrayBuffer ?? null}

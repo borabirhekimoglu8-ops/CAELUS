@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  normalizeFlagIso3166,
   sealedRecordToVerifiedImoVessel,
   toCarbonVesselFleetRecord,
   type SealedFleetVesselRecord,
 } from '../../src/data/fleetVaultStore';
+import { vesselCategoryFromShipTypeText } from '../../src/domain/onboarding/shipTypeText';
 import { formatVesselMetric, mapApiVesselToVerifiedImoVessel } from '../../src/data/imoVesselsRegistry';
 
 const record: SealedFleetVesselRecord = {
@@ -69,6 +71,31 @@ describe('a saved ship shows only values that have a source', () => {
         classificationSociety: 'RINA',
       }),
     ).toMatchObject({ yearBuilt: 1996, grossTonnage: 15899, serviceSpeedKnots: 13.5, classificationSociety: 'RINA' });
+  });
+
+  it('does not call a ship of unknown type a tanker, or an unknown flag Turkish', () => {
+    expect(sealedRecordToVerifiedImoVessel({ ...record, shipTypeText: null, flag: '', companyLegalName: '' })).toMatchObject({
+      vesselClassLabel: '—',
+      shipTypeUnknown: true,
+      flag: '—',
+      operator: '—',
+    });
+    expect(sealedRecordToVerifiedImoVessel({ ...record, shipTypeText: 'container ship' })).toMatchObject({
+      vesselClassLabel: 'container ship',
+      hullType: 'container_ulcv',
+      shipTypeUnknown: false,
+    });
+    expect(sealedRecordToVerifiedImoVessel(record)).toMatchObject({ vesselClassLabel: 'CARGO TANKER', shipTypeUnknown: false });
+    expect(normalizeFlagIso3166('')).toBe('');
+    expect(() => toCarbonVesselFleetRecord({ ...record, classificationSociety: 'RINA', flag: '' })).toThrow('VESSEL_FLAG_UNKNOWN');
+  });
+
+  it('reads the hull category from the registry type and guesses nothing else', () => {
+    expect(
+      ['oil tanker', 'LNG carrier', 'container ship', 'bulk carrier', 'ferry ship', 'high-speed craft', 'ship', '', null].map(
+        vesselCategoryFromShipTypeText,
+      ),
+    ).toEqual(['product_tanker', 'lng_carrier', 'container_ulcv', 'bulk_carrier', 'monohull_ropax', 'catamaran_hsc', null, null, null]);
   });
 
   it('never sends the daemon a class it was not given', () => {

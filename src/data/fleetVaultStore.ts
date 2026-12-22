@@ -24,6 +24,7 @@ import type {
   ClassificationSocietyId,
   VerifiedImoVessel,
 } from './imoVesselsRegistry';
+import { vesselCategoryFromShipTypeText } from '../domain/onboarding/shipTypeText';
 import { validateImoNumber } from './imoVesselsRegistry';
 import { sha256HexSync } from '../core/provenance';
 import { resolveDaemonAuthHeaders } from '../core/daemonBridgeClient';
@@ -43,6 +44,8 @@ export interface SealedFleetVesselRecord {
   /** Null when neither a source nor the user named it. */
   readonly classificationSociety: ClassificationSocietyId | null;
   readonly hullArchetype: HullArchetype;
+  /** Ship type as a registry wrote it; null when nobody knows it; absent when the user picked the hull type. */
+  readonly shipTypeText?: string | null;
   readonly loaMeters: number;
   readonly beamMeters: number;
   readonly draftMeters: number;
@@ -82,11 +85,11 @@ export function normalizeCompanyId(raw: string): string {
 }
 
 /**
- * Normalizes an ISO 3166-1 alpha-2 maritime flag code (`^[A-Z]{2}$`).
+ * Normalizes an ISO 3166-1 alpha-2 maritime flag code (`^[A-Z]{2}$`); empty when it is not known.
  */
 export function normalizeFlagIso3166(raw: string): string {
   const clean = raw.trim().toUpperCase().replace(/[^A-Z]/g, '').slice(0, 2);
-  return clean.length === 2 ? clean : 'TR';
+  return clean.length === 2 ? clean : '';
 }
 
 /**
@@ -128,6 +131,7 @@ export function toCarbonVesselFleetRecord(
   rec: SealedFleetVesselRecord
 ): CarbonVesselFleetRecordWire {
   if (!rec.classificationSociety) throw new Error('VESSEL_CLASS_UNKNOWN');
+  if (!normalizeFlagIso3166(rec.flag)) throw new Error('VESSEL_FLAG_UNKNOWN');
   const imoNum = Number(rec.imo.replace(/\D/g, ''));
   const mmsiNum = rec.mmsi && /^\d{9}$/.test(rec.mmsi) ? Number(rec.mmsi) : null;
   const flagIso = normalizeFlagIso3166(rec.flag);
@@ -435,10 +439,12 @@ export function sealedRecordToVerifiedImoVessel(
     imo: rec.imo,
     mmsi: rec.mmsi || '—',
     name: rec.name,
-    operator: rec.companyLegalName,
-    flag: rec.flag || 'TR',
-    vesselClassLabel: rec.hullArchetype.replace(/_/g, ' '),
-    hullType: hullArchetypeToVesselCategory(rec.hullArchetype),
+    operator: rec.companyLegalName || '—',
+    flag: rec.flag || '—',
+    vesselClassLabel:
+      rec.shipTypeText === undefined ? rec.hullArchetype.replace(/_/g, ' ') : rec.shipTypeText ?? '—',
+    shipTypeUnknown: rec.shipTypeText === null,
+    hullType: vesselCategoryFromShipTypeText(rec.shipTypeText) ?? hullArchetypeToVesselCategory(rec.hullArchetype),
     // Same convention as mapApiVesselToVerifiedImoVessel: 0 or a dash when no source gives the value.
     yearBuilt: rec.yearBuilt ?? 0,
     builder: '—',
@@ -459,7 +465,7 @@ export function sealedRecordToVerifiedImoVessel(
     photoUrl: rec.photoPreviewDataUrl || '',
     photoSha256: rec.glbSha256,
     photoRegistry: 'USER_VAULT',
-    photoAttribution: `${rec.companyLegalName} · USER_VAULT · IMO ${rec.imo}`,
+    photoAttribution: [rec.companyLegalName, 'USER_VAULT', `IMO ${rec.imo}`].filter(Boolean).join(' · '),
     photoStatus: rec.photoPreviewDataUrl ? 'loaded' : 'silhouette',
     companyId: rec.companyId,
     brandColorHex: rec.brandColorHex,
@@ -646,7 +652,7 @@ function createFleetVaultStore() {
           companyLogoDataUrl: comp?.logoDataUrl ?? existing?.companyLogoDataUrl ?? null,
           name: rv.vesselName,
           mmsi: rv.mmsi ? String(rv.mmsi) : '',
-          flag: normalizeFlagIso3166(rv.flagIso3166 || 'TR'),
+          flag: normalizeFlagIso3166(rv.flagIso3166 ?? ''),
           classificationSociety: (rv.classSociety as ClassificationSocietyId) || null,
           hullArchetype: rv.hullArchetype,
           loaMeters: Number((rv.loaMm / 1000).toFixed(2)),
@@ -799,6 +805,7 @@ function createFleetVaultStore() {
     flag: string;
     classificationSociety: ClassificationSocietyId | null;
     hullArchetype: HullArchetype;
+    shipTypeText?: string | null;
     loaMeters: number;
     beamMeters: number;
     draftMeters: number;
@@ -876,6 +883,7 @@ function createFleetVaultStore() {
       flag: normalizeFlagIso3166(input.flag),
       classificationSociety: input.classificationSociety,
       hullArchetype: input.hullArchetype,
+      shipTypeText: input.shipTypeText,
       loaMeters: Number(input.loaMeters.toFixed(2)),
       beamMeters: Number(input.beamMeters.toFixed(2)),
       draftMeters: Number(input.draftMeters.toFixed(2)),

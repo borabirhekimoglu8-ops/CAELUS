@@ -286,7 +286,7 @@ export function evaluateFormalVesselSafetyGate(params: {
       engine: 'ADA_SPARK',
       label: 'Principal Dimensions Range & Hull Slenderness (L/B)',
       passed: dimsPositive && ratioValid,
-      measured: `${loa.toFixed(1)}×${beam.toFixed(1)}×${draft.toFixed(2)} m (L/B ${lbRatio})`,
+      measured: !(loa > 0 && beam > 0 && draft > 0) ? '—' : `${loa.toFixed(1)}×${beam.toFixed(1)}×${draft.toFixed(2)} m (L/B ${lbRatio})`,
       limit: '5..450 m · L/B 2.0..14.0',
     },
     {
@@ -294,7 +294,7 @@ export function evaluateFormalVesselSafetyGate(params: {
       engine: 'Z3_SMT',
       label: 'Under-Keel Clearance (UKC = Depth − Draft − Squat)',
       passed: effectiveUkcCleared,
-      measured: `${effectiveUkcMeters.toFixed(2)} m`,
+      measured: draft > 0 ? `${effectiveUkcMeters.toFixed(2)} m` : '—',
       limit: `>= ${requiredUkcMeters.toFixed(2)} m`,
     },
     {
@@ -302,7 +302,7 @@ export function evaluateFormalVesselSafetyGate(params: {
       engine: 'LEAN4',
       label: 'IMO IS Code Intact Transverse Metacentric Height (GM)',
       passed: gmCleared,
-      measured: `${estimatedGmMeters.toFixed(2)} m`,
+      measured: beam > 0 && draft > 0 ? `${estimatedGmMeters.toFixed(2)} m` : '—',
       limit: '>= 0.15 m',
     },
     {
