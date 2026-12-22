@@ -16,8 +16,9 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | 1.5 | Layer interface and quality ladder | merged (PR 226) |
 | 1.6 | Planet-to-ship flight in the app behind `world_stage` (Phase 1 acceptance) | merged (PR 227; land fix PR 234) |
 | 2.1 | Sea light from the model wave grid | merged (PR 235) |
-| 2.2 | Wind streamlines from the model wind grid | in review |
-| 2.3–2.8 | The living world: sun, ships, chokepoints, cyclones, ports, opening sentence | todo |
+| 2.2 | Wind streamlines from the model wind grid | merged (PR 237) |
+| 2.3 | Real day, dusk and night | in review |
+| 2.4–2.8 | The living world: ships, chokepoints, cyclones, ports, opening sentence | todo |
 | 3.1–3.4 | Region, ship, future, class-guess fix | todo |
 | 4.1–4.3 | Ports | todo |
 | 5.1–5.6 | Front door, parity check, `world_stage` | todo |
