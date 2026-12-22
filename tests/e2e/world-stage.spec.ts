@@ -22,10 +22,26 @@ const AIS = {
   ],
 };
 
-async function open(page: Page, flags: string) {
+/** A coarse wave field in the endpoint's envelope, valid now. */
+function wavesReply() {
+  const nlat = 63;
+  const nlon = 144;
+  const wave_height_m = Array.from({ length: nlat * nlon }, (_, i) => Math.round((1 + 2.5 * (1 + Math.sin(i / 37))) * 10) / 10);
+  return {
+    status: 'ok',
+    stale: false,
+    attribution: 'fixture',
+    data: { version: 1, generated_utc: new Date().toISOString(), model: 'fixture-waves', step_deg: 2.5, lat_min: -77.5, lon_min: -180, nlat, nlon, steps: [{ valid_utc: new Date().toISOString(), wave_height_m }] },
+  };
+}
+
+async function open(page: Page, flags: string, waves: unknown = wavesReply()) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route('**/api/v1/ais/aegean-marmara', (route) => route.fulfill({ json: AIS }));
+  await page.route('**/api/v1/sea-layers/waves', (route) =>
+    waves ? route.fulfill({ json: waves }) : route.fulfill({ status: 404, json: { ok: false, error: 'FEATURE_OFF' } })
+  );
   await page.goto(`/?flags=${flags}#/world`);
   return errors;
 }
@@ -54,6 +70,22 @@ test.describe('world stage (world_stage)', () => {
     await page.goBack();
     await expect(page.getByTestId('world-stage')).toHaveAttribute('data-stop', 'planet');
     await expect(page.locator('canvas')).toHaveCount(1);
+    expect(errors).toEqual([]);
+  });
+
+  test('shows the model behind the sea light and the height at a tapped point', async ({ page }) => {
+    await open(page, 'world_stage');
+    const line = page.getByTestId('world-stage-waves');
+    await expect(line).toContainText('fixture-waves');
+    await page.mouse.click(640, 520);
+    await expect(line).toContainText(/\d\.\d m/);
+    await page.waitForTimeout(1000);
+    await proof(page, '3-waves.png');
+  });
+
+  test('says wave height is unknown when the layer is off', async ({ page }) => {
+    const errors = await open(page, 'world_stage', null);
+    await expect(page.getByTestId('world-stage-waves')).toContainText(/unknown|bilinmiyor/);
     expect(errors).toEqual([]);
   });
 
