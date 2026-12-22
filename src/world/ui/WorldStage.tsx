@@ -17,6 +17,8 @@ import { fetchCyclones, type Cyclones } from '../data/cyclones';
 import { drawCyclones } from '../layers/cyclones';
 import { StormList } from './StormList';
 import { fetchPorts, type Port } from '../data/ports';
+import { portView, type PortShape } from '../data/portShape';
+import { PortSheet } from './PortSheet';
 import { drawPorts } from '../layers/ports';
 import { PortSearch } from './PortSearch';
 import { fetchMyShips, type MyShip } from '../data/myShips';
@@ -50,7 +52,7 @@ const shipStop = (ship: StageShip): WorldStop => ({
 const portStop = (port: Port): WorldStop => ({
   kind: 'port',
   id: port.unlocode,
-  camera: { lon: port.lon, lat: port.lat, zoom: 8, pitch: 0, bearing: 0 },
+  camera: { ...portView(port), pitch: 0, bearing: 0 },
 });
 
 const regionStop = (lon: number, lat: number): WorldStop => ({
@@ -74,6 +76,7 @@ function stageStyle(origin: string): maplibregl.StyleSpecification {
       ships: { type: 'geojson', data: EMPTY },
       wakes: { type: 'geojson', lineMetrics: true, data: EMPTY },
       hull: { type: 'geojson', data: EMPTY },
+      harbour: { type: 'geojson', data: EMPTY },
       track: { type: 'geojson', data: EMPTY },
       mist: { type: 'geojson', data: EMPTY },
     },
@@ -84,6 +87,9 @@ function stageStyle(origin: string): maplibregl.StyleSpecification {
       { id: 'land', type: 'fill', source: 'base', 'source-layer': 'land', paint: { 'fill-color': '#0c2033', 'fill-opacity': COARSE_FADE } },
       { id: 'coast-light', type: 'line', source: 'base', 'source-layer': 'coastline', paint: { 'line-color': '#2b5873', 'line-width': 7, 'line-blur': 6, 'line-opacity': COARSE_FADE } },
       { id: 'coast', type: 'line', source: 'base', 'source-layer': 'coastline', paint: { 'line-color': '#2b5873', 'line-width': 1, 'line-opacity': COARSE_FADE } },
+      // The harbour's water and works, where published (OpenStreetMap).
+      { id: 'harbour-water', type: 'fill', source: 'harbour', filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-color': ['match', ['get', 'kind'], 'anchorage', '#fbbf24', 'basin', '#38bdf8', '#a9bccb'], 'fill-opacity': ['match', ['get', 'kind'], ['anchorage', 'basin'], 0.08, 0.3] } },
+      { id: 'harbour-line', type: 'line', source: 'harbour', paint: { 'line-color': ['match', ['get', 'kind'], 'coast', '#2b5873', 'anchorage', '#fbbf24', 'basin', '#38bdf8', '#e8f4f8'], 'line-width': 1.2, 'line-opacity': ['match', ['get', 'kind'], ['anchorage', 'basin'], 0.4, 0.85] } },
       // Where one ship has been (recorded fixes) and how far its forecast may miss (measured p90).
       { id: 'mist', type: 'fill', source: 'mist', paint: { 'fill-color': '#9fe8df', 'fill-opacity': 0.16 } },
       { id: 'mist-centre', type: 'circle', source: 'mist', filter: ['==', ['geometry-type'], 'Point'], maxzoom: 12, paint: { 'circle-color': '#9fe8df', 'circle-radius': 4 } },
@@ -133,6 +139,7 @@ export function WorldStage() {
   const [straits, setStraits] = useState<readonly Strait[] | null>(null);
   const [view, setView] = useState<Box | null>(null);
   const [shipView, setShipView] = useState<ShipView | null>(null);
+  const [portShape, setPortShape] = useState<PortShape | null>(null);
   const narrow = window.innerWidth < 720;
 
   useEffect(() => {
@@ -365,6 +372,10 @@ export function WorldStage() {
   useEffect(() => {
     mapRef.current?.setPadding({ top: 0, left: 0, right: 0, bottom: under ? window.innerHeight * 0.5 : 0 });
   }, [under, mapReady]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map && mapReady) setData(map, 'harbour', portShape?.features ?? EMPTY);
+  }, [portShape, mapReady]);
   const newest = useMemo(
     () => list.reduce<StageShip | null>((best, s) => (!best || s.reportedAt > best.reportedAt ? s : best), null),
     [list]
@@ -455,12 +466,7 @@ export function WorldStage() {
             ))}
           </div>
         )}
-        {stop.kind === 'port' && (
-          <div data-testid="world-stage-port">
-            <strong>{port?.name ?? stop.id}</strong>
-            {port && <div>{port.unlocode} · {port.country}</div>}
-          </div>
-        )}
+        {stop.kind === 'port' && <PortSheet key={stop.id} id={stop.id ?? ''} port={port} feed={ships} onShape={setPortShape} onPick={(ship) => goRef.current(shipStop(ship))} />}
         {region && ships?.status === 'ok' && view && <RegionFacts counts={region} feed={ships} view={view} />}
         {region && region.ships.length > 0 && <ShipList ships={region.ships} onPick={(ship) => goRef.current(shipStop(ship))} />}
         {stop.kind === 'planet' && mapReady && (
