@@ -4,7 +4,7 @@
  * 1. Reads the keyless Open Waters AIS snapshot for each area's observe box (<= 10° x 10°).
  * 2. Scores waiting projections against the new fixes (src/domain/seaTwin/accuracy.ts).
  * 3. Stores this run's fixes inside the predict boxes as new origins.
- * 4. Writes the private state (per-ship origins, kept in the Actions cache, never published) and
+ * 4. Writes the per-ship state (origins; kept in the Actions cache and a 1-day workflow artifact, not in the Release) and
  *    the public accuracy summary (counts and error quantiles only, no per-ship data).
  * 5. Writes the daily error histograms (counts only) as their own public file. The Actions cache can
  *    be evicted at any time; the next run merges this file back, so scored days are not lost with it.

@@ -2,9 +2,13 @@ name: CAELUS Track A — Sea Twin Hourly Accuracy Loop
 
 # Scores sea twin projections against later AIS fixes every hour and publishes only the
 # aggregate accuracy (counts and error quantiles) as the GitHub Release asset sea-twin-latest.
-# Per-ship state stays in the Actions cache and is never published. No D1 writes, no R2.
-# The cache can be evicted (it was, on 20 and 21 Dec 2026), so the daily error histograms
-# (counts only) are also published as sea_twin_daily.json and merged back on the next run.
+# Per-ship state is not put in the Release. No D1 writes, no R2.
+# The Actions cache can be evicted (it was, on 20 Dec 2026 and eight times on 21 Dec), so the
+# daily error histograms (counts only) are also published as sea_twin_daily.json and merged
+# back on the next run, and the state itself is also kept as a workflow artifact
+# (sea-twin-state, 1 day). The next run restores the newest artifact from main first and the
+# cache only when there is none, so a cache eviction no longer restarts the 24 h and 48 h
+# horizons. On a public repository, any signed-in GitHub user can download a workflow artifact.
 
 on:
   schedule:
@@ -18,6 +22,7 @@ on:
 
 permissions:
   contents: write
+  actions: read
 
 concurrency:
   group: sea-twin-hourly
@@ -38,7 +43,27 @@ jobs:
 
       - run: npm ci --no-audit --no-fund --ignore-scripts
 
-      - name: Restore private state
+      - name: Restore state from the newest artifact on main
+        id: artifact
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          mkdir -p /tmp/sea-twin
+          url=$(gh api "repos/$REPO/actions/artifacts?name=sea-twin-state&per_page=50" \
+            --jq '[.artifacts[] | select(.expired == false and .workflow_run.head_branch == "main")] | sort_by(.created_at) | last | .archive_download_url // empty' || true)
+          if [ -n "$url" ] && gh api "$url" > /tmp/sea-twin/state.zip && unzip -o -q /tmp/sea-twin/state.zip -d /tmp/sea-twin && [ -s /tmp/sea-twin/state.json.gz ]; then
+            echo "restored=true" >> "$GITHUB_OUTPUT"
+            echo "State restored from artifact: $url"
+            ls -l /tmp/sea-twin/state.json.gz
+          else
+            echo "::notice::No usable state artifact from an earlier run on main; trying the cache."
+            rm -f /tmp/sea-twin/state.json.gz
+          fi
+          rm -f /tmp/sea-twin/state.zip
+
+      - name: Restore state from the cache
+        if: steps.artifact.outputs.restored != 'true'
         uses: actions/cache/restore@v4
         with:
           path: /tmp/sea-twin/state.json.gz
@@ -72,12 +97,22 @@ jobs:
           ls -lh /tmp/sea-twin
           cat /tmp/sea-twin/summary.md >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Save private state
+      - name: Save state to the cache
         if: github.event_name != 'pull_request'
         uses: actions/cache/save@v4
         with:
           path: /tmp/sea-twin/state.json.gz
           key: sea-twin-state-${{ github.run_id }}
+
+      - name: Keep state as a workflow artifact (survives cache eviction)
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: sea-twin-state
+          path: /tmp/sea-twin/state.json.gz
+          retention-days: 1
+          compression-level: 0
+          if-no-files-found: warn
 
       - name: Publish accuracy summary (sea-twin-latest)
         if: github.event_name != 'pull_request'
