@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type {
   Bilingual,
   EcaVerdict,
@@ -226,10 +226,15 @@ export function PortEntryPanel(props: {
   const [agents, setAgents] = useState<AgencyRow[] | null>(null);
   const [seaContext, setSeaContext] = useState<TwinSeaContext | null>(null);
 
-  const handleSeaContext = (ctx: TwinSeaContext | null) => {
-    setSeaContext(ctx);
-    onSeaContext?.(ctx);
-  };
+  // PortEtaCard calls this from an effect that depends on it: a new function on every render would
+  // render without end and keep lazy sections elsewhere on the page from ever appearing.
+  const handleSeaContext = useCallback(
+    (ctx: TwinSeaContext | null) => {
+      setSeaContext(ctx);
+      onSeaContext?.(ctx);
+    },
+    [onSeaContext]
+  );
 
   useEffect(() => {
     if (!unlocode && defaultUnlocode) setUnlocode(defaultUnlocode);
