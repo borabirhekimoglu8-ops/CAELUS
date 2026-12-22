@@ -38,7 +38,7 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | 8.1–8.4 | The screen that draws itself | todo |
 | 9.1–9.3 | Two sides, one room | todo |
 | 10 | Second eye from space | todo |
-| – | Ships drawn from their own data only: photo model, AIS outline, or a mark (`src/naval/realShip`) | in progress |
+| – | Ships drawn from their own data only: photo model, AIS outline, or a mark (`src/naval/realShip`) | PR 273 |
 
 Phases 1 and 2 must be merged before Phase 3. Phases 6 to 10 are independent once Phase 5 is done.
 
