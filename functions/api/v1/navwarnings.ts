@@ -390,8 +390,9 @@ export async function buildNavWarningsPayload(options: NavWarningsFetchOptions =
 
 /**
  * Pack-first navigational warnings loader for `/api/v1/navwarnings`.
- * Reads `world-data-latest/navwarnings.json` (via KV mirror when configured); if not yet published,
- * falls back to live structured probes. Returns `warnings: null` and `count: null` when every
+ * Reads `world-data-latest/navwarnings.json` (via KV mirror when configured); if not yet published or
+ * stale, falls back to live structured probes. A stale pack is served, marked stale, only when every
+ * live probe fails too. Returns `warnings: null` and `count: null` when every
  * source failed — an empty array appears only when a working source genuinely returned 0 warnings.
  */
 export async function loadNavWarningsPayload(
@@ -402,6 +403,7 @@ export async function loadNavWarningsPayload(
   const nowMs = nowFn();
   const preferPack = options.preferPack ?? true;
 
+  let stalePackReply: NavWarningsEndpointPayload | null = null;
   if (preferPack) {
     const mirroredFetch = withReleaseMirror(options.env, fetchFn);
     try {
@@ -430,7 +432,7 @@ export async function loadNavWarningsPayload(
           const sha = await sha256Hex(
             `NAVWARN_PACK|${pack.fetched_utc}|${completeness}|${sliced.length}|${sliced[0]?.id ?? ''}`
           );
-          return {
+          const packReply: NavWarningsEndpointPayload = {
             ok: true,
             completeness,
             partial: completeness === 'partial',
@@ -447,6 +449,9 @@ export async function loadNavWarningsPayload(
             sources,
             warnings: sliced,
           };
+          if (!stale) return packReply;
+          // A source can refuse the pack builder yet answer here: try live before serving old warnings.
+          stalePackReply = packReply;
         }
       }
     } catch {
@@ -456,6 +461,7 @@ export async function loadNavWarningsPayload(
 
   const live = await buildNavWarningsPayload(options);
   if (live.completeness === 'unknown') {
+    if (stalePackReply) return stalePackReply;
     return {
       ...live,
       ok: false,
