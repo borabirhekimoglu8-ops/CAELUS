@@ -285,6 +285,21 @@ test.describe('world stage (world_stage)', () => {
     expect(errors).toEqual([]);
   });
 
+  test('names the land imagery only once a real picture has arrived', async ({ page }) => {
+    const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
+    let up = false;
+    await page.route('**/api/v1/sea-layers/ground/**', (route) => (up ? route.fulfill({ body: pixel, contentType: 'image/png' }) : route.fulfill({ status: 502, json: { ok: false } })));
+    const failed = page.waitForResponse((r) => r.url().includes('/sea-layers/ground/') && r.status() === 502);
+    const errors = await open(page, 'world_stage');
+    await failed;
+    await expect(page.getByTestId('world-stage-ground')).toHaveCount(0);
+
+    up = true;
+    await page.reload();
+    await expect(page.getByTestId('world-stage-ground')).toContainText('NASA Blue Marble', { timeout: 30_000 });
+    expect(errors).toEqual([]);
+  });
+
   test('says wave height is unknown when the layer is off', async ({ page }) => {
     const errors = await open(page, 'world_stage', null);
     await expect(page.getByTestId('world-stage-waves')).toContainText(/unknown|bilinmiyor/);
