@@ -38,6 +38,7 @@ import {
 } from '../../functions/api/v1/network/ingest';
 import { onRequestGet as coverageGet } from '../../functions/api/v1/network/coverage';
 import { onRequestGet as myStationsGet } from '../../functions/api/v1/network/my-stations';
+import { buildDesktopStationCommands } from '../../src/network/stationDesktopBridge';
 import { createD1 } from '../helpers/d1Sqlite';
 
 afterEach(() => {
@@ -604,5 +605,13 @@ describe('Task 08 — CAELUS Ağı Global AIS Receiver Network', () => {
     const qJson = (await qRes.json()) as { quarantined: boolean; accepted_positions: number };
     expect(qJson.quarantined).toBe(true);
     expect(qJson.accepted_positions).toBe(0);
+  });
+
+  it('S3: desktop station command plan defaults to >= 10s flush interval (well below 12/min anonymous cap)', () => {
+    const plan = buildDesktopStationCommands();
+    const idx = plan.stationForwarderArgs.indexOf('--flush-ms');
+    expect(idx).toBeGreaterThanOrEqual(0);
+    const flushMs = Number(plan.stationForwarderArgs[idx + 1]);
+    expect(flushMs).toBeGreaterThanOrEqual(10_000);
   });
 });

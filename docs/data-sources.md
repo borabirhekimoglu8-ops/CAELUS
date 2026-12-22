@@ -83,11 +83,23 @@ This document records every external public dataset and feed used by the global 
 
 - **Primary Upstream Sources (keyless):**
   1. **NGA Maritime Safety Information (MSI) Broadcast Warnings:** `https://msi.nga.mil/api/publications/broadcast-warn?output=json&status=A` — US Government Public Domain (NAVAREA IV, NAVAREA XII, HYDROLANT, HYDROPAC, HYDROARC).
-  2. **SeaLagom WWNWS JSON Feed 1.1:** `https://www.sealagom.com/feeds/warnings.json` — Keyless open feed aggregating active WWNWS NAVAREA I–XXI and national hydrographic warnings with direct links to each warning's raw official text.
-- **Coordinate Parsing & Honesty Policy (`src/domain/navwarnings/parser.ts`):**
-  - Parses explicit maritime coordinate pairs (NGA hyphenated DM/DMS, degree/minute/second symbols, space-separated NATO/Hellenic DMS, compact notation).
+     - *Live audit (22 Dec 2026):* Returning HTTP `503 Service Unavailable` (`AkamaiNetStorage`, `"MSI IS CURRENTLY UNDER MAINTENANCE — The Maritime Safety Information (MSI) Portal is currently unavailable"`). Classified as `error_class: "MAINTENANCE"`, `reason: "UPSTREAM_MAINTENANCE"`.
+  2. **SeaLagom WWNWS JSON Feed 1.1:** `https://www.sealagom.com/feeds/warnings.json` — Previously open JSON feed aggregating NAVAREA I–XXI.
+     - *Live audit (22 Dec 2026):* Returning HTTP `403 Forbidden` (`server: cloudflare`, `<title>Just a moment...</title>` Cloudflare managed bot/WAF challenge). CAELUS **never** bypasses bot challenges; classified honestly as `error_class: "WAF_CHALLENGE"`, `reason: "BLOCKED_WAF_CHALLENGE"`.
+- **Delivery, Per-Source Status & Honesty Rules (`functions/api/v1/navwarnings.ts`, `scripts/build-navwarnings-pack.ts`):**
+  - Built every 3 hours by `.github/workflows/navwarnings-build.yml` (`world-data-latest/navwarnings.json`, 6-hour staleness threshold, KV mirror). Failed runs publish nothing so the last good pack stays live marked `stale: true`.
+  - When no pack exists yet, `/api/v1/navwarnings` runs live structured probes (12 s timeout, `CAELUS_EDGE_UA`) recording `http_status`, `duration_ms`, `error_class`, `reason`, `status`, and `count` per source.
+  - **Partial vs. complete:** One working source sets `completeness: "partial"`, `partial: true`, `source.reason: "PARTIAL_SOURCES"`; `"complete"` requires every configured source to succeed.
+  - **No fake empty lists:** When all sources fail (`completeness: "unknown"`), `/api/v1/navwarnings` returns `ok: false`, `warnings: null`, `count: null`, and `source.status: "unknown"`. `warnings: []` and `count: 0` appear only when a working source genuinely returned zero warnings.
+- **Official Keyless Hydrographic / NAVAREA Candidates Verified (22 Dec 2026 — Awaiting Owner Approval Before Connecting):**
+  1. **Norwegian Coastal Administration (Kystverket) — NAVAREA XIX:** `https://api.kystverket.no/data/navigationwarnings/navareaxix/` (HTTP 200, `1,355 ms`, 3 active JSON warnings with WKT geometry; Licence: NLOD, already used by CAELUS for Kystverket AIS).
+  2. **Danish Maritime Authority (DMA) — Niord Public REST API:** `https://niord.dma.dk/rest/public/v1/messages` (HTTP 200, `1,786 ms`, 203 active JSON messages for Denmark/Greenland/Faroes; public keyless MSI REST API; verify DMA reuse terms before commercial launch).
+  3. **Fintraffic Marine (Digitraffic) — Finnish AtoN Faults:** `https://meri.digitraffic.fi/api/aton/v1/faults` (HTTP 200, `475 ms`, 73 active GeoJSON faults; Licence: CC BY 4.0, already used by CAELUS for Digitraffic AIS).
+  4. **Canadian Coast Guard (CCG) — NIS NAVWARN:** `https://nis.ccg-gcc.gc.ca/public/rest/messages/en/search` (returned HTTP 406 on `Accept: application/json`; needs Open Data WFS/Accept verification if NAVAREA XVII/XVIII coverage is wanted).
+- **Coordinate & Issue-Time Parsing (`src/domain/navwarnings/parser.ts`):**
+  - Parses explicit maritime coordinate pairs (NGA hyphenated DM/DMS, degree/minute/second symbols, space-separated NATO/Hellenic DMS, compact notation) and NGA DTG timestamps (`141000Z DEC 2026` -> ISO UTC).
   - Builds GeoJSON `Point`, `MultiPoint`, `LineString` (tracklines/cable ops), or closed `Polygon` (`AREA BOUNDED BY` / `BOUNDED BY`) strictly from parsed positions.
-  - When a warning contains no parseable coordinates, `geometry` is strictly `null` and the warning remains attached to its `navarea` — coordinates are **never** fabricated or approximated from place names.
+  - Warnings whose coordinates cannot be parsed are never dropped: `geometry` is strictly `null` and the warning remains attached to its `navarea`.
 
 ### Example Response — `GET /api/v1/navwarnings?lat=36.0&lon=-5.6&radiusNm=250`
 ```json
@@ -168,10 +180,16 @@ This document records every external public dataset and feed used by the global 
 
 ## 7. Port twin geometry: OpenStreetMap through Overpass (prompt 13, Track A4)
 
-- **Endpoint:** `https://overpass-api.de/api/interpreter` (keyless), read once a week by `scripts/build-port-twin.mjs` (`.github/workflows/port-twin-osm.yml`, Mondays 03:17 UTC).
+- **Endpoint & Terms:** `https://overpass-api.de/api/interpreter` (keyless public Overpass API, fair-use policy — sequential queries with a 10 s pause and backoff on HTTP 429/502/504), read once a week by `scripts/build-port-twin.mjs` (`.github/workflows/port-twin-osm.yml`, Mondays 03:17 UTC) using `CAELUS_EDGE_UA`.
 - **What:** quays, piers, breakwaters and groynes (`man_made`), berths, anchorages and harbour basins (`seamark:type`), docks, harbour water and coastline inside each port twin box. Only `kind`, `name`, `ref` and the OSM id are kept.
-- **Licence:** ODbL 1.0. The 3D view shows "© OpenStreetMap contributors (ODbL)" linked to `https://www.openstreetmap.org/copyright`; the published file carries the same attribution.
+- **Licence & Attribution:** Open Database License (ODbL 1.0). Both the published GeoJSON and `GET /api/v1/sea-twin/port-twin?layer=osm` include `attribution: "© OpenStreetMap contributors, ODbL"` alongside `source_url: "https://www.openstreetmap.org/copyright"`.
 - **Ports:** Rotterdam (`NLRTM`), Singapore (`SGSIN`) and Houston (`USHOU`), one per continent, each inside a scored sea twin area. The weekly job queries them one at a time with a 10 s pause.
+- **Adding a port twin (one list entry):** `PORT_TWINS` in `src/domain/seaTwin/portTwin.ts` is the single source of truth. Adding one `{ unlocode, name, area, box }` entry (inside an existing `SEA_TWIN_AREAS` box) automatically wires:
+  1. `scripts/build-port-twin.mjs` (`loadPortTwins()` parses `PORT_TWINS` directly — no second list to update),
+  2. `.github/workflows/port-twin-osm.yml` (publishes `port_twin_<unlocode>_osm.geojson` to `sea-twin-latest` and mirrors it to Cloudflare KV),
+  3. `scripts/sea-twin-batch.ts` (publishes `port_twin_<unlocode>_ships.json`),
+  4. `functions/api/v1/sea-twin/port-twin.ts` (accepts `?port=<UNLOCODE>&layer=osm|ships` and returns `status: "unknown"` / `NOT_MEASURED_YET` until the first publish completes), and
+  5. `src/map/SeaTwinMapControl.tsx` (renders the port twin entry).
 - **Published as:** `sea-twin-latest/port_twin_<unlocode>_osm.geojson`, served by `GET /api/v1/sea-twin/port-twin?port=<NLRTM|SGSIN|USHOU>&layer=osm` behind `sea_twin_beta`.
 - **Ships:** `layer=ships` is the hourly AIS snapshot inside the same box from the sea twin run (Open Waters, keyless). It holds no MMSI or name. Since 21 Dec 2026 (owner's decision) it carries the IMO number when AIS sends one that passes the check digit, so the 3D view can draw a ship with its own model from the browser's model vault. A ship with no believable AIS length is drawn at its type's usual size and marked `lengthFromType`.
 - **3D models:** on request ("show nearby ships as models"), up to 24 shown ships within 4 km of the view's centre are drawn as their own vault model, else their type's model from `public/assets/models`; ships of type "other" keep the drawn hull.
