@@ -26,7 +26,8 @@ export type ClassificationSocietyId = Extract<
 export type HullArchitecture = VesselHullCategory;
 
 export type VerifiedImoVessel = VesselSpec & {
-  classificationSociety: ClassificationSocietyId;
+  /** Null when no source names it. */
+  classificationSociety: ClassificationSocietyId | null;
   /** True ONLY when real principal dimensions came from a verified maritime source */
   hasVerifiedParticulars: boolean;
   photoSha256?: string | null;
@@ -208,7 +209,7 @@ export function mapApiVesselToVerifiedImoVessel(
     propulsionSummary: '—',
     mainEngineKw: 0,
     fuelBurnKgPerHourAtService: 0,
-    classificationSociety: 'DNV',
+    classificationSociety: null,
     hasVerifiedParticulars,
     photoUrl: resolvedPhotoUrl,
     photoSha256: resolvedSha,

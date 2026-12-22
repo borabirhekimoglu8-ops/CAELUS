@@ -1,0 +1,81 @@
+import { describe, expect, it } from 'vitest';
+import {
+  sealedRecordToVerifiedImoVessel,
+  toCarbonVesselFleetRecord,
+  type SealedFleetVesselRecord,
+} from '../../src/data/fleetVaultStore';
+import { formatVesselMetric, mapApiVesselToVerifiedImoVessel } from '../../src/data/imoVesselsRegistry';
+
+const record: SealedFleetVesselRecord = {
+  imo: '9074729',
+  companyId: 'fleet-9074729',
+  companyLegalName: 'Fleet',
+  companyHomePortUnLocode: 'GRPIR',
+  brandColorHex: '#071729',
+  accentColorHex: '#C4A66F',
+  companyLogoDataUrl: null,
+  name: 'Diamond A',
+  mmsi: '',
+  flag: 'PW',
+  classificationSociety: null,
+  hullArchetype: 'CARGO_TANKER',
+  loaMeters: 159.9,
+  beamMeters: 24.6,
+  draftMeters: 9.1,
+  serviceSpeedKnots: 0,
+  paxCapacity: 0,
+  carCapacity: 0,
+  flipBowZ: false,
+  glbSourceMode: 'PARAMETRIC_PURE',
+  photoAssetSha256: null,
+  glbSha256: 'a'.repeat(64),
+  openUsdSha256: 'b'.repeat(64),
+  executionTier: 'CPU_NATIVE_INT8',
+  triangleCount: 100,
+  sizeBytes: 1000,
+  generationMs: 1,
+  adaSparkGateVerified: true,
+  ed25519SignatureHex: '',
+  photoPreviewDataUrl: null,
+  sealedAtIso: '2026-12-22T03:00:00.000Z',
+};
+
+describe('a saved ship shows only values that have a source', () => {
+  it('leaves everything nobody gave unknown', () => {
+    const vessel = sealedRecordToVerifiedImoVessel(record);
+    expect(vessel).toMatchObject({
+      yearBuilt: 0,
+      grossTonnage: 0,
+      airDraftMeters: 0,
+      serviceSpeedKnots: 0,
+      maxSpeedKnots: 0,
+      mainEngineKw: 0,
+      fuelBurnKgPerHourAtService: 0,
+      builder: '—',
+      propulsionSummary: '—',
+      classificationSociety: null,
+    });
+    expect(formatVesselMetric(vessel, vessel.mainEngineKw, 0, 'kW')).toBe('—');
+    expect(formatVesselMetric(vessel, vessel.loaMeters, 1, 'm')).toBe('159.9 m');
+  });
+
+  it('keeps the values that were given', () => {
+    expect(
+      sealedRecordToVerifiedImoVessel({
+        ...record,
+        yearBuilt: 1996,
+        grossTonnage: 15899,
+        serviceSpeedKnots: 13.5,
+        classificationSociety: 'RINA',
+      }),
+    ).toMatchObject({ yearBuilt: 1996, grossTonnage: 15899, serviceSpeedKnots: 13.5, classificationSociety: 'RINA' });
+  });
+
+  it('never sends the daemon a class it was not given', () => {
+    expect(() => toCarbonVesselFleetRecord(record)).toThrow('VESSEL_CLASS_UNKNOWN');
+  });
+
+  it('does not give registry ships a class either', () => {
+    expect(mapApiVesselToVerifiedImoVessel({ imo: '9074729', name: 'Diamond A' })?.classificationSociety).toBeNull();
+  });
+});

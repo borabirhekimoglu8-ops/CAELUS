@@ -985,7 +985,7 @@ const AppInner: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (selectedVessel) {
+    if (selectedVessel?.classificationSociety) {
       setSelectedClassId(selectedVessel.classificationSociety);
     }
   }, [selectedVessel]);

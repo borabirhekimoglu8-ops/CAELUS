@@ -13,7 +13,7 @@ interface VesselTechnicalGaCardProps {
   compact?: boolean;
 }
 
-const CLASS_LABELS: Record<VerifiedImoVessel['classificationSociety'], string> = {
+const CLASS_LABELS: Record<NonNullable<VerifiedImoVessel['classificationSociety']>, string> = {
   TURK_LOYDU: 'Turk Loydu (TL)',
   DNV: 'DNV Maritime',
   BUREAU_VERITAS: 'Bureau Veritas',
@@ -240,7 +240,7 @@ export const VesselTechnicalGaCard: React.FC<VesselTechnicalGaCardProps> = ({
               <div style={{ color: '#F1F5F9', fontSize: '16px', fontWeight: 700 }}>{vessel.name}</div>
               <div style={{ color: '#94A3B8', fontSize: '12px' }}>
                 {vessel.vesselClassLabel} {t('ui.classPrefixDot')}{' '}
-                {vessel.hasVerifiedParticulars === false ? '—' : CLASS_LABELS[vessel.classificationSociety]}
+                {vessel.hasVerifiedParticulars === false || !vessel.classificationSociety ? '—' : CLASS_LABELS[vessel.classificationSociety]}
               </div>
             </div>
             <span

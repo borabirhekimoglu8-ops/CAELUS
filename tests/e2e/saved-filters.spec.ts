@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 /**
  * Prompt 27 (Part A.3): Per-user saved filters bar behind `saved_filters` flag.
- * Verifies default-off hiding, saving/applying/deleting a filter against `/api/v1/saved-filters`,
+ * Verifies hiding when off, saving/applying/deleting a filter against `/api/v1/saved-filters`,
  * `N / 20` counter updates, and zero console/page errors.
  */
 
@@ -70,6 +70,7 @@ test.describe('Prompt 27 Part A.3 — Saved filters (saved_filters)', () => {
     );
     await page.addInitScript(() => {
       window.sessionStorage.setItem('caelus:ocean_intro_seen_v1', '1');
+      window.localStorage.setItem('caelus:flags', JSON.stringify({ saved_filters: false }));
     });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/#/market', { waitUntil: 'domcontentloaded' });
@@ -99,6 +100,13 @@ test.describe('Prompt 27 Part A.3 — Saved filters (saved_filters)', () => {
     );
     await page.route('**/api/v1/traffic/strait-watch*', (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, fetched_at: new Date().toISOString(), straits: [], vessels: [], coverage_note: '' }) })
+    );
+    await page.route('**/api/v1/auth/me', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ok: true, user: { id: 'usr_e2e_1', email: 'e2e@example.org', display_name: 'E2E' }, companies: [] }),
+      })
     );
     await page.route('**/api/v1/saved-filters**', async (route) => {
       const req = route.request();

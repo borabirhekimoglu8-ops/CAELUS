@@ -28,7 +28,7 @@ const UNASSIGNED_VESSEL_ENVELOPE: VerifiedImoVessel = {
   propulsionSummary: '—',
   mainEngineKw: 0,
   fuelBurnKgPerHourAtService: 0,
-  classificationSociety: 'DNV',
+  classificationSociety: null,
   hasVerifiedParticulars: false,
   photoUrl: '',
   photoSha256: null,
