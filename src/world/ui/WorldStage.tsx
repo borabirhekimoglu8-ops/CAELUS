@@ -22,7 +22,9 @@ import { PortSearch } from './PortSearch';
 import { fetchMyShips, type MyShip } from '../data/myShips';
 import { openingSentence } from '../sentence';
 import { createFlights, FLIGHT_MS } from '../flight';
-import { HULL_LENGTH_M, hullPolygon, WAITING_BELOW_KN, wakeLine } from '../layers/hull';
+import { HULL_LENGTH_M, hullPolygon, wakeLine } from '../layers/hull';
+import { regionCounts, shipState, type Box } from '../region';
+import { RegionFacts } from './RegionFacts';
 import { ShipList } from './ShipList';
 import { cellLines } from './cellLines';
 import { mountLayers, type LayerStack } from '../layers/layer';
@@ -49,6 +51,12 @@ const portStop = (port: Port): WorldStop => ({
   camera: { lon: port.lon, lat: port.lat, zoom: 8, pitch: 0, bearing: 0 },
 });
 
+const regionStop = (lon: number, lat: number): WorldStop => ({
+  kind: 'region',
+  id: `${lat.toFixed(2)},${lon.toFixed(2)}`,
+  camera: { lon, lat, zoom: 6.5, pitch: 0, bearing: 0 },
+});
+
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 
 const COARSE_FADE: maplibregl.ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 8, 1, 11, 0];
@@ -70,10 +78,23 @@ function stageStyle(origin: string): maplibregl.StyleSpecification {
       // The coast is too coarse to hold up close (it would put ships on land), so it fades out; port
       // geometry is Phase 4.
       { id: 'land', type: 'fill', source: 'base', 'source-layer': 'land', paint: { 'fill-color': '#0c2033', 'fill-opacity': COARSE_FADE } },
+      { id: 'coast-light', type: 'line', source: 'base', 'source-layer': 'coastline', paint: { 'line-color': '#2b5873', 'line-width': 7, 'line-blur': 6, 'line-opacity': COARSE_FADE } },
       { id: 'coast', type: 'line', source: 'base', 'source-layer': 'coastline', paint: { 'line-color': '#2b5873', 'line-width': 1, 'line-opacity': COARSE_FADE } },
-      { id: 'wakes', type: 'line', source: 'wakes', minzoom: 8, paint: { 'line-width': 2, 'line-gradient': ['interpolate', ['linear'], ['line-progress'], 0, 'rgba(87,224,210,0)', 1, 'rgba(238,243,247,0.8)'] } },
-      // A waiting ship is dim and still.
-      { id: 'ships', type: 'circle', source: 'ships', paint: { 'circle-color': '#57e0d2', 'circle-radius': 3, 'circle-opacity': ['interpolate', ['linear'], ['zoom'], 14, ['case', ['get', 'waiting'], 0.45, 1], 15, 0] } },
+      { id: 'wakes', type: 'line', source: 'wakes', minzoom: 5, paint: { 'line-width': 2, 'line-gradient': ['interpolate', ['linear'], ['line-progress'], 0, 'rgba(87,224,210,0)', 1, 'rgba(238,243,247,0.8)'] } },
+      // A moving ship is a solid point, a waiting one a hollow ring, unknown speed a dim point.
+      {
+        id: 'ships',
+        type: 'circle',
+        source: 'ships',
+        paint: {
+          'circle-color': '#57e0d2',
+          'circle-radius': ['match', ['get', 'state'], 'waiting', 3.5, 'unknown', 2.5, 3],
+          'circle-opacity': ['interpolate', ['linear'], ['zoom'], 14, ['match', ['get', 'state'], 'waiting', 0, 'unknown', 0.55, 1], 15, 0],
+          'circle-stroke-color': '#57e0d2',
+          'circle-stroke-width': ['match', ['get', 'state'], 'waiting', 1.5, 0],
+          'circle-stroke-opacity': ['interpolate', ['linear'], ['zoom'], 14, 0.8, 15, 0],
+        },
+      },
       { id: 'hull', type: 'fill-extrusion', source: 'hull', minzoom: 12, paint: { 'fill-extrusion-color': '#9fe8df', 'fill-extrusion-height': 12, 'fill-extrusion-opacity': 0.92 } },
     ],
   };
@@ -106,6 +127,7 @@ export function WorldStage() {
   const [ports, setPorts] = useState<readonly Port[]>([]);
   const [cyclones, setCyclones] = useState<Cyclones | null>(null);
   const [straits, setStraits] = useState<readonly Strait[] | null>(null);
+  const [view, setView] = useState<Box | null>(null);
 
   useEffect(() => {
     const el = container.current;
@@ -162,6 +184,12 @@ export function WorldStage() {
       setMapReady(true);
     });
     map?.on('render', () => ladder.frame(performance.now()));
+    const look = () => {
+      const b = map?.getBounds();
+      if (b) setView({ west: b.getWest(), south: b.getSouth(), east: b.getEast(), north: b.getNorth() });
+    };
+    map?.on('moveend', look);
+    map?.on('load', look);
     const unsubscribeQuality = ladder.subscribe((step) => stack?.setQuality(step));
     map?.on('click', (e) => setPicked({ lon: e.lngLat.lng, lat: e.lngLat.lat }));
     map?.on('click', 'ships', (e) => {
@@ -334,7 +362,7 @@ export function WorldStage() {
     if (!map || !mapReady) return;
     setData(map, 'ships', {
       type: 'FeatureCollection',
-      features: list.map((s) => ({ type: 'Feature', properties: { mmsi: s.mmsi, waiting: s.sogKn !== null && s.sogKn < WAITING_BELOW_KN }, geometry: { type: 'Point', coordinates: [s.lon, s.lat] } })),
+      features: list.map((s) => ({ type: 'Feature', properties: { mmsi: s.mmsi, state: shipState(s) }, geometry: { type: 'Point', coordinates: [s.lon, s.lat] } })),
     });
     setData(map, 'wakes', {
       type: 'FeatureCollection',
@@ -352,6 +380,11 @@ export function WorldStage() {
   }, [selected, mapReady]);
 
   const unknown = pickLocaleText({ tr: 'bilinmiyor', en: 'unknown' });
+  const region = stop.kind === 'region' && ships?.status === 'ok' && view ? regionCounts(view, ships) : null;
+  const goHere = () => {
+    const c = picked ?? mapRef.current?.getCenter();
+    if (c) goRef.current(regionStop('lng' in c ? c.lng : c.lon, c.lat));
+  };
 
   return (
     <main data-testid="world-stage" data-stop={stop.kind} style={{ position: 'fixed', inset: 0, background: '#02070d', color: '#e8f4f8' }}>
@@ -387,6 +420,13 @@ export function WorldStage() {
             <strong>{port?.name ?? stop.id}</strong>
             {port && <div>{port.unlocode} · {port.country}</div>}
           </div>
+        )}
+        {region && ships?.status === 'ok' && view && <RegionFacts counts={region} feed={ships} view={view} />}
+        {region && region.ships.length > 0 && <ShipList ships={region.ships} onPick={(ship) => goRef.current(shipStop(ship))} />}
+        {stop.kind === 'planet' && mapReady && (
+          <button type="button" data-testid="world-stage-region-go" onClick={goHere} style={{ ...button, alignSelf: 'flex-start' }}>
+            {picked ? pickLocaleText({ tr: 'Seçilen bölgeye yaklaş', en: 'Go to the chosen region' }) : pickLocaleText({ tr: 'Görünen bölgeye yaklaş', en: 'Go to the region in view' })}
+          </button>
         )}
         {stop.kind === 'planet' && ports.length > 0 && <PortSearch ports={ports} onPick={(p) => goRef.current(portStop(p))} />}
         {stop.kind === 'planet' && cyclones && <StormList cyclones={cyclones} />}
