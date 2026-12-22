@@ -6,6 +6,7 @@ import type {
   RequirementStatus,
   ShipCategory,
 } from '../../domain/portEntry/requirementsEngine';
+import type { RuleSourceState } from '../../domain/regulations/ruleSources';
 import { CertificateTracker } from './CertificateTracker';
 import { PortAgentList, type PortAgentRow } from './PortAgentList';
 import { assertContract, EdgeAgenciesReplySchema } from '../../contracts/agencies';
@@ -55,10 +56,28 @@ export interface PortEntryResponse {
   };
   eca: EcaVerdict;
   notes: Bilingual[];
-  requirements: RequirementItem[];
+  requirements: Array<RequirementItem & { sourceCheck?: RuleSourceState }>;
   summary: { required: number; conditional: number; upcoming: number; unknown: number };
   verifyAt: Array<{ id: string; label: string; url: string; loginRequired: boolean }>;
   fetchedAtUtc: string;
+}
+
+/** Says when the official source last changed and whether the rule was compared with that text. */
+function ruleSourceText(check: RuleSourceState, lang: Lang): string {
+  const { state, officialVersion, reviewedVersion, checkedUtc } = check;
+  const checked = checkedUtc?.slice(0, 10) ?? '';
+  if (lang === 'tr') {
+    if (state === 'needs_review')
+      return `Gözden geçirilmeli: resmî metin ${officialVersion} tarihinde değişti, kural ${reviewedVersion} tarihli hâline göre.`;
+    if (state === 'current') return `Resmî metin son kez ${officialVersion} tarihinde değişti (denetim ${checked}).`;
+    if (state === 'manual_only') return `Kaynak otomatik denetlenemiyor. Kuralın yazıldığı tarih: ${reviewedVersion}.`;
+    return `Kaynağın güncel olup olmadığı şu an bilinmiyor. Kuralın yazıldığı tarih: ${reviewedVersion}.`;
+  }
+  if (state === 'needs_review')
+    return `Needs review: the official text changed on ${officialVersion}; this rule follows the text as of ${reviewedVersion}.`;
+  if (state === 'current') return `The official text last changed on ${officialVersion} (checked ${checked}).`;
+  if (state === 'manual_only') return `This source cannot be checked automatically. Rule written on ${reviewedVersion}.`;
+  return `Whether the source has changed is not known right now. Rule written on ${reviewedVersion}.`;
 }
 
 type AgencyRow = PortAgentRow;
@@ -501,6 +520,15 @@ export function PortEntryPanel(props: {
                       <span style={{ fontSize: 12, color: '#F2A3A3' }}>{`${c.missing}: ${r.missing.map((m) => MISSING_LABEL[m]?.[lang] ?? m).join(', ')}`}</span>
                     )}
                     <a href={r.sourceUrl} target="_blank" rel="noreferrer" style={{ fontSize: 12, color: '#5FA9C9' }}>{r.basis}</a>
+                    {r.sourceCheck && (
+                      <span
+                        data-testid={`port-entry-source-${r.id}`}
+                        data-source-state={r.sourceCheck.state}
+                        style={{ fontSize: 12, color: r.sourceCheck.state === 'needs_review' ? '#F5D58A' : '#8CA2B3' }}
+                      >
+                        {ruleSourceText(r.sourceCheck, lang)}
+                      </span>
+                    )}
                   </article>
                 ))}
               </section>
