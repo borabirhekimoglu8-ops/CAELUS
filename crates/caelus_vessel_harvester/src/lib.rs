@@ -1947,7 +1947,7 @@ mod tests {
                 .expect("mkdir offline_cache");
             fs::write(
                 &wikidata_cache,
-                "<https://www.wikidata.org/wiki/Special:Search?search=9217254>\t\"9217254\"\t\"\"\t\"GR\"\t\"237176400\"\t\"\"\n",
+                include_str!("../fixtures/wikidata_vessels.tsv"),
             )
             .expect("seed wikidata cache");
         }

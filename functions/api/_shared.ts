@@ -50,6 +50,8 @@ export interface PagesEnv {
   TRIPO3D_API_KEY?: string;
   MESHY_API_KEY?: string;
   COMPANIES_HOUSE_API_KEY?: string;
+  /** Port-call Notary signing key, PKCS#8 base64 (created by .github/workflows/notary-key.yml). */
+  CAELUS_NOTARY_SIGNING_KEY?: string;
   OPENVERSE_CLIENT_ID?: string;
   OPENVERSE_CLIENT_SECRET?: string;
   /** Per-IP limits for the endpoints that spend paid quota (see functions/api/_paid_guard.ts). */

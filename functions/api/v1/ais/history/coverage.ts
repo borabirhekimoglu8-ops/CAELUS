@@ -7,6 +7,6 @@ import type { AisHistoryCoverageReply } from '../../../../../src/contracts/aisHi
  * Reports how many days, track points, and ships CAELUS has recorded per free AIS source.
  */
 export async function onRequestGet(context: PagesContext): Promise<Response> {
-  const payload = (await readAisHistoryCoverage(context.env?.DB)) satisfies AisHistoryCoverageReply;
+  const payload = (await readAisHistoryCoverage(context.env?.DB, context.env?.CAELUS_FLAGS)) satisfies AisHistoryCoverageReply;
   return jsonResponse(payload, 200, { 'Cache-Control': 'no-store' });
 }

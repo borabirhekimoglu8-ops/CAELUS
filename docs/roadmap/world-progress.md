@@ -34,13 +34,15 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | 4.3 | Rotterdam, Singapore, Houston first, then any port | merged (PR 264) |
 | 5.6 (part) | `world_stage` on for everyone at `#/world` (owner, 22 Dec) | in review |
 | 5.1–5.5 | Front door, parity check | todo |
-| 6.1–6.6 | Port-call Notary | todo |
-| 6.4 (server) | Signing key, published keys, company-scoped seal storage | todo |
+| 6.1, 6.2, 6.4 (core) | Port-call Notary: timeline model, two-sided laytime, record, seal and seal check in `src/domain/notary/`; no screen | done (PR 270) |
+| 6.4 (server) | `/api/v1/notary/*`: published keys, company-scoped seals; the signing key is created by the production build (`scripts/notary-ensure-key.mjs`) | server live (PR 274); the key's public half is published in a follow-up PR |
 | 6.3, 6.5, 6.6 | Port-call Notary: split view, verification page, PDF and JSON export | todo |
-| 7.1–7.6 | Wait Killer | todo |
+| 7.1–7.6 (core) | Wait Killer: gate, speeds, contract check, Z3 rules, ledger in `src/domain/waitKiller/`; no screen | in review |
+| 7.1–7.6 (screens) | Wait Killer on the world, ledger storage and company access | todo |
 | 8.1–8.4 | The screen that draws itself | todo |
 | 9.1–9.3 | Two sides, one room | todo |
 | 10 | Second eye from space | todo |
+| – | Ships drawn from their own data only: photo model, AIS outline, or a mark (`src/naval/realShip`) | PR 273 |
 
 Phases 1 and 2 must be merged before Phase 3. Phases 6 to 10 are independent once Phase 5 is done.
 

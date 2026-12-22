@@ -18,7 +18,7 @@ const AIS = {
   ok: true,
   fetched_at: new Date().toISOString(),
   vessels: [
-    { mmsi: '271000001', imo: '9074729', name: 'TEST FIXTURE ONE', lat: 40.18, lon: 26.4, sog_knots: 11.2, heading_deg: 45, heading_source: 'true_heading', reported_at_utc: new Date().toISOString(), source_name: 'fixture' },
+    { mmsi: '271000001', imo: '9074729', name: 'TEST FIXTURE ONE', lat: 40.18, lon: 26.4, sog_knots: 11.2, heading_deg: 45, heading_source: 'true_heading', reported_at_utc: new Date().toISOString(), source_name: 'fixture', length_m: 150, beam_m: 24, ship_type_code: 70 },
   ],
 };
 
@@ -53,6 +53,7 @@ async function open(page: Page, flags: string, waves: unknown = wavesReply(), ai
   await page.route('**/api/v1/sea-layers/wind?view=world', (route) =>
     waves ? route.fulfill({ json: windReply() }) : route.fulfill({ status: 404, json: { ok: false, error: 'FEATURE_OFF' } })
   );
+  await page.route('**/api/v1/fleet/vessel-photo-agent?*', (route) => route.fulfill({ json: { ok: true, verified: [] } }));
   await page.route('**/api/v1/traffic/chokepoints', (route) => route.fulfill({ json: { ok: false, rate_limited: true, chokepoints: [] } }));
   await page.route('**/api/v1/sea-layers/cyclones?view=world', (route) =>
     waves
@@ -104,18 +105,29 @@ test.describe('world stage (world_stage)', () => {
     await page.waitForTimeout(7000);
     // The hull fills about half the screen: 150 m at 40°N on a 720 px tall view.
     expect(await zoomOf(page)).toBeCloseTo(17.3, 1);
+    await expect(page.getByTestId('world-stage-ship-look')).toHaveAttribute('data-look', 'outline');
+    await expect(page.getByTestId('world-stage-ship-photo-missing')).toBeVisible();
     await proof(page, '2-ship.png');
 
     // Planet, ship, certificate without leaving the map.
     await openPart(page, 'world-stage-ship-certificates');
     await expect(page.getByTestId('port-entry-certificates')).toBeVisible();
-    await expect(page.getByTestId('world-stage-ship').getByTestId('trust-dot')).toHaveCount(5);
+    await expect(page.getByTestId('world-stage-ship').getByTestId('trust-dot')).toHaveCount(7);
     await proof(page, '2b-certificate.png');
 
     await page.goBack();
     await expect(page.getByTestId('world-stage')).toHaveAttribute('data-stop', 'planet');
     await expect(page.locator('canvas')).toHaveCount(1);
     expect(errors).toEqual([]);
+  });
+
+  test('draws no shape for a ship that does not send its size', async ({ page }) => {
+    const { length_m: _length, beam_m: _beam, ...unsized } = AIS.vessels[0]!;
+    await open(page, 'world_stage', wavesReply(), { ...AIS, vessels: [unsized] });
+    await page.getByTestId('world-stage-fly').click();
+    await expect(page.getByTestId('world-stage-ship-look')).toHaveAttribute('data-look', 'mark');
+    await expect(page.getByTestId('world-stage-ship-basis')).toContainText(/unknown|bilinmiyor/);
+    await expect(page.getByTestId('world-stage-ship-build')).toHaveCount(0);
   });
 
   test('goes back through recorded fixes and forward only as far as the error is measured', async ({ page }) => {

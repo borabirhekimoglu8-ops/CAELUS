@@ -6,13 +6,14 @@
  * records one point per ship per 10-minute bucket when movement > 0.05 NM or `nav_status`
  * changes, tracks port-call arrivals/departures against `public/data/ports_index.json`,
  * enforces a hard 35,000 writes/day cap via `ais_history_coverage`, and prunes track points
- * older than 8 days and port calls older than 400 days.
+ * older than 21 days and port calls older than 400 days.
  */
 import { ensureD1Schema } from '../_d1_migrate';
 import {
   fetchAssetFromContext,
   type D1DatabaseLike,
   type D1PreparedStatementLike,
+  type KvNamespaceLike,
   type PagesEnv,
 } from '../_shared';
 import {
@@ -36,7 +37,8 @@ export const AIS_HISTORY_MIN_MOVE_NM = 0.05;
 export const AIS_PORT_ARRIVAL_MAX_SOG_KN = 0.5;
 export const AIS_PORT_RADIUS_NM = 1.5;
 export const AIS_HISTORY_DAILY_WRITE_CAP = 35_000;
-export const AIS_TRACK_RETENTION_DAYS = 8;
+/** At the full daily write cap (735,000 rows, at most ~470 bytes each measured on Dec 22) this stays near 350 of D1's free 500 MB. */
+export const AIS_TRACK_RETENTION_DAYS = 21;
 export const AIS_PORT_CALL_RETENTION_DAYS = 400;
 
 const ALLOWED_SOURCES = new Set<string>(AIS_HISTORY_SOURCES);
@@ -826,20 +828,45 @@ interface DistinctShipRow {
 const DISTINCT_SHIPS_CACHE_KEY = 'https://caelus.internal/ais-history/distinct-ships/v1';
 const DISTINCT_SHIPS_CACHE_S = 24 * 60 * 60;
 
-/** Distinct ships per source over the whole track table. It reads every row, so it runs at most once a day per edge. */
-async function readDistinctShips(db: D1DatabaseLike): Promise<DistinctShipRow[]> {
+const DISTINCT_SHIPS_KV_KEY = 'cache:ais-distinct-ships:v1';
+
+/** The count shared by every edge location, when it is less than a day old. */
+async function readSharedDistinctShips(kv: KvNamespaceLike | undefined, nowMs: number): Promise<DistinctShipRow[] | null> {
+  try {
+    const buf = await kv?.get(DISTINCT_SHIPS_KV_KEY, 'arrayBuffer');
+    if (!buf) return null;
+    const saved = JSON.parse(new TextDecoder().decode(buf)) as { countedAtMs?: number; rows?: DistinctShipRow[] };
+    const fresh = typeof saved.countedAtMs === 'number' && nowMs - saved.countedAtMs < DISTINCT_SHIPS_CACHE_S * 1000;
+    return fresh && Array.isArray(saved.rows) ? saved.rows : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Distinct ships per source over the whole track table. It reads every row, so the count is kept for a
+ * day at the edge and, because each edge location has its own cache, also in KV for all of them.
+ */
+async function readDistinctShips(db: D1DatabaseLike, kv?: KvNamespaceLike): Promise<DistinctShipRow[]> {
   const cache = (globalThis as { caches?: { default?: CacheLike } }).caches?.default;
   const key = new Request(DISTINCT_SHIPS_CACHE_KEY);
   const hit = await cache?.match(key).catch(() => undefined);
   if (hit) return (await hit.json()) as DistinctShipRow[];
-  const res = await db
-    .prepare(
-      `SELECT source, COUNT(DISTINCT mmsi) AS distinct_ships
-       FROM ais_track_points
-       GROUP BY source`
-    )
-    .all<DistinctShipRow>();
-  const rows = res.results ?? [];
+  const nowMs = Date.now();
+  let rows = await readSharedDistinctShips(kv, nowMs);
+  if (!rows) {
+    const res = await db
+      .prepare(
+        `SELECT source, COUNT(DISTINCT mmsi) AS distinct_ships
+         FROM ais_track_points
+         GROUP BY source`
+      )
+      .all<DistinctShipRow>();
+    rows = res.results ?? [];
+    await kv
+      ?.put(DISTINCT_SHIPS_KV_KEY, new TextEncoder().encode(JSON.stringify({ countedAtMs: nowMs, rows })))
+      .catch(() => undefined);
+  }
   await cache
     ?.put(
       key,
@@ -851,7 +878,10 @@ async function readDistinctShips(db: D1DatabaseLike): Promise<DistinctShipRow[]>
   return rows;
 }
 
-export async function readAisHistoryCoverage(db: D1DatabaseLike | undefined): Promise<AisHistoryCoverageReply> {
+export async function readAisHistoryCoverage(
+  db: D1DatabaseLike | undefined,
+  kv?: KvNamespaceLike
+): Promise<AisHistoryCoverageReply> {
   if (!db) {
     return { sources: [] } satisfies AisHistoryCoverageReply;
   }
@@ -870,7 +900,7 @@ export async function readAisHistoryCoverage(db: D1DatabaseLike | undefined): Pr
          ORDER BY source ASC`
       )
       .all<CoverageAggregateRow>(),
-    readDistinctShips(db),
+    readDistinctShips(db, kv),
   ]);
 
   const distinctBySource = new Map<string, number>();
