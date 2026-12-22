@@ -12,6 +12,7 @@ import {
   buildFirstRunDraftFromOnboardResponse,
   keepManualFields,
   getDraftManualKeys,
+  getUnusableRequiredKeys,
   parsePositiveNumber,
   persistOnboardedShipMeta,
   type FieldProvenanceKind,
@@ -165,14 +166,19 @@ export const FirstRunImoOnboardingCard: React.FC<FirstRunImoOnboardingCardProps>
       setErrorMsg(copy.nameRequiredError);
       return;
     }
+    const flag = draft.fields.flagIso2.value.trim().toUpperCase();
+    const loaMeters = parsePositiveNumber(draft.fields.loaMeters.value);
+    const beamMeters = parsePositiveNumber(draft.fields.beamMeters.value);
+    const draftMeters = parsePositiveNumber(draft.fields.draftMeters.value);
+    const missing = getUnusableRequiredKeys(draft);
+    if (missing.length > 0 || loaMeters === null || beamMeters === null || draftMeters === null) {
+      setErrorMsg(`${copy.requiredFieldsError}: ${missing.map((k) => copy.fieldLabels[k]).join(', ')}`);
+      return;
+    }
     setErrorMsg(null);
     setForging(true);
 
     try {
-      const flag = draft.fields.flagIso2.value.trim().toUpperCase().slice(0, 2) || 'TR';
-      const loaMeters = parsePositiveNumber(draft.fields.loaMeters.value) ?? 110;
-      const beamMeters = parsePositiveNumber(draft.fields.beamMeters.value) ?? 18;
-      const draftMeters = parsePositiveNumber(draft.fields.draftMeters.value) ?? 5.5;
       const grossTonnage = parsePositiveNumber(draft.fields.grossTonnage.value);
       const buildYear = parsePositiveNumber(draft.fields.buildYear.value);
 
