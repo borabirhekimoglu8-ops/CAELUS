@@ -1,0 +1,175 @@
+@import './sea-palette.css';
+
+.port-stage {
+  position: relative;
+  min-height: clamp(520px, 74vh, 780px);
+  display: flex;
+  align-items: stretch;
+  background: var(--sea-water);
+  overflow: hidden;
+}
+.port-map { position: absolute !important; inset: 0; }
+.port-map .maplibregl-cooperative-gesture-screen { background: color-mix(in srgb, var(--sea-bg) 72%, transparent); color: var(--sea-text); font-size: 16px; }
+
+.port-map-zoom { position: absolute; right: 16px; bottom: 44px; z-index: 2; display: grid; }
+.port-map-zoom button {
+  width: 40px; height: 40px; border: 0; border-radius: 0; cursor: pointer;
+  background: color-mix(in srgb, var(--sea-bg) 76%, transparent); color: var(--sea-text); font-size: 20px; font-weight: 300;
+}
+.port-map-zoom button + button { border-top: 1px solid var(--sea-line); }
+
+.port-words {
+  position: relative; z-index: 2; pointer-events: none;
+  width: min(620px, 58%);
+  padding: 28px 72px 48px 32px;
+  display: flex; flex-direction: column; gap: 14px; justify-content: flex-end;
+  background: linear-gradient(90deg, var(--sea-bg) 0%, color-mix(in srgb, var(--sea-bg) 88%, transparent) 62%, transparent 100%);
+}
+.port-words > * { pointer-events: auto; }
+.port-words h1 { margin: 0; font-size: clamp(28px, 3.1vw, 44px); font-weight: 300; line-height: 1.14; letter-spacing: -0.015em; color: var(--sea-text); text-wrap: balance; }
+.port-name { margin: 0; font-size: 15px; color: var(--sea-live); font-weight: 500; }
+.port-quiet { margin: 0; font-size: 14px; line-height: 1.5; color: var(--sea-quiet); }
+
+.port-find { position: relative; display: flex; flex-wrap: wrap; gap: 8px 20px; margin-bottom: auto; }
+.port-find input, .port-find select {
+  height: 40px; padding: 0; border: 0; border-bottom: 1px solid var(--sea-quiet); border-radius: 0;
+  background: transparent; color: var(--sea-text); font: inherit; font-size: 15px; min-width: 0;
+}
+.port-find input { flex: 1 1 200px; }
+.port-find input::placeholder { color: var(--sea-quiet); opacity: 1; }
+.port-find select { flex: 0 1 200px; cursor: pointer; }
+.port-find select option { background: var(--sea-bg); color: var(--sea-text); }
+.port-find input:focus-visible, .port-find select:focus-visible { outline: none; border-bottom: 2px solid var(--sea-live); }
+.port-found { position: absolute; top: 44px; left: 0; right: 0; z-index: 4; margin: 0; padding: 4px 0; list-style: none; background: var(--sea-bg); border: 1px solid var(--sea-line); }
+.port-found li { padding: 0 12px; font-size: 14px; line-height: 44px; color: var(--sea-quiet); }
+.port-found li:has(button) { padding: 0; }
+.port-found button { width: 100%; min-height: 44px; padding: 0 12px; display: flex; justify-content: space-between; align-items: center; gap: 12px; border: 0; background: transparent; color: var(--sea-text); font: inherit; text-align: left; cursor: pointer; }
+.port-found button:hover, .port-found button:focus-visible { background: var(--sea-raised); }
+.port-found span { color: var(--sea-quiet); flex-shrink: 0; }
+
+.port-numbers { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 14px 32px; }
+.port-numbers > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.port-numbers dt { font-size: 13px; color: var(--sea-text); }
+.port-numbers dd { margin: 0; display: contents; }
+.port-numbers strong { order: 1; font-size: 30px; font-weight: 300; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: var(--sea-text); white-space: nowrap; }
+.port-numbers dd span { order: -1; font-size: 12px; color: var(--sea-quiet); }
+
+.port-act {
+  align-self: flex-start; min-height: 44px; margin-top: 6px; padding: 0 20px; border: 0; border-radius: 0; cursor: pointer;
+  background: var(--sea-act); color: var(--sea-on-act); font: inherit; font-size: 15px; font-weight: 600;
+}
+.port-act:hover { filter: brightness(1.06); }
+
+.port-ship {
+  position: absolute; z-index: 3; right: 16px; top: 16px; margin: 0; max-width: calc(100% - 32px);
+  padding: 4px 4px 4px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 14px;
+  background: color-mix(in srgb, var(--sea-bg) 88%, transparent); color: var(--sea-quiet);
+}
+.port-ship strong { color: var(--sea-text); font-weight: 500; }
+.port-ship button { width: 36px; height: 36px; border: 0; background: transparent; color: var(--sea-text); font-size: 20px; cursor: pointer; }
+.port-credit { position: absolute; z-index: 2; right: 16px; bottom: 12px; margin: 0; font-size: 12px; color: var(--sea-quiet); }
+
+.port-sections { columns: 2; column-gap: 64px; padding: 20px 32px 8px; }
+.port-section { padding: 0 0 28px; border-top: 1px solid var(--sea-line); break-inside: avoid; }
+.port-section[data-focused] { border-top-color: var(--sea-live); }
+.port-section:first-child { column-span: all; border-top: 0; }
+.port-section > summary { padding: 18px 0 10px; font-size: 20px; font-weight: 400; color: var(--sea-text); cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+.port-section > summary::-webkit-details-marker { display: none; }
+.port-section > summary::after { content: '+'; font-weight: 300; color: var(--sea-quiet); }
+.port-section[open] > summary::after { content: '−'; }
+.port-section-body { display: flex; flex-direction: column; gap: 12px; }
+.port-lead { margin: 0; font-size: 16px; line-height: 1.5; color: var(--sea-text); }
+.port-facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px 28px; }
+.port-facts dt { font-size: 13px; color: var(--sea-quiet); }
+.port-facts dd { margin: 2px 0 0; font-size: 15px; line-height: 1.45; color: var(--sea-text); overflow-wrap: anywhere; }
+.port-rows { margin: 0; padding: 0; list-style: none; }
+.port-rows li { padding: 9px 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; font-size: 15px; color: var(--sea-text); overflow-wrap: anywhere; }
+.port-rows li + li { border-top: 1px solid var(--sea-line); }
+.port-rows span { font-size: 13px; color: var(--sea-quiet); }
+.port-rows p { flex-basis: 100%; margin: 0; font-size: 13px; line-height: 1.5; color: var(--sea-quiet); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.port-page a, .port-link { color: var(--sea-text); text-decoration: underline; text-decoration-color: var(--sea-quiet); text-underline-offset: 4px; }
+.port-page a:hover, .port-link:hover { text-decoration-color: var(--sea-live); }
+.port-link { align-self: flex-start; min-height: 32px; padding: 0; border: 0; background: transparent; font: inherit; font-size: 14px; cursor: pointer; }
+.port-source { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--sea-quiet); }
+.port-page :is(a, button, summary):focus-visible { outline: 2px solid var(--sea-live); outline-offset: 2px; }
+
+.port-curve { margin: 0; }
+.port-curve figcaption { display: flex; align-items: baseline; gap: 14px; margin-bottom: 8px; font-size: 13px; color: var(--sea-quiet); }
+.port-curve figcaption strong { font-size: 24px; font-weight: 300; color: var(--sea-text); font-variant-numeric: tabular-nums; }
+.port-curve svg { display: block; width: 100%; height: 120px; touch-action: pan-y; }
+.port-curve-sea { fill: var(--sea-live); opacity: 0.14; }
+.port-curve-line { fill: none; stroke: var(--sea-live); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.port-curve-mark { stroke: var(--sea-text); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.port-curve-ends { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12px; color: var(--sea-quiet); }
+
+/* The rest of the page: the bar above the port, and the older sections in the same light. */
+.port-screen { width: 100%; display: flex; flex-direction: column; font-family: var(--caelus-font-sans); }
+.sefer-sea { width: 100%; font-family: var(--caelus-font-sans); }
+.sefer-sea .sefer-bar { padding: 8px 32px; }
+.sefer-sea .sefer-bar > div:first-child > span { display: none; }
+.sefer-sea .sefer-bar > div { gap: 4px 24px !important; }
+.sefer-sea [role='tablist'] { border: 0 !important; padding: 0 !important; gap: 4px 22px !important; }
+.sefer-sea .sefer-bar button {
+  font-family: inherit !important; height: 40px !important; padding: 0 !important; border: 0 !important; border-bottom: 1px solid transparent !important; background: transparent !important;
+  color: var(--sea-quiet) !important; font-size: 15px !important; font-weight: 400 !important; letter-spacing: 0 !important; cursor: pointer;
+}
+.sefer-sea .sefer-bar button[aria-selected='true'] { color: var(--sea-text) !important; border-bottom-color: var(--sea-text) !important; }
+.sefer-sea .sefer-bar button:hover { color: var(--sea-text) !important; }
+.sefer-sea > [data-testid='canonical-voyage-page'], .sefer-sea > [data-testid='sefer-baslat-wizard'] { padding: 20px 32px 28px; }
+
+.port-screen > :not(.sefer-sea) { margin: 0 32px !important; width: auto !important; max-width: none !important; padding: 28px 0 !important; border: 0 !important; border-top: 1px solid var(--sea-line) !important; background: transparent !important; backdrop-filter: none !important; }
+.port-screen h2 { font-size: 20px !important; font-weight: 400 !important; letter-spacing: 0; color: var(--sea-text) !important; text-transform: none !important; }
+.port-screen .caelus-btn-ghost { border-color: var(--sea-line); color: var(--sea-text); background: transparent; }
+.port-screen .caelus-module-card { background: transparent; border: 0; border-top: 1px solid var(--sea-line); padding: 14px 0; }
+.port-screen .caelus-slot-grid { gap: 8px 40px; }
+.port-screen .caelus-slot-awaiting-heading { margin-top: 0; }
+.port-screen .caelus-slot-awaiting-heading button { min-height: 40px; padding: 0; border: 0; background: transparent; color: var(--sea-text); font: inherit; font-size: 14px; font-weight: 400; text-decoration: underline; text-decoration-color: var(--sea-quiet); text-underline-offset: 4px; cursor: pointer; }
+.port-screen .caelus-slot-grid[data-folded] > .caelus-module-card[data-awaiting-data='true'] { display: none; }
+
+/* The sea reaches the edges of the workspace; the module shortcuts above it become plain words. */
+main:has(.port-screen) { padding: 0 !important; background: var(--sea-bg); }
+main:has(.port-screen) > div { max-width: none !important; }
+main:has(.port-screen) .caelus-v6-funcbar { margin: 0; padding: 0 32px; border: 0; border-bottom: 1px solid var(--sea-line); background: var(--sea-bg) !important; }
+main:has(.port-screen) .caelus-v6-funcbar button { background: transparent; border: 0; padding-left: 0; padding-right: 28px; color: var(--sea-quiet); font-weight: 400; }
+main:has(.port-screen) .caelus-v6-funcbar button:hover { color: var(--sea-text); }
+main:has(.port-screen) .caelus-v6-funcbar button * { color: inherit; font-weight: 400; }
+
+.port-screen > :not(.sefer-sea) [role='tablist'] { border: 0 !important; padding: 0 !important; gap: 4px 24px !important; }
+.port-screen > :not(.sefer-sea) [role='tab'] { min-height: 40px; padding: 0 !important; border: 0 !important; border-bottom: 1px solid transparent !important; background: transparent !important; color: var(--sea-quiet) !important; font-size: 15px !important; font-weight: 400 !important; }
+.port-screen > :not(.sefer-sea) [role='tab'][aria-selected='true'] { color: var(--sea-text) !important; border-bottom-color: var(--sea-text) !important; }
+.port-screen [data-testid^='slot-role-filter-toggle'] { border: 0 !important; background: transparent !important; color: var(--sea-quiet) !important; font-weight: 400; text-decoration: underline; text-underline-offset: 4px; }
+.port-screen [data-testid='global-agency-directory-view'] > div { background: transparent !important; border-width: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
+.port-screen :is(input, select, textarea):not([type='checkbox'], [type='radio'], .port-find *) { min-height: 40px; background: transparent !important; border-width: 0 0 1px !important; border-color: var(--sea-quiet) !important; color: var(--sea-text) !important; font-size: 14px !important; padding-left: 0 !important; }
+.port-screen select option { background: var(--sea-bg); color: var(--sea-text); }
+.port-screen [data-testid^='coverage-kpi-'] { flex-direction: column-reverse !important; justify-content: flex-end; border: 0 !important; padding: 0 !important; gap: 2px !important; }
+.port-screen [data-testid^='coverage-kpi-'] strong { font-size: 26px !important; font-weight: 300 !important; }
+.port-screen [data-testid^='coverage-kpi-'] span { font-size: 13px !important; font-weight: 400 !important; }
+
+@media (max-width: 760px) {
+  main:has(.port-screen) .caelus-v6-funcbar { padding: 0 16px; }
+  .sefer-sea [role='tablist'] { flex-wrap: nowrap !important; gap: 20px !important; }
+  .sefer-sea [role='tab'] { flex-shrink: 0; }
+  .sefer-sea .sefer-bar { padding: 4px 16px; flex-wrap: nowrap !important; justify-content: flex-start !important; gap: 20px !important; overflow-x: auto; scrollbar-width: none; }
+  .sefer-sea .sefer-bar > div { flex-wrap: nowrap !important; flex-shrink: 0; gap: 20px !important; white-space: nowrap; }
+  .port-screen > :not(.sefer-sea) { margin: 0 16px !important; padding: 20px 0 !important; }
+  .sefer-sea > [data-testid='canonical-voyage-page'], .sefer-sea > [data-testid='sefer-baslat-wizard'] { padding: 16px; }
+  .port-stage { min-height: 0; flex-direction: column; background: var(--sea-bg); overflow: visible; }
+  .port-map { position: relative !important; inset: auto; height: 40vh; min-height: 280px; }
+  .port-map-zoom { top: calc(max(40vh, 280px) - 92px); bottom: auto; right: 12px; }
+  .port-words { width: auto; padding: 14px 16px 20px; background: var(--sea-bg); gap: 10px; }
+  .port-words h1 { font-size: 25px; }
+  .port-numbers { flex-wrap: nowrap; overflow-x: auto; gap: 22px; padding-bottom: 6px; scrollbar-width: none; }
+  .port-numbers > div { flex-shrink: 0; }
+  .port-numbers strong { font-size: 25px; }
+  .port-act { align-self: stretch; }
+  .port-find { order: 1; margin: 0; }
+  .port-stage[data-world] .port-find { order: -1; }
+  .port-find select { flex: 1 1 100%; }
+  .port-ship { top: 12px; right: 12px; }
+  .port-credit { position: static; padding: 0 16px 12px; }
+  .port-sections { columns: auto; padding: 0 16px; }
+  .port-section { padding-bottom: 0; }
+  .port-section:first-child { border-top: 1px solid var(--sea-line); }
+  .port-section[open] { padding-bottom: 20px; }
+  .port-section > summary { min-height: 52px; padding: 0; font-size: 17px; }
+}

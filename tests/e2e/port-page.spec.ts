@@ -1,0 +1,42 @@
+import { AxeBuilder } from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+
+/** The port page on the built app: a port of any country opens by name, and every light is readable. */
+test("finds any port of the world by name and reads well in every light", async ({ page }) => {
+  await page.addInitScript(() => window.sessionStorage.setItem("caelus:ocean_intro_seen_v1", "1"));
+  await page.goto("/#/agencies");
+  await expect(page.getByTestId("port-headline")).toContainText(/11[.,\s\u202f]?938/, { timeout: 20_000 });
+
+  // Valparaíso is not among the ports of the short list.
+  await page.getByTestId("port-search-input").fill("valparaiso");
+  await page.getByTestId("port-search-results").getByRole("button").first().click();
+  await expect(page.getByTestId("canonical-port-page")).toHaveAttribute("data-port-unlocode", "CLVAP");
+  await expect(page.getByTestId("canonical-port-selector")).toHaveValue("CLVAP");
+  await expect(page.getByTestId("port-map")).toHaveAttribute("data-ready", "true", { timeout: 20_000 });
+  expect(await page.locator("canvas").count()).toBe(1);
+
+  // The modules that wait for data are one press away.
+  const toggle = page.getByTestId("slot-awaiting-toggle-ports_authorities");
+  const waiting = page.locator('[data-testid="module-slot-ports_authorities"] [data-awaiting-data="true"]').first();
+  await expect(waiting).toBeHidden();
+  await toggle.click();
+  await expect(waiting).toBeVisible();
+
+  for (const light of ["day", "dusk", "night"]) {
+    await page.evaluate((value) => document.documentElement.setAttribute("data-lighting", value), light);
+    await page.waitForTimeout(300);
+    const axe = await new AxeBuilder({ page }).include('[data-testid="operational-view-ports-authorities"]').withTags(["wcag2a", "wcag2aa"]).analyze();
+    expect(axe.violations.map((v) => `${light} ${v.id}: ${v.nodes.map((n) => n.target.join(" ")).join(" | ")}`)).toEqual([]);
+  }
+});
+
+test("fits a phone without sideways scrolling", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addInitScript(() => window.sessionStorage.setItem("caelus:ocean_intro_seen_v1", "1"));
+  await page.goto("/#/agencies");
+  await page.getByTestId("canonical-port-selector").selectOption("SGSIN");
+  await expect(page.getByTestId("port-entry-req-card")).not.toHaveAttribute("open", /.*/);
+  await page.getByTestId("port-entry-req-card").locator("summary").click();
+  await expect(page.getByTestId("port-entry-req-card")).toHaveAttribute("open", /.*/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
+});

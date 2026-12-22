@@ -1,3 +1,4 @@
+import "../../styles/port-page.css";
 import React from "react";
 import { AgencySofHub } from "../agency/AgencySofHub";
 import { PortCallMarketplaceHub } from "../marketplace/PortCallMarketplaceHub";
@@ -72,11 +73,12 @@ export const PortsAuthoritiesOperationalView: React.FC<
 }) => (
   <div
     data-testid="operational-view-ports-authorities"
-    style={{ display: "flex", flexDirection: "column", gap: "18px", width: "100%" }}
+    className="port-screen sea-scope"
   >
     {newMenuEnabled && (
       <SeferWorkspaceHeader
         defaultTab="port"
+        seaPage
         controlledTab={controlledSeferTab}
         controlledPortFocus={controlledPortFocus}
         initialPortUnlocode={initialUnlocode}
@@ -99,6 +101,7 @@ export const PortsAuthoritiesOperationalView: React.FC<
       titleKey="slot-ports-title"
       subtitleKey="slot-ports-subtitle"
       defaultShowAllRoles={true}
+      foldAwaiting
     />
     <AgencySofHub
       initialUnlocode={initialUnlocode}

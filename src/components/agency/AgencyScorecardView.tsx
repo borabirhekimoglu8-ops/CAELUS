@@ -70,9 +70,9 @@ export const AgencyScorecardView: React.FC<AgencyScorecardViewProps> = ({ agency
       <div
         data-testid="agency-scorecard-empty"
         style={{
-          background: 'rgba(11, 20, 38, 0.78)',
+          background: 'var(--caelus-surface-muted)',
           border: '1px solid var(--caelus-border-subtle)',
-          borderRadius: '6px',
+          borderRadius: '0px',
           padding: '28px 20px',
           textAlign: 'center',
         }}
@@ -99,9 +99,9 @@ export const AgencyScorecardView: React.FC<AgencyScorecardViewProps> = ({ agency
     <div
       data-testid="agency-scorecard-view"
       style={{
-        background: 'rgba(11, 20, 38, 0.78)',
+        background: 'var(--caelus-surface-muted)',
         border: '1px solid var(--caelus-border-subtle)',
-        borderRadius: '6px',
+        borderRadius: '0px',
         padding: '16px',
         display: 'flex',
         flexDirection: 'column',
@@ -138,9 +138,9 @@ export const AgencyScorecardView: React.FC<AgencyScorecardViewProps> = ({ agency
               style={{
                 height: '28px',
                 padding: '0 8px',
-                borderRadius: '4px',
+                borderRadius: '0px',
                 border: '1px solid var(--caelus-border-strong)',
-                background: 'rgba(15, 25, 45, 0.84)',
+                background: 'var(--caelus-surface-muted)',
                 color: 'var(--caelus-ink-primary)',
                 fontSize: '12px',
                 fontFamily: 'var(--font-mono)',
@@ -161,8 +161,8 @@ export const AgencyScorecardView: React.FC<AgencyScorecardViewProps> = ({ agency
               fontSize: '12px',
               fontWeight: 600,
               padding: '3px 8px',
-              borderRadius: '4px',
-              background: 'rgba(15, 25, 45, 0.84)',
+              borderRadius: '0px',
+              background: 'var(--caelus-surface-muted)',
               border: '1px solid var(--caelus-border-strong)',
               color: 'var(--caelus-accent-cyan)',
             }}
@@ -175,7 +175,7 @@ export const AgencyScorecardView: React.FC<AgencyScorecardViewProps> = ({ agency
       {(agency.registry_sources?.length || agency.lei_code || agency.physical_address) && (
         <section
           data-testid="agency-registry-evidence"
-          style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '8px 16px', padding: '12px', background: 'rgba(15, 25, 45, 0.72)', border: '1px solid var(--caelus-border-subtle)', borderRadius: '6px', fontSize: '12px' }}
+          style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '8px 16px', padding: '12px', background: 'var(--caelus-surface-muted)', border: '1px solid var(--caelus-border-subtle)', borderRadius: '0px', fontSize: '12px' }}
         >
           <div style={{ gridColumn: '1 / -1', fontWeight: 700, fontSize: '12.5px' }}>{t('agency.evidenceTitle')}</div>
           {[
@@ -203,7 +203,7 @@ export const AgencyScorecardView: React.FC<AgencyScorecardViewProps> = ({ agency
       )}
 
       {!scorecard ? (
-        <div style={{ padding: '14px', background: 'rgba(15, 25, 45, 0.72)', border: '1px solid var(--caelus-border-subtle)', borderRadius: '6px' }}>
+        <div style={{ padding: '14px', background: 'var(--caelus-surface-muted)', border: '1px solid var(--caelus-border-subtle)', borderRadius: '0px' }}>
           <div style={{ fontSize: '13px', fontWeight: 700, marginBottom: '4px' }}>
             {t('agency.scorecardUnavailableTitle')}
           </div>
@@ -222,9 +222,9 @@ export const AgencyScorecardView: React.FC<AgencyScorecardViewProps> = ({ agency
               key={axis.key}
               data-testid={`scorecard-axis-${axis.key}`}
               style={{
-                background: axis.key === 'composite' ? 'rgba(56, 189, 248, 0.14)' : 'rgba(15, 25, 45, 0.72)',
-                border: axis.key === 'composite' ? '1px solid rgba(56, 189, 248, 0.45)' : '1px solid var(--caelus-border-subtle)',
-                borderRadius: '6px',
+                background: axis.key === 'composite' ? 'var(--caelus-surface-muted)' : 'var(--caelus-surface-muted)',
+                border: axis.key === 'composite' ? '1px solid var(--caelus-border-strong)' : '1px solid var(--caelus-border-subtle)',
+                borderRadius: '0px',
                 padding: '10px 12px',
                 display: 'flex',
                 flexDirection: 'column',
@@ -234,18 +234,18 @@ export const AgencyScorecardView: React.FC<AgencyScorecardViewProps> = ({ agency
               <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--caelus-ink-secondary)' }}>{axis.label}</div>
               <div
                 className="caelus-mono-num"
-                style={{ fontSize: '20px', fontWeight: 700, color: axis.key === 'composite' ? '#38BDF8' : 'var(--caelus-ink-primary)' }}
+                style={{ fontSize: '20px', fontWeight: 700, color: axis.key === 'composite' ? 'var(--caelus-accent-cyan)' : 'var(--caelus-ink-primary)' }}
               >
                 {axis.value !== null
                   ? fmtNum(axis.value, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
                   : '—'}
               </div>
-              <div style={{ height: '5px', background: 'rgba(148, 179, 214, 0.16)', borderRadius: '999px', overflow: 'hidden' }}>
+              <div style={{ height: '5px', background: 'var(--caelus-border-subtle)', borderRadius: '0px', overflow: 'hidden' }}>
                 <div
                   style={{
                     width: `${pct}%`,
                     height: '100%',
-                    background: '#38BDF8',
+                    background: 'var(--caelus-accent-cyan)',
                   }}
                 />
               </div>
