@@ -91,7 +91,7 @@ describe('askKahin', () => {
 
   it('never rounds a plan to the safe side', () => {
     const w = kahinInput({ ...PLAN, etaMs: 60_001, windowOpensMs: 60_001, windowClosesMs: 119_999, stayHours: 1.001, draftM: 9.401, marginM: 1.1, depthM: 11.009, waveM: 1.201, waveLimitM: 2.009, certificateEndsMs: [119_999] });
-    expect([...w.slice(2, 13)]).toEqual([2, 2, 1, 61, 941, 110, 1100, 121, 200, 1, 1]);
+    expect(Array.from(w.subarray(2, 13))).toEqual([2, 2, 1, 61, 941, 110, 1100, 121, 200, 1, 1]);
   });
 
   it('refuses numbers and lists that do not fit', () => {
