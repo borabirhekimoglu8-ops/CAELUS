@@ -13,7 +13,8 @@ export async function serveSeaTwinAsset(
   context: PagesContext,
   fileName: string,
   listKey: string,
-  fetchFn: typeof fetch = fetch
+  fetchFn: typeof fetch = fetch,
+  extraFields?: Record<string, unknown>
 ): Promise<Response> {
   const { flags } = await loadRuntimeFeatureFlags(context);
   if (!flags.sea_twin_beta) {
@@ -23,19 +24,29 @@ export async function serveSeaTwinAsset(
   const mirroredFetch = withReleaseMirror(context.env, fetchFn);
   let resp: Response;
   try {
-    resp = await mirroredFetch(url, { cf: { cacheTtl: 600, cacheEverything: true } } as RequestInit);
+    resp = await mirroredFetch(url, {
+      cf: { cacheTtlByStatus: { '200-299': 600, '404': 10, '500-599': 0 }, cacheEverything: true },
+    } as RequestInit);
   } catch (e) {
-    return jsonResponse({ ok: false, error: 'SUMMARY_UNREACHABLE', detail: String(e), source_url: url }, 503);
+    return jsonResponse(
+      { ok: false, status: 'unknown', error: 'SUMMARY_UNREACHABLE', reason: 'FETCH_ERROR', detail: String(e), source_url: url },
+      503
+    );
   }
   if (!resp.ok) {
+    const error = resp.status === 404 ? 'NOT_MEASURED_YET' : 'SUMMARY_UNREACHABLE';
+    const reason = resp.status === 404 ? 'NOT_MEASURED_YET' : 'UPSTREAM_ERROR';
     return jsonResponse(
-      { ok: false, error: resp.status === 404 ? 'NOT_MEASURED_YET' : 'SUMMARY_UNREACHABLE', upstream_status: resp.status, source_url: url },
+      { ok: false, status: 'unknown', error, reason, upstream_status: resp.status, source_url: url },
       503
     );
   }
   const body = (await resp.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body || !Array.isArray(body[listKey])) {
-    return jsonResponse({ ok: false, error: 'SUMMARY_UNREACHABLE', detail: 'unexpected shape', source_url: url }, 503);
+    return jsonResponse(
+      { ok: false, status: 'unknown', error: 'SUMMARY_UNREACHABLE', reason: 'UNEXPECTED_SHAPE', detail: 'unexpected shape', source_url: url },
+      503
+    );
   }
-  return jsonResponse({ ok: true, source_url: url, ...body }, 200, { 'Cache-Control': 'public, max-age=300' });
+  return jsonResponse({ ok: true, source_url: url, ...body, ...extraFields }, 200, { 'Cache-Control': 'public, max-age=300' });
 }

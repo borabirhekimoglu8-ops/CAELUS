@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PORT_TWINS, TYPICAL_LENGTH_M, buildPortTwinSnapshot, categoryOf, validImo } from '../../src/domain/seaTwin/portTwin';
 import { SEA_TWIN_AREAS, isInBox } from '../../src/domain/seaTwin/areas';
 // @ts-expect-error plain ESM script without types
-import { kindOf, overpassQuery, toFeatures } from '../../scripts/build-port-twin.mjs';
+import { OSM_ATTRIBUTION, kindOf, loadPortTwins, overpassQuery, parsePortTwinsSource, toFeatures, validatePortTwinGeoJson } from '../../scripts/build-port-twin.mjs';
 
 const T0 = Date.parse('2026-12-21T16:00:00Z');
 const RTM = PORT_TWINS[0];
@@ -91,5 +91,78 @@ describe('Port twin (Task 13, Track A4)', () => {
       ['berth', 'Point'],
     ]);
     expect(f[2].properties.ref).toBe('7');
+  });
+
+  it('reads PORT_TWINS directly from portTwin.ts so adding a port is one list entry', () => {
+    const loaded = loadPortTwins();
+    expect(loaded).toEqual(PORT_TWINS.map((p) => ({ unlocode: p.unlocode, box: [...p.box] })));
+
+    const syntheticSource = `
+      export const PORT_TWINS: readonly PortTwinDef[] = [
+        { unlocode: 'NLRTM', name: 'Rotterdam', area: 'rotterdam_approaches', box: [51.86, 3.3, 52.12, 4.4] },
+        { unlocode: 'GRPIR', name: 'Piraeus', area: 'aegean_marmara', box: [37.9, 23.58, 37.98, 23.68] },
+      ];
+    `;
+    expect(parsePortTwinsSource(syntheticSource)).toEqual([
+      { unlocode: 'NLRTM', box: [51.86, 3.3, 52.12, 4.4] },
+      { unlocode: 'GRPIR', box: [37.9, 23.58, 37.98, 23.68] },
+    ]);
+  });
+
+  it('drops non-finite Overpass coordinates and validates GeoJSON geometry and ODbL credit', () => {
+    const features = toFeatures({
+      elements: [
+        { type: 'node', id: 10, lat: 51.95, lon: Number.NaN, tags: { 'seamark:type': 'berth' } },
+        {
+          type: 'way',
+          id: 11,
+          tags: { man_made: 'quay' },
+          geometry: [
+            { lat: 51.9, lon: 4.0 },
+            { lat: Number.NaN, lon: 4.01 },
+            { lat: 51.91, lon: 4.02 },
+          ],
+        },
+        {
+          type: 'way',
+          id: 12,
+          tags: { 'seamark:type': 'anchorage' },
+          geometry: [
+            { lat: 51.9, lon: 4.0 },
+            { lat: 51.91, lon: 4.01 },
+            { lat: 51.9, lon: 4.0 },
+            { lat: 51.9, lon: 4.0 },
+          ],
+        },
+      ],
+    });
+    // Node with NaN lon dropped; way 11 keeps 2 finite points; degenerate 2-vertex ring degrades to LineString
+    expect(features).toHaveLength(2);
+    expect(features[0].geometry).toEqual({ type: 'LineString', coordinates: [[4, 51.9], [4.02, 51.91]] });
+    expect(features[1].geometry.type).toBe('LineString');
+
+    expect(OSM_ATTRIBUTION).toBe('© OpenStreetMap contributors, ODbL');
+    const validFc = {
+      type: 'FeatureCollection',
+      attribution: OSM_ATTRIBUTION,
+      features,
+    };
+    expect(validatePortTwinGeoJson(validFc)).toEqual({ valid: true, errors: [] });
+
+    const missingCredit = validatePortTwinGeoJson({ type: 'FeatureCollection', features });
+    expect(missingCredit.valid).toBe(false);
+
+    const badPoly = validatePortTwinGeoJson({
+      type: 'FeatureCollection',
+      attribution: OSM_ATTRIBUTION,
+      features: [
+        {
+          type: 'Feature',
+          properties: { kind: 'basin' },
+          geometry: { type: 'Polygon', coordinates: [[[4.0, 51.9], [4.1, 51.9], [4.1, 51.95], [4.0, 51.95]]] },
+        },
+      ],
+    });
+    expect(badPoly.valid).toBe(false);
   });
 });
