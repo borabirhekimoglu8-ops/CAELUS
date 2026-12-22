@@ -157,6 +157,22 @@ test.describe('world stage (world_stage)', () => {
     expect(errors).toEqual([]);
   });
 
+  test('shows the same port screen on every continent', async ({ page }) => {
+    const errors = await open(page, 'world_stage');
+    const search = page.getByPlaceholder(/Search ports/);
+    for (const code of ['NLRTM', 'CNSGH', 'ZADUR', 'AUSYD', 'BRSSZ', 'USHOU']) {
+      await search.fill(code);
+      await page.getByRole('button', { name: new RegExp(code) }).first().click();
+      await expect(page.getByTestId('world-stage-port')).toContainText(code);
+      // No port here has live ships: each says unknown, not none.
+      await expect(page.getByTestId('world-stage-region')).toContainText('unknown');
+      await expect(page.getByTestId('world-stage-port-sea')).toBeVisible();
+      for (const part of ['entry', 'agents', 'request']) await expect(page.getByTestId(`world-stage-port-${part}`)).toBeVisible();
+      await page.getByTestId('world-stage-planet').click();
+    }
+    expect(errors).toEqual([]);
+  });
+
   test('counts the ships of a region, and says unknown where the feed does not look', async ({ page }) => {
     await open(page, 'world_stage');
     await page.getByTestId('world-stage-region-go').click();
