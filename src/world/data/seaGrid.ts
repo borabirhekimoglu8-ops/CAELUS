@@ -31,7 +31,7 @@ export function parseSeaGrid<T extends SeaGridHeader>(body: unknown): SeaGrid<T>
 
 async function fetchGrid<T extends SeaGridHeader>(layer: 'waves' | 'wind', signal?: AbortSignal): Promise<SeaGrid<T>> {
   try {
-    const r = await fetch(`/api/v1/sea-layers/${layer}`, { headers: { Accept: 'application/json' }, signal });
+    const r = await fetch(`/api/v1/sea-layers/${layer}?view=world`, { headers: { Accept: 'application/json' }, signal });
     return r.ok ? parseSeaGrid<T>(await r.json()) : { status: 'unknown' };
   } catch {
     return { status: 'unknown' };
