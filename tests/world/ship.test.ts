@@ -13,7 +13,8 @@ describe('the ship stop', () => {
   it('does not take a filler destination or a short IMO as data', () => {
     for (const destination of ['SEABORNE TRANSIT', 'AEGEAN / MARMARA', '']) expect(first({ destination }).destination).toBeNull();
     expect(first({ destination: 'PIRAEUS', imo: '9074729' })).toMatchObject({ destination: 'PIRAEUS', imo: '9074729', draughtM: null });
-    expect(first({ imo: '' }).imo).toBeNull();
+    // A placeholder typed aboard fails the check digit.
+    for (const imo of ['', '1111111']) expect(first({ imo }).imo).toBeNull();
   });
 
   it('comes closer to a short ship than to a long one', () => {
