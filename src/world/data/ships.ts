@@ -1,10 +1,11 @@
 /**
- * The ships of the world (tek dünya Phase 2.4): the worldwide `/world/ships` contract, and until
- * that endpoint answers, the live Aegean and Marmara AIS endpoint.
+ * The ships of the world (tek dünya Phase 2.4): the sea being looked at from `/world/ships`, on top
+ * of the live Aegean and Marmara AIS endpoint.
  */
 import { isValidImo } from '../../domain/company/shipFields';
 import { reportedSize } from '../../naval/realShip/shipLook';
 import { WorldShipsReplySchema, type WorldCell } from '../../contracts/worldData';
+import { MAX_CELLS_ASKED, cellBBox, cellsForView, clipToCell, type ViewBox } from '../../domain/ais/worldGrid';
 
 export interface StageShip {
   readonly mmsi: string;
@@ -36,6 +37,8 @@ export type StageShips =
       readonly ships: readonly StageShip[];
       /** Cells of the world reply; empty for the regional feed. */
       readonly cells: readonly WorldCell[];
+      /** The Aegean and Marmara feed is in `ships` too. */
+      readonly regional?: boolean;
       readonly fetchedAt: string;
     }
   | { readonly status: 'unknown' };
@@ -115,7 +118,49 @@ async function read(url: string, parse: (body: unknown) => StageShips, signal?: 
   }
 }
 
-export async function fetchStageShips(signal?: AbortSignal): Promise<StageShips> {
-  const world = await read('/api/v1/world/ships?bbox=-180,-90,180,90', parseWorldShips, signal);
-  return world.status === 'ok' ? world : read('/api/v1/ais/aegean-marmara', parseStageShips, signal);
+export const fetchRegionShips = (signal?: AbortSignal) => read('/api/v1/ais/aegean-marmara', parseStageShips, signal);
+
+/**
+ * The ships of one view, one request per 10° cell (`viewToAsk` gives the view). A cell that was not
+ * asked or did not answer is listed as such; when none answered, the whole view is unknown.
+ */
+export async function fetchCellShips(view: ViewBox, signal?: AbortSignal): Promise<StageShips> {
+  const cells = cellsForView(view);
+  const replies = await Promise.all(
+    cells.slice(0, MAX_CELLS_ASKED).map((c) => {
+      const v = clipToCell(view, c);
+      return read(`/api/v1/world/ships?bbox=${[v.west, v.south, v.east, v.north].join()}`, parseWorldShips, signal);
+    })
+  );
+  const answered = replies.flatMap((r) => (r.status === 'ok' ? [r] : []));
+  if (answered.length === 0) return { status: 'unknown' };
+  const missing = cells.flatMap((c, i): WorldCell[] => {
+    if (replies[i]?.status === 'ok') return [];
+    const b = cellBBox(c);
+    return [{ cell: c.id, bbox: [b.minLon, b.minLat, b.maxLon, b.maxLat], status: i < MAX_CELLS_ASKED ? 'error' : 'not_asked', ship_count: null, truncated: false }];
+  });
+  return {
+    status: 'ok',
+    coverage: 'world',
+    ships: newestPerShip(answered.flatMap((r) => r.ships)),
+    cells: [...answered.flatMap((r) => r.cells), ...missing],
+    fetchedAt: answered.map((r) => r.fetchedAt).sort()[0]!,
+  };
+}
+
+/** One ship per MMSI, the newest report winning. */
+function newestPerShip(ships: readonly StageShip[]): StageShip[] {
+  const byMmsi = new Map<string, StageShip>();
+  for (const s of ships) {
+    const known = byMmsi.get(s.mmsi);
+    if (!known || Date.parse(s.reportedAt) > Date.parse(known.reportedAt)) byMmsi.set(s.mmsi, s);
+  }
+  return [...byMmsi.values()];
+}
+
+/** The view's ships on top of the regional feed; without the view's, the regional feed as it is. */
+export function joinShips(region: StageShips | null, view: StageShips | null): StageShips | null {
+  if (view?.status !== 'ok') return region;
+  if (region?.status !== 'ok') return view;
+  return { ...view, regional: true, ships: newestPerShip([...view.ships, ...region.ships]) };
 }
