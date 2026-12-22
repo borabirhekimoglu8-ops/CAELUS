@@ -101,4 +101,24 @@ describe('RouteAlternativesPanel (Prompt 27 A.7)', () => {
     expect(screen.getByTestId('route-alternative-primary').textContent).toContain('No speed set');
     expect(check).not.toHaveBeenCalled();
   }, 30_000);
+
+  it('takes the speed in the drawer and then runs the rule check with it', async () => {
+    const check = vi.fn<RouteChecker>(async () => report('SAT'));
+    render(
+      <I18nProvider initialLocale="en">
+        <RouteAlternativesPanel
+          origin={getPortByUnlocode('NLRTM')!}
+          destination={getPortByUnlocode('SGSIN')!}
+          speedKnots={null}
+          vessel={TEST_HSC_VESSEL}
+          initialWaveHeight="1.5"
+          compute={realCompute}
+          check={check}
+        />
+      </I18nProvider>
+    );
+    fireEvent.change(screen.getByTestId('route-alternatives-speed'), { target: { value: '14' } });
+    await waitFor(() => expect(check).toHaveBeenCalledWith(expect.anything(), TEST_HSC_VESSEL, 1.5, 14), { timeout: 20_000 });
+    expect(screen.getByTestId('route-alternative-primary').textContent).not.toContain('No speed set');
+  }, 30_000);
 });

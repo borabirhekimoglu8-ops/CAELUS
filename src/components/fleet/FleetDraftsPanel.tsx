@@ -15,6 +15,7 @@ export interface FleetDraftsApi {
   readonly ships: () => Promise<DraftShip[]>;
   readonly certificates: () => ShipCertificate[];
   readonly sightings: () => Promise<AisSighting[]>;
+  readonly knownPorts: () => Promise<ReadonlySet<string>>;
 }
 
 export interface FleetDraftsPanelProps {
@@ -46,8 +47,12 @@ export const FleetDraftsPanel: React.FC<FleetDraftsPanelProps> = ({ api, role, t
     setBusy(true);
     setNote(null);
     try {
-      const [ships, sightings] = await Promise.all([api.ships(), api.sightings().catch(() => [] as AisSighting[])]);
-      const candidates = prepareFleetDrafts({ ships, certificates: api.certificates(), sightings, todayUtc: today });
+      const [ships, sightings, knownPorts] = await Promise.all([
+        api.ships(),
+        api.sightings().catch(() => [] as AisSighting[]),
+        api.knownPorts().catch(() => new Set<string>()),
+      ]);
+      const candidates = prepareFleetDrafts({ ships, certificates: api.certificates(), sightings, knownPorts, todayUtc: today });
       if (candidates.length === 0) {
         setNote(copy.addedNone);
         return;
