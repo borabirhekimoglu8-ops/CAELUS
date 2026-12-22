@@ -92,6 +92,63 @@ describe('KahinCard', () => {
   });
 });
 
+describe('the conversation', () => {
+  const speech = () => screen.getByTestId('kahin-speech');
+  const tell = (value: string) => {
+    fireEvent.change(screen.getByTestId('kahin-answer'), { target: { value } });
+    fireEvent.click(screen.getByText('Söyle'));
+  };
+
+  it('asks one thing at a time and reacts to each answer', async () => {
+    await card();
+    await waitFor(() => expect(speech()).toHaveTextContent('Geminiz 10 Ocak 08:00 UTC gibi varıyor. Rıhtım size ne zaman açılıyor?'));
+    tell('2027-01-10T06:00');
+    await waitFor(() => expect(speech()).toHaveTextContent('Peki ne zaman kapanıyor?'));
+    tell('2027-01-10T07:00');
+    await waitFor(() => expect(speech()).toHaveTextContent('Bu varışla rıhtıma yetişemiyorsunuz.'));
+    expect(screen.getByTestId('kahin-input-closes')).toHaveValue('2027-01-10T07:00');
+  });
+
+  it('takes "I do not know" for an answer, says so in the end, and can be asked again', async () => {
+    await card({ etaUtc: null, waveM: null });
+    await waitFor(() => expect(speech()).toHaveTextContent('Geminin ne zaman varacağını henüz bilmiyorum.'));
+    for (let i = 0; i < 7; i += 1) fireEvent.click(screen.getByText('Bilmiyorum'));
+    expect(screen.queryByTestId('kahin-answer')).toBeNull();
+    expect(speech()).toHaveTextContent('ne kadar gecikebileceğinizi söyleyemem');
+    fireEvent.click(screen.getByText('Baştan sor'));
+    expect(screen.getByTestId('kahin-answer')).toBeInTheDocument();
+  });
+
+  it('speaks with a voice of the device only, and stays quiet once told to', async () => {
+    const spoken: Array<{ text: string; voice?: { name: string } }> = [];
+    vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(public text: string) {} });
+    const voice = (name: string, localService: boolean) => ({ name, lang: 'tr-TR', localService });
+    vi.stubGlobal('speechSynthesis', {
+      getVoices: () => [voice('Sunucu', false), voice('Yelda', true)],
+      cancel: () => {},
+      speak: (u: { text: string }) => spoken.push(u),
+    });
+    await card();
+    await waitFor(() => expect(spoken[0]?.text).toContain('Merhaba, ben Kâhin.'));
+    expect(spoken[0].voice?.name).toBe('Yelda');
+    fireEvent.click(screen.getByText('Sesini kapat'));
+    expect(localStorage.getItem('caelus.kahin.voice.v1')).toBe('off');
+    const before = spoken.length;
+    tell('2027-01-10T06:00');
+    await waitFor(() => expect(speech()).toHaveTextContent('Peki ne zaman kapanıyor?'));
+    await new Promise((done) => setTimeout(done, 400));
+    expect(spoken).toHaveLength(before);
+  });
+
+  it('does not take an answer that is not a number', async () => {
+    await card();
+    fireEvent.click(await screen.findByText('Bilmiyorum'));
+    fireEvent.click(screen.getByText('Bilmiyorum'));
+    fireEvent.change(screen.getByTestId('kahin-answer'), { target: { value: '1,2,3' } });
+    expect(screen.getByText('Söyle')).toBeDisabled();
+  });
+});
+
 describe('endingCertificates', () => {
   it('keeps the newest of each kind, and custom certificates apart', async () => {
     const { endingCertificates } = await import('../../src/views/PortEntry/KahinCard');
