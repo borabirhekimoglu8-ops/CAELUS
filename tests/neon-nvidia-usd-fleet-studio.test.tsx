@@ -195,6 +195,8 @@ describe('CAELUS NEON — Fleet Studio, Adaptive Photo-to-GLB/OpenUSD, Ada SPARK
     await waitFor(
       () => {
         expect(screen.getByTestId('fleet-forge-status-line')).toBeInTheDocument();
+        // If the button stays disabled, this names the missing item in the log.
+        expect(screen.queryByTestId('fleet-seal-missing')?.textContent ?? '').toBe('');
         expect(screen.getByTestId('fleet-btn-seal-vault')).not.toBeDisabled();
         expect(screen.getByTestId('fleet-btn-parametric-fallback')).not.toBeDisabled();
       },
@@ -232,6 +234,58 @@ describe('CAELUS NEON — Fleet Studio, Adaptive Photo-to-GLB/OpenUSD, Ada SPARK
     expect(screen.getByTestId('provenance-formal-gate-row').textContent).toContain('CLEARED');
     expect(screen.getByTestId('provenance-ed25519-row').textContent).toContain('Ed25519');
     vi.unstubAllGlobals();
+  }, 90_000);
+
+  it('2b. A company whose server id ends with a hyphen can seal, and the screen names what is still missing until then', async () => {
+    stubCompanyBackend();
+    // About 3 in 100 server ids end with "-". The vault trims that hyphen, so force one on every run.
+    const realRandom = globalThis.crypto.getRandomValues.bind(globalThis.crypto);
+    const random = vi.spyOn(globalThis.crypto, 'getRandomValues').mockImplementation(((bytes: Uint8Array) => {
+      realRandom(bytes);
+      if (bytes.length === 12) bytes[11] = (bytes[11] & 0xc0) | 62;
+      return bytes;
+    }) as typeof globalThis.crypto.getRandomValues);
+    const onVesselSealed = vi.fn();
+    render(
+      <I18nProvider initialLocale="en">
+        <FleetStudioView onVesselSealed={onVesselSealed} />
+      </I18nProvider>
+    );
+    const missing = () => screen.queryByTestId('fleet-seal-missing')?.textContent ?? '';
+
+    // Nothing typed yet: no list of demands on an untouched page.
+    expect(missing()).toBe('');
+    fireEvent.change(screen.getByTestId('fleet-vessel-name-input'), { target: { value: 'M/V AEGEAN ARROW' } });
+    for (const what of ['company profile', 'valid IMO number', 'length, beam and draft', '3D model']) expect(missing()).toContain(what);
+    expect(missing()).not.toContain('vessel name');
+
+    fireEvent.click(await screen.findByTestId('company-auth-tab-register'));
+    fireEvent.change(screen.getByTestId('company-auth-name'), { target: { value: 'Deniz Kaya' } });
+    fireEvent.change(screen.getByTestId('company-auth-email'), { target: { value: 'deniz2@aegean.example' } });
+    fireEvent.change(screen.getByTestId('company-auth-password'), { target: { value: 'long enough password' } });
+    fireEvent.submit(screen.getByTestId('company-auth-form'));
+    fireEvent.change(await screen.findByTestId('company-field-legal_name'), { target: { value: 'Aegean Maritime Holdings' } });
+    fireEvent.submit(screen.getByTestId('company-create-form'));
+    await screen.findByTestId('company-my-role');
+    random.mockRestore();
+    await waitFor(() => expect(missing()).not.toContain('company profile'));
+
+    fireEvent.change(screen.getByTestId('fleet-imo-input'), { target: { value: '9074729' } });
+    fireEvent.change(screen.getByTestId('fleet-loa-input'), { target: { value: '42' } });
+    fireEvent.change(screen.getByTestId('fleet-beam-input'), { target: { value: '11.2' } });
+    fireEvent.change(screen.getByTestId('fleet-draft-input'), { target: { value: '2.1' } });
+    expect(missing()).toMatch(/: \W*3D model\W*$/);
+
+    fireEvent.click(screen.getByTestId('fleet-btn-parametric-fallback'));
+    await waitFor(() => expect(screen.getByTestId('fleet-btn-seal-vault')).not.toBeDisabled(), {
+      timeout: FORGE_SETTLE_TIMEOUT_MS,
+    });
+    expect(screen.queryByTestId('fleet-seal-missing')).toBeNull();
+    fireEvent.click(screen.getByTestId('fleet-btn-seal-vault'));
+    await waitFor(() => expect(onVesselSealed).toHaveBeenCalledTimes(1));
+    expect(fleetVaultStore.getState().vessels[0]).toMatchObject({ imo: '9074729', loaMeters: 42, beamMeters: 11.2, draftMeters: 2.1 });
+    // The sealed ship is listed under this company too.
+    expect(await screen.findByTestId('studio-fleet-card-9074729')).toBeInTheDocument();
   }, 90_000);
 
   it('3. Adaptive IPC handles NVIDIA TensorRT (<50ms) daemon response & builds valid OpenUSD (.usdc) package', async () => {

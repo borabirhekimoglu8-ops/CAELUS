@@ -575,6 +575,12 @@ fleet-usd-exported-toast = Εξήχθη πακέτο NVIDIA OpenUSD (.usdc) γι
 fleet-glb-exported-toast = Εξήχθη δυαδικό μοντέλο .GLB για IMO { $imo }.
 fleet-seal-validation-err = Απαιτείται εταιρικό προφίλ, έγκυρο 7-ψήφιο IMO και επαληθευμένο μοντέλο 3D.
 fleet-size-required-err = Συμπληρώστε πρώτα μήκος, πλάτος και βύθισμα. Δεν δημιουργείται ούτε αποθηκεύεται μοντέλο με επινοημένο μέγεθος.
+fleet-seal-missing = Λείπουν για τη σφράγιση: { $items }
+fleet-seal-missing-company = εταιρικό προφίλ
+fleet-seal-missing-name = όνομα πλοίου
+fleet-seal-missing-imo = έγκυρος αριθμός IMO
+fleet-seal-missing-size = μήκος, πλάτος και βύθισμα
+fleet-seal-missing-model = μοντέλο 3D
 fleet-m25-brand-badge = Εταιρικό Επιστολόχαρτο: { $company } ({ $port })
 
 # --- Sadeleştirme: aşamalı gösterim ---
