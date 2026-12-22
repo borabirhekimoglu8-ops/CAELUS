@@ -147,19 +147,23 @@ export const CaptainVoiceMode: React.FC<CaptainVoiceModeProps> = ({ telemetry })
   const telemetryRef = useRef(telemetry);
   telemetryRef.current = telemetry;
 
+  // Asked only once the user starts listening: in some Chromium builds this call ends the whole page
+  // (seen in Chromium 159, 22 Dec 2026), and opening the bridge night screen must never do that.
   useEffect(() => {
-    if (!Ctor?.available) return;
+    if (!listening || !Ctor?.available) return;
     let cancelled = false;
     void Ctor.available({ langs: [lang], processLocally: true })
       .then((r) => {
         if (cancelled) return;
         setOfflineState(r === 'available' ? 'on_device' : r === 'unavailable' ? 'needs_network' : 'downloadable');
+        // Takes effect when the session restarts after a pause.
+        if (r === 'available' && recRef.current) recRef.current.processLocally = true;
       })
       .catch(() => undefined);
     return () => {
       cancelled = true;
     };
-  }, [Ctor, lang]);
+  }, [Ctor, lang, listening]);
 
   useEffect(() => {
     const on = () => setOnline(true);

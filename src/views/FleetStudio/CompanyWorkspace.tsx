@@ -19,6 +19,7 @@ import { PublicShowcaseSettings } from '../../components/company/PublicShowcaseS
 import { FleetDraftsPanel, type FleetDraftsApi } from '../../components/fleet/FleetDraftsPanel';
 import { fetchLiveTrafficVessels } from '../../services/liveMaritimeFeeds';
 import { loadAllShipCertificates } from '../../data/browserCertificateStore';
+import { loadKnownUnlocodes } from '../../data/knownUnlocodes';
 import type { ApiShip } from '../../data/companyApi';
 import { CompetitorOverlapCard } from './CompetitorOverlapCard';
 
@@ -207,6 +208,7 @@ const FleetDraftsForCompany: React.FC<{ companyId: string; role: CompanyRole }> 
           status: (s.status as string | null | undefined) ?? null,
         })),
       certificates: () => loadAllShipCertificates(),
+      knownPorts: loadKnownUnlocodes,
       sightings: async () => {
         const live = await fetchLiveTrafficVessels();
         // A recorded replay is not the ship's current destination.

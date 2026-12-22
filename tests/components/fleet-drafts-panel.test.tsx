@@ -42,6 +42,7 @@ function memoryApi(): FleetDraftsApi & { store: FleetDraft[]; decide: ReturnType
       { id: 'c1', imo: '9074729', kind: 'other', customTitle: 'Gas-free certificate', number: null, issuedBy: null, issuedOn: null, expiresOn: '2026-12-30', createdAtUtc: '2026-01-01T00:00:00Z' },
     ],
     sightings: async () => [{ mmsi: '271000777', destination: 'GRPIR', reportedAtUtc: '2026-12-21T09:00:00Z', source: 'openwaters' }],
+    knownPorts: async () => new Set(['GRPIR']),
   };
   return api;
 }
