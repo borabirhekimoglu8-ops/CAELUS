@@ -1,15 +1,21 @@
 /**
  * The port stop (tek dünya Phase 4.1): the ships around the port draw the harbour, with its quays
- * and coast where they are published.
+ * and coast where they are published. The port's own tools open beside them (Phase 4.2).
  */
-import { useEffect, useState } from 'react';
-import { pickLocaleText } from '../../i18n/activeLocale';
+import { lazy, useEffect, useState } from 'react';
+import { getActiveLocale, pickLocaleText } from '../../i18n/activeLocale';
 import type { Port } from '../data/ports';
-import { fetchPortShape, hasShape, portBox, type PortShape } from '../data/portShape';
+import { fetchPortShape, hasShape, portBox, portView, type PortShape } from '../data/portShape';
 import type { StageShip, StageShips } from '../data/ships';
 import { regionCounts } from '../region';
+import { Part } from './Part';
+import { PortSea } from './PortSea';
 import { RegionFacts } from './RegionFacts';
 import { ShipList } from './ShipList';
+
+const PortEntryPanel = lazy(() => import('../../views/PortEntry/PortEntryPanel').then((m) => ({ default: m.PortEntryPanel })));
+const AgencySofHub = lazy(() => import('../../components/agency/AgencySofHub').then((m) => ({ default: m.AgencySofHub })));
+const PortCallMarketplaceHub = lazy(() => import('../../components/marketplace/PortCallMarketplaceHub').then((m) => ({ default: m.PortCallMarketplaceHub })));
 
 export function PortSheet({ id, port, feed, onShape, onPick }: { id: string; port: Port | null; feed: StageShips | null; onShape: (shape: PortShape | null) => void; onPick: (ship: StageShip) => void }) {
   // `undefined` while it is on its way.
@@ -28,6 +34,7 @@ export function PortSheet({ id, port, feed, onShape, onPick }: { id: string; por
     };
   }, [id, onShape]);
 
+  const [imo, setImo] = useState('');
   const box = port && portBox(port);
   const counts = box && feed?.status === 'ok' ? regionCounts(box, feed) : null;
 
@@ -37,6 +44,20 @@ export function PortSheet({ id, port, feed, onShape, onPick }: { id: string; por
       {port && <div>{port.unlocode} · {port.country}</div>}
       {counts && box && feed?.status === 'ok' && <RegionFacts counts={counts} feed={feed} view={box} />}
       {counts && counts.ships.length > 0 && <ShipList ships={counts.ships} onPick={onPick} />}
+      {port && <PortSea {...portView(port)} />}
+      <Part id="world-stage-port-entry" title={pickLocaleText({ tr: 'Varış şartları ve makamlar', en: 'Entry requirements and authorities' })}>
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 4, margin: '6px 0' }}>
+          {pickLocaleText({ tr: 'Geminin IMO numarası', en: 'The ship’s IMO number' })}
+          <input inputMode="numeric" maxLength={7} value={imo} onChange={(e) => setImo(e.target.value.replace(/\D/g, ''))} data-testid="world-stage-port-imo" />
+        </label>
+        <PortEntryPanel imo={imo} defaultUnlocode={id} locale={getActiveLocale()} />
+      </Part>
+      <Part id="world-stage-port-agents" title={pickLocaleText({ tr: 'Acenteler, karne ve SOF', en: 'Agents, scorecard and SOF' })}>
+        <AgencySofHub initialUnlocode={id} initialVesselImo={imo} compact />
+      </Part>
+      <Part id="world-stage-port-request" title={pickLocaleText({ tr: 'Acente talebi', en: 'Agency request' })}>
+        <PortCallMarketplaceHub initialUnlocode={id} />
+      </Part>
       <span data-testid="world-stage-port-shape" style={{ color: '#a9bccb' }}>
         {shape === undefined
           ? pickLocaleText({ tr: 'Rıhtım çizimi alınıyor…', en: 'Loading the harbour drawing…' })

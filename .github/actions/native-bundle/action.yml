@@ -1,0 +1,24 @@
+name: CAELUS native bundle
+description: Unpacks the binaries built by the native-build job of the same run and checks that they can start.
+runs:
+  using: composite
+  steps:
+    - name: Download native bundle
+      uses: actions/download-artifact@v4
+      with:
+        name: caelus-native
+
+    - name: Unpack native bundle
+      shell: bash
+      run: |
+        tar --zstd -xf caelus-native.tar.zst && rm caelus-native.tar.zst
+        DUCKDB_LIB_FILE="$(find target/release/build -name 'libduckdb.so' -print -quit)"
+        [ -n "$DUCKDB_LIB_FILE" ] || { echo "::error::libduckdb.so missing from the native bundle"; exit 1; }
+        export LD_LIBRARY_PATH="$PWD/$(dirname "$DUCKDB_LIB_FILE"):${LD_LIBRARY_PATH:-}"
+        if ldd target/release/caelus_daemon target/release/caelus-station | grep 'not found'; then
+          echo "::error::A native binary misses a shared library"
+          exit 1
+        fi
+        echo "LD_LIBRARY_PATH=$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
+        echo "CAELUS_REQUIRE_NATIVE_SPARK=1" >> "$GITHUB_ENV"
+        echo "CAELUS_LEAN4_GATE_BIN=$PWD/verification/lean4/.lake/build/bin/caelus_lean4_gate" >> "$GITHUB_ENV"

@@ -7,7 +7,15 @@ Every branch and pull request must end with **all checks green**. Pre-existing f
 ### 1. `CAELUS OS Quality, Rust Kernel, Playwright CSP Gate & Dual-Domain Deploy`
 - **File:** `.github/workflows/caelus-ci.yml`
 - **Triggers:** `push` to `main`, `master`, `wave-*`; `pull_request` to `main`, `master`.
-- **Job 1 — `Rust Kernel, Clippy, Manifest, TypeScript, Vitest, Bench & Playwright CSP Gate`** (runs on every PR and push; expected duration **~9–12 min** with warm Cargo/npm cache, **~16–20 min** on cold cache):
+- **How it runs:** the checks run side by side. `caelus-full-verification` (check name `Rust Kernel, Clippy, Manifest, TypeScript, Vitest, Bench & Playwright CSP Gate`) is green only when **every** job below succeeded; a failed, cancelled or skipped job turns it red, and the deploy waits for it.
+  - `static-checks` — items 1 and 7.
+  - `rust-checks` — items 2–5.
+  - `native-build` — proves items 2–4 again, builds item 6 and item 9, and hands the binaries and `dist/` to the next jobs.
+  - `vitest` — item 8, with the binaries from `native-build`.
+  - `e2e` (4 parts) — item 10. Playwright splits the tests between the parts, each part has its own runner and daemon, and still runs one test at a time. To add a part, extend the `shard` list.
+- **A red part can be run again alone** (`Re-run failed jobs`), without repeating the green ones. A newer push to the same pull request stops the older run; runs on `main` are never stopped.
+- **Rust cache:** only runs on `main` write it (`save-if`), pull requests read it. GitHub gives the repository 10 GB; before this, each pull request wrote 2–5 GB of its own and the shared cache was deleted within the hour, so most runs compiled every dependency again. The desktop workflow has no `main` push run, so a nightly run fills its cache.
+- **What is checked:**
   1. `sha256sum -c MANIFEST.sha256` — verifies integrity of tracked source/artifact hashes.
   2. **Ada SPARK 2014 (`GNAT` + `GNATprove`)** — proves all 6 maritime safety gates (`0` unproved VCs, `CAELUS_REQUIRE_NATIVE_SPARK=1`).
   3. **Lean 4 (`lake build`)** — verifies zero `sorry` terms, builds `caelus_lean4_gate`, and runs `--self-test`.
@@ -17,8 +25,8 @@ Every branch and pull request must end with **all checks green**. Pre-existing f
   7. **Frontend static gates** — static ban guard (no `BoxGeometry`/`CylinderGeometry`, no external cloud LLM URLs), brand assets verification, 4-language i18n parity (`tr-TR`, `en-US`, `el-GR`, `fr-FR`), zero-fake AST gate, `tsc --noEmit`, `oxlint src tests scripts`, and `knip`.
   8. **Vitest unit, integration & daemon suite** — runs full `npx vitest run` (including `tests/carbon/global-agencies-sof-v1.test.ts` against a real ephemeral `caelus_daemon`) plus `npm run test:bench`.
   9. **Production build & size guard** — `npm run build` plus `< 25 MiB` per static asset and `<= 250 KB` gzip entry-chunk check.
-  10. **Live-daemon Playwright E2E gate** — starts `./target/release/caelus_daemon` on `127.0.0.1:8787`, waits up to 60 s for `/api/v1/core/v7/status`, and runs `npx playwright test` (`CAELUS_E2E_URL=http://127.0.0.1:4173`, `CAELUS_REQUIRE_LIVE_CARBON=1`) covering CSP/COOP/COEP headers, WebGL budget `<= 1`, WCAG AA contrast, zero-fake DOM, v6 visual proof, and v7 Living Mind BLIND-01..06.
-- **Job 2 — `Dual-Domain Cloudflare Workers Deploy & Smoke Test (caelusmaritime.dev + app.caelusmaritime.dev)`** (runs on `push` to `main` only; skipped on PRs; expected duration **~1–2 min**):
+  10. **Live-daemon Playwright E2E gate** — starts `./target/release/caelus_daemon` on `127.0.0.1:8787`, waits up to 60 s for `/api/v1/core/v7/status`, and runs `npx playwright test --fully-parallel --shard=N/4` (`CAELUS_E2E_URL=http://127.0.0.1:4173`, `CAELUS_REQUIRE_LIVE_CARBON=1`) covering CSP/COOP/COEP headers, WebGL budget `<= 1`, WCAG AA contrast, zero-fake DOM, v6 visual proof, and v7 Living Mind BLIND-01..06.
+- **Deploy job — `Dual-Domain Cloudflare Workers Deploy & Smoke Test (caelusmaritime.dev + app.caelusmaritime.dev)`** (runs on `push` to `main` only; skipped on PRs; expected duration **~1–2 min**):
   - Deploys `site/` (`deploy/cloudflare/wrangler.site.jsonc`) and `dist/` + `functions/` (`deploy/cloudflare/wrangler.app.jsonc`), then runs HTTP 200, security header (CSP/COOP/COEP), `evidence.json`, and `/api/health` smoke tests.
 
 ### 2. `CAELUS Core answer check`
@@ -35,7 +43,7 @@ Every branch and pull request must end with **all checks green**. Pre-existing f
 
 ### 4. `CAELUS Masaüstü (Tauri 2) Paketleri`
 - **File:** `.github/workflows/desktop.yml`
-- **Triggers:** `pull_request` to `main`, `master`; tags `v*`, `desktop-v*`; manual `workflow_dispatch`.
+- **Triggers:** `pull_request` to `main`, `master`; tags `v*`, `desktop-v*`; nightly on `main`; manual `workflow_dispatch`.
 - **Jobs:**
   1. `web-dist` — Ada SPARK + pinned Z3 5.4.1 setup, `npm ci`, `npm run desktop:dist` (web build + signed SBOM + `dist-desktop/`), uploads `dist-desktop`.
   2. `desktop-rust-checks` — `cargo fmt --check`, `cargo clippy -D warnings`, `cargo test` and `cargo deny check licenses bans sources advisories` for `apps/desktop/src-tauri` (its own Cargo workspace).

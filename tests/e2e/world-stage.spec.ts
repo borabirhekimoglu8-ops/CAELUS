@@ -60,10 +60,19 @@ async function open(page: Page, flags: string, waves: unknown = wavesReply(), ai
       : route.fulfill({ status: 404, json: { ok: false, error: 'FEATURE_OFF' } })
   );
   await page.goto(`/?flags=${flags}#/world`);
+  // Wave and wind text exists only once the globe has loaded, which a slow runner can take more
+  // than one assertion's 5 s to do. Wait for the stage to say so, then assert.
+  if (flags === 'world_stage') await expect(page.getByTestId('world-stage')).toHaveAttribute('data-ready', 'true', { timeout: 30_000 });
   return errors;
 }
 
 const zoomOf = async (page: Page) => Number(new URL(page.url()).hash.split('?c=')[1]?.split(',')[2]);
+
+/** Opens a folded section and waits for its code to arrive, which a slow runner can take a while over. */
+async function openPart(page: Page, id: string) {
+  await page.getByTestId(id).locator('summary').first().click();
+  await expect(page.getByTestId(`${id}-loaded`)).toBeAttached({ timeout: 30_000 });
+}
 
 test.describe('world stage (world_stage)', () => {
   test('is absent while the flag is off', async ({ page }) => {
@@ -86,7 +95,7 @@ test.describe('world stage (world_stage)', () => {
     await proof(page, '2-ship.png');
 
     // Planet, ship, certificate without leaving the map.
-    await page.getByTestId('world-stage-ship-certificates').locator('summary').first().click();
+    await openPart(page, 'world-stage-ship-certificates');
     await expect(page.getByTestId('port-entry-certificates')).toBeVisible();
     await expect(page.getByTestId('world-stage-ship').getByTestId('trust-dot')).toHaveCount(5);
     await proof(page, '2b-certificate.png');
@@ -146,6 +155,14 @@ test.describe('world stage (world_stage)', () => {
     await expect(page.getByTestId('world-stage-region')).toContainText('unknown');
     await page.waitForTimeout(7000);
     await proof(page, '3-port.png');
+    // Phase 4.2: the port's tools open from the same sheet.
+    await openPart(page, 'world-stage-port-entry');
+    await page.getByTestId('world-stage-port-imo').fill('9074729');
+    await expect(page.getByTestId('port-entry-panel')).toBeVisible();
+    await openPart(page, 'world-stage-port-agents');
+    await openPart(page, 'world-stage-port-request');
+    await expect(page.getByTestId('world-stage-port-request').locator('button').first()).toBeVisible();
+    await proof(page, '3-port-tools.png');
 
     // A port in another continent, with no drawing and no live ships, is the same screen.
     await page.getByTestId('world-stage-planet').click();
@@ -153,6 +170,22 @@ test.describe('world stage (world_stage)', () => {
     await page.getByRole('button', { name: /BRSSZ/ }).first().click();
     await expect(page.getByTestId('world-stage-port-shape')).toContainText('unknown');
     await expect(page.getByTestId('world-stage-region')).toContainText('unknown');
+    expect(errors).toEqual([]);
+  });
+
+  test('shows the same port screen on every continent', async ({ page }) => {
+    const errors = await open(page, 'world_stage');
+    const search = page.getByPlaceholder(/Search ports/);
+    for (const code of ['NLRTM', 'CNSGH', 'ZADUR', 'AUSYD', 'BRSSZ', 'USHOU']) {
+      await search.fill(code);
+      await page.getByRole('button', { name: new RegExp(code) }).first().click();
+      await expect(page.getByTestId('world-stage-port')).toContainText(code);
+      // No port here has live ships: each says unknown, not none.
+      await expect(page.getByTestId('world-stage-region')).toContainText('unknown');
+      await expect(page.getByTestId('world-stage-port-sea')).toBeVisible();
+      for (const part of ['entry', 'agents', 'request']) await expect(page.getByTestId(`world-stage-port-${part}`)).toBeVisible();
+      await page.getByTestId('world-stage-planet').click();
+    }
     expect(errors).toEqual([]);
   });
 

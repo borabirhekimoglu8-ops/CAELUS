@@ -31,6 +31,7 @@ import * as v1VaultSelfTest from '../../functions/api/v1/vault/self-test';
 import { handleCompanyApi } from '../../functions/api/v1/company/router';
 import { handleEntitiesApi } from '../../functions/api/v1/entities/router';
 import { handleMarketplaceApi } from '../../functions/api/v1/marketplace/router';
+import { handleNotaryApi } from '../../functions/api/v1/notary/router';
 import {
   handleInboxApi,
   handleInboundCompanyEmail,
@@ -131,6 +132,10 @@ async function routeApiRequest(
   // Port-call RFQ marketplace, anonymised DA benchmarks, Final DA variance & one-port beachhead scoreboard.
   const marketplaceResponse = await handleMarketplaceApi(request, env, pathname);
   if (marketplaceResponse) return finishMethodResponse(method, marketplaceResponse);
+
+  // Port-call Notary: published keys, company-scoped sealed records.
+  const notaryResponse = await handleNotaryApi(request, env, pathname);
+  if (notaryResponse) return finishMethodResponse(method, notaryResponse);
 
   // Inbox-to-company-twin settings, .eml ingest & human review queue.
   const inboxResponse = await handleInboxApi(request, env, pathname);

@@ -134,7 +134,7 @@ describe('Prompt 26.3 (23.2): GET /api/v1/ais/replay', () => {
     expect(futureAt.status).toBe(400);
 
     const expiredAt = await replayGet(
-      makeContext('https://caelus.local/api/v1/ais/replay?bbox=20,35,30,42&at=2026-12-01T12:00:00.000Z', { DB: db }),
+      makeContext('https://caelus.local/api/v1/ais/replay?bbox=20,35,30,42&at=2026-11-30T15:00:00.000Z', { DB: db }),
       { nowMs: NOW }
     );
     expect(expiredAt.status).toBe(400);
