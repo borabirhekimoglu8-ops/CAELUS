@@ -43,6 +43,7 @@ import { WorldTimeBar } from './WorldTimeBar';
 import { mountLayers, type LayerStack } from '../layers/layer';
 import { createQualityLadder } from '../layers/quality';
 import { computePhysicalSolarAngleCore } from '../../three/solarAngle';
+import { createGroundLayer } from '../layers/ground';
 import { createSunLayer, daylightAt } from '../layers/sun';
 import { createWindLayer, windAt, type Bracket, type WindLayer } from '../layers/wind';
 import { createWaveLayer, type WaveLayer } from '../layers/waves';
@@ -138,6 +139,7 @@ export function WorldStage() {
   const shipsRef = useRef<readonly StageShip[]>([]);
   const [stop, setStop] = useState<WorldStop>(PLANET);
   const [mapReady, setMapReady] = useState(false);
+  const [ground, setGround] = useState(false);
   const [waves, setWaves] = useState<SeaGrid<WaveGridFile> | null>(null);
   const [picked, setPicked] = useState<{ lon: number; lat: number } | null>(null);
   const [waveStep, setWaveStep] = useState<number | null>(null);
@@ -201,7 +203,7 @@ export function WorldStage() {
     map?.on('load', () => {
       const wave = createWaveLayer('land');
       const windLayer = createWindLayer('ships');
-      stack = mountLayers(map, [wave, createSunLayer('ships'), windLayer], ladder.step(), (id, error) => console.warn(`[world] layer ${id}`, error));
+      stack = mountLayers(map, [wave, createGroundLayer('coast-light', () => setGround(true)), createSunLayer('ships'), windLayer], ladder.step(), (id, error) => console.warn(`[world] layer ${id}`, error));
       waveRef.current = wave;
       windRef.current = windLayer;
       worldClock.goLive();
@@ -565,7 +567,10 @@ export function WorldStage() {
           <HeightScale map={mapRef.current} onHold={() => haltRef.current()} />
         </div>
       )}
-      <span style={{ position: 'absolute', right: 8, bottom: 6, fontSize: 14, color: '#9fb9c6' }}>Natural Earth · UNECE UN/LOCODE</span>
+      <span style={{ position: 'absolute', left: 8, right: 8, bottom: 6, textAlign: 'right', pointerEvents: 'none', fontSize: 14, color: '#9fb9c6' }}>
+        {ground && <span data-testid="world-stage-ground">{pickLocaleText({ tr: 'Kara görüntüsü: NASA Blue Marble, MODIS 2004, GIBS/ESDIS', en: 'Land imagery: NASA Blue Marble, MODIS 2004, GIBS/ESDIS' })} · </span>}
+        Natural Earth · UNECE UN/LOCODE
+      </span>
     </main>
   );
 }

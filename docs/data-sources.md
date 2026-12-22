@@ -176,6 +176,15 @@ This document records every external public dataset and feed used by the global 
 - **Attribution Displayed on Map:** *"We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS)."*
 - **Edge Proxy & Caching:** Served same-origin via `GET /api/v1/sea-layers/night-lights/:z/:y/:x` (`functions/api/v1/sea-layers/night-lights.ts`) with `Cache-Control: public, max-age=86400` and `Cross-Origin-Resource-Policy: same-origin` so strict CSP (`img-src 'self'`) and COEP (`require-corp`) stay intact. Only rendered in night lighting mode behind the `night_city_lights` flag.
 
+### 6b. NASA GIBS WMTS — Blue Marble Next Generation (world stage land)
+
+- **Upstream Service (keyless, same service as above):** `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/BlueMarble_NextGeneration/default/GoogleMapsCompatible_Level8/{z}/{y}/{x}.jpeg`, max zoom `8`.
+- **What:** a cloud-free picture of the whole Earth composed from MODIS (Terra) passes of 2004, 500 m per pixel. It is not a live image, and the screen names its year. No country or region is treated differently.
+- **Licence:** U.S. Government public domain, as above. Named on the map as *"Land imagery: NASA Blue Marble, MODIS 2004, GIBS/ESDIS"*, only once a picture has arrived.
+- **Edge Proxy & Caching:** `GET /api/v1/sea-layers/ground/:z/:y/:x` (`functions/api/v1/sea-layers/ground.ts`), kept for 30 days because the picture never changes. The browser asks only for tiles that touch land.
+- **On the map (`src/world/layers/ground.ts`):** cut at the Natural Earth coast, so the sea stays the live wave light; full to zoom 8, gone at zoom 11 with the coarse coast. When a tile cannot be read, the plain land stays.
+- **Looked at and left out:** EOX Sentinel-2 cloudless (10 m) needs a paid licence for commercial use.
+
 ---
 
 ## 7. Port twin geometry: OpenStreetMap through Overpass (prompt 13, Track A4)
