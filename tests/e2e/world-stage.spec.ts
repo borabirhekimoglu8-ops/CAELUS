@@ -139,6 +139,14 @@ test.describe('world stage (world_stage)', () => {
     await expect(page.getByTestId('world-stage-region')).toContainText('unknown');
     await page.waitForTimeout(7000);
     await proof(page, '3-port.png');
+    // Phase 4.2: the port's tools open from the same sheet.
+    await page.getByTestId('world-stage-port-entry').locator('summary').click();
+    await page.getByTestId('world-stage-port-imo').fill('9074729');
+    await expect(page.getByTestId('port-entry-panel')).toBeVisible();
+    await page.getByTestId('world-stage-port-agents').locator('summary').first().click();
+    await page.getByTestId('world-stage-port-request').locator('summary').first().click();
+    await expect(page.getByTestId('world-stage-port-request').locator('button').first()).toBeVisible();
+    await proof(page, '3-port-tools.png');
 
     // A port in another continent, with no drawing and no live ships, is the same screen.
     await page.getByTestId('world-stage-planet').click();

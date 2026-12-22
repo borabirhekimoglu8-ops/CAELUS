@@ -30,7 +30,8 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | 3.2 | Ship: the hull fills the view; facts with trust dots; certificates and ship functions beside it | merged (PR 256) |
 | 3.3 | Time lever for one ship: recorded past, measured future | merged (PR 257) |
 | 4.1 | Port stop: ships around the port, harbour drawing where published | in review |
-| 4.2–4.3 | Port sheet, ports of every continent | todo |
+| 4.2 | Port sheet: requirements, agents, agency request, waiting ships, weather window | in review |
+| 4.3 | Rotterdam, Singapore, Houston first, then any port | todo |
 | 5.1–5.6 | Front door, parity check, `world_stage` | todo |
 | 6.1–6.6 | Port-call Notary | todo |
 | 7.1–7.6 | Wait Killer | todo |
