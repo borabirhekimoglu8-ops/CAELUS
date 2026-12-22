@@ -29,6 +29,7 @@ export const CAELUS_FEATURE_FLAGS = [
   'scenario_simulator',
   'public_showcase',
   'fleet_drafts',
+  'world_stage',
 ] as const;
 
 export type CaelusFeatureFlag = (typeof CAELUS_FEATURE_FLAGS)[number];
@@ -80,6 +81,8 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   public_showcase: false,
   // Prompt 27 (Part B.2 / 24.2): review list of drafts prepared from the fleet's records (certificate renewals, agency requests).
   fleet_drafts: false,
+  // Tek dünya (prompt 31): the one-camera world at `#/world`. Off until the owner approves Phase 5.
+  world_stage: false,
 };
 
 export function isCaelusFeatureFlag(name: string): name is CaelusFeatureFlag {
