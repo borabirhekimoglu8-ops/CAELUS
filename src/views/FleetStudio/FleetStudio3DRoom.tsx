@@ -328,6 +328,8 @@ interface FleetStudio3DRoomProps {
   loaMeters: number;
   beamMeters: number;
   draftMeters: number;
+  /** False when no port gave a depth: the under-keel figure is then unknown. */
+  berthDepthKnown?: boolean;
   brandColorHex: string;
   flipBowZ: boolean;
   glbBuffer: ArrayBuffer | null;
@@ -415,6 +417,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
   loaMeters,
   beamMeters,
   draftMeters,
+  berthDepthKnown = true,
   brandColorHex,
   flipBowZ,
   glbBuffer,
@@ -512,10 +515,11 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
   const glbBridgeInputRef = useRef<HTMLInputElement | null>(null);
   const rapids = useRapidsLakehouseStore();
 
-  const effLoa = Math.max(12, Number.isFinite(loaMeters) ? loaMeters : 72);
-  const effBeam = Math.max(4, Number.isFinite(beamMeters) ? beamMeters : 16);
-  const effDraft = Math.max(0.8, Number.isFinite(draftMeters) ? draftMeters : 3.2);
+  const effLoa = Math.max(12, loaMeters > 0 ? loaMeters : 72);
+  const effBeam = Math.max(4, beamMeters > 0 ? beamMeters : 16);
+  const effDraft = Math.max(0.8, draftMeters > 0 ? draftMeters : 3.2);
   effLoaRef.current = effLoa;
+  const sizeKnown = loaMeters > 0 && beamMeters > 0 && draftMeters > 0;
 
   const seaSample = seaContext?.sample ?? null;
   const seaMotion = useMemo<WaveMotion | null>(() => {
@@ -1434,15 +1438,15 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
             <div className="fs-readout">
               <div className="fleet-metrics" data-testid="studio-metrics-readout">
                 {[
-                  { k: dimLabels[0], v: fmtMaritimeNum(effLoa, 1) },
-                  { k: dimLabels[1], v: fmtMaritimeNum(effBeam, 1) },
-                  { k: dimLabels[2], v: fmtMaritimeNum(effDraft, 2) },
-                  { k: dimLabels[3], v: fmtMaritimeNum(formalGate.effectiveUkcMeters, 2) },
+                  { k: dimLabels[0], v: loaMeters > 0 ? fmtMaritimeNum(loaMeters, 1) : null },
+                  { k: dimLabels[1], v: beamMeters > 0 ? fmtMaritimeNum(beamMeters, 1) : null },
+                  { k: dimLabels[2], v: draftMeters > 0 ? fmtMaritimeNum(draftMeters, 2) : null },
+                  { k: dimLabels[3], v: draftMeters > 0 && berthDepthKnown ? fmtMaritimeNum(formalGate.effectiveUkcMeters, 2) : null },
                 ].map((m) => (
                   <div key={m.k} className="fleet-metric">
                     <span className="fleet-metric-v caelus-telemetry-num">
-                      {m.v}
-                      <small>{t('ui.unitMeter')}</small>
+                      {m.v ?? '—'}
+                      {m.v !== null && <small>{t('ui.unitMeter')}</small>}
                     </span>
                     <span className="fleet-metric-k">{m.k}</span>
                   </div>
@@ -1753,7 +1757,7 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
 
               {formalGate.status === 'FAIL_CLOSED_HALT' && formalGate.diagnostics.length > 0 && (
                 <div data-testid="studio-ada-spark-diagnostic-line" className="fs-gov-diag">
-                  {tDiag(formalGate.diagnostics[0])}
+                  {sizeKnown ? tDiag(formalGate.diagnostics[0]) : tf('fleet-size-required-err')}
                 </div>
               )}
 
