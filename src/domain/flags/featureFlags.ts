@@ -83,8 +83,9 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   public_showcase: true,
   // Prompt 27 (Part B.2 / 24.2): review list of drafts prepared from the fleet's records (certificate renewals, agency requests).
   fleet_drafts: true,
-  // Tek dünya (prompt 31): the one-camera world at `#/world`. Off until the owner approves Phase 5.
-  world_stage: false,
+  // Tek dünya (prompt 31): the one-camera world at `#/world`. On by the owner's choice of 22 Dec 2026;
+  // KV `flags:v1` with `"world_stage":false` turns it off again without a deploy.
+  world_stage: true,
 };
 
 export function isCaelusFeatureFlag(name: string): name is CaelusFeatureFlag {

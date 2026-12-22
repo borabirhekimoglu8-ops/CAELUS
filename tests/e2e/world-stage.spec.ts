@@ -82,6 +82,18 @@ test.describe('world stage (world_stage)', () => {
     await expect(page.getByTestId('world-stage')).toHaveCount(0);
   });
 
+  test('is on without a flag and leaves the world monitor screen alone', async ({ page }) => {
+    await page.goto('/#/world');
+    await expect(page.getByTestId('world-stage')).toBeVisible({ timeout: 20_000 });
+    await page.goto('/#/worldmonitor');
+    await expect(page.getByTestId('world-stage')).toHaveCount(0);
+    // And on a cold load: a reload here can race the map's teardown, so leave the document first.
+    await page.goto('about:blank');
+    await page.goto('/#/worldmonitor');
+    await expect(page.locator('#root > *').first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByTestId('world-stage')).toHaveCount(0);
+  });
+
   test('flies from the planet to a ship and Back returns, on one canvas', async ({ page }) => {
     const errors = await open(page, 'world_stage');
     await expect(page.getByTestId('world-stage-headline')).toContainText('1');

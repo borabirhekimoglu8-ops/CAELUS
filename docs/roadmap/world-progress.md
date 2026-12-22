@@ -30,9 +30,10 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | 3.2 | Ship: the hull fills the view; facts with trust dots; certificates and ship functions beside it | merged (PR 256) |
 | 3.3 | Time lever for one ship: recorded past, measured future | merged (PR 257) |
 | 4.1 | Port stop: ships around the port, harbour drawing where published | merged (PR 263) |
-| 4.2 | Port sheet: requirements, agents, agency request, waiting ships, weather window | in review |
-| 4.3 | Rotterdam, Singapore, Houston first, then any port | in review |
-| 5.1–5.6 | Front door, parity check, `world_stage` | todo |
+| 4.2 | Port sheet: requirements, agents, agency request, waiting ships, weather window | merged (PR 264) |
+| 4.3 | Rotterdam, Singapore, Houston first, then any port | merged (PR 264) |
+| 5.6 (part) | `world_stage` on for everyone at `#/world` (owner, 22 Dec) | in review |
+| 5.1–5.5 | Front door, parity check | todo |
 | 6.1, 6.2, 6.4 (core) | Port-call Notary: timeline model, two-sided laytime, record, seal and seal check in `src/domain/notary/`; no screen | done (PR 270) |
 | 6.4 (server) | `/api/v1/notary/*`: published keys, company-scoped seals; the signing key is created by the production build (`scripts/notary-ensure-key.mjs`) | server live (PR 274), signing key created (PR 275) and published |
 | 6.3, 6.5, 6.6 | Port-call Notary: split view, verification page, PDF and JSON export | todo |

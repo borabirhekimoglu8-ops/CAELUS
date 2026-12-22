@@ -40,6 +40,9 @@ function renderPublicShowcase(slug: string): void {
   window.addEventListener('hashchange', () => window.location.reload());
 }
 
+/** `#/world` and what is under it; not `#/worldmonitor`, which is one of the app's own screens. */
+const isWorldHash = (hash: string) => /^#\/world($|[/?])/.test(hash);
+
 /** Tek dünya Phase 1.6: `#/world` is the one-camera world, only while `world_stage` is on. */
 function renderWorldStage(): void {
   const Stage = React.lazy(() => import('./world/ui/WorldStage').then((m) => ({ default: m.WorldStage })));
@@ -54,12 +57,12 @@ function renderWorldStage(): void {
   );
   // Leaving the stage for any other address loads the app itself.
   window.addEventListener('hashchange', () => {
-    if (!window.location.hash.startsWith('#/world')) window.location.reload();
+    if (!isWorldHash(window.location.hash)) window.location.reload();
   });
 }
 
 function renderApp(): void {
-  if (window.location.hash.startsWith('#/world') && readBrowserFeatureFlags().world_stage) {
+  if (isWorldHash(window.location.hash) && readBrowserFeatureFlags().world_stage) {
     renderWorldStage();
     return;
   }
