@@ -50,7 +50,7 @@ function toLiveAisTarget(pos: AisPositionWithFreshness): LiveAisVesselTarget {
     imo: pos.imo ?? '',
     mmsi: pos.mmsi,
     name: pos.name ?? `MMSI ${pos.mmsi}`,
-    vessel_type: aisShipTypeToLabel(pos.shipType ?? 70),
+    vessel_type: aisShipTypeToLabel(pos.shipType),
     lat: pos.lat,
     lon: pos.lon,
     sog_knots: sog,
