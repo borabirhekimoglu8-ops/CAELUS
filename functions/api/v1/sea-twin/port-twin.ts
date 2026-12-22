@@ -9,6 +9,8 @@ import { jsonResponse, type PagesContext } from '../../_shared';
 import { PORT_TWINS } from '../../../../src/domain/seaTwin/portTwin';
 import { SEA_TWIN_RELEASE_BASE, serveSeaTwinAsset } from './_asset';
 
+export const OSM_ATTRIBUTION = '© OpenStreetMap contributors, ODbL';
+
 export function portTwinFileName(unlocode: string, layer: 'ships' | 'osm'): string {
   return layer === 'ships' ? `port_twin_${unlocode.toLowerCase()}_ships.json` : `port_twin_${unlocode.toLowerCase()}_osm.geojson`;
 }
@@ -25,5 +27,11 @@ export function onRequestGet(context: PagesContext, fetchFn: typeof fetch = fetc
   if (layer !== 'ships' && layer !== 'osm') {
     return Promise.resolve(jsonResponse({ ok: false, error: 'BAD_LAYER', layers: ['ships', 'osm'] }, 400));
   }
-  return serveSeaTwinAsset(context, portTwinFileName(port, layer), layer === 'ships' ? 'ships' : 'features', fetchFn);
+  return serveSeaTwinAsset(
+    context,
+    portTwinFileName(port, layer),
+    layer === 'ships' ? 'ships' : 'features',
+    fetchFn,
+    layer === 'osm' ? { attribution: OSM_ATTRIBUTION } : undefined
+  );
 }
