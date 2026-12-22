@@ -40,6 +40,7 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | 6.3, 6.5, 6.6 | Port-call Notary: split view, verification page, PDF and JSON export | todo |
 | 7.1–7.6 (core) | Wait Killer: gate, speeds, contract check, Z3 rules, ledger in `src/domain/waitKiller/`; no screen | in review |
 | 7.1–7.6 (screens) | Wait Killer on the world, ledger storage and company access | todo |
+| Design (living sea, owner 22 Dec) | Wave light to 15 m (PR 282); words without boxes and the phone layout; light that follows the sun still to do | in review |
 | 8.1–8.4 | The screen that draws itself | todo |
 | 9.1–9.3 | Two sides, one room | todo |
 | 10 | Second eye from space | todo |

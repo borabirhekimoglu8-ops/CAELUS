@@ -317,6 +317,20 @@ test.describe('world stage (world_stage)', () => {
     expect(errors).toEqual([]);
   });
 
+  test('keeps the phone to a headline and one row, with everything else behind details', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const errors = await open(page, 'world_stage');
+    const coverage = page.getByTestId('world-stage-coverage');
+    await expect(page.getByTestId('world-stage-region-go')).toBeVisible();
+    await expect(coverage).toBeHidden();
+    await expect(page.getByTestId('world-stage-ports')).toBeHidden();
+    await page.getByTestId('world-stage-more').click();
+    await expect(coverage).toBeVisible();
+    await expect(page.getByTestId('world-stage-ports')).toBeVisible();
+    await expect(page.getByTestId('world-stage-list')).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
   test('lists all 24 chokepoints as unknown when the feed has no counts', async ({ page }) => {
     const errors = await open(page, 'world_stage');
     const list = page.getByTestId('world-stage-straits');
