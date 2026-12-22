@@ -23,8 +23,9 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | 2.6 | Active tropical cyclones | merged (PR 244) |
 | 2.7 | Every port, searchable | merged (PR 246) |
 | 2.8 | The opening sentence | merged (PR 248) |
-| 2.x | Waves, wind and storms reach the world stage with `sea_layers` off | in review |
-| 3.1–3.4 | Region, ship, future, class-guess fix | todo |
+| 2.x | Waves, wind and storms reach the world stage with `sea_layers` off | merged (PR 250) |
+| 3.1 | Region: ships by state, counts with their time | in review |
+| 3.2–3.4 | Ship, future, class-guess fix | 3.4 in PR 251 |
 | 4.1–4.3 | Ports | todo |
 | 5.1–5.6 | Front door, parity check, `world_stage` | todo |
 | 6.1–6.6 | Port-call Notary | todo |
