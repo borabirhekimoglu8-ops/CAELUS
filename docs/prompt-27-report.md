@@ -53,9 +53,19 @@ CI repairs found on the way: #208 (npm audit gate: exceljs's unzipper lifted to 
   them to D1 so the whole company shares them is an owner decision.
 - **B.4 captain voice mode:** uses the browser's Web Speech API. Whether recognition works offline
   depends on the browser; the screen says which.
-- **Owner decisions still open (from prompts 17–27):** 18.7 monorepo, the Chinese interface
-  language, deleting the `test/visual-red-proof` branch, the 17.2–17.5 skill installs, and whether
-  `wasm-bindgen` in #194 was added with the owner's OK.
+- **Owner decisions (from prompts 17–27), decided on 22 December 2026:**
+  - **18.7 pnpm monorepo:** postponed. Moving to workspaces would change the paths and CI of every
+    open PR and would add pnpm as a new tool.
+  - **Chinese (ZH) interface language:** not added for now. The four active languages (TR, EN, EL,
+    FR) fit the Aegean and Mediterranean market, and a fifth would need every string translated.
+  - **`test/visual-red-proof` branch:** the visual red proof (25.K1) is done; the branch is to be
+    deleted once the owner confirms the delete. Its last commit is `fb62b933`.
+  - **17.2–17.5 skill installs:** skipped. They are optional installs on the owner's own machine,
+    and the repo already carries its own design skills
+    (`caelus-design-system`, `caelus-design-inspiration`).
+  - **`wasm-bindgen` in #194:** kept. `crates/caelus_calc_wasm` needs it.
+  - **B.3 crisis room storage:** stays in the browser until the crisis room is used by a team; then
+    it moves to D1.
 
 ## Merge note
 
