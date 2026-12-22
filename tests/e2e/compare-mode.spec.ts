@@ -2,17 +2,20 @@ import { test, expect } from '@playwright/test';
 
 /**
  * Prompt 27 (Part A.2): Compare mode (two ships or two ports side by side) behind `compare_mode`.
- * Verifies default-off hiding, flag-on ship & port side-by-side comparison, trust dots, source
+ * Verifies hiding when off, flag-on ship & port side-by-side comparison, trust dots, source
  * labels, honest "bilinmiyor" / "unknown" on missing fields, and 0 console/page errors.
  */
 test.describe('Prompt 27 Part A.2 — Compare mode (compare_mode)', () => {
-  test('is hidden by default when compare_mode flag is off', async ({ page }) => {
+  test('is hidden when compare_mode flag is off', async ({ page }) => {
     await page.addInitScript(() => {
       window.sessionStorage.setItem('caelus:ocean_intro_seen_v1', '1');
+      window.localStorage.setItem('caelus:flags', JSON.stringify({ compare_mode: false }));
     });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('neon-top-telemetry-bar')).toBeVisible({ timeout: 20_000 });
+    await page.getByTestId('topbar-tools-menu-btn').click();
+    await expect(page.getByTestId('topbar-tools-menu')).toBeVisible();
     await expect(page.getByTestId('topbar-compare-btn')).toHaveCount(0);
   });
 
@@ -79,6 +82,7 @@ test.describe('Prompt 27 Part A.2 — Compare mode (compare_mode)', () => {
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('topbar-tools-menu-btn').click();
     await expect(page.getByTestId('topbar-compare-btn')).toBeVisible({ timeout: 20_000 });
     await page.getByTestId('topbar-compare-btn').click();
     await expect(page.getByTestId('compare-drawer')).toBeVisible();

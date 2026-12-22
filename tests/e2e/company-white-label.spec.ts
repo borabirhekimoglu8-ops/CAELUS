@@ -18,6 +18,7 @@ test.describe('Prompt 27 Part A.5 — Company white-label (company_white_label)'
   test('does not show co-brand or apply company CSS vars when flag is off', async ({ page }) => {
     await page.addInitScript(() => {
       window.sessionStorage.setItem('caelus:ocean_intro_seen_v1', '1');
+      window.localStorage.setItem('caelus:flags', JSON.stringify({ company_white_label: false }));
     });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/', { waitUntil: 'domcontentloaded' });

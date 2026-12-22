@@ -29,9 +29,7 @@ async function openPassageMap(page: Page, flagOn: boolean, lighting: 'night' | '
   );
   await page.addInitScript(
     ({ enabled, mode }) => {
-      if (enabled) {
-        window.localStorage.setItem('caelus:flags', JSON.stringify({ night_city_lights: true }));
-      }
+      window.localStorage.setItem('caelus:flags', JSON.stringify({ night_city_lights: enabled }));
       window.localStorage.setItem('caelus_lighting_theme_pref_v1', mode);
       window.sessionStorage.setItem('caelus:ocean_intro_seen_v1', '1');
     },
