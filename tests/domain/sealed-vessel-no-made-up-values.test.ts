@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  normalizeFlagIso3166,
   sealedRecordToVerifiedImoVessel,
   toCarbonVesselFleetRecord,
   type SealedFleetVesselRecord,
@@ -69,6 +70,23 @@ describe('a saved ship shows only values that have a source', () => {
         classificationSociety: 'RINA',
       }),
     ).toMatchObject({ yearBuilt: 1996, grossTonnage: 15899, serviceSpeedKnots: 13.5, classificationSociety: 'RINA' });
+  });
+
+  it('does not call a ship of unknown type a tanker, or an unknown flag Turkish', () => {
+    expect(sealedRecordToVerifiedImoVessel({ ...record, shipTypeText: null, flag: '', companyLegalName: '' })).toMatchObject({
+      vesselClassLabel: '—',
+      shipTypeUnknown: true,
+      flag: '—',
+      operator: '—',
+    });
+    expect(sealedRecordToVerifiedImoVessel({ ...record, shipTypeText: 'container ship' })).toMatchObject({
+      vesselClassLabel: 'container ship',
+      hullType: 'container_ulcv',
+      shipTypeUnknown: false,
+    });
+    expect(sealedRecordToVerifiedImoVessel(record)).toMatchObject({ vesselClassLabel: 'CARGO TANKER', shipTypeUnknown: false });
+    expect(normalizeFlagIso3166('')).toBe('');
+    expect(() => toCarbonVesselFleetRecord({ ...record, classificationSociety: 'RINA', flag: '' })).toThrow('VESSEL_FLAG_UNKNOWN');
   });
 
   it('never sends the daemon a class it was not given', () => {

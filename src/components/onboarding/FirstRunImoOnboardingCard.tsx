@@ -3,6 +3,8 @@ import { ArrowRight, CheckCircle2, Compass, Edit3, Loader2, Ship } from 'lucide-
 import { useI18n } from '../../i18n';
 import { validateImoNumber, type VerifiedImoVessel } from '../../data/imoVesselsRegistry';
 import { forgeVesselAdaptive } from '../../contracts/fleetStudioIpc';
+import { vesselCategoryToHullArchetype } from '../../contracts/fleetStudioTypes';
+import { vesselCategoryFromShipTypeText } from '../../domain/onboarding/shipTypeText';
 import { fleetVaultStore } from '../../data/fleetVaultStore';
 import { FIRST_RUN_COPY } from '../../domain/onboarding/firstRunCopy';
 import { assertContract, ImoOnboardReplySchema } from '../../contracts/fleet';
@@ -182,16 +184,20 @@ export const FirstRunImoOnboardingCard: React.FC<FirstRunImoOnboardingCardProps>
       const grossTonnage = parsePositiveNumber(draft.fields.grossTonnage.value);
       const buildYear = parsePositiveNumber(draft.fields.buildYear.value);
 
+      const shipCategory = vesselCategoryFromShipTypeText(draft.shipType);
+      const hullArchetype = shipCategory ? vesselCategoryToHullArchetype(shipCategory) : 'CARGO_TANKER';
+
       const currentVault = fleetVaultStore.getState();
       const company =
         currentVault.companies[0] ??
+        // The vault files every ship under a company; its name and home port stay empty until the user gives them.
         fleetVaultStore.upsertCompanyProfile({
           companyId: `fleet-${draft.imo}`,
-          legalName: `${vesselName} Maritime`,
-          shortCode: vesselName.replace(/[^A-Za-z0-9]/g, '').slice(0, 4).toUpperCase() || 'SHIP',
+          legalName: '',
+          shortCode: '',
           brandColorHex: '#071729',
           accentColorHex: '#C4A66F',
-          homePortUnLocode: 'GRPIR',
+          homePortUnLocode: '',
           logoAssetSha256: null,
           logoDataUrl: null,
           createdAtIso: new Date().toISOString(),
@@ -201,7 +207,7 @@ export const FirstRunImoOnboardingCard: React.FC<FirstRunImoOnboardingCardProps>
         {
           companyId: company.companyId,
           imoNumber: Number(draft.imo),
-          hullArchetype: 'CARGO_TANKER',
+          hullArchetype,
           loaMm: Math.round(loaMeters * 1000),
           beamMm: Math.round(beamMeters * 1000),
           draftMm: Math.round(draftMeters * 1000),
@@ -225,7 +231,8 @@ export const FirstRunImoOnboardingCard: React.FC<FirstRunImoOnboardingCardProps>
         mmsi: draft.mmsi ?? '',
         flag,
         classificationSociety: null,
-        hullArchetype: 'CARGO_TANKER',
+        hullArchetype,
+        shipTypeText: draft.shipType,
         loaMeters,
         beamMeters,
         draftMeters,

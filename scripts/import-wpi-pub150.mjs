@@ -236,7 +236,7 @@ export function matchWpiRecordsToPorts(wpiRows, portsIndex) {
       anchorageDepth: decodeBand(row.ANCH_DEPTH),
       cargoPierDepth: decodeBand(row.CARGODEPTH),
       oilTerminalDepth: decodeBand(row.OIL_DEPTH),
-      tideRangeM: Number.isFinite(tideNum) && tideNum >= 0 ? Number((tideNum * 0.3048).toFixed(1)) : null,
+      tideRangeM: Number.isFinite(tideNum) && tideNum > 0 ? Number((tideNum * 0.3048).toFixed(1)) : null,
       pilotageCompulsory: toBoolFlag(row.PILOT_REQD),
       pilotageAvailable: toBoolFlag(row.PILOTAVAIL),
       pilotageAdvised: toBoolFlag(row.PILOTADVSD),

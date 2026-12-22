@@ -574,6 +574,7 @@ fleet-vault-sealed-toast = { $name } (IMO { $imo }) sealed to USER_VAULT and bou
 fleet-usd-exported-toast = Exported IMO { $imo } NVIDIA OpenUSD (.usdc) package.
 fleet-glb-exported-toast = Exported IMO { $imo } binary .GLB model.
 fleet-seal-validation-err = Sealing requires a company profile, valid 7-digit IMO, and verified 3D model.
+fleet-size-required-err = Enter the length, beam and draft first. No model is built or saved with a made-up size.
 fleet-m25-brand-badge = Corporate Letterhead: { $company } ({ $port })
 
 # --- Sadeleştirme: aşamalı gösterim ---

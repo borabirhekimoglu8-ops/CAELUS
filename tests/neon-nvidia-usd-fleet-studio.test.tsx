@@ -175,6 +175,16 @@ describe('CAELUS NEON — Fleet Studio, Adaptive Photo-to-GLB/OpenUSD, Ada SPARK
       target: { value: '9074729' },
     });
     expect(screen.getByTestId('fleet-imo-mod10-badge').getAttribute('data-valid')).toBe('true');
+    // No size given yet: nothing is made up, so the gate does not clear, no figure is shown and no model is built.
+    expect(screen.getByTestId('studio-ada-spark-badge').getAttribute('data-gate-status')).toBe('FAIL_CLOSED_HALT');
+    expect(screen.getByTestId('studio-metrics-readout').textContent).not.toMatch(/\d/);
+    expect(screen.getByTestId('fleet-flag-input')).toHaveValue('');
+    fireEvent.click(screen.getByTestId('fleet-btn-parametric-fallback'));
+    expect(screen.getByTestId('fleet-size-required')).toHaveTextContent('Enter the length, beam and draft first');
+    expect(screen.getByTestId('fleet-btn-seal-vault')).toBeDisabled();
+    fireEvent.change(screen.getByTestId('fleet-loa-input'), { target: { value: '42' } });
+    fireEvent.change(screen.getByTestId('fleet-beam-input'), { target: { value: '11.2' } });
+    fireEvent.change(screen.getByTestId('fleet-draft-input'), { target: { value: '2.1' } });
     expect(screen.getByTestId('studio-ada-spark-badge').getAttribute('data-gate-status')).toBe('CLEARED');
 
     // 1-Click Parametric Hull Forge (< 1s local CPU-Native INT8)
@@ -213,6 +223,7 @@ describe('CAELUS NEON — Fleet Studio, Adaptive Photo-to-GLB/OpenUSD, Ada SPARK
     expect(fleetVaultStore.getState().vessels).toHaveLength(1);
     expect(fleetVaultStore.getState().vessels[0].imo).toBe('9074729');
     expect(fleetVaultStore.getState().vessels[0].flipBowZ).toBe(true);
+    expect(fleetVaultStore.getState().vessels[0]).toMatchObject({ flag: '', shipTypeText: null, paxCapacity: 0 });
     expect(fleetVaultStore.getState().vessels[0].ed25519SignatureHex).toHaveLength(128);
 
     // Click KANIT/PROOF on Ada SPARK safety badge -> ProvenancePopover displays SHA-256 & Ed25519

@@ -94,13 +94,47 @@ function pscRegime(iso2: string): { name: string; url: string } | null {
   return { name: label, url };
 }
 
+function portFacts(unlocode: string, row: Awaited<ReturnType<typeof lookupPort>>): PortFacts {
+  return {
+    unlocode,
+    name: row?.name ?? null,
+    countryIso2: unlocode.slice(0, 2),
+    lat: typeof row?.lat === 'number' ? row.lat : null,
+    lon: typeof row?.lon === 'number' ? row.lon : null,
+  };
+}
+
 export async function onRequestGet(context: PagesContext): Promise<Response> {
   const url = new URL(context.request.url);
   const q = url.searchParams;
+  // No ship chosen yet: the port facts are still answered, the document list needs a ship.
+  const portOnly = !q.has('imo');
   const check = verifyImoCheckDigit(String(q.get('imo') || ''));
-  if (!check.valid) return jsonResponse({ ok: false, error: 'INVALID_IMO_CHECK_DIGIT' }, 422);
+  if (!portOnly && !check.valid) return jsonResponse({ ok: false, error: 'INVALID_IMO_CHECK_DIGIT' }, 422);
   const unlocode = String(q.get('unlocode') || '').trim().toUpperCase().replace(/\s+/g, '');
   if (!/^[A-Z]{2}[A-Z0-9]{3}$/.test(unlocode)) return jsonResponse({ ok: false, error: 'INVALID_UNLOCODE' }, 422);
+  const iso2 = unlocode.slice(0, 2);
+  const authority = COUNTRY_AUTHORITIES[iso2] ?? null;
+  const portAnswer = (row: Awaited<ReturnType<typeof lookupPort>>) => ({
+    ...portFacts(unlocode, row),
+    found: Boolean(row),
+    source: 'UN/LOCODE (UNECE) index',
+    authority: authority
+      ? { name: authority.authorityName, url: authority.portalUrl, country: authority.countryName }
+      : null,
+    pscRegime: pscRegime(iso2),
+  });
+  if (portOnly) {
+    return jsonResponse({
+      ok: true,
+      imo: null,
+      vessel: null,
+      port: portAnswer(await lookupPort(context, unlocode)),
+      requirements: [],
+      summary: null,
+      fetchedAtUtc: new Date().toISOString(),
+    });
+  }
   const imo = check.imo;
 
   const [wd, portRow] = await Promise.all([queryWikidataImo(imo).catch(() => null), lookupPort(context, unlocode)]);
@@ -146,17 +180,9 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
     buildYear: buildYear.value,
     category: category.value ?? 'unknown',
   };
-  const iso2 = unlocode.slice(0, 2);
-  const port: PortFacts = {
-    unlocode,
-    name: portRow?.name ?? null,
-    countryIso2: iso2,
-    lat: typeof portRow?.lat === 'number' ? portRow.lat : null,
-    lon: typeof portRow?.lon === 'number' ? portRow.lon : null,
-  };
+  const port = portFacts(unlocode, portRow);
   const now = new Date();
   const result = evaluatePortEntryRequirements({ vessel, port, today: now.toISOString().slice(0, 10) });
-  const authority = COUNTRY_AUTHORITIES[iso2] ?? null;
 
   const sources: Array<{ id: string; url: string }> = [];
   if (wd) sources.push({ id: 'wikidata', url: wd.entityUrl });
@@ -177,15 +203,7 @@ export async function onRequestGet(context: PagesContext): Promise<Response> {
       aisShipType: dt?.shipType ?? null,
       sources,
     },
-    port: {
-      ...port,
-      found: Boolean(portRow),
-      source: 'UN/LOCODE (UNECE) index',
-      authority: authority
-        ? { name: authority.authorityName, url: authority.portalUrl, country: authority.countryName }
-        : null,
-      pscRegime: pscRegime(iso2),
-    },
+    port: portAnswer(portRow),
     internationalVoyage: result.internationalVoyage,
     eca: result.eca,
     notes: result.notes,
