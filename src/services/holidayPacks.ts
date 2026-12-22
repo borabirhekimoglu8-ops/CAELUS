@@ -1,5 +1,7 @@
 /** Per-country holiday calendars written by `scripts/build-holidays-pack.ts`, read on demand. */
 
+import { isHolidayCalendarCheck, type HolidayCalendarCheck } from '../domain/holidayCalendarCheck';
+
 export interface HolidayPackDay {
   date: string;
   /** `own` is the name in the country's language; the others are present only when they differ. */
@@ -22,6 +24,17 @@ export interface HolidayPackIndex {
   source: string;
   years: number[];
   countries: string[];
+}
+
+/** The last daily check of the calendar's version; null when it cannot be read. */
+export async function loadHolidayCalendarCheck(): Promise<HolidayCalendarCheck | null> {
+  try {
+    const res = await fetch('/api/v1/holidays/source');
+    const body = res.ok ? ((await res.json()) as { check?: unknown } | null) : null;
+    return isHolidayCalendarCheck(body?.check) ? body.check : null;
+  } catch {
+    return null;
+  }
 }
 
 const isText = (v: unknown): v is string => typeof v === 'string' && v.length > 0;
@@ -79,14 +92,15 @@ export function loadHolidayPack(country: string): Promise<HolidayPack | null> {
   return request;
 }
 
-/** Countries that have a calendar; empty when the list cannot be read. */
-export async function loadHolidayCountries(): Promise<string[]> {
+/** Calendar version and the countries it covers; null when the list cannot be read. */
+export async function loadHolidayIndex(): Promise<Pick<HolidayPackIndex, 'source' | 'countries'> | null> {
   try {
     const res = await fetch('/data/holidays/index.json');
     const body = res.ok ? ((await res.json()) as Partial<HolidayPackIndex> | null) : null;
-    return Array.isArray(body?.countries) ? body.countries.filter((c) => /^[A-Z]{2}$/.test(String(c))) : [];
+    if (!isText(body?.source) || !Array.isArray(body.countries)) return null;
+    return { source: body.source, countries: body.countries.filter((c) => /^[A-Z]{2}$/.test(String(c))) };
   } catch {
-    return [];
+    return null;
   }
 }
 

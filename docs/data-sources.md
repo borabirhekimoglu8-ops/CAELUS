@@ -237,4 +237,6 @@ This document records every external public dataset and feed used by the global 
 - **Kullanım:** sezon haritası. Ülkeler açık rotanın limanlarından gelir ya da kullanıcı seçer; hiçbir ülke varsayılmaz.
 - Hilale bağlı dinî günler "tahmini" işaretlidir. Türkiye için tablonun kapsadığı yıllarda Diyanet takvimi geçerlidir.
 - Takvimi okunamayan ya da dönemi kapsamayan ülke ekranda adıyla yazılır ve hesaba katılmaz.
-- Yeni bir resmî tatil ilan edilince paketin yeni sürümü gerekir; sürüm yükseltme elle yapılır.
+- `rule-sources-build.yml` her gün npm kaydından paketin son sürümünü okur ve `holiday-calendar.json` yayımlar.
+  `/api/v1/holidays/source` bunu sunar; ekran takvimin tarihini ve daha yeni sürüm olup olmadığını yazar.
+  Yeni sürüm uygulamaya PR ve denetimlerle girer, kendiliğinden kurulmaz.

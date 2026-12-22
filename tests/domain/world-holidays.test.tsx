@@ -22,7 +22,7 @@ const pack = (code: string) => {
 };
 const dates = (code: string) => pack(code).days.map((d) => d.date);
 const day = (y: number, m: number, d: number) => toDayNumber(y, m, d);
-const index = JSON.stringify({ source: 'date-holidays', years: YEARS, countries: ['BR', 'GR', 'SG', 'TR'] });
+const index = JSON.stringify({ source: 'date-holidays 4.0.1', years: YEARS, countries: ['BR', 'GR', 'SG', 'TR'] });
 const serve = () =>
   vi.fn(async (input: RequestInfo | URL) => {
     if (String(input).endsWith('/index.json')) return new Response(index);
@@ -137,6 +137,28 @@ describe('season map screen', () => {
     fireEvent.click(screen.getByText('Year 2027'));
     fireEvent.change(screen.getByLabelText('Select day'), { target: { value: '2027-08-09' } });
     await waitFor(() => expect(screen.getByTestId('heat-day').textContent).toMatch(/National Day \(Singapore\)/));
+  });
+
+  it('says when a newer calendar exists', async () => {
+    const check = {
+      schema: 1,
+      latest: '4.1.0',
+      used: '4.0.1',
+      used_released: '2026-12-05',
+      checked_utc: '2026-12-01T00:00:00.000Z',
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) =>
+        String(input) === '/api/v1/holidays/source' ? new Response(JSON.stringify({ ok: true, check })) : serve()(input)
+      )
+    );
+    render(
+      <WithCaelus ctx={buildTestContext()}>
+        <SeasonalityHeatmap365 />
+      </WithCaelus>
+    );
+    await waitFor(() => expect(screen.getByTestId('heat-calendar').textContent).toMatch(/newer version exists \(4\.1\.0\)/));
   });
 
   it('says so when a calendar cannot be read', async () => {

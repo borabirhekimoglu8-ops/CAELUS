@@ -28,7 +28,8 @@ import {
 import { dayEvidence, monthEvidence, totalExtraEvidence, SEASON_MULTIPLIER_SUMMARY_TR } from '../../engines/financeCrewSeason/evidence';
 import { routeScope } from '../../engines/financeCrewSeason/routeScope';
 import type { SeasonProfile } from '../../engines/financeCrewSeason/seasonCurve';
-import { loadHolidayCountries, loadHolidayPack, peekHolidayPack } from '../../services/holidayPacks';
+import { holidayCalendarState, type HolidayCalendarCheck } from '../../domain/holidayCalendarCheck';
+import { loadHolidayCalendarCheck, loadHolidayIndex, loadHolidayPack, peekHolidayPack } from '../../services/holidayPacks';
 import { RELIGIOUS_TABLE_YEARS, type HolidayEntry } from '../../engines/financeCrewSeason/holidays';
 import { pickLocaleText, useI18n } from '../../i18n';
 import type { ActiveLocaleCode } from '../../i18n/activeLocale';
@@ -150,6 +151,8 @@ export const SeasonalityHeatmap365: React.FC = () => {
   const [chosenCountries, setChosenCountries] = useState<string[] | null>(null);
   const [chosenSeason, setChosenSeason] = useState<SeasonProfile | null>(null);
   const [countryOptions, setCountryOptions] = useState<string[]>([]);
+  const [calendarSource, setCalendarSource] = useState<string | null>(null);
+  const [calendarCheck, setCalendarCheck] = useState<HolidayCalendarCheck | null>(null);
   const [packVersion, setPackVersion] = useState(0);
   const countries = chosenCountries ?? scope.countries;
   const countryKey = countries.join(',');
@@ -162,8 +165,13 @@ export const SeasonalityHeatmap365: React.FC = () => {
 
   useEffect(() => {
     let open = true;
-    void loadHolidayCountries().then((list) => {
-      if (open) setCountryOptions(list);
+    void loadHolidayIndex().then((index) => {
+      if (!open || !index) return;
+      setCountryOptions(index.countries);
+      setCalendarSource(index.source);
+    });
+    void loadHolidayCalendarCheck().then((check) => {
+      if (open) setCalendarCheck(check);
     });
     return () => {
       open = false;
@@ -223,6 +231,57 @@ export const SeasonalityHeatmap365: React.FC = () => {
 
   const yearLabel = (y: number): string =>
     pickLocaleText({ tr: `${y} yılı`, en: `Year ${y}`, el: `Έτος ${y}`, fr: `Année ${y}` }, locale);
+  const calendar = calendarSource ? holidayCalendarState(calendarSource, calendarCheck, now.getTime()) : null;
+  const isoDay = (iso: string): string => {
+    const n = parseIsoDay(iso.slice(0, 10));
+    return n === null ? iso : fmtDayLocalized(n, locale, intlLocale);
+  };
+  const calendarNote = (): string => {
+    if (!calendar) {
+      return pickLocaleText(
+        {
+          tr: 'Tatil takvimi okunamadı.',
+          en: 'The holiday calendar could not be read.',
+          el: 'Το ημερολόγιο αργιών δεν διαβάστηκε.',
+          fr: 'Le calendrier des jours fériés n’a pas pu être lu.',
+        },
+        locale
+      );
+    }
+    const dated = calendar.released ? `${calendarSource} (${isoDay(calendar.released)})` : calendarSource;
+    const checked = calendar.checkedUtc ? isoDay(calendar.checkedUtc) : '';
+    if (calendar.state === 'current') {
+      return pickLocaleText(
+        {
+          tr: `Tatil takvimi: ${dated}. Son denetim ${checked}: güncel.`,
+          en: `Holiday calendar: ${dated}. Last checked ${checked}: up to date.`,
+          el: `Ημερολόγιο αργιών: ${dated}. Τελευταίος έλεγχος ${checked}: ενημερωμένο.`,
+          fr: `Calendrier : ${dated}. Dernière vérification ${checked} : à jour.`,
+        },
+        locale
+      );
+    }
+    if (calendar.state === 'newer_available') {
+      return pickLocaleText(
+        {
+          tr: `Tatil takvimi: ${dated}. Daha yeni sürüm var (${calendar.latest}); yeni ilan edilen tatiller eksik olabilir.`,
+          en: `Holiday calendar: ${dated}. A newer version exists (${calendar.latest}); newly declared holidays may be missing.`,
+          el: `Ημερολόγιο αργιών: ${dated}. Υπάρχει νεότερη έκδοση (${calendar.latest})· ίσως λείπουν νέες αργίες.`,
+          fr: `Calendrier : ${dated}. Une version plus récente existe (${calendar.latest}) ; des jours fériés récents peuvent manquer.`,
+        },
+        locale
+      );
+    }
+    return pickLocaleText(
+      {
+        tr: `Tatil takvimi: ${dated}. Güncel olup olmadığı bilinmiyor.`,
+        en: `Holiday calendar: ${dated}. Whether it is up to date is unknown.`,
+        el: `Ημερολόγιο αργιών: ${dated}. Άγνωστο αν είναι ενημερωμένο.`,
+        fr: `Calendrier : ${dated}. On ne sait pas s’il est à jour.`,
+      },
+      locale
+    );
+  };
   const addableCountries = countryOptions
     .filter((iso2) => !countries.includes(iso2))
     .map((iso2) => ({ iso2, name: countryName(iso2) }))
@@ -464,6 +523,9 @@ export const SeasonalityHeatmap365: React.FC = () => {
               </button>
             ))
           )}
+        </div>
+        <div data-testid="heat-calendar">
+          <Note>{calendarNote()}</Note>
         </div>
         {res.missingCountries.length > 0 && (
           <div data-testid="heat-missing">
