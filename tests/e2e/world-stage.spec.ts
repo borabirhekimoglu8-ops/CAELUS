@@ -53,6 +53,7 @@ async function open(page: Page, flags: string, waves: unknown = wavesReply()) {
   await page.route('**/api/v1/sea-layers/wind', (route) =>
     waves ? route.fulfill({ json: windReply() }) : route.fulfill({ status: 404, json: { ok: false, error: 'FEATURE_OFF' } })
   );
+  await page.route('**/api/v1/traffic/chokepoints', (route) => route.fulfill({ json: { ok: false, rate_limited: true, chokepoints: [] } }));
   await page.goto(`/?flags=${flags}#/world`);
   return errors;
 }
@@ -113,6 +114,15 @@ test.describe('world stage (world_stage)', () => {
     await list.locator('summary').click();
     await list.getByRole('button').first().click();
     await expect(page.getByTestId('world-stage')).toHaveAttribute('data-stop', 'ship');
+    expect(errors).toEqual([]);
+  });
+
+  test('lists all 24 chokepoints as unknown when the feed has no counts', async ({ page }) => {
+    const errors = await open(page, 'world_stage');
+    const list = page.getByTestId('world-stage-straits');
+    await list.locator('summary').click();
+    await expect(list.getByRole('listitem')).toHaveCount(24);
+    await expect(list.getByRole('listitem').first()).toContainText(/unknown|bilinmiyor/);
     expect(errors).toEqual([]);
   });
 

@@ -10,6 +10,9 @@ import { connectStopHistory } from '../camera/history';
 import type { StopCamera, WorldStop } from '../camera/stops';
 import { fetchWaveGrid, fetchWindGrid, waveHeightAt, type SeaGrid } from '../data/seaGrid';
 import { fetchStageShips, type StageShip, type StageShips } from '../data/ships';
+import { fetchStraits, type Strait } from '../data/straits';
+import { drawStraits } from '../layers/straits';
+import { StraitList } from './StraitList';
 import { createFlights, FLIGHT_MS } from '../flight';
 import { HULL_LENGTH_M, hullPolygon, WAITING_BELOW_KN, wakeLine } from '../layers/hull';
 import { ShipList } from './ShipList';
@@ -85,6 +88,7 @@ export function WorldStage() {
   const [wind, setWind] = useState<SeaGrid<WindGridFile> | null>(null);
   const [windShown, setWindShown] = useState<Bracket | null>(null);
   const windRef = useRef<WindLayer | null>(null);
+  const [straits, setStraits] = useState<readonly Strait[] | null>(null);
 
   useEffect(() => {
     const el = container.current;
@@ -217,6 +221,25 @@ export function WorldStage() {
     setWindShown(windRef.current?.bracket() ?? null);
   }, [wind, mapReady]);
 
+  useEffect(() => {
+    const abort = new AbortController();
+    const load = () => void fetchStraits(abort.signal).then((next) => {
+      // A failed refresh keeps the last real counts, with their own dates.
+      if (!abort.signal.aborted) setStraits((previous) => (previous?.some((s) => s.daily !== null) && !next.some((s) => s.daily !== null) ? previous : next));
+    });
+    load();
+    const every = setInterval(load, 60 * 60_000);
+    return () => {
+      abort.abort();
+      clearInterval(every);
+    };
+  }, []);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map && mapReady && straits) drawStraits(map, straits, 'ships');
+  }, [straits, mapReady]);
+
   const pickedWind = picked && wind?.status === 'ok' && windShown ? windAt(wind.file, windShown, picked.lon, picked.lat) : null;
   const air = pickedWind ? windFromUv(pickedWind.u, pickedWind.v) : null;
   const windText = air && pickLocaleText({ tr: `${air.speedKn.toFixed(1)} kn, ${air.fromDeg}° yönünden`, en: `${air.speedKn.toFixed(1)} kn from ${air.fromDeg}°` });
@@ -284,8 +307,9 @@ export function WorldStage() {
             ))}
           </div>
         )}
+        {stop.kind === 'planet' && straits && <StraitList straits={straits} />}
         {stop.kind === 'planet' && list.length > 0 && <ShipList ships={list} onPick={(ship) => goRef.current(shipStop(ship))} />}
-        {stop.kind === 'planet' && waves !== null && (
+        {stop.kind === 'planet' && mapReady && waves !== null && (
           <p data-testid="world-stage-waves" style={{ margin: 0 }}>
             {waves.status === 'ok' && waveStep !== null
               ? picked
@@ -300,7 +324,7 @@ export function WorldStage() {
             )}
           </p>
         )}
-        {stop.kind === 'planet' && wind !== null && (
+        {stop.kind === 'planet' && mapReady && wind !== null && (
           <p data-testid="world-stage-wind" style={{ margin: 0 }}>
             {wind.status !== 'ok'
               ? pickLocaleText({ tr: 'Rüzgâr: bilinmiyor.', en: 'Wind: unknown.' })
