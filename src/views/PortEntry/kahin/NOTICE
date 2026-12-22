@@ -1,5 +1,0 @@
-face.json: positions (hundredths of a centimetre) and triangles of the canonical face model of
-Google MediaPipe, from geometry_pipeline_metadata_landmarks.binarypb in face_landmarker.task.
-Copyright The MediaPipe Authors. Licensed under the Apache License, Version 2.0:
-https://www.apache.org/licenses/LICENSE-2.0
-Rounded and reordered into JSON; no other change.

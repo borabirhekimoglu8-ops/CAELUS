@@ -119,6 +119,27 @@ describe('the conversation', () => {
     expect(screen.getByTestId('kahin-answer')).toBeInTheDocument();
   });
 
+  it('speaks with a voice of the device only, and stays quiet once told to', async () => {
+    const spoken: Array<{ text: string; voice?: { name: string } }> = [];
+    vi.stubGlobal('SpeechSynthesisUtterance', class { constructor(public text: string) {} });
+    const voice = (name: string, localService: boolean) => ({ name, lang: 'tr-TR', localService });
+    vi.stubGlobal('speechSynthesis', {
+      getVoices: () => [voice('Sunucu', false), voice('Yelda', true)],
+      cancel: () => {},
+      speak: (u: { text: string }) => spoken.push(u),
+    });
+    await card();
+    await waitFor(() => expect(spoken[0]?.text).toContain('Merhaba, ben Kâhin.'));
+    expect(spoken[0].voice?.name).toBe('Yelda');
+    fireEvent.click(screen.getByText('Sesini kapat'));
+    expect(localStorage.getItem('caelus.kahin.voice.v1')).toBe('off');
+    const before = spoken.length;
+    tell('2027-01-10T06:00');
+    await waitFor(() => expect(speech()).toHaveTextContent('Peki ne zaman kapanıyor?'));
+    await new Promise((done) => setTimeout(done, 400));
+    expect(spoken).toHaveLength(before);
+  });
+
   it('does not take an answer that is not a number', async () => {
     await card();
     fireEvent.click(await screen.findByText('Bilmiyorum'));

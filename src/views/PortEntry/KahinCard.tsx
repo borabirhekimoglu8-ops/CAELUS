@@ -2,13 +2,13 @@ import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { certificateKind, isIsoDate, latestOfKind, type ShipCertificate } from '../../domain/portEntry/certificateTracker';
 import { loadShipCertificates, SHIP_CERTIFICATES_CHANGED } from '../../data/browserCertificateStore';
 import { askKahin, KAHIN_PROGRAM_SHA256, loadKahinProgram, type KahinAnswer, type KahinPlan } from '../../rattle/kahin';
-import { KahinFace } from './kahin/KahinFace';
+import { KahinSea } from './kahin/KahinSea';
 import { useSpeech } from './kahin/useSpeech';
 import { anyBroken, FIELDS, metres, whatToSay, type Field, type Lang } from './kahin/words';
 import './kahin/kahin.css';
 
 /**
- * Kâhin for one port call: the smallest upset that breaks the plan, told by a living face that asks for
+ * Kâhin for one port call: the smallest upset that breaks the plan, told by a speaking sea that asks for
  * what it needs, one question at a time. The arrival time and the wave come
  * from the arrival estimate, the certificates from what the user entered, and the rest is typed here.
  * The Rattle program does the reckoning. A rule with a missing number is shown as unknown.
@@ -22,6 +22,9 @@ const COPY = {
     again: 'Baştan sor',
     soundOn: 'Sesini aç',
     soundOff: 'Sesini kapat',
+    noVoice: 'Bu cihazda Türkçe konuşma sesi yok, yalnız denizin sesini duyarsınız.',
+    keelMark: 'omurga',
+    bedMark: 'dip',
     all: 'Bildiklerim',
     notYet: 'Henüz bilmediklerim',
     opens: 'Rıhtım açılışı (UTC)',
@@ -77,6 +80,9 @@ const COPY = {
     again: 'Ask me again',
     soundOn: 'Turn voice on',
     soundOff: 'Turn voice off',
+    noVoice: 'This device has no English voice, so you hear only the sea.',
+    keelMark: 'keel',
+    bedMark: 'sea bed',
     all: 'What I know',
     notYet: 'What I don’t know yet',
     opens: 'Berth opens (UTC)',
@@ -127,6 +133,8 @@ const COPY = {
   },
 } satisfies Record<Lang, Record<string, string>>;
 
+/** Kâhin speaks aloud unless the user has turned the voice off. */
+const VOICE_KEY = 'caelus.kahin.voice.v1';
 const EMPTY: Record<Field, string> = { opens: '', closes: '', stay: '', draft: '', margin: '', depth: '', waveLimit: '' };
 const isTime = (field: Field) => field === 'opens' || field === 'closes';
 
@@ -171,7 +179,7 @@ export function KahinCard(props: { imo: string; lang: Lang; etaUtc: string | nul
   const [draft, setDraft] = useState('');
   /** Whether the user is answering in a row: the next question's field then takes the focus. */
   const [flowing, setFlowing] = useState(false);
-  const [aloud, setAloud] = useState(false);
+  const [aloud, setAloud] = useState(() => localStorage.getItem(VOICE_KEY) !== 'off');
 
   useEffect(() => {
     const read = () => setCerts(endingCertificates(loadShipCertificates(imo)));
@@ -250,7 +258,12 @@ export function KahinCard(props: { imo: string; lang: Lang; etaUtc: string | nul
       )
     : '';
   const { said, letter, hasVoice } = useSpeech(speech, locale, aloud);
-  const mood = problem || (answer && anyBroken(answer)) ? 'grave' : next || answer?.leastDelayMin == null ? 'curious' : 'calm';
+  const above = (n: number | null) => (n !== null && n > 0 ? n : null);
+  const [draught, depth] = [above(number(form.draft)), above(number(form.depth))];
+  const toggleVoice = () => {
+    localStorage.setItem(VOICE_KEY, aloud ? 'off' : 'on');
+    setAloud(!aloud);
+  };
 
   const clean = (field: Field, text: string) => (isTime(field) ? text : text.replace(/[^\d.,]/g, ''));
   const tell = (e: FormEvent) => {
@@ -292,13 +305,16 @@ export function KahinCard(props: { imo: string; lang: Lang; etaUtc: string | nul
     <section data-testid="port-entry-kahin" className="kahin" aria-label={c.title}>
       <div className="kahin-head">
         <h4>{c.title}</h4>
-        {hasVoice && (
-          <button type="button" className="kahin-plain" aria-pressed={aloud} onClick={() => setAloud((v) => !v)}>
-            {aloud ? c.soundOff : c.soundOn}
-          </button>
-        )}
+        <button type="button" className="kahin-plain" aria-pressed={aloud} onClick={toggleVoice}>
+          {aloud ? c.soundOff : c.soundOn}
+        </button>
       </div>
-      <KahinFace mood={mood} letter={letter} />
+      <KahinSea
+        state={{ waveM, depthM: depth, draftM: draught, alarm: problem || (answer && anyBroken(answer)) ? 1 : 0 }}
+        letter={letter}
+        keel={draught === null ? null : `${c.keelMark} ${metres(draught * 100, lang)}`}
+        bed={depth === null ? null : `${c.bedMark} ${metres(depth * 100, lang)}`}
+      />
       <div className="kahin-body">
         {problem ? (
           <p data-testid="kahin-problem" role="alert" className="kahin-says">{problem}</p>
@@ -311,6 +327,7 @@ export function KahinCard(props: { imo: string; lang: Lang; etaUtc: string | nul
             </span>
           </p>
         )}
+        {aloud && hasVoice === false && <p className="kahin-note">{c.noVoice}</p>}
         {next ? (
           <form className="kahin-ask" onSubmit={tell}>
             <input

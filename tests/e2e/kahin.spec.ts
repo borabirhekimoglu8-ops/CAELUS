@@ -72,11 +72,11 @@ test('runs the Rattle program in the page and names what breaks the plan first',
   }
   await expect(card.getByTestId('kahin-answer')).toHaveCount(0);
 
-  // The face is drawn, and it moves.
-  const face = () => card.locator('canvas').evaluate((el: HTMLCanvasElement) => el.toDataURL());
+  // The sea is drawn, and it moves.
+  const sea = async () => (await card.locator('canvas').screenshot({ animations: 'allow' })).toString('base64');
   await card.locator('canvas').scrollIntoViewIfNeeded();
-  const before = await face();
-  await expect.poll(face).not.toBe(before);
+  const before = await sea();
+  await expect.poll(sea).not.toBe(before);
 
   await expect(card.getByTestId('kahin-least')).toContainText('12 h 1 min');
   await expect(card.getByTestId('kahin-least')).toContainText('the berth closes');
