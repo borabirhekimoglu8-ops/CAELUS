@@ -43,10 +43,10 @@ function windReply() {
   return { ...wave, data: { ...wave.data, model: 'fixture-wind', steps: [step(-3), step(3)] } };
 }
 
-async function open(page: Page, flags: string, waves: unknown = wavesReply()) {
+async function open(page: Page, flags: string, waves: unknown = wavesReply(), ais: unknown = AIS) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.route('**/api/v1/ais/aegean-marmara', (route) => route.fulfill({ json: AIS }));
+  await page.route('**/api/v1/ais/aegean-marmara', (route) => route.fulfill({ json: ais }));
   await page.route('**/api/v1/sea-layers/waves?view=world', (route) =>
     waves ? route.fulfill({ json: waves }) : route.fulfill({ status: 404, json: { ok: false, error: 'FEATURE_OFF' } })
   );
@@ -94,6 +94,36 @@ test.describe('world stage (world_stage)', () => {
     await page.goBack();
     await expect(page.getByTestId('world-stage')).toHaveAttribute('data-stop', 'planet');
     await expect(page.locator('canvas')).toHaveCount(1);
+    expect(errors).toEqual([]);
+  });
+
+  test('goes back through recorded fixes and forward only as far as the error is measured', async ({ page }) => {
+    const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
+    const points = [180, 170, 20, 10].map((m, i) => ({ bucketUtc: at(m), observedUtc: at(m), lat: 40.9 + i * 0.02, lon: 28.9 + i * 0.02, sogKn: 11, cogDeg: 45, navStatus: 0, source: 'openwaters' }));
+    await page.route('**/api/v1/ais/track/**', (route) => route.fulfill({ json: { ok: true, mmsi: '271000001', requestedHours: 192, firstObservedUtc: points[0]!.observedUtc, coverageHours: 3, points } }));
+    const areas = ['bosphorus_approaches', 'dardanelles', 'marmara', 'izmit', 'izmir', 'aegean', 'piraeus'];
+    const bucket = (area: string, method: string) => ({ area, horizonH: 1, method, n: 80, p50Nm: 1, p90Nm: 4, baselineP50Nm: 1, baselineP90Nm: 4 });
+    await page.route('**/api/v1/sea-twin/accuracy', (route) =>
+      route.fulfill({ json: { ok: true, minSamplesToShow: 50, measuredHorizons: Object.fromEntries(areas.map((a) => [a, [1]])), buckets: areas.flatMap((a) => ['dead_reckoning', 'route', 'stationary'].map((m) => bucket(a, m))) } })
+    );
+    // Inside a measured area: the approaches of the Bosphorus.
+    const errors = await open(page, 'world_stage', wavesReply(), { ...AIS, vessels: [{ ...AIS.vessels[0]!, lat: 40.98, lon: 28.98 }] });
+    await page.getByTestId('world-stage-fly').click();
+    const lever = page.getByTestId('world-stage-time');
+    const note = page.getByTestId('world-stage-time-note');
+    await expect(lever).toHaveAttribute('max', '1');
+    await expect(lever).toHaveAttribute('min', '-3');
+
+    await lever.fill('-3');
+    await expect(note).toContainText('Recorded position');
+    await lever.fill('-2');
+    await expect(note).toContainText('No position was recorded');
+    await lever.fill('1');
+    await expect(note).toContainText('4.0 nm');
+    await page.waitForTimeout(1500);
+    await proof(page, '2c-future.png');
+    await lever.fill('0');
+    await expect(page.getByTestId('world-stage-time-value')).toHaveText('Now');
     expect(errors).toEqual([]);
   });
 
