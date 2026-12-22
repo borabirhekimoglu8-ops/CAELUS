@@ -1,0 +1,166 @@
+//! CAELUS Kâhin: the smallest upset that breaks a port call, one answer for each rule.
+//! The proved twin is ../../src/Kahin.antt. Only `core` is used.
+//!
+//! The program reads 44 words (u32, little endian) and writes 15. README.md lists them.
+
+use os::{read, write};
+
+const MAGIC: u32 = 0x4b414832;
+const VERSION: u32 = 2;
+const UNKNOWN: u32 = 0xffffffff;
+/// Numbers end below this, so that no answer can be mistaken for `UNKNOWN`.
+const LIMIT: u32 = 0x80000000;
+const MAX_CERTS: u32 = 32;
+
+fn known(word: u32) -> Option<u64> {
+    if word == UNKNOWN { None } else { Some(word as u64) }
+}
+
+/// The least `n` with `bound < base + n`.
+fn first_over(base: u64, bound: u64) -> u64 {
+    if bound < base { 0 } else { bound - base + 1 }
+}
+
+fn later(a: u64, b: u64) -> u64 {
+    if a <= b { b } else { a }
+}
+
+/// Rule 1, by delay: the ship arrives before the berth window closes.
+fn window_delay(eta: Option<u64>, closes: Option<u64>) -> Option<u64> {
+    let e = match eta { Some(it) => it, None => return None };
+    let c = match closes { Some(it) => it, None => return None };
+    Some(first_over(e, c))
+}
+
+/// Rule 2, by delay: the certificate that ends first is valid until departure.
+fn cert_delay(eta: Option<u64>, opens: Option<u64>, stay: Option<u64>, cert: Option<u64>) -> Option<u64> {
+    let e = match eta { Some(it) => it, None => return None };
+    let o = match opens { Some(it) => it, None => return None };
+    let s = match stay { Some(it) => it, None => return None };
+    let x = match cert { Some(it) => it, None => return None };
+    Some(if x < o + s { 0 } else { first_over(e + s, x) })
+}
+
+/// Rule 2 again, by a longer stay.
+fn cert_stay(eta: Option<u64>, opens: Option<u64>, stay: Option<u64>, cert: Option<u64>) -> Option<u64> {
+    let e = match eta { Some(it) => it, None => return None };
+    let o = match opens { Some(it) => it, None => return None };
+    let s = match stay { Some(it) => it, None => return None };
+    let x = match cert { Some(it) => it, None => return None };
+    Some(first_over(later(e, o) + s, x))
+}
+
+/// Rule 3, by loss of water: the margin under the keel is kept.
+fn water_loss(draft: Option<u64>, margin: Option<u64>, depth: Option<u64>) -> Option<u64> {
+    let d = match draft { Some(it) => it, None => return None };
+    let m = match margin { Some(it) => it, None => return None };
+    let w = match depth { Some(it) => it, None => return None };
+    Some(first_over(d + m, w))
+}
+
+/// Rule 4, by rise of the waves: they stay within the owner's limit.
+fn wave_rise(wave: Option<u64>, limit: Option<u64>) -> Option<u64> {
+    let v = match wave { Some(it) => it, None => return None };
+    let l = match limit { Some(it) => it, None => return None };
+    Some(first_over(v, l))
+}
+
+fn put(answer: Option<u64>) -> u32 {
+    match answer { Some(it) => it as u32, None => UNKNOWN }
+}
+
+fn main() -> u8 {
+    let mut input = [0u32; 44];
+    let start = &mut input as *mut [u32; 44] as *mut u8;
+    let mut have = 0usize;
+    while have < 176 {
+        let got = unsafe { read(0, start.wrapping_add(have), 176 - have) };
+        if got <= 0 {
+            return 1;
+        }
+        have += got as usize;
+    }
+    if input[0] != MAGIC || input[1] != VERSION {
+        return 2;
+    }
+    let count = input[11];
+    if count > MAX_CERTS {
+        return 3;
+    }
+    let mut at = 2usize;
+    while at < 12 + count as usize {
+        let word = input[at];
+        if word != UNKNOWN && word >= LIMIT {
+            return 5;
+        }
+        at += 1;
+    }
+
+    // The certificate that ends first. One unknown date, or no certificate, makes it unknown.
+    let mut cert: Option<u64> = None;
+    let mut which = UNKNOWN;
+    let mut i = 0u32;
+    while i < count {
+        let word = input[12 + i as usize];
+        if word == UNKNOWN {
+            cert = None;
+            which = UNKNOWN;
+            break;
+        }
+        let end = word as u64;
+        let sooner = match cert { Some(best) => end < best, None => true };
+        if sooner {
+            cert = Some(end);
+            which = i;
+        }
+        i += 1;
+    }
+
+    let eta = known(input[2]);
+    let opens = known(input[3]);
+    let closes = known(input[4]);
+    let stay = known(input[5]);
+
+    let window = window_delay(eta, closes);
+    let expiry = cert_delay(eta, opens, stay, cert);
+
+    // The least delay over the rules that are known. 0: none is, 1: one is, 2: both are.
+    let (state, delay, rule) = match window {
+        Some(w) => match expiry {
+            Some(x) => if w <= x { (2u32, w as u32, 1u32) } else { (2u32, x as u32, 2u32) },
+            None => (1u32, w as u32, 1u32),
+        },
+        None => match expiry {
+            Some(x) => (1u32, x as u32, 2u32),
+            None => (0u32, UNKNOWN, 0u32),
+        },
+    };
+
+    let output: [u32; 15] = [
+        MAGIC,
+        state,
+        delay,
+        rule,
+        put(window),
+        put(expiry),
+        put(cert_stay(eta, opens, stay, cert)),
+        put(water_loss(known(input[6]), known(input[7]), known(input[8]))),
+        put(wave_rise(known(input[9]), known(input[10]))),
+        which,
+        put(cert),
+        input[2],
+        input[5],
+        count,
+        input[1],
+    ];
+    let bytes = &output as *const [u32; 15] as *const u8;
+    let mut sent = 0usize;
+    while sent < 60 {
+        let put = unsafe { write(1, bytes.wrapping_add(sent), 60 - sent) };
+        if put <= 0 {
+            return 4;
+        }
+        sent += put as usize;
+    }
+    0
+}

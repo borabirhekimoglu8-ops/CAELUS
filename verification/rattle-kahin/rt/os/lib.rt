@@ -1,0 +1,8 @@
+//! The two system calls that Kâhin makes. The small compiler gives system calls only to crates of the
+//! library, so this one has the name `os`; it isn't Rattle's own `os` crate.
+
+#[system_call = "read"]
+pub unsafe fn read(file: u32, buffer: *mut u8, size: usize) -> isize;
+
+#[system_call = "write"]
+pub unsafe fn write(file: u32, bytes: *const u8, size: usize) -> isize;

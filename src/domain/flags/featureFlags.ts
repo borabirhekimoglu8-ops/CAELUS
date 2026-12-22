@@ -30,6 +30,7 @@ export const CAELUS_FEATURE_FLAGS = [
   'public_showcase',
   'fleet_drafts',
   'world_stage',
+  'kahin',
 ] as const;
 
 export type CaelusFeatureFlag = (typeof CAELUS_FEATURE_FLAGS)[number];
@@ -86,6 +87,9 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   // Tek dünya (prompt 31): the one-camera world at `#/world`. On by the owner's choice of 22 Dec 2026;
   // KV `flags:v1` with `"world_stage":false` turns it off again without a deploy.
   world_stage: true,
+  // Kâhin (Rattle): the smallest upset that breaks a port call, on the port-entry step. Off until the
+  // owner has seen it; `?flags=kahin` shows it.
+  kahin: false,
 };
 
 export function isCaelusFeatureFlag(name: string): name is CaelusFeatureFlag {

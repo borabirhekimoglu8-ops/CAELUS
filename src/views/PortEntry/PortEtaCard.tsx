@@ -160,8 +160,10 @@ export function PortEtaCard(props: {
   port: { unlocode: string; name: string | null; lat: number | null; lon: number | null };
   lang: Lang;
   onSeaContext?: (ctx: TwinSeaContext | null) => void;
+  /** Receives each finished estimate, and null while there is none. */
+  onEstimate?: (estimate: VoyageEtaResponse | null) => void;
 }) {
-  const { imo, port, lang, onSeaContext } = props;
+  const { imo, port, lang, onSeaContext, onEstimate } = props;
   const c = COPY[lang];
   const [manual, setManual] = useState({ fromLat: '', fromLon: '', sog: '' });
   const [data, setData] = useState<VoyageEtaResponse | null>(null);
@@ -191,6 +193,10 @@ export function PortEtaCard(props: {
       clearTimeout(t);
     };
   }, [url]);
+
+  useEffect(() => {
+    onEstimate?.(state === 'ready' ? data : null);
+  }, [data, state, onEstimate]);
 
   // Hand the sea state to the 3D twin: at the ship when its position is known, else at the port.
   useEffect(() => {

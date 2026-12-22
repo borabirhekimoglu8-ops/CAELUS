@@ -5,6 +5,8 @@
 import { buildCertificate, type CertificateDraft, type ShipCertificate } from '../domain/portEntry/certificateTracker';
 
 const KEY = 'caelus.ship-certificates.v1';
+/** Sent on `window` after a change, so that other cards on the page read the list again. */
+export const SHIP_CERTIFICATES_CHANGED = 'caelus:ship-certificates';
 
 type Store = Pick<Storage, 'getItem' | 'setItem'>;
 
@@ -31,6 +33,7 @@ function loadAll(store: Store | null): ShipCertificate[] {
 
 function saveAll(list: ShipCertificate[], store: Store | null): void {
   store?.setItem(KEY, JSON.stringify(list));
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(SHIP_CERTIFICATES_CHANGED));
 }
 
 function newId(): string {
