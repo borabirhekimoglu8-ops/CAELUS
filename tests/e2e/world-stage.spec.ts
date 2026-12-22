@@ -130,6 +130,44 @@ test.describe('world stage (world_stage)', () => {
     await expect(page.getByTestId('world-stage-ship-build')).toHaveCount(0);
   });
 
+  test('moves the world through the forecast, tours it, and shows a ship’s way ahead', async ({ page }) => {
+    // The sea builds hour by hour, so the hardest part of the way lies ahead.
+    const base = wavesReply();
+    const [step] = base.data.steps;
+    const steps = [0, 3, 6, 9, 12].map((h) => ({ valid_utc: new Date(Date.now() + h * 3_600_000 + 60_000).toISOString(), wave_height_m: step!.wave_height_m.map((m) => m + h) }));
+    const errors = await open(page, 'world_stage', { ...base, data: { ...base.data, steps } }, { ...AIS, vessels: [{ ...AIS.vessels[0]!, destination: 'TRIST>GR PIR' }] });
+    const lever = page.getByTestId('world-stage-world-time-slider');
+    await expect(lever).toHaveAttribute('max', '12');
+    await page.getByTestId('world-stage-play').click();
+    await expect(page.getByTestId('world-stage-world-time-value')).toHaveText(/\+12/, { timeout: 20_000 });
+
+    // Tour: the highest sea, the ship with the hardest way, and that hour.
+    const tour = page.getByTestId('world-stage-tour');
+    await page.getByTestId('world-stage-tour-start').click();
+    await expect(tour).toHaveAttribute('data-tour-stop', 'highest-sea', { timeout: 20_000 });
+    await expect(page.getByTestId('world-stage-world-time-value')).not.toHaveText(/\+/);
+    await page.getByTestId('world-stage-tour-next').click();
+    await expect(tour).toHaveAttribute('data-tour-stop', 'hardest-way');
+    await expect(tour).toContainText('Piraeus (GRPIR)');
+    await expect(page.getByTestId('world-stage-route')).toContainText('Piraeus (GRPIR)');
+    await page.getByTestId('world-stage-route-point').focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(page.getByTestId('world-stage-route-reading')).toContainText(/nm|mil/);
+    await proof(page, '6-way-ahead.png');
+    await page.getByTestId('world-stage-tour-next').click();
+    await expect(tour).toHaveAttribute('data-tour-stop', 'that-hour');
+    await expect(page.getByTestId('world-stage-world-time-value')).toHaveText(/\+\d/);
+    await page.getByTestId('world-stage-tour-end').click();
+    await expect(page.getByTestId('world-stage-tour-start')).toBeVisible();
+
+    // The height scale moves the one camera.
+    const height = page.getByTestId('world-stage-height-value');
+    const before = await height.textContent();
+    await page.getByTestId('world-stage-height-slider').fill('9');
+    await expect(height).not.toHaveText(before!);
+    expect(errors).toEqual([]);
+  });
+
   test('goes back through recorded fixes and forward only as far as the error is measured', async ({ page }) => {
     const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString();
     const points = [180, 170, 20, 10].map((m, i) => ({ bucketUtc: at(m), observedUtc: at(m), lat: 40.9 + i * 0.02, lon: 28.9 + i * 0.02, sogKn: 11, cogDeg: 45, navStatus: 0, source: 'openwaters' }));
