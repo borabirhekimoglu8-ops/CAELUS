@@ -27,6 +27,7 @@ import { regionCounts, shipState, type Box } from '../region';
 import { RegionFacts } from './RegionFacts';
 import { ShipList } from './ShipList';
 import { ShipSheet } from './ShipSheet';
+import { ShipTime, type ShipView } from './ShipTime';
 import { cellLines } from './cellLines';
 import { mountLayers, type LayerStack } from '../layers/layer';
 import { createQualityLadder } from '../layers/quality';
@@ -73,6 +74,8 @@ function stageStyle(origin: string): maplibregl.StyleSpecification {
       ships: { type: 'geojson', data: EMPTY },
       wakes: { type: 'geojson', lineMetrics: true, data: EMPTY },
       hull: { type: 'geojson', data: EMPTY },
+      track: { type: 'geojson', data: EMPTY },
+      mist: { type: 'geojson', data: EMPTY },
     },
     layers: [
       { id: 'sea', type: 'background', paint: { 'background-color': '#071729' } },
@@ -81,6 +84,10 @@ function stageStyle(origin: string): maplibregl.StyleSpecification {
       { id: 'land', type: 'fill', source: 'base', 'source-layer': 'land', paint: { 'fill-color': '#0c2033', 'fill-opacity': COARSE_FADE } },
       { id: 'coast-light', type: 'line', source: 'base', 'source-layer': 'coastline', paint: { 'line-color': '#2b5873', 'line-width': 7, 'line-blur': 6, 'line-opacity': COARSE_FADE } },
       { id: 'coast', type: 'line', source: 'base', 'source-layer': 'coastline', paint: { 'line-color': '#2b5873', 'line-width': 1, 'line-opacity': COARSE_FADE } },
+      // Where one ship has been (recorded fixes) and how far its forecast may miss (measured p90).
+      { id: 'mist', type: 'fill', source: 'mist', paint: { 'fill-color': '#9fe8df', 'fill-opacity': 0.16 } },
+      { id: 'mist-centre', type: 'circle', source: 'mist', filter: ['==', ['geometry-type'], 'Point'], maxzoom: 12, paint: { 'circle-color': '#9fe8df', 'circle-radius': 4 } },
+      { id: 'track', type: 'line', source: 'track', paint: { 'line-color': '#eef3f7', 'line-width': 1, 'line-opacity': 0.6 } },
       { id: 'wakes', type: 'line', source: 'wakes', minzoom: 5, paint: { 'line-width': 2, 'line-gradient': ['interpolate', ['linear'], ['line-progress'], 0, 'rgba(87,224,210,0)', 1, 'rgba(238,243,247,0.8)'] } },
       // A moving ship is a solid point, a waiting one a hollow ring, unknown speed a dim point.
       {
@@ -108,6 +115,7 @@ export function WorldStage() {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const goRef = useRef<(stop: WorldStop) => void>(() => {});
+  const haltRef = useRef<() => void>(() => {});
   const shipsRef = useRef<readonly StageShip[]>([]);
   const [ships, setShips] = useState<StageShips | null>(null);
   const [stop, setStop] = useState<WorldStop>(PLANET);
@@ -124,6 +132,7 @@ export function WorldStage() {
   const [cyclones, setCyclones] = useState<Cyclones | null>(null);
   const [straits, setStraits] = useState<readonly Strait[] | null>(null);
   const [view, setView] = useState<Box | null>(null);
+  const [shipView, setShipView] = useState<ShipView | null>(null);
   const narrow = window.innerWidth < 720;
 
   useEffect(() => {
@@ -154,6 +163,7 @@ export function WorldStage() {
     };
     const history = connectStopHistory(window, PLANET, (next) => show(next, FLIGHT_MS));
     goRef.current = history.go;
+    haltRef.current = () => flights.stop();
     // A linked stop opens where it points.
     show(history.current(), 0);
 
@@ -174,8 +184,11 @@ export function WorldStage() {
       windRef.current = windLayer;
       worldClock.goLive();
       redraw();
+      const unfollow = worldClock.subscribe(redraw);
+      map.once('remove', unfollow);
       tick = setInterval(() => {
-        worldClock.goLive();
+        // A moved lever stays where it was put.
+        if (worldClock.get().mode === 'live') worldClock.goLive();
         redraw();
       }, 60_000);
       setMapReady(true);
@@ -377,8 +390,34 @@ export function WorldStage() {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady) return;
-    setData(map, 'hull', selected ? { type: 'Feature', properties: {}, geometry: hullPolygon(selected) } : EMPTY);
-  }, [selected, mapReady]);
+    const hull = shipView ? shipView.ship : selected;
+    setData(map, 'hull', hull ? { type: 'Feature', properties: {}, geometry: hullPolygon(hull) } : EMPTY);
+    map.setPaintProperty('hull', 'fill-extrusion-opacity', shipView?.dim ? 0.35 : 0.92);
+    setData(map, 'track', shipView ? { type: 'Feature', properties: {}, geometry: shipView.track } : EMPTY);
+    // The ring, and the expected position in it for views too far out to draw the hull.
+    const centre = hull ? { type: 'Point' as const, coordinates: [hull.lon, hull.lat] } : null;
+    setData(map, 'mist', shipView?.mist && centre ? { type: 'FeatureCollection', features: [shipView.mist, centre].map((geometry) => ({ type: 'Feature' as const, properties: {}, geometry })) } : EMPTY);
+  }, [selected, shipView, mapReady]);
+
+  // The camera goes with the ship through time, and far enough out to hold the whole error ring.
+  const shown = useRef(false);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !selected) return;
+    // A flight still under way would pull the camera back.
+    if (shipView) haltRef.current();
+    const at = shipView?.ship;
+    if (shipView?.mist) {
+      const ring = shipView.mist.coordinates[0] as [number, number][];
+      const box = ring.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(ring[0], ring[0]));
+      map.fitBounds(box, { padding: 60, duration: 0, maxZoom: shipStop(selected).camera.zoom });
+    } else if (at) {
+      map.jumpTo({ center: [at.lon, at.lat], zoom: shipStop(at).camera.zoom });
+    } else if (!shipView && shown.current) {
+      map.jumpTo({ center: [selected.lon, selected.lat], zoom: shipStop(selected).camera.zoom });
+    }
+    shown.current = shipView !== null;
+  }, [shipView, mapReady]);
 
   const unknown = pickLocaleText({ tr: 'bilinmiyor', en: 'unknown' });
   const region = stop.kind === 'region' && ships?.status === 'ok' && view ? regionCounts(view, ships) : null;
@@ -471,6 +510,7 @@ export function WorldStage() {
             {sunText}
           </p>
         )}
+        {stop.kind === 'ship' && selected && <ShipTime key={`time-${selected.mmsi}`} ship={selected} onView={setShipView} />}
         {stop.kind === 'ship' && <ShipSheet key={stop.id} mmsi={stop.id ?? ''} ship={selected} myShips={myShips} />}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {stop.kind === 'planet' ? (
