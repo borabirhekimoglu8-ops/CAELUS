@@ -38,8 +38,8 @@ const fieldStyle: React.CSSProperties = {
   height: '32px',
   padding: '0 8px',
   fontSize: '12.5px',
-  background: 'var(--caelus-input-bg, #06111F)',
-  color: 'var(--caelus-ink, #E6EEF7)',
+  background: 'var(--caelus-surface, #06111F)',
+  color: 'var(--caelus-ink-primary, #E6EEF7)',
   border: '1px solid var(--caelus-border-subtle, #16304D)',
   borderRadius: '0px',
 };
@@ -112,7 +112,7 @@ export const FuelEmissionsPanel: React.FC<FuelEmissionsPanelProps> = ({
   );
 
   return (
-    <div data-testid="fuel-emissions-panel" style={{ display: 'flex', flexDirection: 'column', gap: '16px', color: 'var(--caelus-ink, #E6EEF7)' }}>
+    <div data-testid="fuel-emissions-panel" style={{ display: 'flex', flexDirection: 'column', gap: '16px', color: 'var(--caelus-ink-primary, #E6EEF7)' }}>
       <section aria-labelledby={`${idBase}-period`}>
         <h3 id={`${idBase}-period`} style={{ margin: '0 0 8px', fontSize: '12px', letterSpacing: '0.06em', textTransform: 'uppercase', color: 'var(--caelus-gold-text, #F5E7C6)' }}>
           {copy.periodHeading}

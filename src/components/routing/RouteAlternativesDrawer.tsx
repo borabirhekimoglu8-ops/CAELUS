@@ -73,8 +73,8 @@ const fieldStyle: React.CSSProperties = {
   height: '32px',
   padding: '0 8px',
   fontSize: '12.5px',
-  background: 'var(--caelus-input-bg, #06111F)',
-  color: 'var(--caelus-ink, #E6EEF7)',
+  background: 'var(--caelus-surface, #06111F)',
+  color: 'var(--caelus-ink-primary, #E6EEF7)',
   border: '1px solid var(--caelus-border-subtle, #16304D)',
   borderRadius: '0px',
   width: '120px',
@@ -179,7 +179,7 @@ export const RouteAlternativesPanel: React.FC<RouteAlternativesPanelProps> = ({
   }
 
   return (
-    <div data-testid="route-alternatives-panel" style={{ display: 'flex', flexDirection: 'column', gap: '14px', color: 'var(--caelus-ink, #E6EEF7)' }}>
+    <div data-testid="route-alternatives-panel" style={{ display: 'flex', flexDirection: 'column', gap: '14px', color: 'var(--caelus-ink-primary, #E6EEF7)' }}>
       <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap', alignItems: 'flex-end', fontSize: '12px' }}>
         <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', color: 'var(--caelus-ink-muted, #9EB3CA)' }}>
           {`${copy.speedLabel} (kn)`}
@@ -193,7 +193,7 @@ export const RouteAlternativesPanel: React.FC<RouteAlternativesPanelProps> = ({
       </div>
 
       {failed && (
-        <p role="alert" data-testid="route-alternatives-failed" style={{ margin: 0, fontSize: '12.5px', color: 'var(--caelus-status-warn-fg, #FCD34D)' }}>
+        <p role="alert" data-testid="route-alternatives-failed" style={{ margin: 0, fontSize: '12.5px', color: 'var(--caelus-status-advisory-fg, #FCD34D)' }}>
           {copy.routesFailed}
         </p>
       )}
@@ -215,14 +215,14 @@ export const RouteAlternativesPanel: React.FC<RouteAlternativesPanelProps> = ({
               const r = state.report;
               if (r.z3Verdict === 'SAT' && r.overallSafe) {
                 statusText = copy.checkSafe;
-                statusColor = 'var(--caelus-status-ok-fg, #6EE7B7)';
+                statusColor = 'var(--caelus-status-cleared-fg, #6EE7B7)';
               } else if (r.z3Verdict === 'UNSAT') {
                 statusText = copy.checkViolated;
-                statusColor = 'var(--caelus-status-danger-fg, #FCA5A5)';
+                statusColor = 'var(--caelus-status-halt-fg, #FCA5A5)';
                 detail = r.clauses.filter((c) => !c.passed).map((c) => c.titleTr).join(', ');
               } else {
                 statusText = copy.checkUnverified;
-                statusColor = 'var(--caelus-status-warn-fg, #FCD34D)';
+                statusColor = 'var(--caelus-status-advisory-fg, #FCD34D)';
                 detail = r.executiveSummaryTr;
               }
             }

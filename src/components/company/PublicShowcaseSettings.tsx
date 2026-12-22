@@ -55,7 +55,7 @@ export const PublicShowcaseSettings: React.FC<PublicShowcaseSettingsProps> = ({
 
   if (loadFailed) {
     return (
-      <p data-testid="public-showcase-load-failed" style={{ margin: 0, fontSize: '12px', color: 'var(--caelus-status-warn-fg, #FCD34D)' }}>
+      <p data-testid="public-showcase-load-failed" style={{ margin: 0, fontSize: '12px', color: 'var(--caelus-status-advisory-fg, #FCD34D)' }}>
         {copy.loadFailed}
       </p>
     );
@@ -100,7 +100,7 @@ export const PublicShowcaseSettings: React.FC<PublicShowcaseSettingsProps> = ({
           aria-invalid={!slugOk}
           style={inputStyle}
         />
-        <span style={{ color: slugOk ? muted : 'var(--caelus-status-warn-fg, #FCD34D)' }}>{copy.slugHint}</span>
+        <span style={{ color: slugOk ? muted : 'var(--caelus-status-advisory-fg, #FCD34D)' }}>{copy.slugHint}</span>
       </label>
       <fieldset style={{ border: '1px solid var(--caelus-border-subtle, #16304D)', margin: 0, padding: '8px 10px' }}>
         <legend style={{ color: muted, padding: '0 4px' }}>{copy.fieldsHeading}</legend>
@@ -134,12 +134,12 @@ export const PublicShowcaseSettings: React.FC<PublicShowcaseSettingsProps> = ({
           </button>
           {state === 'saved' && <span data-testid="public-showcase-saved">{copy.saved}</span>}
           {state === 'taken' && (
-            <span role="alert" data-testid="public-showcase-slug-taken" style={{ color: 'var(--caelus-status-warn-fg, #FCD34D)' }}>
+            <span role="alert" data-testid="public-showcase-slug-taken" style={{ color: 'var(--caelus-status-advisory-fg, #FCD34D)' }}>
               {copy.slugTaken}
             </span>
           )}
           {state === 'failed' && (
-            <span role="alert" style={{ color: 'var(--caelus-status-warn-fg, #FCD34D)' }}>
+            <span role="alert" style={{ color: 'var(--caelus-status-advisory-fg, #FCD34D)' }}>
               {copy.saveFailed}
             </span>
           )}

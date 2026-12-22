@@ -26,7 +26,7 @@ export interface FleetDraftsPanelProps {
 }
 
 const muted = 'var(--caelus-ink-muted, #9EB3CA)';
-const warn = 'var(--caelus-status-warn-fg, #FCD34D)';
+const warn = 'var(--caelus-status-advisory-fg, #FCD34D)';
 const btn: React.CSSProperties = { padding: '4px 10px', fontSize: '12px', fontWeight: 700, borderRadius: '0px' };
 
 /** Prompt 27 (Part B.2 / 24.2): review list of drafts the app prepared, behind `fleet_drafts`. */

@@ -53,8 +53,8 @@ const fieldStyle: React.CSSProperties = {
   height: '32px',
   padding: '0 8px',
   fontSize: '12.5px',
-  background: 'var(--caelus-input-bg, #06111F)',
-  color: 'var(--caelus-ink, #E6EEF7)',
+  background: 'var(--caelus-surface, #06111F)',
+  color: 'var(--caelus-ink-primary, #E6EEF7)',
   border: '1px solid var(--caelus-border-subtle, #16304D)',
   borderRadius: '0px',
   width: '100%',
@@ -194,7 +194,7 @@ export const ClosureScenarioPanel: React.FC<ClosureScenarioPanelProps> = ({
     <section
       data-testid="closure-scenario-panel"
       aria-label={copy.sectionTitle}
-      style={{ display: 'flex', flexDirection: 'column', gap: '12px', color: 'var(--caelus-ink, #E6EEF7)', borderTop: '1px solid var(--caelus-border-subtle, #16304D)', paddingTop: '14px' }}
+      style={{ display: 'flex', flexDirection: 'column', gap: '12px', color: 'var(--caelus-ink-primary, #E6EEF7)', borderTop: '1px solid var(--caelus-border-subtle, #16304D)', paddingTop: '14px' }}
     >
       <div>
         <h3 style={{ margin: 0, fontSize: '13.5px', fontWeight: 700, letterSpacing: '0.04em', textTransform: 'uppercase', color: 'var(--caelus-gold-text, #F5E7C6)' }}>
@@ -204,7 +204,7 @@ export const ClosureScenarioPanel: React.FC<ClosureScenarioPanelProps> = ({
       </div>
 
       {primaryFailed && (
-        <p role="alert" data-testid="closure-scenario-failed" style={{ margin: 0, fontSize: '12.5px', color: 'var(--caelus-status-warn-fg, #FCD34D)' }}>
+        <p role="alert" data-testid="closure-scenario-failed" style={{ margin: 0, fontSize: '12.5px', color: 'var(--caelus-status-advisory-fg, #FCD34D)' }}>
           {copy.routeFailed}
         </p>
       )}
@@ -298,7 +298,7 @@ export const ClosureScenarioPanel: React.FC<ClosureScenarioPanelProps> = ({
                 {result.reroute && renderOption(result.reroute)}
               </ol>
               {!result.reroute && (
-                <p data-testid="closure-scenario-no-reroute" style={{ margin: 0, fontSize: '12.5px', color: 'var(--caelus-status-warn-fg, #FCD34D)' }}>
+                <p data-testid="closure-scenario-no-reroute" style={{ margin: 0, fontSize: '12.5px', color: 'var(--caelus-status-advisory-fg, #FCD34D)' }}>
                   {copy.noReroute}
                 </p>
               )}
