@@ -140,10 +140,9 @@ export async function routeAisPositions(
   }
 
   // Compute per-source summary from the final merged set (matches returned vessels 1-to-1)
-  const finalPositions: AisPositionWithFreshness[] = [];
-  for (const entry of merged.values()) {
+  const entries = [...merged.values()];
+  for (const entry of entries) {
     const p = entry.pos;
-    finalPositions.push(p);
     const stat = sourceStats.get(p.source) ?? {
       url: p.sourceUrl,
       count: 0,
@@ -160,12 +159,12 @@ export async function routeAisPositions(
   }
 
   // Sort merged positions: live first, then newest first, then MMSI for determinism
-  finalPositions.sort((a, b) => {
-    if (a.stale !== b.stale) return a.stale ? 1 : -1;
-    const diff = Date.parse(b.reportedAtUtc) - Date.parse(a.reportedAtUtc);
-    if (diff !== 0) return diff;
-    return a.mmsi.localeCompare(b.mmsi);
+  entries.sort((a, b) => {
+    if (a.pos.stale !== b.pos.stale) return a.pos.stale ? 1 : -1;
+    if (a.tsMs !== b.tsMs) return b.tsMs - a.tsMs;
+    return a.pos.mmsi < b.pos.mmsi ? -1 : 1;
   });
+  const finalPositions = entries.map((e) => e.pos);
 
   const sources: AisSourceSummary[] = Array.from(sourceStats.entries())
     .map(([id, s]) => ({

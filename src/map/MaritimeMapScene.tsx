@@ -38,6 +38,8 @@ import {
   type VesselState4D,
 } from '../contracts/ipcArrowContract';
 import { sha256HexSync } from '../core/provenance';
+import type { ViewCoverage } from '../services/viewShips';
+import { useViewShips } from './useViewShips';
 import {
   filterPortHierarchyByZoom,
   getOrBuildStaticLayer,
@@ -161,6 +163,34 @@ interface MaritimeMapSceneProps {
 const STRAIT_TSS_FC = getOrBuildStaticLayer('strait-tss-corridors', () =>
   buildStraitTssCorridorsGeoJson()
 );
+
+/** What the live ship source knows about the sea in view; `full` needs no words. */
+const VIEW_COVERAGE_COPY: Record<CaelusLocale, Record<Exclude<ViewCoverage, 'full'>, string>> = {
+  tr: {
+    part: 'Bu bölgenin yalnız bir kısmındaki gemiler gösteriliyor',
+    none: 'Bu bölgede canlı gemi verisi yok',
+    too_wide: 'Gemileri görmek için yakınlaşın',
+    unknown: 'Canlı gemi kaynağı şu an yanıt vermiyor',
+  },
+  en: {
+    part: 'Showing ships for only part of this area',
+    none: 'No live ship data in this area',
+    too_wide: 'Zoom in to see ships',
+    unknown: 'The live ship source is not answering',
+  },
+  el: {
+    part: 'Εμφανίζονται πλοία μόνο για μέρος της περιοχής',
+    none: 'Δεν υπάρχουν ζωντανά δεδομένα πλοίων εδώ',
+    too_wide: 'Μεγεθύνετε για να δείτε πλοία',
+    unknown: 'Η πηγή ζωντανών πλοίων δεν απαντά',
+  },
+  fr: {
+    part: 'Navires affichés pour une partie de la zone seulement',
+    none: 'Aucune donnée de navires en direct dans cette zone',
+    too_wide: 'Zoomez pour voir les navires',
+    unknown: 'La source de navires en direct ne répond pas',
+  },
+};
 
 const MAP_V5_HUD_COPY: Record<
   CaelusLocale,
@@ -1088,8 +1118,8 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
   const [showTssCorridors, setShowTssCorridors] = useState<boolean>(true);
   const [pmtilesReady, setPmtilesReady] = useState<boolean>(false);
   const [activePresetId, setActivePresetId] = useState<MaritimeCameraPresetId | null>(null);
-  const [liveAisVessels, setLiveAisVessels] = useState<LiveAisVesselTarget[]>([]);
-  const [liveAisSourceMode, setLiveAisSourceMode] = useState<
+  const [feedAisVessels, setFeedAisVessels] = useState<LiveAisVesselTarget[]>([]);
+  const [feedAisSourceMode, setLiveAisSourceMode] = useState<
     'LIVE AIS' | 'STALE AIS' | 'LOCAL NMEA' | 'RECORDED REPLAY' | 'CANLI AIS' | 'YEREL NMEA' | 'KAYITLI TEKRAR'
   >('RECORDED REPLAY');
   const [liveAisFetchedAt, setLiveAisFetchedAt] = useState<string | null>(null);
@@ -1111,6 +1141,13 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       setPortApproachOpen(true);
     }
   }, [oceanIntroEnabled, route?.destination, voyageProgress]);
+  // The regional feed plus every ship reported in the view, anywhere in the world
+  const { vessels: liveAisVessels, coverage: viewCoverage } = useViewShips(mapRef.current, feedAisVessels);
+  // Fresh reports in the view are live whatever the regional feed is doing
+  const liveAisSourceMode =
+    feedAisSourceMode !== 'LOCAL NMEA' && feedAisSourceMode !== 'YEREL NMEA' && liveAisVessels.some((v) => v.freshness === 'live')
+      ? 'CANLI AIS'
+      : feedAisSourceMode;
   const liveAisVesselsRef = useRef<LiveAisVesselTarget[]>([]);
   liveAisVesselsRef.current = liveAisVessels;
   globeModeRef.current = effectiveGlobeMode;
@@ -1125,7 +1162,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     const syncAis = async () => {
       const payload = await fetchLiveTrafficVessels();
       if (!active) return;
-      setLiveAisVessels(payload.vessels);
+      setFeedAisVessels(payload.vessels);
       setLiveAisSourceMode(payload.source_mode);
       setLiveAisFetchedAt(payload.lastLiveAt ?? payload.fetched_at);
     };
@@ -3438,6 +3475,17 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             {`${localizeFeedModeLabel(liveAisSourceMode, locale)} · ${liveAisVessels.length} ${hudCopy.aisTargetsLabel} · ${hudCopy.pmtilesActive}`}
           </span>
 
+          {viewCoverage && viewCoverage !== 'full' && (
+            <span
+              data-testid="map-view-coverage"
+              data-coverage={viewCoverage}
+              role="status"
+              style={{ marginLeft: '4px', padding: '3px 7px', color: '#F5D58A', fontSize: '12px', fontWeight: 600 }}
+            >
+              {VIEW_COVERAGE_COPY[locale][viewCoverage]}
+            </span>
+          )}
+
           {modelLoadStatus && modelLoadStatus.subjectKey === modelSubject?.key && (
             <span
               data-testid="map-3d-model-status"
@@ -3559,7 +3607,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           <div className="caelus-mono-num" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px', fontSize: '12px' }}>
             <div>
               <div style={{ fontSize: '12px', color: '#94A3B8' }}>{hudCopy.imoLabel}</div>
-              <div>{selectedAisVessel.imo}</div>
+              <div>{selectedAisVessel.imo || '—'}</div>
             </div>
             <div>
               <div style={{ fontSize: '12px', color: '#94A3B8' }}>{hudCopy.mmsiLabel}</div>
@@ -3567,11 +3615,11 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             </div>
             <div>
               <div style={{ fontSize: '12px', color: '#94A3B8' }}>{hudCopy.sogCogLabel}</div>
-              <div>{`${selectedAisVessel.sog_knots} kn / ${Math.round(selectedAisVessel.cog_deg)}°`}</div>
+              <div>{`${selectedAisVessel.sog_known === false ? '—' : selectedAisVessel.sog_knots} kn / ${selectedAisVessel.heading_source === 'unknown' ? '—' : Math.round(selectedAisVessel.cog_deg)}°`}</div>
             </div>
             <div>
               <div style={{ fontSize: '12px', color: '#94A3B8' }}>{hudCopy.destLabel}</div>
-              <div>{selectedAisVessel.destination}</div>
+              <div>{selectedAisVessel.destination || '—'}</div>
             </div>
           </div>
           <div style={{ fontSize: '12px', color: '#E2E8F0', borderTop: '1px solid #222222', paddingTop: '6px' }}>
@@ -3618,6 +3666,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
           <button
             type="button"
             data-testid="map-ais-open-fleet-studio-btn"
+            disabled={!selectedAisVessel.imo}
             onClick={() => handleOpenSelectedImoInStudio(selectedAisVessel.imo)}
             style={{
               background: '#FFFFFF',
@@ -3630,7 +3679,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
               cursor: 'pointer',
             }}
           >
-            {`${hudCopy.openInFleetStudio} (${selectedAisVessel.imo})`}
+            {`${hudCopy.openInFleetStudio} (${selectedAisVessel.imo || 'IMO —'})`}
           </button>
         </aside>
       )}

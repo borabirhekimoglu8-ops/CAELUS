@@ -1,10 +1,16 @@
 /**
  * CAELUS v6 — MapLibre v5 Camera Presets & IMO Traffic Separation Scheme (TSS) Corridors
- * Covers Turkish Straits (İstanbul & Çanakkale), Aegean, Eastern Mediterranean, Suez, and Global Globe.
+ * Covers the globe, the world's busiest straits and canals, the Aegean and the Eastern Mediterranean.
  */
 import type { CaelusLocale } from '../i18n';
 
 export type MaritimeCameraPresetId =
+  | 'malacca'
+  | 'hormuz'
+  | 'bab_el_mandeb'
+  | 'gibraltar'
+  | 'dover'
+  | 'panama'
   | 'istanbul_strait'
   | 'canakkale_strait'
   | 'aegean'
@@ -23,6 +29,111 @@ export interface MaritimeCameraPreset {
 }
 
 export const MARITIME_CAMERA_PRESETS: readonly MaritimeCameraPreset[] = [
+  {
+    id: 'global',
+    labels: {
+      tr: 'Küresel',
+      en: 'Global',
+      el: 'Παγκόσμιος',
+      fr: 'Global',
+    },
+    center: [60.0, 15.0],
+    zoom: 1.65,
+    pitch: 8,
+    bearing: 0,
+    forceGlobe: true,
+  },
+  {
+    id: 'malacca',
+    labels: {
+      tr: 'Malakka ve Singapur',
+      en: 'Malacca and Singapore',
+      el: 'Μαλάκκα και Σιγκαπούρη',
+      fr: 'Malacca et Singapour',
+    },
+    center: [103.2, 1.7],
+    zoom: 7,
+    pitch: 24,
+    bearing: 0,
+  },
+  {
+    id: 'hormuz',
+    labels: {
+      tr: 'Hürmüz',
+      en: 'Hormuz',
+      el: 'Ορμούζ',
+      fr: 'Ormuz',
+    },
+    center: [56.25, 26.4],
+    zoom: 7,
+    pitch: 24,
+    bearing: 0,
+  },
+  {
+    id: 'bab_el_mandeb',
+    labels: {
+      tr: 'Babülmendep',
+      en: 'Bab el-Mandeb',
+      el: 'Μπαμπ ελ-Μαντέμπ',
+      fr: 'Bab el-Mandeb',
+    },
+    center: [43.33, 12.6],
+    zoom: 7.5,
+    pitch: 24,
+    bearing: 0,
+  },
+  {
+    id: 'suez',
+    labels: {
+      tr: 'Süveyş',
+      en: 'Suez',
+      el: 'Σουέζ',
+      fr: 'Suez',
+    },
+    center: [32.36, 30.58],
+    zoom: 8.1,
+    pitch: 28,
+    bearing: 0,
+  },
+  {
+    id: 'gibraltar',
+    labels: {
+      tr: 'Cebelitarık',
+      en: 'Gibraltar',
+      el: 'Γιβραλτάρ',
+      fr: 'Gibraltar',
+    },
+    center: [-5.55, 35.95],
+    zoom: 8,
+    pitch: 24,
+    bearing: 0,
+  },
+  {
+    id: 'dover',
+    labels: {
+      tr: 'Manş (Dover)',
+      en: 'Dover',
+      el: 'Ντόβερ',
+      fr: 'Pas de Calais',
+    },
+    center: [1.45, 51.0],
+    zoom: 8,
+    pitch: 24,
+    bearing: 0,
+  },
+  {
+    id: 'panama',
+    labels: {
+      tr: 'Panama',
+      en: 'Panama',
+      el: 'Παναμάς',
+      fr: 'Panama',
+    },
+    center: [-79.7, 9.1],
+    zoom: 8,
+    pitch: 24,
+    bearing: 0,
+  },
   {
     id: 'istanbul_strait',
     labels: {
@@ -74,33 +185,6 @@ export const MARITIME_CAMERA_PRESETS: readonly MaritimeCameraPreset[] = [
     zoom: 5.5,
     pitch: 20,
     bearing: 0,
-  },
-  {
-    id: 'suez',
-    labels: {
-      tr: 'Süveyş',
-      en: 'Suez',
-      el: 'Σουέζ',
-      fr: 'Suez',
-    },
-    center: [32.36, 30.58],
-    zoom: 8.1,
-    pitch: 28,
-    bearing: 0,
-  },
-  {
-    id: 'global',
-    labels: {
-      tr: 'Küresel',
-      en: 'Global',
-      el: 'Παγκόσμιος',
-      fr: 'Global',
-    },
-    center: [26.0, 28.0],
-    zoom: 1.65,
-    pitch: 8,
-    bearing: 0,
-    forceGlobe: true,
   },
 ];
 
