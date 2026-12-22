@@ -57,6 +57,12 @@ test.describe('world stage (world_stage)', () => {
     expect(errors).toEqual([]);
   });
 
+  test('speaks the language the user chose in the app', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('caelus.user.locale.v1', 'tr'));
+    await open(page, 'world_stage');
+    await expect(page.getByTestId('world-stage-headline')).toContainText('gemi konum bildiriyor');
+  });
+
   test('keeps its memory over 20 round trips', async ({ page }) => {
     test.setTimeout(120_000);
     await page.emulateMedia({ reducedMotion: 'reduce' });

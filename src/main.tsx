@@ -45,9 +45,11 @@ function renderWorldStage(): void {
   const Stage = React.lazy(() => import('./world/ui/WorldStage').then((m) => ({ default: m.WorldStage })));
   ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
-      <React.Suspense fallback={null}>
-        <Stage />
-      </React.Suspense>
+      <I18nProvider initialLocale={readStoredUserLocale() ?? 'en'}>
+        <React.Suspense fallback={null}>
+          <Stage />
+        </React.Suspense>
+      </I18nProvider>
     </React.StrictMode>
   );
   // Leaving the stage for any other address loads the app itself.
