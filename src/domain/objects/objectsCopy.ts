@@ -32,6 +32,8 @@ export interface ObjectsLocaleCopy {
 
   // Port Page (Sefer)
   readonly portSelectLabel: string;
+  readonly portChooseOption: string;
+  readonly portChooseHint: string;
   readonly portReqTitle: string;
   readonly portReqSummary: (req: number, cond: number) => string;
   readonly portAuthorityLabel: string;
@@ -129,6 +131,8 @@ export const OBJECTS_COPY_BY_LOCALE: Record<CaelusLocale, ObjectsLocaleCopy> = {
     seferOpenRouteTool: 'Rota planlayıcı aracı',
 
     portSelectLabel: 'Liman seç',
+    portChooseOption: 'Liman seçin',
+    portChooseHint: 'Bilgileri görmek için bir liman seçin.',
     portReqTitle: 'Giriş gereklilikleri ve otoriteler',
     portReqSummary: (r, c) => `${r} zorunlu · ${c} koşullu gereklilik`,
     portAuthorityLabel: 'Otorite',
@@ -228,6 +232,8 @@ export const OBJECTS_COPY_BY_LOCALE: Record<CaelusLocale, ObjectsLocaleCopy> = {
     seferOpenRouteTool: 'Route planner tool',
 
     portSelectLabel: 'Select port',
+    portChooseOption: 'Choose a port',
+    portChooseHint: 'Choose a port to see its details.',
     portReqTitle: 'Entry requirements & authorities',
     portReqSummary: (r, c) => `${r} required · ${c} conditional items`,
     portAuthorityLabel: 'Authority',
@@ -327,6 +333,8 @@ export const OBJECTS_COPY_BY_LOCALE: Record<CaelusLocale, ObjectsLocaleCopy> = {
     seferOpenRouteTool: 'Εργαλείο διαδρομής',
 
     portSelectLabel: 'Επιλογή λιμένα',
+    portChooseOption: 'Επιλέξτε λιμάνι',
+    portChooseHint: 'Επιλέξτε λιμάνι για να δείτε τα στοιχεία του.',
     portReqTitle: 'Απαιτήσεις εισόδου & αρχές',
     portReqSummary: (r, c) => `${r} υποχρεωτικά · ${c} υπό όρους`,
     portAuthorityLabel: 'Αρχή',
@@ -426,6 +434,8 @@ export const OBJECTS_COPY_BY_LOCALE: Record<CaelusLocale, ObjectsLocaleCopy> = {
     seferOpenRouteTool: 'Outil de route',
 
     portSelectLabel: 'Choisir un port',
+    portChooseOption: 'Choisissez un port',
+    portChooseHint: 'Choisissez un port pour voir ses informations.',
     portReqTitle: 'Formalités d’entrée & autorités',
     portReqSummary: (r, c) => `${r} obligatoires · ${c} conditionnelles`,
     portAuthorityLabel: 'Autorité',

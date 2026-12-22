@@ -24,6 +24,7 @@ import {
   type NetworkLeg,
 } from '../../engines/strategy/hubSpoke';
 import { REL_REFERENCE, calcProv } from '../../screens/commercial/shared';
+import { haversineNm } from '../../routing/maritimeSeaRouter';
 import { pickLocaleText, useI18n } from '../../i18n';
 
 function pickDefaultPorts(originCode: string, destCode: string, feederCount: number): MaritimePort[] {
@@ -34,11 +35,13 @@ function pickDefaultPorts(originCode: string, destCode: string, feederCount: num
   };
   push(pool.find((p) => p.unlocode === originCode));
   push(pool.find((p) => p.unlocode === destCode));
-  for (const p of pool.filter((x) => x.country === 'TR' || x.country === 'GR')) {
-    if (preferred.length >= feederCount + 1) break;
-    push(p);
-  }
-  for (const p of pool) {
+  const hub = preferred[0];
+  const byDistance = hub
+    ? [...pool].sort(
+        (a, b) => haversineNm([hub.lon, hub.lat], [a.lon, a.lat]) - haversineNm([hub.lon, hub.lat], [b.lon, b.lat])
+      )
+    : pool;
+  for (const p of byDistance) {
     if (preferred.length >= feederCount + 1) break;
     push(p);
   }

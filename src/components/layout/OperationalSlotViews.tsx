@@ -104,7 +104,7 @@ export const PortsAuthoritiesOperationalView: React.FC<
       initialUnlocode={initialUnlocode}
       initialVesselImo={initialVesselImo}
     />
-    <PortCallMarketplaceHub initialUnlocode={initialUnlocode || "TRMER"} />
+    <PortCallMarketplaceHub initialUnlocode={initialUnlocode} />
   </div>
 );
 

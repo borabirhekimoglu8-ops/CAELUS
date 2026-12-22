@@ -180,6 +180,10 @@ interface PortCoverageSummary {
   fetched_at_utc: string;
 }
 
+const UTC_FORMAT_HINT = 'YYYY-MM-DDTHH:MM:SSZ';
+const COVERAGE_PRESETS = ['NLRTM', 'SGSIN', 'USHOU', 'BRSSZ', 'TRMER', 'GRPIR'] as const;
+type CoveragePreset = (typeof COVERAGE_PRESETS)[number];
+
 interface HubCopy {
   title: string;
   subtitle: string;
@@ -229,8 +233,7 @@ interface HubCopy {
   rawEncryptedLabel: string;
   coverageTitle: string;
   coverageSubtitle: string;
-  presetMersin: string;
-  presetPiraeus: string;
+  presetPorts: Record<CoveragePreset, string>;
   portInputPlaceholder: string;
   loadCoverageBtn: string;
   kpiAgentsVerified: string;
@@ -309,9 +312,15 @@ const MARKETPLACE_COPY: Record<CaelusLocale, HubCopy> = {
     rawEncryptedLabel: 'PQC şifreli saklandı',
     coverageTitle: 'Tek-Liman Kıyıbaşı Kapsama Puan Kartı',
     coverageSubtitle: 'Bir sonraki limana geçmeden önce hedef limandaki doğrulanmış acente, römorkör/kılavuz, otorite, line-up ve aktif RFQ kapsamını ölçün.',
-    presetMersin: 'Mersin (TRMER)',
-    presetPiraeus: 'Pire (GRPIR)',
-    portInputPlaceholder: 'UN/LOCODE (örn. TRMER)',
+    presetPorts: {
+      NLRTM: 'Rotterdam (NLRTM)',
+      SGSIN: 'Singapur (SGSIN)',
+      USHOU: 'Houston (USHOU)',
+      BRSSZ: 'Santos (BRSSZ)',
+      TRMER: 'Mersin (TRMER)',
+      GRPIR: 'Pire (GRPIR)',
+    },
+    portInputPlaceholder: 'UN/LOCODE (örn. NLRTM)',
     loadCoverageBtn: 'Limanı Ölç',
     kpiAgentsVerified: 'Doğrulanmış Acente Payı',
     kpiTugsPilots: 'Römorkör & Kılavuz',
@@ -401,9 +410,15 @@ const MARKETPLACE_COPY: Record<CaelusLocale, HubCopy> = {
     rawEncryptedLabel: 'Encrypted with company vault key',
     coverageTitle: 'One-Port Beachhead Scoreboard',
     coverageSubtitle: 'Track verified agent share, identified tugs/pilots, authorities, line-up coverage, active owners, and open RFQs for one target port before expanding.',
-    presetMersin: 'Mersin (TRMER)',
-    presetPiraeus: 'Piraeus (GRPIR)',
-    portInputPlaceholder: 'UN/LOCODE (e.g. TRMER)',
+    presetPorts: {
+      NLRTM: 'Rotterdam (NLRTM)',
+      SGSIN: 'Singapore (SGSIN)',
+      USHOU: 'Houston (USHOU)',
+      BRSSZ: 'Santos (BRSSZ)',
+      TRMER: 'Mersin (TRMER)',
+      GRPIR: 'Piraeus (GRPIR)',
+    },
+    portInputPlaceholder: 'UN/LOCODE (e.g. NLRTM)',
     loadCoverageBtn: 'Score Port',
     kpiAgentsVerified: 'Verified Agents Share',
     kpiTugsPilots: 'Tugs & Pilots Identified',
@@ -493,9 +508,15 @@ const MARKETPLACE_COPY: Record<CaelusLocale, HubCopy> = {
     rawEncryptedLabel: 'Κρυπτογραφημένο PQC',
     coverageTitle: 'Πίνακας Κάλυψης Στοχευμένου Λιμένα',
     coverageSubtitle: 'Μετρήστε το ποσοστό επαληθευμένων πρακτόρων, ρυμουλκών/πλοηγών, αρχών, line-up, ενεργών πλοιοκτητών και ανοιχτών RFQ.',
-    presetMersin: 'Μερσίνη (TRMER)',
-    presetPiraeus: 'Πειραιάς (GRPIR)',
-    portInputPlaceholder: 'UN/LOCODE (π.χ. GRPIR)',
+    presetPorts: {
+      NLRTM: 'Ρότερνταμ (NLRTM)',
+      SGSIN: 'Σιγκαπούρη (SGSIN)',
+      USHOU: 'Χιούστον (USHOU)',
+      BRSSZ: 'Σάντος (BRSSZ)',
+      TRMER: 'Μερσίνη (TRMER)',
+      GRPIR: 'Πειραιάς (GRPIR)',
+    },
+    portInputPlaceholder: 'UN/LOCODE (π.χ. NLRTM)',
     loadCoverageBtn: 'Έλεγχος Λιμένα',
     kpiAgentsVerified: 'Επαληθευμένοι Πράκτορες',
     kpiTugsPilots: 'Ρυμουλκά & Πλοηγοί',
@@ -585,9 +606,15 @@ const MARKETPLACE_COPY: Record<CaelusLocale, HubCopy> = {
     rawEncryptedLabel: 'Chiffré PQC',
     coverageTitle: 'Tableau de Bord Port Cible',
     coverageSubtitle: 'Mesurez la part d’agents vérifiés, remorqueurs/pilotes identifiés, autorités, line-up, armateurs actifs et RFQ ouverts pour un port cible.',
-    presetMersin: 'Mersin (TRMER)',
-    presetPiraeus: 'Le Pirée (GRPIR)',
-    portInputPlaceholder: 'UN/LOCODE (ex. TRMER)',
+    presetPorts: {
+      NLRTM: 'Rotterdam (NLRTM)',
+      SGSIN: 'Singapour (SGSIN)',
+      USHOU: 'Houston (USHOU)',
+      BRSSZ: 'Santos (BRSSZ)',
+      TRMER: 'Mersin (TRMER)',
+      GRPIR: 'Le Pirée (GRPIR)',
+    },
+    portInputPlaceholder: 'UN/LOCODE (ex. NLRTM)',
     loadCoverageBtn: 'Mesurer le Port',
     kpiAgentsVerified: 'Part Agents Vérifiés',
     kpiTugsPilots: 'Remorqueurs & Pilotes',
@@ -635,7 +662,7 @@ export interface PortCallMarketplaceHubProps {
 }
 
 export const PortCallMarketplaceHub: React.FC<PortCallMarketplaceHubProps> = ({
-  initialUnlocode = 'TRMER',
+  initialUnlocode = '',
 }) => {
   const { locale } = useI18n();
   const copy = MARKETPLACE_COPY[locale] ?? MARKETPLACE_COPY.en;
@@ -653,9 +680,9 @@ export const PortCallMarketplaceHub: React.FC<PortCallMarketplaceHubProps> = ({
 
   // RFQ creation form state
   const [formShipId, setFormShipId] = useState<string>('');
-  const [formPort, setFormPort] = useState<string>(initialUnlocode || 'TRMER');
-  const [formEtaFrom, setFormEtaFrom] = useState<string>('2026-12-20T06:00:00Z');
-  const [formEtaTo, setFormEtaTo] = useState<string>('2026-12-21T18:00:00Z');
+  const [formPort, setFormPort] = useState<string>(initialUnlocode);
+  const [formEtaFrom, setFormEtaFrom] = useState<string>('');
+  const [formEtaTo, setFormEtaTo] = useState<string>('');
   const [formDays, setFormDays] = useState<string>('3');
   const [formCargo, setFormCargo] = useState<string>('');
   const [formServices, setFormServices] = useState<RfqServiceCode[]>(['husbandry']);
@@ -670,7 +697,7 @@ export const PortCallMarketplaceHub: React.FC<PortCallMarketplaceHubProps> = ({
   const [extractions, setExtractions] = useState<InboxExtractionItem[]>([]);
 
   // Coverage scoreboard state
-  const [coveragePortInput, setCoveragePortInput] = useState<string>(initialUnlocode || 'TRMER');
+  const [coveragePortInput, setCoveragePortInput] = useState<string>(initialUnlocode);
   const [coverage, setCoverage] = useState<PortCoverageSummary | null>(null);
 
   // Prompt 27 (Part A.10): a port page can hand over its port (and ship) for a one-click agency request.
@@ -1072,40 +1099,27 @@ export const PortCallMarketplaceHub: React.FC<PortCallMarketplaceHubProps> = ({
               </p>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                data-testid="coverage-preset-trmer"
-                onClick={() => setCoveragePortInput('TRMER')}
-                style={{
-                  padding: '6px 10px',
-                  borderRadius: '0px',
-                  border: borderStyle,
-                  background: coveragePortInput === 'TRMER' ? 'var(--caelus-ink-primary, #ffffff)' : 'transparent',
-                  color: coveragePortInput === 'TRMER' ? 'var(--caelus-bg, #000000)' : 'var(--caelus-ink-primary, #ffffff)',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                {copy.presetMersin}
-              </button>
-              <button
-                type="button"
-                data-testid="coverage-preset-grpir"
-                onClick={() => setCoveragePortInput('GRPIR')}
-                style={{
-                  padding: '6px 10px',
-                  borderRadius: '0px',
-                  border: borderStyle,
-                  background: coveragePortInput === 'GRPIR' ? 'var(--caelus-ink-primary, #ffffff)' : 'transparent',
-                  color: coveragePortInput === 'GRPIR' ? 'var(--caelus-bg, #000000)' : 'var(--caelus-ink-primary, #ffffff)',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                {copy.presetPiraeus}
-              </button>
+              {COVERAGE_PRESETS.map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  data-testid={`coverage-preset-${code.toLowerCase()}`}
+                  aria-pressed={coveragePortInput === code}
+                  onClick={() => setCoveragePortInput(code)}
+                  style={{
+                    padding: '6px 10px',
+                    borderRadius: '0px',
+                    border: borderStyle,
+                    background: coveragePortInput === code ? 'var(--caelus-ink-primary, #ffffff)' : 'transparent',
+                    color: coveragePortInput === code ? 'var(--caelus-bg, #000000)' : 'var(--caelus-ink-primary, #ffffff)',
+                    fontSize: '12px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  {copy.presetPorts[code]}
+                </button>
+              ))}
               <input
                 type="text"
                 data-testid="coverage-port-input"
@@ -1281,6 +1295,7 @@ export const PortCallMarketplaceHub: React.FC<PortCallMarketplaceHubProps> = ({
                   <input
                     type="text"
                     value={formEtaFrom}
+                    placeholder={UTC_FORMAT_HINT}
                     onChange={(e) => setFormEtaFrom(e.target.value)}
                     style={{ padding: '6px', borderRadius: '0px', border: borderStyle, background: 'var(--caelus-bg, #000)', color: 'var(--caelus-ink-primary, #fff)' }}
                   />
@@ -1290,6 +1305,7 @@ export const PortCallMarketplaceHub: React.FC<PortCallMarketplaceHubProps> = ({
                   <input
                     type="text"
                     value={formEtaTo}
+                    placeholder={UTC_FORMAT_HINT}
                     onChange={(e) => setFormEtaTo(e.target.value)}
                     style={{ padding: '6px', borderRadius: '0px', border: borderStyle, background: 'var(--caelus-bg, #000)', color: 'var(--caelus-ink-primary, #fff)' }}
                   />

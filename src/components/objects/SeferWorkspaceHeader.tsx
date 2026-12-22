@@ -174,7 +174,7 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
   const agencyCopy = AGENCY_PREFILL_COPY[locale] ?? AGENCY_PREFILL_COPY.en;
   const [activeTab, setActiveTab] = useState<SeferSubViewId>(controlledTab ?? defaultTab);
   const [portCode, setPortCode] = useState<string>(
-    (initialPortUnlocode || destinationPort?.unlocode || 'GRPIR').toUpperCase()
+    (initialPortUnlocode || destinationPort?.unlocode || originPort?.unlocode || '').toUpperCase()
   );
   const [portBundle, setPortBundle] = useState<PortLiveBundle>(EMPTY_PORT_BUNDLE);
 
@@ -191,8 +191,8 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
   // 5-Step Sefer Başlat Wizard state (ship -> port -> cargo -> documents -> agent)
   const [wizardStep, setWizardStep] = useState<number>(0);
   const [wizImo, setWizImo] = useState<string>(selectedShipImo || fleetVessels[0]?.imo || '');
-  const [wizOriginCode, setWizOriginCode] = useState<string>(originPort?.unlocode || 'NLRTM');
-  const [wizDestCode, setWizDestCode] = useState<string>(destinationPort?.unlocode || 'GRPIR');
+  const [wizOriginCode, setWizOriginCode] = useState<string>(originPort?.unlocode || '');
+  const [wizDestCode, setWizDestCode] = useState<string>(destinationPort?.unlocode || '');
   const [wizCargoType, setWizCargoType] = useState<string>('container');
   const [wizTonnage, setWizTonnage] = useState<string>('');
   const [wizSavedMsg, setWizSavedMsg] = useState<boolean>(false);
@@ -208,16 +208,11 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
     }
   }, [initialPortUnlocode]);
 
-  const activePort: MaritimePort = useMemo(() => {
-    return (
-      getPortByUnlocode(portCode) ??
-      VERIFIED_MARITIME_PORTS.find((p) => p.unlocode === 'GRPIR') ??
-      VERIFIED_MARITIME_PORTS[0]
-    );
-  }, [portCode]);
+  // No port is assumed: until one is chosen, `activePort` is null and the page asks for it.
+  const activePort: MaritimePort | null = useMemo(() => getPortByUnlocode(portCode) ?? null, [portCode]);
 
   const portSelectorOptions: readonly MaritimePort[] = useMemo(() => {
-    if (VERIFIED_MARITIME_PORTS.some((p) => p.unlocode === activePort.unlocode)) {
+    if (!activePort || VERIFIED_MARITIME_PORTS.some((p) => p.unlocode === activePort.unlocode)) {
       return VERIFIED_MARITIME_PORTS;
     }
     return [activePort, ...VERIFIED_MARITIME_PORTS];
@@ -229,6 +224,8 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
       setWpiPort(null);
       return;
     }
+    setWpiPort(null);
+    if (!activePort) return;
     let alive = true;
     void lookupWpiPort(activePort.unlocode)
       .then((res) => {
@@ -240,7 +237,7 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
     return () => {
       alive = false;
     };
-  }, [activePort.unlocode]);
+  }, [activePort]);
 
   // Fetch same-origin live port feeds for Canonical Port Page (0 external browser requests)
   useEffect(() => {
@@ -250,8 +247,12 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
     }
     const ctrl = new AbortController();
     const targetPort = activeTab === 'wizard'
-      ? getPortByUnlocode(wizDestCode) ?? activePort
+      ? getPortByUnlocode(wizDestCode) ?? null
       : activePort;
+    if (!targetPort) {
+      setPortBundle(EMPTY_PORT_BUNDLE);
+      return;
+    }
 
     setPortBundle((prev) => ({ ...prev, loading: true }));
 
@@ -519,8 +520,8 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
                 screenId: `sefer_${activeTab}`,
                 shipImo: selectedShipImo,
                 shipName: selectedShipName,
-                portUnlocode: activePort.unlocode,
-                portName: activePort.name,
+                portUnlocode: activePort?.unlocode,
+                portName: activePort?.name,
                 voyageId: voyages[0]?.id ?? null,
               }}
               onAskCore={onAskCore}
@@ -553,7 +554,7 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
       {activeTab === 'port' && (
         <div
           data-testid="canonical-port-page"
-          data-port-unlocode={activePort.unlocode}
+          data-port-unlocode={activePort?.unlocode ?? ''}
           data-focus-section={controlledPortFocus || 'overview'}
           style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
         >
@@ -567,7 +568,7 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
             <select
               id="canonical-port-selector"
               data-testid="canonical-port-selector"
-              value={activePort.unlocode}
+              value={activePort?.unlocode ?? ''}
               onChange={(e) => {
                 const nextCode = e.target.value;
                 setPortCode(nextCode);
@@ -585,6 +586,7 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
                 border: '1px solid var(--caelus-border-strong)',
               }}
             >
+              {!activePort && <option value="">{copy.portChooseOption}</option>}
               {portSelectorOptions.map((p) => (
                 <option key={p.unlocode} value={p.unlocode}>
                   {`${p.name} (${p.unlocode})`}
@@ -592,11 +594,13 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
               ))}
             </select>
             <span className="caelus-telemetry-num" style={{ fontSize: '12px', color: 'var(--caelus-ink-muted)' }}>
-              {`${activePort.lat.toFixed(3)}°, ${activePort.lon.toFixed(3)}° · ${activePort.country}`}
+              {activePort
+                ? `${activePort.lat.toFixed(3)}°, ${activePort.lon.toFixed(3)}° · ${activePort.country}`
+                : copy.portChooseHint}
             </span>
           </div>
 
-          {portBundle.loading ? (
+          {!activePort ? null : portBundle.loading ? (
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '10px' }}>
               <SkeletonCard lines={3} />
               <SkeletonCard lines={3} />
@@ -1149,6 +1153,7 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
                     border: '1px solid var(--caelus-border-strong)',
                   }}
                 >
+                  <option value="">{copy.portChooseOption}</option>
                   {VERIFIED_MARITIME_PORTS.map((p) => (
                     <option key={p.unlocode} value={p.unlocode}>
                       {`${p.name} (${p.unlocode})`}
@@ -1174,6 +1179,7 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
                     border: '1px solid var(--caelus-border-strong)',
                   }}
                 >
+                  <option value="">{copy.portChooseOption}</option>
                   {VERIFIED_MARITIME_PORTS.map((p) => (
                     <option key={p.unlocode} value={p.unlocode}>
                       {`${p.name} (${p.unlocode})`}
@@ -1299,6 +1305,7 @@ export const SeferWorkspaceHeader: React.FC<SeferWorkspaceHeaderProps> = ({
               <button
                 type="button"
                 data-testid="wizard-launch-btn"
+                disabled={!wizOriginCode || !wizDestCode}
                 onClick={handleWizardSaveAndLaunch}
                 className="caelus-btn-primary"
                 style={{

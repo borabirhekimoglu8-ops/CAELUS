@@ -253,7 +253,7 @@ export function buildBugunSituationCards(input: BugunSituationBuildInput): Bugun
         port: {
           unlocode: w.portUnlocode,
           name: w.portName,
-          country_iso2: w.countryIso2 || w.portUnlocode.slice(0, 2) || 'TR',
+          country_iso2: w.countryIso2 || w.portUnlocode.slice(0, 2),
           berth_max_loa_m: ship.loaMeters + 25,
           berth_max_beam_m: ship.beamMeters + 10,
           depth_m: w.depthMeters && w.depthMeters > 0 ? w.depthMeters : ship.draftMeters + 5,
