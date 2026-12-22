@@ -168,10 +168,16 @@ This document records every external public dataset and feed used by the global 
 
 ## 7. Port twin geometry: OpenStreetMap through Overpass (prompt 13, Track A4)
 
-- **Endpoint:** `https://overpass-api.de/api/interpreter` (keyless), read once a week by `scripts/build-port-twin.mjs` (`.github/workflows/port-twin-osm.yml`, Mondays 03:17 UTC).
+- **Endpoint & Terms:** `https://overpass-api.de/api/interpreter` (keyless public Overpass API, fair-use policy — sequential queries with a 10 s pause and backoff on HTTP 429/502/504), read once a week by `scripts/build-port-twin.mjs` (`.github/workflows/port-twin-osm.yml`, Mondays 03:17 UTC) using `CAELUS_EDGE_UA`.
 - **What:** quays, piers, breakwaters and groynes (`man_made`), berths, anchorages and harbour basins (`seamark:type`), docks, harbour water and coastline inside each port twin box. Only `kind`, `name`, `ref` and the OSM id are kept.
-- **Licence:** ODbL 1.0. The 3D view shows "© OpenStreetMap contributors (ODbL)" linked to `https://www.openstreetmap.org/copyright`; the published file carries the same attribution.
+- **Licence & Attribution:** Open Database License (ODbL 1.0). Both the published GeoJSON and `GET /api/v1/sea-twin/port-twin?layer=osm` include `attribution: "© OpenStreetMap contributors, ODbL"` alongside `source_url: "https://www.openstreetmap.org/copyright"`.
 - **Ports:** Rotterdam (`NLRTM`), Singapore (`SGSIN`) and Houston (`USHOU`), one per continent, each inside a scored sea twin area. The weekly job queries them one at a time with a 10 s pause.
+- **Adding a port twin (one list entry):** `PORT_TWINS` in `src/domain/seaTwin/portTwin.ts` is the single source of truth. Adding one `{ unlocode, name, area, box }` entry (inside an existing `SEA_TWIN_AREAS` box) automatically wires:
+  1. `scripts/build-port-twin.mjs` (`loadPortTwins()` parses `PORT_TWINS` directly — no second list to update),
+  2. `.github/workflows/port-twin-osm.yml` (publishes `port_twin_<unlocode>_osm.geojson` to `sea-twin-latest` and mirrors it to Cloudflare KV),
+  3. `scripts/sea-twin-batch.ts` (publishes `port_twin_<unlocode>_ships.json`),
+  4. `functions/api/v1/sea-twin/port-twin.ts` (accepts `?port=<UNLOCODE>&layer=osm|ships` and returns `status: "unknown"` / `NOT_MEASURED_YET` until the first publish completes), and
+  5. `src/map/SeaTwinMapControl.tsx` (renders the port twin entry).
 - **Published as:** `sea-twin-latest/port_twin_<unlocode>_osm.geojson`, served by `GET /api/v1/sea-twin/port-twin?port=<NLRTM|SGSIN|USHOU>&layer=osm` behind `sea_twin_beta`.
 - **Ships:** `layer=ships` is the hourly AIS snapshot inside the same box from the sea twin run (Open Waters, keyless). It holds no MMSI or name. Since 21 Dec 2026 (owner's decision) it carries the IMO number when AIS sends one that passes the check digit, so the 3D view can draw a ship with its own model from the browser's model vault. A ship with no believable AIS length is drawn at its type's usual size and marked `lengthFromType`.
 - **3D models:** on request ("show nearby ships as models"), up to 24 shown ships within 4 km of the view's centre are drawn as their own vault model, else their type's model from `public/assets/models`; ships of type "other" keep the drawn hull.
