@@ -31,7 +31,8 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | 3.3 | Time lever for one ship: recorded past, measured future | merged (PR 257) |
 | 4.1 | Port stop: ships around the port, harbour drawing where published | in review |
 | 4.2–4.3 | Port sheet, ports of every continent | todo |
-| 5.1–5.6 | Front door, parity check, `world_stage` | todo |
+| 5.6 (part) | `world_stage` on for everyone at `#/world` (owner, 22 Dec) | in review |
+| 5.1–5.5 | Front door, parity check | todo |
 | 6.1–6.6 | Port-call Notary | todo |
 | 7.1–7.6 | Wait Killer | todo |
 | 8.1–8.4 | The screen that draws itself | todo |
