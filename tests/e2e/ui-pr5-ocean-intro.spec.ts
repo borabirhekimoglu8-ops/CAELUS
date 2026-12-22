@@ -3,6 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { serveNightLightTiles } from './nightLightsTiles';
 
 const PROOF_DIR = process.env.CAELUS_PR5_PROOF_DIR || '';
 
@@ -18,6 +19,7 @@ test.describe('Task 11 PR 5 (`ocean_intro`) — Deep-Ocean Intro, Living Logo, A
     request,
   }) => {
     test.setTimeout(90_000);
+    await serveNightLightTiles(page);
     const consoleErrors: string[] = [];
     const pageErrors: string[] = [];
     const failedResponses: string[] = [];

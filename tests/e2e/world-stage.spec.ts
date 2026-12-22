@@ -259,6 +259,26 @@ test.describe('world stage (world_stage)', () => {
     expect(errors).toEqual([]);
   });
 
+  test('asks for the ships of the sea it is looking at', async ({ page }) => {
+    const asked: string[] = [];
+    await page.route('**/api/v1/world/ships?*', (route) => {
+      const [w, s, e, n] = new URL(route.request().url()).searchParams.get('bbox')!.split(',').map(Number) as [number, number, number, number];
+      asked.push(`${w},${s}`);
+      const cell = { cell: `${Math.floor(s / 10) * 10}_${Math.floor(w / 10) * 10}`, bbox: [w, s, e, n], status: 'no_reports', ship_count: 0, truncated: false };
+      return route.fulfill({ json: { ok: true, ships: [], cells: [cell], sources: [], fetched_at_utc: new Date().toISOString() } });
+    });
+    const errors = await open(page, 'world_stage');
+    // The whole planet is too wide to ask for.
+    await expect(page.getByTestId('world-stage-coverage')).toContainText(/Zoom in|yaklaştırın/);
+    expect(asked).toEqual([]);
+    const ports = page.getByTestId('world-stage-ports');
+    await ports.getByRole('searchbox').fill('singapore');
+    await ports.getByRole('button', { name: /SGSIN/ }).click();
+    await expect.poll(() => asked.length, { timeout: 30_000 }).toBeGreaterThan(0);
+    await expect(page.getByTestId('world-stage')).toHaveAttribute('data-stop', 'port');
+    expect(errors).toEqual([]);
+  });
+
   test('lists all 24 chokepoints as unknown when the feed has no counts', async ({ page }) => {
     const errors = await open(page, 'world_stage');
     const list = page.getByTestId('world-stage-straits');

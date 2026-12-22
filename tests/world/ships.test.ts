@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
-import { parseWorldShips, type StageShip } from '../../src/world/data/ships';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { fetchCellShips, joinShips, parseStageShips, parseWorldShips, type StageShip } from '../../src/world/data/ships';
+import { regionCounts } from '../../src/world/region';
 import { hullPolygon, wakeLine } from '../../src/world/layers/hull';
 import { cellLines } from '../../src/world/ui/cellLines';
 
@@ -61,5 +62,43 @@ describe('world ships', () => {
       return b![1]! - a![1]!;
     };
     expect(length(20)).toBeGreaterThan(length(5));
+  });
+});
+
+describe('the ships of one view', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  // Six 10° cells; the source answers for the one it is asked about.
+  const view = { west: 100, south: 0, east: 130, north: 20 };
+  const answer = (url: string) => {
+    const [w, s, e, n] = new URL(url, 'http://x').searchParams.get('bbox')!.split(',').map(Number) as [number, number, number, number];
+    const id = `${Math.floor(s / 10) * 10}_${Math.floor(w / 10) * 10}`;
+    const ships = [{ ...ship, mmsi: id, lon: (w + e) / 2, lat: (s + n) / 2 }];
+    return { ok: true, ships, cells: [{ cell: id, bbox: [w, s, e, n], status: 'seen', ship_count: 1, truncated: false }], sources: [], fetched_at_utc: '2026-12-22T00:00:00Z' };
+  };
+
+  it('asks at most four cells and names the rest as not asked', async () => {
+    const fetched = vi.fn(async (url: string) => new Response(JSON.stringify(answer(url))));
+    vi.stubGlobal('fetch', fetched);
+    const feed = await fetchCellShips(view);
+    expect(fetched).toHaveBeenCalledTimes(4);
+    expect(feed.status === 'ok' && feed.ships).toHaveLength(4);
+    expect(feed.status === 'ok' && feed.cells.filter((c) => c.status === 'not_asked')).toHaveLength(2);
+    expect(feed.status === 'ok' && regionCounts(view, feed).seen).toBe('part');
+  });
+
+  it('is unknown when no cell answers', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('', { status: 500 })));
+    expect(await fetchCellShips(view)).toEqual({ status: 'unknown' });
+  });
+
+  it('keeps the regional ships beside the view, and alone when the view is not answered', () => {
+    const region = parseStageShips({ ok: true, fetched_at: '', vessels: [{ mmsi: '9', lat: 38, lon: 25 }] });
+    const world = parseWorldShips(reply);
+    const both = joinShips(region, world);
+    expect(both?.status === 'ok' && both.ships.map((s) => s.mmsi).sort()).toEqual(['1', '9']);
+    expect(joinShips(region, { status: 'unknown' })).toBe(region);
+    // Looking at the Aegean, the regional feed covers the view even though the world cells do not.
+    expect(both?.status === 'ok' && regionCounts({ west: 24, south: 36, east: 28, north: 40 }, both).seen).toBe('all');
   });
 });
