@@ -10,7 +10,7 @@ export function RegionFacts({ counts, feed, view }: { counts: RegionCounts; feed
   return (
     <div data-testid="world-stage-region" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       {seen === 'none' ? (
-        <span>{pickLocaleText({ tr: 'Bu bölgedeki gemiler: bilinmiyor. Canlı konum henüz yalnız Ege ve Marmara’dan geliyor.', en: 'Ships in this region: unknown. Live positions come only from the Aegean and Marmara so far.' })}</span>
+        <span>{pickLocaleText({ tr: 'Bu bölgedeki gemiler: bilinmiyor.', en: 'Ships in this region: unknown.' })}</span>
       ) : ships.length === 0 ? (
         <span>{pickLocaleText({ tr: 'Bu bölgede konum bildiren gemi yok: trafik ya da alıcı olmayabilir.', en: 'No ship reports here: there may be no traffic or no receiver.' })}</span>
       ) : (

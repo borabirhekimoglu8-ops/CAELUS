@@ -9,7 +9,9 @@ import { pickLocaleText } from '../../i18n/activeLocale';
 import { connectStopHistory } from '../camera/history';
 import type { StopCamera, WorldStop } from '../camera/stops';
 import { fetchWaveGrid, fetchWindGrid, waveHeightAt, type SeaGrid } from '../data/seaGrid';
-import { fetchStageShips, type StageShip, type StageShips } from '../data/ships';
+import type { StageShip } from '../data/ships';
+import { useStageShips } from '../data/useStageShips';
+import { viewToAsk } from '../../services/viewShips';
 import { fetchStraits, type Strait } from '../data/straits';
 import { drawStraits } from '../layers/straits';
 import { StraitList } from './StraitList';
@@ -25,7 +27,7 @@ import { fetchMyShips, type MyShip } from '../data/myShips';
 import { openingSentence } from '../sentence';
 import { createFlights, FLIGHT_MS } from '../flight';
 import { hullPolygon, hullZoom, wakeLine } from '../layers/hull';
-import { regionCounts, shipState, type Box } from '../region';
+import { inside, regionCounts, shipState, type Box } from '../region';
 import { RegionFacts } from './RegionFacts';
 import { createOwnModelLayer, type OwnModelLayer } from '../../naval/realShip/ownModelLayer';
 import type { OwnModel } from '../../naval/realShip/ownModel';
@@ -130,7 +132,6 @@ export function WorldStage() {
   const goRef = useRef<(stop: WorldStop) => void>(() => {});
   const haltRef = useRef<() => void>(() => {});
   const shipsRef = useRef<readonly StageShip[]>([]);
-  const [ships, setShips] = useState<StageShips | null>(null);
   const [stop, setStop] = useState<WorldStop>(PLANET);
   const [mapReady, setMapReady] = useState(false);
   const [waves, setWaves] = useState<SeaGrid<WaveGridFile> | null>(null);
@@ -145,6 +146,7 @@ export function WorldStage() {
   const [cyclones, setCyclones] = useState<Cyclones | null>(null);
   const [straits, setStraits] = useState<readonly Strait[] | null>(null);
   const [view, setView] = useState<Box | null>(null);
+  const ships = useStageShips(view);
   const [shipView, setShipView] = useState<ShipView | null>(null);
   const [ownModel, setOwnModel] = useState<OwnModel | null>(null);
   const modelRef = useRef<OwnModelLayer | null>(null);
@@ -240,20 +242,6 @@ export function WorldStage() {
       windRef.current = null;
       mapRef.current = null;
       host.release();
-    };
-  }, []);
-
-  useEffect(() => {
-    const abort = new AbortController();
-    const load = () => void fetchStageShips(abort.signal).then((next) => {
-      // A failed refresh keeps the last real positions, with their own times.
-      if (!abort.signal.aborted) setShips((previous) => (next.status === 'unknown' && previous?.status === 'ok' ? previous : next));
-    });
-    load();
-    const every = setInterval(load, 60_000);
-    return () => {
-      abort.abort();
-      clearInterval(every);
     };
   }, []);
 
@@ -459,6 +447,7 @@ export function WorldStage() {
   }, [shipView, mapReady]);
 
   const unknown = pickLocaleText({ tr: 'bilinmiyor', en: 'unknown' });
+  const inViewCount = view ? list.filter((s) => inside(view, s.lon, s.lat)).length : list.length;
   const region = stop.kind === 'region' && ships?.status === 'ok' && view ? regionCounts(view, ships) : null;
   const goHere = () => {
     const c = picked ?? mapRef.current?.getCenter();
@@ -481,13 +470,16 @@ export function WorldStage() {
             : ships.status === 'unknown'
               ? pickLocaleText({ tr: 'Gemi konumları alınamadı.', en: 'Ship positions could not be read.' })
               : ships.coverage === 'world'
-                ? pickLocaleText({ tr: `${list.length} gemi konum bildiriyor.`, en: `${list.length} ${list.length === 1 ? 'ship reports' : 'ships report'} a position.` })
+                ? pickLocaleText({ tr: `Bakılan denizde ${inViewCount} gemi konum bildiriyor.`, en: `${inViewCount} ${inViewCount === 1 ? 'ship reports' : 'ships report'} a position in this view.` })
                 : pickLocaleText({ tr: `Ege ve Marmara’da ${list.length} gemi konum bildiriyor.`, en: `${list.length} ${list.length === 1 ? 'ship reports' : 'ships report'} a position in the Aegean and Marmara.` })}
         </h1>
         {stop.kind === 'planet' && ships?.status === 'ok' && (
           <div data-testid="world-stage-coverage" style={{ color: '#a9bccb' }}>
             {(ships.coverage === 'region'
-              ? [pickLocaleText({ tr: 'Dünyanın geri kalanındaki gemiler: bilinmiyor.', en: 'Ships in the rest of the world: unknown.' })]
+              ? [
+                  pickLocaleText({ tr: 'Dünyanın geri kalanındaki gemiler: bilinmiyor.', en: 'Ships in the rest of the world: unknown.' }),
+                  ...(view && !viewToAsk(view) ? [pickLocaleText({ tr: 'Başka bir denizin gemileri için haritayı yaklaştırın.', en: 'Zoom in to ask for the ships of another sea.' })] : []),
+                ]
               : cellLines(ships.cells)
             ).map((line) => (
               <p key={line} style={{ margin: 0 }}>{line}</p>
