@@ -35,12 +35,23 @@ function wavesReply() {
   };
 }
 
+function windReply() {
+  const wave = wavesReply();
+  const n = wave.data.nlat * wave.data.nlon;
+  // Valid for six hours around now, so the clock always falls between the two steps.
+  const step = (hours: number) => ({ valid_utc: new Date(Date.now() + hours * 3_600_000).toISOString(), u_ms: Array.from({ length: n }, (_, i) => 6 + 4 * Math.sin(i / 211)), v_ms: Array.from({ length: n }, (_, i) => 3 * Math.cos(i / 97)) });
+  return { ...wave, data: { ...wave.data, model: 'fixture-wind', steps: [step(-3), step(3)] } };
+}
+
 async function open(page: Page, flags: string, waves: unknown = wavesReply()) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route('**/api/v1/ais/aegean-marmara', (route) => route.fulfill({ json: AIS }));
   await page.route('**/api/v1/sea-layers/waves', (route) =>
     waves ? route.fulfill({ json: waves }) : route.fulfill({ status: 404, json: { ok: false, error: 'FEATURE_OFF' } })
+  );
+  await page.route('**/api/v1/sea-layers/wind', (route) =>
+    waves ? route.fulfill({ json: windReply() }) : route.fulfill({ status: 404, json: { ok: false, error: 'FEATURE_OFF' } })
   );
   await page.goto(`/?flags=${flags}#/world`);
   return errors;
@@ -83,9 +94,21 @@ test.describe('world stage (world_stage)', () => {
     await proof(page, '3-waves.png');
   });
 
+  test('names the wind model and reads the wind at a tapped point', async ({ page }) => {
+    const errors = await open(page, 'world_stage');
+    const line = page.getByTestId('world-stage-wind');
+    await expect(line).toContainText('fixture-wind');
+    await page.mouse.click(640, 520);
+    await expect(line).toContainText(/\d\.\d kn/);
+    await page.waitForTimeout(1500);
+    await proof(page, '4-wind.png');
+    expect(errors).toEqual([]);
+  });
+
   test('says wave height is unknown when the layer is off', async ({ page }) => {
     const errors = await open(page, 'world_stage', null);
     await expect(page.getByTestId('world-stage-waves')).toContainText(/unknown|bilinmiyor/);
+    await expect(page.getByTestId('world-stage-wind')).toContainText(/unknown|bilinmiyor/);
     expect(errors).toEqual([]);
   });
 

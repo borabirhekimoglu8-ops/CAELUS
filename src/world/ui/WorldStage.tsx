@@ -8,15 +8,16 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { pickLocaleText } from '../../i18n/activeLocale';
 import { connectStopHistory } from '../camera/history';
 import type { StopCamera, WorldStop } from '../camera/stops';
-import { fetchWaveGrid, waveHeightAt, type SeaGrid } from '../data/seaGrid';
+import { fetchWaveGrid, fetchWindGrid, waveHeightAt, type SeaGrid } from '../data/seaGrid';
 import { fetchStageShips, type StageShip, type StageShips } from '../data/ships';
 import { createFlights, FLIGHT_MS } from '../flight';
 import { HULL_LENGTH_M, hullPolygon } from '../layers/hull';
 import { mountLayers, type LayerStack } from '../layers/layer';
 import { createQualityLadder } from '../layers/quality';
+import { createWindLayer, windAt, type Bracket, type WindLayer } from '../layers/wind';
 import { createWaveLayer, type WaveLayer } from '../layers/waves';
 import { worldClock } from '../time/worldTime';
-import type { WaveGridFile } from '../../domain/seaLayers/grid';
+import { windFromUv, type WaveGridFile, type WindGridFile } from '../../domain/seaLayers/grid';
 import { mountWorldMap } from '../mapHost';
 
 const PLANET: WorldStop = { kind: 'planet', id: null, camera: { lon: 27, lat: 30, zoom: 1.6, pitch: 0, bearing: 0 } };
@@ -74,6 +75,9 @@ export function WorldStage() {
   const [picked, setPicked] = useState<{ lon: number; lat: number } | null>(null);
   const [waveStep, setWaveStep] = useState<number | null>(null);
   const waveRef = useRef<WaveLayer | null>(null);
+  const [wind, setWind] = useState<SeaGrid<WindGridFile> | null>(null);
+  const [windShown, setWindShown] = useState<Bracket | null>(null);
+  const windRef = useRef<WindLayer | null>(null);
 
   useEffect(() => {
     const el = container.current;
@@ -113,11 +117,14 @@ export function WorldStage() {
       const c = map?.getCenter();
       if (map && c) stack?.update(worldClock.get(), { lon: c.lng, lat: c.lat, zoom: map.getZoom(), pitch: map.getPitch(), bearing: map.getBearing() });
       setWaveStep(waveRef.current?.step() ?? null);
+      setWindShown(windRef.current?.bracket() ?? null);
     };
     map?.on('load', () => {
       const wave = createWaveLayer('land');
-      stack = mountLayers(map, [wave], ladder.step(), (id, error) => console.warn(`[world] layer ${id}`, error));
+      const windLayer = createWindLayer('ships');
+      stack = mountLayers(map, [wave, windLayer], ladder.step(), (id, error) => console.warn(`[world] layer ${id}`, error));
       waveRef.current = wave;
+      windRef.current = windLayer;
       worldClock.goLive();
       redraw();
       tick = setInterval(() => {
@@ -144,6 +151,7 @@ export function WorldStage() {
       unsubscribeQuality();
       stack?.dispose();
       waveRef.current = null;
+      windRef.current = null;
       mapRef.current = null;
       host.release();
     };
@@ -183,6 +191,28 @@ export function WorldStage() {
     setWaveStep(waveRef.current?.step() ?? null);
   }, [waves, mapReady]);
 
+  useEffect(() => {
+    const abort = new AbortController();
+    const load = () => void fetchWindGrid(abort.signal).then((next) => {
+      if (!abort.signal.aborted) setWind((previous) => (next.status === 'unknown' && previous?.status === 'ok' ? previous : next));
+    });
+    load();
+    const every = setInterval(load, 30 * 60_000);
+    return () => {
+      abort.abort();
+      clearInterval(every);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!mapReady) return;
+    windRef.current?.setGrid(wind?.status === 'ok' ? wind.file : null);
+    setWindShown(windRef.current?.bracket() ?? null);
+  }, [wind, mapReady]);
+
+  const pickedWind = picked && wind?.status === 'ok' && windShown ? windAt(wind.file, windShown, picked.lon, picked.lat) : null;
+  const air = pickedWind ? windFromUv(pickedWind.u, pickedWind.v) : null;
+  const windText = air && pickLocaleText({ tr: `${air.speedKn.toFixed(1)} kn, ${air.fromDeg}° yönünden`, en: `${air.speedKn.toFixed(1)} kn from ${air.fromDeg}°` });
   const pickedHeight = picked && waves?.status === 'ok' && waveStep !== null ? waveHeightAt(waves.file, waveStep, picked.lon, picked.lat) : null;
 
   const list = useMemo(() => (ships?.status === 'ok' ? ships.ships : []), [ships]);
@@ -232,6 +262,24 @@ export function WorldStage() {
               <span style={{ display: 'block', color: '#9fb9c6' }}>
                 {pickLocaleText({ tr: 'Model', en: 'Model' })} {waves.source.model} · {new Date(waves.file.steps[waveStep]!.valid_utc).toLocaleString()}
                 {waves.source.stale ? ` · ${pickLocaleText({ tr: 'eski', en: 'old' })}` : ''} · {waves.source.attribution}
+              </span>
+            )}
+          </p>
+        )}
+        {stop.kind === 'planet' && wind !== null && (
+          <p data-testid="world-stage-wind" style={{ margin: 0 }}>
+            {wind.status !== 'ok'
+              ? pickLocaleText({ tr: 'Rüzgâr: bilinmiyor.', en: 'Wind: unknown.' })
+              : !windShown
+                ? pickLocaleText({ tr: 'Rüzgâr: model bu saate ulaşmıyor.', en: 'Wind: the model does not reach this time.' })
+                : picked
+                  ? `${pickLocaleText({ tr: 'Seçilen noktada rüzgâr', en: 'Wind at the chosen point' })}: ${windText ?? unknown}`
+                  : pickLocaleText({ tr: 'Beyaz çizgiler rüzgârın yönünü gösterir.', en: 'White lines follow the wind.' })}
+            {wind.status === 'ok' && windShown && (
+              <span style={{ display: 'block', color: '#9fb9c6' }}>
+                {pickLocaleText({ tr: 'Model', en: 'Model' })} {wind.source.model} · {new Date(wind.file.steps[windShown.from]!.valid_utc).toLocaleString()}
+                {windShown.to !== windShown.from && ` – ${new Date(wind.file.steps[windShown.to]!.valid_utc).toLocaleString()}`}
+                {wind.source.stale ? ` · ${pickLocaleText({ tr: 'eski', en: 'old' })}` : ''} · {wind.source.attribution}
               </span>
             )}
           </p>
