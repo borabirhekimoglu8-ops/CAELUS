@@ -34,8 +34,9 @@ const reply = {
   fetchedAtUtc: '2026-12-22T03:00:00.000Z',
 };
 
-async function openReview(onShipOnboarded = vi.fn()) {
-  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(reply), { status: 200 })));
+async function openReview(onShipOnboarded = vi.fn(), shipType: string | null = null) {
+  const body = { ...reply, fields: { ...reply.fields, shipType } };
+  vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body), { status: 200 })));
   render(
     <I18nProvider>
       <FirstRunImoOnboardingCard prefillImo="9074729" onShipOnboarded={onShipOnboarded} />
@@ -101,6 +102,25 @@ describe('adding the first ship never makes values up', () => {
       yearBuilt: null,
       classificationSociety: null,
       serviceSpeedKnots: 0,
+      shipTypeText: null,
     });
+    // No company name or home port is invented from the ship's name.
+    expect(seal.mock.calls[0][0].company).toMatchObject({ legalName: '', homePortUnLocode: '' });
+  });
+
+  it('keeps the ship type the registry gave', async () => {
+    vi.spyOn(studioIpc, 'forgeVesselAdaptive').mockResolvedValue(
+      {} as Awaited<ReturnType<typeof studioIpc.forgeVesselAdaptive>>,
+    );
+    const seal = vi
+      .spyOn(fleetVaultStore, 'sealVesselToVault')
+      .mockResolvedValue({ verifiedVessel: {} } as Awaited<ReturnType<typeof fleetVaultStore.sealVesselToVault>>);
+    const onShipOnboarded = await openReview(vi.fn(), 'ferry ship');
+    type('flagIso2', 'pw');
+    type('beamMeters', '24.6');
+    type('draftMeters', '9.1');
+    fireEvent.click(screen.getByTestId('first-run-confirm-btn'));
+    await waitFor(() => expect(onShipOnboarded).toHaveBeenCalledTimes(1));
+    expect(seal.mock.calls[0][0]).toMatchObject({ hullArchetype: 'ROPAX_FERRY', shipTypeText: 'ferry ship' });
   });
 });

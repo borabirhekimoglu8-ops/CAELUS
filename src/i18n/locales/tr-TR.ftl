@@ -574,6 +574,7 @@ fleet-vault-sealed-toast = { $name } (IMO { $imo }) yerel kasaya mühürlendi ve
 fleet-usd-exported-toast = IMO { $imo } NVIDIA OpenUSD (.usdc) paketi dışa aktarıldı.
 fleet-glb-exported-toast = IMO { $imo } ikili .GLB modeli dışa aktarıldı.
 fleet-seal-validation-err = Mühürleme için geçerli şirket profili, 7 haneli IMO ve doğrulanmış 3B model gerekir.
+fleet-size-required-err = Önce boyu, genişliği ve su çekimini girin. Uydurma ölçüyle model yapılmaz ve gemi kaydedilmez.
 fleet-m25-brand-badge = Kurumsal Antet: { $company } ({ $port })
 
 # --- Sadeleştirme: aşamalı gösterim ---

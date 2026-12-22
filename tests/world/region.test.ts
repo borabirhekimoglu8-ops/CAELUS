@@ -4,7 +4,7 @@ import type { StageShip, StageShips } from '../../src/world/data/ships';
 import { cellsInView, REGION_FEED_BOX, regionCounts, seenBy, shipState } from '../../src/world/region';
 
 const ship = (mmsi: string, lat: number, lon: number, sogKn: number | null, reportedAt = '2026-12-22T10:00:00Z'): StageShip => ({
-  mmsi, name: mmsi, lat, lon, sogKn, headingDeg: null, reportedAt, source: 'test', lengthM: null, beamM: null,
+  mmsi, name: mmsi, lat, lon, sogKn, headingDeg: null, reportedAt, source: 'test', lengthM: null, beamM: null, draughtM: null, destination: null, imo: null,
 });
 const feed = (ships: StageShip[]): Extract<StageShips, { status: 'ok' }> => ({ status: 'ok', coverage: 'region', ships, cells: [], fetchedAt: '2026-12-22T10:00:00Z' });
 

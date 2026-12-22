@@ -25,7 +25,7 @@ const ship = {
 const cell = (status: string) => ({ cell: '0_100', bbox: [100, 0, 110, 10], status, ship_count: null, truncated: false });
 const reply = { ok: true, ships: [ship], cells: [cell('no_reports'), cell('error')], sources: [], fetched_at_utc: '2026-12-22T00:00:00Z' };
 
-const stage = (sogKn: number | null, headingDeg: number | null): StageShip => ({ mmsi: '1', name: 'a', lat: 0, lon: 0, sogKn, headingDeg, reportedAt: '', source: '', lengthM: null, beamM: null });
+const stage = (sogKn: number | null, headingDeg: number | null): StageShip => ({ mmsi: '1', name: 'a', lat: 0, lon: 0, sogKn, headingDeg, reportedAt: '', source: '', lengthM: null, beamM: null, draughtM: null, destination: null, imo: null });
 
 const northExtent = (p: GeoJSON.Polygon) => {
   const lats = p.coordinates[0]!.map((c) => c[1]!);
