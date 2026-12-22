@@ -3,7 +3,9 @@ name: External source contracts
 # Prompt 18.8: asks every external source CAELUS reads (Open Waters AIS, the CAELUS weather service
 # and its AWS s3://openmeteo source, OSM Overpass, Wikidata, MET Norway, Digitraffic, GLEIF,
 # Frankfurter) for one small answer and checks the shape the app relies on. Red with a summary
-# table when a source changes shape or stops answering. Keyless; one request per source a day.
+# table when a source changes shape or stops answering. A source that is unreachable is asked again
+# after 1 and 2 more minutes, so a short hiccup stays green and an outage turns red. Keyless; one
+# request per source a day otherwise.
 on:
   schedule:
     - cron: '0 4 * * *' # 07:00 Türkiye

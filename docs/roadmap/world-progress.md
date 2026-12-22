@@ -25,7 +25,9 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | 2.8 | The opening sentence | merged (PR 248) |
 | 2.x | Waves, wind and storms reach the world stage with `sea_layers` off | merged (PR 250) |
 | 2.y | The sea light is one smooth image, not a circle per cell | in review |
-| 3.1–3.4 | Region, ship, future, class-guess fix | todo |
+| 3.1 | Region: ships by state, counts with their time | merged (PR 253) |
+| 3.4 | An unknown hull type is never drawn as ropax | merged (PR 251) |
+| 3.2–3.3 | Ship, future | todo |
 | 4.1–4.3 | Ports | todo |
 | 5.1–5.6 | Front door, parity check, `world_stage` | todo |
 | 6.1–6.6 | Port-call Notary | todo |

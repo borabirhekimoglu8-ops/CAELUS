@@ -293,16 +293,21 @@ export async function fetchLivePortWeather(
   };
 }
 
-export function aisShipTypeToLabel(code: number): string {
+/**
+ * ITU-R M.1371 ship type to a label. 70-79 only say "cargo" (71-74 are hazard categories, not ship
+ * kinds), and a missing or unlisted code is unknown.
+ */
+export function aisShipTypeToLabel(code: number | null | undefined): string {
+  if (typeof code !== 'number') return 'UNKNOWN';
   if (code === 36 || code === 37) return 'MOTOR_YACHT';
   if (code >= 40 && code <= 49) return 'HSC_CATAMARAN';
   if (code === 50 || code === 52) return 'TUG_PILOT';
   if (code === 51 || code === 55) return 'COAST_GUARD_PATROL';
   if (code === 53 || code === 54) return 'OFFSHORE_SUPPLY';
   if (code >= 60 && code <= 69) return 'ROPAX_FERRY';
-  if (code >= 71 && code <= 74) return 'CONTAINER_SHIP';
+  if (code >= 70 && code <= 79) return 'CARGO';
   if (code >= 80 && code <= 89) return 'CARGO_TANKER';
-  return 'BULK_CARRIER';
+  return 'UNKNOWN';
 }
 
 export interface LiveAisVesselTarget {
@@ -369,7 +374,7 @@ function mapRoutedPositionToLiveTarget(pos: AisPositionWithFreshness): LiveAisVe
     imo: pos.imo ?? '',
     mmsi: pos.mmsi,
     name: pos.name ?? `MMSI ${pos.mmsi}`,
-    vessel_type: aisShipTypeToLabel(pos.shipType ?? 70),
+    vessel_type: aisShipTypeToLabel(pos.shipType),
     ship_type_code: typeof pos.shipType === 'number' && Number.isFinite(pos.shipType) ? pos.shipType : null,
     lat: pos.lat,
     lon: pos.lon,
