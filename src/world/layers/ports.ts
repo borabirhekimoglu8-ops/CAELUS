@@ -18,11 +18,11 @@ export function drawPorts(map: maplibregl.Map, ports: readonly Port[], before: s
       id: ID,
       type: 'circle',
       source: ID,
-      minzoom: 2.5,
+      // Faint already on the planet, brighter closer in.
       paint: {
         'circle-color': '#a9bccb',
-        'circle-radius': ['interpolate', ['linear'], ['zoom'], 2.5, 0.8, 8, 3],
-        'circle-opacity': ['interpolate', ['linear'], ['zoom'], 2.5, 0.25, 8, 0.7],
+        'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 0.6, 8, 3],
+        'circle-opacity': ['interpolate', ['linear'], ['zoom'], 1, 0.2, 8, 0.7],
       },
     },
     before
