@@ -5,14 +5,19 @@
 )]
 
 //! `caelus-station` CLI: headless shore/ship AIS receiver forwarder for CAELUS Ağı.
+//!
+//! Uses the shared `caelus_station` library forwarder (UDP loopback or standalone USB serial).
 
 use caelus_station::{
-    build_signed_ingest_batch, build_signed_register_payload, check_github_release,
-    post_ingest_gzip, post_register, validate_nmea_aivdm_line, StationError, StationIdentity,
-    StationPositionArg, MAX_BATCH_SENTENCES,
+    build_signed_register_payload, check_github_release, list_serial_ports, post_register,
+    start_station_forwarder, validate_nmea_aivdm_line, AtomicFileSeqStore, ForwarderConfig,
+    StationError, StationIdentity, StationPositionArg, StationSource, DEFAULT_FLUSH_MS,
+    DEFAULT_MAX_QUEUE_SENTENCES, DEFAULT_MAX_SENTENCE_AGE_SECS, DEFAULT_SERIAL_BAUD,
+    DEFAULT_UDP_ADDR, MAX_BATCH_SENTENCES,
 };
 use chrono::Utc;
 use std::path::PathBuf;
+use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::UdpSocket;
 
@@ -51,6 +56,9 @@ async fn run_cli() -> Result<(), StationError> {
                 .map(PathBuf::from)
                 .unwrap_or_else(default_key_path);
             let identity = StationIdentity::load_or_create(&key_path)?;
+            if let Some(export_path) = arg_value(&args, "--export-portable").map(PathBuf::from) {
+                identity.export_portable_key_file(&export_path)?;
+            }
             let out = serde_json::json!({
                 "ok": true,
                 "station_id": identity.station_id,
@@ -58,6 +66,11 @@ async fn run_cli() -> Result<(), StationError> {
                 "key_file": key_path.display().to_string(),
             });
             println!("{}", serde_json::to_string_pretty(&out)?);
+            Ok(())
+        }
+        "list-serial" => {
+            let ports = list_serial_ports()?;
+            println!("{}", serde_json::to_string_pretty(&ports)?);
             Ok(())
         }
         "register" => {
@@ -84,7 +97,7 @@ async fn run_cli() -> Result<(), StationError> {
                 StationError::InvalidArg("replay-udp requires --file <path>".to_string())
             })?;
             let target =
-                arg_value(&args, "--target").unwrap_or_else(|| "127.0.0.1:10110".to_string());
+                arg_value(&args, "--target").unwrap_or_else(|| DEFAULT_UDP_ADDR.to_string());
             let delay_ms = arg_value(&args, "--delay-ms")
                 .and_then(|s| s.parse::<u64>().ok())
                 .unwrap_or(5);
@@ -115,8 +128,10 @@ async fn run_cli() -> Result<(), StationError> {
             let key_path = arg_value(&args, "--key-file")
                 .map(PathBuf::from)
                 .unwrap_or_else(default_key_path);
-            let udp_bind =
-                arg_value(&args, "--udp").unwrap_or_else(|| "127.0.0.1:10110".to_string());
+            let state_store = match arg_value(&args, "--state-file") {
+                Some(p) => AtomicFileSeqStore::new(PathBuf::from(p)),
+                None => AtomicFileSeqStore::default_for_key_file(&key_path),
+            };
             let endpoint = arg_value(&args, "--endpoint")
                 .unwrap_or_else(|| "https://app.caelusmaritime.dev".to_string());
             let batch_max = arg_value(&args, "--batch-max")
@@ -125,91 +140,93 @@ async fn run_cli() -> Result<(), StationError> {
                 .clamp(1, MAX_BATCH_SENTENCES);
             let flush_ms = arg_value(&args, "--flush-ms")
                 .and_then(|s| s.parse::<u64>().ok())
-                .unwrap_or(5000)
+                .unwrap_or(DEFAULT_FLUSH_MS)
                 .max(100);
+            let max_queue_sentences = arg_value(&args, "--max-queue")
+                .and_then(|s| s.parse::<usize>().ok())
+                .unwrap_or(DEFAULT_MAX_QUEUE_SENTENCES)
+                .max(1);
+            let max_age_secs = arg_value(&args, "--max-age-secs")
+                .and_then(|s| s.parse::<u64>().ok())
+                .unwrap_or(DEFAULT_MAX_SENTENCE_AGE_SECS)
+                .max(10);
             let once_batches =
                 arg_value(&args, "--once-batches").and_then(|s| s.parse::<u64>().ok());
-            let start_seq = arg_value(&args, "--start-seq")
-                .and_then(|s| s.parse::<u64>().ok())
-                .unwrap_or(1)
-                .max(1);
+            let start_seq = arg_value(&args, "--start-seq").and_then(|s| s.parse::<u64>().ok());
             let pos = parse_optional_pos(&args);
 
-            let identity = StationIdentity::load_or_create(&key_path)?;
-            let sock = UdpSocket::bind(&udp_bind).await?;
-            let local_addr = sock.local_addr()?;
-            eprintln!(
-                "caelus-station listening udp={} station_id={} endpoint={}",
-                local_addr, identity.station_id, endpoint
-            );
+            let source = if let Some(serial_port) = arg_value(&args, "--serial") {
+                let baud_rate = arg_value(&args, "--baud")
+                    .and_then(|s| s.parse::<u32>().ok())
+                    .unwrap_or(DEFAULT_SERIAL_BAUD);
+                StationSource::Serial {
+                    port_name: serial_port,
+                    baud_rate,
+                }
+            } else {
+                let bind_addr =
+                    arg_value(&args, "--udp").unwrap_or_else(|| DEFAULT_UDP_ADDR.to_string());
+                let allow_non_loopback = has_flag(&args, "--allow-non-loopback");
+                if allow_non_loopback {
+                    eprintln!(
+                        "caelus-station warning: --allow-non-loopback set; never connect to bridge ECDIS/VDR/OT networks (IACS UR E26/E27)"
+                    );
+                }
+                StationSource::Udp {
+                    bind_addr,
+                    allow_non_loopback,
+                }
+            };
 
+            let identity = StationIdentity::load_or_create(&key_path)?;
+            let station_id_log = identity.station_id.clone();
             let client = reqwest::Client::builder()
                 .timeout(Duration::from_secs(15))
                 .build()?;
 
-            let mut buf = [0u8; 8192];
-            let mut pending: Vec<String> = Vec::with_capacity(batch_max);
-            let mut seq = start_seq;
-            let mut flushed_batches: u64 = 0;
-            let mut interval = tokio::time::interval(Duration::from_millis(flush_ms));
-            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-            // Consume immediate initial tick
-            interval.tick().await;
+            let cfg = ForwarderConfig {
+                endpoint_base: endpoint.clone(),
+                source: source.clone(),
+                batch_max,
+                flush_ms,
+                max_queue_sentences,
+                max_sentence_age: Duration::from_secs(max_age_secs),
+                contribute_enabled: true,
+                station_pos: pos,
+                start_seq,
+                once_batches,
+                ..ForwarderConfig::default()
+            };
 
-            loop {
-                tokio::select! {
-                    recv_res = sock.recv_from(&mut buf) => {
-                        let (n, _) = recv_res?;
-                        if let Ok(chunk) = std::str::from_utf8(&buf[..n]) {
-                            for line in chunk.lines() {
-                                if let Some(valid) = validate_nmea_aivdm_line(line) {
-                                    pending.push(valid);
-                                }
-                            }
-                        }
-                        if pending.len() >= batch_max {
-                            let to_send: Vec<String> = pending.drain(..batch_max).collect();
-                            let now_iso = Utc::now().to_rfc3339();
-                            let batch = build_signed_ingest_batch(&identity, to_send, seq, pos.clone(), &now_iso)?;
-                            let resp = post_ingest_gzip(&client, &endpoint, &batch).await?;
-                            println!("{}", serde_json::to_string(&resp)?);
-                            seq += 1;
-                            flushed_batches += 1;
-                            if let Some(limit) = once_batches {
-                                if flushed_batches >= limit {
-                                    break;
-                                }
-                            }
-                        }
-                    }
-                    _ = interval.tick() => {
-                        if !pending.is_empty() {
-                            let take = pending.len().min(batch_max);
-                            let to_send: Vec<String> = pending.drain(..take).collect();
-                            let now_iso = Utc::now().to_rfc3339();
-                            let batch = build_signed_ingest_batch(&identity, to_send, seq, pos.clone(), &now_iso)?;
-                            match post_ingest_gzip(&client, &endpoint, &batch).await {
-                                Ok(resp) => {
-                                    println!("{}", serde_json::to_string(&resp)?);
-                                    seq += 1;
-                                    flushed_batches += 1;
-                                    if let Some(limit) = once_batches {
-                                        if flushed_batches >= limit {
-                                            break;
-                                        }
-                                    }
-                                }
-                                Err(err) => {
-                                    eprintln!("ingest retryable error: {err}");
-                                    if once_batches.is_some() {
-                                        return Err(err);
-                                    }
-                                }
-                            }
-                        }
+            let handle =
+                start_station_forwarder(identity, cfg, Arc::new(state_store), client).await?;
+            match &source {
+                StationSource::Udp { .. } => {
+                    if let Some(local_addr) = handle.local_udp_addr() {
+                        eprintln!(
+                            "caelus-station listening udp={local_addr} station_id={station_id_log} endpoint={endpoint}"
+                        );
                     }
                 }
+                StationSource::Serial {
+                    port_name,
+                    baud_rate,
+                } => {
+                    eprintln!(
+                        "caelus-station listening serial={port_name}@{baud_rate} station_id={station_id_log} endpoint={endpoint}"
+                    );
+                }
             }
+
+            let mut rx = handle.subscribe_accepted();
+            let printer = tokio::spawn(async move {
+                while let Ok(body) = rx.recv().await {
+                    println!("{body}");
+                }
+            });
+
+            handle.wait_stopped().await;
+            let _ = tokio::time::timeout(Duration::from_millis(250), printer).await;
             Ok(())
         }
         "check-update" => {
@@ -226,9 +243,10 @@ async fn run_cli() -> Result<(), StationError> {
             println!(
                 "caelus-station {}\n\
                  Usage:\n  \
-                   caelus-station keygen [--key-file path]\n  \
+                   caelus-station keygen [--key-file path] [--export-portable path]\n  \
+                   caelus-station list-serial\n  \
                    caelus-station register --endpoint URL [--key-file path] [--label name] [--kind shore|ship|desktop] [--lat DEG --lon DEG] [--opt-in-exact-location]\n  \
-                   caelus-station run --udp 127.0.0.1:10110 --endpoint URL [--key-file path] [--batch-max 500] [--flush-ms 5000] [--once-batches N]\n  \
+                   caelus-station run [--udp 127.0.0.1:10110 [--allow-non-loopback] | --serial PORT [--baud 38400]] --endpoint URL [--key-file path] [--state-file path] [--batch-max 500] [--flush-ms 10000] [--max-queue 4000] [--max-age-secs 240] [--once-batches N]\n  \
                    caelus-station replay-udp --file sample.nmea --target 127.0.0.1:10110 [--delay-ms 5]\n  \
                    caelus-station check-update [--repo borabirhekimoglu8-ops/CAELUS]",
                 env!("CARGO_PKG_VERSION")

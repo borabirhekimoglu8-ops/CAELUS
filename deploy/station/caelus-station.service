@@ -13,7 +13,7 @@ ExecStart=/usr/local/bin/caelus-station run \
   --udp 127.0.0.1:10110 \
   --endpoint https://app.caelusmaritime.dev \
   --batch-max 500 \
-  --flush-ms 5000
+  --flush-ms 10000
 Restart=always
 RestartSec=5
 NoNewPrivileges=true

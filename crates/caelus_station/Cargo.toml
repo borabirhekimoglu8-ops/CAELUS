@@ -3,22 +3,32 @@ name = "caelus_station"
 version.workspace = true
 edition.workspace = true
 publish = false
-description = "CAELUS Ağı headless AIS receiver forwarder (UDP NMEA AIVDM/AIVDO -> Ed25519 signed gzip batches via caelus_vault; never links GPL SDR tools)"
+description = "CAELUS Ağı AIS receiver forwarder library & CLI (UDP/Serial NMEA AIVDM/AIVDO -> Ed25519 signed gzip batches via caelus_vault; never links GPL SDR tools)"
 
 [[bin]]
 name = "caelus-station"
 path = "src/main.rs"
 
+[features]
+default = []
+spark-gate = ["caelus_vault/core-bridge"]
+
 [dependencies]
-caelus_vault = { path = "../caelus_vault" }
+caelus_vault = { path = "../caelus_vault", default-features = false, features = ["pq-hybrid"] }
 chrono.workspace = true
 flate2 = "1.0"
 hex.workspace = true
 rand.workspace = true
-reqwest.workspace = true
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "gzip"] }
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 thiserror.workspace = true
 tokio = { version = "1.42", features = ["rt-multi-thread", "macros", "net", "time", "fs", "sync", "io-util"] }
 zeroize.workspace = true
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+serialport = { version = "4.10.1", default-features = false }
+
+[dev-dependencies]
+tokio = { version = "1.42", features = ["test-util"] }
