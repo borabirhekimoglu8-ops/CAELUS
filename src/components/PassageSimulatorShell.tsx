@@ -672,7 +672,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
                           : null
                       }
                       fuelPerLegKg={
-                        selectedVessel
+                        selectedVessel && selectedVessel.fuelBurnKgPerHourAtService > 0
                           ? Math.round(
                               (route.totalDistanceNm / Math.max(8, selectedVessel.serviceSpeedKnots)) *
                                 selectedVessel.fuelBurnKgPerHourAtService

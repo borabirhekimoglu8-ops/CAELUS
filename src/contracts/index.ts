@@ -46,7 +46,8 @@ export interface VesselSpec {
   propulsionSummary: string;
   mainEngineKw: number;
   fuelBurnKgPerHourAtService: number;
-  classificationSociety: ClassificationSocietyCode;
+  /** Null when no source names it. */
+  classificationSociety: ClassificationSocietyCode | null;
   photoUrl: string;
   photoAttribution: string;
 }

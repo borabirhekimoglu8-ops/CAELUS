@@ -3,9 +3,12 @@
  * classification engine unit tests. Never imported by `src/**`.
  */
 
-import type { VerifiedImoVessel } from '../../src/data/imoVesselsRegistry';
+import type { ClassificationSocietyId, VerifiedImoVessel } from '../../src/data/imoVesselsRegistry';
 
-export const TEST_HSC_VESSEL: VerifiedImoVessel = {
+/** The fixtures all name their class; a real ship may not. */
+type ClassedVessel = VerifiedImoVessel & { classificationSociety: ClassificationSocietyId };
+
+export const TEST_HSC_VESSEL: ClassedVessel = {
   imo: '8607933',
   mmsi: '271000491',
   name: 'İDO EGE',
@@ -34,7 +37,7 @@ export const TEST_HSC_VESSEL: VerifiedImoVessel = {
   photoAttribution: 'ShipSpotting · IMO 8607933',
 };
 
-export const TEST_ROPAX_VESSEL: VerifiedImoVessel = {
+export const TEST_ROPAX_VESSEL: ClassedVessel = {
   imo: '9208679',
   mmsi: '240389000',
   name: 'BLUE STAR MYCONOS',
@@ -63,7 +66,7 @@ export const TEST_ROPAX_VESSEL: VerifiedImoVessel = {
   photoAttribution: 'VesselFinder · IMO 9208679',
 };
 
-export const TEST_CONTAINER_VESSEL: VerifiedImoVessel = {
+export const TEST_CONTAINER_VESSEL: ClassedVessel = {
   imo: '9008603',
   mmsi: '355028000',
   name: 'MSC AMERICA',
@@ -93,7 +96,7 @@ export const TEST_CONTAINER_VESSEL: VerifiedImoVessel = {
   photoAttribution: 'VesselFinder · IMO 9008603',
 };
 
-export const TEST_VESSEL_FIXTURES: readonly VerifiedImoVessel[] = [
+export const TEST_VESSEL_FIXTURES: readonly ClassedVessel[] = [
   TEST_HSC_VESSEL,
   TEST_ROPAX_VESSEL,
   TEST_CONTAINER_VESSEL,
