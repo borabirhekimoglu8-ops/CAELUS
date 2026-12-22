@@ -1,7 +1,8 @@
 /**
- * The ships of the stage (tek dünya Phase 1.6): the live Aegean and Marmara AIS endpoint. The
- * worldwide `/world/ships` contract is prompt 32's; this client is replaced by it when it lands.
+ * The ships of the world (tek dünya Phase 2.4): the worldwide `/world/ships` contract, and until
+ * that endpoint answers, the live Aegean and Marmara AIS endpoint.
  */
+import { WorldShipsReplySchema, type WorldCell } from '../../contracts/worldData';
 
 export interface StageShip {
   readonly mmsi: string;
@@ -15,10 +16,20 @@ export interface StageShip {
   /** When the ship reported this position, ISO 8601. */
   readonly reportedAt: string;
   readonly source: string;
+  /** The ship's AIS dimensions in metres, `null` when not sent. */
+  readonly lengthM: number | null;
+  readonly beamM: number | null;
 }
 
 export type StageShips =
-  | { readonly status: 'ok'; readonly ships: readonly StageShip[]; readonly fetchedAt: string }
+  | {
+      readonly status: 'ok';
+      readonly coverage: 'world' | 'region';
+      readonly ships: readonly StageShip[];
+      /** Cells of the world reply; empty for the regional feed. */
+      readonly cells: readonly WorldCell[];
+      readonly fetchedAt: string;
+    }
   | { readonly status: 'unknown' };
 
 const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
@@ -40,16 +51,52 @@ export function parseStageShips(body: unknown): StageShips {
       headingDeg: v.heading_source !== 'unknown' && num(v.heading_deg) ? v.heading_deg : null,
       reportedAt: text(v.reported_at_utc),
       source: text(v.source_name),
+      lengthM: null,
+      beamM: null,
     });
   }
-  return { status: 'ok', ships, fetchedAt: text(reply.fetched_at) };
+  return { status: 'ok', coverage: 'region', ships, cells: [], fetchedAt: text(reply.fetched_at) };
 }
 
-export async function fetchStageShips(signal?: AbortSignal): Promise<StageShips> {
+const positive = (v: number | null) => (v !== null && v > 0 ? v : null);
+
+/** A reply that does not meet the shared contract is unknown as a whole. */
+export function parseWorldShips(body: unknown): StageShips {
+  const reply = WorldShipsReplySchema.safeParse(body);
+  if (!reply.success || !reply.data.ok) return { status: 'unknown' };
+  const sources = new Map(reply.data.sources.map((s) => [s.id, s.label]));
+  return {
+    status: 'ok',
+    coverage: 'world',
+    cells: reply.data.cells,
+    fetchedAt: reply.data.fetched_at_utc,
+    ships: reply.data.ships
+      .filter((s) => Math.abs(s.lat) <= 90 && Math.abs(s.lon) <= 180)
+      .map((s) => ({
+        mmsi: s.mmsi,
+        name: s.name || `MMSI ${s.mmsi}`,
+        lat: s.lat,
+        lon: s.lon,
+        sogKn: s.sog_kn,
+        headingDeg: s.heading_deg ?? s.cog_deg,
+        reportedAt: s.reported_utc,
+        source: sources.get(s.source_id) ?? s.source_id,
+        lengthM: positive(s.length_m),
+        beamM: positive(s.beam_m),
+      })),
+  };
+}
+
+async function read(url: string, parse: (body: unknown) => StageShips, signal?: AbortSignal): Promise<StageShips> {
   try {
-    const r = await fetch('/api/v1/ais/aegean-marmara', { headers: { Accept: 'application/json' }, signal });
-    return r.ok ? parseStageShips(await r.json()) : { status: 'unknown' };
+    const r = await fetch(url, { headers: { Accept: 'application/json' }, signal });
+    return r.ok ? parse(await r.json()) : { status: 'unknown' };
   } catch {
     return { status: 'unknown' };
   }
+}
+
+export async function fetchStageShips(signal?: AbortSignal): Promise<StageShips> {
+  const world = await read('/api/v1/world/ships?bbox=-180,-90,180,90', parseWorldShips, signal);
+  return world.status === 'ok' ? world : read('/api/v1/ais/aegean-marmara', parseStageShips, signal);
 }
