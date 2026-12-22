@@ -32,6 +32,7 @@ import {
 } from '../../contracts/fleetStudioIpc';
 import {
   fleetVaultStore,
+  normalizeCompanyId,
   sealedRecordToVerifiedImoVessel,
   useFleetVaultStore,
   type SealedFleetVesselRecord,
@@ -282,11 +283,13 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   // Prompt 22.6: the registry's ship list also feeds the company profile completeness meter.
   const [registryFleet, setRegistryFleet] = useState<ApiShip[] | undefined>(undefined);
   const registryImoRef = useRef<string | null>(null);
-  const activeCompany = companyCtx
-    ? vault.companies.find((c) => c.companyId === companyCtx.company.id) ?? null
+  // The vault stores a normalized id: a server id ending in "-" is kept there without that hyphen.
+  const vaultCompanyId = companyCtx ? normalizeCompanyId(companyCtx.company.id) : null;
+  const activeCompany = vaultCompanyId
+    ? vault.companies.find((c) => c.companyId === vaultCompanyId) ?? null
     : null;
   const canEditFleet = companyCtx ? roleAtLeast(companyCtx.role, 'fleet_manager') : false;
-  const vaultRoster = useStudioFleetRoster(vault.vessels, companyCtx?.company.id ?? vault.activeCompanyId);
+  const vaultRoster = useStudioFleetRoster(vault.vessels, vaultCompanyId ?? vault.activeCompanyId);
   // bumped when a photo upload changes a company ship's main photo, so the fleet strip shows it
   const [fleetPhotoRev, setFleetPhotoRev] = useState(0);
   const companyRoster = useCompanyFleetShips(
@@ -1240,6 +1243,19 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   };
 
   const canSealVault = Boolean(activeCompany && imoIsValid && sizeKnown && forgedOutcome && vesselName.trim().length >= 2);
+
+  // What the disabled seal button is waiting for. An untouched page lists nothing.
+  const sealStarted = Boolean(vesselName.trim() || cleanImo || forgedOutcome);
+  const sealMissing = !sealStarted
+    ? []
+    : [
+        !activeCompany && tf('fleet-seal-missing-company'),
+        vesselName.trim().length < 2 && tf('fleet-seal-missing-name'),
+        !imoIsValid && tf('fleet-seal-missing-imo'),
+        // the size request above the buttons already says this one
+        !sizeKnown && !sizeAsked && tf('fleet-seal-missing-size'),
+        !forgedOutcome && !forging && tf('fleet-seal-missing-model'),
+      ].filter((item): item is string => Boolean(item));
 
   const handleSealToVault = async (): Promise<VerifiedImoVessel | null> => {
     if (!activeCompany || !imoIsValid || !sizeKnown || !forgedOutcome || vesselName.trim().length < 2) {
@@ -2343,6 +2359,16 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
               {tf('fleet-size-required-err')}
             </div>
           )}
+          {sealMissing.length > 0 && (
+            <div
+              id="fleet-seal-missing"
+              role="status"
+              data-testid="fleet-seal-missing"
+              style={{ flex: '1 0 100%', fontSize: '12px', lineHeight: 1.45, color: '#D4D4D4' }}
+            >
+              {tf('fleet-seal-missing', { items: sealMissing.join(', ') })}
+            </div>
+          )}
           <button
             type="button"
             data-testid="fleet-btn-parametric-fallback"
@@ -2370,6 +2396,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
             data-testid="fleet-btn-seal-vault"
             className="caelus-btn-primary"
             disabled={!canSealVault || forging}
+            aria-describedby={sealMissing.length > 0 ? 'fleet-seal-missing' : undefined}
             onClick={() => {
               void handleSealToVault();
             }}

@@ -575,6 +575,12 @@ fleet-usd-exported-toast = IMO { $imo } NVIDIA OpenUSD (.usdc) paketi dışa akt
 fleet-glb-exported-toast = IMO { $imo } ikili .GLB modeli dışa aktarıldı.
 fleet-seal-validation-err = Mühürleme için geçerli şirket profili, 7 haneli IMO ve doğrulanmış 3B model gerekir.
 fleet-size-required-err = Önce boyu, genişliği ve su çekimini girin. Uydurma ölçüyle model yapılmaz ve gemi kaydedilmez.
+fleet-seal-missing = Kasaya mühürlemek için eksik: { $items }
+fleet-seal-missing-company = şirket profili
+fleet-seal-missing-name = gemi adı
+fleet-seal-missing-imo = geçerli IMO numarası
+fleet-seal-missing-size = boy, genişlik ve su çekimi
+fleet-seal-missing-model = 3B model
 fleet-m25-brand-badge = Kurumsal Antet: { $company } ({ $port })
 
 # --- Sadeleştirme: aşamalı gösterim ---
