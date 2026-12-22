@@ -12,6 +12,7 @@ import * as v1Agencies from '../../functions/api/v1/agencies';
 import * as v1CoreAgents from '../../functions/api/v1/core/agents';
 import * as v1CoreChat from '../../functions/api/v1/core/chat';
 import * as v1CoreDispatch from '../../functions/api/v1/core/dispatch';
+import * as v1CoreMorningBrief from '../../functions/api/v1/core/morning-brief';
 import * as v1CoreRunStream from '../../functions/api/v1/core/runs/[id]/stream';
 import { handleV7CoreEdgeRoute } from '../../functions/api/v1/core/v7_edge';
 import * as v1FeedsStatus from '../../functions/api/v1/feeds/status';
@@ -39,6 +40,8 @@ import * as v1FleetImageTo3d from '../../functions/api/v1/fleet/image-to-3d';
 import * as v1ImoHarvest from '../../functions/api/v1/fleet/imo/[imo]/harvest-and-forge';
 import * as v1PhotoProxy from '../../functions/api/v1/fleet/photo-proxy';
 import * as v1ImoIdentity from '../../functions/api/v1/fleet/imo/[imo]/identity';
+import * as v1ImoOnboard from '../../functions/api/v1/fleet/imo/[imo]/onboard';
+import * as v1PublicLivePreview from '../../functions/api/v1/fleet/public-live-preview';
 import * as v1VesselPhotoAgent from '../../functions/api/v1/fleet/vessel-photo-agent';
 import * as v1PhotoView from '../../functions/api/v1/fleet/photo-view';
 import * as v1Ship3d from '../../functions/api/v1/fleet/ship3d';
@@ -316,6 +319,19 @@ async function routeApiRequest(
   if (pathname === '/api/v1/core/dispatch') {
     if (method === 'POST') {
       return v1CoreDispatch.onRequestPost(ctx);
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  // Home screen: the day's briefing. GET reads the stored one; POST writes it with Workers AI once a day.
+  if (pathname === '/api/v1/core/morning-brief') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1CoreMorningBrief.onRequestGet(ctx));
+    }
+    if (method === 'POST') {
+      const refusal = await guardAiRequest(request, env.AI_RATE_LIMITER, 'morning-brief');
+      if (refusal) return refusal;
+      return v1CoreMorningBrief.onRequestPost(ctx);
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
@@ -660,6 +676,33 @@ async function routeApiRequest(
       const blocked = await guardPaidEndpoint(ctx, 'fleet');
       if (blocked) return finishMethodResponse(method, blocked);
       return finishMethodResponse(method, await v1VesselPhotoAgent.onRequest(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  // First-run card: live AIS ships with a photo, shown while the user has no fleet yet.
+  if (pathname === '/api/v1/fleet/public-live-preview') {
+    if (method === 'GET' || method === 'HEAD') {
+      const blocked = await guardPaidEndpoint(ctx, 'fleet');
+      if (blocked) return finishMethodResponse(method, blocked);
+      return finishMethodResponse(method, await v1PublicLivePreview.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  // "Add your first ship in 30 seconds": fills the ship form from public registries by IMO number.
+  const imoOnboardMatch = /^\/api\/v1\/fleet\/imo\/(\d{7})\/onboard$/.exec(pathname);
+  if (imoOnboardMatch) {
+    if (method === 'GET' || method === 'HEAD') {
+      const blocked = await guardPaidEndpoint(ctx, 'fleet');
+      if (blocked) return finishMethodResponse(method, blocked);
+      const onboardCtx: PagesContext<{ imo: string }> = {
+        request,
+        env,
+        params: { imo: imoOnboardMatch[1] },
+        waitUntil: ctx.waitUntil,
+      };
+      return finishMethodResponse(method, await v1ImoOnboard.onRequestGet(onboardCtx as unknown as PagesContext));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }
