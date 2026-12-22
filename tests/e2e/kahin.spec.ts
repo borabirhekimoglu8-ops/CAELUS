@@ -53,16 +53,34 @@ test('runs the Rattle program in the page and names what breaks the plan first',
   await expect(card.getByTestId('kahin-least')).toContainText('unknown', { timeout: 30_000 });
   await expect(card.getByTestId('kahin-first-certificate')).toContainText('no certificate entered');
 
-  await card.getByTestId('kahin-input-opens').fill(field(-2));
-  await card.getByTestId('kahin-input-closes').fill(field(12));
-  await card.getByTestId('kahin-input-stay').fill('24');
-  await card.getByTestId('kahin-input-draft').fill('9.4');
-  await card.getByTestId('kahin-input-margin').fill('1.1');
-  await card.getByTestId('kahin-input-depth').fill('11');
-  await card.getByTestId('kahin-input-waveLimit').fill('2');
+  await expect(card.getByTestId('kahin-speech')).toContainText('When does the berth open for you?');
+
+  // Kâhin asks, and each answer brings the next question with the focus in its field.
+  const answers: Array<[string, string]> = [
+    [field(-2), 'And when does it close?'],
+    [field(12), 'If you are 12 hours 1 minute late, you miss the berth. How many hours will you stay?'],
+    ['24', 'You have entered no certificate'],
+    ['9.4', 'How many metres do you want under the keel?'],
+    ['1.1', 'How deep is the water at the berth?'],
+    ['11', 'If the water falls 0.51 m, you lose your clearance.'],
+    ['2', '12 hours 1 minute late and the plan breaks, because the berth closes.'],
+  ];
+  for (const [value, reply] of answers) {
+    await card.getByTestId('kahin-answer').fill(value);
+    await card.getByTestId('kahin-answer').press('Enter');
+    await expect(card.getByTestId('kahin-speech')).toContainText(reply);
+  }
+  await expect(card.getByTestId('kahin-answer')).toHaveCount(0);
+
+  // The face is drawn, and it moves.
+  const face = () => card.locator('canvas').evaluate((el: HTMLCanvasElement) => el.toDataURL());
+  await card.locator('canvas').scrollIntoViewIfNeeded();
+  const before = await face();
+  await expect.poll(face).not.toBe(before);
 
   await expect(card.getByTestId('kahin-least')).toContainText('12 h 1 min');
   await expect(card.getByTestId('kahin-least')).toContainText('the berth closes');
+  await card.getByText('What I don’t know yet').click();
   await expect(card.getByTestId('kahin-certificate-delay')).toContainText('missing: certificate expiry');
   await expect(card.getByTestId('kahin-water')).toContainText('0.51 m');
   await expect(card.getByTestId('kahin-wave')).toContainText('0.81 m');

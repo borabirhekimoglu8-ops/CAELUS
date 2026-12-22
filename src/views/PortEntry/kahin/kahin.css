@@ -1,0 +1,73 @@
+/* Kâhin. The colours are the shared --sea-* ones where the page has them (sea-palette.css). */
+.kahin {
+  --k-bg: var(--sea-bg, #040b14);
+  --k-text: var(--sea-text, #eef3f7);
+  --k-quiet: var(--sea-quiet, #a9bccb);
+  --k-live: var(--sea-live, #57e0d2);
+  --k-line: var(--sea-line, rgba(169, 188, 203, 0.24));
+  --k-warn: var(--sea-warn, #fbbf24);
+  --k-bad: var(--sea-bad, #ff9b8a);
+  --k-act: var(--sea-act, #e2c68e);
+  --k-on-act: var(--sea-on-act, #0a1f30);
+  container-type: inline-size;
+  position: relative;
+  background: var(--k-bg);
+  color: var(--k-text);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.kahin-face {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: clamp(250px, 78cqi, 400px);
+  color: var(--k-text);
+  background: var(--k-bg);
+  border: 0 solid var(--k-quiet);
+}
+.kahin-head { position: absolute; z-index: 1; top: 0; left: 0; right: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 8px 16px; }
+.kahin-head h4 { margin: 0; padding: 2px 8px 2px 0; background: var(--k-bg); font-size: 15px; font-weight: 500; line-height: 28px; }
+.kahin-body { padding: 0 16px 16px; }
+
+.kahin-says { position: relative; margin: 0; min-height: 4em; font-size: clamp(19px, 5.6cqi, 26px); line-height: 1.3; letter-spacing: -0.01em; text-wrap: pretty; }
+.kahin-says .unsaid { opacity: 0; }
+.kahin-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.kahin-ask { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px 16px; margin: 16px 0 0; }
+.kahin-ask input { flex: 1 1 150px; font-size: 20px; }
+.kahin-ask input[type='datetime-local'] { flex-basis: 100%; }
+.kahin input {
+  min-width: 0; width: 100%; height: 44px; box-sizing: border-box; padding: 0; border: 0; border-bottom: 1px solid var(--k-quiet); border-radius: 0;
+  background: transparent; color: var(--k-text); font-family: inherit; font-variant-numeric: tabular-nums;
+}
+html:not([data-lighting='day']) .kahin input { color-scheme: dark; }
+.kahin input:focus-visible { outline: none; border-bottom: 2px solid var(--k-live); }
+.kahin button { min-height: 44px; border: 0; border-radius: 0; cursor: pointer; font: inherit; }
+.kahin button:focus-visible, .kahin summary:focus-visible { outline: 2px solid var(--k-live); outline-offset: 2px; }
+.kahin-act { padding: 0 20px; background: var(--k-act); color: var(--k-on-act); font-weight: 600; }
+.kahin-act:disabled { opacity: 0.4; cursor: default; }
+.kahin-plain { padding: 0; background: transparent; color: var(--k-quiet); text-decoration: underline; text-underline-offset: 4px; }
+.kahin-head .kahin-plain { min-height: 32px; padding: 0 0 0 8px; background: var(--k-bg); }
+
+.kahin-least { margin: 24px 0 0; padding: 16px 0 12px; border-top: 1px solid var(--k-line); display: flex; flex-direction: column; gap: 2px; }
+.kahin-least strong { font-size: clamp(30px, 9cqi, 44px); font-weight: 400; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.kahin-least span { color: var(--k-quiet); }
+.kahin .is-unknown { color: var(--k-quiet); }
+.kahin .is-broken { color: var(--k-bad); }
+.kahin .is-partly { color: var(--k-warn); }
+
+.kahin-row { display: flex; justify-content: space-between; gap: 16px; padding: 7px 0; }
+.kahin-row > .is-short { flex-shrink: 0; }
+.kahin-row > span:first-child { color: var(--k-quiet); }
+.kahin-row > span:last-child { max-width: 62%; text-align: right; text-wrap: balance; font-variant-numeric: tabular-nums; }
+
+.kahin details { border-top: 1px solid var(--k-line); }
+.kahin summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; list-style: none; }
+.kahin summary::-webkit-details-marker { display: none; }
+.kahin summary::after { content: ''; width: 7px; height: 7px; margin-right: 4px; border: solid var(--k-quiet); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.kahin details[open] > summary::after { transform: rotate(225deg); }
+.kahin details p { margin: 0 0 12px; color: var(--k-quiet); max-width: 70ch; overflow-wrap: anywhere; }
+.kahin-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px 16px; align-items: end; padding: 4px 0 12px; }
+.kahin-fields label { color: var(--k-quiet); min-width: 0; }
+.kahin-fields label.is-time { grid-column: 1 / -1; }
+.kahin-fields input { font-size: 16px; }

@@ -92,6 +92,42 @@ describe('KahinCard', () => {
   });
 });
 
+describe('the conversation', () => {
+  const speech = () => screen.getByTestId('kahin-speech');
+  const tell = (value: string) => {
+    fireEvent.change(screen.getByTestId('kahin-answer'), { target: { value } });
+    fireEvent.click(screen.getByText('Söyle'));
+  };
+
+  it('asks one thing at a time and reacts to each answer', async () => {
+    await card();
+    await waitFor(() => expect(speech()).toHaveTextContent('Geminiz 10 Ocak 08:00 UTC gibi varıyor. Rıhtım size ne zaman açılıyor?'));
+    tell('2027-01-10T06:00');
+    await waitFor(() => expect(speech()).toHaveTextContent('Peki ne zaman kapanıyor?'));
+    tell('2027-01-10T07:00');
+    await waitFor(() => expect(speech()).toHaveTextContent('Bu varışla rıhtıma yetişemiyorsunuz.'));
+    expect(screen.getByTestId('kahin-input-closes')).toHaveValue('2027-01-10T07:00');
+  });
+
+  it('takes "I do not know" for an answer, says so in the end, and can be asked again', async () => {
+    await card({ etaUtc: null, waveM: null });
+    await waitFor(() => expect(speech()).toHaveTextContent('Geminin ne zaman varacağını henüz bilmiyorum.'));
+    for (let i = 0; i < 7; i += 1) fireEvent.click(screen.getByText('Bilmiyorum'));
+    expect(screen.queryByTestId('kahin-answer')).toBeNull();
+    expect(speech()).toHaveTextContent('ne kadar gecikebileceğinizi söyleyemem');
+    fireEvent.click(screen.getByText('Baştan sor'));
+    expect(screen.getByTestId('kahin-answer')).toBeInTheDocument();
+  });
+
+  it('does not take an answer that is not a number', async () => {
+    await card();
+    fireEvent.click(await screen.findByText('Bilmiyorum'));
+    fireEvent.click(screen.getByText('Bilmiyorum'));
+    fireEvent.change(screen.getByTestId('kahin-answer'), { target: { value: '1,2,3' } });
+    expect(screen.getByText('Söyle')).toBeDisabled();
+  });
+});
+
 describe('endingCertificates', () => {
   it('keeps the newest of each kind, and custom certificates apart', async () => {
     const { endingCertificates } = await import('../../src/views/PortEntry/KahinCard');
