@@ -28,6 +28,12 @@ export async function fetchPorts(signal?: AbortSignal): Promise<readonly Port[]>
   }
 }
 
+/** The port's name with its code, or the code alone when the index has no name for it. */
+export const portLabel = (ports: readonly Port[], unlocode: string): string => {
+  const name = ports.find((p) => p.unlocode === unlocode)?.name;
+  return name ? `${name} (${unlocode})` : unlocode;
+};
+
 /** Lower case without accents, so that "izmir" finds "İzmir" and "goteborg" finds "Göteborg". */
 export const fold = (text: string) =>
   text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/ı/g, 'i').trim();
