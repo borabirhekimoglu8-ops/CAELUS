@@ -14,6 +14,8 @@ import { createFlights, FLIGHT_MS } from '../flight';
 import { HULL_LENGTH_M, hullPolygon } from '../layers/hull';
 import { mountLayers, type LayerStack } from '../layers/layer';
 import { createQualityLadder } from '../layers/quality';
+import { computePhysicalSolarAngleCore } from '../../three/solarAngle';
+import { createSunLayer, daylightAt } from '../layers/sun';
 import { createWindLayer, windAt, type Bracket, type WindLayer } from '../layers/wind';
 import { createWaveLayer, type WaveLayer } from '../layers/waves';
 import { worldClock } from '../time/worldTime';
@@ -122,7 +124,7 @@ export function WorldStage() {
     map?.on('load', () => {
       const wave = createWaveLayer('land');
       const windLayer = createWindLayer('ships');
-      stack = mountLayers(map, [wave, windLayer], ladder.step(), (id, error) => console.warn(`[world] layer ${id}`, error));
+      stack = mountLayers(map, [wave, createSunLayer('ships'), windLayer], ladder.step(), (id, error) => console.warn(`[world] layer ${id}`, error));
       waveRef.current = wave;
       windRef.current = windLayer;
       worldClock.goLive();
@@ -217,6 +219,13 @@ export function WorldStage() {
 
   const list = useMemo(() => (ships?.status === 'ok' ? ships.ships : []), [ships]);
   const selected = stop.kind === 'ship' ? (list.find((s) => s.mmsi === stop.id) ?? null) : null;
+  // The sun where the user is looking: the tapped point on the planet, the ship when close.
+  const sunPlace = stop.kind === 'ship' ? selected : picked;
+  const elevation = sunPlace ? computePhysicalSolarAngleCore(worldClock.get().atMs, sunPlace.lat, sunPlace.lon).elevationDeg : null;
+  const daylight = elevation === null ? null : daylightAt(elevation);
+  const sunText = daylight && elevation !== null
+    ? `${pickLocaleText(daylight === 'day' ? { tr: 'Gündüz', en: 'Daylight' } : daylight === 'twilight' ? { tr: 'Alacakaranlık', en: 'Twilight' } : { tr: 'Gece', en: 'Night' })}, ${pickLocaleText({ tr: 'güneş', en: 'sun' })} ${elevation.toFixed(0)}°`
+    : null;
   const newest = useMemo(
     () => list.reduce<StageShip | null>((best, s) => (!best || s.reportedAt > best.reportedAt ? s : best), null),
     [list]
@@ -282,6 +291,11 @@ export function WorldStage() {
                 {wind.source.stale ? ` · ${pickLocaleText({ tr: 'eski', en: 'old' })}` : ''} · {wind.source.attribution}
               </span>
             )}
+          </p>
+        )}
+        {sunText && (
+          <p data-testid="world-stage-sun" style={{ margin: 0 }}>
+            {sunText}
           </p>
         )}
         {stop.kind === 'ship' && (
