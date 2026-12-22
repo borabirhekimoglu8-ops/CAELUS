@@ -40,3 +40,18 @@ test("fits a phone without sideways scrolling", async ({ page }) => {
   await expect(page.getByTestId("port-entry-req-card")).toHaveAttribute("open", /.*/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1);
 });
+
+test("lists the small agencies around a port and shows one on the map", async ({ page }) => {
+  await page.addInitScript(() => window.sessionStorage.setItem("caelus:ocean_intro_seen_v1", "1"));
+  await page.goto("/#/agencies");
+  await page.getByTestId("port-search-input").fill("TRMER");
+  await page.getByTestId("port-search-results").getByRole("button").first().click();
+  const card = page.getByTestId("port-agents-card");
+  await expect(card.getByTestId("agent-row").nth(5)).toBeVisible({ timeout: 20_000 });
+  await page.getByTestId("agent-search").fill("klc gemi");
+  await expect(card.getByTestId("agent-row")).toHaveCount(1);
+  await card.getByTestId("agent-row").getByRole("button").click();
+  await expect(page.getByTestId("port-agent-line")).toContainText("KLC");
+  await card.getByTestId("agent-view-records").click();
+  await expect(card.getByTestId("agent-row")).toHaveCount(0);
+});

@@ -2,7 +2,7 @@
  * The port page in the "living sea" design (docs/design-notes/liman-sayfasi.md): the port's own
  * water on top, one sentence written from the data, and unboxed sections below it.
  */
-import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '../../i18n';
 import { TrustDot } from '../../components/ui/TrustDot';
 import { VERIFIED_MARITIME_PORTS } from '../../data/portsRegistry';
@@ -16,9 +16,13 @@ import type { TrustEvidenceChain } from '../../domain/trust/trustModel';
 import { hasShape } from '../../world/data/portShape';
 import { fetchPorts, searchPorts } from '../../world/data/ports';
 import type { StageShip } from '../../world/data/ships';
+import { AGENT_COPY } from './agentCopy';
+import { AgentList } from './AgentList';
+import { Out, Rows } from './parts';
+import { mergeAgents, type PortAgent } from './portAgents';
 import { PORT_COPY } from './portCopy';
 import { portHeadline, seaTrend } from './portFacts';
-import { dayLater, nearestStrait, type NamedBody, type PagePort, type SeaHour } from './portLive';
+import { dayLater, nearestStrait, type PagePort, type SeaHour } from './portLive';
 import { SeaCurve } from './SeaCurve';
 import type { PortLive } from './usePortLive';
 import '../../styles/port-page.css';
@@ -31,13 +35,10 @@ type Wpi = Awaited<ReturnType<typeof lookupWpiPort>>;
 const NARROW = '(max-width: 760px)';
 const isNarrow = () => typeof window !== 'undefined' && Boolean(window.matchMedia?.(NARROW).matches);
 
-const Out: React.FC<{ to: NamedBody }> = ({ to }) =>
-  to.url ? <a href={to.url} target="_blank" rel="noreferrer noopener">{to.name}</a> : <>{to.name}</>;
-
-const Section: React.FC<{ testId: string; title: string; evidence?: TrustEvidenceChain; source?: string; focused?: boolean; children: React.ReactNode }> = ({ testId, title, evidence, source, focused, children }) => {
-  const [open] = useState(() => !isNarrow());
+const Section: React.FC<{ testId: string; title: string; evidence?: TrustEvidenceChain; source?: string; focused?: boolean; wide?: boolean; children: React.ReactNode }> = ({ testId, title, evidence, source, focused, wide, children }) => {
+  const [open] = useState(() => wide || !isNarrow());
   return (
-    <details className="port-section" data-testid={testId} data-focused={focused || undefined} open={open || focused}>
+    <details className="port-section" data-testid={testId} data-focused={focused || undefined} data-wide={wide || undefined} open={open || focused}>
       <summary>{title}</summary>
       <div className="port-section-body">
         {children}
@@ -52,18 +53,9 @@ const Section: React.FC<{ testId: string; title: string; evidence?: TrustEvidenc
   );
 };
 
-/** The first few rows, and the rest behind one press. */
-function Rows<T>({ items, first, more, row }: { items: readonly T[]; first: number; more: string; row: (item: T) => React.ReactNode }) {
-  const [all, setAll] = useState(false);
-  return (
-    <>
-      <ul className="port-rows">{(all ? items : items.slice(0, first)).map(row)}</ul>
-      {items.length > first && !all && (
-        <button type="button" className="port-link" onClick={() => setAll(true)}>{more}</button>
-      )}
-    </>
-  );
-}
+/** The agent's ships that report a position off the port right now. */
+const shipsOf = (agent: PortAgent | null, ships: readonly StageShip[]): readonly StageShip[] =>
+  agent ? ships.filter((s) => agent.ships.some((a) => (a.mmsi && a.mmsi === s.mmsi) || (a.imo && a.imo === s.imo))) : [];
 
 export interface PortPageProps {
   readonly port: PagePort | null;
@@ -77,12 +69,15 @@ export const PortPage: React.FC<PortPageProps> = ({ port, live, shipImo, focus, 
   const { locale } = useI18n();
   const { prefs } = useUserRegionalPrefs();
   const t = PORT_COPY[locale] ?? PORT_COPY.en;
+  const ta = AGENT_COPY[locale] ?? AGENT_COPY.en;
   const old = OBJECTS_COPY_BY_LOCALE[locale] ?? OBJECTS_COPY_BY_LOCALE.en;
   const agency = AGENCY_PREFILL_COPY[locale] ?? AGENCY_PREFILL_COPY.en;
   const agencyOneClickOn = useMemo(() => readBrowserFeatureFlags().agency_one_click, []);
   const [ports, setPorts] = useState<readonly PagePort[]>([]);
   const [query, setQuery] = useState('');
   const [ship, setShip] = useState<StageShip | null>(null);
+  const [agent, setAgent] = useState<PortAgent | null>(null);
+  const stage = useRef<HTMLDivElement | null>(null);
   const [credit, setCredit] = useState<string | null>(null);
   const [wpi, setWpi] = useState<Wpi>(null);
 
@@ -99,6 +94,7 @@ export const PortPage: React.FC<PortPageProps> = ({ port, live, shipImo, focus, 
   const unlocode = port?.unlocode ?? null;
   useEffect(() => {
     setShip(null);
+    setAgent(null);
     setWpi(null);
     if (!unlocode || !drawn) return;
     let alive = true;
@@ -120,8 +116,17 @@ export const PortPage: React.FC<PortPageProps> = ({ port, live, shipImo, focus, 
 
   const count = (n: number) => n.toLocaleString(locale);
   const clock = (iso: string | null | undefined) => (iso ? formatUserTimestamp(iso, locale, prefs.timeZoneMode, port) : '—');
-  const { ships, sea, entry, agents, activity, straits, warnings } = live;
+  const { ships, sea, entry, agents, working, offices, mapped, activity, straits, warnings } = live;
   const shown = ships && ship ? (ships.ships.find((s) => s.mmsi === ship.mmsi) ?? ship) : ship;
+  const firms = useMemo(() => (port ? mergeAgents(port, working ?? null, offices?.offices ?? [], mapped ?? []) : []), [port, working, offices, mapped]);
+  const chosenAgent = agent ? (firms.find((a) => a.id === agent.id) ?? agent) : null;
+  const agentShips = useMemo(() => shipsOf(chosenAgent, ships?.ships ?? []), [chosenAgent, ships]);
+  const workingAgents = firms.filter((a) => a.ships.length > 0).length;
+  const officeAgents = firms.filter((a) => a.role === 'agent' && a.lat !== null).length;
+  const chooseAgent = useCallback((a: PortAgent | null) => {
+    setAgent(a);
+    setShip(null);
+  }, []);
   const strait = port && straits ? nearestStrait(straits, port) : null;
   const tomorrow = dayLater(sea ?? null);
   const seaWords = (waveM: number | null, windKn: number | null) => `${formatUserDepth(waveM, prefs)} · ${formatUserSpeed(windKn, prefs)}`;
@@ -142,6 +147,7 @@ export const PortPage: React.FC<PortPageProps> = ({ port, live, shipImo, focus, 
     { id: 'wave', label: t.wave, value: formatUserDepth(sea?.now.waveM, prefs), note: t.now },
     { id: 'wind', label: t.wind, value: formatUserSpeed(sea?.now.windKn, prefs), note: t.now },
     { id: 'warnings', label: t.warnings, value: warnings ? count(warnings.count) : '—', note: warnings?.partial ? t.partial : prefs.distance === 'km' ? `463 km ${t.within}` : `250 nm ${t.within}` },
+    { id: 'agents', label: ta.number, value: workingAgents || officeAgents ? count(workingAgents || officeAgents) : '—', note: workingAgents ? ta.numberWorking : ta.numberOffices },
     // What a port asks for depends on the ship, so without one there is no number to show.
     ...(shipImo ? [{ id: 'papers', label: t.papers, value: entry?.required != null ? count(entry.required) : '—', note: `IMO ${shipImo}` }] : []),
   ];
@@ -156,7 +162,7 @@ export const PortPage: React.FC<PortPageProps> = ({ port, live, shipImo, focus, 
 
   return (
     <div className="port-page" data-testid="canonical-port-page" data-port-unlocode={port?.unlocode ?? ''} data-focus-section={focus || 'overview'}>
-      <div className="port-stage" data-world={!port || undefined}>
+      <div className="port-stage" ref={stage} data-world={!port || undefined}>
         {drawn && (
           <Suspense fallback={null}>
             <PortMap
@@ -164,9 +170,15 @@ export const PortPage: React.FC<PortPageProps> = ({ port, live, shipImo, focus, 
               ports={ports}
               ships={ships?.ships ?? []}
               warnings={warnings?.items ?? []}
-              chosenMmsi={shown?.mmsi ?? null}
+              offices={firms}
+              chosenAgent={chosenAgent}
+              chosenMmsi={shown ? [shown.mmsi] : agentShips.map((s) => s.mmsi)}
               onPickPort={choose}
-              onPickShip={setShip}
+              onPickShip={(s) => {
+                setShip(s);
+                setAgent(null);
+              }}
+              onPickAgent={chooseAgent}
               onCredit={setCredit}
               words={t.map}
             />
@@ -255,6 +267,14 @@ export const PortPage: React.FC<PortPageProps> = ({ port, live, shipImo, focus, 
             <button type="button" aria-label={t.close} onClick={() => setShip(null)}>×</button>
           </p>
         )}
+        {chosenAgent && (
+          <p className="port-ship" data-testid="port-agent-line" role="status">
+            <strong>{chosenAgent.name}</strong>
+            <span>{ta.showing(agentShips.length, chosenAgent.ships.length)}</span>
+            {chosenAgent.tel && <a href={`tel:${chosenAgent.tel.replace(/[^\d+]/g, '')}`}>{chosenAgent.tel}</a>}
+            <button type="button" aria-label={t.close} onClick={() => setAgent(null)}>×</button>
+          </p>
+        )}
         <p className="port-credit">
           {['Natural Earth · UN/LOCODE', credit, port && !hasShape(port.unlocode) ? t.rings : null, ships?.newest ? `AIS ${clock(ships.newest)}` : null].filter(Boolean).join(' · ')}
         </p>
@@ -275,6 +295,58 @@ export const PortPage: React.FC<PortPageProps> = ({ port, live, shipImo, focus, 
               <div><dt>{old.portTideLabel}</dt><dd>{wpi?.record.tideRangeM != null ? formatUserDepth(wpi.record.tideRangeM, prefs) : old.unknownText}</dd></div>
             </dl>
             {sea?.at && <p className="port-quiet" data-testid="sefer-last-observed-tz">{clock(sea.at)}</p>}
+          </Section>
+
+          <Section
+            testId="port-agents-card"
+            title={ta.title}
+            wide
+            focused={focus === 'agents'}
+            evidence={evidence(working?.published || offices || agents, working?.at ?? agents?.at, {
+              sourceLabel: 'Overture Maps',
+              sourceUrl: working?.url ?? '/api/v1/entities',
+              method: ta.note,
+              officialSource: Boolean(working?.published),
+            })}
+            source={[working?.published ? ta.sourceShips : null, offices ? ta.sourceOffices(offices.release) : null, agents ? 'GLEIF · FONASBA' : null].filter(Boolean).join(' · ') || old.unknownText}
+          >
+            <AgentList
+              key={port.unlocode}
+              locale={locale}
+              agents={firms}
+              working={working}
+              officesUnknown={!offices}
+              loading={working === undefined || offices === undefined}
+              loadingText={t.loading}
+              unknownText={old.unknownText}
+              chosenId={chosenAgent?.id ?? null}
+              onChoose={(a) => {
+                chooseAgent(a);
+                stage.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }}
+              distance={(nm) => formatUserDistance(nm, prefs)}
+              day={(iso) => new Date(iso).toLocaleDateString(locale, { timeZone: 'UTC' })}
+              records={
+                <>
+                  <p className="port-lead">
+                    {!agents ? orUnknown(null, agents) : agents.agents.length === 0 ? old.portAgentsNone : t.agentsNote(agents.agents.length, agents.verified)}
+                  </p>
+                  {agents && (
+                    <Rows
+                      items={[...agents.authorities, ...agents.agents]}
+                      first={6}
+                      more={t.allRecords(agents.authorities.length + agents.agents.length)}
+                      row={(a) => (
+                        <li key={a.id}>
+                          <Out to={a} />
+                          {a.verified && <span>{t.verified}</span>}
+                        </li>
+                      )}
+                    />
+                  )}
+                </>
+              }
+            />
           </Section>
 
           <Section
@@ -299,30 +371,6 @@ export const PortPage: React.FC<PortPageProps> = ({ port, live, shipImo, focus, 
                   <li key={d.id}>
                     <Out to={{ name: locale === 'tr' ? d.title.tr : d.title.en, url: d.url }} />
                     <span>{[d.status === 'conditional' ? t.conditional : null, d.basis].filter(Boolean).join(' · ')}</span>
-                  </li>
-                )}
-              />
-            )}
-          </Section>
-
-          <Section
-            testId="port-agents-card"
-            title={t.agentsTitle}
-            focused={focus === 'agents'}
-            evidence={evidence(agents, agents?.at, { sourceLabel: 'GLEIF · FONASBA', sourceUrl: '/api/v1/entities', method: old.portAgentsTitle, officialSource: false })}
-          >
-            <p className="port-lead">
-              {!agents ? orUnknown(null, agents) : agents.agents.length === 0 ? old.portAgentsNone : t.agentsNote(agents.agents.length, agents.verified)}
-            </p>
-            {agents && (
-              <Rows
-                items={[...agents.authorities, ...agents.agents]}
-                first={6}
-                more={t.allRecords(agents.authorities.length + agents.agents.length)}
-                row={(a) => (
-                  <li key={a.id}>
-                    <Out to={a} />
-                    {a.verified && <span>{t.verified}</span>}
                   </li>
                 )}
               />

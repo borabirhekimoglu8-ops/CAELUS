@@ -1,0 +1,5 @@
+[
+{"id":"212f3f90-eb1c-4342-9fac-4409a9d2ab31","name":"Shantou Topfan Shipping Agency","role":"agent","lat":23.3885,"lon":116.7159,"web":"http://www.topfanlogistics.com/","address":"Shantou","seen":"2026-12-07"},
+{"id":"bf830add-786e-4294-9af4-c40dd1d04903","name":"金廈海運股份有限公司(金瑞龍、新金祥龍)","role":"maritime","lat":24.4308,"lon":118.3209,"web":"http://www.kingxia.com.tw/","tel":"+88682312656","address":"民族路21號, 金城鎮","seen":"2026-12-07"},
+{"id":"ed1668ca-ad72-44ce-bc74-584cc4f0998b","name":"One Sail Shipping","role":"maritime","lat":24.4857,"lon":118.4332,"web":"http://ww.uykhj.cn/","tel":"+8617817629921","address":"Shenzhen, Guangdong, China, 金沙鎮","seen":"2026-12-07","unsure":true}
+]

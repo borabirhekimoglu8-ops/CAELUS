@@ -1,0 +1,8 @@
+[
+{"id":"24f53145-9775-41d4-bb79-74f6abc4de47","name":"Hml Shipping","role":"maritime","lat":60.6759,"lon":17.1357,"tel":"+4626664040","address":"STAKETGATAN 15, GÄVLE","seen":"2026-11-23"},
+{"id":"2a150cd6-6de1-4be2-b800-7db5f97e3499","name":"Rundviks Rederi AB","role":"maritime","lat":63.5453,"lon":19.429,"web":"http://www.rundviksrederi.se/","tel":"+46705085044","address":"Fjärdängsvägen 2, Rundvik","seen":"2026-12-07"},
+{"id":"4a8dc2b3-8535-438f-ba19-3b46c3d2b5ca","name":"Ohlssons Fabrics & Stevedore","role":"supply","lat":62.4468,"lon":17.3358,"web":"http://www.ohlssonstyger.se/","tel":"+46720922793","address":"Livli Sundsvall, Gesällvägen 1, Sundsvall","seen":"2026-12-07"},
+{"id":"89236171-7331-4567-86ee-f699cd4bb6a0","name":"Gävle Shipping","role":"maritime","lat":60.6746,"lon":17.1411,"tel":"+4626515270","address":"Fredriksskans, Gävle","seen":"2025-02-21"},
+{"id":"f061cd82-4640-4f86-b428-47436595c928","name":"Royal Shipping Sweden Ab","role":"maritime","lat":60.6778,"lon":17.1829,"web":"http://royalshipping.se/","tel":"+46707791221","address":"ATLASGATAN 9, GÄVLE","seen":"2026-11-23"},
+{"id":"f8d86c12-498c-4eab-a9c6-1be05bc40bf4","name":"Nautic Shipping I Gävle Ab","role":"maritime","lat":60.6714,"lon":17.1078,"web":"http://www.swe-shipbroker.se/Hitta-en-skeppsm%C3%A4klare","tel":"+4626102121","address":"NOBELVÄGEN 2, GÄVLE","seen":"2026-11-23"}
+]

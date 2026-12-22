@@ -1,0 +1,9 @@
+[
+{"id":"076aa97d-0758-4985-be15-233623abe85e","name":"Seawind Shipping Services","role":"maritime","lat":40.6366,"lon":22.936,"web":"http://www.rodmar.eu/","tel":"+302310511161","address":"Λεωφόρος Νίκης 3, Θεσσαλονίκη","seen":"2026-12-07"},
+{"id":"2de57736-704c-44f7-88d9-c8379341280f","name":"Belship Shipping Agencies","role":"agent","lat":40.6343,"lon":22.9365,"tel":"+302310530810","address":"Kountouriotou 13, Θεσσαλονίκη","seen":"2026-12-07"},
+{"id":"2f24b7fb-0b2a-4446-9f3e-4fd5d6ff8d0a","name":"Ναυτιλιακές & Αλιευτικές Υπηρεσίες Δόντσος Ε. Χρήστος","role":"maritime","lat":40.6386,"lon":22.9485,"tel":"+306984162162","address":"Αγίου Νικολάου 41, Μηχανιώνα","seen":"2026-12-07"},
+{"id":"3420f926-ff33-4630-80f2-9f831a47dbfb","name":"Rangos Shipping & Trading","role":"maritime","lat":40.6354,"lon":22.9383,"web":"http://www.rangos.com.gr/","tel":"+302310345696","address":"Tsimiski 5, Θεσσαλονίκη","seen":"2026-12-07","unsure":true},
+{"id":"6113bf00-1c3a-4e60-a76f-3632a9d1a51d","name":"MSC - Mediterranean Shipping Company","role":"maritime","lat":40.6406,"lon":22.9189,"address":"26ης Οκτωβρίου 43, Θεσσαλονίκη","seen":"2025-02-21"},
+{"id":"6d2f7488-01bd-4b79-a5a5-31ee57743617","name":"Vasileiadis Shipping Agency/ΝΑΥΤΙΚΟ ΠΡΑΚΤΟΡΕΙΟ ΒΑΣΙΛΕΙΑΔΗΣ","role":"agent","lat":40.635,"lon":22.94,"web":"https://vasileiadisshippingagency.blogspot.com/","tel":"+306976684664","address":"El. Venizelou 22, Θεσσαλονίκη","seen":"2026-12-07","unsure":true},
+{"id":"e9ac3893-1cd9-4a18-b4a7-1b52307d6bec","name":"Easy Shipping DOO","role":"maritime","lat":44.7707,"lon":20.4183,"web":"https://easyshipping.rs/","tel":"+381693355091","address":"Kraljice Katarine 84, Београд","seen":"2026-12-07","unsure":true}
+]

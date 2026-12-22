@@ -1,0 +1,8 @@
+[
+{"id":"5c08cf61-ad03-4ca7-be82-7871b4d8719a","name":"Port Louis Shipping Agency Ltd - Mauritius","role":"agent","lat":-20.1611,"lon":57.4983,"web":"http://www.portlouis-shipping.com/","tel":"+2302176600","address":"KL Centre 101, Abattoir Road Port-Louis, Port Louis","seen":"2026-12-07"},
+{"id":"6a3641c5-2ac0-4745-95e1-ac3c736167d0","name":"Mauritius Port Agent","role":"agent","lat":-20.1488,"lon":57.5087,"web":"http://mauritiusportagent.com/","tel":"+2302176600","address":"KL Centre 101, Abattoir Road , Port Louis","seen":"2026-12-07"},
+{"id":"74417d43-08f0-4d5b-a45e-d01faf8570db","name":"Chang Fong Marine and Shipping","role":"maritime","lat":-20.1593,"lon":57.507,"web":"https://g.co/kgs/RQiu2UL","tel":"+23057596503","address":"Sir Robert Townsend Farquhar Street , Port Louis, Port Louis","seen":"2026-12-07","unsure":true},
+{"id":"ae2c5ef2-ddf8-464b-9f4f-796bb2a4b3b1","name":"Mauritius Shipping Corporation Ltd","role":"maritime","lat":-20.1561,"lon":57.4993,"web":"http://www.mauritiusshipping.net/","tel":"+2302172285","address":"La Capitainerie Building, Quay D, Port Louis","seen":"2026-12-07"},
+{"id":"b1a8ccf6-8b4b-4ef7-8888-36c003a9db0a","name":"Heritage Shipping Ltd","role":"maritime","lat":-20.1597,"lon":57.504,"web":"http://heritageshipping.biz/","tel":"+23052500863","address":"5 Louis Pasteur St, Port Louis","seen":"2026-12-07","unsure":true},
+{"id":"f0be87f1-8843-4253-8fcd-507f9c4e9463","name":"Mediterranean Shipping Company","role":"maritime","lat":-20.1556,"lon":57.5013,"web":"https://www.msc.com/en/local-information/africa/mauritius?utm_source=bingplaces&utm_medium=organic&utm_campaign=local&utm_office=MSC-PORT-LOUIS-MAURITIUS#Offices","tel":"+2302026800","address":"MSC House Old Quay D Road, PORT LOUIS","seen":"2025-05-13"}
+]

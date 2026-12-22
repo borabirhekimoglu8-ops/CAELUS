@@ -1,0 +1,6 @@
+[
+{"id":"5f680677-5273-4d22-ae03-824efe7de13d","name":"Lending Rederi AS","role":"maritime","lat":61.0802,"lon":4.6935,"address":"Ytrøyveien 23, Ytrøygrend","seen":"2026-12-07","unsure":true},
+{"id":"83918e42-0bef-447c-b881-ddac6f83a732","name":"Fonnes Shipping as","role":"maritime","lat":60.8051,"lon":4.986,"web":"http://www.fonnesshipping.no/","tel":"+4756168240","address":"Fonnes 3, Austrheim","seen":"2026-12-07"},
+{"id":"a926b56b-40f7-4489-a9fc-fa8700ee2204","name":"Romy Shipping As","role":"maritime","lat":60.8096,"lon":4.975,"tel":"+4790713347","address":"FONNES 50, FONNES","seen":"2026-11-23"},
+{"id":"f3d71304-63c6-4604-a971-951bac92e4aa","name":"Bontveit Rederi As","role":"maritime","lat":61.3689,"lon":4.9822,"tel":"+4757731799","address":"NESET 13, ATLØY","seen":"2026-11-23"}
+]

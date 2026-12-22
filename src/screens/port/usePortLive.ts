@@ -19,9 +19,13 @@ import {
   type PortWarnings,
   type ShipsInFront,
 } from './portLive';
+import { fetchOffices, parseMappedOffices, parseWorking, type OfficeList, type Working } from './portAgents';
+import type { Office } from '../../domain/agents/officeRules';
 
 /** How long the page waits for one source before calling it unknown. */
 const SOURCE_TIMEOUT_MS = 8000;
+/** OpenStreetMap searches its offices on request, which takes longer. */
+const MAP_TIMEOUT_MS = 20_000;
 const SHIPS_EVERY_MS = 60_000;
 
 /** `undefined` while loading, `null` when the source did not answer. */
@@ -31,13 +35,18 @@ export interface PortLive {
   readonly ships: Part<ShipsInFront>;
   readonly sea: Part<PortSea>;
   readonly entry: Part<PortEntry>;
+  /** Company records and authorities. */
   readonly agents: Part<PortAgents>;
+  /** Which agent handles which ship, from the port's own list. */
+  readonly working: Part<Working>;
+  readonly offices: Part<OfficeList>;
+  readonly mapped: Part<readonly Office[]>;
   readonly activity: Part<PortActivity>;
   readonly straits: Part<readonly NearStrait[]>;
   readonly warnings: Part<PortWarnings>;
 }
 
-export const LOADING: PortLive = { ships: undefined, sea: undefined, entry: undefined, agents: undefined, activity: undefined, straits: undefined, warnings: undefined };
+export const LOADING: PortLive = { ships: undefined, sea: undefined, entry: undefined, agents: undefined, working: undefined, offices: undefined, mapped: undefined, activity: undefined, straits: undefined, warnings: undefined };
 
 const inBrowser = () => typeof fetch === 'function' && !(typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent));
 
@@ -49,16 +58,19 @@ export function usePortLive(port: PagePort | null, shipImo: string | null): Port
     setLive(LOADING);
     if (!unlocode || !inBrowser()) return;
     const ctrl = new AbortController();
-    const load = <K extends keyof PortLive>(key: K, url: string, read: (body: unknown) => PortLive[K]) =>
-      void fetchJsonWithin(url, SOURCE_TIMEOUT_MS, ctrl.signal).then((body) => {
-        if (!ctrl.signal.aborted) setLive((prev) => ({ ...prev, [key]: read(body) }));
-      });
+    const load = <K extends keyof PortLive>(key: K, url: string, read: (body: unknown) => PortLive[K], timeoutMs = SOURCE_TIMEOUT_MS) =>
+      void fetchJsonWithin(url, timeoutMs, ctrl.signal).then((body) => put({ [key]: read(body) }));
+    const put = (part: Partial<PortLive>) => {
+      if (!ctrl.signal.aborted) setLive((prev) => ({ ...prev, ...part }));
+    };
 
     const code = encodeURIComponent(unlocode);
     const imo = shipImo && /^\d{7}$/.test(shipImo) ? `imo=${shipImo}&` : '';
     load('entry', `/api/v1/port-entry/requirements?${imo}unlocode=${code}`, parseRequirements);
     load('sea', `/api/v1/sea-state?lat=${lat}&lon=${lon}&hours=36`, parseSea);
-    load('agents', `/api/v1/entities?unlocode=${code}&portName=${encodeURIComponent(name)}`, parseAgents);
+    void fetchJsonWithin(`/api/v1/entities?unlocode=${code}&portName=${encodeURIComponent(name)}`, MAP_TIMEOUT_MS, ctrl.signal).then((body) => put({ agents: parseAgents(body), working: parseWorking(body) }));
+    void fetchOffices({ unlocode, name, lat, lon, country: '' }, ctrl.signal).then((offices) => put({ offices }));
+    load('mapped', `/api/v1/agencies?unlocode=${code}&geocode=0&limit=100`, parseMappedOffices, MAP_TIMEOUT_MS);
     load('activity', `/api/v1/ports/activity?unlocode=${code}`, parseActivity);
     load('straits', '/api/v1/traffic/chokepoints', parseStraits);
     load('warnings', `/api/v1/navwarnings?lat=${lat}&lon=${lon}&radiusNm=250`, parseWarnings);

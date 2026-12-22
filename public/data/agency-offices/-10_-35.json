@@ -1,0 +1,9 @@
+[
+{"id":"0d5e61c4-2a0d-4ff8-866d-7e7c1e97f6a2","name":"Costa Maritime, Ship & Port Agency","role":"agent","lat":-8.04,"lon":-34.9163,"web":"https://costamaritime.com/","tel":"+5581985230316","address":"Rua de Sant'Ana, 267, Recife","seen":"2026-12-07","unsure":true},
+{"id":"4e8a24ed-2bed-460f-9be8-0a075e8f9634","name":"Mercosul Line Navegação e Logística","role":"maritime","lat":-8.0652,"lon":-34.8729,"address":"Rua Mariz e Barros, 71, Recife","seen":"2026-12-07","unsure":true},
+{"id":"59e48613-1fa0-4fa1-b9b7-63916f653597","name":"Windrose Serviços Marítimos e Representações","role":"maritime","lat":-7.9762,"lon":-34.844,"tel":"+558134311947","address":"Avenida Fagundes Varela, 914, Olinda","seen":"2026-12-07","unsure":true},
+{"id":"9dd82c78-30dc-42d8-a524-52913a268b9d","name":"Dynamic Maritime Services","role":"maritime","lat":-8.1792,"lon":-34.919,"web":"https://dynamicmaritimeservices.com.br/","tel":"+5581996669212","address":"R. Maria Rita Barradas, 127 - Sl 09, Jaboatão dos Guararapes","seen":"2026-12-07","unsure":true},
+{"id":"a7fd7888-1da6-4737-949c-6e194361addc","name":"North Star Shipping Services","role":"maritime","lat":-8.0616,"lon":-34.871,"web":"http://www.nsshipping.com.br/","tel":"+558132243859","address":"Praça do Arsenal da Marinha, 35., Bairro do Recife, Recife","seen":"2025-09-03"},
+{"id":"aed11f8e-e75d-4e45-a442-fc6ce81df8a2","name":"North Star Shipping Services","role":"maritime","lat":-8.0409,"lon":-34.8983,"tel":"+558132243859","address":"Av. Conselheiro Rosa e Silva, 1206 - Sl 305/306, Recife","seen":"2026-12-07"},
+{"id":"d6b366af-4577-4def-9c9c-28315d03de9b","name":"Protus Terra e Mar Maritime Services","role":"maritime","lat":-8.1371,"lon":-34.9052,"tel":"+5581998046898","address":"Rua João Eugênio de lima, 143 Sala1, Cx Postal 528, Recife","seen":"2026-12-07","unsure":true}
+]

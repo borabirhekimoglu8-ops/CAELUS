@@ -4,10 +4,12 @@ import { I18nProvider } from '../src/i18n';
 import { SeferWorkspaceHeader } from '../src/components/objects/SeferWorkspaceHeader';
 import { PortPage } from '../src/screens/port/PortPage';
 import { parseAgents, parseRequirements, parseSea } from '../src/screens/port/portLive';
+import type { Office } from '../src/domain/agents/officeRules';
+import { parseWorking } from '../src/screens/port/portAgents';
 import { LOADING, type PortLive } from '../src/screens/port/usePortLive';
 
 const PORT = { unlocode: 'NLRTM', name: 'Rotterdam', country: 'NL', lat: 51.95, lon: 4.13 };
-const SILENT: PortLive = { ships: null, sea: null, entry: null, agents: null, activity: null, straits: null, warnings: null };
+const SILENT: PortLive = { ships: null, sea: null, entry: null, agents: null, working: null, offices: null, mapped: null, activity: null, straits: null, warnings: null };
 const show = (live: PortLive, port: typeof PORT | null = PORT, shipImo: string | null = null, onChoose = vi.fn()) => {
   render(
     <I18nProvider initialLocale="en">
@@ -17,6 +19,7 @@ const show = (live: PortLive, port: typeof PORT | null = PORT, shipImo: string |
   return onChoose;
 };
 
+Element.prototype.scrollIntoView ??= vi.fn();
 afterEach(cleanup);
 
 describe('port page', () => {
@@ -48,9 +51,38 @@ describe('port page', () => {
     const entities = Array.from({ length: 9 }, (_, i) => ({ id: `e${i}`, kind: 'agent', name: `Agency ${i}`, verdict: { verified: false }, evidence: [] }));
     show({ ...SILENT, agents: parseAgents({ ok: true, entities }) });
     const card = within(screen.getByTestId('port-agents-card'));
+    fireEvent.click(card.getByTestId('agent-view-records'));
     expect(card.queryByText('Agency 8')).toBeNull();
     fireEvent.click(card.getByText('All 9 records'));
     expect(card.getByText('Agency 8')).toBeTruthy();
+  });
+
+  it('lists working agents with their ships and firms, and small offices with a phone and a date', () => {
+    const working = parseWorking({
+      ok: true,
+      sources: [{ id: 'PORT_LINEUP_EXTRACTOR', ok: true, has_config: true }],
+      lineup_calls: ['ELBMOON', 'AAVA', 'ISTRIA', 'VALA'].map((vesselName) => ({ agentName: 'C & C Port Agency', operatorName: 'Nordic Lines', vesselName })),
+    });
+    const office: Office = { id: 'o', name: 'Kleine Cargadoor', role: 'agent', lat: 51.96, lon: 4.14, tel: '+31 10 000', seen: '2026-12-07', unsure: true };
+    show({ ...SILENT, working, offices: { release: '2026-12-16.0', offices: [office] } });
+    const card = within(screen.getByTestId('port-agents-card'));
+    expect(screen.getByTestId('port-number-agents')).toHaveTextContent('1');
+    expect(card.getAllByTestId('agent-row')).toHaveLength(1);
+    expect(card.getByTestId('agent-row')).toHaveTextContent('4 ships');
+    expect(card.getByTestId('agent-row')).toHaveTextContent('Works for: Nordic Lines');
+    fireEvent.change(card.getByTestId('agent-search'), { target: { value: 'cargadoor' } });
+    const row = card.getByTestId('agent-row');
+    expect(row).toHaveTextContent('one weak listing');
+    expect(within(row).getByText('+31 10 000')).toHaveAttribute('href', 'tel:+3110000');
+    fireEvent.click(within(row).getByText('Show on the map'));
+    expect(screen.getByTestId('port-agent-line')).toHaveTextContent('Kleine Cargadoor');
+  });
+
+  it('does not guess who works with whom when the port publishes no ship list', () => {
+    const working = parseWorking({ ok: true, sources: [{ id: 'PORT_LINEUP_EXTRACTOR', ok: false, has_config: false }] });
+    show({ ...SILENT, working, offices: { release: '2026-12-16.0', offices: [] }, mapped: [] });
+    expect(screen.getByTestId('port-agents-card')).toHaveTextContent('does not publish which agent handles which ship');
+    expect(screen.getByTestId('port-number-agents')).toHaveTextContent('—');
   });
 
   it('draws the sea curve with its highest hour', () => {

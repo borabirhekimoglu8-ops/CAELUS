@@ -1,0 +1,6 @@
+[
+{"id":"871ba407-6fac-4abd-9e1b-51f72cb2bfa5","name":"Aruba Stevedoring Company - ASTEC N.V.","role":"supply","lat":12.4822,"lon":-69.997,"web":"http://www.astecaruba.com/","tel":"+2975822558","address":"Barcadera 141, Santa Cruz","seen":"2026-12-07"},
+{"id":"9594397f-c0db-45b9-97f1-7076e5231983","name":"SERVICIOS MARÍTIMOS » TECHNICAL MARITIME SERVICES, C.A.","role":"maritime","lat":10.498,"lon":-66.8855,"web":"http://www.tmsvzla.net/","tel":"+584143666019","address":"TORRE PHELPS piso PB local 5, Caracas","seen":"2025-09-10"},
+{"id":"d9300b92-378e-4072-85db-16f184406cde","name":"Agencia Naviera Inter-American Shipping C.A","role":"agent","lat":10.4803,"lon":-68.1265,"web":"http://www.iascave.com/","tel":"+584124144691","address":"Av Bolivar / Ayacucho y Bermudez CC Maria Celeste Nivel 3 Local 3D Venezuela, Puerto Cabello","seen":"2026-12-07"},
+{"id":"fd7cec39-d43e-4cb8-b423-c3eb570fbe78","name":"Dammers Shipping","role":"maritime","lat":12.1288,"lon":-68.9039,"address":"Curacao","seen":"2026-12-07","unsure":true}
+]

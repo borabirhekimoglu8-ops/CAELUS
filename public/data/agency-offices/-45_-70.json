@@ -1,0 +1,4 @@
+[
+{"id":"0d04b7c2-3d2e-4efb-97bc-7a510fb34a9a","name":"Agencia Marítima Mar Azul","role":"agent","lat":-43.3326,"lon":-65.0557,"web":"https://sites.google.com/view/agenciamaritimamarazul/","tel":"+542974350326","address":"Hinchel 2055, Playa Unión","seen":"2026-12-07"},
+{"id":"f3fdd6d4-97ed-48f8-96c3-b5be688e041c","name":"Sindicato de Capataces y Estibadores Portuarios","role":"supply","lat":-43.2576,"lon":-65.3324,"tel":"+542804455968","address":"S De Alcazaba y Mucio S/N, Trelew","seen":"2026-12-07","unsure":true}
+]

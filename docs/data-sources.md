@@ -242,3 +242,15 @@ This document records every external public dataset and feed used by the global 
 - `rule-sources-build.yml` her gün npm kaydından paketin son sürümünü okur ve `holiday-calendar.json` yayımlar.
   `/api/v1/holidays/source` bunu sunar; ekran takvimin tarihini ve daha yeni sürüm olup olmadığını yazar.
   Yeni sürüm uygulamaya PR ve denetimlerle girer, kendiliğinden kurulmaz.
+
+---
+
+---
+
+## 8. Agency offices around the world's ports: Overture Maps places
+
+- **Source:** the monthly `places` theme of the Overture Maps Foundation (Linux Foundation), read without a key from its public Amazon S3 bucket by `scripts/extract-overture-places.py` in `.github/workflows/agency-offices-build.yml` (25th of each month).
+- **What:** business listings within 30 km of a UN/LOCODE sea port whose own name says ship agency, shipping company, ship chandler or stevedore, in the words used around the world (`src/domain/agents/officeRules.ts`). Kept: name, position, address, business phone, website, and the day the source last confirmed the listing. No e-mail address and no person's name field is kept.
+- **Licence:** CDLA-Permissive-2.0 (Meta, Microsoft and others) and Apache-2.0 (Foursquare, © Foursquare Labs, Inc.; transformed to the Overture schema and filtered here). See <https://docs.overturemaps.org/attribution>. Shown on the page as "Overture Maps" with the release.
+- **Published as:** `world-data-latest/agency-offices.json`. The site build (`scripts/cf-workers-build.mjs`) takes it when it is newer than `public/data/agency-offices/` in the repository; a missing, thin or broken pack is refused. The browser loads only the 5-degree squares around the chosen port, so the Worker and D1 do no work.
+- **Limits:** a listing is not a licence and not proof that the firm works today. Listings Overture itself gives less than an even chance are marked on the page. **Who handles which ship** comes only from ports that publish it (`data/lineups/`, every Finnish port through Fintraffic); elsewhere the page says it is not known.

@@ -1,0 +1,11 @@
+[
+{"id":"1f2061ec-d298-49c0-9bb7-6fb665263e55","name":"Adelove Shipping Phoenix Arizona","role":"maritime","lat":33.5537,"lon":-112.151,"web":"https://adeloveshipping.com/","tel":"+18442382728","address":"8021 N 43rd Ave Ste 10, Phoenix","seen":"2025-08-03"},
+{"id":"267f4de8-a058-4091-9ddf-047812e7bf1a","name":"Hyundai Shipping Agency","role":"agent","lat":33.5756,"lon":-111.8853,"web":"http://www.hmm21.com","tel":"+14806271500","address":"9977 N 90th St, Scottsdale","seen":"2026-10-04"},
+{"id":"2fcdae11-74bc-4921-bf23-b250877d39e6","name":"J. Nielsen Shipping, Llc","role":"maritime","lat":33.364,"lon":-111.8004,"tel":"+14808828936","address":"511 W Guadalupe Rd  Ste 23, Gilbert","seen":"2026-11-23"},
+{"id":"5ca4d2b5-cb31-4ebb-8b07-0b4db251ab0f","name":"Cyclone Shipping, Inc.","role":"maritime","lat":33.3099,"lon":-111.7439,"web":"http://cycloneshipping.com/","tel":"+13108098482","address":"2168 E Willis Rd, Gilbert","seen":"2026-10-12","unsure":true},
+{"id":"7c979173-d157-4868-95d4-5d7f3f532c56","name":"Betachon Shipping Solutions","role":"maritime","lat":33.6275,"lon":-111.8934,"web":"http://www.betachon.com/","tel":"+18889001922","address":"15657 N Hayden Rd, Scottsdale","seen":"2026-12-07","unsure":true},
+{"id":"81dd59b8-6fca-416e-ae70-9bf85bf31a4a","name":"Betachon Shipping Solutions","role":"maritime","lat":33.5815,"lon":-111.8792,"web":"http://www.betachon.com/","tel":"+18889001922","address":"9375 E Shea Blvd, Scottsdale","seen":"2026-11-30","unsure":true},
+{"id":"bdca31c8-411e-4368-b6ce-aeae5635c882","name":"Shipping by ELI - Val Vista","role":"maritime","lat":33.3951,"lon":-111.7515,"web":"http://www.shippingbyelivalvista.com","tel":"+14809076675","address":"3630 E Southern Ave, Mesa","seen":"2026-10-09"},
+{"id":"ce94761d-86d0-421f-ad18-4efd190d9bd2","name":"Matson Navigation Co Inc","role":"maritime","lat":33.4532,"lon":-111.9878,"web":"http://www.matson.com","tel":"+18776787447","address":"426 N 44th St, Phoenix","seen":"2026-12-07"},
+{"id":"f3f48968-286e-4b13-87bb-62c840d35cde","name":"Aasaj Int'l Shipping LLC","role":"maritime","lat":33.4482,"lon":-112.078,"web":"http://www.aasajshippingdubai.com/","tel":"+971501989855","address":"Office #1607 Emirates NBD bank same building, Beside dubai economy and Emirates Islamic Bank. Baniyas Square Biera Dubai, Phoenix","seen":"2026-12-07","unsure":true}
+]

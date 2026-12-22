@@ -7,6 +7,7 @@
   align-items: stretch;
   background: var(--sea-water);
   overflow: hidden;
+  scroll-margin-top: 56px;
 }
 .port-map { position: absolute !important; inset: 0; }
 .port-map .maplibregl-cooperative-gesture-screen { background: color-mix(in srgb, var(--sea-bg) 72%, transparent); color: var(--sea-text); font-size: 16px; }
@@ -47,7 +48,7 @@
 .port-found button:hover, .port-found button:focus-visible { background: var(--sea-raised); }
 .port-found span { color: var(--sea-quiet); flex-shrink: 0; }
 
-.port-numbers { margin: 6px 0 0; display: flex; flex-wrap: wrap; gap: 14px 32px; }
+.port-numbers { margin: 6px 0 0; display: grid; grid-template-columns: repeat(3, max-content); gap: 16px 36px; }
 .port-numbers > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
 .port-numbers dt { font-size: 13px; color: var(--sea-text); }
 .port-numbers dd { margin: 0; display: contents; }
@@ -61,18 +62,19 @@
 .port-act:hover { filter: brightness(1.06); }
 
 .port-ship {
-  position: absolute; z-index: 3; right: 16px; top: 16px; margin: 0; max-width: calc(100% - 32px);
+  position: absolute; z-index: 3; right: 16px; top: 16px; margin: 0; max-width: calc(42% - 24px);
   padding: 4px 4px 4px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; font-size: 14px;
   background: color-mix(in srgb, var(--sea-bg) 88%, transparent); color: var(--sea-quiet);
 }
 .port-ship strong { color: var(--sea-text); font-weight: 500; }
-.port-ship button { width: 36px; height: 36px; border: 0; background: transparent; color: var(--sea-text); font-size: 20px; cursor: pointer; }
+.port-ship button { margin-left: auto; width: 36px; height: 36px; border: 0; background: transparent; color: var(--sea-text); font-size: 20px; cursor: pointer; }
 .port-credit { position: absolute; z-index: 2; right: 16px; bottom: 12px; margin: 0; font-size: 12px; color: var(--sea-quiet); }
 
 .port-sections { columns: 2; column-gap: 64px; padding: 20px 32px 8px; }
 .port-section { padding: 0 0 28px; border-top: 1px solid var(--sea-line); break-inside: avoid; }
 .port-section[data-focused] { border-top-color: var(--sea-live); }
 .port-section:first-child { column-span: all; border-top: 0; }
+.port-section[data-wide] { column-span: all; }
 .port-section > summary { padding: 18px 0 10px; font-size: 20px; font-weight: 400; color: var(--sea-text); cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; }
 .port-section > summary::-webkit-details-marker { display: none; }
 .port-section > summary::after { content: '+'; font-weight: 300; color: var(--sea-quiet); }
@@ -92,6 +94,30 @@
 .port-link { align-self: flex-start; min-height: 32px; padding: 0; border: 0; background: transparent; font: inherit; font-size: 14px; cursor: pointer; }
 .port-source { margin: 0; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--sea-quiet); }
 .port-page :is(a, button, summary):focus-visible { outline: 2px solid var(--sea-live); outline-offset: 2px; }
+
+.agent-lead { display: grid; gap: 6px; max-width: 76ch; }
+.agent-lead .port-lead:first-child { font-size: 22px; font-weight: 300; line-height: 1.35; }
+.agent-bar { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 32px; margin-top: 6px; }
+.agent-views { display: flex; flex-wrap: wrap; gap: 0 24px; }
+.agent-views button { min-height: 44px; padding: 0; border: 0; border-bottom: 1px solid transparent; background: transparent; color: var(--sea-quiet); font: inherit; font-size: 15px; cursor: pointer; }
+.agent-views button[aria-pressed='true'] { color: var(--sea-text); border-bottom-color: var(--sea-text); }
+.agent-views button:hover { color: var(--sea-text); }
+.agent-views span { margin-left: 6px; color: var(--sea-live); font-variant-numeric: tabular-nums; }
+.agent-bar input { flex: 0 1 300px; height: 44px; border: 0; border-bottom: 1px solid var(--sea-quiet); border-radius: 0; background: transparent; color: var(--sea-text); font: inherit; font-size: 15px; }
+.agent-bar input::placeholder { color: var(--sea-quiet); opacity: 1; }
+.agent-bar input:focus-visible { outline: none; border-bottom: 2px solid var(--sea-live); }
+.agent-rows { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); column-gap: 40px; }
+.agent-rows li { padding: 16px 0; border-top: 1px solid var(--sea-line); display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.agent-rows li[data-chosen] { border-top-color: var(--sea-live); }
+.agent-name { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.agent-name strong { font-size: 16px; font-weight: 500; line-height: 1.35; color: var(--sea-text); overflow-wrap: anywhere; }
+.agent-name em { flex-shrink: 0; font-style: normal; font-size: 15px; color: var(--sea-live); font-variant-numeric: tabular-nums; }
+.agent-rows p { margin: 0; font-size: 14px; line-height: 1.45; color: var(--sea-text); overflow-wrap: anywhere; }
+.agent-rows .agent-facts { font-size: 13px; color: var(--sea-quiet); }
+.agent-rows .agent-unsure { font-size: 13px; color: var(--sea-warn); }
+.agent-acts { display: flex; flex-wrap: wrap; gap: 0 18px; margin-top: auto; }
+.agent-acts :is(a, button) { min-height: 36px; display: inline-flex; align-items: center; padding: 0; border: 0; background: transparent; color: var(--sea-text); font: inherit; font-size: 14px; text-decoration: underline; text-decoration-color: var(--sea-quiet); text-underline-offset: 4px; cursor: pointer; overflow-wrap: anywhere; }
+.agent-acts :is(a, button):hover { text-decoration-color: var(--sea-live); }
 
 .port-curve { margin: 0; }
 .port-curve figcaption { display: flex; align-items: baseline; gap: 14px; margin-bottom: 8px; font-size: 13px; color: var(--sea-quiet); }
@@ -139,7 +165,7 @@ main:has(.port-screen) .caelus-v6-funcbar button * { color: inherit; font-weight
 .port-screen > :not(.sefer-sea) [role='tab'][aria-selected='true'] { color: var(--sea-text) !important; border-bottom-color: var(--sea-text) !important; }
 .port-screen [data-testid^='slot-role-filter-toggle'] { border: 0 !important; background: transparent !important; color: var(--sea-quiet) !important; font-weight: 400; text-decoration: underline; text-underline-offset: 4px; }
 .port-screen [data-testid='global-agency-directory-view'] > div { background: transparent !important; border-width: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
-.port-screen :is(input, select, textarea):not([type='checkbox'], [type='radio'], .port-find *) { min-height: 40px; background: transparent !important; border-width: 0 0 1px !important; border-color: var(--sea-quiet) !important; color: var(--sea-text) !important; font-size: 14px !important; padding-left: 0 !important; }
+.port-screen :is(input, select, textarea):not([type='checkbox'], [type='radio'], .port-find *, .agent-bar *) { min-height: 40px; background: transparent !important; border-width: 0 0 1px !important; border-color: var(--sea-quiet) !important; color: var(--sea-text) !important; font-size: 14px !important; padding-left: 0 !important; }
 .port-screen select option { background: var(--sea-bg); color: var(--sea-text); }
 .port-screen [data-testid^='coverage-kpi-'] { flex-direction: column-reverse !important; justify-content: flex-end; border: 0 !important; padding: 0 !important; gap: 2px !important; }
 .port-screen [data-testid^='coverage-kpi-'] strong { font-size: 26px !important; font-weight: 300 !important; }
@@ -158,18 +184,23 @@ main:has(.port-screen) .caelus-v6-funcbar button * { color: inherit; font-weight
   .port-map-zoom { top: calc(max(40vh, 280px) - 92px); bottom: auto; right: 12px; }
   .port-words { width: auto; padding: 14px 16px 20px; background: var(--sea-bg); gap: 10px; }
   .port-words h1 { font-size: 25px; }
-  .port-numbers { flex-wrap: nowrap; overflow-x: auto; gap: 22px; padding-bottom: 6px; scrollbar-width: none; }
+  .port-numbers { display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 22px; padding-bottom: 6px; scrollbar-width: none; }
   .port-numbers > div { flex-shrink: 0; }
   .port-numbers strong { font-size: 25px; }
   .port-act { align-self: stretch; }
   .port-find { order: 1; margin: 0; }
   .port-stage[data-world] .port-find { order: -1; }
   .port-find select { flex: 1 1 100%; }
-  .port-ship { top: 12px; right: 12px; }
+  .port-ship { top: 12px; right: 12px; max-width: calc(100% - 24px); }
   .port-credit { position: static; padding: 0 16px 12px; }
   .port-sections { columns: auto; padding: 0 16px; }
   .port-section { padding-bottom: 0; }
   .port-section:first-child { border-top: 1px solid var(--sea-line); }
+  .agent-views { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+  .agent-views button { flex-shrink: 0; white-space: nowrap; }
+  .agent-bar input { flex: 1 1 100%; }
+  .agent-lead .port-lead:first-child { font-size: 18px; }
+  .agent-acts :is(a, button) { min-height: 44px; }
   .port-section[open] { padding-bottom: 20px; }
   .port-section > summary { min-height: 52px; padding: 0; font-size: 17px; }
 }

@@ -1,0 +1,5 @@
+[
+{"id":"30083870-ae1d-4c92-834f-e553761faff2","name":"Shipbrokers ltd","role":"maritime","lat":64.1543,"lon":-21.946,"web":"http://www.shipbrokers.is/","tel":"+3545621120","address":"Grandagarður 101, Reykjavíkurborg","seen":"2026-12-07"},
+{"id":"347d51c4-3c09-48d6-b08c-b694c3a09359","name":"Blue Water Shipping ehf","role":"maritime","lat":64.1305,"lon":-21.8761,"web":"https://www.bws.net/contact/iceland/reykjavik","tel":"+3545104480","address":"Grensásvegur 50, 3H, Reykjavík","seen":"2025-09-06"},
+{"id":"7cfe17ed-2a1f-4525-a9a7-f0552af2721a","name":"BP Shipping Agency Ltd","role":"agent","lat":64.1334,"lon":-21.8445,"web":"https://www.bpship.is/","tel":"+3545514160","address":"Kuggavogur 7, Reykjavíkurborg","seen":"2026-12-07"}
+]

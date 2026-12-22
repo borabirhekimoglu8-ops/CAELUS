@@ -1,0 +1,17 @@
+[
+{"id":"1362eb42-29d8-4a01-a135-623671abd69a","name":"Medsea Port Denizcilik AS","role":"maritime","lat":36.5902,"lon":36.1824,"tel":"+908503053331","address":"1458. SK NO: 1, İskenderun","seen":"2026-12-07"},
+{"id":"287244d6-9527-4abd-8c2e-2282b1874d06","name":"MERT Güvenlik Sistemleri Otomasyon, İnsaat, Denizcilik, Gemi ve Lim. Hiz.","role":"maritime","lat":36.8407,"lon":36.1628,"tel":"+905436263889","address":"15 Nolu Sokak, Dörtyol","seen":"2026-12-07"},
+{"id":"2f4e6de1-caf3-4097-aba0-66abab7e1540","name":"𝕄-𝔽-𝕐 Denizcilik","role":"maritime","lat":36.8206,"lon":36.1742,"web":"http://www.mfydenizcilik.com/","tel":"+905334298005","address":"Dörtyol Balıkçı Barınağı, Numune Evler, 31600 Dörtyol/Hatay, Dörtyol","seen":"2026-12-07"},
+{"id":"2fc0358c-8c2d-47e2-b3d9-231b53c25cab","name":"شركة التوكيلات الملاحية -Shipping Agencies Company","role":"agent","lat":35.5117,"lon":35.7731,"web":"http://www.shipcosyria.com.sy/","tel":"+93412568444","address":"شارع الجزائر, Lattakia","seen":"2026-12-07"},
+{"id":"5a0cb5ac-b8e0-490e-99f8-c8781f8270b4","name":"Ekmar Shipping","role":"maritime","lat":36.6927,"lon":36.2068,"address":"İskenderun","seen":"2026-12-07"},
+{"id":"5b0aa9b8-2f10-44dd-bd73-ef34ea4fc716","name":"M&O Marine Services And Ship Supplies LTD","role":"supply","lat":35.5167,"lon":35.7833,"web":"http://www.mo-marine.com/","tel":"+96341370040","address":"KIA Motor Building 3rd floor, Nadim Hasan Street , Lattakia","seen":"2026-12-07"},
+{"id":"643e999e-74a6-4854-ada2-414ce6620417","name":"Maria marine group denizcilik","role":"maritime","lat":36.5872,"lon":36.1717,"web":"http://mariamarines.com/","tel":"+905393407242","address":"Savaş mahallesi Ulucami caddesi No- 67/9, İskenderun","seen":"2026-12-07"},
+{"id":"891808c7-d4d8-4f66-9567-2f04c00de3b3","name":"Polmar Shipping Agency & Chartering","role":"agent","lat":36.5727,"lon":36.1567,"web":"http://www.polmarshipping.com/","tel":"+903266144844","address":"Eyüp Sultan Caddesi 18A, İskenderun","seen":"2026-12-07"},
+{"id":"b32f43e1-453d-4d62-84a8-e85c10cca6bd","name":"Ekmar Shipping and Trading","role":"maritime","lat":36.6875,"lon":36.1959,"tel":"+905304176121","address":"Organize Sanayi Bölgesi Sarıseki, Iskenderun","seen":"2026-12-07"},
+{"id":"c41fa16a-d41a-4336-a387-cae31e49a519","name":"Oyak Denizcilik Ve Liman İşletmeleri A.Ş.","role":"maritime","lat":36.7478,"lon":36.2152,"address":"Şehit Yüzbaşı Ali Oğuz Bulvarı 3, Payas","seen":"2026-12-07"},
+{"id":"d08c0121-dd74-4566-b54a-4f1af0a777b9","name":"Turman Gemi Acentesi","role":"agent","lat":36.5861,"lon":36.1754,"address":"Çay mah İskenderun plaza C blok, İskenderun/Hatay","seen":"2025-01-16"},
+{"id":"d8f3f1a3-2ace-4728-94fd-ca95f3117731","name":"M.Kemal Gülay Shipping Agency","role":"agent","lat":36.5903,"lon":36.1773,"address":"Atatürk Bul, İskenderun","seen":"2026-12-07"},
+{"id":"dadb185b-729d-4a25-bc94-1d7c6e5f8226","name":"Adasal Denizcilik - Ship Agency","role":"agent","lat":36.5548,"lon":36.1571,"web":"http://www.adasal.com/","tel":"+903266120344","address":"727. Sokak 15A, İskenderun","seen":"2026-12-07"},
+{"id":"defe0148-bab4-4448-8530-c9fcab417591","name":"Euromar Shipping Agent","role":"agent","lat":36.591,"lon":36.1579,"web":"http://www.europeanmaritime.com/","address":"Tayfur Sokmen Bul, İskenderun","seen":"2026-12-07"},
+{"id":"e58e74e6-9b4f-4971-acc0-dc53d5bd3894","name":"NEPTUN Shipping Marine Safety Service","role":"maritime","lat":36.5792,"lon":36.1839,"address":"Muradiye Mah, Hatay","seen":"2025-10-08"}
+]

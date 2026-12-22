@@ -1,0 +1,5 @@
+[
+{"id":"30034af8-2a8d-4d1e-b9b6-5e1165976cd3","name":"Navegação Guarita","role":"maritime","lat":-29.9755,"lon":-51.2018,"web":"https://www.guaritasa.com.br/","tel":"+555133758000","address":"R. Saco do Cabral, 431, Porto Alegre","seen":"2026-12-07"},
+{"id":"6b853b4c-4a4e-42fa-a8bc-95ef937fc41d","name":"Navegação Gaúcha Mineracao e Comércio de Areia","role":"maritime","lat":-29.8808,"lon":-51.247,"tel":"+555134795054","address":"Rua Berto Círio, 7000, Canoas","seen":"2026-12-07","unsure":true},
+{"id":"d19634ae-dd79-4584-a267-6f18903fbd20","name":"Navegação e Comércio Lageado","role":"maritime","lat":-29.9115,"lon":-51.2,"tel":"+555133379121","address":"R. Santo Antônio dos Pobres, 100, Canoas","seen":"2026-12-07","unsure":true}
+]

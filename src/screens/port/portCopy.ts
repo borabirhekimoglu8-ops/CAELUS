@@ -24,7 +24,6 @@ export interface PortCopy {
   readonly entryTitle: string;
   readonly conditional: string;
   readonly allPapers: (n: number) => string;
-  readonly agentsTitle: string;
   readonly agentsNote: (n: number, verified: number) => string;
   readonly verified: string;
   readonly allRecords: (n: number) => string;
@@ -72,8 +71,7 @@ export const PORT_COPY: Record<CaelusLocale, PortCopy> = {
     entryTitle: 'Limana girmek',
     conditional: 'koşullu',
     allPapers: (n) => `${n} belgenin hepsi`,
-    agentsTitle: 'Acenteler ve şirket kayıtları',
-    agentsNote: (n, v) => `${n} şirket kaydı, iki ayrı kaynakla doğrulanan ${v}.`,
+      agentsNote: (n, v) => `${n} şirket kaydı, iki ayrı kaynakla doğrulanan ${v}.`,
     verified: 'doğrulandı',
     allRecords: (n) => `${n} kaydın hepsi`,
     warningsNone: 'Kaynaklar cevap verdi; bu çevrede etkin uyarı yok.',
@@ -118,8 +116,7 @@ export const PORT_COPY: Record<CaelusLocale, PortCopy> = {
     entryTitle: 'Entering the port',
     conditional: 'conditional',
     allPapers: (n) => `All ${n} papers`,
-    agentsTitle: 'Agents and company records',
-    agentsNote: (n, v) => `${n} company records, ${v} confirmed by two separate sources.`,
+      agentsNote: (n, v) => `${n} company records, ${v} confirmed by two separate sources.`,
     verified: 'confirmed',
     allRecords: (n) => `All ${n} records`,
     warningsNone: 'The sources answered; no warning in force around here.',
@@ -164,8 +161,7 @@ export const PORT_COPY: Record<CaelusLocale, PortCopy> = {
     entryTitle: 'Είσοδος στο λιμάνι',
     conditional: 'υπό όρους',
     allPapers: (n) => `Και τα ${n} έγγραφα`,
-    agentsTitle: 'Πράκτορες και εταιρικές εγγραφές',
-    agentsNote: (n, v) => `${n} εταιρικές εγγραφές, ${v} επιβεβαιωμένες από δύο ξεχωριστές πηγές.`,
+      agentsNote: (n, v) => `${n} εταιρικές εγγραφές, ${v} επιβεβαιωμένες από δύο ξεχωριστές πηγές.`,
     verified: 'επιβεβαιωμένο',
     allRecords: (n) => `Και οι ${n} εγγραφές`,
     warningsNone: 'Οι πηγές απάντησαν· καμία προειδοποίηση σε ισχύ εδώ γύρω.',
@@ -210,8 +206,7 @@ export const PORT_COPY: Record<CaelusLocale, PortCopy> = {
     entryTitle: 'Entrer au port',
     conditional: 'sous condition',
     allPapers: (n) => `Les ${n} documents`,
-    agentsTitle: 'Agents et sociétés enregistrées',
-    agentsNote: (n, v) => `${n} sociétés enregistrées, ${v} confirmées par deux sources distinctes.`,
+      agentsNote: (n, v) => `${n} sociétés enregistrées, ${v} confirmées par deux sources distinctes.`,
     verified: 'confirmé',
     allRecords: (n) => `Les ${n} sociétés`,
     warningsNone: 'Les sources ont répondu ; aucun avis en vigueur autour d’ici.',

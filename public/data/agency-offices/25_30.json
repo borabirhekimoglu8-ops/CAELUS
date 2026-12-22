@@ -1,0 +1,10 @@
+[
+{"id":"3ec9ab6d-797b-429c-bf71-301c1dd1c356","name":"Dynamex Shipping Services","role":"maritime","lat":29.9448,"lon":32.5679,"tel":"+201020605388","address":"8 El-Gesh street, السويس","seen":"2026-12-07","unsure":true},
+{"id":"4823c45a-9710-4715-add0-029373ce86ec","name":"سنترال السويس الملاحه","role":"maritime","lat":29.966,"lon":32.548,"address":"بجوار مجمع المحاكم, السويس","seen":"2026-12-07"},
+{"id":"6201be53-7815-45a1-a50d-4bbdd91506af","name":"شركة أمير البحار للتوكيلات الملاحية","role":"agent","lat":27.2312,"lon":33.8437,"web":"http://amerelbehar.ml/","tel":"+201006569314","address":"البحر، الغردقة،, الغردقة","seen":"2026-12-07"},
+{"id":"70f21056-9678-40d5-93cc-8b4be73bc03d","name":"Beacon Ship Agents","role":"agent","lat":29.5337,"lon":34.9416,"web":"http://beaconagents.com/","tel":"+972526702141","address":"EILAT PORT, אילת","seen":"2026-12-07"},
+{"id":"7bf5f908-ca0e-45f5-b0a2-9f5ae2482d64","name":"Eco-Shipping","role":"maritime","lat":29.5513,"lon":34.9476,"web":"https://eco-shipping.com/containers","tel":"+972555070156","address":"Rue Eilot, אילת","seen":"2026-11-30","unsure":true},
+{"id":"8d006902-6032-4222-9e14-1a67c9f9c347","name":"Mediterranean Shipping Company","role":"maritime","lat":29.9395,"lon":32.5615,"web":"https://www.msc.com/en/local-information/africa/egypt?utm_source=bingplaces&utm_medium=organic&utm_campaign=local&utm_office=MSC-SUEZ-EGYPT#Offices","tel":"+20623303987","address":"28 Gohar El Kayed Street, PORT TEWFIK","seen":"2025-05-13"},
+{"id":"a0c711dc-32b9-4fe2-b0fc-b99e7dfce45f","name":"Mediterranean Shipping Company","role":"maritime","lat":29.4017,"lon":32.1848,"web":"https://www.msc.com/en/local-information/africa/egypt?utm_source=bingplaces&utm_medium=organic&utm_campaign=local&utm_office=MSC-SOKHNA-EGYPT#Offices","tel":"+2034884000","address":"Dp world shipping agencies building ,3rd floor, SOKHNA PORT","seen":"2025-05-13"},
+{"id":"e06ac900-fccc-4042-9285-f9895c600898","name":"Egy Trans Shipping Service","role":"maritime","lat":29.9714,"lon":32.5368,"tel":"+201003008835","address":"21 شارع النيل, السويس","seen":"2026-12-07","unsure":true}
+]

@@ -1,0 +1,12 @@
+[
+{"id":"287981d3-03f6-4d52-858b-cce4a3344e4a","name":"Lian Lestari PT Pelayaran","role":"maritime","lat":-2.9667,"lon":104.7886,"tel":"+62711716520","address":"Jl. R. E. Martadinata No.12, Palembang","seen":"2026-12-07","unsure":true},
+{"id":"560c9417-2619-46fa-981f-a0d9109fe9ab","name":"Maskapai Pelayaran Pulau Laut","role":"maritime","lat":-0.9623,"lon":100.3595,"tel":"+6275132958","address":"Jalan Pulau Karam 90, Padang","seen":"2026-12-07"},
+{"id":"57f477d2-e71e-44b1-a87f-c3a2f6376301","name":"Perusahaan Pelayaran Bahtera Citra Mandiri","role":"maritime","lat":-0.9553,"lon":100.3674,"tel":"+62751840737","address":"Jalan MH Thamrin 54, Padang","seen":"2026-12-07","unsure":true},
+{"id":"7b236184-8892-433b-9c17-5cc4cb636e16","name":"Smk Pelayaran Padang","role":"maritime","lat":-0.9414,"lon":100.357,"tel":"+6282268824997","address":"Jalan Bandar Purus 1, Padang","seen":"2026-11-02"},
+{"id":"8c953efc-98ec-43e5-bba1-fecefd6120c5","name":"Pelayaran Rakyat PT","role":"maritime","lat":-2.9783,"lon":104.7844,"tel":"+62711711957","address":"Jalan Mangkubumi 459, Palembang","seen":"2026-12-07"},
+{"id":"96fd1dc6-d232-40ef-a176-ab54f749cd5a","name":"Duta Bahari Pratama PT Pelayaran","role":"maritime","lat":-2.9786,"lon":104.7497,"tel":"+62711362190","address":"Jalan Kapt A Rivai 52, Palembang","seen":"2026-12-07"},
+{"id":"a13be207-5100-4fa3-ac22-ad7e95dad702","name":"Parnaraya Nusantara PT Pelayaran","role":"maritime","lat":-0.995,"lon":100.3756,"web":"http://www.parnaraya.com","tel":"+6275161660","address":"Jalan Tj Periuk 40, Padang","seen":"2026-12-07"},
+{"id":"cc8fab37-78be-4612-ad8f-666329a64263","name":"Adovelin Raharja Shipping PT","role":"maritime","lat":-2.9666,"lon":104.7887,"tel":"+62711310975","address":"Jalan Laks L RE Martadinata 1, Palembang","seen":"2026-11-16"},
+{"id":"ccb3bb32-47ba-4377-bb09-59cf1f476eb7","name":"Mediterranean Shipping Company S.A. (MSC)","role":"maritime","lat":-2.9689,"lon":104.7849,"address":"Jl. R.E.Martadinata No.1C, Palembang","seen":"2026-10-07"},
+{"id":"f671afd8-7bfc-4ddf-b832-f60e9c4f8f58","name":"Oni PT Pelayaran","role":"maritime","lat":-2.9819,"lon":104.7646,"web":"http://www.pelayaran-oni.com","tel":"+62711312232","address":"Jl. Segaran No.244 A, Palembang","seen":"2026-12-07"}
+]

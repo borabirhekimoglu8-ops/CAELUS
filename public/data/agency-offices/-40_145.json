@@ -1,0 +1,10 @@
+[
+{"id":"14d79f5c-185d-4851-990b-1b502b9c3507","name":"Flinders Shipbrokers","role":"maritime","lat":-37.8557,"lon":145.0208,"web":"http://Www.flinders-Shipbrokers.com/","tel":"+61395096645","address":"1002/1004 High St, Melbourne","seen":"2026-12-07"},
+{"id":"2e20c138-6823-4d4c-adce-7d8527aeaad6","name":"Ceylon Shipping Lines Australia","role":"maritime","lat":-37.9924,"lon":145.1958,"web":"http://www.ceylonshippinglines.com.au/","tel":"+61411700742","address":"Unit 10/2 Dingley Ave, Melbourne","seen":"2026-12-07"},
+{"id":"494e9d1f-dfb6-4bc1-b466-7898e80a4927","name":"Litisha Winona Shipping Pty Ltd.","role":"maritime","lat":-37.6941,"lon":145.0225,"tel":"+61401049295","address":"7 Dalton Rd, Melbourne","seen":"2026-12-07","unsure":true},
+{"id":"736bc2c0-7a42-46d3-bcae-8d41f63fbcf5","name":"Nautical Net Shipping","role":"maritime","lat":-37.7812,"lon":145.163,"web":"https://www.nauticalnet.com.au/","tel":"+61370479848","address":"4/261 Blackburn Rd, Melbourne","seen":"2026-12-07"},
+{"id":"73efc965-1f0b-4bd1-a044-29a62b61a008","name":"Tuong An Shipping Express","role":"maritime","lat":-37.9526,"lon":145.1522,"address":"292 Springvale Rd, Melbourne","seen":"2026-11-02"},
+{"id":"7432ba55-30ad-4208-ad9b-e898861a949c","name":"Slade Shipping Pty Ltd","role":"maritime","lat":-38.0249,"lon":145.3155,"tel":"+61387902358","address":"26-28 Verdun Dr, Melbourne","seen":"2026-11-02","unsure":true},
+{"id":"827cff49-1700-4b54-ab3b-1c92c73bc7c4","name":"Leadership Management Australasia","role":"maritime","lat":-37.8534,"lon":145.0427,"web":"http://leadershipmanagement.com.au/contact-us/","tel":"+61398221301","address":"1400 Malvern Rd, Melbourne","seen":"2026-12-07"},
+{"id":"c45e375f-38db-4edf-83bb-dec599d35aaf","name":"Custom Logistic Services Melbourne - Shipping to Pacific Islands","role":"maritime","lat":-38.0423,"lon":145.2264,"web":"http://www.shiptopacific.com.au/","tel":"+611300531730","address":"30 Volt Cct, Melbourne","seen":"2026-12-07"}
+]

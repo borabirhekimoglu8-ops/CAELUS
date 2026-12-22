@@ -1,0 +1,12 @@
+[
+{"id":"09c8acfb-12e2-4d91-9e48-62b6751e990e","name":"Unión de Estibadores","role":"supply","lat":19.0528,"lon":-104.3144,"tel":"+523143320020","address":"C. Juárez 244, Manzanillo","seen":"2026-12-07"},
+{"id":"1d10ec93-e433-4a69-be6b-09951ae02705","name":"Agencia Naviera Agunsa","role":"agent","lat":17.9651,"lon":-102.2164,"address":"Edificio Ocampo, Lázaro Cárdenas","seen":"2026-12-07"},
+{"id":"32f3bc7a-236b-47e6-be1a-c26f4abd241a","name":"Estibadores CROM","role":"supply","lat":17.9588,"lon":-102.2007,"address":"Av. rector Hidalgo y Vicente Guerrero #597, Ciudad Lázaro Cárdenas","seen":"2026-12-07"},
+{"id":"4a6911ef-d0c2-4832-a76b-7ed33280836e","name":"Agencia Naviera CMA CGM","role":"agent","lat":19.0817,"lon":-104.2898,"address":"BOULEVARD LICENCIADO MIGUEL DE LA MADRID HURTADO Int. 448, Manzanillo","seen":"2026-12-07"},
+{"id":"98635a12-d33e-4886-a7f0-653da55bae42","name":"Global Shipping Services Sa De Cv","role":"maritime","lat":17.953,"lon":-102.1915,"address":"Avenida Lázaro Cárdenas 2305, Ciudad Lázaro Cárdenas","seen":"2026-12-07"},
+{"id":"a3fe4f32-c7ee-433b-ba8d-103fdef1b47b","name":"CIMA Shipping mx","role":"maritime","lat":19.1086,"lon":-104.2629,"web":"https://www.cimashipping.com.mx/cimashipping/code/#!/index","tel":"+523141009179","address":"Carretera Manzanillo-Tecomán 5, Manzanillo","seen":"2026-11-30"},
+{"id":"bd19b7ce-9651-4798-9a5f-46a11c46ea6d","name":"Mediterranean Shipping Company","role":"maritime","lat":19.0574,"lon":-104.3032,"web":"https://www.msc.com/en/local-information/america/mexico?utm_source=bingplaces&utm_medium=organic&utm_campaign=local&utm_office=MSC-MANZANILLO-MEXICO#Offices","tel":"+525550917070","address":"salagua Ave. Elias Zamora Verduzco 2168, Plaza Coral L8., MANZANILLO","seen":"2025-05-13"},
+{"id":"cd1a9f79-d76b-47dc-9cf7-23bcde055efc","name":"El Estibador","role":"supply","lat":19.0541,"lon":-104.3151,"tel":"+523143365006","address":"Av. Morelos, Manzanillo","seen":"2026-12-07"},
+{"id":"dd535e1a-cc4d-4e71-b9b2-d842246587ed","name":"Mediterranean Shipping Company","role":"maritime","lat":17.9632,"lon":-102.2163,"web":"https://www.msc.com/en/local-information/america/mexico?utm_source=bingplaces&utm_medium=organic&utm_campaign=local&utm_office=MSC-LAZARO-CARDENAS-MEXICO#Offices","tel":"+525550917070","address":"Av. de los Cocos 254 Col. 3er Sector Fidelac, LAZARO CARDENAS","seen":"2025-05-13"},
+{"id":"f00c4688-8bb5-4024-8702-0432ba1698e7","name":"Estibador, Malecón De Manzanillo, Col","role":"supply","lat":19.0536,"lon":-104.3156,"address":"Manzanillo","seen":"2026-11-30"}
+]

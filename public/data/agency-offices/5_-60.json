@@ -1,0 +1,17 @@
+[
+{"id":"07890c0e-0ec8-465c-a4fd-6edb8ad1b39f","name":"Inter-Continental Shipping Guyana Inc.","role":"maritime","lat":6.8109,"lon":-58.1573,"web":"http://www.icslguyana.com/","address":"#7 North Road, Georgetown","seen":"2026-11-16"},
+{"id":"370d52a3-1708-4ad7-beba-8c91fb863f39","name":"COSCO Shipping Lines","role":"maritime","lat":5.8111,"lon":-55.1685,"tel":"+597403546","address":"Havenlaan Zuid 12, Paramaribo","seen":"2026-12-07"},
+{"id":"3c71bd85-68f5-45e1-a588-0cb67c0460ad","name":"Saro Shipping NV","role":"maritime","lat":5.7935,"lon":-55.1692,"web":"http://www.saroshipping.com/","tel":"+5978797565","address":"Ramnarain Oemrawweg 17, Paramaribo","seen":"2026-12-07"},
+{"id":"40020120-3a72-4c23-b44c-241c5f04287b","name":"Ambrose Shipping & Logistics","role":"maritime","lat":6.7029,"lon":-58.1848,"tel":"+5926679521","address":"Lot 1 Public Road La Penitence , Georgetown","seen":"2026-12-07"},
+{"id":"40a89677-27b9-464b-97eb-b0575953ca8d","name":"Interglobe Shipping NV","role":"maritime","lat":5.8149,"lon":-55.184,"web":"http://www.tropicsshipping.com/","tel":"+597497979","address":"No 6 Second Floor, Franchepanestraat, Paramaribo","seen":"2026-12-07","unsure":true},
+{"id":"530d27b6-496b-4db5-908d-b73cad5da8e5","name":"West Tech Shipping Guyana","role":"maritime","lat":6.8082,"lon":-58.1607,"web":"https://www.westtechshipping.com/","tel":"+5926237575","address":"Croal St, Georgetown","seen":"2026-12-07"},
+{"id":"63a8a96a-5738-44e5-a1f0-13d5d7f1ffec","name":"Shipping Trade LTD","role":"maritime","lat":5.818,"lon":-55.1708,"tel":"+597402111","address":"Molenpad 49, Paramaribo","seen":"2026-12-07"},
+{"id":"6871041c-7964-42bd-bcf3-8d343c776131","name":"EZ Shipping and Procurement Services","role":"maritime","lat":6.8163,"lon":-58.1631,"web":"https://forms.gle/5npKLkXGUVJNGnTn9","tel":"+5926231100","address":"92 Middle St, Georgetown","seen":"2026-12-07","unsure":true},
+{"id":"7609c86d-b868-4255-9304-b976dcbf94de","name":"Laparkan Shipping","role":"maritime","lat":6.8074,"lon":-58.1672,"web":"http://www.laparkan.com/","address":"9 Lombard Street, Georgetown","seen":"2026-12-07"},
+{"id":"8e1120c1-8463-4001-8dd4-4c772a0755d4","name":"Suriname Shipping Agencies","role":"agent","lat":5.8174,"lon":-55.1672,"tel":"+597472945","address":"Zwartenhovenbrug Straat 242, Paramaribo","seen":"2026-12-07"},
+{"id":"9581b726-48ac-4ce0-b921-abbd32c3a125","name":"Zoon Online Shopping and Shipping","role":"maritime","lat":6.8146,"lon":-58.1569,"web":"http://www.zoonshop.com/","tel":"+5922319760","address":"288 Middle St, Georgetown","seen":"2026-12-07"},
+{"id":"b9c16711-d4a5-4f8a-b551-5d25ca7bfceb","name":"BAANK shipping","role":"maritime","lat":5.7976,"lon":-55.1733,"address":"Industrieweg Zuid 18, Paramaribo","seen":"2026-12-07"},
+{"id":"cd4e0cb1-5f22-45b7-b2e2-f2d0ac0d29a2","name":"Defreitas Shipping & Customs Brokerage","role":"maritime","lat":6.8155,"lon":-58.1555,"web":"https://dscustomsbrokerage.com/index.html","tel":"+5926097389","address":"349 East St, Georgetown","seen":"2026-12-07","unsure":true},
+{"id":"db44aaf3-119f-4e9c-bb18-980290f2a31a","name":"Zeyva Shipping N.V","role":"maritime","lat":5.8338,"lon":-55.1412,"web":"https://www.zeyvashipping.com/","tel":"+5978583544","address":"Henry J. Benjaminstraat 20a, Paramaribo","seen":"2026-12-07"},
+{"id":"ecfc508f-2047-4449-bf61-5d96e339e8e2","name":"PS Shipping and Customs Brokerage","role":"maritime","lat":6.8143,"lon":-58.1599,"web":"https://psscb.com/","tel":"+5926642528","address":"198 Camp St, Georgetown","seen":"2026-12-07"}
+]

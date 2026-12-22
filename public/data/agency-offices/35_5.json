@@ -1,0 +1,16 @@
+[
+{"id":"0a7ce49b-2883-4a91-8b3f-3a28637fbdf0","name":"Impresa Portuale Di Cagliari-compagnia Di Stivatoria-stevedoring Compa","role":"supply","lat":39.2138,"lon":9.1072,"tel":"+39070652898","address":"VIA RIVA DI PONENTE 3, CAGLIARI","seen":"2026-11-23"},
+{"id":"19c7b455-2228-4e3c-be60-9db228065bba","name":"Plaisant & C. Ship Agency S.r.l.","role":"agent","lat":39.9007,"lon":8.5868,"web":"http://www.plaisant.it/","tel":"+390783777061","address":"VIA GABRIELE D'ANNUNZIO 1, ORISTANO","seen":"2026-11-23"},
+{"id":"3b8d043b-b0ed-487f-82c8-798e4f767b71","name":"Portovesme Stazione Marittima","role":"maritime","lat":39.1985,"lon":8.3904,"address":"Portoscuso","seen":"2026-12-07"},
+{"id":"3bc46175-4a57-4941-806b-5772ab59d8ce","name":"Tharros Marittima S.r.l.","role":"maritime","lat":39.9174,"lon":8.6203,"web":"http://www.tharrosmarittima.it/","tel":"+39337819102","address":"PIAZZA PAPA GIOVANNI PAOLO II 2, ORISTANO","seen":"2026-11-23"},
+{"id":"5121d8a4-ff95-4067-aacb-f4706f4a3e63","name":"Cincotta Shipping Agency","role":"agent","lat":39.2131,"lon":9.1002,"web":"http://cincottashipping.com","tel":"+39070655395","address":"VIA SA PERDIXEDDA 18, CAGLIARI","seen":"2026-11-23"},
+{"id":"6161d766-86bf-4e52-97cd-7e9ac9b9936c","name":"Sarma Sarda Marittima (s.r.l.) Shipping Agency","role":"agent","lat":39.2133,"lon":9.1138,"tel":"+39070667941","address":"VIA ROMA 47, CAGLIARI","seen":"2026-11-23"},
+{"id":"7062383e-30f2-49d5-8977-c04e9668926a","name":"Efispau Shipping Agency","role":"agent","lat":39.2112,"lon":9.1177,"web":"http://www.efispaushipping.com/","tel":"+39070663851","address":"Viale Armando Diaz, 29, Cagliari","seen":"2026-12-07"},
+{"id":"9ced9d81-7c9d-4c5f-bade-a558fbd9d53f","name":"Riccardo Corrias Srl Agenzia Marittima","role":"agent","lat":39.2112,"lon":9.1177,"tel":"+39070658517","address":"VIALE ARMANDO DIAZ 29, CAGLIARI","seen":"2026-11-23"},
+{"id":"ae5e1f05-a193-46ef-8e6c-0b31be807538","name":"Agenzia Marittima D.d.services","role":"agent","lat":39.2117,"lon":9.1286,"tel":"+39070660650","address":"VIA STANISLAO CABONI 10, CAGLIARI","seen":"2026-11-23"},
+{"id":"c944fa4f-0fdd-4bc3-9cde-1f8800ec90f6","name":"Plaisant & C. Ship Agency Srl","role":"agent","lat":39.2146,"lon":9.1116,"web":"http://www.plaisant.it","tel":"+39070668208","address":"VIA ROMA 121, CAGLIARI","seen":"2026-11-23"},
+{"id":"f12d2f6d-96e0-4e50-8640-400e292fd16f","name":"Garcor Shipping Agenzia Marittima","role":"agent","lat":39.2113,"lon":9.1178,"tel":"+39070658517","address":"Viale Armando Diaz, 29, Cagliari","seen":"2025-07-24"},
+{"id":"f67f3696-24eb-4771-8249-cac78f36edfc","name":"Jp Shipping","role":"maritime","lat":39.2271,"lon":9.0983,"tel":"+39070668091","address":"PIAZZA L'UNIONE SARDA 39, CAGLIARI","seen":"2026-11-23"},
+{"id":"fa211996-87fe-4dbc-bdbb-64d7ba7e2fff","name":"Pons L.t.d. Shipping Agency","role":"agent","lat":39.2135,"lon":9.1137,"web":"http://www.ponsltd.com/","tel":"+390702044803","address":"VIA CONCEZIONE 3, CAGLIARI","seen":"2026-11-23"},
+{"id":"fbbdf442-cb35-4b53-ad9f-bb72882dd889","name":"Tharros Marittima S.r.l.","role":"maritime","lat":39.8659,"lon":8.5549,"web":"http://www.tharrosmarittima.it/","tel":"+39337819102","address":"Piazza Papa Giovanni Paolo II, 4, Oristano","seen":"2025-08-30"}
+]

@@ -1,0 +1,12 @@
+[
+{"id":"477e6d6c-0a23-4ac9-b492-e449d74af83a","name":"Supreme Business Shipping Agency","role":"agent","lat":18.45,"lon":-64.4333,"web":"http://www.SupremeBusinessShippingAgency.com/","tel":"+12845446937","address":"Baugher's Bay, Virgin Gorda South","seen":"2026-12-07"},
+{"id":"66437049-a7eb-44d6-be25-8a34300e02b4","name":"268 Online Mall and Shipping","role":"maritime","lat":17.1042,"lon":-61.8562,"tel":"+12687796100","address":"Fernie Dr Golden Grove Extension St. John's, Antigua","seen":"2026-12-07","unsure":true},
+{"id":"9cacef1a-2ba7-4da0-b9ff-f8bc1d67c0c7","name":"Tropical Shipping","role":"maritime","lat":17.1237,"lon":-61.8447,"address":"St. John's","seen":"2026-12-07","unsure":true},
+{"id":"a061326f-c8ae-4db6-a2ef-503f2f827820","name":"Brysons Shipping and Insurance","role":"maritime","lat":17.1353,"lon":-61.8364,"web":"https://www.brysonsantigua.com/","tel":"+12684801200","address":"Friars Hill Road, Saint John","seen":"2026-12-07"},
+{"id":"b78dfd78-b0f6-4221-8860-4fb12893e489","name":"Instant Shipping Services - ISS","role":"maritime","lat":18.0669,"lon":-63.0853,"web":"https://www.instagram.com/instantshipping/","tel":"+590690692037","address":"Rue de Galisbay 4a, Marigot","seen":"2026-12-07","unsure":true},
+{"id":"cda60662-0d24-493e-93d8-1f78b884e1f8","name":"Independence Shipping Agency - ISA SARL","role":"agent","lat":18.0781,"lon":-63.0802,"web":"http://www.independencesxm.com/en/","tel":"+17215870587","address":"Port de Galisbay, Marigot","seen":"2026-12-07"},
+{"id":"db010a5a-7149-4b7b-a452-bfa848ec8b92","name":"West Tech Shipping - St. Maarten","role":"maritime","lat":18.0345,"lon":-63.0639,"web":"http://www.westtechshipping.com/","tel":"+17215209378","address":"39 Wellington Road, Cul-de-Sac","seen":"2026-12-07"},
+{"id":"e808861c-b856-42e8-9a2c-16886c2b2531","name":"Global Shipping Cargo Box - GSCB","role":"maritime","lat":17.3,"lon":-62.7167,"web":"http://www.globalshippingskb.com/","tel":"+18694655320","address":"CAP Southwell Site, Basseterre","seen":"2026-12-07"},
+{"id":"f470879b-19a8-4a7c-bec2-c1acba462380","name":"Laparkan Shipping & Money Transfer","role":"maritime","lat":17.1242,"lon":-61.8446,"web":"http://www.laparkan.com/","tel":"+12685625314","address":"Popeshead Street, Saint John's","seen":"2025-09-27"},
+{"id":"fad38d2f-c245-41a7-bfc7-74ba3816f474","name":"West Tech Shipping - St. Kitts","role":"maritime","lat":17.2976,"lon":-62.7744,"web":"http://www.westtechshipping.com/","tel":"+18694658447","address":"Fort Street, Basseterre","seen":"2026-10-12"}
+]

@@ -1,0 +1,71 @@
+name: CAELUS World Data — Agency offices (monthly)
+
+# Reads the newest Overture Maps places release (public, no key) and publishes the shipping offices
+# around the world's ports as `world-data-latest/agency-offices.json`. The site build takes it when it
+# is newer than the list in the repository. A failed or thin run publishes nothing.
+
+on:
+  schedule:
+    - cron: "23 4 25 * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - ".github/workflows/agency-offices-build.yml"
+      - "scripts/extract-overture-places.py"
+      - "scripts/build-agency-offices.ts"
+      - "scripts/refresh-agency-offices.mjs"
+      - "src/domain/agents/officeRules.ts"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: agency-offices-build
+  cancel-in-progress: false
+
+jobs:
+  agency-offices:
+    name: Agency offices from Overture Maps
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: npm ci --no-audit --no-fund --ignore-scripts
+      - name: Install the Parquet reader
+        run: |
+          pip install --only-binary :all: pyarrow==27.0.0
+
+      - name: Read the newest release
+        id: read
+        run: echo "release=$(python scripts/extract-overture-places.py --out /tmp/candidates.ndjson)" >> "$GITHUB_OUTPUT"
+
+      - name: Build the office list
+        env:
+          RELEASE: ${{ steps.read.outputs.release }}
+        run: |
+          set -o pipefail
+          npx tsx scripts/build-agency-offices.ts --in /tmp/candidates.ndjson --release "$RELEASE" \
+            --out /tmp/agency-offices --pack /tmp/agency-offices.json | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish (world-data-latest)
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if ! gh release view world-data-latest >/dev/null 2>&1; then
+            gh release create world-data-latest --title "CAELUS world data packs" \
+              --notes "Scheduled world-data JSON packs. Failed runs publish nothing, so earlier packs stay live."
+          fi
+          gh release upload world-data-latest /tmp/agency-offices.json --clobber

@@ -1,0 +1,6 @@
+[
+{"id":"5478b74e-6223-459e-a5cd-bae7e3eb6a78","name":"Naviera Fluvial Colombiana Oficina Cartagena","role":"maritime","lat":10.3456,"lon":-75.4949,"tel":"+573145160500","address":"Cr. A Mamonal, Cartagena","seen":"2026-12-07"},
+{"id":"8a5d7cb4-120f-4c48-a7dd-f7647b562027","name":"Intermar Shipping S.A.S","role":"maritime","lat":10.4225,"lon":-75.5501,"web":"http://www.intermarshipping.com/es/","tel":"+573106571160","address":"Centro Plaza de la Aduana Edificio Andian, Cartagena","seen":"2026-12-07","unsure":true},
+{"id":"8b5272f2-8806-41c2-ad85-8134bec65be3","name":"Agencia Maritima Altamar","role":"agent","lat":10.4012,"lon":-75.5555,"web":"http://www.altamaragency.com/","tel":"+576056650505","address":"Torre Empresarial Protección, Carrera 3 6A-100, Cartagena","seen":"2026-10-12"},
+{"id":"8fdb3c37-f9e9-4fa8-bd91-7180cbd0d4a7","name":"Trading And Shipping Logistics","role":"maritime","lat":10.3982,"lon":-75.521,"web":"http://www.tslltda.com","tel":"+576056627223","address":"Bosque Tr 47 21-113 P-1 Of 1, Cartagena","seen":"2025-02-21"}
+]

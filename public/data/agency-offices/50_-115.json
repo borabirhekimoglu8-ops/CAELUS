@@ -1,0 +1,9 @@
+[
+{"id":"0efe0b92-45b1-410a-9c42-1fc3184f943f","name":"Big Rock Shipping","role":"maritime","lat":53.4693,"lon":-113.4815,"tel":"+17804312507","address":"9750 35 Ave NW, Edmonton","seen":"2025-07-14"},
+{"id":"6704cadb-7e5d-471c-8dba-8f1ddc8e2105","name":"Pan Meridian Shipping Air & Sea Ltd","role":"maritime","lat":51.0649,"lon":-113.9928,"web":"http://panmeridian.ca","tel":"+14032879188","address":"30-3103 14 Avenue NE, Calgary","seen":"2026-09-07"},
+{"id":"765dda1d-d3bc-4d58-abc0-306a11a86c41","name":"Canadian Stars Shipping","role":"maritime","lat":53.58,"lon":-113.4454,"web":"http://yp.ca/bus/101385510","tel":"+15879876901","address":"6725 124 Ave NW, Edmonton","seen":"2025-07-14"},
+{"id":"8a40b9cd-4956-4167-be74-d91231055ac5","name":"Econofast Shipping Systems","role":"maritime","lat":53.4905,"lon":-113.4838,"web":"http://www.econofast.com","tel":"+17804610578","address":"9742 54 Ave NW, Edmonton","seen":"2025-10-22"},
+{"id":"a908b3f7-0fd7-453b-ac1f-e2cfce858482","name":"Eyemesto Shipping","role":"maritime","lat":51.1642,"lon":-113.9617,"web":"https://shipping.eyemesto.com/","tel":"+19057817567","address":"60 Skyview Ranch Rd NE, Calgary","seen":"2026-10-12","unsure":true},
+{"id":"c368037f-3719-4218-9dee-c7eacd697105","name":"Global 360 Moving Delivery Shipping And Logistics","role":"maritime","lat":53.5014,"lon":-113.6814,"tel":"+17807085675","address":"8110 Gourlay Place NW, Edmonton","seen":"2025-09-14"},
+{"id":"ed944580-cf98-4f92-bace-ace504ff64fe","name":"Canadian General Shipping","role":"maritime","lat":53.5756,"lon":-113.6032,"tel":"+15879375575","address":"12230 163 Street Northwest, Edmonton","seen":"2026-12-07"}
+]

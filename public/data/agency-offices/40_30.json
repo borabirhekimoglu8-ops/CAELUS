@@ -1,0 +1,15 @@
+[
+{"id":"391c3023-0e00-4ab0-9855-3bf77e330f5f","name":"Miray International Shipping Agency & Trading Co.","role":"agent","lat":41.6371,"lon":32.3369,"web":"http://www.mirayshipping.com/","tel":"+903782275777","address":"İskele Caddesi 86, Bartın","seen":"2026-12-07"},
+{"id":"3f9a6c2f-2acf-4aa4-a523-b8bfedb3b0a1","name":"Deepwater Logistics & Shipping Agency","role":"agent","lat":41.4347,"lon":31.7419,"tel":"+903726660656","address":"Dr. Halim Tanyeri Caddesi Yalçın Apt. No:43/A Kat:1 No:1 KOZLU, Zonguldak","seen":"2025-03-30"},
+{"id":"48cd9759-eb00-42b4-8f8e-ac6bd8abb08a","name":"Giz Shipping Agency Giz Denizcilik","role":"agent","lat":41.2921,"lon":31.4072,"web":"http://www.gizshipping.com/","tel":"+903723230000","address":"Hastane Cad. Pruva Ofis No:8 K:2 D:8, Ereğli","seen":"2026-12-07"},
+{"id":"4a111982-189d-453d-b95d-601d8c28fbd5","name":"Oyak Denizcilik Ve Liman İşletmeleri A.Ş","role":"maritime","lat":41.2668,"lon":31.4207,"seen":"2026-10-12"},
+{"id":"56840679-3493-405c-98ab-b6c04c03278c","name":"Karasu Ship Agency","role":"agent","lat":41.1161,"lon":30.6759,"web":"http://karasushipagency.com/","tel":"+905427181541","address":"Yalı mah batıkaradeniz cad liman mevkii No : 93/1, Karasu","seen":"2026-10-12"},
+{"id":"5b123b01-0940-4b9a-a739-32474bbcd2ed","name":"Herbot denizcilik San.Tic Ltd Şti","role":"maritime","lat":41.8433,"lon":32.7301,"web":"http://www.herbotdenizcilik.com.tr/","tel":"+905434185319","address":"kargacak mahallesi çakmak caddesi geniş sok no 58 kurucaşile, Bartın","seen":"2026-12-07"},
+{"id":"8479b50b-ae2f-49b5-9f33-4d82be88b504","name":"Batı Karadeniz Sualtı Denizcilik Merkezi","role":"maritime","lat":41.4884,"lon":31.8402,"tel":"+905323136720","address":"Benzinlik Sk. No:7 D:a, Kilimli","seen":"2026-12-07"},
+{"id":"8df0f4f7-5b0f-4806-a860-244e8809e155","name":"TARZ Denizcilik","role":"maritime","lat":41.083,"lon":31.1039,"tel":"+905354800036","address":"Tekke Sokak 49, Akçakoca","seen":"2026-12-07"},
+{"id":"9c03e8ba-d983-4cc4-a6ab-a7f1ed69d062","name":"Batı Karadeniz Su Altı Denizcilik Amasra","role":"maritime","lat":41.7412,"lon":32.3765,"seen":"2026-12-07","unsure":true},
+{"id":"9c4fd686-ffb9-4590-8c3a-1ff261d4610c","name":"Art Tersane Denizcilik Ulaşım","role":"maritime","lat":41.897,"lon":32.9839,"tel":"+903668662222","address":"Murat Yenigün Cd. No:1, Cide","seen":"2026-12-07"},
+{"id":"9e2bd0c8-0cd6-4ee8-8693-0711a8d32fb0","name":"Sude Shipping","role":"maritime","lat":41.2836,"lon":31.4145,"web":"http://www.sudeshipping.com","tel":"+903723232332","address":"Atatürk Bulvarı 38C, Ereğli","seen":"2026-12-07"},
+{"id":"a7ae1799-5e72-4fc6-958c-0a59fcbb9195","name":"Ilkin Gıda Pazarlama Ship Supply","role":"supply","lat":41.4104,"lon":32.0888,"tel":"+905414554341","address":"Çaycuma Sanayi Sitesi, Çaycuma","seen":"2026-12-07"},
+{"id":"ac48c3d2-b6c9-432b-a232-030a40ca1caf","name":"SAMAR SHIP Agency","role":"agent","lat":41.1024,"lon":30.7005,"web":"http://www.samarshipagency.com/","tel":"+902647187098","address":"Yalı mahallesi 107 sokak no.28 D1 Karasu , Karasu","seen":"2026-12-07"}
+]

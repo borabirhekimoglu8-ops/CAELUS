@@ -11,6 +11,7 @@ import type { StageShip } from '../../world/data/ships';
 import { hullPolygon, wakeLine } from '../../world/layers/hull';
 import { mountWorldMap } from '../../world/mapHost';
 import { shipState } from '../../world/region';
+import type { PortAgent } from './portAgents';
 import type { PagePort, PortWarning } from './portLive';
 
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -38,6 +39,8 @@ const paints = (c: Colours): ReadonlyArray<readonly [layer: string, prop: string
   ['rings', 'line-color', c.coast],
   ['here', 'circle-color', c.text],
   ['ports', 'circle-color', c.live],
+  ['offices', 'circle-color', c.text],
+  ['offices', 'circle-stroke-color', c.water],
   ['wakes', 'line-color', c.live],
   ['hulls', 'fill-color', c.live],
   ['hull-lines', 'line-color', c.live],
@@ -59,6 +62,7 @@ function style(origin: string): maplibregl.StyleSpecification {
       ships: source(),
       shapes: source(),
       warnings: source(),
+      offices: source(),
     },
     layers: [
       { id: 'sea', type: 'background' },
@@ -70,6 +74,8 @@ function style(origin: string): maplibregl.StyleSpecification {
       { id: 'here', type: 'circle', source: 'rings', filter: ['==', ['geometry-type'], 'Point'], paint: { 'circle-radius': 3 } },
       { id: 'ports', type: 'circle', source: 'ports', paint: { 'circle-radius': ['interpolate', ['linear'], ['zoom'], 1, 1.1, 5, 2.4, 9, 4], 'circle-opacity': ['interpolate', ['linear'], ['zoom'], 1, 0.55, 6, 0.8] } },
       { id: 'warnings', type: 'circle', source: 'warnings', paint: { 'circle-radius': 6, 'circle-opacity': 0, 'circle-stroke-width': 1.5 } },
+      // The agencies' offices: small dark points ashore, the chosen one larger.
+      { id: 'offices', type: 'circle', source: 'offices', minzoom: 8, paint: { 'circle-radius': ['case', ['get', 'chosen'], 7, 2.6], 'circle-opacity': ['case', ['get', 'chosen'], 1, 0.7], 'circle-stroke-width': 1 } },
       { id: 'wakes', type: 'line', source: 'shapes', filter: ['==', ['geometry-type'], 'LineString'], paint: { 'line-width': 1.5, 'line-opacity': 0.55 } },
       { id: 'hulls', type: 'fill', source: 'shapes', minzoom: 12, filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'fill-opacity': 0.35 } },
       { id: 'hull-lines', type: 'line', source: 'shapes', minzoom: 12, filter: ['==', ['geometry-type'], 'Polygon'], paint: { 'line-width': 1 } },
@@ -98,20 +104,30 @@ function ring(at: { lat: number; lon: number }, nm: number): GeoJSON.Feature {
   return { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates } };
 }
 
+/** The words stand over the left of a wide screen, so the port goes to the right of them. */
+const besideWords = (map: maplibregl.Map, share = 0.36) => {
+  const width = map.getContainer().clientWidth;
+  return { left: width > 900 ? width * share : 0, right: 0, top: 0, bottom: 0 };
+};
+
 export interface PortMapProps {
   readonly port: PagePort | null;
   readonly ports: readonly PagePort[];
   readonly ships: readonly StageShip[];
   readonly warnings: readonly PortWarning[];
-  readonly chosenMmsi: string | null;
+  readonly offices: readonly PortAgent[];
+  readonly chosenAgent: PortAgent | null;
+  /** The chosen ship, or the ships of the chosen agent. */
+  readonly chosenMmsi: readonly string[];
   readonly onPickPort: (port: PagePort) => void;
   readonly onPickShip: (ship: StageShip | null) => void;
+  readonly onPickAgent: (agent: PortAgent) => void;
   readonly onCredit: (credit: string | null) => void;
   readonly words: { readonly zoomIn: string; readonly zoomOut: string; readonly scrollHint: string; readonly touchHint: string };
 }
 
 export default function PortMap(props: PortMapProps) {
-  const { port, ports, ships, warnings, chosenMmsi, onCredit, words } = props;
+  const { port, ports, ships, warnings, offices, chosenAgent, chosenMmsi, onCredit, words } = props;
   const container = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [ready, setReady] = useState(false);
@@ -152,14 +168,16 @@ export default function PortMap(props: PortMapProps) {
     map?.on('load', () => setReady(true));
     map?.on('click', (e) => {
       const near: [maplibregl.PointLike, maplibregl.PointLike] = [[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]];
-      const { ships: shown, ports: known, onPickPort, onPickShip } = latest.current;
-      const hit = map.queryRenderedFeatures(near, { layers: ['ships', 'ports'] });
+      const { ships: shown, ports: known, offices: firms, onPickPort, onPickShip, onPickAgent } = latest.current;
+      const hit = map.queryRenderedFeatures(near, { layers: ['ships', 'offices', 'ports'] });
       const ship = shown.find((s) => s.mmsi === hit.find((f) => f.layer.id === 'ships')?.properties.mmsi);
       const other = known.find((p) => p.unlocode === hit.find((f) => f.layer.id === 'ports')?.properties.unlocode);
-      if (ship || !other) onPickShip(ship ?? null);
+      const firm = firms.find((a) => a.id === hit.find((f) => f.layer.id === 'offices')?.properties.id);
+      if (firm && !ship) onPickAgent(firm);
+      else if (ship || !other) onPickShip(ship ?? null);
       else onPickPort(other);
     });
-    for (const layer of ['ships', 'ports']) {
+    for (const layer of ['ships', 'offices', 'ports']) {
       map?.on('mouseenter', layer, () => (map.getCanvas().style.cursor = 'pointer'));
       map?.on('mouseleave', layer, () => (map.getCanvas().style.cursor = ''));
     }
@@ -181,13 +199,17 @@ export default function PortMap(props: PortMapProps) {
 
   useEffect(() => {
     if (!ready) return;
-    put('ships', collection(ships.map((s) => point(s.lon, s.lat, { mmsi: s.mmsi, state: shipState(s), chosen: s.mmsi === chosenMmsi }))));
+    put('ships', collection(ships.map((s) => point(s.lon, s.lat, { mmsi: s.mmsi, state: shipState(s), chosen: chosenMmsi.includes(s.mmsi) }))));
     put('shapes', collection(ships.flatMap((s) => [hullPolygon(s), wakeLine(s)]).flatMap((geometry) => (geometry ? [{ type: 'Feature' as const, properties: {}, geometry }] : []))));
   }, [ready, ships, chosenMmsi]);
 
   useEffect(() => {
     if (ready) put('warnings', collection(warnings.flatMap((w) => w.points.map((p) => point(p.lon, p.lat, { id: w.id })))));
   }, [ready, warnings]);
+
+  useEffect(() => {
+    if (ready) put('offices', collection(offices.flatMap((a) => (a.lat === null || a.lon === null ? [] : [point(a.lon, a.lat, { id: a.id, chosen: a.id === chosenAgent?.id })]))));
+  }, [ready, offices, chosenAgent]);
 
   const unlocode = port?.unlocode ?? null;
   useEffect(() => {
@@ -212,13 +234,30 @@ export default function PortMap(props: PortMapProps) {
   useEffect(() => {
     const map = mapRef.current;
     if (!ready || !map) return;
-    // The words stand over the left of a wide screen, so the port goes to the right of them.
-    const left = map.getContainer().clientWidth > 900 ? map.getContainer().clientWidth * 0.36 : 0;
-    const padding = { left, right: 0, top: 0, bottom: 0 };
     const target = latest.current.port;
     const view = target ? portView(target) : null;
-    map.flyTo({ ...(view ? { center: [view.lon, view.lat] as [number, number], zoom: view.zoom } : worldView(map.getContainer())), padding, duration: 1800 });
+    map.flyTo({ ...(view ? { center: [view.lon, view.lat] as [number, number], zoom: view.zoom } : worldView(map.getContainer())), padding: besideWords(map), duration: 1800 });
   }, [ready, unlocode]);
+
+  // Choosing an agent brings its office and its ships into view together.
+  const agentId = chosenAgent?.id ?? null;
+  useEffect(() => {
+    const map = mapRef.current;
+    const { chosenAgent: a, chosenMmsi: ids, ships: near, port: home } = latest.current;
+    if (!ready || !map || !a) return;
+    const at = near.filter((s) => ids.includes(s.mmsi)).map((s) => [s.lon, s.lat]);
+    if (a.lat !== null && a.lon !== null) at.push([a.lon, a.lat]);
+    if (at.length === 0) return;
+    // One office alone on the water says nothing: the port itself stays in view beside it.
+    if (home) at.push([home.lon, home.lat]);
+    const lons = at.map((p) => p[0]);
+    const lats = at.map((p) => p[1]);
+    const box: [number, number, number, number] = [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
+    // Every point has to be readable here, so the whole of the words' shade is kept free.
+    const clear = besideWords(map, 0.52);
+    const zoom = map.cameraForBounds(box, { padding: { top: 140, bottom: 70, right: 80, left: Math.max(70, clear.left - (map.getPadding().left ?? 0) + 40) }, maxZoom: 13 })?.zoom;
+    map.flyTo({ center: [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2], ...(zoom === undefined ? {} : { zoom }), padding: clear, duration: 1200 });
+  }, [ready, agentId]);
 
   return (
     <>
