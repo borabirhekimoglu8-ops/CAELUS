@@ -38,6 +38,7 @@ const BY_ISO2 = new Map<string, PscCountryEntry>(
 );
 
 export const PSC_DATA_VERSION = pscData.version;
+export const PSC_UPDATED_UTC = pscData.updatedUtc;
 export const PSC_ALL_REGIMES: readonly PscRegimeMeta[] = Object.values(REGIMES);
 export const PSC_ALL_COUNTRIES: readonly PscCountryEntry[] = COUNTRIES;
 

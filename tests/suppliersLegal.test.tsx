@@ -53,6 +53,13 @@ describe('Tedarikçi, Otorite ve Hukuk motorları', () => {
     expect(gr.length).toBeGreaterThan(0);
     expect(tr.every((a) => a.country === 'TR')).toBe(true);
     expect(filterAuthorities({ country: 'GR', query: 'Λιμενικό' }).length).toBeGreaterThanOrEqual(1);
+
+    // Dünya: Türkiye ve Yunanistan dışındaki ülkeler de kaynağı ve tarihiyle listelenir.
+    const all = filterAuthorities({ country: 'ALL', query: '' });
+    expect(new Set(all.map((a) => a.country)).size).toBeGreaterThanOrEqual(140);
+    expect(filterAuthorities({ country: 'SG', query: '' })[0].officialDomain).toBe('mpa.gov.sg');
+    expect(filterAuthorities({ country: 'KE', query: '' })).toHaveLength(1);
+    expect(all.every((a) => a.officialDomain && /^\d{4}-/.test(a.asOfIso))).toBe(true);
   });
 
   it('AB 1177/2010 eşikleri ve 4 dilli resmi yazışma dilleri karışmadan üretilir', () => {
