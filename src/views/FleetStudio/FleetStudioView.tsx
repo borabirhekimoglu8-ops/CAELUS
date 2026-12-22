@@ -394,8 +394,14 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   const firstOpen = stageDone.findIndex((d) => !d);
   const stageStatus: StageStatus[] = stageDone.map((d, i) => (d ? 'done' : i === firstOpen ? 'active' : 'todo'));
   // The step that becomes current opens by itself; earlier steps stay as the user left them.
+  // The ship step stays open while its size is still missing or somebody is typing in its form: it used
+  // to fold away after the first letter of the name, taking the size boxes with it.
   useEffect(() => {
-    setOpenStage(firstOpen === -1 ? 4 : firstOpen + 1);
+    const next = firstOpen === -1 ? 4 : firstOpen + 1;
+    const typingShip = Boolean(document.activeElement?.closest('[data-testid="fleet-vessel-form-section"]'));
+    setOpenStage((cur) => (cur === 2 && next > 2 && (!sizeKnown || typingShip) ? 2 : next));
+    // Only a change of step moves the plan; sizeKnown alone must not.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firstOpen]);
 
   const applySealedParticulars = (rec: SealedFleetVesselRecord) => {
@@ -1411,7 +1417,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                   margin: 0,
                   fontSize: '14px',
                   fontWeight: 700,
-                  color: 'var(--caelus-ink-primary)',
+                  color: '#F8FAFC',
                   letterSpacing: '-0.01em',
                 }}
               >
@@ -2060,7 +2066,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                   </div>
                 )}
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--caelus-ink-primary)', lineHeight: 1.35 }}>
+                  <div style={{ fontSize: '12px', fontWeight: 600, color: '#F8FAFC', lineHeight: 1.35 }}>
                     {tf('fleet-photo-dropzone')}
                   </div>
                   {forgeStatusMsg && (
@@ -2158,7 +2164,7 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                   }}
                 />
                 <Box size={18} color="#38BDF8" />
-                <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--caelus-ink-primary)' }}>
+                <span style={{ fontSize: '12px', fontWeight: 600, color: '#F8FAFC' }}>
                   {tf('studio-cad-dropzone')}
                 </span>
               </div>

@@ -271,6 +271,9 @@ describe('CAELUS NEON — Fleet Studio, Adaptive Photo-to-GLB/OpenUSD, Ada SPARK
     await waitFor(() => expect(missing()).not.toContain('company profile'));
 
     fireEvent.change(screen.getByTestId('fleet-imo-input'), { target: { value: '9074729' } });
+    // Name and IMO are in, the size is not: the step with the size boxes stays open.
+    expect(screen.getByTestId('fleet-stage-card-2')).toHaveAttribute('data-status', 'done');
+    expect(screen.getByTestId('fleet-loa-input')).toBeVisible();
     fireEvent.change(screen.getByTestId('fleet-loa-input'), { target: { value: '42' } });
     fireEvent.change(screen.getByTestId('fleet-beam-input'), { target: { value: '11.2' } });
     fireEvent.change(screen.getByTestId('fleet-draft-input'), { target: { value: '2.1' } });
