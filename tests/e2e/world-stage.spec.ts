@@ -100,6 +100,7 @@ test.describe('world stage (world_stage)', () => {
     await expect(line).toContainText('fixture-wind');
     await page.mouse.click(640, 520);
     await expect(line).toContainText(/\d\.\d kn/);
+    await expect(page.getByTestId('world-stage-sun')).toContainText(/Daylight|Twilight|Night/);
     await page.waitForTimeout(1500);
     await proof(page, '4-wind.png');
     expect(errors).toEqual([]);
