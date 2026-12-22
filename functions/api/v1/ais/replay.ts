@@ -165,9 +165,18 @@ export async function onRequestGet(
       .all<ReplayRow>(),
     db
       .prepare(
-        `SELECT MIN(observed_utc) AS first_obs,
-                COUNT(DISTINCT substr(observed_utc, 1, 10)) AS distinct_days
-           FROM ais_track_points`
+        // Buckets are observed_utc rounded down to 10 minutes, so the first bucket holds the first fix.
+        // Steps from day to day on the bucket index: this runs on every move of the replay slider.
+        `WITH RECURSIVE days(day) AS (
+           SELECT substr(MIN(bucket_utc), 1, 10) FROM ais_track_points
+           UNION ALL
+           SELECT (SELECT substr(MIN(p.bucket_utc), 1, 10) FROM ais_track_points p
+                    WHERE p.bucket_utc >= date(days.day, '+1 day'))
+             FROM days WHERE days.day IS NOT NULL
+         )
+         SELECT (SELECT MIN(observed_utc) FROM ais_track_points
+                  WHERE bucket_utc = (SELECT MIN(bucket_utc) FROM ais_track_points)) AS first_obs,
+                (SELECT COUNT(day) FROM days) AS distinct_days`
       )
       .first<FirstObsRow>(),
     db

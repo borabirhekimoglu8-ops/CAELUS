@@ -37,6 +37,11 @@ test.describe('Task 11 PR 3 (`new_menu`) — Ship / Port / Voyage Pages, Sefer W
       }
     });
 
+    // A slow ETA source must not hide what is already on the device (the certificate ring).
+    await page.route('**/api/v1/voyage/eta**', async (r) => {
+      await new Promise((f) => setTimeout(f, 12_000));
+      await r.continue().catch(() => {});
+    });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
 

@@ -134,6 +134,28 @@ test.describe('world stage (world_stage)', () => {
     await expect(page.getByTestId('world-stage-history-unread')).toContainText('unknown');
   });
 
+  test('draws the harbour where it is published and says unknown where it is not', async ({ page }) => {
+    const quay = { type: 'Feature', properties: { kind: 'quay' }, geometry: { type: 'LineString', coordinates: [[4.05, 51.95], [4.12, 51.96]] } };
+    await page.route('**/api/v1/sea-twin/port-twin?port=NLRTM&layer=osm', (route) => route.fulfill({ json: { ok: true, features: [quay], attribution: '© OpenStreetMap contributors (ODbL)' } }));
+    const errors = await open(page, 'world_stage');
+    const search = page.getByPlaceholder(/Search ports/);
+    await search.fill('NLRTM');
+    await page.getByRole('button', { name: /NLRTM/ }).first().click();
+    await expect(page.getByTestId('world-stage-port-shape')).toContainText('OpenStreetMap');
+    // The live feed does not look at Rotterdam, so its ships are unknown, not none.
+    await expect(page.getByTestId('world-stage-region')).toContainText('unknown');
+    await page.waitForTimeout(7000);
+    await proof(page, '3-port.png');
+
+    // A port in another continent, with no drawing and no live ships, is the same screen.
+    await page.getByTestId('world-stage-planet').click();
+    await search.fill('BRSSZ');
+    await page.getByRole('button', { name: /BRSSZ/ }).first().click();
+    await expect(page.getByTestId('world-stage-port-shape')).toContainText('unknown');
+    await expect(page.getByTestId('world-stage-region')).toContainText('unknown');
+    expect(errors).toEqual([]);
+  });
+
   test('counts the ships of a region, and says unknown where the feed does not look', async ({ page }) => {
     await open(page, 'world_stage');
     await page.getByTestId('world-stage-region-go').click();
