@@ -364,6 +364,35 @@ describe('Prompt 26.1: AIS history store (D1 recorder, cap, retention, coverage)
     }
   });
 
+  it('shares the distinct ship count between edge locations through KV and recounts after a day', async () => {
+    const db = createD1();
+    await ensureD1Schema(db);
+    const seen: string[] = [];
+    const spied = { ...db, prepare: (sql: string) => (seen.push(sql), db.prepare(sql)) };
+    const store = new Map<string, Uint8Array>();
+    const kv = {
+      get: async (key: string) => (store.get(key)?.slice().buffer as ArrayBuffer | undefined) ?? null,
+      put: async (key: string, value: ArrayBuffer | Uint8Array) => void store.set(key, new Uint8Array(value)),
+      delete: async (key: string) => void store.delete(key),
+    };
+    const scans = () => seen.filter((sql) => /COUNT\(DISTINCT mmsi\)/.test(sql)).length;
+    vi.useFakeTimers({ now: Date.parse('2026-12-22T00:00:00.000Z'), toFake: ['Date'] });
+    try {
+      // No `caches` here, so each call stands for an edge location that has not counted yet.
+      await readAisHistoryCoverage(spied, kv);
+      await readAisHistoryCoverage(spied, kv);
+      expect(scans()).toBe(1);
+      vi.setSystemTime(Date.parse('2026-12-23T00:00:01.000Z'));
+      await readAisHistoryCoverage(spied, kv);
+      expect(scans()).toBe(2);
+      store.set('cache:ais-distinct-ships:v1', new TextEncoder().encode('not json'));
+      await readAisHistoryCoverage(spied, kv);
+      expect(scans()).toBe(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('enforces the 35,000 writes/day cap via ais_history_coverage and logs caelus_ais_history_cap', async () => {
     const db = createD1();
     await ensureD1Schema(db);
@@ -427,13 +456,13 @@ describe('Prompt 26.1: AIS history store (D1 recorder, cap, retention, coverage)
     warnSpy.mockRestore();
   });
 
-  it('prunes track points older than 8 days and port calls older than 400 days while keeping newer records', async () => {
+  it('prunes track points older than 21 days and port calls older than 400 days while keeping newer records', async () => {
     const db = createD1();
     await ensureD1Schema(db);
     db.raw.exec(`
       INSERT INTO ais_track_points (mmsi, bucket_utc, lat, lon, sog_kn, cog_deg, nav_status, source, observed_utc) VALUES
-        ('111000001', '2026-12-10T00:00:00.000Z', 38.0, 26.0, 10.0, 90.0, 0, 'openwaters', '2026-12-10T00:02:00.000Z'),
-        ('111000002', '2026-12-19T00:00:00.000Z', 38.1, 26.1, 10.0, 90.0, 0, 'openwaters', '2026-12-19T00:02:00.000Z');
+        ('111000001', '2026-11-30T11:50:00.000Z', 38.0, 26.0, 10.0, 90.0, 0, 'openwaters', '2026-11-30T11:52:00.000Z'),
+        ('111000002', '2026-11-30T12:10:00.000Z', 38.1, 26.1, 10.0, 90.0, 0, 'openwaters', '2026-11-30T12:12:00.000Z');
       INSERT INTO ais_port_calls (mmsi, imo, ship_type, unlocode, arrived_utc, departed_utc, source) VALUES
         ('111000001', '9074729', 60, 'TRIZM', '2025-11-01T00:00:00.000Z', '2025-11-01T06:00:00.000Z', 'openwaters'),
         ('111000002', '9074729', 60, 'TRIZM', '2026-06-01T00:00:00.000Z', '2026-06-01T06:00:00.000Z', 'openwaters');
