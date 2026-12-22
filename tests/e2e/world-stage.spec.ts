@@ -68,6 +68,12 @@ async function open(page: Page, flags: string, waves: unknown = wavesReply(), ai
 
 const zoomOf = async (page: Page) => Number(new URL(page.url()).hash.split('?c=')[1]?.split(',')[2]);
 
+/** Opens a folded section and waits for its code to arrive, which a slow runner can take a while over. */
+async function openPart(page: Page, id: string) {
+  await page.getByTestId(id).locator('summary').first().click();
+  await expect(page.getByTestId(`${id}-loaded`)).toBeAttached({ timeout: 30_000 });
+}
+
 test.describe('world stage (world_stage)', () => {
   test('is absent while the flag is off', async ({ page }) => {
     await open(page, 'world_stage=0');
@@ -89,7 +95,7 @@ test.describe('world stage (world_stage)', () => {
     await proof(page, '2-ship.png');
 
     // Planet, ship, certificate without leaving the map.
-    await page.getByTestId('world-stage-ship-certificates').locator('summary').first().click();
+    await openPart(page, 'world-stage-ship-certificates');
     await expect(page.getByTestId('port-entry-certificates')).toBeVisible();
     await expect(page.getByTestId('world-stage-ship').getByTestId('trust-dot')).toHaveCount(5);
     await proof(page, '2b-certificate.png');
@@ -150,11 +156,11 @@ test.describe('world stage (world_stage)', () => {
     await page.waitForTimeout(7000);
     await proof(page, '3-port.png');
     // Phase 4.2: the port's tools open from the same sheet.
-    await page.getByTestId('world-stage-port-entry').locator('summary').click();
+    await openPart(page, 'world-stage-port-entry');
     await page.getByTestId('world-stage-port-imo').fill('9074729');
     await expect(page.getByTestId('port-entry-panel')).toBeVisible();
-    await page.getByTestId('world-stage-port-agents').locator('summary').first().click();
-    await page.getByTestId('world-stage-port-request').locator('summary').first().click();
+    await openPart(page, 'world-stage-port-agents');
+    await openPart(page, 'world-stage-port-request');
     await expect(page.getByTestId('world-stage-port-request').locator('button').first()).toBeVisible();
     await proof(page, '3-port-tools.png');
 

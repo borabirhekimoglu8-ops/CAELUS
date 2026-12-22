@@ -7,7 +7,12 @@ export function Part({ id, title, children }: { id: string; title: string; child
   return (
     <details data-testid={id} onToggle={(e) => e.currentTarget.open && setOpened(true)}>
       <summary style={{ cursor: 'pointer', color: '#57e0d2' }}>{title}</summary>
-      {opened && <Suspense fallback={<p>{pickLocaleText({ tr: 'Yükleniyor…', en: 'Loading…' })}</p>}>{children}</Suspense>}
+      {opened && (
+        <Suspense fallback={<p>{pickLocaleText({ tr: 'Yükleniyor…', en: 'Loading…' })}</p>}>
+          {children}
+          <span hidden data-testid={`${id}-loaded`} />
+        </Suspense>
+      )}
     </details>
   );
 }
