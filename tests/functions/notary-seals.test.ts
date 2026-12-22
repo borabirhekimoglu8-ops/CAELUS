@@ -1,0 +1,174 @@
+// @vitest-environment node
+import { execFileSync } from 'node:child_process';
+import { webcrypto } from 'node:crypto';
+import { beforeAll, describe, expect, it } from 'vitest';
+import worker from '../../deploy/cloudflare/worker-app';
+import { handleCompanyApi } from '../../functions/api/v1/company/router';
+import { handleNotaryApi } from '../../functions/api/v1/notary/router';
+import { NotaryKeysReplySchema, NotarySealsReplySchema, SealReplySchema } from '../../src/domain/notary/api';
+import { NOTARY_PUBLISHED_KEYS } from '../../src/domain/notary/publishedKeys';
+import { buildNotaryRecord } from '../../src/domain/notary/record';
+import { checkSealedFile, notaryKeyId, type NotaryPublicKey } from '../../src/domain/notary/seal';
+import { createD1, createKv } from '../helpers/d1Sqlite';
+import { twoSidedCase } from '../domain/notary/fixtures';
+
+const ORIGIN = 'https://app.caelusmaritime.dev';
+const NOW = Date.parse('2026-12-23T09:00:00.000Z');
+const SECRET_TEXT = 'CONFIDENTIAL-CLAUSE-TEXT';
+
+let secret = '';
+let key: NotaryPublicKey;
+
+beforeAll(async () => {
+  const pair = (await webcrypto.subtle.generateKey('Ed25519', true, ['sign', 'verify'])) as CryptoKeyPair;
+  secret = Buffer.from(await webcrypto.subtle.exportKey('pkcs8', pair.privateKey)).toString('base64');
+  const hex = Buffer.from(await webcrypto.subtle.exportKey('raw', pair.publicKey)).toString('hex');
+  key = { key_id: notaryKeyId(hex), public_key_hex: hex, valid_from_utc: '2026-12-22T00:00:00.000Z', valid_until_utc: null, compromised: false };
+});
+
+function client(env: Record<string, unknown>, keys: () => NotaryPublicKey[]) {
+  let cookie = '';
+  return async (method: string, p: string, body?: unknown, headers: Record<string, string> = {}) => {
+    const req = new Request(ORIGIN + p, {
+      method,
+      headers: { ...(cookie ? { Cookie: cookie } : {}), ...headers },
+      body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body),
+    });
+    const res = (p.startsWith('/api/v1/notary')
+      ? await handleNotaryApi(req, env as never, p, { nowMs: NOW, keys: keys() })
+      : await handleCompanyApi(req, env as never, p))!;
+    const set = res.headers.get('Set-Cookie');
+    if (set) cookie = set.split(';')[0];
+    const text = await res.text();
+    return { status: res.status, text, body: text ? JSON.parse(text) : null };
+  };
+}
+
+async function setup() {
+  const env: Record<string, unknown> = { DB: createD1(), SHIP_PHOTOS: createKv(), CAELUS_NOTARY_SIGNING_KEY: secret };
+  let keys = [key];
+  const make = () => client(env, () => keys);
+  const [owner, viewer, rival, stranger] = [make(), make(), make(), make()];
+  await owner('POST', '/api/v1/auth/register', { email: 'owner@x.dev', password: 'correct horse battery', display_name: 'Owner One' });
+  const cid = (await owner('POST', '/api/v1/companies', { legal_name: 'Synthetic Shipping' })).body.company.id as string;
+  const inv = await owner('POST', `/api/v1/companies/${cid}/invites`, { role: 'viewer', note: '' });
+  await viewer('POST', '/api/v1/auth/register', { email: 'viewer@x.dev', password: 'viewer password long', display_name: 'Viewer' });
+  await viewer('POST', '/api/v1/invites/accept', { code: inv.body.invite.code });
+  await rival('POST', '/api/v1/auth/register', { email: 'rival@x.dev', password: 'rival password long', display_name: 'Rival' });
+  const rivalCid = (await rival('POST', '/api/v1/companies', { legal_name: 'Rival Shipping' })).body.company.id as string;
+  return { env, owner, viewer, rival, stranger, cid, rivalCid, seals: `/api/v1/notary/companies/${cid}/seals`, setKeys: (k: NotaryPublicKey[]) => (keys = k) };
+}
+
+function request(vessel = 'SYNTHETIC ONE', corrects: string | null = null) {
+  const laytime = twoSidedCase();
+  laytime.clauses[0].text = SECRET_TEXT;
+  const built = buildNotaryRecord({
+    vessel: { name: vessel, imo: null, mmsi: null },
+    port: { name: 'Synthetic port', unlocode: null, time_zone: 'Europe/Istanbul' },
+    events: [],
+    laytime,
+    corrects_sha256: corrects,
+  });
+  if (!built.ok) throw new Error('fixture');
+  return { record: built.record, confirmed_sha256: built.sha256 };
+}
+
+describe('notary seals', () => {
+  it('seals what the person confirmed; the stored file checks out against the published key', async () => {
+    const { owner, viewer, seals } = await setup();
+    const made = await owner('POST', seals, request());
+    expect(made.status).toBe(201);
+    const { seal } = SealReplySchema.parse(made.body);
+    expect(seal).toMatchObject({ vessel_name: 'SYNTHETIC ONE', key_id: key.key_id, sealed_by_name: 'Owner One', sealed_at_utc: new Date(NOW).toISOString() });
+    const file = await viewer('GET', `${seals}/${seal.id}`);
+    expect(await checkSealedFile(new TextEncoder().encode(file.text), [key])).toMatchObject({ status: 'valid', calculation: 'reproduced' });
+
+    const again = SealReplySchema.parse((await owner('POST', seals, request())).body);
+    expect(again).toMatchObject({ created: false, seal: { id: seal.id } });
+    expect(NotarySealsReplySchema.parse((await viewer('GET', seals)).body).seals).toHaveLength(1);
+  });
+
+  it('answers another company with the same 404 as for a company that does not exist', async () => {
+    const { owner, rival, stranger, viewer, seals, rivalCid } = await setup();
+    const { id } = (await owner('POST', seals, request())).body.seal;
+    const missing = await rival('GET', '/api/v1/notary/companies/cmp_doesnotexist/seals');
+    expect(missing.status).toBe(404);
+    for (const r of [await rival('GET', seals), await rival('GET', `${seals}/${id}`), await rival('POST', seals, request('OTHER'))]) {
+      expect(r.status).toBe(404);
+      expect(r.text).toBe(missing.text);
+    }
+    // Its own company id with the other company's seal id.
+    expect((await rival('GET', `/api/v1/notary/companies/${rivalCid}/seals/${id}`)).body.error).toBe('SEAL_NOT_FOUND');
+    expect((await rival('POST', `/api/v1/notary/companies/${rivalCid}/seals`, request('R', request().confirmed_sha256))).body.error).toBe('CORRECTED_RECORD_NOT_FOUND');
+    expect((await stranger('GET', seals)).status).toBe(401);
+    expect((await viewer('POST', seals, request('OTHER'))).status).toBe(403);
+  });
+
+  it('refuses a record that is not the confirmed one, is malformed or too large, and repeats none of its text', async () => {
+    const { owner, seals } = await setup();
+    const changed = request();
+    changed.record.vessel.name = 'CHANGED AFTERWARDS';
+    const broken = request() as unknown as { record: { laytime: { case: { clauses: Array<Record<string, unknown>> } } } };
+    broken.record.laytime.case.clauses[0].number = 5;
+    const dangling = request();
+    dangling.record.laytime!.case.clauses.pop();
+    const replies = [
+      [await owner('POST', seals, changed), 409, 'NOT_THE_CONFIRMED_RECORD'],
+      [await owner('POST', seals, broken), 422, 'INVALID_RECORD'],
+      [await owner('POST', seals, dangling), 422, 'INVALID_RECORD'],
+      [await owner('POST', seals, `{"record": "${SECRET_TEXT}`), 400, 'JSON_OBJECT_BODY_REQUIRED'],
+      [await owner('POST', seals, 'x'.repeat(300 * 1024)), 413, 'RECORD_TOO_LARGE'],
+      [await owner('POST', seals, request(), { Origin: 'https://evil.example' }), 403, 'CROSS_ORIGIN_WRITE_REJECTED'],
+    ] as const;
+    for (const [r, status, error] of replies) {
+      expect([r.status, r.body.error]).toEqual([status, error]);
+      expect(r.text).not.toContain(SECRET_TEXT);
+    }
+    expect((await owner('GET', seals)).body.seals).toEqual([]);
+  });
+
+  it('does not seal without a key, or with one that is unpublished, expired or leaked', async () => {
+    const { env, owner, stranger, seals, setKeys } = await setup();
+    const refused = async () => {
+      expect((await owner('POST', seals, request())).body).toEqual({ ok: false, error: 'SEALING_NOT_AVAILABLE' });
+      expect(NotaryKeysReplySchema.parse((await stranger('GET', '/api/v1/notary/keys')).body).sealing_available).toBe(false);
+    };
+    for (const keys of [[], [{ ...key, compromised: true }], [{ ...key, valid_until_utc: '2026-12-22T12:00:00.000Z' }]]) {
+      setKeys(keys);
+      await refused();
+    }
+    setKeys([key]);
+    for (const bad of [undefined, 'not a key']) {
+      env.CAELUS_NOTARY_SIGNING_KEY = bad;
+      await refused();
+    }
+  });
+
+  it('publishes keys without an account or a database', async () => {
+    const res = await worker.fetch(new Request(`${ORIGIN}/api/v1/notary/keys`), {} as never, { waitUntil: () => undefined } as never);
+    expect(res.status).toBe(200);
+    expect(NotaryKeysReplySchema.parse(await res.json()).keys).toEqual(NOTARY_PUBLISHED_KEYS);
+    for (const k of NOTARY_PUBLISHED_KEYS) expect(k.key_id).toBe(notaryKeyId(k.public_key_hex));
+  });
+
+  it('removes the records with the company', async () => {
+    const { env, owner, cid, seals } = await setup();
+    await owner('POST', seals, request());
+    expect((await owner('DELETE', `/api/v1/companies/${cid}`)).status).toBe(200);
+    const left = (env.DB as ReturnType<typeof createD1>).raw.prepare('SELECT COUNT(*) AS n FROM notary_seals').get();
+    expect(left).toMatchObject({ n: 0 });
+  });
+
+  it('the key generator makes a key the server can seal with, and shows only the public half', async () => {
+    const run = `node scripts/notary-new-key.mjs 2>"$OUT"; cat "$OUT" >&2`;
+    const out = `/tmp/notary-key-test-${process.pid}.json`;
+    const priv = execFileSync('sh', ['-c', run], { env: { ...process.env, OUT: out }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    const pub = JSON.parse(execFileSync('sh', ['-c', `cat ${out}; rm ${out}`], { encoding: 'utf8' }));
+    expect(pub.key_id).toBe(notaryKeyId(pub.public_key_hex));
+    expect(JSON.stringify(pub)).not.toContain(priv);
+    const { env, owner, seals, setKeys } = await setup();
+    env.CAELUS_NOTARY_SIGNING_KEY = priv;
+    setKeys([{ ...pub, valid_from_utc: key.valid_from_utc, valid_until_utc: null, compromised: false }]);
+    expect((await owner('POST', seals, request())).status).toBe(201);
+  });
+});
