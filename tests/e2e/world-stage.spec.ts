@@ -90,6 +90,19 @@ test.describe('world stage (world_stage)', () => {
     expect(errors).toEqual([]);
   });
 
+  test('counts the ships of a region, and says unknown where the feed does not look', async ({ page }) => {
+    await open(page, 'world_stage');
+    await page.getByTestId('world-stage-region-go').click();
+    await expect(page.getByTestId('world-stage')).toHaveAttribute('data-stop', 'region');
+    await expect(page.getByTestId('world-stage-region')).toContainText('unknown');
+
+    await page.goto('/?flags=world_stage#/world/region/40.18,26.40?c=26.4,40.18,6.5,0,0');
+    await page.reload();
+    await expect(page.getByTestId('world-stage-region')).toContainText('Moving 1');
+    await page.waitForTimeout(2000);
+    await proof(page, '4-region.png');
+  });
+
   test('shows the model behind the sea light and the height at a tapped point', async ({ page }) => {
     await open(page, 'world_stage');
     const line = page.getByTestId('world-stage-waves');
