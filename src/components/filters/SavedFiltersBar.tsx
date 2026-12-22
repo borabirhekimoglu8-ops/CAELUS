@@ -7,6 +7,7 @@ import {
   type SavedFilterRecord,
   type SavedFilterScreen,
 } from '../../contracts/savedFiltersApi';
+import { companyApi } from '../../data/companyApi';
 import { savedFiltersApi, SavedFiltersApiError } from '../../data/savedFiltersApi';
 import { SAVED_FILTERS_COPY } from '../../domain/filters/savedFiltersCopy';
 
@@ -46,6 +47,14 @@ export const SavedFiltersBar: React.FC<SavedFiltersBarProps> = ({
     setLoading(true);
     setErrorMsg(null);
     try {
+      // A visitor who is not signed in has no saved filters; asking anyway only logs a 401 in the browser.
+      const me = await companyApi.me().catch(() => null);
+      if (me && !me.user) {
+        setSignedOut(true);
+        setFilters([]);
+        setTotalCount(0);
+        return;
+      }
       const res = await savedFiltersApi.list(screen);
       setFilters(res.filters);
       setTotalCount(res.totalCount);

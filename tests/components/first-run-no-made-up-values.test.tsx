@@ -97,6 +97,10 @@ describe('adding the first ship never makes values up', () => {
       loaMeters: 159.9,
       beamMeters: 24.6,
       draftMeters: 9.1,
+      grossTonnage: 15899,
+      yearBuilt: null,
+      classificationSociety: null,
+      serviceSpeedKnots: 0,
     });
   });
 });

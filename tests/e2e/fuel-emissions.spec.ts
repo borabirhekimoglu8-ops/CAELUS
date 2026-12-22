@@ -2,17 +2,20 @@ import { test, expect } from '@playwright/test';
 
 /**
  * Prompt 27 (Part A.6): fuel and emissions drawer behind `fuel_emissions`.
- * Hidden by default; with the flag on, entered fuel gives CO2 and, with distance, ship type and
+ * Hidden with the flag off; with the flag on, entered fuel gives CO2 and, with distance, ship type and
  * capacity, a CII grade. No console or page errors.
  */
 test.describe('Prompt 27 Part A.6 — Fuel and emissions (fuel_emissions)', () => {
-  test('is hidden by default', async ({ page }) => {
+  test('is hidden when the flag is off', async ({ page }) => {
     await page.addInitScript(() => {
       window.sessionStorage.setItem('caelus:ocean_intro_seen_v1', '1');
+      window.localStorage.setItem('caelus:flags', JSON.stringify({ fuel_emissions: false }));
     });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('neon-top-telemetry-bar')).toBeVisible({ timeout: 20_000 });
+    await page.getByTestId('topbar-tools-menu-btn').click();
+    await expect(page.getByTestId('topbar-tools-menu')).toBeVisible();
     await expect(page.getByTestId('topbar-fuel-emissions-btn')).toHaveCount(0);
   });
 
@@ -30,6 +33,7 @@ test.describe('Prompt 27 Part A.6 — Fuel and emissions (fuel_emissions)', () =
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('neon-top-telemetry-bar')).toBeVisible({ timeout: 20_000 });
 
+    await page.getByTestId('topbar-tools-menu-btn').click();
     await page.getByTestId('topbar-fuel-emissions-btn').click();
     const drawer = page.getByTestId('fuel-emissions-drawer');
     await expect(drawer).toBeVisible();

@@ -229,7 +229,7 @@ export const ModuleM18BrgDock: React.FC<VisionModuleComponentProps> = ({ ctx }) 
         metricUnit: tf("unit-eur-yr"),
         commercialSecret: true,
         detailLine: vessel
-          ? tf("mod-m18-detail", { imo: vessel.imo, society: vessel.classificationSociety })
+          ? tf("mod-m18-detail", { imo: vessel.imo, society: vessel.classificationSociety ?? '—' })
           : tf("mod-m18-wait"),
         lineage: ["Source: evaluateClassAndMaintenanceCosts.totalAnnualMaintenanceEur"],
       }}

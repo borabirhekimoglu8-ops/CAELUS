@@ -25,7 +25,7 @@ export const SpVesselValuation: React.FC = () => {
   const now = ctx.now();
   const v = ctx.vessel;
   const currentYear = now.getFullYear();
-  const initialAge = v ? Math.max(0, currentYear - v.yearBuilt) : 18;
+  const initialAge = v && v.yearBuilt > 0 ? Math.max(0, currentYear - v.yearBuilt) : 18;
 
   const [newbuildEqEur, setNewbuildEqEur] = useState<number>(11800000);
   const [vesselAge, setVesselAge] = useState<number>(Math.min(40, initialAge));
@@ -117,7 +117,7 @@ export const SpVesselValuation: React.FC = () => {
       {
         labelTr: pickLocaleText({ tr: 'Gemi', en: 'Vessel', el: 'Πλοίο', fr: 'Navire' }, locale),
         value: v
-          ? `${v.name} (${pickLocaleText({ tr: 'İnşa', en: 'Built', el: 'Ναυπ.', fr: 'Construit' }, locale)} ${v.yearBuilt})`
+          ? `${v.name} (${pickLocaleText({ tr: 'İnşa', en: 'Built', el: 'Ναυπ.', fr: 'Construit' }, locale)} ${v.yearBuilt > 0 ? v.yearBuilt : '—'})`
           : pickLocaleText(
               { tr: 'Gemi seçilmedi (varsayım yaş)', en: 'No vessel selected (assumed age)', el: 'Χωρίς επιλεγμένο πλοίο (υποθετική ηλικία)', fr: 'Aucun navire sélectionné (âge supposé)' },
               locale

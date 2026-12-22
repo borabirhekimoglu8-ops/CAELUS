@@ -94,7 +94,7 @@ export const TopBarToolsMenu: React.FC<{ tools: TopBarTool[] }> = ({ tools }) =>
         style={BUTTON_STYLE}
       >
         <Wrench size={13} />
-        <span className="caelus-topbar-desktop-only">{copy.label}</span>
+        <span className="caelus-topbar-med-only">{copy.label}</span>
         {open ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
       </button>
       {/* In a portal: the top bar clips its children (overflow hidden + contain), so the menu was invisible inside it. */}

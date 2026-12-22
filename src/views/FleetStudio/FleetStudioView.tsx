@@ -331,12 +331,12 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
   const [imoInput, setImoInput] = useState<string>('');
   const [mmsiInput, setMmsiInput] = useState<string>('');
   const [flagInput, setFlagInput] = useState<string>('TR');
-  const [classSociety, setClassSociety] = useState<ClassificationSocietyId>('DNV');
+  const [classSociety, setClassSociety] = useState<ClassificationSocietyId | null>(null);
   const [hullArchetype, setHullArchetype] = useState<HullArchetype>('HSC_CATAMARAN');
   const [loaMeters, setLoaMeters] = useState<number>(42.0);
   const [beamMeters, setBeamMeters] = useState<number>(11.2);
   const [draftMeters, setDraftMeters] = useState<number>(2.1);
-  const [serviceSpeedKnots, setServiceSpeedKnots] = useState<number>(28.0);
+  const [serviceSpeedKnots, setServiceSpeedKnots] = useState<number>(0);
   const [paxCapacity, setPaxCapacity] = useState<number>(380);
   const [carCapacity, setCarCapacity] = useState<number>(0);
   const [flipBowZ, setFlipBowZ] = useState<boolean>(false);
@@ -1742,10 +1742,11 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                 <select
                   data-testid="fleet-class-select"
                   className="caelus-input"
-                  value={classSociety}
-                  onChange={(e) => setClassSociety(e.target.value as ClassificationSocietyId)}
+                  value={classSociety ?? ''}
+                  onChange={(e) => setClassSociety((e.target.value || null) as ClassificationSocietyId | null)}
                   style={{ fontSize: '12px', height: '32px', padding: '0 8px' }}
                 >
+                  <option value="">—</option>
                   {CLASS_SOCIETIES.map((soc) => (
                     <option key={soc} value={soc}>
                       {soc.replace(/_/g, ' ')}
@@ -1825,7 +1826,8 @@ export const FleetStudioView: React.FC<FleetStudioViewProps> = ({
                   max={60}
                   data-testid="fleet-speed-input"
                   className="caelus-input caelus-telemetry-num"
-                  value={serviceSpeedKnots}
+                  value={serviceSpeedKnots || ''}
+                  placeholder="—"
                   onChange={(e) => setServiceSpeedKnots(Number(e.target.value) || 0)}
                   style={{ fontSize: '12px' }}
                 />

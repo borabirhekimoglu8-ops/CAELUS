@@ -2,13 +2,16 @@ import { test, expect } from '@playwright/test';
 
 /** Prompt 27 (Part A.7): route options drawer behind `route_alternatives`. */
 test.describe('Prompt 27 Part A.7 — Route alternatives (route_alternatives)', () => {
-  test('is hidden by default', async ({ page }) => {
+  test('is hidden when route options and the closure scenario are off', async ({ page }) => {
     await page.addInitScript(() => {
       window.sessionStorage.setItem('caelus:ocean_intro_seen_v1', '1');
+      window.localStorage.setItem('caelus:flags', JSON.stringify({ route_alternatives: false, scenario_simulator: false }));
     });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
     await expect(page.getByTestId('neon-top-telemetry-bar')).toBeVisible({ timeout: 20_000 });
+    await page.getByTestId('topbar-tools-menu-btn').click();
+    await expect(page.getByTestId('topbar-tools-menu')).toBeVisible();
     await expect(page.getByTestId('topbar-route-alternatives-btn')).toHaveCount(0);
   });
 
@@ -21,6 +24,7 @@ test.describe('Prompt 27 Part A.7 — Route alternatives (route_alternatives)', 
     });
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/', { waitUntil: 'domcontentloaded' });
+    await page.getByTestId('topbar-tools-menu-btn').click();
     await expect(page.getByTestId('topbar-route-alternatives-btn')).toBeVisible({ timeout: 20_000 });
     await page.getByTestId('topbar-route-alternatives-btn').click();
     const drawer = page.getByTestId('route-alternatives-drawer');

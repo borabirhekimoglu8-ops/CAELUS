@@ -20,6 +20,7 @@ import {
   runChatTool,
   type ToolSource,
 } from './_chat_tools';
+import { ENTRY_DOCS_QUESTION, IMO_NUMBER, formatCountryEntryDocsAnswer, formatEntryDocsAnswer, isEntryDocsListQuestion, planEntryDocsCall } from './_entry_docs';
 import { readModelStream, streamCoreReply, wordChunks, type CoreStreamEmitter } from './_stream';
 import {
   planFromSeaMemory,
@@ -368,11 +369,6 @@ export function formatAgentsAnswer(data: { port?: { name?: unknown } | null; tot
   return [head[language], ...lines, '', foot[language]].join('\n');
 }
 
-/** A question about the documents, certificates or clearance a ship needs to enter a port. */
-const ENTRY_DOCS_QUESTION =
-  /(giriş|girmek|girecek|giriyor|yanaş|enter|entry|arrival|είσοδ|entrée|entrer|escale).*(belge|evrak|sertifika|doküman|izin|document|certificate|paper|clearance|έγγραφ|πιστοποιητ|document|certificat)|(belge|evrak|sertifika|document|certificate|έγγραφ|certificat).*(giriş|girmek|enter|entry|arrival|είσοδ|entrée|entrer)/i;
-const IMO_NUMBER = /\b\d{7}\b/;
-
 const IMO_REQUEST: Record<ChatLocale, string> = {
   tr: 'Gemiye özel tam liste için geminin IMO numarasını (7 hane) yazar mısın? Bayrağına, tipine ve tonajına göre hangi belgelerin zorunlu olduğunu tek tek çıkarabilirim.',
   en: "For the full list for your ship, what is its IMO number (7 digits)? With it I can work out which documents are required for its flag, type and tonnage.",
@@ -389,6 +385,13 @@ export function withImoRequest(answer: string | null, query: string, history: Ar
   if (IMO_NUMBER.test(query) || history.some((t) => t.role === 'user' && IMO_NUMBER.test(t.content))) return answer;
   if (/\bIMO\b/i.test(answer)) return answer;
   return `${answer}\n\n${IMO_REQUEST[language]}`;
+}
+
+function entryDocsAnswer(tool: string, args: Record<string, unknown>, data: unknown, language: ChatLocale): string | null {
+  const rows = (data ?? {}) as Record<string, unknown>;
+  if (tool === 'port_entry_requirements') return formatEntryDocsAnswer(rows, String(args.imo ?? '').replace(/\D/g, ''), language);
+  if (tool === 'country_maritime_rules') return formatCountryEntryDocsAnswer(rows, String(args.unlocode ?? '').trim().toUpperCase(), language);
+  return null;
 }
 
 const UNKNOWN_ANSWER: Record<ChatLocale, string> = {
@@ -491,6 +494,38 @@ async function handleCoreChat(context: PagesContext, body: Record<string, unknow
   const startedAt = Date.now();
   const parsedHistory = parseHistory(body.history);
 
+  // Port-entry documents: the rules themselves are the answer, so no language model is involved.
+  const entryDocs = planEntryDocsCall(query, parsedHistory);
+  if (entryDocs) {
+    emit?.status(entryDocs.name);
+    const result = await runChatTool(context, entryDocs.name, entryDocs.arguments, emptyExtras()).catch(() => null);
+    const list = result?.ok ? entryDocsAnswer(entryDocs.name, entryDocs.arguments, result.data, language) : null;
+    if (result && list) {
+      if (context.env?.DB) await writeToolResultToSeaMemory(context.env.DB, entryDocs.name, entryDocs.arguments, result);
+      // The country rules are only half the answer: which of them bind depends on the ship.
+      const answerText = entryDocs.name === 'country_maritime_rules' ? `${list}\n\n${IMO_REQUEST[language]}` : list;
+      emitWords(emit, answerText);
+      return jsonResponse({
+        ok: true,
+        engine: 'caelus-port-entry-rules',
+        ai_binding_active: Boolean(aiBinding),
+        model: 'deterministic',
+        grounded: true,
+        from_memory: false,
+        answerText,
+        spokenText: answerText.replace(/\n+/g, ' '),
+        citations: result.sources.map((s) => s.label),
+        sources: result.sources.slice(0, 12),
+        tools_used: [entryDocs.name],
+        repeated_tool_calls: 0,
+        leak_repairs: 0,
+        duration_ms: Date.now() - startedAt,
+        ui_actions: [],
+        timestamp_utc: nowUtc,
+      });
+    }
+  }
+
   // PLANNER PHASE: resolve subjects, read Sea Memory first, and answer fresh hits in < 2 s
   // without calling the LLM; dispatch specialist agents on demand when facts are missing/stale.
   const planned = await planFromSeaMemory(context, {
@@ -562,6 +597,8 @@ async function handleCoreChat(context: PagesContext, body: Record<string, unknow
   const foundPorts: FoundPort[] = [];
   const searchedPorts: string[] = [];
   let agentsAnswer: string | null = null;
+  const listQuestion = isEntryDocsListQuestion(query);
+  let entryAnswer: string | null = null;
   let streamedText = '';
 
   const runCalls = async (calls: ToolCallRequest[], round: number) => {
@@ -598,6 +635,8 @@ async function handleCoreChat(context: PagesContext, body: Record<string, unknow
         const code = String(c.arguments.unlocode ?? '').trim().toUpperCase();
         agentsAnswer = formatAgentsAnswer(data as Parameters<typeof formatAgentsAnswer>[0], code, language);
       }
+      // A port the planner does not know by name: the model looked it up, the rules still write the list.
+      if (listQuestion && c.name === 'port_entry_requirements' && r.ok) entryAnswer = entryDocsAnswer(c.name, c.arguments, data, language);
       if (r.ok) {
         groundedData = true;
         for (const s of r.sources) if (!sources.some((x) => x.url === s.url)) sources.push(s);
@@ -678,6 +717,10 @@ async function handleCoreChat(context: PagesContext, body: Record<string, unknow
         if (agentsAnswer && fresh.every((c) => c.name === 'port_agents' || c.name === 'find_port')) {
           // The agent list is the whole answer: give it straight from the registries.
           answer = agentsAnswer;
+          break;
+        }
+        if (entryAnswer) {
+          answer = entryAnswer;
           break;
         }
         continue;
