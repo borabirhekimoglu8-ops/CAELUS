@@ -30,9 +30,12 @@ export async function fetchPortShape(unlocode: string, signal?: AbortSignal): Pr
 
 /**
  * Where the harbour is, when the port's indexed position is not on it: Rotterdam is indexed at the
- * city, its quays lie west toward the sea.
+ * city, its quays lie west toward the sea; Houston's lie east, down the ship channel.
  */
-const HARBOUR: Readonly<Record<string, { lat: number; lon: number }>> = { NLRTM: { lat: 51.93, lon: 4.17 } };
+const HARBOUR: Readonly<Record<string, { lat: number; lon: number }>> = {
+  NLRTM: { lat: 51.93, lon: 4.17 },
+  USHOU: { lat: 29.73, lon: -95.25 },
+};
 
 export function portView(port: { unlocode: string; lat: number; lon: number }): { lat: number; lon: number; zoom: number } {
   const at = HARBOUR[port.unlocode] ?? port;

@@ -2,7 +2,7 @@
  * The sheet beside the hull (tek dünya Phase 3.2): what the ship's own AIS reports say, each with a
  * trust dot, and the ship's functions. A value that was not sent reads "unknown".
  */
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, useMemo } from 'react';
 import { TrustDot } from '../../components/ui/TrustDot';
 import { isValidImo, roleAtLeast } from '../../domain/company/shipFields';
 import { readBrowserFeatureFlags } from '../../domain/flags/featureFlags';
@@ -10,21 +10,11 @@ import { getActiveLocale, pickLocaleText } from '../../i18n/activeLocale';
 import type { MyShip } from '../data/myShips';
 import type { StageShip } from '../data/ships';
 import { HULL_LENGTH_M } from '../layers/hull';
+import { Part } from './Part';
 
 const CertificateTracker = lazy(() => import('../../views/PortEntry/CertificateTracker').then((m) => ({ default: m.CertificateTracker })));
 const ShipVoiceForShip = lazy(() => import('../../components/fleet/ShipVoiceForShip').then((m) => ({ default: m.ShipVoiceForShip })));
 const ShipCollabForShip = lazy(() => import('../../components/fleet/ShipCollabForShip').then((m) => ({ default: m.ShipCollabForShip })));
-
-/** A section that loads its contents only once opened. */
-function Part({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
-  const [opened, setOpened] = useState(false);
-  return (
-    <details data-testid={id} onToggle={(e) => e.currentTarget.open && setOpened(true)}>
-      <summary style={{ cursor: 'pointer', color: '#57e0d2' }}>{title}</summary>
-      {opened && <Suspense fallback={<p>{pickLocaleText({ tr: 'Yükleniyor…', en: 'Loading…' })}</p>}>{children}</Suspense>}
-    </details>
-  );
-}
 
 export function ShipSheet({ mmsi, ship, myShips }: { mmsi: string; ship: StageShip | null; myShips: readonly MyShip[] }) {
   const flags = useMemo(() => readBrowserFeatureFlags(), []);
