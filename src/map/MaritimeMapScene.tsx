@@ -5,10 +5,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import type { ComputedSeaRoute } from '../routing/maritimeSeaRouter';
 import { getResolvedVesselByImo, type VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import { VERIFIED_MARITIME_PORTS, type MaritimePort } from '../data/portsRegistry';
-import { webglBudgetGuard } from '../webgl/webglBudgetGuard';
-import { attachWebGLContextLossGuard } from '../core/webgl/ContextLossGuard';
 import { gpuBudgetGuard } from '../core/webgl/GpuBudgetGuard';
-import { singleWebGLContext } from '../core/webgl/singleWebGLRegistry';
 import type { VesselGlbSource } from '../three/glbVault';
 import { computeVesselRtcScale, moveRtcGroupTo } from './vesselModelPlacement';
 import {
@@ -18,6 +15,7 @@ import {
   reportModelIssue,
 } from '../three/modelLoadDiagnostics';
 import { clampDpr } from '../webgl/dprCap';
+import { mountWorldMap } from '../world/mapHost';
 import { scheduleIdleSlice } from '../webgl/frameSlice';
 import {
   computeHorizonDistanceNm,
@@ -27,7 +25,7 @@ import {
   selectVesselLodTier,
   type VesselLodTier,
 } from '../three/vesselLodUtils';
-import { createFrameGovernor, getQualityLevel, subscribeQuality } from '../webgl/renderQuality';
+import { getQualityLevel } from '../webgl/renderQuality';
 import { computePhysicalSolarAngleCore } from '../three/solarAngle';
 import {
   classifyFreshnessState,
@@ -67,7 +65,6 @@ import {
   buildNavigationGraticuleGeoJson,
   detectLocalPmtilesArchive,
   GLOBAL_MARITIME_LABELS,
-  registerCaelusPmtilesProtocol,
 } from './pmtilesProtocol';
 import { buildWindWaveGeoJson } from './windWaveParticleLayer';
 import {
@@ -1159,151 +1156,76 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     const el = containerRef.current;
     if (!el) return;
 
-    let disposed = false;
-    let contextLossGuardHandle: { detach: () => void } | null = null;
-    let containerResizeObserver: ResizeObserver | null = null;
-    let unsubQuality: (() => void) | null = null;
-    const singleCtxLease = singleWebGLContext.handover('maplibre-scene');
-
-    const releaseBudget = webglBudgetGuard.acquire('maplibre-deck', () => {
-      disposed = true;
-      window.cancelAnimationFrame(animTimerRef.current);
-      containerResizeObserver?.disconnect();
-      containerResizeObserver = null;
-      unsubQuality?.();
-      unsubQuality = null;
-      contextLossGuardHandle?.detach();
-      contextLossGuardHandle = null;
-
-      if (instancedPoolRef.current) {
-        instancedPoolRef.current.disposeAll();
-        instancedPoolRef.current = null;
-      }
-
-      if (parsedGlbTemplateRef.current && !parsedGlbTemplateRef.current.userData?.caelusLruManaged) {
-        loadedNeonGlbMod?.disposeObject3DRecursive(parsedGlbTemplateRef.current);
-      }
-      parsedGlbTemplateRef.current = null;
-
-      if (mapSceneRef.current) {
-        try {
-          const ms: any = mapSceneRef.current;
-          if (ms._cameraSync) {
-            if (typeof ms._cameraSync.syncCamera === 'function' && mapRef.current) {
-              mapRef.current.off('move', ms._cameraSync.syncCamera);
-            }
-            ms._cameraSync.dispose?.();
-          }
-          ms._renderer?.dispose?.();
-          ms.dispose?.();
-          if (mapRef.current?.getLayer('map_scene_layer')) {
-            mapRef.current.removeLayer('map_scene_layer');
-          }
-        } catch {
-          // safe Three.js cleanup
-        }
-        mapSceneRef.current = null;
-      }
-      shipGroupRef.current = null;
-
-      if (mapRef.current) {
-        try {
-          const m = mapRef.current;
-          const gl =
-            m.getCanvas()?.getContext('webgl2') ||
-            m.getCanvas()?.getContext('webgl');
-          m.remove();
-          gl?.getExtension('WEBGL_lose_context')?.loseContext();
-        } catch {
-          // safe map cleanup
-        }
-        mapRef.current = null;
-      }
-      singleCtxLease.release();
-    });
-
-    registerCaelusPmtilesProtocol(maplibregl as any);
-
     const midIdx = Math.floor(route.pathCoords.length / 2);
     const initialCenter = route.pathCoords[midIdx] || [12.0, 28.0];
 
-    const isJsdom =
-      typeof navigator !== 'undefined' && /jsdom/i.test(navigator.userAgent || '');
+    const host = mountWorldMap(
+      el,
+      () => ({
+        style: buildMaritimeVectorStyle(bridgeLighting, blueprintCadMode),
+        center: initialCenter,
+        zoom: globeMode ? 2.1 : 4.2,
+        pitch: blueprintCadMode ? 0 : globeMode ? 12 : 42,
+        bearing: blueprintCadMode || globeMode ? 0 : -8,
+        attributionControl: false,
+        maxPitch: 68,
+      }),
+      {
+        releaseScene: () => {
+          window.cancelAnimationFrame(animTimerRef.current);
+          if (instancedPoolRef.current) {
+            instancedPoolRef.current.disposeAll();
+            instancedPoolRef.current = null;
+          }
 
-    if (isJsdom) {
+          if (parsedGlbTemplateRef.current && !parsedGlbTemplateRef.current.userData?.caelusLruManaged) {
+            loadedNeonGlbMod?.disposeObject3DRecursive(parsedGlbTemplateRef.current);
+          }
+          parsedGlbTemplateRef.current = null;
+
+          if (mapSceneRef.current) {
+            try {
+              const ms: any = mapSceneRef.current;
+              if (ms._cameraSync) {
+                if (typeof ms._cameraSync.syncCamera === 'function' && mapRef.current) {
+                  mapRef.current.off('move', ms._cameraSync.syncCamera);
+                }
+                ms._cameraSync.dispose?.();
+              }
+              ms._renderer?.dispose?.();
+              ms.dispose?.();
+              if (mapRef.current?.getLayer('map_scene_layer')) {
+                mapRef.current.removeLayer('map_scene_layer');
+              }
+            } catch {
+              // safe Three.js cleanup
+            }
+            mapSceneRef.current = null;
+          }
+          shipGroupRef.current = null;
+          mapRef.current = null;
+        },
+        onPixelRatio: (ratio) => mapSceneRef.current?._renderer?.setPixelRatio?.(ratio),
+        onContextRestored: () => setStyleReadyVersion((v) => v + 1),
+      }
+    );
+
+    const map = host.map;
+    if (!map) {
       return () => {
-        releaseBudget();
+        host.release();
       };
     }
 
-    const map = new maplibregl.Map({
-      container: el,
-      style: buildMaritimeVectorStyle(bridgeLighting, blueprintCadMode),
-      center: initialCenter,
-      zoom: globeMode ? 2.1 : 4.2,
-      pitch: blueprintCadMode ? 0 : globeMode ? 12 : 42,
-      bearing: blueprintCadMode || globeMode ? 0 : -8,
-      attributionControl: false,
-      maxPitch: 68,
-      pixelRatio: clampDpr(),
-    });
-
     mapRef.current = map;
-    // Frame governor: when real frames stay slow the pixel ratio steps down instead of the page stuttering.
-    const frameGovernor = createFrameGovernor();
-    map.on('render', () => frameGovernor.frame(performance.now()));
-    unsubQuality = subscribeQuality(() => {
-      try {
-        map.setPixelRatio(clampDpr());
-        mapSceneRef.current?._renderer?.setPixelRatio?.(clampDpr());
-        map.triggerRepaint();
-      } catch {
-        // map may be tearing down
-      }
-    });
     if (import.meta.env.DEV && typeof window !== 'undefined') {
-      // Dev-only handles for visual verification scripts (Playwright): never shipped in production builds
-      (window as any).__caelusMap = map;
+      // Dev-only handle for visual verification scripts (Playwright): never shipped in production builds
       (window as any).__caelusMapSceneRef = mapSceneRef;
-    }
-
-    const onMapResize = () => {
-      mapSceneRef.current?._renderer?.setPixelRatio?.(clampDpr());
-    };
-    map.on('resize', onMapResize);
-
-    if (typeof ResizeObserver !== 'undefined') {
-      containerResizeObserver = new ResizeObserver(() => {
-        if (disposed || mapRef.current !== map) return;
-        try {
-          map.resize();
-        } catch {
-          // safe resize guard during teardown
-        }
-      });
-      containerResizeObserver.observe(el);
-    }
-
-    try {
-      const canvasEl = map.getCanvas();
-      if (canvasEl) {
-        contextLossGuardHandle = attachWebGLContextLossGuard(canvasEl, {
-          ownerId: 'maplibre-scene',
-          onRestoreScene: () => {
-            if (disposed || mapRef.current !== map) return;
-            mapSceneRef.current?._renderer?.setPixelRatio?.(clampDpr());
-            setStyleReadyVersion((v) => v + 1);
-            map.triggerRepaint();
-          },
-        });
-      }
-    } catch {
-      // safe headless context guard
     }
 
     // Items 5, 15, 16, 24, 52, 59: Horizon/Frustum Culling + Collision-Free Labels + Zoom Semantic Hierarchy + IPC Guard
     const recomputeScreenLabelsAndContext = () => {
-      if (disposed || mapRef.current !== map) return;
+      if (host.isDisposed() || mapRef.current !== map) return;
       lastInteractionMsRef.current = performance.now();
       const w = el.clientWidth || 1280;
       const h = el.clientHeight || 720;
@@ -1567,7 +1489,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
     };
 
     map.on('style.load', () => {
-      if (disposed) return;
+      if (host.isDisposed()) return;
       styleReadyRef.current = true;
       setStyleReadyVersion((v) => v + 1);
       try {
@@ -1586,7 +1508,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
 
       const loadGeoJsonFallback = () => {
         scheduleIdleSlice(() => {
-          if (disposed || mapRef.current !== map) return;
+          if (host.isDisposed() || mapRef.current !== map) return;
           try {
             (map.getSource('caelus-land') as maplibregl.GeoJSONSource | undefined)?.setData(
               BASE_LAND_GEOJSON_URL
@@ -1595,7 +1517,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
             // style closing safely
           }
           scheduleIdleSlice(() => {
-            if (disposed || mapRef.current !== map) return;
+            if (host.isDisposed() || mapRef.current !== map) return;
             try {
               (map.getSource('caelus-coastline') as maplibregl.GeoJSONSource | undefined)?.setData(
                 BASE_COASTLINE_GEOJSON_URL
@@ -1608,7 +1530,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       };
 
       detectLocalPmtilesArchive().then((desc) => {
-        if (disposed || mapRef.current !== map) return;
+        if (host.isDisposed() || mapRef.current !== map) return;
         if (!desc.available || !desc.pmtilesUrl) {
           loadGeoJsonFallback();
           return;
@@ -1695,9 +1617,9 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
 
       // Item 11: Defer single vector icon atlas upload to an idle slice after initial map paint
       scheduleIdleSlice(() => {
-        if (disposed || mapRef.current !== map) return;
+        if (host.isDisposed() || mapRef.current !== map) return;
         registerSingleMaritimeIconAtlas(map).then((loaded) => {
-          if (disposed || mapRef.current !== map) return;
+          if (host.isDisposed() || mapRef.current !== map) return;
           atlasReadyRef.current = loaded;
           if (loaded) {
             map.triggerRepaint();
@@ -1997,7 +1919,7 @@ export const MaritimeMapScene: React.FC<MaritimeMapSceneProps> = ({
       map.off('mouseup', onMouseUp);
       if (onRegisterExportHandler) onRegisterExportHandler(null);
       if (onRegisterBriefingExporter) onRegisterBriefingExporter(null);
-      releaseBudget();
+      host.release();
     };
   }, []);
 

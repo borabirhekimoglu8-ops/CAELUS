@@ -34,6 +34,7 @@ import {
 } from '../../three/neonGlbManager';
 import { clampDpr } from '../../webgl/dprCap';
 import { createFrameGovernor, detectGpuClass, subscribeQuality } from '../../webgl/renderQuality';
+import { compileShadersWhileAlive } from '../../three/compileShaders';
 import { scheduleIdleSlice, yieldToMainFrame } from '../../webgl/frameSlice';
 import { sharedWebGLRenderer } from '../../three/sharedWebGLRenderer';
 import type { CompanyHologram } from '../../three/studioHarbourScene';
@@ -1217,9 +1218,10 @@ export const FleetStudio3DRoom: React.FC<FleetStudio3DRoomProps> = ({
             renderer.shadowMap.enabled = true;
           }
           // Pre-compile new hull material programs asynchronously (KHR_parallel_shader_compile)
-          if (sceneRef.current && typeof renderer.compileAsync === 'function') {
+          if (sceneRef.current && typeof renderer.compile === 'function') {
             try {
-              await renderer.compileAsync(sceneRef.current, cam);
+              // Not compileAsync: it throws from a timer if the view goes away while compiling.
+              await compileShadersWhileAlive(renderer, sceneRef.current, cam, () => cancelled || rendererRef.current !== renderer);
             } catch {
               // fallback to standard on-demand compile
             }
