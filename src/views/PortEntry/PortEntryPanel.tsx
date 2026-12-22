@@ -11,9 +11,11 @@ import { PortAgentList, type PortAgentRow } from './PortAgentList';
 import { assertContract, EdgeAgenciesReplySchema } from '../../contracts/agencies';
 import { PortEntrySituationCard } from './PortEntrySituationCard';
 import { PortEtaCard } from './PortEtaCard';
+import { KahinCard } from './KahinCard';
 import { PortGlobalIntelSection } from './PortGlobalIntelSection';
 import { PortEvidencePanel } from './PortEvidencePanel';
-import type { TwinSeaContext } from '../../data/voyageClient';
+import type { TwinSeaContext, VoyageEtaResponse } from '../../data/voyageClient';
+import { readBrowserFeatureFlags } from '../../domain/flags/featureFlags';
 
 /**
  * Port-entry dossier: pick a port of call for the IMO in the studio and see the certificates,
@@ -225,6 +227,8 @@ export function PortEntryPanel(props: {
   const [state, setState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [agents, setAgents] = useState<AgencyRow[] | null>(null);
   const [seaContext, setSeaContext] = useState<TwinSeaContext | null>(null);
+  const [estimate, setEstimate] = useState<VoyageEtaResponse | null>(null);
+  const kahinOn = useMemo(() => readBrowserFeatureFlags().kahin, []);
 
   // PortEtaCard calls this from an effect that depends on it: a new function on every render would
   // render without end and keep lazy sections elsewhere on the page from ever appearing.
@@ -514,7 +518,17 @@ export function PortEntryPanel(props: {
             ))}
           </section>
 
-          <PortEtaCard imo={String(data.imo)} port={data.port} lang={lang} onSeaContext={handleSeaContext} />
+          <PortEtaCard imo={String(data.imo)} port={data.port} lang={lang} onSeaContext={handleSeaContext} onEstimate={setEstimate} />
+
+          {kahinOn && (
+            <KahinCard
+              key={`${data.imo}-${data.port.unlocode}`}
+              imo={String(data.imo)}
+              lang={lang}
+              etaUtc={estimate?.eta.etaUtc ?? null}
+              waveM={estimate?.arrival.forecast?.waveHeightM ?? null}
+            />
+          )}
 
           <PortGlobalIntelSection
             unlocode={data.port.unlocode}
