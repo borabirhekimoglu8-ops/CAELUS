@@ -10,7 +10,9 @@ import {
   FIRST_RUN_FIELD_ORDER,
   applyManualFieldEdit,
   buildFirstRunDraftFromOnboardResponse,
+  keepManualFields,
   getDraftManualKeys,
+  getUnusableRequiredKeys,
   parsePositiveNumber,
   persistOnboardedShipMeta,
   type FieldProvenanceKind,
@@ -45,6 +47,7 @@ export const FirstRunImoOnboardingCard: React.FC<FirstRunImoOnboardingCardProps>
   const [loading, setLoading] = useState<boolean>(false);
   const [forging, setForging] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [canRetry, setCanRetry] = useState<boolean>(false);
   const [draft, setDraft] = useState<FirstRunDraftState | null>(null);
   const [editingKeys, setEditingKeys] = useState<ReadonlySet<FirstRunFieldKey>>(new Set());
   const [decodedPhotoUrl, setDecodedPhotoUrl] = useState<string | null>(null);
@@ -84,8 +87,9 @@ export const FirstRunImoOnboardingCard: React.FC<FirstRunImoOnboardingCardProps>
   const cleanImo = imoRaw.replace(/\D/g, '').slice(0, 7);
   const imoValid = cleanImo.length === 7 && validateImoNumber(cleanImo);
 
-  const handleLookupImo = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleLookupImo = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    setCanRetry(false);
     if (!imoValid) {
       setErrorMsg(copy.invalidImoError);
       return;
@@ -108,12 +112,17 @@ export const FirstRunImoOnboardingCard: React.FC<FirstRunImoOnboardingCardProps>
         await resp.json(),
         `GET /api/v1/fleet/imo/${cleanImo}/onboard`
       ) as ImoOnboardResponse;
-      setDraft(buildFirstRunDraftFromOnboardResponse(data));
+      setDraft((previous) => keepManualFields(buildFirstRunDraftFromOnboardResponse(data), previous));
+      if (data.unavailableSources?.length) {
+        setErrorMsg(copy.registrySlowError);
+        setCanRetry(true);
+      }
     } catch {
       // Honest offline / unreachable fallback: zero invented values, every gap stays editable & tagged manual
       setErrorMsg(copy.lookupFailedError);
-      setDraft(
-        buildFirstRunDraftFromOnboardResponse({
+      setCanRetry(true);
+      setDraft((previous) =>
+        keepManualFields(buildFirstRunDraftFromOnboardResponse({
           ok: true,
           imo: cleanImo,
           found: false,
@@ -134,7 +143,7 @@ export const FirstRunImoOnboardingCard: React.FC<FirstRunImoOnboardingCardProps>
           sources: [],
           elapsedMs: 0,
           fetchedAtUtc: new Date().toISOString(),
-        })
+        }), previous)
       );
     } finally {
       setLoading(false);
@@ -157,14 +166,19 @@ export const FirstRunImoOnboardingCard: React.FC<FirstRunImoOnboardingCardProps>
       setErrorMsg(copy.nameRequiredError);
       return;
     }
+    const flag = draft.fields.flagIso2.value.trim().toUpperCase();
+    const loaMeters = parsePositiveNumber(draft.fields.loaMeters.value);
+    const beamMeters = parsePositiveNumber(draft.fields.beamMeters.value);
+    const draftMeters = parsePositiveNumber(draft.fields.draftMeters.value);
+    const missing = getUnusableRequiredKeys(draft);
+    if (missing.length > 0 || loaMeters === null || beamMeters === null || draftMeters === null) {
+      setErrorMsg(`${copy.requiredFieldsError}: ${missing.map((k) => copy.fieldLabels[k]).join(', ')}`);
+      return;
+    }
     setErrorMsg(null);
     setForging(true);
 
     try {
-      const flag = draft.fields.flagIso2.value.trim().toUpperCase().slice(0, 2) || 'TR';
-      const loaMeters = parsePositiveNumber(draft.fields.loaMeters.value) ?? 110;
-      const beamMeters = parsePositiveNumber(draft.fields.beamMeters.value) ?? 18;
-      const draftMeters = parsePositiveNumber(draft.fields.draftMeters.value) ?? 5.5;
       const grossTonnage = parsePositiveNumber(draft.fields.grossTonnage.value);
       const buildYear = parsePositiveNumber(draft.fields.buildYear.value);
 
@@ -411,7 +425,19 @@ export const FirstRunImoOnboardingCard: React.FC<FirstRunImoOnboardingCardProps>
             fontSize: '12.5px',
           }}
         >
-          {errorMsg}
+          <span>{errorMsg}</span>
+          {canRetry && (
+            <button
+              type="button"
+              data-testid="first-run-retry-btn"
+              disabled={loading}
+              onClick={() => void handleLookupImo()}
+              className="caelus-btn-ghost"
+              style={{ height: '32px', padding: '0 10px', fontSize: '12px', borderRadius: '0px', marginLeft: '10px' }}
+            >
+              {copy.retryBtn}
+            </button>
+          )}
         </div>
       )}
 
