@@ -36,6 +36,10 @@ import { ShipList } from './ShipList';
 import { ShipSheet } from './ShipSheet';
 import { ShipTime, type ShipView } from './ShipTime';
 import { cellLines } from './cellLines';
+import { DayTour } from './DayTour';
+import { HeightScale } from './HeightScale';
+import { ShipRoute } from './ShipRoute';
+import { WorldTimeBar } from './WorldTimeBar';
 import { mountLayers, type LayerStack } from '../layers/layer';
 import { createQualityLadder } from '../layers/quality';
 import { computePhysicalSolarAngleCore } from '../../three/solarAngle';
@@ -486,6 +490,8 @@ export function WorldStage() {
             ))}
           </div>
         )}
+        {mapReady && <DayTour waves={waves} ships={list} myShips={myShips} straits={straits} ports={ports} onShip={(ship) => goRef.current(shipStop(ship))} onPlace={(place) => goRef.current(place)} />}
+        {mapReady && stop.kind !== 'ship' && <WorldTimeBar waves={waves} />}
         {stop.kind === 'port' && <PortSheet key={stop.id} id={stop.id ?? ''} port={port} feed={ships} onShape={setPortShape} onPick={(ship) => goRef.current(shipStop(ship))} />}
         {region && ships?.status === 'ok' && view && <RegionFacts counts={region} feed={ships} view={view} />}
         {region && region.ships.length > 0 && <ShipList ships={region.ships} onPick={(ship) => goRef.current(shipStop(ship))} />}
@@ -537,6 +543,7 @@ export function WorldStage() {
           </p>
         )}
         {stop.kind === 'ship' && selected && <ShipTime key={`time-${selected.mmsi}`} ship={selected} onView={setShipView} />}
+        {stop.kind === 'ship' && selected && <ShipRoute key={`route-${selected.mmsi}`} map={mapReady ? mapRef.current : null} ship={selected} waves={waves} ports={ports} />}
         {stop.kind === 'ship' && <ShipSheet key={stop.id} mmsi={stop.id ?? ''} ship={selected} myShips={myShips} model={ownModel} onModel={setOwnModel} />}
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {stop.kind === 'planet' ? (
@@ -553,6 +560,11 @@ export function WorldStage() {
           </a>
         </div>
       </section>
+      {mapReady && !narrow && (
+        <div style={{ position: 'absolute', right: 16, top: 96, bottom: 96 }}>
+          <HeightScale map={mapRef.current} onHold={() => haltRef.current()} />
+        </div>
+      )}
       <span style={{ position: 'absolute', right: 8, bottom: 6, fontSize: 14, color: '#9fb9c6' }}>Natural Earth · UNECE UN/LOCODE</span>
     </main>
   );
