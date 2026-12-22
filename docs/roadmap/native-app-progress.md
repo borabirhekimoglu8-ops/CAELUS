@@ -8,7 +8,7 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 
 | Item | What | Status | PR |
 |---|---|---|---|
-| C0 | Ground: verified facts, reproduced S1–S7 & A2, open-PR check, dependency audit, this ledger | in progress | — |
+| C0 | Ground: verified facts, reproduced S1–S7 & A2, open-PR check, dependency audit, this ledger | PR #232 | #232 |
 | C1.1 | Station forwarder library (`crates/caelus_station`): fix S1–S7, USB serial (`serialport`), >=10 s flush | blocked: awaiting owner dependency approval (C0) | — |
 | C1.2 | In-app station engine (`apps/desktop/src-tauri`): sealed device-keystore identity, signed-in registration, `/api/v1/desktop/station/*` | blocked: awaiting C1.1 | — |
 | C1.3 | Station screen (`İstasyonum` in `CaelusNetworkPanel.tsx` behind `native_station`), shared `_aivdm.ts`, heard-ships publisher in `src/network/` | blocked: awaiting C1.2 | — |
