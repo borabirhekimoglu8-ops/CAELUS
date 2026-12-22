@@ -85,7 +85,10 @@ test.describe('world stage (world_stage)', () => {
     await page.goto('/#/world');
     await expect(page.getByTestId('world-stage')).toBeVisible({ timeout: 20_000 });
     await page.goto('/#/worldmonitor');
-    await page.reload();
+    await expect(page.getByTestId('world-stage')).toHaveCount(0);
+    // And on a cold load: a reload here can race the map's teardown, so leave the document first.
+    await page.goto('about:blank');
+    await page.goto('/#/worldmonitor');
     await expect(page.locator('#root > *').first()).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId('world-stage')).toHaveCount(0);
   });
