@@ -20,6 +20,7 @@ import * as v1Invariants from '../../functions/api/v1/invariants';
 import * as v1SecuritySbom from '../../functions/api/v1/security/sbom';
 import * as v1Snapshot from '../../functions/api/v1/snapshot';
 import * as v1TrafficLive from '../../functions/api/v1/traffic/live';
+import * as v1WorldShips from '../../functions/api/v1/world/ships';
 import * as v1AisAegeanMarmara from '../../functions/api/v1/ais/aegean-marmara';
 import * as v1AisHistoryCoverage from '../../functions/api/v1/ais/history/coverage';
 import * as v1AisReplay from '../../functions/api/v1/ais/replay';
@@ -428,6 +429,13 @@ async function routeApiRequest(
   if (pathname === '/api/v1/traffic/live') {
     if (method === 'GET' || method === 'HEAD') {
       return finishMethodResponse(method, await v1TrafficLive.onRequestGet(ctx));
+    }
+    return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
+  }
+
+  if (pathname === '/api/v1/world/ships') {
+    if (method === 'GET' || method === 'HEAD') {
+      return finishMethodResponse(method, await v1WorldShips.onRequestGet(ctx));
     }
     return jsonResponse({ error: 'METHOD_NOT_ALLOWED', method, path: pathname }, 405);
   }

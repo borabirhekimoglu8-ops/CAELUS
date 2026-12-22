@@ -90,6 +90,8 @@ async function openPassageWithFlag(page: Page, accuracyFixture: typeof ACCURACY_
     window.sessionStorage.setItem("caelus:ocean_intro_seen_v1", "1");
   });
   await page.route("**/api/v1/traffic/live", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(TRAFFIC) }));
+  // Only the ships above: the view must not add the real ones.
+  await page.route("**/api/v1/world/ships*", (route) => route.fulfill({ status: 503, json: { ok: false } }));
   if (accuracyFixture) {
     await page.route("**/api/v1/sea-twin/accuracy", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(accuracyFixture) }));
   }
@@ -118,6 +120,8 @@ test.describe("CPA/TCPA Risk UI (sea_twin_beta)", () => {
       window.sessionStorage.setItem("caelus:ocean_intro_seen_v1", "1");
     });
     await page.route("**/api/v1/traffic/live", (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(TRAFFIC) }));
+    // Only the ships above: the view must not add the real ones.
+    await page.route("**/api/v1/world/ships*", (route) => route.fulfill({ status: 503, json: { ok: false } }));
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto("/", { waitUntil: "domcontentloaded" });
     await page.getByTestId("origin-port-trigger").click();
