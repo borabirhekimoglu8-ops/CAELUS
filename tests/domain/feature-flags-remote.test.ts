@@ -20,22 +20,22 @@ describe('Prompt 18.1: feature flags from KV', () => {
       expect(CAELUS_FEATURE_FLAGS).toContain(f);
     }
     const defaults = readBrowserFeatureFlags('', memoryStorage());
-    expect(defaults.compare_mode).toBe(false);
-    expect(defaults.crisis_room).toBe(false);
-    expect(defaults.captain_voice).toBe(false);
-    expect(defaults.ar_table).toBe(false);
-    expect(defaults.route_alternatives).toBe(false);
-    expect(defaults.public_showcase).toBe(false);
-    expect(defaults.fleet_drafts).toBe(false);
-    expect(defaults.ship_voice).toBe(false);
-    expect(defaults.fuel_emissions).toBe(false);
-    expect(defaults.ship_collab).toBe(false);
-    expect(defaults.agency_one_click).toBe(false);
+    expect(defaults.compare_mode).toBe(true);
+    expect(defaults.crisis_room).toBe(true);
+    expect(defaults.captain_voice).toBe(true);
+    expect(defaults.ar_table).toBe(true);
+    expect(defaults.route_alternatives).toBe(true);
+    expect(defaults.public_showcase).toBe(true);
+    expect(defaults.fleet_drafts).toBe(true);
+    expect(defaults.ship_voice).toBe(true);
+    expect(defaults.fuel_emissions).toBe(true);
+    expect(defaults.ship_collab).toBe(true);
+    expect(defaults.agency_one_click).toBe(true);
     expect(defaults.photo_damage_note).toBe(false);
-    expect(defaults.scenario_simulator).toBe(false);
-    expect(defaults.saved_filters).toBe(false);
-    expect(defaults.night_city_lights).toBe(false);
-    expect(defaults.company_white_label).toBe(false);
+    expect(defaults.scenario_simulator).toBe(true);
+    expect(defaults.saved_filters).toBe(true);
+    expect(defaults.night_city_lights).toBe(true);
+    expect(defaults.company_white_label).toBe(true);
   });
 
   it('reads flags from the CAELUS_FLAGS KV key without a deploy', async () => {
