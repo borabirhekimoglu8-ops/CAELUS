@@ -425,16 +425,18 @@ export const CanonicalShipPageCard: React.FC<CanonicalShipPageCardProps> = ({
         </div>
 
         {/* Live Ship Card Grid: Position, Next Port/ETA, Sea State, Certificate Ring */}
-        {etaLoading ? (
-          <SkeletonCard lines={2} minHeight="84px" />
-        ) : (
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
-              gap: '10px',
-            }}
-          >
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))',
+            gap: '10px',
+          }}
+        >
+          {/* Position, ETA and sea state wait for the server; the certificates are on this device. */}
+          {etaLoading ? (
+            <SkeletonCard lines={2} minHeight="84px" />
+          ) : (
+            <>
             {/* 1. Position with source/age + TrustDot + Stale Disclosure */}
             <div
               style={{
@@ -536,6 +538,8 @@ export const CanonicalShipPageCard: React.FC<CanonicalShipPageCardProps> = ({
                 />
               </div>
             </div>
+            </>
+          )}
 
             {/* 4. Single Certificate Ring (green / amber / red / grey) */}
             <div
@@ -592,8 +596,7 @@ export const CanonicalShipPageCard: React.FC<CanonicalShipPageCardProps> = ({
                 </span>
               </div>
             </div>
-          </div>
-        )}
+        </div>
 
         {/* Documents, Logbook & Port-Entry Readiness Strip */}
         <div
