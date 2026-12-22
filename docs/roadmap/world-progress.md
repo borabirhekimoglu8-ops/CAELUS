@@ -33,7 +33,8 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | 4.2–4.3 | Port sheet, ports of every continent | todo |
 | 5.1–5.6 | Front door, parity check, `world_stage` | todo |
 | 6.1–6.6 | Port-call Notary | todo |
-| 7.1–7.6 | Wait Killer | todo |
+| 7.1–7.6 | Wait Killer: core without screens (`src/domain/waitKiller/`) | in progress |
+| 7.1–7.6 | Wait Killer: screens on the world | todo |
 | 8.1–8.4 | The screen that draws itself | todo |
 | 9.1–9.3 | Two sides, one room | todo |
 | 10 | Second eye from space | todo |
