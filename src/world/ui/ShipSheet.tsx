@@ -4,7 +4,7 @@
  */
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { TrustDot } from '../../components/ui/TrustDot';
-import { roleAtLeast } from '../../domain/company/shipFields';
+import { isValidImo, roleAtLeast } from '../../domain/company/shipFields';
 import { readBrowserFeatureFlags } from '../../domain/flags/featureFlags';
 import { getActiveLocale, pickLocaleText } from '../../i18n/activeLocale';
 import type { MyShip } from '../data/myShips';
@@ -29,7 +29,7 @@ function Part({ id, title, children }: { id: string; title: string; children: Re
 export function ShipSheet({ mmsi, ship, myShips }: { mmsi: string; ship: StageShip | null; myShips: readonly MyShip[] }) {
   const flags = useMemo(() => readBrowserFeatureFlags(), []);
   const mine = myShips.find((m) => m.mmsi === mmsi || (ship?.imo && m.imo === ship.imo)) ?? null;
-  const imo = ship?.imo ?? (mine && /^\d{7}$/.test(mine.imo) ? mine.imo : null);
+  const imo = ship?.imo ?? (mine && isValidImo(mine.imo) ? mine.imo : null);
   const unknown = pickLocaleText({ tr: 'bilinmiyor', en: 'unknown' });
   const named = ship && ship.name !== `MMSI ${ship.mmsi}` ? ship.name : null;
 

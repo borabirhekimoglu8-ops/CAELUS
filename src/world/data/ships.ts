@@ -2,6 +2,7 @@
  * The ships of the world (tek dünya Phase 2.4): the worldwide `/world/ships` contract, and until
  * that endpoint answers, the live Aegean and Marmara AIS endpoint.
  */
+import { isValidImo } from '../../domain/company/shipFields';
 import { WorldShipsReplySchema, type WorldCell } from '../../contracts/worldData';
 
 export interface StageShip {
@@ -41,7 +42,8 @@ const text = (v: unknown) => (typeof v === 'string' ? v : '');
 
 /** What the regional endpoint writes when a ship sent no destination: not a destination. */
 const PLACEHOLDERS = new Set(['SEABORNE TRANSIT', 'AEGEAN / MARMARA']);
-const imoOf = (v: unknown) => (typeof v === 'string' && /^\d{7}$/.test(v) ? v : null);
+/** Crews type the IMO number into AIS by hand: one that fails its check digit is not an IMO number. */
+const imoOf = (v: unknown) => (typeof v === 'string' && isValidImo(v) ? v : null);
 
 export function parseStageShips(body: unknown): StageShips {
   const reply = body as { ok?: unknown; fetched_at?: unknown; vessels?: unknown } | null;
