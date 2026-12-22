@@ -4,6 +4,8 @@ import { webcrypto } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
 import worker from '../../deploy/cloudflare/worker-app';
 import { handleCompanyApi } from '../../functions/api/v1/company/router';
+// @ts-expect-error plain ESM script without types
+import { ensureNotaryKey } from '../../scripts/notary-ensure-key.mjs';
 import { handleNotaryApi } from '../../functions/api/v1/notary/router';
 import { NotaryKeysReplySchema, NotarySealsReplySchema, SealReplySchema } from '../../src/domain/notary/api';
 import { NOTARY_PUBLISHED_KEYS } from '../../src/domain/notary/publishedKeys';
@@ -144,6 +146,21 @@ describe('notary seals', () => {
     }
   });
 
+  it('shows the public half of a stored key until it is published, and never the private one', async () => {
+    const { stranger, setKeys } = await setup();
+    const read = async () => {
+      const { text, body } = await stranger('GET', '/api/v1/notary/keys');
+      expect(text).not.toContain(secret);
+      return NotaryKeysReplySchema.parse(body);
+    };
+    expect((await read()).unpublished_key).toBeNull();
+    setKeys([]);
+    expect(await read()).toMatchObject({
+      sealing_available: false,
+      unpublished_key: { key_id: key.key_id, public_key_hex: key.public_key_hex },
+    });
+  });
+
   it('publishes keys without an account or a database', async () => {
     const res = await worker.fetch(new Request(`${ORIGIN}/api/v1/notary/keys`), {} as never, { waitUntil: () => undefined } as never);
     expect(res.status).toBe(200);
@@ -170,5 +187,56 @@ describe('notary seals', () => {
     env.CAELUS_NOTARY_SIGNING_KEY = priv;
     setKeys([{ ...pub, valid_from_utc: key.valid_from_utc, valid_until_utc: null, compromised: false }]);
     expect((await owner('POST', seals, request())).status).toBe(201);
+  });
+});
+
+describe('creating the signing key in the production build', () => {
+  const PRODUCTION = { WORKERS_CI: '1', WORKERS_CI_BRANCH: 'main' };
+  const NEW_KEY = 'synthetic-private-key';
+
+  /** Records the commands instead of running them. */
+  function fakeRun(list: () => string, put: () => string = () => '') {
+    const calls: { args: string[]; input?: string }[] = [];
+    const run = (cmd: string, args: string[], input?: string) => {
+      if (cmd !== 'npx') return NEW_KEY;
+      calls.push({ args, input });
+      return args.includes('list') ? list() : put();
+    };
+    return { calls, run, puts: () => calls.filter((c) => c.args.includes('put')) };
+  }
+
+  it('does nothing outside a production build of main', () => {
+    const { calls, run } = fakeRun(() => '[]');
+    for (const env of [{}, { WORKERS_CI: '1' }, { WORKERS_CI: '1', WORKERS_CI_BRANCH: 'claude/x' }, { WORKERS_CI_BRANCH: 'main' }]) {
+      expect(ensureNotaryKey(env, run)).toBe('not-production');
+    }
+    expect(calls).toEqual([]);
+  });
+
+  it('stores a new key through standard input when the Worker has none', () => {
+    const { run, puts } = fakeRun(() => '[{"name":"OTHER","type":"secret_text"}]');
+    expect(ensureNotaryKey(PRODUCTION, run)).toBe('created');
+    expect(puts()).toHaveLength(1);
+    expect(puts()[0].input).toBe(NEW_KEY);
+    expect(puts()[0].args.join(' ')).not.toContain(NEW_KEY);
+  });
+
+  it('never overwrites a key, nor writes one when it cannot tell', () => {
+    const fail = () => {
+      throw new Error('no access');
+    };
+    const cases = [
+      [() => '[{"name":"CAELUS_NOTARY_SIGNING_KEY","type":"secret_text"}]', 'exists'],
+      [() => '{"error":"unexpected"}', 'failed'],
+      [() => '[{}]', 'failed'],
+      [() => 'not json', 'failed'],
+      [fail, 'failed'],
+    ] as const;
+    for (const [list, result] of cases) {
+      const { run, puts } = fakeRun(list);
+      expect(ensureNotaryKey(PRODUCTION, run)).toBe(result);
+      expect(puts()).toEqual([]);
+    }
+    expect(ensureNotaryKey(PRODUCTION, fakeRun(() => '[]', fail).run)).toBe('failed');
   });
 });

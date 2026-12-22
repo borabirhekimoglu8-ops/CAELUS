@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { ensureNotaryKey } from './notary-ensure-key.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const staged = path.join(root, '.wrangler-dist-app');
@@ -43,3 +44,4 @@ if (!existingIgnore.includes(ignoreEntry)) {
   fs.writeFileSync(assetsIgnorePath, `${existingIgnore}${prefix}${ignoreEntry}\n`, 'utf8');
 }
 console.log('[cf-workers-build] Staged dist/ into .wrangler-dist-app.');
+if (inWorkersCi) console.log(`[cf-workers-build] Notary signing key: ${ensureNotaryKey()}.`);

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Makes a new notary signing key (prompt 31, 6.4). Run by .github/workflows/notary-key.yml.
+ * Makes a new notary signing key (prompt 31, 6.4). Run by scripts/notary-ensure-key.mjs.
  * stdout: the private key (PKCS#8, base64) and nothing else, to be piped straight into the secret store.
  * stderr: the public key, for src/domain/notary/publishedKeys.ts.
  */

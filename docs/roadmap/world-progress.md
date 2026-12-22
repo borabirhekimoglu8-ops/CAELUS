@@ -33,8 +33,8 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | 4.2 | Port sheet: requirements, agents, agency request, waiting ships, weather window | in review |
 | 4.3 | Rotterdam, Singapore, Houston first, then any port | in review |
 | 5.1–5.6 | Front door, parity check, `world_stage` | todo |
-| 6.1, 6.2, 6.4 (core) | Port-call Notary: timeline model, two-sided laytime, record, seal and seal check in `src/domain/notary/`; no screen | in review |
-| 6.4 (server) | `/api/v1/notary/*`: published keys, company-scoped seals, workflow that creates the signing key | in review; the key itself is created after the merge |
+| 6.1, 6.2, 6.4 (core) | Port-call Notary: timeline model, two-sided laytime, record, seal and seal check in `src/domain/notary/`; no screen | done (PR 270) |
+| 6.4 (server) | `/api/v1/notary/*`: published keys, company-scoped seals; the signing key is created by the production build (`scripts/notary-ensure-key.mjs`) | server live (PR 274); the key's public half is published in a follow-up PR |
 | 6.3, 6.5, 6.6 | Port-call Notary: split view, verification page, PDF and JSON export | todo |
 | 7.1–7.6 (core) | Wait Killer: gate, speeds, contract check, Z3 rules, ledger in `src/domain/waitKiller/`; no screen | in review |
 | 7.1–7.6 (screens) | Wait Killer on the world, ledger storage and company access | todo |
