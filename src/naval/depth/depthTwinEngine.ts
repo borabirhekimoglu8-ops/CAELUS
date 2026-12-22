@@ -38,6 +38,8 @@ export async function buildDepthTwinGlb(params: {
   encodeTexture?: TextureEncoder;
   /** More photos of the same ship: the side the main photo cannot see is skinned from them. */
   extraPhotos?: DepthPhoto[];
+  /** Author and licence of the main photo, kept inside the model. */
+  photoCredit?: string;
 }): Promise<{ glbBytes: Uint8Array<ArrayBuffer>; relief: DepthRelief }> {
   const core = params.coreReading && params.coreReading.confidence > 0 ? params.coreReading : null;
   const relief = buildDepthRelief({
@@ -63,6 +65,7 @@ export async function buildDepthTwinGlb(params: {
       caelus: {
         engine: DEPTH_TWIN_ENGINE,
         imo: params.imo,
+        ...(params.photoCredit ? { photoCredit: params.photoCredit } : {}),
         segmentation: params.segmentation,
         depthModel: 'depth-anything-v2-small',
         loaMeters: params.dims.loaMeters,
@@ -81,6 +84,8 @@ export async function buildDepthTwinGlb(params: {
 /** Full in-browser pipeline. Same result shape as the digital twin, so the studio treats both alike. */
 export async function buildDepthTwinGlbFromPhoto(params: {
   photo: Blob;
+  /** Author and licence of `photo`, when someone else took it. */
+  photoCredit?: string;
   dims: VesselDimensions;
   vesselName: string;
   imo: string;
@@ -155,6 +160,7 @@ export async function buildDepthTwinGlbFromPhoto(params: {
       segmentation,
       encodeTexture: encodeTextureWithCanvas,
       extraPhotos,
+      photoCredit: params.photoCredit,
     });
     return {
       ok: true,

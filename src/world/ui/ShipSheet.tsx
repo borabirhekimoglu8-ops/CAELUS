@@ -9,14 +9,16 @@ import { readBrowserFeatureFlags } from '../../domain/flags/featureFlags';
 import { getActiveLocale, pickLocaleText } from '../../i18n/activeLocale';
 import type { MyShip } from '../data/myShips';
 import type { StageShip } from '../data/ships';
-import { HULL_LENGTH_M } from '../layers/hull';
+import { aisTypeText } from '../../naval/realShip/shipLook';
+import type { OwnModel } from '../../naval/realShip/ownModel';
 import { Part } from './Part';
+import { ShipAppearance } from './ShipAppearance';
 
 const CertificateTracker = lazy(() => import('../../views/PortEntry/CertificateTracker').then((m) => ({ default: m.CertificateTracker })));
 const ShipVoiceForShip = lazy(() => import('../../components/fleet/ShipVoiceForShip').then((m) => ({ default: m.ShipVoiceForShip })));
 const ShipCollabForShip = lazy(() => import('../../components/fleet/ShipCollabForShip').then((m) => ({ default: m.ShipCollabForShip })));
 
-export function ShipSheet({ mmsi, ship, myShips }: { mmsi: string; ship: StageShip | null; myShips: readonly MyShip[] }) {
+export function ShipSheet({ mmsi, ship, myShips, model, onModel }: { mmsi: string; ship: StageShip | null; myShips: readonly MyShip[]; model: OwnModel | null; onModel: (model: OwnModel | null) => void }) {
   const flags = useMemo(() => readBrowserFeatureFlags(), []);
   const mine = myShips.find((m) => m.mmsi === mmsi || (ship?.imo && m.imo === ship.imo)) ?? null;
   const imo = ship?.imo ?? (mine && isValidImo(mine.imo) ? mine.imo : null);
@@ -43,6 +45,7 @@ export function ShipSheet({ mmsi, ship, myShips }: { mmsi: string; ship: StageSh
   );
   const position = pickLocaleText({ tr: 'Geminin AIS konum bildirimi', en: 'The ship’s AIS position report' });
   const typed = pickLocaleText({ tr: 'Geminin AIS’e girdiği bilgi', en: 'Entered into AIS aboard the ship' });
+  const type = aisTypeText(ship?.shipType ?? null);
   const metres = (v: number | null) => (v === null ? null : `${v} m`);
   const reported = ship && Number.isFinite(Date.parse(ship.reportedAt)) ? new Date(ship.reportedAt).toLocaleTimeString() : null;
 
@@ -53,20 +56,18 @@ export function ShipSheet({ mmsi, ship, myShips }: { mmsi: string; ship: StageSh
         MMSI {mmsi}
         {imo ? ` · IMO ${imo}` : ''}
       </span>
+      {ship && <ShipAppearance key={imo ?? mmsi} ship={ship} imo={imo} model={model} onModel={onModel} />}
       {ship ? (
         <>
           {fact(pickLocaleText({ tr: 'Ad', en: 'Name' }), named, typed)}
           {fact(pickLocaleText({ tr: 'Hız', en: 'Speed' }), ship.sogKn === null ? null : `${ship.sogKn.toFixed(1)} kn`, position)}
+          {fact(pickLocaleText({ tr: 'Tür', en: 'Type' }), type && pickLocaleText(type), typed)}
           {fact(pickLocaleText({ tr: 'Boy', en: 'Length' }), metres(ship.lengthM), typed)}
+          {fact(pickLocaleText({ tr: 'En', en: 'Beam' }), metres(ship.beamM), typed)}
           {fact(pickLocaleText({ tr: 'Su çekimi', en: 'Draught' }), metres(ship.draughtM), typed)}
           {fact(pickLocaleText({ tr: 'Varış yeri', en: 'Destination' }), ship.destination, typed)}
           <span style={{ color: '#9fb9c6' }}>
             {pickLocaleText({ tr: 'Konum saati', en: 'Position time' })}: {reported ?? unknown} · {pickLocaleText({ tr: 'Kaynak', en: 'Source' })}: {ship.source || unknown}
-          </span>
-          <span style={{ color: '#9fb9c6' }}>
-            {ship.lengthM === null
-              ? pickLocaleText({ tr: `Gövde temsilidir (${HULL_LENGTH_M} m); geminin ölçüsü bu veride yok.`, en: `The hull is representative (${HULL_LENGTH_M} m); this data has no ship size.` })
-              : pickLocaleText({ tr: `Gövde temsilidir; boyu AIS verisinden: ${ship.lengthM} m.`, en: `The hull is representative; its length is from AIS: ${ship.lengthM} m.` })}
           </span>
         </>
       ) : (

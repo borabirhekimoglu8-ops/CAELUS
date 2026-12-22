@@ -3,6 +3,7 @@
  * that endpoint answers, the live Aegean and Marmara AIS endpoint.
  */
 import { isValidImo } from '../../domain/company/shipFields';
+import { reportedSize } from '../../naval/realShip/shipLook';
 import { WorldShipsReplySchema, type WorldCell } from '../../contracts/worldData';
 
 export interface StageShip {
@@ -21,6 +22,8 @@ export interface StageShip {
   readonly lengthM: number | null;
   readonly beamM: number | null;
   readonly draughtM: number | null;
+  /** The AIS ship type code, `null` when not sent. */
+  readonly shipType: number | null;
   /** As the crew typed it into AIS; `null` when not sent. */
   readonly destination: string | null;
   readonly imo: string | null;
@@ -61,9 +64,9 @@ export function parseStageShips(body: unknown): StageShips {
       headingDeg: v.heading_source !== 'unknown' && num(v.heading_deg) ? v.heading_deg : null,
       reportedAt: text(v.reported_at_utc),
       source: text(v.source_name),
-      lengthM: null,
-      beamM: null,
-      draughtM: null,
+      ...reportedSize(v.length_m, v.beam_m),
+      draughtM: positive(num(v.draught_m) ? v.draught_m : null),
+      shipType: positive(num(v.ship_type_code) ? v.ship_type_code : null),
       destination: PLACEHOLDERS.has(text(v.destination)) ? null : text(v.destination) || null,
       imo: imoOf(v.imo),
     });
@@ -94,9 +97,9 @@ export function parseWorldShips(body: unknown): StageShips {
         headingDeg: s.heading_deg ?? s.cog_deg,
         reportedAt: s.reported_utc,
         source: sources.get(s.source_id) ?? s.source_id,
-        lengthM: positive(s.length_m),
-        beamM: positive(s.beam_m),
+        ...reportedSize(s.length_m, s.beam_m),
         draughtM: positive(s.draught_m),
+        shipType: positive(s.ship_type),
         destination: s.destination || null,
         imo: imoOf(s.imo),
       })),

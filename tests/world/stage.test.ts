@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { parseStageShips } from '../../src/world/data/ships';
 import { createFlights } from '../../src/world/flight';
-import { HULL_LENGTH_M, hullPolygon } from '../../src/world/layers/hull';
+import { hullPolygon } from '../../src/world/layers/hull';
 
 const vessel = { mmsi: '1', name: 'A', lat: 40, lon: 26, sog_knots: 0, heading_deg: 90, heading_source: 'unknown', reported_at_utc: 'x', source_name: 'S' };
 
@@ -17,12 +17,27 @@ describe('stage ships', () => {
   });
 });
 
+describe('ship sizes', () => {
+  const size = (extra: object) => {
+    const parsed = parseStageShips({ ok: true, fetched_at: 'now', vessels: [{ ...vessel, ...extra }] });
+    return parsed.status === 'ok' ? parsed.ships[0] : null;
+  };
+
+  it('reads the regional feed’s size and type, and refuses impossible ones', () => {
+    expect(size({ length_m: 334, beam_m: 42, draught_m: 12.5, ship_type_code: 71 })).toMatchObject({ lengthM: 334, beamM: 42, draughtM: 12.5, shipType: 71 });
+    expect(size({})).toMatchObject({ lengthM: null, beamM: null, draughtM: null, shipType: null });
+    expect(size({ length_m: 1022, beam_m: 42 })).toMatchObject({ lengthM: null, beamM: 42 });
+    // Swapped or mistyped: neither can be trusted.
+    expect(size({ length_m: 20, beam_m: 100 })).toMatchObject({ lengthM: null, beamM: null });
+  });
+});
+
 describe('hull', () => {
-  it('points its bow along the heading at the drawn length', () => {
-    const ring = hullPolygon({ lat: 0, lon: 0, headingDeg: 90, lengthM: null, beamM: null }).coordinates[0]!;
+  it('points its bow along the heading at its own length', () => {
+    const ring = hullPolygon({ lat: 0, lon: 0, headingDeg: 90, lengthM: 200, beamM: 30 })!.coordinates[0]!;
     const east = ring.map(([lon]) => lon! * 111_320);
-    expect(Math.max(...east) - Math.min(...east)).toBeCloseTo(HULL_LENGTH_M, 0);
-    expect(Math.max(...east)).toBeCloseTo(HULL_LENGTH_M / 2, 0);
+    expect(Math.max(...east) - Math.min(...east)).toBeCloseTo(200, 0);
+    expect(Math.max(...east)).toBeCloseTo(100, 0);
     expect(ring[0]).toEqual(ring.at(-1));
   });
 });

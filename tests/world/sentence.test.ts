@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { distanceKm, openingSentence, type Facts } from '../../src/world/sentence';
 
 const none: Facts = { myShips: [], ships: null, cyclones: null, straits: null, waves: null };
-const ship = { mmsi: '1', name: 'A', lat: 15, lon: 130, sogKn: null, headingDeg: null, reportedAt: '', source: '', lengthM: null, beamM: null, draughtM: null, destination: null, imo: null };
+const ship = { mmsi: '1', name: 'A', lat: 15, lon: 130, sogKn: null, headingDeg: null, reportedAt: '', source: '', lengthM: null, beamM: null, draughtM: null, destination: null, imo: null, shipType: null };
 const storms = { status: 'ok' as const, storms: [{ name: 'S', position: [131, 15], maxWindKmh: 100 } as never], observedUtc: null, stale: false };
 const waves = {
   model: 'm',
