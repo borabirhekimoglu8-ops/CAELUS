@@ -1005,12 +1005,12 @@ html:not([data-theme-mode="mono-dark"])[data-lighting="day"] .caelus-always-dark
 .fleet-other-side-title {
   font-size: 12px;
   font-weight: 600;
-  color: var(--caelus-ink-primary);
+  color: #F8FAFC;
 }
 .fleet-other-side-hint {
   font-size: 12px;
   line-height: 1.35;
-  color: var(--caelus-ink-secondary, #94A3B8);
+  color: #D6E1EE;
 }
 
 /* Fleet Studio — model type switch and digital-twin provenance */
