@@ -196,6 +196,16 @@ describe('CAELUS NEON — 3D/4D Core, .GLB Meshopt+KTX2 Pipeline, Physical Sea, 
     expect(classifyFreshnessState(1000, 900_000, false)).toBe(1);
     expect(classifyFreshnessState(1000, 2000, true)).toBe(2);
     expect(vesselClassKeyFromId(vesselClassIdFromHullCategory('hsc_catamaran'))).toBe('hsc_catamaran');
+    // Every hull category of the app keeps its class; anything else is unknown, never a guess.
+    for (const [hull, key] of [
+      ['monohull_ropax', 'ropax'], ['catamaran_hsc', 'hsc_catamaran'], ['bulk_carrier', 'cargo_general'],
+      ['product_tanker', 'tanker'], ['lng_carrier', 'tanker'], ['container_ulcv', 'container'],
+      ['offshore_tug', 'offshore_tug'], ['ropax', 'ropax'], ['yacht', 'unknown'], ['', 'unknown'],
+    ] as const) {
+      expect(vesselClassKeyFromId(vesselClassIdFromHullCategory(hull)), hull).toBe(key);
+    }
+    expect(vesselClassKeyFromId(vesselClassIdFromHullCategory(undefined))).toBe('unknown');
+    expect(vesselClassKeyFromId(99)).toBe('unknown');
   });
 
   it('4. 3-Tier LOD, DPR cap, Horizon Culling, Zero-Allocation SLERP, Instancing, Fallback Silhouette & Disposal work deterministically', () => {

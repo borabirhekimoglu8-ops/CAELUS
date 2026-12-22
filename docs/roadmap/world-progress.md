@@ -22,8 +22,9 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | 2.5 | The 24 chokepoints | merged (PR 242) |
 | 2.6 | Active tropical cyclones | merged (PR 244) |
 | 2.7 | Every port, searchable | merged (PR 246) |
-| 2.8 | The opening sentence | in review |
-| 3.1–3.4 | Region, ship, future, class-guess fix | todo |
+| 2.8 | The opening sentence | merged (PR 248) |
+| 3.4 | An unknown hull type is never drawn as ropax | in review |
+| 3.1–3.3 | Region, ship, future | todo |
 | 4.1–4.3 | Ports | todo |
 | 5.1–5.6 | Front door, parity check, `world_stage` | todo |
 | 6.1–6.6 | Port-call Notary | todo |
