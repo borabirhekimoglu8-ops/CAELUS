@@ -559,6 +559,24 @@ html[data-lighting="day"] .caelus-primary-rail[data-hover-expanded="true"] {
   }
 }
 
+/* Screens that stay dark in every theme (crisis room, AR table): light text in the light themes too.
+   Dark and bridge-night themes keep their own colours. */
+html[data-theme-mode="mono-light"] .caelus-always-dark,
+html:not([data-theme-mode="mono-dark"])[data-lighting="day"] .caelus-always-dark {
+  --caelus-ink-primary: #F8FAFC;
+  --caelus-ink-secondary: #D6E1EE;
+  --caelus-ink-muted: #9EB3CA;
+  --caelus-surface: #071729;
+  --caelus-surface-muted: #0B2038;
+  --caelus-surface-hover: #102A47;
+  --caelus-border-subtle: #16304D;
+  --caelus-border-strong: #4E6E91;
+  --caelus-gold-text: #F5E7C6;
+  --caelus-status-cleared-fg: #34D399;
+  --caelus-status-advisory-fg: #FBBF24;
+  --caelus-status-halt-fg: #F87171;
+}
+
 /* v6 Home Hub Responsive Grids (Zero Label/Button Overlap) */
 .caelus-v6-port-grid {
   display: grid;

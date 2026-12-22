@@ -41,8 +41,8 @@ const field: React.CSSProperties = {
   height: '32px',
   padding: '0 8px',
   fontSize: '12.5px',
-  background: 'var(--caelus-input-bg, #06111F)',
-  color: 'var(--caelus-ink, #E6EEF7)',
+  background: 'var(--caelus-surface, #06111F)',
+  color: 'var(--caelus-ink-primary, #E6EEF7)',
   border: '1px solid var(--caelus-border-subtle, #16304D)',
   borderRadius: '0px',
 };
@@ -92,7 +92,7 @@ export const CrisisRoomPanel: React.FC<CrisisRoomPanelProps> = ({ fleet, loadPor
   const nowIso = () => now().toISOString();
 
   return (
-    <div data-testid="crisis-room-panel" style={{ display: 'flex', flexDirection: 'column', gap: '12px', color: 'var(--caelus-ink, #E6EEF7)' }}>
+    <div data-testid="crisis-room-panel" style={{ display: 'flex', flexDirection: 'column', gap: '12px', color: 'var(--caelus-ink-primary, #E6EEF7)' }}>
       <p style={{ margin: 0, ...muted }}>{copy.noContactNote}</p>
 
       <section style={box} aria-label={copy.openNew}>
@@ -315,6 +315,7 @@ export const CrisisRoomDrawer: React.FC<CrisisRoomDrawerProps> = ({ onClose, ...
       aria-modal="true"
       aria-label={copy.title}
       data-testid="crisis-room-drawer"
+      className="caelus-always-dark"
       style={{ position: 'fixed', inset: 0, zIndex: 9650, background: 'rgba(12, 2, 2, 0.94)', display: 'flex', flexDirection: 'column' }}
     >
       <header style={{ padding: '12px 18px', borderBottom: '2px solid #B91C1C', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
