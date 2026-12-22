@@ -58,7 +58,7 @@ export const PublicShowcasePage: React.FC<PublicShowcasePageProps> = ({ slug, fe
   const shell: React.CSSProperties = {
     minHeight: '100vh',
     background: 'var(--caelus-bg, #030A14)',
-    color: 'var(--caelus-ink, #E6EEF7)',
+    color: 'var(--caelus-ink-primary, #E6EEF7)',
     padding: '32px 20px',
     boxSizing: 'border-box',
     fontSize: '13px',

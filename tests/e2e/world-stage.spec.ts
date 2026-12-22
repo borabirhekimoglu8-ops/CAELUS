@@ -47,14 +47,14 @@ async function open(page: Page, flags: string, waves: unknown = wavesReply()) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route('**/api/v1/ais/aegean-marmara', (route) => route.fulfill({ json: AIS }));
-  await page.route('**/api/v1/sea-layers/waves', (route) =>
+  await page.route('**/api/v1/sea-layers/waves?view=world', (route) =>
     waves ? route.fulfill({ json: waves }) : route.fulfill({ status: 404, json: { ok: false, error: 'FEATURE_OFF' } })
   );
-  await page.route('**/api/v1/sea-layers/wind', (route) =>
+  await page.route('**/api/v1/sea-layers/wind?view=world', (route) =>
     waves ? route.fulfill({ json: windReply() }) : route.fulfill({ status: 404, json: { ok: false, error: 'FEATURE_OFF' } })
   );
   await page.route('**/api/v1/traffic/chokepoints', (route) => route.fulfill({ json: { ok: false, rate_limited: true, chokepoints: [] } }));
-  await page.route('**/api/v1/sea-layers/cyclones', (route) =>
+  await page.route('**/api/v1/sea-layers/cyclones?view=world', (route) =>
     waves
       ? route.fulfill({ json: { status: 'ok', stale: false, observed_utc: new Date().toISOString(), data: { version: 1, cyclones: [] } } })
       : route.fulfill({ status: 404, json: { ok: false, error: 'FEATURE_OFF' } })

@@ -23,6 +23,7 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | 2.6 | Active tropical cyclones | merged (PR 244) |
 | 2.7 | Every port, searchable | merged (PR 246) |
 | 2.8 | The opening sentence | merged (PR 248) |
+| 2.x | Waves, wind and storms reach the world stage with `sea_layers` off | merged (PR 250) |
 | 3.4 | An unknown hull type is never drawn as ropax | in review |
 | 3.1–3.3 | Region, ship, future | todo |
 | 4.1–4.3 | Ports | todo |

@@ -179,7 +179,7 @@ export const SavedFiltersBar: React.FC<SavedFiltersBarProps> = ({
                 padding: '1px 6px',
                 border: '1px solid var(--caelus-border-strong, #23466E)',
                 color: atLimit
-                  ? 'var(--caelus-status-warn-fg, #FCD34D)'
+                  ? 'var(--caelus-status-advisory-fg, #FCD34D)'
                   : 'var(--caelus-ink-muted, #9EB3CA)',
                 borderRadius: '0px',
               }}
@@ -343,7 +343,7 @@ export const SavedFiltersBar: React.FC<SavedFiltersBarProps> = ({
           {atLimit && (
             <p
               data-testid="saved-filters-limit-note"
-              style={{ margin: 0, fontSize: '11.5px', color: 'var(--caelus-status-warn-fg, #FCD34D)' }}
+              style={{ margin: 0, fontSize: '11.5px', color: 'var(--caelus-status-advisory-fg, #FCD34D)' }}
             >
               {copy.limitReachedHint}
             </p>
@@ -355,7 +355,7 @@ export const SavedFiltersBar: React.FC<SavedFiltersBarProps> = ({
         <div
           role="alert"
           data-testid="saved-filters-error"
-          style={{ fontSize: '11.5px', color: 'var(--caelus-status-warn-fg, #FCD34D)' }}
+          style={{ fontSize: '11.5px', color: 'var(--caelus-status-advisory-fg, #FCD34D)' }}
         >
           {errorMsg}
         </div>

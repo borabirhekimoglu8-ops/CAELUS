@@ -1096,7 +1096,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
               data-testid="diagnostics-flags-summary"
               className="caelus-freshness-pill"
               title={activeFlagsSummary}
-              style={{ height: "26px", padding: "0 8px", fontSize: "11px" }}
+              style={{ minHeight: "26px", padding: "4px 8px", fontSize: "11px", minWidth: 0, whiteSpace: "normal", overflowWrap: "anywhere" }}
             >
               {`${menuCopy.diagnosticsFlagsLabel}: ${activeFlagsSummary}`}
             </span>
