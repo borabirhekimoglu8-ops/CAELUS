@@ -29,8 +29,8 @@ afterEach(() => {
 });
 
 describe('KahinCard', () => {
-  it('is behind a flag that is off', () => {
-    expect(DEFAULT_CAELUS_FLAGS.kahin).toBe(false);
+  it('is on by the owner’s choice', () => {
+    expect(DEFAULT_CAELUS_FLAGS.kahin).toBe(true);
   });
 
   it('says unknown, and what is missing, before anything is entered', async () => {
