@@ -5,6 +5,7 @@ import {
   toCarbonVesselFleetRecord,
   type SealedFleetVesselRecord,
 } from '../../src/data/fleetVaultStore';
+import { vesselCategoryFromShipTypeText } from '../../src/domain/onboarding/shipTypeText';
 import { formatVesselMetric, mapApiVesselToVerifiedImoVessel } from '../../src/data/imoVesselsRegistry';
 
 const record: SealedFleetVesselRecord = {
@@ -87,6 +88,14 @@ describe('a saved ship shows only values that have a source', () => {
     expect(sealedRecordToVerifiedImoVessel(record)).toMatchObject({ vesselClassLabel: 'CARGO TANKER', shipTypeUnknown: false });
     expect(normalizeFlagIso3166('')).toBe('');
     expect(() => toCarbonVesselFleetRecord({ ...record, classificationSociety: 'RINA', flag: '' })).toThrow('VESSEL_FLAG_UNKNOWN');
+  });
+
+  it('reads the hull category from the registry type and guesses nothing else', () => {
+    expect(
+      ['oil tanker', 'LNG carrier', 'container ship', 'bulk carrier', 'ferry ship', 'high-speed craft', 'ship', '', null].map(
+        vesselCategoryFromShipTypeText,
+      ),
+    ).toEqual(['product_tanker', 'lng_carrier', 'container_ulcv', 'bulk_carrier', 'monohull_ropax', 'catamaran_hsc', null, null, null]);
   });
 
   it('never sends the daemon a class it was not given', () => {
