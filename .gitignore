@@ -73,6 +73,7 @@ verify-output/
 playwright-report/
 .wrangler-dist-app/
 public/wasm/
+public/data/holidays/
 # Local verification scratch output
 .z3-trace
 *.z3-trace

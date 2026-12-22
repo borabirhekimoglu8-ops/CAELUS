@@ -15,6 +15,7 @@ import { onRequestGet as aiModelsGet } from './functions/api/v1/ai-models';
 import { buildInvariantsEdgePayload, type Z3EvidenceBundle } from './functions/api/v1/invariants';
 import type { PagesContext } from './functions/api/_shared';
 import { stageZ3WasmAssets } from './scripts/stage-z3-wasm.mjs';
+import { writeHolidayPacks } from './scripts/build-holidays-pack';
 
 function parseUnlocodeCoordToken(tok: string, isLat: boolean): number | null {
   const minLen = isLat ? 5 : 6;
@@ -1228,6 +1229,15 @@ function caelusZ3WasmStagePlugin(): Plugin {
   };
 }
 
+function caelusHolidayPacksPlugin(): Plugin {
+  return {
+    name: 'caelus-holiday-packs',
+    buildStart() {
+      writeHolidayPacks(process.cwd());
+    },
+  };
+}
+
 const allowedFsRoots: string[] = [searchForWorkspaceRoot(process.cwd())];
 try {
   const nmPath = path.join(process.cwd(), 'node_modules');
@@ -1239,7 +1249,7 @@ try {
 }
 
 export default defineConfig({
-  plugins: [react(), caelusZ3WasmStagePlugin(), caelusEdgeFunctionsPlugin(), caelusLocalBridgePlugin(), caelusZeroEvalVendorPlugin()],
+  plugins: [react(), caelusZ3WasmStagePlugin(), caelusHolidayPacksPlugin(), caelusEdgeFunctionsPlugin(), caelusLocalBridgePlugin(), caelusZeroEvalVendorPlugin()],
   server: {
     port: 5173,
     fs: {

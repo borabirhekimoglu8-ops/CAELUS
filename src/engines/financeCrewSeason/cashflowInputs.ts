@@ -6,13 +6,14 @@ import {
   type CashflowInputs,
 } from './cashflow';
 import { localDayNumber } from './dateUtil';
+import { routeScope } from './routeScope';
 
 /**
  * Bağlamdan (rota + gelir + bakım hesabı) 52 haftalık nakit girdilerini kurar — saf.
  * Rota seçilmediyse (`evalBundle` yok) null döner: yakıt/liman günlük tutarları bilinmez.
  */
 export function buildCashflowInputs(
-  ctx: Pick<BaseContext, 'commercial' | 'maintenance' | 'evalBundle' | 'now'>,
+  ctx: Pick<BaseContext, 'commercial' | 'maintenance' | 'evalBundle' | 'now' | 'originPort' | 'destinationPort'>,
   overrides: Partial<CashflowInputs> = {}
 ): CashflowInputs | null {
   const opt = ctx.evalBundle?.optimization;
@@ -26,6 +27,7 @@ export function buildCashflowInputs(
   const m = ctx.maintenance;
   return {
     startDayNumber: localDayNumber(ctx.now()),
+    seasonProfile: routeScope(ctx).seasonProfile,
     channels,
     revenueBasis: 'net',
     termsDays: termsWithOta(30),
