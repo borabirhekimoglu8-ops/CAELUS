@@ -54,6 +54,11 @@ async function open(page: Page, flags: string, waves: unknown = wavesReply()) {
     waves ? route.fulfill({ json: windReply() }) : route.fulfill({ status: 404, json: { ok: false, error: 'FEATURE_OFF' } })
   );
   await page.route('**/api/v1/traffic/chokepoints', (route) => route.fulfill({ json: { ok: false, rate_limited: true, chokepoints: [] } }));
+  await page.route('**/api/v1/sea-layers/cyclones', (route) =>
+    waves
+      ? route.fulfill({ json: { status: 'ok', stale: false, observed_utc: new Date().toISOString(), data: { version: 1, cyclones: [] } } })
+      : route.fulfill({ status: 404, json: { ok: false, error: 'FEATURE_OFF' } })
+  );
   await page.goto(`/?flags=${flags}#/world`);
   return errors;
 }
@@ -102,6 +107,7 @@ test.describe('world stage (world_stage)', () => {
     await page.mouse.click(640, 520);
     await expect(line).toContainText(/\d\.\d kn/);
     await expect(page.getByTestId('world-stage-sun')).toContainText(/Daylight|Twilight|Night/);
+    await expect(page.getByTestId('world-stage-storms')).toContainText(/No active tropical storm|Etkin tropik fırtına yok/);
     await page.waitForTimeout(1500);
     await proof(page, '4-wind.png');
     expect(errors).toEqual([]);
@@ -130,6 +136,7 @@ test.describe('world stage (world_stage)', () => {
     const errors = await open(page, 'world_stage', null);
     await expect(page.getByTestId('world-stage-waves')).toContainText(/unknown|bilinmiyor/);
     await expect(page.getByTestId('world-stage-wind')).toContainText(/unknown|bilinmiyor/);
+    await expect(page.getByTestId('world-stage-storms')).toContainText(/unknown|bilinmiyor/);
     expect(errors).toEqual([]);
   });
 
