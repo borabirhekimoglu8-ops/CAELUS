@@ -20,6 +20,7 @@ export interface FirstRunCopyBundle {
   readonly registrySlowError: string;
   readonly retryBtn: string;
   readonly nameRequiredError: string;
+  readonly requiredFieldsError: string;
   readonly manualTag: string;
   readonly officialTag: string;
   readonly missingHint: string;
@@ -64,6 +65,7 @@ export const FIRST_RUN_COPY: Record<CaelusLocale, FirstRunCopyBundle> = {
     registrySlowError: 'Resmi kayıt zamanında yanıt vermedi; bazı alanlar bu yüzden boş olabilir.',
     retryBtn: 'Tekrar dene',
     nameRequiredError: 'Gemi sayfasını açmak için gemi adı gereklidir.',
+    requiredFieldsError: 'Gemiyi eklemek için bu alanları da girin',
     manualTag: 'manuel',
     officialTag: 'resmi kayıt',
     missingHint: 'Açık kayıtta yok — elle girin',
@@ -123,6 +125,7 @@ export const FIRST_RUN_COPY: Record<CaelusLocale, FirstRunCopyBundle> = {
     registrySlowError: 'The registry did not answer in time, so some fields may be empty.',
     retryBtn: 'Try again',
     nameRequiredError: 'Ship name is required to open your ship page.',
+    requiredFieldsError: 'Enter these fields to add the ship',
     manualTag: 'manual',
     officialTag: 'official record',
     missingHint: 'Not in public record — enter by hand',
@@ -182,6 +185,7 @@ export const FIRST_RUN_COPY: Record<CaelusLocale, FirstRunCopyBundle> = {
     registrySlowError: 'Το μητρώο δεν απάντησε εγκαίρως· κάποια πεδία ίσως είναι κενά.',
     retryBtn: 'Δοκιμάστε ξανά',
     nameRequiredError: 'Απαιτείται όνομα πλοίου για το άνοιγμα της σελίδας πλοίου.',
+    requiredFieldsError: 'Συμπληρώστε αυτά τα πεδία για να προσθέσετε το πλοίο',
     manualTag: 'χειροκίνητο',
     officialTag: 'επίσημο αρχείο',
     missingHint: 'Δεν υπάρχει στο μητρώο — εισαγωγή χειροκίνητα',
@@ -241,6 +245,7 @@ export const FIRST_RUN_COPY: Record<CaelusLocale, FirstRunCopyBundle> = {
     registrySlowError: 'Le registre n’a pas répondu à temps ; certains champs peuvent être vides.',
     retryBtn: 'Réessayer',
     nameRequiredError: 'Le nom du navire est requis pour ouvrir sa page.',
+    requiredFieldsError: 'Renseignez ces champs pour ajouter le navire',
     manualTag: 'manuel',
     officialTag: 'registre officiel',
     missingHint: 'Absent du registre — saisie manuelle',
