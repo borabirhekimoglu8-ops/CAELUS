@@ -11,7 +11,9 @@ import type { StopCamera, WorldStop } from '../camera/stops';
 import { fetchWaveGrid, fetchWindGrid, waveHeightAt, type SeaGrid } from '../data/seaGrid';
 import { fetchStageShips, type StageShip, type StageShips } from '../data/ships';
 import { createFlights, FLIGHT_MS } from '../flight';
-import { HULL_LENGTH_M, hullPolygon } from '../layers/hull';
+import { HULL_LENGTH_M, hullPolygon, WAITING_BELOW_KN, wakeLine } from '../layers/hull';
+import { ShipList } from './ShipList';
+import { cellLines } from './cellLines';
 import { mountLayers, type LayerStack } from '../layers/layer';
 import { createQualityLadder } from '../layers/quality';
 import { computePhysicalSolarAngleCore } from '../../three/solarAngle';
@@ -43,6 +45,7 @@ function stageStyle(origin: string): maplibregl.StyleSpecification {
       // The API route answers Range requests; the static file does not in production.
       base: { type: 'vector', tiles: [`pmtiles://${origin}/api/tiles/basemap.pmtiles/{z}/{x}/{y}`], maxzoom: 5 },
       ships: { type: 'geojson', data: EMPTY },
+      wakes: { type: 'geojson', lineMetrics: true, data: EMPTY },
       hull: { type: 'geojson', data: EMPTY },
     },
     layers: [
@@ -51,7 +54,9 @@ function stageStyle(origin: string): maplibregl.StyleSpecification {
       // geometry is Phase 4.
       { id: 'land', type: 'fill', source: 'base', 'source-layer': 'land', paint: { 'fill-color': '#0c2033', 'fill-opacity': COARSE_FADE } },
       { id: 'coast', type: 'line', source: 'base', 'source-layer': 'coastline', paint: { 'line-color': '#2b5873', 'line-width': 1, 'line-opacity': COARSE_FADE } },
-      { id: 'ships', type: 'circle', source: 'ships', paint: { 'circle-color': '#57e0d2', 'circle-radius': 3, 'circle-opacity': ['interpolate', ['linear'], ['zoom'], 14, 1, 15, 0] } },
+      { id: 'wakes', type: 'line', source: 'wakes', minzoom: 8, paint: { 'line-width': 2, 'line-gradient': ['interpolate', ['linear'], ['line-progress'], 0, 'rgba(87,224,210,0)', 1, 'rgba(238,243,247,0.8)'] } },
+      // A waiting ship is dim and still.
+      { id: 'ships', type: 'circle', source: 'ships', paint: { 'circle-color': '#57e0d2', 'circle-radius': 3, 'circle-opacity': ['interpolate', ['linear'], ['zoom'], 14, ['case', ['get', 'waiting'], 0.45, 1], 15, 0] } },
       { id: 'hull', type: 'fill-extrusion', source: 'hull', minzoom: 12, paint: { 'fill-extrusion-color': '#9fe8df', 'fill-extrusion-height': 12, 'fill-extrusion-opacity': 0.92 } },
     ],
   };
@@ -237,7 +242,14 @@ export function WorldStage() {
     if (!map || !mapReady) return;
     setData(map, 'ships', {
       type: 'FeatureCollection',
-      features: list.map((s) => ({ type: 'Feature', properties: { mmsi: s.mmsi }, geometry: { type: 'Point', coordinates: [s.lon, s.lat] } })),
+      features: list.map((s) => ({ type: 'Feature', properties: { mmsi: s.mmsi, waiting: s.sogKn !== null && s.sogKn < WAITING_BELOW_KN }, geometry: { type: 'Point', coordinates: [s.lon, s.lat] } })),
+    });
+    setData(map, 'wakes', {
+      type: 'FeatureCollection',
+      features: list.flatMap((s) => {
+        const line = wakeLine(s);
+        return line ? [{ type: 'Feature' as const, properties: {}, geometry: line }] : [];
+      }),
     });
   }, [list, mapReady]);
 
@@ -252,14 +264,27 @@ export function WorldStage() {
   return (
     <main data-testid="world-stage" data-stop={stop.kind} style={{ position: 'fixed', inset: 0, background: '#02070d', color: '#e8f4f8' }}>
       <div ref={container} style={{ position: 'absolute', inset: 0 }} />
-      <section style={{ position: 'absolute', left: 16, top: 16, maxWidth: 'min(360px, calc(100vw - 32px))', background: 'rgba(3, 12, 22, 0.86)', border: '1px solid #2b5873', borderRadius: 0, padding: 12, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
+      <section style={{ position: 'absolute', left: 16, top: 16, maxWidth: 'min(360px, calc(100vw - 32px))', maxHeight: 'calc(100vh - 64px)', overflowY: 'auto', background: 'rgba(3, 12, 22, 0.86)', border: '1px solid #2b5873', borderRadius: 0, padding: 12, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14 }}>
         <h1 data-testid="world-stage-headline" style={{ margin: 0, fontSize: 16 }}>
           {ships === null
             ? pickLocaleText({ tr: 'Gemi konumları alınıyor…', en: 'Loading ship positions…' })
             : ships.status === 'unknown'
               ? pickLocaleText({ tr: 'Gemi konumları alınamadı.', en: 'Ship positions could not be read.' })
-              : pickLocaleText({ tr: `Ege ve Marmara’da ${list.length} gemi konum bildiriyor.`, en: `${list.length} ${list.length === 1 ? 'ship reports' : 'ships report'} a position in the Aegean and Marmara.` })}
+              : ships.coverage === 'world'
+                ? pickLocaleText({ tr: `${list.length} gemi konum bildiriyor.`, en: `${list.length} ${list.length === 1 ? 'ship reports' : 'ships report'} a position.` })
+                : pickLocaleText({ tr: `Ege ve Marmara’da ${list.length} gemi konum bildiriyor.`, en: `${list.length} ${list.length === 1 ? 'ship reports' : 'ships report'} a position in the Aegean and Marmara.` })}
         </h1>
+        {stop.kind === 'planet' && ships?.status === 'ok' && (
+          <div data-testid="world-stage-coverage" style={{ color: '#a9bccb' }}>
+            {(ships.coverage === 'region'
+              ? [pickLocaleText({ tr: 'Dünyanın geri kalanındaki gemiler: bilinmiyor.', en: 'Ships in the rest of the world: unknown.' })]
+              : cellLines(ships.cells)
+            ).map((line) => (
+              <p key={line} style={{ margin: 0 }}>{line}</p>
+            ))}
+          </div>
+        )}
+        {stop.kind === 'planet' && list.length > 0 && <ShipList ships={list} onPick={(ship) => goRef.current(shipStop(ship))} />}
         {stop.kind === 'planet' && waves !== null && (
           <p data-testid="world-stage-waves" style={{ margin: 0 }}>
             {waves.status === 'ok' && waveStep !== null
@@ -308,7 +333,9 @@ export function WorldStage() {
                 <span>{pickLocaleText({ tr: 'Konum saati', en: 'Position time' })}: {time(selected.reportedAt) ?? unknown}</span>
                 <span>{pickLocaleText({ tr: 'Kaynak', en: 'Source' })}: {selected.source || unknown}</span>
                 <span style={{ color: '#9fb9c6' }}>
-                  {pickLocaleText({ tr: `Gövde temsilidir (${HULL_LENGTH_M} m); geminin tipi ve ölçüsü bu veride yok.`, en: `The hull is representative (${HULL_LENGTH_M} m); this data has no ship type or size.` })}
+                  {selected.lengthM === null
+                    ? pickLocaleText({ tr: `Gövde temsilidir (${HULL_LENGTH_M} m); geminin ölçüsü bu veride yok.`, en: `The hull is representative (${HULL_LENGTH_M} m); this data has no ship size.` })
+                    : pickLocaleText({ tr: `Gövde temsilidir; boyu AIS verisinden: ${selected.lengthM} m.`, en: `The hull is representative; its length is from AIS: ${selected.lengthM} m.` })}
                 </span>
               </>
             ) : (
@@ -331,9 +358,9 @@ export function WorldStage() {
           </a>
         </div>
       </section>
-      <span style={{ position: 'absolute', right: 8, bottom: 6, fontSize: 11, color: '#9fb9c6' }}>Natural Earth · UNECE UN/LOCODE</span>
+      <span style={{ position: 'absolute', right: 8, bottom: 6, fontSize: 14, color: '#9fb9c6' }}>Natural Earth · UNECE UN/LOCODE</span>
     </main>
   );
 }
 
-const button: React.CSSProperties = { background: 'transparent', color: '#e8f4f8', border: '1px solid #57e0d2', borderRadius: 0, padding: '6px 10px', fontSize: 13, cursor: 'pointer' };
+const button: React.CSSProperties = { background: 'transparent', color: '#e8f4f8', border: '1px solid #57e0d2', borderRadius: 0, padding: '6px 10px', fontSize: 14, cursor: 'pointer' };

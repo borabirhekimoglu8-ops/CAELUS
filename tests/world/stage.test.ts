@@ -19,7 +19,7 @@ describe('stage ships', () => {
 
 describe('hull', () => {
   it('points its bow along the heading at the drawn length', () => {
-    const ring = hullPolygon({ lat: 0, lon: 0, headingDeg: 90 }).coordinates[0]!;
+    const ring = hullPolygon({ lat: 0, lon: 0, headingDeg: 90, lengthM: null, beamM: null }).coordinates[0]!;
     const east = ring.map(([lon]) => lon! * 111_320);
     expect(Math.max(...east) - Math.min(...east)).toBeCloseTo(HULL_LENGTH_M, 0);
     expect(Math.max(...east)).toBeCloseTo(HULL_LENGTH_M / 2, 0);

@@ -106,6 +106,16 @@ test.describe('world stage (world_stage)', () => {
     expect(errors).toEqual([]);
   });
 
+  test('lists the ships and says the rest of the world is unknown until the world feed answers', async ({ page }) => {
+    const errors = await open(page, 'world_stage');
+    await expect(page.getByTestId('world-stage-coverage')).toContainText(/unknown|bilinmiyor/);
+    const list = page.getByTestId('world-stage-list');
+    await list.locator('summary').click();
+    await list.getByRole('button').first().click();
+    await expect(page.getByTestId('world-stage')).toHaveAttribute('data-stop', 'ship');
+    expect(errors).toEqual([]);
+  });
+
   test('says wave height is unknown when the layer is off', async ({ page }) => {
     const errors = await open(page, 'world_stage', null);
     await expect(page.getByTestId('world-stage-waves')).toContainText(/unknown|bilinmiyor/);
