@@ -2,7 +2,7 @@
  * `GET /api/v1/fleet/imo/:imo/onboard`
  *
  * Task 11 PR 4 — 30-Second First-Run Ship Auto-Fill Endpoint (target <= 15 s end-to-end).
- * Queries free keyless official sources in parallel with strict 3.5 s per-source timeouts:
+ * Queries free keyless official sources in parallel, each with its own time limit (Wikidata 9 s, others 3.5 s):
  *   1. Local verified `/data/vessels_index.json` + `shipPhotoCredits.json`
  *   2. Wikidata SPARQL (P458 IMO)
  *   3. USCG PSIX Vessel Register
@@ -76,6 +76,8 @@ export interface ImoOnboardResponse {
   readonly photo: ImoOnboardPhoto | null;
   readonly lastPosition: LivePosition | null;
   readonly sources: Array<{ id: string; url: string }>;
+  /** Sources that did not answer in time; their fields may be empty although the ship is known. */
+  readonly unavailableSources?: string[];
   readonly elapsedMs: number;
   readonly fetchedAtUtc: string;
 }
@@ -92,6 +94,9 @@ export interface ImoOnboardHooks {
   readonly assetExists?: (path: string) => Promise<boolean>;
   readonly timeoutMs?: number;
 }
+
+/** A first (uncached) Wikidata query often takes 4 to 5 s; 3.5 s returned an empty ship. */
+const WIKIDATA_TIMEOUT_MS = 9000;
 
 const CREDITS = shipPhotoCredits as Record<string, LocalCreditEntry>;
 
@@ -159,6 +164,7 @@ export async function resolveImoOnboardingBundle(
   const imoNum = check.imo;
   const imoStr = String(imoNum);
   const timeoutMs = hooks.timeoutMs ?? 3500;
+  const wikidataTimeoutMs = hooks.timeoutMs ?? WIKIDATA_TIMEOUT_MS;
 
   const qWd = hooks.queryWikidata ?? queryWikidataImo;
   const qPsix = hooks.queryPsix ?? queryPsixByImo;
@@ -172,13 +178,20 @@ export async function resolveImoOnboardingBundle(
 
   const localCredit = CREDITS[imoStr] ?? null;
 
+  const unavailable = new Set<string>();
+  const wikidataDown = () => {
+    unavailable.add('wikidata');
+    return null;
+  };
+  const wdLookup = qWd(imoNum, { timeoutMs: wikidataTimeoutMs, onUnavailable: wikidataDown }).catch(wikidataDown);
+
   const [localRow, localPhotoOk, wd, psix, dtImo, posResult] = await Promise.all([
     withTimeout(localIdxFn(imoStr), 1500, null),
     localCredit?.localUrl ? withTimeout(assetExistsFn(localCredit.localUrl), 1000, false) : Promise.resolve(false),
-    withTimeout(qWd(imoNum), timeoutMs, null),
+    withTimeout(wdLookup, wikidataTimeoutMs + 200, undefined).then((r) => (r === undefined ? wikidataDown() : r)),
     withTimeout(qPsix(imoStr), timeoutMs, null),
     withTimeout(qDtImo(imoStr), timeoutMs, null),
-    withTimeout(qPos(imoNum), timeoutMs, {
+    withTimeout(qPos(imoNum, wdLookup), wikidataTimeoutMs + 200, {
       position: null,
       voyage: { mmsi: null, name: null, destination: null, reportedEtaUtc: null, draughtM: null },
     }),
@@ -352,6 +365,7 @@ export async function resolveImoOnboardingBundle(
     photo,
     lastPosition: posResult?.position ?? null,
     sources,
+    unavailableSources: [...unavailable],
     elapsedMs: Date.now() - t0,
     fetchedAtUtc: new Date().toISOString(),
   } satisfies ImoOnboardReply;
@@ -365,7 +379,9 @@ export async function resolveImoOnboardingBundle(
 export async function onRequestGet(context: PagesContext): Promise<Response> {
   const raw = String((context.params as { imo?: string } | undefined)?.imo ?? '');
   const result = await resolveImoOnboardingBundle(raw, context);
+  // An answer with a silent source is incomplete: cached, it would keep the ship empty on every retry.
+  const incomplete = !result.body.ok || (result.body.unavailableSources?.length ?? 0) > 0;
   return jsonResponse(result.body, result.status, {
-    'Cache-Control': 'public, max-age=300, s-maxage=300',
+    'Cache-Control': incomplete ? 'no-store' : 'public, max-age=300, s-maxage=300',
   });
 }

@@ -133,6 +133,14 @@ export function applyManualFieldEdit(
   };
 }
 
+/** After a repeated lookup, keeps what the user typed by hand for the same ship. */
+export function keepManualFields(next: FirstRunDraftState, previous: FirstRunDraftState | null): FirstRunDraftState {
+  if (!previous || previous.imo !== next.imo) return next;
+  const fields = { ...next.fields };
+  for (const key of getDraftManualKeys(previous)) fields[key] = previous.fields[key];
+  return { ...next, fields };
+}
+
 export function getDraftMissingKeys(draft: FirstRunDraftState): FirstRunFieldKey[] {
   return FIRST_RUN_FIELD_ORDER.filter((k) => draft.fields[k].provenance === 'missing');
 }

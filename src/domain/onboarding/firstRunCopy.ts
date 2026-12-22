@@ -17,6 +17,8 @@ export interface FirstRunCopyBundle {
   readonly fetchingBtn: string;
   readonly invalidImoError: string;
   readonly lookupFailedError: string;
+  readonly registrySlowError: string;
+  readonly retryBtn: string;
   readonly nameRequiredError: string;
   readonly manualTag: string;
   readonly officialTag: string;
@@ -59,6 +61,8 @@ export const FIRST_RUN_COPY: Record<CaelusLocale, FirstRunCopyBundle> = {
     fetchingBtn: 'Kayıtlar taranıyor…',
     invalidImoError: 'Geçersiz 7 haneli IMO numarası (IMO kontrol basamağı uymuyor).',
     lookupFailedError: 'Resmi kayıt sorgulanamadı; eksik bilgileri elle girebilirsiniz.',
+    registrySlowError: 'Resmi kayıt zamanında yanıt vermedi; bazı alanlar bu yüzden boş olabilir.',
+    retryBtn: 'Tekrar dene',
     nameRequiredError: 'Gemi sayfasını açmak için gemi adı gereklidir.',
     manualTag: 'manuel',
     officialTag: 'resmi kayıt',
@@ -116,6 +120,8 @@ export const FIRST_RUN_COPY: Record<CaelusLocale, FirstRunCopyBundle> = {
     fetchingBtn: 'Checking registries…',
     invalidImoError: 'Invalid 7-digit IMO number (IMO check digit mismatch).',
     lookupFailedError: 'Could not reach registries; you can enter missing fields by hand.',
+    registrySlowError: 'The registry did not answer in time, so some fields may be empty.',
+    retryBtn: 'Try again',
     nameRequiredError: 'Ship name is required to open your ship page.',
     manualTag: 'manual',
     officialTag: 'official record',
@@ -173,6 +179,8 @@ export const FIRST_RUN_COPY: Record<CaelusLocale, FirstRunCopyBundle> = {
     fetchingBtn: 'Έλεγχος μητρώων…',
     invalidImoError: 'Μη έγκυρος 7-ψήφιος αριθμός IMO.',
     lookupFailedError: 'Αδυναμία σύνδεσης με μητρώα· συμπληρώστε χειροκίνητα τα κενά.',
+    registrySlowError: 'Το μητρώο δεν απάντησε εγκαίρως· κάποια πεδία ίσως είναι κενά.',
+    retryBtn: 'Δοκιμάστε ξανά',
     nameRequiredError: 'Απαιτείται όνομα πλοίου για το άνοιγμα της σελίδας πλοίου.',
     manualTag: 'χειροκίνητο',
     officialTag: 'επίσημο αρχείο',
@@ -230,6 +238,8 @@ export const FIRST_RUN_COPY: Record<CaelusLocale, FirstRunCopyBundle> = {
     fetchingBtn: 'Interrogation des registres…',
     invalidImoError: 'Numéro IMO à 7 chiffres invalide (clé de contrôle incorrecte).',
     lookupFailedError: 'Registres injoignables ; saisissez les champs manquants à la main.',
+    registrySlowError: 'Le registre n’a pas répondu à temps ; certains champs peuvent être vides.',
+    retryBtn: 'Réessayer',
     nameRequiredError: 'Le nom du navire est requis pour ouvrir sa page.',
     manualTag: 'manuel',
     officialTag: 'registre officiel',
