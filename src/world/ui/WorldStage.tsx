@@ -50,6 +50,7 @@ import { createWaveLayer, type WaveLayer } from '../layers/waves';
 import { worldClock } from '../time/worldTime';
 import { windFromUv, type WaveGridFile, type WindGridFile } from '../../domain/seaLayers/grid';
 import { mountWorldMap } from '../mapHost';
+import './stage.css';
 
 const PLANET: WorldStop = { kind: 'planet', id: null, camera: { lon: 27, lat: 30, zoom: 1.6, pitch: 0, bearing: 0 } };
 
@@ -157,7 +158,8 @@ export function WorldStage() {
   const [ownModel, setOwnModel] = useState<OwnModel | null>(null);
   const modelRef = useRef<OwnModelLayer | null>(null);
   const [portShape, setPortShape] = useState<PortShape | null>(null);
-  const narrow = window.innerWidth < 720;
+  const narrow = window.innerWidth < 760;
+  const [more, setMore] = useState(false);
 
   useEffect(() => {
     const el = container.current;
@@ -375,9 +377,10 @@ export function WorldStage() {
   const sunText = daylight && elevation !== null
     ? `${pickLocaleText(daylight === 'day' ? { tr: 'Gündüz', en: 'Daylight' } : daylight === 'twilight' ? { tr: 'Alacakaranlık', en: 'Twilight' } : { tr: 'Gece', en: 'Night' })}, ${pickLocaleText({ tr: 'güneş', en: 'sun' })} ${elevation.toFixed(0)}°`
     : null;
-  const under = stop.kind === 'ship' && narrow;
+  // On a phone the words sit at the bottom, so the camera's centre moves up out of their way.
+  const under = !narrow ? 0 : stop.kind === 'ship' ? 0.5 : stop.kind === 'planet' ? 0.3 : 0;
   useEffect(() => {
-    mapRef.current?.setPadding({ top: 0, left: 0, right: 0, bottom: under ? window.innerHeight * 0.5 : 0 });
+    mapRef.current?.setPadding({ top: 0, left: 0, right: 0, bottom: window.innerHeight * under });
   }, [under, mapReady]);
   useEffect(() => {
     const map = mapRef.current;
@@ -463,11 +466,12 @@ export function WorldStage() {
   return (
     <main data-testid="world-stage" data-ready={mapReady} data-stop={stop.kind} style={{ position: 'fixed', inset: 0, background: '#02070d', color: '#e8f4f8' }}>
       <div ref={container} style={{ position: 'absolute', inset: 0 }} />
-      <section style={{ position: 'absolute', left: 16, ...(under ? { right: 16, bottom: 28, maxHeight: '48vh' } : { top: 16, maxWidth: 'min(360px, calc(100vw - 32px))', maxHeight: 'calc(100vh - 64px)' }), overflowY: 'auto', background: 'rgba(3, 12, 22, 0.86)', border: '1px solid #2b5873', borderRadius: 0, padding: 12, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14 }}>
+      <div className="ws-scrim" />
+      <section className="ws-panel" data-stop={stop.kind} data-more={more}>
         {stop.kind === 'planet' && sentence && (
-          <p data-testid="world-stage-sentence" style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>
-            {sentence.text}
-            <span style={{ display: 'block', fontSize: 14, fontWeight: 400, color: '#a9bccb' }}>{sentence.source}</span>
+          <p data-testid="world-stage-sentence" className="ws-headline">
+            <span>{sentence.text}</span>
+            <span className="ws-source">{sentence.source}</span>
           </p>
         )}
         <h1 data-testid="world-stage-headline" style={{ margin: 0, fontSize: 16 }}>
@@ -479,6 +483,7 @@ export function WorldStage() {
                 ? pickLocaleText({ tr: `Bakılan denizde ${inViewCount} gemi konum bildiriyor.`, en: `${inViewCount} ${inViewCount === 1 ? 'ship reports' : 'ships report'} a position in this view.` })
                 : pickLocaleText({ tr: `Ege ve Marmara’da ${list.length} gemi konum bildiriyor.`, en: `${list.length} ${list.length === 1 ? 'ship reports' : 'ships report'} a position in the Aegean and Marmara.` })}
         </h1>
+        <div className="ws-extra">
         {stop.kind === 'planet' && ships?.status === 'ok' && (
           <div data-testid="world-stage-coverage" style={{ color: '#a9bccb' }}>
             {(ships.coverage === 'region'
@@ -492,16 +497,13 @@ export function WorldStage() {
             ))}
           </div>
         )}
+        </div>
         {mapReady && <DayTour waves={waves} ships={list} myShips={myShips} straits={straits} ports={ports} onShip={(ship) => goRef.current(shipStop(ship))} onPlace={(place) => goRef.current(place)} />}
         {mapReady && stop.kind !== 'ship' && <WorldTimeBar waves={waves} />}
         {stop.kind === 'port' && <PortSheet key={stop.id} id={stop.id ?? ''} port={port} feed={ships} onShape={setPortShape} onPick={(ship) => goRef.current(shipStop(ship))} />}
         {region && ships?.status === 'ok' && view && <RegionFacts counts={region} feed={ships} view={view} />}
         {region && region.ships.length > 0 && <ShipList ships={region.ships} onPick={(ship) => goRef.current(shipStop(ship))} />}
-        {stop.kind === 'planet' && mapReady && (
-          <button type="button" data-testid="world-stage-region-go" onClick={goHere} style={{ ...button, alignSelf: 'flex-start' }}>
-            {picked ? pickLocaleText({ tr: 'Seçilen bölgeye yaklaş', en: 'Go to the chosen region' }) : pickLocaleText({ tr: 'Görünen bölgeye yaklaş', en: 'Go to the region in view' })}
-          </button>
-        )}
+        <div className="ws-extra">
         {stop.kind === 'planet' && ports.length > 0 && <PortSearch ports={ports} onPick={(p) => goRef.current(portStop(p))} />}
         {stop.kind === 'planet' && cyclones && <StormList cyclones={cyclones} />}
         {stop.kind === 'planet' && straits && <StraitList straits={straits} />}
@@ -547,7 +549,18 @@ export function WorldStage() {
         {stop.kind === 'ship' && selected && <ShipTime key={`time-${selected.mmsi}`} ship={selected} onView={setShipView} />}
         {stop.kind === 'ship' && selected && <ShipRoute key={`route-${selected.mmsi}`} map={mapReady ? mapRef.current : null} ship={selected} waves={waves} ports={ports} />}
         {stop.kind === 'ship' && <ShipSheet key={stop.id} mmsi={stop.id ?? ''} ship={selected} myShips={myShips} model={ownModel} onModel={setOwnModel} />}
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        </div>
+        <div className="ws-actions">
+          {stop.kind === 'planet' && mapReady && (
+            <button type="button" data-testid="world-stage-region-go" onClick={goHere} style={button}>
+              {picked ? pickLocaleText({ tr: 'Seçilen bölgeye yaklaş', en: 'Go to the chosen region' }) : pickLocaleText({ tr: 'Görünen bölgeye yaklaş', en: 'Go to the region in view' })}
+            </button>
+          )}
+          {stop.kind === 'planet' && (
+            <button type="button" className="ws-more-toggle" data-testid="world-stage-more" aria-expanded={more} onClick={() => setMore((v) => !v)} style={button}>
+              {more ? pickLocaleText({ tr: 'Kapat', en: 'Close' }) : pickLocaleText({ tr: 'Ayrıntı', en: 'Details' })}
+            </button>
+          )}
           {stop.kind === 'planet' ? (
             <button type="button" data-testid="world-stage-fly" disabled={!newest} onClick={() => newest && goRef.current(shipStop(newest))} style={button}>
               {pickLocaleText({ tr: 'En yeni bildiren gemiye uç', en: 'Fly to the latest report' })}
