@@ -34,7 +34,8 @@ interface PortActivityApiResp {
 interface NavWarningsApiResp {
   ok: boolean;
   count: number;
-  warnings: NavWarningItem[];
+  /** null when every source failed: unknown, not zero. */
+  warnings: NavWarningItem[] | null;
 }
 
 const COPY = {
@@ -67,6 +68,7 @@ const COPY = {
     activityNotCovered: 'Bu liman IMF PortWatch uydu AIS port listesinde yer almıyor.',
     warningsTitle: 'Yakındaki seyir uyarıları (250 NM)',
     warningsNone: 'Bu limanın 250 NM çevresinde koordinatlı aktif seyir uyarısı yok.',
+    warningsUnknown: 'Seyir uyarıları şu an bilinmiyor.',
     warningsRawLink: 'Resmi metin',
     yes: 'Evet',
     no: 'Hayır',
@@ -100,6 +102,7 @@ const COPY = {
     activityNotCovered: 'This port is not covered in the IMF PortWatch satellite AIS port list.',
     warningsTitle: 'Nearby navigational warnings (250 NM)',
     warningsNone: 'No active navigational warnings with coordinates within 250 NM of this port.',
+    warningsUnknown: 'Navigational warnings are unknown right now.',
     warningsRawLink: 'Official text',
     yes: 'Yes',
     no: 'No',
@@ -125,7 +128,7 @@ export const PortGlobalIntelSection: React.FC<{
     sourceUrl: string;
   } | null>(null);
   const [activity, setActivity] = useState<PortActivityApiResp | null>(null);
-  const [warnings, setWarnings] = useState<NavWarningItem[]>([]);
+  const [warnings, setWarnings] = useState<NavWarningItem[] | null>(null);
 
   const updateUnits = (patch: Partial<UserUnitPrefs>) => {
     setUnits((prev) => {
@@ -163,19 +166,19 @@ export const PortGlobalIntelSection: React.FC<{
         if (alive) setActivity(null);
       });
 
+    // The previous port's warnings must not stand under the new port's name while this loads.
+    setWarnings(null);
     if (typeof lat === 'number' && typeof lon === 'number') {
       void fetch(`/api/v1/navwarnings?lat=${lat}&lon=${lon}&radiusNm=250&limit=10`, {
         headers: { Accept: 'application/json' },
       })
         .then((r) => (r.ok ? (r.json() as Promise<NavWarningsApiResp>) : null))
         .then((d) => {
-          if (alive && d?.warnings) setWarnings(d.warnings);
+          if (alive) setWarnings(d?.warnings ?? null);
         })
         .catch(() => {
-          if (alive) setWarnings([]);
+          if (alive) setWarnings(null);
         });
-    } else {
-      setWarnings([]);
     }
 
     return () => {
@@ -431,9 +434,11 @@ export const PortGlobalIntelSection: React.FC<{
         }}
       >
         <h4 style={{ margin: 0, fontSize: 12, fontWeight: 650, color: '#B6C6D2' }}>
-          {`${c.warningsTitle}${warnings.length > 0 ? ` · ${warnings.length}` : ''}`}
+          {`${c.warningsTitle}${warnings && warnings.length > 0 ? ` · ${warnings.length}` : ''}`}
         </h4>
-        {warnings.length === 0 ? (
+        {warnings === null ? (
+          <span style={{ color: '#8CA2B3' }}>{c.warningsUnknown}</span>
+        ) : warnings.length === 0 ? (
           <span style={{ color: '#8CA2B3' }}>{c.warningsNone}</span>
         ) : (
           warnings.map((w) => (

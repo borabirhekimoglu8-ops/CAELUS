@@ -29,10 +29,13 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | 3.4 | An unknown hull type is never drawn as ropax | merged (PR 251) |
 | 3.2 | Ship: the hull fills the view; facts with trust dots; certificates and ship functions beside it | merged (PR 256) |
 | 3.3 | Time lever for one ship: recorded past, measured future | merged (PR 257) |
-| 4.1 | Port stop: ships around the port, harbour drawing where published | in review |
-| 4.2–4.3 | Port sheet, ports of every continent | todo |
+| 4.1 | Port stop: ships around the port, harbour drawing where published | merged (PR 263) |
+| 4.2 | Port sheet: requirements, agents, agency request, waiting ships, weather window | in review |
+| 4.3 | Rotterdam, Singapore, Houston first, then any port | in review |
 | 5.1–5.6 | Front door, parity check, `world_stage` | todo |
-| 6.1–6.6 | Port-call Notary | todo |
+| 6.1, 6.2, 6.4 (core) | Port-call Notary: timeline model, two-sided laytime, record, seal and seal check in `src/domain/notary/`; no screen | in review |
+| 6.4 (server) | Signing key, published keys, company-scoped seal storage | todo |
+| 6.3, 6.5, 6.6 | Port-call Notary: split view, verification page, PDF and JSON export | todo |
 | 7.1–7.6 | Wait Killer | todo |
 | 8.1–8.4 | The screen that draws itself | todo |
 | 9.1–9.3 | Two sides, one room | todo |
