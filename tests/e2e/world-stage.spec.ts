@@ -132,6 +132,15 @@ test.describe('world stage (world_stage)', () => {
     expect(errors).toEqual([]);
   });
 
+  test('finds a port by name and flies to it', async ({ page }) => {
+    const errors = await open(page, 'world_stage');
+    await page.getByTestId('world-stage-ports').getByRole('searchbox').fill('rotterdam');
+    await page.getByTestId('world-stage-ports').getByRole('button', { name: /NLRTM/ }).click();
+    await expect(page.getByTestId('world-stage')).toHaveAttribute('data-stop', 'port');
+    await expect(page.getByTestId('world-stage-port')).toContainText('NLRTM');
+    expect(errors).toEqual([]);
+  });
+
   test('says wave height is unknown when the layer is off', async ({ page }) => {
     const errors = await open(page, 'world_stage', null);
     await expect(page.getByTestId('world-stage-waves')).toContainText(/unknown|bilinmiyor/);
