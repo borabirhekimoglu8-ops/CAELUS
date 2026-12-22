@@ -30,7 +30,7 @@ export function parseCyclones(body: unknown): Cyclones {
 
 export async function fetchCyclones(signal?: AbortSignal): Promise<Cyclones> {
   try {
-    const r = await fetch('/api/v1/sea-layers/cyclones', { headers: { Accept: 'application/json' }, signal });
+    const r = await fetch('/api/v1/sea-layers/cyclones?view=world', { headers: { Accept: 'application/json' }, signal });
     return r.ok ? parseCyclones(await r.json()) : { status: 'unknown' };
   } catch {
     return { status: 'unknown' };

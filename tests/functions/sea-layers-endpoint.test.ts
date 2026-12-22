@@ -17,6 +17,17 @@ describe('GET /api/v1/sea-layers/:layer', () => {
     expect(await res.json()).toMatchObject({ error: 'FEATURE_OFF', flag: 'sea_layers' });
   });
 
+  it.each(['waves', 'wind', 'cyclones'])('serves %s to the world stage while the old map layers stay off', async (layer) => {
+    const res = await onRequestGet(ctx(`/api/v1/sea-layers/${layer}?view=world`), layer, { fetchFn: fail, nowMs: NOW });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ layer });
+  });
+
+  it.each(['wrecks', 'sentinel2', 'stations'])('keeps %s off for the world view', async (layer) => {
+    const res = await onRequestGet(ctx(`/api/v1/sea-layers/${layer}?view=world`), layer, { fetchFn: fail });
+    expect(res.status).toBe(404);
+  });
+
   it('rejects unknown layers and wreck requests without a small bbox', async () => {
     expect((await onRequestGet(on('/api/v1/sea-layers/opensky'), 'opensky', { fetchFn: fail })).status).toBe(400);
     const res = await onRequestGet(on('/api/v1/sea-layers/wrecks?bbox=30,10,50,40'), 'wrecks', { fetchFn: fail });
