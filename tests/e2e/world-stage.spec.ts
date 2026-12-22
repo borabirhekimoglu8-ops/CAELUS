@@ -57,6 +57,12 @@ test.describe('world stage (world_stage)', () => {
     expect(errors).toEqual([]);
   });
 
+  test('reads the basemap from the route that answers Range requests', async ({ page }) => {
+    const tiles = page.waitForResponse((r) => r.url().endsWith('/api/tiles/basemap.pmtiles'));
+    await open(page, 'world_stage');
+    expect((await tiles).status()).toBe(206);
+  });
+
   test('speaks the language the user chose in the app', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('caelus.user.locale.v1', 'tr'));
     await open(page, 'world_stage');
