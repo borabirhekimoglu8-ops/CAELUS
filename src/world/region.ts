@@ -2,6 +2,9 @@
  * What one view of the sea holds (tek dünya Phase 3.1): ships by what they are doing, the newest
  * report, and whether the feed looks there at all. Outside the feed, a count is unknown, never zero.
  */
+import { viewToAsk } from '../services/viewShips';
+import { cellsForView } from '../domain/ais/worldGrid';
+import type { WorldCell } from '../contracts/worldData';
 import type { StageShip, StageShips } from './data/ships';
 import { WAITING_BELOW_KN } from './layers/hull';
 
@@ -12,7 +15,7 @@ export interface Box {
   readonly north: number;
 }
 
-/** The area of `/api/v1/ais/aegean-marmara`, the only live feed until `/world/ships` answers. */
+/** The area of `/api/v1/ais/aegean-marmara`. */
 export const REGION_FEED_BOX: Box = { west: 23, south: 35, east: 30, north: 41.6 };
 
 export type ShipState = 'moving' | 'waiting' | 'unknown';
@@ -29,7 +32,7 @@ const spans = (box: Box): ReadonlyArray<readonly [number, number]> => {
   return west <= east ? [[west, east]] : [[west, 180], [-180, east]];
 };
 
-const inside = (box: Box, lon: number, lat: number) =>
+export const inside = (box: Box, lon: number, lat: number) =>
   lat >= box.south && lat <= box.north && spans(box).some(([w, e]) => lon >= w && lon <= e);
 
 export type Seen = 'all' | 'part' | 'none';
@@ -41,6 +44,24 @@ export function seenBy(view: Box, coverage: 'world' | 'region', feed: Box = REGI
   if (!overlaps) return 'none';
   const contained = view.south >= feed.south && view.north <= feed.north && spans(view).every(([w, e]) => w >= feed.west && e <= feed.east);
   return contained ? 'all' : 'part';
+}
+
+/** How much of the view the world cells answered for: a cell not asked, cut or failed is not seen. */
+function answeredBy(view: Box, cells: readonly WorldCell[]): Seen {
+  const ask = viewToAsk(view);
+  const wanted = ask ? cellsForView(ask).map((c) => c.id) : [];
+  const got = cells.filter((c) => wanted.includes(c.cell) && (c.status === 'seen' || c.status === 'no_reports'));
+  if (got.length === 0) return 'none';
+  return got.filter((c) => !c.truncated).length === wanted.length ? 'all' : 'part';
+}
+
+const RANK: Record<Seen, number> = { none: 0, part: 1, all: 2 };
+
+function feedSees(view: Box, feed: Extract<StageShips, { status: 'ok' }>): Seen {
+  if (feed.coverage === 'region') return seenBy(view, 'region');
+  const world = answeredBy(view, feed.cells);
+  const region = feed.regional ? seenBy(view, 'region') : 'none';
+  return RANK[region] > RANK[world] ? region : world;
 }
 
 export interface RegionCounts {
@@ -57,7 +78,7 @@ export function regionCounts(view: Box, feed: Extract<StageShips, { status: 'ok'
   const ships = feed.ships.filter((s) => inside(view, s.lon, s.lat));
   const count = (state: ShipState) => ships.filter((s) => shipState(s) === state).length;
   return {
-    seen: seenBy(view, feed.coverage),
+    seen: feedSees(view, feed),
     ships,
     moving: count('moving'),
     waiting: count('waiting'),
