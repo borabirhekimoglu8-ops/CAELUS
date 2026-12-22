@@ -87,7 +87,7 @@ The sea twin's projections are scored every hour by `.github/workflows/sea-twin-
 | **D1 row writes** | **0** | Nothing is written to D1. |
 | **Worker requests / CPU** | 1 request per `GET /api/v1/sea-twin/accuracy` (flag `sea_twin_beta`), no AIS work | The response is cached for 300 s; the upstream asset for 600 s. |
 | **R2** | **0** | Not used (R2 stays off). |
-| **Per-ship state** (origins waiting to be scored, scored samples) | Actions cache, one gzip file, replaced every run | Never published. Kept at most 8 days of samples and about 53 h of origins. |
+| **Per-ship state** (origins waiting to be scored, scored samples) | Actions cache and a workflow artifact `sea-twin-state` (kept 1 day), one gzip file, replaced every run | Not in the Release. The artifact is there because the cache was evicted eight times on 21 Dec 2026, which restarts the 24 h and 48 h horizons; the next run restores the newest artifact from `main` first. On a public repository any signed-in GitHub user can download a workflow artifact. Kept at most 8 days of samples and about 53 h of origins. |
 | **Public output** | GitHub Release asset `sea-twin-latest/sea_twin_accuracy.json` | Counts and error quantiles only, no per-ship data. |
 | **External calls** | 6 keyless Open Waters requests per hour (one per area's observe box, 1.1 s apart) | Open Waters' free tier asks for at most 10° x 10° per box; each observe box is within that. Open Waters notes that a commercial plan is needed once CAELUS earns revenue. |
 
