@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { WaveGridFile } from '../../src/domain/seaLayers/grid';
 import { parseSeaGrid, stepNear, STEP_REACH_MS, waveHeightAt } from '../../src/world/data/seaGrid';
-import { wavePoints } from '../../src/world/layers/waves';
+import { fillCoast, waveColour, waveField } from '../../src/world/layers/waves';
 
 const file: WaveGridFile = {
   version: 1, generated_utc: '2026-12-22T00:00:00Z', model: 'fixture', step_deg: 90, lat_min: -45, lon_min: -180, nlat: 2, nlon: 4,
@@ -29,8 +29,17 @@ describe('wave grid', () => {
     expect(waveHeightAt(file, 0, 0, 135)).toBeNull();
   });
 
-  it('draws one point per cell with a value, fewer with less detail', () => {
-    expect(wavePoints(file, 0, 1).features).toHaveLength(7);
-    expect(wavePoints(file, 0, 2).features.map((f) => f.properties?.h)).toEqual([1, 2]);
+  it('fills empty cells beside the sea for drawing only, and leaves a far one empty', () => {
+    // The row goes all the way round the globe, so its two ends are neighbours.
+    expect(fillCoast([2, null, null, null, null, null, null, null, null, 4], 1, 10)).toEqual([2, 2, 2, 2, null, null, 4, 4, 4, 4]);
+  });
+
+  it('colours the smoothed height, so an even sea is one even colour', () => {
+    const calm: WaveGridFile = { ...file, step_deg: 10, lat_min: -80, nlat: 17, nlon: 36, steps: [{ valid_utc: '2026-12-22T00:00:00Z', wave_height_m: Array(17 * 36).fill(2.5) }] };
+    const pixels = waveField(calm, 0, 64);
+    const seen = new Set<string>();
+    for (let i = 0; i < pixels.length; i += 4) if (pixels[i + 3]) seen.add(pixels.slice(i, i + 3).join());
+    expect([...seen]).toEqual([waveColour(2.5).join()]);
+    expect(pixels[3]).toBe(0); // beyond the grid's last row nothing is painted
   });
 });
