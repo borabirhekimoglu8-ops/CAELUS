@@ -132,6 +132,14 @@ test.describe('world stage (world_stage)', () => {
     expect(errors).toEqual([]);
   });
 
+  test('opens with a sentence computed from the data, with its source', async ({ page }) => {
+    const errors = await open(page, 'world_stage');
+    const sentence = page.getByTestId('world-stage-sentence');
+    await expect(sentence).toContainText(/\d\.\d m/);
+    await expect(sentence).toContainText('fixture-waves');
+    expect(errors).toEqual([]);
+  });
+
   test('finds a port by name and flies to it', async ({ page }) => {
     const errors = await open(page, 'world_stage');
     await page.getByTestId('world-stage-ports').getByRole('searchbox').fill('rotterdam');

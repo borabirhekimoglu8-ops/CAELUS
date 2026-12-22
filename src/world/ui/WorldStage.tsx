@@ -19,6 +19,8 @@ import { StormList } from './StormList';
 import { fetchPorts, type Port } from '../data/ports';
 import { drawPorts } from '../layers/ports';
 import { PortSearch } from './PortSearch';
+import { fetchMyShips, type MyShip } from '../data/myShips';
+import { openingSentence } from '../sentence';
 import { createFlights, FLIGHT_MS } from '../flight';
 import { HULL_LENGTH_M, hullPolygon, WAITING_BELOW_KN, wakeLine } from '../layers/hull';
 import { ShipList } from './ShipList';
@@ -100,6 +102,7 @@ export function WorldStage() {
   const [wind, setWind] = useState<SeaGrid<WindGridFile> | null>(null);
   const [windShown, setWindShown] = useState<Bracket | null>(null);
   const windRef = useRef<WindLayer | null>(null);
+  const [myShips, setMyShips] = useState<readonly MyShip[]>([]);
   const [ports, setPorts] = useState<readonly Port[]>([]);
   const [cyclones, setCyclones] = useState<Cyclones | null>(null);
   const [straits, setStraits] = useState<readonly Strait[] | null>(null);
@@ -288,6 +291,24 @@ export function WorldStage() {
 
   const port = stop.kind === 'port' ? (ports.find((p) => p.unlocode === stop.id) ?? null) : null;
 
+  useEffect(() => {
+    let gone = false;
+    void fetchMyShips().then((next) => {
+      if (!gone) setMyShips(next);
+    });
+    return () => {
+      gone = true;
+    };
+  }, []);
+
+  const sentence = openingSentence({
+    myShips,
+    ships: ships?.status === 'ok' ? ships.ships : null,
+    cyclones,
+    straits,
+    waves: waves?.status === 'ok' && waveStep !== null ? { file: waves.file, step: waveStep, model: waves.source.model } : null,
+  });
+
   const pickedWind = picked && wind?.status === 'ok' && windShown ? windAt(wind.file, windShown, picked.lon, picked.lat) : null;
   const air = pickedWind ? windFromUv(pickedWind.u, pickedWind.v) : null;
   const windText = air && pickLocaleText({ tr: `${air.speedKn.toFixed(1)} kn, ${air.fromDeg}° yönünden`, en: `${air.speedKn.toFixed(1)} kn from ${air.fromDeg}°` });
@@ -336,6 +357,12 @@ export function WorldStage() {
     <main data-testid="world-stage" data-stop={stop.kind} style={{ position: 'fixed', inset: 0, background: '#02070d', color: '#e8f4f8' }}>
       <div ref={container} style={{ position: 'absolute', inset: 0 }} />
       <section style={{ position: 'absolute', left: 16, top: 16, maxWidth: 'min(360px, calc(100vw - 32px))', maxHeight: 'calc(100vh - 64px)', overflowY: 'auto', background: 'rgba(3, 12, 22, 0.86)', border: '1px solid #2b5873', borderRadius: 0, padding: 12, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14 }}>
+        {stop.kind === 'planet' && sentence && (
+          <p data-testid="world-stage-sentence" style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>
+            {sentence.text}
+            <span style={{ display: 'block', fontSize: 14, fontWeight: 400, color: '#a9bccb' }}>{sentence.source}</span>
+          </p>
+        )}
         <h1 data-testid="world-stage-headline" style={{ margin: 0, fontSize: 16 }}>
           {ships === null
             ? pickLocaleText({ tr: 'Gemi konumları alınıyor…', en: 'Loading ship positions…' })
