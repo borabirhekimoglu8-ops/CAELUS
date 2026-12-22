@@ -8,13 +8,15 @@
  * Writes: `port_nav_warnings` (TTL 21,600 s = 6 h) per tracked port with active warnings inside 120 NM.
  * Deterministic only (`dailyNeuronBudget = 0`).
  */
+import type { NavWarningItem } from '../../../../src/domain/navwarnings/parser';
+import { haversineNm, resolvePortCoordinate } from '../_live_maritime_edge';
 import {
-  parseNgaBroadcastWarningsJson,
-  parseSeaLagomJsonFeed,
-  type NavWarningItem,
-} from '../../../../src/domain/navwarnings/parser';
-import { CAELUS_EDGE_UA, haversineNm, resolvePortCoordinate } from '../_live_maritime_edge';
-import { NGA_BROADCAST_WARN_URL, SEALAGOM_WARNINGS_JSON_URL } from '../navwarnings';
+  NAVWARNING_SOURCES,
+  NAVWARNINGS_LIVE_TIMEOUT_MS,
+  NGA_BROADCAST_WARN_URL,
+  SEALAGOM_WARNINGS_JSON_URL,
+  probeNavWarningSource,
+} from '../navwarnings';
 import { findTopAttentionPort, loadAttentionScope, selectRotatingSlice } from './_attention';
 import {
   beginAgentRun,
@@ -46,24 +48,6 @@ export const PORT_AGENT_SOURCES: readonly AgentSourceDescriptor[] = [
     url: SEALAGOM_WARNINGS_JSON_URL,
   },
 ];
-
-async function fetchJsonSafe(url: string, fetchFn: typeof fetch, timeoutMs = 5000): Promise<unknown | null> {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    const resp = await fetchFn(url, {
-      method: 'GET',
-      signal: ctrl.signal,
-      headers: { 'User-Agent': CAELUS_EDGE_UA, Accept: 'application/json' },
-    });
-    if (!resp.ok) return null;
-    return await resp.json();
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 export const portAgent: CaelusAgent = {
   id: 'port',
@@ -100,17 +84,25 @@ export const portAgent: CaelusAgent = {
           {
             source: PORT_AGENT_SOURCES[0],
             execute: async () => {
-              const raw = await fetchJsonSafe(NGA_BROADCAST_WARN_URL, fetchFn);
-              if (raw === null) return null;
-              return parseNgaBroadcastWarningsJson(raw);
+              const res = await probeNavWarningSource(
+                NAVWARNING_SOURCES[0],
+                fetchFn,
+                NAVWARNINGS_LIVE_TIMEOUT_MS,
+                () => nowMs
+              );
+              return res.status.ok ? res.items : null;
             },
           },
           {
             source: PORT_AGENT_SOURCES[1],
             execute: async () => {
-              const raw = await fetchJsonSafe(SEALAGOM_WARNINGS_JSON_URL, fetchFn);
-              if (raw === null) return null;
-              return parseSeaLagomJsonFeed(raw);
+              const res = await probeNavWarningSource(
+                NAVWARNING_SOURCES[1],
+                fetchFn,
+                NAVWARNINGS_LIVE_TIMEOUT_MS,
+                () => nowMs
+              );
+              return res.status.ok ? res.items : null;
             },
           },
         ],
