@@ -11,7 +11,7 @@ import trDict from '../locales/tr.json';
 import enDict from '../locales/en.json';
 import elDict from '../locales/el.json';
 import frDict from '../locales/fr.json';
-import { setActiveLocale } from './activeLocale';
+import { setActiveLocale, setActiveUiLocale } from './activeLocale';
 import { EXTRA_LOCALES, EXTRA_METADATA, isExtraLocale, loadExtraWords, type ExtraLocale } from './extraLocales';
 import {
   addFluentLocale,
@@ -403,6 +403,7 @@ export const I18nProvider: React.FC<{
 }> = ({ initialLocale = 'en', children }) => {
   const [locale, setLocaleState] = useState<UiLocale>(() => {
     setActiveLocale(baseLocale(initialLocale));
+    setActiveUiLocale(initialLocale);
     return initialLocale;
   });
 
@@ -410,6 +411,7 @@ export const I18nProvider: React.FC<{
 
   useEffect(() => {
     setActiveLocale(baseLocale(locale));
+    setActiveUiLocale(locale);
     markDocument(locale);
     let gone = false;
     // Until its words arrive, a newly chosen language shows English.
@@ -427,6 +429,7 @@ export const I18nProvider: React.FC<{
     const bcp47Locale = bcp47Of(locale);
     const applyLocale = (next: UiLocale) => {
       setActiveLocale(baseLocale(next));
+      setActiveUiLocale(next);
       writeStoredUserLocale(next);
       setLocaleState(next);
       markDocument(next);
@@ -442,6 +445,7 @@ export const I18nProvider: React.FC<{
           const idx = SUPPORTED_LOCALES.indexOf(baseLocale(prev));
           const next = SUPPORTED_LOCALES[(idx + 1) % SUPPORTED_LOCALES.length];
           setActiveLocale(baseLocale(next));
+          setActiveUiLocale(next);
           writeStoredUserLocale(next);
           markDocument(next);
           return next;

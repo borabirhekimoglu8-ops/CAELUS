@@ -36,8 +36,9 @@ import { REGULATION_TTL_S } from '../agents/regulation';
 import type { QueriedFact, Subject } from '../agents/_types';
 import { verifyImoCheckDigit } from '../fleet/imo/[imo]/harvest-and-forge';
 import type { ToolResult, ToolSource } from './_chat_tools';
+import type { CoreLocale } from './_locales';
 
-export type PlannerLocale = 'tr' | 'en' | 'el' | 'fr';
+export type PlannerLocale = CoreLocale;
 
 export interface MemoryHitSummary {
   subject_kind: string;
@@ -78,50 +79,55 @@ function aliasRe(inner: string): RegExp {
   );
 }
 
+function cjkOrAliasRe(latinAndRtl: string, cjk?: string): RegExp {
+  const base = `(?<![\\p{L}\\p{N}_])(?:${latinAndRtl})(?:['’]?(?:da|de|ta|te|dan|den|tan|ten|nda|nde|ndan|nden|a|e|ya|ye|nın|nin|nun|nün|ın|in|un|ün))?(?![\\p{L}\\p{N}_])`;
+  return new RegExp(cjk ? `${base}|(?:${cjk})` : base, 'iu');
+}
+
 const PORT_ALIAS_MAP: Array<{ pattern: RegExp; unlocode: string; label: string }> = [
-  { pattern: aliasRe('pire|piraeus|peiraias|πειραι[άα]ς?'), unlocode: 'GRPIR', label: 'Piraeus' },
+  { pattern: cjkOrAliasRe('pire|piraeus|peiraias|πειραι[άα]ς?|el pireo|pireo|piräus|pireus|пире[йяюе]|піре[йяюї]|بيرايوس', '比雷埃夫斯'), unlocode: 'GRPIR', label: 'Piraeus' },
   { pattern: aliasRe('çeşme|cesme'), unlocode: 'TRCES', label: 'Cesme' },
   { pattern: aliasRe('sakız|sakiz|chios|χ[ίι]ος'), unlocode: 'GRJKH', label: 'Chios' },
-  { pattern: aliasRe('izmir'), unlocode: 'TRIZM', label: 'Izmir' },
+  { pattern: cjkOrAliasRe('izmir|измир[аеу]?|ізмір[аеіу]?|إزمير', '伊兹密尔'), unlocode: 'TRIZM', label: 'Izmir' },
   { pattern: aliasRe('sığacık|sigacik|teos|seferihisar'), unlocode: 'TRSEF', label: 'Sigacik / Teos' },
   { pattern: aliasRe('samos|sisam|vathy'), unlocode: 'GRSMI', label: 'Samos' },
-  { pattern: aliasRe('mersin'), unlocode: 'TRMER', label: 'Mersin' },
-  { pattern: aliasRe('selanik|thessaloniki'), unlocode: 'GRSKG', label: 'Thessaloniki' },
-  { pattern: aliasRe('rotterdam'), unlocode: 'NLRTM', label: 'Rotterdam' },
-  { pattern: aliasRe('singapur|singapore'), unlocode: 'SGSIN', label: 'Singapore' },
-  { pattern: aliasRe('hamburg'), unlocode: 'DEHAM', label: 'Hamburg' },
-  { pattern: aliasRe('antwerp|anvers'), unlocode: 'BEANR', label: 'Antwerp' },
-  { pattern: aliasRe('marsilya|marseille'), unlocode: 'FRMRS', label: 'Marseille' },
-  { pattern: aliasRe('cenova|genoa'), unlocode: 'ITGOA', label: 'Genoa' },
-  { pattern: aliasRe('valencia|valensiya'), unlocode: 'ESVLC', label: 'Valencia' },
-  { pattern: aliasRe('shanghai|şanghay|sanghay'), unlocode: 'CNSHA', label: 'Shanghai' },
-  { pattern: aliasRe('busan'), unlocode: 'KRPUS', label: 'Busan' },
-  { pattern: aliasRe('jebel ali|dubai'), unlocode: 'AEJEA', label: 'Jebel Ali' },
-  { pattern: aliasRe('helsinki'), unlocode: 'FIHEL', label: 'Helsinki' },
-  { pattern: aliasRe('oslo'), unlocode: 'NOOSL', label: 'Oslo' },
-  { pattern: aliasRe('felixstowe'), unlocode: 'GBFXT', label: 'Felixstowe' },
-  { pattern: aliasRe('port said'), unlocode: 'EGPSD', label: 'Port Said' },
+  { pattern: aliasRe('mersin|мерсин[аеу]?|مرسين'), unlocode: 'TRMER', label: 'Mersin' },
+  { pattern: aliasRe('selanik|thessaloniki|salónica|salonicco|saloniki|салоник[иах]|салонік[иах]'), unlocode: 'GRSKG', label: 'Thessaloniki' },
+  { pattern: cjkOrAliasRe('rotterdam(?:ie|u)?|róterdam|роттердам[аеіу]?|روتردام', '鹿特丹'), unlocode: 'NLRTM', label: 'Rotterdam' },
+  { pattern: cjkOrAliasRe('singapur(?:ze|u)?|singapore|singapour|сингапур[аеу]?|сінгапур[аеіу]?|سنغافورة', '新加坡'), unlocode: 'SGSIN', label: 'Singapore' },
+  { pattern: cjkOrAliasRe('hamburg(?:u)?|hamburgo|amburgo|гамбург[аеіу]?|هامبورغ', '汉堡'), unlocode: 'DEHAM', label: 'Hamburg' },
+  { pattern: cjkOrAliasRe('antwerp|anvers|amberes|antwerpen|anversa|antwerpi[aię]|антверпен[аеіу]?|أنتويرب', '安特卫普'), unlocode: 'BEANR', label: 'Antwerp' },
+  { pattern: cjkOrAliasRe('marsilya|marseille|marsella|marsiglia|marsyli[aię]|марсел[ьяе]|марсіл[ьяі]|مرسيليا', '马赛'), unlocode: 'FRMRS', label: 'Marseille' },
+  { pattern: cjkOrAliasRe('cenova|genoa|génova|genua|genova|гену[яие]|جنوة', '热那亚'), unlocode: 'ITGOA', label: 'Genoa' },
+  { pattern: cjkOrAliasRe('valencia|valensiya|walencj[aię]|валенси[яию]|валенсі[яїю]|فالنسيا', '瓦伦西亚'), unlocode: 'ESVLC', label: 'Valencia' },
+  { pattern: cjkOrAliasRe('shanghai|şanghay|sanghay|shanghái|szanghaj[u]?|шанха[йяе]|شنغهاي', '上海'), unlocode: 'CNSHA', label: 'Shanghai' },
+  { pattern: cjkOrAliasRe('busan|пусан[аеіу]?|بوسان', '釜山'), unlocode: 'KRPUS', label: 'Busan' },
+  { pattern: cjkOrAliasRe('jebel ali|dubai|dubái|дуба[йяе]|دبي|جبل علي', '杰贝阿里|迪拜'), unlocode: 'AEJEA', label: 'Jebel Ali' },
+  { pattern: cjkOrAliasRe('helsinki|хельсинки|гельсінкі|هلسنكي', '赫尔辛基'), unlocode: 'FIHEL', label: 'Helsinki' },
+  { pattern: cjkOrAliasRe('oslo|осло|أوسلو', '奥斯陆'), unlocode: 'NOOSL', label: 'Oslo' },
+  { pattern: aliasRe('felixstowe|феликстоу'), unlocode: 'GBFXT', label: 'Felixstowe' },
+  { pattern: cjkOrAliasRe('port said|порт-саид[аеу]?|порт-саїд[аеіу]?|بورسعيد', '塞得港'), unlocode: 'EGPSD', label: 'Port Said' },
   { pattern: aliasRe('çanakkale|canakkale'), unlocode: 'TRCAN', label: 'Canakkale' },
 ];
 
 const STRAIT_ALIAS_MAP: Array<{ pattern: RegExp; id: string; label: string }> = [
-  { pattern: aliasRe('istanbul\\s+boğazı?|istanbul\\s+bogazi?|bosporus|bosphorus'), id: 'istanbul', label: 'İstanbul Boğazı' },
-  { pattern: aliasRe('çanakkale\\s+boğazı?|canakkale\\s+bogazi?|dardanelles'), id: 'canakkale', label: 'Çanakkale Boğazı' },
-  { pattern: aliasRe('süveyş|suveys|suez'), id: 'suez', label: 'Suez Canal' },
-  { pattern: aliasRe('cebelitarık|cebelitarik|gibraltar'), id: 'gibraltar', label: 'Strait of Gibraltar' },
-  { pattern: aliasRe('hürmüz|hurmuz|hormuz'), id: 'hormuz', label: 'Strait of Hormuz' },
-  { pattern: aliasRe('bab[\\s-]el[\\s-]mandeb|babülmendep'), id: 'bab_el_mandeb', label: 'Bab el-Mandeb' },
-  { pattern: aliasRe('malakka|malacca'), id: 'malacca', label: 'Strait of Malacca' },
-  { pattern: aliasRe('panama\\s+kanalı?|panama\\s+canal'), id: 'panama', label: 'Panama Canal' },
+  { pattern: cjkOrAliasRe('istanbul\\s+boğazı?|istanbul\\s+bogazi?|bosporus|bosphorus|bósforo|bosforo|bosfor|босфор|البوسفور', '博斯普鲁斯'), id: 'istanbul', label: 'İstanbul Boğazı' },
+  { pattern: cjkOrAliasRe('çanakkale\\s+boğazı?|canakkale\\s+bogazi?|dardanelles|dardanelos|dardanellen|dardanelli|dardanele|дарданелл[ыа]|дарданел[иа]|الدردنيل', '达达尼尔'), id: 'canakkale', label: 'Çanakkale Boğazı' },
+  { pattern: cjkOrAliasRe('süveyş|suveys|suez|суэц|суец|السويس', '苏伊士'), id: 'suez', label: 'Suez Canal' },
+  { pattern: cjkOrAliasRe('cebelitarık|cebelitarik|gibraltar|gibilterra|гибралтар|гібралтар|جبل طارق', '直布罗陀'), id: 'gibraltar', label: 'Strait of Gibraltar' },
+  { pattern: cjkOrAliasRe('hürmüz|hurmuz|hormuz|ormuz|ormus|ормуз|هرمز', '霍尔木兹'), id: 'hormuz', label: 'Strait of Hormuz' },
+  { pattern: cjkOrAliasRe('bab[\\s-]el[\\s-]mandeb|babülmendep|باب المندب', '曼德海峡'), id: 'bab_el_mandeb', label: 'Bab el-Mandeb' },
+  { pattern: cjkOrAliasRe('malakka|malacca|malaca|малакк|ملقا', '马六甲'), id: 'malacca', label: 'Strait of Malacca' },
+  { pattern: cjkOrAliasRe('panama\\s+kanalı?|panama\\s+canal|canal de panamá|panamakanal|canale di panama|кана[л] панам|قناة بنما', '巴拿马运河'), id: 'panama', label: 'Panama Canal' },
 ];
 
 const COUNTRY_ALIAS_MAP: Array<{ pattern: RegExp; iso2: string }> = [
-  { pattern: aliasRe('türkiye|turkiye|turkey'), iso2: 'TR' },
-  { pattern: aliasRe('yunanistan|greece|hellenic'), iso2: 'GR' },
-  { pattern: aliasRe('hollanda|netherlands'), iso2: 'NL' },
-  { pattern: aliasRe('ingiltere|birleşik krallık|united kingdom'), iso2: 'GB' },
-  { pattern: aliasRe('almanya|germany'), iso2: 'DE' },
-  { pattern: aliasRe('fransa|france'), iso2: 'FR' },
+  { pattern: cjkOrAliasRe('türkiye|turkiye|turkey|turquía|türkei|turchia|turcja|tyrkia|turska|турци[яи]|туреччин[аи]|تركيا', '土耳其'), iso2: 'TR' },
+  { pattern: cjkOrAliasRe('yunanistan|greece|hellenic|grecia|griechenland|grecja|hellas|grčka|греци[яи]|греці[яї]|اليونان', '希腊'), iso2: 'GR' },
+  { pattern: cjkOrAliasRe('hollanda|netherlands|países bajos|holanda|niederlande|paesi bassi|olanda|holandia|niderlandy|nederland|nizozemska|нидерланд[ыа]|нідерланд[иа]|هولندا', '荷兰'), iso2: 'NL' },
+  { pattern: cjkOrAliasRe('ingiltere|birleşik krallık|united kingdom|reino unido|vereinigtes königreich|regno unito|wielka brytania|storbritannia|ujedinjeno kraljevstvo|великобритани[яи]|велика британія|المملكة المتحدة', '英国'), iso2: 'GB' },
+  { pattern: cjkOrAliasRe('almanya|germany|alemania|deutschland|germania|niemcy|tyskland|njemačka|германи[яи]|німеччин[аи]|ألمانيا', '德国'), iso2: 'DE' },
+  { pattern: cjkOrAliasRe('fransa|france|francia|frankreich|francja|frankrike|francuska|франци[яи]|франці[яї]|فرنسا', '法国'), iso2: 'FR' },
 ];
 
 function extractSubjectsFromText(text: string): Subject[] {
@@ -227,17 +233,17 @@ export function resolveQuerySubjects(
 }
 
 const WEATHER_INTENT_RE =
-  /(?<![\p{L}\p{N}_])(?:hava|dalga\p{L}*|rüzg[âa]r\p{L}*|fırtına\p{L}*|firtina\p{L}*|deniz\s*durumu|görüş|gorus|sıcaklık|sicaklik|swell|weather|wave\p{L}*|wind\p{L}*|sea\s*state|visibility|καιρ\p{L}*|κύμα\p{L}*|άνεμ\p{L}*|météo|vague\p{L}*|vent\p{L}*)(?![\p{L}\p{N}_])/iu;
+  /(?<![\p{L}\p{N}_])(?:hava|dalga\p{L}*|rüzg[âa]r\p{L}*|fırtına\p{L}*|firtina\p{L}*|deniz\s*durumu|görüş|gorus|sıcaklık|sicaklik|swell|weather|wave\p{L}*|wind\p{L}*|sea\s*state|visibility|καιρ\p{L}*|κύμα\p{L}*|άνεμ\p{L}*|météo|vague\p{L}*|vent\p{L}*|tiempo|oleaje|olas?|viento|estado\s+de\s+la\s+mar|wetter|welle\p{L}*|seegang|meteo|onde?|vento|stato\s+del\s+mare|pogod\p{L}*|fal\p{L}*|wiatr\p{L}*|stan\s+morza|vær\p{L}*|bølg\p{L}*|sjøtilstand|vrijeme|valov\p{L}*|vjetar|stanje\s+mora|погод\p{L}*|волн\p{L}*|вет[еэ]р\p{L}*|состояние\s+моря|хвил\p{L}*|віт[еэ]р\p{L}*|стан\s+моря|الطقس|الأمواج|الموج|الرياح|حالة\s+البحر)(?![\p{L}\p{N}_])|(?:天气|海况|浪高|风力|风速|涌浪)/iu;
 const COMPLEX_OR_NON_WEATHER_RE =
-  /(?<![\p{L}\p{N}_])(?:belge\p{L}*|sertifika\p{L}*|evrak\p{L}*|giriş\p{L}*|giris\p{L}*|acente\p{L}*|agent\p{L}*|harita\p{L}*|ekran\p{L}*|aç|ac|open|varır|varir|eta|ne\s*zaman|kârlı|karli|bilet\p{L}*|fiyat\p{L}*|filo\p{L}*|mou|mevzuat\p{L}*|kural\p{L}*|rule\p{L}*|allowed|girebilir|permit\p{L}*|solas|marpol|un\/locode|kodu\s*ne)(?![\p{L}\p{N}_])/iu;
+  /(?<![\p{L}\p{N}_])(?:belge\p{L}*|sertifika\p{L}*|evrak\p{L}*|giriş\p{L}*|giris\p{L}*|acente\p{L}*|agent\p{L}*|harita\p{L}*|ekran\p{L}*|aç|ac|open|varır|varir|eta|ne\s*zaman|kârlı|karli|bilet\p{L}*|fiyat\p{L}*|filo\p{L}*|mou|mevzuat\p{L}*|kural\p{L}*|rule\p{L}*|allowed|girebilir|permit\p{L}*|solas|marpol|un\/locode|kodu\s*ne|documento\p{L}*|certificado\p{L}*|consignatario\p{L}*|dokument\p{L}*|zertifikat\p{L}*|zeugnis\p{L}*|certificato\p{L}*|certyfikat\p{L}*|svjedodžb\p{L}*|документ\p{L}*|сертификат\p{L}*|агент\p{L}*|مستند\p{L}*|شهاد\p{L}*|وكلاء|وكيل)(?![\p{L}\p{N}_])|(?:单证|文件|证书|代理|进港|规则)/iu;
 const VESSEL_IDENTITY_INTENT_RE =
-  /(?<![\p{L}\p{N}_])(?:bayra[ğg]\p{L}*|flag|adı\s*ve\s*tipi|tipi\s*ne|gemi.*hakkında|gross\s*ton\p{L}*|tonaj\p{L}*|ship\s*type|particulars|identity)(?![\p{L}\p{N}_])/iu;
+  /(?<![\p{L}\p{N}_])(?:bayra[ğg]\p{L}*|flag|adı\s*ve\s*tipi|tipi\s*ne|gemi.*hakkında|gross\s*ton\p{L}*|tonaj\p{L}*|ship\s*type|particulars|identity|bandera|arqueo|tipo\s+de\s+buque|flagge|bruttoraumzahl|schiffstyp|bandiera|stazza|tipo\s+di\s+nave|bandera|tonaż|typ\s+statku|flagg|bruttotonnasje|skipstype|zastava|bruto\s+tona[žz]|vrsta\s+broda|флаг|тоннаж|тип\s+судна|прапор|العلم|الحمولة|نوع\s+السفينة)(?![\p{L}\p{N}_])|(?:船旗|总吨|船型|船舶信息)/iu;
 const NAV_WARNING_INTENT_RE =
-  /(?<![\p{L}\p{N}_])(?:navtex|navarea|seyir\s*uyar\p{L}*|navigational\s*warn\p{L}*|liman\s*uyar\p{L}*)(?![\p{L}\p{N}_])/iu;
+  /(?<![\p{L}\p{N}_])(?:navtex|navarea|seyir\s*uyar\p{L}*|navigational\s*warn\p{L}*|liman\s*uyar\p{L}*|aviso\p{L}*\s+náutic\p{L}*|nautische\s+warn\p{L}*|avvis\p{L}*\s+ai\s+naviganti|ostrzeżen\p{L}*\s+nawigac\p{L}*|navigasjonsvars\p{L}*|navigacijsk\p{L}*\s+upozorenj\p{L}*|навигационн\p{L}*\s+предупрежден\p{L}*|навігаційн\p{L}*\s+попереджен\p{L}*|تحذير\p{L}*\s+ملاحي)(?![\p{L}\p{N}_])|(?:航行警告)/iu;
 const REGULATION_INTENT_RE =
-  /(?<![\p{L}\p{N}_])(?:mevzuat\p{L}*|liman\s*devleti|psc|mou|yönetmelik\p{L}*|regulation\p{L}*|maritime\s*rules)(?![\p{L}\p{N}_])/iu;
+  /(?<![\p{L}\p{N}_])(?:mevzuat\p{L}*|liman\s*devleti|psc|mou|yönetmelik\p{L}*|regulation\p{L}*|maritime\s*rules|normativa|vorschriften|norme\s+marittime|przepisy\s+morskie|sjøfartsregler|pomorska\s+pravila|морские\s+правила|морські\s+правила|اللوائح\s+البحرية)(?![\p{L}\p{N}_])|(?:海事法规|进港规定)/iu;
 const TRAFFIC_INTENT_RE =
-  /(?<![\p{L}\p{N}_])(?:kuyruk\p{L}*|yoğunluk\p{L}*|trafik\p{L}*|boğaz.*geçiş|queue\p{L}*|traffic|transit\p{L}*|nerede|konum\p{L}*|position\p{L}*)(?![\p{L}\p{N}_])/iu;
+  /(?<![\p{L}\p{N}_])(?:kuyruk\p{L}*|yoğunluk\p{L}*|trafik\p{L}*|boğaz.*geçiş|queue\p{L}*|traffic|transit\p{L}*|nerede|konum\p{L}*|position\p{L}*|tráfico|ubicación|posición|verkehr|stau|traffico|posizione|ruch\s+statków|pozycja|trafikk|posisjon|promet|položaj|трафик|очеред\p{L}*|позици\p{L}*|черг\p{L}*|حركة\s+السفن|موقع)(?![\p{L}\p{N}_])|(?:交通|排队|位置)/iu;
 
 export function detectRequestedPredicates(query: string): string[] {
   const folded = foldForMatch(query);
@@ -269,40 +275,216 @@ export function isPureVesselIdentityQuery(query: string, subjects: Subject[]): b
   );
 }
 
+const UNKNOWN_WORD: Record<PlannerLocale, string> = {
+  tr: 'bilinmiyor',
+  en: 'unknown',
+  el: 'άγνωστο',
+  fr: 'inconnu',
+  es: 'desconocido',
+  de: 'unbekannt',
+  it: 'sconosciuto',
+  pl: 'nieznane',
+  nb: 'ukjent',
+  hr: 'nepoznato',
+  ru: 'неизвестно',
+  uk: 'невідомо',
+  zh: '未知',
+  ar: 'غير معروف',
+};
+
+const COMPASS_BY_LOCALE: Partial<Record<PlannerLocale, Record<string, string>>> = {
+  el: { N: 'βόρειος', NE: 'βορειοανατολικός', E: 'ανατολικός', SE: 'νοτιοανατολικός', S: 'νότιος', SW: 'νοτιοδυτικός', W: 'δυτικός', NW: 'βορειοδυτικός' },
+  fr: { N: 'nord', NE: 'nord-est', E: 'est', SE: 'sud-est', S: 'sud', SW: 'sud-ouest', W: 'ouest', NW: 'nord-ouest' },
+  es: { N: 'norte', NE: 'noreste', E: 'este', SE: 'sureste', S: 'sur', SW: 'suroeste', W: 'oeste', NW: 'noroeste' },
+  de: { N: 'Nord', NE: 'Nordost', E: 'Ost', SE: 'Südost', S: 'Süd', SW: 'Südwest', W: 'West', NW: 'Nordwest' },
+  it: { N: 'nord', NE: 'nord-est', E: 'est', SE: 'sud-est', S: 'sud', SW: 'sud-ovest', W: 'ovest', NW: 'nord-ovest' },
+  pl: { N: 'północny', NE: 'północno-wschodni', E: 'wschodni', SE: 'południowo-wschodni', S: 'południowy', SW: 'południowo-zachodni', W: 'zachodni', NW: 'północno-zachodni' },
+  nb: { N: 'nord', NE: 'nordøst', E: 'øst', SE: 'sørøst', S: 'sør', SW: 'sørvest', W: 'vest', NW: 'nordvest' },
+  hr: { N: 'sjever', NE: 'sjeveroistok', E: 'istok', SE: 'jugoistok', S: 'jug', SW: 'jugozapad', W: 'zapad', NW: 'sjeverozapad' },
+  ru: { N: 'северный', NE: 'северо-восточный', E: 'восточный', SE: 'юго-восточный', S: 'южный', SW: 'юго-западный', W: 'западный', NW: 'северо-западный' },
+  uk: { N: 'північний', NE: 'північно-східний', E: 'східний', SE: 'південно-східний', S: 'південний', SW: 'південно-західний', W: 'західний', NW: 'північно-західний' },
+  zh: { N: '北', NE: '东北', E: '东', SE: '东南', S: '南', SW: '西南', W: '西', NW: '西北' },
+  ar: { N: 'شمال', NE: 'شمال شرق', E: 'شرق', SE: 'جنوب شرق', S: 'جنوب', SW: 'جنوب غرب', W: 'غرب', NW: 'شمال غرب' },
+};
+
 function compassLocalized(compassEn: string | null, compassTr: string | null, lang: PlannerLocale): string {
-  if (lang === 'tr') return compassTr ?? compassEn ?? 'bilinmiyor';
-  const mapEl: Record<string, string> = {
-    N: 'βόρειος',
-    NE: 'βορειοανατολικός',
-    E: 'ανατολικός',
-    SE: 'νοτιοανατολικός',
-    S: 'νότιος',
-    SW: 'νοτιοδυτικός',
-    W: 'δυτικός',
-    NW: 'βορειοδυτικός',
-  };
-  const mapFr: Record<string, string> = {
-    N: 'nord',
-    NE: 'nord-est',
-    E: 'est',
-    SE: 'sud-est',
-    S: 'sud',
-    SW: 'sud-ouest',
-    W: 'ouest',
-    NW: 'nord-ouest',
-  };
-  if (lang === 'el' && compassEn && mapEl[compassEn]) return mapEl[compassEn];
-  if (lang === 'fr' && compassEn && mapFr[compassEn]) return mapFr[compassEn];
-  return compassEn ?? 'unknown';
+  if (lang === 'tr') return compassTr ?? compassEn ?? UNKNOWN_WORD.tr;
+  const localized = compassEn ? COMPASS_BY_LOCALE[lang]?.[compassEn] : undefined;
+  return localized ?? compassEn ?? UNKNOWN_WORD[lang];
 }
 
 function formatAgeLabel(ageS: number, lang: PlannerLocale): string {
   const mins = Math.max(0, Math.round(ageS / 60));
-  if (lang === 'tr') return mins < 1 ? `${ageS} sn önce` : `${mins} dk önce`;
-  if (lang === 'el') return mins < 1 ? `πριν ${ageS} δευτ.` : `πριν ${mins} λεπτά`;
-  if (lang === 'fr') return mins < 1 ? `il y a ${ageS} s` : `il y a ${mins} min`;
-  return mins < 1 ? `${ageS} s ago` : `${mins} min ago`;
+  switch (lang) {
+    case 'tr':
+      return mins < 1 ? `${ageS} sn önce` : `${mins} dk önce`;
+    case 'el':
+      return mins < 1 ? `πριν ${ageS} δευτ.` : `πριν ${mins} λεπτά`;
+    case 'fr':
+      return mins < 1 ? `il y a ${ageS} s` : `il y a ${mins} min`;
+    case 'es':
+      return mins < 1 ? `hace ${ageS} s` : `hace ${mins} min`;
+    case 'de':
+      return mins < 1 ? `vor ${ageS} Sek.` : `vor ${mins} Min.`;
+    case 'it':
+      return mins < 1 ? `${ageS} s fa` : `${mins} min fa`;
+    case 'pl':
+      return mins < 1 ? `${ageS} s temu` : `${mins} min temu`;
+    case 'nb':
+      return mins < 1 ? `${ageS} s siden` : `${mins} min siden`;
+    case 'hr':
+      return mins < 1 ? `prije ${ageS} s` : `prije ${mins} min`;
+    case 'ru':
+      return mins < 1 ? `${ageS} с назад` : `${mins} мин назад`;
+    case 'uk':
+      return mins < 1 ? `${ageS} с тому` : `${mins} хв тому`;
+    case 'zh':
+      return mins < 1 ? `${ageS} 秒前` : `${mins} 分钟前`;
+    case 'ar':
+      return mins < 1 ? `منذ ${ageS} ث` : `منذ ${mins} د`;
+    default:
+      return mins < 1 ? `${ageS} s ago` : `${mins} min ago`;
+  }
 }
+
+interface WeatherLabels {
+  head: (place: string, id: string, obsUtc: string, ageLabel: string) => string;
+  wind: string;
+  wave: string;
+  swell: string;
+  visibility: string;
+  seaTemp: string;
+  source: (sourceId: string, pct: number) => string;
+}
+
+const WEATHER_LABELS: Record<PlannerLocale, WeatherLabels> = {
+  tr: {
+    head: (place, id, obsUtc, age) => `${place} (${id}) güncel deniz-hava durumu (${obsUtc}, ${age}):`,
+    wind: 'Rüzgâr:',
+    wave: 'Dalga yüksekliği:',
+    swell: 'Soluğan (swell):',
+    visibility: 'Görüş mesafesi:',
+    seaTemp: 'Deniz suyu sıcaklığı:',
+    source: (src, pct) => `Kaynak: ${src} (güven ${pct}%)`,
+  },
+  en: {
+    head: (place, id, obsUtc, age) => `${place} (${id}) live sea & weather (${obsUtc}, ${age}):`,
+    wind: 'Wind:',
+    wave: 'Wave height:',
+    swell: 'Swell:',
+    visibility: 'Visibility:',
+    seaTemp: 'Sea surface temp:',
+    source: (src, pct) => `Source: ${src} (confidence ${pct}%)`,
+  },
+  el: {
+    head: (place, id, obsUtc, age) => `${place} (${id}) θαλάσσιος καιρός (${obsUtc}, ${age}):`,
+    wind: 'Άνεμος:',
+    wave: 'Ύψος κύματος:',
+    swell: 'Αποθαλασσία:',
+    visibility: 'Ορατότητα:',
+    seaTemp: 'Θερμοκρασία θάλασσας:',
+    source: (src, pct) => `Πηγή: ${src} (εμπιστοσύνη ${pct}%)`,
+  },
+  fr: {
+    head: (place, id, obsUtc, age) => `Météo marine à ${place} (${id}) (${obsUtc}, ${age}) :`,
+    wind: 'Vent :',
+    wave: 'Hauteur de vague :',
+    swell: 'Houle :',
+    visibility: 'Visibilité :',
+    seaTemp: 'Température de mer :',
+    source: (src, pct) => `Source : ${src} (confiance ${pct} %)`,
+  },
+  es: {
+    head: (place, id, obsUtc, age) => `Estado de la mar y tiempo en ${place} (${id}) (${obsUtc}, ${age}):`,
+    wind: 'Viento:',
+    wave: 'Altura de ola:',
+    swell: 'Mar de fondo:',
+    visibility: 'Visibilidad:',
+    seaTemp: 'Temperatura del mar:',
+    source: (src, pct) => `Fuente: ${src} (confianza ${pct}%)`,
+  },
+  de: {
+    head: (place, id, obsUtc, age) => `Aktueller Seegang und Wetter für ${place} (${id}) (${obsUtc}, ${age}):`,
+    wind: 'Wind:',
+    wave: 'Wellenhöhe:',
+    swell: 'Dünung:',
+    visibility: 'Sichtweite:',
+    seaTemp: 'Wassertemperatur:',
+    source: (src, pct) => `Quelle: ${src} (Vertrauen ${pct}%)`,
+  },
+  it: {
+    head: (place, id, obsUtc, age) => `Condizioni meteomarine a ${place} (${id}) (${obsUtc}, ${age}):`,
+    wind: 'Vento:',
+    wave: 'Altezza d’onda:',
+    swell: 'Onda lunga:',
+    visibility: 'Visibilità:',
+    seaTemp: 'Temperatura del mare:',
+    source: (src, pct) => `Fonte: ${src} (affidabilità ${pct}%)`,
+  },
+  pl: {
+    head: (place, id, obsUtc, age) => `Aktualna pogoda morska dla ${place} (${id}) (${obsUtc}, ${age}):`,
+    wind: 'Wiatr:',
+    wave: 'Wysokość fali:',
+    swell: 'Martwa fala:',
+    visibility: 'Widzialność:',
+    seaTemp: 'Temperatura morza:',
+    source: (src, pct) => `Źródło: ${src} (pewność ${pct}%)`,
+  },
+  nb: {
+    head: (place, id, obsUtc, age) => `Aktuell sjøtilstand og vær for ${place} (${id}) (${obsUtc}, ${age}):`,
+    wind: 'Vind:',
+    wave: 'Bølgehøyde:',
+    swell: 'Dønning:',
+    visibility: 'Sikt:',
+    seaTemp: 'Sjøtemperatur:',
+    source: (src, pct) => `Kilde: ${src} (sikkerhet ${pct}%)`,
+  },
+  hr: {
+    head: (place, id, obsUtc, age) => `Trenutno stanje mora i vrijeme za ${place} (${id}) (${obsUtc}, ${age}):`,
+    wind: 'Vjetar:',
+    wave: 'Visina vala:',
+    swell: 'Mrtvo more:',
+    visibility: 'Vidljivost:',
+    seaTemp: 'Temperatura mora:',
+    source: (src, pct) => `Izvor: ${src} (pouzdanost ${pct}%)`,
+  },
+  ru: {
+    head: (place, id, obsUtc, age) => `Текущее состояние моря и погода в ${place} (${id}) (${obsUtc}, ${age}):`,
+    wind: 'Ветер:',
+    wave: 'Высота волны:',
+    swell: 'Зыбь:',
+    visibility: 'Видимость:',
+    seaTemp: 'Температура воды:',
+    source: (src, pct) => `Источник: ${src} (достоверность ${pct}%)`,
+  },
+  uk: {
+    head: (place, id, obsUtc, age) => `Поточний стан моря та погода у ${place} (${id}) (${obsUtc}, ${age}):`,
+    wind: 'Вітер:',
+    wave: 'Висота хвилі:',
+    swell: 'Зиб:',
+    visibility: 'Видимість:',
+    seaTemp: 'Температура води:',
+    source: (src, pct) => `Джерело: ${src} (достовірність ${pct}%)`,
+  },
+  zh: {
+    head: (place, id, obsUtc, age) => `${place}（${id}）实时海况与气象（${obsUtc}，${age}）：`,
+    wind: '风：',
+    wave: '浪高：',
+    swell: '涌浪：',
+    visibility: '能见度：',
+    seaTemp: '海表温度：',
+    source: (src, pct) => `来源：${src}（可信度 ${pct}%）`,
+  },
+  ar: {
+    head: (place, id, obsUtc, age) => `حالة البحر والطقس المباشرة في ${place} (${id}) (${obsUtc}، ${age}):`,
+    wind: 'الرياح:',
+    wave: 'ارتفاع الموج:',
+    swell: 'الأمواج الطويلة:',
+    visibility: 'مدى الرؤية:',
+    seaTemp: 'درجة حرارة البحر:',
+    source: (src, pct) => `المصدر: ${src} (درجة الثقة ${pct}%)`,
+  },
+};
 
 export function formatWeatherFromMemory(
   subject: Subject,
@@ -323,46 +505,142 @@ export function formatWeatherFromMemory(
   const seaTempPart = w.sea_temp_c !== null ? `${w.sea_temp_c.toFixed(1)} °C` : null;
   const obsUtc = fact.observed_utc.replace('T', ' ').slice(0, 16) + ' UTC';
   const ageLabel = formatAgeLabel(fact.age_s, lang);
+  const labels = WEATHER_LABELS[lang];
+  const sep = lang === 'zh' ? '' : ' ';
 
-  if (lang === 'tr') {
-    const lines = [`${place} (${subject.id}) güncel deniz-hava durumu (${obsUtc}, ${ageLabel}):`];
-    if (windPart) lines.push(`- Rüzgâr: ${windPart}`);
-    if (wavePart) lines.push(`- Dalga yüksekliği: ${wavePart}`);
-    if (swellPart) lines.push(`- Soluğan (swell): ${swellPart}`);
-    if (visPart) lines.push(`- Görüş mesafesi: ${visPart}`);
-    if (seaTempPart) lines.push(`- Deniz suyu sıcaklığı: ${seaTempPart}`);
-    lines.push(`- Kaynak: ${fact.source_id} (güven ${Math.round(fact.confidence * 100)}%)`);
-    return lines.join('\n');
-  }
-  if (lang === 'el') {
-    const lines = [`${place} (${subject.id}) θαλάσσιος καιρός (${obsUtc}, ${ageLabel}):`];
-    if (windPart) lines.push(`- Άνεμος: ${windPart}`);
-    if (wavePart) lines.push(`- Ύψος κύματος: ${wavePart}`);
-    if (swellPart) lines.push(`- Αποθαλασσία: ${swellPart}`);
-    if (visPart) lines.push(`- Ορατότητα: ${visPart}`);
-    if (seaTempPart) lines.push(`- Θερμοκρασία θάλασσας: ${seaTempPart}`);
-    lines.push(`- Πηγή: ${fact.source_id} (εμπιστοσύνη ${Math.round(fact.confidence * 100)}%)`);
-    return lines.join('\n');
-  }
-  if (lang === 'fr') {
-    const lines = [`Météo marine à ${place} (${subject.id}) (${obsUtc}, ${ageLabel}) :`];
-    if (windPart) lines.push(`- Vent : ${windPart}`);
-    if (wavePart) lines.push(`- Hauteur de vague : ${wavePart}`);
-    if (swellPart) lines.push(`- Houle : ${swellPart}`);
-    if (visPart) lines.push(`- Visibilité : ${visPart}`);
-    if (seaTempPart) lines.push(`- Température de mer : ${seaTempPart}`);
-    lines.push(`- Source : ${fact.source_id} (confiance ${Math.round(fact.confidence * 100)} %)`);
-    return lines.join('\n');
-  }
-  const lines = [`${place} (${subject.id}) live sea & weather (${obsUtc}, ${ageLabel}):`];
-  if (windPart) lines.push(`- Wind: ${windPart}`);
-  if (wavePart) lines.push(`- Wave height: ${wavePart}`);
-  if (swellPart) lines.push(`- Swell: ${swellPart}`);
-  if (visPart) lines.push(`- Visibility: ${visPart}`);
-  if (seaTempPart) lines.push(`- Sea surface temp: ${seaTempPart}`);
-  lines.push(`- Source: ${fact.source_id} (confidence ${Math.round(fact.confidence * 100)}%)`);
+  const lines = [labels.head(place, subject.id, obsUtc, ageLabel)];
+  if (windPart) lines.push(`- ${labels.wind}${sep}${windPart}`);
+  if (wavePart) lines.push(`- ${labels.wave}${sep}${wavePart}`);
+  if (swellPart) lines.push(`- ${labels.swell}${sep}${swellPart}`);
+  if (visPart) lines.push(`- ${labels.visibility}${sep}${visPart}`);
+  if (seaTempPart) lines.push(`- ${labels.seaTemp}${sep}${seaTempPart}`);
+  lines.push(`- ${labels.source(fact.source_id, Math.round(fact.confidence * 100))}`);
   return lines.join('\n');
 }
+
+interface VesselLabels {
+  typeClass: string;
+  flag: string;
+  grossTonnage: string;
+  loa: string;
+  buildYear: string;
+  source: (sourceId: string, obsUtc: string, pct: number) => string;
+}
+
+const VESSEL_LABELS: Record<PlannerLocale, VesselLabels> = {
+  tr: {
+    typeClass: 'Tip / Sınıf:',
+    flag: 'Bayrak:',
+    grossTonnage: 'Gros tonaj:',
+    loa: 'Tam boy (LOA):',
+    buildYear: 'İnşa yılı:',
+    source: (src, obs, pct) => `Kaynak: ${src} (${obs}, güven ${pct}%)`,
+  },
+  en: {
+    typeClass: 'Type / Class:',
+    flag: 'Flag:',
+    grossTonnage: 'Gross tonnage:',
+    loa: 'LOA:',
+    buildYear: 'Build year:',
+    source: (src, obs, pct) => `Source: ${src} (${obs}, confidence ${pct}%)`,
+  },
+  el: {
+    typeClass: 'Τύπος / Κλάση:',
+    flag: 'Σημαία:',
+    grossTonnage: 'Ολική χωρητικότητα:',
+    loa: 'Ολικό μήκος (LOA):',
+    buildYear: 'Έτος ναυπήγησης:',
+    source: (src, obs, pct) => `Πηγή: ${src} (${obs}, εμπιστοσύνη ${pct}%)`,
+  },
+  fr: {
+    typeClass: 'Type / Classe :',
+    flag: 'Pavillon :',
+    grossTonnage: 'Jauge brute :',
+    loa: 'Longueur (LOA) :',
+    buildYear: 'Année de construction :',
+    source: (src, obs, pct) => `Source : ${src} (${obs}, confiance ${pct} %)`,
+  },
+  es: {
+    typeClass: 'Tipo / Clase:',
+    flag: 'Bandera:',
+    grossTonnage: 'Arqueo bruto:',
+    loa: 'Eslora total (LOA):',
+    buildYear: 'Año de construcción:',
+    source: (src, obs, pct) => `Fuente: ${src} (${obs}, confianza ${pct}%)`,
+  },
+  de: {
+    typeClass: 'Typ / Klasse:',
+    flag: 'Flagge:',
+    grossTonnage: 'Bruttoraumzahl:',
+    loa: 'Länge über alles (LOA):',
+    buildYear: 'Baujahr:',
+    source: (src, obs, pct) => `Quelle: ${src} (${obs}, Vertrauen ${pct}%)`,
+  },
+  it: {
+    typeClass: 'Tipo / Classe:',
+    flag: 'Bandiera:',
+    grossTonnage: 'Stazza lorda:',
+    loa: 'Lunghezza fuori tutto (LOA):',
+    buildYear: 'Anno di costruzione:',
+    source: (src, obs, pct) => `Fonte: ${src} (${obs}, affidabilità ${pct}%)`,
+  },
+  pl: {
+    typeClass: 'Typ / Klasa:',
+    flag: 'Bandera:',
+    grossTonnage: 'Tonaż brutto:',
+    loa: 'Długość całkowita (LOA):',
+    buildYear: 'Rok budowy:',
+    source: (src, obs, pct) => `Źródło: ${src} (${obs}, pewność ${pct}%)`,
+  },
+  nb: {
+    typeClass: 'Type / Klasse:',
+    flag: 'Flagg:',
+    grossTonnage: 'Bruttotonnasje:',
+    loa: 'Lengde over alt (LOA):',
+    buildYear: 'Byggeår:',
+    source: (src, obs, pct) => `Kilde: ${src} (${obs}, sikkerhet ${pct}%)`,
+  },
+  hr: {
+    typeClass: 'Vrsta / Klasa:',
+    flag: 'Zastava:',
+    grossTonnage: 'Bruto tonaža:',
+    loa: 'Duljina preko svega (LOA):',
+    buildYear: 'Godina gradnje:',
+    source: (src, obs, pct) => `Izvor: ${src} (${obs}, pouzdanost ${pct}%)`,
+  },
+  ru: {
+    typeClass: 'Тип / Класс:',
+    flag: 'Флаг:',
+    grossTonnage: 'Валовая вместимость:',
+    loa: 'Наибольшая длина (LOA):',
+    buildYear: 'Год постройки:',
+    source: (src, obs, pct) => `Источник: ${src} (${obs}, достоверность ${pct}%)`,
+  },
+  uk: {
+    typeClass: 'Тип / Клас:',
+    flag: 'Прапор:',
+    grossTonnage: 'Валова місткість:',
+    loa: 'Найбільша довжина (LOA):',
+    buildYear: 'Рік побудови:',
+    source: (src, obs, pct) => `Джерело: ${src} (${obs}, достовірність ${pct}%)`,
+  },
+  zh: {
+    typeClass: '船型 / 类别：',
+    flag: '船旗：',
+    grossTonnage: '总吨：',
+    loa: '总长 (LOA)：',
+    buildYear: '建造年份：',
+    source: (src, obs, pct) => `来源：${src}（${obs}，可信度 ${pct}%）`,
+  },
+  ar: {
+    typeClass: 'النوع / الفئة:',
+    flag: 'العلم:',
+    grossTonnage: 'الحمولة الإجمالية:',
+    loa: 'الطول الكلي (LOA):',
+    buildYear: 'سنة البناء:',
+    source: (src, obs, pct) => `المصدر: ${src} (${obs}، درجة الثقة ${pct}%)`,
+  },
+};
 
 export function formatVesselIdentityFromMemory(
   fact: QueriedFact<VesselIdentityFactValue>,
@@ -370,26 +648,19 @@ export function formatVesselIdentityFromMemory(
 ): string {
   const v = fact.value;
   const obsUtc = fact.observed_utc.replace('T', ' ').slice(0, 16) + ' UTC';
-  const name = v.name || (lang === 'tr' ? 'bilinmiyor' : 'unknown');
-  const flag = v.flagIso2 || v.flagName || (lang === 'tr' ? 'bilinmiyor' : 'unknown');
-  const shipClass = v.shipClass || (lang === 'tr' ? 'bilinmiyor' : 'unknown');
-  if (lang === 'tr') {
-    const lines = [`IMO ${v.imo} — ${name}:`];
-    lines.push(`- Tip / Sınıf: ${shipClass}`);
-    lines.push(`- Bayrak: ${flag}`);
-    if (v.grossTonnage != null) lines.push(`- Gros tonaj: ${v.grossTonnage} GT`);
-    if (v.loaM != null) lines.push(`- Tam boy (LOA): ${v.loaM} m`);
-    if (v.buildYear != null) lines.push(`- İnşa yılı: ${v.buildYear}`);
-    lines.push(`- Kaynak: ${fact.source_id} (${obsUtc}, güven ${Math.round(fact.confidence * 100)}%)`);
-    return lines.join('\n');
-  }
+  const unk = UNKNOWN_WORD[lang];
+  const name = v.name || unk;
+  const flag = v.flagIso2 || v.flagName || unk;
+  const shipClass = v.shipClass || unk;
+  const labels = VESSEL_LABELS[lang];
+  const sep = lang === 'zh' ? '' : ' ';
   const lines = [`IMO ${v.imo} — ${name}:`];
-  lines.push(`- Type / Class: ${shipClass}`);
-  lines.push(`- Flag: ${flag}`);
-  if (v.grossTonnage != null) lines.push(`- Gross tonnage: ${v.grossTonnage} GT`);
-  if (v.loaM != null) lines.push(`- LOA: ${v.loaM} m`);
-  if (v.buildYear != null) lines.push(`- Build year: ${v.buildYear}`);
-  lines.push(`- Source: ${fact.source_id} (${obsUtc}, confidence ${Math.round(fact.confidence * 100)}%)`);
+  lines.push(`- ${labels.typeClass}${sep}${shipClass}`);
+  lines.push(`- ${labels.flag}${sep}${flag}`);
+  if (v.grossTonnage != null) lines.push(`- ${labels.grossTonnage}${sep}${v.grossTonnage} GT`);
+  if (v.loaM != null) lines.push(`- ${labels.loa}${sep}${v.loaM} m`);
+  if (v.buildYear != null) lines.push(`- ${labels.buildYear}${sep}${v.buildYear}`);
+  lines.push(`- ${labels.source(fact.source_id, obsUtc, Math.round(fact.confidence * 100))}`);
   return lines.join('\n');
 }
 

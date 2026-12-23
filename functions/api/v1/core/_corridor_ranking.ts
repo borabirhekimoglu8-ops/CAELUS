@@ -91,6 +91,7 @@ export const CORRIDORS: CorridorSpec[] = [
 ];
 
 import { fetchRoutedWeatherAndMarine } from '../_weather_router';
+import { CORE_LOCALE_INTL, type CoreLocale } from './_locales';
 
 export interface CorridorWeather {
   waveHeightM: number | null;
@@ -132,8 +133,8 @@ const REGION_WORDS: Record<CorridorRegion, string> = {
   SOUTH_AMERICA: 'güney amerika|south america|arjantin|argentina|uruguay',
   AFRICA: 'afrika|africa|tanzanya|tanzania',
 };
-const NOT_AFTER = 'olmayan|dışında|hariç|haric|değil|degil|outside|except|excluding|sans|hors';
-const NOT_BEFORE = 'outside|except|excluding|non-|sans|hors';
+const NOT_AFTER = 'olmayan|dışında|hariç|haric|değil|degil|outside|except|excluding|sans|hors|fuera de|excepto|außer|ohne|tranne|esclus[oa]|poza|oprócz|utenom|unntatt|osim|izvan|кроме|вне|крім|поза|以外|除外|خارج|باستثناء';
+const NOT_BEFORE = 'outside|except|excluding|non-|sans|hors|fuera de|excepto|sin|außer|ohne|tranne|esclus[oa]|senza|poza|oprócz|bez|utenom|unntatt|uten|osim|izvan|bez|кроме|вне|без|крім|поза|خارج|باستثناء|دون';
 
 export function detectExcludedRegions(query: string): Set<CorridorRegion> {
   const q = query.toLowerCase();
@@ -152,7 +153,7 @@ export function detectIncludedRegions(query: string, excluded: Set<CorridorRegio
 }
 
 export function isCorridorProfitabilityQuery(query: string): boolean {
-  return /(en\s*karl[ıi]|en\s*kârl[ıi]|karl[ıi]\s*hat|kârl[ıi]\s*hat|most\s*profitable|best\s*route|best\s*corridor|profitable\s*corridor|hangi\s*hat|neresi\s*karl|koridor\s*sırala|rank\s*corridor|route\s*profit)/i.test(
+  return /(en\s*karl[ıi]|en\s*kârl[ıi]|karl[ıi]\s*hat|kârl[ıi]\s*hat|most\s*profitable|best\s*route|best\s*corridor|profitable\s*corridor|hangi\s*hat|neresi\s*karl|koridor\s*sırala|rank\s*corridor|route\s*profit|ruta\s+m[áa]s\s+rentable|corredor\s+m[áa]s\s+rentable|rentabelste\s+route|beste\s+fährroute|rotta\s+pi[ùu]\s+redditizia|najbardziej\s+opłacalna\s+trasa|mest\s+lønnsomme\s+rute|najisplativija\s+ruta|самый\s+прибыльный\s+маршрут|найприбутковіший\s+маршрут|最赚钱的航线|最盈利的航线|أكثر\s+مسار\s+ربحية)/i.test(
     query
   );
 }
@@ -288,45 +289,182 @@ export async function rankCorridors(opts: {
   };
 }
 
-export function formatCorridorAnswer(result: CorridorRankingResult, language: 'tr' | 'en' | 'el' | 'fr'): string {
-  const en = language !== 'tr';
-  const name = (r: CorridorRegion) => REGION_LABELS[r][en ? 'en' : 'tr'];
+interface CorridorCopy {
+  profitWithFigures: (amountFormatted: string) => string;
+  profitUnknown: string;
+  without: (list: string) => string;
+  skipped: (list: string) => string;
+  noLiveWave: string;
+  worldwide: string;
+  head: (scopeLabel: string) => string;
+  line: (index: number, name: string, regionLabel: string, distanceNm: number, waveHeightM: number | null, windKnots: number | null) => string;
+}
+
+const CORRIDOR_COPY: Record<CoreLocale, CorridorCopy> = {
+  tr: {
+    profitWithFigures: (amt) => `Verdiğin rakamlarla günlük marj ${amt} €.`,
+    profitUnknown: 'Hangi hattın en kârlı olduğu bilinmiyor: bilet fiyatı, doluluk, liman ücreti ve yakıt fiyatı için canlı kaynağım yok, tahmin de yürütmem. Kendi rakamlarını verirsen marjı hesaplarım.',
+    without: (list) => `${list} hariç`,
+    skipped: (list) => `\nCanlı hava alınamadığı için dışarıda kalanlar: ${list}.`,
+    noLiveWave: 'Eşleşen hatların hiçbiri için şu an canlı dalga verisi alınamadı, bu yüzden sıralama veremiyorum.',
+    worldwide: 'dünya geneli',
+    head: (scope) => `Şu an denizi en sakin hatlar (${scope}, canlı deniz durumu):`,
+    line: (i, n, reg, dist, wave, wind) => `${i}. ${n} (${reg}, yaklaşık ${dist} NM): dalga ${wave} m, rüzgâr ${wind ?? 'bilinmiyor'}${wind == null ? '' : ' kn'}.`,
+  },
+  en: {
+    profitWithFigures: (amt) => `With your figures the daily margin is €${amt}.`,
+    profitUnknown: 'Which corridor earns most is unknown: I have no live source for fares, load, port dues or fuel price, and I do not guess them. Give me your own figures and I will work out the margin.',
+    without: (list) => `without ${list}`,
+    skipped: (list) => `\nLeft out (no live weather): ${list}.`,
+    noLiveWave: 'Live wave data could not be fetched for any matching corridor right now, so no ranking is given.',
+    worldwide: 'worldwide',
+    head: (scope) => `Calmest corridors right now (${scope}, live sea state):`,
+    line: (i, n, reg, dist, wave, wind) => `${i}. ${n} (${reg}, about ${dist} NM): wave ${wave} m, wind ${wind ?? 'unknown'}${wind == null ? '' : ' kn'}.`,
+  },
+  el: {
+    profitWithFigures: (amt) => `Με τα στοιχεία σας το ημερήσιο περιθώριο είναι ${amt} €.`,
+    profitUnknown: 'Ποια γραμμή αποδίδει περισσότερο είναι άγνωστο: δεν έχω ζωντανή πηγή για ναύλους, πληρότητα, λιμενικά τέλη ή καύσιμα και δεν κάνω εικασίες. Δώστε τα δικά σας στοιχεία για να υπολογίσω το περιθώριο.',
+    without: (list) => `χωρίς ${list}`,
+    skipped: (list) => `\nΕκτός κατάταξης (χωρίς ζωντανό καιρό): ${list}.`,
+    noLiveWave: 'Δεν ήταν δυνατή η ανάκτηση ζωντανών δεδομένων κυματισμού για καμία γραμμή, οπότε δεν δίνεται κατάταξη.',
+    worldwide: 'παγκοσμίως',
+    head: (scope) => `Πιο ήρεμες γραμμές αυτή τη στιγμή (${scope}, ζωντανή κατάσταση θάλασσας):`,
+    line: (i, n, reg, dist, wave, wind) => `${i}. ${n} (${reg}, περίπου ${dist} NM): κύμα ${wave} m, άνεμος ${wind ?? 'άγνωστο'}${wind == null ? '' : ' kn'}.`,
+  },
+  fr: {
+    profitWithFigures: (amt) => `Avec vos chiffres, la marge quotidienne est de ${amt} €.`,
+    profitUnknown: 'La ligne la plus rentable est inconnue : je n’ai aucune source en direct pour les tarifs, le remplissage, les droits portuaires ou le carburant et je ne les devine pas. Donnez vos propres chiffres pour calculer la marge.',
+    without: (list) => `hors ${list}`,
+    skipped: (list) => `\nÉcartées (pas de météo en direct) : ${list}.`,
+    noLiveWave: 'Aucune donnée de houle en direct n’a pu être récupérée pour ces lignes, aucun classement n’est donc donné.',
+    worldwide: 'monde entier',
+    head: (scope) => `Lignes les plus calmes en ce moment (${scope}, état de la mer en direct) :`,
+    line: (i, n, reg, dist, wave, wind) => `${i}. ${n} (${reg}, env. ${dist} NM) : vague ${wave} m, vent ${wind ?? 'inconnu'}${wind == null ? '' : ' kn'}.`,
+  },
+  es: {
+    profitWithFigures: (amt) => `Con tus cifras, el margen diario es de ${amt} €.`,
+    profitUnknown: 'Se desconoce qué ruta es la más rentable: no tengo fuente en directo para tarifas, ocupación, tasas portuarias o combustible, y no hago suposiciones. Dame tus cifras y calcularé el margen.',
+    without: (list) => `sin ${list}`,
+    skipped: (list) => `\nOmitidas (sin meteorología en directo): ${list}.`,
+    noLiveWave: 'No se pudieron obtener datos de oleaje en directo para ninguna ruta coincidente, por lo que no se ofrece clasificación.',
+    worldwide: 'todo el mundo',
+    head: (scope) => `Rutas con la mar más tranquila ahora mismo (${scope}, estado de la mar en directo):`,
+    line: (i, n, reg, dist, wave, wind) => `${i}. ${n} (${reg}, aprox. ${dist} NM): ola ${wave} m, viento ${wind ?? 'desconocido'}${wind == null ? '' : ' kn'}.`,
+  },
+  de: {
+    profitWithFigures: (amt) => `Mit Ihren Zahlen beträgt die tägliche Marge ${amt} €.`,
+    profitUnknown: 'Welche Route am rentabelsten ist, ist unbekannt: Ich habe keine Live-Quelle für Ticketpreise, Auslastung, Hafengebühren oder Bunkerpreise und schätze sie nicht. Geben Sie Ihre eigenen Zahlen an, dann berechne ich die Marge.',
+    without: (list) => `ohne ${list}`,
+    skipped: (list) => `\nAusgelassen (kein Live-Wetter): ${list}.`,
+    noLiveWave: 'Für keine passende Route konnten Live-Wellendaten abgerufen werden; es wird keine Rangfolge erstellt.',
+    worldwide: 'weltweit',
+    head: (scope) => `Ruhigste Routen derzeit (${scope}, aktueller Seegang):`,
+    line: (i, n, reg, dist, wave, wind) => `${i}. ${n} (${reg}, ca. ${dist} NM): Welle ${wave} m, Wind ${wind ?? 'unbekannt'}${wind == null ? '' : ' kn'}.`,
+  },
+  it: {
+    profitWithFigures: (amt) => `Con i tuoi dati il margine giornaliero è di ${amt} €.`,
+    profitUnknown: 'Quale rotta sia più redditizia è sconosciuto: non ho fonti in tempo reale per tariffe, riempimento, diritti portuali o carburante e non li stimo. Fornisci i tuoi numeri e calcolerò il margine.',
+    without: (list) => `escluso ${list}`,
+    skipped: (list) => `\nEscluse (nessun meteo in tempo reale): ${list}.`,
+    noLiveWave: 'Impossibile ottenere dati d’onda in tempo reale per le rotte corrispondenti, quindi non viene fornita alcuna classifica.',
+    worldwide: 'tutto il mondo',
+    head: (scope) => `Rotte con il mare più calmo in questo momento (${scope}, stato del mare in diretta):`,
+    line: (i, n, reg, dist, wave, wind) => `${i}. ${n} (${reg}, circa ${dist} NM): onda ${wave} m, vento ${wind ?? 'sconosciuto'}${wind == null ? '' : ' kn'}.`,
+  },
+  pl: {
+    profitWithFigures: (amt) => `Przy Twoich danych dzienna marża wynosi ${amt} €.`,
+    profitUnknown: 'Nie wiadomo, która trasa jest najbardziej opłacalna: nie mam bieżących danych o cenach biletów, obłożeniu, opłatach portowych ani paliwie i nie zgaduję ich. Podaj własne liczby, a obliczę marżę.',
+    without: (list) => `bez ${list}`,
+    skipped: (list) => `\nPominięte (brak bieżącej pogody): ${list}.`,
+    noLiveWave: 'Nie udało się pobrać bieżących danych o falowaniu dla żadnej pasującej trasy, więc ranking nie jest podany.',
+    worldwide: 'cały świat',
+    head: (scope) => `Najspokojniejsze trasy w tej chwili (${scope}, bieżący stan morza):`,
+    line: (i, n, reg, dist, wave, wind) => `${i}. ${n} (${reg}, ok. ${dist} NM): fala ${wave} m, wiatr ${wind ?? 'nieznany'}${wind == null ? '' : ' kn'}.`,
+  },
+  nb: {
+    profitWithFigures: (amt) => `Med dine tall er den daglige marginen ${amt} €.`,
+    profitUnknown: 'Hvilken rute som er mest lønnsom er ukjent: jeg har ingen direkte kilde for billettpriser, belegg, havneavgifter eller drivstoffpris, og jeg gjetter dem ikke. Gi meg dine egne tall, så regner jeg ut marginen.',
+    without: (list) => `uten ${list}`,
+    skipped: (list) => `\nUtelatt (ingen sanntidsvær): ${list}.`,
+    noLiveWave: 'Kunne ikke hente sanntids bølgedata for noen matchende rute akkurat nå, så ingen rangering gis.',
+    worldwide: 'hele verden',
+    head: (scope) => `Roligste ruter akkurat nå (${scope}, sanntids sjøtilstand):`,
+    line: (i, n, reg, dist, wave, wind) => `${i}. ${n} (${reg}, ca. ${dist} NM): bølge ${wave} m, vind ${wind ?? 'ukjent'}${wind == null ? '' : ' kn'}.`,
+  },
+  hr: {
+    profitWithFigures: (amt) => `S vašim brojkama dnevna marža iznosi ${amt} €.`,
+    profitUnknown: 'Nije poznato koja je ruta najisplativija: nemam živi izvor za cijene karata, popunjenost, lučke pristojbe ni gorivo i ne nagađam ih. Unesite vlastite brojke pa ću izračunati maržu.',
+    without: (list) => `bez ${list}`,
+    skipped: (list) => `\nIzostavljeno (nema živog vremena): ${list}.`,
+    noLiveWave: 'Trenutno nije moguće dohvatiti podatke o valovima za odgovarajuće rute, pa poredak nije prikazan.',
+    worldwide: 'cijeli svijet',
+    head: (scope) => `Najmirnije rute trenutno (${scope}, živo stanje mora):`,
+    line: (i, n, reg, dist, wave, wind) => `${i}. ${n} (${reg}, oko ${dist} NM): val ${wave} m, vjetar ${wind ?? 'nepoznato'}${wind == null ? '' : ' kn'}.`,
+  },
+  ru: {
+    profitWithFigures: (amt) => `По вашим данным суточная маржа составляет ${amt} €.`,
+    profitUnknown: 'Какой маршрут самый прибыльный — неизвестно: у меня нет живых источников по тарифам, загрузке, портовым сборам и ценам на топливо, и я их не угадываю. Передайте ваши цифры, и я рассчитаю маржу.',
+    without: (list) => `кроме ${list}`,
+    skipped: (list) => `\nИсключены (нет актуальной погоды): ${list}.`,
+    noLiveWave: 'Сейчас не удалось получить актуальные данные о волнении ни по одному подходящему маршруту, поэтому рейтинг не составлен.',
+    worldwide: 'весь мир',
+    head: (scope) => `Самые спокойные маршруты сейчас (${scope}, текущее состояние моря):`,
+    line: (i, n, reg, dist, wave, wind) => `${i}. ${n} (${reg}, около ${dist} NM): волна ${wave} м, ветер ${wind ?? 'неизвестно'}${wind == null ? '' : ' уз'}.`,
+  },
+  uk: {
+    profitWithFigures: (amt) => `За вашими даними добова маржа становить ${amt} €.`,
+    profitUnknown: 'Який маршрут найприбутковіший — невідомо: у мене немає живих джерел щодо тарифів, завантаження, портових зборів і цін на паливо, і я їх не вигадую. Надайте власні цифри, і я обчислю маржу.',
+    without: (list) => `крім ${list}`,
+    skipped: (list) => `\nВиключено (немає актуальної погоди): ${list}.`,
+    noLiveWave: 'Зараз не вдалося отримати актуальні дані про хвилювання для жодного відповідного маршруту, тому рейтинг не наведено.',
+    worldwide: 'увесь світ',
+    head: (scope) => `Найспокійніші маршрути зараз (${scope}, поточний стан моря):`,
+    line: (i, n, reg, dist, wave, wind) => `${i}. ${n} (${reg}, близько ${dist} NM): хвиля ${wave} м, вітер ${wind ?? 'невідомо'}${wind == null ? '' : ' вуз'}.`,
+  },
+  zh: {
+    profitWithFigures: (amt) => `按您提供的数据，每日毛利为 ${amt} 欧元。`,
+    profitUnknown: '无法判断哪条航线最盈利：我没有票价、客座率、港口费或燃油价格的实时数据源，也不会臆测。请提供您的实际数据，我将为您计算利润。',
+    without: (list) => `不含 ${list}`,
+    skipped: (list) => `\n已跳过（无实时气象数据）：${list}。`,
+    noLiveWave: '当前无法获取任何匹配航线的实时波高数据，因此无法给出排序。',
+    worldwide: '全球',
+    head: (scope) => `当前海况最平静的航线（${scope}，实时海况）：`,
+    line: (i, n, reg, dist, wave, wind) => `${i}. ${n}（${reg}，约 ${dist} 海里）：浪高 ${wave} 米，风速 ${wind ?? '未知'}${wind == null ? '' : ' 节'}。`,
+  },
+  ar: {
+    profitWithFigures: (amt) => `وفق أرقامك يبلغ الهامش اليومي ${amt} يورو.`,
+    profitUnknown: 'لا يُعرف أي مسار هو الأكثر ربحية: ليس لدي مصدر مباشر لأسعار التذاكر أو الإشغال أو رسوم الموانئ أو أسعار الوقود، ولا أخمنها. زوّدني بأرقامك وسأحسب الهامش.',
+    without: (list) => `باستثناء ${list}`,
+    skipped: (list) => `\nمستبعدة (لا توجد بيانات طقس مباشرة): ${list}.`,
+    noLiveWave: 'تعذر جلب بيانات الأمواج المباشرة لأي مسار مطابق حالياً، لذا لا يُقدّم ترتيب.',
+    worldwide: 'عالمياً',
+    head: (scope) => `أهدأ المسارات بحراً الآن (${scope}، حالة البحر المباشرة):`,
+    line: (i, n, reg, dist, wave, wind) => `${i}. ${n} (${reg}، نحو ${dist} ميل بحري): الموج ${wave} م، الرياح ${wind ?? 'غير معروف'}${wind == null ? '' : ' عقدة'}.`,
+  },
+};
+
+export function formatCorridorAnswer(result: CorridorRankingResult, language: CoreLocale): string {
+  const copy = CORRIDOR_COPY[language];
+  const useTrRegion = language === 'tr';
+  const name = (r: CorridorRegion) => REGION_LABELS[r][useTrRegion ? 'tr' : 'en'];
   const { dailyMarginEur } = result.profit;
   const profit =
     dailyMarginEur != null
-      ? en
-        ? `With your figures the daily margin is €${dailyMarginEur.toLocaleString('en-US')}.`
-        : `Verdiğin rakamlarla günlük marj ${dailyMarginEur.toLocaleString('tr-TR')} €.`
-      : en
-        ? 'Which corridor earns most is unknown: I have no live source for fares, load, port dues or fuel price, and I do not guess them. Give me your own figures and I will work out the margin.'
-        : 'Hangi hattın en kârlı olduğu bilinmiyor: bilet fiyatı, doluluk, liman ücreti ve yakıt fiyatı için canlı kaynağım yok, tahmin de yürütmem. Kendi rakamlarını verirsen marjı hesaplarım.';
+      ? copy.profitWithFigures(dailyMarginEur.toLocaleString(CORE_LOCALE_INTL[language]))
+      : copy.profitUnknown;
   const scope: string[] = [];
   if (result.included.length > 0) scope.push(result.included.map(name).join(', '));
   if (result.excluded.length > 0) {
-    const list = result.excluded.map(name).join(', ');
-    scope.push(en ? `without ${list}` : `${list} hariç`);
+    scope.push(copy.without(result.excluded.map(name).join(', ')));
   }
-  const skipped =
-    result.skippedNoLiveWeather.length > 0
-      ? en
-        ? `\nLeft out (no live weather): ${result.skippedNoLiveWeather.join(', ')}.`
-        : `\nCanlı hava alınamadığı için dışarıda kalanlar: ${result.skippedNoLiveWeather.join(', ')}.`
-      : '';
+  const skipped = result.skippedNoLiveWeather.length > 0 ? copy.skipped(result.skippedNoLiveWeather.join(', ')) : '';
   if (result.ranked.length === 0) {
     const asked = scope.length > 0 ? `${scope.join('; ')}: ` : '';
-    return `${profit}\n${asked}${
-      en
-        ? 'Live wave data could not be fetched for any matching corridor right now, so no ranking is given.'
-        : 'Eşleşen hatların hiçbiri için şu an canlı dalga verisi alınamadı, bu yüzden sıralama veremiyorum.'
-    }${skipped}`;
+    return `${profit}\n${asked}${copy.noLiveWave}${skipped}`;
   }
-  const head = en
-    ? `Calmest corridors right now (${scope.join('; ') || 'worldwide'}, live sea state):`
-    : `Şu an denizi en sakin hatlar (${scope.join('; ') || 'dünya geneli'}, canlı deniz durumu):`;
+  const head = copy.head(scope.join('; ') || copy.worldwide);
   const lines = result.ranked.map((r, i) =>
-    en
-      ? `${i + 1}. ${r.name} (${r.regionLabelEn}, about ${r.distanceNm} NM): wave ${r.waveHeightM} m, wind ${r.windKnots ?? 'unknown'}${r.windKnots == null ? '' : ' kn'}.`
-      : `${i + 1}. ${r.name} (${r.regionLabelTr}, yaklaşık ${r.distanceNm} NM): dalga ${r.waveHeightM} m, rüzgâr ${r.windKnots ?? 'bilinmiyor'}${r.windKnots == null ? '' : ' kn'}.`
+    copy.line(i + 1, r.name, useTrRegion ? r.regionLabelTr : r.regionLabelEn, r.distanceNm, r.waveHeightM, r.windKnots)
   );
   return `${profit}\n${head}\n${lines.join('\n')}${skipped}`;
 }

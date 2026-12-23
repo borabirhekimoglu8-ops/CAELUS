@@ -12,10 +12,19 @@
  * Bu modül dil modeli çalıştırmaz; yanıt kipi her zaman "yalnız kurallar"dır.
  */
 import type { EnteredCertificateFact, PortEntrySituationInput } from '../domain/portEntry/portEntryPrecheck';
-import { pickLocaleText } from '../i18n/activeLocale';
+import {
+  resolveCoreReplyLocale,
+  type ActiveLocaleCode,
+  type ActiveUiLocaleCode,
+} from '../i18n/activeLocale';
+import { isExtraLocale } from '../i18n/extraLocales';
 
 export type AnswerMode = 'çevrimiçi' | 'cihazda' | 'yalnız kurallar';
-export type OfflineLocale = 'tr' | 'en' | 'el' | 'fr';
+export type OfflineLocale = ActiveUiLocaleCode;
+
+function resolveOfflineLocale(locale: OfflineLocale): ActiveUiLocaleCode {
+  return isExtraLocale(locale) ? locale : resolveCoreReplyLocale(locale as ActiveLocaleCode);
+}
 
 export const OFFLINE_CORE_STORAGE_KEY = 'caelus.offline-core.v1';
 const MAX_SITUATIONS = 200;
@@ -115,7 +124,7 @@ function mentions(foldedQuery: string, name: string | null): boolean {
 }
 
 const PORT_ENTRY_RE =
-  /(gir(ebilir|er|iş|is)|liman(a|ına|ina)\s+gir|kabul|allowed|enter|entry|permit|μπει|είσοδο|entrer|entrée|autoris)/i;
+  /(gir(ebilir|er|iş|is)|liman(a|ına|ina)\s+gir|kabul|allowed|enter|entry|permit|μπει|είσοδο|entrer|entrée|autoris|entrar|entrada|einlaufen|einfahrt|entrare|ingresso|wejść|wejści|anløp|innseiling|uplov|ulaz|войти|заход|зайти|вхід|进港|入港|دخول)/i;
 
 /** Soru bir liman girişi sorusu mu? (gemi ve liman ayrıca çözülür) */
 export function looksLikePortEntryQuestion(query: string): boolean {
@@ -206,18 +215,45 @@ export interface OfflineDeps {
   portCodesInQuery?: readonly string[];
 }
 
+const LAST_DATA_PREFIX: Record<ActiveUiLocaleCode, string> = {
+  tr: 'son veri',
+  en: 'last data',
+  el: 'τελευταία δεδομένα',
+  fr: 'dernières données',
+  es: 'últimos datos',
+  de: 'letzte Daten',
+  it: 'ultimi dati',
+  pl: 'ostatnie dane',
+  nb: 'siste data',
+  hr: 'zadnji podaci',
+  ru: 'последние данные',
+  uk: 'останні дані',
+  zh: '最新数据',
+  ar: 'آخر بيانات',
+};
+
+const OFFLINE_Z3_NOTE: Record<ActiveUiLocaleCode, (lastData: string) => string> = {
+  tr: (d) => `Ağ yok; karar cihazda Z3 ile verildi. Gemi, liman ve hava bilgisi ${d} tarihli, sertifikalar cihazdaki güncel kayıttan.`,
+  en: (d) => `No network; decided on this device with Z3. Ship, port and weather facts are from ${d}; certificates are from this device's current records.`,
+  el: (d) => `Χωρίς δίκτυο· η απόφαση πάρθηκε στη συσκευή με Z3. Στοιχεία πλοίου, λιμένα και καιρού: ${d}· πιστοποιητικά από τις τρέχουσες εγγραφές της συσκευής.`,
+  fr: (d) => `Pas de réseau ; décision prise sur l'appareil avec Z3. Navire, port et météo : ${d} ; certificats issus des données actuelles de l'appareil.`,
+  es: (d) => `Sin red; decidido en este dispositivo con Z3. Datos de buque, puerto y tiempo: ${d}; certificados de los registros actuales del dispositivo.`,
+  de: (d) => `Kein Netz; Entscheidung auf diesem Gerät mit Z3. Schiffs-, Hafen- und Wetterdaten: ${d}; Zertifikate aus den aktuellen Gerätedaten.`,
+  it: (d) => `Nessuna rete; decisione su questo dispositivo con Z3. Dati nave, porto e meteo: ${d}; certificati dai registri attuali del dispositivo.`,
+  pl: (d) => `Brak sieci; decyzja na tym urządzeniu z Z3. Dane statku, portu i pogody: ${d}; certyfikaty z bieżących zapisów urządzenia.`,
+  nb: (d) => `Intet nettverk; avgjort på denne enheten med Z3. Skip, havn og vær: ${d}; sertifikater fra enhetens gjeldende poster.`,
+  hr: (d) => `Nema mreže; odluka na ovom uređaju pomoću Z3. Podaci o brodu, luci i vremenu: ${d}; svjedodžbe iz trenutnih zapisa uređaja.`,
+  ru: (d) => `Нет сети; решение принято на устройстве с Z3. Данные о судне, порте и погоде: ${d}; сертификаты из текущих записей устройства.`,
+  uk: (d) => `Немає мережі; рішення ухвалено на пристрої з Z3. Дані про судно, порт і погоду: ${d}; сертифікати з поточних записів пристрою.`,
+  zh: (d) => `无网络；已在本机由 Z3 判定。船舶、港口与气象信息来自 ${d}；证书来自本机当前记录。`,
+  ar: (d) => `لا يوجد اتصال؛ تم البتّ على هذا الجهاز عبر Z3. بيانات السفينة والميناء والطقس من ${d}، والشهادات من سجلات الجهاز الحالية.`,
+};
+
 export function formatLastData(iso: string, locale: OfflineLocale): string {
   const d = new Date(iso);
   const stamp = Number.isNaN(d.getTime()) ? iso : d.toISOString().slice(0, 16).replace('T', ' ') + ' UTC';
-  return pickLocaleText(
-    {
-      tr: `son veri ${stamp}`,
-      en: `last data ${stamp}`,
-      el: `τελευταία δεδομένα ${stamp}`,
-      fr: `dernières données ${stamp}`,
-    },
-    locale
-  );
+  const loc = resolveOfflineLocale(locale);
+  return `${LAST_DATA_PREFIX[loc] ?? LAST_DATA_PREFIX.en} ${stamp}`;
 }
 
 /**
@@ -241,17 +277,10 @@ export async function answerPortEntryOffline(
     vessel: { ...situation.input.vessel, certificates: certs.length > 0 ? certs : null },
   };
   const decision = await deps.solve(input);
-  const lastData = formatLastData(situation.savedAtIso, locale);
-  const summary = locale === 'tr' ? decision.summary_tr : decision.summary_en;
-  const note = pickLocaleText(
-    {
-      tr: `Ağ yok; karar cihazda Z3 ile verildi. Gemi, liman ve hava bilgisi ${lastData} tarihli, sertifikalar cihazdaki güncel kayıttan.`,
-      en: `No network; decided on this device with Z3. Ship, port and weather facts are from ${lastData}; certificates are from this device's current records.`,
-      el: `Χωρίς δίκτυο· η απόφαση πάρθηκε στη συσκευή με Z3. Στοιχεία πλοίου, λιμένα και καιρού: ${lastData}· πιστοποιητικά από τις τρέχουσες εγγραφές της συσκευής.`,
-      fr: `Pas de réseau ; décision prise sur l'appareil avec Z3. Navire, port et météo : ${lastData} ; certificats issus des données actuelles de l'appareil.`,
-    },
-    locale
-  );
+  const loc = resolveOfflineLocale(locale);
+  const lastData = formatLastData(situation.savedAtIso, loc);
+  const summary = loc === 'tr' ? decision.summary_tr : decision.summary_en;
+  const note = (OFFLINE_Z3_NOTE[loc] ?? OFFLINE_Z3_NOTE.en)(lastData);
   const sources = decision.reasons.map((r) => r.legal_source).filter((s): s is string => typeof s === 'string' && s !== '');
   return {
     answerText: `${summary}\n\n${note}`,
@@ -267,20 +296,56 @@ export async function answerPortEntryOffline(
 
 /** Arayüzde yanıtın hangi kipte verildiğini gösteren kısa etiket. */
 export function answerModeLabel(mode: AnswerMode, locale: OfflineLocale): string {
-  const labels: Record<AnswerMode, Record<OfflineLocale, string>> = {
-    çevrimiçi: { tr: 'Yanıt: çevrimiçi', en: 'Answered: online', el: 'Απάντηση: online', fr: 'Réponse : en ligne' },
+  const loc = resolveOfflineLocale(locale);
+  const labels: Record<AnswerMode, Record<ActiveUiLocaleCode, string>> = {
+    çevrimiçi: {
+      tr: 'Yanıt: çevrimiçi',
+      en: 'Answered: online',
+      el: 'Απάντηση: online',
+      fr: 'Réponse : en ligne',
+      es: 'Respuesta: en línea',
+      de: 'Antwort: online',
+      it: 'Risposta: online',
+      pl: 'Odpowiedź: online',
+      nb: 'Svar: på nett',
+      hr: 'Odgovor: na mreži',
+      ru: 'Ответ: онлайн',
+      uk: 'Відповідь: онлайн',
+      zh: '回答：在线',
+      ar: 'الإجابة: متصل',
+    },
     cihazda: {
       tr: 'Yanıt: cihazda',
       en: 'Answered: on this device',
       el: 'Απάντηση: στη συσκευή',
       fr: "Réponse : sur l'appareil",
+      es: 'Respuesta: en el dispositivo',
+      de: 'Antwort: auf diesem Gerät',
+      it: 'Risposta: sul dispositivo',
+      pl: 'Odpowiedź: na urządzeniu',
+      nb: 'Svar: på enheten',
+      hr: 'Odgovor: na uređaju',
+      ru: 'Ответ: на устройстве',
+      uk: 'Відповідь: на пристрої',
+      zh: '回答：本机',
+      ar: 'الإجابة: على الجهاز',
     },
     'yalnız kurallar': {
       tr: 'Yanıt: yalnız kurallar',
       en: 'Answered: rules only',
       el: 'Απάντηση: μόνο κανόνες',
       fr: 'Réponse : règles seules',
+      es: 'Respuesta: solo reglas',
+      de: 'Antwort: nur Regeln',
+      it: 'Risposta: solo regole',
+      pl: 'Odpowiedź: tylko reguły',
+      nb: 'Svar: kun regler',
+      hr: 'Odgovor: samo pravila',
+      ru: 'Ответ: только правила',
+      uk: 'Відповідь: лише правила',
+      zh: '回答：仅规则',
+      ar: 'الإجابة: القواعد فقط',
     },
   };
-  return labels[mode][locale] ?? labels[mode].tr;
+  return labels[mode][loc] ?? labels[mode].tr;
 }

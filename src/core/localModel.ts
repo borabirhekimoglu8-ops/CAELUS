@@ -9,7 +9,14 @@
  * Cihaz modeli canlı veriye erişmez. Yanıtı her zaman "cihazda" kipindedir ve bunu açıkça söyler.
  */
 import type { AnswerMode, OfflineLocale } from './offlineCore';
-import { pickLocaleText } from '../i18n/activeLocale';
+import {
+  getActiveIntlLocale,
+  pickLocaleText,
+  resolveCoreReplyLocale,
+  type ActiveLocaleCode,
+  type ActiveUiLocaleCode,
+} from '../i18n/activeLocale';
+import { isExtraLocale, type ExtraLocale } from '../i18n/extraLocales';
 
 export const LOCAL_MODEL_STATUS_PATH = '/api/v1/desktop/local-model' as const;
 export const LOCAL_MODEL_DOWNLOAD_PATH = '/api/v1/desktop/local-model/download' as const;
@@ -129,23 +136,60 @@ export async function askLocalModel(
   }
 }
 
+const EXTRA_LANGUAGE_NAMES: Record<ExtraLocale, string> = {
+  es: 'Spanish',
+  de: 'German',
+  it: 'Italian',
+  pl: 'Polish',
+  nb: 'Norwegian Bokmål',
+  hr: 'Croatian',
+  ru: 'Russian',
+  uk: 'Ukrainian',
+  zh: 'Simplified Chinese',
+  ar: 'Arabic',
+};
+
+const LOCAL_MODEL_NOTE_EXTRA: Record<ExtraLocale, (modelName: string) => string> = {
+  es: (m) => `Sin red o se agotaron las preguntas de hoy; respondió ${m} en este dispositivo. Sin datos en directo ni verificación de fuentes.`,
+  de: (m) => `Kein Netz oder das Tageskontingent ist aufgebraucht; ${m} auf diesem Gerät hat geantwortet. Keine Live-Daten oder Quellenprüfung.`,
+  it: (m) => `Nessuna rete o domande di oggi esaurite; ha risposto ${m} su questo dispositivo. Nessun dato in diretta o verifica delle fonti.`,
+  pl: (m) => `Brak sieci lub wyczerpano dzisiejszy limit pytań; odpowiedział model ${m} na tym urządzeniu. Brak bieżących danych i weryfikacji źródeł.`,
+  nb: (m) => `Intet nettverk eller dagens spørsmål er brukt opp; ${m} på denne enheten svarte. Ingen sanntidsdata eller kildesjekk.`,
+  hr: (m) => `Nema mreže ili je današnji limit pitanja iscrpljen; odgovorio je ${m} na ovom uređaju. Nema živih podataka ni provjere izvora.`,
+  ru: (m) => `Нет сети или исчерпан дневной лимит вопросов; ответила модель ${m} на этом устройстве. Без живых данных и проверки источников.`,
+  uk: (m) => `Немає мережі або вичерпано денний ліміт запитань; відповіла модель ${m} на цьому пристрої. Без живих даних і перевірки джерел.`,
+  zh: (m) => `无网络或今日提问额度已用完；本机上的 ${m} 已作答。无实时数据或来源核查。`,
+  ar: (m) => `لا يوجد اتصال أو نفدت أسئلة اليوم؛ أجاب ${m} على هذا الجهاز. لا توجد بيانات مباشرة أو تحقق من المصادر.`,
+};
+
+function resolveLocalModelLocale(locale: OfflineLocale): ActiveUiLocaleCode {
+  return isExtraLocale(locale) ? locale : resolveCoreReplyLocale(locale as ActiveLocaleCode);
+}
+
 /** Cihaz modeline verilen sistem metni: kim olduğu, neyi bilmediği, ekrandaki bağlam. */
 export function localModelSystemPrompt(locale: OfflineLocale, contextSnapshotTr: string): string {
-  const intro = pickLocaleText(
-    {
-      tr: 'Sen CAELUS Çekirdek’in cihazda çalışan küçük modelisin. İnternete, canlı gemi, liman, hava ya da mevzuat verisine erişimin yok. Bilmediğin bir sayıyı, tarihi, liman bilgisini ya da kuralı uydurma; bilmiyorsan bilmediğini söyle ve ağ gelince CAELUS Çekirdek’e sormayı öner. Kısa ve açık yaz. Türkçe yanıt ver.',
-      en: 'You are CAELUS Core’s small on-device model. You have no internet and no live ship, port, weather or regulation data. Never invent a figure, date, port detail or rule; if you do not know, say so and suggest asking CAELUS Core once the network is back. Be short and clear. Answer in English.',
-      el: 'Είσαι το μικρό μοντέλο του CAELUS Core που τρέχει στη συσκευή. Δεν έχεις internet ούτε ζωντανά δεδομένα για πλοία, λιμάνια, καιρό ή κανονισμούς. Μην επινοείς αριθμούς, ημερομηνίες, στοιχεία λιμανιών ή κανόνες· αν δεν ξέρεις, πες το. Απάντησε σύντομα στα ελληνικά.',
-      fr: 'Tu es le petit modèle de CAELUS Core qui tourne sur l’appareil. Tu n’as ni internet ni données en direct sur les navires, ports, météo ou réglementation. N’invente aucun chiffre, date, information portuaire ou règle ; si tu ne sais pas, dis-le. Réponds brièvement en français.',
-    },
-    locale
-  );
+  const loc = resolveLocalModelLocale(locale);
+  const intro = isExtraLocale(loc)
+    ? `You are CAELUS Core’s small on-device model. You have no internet and no live ship, port, weather or regulation data. Never invent a figure, date, port detail or rule; if you do not know, say so and suggest asking CAELUS Core once the network is back. Be short and clear. Answer in ${EXTRA_LANGUAGE_NAMES[loc]}.`
+    : pickLocaleText(
+        {
+          tr: 'Sen CAELUS Çekirdek’in cihazda çalışan küçük modelisin. İnternete, canlı gemi, liman, hava ya da mevzuat verisine erişimin yok. Bilmediğin bir sayıyı, tarihi, liman bilgisini ya da kuralı uydurma; bilmiyorsan bilmediğini söyle ve ağ gelince CAELUS Çekirdek’e sormayı öner. Kısa ve açık yaz. Türkçe yanıt ver.',
+          en: 'You are CAELUS Core’s small on-device model. You have no internet and no live ship, port, weather or regulation data. Never invent a figure, date, port detail or rule; if you do not know, say so and suggest asking CAELUS Core once the network is back. Be short and clear. Answer in English.',
+          el: 'Είσαι το μικρό μοντέλο του CAELUS Core που τρέχει στη συσκευή. Δεν έχεις internet ούτε ζωντανά δεδομένα για πλοία, λιμάνια, καιρό ή κανονισμούς. Μην επινοείς αριθμούς, ημερομηνίες, στοιχεία λιμανιών ή κανόνες· αν δεν ξέρεις, πες το. Απάντησε σύντομα στα ελληνικά.',
+          fr: 'Tu es le petit modèle de CAELUS Core qui tourne sur l’appareil. Tu n’as ni internet ni données en direct sur les navires, ports, météo ou réglementation. N’invente aucun chiffre, date, information portuaire ou règle ; si tu ne sais pas, dis-le. Réponds brièvement en français.',
+        },
+        loc
+      );
   const context = contextSnapshotTr.trim().slice(0, 4000);
   return context ? `${intro}\n\nEkrandaki bağlam (CAELUS):\n${context}` : intro;
 }
 
 /** Yanıtın altına eklenen not: hangi model, canlı veri yok. */
 export function localModelNote(modelName: string, locale: OfflineLocale): string {
+  const loc = resolveLocalModelLocale(locale);
+  if (isExtraLocale(loc)) {
+    return LOCAL_MODEL_NOTE_EXTRA[loc](modelName);
+  }
   return pickLocaleText(
     {
       tr: `Ağ yok ya da günlük soru hakkı doldu; bu yanıtı cihazdaki ${modelName} verdi. Canlı veri ve kaynak denetimi yok.`,
@@ -153,7 +197,7 @@ export function localModelNote(modelName: string, locale: OfflineLocale): string
       el: `Χωρίς δίκτυο ή εξαντλήθηκαν οι σημερινές ερωτήσεις· απάντησε το ${modelName} στη συσκευή. Χωρίς ζωντανά δεδομένα ή έλεγχο πηγών.`,
       fr: `Pas de réseau ou questions du jour épuisées ; ${modelName} sur l’appareil a répondu. Sans données en direct ni vérification des sources.`,
     },
-    locale
+    loc
   );
 }
 
@@ -184,7 +228,16 @@ export async function answerWithLocalModel(
 /** Bayt → "2,8 GB" gibi okunur boyut (ondalık GB, yerel ayraç). */
 export function formatBytes(bytes: number | null | undefined, locale: OfflineLocale = 'tr'): string {
   if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes < 0) return '—';
-  const tag = locale === 'tr' ? 'tr-TR' : locale === 'el' ? 'el-GR' : locale === 'fr' ? 'fr-FR' : 'en-GB';
+  const loc = resolveLocalModelLocale(locale);
+  const tag = isExtraLocale(loc)
+    ? getActiveIntlLocale(loc)
+    : loc === 'tr'
+      ? 'tr-TR'
+      : loc === 'el'
+        ? 'el-GR'
+        : loc === 'fr'
+          ? 'fr-FR'
+          : 'en-GB';
   if (bytes >= 1e9) return `${(bytes / 1e9).toLocaleString(tag, { maximumFractionDigits: 2 })} GB`;
   if (bytes >= 1e6) return `${(bytes / 1e6).toLocaleString(tag, { maximumFractionDigits: 1 })} MB`;
   return `${Math.round(bytes / 1e3).toLocaleString(tag)} KB`;
@@ -214,6 +267,7 @@ export interface LocalModelCardText {
 }
 
 export function localModelCardText(locale: OfflineLocale): LocalModelCardText {
+  const baseLoc: ActiveLocaleCode = isExtraLocale(locale) ? 'en' : (locale as ActiveLocaleCode);
   return pickLocaleText<LocalModelCardText>(
     {
       tr: {
@@ -310,6 +364,6 @@ export function localModelCardText(locale: OfflineLocale): LocalModelCardText {
         notInInstaller: 'Absent du programme d’installation ; il n’arrive que si vous le téléchargez.',
       },
     },
-    locale
+    baseLoc
   );
 }
