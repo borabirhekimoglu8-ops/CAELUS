@@ -4,7 +4,7 @@ import { loadShipCertificates, SHIP_CERTIFICATES_CHANGED } from '../../data/brow
 import { askKahin, KAHIN_PROGRAM_SHA256, loadKahinProgram, type KahinAnswer, type KahinPlan } from '../../rattle/kahin';
 import { SeaCanvas } from '../../components/caelus/SeaCanvas';
 import { useSpeech, useVoiceChoice } from '../../components/caelus/useSpeech';
-import { anyBroken, FIELDS, metres, whatToSay, type Field, type Lang } from './kahin/words';
+import { anyBroken, FIELDS, KAHIN_TEXT, metres, whatToSay, type Field, type Lang } from './kahin/words';
 import './kahin/kahin.css';
 
 /**
@@ -14,128 +14,6 @@ import './kahin/kahin.css';
  * The Rattle program does the reckoning. A rule with a missing number is shown as unknown.
  */
 
-const COPY = {
-  tr: {
-    title: 'Kâhin',
-    tell: 'Söyle',
-    skip: 'Bilmiyorum',
-    again: 'Baştan sor',
-    soundOn: 'Sesini aç',
-    soundOff: 'Sesini kapat',
-    listen: 'Dinle',
-    voiceProblem: 'Cihaz konuşma sesini başlatamadı.',
-    noVoice: 'Bu cihazda Türkçe konuşma sesi yok, yalnız denizin sesini duyarsınız.',
-    keelMark: 'omurga',
-    bedMark: 'dip',
-    all: 'Bildiklerim',
-    notYet: 'Henüz bilmediklerim',
-    opens: 'Rıhtım açılışı (UTC)',
-    closes: 'Rıhtım kapanışı (UTC)',
-    stay: 'Limanda kalış (saat)',
-    draft: 'Geminin su çekimi (m)',
-    margin: 'Omurga altında istenen pay (m)',
-    depth: 'Rıhtım derinliği (m)',
-    waveLimit: 'İzin verilen en yüksek dalga (m)',
-    loading: 'Hesaplanıyor...',
-    failed: 'Hesaplanamadı. Kâhin programı yüklenemedi ya da çalışmadı.',
-    badInput: 'Hesaplanamadı. Girilen sayılardan biri geçerli aralığın dışında.',
-    tooMany: 'Hesaplanamadı. Kâhin en fazla 32 belgeyle çalışır.',
-    unknown: 'bilinmiyor',
-    needs: 'eksik',
-    least: 'Planı bozan en kısa gecikme',
-    byWindow: 'rıhtım kapanıyor',
-    partly: 'Yalnızca bir gecikme kuralı hesaplanabildi, diğeri daha önce bozulabilir.',
-    window: 'Rıhtım kapanışını kaçırtan gecikme',
-    certDelay: 'Belge süresini aşan gecikme',
-    certStay: 'Belge süresini aşan ek kalış',
-    water: 'Omurga payını bozan su alçalması',
-    wave: 'Dalga sınırını aşan yükselme',
-    already: 'şimdiden bozuk',
-    eta: 'Tahmini varış',
-    waveNow: 'Varışta beklenen dalga',
-    certs: 'İlk biten belge',
-    noCerts: 'girilmiş belge yok',
-    noDate: 'bitiş tarihi girilmemiş',
-    days: 'gün',
-    hours: 'sa',
-    minutes: 'dk',
-    fEta: 'tahmini varış',
-    fOpens: 'rıhtım açılışı',
-    fCloses: 'rıhtım kapanışı',
-    fStay: 'kalış süresi',
-    fCerts: 'belge bitiş tarihi',
-    fDraft: 'su çekimi',
-    fMargin: 'omurga payı',
-    fDepth: 'derinlik',
-    fWave: 'dalga tahmini',
-    fWaveLimit: 'dalga sınırı',
-    why: 'Neden?',
-    how: 'Hesabı Rattle dilinde yazılmış program bu cihazda yapar; girdiğiniz bilgiler hiçbir yere gönderilmez. Kuralların matematiği bilgisayarla ispatlandı: bulunan aksaklık planı bozar, daha küçüğü bozmaz. Programın kendisi ispatlanmadı, ispatlı tanımla aynı sonucu verdiği 300 örnekle denendi.',
-    limits: 'Yalnızca girdiğiniz belgeler sayılır ve belge, bitiş gününün sonuna kadar (UTC) geçerli kabul edilir. Gelgit, akıntı ve bekleme süresi hesaba katılmaz. Karar için liman ve acente teyidi gerekir.',
-    program: 'Program özeti (SHA-256)',
-    other: 'Diğer belge',
-  },
-  en: {
-    title: 'Kâhin',
-    tell: 'Tell Kâhin',
-    skip: 'I don’t know',
-    again: 'Ask me again',
-    soundOn: 'Turn voice on',
-    soundOff: 'Turn voice off',
-    listen: 'Listen',
-    voiceProblem: 'The device could not start its voice.',
-    noVoice: 'This device has no English voice, so you hear only the sea.',
-    keelMark: 'keel',
-    bedMark: 'sea bed',
-    all: 'What I know',
-    notYet: 'What I don’t know yet',
-    opens: 'Berth opens (UTC)',
-    closes: 'Berth closes (UTC)',
-    stay: 'Stay in port (hours)',
-    draft: 'Ship’s draught (m)',
-    margin: 'Clearance wanted under the keel (m)',
-    depth: 'Depth at the berth (m)',
-    waveLimit: 'Highest wave allowed (m)',
-    loading: 'Working it out...',
-    failed: 'Could not be worked out. The Kâhin program did not load or did not run.',
-    badInput: 'Could not be worked out. One of the numbers is out of range.',
-    tooMany: 'Could not be worked out. Kâhin takes 32 certificates at most.',
-    unknown: 'unknown',
-    needs: 'missing',
-    least: 'Shortest delay that breaks the plan',
-    byWindow: 'the berth closes',
-    partly: 'Only one delay rule could be worked out; the other may break sooner.',
-    window: 'Delay that misses the berth closing',
-    certDelay: 'Delay that outlasts a certificate',
-    certStay: 'Extra stay that outlasts a certificate',
-    water: 'Fall in water that breaks the clearance',
-    wave: 'Rise in waves that passes the limit',
-    already: 'broken already',
-    eta: 'Estimated arrival',
-    waveNow: 'Waves expected on arrival',
-    certs: 'Certificate that ends first',
-    noCerts: 'no certificate entered',
-    noDate: 'no expiry date entered',
-    days: 'd',
-    hours: 'h',
-    minutes: 'min',
-    fEta: 'estimated arrival',
-    fOpens: 'berth opening',
-    fCloses: 'berth closing',
-    fStay: 'stay',
-    fCerts: 'certificate expiry',
-    fDraft: 'draught',
-    fMargin: 'clearance',
-    fDepth: 'depth',
-    fWave: 'wave forecast',
-    fWaveLimit: 'wave limit',
-    why: 'Why?',
-    how: 'A program written in Rattle works this out on this device; what you enter is sent nowhere. The mathematics of the rules is proved by computer: the upset found breaks the plan, and a smaller one does not. The program itself is not proved; it was tested on 300 cases to give the same answers as the proved definition.',
-    limits: 'Only the certificates you entered count, and each is taken as valid to the end of its last day (UTC). Tide, current and waiting time are not included. Confirm with the port and the agent before you decide.',
-    program: 'Program digest (SHA-256)',
-    other: 'Other certificate',
-  },
-} satisfies Record<Lang, Record<string, string>>;
 
 const EMPTY: Record<Field, string> = { opens: '', closes: '', stay: '', draft: '', margin: '', depth: '', waveLimit: '' };
 const isTime = (field: Field) => field === 'opens' || field === 'closes';
@@ -172,7 +50,7 @@ type Result = { answer: KahinAnswer } | { problem: 'failed' | 'badInput' | 'tooM
 
 export function KahinCard(props: { imo: string; lang: Lang; etaUtc: string | null; waveM: number | null }) {
   const { imo, lang, etaUtc, waveM } = props;
-  const c = COPY[lang];
+  const { copy: c, locale } = KAHIN_TEXT[lang];
   const [form, setForm] = useState(EMPTY);
   const [certs, setCerts] = useState<ShipCertificate[]>([]);
   const [result, setResult] = useState<Result | null>(null);
@@ -219,7 +97,6 @@ export function KahinCard(props: { imo: string; lang: Lang; etaUtc: string | nul
     };
   }, [plan]);
 
-  const locale = lang === 'tr' ? 'tr-TR' : 'en-GB';
   const answer = result && 'answer' in result ? result.answer : null;
   const duration = (total: number) => {
     const parts: Array<[number, string]> = [
@@ -229,7 +106,7 @@ export function KahinCard(props: { imo: string; lang: Lang; etaUtc: string | nul
     ];
     return parts.filter(([n]) => n > 0).map(([n, unit]) => `${n.toLocaleString(locale)} ${unit}`).join(' ');
   };
-  const certTitle = (cert: ShipCertificate) => certificateKind(cert.kind)?.title[lang] ?? cert.customTitle ?? c.other;
+  const certTitle = (cert: ShipCertificate) => certificateKind(cert.kind)?.title[lang === 'tr' ? 'tr' : 'en'] ?? cert.customTitle ?? c.other;
   const first = answer?.firstCertificate != null ? certs[answer.firstCertificate] : null;
   const undated = certs.filter((cert) => endOfDay(cert) === null);
 

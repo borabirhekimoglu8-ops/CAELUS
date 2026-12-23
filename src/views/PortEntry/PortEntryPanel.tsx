@@ -13,6 +13,7 @@ import { assertContract, EdgeAgenciesReplySchema } from '../../contracts/agencie
 import { PortEntrySituationCard } from './PortEntrySituationCard';
 import { PortEtaCard } from './PortEtaCard';
 import { KahinCard } from './KahinCard';
+import { isKahinLang } from './kahin/words';
 import { PortGlobalIntelSection } from './PortGlobalIntelSection';
 import { PortEvidencePanel } from './PortEvidencePanel';
 import type { TwinSeaContext, VoyageEtaResponse } from '../../data/voyageClient';
@@ -552,7 +553,7 @@ export function PortEntryPanel(props: {
             <KahinCard
               key={`${data.imo}-${data.port.unlocode}`}
               imo={String(data.imo)}
-              lang={lang}
+              lang={isKahinLang(locale) ? locale : 'en'}
               etaUtc={estimate?.eta.etaUtc ?? null}
               waveM={estimate?.arrival.forecast?.waveHeightM ?? null}
             />
