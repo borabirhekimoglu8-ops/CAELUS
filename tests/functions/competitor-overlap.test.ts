@@ -31,7 +31,12 @@ function client(env: Record<string, unknown>) {
 }
 
 function isoDaysAgo(nowMs: number, daysAgo: number, extraHours = 0): string {
-  return new Date(nowMs - daysAgo * 86_400_000 + extraHours * 3_600_000).toISOString();
+  // Anchor to 12:00 UTC of the current UTC day so positive extraHours (+1..+3 h) never wrap
+  // across Sunday 23:59 -> Monday 00:00 UTC into the next ISO week (which previously broke this
+  // test between 22:00 and 23:59 UTC on Wednesdays and Fridays).
+  const d = new Date(nowMs);
+  const utcDayNoon = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12, 0, 0);
+  return new Date(utcDayNoon - daysAgo * 86_400_000 + extraHours * 3_600_000).toISOString();
 }
 
 describe('competitor overlap score (prompt 26.4 / 22.2 & 22.K2)', () => {
