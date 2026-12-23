@@ -1,4 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { SeaCanvas } from './caelus/SeaCanvas';
+import { useSpeech } from './caelus/useSpeech';
 import {
   Mic,
   MicOff,
@@ -15,8 +17,6 @@ import {
   Trash2,
 } from 'lucide-react';
 import {
-  speakOfflineText,
-  stopOfflineSpeech,
   SPEECH_LANG_CODES,
   type AssistantLocale,
 } from '../voice/whisperOfflineAssistant';
@@ -276,6 +276,14 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
   const ui = VOICE_UI_TEXT[lang];
   const [listening, setListening] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  /** What CAELUS says aloud, by the same sea and voice as on the home screen. */
+  const [spoken, setSpoken] = useState('');
+  const voice = useSpeech(spoken, SPEECH_LANG_CODES[lang], true);
+  const say = (text: string) => {
+    if (text === spoken) voice.again();
+    else setSpoken(text);
+    setSpeaking(true);
+  };
   const [input, setInput] = useState('');
   const [activeEngine, setActiveEngine] = useState<ActiveVoiceEngineId>(
     () => resolveCurrentVoicePipelineStatus().activeEngine
@@ -510,13 +518,12 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
     ]);
 
     if (opts?.autoSpeak || reply.is90sBriefing) {
-      speakOfflineText(reply.spokenText, lang);
-      setSpeaking(true);
+      say(reply.spokenText);
     }
   };
 
   const handleStopSpeaking = () => {
-    stopOfflineSpeech();
+    setSpoken('');
     setSpeaking(false);
   };
 
@@ -1142,6 +1149,12 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
         </div>
       )}
 
+      {embeddedFullPage && (
+        <div style={{ flex: '0 1 300px', minHeight: '110px' }}>
+          <SeaCanvas state={{ waveM: null, depthM: null, draftM: null, alarm: 0 }} letter={voice.letter} thinking={listening || liveDraft !== null} />
+        </div>
+      )}
+
       {/* Haritayı Yöneten Hızlı Komut Çipleri */}
       <div
         data-testid="voice-command-chips"
@@ -1199,7 +1212,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
       <div
         data-testid="assistant-messages"
         style={{
-          flex: 1,
+          flex: embeddedFullPage ? '1 0 170px' : 1,
           overflowY: 'auto',
           padding: '10px 12px',
           display: 'flex',
@@ -1340,8 +1353,7 @@ export const FloatingVoiceAssistant: React.FC<FloatingVoiceAssistantProps> = ({
                 <button
                   type="button"
                   onClick={() => {
-                    speakOfflineText(t.text, lang);
-                    setSpeaking(true);
+                    say(t.text);
                   }}
                   title={ui.readAloudTitle}
                   style={{

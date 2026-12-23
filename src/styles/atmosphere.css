@@ -67,17 +67,9 @@
 
 .caelus-home-work-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--cx-space-3);
   align-items: start;
-}
-
-.caelus-home-ask-card {
-  background: var(--caelus-home-card-bg);
-  border: 1px solid var(--caelus-home-card-border);
-  padding: 20px;
-  color: var(--cx-sea-ink);
-  min-width: 0;
 }
 
 @media (max-width: 1080px) {
@@ -106,167 +98,6 @@
 #home-launch-help {
   color: var(--cx-sea-ink-2);
   font-size: var(--cx-text-sm);
-}
-
-/* ---------- CAELUS'a sor ---------- */
-.caelus-home-ask {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.caelus-home-ask-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--cx-space-1);
-}
-
-.caelus-home-ask-title {
-  margin: 0;
-  font-size: var(--cx-text-lg);
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.caelus-home-ask-open {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: transparent;
-  border: 1px solid var(--cx-sea-line);
-  color: var(--cx-sea-ink-2);
-  font-size: var(--cx-text-xs);
-  padding: 6px 10px;
-  cursor: pointer;
-}
-
-.caelus-home-ask-open:hover {
-  color: var(--cx-sea-ink);
-  border-color: var(--cx-sea-ink-2);
-}
-
-.caelus-home-ask-lead {
-  margin: 0;
-  color: var(--cx-sea-ink-2);
-  font-size: var(--cx-text-sm);
-  line-height: 1.5;
-}
-
-.caelus-home-ask-form {
-  display: flex;
-  gap: var(--cx-space-1);
-  align-items: stretch;
-}
-
-.caelus-home-ask-input {
-  flex: 1;
-  min-width: 0;
-  resize: vertical;
-  background: #000000;
-  border: 1px solid var(--cx-sea-line);
-  color: var(--cx-sea-ink);
-  font: inherit;
-  font-size: var(--cx-text-sm);
-  line-height: 1.5;
-  padding: 10px 12px;
-}
-
-.caelus-home-ask-input:focus-visible {
-  outline: 2px solid var(--cx-sea-accent);
-  outline-offset: 1px;
-}
-
-.caelus-home-ask-submit {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 var(--cx-space-2);
-  font-size: var(--cx-text-sm);
-  white-space: nowrap;
-}
-
-.caelus-home-ask-chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--cx-space-1);
-}
-
-.caelus-home-ask-chip {
-  background: transparent;
-  border: 1px solid var(--cx-sea-line);
-  color: var(--cx-sea-ink-2);
-  font-size: var(--cx-text-xs);
-  line-height: 1.4;
-  padding: 6px 10px;
-  text-align: left;
-  cursor: pointer;
-}
-
-.caelus-home-ask-chip:hover:not(:disabled) {
-  color: var(--cx-sea-ink);
-  border-color: var(--cx-sea-ink-2);
-}
-
-.caelus-home-ask-answer:empty {
-  display: none;
-}
-
-.caelus-home-ask-answer {
-  border-top: 1px solid #1e293b;
-  padding-top: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--cx-space-1);
-}
-
-.caelus-home-ask-text {
-  margin: 0;
-  font-size: var(--cx-text-sm);
-  line-height: 1.6;
-  white-space: pre-wrap;
-}
-
-.caelus-home-ask-error {
-  margin: 0;
-  color: var(--cx-status-warn);
-  font-size: var(--cx-text-sm);
-}
-
-.caelus-home-ask-source {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px var(--cx-space-1);
-  font-size: var(--cx-text-xs);
-  color: var(--cx-sea-ink-2);
-}
-
-.caelus-home-ask-mode {
-  margin: 4px 0 0;
-  font-size: 12px;
-  color: var(--caelus-ink-muted);
-}
-
-.caelus-home-ask-source a {
-  color: var(--cx-sea-accent);
-  text-decoration: underline;
-}
-
-.caelus-home-ask-why summary,
-.caelus-route-result-row summary {
-  cursor: pointer;
-}
-
-.caelus-home-ask-why summary {
-  font-size: var(--cx-text-xs);
-  color: var(--cx-sea-ink-2);
-}
-
-.caelus-home-ask-why p {
-  margin: 6px 0 0;
-  font-size: var(--cx-text-xs);
-  color: var(--cx-sea-ink-2);
-  line-height: 1.5;
 }
 
 /* ---------- Rota özeti paneli ---------- */
@@ -429,12 +260,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .caelus-home-ask *,
-  .caelus-route-result-panel *,
-  .caelus-route-flat * {
-    transition: none !important;
-    animation: none !important;
-  }
 }
 
 /* ---------- Boğaz çizimi: hareketli katman (CAELUS'un kendi çizimi) ---------- */
@@ -471,9 +296,6 @@
   }
   .caelus-home-brief-inner {
     padding: 16px 12px !important;
-  }
-  .caelus-home-ask-card {
-    padding: 14px;
   }
 }
 

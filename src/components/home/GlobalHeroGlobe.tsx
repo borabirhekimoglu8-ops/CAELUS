@@ -14,6 +14,7 @@ import {
 } from '../../map/pmtilesProtocol';
 import { GLOBAL_HERO_GLOBE_PINS, WORLD_HERO_COPY } from '../../data/worldPortGallery';
 import { useI18n } from '../../i18n';
+import { useSeaDraws } from '../caelus/oneScene';
 
 export interface GlobalHeroFleetMarker {
   readonly id: string;
@@ -91,7 +92,8 @@ function canCreateWebGLContext(): boolean {
  * Live MapLibre GL v5 3D Globe backdrop for the Home Hero (Task 11 PR 1).
  *
  * - Strictly zero external network requests (same-origin `/api/tiles/basemap.pmtiles` or `/api/geo/land`).
- * - Single WebGL canvas lifecycle: cleanly disposed via `map.remove()` on unmount.
+ * - Single WebGL canvas lifecycle: cleanly disposed via `map.remove()` on unmount, and drawn only
+ *   while the speaking sea at the top of the page is not.
  * - Gracefully degrades to a static vector sapphire graticule when WebGL is unavailable.
  */
 export const GlobalHeroGlobe: React.FC<GlobalHeroGlobeProps> = ({
@@ -104,6 +106,7 @@ export const GlobalHeroGlobe: React.FC<GlobalHeroGlobeProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [fallbackMode, setFallbackMode] = useState<boolean>(() => !canCreateWebGLContext());
+  const seaDraws = useSeaDraws();
   const [lighting, setLighting] = useState<ResolvedLightingTheme>(readResolvedLightingThemeFromDom);
 
   useEffect(() => {
@@ -113,7 +116,7 @@ export const GlobalHeroGlobe: React.FC<GlobalHeroGlobeProps> = ({
   }, []);
 
   useEffect(() => {
-    if (fallbackMode || !containerRef.current) return;
+    if (fallbackMode || seaDraws || !containerRef.current) return;
     let disposed = false;
     let map: maplibregl.Map | null = null;
 
@@ -282,7 +285,7 @@ export const GlobalHeroGlobe: React.FC<GlobalHeroGlobeProps> = ({
       }
       mapRef.current = null;
     };
-  }, [fallbackMode]);
+  }, [fallbackMode, seaDraws]);
 
   // Synchronize MapLibre globe paint palette on Day / Dusk / Night changes
   useEffect(() => {
@@ -381,6 +384,7 @@ export const GlobalHeroGlobe: React.FC<GlobalHeroGlobeProps> = ({
     <div
       ref={containerRef}
       data-testid="global-hero-globe"
+      role="group"
       data-globe-mode="maplibre-v5"
       aria-label={copy.globeAria}
       style={{
