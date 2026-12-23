@@ -42,10 +42,16 @@ export interface OnDemandManifest {
   version: number;
   source: string;
   assets: OnDemandAsset[];
+  /**
+   * Path prefixes of data the installer leaves out because the site rebuilds it every month, so no
+   * hash can be pinned: the app asks the live site and keeps the last answer for offline use.
+   */
+  live?: string[];
 }
 
 export const ON_DEMAND_MANIFEST_PATH = '/desktop-on-demand.json' as const;
 export const ON_DEMAND_CACHE_NAME = 'caelus-desktop-on-demand-v1' as const;
+export const LIVE_DATA_CACHE_NAME = 'caelus-desktop-live-data-v1' as const;
 
 /** Rust `LocalApiRequest` ile aynı biçim. `body` yalnız JSON gövdeli isteklerde dolu. */
 export interface LocalApiRequestPayload {
@@ -83,6 +89,9 @@ export interface DataAccessDeps {
   appBaseUrl: string;
   /** İlk kullanımda indirilen dosyayı verir (yalnız Tauri). */
   onDemand?: (asset: OnDemandAsset) => Promise<Response>;
+  /** Path prefixes answered by the live site. */
+  liveDataPrefixes?: readonly string[];
+  liveData?: (url: string, init?: RequestInit) => Promise<Response>;
   /** Yol → kayıt. */
   onDemandAssets?: ReadonlyMap<string, OnDemandAsset>;
 }
@@ -133,12 +142,16 @@ export function planRequest(
   init: RequestInit | undefined,
   appBaseUrl: string,
   localRoutes: ReadonlySet<string>,
-  onDemandPaths: ReadonlySet<string> = new Set()
-): { target: 'local' | 'live' | 'on-demand' | 'native'; method: string; path: string; liveUrl?: string } {
+  onDemandPaths: ReadonlySet<string> = new Set(),
+  liveDataPrefixes: readonly string[] = []
+): { target: 'local' | 'live' | 'on-demand' | 'live-data' | 'native'; method: string; path: string; liveUrl?: string } {
   const method = requestMethod(input, init);
   const url = requestUrl(input, appBaseUrl);
   if (url && isSameApp(url, appBaseUrl) && method === 'GET' && onDemandPaths.has(url.pathname)) {
     return { target: 'on-demand', method, path: url.pathname, liveUrl: `${LIVE_API_ORIGIN}${url.pathname}` };
+  }
+  if (url && isSameApp(url, appBaseUrl) && method === 'GET' && liveDataPrefixes.some((p) => url.pathname.startsWith(p))) {
+    return { target: 'live-data', method, path: url.pathname, liveUrl: `${LIVE_API_ORIGIN}${url.pathname}` };
   }
   if (!url || !isSameApp(url, appBaseUrl) || !url.pathname.startsWith('/api/')) {
     return { target: 'native', method, path: url?.pathname ?? '' };
@@ -166,8 +179,11 @@ function withAnswerMode(res: Response, mode: AnswerMode): Response {
 export function createDataAccessFetch(deps: DataAccessDeps, localRoutes: ReadonlySet<string>): typeof fetch {
   const onDemandPaths = new Set(deps.onDemandAssets?.keys() ?? []);
   const routed = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
-    const plan = planRequest(input, init, deps.appBaseUrl, localRoutes, onDemandPaths);
+    const plan = planRequest(input, init, deps.appBaseUrl, localRoutes, onDemandPaths, deps.liveDataPrefixes);
     if (plan.target === 'native') return deps.nativeFetch(input, init);
+    if (plan.target === 'live-data') {
+      return deps.liveData && plan.liveUrl ? deps.liveData(plan.liveUrl, init) : deps.nativeFetch(input, init);
+    }
     if (plan.target === 'on-demand') {
       const asset = deps.onDemandAssets?.get(plan.path);
       if (asset && deps.onDemand) return deps.onDemand(asset);
@@ -251,14 +267,39 @@ export function createOnDemandLoader(deps: OnDemandLoaderDeps): (asset: OnDemand
   };
 }
 
-async function readOnDemandManifest(nativeFetch: typeof fetch): Promise<Map<string, OnDemandAsset>> {
+/**
+ * Fetches monthly data from the live site. The last good answer is kept and served when the site
+ * cannot be reached; the data carries its own date.
+ */
+export function createLiveDataLoader(
+  deps: Pick<OnDemandLoaderDeps, 'liveFetch' | 'openCache'>
+): (url: string, init?: RequestInit) => Promise<Response> {
+  return async (url, init) => {
+    const cache = await deps.openCache().catch(() => null);
+    let res: Response | null = null;
+    let failure: unknown;
+    try {
+      res = await deps.liveFetch(url, init);
+    } catch (err) {
+      failure = err;
+    }
+    if (res?.ok) {
+      if (cache) await cache.put(url, res.clone()).catch(() => undefined);
+      return res;
+    }
+    const kept = cache ? await cache.match(url).catch(() => undefined) : undefined;
+    if (kept) return kept;
+    if (res) return res;
+    throw failure;
+  };
+}
+
+async function readOnDemandManifest(nativeFetch: typeof fetch): Promise<OnDemandManifest | null> {
   try {
     const res = await nativeFetch(ON_DEMAND_MANIFEST_PATH);
-    if (!res.ok) return new Map();
-    const manifest = (await res.json()) as OnDemandManifest;
-    return new Map((manifest.assets ?? []).map((a) => [a.path, a]));
+    return res.ok ? ((await res.json()) as OnDemandManifest) : null;
   } catch {
-    return new Map();
+    return null;
   }
 }
 
@@ -275,7 +316,8 @@ export async function installTauriDataAccess(): Promise<boolean> {
   const localRoutes = new Set(routes.map((r) => routeKey(r.method, r.path)));
   const nativeFetch = window.fetch.bind(window);
   const liveFetch = http.fetch as typeof fetch;
-  const onDemandAssets = await readOnDemandManifest(nativeFetch);
+  const manifest = await readOnDemandManifest(nativeFetch);
+  const onDemandAssets = new Map((manifest?.assets ?? []).map((a) => [a.path, a]));
   window.fetch = createDataAccessFetch(
     {
       invokeLocal: (request) => invoke<LocalApiResult | null>('local_api', { request }),
@@ -283,6 +325,11 @@ export async function installTauriDataAccess(): Promise<boolean> {
       nativeFetch,
       appBaseUrl: window.location.href,
       onDemandAssets,
+      liveDataPrefixes: manifest?.live ?? [],
+      liveData: createLiveDataLoader({
+        liveFetch,
+        openCache: async () => (typeof caches === 'undefined' ? null : caches.open(LIVE_DATA_CACHE_NAME)),
+      }),
       onDemand: createOnDemandLoader({
         liveFetch,
         openCache: async () => (typeof caches === 'undefined' ? null : caches.open(ON_DEMAND_CACHE_NAME)),
