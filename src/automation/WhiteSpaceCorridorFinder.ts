@@ -62,9 +62,12 @@ export interface WhiteSpaceCorridorOpportunity {
 
 export interface WhiteSpaceScanReport {
   vesselLabelTr: string;
-  vesselDraftMeters: number;
-  vesselLoaMeters: number;
+  /** Null when the ship's particulars do not give it. */
+  vesselDraftMeters: number | null;
+  vesselLoaMeters: number | null;
   vesselSpeedKnots: number;
+  /** Without a service speed no sailing time can be worked out, so nothing is listed. */
+  speedKnown: boolean;
   rangeWindowNm: [number, number];
   regionFilter: WhiteSpaceRegionFilter;
   scannedPairsCount: number;
@@ -151,9 +154,10 @@ export function scanWhiteSpaceCorridors(input: WhiteSpaceScanInput): WhiteSpaceS
 
   const report: WhiteSpaceScanReport = {
     vesselLabelTr: vessel ? `${vessel.name} (IMO ${vessel.imo})` : 'UNCONFIGURED_NO_VESSEL',
-    vesselDraftMeters: vessel?.draftMeters ?? 0,
-    vesselLoaMeters: vessel?.loaMeters ?? 0,
+    vesselDraftMeters: vessel && vessel.draftMeters > 0 ? vessel.draftMeters : null,
+    vesselLoaMeters: vessel && vessel.loaMeters > 0 ? vessel.loaMeters : null,
     vesselSpeedKnots: vessel?.serviceSpeedKnots ?? 0,
+    speedKnown: (vessel?.serviceSpeedKnots ?? 0) > 0,
     rangeWindowNm: [minRangeNm, maxRangeNm],
     regionFilter,
     scannedPairsCount: 0,
@@ -169,7 +173,8 @@ export function scanWhiteSpaceCorridors(input: WhiteSpaceScanInput): WhiteSpaceS
 
     const sized = [origin, dest].filter((p) => hasVerifiedPortSize(p.unlocode));
     if (sized.some((p) => p.maxDepthMeters < vessel.draftMeters + 0.9 || p.maxLoaMeters < vessel.loaMeters)) return null;
-    const portFit: PortFit = sized.length === 2 ? 'verified' : 'unknown';
+    const shipMeasured = vessel.draftMeters > 0 && vessel.loaMeters > 0;
+    const portFit: PortFit = sized.length === 2 && shipMeasured ? 'verified' : 'unknown';
 
     const seaRoute = computeMaritimeSeaRoute(origin, dest, vessel.serviceSpeedKnots, {
       vesselLoaMeters: vessel.loaMeters,
@@ -218,6 +223,11 @@ export function scanWhiteSpaceCorridors(input: WhiteSpaceScanInput): WhiteSpaceS
           ? pickLocaleText({
               tr: `Gemi iki limanın kayıtlı derinlik ve boy sınırına uyuyor: ${origin.maxDepthMeters} m ve ${dest.maxDepthMeters} m derinlik.`,
               en: `The ship fits the recorded depth and length limits of both ports: ${origin.maxDepthMeters} m and ${dest.maxDepthMeters} m deep.`,
+            })
+          : !shipMeasured
+          ? pickLocaleText({
+              tr: 'Geminin su çekimi ya da boyu bilinmiyor; limanlara uyup uymadığı söylenemez.',
+              en: 'The draft or length of the ship is unknown, so fit with the ports cannot be judged.',
             })
           : pickLocaleText({
               tr: 'En az bir limanın derinliği ve boy sınırı bilinmiyor; liman otoritesine sorulmalı.',

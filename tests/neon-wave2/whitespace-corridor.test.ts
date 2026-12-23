@@ -63,6 +63,26 @@ describe('CAELUS Dalga 2 — Küresel Boş Hat Keşifçisi, Proaktif Watchlist v
     }
   });
 
+  it('Su çekimi ya da boyu bilinmeyen gemiye limana uyuyor demez, sıfır metre yazmaz', () => {
+    const report = scanWhiteSpaceCorridors({
+      vessel: { ...TEST_HSC_VESSEL, draftMeters: 0, loaMeters: 0 },
+      minRangeNm: 10,
+      maxRangeNm: 260,
+      maxResults: 12,
+    });
+    expect(report.vesselDraftMeters).toBeNull();
+    expect(report.vesselLoaMeters).toBeNull();
+    expect(report.opportunities.length).toBeGreaterThan(0);
+    expect(report.opportunities.every((o) => o.portFit === 'unknown')).toBe(true);
+  });
+
+  it('Servis hızı bilinmeyen gemi için menzilde liman yok demez, hızın eksik olduğunu bildirir', () => {
+    const report = scanWhiteSpaceCorridors({ vessel: { ...TEST_HSC_VESSEL, serviceSpeedKnots: 0 } });
+    expect(report.speedKnown).toBe(false);
+    expect(report.opportunities).toEqual([]);
+    expect(scanWhiteSpaceCorridors({ vessel: TEST_HSC_VESSEL }).speedKnown).toBe(true);
+  });
+
   it('Kaynağı olmayan talep, rakip, puan ve kazanç rakamı üretmez', () => {
     const report = scanWhiteSpaceCorridors({ vessel: TEST_HSC_VESSEL, minRangeNm: 10, maxRangeNm: 260, maxResults: 12 });
     for (const op of report.opportunities) {

@@ -608,7 +608,9 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
             <div style={{ fontSize: '12px', color: '#94A3B8', marginTop: '3px' }}>
               {vessel ? (
                 <>
-                  {whiteSpaceReport.vesselLabelTr} {t('ui.draftBullet')} {whiteSpaceReport.vesselDraftMeters} {t('ui.rangeBullet')}{' '}
+                  {whiteSpaceReport.vesselLabelTr} {t('ui.draftBullet')} {whiteSpaceReport.vesselDraftMeters === null
+                    ? `${t('wave2.whiteSpaceUnknown')} ${t('wave2.whiteSpaceRange')}`
+                    : `${whiteSpaceReport.vesselDraftMeters} ${t('ui.rangeBullet')}`}{' '}
                   {whiteSpaceReport.rangeWindowNm[0]}–{whiteSpaceReport.rangeWindowNm[1]} {t('ui.unitNm')}
                 </>
               ) : (
@@ -647,7 +649,13 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
             </div>
           </div>
 
-          {vessel && whiteSpaceReport.opportunities.length === 0 && (
+          {vessel && !whiteSpaceReport.speedKnown && (
+            <div data-testid="whitespace-no-speed" style={{ fontSize: '12px', color: '#CBD5E1' }}>
+              {t('wave2.whiteSpaceNoSpeed')}
+            </div>
+          )}
+
+          {vessel && whiteSpaceReport.speedKnown && whiteSpaceReport.opportunities.length === 0 && (
             <div data-testid="whitespace-empty" style={{ fontSize: '12px', color: '#CBD5E1' }}>
               {t('wave2.whiteSpaceNone')}
             </div>
@@ -685,7 +693,13 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                     color: '#7DD3FC',
                   }}
                 >
-                  {t(op.portFit === 'verified' ? 'wave2.whiteSpaceFit' : 'wave2.whiteSpaceFitUnknown')}
+                  {t(
+                    op.portFit === 'verified'
+                      ? 'wave2.whiteSpaceFit'
+                      : whiteSpaceReport.vesselDraftMeters === null || whiteSpaceReport.vesselLoaMeters === null
+                        ? 'wave2.whiteSpaceShipUnknown'
+                        : 'wave2.whiteSpaceFitUnknown'
+                  )}
                 </span>
               </div>
 
@@ -714,7 +728,7 @@ export const AutonomousOpsWave2Drawer: React.FC<AutonomousOpsWave2DrawerProps> =
                   {op.tripContributionEur != null && (
                     <>
                       <br />
-                      {t('wave2.whiteSpaceBasis')} {avgTicketFareEur} € · %{expectedLoadFactorPct} · {fuelPriceEurPerTon} €/t
+                      {t('wave2.whiteSpaceBasis', { fare: avgTicketFareEur, load: expectedLoadFactorPct, fuel: fuelPriceEurPerTon })}
                     </>
                   )}
                 </span>
