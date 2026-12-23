@@ -11,7 +11,8 @@
 .ws-emblem { display: grid; place-items: center; min-width: 44px; min-height: 44px; }
 .ws-menu-group { position: relative; }
 .ws-menu button, .ws-menu-core { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; gap: 6px; padding: 0 10px; background: transparent; color: inherit; border: 0; border-radius: 0; font: inherit; text-decoration: none; cursor: pointer; }
-.ws-menu button[aria-expanded='true'] { box-shadow: inset 0 -2px 0 var(--sea-live); }
+.ws-menu-group button { border-bottom: 2px solid transparent; }
+.ws-menu-group button[aria-expanded='true'] { border-bottom-color: var(--sea-live); }
 .ws-menu-search { margin-left: auto; border: 1px solid var(--sea-line) !important; }
 .ws-menu kbd { font: inherit; color: var(--sea-quiet); }
 .ws-menu ul { margin: 0; padding: 0; list-style: none; }
