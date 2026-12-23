@@ -37,6 +37,9 @@ caelus-sea-mic-failed = 我没听清。
 caelus-sea-placeholder = 输入你的问题
 caelus-sea-wave = 浪高 { $height } 米
 caelus-sea-wave-unknown = 浪高未知
+caelus-sea-wave-at = { $place } · 外海浪高 { $height } 米
+caelus-sea-wave-unknown-at = { $place } · 浪高未知
+caelus-sea-roughest = 当前最汹涌海域，{ $height } 米 · { $place }
 caelus-sea-more = 向下滚动查看更多
 `,
   dictionary: {

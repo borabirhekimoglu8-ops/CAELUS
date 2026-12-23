@@ -95,6 +95,51 @@ describe('CaelusSea', () => {
     fireEvent.click(screen.getByTestId('caelus-sea-mic'));
     expect(screen.getByRole('status')).toHaveTextContent('Bu tarayıcı sesle soru almıyor.');
   });
+
+  it('shows a real place with its wave source and time, and never writes 0 m for uncomputed enclosed water', async () => {
+    const validUtc = new Date(Date.now() - 15 * 60_000).toISOString();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        new Response(
+          JSON.stringify({
+            status: 'ok',
+            attribution: 'NOAA GFS-Wave',
+            stale: false,
+            data: {
+              version: 1,
+              generated_utc: validUtc,
+              model: 'GFS-Wave',
+              step_deg: 2.5,
+              lat_min: 50,
+              lon_min: 0,
+              nlat: 2,
+              nlon: 2,
+              steps: [{ valid_utc: validUtc, wave_height_m: [1.8, 2.4, 3.1, 4.6] }],
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        ),
+      ),
+    );
+    const { rerender } = render(
+      <I18nProvider initialLocale="tr">
+        <CaelusSea place={{ lat: 51.9, lon: 4.5, name: 'Rotterdam' }} />
+      </I18nProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId('caelus-sea-wave').textContent).toContain('Rotterdam'));
+    expect(screen.getByTestId('caelus-sea-wave').textContent).toContain('4,6');
+    expect(screen.getByTestId('caelus-sea-from').textContent).toContain('NOAA GFS-Wave ·');
+
+    // Uncomputed enclosed cell (waveM = 0) must render as unknown ("dalga bilinmiyor"), never "0,0 m".
+    rerender(
+      <I18nProvider initialLocale="tr">
+        <CaelusSea place={{ lat: 40.9, lon: 29.0, name: 'Marmara' }} waveM={0} />
+      </I18nProvider>,
+    );
+    expect(screen.getByTestId('caelus-sea-wave')).toHaveTextContent('Marmara · dalga bilinmiyor');
+    expect(screen.queryByTestId('caelus-sea-from')).toBeNull();
+  });
 });
 
 it('hears every language of the app as one of the sea’s sounds', () => {

@@ -37,6 +37,9 @@ caelus-sea-mic-failed = Jeg kunne ikke høre deg.
 caelus-sea-placeholder = Skriv spørsmålet ditt
 caelus-sea-wave = Bølger { $height } m
 caelus-sea-wave-unknown = Ukjent bølgehøyde
+caelus-sea-wave-at = { $place } · { $height } m bølger til havs
+caelus-sea-wave-unknown-at = { $place } · ukjent bølgehøyde
+caelus-sea-roughest = Groveste sjø akkurat nå, { $height } m · { $place }
 caelus-sea-more = Rull for mer
 `,
   dictionary: {

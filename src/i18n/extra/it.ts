@@ -37,6 +37,9 @@ caelus-sea-mic-failed = Non sono riuscito a sentirti.
 caelus-sea-placeholder = Scrivi la tua domanda
 caelus-sea-wave = Onde { $height } m
 caelus-sea-wave-unknown = Altezza delle onde sconosciuta
+caelus-sea-wave-at = { $place } · onde di { $height } m al largo
+caelus-sea-wave-unknown-at = { $place } · altezza delle onde sconosciuta
+caelus-sea-roughest = Il mare più agitato in questo momento, { $height } m · { $place }
 caelus-sea-more = Scorri per vedere altro
 `,
   dictionary: {

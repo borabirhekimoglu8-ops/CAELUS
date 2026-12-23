@@ -657,4 +657,7 @@ caelus-sea-mic-failed = Je ne vous ai pas entendu.
 caelus-sea-placeholder = Écrivez votre question
 caelus-sea-wave = Vagues {$height} m
 caelus-sea-wave-unknown = Hauteur des vagues inconnue
+caelus-sea-wave-at = {$place} · vagues de {$height} m au large
+caelus-sea-wave-unknown-at = {$place} · hauteur des vagues inconnue
+caelus-sea-roughest = La mer la plus forte en ce moment, {$height} m · {$place}
 caelus-sea-more = Faites défiler pour la suite

@@ -72,7 +72,7 @@ vec3 tone(vec3 c){c*=ex;c=mat3(.8425,.0423,.0424,.0784,.8785,.0784,.0792,.0792,.
 uniform vec2 res;uniform vec4 gg;uniform vec3 alt;uniform float deep;
 /* For the words: the water deepens from the horizon towards the foot, and the sky is lifted by day or deepened by
    night only down to where its words end (alt.z), so the sky over the horizon stays as it is. */
-vec3 fin(vec3 q){vec2 p=gl_FragCoord.xy/res;float b=alt.x*pow(clamp(1.-p.y/alt.y,0.,1.),deep);q=mix(q,vec3(.012,.05,.09),b);return mix(q,gg.rgb,gg.a*smoothstep(alt.z-.07,alt.z,p.y));}
+vec3 fin(vec3 q){vec2 p=gl_FragCoord.xy/res;float b=alt.x*pow(clamp(1.-p.y/alt.y,0.,1.),deep);q=mix(q,vec3(.012,.05,.09),b);float lo=max(alt.y,alt.z-max(.2,(alt.z-alt.y)*.6));return mix(q,gg.rgb,gg.a*smoothstep(lo,alt.z,p.y));}
 float dit(vec2 p){return(fract(52.98*fract(dot(p,vec2(.0671,.00584))))-.5)/200.;}`;
 export const SFS=HEAD+COM+SKYF+`in vec3 W;in vec2 X;in float R;in vec3 fade;out vec4 o;uniform sampler2D g0,g1,g2,d0;uniform float U,Hs,voice,vt,vis,T;uniform vec3 vc;uniform sampler3D nz;
 void main(){vec3 E=vec3(0,eye,0),V=normalize(W-E);vec4 a=texture(g0,X/LL.x),b=texture(g1,X/LL.y),c=texture(g2,X/LL.z),c2=texture(g2,X.yx/LL.z*.37+.31);vec2 s=a.xy+b.xy+c.xy+c2.yx*.35*smoothstep(400.,30.,R);
@@ -89,10 +89,11 @@ void main(){vec3 E=vec3(0,eye,0),V=normalize(W-E);vec4 a=texture(g0,X/LL.x),b=te
  float fo=clamp(a.a*fade.x*1.05+b.a*.75,0.,1.);if(U>5.5&&fo>.01){float q=texture(nz,vec3(X*.055,.2)).r*.5+texture(nz,vec3(X*.21,T*.01)).r*.32+texture(nz,vec3(X*.7,.6)).r*.24;fo=smoothstep(.52,1.0,fo+(q-.52)*1.5)*smoothstep(0.,.25,fo);
   col=mix(col,vec3(.80,.85,.88)*(am*.62+lc*(.04+max(dot(n,l),0.)*.16)*mix(.4,1.,ct)),fo*.92);}else fo=0.;
  col=mix(sky(normalize(vec3(V.x,.004,V.z)),1.).rgb,col,exp(-max(R-600.,0.)/vis));
- vec3 q=fin(tone(col));
+ vec3 q=tone(col);
  /* CAELUS konuşurken: eş yükseklik çizgileri suyun üstünde halka halka yayılır */
  if(voice>.002){float rr=length(W.xz-vc.xz),fr=vt*70.;float m=smoothstep(fr,fr-30.,rr)*exp(-rr/230.)*voice*smoothstep(.24,.40,gl_FragCoord.y/res.y);float ht=texture(d0,X/LL.x).y*.6+hh*.7+(texture(nz,vec3(X*.0045,T*.012)).r-.5)*(4.+Hs);float f=ht/ .34,w=fwidth(f)*1.1,ln=smoothstep(w,0.,abs(fract(f)-.5))*smoothstep(1.1,.3,w);float ring=exp(-pow((rr-fr)/7.,2.))*step(rr,900.);
   vec3 tq=vec3(.34,.88,.82);q=mix(q,q*.72,m*.6);q+=tq*(ln*m*.62+ring*voice*.10*exp(-rr/300.));}
+ q=fin(q);
  o=vec4(q+dit(gl_FragCoord.xy),1);}`;
 export const BFS=HEAD+SKYF+`in vec2 uv;out vec4 o;uniform mat3 cam;uniform vec2 tn;uniform sampler3D nz;
 void main(){vec2 p=uv*2.-1.;vec3 d=normalize(cam*vec3(p*tn,1.));float el=asin(d.y);vec4 k=sky(d,0.);vec3 c=k.rgb;float m=dot(d,sun);

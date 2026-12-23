@@ -37,6 +37,9 @@ caelus-sea-mic-failed = Nisam vas čuo.
 caelus-sea-placeholder = Upišite pitanje
 caelus-sea-wave = Valovi { $height } m
 caelus-sea-wave-unknown = Visina valova nepoznata
+caelus-sea-wave-at = { $place } · valovi { $height } m na otvorenom moru
+caelus-sea-wave-unknown-at = { $place } · visina valova nepoznata
+caelus-sea-roughest = Najnemirnije more trenutačno, { $height } m · { $place }
 caelus-sea-more = Pomaknite za više
 `,
   dictionary: {

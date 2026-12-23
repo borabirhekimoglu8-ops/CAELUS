@@ -10,7 +10,7 @@
 /* CAELUS on the home screen: the sea to the horizon, the words in its sky and the question box on the water. */
 .caelus-sea {
   --k-text: #f3f5f8;
-  --k-quiet: #c4ced9;
+  --k-quiet: #dce5ee;
   --k-live: #57e0d2;
   --k-line: rgba(169, 188, 203, 0.24);
   container-type: inline-size;
@@ -43,7 +43,7 @@
 .caelus-sea.is-day:has(.horizon-sea canvas) .caelus-sea-more { color: #0a1f30; font-weight: 600; }
 .caelus-sea-says:focus-visible { outline: 2px solid var(--k-live); outline-offset: 2px; }
 .caelus-sea-says[data-more] { -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 48px), transparent); }
-.caelus-sea-more { margin: 4px 0 0; color: var(--k-live); font-size: 13px; }
+.caelus-sea-more { margin: 4px 0 0; color: var(--k-live); font-size: 14px; }
 .caelus-sea-form { display: flex; align-items: flex-end; gap: 12px; margin: 8px 0 0; }
 .caelus-sea-form textarea {
   flex: 1; min-width: 0; box-sizing: border-box; min-height: 48px; padding: 10px 0; resize: none; border: 0; border-bottom: 1px solid var(--k-quiet); border-radius: 0;
@@ -71,7 +71,24 @@
   .caelus-sea-chips button { flex: none; white-space: nowrap; }
   /* An answer takes its room from the sea, so the next question stays on the screen. */
   /* The answer ends above the bright band of the horizon and scrolls when it has to. */
-  .caelus-sea.is-answered .caelus-sea-says.is-long { max-height: calc(0.54 * clamp(520px, 78svh, 820px) - 140px); }
+  .caelus-sea.is-answered .caelus-sea-says.is-long { max-height: calc(0.54 * clamp(520px, 78svh, 820px) - 164px); }
   /* The bright band above the horizon stays clear of words. */
-  .caelus-sea.is-answered .caelus-sea-gap { min-height: 80px; }
+  .caelus-sea.is-answered .caelus-sea-gap { min-height: 64px; }
+}
+
+@media (max-height: 700px) {
+  @container (max-width: 759px) {
+    /* Short phone viewports (e.g. 360x640) keep the chip row clear of the fixed bottom tab bar. */
+    .caelus-sea { min-height: max(480px, calc(100svh - 128px)); }
+    .caelus-sea-talk { padding-bottom: 12px; }
+    .caelus-sea.is-answered .caelus-sea-says.is-long { max-height: 84px; }
+    .caelus-sea.is-answered .caelus-sea-gap { min-height: 48px; }
+  }
+}
+
+/* Who computed the wave height, and for when. */
+.caelus-sea-from {
+  margin: 2px 0 0;
+  font-size: 0.875rem;
+  color: var(--k-quiet);
 }
