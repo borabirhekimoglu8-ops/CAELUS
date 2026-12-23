@@ -22,7 +22,8 @@ test.describe('Task 11 PR 3 (`new_menu`) — Ship / Port / Voyage Pages, Sefer W
         ) {
           return;
         }
-        consoleErrors.push(txt);
+        // The browser does not put the address in the message, so it is added here.
+        consoleErrors.push(`${txt} @ ${msg.location().url}`);
       }
     });
     page.on('pageerror', (err) => pageErrors.push(err.message));
