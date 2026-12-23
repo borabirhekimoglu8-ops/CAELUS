@@ -1,13 +1,24 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { deviceVoice, onTap } from '../../../voice/deviceVoice';
-import { calmMotion } from './KahinSea';
+import { audioSession, deviceVoice, onTap } from '../../voice/deviceVoice';
+import { calmMotion } from './SeaCanvas';
 import { createSeaSound, type SeaSound } from './seaSound';
 
 const LETTERS_PER_SECOND = 14;
+/** One choice for the whole app: CAELUS speaks aloud unless the user has turned the voice off. */
+const VOICE_KEY = 'caelus.kahin.voice.v1';
+
+export function useVoiceChoice(): [boolean, () => void] {
+  const [aloud, setAloud] = useState(() => localStorage.getItem(VOICE_KEY) !== 'off');
+  const toggle = () => {
+    localStorage.setItem(VOICE_KEY, aloud ? 'off' : 'on');
+    setAloud(!aloud);
+  };
+  return [aloud, toggle];
+}
 
 /**
  * A voice of the device itself, null when it has none for the language, undefined while that isn't known.
- * Other voices send the text to a server, and Kâhin sends nothing anywhere.
+ * Other voices send the text to a server, and CAELUS sends nothing anywhere.
  */
 function useDeviceVoice(locale: string): SpeechSynthesisVoice | null | undefined {
   const [voice, setVoice] = useState<SpeechSynthesisVoice | null>();
@@ -39,9 +50,7 @@ function useSeaSound(aloud: boolean): RefObject<SeaSound | null> {
     if (!aloud || typeof AudioContext === 'undefined') return;
     const ctx = new AudioContext();
     sound.current = createSeaSound(ctx, () => void ctx.close());
-    // Without this an iPhone whose ring switch is off plays nothing.
-    const session = (navigator as { audioSession?: { type: string } }).audioSession;
-    if (session) session.type = 'playback';
+    audioSession('playback');
     const wake = () => {
       if (ctx.state !== 'running') void ctx.resume().catch(() => {});
     };
@@ -76,8 +85,11 @@ export interface Speech {
   problem: string | null;
 }
 
-/** Says `text` letter by letter, and aloud when `aloud` is on. */
-export function useSpeech(text: string, locale: string, aloud: boolean): Speech {
+/**
+ * Says `text` letter by letter, and aloud when `aloud` is on. With `hold`, nothing is heard until `again` is
+ * called; the letters still run.
+ */
+export function useSpeech(text: string, locale: string, aloud: boolean, hold = false): Speech {
   const voice = useDeviceVoice(locale);
   const sound = useSeaSound(aloud);
   const letter = useRef<string | null>(null);
@@ -92,11 +104,12 @@ export function useSpeech(text: string, locale: string, aloud: boolean): Speech 
     let last = performance.now();
     let pause = 0;
     let speaking = false;
+    let held = hold;
     let speaker: SpeechSynthesisUtterance | null = null;
     let timer: ReturnType<typeof setInterval> | undefined;
 
     const speak = () => {
-      if (!aloud || !voice) return;
+      if (!aloud || !voice || held) return;
       const next = new SpeechSynthesisUtterance(text);
       speaker = next;
       next.voice = voice;
@@ -138,8 +151,8 @@ export function useSpeech(text: string, locale: string, aloud: boolean): Speech 
       }
       const done = at >= text.length;
       letter.current = done || pause > 0 ? null : text[Math.floor(at)];
-      sound.current?.swell(!done || speaking);
-      sound.current?.letter(letter.current?.toLocaleLowerCase('tr') ?? null, speaking);
+      sound.current?.swell(!held && (!done || speaking));
+      sound.current?.letter(held ? null : (letter.current?.toLocaleLowerCase('tr') ?? null), speaking);
       if (!calmMotion()) setSaid(Math.floor(at));
       if (done && !speaking) clearInterval(timer);
     };
@@ -152,13 +165,14 @@ export function useSpeech(text: string, locale: string, aloud: boolean): Speech 
     };
 
     begin();
-    // A short wait, so that Kâhin doesn't start over at each key while a number is typed. If the browser
+    // A short wait, so that CAELUS doesn't start over at each key while a number is typed. If the browser
     // holds the voice back until a tap, the next tap starts it.
     const wait = setTimeout(speak, 300);
-    const heldBack = aloud && voice ? onTap(() => !speaking && speak()) : () => {};
+    const heldBack = aloud && voice && !hold ? onTap(() => !speaking && speak()) : () => {};
     restart.current = () => {
       clearTimeout(wait);
       heldBack();
+      held = false;
       begin();
       speak();
     };
@@ -173,7 +187,7 @@ export function useSpeech(text: string, locale: string, aloud: boolean): Speech 
       if (speaker) speechSynthesis.cancel();
       speaker = null;
     };
-  }, [text, aloud, voice, sound]);
+  }, [text, aloud, voice, sound, hold]);
 
   return { said, letter, hasVoice: voice === undefined ? undefined : voice !== null, again, problem };
 }

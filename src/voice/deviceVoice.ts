@@ -41,3 +41,10 @@ export function deviceVoice(locale: string): SpeechSynthesisVoice | null {
   own.sort((a, b) => score(b) - score(a));
   return own[0] ?? null;
 }
+
+type AudioSession = { type: string };
+/** Without `playback` an iPhone whose ring switch is off plays nothing; with it, the microphone is refused. */
+export function audioSession(type: 'playback' | 'auto'): void {
+  const session = (navigator as { audioSession?: AudioSession }).audioSession;
+  if (session) session.type = type;
+}
