@@ -69,6 +69,10 @@ function renderApp(): void {
     renderWorldStage();
     return;
   }
+  // Coming back to the world from a screen of the app (Back, or its address) loads the stage.
+  window.addEventListener('hashchange', () => {
+    if (isWorldHash(window.location.hash) && readBrowserFeatureFlags().world_stage) window.location.reload();
+  });
   const showcaseSlug = typeof window !== 'undefined' ? readShowcaseSlugFromHash(window.location.hash) : null;
   if (showcaseSlug) {
     renderPublicShowcase(showcaseSlug);
