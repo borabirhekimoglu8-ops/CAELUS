@@ -8,23 +8,30 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 
 | Item | What | Status | PR |
 |---|---|---|---|
-| N0 | Ground: fetch, open-PR check, baseline typecheck/lint/gates/Vitest, code-verified queue state, this ledger | PR #318 | #318 |
-| N1 | Finish 10 new UI languages (`es`, `de`, `it`, `pl`, `nb`, `hr`, `ru`, `uk`, `zh`, `ar`) + Kâhin from `origin/claude/project-thread-oglrbg` (`535df795`); fix `PortEntryPanel.tsx` `useI18n` import, verify RTL/360px/long words/250 KB budget, build/E2E/visual gate, maritime term audit | blocked: awaiting N0 merge | — |
-| N2a | Add missing major ports (`KEMBA`, `AEJEA`, `NGLOS`, `PHMNL`, `INMUN`, `INNSA`, `EGPSD`) to `public/data/ports_index.json` from the official UNECE UN/LOCODE source (never hand-typed) and rebuild agency offices pack | todo | — |
-| N2b | Diagnose and fix `/api/v1/sea-state` returning no wave height outside Northern Europe (tunnel dead; repo fallback tile pack has `marine: null` for 22/24 points; MET Norway Oceanforecast covers Nordic/North Sea only); unknown stays unknown | todo | — |
-| N2c | Remove invented defaults: v7 plan signing (`IMO 9217254` / `TRIST`) and hardcoded EU ETS carbon price (`74 EUR/t`) — require input, show sourced dated value, or show unknown | todo | — |
-| N2d | Compare official US 33 CFR 160.202 (`us-noa`) and 33 CFR 155.1020 (`us-vrp`) 2026-12-16 text against coded rules, show diff to owner before any rule edit, and record review in `src/domain/regulations/ruleReviews.json` | todo | — |
+| N0 | Ground: fetch, open-PR check, baseline typecheck/lint/gates/Vitest, code-verified queue state, this ledger | merged | #318 |
+| N1 | Finish 10 new UI languages (`es`, `de`, `it`, `pl`, `nb`, `hr`, `ru`, `uk`, `zh`, `ar`) + Kâhin from `origin/claude/project-thread-oglrbg` (`535df795`); fix `PortEntryPanel.tsx` `useI18n` import, `TopTelemetryBar` label, empty/`tCode`/offline fallbacks, RTL styles, maritime terms, build/E2E/visual gate, and ledger correction | in progress | — |
+| N2.0 | Send `Retry-After` (whole seconds until next 00:00 UTC) on 429 `AI_DAILY_QUOTA_REACHED` in `functions/api/v1/core/chat.ts`, with injected-clock tests (`23:59:59`, `00:00:00`); do not edit `scripts/core-eval.mjs` or `.github/workflows/core-eval.yml`; ask owner when to merge (merging triggers `core-eval`) | blocked: awaiting N1 merge | — |
+| N2a | Write small deterministic script in `scripts/` reading official UNECE UN/LOCODE release to add missing ports (`KEMBA`, `AEJEA`, `NGLOS`, `PHMNL`, `INMUN`, `INNSA`, `EGPSD`) to `public/data/ports_index.json` without dropping/altering any of the 11,938 existing entries (tested), record release version/date, rebuild agency offices pack | todo | — |
+| N2b | Diagnose and fix `/api/v1/sea-state` returning no wave height outside Northern Europe; compare existing global GFS-Wave grids (`/api/v1/sea-layers/waves`) against other keyless options (new outside source needs owner yes); unknown stays unknown | todo | — |
+| N2c | Remove invented defaults on server & engine (`v7_edge.ts`, `whatif.ts`, `unifiedFeasibilityEngine.ts`, tests) without breaking current UI; `V7LivingMindHub.tsx` and `v7Copy.ts` belong to Carbon unless `handoff-carbon.md` shows otherwise | todo | — |
+| N2d | Compare official US 33 CFR 160.202 (`us-noa`) and 33 CFR 155.1020 (`us-vrp`) 2026-12-16 text against coded rules, present diff in Turkish to owner and wait before any rule edit; record review in `src/domain/regulations/ruleReviews.json` | todo | — |
 | N2e | Rebalance `GAZETTE_FEEDS` (`functions/api/v1/_gazette_edge.ts`) to global weighting with deterministic unit tests | todo | — |
-| N2f | Investigate and fix root cause of flakiness in `tests/e2e/ui-pr5-ocean-intro.spec.ts` (reduced-motion entry; note PR #309 already added `page.clock.install()` — verify whether races remain) | todo | — |
+| N2f | Attempt to reproduce `tests/e2e/ui-pr5-ocean-intro.spec.ts` flakiness (>= 20 repeated runs under CPU load); if non-reproducible after PR #309, close with numbers and zero code change | todo | — |
 | N2g | Extra port agent registries (Barcelona CC BY-SA, Melbourne CC BY; NSW excluded — reuse forbidden): **blocked on owner written approval with licence text** (new data sources) | blocked: awaiting owner source & licence approval | — |
 | N3 | CAELUS answers in the 10 new languages (currently English fallback); inject fakes in tests, zero live model calls | blocked: awaiting N1 merge | — |
 | N4 | Translate remaining screens (566 FTL messages, 1,055 JSON keys, inline `{tr,en,el,fr}` maps, and `el`/`fr` + 10 languages for `PortEntryPanel.tsx`) screen-by-screen with missing-key test | blocked: awaiting N1 merge and Carbon ledger (`docs/roadmap/handoff-carbon.md`) | — |
 
+## Owner Decisions (23 December 2026)
+
+- **PR merges:** Owner authorized merging PRs once prepared in compliance with all rules and all checks are green, while still stopping for owner action on: `visual-change-approved` labels, `N2.0` merge timing (triggers live `core-eval`), `N2d` Turkish regulatory text diff before rule edits, and `N2g` written new-source/licence approval.
+- **Root checkout:** Never commit, move, stash, or delete uncommitted files on `iz-a3a-cpa-tcpa-risk` in the root checkout; keep using dedicated git worktrees.
+- **Windows vs. Linux CI tests:** Linux CI is the judge for environment-only Windows failures (`z3-sys`, Cargo lock contention, POSIX `sh`), but failing files must be run individually before calling them environmental; if `tests/functions/notary-seals.test.ts` is made portable, do it in its own PR without weakening assertions.
+
 ## Waiting for Carbon
 
-- **`docs/roadmap/handoff-carbon.md` does not exist yet on `main` (`d2d664ee`)** or on `origin/claude/project-thread-nrsuev`. Until Carbon creates it and marks redesigned screens as merged, `N4` will only touch shared locale files and screens outside Carbon's boundary.
-- **N1 shared-file coordination (`src/components/caelus/CaelusSea.tsx`):** both `origin/claude/project-thread-oglrbg` (`535df795`, N1) and Carbon's WIP branch `origin/claude/project-thread-nrsuev` edit `CaelusSea.tsx`. Whichever merges second must merge `main`, keep both changes, and refresh `MANIFEST.sha256` if any manifest-tracked file changes.
-- **N2c boundary note:** the invented default route in `src/App.tsx` belongs to Carbon. Before editing `src/components/V7LivingMindHub.tsx` / `src/components/v7Copy.ts` in N2c, confirm against `docs/roadmap/handoff-carbon.md` once published (or defer the UI half under this section if Carbon owns that screen).
+- **`docs/roadmap/handoff-carbon.md` landed on `main` in PR #319 (`284ae966`).** All 32 `K5` work screens are currently `todo` (none marked `redesign merged (PR #n)` yet). Until Carbon marks individual screens merged, `N4` remains blocked on `N1` + `K5` screen merges.
+- **N1 shared-file coordination (`src/components/caelus/CaelusSea.tsx`):** both `origin/claude/project-thread-oglrbg` (`535df795`, N1) and Carbon's `K1` WIP branch `origin/claude/project-thread-nrsuev` (`f5c301be`) edit `CaelusSea.tsx`. Whichever merges second must merge `main`, keep both changes, and refresh `MANIFEST.sha256` if any manifest-tracked file changes.
+- **N2c boundary note:** the invented default route in `src/App.tsx` belongs to Carbon (`K5`). `src/components/V7LivingMindHub.tsx` and `src/components/v7Copy.ts` belong to Carbon's `src/components/**` boundary (K5), so N2c will fix the server & engine defaults and keep any Carbon-owned screen clean without breaking UI.
 
 ## N0 Findings (23 December 2026, `main` `d2d664ee`)
 
@@ -72,7 +79,7 @@ Static checks and full Vitest ran on `e61005bb` (`npm ci` installed 698 packages
 |---|---|---|---|
 | `CAELUS OS Quality, Rust Kernel, Playwright CSP Gate & Dual-Domain Deploy` | `#51346663670` (`e61005bb`) | `success` | Static checks, Rust checks, signed SBOM build, Vitest + bench, and all 4 Playwright E2E shards green |
 | `CAELUS OS Quality, Rust Kernel, Playwright CSP Gate & Dual-Domain Deploy` | `#51347372372` (`d2d664ee`) | `in_progress` | Static checks, Rust, Build, Vitest, and Playwright E2E shards 2–4 passed; shard 1 finishing |
-| `CAELUS Core answer check` (`core-eval.yml`) | `#51326008452` (`f8649080`) / `#51346663498` (`e61005bb`) | `failure` / `cancelled` | Verified in `#51326008452` log: `HTTP 502 WORKERS_AI_INFERENCE_FAILED · 4006: you have used up your daily free allocation of 10,000 neurons`; PR #317 (`d2d664ee`) changed trigger to manual-only so pushes no longer drain live quota |
+| `CAELUS Core answer check` (`core-eval.yml`) | `#51326008452` (`f8649080`) / `#51346663498` (`e61005bb`) | `failure` / `cancelled` | Verified in `#51326008452` log: `HTTP 502 WORKERS_AI_INFERENCE_FAILED · 4006: you have used up your daily free allocation of 10,000 neurons`. **Correction (verified directly in `.github/workflows/core-eval.yml`):** PR #317 (`d2d664ee`) did NOT make `core-eval` manual-only; it runs nightly at `23:00 UTC` (`02:00` Türkiye), on `workflow_dispatch`, and on pushes to `main` changing `functions/api/v1/core/**` or `scripts/core-eval.mjs` (`timeout-minutes: 20`). |
 | `CAELUS World Data — Rule Sources (Daily)` (`rule-sources-build.yml`) | `#51287610526` (`669cdd21`) | `success` | Published `world-data-latest/rule-sources.json` (`2026-12-23T08:33:16Z`) |
 | `External source contracts` (`source-contracts.yml`) | `#51244346602` (`8b6f9118`) | `success` | Last two daily runs green |
 | `CAELUS Track 0 — Hourly Weather Fallback Tiles` (`weather-fallback-tiles.yml`) | `#51343028867` (`027bc930`) | `success` | Hourly runs green |
