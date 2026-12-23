@@ -8,7 +8,7 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 
 | Item | What | Status | PR |
 |---|---|---|---|
-| N0 | Ground: fetch, open-PR check, baseline typecheck/lint/gates/Vitest, code-verified queue state, this ledger | in progress | — |
+| N0 | Ground: fetch, open-PR check, baseline typecheck/lint/gates/Vitest, code-verified queue state, this ledger | PR #318 | #318 |
 | N1 | Finish 10 new UI languages (`es`, `de`, `it`, `pl`, `nb`, `hr`, `ru`, `uk`, `zh`, `ar`) + Kâhin from `origin/claude/project-thread-oglrbg` (`535df795`); fix `PortEntryPanel.tsx` `useI18n` import, verify RTL/360px/long words/250 KB budget, build/E2E/visual gate, maritime term audit | blocked: awaiting N0 merge | — |
 | N2a | Add missing major ports (`KEMBA`, `AEJEA`, `NGLOS`, `PHMNL`, `INMUN`, `INNSA`, `EGPSD`) to `public/data/ports_index.json` from the official UNECE UN/LOCODE source (never hand-typed) and rebuild agency offices pack | todo | — |
 | N2b | Diagnose and fix `/api/v1/sea-state` returning no wave height outside Northern Europe (tunnel dead; repo fallback tile pack has `marine: null` for 22/24 points; MET Norway Oceanforecast covers Nordic/North Sea only); unknown stays unknown | todo | — |
@@ -72,7 +72,7 @@ Static checks and full Vitest ran on `e61005bb` (`npm ci` installed 698 packages
 |---|---|---|---|
 | `CAELUS OS Quality, Rust Kernel, Playwright CSP Gate & Dual-Domain Deploy` | `#51346663670` (`e61005bb`) | `success` | Static checks, Rust checks, signed SBOM build, Vitest + bench, and all 4 Playwright E2E shards green |
 | `CAELUS OS Quality, Rust Kernel, Playwright CSP Gate & Dual-Domain Deploy` | `#51347372372` (`d2d664ee`) | `in_progress` | Static checks, Rust, Build, Vitest, and Playwright E2E shards 2–4 passed; shard 1 finishing |
-| `CAELUS Core answer check` (`core-eval.yml`) | `#51326008452` (`f8649080`) / `#51346663498` (`e61005bb`) | `failure` / `in_progress` | Verified in `#51326008452` log: `HTTP 502 WORKERS_AI_INFERENCE_FAILED · 4006: you have used up your daily free allocation of 10,000 neurons`; PR #317 (`d2d664ee`) changed trigger to manual-only so pushes no longer drain live quota |
+| `CAELUS Core answer check` (`core-eval.yml`) | `#51326008452` (`f8649080`) / `#51346663498` (`e61005bb`) | `failure` / `cancelled` | Verified in `#51326008452` log: `HTTP 502 WORKERS_AI_INFERENCE_FAILED · 4006: you have used up your daily free allocation of 10,000 neurons`; PR #317 (`d2d664ee`) changed trigger to manual-only so pushes no longer drain live quota |
 | `CAELUS World Data — Rule Sources (Daily)` (`rule-sources-build.yml`) | `#51287610526` (`669cdd21`) | `success` | Published `world-data-latest/rule-sources.json` (`2026-12-23T08:33:16Z`) |
 | `External source contracts` (`source-contracts.yml`) | `#51244346602` (`8b6f9118`) | `success` | Last two daily runs green |
 | `CAELUS Track 0 — Hourly Weather Fallback Tiles` (`weather-fallback-tiles.yml`) | `#51343028867` (`027bc930`) | `success` | Hourly runs green |
