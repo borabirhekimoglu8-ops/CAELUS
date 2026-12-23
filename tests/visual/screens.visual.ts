@@ -48,6 +48,12 @@ for (const screen of SCREENS) {
     await page.waitForLoadState("networkidle").catch(() => undefined);
     await page.evaluate(() => document.fonts?.ready);
     await page.waitForTimeout(1200);
+    // The speaking sea learns up to 2 s after it appears whether the device has a voice, and then
+    // adds a line under the question box. Taken before or after that, one build differs from itself.
+    if (screen.name === "home") {
+      await expect(page.getByTestId("home-ask")).toBeVisible();
+      await page.waitForTimeout(2500);
+    }
     await expect(page).toHaveScreenshot(`${screen.name}.png`, {
       fullPage: false,
       mask: [page.locator("canvas"), page.locator("video"), page.locator('[data-visual-mask="true"]')],
