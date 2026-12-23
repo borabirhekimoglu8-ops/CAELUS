@@ -129,6 +129,8 @@ interface TopTelemetryBarProps {
   /** Prompt 27 (Part A.6): fuel and emissions drawer (behind `fuel_emissions` flag). */
   fuelEmissionsOpen?: boolean;
   onOpenFuelEmissions?: () => void;
+  /** The horizon frame shows only the settings strip, inside its own sheet, and draws the bar itself. */
+  settingsOnly?: boolean;
 }
 
 export const WDDM_VRAM_OPTIMIZED_TARGET_MIB = 150;
@@ -338,6 +340,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
   onOpenRouteAlternatives,
   fuelEmissionsOpen = false,
   onOpenFuelEmissions,
+  settingsOnly = false,
 }) => {
   const { t, tf, locale, uiLocale, setLocale, cycleLocale } = useI18n();
   const copy = TOPBAR_V6_COPY[locale] ?? TOPBAR_V6_COPY.en;
@@ -452,6 +455,41 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
         .join(", ") || "default"
     : "weather_selfhost, new_menu";
 
+  // Connection status: shows live 127.0.0.1:8787 when online, a clean "Offline" otherwise.
+  const daemonStatusButton = (
+    <button
+      type="button"
+      data-testid="topbar-daemon-status-btn"
+      onClick={() => setShowProvenance((v) => !v)}
+      className="caelus-btn-ghost caelus-topbar-sm-hide"
+      aria-label={tf("header-daemon-aria")}
+      title={
+        daemonOnline
+          ? tf("diag-daemon-connected", {
+              transport: activeTransportLabel,
+              count: daemonHealth?.verified_records ?? 0,
+            })
+          : tf("diag-daemon-disconnected")
+      }
+      style={{
+        display: "inline-flex",
+        alignItems: "center",
+        gap: "6px",
+        height: "32px",
+        padding: "0 10px",
+        fontSize: "12px",
+        borderColor: daemonOnline ? "var(--caelus-status-cleared-fg)" : "var(--caelus-border-strong)",
+        whiteSpace: "nowrap",
+        flexShrink: 0,
+      }}
+    >
+      <span className={`caelus-status-dot ${daemonOnline ? "fresh" : "stale"}`} style={{ flexShrink: 0 }} />
+      <span className="caelus-telemetry-num">
+        {daemonOnline ? copy.daemonOnlineShort : copy.daemonOfflineShort}
+      </span>
+    </button>
+  );
+
   return (
     <div
       className="caelus-header-wrapper caelus-no-print"
@@ -464,7 +502,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
       }}
     >
       {/* TIER 1: 64px Deep Sapphire Primary Header — Zero Clipping at Any Viewport */}
-      <header
+      {!settingsOnly && <header
         className="caelus-command-header caelus-topbar"
         data-testid="neon-top-telemetry-bar"
         role="region"
@@ -659,38 +697,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
             whiteSpace: "nowrap",
           }}
         >
-          {/* Connection Status Button — Shows live 127.0.0.1:8787 when online, clean Offline otherwise */}
-          <button
-            type="button"
-            data-testid="topbar-daemon-status-btn"
-            onClick={() => setShowProvenance((v) => !v)}
-            className="caelus-btn-ghost caelus-topbar-sm-hide"
-            aria-label={tf("header-daemon-aria")}
-            title={
-              daemonOnline
-                ? tf("diag-daemon-connected", {
-                    transport: activeTransportLabel,
-                    count: daemonHealth?.verified_records ?? 0,
-                  })
-                : tf("diag-daemon-disconnected")
-            }
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
-              height: "32px",
-              padding: "0 10px",
-              fontSize: "12px",
-              borderColor: daemonOnline ? "var(--caelus-status-cleared-fg)" : "var(--caelus-border-strong)",
-              whiteSpace: "nowrap",
-              flexShrink: 0,
-            }}
-          >
-            <span className={`caelus-status-dot ${daemonOnline ? "fresh" : "stale"}`} style={{ flexShrink: 0 }} />
-            <span className="caelus-telemetry-num">
-              {daemonOnline ? copy.daemonOnlineShort : copy.daemonOfflineShort}
-            </span>
-          </button>
+          {daemonStatusButton}
 
           {/* Per-Screen Export ("Dışa aktar" / "Export") — Replaces legacy "Raporlar" menu group */}
           {newMenuEnabled && <ScreenExportMenu handlers={exportHandlers} />}
@@ -789,10 +796,10 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
             {toolsOpen ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
           </button>
         </div>
-      </header>
+      </header>}
 
       {/* TIER 2: Settings, Appearance, Accessibility & Diagnostics Strip */}
-      {toolsOpen && (
+      {(toolsOpen || settingsOnly) && (
         <div
           data-testid="topbar-secondary-workspace-bar"
           style={{
@@ -1077,6 +1084,7 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
             >
               {menuCopy.diagnosticsGroup}
             </span>
+            {settingsOnly && daemonStatusButton}
             <span
               data-testid="diagnostics-z3-status"
               className="caelus-freshness-pill"

@@ -31,6 +31,7 @@ export const CAELUS_FEATURE_FLAGS = [
   'fleet_drafts',
   'world_stage',
   'kahin',
+  'horizon_frame',
 ] as const;
 
 export type CaelusFeatureFlag = (typeof CAELUS_FEATURE_FLAGS)[number];
@@ -90,6 +91,9 @@ export const DEFAULT_CAELUS_FLAGS: Readonly<CaelusFeatureFlagMap> = {
   // Kâhin (Rattle): the smallest upset that breaks a port call, on the port-entry step. On by the owner's
   // choice of 23 Dec 2026; KV `flags:v1` with `"kahin":false` turns it off again without a deploy.
   kahin: true,
+  // Horizon design, K1b (2): emblem, Emergency, Search and Menu above the sea, four places, no side rail.
+  // Off until the owner has seen it: `?flags=horizon_frame` shows it on one device.
+  horizon_frame: false,
 };
 
 export function isCaelusFeatureFlag(name: string): name is CaelusFeatureFlag {
