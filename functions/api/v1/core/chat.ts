@@ -122,6 +122,10 @@ export function createModelRunner(ai: AiRunner, plan: CoreModelPlan, timeoutMs =
   };
 }
 
+/** Workers AI's answer when the free daily allowance is used up. It renews at 00:00 UTC. */
+export const isAiQuotaError = (err: unknown): boolean =>
+  /\b4006\b|daily free allocation/i.test(err instanceof Error ? err.message : String(err ?? ''));
+
 const MAX_TOOL_ROUNDS = 4;
 const MAX_HISTORY_TURNS = 8;
 /** The app gives up after 30 s; past this budget the model must answer with what it already has. */
@@ -741,6 +745,13 @@ async function handleCoreChat(context: PagesContext, body: Record<string, unknow
     }
   } catch (err) {
     logCoreAnswer({ ...modelInfo(), duration_ms: Date.now() - startedAt, tools_used: toolsUsed, answered: false, error: 'WORKERS_AI_INFERENCE_FAILED', streamed: Boolean(emit) });
+    // The account's free daily allowance (error 4006) is not a passing fault: say so, with its own name.
+    if (isAiQuotaError(err) || isAiQuotaError(runner.state.primaryError)) {
+      return jsonResponse(
+        { ok: false, ai_binding_active: true, error: 'AI_DAILY_QUOTA_REACHED', ...modelInfo() },
+        429
+      );
+    }
     return jsonResponse(
       {
         ok: false,
