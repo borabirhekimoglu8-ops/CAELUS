@@ -1,0 +1,101 @@
+# Internationalisation & Global Data Remainder (Neon): Progress Ledger
+
+Programme: finish the 10 new UI languages, complete the leftover "go global" data and reliability fixes, enable CAELUS answers in the new languages, and translate the remaining screens once Carbon marks them merged. One item = one branch from latest `main` = one small PR; the owner reviews and merges every PR. Read this file first in every session.
+
+Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
+
+## Queue
+
+| Item | What | Status | PR |
+|---|---|---|---|
+| N0 | Ground: fetch, open-PR check, baseline typecheck/lint/gates/Vitest, code-verified queue state, this ledger | in progress | — |
+| N1 | Finish 10 new UI languages (`es`, `de`, `it`, `pl`, `nb`, `hr`, `ru`, `uk`, `zh`, `ar`) + Kâhin from `origin/claude/project-thread-oglrbg` (`535df795`); fix `PortEntryPanel.tsx` `useI18n` import, verify RTL/360px/long words/250 KB budget, build/E2E/visual gate, maritime term audit | blocked: awaiting N0 merge | — |
+| N2a | Add missing major ports (`KEMBA`, `AEJEA`, `NGLOS`, `PHMNL`, `INMUN`, `INNSA`, `EGPSD`) to `public/data/ports_index.json` from the official UNECE UN/LOCODE source (never hand-typed) and rebuild agency offices pack | todo | — |
+| N2b | Diagnose and fix `/api/v1/sea-state` returning no wave height outside Northern Europe (tunnel dead; repo fallback tile pack has `marine: null` for 22/24 points; MET Norway Oceanforecast covers Nordic/North Sea only); unknown stays unknown | todo | — |
+| N2c | Remove invented defaults: v7 plan signing (`IMO 9217254` / `TRIST`) and hardcoded EU ETS carbon price (`74 EUR/t`) — require input, show sourced dated value, or show unknown | todo | — |
+| N2d | Compare official US 33 CFR 160.202 (`us-noa`) and 33 CFR 155.1020 (`us-vrp`) 2026-12-16 text against coded rules, show diff to owner before any rule edit, and record review in `src/domain/regulations/ruleReviews.json` | todo | — |
+| N2e | Rebalance `GAZETTE_FEEDS` (`functions/api/v1/_gazette_edge.ts`) to global weighting with deterministic unit tests | todo | — |
+| N2f | Investigate and fix root cause of flakiness in `tests/e2e/ui-pr5-ocean-intro.spec.ts` (reduced-motion entry; note PR #309 already added `page.clock.install()` — verify whether races remain) | todo | — |
+| N2g | Extra port agent registries (Barcelona CC BY-SA, Melbourne CC BY; NSW excluded — reuse forbidden): **blocked on owner written approval with licence text** (new data sources) | blocked: awaiting owner source & licence approval | — |
+| N3 | CAELUS answers in the 10 new languages (currently English fallback); inject fakes in tests, zero live model calls | blocked: awaiting N1 merge | — |
+| N4 | Translate remaining screens (566 FTL messages, 1,055 JSON keys, inline `{tr,en,el,fr}` maps, and `el`/`fr` + 10 languages for `PortEntryPanel.tsx`) screen-by-screen with missing-key test | blocked: awaiting N1 merge and Carbon ledger (`docs/roadmap/handoff-carbon.md`) | — |
+
+## Waiting for Carbon
+
+- **`docs/roadmap/handoff-carbon.md` does not exist yet on `main` (`d2d664ee`)** or on `origin/claude/project-thread-nrsuev`. Until Carbon creates it and marks redesigned screens as merged, `N4` will only touch shared locale files and screens outside Carbon's boundary.
+- **N1 shared-file coordination (`src/components/caelus/CaelusSea.tsx`):** both `origin/claude/project-thread-oglrbg` (`535df795`, N1) and Carbon's WIP branch `origin/claude/project-thread-nrsuev` edit `CaelusSea.tsx`. Whichever merges second must merge `main`, keep both changes, and refresh `MANIFEST.sha256` if any manifest-tracked file changes.
+- **N2c boundary note:** the invented default route in `src/App.tsx` belongs to Carbon. Before editing `src/components/V7LivingMindHub.tsx` / `src/components/v7Copy.ts` in N2c, confirm against `docs/roadmap/handoff-carbon.md` once published (or defer the UI half under this section if Carbon owns that screen).
+
+## N0 Findings (23 December 2026, `main` `d2d664ee`)
+
+### Open pull requests & branch state
+
+- **Latest `origin/main`:** `d2d664ee` (`ci(core-eval): leave the daily AI allowance to live users (#317)`).
+- **Open PRs:** **0**. Both PRs previously listed as pending were merged during N0:
+  - `PR #316` (`e61005bb`, merged `2026-12-23`): `fix(core): say so when the AI cannot answer, instead of an off-topic rule` (touched `functions/api/v1/core/chat.ts`, `src/voice/dualBrainAssistant.ts`, `tests/desktop-pr3-offline-core.test.ts`, `tests/functions/core-chat.test.ts`).
+  - `PR #317` (`d2d664ee`, merged `2026-12-23`): `ci(core-eval): leave the daily AI allowance to live users` (touched `.github/workflows/core-eval.yml`, `docs/ci.md`).
+- **Effect of #316 and #317 merging:** the temporary file freeze on `src/voice/dualBrainAssistant.ts`, `src/core/offlineCore.ts`, and `.github/workflows/core-eval.yml` is lifted. `N3` is now gated only on `N1` merging first.
+- **Local workspace note:** the root checkout is on branch `iz-a3a-cpa-tcpa-risk` with uncommitted local edits and untracked files; it was left untouched. N0 ran in a clean git worktree (`.worktrees/neon-n0-ground`, branch `docs/neon-n0-ground`) branched directly from `origin/main` with a fresh `npm ci`.
+
+### Prompt vs. repository discrepancies observed
+
+1. **PR #316 and PR #317:** prompt described them as open/waiting for the owner; both merged on `2026-12-23` (`e61005bb`, `d2d664ee`).
+2. **`docs/roadmap/handoff-carbon.md`:** prompt referenced it on `main`; it does not exist yet on `origin/main` (`d2d664ee`) or any remote branch.
+3. **`tests/e2e/ui-pr5-ocean-intro.spec.ts` (N2f):** PR #309 (`29deca19`) already added `page.clock.install()` and `page.clock.pauseAt(...)` around lines 84–98. N2f must verify whether flakiness still reproduces before changing it.
+4. **`public/data/ports_index.json` builder (N2a):** there is no generator script for `ports_index.json` in `scripts/` (the file was committed directly in `1d03a924` from UNECE UN/LOCODE). `scripts/build-agency-offices.ts` and `scripts/import-wpi-pub150.mjs` consume `public/data/ports_index.json`.
+
+### Baseline verification results (local Windows worktree)
+
+Static checks and full Vitest ran on `e61005bb` (`npm ci` installed 698 packages and verified Z3 5.5.0 WASM staging: `z3-built.js` 350.9 KB, `z3-built.wasm.data` 8.85 MiB gzip). PR #317 (`e61005bb..d2d664ee`) modified only `.github/workflows/core-eval.yml` and `docs/ci.md` (zero code, locale, or manifest changes); static checks and `verificationGate.test.tsx` were also re-confirmed on `d2d664ee`.
+
+| Check | Command | Exit | Measured result |
+|---|---|---:|---|
+| TypeScript | `npm run typecheck` (`tsc --noEmit`) | 0 | 0 errors |
+| Lint (`src`) | `npm run lint` (`oxlint src`) | 0 | 0 errors, 126 warnings across 786 files |
+| Lint (CI scope) | `npx oxlint src tests scripts` | 0 | 0 errors, 565 warnings across 1,192 files |
+| i18n parity gate | `npm run audit:i18n` | 0 | 4 JSON files (1,055 leaf keys) + 4 FTL files (566 messages) 100% parity; 185 strict TSX files clean |
+| Zero-fake AST gate | `npm run gate:zero-fake` | 0 | 782 source files audited, 0 violations |
+| Unused code/exports | `npx knip` | 0 | 0 issues |
+| Manifest SHA-256 | Node SHA-256 verification of `MANIFEST.sha256` | 0 | 39/39 files match |
+| Vitest (full suite, Windows) | `npm run test` (`vitest run`) | 1 | **300/305 files passed** (1,879 passed, 4 failed, 5 skipped, 1 worker RPC timeout; 620.98 s) — see breakdown below |
+| Vitest (isolated re-runs) | `npx vitest run tests/neon-default-english-zero-tr-leak.test.tsx` & `tests/verificationGate.test.tsx` | 0 | Both passed in isolation (`verificationGate.test.tsx` passed on `d2d664ee` in 8.41 s) |
+
+**Root causes of the 5 local Windows Vitest failures (all pass on Linux CI run `#51346663670` on `e61005bb`):**
+1. `tests/carbon/global-agencies-sof-v1.test.ts`: no prebuilt `caelus_daemon` binary in the fresh worktree; auto-invoked `cargo build -p caelus_daemon` failed in `z3-sys v0.14.2/build.rs:296` with HTTP 403 downloading Z3 from GitHub (matches the repo's Z3 native-library trap).
+2. `tests/functions/caelus-station-udp-e2e.test.ts`: auto-invoked `cargo build` for `caelus-station` blocked on Cargo's artifact lock alongside `caelus_daemon` and timed out at `180,000 ms`.
+3. `tests/functions/notary-seals.test.ts:182` (1/11 tests): `spawnSync sh ENOENT` — test shells out to POSIX `sh -c` and `/tmp/...`, which do not exist in Windows PowerShell.
+4. `tests/neon-default-english-zero-tr-leak.test.tsx` & `tests/verificationGate.test.tsx` (plus 1 `[vitest-worker]: Timeout calling "onTaskUpdate"`): CPU starvation on Windows while two parallel `cargo build` invocations ran inside Vitest. Both tests passed cleanly when run individually.
+
+### `main` CI health (checked 23 December 2026 ~14:01 UTC)
+
+| Workflow | Latest run on `main` | Status | Notes |
+|---|---|---|---|
+| `CAELUS OS Quality, Rust Kernel, Playwright CSP Gate & Dual-Domain Deploy` | `#51346663670` (`e61005bb`) | `success` | Static checks, Rust checks, signed SBOM build, Vitest + bench, and all 4 Playwright E2E shards green |
+| `CAELUS OS Quality, Rust Kernel, Playwright CSP Gate & Dual-Domain Deploy` | `#51347372372` (`d2d664ee`) | `in_progress` | Static checks, Rust, Build, Vitest, and Playwright E2E shards 2–4 passed; shard 1 finishing |
+| `CAELUS Core answer check` (`core-eval.yml`) | `#51326008452` (`f8649080`) / `#51346663498` (`e61005bb`) | `failure` / `in_progress` | Verified in `#51326008452` log: `HTTP 502 WORKERS_AI_INFERENCE_FAILED · 4006: you have used up your daily free allocation of 10,000 neurons`; PR #317 (`d2d664ee`) changed trigger to manual-only so pushes no longer drain live quota |
+| `CAELUS World Data — Rule Sources (Daily)` (`rule-sources-build.yml`) | `#51287610526` (`669cdd21`) | `success` | Published `world-data-latest/rule-sources.json` (`2026-12-23T08:33:16Z`) |
+| `External source contracts` (`source-contracts.yml`) | `#51244346602` (`8b6f9118`) | `success` | Last two daily runs green |
+| `CAELUS Track 0 — Hourly Weather Fallback Tiles` (`weather-fallback-tiles.yml`) | `#51343028867` (`027bc930`) | `success` | Hourly runs green |
+
+### Code-verified queue details
+
+- **N1 (`origin/claude/project-thread-oglrbg`, commit `535df795`):** parent is `027bc930` (#313). Touches 28 files (`+1839/-56`) with **0 file overlap** against `#316` or `#317`. Confirmed `src/views/PortEntry/PortEntryPanel.tsx:241` calls `useI18n()` without importing it (causes `tsc` failure). Confirmed `src/i18n/extra/*.ts` (10 files), `src/views/PortEntry/kahin/lang/*.ts` (10 files), `src/i18n/extraLocales.ts`, `tests/i18n-extra-locales.test.tsx`, `TopTelemetryBar.tsx`, and `CaelusSea.tsx`.
+- **N2a (`public/data/ports_index.json`, 11,938 ports):** verified all 7 requested ports are missing: Mombasa (`KEMBA`, 0 hits), Jebel Ali (`AEJEA` missing; only `AEQWE` Jebel Ali Free Zone present), Lagos Nigeria (`NGLOS` missing; only `PTLOS` Portugal present), Manila (`PHMNL` missing; only `EEMAN` Manilaiu Estonia present), Mundra (`INMUN`, 0 hits), Nhava Sheva / Jawaharlal Nehru (`INNSA`, 0 hits), Port Said (`EGPSD` missing; only `EGPSE` Port Said East present). `public/data/agency-offices/index.json` currently has 9,673 offices from Overture release `2026-12-16.0`.
+- **N2b (`functions/api/v1/sea-state.ts`, `_sea_state_edge.ts`, `_weather_router.ts`):** Tier 1 self-hosted tunnel (`wx.caelusmaritime.dev`) does not resolve. Tier 2a repo fallback `public/data/weather_fallback_tiles.json` is dated `2026-12-15T18:21:13Z` and was built from MET Norway (`locationforecast/2.0` + `oceanforecast/2.0`), so only `NLRTM` and `GBDOV` have non-null `marine` wave data while all other 22 global points have `"marine": null`. Tier 2b live MET Norway `oceanforecast/2.0/complete` likewise only covers Northern European / North Atlantic waters.
+- **N2c (invented defaults):** verified at:
+  - `functions/api/v1/core/v7_edge.ts:1114-1115` and `1414-1415` (`vessel_imo ?? 9217254`, `port_unlocode ?? 'TRIST'`)
+  - `src/components/V7LivingMindHub.tsx:432-433` and `src/components/v7Copy.ts:344,531,718,905` (`IMO 9217254`, `TRIST`)
+  - `src/engines/commercial/whatif.ts:19,116` (`export const ETS_EUR_PER_TON_CO2 = 74;`, imported by `src/engines/deterministicQuadEngine.ts:7,514`)
+  - `src/engines/unifiedFeasibilityEngine.ts:808` (`inputs.euEtsPriceEurPerTonCo2 ?? 74`)
+- **N2d (`src/domain/regulations/ruleSources.ts`, `ruleReviews.json`, `src/domain/portEntry/requirementsEngine.ts`):** live `world-data-latest/rule-sources.json` (`2026-12-23T08:33:16Z`) confirms source `usNoa` (rule `us-noa`, 33 CFR 160 Subpart C, `requirementsEngine.ts:604-609`) and source `usVrp` (rule `us-vrp`, 33 CFR 155 Subpart D, `requirementsEngine.ts:616-622`) both show `version: "2026-12-16"` against `RULES_WRITTEN_ON = "2026-12-10"`. `src/domain/regulations/ruleReviews.json` is currently `[]` (matches on `source: "usNoa"` / `"usVrp"`).
+- **N2e (`functions/api/v1/_gazette_edge.ts`):** `GAZETTE_FEEDS` defines 17 feeds; Turkish Google News queries (`gn-mevzuat`, `gn-kegm`, `gn-bogaz`) carry `weight: 1.1`, above international feeds (`gcaptain`, `splash247`, `hellenic`, `seatrade`: `1.0`; `shiptech`, `marinelink`, `fedreg`: `0.9`; `cyprus`: `0.8`).
+- **N2f (`tests/e2e/ui-pr5-ocean-intro.spec.ts`):** lines 84–98 use `page.clock.install()` + `pauseAt` added in PR #309 (`29deca19`); needs root-cause check in N2f.
+- **N2g (extra port agent lists):** Barcelona (CC BY-SA) and Melbourne (CC BY) are new external sources and require written owner approval with licence text before addition; NSW is excluded (reuse not permitted). PortWatch pack (`#224`, reverted by `#300`) will not be restored.
+- **N4 (remaining screen translations):** verified `src/i18n/locales/{tr-TR,en-US,el-GR,fr-FR}.ftl` each contain 566 messages, `src/locales/{tr,en,el,fr}.json` each contain 1,055 leaf keys, and `src/views/PortEntry/PortEntryPanel.tsx:240` restricts UI copy to `tr`/`en` only (`locale === 'tr' ? 'tr' : 'en'`).
+
+### Not verified in N0
+
+- Rust `cargo fmt` / `cargo clippy` / `cargo test` / Ada SPARK `gnatprove` / Lean 4 `lake build` / signed SBOM build (not run in N0; local Windows worktree lacks native Z3 and GNAT; verified via Linux CI `#51346663670` on `e61005bb`).
+- Production `vite build`, Playwright E2E suite, and `visual-proof-gate.mjs` (docs-only N0 PR; no runtime or UI files changed).
+- Live production `GET /api/v1/sea-state` HTTP response from `app.caelusmaritime.dev` (deferred to N2b).
+- Real mobile phone, Safari, and real GPU rendering.
