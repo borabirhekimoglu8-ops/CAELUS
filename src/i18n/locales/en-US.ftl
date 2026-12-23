@@ -633,11 +633,25 @@ home-ask-chip-straits = Which straits does this route pass through?
 home-ask-chip-entry = What is needed to enter { $port }?
 home-ask-chip-weather = How is the sea around { $port }?
 home-ask-chip-entry-generic = Which documents are needed to enter a port?
-home-ask-chip-weather-generic = How is the sea in the Aegean today?
-home-ask-chip-agents-generic = Which ship agents are in Izmir?
+home-ask-chip-weather-generic = What is the sea like around Rotterdam today?
+home-ask-chip-agents-generic = Which ship agents are there in Singapore?
 home-ask-failed = No answer right now. Please try again shortly.
 home-ask-source = Source:
 home-ask-ungrounded = No verified data used, based on general knowledge
 home-ask-from-app = CAELUS's own calculation
 home-ask-why = Why this answer?
 home-ask-why-body = This screen information was sent with your question: { $context }
+
+# CAELUS, the speaking sea
+caelus-sea-greeting = I am CAELUS. Ask me anything about the sea.
+caelus-sea-listen = Listen
+caelus-sea-voice-off = Turn voice off
+caelus-sea-voice-on = Turn voice on
+caelus-sea-no-voice = This device has no speaking voice for this language. You can read the answers and hear the sea.
+caelus-sea-voice-failed = The device could not start its voice.
+caelus-sea-listening = I am listening.
+caelus-sea-mic = Ask by voice
+caelus-sea-mic-title = Your browser may use its own server to turn your voice into text.
+caelus-sea-mic-none = This browser cannot take spoken questions. Please type yours.
+caelus-sea-mic-failed = I could not hear you.
+caelus-sea-placeholder = Type your question

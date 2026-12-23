@@ -1138,6 +1138,8 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
       >
         {activeTab === 'passage' ? (
           <div style={{ width: '100%', background: 'var(--caelus-canvas, #040B14)' }}>
+            {/* CAELUS itself comes first: the speaking sea. */}
+            {homeAsk ? <div data-testid="home-ask-card">{homeAsk}</div> : null}
             {/* ================================================================
                 BAND 1: GLOBAL MARITIME STAGE (MAPLIBRE v5 GLOBE + WORLD PORT PHOTOS)
                 ================================================================ */}
@@ -2061,11 +2063,6 @@ export const HomeHubScreen: React.FC<HomeHubScreenProps> = ({
                     </div>
                   </div>
                 </div>
-                {homeAsk ? (
-                  <div data-testid="home-ask-card" className="caelus-home-ask-card">
-                    {homeAsk}
-                  </div>
-                ) : null}
               </div>
               </div>
             </section>
