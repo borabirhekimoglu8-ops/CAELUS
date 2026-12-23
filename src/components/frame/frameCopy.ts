@@ -3,6 +3,7 @@
  * entry bundle, which has a 250 KB budget. The other languages show English until they are translated.
  */
 import type { CaelusLocale } from '../../i18n';
+import type { FuzzySearchDoc } from '../../lib/localFuzzySearch';
 import type { FramePlace, WorkScreenId } from '../../domain/navigation/workScreens';
 
 /** Name and one line of what it is for. */
@@ -25,6 +26,8 @@ export interface FrameCopy {
   readonly askCaelusSummary: string;
   readonly searchAll: (q: string) => string;
   readonly searchAllSummary: string;
+  /** Headings of the search's hits. */
+  readonly searchGroups: Record<FuzzySearchDoc['category'], string>;
   readonly thisScreen: string;
   readonly pin: (name: string) => string;
   readonly unpin: (name: string) => string;
@@ -62,6 +65,7 @@ const tr: FrameCopy = {
   askCaelusSummary: 'Çekirdek cevaplar',
   searchAll: (q) => `Gemi ve limanlarda ara: ${q}`,
   searchAllSummary: 'Gemiler, limanlar, göstergeler ve kasa',
+  searchGroups: { screen: 'Ekranlar', module: 'Göstergeler', port: 'Limanlar', vessel: 'Gemiler', action: 'İşlem' },
   thisScreen: 'Bu ekran',
   pin: (n) => `${n} ekranını sabitle`,
   unpin: (n) => `${n} sabitlemesini kaldır`,
@@ -141,6 +145,7 @@ const en: FrameCopy = {
   askCaelusSummary: 'The Core answers',
   searchAll: (q) => `Search ships and ports: ${q}`,
   searchAllSummary: 'Ships, ports, gauges and the vault',
+  searchGroups: { screen: 'Screens', module: 'Gauges', port: 'Ports', vessel: 'Ships', action: 'Actions' },
   thisScreen: 'This screen',
   pin: (n) => `Pin ${n}`,
   unpin: (n) => `Unpin ${n}`,
@@ -220,6 +225,7 @@ const el: FrameCopy = {
   askCaelusSummary: 'Απαντά ο Πυρήνας',
   searchAll: (q) => `Εύρεση σε πλοία και λιμάνια: ${q}`,
   searchAllSummary: 'Πλοία, λιμάνια, δείκτες και θησαυροφυλάκιο',
+  searchGroups: { screen: 'Οθόνες', module: 'Δείκτες', port: 'Λιμένες', vessel: 'Πλοία', action: 'Ενέργειες' },
   thisScreen: 'Αυτή η οθόνη',
   pin: (n) => `Καρφίτσωμα: ${n}`,
   unpin: (n) => `Ξεκαρφίτσωμα: ${n}`,
@@ -299,6 +305,7 @@ const fr: FrameCopy = {
   askCaelusSummary: 'Le Noyau répond',
   searchAll: (q) => `Chercher navires et ports : ${q}`,
   searchAllSummary: 'Navires, ports, indicateurs et coffre',
+  searchGroups: { screen: 'Écrans', module: 'Indicateurs', port: 'Ports', vessel: 'Navires', action: 'Actions' },
   thisScreen: 'Cet écran',
   pin: (n) => `Épingler : ${n}`,
   unpin: (n) => `Désépingler : ${n}`,

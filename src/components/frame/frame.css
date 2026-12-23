@@ -203,3 +203,40 @@ html[data-lighting='bridge'] .hf-root {
 .hf-sheet .caelus-topbar-sm-hide { display: inline-flex !important; }
 
 @media print { .hf-bar, .hf-sheet, .hf-modes { display: none !important; } }
+
+/* The search, drawn as the same sheet. Its markup is still the old palette's, styled inline. */
+.hf-palette { padding-top: 0 !important; background: rgba(2, 10, 18, 0.62) !important; align-items: center !important; }
+.hf-palette > [data-testid='command-palette-modal'] {
+  box-sizing: border-box;
+  width: 100% !important;
+  max-width: 760px;
+  max-height: 86svh;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 40px 32px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: var(--hf-sheet) !important;
+  color: var(--hf-ink) !important;
+  color-scheme: dark;
+  font: 400 17px/1.4 var(--caelus-font-sans);
+}
+.hf-palette :is(input, button, div, span) { color: inherit !important; border-radius: 0 !important; font-family: var(--caelus-font-sans) !important; letter-spacing: normal !important; text-transform: none !important; }
+.hf-palette input { height: 52px; padding: 0 !important; border: 0 !important; border-bottom: 1px solid var(--hf-ink) !important; background: none !important; box-shadow: none !important; font-size: 20px !important; font-weight: 300 !important; flex: none; }
+.hf-palette input:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.hf-palette input::placeholder { color: var(--hf-quiet); opacity: 1; }
+.hf-palette button { min-height: 44px; padding: 8px 0 !important; border: 0 !important; background: none !important; font-size: 17px !important; font-weight: 400 !important; text-align: start !important; cursor: pointer; }
+.hf-palette button:focus-visible { outline: 2px solid currentColor; outline-offset: -2px; }
+.hf-palette [data-testid='command-palette-modal'] > div { flex: none; column-gap: 24px !important; font-size: 16px !important; }
+.hf-palette [data-testid='command-palette-modal'] > div:last-child { flex: 1 1 auto; min-height: 0; max-height: none !important; gap: 0 !important; }
+.hf-palette [role='group'] { gap: 0 !important; padding-top: 18px; }
+.hf-palette [role='group'] > div { font-size: 17px !important; font-weight: 500 !important; }
+.hf-palette [role='group'] button, .hf-palette [data-testid='cmd-ask-caelus'] { border-top: 1px solid var(--hf-line) !important; }
+.hf-palette [role='group'] button > div { flex-direction: column; align-items: flex-start !important; gap: 0 !important; font-size: 17px !important; }
+.hf-palette button span { font-size: inherit !important; font-weight: 400 !important; }
+.hf-palette button .caelus-label-xs, .hf-palette .caelus-module-code { color: var(--hf-quiet) !important; font-size: 16px !important; }
+@media (max-width: 759px) {
+  .hf-palette { align-items: flex-end !important; }
+  .hf-palette > [data-testid='command-palette-modal'] { padding: 20px 20px calc(20px + env(safe-area-inset-bottom, 0px)) !important; }
+}
