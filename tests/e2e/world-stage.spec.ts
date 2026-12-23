@@ -340,6 +340,8 @@ test.describe('world stage (world_stage)', () => {
     await expect(page).toHaveURL(/#\/agencies/);
     // Leaving the stage loads the app afresh, which a slow runner takes more than 5 s to do.
     await expect(page.getByTestId('world-stage')).toHaveCount(0, { timeout: 30_000 });
+    // Back is pressed on a page that has arrived, which is when a person presses it.
+    await expect(page.getByTestId('neon-top-telemetry-bar')).toBeVisible({ timeout: 30_000 });
     await page.goBack();
     await expect(page.getByTestId('world-stage')).toBeVisible({ timeout: 20_000 });
     expect(errors).toEqual([]);
@@ -354,6 +356,16 @@ test.describe('world stage (world_stage)', () => {
     await expect(page.getByTestId('world-stage')).toHaveAttribute('data-stop', 'port');
     await expect(search).toHaveCount(0);
     expect(errors).toEqual([]);
+  });
+
+  test('opens an operational module from the one search', async ({ page }) => {
+    await open(page, 'world_stage');
+    await page.keyboard.press('Control+k');
+    const search = page.getByTestId('world-search');
+    await search.getByRole('searchbox').fill('M05');
+    await search.getByRole('link', { name: /M05/ }).click();
+    // No route is chosen, so the app asks for the ports, as the module's card does.
+    await expect(page.getByText(/kalkış ve varış limanlarını|origin and destination ports first/)).toBeVisible({ timeout: 30_000 });
   });
 
   test('asks which ship is yours on a first visit and flies to the one named', async ({ page }) => {
@@ -374,6 +386,22 @@ test.describe('world stage (world_stage)', () => {
     await expect(find.getByTestId('world-find-manual')).toHaveAttribute('href', '#/fleet');
     await find.getByTestId('world-find-skip').click();
     await expect(find).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('gives every control on a narrow phone a thumb-sized target inside the screen', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    const errors = await open(page, 'world_stage');
+    await page.getByTestId('world-stage-more').click();
+    const small = await page.getByTestId('world-stage').evaluate((stage) =>
+      [...stage.querySelectorAll('.ws-menu a, .ws-menu button, .ws-panel :is(button, select, input, summary), .ws-actions > a')]
+        .filter((e) => e.checkVisibility())
+        .map((e) => ({ what: e.textContent?.trim().slice(0, 30) || e.getAttribute('aria-label'), height: Math.round(e.getBoundingClientRect().height) }))
+        .filter((c) => c.height < 44)
+    );
+    expect(small).toEqual([]);
+    const menu = await page.getByTestId('world-menu-search').boundingBox();
+    expect(menu!.x + menu!.width).toBeLessThanOrEqual(360);
     expect(errors).toEqual([]);
   });
 

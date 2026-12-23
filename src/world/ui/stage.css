@@ -49,6 +49,10 @@
   .ws-actions { flex-wrap: nowrap; overflow-x: auto; }
   .ws-actions > * { flex: 0 0 auto; }
   .ws-more-toggle { display: inline-block; }
+  /* A thumb needs 44 px, whatever a control's own style says. */
+  .ws-panel :is(button, select, input, summary) { min-height: 44px !important; }
+  .ws-panel summary { line-height: 44px; }
+  .ws-actions > a { min-height: 44px; display: inline-flex; align-items: center; box-sizing: border-box; }
   .ws-ask { position: static; transform: none; min-height: 44px; min-width: 0; font-size: 14px !important; }
   .ws-menu { gap: 0; padding-inline: 4px; }
   .ws-menu button, .ws-menu-core { padding: 0 8px; }

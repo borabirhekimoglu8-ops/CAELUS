@@ -1,4 +1,5 @@
 import React, { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { readModuleParam } from './components/operationalModules';
 import { requestOpen } from './screens/navigation';
 import {
   applyThemeModeToDom,
@@ -761,6 +762,8 @@ const AppInner: React.FC = () => {
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const syncFromLocation = () => {
+      // Back to the world is the stage's to load; reading it here would push a route over its address.
+      if (/^#\/world($|[/?])/.test(window.location.hash) && readBrowserFeatureFlags().world_stage) return;
       const next = readInitialUrlBootState();
       setCommandShellMode(next.commandShellMode);
       if (next.launchDemo) {
@@ -1300,6 +1303,15 @@ const AppInner: React.FC = () => {
     },
     [originPort, destinationPort, notifyCalmSuccess, locale]
   );
+
+  // A module asked for by address (`?module=`, the world screen's search) opens once, on arrival.
+  const bootModuleRef = useRef(typeof window === 'undefined' ? null : readModuleParam(window.location.hash));
+  useEffect(() => {
+    const id = bootModuleRef.current;
+    if (!id) return;
+    bootModuleRef.current = null;
+    ensureRouteAndEnterPassage(id);
+  }, [ensureRouteAndEnterPassage]);
 
   const handleAddDeckLog = useCallback(
     async (rawTranscript: string) => {
@@ -2814,6 +2826,13 @@ const AppInner: React.FC = () => {
               lineageSteps={activeProvenance.lineage}
               onClose={() => setActiveProvenance(null)}
             />
+          </div>
+        )}
+
+        {/* The home screen has no mounted toast of its own, so "choose the ports first" was never seen. */}
+        {screen === 'home' && calmNotice && (
+          <div role="status" data-testid="home-calm-notice" className="caelus-calm-toast caelus-no-print">
+            <span>{calmNotice}</span>
           </div>
         )}
 
