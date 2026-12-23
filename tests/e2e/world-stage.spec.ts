@@ -395,6 +395,28 @@ test.describe('world stage (world_stage)', () => {
     expect(errors).toEqual([]);
   });
 
+  test('fetches a measured port only when close to it, names its survey, and lets it go again', async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const asked: string[] = [];
+    page.on('request', (r) => {
+      if (new URL(r.url()).pathname.startsWith('/ports/')) asked.push(r.url());
+    });
+    const errors = await open(page, 'world_stage');
+    expect(asked).toEqual([]);
+
+    await page.getByTestId('world-stage-ports').getByRole('searchbox').fill('tauranga');
+    await page.getByTestId('world-stage-ports').getByRole('button', { name: /NZTRG/ }).click();
+    await expect(page.getByTestId('world-stage-measured')).toContainText('2025', { timeout: 30_000 });
+    await expect(page.getByTestId('world-stage-measured')).toContainText('CC BY 4.0');
+    await expect.poll(() => asked.some((url) => url.endsWith('/port.pack'))).toBe(true);
+    await proof(page, 'measured-port.png');
+
+    await page.getByTestId('world-stage-planet').click();
+    await expect(page.getByTestId('world-stage-measured')).toHaveCount(0);
+    expect(errors).toEqual([]);
+  });
+
   test('says wave height is unknown when the layer is off', async ({ page }) => {
     const errors = await open(page, 'world_stage', null);
     await expect(page.getByTestId('world-stage-waves')).toContainText(/unknown|bilinmiyor/);
