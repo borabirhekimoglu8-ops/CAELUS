@@ -1,7 +1,12 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PagesContext } from '../../functions/api/_shared';
-import { GAZETTE_FEEDS, type GazettePayload } from '../../functions/api/v1/_gazette_edge';
+import {
+  buildGazettePayload,
+  GAZETTE_FEEDS,
+  type GazetteFeedScope,
+  type GazettePayload,
+} from '../../functions/api/v1/_gazette_edge';
 import {
   GAZETTE_FRESH_TTL_SEC,
   GAZETTE_STALE_MAX_AGE_SEC,
@@ -354,5 +359,139 @@ describe('C1 — Gazette Cache API SWR, bounded parallel cold fetch, and single-
       { waitUntil }
     );
     expect(res.status).toBe(204);
+  });
+});
+
+describe('N2e — Global weighting of GAZETTE_FEEDS without dropping regional sources', () => {
+  it('keeps all 17 feeds active and weights global maritime sources above regional feeds', () => {
+    expect(GAZETTE_FEEDS).toHaveLength(17);
+
+    const byId = new Map(GAZETTE_FEEDS.map((f) => [f.id, f]));
+    const validScopes: readonly GazetteFeedScope[] = ['global', 'regional'];
+    for (const feed of GAZETTE_FEEDS) {
+      expect(validScopes).toContain(feed.scope);
+      expect(feed.weight).toBeGreaterThan(0);
+    }
+
+    const regionalFeeds = GAZETTE_FEEDS.filter((f) => f.scope === 'regional');
+    expect(regionalFeeds.map((f) => f.id).sort()).toEqual([
+      'cyprus',
+      'fedreg',
+      'gn-bogaz',
+      'gn-kegm',
+      'gn-mevzuat',
+      'gn-piyasa-tr',
+    ]);
+
+    // No regional feed outweighs tier-1 global wires (1.0) or global regulatory/security feeds (1.1).
+    for (const feed of regionalFeeds) {
+      expect(feed.weight).toBeLessThan(1.0);
+    }
+
+    // National official feeds receive equal base weight regardless of country.
+    expect(byId.get('fedreg')?.weight).toBe(byId.get('gn-kegm')?.weight);
+
+    // Global regulation, security, news, and freight outrank regional counterparts.
+    expect(byId.get('gn-imo')!.weight).toBeGreaterThan(byId.get('gn-mevzuat')!.weight);
+    expect(byId.get('gn-security')!.weight).toBeGreaterThan(byId.get('gn-bogaz')!.weight);
+    expect(byId.get('hellenic')!.weight).toBeGreaterThan(byId.get('gn-piyasa-tr')!.weight);
+    expect(byId.get('gn-freight')!.weight).toBeGreaterThan(byId.get('gn-piyasa-tr')!.weight);
+    expect(byId.get('gcaptain')!.weight).toBeGreaterThan(byId.get('gn-bogaz')!.weight);
+  });
+
+  it('ranks global regulation and wires ahead of equal-age regional feeds while preserving breaking safety alerts', async () => {
+    const nowMs = Date.UTC(2026, 11, 23, 12, 0, 0);
+    const samePubDate = new Date(nowMs).toUTCString(); // exact 12:00:00Z to match Federal Register publication_date T12:00:00Z
+    const futurePubDate = new Date(nowMs + 3 * 3_600_000).toUTCString();
+    const expiredPubDate = new Date(nowMs - 20 * 86_400_000).toUTCString();
+
+    const rssStories = new Map<string, { title: string; link: string; desc: string; pubDate?: string }>([
+      ['gcaptain', { title: 'Global Container Port Volumes Steady Across Major Hubs', link: 'https://gcaptain.com/global-1', desc: 'Worldwide throughput summary.' }],
+      ['hellenic', { title: 'Global Dry Bulk Charter Activity Holds Firm', link: 'https://hellenicshippingnews.com/market-1', desc: 'Dry bulk freight market summary.' }],
+      ['gn-imo', { title: 'IMO MEPC Adopts Carbon Intensity Review Schedule', link: 'https://news.google.com/imo-1', desc: 'International framework.' }],
+      ['gn-security', { title: 'Red Sea Transit Advisories Updated for Merchant Vessels', link: 'https://news.google.com/sec-1', desc: 'Corridor guidance.' }],
+      ['gn-mevzuat', { title: 'National Port Fee Circular Published for Local Terminals', link: 'https://news.google.com/tr-reg-1', desc: 'Domestic port tariff note.' }],
+      ['gn-kegm', { title: 'Coastal Safety Routine Buoy Maintenance Schedule', link: 'https://news.google.com/tr-kegm-1', desc: 'Routine coastal notice.' }],
+      ['gn-bogaz', { title: 'Turkish Straits Routine Vessel Schedule Summary', link: 'https://news.google.com/tr-strait-1', desc: 'Routine passage summary.' }],
+      ['gn-piyasa-tr', { title: 'Local Shipyard Repair Demand Quarterly Review', link: 'https://news.google.com/tr-mkt-1', desc: 'Domestic shipyard update.' }],
+      ['splash247', { title: 'Future Timestamped Story Must Be Ignored', link: 'https://splash247.com/future', desc: 'Future item.', pubDate: futurePubDate }],
+      ['seatrade', { title: 'Expired 20 Day Old Story Must Be Ignored', link: 'https://seatrade-maritime.com/old', desc: 'Old item.', pubDate: expiredPubDate }],
+    ]);
+
+    const feedByUrl = new Map(GAZETTE_FEEDS.map((f) => [f.url, f]));
+    const fakeFetch: typeof fetch = vi.fn(async (input) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('frankfurter.app')) {
+        return new Response(JSON.stringify({ rates: {} }), { status: 200 });
+      }
+      if (url.includes('federalregister.gov')) {
+        return new Response(
+          JSON.stringify({
+            results: [
+              {
+                title: 'USCG Routine Drawbridge Operating Schedule Notice',
+                abstract: 'Routine domestic federal notice.',
+                html_url: 'https://www.federalregister.gov/d/routine-1',
+                publication_date: '2026-12-23',
+                type: 'Notice',
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      }
+      const def = feedByUrl.get(url);
+      const story = def ? rssStories.get(def.id) : undefined;
+      if (story) {
+        return new Response(
+          `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>${def!.name}</title><item><title>${story.title}</title><link>${story.link}</link><description>${story.desc}</description><pubDate>${story.pubDate ?? samePubDate}</pubDate></item></channel></rss>`,
+          { status: 200 }
+        );
+      }
+      return new Response('<rss version="2.0"><channel></channel></rss>', { status: 200 });
+    });
+
+    const payload = await buildGazettePayload({
+      fetchImpl: fakeFetch,
+      nowMs,
+      deadlineMs: 2000,
+      perSourceTimeoutMs: 2000,
+    });
+
+    const scoreOf = (id: string) => payload.items.find((entry) => entry.source_id === id)?.score;
+
+    // Future and >14-day items stay excluded.
+    expect(scoreOf('splash247')).toBeUndefined();
+    expect(scoreOf('seatrade')).toBeUndefined();
+
+    // Global IMO regulation leads national official notices and national regulation.
+    expect(scoreOf('gn-imo')!).toBeGreaterThan(scoreOf('fedreg')!);
+    expect(scoreOf('gn-imo')!).toBeGreaterThan(scoreOf('gn-kegm')!);
+    expect(scoreOf('gn-imo')!).toBeGreaterThan(scoreOf('gn-mevzuat')!);
+
+    // National official feeds (USCG & KEGM) score identically at equal recency.
+    expect(scoreOf('fedreg')).toBe(scoreOf('gn-kegm'));
+
+    // Global security and tier-1 wires outrank routine regional strait and market feeds.
+    expect(scoreOf('gn-security')!).toBeGreaterThan(scoreOf('gn-bogaz')!);
+    expect(scoreOf('gcaptain')!).toBeGreaterThan(scoreOf('gn-bogaz')!);
+    expect(scoreOf('hellenic')!).toBeGreaterThan(scoreOf('gn-piyasa-tr')!);
+
+    // Breaking safety alert on a regional strait feed still surfaces ahead of routine global news.
+    rssStories.set('gn-bogaz', {
+      title: 'Bosphorus Vessel Traffic Suspended Following Emergency Closure',
+      link: 'https://news.google.com/tr-strait-alert',
+      desc: 'Strait closed for safety.',
+    });
+    const alertPayload = await buildGazettePayload({
+      fetchImpl: fakeFetch,
+      nowMs,
+      deadlineMs: 2000,
+      perSourceTimeoutMs: 2000,
+    });
+    const bogazAlert = alertPayload.items.find((entry) => entry.source_id === 'gn-bogaz')!;
+    const gcaptainRoutine = alertPayload.items.find((entry) => entry.source_id === 'gcaptain')!;
+    expect(bogazAlert.flags).toContain('uyarı');
+    expect(bogazAlert.score).toBeGreaterThan(gcaptainRoutine.score);
   });
 });
