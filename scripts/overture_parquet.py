@@ -3,6 +3,7 @@
 The parts are up to 900 MB each; only the byte ranges of the asked columns are downloaded, into a
 sparse file that is deleted after use. Needs pyarrow.
 """
+import http.client
 import io
 import re
 import struct
@@ -24,7 +25,7 @@ def get(url: str, headers: dict | None = None) -> bytes:
         try:
             with urllib.request.urlopen(urllib.request.Request(url, headers=headers or {}), timeout=90) as reply:
                 return reply.read()
-        except OSError:
+        except (OSError, http.client.HTTPException):
             if attempt == 5:
                 raise
             time.sleep(2 ** attempt)

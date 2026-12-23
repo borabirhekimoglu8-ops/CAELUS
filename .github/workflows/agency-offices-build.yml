@@ -55,7 +55,10 @@ jobs:
 
       - name: Read the newest release
         id: read
-        run: echo "release=$(python scripts/extract-overture-places.py --out /tmp/candidates.ndjson)" >> "$GITHUB_OUTPUT"
+        # On its own line so that a failed read fails this step, not the next one.
+        run: |
+          release=$(python scripts/extract-overture-places.py --out /tmp/candidates.ndjson)
+          echo "release=$release" >> "$GITHUB_OUTPUT"
 
       - name: Build the office list
         env:
