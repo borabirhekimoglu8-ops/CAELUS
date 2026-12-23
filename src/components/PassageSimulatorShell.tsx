@@ -145,6 +145,7 @@ interface PassageSimulatorShellProps {
   bridgeInspectorOpen?: boolean;
   onToggleBridgeInspector?: () => void;
   onToggleCommandShell?: () => void;
+  onOpenKahin?: () => void;
 }
 
 export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
@@ -177,6 +178,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
   bridgeInspectorOpen: controlledBridgeInspector,
   onToggleBridgeInspector,
   onToggleCommandShell,
+  onOpenKahin,
 }) => {
   const { locale, t, tf } = useI18n();
   const [internalBridgeInspector, setInternalBridgeInspector] = useState<boolean>(false);
@@ -245,6 +247,15 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
   };
 
   const handleSpatialQuery = (query: string) => {
+    if (
+      onOpenKahin &&
+      /\bk[aâ]hin\b|plan[ıi]m?[ıi]?\s+ne\s+bozar|what\s+(?:would\s+|will\s+)?break(?:s)?\s+(?:my|the)\s+plan/iu.test(
+        query.trim(),
+      )
+    ) {
+      onOpenKahin();
+      return;
+    }
     const activeUtcMs =
       Date.UTC(2026, 6, 15, 8, 0, 0) +
       Math.round(voyageProgress * (route.totalDistanceNm / Math.max(8, selectedVessel?.serviceSpeedKnots ?? 18)) * 3_600_000);
@@ -987,6 +998,7 @@ export const PassageSimulatorShell: React.FC<PassageSimulatorShellProps> = ({
               vesselSelected={Boolean(selectedVessel)}
               draftKnown={hasKnownDraft(selectedVessel)}
               onJumpToProgress={setVoyageProgress}
+              onOpenKahin={onOpenKahin}
             />
           )}
         {/* Right Resizable Contextual Bridge Inspector Drawer — Slot B (M11–M20) */}

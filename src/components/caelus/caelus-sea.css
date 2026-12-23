@@ -3,7 +3,7 @@
 .caelus-sea-stage canvas { display: block; width: 100%; height: 100%; animation: caelus-sea-in 600ms ease-out; }
 @keyframes caelus-sea-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .caelus-sea-stage canvas { animation: none; } }
-.caelus-sea-mark { position: absolute; top: 0; left: 0; color: #a9bccb; font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; text-shadow: 0 0 4px #040b14, 0 0 4px #040b14, 0 0 8px #040b14; }
+.caelus-sea-mark { position: absolute; top: 0; left: 0; color: #a9bccb; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap; text-shadow: 0 0 4px #040b14, 0 0 4px #040b14, 0 0 8px #040b14; }
 .caelus-sea-mark.is-keel { color: #e2c68e; }
 .caelus-sea-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
@@ -24,22 +24,39 @@
   font-size: 15px;
   line-height: 1.5;
 }
+.caelus-sea.is-kahin { min-height: max(620px, calc(100svh - 64px)); }
 .caelus-sea > .horizon-sea { z-index: -1; }
-.caelus-sea-talk { display: flex; flex-direction: column; flex: 1; width: 100%; max-width: 760px; margin: 0 auto; box-sizing: border-box; padding: 4px 20px 24px; min-width: 0; text-shadow: 0 1px 8px rgba(4, 11, 20, 0.85); }
-.caelus-sea-gap { flex: 1; min-height: 72px; }
+.caelus-sea-talk { position: relative; z-index: 1; display: flex; flex-direction: column; flex: 1; width: 100%; max-width: 760px; margin: 0 auto; box-sizing: border-box; padding: 4px 20px 24px; min-width: 0; text-shadow: 0 1px 8px rgba(4, 11, 20, 0.85); }
+.caelus-sea.is-kahin .caelus-sea-talk { padding: 10px 20px 20px; }
+.caelus-sea-gap { position: relative; flex: 1; min-height: 72px; display: flex; align-items: flex-end; justify-content: center; }
+.caelus-kahin-water-open { flex: 1 1 auto; min-height: 24px; pointer-events: none; }
+.caelus-sea-water { position: relative; z-index: 1; }
+/* Gentle full-width water shading in daylight so water figures stay >= 4.5:1 without a box edge or darkened horizon. */
+.caelus-sea.is-kahin.is-day:has(.horizon-sea canvas)::after {
+  content: '';
+  position: absolute;
+  inset: 50% 0 0 0;
+  z-index: 0;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgba(4, 16, 26, 0) 0%, rgba(4, 16, 26, 0.46) 40%, rgba(4, 16, 26, 0.8) 100%);
+}
 .caelus-sea-wave { margin: 0; color: var(--k-quiet); font-size: 14px; font-variant-numeric: tabular-nums; }
 .caelus-sea-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0 20px; }
 .caelus-sea-head h2 { margin: 0; font-size: 15px; font-weight: 500; }
 .caelus-sea-tools { display: flex; flex-wrap: wrap; gap: 0 20px; }
 .caelus-sea button { font: inherit; border: 0; border-radius: 0; cursor: pointer; min-height: 44px; }
-.caelus-sea button:focus-visible, .caelus-sea summary:focus-visible, .caelus-sea a:focus-visible { outline: 2px solid var(--k-live); outline-offset: 2px; }
+.caelus-sea button:focus-visible, .caelus-sea summary:focus-visible, .caelus-sea a:focus-visible, .caelus-sea input:focus-visible { outline: 2px solid var(--k-live); outline-offset: 2px; }
 .caelus-sea-plain { padding: 0; background: transparent; color: var(--k-quiet); text-decoration: underline; text-underline-offset: 4px; }
 .caelus-sea-says { position: relative; margin: 4px 0 0; font-size: clamp(21px, 5.4cqi, 30px); font-weight: 400; line-height: 1.28; letter-spacing: -0.015em; text-wrap: pretty; white-space: pre-line; }
+.caelus-sea-says.is-kahin { font-size: clamp(22px, 5.8cqi, 34px); font-weight: 300; line-height: 1.2; letter-spacing: -0.014em; max-width: 34ch; }
 .caelus-sea-says.is-long { font-size: 17px; line-height: 1.5; letter-spacing: 0; max-height: 42vh; overflow-y: auto; }
 .caelus-sea-says .unsaid { color: #b4c3d0; }
+.caelus-kahin-echo { margin: 6px 0 4px; color: var(--k-quiet); font-size: 16px; font-variant-numeric: tabular-nums; }
 /* By day the words in the sky are dark; those on the water stay light. Without a drawn sea the ground is night. */
 .caelus-sea.is-day:has(.horizon-sea canvas) :is(.caelus-sea-head, [data-testid='home-ask-answer']) { --k-text: #0a1f30; --k-quiet: #1f394b; --k-live: #06433f; color: var(--k-text); text-shadow: 0 0 8px rgba(238, 243, 247, 0.8); }
 .caelus-sea.is-day:has(.horizon-sea canvas) .caelus-sea-says .unsaid { color: #1f394b; }
+.caelus-sea.is-kahin.is-day:has(.horizon-sea canvas) :is(.caelus-sea-head, [data-testid='home-ask-answer']) { --k-quiet: #1b3446; }
+.caelus-sea.is-kahin.is-day:has(.horizon-sea canvas) .caelus-sea-says .unsaid { color: #162e40; }
 .caelus-sea.is-day:has(.horizon-sea canvas) .caelus-sea-more { color: #0a1f30; font-weight: 600; }
 .caelus-sea-says:focus-visible { outline: 2px solid var(--k-live); outline-offset: 2px; }
 .caelus-sea-says[data-more] { -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 48px), transparent); mask-image: linear-gradient(180deg, #000 calc(100% - 48px), transparent); }
@@ -51,7 +68,7 @@
 }
 .caelus-sea-form textarea::placeholder { color: #8fa4b5; }
 .caelus-sea-form textarea:focus-visible { outline: none; border-bottom: 2px solid var(--k-live); }
-.caelus-sea .caelus-sea-act { padding: 0 20px; background: #e2c68e; color: #0a1f30; font-weight: 600; }
+.caelus-sea .caelus-sea-act { padding: 0 20px; background: #e2c68e; color: #0a1f30; font-weight: 600; white-space: nowrap; }
 .caelus-sea .caelus-sea-act:disabled { opacity: 0.4; cursor: default; }
 .caelus-sea .caelus-sea-mic { flex: none; width: 48px; padding: 0; display: grid; place-items: center; background: transparent; color: var(--k-text); border: 1px solid var(--k-quiet); }
 .caelus-sea .caelus-sea-mic[aria-pressed='true'] { background: var(--k-live); color: #04131c; border-color: var(--k-live); }
@@ -63,26 +80,133 @@
 .caelus-sea-source a { color: var(--k-live); }
 .caelus-sea-why { margin-top: 4px; color: var(--k-quiet); font-size: 14px; }
 .caelus-sea-why summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; text-decoration: underline; text-underline-offset: 4px; }
-.caelus-sea-why p { margin: 0; overflow-wrap: anywhere; }
+.caelus-sea-why p { margin: 0 0 8px; overflow-wrap: anywhere; }
+
+/* Kâhin on the sea: porthole emblem resting on the horizon, open reflective water below, then margins on the water. */
+.caelus-sea.is-kahin .caelus-sea-gap { flex: 0 0 auto; min-height: 0; padding: 14px 0 4px; }
+.caelus-kahin-emblem { position: relative; display: flex; flex-direction: column; align-items: center; pointer-events: none; }
+.caelus-kahin-reflection {
+  position: absolute;
+  top: calc(100% + 4px);
+  width: 108px;
+  height: 136px;
+  background:
+    repeating-linear-gradient(
+      180deg,
+      rgba(53, 146, 232, 0.42) 0px,
+      rgba(53, 146, 232, 0.1) 3px,
+      rgba(226, 198, 142, 0.28) 6px,
+      rgba(4, 16, 26, 0) 11px
+    );
+  -webkit-mask-image: radial-gradient(ellipse 54% 96% at 50% 0%, #000 22%, transparent 100%);
+  mask-image: radial-gradient(ellipse 54% 96% at 50% 0%, #000 22%, transparent 100%);
+  opacity: 0.84;
+}
+.caelus-kahin-water { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.caelus-kahin-eta-form { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.caelus-kahin-eta-form input {
+  min-height: 44px; padding: 0 6px; border: 0; border-bottom: 1px solid var(--k-quiet); border-radius: 0;
+  background: rgba(4, 16, 26, 0.52); color: var(--k-text); font: inherit; font-size: 16px; color-scheme: dark;
+}
+.caelus-kahin-presets { display: flex; flex-wrap: wrap; gap: 8px; }
+.caelus-kahin-presets button {
+  padding: 0 14px; background: rgba(4, 16, 26, 0.42); color: var(--k-text);
+  border: 1px solid rgba(238, 243, 247, 0.62); border-radius: 0; font-variant-numeric: tabular-nums;
+}
+.caelus-kahin-form { display: flex; align-items: flex-end; gap: 12px; border-bottom: 1px solid var(--k-text); }
+.caelus-kahin-form input {
+  flex: 1; min-width: 0; min-height: 48px; padding: 6px 0; border: 0; border-radius: 0;
+  background: transparent; color: var(--k-text); font: inherit; font-size: 20px; font-weight: 300;
+  font-variant-numeric: tabular-nums; color-scheme: dark;
+}
+.caelus-kahin-form input::placeholder { color: #b9c8d4; opacity: 1; }
+.caelus-kahin-form input:focus-visible { outline: none; }
+.caelus-kahin-form:focus-within { border-bottom-color: var(--k-live); }
+.caelus-kahin-links { display: flex; flex-wrap: wrap; gap: 0 22px; align-items: center; }
+.caelus-kahin-links .caelus-sea-plain,
+.caelus-kahin-wave-toggle { color: var(--k-text); text-align: left; align-self: flex-start; }
+
+.caelus-kahin-margins {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  margin: 0;
+  max-width: 560px;
+  font-variant-numeric: tabular-nums;
+}
+.caelus-kahin-margins > div { display: flex; flex-direction: column-reverse; min-width: 0; }
+.caelus-kahin-margins dt { font-size: 15px; line-height: 1.3; color: var(--k-quiet); }
+.caelus-kahin-margins dd {
+  margin: 0;
+  font-size: clamp(22px, 6.2cqi, 30px);
+  font-weight: 400;
+  line-height: 1.15;
+  color: var(--k-text);
+  white-space: nowrap;
+}
+.caelus-kahin-margins dd.is-broken { color: #ffb4a3; }
+.caelus-kahin-margins dd.is-unknown { color: var(--k-quiet); font-size: clamp(18px, 4.8cqi, 24px); }
+
+.caelus-kahin-bars {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 6px 0 12px;
+  max-width: 560px;
+  font-variant-numeric: tabular-nums;
+}
+.caelus-kahin-bar { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.caelus-kahin-bar-val { font-size: 14px; color: var(--k-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.caelus-kahin-bar-val.is-broken { color: #ffb4a3; }
+.caelus-kahin-bar-well {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  height: 76px;
+  background: rgba(238, 243, 247, 0.08);
+  border-bottom: 2px solid var(--k-text);
+}
+.caelus-kahin-bar-fill { display: block; width: 100%; background: linear-gradient(180deg, #57b9c0 0%, #0f4358 100%); transition: height 260ms ease-out; }
+.caelus-kahin-bar-fill.is-broken { background: #b8452f; height: 6% !important; }
+@media (prefers-reduced-motion: reduce) { .caelus-kahin-bar-fill { transition: none; } }
+.caelus-kahin-bar-label { font-size: 14px; color: var(--k-quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+@container (min-width: 760px) {
+  .caelus-sea.is-kahin .caelus-sea-gap { justify-content: flex-end; padding-right: 24px; }
+}
 
 @container (max-width: 759px) {
+  .caelus-sea.is-kahin { min-height: max(560px, calc(100svh - 120px)); }
   /* One line of suggestions that slides, so the sea stays in view. */
   .caelus-sea-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .caelus-sea-chips button { flex: none; white-space: nowrap; }
+  .caelus-kahin-presets { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .caelus-kahin-presets button { flex: none; white-space: nowrap; }
   /* An answer takes its room from the sea, so the next question stays on the screen. */
   /* The answer ends above the bright band of the horizon and scrolls when it has to. */
   .caelus-sea.is-answered .caelus-sea-says.is-long { max-height: calc(0.54 * clamp(520px, 78svh, 820px) - 164px); }
   /* The bright band above the horizon stays clear of words. */
-  .caelus-sea.is-answered .caelus-sea-gap { min-height: 64px; }
+  .caelus-sea.is-answered:not(.is-kahin) .caelus-sea-gap { min-height: 64px; }
 }
 
 @media (max-height: 700px) {
   @container (max-width: 759px) {
-    /* Short phone viewports (e.g. 360x640) keep the chip row clear of the fixed bottom tab bar. */
+    /* Short phone viewports (e.g. 360x640) keep every line clear of the fixed 56px bottom tab bar. */
     .caelus-sea { min-height: max(480px, calc(100svh - 128px)); }
+    .caelus-sea.is-kahin { min-height: calc(100svh - 120px); }
     .caelus-sea-talk { padding-bottom: 12px; }
+    .caelus-sea.is-kahin .caelus-sea-talk { padding: 4px 16px 8px; }
     .caelus-sea.is-answered .caelus-sea-says.is-long { max-height: 84px; }
-    .caelus-sea.is-answered .caelus-sea-gap { min-height: 48px; }
+    .caelus-sea.is-answered:not(.is-kahin) .caelus-sea-gap { min-height: 48px; }
+    .caelus-sea.is-kahin .caelus-sea-gap { padding: 4px 0 2px; }
+    .caelus-kahin-water-open { min-height: 6px; }
+    .caelus-kahin-water { gap: 0; margin-bottom: 2px; }
+    .caelus-sea.is-kahin .caelus-porthole-emblem { width: 64px !important; height: 64px !important; }
+    .caelus-sea-says.is-kahin { margin-top: 2px; font-size: 18px; line-height: 1.16; }
+    .caelus-kahin-margins dd { font-size: 20px; }
+    .caelus-kahin-margins dt { font-size: 14px; line-height: 1.15; }
+    .caelus-sea-why { margin-top: 0; }
+    .caelus-sea-from { margin-top: 0; line-height: 1.25; }
   }
 }
 

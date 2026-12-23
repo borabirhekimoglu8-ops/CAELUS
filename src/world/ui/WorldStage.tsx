@@ -43,6 +43,7 @@ import { MeasuredNote } from './MeasuredNote';
 import { DayTour } from './DayTour';
 import { HeightScale } from './HeightScale';
 import { ShipRoute } from './ShipRoute';
+import type { KahinArrivalPort } from '../../sea/kahinSea';
 import { WorldTimeBar } from './WorldTimeBar';
 import { mountLayers, type LayerStack } from '../layers/layer';
 import { createQualityLadder } from '../layers/quality';
@@ -182,7 +183,15 @@ export function WorldStage() {
   }, []);
   const [lastFix, setLastFix] = useState<FoundFix | null>(null);
   const [sea, setSea] = useState(false);
-  const closeSea = useCallback(() => setSea(false), []);
+  const [worldKahin, setWorldKahin] = useState<{
+    nonce: number;
+    arrivalPort: KahinArrivalPort | null;
+    arrivalEtaMs: number | null;
+  }>({ nonce: 0, arrivalPort: null, arrivalEtaMs: null });
+  const closeSea = useCallback(() => {
+    setSea(false);
+    setWorldKahin((prev) => ({ ...prev, arrivalPort: null, arrivalEtaMs: null }));
+  }, []);
   const [lightChoice, setLightChoice] = useState<LightChoice>(readLightChoice);
   const [sunHere, setSunHere] = useState<number>(0);
 
@@ -598,7 +607,19 @@ export function WorldStage() {
           </p>
         )}
         {stop.kind === 'ship' && selected && <ShipTime key={`time-${selected.mmsi}`} ship={selected} onView={setShipView} />}
-        {stop.kind === 'ship' && selected && <ShipRoute key={`route-${selected.mmsi}`} map={mapReady ? mapRef.current : null} ship={selected} waves={waves} ports={ports} />}
+        {stop.kind === 'ship' && selected && (
+          <ShipRoute
+            key={`route-${selected.mmsi}`}
+            map={mapReady ? mapRef.current : null}
+            ship={selected}
+            waves={waves}
+            ports={ports}
+            onOpenKahin={({ arrivalPort, arrivalEtaMs }) => {
+              setWorldKahin((prev) => ({ nonce: prev.nonce + 1, arrivalPort, arrivalEtaMs }));
+              setSea(true);
+            }}
+          />
+        )}
         {stop.kind === 'ship' && <ShipSheet key={stop.id} mmsi={stop.id ?? ''} ship={selected} myShips={myShips} model={ownModel} onModel={setOwnModel} />}
         </div>
         <div className="ws-extra">
@@ -655,7 +676,17 @@ export function WorldStage() {
       )}
       {sea && (
         <Suspense fallback={null}>
-          <CoreSea ships={list} point={picked} waveM={pickedHeight} timeMs={worldClock.get().atMs} onShip={(ship) => goRef.current(shipStop(ship))} onClose={closeSea} />
+          <CoreSea
+            ships={list}
+            point={picked}
+            waveM={pickedHeight}
+            timeMs={worldClock.get().atMs}
+            arrivalPort={worldKahin.arrivalPort}
+            arrivalEtaMs={worldKahin.arrivalEtaMs}
+            openKahinNonce={worldKahin.nonce}
+            onShip={(ship) => goRef.current(shipStop(ship))}
+            onClose={closeSea}
+          />
         </Suspense>
       )}
       {mapReady && !narrow && (

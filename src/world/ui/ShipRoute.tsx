@@ -7,12 +7,14 @@ import type maplibregl from 'maplibre-gl';
 import type { WaveGridFile } from '../../domain/seaLayers/grid';
 import { loadClientProjectionContext } from '../../domain/seaTwin/clientRouteContext';
 import type { ProjectionContext } from '../../domain/seaTwin/project';
-import { getActiveIntlLocale, pickLocaleText } from '../../i18n/activeLocale';
+import { getActiveIntlLocale, getActiveLocale, pickLocaleText } from '../../i18n/activeLocale';
+import { formatFluent } from '../../i18n/fluentEngine';
 import { portLabel, type Port } from '../data/ports';
 import type { SeaGrid } from '../data/seaGrid';
 import type { StageShip } from '../data/ships';
 import { drawRoute } from '../layers/route';
 import { highestOn, shipRoute, type NoRoute, type RoutePoint } from '../route/shipRoute';
+import type { KahinArrivalPort } from '../../sea/kahinSea';
 import { WaveProfile } from './WaveProfile';
 
 const hour = (ms: number) => new Date(ms).toLocaleString(getActiveIntlLocale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
@@ -26,7 +28,19 @@ const why = (reason: NoRoute, destination: string | null) =>
     no_sea_way: pickLocaleText({ tr: 'bu limana bir deniz yolu bulunamadı', en: 'no sea way to this port was found' }),
   })[reason];
 
-export function ShipRoute({ map, ship, waves, ports }: { map: maplibregl.Map | null; ship: StageShip; waves: SeaGrid<WaveGridFile> | null; ports: readonly Port[] }) {
+export function ShipRoute({
+  map,
+  ship,
+  waves,
+  ports,
+  onOpenKahin,
+}: {
+  map: maplibregl.Map | null;
+  ship: StageShip;
+  waves: SeaGrid<WaveGridFile> | null;
+  ports: readonly Port[];
+  onOpenKahin?: (target: { arrivalPort: KahinArrivalPort | null; arrivalEtaMs: number }) => void;
+}) {
   const [sea, setSea] = useState<ProjectionContext | 'failed' | null>(null);
   const [chosen, setChosen] = useState<number | null>(null);
   const wanted = ship.destination !== null;
@@ -78,6 +92,8 @@ export function ShipRoute({ map, ship, waves, ports }: { map: maplibregl.Map | n
   const worst = highestOn(route);
   const forecastEnd = file?.steps.at(-1)?.valid_utc;
   const source = waves?.status === 'ok' ? waves.source : null;
+  const destPort = ports.find((p) => p.unlocode === route.unlocode) ?? null;
+  const arrivalPoint = route.points.at(-1) ?? null;
   return (
     <div data-testid="world-stage-route" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       <strong style={{ fontSize: 16 }}>
@@ -92,6 +108,37 @@ export function ShipRoute({ map, ship, waves, ports }: { map: maplibregl.Map | n
         })}
       </span>
       <WaveProfile route={route} chosen={chosen} onChoose={setChosen} format={hour} />
+      {onOpenKahin && (
+        <button
+          type="button"
+          data-testid="world-route-open-kahin"
+          onClick={() =>
+            onOpenKahin({
+              arrivalPort: destPort
+                ? { lat: destPort.lat, lon: destPort.lon, name: destPort.name, unlocode: destPort.unlocode }
+                : arrivalPoint
+                  ? { lat: arrivalPoint.lat, lon: arrivalPoint.lon, name: portLabel(ports, route.unlocode), unlocode: route.unlocode }
+                  : null,
+              arrivalEtaMs: route.arrivalMs,
+            })
+          }
+          style={{
+            alignSelf: 'flex-start',
+            minHeight: 44,
+            padding: '8px 14px',
+            background: '#e2c68e',
+            color: '#0a1f30',
+            border: 0,
+            borderRadius: 0,
+            font: 'inherit',
+            fontSize: 14,
+            fontWeight: 600,
+            cursor: 'pointer',
+          }}
+        >
+          {formatFluent(getActiveLocale(), 'caelus-kahin-trigger')}
+        </button>
+      )}
       <span style={{ color: 'var(--sea-quiet)' }}>
         {pickLocaleText({ tr: 'Tahmin, seyir için kullanılmaz. Kesik çizgi: dalga bilinmiyor.', en: 'An estimate, not for navigation. Dashed: waves unknown.' })}
         {source && forecastEnd && ` ${source.model} · ${pickLocaleText({ tr: 'son saat', en: 'last hour' })} ${hour(Date.parse(forecastEnd))}${source.stale ? ` · ${pickLocaleText({ tr: 'eski', en: 'old' })}` : ''} · ${source.attribution}`}

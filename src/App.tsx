@@ -897,6 +897,14 @@ const AppInner: React.FC = () => {
   const { offlineMode, setOfflineMode, toggleOfflineMode } = useOfflineMode();
 
   const [assistantOpenPulse, _setAssistantOpenPulse] = useState(0);
+  const [kahinOpenNonce, setKahinOpenNonce] = useState(0);
+  const [kahinFromRoute, setKahinFromRoute] = useState(false);
+  const openKahinOnSea = useCallback((fromRoute = false) => {
+    setKahinFromRoute(fromRoute);
+    setScreen('home');
+    setHomeTab('passage');
+    setKahinOpenNonce((n) => n + 1);
+  }, []);
 
   // İşletme, Hız Ayarı, Rüzgâr ve Stres Parametreleri
   const [avgTicketFareEur, setAvgTicketFareEur] = useState<number>(38);
@@ -2133,6 +2141,7 @@ const AppInner: React.FC = () => {
               screenContext={assistantContext}
               dispatchers={assistantDispatchers}
               externalContextPrompt={externalCorePrompt}
+              onOpenKahin={() => openKahinOnSea(false)}
             />
           </div>
           <V7LivingMindHubLazy
@@ -2580,6 +2589,7 @@ const AppInner: React.FC = () => {
                   bridgeInspectorOpen={bridgeInspectorOpen}
                   onToggleBridgeInspector={() => setBridgeInspectorOpen((v) => !v)}
                   onToggleCommandShell={() => setCommandShellMode(true)}
+                  onOpenKahin={() => openKahinOnSea(true)}
                 />
                 )}
               </CaelusErrorBoundary>
@@ -2661,6 +2671,9 @@ const AppInner: React.FC = () => {
                           dispatchers={assistantDispatchers}
                           onOpenFull={() => setHomeTab('assistant')}
                           place={originPort ?? destinationPort}
+                          arrivalPort={destinationPort}
+                          openKahinNonce={kahinOpenNonce}
+                          onReturnToRoute={kahinFromRoute && activeRoute ? () => setScreen('passage') : null}
                         />
                       </Suspense>
                     ) : null
@@ -2912,6 +2925,7 @@ const AppInner: React.FC = () => {
               dispatchers={assistantDispatchers}
               externalOpenRequest={assistantOpenPulse}
               externalContextPrompt={externalCorePrompt}
+              onOpenKahin={() => openKahinOnSea(screen === 'passage')}
             />
           </Suspense>
         )}

@@ -11,6 +11,8 @@ interface RouteResultPanelProps {
   /** A selected ship whose record has no draft: margin and warnings would rest on a guessed draft, so they wait for it. */
   draftKnown?: boolean;
   onJumpToProgress: (ratio: number) => void;
+  /** Opens Kâhin on the sea ("Planımı ne bozar?") off the arrival port at arrival-time light and waves. */
+  onOpenKahin?: () => void;
 }
 
 interface RowProps {
@@ -36,7 +38,7 @@ const ResultRow: React.FC<RowProps> = ({ testId, label, value, why, tone = 'norm
  * Route screen's fixed result panel: the five answers a planner looks for first, each with its reason.
  * Hidden while a drawer, the bridge inspector or zen mode takes the right side.
  */
-export const RouteResultPanel: React.FC<RouteResultPanelProps> = ({ route, vesselSelected, draftKnown = true, onJumpToProgress }) => {
+export const RouteResultPanel: React.FC<RouteResultPanelProps> = ({ route, vesselSelected, draftKnown = true, onJumpToProgress, onOpenKahin }) => {
   const { locale, tf } = useI18n();
   const [open, setOpen] = useState(true);
   const summary = useMemo(() => summarizeRoute(route), [route]);
@@ -124,6 +126,16 @@ export const RouteResultPanel: React.FC<RouteResultPanelProps> = ({ route, vesse
             }
             why={tf('route-panel-warnings-why')}
           />
+          {onOpenKahin && (
+            <button
+              type="button"
+              className="caelus-route-result-kahin"
+              data-testid="route-open-kahin-btn"
+              onClick={onOpenKahin}
+            >
+              {tf('caelus-kahin-trigger')}
+            </button>
+          )}
         </div>
       )}
     </aside>
