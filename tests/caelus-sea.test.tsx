@@ -51,15 +51,6 @@ describe('CaelusSea', () => {
     expect(pitches.every((u) => (u as { pitch?: number }).pitch === undefined)).toBe(true);
   });
 
-  it('says nothing about voices before a question, so the first screen never shifts', async () => {
-    vi.stubGlobal('speechSynthesis', { getVoices: () => [], cancel: () => {}, speak: () => {} });
-    show();
-    await act(() => new Promise((done) => setTimeout(done, 2200)));
-    expect(screen.queryByText(/konuşma sesi yok/)).toBeNull();
-    fireEvent.click(screen.getAllByTestId('home-ask-chip')[0]);
-    expect(await screen.findByText(/konuşma sesi yok/)).toBeInTheDocument();
-  });
-
   it('says the greeting when asked to', async () => {
     show();
     fireEvent.click(await screen.findByTestId('caelus-sea-listen'));

@@ -251,7 +251,7 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, di
 
           {micNote ? <p className="caelus-sea-note" role="status">{micNote}</p> : null}
           {listening ? <p className="caelus-sea-note">{tf('caelus-sea-mic-title')}</p> : null}
-          {aloud && answer && speech.hasVoice === false ? <p className="caelus-sea-note">{tf('caelus-sea-no-voice')}</p> : null}
+          {aloud && speech.hasVoice === false ? <p className="caelus-sea-note">{tf('caelus-sea-no-voice')}</p> : null}
           {aloud && speech.problem ? <p className="caelus-sea-note">{`${tf('caelus-sea-voice-failed')} (${speech.problem})`}</p> : null}
 
           <div className="caelus-sea-chips" role="group" aria-label={tf('home-ask-chips-label')}>
