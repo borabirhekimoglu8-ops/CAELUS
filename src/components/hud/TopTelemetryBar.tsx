@@ -65,6 +65,7 @@ import { getModulesForSlot, useCarbonDaemonStore } from "../../modules/registry"
 import type { VisionModulesContextData } from "../../modules/types";
 import type { CompanyWhiteLabelBrand } from "../../domain/company/whiteLabelTheme";
 import { CompanyCoBrandBadge } from "../brand/CompanyCoBrandBadge";
+import { PortholeEmblem } from "../brand/PortholeEmblem";
 
 export interface BreadcrumbContext {
   portAuthority?: string | null;
@@ -519,18 +520,9 @@ export const TopTelemetryBar: React.FC<TopTelemetryBarProps> = ({
                 data-core-state={oceanIntroEnabled ? coreFaceState : "idle"}
                 style={{ width: "34px", height: "34px" }}
               >
-                <img
-                  src="/brand/caelus-logo.svg"
-                  alt="CAELUS"
-                  width={34}
-                  height={34}
-                  style={{
-                    display: "block",
-                    position: "relative",
-                    zIndex: 1,
-                    borderRadius: "0px",
-                    flexShrink: 0,
-                  }}
+                <PortholeEmblem
+                  size={34}
+                  testId="header-porthole-emblem"
                 />
               </span>
               <span

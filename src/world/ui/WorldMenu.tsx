@@ -12,6 +12,7 @@ import { searchWorld } from '../data/search';
 import type { StageShip } from '../data/ships';
 import { SCREEN_PATHS, WORLD_MENU } from '../menu';
 import { EXTRA_DRAWERS, moduleHref, OPERATIONAL_MODULES_15 } from '../../components/operationalModules';
+import { PortholeEmblem } from '../../components/brand/PortholeEmblem';
 
 interface Props {
   readonly ships: readonly StageShip[];
@@ -79,7 +80,7 @@ export function WorldMenu({ ships, ports, onShip, onPort, onFind }: Props) {
   return (
     <nav ref={bar} className="ws-menu" data-testid="world-menu" aria-label={pickLocaleText({ tr: 'Ana menü', en: 'Main menu' })}>
       <a href="#/world" className="ws-emblem" aria-label="CAELUS">
-        <img src="/brand/caelus-logo.svg" alt="" width={32} height={32} />
+        <PortholeEmblem size={32} alt="" testId="world-porthole-emblem" />
       </a>
       {WORLD_MENU.map((heading) => (
         <div key={heading.id} className="ws-menu-group">

@@ -87,36 +87,70 @@ export const OceanIntroOverlay: React.FC<OceanIntroOverlayProps> = ({
     }
     if (!visible) return;
 
-    // Anchor auto-completion to navigation start (clamped so freshly opened pages still show
-    // the full 2-3 s ocean scene while slow networkidle audits finish cleanly after 2.1 s).
-    const forcedFromUrl = shouldForceIntroFromUrl();
-    const effectiveDuration = forcedFromUrl ? Math.max(durationMs, 3000) : durationMs;
-    const navElapsed =
-      forceShow || forcedFromUrl || typeof performance === 'undefined'
-        ? 0
-        : Math.min(Math.max(0, performance.now()), 650);
-    const remainingTotal = Math.max(900, effectiveDuration - navElapsed);
-    const shrinkAt = Math.max(520, remainingTotal - 400);
+    // Advance viewing time across actually painted frames (clamping any single main-thread boot
+    // stall to <= 200 ms) so cold WebGL shader compilation never swallows the 2-3 s opening before
+    // the viewer or keyboard/pointer Skip control can see and interact with it.
+    const totalViewMs = Math.max(900, durationMs);
+    const shrinkAtMs = Math.max(520, totalViewMs - 400);
 
-    const shrinkTimer = window.setTimeout(() => {
+    const triggerDissolve = () => {
       setPhase('dissolve');
       if (!reduced && typeof document !== 'undefined' && typeof window !== 'undefined') {
-        const target =
-          document.querySelector<HTMLElement>('[data-testid="rail-sacred-logo"]') ??
-          document.querySelector<HTMLElement>('[data-testid="header-caelus-logo"]');
+        const candidates = [
+          document.querySelector<HTMLElement>('[data-testid="header-sacred-logo-halo"]'),
+          document.querySelector<HTMLElement>('[data-testid="rail-sacred-logo"]'),
+          document.querySelector<HTMLElement>('[data-testid="header-caelus-logo"]'),
+        ];
+        const target = candidates.find((el) => {
+          const r = el?.getBoundingClientRect();
+          return Boolean(r && r.width > 0 && r.height > 0);
+        });
         const rect = target?.getBoundingClientRect();
-        const targetCx = rect ? rect.left + rect.width / 2 : 28;
-        const targetCy = rect ? rect.top + rect.height / 2 : 84;
-        const dx = targetCx - window.innerWidth / 2;
-        const dy = targetCy - window.innerHeight / 2;
-        const scale = Math.max(0.14, (rect?.width ?? 28) / 186);
-        setShrinkTransform(`translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`);
+        const wrapRect = document
+          .querySelector<HTMLElement>('[data-testid="ocean-stage-emblem-wrap"]')
+          ?.getBoundingClientRect();
+        const fromCx = wrapRect ? wrapRect.left + wrapRect.width / 2 : window.innerWidth / 2;
+        const fromCy = wrapRect ? wrapRect.top + wrapRect.height / 2 : window.innerHeight * 0.36;
+        const fromSize = wrapRect && wrapRect.width > 0 ? wrapRect.width : 216;
+        const targetCx = rect ? rect.left + rect.width / 2 : 34;
+        const targetCy = rect ? rect.top + rect.height / 2 : 32;
+        const dx = targetCx - fromCx;
+        const dy = targetCy - fromCy;
+        const scale = Math.max(0.12, (rect?.width ?? 34) / fromSize);
+        setShrinkTransform(
+          `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`
+        );
       }
-    }, shrinkAt);
+    };
 
-    const doneTimer = window.setTimeout(() => {
-      dismiss();
-    }, remainingTotal);
+    let shrinkTimer = 0;
+    let doneTimer = 0;
+    let frameRaf = 0;
+
+    if (typeof window.requestAnimationFrame === 'function' && !reduced) {
+      let lastMs: number | null = null;
+      let viewedMs = 0;
+      let dissolved = false;
+      const step = (nowMs: number) => {
+        if (lastMs !== null) {
+          viewedMs += Math.min(200, Math.max(0, nowMs - lastMs));
+        }
+        lastMs = nowMs;
+        if (!dissolved && viewedMs >= shrinkAtMs) {
+          dissolved = true;
+          triggerDissolve();
+        }
+        if (viewedMs >= totalViewMs) {
+          dismiss();
+          return;
+        }
+        frameRaf = window.requestAnimationFrame(step);
+      };
+      frameRaf = window.requestAnimationFrame(step);
+    } else {
+      shrinkTimer = window.setTimeout(triggerDissolve, shrinkAtMs);
+      doneTimer = window.setTimeout(dismiss, totalViewMs);
+    }
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' || e.key === ' ' || e.key === 'Enter') {
@@ -135,6 +169,7 @@ export const OceanIntroOverlay: React.FC<OceanIntroOverlayProps> = ({
     window.addEventListener('pointerdown', onPointerDown, { capture: true });
 
     return () => {
+      if (frameRaf) window.cancelAnimationFrame(frameRaf);
       window.clearTimeout(shrinkTimer);
       window.clearTimeout(doneTimer);
       window.removeEventListener('keydown', onKeyDown, { capture: true });
@@ -162,7 +197,6 @@ export const OceanIntroOverlay: React.FC<OceanIntroOverlayProps> = ({
     >
       <OceanSceneSvgStage
         showEmblem={true}
-        emblemSizePx={186}
         emblemTransform={shrinkTransform}
         emblemOpacity={phase === 'dissolve' ? 0.85 : 1}
         testId="ocean-intro-stage"
@@ -179,20 +213,19 @@ export const OceanIntroOverlay: React.FC<OceanIntroOverlayProps> = ({
         }}
         style={{
           position: 'fixed',
-          top: '18px',
+          top: '14px',
           right: '20px',
           zIndex: 9960,
           pointerEvents: 'auto',
-          height: '32px',
-          padding: '0 14px',
+          minHeight: '44px',
+          padding: '0 16px',
           borderRadius: '0px',
           border: '1px solid #C4A66F',
           background: '#040B14',
           color: '#F5E7C6',
-          fontSize: '12px',
-          fontWeight: 700,
-          letterSpacing: '0.1em',
-          textTransform: 'uppercase',
+          fontSize: '14px',
+          fontWeight: 600,
+          letterSpacing: '0.08em',
           cursor: 'pointer',
         }}
       >
