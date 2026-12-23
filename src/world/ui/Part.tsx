@@ -6,7 +6,7 @@ export function Part({ id, title, children }: { id: string; title: string; child
   const [opened, setOpened] = useState(false);
   return (
     <details data-testid={id} onToggle={(e) => e.currentTarget.open && setOpened(true)}>
-      <summary style={{ cursor: 'pointer', color: '#57e0d2' }}>{title}</summary>
+      <summary style={{ cursor: 'pointer', color: 'var(--sea-live)' }}>{title}</summary>
       {opened && (
         <Suspense fallback={<p>{pickLocaleText({ tr: 'Yükleniyor…', en: 'Loading…' })}</p>}>
           {children}

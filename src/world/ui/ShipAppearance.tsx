@@ -17,7 +17,7 @@ const STAGES: Record<BuildStage, { tr: string; en: string }> = {
   building: { tr: 'Model kuruluyor…', en: 'Building the model…' },
 };
 
-const BUTTON = { background: 'transparent', color: '#e8f4f8', border: '1px solid #57e0d2', borderRadius: 0, padding: '6px 10px', fontSize: 14, cursor: 'pointer' } as const;
+const BUTTON = { background: 'transparent', color: 'var(--sea-text)', border: '1px solid var(--sea-live)', borderRadius: 0, padding: '6px 10px', fontSize: 14, cursor: 'pointer' } as const;
 
 /** Building a model takes the person twice: to say where the bow is, and to accept the result. */
 type Work =
@@ -81,7 +81,7 @@ export function ShipAppearance({ ship, imo, model, onModel }: { ship: StageShip;
       return { step: 'review' };
     });
 
-  const quiet = { color: '#9fb9c6' } as const;
+  const quiet = { color: 'var(--sea-quiet)' } as const;
   return (
     <div data-testid="world-stage-ship-look" data-look={look} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       {photo?.status === 'found' && (
@@ -98,7 +98,7 @@ export function ShipAppearance({ ship, imo, model, onModel }: { ship: StageShip;
             {photo.photo.pageUrl && (
               <>
                 {' · '}
-                <a href={photo.photo.pageUrl} target="_blank" rel="noreferrer" style={{ color: '#57e0d2' }}>
+                <a href={photo.photo.pageUrl} target="_blank" rel="noreferrer" style={{ color: 'var(--sea-live)' }}>
                   {pickLocaleText({ tr: 'Kaynak', en: 'Source' })}
                 </a>
               </>
@@ -146,7 +146,7 @@ export function ShipAppearance({ ship, imo, model, onModel }: { ship: StageShip;
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button type="button" onClick={() => void build(request, work.photo, 'left')} style={BUTTON}>{pickLocaleText({ tr: 'Solda', en: 'Left' })}</button>
             <button type="button" onClick={() => void build(request, work.photo, 'right')} style={BUTTON}>{pickLocaleText({ tr: 'Sağda', en: 'Right' })}</button>
-            <button type="button" onClick={() => setWork({ step: 'idle' })} style={{ ...BUTTON, borderColor: '#2b5873' }}>{pickLocaleText({ tr: 'Vazgeç', en: 'Cancel' })}</button>
+            <button type="button" onClick={() => setWork({ step: 'idle' })} style={{ ...BUTTON, borderColor: 'var(--sea-coast)' }}>{pickLocaleText({ tr: 'Vazgeç', en: 'Cancel' })}</button>
           </div>
         </div>
       )}
@@ -169,7 +169,7 @@ export function ShipAppearance({ ship, imo, model, onModel }: { ship: StageShip;
               onModel(null);
               setWork({ step: 'idle' });
             }}
-            style={{ ...BUTTON, borderColor: '#2b5873' }}
+            style={{ ...BUTTON, borderColor: 'var(--sea-coast)' }}
           >
             {pickLocaleText({ tr: 'Hayır, kaldır', en: 'No, remove it' })}
           </button>

@@ -12,7 +12,7 @@ export function ShipList({ ships, onPick }: { ships: readonly StageShip[]; onPic
       <ol style={{ margin: 0, padding: 0, listStyle: 'none', maxHeight: '35vh', overflowY: 'auto' }}>
         {sorted.map((ship) => (
           <li key={ship.mmsi}>
-            <button type="button" onClick={() => onPick(ship)} style={{ background: 'transparent', color: '#eef3f7', border: 0, borderRadius: 0, padding: '4px 0', fontSize: 14, cursor: 'pointer', textAlign: 'left' }}>
+            <button type="button" onClick={() => onPick(ship)} style={{ background: 'transparent', color: 'var(--sea-text)', border: 0, borderRadius: 0, padding: '4px 0', fontSize: 14, cursor: 'pointer', textAlign: 'left' }}>
               {ship.name}
             </button>
           </li>

@@ -6,18 +6,29 @@
 import type maplibregl from 'maplibre-gl';
 import type { WaveGridFile } from '../../domain/seaLayers/grid';
 import { stepNear } from '../data/seaGrid';
+import { windBracket as timeBracket } from './wind';
 import type { WorldLayer } from './layer';
 
-/** Height in metres to red, green, blue. */
+/** Height in metres to red, green, blue. Up to 15 m, so that a big storm is not flat white. */
 const RAMP: ReadonlyArray<readonly [number, number, number, number]> = [
-  [0, 10, 42, 74], [1, 20, 80, 122], [2.5, 44, 134, 176], [4, 143, 208, 224], [6, 238, 246, 250],
+  [0, 10, 42, 74], [1.5, 20, 80, 122], [4, 44, 134, 176], [8, 143, 208, 224], [15, 238, 246, 250],
 ];
 
-export function waveColour(h: number): [number, number, number] {
-  const i = RAMP.findIndex(([at]) => h <= at);
-  if (i === 0) return [RAMP[0]![1], RAMP[0]![2], RAMP[0]![3]];
-  if (i < 0) return [RAMP.at(-1)![1], RAMP.at(-1)![2], RAMP.at(-1)![3]];
-  const [a, b] = [RAMP[i - 1]!, RAMP[i]!];
+/** On a light chart calm water is pale and a storm deep; on the bridge only red light is left. */
+const RAMPS: Record<WaveLook, typeof RAMP> = {
+  dark: RAMP,
+  day: [[0, 207, 223, 228], [1.5, 160, 197, 212], [4, 104, 158, 185], [8, 44, 110, 148], [15, 16, 54, 92]],
+  bridge: [[0, 10, 1, 0], [1.5, 26, 4, 2], [4, 56, 10, 5], [8, 104, 26, 16], [15, 190, 60, 40]],
+};
+
+export type WaveLook = 'dark' | 'day' | 'bridge';
+
+export function waveColour(h: number, look: WaveLook = 'dark'): [number, number, number] {
+  const ramp = RAMPS[look];
+  const i = ramp.findIndex(([at]) => h <= at);
+  if (i === 0) return [ramp[0]![1], ramp[0]![2], ramp[0]![3]];
+  if (i < 0) return [ramp.at(-1)![1], ramp.at(-1)![2], ramp.at(-1)![3]];
+  const [a, b] = [ramp[i - 1]!, ramp[i]!];
   const k = (h - a[0]) / (b[0] - a[0]);
   return [1, 2, 3].map((j) => Math.round(a[j]! + (b[j]! - a[j]!) * k)) as [number, number, number];
 }
@@ -50,13 +61,34 @@ export function fillCoast(values: ReadonlyArray<number | null>, nlat: number, nl
   return field;
 }
 
+/** Which two steps to draw between, and how far along in sixths; outside the model times, the nearest step. */
+export function waveMix(validUtc: readonly string[], atMs: number): { from: number; to: number; part: number } | null {
+  const between = timeBracket(validUtc, atMs);
+  if (!between) {
+    const near = stepNear(validUtc, atMs);
+    return near === null ? null : { from: near, to: near, part: 0 };
+  }
+  return { from: between.from, to: between.to, part: Math.round(between.part * 6) / 6 };
+}
+
+/** Metres between two steps; where only one of them has a value, that one. */
+function heightsAt(file: WaveGridFile, from: number, to: number, part: number): ReadonlyArray<number | null> {
+  const a = file.steps[from]?.wave_height_m ?? [];
+  const b = file.steps[to]?.wave_height_m ?? [];
+  if (part === 0) return a;
+  return a.map((v, i) => {
+    const w = b[i] ?? null;
+    return v === null ? w : w === null ? v : v + (w - v) * part;
+  });
+}
+
 /** Cubic B-spline weights of the four cells around a point `t` of the way between the middle two. */
 const spline = (t: number) => [(1 - t) ** 3 / 6, (3 * t ** 3 - 6 * t ** 2 + 4) / 6, (-3 * t ** 3 + 3 * t ** 2 + 3 * t + 1) / 6, t ** 3 / 6];
 
 /** The wave field as a Web Mercator square of RGBA; clear where the grid has nothing. */
-export function waveField(file: WaveGridFile, step: number, size: number): Uint8ClampedArray {
+export function waveField(file: WaveGridFile, step: number, size: number, to = step, part = 0, look: WaveLook = 'dark'): Uint8ClampedArray {
   const { nlat, nlon, lat_min, lon_min, step_deg } = file;
-  const field = fillCoast(file.steps[step]?.wave_height_m ?? [], nlat, nlon);
+  const field = fillCoast(heightsAt(file, step, to, part), nlat, nlon);
   const pixels = new Uint8ClampedArray(size * size * 4);
   for (let row = 0; row < size; row++) {
     const lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (row + 0.5)) / size))) * 180) / Math.PI;
@@ -81,19 +113,19 @@ export function waveField(file: WaveGridFile, step: number, size: number): Uint8
         }
       }
       if (weight < 0.5) continue;
-      pixels.set([...waveColour(sum / weight), 255], (row * size + column) * 4);
+      pixels.set([...waveColour(sum / weight, look), 255], (row * size + column) * 4);
     }
   }
   return pixels;
 }
 
-function paint(file: WaveGridFile, step: number, size: number): string | null {
+function paint(file: WaveGridFile, mix: { from: number; to: number; part: number }, size: number, look: WaveLook): string | null {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
   const context = canvas.getContext('2d');
   if (!context) return null;
   const image = context.createImageData(size, size);
-  image.data.set(waveField(file, step, size));
+  image.data.set(waveField(file, mix.from, size, mix.to, mix.part, look));
   context.putImageData(image, 0, 0);
   return canvas.toDataURL();
 }
@@ -107,6 +139,7 @@ export interface WaveLayer extends WorldLayer<maplibregl.Map> {
   setGrid(file: WaveGridFile | null): void;
   /** The model step on show, `null` when the grid does not reach the world's time. */
   step(): number | null;
+  setLook(look: WaveLook): void;
 }
 
 const ID = 'world-waves';
@@ -119,14 +152,18 @@ export function createWaveLayer(before: string): WaveLayer {
   let shown: number | null = null;
   let drawn = '';
   let under = before;
+  let look: WaveLook = 'dark';
 
   const draw = () => {
-    shown = grid && atMs !== null ? stepNear(grid.steps.map((s) => s.valid_utc), atMs) : null;
+    const times = grid?.steps.map((s) => s.valid_utc) ?? [];
+    // Numbers are read from the nearest model step; only the light moves smoothly between steps.
+    shown = atMs !== null ? stepNear(times, atMs) : null;
+    const mix = atMs !== null ? waveMix(times, atMs) : null;
     if (!map) return;
-    const key = grid && shown !== null ? `${grid.generated_utc}|${shown}|${size}` : '';
+    const key = grid && mix ? `${grid.generated_utc}|${mix.from}|${mix.to}|${mix.part}|${size}|${look}` : '';
     if (key === drawn) return;
     drawn = key;
-    const url = grid && shown !== null ? paint(grid, shown, size) : null;
+    const url = grid && mix ? paint(grid, mix, size, look) : null;
     if (!url) {
       if (map.getLayer(ID)) map.setLayoutProperty(ID, 'visibility', 'none');
       return;
@@ -161,6 +198,10 @@ export function createWaveLayer(before: string): WaveLayer {
       draw();
     },
     step: () => shown,
+    setLook(next) {
+      look = next;
+      draw();
+    },
     dispose() {
       if (map?.getLayer(ID)) map.removeLayer(ID);
       if (map?.getSource(ID)) map.removeSource(ID);

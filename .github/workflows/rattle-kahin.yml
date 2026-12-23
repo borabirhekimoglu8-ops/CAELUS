@@ -1,0 +1,29 @@
+name: Kâhin proofs (Rattle / AnTT)
+
+# Only when the proofs or the program change: building the proof checker takes about 25 minutes.
+on:
+  pull_request:
+    paths:
+      - "verification/rattle-kahin/**"
+      - ".github/workflows/rattle-kahin.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rattle-kahin-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  proofs:
+    name: Kâhin proofs
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Check the proofs and the 300 cases with AnTT
+        run: ./verification/rattle-kahin/build.sh proofs
+      - name: The generated cases are the committed ones
+        run: git diff --exit-code verification/rattle-kahin

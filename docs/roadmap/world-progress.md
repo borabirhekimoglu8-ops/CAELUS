@@ -25,6 +25,7 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | 2.8 | The opening sentence | merged (PR 248) |
 | 2.x | Waves, wind and storms reach the world stage with `sea_layers` off | merged (PR 250) |
 | 2.y | The sea light is one smooth image, not a circle per cell | merged (PR 254) |
+| 2.z | The land as a satellite sees it, under the sea light and the ships | in review |
 | 3.1 | Region: ships by state, counts with their time | merged (PR 253) |
 | 3.4 | An unknown hull type is never drawn as ropax | merged (PR 251) |
 | 3.2 | Ship: the hull fills the view; facts with trust dots; certificates and ship functions beside it | merged (PR 256) |
@@ -39,6 +40,7 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | 6.3, 6.5, 6.6 | Port-call Notary: split view, verification page, PDF and JSON export | todo |
 | 7.1–7.6 (core) | Wait Killer: gate, speeds, contract check, Z3 rules, ledger in `src/domain/waitKiller/`; no screen | in review |
 | 7.1–7.6 (screens) | Wait Killer on the world, ledger storage and company access | todo |
+| Design (living sea, owner 22 Dec) | Wave light to 15 m (PR 282); words without boxes and the phone layout (PR 287); day, dusk, night and bridge light | in review |
 | 8.1–8.4 | The screen that draws itself | todo |
 | 9.1–9.3 | Two sides, one room | todo |
 | 10 | Second eye from space | todo |

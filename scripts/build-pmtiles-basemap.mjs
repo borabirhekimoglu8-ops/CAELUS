@@ -79,51 +79,80 @@ function bboxOfMercPoints(pts) {
 
 // ─────────────────────────── Clipping & Simplification ───────────────────────────
 
-function clipPolygonAxis(ring, k1, k2, axis) {
-  if (ring.length < 3) return [];
+/**
+ * The part of a polygon (outer ring and holes together) on one side of an axis-aligned line, as
+ * separate closed rings. Where the line cuts the shape several times, each piece gets a ring of its
+ * own: one ring that runs back and forth along the line is filled wrongly by the map's triangulator.
+ */
+function clipRingsHalf(rings, limit, axis, keepAbove) {
+  const inside = (p) => (keepAbove ? p[axis] >= limit : p[axis] <= limit);
+  const other = 1 - axis;
   const out = [];
-  const len = ring.length;
-  for (let i = 0; i < len; i++) {
-    const a = ring[i];
-    const b = ring[(i + 1) % len];
-    const va = a[axis];
-    const vb = b[axis];
-    const aIn = va >= k1 && va <= k2;
-    const bIn = vb >= k1 && vb <= k2;
-
-    if (va < k1) {
-      if (vb >= k1) {
-        const t = (k1 - va) / (vb - va);
-        out.push(axis === 0 ? [k1, a[1] + (b[1] - a[1]) * t] : [a[0] + (b[0] - a[0]) * t, k1]);
-      }
-    } else if (va > k2) {
-      if (vb <= k2) {
-        const t = (k2 - va) / (vb - va);
-        out.push(axis === 0 ? [k2, a[1] + (b[1] - a[1]) * t] : [a[0] + (b[0] - a[0]) * t, k2]);
-      }
-    } else {
-      out.push(a);
+  const chains = [];
+  for (const ring of rings) {
+    const start = ring.findIndex((p, i) => !inside(p) && inside(ring[(i + 1) % ring.length]));
+    if (start < 0) {
+      if (ring.length >= 3 && inside(ring[0])) out.push(ring);
+      continue;
     }
-
-    if (aIn && !bIn) {
-      const bound = vb < k1 ? k1 : k2;
-      const t = (bound - va) / (vb - va);
-      out.push(
-        axis === 0 ? [bound, a[1] + (b[1] - a[1]) * t] : [a[0] + (b[0] - a[0]) * t, bound]
-      );
+    let chain = null;
+    for (let i = 0; i < ring.length; i++) {
+      const a = ring[(start + i) % ring.length];
+      const b = ring[(start + i + 1) % ring.length];
+      if (inside(a) !== inside(b)) {
+        const t = (limit - a[axis]) / (b[axis] - a[axis]);
+        const cut = [];
+        cut[axis] = limit;
+        cut[other] = a[other] + (b[other] - a[other]) * t;
+        if (chain) {
+          chain.push(cut);
+          chains.push(chain);
+          chain = null;
+        } else chain = [cut];
+      }
+      if (chain && inside(b)) chain.push(b);
     }
+  }
+  // Along the line the shape is entered and left in turn, so neighbouring cuts belong together.
+  const cuts = chains.flatMap((chain, id) => [
+    { id, end: false, at: chain[0][other] },
+    { id, end: true, at: chain[chain.length - 1][other] },
+  ]).sort((a, b) => a.at - b.at);
+  const mate = new Map();
+  for (let i = 0; i + 1 < cuts.length; i += 2) {
+    const [a, b] = [cuts[i], cuts[i + 1]];
+    mate.set(`${a.id}/${a.end}`, b);
+    mate.set(`${b.id}/${b.end}`, a);
+  }
+  const used = new Set();
+  for (let first = 0; first < chains.length; first++) {
+    if (used.has(first)) continue;
+    const ring = [];
+    let id = first;
+    while (!used.has(id)) {
+      used.add(id);
+      ring.push(...chains[id]);
+      const next = mate.get(`${id}/true`);
+      // Two ends that meet mean the source ring crosses itself: close what there is.
+      if (!next || next.end) break;
+      id = next.id;
+    }
+    if (ring.length >= 3) out.push(ring);
   }
   return out;
 }
 
-function clipPolygonToTile(ring) {
+export function clipRingsToTile(rings) {
   const lo = -TILE_BUFFER;
   const hi = EXTENT + TILE_BUFFER;
-  let clipped = clipPolygonAxis(ring, lo, hi, 0);
-  if (clipped.length < 3) return [];
-  clipped = clipPolygonAxis(clipped, lo, hi, 1);
-  if (clipped.length < 3) return [];
-  return clipped;
+  const open = rings.map((ring) => {
+    const [a, b] = [ring[0], ring[ring.length - 1]];
+    return a[0] === b[0] && a[1] === b[1] ? ring.slice(0, -1) : ring;
+  });
+  let clipped = clipRingsHalf(open, lo, 0, true);
+  clipped = clipRingsHalf(clipped, hi, 0, false);
+  clipped = clipRingsHalf(clipped, lo, 1, true);
+  return clipRingsHalf(clipped, hi, 1, false);
 }
 
 function clipLineToTile(line) {
@@ -226,6 +255,34 @@ function signedAreaScreen(ring) {
     area += (ring[j][0] + ring[i][0]) * (ring[j][1] - ring[i][1]);
   }
   return area;
+}
+
+const ringHolds = ([px, py], ring) => {
+  let odd = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ax, ay] = ring[i];
+    const [bx, by] = ring[j];
+    if (ay > py !== by > py && px < ((bx - ax) * (py - ay)) / (by - ay) + ax) odd = !odd;
+  }
+  return odd;
+};
+
+/** A polygon's pieces in one tile, each `[outer ring, ...holes]` in tile units and MVT winding. */
+export function polygonsInTile(rings, z, x, y) {
+  const projected = rings.map((ring) => projectRingToTile(ring, z, x, y));
+  const outerSign = Math.sign(signedAreaScreen(projected[0]));
+  const outers = [];
+  const holes = [];
+  for (const ring of clipRingsToTile(projected)) {
+    const q = quantizeAndDedupe(ring, true);
+    const area = q.length < 3 ? 0 : signedAreaScreen(q);
+    if (Math.abs(area) < 4) continue;
+    const isOuter = Math.sign(area) === outerSign;
+    // MVT: exterior rings negative in this formula, holes positive.
+    if (isOuter ? area > 0 : area < 0) q.reverse();
+    (isOuter ? outers : holes).push(q);
+  }
+  return outers.map((outer) => [outer, ...holes.filter((hole) => ringHolds(hole[0], outer))]);
 }
 
 // ─────────────────────────── Protobuf & MVT v2 Encoder ───────────────────────────
@@ -650,23 +707,7 @@ async function main() {
     const landFeats = [];
     for (const item of landPolys) {
       if (!bboxIntersects(item.bbox, paddedBounds)) continue;
-      const geoms = [];
-      for (let rIdx = 0; rIdx < item.rings.length; rIdx++) {
-        const proj = projectRingToTile(item.rings[rIdx], z, x, y);
-        const clipped = clipPolygonToTile(proj);
-        const q = quantizeAndDedupe(clipped, true);
-        if (q.length < 3) continue;
-        const area = signedAreaScreen(q);
-        if (Math.abs(area) < 4) continue;
-        // MVT exterior rings must be clockwise (negative signedAreaScreen with our formula => reverse if needed)
-        // Standard shoelace sum((x1+x2)*(y1-y2)) > 0 means CCW in screen Y-down; MVT exterior wants CW (< 0)
-        const wantCw = rIdx === 0;
-        if ((wantCw && area > 0) || (!wantCw && area < 0)) {
-          q.reverse();
-        }
-        geoms.push(q);
-      }
-      if (geoms.length > 0) {
+      for (const geoms of polygonsInTile(item.rings, z, x, y)) {
         landFeats.push({ type: 3, geoms, props: { kind: 'land' } });
       }
     }
@@ -688,14 +729,10 @@ async function main() {
     const ecaFeats = [];
     for (const item of ecaPolys) {
       if (!bboxIntersects(item.bbox, paddedBounds)) continue;
-      const proj = projectRingToTile(item.rings[0], z, x, y);
-      const clipped = clipPolygonToTile(proj);
-      const q = quantizeAndDedupe(clipped, true);
-      if (q.length >= 3 && Math.abs(signedAreaScreen(q)) >= 4) {
-        if (signedAreaScreen(q) > 0) q.reverse();
+      for (const geoms of polygonsInTile(item.rings.slice(0, 1), z, x, y)) {
         ecaFeats.push({
           type: 3,
-          geoms: [q],
+          geoms,
           props: {
             id: String(item.props.id || 'ECA'),
             name: String(item.props.name || 'ECA Zone'),
@@ -808,7 +845,9 @@ async function main() {
   );
 }
 
-main().catch((err) => {
-  process.stderr.write(`[build-pmtiles-basemap] FAILED: ${err instanceof Error ? err.message : String(err)}\n`);
-  process.exit(1);
-});
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((err) => {
+    process.stderr.write(`[build-pmtiles-basemap] FAILED: ${err instanceof Error ? err.message : String(err)}\n`);
+    process.exit(1);
+  });
+}

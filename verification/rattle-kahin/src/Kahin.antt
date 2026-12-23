@@ -1,0 +1,274 @@
+-- CAELUS Kâhin: the smallest upset that breaks a port call, one answer for each rule, and its proof.
+-- The Rattle program is ../rt/kahin/main.rt. Times are whole minutes, heights whole centimetres.
+from Prim.Native.Nat use suc, ℕ, ◌+◌, ◌-◌, ◌≤◌, ◌<◌
+from native.Bool use leb, leb-eq-false_iff, leb-eq-true_iff, ltb, ltb-eq-false_iff, ltb-eq-true_iff
+from std.Bool use Bool, cond, false, true
+from std.List use List, [], ◌∷◌
+from std.Logic use inl, inr, ◌⊎◌
+from std.Option use Option, none, none-ne-some, some, some-injective, some-ne-none
+from std.Path use ap, refl, subst, sym, ◌≡◌
+
+-- ── The rules, in plain mathematics
+
+abbrev pub later : ℕ → ℕ → ℕ
+later a b = cond (leb a b) b a
+
+-- 1. The ship arrives before the berth window closes.
+abbrev pub InWindow : (eta closes delay : ℕ) → Type 0
+InWindow eta closes delay = eta + delay ≤ closes
+
+-- 2. The certificate that ends first is valid until the ship leaves. She berths when she has arrived and
+-- the berth is open.
+abbrev pub CertValid : (eta opens stay cert delay longer : ℕ) → Type 0
+CertValid eta opens stay cert delay longer = later (eta + delay) opens + stay + longer ≤ cert
+
+-- 3. The margin under the keel is kept.
+abbrev pub Afloat : (draft margin depth loss : ℕ) → Type 0
+Afloat draft margin depth loss = draft + margin + loss ≤ depth
+
+-- 4. The waves stay within the owner's limit.
+abbrev pub Calm : (wave limit rise : ℕ) → Type 0
+Calm wave limit rise = wave + rise ≤ limit
+
+-- `n` breaks the rule, and nothing smaller does.
+abbrev pub Smallest : (rule : ℕ → Type 0) → ℕ → Type 0
+Smallest rule n = (rule n → ⊥) × ((j : ℕ) → j < n → rule j)
+
+-- ── The program
+
+unfoldable pub first_over : (base bound : ℕ) → ℕ
+first_over base bound = cond (ltb bound base) 0 (bound - base + 1)
+
+unfoldable pub cert_over : (eta opens stay cert : ℕ) → ℕ
+cert_over e o s x = cond (ltb x (o + s)) 0 (first_over (e + s) x)
+
+-- `none` is "unknown".
+unfoldable pub with₂ : (ℕ → ℕ → ℕ) → Option ℕ → Option ℕ → Option ℕ
+with₂ f (some a) (some b) = some (f a b)
+with₂ f none _ = none
+with₂ f (some _) none = none
+
+unfoldable pub with₃ : (ℕ → ℕ → ℕ → ℕ) → Option ℕ → Option ℕ → Option ℕ → Option ℕ
+with₃ f (some a) b c = with₂ (f a) b c
+with₃ f none _ _ = none
+
+unfoldable pub with₄ : (ℕ → ℕ → ℕ → ℕ → ℕ) → Option ℕ → Option ℕ → Option ℕ → Option ℕ → Option ℕ
+with₄ f (some a) b c d = with₃ (f a) b c d
+with₄ f none _ _ _ = none
+
+abbrev pub window_delay : (eta closes : Option ℕ) → Option ℕ
+window_delay = with₂ first_over
+
+abbrev pub cert_delay : (eta opens stay cert : Option ℕ) → Option ℕ
+cert_delay = with₄ cert_over
+
+abbrev pub cert_stay : (eta opens stay cert : Option ℕ) → Option ℕ
+cert_stay = with₄ (λ e o s x. first_over (later e o + s) x)
+
+abbrev pub water_loss : (draft margin depth : Option ℕ) → Option ℕ
+water_loss = with₃ (λ d m w. first_over (d + m) w)
+
+abbrev pub wave_rise : (wave limit : Option ℕ) → Option ℕ
+wave_rise = with₂ first_over
+
+-- The certificate that ends first, with its place. One unknown date makes it unknown, and so does an empty list.
+unfoldable pub earliest_from : (best place next : ℕ) → List (Option ℕ) → Option (ℕ × ℕ)
+earliest_from best place next [] = some (best, place)
+earliest_from best place next (none ∷ cs) = none
+earliest_from best place next (some c ∷ cs) =
+  cond (ltb c best) (earliest_from c next (suc next) cs) (earliest_from best place (suc next) cs)
+
+unfoldable pub earliest : List (Option ℕ) → Option (ℕ × ℕ)
+earliest [] = none
+earliest (none ∷ cs) = none
+earliest (some c ∷ cs) = earliest_from c 0 1 cs
+
+-- The least delay over the rules that are known.
+pub data Delay : Type 0 where
+  unknown : Delay
+  partly : (delay rule : ℕ) → Delay
+  full : (delay rule : ℕ) → Delay
+
+unfoldable pub first_delay : (window cert : Option ℕ) → Delay
+first_delay (some w) (some x) = cond (leb w x) (full w 1) (full x 2)
+first_delay (some w) none = partly w 1
+first_delay none (some x) = partly x 2
+first_delay none none = unknown
+
+-- ── What is proved. First of numbers
+
+first_over_smallest : (base bound : ℕ) → Smallest (λ n. base + n ≤ bound) (first_over base bound)
+unfolding first_over
+first_over_smallest base bound = (grind, λ j h. grind)
+
+pub window_smallest : (e c : ℕ) → Smallest (InWindow e c) (first_over e c)
+window_smallest e c = first_over_smallest e c
+
+pub cert_delay_smallest : (e o s x : ℕ) → Smallest (λ d. CertValid e o s x d 0) (cert_over e o s x)
+unfolding cert_over first_over
+cert_delay_smallest e o s x = (grind, λ j h. grind)
+
+pub cert_stay_smallest : (e o s x : ℕ) → Smallest (λ n. CertValid e o s x 0 n) (first_over (later e o + s) x)
+unfolding first_over
+cert_stay_smallest e o s x = (grind, λ j h. grind)
+
+pub water_smallest : (d m w : ℕ) → Smallest (Afloat d m w) (first_over (d + m) w)
+water_smallest d m w = first_over_smallest (d + m) w
+
+pub wave_smallest : (v l : ℕ) → Smallest (Calm v l) (first_over v l)
+wave_smallest v l = first_over_smallest v l
+
+-- ── Then of the answers, with inputs that may be unknown
+
+-- PROMISE 1. A number comes only from known inputs, and it is the smallest delay that misses the window.
+pub window_promise : (eta closes : Option ℕ) (n : ℕ) → window_delay eta closes ≡ some n
+  → (e : ℕ) × (c : ℕ) × (eta ≡ some e) × (closes ≡ some c) × Smallest (InWindow e c) n
+unfolding with₂
+window_promise (some e) (some c) n p =
+  (e, c, refl, refl, subst (Smallest (InWindow e c)) (some-injective _ n p) (window_smallest e c))
+window_promise none _ n p = absurd (none-ne-some n p)
+window_promise (some _) none n p = absurd (none-ne-some n p)
+
+abbrev pub Known₄ : (a b c d : Option ℕ) → (ℕ → ℕ → ℕ → ℕ → Type 0) → Type 0
+Known₄ a b c d P =
+  (x : ℕ) × (y : ℕ) × (z : ℕ) × (w : ℕ) × (a ≡ some x) × (b ≡ some y) × (c ≡ some z) × (d ≡ some w) × P x y z w
+
+known₄ : (f : ℕ → ℕ → ℕ → ℕ → ℕ) (P : ℕ → ℕ → ℕ → ℕ → ℕ → Type 0)
+  → ((x y z w : ℕ) → P x y z w (f x y z w)) → (a b c d : Option ℕ) (n : ℕ) → with₄ f a b c d ≡ some n
+  → Known₄ a b c d (λ x y z w. P x y z w n)
+unfolding with₄ with₃ with₂
+known₄ f P h (some x) (some y) (some z) (some w) n p =
+  (x, y, z, w, refl, refl, refl, refl, subst (P x y z w) (some-injective _ n p) (h x y z w))
+known₄ f P h none _ _ _ n p = absurd (none-ne-some n p)
+known₄ f P h (some _) none _ _ n p = absurd (none-ne-some n p)
+known₄ f P h (some _) (some _) none _ n p = absurd (none-ne-some n p)
+known₄ f P h (some _) (some _) (some _) none n p = absurd (none-ne-some n p)
+
+-- PROMISE 2. The same for the certificate, by delay and by a longer stay.
+pub cert_delay_promise : (eta opens stay cert : Option ℕ) (n : ℕ) → cert_delay eta opens stay cert ≡ some n
+  → Known₄ eta opens stay cert (λ e o s x. Smallest (λ d. CertValid e o s x d 0) n)
+cert_delay_promise = known₄ cert_over (λ e o s x n. Smallest (λ d. CertValid e o s x d 0) n) cert_delay_smallest
+
+pub cert_stay_promise : (eta opens stay cert : Option ℕ) (n : ℕ) → cert_stay eta opens stay cert ≡ some n
+  → Known₄ eta opens stay cert (λ e o s x. Smallest (λ l. CertValid e o s x 0 l) n)
+cert_stay_promise =
+  known₄ (λ e o s x. first_over (later e o + s) x) (λ e o s x n. Smallest (λ l. CertValid e o s x 0 l) n)
+    cert_stay_smallest
+
+-- PROMISE 3. The same for water and for waves.
+pub water_promise : (draft margin depth : Option ℕ) (n : ℕ) → water_loss draft margin depth ≡ some n
+  → (d : ℕ) × (m : ℕ) × (w : ℕ) × (draft ≡ some d) × (margin ≡ some m) × (depth ≡ some w) × Smallest (Afloat d m w) n
+unfolding with₃ with₂
+water_promise (some d) (some m) (some w) n p =
+  (d, m, w, refl, refl, refl, subst (Smallest (Afloat d m w)) (some-injective _ n p) (water_smallest d m w))
+water_promise none _ _ n p = absurd (none-ne-some n p)
+water_promise (some _) none _ n p = absurd (none-ne-some n p)
+water_promise (some _) (some _) none n p = absurd (none-ne-some n p)
+
+pub wave_promise : (wave limit : Option ℕ) (n : ℕ) → wave_rise wave limit ≡ some n
+  → (v : ℕ) × (l : ℕ) × (wave ≡ some v) × (limit ≡ some l) × Smallest (Calm v l) n
+unfolding with₂
+wave_promise (some v) (some l) n p =
+  (v, l, refl, refl, subst (Smallest (Calm v l)) (some-injective _ n p) (wave_smallest v l))
+wave_promise none _ n p = absurd (none-ne-some n p)
+wave_promise (some _) none n p = absurd (none-ne-some n p)
+
+-- PROMISE 4. "Unknown" comes only from an input that is unknown.
+pub window_unknown : (eta closes : Option ℕ) → window_delay eta closes ≡ none → (eta ≡ none) ⊎ (closes ≡ none)
+unfolding with₂
+window_unknown (some e) (some c) p = absurd (some-ne-none _ p)
+window_unknown none _ p = inl refl
+window_unknown (some _) none p = inr refl
+
+pub cert_unknown : (eta opens stay cert : Option ℕ) → cert_delay eta opens stay cert ≡ none
+  → (eta ≡ none) ⊎ (opens ≡ none) ⊎ (stay ≡ none) ⊎ (cert ≡ none)
+unfolding with₄ with₃ with₂
+cert_unknown (some _) (some _) (some _) (some _) p = absurd (some-ne-none _ p)
+cert_unknown none _ _ _ p = inl refl
+cert_unknown (some _) none _ _ p = inr (inl refl)
+cert_unknown (some _) (some _) none _ p = inr (inr (inl refl))
+cert_unknown (some _) (some _) (some _) none p = inr (inr (inr refl))
+
+-- PROMISE 5. The least delay: with both rules known, it breaks the rule that it names, and anything smaller
+-- leaves both whole. With one rule known, the answer says that it is only partly known.
+abbrev pub DelayPromise : (window cert : Option ℕ) (W X : ℕ → Type 0) → Delay → Type 0
+DelayPromise window cert W X unknown = (window ≡ none) × (cert ≡ none)
+DelayPromise window cert W X (partly d r) =
+  ((r ≡ 1) × (cert ≡ none) × Smallest W d) ⊎ ((r ≡ 2) × (window ≡ none) × Smallest X d)
+DelayPromise window cert W X (full d r) =
+  (((r ≡ 1) × (W d → ⊥)) ⊎ ((r ≡ 2) × (X d → ⊥))) × ((j : ℕ) → j < d → W j × X j)
+
+pub delay_promise : (window cert : Option ℕ) (W X : ℕ → Type 0)
+  → ((n : ℕ) → window ≡ some n → Smallest W n) → ((n : ℕ) → cert ≡ some n → Smallest X n)
+  → DelayPromise window cert W X (first_delay window cert)
+unfolding first_delay
+delay_promise (some w) (some x) W X hw hx = go (leb w x) refl
+  where
+    a : Smallest W w
+    a = hw w refl
+    b : Smallest X x
+    b = hx x refl
+    go : (t : Bool) → leb w x ≡ t → DelayPromise (some w) (some x) W X (cond t (full w 1) (full x 2))
+    go true e =
+      let le : w ≤ x = (leb-eq-true_iff w x).0 e in
+      (inl (refl, a.0), λ j h. (a.1 j h, b.1 j (omega only (le, h))))
+    go false e =
+      let lt : x < w = (leb-eq-false_iff w x).0 e in
+      (inr (refl, b.0), λ j h. (a.1 j (omega only (lt, h)), b.1 j h))
+delay_promise (some w) none W X hw hx = inl (refl, refl, hw w refl)
+delay_promise none (some x) W X hw hx = inr (refl, refl, hx x refl)
+delay_promise none none W X hw hx = (refl, refl)
+
+-- PROMISE 6. The certificate that is used is in the list at the place that is named, none ends sooner, and
+-- all their dates are known.
+abbrev pub AllFrom : ℕ → List (Option ℕ) → Type 0
+AllFrom m [] = Unit {0}
+AllFrom m (none ∷ cs) = ⊥
+AllFrom m (some c ∷ cs) = (m ≤ c) × AllFrom m cs
+
+-- `At cs start place c`: counted from `start`, the item at `place` is `c`.
+abbrev pub At : List (Option ℕ) → (start place : ℕ) → ℕ → Type 0
+At [] start place c = ⊥
+At (x ∷ cs) start place c = ((place ≡ start) × (x ≡ some c)) ⊎ At cs (suc start) place c
+
+earliest_from_is : (best place next : ℕ) (cs : List (Option ℕ)) (r : ℕ × ℕ)
+  → earliest_from best place next cs ≡ some r
+  → (r.0 ≤ best) × AllFrom r.0 cs × (((r.0 ≡ best) × (r.1 ≡ place)) ⊎ At cs next r.1 r.0)
+unfolding earliest_from
+earliest_from_is best place next [] r e =
+  let p : (best, place) ≡ r = some-injective _ r e in
+  let p0 : best ≡ r.0 = ap (λ (q : ℕ × ℕ). q.0) p in
+  let p1 : place ≡ r.1 = ap (λ (q : ℕ × ℕ). q.1) p in
+  (omega p0, tt, inl (sym p0, sym p1))
+earliest_from_is best place next (none ∷ cs) r e = absurd (none-ne-some r e)
+earliest_from_is best place next (some c ∷ cs) r e =
+  go (ltb c best) refl (earliest_from_is c next (suc next) cs r) (earliest_from_is best place (suc next) cs r) e
+  where
+    go : (t : Bool) → ltb c best ≡ t
+      → (earliest_from c next (suc next) cs ≡ some r
+          → (r.0 ≤ c) × AllFrom r.0 cs × (((r.0 ≡ c) × (r.1 ≡ next)) ⊎ At cs (suc next) r.1 r.0))
+      → (earliest_from best place (suc next) cs ≡ some r
+          → (r.0 ≤ best) × AllFrom r.0 cs × (((r.0 ≡ best) × (r.1 ≡ place)) ⊎ At cs (suc next) r.1 r.0))
+      → cond t (earliest_from c next (suc next) cs) (earliest_from best place (suc next) cs) ≡ some r
+      → (r.0 ≤ best) × AllFrom r.0 (some c ∷ cs)
+        × (((r.0 ≡ best) × (r.1 ≡ place)) ⊎ At (some c ∷ cs) next r.1 r.0)
+    go true lt sooner same e =
+      let less : c < best = (ltb-eq-true_iff c best).0 lt in
+      let it : (r.0 ≤ c) × AllFrom r.0 cs × (((r.0 ≡ c) × (r.1 ≡ next)) ⊎ At cs (suc next) r.1 r.0) = sooner e in
+      let low : r.0 ≤ c = it.0 in
+      (omega only (low, less), (low, it.1),
+        elim (it.2) [ inl is ↦ inr (inl (is.1, ap some (sym (is.0)))) | inr rest ↦ inr (inr rest) ])
+    go false ge sooner same e =
+      let more : best ≤ c = (ltb-eq-false_iff c best).0 ge in
+      let it : (r.0 ≤ best) × AllFrom r.0 cs × (((r.0 ≡ best) × (r.1 ≡ place)) ⊎ At cs (suc next) r.1 r.0) = same e in
+      let low : r.0 ≤ best = it.0 in
+      (low, (omega only (low, more), it.1),
+        elim (it.2) [ inl is ↦ inl is | inr rest ↦ inr (inr rest) ])
+
+pub earliest_is : (cs : List (Option ℕ)) (r : ℕ × ℕ) → earliest cs ≡ some r → AllFrom r.0 cs × At cs 0 r.1 r.0
+unfolding earliest
+earliest_is [] r e = absurd (none-ne-some r e)
+earliest_is (none ∷ cs) r e = absurd (none-ne-some r e)
+earliest_is (some c ∷ cs) r e =
+  let it : (r.0 ≤ c) × AllFrom r.0 cs × (((r.0 ≡ c) × (r.1 ≡ 0)) ⊎ At cs 1 r.1 r.0) = earliest_from_is c 0 1 cs r e in
+  ((it.0, it.1), elim (it.2) [ inl same ↦ inl (same.1, ap some (sym (same.0))) | inr rest ↦ inr rest ])
