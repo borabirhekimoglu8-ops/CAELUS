@@ -79,27 +79,29 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, di
   // The words in the sky take their colour from the same sun the sea is lit by.
   const day = useMemo(() => isDay(seaInputs(forecast).sky.sun), [forecast]);
 
-  // With an answer the horizon goes to just above what stands on the water, and no lower than 0.62.
+  // Where the words in the sky end, and where the horizon stands: with an answer just above what is on the water.
   const sectionRef = useRef<HTMLElement>(null);
+  const skyRef = useRef<HTMLDivElement>(null);
   const waterRef = useRef<HTMLDivElement>(null);
-  const [horizon, setHorizon] = useState(HORIZON);
+  const [{ horizon, words: skyFoot }, setLayout] = useState({ horizon: HORIZON, words: 0.3 });
   useEffect(() => {
     const section = sectionRef.current;
+    const sky = skyRef.current;
     const water = waterRef.current;
-    if (!answer || !section || !water || typeof ResizeObserver === 'undefined') {
-      setHorizon(HORIZON);
-      return;
-    }
+    if (!section || !sky || !water || typeof ResizeObserver === 'undefined') return;
     const place = () => {
-      const height = section.getBoundingClientRect().height;
-      if (height === 0) return;
-      const top = water.getBoundingClientRect().top - section.getBoundingClientRect().top;
-      setHorizon(Math.round(Math.min(0.62, Math.max(0.3, (top - 24) / height)) * 100) / 100);
+      const box = section.getBoundingClientRect();
+      if (box.height === 0) return;
+      const share = (y: number) => Math.round(((y - box.top) / box.height) * 100) / 100;
+      const top = water.getBoundingClientRect().top - 44;
+      setLayout({
+        horizon: Math.min(answer ? 0.62 : HORIZON, Math.max(0.3, share(top))),
+        words: share(sky.getBoundingClientRect().bottom),
+      });
     };
     place();
     const sized = new ResizeObserver(place);
-    sized.observe(section);
-    sized.observe(water);
+    for (const el of [section, sky, water]) sized.observe(el);
     return () => sized.disconnect();
   }, [answer]);
 
@@ -201,7 +203,7 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, di
 
   return (
     <section ref={sectionRef} className={`caelus-sea${answer ? ' is-answered' : ''}${day ? ' is-day' : ''}`} data-testid="home-ask" aria-labelledby="home-ask-title">
-      <HorizonSea forecast={forecast} letter={speech.letter} thinking={busy || listening !== null} horizon={horizon} />
+      <HorizonSea forecast={forecast} letter={speech.letter} thinking={busy || listening !== null} horizon={horizon} words={skyFoot} />
       <div className="caelus-sea-talk">
           <div className="caelus-sea-head">
             <h2 id="home-ask-title" translate="no">{NAME}</h2>
@@ -222,7 +224,7 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, di
             </div>
           </div>
 
-          <div data-testid="home-ask-answer">
+          <div ref={skyRef} data-testid="home-ask-answer">
             <p
               ref={saysRef}
               className={long ? 'caelus-sea-says is-long' : 'caelus-sea-says'}
