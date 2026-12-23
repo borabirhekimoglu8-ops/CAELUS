@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Mic, MicOff } from 'lucide-react';
-import { useI18n } from '../../i18n';
+import { LOCALE_METADATA, useI18n } from '../../i18n';
 import {
   executeDualBrainCommand,
   type AssistantActionDispatchers,
@@ -57,7 +57,7 @@ const plain = (text: string) => text.replace(/\*\*|__|`|^#+\s*/gm, '').replace(/
  * question aloud, sends what is on the screen along with it and shows where the answer came from.
  */
 export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, dispatchers, onOpenFull, place = null, waveM: shownWaveM, timeMs = null }) => {
-  const { tf, locale } = useI18n();
+  const { tf, locale, uiLocale, intlLocale } = useI18n();
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState<DualBrainExecutionResult | null>(null);
@@ -73,7 +73,7 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, di
 
   const text = failed ? tf('home-ask-failed') : answer ? plain(answer.answerText) : tf('caelus-sea-greeting');
   // The greeting isn't said aloud by itself: nobody has asked anything yet.
-  const speech = useSpeech(busy || listening ? '' : text, SPEECH_LANG_CODES[toAssistantLocale(locale)], aloud, !answer && !failed);
+  const speech = useSpeech(busy || listening ? '' : text, answer && !failed ? SPEECH_LANG_CODES[toAssistantLocale(locale)] : LOCALE_METADATA[uiLocale].speechLang, aloud, !answer && !failed);
   const shown = listening ? tf('caelus-sea-listening') : busy ? live?.text || live?.status || tf('home-ask-busy') : text;
   const said = busy || listening ? shown.length : speech.said;
 
@@ -94,7 +94,7 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, di
   const day = useMemo(() => isDay(seaInputs(forecast).sky.sun), [forecast]);
 
   // What stands on the water: how high the sea is, and where that is.
-  const height = waveM?.toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const height = waveM?.toLocaleString(intlLocale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const where = here.name ?? (here.place ? positionLabel(here.place.lat, here.place.lon) : null);
   const waveLine =
     height === undefined
@@ -216,7 +216,7 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, di
       return;
     }
     setMicNote(null);
-    const started = listen(SPEECH_LANG_CODES[toAssistantLocale(locale)], {
+    const started = listen(LOCALE_METADATA[uiLocale].speechLang, {
       onText: (heard) => {
         setListening(null);
         void ask(heard);
@@ -311,7 +311,7 @@ export const CaelusSea: React.FC<CaelusSeaProps> = ({ context = NOTHING_OPEN, di
             {here.source && waveM !== null ? (
               <p className="caelus-sea-from" data-testid="caelus-sea-from">
                 {here.validUtc && (shownWaveM === undefined || timeMs !== null)
-                  ? `${here.source} · ${new Date(here.validUtc).toLocaleString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' })}`
+                  ? `${here.source} · ${new Date(here.validUtc).toLocaleString(intlLocale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' })}`
                   : here.source}
               </p>
             ) : null}
