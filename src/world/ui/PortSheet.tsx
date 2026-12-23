@@ -17,7 +17,7 @@ const PortEntryPanel = lazy(() => import('../../views/PortEntry/PortEntryPanel')
 const AgencySofHub = lazy(() => import('../../components/agency/AgencySofHub').then((m) => ({ default: m.AgencySofHub })));
 const PortCallMarketplaceHub = lazy(() => import('../../components/marketplace/PortCallMarketplaceHub').then((m) => ({ default: m.PortCallMarketplaceHub })));
 
-export function PortSheet({ id, port, feed, onShape, onPick }: { id: string; port: Port | null; feed: StageShips | null; onShape: (shape: PortShape | null) => void; onPick: (ship: StageShip) => void }) {
+export function PortSheet({ id, port, feed, measured, onShape, onPick }: { id: string; port: Port | null; feed: StageShips | null; measured: boolean; onShape: (shape: PortShape | null) => void; onPick: (ship: StageShip) => void }) {
   // `undefined` while it is on its way.
   const [shape, setShape] = useState<PortShape | null | undefined>(hasShape(id) ? undefined : null);
 
@@ -58,13 +58,14 @@ export function PortSheet({ id, port, feed, onShape, onPick }: { id: string; por
       <Part id="world-stage-port-request" title={pickLocaleText({ tr: 'Acente talebi', en: 'Agency request' })}>
         <PortCallMarketplaceHub initialUnlocode={id} />
       </Part>
-      <span data-testid="world-stage-port-shape" style={{ color: 'var(--sea-quiet)' }}>
+      {/* A port that stands on the map in full needs no drawing. */}
+      {!(measured && shape === null) && <span data-testid="world-stage-port-shape" style={{ color: 'var(--sea-quiet)' }}>
         {shape === undefined
           ? pickLocaleText({ tr: 'Rıhtım çizimi alınıyor…', en: 'Loading the harbour drawing…' })
           : shape
             ? `${pickLocaleText({ tr: 'Rıhtım, iskele ve kıyı', en: 'Quays, piers and coast' })}: ${shape.attribution}`
             : pickLocaleText({ tr: 'Rıhtım ve iskele çizimi: bilinmiyor.', en: 'Quays and piers: unknown.' })}
-      </span>
+      </span>}
     </div>
   );
 }

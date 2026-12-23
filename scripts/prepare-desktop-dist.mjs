@@ -7,8 +7,8 @@
  * 1. `wasm/z3-built.wasm.data` holds the raw Z3 WebAssembly instead of the gzip copy. Tauri
  *    compresses every embedded asset with brotli, which packs the raw binary far smaller than
  *    gzip does. The loader in `src/core/z3RouteSolver.ts` already accepts both forms.
- * 2. The photo-to-3D vessel mask model (`models/u2netp.onnx`), the ONNX Runtime WebAssembly and the
- *    HiGHS optimizer WebAssembly are left out of the installer. The app downloads them from
+ * 2. The photo-to-3D vessel mask model (`models/u2netp.onnx`), the ONNX Runtime WebAssembly, the
+ *    HiGHS optimizer WebAssembly and the measured ports (`ports/`: model and air photo) are left out of the installer. The app downloads them from
  *    https://app.caelusmaritime.dev the first time they are used, checks each against the SHA-256
  *    recorded here and keeps them in the app's cache (see `src/platform/dataAccess.ts`). Workers
  *    ask the main window for them (`src/platform/workerWasmAsset.ts`).
@@ -28,6 +28,7 @@ function sha256Hex(buf) {
 
 function contentTypeFor(file) {
   if (file.endsWith('.wasm')) return 'application/wasm';
+  if (file.endsWith('.webp')) return 'image/webp';
   return 'application/octet-stream';
 }
 
@@ -65,7 +66,14 @@ export function prepareDesktopDist(repoRoot = path.resolve(path.dirname(fileURLT
   if (highsWasm.length !== 1) {
     throw new Error(`[prepare-desktop-dist] HiGHS WebAssembly bulunamadı ya da birden fazla: ${highsWasm.join(', ')}`);
   }
-  const onDemandPaths = ['/models/u2netp.onnx', ...ortWasm, ...highsWasm];
+  // The small port.json stays, so that the app can name the port's source without a connection.
+  const ports = fs
+    .readdirSync(path.join(outDir, 'ports'), { recursive: true })
+    .map((name) => `/ports/${String(name).split(path.sep).join('/')}`)
+    .filter((name) => /\.(pack|webp)$/.test(name))
+    .sort();
+  if (ports.length === 0) throw new Error('[prepare-desktop-dist] Ölçülmüş liman dosyaları bulunamadı.');
+  const onDemandPaths = ['/models/u2netp.onnx', ...ortWasm, ...highsWasm, ...ports];
   const assets = onDemandPaths.map((urlPath) => {
     const file = path.join(outDir, urlPath.slice(1));
     const bytes = fs.readFileSync(file);
