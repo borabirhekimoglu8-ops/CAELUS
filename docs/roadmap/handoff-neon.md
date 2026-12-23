@@ -9,8 +9,8 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | Item | What | Status | PR |
 |---|---|---|---|
 | N0 | Ground: fetch, open-PR check, baseline typecheck/lint/gates/Vitest, code-verified queue state, this ledger | merged | #318 |
-| N1 | Finish 10 new UI languages (`es`, `de`, `it`, `pl`, `nb`, `hr`, `ru`, `uk`, `zh`, `ar`) + Kâhin from `origin/claude/project-thread-oglrbg` (`535df795`); fix `PortEntryPanel.tsx` `useI18n` import, `TopTelemetryBar` label, empty/`tCode`/offline fallbacks, RTL styles, maritime terms, build/E2E/visual gate, and ledger correction | in progress | — |
-| N2.0 | Send `Retry-After` (whole seconds until next 00:00 UTC) on 429 `AI_DAILY_QUOTA_REACHED` in `functions/api/v1/core/chat.ts`, with injected-clock tests (`23:59:59`, `00:00:00`); do not edit `scripts/core-eval.mjs` or `.github/workflows/core-eval.yml`; ask owner when to merge (merging triggers `core-eval`) | blocked: awaiting N1 merge | — |
+| N1 | Finish 10 new UI languages (`es`, `de`, `it`, `pl`, `nb`, `hr`, `ru`, `uk`, `zh`, `ar`) + Kâhin from `origin/claude/project-thread-oglrbg` (`535df795`); fix `PortEntryPanel.tsx` `useI18n` import, `TopTelemetryBar` label, empty/`tCode`/offline fallbacks, RTL styles, maritime terms, bundle split, build/E2E/visual gate, and ledger correction | merged | #320 |
+| N2.0 | Send `Retry-After` (whole seconds until next 00:00 UTC) on 429 `AI_DAILY_QUOTA_REACHED` in `functions/api/v1/core/chat.ts`, with injected-clock tests (`23:59:59`, `00:00:00`); do not edit `scripts/core-eval.mjs` or `.github/workflows/core-eval.yml`; ask owner when to merge (merging triggers `core-eval`) | in progress | — |
 | N2a | Write small deterministic script in `scripts/` reading official UNECE UN/LOCODE release to add missing ports (`KEMBA`, `AEJEA`, `NGLOS`, `PHMNL`, `INMUN`, `INNSA`, `EGPSD`) to `public/data/ports_index.json` without dropping/altering any of the 11,938 existing entries (tested), record release version/date, rebuild agency offices pack | todo | — |
 | N2b | Diagnose and fix `/api/v1/sea-state` returning no wave height outside Northern Europe; compare existing global GFS-Wave grids (`/api/v1/sea-layers/waves`) against other keyless options (new outside source needs owner yes); unknown stays unknown | todo | — |
 | N2c | Remove invented defaults on server & engine (`v7_edge.ts`, `whatif.ts`, `unifiedFeasibilityEngine.ts`, tests) without breaking current UI; `V7LivingMindHub.tsx` and `v7Copy.ts` belong to Carbon unless `handoff-carbon.md` shows otherwise | todo | — |
@@ -18,8 +18,8 @@ Status: `todo`, `in progress`, `PR #n`, `merged`, `blocked: reason`.
 | N2e | Rebalance `GAZETTE_FEEDS` (`functions/api/v1/_gazette_edge.ts`) to global weighting with deterministic unit tests | todo | — |
 | N2f | Attempt to reproduce `tests/e2e/ui-pr5-ocean-intro.spec.ts` flakiness (>= 20 repeated runs under CPU load); if non-reproducible after PR #309, close with numbers and zero code change | todo | — |
 | N2g | Extra port agent registries (Barcelona CC BY-SA, Melbourne CC BY; NSW excluded — reuse forbidden): **blocked on owner written approval with licence text** (new data sources) | blocked: awaiting owner source & licence approval | — |
-| N3 | CAELUS answers in the 10 new languages (currently English fallback); inject fakes in tests, zero live model calls | blocked: awaiting N1 merge | — |
-| N4 | Translate remaining screens (566 FTL messages, 1,055 JSON keys, inline `{tr,en,el,fr}` maps, and `el`/`fr` + 10 languages for `PortEntryPanel.tsx`) screen-by-screen with missing-key test | blocked: awaiting N1 merge and Carbon ledger (`docs/roadmap/handoff-carbon.md`) | — |
+| N3 | CAELUS answers in the 10 new languages (currently English fallback); inject fakes in tests, zero live model calls | todo | — |
+| N4 | Translate remaining screens (566 FTL messages, 1,055 JSON keys, inline `{tr,en,el,fr}` maps, and `el`/`fr` + 10 languages for `PortEntryPanel.tsx`) screen-by-screen with missing-key test | blocked: awaiting Carbon K5 screen merges (`docs/roadmap/handoff-carbon.md`) | — |
 
 ## Owner Decisions (23 December 2026)
 

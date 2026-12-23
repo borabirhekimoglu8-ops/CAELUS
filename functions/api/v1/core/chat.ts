@@ -126,6 +126,12 @@ export function createModelRunner(ai: AiRunner, plan: CoreModelPlan, timeoutMs =
 export const isAiQuotaError = (err: unknown): boolean =>
   /\b4006\b|daily free allocation/i.test(err instanceof Error ? err.message : String(err ?? ''));
 
+/** Whole seconds from `now` until the next 00:00:00 UTC (when Workers AI's free daily allowance resets). */
+export function secondsUntilNextUtcMidnight(now: Date = new Date()): number {
+  const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+  return Math.max(1, Math.ceil((next - now.getTime()) / 1000));
+}
+
 const MAX_TOOL_ROUNDS = 4;
 const MAX_HISTORY_TURNS = 8;
 /** The app gives up after 30 s; past this budget the model must answer with what it already has. */
@@ -414,7 +420,10 @@ export function logCoreAnswer(fields: Record<string, unknown>): void {
   console.log(JSON.stringify({ level: 'info', event: 'caelus_core_answer', ...fields }));
 }
 
-export async function onRequestPost(context: PagesContext): Promise<Response> {
+export async function onRequestPost(
+  context: PagesContext,
+  options?: { now?: () => Date }
+): Promise<Response> {
   let body: Record<string, unknown>;
   try {
     body = (await context.request.json()) as Record<string, unknown>;
@@ -427,10 +436,11 @@ export async function onRequestPost(context: PagesContext): Promise<Response> {
     const issue = checked.error.issues[0];
     return jsonResponse({ ok: false, error: 'INVALID_CHAT_REQUEST', field: issue?.path.join('.') ?? '' }, 400);
   }
+  const now = options?.now ?? (() => new Date());
   if (body.stream === true) {
-    return streamCoreReply((emit) => handleCoreChat(context, body, emit), parseLanguage(body.language));
+    return streamCoreReply((emit) => handleCoreChat(context, body, emit, now), parseLanguage(body.language));
   }
-  return handleCoreChat(context, body, null);
+  return handleCoreChat(context, body, null, now);
 }
 
 /** Emits finished text word by word (used when the text did not come from a model stream). */
@@ -439,7 +449,12 @@ function emitWords(emit: CoreStreamEmitter | null, text: string) {
   for (const w of wordChunks(text)) emit.token(w);
 }
 
-async function handleCoreChat(context: PagesContext, body: Record<string, unknown>, emit: CoreStreamEmitter | null): Promise<Response> {
+async function handleCoreChat(
+  context: PagesContext,
+  body: Record<string, unknown>,
+  emit: CoreStreamEmitter | null,
+  now: () => Date = () => new Date()
+): Promise<Response> {
   const query = String(body.query || '').trim().slice(0, 1200);
   if (!query) {
     return jsonResponse({ ok: false, error: 'EMPTY_QUERY' }, 400);
@@ -447,7 +462,7 @@ async function handleCoreChat(context: PagesContext, body: Record<string, unknow
 
   const language = parseLanguage(body.language);
   const aiBinding = context.env?.AI;
-  const nowUtc = new Date().toISOString();
+  const nowUtc = now().toISOString();
 
   // PATH 1: corridor profitability, answered without a language model.
   if (isCorridorProfitabilityQuery(query)) {
@@ -747,9 +762,11 @@ async function handleCoreChat(context: PagesContext, body: Record<string, unknow
     logCoreAnswer({ ...modelInfo(), duration_ms: Date.now() - startedAt, tools_used: toolsUsed, answered: false, error: 'WORKERS_AI_INFERENCE_FAILED', streamed: Boolean(emit) });
     // The account's free daily allowance (error 4006) is not a passing fault: say so, with its own name.
     if (isAiQuotaError(err) || isAiQuotaError(runner.state.primaryError)) {
+      const retryAfterSeconds = secondsUntilNextUtcMidnight(now());
       return jsonResponse(
         { ok: false, ai_binding_active: true, error: 'AI_DAILY_QUOTA_REACHED', ...modelInfo() },
-        429
+        429,
+        { 'Retry-After': String(retryAfterSeconds) }
       );
     }
     return jsonResponse(
