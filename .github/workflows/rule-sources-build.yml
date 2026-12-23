@@ -36,7 +36,7 @@ jobs:
   rule-sources:
     name: Official rule sources check (keyless)
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
 
@@ -67,7 +67,8 @@ jobs:
           set -o pipefail
           npx tsx scripts/check-holiday-calendar.ts --out /tmp/world-data/holiday-calendar.json | tee -a "$GITHUB_STEP_SUMMARY"
 
-      # Published even when one source failed: that source keeps its old check date and ages into "unknown".
+      # A slow source is a warning; the step above fails after three unread days or on a refused address.
+      # Published either way: an unread source keeps its old check date and ages into "unknown".
       - name: Publish packs (world-data-latest)
         if: always() && github.event_name != 'pull_request'
         shell: bash

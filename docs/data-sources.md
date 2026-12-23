@@ -226,6 +226,9 @@ This document records every external public dataset and feed used by the global 
 - Resmî metin kuraldan yeniyse uygulama "Gözden geçirilmeli" yazar. Kural kendiliğinden değişmez.
 - Bir kişi kuralı yeni metinle karşılaştırınca `src/domain/regulations/ruleReviews.json` dosyasına
   PR ile kayıt ekler: `source`, `version`, `reviewed_on`, `reviewed_by`, `note`. Eski kurallar Git geçmişinde durur.
+- Aynı sunucuya sırayla sorulur, yavaş kaynağa en çok üç kez sorulur. Okunamayan kaynak işte uyarıdır; üç günden
+  uzun süre okunamazsa ya da adres isteği reddederse iş kırmızı olur. Uygulama böyle bir kaynağa "bilinmiyor" der ve
+  son okunduğu tarihi yazar.
 - IMO, ILO, WHO ve KEGM sayfaları otomatik denetlenmez; uygulama bunu ve kuralın yazıldığı tarihi gösterir.
 
 ## Ülke resmî tatilleri (paketten, dış servis yok)
