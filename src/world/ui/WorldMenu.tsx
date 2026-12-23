@@ -11,6 +11,7 @@ import type { Port } from '../data/ports';
 import { searchWorld } from '../data/search';
 import type { StageShip } from '../data/ships';
 import { SCREEN_PATHS, WORLD_MENU } from '../menu';
+import { EXTRA_DRAWERS, moduleHref, OPERATIONAL_MODULES_15 } from '../../components/operationalModules';
 
 interface Props {
   readonly ships: readonly StageShip[];
@@ -52,7 +53,13 @@ export function WorldMenu({ ships, ports, onShip, onPort, onFind }: Props) {
   }, []);
 
   const hits = open === 'search'
-    ? searchWorld(query, { screens: (Object.keys(SCREEN_PATHS) as PrimaryDomainId[]).map((d) => ({ path: SCREEN_PATHS[d], label: label(d) })), ships, ports })
+    ? searchWorld(query, { screens: [
+        ...(Object.keys(SCREEN_PATHS) as PrimaryDomainId[]).map((d) => ({ path: SCREEN_PATHS[d], label: label(d) })),
+        ...[...OPERATIONAL_MODULES_15, ...EXTRA_DRAWERS].map((m) => ({
+          path: moduleHref(m.id),
+          label: `${'code' in m ? `${m.code} · ` : ''}${pickLocaleText({ tr: m.titleTr, en: m.titleEn })}`,
+        })),
+      ], ships, ports })
     : null;
   const pick = (go: () => void) => {
     setOpen(null);
