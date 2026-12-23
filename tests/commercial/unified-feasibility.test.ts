@@ -244,4 +244,20 @@ describe('CARBON P0 — Unified Feasibility Engine: EMSR-b Z3 Invariant, Integer
       expect(blocked.staleWarnings?.length ?? 0).toBeGreaterThan(0);
     }
   });
+
+  it('5. Omits invented €74/t EU ETS default when euEtsPriceEurPerTonCo2 is not supplied, and rejects negative ETS prices', () => {
+    const unpricedInputs = makeFreshInputs({ euEtsPriceEurPerTonCo2: undefined });
+    const unpriced = computeFeasibilitySnapshot(unpricedInputs);
+    expect(unpriced.ok).toBe(true);
+    if (!unpriced.ok) return;
+    expect(unpriced.value.etsPriceKnown).toBe(false);
+    expect(unpriced.value.base.dailyEtsCarbonCostCents).toBe(0);
+    expect(unpriced.value.identitiesVerified.ebitdaIdentityExact).toBe(true);
+
+    const neg = computeFeasibilitySnapshot(makeFreshInputs({ euEtsPriceEurPerTonCo2: -10 }));
+    expect(neg.ok).toBe(false);
+    if (!neg.ok) {
+      expect(neg.errors.some((e) => e.field === 'euEtsPriceEurPerTonCo2')).toBe(true);
+    }
+  });
 });

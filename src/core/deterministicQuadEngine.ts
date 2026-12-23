@@ -4,7 +4,7 @@ import type { VerifiedImoVessel } from '../data/imoVesselsRegistry';
 import { rankSemanticDocumentsOffline } from '../ai/localBrowserFallback';
 import { getActiveIntlLocale, pickLocaleText } from '../i18n/activeLocale';
 import { solveRouteSafetyWithZ3, type RouteZ3Verdict } from './z3RouteSolver';
-import { computeEuEtsScopeRatio, ETS_EUR_PER_TON_CO2 } from '../engines/commercial/whatif';
+import { computeEuEtsScopeRatio } from '../engines/commercial/whatif';
 import { emscriptenWasmOptions, fetchWasmBytes } from '../platform/workerWasmAsset';
 
 export interface SafetyClauseResult {
@@ -49,6 +49,9 @@ export interface SpeedCostOptimumReport {
   fuelPerRoundTripKg: number;
   dailyFuelCostEur: number;
   dailyEtsCarbonCostEur: number;
+  /** AB ETS birim fiyatı açıkça sağlandıysa true; sağlanmadıysa sabit fiyat uydurulmaz (false, 0 €). */
+  etsPriceKnown?: boolean;
+  etsScopeRatio?: 0 | 0.5 | 1;
   dailyPortDuesEur: number;
   dailyGrossRevenueEur: number;
   dailyNetOperatingMarginEur: number;
@@ -89,6 +92,8 @@ export function emptySpeedCostReport(solverStatus: string): SpeedCostOptimumRepo
     fuelPerRoundTripKg: 0,
     dailyFuelCostEur: 0,
     dailyEtsCarbonCostEur: 0,
+    etsPriceKnown: false,
+    etsScopeRatio: 0,
     dailyPortDuesEur: 0,
     dailyGrossRevenueEur: 0,
     dailyNetOperatingMarginEur: 0,
@@ -131,6 +136,8 @@ export interface QuadCoreEvaluationInput {
   expectedLoadFactorPct: number;
   shockScenario: 'nominal' | 'meltem_surge' | 'bunker_spike' | 'border_queue';
   speedOverrideKnots?: number | null;
+  /** Sağlanan AB ETS birim fiyatı (€/t CO₂); girilmezse sabit fiyat uydurulmaz (0 €). */
+  euEtsPriceEurPerTonCo2?: number | null;
 }
 
 export interface QuadCoreEvaluationBundle {
@@ -467,6 +474,7 @@ export async function optimizeSpeedAndScheduleHighs(
     expectedLoadFactorPct,
     shockScenario,
     speedOverrideKnots,
+    euEtsPriceEurPerTonCo2,
   } = input;
 
   if (!vessel) {
@@ -509,9 +517,15 @@ export async function optimizeSpeedAndScheduleHighs(
   const fuelCostPerRoundTripEur = (fuelPerRoundTripKg / 1000) * effectiveFuelEurTon;
 
   // AB ETS kapsamı: iki liman da AB/AEA içindeyse %100, biri içindeyse %50, hiçbiri değilse %0.
+  // Karbon birim fiyatı sağlanmadıysa sabit fiyat uydurulmaz (0 €, etsPriceKnown=false).
   const etsScopeRatio = computeEuEtsScopeRatio(route.origin.country, route.destination.country);
+  const etsPriceEur =
+    typeof euEtsPriceEurPerTonCo2 === 'number' && Number.isFinite(euEtsPriceEurPerTonCo2) && euEtsPriceEurPerTonCo2 >= 0
+      ? euEtsPriceEurPerTonCo2
+      : null;
+  const etsPriceKnown = etsPriceEur !== null;
   const co2TonsPerRoundTrip = (fuelPerRoundTripKg / 1000) * 3.206;
-  const etsCostPerRoundTripEur = co2TonsPerRoundTrip * etsScopeRatio * ETS_EUR_PER_TON_CO2;
+  const etsCostPerRoundTripEur = etsPriceEur !== null ? co2TonsPerRoundTrip * etsScopeRatio * etsPriceEur : 0;
   const portDuesPerRoundTripEur = vessel && vessel.grossTonnage > 3000 ? 1480 : 490;
 
   const loadRatio = Math.max(0.15, Math.min(0.98, expectedLoadFactorPct / 100));
@@ -585,6 +599,8 @@ export async function optimizeSpeedAndScheduleHighs(
     fuelPerRoundTripKg,
     dailyFuelCostEur,
     dailyEtsCarbonCostEur,
+    etsPriceKnown,
+    etsScopeRatio,
     dailyPortDuesEur,
     dailyGrossRevenueEur,
     dailyNetOperatingMarginEur,
@@ -757,10 +773,16 @@ export function evaluateOntologyImpactGraph(
           en: 'Carbon & Class Compliance Loop',
         }),
         categoryTr: pickLocaleText({ tr: 'Yakıt & Emisyon', en: 'Fuel & Emissions' } as const),
-        deltaSummaryTr: pickLocaleText({
-          tr: `Günlük emisyon karşılığı (${opt.dailyEtsCarbonCostEur} €) bilet gelirleriyle tam karşılanır.`,
-          en: `Daily emissions allowance (${opt.dailyEtsCarbonCostEur} €) is fully covered by ticket revenues.`,
-        }),
+        deltaSummaryTr:
+          (opt.etsScopeRatio ?? 0) > 0 && opt.etsPriceKnown === false
+            ? pickLocaleText({
+                tr: 'AB ETS karbon birim fiyatı girilmediği için emisyon maliyeti 0 € olarak bırakıldı (sabit fiyat varsayımı yapılmadı).',
+                en: 'EU ETS carbon price is not set; emissions allowance cost is left at €0 (no assumed fixed price).',
+              })
+            : pickLocaleText({
+                tr: `Günlük emisyon karşılığı (${opt.dailyEtsCarbonCostEur} €) bilet gelirleriyle tam karşılanır.`,
+                en: `Daily emissions allowance (${opt.dailyEtsCarbonCostEur} €) is fully covered by ticket revenues.`,
+              }),
         severity: 'low',
       }
     );

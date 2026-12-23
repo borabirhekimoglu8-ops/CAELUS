@@ -266,6 +266,8 @@ export interface ScenarioFinancialMetrics {
 export interface FeasibilitySnapshot {
   fareBasisMode: FareBasisMode;
   fareAnchorLabelTr: 'Base Floor Fare' | 'Reference Fare' | 'Taban Bilet' | 'Referans Bilet';
+  /** True when the caller supplied an explicit EU ETS carbon price; false when left unpriced (€0, no invented default). */
+  etsPriceKnown: boolean;
   routeSafety: RouteSafetySnapshot;
   base: ScenarioFinancialMetrics;
   scenarios: {
@@ -805,7 +807,19 @@ export function computeFeasibilitySnapshot(
   const fareEnv = toEnvelope(inputs.fareEur, 'fareEur', clock);
   const loadEnv = toEnvelope(inputs.expectedLoadFactorPct, 'expectedLoadFactorPct', clock);
   const fuelEnv = toEnvelope(inputs.fuelPriceEurPerTon, 'fuelPriceEurPerTon', clock);
-  const etsEnv = toEnvelope(inputs.euEtsPriceEurPerTonCo2 ?? 74, 'euEtsPriceEurPerTonCo2', clock);
+  const etsPriceKnown =
+    inputs.euEtsPriceEurPerTonCo2 !== undefined && inputs.euEtsPriceEurPerTonCo2 !== null;
+  const etsEnv = etsPriceKnown
+    ? toEnvelope(inputs.euEtsPriceEurPerTonCo2, 'euEtsPriceEurPerTonCo2', clock)
+    : createProvenanceEnvelope({
+        value: 0,
+        origin: 'USER_VAULT',
+        sourceUri: 'caelus://unpriced/euEtsPriceEurPerTonCo2',
+        observedAtIso: clock.nowIso(),
+        ttlSeconds: null,
+        status: 'FRESH',
+        clock,
+      });
 
   const guard = StalenessGuard.guardCriticalMap(
     {
@@ -827,7 +841,7 @@ export function computeFeasibilitySnapshot(
     };
   }
 
-  if (fareEnv.value <= 0 || fuelEnv.value <= 0) {
+  if (fareEnv.value <= 0 || fuelEnv.value <= 0 || etsEnv.value < 0) {
     const errs: MissingInputError[] = [];
     if (fareEnv.value <= 0) {
       errs.push({
@@ -846,6 +860,16 @@ export function computeFeasibilitySnapshot(
         messageTr: pickLocaleText({
           tr: 'Yakıt fiyatı 0 €/ton veya negatif olamaz.',
           en: 'Fuel price must be greater than €0/ton.',
+        }),
+      });
+    }
+    if (etsEnv.value < 0) {
+      errs.push({
+        field: 'euEtsPriceEurPerTonCo2',
+        code: 'INVALID_DOMAIN_RANGE',
+        messageTr: pickLocaleText({
+          tr: 'AB ETS karbon fiyatı negatif olamaz.',
+          en: 'EU ETS carbon price cannot be negative.',
         }),
       });
     }
@@ -1167,6 +1191,7 @@ export function computeFeasibilitySnapshot(
     value: {
       fareBasisMode,
       fareAnchorLabelTr: base.fareAnchorLabelTr,
+      etsPriceKnown,
       routeSafety,
       base,
       scenarios: {

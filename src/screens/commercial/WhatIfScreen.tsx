@@ -111,10 +111,21 @@ export function whatIfEvidence(
       },
       {
         labelTr: pickLocaleText({ tr: 'Karbon gideri', en: 'Carbon (ETS) cost' }, locale),
-        expression: pickLocaleText(
-          { tr: 'yakıt × 3,206 × kapsam × 74 €', en: 'fuel × 3.206 × scope × 74 €' },
-          locale
-        ),
+        expression: r.etsPriceKnown
+          ? pickLocaleText(
+              {
+                tr: `yakıt × 3,206 × kapsam × ${fmtLocaleNum(r.etsPriceEurPerTonCo2 ?? 0, 1, 'tr')} €`,
+                en: `fuel × 3.206 × scope × ${fmtLocaleNum(r.etsPriceEurPerTonCo2 ?? 0, 1, 'en')} €`,
+              },
+              locale
+            )
+          : pickLocaleText(
+              {
+                tr: 'AB ETS fiyatı girilmedi (sabit fiyat varsayımı yok)',
+                en: 'EU ETS price not set (no assumed fixed price)',
+              },
+              locale
+            ),
         value: fmtLocaleEur(r.dailyEtsCostEur, locale),
       },
       {

@@ -919,6 +919,31 @@ async function handleLearn(request: Request): Promise<Response> {
   });
 }
 
+const UNLOCODE_RE = /^[A-Z]{2}[A-Z0-9]{3}$/;
+
+function parseRequiredVesselAndPort(req: {
+  vessel_imo?: unknown;
+  port_unlocode?: unknown;
+}): { vessel_imo: number; port_unlocode: string } | null {
+  const imo = typeof req.vessel_imo === 'number' ? req.vessel_imo : Number.NaN;
+  const port = typeof req.port_unlocode === 'string' ? req.port_unlocode.trim().toUpperCase() : '';
+  if (!Number.isInteger(imo) || imo < 1_000_000 || imo > 9_999_999 || !UNLOCODE_RE.test(port)) {
+    return null;
+  }
+  return { vessel_imo: imo, port_unlocode: port };
+}
+
+function missingVesselOrPortResponse(): Response {
+  return jsonResponse(
+    {
+      ok: false,
+      error: 'VESSEL_AND_PORT_REQUIRED',
+      detail: 'Provide a valid 7-digit vessel_imo and 5-character port_unlocode (UN/LOCODE).',
+    },
+    400
+  );
+}
+
 async function handleShield(request: Request): Promise<Response> {
   const req = (await request.json().catch(() => ({}))) as {
     vessel_imo?: number;
@@ -949,6 +974,10 @@ async function handleShield(request: Request): Promise<Response> {
       adversarial_pursuit?: boolean;
     }>;
   };
+  const identity = parseRequiredVesselAndPort(req);
+  if (!identity) {
+    return missingVesselOrPortResponse();
+  }
 
   const draft = req.vessel_draft_m ?? 5.8;
   const cb = req.block_coeff_cb ?? 0.74;
@@ -1111,8 +1140,8 @@ async function handleShield(request: Request): Promise<Response> {
   }
 
   const certifiedPlan = await buildSignedPlan({
-    vessel_imo: req.vessel_imo ?? 9217254,
-    port_unlocode: req.port_unlocode ?? 'TRIST',
+    vessel_imo: identity.vessel_imo,
+    port_unlocode: identity.port_unlocode,
     commanded_speed_knots: Number(finalSpeed.toFixed(2)),
     commanded_heading_deg: Number(finalHeading.toFixed(1)),
     effective_ukc_mm: Math.round(Math.max(1500, minObsUkc * 1000)),
@@ -1401,8 +1430,8 @@ async function handleEvolve(request: Request): Promise<Response> {
 }
 
 async function buildSignedPlan(opts: {
-  vessel_imo?: number;
-  port_unlocode?: string;
+  vessel_imo: number;
+  port_unlocode: string;
   commanded_speed_knots?: number;
   commanded_heading_deg?: number;
   effective_ukc_mm?: number;
@@ -1411,8 +1440,8 @@ async function buildSignedPlan(opts: {
   const speed = Number((opts.commanded_speed_knots ?? 12.4).toFixed(2));
   const heading = Number((opts.commanded_heading_deg ?? 18.0).toFixed(1));
   const ukcMm = Math.round(opts.effective_ukc_mm ?? 2850);
-  const imo = opts.vessel_imo ?? 9217254;
-  const port = opts.port_unlocode ?? 'TRIST';
+  const imo = opts.vessel_imo;
+  const port = opts.port_unlocode;
 
   const payload: CertifiedPlanPayload = {
     plan_id: `plan-v7-${imo}-${Date.now()}`,
@@ -1636,8 +1665,19 @@ export async function handleV7CoreEdgeRoute(request: Request, pathname: string):
       port_unlocode?: string;
       commanded_speed_knots?: number;
       commanded_heading_deg?: number;
+      effective_ukc_mm?: number;
     };
-    const certifiedPlan = await buildSignedPlan(req);
+    const identity = parseRequiredVesselAndPort(req);
+    if (!identity) {
+      return missingVesselOrPortResponse();
+    }
+    const certifiedPlan = await buildSignedPlan({
+      vessel_imo: identity.vessel_imo,
+      port_unlocode: identity.port_unlocode,
+      commanded_speed_knots: req.commanded_speed_knots,
+      commanded_heading_deg: req.commanded_heading_deg,
+      effective_ukc_mm: req.effective_ukc_mm,
+    });
     return jsonResponse({ ok: true, certified_plan: certifiedPlan });
   }
 

@@ -9,14 +9,14 @@
  *  - Dalga gemi sınırını aşarsa sefer yapılamaz; sınırın %80'inden sonra "sınıra yakın" uyarısı.
  *  - Dalga hızı düşürür: kayıp = %10 × (dalga / sınır)²  (en çok %10)
  *  - Günlük gidiş-dönüş = min(planlanan, 15,5 saatlik çalışma penceresine sığan)
- *  - Karbon ve liman gideri çekirdek hesapla aynı katsayıları kullanır (3,206 t CO₂/t yakıt, 74 €/t).
+ *  - Karbon ve liman gideri çekirdek hesapla aynı katsayıları kullanır (3,206 t CO₂/t yakıt;
+ *    AB ETS birim fiyatı sağlanmadığında uydurulmaz, 0 € olarak bırakılır ve `etsPriceKnown: false` bildirilir).
  */
 import { clamp, finiteOr } from './mathUtil';
 import { pickLocaleText } from '../../i18n/activeLocale';
 
 export const OPERATING_WINDOW_HOURS = 15.5;
 export const CO2_TONS_PER_TON_FUEL = 3.206;
-export const ETS_EUR_PER_TON_CO2 = 74;
 export const KNOT_TO_MS = 0.514444;
 export const WAVE_FROM_WIND_COEFF = 0.0246;
 export const WAVE_FETCH_FACTOR = 0.7;
@@ -35,6 +35,8 @@ export interface WhatIfBase {
   maxWaveLimitMeters: number;
   /** AB karbon kapsamı: 0, 0,5 veya 1 */
   etsScopeRatio: number;
+  /** Sağlanan AB ETS birim fiyatı (€/t CO₂); girilmezse uydurulmaz (null → 0 €). */
+  etsPriceEurPerTonCo2?: number | null;
   fixedDailyCostEur: number;
   portDuesPerRoundTripEur: number;
 }
@@ -44,6 +46,8 @@ export interface WhatIfInput {
   loadFactorPct: number;
   speedKnots: number;
   windKnots: number;
+  /** İsteğe bağlı canlı/kullanıcı AB ETS birim fiyatı (€/t CO₂). */
+  etsPriceEurPerTonCo2?: number | null;
 }
 
 export type WaveStatus = 'ok' | 'near' | 'cancel';
@@ -66,6 +70,10 @@ export interface WhatIfResult {
   dailyFuelKg: number;
   dailyFuelCostEur: number;
   dailyEtsCostEur: number;
+  /** Hesapta kullanılan AB ETS birim fiyatı (€/t CO₂); sağlanmadıysa null. */
+  etsPriceEurPerTonCo2: number | null;
+  /** AB ETS birim fiyatı gerçek bir girdiden geldiyse true, girilmediyse false. */
+  etsPriceKnown: boolean;
   dailyPortDuesEur: number;
   dailyFixedCostEur: number;
   dailyTotalCostEur: number;
@@ -112,8 +120,14 @@ export function computeWhatIf(base: WhatIfBase, raw: WhatIfInput): WhatIfResult 
   const fuelPerTrip = fuelHr * oneWayH;
   const dailyFuelKg = fuelPerTrip * 2 * trips;
   const dailyFuelCost = (dailyFuelKg / 1000) * input.fuelPriceEurPerTon;
+  const rawEtsPrice = raw.etsPriceEurPerTonCo2 ?? base.etsPriceEurPerTonCo2;
+  const etsPriceEurPerTonCo2 =
+    typeof rawEtsPrice === 'number' && Number.isFinite(rawEtsPrice) && rawEtsPrice >= 0 ? rawEtsPrice : null;
+  const etsPriceKnown = etsPriceEurPerTonCo2 !== null;
   const dailyEts =
-    (dailyFuelKg / 1000) * CO2_TONS_PER_TON_FUEL * base.etsScopeRatio * ETS_EUR_PER_TON_CO2;
+    etsPriceEurPerTonCo2 !== null
+      ? (dailyFuelKg / 1000) * CO2_TONS_PER_TON_FUEL * base.etsScopeRatio * etsPriceEurPerTonCo2
+      : 0;
   const dailyDues = base.portDuesPerRoundTripEur * trips;
   const dailyFixed = base.fixedDailyCostEur;
   const totalCost = dailyFuelCost + dailyEts + dailyDues + dailyFixed;
@@ -142,6 +156,8 @@ export function computeWhatIf(base: WhatIfBase, raw: WhatIfInput): WhatIfResult 
     dailyFuelKg,
     dailyFuelCostEur: dailyFuelCost,
     dailyEtsCostEur: dailyEts,
+    etsPriceEurPerTonCo2,
+    etsPriceKnown,
     dailyPortDuesEur: dailyDues,
     dailyFixedCostEur: dailyFixed,
     dailyTotalCostEur: totalCost,
@@ -199,6 +215,7 @@ export function deriveWhatIfBase(args: {
   scheduledRoundTrips?: number;
   fareEur: number;
   maxWaveLimitMeters?: number;
+  etsPriceEurPerTonCo2?: number | null;
 }): WhatIfBase {
   const v = args.vessel ?? null;
   const gt = v?.grossTonnage ?? 431;
@@ -213,6 +230,7 @@ export function deriveWhatIfBase(args: {
     fareEur: args.fareEur,
     maxWaveLimitMeters: args.maxWaveLimitMeters ?? 2.5,
     etsScopeRatio: computeEuEtsScopeRatio(args.originCountry, args.destinationCountry),
+    etsPriceEurPerTonCo2: args.etsPriceEurPerTonCo2 ?? null,
     fixedDailyCostEur: gt > 3000 ? 4600 : 1450,
     portDuesPerRoundTripEur: gt > 3000 ? 1480 : 490,
   };

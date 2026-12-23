@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { extractIso2FromParams, onRequestGet } from '../../functions/api/v1/regulations/country';
 import { handleMarketplaceApi } from '../../functions/api/v1/marketplace/router';
+import { handleV7CoreEdgeRoute } from '../../functions/api/v1/core/v7_edge';
 import {
   emptySpeedCostReport,
   evaluateDeterministicQuadCore,
@@ -65,6 +66,7 @@ describe('no assumed country', () => {
       const res = await evaluateDeterministicQuadCore({
         route, vessel: TEST_HSC_VESSEL, waveHeightMeters: 0.5, windSpeedKnots: 8, fuelPriceEurPerTon: 800,
         avgTicketFareEur: 38, expectedLoadFactorPct: 68, shockScenario: 'nominal',
+        euEtsPriceEurPerTonCo2: 80,
       });
       return res.optimization.dailyEtsCarbonCostEur;
     };
@@ -74,5 +76,90 @@ describe('no assumed country', () => {
     expect(outside).toBe(0);
     expect(oneEnd).toBeGreaterThan(0);
     expect(bothEnds / oneEnd).toBeCloseTo(2, 1);
+
+    // Without an explicit EUA price, deterministicQuadEngine must not invent €74/t CO2
+    const nlrtm = getPortByUnlocode('NLRTM')!;
+    const deham = getPortByUnlocode('DEHAM')!;
+    const unpriced = await evaluateDeterministicQuadCore({
+      route: {
+        origin: nlrtm,
+        destination: deham,
+        totalDistanceNm: 300,
+        waypointsUsed: [],
+        coordinates: [[nlrtm.lon, nlrtm.lat], [deham.lon, deham.lat]],
+      } as unknown as ComputedSeaRoute,
+      vessel: TEST_HSC_VESSEL,
+      waveHeightMeters: 0.5,
+      windSpeedKnots: 8,
+      fuelPriceEurPerTon: 800,
+      avgTicketFareEur: 38,
+      expectedLoadFactorPct: 68,
+      shockScenario: 'nominal',
+    });
+    expect(unpriced.optimization.dailyEtsCarbonCostEur).toBe(0);
+    expect(unpriced.optimization.etsPriceKnown).toBe(false);
+  });
+
+  it('v7_edge rejects missing or invalid vessel_imo / port_unlocode instead of inventing IMO 9217254 or TRIST', async () => {
+    const paths = ['/api/v1/core/v7/plans/issue', '/api/v1/core/v7/shield'];
+    const checks = await Promise.all(
+      paths.map(async (path) => {
+        const [missingBoth, missingPort, invalidImo] = await Promise.all([
+          handleV7CoreEdgeRoute(
+            new Request(`https://x.test${path}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({}),
+            }),
+            path
+          ),
+          handleV7CoreEdgeRoute(
+            new Request(`https://x.test${path}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ vessel_imo: 9321483 }),
+            }),
+            path
+          ),
+          handleV7CoreEdgeRoute(
+            new Request(`https://x.test${path}`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ vessel_imo: 42, port_unlocode: 'NLRTM' }),
+            }),
+            path
+          ),
+        ]);
+        return {
+          path,
+          missingBothStatus: missingBoth?.status,
+          missingBothBody: await missingBoth?.json(),
+          missingPortStatus: missingPort?.status,
+          invalidImoStatus: invalidImo?.status,
+        };
+      })
+    );
+
+    for (const c of checks) {
+      expect(c.missingBothStatus, c.path).toBe(400);
+      expect(c.missingBothBody).toMatchObject({ ok: false, error: 'VESSEL_AND_PORT_REQUIRED' });
+      expect(c.missingPortStatus, `${c.path} missingPort`).toBe(400);
+      expect(c.invalidImoStatus, `${c.path} invalidImo`).toBe(400);
+    }
+
+    // Explicit valid vessel_imo + port_unlocode succeeds with the exact supplied identity
+    const okIssue = await handleV7CoreEdgeRoute(
+      new Request('https://x.test/api/v1/core/v7/plans/issue', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ vessel_imo: 9321483, port_unlocode: 'nlrtm', commanded_speed_knots: 12.5 }),
+      }),
+      '/api/v1/core/v7/plans/issue'
+    );
+    expect(okIssue?.status).toBe(200);
+    const issued = (await okIssue?.json()) as { ok: boolean; certified_plan: { payload: { vessel_imo: number; port_unlocode: string } } };
+    expect(issued.ok).toBe(true);
+    expect(issued.certified_plan.payload.vessel_imo).toBe(9321483);
+    expect(issued.certified_plan.payload.port_unlocode).toBe('NLRTM');
   });
 });
