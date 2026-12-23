@@ -1,6 +1,7 @@
 import React from 'react';
 import type { BridgeLightingMode } from '../theme/ecdisPalettes';
 import { useI18n, pickLocaleText } from '../i18n';
+import { PortholeEmblem } from './brand/PortholeEmblem';
 
 export const CAELUS_LOGO_SVG_PATH = '/brand/caelus-logo.svg';
 
@@ -60,7 +61,7 @@ export const CaelusBrandMark: React.FC<CaelusBrandMarkProps> = ({
           width: '38px',
           height: '38px',
           padding: '2px',
-          borderRadius: '2px',
+          borderRadius: '0px',
           border: isNight
             ? '1px solid rgba(248, 113, 113, 0.55)'
             : '1px solid rgba(56, 189, 248, 0.40)',
@@ -71,13 +72,17 @@ export const CaelusBrandMark: React.FC<CaelusBrandMarkProps> = ({
           cursor: 'pointer',
         }}
       >
-        <img
-          src={activeLogoSrc}
-          alt="CAELUS"
-          width={32}
-          height={32}
-          style={{ display: 'block' }}
-        />
+        {lightingMode ? (
+          <img
+            src={activeLogoSrc}
+            alt="CAELUS"
+            width={32}
+            height={32}
+            style={{ display: 'block' }}
+          />
+        ) : (
+          <PortholeEmblem size={32} testId="caelus-rail-porthole" />
+        )}
       </button>
     );
   }
@@ -129,19 +134,23 @@ export const CaelusBrandMark: React.FC<CaelusBrandMarkProps> = ({
         cursor: onClick ? 'pointer' : 'default',
       }}
     >
-      <img
-        src={activeLogoSrc}
-        alt="CAELUS"
-        width={30}
-        height={30}
-        style={{
-          display: 'block',
-          borderRadius: '4px',
-          background: 'rgba(15, 25, 45, 0.88)',
-          padding: '2px',
-          border: '1px solid rgba(56, 189, 248, 0.35)',
-        }}
-      />
+      {lightingMode ? (
+        <img
+          src={activeLogoSrc}
+          alt="CAELUS"
+          width={34}
+          height={34}
+          style={{
+            display: 'block',
+            borderRadius: '0px',
+            background: 'rgba(15, 25, 45, 0.88)',
+            padding: '2px',
+            border: '1px solid rgba(56, 189, 248, 0.35)',
+          }}
+        />
+      ) : (
+        <PortholeEmblem size={34} testId="caelus-header-porthole" />
+      )}
       <div>
         <div
           style={{

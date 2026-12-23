@@ -216,6 +216,12 @@ html[data-lighting="day"] .caelus-primary-rail[data-hover-expanded="true"] {
   }
 }
 
+@media print {
+  .caelus-porthole-layer {
+    display: none !important;
+  }
+}
+
 /* Task 11 PR 5: Sacred logo as CAELUS Çekirdek's face (`core:thinking`, `core:answering`, `core:idle`) */
 .caelus-rail-logo-halo[data-core-state="thinking"]::before {
   inset: -7px;

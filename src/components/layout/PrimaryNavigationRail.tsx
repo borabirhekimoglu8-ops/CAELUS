@@ -35,6 +35,7 @@ import {
   subscribeCoreFaceState,
   type CoreFaceState,
 } from "../../domain/oceanIntro/coreFaceEvents";
+import { PortholeEmblem } from "../brand/PortholeEmblem";
 
 export type PrimaryDomainId =
   | "globe"
@@ -287,13 +288,10 @@ export const PrimaryNavigationRail: React.FC<PrimaryNavigationRailProps> = ({
               data-testid="rail-sacred-logo-halo"
               data-core-state={oceanIntroEnabled ? coreFaceState : "idle"}
             >
-              <img
-                src="/brand/caelus-logo.svg"
-                alt="CAELUS"
-                data-testid="rail-sacred-logo"
-                width={28}
-                height={28}
-                style={{ display: "block", position: "relative", zIndex: 1 }}
+              <PortholeEmblem
+                size={28}
+                imgTestId="rail-sacred-logo"
+                testId="rail-porthole-emblem"
               />
             </span>
             {effectivelyExpanded && (
