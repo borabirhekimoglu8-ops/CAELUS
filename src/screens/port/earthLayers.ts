@@ -1,13 +1,13 @@
 /**
  * The port close up, for any place in the world: the real coastline, the depth of the sea, piers,
  * quays, breakwaters and building outlines from Overture Maps, read through our own Worker
- * (functions/api/tiles/_earth.ts). It takes over from the coarse world coast at about zoom 8.
+ * (functions/api/tiles/_earth.ts). It takes over from the coarse world coast between zoom 7 and 8.
  * A building stands up only where the source gives its height; the others stay a flat outline.
  */
 import type maplibregl from 'maplibre-gl';
 import { computePhysicalSolarAngleCore } from '../../three/solarAngle';
 
-export const EARTH_ZOOM = 7.6;
+export const EARTH_ZOOM = 7;
 const API = '/api/tiles/earth';
 export const EARTH_CREDIT = '© OpenStreetMap, Overture Maps';
 
@@ -68,20 +68,21 @@ export const earthPaints = (c: SeaColours): readonly Paint[] => [
 ];
 
 const PIER = ['in', ['get', 'class'], ['literal', ['pier', 'quay', 'breakwater', 'groyne', 'dam']]];
-/** Before zoom 8 the background is open sea; after it, the shallow water that no depth area covers. */
-export const seaFloor = (c: SeaColours): unknown => ['interpolate', ['linear'], ['zoom'], 7.6, c.water, 8.8, shallows(c)];
+/** Before zoom 7 the background is open sea; after it, the shallow water that no depth area covers. */
+export const seaFloor = (c: SeaColours): unknown => ['interpolate', ['linear'], ['zoom'], 7, c.water, 7.8, shallows(c)];
 const from = (at: number, full: number, top: number) => ['interpolate', ['linear'], ['zoom'], at, 0, full, top];
 
 const layers = (): maplibregl.LayerSpecification[] =>
   [
-    { id: 'earth-depth', type: 'fill', 'source-layer': 'bathymetry', layout: { 'fill-sort-key': ['coalesce', ['get', 'depth'], 0] }, paint: { 'fill-opacity': from(EARTH_ZOOM, 8.6, 1), 'fill-antialias': false } },
-    { id: 'earth-land', type: 'fill', 'source-layer': 'land', filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['==', ['get', 'subtype'], 'land']], paint: { 'fill-opacity': from(EARTH_ZOOM, 8.4, 1), 'fill-antialias': false } },
+    { id: 'earth-depth', type: 'fill', 'source-layer': 'bathymetry', layout: { 'fill-sort-key': ['coalesce', ['get', 'depth'], 0] }, paint: { 'fill-opacity': from(EARTH_ZOOM, 7.8, 1), 'fill-antialias': false } },
+    // The coast lies under the land: the land comes in pieces, and their inner edges must not show.
+    { id: 'earth-coast-glow', type: 'line', 'source-layer': 'land', filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['==', ['get', 'subtype'], 'land']], paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 2, 12, 5, 16, 12], 'line-blur': ['interpolate', ['linear'], ['zoom'], 9, 2, 12, 5, 16, 12], 'line-opacity': from(EARTH_ZOOM, 9, 0.4) } },
+    { id: 'earth-coast', type: 'line', 'source-layer': 'land', filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['==', ['get', 'subtype'], 'land']], paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 1.6, 15, 3], 'line-opacity': from(EARTH_ZOOM, 7.8, 0.9) } },
+    { id: 'earth-land', type: 'fill', 'source-layer': 'land', filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['==', ['get', 'subtype'], 'land']], paint: { 'fill-opacity': from(EARTH_ZOOM, 7.8, 1), 'fill-antialias': false } },
     { id: 'earth-green', type: 'fill', 'source-layer': 'land_cover', filter: ['in', ['get', 'subtype'], ['literal', ['forest', 'mangrove', 'wetland', 'shrub']]], paint: { 'fill-opacity': from(EARTH_ZOOM, 11, 0.16), 'fill-antialias': false } },
     { id: 'earth-town', type: 'fill', 'source-layer': 'land_cover', filter: ['==', ['get', 'subtype'], 'urban'], paint: { 'fill-opacity': from(EARTH_ZOOM, 11, 0.22), 'fill-antialias': false } },
     { id: 'earth-works', type: 'fill', 'source-layer': 'land_use', filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['in', ['get', 'class'], ['literal', ['industrial', 'marina', 'port', 'harbour']]]], paint: { 'fill-opacity': from(EARTH_ZOOM, 11.5, 0.3), 'fill-antialias': false } },
-    { id: 'earth-inland', type: 'fill', 'source-layer': 'water', filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['!', ['in', ['get', 'subtype'], ['literal', ['ocean', 'physical', 'human_made']]]]], paint: { 'fill-opacity': from(EARTH_ZOOM, 8.4, 1), 'fill-antialias': false } },
-    { id: 'earth-coast-glow', type: 'line', 'source-layer': 'land', filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['==', ['get', 'subtype'], 'land']], paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 9, 2, 12, 5, 16, 12], 'line-blur': ['interpolate', ['linear'], ['zoom'], 9, 2, 12, 5, 16, 12], 'line-opacity': from(EARTH_ZOOM, 11, 0.28) } },
-    { id: 'earth-coast', type: 'line', 'source-layer': 'land', filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['==', ['get', 'subtype'], 'land']], paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 10, 0.8, 15, 1.6], 'line-opacity': from(EARTH_ZOOM, 8.6, 0.9) } },
+    { id: 'earth-inland', type: 'fill', 'source-layer': 'water', filter: ['all', ['==', ['geometry-type'], 'Polygon'], ['!', ['in', ['get', 'subtype'], ['literal', ['ocean', 'physical', 'human_made']]]]], paint: { 'fill-opacity': from(EARTH_ZOOM, 7.8, 1), 'fill-antialias': false } },
     { id: 'earth-buildings', type: 'fill', source: 'earth-buildings', 'source-layer': 'building', minzoom: 12.5, paint: { 'fill-opacity': from(12.5, 14, 0.75) } },
     { id: 'earth-pier-areas', type: 'fill', 'source-layer': 'infrastructure', minzoom: 12, filter: ['all', ['==', ['geometry-type'], 'Polygon'], PIER], paint: { 'fill-opacity': 0.9 } },
     { id: 'earth-piers', type: 'line', 'source-layer': 'infrastructure', minzoom: 12, filter: PIER, paint: { 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 0.8, 16, 2.4], 'line-opacity': 0.85 } },

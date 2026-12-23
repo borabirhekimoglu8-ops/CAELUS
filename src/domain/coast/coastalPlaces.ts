@@ -45,6 +45,13 @@ const PONTOON = /^(\p{L}{1,2}|\p{L}{1,2}[- ]?\d{1,3}|\d{1,3}\p{L}?|(alfa|alpha|b
 const WORKING_HARBOUR = /passenger|cruise|yolcu|kruvaziyer|επιβατικ|κρουαζι|fishing (port|harbou?r)|bal[ıi]k[çc][ıi]|pesquero|port de peche|peschereccio|fischereihafen|fiskehamn|fiskerihavn|αλιευτικ|漁港|渔港/u;
 const NOT_A_PLACE = /private|toilet|parking|restaurant|yacht (sales|broker)|boat (sales|rental|hire)|charter|fishing trip/u;
 
+const SHORE_WORD = /marin|yat liman|iskele|\bpiers?\b|jetty|wharf|\bquay|\bmuelle|embarcadero|\bponton|yacht|boat|dock|darsena|\bcais\b|\bmolo\b|barinag|molen|steiger|brygg|μαριν|приста|марина|причал|マリーナ|碼頭|码头|ท่า|ميناء/u;
+/** Whether the name itself says that the place is at the water. */
+export const saysItIsShore = (name: string): boolean => {
+  const folded = foldFirm(name);
+  return SHORE_WORD.test(folded) || PORT.test(folded);
+};
+
 /** What the place is; `null` when it is no facility a ship or boat could call at. */
 export function placeKind(r: CoastRecord): PlaceKind | null {
   if (!r.name) return null;

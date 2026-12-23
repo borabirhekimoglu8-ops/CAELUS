@@ -161,7 +161,11 @@
 ["Madero B. Aires Puerto Madero",3,-34.6071,-58.3661],
 ["Marina del Norte",3,-34.4394,-58.5378],
 ["Muelle Público",3,-34.8883,-56.2445],
+["Puerto De Colón",3,-32.2158,-58.136],
 ["Puerto de Concepción del Uruguay Con",3,-32.4795,-58.2248],
+["Puerto De Punta Del Este",3,-34.8947,-56.0927],
+["Puerto Piriápolis",3,-34.8757,-55.2792],
+["Puerto Punta Del Este",3,-34.9078,-56.1909],
 ["Puerto Villa Soriano",3,-33.3908,-58.3178],
 ["Yacht Club Carmelo TENIS",3,-34.0091,-58.2907],
 ["Yacht Club Paysandú",3,-32.3056,-58.0952],
@@ -170,5 +174,7 @@
 ["Muelle de casa",6,-34.3888,-58.6274],
 ["Muelle De Pescadores Costanera",6,-34.5493,-58.4252],
 ["Muelle exolgan",6,-34.6223,-58.361],
-["Muelle Itaca",6,-34.3537,-58.5656]
+["Muelle Itaca",6,-34.3537,-58.5656],
+["Muelles Float Park",6,-33.015,-58.5195],
+["Puerto Zarate",6,-34.0703,-59.0381]
 ]

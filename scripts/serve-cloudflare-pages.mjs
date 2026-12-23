@@ -828,6 +828,16 @@ async function handleApiRoute(req, res, reqUrl, distDir) {
     return true;
   }
 
+  // The close-up map comes from outside; this local server asks no outside source and says so.
+  if (pathname === '/api/tiles/earth') {
+    sendJson(res, { ok: false, release: null });
+    return true;
+  }
+  if (pathname === '/api/v1/sea-layers/waves') {
+    sendJson(res, { layer: 'waves', status: 'unavailable', data: null });
+    return true;
+  }
+
   if (pathname === '/api/vessels') {
     const idxPath = path.join(distDir, 'data', 'vessels_index.json');
     if (!fs.existsSync(idxPath)) {

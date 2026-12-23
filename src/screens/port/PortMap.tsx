@@ -23,7 +23,7 @@ import type { PagePort, PortWarning } from './portLive';
 const EMPTY: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
 const worldView = (el: HTMLElement) => ({ center: [20, 25] as [number, number], zoom: el.clientWidth < 760 ? 0.7 : 1.7 });
 /** The shipped coast is too coarse for a port: up close it would put ships on land, so it fades out. */
-const COARSE_FADE: maplibregl.ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 7.6, 1, 8.6, 0];
+const COARSE_FADE: maplibregl.ExpressionSpecification = ['interpolate', ['linear'], ['zoom'], 6.8, 1, 7.6, 0];
 /** Distance rings around a port that has no drawn harbour, nautical miles. */
 const RINGS_NM = [5, 10] as const;
 
@@ -88,7 +88,7 @@ function style(origin: string): maplibregl.StyleSpecification {
       { id: 'warnings', type: 'circle', source: 'warnings', paint: { 'circle-radius': 6, 'circle-opacity': 0, 'circle-stroke-width': 1.5 } },
       // The agencies' offices: small dark points ashore, the chosen one larger.
       { id: 'offices', type: 'circle', source: 'offices', minzoom: 8, paint: { 'circle-radius': ['case', ['get', 'chosen'], 7, 2.6], 'circle-opacity': ['case', ['get', 'chosen'], 1, 0.7], 'circle-stroke-width': 1 } },
-      { id: 'places', type: 'circle', source: 'places', minzoom: 9.5, paint: { 'circle-radius': ['case', ['get', 'chosen'], 7, ['get', 'large'], 4, 2.8], 'circle-stroke-width': ['case', ['get', 'chosen'], 2, 1.2], 'circle-opacity': ['case', ['get', 'chosen'], 1, 0] } },
+      { id: 'places', type: 'circle', source: 'places', minzoom: 8, paint: { 'circle-radius': ['case', ['get', 'chosen'], 7, ['get', 'large'], 4, 2.8], 'circle-stroke-width': ['case', ['get', 'chosen'], 2, 1.2], 'circle-opacity': ['case', ['get', 'chosen'], 1, 0] } },
       // From the chosen facility to its nearest agents.
       { id: 'links-glow', type: 'line', source: 'links', layout: { 'line-cap': 'round' }, paint: { 'line-width': 9, 'line-blur': 9, 'line-opacity': 0.4 } },
       { id: 'links', type: 'line', source: 'links', layout: { 'line-cap': 'round' }, paint: { 'line-width': 1.6 } },
@@ -161,7 +161,10 @@ function frame(map: maplibregl.Map, at: ReadonlyArray<{ lat: number; lon: number
   const box: [number, number, number, number] = [Math.min(...lons), Math.min(...lats), Math.max(...lons), Math.max(...lats)];
   const clear = { ...besideWords(map, card ? 0.44 : 0.52), right: card };
   const zoom = map.cameraForBounds(box, { padding: { top: 140, bottom: 70, right: 80 + card - (map.getPadding().right ?? 0), left: Math.max(70, clear.left - (map.getPadding().left ?? 0) + 40) }, maxZoom })?.zoom;
-  map.flyTo({ center: [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2], ...(zoom === undefined ? {} : { zoom }), pitch: 30, padding: clear, duration: 1400 });
+  // The source draws its coast in full from zoom 10. If that is too near for all of them, the first one is the middle.
+  const near = zoom !== undefined && zoom < 10;
+  const center: [number, number] = near ? [at[0]!.lon, at[0]!.lat] : [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+  map.flyTo({ center, ...(zoom === undefined ? {} : { zoom: Math.max(10, zoom) }), pitch: 30, padding: clear, duration: 1400 });
 }
 
 export interface PortMapProps {
@@ -238,10 +241,14 @@ export default function PortMap(props: PortMapProps) {
     const ground = createGroundLayer('coast', () => {});
     map?.on('load', () => {
       setReady(true);
-      ground.mount(map);
-      showGround();
       void addEarth(map, 'quay-area', () => readColours(el), leave.signal).then((shown) => {
-        if (shown && !leave.signal.aborted) setEarth(true);
+        // Without its picture service (offline, or a local copy) the map keeps its plain colours.
+        if (!shown || leave.signal.aborted) return;
+        setEarth(true);
+        ground.mount(map);
+        // It is cut at the coarse coast, so it leaves before the real coast comes.
+        if (map.getLayer('world-ground')) map.setPaintProperty('world-ground', 'raster-opacity', ['interpolate', ['linear'], ['zoom'], 6.4, 1, 7.4, 0]);
+        showGround();
       });
     });
     map?.on('click', (e) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellsWithin, fromRow, nearestAgents, placeKind, searchFile, searchWords, toRow } from '../src/domain/coast/coastalPlaces';
+import { cellsWithin, fromRow, nearestAgents, placeKind, saysItIsShore, searchFile, searchWords, toRow } from '../src/domain/coast/coastalPlaces';
 import { abroad, agentsAtBerth, waterfront } from '../src/screens/port/portCoast';
 import type { PortAgent } from '../src/screens/port/portAgents';
 import { refuseCoastPack } from '../scripts/refresh-coastal-places.mjs';
@@ -23,6 +23,11 @@ describe('coastal places', () => {
   it('tells a passenger, cruise or fishing harbour from a marina, though the map draws both alike', () => {
     for (const name of ['Επιβατικός Λιμένας Πειραιά', 'Λιμένας Κρουαζιέρας Πειραιά', 'Karataş Balıkçı Barınağı']) expect(placeKind({ ...at, name, kind: 'marina' })).toBe('port');
     for (const name of ['Μαρίνα Ζέας', 'Mersin Marina', 'Yat Limanı']) expect(placeKind({ ...at, name, kind: 'marina' })).toBe('marina');
+  });
+
+  it('trusts a directory entry only when its name speaks of the shore', () => {
+    for (const name of ['Port Bozburun', 'Karaköy İskelesi', 'Μαρίνα Ζέας', 'Marina di Portofino']) expect(saysItIsShore(name)).toBe(true);
+    for (const name of ['Pacific World', 'Sunset Events']) expect(saysItIsShore(name)).toBe(false);
   });
 
   it('leaves out what no vessel calls at', () => {

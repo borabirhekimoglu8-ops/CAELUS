@@ -76,7 +76,7 @@ export function moveSea(map: maplibregl.Map, motion: SeaMotion, colours: () => S
   if (map.hasImage(ID)) map.updateImage(ID, image);
   else map.addImage(ID, image, { pixelRatio: 1 });
   if (!map.getLayer(ID)) {
-    map.addLayer({ id: ID, type: 'background', minzoom: FROM_ZOOM, paint: { 'background-pattern': ID, 'background-opacity': ['interpolate', ['linear'], ['zoom'], FROM_ZOOM, 0, 11.5, 1] } }, 'earth-land');
+    map.addLayer({ id: ID, type: 'background', minzoom: FROM_ZOOM, paint: { 'background-pattern': ID, 'background-opacity': ['interpolate', ['linear'], ['zoom'], FROM_ZOOM, 0, 11.5, 1] } }, 'earth-coast-glow');
   }
   const still = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   let last = 0;

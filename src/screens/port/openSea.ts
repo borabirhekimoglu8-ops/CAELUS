@@ -23,7 +23,8 @@ export function nearestSea(file: WaveGridFile, at: { lat: number; lon: number },
       const lon = Math.round(at.lon / file.step_deg + j) * file.step_deg;
       const heightM = waveHeightAt(file, step, lon, lat);
       const nm = haversineNm(at.lat, at.lon, lat, lon);
-      if (heightM !== null && nm <= REACH_NM && (!best || nm < best.nm)) best = { heightM, nm };
+      // The model writes 0 for enclosed waters it does not compute; that is no calm sea.
+      if (heightM !== null && heightM > 0 && nm <= REACH_NM && (!best || nm < best.nm)) best = { heightM, nm };
     }
   }
   return best;

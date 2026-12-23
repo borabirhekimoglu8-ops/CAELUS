@@ -4,15 +4,15 @@
  "licence": "ODbL-1.0 (OpenStreetMap), CDLA-Permissive-2.0 and Apache-2.0 (places)",
  "attribution": "© OpenStreetMap contributors, Overture Maps Foundation",
  "release": "2026-12-16.0",
- "places": 55655,
+ "places": 58914,
  "kinds": {
-  "port": 3297,
+  "port": 3370,
   "shipyard": 705,
-  "terminal": 2707,
-  "marina": 19073,
+  "terminal": 2751,
+  "marina": 21762,
   "ferry": 14238,
   "quay": 1414,
-  "pier": 14221
+  "pier": 14674
  },
  "cells": [
   "-10_-145",
@@ -133,6 +133,7 @@
   "-35_170",
   "-35_20",
   "-35_25",
+  "-35_30",
   "-40_-60",
   "-40_-65",
   "-40_-75",

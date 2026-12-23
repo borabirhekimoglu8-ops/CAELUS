@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { firmKey, officeCell } from '../src/domain/agents/officeRules';
-import { PLACE_KINDS, placeKind, searchFile, searchWords, toRow, type CoastalPlace, type CoastRecord } from '../src/domain/coast/coastalPlaces';
+import { PLACE_KINDS, placeKind, saysItIsShore, searchFile, searchWords, toRow, type CoastalPlace, type CoastRecord } from '../src/domain/coast/coastalPlaces';
 import { haversineNm } from '../src/domain/math/geo';
 import { writeCoastalPlaces } from './refresh-coastal-places.mjs';
 
@@ -85,8 +85,8 @@ for (const r of rows) {
   const kind = placeKind(r);
   if (!kind || !coast.has(r, NEAR_COAST_NM)) continue;
   if (r.kind === 'industrial' && !/shipyard|port|harbour/.test(r.use ?? '') && !piers.has(r, NEAR_PIER_NM)) continue;
-  // A directory often puts a firm's office, not its pier, on the map.
-  if (r.listed && !piers.has(r, NEAR_LISTED_NM)) continue;
+  // A directory also lists firms ashore: it takes a pier next to it or a name that says what it is.
+  if (r.listed && !saysItIsShore(r.name!) && !piers.has(r, NEAR_LISTED_NM)) continue;
   found.push({
     name: r.name!.replace(/\s+/g, ' ').trim().slice(0, 90), kind, lat: r.lat, lon: r.lon, listed: r.listed === true,
     ...(r.operator ? { operator: r.operator.slice(0, 80) } : {}),

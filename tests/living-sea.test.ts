@@ -37,6 +37,7 @@ describe('the open sea next to a port', () => {
   });
   it('says nothing far inland or outside the hours of the model', () => {
     expect(nearestSea(file({}), mersin, now)).toBeNull();
+    expect(nearestSea(file({ '35_35': 0 }), mersin, now)).toBeNull();
     expect(nearestSea(file({ '35_35': 0.9 }), mersin, now + 86_400_000)).toBeNull();
   });
 });
