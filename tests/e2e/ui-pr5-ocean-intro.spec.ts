@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { serveNightLightTiles } from './nightLightsTiles';
+import { buildStraitFixture } from './straitFixture';
 
 const PROOF_DIR = process.env.CAELUS_PR5_PROOF_DIR || '';
 
@@ -158,6 +159,10 @@ test.describe('Task 11 PR 5 (`ocean_intro`) — Deep-Ocean Intro, Living Logo, A
     await page.getByTestId('topbar-tools-drawer-btn').click();
 
     // 5. Bosphorus Living Cover on Straits & Sea Watch (0px geometry, naturalWidth > 0, canvas <= 1)
+    // The cover needs a strait answer; the live source may be silent, so the test gives its own.
+    await page.route('**/api/v1/traffic/strait-watch*', (route) =>
+      route.fulfill({ json: buildStraitFixture(4, 2) })
+    );
     await page.goto('/#/worldmonitor', { waitUntil: 'domcontentloaded' });
     const bosphorusCover = page.getByTestId('living-cover-bosphorus');
     await expect(bosphorusCover).toBeVisible({ timeout: 12_000 });
