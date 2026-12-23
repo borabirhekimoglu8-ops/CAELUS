@@ -356,6 +356,16 @@ test.describe('world stage (world_stage)', () => {
     expect(errors).toEqual([]);
   });
 
+  test('opens an operational module from the one search', async ({ page }) => {
+    await open(page, 'world_stage');
+    await page.keyboard.press('Control+k');
+    const search = page.getByTestId('world-search');
+    await search.getByRole('searchbox').fill('M05');
+    await search.getByRole('link', { name: /M05/ }).click();
+    // No route is chosen, so the app asks for the ports, as the module's card does.
+    await expect(page.getByText(/kalkış ve varış limanlarını|origin and destination ports first/)).toBeVisible({ timeout: 30_000 });
+  });
+
   test('asks which ship is yours on a first visit and flies to the one named', async ({ page }) => {
     const errors = await open(page, 'world_stage', wavesReply(), AIS, false);
     const find = page.getByTestId('world-find');
