@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import { audioSession, deviceVoice, onTap } from '../../voice/deviceVoice';
+import { audioSession, deviceVoice, leaveVoiceToPhone, onTap } from '../../voice/deviceVoice';
 import { calmMotion } from './SeaCanvas';
 import { createSeaSound, type SeaSound } from './seaSound';
 
@@ -113,9 +113,9 @@ export function useSpeech(text: string, locale: string, aloud: boolean, hold = f
       if (!aloud || !voice || held) return;
       const next = new SpeechSynthesisUtterance(text);
       speaker = next;
-      next.voice = voice;
+      if (!leaveVoiceToPhone()) next.voice = voice;
       next.lang = voice.lang;
-      next.rate = 0.95;
+      next.rate = 1;
       next.onstart = () => {
         if (speaker !== next) return;
         speaking = true;
