@@ -166,6 +166,54 @@ async function offlinePortEntryResult(
   }
 }
 
+/** A reply that is no answer: it carries no source and no answer mode. */
+function noAnswer(text: string, language: AssistantLocale, toolCall: DualBrainToolCall, contextSnapshotTr: string): DualBrainExecutionResult {
+  const result: DualBrainExecutionResult = {
+    language,
+    answerText: text,
+    spokenText: text,
+    citations: [],
+    sources: [],
+    grounded: false,
+    toolCall,
+    actionSummaryTr: null,
+    is90sBriefing: false,
+    estimatedSpeechSeconds: 6,
+    contextSnapshotTr,
+  };
+  NO_ANSWER_RESULTS.add(result);
+  return result;
+}
+
+/** Why the model is silent. The free daily allowance renews at 00:00 UTC, shown in the device's own time. */
+function aiDownText(quota: boolean, language: AssistantLocale): string {
+  if (!quota) {
+    return pickLocaleText(
+      {
+        tr: 'Yapay zekâ şu an cevap veremiyor ve bu soruyu yanıtlayan bir kural yok. Biraz sonra yeniden sorabilirsin.',
+        en: 'The AI can’t answer right now and no rule answers this question. You can ask again shortly.',
+        el: 'Η τεχνητή νοημοσύνη δεν μπορεί να απαντήσει τώρα και κανένας κανόνας δεν απαντά σε αυτή την ερώτηση. Δοκιμάστε ξανά σε λίγο.',
+        fr: 'L’IA ne peut pas répondre pour le moment et aucune règle ne répond à cette question. Réessayez un peu plus tard.',
+      },
+      language
+    );
+  }
+  const now = new Date();
+  const at = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1)).toLocaleTimeString(
+    getActiveIntlLocale(language),
+    { hour: '2-digit', minute: '2-digit' }
+  );
+  return pickLocaleText(
+    {
+      tr: `Yapay zekânın bugünkü ücretsiz hakkı doldu; saat ${at}’da yenilenir. Bu soruyu yanıtlayan bir kural yok.`,
+      en: `The AI has used up today’s free allowance; it renews at ${at}. No rule answers this question.`,
+      el: `Η δωρεάν ημερήσια χρήση της τεχνητής νοημοσύνης εξαντλήθηκε· ανανεώνεται στις ${at}. Κανένας κανόνας δεν απαντά σε αυτή την ερώτηση.`,
+      fr: `Le quota gratuit du jour de l’IA est épuisé ; il se renouvelle à ${at}. Aucune règle ne répond à cette question.`,
+    },
+    language
+  );
+}
+
 /**
  * No network or no questions left today: first the rules-only port-entry answer (local Z3); then,
  * in the desktop app with the optional on-device model installed, that model. Null when neither can.
@@ -1612,7 +1660,7 @@ async function executeDualBrainCommandInner(params: {
               answerMode: 'çevrimiçi',
             };
           }
-        } else if (reply.status === 429) {
+        } else if (reply.status === 429 && (reply.data as { error?: string } | null)?.error !== 'AI_DAILY_QUOTA_REACHED') {
           // The chat endpoint's per-person limit (functions/api/_ai_guard.ts) or the site's daily budget
           // (functions/api/_paid_guard.ts): say so plainly instead of a canned answer.
           const refusal = reply.data as { error?: string } | null;
@@ -1655,6 +1703,14 @@ async function executeDualBrainCommandInner(params: {
           };
           NO_ANSWER_RESULTS.add(busy);
           return busy;
+        }
+        // The model could not answer. A rule that answers this very question, or a figure computed
+        // from the route on screen, still stands; anything else would be off the subject, so say so.
+        if (reply.status === 429 || reply.status >= 500) {
+          const offline = await offlineFallback(query, language, toolCall, contextSnapshotTr);
+          if (offline) return offline;
+          const computed = context.evalBundle && ['query_safety_ukc', 'query_speed_schedule', 'query_breakeven_finance'].includes(toolCall.toolName);
+          if (!computed) return noAnswer(aiDownText(reply.status === 429, language), language, toolCall, contextSnapshotTr);
         }
       } catch {
         clearTimeout(timer);

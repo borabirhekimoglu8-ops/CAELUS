@@ -520,6 +520,13 @@ describe('Prompt 19: model plan and fallback', () => {
     expect(await runner.run({ messages: [] })).toEqual({ response: 'fast' });
   });
 
+  it('names a used-up free AI allowance instead of a passing failure', async () => {
+    const ai = { run: vi.fn(async () => { throw new Error('4006: you have used up your daily free allocation of 10,000 neurons'); }) };
+    const res = await onRequestPost(ctx({ query: 'SOLAS nedir?' }, ai));
+    expect(res.status).toBe(429);
+    expect(((await res.json()) as { error: string }).error).toBe('AI_DAILY_QUOTA_REACHED');
+  });
+
   it('reports 502 only when both models fail', async () => {
     const ai = { run: vi.fn(async () => { throw new Error('down'); }) };
     const res = await onRequestPost(ctx({ query: 'SOLAS nedir?' }, ai));

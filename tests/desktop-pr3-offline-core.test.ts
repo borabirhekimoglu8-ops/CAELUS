@@ -360,4 +360,28 @@ describe('CAELUS Core with no network (airplane mode)', () => {
     expect(result.answerText).toContain('bugünkü soru hakkını doldurdu');
     expect(result.answerMode).toBeUndefined();
   });
+
+  it.each([
+    ['the free AI allowance is used up', 429, 'AI_DAILY_QUOTA_REACHED', /ücretsiz hakkı doldu; saat \d{1,2}[:.]\d{2}/],
+    ['the model fails', 502, 'WORKERS_AI_INFERENCE_FAILED', /şu an cevap veremiyor/],
+  ])('says so instead of quoting an unrelated note when %s', async (_why, status, error, said) => {
+    (globalThis as { isTauri?: unknown }).isTauri = true;
+    const fetchSpy = vi.fn(async () =>
+      new Response(JSON.stringify({ ok: false, error }), { status, headers: { 'content-type': 'application/json' } }));
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+    const { executeDualBrainCommand } = await import('../src/voice/dualBrainAssistant');
+    const result = await executeDualBrainCommand({
+      query: 'İstanbul Boğazı geçişinde nelere dikkat etmeliyim?',
+      language: 'tr',
+      context: {
+        ...homeContext(),
+        checkedSources: [{ id: 'ets', title: 'AB ETS karbon notu', category: 'regulation', sourceOrigin: 'test', markdownContent: 'İstanbul Boğazı geçişinde AB ETS karbon ücreti.' } as never],
+      },
+    });
+    expect(fetchSpy).toHaveBeenCalled();
+    expect(result.answerText).toMatch(said);
+    expect(result.answerText).not.toContain('ETS');
+    expect(result.citations).toEqual([]);
+    expect(result.answerMode).toBeUndefined();
+  });
 });
