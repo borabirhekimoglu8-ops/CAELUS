@@ -42,8 +42,8 @@ export function HeightScale({ map, onHold }: { map: maplibregl.Map | null; onHol
   ];
   const down = (zoom: number) => `${((zoom - MIN_ZOOM) / (MAX_ZOOM - MIN_ZOOM)) * 100}%`;
   return (
-    <div data-testid="world-stage-height" style={{ position: 'relative', height: '100%', width: 96, fontSize: 14, color: '#a9bccb' }}>
-      <strong data-testid="world-stage-height-value" style={{ position: 'absolute', right: 0, bottom: '100%', paddingBottom: 14, color: '#eef3f7', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+    <div data-testid="world-stage-height" style={{ position: 'relative', height: '100%', width: 96, fontSize: 14, color: 'var(--sea-quiet)' }}>
+      <strong data-testid="world-stage-height-value" style={{ position: 'absolute', right: 0, bottom: '100%', paddingBottom: 14, color: 'var(--sea-text)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
         {heightText(at.heightM)}
       </strong>
       {marks.map((m) => (
@@ -66,7 +66,7 @@ export function HeightScale({ map, onHold }: { map: maplibregl.Map | null; onHol
           onHold?.();
           map.jumpTo({ zoom: Number(e.currentTarget.value) });
         }}
-        style={{ position: 'absolute', right: 0, top: 0, height: '100%', width: 20, margin: 0, writingMode: 'vertical-lr', accentColor: '#9fe8df', cursor: 'pointer' }}
+        style={{ position: 'absolute', right: 0, top: 0, height: '100%', width: 20, margin: 0, writingMode: 'vertical-lr', accentColor: 'var(--sea-live)', cursor: 'pointer' }}
       />
     </div>
   );

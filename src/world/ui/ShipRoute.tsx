@@ -92,7 +92,7 @@ export function ShipRoute({ map, ship, waves, ports }: { map: maplibregl.Map | n
         })}
       </span>
       <WaveProfile route={route} chosen={chosen} onChoose={setChosen} format={hour} />
-      <span style={{ color: '#a9bccb' }}>
+      <span style={{ color: 'var(--sea-quiet)' }}>
         {pickLocaleText({ tr: 'Tahmin, seyir için kullanılmaz. Kesik çizgi: dalga bilinmiyor.', en: 'An estimate, not for navigation. Dashed: waves unknown.' })}
         {source && forecastEnd && ` ${source.model} · ${pickLocaleText({ tr: 'son saat', en: 'last hour' })} ${hour(Date.parse(forecastEnd))}${source.stale ? ` · ${pickLocaleText({ tr: 'eski', en: 'old' })}` : ''} · ${source.attribution}`}
       </span>

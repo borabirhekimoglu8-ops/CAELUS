@@ -61,10 +61,10 @@ export function WorldTimeBar({ waves }: { waves: SeaGrid<WaveGridFile> | null })
         sliderTestId="world-stage-world-time-slider"
       />
       <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-        <button type="button" data-testid="world-stage-play" disabled={max === 0} onClick={play} style={{ background: 'transparent', color: '#e8f4f8', border: '1px solid #57e0d2', borderRadius: 0, padding: '6px 10px', fontSize: 14, cursor: max === 0 ? 'not-allowed' : 'pointer' }}>
+        <button type="button" data-testid="world-stage-play" disabled={max === 0} onClick={play} style={{ background: 'transparent', color: 'var(--sea-text)', border: '1px solid var(--sea-live)', borderRadius: 0, padding: '6px 10px', fontSize: 14, cursor: max === 0 ? 'not-allowed' : 'pointer' }}>
           {playing ? pickLocaleText({ tr: 'Durdur', en: 'Stop' }) : pickLocaleText({ tr: 'Oynat', en: 'Play' })}
         </button>
-        <span data-testid="world-stage-world-time-note" style={{ color: '#a9bccb' }}>
+        <span data-testid="world-stage-world-time-note" style={{ color: 'var(--sea-quiet)' }}>
           {max === 0
             ? pickLocaleText({ tr: 'İleri tahmin yok: dalga modeli okunamadı ya da eskidi.', en: 'No forecast: the wave model could not be read or is old.' })
             : time.offsetH > 0

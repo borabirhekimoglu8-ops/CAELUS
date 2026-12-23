@@ -112,9 +112,9 @@ export function ShipTime({ ship, onView }: { ship: StageShip; onView: (view: Shi
         valueTestId="world-stage-time-value"
         sliderTestId="world-stage-time"
       />
-      {note && <p data-testid="world-stage-time-note" style={{ margin: 0, color: '#9fb9c6' }}>{note}</p>}
+      {note && <p data-testid="world-stage-time-note" style={{ margin: 0, color: 'var(--sea-quiet)' }}>{note}</p>}
       {unread && (
-        <p data-testid="world-stage-history-unread" style={{ margin: 0, color: '#9fb9c6' }}>
+        <p data-testid="world-stage-history-unread" style={{ margin: 0, color: 'var(--sea-quiet)' }}>
           {pickLocaleText({ tr: 'Geçmiş konumlar okunamadı: bilinmiyor.', en: 'Past positions could not be read: unknown.' })}
         </p>
       )}

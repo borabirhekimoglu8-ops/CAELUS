@@ -23,9 +23,9 @@ export function TimeLever({ offsetH, minOffsetH, maxOffsetH, format, onMove, ari
   const past = offsetH < 0;
   return (
     <>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', color: '#D6D3D1' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '11px', color: 'var(--sea-quiet)' }}>
         <span>{format(minOffsetH)}</span>
-        <strong data-testid={valueTestId} style={{ color: past ? '#38BDF8' : '#FDE68A' }}>
+        <strong data-testid={valueTestId} style={{ color: past ? 'var(--sea-quiet)' : 'var(--sea-text)' }}>
           {format(offsetH)}
         </strong>
         <span>{format(maxOffsetH)}</span>
@@ -43,7 +43,7 @@ export function TimeLever({ offsetH, minOffsetH, maxOffsetH, format, onMove, ari
         onChange={(e) => onMove(Number(e.currentTarget.value))}
         style={{
           width: '100%',
-          accentColor: past ? '#38BDF8' : '#FBBF24',
+          accentColor: past ? 'var(--sea-quiet)' : 'var(--sea-live)',
           borderRadius: '0px',
           cursor: fixed ? 'not-allowed' : 'pointer',
         }}

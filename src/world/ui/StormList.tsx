@@ -28,7 +28,7 @@ export function StormList({ cyclones }: { cyclones: Cyclones }) {
           ))}
         </ul>
       )}
-      <span style={{ color: '#a9bccb' }}>{source}</span>
+      <span style={{ color: 'var(--sea-quiet)' }}>{source}</span>
     </div>
   );
 }
