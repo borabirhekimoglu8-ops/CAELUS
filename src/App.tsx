@@ -2643,7 +2643,7 @@ const AppInner: React.FC = () => {
                   }
                   homeAsk={
                     !boardMode ? (
-                      <Suspense fallback={<div className="caelus-skeleton" data-testid="home-skeleton" aria-hidden="true" />}>
+                      <Suspense fallback={<div className="caelus-skeleton caelus-home-sea-wait" data-testid="home-skeleton" aria-hidden="true" />}>
                         <CaelusSeaLazy
                           context={assistantContext}
                           dispatchers={assistantDispatchers}

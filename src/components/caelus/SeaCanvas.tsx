@@ -12,12 +12,26 @@ const SETTLED = 20;
 /** The part of the sea that has to be on the screen for it to be drawn. */
 const IN_SIGHT = 0.34;
 
+/**
+ * True where the browser would draw the sea on the processor, with no graphics chip. Animating it there
+ * freezes the page, so such a device gets one still picture.
+ */
+function drawsOnProcessor() {
+  const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+  if (!gl) return true;
+  // Chrome may give such a context anyway, so the driver's name is read too.
+  const named = gl.getExtension('WEBGL_debug_renderer_info');
+  const driver = String(gl.getParameter(named ? named.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(driver);
+}
+
 /** While CAELUS thinks, the water hums slowly to itself. */
 const hum = (seconds: number) => (Math.sin(seconds * 2.6) > 0.1 ? 'uom'[Math.floor(seconds / 2.4) % 3] : null);
 
 /**
  * The speaking sea. It moves with `letter`, leans towards the pointer and gives its canvas back while out of sight, so another scene can draw. With
- * reduced motion it is one still picture. On a slow device it draws fewer pixels.
+ * reduced motion, or with no graphics chip, it is one still picture. On a slow device it draws fewer pixels.
  */
 export function SeaCanvas({ state, letter, keel = null, bed = null, thinking = false }: { state: SeaState; letter: RefObject<string | null>; keel?: string | null; bed?: string | null; thinking?: boolean }) {
   const place = useRef<HTMLDivElement>(null);
@@ -41,10 +55,11 @@ export function SeaCanvas({ state, letter, keel = null, bed = null, thinking = f
     let el: HTMLCanvasElement | null = null;
     let sea: ReturnType<typeof createSea> = null;
     let free: (() => void) | null = null;
-    const still = calmMotion();
+    const software = drawsOnProcessor();
+    const still = calmMotion() || software;
     const look = { turn: 0, tilt: 0 };
     const goal = { turn: 0, tilt: 0 };
-    let quality = Math.min(2, window.devicePixelRatio || 1);
+    let quality = software ? 0.5 : Math.min(2, window.devicePixelRatio || 1);
     let slow = 0;
     let last = 0;
     let frame = 0;

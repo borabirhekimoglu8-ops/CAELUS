@@ -8,6 +8,8 @@
 
 **Ses:** Yalnızca cihazdaki ses kullanılır. iPhone ilk dokunuştan önce sesi sessizce atar, bu yüzden ses ilk dokunuşta hazırlanır (`src/voice/deviceVoice.ts`). Karşılama cümlesi kendiliğinden okunmaz, "Dinle" ile okunur. Mikrofon tarayıcının kendi konuşma tanımasıdır; tarayıcı sesi kendi hizmetine gönderebilir, bu düğmenin yanında yazar.
 
+**Hız:** Grafik çipi olmayan bir cihazda deniz hareket etmez, tek bir durgun resim olarak çizilir; yüklenirken yeri boş tutulur, sayfa zıplamaz.
+
 **Yerleşim:** Geniş ekranda deniz solda, konuşma sağda. Telefonda deniz üstte, konuşma altta. Parlama ve çizilmiş dalga, sahibinin isteğiyle verilmiş bir istisnadır (bkz. `kahin.md`).
 
 **Dosyalar:** `src/components/caelus/` (`CaelusSea`, `SeaCanvas`, `sea`, `seaSound`, `useSpeech`), `src/voice/listen.ts`.

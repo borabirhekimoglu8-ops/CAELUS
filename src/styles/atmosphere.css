@@ -359,3 +359,7 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
+/* The room the speaking sea takes, held while its code loads, so the page doesn't jump. */
+.caelus-home-sea-wait { height: 700px; background: #040b14; }
+@media (min-width: 840px) { .caelus-home-sea-wait { height: 500px; } }
