@@ -1,3 +1,4 @@
+import { KAHIN_TEXT, spokenDuration } from '../../src/views/PortEntry/kahin/words';
 import { readFileSync } from 'node:fs';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -185,5 +186,17 @@ describe('endingCertificates', () => {
     const c = (id: string, kind: string, expiresOn: string | null, customTitle: string | null = null) => ({ id, imo: IMO, kind, expiresOn, customTitle }) as ShipCertificate;
     const list = [c('1', 'smc', '2027-01-01'), c('2', 'smc', '2028-01-01'), c('3', 'iee', null), c('4', 'other', '2027-02-01', 'A'), c('5', 'other', '2027-03-01', 'B')];
     expect(endingCertificates(list).map((x) => x.id)).toEqual(['2', '4', '5']);
+  });
+});
+
+describe('Kâhin in every language it speaks', () => {
+  it('has every word, and asks in that language', () => {
+    for (const [code, text] of Object.entries(KAHIN_TEXT)) {
+      expect(Object.keys(text.copy).sort(), code).toEqual(Object.keys(KAHIN_TEXT.en.copy).sort());
+      for (const word of [...Object.values(text.copy), ...Object.values(text.ask)]) expect(word, code).not.toBe('');
+    }
+    expect(KAHIN_TEXT.el.ask.opens).toMatch(/[α-ω]/);
+    expect(spokenDuration(1501, 'fr')).toMatch(/^1\sjour 1\sheure 1\sminute$/);
+    expect(spokenDuration(2880, 'en')).toMatch(/^2\sdays$/);
   });
 });
