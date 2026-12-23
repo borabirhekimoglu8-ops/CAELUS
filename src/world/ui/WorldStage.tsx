@@ -2,7 +2,7 @@
  * The world stage (tek dünya Phase 1.6), behind `world_stage`: the planet, the live ships, and
  * one flight down to a ship. Back flies back. It replaces nothing while the flag is off.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { pickLocaleText } from '../../i18n/activeLocale';
@@ -24,6 +24,8 @@ import { PortSheet } from './PortSheet';
 import { drawPorts } from '../layers/ports';
 import { PortSearch } from './PortSearch';
 import { WorldMenu } from './WorldMenu';
+import { FindShip, type FoundFix } from './FindShip';
+import { keepAsked, wasAsked } from '../data/findShip';
 import { fetchMyShips, type MyShip } from '../data/myShips';
 import { openingSentence } from '../sentence';
 import { createFlights, FLIGHT_MS } from '../flight';
@@ -169,6 +171,13 @@ export function WorldStage() {
   const [portShape, setPortShape] = useState<PortShape | null>(null);
   const narrow = window.innerWidth < 760;
   const [more, setMore] = useState(false);
+  // Asked once, on a first visit to the planet; a link to a ship or a port goes straight there.
+  const [finding, setFinding] = useState(() => !wasAsked() && /^#\/world\/?$/.test(window.location.hash));
+  const closeFind = useCallback(() => {
+    keepAsked();
+    setFinding(false);
+  }, []);
+  const [lastFix, setLastFix] = useState<FoundFix | null>(null);
   const [lightChoice, setLightChoice] = useState<LightChoice>(readLightChoice);
   const [sunHere, setSunHere] = useState<number>(0);
 
@@ -493,12 +502,20 @@ export function WorldStage() {
     <main data-testid="world-stage" data-ready={mapReady} data-stop={stop.kind} style={{ position: 'fixed', inset: 0, background: 'var(--sea-bg)', color: 'var(--sea-text)' }}>
       <div ref={container} style={{ position: 'absolute', inset: 0 }} />
       <div className="ws-scrim" />
-      <WorldMenu ships={list} ports={ports} onShip={(ship) => goRef.current(shipStop(ship))} onPort={(p) => goRef.current(portStop(p))} />
+      <WorldMenu ships={list} ports={ports} onFind={() => setFinding(true)} onShip={(ship) => goRef.current(shipStop(ship))} onPort={(p) => goRef.current(portStop(p))} />
       <section className="ws-panel" data-stop={stop.kind} data-more={more}>
         {stop.kind === 'planet' && sentence && (
           <p data-testid="world-stage-sentence" className="ws-headline">
             <span>{sentence.text}</span>
             <span className="ws-source">{sentence.source}</span>
+          </p>
+        )}
+        {lastFix && stop.kind === 'region' && (
+          <p data-testid="world-stage-last-fix" className="ws-headline">
+            <span>{lastFix.name}</span>
+            <span className="ws-source">
+              {pickLocaleText({ tr: 'Son kayıtlı konum', en: 'Last recorded position' })}: {new Date(lastFix.observedUtc).toLocaleString()} · {lastFix.source}
+            </span>
           </p>
         )}
         <h1 data-testid="world-stage-headline" style={{ margin: 0, fontSize: 16 }}>
@@ -615,6 +632,18 @@ export function WorldStage() {
           </a>
         </div>
       </section>
+      {finding && (
+        <FindShip
+          ships={list}
+          myShips={myShips}
+          onShip={(ship) => goRef.current(shipStop(ship))}
+          onFix={(fix) => {
+            setLastFix(fix);
+            goRef.current(regionStop(fix.lon, fix.lat));
+          }}
+          onClose={closeFind}
+        />
+      )}
       {mapReady && !narrow && (
         <div style={{ position: 'absolute', right: 16, top: 104, bottom: 96 }}>
           <HeightScale map={mapRef.current} onHold={() => haltRef.current()} />
