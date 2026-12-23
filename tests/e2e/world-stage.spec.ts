@@ -377,6 +377,22 @@ test.describe('world stage (world_stage)', () => {
     expect(errors).toEqual([]);
   });
 
+  test('gives every control on a narrow phone a thumb-sized target inside the screen', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    const errors = await open(page, 'world_stage');
+    await page.getByTestId('world-stage-more').click();
+    const small = await page.getByTestId('world-stage').evaluate((stage) =>
+      [...stage.querySelectorAll('.ws-menu a, .ws-menu button, .ws-panel :is(button, select, input, summary), .ws-actions > a')]
+        .filter((e) => e.checkVisibility())
+        .map((e) => ({ what: e.textContent?.trim().slice(0, 30) || e.getAttribute('aria-label'), height: Math.round(e.getBoundingClientRect().height) }))
+        .filter((c) => c.height < 44)
+    );
+    expect(small).toEqual([]);
+    const menu = await page.getByTestId('world-menu-search').boundingBox();
+    expect(menu!.x + menu!.width).toBeLessThanOrEqual(360);
+    expect(errors).toEqual([]);
+  });
+
   test('lists all 24 chokepoints as unknown when the feed has no counts', async ({ page }) => {
     const errors = await open(page, 'world_stage');
     const list = page.getByTestId('world-stage-straits');
